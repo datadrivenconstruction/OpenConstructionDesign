@@ -111,11 +111,13 @@ fn bend(st: &Strip, bulge: f64) -> Option<Bend> {
     if bulge == 0.0 {
         return None;
     }
-    ArcAxis::new(st.a, st.b, bulge, Tol::default()).ok().map(|ax| Bend {
-        c: ax.center,
-        r: ax.radius,
-        sg: ax.sigma(),
-    })
+    ArcAxis::new(st.a, st.b, bulge, Tol::default())
+        .ok()
+        .map(|ax| Bend {
+            c: ax.center,
+            r: ax.radius,
+            sg: ax.sigma(),
+        })
 }
 
 /// Left offset of plan point `p` from the axis and the axis's left normal there (radial on an
@@ -208,7 +210,10 @@ fn on_axis(p: V2, s: &Strip, bd: Option<Bend>) -> bool {
 /// The axis of `s` as a line or a circle.
 fn axis_curve(s: &Strip, bd: Option<Bend>) -> Cut {
     match bd {
-        None => Cut::Line { p: s.a, d: s.b - s.a },
+        None => Cut::Line {
+            p: s.a,
+            d: s.b - s.a,
+        },
         Some(b) => Cut::Circle { c: b.c, r: b.r },
     }
 }
@@ -347,7 +352,11 @@ pub fn top_bulge_ring(
     top: Option<&BulgeRing>,
 ) -> BulgeRing {
     let bd = bend(st, bulge);
-    let mapped: Vec<V2> = base.pts.iter().map(|p| l.map_in(st, bd, *p, st.height)).collect();
+    let mapped: Vec<V2> = base
+        .pts
+        .iter()
+        .map(|p| l.map_in(st, bd, *p, st.height))
+        .collect();
     let n = mapped.len();
     if let Some(t) = top {
         if let Some(r) = pair_shift(&mapped, &t.pts) {
@@ -385,7 +394,12 @@ pub fn paired_polygons(base: &BulgeRing, top: &BulgeRing, sag: f64) -> (Vec<V2>,
 /// exact because the section area is quadratic in z.
 pub fn ring_volume(base: &BulgeRing, top: &BulgeRing, h: f64) -> f64 {
     let mid = BulgeRing {
-        pts: base.pts.iter().zip(&top.pts).map(|(p, q)| (*p + *q) * 0.5).collect(),
+        pts: base
+            .pts
+            .iter()
+            .zip(&top.pts)
+            .map(|(p, q)| (*p + *q) * 0.5)
+            .collect(),
         bulges: base
             .bulges
             .iter()
@@ -406,7 +420,10 @@ pub fn loft_volume(base: &[V2], top: &[V2], h: f64) -> f64 {
 pub fn loft(base: &[V2], top: &[V2], zb: f64, zt: f64) -> Mesh {
     let n = base.len();
     let (b, t): (Vec<V2>, Vec<V2>) = if poly::area(base) < 0.0 {
-        (base.iter().rev().copied().collect(), top.iter().rev().copied().collect())
+        (
+            base.iter().rev().copied().collect(),
+            top.iter().rev().copied().collect(),
+        )
     } else {
         (base.to_vec(), top.to_vec())
     };
@@ -604,7 +621,9 @@ pub fn arc_of(st: &Strip, bulge: f64) -> Option<(f64, f64)> {
 /// Base footprint ring mapped to the top of the wall (no join at the top).
 pub fn mapped_ring(st: &Strip, bulge: f64, l: &Lean, ring: &[V2]) -> Vec<V2> {
     let bd = bend(st, bulge);
-    ring.iter().map(|p| l.map_in(st, bd, *p, st.height)).collect()
+    ring.iter()
+        .map(|p| l.map_in(st, bd, *p, st.height))
+        .collect()
 }
 
 /// The top ring paired with `base`: the joined top ring when it pairs, else the mapped base.
@@ -681,7 +700,9 @@ pub fn ring_meshes(
 ) -> Vec<(usize, Mesh)> {
     let mut pieces = vec![];
     for (li, rings) in base.iter().enumerate() {
-        let tl = top.and_then(|t| t.get(li)).filter(|t| t.len() == rings.len());
+        let tl = top
+            .and_then(|t| t.get(li))
+            .filter(|t| t.len() == rings.len());
         for (k, r) in rings.iter().enumerate() {
             let t = top_bulge_ring(st, bulge, l, r, tl.map(|t| &t[k]));
             let (b, t) = paired_polygons(r, &t, CHORD_SAG);

@@ -19,8 +19,18 @@ fn cube(o: [f32; 3], s: f32) -> (Vec<[f32; 3]>, Vec<[u32; 3]>) {
         })
         .collect();
     let t = vec![
-        [0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4],
-        [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5],
+        [0, 2, 1],
+        [1, 2, 3],
+        [4, 5, 6],
+        [5, 7, 6],
+        [0, 1, 4],
+        [1, 5, 4],
+        [2, 6, 3],
+        [3, 6, 7],
+        [0, 4, 2],
+        [2, 4, 6],
+        [1, 3, 5],
+        [3, 7, 5],
     ];
     (p, t)
 }
@@ -69,7 +79,10 @@ fn check_roundtrip(set: &MeshSet, warns: &[String]) {
     assert_eq!(set.triangle_count(), want.triangle_count());
     let (lo, hi) = set.bbox().unwrap();
     let (wlo, whi) = want.bbox().unwrap();
-    assert!(close(lo, wlo) && close(hi, whi), "{lo:?} {hi:?} vs {wlo:?} {whi:?}");
+    assert!(
+        close(lo, wlo) && close(hi, whi),
+        "{lo:?} {hi:?} vs {wlo:?} {whi:?}"
+    );
     let keys: Vec<&str> = set.parts.iter().map(|p| p.key.as_str()).collect();
     assert_eq!(keys, ["wall:7", "comp:11", "comp:12"]);
     assert_eq!(set.parts[0].name, "wall A");
@@ -78,8 +91,14 @@ fn check_roundtrip(set: &MeshSet, warns: &[String]) {
     assert_eq!(set.parts[1].category, GENERIC);
     assert_eq!(set.parts[0].level.as_deref(), Some("L1"));
     assert_eq!(set.materials.len(), 2);
-    assert_eq!(set.materials[set.parts[0].material.unwrap()].rgba, [0.5, 0.25, 0.125, 1.0]);
-    assert_eq!(set.materials[set.parts[1].material.unwrap()].rgba, [0.25, 0.5, 0.75, 0.5]);
+    assert_eq!(
+        set.materials[set.parts[0].material.unwrap()].rgba,
+        [0.5, 0.25, 0.125, 1.0]
+    );
+    assert_eq!(
+        set.materials[set.parts[1].material.unwrap()].rgba,
+        [0.25, 0.5, 0.75, 0.5]
+    );
     let b0 = set.parts[0].bbox().unwrap();
     assert!(close(b0.0, [1.0, 2.0, 3.0]) && close(b0.1, [3.0, 4.0, 5.0]));
 }
@@ -104,9 +123,17 @@ fn hand_written_fixture_has_exact_positions() {
     assert!(warns.is_empty(), "{warns:?}");
     assert_eq!(set.parts.len(), 2);
     let (strip, tri) = (&set.parts[0], &set.parts[1]);
-    assert_eq!((strip.name.as_str(), strip.key.as_str()), ("strip", "gltf:1"));
+    assert_eq!(
+        (strip.name.as_str(), strip.key.as_str()),
+        ("strip", "gltf:1")
+    );
     assert_eq!((tri.name.as_str(), tri.key.as_str()), ("tri", "gltf:2"));
-    let want = [[12.0, 0.0, 0.0], [12.0, 2.0, 0.0], [12.0, 0.0, 2.0], [12.0, 2.0, 2.0]];
+    let want = [
+        [12.0, 0.0, 0.0],
+        [12.0, 2.0, 0.0],
+        [12.0, 0.0, 2.0],
+        [12.0, 2.0, 2.0],
+    ];
     assert_eq!(strip.positions.len(), 4);
     for (g, w) in strip.positions.iter().zip(want) {
         assert!(close(*g, w), "{g:?} vs {w:?}");
@@ -118,13 +145,21 @@ fn hand_written_fixture_has_exact_positions() {
     }
     assert_eq!(tri.triangles, [[0, 1, 2]]);
     assert_eq!(set.materials[strip.material.unwrap()].name, "red");
-    assert_eq!(set.materials[tri.material.unwrap()].rgba, [0.1, 0.2, 0.3, 0.5]);
+    assert_eq!(
+        set.materials[tri.material.unwrap()].rgba,
+        [0.1, 0.2, 0.3, 0.5]
+    );
 }
 
 /// One quad (4 vertices) and 6 u8 indices; tests tweak the JSON.
 fn quad() -> (Value, Vec<u8>) {
     let mut bin = vec![];
-    for v in [[0.0f32, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]] {
+    for v in [
+        [0.0f32, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0],
+        [0.0, 1.0, 0.0],
+    ] {
         for c in v {
             bin.extend_from_slice(&c.to_le_bytes());
         }
@@ -157,22 +192,36 @@ fn read(j: Value, bin: &[u8]) -> Result<(MeshSet, Vec<String>), String> {
 fn normal(p: &Part, t: [u32; 3]) -> [f64; 3] {
     let v = |i: u32| p.positions[i as usize];
     let (a, b, c) = (v(t[0]), v(t[1]), v(t[2]));
-    let (u, w) = ([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
-    [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]
+    let (u, w) = (
+        [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+        [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+    );
+    [
+        u[1] * w[2] - u[2] * w[1],
+        u[2] * w[0] - u[0] * w[2],
+        u[0] * w[1] - u[1] * w[0],
+    ]
 }
 
 #[test]
 fn primitive_modes_and_index_types() {
     let (mut j, bin) = quad();
     let (set, _) = read(j.clone(), &bin).unwrap();
-    assert_eq!(set.triangle_count(), 1, "plain triangles drop the remainder");
+    assert_eq!(
+        set.triangle_count(),
+        1,
+        "plain triangles drop the remainder"
+    );
     j["meshes"][0]["primitives"][0]["indices"] = json!(1);
     let (set, _) = read(j.clone(), &bin).unwrap();
     assert_eq!(set.parts[0].triangles, [[0, 1, 2], [0, 2, 3]]);
     j["meshes"][0]["primitives"][0]["mode"] = json!(6);
     let (set, _) = read(j.clone(), &bin).unwrap();
     assert_eq!(set.parts[0].triangles.len(), 4);
-    j["meshes"][0]["primitives"][0].as_object_mut().unwrap().remove("indices");
+    j["meshes"][0]["primitives"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("indices");
     j["meshes"][0]["primitives"][0]["mode"] = json!(6);
     let (set, _) = read(j.clone(), &bin).unwrap();
     assert_eq!(set.parts[0].triangles, [[0, 1, 2], [0, 2, 3]]);
@@ -194,7 +243,10 @@ fn lines_and_sparse_accessors_warn() {
     let (set, warns) = read(j, &bin).unwrap();
     assert_eq!(set.parts.len(), 1);
     assert_eq!(set.parts[0].key, "gltf:0#2");
-    assert!(warns.iter().any(|w| w.contains("point or line")), "{warns:?}");
+    assert!(
+        warns.iter().any(|w| w.contains("point or line")),
+        "{warns:?}"
+    );
     assert!(warns.iter().any(|w| w.contains("sparse")), "{warns:?}");
 }
 
@@ -237,9 +289,15 @@ fn external_buffer_next_to_the_file() {
     j["buffers"][0]["uri"] = json!("../quad.bin");
     let e = read_bytes(&serde_json::to_vec(&j).unwrap(), "q.gltf", Some(&dir), None).unwrap_err();
     assert!(e.contains("relative path") && e.contains(".."), "{e}");
-    for bad in ["/etc/x.bin", "C:/x.bin", "sub/../../x.bin", "http://h/x.bin"] {
+    for bad in [
+        "/etc/x.bin",
+        "C:/x.bin",
+        "sub/../../x.bin",
+        "http://h/x.bin",
+    ] {
         j["buffers"][0]["uri"] = json!(bad);
-        let e = read_bytes(&serde_json::to_vec(&j).unwrap(), "q.gltf", Some(&dir), None).unwrap_err();
+        let e =
+            read_bytes(&serde_json::to_vec(&j).unwrap(), "q.gltf", Some(&dir), None).unwrap_err();
         assert!(e.contains("relative path"), "{bad}: {e}");
     }
     std::fs::remove_dir_all(&dir).ok();
@@ -250,14 +308,20 @@ fn bad_input_gives_clear_errors() {
     let glb = write_glb(&scene()).unwrap();
     for cut in [5, 19, 40, glb.len() - 10] {
         let e = read_bytes(&glb[..cut], "x.glb", None, None).unwrap_err();
-        assert!(e.starts_with("x.glb: ") && e.contains("truncated"), "{cut}: {e}");
+        assert!(
+            e.starts_with("x.glb: ") && e.contains("truncated"),
+            "{cut}: {e}"
+        );
     }
     let (mut j, bin) = quad();
     j["meshes"][0]["primitives"][0]["indices"] = json!(1);
     let mut bad = bin.clone();
     bad[50] = 9;
     let e = read(j.clone(), &bad).unwrap_err();
-    assert!(e.contains("accessor 1") && e.contains("out of range"), "{e}");
+    assert!(
+        e.contains("accessor 1") && e.contains("out of range"),
+        "{e}"
+    );
     j["accessors"][1]["count"] = json!(40);
     let e = read(j.clone(), &bin).unwrap_err();
     assert!(e.contains("accessor 1") && e.contains("do not fit"), "{e}");

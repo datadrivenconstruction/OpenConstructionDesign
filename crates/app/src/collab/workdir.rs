@@ -36,7 +36,9 @@ pub(crate) fn work_dir(tag: &str) -> PathBuf {
             *swept = true;
             hold_own_lock(&root, pid);
             let mut state = SweepState::default();
-            sweep(&root, pid, SystemTime::now(), &mut state, &|p| lock_liveness(&root, p));
+            sweep(&root, pid, SystemTime::now(), &mut state, &|p| {
+                lock_liveness(&root, p)
+            });
         }
     }
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -246,7 +248,10 @@ mod tests {
         let mut st = SweepState::default();
         sweep(&root, 1, late(), &mut st, &|_| Liveness::Dead);
         assert!(!old.exists());
-        let kept = root.join("_archive").join("ddc-collab").join(old.file_name().unwrap());
+        let kept = root
+            .join("_archive")
+            .join("ddc-collab")
+            .join(old.file_name().unwrap());
         assert_eq!(std::fs::read(kept.join("other.ddc")).unwrap(), b"copy");
         assert!(!lock_path(&root, 4243).exists());
         assert_eq!(st.moved.len(), 2);
@@ -260,11 +265,17 @@ mod tests {
         let now = SystemTime::now();
         let mut st = SweepState::default();
         sweep(&root, 1, now, &mut st, &|p| {
-            if p == 4244 { Liveness::Dead } else { Liveness::Unknown }
+            if p == 4244 {
+                Liveness::Dead
+            } else {
+                Liveness::Unknown
+            }
         });
         assert!(dead.is_dir() && unknown.is_dir());
         // Day-old folder without a lock: an old build may still use it.
-        sweep(&root, 1, now + DEAD_AGE * 24, &mut st, &|_| Liveness::Unknown);
+        sweep(&root, 1, now + DEAD_AGE * 24, &mut st, &|_| {
+            Liveness::Unknown
+        });
         assert!(unknown.is_dir());
         assert!(st.moved.is_empty());
     }
@@ -277,9 +288,15 @@ mod tests {
         let full = job(&root, 7, 1, "cmp");
         let mut st = SweepState::default();
         sweep(&root, 7, SystemTime::now(), &mut st, &|_| Liveness::Live);
-        assert!(!empty.exists(), "empty own folder removed so the name is free");
+        assert!(
+            !empty.exists(),
+            "empty own folder removed so the name is free"
+        );
         assert!(!full.exists(), "non-empty one moved aside, not deleted");
-        let kept = root.join("_archive").join("ddc-collab").join(full.file_name().unwrap());
+        let kept = root
+            .join("_archive")
+            .join("ddc-collab")
+            .join(full.file_name().unwrap());
         assert!(kept.join("other.ddc").is_file());
     }
 
@@ -292,7 +309,9 @@ mod tests {
         let lock = open_exclusive(&lock_path(&root, first), true).unwrap();
         // Second window starts its first job: the real liveness check must keep our copy.
         let mut st = SweepState::default();
-        sweep(&root, first.wrapping_add(1), late(), &mut st, &|p| lock_liveness(&root, p));
+        sweep(&root, first.wrapping_add(1), late(), &mut st, &|p| {
+            lock_liveness(&root, p)
+        });
         assert_eq!(std::fs::read(&copy).unwrap(), b"copy");
         drop(lock);
         #[cfg(windows)]

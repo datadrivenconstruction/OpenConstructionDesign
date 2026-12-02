@@ -90,7 +90,11 @@ pub fn ribbon_path(cat: &Catalog, c: &crate::Command) -> String {
     match c.tab.as_deref() {
         Some(t) if c.on("R") => {
             let g = super::ribbon::group_name(c);
-            format!("{} \u{203a} {}", cat.t(&format!("tab.{t}")), cat.t(&format!("rgroup.{g}")))
+            format!(
+                "{} \u{203a} {}",
+                cat.t(&format!("tab.{t}")),
+                cat.t(&format!("rgroup.{g}"))
+            )
         }
         _ => String::new(),
     }
@@ -152,7 +156,10 @@ impl Palette {
             .into_iter()
             .filter(|c| ok(&c.id))
             .map(|c| c.id.clone());
-        one_row_per_command(reg, v).into_iter().take(ROWS_MAX).collect()
+        one_row_per_command(reg, v)
+            .into_iter()
+            .take(ROWS_MAX)
+            .collect()
     }
 
     /// The host can run `id` (always true while `live` is unset).
@@ -464,7 +471,9 @@ mod tests {
         let mut w = 0.0;
         let _ = ctx.run(Default::default(), |c| {
             p.show(c, &th, &cat, &reg, &mut icons);
-            w = c.memory(|m| m.area_rect(egui::Id::new("ddc.palette"))).map_or(0.0, |r| r.width());
+            w = c
+                .memory(|m| m.area_rect(egui::Id::new("ddc.palette")))
+                .map_or(0.0, |r| r.width());
         });
         assert_eq!(w, WIDTH, "frame = content + 2 x pad");
     }
@@ -494,9 +503,17 @@ mod tests {
             if pass == 0 {
                 continue;
             }
-            let area = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.palette"))).expect("shown");
-            let opaque = out.shapes.iter().any(|c| opaque_over(&c.shape, area.shrink(2.0)));
-            assert!(opaque, "pass {pass}: no opaque fill over the palette {area:?}");
+            let area = ctx
+                .memory(|m| m.area_rect(egui::Id::new("ddc.palette")))
+                .expect("shown");
+            let opaque = out
+                .shapes
+                .iter()
+                .any(|c| opaque_over(&c.shape, area.shrink(2.0)));
+            assert!(
+                opaque,
+                "pass {pass}: no opaque fill over the palette {area:?}"
+            );
         }
     }
 
@@ -562,7 +579,10 @@ mod tests {
         p.query = crate::test_fx::fx("wall_pre").into();
         assert_eq!(p.rows(&r, &c), ["arch.wall"]);
         // an alias is live through its target
-        let alias = r.all().iter().find_map(|x| x.alias.clone().map(|t| (x.id.clone(), t)));
+        let alias = r
+            .all()
+            .iter()
+            .find_map(|x| x.alias.clone().map(|t| (x.id.clone(), t)));
         let (a, t) = alias.expect("catalog has aliases");
         p.live = Some([t].into_iter().collect());
         assert!(p.runs(&r, &a));
@@ -582,10 +602,19 @@ mod scope_tests {
         let (r, c) = (Registry::builtin(), Catalog::new(crate::Lang::En));
         let mut p = Palette::default();
         p.query = "> wall".into();
-        assert_eq!(p.rows(&r, &c).first().map(String::as_str), Some("arch.wall"));
-        p.extras = vec![Extra { key: "@q:x".into(), ..Default::default() }];
+        assert_eq!(
+            p.rows(&r, &c).first().map(String::as_str),
+            Some("arch.wall")
+        );
+        p.extras = vec![Extra {
+            key: "@q:x".into(),
+            ..Default::default()
+        }];
         p.extras_for = Some(p.query.clone());
-        assert!(p.items(&r, &c).iter().all(|i| matches!(i, Item::Cmd(_))), "> lists commands only");
+        assert!(
+            p.items(&r, &c).iter().all(|i| matches!(i, Item::Cmd(_))),
+            "> lists commands only"
+        );
         p.query = "@wall".into();
         assert!(p.rows(&r, &c).is_empty(), "@ lists model elements only");
     }
@@ -596,11 +625,16 @@ mod scope_tests {
         let wall = r.get("arch.wall").unwrap();
         let en = Catalog::new(crate::Lang::En);
         let path = ribbon_path(&en, wall);
-        assert!(path.contains('\u{203a}') && !path.contains("tab.") && !path.contains("rgroup."), "{path}");
+        assert!(
+            path.contains('\u{203a}') && !path.contains("tab.") && !path.contains("rgroup."),
+            "{path}"
+        );
         assert!(ribbon_path(&en, r.get("app.palette").unwrap()).is_empty());
         // an English word finds the command in another interface language
         let mut p = Palette::default();
         p.query = "wall".into();
-        assert!(p.rows(&r, &Catalog::new(crate::Lang::Ru)).contains(&"arch.wall".to_string()));
+        assert!(p
+            .rows(&r, &Catalog::new(crate::Lang::Ru))
+            .contains(&"arch.wall".to_string()));
     }
 }

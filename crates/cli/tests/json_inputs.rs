@@ -28,7 +28,12 @@ fn s(p: &Path) -> &str {
 fn project(d: &Path) -> PathBuf {
     let p = d.join("p.ddc");
     let o = ddc_in(d, &["new", s(&p)]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     p
 }
 
@@ -39,7 +44,11 @@ fn utf8_bom(t: &str) -> Vec<u8> {
 }
 
 fn utf16(t: &str, le: bool) -> Vec<u8> {
-    let mut b = if le { vec![0xFF, 0xFE] } else { vec![0xFE, 0xFF] };
+    let mut b = if le {
+        vec![0xFF, 0xFE]
+    } else {
+        vec![0xFE, 0xFF]
+    };
     for u in t.encode_utf16() {
         b.extend_from_slice(&if le { u.to_le_bytes() } else { u.to_be_bytes() });
     }
@@ -109,7 +118,12 @@ fn batch_paths_start_at_the_jobs_folder_from_any_cwd() {
     )
     .unwrap();
     let o = ddc_in(&other, &["batch", s(&jf), "--json"]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stdout));
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stdout)
+    );
     assert!(d.join("o.csv").exists());
     assert!(!other.join("o.csv").exists());
 }

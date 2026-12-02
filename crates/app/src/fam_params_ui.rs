@@ -31,12 +31,10 @@ struct View {
 
 fn read(m: &Model, id: i64) -> Option<View> {
     let s = m.component(id).ok()?;
-    let fid = m
-        .families()
-        .ok()?
-        .into_iter()
-        .map(|f| f.0)
-        .find(|f| m.comp_types(*f).is_ok_and(|t| t.iter().any(|t| t.0 == s.ctype)))?;
+    let fid = m.families().ok()?.into_iter().map(|f| f.0).find(|f| {
+        m.comp_types(*f)
+            .is_ok_and(|t| t.iter().any(|t| t.0 == s.ctype))
+    })?;
     Some(View {
         fid,
         ctype: s.ctype,
@@ -72,14 +70,21 @@ fn value_src(kind: Kind, s: &str) -> Result<String, String> {
     }
     let bare = crate::units::parse_locale_number(s, crate::units::ui_decimal_mark()).is_ok();
     if kind == Kind::Length && bare {
-        let m = crate::units::parse_length(s, crate::units::active_units()).map_err(|e| format!("{e:?}"))?;
+        let m = crate::units::parse_length(s, crate::units::active_units())
+            .map_err(|e| format!("{e:?}"))?;
         return Ok(format!("{m}m"));
     }
     Ok(s.to_string())
 }
 
 /// Applies a field: `= …` sets a formula; a value goes on the instance or its type.
-pub fn commit_param(m: &mut Model, inst: i64, fid: i64, name: &str, text: &str) -> Result<(), ddc_model::Error> {
+pub fn commit_param(
+    m: &mut Model,
+    inst: i64,
+    fid: i64,
+    name: &str,
+    text: &str,
+) -> Result<(), ddc_model::Error> {
     let f = m.family(fid)?;
     let p = f
         .param(name)
@@ -131,20 +136,31 @@ pub fn types_tsv(t: &TypesTable) -> String {
             out.push('\t');
             let t = value_text(c.kind, v);
             // numbers read back without the space before the unit; text keeps its spaces
-            out.push_str(&if c.kind.is_text() { t } else { t.replace(' ', "") });
+            out.push_str(&if c.kind.is_text() {
+                t
+            } else {
+                t.replace(' ', "")
+            });
         }
     }
     out
 }
 
-fn run(ed: &mut Editor, f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) {
+fn run(
+    ed: &mut Editor,
+    f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static,
+) {
     match ed.run_op(OpFn(Arc::new(f))) {
         Ok(()) => ed.revision += 1,
         Err(e) => ed.status = Some(e.to_string()),
     }
 }
 
-fn buf(ui: &egui::Ui, key: impl std::hash::Hash, init: impl FnOnce() -> String) -> (egui::Id, String) {
+fn buf(
+    ui: &egui::Ui,
+    key: impl std::hash::Hash,
+    init: impl FnOnce() -> String,
+) -> (egui::Id, String) {
     let id = egui::Id::new(("ddc.fam_params", key));
     let s = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(init);
     (id, s)
@@ -186,9 +202,18 @@ fn params(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, rk: (u64, u64),
         for p in &f.params {
             let was = shown(f, &p.name, &v.type_vals, &v.inst_vals);
             let (bid, mut b) = buf(ui, (id, rk, &p.name), || was.clone());
-            let tip = tr_str(ru, if p.instance { "fam_params.tip_instance" } else { "fam_params.tip_type" });
+            let tip = tr_str(
+                ru,
+                if p.instance {
+                    "fam_params.tip_instance"
+                } else {
+                    "fam_params.tip_type"
+                },
+            );
             // Enter or leaving an untouched field writes nothing
-            if let Some(t) = ui_kit::kv_edit(ui, &p.name, &mut b, "", tip).filter(|t| t.trim() != was.trim()) {
+            if let Some(t) =
+                ui_kit::kv_edit(ui, &p.name, &mut b, "", tip).filter(|t| t.trim() != was.trim())
+            {
                 todo = Some((p.name.clone(), t));
             }
             ui.data_mut(|d| d.insert_temp(bid, b));
@@ -215,7 +240,10 @@ fn show_if(ui: &mut egui::Ui, ed: &mut Editor, v: &View, ru: bool) {
     }
     ui_kit::group_title(ui, tr_str(ru, "fam_params.show_if"));
     let sid = egui::Id::new(("ddc.fam_params.show_if", v.fid));
-    let mut sel = ui.data(|d| d.get_temp::<usize>(sid)).unwrap_or(0).min(targets.len() - 1);
+    let mut sel = ui
+        .data(|d| d.get_temp::<usize>(sid))
+        .unwrap_or(0)
+        .min(targets.len() - 1);
     let mut todo = None;
     ui_kit::props(ui, "fam_params.show_if", |ui| {
         ui_kit::kv_dropdown(ui, tr_str(ru, "fam_params.body"), sid, &mut sel, &targets);
@@ -228,8 +256,14 @@ fn show_if(ui: &mut egui::Ui, ed: &mut Editor, v: &View, ru: bool) {
             .map(|x| expr_text(&x.1))
             .unwrap_or_default();
         let (bid, mut b) = buf(ui, ("show_if", v.fid, target, cur.clone()), || cur.clone());
-        if let Some(t) = ui_kit::kv_edit(ui, tr_str(ru, "fam_params.condition"), &mut b, "", tr_str(ru, "fam_params.tip_condition"))
-            .filter(|t| t.trim() != cur.trim())
+        if let Some(t) = ui_kit::kv_edit(
+            ui,
+            tr_str(ru, "fam_params.condition"),
+            &mut b,
+            "",
+            tr_str(ru, "fam_params.tip_condition"),
+        )
+        .filter(|t| t.trim() != cur.trim())
         {
             todo = Some((target.to_string(), t));
         }
@@ -238,7 +272,9 @@ fn show_if(ui: &mut egui::Ui, ed: &mut Editor, v: &View, ru: bool) {
     ui.data_mut(|d| d.insert_temp(sid, sel));
     if let Some((target, cond)) = todo {
         let fid = v.fid;
-        run(ed, move |m| m.family_set_visible(fid, &target, Some(cond.as_str())));
+        run(ed, move |m| {
+            m.family_set_visible(fid, &target, Some(cond.as_str()))
+        });
     }
 }
 
@@ -252,8 +288,14 @@ fn dim_to_param(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, ru: bool)
         egui::Id::new(("ddc.fam_params.dim_a", v.fid)),
         egui::Id::new(("ddc.fam_params.dim_b", v.fid)),
     );
-    let mut a = ui.data(|d| d.get_temp::<usize>(aid)).unwrap_or(0).min(names.len() - 1);
-    let mut b = ui.data(|d| d.get_temp::<usize>(bid)).unwrap_or(1).min(names.len() - 1);
+    let mut a = ui
+        .data(|d| d.get_temp::<usize>(aid))
+        .unwrap_or(0)
+        .min(names.len() - 1);
+    let mut b = ui
+        .data(|d| d.get_temp::<usize>(bid))
+        .unwrap_or(1)
+        .min(names.len() - 1);
     let (nid, mut name) = buf(ui, ("dim_name", v.fid), String::new);
     let iid = egui::Id::new(("ddc.fam_params.dim_inst", v.fid));
     let mut inst = ui.data(|d| d.get_temp::<bool>(iid)).unwrap_or(false);
@@ -261,13 +303,24 @@ fn dim_to_param(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, ru: bool)
     ui_kit::props(ui, "fam_params.dim", |ui| {
         ui_kit::kv_dropdown(ui, tr_str(ru, "fam_params.from"), aid, &mut a, &names);
         ui_kit::kv_dropdown(ui, tr_str(ru, "fam_params.to"), bid, &mut b, &names);
-        if ui_kit::kv_edit(ui, tr_str(ru, "fam_params.name"), &mut name, "", tr_str(ru, "fam_params.tip_name")).is_some() {
+        if ui_kit::kv_edit(
+            ui,
+            tr_str(ru, "fam_params.name"),
+            &mut name,
+            "",
+            tr_str(ru, "fam_params.tip_name"),
+        )
+        .is_some()
+        {
             go = true;
         }
     });
     let th = ddc_ui::theme::of(ui.ctx());
     ddc_ui::widgets::checkbox(ui, &th, &mut inst, tr_str(ru, "fam_params.instance"));
-    if Button::secondary(tr_str(ru, "fam_params.make")).show(ui, &th).clicked() {
+    if Button::secondary(tr_str(ru, "fam_params.make"))
+        .show(ui, &th)
+        .clicked()
+    {
         go = true;
     }
     ui.data_mut(|d| {
@@ -284,23 +337,28 @@ fn dim_to_param(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, ru: bool)
 
 fn types(ui: &mut egui::Ui, ed: &mut Editor, v: &View, ru: bool) {
     let t = &v.types;
-    egui::Grid::new(("ddc.fam_params.types", v.fid)).striped(true).show(ui, |ui| {
-        ui.strong(tr_str(ru, "fam_params.type"));
-        for c in &t.columns {
-            ui.strong(&c.name);
-        }
-        ui.end_row();
-        for r in &t.rows {
-            let cur = if r.id == v.ctype { "● " } else { "" };
-            ui.label(format!("{cur}{}", r.name));
-            for (c, x) in t.columns.iter().zip(&r.values) {
-                ui.label(value_text(c.kind, x));
+    egui::Grid::new(("ddc.fam_params.types", v.fid))
+        .striped(true)
+        .show(ui, |ui| {
+            ui.strong(tr_str(ru, "fam_params.type"));
+            for c in &t.columns {
+                ui.strong(&c.name);
             }
             ui.end_row();
-        }
-    });
+            for r in &t.rows {
+                let cur = if r.id == v.ctype { "● " } else { "" };
+                ui.label(format!("{cur}{}", r.name));
+                for (c, x) in t.columns.iter().zip(&r.values) {
+                    ui.label(value_text(c.kind, x));
+                }
+                ui.end_row();
+            }
+        });
     let th = ddc_ui::theme::of(ui.ctx());
-    if Button::secondary(tr_str(ru, "fam_params.copy")).show(ui, &th).clicked() {
+    if Button::secondary(tr_str(ru, "fam_params.copy"))
+        .show(ui, &th)
+        .clicked()
+    {
         ui.ctx().copy_text(types_tsv(t));
     }
     let (pid, mut paste) = buf(ui, ("paste", v.fid), String::new);
@@ -309,7 +367,9 @@ fn types(ui: &mut egui::Ui, ed: &mut Editor, v: &View, ru: bool) {
             .hint_text(tr_str(ru, "fam_params.paste_hint"))
             .desired_rows(3),
     );
-    let apply = Button::secondary(tr_str(ru, "fam_params.paste")).show(ui, &th).clicked()
+    let apply = Button::secondary(tr_str(ru, "fam_params.paste"))
+        .show(ui, &th)
+        .clicked()
         && !paste.trim().is_empty();
     if apply {
         let (fid, text) = (v.fid, paste.clone());
@@ -354,9 +414,19 @@ mod tests {
     fn a_field_sets_a_value_or_a_formula() {
         let (mut m, fid, id) = fx();
         commit_param(&mut m, id, fid, "Tag", "B").unwrap();
-        assert!(m.component(id).unwrap().values.contains(&("Tag".into(), Value::Text("B".into()))));
+        assert!(m
+            .component(id)
+            .unwrap()
+            .values
+            .contains(&("Tag".into(), Value::Text("B".into()))));
         commit_param(&mut m, id, fid, "Width", "= 600mm + 200mm").unwrap();
-        assert!(m.family(fid).unwrap().param("Width").unwrap().formula.is_some());
+        assert!(m
+            .family(fid)
+            .unwrap()
+            .param("Width")
+            .unwrap()
+            .formula
+            .is_some());
         commit_param(&mut m, id, fid, "Width", "900mm").unwrap();
         let f = m.family(fid).unwrap();
         assert!(f.param("Width").unwrap().formula.is_none());

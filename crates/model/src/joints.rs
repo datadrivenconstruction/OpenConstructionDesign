@@ -96,7 +96,10 @@ fn bad<T>(m: impl Into<String>) -> Result<T, Error> {
 
 fn frame_text(f: &JFrame) -> String {
     let v = [f.o, f.z, f.x].concat();
-    v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" ")
+    v.iter()
+        .map(|x| x.to_string())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn frame_parse(s: &str) -> Result<JFrame, Error> {
@@ -120,8 +123,15 @@ fn pair(lo: Option<f64>, hi: Option<f64>) -> Option<(f64, f64)> {
     lo.zip(hi)
 }
 
-fn check_limits(kind: JointKind, rot: Option<(f64, f64)>, slide: Option<(f64, f64)>) -> Result<(), Error> {
-    for (l, ok, what) in [(rot, kind.turns(), "angle"), (slide, kind.slides(), "slide")] {
+fn check_limits(
+    kind: JointKind,
+    rot: Option<(f64, f64)>,
+    slide: Option<(f64, f64)>,
+) -> Result<(), Error> {
+    for (l, ok, what) in [
+        (rot, kind.turns(), "angle"),
+        (slide, kind.slides(), "slide"),
+    ] {
         if let Some((lo, hi)) = l {
             if !ok {
                 return bad(format!("a {} joint has no {what}", kind.name()));
@@ -160,10 +170,14 @@ fn pose(db: &Connection, comp: i64) -> Result<(Pose, f64), Error> {
         return bad(format!("no such component {comp}"));
     };
     if mirror {
-        return bad(format!("component {comp} is mirrored: joints need an unmirrored instance"));
+        return bad(format!(
+            "component {comp} is mirrored: joints need an unmirrored instance"
+        ));
     }
     if hosted {
-        return bad(format!("component {comp} is hosted: joints need a free-standing instance"));
+        return bad(format!(
+            "component {comp} is hosted: joints need a free-standing instance"
+        ));
     }
     let p = Placement {
         origin: (x, y, el + z),
@@ -173,7 +187,13 @@ fn pose(db: &Connection, comp: i64) -> Result<(Pose, f64), Error> {
     };
     let m = p.matrix();
     let r = [[m[0], m[1], m[2]], [m[4], m[5], m[6]], [m[8], m[9], m[10]]];
-    Ok((Pose { t: [x, y, el + z], r }, el))
+    Ok((
+        Pose {
+            t: [x, y, el + z],
+            r,
+        },
+        el,
+    ))
 }
 
 /// Plan turn and tilt of a rotation: world = Rz(turn) * tilt; the turn keeps the local x
@@ -198,7 +218,18 @@ fn split_rotation(r: &[[f64; 3]; 3]) -> (f64, Option<[f64; 4]>) {
     (yaw, Some(matrix_quat(t)))
 }
 
-fn read_row(r: &rusqlite::Row) -> rusqlite::Result<(i64, String, String, i64, Option<i64>, String, String, [Option<f64>; 4])> {
+fn read_row(
+    r: &rusqlite::Row,
+) -> rusqlite::Result<(
+    i64,
+    String,
+    String,
+    i64,
+    Option<i64>,
+    String,
+    String,
+    [Option<f64>; 4],
+)> {
     Ok((
         r.get(0)?,
         r.get(1)?,
@@ -253,10 +284,7 @@ fn group(db: &Connection, comp: i64) -> Result<(Vec<i64>, Vec<JointRow>), Error>
             break;
         }
     }
-    let joints = js
-        .into_iter()
-        .filter(|j| comps.contains(&j.a))
-        .collect();
+    let joints = js.into_iter().filter(|j| comps.contains(&j.a)).collect();
     Ok((comps.into_iter().collect(), joints))
 }
 
@@ -276,7 +304,12 @@ fn built(db: &Connection, comp: i64) -> Result<Built, Error> {
         poses.push(p);
         elev.push(e);
     }
-    let at = |c: i64| comps.iter().position(|x| *x == c).expect("instance of the group");
+    let at = |c: i64| {
+        comps
+            .iter()
+            .position(|x| *x == c)
+            .expect("instance of the group")
+    };
     let asm = Assembly {
         grounded: vec![false; comps.len()],
         poses,
@@ -308,7 +341,10 @@ impl Built {
             JointError::Limit { joint, value } => {
                 format!("joint {} would leave its limits ({value:.4})", name(joint))
             }
-            JointError::NoPart(p) => format!("no such component {}", self.comps.get(p).copied().unwrap_or(-1)),
+            JointError::NoPart(p) => format!(
+                "no such component {}",
+                self.comps.get(p).copied().unwrap_or(-1)
+            ),
             e => format!("joint: {e}"),
         })
     }
@@ -323,12 +359,8 @@ impl Built {
 
 /// Deletes the joints of an instance being deleted; the returned undo puts them back.
 pub(crate) fn detach(db: &Connection, comp: i64) -> Result<Inv, Error> {
-    let inv = Inv::default().restore_where(
-        db,
-        "asm_joint",
-        "a=?1 OR b=?1",
-        &[Value::Integer(comp)],
-    )?;
+    let inv =
+        Inv::default().restore_where(db, "asm_joint", "a=?1 OR b=?1", &[Value::Integer(comp)])?;
     db.execute("DELETE FROM asm_joint WHERE a=?1 OR b=?1", [comp])?;
     Ok(inv)
 }
@@ -463,7 +495,10 @@ impl Model {
     pub fn joint_drive(&mut self, id: i64, c: Coord, value: f64) -> Result<f64, Error> {
         let j = self.joint(id)?;
         let b = built(&self.db, j.a)?;
-        let d = b.asm.drive(b.index(id)?, c, value, &[]).map_err(|e| b.err(e))?;
+        let d = b
+            .asm
+            .drive(b.index(id)?, c, value, &[])
+            .map_err(|e| b.err(e))?;
         let mut moves = vec![];
         for (i, p) in d.poses.iter().enumerate() {
             let old = &b.asm.poses[i];
@@ -473,7 +508,14 @@ impl Model {
                 continue;
             }
             let (yaw, tilt) = split_rotation(&p.r);
-            moves.push((b.comps[i], p.t[0], p.t[1], p.t[2] - b.elev[i], yaw, tilt_text(tilt)));
+            moves.push((
+                b.comps[i],
+                p.t[0],
+                p.t[1],
+                p.t[2] - b.elev[i],
+                yaw,
+                tilt_text(tilt),
+            ));
         }
         self.op("joint_drive", |db| {
             let mut inv = Inv::default();

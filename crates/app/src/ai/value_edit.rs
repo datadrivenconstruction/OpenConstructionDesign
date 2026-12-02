@@ -56,7 +56,10 @@ pub enum Read {
     Number,
     Text,
     /// A length in project units, kept in the Properties row's range.
-    Len { lo: f64, hi: f64 },
+    Len {
+        lo: f64,
+        hi: f64,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -99,19 +102,46 @@ fn dist(a: (f64, f64), b: (f64, f64)) -> f64 {
 fn nums(e: &NewElem) -> Vec<(Num, f64)> {
     use Num::*;
     match e {
-        NewElem::Wall { a, b, base_offset, height, .. }
-        | NewElem::Curtain { a, b, base_offset, height, .. } => {
-            vec![(Length, dist(*a, *b)), (Height, *height), (BaseOffset, *base_offset)]
+        NewElem::Wall {
+            a,
+            b,
+            base_offset,
+            height,
+            ..
         }
-        NewElem::Opening { width, height, sill, .. } => {
+        | NewElem::Curtain {
+            a,
+            b,
+            base_offset,
+            height,
+            ..
+        } => {
+            vec![
+                (Length, dist(*a, *b)),
+                (Height, *height),
+                (BaseOffset, *base_offset),
+            ]
+        }
+        NewElem::Opening {
+            width,
+            height,
+            sill,
+            ..
+        } => {
             vec![(Width, *width), (Height, *height), (Sill, *sill)]
         }
         NewElem::Slab { offset, .. } => vec![(Offset, *offset)],
         NewElem::Room { height, .. } | NewElem::Ceiling { height, .. } => vec![(Height, *height)],
-        NewElem::Column { base_offset, top_offset, .. } => {
+        NewElem::Column {
+            base_offset,
+            top_offset,
+            ..
+        } => {
             vec![(BaseOffset, *base_offset), (TopOffset, *top_offset)]
         }
-        NewElem::Roof { offset, overhang, .. } => vec![(Offset, *offset), (Overhang, *overhang)],
+        NewElem::Roof {
+            offset, overhang, ..
+        } => vec![(Offset, *offset), (Overhang, *overhang)],
         _ => vec![],
     }
 }
@@ -253,7 +283,12 @@ pub fn check(e: &Editable, text: &str, u: Units, cat: &Catalog) -> Result<Value,
         Read::Text => Ok(Value::Text(t.to_string())),
         Read::Len { lo, hi } => crate::ui_kit::len_commit(t, u, lo, hi, mark)
             .map(Value::Metres)
-            .map_err(|err| cat.tf("ai.value.bad_len", &[("name", &name), ("why", &err.text(ru))])),
+            .map_err(|err| {
+                cat.tf(
+                    "ai.value.bad_len",
+                    &[("name", &name), ("why", &err.text(ru))],
+                )
+            }),
     }
 }
 
@@ -333,7 +368,10 @@ pub fn refusal(field: &Field, value: &Value, u: Units, ru: bool) -> String {
 pub fn write(op: &mut PlanOp, field: &Field, value: &Value) -> bool {
     match (op, field, value) {
         (PlanOp::Assign { set, .. }, Field::Assign(key), Value::Text(t)) => {
-            match set.iter_mut().find(|a| a.key == *key && matches!(a.val, Val::Lit(_))) {
+            match set
+                .iter_mut()
+                .find(|a| a.key == *key && matches!(a.val, Val::Lit(_)))
+            {
                 Some(a) => {
                     a.val = Val::Lit(t.clone());
                     true
@@ -412,12 +450,22 @@ mod tests {
     #[test]
     fn a_wall_length_moves_only_the_end_and_keeps_the_direction() {
         let mut it = wall_item();
-        let f = Field::Create { index: 0, num: Num::Length };
+        let f = Field::Create {
+            index: 0,
+            num: Num::Length,
+        };
         assert!(write(&mut it.op, &f, &Value::Metres(5.5)));
-        let PlanOp::Create { items, .. } = &it.op else { unreachable!() };
-        let NewElem::Wall { a, b, .. } = &items[0] else { unreachable!() };
+        let PlanOp::Create { items, .. } = &it.op else {
+            unreachable!()
+        };
+        let NewElem::Wall { a, b, .. } = &items[0] else {
+            unreachable!()
+        };
         assert_eq!(*a, (0.0, 5.0));
-        assert!((b.0 - 5.5).abs() < 1e-12 && (b.1 - 5.0).abs() < 1e-12, "{b:?}");
+        assert!(
+            (b.0 - 5.5).abs() < 1e-12 && (b.1 - 5.0).abs() < 1e-12,
+            "{b:?}"
+        );
         // a value the op does not hold leaves it as it was
         let before = format!("{:?}", it.op);
         let far = Field::Create {
@@ -425,7 +473,11 @@ mod tests {
             num: Num::Height,
         };
         assert!(!write(&mut it.op, &far, &Value::Metres(2.0)));
-        assert!(!write(&mut it.op, &Field::Assign("Rating".into()), &Value::Text("B".into())));
+        assert!(!write(
+            &mut it.op,
+            &Field::Assign("Rating".into()),
+            &Value::Text("B".into())
+        ));
         assert_eq!(format!("{:?}", it.op), before);
     }
 
@@ -444,7 +496,9 @@ mod tests {
         assert_eq!(nums, vec![Num::Length, Num::Height, Num::BaseOffset]);
         assert_eq!(e[0].value, Value::Metres(6.0));
         for x in &e {
-            let Read::Len { lo, hi } = x.read else { panic!("{x:?}") };
+            let Read::Len { lo, hi } = x.read else {
+                panic!("{x:?}")
+            };
             assert!(lo < hi, "{x:?}");
         }
     }
@@ -457,10 +511,17 @@ mod tests {
         let len = editables(&ed, std::slice::from_ref(&it), &it).remove(0);
         for lang in [Lang::En, Lang::Ru] {
             let cat = Catalog::new(lang);
-            let at = Editable { value: Value::Metres(5.5), ..len.clone() };
+            let at = Editable {
+                value: Value::Metres(5.5),
+                ..len.clone()
+            };
             let text = shown(&at, u, DecimalMark::for_lang(lang));
             let back = check(&len, &text, u, &cat).unwrap();
-            assert_eq!(back, Value::Metres(5.5), "{lang:?}: the shown text {text:?} reads back");
+            assert_eq!(
+                back,
+                Value::Metres(5.5),
+                "{lang:?}: the shown text {text:?} reads back"
+            );
             let err = check(&len, "abc", u, &cat).unwrap_err();
             assert!(err.contains(&cat.t("geom.length")), "{lang:?}: {err}");
             assert!(!err.contains("ai.value."), "{lang:?}: {err}");
@@ -499,22 +560,38 @@ mod tests {
     fn a_value_the_draft_cannot_take_is_refused_by_name() {
         let ed = Editor::new_in_memory().unwrap();
         let u = ed.tool.units;
-        let len = Field::Create { index: 0, num: Num::Length };
+        let len = Field::Create {
+            index: 0,
+            num: Num::Length,
+        };
         let mut op = wall_item().op;
-        assert!(!write(&mut op, &len, &Value::Metres(0.0)), "a wall of no length");
-        assert_eq!(format!("{op:?}"), format!("{:?}", wall_item().op), "the draft keeps its wall");
+        assert!(
+            !write(&mut op, &len, &Value::Metres(0.0)),
+            "a wall of no length"
+        );
+        assert_eq!(
+            format!("{op:?}"),
+            format!("{:?}", wall_item().op),
+            "the draft keeps its wall"
+        );
         for ru in [false, true] {
             let lang = crate::flag_lang(ru);
             let cat = Catalog::new(lang);
             let why = refusal(&len, &Value::Metres(0.0), u, ru);
             let zero = crate::ui_kit::len_text(0.0, u, DecimalMark::for_lang(lang));
-            let want = cat.tf("ai.value.bad", &[("text", &zero), ("name", &cat.t("geom.length"))]);
+            let want = cat.tf(
+                "ai.value.bad",
+                &[("text", &zero), ("name", &cat.t("geom.length"))],
+            );
             assert_eq!(why, want, "{lang:?}");
             assert!(!why.contains("ai.value") && !why.contains("geom."), "{why}");
         }
         let key = Field::Assign("Rating".into());
         let mut op = wall_item().op;
-        assert!(!write(&mut op, &key, &Value::Text("A".into())), "a wall has no assignments");
+        assert!(
+            !write(&mut op, &key, &Value::Text("A".into())),
+            "a wall has no assignments"
+        );
         let why = refusal(&key, &Value::Text("A".into()), u, false);
         assert!(why.contains("\"A\"") && why.contains("Rating"), "{why}");
     }

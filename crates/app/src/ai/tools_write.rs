@@ -5,8 +5,8 @@
 
 use super::fmt::{self, Out};
 use super::materials;
-use super::rel_value;
 use super::plan::{self, ElRef, FindingRef, NewElem, NewType, PlanOp, Targets, VariantInfo};
+use super::rel_value;
 use super::rows;
 use super::session::{Core, Done, FromWorker, Handler};
 use super::sets::{norm_cat, parse_set};
@@ -48,18 +48,36 @@ pub const HANDLERS: [(&str, Handler); 52] = [
     ("create_terrain", super::modify_cmds::create_terrain),
     ("set_material", super::modify_cmds::set_material),
     (ddc_ai::catalog::ELEM_SET, super::elem_tools::elem_set),
-    (ddc_ai::catalog::ELEM_SET_TYPE, super::elem_tools::elem_set_type),
-    (ddc_ai::catalog::MEASURE_SAVE, super::form_cmds::measure_save),
+    (
+        ddc_ai::catalog::ELEM_SET_TYPE,
+        super::elem_tools::elem_set_type,
+    ),
+    (
+        ddc_ai::catalog::MEASURE_SAVE,
+        super::form_cmds::measure_save,
+    ),
     (ddc_ai::catalog::EDIT_MASS, super::form_cmds::edit_mass),
-    (ddc_ai::catalog::MASS_TO_FAMILY, super::form_cmds::mass_to_family),
-    (ddc_ai::catalog::MAKE_FAMILY, super::modify_cmds::make_family),
+    (
+        ddc_ai::catalog::MASS_TO_FAMILY,
+        super::form_cmds::mass_to_family,
+    ),
+    (
+        ddc_ai::catalog::MAKE_FAMILY,
+        super::modify_cmds::make_family,
+    ),
     ("edit_wall_type", super::type_lib_tools::edit_wall_type),
     ("copy_types_from", super::type_lib_tools::copy_types_from),
     ("update_elements", update_elements),
     ("replace_type", replace_type),
     ("create_elements", create_elements),
-    (ddc_ai::catalog::UNDERLAY_TRACE, super::attach::underlay_trace),
-    (ddc_ai::catalog::PLAN_FROM_IMAGE, super::plan_read::plan_from_image),
+    (
+        ddc_ai::catalog::UNDERLAY_TRACE,
+        super::attach::underlay_trace,
+    ),
+    (
+        ddc_ai::catalog::PLAN_FROM_IMAGE,
+        super::plan_read::plan_from_image,
+    ),
     ("delete_elements", delete_elements),
     ("create_type", create_type),
     ("add_param", add_param),
@@ -79,7 +97,10 @@ pub const HANDLERS: [(&str, Handler); 52] = [
 
 /// The reason is cut to its cap and loses control characters, newlines included.
 pub fn why_of(a: &J) -> String {
-    fmt::clip(a["why"].as_str().unwrap_or_default().trim(), ddc_ai::catalog::MAX_WHY_CHARS)
+    fmt::clip(
+        a["why"].as_str().unwrap_or_default().trim(),
+        ddc_ai::catalog::MAX_WHY_CHARS,
+    )
 }
 
 pub fn title_of(a: &J) -> String {
@@ -166,7 +187,11 @@ fn assign_of(
         }
         J::String(s) => {
             let s = fmt::visible(s);
-            let shorthand = || LENGTH_FIELDS.contains(&k.as_str()).then(|| rel_value::parse(&s));
+            let shorthand = || {
+                LENGTH_FIELDS
+                    .contains(&k.as_str())
+                    .then(|| rel_value::parse(&s))
+            };
             query::rel(&k, &s)
                 .or_else(|| shorthand().flatten())
                 .unwrap_or(query::Val::Lit(s))
@@ -239,13 +264,22 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     for (k, v) in set_arg {
         set.push(assign_of(c, &defs, k, v)?);
     }
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::Assign { target, set }, cx.actor)?;
+    let added = c.add_item(
+        title_of(a),
+        why_of(a),
+        PlanOp::Assign { target, set },
+        cx.actor,
+    )?;
     let mut out = added_of(added, vec![]);
     out.skipped = c
         .plan
         .skips
         .get(&out.id)
-        .map(|l| l.iter().map(|s| format!("{}:{}: {}", s.cat, s.id, fmt::text(&s.why))).collect())
+        .map(|l| {
+            l.iter()
+                .map(|s| format!("{}:{}: {}", s.cat, s.id, fmt::text(&s.why)))
+                .collect()
+        })
         .unwrap_or_default();
     Ok(reply(c, &out))
 }
@@ -255,7 +289,12 @@ fn replace_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let to =
         ElRef::parse(a["to"].as_str().ok_or("to must be a type reference")?).map_err(|e| e.0)?;
     plan::type_table(&to.cat).map_err(|e| e.0)?;
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::ReplaceType { target, to }, cx.actor)?;
+    let added = c.add_item(
+        title_of(a),
+        why_of(a),
+        PlanOp::ReplaceType { target, to },
+        cx.actor,
+    )?;
     Ok(reply(c, &added_of(added, vec![])))
 }
 
@@ -355,7 +394,10 @@ pub(super) fn level_of(c: &Core, o: &J, k: &str, default: i64) -> Result<i64, St
     if super::create_more::level_known(c, id) {
         Ok(id)
     } else {
-        Err(CmdError::wire(ErrorCode::NotFound, format!("no level {id}: see list_levels")))
+        Err(CmdError::wire(
+            ErrorCode::NotFound,
+            format!("no level {id}: see list_levels"),
+        ))
     }
 }
 
@@ -399,10 +441,21 @@ fn stair_shape(o: &J) -> Result<ddc_model::StairShape, String> {
     Ok(match o["shape"].as_str().ok_or("shape must be text")? {
         "straight" => ddc_model::StairShape::Straight,
         "l" => ddc_model::StairShape::L { left, first },
-        "u" => ddc_model::StairShape::U { left, first, gap: f(o, "gap", 0.0)? },
+        "u" => ddc_model::StairShape::U {
+            left,
+            first,
+            gap: f(o, "gap", 0.0)?,
+        },
         "spiral" => {
-            let num = |k: &str| o[k].as_f64().ok_or_else(|| format!("a spiral stair needs {k}"));
-            ddc_model::StairShape::Spiral { radius: num("radius")?, core: num("core")?, turn: num("turn")? }
+            let num = |k: &str| {
+                o[k].as_f64()
+                    .ok_or_else(|| format!("a spiral stair needs {k}"))
+            };
+            ddc_model::StairShape::Spiral {
+                radius: num("radius")?,
+                core: num("core")?,
+                turn: num("turn")?,
+            }
         }
         other => return Err(format!("shape {other} is straight, l, u or spiral")),
     })
@@ -459,11 +512,19 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             top_offset: f(
                 o,
                 "top_offset",
-                if o["top_level"].is_null() { STOREY } else { 0.0 },
+                if o["top_level"].is_null() {
+                    STOREY
+                } else {
+                    0.0
+                },
             )?,
             rotation: f(o, "rotation", 0.0)?,
             structural: o["structural"].as_bool().unwrap_or(true),
-            top_at: if o["top_at"].is_null() { None } else { Some(p2(&o["top_at"], "top_at")?) },
+            top_at: if o["top_at"].is_null() {
+                None
+            } else {
+                Some(p2(&o["top_at"], "top_at")?)
+            },
         },
         "beam" => NewElem::Beam {
             level,
@@ -516,7 +577,12 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             let origin = p2(&o["origin"], "origin")?;
             let angle = f(o, "angle", 0.0)?;
             if o["shape"].is_null() {
-                NewElem::Stair { level, top_level, origin, angle }
+                NewElem::Stair {
+                    level,
+                    top_level,
+                    origin,
+                    angle,
+                }
             } else {
                 NewElem::GenStair {
                     level,
@@ -634,7 +700,12 @@ pub(super) fn create_raw(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<(u32, A
         .enumerate()
         .map(|(i, e)| format!("{}:n{}", e.cat(), slot0 + i as u32))
         .collect();
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items }, cx.actor)?;
+    let added = c.add_item(
+        title_of(a),
+        why_of(a),
+        PlanOp::Create { slot0, items },
+        cx.actor,
+    )?;
     Ok((slot0, added_of(added, created)))
 }
 
@@ -643,14 +714,13 @@ pub(super) fn create_raw(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<(u32, A
 fn create_grids(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let set = super::grid_tool::set_of(a)?;
     let lines = crate::grid_set::lines(&set)?;
-    let taken: Vec<String> = c
-        .ed
-        .model
-        .grids()
-        .map_err(|e| e.to_string())?
-        .into_iter()
-        .map(|g| g.name)
-        .collect();
+    let taken: Vec<String> =
+        c.ed.model
+            .grids()
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .map(|g| g.name)
+            .collect();
     if let Some(l) = lines.iter().find(|l| taken.contains(&l.name)) {
         return Err(format!(
             "grid {} already exists: give the family another start label",
@@ -659,13 +729,23 @@ fn create_grids(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     let items: Vec<NewElem> = lines
         .into_iter()
-        .map(|l| NewElem::Grid { name: l.name, a: l.a, b: l.b })
+        .map(|l| NewElem::Grid {
+            name: l.name,
+            a: l.a,
+            b: l.b,
+        })
         .collect();
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(items.len() as u32, item);
-    let created: Vec<String> =
-        (0..items.len() as u32).map(|i| format!("grid:n{}", slot0 + i)).collect();
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items }, cx.actor)?;
+    let created: Vec<String> = (0..items.len() as u32)
+        .map(|i| format!("grid:n{}", slot0 + i))
+        .collect();
+    let added = c.add_item(
+        title_of(a),
+        why_of(a),
+        PlanOp::Create { slot0, items },
+        cx.actor,
+    )?;
     Ok(reply(c, &added_of(added, created)))
 }
 
@@ -701,7 +781,9 @@ pub(super) fn member_level(c: &Core, r: &ElRef) -> Option<i64> {
         _ => return None,
     };
     let q = format!("SELECT level FROM {table} WHERE id={id}");
-    rows::sql_rows(&c.ed.model, &q, |r| r.get::<_, i64>(0)).into_iter().next()
+    rows::sql_rows(&c.ed.model, &q, |r| r.get::<_, i64>(0))
+        .into_iter()
+        .next()
 }
 
 /// Steel connections as one plan item: the named members with a type, or every free node of
@@ -719,13 +801,23 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         J::Array(l) => l
             .iter()
             .map(|v| {
-                let s = v.as_str().ok_or("members must be references like column:3")?;
+                let s = v
+                    .as_str()
+                    .ok_or("members must be references like column:3")?;
                 let r = ElRef::parse(s).map_err(|e| e.0)?;
-                let cat = norm_cat(&r.cat).or((r.cat.trim() == "brace").then_some("brace")).unwrap_or("");
+                let cat = norm_cat(&r.cat)
+                    .or((r.cat.trim() == "brace").then_some("brace"))
+                    .unwrap_or("");
                 if !ddc_model::STEEL_MEMBER_KINDS.contains(&cat) {
-                    return Err(format!("{}: only columns, beams and braces connect", fmt::text(s)));
+                    return Err(format!(
+                        "{}: only columns, beams and braces connect",
+                        fmt::text(s)
+                    ));
                 }
-                Ok(ElRef { cat: cat.to_string(), id: r.id })
+                Ok(ElRef {
+                    cat: cat.to_string(),
+                    id: r.id,
+                })
             })
             .collect::<Result<Vec<_>, String>>()?,
         _ => return Err("members must be a list".into()),
@@ -737,7 +829,9 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             _ => Some(level_of(c, a, "level", 0)?),
         };
         let found =
-            c.ed.model.steel_conn_candidates(kind, level).map_err(|e| e.to_string())?;
+            c.ed.model
+                .steel_conn_candidates(kind, level)
+                .map_err(|e| e.to_string())?;
         if found.is_empty() {
             return Err("no free node of that type: every one already has a connection (run_generator places them itself for a steel_frame with joints, e.g. a lattice tower at detail 2 or 3; list steel_conn to see them)".into());
         }
@@ -749,7 +843,10 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
                 members: s
                     .members
                     .iter()
-                    .map(|(cat, id)| ElRef { cat: cat.clone(), id: plan::IdOrNew::Id(*id) })
+                    .map(|(cat, id)| ElRef {
+                        cat: cat.clone(),
+                        id: plan::IdOrNew::Id(*id),
+                    })
                     .collect(),
                 params: params.clone(),
             })
@@ -777,9 +874,15 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     };
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(items.len() as u32, item);
-    let created: Vec<String> =
-        (0..items.len() as u32).map(|i| format!("steel_conn:n{}", slot0 + i)).collect();
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items }, cx.actor)?;
+    let created: Vec<String> = (0..items.len() as u32)
+        .map(|i| format!("steel_conn:n{}", slot0 + i))
+        .collect();
+    let added = c.add_item(
+        title_of(a),
+        why_of(a),
+        PlanOp::Create { slot0, items },
+        cx.actor,
+    )?;
     let mut o = Out::new(c.max_chars);
     let r = added_of(added, created);
     o.put("item", &json!(r.id));
@@ -788,14 +891,23 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     if let Some(s) = sheet {
         o.put("detailing", &s);
     }
-    o.put("note", &json!("connections are not checked by analysis until member forces exist"));
+    o.put(
+        "note",
+        &json!("connections are not checked by analysis until member forces exist"),
+    );
     Ok(o.finish().into())
 }
 
 /// The detailing sheet of a connection on existing members, built without storing it:
 /// bolt groups, plates, stiffeners, welds and the rule findings, with the note that it is no
 /// design calculation. `None` when a member is new in the plan.
-fn detailing(c: &Core, level: i64, kind: ddc_geom::steel::ConnKind, refs: &[ElRef], params: &str) -> Option<J> {
+fn detailing(
+    c: &Core,
+    level: i64,
+    kind: ddc_geom::steel::ConnKind,
+    refs: &[ElRef],
+    params: &str,
+) -> Option<J> {
     use ddc_geom::steel::detail;
     let members = refs
         .iter()
@@ -838,10 +950,16 @@ fn layers_of(fields: &J, known: &[String]) -> Result<Vec<LayerSpec>, String> {
         // one layer of `thickness` and `material`, as describe_category offers slab types
         let thickness = match &fields["thickness"] {
             J::Null => 0.2,
-            v => v.as_f64().filter(|t| *t > 0.0).ok_or("thickness must be metres above zero")?,
+            v => v
+                .as_f64()
+                .filter(|t| *t > 0.0)
+                .ok_or("thickness must be metres above zero")?,
         };
         let material = fmt::visible(fields["material"].as_str().unwrap_or("concrete"));
-        return Ok(vec![LayerSpec { material: materials::canon(known, &material), thickness }]);
+        return Ok(vec![LayerSpec {
+            material: materials::canon(known, &material),
+            thickness,
+        }]);
     };
     list.iter()
         .map(|l| {
@@ -897,7 +1015,10 @@ pub(super) fn plan_type(
         cat: cat.to_string(),
         name: fmt::text(a["name"].as_str().ok_or("name must be text")?),
         layers: layers_of(fields, &known)?,
-        shape: fields["shape"].as_str().or(fields["section"].as_str()).map(str::to_string),
+        shape: fields["shape"]
+            .as_str()
+            .or(fields["section"].as_str())
+            .map(str::to_string),
         material: materials::canon(
             &known,
             &fmt::visible(fields["material"].as_str().unwrap_or("concrete")),
@@ -952,7 +1073,8 @@ fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
 fn place_family(c: &mut Core, a: &J, def: &str, cx: &CallCx<'_>) -> Result<Done, String> {
     let p = &a["place"];
     let args = json!({ "text": def });
-    let taken = ddc_ai::family_draft::draft(&args, &|n| super::fam_tools::project_def(&c.ed.model, n));
+    let taken =
+        ddc_ai::family_draft::draft(&args, &|n| super::fam_tools::project_def(&c.ed.model, n));
     // the draft tool's hint names base_family, which this tool has not: say what works here
     if let Err(ddc_ai::family_draft::Refusal::NameTaken(n)) = taken {
         return Err(CmdError::wire(
@@ -976,7 +1098,11 @@ fn place_family(c: &mut Core, a: &J, def: &str, cx: &CallCx<'_>) -> Result<Done,
             .iter()
             .map(|(part, mat)| match mat.trim() {
                 "" => format!("{} (no material)", fmt::text(part)),
-                m => format!("{} (material {} has no look)", fmt::text(part), fmt::text(m)),
+                m => format!(
+                    "{} (material {} has no look)",
+                    fmt::text(part),
+                    fmt::text(m)
+                ),
             })
             .collect();
         return Err(CmdError::wire(
@@ -1013,7 +1139,12 @@ fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let def = a["family"].clone();
     super::geo_tools::check_family(&def)?;
     let name = fmt::text(def["name"].as_str().unwrap_or_default());
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::DefineFamily { def }, cx.actor)?;
+    let added = c.add_item(
+        title_of(a),
+        why_of(a),
+        PlanOp::DefineFamily { def },
+        cx.actor,
+    )?;
     Ok(reply(c, &added_of(added, vec![format!("family:{name}")])))
 }
 
@@ -1024,7 +1155,10 @@ fn default_level(ops: &mut [J], level: &J) {
         return;
     }
     for op in ops {
-        let solid = matches!(op["action"].as_str(), Some("solid" | "mass" | "member" | "plate"));
+        let solid = matches!(
+            op["action"].as_str(),
+            Some("solid" | "mass" | "member" | "plate")
+        );
         if let (true, Some(m)) = (solid, op.as_object_mut()) {
             m.entry("level").or_insert_with(|| level.clone());
         }
@@ -1041,24 +1175,29 @@ fn create_geometry(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         .iter()
         .enumerate()
         .filter_map(|(i, o)| match o {
-            ddc_ops::Op::Geometry(g) => Some(format!("{}:n{}", g.made_cat()?.key(), slot0 + i as u32)),
+            ddc_ops::Op::Geometry(g) => {
+                Some(format!("{}:n{}", g.made_cat()?.key(), slot0 + i as u32))
+            }
             _ => None,
         })
         .collect();
-    let added =
-        c.add_item(title_of(a), why_of(a), PlanOp::Geometry { slot0, ops }, cx.actor)?;
+    let added = c.add_item(
+        title_of(a),
+        why_of(a),
+        PlanOp::Geometry { slot0, ops },
+        cx.actor,
+    )?;
     Ok(reply(c, &added_of(added, created)))
 }
 
 fn run_generator(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let id = a["id"].as_str().ok_or("id must be text")?.to_string();
-    let g = *c
-        .gens
-        .iter()
-        .find(|g| g.id() == id)
-        .ok_or_else(|| {
-            CmdError::wire(ErrorCode::NotFound, format!("no generator {}", fmt::text(&id)))
-        })?;
+    let g = *c.gens.iter().find(|g| g.id() == id).ok_or_else(|| {
+        CmdError::wire(
+            ErrorCode::NotFound,
+            format!("no generator {}", fmt::text(&id)),
+        )
+    })?;
     let n = a["variants"]
         .as_u64()
         .unwrap_or(DEFAULT_VARIANTS)
@@ -1121,7 +1260,10 @@ fn run_generator(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         // a parameter or a layout the generator cannot build is the call's arguments, not an
         // editor fault: uncoded it read as "the tool failed inside the editor" (seen live)
         let why = last_err.unwrap_or_else(|| "no variant".to_string());
-        return Err(CmdError::wire(ErrorCode::InvalidArgs, format!("params: {why}")));
+        return Err(CmdError::wire(
+            ErrorCode::InvalidArgs,
+            format!("params: {why}"),
+        ));
     };
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(slots_needed, item);
@@ -1377,7 +1519,9 @@ pub(super) fn local_file_arg(
     p: &str,
     project: Option<&std::path::Path>,
 ) -> Result<std::path::PathBuf, String> {
-    let base = project.and_then(std::path::Path::parent).filter(|d| !d.as_os_str().is_empty());
+    let base = project
+        .and_then(std::path::Path::parent)
+        .filter(|d| !d.as_os_str().is_empty());
     resolve_arg(p, base)
 }
 
@@ -1414,11 +1558,17 @@ fn resolve_posix(
     } else {
         base.ok_or_else(|| UNSAVED.to_string())?.join(path)
     };
-    let canon = std::fs::canonicalize(&full).map_err(|e| format!("cannot open {}: {e}", fmt::text(p)))?;
+    let canon =
+        std::fs::canonicalize(&full).map_err(|e| format!("cannot open {}: {e}", fmt::text(p)))?;
     let inside = |root: Option<&Path>| {
-        root.and_then(|r| std::fs::canonicalize(r).ok()).is_some_and(|r| canon.starts_with(r))
+        root.and_then(|r| std::fs::canonicalize(r).ok())
+            .is_some_and(|r| canon.starts_with(r))
     };
-    let ok = if path.is_absolute() { inside(base) || inside(home) } else { inside(base) };
+    let ok = if path.is_absolute() {
+        inside(base) || inside(home)
+    } else {
+        inside(base)
+    };
     if ok {
         Ok(canon)
     } else {
@@ -1444,13 +1594,14 @@ fn path_shape(p: &str) -> Result<Shape, String> {
     }
     let sep = |x: char| x == '\\' || x == '/';
     let b = p.as_bytes();
-    let (shape, rest) = if b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && sep(b[2] as char) {
-        (Shape::Drive, &p[3..])
-    } else if p.starts_with(sep) {
-        return bad();
-    } else {
-        (Shape::Relative, p)
-    };
+    let (shape, rest) =
+        if b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && sep(b[2] as char) {
+            (Shape::Drive, &p[3..])
+        } else if p.starts_with(sep) {
+            return bad();
+        } else {
+            (Shape::Relative, p)
+        };
     if rest.contains(':') {
         return bad();
     }
@@ -1467,15 +1618,25 @@ fn path_shape(p: &str) -> Result<Shape, String> {
 /// `CON`, `NUL`, `COM1`, `lpt2.txt`, `aux .xlsx`: names that open a device in any folder.
 #[cfg(windows)]
 fn reserved_device(part: &str) -> bool {
-    let stem = part.split('.').next().unwrap_or_default().trim_end_matches(' ').to_ascii_uppercase();
+    let stem = part
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches(' ')
+        .to_ascii_uppercase();
     let numbered = |pre: &str| {
         stem.strip_prefix(pre).is_some_and(|d| {
             let mut c = d.chars();
-            matches!((c.next(), c.next()), (Some('0'..='9' | '\u{b9}' | '\u{b2}' | '\u{b3}'), None))
+            matches!(
+                (c.next(), c.next()),
+                (Some('0'..='9' | '\u{b9}' | '\u{b2}' | '\u{b3}'), None)
+            )
         })
     };
-    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$" | "CLOCK$")
-        || numbered("COM")
+    matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$" | "CLOCK$"
+    ) || numbered("COM")
         || numbered("LPT")
 }
 
@@ -1509,7 +1670,11 @@ fn fixed_drive(root: &str) -> Result<(), String> {
 fn follow_links(full: &str) -> Result<std::path::PathBuf, String> {
     let bad = || NOT_LOCAL.to_string();
     let parts = |s: &str| -> Vec<String> {
-        s.split(['\\', '/']).filter(|x| !x.is_empty()).rev().map(str::to_string).collect()
+        s.split(['\\', '/'])
+            .filter(|x| !x.is_empty())
+            .rev()
+            .map(str::to_string)
+            .collect()
     };
     let root = drive_root(full).ok_or_else(bad)?;
     fixed_drive(&root)?;
@@ -1567,13 +1732,15 @@ fn resolve_local(
         _ => p.to_string(),
     };
     let real = follow_links(&full)?;
-    let canon = std::fs::canonicalize(&real).map_err(|e| format!("cannot open {}: {e}", fmt::text(p)))?;
+    let canon =
+        std::fs::canonicalize(&real).map_err(|e| format!("cannot open {}: {e}", fmt::text(p)))?;
     // the final path is checked again: it must still be a fixed drive path, not `\\?\UNC\...`
     let root = drive_root(&canon.to_string_lossy()).ok_or_else(|| NOT_LOCAL.to_string())?;
     fixed_drive(&root)?;
     if let (Shape::Relative, Some(b)) = (shape, &base_s) {
         // a project on a share has no local folder to read relative names from
-        let home = std::fs::canonicalize(follow_links(b)?).map_err(|e| format!("no project folder: {e}"))?;
+        let home = std::fs::canonicalize(follow_links(b)?)
+            .map_err(|e| format!("no project folder: {e}"))?;
         if !canon.starts_with(&home) {
             return Err("a relative path must stay inside the project folder".into());
         }
@@ -1599,11 +1766,15 @@ fn load_requirements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
                 BookError::NoSheet => "no sheet has the requirement columns".to_string(),
                 BookError::Read(s) => format!("cannot read the workbook: {}", fmt::text(&s)),
             })?;
-            let name: String =
-                path.file_name().map_or_else(|| p.into(), |n| n.to_string_lossy().into());
+            let name: String = path
+                .file_name()
+                .map_or_else(|| p.into(), |n| n.to_string_lossy().into());
             (b, name)
         }
-        (None, Some(rows)) => (read_texts("rows", &req_texts(rows), &vocab), "rows".to_string()),
+        (None, Some(rows)) => (
+            read_texts("rows", &req_texts(rows), &vocab),
+            "rows".to_string(),
+        ),
         _ => return Err("give either path or rows".into()),
     };
     let rules = match reqbook::rules_from_book(&c.ed.model, &book) {
@@ -1622,7 +1793,10 @@ fn load_requirements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
             o.put("status", &json!("refused"));
             let all = book.rows.len() + book.errors.len();
             o.put("refused", &json!(format!("{} of {all} rows", errs.len())));
-            o.put("note", &json!("Nothing was loaded: fix every listed cell, then load again."));
+            o.put(
+                "note",
+                &json!("Nothing was loaded: fix every listed cell, then load again."),
+            );
             o.list("errors", &list);
             return Ok(o.finish().into());
         }
@@ -1630,11 +1804,17 @@ fn load_requirements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         Err(Refusal::NoSheet) => return Err("no sheet has the requirement columns".into()),
         Err(Refusal::Read(s)) => return Err(fmt::text(&s)),
     };
-    c.ed.model.save_requirements(&rules).map_err(|e| e.to_string())?;
+    c.ed.model
+        .save_requirements(&rules)
+        .map_err(|e| e.to_string())?;
     c.audit_as(
         cx.actor,
         "tool_write",
-        Some(format!("requirements {} from {}", rules.len(), fmt::text(&source))),
+        Some(format!(
+            "requirements {} from {}",
+            rules.len(),
+            fmt::text(&source)
+        )),
         None,
         "ok",
     );
@@ -1647,7 +1827,10 @@ fn load_requirements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         }
     }
     let n = rules.len();
-    c.send(FromWorker::Req(super::session::ReqOffer::Draft { rules, source }));
+    c.send(FromWorker::Req(super::session::ReqOffer::Draft {
+        rules,
+        source,
+    }));
     let mut o = Out::new(c.max_chars);
     o.put("requirements", &json!(n));
     let cats: Vec<J> = per.iter().map(|x| json!({"cat": x.0, "n": x.1})).collect();
@@ -1727,7 +1910,10 @@ mod tests {
         ] {
             assert!(path_shape(bad).is_err(), "{bad}");
             let project = std::env::temp_dir().join("p.ddc");
-            assert!(local_file_arg(bad, Some(project.as_path())).is_err(), "{bad}");
+            assert!(
+                local_file_arg(bad, Some(project.as_path())).is_err(),
+                "{bad}"
+            );
         }
         for (ok, shape) in [
             (r"C:\Users\me\req.xlsx", Shape::Drive),
@@ -1750,7 +1936,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ddc-sec-path-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let dir = std::fs::canonicalize(&dir).unwrap();
-        let home = dir.to_string_lossy().trim_start_matches(r"\\?\").to_string();
+        let home = dir
+            .to_string_lossy()
+            .trim_start_matches(r"\\?\")
+            .to_string();
         let f = dir.join("req.xlsx");
         std::fs::write(&f, b"x").unwrap();
         let abs = format!(r"{home}\req.xlsx");
@@ -1760,8 +1949,15 @@ mod tests {
             assert_eq!(resolve_local("req.xlsx", Shape::Relative, base).unwrap(), f);
             // relative names come from the project file's folder, not the process's
             let project = dir.join("House.ddc");
-            assert_eq!(local_file_arg("req.xlsx", Some(project.as_path())).unwrap(), f);
-            assert_eq!(local_file_arg(&abs, None).unwrap(), f, "a full path needs no project");
+            assert_eq!(
+                local_file_arg("req.xlsx", Some(project.as_path())).unwrap(),
+                f
+            );
+            assert_eq!(
+                local_file_arg(&abs, None).unwrap(),
+                f,
+                "a full path needs no project"
+            );
             let e = local_file_arg("req.xlsx", None).unwrap_err();
             assert!(e.contains("not saved"), "{e}");
             // a link to a share is refused from its target text, never opened
@@ -1775,10 +1971,15 @@ mod tests {
             }
         }
         // a letter with no fixed disk behind it (unused, remote or removable)
-        let none = ('D'..='Z').map(|c| format!(r"{c}:\")).find(|r| fixed_drive(r).is_err());
+        let none = ('D'..='Z')
+            .map(|c| format!(r"{c}:\"))
+            .find(|r| fixed_drive(r).is_err());
         if let Some(r) = none {
             let p = format!(r"{r}work\a.xlsx");
-            assert!(resolve_local(&p, Shape::Drive, Some(std::path::Path::new(&home))).is_err(), "{p}");
+            assert!(
+                resolve_local(&p, Shape::Drive, Some(std::path::Path::new(&home))).is_err(),
+                "{p}"
+            );
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1797,10 +1998,21 @@ mod tests {
         }
         let (pb, hb) = (Some(proj.as_path()), Some(home.as_path()));
         let s = |p: &std::path::Path| p.to_string_lossy().into_owned();
-        assert_eq!(resolve_posix("a.xlsx", pb, hb).unwrap(), proj.join("a.xlsx"));
-        assert_eq!(resolve_posix(&s(&home.join("a.xlsx")), pb, hb).unwrap(), home.join("a.xlsx"));
-        assert!(resolve_posix(&s(&proj.join("a.xlsx")), None, hb).is_err(), "outside home");
-        assert!(resolve_posix("a.xlsx", None, hb).unwrap_err().contains("not saved"));
+        assert_eq!(
+            resolve_posix("a.xlsx", pb, hb).unwrap(),
+            proj.join("a.xlsx")
+        );
+        assert_eq!(
+            resolve_posix(&s(&home.join("a.xlsx")), pb, hb).unwrap(),
+            home.join("a.xlsx")
+        );
+        assert!(
+            resolve_posix(&s(&proj.join("a.xlsx")), None, hb).is_err(),
+            "outside home"
+        );
+        assert!(resolve_posix("a.xlsx", None, hb)
+            .unwrap_err()
+            .contains("not saved"));
         for bad in [
             s(&other.join("a.xlsx")),
             "../other/a.xlsx".to_string(),
@@ -1833,7 +2045,10 @@ mod tests {
         assert_eq!(ops[0]["level"], lvl);
         assert_eq!(ops[1]["level"], own, "an operation's own level wins");
         assert!(ops[2]["level"].is_null(), "an explicit null stays");
-        assert!(ops[3].get("level").is_none(), "other operations are not given one");
+        assert!(
+            ops[3].get("level").is_none(),
+            "other operations are not given one"
+        );
         let mut same = ops.clone();
         default_level(&mut same, &J::Null);
         assert_eq!(same, ops);
@@ -1845,7 +2060,9 @@ mod tests {
         let a = abbreviate_refs(&v(&["column:n1", "column:n2", "column:n3", "column:n4"]));
         assert_eq!(a, v(&["column:n1..n4"]));
         // two neighbours, other categories, gaps and plain ids stay as they are
-        let b = v(&["wall:n1", "wall:n2", "door:n3", "wall:n5", "wall:7", "wall:n8", "wall:n9"]);
+        let b = v(&[
+            "wall:n1", "wall:n2", "door:n3", "wall:n5", "wall:7", "wall:n8", "wall:n9",
+        ]);
         assert_eq!(abbreviate_refs(&b), b);
         let c = abbreviate_refs(&v(&["a:n1", "b:n2", "b:n3", "b:n4", "b:n6"]));
         assert_eq!(c, v(&["a:n1", "b:n2..n4", "b:n6"]));
@@ -1910,7 +2127,10 @@ mod tests {
         for (args, field) in [
             (rule("high", json!(["window"]), range.clone()), "severity"),
             (rule("error", json!("window"), range.clone()), "cats"),
-            (rule("error", json!(["window"]), json!({"kind": "sill_min"})), "check kind"),
+            (
+                rule("error", json!(["window"]), json!({"kind": "sill_min"})),
+                "check kind",
+            ),
         ] {
             let o = run.call("define_rule", &args);
             let v: J = serde_json::from_str(&o.text).unwrap();
@@ -1934,7 +2154,10 @@ mod tests {
         let v: J = serde_json::from_str(&o.text).unwrap();
         assert_eq!(v["status"], "awaiting_confirmation", "{}", o.text);
         let note = v["note"].as_str().unwrap_or_default();
-        assert!(note.contains("Save") && !note.contains("Apply to"), "{note}");
+        assert!(
+            note.contains("Save") && !note.contains("Apply to"),
+            "{note}"
+        );
         assert_ne!(v["note"], json!(crate::ai::session::AWAITING_APPLY));
     }
 }

@@ -44,7 +44,9 @@ impl std::fmt::Display for CutError {
             Self::NotConvex => f.write_str("a wall piece footprint is not convex"),
             Self::BadCutter { cutter } => write!(f, "cutter {cutter} is degenerate"),
             Self::NonManifold => f.write_str("the body is non-manifold"),
-            Self::BadOpening { strip, opening } => write!(f, "opening {opening} of wall {strip} has an invalid size"),
+            Self::BadOpening { strip, opening } => {
+                write!(f, "opening {opening} of wall {strip} has an invalid size")
+            }
         }
     }
 }

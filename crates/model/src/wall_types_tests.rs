@@ -68,7 +68,10 @@ fn functions_and_priorities_round_trip() {
     assert_eq!(got[3].priority, 5);
     // the core flag the geometry reads follows the function
     let flags = m.wall_layer_flags(t).unwrap();
-    assert_eq!(flags.iter().map(|f| f.0).collect::<Vec<_>>(), [false, true, false, false]);
+    assert_eq!(
+        flags.iter().map(|f| f.0).collect::<Vec<_>>(),
+        [false, true, false, false]
+    );
 }
 
 #[test]
@@ -83,7 +86,10 @@ fn a_type_without_stored_functions_gets_a_structure() {
     let got = m.wall_type_layers_full(t).unwrap();
     let f: Vec<LayerFn> = got.iter().map(|x| x.function).collect();
     // the thickest layer insulates: the concrete carries the wall
-    assert_eq!(f, [LayerFn::Finish1, LayerFn::Structure, LayerFn::Insulation]);
+    assert_eq!(
+        f,
+        [LayerFn::Finish1, LayerFn::Structure, LayerFn::Insulation]
+    );
 }
 
 #[test]
@@ -124,7 +130,7 @@ fn realign_pure_rules() {
     let old = ext();
     let mut new = ext();
     new[2].thickness = 0.2; // thicker insulation, inside the core
-    // exterior: the face stays, a centred wall becomes explicit
+                            // exterior: the face stays, a centred wall becomes explicit
     let s = -total(&old) / 2.0;
     assert_eq!(realign(&old, &new, None, Align::Exterior), Some(s));
     assert_eq!(realign(&old, &new, Some(-0.1), Align::Exterior), Some(-0.1));
@@ -145,7 +151,10 @@ fn thickness_change_keeps_the_exterior_face() {
     v[1].thickness = 0.38;
     let r = m.edit_wall_type(t, "Ext 510", &v, Align::Exterior).unwrap();
     assert_eq!(r.walls, 2);
-    assert_eq!(r.shifted, 1, "only the centred wall needed an explicit offset");
+    assert_eq!(
+        r.shifted, 1,
+        "only the centred wall needed an explicit offset"
+    );
     let after = [m.wall_offset0(a).unwrap(), m.wall_offset0(b).unwrap()];
     for (x, y) in before.iter().zip(after) {
         assert!((x - y).abs() < 1e-12, "exterior face moved: {x} -> {y}");
@@ -178,7 +187,10 @@ fn an_edit_is_one_undo_step() {
     m.edit_wall_type(t, "Renamed", &v, Align::Core).unwrap();
     m.undo().unwrap();
     assert_eq!(m.wall_type_layers_full(t).unwrap(), layers);
-    assert_eq!((m.wall_offset0(a).unwrap(), m.wall_offset0(b).unwrap()), offs);
+    assert_eq!(
+        (m.wall_offset0(a).unwrap(), m.wall_offset0(b).unwrap()),
+        offs
+    );
     let name: String = m
         .sql()
         .query_row("SELECT name FROM wall_type WHERE id=?1", [t], |r| r.get(0))
@@ -217,18 +229,26 @@ fn archive_moves_unused_types_and_restores_them() {
     let spare = m.duplicate_wall_type(t, "Spare").unwrap();
     let free = m.archivable_wall_types().unwrap();
     assert_eq!(free, [(spare, "Spare".to_string())]);
-    assert!(m.archive_wall_types(&[t]).is_err(), "a used type is never archived");
+    assert!(
+        m.archive_wall_types(&[t]).is_err(),
+        "a used type is never archived"
+    );
     let names = m.archive_wall_types(&[spare]).unwrap();
     assert_eq!(names, ["Spare"]);
     assert_eq!(m.wall_type_usage().unwrap().len(), 1);
     let arch = m.archived_wall_types().unwrap();
-    assert_eq!((arch.len(), arch[0].name.as_str(), arch[0].src_id), (1, "Spare", spare));
+    assert_eq!(
+        (arch.len(), arch[0].name.as_str(), arch[0].src_id),
+        (1, "Spare", spare)
+    );
     // undo brings the type back and empties the archive in one step
     m.undo().unwrap();
     assert_eq!(m.wall_type_layers_full(spare).unwrap(), ext());
     assert!(m.archived_wall_types().unwrap().is_empty());
     m.archive_wall_types(&[spare]).unwrap();
-    let id = m.restore_archived_wall_type(m.archived_wall_types().unwrap()[0].id).unwrap();
+    let id = m
+        .restore_archived_wall_type(m.archived_wall_types().unwrap()[0].id)
+        .unwrap();
     assert_eq!(id, spare);
     assert_eq!(m.wall_type_layers_full(id).unwrap(), ext());
     assert!(m.archived_wall_types().unwrap().is_empty());
@@ -267,37 +287,67 @@ fn import_conflicts_rename_skip_overwrite() {
 
     let (mut m, t, a, _) = model();
     let plan = m.plan_type_import(&pack).unwrap();
-    let fates: Vec<(&str, ImportFate, usize)> =
-        plan.iter().map(|r| (r.name.as_str(), r.fate, r.walls)).collect();
-    assert_eq!(fates, [("Ext 380", ImportFate::Conflict, 2), ("Int 100", ImportFate::New, 0)]);
+    let fates: Vec<(&str, ImportFate, usize)> = plan
+        .iter()
+        .map(|r| (r.name.as_str(), r.fate, r.walls))
+        .collect();
+    assert_eq!(
+        fates,
+        [
+            ("Ext 380", ImportFate::Conflict, 2),
+            ("Int 100", ImportFate::New, 0)
+        ]
+    );
 
     // skip: the project type stays, the new one comes with nothing else
-    let r = m.import_wall_types(&pack, &[], Conflict::Skip, Align::Core).unwrap();
+    let r = m
+        .import_wall_types(&pack, &[], Conflict::Skip, Align::Core)
+        .unwrap();
     assert_eq!(r.added, ["Int 100"]);
     assert_eq!(r.skipped, ["Ext 380"]);
     assert_eq!(m.wall_type_layers_full(t).unwrap(), ext());
     m.undo().unwrap();
-    assert_eq!(m.wall_type_usage().unwrap().len(), 1, "one undo removes the whole import");
+    assert_eq!(
+        m.wall_type_usage().unwrap().len(),
+        1,
+        "one undo removes the whole import"
+    );
 
     // rename: a second type under a free name, the material row comes along
-    let r = m.import_wall_types(&pack, &[], Conflict::Rename, Align::Core).unwrap();
-    assert_eq!(r.renamed, [("Ext 380".to_string(), "Ext 380 2".to_string())]);
+    let r = m
+        .import_wall_types(&pack, &[], Conflict::Rename, Align::Core)
+        .unwrap();
+    assert_eq!(
+        r.renamed,
+        [("Ext 380".to_string(), "Ext 380 2".to_string())]
+    );
     assert_eq!(r.materials, ["aerated block"]);
-    assert_eq!(m.material("aerated block").unwrap().spec.color, Some(0x00aa_bbcc));
+    assert_eq!(
+        m.material("aerated block").unwrap().spec.color,
+        Some(0x00aa_bbcc)
+    );
     assert_eq!(m.wall_type_layers_full(t).unwrap(), ext());
     m.undo().unwrap();
-    assert_eq!(m.material("aerated block").unwrap().id, 0, "the material row went with the undo");
+    assert_eq!(
+        m.material("aerated block").unwrap().id,
+        0,
+        "the material row went with the undo"
+    );
 
     // overwrite: the project type takes the source layers, walls follow the exterior face
     let off = m.wall_offset0(a).unwrap();
     let pick = vec!["Ext 380".to_string()];
-    let r = m.import_wall_types(&pack, &pick, Conflict::Overwrite, Align::Exterior).unwrap();
+    let r = m
+        .import_wall_types(&pack, &pick, Conflict::Overwrite, Align::Exterior)
+        .unwrap();
     assert_eq!((r.overwritten.len(), r.added.len(), r.walls), (1, 0, 2));
     assert_eq!(m.wall_type_layers_full(t).unwrap(), pack.types[0].layers);
     assert!((m.wall_offset0(a).unwrap() - off).abs() < 1e-12);
 
     // the same again: nothing to write, no journal entry
-    let r = m.import_wall_types(&pack, &pick, Conflict::Overwrite, Align::Exterior).unwrap();
+    let r = m
+        .import_wall_types(&pack, &pick, Conflict::Overwrite, Align::Exterior)
+        .unwrap();
     assert_eq!((r.written(), r.same.len()), (0, 1));
     m.undo().unwrap();
     assert_eq!(m.wall_type_layers_full(t).unwrap(), ext());
@@ -329,9 +379,17 @@ fn apply_step_replays_an_edit_and_an_import() {
     };
     m.apply_type_lib(&edit).unwrap();
     assert_eq!(m.wall_type_layers_full(t).unwrap(), v);
-    let step = TypeLibStep::Import { pack, pick: vec![], rule: Conflict::Skip, align: Align::Core };
+    let step = TypeLibStep::Import {
+        pack,
+        pick: vec![],
+        rule: Conflict::Skip,
+        align: Align::Core,
+    };
     m.apply_type_lib(&step).unwrap();
-    assert!(m.apply_type_lib(&step).is_err(), "a second run has nothing to write");
+    assert!(
+        m.apply_type_lib(&step).is_err(),
+        "a second run has nothing to write"
+    );
     let _ = std::fs::remove_file(&src);
 }
 

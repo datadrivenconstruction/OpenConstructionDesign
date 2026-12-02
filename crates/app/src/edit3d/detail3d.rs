@@ -42,16 +42,30 @@ pub fn railing(ed: &Editor, id: i64) -> Option<Part> {
 /// Nosings of the stair's treads, added to its body.
 pub fn stair_nosings(ed: &Editor, id: i64, p: &mut Part) {
     if let Ok(s) = ed.model.stair_layout(id) {
-        push(p, &stair::nosings(&s, ed.detail.nosing, lod(ed)), ed.elevation);
+        push(
+            p,
+            &stair::nosings(&s, ed.detail.nosing, lod(ed)),
+            ed.elevation,
+        );
     }
 }
 
 pub fn member_shapes(m: &ddc_model::Model) -> HashMap<i64, ddc_model::MemberShape> {
-    m.member_types().unwrap_or_default().into_iter().map(|t| (t.0, t.2)).collect()
+    m.member_types()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|t| (t.0, t.2))
+        .collect()
 }
 
 /// Straight member a → b (scene frame) with its true section, the section's depth along `up`.
-pub fn section_bar(s: &ddc_model::MemberShape, a: Vec3, b: Vec3, up: Vec3, lod: Lod) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+pub fn section_bar(
+    s: &ddc_model::MemberShape,
+    a: Vec3,
+    b: Vec3,
+    up: Vec3,
+    lod: Lod,
+) -> (Vec<Vec3>, Vec<[u32; 3]>) {
     let f = |q: Vec3| v3(q.x as f64, q.y as f64, q.z as f64);
     let mut m = Mesh::default();
     section::bar(&mut m, s, f(a), f(b), f(up), lod);
@@ -95,7 +109,11 @@ fn walls(m: &ddc_model::Model) -> Vec<WallLine> {
 /// Finished ground: the lowest level at or above zero.
 fn ground(m: &ddc_model::Model) -> f64 {
     m.sql()
-        .query_row("SELECT MIN(elevation) FROM level WHERE elevation > -0.01", [], |r| r.get::<_, Option<f64>>(0))
+        .query_row(
+            "SELECT MIN(elevation) FROM level WHERE elevation > -0.01",
+            [],
+            |r| r.get::<_, Option<f64>>(0),
+        )
         .ok()
         .flatten()
         .unwrap_or(0.0)
@@ -103,14 +121,26 @@ fn ground(m: &ddc_model::Model) -> f64 {
 
 fn seg_dist(p: V2, a: V2, b: V2) -> f64 {
     let ab = b - a;
-    let t = if ab.dot(ab) < 1e-12 { 0.0 } else { ((p - a).dot(ab) / ab.dot(ab)).clamp(0.0, 1.0) };
+    let t = if ab.dot(ab) < 1e-12 {
+        0.0
+    } else {
+        ((p - a).dot(ab) / ab.dot(ab)).clamp(0.0, 1.0)
+    };
     (p - (a + ab * t)).len()
 }
 
 /// Edge details of one roof from its outline lines (absolute z), the walls and the ground:
 /// copings on the parapets around it, rain heads and downpipes through them; gutters and
 /// downpipes on the eaves of a roof without parapets.
-fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], taken: &mut [bool], ground: f64, r: &ddc_geom::detail::rules::DetailRules, lod: Lod) -> Detail {
+fn edges_of(
+    lines: &[(V3, V3, LineKind)],
+    overhang: f64,
+    walls: &[WallLine],
+    taken: &mut [bool],
+    ground: f64,
+    r: &ddc_geom::detail::rules::DetailRules,
+    lod: Lod,
+) -> Detail {
     let mut d = Detail::default();
     if lines.is_empty() {
         return d;
@@ -118,7 +148,10 @@ fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], tak
     let h = |p: V3| v2(p.x, p.y);
     let n = (2 * lines.len()) as f64;
     let c = lines.iter().fold(v2(0.0, 0.0), |s, l| s + h(l.0) + h(l.1)) * (1.0 / n);
-    let top = lines.iter().map(|l| l.0.z.max(l.1.z)).fold(f64::MIN, f64::max);
+    let top = lines
+        .iter()
+        .map(|l| l.0.z.max(l.1.z))
+        .fold(f64::MIN, f64::max);
     let outward = |a: V2, b: V2| {
         let dir = (b - a) * (1.0 / (b - a).len().max(1e-12));
         let nn = v2(dir.y, -dir.x);
@@ -136,10 +169,19 @@ fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], tak
     // a parapet: a wall along the outline that starts below the roof and stands above it
     let mut parapets: Vec<WallLine> = vec![];
     for (i, w) in walls.iter().enumerate() {
-        if taken[i] || w.top < top + 0.15 || w.top > top + 3.0 || w.base > top - 0.5 || (w.b - w.a).len() < 0.05 {
+        if taken[i]
+            || w.top < top + 0.15
+            || w.top > top + 3.0
+            || w.base > top - 0.5
+            || (w.b - w.a).len() < 0.05
+        {
             continue;
         }
-        let near = |p: V2| outline.iter().any(|(a, b)| seg_dist(p, *a, *b) <= w.t / 2.0 + overhang + 0.05);
+        let near = |p: V2| {
+            outline
+                .iter()
+                .any(|(a, b)| seg_dist(p, *a, *b) <= w.t / 2.0 + overhang + 0.05)
+        };
         if near(w.a) && near(w.b) {
             taken[i] = true;
             parapets.push(*w);
@@ -147,12 +189,27 @@ fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], tak
     }
     for w in &parapets {
         let mid = (w.a + w.b) * 0.5;
-        roof::coping(&mut d, w.a, w.b, w.top, w.t, r.coping_overhang, c - mid, lod);
+        roof::coping(
+            &mut d,
+            w.a,
+            w.b,
+            w.top,
+            w.t,
+            r.coping_overhang,
+            c - mid,
+            lod,
+        );
     }
     if !parapets.is_empty() {
-        let edges: Vec<(V2, V2, V2)> = parapets.iter().map(|w| (w.a, w.b, outward(w.a, w.b))).collect();
+        let edges: Vec<(V2, V2, V2)> = parapets
+            .iter()
+            .map(|w| (w.a, w.b, outward(w.a, w.b)))
+            .collect();
         for (p, o) in roof::spread(&edges, r.downpipe_spacing) {
-            let t = parapets.iter().find(|w| seg_dist(p, w.a, w.b) < 1e-6).map_or(0.2, |w| w.t);
+            let t = parapets
+                .iter()
+                .find(|w| seg_dist(p, w.a, w.b) < 1e-6)
+                .map_or(0.2, |w| w.t);
             let face = p + o * (t / 2.0);
             // the outlet runs through the parapet just above the roof surface
             let z = top + 0.1;
@@ -172,7 +229,10 @@ fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], tak
         }
         let plan: Vec<(V2, V2, V2)> = eaves.iter().map(|(a, b, o)| (h(*a), h(*b), *o)).collect();
         for (p, o) in roof::spread(&plan, r.downpipe_spacing) {
-            let Some((a, b, _)) = eaves.iter().find(|(a, b, _)| seg_dist(p, h(*a), h(*b)) < 1e-6) else {
+            let Some((a, b, _)) = eaves
+                .iter()
+                .find(|(a, b, _)| seg_dist(p, h(*a), h(*b)) < 1e-6)
+            else {
                 continue;
             };
             let l = (h(*b) - h(*a)).len().max(1e-9);
@@ -180,7 +240,14 @@ fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], tak
             let outlet = p + o * roof::GUTTER_R;
             // the wall face under the eave, the overhang in from the roof edge
             let face = p - o * overhang;
-            roof::downpipe(&mut d, v3(outlet.x, outlet.y, z - roof::GUTTER_R), face, o, ground, lod);
+            roof::downpipe(
+                &mut d,
+                v3(outlet.x, outlet.y, z - roof::GUTTER_R),
+                face,
+                o,
+                ground,
+                lod,
+            );
         }
     }
     d
@@ -197,8 +264,18 @@ pub fn roof_edges(ed: &Editor, lv: i64) -> Vec<Part> {
     let mut taken = vec![false; walls.len()];
     let mut out = vec![];
     for id in roofs {
-        let (Ok(g), Ok(spec)) = (m.roof_geometry(id), m.roof(id)) else { continue };
-        let e = edges_of(&g.edges(), spec.overhang, &walls, &mut taken, ground, &ed.detail, lod);
+        let (Ok(g), Ok(spec)) = (m.roof_geometry(id), m.roof(id)) else {
+            continue;
+        };
+        let e = edges_of(
+            &g.edges(),
+            spec.overhang,
+            &walls,
+            &mut taken,
+            ground,
+            &ed.detail,
+            lod,
+        );
         for (mat, mesh) in &e.parts {
             let rgb = if *mat == Mat::Stone { STONE } else { STEEL };
             let mut p = Part::new(Target::new(Cat::Roof, id), ddc_render::tag_rgb(rgb, false));
@@ -216,20 +293,34 @@ mod tests {
 
     fn ring(w: f64, d: f64, z: f64) -> Vec<(V3, V3, LineKind)> {
         let p = [v3(0.0, 0.0, z), v3(w, 0.0, z), v3(w, d, z), v3(0.0, d, z)];
-        (0..4).map(|i| (p[i], p[(i + 1) % 4], LineKind::Eave)).collect()
+        (0..4)
+            .map(|i| (p[i], p[(i + 1) % 4], LineKind::Eave))
+            .collect()
     }
 
     fn copings(d: &Detail) -> u32 {
-        d.parts.iter().filter(|p| p.0 == Mat::Stone).map(|p| p.1.face_of.last().map_or(0, |f| f + 1)).sum()
+        d.parts
+            .iter()
+            .filter(|p| p.0 == Mat::Stone)
+            .map(|p| p.1.face_of.last().map_or(0, |f| f + 1))
+            .sum()
     }
 
     fn wall(a: V2, b: V2, base: f64, top: f64) -> WallLine {
-        WallLine { a, b, base, top, t: 0.3 }
+        WallLine {
+            a,
+            b,
+            base,
+            top,
+            t: 0.3,
+        }
     }
 
     fn box_walls(base: f64, top: f64) -> Vec<WallLine> {
         let p = [v2(0.0, 0.0), v2(20.0, 0.0), v2(20.0, 10.0), v2(0.0, 10.0)];
-        (0..4).map(|i| wall(p[i], p[(i + 1) % 4], base, top)).collect()
+        (0..4)
+            .map(|i| wall(p[i], p[(i + 1) % 4], base, top))
+            .collect()
     }
 
     #[test]
@@ -242,17 +333,53 @@ mod tests {
         let mut taken = vec![false; walls.len()];
         for lod in [Lod::Coarse, Lod::Medium, Lod::Fine] {
             taken.iter_mut().for_each(|t| *t = false);
-            let e = edges_of(&ring(20.0, 10.0, 9.3), 0.0, &walls, &mut taken, 0.0, &r, lod);
+            let e = edges_of(
+                &ring(20.0, 10.0, 9.3),
+                0.0,
+                &walls,
+                &mut taken,
+                0.0,
+                &r,
+                lod,
+            );
             assert_eq!(copings(&e), 4, "{lod:?}");
             assert!(e.is_closed());
             let metal = e.parts.iter().find(|p| p.0 == Mat::Metal).unwrap();
-            let (lo, hi) = (metal.1.positions.iter().map(|p| p.z).fold(f64::MAX, f64::min), metal.1.positions.iter().map(|p| p.z).fold(f64::MIN, f64::max));
-            assert!(lo < 0.3 && hi > 9.3, "{lod:?}: downpipes to the ground {lo} {hi}");
+            let (lo, hi) = (
+                metal
+                    .1
+                    .positions
+                    .iter()
+                    .map(|p| p.z)
+                    .fold(f64::MAX, f64::min),
+                metal
+                    .1
+                    .positions
+                    .iter()
+                    .map(|p| p.z)
+                    .fold(f64::MIN, f64::max),
+            );
+            assert!(
+                lo < 0.3 && hi > 9.3,
+                "{lod:?}: downpipes to the ground {lo} {hi}"
+            );
             // 60 m of parapet, a downpipe per 20 m: outside the walls
-            assert!(metal.1.positions.iter().all(|p| p.x < -0.1 || p.x > 20.1 || p.y < -0.1 || p.y > 10.1 || p.z > 9.2));
+            assert!(metal.1.positions.iter().all(|p| p.x < -0.1
+                || p.x > 20.1
+                || p.y < -0.1
+                || p.y > 10.1
+                || p.z > 9.2));
         }
         // a wall already coped by a neighbour roof is not coped twice
-        let e = edges_of(&ring(20.0, 10.0, 9.3), 0.0, &walls, &mut taken, 0.0, &r, Lod::Medium);
+        let e = edges_of(
+            &ring(20.0, 10.0, 9.3),
+            0.0,
+            &walls,
+            &mut taken,
+            0.0,
+            &r,
+            Lod::Medium,
+        );
         assert_eq!(copings(&e), 0);
     }
 
@@ -266,16 +393,33 @@ mod tests {
         let e = edges_of(&lines, 0.4, &walls, &mut taken, 0.0, &r, Lod::Medium);
         assert_eq!(copings(&e), 0);
         assert!(e.is_closed() && !e.is_plain_box());
-        let few = DetailRules { downpipe_spacing: 40.0, ..r };
+        let few = DetailRules {
+            downpipe_spacing: 40.0,
+            ..r
+        };
         let mut t2 = vec![false; walls.len()];
         let fewer = edges_of(&lines, 0.4, &walls, &mut t2, 0.0, &few, Lod::Medium);
-        assert!(fewer.shells() < e.shells(), "fewer downpipes for a longer share");
+        assert!(
+            fewer.shells() < e.shells(),
+            "fewer downpipes for a longer share"
+        );
     }
 
     #[test]
     fn member_sections_are_not_blocks() {
-        let s = ddc_model::MemberShape::I { h: 0.3, b: 0.15, tw: 0.007, tf: 0.011 };
-        let (pos, tris) = section_bar(&s, Vec3::ZERO, Vec3::new(0.0, 0.0, 3.0), Vec3::X, Lod::Coarse);
+        let s = ddc_model::MemberShape::I {
+            h: 0.3,
+            b: 0.15,
+            tw: 0.007,
+            tf: 0.011,
+        };
+        let (pos, tris) = section_bar(
+            &s,
+            Vec3::ZERO,
+            Vec3::new(0.0, 0.0, 3.0),
+            Vec3::X,
+            Lod::Coarse,
+        );
         assert!(pos.len() > 8 && tris.len() > 12);
     }
 }

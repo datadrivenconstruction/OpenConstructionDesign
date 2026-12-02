@@ -164,7 +164,9 @@ mod tests {
                 Area::new(Id::new("t.overlay"))
                     .order(Z::Canvas.order())
                     .fixed_pos(egui::pos2(100.0, 100.0))
-                    .show(ctx, |ui| ui.add_sized([400.0, 60.0], egui::Button::new("o")))
+                    .show(ctx, |ui| {
+                        ui.add_sized([400.0, 60.0], egui::Button::new("o"))
+                    })
             };
             let win = |ctx: &Context| {
                 window(ctx, Id::new("t.win"));
@@ -186,7 +188,8 @@ mod tests {
 
     fn rank(ctx: &Context, id: &str) -> usize {
         let l = LayerId::new(Order::Middle, Id::new(id));
-        ctx.memory(|m| m.layer_ids().position(|x| x == l)).expect("layer is ordered")
+        ctx.memory(|m| m.layer_ids().position(|x| x == l))
+            .expect("layer is ordered")
     }
 
     #[test]
@@ -200,7 +203,10 @@ mod tests {
             // a press on the part of the overlay outside the window raises it in plain egui
             frame(&ctx, dialog_first, Some(egui::pos2(480.0, 140.0)));
             frame(&ctx, dialog_first, None);
-            assert!(rank(&ctx, "t.overlay") < rank(&ctx, "t.win"), "first: {dialog_first}");
+            assert!(
+                rank(&ctx, "t.overlay") < rank(&ctx, "t.win"),
+                "first: {dialog_first}"
+            );
             assert!(rank(&ctx, "ddc.z.canvas") < rank(&ctx, "t.overlay"));
         }
     }

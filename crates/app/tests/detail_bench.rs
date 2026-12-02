@@ -9,7 +9,8 @@ use ddc_app::edit3d::scene3d;
 use ddc_app::editor::Editor;
 use ddc_geom::detail::{cache, DOOR_BUDGET, WINDOW_BUDGET};
 use ddc_model::{
-    DetailLevel, OpeningSpec, RailingHost, RailingSpec, StairSpec, Swing, ViewGfx, ViewKey, WallSpec,
+    DetailLevel, OpeningSpec, RailingHost, RailingSpec, StairSpec, Swing, ViewGfx, ViewKey,
+    WallSpec,
 };
 use ddc_render::{TAG_DOOR, TAG_GLASS};
 use std::time::Instant;
@@ -29,7 +30,15 @@ fn bench() -> (Editor, usize, usize) {
     let mut ed = Editor::new_in_memory().unwrap();
     let (level, wt) = (ed.level, ed.types[0].id);
     let top = ed.model.add_level("L2", 3.5).unwrap();
-    let w = |a: (f64, f64), b: (f64, f64)| WallSpec { a, b, level, base_offset: 0.0, height: 3.5, wall_type: wt, offset0: None };
+    let w = |a: (f64, f64), b: (f64, f64)| WallSpec {
+        a,
+        b,
+        level,
+        base_offset: 0.0,
+        height: 3.5,
+        wall_type: wt,
+        offset0: None,
+    };
     let mut ws = vec![];
     for i in 0..=K {
         let c = i as f64 * CELL;
@@ -42,9 +51,28 @@ fn bench() -> (Editor, usize, usize) {
     let walls = ed.model.add_walls(&ws).unwrap();
     let mut os = vec![];
     for (i, &id) in walls.iter().enumerate() {
-        let door = OpeningSpec { along: 0.8, width: if i % 7 == 0 { 1.8 } else { 0.9 }, sill: 0.0, height: 2.1, kind: "door".into() };
-        let window = OpeningSpec { along: 3.2, width: 1.5, sill: 0.9, height: 1.5, kind: "window".into() };
-        os.push((id, door, Swing { side: i % 2 == 0, hinge: i % 3 == 0 }));
+        let door = OpeningSpec {
+            along: 0.8,
+            width: if i % 7 == 0 { 1.8 } else { 0.9 },
+            sill: 0.0,
+            height: 2.1,
+            kind: "door".into(),
+        };
+        let window = OpeningSpec {
+            along: 3.2,
+            width: 1.5,
+            sill: 0.9,
+            height: 1.5,
+            kind: "window".into(),
+        };
+        os.push((
+            id,
+            door,
+            Swing {
+                side: i % 2 == 0,
+                hinge: i % 3 == 0,
+            },
+        ));
         os.push((id, window, Swing::default()));
     }
     let n = os.len();
@@ -52,15 +80,33 @@ fn bench() -> (Editor, usize, usize) {
     let mut s = StairSpec::straight(level, top, (1.5, 1.0), std::f64::consts::FRAC_PI_2);
     s.width = 1.2;
     let stair = ed.model.add_stair(&s).unwrap();
-    ed.model.add_stair_railings(stair, &RailingSpec::new(level, RailingHost::Stair { stair, side: 0 })).unwrap();
+    ed.model
+        .add_stair_railings(
+            stair,
+            &RailingSpec::new(level, RailingHost::Stair { stair, side: 0 }),
+        )
+        .unwrap();
     let guard = RailingHost::Path(vec![(0.5, 8.0, 0.0), (5.5, 8.0, 0.0), (5.5, 11.0, 0.0)]);
-    ed.model.add_railing(&RailingSpec { height: 1.1, ..RailingSpec::new(level, guard) }).unwrap();
+    ed.model
+        .add_railing(&RailingSpec {
+            height: 1.1,
+            ..RailingSpec::new(level, guard)
+        })
+        .unwrap();
     ed.reload().unwrap();
     (ed, walls.len(), n)
 }
 
 fn set_lod(ed: &mut Editor, d: DetailLevel) {
-    ed.model.set_view_gfx(ViewKey::ThreeD, &ViewGfx { detail: d, ..Default::default() }).unwrap();
+    ed.model
+        .set_view_gfx(
+            ViewKey::ThreeD,
+            &ViewGfx {
+                detail: d,
+                ..Default::default()
+            },
+        )
+        .unwrap();
     ed.reload().unwrap();
 }
 
@@ -82,8 +128,15 @@ fn detailed_storey_composes_within_budget_at_every_level_of_detail() {
         let ms = t.elapsed().as_secs_f64() * 1e3;
         let built = cache::stats().0 - built0;
         let tris: usize = sc.meshes.iter().map(|m| m.triangles.len()).sum();
-        let door_tris: usize = sc.meshes.iter().filter(|m| m.tag == TAG_DOOR).map(|m| m.triangles.len()).sum();
-        rows.push(format!("{d:?}: {ms:.0} ms, {tris} triangles, {built} prototypes built for {openings} openings"));
+        let door_tris: usize = sc
+            .meshes
+            .iter()
+            .filter(|m| m.tag == TAG_DOOR)
+            .map(|m| m.triangles.len())
+            .sum();
+        rows.push(format!(
+            "{d:?}: {ms:.0} ms, {tris} triangles, {built} prototypes built for {openings} openings"
+        ));
         // a hundred-odd openings of three types and two swings build a handful of prototypes
         assert!(built <= 16, "{d:?}: {built} prototypes");
         assert!(tris > last, "{d:?} adds no detail");
@@ -92,15 +145,38 @@ fn detailed_storey_composes_within_budget_at_every_level_of_detail() {
         let budget = walls * (2 * DOOR_BUDGET.at(lod) + 2 * WINDOW_BUDGET.at(lod)) + 400_000;
         assert!(tris <= budget, "{d:?}: {tris} > {budget}");
         assert!(door_tris > 0);
-        let leaves: Vec<usize> = sc.meshes.iter().filter(|m| m.tag == TAG_DOOR).map(|m| m.positions.len()).collect();
+        let leaves: Vec<usize> = sc
+            .meshes
+            .iter()
+            .filter(|m| m.tag == TAG_DOOR)
+            .map(|m| m.positions.len())
+            .collect();
         if lod == ddc_geom::detail::Lod::Coarse {
             // Coarse draws each leaf as one block by design (the door fill test: lining, leaf,
             // threshold): one block per leaf, two for a double door, one mesh per door
-            let doors = ed.openings.iter().filter(|o| o.kind == ddc_app::opening_tool::Kind::Door).count();
-            let doubles = ed.openings.iter().filter(|o| o.kind == ddc_app::opening_tool::Kind::Door && o.width >= ed.detail.door_double_from).count();
+            let doors = ed
+                .openings
+                .iter()
+                .filter(|o| o.kind == ddc_app::opening_tool::Kind::Door)
+                .count();
+            let doubles = ed
+                .openings
+                .iter()
+                .filter(|o| {
+                    o.kind == ddc_app::opening_tool::Kind::Door
+                        && o.width >= ed.detail.door_double_from
+                })
+                .count();
             assert_eq!(leaves.len(), doors, "Coarse: one leaf mesh per door");
-            assert!(leaves.iter().all(|&n| n == 8 || n == 16), "Coarse: leaves are blocks {leaves:?}");
-            assert_eq!(leaves.iter().filter(|&&n| n == 16).count(), doubles, "Coarse: two blocks per double door");
+            assert!(
+                leaves.iter().all(|&n| n == 8 || n == 16),
+                "Coarse: leaves are blocks {leaves:?}"
+            );
+            assert_eq!(
+                leaves.iter().filter(|&&n| n == 16).count(),
+                doubles,
+                "Coarse: two blocks per double door"
+            );
         } else {
             // no door leaf is a single block per element
             for &n in &leaves {
@@ -121,10 +197,16 @@ fn railings_and_stairs_are_not_blocks() {
     let (sc, targets) = scene3d::compose(&mut ed);
     let mut seen = 0;
     for m in &sc.meshes {
-        let Some(cat) = scene3d::category_of(m.element, &targets) else { continue };
+        let Some(cat) = scene3d::category_of(m.element, &targets) else {
+            continue;
+        };
         if cat == "railing" || cat == "stair" {
             seen += 1;
-            assert!(m.positions.len() > 8 * 20, "{cat}: {} vertices", m.positions.len());
+            assert!(
+                m.positions.len() > 8 * 20,
+                "{cat}: {} vertices",
+                m.positions.len()
+            );
             // round handrails and balusters: many more corners than a set of blocks
             if cat == "railing" {
                 assert!(m.triangles.len() > 12 * 30);
@@ -140,10 +222,15 @@ fn railings_and_stairs_are_not_blocks() {
 #[ignore = "heavy: cargo test -p ddc-app --test detail_bench -- --ignored t01"]
 fn t01_tower_scene_composes_within_budget() {
     let _one = serial();
-    let g = ddc_gen::registry().iter().find(|g| g.id() == "steel_frame").unwrap();
+    let g = ddc_gen::registry()
+        .iter()
+        .find(|g| g.id() == "steel_frame")
+        .unwrap();
     let p = serde_json::json!({"kind": "lattice_tower_300", "pattern": "x", "tower_height": 300, "base_width": 125,
         "platform_1": 57, "platform_2": 115, "platform_3": 276, "detail": 3});
-    let ddc_gen::GenOut::Steel { frame, .. } = g.build(&p, 1).unwrap() else { panic!("not steel") };
+    let ddc_gen::GenOut::Steel { frame, .. } = g.build(&p, 1).unwrap() else {
+        panic!("not steel")
+    };
     let mut ed = Editor::new_in_memory().unwrap();
     let ids = ed.model.add_steel_frame(ed.level, &frame).unwrap();
     let conns = ed.model.connect_steel_frame(&ids).unwrap().len();
@@ -152,7 +239,10 @@ fn t01_tower_scene_composes_within_budget() {
     let (sc, _) = scene3d::compose(&mut ed);
     let s = t.elapsed().as_secs_f64();
     let tris: usize = sc.meshes.iter().map(|m| m.triangles.len()).sum();
-    eprintln!("t01 scene: {conns} joints, {} meshes, {tris} triangles, {s:.2} s", sc.meshes.len());
+    eprintln!(
+        "t01 scene: {conns} joints, {} meshes, {tris} triangles, {s:.2} s",
+        sc.meshes.len()
+    );
     assert!(conns > 0 && tris > 0);
     let budget = if cfg!(debug_assertions) { 300.0 } else { 30.0 };
     assert!(s <= budget, "scene took {s:.2} s, budget {budget} s");

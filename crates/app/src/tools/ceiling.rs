@@ -42,8 +42,7 @@ pub fn region_at(ed: &Editor, p: V2) -> Option<ddc_geom::rooms::Region> {
 pub fn pick(ed: &Editor, a: &Active, p: V2) -> Result<Rec, String> {
     let r = match region_at(ed, p) {
         Some(r) => r,
-        None => super::drawing_loop::region(&ed.tool.underlay_segs, p)
-            .map_err(|e| a.t(e.key()))?,
+        None => super::drawing_loop::region(&ed.tool.underlay_segs, p).map_err(|e| a.t(e.key()))?,
     };
     let r = super::drawing_loop::tidy(r).map_err(|e| a.t(e.key()))?;
     let ring = |v: &Vec<V2>| v.iter().map(|q| tup(*q)).collect::<Vec<_>>();

@@ -69,10 +69,11 @@ impl Snapshots {
             let mut inv = inv.restore_upto(db, table, col, id, max)?;
             let new = inv.0.split_off(start);
             let seen = &mut self.3;
-            inv.0.extend(new.into_iter().filter(|(_, args)| match args.first() {
-                Some(Value::Integer(r)) => seen.insert((table.to_string(), *r)),
-                _ => true,
-            }));
+            inv.0
+                .extend(new.into_iter().filter(|(_, args)| match args.first() {
+                    Some(Value::Integer(r)) => seen.insert((table.to_string(), *r)),
+                    _ => true,
+                }));
             self.0 = inv;
         }
         Ok(())
@@ -80,7 +81,12 @@ impl Snapshots {
 
     /// Batch watermarks known before the batch body runs (tables of `batch_in`).
     pub(crate) fn with_marks(marks: std::collections::HashMap<String, i64>) -> Self {
-        Snapshots(Inv::default(), Default::default(), marks, Default::default())
+        Snapshots(
+            Inv::default(),
+            Default::default(),
+            marks,
+            Default::default(),
+        )
     }
 
     /// Inverse command run before the snapshots: later edits of one batch undo first.
@@ -143,7 +149,12 @@ impl Snapshots {
 
     /// An empty snapshot set for a single operation outside a batch (each row is snapshotted once).
     pub(crate) fn new() -> Self {
-        Snapshots(Inv::default(), Default::default(), Default::default(), Default::default())
+        Snapshots(
+            Inv::default(),
+            Default::default(),
+            Default::default(),
+            Default::default(),
+        )
     }
 
     pub(crate) fn into_inv(self) -> Inv {
@@ -429,8 +440,16 @@ impl Model {
         // a slab above a wall and a roof cutout (dormer, shaft, lantern) also affect wall tops
         let inv = if matches!(
             kind,
-            "level_edit" | "material_edit" | "material_replace" | "host_opening_add" | "host_opening_delete" | "shaft_add" | "shaft_edit" | "roof_skylight"
-                | "roof_ext" | "roof_join"
+            "level_edit"
+                | "material_edit"
+                | "material_replace"
+                | "host_opening_add"
+                | "host_opening_delete"
+                | "shaft_add"
+                | "shaft_edit"
+                | "roof_skylight"
+                | "roof_ext"
+                | "roof_join"
         ) || kind.starts_with("slab_")
             || kind.starts_with("shell_")
             || kind.starts_with("freeform_")
@@ -464,12 +483,18 @@ impl Model {
         let t = crate::changes::touch_of(&self.tracker);
         let inv = if crate::derives(kind) {
             let s = if t.deleted(&["wall", "slab", "roof", "solid"]) || t.touched(&["solid_host"]) {
-                { pass_ran(); crate::solids::prune_hosts(&tx)? }
+                {
+                    pass_ran();
+                    crate::solids::prune_hosts(&tx)?
+                }
             } else {
                 Inv::default()
             };
             let r = if crate::rebar::hosts_changed(&t) {
-                { pass_ran(); crate::rebar::prune_hosts(&tx)? }
+                {
+                    pass_ran();
+                    crate::rebar::prune_hosts(&tx)?
+                }
             } else {
                 Inv::default()
             };
@@ -478,14 +503,15 @@ impl Model {
             inv
         };
         // connections of deleted components and systems go away in the same entry (undo restores them)
-        let inv = if crate::changes::touch_of(&self.tracker).deleted(&["comp", "mep_system", "mep_run"])
-            || t.touched(&["mep_port"])
-        {
-            pass_ran();
-            inv.then(crate::mep::prune_ports(&tx)?)
-        } else {
-            inv
-        };
+        let inv =
+            if crate::changes::touch_of(&self.tracker).deleted(&["comp", "mep_system", "mep_run"])
+                || t.touched(&["mep_port"])
+            {
+                pass_ran();
+                inv.then(crate::mep::prune_ports(&tx)?)
+            } else {
+                inv
+            };
         let inv = if t.deleted(&["comp", "mep_system"]) {
             pass_ran();
             inv.then(crate::mep::prune_circuits(&tx)?)
@@ -506,9 +532,7 @@ impl Model {
         let inv = crate::phases::settle(&tx, inv)?;
         drop(passes);
         // regeneration overrides (fallback geometry behind hosts) are undone first
-        let held = crate::derives(kind)
-            && self.regen.held
-            && !crate::constraints::any_dist(&tx)?;
+        let held = crate::derives(kind) && self.regen.held && !crate::constraints::any_dist(&tx)?;
         let inv = if held {
             // `settle_derived` recomputes once for the rows of every held operation
             self.regen.owed = true;
@@ -638,7 +662,11 @@ impl Model {
                 )?);
             }
             let mut snaps = Snapshots::with_marks(
-                tables.iter().map(|t| t.to_string()).zip(before.iter().copied()).collect(),
+                tables
+                    .iter()
+                    .map(|t| t.to_string())
+                    .zip(before.iter().copied())
+                    .collect(),
             );
             let out = f(db, &mut snaps)?;
             let mut inv = Inv::default();
@@ -837,7 +865,9 @@ pub(crate) fn inv_sql_allowed(sql: &str) -> Result<(), Error> {
         Ok(())
     } else {
         let head: String = sql.trim().chars().take(40).collect();
-        Err(Error::Corrupt(format!("op log holds a statement that is not a row edit: {head}")))
+        Err(Error::Corrupt(format!(
+            "op log holds a statement that is not a row edit: {head}"
+        )))
     }
 }
 
@@ -863,13 +893,27 @@ pub(crate) fn rewind(db: &mut Connection, to: i64) -> Result<(), Error> {
 pub(crate) fn merge_ops(db: &mut Connection, kind: &str, before: i64) -> Result<(), Error> {
     let _s = crate::perf::span("model.merge_ops");
     let tx = scope(db)?;
-    type Row = (i64, String, Option<String>, Option<String>, Option<String>, Value);
+    type Row = (
+        i64,
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Value,
+    );
     let rows: Vec<Row> = tx
         .prepare(
             "SELECT element, inv, actor, title, why, src FROM op WHERE seq>?1 ORDER BY seq DESC",
         )?
         .query_map([before], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+            ))
         })?
         .collect::<Result<_, _>>()?;
     if rows.len() < 2 {
@@ -895,7 +939,15 @@ pub(crate) fn merge_ops(db: &mut Connection, kind: &str, before: i64) -> Result<
     tx.execute("DELETE FROM op WHERE seq>?1", [before])?;
     tx.execute(
         "INSERT INTO op(element, kind, inv, actor, title, why, src) VALUES (?1,?2,?3,?4,?5,?6,?7)",
-        rusqlite::params![element, kind, J::Array(all).to_string(), actor, title, why, src],
+        rusqlite::params![
+            element,
+            kind,
+            J::Array(all).to_string(),
+            actor,
+            title,
+            why,
+            src
+        ],
     )?;
     tx.commit()?;
     Ok(())
@@ -1036,7 +1088,10 @@ mod sec_undo_tests {
         ])
         .to_string();
         m.sql()
-            .execute("INSERT INTO op(element, kind, inv) VALUES (0, 'set', ?1)", [&inv])
+            .execute(
+                "INSERT INTO op(element, kind, inv) VALUES (0, 'set', ?1)",
+                [&inv],
+            )
             .unwrap();
         let r = m.undo();
         assert!(matches!(r, Err(Error::Corrupt(_))), "{r:?}");

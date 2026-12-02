@@ -39,14 +39,24 @@ pub fn read_json_text(path: &std::path::Path) -> std::io::Result<String> {
 
 pub fn decode_json_text(b: &[u8]) -> std::io::Result<String> {
     let bad = |m: &str| std::io::Error::new(std::io::ErrorKind::InvalidData, m.to_string());
-    if let Some(rest) = b.strip_prefix(&[0xFF, 0xFE]).map(|r| (r, true)).or_else(|| b.strip_prefix(&[0xFE, 0xFF]).map(|r| (r, false))) {
+    if let Some(rest) = b
+        .strip_prefix(&[0xFF, 0xFE])
+        .map(|r| (r, true))
+        .or_else(|| b.strip_prefix(&[0xFE, 0xFF]).map(|r| (r, false)))
+    {
         let (rest, le) = rest;
         if rest.len() % 2 != 0 {
             return Err(bad("UTF-16 text with an odd number of bytes"));
         }
         let u: Vec<u16> = rest
             .chunks_exact(2)
-            .map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) })
+            .map(|c| {
+                if le {
+                    u16::from_le_bytes([c[0], c[1]])
+                } else {
+                    u16::from_be_bytes([c[0], c[1]])
+                }
+            })
             .collect();
         return String::from_utf16(&u).map_err(|_| bad("invalid UTF-16 text"));
     }
@@ -109,7 +119,8 @@ const HELP_LINK: &str = "\n  ddc gen --brief <brief.json> --out <model.ddc> [--m
       Exit 0 written, 2 nothing written.
 ";
 
-const HELP_TAIL: &str = "\n  ddc tool <name> [<json>|@file.json] [--project <in.ddc>] [--out <out.ddc>] [--force]
+const HELP_TAIL: &str =
+    "\n  ddc tool <name> [<json>|@file.json] [--project <in.ddc>] [--out <out.ddc>] [--force]
       (build with --features ai) One tool of the assistant's catalog, the ones an MCP agent
       sees, on a copy of the project: no window, no model, no key. A read prints its answer.
       A write is queued; with --out it is applied as one undo step and saved to --out.
@@ -146,7 +157,11 @@ Progress goes to stderr, results to stdout.
 
 /// The `--help` text of this build.
 pub fn help() -> String {
-    let link = if cfg!(feature = "link") { HELP_LINK } else { "" };
+    let link = if cfg!(feature = "link") {
+        HELP_LINK
+    } else {
+        ""
+    };
     format!("{HELP_HEAD}{link}{HELP_TAIL}")
 }
 
@@ -171,7 +186,12 @@ impl Step {
 }
 
 impl Step {
-    pub fn pass(name: &str, t: web_time::Instant, out: Option<String>, warnings: Vec<String>) -> Step {
+    pub fn pass(
+        name: &str,
+        t: web_time::Instant,
+        out: Option<String>,
+        warnings: Vec<String>,
+    ) -> Step {
         Step {
             name: name.into(),
             ok: true,
@@ -194,7 +214,11 @@ impl Step {
     }
 
     /// Step from a result of `guarded`: the output path and warnings, or the error.
-    pub fn of(name: &str, t: web_time::Instant, r: Result<(Option<String>, Vec<String>), String>) -> Step {
+    pub fn of(
+        name: &str,
+        t: web_time::Instant,
+        r: Result<(Option<String>, Vec<String>), String>,
+    ) -> Step {
         match r {
             Ok((out, w)) => Step::pass(name, t, out, w),
             Err(e) => Step::fail(name, t, e),

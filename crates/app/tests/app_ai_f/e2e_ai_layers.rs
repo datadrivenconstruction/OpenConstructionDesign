@@ -17,7 +17,13 @@ use serde_json::{json, Value as J};
 fn applied(spec: J, pack: &str) -> Editor {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec, "pack": pack}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool(
+            "generate_project",
+            json!({"spec": spec, "pack": pack}),
+        )],
+    );
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{pack}: {results:?}");
     apply_and_check(&mut s, &mut ed);
@@ -33,18 +39,32 @@ type Layers = Vec<(String, i64)>;
 /// The layers (material, mm) of every type the elements of `table` use.
 fn used_layers(m: &Model, table: &str) -> BTreeSet<(String, Layers)> {
     // walls take a wall type; slabs and roofs a slab type
-    let (ty, col) = if table == "wall" { ("wall_type", "wtype") } else { ("slab_type", "stype") };
+    let (ty, col) = if table == "wall" {
+        ("wall_type", "wtype")
+    } else {
+        ("slab_type", "stype")
+    };
     let key = col;
     let sql = format!("SELECT DISTINCT t.id, t.name FROM {table} e JOIN {ty} t ON t.id = e.{col}");
     let mut st = m.sql().prepare(&sql).unwrap();
-    let types: Vec<(i64, String)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+    let types: Vec<(i64, String)> = st
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
     types
         .into_iter()
         .map(|(id, name)| {
-            let sql = format!("SELECT material, thickness FROM {ty}_layer WHERE {key}=?1 ORDER BY pos");
+            let sql =
+                format!("SELECT material, thickness FROM {ty}_layer WHERE {key}=?1 ORDER BY pos");
             let mut st = m.sql().prepare(&sql).unwrap();
             let layers: Layers = st
-                .query_map([id], |r| Ok((r.get::<_, String>(0)?, (r.get::<_, f64>(1)? * 1000.0).round() as i64)))
+                .query_map([id], |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        (r.get::<_, f64>(1)? * 1000.0).round() as i64,
+                    ))
+                })
                 .unwrap()
                 .map(Result::unwrap)
                 .collect();
@@ -58,7 +78,11 @@ fn total(l: &Layers) -> i64 {
 }
 
 fn room_area(m: &Model) -> f64 {
-    m.level_totals().unwrap().iter().map(|t| t.totals.room_area).sum()
+    m.level_totals()
+        .unwrap()
+        .iter()
+        .map(|t| t.totals.room_area)
+        .sum()
 }
 
 #[test]
@@ -70,15 +94,26 @@ fn generated_elements_carry_their_build_ups_and_a_colder_pack_thickens_the_wall(
             let types = used_layers(&ed.model, table);
             assert!(!types.is_empty(), "{pack}: no {table}");
             for (name, layers) in &types {
-                assert!(layers.len() >= 3, "{pack}: {table} type {name} is single-layer: {layers:?}");
+                assert!(
+                    layers.len() >= 3,
+                    "{pack}: {table} type {name} is single-layer: {layers:?}"
+                );
             }
         }
-        let n: i64 = ed.model.sql().query_row("SELECT count(*) FROM room", [], |r| r.get(0)).unwrap();
+        let n: i64 = ed
+            .model
+            .sql()
+            .query_row("SELECT count(*) FROM room", [], |r| r.get(0))
+            .unwrap();
         assert!(n > 0 && room_area(&ed.model) > 0.0, "{pack}: {n} rooms");
     }
     let ext = |ed: &Editor| -> i64 {
         let walls = used_layers(&ed.model, "wall");
-        let e: BTreeSet<i64> = walls.iter().filter(|w| w.0.starts_with("Gen Exterior")).map(|w| total(&w.1)).collect();
+        let e: BTreeSet<i64> = walls
+            .iter()
+            .filter(|w| w.0.starts_with("Gen Exterior"))
+            .map(|w| total(&w.1))
+            .collect();
         assert_eq!(e.len(), 1, "{walls:?}");
         e.into_iter().next().unwrap()
     };
@@ -86,7 +121,11 @@ fn generated_elements_carry_their_build_ups_and_a_colder_pack_thickens_the_wall(
     assert_eq!((ext(&de), ext(&uk)), (300, 320));
     // the exterior walls listed inside first hold the same layers turned round
     let walls = used_layers(&uk.model, "wall");
-    let fwd: Vec<&Layers> = walls.iter().filter(|w| w.0.starts_with("Gen Exterior") && !w.0.contains("inside first")).map(|w| &w.1).collect();
+    let fwd: Vec<&Layers> = walls
+        .iter()
+        .filter(|w| w.0.starts_with("Gen Exterior") && !w.0.contains("inside first"))
+        .map(|w| &w.1)
+        .collect();
     for (_, rev) in walls.iter().filter(|w| w.0.contains("inside first")) {
         let mut back = rev.clone();
         back.reverse();
@@ -97,25 +136,40 @@ fn generated_elements_carry_their_build_ups_and_a_colder_pack_thickens_the_wall(
     assert!(b < a && b > a * 0.9, "room area {a} -> {b}");
     // the insulation's physics reaches the material table
     let mw = uk.model.material("Mineral Wool Facade Insulation").unwrap();
-    assert!(mw.id != 0 && mw.spec.conductivity == Some(0.035) && mw.spec.density == Some(140.0), "{mw:?}");
+    assert!(
+        mw.id != 0 && mw.spec.conductivity == Some(0.035) && mw.spec.density == Some(140.0),
+        "{mw:?}"
+    );
 }
 
 #[test]
 fn an_ifc_round_trip_keeps_the_layers() {
     let ed = applied(block(), "uk");
     let text = export_ifc(&ed.model).unwrap();
-    assert!(text.contains("IFCMATERIALLAYERSET("), "no layer set in the export");
+    assert!(
+        text.contains("IFCMATERIALLAYERSET("),
+        "no layer set in the export"
+    );
     let mut back = Model::open(":memory:").unwrap();
     import_ifc(&mut back, text.as_bytes()).unwrap();
     for table in ["wall", "slab", "roof"] {
-        let lists = |m: &Model| -> BTreeSet<Layers> { used_layers(m, table).into_iter().map(|t| t.1).collect() };
+        let lists = |m: &Model| -> BTreeSet<Layers> {
+            used_layers(m, table).into_iter().map(|t| t.1).collect()
+        };
         let (was, now) = (lists(&ed.model), lists(&back));
         assert!(!was.is_empty(), "{table}");
         assert_eq!(was, now, "{table}: layers lost on the round trip");
     }
     for name in ["Mineral Wool Facade Insulation", "Reinforced Concrete"] {
-        let (a, b) = (ed.model.material(name).unwrap(), back.material(name).unwrap());
+        let (a, b) = (
+            ed.model.material(name).unwrap(),
+            back.material(name).unwrap(),
+        );
         assert!(b.id != 0, "{name} not imported");
-        assert_eq!((a.spec.conductivity, a.spec.density), (b.spec.conductivity, b.spec.density), "{name}");
+        assert_eq!(
+            (a.spec.conductivity, a.spec.density),
+            (b.spec.conductivity, b.spec.density),
+            "{name}"
+        );
     }
 }

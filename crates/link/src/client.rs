@@ -44,7 +44,11 @@ pub struct ClientInfo {
 
 impl ClientInfo {
     pub fn editor(version: &str) -> Self {
-        ClientInfo { name: "ddc-editor".into(), version: version.chars().take(40).collect(), os: std::env::consts::OS.into() }
+        ClientInfo {
+            name: "ddc-editor".into(),
+            version: version.chars().take(40).collect(),
+            os: std::env::consts::OS.into(),
+        }
     }
 }
 
@@ -127,12 +131,15 @@ impl fmt::Debug for Client {
 
 #[cfg(target_arch = "wasm32")]
 fn agent(_erp: &ErpUrl, _read: Duration) -> Result<ureq::Agent, LinkError> {
-    Err(LinkError::Network("in the browser the host page carries the ERP link".into()))
+    Err(LinkError::Network(
+        "in the browser the host page carries the ERP link".into(),
+    ))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn agent(erp: &ErpUrl, read: Duration) -> Result<ureq::Agent, LinkError> {
-    let tls = native_tls::TlsConnector::new().map_err(|e| LinkError::Network(format!("tls: {e}")))?;
+    let tls =
+        native_tls::TlsConnector::new().map_err(|e| LinkError::Network(format!("tls: {e}")))?;
     // No redirects: a bearer token must not follow one to another host. A loopback ERP is
     // reached directly and only on this machine, never through a proxy.
     let b = ureq::AgentBuilder::new()
@@ -143,20 +150,34 @@ fn agent(erp: &ErpUrl, read: Duration) -> Result<ureq::Agent, LinkError> {
         .timeout_write(WRITE_TIMEOUT)
         .try_proxy_from_env(!erp.loopback)
         .https_only(!erp.loopback);
-    Ok(if erp.loopback { b.resolver(loopback_only).build() } else { b.build() })
+    Ok(if erp.loopback {
+        b.resolver(loopback_only).build()
+    } else {
+        b.build()
+    })
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn loopback_only(netloc: &str) -> std::io::Result<Vec<SocketAddr>> {
-    let v: Vec<SocketAddr> = netloc.to_socket_addrs()?.filter(|a| a.ip().is_loopback()).collect();
+    let v: Vec<SocketAddr> = netloc
+        .to_socket_addrs()?
+        .filter(|a| a.ip().is_loopback())
+        .collect();
     if v.is_empty() {
-        return Err(std::io::Error::new(std::io::ErrorKind::AddrNotAvailable, "the ERP address does not resolve to this computer"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::AddrNotAvailable,
+            "the ERP address does not resolve to this computer",
+        ));
     }
     Ok(v)
 }
 
 fn versions_header() -> String {
-    LINK_VERSIONS.iter().map(u32::to_string).collect::<Vec<_>>().join(",")
+    LINK_VERSIONS
+        .iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 /// `{"detail": ...}` as one line: a string, a list of validation items, or an object's message.
@@ -167,7 +188,10 @@ fn detail_text(d: &Value) -> String {
             .iter()
             .map(|i| match (i["loc"].as_array(), i["msg"].as_str()) {
                 (Some(loc), Some(m)) => {
-                    let at: Vec<String> = loc.iter().map(|x| x.as_str().map_or_else(|| x.to_string(), String::from)).collect();
+                    let at: Vec<String> = loc
+                        .iter()
+                        .map(|x| x.as_str().map_or_else(|| x.to_string(), String::from))
+                        .collect();
                     format!("{}: {m}", at.join("."))
                 }
                 (_, Some(m)) => m.to_string(),
@@ -175,7 +199,10 @@ fn detail_text(d: &Value) -> String {
             })
             .collect::<Vec<_>>()
             .join("; "),
-        Value::Object(o) => o.get("message").and_then(Value::as_str).map_or_else(|| d.to_string(), String::from),
+        Value::Object(o) => o
+            .get("message")
+            .and_then(Value::as_str)
+            .map_or_else(|| d.to_string(), String::from),
         Value::Null => String::new(),
         other => other.to_string(),
     };
@@ -192,10 +219,13 @@ fn revision_page(v: Value) -> Result<(Vec<RevisionView>, Option<usize>), LinkErr
         Value::Array(_) => Ok((serde_json::from_value(v).map_err(bad)?, None)),
         Value::Object(mut o) => {
             let total = o.get("total").and_then(Value::as_u64).map(|t| t as usize);
-            let items = serde_json::from_value(o.remove("items").unwrap_or(Value::Null)).map_err(bad)?;
+            let items =
+                serde_json::from_value(o.remove("items").unwrap_or(Value::Null)).map_err(bad)?;
             Ok((items, total))
         }
-        _ => Err(LinkError::Protocol("the revision list does not follow the contract".into())),
+        _ => Err(LinkError::Protocol(
+            "the revision list does not follow the contract".into(),
+        )),
     }
 }
 
@@ -205,12 +235,16 @@ fn lock_lost(call: Call, d: &Value, text: &str) -> bool {
     if let Some(code) = d["code"].as_str() {
         return code == "lock_lost";
     }
-    text.eq_ignore_ascii_case("lock lost") || (call == Call::Upload && text.starts_with("Take the project lock"))
+    text.eq_ignore_ascii_case("lock lost")
+        || (call == Call::Upload && text.starts_with("Take the project lock"))
 }
 
 fn read_limited(r: ureq::Response, max: u64) -> Result<Vec<u8>, LinkError> {
     let mut buf = Vec::new();
-    r.into_reader().take(max + 1).read_to_end(&mut buf).map_err(|e| LinkError::Network(e.to_string()))?;
+    r.into_reader()
+        .take(max + 1)
+        .read_to_end(&mut buf)
+        .map_err(|e| LinkError::Network(e.to_string()))?;
     if buf.len() as u64 > max {
         return Err(LinkError::Protocol(format!("answer over {max} bytes")));
     }
@@ -221,7 +255,11 @@ fn read_limited(r: ureq::Response, max: u64) -> Result<Vec<u8>, LinkError> {
 /// position is kept.
 fn parse<T: DeserializeOwned>(what: &str, bytes: &[u8]) -> Result<T, LinkError> {
     serde_json::from_slice(bytes).map_err(|e| {
-        LinkError::Protocol(format!("{what} does not follow the contract (line {}, column {})", e.line(), e.column()))
+        LinkError::Protocol(format!(
+            "{what} does not follow the contract (line {}, column {})",
+            e.line(),
+            e.column()
+        ))
     })
 }
 
@@ -244,7 +282,11 @@ fn boundary() -> String {
     for i in 0..2u64 {
         let mut h = std::collections::hash_map::RandomState::new().build_hasher();
         h.write_u64(i);
-        h.write_u128(web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+        h.write_u128(
+            web_time::SystemTime::now()
+                .duration_since(web_time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos()),
+        );
         out.push_str(&format!("{:016x}", h.finish()));
     }
     out
@@ -272,7 +314,10 @@ impl Client {
 
     /// The ERP's majors when a 426 stopped this client, else `None`.
     pub fn stopped_with(&self) -> Option<Vec<u32>> {
-        self.stopped.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.stopped
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     fn stop(&self, supported: Vec<u32>) -> LinkError {
@@ -280,18 +325,29 @@ impl Client {
         LinkError::Unsupported { supported }
     }
 
-    fn request(&self, agent: &ureq::Agent, method: &str, path: &str) -> Result<ureq::Request, LinkError> {
+    fn request(
+        &self,
+        agent: &ureq::Agent,
+        method: &str,
+        path: &str,
+    ) -> Result<ureq::Request, LinkError> {
         if let Some(s) = self.stopped_with() {
             return Err(LinkError::Unsupported { supported: s });
         }
-        let mut r = agent.request(method, &format!("{}{path}", self.base)).set("X-DDC-Link", &versions_header());
+        let mut r = agent
+            .request(method, &format!("{}{path}", self.base))
+            .set("X-DDC-Link", &versions_header());
         if let Some(t) = &self.token {
             r = r.set("Authorization", &format!("Bearer {}", t.expose()));
         }
         Ok(r)
     }
 
-    fn finish(&self, call: Call, res: Result<ureq::Response, ureq::Error>) -> Result<ureq::Response, LinkError> {
+    fn finish(
+        &self,
+        call: Call,
+        res: Result<ureq::Response, ureq::Error>,
+    ) -> Result<ureq::Response, LinkError> {
         match res {
             Ok(r) => {
                 let v = r.header("X-DDC-Link").map(str::trim).map(str::to_string);
@@ -310,12 +366,23 @@ impl Client {
 
     fn status_error(&self, call: Call, code: u16, r: ureq::Response) -> LinkError {
         let retry_after = r.header("Retry-After").and_then(|s| s.trim().parse().ok());
-        let body: Value = read_limited(r, ERROR_BODY_MAX).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
+        let body: Value = read_limited(r, ERROR_BODY_MAX)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or(Value::Null);
         let d = &body["detail"];
         let text = detail_text(d);
         match code {
             426 => {
-                let s = d["supported"].as_array().map(|a| a.iter().filter_map(|x| x.as_u64()).map(|x| x as u32).collect()).unwrap_or_default();
+                let s = d["supported"]
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|x| x.as_u64())
+                            .map(|x| x as u32)
+                            .collect()
+                    })
+                    .unwrap_or_default();
                 self.stop(s)
             }
             401 => LinkError::Unauthorized,
@@ -328,11 +395,16 @@ impl Client {
             409 => {
                 if let Some(h) = d["held_by"].as_str() {
                     if call == Call::TakeLock || call == Call::Heartbeat || call == Call::Upload {
-                        return LinkError::LockHeld { held_by: h.to_string(), expires_at: d["expires_at"].as_str().unwrap_or_default().to_string() };
+                        return LinkError::LockHeld {
+                            held_by: h.to_string(),
+                            expires_at: d["expires_at"].as_str().unwrap_or_default().to_string(),
+                        };
                     }
                 }
                 if d.get("latest_published").is_some() && call == Call::Upload {
-                    return LinkError::ParentMoved { latest: d["latest_published"].as_str().map(String::from) };
+                    return LinkError::ParentMoved {
+                        latest: d["latest_published"].as_str().map(String::from),
+                    };
                 }
                 if lock_lost(call, d, &text) && call != Call::TakeLock {
                     LinkError::LockLost
@@ -340,20 +412,35 @@ impl Client {
                     LinkError::Conflict(text)
                 }
             }
-            _ => LinkError::Server { status: code, detail: text },
+            _ => LinkError::Server {
+                status: code,
+                detail: text,
+            },
         }
     }
 
     fn get_json<T: DeserializeOwned>(&self, path: &str, what: &str) -> Result<T, LinkError> {
-        let r = self.request(&self.agent, "GET", path)?.set("Accept", "application/json");
+        let r = self
+            .request(&self.agent, "GET", path)?
+            .set("Accept", "application/json");
         let r = self.finish(Call::Other, r.call())?;
         parse(what, &read_limited(r, JSON_BODY_MAX)?)
     }
 
-    fn post_json<T: DeserializeOwned>(&self, call: Call, path: &str, body: Option<&Value>, what: &str) -> Result<T, LinkError> {
-        let r = self.request(&self.agent, "POST", path)?.set("Accept", "application/json");
+    fn post_json<T: DeserializeOwned>(
+        &self,
+        call: Call,
+        path: &str,
+        body: Option<&Value>,
+        what: &str,
+    ) -> Result<T, LinkError> {
+        let r = self
+            .request(&self.agent, "POST", path)?
+            .set("Accept", "application/json");
         let res = match body {
-            Some(b) => r.set("Content-Type", "application/json").send_string(&b.to_string()),
+            Some(b) => r
+                .set("Content-Type", "application/json")
+                .send_string(&b.to_string()),
             None => r.call(),
         };
         let r = self.finish(call, res)?;
@@ -363,44 +450,78 @@ impl Client {
     /// `POST /link/exchange`: the code from the link file for a project token.
     pub fn exchange(&self, code: &Secret, info: &ClientInfo) -> Result<Exchanged, LinkError> {
         let body = json!({"code": code.expose(), "client": {"name": info.name, "version": info.version, "os": info.os}});
-        let b: ExchangeBody = self.post_json(Call::Exchange, "/link/exchange", Some(&body), "the exchange answer")?;
+        let b: ExchangeBody = self.post_json(
+            Call::Exchange,
+            "/link/exchange",
+            Some(&body),
+            "the exchange answer",
+        )?;
         let t = b.token.expose();
         if !t.starts_with("ddcl_") || t.len() < 37 {
-            return Err(LinkError::Protocol("the exchange answer carries no link token".into()));
+            return Err(LinkError::Protocol(
+                "the exchange answer carries no link token".into(),
+            ));
         }
-        crate::linkfile::check_uuid(&b.project_id).map_err(|_| LinkError::Protocol("the exchange answer has a bad project id".into()))?;
-        Ok(Exchanged { token: b.token, expires_at: b.expires_at, project_id: b.project_id })
+        crate::linkfile::check_uuid(&b.project_id)
+            .map_err(|_| LinkError::Protocol("the exchange answer has a bad project id".into()))?;
+        Ok(Exchanged {
+            token: b.token,
+            expires_at: b.expires_at,
+            project_id: b.project_id,
+        })
     }
 
     /// `GET /projects/{id}/context`. The AI block stays in the returned value only.
     pub fn context(&self, project_id: &str) -> Result<Context, LinkError> {
-        let c: Context = self.get_json(&format!("/projects/{project_id}/context"), "the project context")?;
+        let c: Context = self.get_json(
+            &format!("/projects/{project_id}/context"),
+            "the project context",
+        )?;
         if c.schema != "ddc-context/1" {
-            return Err(LinkError::Protocol(format!("context schema '{}'", c.schema.chars().take(40).collect::<String>())));
+            return Err(LinkError::Protocol(format!(
+                "context schema '{}'",
+                c.schema.chars().take(40).collect::<String>()
+            )));
         }
         if !c.link_versions.iter().any(|v| LINK_VERSIONS.contains(v)) {
             return Err(self.stop(c.link_versions.clone()));
         }
         if c.project.id != project_id {
-            return Err(LinkError::Protocol("the context is for another project".into()));
+            return Err(LinkError::Protocol(
+                "the context is for another project".into(),
+            ));
         }
         Ok(c)
     }
 
     /// `POST /projects/{id}/lock`: 409 with the holder when someone else edits.
     pub fn take_lock(&self, project_id: &str) -> Result<Lock, LinkError> {
-        self.post_json(Call::TakeLock, &format!("/projects/{project_id}/lock"), Some(&json!({})), "the lock")
+        self.post_json(
+            Call::TakeLock,
+            &format!("/projects/{project_id}/lock"),
+            Some(&json!({})),
+            "the lock",
+        )
     }
 
     /// `POST /projects/{id}/lock/heartbeat`: [`LinkError::LockLost`] when the lock is gone (the ERP
     /// never re-takes it on a heartbeat).
     pub fn heartbeat(&self, project_id: &str) -> Result<Lock, LinkError> {
-        self.post_json(Call::Heartbeat, &format!("/projects/{project_id}/lock/heartbeat"), None, "the lock")
+        self.post_json(
+            Call::Heartbeat,
+            &format!("/projects/{project_id}/lock/heartbeat"),
+            None,
+            "the lock",
+        )
     }
 
     /// `DELETE /projects/{id}/lock`.
     pub fn release_lock(&self, project_id: &str) -> Result<(), LinkError> {
-        let r = self.request(&self.agent, "DELETE", &format!("/projects/{project_id}/lock"))?;
+        let r = self.request(
+            &self.agent,
+            "DELETE",
+            &format!("/projects/{project_id}/lock"),
+        )?;
         self.finish(Call::Other, r.call()).map(|_| ())
     }
 
@@ -409,7 +530,10 @@ impl Client {
     pub fn revisions(&self, project_id: &str) -> Result<Vec<RevisionView>, LinkError> {
         let mut all = Vec::new();
         loop {
-            let path = format!("/projects/{project_id}/revisions?offset={}&limit={REVISION_PAGE}", all.len());
+            let path = format!(
+                "/projects/{project_id}/revisions?offset={}&limit={REVISION_PAGE}",
+                all.len()
+            );
             let page: Value = self.get_json(&path, "the revision list")?;
             let (items, total) = revision_page(page)?;
             let got = items.len();
@@ -436,7 +560,9 @@ impl Client {
         v.sort_by(|a, b| b.number.cmp(&a.number));
         let published = v.iter().find(|r| r.status == "published");
         let viable = |start: &RevisionView| -> bool {
-            let Some(mut r) = v.iter().find(|x| x.revision_id == start.revision_id) else { return false };
+            let Some(mut r) = v.iter().find(|x| x.revision_id == start.revision_id) else {
+                return false;
+            };
             while r.status == "shared" {
                 let Some(p) = r.parent_revision_id.as_deref() else {
                     return published.is_none_or(RevisionView::imported);
@@ -454,30 +580,46 @@ impl Client {
     /// `GET /revisions/{id}/files/{path}`: one file listed in the revision's manifest.
     pub fn download(&self, revision_id: &str, path: &str) -> Result<Vec<u8>, LinkError> {
         crate::linkfile::check_uuid(revision_id)?;
-        if path.is_empty() || path.starts_with('/') || path.split('/').any(|s| s == ".." || s.is_empty()) {
+        if path.is_empty()
+            || path.starts_with('/')
+            || path.split('/').any(|s| s == ".." || s.is_empty())
+        {
             return Err(LinkError::Protocol(format!("unsafe file path '{path}'")));
         }
-        let r = self.request(&self.agent, "GET", &format!("/revisions/{revision_id}/files/{}", encode_path(path)))?;
+        let r = self.request(
+            &self.agent,
+            "GET",
+            &format!("/revisions/{revision_id}/files/{}", encode_path(path)),
+        )?;
         let r = self.finish(Call::Other, r.call())?;
         read_limited(r, FILE_MAX)
     }
 
     /// `POST /projects/{id}/revisions`, multipart field `package`. The file is streamed.
     pub fn upload(&self, project_id: &str, package: &Path) -> Result<RevisionView, LinkError> {
-        let f = std::fs::File::open(package).map_err(|e| LinkError::Io(format!("{}: {e}", package.display())))?;
-        let len = f.metadata().map_err(|e| LinkError::Io(format!("{}: {e}", package.display())))?.len();
+        let f = std::fs::File::open(package)
+            .map_err(|e| LinkError::Io(format!("{}: {e}", package.display())))?;
+        let len = f
+            .metadata()
+            .map_err(|e| LinkError::Io(format!("{}: {e}", package.display())))?
+            .len();
         let b = boundary();
         let head = format!(
             "--{b}\r\nContent-Disposition: form-data; name=\"package\"; filename=\"revision.ddcrev\"\r\nContent-Type: application/zip\r\n\r\n"
         );
         let tail = format!("\r\n--{b}--\r\n");
         let total = head.len() as u64 + len + tail.len() as u64;
-        let body = std::io::Cursor::new(head.into_bytes()).chain(f).chain(std::io::Cursor::new(tail.into_bytes()));
+        let body = std::io::Cursor::new(head.into_bytes())
+            .chain(f)
+            .chain(std::io::Cursor::new(tail.into_bytes()));
         let up = agent(&self.erp, UPLOAD_READ_TIMEOUT)?;
         let r = self
             .request(&up, "POST", &format!("/projects/{project_id}/revisions"))?
             .set("Accept", "application/json")
-            .set("Content-Type", &format!("multipart/form-data; boundary={b}"))
+            .set(
+                "Content-Type",
+                &format!("multipart/form-data; boundary={b}"),
+            )
             .set("Content-Length", &total.to_string());
         let r = self.finish(Call::Upload, r.send(body))?;
         parse("the uploaded revision", &read_limited(r, JSON_BODY_MAX)?)
@@ -491,9 +633,14 @@ mod tests {
     #[test]
     fn detail_forms() {
         assert_eq!(detail_text(&json!("lock lost")), "lock lost");
-        assert_eq!(detail_text(&json!({"message": "Project is being edited", "held_by": "A"})), "Project is being edited");
         assert_eq!(
-            detail_text(&json!([{"loc": ["body", "code"], "msg": "field required", "type": "missing"}])),
+            detail_text(&json!({"message": "Project is being edited", "held_by": "A"})),
+            "Project is being edited"
+        );
+        assert_eq!(
+            detail_text(
+                &json!([{"loc": ["body", "code"], "msg": "field required", "type": "missing"}])
+            ),
             "body.code: field required"
         );
         assert_eq!(detail_text(&Value::Null), "");
@@ -501,18 +648,33 @@ mod tests {
 
     #[test]
     fn an_imported_revision_parses() {
-        let v: RevisionView = parse("x", include_bytes!("../../io/contract/examples/revision-view.imported.json")).unwrap();
+        let v: RevisionView = parse(
+            "x",
+            include_bytes!("../../io/contract/examples/revision-view.imported.json"),
+        )
+        .unwrap();
         assert!(v.imported() && v.in_play());
-        assert_eq!((v.depth_level, v.source_kind.as_str(), v.brief_version), (None, "imported", None));
-        let tip = serde_json::from_str::<Value>(include_str!("../../io/contract/examples/revision-view.json")).unwrap();
+        assert_eq!(
+            (v.depth_level, v.source_kind.as_str(), v.brief_version),
+            (None, "imported", None)
+        );
+        let tip = serde_json::from_str::<Value>(include_str!(
+            "../../io/contract/examples/revision-view.json"
+        ))
+        .unwrap();
         let tip: RevisionView = serde_json::from_value(tip).unwrap();
         assert!(!tip.imported() && tip.depth_level.is_some());
     }
 
     #[test]
     fn revision_pages_and_bare_list() {
-        let one = serde_json::from_str::<Value>(include_str!("../../io/contract/examples/revision-view.json")).unwrap();
-        let (items, total) = revision_page(json!({"items": [one.clone()], "total": 51, "offset": 50, "limit": 50})).unwrap();
+        let one = serde_json::from_str::<Value>(include_str!(
+            "../../io/contract/examples/revision-view.json"
+        ))
+        .unwrap();
+        let (items, total) =
+            revision_page(json!({"items": [one.clone()], "total": 51, "offset": 50, "limit": 50}))
+                .unwrap();
         assert_eq!((items.len(), total), (1, Some(51)));
         let (items, total) = revision_page(json!([one.clone(), one])).unwrap();
         assert_eq!((items.len(), total), (2, None));
@@ -521,11 +683,27 @@ mod tests {
 
     #[test]
     fn lock_lost_by_code_then_text() {
-        assert!(lock_lost(Call::Heartbeat, &json!({"code": "lock_lost", "message": "anything"}), "anything"));
-        assert!(!lock_lost(Call::Heartbeat, &json!({"code": "other", "message": "lock lost"}), "lock lost"));
+        assert!(lock_lost(
+            Call::Heartbeat,
+            &json!({"code": "lock_lost", "message": "anything"}),
+            "anything"
+        ));
+        assert!(!lock_lost(
+            Call::Heartbeat,
+            &json!({"code": "other", "message": "lock lost"}),
+            "lock lost"
+        ));
         assert!(lock_lost(Call::Heartbeat, &json!("lock lost"), "lock lost"));
-        assert!(lock_lost(Call::Upload, &json!("Take the project lock first"), "Take the project lock first"));
-        assert!(!lock_lost(Call::Heartbeat, &json!("Take the project lock first"), "Take the project lock first"));
+        assert!(lock_lost(
+            Call::Upload,
+            &json!("Take the project lock first"),
+            "Take the project lock first"
+        ));
+        assert!(!lock_lost(
+            Call::Heartbeat,
+            &json!("Take the project lock first"),
+            "Take the project lock first"
+        ));
     }
 
     #[test]

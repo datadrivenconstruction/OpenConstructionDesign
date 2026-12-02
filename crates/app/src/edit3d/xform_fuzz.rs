@@ -17,7 +17,10 @@ use rusqlite::types::Value;
 
 /// Seeds of every test unless `DDC_FUZZ_SEEDS` asks for more.
 fn seeds() -> u64 {
-    std::env::var("DDC_FUZZ_SEEDS").ok().and_then(|v| v.parse().ok()).unwrap_or(24)
+    std::env::var("DDC_FUZZ_SEEDS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(24)
 }
 /// Tables the plan edit owns: 3D rows of these kinds must equal the plan result.
 const PLAN_TABLES: [&str; 4] = ["wall", "opening", "slab", "slab_vertex"];
@@ -282,8 +285,15 @@ fn dump(m: &Model, tables: &[&str]) -> Vec<String> {
     let mut out = vec![];
     for t in tables {
         // project_uid is random per model: two builds of one seed never share it
-        let skip = if *t == "meta" { " WHERE key<>'project_uid'" } else { "" };
-        let mut st = m.sql().prepare(&format!("SELECT * FROM {t}{skip}")).unwrap();
+        let skip = if *t == "meta" {
+            " WHERE key<>'project_uid'"
+        } else {
+            ""
+        };
+        let mut st = m
+            .sql()
+            .prepare(&format!("SELECT * FROM {t}{skip}"))
+            .unwrap();
         let n = st.column_count();
         let mut rows: Vec<String> = st
             .query_map([], |r| {
@@ -333,10 +343,21 @@ fn mirror_equals_plan(seed: u64) {
     let (p, q) = mirror_line(&mut r);
     let copy = r.coin(50);
     act3d(&mut a, &sel, Xform::Mirror { a: p, b: q }, copy);
-    let ctx = format!("seed {seed} copy {copy} sel {sel:?} status {:?}", a.ed.status);
+    let ctx = format!(
+        "seed {seed} copy {copy} sel {sel:?} status {:?}",
+        a.ed.status
+    );
     let Some(plan) = plan_ts(&sel) else {
-        assert_eq!(a.ed.status, Some(refusal(false, "e3d.err.unsupported")), "{ctx}");
-        assert_eq!(table_hash(&a.ed.model), table_hash(&b.ed.model), "{ctx}: rows changed");
+        assert_eq!(
+            a.ed.status,
+            Some(refusal(false, "e3d.err.unsupported")),
+            "{ctx}"
+        );
+        assert_eq!(
+            table_hash(&a.ed.model),
+            table_hash(&b.ed.model),
+            "{ctx}: rows changed"
+        );
         return;
     };
     let (la, lb) = ((p.x as f64, p.y as f64), (q.x as f64, q.y as f64));
@@ -355,10 +376,21 @@ fn array_equals_plan(seed: u64) {
     let sel = a.pick(&mut r);
     let (step, count) = array_step(&mut r);
     act3d(&mut a, &sel, Xform::Array { step, count }, false);
-    let ctx = format!("seed {seed} count {count} sel {sel:?} status {:?}", a.ed.status);
+    let ctx = format!(
+        "seed {seed} count {count} sel {sel:?} status {:?}",
+        a.ed.status
+    );
     let Some(plan) = plan_ts(&sel) else {
-        assert_eq!(a.ed.status, Some(refusal(false, "e3d.err.unsupported")), "{ctx}");
-        assert_eq!(table_hash(&a.ed.model), table_hash(&b.ed.model), "{ctx}: rows changed");
+        assert_eq!(
+            a.ed.status,
+            Some(refusal(false, "e3d.err.unsupported")),
+            "{ctx}"
+        );
+        assert_eq!(
+            table_hash(&a.ed.model),
+            table_hash(&b.ed.model),
+            "{ctx}: rows changed"
+        );
         return;
     };
     let offs: Vec<(f64, f64)> = (1..count)
@@ -508,7 +540,10 @@ fn mirror_array_one_undo(seed: u64) {
     let h0 = table_hash(&a.ed.model);
     assert!(!a.ed.can_undo(), "fixture leaves no undo step");
     act3d(&mut a, &sel, x, copy);
-    let ctx = format!("seed {seed} {x:?} copy {copy} sel {sel:?} status {:?}", a.ed.status);
+    let ctx = format!(
+        "seed {seed} {x:?} copy {copy} sel {sel:?} status {:?}",
+        a.ed.status
+    );
     if refused(&a.ed) {
         assert_eq!(table_hash(&a.ed.model), h0, "{ctx}: refusal wrote rows");
         assert!(!a.ed.can_undo(), "{ctx}: refusal left an undo step");

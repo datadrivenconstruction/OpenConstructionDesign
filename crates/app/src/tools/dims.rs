@@ -210,7 +210,10 @@ impl DimTool {
         let f = OpFn(Arc::new(move |m| m.add_dims(&specs).map(|_| ())));
         match ed.run_op(f) {
             Ok(()) => DimOut::Done(n),
-            Err(e) => DimOut::Error(crate::tr("edit_panels.dim.fail", &[("e", e.to_string().as_str())])),
+            Err(e) => DimOut::Error(crate::tr(
+                "edit_panels.dim.fail",
+                &[("e", e.to_string().as_str())],
+            )),
         }
     }
 
@@ -322,7 +325,12 @@ pub fn prims(g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String) -> Vec<Prim> {
             let mid = arc_segs(&mut out, c, *radius, *a0, *a1);
             for a in [*a0, *a1] {
                 let rad = unit(a);
-                out.push(Prim::Seg(c, polar(c, radius + OVER, a), 0.75, Part::Witness));
+                out.push(Prim::Seg(
+                    c,
+                    polar(c, radius + OVER, a),
+                    0.75,
+                    Part::Witness,
+                ));
                 tick(&mut out, polar(c, *radius, a), v2(-rad.y, rad.x), rad);
             }
             let at = polar(c, radius + LIFT * 1.5, mid);
@@ -340,7 +348,12 @@ pub fn prims(g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String) -> Vec<Prim> {
             for a in [*a0, *a1] {
                 let rad = unit(a);
                 let m = polar(c, *radius, a);
-                out.push(Prim::Seg(m - rad * OVER, m + rad * OVER, 0.75, Part::Witness));
+                out.push(Prim::Seg(
+                    m - rad * OVER,
+                    m + rad * OVER,
+                    0.75,
+                    Part::Witness,
+                ));
                 tick(&mut out, m, v2(-rad.y, rad.x), rad);
             }
             out.push(Prim::Label(polar(c, radius + LIFT * 1.5, mid), len(*value)));
@@ -612,7 +625,13 @@ pub fn draw(p: &egui::Painter, ed: &Editor, to_s: &dyn Fn(V2) -> Pos2, t: &Token
 }
 
 /// The placed dimensions of `level`, drawn as on the live plan of that level.
-pub fn draw_level(p: &egui::Painter, ed: &Editor, level: i64, to_s: &dyn Fn(V2) -> Pos2, t: &Tokens) -> usize {
+pub fn draw_level(
+    p: &egui::Painter,
+    ed: &Editor,
+    level: i64,
+    to_s: &dyn Fn(V2) -> Pos2,
+    t: &Tokens,
+) -> usize {
     let Ok(ds) = ed.model.dims(level) else {
         return 0;
     };
@@ -658,7 +677,11 @@ pub fn draw_selected(
             grip(p, to_s((s + e) * 0.5), arrows(l.n), hot, ov);
         }
         G::Angular {
-            center, radius, a0, a1, ..
+            center,
+            radius,
+            a0,
+            a1,
+            ..
         } => {
             let mid = a0 + (a1 - a0).rem_euclid(360.0) / 2.0;
             let c = v2(center.0, center.1);
@@ -756,7 +779,10 @@ mod tests {
     fn angular_and_radial_dims_drawn() {
         use ddc_model::WallSpec;
         let mut ed = Editor::new_in_memory().unwrap();
-        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 0.0), (0.0, 4.0))]);
+        walls(
+            &mut ed,
+            &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 0.0), (0.0, 4.0))],
+        );
         let (w1, w2) = (ed.walls[0].id, ed.walls[1].id);
         let lv = ed.level;
         let ty = ed.current_type().expect("type").id;
@@ -808,9 +834,20 @@ mod tests {
             }
         }
         // the arc of the angular dimension and the radius line are hit like a linear line
-        let ang = ds.iter().find(|d| d.spec.kind == DimKind::Angular).unwrap().id;
-        let rad = ds.iter().find(|d| d.spec.kind == DimKind::Radial).unwrap().id;
-        assert_eq!(hit(&ed, polar(v2(0.0, 0.0), 1.0, 45.0), 0.05), Some((ang, Part::Line)));
+        let ang = ds
+            .iter()
+            .find(|d| d.spec.kind == DimKind::Angular)
+            .unwrap()
+            .id;
+        let rad = ds
+            .iter()
+            .find(|d| d.spec.kind == DimKind::Radial)
+            .unwrap()
+            .id;
+        assert_eq!(
+            hit(&ed, polar(v2(0.0, 0.0), 1.0, 45.0), 0.05),
+            Some((ang, Part::Line))
+        );
         assert_eq!(hit(&ed, v2(10.0, 2.0), 0.05), Some((rad, Part::Line)));
         // painted through the plan painter: both drawn, with real shapes
         let ctx = egui::Context::default();
@@ -894,12 +931,19 @@ mod tests {
         assert_eq!(ed.undo_len(), steps + 1, "one undo step");
         let d = &ed.model.dims(lv).unwrap()[0];
         assert_eq!(d.id, id);
-        assert!((d.spec.offset - 2.5).abs() < 1e-9, "offset {}", d.spec.offset);
+        assert!(
+            (d.spec.offset - 2.5).abs() < 1e-9,
+            "offset {}",
+            d.spec.offset
+        );
         let ddc_model::DimGeom::Linear(l) = &d.geom else {
             panic!("linear expected")
         };
         assert!((l.line(0.0).0.y + 2.5).abs() < 1e-9);
-        assert!((d.geom.value() - 4.0).abs() < 1e-9, "the measured value stays");
+        assert!(
+            (d.geom.value() - 4.0).abs() < 1e-9,
+            "the measured value stays"
+        );
         ed.undo();
         let d = &ed.model.dims(lv).unwrap()[0];
         assert!((d.spec.offset - 1.0).abs() < 1e-9);
@@ -915,7 +959,11 @@ mod tests {
         ed.set_mode(Mode::Select);
         let w1 = ed.walls[0].id;
         let (p, r) = (v2(0.0, 2.0), 0.1);
-        assert_eq!(hit(&ed, p, r).map(|h| h.0), Some(id), "the line passes here");
+        assert_eq!(
+            hit(&ed, p, r).map(|h| h.0),
+            Some(id),
+            "the line passes here"
+        );
         let elem = element_at(&ed, p, r, |_| true);
         assert!(elem);
         let mut s = DimSel {

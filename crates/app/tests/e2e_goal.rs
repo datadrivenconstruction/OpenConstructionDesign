@@ -92,7 +92,9 @@ fn ms(t: Instant) -> f64 {
 
 fn tool_ok(p: &ScriptedProvider, step: &str) -> J {
     let results = tool_results(p);
-    let (last, err) = results.last().unwrap_or_else(|| panic!("{step}: no tool result"));
+    let (last, err) = results
+        .last()
+        .unwrap_or_else(|| panic!("{step}: no tool result"));
     assert!(!err, "{step}: {last}");
     let v = parsed(last);
     assert!(v.get("unparsed").is_none(), "{step}: {last}");
@@ -114,7 +116,9 @@ fn model_count(ed: &Editor, key: &str) -> i64 {
         "doors" => openings(ed, "door"),
         "windows" => openings(ed, "window"),
         k => {
-            let table = k.strip_suffix('s').unwrap_or_else(|| panic!("count key {k}"));
+            let table = k
+                .strip_suffix('s')
+                .unwrap_or_else(|| panic!("count key {k}"));
             count(&ed.model, table)
         }
     }
@@ -143,7 +147,13 @@ fn catalog(ru: bool) -> Catalog {
 
 /// Drawing set sheets in the order of the sheet list.
 fn set_sheets(ed: &Editor) -> Vec<i64> {
-    let order: Vec<i64> = ed.model.sheets().unwrap().into_iter().map(|s| s.0).collect();
+    let order: Vec<i64> = ed
+        .model
+        .sheets()
+        .unwrap()
+        .into_iter()
+        .map(|s| s.0)
+        .collect();
     let mut ids: Vec<i64> = ed
         .model
         .drawing_set_sheets()
@@ -251,16 +261,32 @@ fn check_drawings(
     };
     let rep = check_set(&ed.model, ids, &ctx(None)).unwrap();
     assert_eq!(rep.sheets, ids.len());
-    assert!(rep.outside.is_empty(), "{t}: outside the frame {:?}", rep.outside);
-    assert!(rep.overlaps.is_empty(), "{t}: overlapping views {:?}", rep.overlaps);
-    assert_eq!(rep.tag_overlaps, 0, "{t}: tags on top of each other {:?}", rep.tag_pairs);
+    assert!(
+        rep.outside.is_empty(),
+        "{t}: outside the frame {:?}",
+        rep.outside
+    );
+    assert!(
+        rep.overlaps.is_empty(),
+        "{t}: overlapping views {:?}",
+        rep.overlaps
+    );
+    assert_eq!(
+        rep.tag_overlaps, 0,
+        "{t}: tags on top of each other {:?}",
+        rep.tag_pairs
+    );
     let storeys = (counts["levels"] - 1) as usize;
     // a plan of every storey, a section, four elevations
     assert!(rep.views >= storeys + 1 + 4, "{t}: {} views", rep.views);
     assert!(rep.schedules >= 3, "{t}: {} schedules", rep.schedules);
     // every level marked on the section and the four elevations at least
     let levels = counts["levels"] as usize;
-    assert!(rep.level_marks >= levels * 5, "{t}: {} level marks", rep.level_marks);
+    assert!(
+        rep.level_marks >= levels * 5,
+        "{t}: {} level marks",
+        rep.level_marks
+    );
     assert!(rep.hatches > 0, "{t}: cut materials not hatched");
     // every room, door and window carries a tag
     let tags: usize = ed
@@ -271,7 +297,10 @@ fn check_drawings(
         .map(|l| ed.model.tags(l.0).unwrap().len())
         .sum();
     let tagged = counts["rooms"] + counts["doors"] + counts["windows"];
-    assert!(tags as i64 >= tagged, "{t}: {tags} tags for {tagged} elements");
+    assert!(
+        tags as i64 >= tagged,
+        "{t}: {tags} tags for {tagged} elements"
+    );
 
     // schedules: the model's rows, and every element once across the sheet parts
     let mut rows: BTreeMap<String, usize> = BTreeMap::new();
@@ -292,7 +321,11 @@ fn check_drawings(
     ] {
         let table = schedule_table(ed, k).unwrap();
         assert_eq!(table.rows.len() as i64, model, "{t}: {k} schedule rows");
-        assert_eq!(rows.get(k).copied().unwrap_or(0) as i64, model, "{t}: {k} on sheets");
+        assert_eq!(
+            rows.get(k).copied().unwrap_or(0) as i64,
+            model,
+            "{t}: {k} on sheets"
+        );
     }
     for (k, model) in [("walls", counts["walls"]), ("slabs", counts["slabs"])] {
         let table = schedule_table(ed, k).unwrap();
@@ -336,20 +369,34 @@ fn check_drawings(
             .count();
         // the cover carries the sheet list; every other sheet a view or a schedule
         assert!(n == 0 || views > 0, "{t} {}: empty sheet", s.number);
-        assert!(comp.warnings.is_empty(), "{t} {}: {:?}", s.number, comp.warnings);
+        assert!(
+            comp.warnings.is_empty(),
+            "{t} {}: {:?}",
+            s.number,
+            comp.warnings
+        );
 
         // the sheet as DXF, written and read back from disk
         let doc = comp.drawing.to_dxf();
         let path = out.path(&format!("sheet_{n}.dxf"));
         std::fs::write(&path, ddc_io::dxf::write_string(&doc)).unwrap();
         let back = ddc_io::dxf::read_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(back.entities.len(), doc.entities.len(), "{t} {}: DXF entities", s.number);
+        assert_eq!(
+            back.entities.len(),
+            doc.entities.len(),
+            "{t} {}: DXF entities",
+            s.number
+        );
         let on_stamp = back
             .entities
             .iter()
             .filter(|e| layer_of(e) == Some("Stamp"))
             .count();
-        assert!(on_stamp >= lines, "{t} {}: {on_stamp} stamp entities", s.number);
+        assert!(
+            on_stamp >= lines,
+            "{t} {}: {on_stamp} stamp entities",
+            s.number
+        );
         assert!(
             dxf_texts(&back).iter().any(|x| x.contains(&s.number)),
             "{t} {}: number not in the DXF",
@@ -373,7 +420,9 @@ fn check_drawings(
             "{t} page {i}: no stamp lines"
         );
         assert!(
-            page.texts.iter().any(|x| x.string.contains(number.as_str())),
+            page.texts
+                .iter()
+                .any(|x| x.string.contains(number.as_str())),
             "{t} page {i}: sheet {number} not printed"
         );
     }
@@ -393,10 +442,18 @@ fn check_ifc(ed: &Editor, c: &Case, counts: &BTreeMap<String, i64>, out: &Output
         export_ifc_file_with(&ed.model, &path, "model.ifc", None, &opts).unwrap();
         let bytes = std::fs::read(&path).unwrap();
         let rep = validate_ifc(&bytes);
-        assert!(rep.is_clean(), "{t} {name}: {}\n{}", rep.errors.len(), rep.brief(20));
+        assert!(
+            rep.is_clean(),
+            "{t} {name}: {}\n{}",
+            rep.errors.len(),
+            rep.brief(20)
+        );
         assert_eq!(rep.schema, name, "{t}: schema");
         let text = String::from_utf8(bytes).unwrap();
-        assert!(text.contains(&format!("FILE_SCHEMA(('{name}'))")), "{t}: header");
+        assert!(
+            text.contains(&format!("FILE_SCHEMA(('{name}'))")),
+            "{t}: header"
+        );
         let cl = ifc_classes(&text);
         for (class, key) in [
             ("IFCWALL", "walls"),
@@ -407,9 +464,16 @@ fn check_ifc(ed: &Editor, c: &Case, counts: &BTreeMap<String, i64>, out: &Output
             ("IFCSTAIR", "stairs"),
             ("IFCROOF", "roofs"),
         ] {
-            assert_eq!(ifc_count(&cl, class), counts[key], "{t} {name}: {class} vs {key}");
+            assert_eq!(
+                ifc_count(&cl, class),
+                counts[key],
+                "{t} {name}: {class} vs {key}"
+            );
         }
-        assert!(ifc_count(&cl, "IFCSLAB") >= counts["slabs"], "{t} {name}: slabs");
+        assert!(
+            ifc_count(&cl, "IFCSLAB") >= counts["slabs"],
+            "{t} {name}: slabs"
+        );
     }
 }
 
@@ -440,7 +504,11 @@ fn record(c: &Case, steps: &[(&str, f64)], counts: &BTreeMap<String, i64>) {
     );
     std::fs::create_dir_all(p.parent().unwrap()).unwrap();
     use std::io::Write;
-    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&p).unwrap();
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&p)
+        .unwrap();
     writeln!(f, "{line}").unwrap();
 }
 
@@ -449,15 +517,25 @@ fn goal(c: &Case) {
     let t = c.typology;
     let lang = if c.ru { "ru" } else { "en" };
     let mut ed = editor();
-    assert_eq!(count(&ed.model, "level"), 1, "a new project has its ground level");
+    assert_eq!(
+        count(&ed.model, "level"),
+        1,
+        "a new project has its ground level"
+    );
     let spec = json!({"typology": t, "floors": c.floors, "lang": lang});
     let done = || vec![Script::Text("done".to_string())];
     let provider = ScriptedProvider::new(vec![
         vec![tool("generate_project", json!({"spec": spec}))],
         done(),
-        vec![tool("revise_project", json!({"changes": {"floors": c.floors + 1}}))],
+        vec![tool(
+            "revise_project",
+            json!({"changes": {"floors": c.floors + 1}}),
+        )],
         done(),
-        vec![tool("create_drawing_set", json!({"title": "Drawings", "language": lang}))],
+        vec![tool(
+            "create_drawing_set",
+            json!({"title": "Drawings", "language": lang}),
+        )],
         done(),
     ]);
     let mut steps: Vec<(&str, f64)> = vec![];
@@ -469,13 +547,21 @@ fn goal(c: &Case) {
     steps.push(("draft", ms(t0)));
     let reply = tool_ok(&provider, "generate_project");
     assert_eq!(reply["project"]["typology"], t, "{reply}");
-    assert_eq!(count(&ed.model, "wall"), 0, "{t}: nothing reaches the model before Apply");
+    assert_eq!(
+        count(&ed.model, "wall"),
+        0,
+        "{t}: nothing reaches the model before Apply"
+    );
     assert_eq!(plan_of(&s).items.len(), 1, "{t}: one plan item");
     let t0 = Instant::now();
     apply_and_check(&mut s, &mut ed);
     steps.push(("apply", ms(t0)));
     let first = assert_counts(&ed, &reply, &format!("{t} generate"));
-    assert_eq!(first["levels"], i64::from(c.floors) + 1, "{t}: storeys and the roof level");
+    assert_eq!(
+        first["levels"],
+        i64::from(c.floors) + 1,
+        "{t}: storeys and the roof level"
+    );
 
     // one floor more: the applied project changes in place
     let walls0 = e2e_common::ids(&ed.model, "wall");
@@ -489,21 +575,34 @@ fn goal(c: &Case) {
     steps.push(("revise_apply", ms(t0)));
     let counts = assert_counts(&ed, &rev, &format!("{t} revise"));
     assert_eq!(counts["levels"], first["levels"] + 1, "{t}: one level more");
-    assert!(counts["walls"] > first["walls"], "{t}: walls of the new floor");
+    assert!(
+        counts["walls"] > first["walls"],
+        "{t}: walls of the new floor"
+    );
     let walls1 = e2e_common::ids(&ed.model, "wall");
-    assert!(walls0.iter().all(|w| walls1.contains(w)), "{t}: wall ids kept");
+    assert!(
+        walls0.iter().all(|w| walls1.contains(w)),
+        "{t}: wall ids kept"
+    );
 
     // the drawing set, drafted on the copy and applied as one step
     let t0 = Instant::now();
     turn(&mut s, &mut ed, "Make the drawing set.", Mode::Propose);
     steps.push(("dset_draft", ms(t0)));
     let ds = tool_ok(&provider, "create_drawing_set");
-    assert!(ed.model.sheets().unwrap().is_empty(), "{t}: no sheet before Apply");
+    assert!(
+        ed.model.sheets().unwrap().is_empty(),
+        "{t}: no sheet before Apply"
+    );
     let t0 = Instant::now();
     apply_and_check(&mut s, &mut ed);
     steps.push(("dset_apply", ms(t0)));
     let ids = set_sheets(&ed);
-    assert_eq!(ids.len() as i64, ds["sheets"].as_i64().unwrap(), "{t}: sheets as drafted");
+    assert_eq!(
+        ids.len() as i64,
+        ds["sheets"].as_i64().unwrap(),
+        "{t}: sheets as drafted"
+    );
     // the elements did not change by making drawings
     for (k, v) in &counts {
         assert_eq!(model_count(&ed, k), *v, "{t}: {k} after the drawing set");
@@ -520,7 +619,11 @@ fn goal(c: &Case) {
     std::fs::write(&path, ddc_io::dxf::write_string(&doc)).unwrap();
     let back = ddc_io::dxf::read_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert!(!doc.entities.is_empty(), "{t}: model DXF is empty");
-    assert_eq!(back.entities.len(), doc.entities.len(), "{t}: model DXF entities");
+    assert_eq!(
+        back.entities.len(),
+        doc.entities.len(),
+        "{t}: model DXF entities"
+    );
 
     let t0 = Instant::now();
     check_ifc(&ed, c, &counts, &out);
@@ -567,7 +670,10 @@ fn ddc_run_scripts_a_generated_project_into_a_new_file() {
     let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let mut ed = editor();
     let spec = json!({"typology": "house", "floors": 2});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("generate_project", json!({"spec": spec}))],
+    );
     tool_ok(&provider, "generate_project");
     apply_and_check(&mut s, &mut ed);
     let out = Outputs::new("cli");
@@ -599,13 +705,21 @@ fn ddc_run_scripts_a_generated_project_into_a_new_file() {
     assert_eq!(code, ddc_cli::EXIT_OK, "{text}");
     let v: J = serde_json::from_str(&text).unwrap();
     assert_eq!(v["created"], 4, "{v}");
-    assert_eq!(std::fs::read(&proj).unwrap(), before, "the input is never touched");
+    assert_eq!(
+        std::fs::read(&proj).unwrap(),
+        before,
+        "the input is never touched"
+    );
     let loaded = ddc_cli::load::load(&new).unwrap();
     let m = &loaded.model;
     for table in ["wall", "opening", "room", "slab", "stair", "level"] {
         assert_eq!(count(m, table), count(&ed.model, table), "{table} kept");
     }
-    assert_eq!(count(m, "solid"), count(&ed.model, "solid") + 4, "the columns");
+    assert_eq!(
+        count(m, "solid"),
+        count(&ed.model, "solid") + 4,
+        "the columns"
+    );
     let ifc = ddc_io::ifc::export_ifc(m).unwrap();
     let rep = validate_ifc(ifc.as_bytes());
     assert!(rep.is_clean(), "{}", rep.brief(20));

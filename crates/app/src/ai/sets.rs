@@ -191,7 +191,10 @@ mod tests {
         assert_eq!(k.text(), "door:55");
         assert_eq!(k.el(), ("opening".to_string(), 55));
         assert_eq!(norm_cat("slab"), Some("floor"));
-        assert_eq!(table_of(norm_cat(&crate::app2_fx::fx("sets_columns")).unwrap()), "col");
+        assert_eq!(
+            table_of(norm_cat(&crate::app2_fx::fx("sets_columns")).unwrap()),
+            "col"
+        );
         assert_eq!(norm_cat(&crate::app2_fx::fx("sets_door")), Some("door"));
         assert_eq!(norm_cat("nonsense"), None);
     }

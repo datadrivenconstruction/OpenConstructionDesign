@@ -30,8 +30,16 @@ fn part(id: i64, tag: u32, ms: &[Mesh], z0: f32) -> Option<Part> {
     let mut q = Part::new(Target::new(Cat::Ext(CAT), id), tag);
     for m in ms {
         let base = q.pos.len() as u32;
-        q.pos.extend(m.positions.iter().map(|p| Vec3::new(p.x as f32, p.y as f32, p.z as f32 - z0)));
-        q.tris.extend(m.triangles.iter().map(|t| [t[0] + base, t[1] + base, t[2] + base]));
+        q.pos.extend(
+            m.positions
+                .iter()
+                .map(|p| Vec3::new(p.x as f32, p.y as f32, p.z as f32 - z0)),
+        );
+        q.tris.extend(
+            m.triangles
+                .iter()
+                .map(|t| [t[0] + base, t[1] + base, t[2] + base]),
+        );
     }
     Some(q)
 }
@@ -79,7 +87,11 @@ mod tests {
 
     #[test]
     fn layers_make_one_part_per_element() {
-        let a = Mesh { positions: vec![ddc_geom::v3(0.0, 0.0, 3.0); 3], triangles: vec![[0, 1, 2]], face_of: vec![0] };
+        let a = Mesh {
+            positions: vec![ddc_geom::v3(0.0, 0.0, 3.0); 3],
+            triangles: vec![[0, 1, 2]],
+            face_of: vec![0],
+        };
         let p = part(4, tag(ShellKind::Slab), &[a.clone(), a], 3.0).unwrap();
         assert_eq!(p.target, Target::new(Cat::Ext(CAT), 4));
         assert_eq!((p.pos.len(), p.tris), (6, vec![[0, 1, 2], [3, 4, 5]]));

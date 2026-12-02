@@ -76,8 +76,25 @@ mod tests {
         assert_eq!(parse_invariant("1.5e3"), Some(1500.0));
         assert_eq!(parse_invariant("1E-3"), Some(0.001));
         for s in [
-            "", " ", "1,5", "1,250", "1 250", "1\u{a0}250", "1.2.3", "1e", "e3", ".", "-",
-            "inf", "NaN", "infinity", "1e999", "0x10", "1_000", "12a", "--1",
+            "",
+            " ",
+            "1,5",
+            "1,250",
+            "1 250",
+            "1\u{a0}250",
+            "1.2.3",
+            "1e",
+            "e3",
+            ".",
+            "-",
+            "inf",
+            "NaN",
+            "infinity",
+            "1e999",
+            "0x10",
+            "1_000",
+            "12a",
+            "--1",
         ] {
             assert_eq!(parse_invariant(s), None, "{s:?}");
         }
@@ -97,7 +114,9 @@ mod tests {
             assert_eq!(parse_stored(s), None, "{s:?}");
         }
         // grouping, two marks, exponent with a comma: not a number
-        for s in ["1 250,5", "1,250.5", "1.250,5", "1,2,3", "1,5e3", ",5", "5,", "1, 5"] {
+        for s in [
+            "1 250,5", "1,250.5", "1.250,5", "1,2,3", "1,5e3", ",5", "5,", "1, 5",
+        ] {
             assert_eq!(parse_stored(s), None, "{s:?}");
         }
     }

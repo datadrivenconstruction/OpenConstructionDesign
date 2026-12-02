@@ -63,12 +63,20 @@ pub(crate) struct Whys<'a> {
 
 impl<'a> Whys<'a> {
     pub fn new(spec: &'a ProjectSpec) -> Self {
-        Whys { spec, out: vec![], red: vec![] }
+        Whys {
+            spec,
+            out: vec![],
+            red: vec![],
+        }
     }
 
     /// A reason of `target` from `rule`, its effect filled from the template `key`.
     pub fn add(&mut self, target: &str, rule: &str, key: &'static str, args: Args) {
-        let x = self.spec.rules.value(rule).unwrap_or_else(|| rules::rule(rule));
+        let x = self
+            .spec
+            .rules
+            .value(rule)
+            .unwrap_or_else(|| rules::rule(rule));
         let value = rules::def(rule).map_or(serde_json::json!(x), |d| d.value_json(x));
         let source = match self.spec.rules.source(rule) {
             Some(Layer::Builtin) | None => "builtin".to_string(),
@@ -78,7 +86,15 @@ impl<'a> Whys<'a> {
             },
         };
         let effect = fill(template(key).unwrap_or(key), &args);
-        self.out.push(Why { target: target.to_string(), rule: rule.to_string(), value, source, effect, key, args });
+        self.out.push(Why {
+            target: target.to_string(),
+            rule: rule.to_string(),
+            value,
+            source,
+            effect,
+            key,
+            args,
+        });
     }
 }
 
@@ -91,7 +107,10 @@ mod tests {
         let mut seen = std::collections::BTreeSet::new();
         for (k, t) in EN {
             assert!(seen.insert(*k), "duplicate {k}");
-            assert!(k.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'), "{k}");
+            assert!(
+                k.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'),
+                "{k}"
+            );
             assert_eq!(t.matches('{').count(), t.matches('}').count(), "{k}");
         }
     }

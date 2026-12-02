@@ -45,7 +45,7 @@ fn dwg_rec(kind: &str, pairs: Vec<(i32, String)>) -> Entity {
     Entity::Unknown(v)
 }
 
-type Row5 =(String, f64, f64, String, String);
+type Row5 = (String, f64, f64, String, String);
 
 /// Visible content of the drawing tables, comparable between two models.
 #[derive(Debug, PartialEq)]
@@ -153,7 +153,10 @@ fn same(a: &Snap, b: &Snap) {
     assert_eq!(a.attrs.len(), b.attrs.len());
     for (x, y) in a.attrs.iter().zip(&b.attrs) {
         assert_eq!((&x.0, &x.3, &x.4), (&y.0, &y.3, &y.4));
-        assert!((x.1 - y.1).abs() < 1e-6 && (x.2 - y.2).abs() < 1e-6, "{x:?} vs {y:?}");
+        assert!(
+            (x.1 - y.1).abs() < 1e-6 && (x.2 - y.2).abs() < 1e-6,
+            "{x:?} vs {y:?}"
+        );
     }
 }
 
@@ -212,14 +215,19 @@ fn sample() -> dxf::DxfDocument {
     let poly = LwPolyline {
         common: Common::on_layer("WALLS"),
         flags: 1,
-        vertices: [(0.0, 0.0, 0.0), (4.0, 0.0, 0.5), (4.0, 3.0, 0.0), (0.0, 3.0, 0.0)]
-            .map(|(x, y, bulge)| LwVertex {
-                x,
-                y,
-                bulge,
-                ..Default::default()
-            })
-            .to_vec(),
+        vertices: [
+            (0.0, 0.0, 0.0),
+            (4.0, 0.0, 0.5),
+            (4.0, 3.0, 0.0),
+            (0.0, 3.0, 0.0),
+        ]
+        .map(|(x, y, bulge)| LwVertex {
+            x,
+            y,
+            bulge,
+            ..Default::default()
+        })
+        .to_vec(),
     };
     let mut spline = vec![
         (70, "1024".to_string()),
@@ -304,7 +312,10 @@ fn dwg_edit_roundtrip_counts() {
         .lines
         .iter()
         .any(|l| l.0 == "WALLS" && (l.1 - 5.0).abs() < 1e-6 && (l.3 - 9.0).abs() < 1e-6));
-    assert!(again.lines.iter().any(|l| l.0 == "AXES" && (l.1 - 4.0).abs() < 1e-6));
+    assert!(again
+        .lines
+        .iter()
+        .any(|l| l.0 == "AXES" && (l.1 - 4.0).abs() < 1e-6));
     assert_eq!(again.counts["d_polyline"], before.counts["d_polyline"]);
 }
 
@@ -351,7 +362,10 @@ fn dwg_roundtrip_unicode_text() {
     let got = snap(&m2).texts;
     assert!(got.contains(&edited_text), "{got:?}");
     assert!(got.contains(&"Hall".to_string()));
-    assert!(!text.contains("\\U+"), "escapes must decode on reading back");
+    assert!(
+        !text.contains("\\U+"),
+        "escapes must decode on reading back"
+    );
 }
 
 #[test]
@@ -455,7 +469,10 @@ fn corpus_edit_roundtrip() {
             bad.push(format!("{}: {}", path.display(), errs.join("; ")));
         }
     }
-    eprintln!("edit round trip: {ok} ok, {skipped} unreadable, {} bad", bad.len());
+    eprintln!(
+        "edit round trip: {ok} ok, {skipped} unreadable, {} bad",
+        bad.len()
+    );
     assert!(bad.is_empty(), "{}", bad.join("\n"));
     assert!(ok > 0);
 }

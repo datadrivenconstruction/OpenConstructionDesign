@@ -111,7 +111,13 @@ fn axis_of(f: &Family, plane: &str) -> Option<Axis> {
         .iter()
         .find(|r| r.name == plane)
         .map(|r| r.axis)
-        .or_else(|| f.ext.free_refs.iter().find(|r| r.name == plane).map(|r| r.axis))
+        .or_else(|| {
+            f.ext
+                .free_refs
+                .iter()
+                .find(|r| r.name == plane)
+                .map(|r| r.axis)
+        })
 }
 
 fn plane_names(f: &Family) -> Vec<&str> {
@@ -241,9 +247,14 @@ pub fn parse_types_table(
             ));
         }
         if p.formula.is_some() || f.ext.has_text_formula(&name) {
-            return Err(format!("column {name}: a formula computes it, a value cannot be pasted"));
+            return Err(format!(
+                "column {name}: a formula computes it, a value cannot be pasted"
+            ));
         }
-        if cols.iter().any(|c: &(String, Kind, Option<String>)| c.0 == name) {
+        if cols
+            .iter()
+            .any(|c: &(String, Kind, Option<String>)| c.0 == name)
+        {
             return Err(format!("column {name} appears twice"));
         }
         cols.push((name, p.kind, unit));
@@ -259,7 +270,9 @@ pub fn parse_types_table(
         if out.iter().any(|t| t.0 == name) {
             return Err(format!("row {row}: type {name} appears twice"));
         }
-        if cells.len() > cols.len() + 1 && cells[cols.len() + 1..].iter().any(|c| !c.trim().is_empty()) {
+        if cells.len() > cols.len() + 1
+            && cells[cols.len() + 1..].iter().any(|c| !c.trim().is_empty())
+        {
             return Err(format!("row {row}: more cells than header columns"));
         }
         let mut vals = current
@@ -344,7 +357,10 @@ impl Model {
         self.op(kind, |db| {
             let mut first = Inv::default().restore(db, "comp_type", "family", fid)?;
             for (id, vals) in &types {
-                db.execute("UPDATE comp_type SET vals=?2 WHERE id=?1", params![id, vals])?;
+                db.execute(
+                    "UPDATE comp_type SET vals=?2 WHERE id=?1",
+                    params![id, vals],
+                )?;
             }
             for (id, vals) in &insts {
                 first = first.restore(db, "comp", "id", *id)?;
@@ -402,9 +418,14 @@ impl Model {
                 Axis::Z => (2, 0, 1),
             };
             let mut corners = [(0.0, 0.0, 0.0); 4];
-            for (c, (su, sw)) in [(lo[u], lo[w]), (hi[u], lo[w]), (hi[u], hi[w]), (lo[u], hi[w])]
-                .into_iter()
-                .enumerate()
+            for (c, (su, sw)) in [
+                (lo[u], lo[w]),
+                (hi[u], lo[w]),
+                (hi[u], hi[w]),
+                (lo[u], hi[w]),
+            ]
+            .into_iter()
+            .enumerate()
             {
                 let mut p = [0.0; 3];
                 p[k] = at - o[k];
@@ -460,10 +481,14 @@ impl Model {
         let ctype: i64 = self
             .db
             .query_row("SELECT ctype FROM comp WHERE id=?1", [inst], |r| r.get(0))?;
-        let resolve = |tv: &[(String, Value)], iv: &[(String, Value)]| {
-            f.resolve(tv, iv).map_err(fam_err)
+        let resolve =
+            |tv: &[(String, Value)], iv: &[(String, Value)]| f.resolve(tv, iv).map_err(fam_err);
+        let iv_of = |id: i64| {
+            s.insts
+                .iter()
+                .find(|x| x.0 == id)
+                .map_or(&[][..], |x| x.2.as_slice())
         };
-        let iv_of = |id: i64| s.insts.iter().find(|x| x.0 == id).map_or(&[][..], |x| x.2.as_slice());
         let r0 = resolve(s.type_vals(ctype), iv_of(inst))?;
         let d0 = r0.num(b).unwrap_or(0.0) - r0.num(a).unwrap_or(0.0);
         // the parameter reads as a positive size
@@ -471,7 +496,9 @@ impl Model {
         let dist = |r: &Resolved| sign * (r.num(b).unwrap_or(0.0) - r.num(a).unwrap_or(0.0));
         let default = dist(&r0);
         if default.abs() < SAME {
-            return invalid(format!("{a} and {b} coincide here; a dimension needs a distance"));
+            return invalid(format!(
+                "{a} and {b} coincide here; a dimension needs a distance"
+            ));
         }
         // measured values: per type, or per instance
         let mut type_d: HashMap<i64, f64> = HashMap::new();
@@ -517,7 +544,14 @@ impl Model {
         }
         let mut why = String::new();
         for free in tries {
-            match self.dim_plan(&f, &def, &s, (a, b, name, instance, default), free, (&type_d, &inst_d)) {
+            match self.dim_plan(
+                &f,
+                &def,
+                &s,
+                (a, b, name, instance, default),
+                free,
+                (&type_d, &inst_d),
+            ) {
                 Ok(p) => return self.apply_family_plan("comp_family_edit", fid, p),
                 Err(e) => why = e,
             }
@@ -539,12 +573,15 @@ impl Model {
         let e = |x: ddc_geom::component::FamilyError| x.to_string();
         let mut doc = FamDoc::new(def.to_string());
         if let Some(p) = free {
-            let at = f.refs.iter().find(|x| x.name == p).map_or(0.0, |x| {
-                x.at.eval(&|_| None).map(|q| q.v).unwrap_or(0.0)
-            });
+            let at = f
+                .refs
+                .iter()
+                .find(|x| x.name == p)
+                .map_or(0.0, |x| x.at.eval(&|_| None).map(|q| q.v).unwrap_or(0.0));
             doc.set_ref_free(p, true, at).map_err(e)?;
         }
-        doc.add_param(name, Kind::Length, instance, &mm(default)).map_err(e)?;
+        doc.add_param(name, Kind::Length, instance, &mm(default))
+            .map_err(e)?;
         doc.add_dim(name, a, b).map_err(e)?;
         if !instance {
             let mut text_types = f.types.clone();
@@ -580,7 +617,11 @@ impl Model {
             plan.insts.push((*iid, v));
         }
         // nothing moves, and the new dimension is not already implied by the others
-        let check = |otv: &[(String, Value)], oiv: &[(String, Value)], ntv: &[(String, Value)], niv: &[(String, Value)]| -> Result<(), String> {
+        let check = |otv: &[(String, Value)],
+                     oiv: &[(String, Value)],
+                     ntv: &[(String, Value)],
+                     niv: &[(String, Value)]|
+         -> Result<(), String> {
             let before = positions(f, &f.resolve(otv, oiv).map_err(e)?);
             let nr = nf.resolve(ntv, niv).map_err(e)?;
             for (p, v) in before {
@@ -591,7 +632,9 @@ impl Model {
             }
             let rep = nf.rig_report(&nr).map_err(e)?;
             if rep.redundant_ids.contains(&dim_ix) {
-                return Err(format!("the other constraints already fix the distance from {a} to {b}"));
+                return Err(format!(
+                    "the other constraints already fix the distance from {a} to {b}"
+                ));
             }
             Ok(())
         };
@@ -603,7 +646,10 @@ impl Model {
         }
         for ((_, t, oiv), (_, niv)) in s.insts.iter().zip(&plan.insts) {
             let k = s.types.iter().position(|x| x.0 == *t).unwrap_or(0);
-            let (otv, ntv) = (s.type_vals(*t), plan.types.get(k).map_or(&[][..], |x| x.1.as_slice()));
+            let (otv, ntv) = (
+                s.type_vals(*t),
+                plan.types.get(k).map_or(&[][..], |x| x.1.as_slice()),
+            );
             check(otv, oiv, ntv, niv)?;
         }
         Ok(plan)
@@ -631,7 +677,10 @@ impl Model {
         let old = f.param(name).cloned();
         // `type` lines of the text may only set type parameters that take a value
         let leaves_types = tail.starts_with('=') || instance;
-        if old.is_some() && leaves_types && f.types.iter().any(|t| get_val(&t.values, name).is_some()) {
+        if old.is_some()
+            && leaves_types
+            && f.types.iter().any(|t| get_val(&t.values, name).is_some())
+        {
             let mut tt = f.types.clone();
             for t in &mut tt {
                 t.values.retain(|x| x.0 != name);
@@ -657,22 +706,30 @@ impl Model {
         }
         let nf = Family::parse(doc.text()).map_err(fam_err)?;
         let s = self.stored(fid, &f)?;
-        let settable =
-            |x: &Family| x.param(name).is_some_and(|p| p.formula.is_none()) && !x.ext.has_text_formula(name);
+        let settable = |x: &Family| {
+            x.param(name).is_some_and(|p| p.formula.is_none()) && !x.ext.has_text_formula(name)
+        };
         let mut plan = Plan {
             text: doc.text().to_string(),
             types: s.types.iter().map(|t| (t.0, t.2.clone())).collect(),
             insts: s.insts.iter().map(|t| (t.0, t.2.clone())).collect(),
         };
         if !settable(&nf) {
-            for v in plan.types.iter_mut().map(|x| &mut x.1).chain(plan.insts.iter_mut().map(|x| &mut x.1)) {
+            for v in plan
+                .types
+                .iter_mut()
+                .map(|x| &mut x.1)
+                .chain(plan.insts.iter_mut().map(|x| &mut x.1))
+            {
                 v.retain(|x| x.0 != name);
             }
         } else if let Some(p) = old.filter(|_| settable(&f)) {
             if !p.instance && instance {
                 // type value moves onto every instance of the type
                 for (k, (_, t, _)) in s.insts.iter().enumerate() {
-                    let v = get_val(s.type_vals(*t), name).cloned().unwrap_or(p.default.clone());
+                    let v = get_val(s.type_vals(*t), name)
+                        .cloned()
+                        .unwrap_or(p.default.clone());
                     if get_val(&plan.insts[k].1, name).is_none() {
                         set_val(&mut plan.insts[k].1, name, v);
                     }
@@ -709,12 +766,22 @@ impl Model {
 
     /// "Show if": the solid or nested family `target` shows only while `cond` holds
     /// (`Width > 1200mm`); `None` shows it always.
-    pub fn family_set_visible(&mut self, fid: i64, target: &str, cond: Option<&str>) -> Result<(), Error> {
+    pub fn family_set_visible(
+        &mut self,
+        fid: i64,
+        target: &str,
+        cond: Option<&str>,
+    ) -> Result<(), Error> {
         let def = self.family_def(fid)?;
         let f = Family::parse(&def).map_err(fam_err)?;
         let target = target.trim();
-        if !f.solids.iter().any(|s| s.name == target) && !f.ext.nests.iter().any(|n| n.name == target) {
-            return invalid(format!("family {} has no body or nested family {target}", f.name));
+        if !f.solids.iter().any(|s| s.name == target)
+            && !f.ext.nests.iter().any(|n| n.name == target)
+        {
+            return invalid(format!(
+                "family {} has no body or nested family {target}",
+                f.name
+            ));
         }
         let cond = cond.map(str::trim).filter(|c| !c.is_empty());
         let mut doc = FamDoc::new(def);
@@ -781,9 +848,18 @@ mod tests {
 
     #[test]
     fn header_cells_carry_units() {
-        assert_eq!(header_cell("Width (mm)"), ("Width".into(), Some("mm".into())));
-        assert_eq!(header_cell(" Depth [cm] "), ("Depth".into(), Some("cm".into())));
-        assert_eq!(header_cell("Height, mm"), ("Height".into(), Some("mm".into())));
+        assert_eq!(
+            header_cell("Width (mm)"),
+            ("Width".into(), Some("mm".into()))
+        );
+        assert_eq!(
+            header_cell(" Depth [cm] "),
+            ("Depth".into(), Some("cm".into()))
+        );
+        assert_eq!(
+            header_cell("Height, mm"),
+            ("Height".into(), Some("mm".into()))
+        );
         assert_eq!(header_cell("Count"), ("Count".into(), None));
     }
 

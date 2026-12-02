@@ -208,13 +208,21 @@ mod tests {
     fn bands() {
         let r = r();
         assert_eq!(r.classify(0.0, 3.0), Band::Cut);
-        assert_eq!(r.classify(0.0, 1.2), Band::Seen, "cut plane at the top edge is not a cut");
+        assert_eq!(
+            r.classify(0.0, 1.2),
+            Band::Seen,
+            "cut plane at the top edge is not a cut"
+        );
         assert_eq!(r.classify(0.0, 0.9), Band::Seen);
         assert_eq!(r.classify(2.0, 2.5), Band::Overhead);
         assert_eq!(r.classify(-0.4, -0.1), Band::Beyond);
         assert_eq!(r.classify(-2.0, -1.0), Band::Hidden);
         assert_eq!(r.classify(3.5, 4.0), Band::Hidden);
-        assert_eq!(r.classify(2.0, 4.0), Band::Overhead, "straddling the top still shows");
+        assert_eq!(
+            r.classify(2.0, 4.0),
+            Band::Overhead,
+            "straddling the top still shows"
+        );
     }
 
     #[test]
@@ -243,7 +251,10 @@ mod tests {
     fn json_round_trip_and_bad_json() {
         let j = r().to_json();
         assert_eq!(ViewRange::from_json(&j), Some(r()));
-        assert_eq!(ViewRange::from_json(&json!({"top": 0.0, "cut": 1.0, "bottom": 0.0, "depth": 0.0})), None);
+        assert_eq!(
+            ViewRange::from_json(&json!({"top": 0.0, "cut": 1.0, "bottom": 0.0, "depth": 0.0})),
+            None
+        );
         assert_eq!(ViewRange::from_json(&json!({})), None);
     }
 }

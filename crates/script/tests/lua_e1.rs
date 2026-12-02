@@ -8,7 +8,10 @@ use ddc_script::{decode_source, ErrorKind, GeoScript, RunOpts, Sandbox, ScriptEr
 use serde_json::json;
 
 fn run(src: &str) -> Result<ScriptRun, ScriptError> {
-    Sandbox.run(src, &RunOpts::new(Ref::name(Cat::Level, "Level 1"), json!({})))
+    Sandbox.run(
+        src,
+        &RunOpts::new(Ref::name(Cat::Level, "Level 1"), json!({})),
+    )
 }
 
 fn ops(r: &ScriptRun) -> Vec<&Op> {
@@ -19,7 +22,10 @@ const OK: &str = "part('a', extrude(profile.rect(0.1, 0.1), vec3(0,0,0), vec3(0,
 
 #[test]
 fn script_files_in_utf8_bom_and_utf16_run_like_plain_text() {
-    let le: Vec<u8> = [0xFF, 0xFE].into_iter().chain(OK.encode_utf16().flat_map(u16::to_le_bytes)).collect();
+    let le: Vec<u8> = [0xFF, 0xFE]
+        .into_iter()
+        .chain(OK.encode_utf16().flat_map(u16::to_le_bytes))
+        .collect();
     let bom: Vec<u8> = [0xEF, 0xBB, 0xBF].into_iter().chain(OK.bytes()).collect();
     let want = run(OK).unwrap().hash;
     for bytes in [&le, &bom, &OK.as_bytes().to_vec()] {
@@ -35,13 +41,23 @@ fn errors_name_file_line_and_cause_in_plain_words() {
     let e = run("local w = 2\nlocal t = 'x' .. depth\n").unwrap_err();
     assert_eq!((e.kind, e.line), (ErrorKind::Runtime, 2), "{e}");
     assert!(e.hint.contains("`depth`") && e.hint.contains("nil"), "{e}");
-    assert!(e.in_file("a/b.lua").starts_with("a/b.lua, line 2"), "{}", e.in_file("a/b.lua"));
+    assert!(
+        e.in_file("a/b.lua").starts_with("a/b.lua, line 2"),
+        "{}",
+        e.in_file("a/b.lua")
+    );
 
     let e = run("local n = 5\nn()\n").unwrap_err();
-    assert!(e.hint.contains("`n`") && e.hint.contains("not a function"), "{e}");
+    assert!(
+        e.hint.contains("`n`") && e.hint.contains("not a function"),
+        "{e}"
+    );
 
     let e = run("local n = nil\nlocal m = n.x\n").unwrap_err();
-    assert!(e.hint.contains("`n`") && e.hint.contains("no fields"), "{e}");
+    assert!(
+        e.hint.contains("`n`") && e.hint.contains("no fields"),
+        "{e}"
+    );
 
     let e = run("local n = 1 < 'a'\n").unwrap_err();
     assert!(e.hint.contains("compared"), "{e}");
@@ -52,7 +68,10 @@ fn errors_name_file_line_and_cause_in_plain_words() {
 
 fn extrude_x(r: &ScriptRun) -> [f64; 3] {
     match ops(r)[0] {
-        Op::Geometry(GeoOp::Solid { form: Form::Extrude { frame, .. }, .. }) => [frame.x.x, frame.x.y, frame.x.z],
+        Op::Geometry(GeoOp::Solid {
+            form: Form::Extrude { frame, .. },
+            ..
+        }) => [frame.x.x, frame.x.y, frame.x.z],
         o => panic!("{o:?}"),
     }
 }
@@ -73,11 +92,16 @@ fn profile_x_is_up_cross_the_member_in_every_direction() {
     for (z, want) in dirs {
         let src = format!(
             "part('a', extrude(profile.rect(0.1, 0.2), vec3(0,0,0), vec3({}, {}, {})))",
-            z[0] * 2.0, z[1] * 2.0, z[2] * 2.0
+            z[0] * 2.0,
+            z[1] * 2.0,
+            z[2] * 2.0
         );
         let x = extrude_x(&run(&src).unwrap());
         for i in 0..3 {
-            assert!((x[i] - want[i]).abs() < 1e-6, "direction {z:?}: x {x:?}, want {want:?}");
+            assert!(
+                (x[i] - want[i]).abs() < 1e-6,
+                "direction {z:?}: x {x:?}, want {want:?}"
+            );
         }
     }
 }
@@ -91,7 +115,10 @@ fn boolean_cut_works_on_a_part_with_a_material() {
     .unwrap();
     let o = ops(&r);
     assert!(matches!(o[0], Op::Geometry(GeoOp::Mass { .. })), "{o:?}");
-    assert!(matches!(o[1], Op::Geometry(GeoOp::Paint { material, .. }) if material == "steel"), "{o:?}");
+    assert!(
+        matches!(o[1], Op::Geometry(GeoOp::Paint { material, .. }) if material == "steel"),
+        "{o:?}"
+    );
     assert!(matches!(o[2], Op::Geometry(GeoOp::Boolean { .. })), "{o:?}");
     assert!(r.env.check().is_empty());
 }

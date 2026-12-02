@@ -25,8 +25,7 @@ pub(super) fn read(
             .unwrap_or_default()
             .to_string()
     };
-    let by_guid: HashMap<String, usize> =
-        comp_ent.iter().map(|(&e, &i)| (guid_of(e), i)).collect();
+    let by_guid: HashMap<String, usize> = comp_ent.iter().map(|(&e, &i)| (guid_of(e), i)).collect();
     // cable pieces by the GlobalId of their circuit, in file order
     let mut cables: HashMap<String, Vec<Vec<(f64, f64, f64)>>> = HashMap::new();
     for (id, ty) in f.iter() {
@@ -36,10 +35,16 @@ pub(super) fn read(
         let Some(kv) = super::pset(f, props, id, "DDC_Cable") else {
             continue;
         };
-        let pts = kv.get("Points").and_then(|t| ddc_model::parse_points(t)).filter(|p| p.len() >= 2);
+        let pts = kv
+            .get("Points")
+            .and_then(|t| ddc_model::parse_points(t))
+            .filter(|p| p.len() >= 2);
         match (kv.get("CircuitGuid"), pts) {
             (Some(g), Some(p)) => cables.entry(g.clone()).or_default().push(p),
-            _ => warnings.push(format!("cable {}: no circuit or axis, skipped", guid_of(id))),
+            _ => warnings.push(format!(
+                "cable {}: no circuit or axis, skipped",
+                guid_of(id)
+            )),
         }
     }
     let mut out = vec![];
@@ -56,7 +61,9 @@ pub(super) fn read(
             .unwrap_or_default()
             .to_string();
         let Some(&panel) = kv.get("PanelGuid").and_then(|g| by_guid.get(g)) else {
-            warnings.push(format!("circuit '{name}': its panel is not an imported component"));
+            warnings.push(format!(
+                "circuit '{name}': its panel is not an imported component"
+            ));
             continue;
         };
         let kind = kv
@@ -71,7 +78,11 @@ pub(super) fn read(
                 .filter(|v| v.is_finite() && *v > 0.0)
                 .unwrap_or(d)
         };
-        let poles: u32 = if kv.get("Poles").is_some_and(|p| p.trim() == "3") { 3 } else { 1 };
+        let poles: u32 = if kv.get("Poles").is_some_and(|p| p.trim() == "3") {
+            3
+        } else {
+            1
+        };
         let rules = ddc_model::CableRules::shared();
         let mut voltage = num("Voltage", if poles == 3 { 400.0 } else { 230.0 });
         if poles == 3 && !(380.0..=420.0).contains(&voltage) {
@@ -148,7 +159,10 @@ pub(super) fn read(
         }
         out.push(PCircuit {
             panel,
-            number: kv.get("Number").and_then(|n| n.trim().parse().ok()).unwrap_or(0),
+            number: kv
+                .get("Number")
+                .and_then(|n| n.trim().parse().ok())
+                .unwrap_or(0),
             name,
             kind,
             system: kv.get("System").cloned().unwrap_or_default(),
@@ -195,7 +209,12 @@ pub(super) fn apply(
     // a piece belongs to the highest level at or below its lowest point
     let level_of = |p: &[(f64, f64, f64)]| {
         let z = p.iter().map(|q| q.2).fold(f64::INFINITY, f64::min);
-        levels.iter().rev().find(|l| l.1 <= z + 1e-6).or(levels.first()).map(|l| l.0)
+        levels
+            .iter()
+            .rev()
+            .find(|l| l.1 <= z + 1e-6)
+            .or(levels.first())
+            .map(|l| l.0)
     };
     let mut stored = 0;
     for c in &pl.circuits {

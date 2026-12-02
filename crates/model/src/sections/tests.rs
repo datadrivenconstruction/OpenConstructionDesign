@@ -653,12 +653,18 @@ fn section_on_the_ridge_cuts_the_roof_behind_it() {
             _ => None,
         })
         .collect();
-    assert!(!cut.is_empty() && cut.iter().all(|c| c.0 == north), "{cut:?}");
+    assert!(
+        !cut.is_empty() && cut.iter().all(|c| c.0 == north),
+        "{cut:?}"
+    );
     let (x0, x1) = cut
         .iter()
         .flat_map(|c| c.1.iter())
         .fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p.0), b.max(p.0)));
-    assert!((x0 - 1.0).abs() < 1e-6 && (x1 - 13.0).abs() < 1e-6, "{x0} {x1}");
+    assert!(
+        (x0 - 1.0).abs() < 1e-6 && (x1 - 13.0).abs() < 1e-6,
+        "{x0} {x1}"
+    );
 }
 
 #[test]
@@ -697,7 +703,11 @@ fn gable_elevation_draws_only_visible_lines() {
         })
         .unwrap();
     let mt = m
-        .add_member_type("C300", &crate::MemberShape::Rect { b: 0.3, h: 0.3 }, "Concrete")
+        .add_member_type(
+            "C300",
+            &crate::MemberShape::Rect { b: 0.3, h: 0.3 },
+            "Concrete",
+        )
         .unwrap();
     let col = m
         .add_column(&crate::ColumnSpec {
@@ -738,8 +748,16 @@ fn gable_elevation_draws_only_visible_lines() {
     // the view line starts at x = -2: s = x + 2
     let s = |x: f64| x + 2.0;
     assert_eq!(edges_of(&v, "col", col), 0.0, "column inside the house");
-    assert_eq!(edges_of(&v, "wall", w[2]), 0.0, "north wall behind the south one");
-    assert!(edges_of(&v, "wall", w[0]) >= 13.0, "{}", edges_of(&v, "wall", w[0]));
+    assert_eq!(
+        edges_of(&v, "wall", w[2]),
+        0.0,
+        "north wall behind the south one"
+    );
+    assert!(
+        edges_of(&v, "wall", w[0]) >= 13.0,
+        "{}",
+        edges_of(&v, "wall", w[0])
+    );
     let inside = |p: (f64, f64), x0: f64, x1: f64, z0: f64, z1: f64| {
         p.0 > x0 && p.0 < x1 && p.1 > z0 && p.1 < z1
     };
@@ -748,13 +766,18 @@ fn gable_elevation_draws_only_visible_lines() {
         .iter()
         .filter(|e| inside(mid(e.2, e.3), s(0.05), s(7.95), 0.05, 2.5))
         .collect();
-    assert!(in_wall.is_empty(), "lines inside the front wall face: {in_wall:?}");
+    assert!(
+        in_wall.is_empty(),
+        "lines inside the front wall face: {in_wall:?}"
+    );
     let rz: Vec<f64> = edges
         .iter()
         .filter(|e| e.0 == "roof" && e.1 == roof)
         .flat_map(|e| [e.2 .1, e.3 .1])
         .collect();
-    let (zlo, zhi) = rz.iter().fold((f64::MAX, f64::MIN), |(a, b), z| (a.min(*z), b.max(*z)));
+    let (zlo, zhi) = rz
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(a, b), z| (a.min(*z), b.max(*z)));
     let ridge: f64 = edges
         .iter()
         .filter(|e| e.0 == "roof" && (e.2 .1 - zhi).abs() < 1e-6 && (e.3 .1 - zhi).abs() < 1e-6)
@@ -768,5 +791,8 @@ fn gable_elevation_draws_only_visible_lines() {
                 && inside(e.3, s(-0.25), s(8.25), zlo + 0.4, zhi - 0.1)
         })
         .collect();
-    assert!(in_slope.is_empty(), "lines inside the front roof slope: {in_slope:?}");
+    assert!(
+        in_slope.is_empty(),
+        "lines inside the front roof slope: {in_slope:?}"
+    );
 }

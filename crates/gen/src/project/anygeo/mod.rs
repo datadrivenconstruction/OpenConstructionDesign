@@ -51,7 +51,11 @@ pub(crate) fn perp(a: P) -> P {
 pub(crate) fn seg_dist(p: P, a: P, b: P) -> f64 {
     let d = sub(b, a);
     let l2 = dot(d, d);
-    let t = if l2 < 1e-18 { 0.0 } else { (dot(sub(p, a), d) / l2).clamp(0.0, 1.0) };
+    let t = if l2 < 1e-18 {
+        0.0
+    } else {
+        (dot(sub(p, a), d) / l2).clamp(0.0, 1.0)
+    };
     dist(p, (a.0 + d.0 * t, a.1 + d.1 * t))
 }
 
@@ -71,10 +75,24 @@ pub(super) fn apply(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError
     }
     let (fitted, people) = fitout::fit_out(spec, &g, p)?;
     let (ok, all) = usable::count(&g, p);
-    p.metrics.push(("fitted_rooms", if people == 0 { 100.0 } else { 100.0 * fitted as f64 / people as f64 }));
+    p.metrics.push((
+        "fitted_rooms",
+        if people == 0 {
+            100.0
+        } else {
+            100.0 * fitted as f64 / people as f64
+        },
+    ));
     p.metrics.push(("grid_form", g.form.index() as f64));
     p.metrics.push(("columns", ground as f64));
-    p.metrics.push(("usable_rooms", if all == 0 { 100.0 } else { 100.0 * ok as f64 / all as f64 }));
+    p.metrics.push((
+        "usable_rooms",
+        if all == 0 {
+            100.0
+        } else {
+            100.0 * ok as f64 / all as f64
+        },
+    ));
     Ok(())
 }
 
@@ -83,7 +101,8 @@ pub(super) fn apply(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError
 pub(super) fn form_measures(p: &mut GProject) {
     let curved: usize = p.storeys.iter().map(|s| curve_walls(&s.layout).len()).sum();
     let roofs = roof::skeleton_ok(p);
-    p.metrics.retain(|m| m.0 != "curved_walls" && m.0 != "roof_skeleton");
+    p.metrics
+        .retain(|m| m.0 != "curved_walls" && m.0 != "roof_skeleton");
     p.metrics.push(("curved_walls", curved as f64));
     p.metrics.push(("roof_skeleton", roofs as f64));
 }

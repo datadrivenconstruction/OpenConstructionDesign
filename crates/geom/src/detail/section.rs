@@ -4,7 +4,7 @@
 //! and circular hollow) where the exact joined body is too costly: a straight bar, round parts
 //! with as many sides as the level of detail asks for, hollow sections open at the ends.
 
-use super::prim::{prism, across};
+use super::prim::{across, prism};
 use super::{round_sides, Lod};
 use crate::math::{v2, V2, V3};
 use crate::member::Shape;
@@ -27,7 +27,12 @@ pub fn rings(s: &Shape, lod: Lod) -> (Vec<V2>, Option<Vec<V2>>) {
 }
 
 fn rect(b: f64, h: f64) -> Vec<V2> {
-    vec![v2(-b / 2.0, -h / 2.0), v2(b / 2.0, -h / 2.0), v2(b / 2.0, h / 2.0), v2(-b / 2.0, h / 2.0)]
+    vec![
+        v2(-b / 2.0, -h / 2.0),
+        v2(b / 2.0, -h / 2.0),
+        v2(b / 2.0, h / 2.0),
+        v2(-b / 2.0, h / 2.0),
+    ]
 }
 
 /// Bar from `a` to `b` with the section's y along `up` (projected square to the axis).

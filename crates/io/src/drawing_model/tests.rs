@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::*;
-use crate::ru_fixtures::ru;
 use crate::dxf::{self, Arc as DArc, Common, DxfDocument, Entity, Layer, Line, Text};
 use crate::pdf::import::{ImportOptions, PdfFile, Scale};
 use crate::pdf::{export_pdf, Item, Sheet, SheetLayer};
+use crate::ru_fixtures::ru;
 use ddc_model::{LayerSpec, Model};
 
 enum Prim {
@@ -282,11 +282,29 @@ fn noise_makes_no_false_walls() {
 #[test]
 fn of_two_equally_thick_types_the_newest_is_taken_and_flagged() {
     let base = types()[0].clone();
-    let twin = WallTypeInfo { id: base.id + 10, name: "Project twin".into(), thickness: base.thickness };
-    let p = propose(&underlay_dxf(&room()), &[base, twin.clone()], &ProposeOptions::default(), &Memory::default());
+    let twin = WallTypeInfo {
+        id: base.id + 10,
+        name: "Project twin".into(),
+        thickness: base.thickness,
+    };
+    let p = propose(
+        &underlay_dxf(&room()),
+        &[base, twin.clone()],
+        &ProposeOptions::default(),
+        &Memory::default(),
+    );
     assert!(!p.walls.is_empty());
-    assert!(p.walls.iter().all(|w| w.wall_type == Some(twin.id)), "{:?}", p.walls.iter().map(|w| w.wall_type).collect::<Vec<_>>());
-    let flagged = p.report.ambiguous.iter().filter(|a| a.reason.starts_with("wall type")).count();
+    assert!(
+        p.walls.iter().all(|w| w.wall_type == Some(twin.id)),
+        "{:?}",
+        p.walls.iter().map(|w| w.wall_type).collect::<Vec<_>>()
+    );
+    let flagged = p
+        .report
+        .ambiguous
+        .iter()
+        .filter(|a| a.reason.starts_with("wall type"))
+        .count();
     assert_eq!(flagged, p.walls.len(), "a tie is still told");
 }
 
@@ -745,10 +763,20 @@ fn fixture_underlay_has_every_feature() {
     let doc = fixture::sample_plan(0);
     let (u, unit) = Underlay::from_dxf_auto(&doc);
     assert_eq!(unit, 0.001);
-    assert_eq!(u.layouts, vec!["Model".to_string(), ru("layout_1").to_string()]);
+    assert_eq!(
+        u.layouts,
+        vec!["Model".to_string(), ru("layout_1").to_string()]
+    );
     assert_eq!(u.paper_skipped, 1);
     let texts: Vec<&str> = u.texts.iter().map(|t| t.text.as_str()).collect();
-    for t in [ru("kitchen"), ru("living_room"), "Ø400", "12000", "101", ru("grid_a")] {
+    for t in [
+        ru("kitchen"),
+        ru("living_room"),
+        "Ø400",
+        "12000",
+        "101",
+        ru("grid_a"),
+    ] {
         assert!(texts.contains(&t), "{t} in {texts:?}");
     }
     let solid = u.fills.iter().filter(|f| f.solid).count();
@@ -836,7 +864,10 @@ fn fixture_recognition_is_exact() {
             w.a.1 + (w.b.1 - w.a.1) * t / len,
         )
     };
-    let (door, window) = (crate::words::text("en", "io.w.door"), crate::words::text("en", "io.w.window"));
+    let (door, window) = (
+        crate::words::text("en", "io.w.door"),
+        crate::words::text("en", "io.w.window"),
+    );
     let (door, window) = (door.as_str(), window.as_str());
     let want = [
         ("door", (2.45, 0.0), 0.9, door),
@@ -861,11 +892,18 @@ fn fixture_recognition_is_exact() {
         names.contains(&ru("kitchen")) && names.contains(&ru("living_room")),
         "{names:?}"
     );
-    let living = p.rooms.iter().find(|r| r.name == ru("living_room")).unwrap();
+    let living = p
+        .rooms
+        .iter()
+        .find(|r| r.name == ru("living_room"))
+        .unwrap();
     assert_eq!(living.boundary.len(), 4);
     let mut g: Vec<&str> = p.grids.iter().map(|g| g.name.as_str()).collect();
     g.sort();
-    assert_eq!(g, vec!["1", "2", "3", ru("grid_a"), ru("grid_b"), ru("grid_v")]);
+    assert_eq!(
+        g,
+        vec!["1", "2", "3", ru("grid_a"), ru("grid_b"), ru("grid_v")]
+    );
     assert!(p.grids.iter().all(|g| g.named));
     let g2 = p.grids.iter().find(|g| g.name == "2").unwrap();
     assert!(near(g2.a, (6.0, -1.6), 1e-9) && near(g2.b, (6.0, 9.6), 1e-9));
@@ -1172,7 +1210,10 @@ fn layout_name_follows_acdblayout_subclass() {
             Pair::new(1, "Model"),
         ],
     });
-    assert_eq!(d.layouts(), vec!["Model".to_string(), ru("layout_2").to_string()]);
+    assert_eq!(
+        d.layouts(),
+        vec!["Model".to_string(), ru("layout_2").to_string()]
+    );
 }
 
 fn rect_pts(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<(f64, f64)> {
@@ -1415,7 +1456,10 @@ fn ambiguous_block_width_on_found_gap_keeps_gap_width_and_flags_it() {
     };
     let mut ops = vec![gap.clone()];
     let r = block_run(&[("WIDTH", "1,000")], &mut ops);
-    assert_eq!((r.added, r.unreadable_widths, r.review.clone()), (0, 1, vec![42]));
+    assert_eq!(
+        (r.added, r.unreadable_widths, r.review.clone()),
+        (0, 1, vec![42])
+    );
     assert!((ops[0].width - 1.0).abs() < 1e-9 && ops[0].confidence < 0.5);
     // a clear attribute still refines the gap as before
     let mut ops = vec![gap];
@@ -1427,7 +1471,12 @@ fn ambiguous_block_width_on_found_gap_keeps_gap_width_and_flags_it() {
 #[test]
 fn ambiguous_block_width_reaches_the_report() {
     let base = underlay_dxf(&room());
-    let p0 = propose(&base, &types(), &ProposeOptions::default(), &Memory::default());
+    let p0 = propose(
+        &base,
+        &types(),
+        &ProposeOptions::default(),
+        &Memory::default(),
+    );
     let top = p0
         .walls
         .iter()
@@ -1442,7 +1491,11 @@ fn ambiguous_block_width_reaches_the_report() {
     };
     let p = run("1,200");
     assert_eq!(p.report.unreadable_numbers, 1, "{:?}", p.report);
-    let o = p.openings.iter().find(|o| o.wall == top.id).expect("proposed");
+    let o = p
+        .openings
+        .iter()
+        .find(|o| o.wall == top.id)
+        .expect("proposed");
     assert!(o.confidence < 0.5);
     let flags: Vec<_> = p.report.ambiguous.iter().filter(|a| a.id == o.id).collect();
     assert_eq!(flags.len(), 1, "{:?}", p.report.ambiguous);
@@ -1608,7 +1661,11 @@ fn style_named(name: &str, height: f64) -> dxf::TextStyle {
     }
 }
 
-fn zero_height_text_doc(style: Option<&str>, styles: Vec<dxf::TextStyle>, mtext: bool) -> DxfDocument {
+fn zero_height_text_doc(
+    style: Option<&str>,
+    styles: Vec<dxf::TextStyle>,
+    mtext: bool,
+) -> DxfDocument {
     let mut d = DxfDocument::default();
     d.styles = styles;
     let common = Common::on_layer("0");
@@ -1638,7 +1695,11 @@ fn zero_height_text_doc(style: Option<&str>, styles: Vec<dxf::TextStyle>, mtext:
 fn text_zero_height_uses_style_height() {
     let d = zero_height_text_doc(Some("Plan"), vec![style_named("PLAN", 0.4)], false);
     let u = Underlay::from_dxf(&d, 1.0);
-    assert!((u.texts[0].height - 0.4).abs() < 1e-9, "{}", u.texts[0].height);
+    assert!(
+        (u.texts[0].height - 0.4).abs() < 1e-9,
+        "{}",
+        u.texts[0].height
+    );
     let u = Underlay::from_dxf(&d, 0.001);
     assert!((u.texts[0].height - 0.0004).abs() < 1e-12);
 }
@@ -1647,14 +1708,22 @@ fn text_zero_height_uses_style_height() {
 fn text_zero_height_no_style_falls_back_to_default() {
     let d = zero_height_text_doc(Some("Missing"), vec![style_named("Plan", 0.0)], false);
     let u = Underlay::from_dxf(&d, 1.0);
-    assert!((u.texts[0].height - 0.0025).abs() < 1e-12, "{}", u.texts[0].height);
+    assert!(
+        (u.texts[0].height - 0.0025).abs() < 1e-12,
+        "{}",
+        u.texts[0].height
+    );
 }
 
 #[test]
 fn mtext_zero_height_uses_style_height() {
     let d = zero_height_text_doc(Some("Plan"), vec![style_named("Plan", 0.3)], true);
     let u = Underlay::from_dxf(&d, 1.0);
-    assert!((u.texts[0].height - 0.3).abs() < 1e-9, "{}", u.texts[0].height);
+    assert!(
+        (u.texts[0].height - 0.3).abs() < 1e-9,
+        "{}",
+        u.texts[0].height
+    );
 }
 
 /// A pier drawn as its own small rectangle that runs into the wall it meets is a wall piece; a

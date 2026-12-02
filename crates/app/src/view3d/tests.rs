@@ -487,7 +487,10 @@ fn frame_target_prefers_selection() {
         max: Vec3::splat(b),
     };
     let (sel, all) = (bb(1.0, 2.0), bb(0.0, 100.0));
-    assert_eq!(Nav::frame_target(Some(sel), None, Some(all), None), Some(sel));
+    assert_eq!(
+        Nav::frame_target(Some(sel), None, Some(all), None),
+        Some(sel)
+    );
     assert_eq!(Nav::frame_target(None, None, Some(all), None), Some(all));
     assert_eq!(Nav::frame_target(None, None, None, None), None);
 }

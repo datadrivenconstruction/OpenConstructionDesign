@@ -55,5 +55,8 @@ pub fn opening(t: &OpeningType, p: &Placement, lod: Lod, r: &DetailRules) -> Arc
 
 /// Prototypes built and placements that reused one, since the start.
 pub fn stats() -> (usize, usize) {
-    (BUILT.load(Ordering::Relaxed), SHARED.load(Ordering::Relaxed))
+    (
+        BUILT.load(Ordering::Relaxed),
+        SHARED.load(Ordering::Relaxed),
+    )
 }

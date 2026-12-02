@@ -30,7 +30,12 @@ mod tests {
     fn the_base_then_the_first_free_number() {
         let used = ["A", "A (2)"];
         let pick = |b: &str| {
-            free_name(b, |k| format!("{b} ({k})"), |c| Ok::<_, ()>(used.contains(&c))).unwrap()
+            free_name(
+                b,
+                |k| format!("{b} ({k})"),
+                |c| Ok::<_, ()>(used.contains(&c)),
+            )
+            .unwrap()
         };
         assert_eq!(pick("B"), "B");
         assert_eq!(pick("A"), "A (3)");

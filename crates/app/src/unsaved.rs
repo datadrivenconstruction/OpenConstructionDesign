@@ -61,7 +61,8 @@ pub fn hold_esc(ctx: &egui::Context) {
 
 /// The held Esc, once; the window calls it at the end of its frame so none outlives the frame.
 pub fn take_held_esc(ctx: &egui::Context) -> bool {
-    ctx.data_mut(|d| d.remove_temp::<bool>(held_id())).unwrap_or(false)
+    ctx.data_mut(|d| d.remove_temp::<bool>(held_id()))
+        .unwrap_or(false)
 }
 
 /// The shared footer: primary (click or Enter), `middle` extras, quiet Cancel (Esc), and the
@@ -103,7 +104,10 @@ pub fn ask(
     let mut pick = None;
     let m = kit::modal_dialog(key, ctx, |ui| {
         ui.set_width(layout::DIALOG_CONFIRM);
-        kit::modal_title(ui, crate::tr_lang(ru, "type_layers.unsaved.title", &[("name", name)]));
+        kit::modal_title(
+            ui,
+            crate::tr_lang(ru, "type_layers.unsaved.title", &[("name", name)]),
+        );
         ui.label(RichText::new(body).color(th.c("text.secondary")));
         pick = footer(
             ui,
@@ -127,8 +131,14 @@ mod tests {
         assert_eq!(decide_switch(false, None), Switch::Now);
         assert_eq!(decide_switch(false, Some(Choice::Cancel)), Switch::Now);
         assert_eq!(decide_switch(true, None), Switch::Ask);
-        assert_eq!(decide_switch(true, Some(Choice::Apply)), Switch::ApplyThenGo);
-        assert_eq!(decide_switch(true, Some(Choice::Discard)), Switch::DiscardThenGo);
+        assert_eq!(
+            decide_switch(true, Some(Choice::Apply)),
+            Switch::ApplyThenGo
+        );
+        assert_eq!(
+            decide_switch(true, Some(Choice::Discard)),
+            Switch::DiscardThenGo
+        );
         assert_eq!(decide_switch(true, Some(Choice::Cancel)), Switch::Stay);
     }
 
@@ -147,7 +157,10 @@ mod tests {
         };
         let _ = ctx.run(raw, |c| {
             hold_esc(c);
-            assert!(!c.input(|i| i.key_pressed(egui::Key::Escape)), "the window sees no Esc");
+            assert!(
+                !c.input(|i| i.key_pressed(egui::Key::Escape)),
+                "the window sees no Esc"
+            );
             assert!(take_held_esc(c), "the question gets it");
             assert!(!take_held_esc(c), "only once");
         });
@@ -170,7 +183,10 @@ mod tests {
         let mut idle = None;
         for (n, ev) in [vec![], vec![], events].into_iter().enumerate() {
             let raw = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0))),
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1280.0, 720.0),
+                )),
                 events: ev,
                 ..Default::default()
             };
@@ -210,14 +226,25 @@ mod tests {
         for c in [Choice::Apply, Choice::Cancel] {
             assert_ne!(decide_switch(true, Some(c)), Switch::DiscardThenGo);
         }
-        assert_eq!(decide_switch(true, Some(Choice::Apply)), Switch::ApplyThenGo);
-        assert_eq!(decide_switch(true, Some(Choice::Discard)), Switch::DiscardThenGo);
+        assert_eq!(
+            decide_switch(true, Some(Choice::Apply)),
+            Switch::ApplyThenGo
+        );
+        assert_eq!(
+            decide_switch(true, Some(Choice::Discard)),
+            Switch::DiscardThenGo
+        );
     }
 
     #[test]
     fn dialogs_use_kit_buttons_only() {
         let root = env!("CARGO_MANIFEST_DIR");
-        let files = ["src/unsaved.rs", "src/save/report.rs", "src/project_ui.rs", "src/save/mod.rs"];
+        let files = [
+            "src/unsaved.rs",
+            "src/save/report.rs",
+            "src/project_ui.rs",
+            "src/save/mod.rs",
+        ];
         let raw = ["ui.button(", "ui.small_button(", "egui::Button::new("];
         for f in files {
             let text = std::fs::read_to_string(format!("{root}/{f}")).unwrap();
@@ -236,7 +263,11 @@ mod tests {
     #[test]
     fn esc_cancels_only_an_open_question() {
         assert_eq!(esc_answer(false, true, true), Some(Choice::Cancel));
-        assert_eq!(esc_answer(false, false, true), None, "the Esc that opened it");
+        assert_eq!(
+            esc_answer(false, false, true),
+            None,
+            "the Esc that opened it"
+        );
         assert_eq!(esc_answer(true, true, true), None, "already answered");
         assert_eq!(esc_answer(false, true, false), None);
     }

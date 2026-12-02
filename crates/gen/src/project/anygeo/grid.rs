@@ -97,7 +97,9 @@ fn dominant(ring: &[P]) -> (P, Option<P>) {
         }
     }
     fams.sort_by(|x, y| y.1.total_cmp(&x.1).then(x.0.total_cmp(&y.0)));
-    let Some(&(a0, _)) = fams.first() else { return ((1.0, 0.0), None) };
+    let Some(&(a0, _)) = fams.first() else {
+        return ((1.0, 0.0), None);
+    };
     let u = turned((1.0, 0.0), a0);
     let v = fams
         .iter()
@@ -124,7 +126,10 @@ fn lines_form(ring: &[P]) -> Form {
         Some(v) => {
             let between = dot(u, v).clamp(-1.0, 1.0).acos().to_degrees();
             if (between - 90.0).abs() > rule("grid.ortho_tolerance") {
-                Form::Skew { u: u2, v: turned(v, ang) }
+                Form::Skew {
+                    u: u2,
+                    v: turned(v, ang),
+                }
             } else {
                 Form::Ortho { u: u2 }
             }
@@ -149,18 +154,27 @@ pub(crate) fn choose(outline: &[P]) -> Grid {
     let centre = |r: &Run| r.arc.filter(|a| a.1 <= size).map(|a| a.0);
     let pick = rule("grid.form").round() as usize;
     let form = match pick {
-        1 => Form::Ortho { u: turned(dominant(outline).0, rule("grid.angle")) },
+        1 => Form::Ortho {
+            u: turned(dominant(outline).0, rule("grid.angle")),
+        },
         2 => {
             let u = turned(dominant(outline).0, rule("grid.angle"));
-            Form::Skew { u, v: turned(u, rule("grid.skew")) }
+            Form::Skew {
+                u,
+                v: turned(u, rule("grid.skew")),
+            }
         }
-        3 => Form::Radial { c: longest.and_then(centre).unwrap_or(centroid) },
+        3 => Form::Radial {
+            c: longest.and_then(centre).unwrap_or(centroid),
+        },
         4 => match longest {
             Some(r) => Form::Edge { run: r.pts.clone() },
             None => lines_form(outline),
         },
         _ => match longest.filter(|r| r.len >= rule("grid.curve_share") * perimeter(outline)) {
-            Some(r) if r.closed => Form::Radial { c: centre(r).unwrap_or(centroid) },
+            Some(r) if r.closed => Form::Radial {
+                c: centre(r).unwrap_or(centroid),
+            },
             Some(r) => match centre(r) {
                 Some(c) => Form::Radial { c },
                 None => Form::Edge { run: r.pts.clone() },
@@ -168,11 +182,16 @@ pub(crate) fn choose(outline: &[P]) -> Grid {
             None => lines_form(outline),
         },
     };
-    Grid { form, outline: outline.to_vec() }
+    Grid {
+        form,
+        outline: outline.to_vec(),
+    }
 }
 
 fn range(ring: &[P], d: P) -> (f64, f64) {
-    ring.iter().map(|p| dot(*p, d)).fold((f64::MAX, f64::MIN), |r, x| (r.0.min(x), r.1.max(x)))
+    ring.iter()
+        .map(|p| dot(*p, d))
+        .fold((f64::MAX, f64::MIN), |r, x| (r.0.min(x), r.1.max(x)))
 }
 
 /// Equal steps over `len`, each at most `span`, at most `max` of them.
@@ -242,7 +261,11 @@ fn layout(g: &Grid, span: f64, over: f64) -> (Vec<(P, P, usize)>, Vec<(P, f64)>)
                     }
                 }
             }
-            let lines = fa.iter().map(|l| (l.0, l.1, 0)).chain(fb.iter().map(|l| (l.0, l.1, 1))).collect();
+            let lines = fa
+                .iter()
+                .map(|l| (l.0, l.1, 0))
+                .chain(fb.iter().map(|l| (l.0, l.1, 1)))
+                .collect();
             (lines, nodes)
         }
         Form::Radial { c } => {
@@ -254,7 +277,9 @@ fn layout(g: &Grid, span: f64, over: f64) -> (Vec<(P, P, usize)>, Vec<(P, f64)>)
             for i in 0..nr {
                 let th = (rule("grid.angle") + 360.0 * i as f64 / nr as f64).to_radians();
                 let d = (th.cos(), th.sin());
-                let Some(s) = ray_reach(ring, *c, d) else { continue };
+                let Some(s) = ray_reach(ring, *c, d) else {
+                    continue;
+                };
                 let b = (c.0 + d.0 * (s + over), c.1 + d.1 * (s + over));
                 lines.push((*c, b, 0));
                 for j in 1..=rings {
@@ -278,7 +303,10 @@ fn layout(g: &Grid, span: f64, over: f64) -> (Vec<(P, P, usize)>, Vec<(P, f64)>)
                     t = unit(sub(w[1], w[0]));
                     if acc + l >= s - 1e-9 {
                         let f = ((s - acc) / l.max(1e-12)).clamp(0.0, 1.0);
-                        q = (w[0].0 + (w[1].0 - w[0].0) * f, w[0].1 + (w[1].1 - w[0].1) * f);
+                        q = (
+                            w[0].0 + (w[1].0 - w[0].0) * f,
+                            w[0].1 + (w[1].1 - w[0].1) * f,
+                        );
                         break;
                     }
                     acc += l;
@@ -286,7 +314,11 @@ fn layout(g: &Grid, span: f64, over: f64) -> (Vec<(P, P, usize)>, Vec<(P, f64)>)
                 }
                 let n = perp(t);
                 let reach = ring.iter().map(|p| dot(sub(*p, q), n)).fold(0.0, f64::max);
-                lines.push(((q.0 - n.0 * over, q.1 - n.1 * over), (q.0 + n.0 * (reach + over), q.1 + n.1 * (reach + over)), 0));
+                lines.push((
+                    (q.0 - n.0 * over, q.1 - n.1 * over),
+                    (q.0 + n.0 * (reach + over), q.1 + n.1 * (reach + over)),
+                    0,
+                ));
                 let rows = steps(reach, span, max);
                 for j in 0..=rows {
                     let r = reach * j as f64 / rows as f64;
@@ -307,19 +339,38 @@ fn blocked(kind: RoomKind) -> bool {
 /// and `core.door_zone` from every door.
 fn free(st: &PStorey, q: P, clear: f64, zone: f64) -> Option<f64> {
     let l = &st.layout;
-    let slab = Region { outer: l.slab.clone(), holes: l.slab_holes.clone() };
-    if l.slab.len() < 3 || !offset::contains(&slab, q) || l.shafts.iter().any(|s| crate::check::inside(&s.ring, q)) {
+    let slab = Region {
+        outer: l.slab.clone(),
+        holes: l.slab_holes.clone(),
+    };
+    if l.slab.len() < 3
+        || !offset::contains(&slab, q)
+        || l.shafts.iter().any(|s| crate::check::inside(&s.ring, q))
+    {
         return None;
     }
-    let room = l.rooms.iter().position(|r| crate::check::inside(&r.polygon, q));
-    if room.and_then(|i| st.rooms.get(i)).is_none_or(|r| blocked(r.kind)) {
+    let room = l
+        .rooms
+        .iter()
+        .position(|r| crate::check::inside(&r.polygon, q));
+    if room
+        .and_then(|i| st.rooms.get(i))
+        .is_none_or(|r| blocked(r.kind))
+    {
         return None;
     }
-    let wall = l.walls.iter().map(|w| seg_dist(q, w.a, w.b)).fold(f64::MAX, f64::min);
+    let wall = l
+        .walls
+        .iter()
+        .map(|w| seg_dist(q, w.a, w.b))
+        .fold(f64::MAX, f64::min);
     let door = l.openings.iter().filter(|o| o.door).any(|o| {
         l.walls.get(o.wall).is_some_and(|w| {
             let t = (o.along + o.width / 2.0) / dist(w.a, w.b).max(1e-12);
-            dist((w.a.0 + (w.b.0 - w.a.0) * t, w.a.1 + (w.b.1 - w.a.1) * t), q) < zone
+            dist(
+                (w.a.0 + (w.b.0 - w.a.0) * t, w.a.1 + (w.b.1 - w.a.1) * t),
+                q,
+            ) < zone
         })
     });
     (wall >= clear && !door).then_some(wall)
@@ -334,7 +385,9 @@ fn columns(nodes: &[(P, f64)], p: &GProject) -> Vec<Vec<GColumn>> {
     let zone = rule("core.door_zone");
     let size = rule("grid.column");
     let cap = (slots::PER_STOREY - slots::COLUMNS) as usize;
-    let Some(ground) = p.storeys.first() else { return vec![] };
+    let Some(ground) = p.storeys.first() else {
+        return vec![];
+    };
     let mut keep: Vec<(f64, P, f64)> = vec![];
     for &(q, rot) in nodes {
         if keep.iter().any(|k| dist(k.1, q) < clear) {
@@ -344,7 +397,9 @@ fn columns(nodes: &[(P, f64)], p: &GProject) -> Vec<Vec<GColumn>> {
             keep.push((c, q, rot));
         }
     }
-    let by_place = |a: &(f64, P, f64), b: &(f64, P, f64)| a.1 .0.total_cmp(&b.1 .0).then(a.1 .1.total_cmp(&b.1 .1));
+    let by_place = |a: &(f64, P, f64), b: &(f64, P, f64)| {
+        a.1 .0.total_cmp(&b.1 .0).then(a.1 .1.total_cmp(&b.1 .1))
+    };
     if keep.len() > cap {
         keep.sort_by(|a, b| b.0.total_cmp(&a.0).then(by_place(a, b)));
         keep.truncate(cap);
@@ -355,7 +410,15 @@ fn columns(nodes: &[(P, f64)], p: &GProject) -> Vec<Vec<GColumn>> {
         if k > 0 {
             keep.retain(|c| free(st, c.1, clear, zone).is_some());
         }
-        out.push(keep.iter().map(|&(_, at, rotation)| GColumn { at, rotation, section: (size, size) }).collect());
+        out.push(
+            keep.iter()
+                .map(|&(_, at, rotation)| GColumn {
+                    at,
+                    rotation,
+                    section: (size, size),
+                })
+                .collect(),
+        );
     }
     out
 }
@@ -371,7 +434,11 @@ pub(crate) fn place(spec: &ProjectSpec, g: &Grid, p: &GProject) -> (Vec<GGrid>, 
         }
         let i = count[fam];
         count[fam] += 1;
-        let name = if fam == 0 { (i + 1).to_string() } else { ddc_geom::axes::axis_letter(i, super::super::names::cyrillic_axes(spec.lang)) };
+        let name = if fam == 0 {
+            (i + 1).to_string()
+        } else {
+            ddc_geom::axes::axis_letter(i, super::super::names::cyrillic_axes(spec.lang))
+        };
         grids.push(GGrid { name, a, b });
     }
     (grids, columns(&nodes, p))

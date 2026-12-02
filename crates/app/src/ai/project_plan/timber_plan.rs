@@ -17,15 +17,31 @@ pub(super) fn asked(t: &GTimber, cut: bool, out: &mut BTreeSet<u32>) {
         return;
     }
     let first = t.first_panels();
-    out.extend((0..t.panels.len()).filter(|i| !first.contains(i)).map(|i| slots::TIMBER_PANELS + i as u32));
+    out.extend(
+        (0..t.panels.len())
+            .filter(|i| !first.contains(i))
+            .map(|i| slots::TIMBER_PANELS + i as u32),
+    );
 }
 
 /// The storey's slab as its panels: the slab slot takes the first, the others their own slots.
 /// A storey whose slab is already cut by something else stays whole.
 pub(super) fn cut_slab(t: &GTimber, storey: usize, g: &mut Vec<Want>) {
-    let mine: Vec<usize> = (0..t.panels.len()).filter(|i| t.panels[*i].storey == storey).collect();
-    let (Some(&head), true) = (mine.first(), g.len() == 1 && g[0].table == "slab") else { return };
-    let NewElem::Slab { level, stype, offset, .. } = g[0].elem.clone() else { return };
+    let mine: Vec<usize> = (0..t.panels.len())
+        .filter(|i| t.panels[*i].storey == storey)
+        .collect();
+    let (Some(&head), true) = (mine.first(), g.len() == 1 && g[0].table == "slab") else {
+        return;
+    };
+    let NewElem::Slab {
+        level,
+        stype,
+        offset,
+        ..
+    } = g[0].elem.clone()
+    else {
+        return;
+    };
     let panel = |i: usize| NewElem::Slab {
         level,
         stype: stype.clone(),
@@ -35,7 +51,13 @@ pub(super) fn cut_slab(t: &GTimber, storey: usize, g: &mut Vec<Want>) {
     };
     g[0].elem = panel(head);
     for &i in &mine[1..] {
-        g.push(Want { rel: slots::TIMBER_PANELS + i as u32, table: "slab", elem: panel(i), role: None, wall_rel: None });
+        g.push(Want {
+            rel: slots::TIMBER_PANELS + i as u32,
+            table: "slab",
+            elem: panel(i),
+            role: None,
+            wall_rel: None,
+        });
     }
 }
 
@@ -52,7 +74,12 @@ fn beam_type(
         return Ok(*id);
     }
     let found: Result<i64, rusqlite::Error> =
-        cx.ed.model.sql().query_row("SELECT id FROM member_type WHERE name=?1", [&name], |r| r.get(0));
+        cx.ed
+            .model
+            .sql()
+            .query_row("SELECT id FROM member_type WHERE name=?1", [&name], |r| {
+                r.get(0)
+            });
     let id = match found {
         Ok(id) => id,
         Err(rusqlite::Error::QueryReturnedNoRows) => {
@@ -60,11 +87,21 @@ fn beam_type(
             if !known.contains_key("\0material") && cx.ed.model.material(&t.material)?.id == 0 {
                 known.insert("\0material".into(), 0);
                 let spec = ddc_model::material_defaults(&t.material);
-                push(cx, out, ModelStep::Edits(vec![Edit::Material { name: t.material.clone(), spec }]))?;
+                push(
+                    cx,
+                    out,
+                    ModelStep::Edits(vec![Edit::Material {
+                        name: t.material.clone(),
+                        spec,
+                    }]),
+                )?;
             }
             let elem = NewResolved::MemberType {
                 name: name.clone(),
-                shape: MemberShape::Rect { b: section.0, h: section.1 },
+                shape: MemberShape::Rect {
+                    b: section.0,
+                    h: section.1,
+                },
                 material: t.material.clone(),
             };
             new_type(cx, out, "member_type", elem)?
@@ -97,7 +134,10 @@ pub(super) fn sync(
     let mut known = BTreeMap::new();
     let mut wants = vec![];
     for (i, b) in t.beams.iter().enumerate() {
-        let level = levels.get(b.storey).copied().ok_or_else(|| PlanError(format!("the frame names storey {}", b.storey)))?;
+        let level = levels
+            .get(b.storey)
+            .copied()
+            .ok_or_else(|| PlanError(format!("the frame names storey {}", b.storey)))?;
         let id = beam_type(cx, out, &mut known, t, b.section)?;
         wants.push(Want {
             rel: slots::TIMBER + i as u32,
@@ -121,13 +161,20 @@ mod tests {
     use ddc_gen::project::timber::TPanel;
 
     fn panel(storey: usize) -> TPanel {
-        TPanel { storey, rect: [0.0, 0.0, 1.0, 1.0], outer: vec![(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)], holes: vec![] }
+        TPanel {
+            storey,
+            rect: [0.0, 0.0, 1.0, 1.0],
+            outer: vec![(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)],
+            holes: vec![],
+        }
     }
 
     #[test]
     fn more_panels_than_the_slot_block_are_refused() {
         let mut t = GTimber::default();
-        t.panels = (0..slots::TIMBER_PANELS_MAX as usize).map(|_| panel(0)).collect();
+        t.panels = (0..slots::TIMBER_PANELS_MAX as usize)
+            .map(|_| panel(0))
+            .collect();
         assert!(check_size(&t).is_ok());
         t.panels.push(panel(0));
         assert!(check_size(&t).unwrap_err().0.contains("panels"));
@@ -135,11 +182,17 @@ mod tests {
 
     #[test]
     fn a_slab_cut_by_something_else_asks_no_panel_slots() {
-        let t = GTimber { panels: vec![panel(0), panel(0), panel(1), panel(1)], ..GTimber::default() };
+        let t = GTimber {
+            panels: vec![panel(0), panel(0), panel(1), panel(1)],
+            ..GTimber::default()
+        };
         let (mut cut, mut whole) = (BTreeSet::new(), BTreeSet::new());
         asked(&t, true, &mut cut);
         asked(&t, false, &mut whole);
-        assert_eq!(cut, [slots::TIMBER_PANELS + 1, slots::TIMBER_PANELS + 3].into());
+        assert_eq!(
+            cut,
+            [slots::TIMBER_PANELS + 1, slots::TIMBER_PANELS + 3].into()
+        );
         assert!(whole.is_empty(), "{whole:?}");
     }
 }

@@ -146,8 +146,14 @@ fn walls_of(cells: &[Cell]) -> (Vec<Piece>, Vec<WallRole>) {
                 };
                 // a stair enclosure is its own wall, so the fire rating stays on the stair
                 let stair_end = cells.iter().any(|c| {
-                    let (l0, l1, s0, s1) = if horiz { (c.y0, c.y1, c.x0, c.x1) } else { (c.x0, c.x1, c.y0, c.y1) };
-                    c.kind == RoomKind::Stair && (l0 == at || l1 == at) && (s0 == w[0] || s1 == w[0])
+                    let (l0, l1, s0, s1) = if horiz {
+                        (c.y0, c.y1, c.x0, c.x1)
+                    } else {
+                        (c.x0, c.x1, c.y0, c.y1)
+                    };
+                    c.kind == RoomKind::Stair
+                        && (l0 == at || l1 == at)
+                        && (s0 == w[0] || s1 == w[0])
                 });
                 let cross = edge_at(true) && edge_at(false) || stair_end;
                 run = match (run, role) {
@@ -355,7 +361,8 @@ fn gate_h() -> f64 {
 }
 
 fn gated(c: &Cell) -> bool {
-    c.kind == RoomKind::Parking || (c.kind == RoomKind::Storage && c.area() >= rule("room.hall_area"))
+    c.kind == RoomKind::Parking
+        || (c.kind == RoomKind::Storage && c.area() >= rule("room.hall_area"))
 }
 
 /// The entrance: into a public lobby on a facade, south first, else a public hall, else a
@@ -363,7 +370,10 @@ fn gated(c: &Cell) -> bool {
 fn entrance_edge(cells: &[Cell], w: Mm, d: Mm) -> Option<Edge> {
     let fits = |lo: Mm, hi: Mm| hi - lo >= mm(entrance_w()) + 2 * edge_clear();
     for kind in [RoomKind::Lobby, RoomKind::Hall] {
-        for c in cells.iter().filter(|c| c.kind == kind && c.owner == PRole::Public) {
+        for c in cells
+            .iter()
+            .filter(|c| c.kind == kind && c.owner == PRole::Public)
+        {
             let edges = [
                 (c.y0 == 0, (true, 0, c.x0, c.x1)),
                 (c.y1 == d, (true, d, c.x0, c.x1)),
@@ -533,7 +543,10 @@ fn windows(c: &Cell, w: Mm, d: Mm, op: &Opener<'_>, l: &mut GLayout) -> Result<(
         if k < need {
             let room = m(len - 2 * edge_clear() - (k - 1) * win_gap()) / k as f64;
             let wide = ((want - glazed) / (k as f64 * win.h) / step).ceil() * step;
-            ww = wide.min((room / step).floor() * step).min(max_win_w()).max(ww);
+            ww = wide
+                .min((room / step).floor() * step)
+                .min(max_win_w())
+                .max(ww);
         }
         let wmm = mm(ww);
         for t in 0..k {
@@ -564,9 +577,42 @@ mod tests {
     /// hotel's staff changing room below grade was refused for a facade it cannot have.
     #[test]
     fn a_storey_without_windows_tiles_its_habitable_rooms_without_any() {
-        let c = Cell { x0: 0, y0: 0, x1: 8000, y1: 5000, kind: RoomKind::Staff, name: "Staff".into(), owner: PRole::Public, asked: Some(40.0), grown: false, lit: RoomKind::Staff.habitable() };
-        let corr = Cell { y0: 5000, y1: 6500, kind: RoomKind::Corridor, name: "Corridor".into(), asked: None, ..c.clone() };
-        let t = tile(&[c, corr], vec!["B01".into(), "B02".into()], 8000, 6500, WinSize { w: 0.0, h: 0.0, sill: 0.0 }, false).expect("tiled");
-        assert!(t.layout.openings.iter().all(|o| o.door), "no window below grade");
+        let c = Cell {
+            x0: 0,
+            y0: 0,
+            x1: 8000,
+            y1: 5000,
+            kind: RoomKind::Staff,
+            name: "Staff".into(),
+            owner: PRole::Public,
+            asked: Some(40.0),
+            grown: false,
+            lit: RoomKind::Staff.habitable(),
+        };
+        let corr = Cell {
+            y0: 5000,
+            y1: 6500,
+            kind: RoomKind::Corridor,
+            name: "Corridor".into(),
+            asked: None,
+            ..c.clone()
+        };
+        let t = tile(
+            &[c, corr],
+            vec!["B01".into(), "B02".into()],
+            8000,
+            6500,
+            WinSize {
+                w: 0.0,
+                h: 0.0,
+                sill: 0.0,
+            },
+            false,
+        )
+        .expect("tiled");
+        assert!(
+            t.layout.openings.iter().all(|o| o.door),
+            "no window below grade"
+        );
     }
 }

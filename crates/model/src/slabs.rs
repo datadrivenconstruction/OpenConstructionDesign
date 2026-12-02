@@ -66,7 +66,9 @@ pub(crate) fn saved_profile(
     outer: &[(f64, f64)],
     holes: &[Vec<(f64, f64)>],
 ) -> Result<Profile, Error> {
-    let mut it = rings_v2(&[outer.to_vec()]).into_iter().chain(rings_v2(holes));
+    let mut it = rings_v2(&[outer.to_vec()])
+        .into_iter()
+        .chain(rings_v2(holes));
     let o = it.next().unwrap_or_default();
     Profile::new_keeping_spikes(o, it.collect(), Tol::default())
         .map_err(|e| Error::Geom(format!("slab boundary: {e:?}")))
@@ -83,11 +85,13 @@ fn spikes(rs: &[Vec<ddc_geom::V2>]) -> Vec<Spike> {
         .enumerate()
         .flat_map(|(k, r)| {
             let n = r.len();
-            ddc_geom::profile::ring_spikes(r, tol).into_iter().map(move |i| {
-                let a = (r[i] - r[(i + n - 1) % n]).len();
-                let b = (r[(i + 1) % n] - r[i]).len();
-                ((k, i), r[i], a.min(b), a.max(b))
-            })
+            ddc_geom::profile::ring_spikes(r, tol)
+                .into_iter()
+                .map(move |i| {
+                    let a = (r[i] - r[(i + n - 1) % n]).len();
+                    let b = (r[(i + 1) % n] - r[i]).len();
+                    ((k, i), r[i], a.min(b), a.max(b))
+                })
         })
         .collect()
 }
@@ -125,7 +129,13 @@ fn moved_rigidly(new: &[Vec<ddc_geom::V2>], old: &[Vec<ddc_geom::V2>], tol: f64)
     let base = a[1] - a[0];
     for shift in 0..n {
         for rev in [false, true] {
-            let at = |i: usize| if rev { b[(shift + n - i) % n] } else { b[(shift + i) % n] };
+            let at = |i: usize| {
+                if rev {
+                    b[(shift + n - i) % n]
+                } else {
+                    b[(shift + i) % n]
+                }
+            };
             let goal = at(1) - at(0);
             if (goal.len() - base.len()).abs() > tol {
                 continue;
@@ -134,7 +144,8 @@ fn moved_rigidly(new: &[Vec<ddc_geom::V2>], old: &[Vec<ddc_geom::V2>], tol: f64)
                 let map = rigid_map(a[0], base, at(0), goal, mirror);
                 let outer = (0..n).all(|i| (map(a[i]) - at(i)).len() <= tol);
                 let holes = old[1..].iter().zip(&new[1..]).all(|(h, k)| {
-                    h.iter().all(|p| k.iter().any(|q| (map(*p) - *q).len() <= tol))
+                    h.iter()
+                        .all(|p| k.iter().any(|q| (map(*p) - *q).len() <= tol))
                 });
                 if outer && holes {
                     return true;
@@ -206,7 +217,9 @@ pub(crate) fn preview_holds(
     after: &[Vec<(f64, f64)>],
 ) -> Result<(), Error> {
     if now != before {
-        return invalid(format!("{what} {id}: the outline changed since the preview"));
+        return invalid(format!(
+            "{what} {id}: the outline changed since the preview"
+        ));
     }
     if after.is_empty() || cleaned(before).map(|(rs, _)| rs).as_deref() != Some(after) {
         return invalid(format!("{what} {id}: the clean-up is not the preview"));
@@ -276,7 +289,12 @@ impl Model {
             for (pos, l) in layers.iter().enumerate() {
                 db.execute(
                     "INSERT INTO slab_type_layer VALUES (?1,?2,?3,?4)",
-                    params![id, pos as i64, crate::material_look::assign("slab", &l.material, ""), l.thickness],
+                    params![
+                        id,
+                        pos as i64,
+                        crate::material_look::assign("slab", &l.material, ""),
+                        l.thickness
+                    ],
                 )?;
             }
             let inv = Inv::default()
@@ -370,7 +388,8 @@ impl Model {
         let Some((rs, n)) = cleaned(&before) else {
             return Ok(0);
         };
-        self.apply_slab_outline_cleanup(id, &before, &rs).map(|()| n)
+        self.apply_slab_outline_cleanup(id, &before, &rs)
+            .map(|()| n)
     }
 
     /// Writes exactly the previewed `after` rings as one undo step. Refused when the saved
@@ -897,7 +916,8 @@ mod tests {
             holes: vec![],
         };
         let s = m.add_slab(&spec).unwrap();
-        m.db.execute("DELETE FROM slab_vertex WHERE slab=?1", [s]).unwrap();
+        m.db.execute("DELETE FROM slab_vertex WHERE slab=?1", [s])
+            .unwrap();
         for (i, p) in spiked().iter().enumerate() {
             m.db.execute(
                 "INSERT INTO slab_vertex VALUES (?1,0,?2,?3,?4)",
@@ -905,7 +925,10 @@ mod tests {
             )
             .unwrap();
         }
-        assert!(profile(&spiked(), &[]).is_err(), "the fixture must be a spike");
+        assert!(
+            profile(&spiked(), &[]).is_err(),
+            "the fixture must be a spike"
+        );
         s
     }
 
@@ -955,19 +978,33 @@ mod tests {
     fn clean_up_outline_is_valid_and_one_undo() {
         let mut m = Model::open(":memory:").unwrap();
         let s = legacy_floor(&mut m);
-        let (preview, n) = m.slab_outline_cleanup(s).unwrap().expect("a spike to clean");
+        let (preview, n) = m
+            .slab_outline_cleanup(s)
+            .unwrap()
+            .expect("a spike to clean");
         assert_eq!(n, 1);
-        assert_eq!(m.slab_rings(s).unwrap()[0], spiked(), "the preview writes nothing");
+        assert_eq!(
+            m.slab_rings(s).unwrap()[0],
+            spiked(),
+            "the preview writes nothing"
+        );
         assert_eq!(m.clean_slab_outline(s).unwrap(), 1);
         let after = m.slab_rings(s).unwrap();
         assert_eq!(after, preview);
         assert_eq!(after[0].len(), 3);
-        assert!(profile(&after[0], &after[1..]).is_ok(), "the clean outline is valid");
+        assert!(
+            profile(&after[0], &after[1..]).is_ok(),
+            "the clean outline is valid"
+        );
         assert!(m.slab_outline_cleanup(s).unwrap().is_none());
         assert_eq!(m.clean_slab_outline(s).unwrap(), 0, "nothing left to clean");
         m.assert_integrity();
         m.undo().unwrap();
-        assert_eq!(m.slab_rings(s).unwrap()[0], spiked(), "one undo brings the spike back");
+        assert_eq!(
+            m.slab_rings(s).unwrap()[0],
+            spiked(),
+            "one undo brings the spike back"
+        );
     }
 
     #[test]
@@ -982,13 +1019,21 @@ mod tests {
         m.set_slab_boundary(s, &moved, &[]).unwrap();
         let r = m.apply_slab_outline_cleanup(s, &before, &after);
         assert!(matches!(r, Err(Error::Invalid(_))), "{r:?}");
-        assert_eq!(m.slab_rings(s).unwrap()[0], moved, "a refused apply writes nothing");
+        assert_eq!(
+            m.slab_rings(s).unwrap()[0],
+            moved,
+            "a refused apply writes nothing"
+        );
         // a preview that is not the clean-up of `before` is refused too
         let now = m.slab_rings(s).unwrap();
         let r = m.apply_slab_outline_cleanup(s, &now, &after);
         assert!(matches!(r, Err(Error::Invalid(_))), "{r:?}");
         let (fresh, _) = m.slab_outline_cleanup(s).unwrap().unwrap();
         m.apply_slab_outline_cleanup(s, &now, &fresh).unwrap();
-        assert_eq!(m.slab_rings(s).unwrap(), fresh, "exactly the preview is written");
+        assert_eq!(
+            m.slab_rings(s).unwrap(),
+            fresh,
+            "exactly the preview is written"
+        );
     }
 }

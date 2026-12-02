@@ -3,7 +3,7 @@
 //! Assembly, one factorization for all load cases, recovery, diagrams, combinations, envelopes.
 //! Equations are numbered node by node in RCM order, then DOF 0..6; fixed DOFs are dropped.
 
-use crate::element::{self as el, MLoad, Props, M12, V12, V3, G4};
+use crate::element::{self as el, MLoad, Props, G4, M12, V12, V3};
 use crate::skyline::{rcm, Skyline};
 use crate::{Axes, FemError, Frame, Load, LoadCase, Options, Restraint};
 
@@ -85,7 +85,11 @@ struct Elem {
 
 impl Elem {
     fn to_local(&self, v: V3) -> V3 {
-        [el::dot3(self.rot[0], v), el::dot3(self.rot[1], v), el::dot3(self.rot[2], v)]
+        [
+            el::dot3(self.rot[0], v),
+            el::dot3(self.rot[1], v),
+            el::dot3(self.rot[2], v),
+        ]
     }
     fn to_global(&self, v: V3) -> V3 {
         let r = &self.rot;
@@ -120,23 +124,36 @@ fn validate(fr: &Frame, opt: &Options) -> Result<(), FemError> {
     }
     for (i, m) in fr.materials.iter().enumerate() {
         if !(m.e > 0.0 && m.g > 0.0 && m.density >= 0.0) || !finite(&[m.e, m.g, m.density]) {
-            return Err(bad(format!("material {i} needs E > 0, G > 0, density >= 0")));
+            return Err(bad(format!(
+                "material {i} needs E > 0, G > 0, density >= 0"
+            )));
         }
     }
     for (i, s) in fr.sections.iter().enumerate() {
         let av = [s.avy, s.avz];
-        let av_ok = av.iter().all(|v| v.is_none_or(|x| x > 0.0 && x.is_finite()));
-        let pos = [s.a, s.iy, s.iz, s.j].iter().all(|&x| x > 0.0 && x.is_finite());
+        let av_ok = av
+            .iter()
+            .all(|v| v.is_none_or(|x| x > 0.0 && x.is_finite()));
+        let pos = [s.a, s.iy, s.iz, s.j]
+            .iter()
+            .all(|&x| x > 0.0 && x.is_finite());
         if !pos || !av_ok {
-            return Err(bad(format!("section {i} needs A, Iy, Iz, J (and shear areas) > 0")));
+            return Err(bad(format!(
+                "section {i} needs A, Iy, Iz, J (and shear areas) > 0"
+            )));
         }
     }
     for (i, m) in fr.members.iter().enumerate() {
         if m.i >= nn || m.j >= nn || m.i == m.j {
-            return Err(bad(format!("member {i} has invalid end nodes {} and {}", m.i, m.j)));
+            return Err(bad(format!(
+                "member {i} has invalid end nodes {} and {}",
+                m.i, m.j
+            )));
         }
         if m.material >= fr.materials.len() || m.section >= fr.sections.len() {
-            return Err(bad(format!("member {i} refers to a missing material or section")));
+            return Err(bad(format!(
+                "member {i} refers to a missing material or section"
+            )));
         }
         if !finite(&m.offset[0]) || !finite(&m.offset[1]) {
             return Err(bad(format!("member {i} has a non-finite offset")));
@@ -157,13 +174,19 @@ fn validate(fr: &Frame, opt: &Options) -> Result<(), FemError> {
     let nc = fr.cases.len();
     for c in &fr.combos {
         if c.factors.iter().any(|&(i, f)| i >= nc || !f.is_finite()) {
-            return Err(bad(format!("combination {} refers to a missing case", c.name)));
+            return Err(bad(format!(
+                "combination {} refers to a missing case",
+                c.name
+            )));
         }
     }
     for e in &fr.envelopes {
         let ok = e.cases.iter().all(|&i| i < nc) && e.combos.iter().all(|&i| i < fr.combos.len());
         if !ok || (e.cases.is_empty() && e.combos.is_empty()) {
-            return Err(bad(format!("envelope {} is empty or refers to a missing item", e.name)));
+            return Err(bad(format!(
+                "envelope {} is empty or refers to a missing item",
+                e.name
+            )));
         }
     }
     Ok(())
@@ -248,7 +271,13 @@ fn member_loads(fr: &Frame, els: &[Elem], case: &LoadCase) -> Result<Vec<Vec<MLo
                     return Err(bad(format!("case {}: bad load at node {node}", case.name)));
                 }
             }
-            Load::Point { member, a, f, m, axes } => {
+            Load::Point {
+                member,
+                a,
+                f,
+                m,
+                axes,
+            } => {
                 let e = els.get(*member).ok_or_else(|| miss(*member))?;
                 let tol = 1e-9 * e.l;
                 if !(*a >= -tol && *a <= e.l + tol) || !finite(f) || !finite(m) {
@@ -259,9 +288,20 @@ fn member_loads(fr: &Frame, els: &[Elem], case: &LoadCase) -> Result<Vec<Vec<MLo
                     Axes::Local => (*f, *m),
                     Axes::Global => (e.to_local(*f), e.to_local(*m)),
                 };
-                out[*member].push(MLoad::Point { a: a.clamp(0.0, e.l), f, m });
+                out[*member].push(MLoad::Point {
+                    a: a.clamp(0.0, e.l),
+                    f,
+                    m,
+                });
             }
-            Load::Dist { member, a, b, w1, w2, axes } => {
+            Load::Dist {
+                member,
+                a,
+                b,
+                w1,
+                w2,
+                axes,
+            } => {
                 let e = els.get(*member).ok_or_else(|| miss(*member))?;
                 let b = b.min(e.l);
                 if !(*a >= 0.0 && b > *a) || !finite(w1) || !finite(w2) {
@@ -280,7 +320,12 @@ fn member_loads(fr: &Frame, els: &[Elem], case: &LoadCase) -> Result<Vec<Vec<MLo
                 }
                 for (mi, e) in els.iter().enumerate().take(nm) {
                     let w = e.to_local(el::scale3(*dir, e.rho_a * g));
-                    out[mi].push(MLoad::Dist { a: 0.0, b: e.l, w1: w, w2: w });
+                    out[mi].push(MLoad::Dist {
+                        a: 0.0,
+                        b: e.l,
+                        w1: w,
+                        w2: w,
+                    });
                 }
             }
         }
@@ -365,7 +410,12 @@ fn applied(fr: &Frame, els: &[Elem], case: &LoadCase, ml: &[Vec<MLoad>]) -> [f64
     let mut acc = [0.0; 6];
     for ld in &case.loads {
         if let Load::Node { node, f } = ld {
-            push_resultant(&mut acc, fr.nodes[*node], [f[0], f[1], f[2]], [f[3], f[4], f[5]]);
+            push_resultant(
+                &mut acc,
+                fr.nodes[*node],
+                [f[0], f[1], f[2]],
+                [f[3], f[4], f[5]],
+            );
         }
     }
     for (e, loads) in els.iter().zip(ml) {
@@ -442,7 +492,12 @@ impl CaseResult {
         };
         let mut out = CaseResult {
             name: name.to_string(),
-            disp: self.disp.iter().zip(&o.disp).map(|(x, y)| a6(x, y)).collect(),
+            disp: self
+                .disp
+                .iter()
+                .zip(&o.disp)
+                .map(|(x, y)| a6(x, y))
+                .collect(),
             reactions: self
                 .reactions
                 .iter()
@@ -505,7 +560,10 @@ pub fn solve(fr: &Frame, opt: &Options) -> Result<Solution, FemError> {
     let neq = owner.len();
     let mut first: Vec<usize> = (0..neq).collect();
     for e in &els {
-        let qs: Vec<usize> = (0..12).map(|k| eq[e.gdof(k)]).filter(|&q| q != NONE).collect();
+        let qs: Vec<usize> = (0..12)
+            .map(|k| eq[e.gdof(k)])
+            .filter(|&q| q != NONE)
+            .collect();
         if let Some(&mn) = qs.iter().min() {
             for &q in &qs {
                 first[q] = first[q].min(mn);
@@ -540,11 +598,15 @@ pub fn solve(fr: &Frame, opt: &Options) -> Result<Solution, FemError> {
         FemError::Mechanism { node, dof }
     })?;
 
-    let all: Vec<Vec<Vec<MLoad>>> =
-        fr.cases.iter().map(|c| member_loads(fr, &els, c)).collect::<Result<_, _>>()?;
+    let all: Vec<Vec<Vec<MLoad>>> = fr
+        .cases
+        .iter()
+        .map(|c| member_loads(fr, &els, c))
+        .collect::<Result<_, _>>()?;
     let xs = stations(&els, &all, opt.stations);
-    let supported: Vec<usize> =
-        (0..nn).filter(|&n| restr[n].iter().any(|r| !matches!(r, Restraint::Free))).collect();
+    let supported: Vec<usize> = (0..nn)
+        .filter(|&n| restr[n].iter().any(|r| !matches!(r, Restraint::Free)))
+        .collect();
 
     let mut cases = Vec::with_capacity(fr.cases.len());
     for (case, ml) in fr.cases.iter().zip(&all) {
@@ -616,7 +678,10 @@ pub fn solve(fr: &Frame, opt: &Options) -> Result<Solution, FemError> {
             }
             let fi = [fl[0], fl[1], fl[2], fl[3], fl[4], fl[5]];
             let fj = [fl[6], fl[7], fl[8], fl[9], fl[10], fl[11]];
-            diagrams.push(Diagram { x: xs[mi].clone(), f: diagram(&xs[mi], &fi, &ml[mi]) });
+            diagrams.push(Diagram {
+                x: xs[mi].clone(),
+                f: diagram(&xs[mi], &fi, &ml[mi]),
+            });
             end_forces.push([fi, fj]);
         }
         let mut reactions = Vec::with_capacity(supported.len());
@@ -630,7 +695,12 @@ pub fn solve(fr: &Frame, opt: &Options) -> Result<Solution, FemError> {
                     Restraint::Free => 0.0,
                 };
             }
-            push_resultant(&mut rsum, fr.nodes[n], [r[0], r[1], r[2]], [r[3], r[4], r[5]]);
+            push_resultant(
+                &mut rsum,
+                fr.nodes[n],
+                [r[0], r[1], r[2]],
+                [r[3], r[4], r[5]],
+            );
             reactions.push((n, r));
         }
         let mut res = CaseResult {
@@ -685,17 +755,39 @@ pub fn solve(fr: &Frame, opt: &Options) -> Result<Solution, FemError> {
             max = max.map2(it, &env.name, &f64::max);
             min = min.map2(it, &env.name, &f64::min);
         }
-        envelopes.push(EnvelopeResult { name: env.name.clone(), max, min });
+        envelopes.push(EnvelopeResult {
+            name: env.name.clone(),
+            max,
+            min,
+        });
     }
 
-    let (ne, np, nc) = (els.len() as f64, sky.profile() as f64, fr.cases.len() as f64);
+    let (ne, np, nc) = (
+        els.len() as f64,
+        sky.profile() as f64,
+        fr.cases.len() as f64,
+    );
     let pts: f64 = xs.iter().map(|x| x.len() as f64).sum();
     let per_result = 6.0 * nn as f64 + 12.0 * ne + 6.0 * pts;
-    let factors: f64 = fr.combos.iter().map(|c| c.factors.len() as f64).sum::<f64>()
-        + fr.envelopes.iter().map(|e| (e.cases.len() + e.combos.len()) as f64).sum::<f64>();
+    let factors: f64 = fr
+        .combos
+        .iter()
+        .map(|c| c.factors.len() as f64)
+        .sum::<f64>()
+        + fr.envelopes
+            .iter()
+            .map(|e| (e.cases.len() + e.combos.len()) as f64)
+            .sum::<f64>();
     let work = 7000.0 * ne // element matrices and their transforms
         + np * np / (neq.max(1) as f64) + np // factor
         + nc * (2.0 * np + 1200.0 * ne + 12.0 * pts + per_result) // per case: substitute, recover members
         + factors * per_result; // combinations and envelopes
-    Ok(Solution { cases, combos, envelopes, equations: neq, profile: sky.profile(), work })
+    Ok(Solution {
+        cases,
+        combos,
+        envelopes,
+        equations: neq,
+        profile: sky.profile(),
+        work,
+    })
 }

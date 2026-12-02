@@ -225,7 +225,13 @@ impl<T: Send + 'static> Job<T> {
         {
             // no threads in the browser: the job runs now, its result waits in the channel
             let _ = tx.send(work(&c));
-            return Self { title, ctl, rx, started: Instant::now(), eta: Eta::default() };
+            return Self {
+                title,
+                ctl,
+                rx,
+                started: Instant::now(),
+                eta: Eta::default(),
+            };
         }
         #[cfg(not(target_arch = "wasm32"))]
         let tx_panic = tx.clone();
@@ -387,7 +393,10 @@ where
     T: Send + 'scope,
     F: FnOnce() -> T + Send + 'scope,
 {
-    std::thread::Builder::new().name(name.to_string()).stack_size(stack).spawn_scoped(scope, work)
+    std::thread::Builder::new()
+        .name(name.to_string())
+        .stack_size(stack)
+        .spawn_scoped(scope, work)
 }
 
 /// Test-only: makes the next [`spawn_guarded`] named `name` from this thread panic.
@@ -531,9 +540,13 @@ mod tests {
     fn guarded_spawn_reports_a_panic_once_and_keeps_a_result() {
         let (tx, rx) = channel::<String>();
         let tx2 = tx.clone();
-        let h = spawn_guarded("t-panic", || -> u8 { panic!("boom") }, move |m| {
-            let _ = tx2.send(m);
-        })
+        let h = spawn_guarded(
+            "t-panic",
+            || -> u8 { panic!("boom") },
+            move |m| {
+                let _ = tx2.send(m);
+            },
+        )
         .unwrap();
         assert_eq!(h.join().unwrap(), None);
         assert!(is_internal_error(&rx.recv().unwrap()));
@@ -582,25 +595,36 @@ mod tests {
                 while let Some(l) = lines.next() {
                     // everything from `#[cfg(test)] mod ...` on is test code
                     if l.trim() == "#[cfg(test)]"
-                        && lines.peek().is_some_and(|n| n.trim_start().starts_with("mod "))
+                        && lines
+                            .peek()
+                            .is_some_and(|n| n.trim_start().starts_with("mod "))
                     {
                         break;
                     }
                     let t = l.trim_start();
-                    if !t.starts_with("//") && (l.contains("thread::spawn") || l.contains("thread::Builder")) {
+                    if !t.starts_with("//")
+                        && (l.contains("thread::spawn") || l.contains("thread::Builder"))
+                    {
                         bad.push(format!("{}: {t}", p.display()));
                     }
                 }
             }
         }
         let mut bad = vec![];
-        walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut bad);
-        assert!(bad.is_empty(), "use jobs::spawn_guarded:\n{}", bad.join("\n"));
+        walk(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut bad,
+        );
+        assert!(
+            bad.is_empty(),
+            "use jobs::spawn_guarded:\n{}",
+            bad.join("\n")
+        );
     }
 
     #[test]
     fn poll_records_how_the_job_ended() {
-                let mut j: Job<()> = Job::spawn("project.job.save", |_| Err("disk full".into()));
+        let mut j: Job<()> = Job::spawn("project.job.save", |_| Err("disk full".into()));
         assert!(matches!(wait(&mut j), Poll::Failed(_)));
         let e = take_end().expect("recorded");
         assert_eq!(e.ended, Ended::Failed);

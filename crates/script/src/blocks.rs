@@ -15,7 +15,7 @@ use mlua::{FromLua, Function, Lua, Table, Value};
 
 use crate::stdlib::{builder, from_catalog, norm};
 use crate::units::{parse_angle, parse_len};
-use crate::values::{err, num, FormV, GroupH, LResult, Prof, Shape, V3, UP};
+use crate::values::{err, num, FormV, GroupH, LResult, Prof, Shape, UP, V3};
 
 /// Points closer than this are one node.
 const MERGE: f64 = 1e-4;
@@ -242,7 +242,13 @@ impl Opts {
             let (k, _) = kv?;
             let name = match &k {
                 Value::String(s) => s.to_str()?.to_string(),
-                other => return err(format!("{}: option keys are names, got {}", self.f, other.type_name())),
+                other => {
+                    return err(format!(
+                        "{}: option keys are names, got {}",
+                        self.f,
+                        other.type_name()
+                    ))
+                }
             };
             if !used.contains(&name.as_str()) {
                 let mut all: Vec<&str> = used.clone();
@@ -328,8 +334,13 @@ pub(crate) fn prof_text(s: &str) -> Result<Profile, String> {
             tw: mm(2.0 * nums[2]),
             tf: mm(nums[2]),
         },
-        "rect" if ok(2) => Profile::Rect { w: mm(nums[0]), h: mm(nums[1]) },
-        "round" if ok(1) => Profile::Circle { r: mm(nums[0] / 2.0) },
+        "rect" if ok(2) => Profile::Rect {
+            w: mm(nums[0]),
+            h: mm(nums[1]),
+        },
+        "round" if ok(1) => Profile::Circle {
+            r: mm(nums[0] / 2.0),
+        },
         "i" if ok(2) => Profile::I {
             h: mm(nums[0]),
             b: mm(nums[1]),
@@ -367,7 +378,9 @@ pub(crate) struct Curve {
 impl Curve {
     pub fn new(f: &str, kind: &str, l: f64, rise: f64) -> LResult<Curve> {
         if !(l > 0.1 && rise > 0.05) {
-            return err(format!("{f}: span and rise must be positive (span {l} m, rise {rise} m)"));
+            return err(format!(
+                "{f}: span and rise must be positive (span {l} m, rise {rise} m)"
+            ));
         }
         let k = match kind {
             "parabolic" => 0,
@@ -381,7 +394,10 @@ impl Curve {
             }
         };
         if k == 2 && rise > l / 2.0 + 1e-9 {
-            return err(format!("{f}: a circular arch rises at most half its span ({} m)", l / 2.0));
+            return err(format!(
+                "{f}: a circular arch rises at most half its span ({} m)",
+                l / 2.0
+            ));
         }
         let c = match k {
             // catenary y = c (cosh(l/2c) - cosh((x - l/2)/c)) with y(l/2) = rise
@@ -389,7 +405,9 @@ impl Curve {
                 let g = |c: f64| c * ((l / (2.0 * c)).cosh() - 1.0) - rise;
                 let (mut lo, mut hi) = (l * 1e-3, l * 1e4);
                 if g(lo) < 0.0 {
-                    return err(format!("{f}: rise {rise} m is too high for a catenary over {l} m"));
+                    return err(format!(
+                        "{f}: rise {rise} m is too high for a catenary over {l} m"
+                    ));
                 }
                 for _ in 0..200 {
                     let mid = 0.5 * (lo + hi);
@@ -405,7 +423,12 @@ impl Curve {
             3 => (rise * rise + l * l / 4.0) / l,
             _ => 0.0,
         };
-        Ok(Curve { kind: k, l, rise, c })
+        Ok(Curve {
+            kind: k,
+            l,
+            rise,
+            c,
+        })
     }
 
     /// Rise of a circular arch; None for the other kinds.
@@ -445,7 +468,11 @@ type Q = (i64, i64, i64);
 
 fn q(p: V3) -> Q {
     let k = 1.0 / MERGE;
-    ((p.x * k).round() as i64, (p.y * k).round() as i64, (p.z * k).round() as i64)
+    (
+        (p.x * k).round() as i64,
+        (p.y * k).round() as i64,
+        (p.z * k).round() as i64,
+    )
 }
 
 /// Member form from `a` to `b`: profile y up unless vertical (then x is +x), turned by `roll`.
@@ -457,7 +484,13 @@ pub(crate) fn member_form(prof: &Profile, a: V3, b: V3, roll: f64) -> Option<For
         let (s, c) = roll.sin_cos();
         x = x.scale(c).add(z.cross(x).scale(s));
     }
-    Some(FormV(Shape::Extrude { prof: prof.clone(), o: a, x, z, len: d.len() }))
+    Some(FormV(Shape::Extrude {
+        prof: prof.clone(),
+        o: a,
+        x,
+        z,
+        len: d.len(),
+    }))
 }
 
 /// Newell normal (not unit) of a polygon.
@@ -635,7 +668,9 @@ impl<'l> Em<'l> {
         if !self.edges.insert(key) {
             return Ok(false);
         }
-        let Some(f) = member_form(prof, a, b, roll) else { return Ok(false) };
+        let Some(f) = member_form(prof, a, b, roll) else {
+            return Ok(false);
+        };
         self.node(a);
         self.node(b);
         self.put(PartKind::Member, role, &f, mat)?;
@@ -646,7 +681,10 @@ impl<'l> Em<'l> {
     /// the part, `thick` thick, at most 80 mm deep and short enough a section to stay a member.
     pub fn cleat(&mut self, role: &str, a: V3, b: V3, thick: f64, mat: &str) -> LResult<bool> {
         let h = (b.sub(a).len() / 3.5).min(0.08);
-        let p = Profile::Rect { w: Len::m(thick.min(h)), h: Len::m(h) };
+        let p = Profile::Rect {
+            w: Len::m(thick.min(h)),
+            h: Len::m(h),
+        };
         self.member(role, &p, a, b, mat)
     }
 
@@ -654,7 +692,13 @@ impl<'l> Em<'l> {
     /// nut half a diameter proud of the faces.
     pub fn bolt(&mut self, at: V3, n: V3, grip: f64, d: f64, mat: &str) -> LResult<bool> {
         let rod = Profile::Circle { r: Len::m(d / 2.0) };
-        self.member("bolt", &rod, at.sub(n.scale(0.5 * d)), at.add(n.scale(grip + 0.5 * d)), mat)
+        self.member(
+            "bolt",
+            &rod,
+            at.sub(n.scale(0.5 * d)),
+            at.add(n.scale(grip + 0.5 * d)),
+            mat,
+        )
     }
 
     /// The base of a post standing at `p`: a square plate under it (top at the foot) and four
@@ -664,7 +708,12 @@ impl<'l> Em<'l> {
         let (bp, tp, r) = (pw / 2.0 + 0.09, 0.02, pw / 2.0 + 0.04);
         let c = |dx: f64, dy: f64, h: f64| p.add(x.scale(dx)).add(y.scale(dy)).add(UP.scale(h));
         let h = -tp / 2.0;
-        self.panel("base_plate", &[c(-bp, -bp, h), c(bp, -bp, h), c(bp, bp, h), c(-bp, bp, h)], tp, mat)?;
+        self.panel(
+            "base_plate",
+            &[c(-bp, -bp, h), c(bp, -bp, h), c(bp, bp, h), c(-bp, bp, h)],
+            tp,
+            mat,
+        )?;
         let rod = Profile::Circle { r: Len::m(0.008) };
         for (dx, dy) in [(-r, -r), (r, -r), (r, r), (-r, r)] {
             self.member("anchor", &rod, c(dx, dy, 0.0), c(dx, dy, -0.3), mat)?;
@@ -687,8 +736,13 @@ impl<'l> Em<'l> {
         if p.len() < 3 {
             return Ok(0);
         }
-        let Some(n) = newell(&p).unit() else { return Ok(0) };
-        let c = p.iter().fold(v(0.0, 0.0, 0.0), |s, x| s.add(*x)).scale(1.0 / p.len() as f64);
+        let Some(n) = newell(&p).unit() else {
+            return Ok(0);
+        };
+        let c = p
+            .iter()
+            .fold(v(0.0, 0.0, 0.0), |s, x| s.add(*x))
+            .scale(1.0 / p.len() as f64);
         let warp = p.iter().map(|x| x.sub(c).dot(n).abs()).fold(0.0, f64::max);
         if warp > PLANAR {
             if p.len() == 4 {
@@ -702,7 +756,9 @@ impl<'l> Em<'l> {
             }
             return Ok(made);
         }
-        let Some(x) = p[1].sub(p[0]).unit() else { return Ok(0) };
+        let Some(x) = p[1].sub(p[0]).unit() else {
+            return Ok(0);
+        };
         let x = match x.sub(n.scale(x.dot(n))).unit() {
             Some(x) => x,
             None => return Ok(0),
@@ -765,12 +821,24 @@ impl<'l> Em<'l> {
         }
         info.set("counts", counts)?;
         info.set("parts", self.parts.len())?;
-        Ok((GroupH { name: name.to_string(), parts: self.parts }, info))
+        Ok((
+            GroupH {
+                name: name.to_string(),
+                parts: self.parts,
+            },
+            info,
+        ))
     }
 }
 
 /// A horizontal slab form: outline (and holes) in plan, top at `top`, `t` thick.
-pub(crate) fn slab_form(f: &str, outer: &[V3], holes: &[Vec<V3>], top: f64, t: f64) -> LResult<FormV> {
+pub(crate) fn slab_form(
+    f: &str,
+    outer: &[V3],
+    holes: &[Vec<V3>],
+    top: f64,
+    t: f64,
+) -> LResult<FormV> {
     let pl = |r: &[V3]| -> Vec<P2> {
         let mut out: Vec<P2> = vec![];
         for p in r {
@@ -791,7 +859,10 @@ pub(crate) fn slab_form(f: &str, outer: &[V3], holes: &[Vec<V3>], top: f64, t: f
     let prof = if holes.is_empty() {
         Profile::Polygon { pts: o }
     } else {
-        Profile::Rings { outer: o, holes: holes.iter().map(|h| pl(h)).collect() }
+        Profile::Rings {
+            outer: o,
+            holes: holes.iter().map(|h| pl(h)).collect(),
+        }
     };
     Ok(FormV(Shape::Extrude {
         prof,
@@ -833,7 +904,10 @@ pub(crate) fn block(
             Value::Nil => None,
             Value::Table(t) => Some(t),
             other => {
-                return err(format!("blocks take one options table {{...}}, got {}", other.type_name()))
+                return err(format!(
+                    "blocks take one options table {{...}}, got {}",
+                    other.type_name()
+                ))
             }
         };
         f(lua, t)

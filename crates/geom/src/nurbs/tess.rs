@@ -497,8 +497,8 @@ pub fn boolean_on_tessellation(a: &Thick, b: &Thick, op: BoolOp, tol: Tol) -> (M
         ..m.clone()
     };
     let big = crate::csg2::prefers_mesh(a.mesh.triangles.len(), b.mesh.triangles.len());
-    let fast = big
-        .then(|| crate::csg2::mesh_boolean(&tagged(&a.mesh, 1), &tagged(&b.mesh, 2), op, tol));
+    let fast =
+        big.then(|| crate::csg2::mesh_boolean(&tagged(&a.mesh, 1), &tagged(&b.mesh, 2), op, tol));
     let mut losses = vec![];
     let out = match fast {
         Some(Ok(r)) => r.mesh,

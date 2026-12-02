@@ -102,13 +102,20 @@ fn ribbon_colours_come_from_role_tokens() {
     u.sort();
     u.dedup();
     assert_eq!(u.len(), light.len(), "icon.* light values must be unique");
-    for k in t.palette(Mode::Light).keys().filter(|k| k.starts_with("icon.")) {
+    for k in t
+        .palette(Mode::Light)
+        .keys()
+        .filter(|k| k.starts_with("icon."))
+    {
         assert!(t.palette(Mode::Dark).contains_key(k), "{k} missing in dark");
     }
     assert_eq!(role_colours(false).len(), light.len());
     for (key, s) in crate::fragments::ICONS_RIBBON {
         let m = key.split('/').next().unwrap();
-        assert!(s.contains(&format!(r#"viewBox="0 0 {m} {m}""#)), "{key}: grid");
+        assert!(
+            s.contains(&format!(r#"viewBox="0 0 {m} {m}""#)),
+            "{key}: grid"
+        );
         assert!(!s.contains("<text") && !s.contains("style="), "{key}");
         for part in s.split('#').skip(1) {
             let hex: String = part.chars().take_while(|c| c.is_ascii_hexdigit()).collect();
@@ -117,7 +124,10 @@ fn ribbon_colours_come_from_role_tokens() {
                 continue; // a mask id reference, or the mask colours
             }
             let hex = format!("#{hex}");
-            assert!(light.iter().any(|v| **v == hex), "{key}: colour {hex} is not a role token");
+            assert!(
+                light.iter().any(|v| **v == hex),
+                "{key}: colour {hex} is not a role token"
+            );
         }
         // a coloured glyph is colour only; a neutral one is ink only
         assert!(is_mono(s) || !s.contains("currentColor"), "{key}");
@@ -192,13 +202,25 @@ fn disabled_ribbon_glyph_is_grey() {
         for dark in [false, true] {
             let c = rasterize_as(DIR, n, 20, Layer::Colour(dark)).unwrap();
             let g = rasterize_as(DIR, n, 20, Layer::Gray(dark)).unwrap();
-            assert!(g.pixels.iter().all(|p| p.r() == p.g() && p.g() == p.b()), "{n}");
-            assert!(c.pixels.iter().zip(&g.pixels).all(|(a, b)| a.a() == b.a()), "{n}");
-            assert!(c.pixels.iter().any(|p| p.r() != p.b()), "{n}: coloured at rest");
+            assert!(
+                g.pixels.iter().all(|p| p.r() == p.g() && p.g() == p.b()),
+                "{n}"
+            );
+            assert!(
+                c.pixels.iter().zip(&g.pixels).all(|(a, b)| a.a() == b.a()),
+                "{n}"
+            );
+            assert!(
+                c.pixels.iter().any(|p| p.r() != p.b()),
+                "{n}: coloured at rest"
+            );
         }
     }
     let m = rasterize_as(DIR, "wall", 20, Layer::All).unwrap();
-    assert!(m.pixels.iter().all(|p| p.r() == p.a()), "the All layer is a white mask");
+    assert!(
+        m.pixels.iter().all(|p| p.r() == p.a()),
+        "the All layer is a white mask"
+    );
 }
 
 #[test]
@@ -321,7 +343,10 @@ fn no_third_party_path_data_in_the_sets_or_the_generator() {
     assert_eq!(fnv(&[1.0, 2.5]), fnv(&numbers("M1 2.5")));
     assert_eq!(numbers("x-1.25,3 v4.0"), vec![-1.25, 3.0, 4.0]);
     let mut bad = Vec::new();
-    for (key, s) in crate::fragments::ICONS_V4.iter().chain(crate::fragments::ICONS_RIBBON) {
+    for (key, s) in crate::fragments::ICONS_V4
+        .iter()
+        .chain(crate::fragments::ICONS_RIBBON)
+    {
         for d in s.split(" d=\"").skip(1) {
             foreign_runs(key, d.split('"').next().unwrap_or(""), &mut bad);
         }
@@ -344,14 +369,32 @@ fn no_third_party_path_data_in_the_sets_or_the_generator() {
 /// 24 file scaled down.
 #[test]
 fn ribbon_has_its_own_16_master() {
-    for n in ["wall", "floor", "column", "beam", "stair", "roof", "door", "window", "dimension"] {
+    for n in [
+        "wall",
+        "floor",
+        "column",
+        "beam",
+        "stair",
+        "roof",
+        "door",
+        "window",
+        "dimension",
+    ] {
         let s16 = svg(DIR, 16, n).unwrap();
         let s24 = svg(DIR, 24, n).unwrap();
         let own = rasterize_colour(s16, 16, false).unwrap();
         let scaled = rasterize_colour(s24, 16, false).unwrap();
         assert_ne!(own.pixels, scaled.pixels, "{n}");
-        let part = |img: &ColorImage| img.pixels.iter().filter(|p| p.a() > 0 && p.a() < 255).count();
+        let part = |img: &ColorImage| {
+            img.pixels
+                .iter()
+                .filter(|p| p.a() > 0 && p.a() < 255)
+                .count()
+        };
         let (a, b) = (part(&own), part(&scaled));
-        assert!(a * 3 < b * 2, "{n}@16 blurs: {a} partial pixels, the scaled 24 has {b}");
+        assert!(
+            a * 3 < b * 2,
+            "{n}@16 blurs: {a} partial pixels, the scaled 24 has {b}"
+        );
     }
 }

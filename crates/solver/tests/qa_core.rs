@@ -56,7 +56,10 @@ fn unit_is_unit_and_degenerate_is_finite() {
 fn wrap_angle_range_and_periodicity() {
     assert_eq!(wrap_angle(0.0), 0.0);
     assert!((wrap_angle(PI) - PI).abs() < 1e-12);
-    assert!((wrap_angle(-PI) - PI).abs() < 1e-12, "range is half-open at -pi");
+    assert!(
+        (wrap_angle(-PI) - PI).abs() < 1e-12,
+        "range is half-open at -pi"
+    );
     let mut r = Lcg(7);
     for _ in 0..2000 {
         let a = (r.next() - 0.5) * 200.0;
@@ -74,7 +77,10 @@ fn sdist_sign_left_positive() {
     let x = [0.0, 0.0, 10.0, 0.0, 5.0, 2.0, 5.0, -3.0];
     assert!((sdist(&x, (0, 1), 2) - 2.0).abs() < 1e-12);
     assert!((sdist(&x, (0, 1), 3) + 3.0).abs() < 1e-12);
-    assert!((sdist(&x, (1, 0), 2) + 2.0).abs() < 1e-12, "reverse flips sign");
+    assert!(
+        (sdist(&x, (1, 0), 2) + 2.0).abs() < 1e-12,
+        "reverse flips sign"
+    );
     assert!(sdist(&x, (0, 0), 2).is_finite(), "degenerate line");
 }
 
@@ -167,7 +173,10 @@ fn solve_conflict_reports_tags() {
     let cs = [c(10, Rule::Dist(0, 1, 5.0)), c(11, Rule::Dist(0, 1, 7.0))];
     let e = solve(&cs, &x0, &[0]).unwrap_err();
     assert!(!e.tags.is_empty());
-    assert!(e.tags.iter().all(|(t, r)| (*t == 10 || *t == 11) && *r > 0.0));
+    assert!(e
+        .tags
+        .iter()
+        .all(|(t, r)| (*t == 10 || *t == 11) && *r > 0.0));
     let s = e.to_string();
     assert!(s.starts_with("constraints conflict:") && s.contains('#'));
 }
@@ -253,7 +262,10 @@ fn row_space_rank_and_dependence() {
     assert!(!RowSpace::add(&mut s, &[3.0, 5.0, 0.0]), "dependent row");
     assert!(RowSpace::add(&mut s, &[1.0, 1.0, 1.0]));
     assert_eq!(s.rank(), 3);
-    assert!(!RowSpace::add(&mut s, &[7.0, -2.0, 9.0]), "full rank: everything dependent");
+    assert!(
+        !RowSpace::add(&mut s, &[7.0, -2.0, 9.0]),
+        "full rank: everything dependent"
+    );
 }
 
 #[test]

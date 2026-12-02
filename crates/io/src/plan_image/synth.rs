@@ -76,13 +76,24 @@ struct Piece {
 impl Piece {
     fn corners(&self) -> [P; 4] {
         let at = |t: f64, s: f64| {
-            (self.a.0 + self.d.0 * t + self.n.0 * s, self.a.1 + self.d.1 * t + self.n.1 * s)
+            (
+                self.a.0 + self.d.0 * t + self.n.0 * s,
+                self.a.1 + self.d.1 * t + self.n.1 * s,
+            )
         };
-        [at(self.t0, -self.hw), at(self.t1, -self.hw), at(self.t1, self.hw), at(self.t0, self.hw)]
+        [
+            at(self.t0, -self.hw),
+            at(self.t1, -self.hw),
+            at(self.t1, self.hw),
+            at(self.t0, self.hw),
+        ]
     }
     fn has(&self, p: P) -> bool {
         let r = sub(p, self.a);
-        let (t, s) = (r.0 * self.d.0 + r.1 * self.d.1, r.0 * self.n.0 + r.1 * self.n.1);
+        let (t, s) = (
+            r.0 * self.d.0 + r.1 * self.d.1,
+            r.0 * self.n.0 + r.1 * self.n.1,
+        );
         // A face on a pixel centre rounds to either side; one shared nudge keeps the
         // half-open count, so a 0.1 m wall is 5 px at 50 px/m wherever it sits.
         const E: f64 = 1e-9;
@@ -133,7 +144,14 @@ impl SynthPlan {
             let mut t = -ext(w.a);
             for (c0, c1) in cuts.into_iter().chain([(l + ext(w.b), f64::INFINITY)]) {
                 if c0 > t + 1e-9 {
-                    out.push(Piece { a: w.a, d, n, t0: t, t1: c0, hw: w.thickness / 2.0 });
+                    out.push(Piece {
+                        a: w.a,
+                        d,
+                        n,
+                        t0: t,
+                        t1: c0,
+                        hw: w.thickness / 2.0,
+                    });
                 }
                 t = t.max(c1);
             }
@@ -159,7 +177,10 @@ impl SynthPlan {
                 let swing: Vec<P> = (0..=24)
                     .map(|k| {
                         let a = std::f64::consts::FRAC_PI_2 * k as f64 / 24.0;
-                        (h.0 + o.width * (n.0 * a.cos() + d.0 * a.sin()), h.1 + o.width * (n.1 * a.cos() + d.1 * a.sin()))
+                        (
+                            h.0 + o.width * (n.0 * a.cos() + d.0 * a.sin()),
+                            h.1 + o.width * (n.1 * a.cos() + d.1 * a.sin()),
+                        )
                     })
                     .collect();
                 out.push(swing);
@@ -180,15 +201,40 @@ impl SynthPlan {
         let shift = (margin - lo.0, margin - lo.1);
         let hf = h as f64;
         // image pixel centre -> plan point
-        let plan = |x: usize, y: usize| ((x as f64 + 0.5) / k - shift.0, (hf - y as f64 - 0.5) / k - shift.1);
+        let plan = |x: usize, y: usize| {
+            (
+                (x as f64 + 0.5) / k - shift.0,
+                (hf - y as f64 - 0.5) / k - shift.1,
+            )
+        };
         let to_px = |p: P| ((p.0 + shift.0) * k, hf - (p.1 + shift.1) * k);
         let mut fill = vec![false; w * h];
         for pc in self.pieces() {
             let cs = pc.corners().map(to_px);
-            let x0 = cs.iter().map(|c| c.0).fold(f64::INFINITY, f64::min).floor().max(0.0) as usize;
-            let x1 = (cs.iter().map(|c| c.0).fold(f64::NEG_INFINITY, f64::max).ceil() as usize).min(w);
-            let y0 = cs.iter().map(|c| c.1).fold(f64::INFINITY, f64::min).floor().max(0.0) as usize;
-            let y1 = (cs.iter().map(|c| c.1).fold(f64::NEG_INFINITY, f64::max).ceil() as usize).min(h);
+            let x0 = cs
+                .iter()
+                .map(|c| c.0)
+                .fold(f64::INFINITY, f64::min)
+                .floor()
+                .max(0.0) as usize;
+            let x1 = (cs
+                .iter()
+                .map(|c| c.0)
+                .fold(f64::NEG_INFINITY, f64::max)
+                .ceil() as usize)
+                .min(w);
+            let y0 = cs
+                .iter()
+                .map(|c| c.1)
+                .fold(f64::INFINITY, f64::min)
+                .floor()
+                .max(0.0) as usize;
+            let y1 = (cs
+                .iter()
+                .map(|c| c.1)
+                .fold(f64::NEG_INFINITY, f64::max)
+                .ceil() as usize)
+                .min(h);
             for y in y0..y1 {
                 for x in x0..x1 {
                     if pc.has(plan(x, y)) {
@@ -213,7 +259,11 @@ impl SynthPlan {
                         let i = y * w + x;
                         let differs = |dx: isize, dy: isize| {
                             let (nx, ny) = (x as isize + dx, y as isize + dy);
-                            let o = nx >= 0 && ny >= 0 && nx < w as isize && ny < h as isize && fill[ny as usize * w + nx as usize];
+                            let o = nx >= 0
+                                && ny >= 0
+                                && nx < w as isize
+                                && ny < h as isize
+                                && fill[ny as usize * w + nx as usize];
                             o != fill[i]
                         };
                         if differs(-1, 0) || differs(1, 0) || differs(0, -1) || differs(0, 1) {
@@ -259,8 +309,14 @@ impl SynthPlan {
             width_mm: (hi.0 - lo.0) * mm + 2.0 * margin_mm,
             height_mm: (hi.1 - lo.1) * mm + 2.0 * margin_mm,
             layers: vec![
-                SheetLayer { name: "A-WALL".into(), visible: true },
-                SheetLayer { name: "A-DOOR".into(), visible: true },
+                SheetLayer {
+                    name: "A-WALL".into(),
+                    visible: true,
+                },
+                SheetLayer {
+                    name: "A-DOOR".into(),
+                    visible: true,
+                },
             ],
             items,
         };
@@ -319,18 +375,28 @@ struct Axis {
 impl Axis {
     fn new(a: P, b: P, t: f64) -> Option<Axis> {
         let l = len(sub(b, a));
-        (l > 1e-9).then(|| Axis { a, d: unit(sub(b, a)), l, t })
+        (l > 1e-9).then(|| Axis {
+            a,
+            d: unit(sub(b, a)),
+            l,
+            t,
+        })
     }
     fn at(&self, s: f64) -> P {
         (self.a.0 + self.d.0 * s, self.a.1 + self.d.1 * s)
     }
     /// The point lies on this axis within `tol` and the thicknesses agree within `tol_t`.
     fn covers(&self, p: P, d: P, t: f64, tol: f64, tol_t: f64) -> bool {
-        if (self.d.0 * d.1 - self.d.1 * d.0).abs() > 1f64.to_radians().sin() || (self.t - t).abs() > tol_t {
+        if (self.d.0 * d.1 - self.d.1 * d.0).abs() > 1f64.to_radians().sin()
+            || (self.t - t).abs() > tol_t
+        {
             return false;
         }
         let r = sub(p, self.a);
-        let (s, off) = (r.0 * self.d.0 + r.1 * self.d.1, (r.0 * self.d.1 - r.1 * self.d.0).abs());
+        let (s, off) = (
+            r.0 * self.d.0 + r.1 * self.d.1,
+            (r.0 * self.d.1 - r.1 * self.d.0).abs(),
+        );
         off <= tol && s >= -tol && s <= self.l + tol
     }
 }
@@ -365,8 +431,15 @@ pub fn score(
     tol_t: f64,
 ) -> Score {
     let mv = |p: P| (p.0 + shift.0, p.1 + shift.1);
-    let ts: Vec<Axis> = truth.walls.iter().filter_map(|w| Axis::new(mv(w.a), mv(w.b), w.thickness)).collect();
-    let rs: Vec<Axis> = walls.iter().filter_map(|w| Axis::new(w.a, w.b, w.thickness)).collect();
+    let ts: Vec<Axis> = truth
+        .walls
+        .iter()
+        .filter_map(|w| Axis::new(mv(w.a), mv(w.b), w.thickness))
+        .collect();
+    let rs: Vec<Axis> = walls
+        .iter()
+        .filter_map(|w| Axis::new(w.a, w.b, w.thickness))
+        .collect();
     let (lt, mt) = covered(&ts, &rs, tol, tol_t);
     let (lr, mr) = covered(&rs, &ts, tol, tol_t);
     let m = (mt + mr) / 2.0;

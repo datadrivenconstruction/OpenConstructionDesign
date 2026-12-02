@@ -4,8 +4,8 @@
 //! and how the UI thread overlays it on the plan and the 3D view. The live model is never touched:
 //! changed and deleted elements are hidden through the view's `Vis`, the rest is drawn on top.
 
-use super::plan::ElemDiff;
 use super::ghost;
+use super::plan::ElemDiff;
 use super::rows;
 use crate::edit3d::pick::{Cat, Target};
 use crate::edit3d::scene3d;
@@ -523,17 +523,25 @@ pub fn build_capped(
 pub fn absorb(acc: &mut PreviewSet, d: &PreviewSet) {
     acc.rev = d.rev;
     for m in &d.meshes {
-        put(&mut acc.meshes, m.kind, m.level, m.positions.clone(), &m.triangles);
+        put(
+            &mut acc.meshes,
+            m.kind,
+            m.level,
+            m.positions.clone(),
+            &m.triangles,
+        );
     }
     acc.marks.extend(d.marks.iter().cloned());
     acc.hide.extend(d.hide.iter().copied());
     acc.hide_parts.extend(d.hide_parts.iter().copied());
-    acc.boxes.extend(d.boxes.iter().map(|(k, b)| (k.clone(), *b)));
+    acc.boxes
+        .extend(d.boxes.iter().map(|(k, b)| (k.clone(), *b)));
     acc.omitted += d.omitted;
     acc.before_marks.extend(d.before_marks.iter().cloned());
     acc.before_boxes
         .extend(d.before_boxes.iter().map(|(k, b)| (k.clone(), *b)));
-    acc.kinds.extend(d.kinds.iter().map(|(k, v)| (k.clone(), *v)));
+    acc.kinds
+        .extend(d.kinds.iter().map(|(k, v)| (k.clone(), *v)));
     acc.fresh = d.kinds.keys().cloned().collect();
     if let Some(b) = &d.bounds {
         let mut all = acc.bounds.unwrap_or(Aabb::EMPTY);
@@ -678,9 +686,9 @@ fn shown() -> Option<Arc<PreviewSet>> {
 pub fn rev() -> u64 {
     SHOWN.with(|s| {
         let s = s.borrow();
-        s.set
-            .as_ref()
-            .map_or(0, |p| p.rev << 2 | u64::from(s.before) << 1 | u64::from(s.dark))
+        s.set.as_ref().map_or(0, |p| {
+            p.rev << 2 | u64::from(s.before) << 1 | u64::from(s.dark)
+        })
     })
 }
 
@@ -867,7 +875,10 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
     let mut budget = HATCH_FRAME_MAX;
     let pulse = if hot.is_empty() {
         // one pulse when the ghost appears (flat with reduced motion)
-        let (now, calm) = (p.ctx().input(|i| i.time), p.ctx().style().animation_time <= 0.0);
+        let (now, calm) = (
+            p.ctx().input(|i| i.time),
+            p.ctx().style().animation_time <= 0.0,
+        );
         let key = egui::Id::new("ddc.ghost.appear");
         let born = p.ctx().data_mut(|d| {
             let (at, last): (f64, f64) = d.get_temp(key).unwrap_or((now, now));
@@ -877,11 +888,13 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
             at
         });
         if !calm && now - born < ghost::APPEAR_S {
-            p.ctx().request_repaint_after(std::time::Duration::from_millis(16));
+            p.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(16));
         }
         ghost::appear_pulse(now - born, calm)
     } else {
-        p.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+        p.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(33));
         ghost::pulse(p.ctx().input(|i| i.time))
     };
     let fresh = fresh_look(p.ctx(), &set);
@@ -920,7 +933,15 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
         } else {
             (pulse, 1.0)
         };
-        mark(p, &ring, m.kind, rect, ov, &mut budget, (is_hot, pulse, fade));
+        mark(
+            p,
+            &ring,
+            m.kind,
+            rect,
+            ov,
+            &mut budget,
+            (is_hot, pulse, fade),
+        );
         if is_hot {
             p.add(Shape::line(
                 closed(&ring),
@@ -966,7 +987,8 @@ fn paint_loose_hot(
     to_s: &dyn Fn(V2) -> Pos2,
 ) {
     for key in hot.iter().take(HOT_BOXES) {
-        let marked = set.is_some_and(|s| s.marks.iter().any(|m| m.key == *key && m.level == ed.level));
+        let marked =
+            set.is_some_and(|s| s.marks.iter().any(|m| m.key == *key && m.level == ed.level));
         if marked {
             continue;
         }
@@ -978,7 +1000,10 @@ fn paint_loose_hot(
         if line.len() > 2 {
             line.push(line[0]);
         }
-        p.add(Shape::line(line, Stroke::new(OUTLINE_PX + THIN_PX, ov.selection)));
+        p.add(Shape::line(
+            line,
+            Stroke::new(OUTLINE_PX + THIN_PX, ov.selection),
+        ));
     }
 }
 
@@ -997,7 +1022,13 @@ const BOX_EDGES: [(usize, usize); 12] = [
     (3, 7),
 ];
 
-pub(crate) fn draw_box(p: &Painter, view: &crate::viewport::Viewport, b: &Aabb, dz: f32, st: Stroke) {
+pub(crate) fn draw_box(
+    p: &Painter,
+    view: &crate::viewport::Viewport,
+    b: &Aabb,
+    dz: f32,
+    st: Stroke,
+) {
     draw_box_form(p, view, b, dz, st, ghost::LineForm::Solid);
 }
 
@@ -1065,7 +1096,16 @@ pub fn paint_3d(ctx: &egui::Context, view: &crate::viewport::Viewport, ed: &Edit
             if let Some(b) = set.boxes.get(key) {
                 ghosts += 1;
                 let st = ghost::ghost_style(diff_kind(*kind), hot.contains(key), false);
-                draw_box(&p, view, b, dz, Stroke::new(st.map_or(OUTLINE_PX, |s| s.width_px), pal(ctx.style().visuals.dark_mode).ai(*kind)));
+                draw_box(
+                    &p,
+                    view,
+                    b,
+                    dz,
+                    Stroke::new(
+                        st.map_or(OUTLINE_PX, |s| s.width_px),
+                        pal(ctx.style().visuals.dark_mode).ai(*kind),
+                    ),
+                );
             }
         }
         let Some(b) = b else {
@@ -1084,7 +1124,14 @@ pub fn paint_3d(ctx: &egui::Context, view: &crate::viewport::Viewport, ed: &Edit
         } else {
             st.width_px
         };
-        draw_box_form(&p, view, b, dz, Stroke::new(w, col), ghost::LineForm::Dashed);
+        draw_box_form(
+            &p,
+            view,
+            b,
+            dz,
+            Stroke::new(w, col),
+            ghost::LineForm::Dashed,
+        );
     }
     let (_, fade) = fresh_look(ctx, &set);
     if fade < 1.0 {
@@ -1242,7 +1289,10 @@ mod tests {
         assert_ne!(rev(), draft, "the scene is rebuilt when B goes down");
         let mut vis = isolate::Vis::default();
         hide_into(&mut vis);
-        assert!(vis.hidden.is_empty(), "live elements are not hidden in Before");
+        assert!(
+            vis.hidden.is_empty(),
+            "live elements are not hidden in Before"
+        );
 
         set_before(false);
         assert_eq!(rev(), draft, "release returns to the draft");

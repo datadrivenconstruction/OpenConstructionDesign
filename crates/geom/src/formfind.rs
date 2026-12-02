@@ -42,7 +42,12 @@ fn err<T>(m: String) -> Result<T, FormFindError> {
     Err(FormFindError::Input(m))
 }
 
-fn check_graph(n: usize, edges: &[(u32, u32)], fixed: &[bool], load: &[V3]) -> Result<(), FormFindError> {
+fn check_graph(
+    n: usize,
+    edges: &[(u32, u32)],
+    fixed: &[bool],
+    load: &[V3],
+) -> Result<(), FormFindError> {
     if fixed.len() != n || load.len() != n {
         return err(format!(
             "{n} nodes need {n} support flags and {n} loads (got {} and {})",
@@ -55,7 +60,10 @@ fn check_graph(n: usize, edges: &[(u32, u32)], fixed: &[bool], load: &[V3]) -> R
             return err(format!("edge {k} joins nodes {a} and {b} of {n}"));
         }
     }
-    if let Some(i) = load.iter().position(|p| !(p.x.is_finite() && p.y.is_finite() && p.z.is_finite())) {
+    if let Some(i) = load
+        .iter()
+        .position(|p| !(p.x.is_finite() && p.y.is_finite() && p.z.is_finite()))
+    {
         return err(format!("load at node {i} is not finite"));
     }
     Ok(())
@@ -72,7 +80,13 @@ pub struct Fdm {
 }
 
 /// Out-of-balance force at every node for force densities `q` (zero rows at supports).
-pub fn fdm_residual(pos: &[V3], edges: &[(u32, u32)], q: &[f64], load: &[V3], fixed: &[bool]) -> Vec<V3> {
+pub fn fdm_residual(
+    pos: &[V3],
+    edges: &[(u32, u32)],
+    q: &[f64],
+    load: &[V3],
+    fixed: &[bool],
+) -> Vec<V3> {
     let mut r = load.to_vec();
     for (k, &(a, b)) in edges.iter().enumerate() {
         let d = (pos[b as usize] - pos[a as usize]) * q[k];
@@ -99,10 +113,18 @@ pub fn force_density(
     let n = pos.len();
     check_graph(n, edges, fixed, load)?;
     if q.len() != edges.len() {
-        return err(format!("{} edges need {} force densities, got {}", edges.len(), edges.len(), q.len()));
+        return err(format!(
+            "{} edges need {} force densities, got {}",
+            edges.len(),
+            edges.len(),
+            q.len()
+        ));
     }
     if let Some(k) = q.iter().position(|v| !(v.is_finite() && *v > 0.0)) {
-        return err(format!("force density of edge {k} must be positive, got {}", q[k]));
+        return err(format!(
+            "force density of edge {k} must be positive, got {}",
+            q[k]
+        ));
     }
     // free nodes, then RCM order of their graph
     let free: Vec<usize> = (0..n).filter(|&i| !fixed[i]).collect();
@@ -328,7 +350,12 @@ pub fn relax(start: &[V3], s: &Relax) -> Result<Relaxed, FormFindError> {
     let n = start.len();
     check_graph(n, s.edges, s.fixed, s.load)?;
     if s.law.len() != s.edges.len() {
-        return err(format!("{} edges need {} laws, got {}", s.edges.len(), s.edges.len(), s.law.len()));
+        return err(format!(
+            "{} edges need {} laws, got {}",
+            s.edges.len(),
+            s.edges.len(),
+            s.law.len()
+        ));
     }
     for (k, l) in s.law.iter().enumerate() {
         let ok = match *l {
@@ -336,7 +363,9 @@ pub fn relax(start: &[V3], s: &Relax) -> Result<Relaxed, FormFindError> {
             EdgeLaw::Elastic { ea, l0 } => ea.is_finite() && ea > 0.0 && l0.is_finite() && l0 > 0.0,
         };
         if !ok {
-            return err(format!("edge {k} needs a positive force density or EA and rest length"));
+            return err(format!(
+                "edge {k} needs a positive force density or EA and rest length"
+            ));
         }
     }
     for (k, b) in s.bends.iter().enumerate() {

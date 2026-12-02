@@ -4,13 +4,14 @@
 //! a cell edit is a single model operation (`Editor::run_op`), reverted by Ctrl+Z.
 
 use super::{col, Cat, Edit as E, Kind as K, Row, Table, Val};
-use crate::editor::cw::panel_kind_parse;
 use crate::doc_lang::AsLang;
+use crate::editor::cw::panel_kind_parse;
 use crate::editor::sched_ops::{CatBatch, CatEdit, Reason};
 use crate::editor::{Editor, OpFn};
 use crate::expr_field::Scope;
 use crate::units::{
-    parse_edit_length, parse_edit_length_lang, parse_locale_number, ui_decimal_mark, DecimalMark, Units,
+    parse_edit_length, parse_edit_length_lang, parse_locale_number, ui_decimal_mark, DecimalMark,
+    Units,
 };
 use ddc_model::{PVal, ParamDef, ParamSet, ParamType};
 use std::sync::Arc;
@@ -219,7 +220,9 @@ pub fn apply(ed: &mut Editor, tb: &Table, r: &Row, c: &super::Col, text: &str) -
 pub(crate) fn typed_value(t: ParamType, text: &str, u: Units, mark: DecimalMark) -> Option<PVal> {
     let num = |s: &str| parse_locale_number(s, mark).ok();
     match t {
-        ParamType::Length => parse_edit_length_lang(text, u, &Scope::none(), mark).ok().map(PVal::Num),
+        ParamType::Length => parse_edit_length_lang(text, u, &Scope::none(), mark)
+            .ok()
+            .map(PVal::Num),
         ParamType::Area | ParamType::Volume => {
             let low = text.trim().to_lowercase();
             let body = ["m2", "m\u{b2}", "m3", "m\u{b3}"]
@@ -321,16 +324,24 @@ pub fn edit_param_many(ed: &mut Editor, pid: i64, targets: &[(&str, i64)], text:
     let (sets, locked) = match ed.model.split_locked_sets(&sets) {
         Ok(v) => v,
         Err(e) => {
-            ed.say(Severity::Error, crate::tr("sch.edit.failed", &[("e", &e.to_string())]));
+            ed.say(
+                Severity::Error,
+                crate::tr("sch.edit.failed", &[("e", &e.to_string())]),
+            );
             return 0;
         }
     };
     let n = sets.len();
     let mut parts = vec![];
     if n > 0 {
-        let op = OpFn(Arc::new(move |m: &mut ddc_model::Model| m.set_param_values(&sets)));
+        let op = OpFn(Arc::new(move |m: &mut ddc_model::Model| {
+            m.set_param_values(&sets)
+        }));
         if let Err(e) = ed.run_op(op) {
-            ed.say(Severity::Error, crate::tr("sch.edit.failed", &[("e", &e.to_string())]));
+            ed.say(
+                Severity::Error,
+                crate::tr("sch.edit.failed", &[("e", &e.to_string())]),
+            );
             return 0;
         }
         parts.push(crate::tr("lnp.params_changed", &[("n", &n.to_string())]));
@@ -338,7 +349,10 @@ pub fn edit_param_many(ed: &mut Editor, pid: i64, targets: &[(&str, i64)], text:
         parts.push(crate::tr("lnp.params_same", &[("u", &same.to_string())]));
     }
     if !locked.is_empty() {
-        parts.push(crate::tr("locked_values.kept", &[("n", &locked.len().to_string())]));
+        parts.push(crate::tr(
+            "locked_values.kept",
+            &[("n", &locked.len().to_string())],
+        ));
     }
     let sev = match (n, locked.len()) {
         (0, 0) => Severity::Info,
@@ -380,16 +394,33 @@ impl Outcome {
         }
         let n = self.done.to_string();
         let mut msg = if self.skipped() == 0 {
-            crate::tr(if fill { "sched_edit.filled" } else { "sched_edit.pasted" }, &[("n", &n)])
+            crate::tr(
+                if fill {
+                    "sched_edit.filled"
+                } else {
+                    "sched_edit.pasted"
+                },
+                &[("n", &n)],
+            )
         } else {
             let mut why = vec![];
             if self.readonly > 0 {
-                why.push(crate::tr("sched_edit.why_ro", &[("n", &self.readonly.to_string())]));
+                why.push(crate::tr(
+                    "sched_edit.why_ro",
+                    &[("n", &self.readonly.to_string())],
+                ));
             }
             if self.bad > 0 {
-                why.push(crate::tr("sched_edit.why_bad", &[("n", &self.bad.to_string())]));
+                why.push(crate::tr(
+                    "sched_edit.why_bad",
+                    &[("n", &self.bad.to_string())],
+                ));
             }
-            let key = if fill { "sched_edit.filled_skipped" } else { "sched_edit.pasted_skipped" };
+            let key = if fill {
+                "sched_edit.filled_skipped"
+            } else {
+                "sched_edit.pasted_skipped"
+            };
             crate::tr(
                 key,
                 &[
@@ -421,7 +452,8 @@ fn cat_edit(ed: &Editor, cat: Cat, kind: K, key: &str, text: &str) -> Option<Res
     let num = || {
         match kind {
             K::Len => parse_edit_length(text, u),
-            _ => parse_locale_number(text.trim().trim_end_matches('%').trim(), ui_decimal_mark()).ok(),
+            _ => parse_locale_number(text.trim().trim_end_matches('%').trim(), ui_decimal_mark())
+                .ok(),
         }
         .filter(|v| v.is_finite())
         .ok_or(())
@@ -496,8 +528,16 @@ fn plan_cell(ed: &Editor, tb: &Table, row: usize, col: usize, text: &str) -> Res
 
 /// Dry run of one cell by the [`write_cells`] rules, nothing written: `Ok(true)` the cell would
 /// change, `Ok(false)` it already holds the value, `Err` why it is skipped.
-pub fn check_cell(ed: &Editor, tb: &Table, row: usize, col: usize, text: &str) -> Result<bool, Skip> {
-    match plan_cell(ed, tb, row, col, text).map_err(|ro| if ro { Skip::ReadOnly } else { Skip::Bad })? {
+pub fn check_cell(
+    ed: &Editor,
+    tb: &Table,
+    row: usize,
+    col: usize,
+    text: &str,
+) -> Result<bool, Skip> {
+    match plan_cell(ed, tb, row, col, text)
+        .map_err(|ro| if ro { Skip::ReadOnly } else { Skip::Bad })?
+    {
         Write::Param(s) => {
             if ed.model.param_value(s.param, &s.kind, s.id).ok() == Some(s.value.clone()) {
                 return Ok(false);
@@ -550,7 +590,11 @@ pub fn say_why(o: &Outcome, why: &[(usize, usize, Reason)], tb: &Table, fill: bo
         msg.push_str(". ");
         msg.push_str(&crate::tr(
             "sched_edit.refused",
-            &[("row", &(r + 1).to_string()), ("col", col), ("why", &m.text_ui())],
+            &[
+                ("row", &(r + 1).to_string()),
+                ("col", col),
+                ("why", &m.text_ui()),
+            ],
         ));
     }
     msg
@@ -571,7 +615,11 @@ struct Staged {
 
 /// What [`write_cells_why`] would do with `cells`, same checks in the same order, nothing written:
 /// `done` is the count it would write, the refused cells come with their reasons.
-pub fn dry_run(ed: &Editor, tb: &Table, cells: &[(usize, usize, String)]) -> (Outcome, Vec<(usize, usize, Reason)>) {
+pub fn dry_run(
+    ed: &Editor,
+    tb: &Table,
+    cells: &[(usize, usize, String)],
+) -> (Outcome, Vec<(usize, usize, Reason)>) {
     let mut s = stage_cells(ed, tb, cells);
     s.out.done = s.n;
     (s.out, s.why)
@@ -623,7 +671,14 @@ fn stage_cells(ed: &Editor, tb: &Table, cells: &[(usize, usize, String)]) -> Sta
     }
     let cat_n = written.len();
     let n = sets.len() + phases.len() + cat_n;
-    Staged { out, why, sets, phases, batch, n }
+    Staged {
+        out,
+        why,
+        sets,
+        phases,
+        batch,
+        n,
+    }
 }
 
 /// [`write_cells`] plus the refused cells `(row, col, reason)` of the staged set.
@@ -639,7 +694,10 @@ pub fn write_cells_why(
 
 /// Cells of several tables (one per element category) as ONE model op = one undo step; each
 /// cell is checked like in [`write_cells`].
-pub fn write_cells_multi(ed: &mut Editor, parts: &[(&Table, Vec<(usize, usize, String)>)]) -> Outcome {
+pub fn write_cells_multi(
+    ed: &mut Editor,
+    parts: &[(&Table, Vec<(usize, usize, String)>)],
+) -> Outcome {
     let staged = parts.iter().map(|(tb, c)| stage_cells(ed, tb, c)).collect();
     commit(ed, staged)
 }
@@ -678,7 +736,10 @@ fn commit(ed: &mut Editor, staged: Vec<Staged>) -> Outcome {
         Ok(()) => out.done = n,
         // the op is in the journal and only the reload failed: written, not "not changed"
         Err(e) if ed.model.op_top().ok() != top => {
-            ed.status = Some(crate::tr("sched_edit.not_refreshed", &[("e", &e.to_string())]));
+            ed.status = Some(crate::tr(
+                "sched_edit.not_refreshed",
+                &[("e", &e.to_string())],
+            ));
             out.done = n;
         }
         Err(e) => {
@@ -722,7 +783,11 @@ mod tests {
         assert_eq!(n(ParamType::Number, "1.5", RU), Some(PVal::Num(1.5)));
         assert_eq!(n(ParamType::Number, "1,250.5", EN), Some(PVal::Num(1250.5)));
         assert_eq!(n(ParamType::Number, "1,250", EN), Some(PVal::Num(1250.0)));
-        assert_eq!(n(ParamType::Number, "1,5", EN), None, "English comma is never 1.5");
+        assert_eq!(
+            n(ParamType::Number, "1,5", EN),
+            None,
+            "English comma is never 1.5"
+        );
         assert_eq!(n(ParamType::Area, "12,5 m2", RU), Some(PVal::Num(12.5)));
         assert_eq!(n(ParamType::Int, "1 000", RU), Some(PVal::Int(1000)));
         assert_eq!(n(ParamType::Int, "1,000", EN), Some(PVal::Int(1000)));
@@ -761,9 +826,13 @@ mod tests {
         // not a number: nothing is written
         super::super::apply_edit(&mut e, &tb, 0, j, "abc");
         let st = e.status.as_deref().unwrap_or("");
-        assert!(st.starts_with("\u{43d}\u{435} \u{438}\u{437}\u{43c}\u{435}\u{43d}\u{435}\u{43d}\u{43e}") || st.starts_with("Not changed"), "{st}");
+        assert!(
+            st.starts_with(
+                "\u{43d}\u{435} \u{438}\u{437}\u{43c}\u{435}\u{43d}\u{435}\u{43d}\u{43e}"
+            ) || st.starts_with("Not changed"),
+            "{st}"
+        );
     }
-
 
     #[test]
     fn param_set_errors_localized_en() {

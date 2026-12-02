@@ -338,14 +338,14 @@ fn edit(p: &mut Prep) {
         assert_eq!(kind, "wall");
         ids.insert(i, id);
         match f {
-            Fate::Mark => p
-                .m
-                .set_source_prop(&kind, id, "Own.Mark", SqlValue::Text(mark(i)), "")
-                .unwrap(),
-            Fate::Comments => p
-                .m
-                .set_source_prop(&kind, id, "Own.Comments", SqlValue::Text(comments(i)), "")
-                .unwrap(),
+            Fate::Mark => {
+                p.m.set_source_prop(&kind, id, "Own.Mark", SqlValue::Text(mark(i)), "")
+                    .unwrap()
+            }
+            Fate::Comments => {
+                p.m.set_source_prop(&kind, id, "Own.Comments", SqlValue::Text(comments(i)), "")
+                    .unwrap()
+            }
             Fate::Moved => moves.push(i),
             Fate::Deleted => p.m.delete_wall(id).unwrap(),
             Fate::Untouched => {}
@@ -364,14 +364,12 @@ fn edit(p: &mut Prep) {
         p.moved.push((*i, now));
     }
 
-    let level: i64 = p
-        .m
-        .sql()
-        .query_row("SELECT id FROM level", [], |r| r.get(0))
-        .unwrap();
-    let t = p
-        .m
-        .add_wall_type(
+    let level: i64 =
+        p.m.sql()
+            .query_row("SELECT id FROM level", [], |r| r.get(0))
+            .unwrap();
+    let t =
+        p.m.add_wall_type(
             "tst14",
             &[LayerSpec {
                 material: "concrete".into(),
@@ -381,9 +379,8 @@ fn edit(p: &mut Prep) {
         .unwrap();
     for k in 0..adds(n) {
         let (ax, ay) = (-20.0, 6.0 * k as f64);
-        let id = p
-            .m
-            .add_wall(&WallSpec {
+        let id =
+            p.m.add_wall(&WallSpec {
                 a: (ax, ay),
                 b: (ax + 4.0, ay),
                 level,
@@ -416,7 +413,10 @@ fn patch_it(p: Prep) -> Big {
     let info = patch_file(&p.m, &p.key, &p.src, &p.out, None).unwrap();
     let patch_time = t.elapsed();
     t = Instant::now();
-    let e = info.expect.as_ref().expect("the big patch changes the file");
+    let e = info
+        .expect
+        .as_ref()
+        .expect("the big patch changes the file");
     check_patched(&p.out, e, None).unwrap();
     let check_time = t.elapsed();
     let mut line = format!("BIGTIMES n={}", p.n);
@@ -481,13 +481,21 @@ fn check_edits_read_back(b: &Big) {
             continue;
         }
         let (_, id) = row.unwrap_or_else(|| panic!("wall {i} is missing after the patch"));
-        let want_mark = if f == Fate::Mark { mark(i) } else { format!("M{i}") };
+        let want_mark = if f == Fate::Mark {
+            mark(i)
+        } else {
+            format!("M{i}")
+        };
         let want_comments = if f == Fate::Comments {
             comments(i)
         } else {
             format!("C{i}")
         };
-        assert_eq!(prop(&back, id, "Own.Mark").as_deref(), Some(&*want_mark), "wall {i}");
+        assert_eq!(
+            prop(&back, id, "Own.Mark").as_deref(),
+            Some(&*want_mark),
+            "wall {i}"
+        );
         assert_eq!(
             prop(&back, id, "Own.Comments").as_deref(),
             Some(&*want_comments),
@@ -505,7 +513,11 @@ fn check_edits_read_back(b: &Big) {
 
     for (i, xy) in &b.moved {
         let (_, id) = back.element_by_guid(&key, &wall_guid(*i)).unwrap().unwrap();
-        assert!(close(wall_xy(&back, id), *xy), "wall {i} moved: {:?} vs {xy:?}", wall_xy(&back, id));
+        assert!(
+            close(wall_xy(&back, id), *xy),
+            "wall {i} moved: {:?} vs {xy:?}",
+            wall_xy(&back, id)
+        );
     }
     assert_eq!(b.moved.len(), count(b.n, Fate::Moved));
 
@@ -572,7 +584,10 @@ fn check_untouched_bytes(b: &Big) {
             assert!(dels > 0, "#{id}: a shared list changed without a delete");
             continue;
         }
-        assert!(*id >= FIRST, "#{id}: a shared statement of the header changed");
+        assert!(
+            *id >= FIRST,
+            "#{id}: a shared statement of the header changed"
+        );
         let i = ((*id - FIRST) / BLOCK) as usize;
         assert!(i < b.n, "#{id} is outside the walls");
         if fate(i) == Fate::Deleted {
@@ -595,9 +610,16 @@ fn check_untouched_bytes(b: &Big) {
     for i in (0..b.n).filter(|i| fate(*i) == Fate::Deleted) {
         let at = base(i);
         for off in [WALL_AT, MARK_AT, COMMENTS_AT, PSET_AT, REL_AT] {
-            assert!(!present.contains(&(at + off)), "wall {i}: #{} is still in the file", at + off);
+            assert!(
+                !present.contains(&(at + off)),
+                "wall {i}: #{} is still in the file",
+                at + off
+            );
         }
-        assert!(!out.contains(&wall_guid(i)), "wall {i} guid is still in the file");
+        assert!(
+            !out.contains(&wall_guid(i)),
+            "wall {i} guid is still in the file"
+        );
         assert!(!guids_left.contains(&wall_guid(i)));
     }
     for s in statements(&out) {
@@ -606,7 +628,10 @@ fn check_untouched_bytes(b: &Big) {
             continue;
         }
         for r in refs_of(body) {
-            assert!(!deleted_walls.contains(&r), "#{r} of a deleted wall is still referred to: {s:.80}");
+            assert!(
+                !deleted_walls.contains(&r),
+                "#{r} of a deleted wall is still referred to: {s:.80}"
+            );
         }
     }
     for rel in [SHARED_MATERIAL_REL, SHARED_CONTAINMENT_REL] {
@@ -614,7 +639,9 @@ fn check_untouched_bytes(b: &Big) {
             .into_iter()
             .find(|s| id_of(s) == Some(rel))
             .unwrap_or_else(|| panic!("#{rel} is gone"));
-        let held: HashSet<u32> = refs_of(&line[line.find('=').unwrap()..]).into_iter().collect();
+        let held: HashSet<u32> = refs_of(&line[line.find('=').unwrap()..])
+            .into_iter()
+            .collect();
         for i in (0..b.n).filter(|i| fate(*i) != Fate::Deleted) {
             assert!(held.contains(&(base(i) + WALL_AT)), "#{rel} lost wall {i}");
         }
@@ -622,7 +649,11 @@ fn check_untouched_bytes(b: &Big) {
     assert_refs_valid(&out);
 
     // new walls are appended above everything that was there
-    let top = statements(&b.text).iter().filter_map(|s| id_of(s)).max().unwrap();
+    let top = statements(&b.text)
+        .iter()
+        .filter_map(|s| id_of(s))
+        .max()
+        .unwrap();
     let new_walls: Vec<u32> = statements(&out)
         .iter()
         .filter(|s| s.contains("=IFCWALL("))
@@ -636,7 +667,11 @@ fn check_untouched_bytes(b: &Big) {
     assert!(edited > 0);
 
     // the source file was only read, and the output is the one file written
-    assert_eq!(fs::read_to_string(&b.src).unwrap(), b.text, "the source file changed");
+    assert_eq!(
+        fs::read_to_string(&b.src).unwrap(),
+        b.text,
+        "the source file changed"
+    );
     let files: Vec<_> = fs::read_dir(b.out.parent().unwrap())
         .unwrap()
         .map(|e| e.unwrap().file_name())
@@ -661,7 +696,11 @@ fn patch_big_untouched_bytes_identical() {
         b.check_time.as_secs_f64()
     );
     if cfg!(debug_assertions) {
-        assert!(b.patch_time < DEBUG_PATCH_BUDGET, "patch took {:?}", b.patch_time);
+        assert!(
+            b.patch_time < DEBUG_PATCH_BUDGET,
+            "patch took {:?}",
+            b.patch_time
+        );
     }
 }
 
@@ -689,7 +728,10 @@ fn patch_big_cancel_leaves_nothing() {
     done.store(true, Ordering::Relaxed);
     watcher.join().unwrap();
 
-    assert!(reached.load(Ordering::Relaxed), "the patch ended before half of the work");
+    assert!(
+        reached.load(Ordering::Relaxed),
+        "the patch ended before half of the work"
+    );
     match r {
         Err(PatchError::Failed(_)) => {}
         Err(e) => panic!("a cancel is a failure, not a doubt: {e}"),
@@ -701,7 +743,11 @@ fn patch_big_cancel_leaves_nothing() {
         .map(|e| e.unwrap().file_name())
         .collect();
     assert!(left.is_empty(), "temp files left: {left:?}");
-    assert_eq!(fs::read_to_string(&p.src).unwrap(), p.text, "the source changed");
+    assert_eq!(
+        fs::read_to_string(&p.src).unwrap(),
+        p.text,
+        "the source changed"
+    );
 }
 
 /// 100 000 walls, release build: `cargo test --release -p ddc_io --test ifc_patch_big -- --ignored --nocapture`.

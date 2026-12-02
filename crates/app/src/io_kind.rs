@@ -131,15 +131,33 @@ pub fn kind_of_text(s: &str) -> IoKind {
     }
     let low = s.to_ascii_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| low.contains(w));
-    if has(&["database or disk is full", "no space left", "disk is full", "not enough space"]) {
+    if has(&[
+        "database or disk is full",
+        "no space left",
+        "disk is full",
+        "not enough space",
+    ]) {
         IoKind::Full
-    } else if has(&["database is locked", " is in use", "used by another process"]) {
+    } else if has(&[
+        "database is locked",
+        " is in use",
+        "used by another process",
+    ]) {
         IoKind::Locked
-    } else if has(&["readonly database", "read-only", "permission denied", "access is denied"]) {
+    } else if has(&[
+        "readonly database",
+        "read-only",
+        "permission denied",
+        "access is denied",
+    ]) {
         IoKind::Denied
     } else if has(&["name too long", "filename or extension is too long"]) {
         IoKind::TooLong
-    } else if has(&["network path was not found", "network name", "device is not ready"]) {
+    } else if has(&[
+        "network path was not found",
+        "network name",
+        "device is not ready",
+    ]) {
         IoKind::Offline
     } else {
         IoKind::Other
@@ -190,29 +208,50 @@ mod tests {
     fn error_kind_without_code_still_counts() {
         let denied = io::Error::from(io::ErrorKind::PermissionDenied);
         assert_eq!(io_kind(&denied), IoKind::Denied);
-        assert_eq!(io_kind(&io::Error::from(io::ErrorKind::NotFound)), IoKind::Missing);
+        assert_eq!(
+            io_kind(&io::Error::from(io::ErrorKind::NotFound)),
+            IoKind::Missing
+        );
         assert_eq!(io_kind(&io::Error::other("boom")), IoKind::Other);
-        assert_eq!(io_kind(&io::Error::from(io::ErrorKind::StorageFull)), IoKind::Full);
+        assert_eq!(
+            io_kind(&io::Error::from(io::ErrorKind::StorageFull)),
+            IoKind::Full
+        );
         let ro = io::Error::from(io::ErrorKind::ReadOnlyFilesystem);
         assert_eq!(io_kind(&ro), IoKind::Denied);
         let busy = io::Error::from(io::ErrorKind::ResourceBusy);
         assert_eq!(io_kind(&busy), IoKind::Locked);
         // wrapped without a code: the words still count
-        assert_eq!(io_kind(&io::Error::other("database is locked")), IoKind::Locked);
+        assert_eq!(
+            io_kind(&io::Error::other("database is locked")),
+            IoKind::Locked
+        );
     }
 
     #[test]
     fn typed_model_errors_use_the_code_not_the_words() {
         let db = |code| {
-            let f = rusqlite::ffi::Error { code, extended_code: 0 };
+            let f = rusqlite::ffi::Error {
+                code,
+                extended_code: 0,
+            };
             ddc_model::Error::Db(rusqlite::Error::SqliteFailure(f, Some("odd".into())))
         };
         assert_eq!(model_kind(&db(rusqlite::ErrorCode::DiskFull)), IoKind::Full);
-        assert_eq!(model_kind(&db(rusqlite::ErrorCode::ReadOnly)), IoKind::Denied);
-        assert_eq!(model_kind(&db(rusqlite::ErrorCode::DatabaseBusy)), IoKind::Locked);
+        assert_eq!(
+            model_kind(&db(rusqlite::ErrorCode::ReadOnly)),
+            IoKind::Denied
+        );
+        assert_eq!(
+            model_kind(&db(rusqlite::ErrorCode::DatabaseBusy)),
+            IoKind::Locked
+        );
         let io = ddc_model::Error::Io(io::Error::from(io::ErrorKind::StorageFull));
         assert_eq!(model_kind(&io), IoKind::Full);
-        assert_eq!(model_kind(&ddc_model::Error::Invalid("odd".into())), IoKind::Other);
+        assert_eq!(
+            model_kind(&ddc_model::Error::Invalid("odd".into())),
+            IoKind::Other
+        );
     }
 
     #[test]

@@ -507,7 +507,13 @@ mod tests {
 }
 
 /// Like [`apply`] for a wall with an arc axis: u is the length along the axis, profile kinks are radial planes.
-pub fn apply_arc(mesh: &mut Mesh, ax: &crate::arc::ArcAxis, base: f64, height: f64, top: &[(f64, f64)]) {
+pub fn apply_arc(
+    mesh: &mut Mesh,
+    ax: &crate::arc::ArcAxis,
+    base: f64,
+    height: f64,
+    top: &[(f64, f64)],
+) {
     let zt = base + height;
     let ez = 1e-6 * zt.abs().max(1.0);
     let n0 = mesh.positions.len();
@@ -525,7 +531,11 @@ pub fn apply_arc(mesh: &mut Mesh, ax: &crate::arc::ArcAxis, base: f64, height: f
         return;
     }
     let len = ax.length();
-    let mut cuts: Vec<f64> = top.iter().map(|p| p.0).filter(|&u| u > 1e-9 && u < len - 1e-9).collect();
+    let mut cuts: Vec<f64> = top
+        .iter()
+        .map(|p| p.0)
+        .filter(|&u| u > 1e-9 && u < len - 1e-9)
+        .collect();
     cuts.dedup_by(|x, y| (*x - *y).abs() <= 1e-9);
     for &c in &cuts {
         // the radial plane through the centre at axis length c
@@ -556,7 +566,11 @@ pub fn integral_arc(ring: &[V2], exact: f64, ax: &crate::arc::ArcAxis, top: &[(f
     }
     let len = ax.length();
     let mut us = vec![0.0, len];
-    us.extend(top.iter().map(|p| p.0).filter(|&u| u > 1e-9 && u < len - 1e-9));
+    us.extend(
+        top.iter()
+            .map(|p| p.0)
+            .filter(|&u| u > 1e-9 && u < len - 1e-9),
+    );
     us.sort_by(f64::total_cmp);
     us.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
     let step = (1f64.to_radians() * ax.radius).max(1e-4);

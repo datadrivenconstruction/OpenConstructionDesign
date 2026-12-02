@@ -50,9 +50,15 @@ impl Cat {
     }
 
     fn from_code(c: &str) -> Option<Cat> {
-        [Cat::Walls, Cat::Openings, Cat::Rooms, Cat::Slabs, Cat::Curtains]
-            .into_iter()
-            .find(|k| k.code() == c)
+        [
+            Cat::Walls,
+            Cat::Openings,
+            Cat::Rooms,
+            Cat::Slabs,
+            Cat::Curtains,
+        ]
+        .into_iter()
+        .find(|k| k.code() == c)
     }
 }
 
@@ -64,7 +70,9 @@ impl Selected {
                 .sql()
                 .prepare(&format!("SELECT id FROM {t} ORDER BY id"))
                 .map_err(|e| e.to_string())?;
-            let rows = st.query_map([], |r| r.get::<_, i64>(0)).map_err(|e| e.to_string())?;
+            let rows = st
+                .query_map([], |r| r.get::<_, i64>(0))
+                .map_err(|e| e.to_string())?;
             rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
         };
         Ok(Selected {
@@ -131,7 +139,10 @@ impl Scope {
         if spec.is_empty() {
             return Some(fallback());
         }
-        let mut sc = Scope { label: label.to_string(), ..Scope::default() };
+        let mut sc = Scope {
+            label: label.to_string(),
+            ..Scope::default()
+        };
         for t in spec.split(';') {
             if let Some(v) = t.strip_prefix("level=") {
                 match v.parse() {
@@ -205,7 +216,10 @@ fn narrow(slot: &mut Option<HashSet<i64>>, with: HashSet<i64>) {
 pub(crate) fn resolve(model: &Model, sc: &Scope) -> Result<Allowed, String> {
     let mut a = Allowed::default();
     if let Some(lv) = sc.level {
-        narrow(&mut a.walls, ids_of(model, "SELECT id FROM wall WHERE level=?1", lv)?);
+        narrow(
+            &mut a.walls,
+            ids_of(model, "SELECT id FROM wall WHERE level=?1", lv)?,
+        );
         narrow(
             &mut a.openings,
             ids_of(
@@ -214,8 +228,14 @@ pub(crate) fn resolve(model: &Model, sc: &Scope) -> Result<Allowed, String> {
                 lv,
             )?,
         );
-        narrow(&mut a.rooms, ids_of(model, "SELECT id FROM room WHERE level=?1", lv)?);
-        narrow(&mut a.slabs, ids_of(model, "SELECT id FROM slab WHERE level=?1", lv)?);
+        narrow(
+            &mut a.rooms,
+            ids_of(model, "SELECT id FROM room WHERE level=?1", lv)?,
+        );
+        narrow(
+            &mut a.slabs,
+            ids_of(model, "SELECT id FROM slab WHERE level=?1", lv)?,
+        );
         narrow(
             &mut a.curtains,
             ids_of(model, "SELECT id FROM curtain_wall WHERE level=?1", lv)?,
@@ -245,12 +265,17 @@ pub(crate) fn resolve(model: &Model, sc: &Scope) -> Result<Allowed, String> {
 }
 
 /// Keeps the rows whose first cell (an id) is allowed.
-pub(crate) fn keep(rows: Vec<Vec<super::export::V>>, allowed: &Option<HashSet<i64>>) -> Vec<Vec<super::export::V>> {
+pub(crate) fn keep(
+    rows: Vec<Vec<super::export::V>>,
+    allowed: &Option<HashSet<i64>>,
+) -> Vec<Vec<super::export::V>> {
     match allowed {
         None => rows,
         Some(set) => rows
             .into_iter()
-            .filter(|r| matches!(r.first(), Some(super::export::V::N(v)) if set.contains(&(*v as i64))))
+            .filter(
+                |r| matches!(r.first(), Some(super::export::V::N(v)) if set.contains(&(*v as i64))),
+            )
             .collect(),
     }
 }

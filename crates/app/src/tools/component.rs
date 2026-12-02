@@ -46,7 +46,6 @@ pub fn type_labels(ed: &Editor) -> Vec<String> {
     crate::complib::type_labels(&ed.model)
 }
 
-
 /// Wall nearest to `q` on the active level: (id, distance along its axis, distance to it).
 fn nearest_wall(ed: &Editor, q: V2) -> Option<(i64, f64, f64)> {
     ed.walls
@@ -66,7 +65,10 @@ fn slab_at(ed: &Editor, q: V2) -> Option<i64> {
         .iter()
         .find(|s| {
             s.rings.first().is_some_and(|o| inside(q, o))
-                && !s.rings[1..].iter().chain(s.cuts.iter()).any(|h| inside(q, h))
+                && !s.rings[1..]
+                    .iter()
+                    .chain(s.cuts.iter())
+                    .any(|h| inside(q, h))
         })
         .map(|s| s.id)
 }
@@ -93,7 +95,10 @@ fn ceiling_at(ed: &Editor, level: i64, q: V2) -> Option<i64> {
             _ => rings.push((id, vec![v2(x, y)])),
         }
     }
-    rings.into_iter().find(|(_, r)| inside(q, r)).map(|(id, _)| id)
+    rings
+        .into_iter()
+        .find(|(_, r)| inside(q, r))
+        .map(|(id, _)| id)
 }
 
 /// How close (m) a face-hosted family must be to a wall to sit on it.
@@ -126,7 +131,11 @@ pub fn spec_for_def(
     s.rotation = rotation;
     // on the wall face the point is on, its back to the wall (family +y points off the face)
     let on_wall = |s: &mut CompSpec, id: i64| -> Result<(), &'static str> {
-        let w = ed.walls.iter().find(|w| w.id == id).ok_or("tool.err.no_host")?;
+        let w = ed
+            .walls
+            .iter()
+            .find(|w| w.id == id)
+            .ok_or("tool.err.no_host")?;
         let (f, _) = crate::snap::closest_on_segment(q, w.a, w.b);
         let d = w.b - w.a;
         let right = d.x * (q.y - w.a.y) - d.y * (q.x - w.a.x) < 0.0;
@@ -149,9 +158,7 @@ pub fn spec_for_def(
             on_wall(&mut s, id)?;
         }
         (Hosting::Floor | Hosting::Face, HostHint::Slab(id)) => s.host = CompHost::Floor(id),
-        (Hosting::Ceiling | Hosting::Face, HostHint::Ceiling(id)) => {
-            s.host = CompHost::Ceiling(id)
-        }
+        (Hosting::Ceiling | Hosting::Face, HostHint::Ceiling(id)) => s.host = CompHost::Ceiling(id),
         (Hosting::Floor, _) => {
             if let Some(id) = slab_at(ed, q) {
                 s.host = CompHost::Floor(id);
@@ -180,9 +187,16 @@ pub fn spec_for_def(
 /// Instance placement at a plan point, given the family and host; in 3D the face under the
 /// pointer (`Active::face`) names the host and the height.
 pub fn spec_at(ed: &Editor, a: &Active, q: V2, fam: &str) -> Result<CompSpec, String> {
-    let mut s = spec_for(ed, a.level, a.rotation(), q, fam, face_hint(a.face)).map_err(|k| a.t(k))?;
+    let mut s =
+        spec_for(ed, a.level, a.rotation(), q, fam, face_hint(a.face)).map_err(|k| a.t(k))?;
     let ty = a.type_name().split_once(" : ").map(|t| t.1);
-    lift(ed, &mut s, a.face, a.elevation, ty.and_then(|ty| body_box(ed, fam, ty)));
+    lift(
+        ed,
+        &mut s,
+        a.face,
+        a.elevation,
+        ty.and_then(|ty| body_box(ed, fam, ty)),
+    );
     Ok(s)
 }
 
@@ -218,17 +232,29 @@ fn lift(ed: &Editor, s: &mut CompSpec, f: Option<HostHit>, level_z: f64, bx: Opt
     let mm = |v: f64| (v * 1000.0).round() / 1000.0;
     match (s.host, f.target) {
         (CompHost::Wall(id), Target::Elem(GKind::Wall, w)) if w == id => {
-            let Some(w) = ed.walls.iter().find(|w| w.id == id) else { return };
+            let Some(w) = ed.walls.iter().find(|w| w.id == id) else {
+                return;
+            };
             let d = w.b - w.a;
             if f.n.z.abs() < 0.5 && (d.x * f.n.y - d.y * f.n.x < 0.0) != (s.at.1 < 0.0) {
                 s.at.1 = -s.at.1;
-                s.rotation = if s.at.1 < 0.0 { std::f64::consts::PI } else { 0.0 };
+                s.rotation = if s.at.1 < 0.0 {
+                    std::f64::consts::PI
+                } else {
+                    0.0
+                };
             }
             let h = f.p.z - (ed.elevation + w.base_offset);
-            s.at.2 = if h < ON_BASE { 0.0 } else { mm(h.min(w.height)) };
+            s.at.2 = if h < ON_BASE {
+                0.0
+            } else {
+                mm(h.min(w.height))
+            };
         }
         (CompHost::None, _) if f.n.z > 0.7 => s.at.2 = mm(f.p.z - level_z),
-        (CompHost::None | CompHost::Floor(_), Target::Elem(GKind::Wall, _)) if f.n.z.abs() < 0.5 => {
+        (CompHost::None | CompHost::Floor(_), Target::Elem(GKind::Wall, _))
+            if f.n.z.abs() < 0.5 =>
+        {
             let n = v2(f.n.x, f.n.y) * (1.0 / v2(f.n.x, f.n.y).len().max(1e-12));
             let back = bx.map_or(0.0, |b| b[1].y);
             let o = v2(f.p.x, f.p.y) + n * back;
@@ -242,14 +268,18 @@ fn lift(ed: &Editor, s: &mut CompSpec, f: Option<HostHit>, level_z: f64, bx: Opt
 
 /// Body box of a family type in its own frame (cached per type; rebuilt when the model changes).
 fn body_box(ed: &Editor, fam: &str, ty: &str) -> Option<[V3; 2]> {
-    type Cache = (u64, std::collections::HashMap<(String, String), Option<[V3; 2]>>);
+    type Cache = (
+        u64,
+        std::collections::HashMap<(String, String), Option<[V3; 2]>>,
+    );
     thread_local!(static BOXES: std::cell::RefCell<Cache> = Default::default());
     BOXES.with(|c| {
         let mut c = c.borrow_mut();
         if c.0 != ed.revision {
             *c = (ed.revision, Default::default());
         }
-        *c.1.entry((fam.to_string(), ty.to_string())).or_insert_with(|| {
+        *c.1.entry((fam.to_string(), ty.to_string()))
+            .or_insert_with(|| {
                 let f = crate::complib::family_of(&ed.model, fam)?;
                 let r = f.resolve(f.type_values(ty)?, &[]).ok()?;
                 Some(f.build(&r, ddc_geom::component::Lod::Medium).ok()?.bbox)
@@ -273,12 +303,17 @@ pub fn ghost(ed: &Editor, a: &Active) -> Option<Prim> {
             let d = w.b - w.a;
             let u = d * (1.0 / d.len().max(1e-12));
             let n = v2(-u.y, u.x);
-            (w.a + u * s.at.0 + n * s.at.1, ed.elevation + w.base_offset + s.at.2, u.y.atan2(u.x) + s.rotation)
+            (
+                w.a + u * s.at.0 + n * s.at.1,
+                ed.elevation + w.base_offset + s.at.2,
+                u.y.atan2(u.x) + s.rotation,
+            )
         }
         // a floor or ceiling clicked in 3D: the face itself; else the level
         _ => {
             let face = a.face.filter(|f| match (s.host, face_hint(Some(*f))) {
-                (CompHost::Floor(h), HostHint::Slab(id)) | (CompHost::Ceiling(h), HostHint::Ceiling(id)) => h == id,
+                (CompHost::Floor(h), HostHint::Slab(id))
+                | (CompHost::Ceiling(h), HostHint::Ceiling(id)) => h == id,
                 _ => false,
             });
             let base = face.map_or(a.elevation, |f| f.p.z);
@@ -290,7 +325,11 @@ pub fn ghost(ed: &Editor, a: &Active) -> Option<Prim> {
         .iter()
         .map(|&(x, y)| o + v2(x * cs - y * sn, x * sn + y * cs))
         .collect();
-    Some(Prim::Prism { ring, z0: z + lo.z, z1: z + hi.z })
+    Some(Prim::Prism {
+        ring,
+        z0: z + lo.z,
+        z1: z + hi.z,
+    })
 }
 
 /// The family is loaded when the project does not have it (from `def`, else the built-in
@@ -325,7 +364,9 @@ fn add_to(
 }
 
 fn add_op(fam: String, ty: String, def: Option<Arc<str>>, s: CompSpec) -> Rec {
-    Rec::new("component", move |m| add_to(m, &fam, &ty, def.as_deref(), &s))
+    Rec::new("component", move |m| {
+        add_to(m, &fam, &ty, def.as_deref(), &s)
+    })
 }
 
 pub fn rec(ed: &Editor, a: &Active, q: V2) -> Result<Rec, String> {
@@ -345,9 +386,30 @@ pub fn place(ed: &mut Editor, pick: &Pick, q: V2, hint: HostHint) -> Result<(), 
 }
 
 /// [`place`] onto the face under a 3D pointer (height on a wall, standing on a face).
-pub fn place_at(ed: &mut Editor, pick: &Pick, q: V2, hint: HostHint, face: Option<HostHit>) -> Result<(), String> {
-    let mut s = spec_for_def(ed, ed.level, 0.0, q, &pick.family, hint, pick.def.as_deref()).map_err(|k| crate::tr(k, &[]))?;
-    lift(ed, &mut s, face, ed.elevation, body_box(ed, &pick.family, &pick.ty));
+pub fn place_at(
+    ed: &mut Editor,
+    pick: &Pick,
+    q: V2,
+    hint: HostHint,
+    face: Option<HostHit>,
+) -> Result<(), String> {
+    let mut s = spec_for_def(
+        ed,
+        ed.level,
+        0.0,
+        q,
+        &pick.family,
+        hint,
+        pick.def.as_deref(),
+    )
+    .map_err(|k| crate::tr(k, &[]))?;
+    lift(
+        ed,
+        &mut s,
+        face,
+        ed.elevation,
+        body_box(ed, &pick.family, &pick.ty),
+    );
     let p = pick.clone();
     let op = crate::editor::OpFn(Arc::new(move |m: &mut ddc_model::Model| {
         add_to(m, &p.family, &p.ty, p.def.as_deref(), &s).map(|_| ())

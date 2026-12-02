@@ -248,9 +248,7 @@ pub(crate) fn prop_restore(db: &Connection, kind: &str, id: i64, key: &str) -> R
         ],
     );
     let old: Option<(i64, Value, String)> = db
-        .prepare_cached(
-            "SELECT rowid, value, unit FROM prop WHERE kind=?1 AND ref=?2 AND key=?3",
-        )?
+        .prepare_cached("SELECT rowid, value, unit FROM prop WHERE kind=?1 AND ref=?2 AND key=?3")?
         .query_row(params![kind, id, key], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?))
         })
@@ -280,13 +278,24 @@ mod tests {
     fn editing_wall_is_external_drops_computed_marker_and_undo_restores_it() {
         let mut m = Model::open(":memory:").unwrap();
         m.batch_walls("wall_seed", |db| {
-            db.execute("INSERT INTO prop VALUES ('wall',1,?1,0,'')", [WALL_IS_EXTERNAL_KEY])?;
-            db.execute("INSERT INTO prop VALUES ('wall',1,?1,0,'')", [WALL_COMPUTED_MARKER])?;
+            db.execute(
+                "INSERT INTO prop VALUES ('wall',1,?1,0,'')",
+                [WALL_IS_EXTERNAL_KEY],
+            )?;
+            db.execute(
+                "INSERT INTO prop VALUES ('wall',1,?1,0,'')",
+                [WALL_COMPUTED_MARKER],
+            )?;
             Ok(())
         })
         .unwrap();
-        m.set_prop("wall", 1, WALL_IS_EXTERNAL_KEY, Some((Value::Integer(0), "")))
-            .unwrap();
+        m.set_prop(
+            "wall",
+            1,
+            WALL_IS_EXTERNAL_KEY,
+            Some((Value::Integer(0), "")),
+        )
+        .unwrap();
         let has = |m: &Model| {
             m.props("wall", 1)
                 .unwrap()

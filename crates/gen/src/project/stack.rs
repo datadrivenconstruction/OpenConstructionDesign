@@ -93,7 +93,10 @@ pub fn explain(spec: &ProjectSpec) -> Vec<Why> {
                 format!("storey:{k}"),
                 "mep.wet_stack_fill",
                 json!(true),
-                spec.rules.source("mep.wet_stack_fill").map_or("builtin", |l| l.name()).to_string(),
+                spec.rules
+                    .source("mep.wet_stack_fill")
+                    .map_or("builtin", |l| l.name())
+                    .to_string(),
                 "wet_stack",
                 vec![("k", k.to_string()), ("a", a.to_string())],
             )
@@ -127,7 +130,8 @@ pub(super) fn check(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
             .map(|(g, r)| (r.number.clone(), mean(&g.polygon)))
             .collect()
     };
-    let (mut off, mut wet_all, mut first_off): (Vec<String>, usize, Option<usize>) = (vec![], 0, None);
+    let (mut off, mut wet_all, mut first_off): (Vec<String>, usize, Option<usize>) =
+        (vec![], 0, None);
     let (mut moved, mut shafts, mut first_moved) = (0usize, 0usize, None);
     let (mut loose, mut cols, mut first_loose) = (0usize, 0usize, None);
     for k in 1..p.storeys.len() {
@@ -158,11 +162,14 @@ pub(super) fn check(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
         }
     }
     if let Some(k) = first_off {
-        let shown: Vec<&str> = off.iter().take(super::nav::SHOWN).map(String::as_str).collect();
+        let shown: Vec<&str> = off
+            .iter()
+            .take(super::nav::SHOWN)
+            .map(String::as_str)
+            .collect();
         // the fix exists only while the stack is not carried down
         let fix = if spec.rules.get("mep.wet_stack_fill") == 0.0 {
-            RuleFix::keyed("mep.wet_stack_fill", json!(true), "fix_wet_stack", vec![])
-            .ok()
+            RuleFix::keyed("mep.wet_stack_fill", json!(true), "fix_wet_stack", vec![]).ok()
         } else {
             None
         };

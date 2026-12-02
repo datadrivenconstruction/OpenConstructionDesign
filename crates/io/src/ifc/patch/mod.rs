@@ -215,8 +215,9 @@ impl Out {
     /// the file and stays recorded as written (it is linked, so the next save edits it and never
     /// appends it again); only the link is listed as not written and kept pending under `~link`.
     pub fn deny_link(&mut self, table: &str, row: i64, guid: &str, rel: &str, why: &str) {
-        self.warnings
-            .push(format!("{guid}: {rel} not written, {why} does not fit the file"));
+        self.warnings.push(format!(
+            "{guid}: {rel} not written, {why} does not fit the file"
+        ));
         self.deny(table, row, "~link", REASON_LINK);
         let key = (guid.to_string(), rel.to_string());
         if !self.pending_links.contains(&key) {
@@ -365,9 +366,11 @@ fn type_name(model: &Model, table: &str, v: &J) -> Result<Option<String>, PatchE
     };
     model
         .sql()
-        .query_row(&format!("SELECT name FROM {table} WHERE id=?1"), [id], |r| {
-            r.get(0)
-        })
+        .query_row(
+            &format!("SELECT name FROM {table} WHERE id=?1"),
+            [id],
+            |r| r.get(0),
+        )
         .optional()
         .map_err(failed)
 }
@@ -800,7 +803,9 @@ pub fn patch_file(
     ctl: Option<&Arc<Progress>>,
 ) -> Result<PatchOutput, PatchError> {
     if is_same_file(src, out) {
-        return Err(failed("the output file is the source file; choose another name"));
+        return Err(failed(
+            "the output file is the source file; choose another name",
+        ));
     }
     check_source(model, source, src, ctl)?;
     check_shared(model, source)?;

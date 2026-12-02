@@ -42,10 +42,21 @@ fn stepper(ui: &mut Ui, th: &Theme, id: Id, area: Rect, enabled: bool, shown: bo
     let mut out = 0;
     let half_h = (area.height() / 2.0).floor();
     for (up, sign) in [(true, 1_i8), (false, -1_i8)] {
-        let top = if up { area.center().y - half_h } else { area.center().y };
-        let hr = Rect::from_min_size(egui::pos2(area.left(), top), Vec2::new(area.width(), half_h));
+        let top = if up {
+            area.center().y - half_h
+        } else {
+            area.center().y
+        };
+        let hr = Rect::from_min_size(
+            egui::pos2(area.left(), top),
+            Vec2::new(area.width(), half_h),
+        );
         // mouse only: Tab goes field to field, the keyboard steps with Up/Down
-        let sense = if enabled { Sense::CLICK } else { Sense::hover() };
+        let sense = if enabled {
+            Sense::CLICK
+        } else {
+            Sense::hover()
+        };
         let r = ui.interact(hr, id.with(("step", up)), sense);
         let name = if up { "+" } else { "-" };
         r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, name));
@@ -53,7 +64,8 @@ fn stepper(ui: &mut Ui, th: &Theme, id: Id, area: Rect, enabled: bool, shown: bo
             continue;
         }
         let col = if enabled && r.hovered() {
-            ui.painter().rect_filled(hr, th.radius("xs"), th.hover_fill());
+            ui.painter()
+                .rect_filled(hr, th.radius("xs"), th.hover_fill());
             s.text_primary
         } else {
             s.text_secondary
@@ -97,11 +109,11 @@ struct FocusStart {
 fn select_all(ctx: &egui::Context, id: Id, len: usize) {
     use egui::text::{CCursor, CCursorRange};
     if let Some(mut st) = egui::TextEdit::load_state(ctx, id) {
-        st.cursor.set_char_range(Some(CCursorRange::two(CCursor::new(0), CCursor::new(len))));
+        st.cursor
+            .set_char_range(Some(CCursorRange::two(CCursor::new(0), CCursor::new(len))));
         st.store(ctx, id);
     }
 }
-
 
 pub struct TextField<'a> {
     buf: &'a mut String,
@@ -238,7 +250,10 @@ impl<'a> TextField<'a> {
         let mut inner = rect.shrink2(Vec2::new(d.pad_x, 0.0));
         let step_area = self.stepper.then(|| {
             Rect::from_min_max(
-                egui::pos2(rect.right() - space::XXS - STEPPER_W, rect.top() + space::XXS),
+                egui::pos2(
+                    rect.right() - space::XXS - STEPPER_W,
+                    rect.top() + space::XXS,
+                ),
                 egui::pos2(rect.right() - space::XXS, rect.bottom() - space::XXS),
             )
         });
@@ -250,8 +265,13 @@ impl<'a> TextField<'a> {
         let mut unit_paint = None;
         if !self.unit.is_empty() {
             let col = s.text_secondary;
-            let g = ui.painter().layout_no_wrap(self.unit.to_owned(), font.clone(), col);
-            let gw = g.size().x.min((inner.width() - control::FIELD_MIN_W / 2.0).max(0.0));
+            let g = ui
+                .painter()
+                .layout_no_wrap(self.unit.to_owned(), font.clone(), col);
+            let gw = g
+                .size()
+                .x
+                .min((inner.width() - control::FIELD_MIN_W / 2.0).max(0.0));
             let pos = egui::pos2(inner.right() - gw, rect.center().y - g.size().y / 2.0);
             inner.max.x -= gw + space::XS;
             unit_paint = Some((pos, g, col));
@@ -266,16 +286,15 @@ impl<'a> TextField<'a> {
             egui::pos2(rect.right() - space::XS - clear_side / 2.0, rect.center().y),
             Vec2::splat(clear_side),
         );
-        let clear_w = if show_clear { clear_side + space::XS } else { 0.0 };
-        let left = self
-            .search
-            .map_or(inner.left(), |k| rect.left() + k.text_x);
+        let clear_w = if show_clear {
+            clear_side + space::XS
+        } else {
+            0.0
+        };
+        let left = self.search.map_or(inner.left(), |k| rect.left() + k.text_x);
         let text_rect = Rect::from_min_max(
             egui::pos2(left, inner.top()),
-            egui::pos2(
-                (inner.right() - clear_w).max(left + 1.0),
-                inner.bottom(),
-            ),
+            egui::pos2((inner.right() - clear_w).max(left + 1.0), inner.bottom()),
         );
         if let Some(k) = self.search {
             let px = crate::theme::icon_size::SM;
@@ -364,7 +383,9 @@ impl<'a> TextField<'a> {
         if !self.label.is_empty() || !self.error_text.is_empty() {
             let err = if self.error { self.error_text } else { "" };
             let name = field_name(self.label, self.unit, err);
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, enabled, name.as_str()));
+            resp.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, enabled, name.as_str())
+            });
         }
         let origin = id.with("origin");
         let pass = ui.ctx().cumulative_pass_nr();
@@ -481,7 +502,11 @@ impl<'a> TextField<'a> {
 /// The one arrow of a closed list: a thin chevron in secondary ink, as the type picker draws.
 pub fn down_chevron(p: &egui::Painter, c: egui::Pos2, ink: egui::Color32) {
     p.add(Shape::line(
-        vec![c + Vec2::new(-3.5, -1.5), c + Vec2::new(0.0, 2.0), c + Vec2::new(3.5, -1.5)],
+        vec![
+            c + Vec2::new(-3.5, -1.5),
+            c + Vec2::new(0.0, 2.0),
+            c + Vec2::new(3.5, -1.5),
+        ],
         Stroke::new(CHEVRON_STROKE, ink),
     ));
 }
@@ -510,12 +535,21 @@ impl NumberFormat {
             std::sync::OnceLock::new();
         let t = TABLE.get_or_init(|| {
             let v: serde_json::Value =
-                serde_json::from_str(include_str!("../../data/number_formats.json")).expect("number_formats.json");
+                serde_json::from_str(include_str!("../../data/number_formats.json"))
+                    .expect("number_formats.json");
             let ch = |x: &serde_json::Value| x.as_str().and_then(|s| s.chars().next());
             v.as_object()
                 .into_iter()
                 .flatten()
-                .filter_map(|(k, x)| Some((k.clone(), NumberFormat { decimal: ch(&x["decimal"])?, group: ch(&x["group"]) })))
+                .filter_map(|(k, x)| {
+                    Some((
+                        k.clone(),
+                        NumberFormat {
+                            decimal: ch(&x["decimal"])?,
+                            group: ch(&x["group"]),
+                        },
+                    ))
+                })
                 .collect()
         });
         t.get(lang.code()).copied().unwrap_or(Self::EN)
@@ -782,7 +816,8 @@ impl<'a> NumberField<'a> {
             }
         }
         if out.step != 0 {
-            let mult = ui.input(|i| crate::numparse::scrub_factor(i.modifiers.shift, i.modifiers.alt));
+            let mult =
+                ui.input(|i| crate::numparse::scrub_factor(i.modifiers.shift, i.modifiers.alt));
             let k = f64::from(out.step) * mult;
             let next = (*value + k * step).clamp(min, max);
             if next != *value {
@@ -825,7 +860,10 @@ pub fn text_area<'t>(buf: &'t mut dyn egui::TextBuffer, th: &Theme) -> TextEdit<
     let pad_y = ((d.control - 16.0) / 2.0).max(2.0);
     TextEdit::multiline(buf)
         .font(th.font(Role::Body))
-        .margin(Margin::symmetric(d.pad_x.round() as i8, pad_y.round() as i8))
+        .margin(Margin::symmetric(
+            d.pad_x.round() as i8,
+            pad_y.round() as i8,
+        ))
 }
 
 /// Minimum widget height of `ui` equals the density control height (egui reads `interact_size.y`).
@@ -853,12 +891,13 @@ fn dropdown_rows_marked(
     let mut picked = None;
     for (i, item) in items.iter().enumerate() {
         let clicked = match mark {
-            Some(paint) => ui
-                .horizontal(|ui| {
+            Some(paint) => {
+                ui.horizontal(|ui| {
                     paint(ui, i);
                     ui.selectable_label(i == selected, *item).clicked()
                 })
-                .inner,
+                .inner
+            }
             None => ui.selectable_label(i == selected, *item).clicked(),
         };
         if clicked {
@@ -881,7 +920,12 @@ fn widest_label(ui: &Ui, th: &Theme, items: &[&str], cur: &str) -> f32 {
         .iter()
         .copied()
         .chain(std::iter::once(cur))
-        .map(|t| ui.painter().layout_no_wrap(t.to_owned(), th.font(Role::Body), th.sem().text_primary).size().x)
+        .map(|t| {
+            ui.painter()
+                .layout_no_wrap(t.to_owned(), th.font(Role::Body), th.sem().text_primary)
+                .size()
+                .x
+        })
         .fold(0.0, f32::max)
 }
 
@@ -972,7 +1016,9 @@ pub fn dropdown_shown(
             // egui grows a short combo frame at the bottom only: an even vertical padding keeps
             // the closed text on the control's middle line
             let font = egui::TextStyle::Button.resolve(ui.style());
-            let inner = ui.fonts(|f| f.row_height(&font)).max(ui.spacing().icon_width);
+            let inner = ui
+                .fonts(|f| f.row_height(&font))
+                .max(ui.spacing().icon_width);
             let pad_y = ((ui.spacing().interact_size.y - inner) / 2.0).max(0.0);
             ui.spacing_mut().button_padding.y = pad_y;
             let ink = th.sem().text_secondary;
@@ -1061,13 +1107,20 @@ pub fn slider_track(
     let (min, max) = range;
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, th.d().control), Sense::hover());
     let enabled = ui.is_enabled();
-    let sense = if enabled { Sense::click_and_drag() } else { Sense::hover() };
+    let sense = if enabled {
+        Sense::click_and_drag()
+    } else {
+        Sense::hover()
+    };
     let resp = ui.interact(rect, id, sense);
     let half = slider_geom::THUMB / 2.0;
     let (left, right) = (rect.left() + half, rect.right() - half);
     let mut moved = false;
     if enabled {
-        if let Some(p) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.clicked()) {
+        if let Some(p) = resp
+            .interact_pointer_pos()
+            .filter(|_| resp.dragged() || resp.clicked())
+        {
             let v = slider_value_at(p.x, left, right, min, max, step);
             if v != *value {
                 *value = v;
@@ -1078,7 +1131,9 @@ pub fn slider_track(
         if resp.has_focus() {
             let key = ui.input(|i| {
                 i.events.iter().find_map(|e| match e {
-                    egui::Event::Key { key, pressed: true, .. } => Some(*key),
+                    egui::Event::Key {
+                        key, pressed: true, ..
+                    } => Some(*key),
                     _ => None,
                 })
             });
@@ -1090,7 +1145,11 @@ pub fn slider_track(
             }
         }
     }
-    let t = if max > min { ((*value - min) / (max - min)).clamp(0.0, 1.0) as f32 } else { 0.0 };
+    let t = if max > min {
+        ((*value - min) / (max - min)).clamp(0.0, 1.0) as f32
+    } else {
+        0.0
+    };
     let cx = left + t * (right - left);
     let cy = rect.center().y;
     let track = Rect::from_min_max(
@@ -1114,18 +1173,29 @@ pub fn slider_track(
     let grow = if th.reduced_motion {
         f32::from(u8::from(hot))
     } else {
-        ui.ctx().animate_bool_with_time(id.with("hot"), hot, crate::theme::MOTION_FAST_S)
+        ui.ctx()
+            .animate_bool_with_time(id.with("hot"), hot, crate::theme::MOTION_FAST_S)
     };
     let d = slider_geom::THUMB + (slider_geom::THUMB_HOT - slider_geom::THUMB) * grow;
     let thumb = Rect::from_center_size(egui::pos2(cx, cy), Vec2::splat(d));
     p.circle_filled(thumb.center(), d / 2.0, s.bg_elevated);
-    p.circle_stroke(thumb.center(), d / 2.0, Stroke::new(stroke::CONTROL, thumb_line));
+    p.circle_stroke(
+        thumb.center(),
+        d / 2.0,
+        Stroke::new(stroke::CONTROL, thumb_line),
+    );
     if resp.has_focus() && super::keyboard_focus(ui.ctx()) {
         super::own_focus(ui.ctx(), id);
-        th.paint_focus_ring(p, Rect::from_center_size(thumb.center(), Vec2::splat(slider_geom::THUMB)), 8.0);
+        th.paint_focus_ring(
+            p,
+            Rect::from_center_size(thumb.center(), Vec2::splat(slider_geom::THUMB)),
+            8.0,
+        );
     }
     let name = format!("{value}");
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Slider, enabled, name.as_str()));
+    resp.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::WidgetType::Slider, enabled, name.as_str())
+    });
     (resp, moved)
 }
 
@@ -1206,8 +1276,14 @@ mod dropdown_tests {
         let mut buf = String::new();
         let _ = run_field(&th, &ctx, Default::default(), true, &mut buf);
         let (frame, widget) = run_field(&th, &ctx, Default::default(), true, &mut buf);
-        assert!((widget.left() - frame.left()).abs() < 0.5, "{frame:?} {widget:?}");
-        assert!((widget.right() - frame.right()).abs() < 0.5, "{frame:?} {widget:?}");
+        assert!(
+            (widget.left() - frame.left()).abs() < 0.5,
+            "{frame:?} {widget:?}"
+        );
+        assert!(
+            (widget.right() - frame.right()).abs() < 0.5,
+            "{frame:?} {widget:?}"
+        );
     }
 
     /// Tab into a field selects its whole text; a click keeps the caret.
@@ -1233,7 +1309,11 @@ mod dropdown_tests {
         };
         let _ = run_field(&th, &ctx, tab, false, &mut buf);
         let r = sel(&ctx).expect("a cursor");
-        assert_eq!((r.primary.index, r.secondary.index), (5, 0), "whole text selected");
+        assert_eq!(
+            (r.primary.index, r.secondary.index),
+            (5, 0),
+            "whole text selected"
+        );
         // a focus asked for by code keeps the caret at the end
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
@@ -1241,7 +1321,10 @@ mod dropdown_tests {
         let _ = ctx.run(Default::default(), |c| {
             egui::CentralPanel::default().show(c, |ui| {
                 ui.memory_mut(|m| m.request_focus(Id::new("f")));
-                TextField::new(&mut buf).id(Id::new("f")).width(200.0).show(ui, &th);
+                TextField::new(&mut buf)
+                    .id(Id::new("f"))
+                    .width(200.0)
+                    .show(ui, &th);
             });
         });
         let r = sel(&ctx).expect("a cursor");
@@ -1321,10 +1404,15 @@ mod dropdown_tests {
             let _ = ctx.run(Default::default(), |c| {
                 egui::CentralPanel::default().show(c, |ui| {
                     let mut sel = 0;
-                    h = dropdown(ui, &th, "dd", &mut sel, &["a", "b"], None).rect.height();
+                    h = dropdown(ui, &th, "dd", &mut sel, &["a", "b"], None)
+                        .rect
+                        .height();
                 });
             });
-            assert!((h - th.control_h(ControlSize::Medium)).abs() < 0.5, "{dens:?}: {h}");
+            assert!(
+                (h - th.control_h(ControlSize::Medium)).abs() < 0.5,
+                "{dens:?}: {h}"
+            );
         }
     }
 
@@ -1367,7 +1455,10 @@ mod dropdown_tests {
             let ch = th.control_h(ControlSize::Medium);
             let sp = ctx.style().spacing.item_spacing.y;
             // three rows plus two gaps fill the used height
-            assert!((hs[0] * 3.0 - (3.0 * ch + 2.0 * sp)).abs() < 1.0, "{dens:?}: {hs:?}");
+            assert!(
+                (hs[0] * 3.0 - (3.0 * ch + 2.0 * sp)).abs() < 1.0,
+                "{dens:?}: {hs:?}"
+            );
         }
     }
 }

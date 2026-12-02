@@ -67,18 +67,30 @@ impl Score {
 
     /// Goals of the hard tier that are missed.
     pub fn hard_misses(&self) -> Vec<&Cost> {
-        self.costs.iter().filter(|c| c.tier == Tier::Hard && c.miss > EPS).collect()
+        self.costs
+            .iter()
+            .filter(|c| c.tier == Tier::Hard && c.miss > EPS)
+            .collect()
     }
 
     /// The goals that cost something, dearest first within the strongest tier first.
     pub fn limiting(&self) -> Vec<&Cost> {
         let mut v: Vec<&Cost> = self.costs.iter().filter(|c| c.cost > EPS).collect();
-        v.sort_by(|a, b| a.tier.cmp(&b.tier).then(b.cost.total_cmp(&a.cost)).then(a.rule.cmp(&b.rule)));
+        v.sort_by(|a, b| {
+            a.tier
+                .cmp(&b.tier)
+                .then(b.cost.total_cmp(&a.cost))
+                .then(a.rule.cmp(&b.rule))
+        });
         v
     }
 
     pub fn cost_of(&self, rule: &str) -> f64 {
-        self.costs.iter().filter(|c| c.rule == rule).map(|c| c.cost).sum()
+        self.costs
+            .iter()
+            .filter(|c| c.rule == rule)
+            .map(|c| c.cost)
+            .sum()
     }
 
     /// Better is `Less`: the first tier that differs decides.
@@ -136,7 +148,11 @@ fn area(poly: &[P]) -> f64 {
 fn dist_seg(p: P, a: P, b: P) -> f64 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let l2 = dx * dx + dy * dy;
-    let t = if l2 == 0.0 { 0.0 } else { (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0) };
+    let t = if l2 == 0.0 {
+        0.0
+    } else {
+        (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0)
+    };
     (p.0 - a.0 - t * dx).hypot(p.1 - a.1 - t * dy)
 }
 
@@ -145,7 +161,9 @@ fn edges(poly: &[P]) -> impl Iterator<Item = (P, P)> + '_ {
 }
 
 fn dist_poly(p: P, poly: &[P]) -> f64 {
-    edges(poly).map(|(a, b)| dist_seg(p, a, b)).fold(f64::MAX, f64::min)
+    edges(poly)
+        .map(|(a, b)| dist_seg(p, a, b))
+        .fold(f64::MAX, f64::min)
 }
 
 /// Gap between two outlines: 0 when they touch.
@@ -157,7 +175,10 @@ fn gap(a: &[P], b: &[P]) -> f64 {
 
 fn centroid(poly: &[P]) -> P {
     let n = poly.len().max(1) as f64;
-    (poly.iter().map(|p| p.0).sum::<f64>() / n, poly.iter().map(|p| p.1).sum::<f64>() / n)
+    (
+        poly.iter().map(|p| p.0).sum::<f64>() / n,
+        poly.iter().map(|p| p.1).sum::<f64>() / n,
+    )
 }
 
 /// Short and long side of the tightest box along one of the outline's edges.
@@ -177,7 +198,10 @@ fn sides(poly: &[P]) -> (f64, f64) {
             }
             hi - lo
         };
-        let (e1, e2) = (span(&|p| p.0 * ux + p.1 * uy), span(&|p| p.1 * ux - p.0 * uy));
+        let (e1, e2) = (
+            span(&|p| p.0 * ux + p.1 * uy),
+            span(&|p| p.1 * ux - p.0 * uy),
+        );
         if e1 * e2 < best.2 {
             best = (e1.min(e2), e1.max(e2), e1 * e2);
         }
@@ -194,7 +218,11 @@ fn opening_centre(w: &GWall, along: f64, width: f64) -> P {
 
 /// Rooms of a storey: kind, the room record and its outline.
 fn rooms(st: &PStorey) -> impl Iterator<Item = (RoomKind, &super::PRoom, &[P])> + '_ {
-    st.layout.rooms.iter().zip(&st.rooms).map(|(g, r)| (r.kind, r, g.polygon.as_slice()))
+    st.layout
+        .rooms
+        .iter()
+        .zip(&st.rooms)
+        .map(|(g, r)| (r.kind, r, g.polygon.as_slice()))
 }
 
 fn share(failed: usize, of: usize) -> f64 {
@@ -250,7 +278,10 @@ fn daylight(c: &Ctx<'_>, t: f64) -> (f64, f64, usize, usize) {
                 .iter()
                 .filter(|o| !o.door)
                 .filter_map(|o| st.layout.walls.get(o.wall).map(|w| (w, o)))
-                .filter(|(w, o)| w.role == WallRole::Exterior && dist_poly(opening_centre(w, o.along, o.width), poly) < 0.3)
+                .filter(|(w, o)| {
+                    w.role == WallRole::Exterior
+                        && dist_poly(opening_centre(w, o.along, o.width), poly) < 0.3
+                })
                 .map(|(_, o)| o.width * o.height)
                 .sum();
             if glass + 1e-6 < t * area(poly) {
@@ -264,7 +295,10 @@ fn daylight(c: &Ctx<'_>, t: f64) -> (f64, f64, usize, usize) {
 fn stair_reach(c: &Ctx<'_>, t: f64) -> (f64, f64, usize, usize) {
     let (mut failed, mut of) = (0, 0);
     for st in &c.p.storeys {
-        let stairs: Vec<P> = rooms(st).filter(|x| x.0 == RoomKind::Stair).map(|x| centroid(x.2)).collect();
+        let stairs: Vec<P> = rooms(st)
+            .filter(|x| x.0 == RoomKind::Stair)
+            .map(|x| centroid(x.2))
+            .collect();
         if stairs.is_empty() {
             continue;
         }
@@ -320,7 +354,10 @@ fn adjacency(c: &Ctx<'_>, t: f64) -> (f64, f64, usize, usize) {
 /// Whether a room edge lies on an exterior wall.
 fn on_facade(st: &PStorey, a: P, b: P) -> bool {
     let m = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
-    st.layout.walls.iter().any(|w| w.role == WallRole::Exterior && dist_seg(m, w.a, w.b) < 0.4)
+    st.layout
+        .walls
+        .iter()
+        .any(|w| w.role == WallRole::Exterior && dist_seg(m, w.a, w.b) < 0.4)
 }
 
 fn light_depth(c: &Ctx<'_>, t: f64) -> (f64, f64, usize, usize) {
@@ -337,7 +374,12 @@ fn light_depth(c: &Ctx<'_>, t: f64) -> (f64, f64, usize, usize) {
             of += 1;
             let deep = poly
                 .iter()
-                .map(|p| facade.iter().map(|(a, b)| dist_seg(*p, *a, *b)).fold(f64::MAX, f64::min))
+                .map(|p| {
+                    facade
+                        .iter()
+                        .map(|(a, b)| dist_seg(*p, *a, *b))
+                        .fold(f64::MAX, f64::min)
+                })
                 .fold(0.0, f64::max);
             if deep > t + 1e-6 {
                 failed += 1;
@@ -381,15 +423,25 @@ fn efficiency(c: &Ctx<'_>, t: f64) -> (f64, f64, usize, usize) {
         let holes: f64 = st.layout.slab_holes.iter().map(|h| area(h)).sum();
         gross += (area(&st.layout.slab) - holes).max(0.0);
         // usable area: corridors, stairs and lifts are gross, not net
-        net += rooms(st).filter(|x| !moves(x.0)).map(|x| area(x.2)).sum::<f64>();
+        net += rooms(st)
+            .filter(|x| !moves(x.0))
+            .map(|x| area(x.2))
+            .sum::<f64>();
     }
-    let e = if gross > 0.0 { (net / gross).min(1.0) } else { 1.0 };
+    let e = if gross > 0.0 {
+        (net / gross).min(1.0)
+    } else {
+        1.0
+    };
     (e, ((t - e) / t).clamp(0.0, 1.0), 0, 0)
 }
 
 fn wet_stack(c: &Ctx<'_>, t: f64) -> (f64, f64, usize, usize) {
     let wet = |st: &PStorey| -> Vec<P> {
-        rooms(st).filter(|x| matches!(x.0, RoomKind::Bath | RoomKind::Wc)).map(|x| centroid(x.2)).collect()
+        rooms(st)
+            .filter(|x| matches!(x.0, RoomKind::Bath | RoomKind::Wc))
+            .map(|x| centroid(x.2))
+            .collect()
     };
     let (mut failed, mut of) = (0, 0);
     for k in 1..c.p.storeys.len() {
@@ -452,7 +504,11 @@ fn leftover(c: &Ctx<'_>, t: f64) -> (f64, f64, usize, usize) {
 
 fn compact(c: &Ctx<'_>, t: f64) -> (f64, f64, usize, usize) {
     let (w, d) = c.p.footprint;
-    let r = if w.min(d) > 0.0 { w.max(d) / w.min(d) } else { 1.0 };
+    let r = if w.min(d) > 0.0 {
+        w.max(d) / w.min(d)
+    } else {
+        1.0
+    };
     (r, ((r - t) / t).clamp(0.0, 1.0), 0, 0)
 }
 

@@ -199,7 +199,11 @@ pub fn font(role: Role) -> FontId {
 /// Text in the role's case (`Section` is upper case), shaped and reordered for drawing when it
 /// holds right-to-left letters (`rtl::display`).
 pub fn cased(role: Role, text: &str) -> String {
-    let t = if role.spec().caps { text.to_uppercase() } else { text.to_owned() };
+    let t = if role.spec().caps {
+        text.to_uppercase()
+    } else {
+        text.to_owned()
+    };
     match crate::rtl::display(&t) {
         std::borrow::Cow::Borrowed(_) => t,
         std::borrow::Cow::Owned(s) => s,
@@ -214,7 +218,13 @@ mod tests {
     /// The ribbon and the status bar are read all day: nothing there is under 12 px.
     #[test]
     fn ribbon_and_status_text_is_at_least_12px() {
-        for r in [Role::RibbonLabel, Role::GroupTitle, Role::Status, Role::Tab, Role::Label] {
+        for r in [
+            Role::RibbonLabel,
+            Role::GroupTitle,
+            Role::Status,
+            Role::Tab,
+            Role::Label,
+        ] {
             assert!(r.spec().size >= 12.0, "{r:?} is {} px", r.spec().size);
         }
     }
@@ -236,7 +246,11 @@ mod tests {
             assert!((n("tracking") - sp.tracking).abs() < 1e-6, "{r:?} tracking");
             assert_eq!(j["color"].as_str(), Some(sp.color), "{r:?} color");
             assert_eq!(j["caps"].as_bool().unwrap_or(false), sp.caps, "{r:?} caps");
-            assert_eq!(j["family"].as_str() == Some("mono"), sp.mono, "{r:?} family");
+            assert_eq!(
+                j["family"].as_str() == Some("mono"),
+                sp.mono,
+                "{r:?} family"
+            );
             for mode in [Mode::Light, Mode::Dark] {
                 assert!(t.color(mode, sp.color).is_ok(), "{r:?}: {}", sp.color);
             }
@@ -258,7 +272,10 @@ mod tests {
             assert!(sp.line <= (sp.size * 1.5).ceil(), "{r:?}: line too loose");
             assert!(sp.tracking.abs() <= 0.5, "{r:?}: tracking");
             assert!(!sp.caps || sp.tracking > 0.0, "{r:?}: caps need tracking");
-            assert!(sp.size < 14.0 || sp.tracking <= 0.0, "{r:?}: large text tracks in");
+            assert!(
+                sp.size < 14.0 || sp.tracking <= 0.0,
+                "{r:?}: large text tracks in"
+            );
             assert!(sp.color.starts_with("text."), "{r:?}: text colour token");
             assert_eq!(font(r).size, sp.size);
         }
@@ -286,7 +303,10 @@ mod tests {
                     let dw = w(&d.to_string());
                     assert!((dw - zero).abs() < 0.01, "{r:?}: '{d}' {dw} vs '0' {zero}");
                 }
-                assert!((w("1111.11") - w("8888.88")).abs() < 0.01, "{r:?}: columns drift");
+                assert!(
+                    (w("1111.11") - w("8888.88")).abs() < 0.01,
+                    "{r:?}: columns drift"
+                );
             }
         });
     }
@@ -315,7 +335,10 @@ mod tests {
                     let cw = w(ch);
                     assert!(cw < 0.85 * digit, "{r:?}: {ch:?} is {cw}, a digit {digit}");
                 }
-                assert!(w("Built-in") < w("Built0in"), "{r:?}: hyphen as wide as a digit");
+                assert!(
+                    w("Built-in") < w("Built0in"),
+                    "{r:?}: hyphen as wide as a digit"
+                );
             }
         });
     }

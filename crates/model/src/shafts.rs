@@ -764,7 +764,8 @@ mod tests {
         assert_eq!(m.shaft(n).unwrap().ring.len(), 4);
         m.undo().unwrap();
         assert_eq!(m.shaft_ids().unwrap(), vec![sh]);
-        m.mirror_elements(&t, (0.0, 0.0), (0.0, 1.0), false).unwrap();
+        m.mirror_elements(&t, (0.0, 0.0), (0.0, 1.0), false)
+            .unwrap();
         let r = m.shaft(sh).unwrap().ring;
         let a2: f64 = (0..r.len())
             .map(|i| r[i].0 * r[(i + 1) % r.len()].1 - r[(i + 1) % r.len()].0 * r[i].1)
@@ -919,9 +920,10 @@ mod tests {
     }
 
     fn bbox(r: &[(f64, f64)]) -> (f64, f64, f64, f64) {
-        r.iter().fold((f64::MAX, f64::MAX, f64::MIN, f64::MIN), |a, p| {
-            (a.0.min(p.0), a.1.min(p.1), a.2.max(p.0), a.3.max(p.1))
-        })
+        r.iter()
+            .fold((f64::MAX, f64::MAX, f64::MIN, f64::MIN), |a, p| {
+                (a.0.min(p.0), a.1.min(p.1), a.2.max(p.0), a.3.max(p.1))
+            })
     }
 
     #[test]
@@ -937,9 +939,8 @@ mod tests {
                 ring: rect(2., 2., 4., 3.5),
             })
             .unwrap();
-        let cut_area = |m: &Model, id: i64| -> f64 {
-            m.shaft_cuts(id).unwrap().iter().map(|c| c.area).sum()
-        };
+        let cut_area =
+            |m: &Model, id: i64| -> f64 { m.shaft_cuts(id).unwrap().iter().map(|c| c.area).sum() };
         let slab_area = |m: &Model| -> Vec<f64> {
             sl.iter()
                 .map(|s| m.slab_quantities(*s).unwrap()[0].area)
@@ -962,17 +963,31 @@ mod tests {
         assert!(slab_area(&m).iter().all(|a| (a - 77.0).abs() < 1e-9));
 
         // half turn about its centre and a mirror across a vertical line inside the slabs
-        m.rotate_elements(&[Target::Shaft(sh)], (4.0, 3.25), std::f64::consts::PI, false)
-            .unwrap();
+        m.rotate_elements(
+            &[Target::Shaft(sh)],
+            (4.0, 3.25),
+            std::f64::consts::PI,
+            false,
+        )
+        .unwrap();
         let b = bbox(&m.shaft_ring(sh).unwrap());
-        assert!((b.0 - 3.0).abs() < 1e-9 && (b.3 - 4.0).abs() < 1e-9, "{b:?}");
+        assert!(
+            (b.0 - 3.0).abs() < 1e-9 && (b.3 - 4.0).abs() < 1e-9,
+            "{b:?}"
+        );
         m.mirror_elements(&[Target::Shaft(sh)], (6.0, 0.0), (6.0, 1.0), false)
             .unwrap();
         let ring = m.shaft_ring(sh).unwrap();
         let b = bbox(&ring);
-        assert!((b.0 - 7.0).abs() < 1e-9 && (b.2 - 9.0).abs() < 1e-9, "{b:?}");
+        assert!(
+            (b.0 - 7.0).abs() < 1e-9 && (b.2 - 9.0).abs() < 1e-9,
+            "{b:?}"
+        );
         let pts: Vec<_> = ring.iter().map(|p| v2(p.0, p.1)).collect();
-        assert!(poly::area(&pts) > 0.0, "the outline stays counter-clockwise");
+        assert!(
+            poly::area(&pts) > 0.0,
+            "the outline stays counter-clockwise"
+        );
         assert!((cut_area(&m, sh) - 9.0).abs() < 1e-9);
         m.assert_integrity();
     }
@@ -1026,7 +1041,10 @@ mod tests {
         };
         let sh = m.add_shaft(&s).unwrap();
         let got = m.shaft(sh).unwrap();
-        assert_eq!((got.level, got.top_level, got.top_offset), (s.level, s.top_level, 0.25));
+        assert_eq!(
+            (got.level, got.top_level, got.top_offset),
+            (s.level, s.top_level, 0.25)
+        );
         assert_eq!(bbox(&got.ring), (2.0, 2.0, 4.0, 3.5));
         assert!(m.shaft(sh + 100).is_err());
         assert_eq!(m.shafts_on_level(lv[1]).unwrap(), vec![sh]);
@@ -1063,9 +1081,16 @@ mod tests {
             assert!((v - area * 0.2).abs() < 1e-9, "{name}: body {v}");
             let rings = m.slab_view_rings(sl[0]).unwrap().len();
             assert_eq!(rings, if cut { 2 } else { 1 }, "{name}: plan");
-            assert_eq!(m.shaft_cuts(sh).unwrap().len(), cut as usize, "{name}: cuts");
+            assert_eq!(
+                m.shaft_cuts(sh).unwrap().len(),
+                cut as usize,
+                "{name}: cuts"
+            );
             let q = m.slab_quantities(sl[1]).unwrap();
-            assert!((q[0].area - 80.0).abs() < 1e-9, "{name}: the slab above is whole");
+            assert!(
+                (q[0].area - 80.0).abs() < 1e-9,
+                "{name}: the slab above is whole"
+            );
             m.assert_integrity();
         }
     }

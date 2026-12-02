@@ -107,7 +107,13 @@ fn shape_hud_en_no_cyrillic() {
     let q = hud_qty(1.5, 6.0, false, Units::Metric);
     assert!(!cyr(&q), "{q}");
     assert!(q.contains("m³") && q.contains("m²"), "{q}");
-    let t = hud_title(ShapeTool::Drain, -0.08, Thickness::Varying, false, Units::Metric);
+    let t = hud_title(
+        ShapeTool::Drain,
+        -0.08,
+        Thickness::Varying,
+        false,
+        Units::Metric,
+    );
     assert!(t.contains("-80") && t.contains("mm"), "{t}");
     assert!(hud_qty(1.5, 6.0, true, Units::Metric).contains("\u{43c}\u{b3}"));
 }

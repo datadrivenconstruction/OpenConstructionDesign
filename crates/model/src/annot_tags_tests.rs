@@ -94,24 +94,60 @@ fn annotations_of_deleted_match_what_the_delete_does() {
     };
     let ds = m
         .add_dims(&[
-            dim(DimRef::OpeningEdge { opening: door, edge: 0, face: 0 }, DimRef::Point((9.0, 9.0))),
-            dim(DimRef::AxisEnd { wall: other, end: 0 }, DimRef::AxisEnd { wall: other, end: 1 }),
+            dim(
+                DimRef::OpeningEdge {
+                    opening: door,
+                    edge: 0,
+                    face: 0,
+                },
+                DimRef::Point((9.0, 9.0)),
+            ),
+            dim(
+                DimRef::AxisEnd {
+                    wall: other,
+                    end: 0,
+                },
+                DimRef::AxisEnd {
+                    wall: other,
+                    end: 1,
+                },
+            ),
         ])
         .unwrap();
     let w = ("wall".to_string(), host);
     let mut want = vec![
-        AnnotLoss { id: tdoor, tag: true, owner: w.clone() },
-        AnnotLoss { id: thost, tag: true, owner: w.clone() },
-        AnnotLoss { id: ds[0], tag: false, owner: w },
+        AnnotLoss {
+            id: tdoor,
+            tag: true,
+            owner: w.clone(),
+        },
+        AnnotLoss {
+            id: thost,
+            tag: true,
+            owner: w.clone(),
+        },
+        AnnotLoss {
+            id: ds[0],
+            tag: false,
+            owner: w,
+        },
     ];
     want.sort_by_key(|a| a.id);
     assert_eq!(m.annotations_of_deleted(&[("wall", host)]).unwrap(), want);
-    assert!(m.annotations_of_deleted(&[("slab", 999)]).unwrap().is_empty());
+    assert!(m
+        .annotations_of_deleted(&[("slab", 999)])
+        .unwrap()
+        .is_empty());
 
     m.delete_wall(host).unwrap();
     let tags: Vec<i64> = m.tags(lv).unwrap().iter().map(|t| t.id).collect();
     assert_eq!(tags, vec![tother]);
-    let orphans: Vec<(i64, bool)> = m.dims(lv).unwrap().iter().map(|d| (d.id, d.orphan)).collect();
+    let orphans: Vec<(i64, bool)> = m
+        .dims(lv)
+        .unwrap()
+        .iter()
+        .map(|d| (d.id, d.orphan))
+        .collect();
     assert_eq!(orphans, vec![(ds[0], true), (ds[1], false)]);
     m.undo().unwrap();
     m.assert_integrity();
@@ -162,11 +198,17 @@ fn tag_all_places_without_overlap_one_undo_and_skips_tagged() {
 fn numbering_increments_and_room_number_is_one_undo() {
     assert_eq!(next_mark("101"), "102");
     assert_eq!(next_mark("009"), "010");
-    assert_eq!(next_mark(crate::test_ru::ru("mark_d9")), crate::test_ru::ru("mark_d10"));
+    assert_eq!(
+        next_mark(crate::test_ru::ru("mark_d9")),
+        crate::test_ru::ru("mark_d10")
+    );
     assert_eq!(next_mark("101a"), "101b");
     assert_eq!(next_mark("A"), "B");
     assert_eq!(next_mark(""), "1");
-    assert_eq!(next_mark(crate::test_ru::ru("mark_d")), crate::test_ru::ru("mark_d1"));
+    assert_eq!(
+        next_mark(crate::test_ru::ru("mark_d")),
+        crate::test_ru::ru("mark_d1")
+    );
     let (mut m, _) = room_6x4(&[("Brick", 0.2)]);
     let room = ids(&m, "SELECT id FROM room")[0];
     let win = ids(&m, "SELECT id FROM opening WHERE kind='window'")[0];
@@ -336,7 +378,10 @@ fn window_tags_of_a_basement_stand_outside_for_either_wall_direction() {
     for ccw in [true, false] {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("Basement", -3.0).unwrap();
-        let ls = [LayerSpec { material: "Concrete".into(), thickness: 0.3 }];
+        let ls = [LayerSpec {
+            material: "Concrete".into(),
+            thickness: 0.3,
+        }];
         let wt = m.add_wall_type("W", &ls).unwrap();
         let mut c = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
         if !ccw {
@@ -354,7 +399,13 @@ fn window_tags_of_a_basement_stand_outside_for_either_wall_direction() {
             })
             .collect();
         let walls = m.add_walls(&specs).unwrap();
-        let win = |along: f64| OpeningSpec { along, width: 1.0, sill: 1.0, height: 1.0, kind: "window".into() };
+        let win = |along: f64| OpeningSpec {
+            along,
+            width: 1.0,
+            sill: 1.0,
+            height: 1.0,
+            kind: "window".into(),
+        };
         for (k, w) in walls.iter().enumerate() {
             let len = if k % 2 == 0 { 8.0 } else { 6.0 };
             m.add_opening(*w, &win(len / 2.0 - 0.5)).unwrap();
@@ -366,7 +417,11 @@ fn window_tags_of_a_basement_stand_outside_for_either_wall_direction() {
         assert_eq!(tags.len(), 4);
         for t in tags {
             let inside = |p: P| p.0 > 0.0 && p.0 < 8.0 && p.1 > 0.0 && p.1 < 6.0;
-            assert!(!inside(t.head), "ccw={ccw}: window tag at {:?} is inside the basement", t.head);
+            assert!(
+                !inside(t.head),
+                "ccw={ccw}: window tag at {:?} is inside the basement",
+                t.head
+            );
         }
     }
 }

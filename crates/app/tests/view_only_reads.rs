@@ -36,8 +36,12 @@ fn open(bytes: &[u8], view_only: bool) -> Editor {
 /// (total_changes, data_version, op journal top, the file's bytes)
 fn stamp(m: &Model) -> (i64, i64, i64, Vec<u8>) {
     let db = m.sql();
-    let total: i64 = db.query_row("SELECT total_changes()", [], |r| r.get(0)).unwrap();
-    let version: i64 = db.query_row("PRAGMA data_version", [], |r| r.get(0)).unwrap();
+    let total: i64 = db
+        .query_row("SELECT total_changes()", [], |r| r.get(0))
+        .unwrap();
+    let version: i64 = db
+        .query_row("PRAGMA data_version", [], |r| r.get(0))
+        .unwrap();
     (total, version, m.op_top().unwrap(), m.to_bytes().unwrap())
 }
 
@@ -66,7 +70,11 @@ fn opening_and_looking_around_never_writes_the_database() {
         walk(&mut ed);
         walk(&mut ed);
         let after = stamp(&ed.model);
-        let what = if view_only { "view only" } else { "writable copy" };
+        let what = if view_only {
+            "view only"
+        } else {
+            "writable copy"
+        };
         assert_eq!(after.0, before.0, "{what}: total_changes moved");
         assert_eq!(after.1, before.1, "{what}: data_version moved");
         assert_eq!(after.2, before.2, "{what}: the journal grew");

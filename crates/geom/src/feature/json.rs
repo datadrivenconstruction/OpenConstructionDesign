@@ -21,7 +21,9 @@ fn shape_json(s: &Shape) -> Value {
     match s {
         Shape::Rect { cx, cy, w, h } => json!({"s":"rect","cx":cx,"cy":cy,"w":w,"h":h}),
         Shape::Circle { cx, cy, r, seg } => json!({"s":"circle","cx":cx,"cy":cy,"r":r,"seg":seg}),
-        Shape::Poly(p) => json!({"s":"poly","pts":p.iter().map(|q| [&q.0, &q.1]).collect::<Vec<_>>()}),
+        Shape::Poly(p) => {
+            json!({"s":"poly","pts":p.iter().map(|q| [&q.0, &q.1]).collect::<Vec<_>>()})
+        }
         Shape::Solved(ps) => json!({
             "s": "solved",
             "pts": ps.pts,
@@ -45,7 +47,11 @@ fn kind_json(k: &Kind) -> Value {
             offset,
             shape,
         } => json!({"t":"sketch","plane":plane.name(),"offset":offset,"shape":shape_json(shape)}),
-        Kind::Extrude { sketch, dist, start } => {
+        Kind::Extrude {
+            sketch,
+            dist,
+            start,
+        } => {
             json!({"t":"extrude","sketch":sketch,"dist":dist,"start":start})
         }
         Kind::Revolve { sketch, angle, seg } => {
@@ -91,7 +97,10 @@ impl<'a> Rd<'a> {
         self.0.get(k).ok_or_else(|| self.bad())
     }
     fn s(&self, k: &str) -> Result<String, String> {
-        self.get(k)?.as_str().map(str::to_string).ok_or_else(|| self.bad())
+        self.get(k)?
+            .as_str()
+            .map(str::to_string)
+            .ok_or_else(|| self.bad())
     }
     fn u(&self, k: &str) -> Result<u64, String> {
         self.get(k)?.as_u64().ok_or_else(|| self.bad())
@@ -103,7 +112,10 @@ impl<'a> Rd<'a> {
         self.get(k)?.as_array().ok_or_else(|| self.bad())
     }
     fn strs(&self, v: &Value, n: usize) -> Result<Vec<String>, String> {
-        let a = v.as_array().filter(|a| a.len() == n).ok_or_else(|| self.bad())?;
+        let a = v
+            .as_array()
+            .filter(|a| a.len() == n)
+            .ok_or_else(|| self.bad())?;
         a.iter()
             .map(|x| x.as_str().map(str::to_string).ok_or_else(|| self.bad()))
             .collect()
@@ -111,7 +123,11 @@ impl<'a> Rd<'a> {
     fn ids(&self, k: &str) -> Result<Vec<u32>, String> {
         self.arr(k)?
             .iter()
-            .map(|x| x.as_u64().and_then(|x| u32::try_from(x).ok()).ok_or_else(|| self.bad()))
+            .map(|x| {
+                x.as_u64()
+                    .and_then(|x| u32::try_from(x).ok())
+                    .ok_or_else(|| self.bad())
+            })
             .collect()
     }
 }
@@ -144,7 +160,10 @@ fn shape_from(v: &Value) -> Result<Shape, String> {
                 .arr("pts")?
                 .iter()
                 .map(|p| {
-                    let a = p.as_array().filter(|a| a.len() == 2).ok_or_else(|| r.bad())?;
+                    let a = p
+                        .as_array()
+                        .filter(|a| a.len() == 2)
+                        .ok_or_else(|| r.bad())?;
                     Ok([num(&a[0])?, num(&a[1])?])
                 })
                 .collect::<Result<Vec<_>, String>>()?;
@@ -152,7 +171,10 @@ fn shape_from(v: &Value) -> Result<Shape, String> {
                 .arr("segs")?
                 .iter()
                 .map(|s| {
-                    let a = s.as_array().filter(|a| a.len() == 3).ok_or_else(|| r.bad())?;
+                    let a = s
+                        .as_array()
+                        .filter(|a| a.len() == 3)
+                        .ok_or_else(|| r.bad())?;
                     Ok(Seg {
                         a: idx(&a[0])?,
                         b: idx(&a[1])?,
@@ -164,7 +186,10 @@ fn shape_from(v: &Value) -> Result<Shape, String> {
                 .arr("rules")?
                 .iter()
                 .map(|x| {
-                    let a = x.as_array().filter(|a| a.len() == 3).ok_or_else(|| r.bad())?;
+                    let a = x
+                        .as_array()
+                        .filter(|a| a.len() == 3)
+                        .ok_or_else(|| r.bad())?;
                     let nums = a[2]
                         .as_array()
                         .ok_or_else(|| r.bad())?
@@ -306,7 +331,11 @@ pub fn from_json(v: &Value) -> Result<Timeline, String> {
         .collect::<Result<_, String>>()?;
     let marker = match r.get("marker")? {
         Value::Null => None,
-        m => Some(m.as_u64().and_then(|x| u32::try_from(x).ok()).ok_or_else(|| r.bad())?),
+        m => Some(
+            m.as_u64()
+                .and_then(|x| u32::try_from(x).ok())
+                .ok_or_else(|| r.bad())?,
+        ),
     };
     let t = Timeline {
         params,

@@ -104,12 +104,7 @@ pub struct SheetSection {
 pub fn key_alts(bind: &Bindings, id: &str) -> Vec<String> {
     let mut v: Vec<String> = bind.chords_of(id).to_vec();
     if let Some(s) = bind.seqs.seq_of(id).filter(|s| !s.is_empty()) {
-        v.push(
-            s.chars()
-                .map(String::from)
-                .collect::<Vec<_>>()
-                .join(" "),
-        );
+        v.push(s.chars().map(String::from).collect::<Vec<_>>().join(" "));
     }
     v
 }
@@ -238,7 +233,11 @@ fn key_row(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, r: &Row) {
     let left_pad = space::SM + icon_size::SM + space::SM;
     let beside = w - space::SM - caps - left_pad;
     let below = beside < w / 2.0;
-    let label_w = if below { w - space::SM - left_pad } else { beside };
+    let label_w = if below {
+        w - space::SM - left_pad
+    } else {
+        beside
+    };
     let job = egui::text::LayoutJob::simple(
         r.label.clone(),
         th.font(Role::Body),
@@ -246,7 +245,11 @@ fn key_row(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, r: &Row) {
         label_w.max(24.0),
     );
     let g = ui.painter().layout_job(job);
-    let keys_h = if below { control::KEYCAP_H + space::XS } else { 0.0 };
+    let keys_h = if below {
+        control::KEYCAP_H + space::XS
+    } else {
+        0.0
+    };
     let h = th.d().row.max(g.size().y + keys_h + space::XS * 2.0);
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, h), egui::Sense::hover());
     let p = ui.painter();
@@ -262,7 +265,11 @@ fn key_row(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, r: &Row) {
     for k in r.keys.iter().rev() {
         x = widgets::paint_keycaps(p, th, egui::pos2(x, keys_y), k) - space::SM;
     }
-    let text_cy = if below { rect.top() + space::XS + g.size().y / 2.0 } else { rect.center().y };
+    let text_cy = if below {
+        rect.top() + space::XS + g.size().y / 2.0
+    } else {
+        rect.center().y
+    };
     let left = rect.left() + space::SM;
     if !r.icon.is_empty() {
         let ic = egui::Rect::from_min_size(
@@ -281,13 +288,7 @@ fn key_row(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, r: &Row) {
     ui.painter().galley(at, g, th.c("text.primary"));
 }
 
-fn section_block(
-    ui: &mut egui::Ui,
-    th: &Theme,
-    icons: &mut IconCache,
-    title: &str,
-    rows: &[Row],
-) {
+fn section_block(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, title: &str, rows: &[Row]) {
     ui.add_space(space::SM);
     ui.label(
         egui::RichText::new(title.to_uppercase())
@@ -461,16 +462,27 @@ mod tests {
             .collect();
         assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
         assert!(s.iter().all(|x| !x.rows.is_empty()));
-        let ids: Vec<&str> = s.iter().flat_map(|x| &x.rows).map(|r| r.id.as_str()).collect();
+        let ids: Vec<&str> = s
+            .iter()
+            .flat_map(|x| &x.rows)
+            .map(|r| r.id.as_str())
+            .collect();
         let uniq: HashSet<&str> = ids.iter().copied().collect();
         assert_eq!(ids.len(), uniq.len());
-        let at = |id: &str| s.iter().find(|x| x.rows.iter().any(|r| r.id == id)).map(|x| x.section);
+        let at = |id: &str| {
+            s.iter()
+                .find(|x| x.rows.iter().any(|r| r.id == id))
+                .map(|x| x.section)
+        };
         assert_eq!(at("file.save"), Some(Section::General));
         assert_eq!(at("mod.delete"), Some(Section::Plan));
         assert_eq!(at("view.style_xray"), Some(Section::View3d));
         assert_eq!(at("ai.ask"), Some(Section::Ai));
         for x in &s {
-            assert!(x.rows.windows(2).all(|w| w[0].label.to_lowercase() <= w[1].label.to_lowercase()));
+            assert!(x
+                .rows
+                .windows(2)
+                .all(|w| w[0].label.to_lowercase() <= w[1].label.to_lowercase()));
             assert!(x.rows.iter().all(|r| !r.keys.is_empty()));
         }
     }
@@ -498,7 +510,10 @@ mod tests {
         let n_key: usize = by_key.iter().map(|s| s.rows.len()).sum();
         assert!(n_key < n_all);
         assert!(sheet(&UserKeys::default(), "zzzqqq").is_empty());
-        let blank: usize = sheet(&UserKeys::default(), "   ").iter().map(|s| s.rows.len()).sum();
+        let blank: usize = sheet(&UserKeys::default(), "   ")
+            .iter()
+            .map(|s| s.rows.len())
+            .sum();
         assert_eq!(blank, n_all);
     }
 
@@ -524,7 +539,10 @@ mod tests {
         let cost = |c: &Vec<usize>| c.iter().map(|i| s[*i].rows.len() + 2).sum::<usize>();
         let cols = columns(&s, 3);
         let big = s.iter().map(|x| x.rows.len() + 2).max().unwrap();
-        let (lo, hi) = cols.iter().map(cost).fold((usize::MAX, 0), |a, c| (a.0.min(c), a.1.max(c)));
+        let (lo, hi) = cols
+            .iter()
+            .map(cost)
+            .fold((usize::MAX, 0), |a, c| (a.0.min(c), a.1.max(c)));
         assert!(hi - lo <= big, "{lo} {hi} {big}");
     }
 

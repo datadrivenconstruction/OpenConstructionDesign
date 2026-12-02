@@ -7,9 +7,9 @@ pub mod catalog;
 pub mod convo;
 pub mod egress;
 pub mod fake;
-pub mod gateway;
 pub mod family_draft;
 pub mod family_repair;
+pub mod gateway;
 pub mod host_bridge;
 mod http;
 pub mod journal;
@@ -30,8 +30,8 @@ pub mod teardown;
 pub mod toolset;
 
 pub use convo::{
-    char_quarter_tokens, context_budget, estimate_text_tokens, CallCx, CancelToken, Conversation, ConvoEvent, Limits, Mode, ToolHost, ToolOutcome, TurnEnd,
-    UsageTotals,
+    char_quarter_tokens, context_budget, estimate_text_tokens, CallCx, CancelToken, Conversation,
+    ConvoEvent, Limits, Mode, ToolHost, ToolOutcome, TurnEnd, UsageTotals,
 };
 pub use egress::{consent_key, EgressGuard};
 pub use journal::{StepRecord, TaskJournal};

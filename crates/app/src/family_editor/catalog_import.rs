@@ -78,7 +78,8 @@ pub fn project_import(
     project_length: &str,
 ) -> Result<CatalogLoad, String> {
     let plan = project_plan(m, family, csv, project_length)?;
-    m.import_type_catalog(family, &plan).map_err(|e| e.to_string())
+    m.import_type_catalog(family, &plan)
+        .map_err(|e| e.to_string())
 }
 
 /// Writes the plan as one undo step of the document; an empty plan writes nothing (false).
@@ -190,7 +191,10 @@ type \"Small\" Width=300mm, Mat=\"Ash\"\ntype \"Big\" Width=1200mm, Depth=600mm\
         assert!(near(val(&g.types, "Big", "Depth"), 0.6), "Depth was reset");
         assert!(near(val(&g.types, "Small", "Width"), 0.3));
         let small = g.types.iter().find(|t| t.name == "Small").unwrap();
-        assert!(small.values.iter().any(|v| v.1 == Value::Text("Ash".into())));
+        assert!(small
+            .values
+            .iter()
+            .any(|v| v.1 == Value::Text("Ash".into())));
     }
 
     #[test]
@@ -215,7 +219,12 @@ type \"Small\" Width=300mm, Mat=\"Ash\"\ntype \"Big\" Width=1200mm, Depth=600mm\
         assert!(near(val(&p.types, "Big", "Width"), 0.00125));
         assert!(near(val(&p.types, "Big", "Depth"), 0.0005));
         // tab file whose cells prove the point (500.5): 1,250 is 1250 here
-        let p = plan(&f, "Type\tWidth (mm)\tDepth (mm)\nBig\t1,250\t500.5\n", "mm").unwrap();
+        let p = plan(
+            &f,
+            "Type\tWidth (mm)\tDepth (mm)\nBig\t1,250\t500.5\n",
+            "mm",
+        )
+        .unwrap();
         assert!(p.skipped.is_empty(), "{:?}", p.skipped);
         assert!(near(val(&p.types, "Big", "Width"), 1.25));
         assert!(near(val(&p.types, "Big", "Depth"), 0.5005));
@@ -223,7 +232,10 @@ type \"Small\" Width=300mm, Mat=\"Ash\"\ntype \"Big\" Width=1200mm, Depth=600mm\
         let p = plan(&f, "Type,Width (mm),Depth (mm)\nBig,1000.5,\"0,5\"\n", "mm").unwrap();
         assert_eq!(p.skipped.len(), 1, "{:?}", p.skipped);
         assert!(near(val(&p.types, "Big", "Width"), 1.0005));
-        assert!(near(val(&p.types, "Big", "Depth"), 0.6), "bad cell kept the old value");
+        assert!(
+            near(val(&p.types, "Big", "Depth"), 0.6),
+            "bad cell kept the old value"
+        );
     }
 
     #[test]
@@ -286,7 +298,10 @@ type \"Small\" Width=300mm, Mat=\"Ash\"\ntype \"Big\" Width=1200mm, Depth=600mm\
         assert_eq!((n.types, n.skipped.len()), (1, 1), "{:?}", n.skipped);
         let t = m.family_types(fam).unwrap();
         assert!(near(val(&t, "Big", "Width"), 1.0005));
-        assert!(near(val(&t, "Big", "Depth"), 0.5005), "bad cell kept the old value");
+        assert!(
+            near(val(&t, "Big", "Depth"), 0.5005),
+            "bad cell kept the old value"
+        );
     }
 
     #[test]
@@ -301,7 +316,10 @@ type \"Small\" Width=300mm, Mat=\"Ash\"\ntype \"Big\" Width=1200mm, Depth=600mm\
         assert_eq!(m.journal_len().unwrap(), ops + 1);
         let t = m.family_types(fam).unwrap();
         assert_eq!(t.len(), 3);
-        assert!(near(val(&t, "Big", "Width"), 1.2), "bad cell kept the old value");
+        assert!(
+            near(val(&t, "Big", "Width"), 1.2),
+            "bad cell kept the old value"
+        );
         assert!(near(val(&t, "New", "Width"), 0.8));
         m.undo().unwrap();
         assert_eq!(m.family_types(fam).unwrap().len(), 2);
@@ -321,7 +339,11 @@ type \"Small\" Width=300mm, Mat=\"Ash\"\ntype \"Big\" Width=1200mm, Depth=600mm\
             let n = project_import(&mut m, fam, &csv, "mm").unwrap();
             assert_eq!((n.types, n.skipped.len()), (0, 0), "{csv}");
         }
-        assert_eq!(m.journal_len().unwrap(), ops, "no operation for zero changes");
+        assert_eq!(
+            m.journal_len().unwrap(),
+            ops,
+            "no operation for zero changes"
+        );
     }
 
     #[test]
@@ -337,7 +359,11 @@ type \"Small\" Width=300mm, Mat=\"Ash\"\ntype \"Big\" Width=1200mm, Depth=600mm\
             m.export_type_catalog(fam).unwrap(),
             catalog::export_csv_file(&f, &types, true),
         ] {
-            assert_eq!(project_import(&mut m, fam, &csv, "mm").unwrap().types, 0, "{csv}");
+            assert_eq!(
+                project_import(&mut m, fam, &csv, "mm").unwrap().types,
+                0,
+                "{csv}"
+            );
         }
         assert_eq!(m.journal_len().unwrap(), ops);
         let csv = "Type;Width (mm)\n\"Rod \"\"A\"\", 2\";900\n";

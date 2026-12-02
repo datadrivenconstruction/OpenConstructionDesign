@@ -73,13 +73,13 @@ fn populate(m: &mut Model, level: i64, wt: i64, k: usize, per: usize, systems: u
         }
     }
     m.batch_walls("wall_bench_mep", |db| {
-            let mut first = None;
-            for s in &specs {
-                let id = ddc_model::insert_mep_run(db, s)?;
-                first.get_or_insert(id);
-            }
-            Ok(first.unwrap_or(0))
-        })
+        let mut first = None;
+        for s in &specs {
+            let id = ddc_model::insert_mep_run(db, s)?;
+            first.get_or_insert(id);
+        }
+        Ok(first.unwrap_or(0))
+    })
     .unwrap()
 }
 
@@ -283,14 +283,26 @@ fn another_level_of_the_same_model_does_not_mesh_the_networks_again() {
     ed.set_level(upper);
     assert_eq!(ed.level, upper);
     let up = mep3d::scene(&mut ed);
-    assert!(ed.big.timing.systems_rebuilt >= 2, "the level change places every system again");
-    assert_eq!(ed.big.timing.systems_meshed, 0, "nothing changed in the model");
-    assert!(up.meshes.len() >= sc.meshes.len() / 2, "the networks are still drawn");
+    assert!(
+        ed.big.timing.systems_rebuilt >= 2,
+        "the level change places every system again"
+    );
+    assert_eq!(
+        ed.big.timing.systems_meshed, 0,
+        "nothing changed in the model"
+    );
+    assert!(
+        up.meshes.len() >= sc.meshes.len() / 2,
+        "the networks are still drawn"
+    );
     ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_mep_run(run))))
         .unwrap();
     ed.set_level(first);
     mep3d::scene(&mut ed);
-    assert!(ed.big.timing.systems_meshed >= 1, "a changed model is meshed anew");
+    assert!(
+        ed.big.timing.systems_meshed >= 1,
+        "a changed model is meshed anew"
+    );
 }
 
 #[test]

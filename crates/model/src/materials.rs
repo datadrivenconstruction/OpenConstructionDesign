@@ -93,7 +93,9 @@ fn class_values(name: &str) -> Option<(&'static str, f64, f64, f64)> {
         "iron" => (7200.0, 50.0, 450.0),
         // dry paint/coating film, typical acrylic: 1200 kg/m3, 0.2 W/mK, 1500 J/kgK
         "paint" => (1200.0, 0.2, 1500.0),
-        "plaster" if ["gypsum", "board", "drywall"].iter().any(|w| m.contains(w)) => (850.0, 0.21, 1090.0),
+        "plaster" if ["gypsum", "board", "drywall"].iter().any(|w| m.contains(w)) => {
+            (850.0, 0.21, 1090.0)
+        }
         "plaster" | "render" => (1600.0, 0.7, 840.0),
         "roofing" => (950.0, 0.2, 1800.0),
         _ => return None,
@@ -545,9 +547,19 @@ mod tests {
     #[test]
     fn glulam_clt_and_studs_get_distinct_colours_and_the_timber_density() {
         let c = |n: &str| material_defaults(n);
-        let (g, l, t) = (c("Glulam Timber"), c("Cross-Laminated Timber"), c("Timber Stud"));
+        let (g, l, t) = (
+            c("Glulam Timber"),
+            c("Cross-Laminated Timber"),
+            c("Timber Stud"),
+        );
         let cols = [g.color, l.color, t.color];
-        assert!(cols.iter().all(Option::is_some) && cols[0] != cols[1] && cols[1] != cols[2] && cols[0] != cols[2], "{cols:?}");
+        assert!(
+            cols.iter().all(Option::is_some)
+                && cols[0] != cols[1]
+                && cols[1] != cols[2]
+                && cols[0] != cols[2],
+            "{cols:?}"
+        );
         assert!(g.density.unwrap() > 400.0 && l.density.unwrap() > 400.0);
         assert_eq!(c("Timber Cladding").color, None);
     }
@@ -819,7 +831,10 @@ mod tests {
         assert_eq!(rows(&m.db), created, "no row added by opening");
         assert_eq!(m.material("Tuff").unwrap().id, 0);
         m.snapshot_to(&b).unwrap();
-        assert!(std::fs::read(&a).unwrap() == std::fs::read(&b).unwrap(), "saves differ");
+        assert!(
+            std::fs::read(&a).unwrap() == std::fs::read(&b).unwrap(),
+            "saves differ"
+        );
         while m.undo().is_ok() {}
         assert!(matches!(m.undo(), Err(Error::NothingToUndo)));
         assert_eq!(rows(&m.db), created, "undo leaves no row from the open");
@@ -847,7 +862,10 @@ mod tests {
             .unwrap();
         }
         let mut m = Model::open(ps).unwrap();
-        assert!(m.material("Tuff").unwrap().id > 0, "the upgrade adds the row");
+        assert!(
+            m.material("Tuff").unwrap().id > 0,
+            "the upgrade adds the row"
+        );
         assert!(matches!(m.undo(), Err(Error::NothingToUndo)));
         let n = rows(&m.db);
         drop(m);

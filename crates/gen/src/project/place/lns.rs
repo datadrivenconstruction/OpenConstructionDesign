@@ -25,7 +25,9 @@ pub(crate) fn improve(p: &Problem, mut plan: Plan) -> Plan {
         let mut runs = plan.runs.clone();
         let mut out = vec![];
         for _ in 0..k {
-            let full: Vec<usize> = (0..runs.len()).filter(|&r| !runs[r].items.is_empty()).collect();
+            let full: Vec<usize> = (0..runs.len())
+                .filter(|&r| !runs[r].items.is_empty())
+                .collect();
             if full.is_empty() {
                 break;
             }

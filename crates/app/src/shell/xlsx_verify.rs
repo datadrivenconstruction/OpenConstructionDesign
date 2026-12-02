@@ -70,29 +70,58 @@ pub struct Plan {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Diff {
     /// The preview changes this row; the journal shows no write to it.
-    NotWritten { table: String, id: i64 },
+    NotWritten {
+        table: String,
+        id: i64,
+    },
     /// The preview changes this row; it is gone after the Apply.
-    Lost { table: String, id: i64 },
-    NotDeleted { table: String, id: i64 },
+    Lost {
+        table: String,
+        id: i64,
+    },
+    NotDeleted {
+        table: String,
+        id: i64,
+    },
     /// Deleted although the preview keeps it.
-    ExtraDeleted { table: String, id: i64 },
-    Created { table: String, want: usize, got: usize },
-    Value { table: String, id: i64, field: String, old: String, want: String, got: String },
+    ExtraDeleted {
+        table: String,
+        id: i64,
+    },
+    Created {
+        table: String,
+        want: usize,
+        got: usize,
+    },
+    Value {
+        table: String,
+        id: i64,
+        field: String,
+        old: String,
+        want: String,
+        got: String,
+    },
 }
 
 fn ident(t: &str) -> bool {
-    !t.is_empty() && t.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    !t.is_empty()
+        && t.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
 fn id_rows(m: &Model, t: &str) -> Result<HashMap<i64, i64>, String> {
     if !ident(t) {
         return Err(format!("bad table name {t}"));
     }
-    let mut st = m.sql().prepare(&format!("SELECT id, rowid FROM {t}")).map_err(|e| e.to_string())?;
+    let mut st = m
+        .sql()
+        .prepare(&format!("SELECT id, rowid FROM {t}"))
+        .map_err(|e| e.to_string())?;
     let rows = st
         .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))
         .map_err(|e| e.to_string())?;
-    rows.collect::<Result<HashMap<_, _>, _>>().map_err(|e| e.to_string())
+    rows.collect::<Result<HashMap<_, _>, _>>()
+        .map_err(|e| e.to_string())
 }
 
 fn ids_where(m: &Model, t: &str, col: &str, id: i64) -> Result<Vec<i64>, String> {
@@ -100,17 +129,25 @@ fn ids_where(m: &Model, t: &str, col: &str, id: i64) -> Result<Vec<i64>, String>
         .sql()
         .prepare(&format!("SELECT id FROM {t} WHERE {col}=?1"))
         .map_err(|e| e.to_string())?;
-    let rows = st.query_map([id], |r| r.get::<_, i64>(0)).map_err(|e| e.to_string())?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+    let rows = st
+        .query_map([id], |r| r.get::<_, i64>(0))
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())
 }
 
 fn read(m: &Model, p: &Probe) -> Result<Option<Value>, String> {
     let sql = match p.pos {
-        Some(_) => format!("SELECT {} FROM {} WHERE {}=?1 AND pos=?2", p.field, p.table, p.key),
+        Some(_) => format!(
+            "SELECT {} FROM {} WHERE {}=?1 AND pos=?2",
+            p.field, p.table, p.key
+        ),
         None => format!("SELECT {} FROM {} WHERE {}=?1", p.field, p.table, p.key),
     };
     let r = match p.pos {
-        Some(pos) => m.sql().query_row(&sql, [p.id, pos], |r| r.get::<_, Value>(0)),
+        Some(pos) => m
+            .sql()
+            .query_row(&sql, [p.id, pos], |r| r.get::<_, Value>(0)),
         None => m.sql().query_row(&sql, [p.id], |r| r.get::<_, Value>(0)),
     };
     r.optional().map_err(|e| e.to_string())
@@ -185,7 +222,10 @@ impl Plan {
         let (edits, _) = m.split_pinned(edits).map_err(|e| e.to_string())?;
         let (edits, _) = m.split_locked(&edits).map_err(|e| e.to_string())?;
         let (props, _) = xlsx::split_pinned_props(m, props)?;
-        let mut p = Plan { head: m.change_head(), ..Default::default() };
+        let mut p = Plan {
+            head: m.change_head(),
+            ..Default::default()
+        };
         for e in &edits {
             p.note(e);
         }
@@ -254,10 +294,27 @@ impl Plan {
         self.probe_at(table, "id", id, None, field, want);
     }
 
-    fn probe_at(&mut self, table: &'static str, key: &'static str, id: i64, pos: Option<i64>, field: &'static str, want: Want) {
+    fn probe_at(
+        &mut self,
+        table: &'static str,
+        key: &'static str,
+        id: i64,
+        pos: Option<i64>,
+        field: &'static str,
+        want: Want,
+    ) {
         // a later edit of the same field wins
-        self.probes.retain(|p| !(p.table == table && p.id == id && p.pos == pos && p.field == field));
-        self.probes.push(Probe { table, key, id, pos, field, want, old: None });
+        self.probes
+            .retain(|p| !(p.table == table && p.id == id && p.pos == pos && p.field == field));
+        self.probes.push(Probe {
+            table,
+            key,
+            id,
+            pos,
+            field,
+            want,
+            old: None,
+        });
     }
 
     /// A level id below 0 is a level the same batch makes: its id is not known yet.
@@ -269,7 +326,11 @@ impl Plan {
 
     fn note(&mut self, e: &Edit) {
         match e {
-            Edit::Level { id, name, elevation } => {
+            Edit::Level {
+                id,
+                name,
+                elevation,
+            } => {
                 self.upd("level", *id);
                 self.probe("level", *id, "name", Want::Text(name.clone()));
                 self.probe("level", *id, "elevation", Want::Num(*elevation));
@@ -281,8 +342,22 @@ impl Plan {
             }
             Edit::Layer { wtype, pos, layer } => {
                 let (w, p) = (*wtype, Some(*pos));
-                self.probe_at("wall_type_layer", "wtype", w, p, "material", Want::Text(layer.material.clone()));
-                self.probe_at("wall_type_layer", "wtype", w, p, "thickness", Want::Num(layer.thickness));
+                self.probe_at(
+                    "wall_type_layer",
+                    "wtype",
+                    w,
+                    p,
+                    "material",
+                    Want::Text(layer.material.clone()),
+                );
+                self.probe_at(
+                    "wall_type_layer",
+                    "wtype",
+                    w,
+                    p,
+                    "thickness",
+                    Want::Num(layer.thickness),
+                );
             }
             Edit::SlabType { id, name, .. } => {
                 self.keep.push(("slab_type".into(), *id));
@@ -296,7 +371,11 @@ impl Plan {
                 self.probe("wall", *id, "bulge", Want::Num(*bulge));
             }
             Edit::NewWall { .. } => self.add("wall"),
-            Edit::WallShape { id, lean, top_scale } => {
+            Edit::WallShape {
+                id,
+                lean,
+                top_scale,
+            } => {
                 self.upd("wall", *id);
                 self.probe("wall", *id, "lean", Want::Num(*lean));
                 self.probe("wall", *id, "top_scale", Want::Num(*top_scale));
@@ -320,7 +399,12 @@ impl Plan {
             }
             Edit::NewRoom(_) => self.add("room"),
             Edit::DeleteRoom(id) => self.del.push(("room".into(), *id)),
-            Edit::Slab { id, level, slab_type, offset } => {
+            Edit::Slab {
+                id,
+                level,
+                slab_type,
+                offset,
+            } => {
                 self.upd("slab", *id);
                 self.probe_level("slab", *id, *level);
                 self.probe("slab", *id, "stype", Want::Int(*slab_type));
@@ -332,7 +416,12 @@ impl Plan {
             Edit::Beam { id, .. } => self.upd("beam", *id),
             Edit::NewBeam(_) => self.add("beam"),
             Edit::DeleteBeam(id) => self.del.push(("beam".into(), *id)),
-            Edit::Roof { id, offset, overhang, fascia } => {
+            Edit::Roof {
+                id,
+                offset,
+                overhang,
+                fascia,
+            } => {
                 self.upd("roof", *id);
                 self.probe("roof", *id, "offset", Want::Num(*offset));
                 self.probe("roof", *id, "overhang", Want::Num(*overhang));
@@ -340,7 +429,12 @@ impl Plan {
             }
             Edit::SlabBoundary { id, .. } => self.keep.push(("slab".into(), *id)),
             Edit::NewSlab(_) => self.add("slab"),
-            Edit::CurtainProps { id, level, name, base_offset } => {
+            Edit::CurtainProps {
+                id,
+                level,
+                name,
+                base_offset,
+            } => {
                 self.upd("curtain_wall", *id);
                 self.probe_level("curtain_wall", *id, *level);
                 self.probe("curtain_wall", *id, "name", Want::Text(name.clone()));
@@ -348,9 +442,21 @@ impl Plan {
             }
             Edit::NewCurtain(_) => self.add("curtain_wall"),
             Edit::DeleteCurtain(id) => self.del.push(("curtain_wall".into(), *id)),
-            Edit::ParamValue { param, kind, id, value } => {
-                self.params.retain(|p| !(p.param == *param && p.kind == *kind && p.id == *id));
-                self.params.push(ParamProbe { param: param.clone(), kind: kind.clone(), id: *id, want: value.clone(), old: None });
+            Edit::ParamValue {
+                param,
+                kind,
+                id,
+                value,
+            } => {
+                self.params
+                    .retain(|p| !(p.param == *param && p.kind == *kind && p.id == *id));
+                self.params.push(ParamProbe {
+                    param: param.clone(),
+                    kind: kind.clone(),
+                    id: *id,
+                    want: value.clone(),
+                    old: None,
+                });
             }
             // new parameters, materials, marks, values of new rows and phases: no row of their
             // own the preview names; their effect shows in the rows above
@@ -362,8 +468,12 @@ impl Plan {
     pub fn check(&self, m: &Model) -> Result<Option<Diff>, String> {
         let ch = m.changes_since(self.head);
         // rows the batch deletes, directly or with their host: their edits are not compared
-        let dead: HashSet<(&str, i64)> =
-            self.del.iter().chain(&self.cascade).map(|(t, id)| (t.as_str(), *id)).collect();
+        let dead: HashSet<(&str, i64)> = self
+            .del
+            .iter()
+            .chain(&self.cascade)
+            .map(|(t, id)| (t.as_str(), *id))
+            .collect();
         let mut after: HashMap<&str, HashMap<i64, i64>> = HashMap::new();
         for t in self.before.keys() {
             after.insert(t.as_str(), id_rows(m, t)?);
@@ -380,13 +490,20 @@ impl Plan {
                         reuse -= 1;
                         got_new += 1;
                     } else {
-                        return Ok(Some(Diff::NotDeleted { table: t.clone(), id: *id }));
+                        return Ok(Some(Diff::NotDeleted {
+                            table: t.clone(),
+                            id: *id,
+                        }));
                     }
                 }
             }
             // a row removed with its host frees its id too (an opening on a deleted wall)
-            let mut freed: Vec<i64> =
-                self.cascade.iter().filter(|(ct, _)| ct == t).map(|(_, id)| *id).collect();
+            let mut freed: Vec<i64> = self
+                .cascade
+                .iter()
+                .filter(|(ct, _)| ct == t)
+                .map(|(_, id)| *id)
+                .collect();
             freed.sort_unstable();
             for id in freed {
                 if reuse > 0 && b.contains_key(&id) && a.contains_key(&id) {
@@ -394,37 +511,61 @@ impl Plan {
                     got_new += 1;
                 }
             }
-            let mut gone: Vec<i64> = b.keys().filter(|id| !a.contains_key(*id)).copied().collect();
+            let mut gone: Vec<i64> = b
+                .keys()
+                .filter(|id| !a.contains_key(*id))
+                .copied()
+                .collect();
             gone.sort_unstable();
             for id in gone {
                 if !dead.contains(&(t.as_str(), id)) && !self.cascade.contains(&(t.clone(), id)) {
-                    return Ok(Some(Diff::ExtraDeleted { table: t.clone(), id }));
+                    return Ok(Some(Diff::ExtraDeleted {
+                        table: t.clone(),
+                        id,
+                    }));
                 }
             }
             if got_new != want_new {
-                return Ok(Some(Diff::Created { table: t.clone(), want: want_new, got: got_new }));
+                return Ok(Some(Diff::Created {
+                    table: t.clone(),
+                    want: want_new,
+                    got: got_new,
+                }));
             }
         }
         for (t, id) in &self.upd {
             if dead.contains(&(t.as_str(), *id)) {
                 continue;
             }
-            let (Some(b), Some(a)) = (self.before.get(t), after.get(t.as_str())) else { continue };
+            let (Some(b), Some(a)) = (self.before.get(t), after.get(t.as_str())) else {
+                continue;
+            };
             let Some(&rowid) = b.get(id) else { continue };
             if !a.contains_key(id) {
-                return Ok(Some(Diff::Lost { table: t.clone(), id: *id }));
+                return Ok(Some(Diff::Lost {
+                    table: t.clone(),
+                    id: *id,
+                }));
             }
             if !ch.whole(t) && !ch.ids(t).any(|r| r == rowid) {
-                return Ok(Some(Diff::NotWritten { table: t.clone(), id: *id }));
+                return Ok(Some(Diff::NotWritten {
+                    table: t.clone(),
+                    id: *id,
+                }));
             }
         }
         for (t, id) in &self.keep {
             if dead.contains(&(t.as_str(), *id)) {
                 continue;
             }
-            let (Some(b), Some(a)) = (self.before.get(t), after.get(t.as_str())) else { continue };
+            let (Some(b), Some(a)) = (self.before.get(t), after.get(t.as_str())) else {
+                continue;
+            };
             if b.contains_key(id) && !a.contains_key(id) {
-                return Ok(Some(Diff::Lost { table: t.clone(), id: *id }));
+                return Ok(Some(Diff::Lost {
+                    table: t.clone(),
+                    id: *id,
+                }));
             }
         }
         for p in &self.probes {
@@ -448,7 +589,9 @@ impl Plan {
                 continue;
             }
             let got = match m.param_by_name(p.param.trim()).map_err(|e| e.to_string())? {
-                Some(d) => m.param_value(d.id, &p.kind, p.id).map_err(|e| e.to_string())?,
+                Some(d) => m
+                    .param_value(d.id, &p.kind, p.id)
+                    .map_err(|e| e.to_string())?,
                 None => None,
             };
             if !pval_eq(p.want.as_ref(), got.as_ref()) {
@@ -469,8 +612,10 @@ impl Plan {
 /// Table name in the UI language; tables without a caption are shown as they are.
 fn table_label(ru: bool, t: &str) -> String {
     match t {
-        "wall" | "opening" | "room" | "slab" | "level" | "wall_type" | "slab_type" | "col" | "beam" | "roof"
-        | "curtain_wall" => crate::tr_lang(ru, &format!("xlsx_verify.t.{t}"), &[]),
+        "wall" | "opening" | "room" | "slab" | "level" | "wall_type" | "slab_type" | "col"
+        | "beam" | "roof" | "curtain_wall" => {
+            crate::tr_lang(ru, &format!("xlsx_verify.t.{t}"), &[])
+        }
         _ => t.to_string(),
     }
 }
@@ -480,19 +625,46 @@ impl Diff {
     pub fn text(&self, ru: bool) -> String {
         let row = |t: &str, id: i64| format!("{} #{id}", table_label(ru, t));
         let what = match self {
-            Diff::NotWritten { table, id } => crate::tr_lang(ru, "xlsx_verify.not_written", &[("row", &row(table, *id))]),
-            Diff::Lost { table, id } => crate::tr_lang(ru, "xlsx_verify.lost", &[("row", &row(table, *id))]),
-            Diff::NotDeleted { table, id } => crate::tr_lang(ru, "xlsx_verify.not_deleted", &[("row", &row(table, *id))]),
-            Diff::ExtraDeleted { table, id } => crate::tr_lang(ru, "xlsx_verify.extra_deleted", &[("row", &row(table, *id))]),
+            Diff::NotWritten { table, id } => {
+                crate::tr_lang(ru, "xlsx_verify.not_written", &[("row", &row(table, *id))])
+            }
+            Diff::Lost { table, id } => {
+                crate::tr_lang(ru, "xlsx_verify.lost", &[("row", &row(table, *id))])
+            }
+            Diff::NotDeleted { table, id } => {
+                crate::tr_lang(ru, "xlsx_verify.not_deleted", &[("row", &row(table, *id))])
+            }
+            Diff::ExtraDeleted { table, id } => crate::tr_lang(
+                ru,
+                "xlsx_verify.extra_deleted",
+                &[("row", &row(table, *id))],
+            ),
             Diff::Created { table, want, got } => crate::tr_lang(
                 ru,
                 "xlsx_verify.created",
-                &[("table", &table_label(ru, table)), ("want", &want.to_string()), ("got", &got.to_string())],
+                &[
+                    ("table", &table_label(ru, table)),
+                    ("want", &want.to_string()),
+                    ("got", &got.to_string()),
+                ],
             ),
-            Diff::Value { table, id, field, old, want, got } => crate::tr_lang(
+            Diff::Value {
+                table,
+                id,
+                field,
+                old,
+                want,
+                got,
+            } => crate::tr_lang(
                 ru,
                 "xlsx_verify.value",
-                &[("row", &row(table, *id)), ("field", field), ("old", old), ("want", want), ("got", got)],
+                &[
+                    ("row", &row(table, *id)),
+                    ("field", field),
+                    ("old", old),
+                    ("want", want),
+                    ("got", got),
+                ],
             ),
         };
         crate::tr_lang(ru, "xlsx_verify.rolled_back", &[("what", &what)])
@@ -517,7 +689,8 @@ pub(crate) fn verified(
     props: &[PropEdit],
     write: impl FnOnce(&mut crate::editor::Editor, Vec<Edit>) -> Result<(), String>,
 ) -> Result<(), Refused> {
-    let refuse = |e: String| Refused::Check(crate::tr_lang(ru, "xlsx_verify.plan_failed", &[("e", &e)]));
+    let refuse =
+        |e: String| Refused::Check(crate::tr_lang(ru, "xlsx_verify.plan_failed", &[("e", &e)]));
     let plan = Plan::of(&ed.model, &edits, props).map_err(refuse)?;
     let top = ed.model.op_top().map_err(|e| refuse(e.to_string()))?;
     let mut edits = edits;
@@ -537,7 +710,10 @@ pub(crate) fn verified(
     };
     let msg = match ed.take_back_xlsx(top) {
         Ok(()) => diff,
-        Err(e) => format!("{diff} {}", crate::tr_lang(ru, "xlsx_verify.take_back_failed", &[("e", &e)])),
+        Err(e) => format!(
+            "{diff} {}",
+            crate::tr_lang(ru, "xlsx_verify.take_back_failed", &[("e", &e)])
+        ),
     };
     ed.status = Some(msg.clone());
     Err(Refused::Check(msg))

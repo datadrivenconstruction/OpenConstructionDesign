@@ -104,7 +104,9 @@ impl Limit {
         let Tier::Setting { min, max } = self.tier else {
             return self.value;
         };
-        let o = OVERRIDES.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let o = OVERRIDES
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         o.get(self.key).map_or(self.value, |v| (*v).clamp(min, max))
     }
     pub fn get_us(&self) -> usize {
@@ -447,7 +449,9 @@ impl Reach {
     }
 
     pub fn parse(s: &str) -> Option<Reach> {
-        Reach::ALL.into_iter().find(|r| r.key() == s.trim().to_ascii_lowercase())
+        Reach::ALL
+            .into_iter()
+            .find(|r| r.key() == s.trim().to_ascii_lowercase())
     }
 
     /// The value of a turn or plan limit in this mode; `u64::MAX` is no limit.
@@ -476,14 +480,18 @@ static PROFILE_REACH: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8:
 /// one, else the person's own last pick (their settings).
 pub fn default_reach() -> Reach {
     match PROFILE_REACH.load(std::sync::atomic::Ordering::Relaxed) {
-        0 => Reach::ALL[usize::from(DEFAULT_REACH.load(std::sync::atomic::Ordering::Relaxed)).min(2)],
+        0 => {
+            Reach::ALL[usize::from(DEFAULT_REACH.load(std::sync::atomic::Ordering::Relaxed)).min(2)]
+        }
         n => Reach::ALL[usize::from(n - 1).min(2)],
     }
 }
 
 /// The mode saved with the connection in use; `None` leaves the person's settings to decide.
 pub fn set_profile_reach(r: Option<Reach>) {
-    let v = r.and_then(|r| Reach::ALL.iter().position(|x| *x == r)).map_or(0, |i| i as u8 + 1);
+    let v = r
+        .and_then(|r| Reach::ALL.iter().position(|x| *x == r))
+        .map_or(0, |i| i as u8 + 1);
     PROFILE_REACH.store(v, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -495,8 +503,12 @@ pub fn set_default_reach(r: Reach) {
 /// `DDC_AI_UNLIMITED=1` (or true, yes, on): the command line's and scripts' way to the
 /// unlimited mode.
 pub fn env_unlimited() -> bool {
-    std::env::var("DDC_AI_UNLIMITED")
-        .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"))
+    std::env::var("DDC_AI_UNLIMITED").is_ok_and(|v| {
+        matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        )
+    })
 }
 
 /// Settings tier only, in declaration order: the rows of Settings > AI.
@@ -510,7 +522,9 @@ pub fn find(key: &str) -> Option<&'static Limit> {
 
 /// Replaces every override; unknown keys and guards are ignored.
 pub fn set_overrides<'a>(pairs: impl IntoIterator<Item = (&'a str, u64)>) {
-    let mut o = OVERRIDES.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut o = OVERRIDES
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     o.clear();
     for (k, v) in pairs {
         if let Some(l) = find(k).filter(|l| l.is_setting()) {
@@ -550,7 +564,10 @@ pub fn page_args(a: &J, default: usize, max: &Limit) -> (usize, usize, Option<St
     let limit = asked.map_or(default, |n| (n as usize).clamp(1, cap));
     let offset = a["offset"].as_u64().unwrap_or(0) as usize;
     let note = asked.filter(|n| *n as usize > cap).map(|n| {
-        format!("limit {n} was lowered to {cap} (limit `{}`: {}); page on with offset", max.key, max.reason)
+        format!(
+            "limit {n} was lowered to {cap} (limit `{}`: {}); page on with offset",
+            max.key, max.reason
+        )
     });
     (limit, offset, note)
 }
@@ -580,16 +597,29 @@ mod tests {
             if p.extension().is_none_or(|x| x != "rs") {
                 continue;
             }
-            let rel = p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+            let rel = p
+                .strip_prefix(root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
             let src = std::fs::read_to_string(&p).unwrap();
             for line in src.lines() {
-                let Some(i) = line.find("const ") else { continue };
+                let Some(i) = line.find("const ") else {
+                    continue;
+                };
                 let rest = &line[i + 6..];
-                let name: String = rest.chars().take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_').collect();
+                let name: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_')
+                    .collect();
                 if name.is_empty() || !rest[name.len()..].trim_start().starts_with(':') {
                     continue;
                 }
-                if !name.ends_with("_KEY") && ["MAX", "LIMIT", "CAP", "TIMEOUT", "LARGE", "REFUSED"].iter().any(|w| name.contains(w)) {
+                if !name.ends_with("_KEY")
+                    && ["MAX", "LIMIT", "CAP", "TIMEOUT", "LARGE", "REFUSED"]
+                        .iter()
+                        .any(|w| name.contains(w))
+                {
                     out.push((format!("{rel}::{name}"), line.to_string()));
                 }
             }
@@ -598,17 +628,19 @@ mod tests {
 
     /// Names that match the scan but are not limits.
     const NOT_LIMITS: &[&str] = &[
-        "ai/src/mcp/rpc.rs::KEY_CAPS",         // a protocol key
-        "ai/src/registry.rs::LIMIT",           // words that mark a limit refusal
-        "app/src/ai/ui/chat.rs::CONNECT_TOP_MAX", // layout spacing
-        "app/src/ai/ui/modes_view.rs::CARD_MAX",  // layout width
+        "ai/src/mcp/rpc.rs::KEY_CAPS",             // a protocol key
+        "ai/src/registry.rs::LIMIT",               // words that mark a limit refusal
+        "app/src/ai/ui/chat.rs::CONNECT_TOP_MAX",  // layout spacing
+        "app/src/ai/ui/modes_view.rs::CARD_MAX",   // layout width
         "app/src/ai/apply_verify_tests.rs::LIMIT", // test fixture
         "ai/src/limits.rs::NOT_LIMITS",
     ];
 
     #[test]
     fn registry_covers_every_limit_constant_and_each_reads_from_it() {
-        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
         let mut found = vec![];
         scan(&crates.join("ai/src"), crates, &mut found);
         scan(&crates.join("app/src/ai"), crates, &mut found);
@@ -630,7 +662,11 @@ mod tests {
         assert!(missing.is_empty(), "{}", missing.join("\n"));
         for l in ALL {
             for s in l.src {
-                assert!(found.iter().any(|(id, _)| id == s), "{} names {s}, which is gone", l.key);
+                assert!(
+                    found.iter().any(|(id, _)| id == s),
+                    "{} names {s}, which is gone",
+                    l.key
+                );
             }
         }
     }
@@ -645,7 +681,12 @@ mod tests {
         for l in ALL {
             assert!(seen.insert(l.key), "{} twice", l.key);
             assert!(!l.reason.is_empty() && !l.reason.contains('\n'));
-            assert_eq!(l.tools.is_empty(), l.doc.is_empty(), "{}: tools and doc go together", l.key);
+            assert_eq!(
+                l.tools.is_empty(),
+                l.doc.is_empty(),
+                "{}: tools and doc go together",
+                l.key
+            );
             if let Tier::Setting { min, max } | Tier::Project { min, max } = l.tier {
                 assert!(min <= l.value && l.value <= max, "{}", l.key);
             }
@@ -667,7 +708,9 @@ mod tests {
         assert!(describe("query_relations").contains("offset"));
         assert!(describe("get_context").is_empty());
         let spec = crate::catalog::find("query_relations").unwrap();
-        assert!(crate::toolset::wire(spec).description.contains("at most 100 rows"));
+        assert!(crate::toolset::wire(spec)
+            .description
+            .contains("at most 100 rows"));
         let all = crate::catalog::schemas_at(crate::catalog::Tier::T3Auto, true);
         let q = all.iter().find(|s| s.name == "query_spatial").unwrap();
         assert!(q.description.contains("offset"), "{}", q.description);
@@ -698,7 +741,8 @@ mod tests {
         let mut p = crate::profile::blank("p".into(), "p".into());
         assert!(!serde_json::to_string(&p).unwrap().contains("reach"));
         p.reach = Some(Reach::Large);
-        let back: crate::profile::Profile = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        let back: crate::profile::Profile =
+            serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
         assert_eq!(back.reach, Some(Reach::Large));
     }
 
@@ -706,11 +750,19 @@ mod tests {
     fn reach_lifts_turn_and_plan_limits_but_keeps_mass_delete() {
         assert_eq!(Reach::parse(" Unlimited "), Some(Reach::Unlimited));
         assert_eq!(Reach::parse("x"), None);
-        for l in ALL.iter().filter(|l| matches!(l.tier, Tier::Project { .. })) {
+        for l in ALL
+            .iter()
+            .filter(|l| matches!(l.tier, Tier::Project { .. }))
+        {
             assert_eq!(Reach::Normal.value(l), l.value);
             let (lg, un) = (Reach::Large.value(l), Reach::Unlimited.value(l));
             assert!(lg >= l.value && un >= lg, "{}", l.key);
-            assert_eq!(un == u64::MAX, !["plan_delete", "result_chars"].contains(&l.key), "{}", l.key);
+            assert_eq!(
+                un == u64::MAX,
+                !["plan_delete", "result_chars"].contains(&l.key),
+                "{}",
+                l.key
+            );
         }
     }
 

@@ -34,19 +34,25 @@ fn block() -> (Timeline, NodeId, NodeId, NodeId) {
     t.set_param("C", "100mm").unwrap();
     let sk = t.add("", rect("Width", "Depth")).unwrap();
     let e = t
-        .add("", Kind::Extrude {
-            sketch: sk,
-            dist: s("H"),
-            start: s("0"),
-        })
+        .add(
+            "",
+            Kind::Extrude {
+                sketch: sk,
+                dist: s("H"),
+                start: s("0"),
+            },
+        )
         .unwrap();
     let c = t
-        .add("", Kind::Modify {
-            op: s("chamfer"),
-            input: e,
-            faces: vec![ftag(e, 1), ftag(e, 2)],
-            args: vec![(s("d"), s("C"))],
-        })
+        .add(
+            "",
+            Kind::Modify {
+                op: s("chamfer"),
+                input: e,
+                faces: vec![ftag(e, 1), ftag(e, 2)],
+                args: vec![(s("d"), s("C"))],
+            },
+        )
         .unwrap();
     (t, sk, e, c)
 }
@@ -73,7 +79,12 @@ fn rebuild_after_param_change_matches_fresh_build() {
     let (mut t, ..) = block();
     let mut cache = Cache::default();
     rebuild(&t, reg(), &mut cache, 0).unwrap();
-    for (name, val) in [("Depth", "1.5m"), ("H", "2500mm"), ("C", "0.2m"), ("Depth", "800mm")] {
+    for (name, val) in [
+        ("Depth", "1.5m"),
+        ("H", "2500mm"),
+        ("C", "0.2m"),
+        ("Depth", "800mm"),
+    ] {
         t.set_param(name, val).unwrap();
         let inc = rebuild(&t, reg(), &mut cache, 0).unwrap();
         let fresh = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
@@ -83,7 +94,10 @@ fn rebuild_after_param_change_matches_fresh_build() {
     }
     let d = 0.8;
     let (w, h, c) = (2.0 * d, 2.5, 0.2);
-    near(vol(&rebuild(&t, reg(), &mut cache, 0).unwrap()), w * d * h - c * c / 2.0 * w);
+    near(
+        vol(&rebuild(&t, reg(), &mut cache, 0).unwrap()),
+        w * d * h - c * c / 2.0 * w,
+    );
 }
 
 #[test]
@@ -120,11 +134,17 @@ fn expression_cycles_are_rejected_and_change_nothing() {
         }
         e => panic!("{e:?}"),
     }
-    assert!(matches!(t.set_param("H", "H + 1m"), Err(FeatureError::Cycle(_))));
+    assert!(matches!(
+        t.set_param("H", "H + 1m"),
+        Err(FeatureError::Cycle(_))
+    ));
     // a longer loop through a new parameter
     t.set_param("A", "H / 3").unwrap();
     let after_a = t.clone();
-    assert!(matches!(t.set_param("H", "A * 3"), Err(FeatureError::Cycle(_))));
+    assert!(matches!(
+        t.set_param("H", "A * 3"),
+        Err(FeatureError::Cycle(_))
+    ));
     assert_eq!(t, after_a);
     assert_eq!(t.params.len(), before.params.len() + 1);
     // unknown names and bad syntax are refused too
@@ -161,26 +181,35 @@ fn suppressed_tool_leaves_the_target() {
     let mut t = Timeline::default();
     let a = t.add("", rect("4m", "4m")).unwrap();
     let ea = t
-        .add("", Kind::Extrude {
-            sketch: a,
-            dist: s("1m"),
-            start: s("0"),
-        })
+        .add(
+            "",
+            Kind::Extrude {
+                sketch: a,
+                dist: s("1m"),
+                start: s("0"),
+            },
+        )
         .unwrap();
     let b = t.add("", rect("1m", "1m")).unwrap();
     let eb = t
-        .add("", Kind::Extrude {
-            sketch: b,
-            dist: s("3m"),
-            start: s("-1m"),
-        })
+        .add(
+            "",
+            Kind::Extrude {
+                sketch: b,
+                dist: s("3m"),
+                start: s("-1m"),
+            },
+        )
         .unwrap();
     let cut = t
-        .add("", Kind::Boolean {
-            op: BoolOp::Subtract,
-            a: ea,
-            b: eb,
-        })
+        .add(
+            "",
+            Kind::Boolean {
+                op: BoolOp::Subtract,
+                a: ea,
+                b: eb,
+            },
+        )
         .unwrap();
     let mut cache = Cache::default();
     let r = rebuild(&t, reg(), &mut cache, 0).unwrap();
@@ -205,7 +234,10 @@ fn reorder_keeps_inputs_before_users() {
     assert!(matches!(t.move_to(c, 1), Err(FeatureError::Order { .. })));
     let s2 = t.add("", rect("1m", "1m")).unwrap();
     t.move_to(s2, 0).unwrap();
-    assert_eq!(t.nodes.iter().map(|n| n.id).collect::<Vec<_>>(), vec![s2, sk, e, c]);
+    assert_eq!(
+        t.nodes.iter().map(|n| n.id).collect::<Vec<_>>(),
+        vec![s2, sk, e, c]
+    );
     // removing a used feature is refused, an unused one goes
     assert!(matches!(t.remove(e), Err(FeatureError::InUse(_))));
     t.remove(s2).unwrap();
@@ -224,11 +256,14 @@ fn roll_back_marker_stops_the_build_and_takes_new_features() {
     near(vol(&r), 6.0);
     // a feature added while rolled back goes right after the marker, which follows it
     let m = t
-        .add("", Kind::Move {
-            input: e,
-            d: [s("1m"), s("0"), s("0")],
-            turn: s("0"),
-        })
+        .add(
+            "",
+            Kind::Move {
+                input: e,
+                d: [s("1m"), s("0"), s("0")],
+                turn: s("0"),
+            },
+        )
         .unwrap();
     assert_eq!(t.index_of(m), Some(2));
     assert_eq!(t.marker, Some(m));
@@ -242,14 +277,20 @@ fn argument_edits_are_checked() {
     let (mut t, sk, e, c) = block();
     assert!(t.set_arg(e, "dist", "Missing + 1m", reg()).is_err());
     assert!(t.set_arg(e, "dist", "(", reg()).is_err());
-    assert!(matches!(t.set_arg(e, "nope", "1m", reg()), Err(FeatureError::NoArg(_))));
+    assert!(matches!(
+        t.set_arg(e, "nope", "1m", reg()),
+        Err(FeatureError::NoArg(_))
+    ));
     t.set_arg(sk, "w", "3*Depth", reg()).unwrap();
     // wrong dimension: refused by the rebuild with a message, the chamfer forwards its input
     t.set_arg(c, "d", "90deg", reg()).unwrap();
     let r = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
     assert!(matches!(r.status(c), Some(Status::Failed(m)) if m.contains("length")));
     near(vol(&r), 3.0 * 1.0 * 3.0);
-    assert!(matches!(t.remove_param("Depth", reg()), Err(FeatureError::InUse(_))));
+    assert!(matches!(
+        t.remove_param("Depth", reg()),
+        Err(FeatureError::InUse(_))
+    ));
     t.set_param("Spare", "1").unwrap();
     t.remove_param("Spare", reg()).unwrap();
 }
@@ -258,22 +299,28 @@ fn argument_edits_are_checked() {
 fn revolve_on_a_vertical_sketch() {
     let mut t = Timeline::default();
     let sk = t
-        .add("", Kind::Sketch {
-            plane: PlaneKind::Xz,
-            offset: s("0"),
-            shape: Shape::Rect {
-                cx: s("1.5"),
-                cy: s("0.5"),
-                w: s("1"),
-                h: s("1"),
+        .add(
+            "",
+            Kind::Sketch {
+                plane: PlaneKind::Xz,
+                offset: s("0"),
+                shape: Shape::Rect {
+                    cx: s("1.5"),
+                    cy: s("0.5"),
+                    w: s("1"),
+                    h: s("1"),
+                },
             },
-        })
+        )
         .unwrap();
-    t.add("", Kind::Revolve {
-        sketch: sk,
-        angle: s("360"),
-        seg: 64,
-    })
+    t.add(
+        "",
+        Kind::Revolve {
+            sketch: sk,
+            angle: s("360"),
+            seg: 64,
+        },
+    )
     .unwrap();
     let r = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
     let n = 64.0;
@@ -289,27 +336,39 @@ fn loft_and_sweep_build() {
     let mut t = Timeline::default();
     let a = t.add("", rect("2m", "2m")).unwrap();
     let b = t
-        .add("", Kind::Sketch {
-            plane: PlaneKind::Xy,
-            offset: s("3m"),
-            shape: Shape::Rect {
-                cx: s("0"),
-                cy: s("0"),
-                w: s("1m"),
-                h: s("1m"),
+        .add(
+            "",
+            Kind::Sketch {
+                plane: PlaneKind::Xy,
+                offset: s("3m"),
+                shape: Shape::Rect {
+                    cx: s("0"),
+                    cy: s("0"),
+                    w: s("1m"),
+                    h: s("1m"),
+                },
             },
-        })
+        )
         .unwrap();
-    t.add("", Kind::Loft { sketches: vec![a, b] }).unwrap();
+    t.add(
+        "",
+        Kind::Loft {
+            sketches: vec![a, b],
+        },
+    )
+    .unwrap();
     let r = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
     // frustum of a square pyramid: h/3 (A1 + A2 + sqrt(A1 A2))
     near(vol(&r), 3.0 / 3.0 * (4.0 + 1.0 + 2.0));
     let mut t = Timeline::default();
     let p = t.add("", rect("0.2m", "0.1m")).unwrap();
-    t.add("", Kind::Sweep {
-        sketch: p,
-        path: vec![[s("0"), s("0"), s("0")], [s("5m"), s("0"), s("0")]],
-    })
+    t.add(
+        "",
+        Kind::Sweep {
+            sketch: p,
+            path: vec![[s("0"), s("0"), s("0")], [s("5m"), s("0"), s("0")]],
+        },
+    )
     .unwrap();
     let r = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
     near(vol(&r), 0.2 * 0.1 * 5.0);
@@ -336,24 +395,36 @@ fn constrained_sketch_dimensions_follow_parameters() {
     t.set_param("D", "500mm").unwrap();
     t.set_param("W", "4*D").unwrap();
     let sk = t
-        .add("", Kind::Sketch {
-            plane: PlaneKind::Xy,
-            offset: s("0"),
-            shape: Shape::Solved(ps),
-        })
+        .add(
+            "",
+            Kind::Sketch {
+                plane: PlaneKind::Xy,
+                offset: s("0"),
+                shape: Shape::Solved(ps),
+            },
+        )
         .unwrap();
-    t.add("", Kind::Extrude {
-        sketch: sk,
-        dist: s("2m"),
-        start: s("0"),
-    })
+    t.add(
+        "",
+        Kind::Extrude {
+            sketch: sk,
+            dist: s("2m"),
+            start: s("0"),
+        },
+    )
     .unwrap();
     t.set_arg(sk, &format!("dim{dw}"), "W", reg()).unwrap();
     t.set_arg(sk, &format!("dim{dh}"), "D", reg()).unwrap();
     let mut cache = Cache::default();
-    near(vol(&rebuild(&t, reg(), &mut cache, 0).unwrap()), 2.0 * 0.5 * 2.0);
+    near(
+        vol(&rebuild(&t, reg(), &mut cache, 0).unwrap()),
+        2.0 * 0.5 * 2.0,
+    );
     t.set_param("D", "1m").unwrap();
-    near(vol(&rebuild(&t, reg(), &mut cache, 0).unwrap()), 4.0 * 1.0 * 2.0);
+    near(
+        vol(&rebuild(&t, reg(), &mut cache, 0).unwrap()),
+        4.0 * 1.0 * 2.0,
+    );
 }
 
 #[test]
@@ -402,20 +473,32 @@ fn registry_takes_new_operations() {
         fn faces(&self) -> (usize, usize) {
             (0, 0)
         }
-        fn build(&self, b: &crate::csg::Body, _: &[u32], a: &[f64], _: u32) -> Result<crate::csg::Body, String> {
+        fn build(
+            &self,
+            b: &crate::csg::Body,
+            _: &[u32],
+            a: &[f64],
+            _: u32,
+        ) -> Result<crate::csg::Body, String> {
             Ok(b.clone().translated(crate::math::v3(0.0, 0.0, a[0])))
         }
     }
-    let reg = standard_ops().into_iter().fold(Registry::empty(), Registry::with).with(Box::new(Lift));
+    let reg = standard_ops()
+        .into_iter()
+        .fold(Registry::empty(), Registry::with)
+        .with(Box::new(Lift));
     assert!(reg.kinds().contains(&"lift") && reg.kinds().contains(&"fillet"));
     let (mut t, _, _, c) = block();
     let l = t
-        .add("", Kind::Modify {
-            op: s("lift"),
-            input: c,
-            faces: vec![],
-            args: vec![],
-        })
+        .add(
+            "",
+            Kind::Modify {
+                op: s("lift"),
+                input: c,
+                faces: vec![],
+                args: vec![],
+            },
+        )
         .unwrap();
     t.set_arg(l, "dz", "2m", &reg).unwrap();
     let r = rebuild(&t, &reg, &mut Cache::default(), 0).unwrap();
@@ -432,7 +515,10 @@ fn faces_facing(b: &crate::csg::Body, op: u32, n: [f64; 3]) -> Vec<u32> {
         .polys
         .iter()
         .filter(|p| crate::csg::tag_op(p.tag) == op)
-        .filter(|p| (p.plane.n.x - n[0]).abs() + (p.plane.n.y - n[1]).abs() + (p.plane.n.z - n[2]).abs() < 1e-6)
+        .filter(|p| {
+            (p.plane.n.x - n[0]).abs() + (p.plane.n.y - n[1]).abs() + (p.plane.n.z - n[2]).abs()
+                < 1e-6
+        })
         .map(|p| p.tag)
         .collect();
     v.sort_unstable();
@@ -443,27 +529,39 @@ fn faces_facing(b: &crate::csg::Body, op: u32, n: [f64; 3]) -> Vec<u32> {
 #[test]
 fn face_references_survive_ten_parameter_changes() {
     let mut t = Timeline::default();
-    for (k, v) in [("W", "2m"), ("D", "1m"), ("H", "1m"), ("P", "500mm"), ("C", "100mm")] {
+    for (k, v) in [
+        ("W", "2m"),
+        ("D", "1m"),
+        ("H", "1m"),
+        ("P", "500mm"),
+        ("C", "100mm"),
+    ] {
         t.set_param(k, v).unwrap();
     }
     let sk = t.add("", rect("W", "D")).unwrap();
     let e = t
-        .add("", Kind::Extrude {
-            sketch: sk,
-            dist: s("H"),
-            start: s("0"),
-        })
+        .add(
+            "",
+            Kind::Extrude {
+                sketch: sk,
+                dist: s("H"),
+                start: s("0"),
+            },
+        )
         .unwrap();
     // the top is pushed up: sides get keys (top, neighbour side), but every side here is flush
     // with the extrusion's side, so it continues that face (contract in the mass::push_pull doc:
     // "a side flush with a neighbouring face continues it"; tested in tests/mass.rs)
     let pp = t
-        .add("", Kind::Modify {
-            op: s("push_pull"),
-            input: e,
-            faces: vec![ftag(e, 1)],
-            args: vec![(s("d"), s("P"))],
-        })
+        .add(
+            "",
+            Kind::Modify {
+                op: s("push_pull"),
+                input: e,
+                faces: vec![ftag(e, 1)],
+                args: vec![(s("d"), s("P"))],
+            },
+        )
         .unwrap();
     let mut cache = Cache::default();
     let r = rebuild(&t, reg(), &mut cache, 0).unwrap();
@@ -479,22 +577,31 @@ fn face_references_survive_ten_parameter_changes() {
     assert_eq!(pp_sides(r.body.as_ref().unwrap()), 0);
     // the chamfer refers to the pushed top and the full-height east side
     let ch = t
-        .add("", Kind::Modify {
-            op: s("chamfer"),
-            input: pp,
-            faces: vec![ftag(e, 1), east[0]],
-            args: vec![(s("d"), s("C"))],
-        })
+        .add(
+            "",
+            Kind::Modify {
+                op: s("chamfer"),
+                input: pp,
+                faces: vec![ftag(e, 1), east[0]],
+                args: vec![(s("d"), s("C"))],
+            },
+        )
         .unwrap();
     let diag = std::f64::consts::FRAC_1_SQRT_2;
     for i in 0..10 {
         let f = i as f64;
         t.set_param("W", &format!("{}m", 2.0 + 0.3 * f)).unwrap();
-        t.set_param("D", &format!("{}m", 1.0 + 0.1 * (i % 3) as f64)).unwrap();
+        t.set_param("D", &format!("{}m", 1.0 + 0.1 * (i % 3) as f64))
+            .unwrap();
         t.set_param("P", &format!("{}m", 0.2 + 0.1 * f)).unwrap();
         let r = rebuild(&t, reg(), &mut cache, 0).unwrap();
         t.adopt_keys(&r);
-        assert_eq!(r.status(ch), Some(&Status::Built), "step {i}: {:?}", r.first_error());
+        assert_eq!(
+            r.status(ch),
+            Some(&Status::Built),
+            "step {i}: {:?}",
+            r.first_error()
+        );
         assert_eq!(t.node(pp).unwrap().keys, keys, "step {i}: keys stay");
         let b = r.body.as_ref().unwrap();
         // the referenced faces are still the east side and the top, the chamfer between them
@@ -502,7 +609,11 @@ fn face_references_survive_ten_parameter_changes() {
         assert_eq!(faces_facing(b, e, [0.0, 1.0, 0.0]), north, "step {i}");
         assert_eq!(pp_sides(b), 0, "step {i}");
         assert_eq!(faces_facing(b, ch, [diag, 0.0, diag]).len(), 1, "step {i}");
-        let (w, d, h) = (2.0 + 0.3 * f, 1.0 + 0.1 * (i % 3) as f64, 1.0 + 0.2 + 0.1 * f);
+        let (w, d, h) = (
+            2.0 + 0.3 * f,
+            1.0 + 0.1 * (i % 3) as f64,
+            1.0 + 0.2 + 0.1 * f,
+        );
         near(b.volume(), w * d * h - 0.005 * d);
     }
 }
@@ -511,12 +622,15 @@ fn face_references_survive_ten_parameter_changes() {
 fn shell_inner_faces_keep_their_names() {
     let (mut t, _, e, c) = block();
     let sh = t
-        .add("", Kind::Modify {
-            op: s("shell"),
-            input: c,
-            faces: vec![ftag(e, 1)],
-            args: vec![(s("t"), s("C"))],
-        })
+        .add(
+            "",
+            Kind::Modify {
+                op: s("shell"),
+                input: c,
+                faces: vec![ftag(e, 1)],
+                args: vec![(s("t"), s("C"))],
+            },
+        )
         .unwrap();
     let mut cache = Cache::default();
     let r = rebuild(&t, reg(), &mut cache, 0).unwrap();
@@ -529,7 +643,10 @@ fn shell_inner_faces_keep_their_names() {
         let r = rebuild(&t, reg(), &mut cache, 0).unwrap();
         assert!(!t.adopt_keys(&r));
         assert_eq!(t.node(sh).unwrap().keys, keys);
-        assert_eq!(faces_facing(r.body.as_ref().unwrap(), sh, [0.0, 0.0, 1.0]), floor);
+        assert_eq!(
+            faces_facing(r.body.as_ref().unwrap(), sh, [0.0, 0.0, 1.0]),
+            floor
+        );
     }
 }
 
@@ -537,18 +654,23 @@ fn shell_inner_faces_keep_their_names() {
 fn timeline_data_round_trips() {
     let (mut t, _, e, _) = block();
     let pp = t
-        .add("", Kind::Modify {
-            op: s("push_pull"),
-            input: e,
-            faces: vec![ftag(e, 2)],
-            args: vec![(s("d"), s("200mm"))],
-        })
+        .add(
+            "",
+            Kind::Modify {
+                op: s("push_pull"),
+                input: e,
+                faces: vec![ftag(e, 2)],
+                args: vec![(s("d"), s("200mm"))],
+            },
+        )
         .unwrap();
     let r = rebuild(&t, reg(), &mut Cache::new(16), 0).unwrap();
     assert!(t.adopt_keys(&r));
     assert!(!t.node(pp).unwrap().keys.is_empty());
     let d = json::to_data(&t);
-    assert!(d.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
+    assert!(d
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
     assert_eq!(json::from_data(&d).unwrap(), t);
     assert!(json::from_data("not data").is_err());
 }

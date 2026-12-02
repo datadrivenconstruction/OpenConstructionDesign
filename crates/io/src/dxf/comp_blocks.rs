@@ -12,7 +12,9 @@ use std::sync::Arc;
 use ddc_geom::component::{cache_key, Family, Lod, Value};
 use ddc_model::{value_text, CompRecord, Model};
 
-use super::{units_meters, AttDef, Attrib, Block, Common, DxfDocument, Entity, Insert, Layer, Line};
+use super::{
+    units_meters, AttDef, Attrib, Block, Common, DxfDocument, Entity, Insert, Layer, Line,
+};
 
 /// Layer of a component category: `COMP-FURNITURE`, `COMP-AIR_TERMINAL`, ...
 pub fn category_layer(category: &str) -> String {
@@ -23,15 +25,31 @@ pub fn category_layer(category: &str) -> String {
 pub fn attr_tag(name: &str) -> String {
     let t: String = name
         .chars()
-        .map(|c| if c.is_alphanumeric() { c.to_ascii_uppercase() } else { '_' })
+        .map(|c| {
+            if c.is_alphanumeric() {
+                c.to_ascii_uppercase()
+            } else {
+                '_'
+            }
+        })
         .collect();
-    if t.is_empty() { "_".into() } else { t }
+    if t.is_empty() {
+        "_".into()
+    } else {
+        t
+    }
 }
 
 /// Characters a block name may not hold.
 fn block_name(s: &str) -> String {
     s.chars()
-        .map(|c| if "<>/\\\":;?*|=`,".contains(c) { '_' } else { c })
+        .map(|c| {
+            if "<>/\\\":;?*|=`,".contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
         .collect()
 }
 
@@ -68,8 +86,15 @@ fn attributes(r: &CompRecord, systems: &[String]) -> Vec<(String, String)> {
         out.push((unique(attr_tag(&p.name)), value_text(&p.value)));
     }
     for s in systems {
-        let code = r.classification.iter().find(|c| &c.0 == s).map(|c| c.1.clone());
-        out.push((unique(format!("CLASS_{}", attr_tag(s))), code.unwrap_or_default()));
+        let code = r
+            .classification
+            .iter()
+            .find(|c| &c.0 == s)
+            .map(|c| c.1.clone());
+        out.push((
+            unique(format!("CLASS_{}", attr_tag(s))),
+            code.unwrap_or_default(),
+        ));
     }
     out
 }
@@ -98,15 +123,23 @@ pub fn append_components(doc: &mut DxfDocument, m: &Model) -> Result<CompBlocksR
     let mut rep = CompBlocksReport::default();
     for r in &recs {
         if !fams.contains_key(&r.family_id) {
-            fams.insert(r.family_id, Arc::new(m.family(r.family_id).map_err(|e| e.to_string())?));
+            fams.insert(
+                r.family_id,
+                Arc::new(m.family(r.family_id).map_err(|e| e.to_string())?),
+            );
         }
         let f = fams[&r.family_id].clone();
         if !tvals.contains_key(&r.type_id) {
-            tvals.insert(r.type_id, m.comp_type_values(r.type_id).map_err(|e| e.to_string())?);
+            tvals.insert(
+                r.type_id,
+                m.comp_type_values(r.type_id).map_err(|e| e.to_string())?,
+            );
         }
         let at = format!("comp:{}", r.id);
         let iv = f.assignments(&r.vals).map_err(|e| format!("{at}: {e}"))?;
-        let res = f.resolve(&tvals[&r.type_id], &iv).map_err(|e| format!("{at}: {e}"))?;
+        let res = f
+            .resolve(&tvals[&r.type_id], &iv)
+            .map_err(|e| format!("{at}: {e}"))?;
         let key = (r.type_id, cache_key(&res));
         let attrs = attributes(r, &systems);
         let name = match variants.get(&key) {
@@ -124,7 +157,9 @@ pub fn append_components(doc: &mut DxfDocument, m: &Model) -> Result<CompBlocksR
                     name = format!("{base}~{i}");
                     i += 1;
                 }
-                let built = f.build(&res, Lod::Medium).map_err(|e| format!("{at}: {e}"))?;
+                let built = f
+                    .build(&res, Lod::Medium)
+                    .map_err(|e| format!("{at}: {e}"))?;
                 let mut b = Block::new(name.clone());
                 b.entities = built
                     .plan
@@ -157,7 +192,11 @@ pub fn append_components(doc: &mut DxfDocument, m: &Model) -> Result<CompBlocksR
             }
         };
         let layer = category_layer(r.category);
-        if !doc.layers.iter().any(|l| l.name.eq_ignore_ascii_case(&layer)) {
+        if !doc
+            .layers
+            .iter()
+            .any(|l| l.name.eq_ignore_ascii_case(&layer))
+        {
             doc.layers.push(Layer {
                 name: layer.clone(),
                 flags: 0,

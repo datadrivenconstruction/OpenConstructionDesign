@@ -3,8 +3,8 @@
 //! Event scripts (INTERACTIONS.md §2): `parse` text into steps, `run` them on an
 //! `Editor` without a window and compare the checks, `record` a live session back into text.
 //! Deterministic: time comes only from `tick`/`hover`, no clock, no randomness.
-use super::input::{Btn, Input, Key, Mods};
 use super::adapter::{PlanAdapter, SectionAdapter, View3dAdapter, ViewAdapter};
+use super::input::{Btn, Input, Key, Mods};
 use super::pointer::{Pointer, ViewKind, WorkPlane};
 use super::scope::{Scope, ToolId};
 use super::Interaction;
@@ -151,7 +151,11 @@ struct Lexer<'a> {
 
 impl Lexer<'_> {
     fn err(&self, at: usize, msg: impl Into<String>) -> ParseErr {
-        ParseErr { line: self.line, col: at - self.col0 + 1, msg: msg.into() }
+        ParseErr {
+            line: self.line,
+            col: at - self.col0 + 1,
+            msg: msg.into(),
+        }
     }
 
     /// Text up to the bracket that closes the one at `i` (quotes respected).
@@ -331,14 +335,18 @@ fn events(name: &str, args: Option<&str>) -> Result<Vec<Ev>, String> {
             v.push(Ev::In(Input::Release(q.into(), Btn::Left)));
             Ok(v)
         }
-        "key" => key_named(need()?).map(|e| vec![e]).ok_or_else(|| format!("key: unknown key {}", need().unwrap_or(""))),
+        "key" => key_named(need()?)
+            .map(|e| vec![e])
+            .ok_or_else(|| format!("key: unknown key {}", need().unwrap_or(""))),
         "type" => {
             let s = unquote(need()?).ok_or_else(|| "type: expected \"text\"".to_string())?;
             Ok(s.chars().map(|c| Ev::In(Input::Char(c))).collect())
         }
         "mod" => {
             let a = need()?;
-            let (k, d) = a.split_once(',').ok_or_else(|| "mod: expected (Shift|Ctrl|Alt, down|up)".to_string())?;
+            let (k, d) = a
+                .split_once(',')
+                .ok_or_else(|| "mod: expected (Shift|Ctrl|Alt, down|up)".to_string())?;
             let k = match k.trim() {
                 "Shift" => ModKey::Shift,
                 "Ctrl" => ModKey::Ctrl,
@@ -354,13 +362,22 @@ fn events(name: &str, args: Option<&str>) -> Result<Vec<Ev>, String> {
         }
         "hover" => {
             let a = need()?;
-            let (xy, ms) = a.rsplit_once(',').ok_or_else(|| "hover: expected (x,y,ms)".to_string())?;
-            let ms = ms.trim().parse::<u64>().map_err(|_| format!("hover: bad ms {ms}"))?;
+            let (xy, ms) = a
+                .rsplit_once(',')
+                .ok_or_else(|| "hover: expected (x,y,ms)".to_string())?;
+            let ms = ms
+                .trim()
+                .parse::<u64>()
+                .map_err(|_| format!("hover: bad ms {ms}"))?;
             Ok(vec![Ev::In(Input::Move(ptr(xy)?)), Ev::Wait(ms)])
         }
         "tick" => {
             let a = need()?;
-            Ok(vec![Ev::Wait(a.trim().parse::<u64>().map_err(|_| format!("tick: bad ms {a}"))?)])
+            Ok(vec![Ev::Wait(
+                a.trim()
+                    .parse::<u64>()
+                    .map_err(|_| format!("tick: bad ms {a}"))?,
+            )])
         }
         "tool" => {
             let t = need()?.trim().to_string();
@@ -374,7 +391,10 @@ fn events(name: &str, args: Option<&str>) -> Result<Vec<Ev>, String> {
             let kind = match v {
                 "plan" => ViewKind::Plan { level: 0 },
                 "3d" => ViewKind::View3d,
-                _ => match v.strip_prefix("section:").and_then(|n| n.trim().parse().ok()) {
+                _ => match v
+                    .strip_prefix("section:")
+                    .and_then(|n| n.trim().parse().ok())
+                {
                     Some(view) => ViewKind::Section { view },
                     None => return Err(format!("view: view not supported: {v}")),
                 },
@@ -388,7 +408,10 @@ fn events(name: &str, args: Option<&str>) -> Result<Vec<Ev>, String> {
 }
 
 fn check(name: &str, prefix: bool, v: &str) -> Result<What, String> {
-    let count = || v.parse::<usize>().map_err(|_| format!("{name}: expected a count, got {v}"));
+    let count = || {
+        v.parse::<usize>()
+            .map_err(|_| format!("{name}: expected a count, got {v}"))
+    };
     let text = || unquote(v).ok_or_else(|| format!("{name}: expected \"text\""));
     if prefix {
         return match name {
@@ -398,18 +421,31 @@ fn check(name: &str, prefix: bool, v: &str) -> Result<What, String> {
     }
     if let Some(t) = name.strip_prefix("rows(").and_then(|t| t.strip_suffix(')')) {
         let ok = !t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-        return if ok { Ok(What::Rows(t.to_string(), count()?)) } else { Err(format!("rows: bad table {t}")) };
+        return if ok {
+            Ok(What::Rows(t.to_string(), count()?))
+        } else {
+            Err(format!("rows: bad table {t}"))
+        };
     }
     if let Some(r) = name.strip_prefix("wall[") {
-        let (i, end) = r.split_once(']').ok_or_else(|| format!("{name}: expected wall[i].a or wall[i].b"))?;
-        let i = i.parse::<usize>().map_err(|_| format!("{name}: bad index {i}"))?;
+        let (i, end) = r
+            .split_once(']')
+            .ok_or_else(|| format!("{name}: expected wall[i].a or wall[i].b"))?;
+        let i = i
+            .parse::<usize>()
+            .map_err(|_| format!("{name}: bad index {i}"))?;
         let b = match end {
             ".a" => false,
             ".b" => true,
             _ => return Err(format!("{name}: expected wall[i].a or wall[i].b")),
         };
-        let p = v.strip_prefix('(').and_then(|r| r.strip_suffix(')')).and_then(point);
-        return p.map(|p| What::WallEnd(i, b, p)).ok_or_else(|| format!("{name}: expected (x,y), got {v}"));
+        let p = v
+            .strip_prefix('(')
+            .and_then(|r| r.strip_suffix(')'))
+            .and_then(point);
+        return p
+            .map(|p| What::WallEnd(i, b, p))
+            .ok_or_else(|| format!("{name}: expected (x,y), got {v}"));
     }
     match name {
         "walls" => Ok(What::Walls(count()?)),
@@ -436,7 +472,11 @@ fn check(name: &str, prefix: bool, v: &str) -> Result<What, String> {
         }
         "scope" => {
             let ok = super::ScopeKind::ALL.iter().any(|k| format!("{k:?}") == v);
-            if ok { Ok(What::Scope(v.to_string())) } else { Err(format!("scope: unknown kind {v}")) }
+            if ok {
+                Ok(What::Scope(v.to_string()))
+            } else {
+                Err(format!("scope: unknown kind {v}"))
+            }
         }
         "outcome" => v
             .strip_prefix("Commit(")
@@ -459,12 +499,21 @@ fn check(name: &str, prefix: bool, v: &str) -> Result<What, String> {
 fn setup_line(s: &mut Setup, name: &str, v: &str) -> Result<(), String> {
     match name {
         "zoom" => {
-            s.zoom = Some(num(v).filter(|z| *z > 0.0).ok_or_else(|| format!("zoom: bad value {v}"))?);
+            s.zoom = Some(
+                num(v)
+                    .filter(|z| *z > 0.0)
+                    .ok_or_else(|| format!("zoom: bad value {v}"))?,
+            );
         }
         "walls" => {
-            let body = v.strip_prefix('[').and_then(|r| r.strip_suffix(']')).ok_or("walls: expected [(x,y)-(x,y) …]")?;
+            let body = v
+                .strip_prefix('[')
+                .and_then(|r| r.strip_suffix(']'))
+                .ok_or("walls: expected [(x,y)-(x,y) …]")?;
             for seg in body.split_whitespace() {
-                let (a, b) = seg.split_once(")-(").ok_or_else(|| format!("walls: bad segment {seg}"))?;
+                let (a, b) = seg
+                    .split_once(")-(")
+                    .ok_or_else(|| format!("walls: bad segment {seg}"))?;
                 let a = a.strip_prefix('(').and_then(point);
                 let b = b.strip_suffix(')').and_then(point);
                 match (a, b) {
@@ -474,13 +523,20 @@ fn setup_line(s: &mut Setup, name: &str, v: &str) -> Result<(), String> {
             }
         }
         "levels" => {
-            let body = v.strip_prefix('[').and_then(|r| r.strip_suffix(']')).ok_or("levels: expected [z …]")?;
+            let body = v
+                .strip_prefix('[')
+                .and_then(|r| r.strip_suffix(']'))
+                .ok_or("levels: expected [z …]")?;
             for z in body.split(',') {
-                s.levels.push(num(z).ok_or_else(|| format!("levels: bad elevation {z}"))?);
+                s.levels
+                    .push(num(z).ok_or_else(|| format!("levels: bad elevation {z}"))?);
             }
         }
         "level" => {
-            let k: usize = v.trim().parse().map_err(|_| format!("level: expected 1, 2, …, got {v}"))?;
+            let k: usize = v
+                .trim()
+                .parse()
+                .map_err(|_| format!("level: expected 1, 2, …, got {v}"))?;
             s.level = Some(k);
         }
         _ => return Err(format!("unknown setting {name}")),
@@ -496,7 +552,12 @@ pub fn parse(src: &str) -> Result<Script, ParseErr> {
             continue;
         }
         let chars: Vec<char> = raw.chars().collect();
-        let mut lx = Lexer { s: &chars, i: 0, line: n + 1, col0: 0 };
+        let mut lx = Lexer {
+            s: &chars,
+            i: 0,
+            line: n + 1,
+            col0: 0,
+        };
         let mut checks = false;
         while let Some((at, t)) = lx.next()? {
             let err = |m: String| lx.err(at, m);
@@ -509,7 +570,11 @@ pub fn parse(src: &str) -> Result<Script, ParseErr> {
                 }
                 Tok::Check(name, prefix, v) if checks => {
                     let what = check(&name, prefix, &v).map_err(err)?;
-                    sc.steps.last_mut().expect("arrow follows an event").1.push(Check { line: n + 1, what });
+                    sc.steps
+                        .last_mut()
+                        .expect("arrow follows an event")
+                        .1
+                        .push(Check { line: n + 1, what });
                 }
                 Tok::Check(name, _, v) if sc.steps.is_empty() => {
                     setup_line(&mut sc.setup, &name, &v).map_err(err)?;
@@ -532,7 +597,9 @@ type ArmFn = Box<dyn Fn(&mut Editor)>;
 
 const MOD_OPS: [crate::modify_tools::Op; 12] = {
     use crate::modify_tools::Op::*;
-    [Move, Copy, Rotate, Mirror, MirrorDraw, Array, Offset, Trim, Extend, Split, Align, Scale]
+    [
+        Move, Copy, Rotate, Mirror, MirrorDraw, Array, Offset, Trim, Extend, Split, Align, Scale,
+    ]
 };
 
 /// Arm a tool by hotkey (INTERACTIONS §0.1) or ribbon command id.
@@ -617,7 +684,15 @@ fn arm_fn(name: &str) -> Option<ArmFn> {
                 ("ann.dim_chain", A::DimChain),
             ];
             use crate::topo::Tool as T;
-            let topo = [T::Points, T::Boundary, T::Region, T::Pad, T::Smooth, T::Flatten, T::Edit];
+            let topo = [
+                T::Points,
+                T::Boundary,
+                T::Region,
+                T::Pad,
+                T::Smooth,
+                T::Flatten,
+                T::Edit,
+            ];
             if let Some(&(_, k)) = ann.iter().find(|a| a.0 == id) {
                 Box::new(move |ed: &mut Editor| crate::annot_text::arm(ed, k, lang))
             } else if let Some(&t) = topo.iter().find(|t| t.command() == id) {
@@ -629,7 +704,10 @@ fn arm_fn(name: &str) -> Option<ArmFn> {
             {
                 Box::new(move |ed: &mut Editor| crate::solid_tools::arm(ed, k, v, lang))
             } else {
-                let k = crate::tools::Kind::ALL.iter().copied().find(|k| k.commands().iter().any(|c| *c == id))?;
+                let k = crate::tools::Kind::ALL
+                    .iter()
+                    .copied()
+                    .find(|k| k.commands().iter().any(|c| *c == id))?;
                 Box::new(move |ed: &mut Editor| crate::tools::arm(ed, k, lang))
             }
         }
@@ -677,13 +755,16 @@ fn joints(ed: &Editor) -> usize {
 }
 
 fn points(ed: &Editor) -> usize {
-    ed.model_tool().map_or(ed.wall_draft().points.len(), |a| a.pts.len())
+    ed.model_tool()
+        .map_or(ed.wall_draft().points.len(), |a| a.pts.len())
 }
 
 fn rows(ed: &Editor, t: &str) -> Result<usize, String> {
     ed.model
         .sql()
-        .query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get::<_, i64>(0))
+        .query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| {
+            r.get::<_, i64>(0)
+        })
         .map(|n| n as usize)
         .map_err(|e| e.to_string())
 }
@@ -698,19 +779,38 @@ fn hint(s: &Scope) -> String {
 
 /// Compare one check; `Err((want, got))` on a mismatch.
 fn verify(ed: &Editor, base: u64, added: usize, w: &What) -> Result<(), (String, String)> {
-    let eq = |want: String, got: String| if want == got { Ok(()) } else { Err((want, got)) };
+    let eq = |want: String, got: String| {
+        if want == got {
+            Ok(())
+        } else {
+            Err((want, got))
+        }
+    };
     let scope = ed.ix.scope();
     let snap = snap_now(ed);
     match w {
         What::Walls(n) => eq(format!("walls={n}"), format!("walls={}", ed.walls.len())),
         What::Joints(n) => eq(format!("joints={n}"), format!("joints={}", joints(ed))),
-        What::Journal(n) => eq(format!("journal=+{n}"), format!("journal=+{}", ed.pushes - base)),
-        What::Selected(n) => eq(format!("selected={n}"), format!("selected={}", ed.selection.len())),
-        What::Commit(n) => eq(format!("outcome=Commit({n})"), format!("outcome=Commit({added})")),
+        What::Journal(n) => eq(
+            format!("journal=+{n}"),
+            format!("journal=+{}", ed.pushes - base),
+        ),
+        What::Selected(n) => eq(
+            format!("selected={n}"),
+            format!("selected={}", ed.selection.len()),
+        ),
+        What::Commit(n) => eq(
+            format!("outcome=Commit({n})"),
+            format!("outcome=Commit({added})"),
+        ),
         What::Status(t) => eq(t.clone(), ed.status.clone().unwrap_or_default()),
         What::StatusPrefix(t) => {
             let got = ed.status.clone().unwrap_or_default();
-            if got.starts_with(t.as_str()) { Ok(()) } else { Err((format!("{t}…"), got)) }
+            if got.starts_with(t.as_str()) {
+                Ok(())
+            } else {
+                Err((format!("{t}…"), got))
+            }
         }
         What::State(n) => {
             let got = match scope {
@@ -723,7 +823,11 @@ fn verify(ed: &Editor, base: u64, added: usize, w: &What) -> Result<(), (String,
         What::Scope(k) => eq(k.clone(), format!("{:?}", scope.kind())),
         What::Hint(h) => eq(h.clone(), hint(scope)),
         What::Refusal(k) => {
-            let by_value = ed.ix.last_refusal.as_ref().is_some_and(|r| r.code.as_str() == k.as_str() || r.msg_key == k.as_str());
+            let by_value = ed
+                .ix
+                .last_refusal
+                .as_ref()
+                .is_some_and(|r| r.code.as_str() == k.as_str() || r.msg_key == k.as_str());
             let refused = matches!(
                 ed.status_sev.as_ref().map(|s| s.0),
                 Some(crate::status::Severity::Refusal | crate::status::Severity::Error)
@@ -738,7 +842,11 @@ fn verify(ed: &Editor, base: u64, added: usize, w: &What) -> Result<(), (String,
         What::Snap(k) => {
             let got = snap.map_or("none".to_string(), |s| format!("{:?}", s.0));
             let base_kind = got.split('(').next().unwrap_or("");
-            if base_kind == k.as_str() { Ok(()) } else { Err((format!("snap={k}"), format!("snap={got}"))) }
+            if base_kind == k.as_str() {
+                Ok(())
+            } else {
+                Err((format!("snap={k}"), format!("snap={got}")))
+            }
         }
         What::SnapAt(p) => {
             let got = snap.map(|s| s.1);
@@ -779,9 +887,18 @@ pub fn adapter_of(ed: &Editor, v: ViewKind) -> Option<Box<dyn ViewAdapter>> {
             z: ed.elevation,
         }),
         ViewKind::View3d => {
-            let cam = ddc_render::OrbitCamera { distance: 40.0, ..Default::default() };
+            let cam = ddc_render::OrbitCamera {
+                distance: 40.0,
+                ..Default::default()
+            };
             let plane = WorkPlane::level(ed.level, ed.elevation);
-            Box::new(View3dAdapter::new(&cam, [0.0, 0.0], SCREEN, ed.elevation, plane))
+            Box::new(View3dAdapter::new(
+                &cam,
+                [0.0, 0.0],
+                SCREEN,
+                ed.elevation,
+                plane,
+            ))
         }
         ViewKind::Section { view } => {
             let sp = ed.view_spec(view)?;
@@ -818,14 +935,22 @@ pub fn run_in(ed: &mut Editor, s: &Script, view: Option<ViewKind>) -> Report {
     let mut report = Report::default();
     for (i, z) in s.setup.levels.iter().enumerate() {
         if let Err(e) = ed.model.add_level(&format!("L{}", i + 2), *z) {
-            report.failures.push(Failure { line: 0, want: format!("level at {z}"), got: e.to_string() });
+            report.failures.push(Failure {
+                line: 0,
+                want: format!("level at {z}"),
+                got: e.to_string(),
+            });
         }
     }
     if let Some(k) = s.setup.level {
         let ls = ed.model.level_list().unwrap_or_default();
         match ls.get(k.wrapping_sub(1)) {
             Some(l) => ed.set_level(l.0),
-            None => report.failures.push(Failure { line: 0, want: format!("level {k}"), got: format!("{} levels", ls.len()) }),
+            None => report.failures.push(Failure {
+                line: 0,
+                want: format!("level {k}"),
+                got: format!("{} levels", ls.len()),
+            }),
         }
     }
     if !s.setup.walls.is_empty() {
@@ -851,7 +976,11 @@ pub fn run_in(ed: &mut Editor, s: &Script, view: Option<ViewKind>) -> Report {
                 if view.is_none() {
                     ad = adapter_of(ed, *v);
                     if ad.is_none() {
-                        report.failures.push(Failure { line: 0, want: format!("view {v:?}"), got: "no such view".into() });
+                        report.failures.push(Failure {
+                            line: 0,
+                            want: format!("view {v:?}"),
+                            got: "no such view".into(),
+                        });
                     }
                 }
             }
@@ -888,7 +1017,11 @@ pub fn run_in(ed: &mut Editor, s: &Script, view: Option<ViewKind>) -> Report {
         let added = ed.walls.len().saturating_sub(walls);
         for c in checks {
             if let Err((want, got)) = verify(ed, base, added, &c.what) {
-                report.failures.push(Failure { line: c.line, want, got });
+                report.failures.push(Failure {
+                    line: c.line,
+                    want,
+                    got,
+                });
             }
         }
     }
@@ -912,7 +1045,10 @@ pub fn record(ed: &Editor) -> String {
     let Some((tool, inputs)) = &ed.ix.rec else {
         return String::new();
     };
-    let mut out: Vec<String> = tool.map(|ToolId(t)| format!("tool({t})")).into_iter().collect();
+    let mut out: Vec<String> = tool
+        .map(|ToolId(t)| format!("tool({t})"))
+        .into_iter()
+        .collect();
     let mut typed = String::new();
     let mut last_tick = 0u64;
     let mut mods = Mods::NONE;
@@ -954,9 +1090,11 @@ pub fn record(ed: &Editor) -> String {
             }
             Input::Mods(m) => {
                 let mut v = vec![];
-                for (name, was, now) in
-                    [("Shift", mods.shift, m.shift), ("Ctrl", mods.ctrl, m.ctrl), ("Alt", mods.alt, m.alt)]
-                {
+                for (name, was, now) in [
+                    ("Shift", mods.shift, m.shift),
+                    ("Ctrl", mods.ctrl, m.ctrl),
+                    ("Alt", mods.alt, m.alt),
+                ] {
                     if was != now {
                         v.push(format!("mod({name},{})", if now { "down" } else { "up" }));
                     }
@@ -1027,7 +1165,12 @@ mod tests {
             .map(|c| format!("quote({})", c.unwrap()))
             .collect();
         let sql = format!("SELECT {} FROM op ORDER BY seq", cols.join("||'|'||"));
-        db.prepare(&sql).unwrap().query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
+        db.prepare(&sql)
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(|r| r.unwrap())
+            .collect()
     }
 
     #[test]
@@ -1045,7 +1188,10 @@ mod tests {
             Input::Char('0'),
             Input::Key(Key::Enter, Mods::NONE),
             Input::Tick(40),
-            Input::Mods(Mods { shift: true, ..Mods::NONE }),
+            Input::Mods(Mods {
+                shift: true,
+                ..Mods::NONE
+            }),
             Input::Click(v2(4.5, 3.25).into(), Btn::Left),
             Input::Mods(Mods::NONE),
             Input::Key(Key::Escape, Mods::NONE),
@@ -1056,8 +1202,14 @@ mod tests {
         }
         assert!(!live.walls.is_empty());
         let text = record(&live);
-        assert!(text.starts_with("tool(arch.wall)\nmove(0,0)\nclick(0,0)"), "{text}");
-        assert!(text.contains("type(\"4500\")") && text.contains("tick(40)"), "{text}");
+        assert!(
+            text.starts_with("tool(arch.wall)\nmove(0,0)\nclick(0,0)"),
+            "{text}"
+        );
+        assert!(
+            text.contains("type(\"4500\")") && text.contains("tick(40)"),
+            "{text}"
+        );
         let s = parse(&text).unwrap();
         let mut again = Editor::new_in_memory().unwrap();
         assert!(run(&mut again, &s).ok());
@@ -1071,7 +1223,14 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         let r = run(&mut ed, &s);
         assert_eq!(r.failures.len(), 2, "{r:?}");
-        assert_eq!(r.failures[0], Failure { line: 2, want: "walls=2".into(), got: "walls=1".into() });
+        assert_eq!(
+            r.failures[0],
+            Failure {
+                line: 2,
+                want: "walls=2".into(),
+                got: "walls=1".into()
+            }
+        );
         assert_eq!(r.failures[1].line, 2);
         assert_eq!(r.failures[1].want, "Idle");
     }

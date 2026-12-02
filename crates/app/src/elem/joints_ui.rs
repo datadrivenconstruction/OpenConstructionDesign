@@ -45,7 +45,13 @@ fn kind_label(k: JointKind) -> String {
 }
 
 /// A joint at the instances' anchors: on `a`'s origin for the ground, midway between two.
-pub fn new_joint(m: &Model, kind: JointKind, a: i64, b: Option<i64>, axis: Axis) -> Result<JointSpec, Error> {
+pub fn new_joint(
+    m: &Model,
+    kind: JointKind,
+    a: i64,
+    b: Option<i64>,
+    axis: Axis,
+) -> Result<JointSpec, Error> {
     let pa = m.joint_anchor(a)?;
     let o = match b {
         Some(b) => {
@@ -75,7 +81,9 @@ pub fn parse_limits(s: &str, angle: bool, u: Units) -> Option<Option<(f64, f64)>
     let (lo, hi) = s.split_once("..")?;
     let one = |t: &str| -> Option<f64> {
         if angle {
-            ddc_ui::numparse::parse(t.trim(), ui_decimal_mark()).ok().map(f64::to_radians)
+            ddc_ui::numparse::parse(t.trim(), ui_decimal_mark())
+                .ok()
+                .map(f64::to_radians)
         } else {
             // a slide limit may lie below the joint origin: signed, unlike a length field
             parse_typed_signed(t.trim(), u, ui_decimal_mark()).ok()
@@ -171,12 +179,24 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
         match &s.dof {
             Ok(d) => {
                 ui_kit::kv_num(ui, &tr("features.dof", &[]), d.dof.to_string());
-                ui_kit::kv_num(ui, &tr("features.rank", &[]), format!("{} / {}", d.rank, d.equations));
+                ui_kit::kv_num(
+                    ui,
+                    &tr("features.rank", &[]),
+                    format!("{} / {}", d.rank, d.equations),
+                );
                 if !d.redundant.is_empty() {
-                    ui_kit::kv(ui, &tr("features.redundant", &[]), d.redundant.len().to_string());
+                    ui_kit::kv(
+                        ui,
+                        &tr("features.redundant", &[]),
+                        d.redundant.len().to_string(),
+                    );
                 }
                 if d.residual > 1e-6 {
-                    ui_kit::kv(ui, &tr("features.broken", &[]), display_length(d.residual, u));
+                    ui_kit::kv(
+                        ui,
+                        &tr("features.broken", &[]),
+                        display_length(d.residual, u),
+                    );
                 }
             }
             Err(e) => ui_kit::kv(ui, &tr("features.dof", &[]), e.clone()),
@@ -222,8 +242,19 @@ fn joint_rows(
     if let Some(a) = ang {
         let key = egui::Id::new(("param1.jangle", j.id));
         let mut v = temp(ui, key, rev, a.to_degrees());
-        let (lo, hi) = j.rot.map_or((-360.0, 360.0), |l| (l.0.to_degrees(), l.1.to_degrees()));
-        let done = ui_kit::kv_field(ui, key, &tr("features.angle", &[]), &mut v, ui_kit::NumKind::DEG, lo, hi, "\u{b0}");
+        let (lo, hi) = j
+            .rot
+            .map_or((-360.0, 360.0), |l| (l.0.to_degrees(), l.1.to_degrees()));
+        let done = ui_kit::kv_field(
+            ui,
+            key,
+            &tr("features.angle", &[]),
+            &mut v,
+            ui_kit::NumKind::DEG,
+            lo,
+            hi,
+            "\u{b0}",
+        );
         ui.data_mut(|d| d.insert_temp(key, (rev, v)));
         if done && (v - a.to_degrees()).abs() > 1e-9 {
             *todo = Some(Act::Drive(j.id, Coord::Angle, v.to_radians()));
@@ -233,19 +264,38 @@ fn joint_rows(
         let key = egui::Id::new(("param1.jslide", j.id));
         let mut v = temp(ui, key, rev, x);
         let (lo, hi) = j.slide.unwrap_or((-1000.0, 1000.0));
-        let done = ui_kit::kv_field(ui, key, &tr("features.slide", &[]), &mut v, ui_kit::NumKind::Len(u), lo, hi, unit_label(u));
+        let done = ui_kit::kv_field(
+            ui,
+            key,
+            &tr("features.slide", &[]),
+            &mut v,
+            ui_kit::NumKind::Len(u),
+            lo,
+            hi,
+            unit_label(u),
+        );
         ui.data_mut(|d| d.insert_temp(key, (rev, v)));
         if done && (v - x).abs() > 1e-9 {
             *todo = Some(Act::Drive(j.id, Coord::Slide, v));
         }
     }
-    for (angle, on, cur) in [(true, j.kind.turns(), j.rot), (false, j.kind.slides(), j.slide)] {
+    for (angle, on, cur) in [
+        (true, j.kind.turns(), j.rot),
+        (false, j.kind.slides(), j.slide),
+    ] {
         if !on {
             continue;
         }
         let key = egui::Id::new(("param1.jlim", j.id, angle));
         let mut b = temp(ui, key, rev, limits_text(cur, angle, u));
-        let label = tr(if angle { "features.rot_limits" } else { "features.slide_limits" }, &[]);
+        let label = tr(
+            if angle {
+                "features.rot_limits"
+            } else {
+                "features.slide_limits"
+            },
+            &[],
+        );
         if let Some(t) = ui_kit::kv_edit(ui, &label, &mut b, "", &tr("features.limits_tip", &[])) {
             match parse_limits(&t, angle, u) {
                 Some(l) => {
@@ -270,8 +320,12 @@ fn add_row(ui: &mut egui::Ui, ed: &Editor, id: i64, todo: &mut Option<Act>) {
     let partner = (others.len() == 1).then(|| others[0]);
     let kk = egui::Id::new(("features.new_kind", id));
     let ak = egui::Id::new(("features.new_axis", id));
-    let mut kind = ui.data(|d| d.get_temp::<JointKind>(kk)).unwrap_or(JointKind::Revolute);
-    let mut axis = ui.data(|d| d.get_temp::<Axis>(ak)).unwrap_or(Axis::Vertical);
+    let mut kind = ui
+        .data(|d| d.get_temp::<JointKind>(kk))
+        .unwrap_or(JointKind::Revolute);
+    let mut axis = ui
+        .data(|d| d.get_temp::<Axis>(ak))
+        .unwrap_or(Axis::Vertical);
     let th = ddc_ui::theme::of(ui.ctx());
     ui_kit::props(ui, &format!("param1.new_joint.{id}"), |ui| {
         let labels: Vec<String> = JointKind::ALL.iter().map(|k| kind_label(*k)).collect();
@@ -311,10 +365,18 @@ mod tests {
         assert_eq!(parse_limits("", true, u), Some(None));
         let r = parse_limits("-90 .. 45", true, u).unwrap().unwrap();
         assert!((r.0 + std::f64::consts::FRAC_PI_2).abs() < 1e-12);
-        assert_eq!(parse_limits(&limits_text(Some(r), true, u), true, u).map(|l| l.is_some()), Some(true));
+        assert_eq!(
+            parse_limits(&limits_text(Some(r), true, u), true, u).map(|l| l.is_some()),
+            Some(true)
+        );
         assert_eq!(parse_limits("10", true, u), None);
-        let s = parse_limits(&limits_text(Some((-0.5, 1.25)), false, u), false, u).unwrap().unwrap();
-        assert!((s.0 + 0.5).abs() < 1e-9 && (s.1 - 1.25).abs() < 1e-9, "{s:?}");
+        let s = parse_limits(&limits_text(Some((-0.5, 1.25)), false, u), false, u)
+            .unwrap()
+            .unwrap();
+        assert!(
+            (s.0 + 0.5).abs() < 1e-9 && (s.1 - 1.25).abs() < 1e-9,
+            "{s:?}"
+        );
     }
 
     #[test]

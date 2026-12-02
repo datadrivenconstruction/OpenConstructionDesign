@@ -89,7 +89,11 @@ pub fn prism(m: &mut Mesh, ring: &[V2], o: V3, eu: V3, ev: V3, ew: V3) {
     if p.len() < 3 || ew.len() < 1e-9 {
         return;
     }
-    let row = |w: V3| p.iter().map(|q| o + eu * q.x + ev * q.y + w).collect::<Vec<_>>();
+    let row = |w: V3| {
+        p.iter()
+            .map(|q| o + eu * q.x + ev * q.y + w)
+            .collect::<Vec<_>>()
+    };
     Rows {
         rows: vec![row(V3::default()), row(ew)],
         closed: false,
@@ -103,7 +107,12 @@ pub fn block(m: &mut Mesh, lo: V3, hi: V3) {
     if hi.x - lo.x < 1e-6 || hi.y - lo.y < 1e-6 || hi.z - lo.z < 1e-6 {
         return;
     }
-    let r = [v2(lo.x, lo.y), v2(hi.x, lo.y), v2(hi.x, hi.y), v2(lo.x, hi.y)];
+    let r = [
+        v2(lo.x, lo.y),
+        v2(hi.x, lo.y),
+        v2(hi.x, hi.y),
+        v2(lo.x, hi.y),
+    ];
     prism(m, &r, v3(0.0, 0.0, lo.z), X, Y, v3(0.0, 0.0, hi.z - lo.z));
 }
 
@@ -219,13 +228,20 @@ pub fn tube(m: &mut Mesh, path: &[V3], r: f64, sides: usize) {
         return;
     }
     let ring = ngon(r, sides);
-    let dirs: Vec<V3> = path.windows(2).map(|w| (w[1] - w[0]).normalized()).collect();
+    let dirs: Vec<V3> = path
+        .windows(2)
+        .map(|w| (w[1] - w[0]).normalized())
+        .collect();
     // frames carried along the segments (no twist from one to the next)
     let mut us = Vec::with_capacity(dirs.len());
     let (mut u, _) = across(dirs[0]);
     for d in &dirs {
         let w = u - *d * u.dot(*d);
-        u = if w.len() < 1e-6 { across(*d).0 } else { w.normalized() };
+        u = if w.len() < 1e-6 {
+            across(*d).0
+        } else {
+            w.normalized()
+        };
         us.push(u);
     }
     let rows: Vec<Vec<V3>> = (0..n)
@@ -325,7 +341,14 @@ mod tests {
         assert!(closed_out(&m));
         assert!((m.volume() - 6.0).abs() < 1e-9);
         let mut m = Mesh::default();
-        prism(&mut m, &ngon(0.5, 24), v3(0.0, 0.0, 0.0), X, Z, v3(0.0, -2.0, 0.0));
+        prism(
+            &mut m,
+            &ngon(0.5, 24),
+            v3(0.0, 0.0, 0.0),
+            X,
+            Z,
+            v3(0.0, -2.0, 0.0),
+        );
         assert!(closed_out(&m), "a prism along -y still turns outward");
     }
 
@@ -345,12 +368,21 @@ mod tests {
 
     #[test]
     fn tube_is_closed_round_and_mitred() {
-        let path = [v3(0.0, 0.0, 0.0), v3(2.0, 0.0, 1.0), v3(3.0, 0.0, 1.0), v3(3.0, 2.0, 1.0)];
+        let path = [
+            v3(0.0, 0.0, 0.0),
+            v3(2.0, 0.0, 1.0),
+            v3(3.0, 0.0, 1.0),
+            v3(3.0, 2.0, 1.0),
+        ];
         let mut m = Mesh::default();
         tube(&mut m, &path, 0.02, 16);
         assert!(closed_out(&m));
         let len: f64 = path.windows(2).map(|w| (w[1] - w[0]).len()).sum();
         let area = signed_area(&ngon(0.02, 16));
-        assert!((m.volume() / (area * len) - 1.0).abs() < 0.02, "{}", m.volume() / (area * len));
+        assert!(
+            (m.volume() / (area * len) - 1.0).abs() < 0.02,
+            "{}",
+            m.volume() / (area * len)
+        );
     }
 }

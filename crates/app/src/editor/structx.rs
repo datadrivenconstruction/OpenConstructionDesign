@@ -5,8 +5,8 @@
 //! step, level 3D (one mesh per tag). Helpers live here too, the 3D adapter (`edit3d/struct3d.rs`).
 
 use super::levels::OTHER_LEVEL;
-use crate::scene_ids::EXT_TOPO;
 use super::{Editor, Sel};
+use crate::scene_ids::EXT_TOPO;
 use crate::scene_ids::{EXT_ANALYTICAL, EXT_REBAR};
 use crate::selection::inside_poly;
 use crate::snap::closest_on_segment;
@@ -23,7 +23,17 @@ pub const STRUCT_BASE: u16 = crate::scene_ids::EXT_STRUCT_BASE;
 pub const CATEGORY: &str = "structure";
 /// Elements picked as structural but with their own filter category.
 pub const CORE_BASE: u16 = crate::scene_ids::EXT_CORE_BASE;
-pub const CORE_KINDS: [&str; 9] = ["ramp", "room_sep", "zone", "roof", "stair", "railing", "shaft", "grid", "ref_plane"];
+pub const CORE_KINDS: [&str; 9] = [
+    "ramp",
+    "room_sep",
+    "zone",
+    "roof",
+    "stair",
+    "railing",
+    "shaft",
+    "grid",
+    "ref_plane",
+];
 /// A roof outline is picked by its edges only: its fill would swallow every click of the building.
 pub const ROOF_CODE: u16 = CORE_BASE + 3;
 /// Stair, railing, grid, reference plane (`elem::datum`): their positions in `CORE_KINDS`.
@@ -284,7 +294,12 @@ impl Editor {
             .items
             .iter()
             .filter(|(c, _, rings)| *c == EXT_TOPO && rings.iter().any(|o| inside_poly(p, o)))
-            .map(|(c, id, rings)| (Sel::Ext(*c, *id), rings.iter().map(|o| ring_area(o)).sum::<f64>()))
+            .map(|(c, id, rings)| {
+                (
+                    Sel::Ext(*c, *id),
+                    rings.iter().map(|o| ring_area(o)).sum::<f64>(),
+                )
+            })
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|x| x.0)
     }
@@ -400,9 +415,15 @@ mod tests {
         assert_eq!(kind_of(c), Some("shaft"));
         assert_eq!(category_of(c), "shaft");
         assert!(e.struct_fp.contains(c, id));
-        assert_eq!(e.struct_pick(v2(1.0, 1.0)).map(|x| x.0), Some(Sel::Ext(c, id)));
+        assert_eq!(
+            e.struct_pick(v2(1.0, 1.0)).map(|x| x.0),
+            Some(Sel::Ext(c, id))
+        );
         // the panel fields write through one model op
-        assert_eq!(crate::struct_props::values(&e.model, "shaft", id).unwrap(), vec![0.0, 0.0]);
+        assert_eq!(
+            crate::struct_props::values(&e.model, "shaft", id).unwrap(),
+            vec![0.0, 0.0]
+        );
         crate::struct_props::apply(&mut e.model, "shaft", id, &[0.5, 1.0]).unwrap();
         let t = e.model.shaft(id).unwrap();
         assert_eq!((t.base_offset, t.top_offset), (0.5, 1.0));
@@ -502,7 +523,9 @@ mod tests {
     fn has_wall(e: &Editor, id: i64) -> bool {
         e.model
             .sql()
-            .query_row("SELECT count(*) FROM wall WHERE id=?1", [id], |r| r.get::<_, i64>(0))
+            .query_row("SELECT count(*) FROM wall WHERE id=?1", [id], |r| {
+                r.get::<_, i64>(0)
+            })
             .unwrap()
             > 0
     }

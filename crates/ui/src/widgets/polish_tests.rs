@@ -26,19 +26,33 @@ fn ready(mode: Mode, density: Density) -> (egui::Context, Theme) {
 
 /// Largest channel difference: states differ by hue too, which a luminance ratio does not see.
 fn step(a: Color32, b: Color32) -> u8 {
-    a.r().abs_diff(b.r()).max(a.g().abs_diff(b.g())).max(a.b().abs_diff(b.b()))
+    a.r()
+        .abs_diff(b.r())
+        .max(a.g().abs_diff(b.g()))
+        .max(a.b().abs_diff(b.b()))
 }
 
 /// Chrome recedes, panels sit on it, dialogs and the drawing are lifted off the panels.
 #[test]
 fn surfaces_form_a_visible_ladder() {
     let (l, d) = (sem(false), sem(true));
-    let paper = |m| Tokens::embedded().unwrap().color(m, "canvas.paper").unwrap();
+    let paper = |m| {
+        Tokens::embedded()
+            .unwrap()
+            .color(m, "canvas.paper")
+            .unwrap()
+    };
     let lum = luminance;
     assert!(lum(l.bg_app) < lum(l.bg_panel));
     assert!(lum(l.bg_panel) < lum(l.bg_elevated));
-    assert!(lum(l.bg_panel) < lum(paper(Mode::Light)), "light: the drawing is the brightest");
-    assert!(lum(paper(Mode::Dark)) < lum(d.bg_app), "dark: the drawing is the deepest");
+    assert!(
+        lum(l.bg_panel) < lum(paper(Mode::Light)),
+        "light: the drawing is the brightest"
+    );
+    assert!(
+        lum(paper(Mode::Dark)) < lum(d.bg_app),
+        "dark: the drawing is the deepest"
+    );
     assert!(lum(d.bg_app) < lum(d.bg_panel));
     assert!(lum(d.bg_panel) < lum(d.bg_elevated));
     for (a, b) in [
@@ -56,7 +70,14 @@ fn surfaces_form_a_visible_ladder() {
 fn role_text_passes_aa_on_every_surface() {
     let t = Tokens::embedded().unwrap();
     for mode in MODES {
-        for name in ["bg.app", "bg.panel", "bg.elevated", "bg.input", "bg.sunken", "canvas.paper"] {
+        for name in [
+            "bg.app",
+            "bg.panel",
+            "bg.elevated",
+            "bg.input",
+            "bg.sunken",
+            "canvas.paper",
+        ] {
             let bg = t.color(mode, name).unwrap();
             for role in Role::ALL {
                 let fg = t.color(mode, role.spec().color).unwrap();
@@ -88,7 +109,10 @@ fn state_fills_differ_on_every_surface() {
             assert!(step(surface, hover) >= 8, "{surface:?} hover");
             assert!(step(hover, press) >= 8, "{surface:?} pressed");
             assert!(step(surface, s.accent_subtle) >= 8, "{surface:?} selected");
-            assert!(step(hover, s.accent_subtle) >= 8, "{surface:?} selected and hover");
+            assert!(
+                step(hover, s.accent_subtle) >= 8,
+                "{surface:?} selected and hover"
+            );
             for fill in [hover, press] {
                 assert!(contrast(s.text_primary, fill) >= AA_TEXT);
                 assert!(contrast(s.text_secondary, fill) >= AA_TEXT);
@@ -115,8 +139,14 @@ fn egui_states_step_off_the_raised_rest() {
     for mode in MODES {
         let st = Theme::new(mode, Density::Compact).style();
         let w = &st.visuals.widgets;
-        assert!(step(w.inactive.weak_bg_fill, w.hovered.weak_bg_fill) >= 8, "{mode:?} hover");
-        assert!(step(w.hovered.weak_bg_fill, w.active.weak_bg_fill) >= 8, "{mode:?} pressed");
+        assert!(
+            step(w.inactive.weak_bg_fill, w.hovered.weak_bg_fill) >= 8,
+            "{mode:?} hover"
+        );
+        assert!(
+            step(w.hovered.weak_bg_fill, w.active.weak_bg_fill) >= 8,
+            "{mode:?} pressed"
+        );
     }
 }
 
@@ -200,7 +230,10 @@ fn corner_radii_are_consistent() {
             assert_eq!(w.corner_radius, ctl);
         }
         assert_eq!(v.menu_corner_radius, md);
-        assert_eq!(v.window_corner_radius, egui::CornerRadius::same(radius::LG as u8));
+        assert_eq!(
+            v.window_corner_radius,
+            egui::CornerRadius::same(radius::LG as u8)
+        );
     }
 }
 
@@ -211,14 +244,24 @@ fn shadows_are_restrained_and_ordered() {
         let th = Theme::new(mode, Density::Compact);
         let (a, b, c) = (th.shadow(1), th.shadow(2), th.shadow(3));
         assert!(a.blur < b.blur && b.blur < c.blur, "{mode:?}");
-        assert!(a.offset[1] < b.offset[1] && b.offset[1] < c.offset[1], "{mode:?}");
-        assert!(a.color.a() < b.color.a() && b.color.a() < c.color.a(), "{mode:?}");
+        assert!(
+            a.offset[1] < b.offset[1] && b.offset[1] < c.offset[1],
+            "{mode:?}"
+        );
+        assert!(
+            a.color.a() < b.color.a() && b.color.a() < c.color.a(),
+            "{mode:?}"
+        );
         // the deepest shadow stays within its elevation token: no code path makes it louder
         let v: serde_json::Value = serde_json::from_str(crate::theme::TOKENS_JSON).unwrap();
         let key = if mode == Mode::Dark { "dark" } else { "light" };
         let alpha = v["elevation"][key]["3"]["alpha"].as_f64().unwrap();
         let cap = (alpha * 255.0).round() as u8;
-        assert!(c.color.a() <= cap, "{mode:?} deepest shadow is loud: {}", c.color.a());
+        assert!(
+            c.color.a() <= cap,
+            "{mode:?} deepest shadow is loud: {}",
+            c.color.a()
+        );
     }
 }
 
@@ -266,15 +309,29 @@ fn input_frames(ctx: &egui::Context, th: &Theme, raw: egui::RawInput) -> Vec<Inp
     let mut rects: Vec<(&'static str, egui::Rect)> = vec![];
     let out = ctx.run(raw, |c2| {
         egui::CentralPanel::default().show(c2, |ui| {
-            let o = TextField::new(&mut a).id(egui::Id::new("in.field")).width(160.0).show(ui, th);
+            let o = TextField::new(&mut a)
+                .id(egui::Id::new("in.field"))
+                .width(160.0)
+                .show(ui, th);
             rects.push(("field", o.rect));
-            let o = NumberField::new("in.number", &mut v, NumberFormat::EN).width(160.0).show(ui, th);
+            let o = NumberField::new("in.number", &mut v, NumberFormat::EN)
+                .width(160.0)
+                .show(ui, th);
             rects.push(("number", o.rect));
             let r = dropdown(ui, th, "in.drop", &mut sel, &["x", "y"], Some(160.0));
             rects.push(("dropdown", r.rect));
-            let r = ui.add(egui::TextEdit::singleline(&mut b).id(egui::Id::new("in.edit")).desired_width(160.0));
+            let r = ui.add(
+                egui::TextEdit::singleline(&mut b)
+                    .id(egui::Id::new("in.edit"))
+                    .desired_width(160.0),
+            );
             rects.push(("edit", r.rect));
-            let r = ui.add(text_area(&mut c, th).id(egui::Id::new("in.area")).desired_rows(2).desired_width(160.0));
+            let r = ui.add(
+                text_area(&mut c, th)
+                    .id(egui::Id::new("in.area"))
+                    .desired_rows(2)
+                    .desired_width(160.0),
+            );
             rects.push(("area", r.rect));
             let r = ui.add(egui::DragValue::new(&mut d));
             rects.push(("drag", r.rect));
@@ -297,14 +354,25 @@ fn input_frames(ctx: &egui::Context, th: &Theme, raw: egui::RawInput) -> Vec<Inp
                         && (s.rect.max - rect.max).length() < 0.5
                 })
                 .cloned();
-            let text_x = starts.iter().find(|p| rect.contains(**p)).map(|p| p.x - rect.left());
-            InputFrame { name, rect, frame, text_x }
+            let text_x = starts
+                .iter()
+                .find(|p| rect.contains(**p))
+                .map(|p| p.x - rect.left());
+            InputFrame {
+                name,
+                rect,
+                frame,
+                text_x,
+            }
         })
         .collect()
 }
 
 fn pointer_at(p: egui::Pos2) -> egui::RawInput {
-    egui::RawInput { events: vec![egui::Event::PointerMoved(p)], ..Default::default() }
+    egui::RawInput {
+        events: vec![egui::Event::PointerMoved(p)],
+        ..Default::default()
+    }
 }
 
 /// Every input draws one frame: one corner radius (the control radius), one edge per state
@@ -320,7 +388,10 @@ fn inputs_share_one_frame_in_every_state() {
             let check = |state: &str, got: &[InputFrame], only: &[&str], edge: Color32| {
                 for f in got.iter().filter(|f| only.contains(&f.name)) {
                     let tag = format!("{mode:?} {density:?} {state} {}", f.name);
-                    let fr = f.frame.as_ref().unwrap_or_else(|| panic!("{tag}: no frame"));
+                    let fr = f
+                        .frame
+                        .as_ref()
+                        .unwrap_or_else(|| panic!("{tag}: no frame"));
                     assert_eq!(fr.corner_radius, radius, "{tag}");
                     assert_eq!(fr.stroke, egui::Stroke::new(stroke::CONTROL, edge), "{tag}");
                     if f.name != "drag" {
@@ -334,12 +405,29 @@ fn inputs_share_one_frame_in_every_state() {
                 rest = input_frames(&ctx, &th, away());
             }
             check("rest", &rest, &all, s.border_control);
-            for f in rest.iter().filter(|f| ["field", "number", "dropdown", "drag"].contains(&f.name)) {
-                assert_eq!(f.rect.height(), th.d().control, "{mode:?} {density:?} {} height", f.name);
+            for f in rest
+                .iter()
+                .filter(|f| ["field", "number", "dropdown", "drag"].contains(&f.name))
+            {
+                assert_eq!(
+                    f.rect.height(),
+                    th.d().control,
+                    "{mode:?} {density:?} {} height",
+                    f.name
+                );
             }
-            for f in rest.iter().filter(|f| ["field", "dropdown", "area"].contains(&f.name)) {
-                let x = f.text_x.unwrap_or_else(|| panic!("{density:?} {}: no text", f.name));
-                assert!((x - th.d().pad_x).abs() <= 1.0, "{density:?} {} text at {x}", f.name);
+            for f in rest
+                .iter()
+                .filter(|f| ["field", "dropdown", "area"].contains(&f.name))
+            {
+                let x = f
+                    .text_x
+                    .unwrap_or_else(|| panic!("{density:?} {}: no text", f.name));
+                assert!(
+                    (x - th.d().pad_x).abs() <= 1.0,
+                    "{density:?} {} text at {x}",
+                    f.name
+                );
             }
             for (i, name) in all.iter().enumerate() {
                 let mut got = vec![];

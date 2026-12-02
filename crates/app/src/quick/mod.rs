@@ -411,7 +411,10 @@ pub(crate) fn track_runs(app: &mut EditorApp) {
             app.quick.labels.insert(depth - 1, (kind, name.clone()));
             let text = app.ed.status.take().unwrap_or(name);
             let cased = ddc_ui::notify::sentence_case(text.clone());
-            app.sh.toasts.live.retain(|t| t.text != text && t.text != cased);
+            app.sh
+                .toasts
+                .live
+                .retain(|t| t.text != text && t.text != cased);
             let undo = app.undo_label();
             app.sh
                 .toasts
@@ -841,7 +844,10 @@ mod tests {
         track_runs(&mut a);
         assert_eq!(
             a.quick.last_args,
-            Some(("arch.wall".into(), "\u{441}\u{442}\u{435}\u{43d}\u{430} 250".into()))
+            Some((
+                "arch.wall".into(),
+                "\u{441}\u{442}\u{435}\u{43d}\u{430} 250".into()
+            ))
         );
         a.ed.set_mode(Mode::Select);
         // Russian "repeat" selected in the palette: the wall arguments are not lost
@@ -851,7 +857,10 @@ mod tests {
         track_runs(&mut a);
         assert_eq!(
             a.quick.last_args,
-            Some(("arch.wall".into(), "\u{441}\u{442}\u{435}\u{43d}\u{430} 250".into()))
+            Some((
+                "arch.wall".into(),
+                "\u{441}\u{442}\u{435}\u{43d}\u{430} 250".into()
+            ))
         );
         // the palette hint shows the parse
         a.sh.palette.open = true;

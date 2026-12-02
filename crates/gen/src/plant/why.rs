@@ -85,26 +85,57 @@ pub(super) fn s2(x: f64) -> String {
 }
 
 /// Adds one reason: `key` filled with `args` because of rule `rule_id`.
-pub(super) fn add(out: &mut Vec<Why>, target: &str, rule_id: &str, key: &'static str, args: Vec<(&'static str, String)>) {
+pub(super) fn add(
+    out: &mut Vec<Why>,
+    target: &str,
+    rule_id: &str,
+    key: &'static str,
+    args: Vec<(&'static str, String)>,
+) {
     let x = rules::rule(rule_id);
     let value = rules::def(rule_id).map_or(J::Null, |d| d.value_json(x));
     let effect = why_text::fill(template(key).unwrap_or(key), &args);
-    out.push(Why { target: target.to_string(), rule: rule_id.to_string(), value, source: "builtin".into(), effect, key, args });
+    out.push(Why {
+        target: target.to_string(),
+        rule: rule_id.to_string(),
+        value,
+        source: "builtin".into(),
+        effect,
+        key,
+        args,
+    });
 }
 
 /// Reasons of the layout, the rack, the access, the drains, the supports and the hall.
 pub(super) fn layout(out: &mut Vec<Why>, t: &Topo, lay: &Lay, p: &Piping) {
     let h = &lay.hall;
-    add(out, "hall", "plant.aisle.width", "plant_aisle", vec![("gap", s2(lay.aisle_gap)), ("w", s2(h.walk.1 - h.walk.0))]);
+    add(
+        out,
+        "hall",
+        "plant.aisle.width",
+        "plant_aisle",
+        vec![("gap", s2(lay.aisle_gap)), ("w", s2(h.walk.1 - h.walk.0))],
+    );
     if let Some((a, b, g)) = &lay.spacing {
-        add(out, a, "plant.clear.side", "plant_spacing", vec![("a", a.clone()), ("b", b.clone()), ("gap", s2(*g))]);
+        add(
+            out,
+            a,
+            "plant.clear.side",
+            "plant_spacing",
+            vec![("a", a.clone()), ("b", b.clone()), ("gap", s2(*g))],
+        );
     }
     add(
         out,
         "rack",
         "plant.rack.tier",
         "plant_rack",
-        vec![("z", s2(h.rack_z)), ("n", s(p.tiers.len())), ("tier", s2(lay.tier)), ("bay", s2(p.bay))],
+        vec![
+            ("z", s2(h.rack_z)),
+            ("n", s(p.tiers.len())),
+            ("tier", s2(lay.tier)),
+            ("bay", s2(p.bay)),
+        ],
     );
     if let Some(b) = &lay.bund {
         let vol = b.volume;
@@ -113,43 +144,126 @@ pub(super) fn layout(out: &mut Vec<Why>, t: &Topo, lay: &Lay, p: &Piping) {
             "bund",
             "plant.bund.volume",
             "plant_bund",
-            vec![("w", s2(b.hi.x - b.lo.x)), ("l", s2(b.hi.y - b.lo.y)), ("h", s2(b.h)), ("vol", s1(vol)), ("n", s(b.tanks.len())), ("big", s1(b.big))],
+            vec![
+                ("w", s2(b.hi.x - b.lo.x)),
+                ("l", s2(b.hi.y - b.lo.y)),
+                ("h", s2(b.h)),
+                ("vol", s1(vol)),
+                ("n", s(b.tanks.len())),
+                ("big", s1(b.big)),
+            ],
         );
     }
     let (ship, raised) = super::layout::ship_angle();
     if raised {
-        add(out, "plant", "plant.stair.ship_angle", "plant_ship_angle", vec![("angle", s1(ship)), ("stair", s1(rules::rule("plant.stair.angle")))]);
+        add(
+            out,
+            "plant",
+            "plant.stair.ship_angle",
+            "plant_ship_angle",
+            vec![
+                ("angle", s1(ship)),
+                ("stair", s1(rules::rule("plant.stair.angle"))),
+            ],
+        );
     }
     for pf in &lay.platforms {
-        add(out, &pf.tag, "plant.access.reach", "plant_platform", vec![("tag", pf.tag.clone()), ("deck", s2(pf.deck)), ("unit", pf.serves.clone())]);
+        add(
+            out,
+            &pf.tag,
+            "plant.access.reach",
+            "plant_platform",
+            vec![
+                ("tag", pf.tag.clone()),
+                ("deck", s2(pf.deck)),
+                ("unit", pf.serves.clone()),
+            ],
+        );
         for a in std::iter::once(&pf.access).chain(&pf.extra) {
             let n = s(a.steps);
             if a.kind == "stair" {
-                add(out, &pf.tag, "plant.access.stair_from", "plant_stair", vec![("tag", pf.tag.clone()), ("n", n), ("angle", s1(rules::rule("plant.stair.angle")))]);
+                add(
+                    out,
+                    &pf.tag,
+                    "plant.access.stair_from",
+                    "plant_stair",
+                    vec![
+                        ("tag", pf.tag.clone()),
+                        ("n", n),
+                        ("angle", s1(rules::rule("plant.stair.angle"))),
+                    ],
+                );
             } else if a.kind == "ship_ladder" {
-                add(out, &pf.tag, "plant.stair.max_run", "plant_ship", vec![("tag", pf.tag.clone()), ("n", n), ("angle", s1(ship))]);
+                add(
+                    out,
+                    &pf.tag,
+                    "plant.stair.max_run",
+                    "plant_ship",
+                    vec![("tag", pf.tag.clone()), ("n", n), ("angle", s1(ship))],
+                );
             } else if a.caged {
-                add(out, &pf.tag, "plant.ladder.cage_from", "plant_ladder_cage", vec![("tag", pf.tag.clone()), ("n", n)]);
+                add(
+                    out,
+                    &pf.tag,
+                    "plant.ladder.cage_from",
+                    "plant_ladder_cage",
+                    vec![("tag", pf.tag.clone()), ("n", n)],
+                );
             } else {
-                add(out, &pf.tag, "plant.ladder.rung", "plant_ladder", vec![("tag", pf.tag.clone()), ("n", n)]);
+                add(
+                    out,
+                    &pf.tag,
+                    "plant.ladder.rung",
+                    "plant_ladder",
+                    vec![("tag", pf.tag.clone()), ("n", n)],
+                );
             }
         }
     }
     if let Some(l) = t.lines.iter().find(|l| l.svc == Svc::Dr) {
-        let sump = t.eqs.iter().find(|e| e.kind == EqKind::Sump).map_or(String::new(), |e| e.tag.clone());
+        let sump = t
+            .eqs
+            .iter()
+            .find(|e| e.kind == EqKind::Sump)
+            .map_or(String::new(), |e| e.tag.clone());
         add(
             out,
             &l.number(),
             "plant.pipe.drain_slope",
             "plant_drain",
-            vec![("pct", s2(rules::rule("plant.pipe.drain_slope"))), ("tag", sump), ("fall", s2(p.drain_fall))],
+            vec![
+                ("pct", s2(rules::rule("plant.pipe.drain_slope"))),
+                ("tag", sump),
+                ("fall", s2(p.drain_fall)),
+            ],
         );
     }
     let hot = t.lines.iter().filter(|l| l.insul > 0.0).count();
     if hot > 0 {
         let mm = (rules::rule("plant.pipe.insul") * 1000.0).round();
-        add(out, "lines", "plant.pipe.insul_from", "plant_insul", vec![("n", s(hot)), ("mm", s(mm))]);
+        add(
+            out,
+            "lines",
+            "plant.pipe.insul_from",
+            "plant_insul",
+            vec![("n", s(hot)), ("mm", s(mm))],
+        );
     }
-    add(out, "supports", "plant.support.span", "plant_supports", vec![("n", s(p.supports.len())), ("span", s2(rules::rule("plant.support.span_max")))]);
-    add(out, "hall", "plant.hall.module", "plant_hall", vec![("x", s2(h.length())), ("y", s2(h.width())), ("z", s2(h.z))]);
+    add(
+        out,
+        "supports",
+        "plant.support.span",
+        "plant_supports",
+        vec![
+            ("n", s(p.supports.len())),
+            ("span", s2(rules::rule("plant.support.span_max"))),
+        ],
+    );
+    add(
+        out,
+        "hall",
+        "plant.hall.module",
+        "plant_hall",
+        vec![("x", s2(h.length())), ("y", s2(h.width())), ("z", s2(h.z))],
+    );
 }

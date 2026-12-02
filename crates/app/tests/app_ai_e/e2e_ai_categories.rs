@@ -23,12 +23,22 @@ fn first_id(ed: &Editor, table: &str) -> Option<i64> {
 fn describe_category_knows_types_shafts_grids_and_connections() {
     let mut ed = Editor::new_in_memory().unwrap();
     let words = [
-        "wall_type", "slab_type", "member_type", "comp_type", "shaft", "grid", "steel_conn",
-        "shafts", "column_type",
+        "wall_type",
+        "slab_type",
+        "member_type",
+        "comp_type",
+        "shaft",
+        "grid",
+        "steel_conn",
+        "shafts",
+        "column_type",
     ];
     let (_s, provider) = run(
         &mut ed,
-        words.iter().map(|w| tool("describe_category", json!({"cat": w}))).collect(),
+        words
+            .iter()
+            .map(|w| tool("describe_category", json!({"cat": w})))
+            .collect(),
     );
     let res = tool_results(&provider);
     assert_eq!(res.len(), words.len(), "{res:?}");
@@ -54,7 +64,10 @@ fn get_element_reads_types_shafts_and_grids() {
             ring: vec![(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)],
         })
         .unwrap();
-    let grid = ed.model.add_grid(&GridSpec::line("A", (0.0, 0.0), (10.0, 0.0))).unwrap();
+    let grid = ed
+        .model
+        .add_grid(&GridSpec::line("A", (0.0, 0.0), (10.0, 0.0)))
+        .unwrap();
     ed.reload().unwrap();
     let wt = ed.types[0].id;
     let mut refs = vec![
@@ -68,7 +81,9 @@ fn get_element_reads_types_shafts_and_grids() {
     }
     let (_s, provider) = run(
         &mut ed,
-        refs.iter().map(|r| tool("get_element", json!({"ref": r}))).collect(),
+        refs.iter()
+            .map(|r| tool("get_element", json!({"ref": r})))
+            .collect(),
     );
     let res = tool_results(&provider);
     assert_eq!(res.len(), refs.len(), "{res:?}");
@@ -80,5 +95,9 @@ fn get_element_reads_types_shafts_and_grids() {
         assert!(!err, "{r}: {text}");
         assert!(text.contains(r.as_str()), "{r}: {text}");
     }
-    assert!(res[0].0.contains("layers"), "wall type lists its layers: {}", res[0].0);
+    assert!(
+        res[0].0.contains("layers"),
+        "wall type lists its layers: {}",
+        res[0].0
+    );
 }

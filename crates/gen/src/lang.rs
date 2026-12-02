@@ -23,7 +23,8 @@ pub fn words(list: &str, key: &str) -> &'static [String] {
         }
         t
     });
-    t.get(&(list.to_string(), key.to_string())).map_or(&[][..], Vec::as_slice)
+    t.get(&(list.to_string(), key.to_string()))
+        .map_or(&[][..], Vec::as_slice)
 }
 
 /// Brief keywords under `key` (`data/lang/<locale>/brief_words.json`).

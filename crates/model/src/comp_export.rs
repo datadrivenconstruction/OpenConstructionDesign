@@ -133,7 +133,16 @@ fn merge_codes(
     out
 }
 
-type RawRow = (i64, i64, i64, String, Option<i64>, Option<i64>, Option<i64>, Placement);
+type RawRow = (
+    i64,
+    i64,
+    i64,
+    String,
+    Option<i64>,
+    Option<i64>,
+    Option<i64>,
+    Placement,
+);
 
 impl Model {
     /// Project-parameter classification codes of every component: id -> (system, code), systems
@@ -223,7 +232,10 @@ impl Model {
                         [fid],
                         |r| Ok((r.get(0)?, r.get(1)?)),
                     )?;
-                    fams.insert(fid, (fname, Arc::new(Family::parse(&def).map_err(fam_err)?)));
+                    fams.insert(
+                        fid,
+                        (fname, Arc::new(Family::parse(&def).map_err(fam_err)?)),
+                    );
                 }
                 let f = &fams[&fid].1;
                 let tv = f.assignments(&tvals).map_err(fam_err)?;
@@ -292,10 +304,16 @@ mod tests {
         assert_eq!((r.id, r.family.as_str()), (id, "Table"));
         assert_eq!(r.category, "furniture");
         // `hosting` is what the family declares (the library table sits on a floor)
-        assert_eq!((r.ifc_class.as_str(), r.hosting), (f.ifc.0.as_str(), "floor"));
+        assert_eq!(
+            (r.ifc_class.as_str(), r.hosting),
+            (f.ifc.0.as_str(), "floor")
+        );
         assert_eq!(r.params.len(), f.params.len());
         for (p, d) in r.params.iter().zip(&f.params) {
-            assert_eq!((p.name.as_str(), p.instance, p.kind), (d.name.as_str(), d.instance, d.kind));
+            assert_eq!(
+                (p.name.as_str(), p.instance, p.kind),
+                (d.name.as_str(), d.instance, d.kind)
+            );
         }
         assert!((r.placement.origin.0 - 2.0).abs() < 1e-9);
         assert!((r.placement.rotation - 0.5).abs() < 1e-9);
@@ -328,7 +346,10 @@ mod tests {
         // the parameter replaces the type's Uniclass code, the type's DIN276 code stays
         assert_eq!(
             r[0].classification,
-            vec![("DIN276".into(), "610".into()), ("Uniclass".into(), "Pr_40_50_12".into())]
+            vec![
+                ("DIN276".into(), "610".into()),
+                ("Uniclass".into(), "Pr_40_50_12".into())
+            ]
         );
     }
 

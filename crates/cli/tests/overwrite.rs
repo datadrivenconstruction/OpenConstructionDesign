@@ -23,7 +23,11 @@ fn project(dir: &Path) -> PathBuf {
 }
 
 fn ddc(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_ddc")).args(args).arg("--quiet").output().unwrap()
+    Command::new(env!("CARGO_BIN_EXE_ddc"))
+        .args(args)
+        .arg("--quiet")
+        .output()
+        .unwrap()
 }
 
 fn s(p: &Path) -> &str {
@@ -31,7 +35,11 @@ fn s(p: &Path) -> &str {
 }
 
 fn text(o: &Output) -> String {
-    format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    )
 }
 
 #[test]
@@ -60,8 +68,14 @@ fn obj_companion_mtl_is_protected_too() {
     std::fs::write(d.join("m.mtl"), "precious").unwrap();
     let o = ddc(&["open", s(&p), "--export", "obj", s(&out)]);
     assert_eq!(o.status.code(), Some(2), "{}", text(&o));
-    assert!(!out.exists(), "nothing is written when a companion would be replaced");
-    assert_eq!(std::fs::read_to_string(d.join("m.mtl")).unwrap(), "precious");
+    assert!(
+        !out.exists(),
+        "nothing is written when a companion would be replaced"
+    );
+    assert_eq!(
+        std::fs::read_to_string(d.join("m.mtl")).unwrap(),
+        "precious"
+    );
 }
 
 #[test]
@@ -71,7 +85,11 @@ fn batch_and_run_keep_existing_outputs_unless_forced() {
     let out = d.join("b.csv");
     std::fs::write(&out, "precious").unwrap();
     let jobs = d.join("jobs.json");
-    let j = format!(r#"{{"jobs":[{{"file":{:?},"export":[{{"format":"csv","out":{:?}}}]}}]}}"#, s(&p), s(&out));
+    let j = format!(
+        r#"{{"jobs":[{{"file":{:?},"export":[{{"format":"csv","out":{:?}}}]}}]}}"#,
+        s(&p),
+        s(&out)
+    );
     std::fs::write(&jobs, j).unwrap();
     let o = ddc(&["batch", s(&jobs)]);
     assert_eq!(o.status.code(), Some(2), "{}", text(&o));
@@ -80,7 +98,11 @@ fn batch_and_run_keep_existing_outputs_unless_forced() {
     assert_eq!(o.status.code(), Some(0), "{}", text(&o));
 
     let script = d.join("s.lua");
-    std::fs::write(&script, "local p = profile.rect(0.2, 0.2)\npart('a', extrude(p, vec3(0, 0, 0), vec3(2, 0, 0)))\n").unwrap();
+    std::fs::write(
+        &script,
+        "local p = profile.rect(0.2, 0.2)\npart('a', extrude(p, vec3(0, 0, 0), vec3(2, 0, 0)))\n",
+    )
+    .unwrap();
     let keep = d.join("keep.ddc");
     std::fs::write(&keep, "precious").unwrap();
     let o = ddc(&["run", s(&p), s(&script), "--out", s(&keep)]);

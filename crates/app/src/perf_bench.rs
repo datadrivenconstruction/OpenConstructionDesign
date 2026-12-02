@@ -145,7 +145,13 @@ pub struct WinBench {
 const WIN_SETTLE_MAX: u32 = 600;
 
 impl WinBench {
-    pub fn new(model: String, elements: usize, triangles: usize, open_ms: f64, frames: u32) -> Self {
+    pub fn new(
+        model: String,
+        elements: usize,
+        triangles: usize,
+        open_ms: f64,
+        frames: u32,
+    ) -> Self {
         Self {
             frames: frames.max(1),
             jsonl: None,
@@ -167,7 +173,12 @@ impl WinBench {
 
     /// Call at the start of every update; moves `cam` during the orbit. `refining`: the renderer
     /// still refines a still camera. Returns the finished line once.
-    pub fn tick(&mut self, cam: &mut OrbitCamera, refining: bool, size: (u32, u32)) -> Option<Value> {
+    pub fn tick(
+        &mut self,
+        cam: &mut OrbitCamera,
+        refining: bool,
+        size: (u32, u32),
+    ) -> Option<Value> {
         if self.done {
             return None;
         }
@@ -222,9 +233,18 @@ impl WinBench {
             size,
         };
         let mut m = base("window", &run);
-        let mut ms: Vec<f64> = self.orbit.iter().copied().filter(|v| v.is_finite()).collect();
+        let mut ms: Vec<f64> = self
+            .orbit
+            .iter()
+            .copied()
+            .filter(|v| v.is_finite())
+            .collect();
         let n = ms.len();
-        let avg = if n > 0 { ms.iter().sum::<f64>() / n as f64 } else { 0.0 };
+        let avg = if n > 0 {
+            ms.iter().sum::<f64>() / n as f64
+        } else {
+            0.0
+        };
         let p50 = percentile(&mut ms, 50);
         let p95 = percentile(&mut ms, 95);
         let extra = json!({

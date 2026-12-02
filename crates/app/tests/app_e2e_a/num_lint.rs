@@ -59,7 +59,11 @@ fn marker(comment: &str) -> Option<bool> {
 }
 
 fn what_matches(code: &str) -> Option<&'static str> {
-    let swap = ["replace(',', \".\")", "replace(',', '.')", "replace(\",\", \".\")"];
+    let swap = [
+        "replace(',', \".\")",
+        "replace(',', '.')",
+        "replace(\",\", \".\")",
+    ];
     if swap.iter().any(|p| code.contains(p)) {
         return Some("comma-to-point swap");
     }
@@ -103,7 +107,11 @@ fn scan_text(text: &str) -> Vec<Hit> {
         if let Some(what) = what_matches(code) {
             let m = own.or(prev_marker);
             if m != Some(true) {
-                hits.push(Hit { line: i + 1, what, empty_reason: m == Some(false) });
+                hits.push(Hit {
+                    line: i + 1,
+                    what,
+                    empty_reason: m == Some(false),
+                });
             }
         }
         prev_marker = None;
@@ -135,17 +143,26 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
 fn scan_repo() -> BTreeMap<String, Vec<Hit>> {
     let root = repo_root();
     let mut files = Vec::new();
-    for c in fs::read_dir(root.join("crates")).expect("crates dir").flatten() {
+    for c in fs::read_dir(root.join("crates"))
+        .expect("crates dir")
+        .flatten()
+    {
         collect(&c.path().join("src"), &mut files);
     }
     let mut out = BTreeMap::new();
     for f in files {
-        let rel = f.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+        let rel = f
+            .strip_prefix(&root)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
         let rel = rel.trim_start_matches("./").to_string();
         if EXEMPT_FILES.contains(&rel.as_str()) || is_test_path(&rel) {
             continue;
         }
-        let Ok(text) = fs::read_to_string(&f) else { continue };
+        let Ok(text) = fs::read_to_string(&f) else {
+            continue;
+        };
         let hits = scan_text(&text);
         if !hits.is_empty() {
             out.insert(rel, hits);
@@ -161,8 +178,12 @@ fn parse_baseline(text: &str) -> Result<BTreeMap<String, usize>, String> {
         if l.is_empty() || l.starts_with('#') {
             continue;
         }
-        let (path, cnt) = l.rsplit_once(' ').ok_or(format!("baseline line {}: no count", n + 1))?;
-        let cnt: usize = cnt.parse().map_err(|_| format!("baseline line {}: bad count", n + 1))?;
+        let (path, cnt) = l
+            .rsplit_once(' ')
+            .ok_or(format!("baseline line {}: no count", n + 1))?;
+        let cnt: usize = cnt
+            .parse()
+            .map_err(|_| format!("baseline line {}: bad count", n + 1))?;
         if m.insert(path.trim().to_string(), cnt).is_some() {
             return Err(format!("baseline line {}: duplicate path", n + 1));
         }
@@ -175,11 +196,17 @@ fn check(found: &BTreeMap<String, Vec<Hit>>, base: &BTreeMap<String, usize>) -> 
     let mut errs = Vec::new();
     for (file, hits) in found {
         for h in hits.iter().filter(|h| h.empty_reason) {
-            errs.push(format!("{file}:{}: `num-lint:` marker needs a reason", h.line));
+            errs.push(format!(
+                "{file}:{}: `num-lint:` marker needs a reason",
+                h.line
+            ));
         }
         let allowed = base.get(file).copied().unwrap_or(0);
         if hits.len() > allowed {
-            let lines: Vec<String> = hits.iter().map(|h| format!("{file}:{} ({})", h.line, h.what)).collect();
+            let lines: Vec<String> = hits
+                .iter()
+                .map(|h| format!("{file}:{} ({})", h.line, h.what))
+                .collect();
             errs.push(format!(
                 "{file}: {} sites, baseline {allowed}; new or moved: {}. {HELPERS}",
                 hits.len(),
@@ -191,7 +218,9 @@ fn check(found: &BTreeMap<String, Vec<Hit>>, base: &BTreeMap<String, usize>) -> 
 }
 
 fn load_baseline() -> BTreeMap<String, usize> {
-    let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("num_lint_baseline.txt");
+    let p = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("num_lint_baseline.txt");
     parse_baseline(&fs::read_to_string(p).expect("num_lint_baseline.txt")).expect("baseline parses")
 }
 
@@ -201,7 +230,10 @@ fn baseline_loads_and_points_at_files() {
     assert!(!base.is_empty());
     for (path, n) in &base {
         assert!(*n > 0, "{path}: remove zero entries");
-        assert!(repo_root().join(path).is_file(), "{path}: baseline file is gone, drop the entry");
+        assert!(
+            repo_root().join(path).is_file(),
+            "{path}: baseline file is gone, drop the entry"
+        );
     }
 }
 
@@ -238,34 +270,54 @@ fn fixture_violations_are_caught() {
     assert_eq!(hits[0].line, 1);
     assert_eq!(hits[0].what, "comma-to-point swap");
     let hits = scan_text("fn f(t: &str) {\n    let v = t.trim().parse::<f64>();\n}");
-    assert_eq!((hits.len(), hits[0].line, hits[0].what), (1, 2, "bare float parse"));
+    assert_eq!(
+        (hits.len(), hits[0].line, hits[0].what),
+        (1, 2, "bare float parse")
+    );
     assert_eq!(scan_text("let a = x.replace(\",\", \".\");").len(), 1);
     assert_eq!(scan_text("let a = f64::from_str(t);").len(), 1);
 }
 
 #[test]
 fn fixture_message_names_file_line_and_helper() {
-    let found = BTreeMap::from([("crates/x/src/a.rs".to_string(), scan_text("\n\nlet v = t.parse::<f64>();"))]);
+    let found = BTreeMap::from([(
+        "crates/x/src/a.rs".to_string(),
+        scan_text("\n\nlet v = t.parse::<f64>();"),
+    )]);
     let errs = check(&found, &BTreeMap::new());
     assert_eq!(errs.len(), 1);
     assert!(errs[0].contains("crates/x/src/a.rs:3"), "{}", errs[0]);
-    assert!(errs[0].contains("numparse") && errs[0].contains("parse_stored"), "{}", errs[0]);
+    assert!(
+        errs[0].contains("numparse") && errs[0].contains("parse_stored"),
+        "{}",
+        errs[0]
+    );
 }
 
 #[test]
 fn opt_out_with_reason_is_honored() {
-    assert!(scan_text("let v = t.parse::<f64>(); // num-lint: protocol field, always point").is_empty());
-    assert!(scan_text("// num-lint: sensor feed is invariant\nlet v = t.parse::<f64>();").is_empty());
+    assert!(
+        scan_text("let v = t.parse::<f64>(); // num-lint: protocol field, always point").is_empty()
+    );
+    assert!(
+        scan_text("// num-lint: sensor feed is invariant\nlet v = t.parse::<f64>();").is_empty()
+    );
     // The marker covers only the next line.
-    assert_eq!(scan_text("// num-lint: reason\nlet a = 1;\nlet v = t.parse::<f64>();").len(), 1);
+    assert_eq!(
+        scan_text("// num-lint: reason\nlet a = 1;\nlet v = t.parse::<f64>();").len(),
+        1
+    );
     // An empty reason does not opt out and is reported.
     let hits = scan_text("let v = t.parse::<f64>(); // num-lint:");
     assert_eq!(hits.len(), 1);
     assert!(hits[0].empty_reason);
     let found = BTreeMap::from([("crates/x/src/a.rs".to_string(), hits)]);
-    assert!(check(&found, &BTreeMap::from([("crates/x/src/a.rs".to_string(), 1)]))
-        .iter()
-        .any(|e| e.contains("needs a reason")));
+    assert!(check(
+        &found,
+        &BTreeMap::from([("crates/x/src/a.rs".to_string(), 1)])
+    )
+    .iter()
+    .any(|e| e.contains("needs a reason")));
 }
 
 #[test]
@@ -284,13 +336,19 @@ fn decrease_passes_and_increase_fails() {
 #[test]
 fn comments_strings_and_tests_are_excluded() {
     assert!(scan_text("// t.parse::<f64>() is wrong here\n/// x.replace(',', \".\")").is_empty());
-    assert!(scan_text("let s = \"call parse::<f64>() later\";").len() == 1, "string content is not stripped");
+    assert!(
+        scan_text("let s = \"call parse::<f64>() later\";").len() == 1,
+        "string content is not stripped"
+    );
     assert!(scan_text("let a = 1; // t.parse::<f64>()").is_empty());
     assert!(scan_text("let u = \"http://x\"; // note").is_empty());
     let src = "fn real() {}\n#[cfg(test)]\nmod tests {\n    fn t() { \"1\".parse::<f64>(); }\n}";
     assert!(scan_text(src).is_empty());
     // `#[cfg(test)] use ...;` does not end the scan.
-    assert_eq!(scan_text("#[cfg(test)]\nuse x::y;\nlet v = t.parse::<f64>();").len(), 1);
+    assert_eq!(
+        scan_text("#[cfg(test)]\nuse x::y;\nlet v = t.parse::<f64>();").len(),
+        1
+    );
     assert!(is_test_path("crates/app/src/foo_tests.rs"));
     assert!(is_test_path("crates/io/src/xlsx/tests_loss.rs"));
     assert!(is_test_path("crates/app/tests/e2e.rs"));

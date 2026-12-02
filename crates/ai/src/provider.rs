@@ -144,8 +144,12 @@ impl Usage {
     pub fn add(&mut self, other: Usage) {
         self.input_tokens = self.input_tokens.saturating_add(other.input_tokens);
         self.output_tokens = self.output_tokens.saturating_add(other.output_tokens);
-        self.cache_read_tokens = self.cache_read_tokens.saturating_add(other.cache_read_tokens);
-        self.cache_write_tokens = self.cache_write_tokens.saturating_add(other.cache_write_tokens);
+        self.cache_read_tokens = self
+            .cache_read_tokens
+            .saturating_add(other.cache_read_tokens);
+        self.cache_write_tokens = self
+            .cache_write_tokens
+            .saturating_add(other.cache_write_tokens);
         self.charged_micros = match (self.charged_micros, other.charged_micros) {
             (None, None) => None,
             (a, b) => Some(a.unwrap_or(0).saturating_add(b.unwrap_or(0))),
@@ -174,7 +178,8 @@ pub enum Flow {
 }
 
 fn retry_suffix(s: Option<u32>) -> String {
-    s.map(|s| format!(" (retry after {s} s)")).unwrap_or_default()
+    s.map(|s| format!(" (retry after {s} s)"))
+        .unwrap_or_default()
 }
 
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
@@ -215,7 +220,11 @@ pub trait Provider: Send + Sync {
     fn list_models(&self) -> Result<Vec<String>, ProviderError>;
     /// The model list with prices and context sizes where the server reports them.
     fn list_model_infos(&self) -> Result<Vec<ModelInfo>, ProviderError> {
-        Ok(self.list_models()?.into_iter().map(ModelInfo::named).collect())
+        Ok(self
+            .list_models()?
+            .into_iter()
+            .map(ModelInfo::named)
+            .collect())
     }
     /// Money left on the account and the key; `None` when the server does not say.
     fn balance(&self) -> Result<Option<Balance>, ProviderError> {

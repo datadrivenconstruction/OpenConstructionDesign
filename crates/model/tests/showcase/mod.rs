@@ -299,7 +299,11 @@ pub fn has_table(m: &Model, table: &str) -> bool {
 /// (table, problem, query of the offending ids). Rules that the integrity check does not cover:
 /// every element must be valid for its kind, not only reference existing rows.
 const KIND_RULES: &[(&str, &str, &str)] = &[
-    ("level", "level without a name", "SELECT id FROM level WHERE trim(name)=''"),
+    (
+        "level",
+        "level without a name",
+        "SELECT id FROM level WHERE trim(name)=''",
+    ),
     (
         "level",
         "elevation not finite",
@@ -310,7 +314,11 @@ const KIND_RULES: &[(&str, &str, &str)] = &[
         "wall shorter than 1 mm",
         "SELECT id FROM wall WHERE (bx-ax)*(bx-ax)+(by-ay)*(by-ay) < 1e-6",
     ),
-    ("wall", "wall height not positive", "SELECT id FROM wall WHERE NOT height > 0"),
+    (
+        "wall",
+        "wall height not positive",
+        "SELECT id FROM wall WHERE NOT height > 0",
+    ),
     (
         "wall_type",
         "wall type with a layer of no thickness",
@@ -343,7 +351,11 @@ const KIND_RULES: &[(&str, &str, &str)] = &[
         "opening of an unknown kind",
         "SELECT id FROM opening WHERE kind NOT IN ('door','window','void')",
     ),
-    ("room", "room height not positive", "SELECT id FROM room WHERE NOT height > 0"),
+    (
+        "room",
+        "room height not positive",
+        "SELECT id FROM room WHERE NOT height > 0",
+    ),
     (
         "slab",
         "slab outline under 3 points",
@@ -372,8 +384,16 @@ const KIND_RULES: &[(&str, &str, &str)] = &[
         "SELECT id FROM comp WHERE host_slab IS NOT NULL \
          AND host_slab NOT IN (SELECT id FROM slab)",
     ),
-    ("sheet", "sheet without a number", "SELECT id FROM sheet WHERE trim(number)=''"),
-    ("viewport", "viewport scale not positive", "SELECT id FROM viewport WHERE NOT scale > 0"),
+    (
+        "sheet",
+        "sheet without a number",
+        "SELECT id FROM sheet WHERE trim(number)=''",
+    ),
+    (
+        "viewport",
+        "viewport scale not positive",
+        "SELECT id FROM viewport WHERE NOT scale > 0",
+    ),
 ];
 
 /// Every problem of the model: integrity issues (references resolve, no orphans), per-kind
@@ -539,8 +559,7 @@ pub fn dump(m: &Model, keep: Keep) -> Vec<TableRows> {
 /// First rows that differ per table; empty when the dumps are equal.
 pub fn diff(now: &[TableRows], want: &[TableRows]) -> String {
     let mut s = String::new();
-    let names: std::collections::BTreeSet<&String> =
-        now.iter().chain(want).map(|t| &t.0).collect();
+    let names: std::collections::BTreeSet<&String> = now.iter().chain(want).map(|t| &t.0).collect();
     for n in names {
         let a = now.iter().find(|t| &t.0 == n).map(|t| &t.1);
         let b = want.iter().find(|t| &t.0 == n).map(|t| &t.1);

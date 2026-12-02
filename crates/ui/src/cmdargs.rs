@@ -43,10 +43,7 @@ pub struct Args {
 
 impl Args {
     pub fn is_empty(&self) -> bool {
-        self.nums.is_empty()
-            && self.words.is_empty()
-            && self.level.is_none()
-            && self.bad.is_empty()
+        self.nums.is_empty() && self.words.is_empty() && self.level.is_none() && self.bad.is_empty()
     }
     /// Number `i` as a length in metres, zero allowed. Without a unit — the project unit, the
     /// same rule as every length field: metric — millimetres, imperial — inches.
@@ -166,10 +163,7 @@ fn unit_of(t: &str) -> Option<Unit> {
 /// A character of a number's digit run: digits, both marks, a leading sign. Never a space:
 /// whitespace separates arguments, so it is never a thousands group here.
 fn run_char(i: usize, c: char) -> bool {
-    c.is_ascii_digit()
-        || c == '.'
-        || c == ','
-        || (i == 0 && matches!(c, '-' | '\u{2212}'))
+    c.is_ascii_digit() || c == '.' || c == ',' || (i == 0 && matches!(c, '-' | '\u{2212}'))
 }
 
 /// `s` is a whole digit run with at least one digit.
@@ -225,7 +219,6 @@ pub fn number_in(t: &str, mark: DecimalMark) -> Option<Result<(f64, Option<Unit>
     };
     Some(numparse::parse(num, mark).map(|v| (v, unit)))
 }
-
 
 /// Closing mark of a quoted level name.
 fn close_of(open: char) -> char {
@@ -376,7 +369,10 @@ mod tests {
     #[test]
     fn numbers_units_and_tokens() {
         assert_eq!(number("300"), Some((300.0, None)));
-        assert_eq!(number(&format!("3,5{}", fx("m"))), Some((3.5, Some(Unit::M))));
+        assert_eq!(
+            number(&format!("3,5{}", fx("m"))),
+            Some((3.5, Some(Unit::M)))
+        );
         assert_eq!(number("30cm"), Some((30.0, Some(Unit::Cm))));
         assert_eq!(number("12'"), Some((12.0, Some(Unit::Ft))));
         assert_eq!(number("-5%"), Some((-5.0, Some(Unit::Pct))));
@@ -424,7 +420,10 @@ mod tests {
         // English: comma groups thousands, a lone comma decimal is refused, not scaled
         assert_eq!(number_in("1,000", EN), Some(Ok((1000.0, None))));
         assert_eq!(number_in("12,500", EN), Some(Ok((12500.0, None))));
-        assert_eq!(number_in("1,000.5mm", EN), Some(Ok((1000.5, Some(Unit::Mm)))));
+        assert_eq!(
+            number_in("1,000.5mm", EN),
+            Some(Ok((1000.5, Some(Unit::Mm))))
+        );
         assert_eq!(number_in("1.5m", EN), Some(Ok((1.5, Some(Unit::M)))));
         assert_eq!(number_in("1,5", EN), Some(Err(NumError::CommaDecimal)));
         assert_eq!(number_in("1,5m", EN), Some(Err(NumError::CommaDecimal)));
@@ -467,8 +466,14 @@ mod tests {
         assert_eq!(a.bad, vec!["1,5".to_string()]);
         assert_eq!(a.words, vec!["concrete".to_string()]);
         assert!(!a.is_empty());
-        assert_eq!(args_of_in("wall 1,5 m", 1, EN).bad, vec!["1,5 m".to_string()]);
-        assert_eq!(args_of_in("door 1,5x2100", 1, EN).bad, vec!["1,5x2100".to_string()]);
+        assert_eq!(
+            args_of_in("wall 1,5 m", 1, EN).bad,
+            vec!["1,5 m".to_string()]
+        );
+        assert_eq!(
+            args_of_in("door 1,5x2100", 1, EN).bad,
+            vec!["1,5x2100".to_string()]
+        );
         assert!(args_of_in("door 1,5x2100", 1, EN).nums.is_empty());
         assert_eq!(
             args_of_in("door 1,000x2,100", 1, EN).nums,
@@ -514,7 +519,10 @@ mod tests {
             args_of_in(&format!("{} 1,5 {}", fx("wall"), fx("mm")), 1, RU).nums,
             vec![(1.5, Some(Unit::Mm))]
         );
-        assert_eq!(args_of_in(&format!("wall 3,5{}", fx("m")), 1, RU).nums, vec![(3.5, Some(Unit::M))]);
+        assert_eq!(
+            args_of_in(&format!("wall 3,5{}", fx("m")), 1, RU).nums,
+            vec![(3.5, Some(Unit::M))]
+        );
         assert_eq!(args_of_in("wall -2,5", 1, RU).nums, vec![(-2.5, None)]);
         // after a level name the same mark applies
         let mut a = args_of_in("wall @L2 1,5", 1, EN);
@@ -529,7 +537,12 @@ mod tests {
     #[test]
     fn level_names_with_spaces() {
         let (lv, wall) = (fx("level"), fx("wall"));
-        let owned = [format!("{lv} 1"), format!("{lv} 2"), format!("{lv} 10"), fx("roof").to_string()];
+        let owned = [
+            format!("{lv} 1"),
+            format!("{lv} 2"),
+            format!("{lv} 10"),
+            fx("roof").to_string(),
+        ];
         let names: Vec<&str> = owned.iter().map(String::as_str).collect();
         // the whole tail: the longest level name wins, numbers after it stay arguments
         let mut a = args_of(&format!("{} 3000 @{lv} 2", fx("column")), 1);

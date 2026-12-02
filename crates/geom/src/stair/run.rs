@@ -56,12 +56,23 @@ pub struct RunDef {
 pub enum RunError {
     Input(&'static str),
     /// 2R + T on the walk line outside [`COMFORT`].
-    Comfort { riser: f64, going: f64, value: f64 },
+    Comfort {
+        riser: f64,
+        going: f64,
+        value: f64,
+    },
     /// The turn at run point `corner` cannot be wound with an inner going of `min_inner`;
     /// `best` is the largest inner going a valid winding reaches (0 when none is valid).
-    Winder { corner: usize, best: f64 },
+    Winder {
+        corner: usize,
+        best: f64,
+    },
     /// Clear height between tread `below` and the tread `above` over it.
-    Headroom { below: usize, above: usize, clearance: f64 },
+    Headroom {
+        below: usize,
+        above: usize,
+        clearance: f64,
+    },
 }
 
 /// A nosing line from the left edge to the right edge through its walk-line point.
@@ -139,9 +150,18 @@ fn near_angle(x: f64, r: f64) -> f64 {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Seg {
-    Line { a: V2, d: V2, len: f64 },
+    Line {
+        a: V2,
+        d: V2,
+        len: f64,
+    },
     /// Centre, radius, start angle, signed sweep.
-    Arc { c: V2, r: f64, a0: f64, sw: f64 },
+    Arc {
+        c: V2,
+        r: f64,
+        a0: f64,
+        sw: f64,
+    },
 }
 
 impl Seg {
@@ -411,7 +431,9 @@ impl RunDef {
         use RunError::Input;
         let n = self.pts.len();
         if n < 2 || self.bulges.len() != n - 1 {
-            return Err(Input("the run needs two points or more and one bulge per piece"));
+            return Err(Input(
+                "the run needs two points or more and one bulge per piece",
+            ));
         }
         let scalars = [
             self.width,
@@ -590,7 +612,9 @@ impl RunDef {
         let sr: Vec<f64> = sr.into_iter().flatten().collect();
         let rising = |v: &[f64]| v.windows(2).all(|w| w[1] > w[0] + EPS);
         if !rising(&sl) || !rising(&sr) {
-            return Err(Input("nosing lines cross: the run is too tight for this width"));
+            return Err(Input(
+                "nosing lines cross: the run is too tight for this width",
+            ));
         }
         let nosings: Vec<Nosing> = (0..=m)
             .map(|i| Nosing {
@@ -662,7 +686,11 @@ impl RunStair {
 
     /// Smallest clear height between treads that overlap in plan: (below, above, clearance).
     pub fn headroom(&self) -> Option<(usize, usize, f64)> {
-        let rings: Vec<Vec<V2>> = self.treads.iter().map(|t| t.tessellate(OVERLAP_SAG)).collect();
+        let rings: Vec<Vec<V2>> = self
+            .treads
+            .iter()
+            .map(|t| t.tessellate(OVERLAP_SAG))
+            .collect();
         let boxes: Vec<(V2, V2)> = rings.iter().map(|r| bbox(r)).collect();
         let mut best: Option<(usize, usize, f64)> = None;
         for k in 2..rings.len() {
@@ -720,7 +748,10 @@ impl RunStair {
             let Ok(p) = Profile::new(t.tessellate(sag), vec![], tol) else {
                 continue;
             };
-            if let Ok(m) = Solid::extrude(&p, hi - lo, tol).translated_z(lo).triangulate() {
+            if let Ok(m) = Solid::extrude(&p, hi - lo, tol)
+                .translated_z(lo)
+                .triangulate()
+            {
                 out.push(m);
             }
         }

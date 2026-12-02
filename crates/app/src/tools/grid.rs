@@ -160,7 +160,9 @@ mod tests {
         for (i, c) in want.chars().enumerate() {
             assert_eq!(letters(i + 1, true), c.to_string());
         }
-        let (a, b, v_, ye, zhe, ya) = ("\u{410}", "\u{411}", "\u{412}", "\u{415}", "\u{416}", "\u{42f}");
+        let (a, b, v_, ye, zhe, ya) = (
+            "\u{410}", "\u{411}", "\u{412}", "\u{415}", "\u{416}", "\u{42f}",
+        );
         assert_eq!(letters(23, true), format!("{a}{a}"));
         assert_eq!(next_name(&[], true, true), a);
         assert_eq!(next_name(&v(&[a, b]), true, true), v_);

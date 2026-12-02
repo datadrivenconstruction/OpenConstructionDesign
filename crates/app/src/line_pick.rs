@@ -77,7 +77,10 @@ pub fn start_on(ed: &mut Editor, kind: LineKind, cyr: bool) {
     };
     refresh(ed);
     ed.status = Some(match kind {
-        LineKind::Beam => crate::tr("line_pick.st.start_beam", &[("type", &ed.tool.lp.beam_type)]),
+        LineKind::Beam => crate::tr(
+            "line_pick.st.start_beam",
+            &[("type", &ed.tool.lp.beam_type)],
+        ),
         _ => crate::tr("line_pick.st.start_grid", &[]),
     });
 }
@@ -166,7 +169,9 @@ pub fn command(t: &WallTool) -> &'static str {
 pub(crate) fn handle(ed: &mut Editor, e: Event) {
     refresh(ed);
     match e {
-        Event::Move(p) | Event::Press(p) | Event::Release(p) => ed.tool.track_in(ed.ix.draft_mut(), p),
+        Event::Move(p) | Event::Press(p) | Event::Release(p) => {
+            ed.tool.track_in(ed.ix.draft_mut(), p)
+        }
         Event::Click(p) => {
             ed.tool.track_in(ed.ix.draft_mut(), p);
             pick(ed, p);
@@ -198,9 +203,15 @@ fn pick(ed: &mut Editor, p: V2) {
             let done = if n == 1 {
                 crate::tr("line_pick.st.beam_done", &[("type", &ty)])
             } else {
-                crate::tr("line_pick.st.beams_done", &[("n", &n.to_string()), ("type", &ty)])
+                crate::tr(
+                    "line_pick.st.beams_done",
+                    &[("n", &n.to_string()), ("type", &ty)],
+                )
             };
-            (tools::beam_pick_rec(ed.level, tools::beam_tool_z(ed.height), ty, lines), done)
+            (
+                tools::beam_pick_rec(ed.level, tools::beam_tool_z(ed.height), ty, lines),
+                done,
+            )
         }
         _ => {
             let have: Vec<String> = ed.tool.lp.taken.iter().map(|t| t.0.clone()).collect();
@@ -278,7 +289,10 @@ fn plan_beam(t: &WallTool, seed: usize) -> Result<Vec<(V2, V2)>, String> {
         vec![segs[seed]]
     };
     // a degenerate segment would fail the whole ring: a beam needs a length
-    let lines: Vec<(V2, V2)> = lines.into_iter().filter(|l| (l.1 - l.0).len() >= MIN_LEN).collect();
+    let lines: Vec<(V2, V2)> = lines
+        .into_iter()
+        .filter(|l| (l.1 - l.0).len() >= MIN_LEN)
+        .collect();
     if lines.is_empty() {
         return Err(crate::tr("wall_pick.st.miss", &[]));
     }
@@ -456,7 +470,10 @@ mod tests {
         let before = e.can_undo();
         // off the line by a few centimetres: the grid still runs exactly along the line
         e.handle(Event::Click(v2(5.0, 0.05)));
-        assert_eq!(grids(&e), vec![("A".to_string(), v2(0.0, 0.0), v2(12.0, 0.0))]);
+        assert_eq!(
+            grids(&e),
+            vec![("A".to_string(), v2(0.0, 0.0), v2(12.0, 0.0))]
+        );
         e.handle(Event::Click(v2(3.04, 3.0)));
         // a vertical line drawn top to bottom is stored bottom to top
         e.handle(Event::Click(v2(9.0, 3.0)));
@@ -470,7 +487,11 @@ mod tests {
         close(g[1].2, v2(9.0, 7.0));
         close(g[3].1, v2(0.0, 6.0));
         close(g[3].2, v2(12.0, 6.0));
-        assert_eq!(e.wall_mode(), Mode::PickLine, "the tool stays for the next pick");
+        assert_eq!(
+            e.wall_mode(),
+            Mode::PickLine,
+            "the tool stays for the next pick"
+        );
         // each click is one undo step
         e.undo();
         assert_eq!(grids(&e).len(), 3);
@@ -481,7 +502,10 @@ mod tests {
         assert_eq!(e.can_undo(), before);
         // the ghost is the line under the cursor
         e.handle(Event::Move(v2(5.0, 0.05)));
-        assert_eq!(e.tool.preview_in(e.wall_draft()), vec![(v2(0.0, 0.0), v2(12.0, 0.0))]);
+        assert_eq!(
+            e.tool.preview_in(e.wall_draft()),
+            vec![(v2(0.0, 0.0), v2(12.0, 0.0))]
+        );
         e.handle(Event::Move(v2(5.0, 3.0)));
         assert!(e.tool.preview_in(e.wall_draft()).is_empty());
         // the Cyrillic series starts with its own first letter
@@ -512,7 +536,11 @@ mod tests {
         e.handle(Event::Key(Key::Tab));
         assert!(e.tool.lp.pick_chain);
         e.handle(Event::Move(v2(3.0, 4.0)));
-        assert_eq!(e.tool.preview_in(e.wall_draft()).len(), 4, "the ghost shows the whole set");
+        assert_eq!(
+            e.tool.preview_in(e.wall_draft()).len(),
+            4,
+            "the ghost shows the whole set"
+        );
         e.handle(Event::Click(v2(3.0, 4.0)));
         let g = grids(&e);
         assert_eq!(g.len(), 4, "{:?}", e.status);
@@ -615,7 +643,10 @@ mod tests {
         assert_eq!(e.level, l2);
         set_lines(&mut e, &lines);
         e.handle(Event::Move(v2(3.0, 0.0)));
-        assert!(!e.tool.lp.beam_type.is_empty(), "the first catalog section is the default");
+        assert!(
+            !e.tool.lp.beam_type.is_empty(),
+            "the first catalog section is the default"
+        );
         let before = e.can_undo();
         e.handle(Event::Click(v2(3.0, 0.05)));
         let b = beams(&e);
@@ -689,8 +720,18 @@ mod tests {
         let st = e.status.clone().unwrap_or_default();
         // the status follows the shared UI flag, which other tests switch: accept either language
         let head = |k: &str, ru: bool| crate::tr_lang(ru, k, &[("err", "")]).trim_end().to_string();
-        assert!([false, true].iter().any(|&ru| st.starts_with(&head("line_pick.st.reload_warn", ru))), "{st}");
-        assert!(![false, true].iter().any(|&ru| st.starts_with(&head("line_pick.st.failed", ru))), "{st}");
+        assert!(
+            [false, true]
+                .iter()
+                .any(|&ru| st.starts_with(&head("line_pick.st.reload_warn", ru))),
+            "{st}"
+        );
+        assert!(
+            ![false, true]
+                .iter()
+                .any(|&ru| st.starts_with(&head("line_pick.st.failed", ru))),
+            "{st}"
+        );
         assert!(e.can_undo(), "the committed op keeps its undo step");
     }
 
@@ -711,7 +752,10 @@ mod tests {
         assert_eq!(beams(&e).len(), 1);
         assert_eq!(e.can_undo(), undo, "a refusal is not an undo step");
         let m = e.status.clone().unwrap_or_default();
-        assert!(m.contains(&first_beam_id(&e)), "the refusal names the beam: {m}");
+        assert!(
+            m.contains(&first_beam_id(&e)),
+            "the refusal names the beam: {m}"
+        );
         // a chain through a taken line is refused whole
         e.handle(Event::Key(Key::Tab));
         e.handle(Event::Click(v2(6.0, 1.5)));

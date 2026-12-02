@@ -31,7 +31,10 @@ impl Floor {
     pub(super) fn parse(v: &J) -> Option<Floor> {
         match v {
             J::Null => Some(Floor::Typical),
-            J::Number(n) => n.as_u64().and_then(|x| u32::try_from(x).ok()).map(Floor::Level),
+            J::Number(n) => n
+                .as_u64()
+                .and_then(|x| u32::try_from(x).ok())
+                .map(Floor::Level),
             J::String(s) => match s.as_str() {
                 "ground" => Some(Floor::Ground),
                 "typical" => Some(Floor::Typical),
@@ -74,11 +77,17 @@ pub enum Access {
 }
 
 impl Access {
-    const NAMES: [(&'static str, Access); 3] =
-        [("public", Access::Public), ("staff", Access::Staff), ("unit", Access::Unit)];
+    const NAMES: [(&'static str, Access); 3] = [
+        ("public", Access::Public),
+        ("staff", Access::Staff),
+        ("unit", Access::Unit),
+    ];
 
     pub fn name(self) -> &'static str {
-        Self::NAMES.iter().find(|x| x.1 == self).map_or("public", |x| x.0)
+        Self::NAMES
+            .iter()
+            .find(|x| x.1 == self)
+            .map_or("public", |x| x.0)
     }
 }
 
@@ -128,7 +137,11 @@ impl Space {
             area: (l.area, l.area),
             count: l.count,
             floor,
-            light: if l.kind.habitable() { Light::Window } else { Light::None },
+            light: if l.kind.habitable() {
+                Light::Window
+            } else {
+                Light::None
+            },
             height_min: None,
             access: Access::Public,
             adjacent_to: vec![],
@@ -158,7 +171,16 @@ fn space(i: usize, r: &J, errs: &mut Vec<String>) -> Option<Space> {
         return None;
     };
     let known = [
-        "id", "kind", "name", "area", "count", "floor", "light", "height_min", "access", "adjacent_to",
+        "id",
+        "kind",
+        "name",
+        "area",
+        "count",
+        "floor",
+        "light",
+        "height_min",
+        "access",
+        "adjacent_to",
     ];
     for k in o.keys().filter(|k| !known.contains(&k.as_str())) {
         bad(format!("{k}: unknown field; use {}", known.join(", ")));
@@ -166,32 +188,53 @@ fn space(i: usize, r: &J, errs: &mut Vec<String>) -> Option<Space> {
     let k = r["kind"].as_str().unwrap_or_default();
     let kind = super::kinds::parse(k).map(|x| x.0);
     if kind.is_none() {
-        bad(format!("kind: unknown '{k}'; one of {}", super::kinds::words().join(", ")));
+        bad(format!(
+            "kind: unknown '{k}'; one of {}",
+            super::kinds::words().join(", ")
+        ));
     }
     let lim: super::limits::ParamDef = *super::limits::ROOM_AREA;
     let area = match &r["area"] {
         J::Number(n) => n.as_f64().map(|a| (a, a)),
         J::Array(a) if a.len() == 2 => a[0].as_f64().zip(a[1].as_f64()),
-        J::Object(m) => m.get("min").and_then(J::as_f64).zip(m.get("max").and_then(J::as_f64)),
+        J::Object(m) => m
+            .get("min")
+            .and_then(J::as_f64)
+            .zip(m.get("max").and_then(J::as_f64)),
         _ => None,
     }
     .filter(|a| a.0 <= a.1 && lim.contains(a.0) && lim.contains(a.1));
     if area.is_none() {
-        bad(format!("area: m2 in {}, a number or {{min, max}}", lim.range()));
+        bad(format!(
+            "area: m2 in {}, a number or {{min, max}}",
+            lim.range()
+        ));
     }
     let count = match &r["count"] {
         J::Null => Some(1),
-        c => c.as_u64().filter(|c| *c <= u64::from(super::limits::MAX_ROOM_COUNT)).map(|c| c as u32),
+        c => c
+            .as_u64()
+            .filter(|c| *c <= u64::from(super::limits::MAX_ROOM_COUNT))
+            .map(|c| c as u32),
     };
     if count.is_none() {
-        bad(format!("count: a whole number 0..{}", super::limits::MAX_ROOM_COUNT));
+        bad(format!(
+            "count: a whole number 0..{}",
+            super::limits::MAX_ROOM_COUNT
+        ));
     }
     let floor = Floor::parse(&r["floor"]);
     if floor.is_none() {
         bad("floor: ground, typical, any, single or a storey number".into());
     }
     let light = match &r["light"] {
-        J::Null => kind.map(|k| if k.habitable() { Light::Window } else { Light::None }),
+        J::Null => kind.map(|k| {
+            if k.habitable() {
+                Light::Window
+            } else {
+                Light::None
+            }
+        }),
         J::String(s) if s == "none" => Some(Light::None),
         J::String(s) if s == "window" => Some(Light::Window),
         J::Object(m) => m
@@ -205,8 +248,13 @@ fn space(i: usize, r: &J, errs: &mut Vec<String>) -> Option<Space> {
         bad("light: none, window or {daylight_share: 0..1}".into());
     }
     let height_min = r["height_min"].as_f64();
-    if !r["height_min"].is_null() && !height_min.is_some_and(|h| super::limits::FLOOR_HEIGHT.contains(h)) {
-        bad(format!("height_min: m in {}", super::limits::FLOOR_HEIGHT.range()));
+    if !r["height_min"].is_null()
+        && !height_min.is_some_and(|h| super::limits::FLOOR_HEIGHT.contains(h))
+    {
+        bad(format!(
+            "height_min: m in {}",
+            super::limits::FLOOR_HEIGHT.range()
+        ));
     }
     let access = match r["access"].as_str() {
         None if r["access"].is_null() => Some(Access::Public),
@@ -224,15 +272,22 @@ fn space(i: usize, r: &J, errs: &mut Vec<String>) -> Option<Space> {
                 let w = match x {
                     J::String(s) => Some((s.clone(), 1.0)),
                     J::Object(m) => m.get("ref").and_then(J::as_str).map(|s| {
-                        (s.to_string(), m.get("weight").and_then(J::as_f64).unwrap_or(1.0))
+                        (
+                            s.to_string(),
+                            m.get("weight").and_then(J::as_f64).unwrap_or(1.0),
+                        )
                     }),
                     _ => None,
                 };
                 match w {
-                    Some((s, w)) if w.is_finite() && (0.0..=super::rules::MAX_WEIGHT).contains(&w) => {
+                    Some((s, w))
+                        if w.is_finite() && (0.0..=super::rules::MAX_WEIGHT).contains(&w) =>
+                    {
                         adjacent_to.push((s, w))
                     }
-                    _ => bad(format!("adjacent_to[{j}]: a kind or id, or {{ref, weight}}")),
+                    _ => bad(format!(
+                        "adjacent_to[{j}]: a kind or id, or {{ref, weight}}"
+                    )),
                 }
             }
         }
@@ -281,14 +336,20 @@ impl Program {
         }
         for k in o.keys() {
             if !["schema", "spaces", "floors", "basements", "features"].contains(&k.as_str()) {
-                errs.push(format!("{k}: unknown field; use spaces, floors, basements, features"));
+                errs.push(format!(
+                    "{k}: unknown field; use spaces, floors, basements, features"
+                ));
             }
         }
         let list = v["spaces"].as_array().cloned().unwrap_or_default();
         if list.len() > MAX_SPACES {
             errs.push(format!("spaces: at most {MAX_SPACES}"));
         }
-        let spaces: Vec<Space> = list.iter().enumerate().filter_map(|(i, r)| space(i, r, &mut errs)).collect();
+        let spaces: Vec<Space> = list
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| space(i, r, &mut errs))
+            .collect();
         let int = |k: &str, errs: &mut Vec<String>| match &v[k] {
             J::Null => None,
             x => {
@@ -303,7 +364,11 @@ impl Program {
         let basements = int("basements", &mut errs);
         let features = v["features"]
             .as_array()
-            .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(str::to_string))
+                    .collect()
+            })
             .unwrap_or_default();
         if errs.is_empty() {
             Ok(Program {
@@ -330,7 +395,11 @@ impl Program {
                 if let Some(n) = &s.name {
                     o.insert("name".into(), n.to_json());
                 }
-                let area = if s.area.0 == s.area.1 { json!(s.area.0) } else { json!({"min": s.area.0, "max": s.area.1}) };
+                let area = if s.area.0 == s.area.1 {
+                    json!(s.area.0)
+                } else {
+                    json!({"min": s.area.0, "max": s.area.1})
+                };
                 o.insert("area".into(), area);
                 o.insert("count".into(), json!(s.count));
                 o.insert("floor".into(), s.floor.to_json());
@@ -345,7 +414,11 @@ impl Program {
                 }
                 o.insert("access".into(), json!(s.access.name()));
                 if !s.adjacent_to.is_empty() {
-                    let adj: Vec<J> = s.adjacent_to.iter().map(|(r, w)| json!({"ref": r, "weight": w})).collect();
+                    let adj: Vec<J> = s
+                        .adjacent_to
+                        .iter()
+                        .map(|(r, w)| json!({"ref": r, "weight": w}))
+                        .collect();
                     o.insert("adjacent_to".into(), J::Array(adj));
                 }
                 J::Object(o)
@@ -368,7 +441,11 @@ impl Program {
 
     /// A typology programme as space lines: ground, typical, then the one-storey lines.
     pub fn from_programme(p: &Programme) -> Program {
-        let lines = |ls: &[Line], f: Floor| ls.iter().map(move |l| Space::from_line(l, f)).collect::<Vec<_>>();
+        let lines = |ls: &[Line], f: Floor| {
+            ls.iter()
+                .map(move |l| Space::from_line(l, f))
+                .collect::<Vec<_>>()
+        };
         let mut spaces = lines(&p.ground, Floor::Ground);
         spaces.extend(lines(&p.typical, Floor::Typical));
         spaces.extend(lines(&p.single, Floor::Single));
@@ -379,7 +456,12 @@ impl Program {
     }
 
     fn lines_where(&self, keep: impl Fn(Floor) -> bool) -> Option<Vec<Line>> {
-        let out: Vec<Line> = self.spaces.iter().filter(|s| keep(s.floor)).map(Space::line).collect();
+        let out: Vec<Line> = self
+            .spaces
+            .iter()
+            .filter(|s| keep(s.floor))
+            .map(Space::line)
+            .collect();
         (!out.is_empty()).then_some(out)
     }
 
@@ -391,7 +473,9 @@ impl Program {
         if let Some(l) = self.lines_where(|f| matches!(f, Floor::Ground | Floor::Level(0))) {
             p.ground = l;
         }
-        if let Some(l) = self.lines_where(|f| matches!(f, Floor::Typical | Floor::Any) || matches!(f, Floor::Level(n) if n > 0)) {
+        if let Some(l) = self.lines_where(|f| {
+            matches!(f, Floor::Typical | Floor::Any) || matches!(f, Floor::Level(n) if n > 0)
+        }) {
             p.typical = l;
         }
         if let Some(l) = self.lines_where(|f| f == Floor::Single) {
@@ -407,7 +491,9 @@ impl Program {
                 .iter()
                 .filter(|s| s.kind == x)
                 .flat_map(|s| &s.adjacent_to)
-                .filter(|(r, _)| r == y.key() || self.spaces.iter().any(|t| t.kind == y && t.answers(r)))
+                .filter(|(r, _)| {
+                    r == y.key() || self.spaces.iter().any(|t| t.kind == y && t.answers(r))
+                })
                 .map(|(_, w)| *w)
                 .sum()
         };

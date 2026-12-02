@@ -7,9 +7,9 @@
 
 use crate::catalog::{MAX_FAMILY_NAME, MAX_FAMILY_TEXT};
 use crate::refusal;
-use ddc_model::refusal::{Refusal as Typed, RefusalCode};
-use ddc_geom::component::validate::{validate, Limits, Report, Severity};
 use ddc_geom::component::ddcf;
+use ddc_geom::component::validate::{validate, Limits, Report, Severity};
+use ddc_model::refusal::{Refusal as Typed, RefusalCode};
 use serde_json::{json, Value as J};
 
 /// A refusal with a stable kind (`draft_invalid`, `text_too_large`, `name_taken`,
@@ -18,7 +18,9 @@ use serde_json::{json, Value as J};
 pub enum Refusal {
     /// The text failed the pipeline: the report says where and why.
     DraftInvalid(J),
-    TextTooLarge { bytes: usize },
+    TextTooLarge {
+        bytes: usize,
+    },
     NameTaken(String),
     UnknownFamily(String),
 }
@@ -52,9 +54,9 @@ impl Refusal {
                 .arg("n", bytes.to_string())
                 .arg("max", MAX_FAMILY_TEXT.to_string())
                 .detail(format!("{bytes} bytes, at most {MAX_FAMILY_TEXT}")),
-            Refusal::NameTaken(n) => r
-                .arg("name", n.clone())
-                .detail(format!("a project family named '{n}' exists; set base_family to edit it")),
+            Refusal::NameTaken(n) => r.arg("name", n.clone()).detail(format!(
+                "a project family named '{n}' exists; set base_family to edit it"
+            )),
             Refusal::UnknownFamily(n) => r
                 .arg("name", n.clone())
                 .detail(format!("no project family '{n}'")),
@@ -200,7 +202,10 @@ mod tests {
     #[test]
     fn valid_text_becomes_a_draft() {
         let d = draft(&json!({ "text": DESK }), &none).unwrap();
-        assert_eq!((d.name.as_str(), d.report["ok"].clone()), ("Desk", json!(true)));
+        assert_eq!(
+            (d.name.as_str(), d.report["ok"].clone()),
+            ("Desk", json!(true))
+        );
         assert_eq!(d.text, DESK);
     }
 
@@ -208,7 +213,9 @@ mod tests {
     fn invalid_draft_returns_report() {
         let bad = DESK.replace("Back)", "Nowhere)");
         let r = draft(&json!({ "text": bad }), &none).unwrap_err();
-        let Refusal::DraftInvalid(rep) = &r else { panic!("{r:?}") };
+        let Refusal::DraftInvalid(rep) = &r else {
+            panic!("{r:?}")
+        };
         assert_eq!(rep["ok"], json!(false));
         assert_eq!(rep["findings"][0]["code"], json!("unknown_ref"));
         assert_eq!(rep["findings"][0]["lines"], json!([10]));
@@ -216,19 +223,38 @@ mod tests {
         let back = refusal::from_wire(&w, &|_| None).expect("the wire text reads back");
         assert_eq!(back.code, RefusalCode::DraftInvalid);
         let report: J = serde_json::from_str(back.detail.as_deref().unwrap()).unwrap();
-        assert_eq!(report["findings"][0]["lines"], json!([10]), "the report rides as the detail");
-        assert_eq!(crate::registry::CmdError::from_text(&w).code, crate::registry::ErrorCode::InvalidArgs);
+        assert_eq!(
+            report["findings"][0]["lines"],
+            json!([10]),
+            "the report rides as the detail"
+        );
+        assert_eq!(
+            crate::registry::CmdError::from_text(&w).code,
+            crate::registry::ErrorCode::InvalidArgs
+        );
     }
 
     #[test]
     fn invalid_draft_report_has_line_and_col() {
         let bad = DESK.replace("category furniture", "category furnitur");
         let r = draft(&json!({ "text": bad }), &none).unwrap_err();
-        let Refusal::DraftInvalid(rep) = &r else { panic!("{r:?}") };
-        assert_eq!((rep["at"]["line"].clone(), rep["at"]["col"].clone()), (json!(2), json!(10)), "{rep}");
-        assert!(rep["at"]["msg"].as_str().unwrap().contains("furnitur"), "{rep}");
+        let Refusal::DraftInvalid(rep) = &r else {
+            panic!("{r:?}")
+        };
+        assert_eq!(
+            (rep["at"]["line"].clone(), rep["at"]["col"].clone()),
+            (json!(2), json!(10)),
+            "{rep}"
+        );
+        assert!(
+            rep["at"]["msg"].as_str().unwrap().contains("furnitur"),
+            "{rep}"
+        );
         let v = check(&bad).unwrap();
-        assert_eq!(v["at"], rep["at"], "family_validate carries the same position");
+        assert_eq!(
+            v["at"], rep["at"],
+            "family_validate carries the same position"
+        );
         assert!(check(DESK).unwrap().get("at").is_none());
     }
 
@@ -238,7 +264,10 @@ mod tests {
         let r = draft(&json!({ "text": big }), &none).unwrap_err();
         assert_eq!(r.kind(), "text_too_large");
         assert_eq!(r.code(), RefusalCode::TextTooLarge);
-        assert_eq!(r.typed().arg_of("max"), Some(MAX_FAMILY_TEXT.to_string().as_str()));
+        assert_eq!(
+            r.typed().arg_of("max"),
+            Some(MAX_FAMILY_TEXT.to_string().as_str())
+        );
         assert_eq!(check(&big).unwrap_err().kind(), "text_too_large");
     }
 

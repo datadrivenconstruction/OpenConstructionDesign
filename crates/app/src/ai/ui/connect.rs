@@ -134,7 +134,10 @@ fn clean_loaded(
         })
         .collect();
     if let Err(e) = ddc_ai::profile::save_profiles(dir, &disk) {
-        eprintln!("assistant profiles: {}", ddc_ai::secret::scrub_known(&e.to_string()));
+        eprintln!(
+            "assistant profiles: {}",
+            ddc_ai::secret::scrub_known(&e.to_string())
+        );
     }
     if held > 0 {
         eprintln!("assistant profiles: {held} key(s) not stored; kept until the app closes");
@@ -148,7 +151,10 @@ fn clean_loaded(
 fn lift_secret_header(p: &mut Profile, keys: &dyn SecretStore) -> usize {
     // without a stored key the profile could only have worked through this header
     if matches!(keys.get(&p.id), Ok(None)) {
-        let i = p.extra_headers.iter().position(|(k, v)| header_is_secret(k, v));
+        let i = p
+            .extra_headers
+            .iter()
+            .position(|(k, v)| header_is_secret(k, v));
         if let Some(i) = i.filter(|&i| !p.extra_headers[i].1.trim().is_empty()) {
             let value = ddc_ai::Secret::new(p.extra_headers[i].1.trim());
             if keys.set(&p.id, value).is_ok() {
@@ -157,7 +163,10 @@ fn lift_secret_header(p: &mut Profile, keys: &dyn SecretStore) -> usize {
             }
         }
     }
-    p.extra_headers.iter().filter(|(k, v)| header_is_secret(k, v)).count()
+    p.extra_headers
+        .iter()
+        .filter(|(k, v)| header_is_secret(k, v))
+        .count()
 }
 
 pub fn save_profiles(list: &[Profile]) -> Result<(), String> {
@@ -189,7 +198,12 @@ pub enum Preset {
 }
 
 impl Preset {
-    pub const ALL: [Preset; 4] = [Preset::Local, Preset::Gateway, Preset::Hosted, Preset::Custom];
+    pub const ALL: [Preset; 4] = [
+        Preset::Local,
+        Preset::Gateway,
+        Preset::Hosted,
+        Preset::Custom,
+    ];
 
     /// Menu title key; the subtitle key is this plus `_sub`.
     pub const fn key(self) -> &'static str {
@@ -277,12 +291,16 @@ fn uses_page(p: &Profile, on_web: bool) -> bool {
 
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 fn page_provider() -> Result<Arc<dyn ddc_ai::Provider>, AiError> {
-    Ok(Arc::new(ddc_ai::host_bridge::HostProvider::new(crate::web::ai_mailbox())))
+    Ok(Arc::new(ddc_ai::host_bridge::HostProvider::new(
+        crate::web::ai_mailbox(),
+    )))
 }
 
 #[cfg(not(all(feature = "web", target_arch = "wasm32")))]
 fn page_provider() -> Result<Arc<dyn ddc_ai::Provider>, AiError> {
-    Err(AiError::Provider("the host page is reached only in the browser build".into()))
+    Err(AiError::Provider(
+        "the host page is reached only in the browser build".into(),
+    ))
 }
 
 pub fn is_local(p: &Profile) -> bool {
@@ -336,7 +354,9 @@ pub fn reach_of(m: &Model) -> Reach {
     if ddc_ai::limits::env_unlimited() {
         return Reach::Unlimited;
     }
-    policy(m, MODE_KEY).and_then(|v| Reach::parse(&v)).unwrap_or_else(ddc_ai::limits::default_reach)
+    policy(m, MODE_KEY)
+        .and_then(|v| Reach::parse(&v))
+        .unwrap_or_else(ddc_ai::limits::default_reach)
 }
 
 /// The mode undo or redo reached: the project's, and the limits of the session that runs.
@@ -367,8 +387,13 @@ pub(crate) fn limits_of(m: &Model) -> Limits {
         if let Some(v) = policy(m, "limits.max_turn_tokens").and_then(|v| v.parse().ok()) {
             l.max_turn_tokens = if v == 0 { u64::MAX } else { v };
         }
-        if let Some(v) = policy(m, "limits.max_wall_s").and_then(|v| ddc_model::parse_invariant(&v)) {
-            l.max_wall_s = if v <= 0.0 { u32::MAX / 2 } else { v.clamp(10.0, 86_400.0) as u32 };
+        if let Some(v) = policy(m, "limits.max_wall_s").and_then(|v| ddc_model::parse_invariant(&v))
+        {
+            l.max_wall_s = if v <= 0.0 {
+                u32::MAX / 2
+            } else {
+                v.clamp(10.0, 86_400.0) as u32
+            };
         }
     }
     l
@@ -381,7 +406,10 @@ pub fn raise_limit(m: &Model, what: &str) {
         let up = |k: &str, v: f64| {
             let _ = m.set_ai_policy(k, &format!("{:.4}", v * 2.0));
         };
-        if let Some(c) = policy(m, "limits.max_cost").and_then(|v| ddc_model::parse_invariant(&v)).filter(|c| *c > 0.0) {
+        if let Some(c) = policy(m, "limits.max_cost")
+            .and_then(|v| ddc_model::parse_invariant(&v))
+            .filter(|c| *c > 0.0)
+        {
             up("limits.max_cost", c);
         }
         if let Some(c) = project_cap_of(m) {
@@ -398,12 +426,17 @@ pub fn raise_limit(m: &Model, what: &str) {
 
 /// What the project has spent on assistant turns, at the connection prices.
 pub fn spent_of(m: &Model) -> f64 {
-    policy(m, SPENT_KEY).and_then(|v| ddc_model::parse_invariant(&v)).filter(|v| *v > 0.0).unwrap_or(0.0)
+    policy(m, SPENT_KEY)
+        .and_then(|v| ddc_model::parse_invariant(&v))
+        .filter(|v| *v > 0.0)
+        .unwrap_or(0.0)
 }
 
 /// The money the project may spend in all: none set means no cap.
 pub fn project_cap_of(m: &Model) -> Option<f64> {
-    policy(m, PROJECT_COST_KEY).and_then(|v| ddc_model::parse_invariant(&v)).filter(|v| *v > 0.0)
+    policy(m, PROJECT_COST_KEY)
+        .and_then(|v| ddc_model::parse_invariant(&v))
+        .filter(|v| *v > 0.0)
 }
 
 pub fn add_spent(m: &Model, delta: f64) {
@@ -660,8 +693,14 @@ mod tests {
         let m = model();
         m.set_ai_policy("egress.local_only", "1").unwrap();
         let p = page_profile();
-        assert_eq!(gate_on(&m, Some(&p), None, true), Gate::Ready { host: None });
-        assert!(!matches!(gate_on(&m, Some(&p), None, false), Gate::Ready { .. }));
+        assert_eq!(
+            gate_on(&m, Some(&p), None, true),
+            Gate::Ready { host: None }
+        );
+        assert!(!matches!(
+            gate_on(&m, Some(&p), None, false),
+            Gate::Ready { .. }
+        ));
         assert!(!uses_page(&cloud(), true));
         assert_eq!(default_profile().is_some(), ON_WEB);
         if !ON_WEB {
@@ -731,7 +770,11 @@ mod tests {
         assert_eq!(p.auth, AuthKind::Bearer);
         assert_eq!(
             missing(&p, false),
-            vec!["ai.settings.need_address", "ai.settings.need_model", "ai.settings.need_key"]
+            vec![
+                "ai.settings.need_address",
+                "ai.settings.need_model",
+                "ai.settings.need_key"
+            ]
         );
         p.base_url = "models.example.test/v1".into();
         p.model = "m".into();
@@ -745,9 +788,15 @@ mod tests {
     fn gateway_preset_fills_the_address_and_asks_only_for_model_and_key() {
         let p = preset_profile(Preset::Gateway, "a".into(), "n".into());
         assert_eq!(p.base_url, ddc_ai::gateway::GATEWAY_URL);
-        assert_eq!((p.auth.clone(), p.protocol), (AuthKind::Bearer, Protocol::ChatCompletions));
+        assert_eq!(
+            (p.auth.clone(), p.protocol),
+            (AuthKind::Bearer, Protocol::ChatCompletions)
+        );
         assert!(!is_local(&p));
-        assert_eq!(missing(&p, false), vec!["ai.settings.need_model", "ai.settings.need_key"]);
+        assert_eq!(
+            missing(&p, false),
+            vec!["ai.settings.need_model", "ai.settings.need_key"]
+        );
         assert!(Preset::ALL.contains(&Preset::Gateway));
     }
 
@@ -760,12 +809,19 @@ mod tests {
         m.set_ai_policy("limits.max_turn_tokens", "1234").unwrap();
         set_reach(&m, Reach::Unlimited).unwrap();
         let l = limits_of(&m);
-        assert_eq!((l.max_steps, l.max_tool_calls, l.max_turn_tokens), (u32::MAX, u32::MAX, u64::MAX));
+        assert_eq!(
+            (l.max_steps, l.max_tool_calls, l.max_turn_tokens),
+            (u32::MAX, u32::MAX, u64::MAX)
+        );
         assert!(l.max_wall_s >= 86_400 * 365);
         assert_eq!(l.max_cost, Some(1.5), "the money cap stays");
         set_reach(&m, Reach::Large).unwrap();
         assert!(limits_of(&m).max_steps > Limits::default().max_steps);
-        assert_eq!(limits_of(&m).max_turn_tokens, 2_000_000, "a mode outranks the single limits");
+        assert_eq!(
+            limits_of(&m).max_turn_tokens,
+            2_000_000,
+            "a mode outranks the single limits"
+        );
         m.set_ai_policy(MODE_KEY, "nonsense").unwrap();
         assert_eq!(reach_of(&m), Reach::Normal);
     }
@@ -782,7 +838,11 @@ mod tests {
         m.set_ai_policy("limits.max_cost", "2").unwrap();
         assert_eq!(turn_limits(&m).max_cost, Some(2.0), "the smaller cap rules");
         add_spent(&m, 9.0);
-        assert_eq!(turn_limits(&m).max_cost, Some(0.0), "an empty project budget stops a turn at once");
+        assert_eq!(
+            turn_limits(&m).max_cost,
+            Some(0.0),
+            "an empty project budget stops a turn at once"
+        );
     }
 
     #[test]
@@ -802,9 +862,7 @@ mod tests {
     #[test]
     fn custom_header_auth_needs_a_header_name() {
         let mut p = cloud();
-        p.auth = AuthKind::Header {
-            name: " ".into(),
-        };
+        p.auth = AuthKind::Header { name: " ".into() };
         assert_eq!(missing(&p, true), vec!["ai.settings.need_header_name"]);
     }
 
@@ -849,12 +907,21 @@ mod tests {
         let m = model();
         let mut local = cloud();
         local.base_url = "http://127.0.0.1:11434/v1".into();
-        assert!(snapshots_for(&m, Some(&local)), "local provider: images stay here");
-        assert!(!snapshots_for(&m, Some(&cloud())), "remote provider: nothing without an answer");
+        assert!(
+            snapshots_for(&m, Some(&local)),
+            "local provider: images stay here"
+        );
+        assert!(
+            !snapshots_for(&m, Some(&cloud())),
+            "remote provider: nothing without an answer"
+        );
         assert!(!snapshots_for(&m, None));
         assert!(snapshots_card_default(&m));
         m.set_ai_policy("egress.snapshots", "0").unwrap();
-        assert!(!snapshots_for(&m, Some(&local)), "an explicit no beats the default");
+        assert!(
+            !snapshots_for(&m, Some(&local)),
+            "an explicit no beats the default"
+        );
         assert!(!snapshots_card_default(&m), "the saved no stays unticked");
         m.set_ai_policy("egress.snapshots", "1").unwrap();
         assert!(snapshots_for(&m, Some(&cloud())));
@@ -885,7 +952,10 @@ mod tests {
         let list = load_profiles_in(&d, &store);
         assert_eq!(list[0].base_url, "https://models.example.test/v1");
         assert_eq!(list[0].auth, AuthKind::Query { name: "key".into() });
-        assert!(store.get("p1").unwrap().is_some(), "the key is in the store");
+        assert!(
+            store.get("p1").unwrap().is_some(),
+            "the key is in the store"
+        );
         let file = std::fs::read_to_string(ddc_ai::profile::profiles_path(&d)).unwrap();
         assert!(!file.contains(FAKE), "{file}");
         assert_eq!(load_profiles_in(&d, &store), list);
@@ -925,10 +995,8 @@ mod tests {
     fn load_profiles_keeps_address_when_store_fails() {
         const FAKE: &str = "fake-SECRETSECRET-r107b";
         for get_fails in [false, true] {
-            let d = std::env::temp_dir().join(format!(
-                "ddc-r107b-{}-{get_fails}",
-                std::process::id()
-            ));
+            let d =
+                std::env::temp_dir().join(format!("ddc-r107b-{}-{get_fails}", std::process::id()));
             let _ = std::fs::remove_dir_all(&d);
             std::fs::create_dir_all(&d).unwrap();
             let mut p = cloud();
@@ -943,7 +1011,11 @@ mod tests {
             let on_disk = ddc_ai::profile::load_profiles(&d).unwrap();
             assert_eq!(on_disk[0].base_url, "https://models.example.test/v1");
             no_file_holds(&d, FAKE);
-            assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1, "only the list is there");
+            assert_eq!(
+                std::fs::read_dir(&d).unwrap().count(),
+                1,
+                "only the list is there"
+            );
             // a save still cannot write it in plain text
             let e = save_profiles_in(Some(d.clone()), &list).unwrap_err();
             assert!(!e.contains(FAKE), "{e}");
@@ -990,9 +1062,15 @@ mod tests {
         }
         let store = RefusesP1(ddc_ai::MemoryStore::new());
         let list = load_profiles_in(&d, &store);
-        assert!(list[0].base_url.contains(HELD), "the held key stays in memory");
+        assert!(
+            list[0].base_url.contains(HELD),
+            "the held key stays in memory"
+        );
         assert_eq!(list[1].base_url, "https://other.example.test/v1");
-        assert!(store.get("p2").unwrap().is_some(), "the other key is in the store");
+        assert!(
+            store.get("p2").unwrap().is_some(),
+            "the other key is in the store"
+        );
         assert!(!tmp.exists(), "the temp file was renamed over the list");
         no_file_holds(&d, HELD);
         no_file_holds(&d, KEPT);
@@ -1024,16 +1102,31 @@ mod tests {
         store.set("p2", ddc_ai::Secret::new(OLD)).unwrap();
 
         let list = load_profiles_in(&d, &store);
-        assert_eq!(list[0].auth, AuthKind::Header { name: "X-Api-Key".into() });
+        assert_eq!(
+            list[0].auth,
+            AuthKind::Header {
+                name: "X-Api-Key".into()
+            }
+        );
         let version = vec![("x-version".to_string(), "1".to_string())];
         assert_eq!(list[0].extra_headers, version);
         assert!(store.get("p1").unwrap() == Some(ddc_ai::Secret::new(MOVED)));
-        assert!(list[1].extra_headers.iter().any(|(_, v)| v == HELD), "kept in memory");
-        assert!(store.get("p2").unwrap() == Some(ddc_ai::Secret::new(OLD)), "store wins");
+        assert!(
+            list[1].extra_headers.iter().any(|(_, v)| v == HELD),
+            "kept in memory"
+        );
+        assert!(
+            store.get("p2").unwrap() == Some(ddc_ai::Secret::new(OLD)),
+            "store wins"
+        );
         for fake in [MOVED, HELD, ADDR, OLD] {
             no_file_holds(&d, fake);
         }
-        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1, "only the list is there");
+        assert_eq!(
+            std::fs::read_dir(&d).unwrap().count(),
+            1,
+            "only the list is there"
+        );
         let on_disk = ddc_ai::profile::load_profiles(&d).unwrap();
         assert_eq!(on_disk[0].auth, list[0].auth);
         assert_eq!(on_disk[0].extra_headers, list[0].extra_headers);
@@ -1055,7 +1148,11 @@ mod tests {
                 continue;
             }
             let text = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).to_string();
-            assert!(!text.contains(fake), "{} holds a fixture key", path.display());
+            assert!(
+                !text.contains(fake),
+                "{} holds a fixture key",
+                path.display()
+            );
         }
     }
 
@@ -1079,13 +1176,23 @@ mod tests {
         let text = serde_json::json!({"version": 1, "profiles": [a, b]}).to_string();
         std::fs::write(ddc_ai::profile::profiles_path(&d), text).unwrap();
         let store = ddc_ai::MemoryStore::new();
-        store.set("p2", ddc_ai::Secret::new("fake-stored-r114b")).unwrap();
+        store
+            .set("p2", ddc_ai::Secret::new("fake-stored-r114b"))
+            .unwrap();
 
         let list = load_profiles_in(&d, &store);
-        assert_eq!(list[0].auth, AuthKind::Header { name: "x-trace".into() });
+        assert_eq!(
+            list[0].auth,
+            AuthKind::Header {
+                name: "x-trace".into()
+            }
+        );
         let version = vec![("x-version".to_string(), "2023-06-01".to_string())];
         assert_eq!(list[0].extra_headers, version, "the plain header stays");
-        assert!(list[1].extra_headers.iter().any(|(_, v)| v == SK), "held in memory");
+        assert!(
+            list[1].extra_headers.iter().any(|(_, v)| v == SK),
+            "held in memory"
+        );
         for fake in [BEARER, SK, "fake-stored-r114b"] {
             no_file_under_holds(&d, fake);
         }
@@ -1093,7 +1200,10 @@ mod tests {
         assert_eq!(on_disk[0].extra_headers, version);
         assert!(on_disk[1].extra_headers.is_empty());
         let e = save_profiles_in(Some(d.clone()), &list).unwrap_err();
-        assert!(!e.contains(SK), "a save of the held header is refused, the key not named");
+        assert!(
+            !e.contains(SK),
+            "a save of the held header is refused, the key not named"
+        );
         no_file_under_holds(&d, SK);
     }
 
@@ -1122,7 +1232,10 @@ mod tests {
         };
         assert!(got.scrubbed);
         assert!(got.path.starts_with(d.join("_archive")));
-        assert!(!ddc_ai::profile::profiles_path(&d).exists(), "moved, not copied");
+        assert!(
+            !ddc_ai::profile::profiles_path(&d).exists(),
+            "moved, not copied"
+        );
         for fake in [HDR, ADDR, SK] {
             no_file_under_holds(&d, fake);
         }
@@ -1151,7 +1264,10 @@ mod tests {
         // the next start finds no list and no notice
         let (list, u) = load_profiles_noting(&d, &store);
         assert!(list.is_empty() && u.is_none());
-        assert!(store.get("p1").unwrap().is_none(), "nothing from the damaged file was kept");
+        assert!(
+            store.get("p1").unwrap().is_none(),
+            "nothing from the damaged file was kept"
+        );
     }
 
     #[test]
@@ -1165,10 +1281,16 @@ mod tests {
         let text = serde_json::json!({"version": 1, "profiles": [p]}).to_string();
         std::fs::write(ddc_ai::profile::profiles_path(&d), text).unwrap();
         let store = ddc_ai::MemoryStore::new();
-        store.set(&p.id, ddc_ai::Secret::new("fake-stored-r107c")).unwrap();
+        store
+            .set(&p.id, ddc_ai::Secret::new("fake-stored-r107c"))
+            .unwrap();
         let list = load_profiles_in(&d, &store);
         assert_eq!(list[0].base_url, "https://models.example.test/v1");
-        assert_eq!(list[0].auth, AuthKind::Bearer, "the stored key goes as before");
+        assert_eq!(
+            list[0].auth,
+            AuthKind::Bearer,
+            "the stored key goes as before"
+        );
         let file = std::fs::read_to_string(ddc_ai::profile::profiles_path(&d)).unwrap();
         assert!(!file.contains(FAKE), "{file}");
     }

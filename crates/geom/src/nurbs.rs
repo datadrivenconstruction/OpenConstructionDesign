@@ -604,10 +604,7 @@ impl Curve {
         let x = x0 * cs + y0 * sn;
         let y = y0 * cs - x0 * sn;
         let (knots, pts, ws) = unit_arc(sweep.min(TAU));
-        let ctrl = pts
-            .iter()
-            .map(|q| c + (x * q[0] + y * q[1]) * r)
-            .collect();
+        let ctrl = pts.iter().map(|q| c + (x * q[0] + y * q[1]) * r).collect();
         Curve::new(2, knots, ctrl, ws)
     }
 

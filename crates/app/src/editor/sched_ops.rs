@@ -53,7 +53,10 @@ pub enum Reason {
     NoRoom,
     SlopeRange,
     /// An opening of the staged set does not fit its wall.
-    Place { id: i64, err: PlaceError },
+    Place {
+        id: i64,
+        err: PlaceError,
+    },
     /// A failure reported by the model layer (text as is).
     Model(String),
 }
@@ -99,7 +102,11 @@ impl Reason {
         match self {
             Reason::Place { id, err } => {
                 let ru = lang == ddc_ui::i18n::Lang::Ru;
-                crate::tr_in(lang, self.key(), &[("id", &id.to_string()), ("why", &err.text(ru, units))])
+                crate::tr_in(
+                    lang,
+                    self.key(),
+                    &[("id", &id.to_string()), ("why", &err.text(ru, units))],
+                )
             }
             Reason::Model(e) => crate::tr_in(lang, self.key(), &[("e", e)]),
             _ => crate::tr_in(lang, self.key(), &[]),
@@ -108,14 +115,22 @@ impl Reason {
 
     /// Text in the interface language and the active units.
     pub fn text_ui(&self) -> String {
-        let lang = if crate::ui_is_ru() { ddc_ui::i18n::Lang::Ru } else { ddc_ui::i18n::Lang::En };
+        let lang = if crate::ui_is_ru() {
+            ddc_ui::i18n::Lang::Ru
+        } else {
+            ddc_ui::i18n::Lang::En
+        };
         self.text(lang, crate::units::active_units())
     }
 }
 
 impl std::fmt::Display for Reason {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.text(ddc_ui::i18n::Lang::En, crate::units::Units::Metric))
+        write!(
+            f,
+            "{}",
+            self.text(ddc_ui::i18n::Lang::En, crate::units::Units::Metric)
+        )
     }
 }
 
@@ -216,12 +231,22 @@ impl CatBatch {
             }
             let mut h = ed.host_of(p.wall).ok_or(Reason::NoHost)?;
             if let Some((_, w)) = self.walls.get(&p.wall) {
-                let bulge = ed.walls.iter().find(|x| x.id == p.wall).map_or(0.0, |x| x.bulge);
+                let bulge = ed
+                    .walls
+                    .iter()
+                    .find(|x| x.id == p.wall)
+                    .map_or(0.0, |x| x.bulge);
                 h.b = ddc_geom::v2(w.b.0, w.b.1);
                 h.height = w.height;
                 h.run = ddc_geom::arc::axis_length(h.a, h.b, bulge);
             }
-            let t = OpeningType { kind: p.kind, width: p.width, height: p.height, sill: p.sill, like: None };
+            let t = OpeningType {
+                kind: p.kind,
+                width: p.width,
+                height: p.height,
+                sill: p.sill,
+                like: None,
+            };
             validate(&h, &placed, Some(p.id), p.along, &t)
                 .map_err(|err| Reason::Place { id: p.id, err })?;
         }
@@ -289,7 +314,10 @@ impl CatBatch {
 
     fn wall(&mut self, ed: &Editor, id: i64) -> Result<&mut (WallSpec, WallSpec), Reason> {
         if !self.walls.contains_key(&id) {
-            let s = ed.wall_specs(&[id]).map_err(|e| Reason::Model(e.to_string()))?.remove(0);
+            let s = ed
+                .wall_specs(&[id])
+                .map_err(|e| Reason::Model(e.to_string()))?
+                .remove(0);
             self.walls.insert(id, (s.clone(), s));
         }
         self.walls.get_mut(&id).ok_or(Reason::NoWall)
@@ -319,7 +347,12 @@ impl CatBatch {
         f: impl FnOnce(&mut PanelSpec),
     ) -> Result<bool, Reason> {
         let c = ed.curtain(id).ok_or(Reason::NoCurtain)?;
-        let cell = c.layout.layout.cells.get(k as usize).ok_or(Reason::NoPanel)?;
+        let cell = c
+            .layout
+            .layout
+            .cells
+            .get(k as usize)
+            .ok_or(Reason::NoPanel)?;
         let key = (id, cell.i as u32, cell.j as u32);
         let cur = c.layout.panels.get(k as usize).cloned().unwrap_or_default();
         let p = self.panels.entry(key).or_insert((cur.clone(), cur));
@@ -421,7 +454,10 @@ mod tests {
             Reason::NoSlab,
             Reason::NoRoom,
             Reason::SlopeRange,
-            Reason::Place { id: 7, err: PlaceError::Overlap { other: 9 } },
+            Reason::Place {
+                id: 7,
+                err: PlaceError::Overlap { other: 9 },
+            },
             Reason::Model("boom".into()),
         ];
         let keys: Vec<&str> = all.iter().map(|r| r.key()).collect();
@@ -430,14 +466,21 @@ mod tests {
             let en = r.text(Lang::En, Units::Metric);
             let ru = r.text(Lang::Ru, Units::Metric);
             for (lang, t) in [("en", &en), ("ru", &ru)] {
-                assert!(!t.is_empty() && t.as_str() != r.key(), "{lang}: key {} missing", r.key());
+                assert!(
+                    !t.is_empty() && t.as_str() != r.key(),
+                    "{lang}: key {} missing",
+                    r.key()
+                );
                 assert!(!t.contains('{'), "{lang}: unfilled argument in {t}");
             }
             if !matches!(r, Reason::Place { .. } | Reason::Model(_)) {
                 assert_ne!(en, ru, "{} is translated", r.key());
             }
         }
-        let p = Reason::Place { id: 7, err: PlaceError::Overlap { other: 9 } };
+        let p = Reason::Place {
+            id: 7,
+            err: PlaceError::Overlap { other: 9 },
+        };
         assert!(p.text(Lang::En, Units::Metric).starts_with("#7: "));
         assert_eq!(Reason::NoHost.to_string(), "no host wall");
     }
@@ -495,9 +538,26 @@ mod tests {
         let (o, why) = write_cells_why(&mut e, &tb, &cells);
         assert_eq!((o.done, o.bad, o.unchanged), (1, 1, 0), "{why:?}");
         assert_eq!(why.len(), 1);
-        assert_eq!((why[0].0, why[0].1), (cells[0].0, cells[0].1), "row and column of the refusal");
-        assert!(matches!(why[0].2, Reason::Place { err: PlaceError::Overlap { .. }, .. }), "{:?}", why[0].2);
-        assert!((width(&e, a) - 1.0).abs() < 1e-9, "refused cell left as it was");
+        assert_eq!(
+            (why[0].0, why[0].1),
+            (cells[0].0, cells[0].1),
+            "row and column of the refusal"
+        );
+        assert!(
+            matches!(
+                why[0].2,
+                Reason::Place {
+                    err: PlaceError::Overlap { .. },
+                    ..
+                }
+            ),
+            "{:?}",
+            why[0].2
+        );
+        assert!(
+            (width(&e, a) - 1.0).abs() < 1e-9,
+            "refused cell left as it was"
+        );
         assert!((width(&e, b) - 1.5).abs() < 1e-9);
         assert!(!overlaps(&e));
         assert_eq!(e.undo_len(), u0 + 1);
@@ -525,7 +585,10 @@ mod tests {
         let tb = build(&e, Cat::Walls);
         let h = e.walls[0].height;
         let mm = format!("{}", (h * 1000.0).round());
-        assert!((mm.parse::<f64>().unwrap() / 1000.0 - h).abs() < 1e-12, "fixture height in mm");
+        assert!(
+            (mm.parse::<f64>().unwrap() / 1000.0 - h).abs() < 1e-12,
+            "fixture height in mm"
+        );
         let cells = vec![
             cell(Cat::Walls, &e, wall, "h", "2500"),
             cell(Cat::Walls, &e, wall, "h", &mm),

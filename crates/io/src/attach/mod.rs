@@ -153,7 +153,10 @@ fn one_page(text: String) -> Extracted {
 
 fn clip(mut s: String, notes: &mut Vec<String>) -> String {
     if s.chars().count() > MAX_PAGE_CHARS {
-        let cut = s.char_indices().nth(MAX_PAGE_CHARS).map_or(s.len(), |(i, _)| i);
+        let cut = s
+            .char_indices()
+            .nth(MAX_PAGE_CHARS)
+            .map_or(s.len(), |(i, _)| i);
         s.truncate(cut);
         notes.push(format!("text cut at {MAX_PAGE_CHARS} characters"));
     }
@@ -166,7 +169,11 @@ pub fn decode_text(b: &[u8]) -> String {
         return String::from_utf8_lossy(r).into_owned();
     }
     if b.starts_with(b"\xFF\xFE") || b.starts_with(b"\xFE\xFF") {
-        let enc = if b[0] == 0xFF { encoding_rs::UTF_16LE } else { encoding_rs::UTF_16BE };
+        let enc = if b[0] == 0xFF {
+            encoding_rs::UTF_16LE
+        } else {
+            encoding_rs::UTF_16BE
+        };
         return enc.decode(&b[2..]).0.into_owned();
     }
     match std::str::from_utf8(b) {
@@ -183,7 +190,8 @@ fn pdf(bytes: &[u8]) -> Result<Extracted, String> {
         ..Default::default()
     };
     if n > MAX_PAGES {
-        e.notes.push(format!("only the first {MAX_PAGES} of {n} pages are read"));
+        e.notes
+            .push(format!("only the first {MAX_PAGES} of {n} pages are read"));
     }
     for i in 0..n.min(MAX_PAGES) {
         let page = doc.page(i).map_err(|e| format!("{e:?}"))?;
@@ -200,12 +208,20 @@ fn pdf(bytes: &[u8]) -> Result<Extracted, String> {
 
 /// Text runs in reading order: top to bottom, then left to right; one line per baseline.
 pub fn page_text(page: &PageDrawing) -> String {
-    let mut runs: Vec<_> = page.texts.iter().filter(|t| !t.string.trim().is_empty()).collect();
+    let mut runs: Vec<_> = page
+        .texts
+        .iter()
+        .filter(|t| !t.string.trim().is_empty())
+        .collect();
     runs.sort_by(|a, b| {
         b.pos[1]
             .partial_cmp(&a.pos[1])
             .unwrap_or(std::cmp::Ordering::Equal)
-            .then(a.pos[0].partial_cmp(&b.pos[0]).unwrap_or(std::cmp::Ordering::Equal))
+            .then(
+                a.pos[0]
+                    .partial_cmp(&b.pos[0])
+                    .unwrap_or(std::cmp::Ordering::Equal),
+            )
     });
     let mut out = String::new();
     let mut last: Option<f64> = None;
@@ -247,12 +263,15 @@ pub fn page_segments(page: &PageDrawing) -> Vec<([f64; 2], [f64; 2])> {
 
 /// Scales drawings are made in.
 pub const STANDARD_RATIOS: &[f64] = &[
-    1.0, 2.0, 5.0, 10.0, 20.0, 25.0, 50.0, 75.0, 100.0, 200.0, 250.0, 400.0, 500.0, 1000.0,
-    2000.0, 5000.0,
+    1.0, 2.0, 5.0, 10.0, 20.0, 25.0, 50.0, 75.0, 100.0, 200.0, 250.0, 400.0, 500.0, 1000.0, 2000.0,
+    5000.0,
 ];
 
 fn standard(r: f64) -> Option<f64> {
-    STANDARD_RATIOS.iter().copied().find(|s| (r / s - 1.0).abs() <= 0.03)
+    STANDARD_RATIOS
+        .iter()
+        .copied()
+        .find(|s| (r / s - 1.0).abs() <= 0.03)
 }
 
 /// "1:100", "M 1:50", "scale 1 : 200" (also in Russian) in a text; only standard ratios count.
@@ -290,7 +309,11 @@ pub fn scale_in_text(s: &str) -> Option<(f64, String)> {
 }
 
 /// A written scale wins; else dimension numbers against the lines they label vote.
-pub fn scale_of(page: &PageDrawing, segs: &[([f64; 2], [f64; 2])], index: usize) -> Option<SheetScale> {
+pub fn scale_of(
+    page: &PageDrawing,
+    segs: &[([f64; 2], [f64; 2])],
+    index: usize,
+) -> Option<SheetScale> {
     for t in &page.texts {
         if let Some((ratio, said)) = scale_in_text(&t.string) {
             return Some(SheetScale {
@@ -332,7 +355,10 @@ pub fn scale_of(page: &PageDrawing, segs: &[([f64; 2], [f64; 2])], index: usize)
             }
         }
     }
-    votes.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal)));
+    votes.sort_by(|a, b| {
+        b.1.cmp(&a.1)
+            .then(a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
+    });
     let (ratio, n) = *votes.first()?;
     // one dimension is a guess: two that agree are a scale
     (n >= 2).then_some(SheetScale {
@@ -360,12 +386,22 @@ pub fn from_underlay(u: &Underlay) -> Extracted {
     };
     let mut texts: Vec<_> = u.texts.iter().collect();
     texts.sort_by(|a, b| {
-        b.pos.1
+        b.pos
+            .1
             .partial_cmp(&a.pos.1)
             .unwrap_or(std::cmp::Ordering::Equal)
-            .then(a.pos.0.partial_cmp(&b.pos.0).unwrap_or(std::cmp::Ordering::Equal))
+            .then(
+                a.pos
+                    .0
+                    .partial_cmp(&b.pos.0)
+                    .unwrap_or(std::cmp::Ordering::Equal),
+            )
     });
-    let text = texts.iter().map(|t| t.text.trim()).filter(|t| !t.is_empty()).collect::<Vec<_>>();
+    let text = texts
+        .iter()
+        .map(|t| t.text.trim())
+        .filter(|t| !t.is_empty())
+        .collect::<Vec<_>>();
     e.pages.push(clip(text.join("\n"), &mut e.notes));
     e
 }
@@ -380,7 +416,10 @@ fn ifc(text: &str) -> Extracted {
         let l = line.trim();
         let Some(eq) = l.find('=') else { continue };
         let rec = l[eq + 1..].trim_start();
-        let up = rec.get(..rec.find('(').unwrap_or(rec.len())).unwrap_or("").trim();
+        let up = rec
+            .get(..rec.find('(').unwrap_or(rec.len()))
+            .unwrap_or("")
+            .trim();
         if up.eq_ignore_ascii_case("IFCBUILDINGSTOREY") {
             e.storeys.push(step_name(rec).unwrap_or_else(|| "?".into()));
         } else if up.eq_ignore_ascii_case("IFCSPACE") {
@@ -440,7 +479,9 @@ fn sheet(bytes: &[u8]) -> Result<Extracted, String> {
         ..Default::default()
     };
     for name in names.iter().take(MAX_PAGES) {
-        let Ok(range) = wb.worksheet_range(name) else { continue };
+        let Ok(range) = wb.worksheet_range(name) else {
+            continue;
+        };
         let mut rows: Vec<Vec<String>> = vec![];
         for r in range.rows().take(MAX_ROWS) {
             let row: Vec<String> = r
@@ -455,10 +496,17 @@ fn sheet(bytes: &[u8]) -> Result<Extracted, String> {
             rows.push(row);
         }
         if range.rows().count() > MAX_ROWS {
-            e.notes.push(format!("sheet {name}: only the first {MAX_ROWS} rows are read"));
+            e.notes.push(format!(
+                "sheet {name}: only the first {MAX_ROWS} rows are read"
+            ));
         }
-        let text = rows.iter().map(|r| r.join("\t")).collect::<Vec<_>>().join("\n");
-        e.pages.push(clip(format!("[{name}]\n{text}"), &mut e.notes));
+        let text = rows
+            .iter()
+            .map(|r| r.join("\t"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        e.pages
+            .push(clip(format!("[{name}]\n{text}"), &mut e.notes));
         if e.table.is_empty() && rows.iter().any(|r| r.iter().any(|c| !c.is_empty())) {
             e.table = rows;
         }
@@ -477,7 +525,10 @@ fn num_text(f: f64) -> String {
 /// Separator from the first line: tab, semicolon (comma-decimal locales) or comma.
 fn csv(text: &str) -> Extracted {
     let first = text.lines().next().unwrap_or("");
-    let sep = ['\t', ';', ','].into_iter().max_by_key(|c| first.matches(*c).count()).unwrap_or(',');
+    let sep = ['\t', ';', ',']
+        .into_iter()
+        .max_by_key(|c| first.matches(*c).count())
+        .unwrap_or(',');
     let mut e = one_page(text.to_string());
     for line in text.lines().take(MAX_ROWS) {
         e.table.push(split_csv(line, sep));
@@ -527,9 +578,15 @@ pub fn xml_text(xml: &str) -> String {
         if in_t {
             out.push_str(&unescape(&rest[..lt]));
         }
-        let Some(gt) = rest[lt..].find('>') else { break };
+        let Some(gt) = rest[lt..].find('>') else {
+            break;
+        };
         let tag = &rest[lt + 1..lt + gt];
-        let name = tag.trim_start_matches('/').split([' ', '/']).next().unwrap_or("");
+        let name = tag
+            .trim_start_matches('/')
+            .split([' ', '/'])
+            .next()
+            .unwrap_or("");
         let closing = tag.starts_with('/');
         match name {
             "w:t" => in_t = !closing && !tag.ends_with('/'),
@@ -541,7 +598,12 @@ pub fn xml_text(xml: &str) -> String {
         }
         rest = &rest[lt + gt + 1..];
     }
-    out.lines().map(str::trim_end).collect::<Vec<_>>().join("\n").trim().to_string()
+    out.lines()
+        .map(str::trim_end)
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_string()
 }
 
 fn unescape(s: &str) -> String {

@@ -54,7 +54,8 @@ pub const SLOW_REGEN: f64 = 0.15;
 
 /// Material class for fill (index into `Tokens::mat`).
 pub fn mat_class(m: &str) -> usize {
-    ddc_model::material_look::look_of(m).map_or(5, |l| ddc_model::material_hatch::poche_class(l.key))
+    ddc_model::material_look::look_of(m)
+        .map_or(5, |l| ddc_model::material_hatch::poche_class(l.key))
 }
 
 /// Drawing element -> editor selection.
@@ -218,9 +219,21 @@ fn level_grids(ed: &Editor, level: i64) -> Vec<ddc_model::GridAxis> {
 impl SectionView {
     /// Re-fit the scale on the next frame.
     /// The section `id` as a view adapter; `c` is the canvas center on screen.
-    pub fn adapter(&self, id: i64, spec: &SectionSpec, c: Pos2) -> Option<crate::interact::SectionAdapter> {
+    pub fn adapter(
+        &self,
+        id: i64,
+        spec: &SectionSpec,
+        c: Pos2,
+    ) -> Option<crate::interact::SectionAdapter> {
         let (a, b) = sec::ends(spec);
-        crate::interact::SectionAdapter::new(id, a, b, self.center, self.scale, [c.x as f64, c.y as f64])
+        crate::interact::SectionAdapter::new(
+            id,
+            a,
+            b,
+            self.center,
+            self.scale,
+            [c.x as f64, c.y as f64],
+        )
     }
 
     pub fn refit(&mut self) {
@@ -284,7 +297,9 @@ impl SectionView {
 
     /// The running rebuild for the status bar.
     pub fn regen_view(&self) -> Option<crate::jobs::JobView> {
-        self.regen.as_ref().map(|r| r.job.view(&["job.stage.kernel"], None))
+        self.regen
+            .as_ref()
+            .map(|r| r.job.view(&["job.stage.kernel"], None))
     }
 
     /// Stops the running rebuild; the drawing on screen stays until the next edit.
@@ -419,7 +434,12 @@ impl SectionView {
         let drawing = self.drawing(ed, id).cloned();
         let kind = spec.as_ref().map_or(ViewKind::Section, |s| s.kind);
         let hud_name = match plan_level {
-            Some(l) => ed.levels().into_iter().find(|x| x.0 == l).map(|x| x.1).unwrap_or_default(),
+            Some(l) => ed
+                .levels()
+                .into_iter()
+                .find(|x| x.0 == l)
+                .map(|x| x.1)
+                .unwrap_or_default(),
             None => spec.as_ref().map(display_name).unwrap_or_default(),
         };
         // a sheet with nothing to fit keeps scale 0: the bar needs a real one
@@ -504,7 +524,8 @@ impl SectionView {
                 })
         };
         let hot = hover.and_then(pick);
-        let anno_view = plan_level.map_or(ddc_model::AnnoView::Section(id), ddc_model::AnnoView::Plan);
+        let anno_view =
+            plan_level.map_or(ddc_model::AnnoView::Section(id), ddc_model::AnnoView::Plan);
         let anno_used = crate::annot_text::view_input(ui, &resp, ed, anno_view, &to_w);
         // a hosted family places on the wall under the section pointer
         let hosted = ed.opening_mode && plan_level.is_none() && self.pointer.is_some();
@@ -608,11 +629,7 @@ impl SectionView {
                 painter.text(
                     tip + Vec2::new(6.0, -27.0),
                     egui::Align2::LEFT_BOTTOM,
-                    crate::editor::levels::elevation_mark(
-                        *elevation,
-                        units,
-                        crate::ui_is_ru(),
-                    ),
+                    crate::editor::levels::elevation_mark(*elevation, units, crate::ui_is_ru()),
                     strong.clone(),
                     t.text,
                 );
@@ -756,7 +773,10 @@ impl SectionView {
         }
         crate::annot_text::draw(ui, &painter, rect, ed, t, &anno_to_s, anno_view);
         // tool preview (session, else the wall draft of the plan) as its cut by this view
-        let ad = spec.as_ref().filter(|_| plan_level.is_none()).and_then(|sp| self.adapter(id, sp, c0));
+        let ad = spec
+            .as_ref()
+            .filter(|_| plan_level.is_none())
+            .and_then(|sp| self.adapter(id, sp, c0));
         if let Some(ad) = ad {
             let prims = ed.preview_prims();
             if !prims.0.is_empty() {
@@ -774,8 +794,12 @@ impl SectionView {
             };
             let name = display_name(sp);
             let kind_other = match sp.kind {
-                ViewKind::Section => crate::tr_lang(!crate::ui_lang_now(), "edit_panels.sv.section", &[]),
-                ViewKind::Elevation => crate::tr_lang(!crate::ui_lang_now(), "edit_panels.sv.elevation", &[]),
+                ViewKind::Section => {
+                    crate::tr_lang(!crate::ui_lang_now(), "edit_panels.sv.section", &[])
+                }
+                ViewKind::Elevation => {
+                    crate::tr_lang(!crate::ui_lang_now(), "edit_panels.sv.elevation", &[])
+                }
             };
             let title = if name.starts_with(&kind)
                 || name.starts_with(&kind_other)

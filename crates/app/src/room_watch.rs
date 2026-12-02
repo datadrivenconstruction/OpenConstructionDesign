@@ -388,7 +388,10 @@ mod dup_tests {
         note(&mut st, &m, &before);
         let st = st.unwrap();
         assert!(st.starts_with("done"), "{st}");
-        assert!(st.contains("102 Office") && st.contains("101 Office"), "{st}");
+        assert!(
+            st.contains("102 Office") && st.contains("101 Office"),
+            "{st}"
+        );
         // a known pair is not told again
         let now = snapshot(&m);
         assert!(text(&m, &now).is_none());

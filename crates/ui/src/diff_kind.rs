@@ -79,7 +79,11 @@ impl DiffKind {
 
     /// Colour for painters that only know the dark flag (canvas overlays).
     pub fn color_for(self, dark: bool) -> Color32 {
-        let mode = if dark { crate::theme::Mode::Dark } else { crate::theme::Mode::Light };
+        let mode = if dark {
+            crate::theme::Mode::Dark
+        } else {
+            crate::theme::Mode::Light
+        };
         TOKENS.with(|t| t.color(mode, self.token()).unwrap_or(Color32::MAGENTA))
     }
 }
@@ -117,7 +121,10 @@ mod tests {
         for k in DiffKind::ALL {
             let n = k.icon();
             assert!(crate::icons::source(n).is_some(), "{n}: outline");
-            assert!(crate::icons::source(&format!("{n}.fill")).is_some(), "{n}: fill");
+            assert!(
+                crate::icons::source(&format!("{n}.fill")).is_some(),
+                "{n}: fill"
+            );
             for d in crate::icons::Direction::ALL {
                 for m in crate::icons::MASTERS {
                     assert!(crate::icons::svg(d, m, n).is_some(), "{}/{m}/{n}", d.dir());
@@ -136,7 +143,9 @@ mod tests {
         let mut seen = [Vec::new(), Vec::new()];
         for k in DiffKind::ALL {
             for (i, m) in [Mode::Light, Mode::Dark].into_iter().enumerate() {
-                let c = t.color(m, k.token()).unwrap_or_else(|e| panic!("{:?}: {e:?}", k));
+                let c = t
+                    .color(m, k.token())
+                    .unwrap_or_else(|e| panic!("{:?}: {e:?}", k));
                 seen[i].push(c);
                 assert_eq!(c, k.color_for(m == Mode::Dark));
             }
@@ -156,9 +165,17 @@ mod tests {
         for k in DiffKind::ALL {
             for lang in [Lang::En, Lang::Ru] {
                 let s = cat.table(lang).get(k.label_key()).and_then(|v| v.as_str());
-                assert!(s.is_some_and(|s| !s.is_empty()), "{} in {:?}", k.label_key(), lang);
+                assert!(
+                    s.is_some_and(|s| !s.is_empty()),
+                    "{} in {:?}",
+                    k.label_key(),
+                    lang
+                );
             }
-            let (en, ru) = (cat.t_in(Lang::En, k.label_key()), cat.t_in(Lang::Ru, k.label_key()));
+            let (en, ru) = (
+                cat.t_in(Lang::En, k.label_key()),
+                cat.t_in(Lang::Ru, k.label_key()),
+            );
             assert_ne!(en, ru, "{}: ru must be translated", k.label_key());
             ru_seen.push(ru);
         }

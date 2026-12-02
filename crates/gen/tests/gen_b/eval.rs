@@ -508,7 +508,10 @@ fn free_placement_lifts_circulation() {
         a["rules"]["layout.strategy"] = json!("auto");
         let (mb, _) = score_brief(v);
         let (ma, _) = score_brief(&a);
-        eprintln!("{name}: circulation {} -> {}, programme_fit {} -> {}", mb["circulation"], ma["circulation"], mb["programme_fit"], ma["programme_fit"]);
+        eprintln!(
+            "{name}: circulation {} -> {}, programme_fit {} -> {}",
+            mb["circulation"], ma["circulation"], mb["programme_fit"], ma["programme_fit"]
+        );
         if ma["closed_rooms"] < mb["closed_rooms"] {
             lost.push(*name);
         }
@@ -516,8 +519,16 @@ fn free_placement_lifts_circulation() {
         auto += ma["circulation"];
     }
     let n = list.len() as f64;
-    assert!(lost.is_empty(), "auto refuses or opens rooms the band closes: {lost:?}");
-    assert!(auto / n >= 60.0, "circulation {:.1} -> {:.1}", band / n, auto / n);
+    assert!(
+        lost.is_empty(),
+        "auto refuses or opens rooms the band closes: {lost:?}"
+    );
+    assert!(
+        auto / n >= 60.0,
+        "circulation {:.1} -> {:.1}",
+        band / n,
+        auto / n
+    );
 }
 
 #[test]

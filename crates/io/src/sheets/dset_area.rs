@@ -60,7 +60,10 @@ pub fn area_table(r: &AreaReport, text: Text) -> Table {
         .iter()
         .map(|k| text(&format!("dset.area.col.{k}")))
         .collect();
-    header.push(format!("{}, {unit}", text(&format!("dset.area.std.{}", r.method.key()))));
+    header.push(format!(
+        "{}, {unit}",
+        text(&format!("dset.area.std.{}", r.method.key()))
+    ));
     let mut rows = vec![];
     let mut rooms = 0;
     for s in &r.storeys {
@@ -88,7 +91,13 @@ pub fn area_table(r: &AreaReport, text: Text) -> Table {
             _ => None,
         };
         if let Some((k, v)) = geo {
-            rows.push(vec![s.name.clone(), text(k), String::new(), String::new(), num(v, &sep)]);
+            rows.push(vec![
+                s.name.clone(),
+                text(k),
+                String::new(),
+                String::new(),
+                num(v, &sep),
+            ]);
         }
         rooms += s.rooms;
     }
@@ -101,9 +110,20 @@ pub fn area_table(r: &AreaReport, text: Text) -> Table {
         num(r.total, &sep),
     ]);
     if r.fallback {
-        rows.push(vec![text("dset.area.fallback"), String::new(), String::new(), String::new(), String::new()]);
+        rows.push(vec![
+            text("dset.area.fallback"),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+        ]);
     }
-    Table { title: area_title(r, text), header, rows, swatches: vec![] }
+    Table {
+        title: area_title(r, text),
+        header,
+        rows,
+        swatches: vec![],
+    }
 }
 
 /// The area schedule of the model; no rooms: an empty table.
@@ -115,14 +135,20 @@ pub fn areas(m: &Model, text: Text) -> Result<Table, SheetError> {
 fn finish_name(id: &str, text: Text) -> String {
     let key = format!("dset.finish.{id}");
     let t = text(&key);
-    if t == key { id.to_string() } else { t }
+    if t == key {
+        id.to_string()
+    } else {
+        t
+    }
 }
 
 /// The floor finish of every room tag of `d` in the sheet's language.
 pub(super) fn localize_finish(d: &mut ddc_model::PlanView, text: Text) {
     for p in &mut d.prims {
         match p {
-            ddc_model::ViewPrim::RoomTag { finish: Some(f), .. } => *f = finish_name(f, text),
+            ddc_model::ViewPrim::RoomTag {
+                finish: Some(f), ..
+            } => *f = finish_name(f, text),
             ddc_model::ViewPrim::Tag { tag } => {
                 if let Some(f) = &mut tag.text.finish {
                     *f = finish_name(f, text);
@@ -138,7 +164,15 @@ pub fn finishes(m: &Model, text: Text) -> Result<Table, SheetError> {
     let pack = project_pack(m, text)?;
     let sep = text("dset.area.decimal");
     let header: Vec<String> = [
-        "storey", "number", "name", "floor", "walls", "ceiling", "floor_area", "wall_area", "basis",
+        "storey",
+        "number",
+        "name",
+        "floor",
+        "walls",
+        "ceiling",
+        "floor_area",
+        "wall_area",
+        "basis",
     ]
     .iter()
     .map(|k| text(&format!("dset.finish.col.{k}")))
@@ -166,5 +200,10 @@ pub fn finishes(m: &Model, text: Text) -> Result<Table, SheetError> {
             ]
         })
         .collect();
-    Ok(Table { title: text("dset.finish.title"), header, rows, swatches: vec![] })
+    Ok(Table {
+        title: text("dset.finish.title"),
+        header,
+        rows,
+        swatches: vec![],
+    })
 }

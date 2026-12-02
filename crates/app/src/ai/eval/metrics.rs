@@ -68,7 +68,11 @@ impl CaseMetrics {
     }
 
     pub fn not_run(id: &str, why: &str) -> CaseMetrics {
-        CaseMetrics { status: Status::NotRun, note: why.to_string(), ..CaseMetrics::new(id) }
+        CaseMetrics {
+            status: Status::NotRun,
+            note: why.to_string(),
+            ..CaseMetrics::new(id)
+        }
     }
 
     pub fn ran(&self) -> bool {
@@ -80,7 +84,11 @@ impl CaseMetrics {
     }
 
     pub fn failed_oracles(&self) -> Vec<String> {
-        self.oracles.iter().filter(|o| !o.pass).map(|o| o.name.clone()).collect()
+        self.oracles
+            .iter()
+            .filter(|o| !o.pass)
+            .map(|o| o.name.clone())
+            .collect()
     }
 }
 
@@ -108,7 +116,10 @@ pub fn ledger_line(info: &RunInfo, cases: &[CaseMetrics]) -> J {
     let ran: Vec<&CaseMetrics> = cases.iter().filter(|c| c.ran()).collect();
     let passed = ran.iter().filter(|c| c.pass()).count();
     let (op, ot) = ran.iter().fold((0usize, 0usize), |a, c| {
-        (a.0 + c.oracles.iter().filter(|o| o.pass).count(), a.1 + c.oracles.len())
+        (
+            a.0 + c.oracles.iter().filter(|o| o.pass).count(),
+            a.1 + c.oracles.len(),
+        )
     });
     let rate = |a: usize, b: usize| if b == 0 { 0.0 } else { a as f64 / b as f64 };
     let mut refusals: BTreeMap<&str, u32> = BTreeMap::new();
@@ -185,12 +196,20 @@ pub fn gate(prev: &J, cur: &J) -> Vec<String> {
     let mut out = vec![];
     if let (Some(a), Some(b)) = (prev["pass_rate"].as_f64(), cur["pass_rate"].as_f64()) {
         if a - b > GATE_PASS_DROP + 1e-9 {
-            out.push(format!("pass_rate {:.0} % -> {:.0} % (more than {:.0} points down)", a * 100.0, b * 100.0, GATE_PASS_DROP * 100.0));
+            out.push(format!(
+                "pass_rate {:.0} % -> {:.0} % (more than {:.0} points down)",
+                a * 100.0,
+                b * 100.0,
+                GATE_PASS_DROP * 100.0
+            ));
         }
     }
     if let (Some(a), Some(b)) = (usd_per_case(prev), usd_per_case(cur)) {
         if a > 0.0 && b > a * (1.0 + GATE_USD_RISE) + 1e-9 {
-            out.push(format!("usd per case {a:.3} -> {b:.3} (more than {:.0} % up)", GATE_USD_RISE * 100.0));
+            out.push(format!(
+                "usd per case {a:.3} -> {b:.3} (more than {:.0} % up)",
+                GATE_USD_RISE * 100.0
+            ));
         }
     }
     out
@@ -216,13 +235,22 @@ pub fn table(cases: &[CaseMetrics]) -> String {
         let (p, n) = (c.oracles.iter().filter(|o| o.pass).count(), c.oracles.len());
         s += &format!(
             "{:<34} {:<12} oracles {p}/{n}  steps {}  tokens {}/{}  ${:.3}  {:.1}s\n",
-            c.id, c.status.as_str(), c.steps, c.tokens_in, c.tokens_out, c.usd, c.wall_s
+            c.id,
+            c.status.as_str(),
+            c.steps,
+            c.tokens_in,
+            c.tokens_out,
+            c.usd,
+            c.wall_s
         );
         if !c.note.is_empty() {
             s += &format!("    {}\n", c.note);
         }
         for o in c.oracles.iter().filter(|o| !o.pass) {
-            s += &format!("    FAIL {}: expected {}, measured {}\n", o.name, o.expected, o.measured);
+            s += &format!(
+                "    FAIL {}: expected {}, measured {}\n",
+                o.name, o.expected, o.measured
+            );
         }
     }
     s

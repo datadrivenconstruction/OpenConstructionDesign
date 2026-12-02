@@ -205,7 +205,10 @@ mod tests {
     fn surrogate_pair_decodes_both_cases() {
         assert_eq!(decode_unicode("\\U+D83D\\U+DE00!"), "\u{1F600}!");
         assert_eq!(decode_unicode("\\U+D83D\\u+DE00"), "\u{1F600}");
-        assert_eq!(crate::dxf::writer::escape_non_ascii("\u{1F600}"), "\\U+D83D\\U+DE00");
+        assert_eq!(
+            crate::dxf::writer::escape_non_ascii("\u{1F600}"),
+            "\\U+D83D\\U+DE00"
+        );
     }
 
     #[test]

@@ -14,7 +14,13 @@ fn main() {
             .iter()
             .flat_map(|p| {
                 let a = p.a() as u32;
-                let un = |c: u8| if a == 0 { 0 } else { ((c as u32 * 255 + a / 2) / a).min(255) as u8 };
+                let un = |c: u8| {
+                    if a == 0 {
+                        0
+                    } else {
+                        ((c as u32 * 255 + a / 2) / a).min(255) as u8
+                    }
+                };
                 [un(p.r()), un(p.g()), un(p.b()), p.a()]
             })
             .collect();

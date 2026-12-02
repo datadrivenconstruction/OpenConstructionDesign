@@ -449,8 +449,14 @@ fn clash_status_persists_between_runs() {
     let it = m.clash_items().unwrap().remove(0);
     assert_eq!(it.status, ClashStatus::New);
     // status and comment survive a re-run (the key is the element pair)
-    m.clash_set_status(&k, &it.b, &it.a, ClashStatus::Reviewed, "agreed with structures")
-        .unwrap();
+    m.clash_set_status(
+        &k,
+        &it.b,
+        &it.a,
+        ClashStatus::Reviewed,
+        "agreed with structures",
+    )
+    .unwrap();
     let r2 = m.clash_merge(&k, &hits).unwrap();
     assert_eq!((r2.new, r2.still, r2.resolved), (0, 1, 0));
     let it2 = m.clash_items().unwrap().remove(0);
@@ -687,11 +693,22 @@ fn vertical_riser_with_zero_horizontal_run_is_finite() {
     let l2 = m.add_level("L2", 3.0).unwrap();
     let s = m.add_mep_system("PW", SystemKind::Power).unwrap();
     let sec = Section::new(Domain::CableTray, Shape::Rect { w: 0.3, h: 0.1 });
-    m.add_mep_riser(RunSpec::new(s, l, sec, vec![]), 1.0, 1.0, (l, 0.0), (l2, 0.0))
-        .unwrap();
+    m.add_mep_riser(
+        RunSpec::new(s, l, sec, vec![]),
+        1.0,
+        1.0,
+        (l, 0.0),
+        (l2, 0.0),
+    )
+    .unwrap();
     // a horizontal branch leaves the top of the riser
-    m.add_mep_run(&RunSpec::new(s, l, sec, vec![(1.0, 1.0, 3.0), (1.0, 1.0, 3.0), (4.0, 1.0, 3.0)]))
-        .unwrap();
+    m.add_mep_run(&RunSpec::new(
+        s,
+        l,
+        sec,
+        vec![(1.0, 1.0, 3.0), (1.0, 1.0, 3.0), (4.0, 1.0, 3.0)],
+    ))
+    .unwrap();
     let net = m.mep_network(None).unwrap();
     assert!(!net.pieces.is_empty());
     assert!(all_finite(&net));

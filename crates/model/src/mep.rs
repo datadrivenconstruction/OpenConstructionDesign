@@ -244,7 +244,12 @@ impl MepNetwork {
             u[x] = r;
             r
         }
-        for (a, b) in self.edges.iter().map(|e| (e.1, e.2)).chain(extra.iter().copied()) {
+        for (a, b) in self
+            .edges
+            .iter()
+            .map(|e| (e.1, e.2))
+            .chain(extra.iter().copied())
+        {
             let (ra, rb) = (find(&mut up, a), find(&mut up, b));
             up[ra] = rb;
         }
@@ -316,7 +321,10 @@ const MIN_SEGMENT: f64 = TOL;
 /// Run with repeated consecutive points dropped; refused when a point is not finite or fewer
 /// than two distinct points remain.
 fn dedup_points(s: &RunSpec) -> Result<RunSpec, Error> {
-    if s.points.iter().any(|p| !(p.0.is_finite() && p.1.is_finite() && p.2.is_finite())) {
+    if s.points
+        .iter()
+        .any(|p| !(p.0.is_finite() && p.1.is_finite() && p.2.is_finite()))
+    {
         return invalid("run point is not a finite number");
     }
     let mut out = s.clone();
@@ -791,7 +799,10 @@ impl Model {
                 .iter()
                 .zip(&specs)
                 .map(|(p, s)| {
-                    let run: f64 = p.windows(2).map(|w| v2(w[1].x - w[0].x, w[1].y - w[0].y).len()).sum();
+                    let run: f64 = p
+                        .windows(2)
+                        .map(|w| v2(w[1].x - w[0].x, w[1].y - w[0].y).len())
+                        .sum();
                     s.slope.abs() / 100.0 * run
                 })
                 .collect();
@@ -801,7 +812,11 @@ impl Model {
                 let mut dz = 0.0;
                 for (end, mine) in ends {
                     for &(k, e) in at.get(&q(mine)).into_iter().flatten() {
-                        let o = if e { *pts[k].last().unwrap() } else { pts[k][0] };
+                        let o = if e {
+                            *pts[k].last().unwrap()
+                        } else {
+                            pts[k][0]
+                        };
                         let d = o.z - mine.z;
                         let bound = drops[i].max(drops[k]) + TOL;
                         if dz == 0.0
@@ -1171,12 +1186,7 @@ impl Model {
                     };
                     fit(kind, label(best.0), q, mep::merge(&ms), &mut net);
                 }
-                k => {
-                    return Err(Error::Geom(format!(
-                        "node at {:?}: {k} branches",
-                        p3(at)
-                    )))
-                }
+                k => return Err(Error::Geom(format!("node at {:?}: {k} branches", p3(at)))),
             }
         }
         for e in &edges {
@@ -1650,16 +1660,16 @@ mod follow;
 pub use follow::{take_follow_problems, FollowGhost};
 mod manual;
 mod split;
-pub use split::{run_axis_length, NewSize};
+pub use check::{MepDeviceRow, MepIssue, MepRunFlow, MepSystemCheck};
 pub use edit::{
     nearest_dn, run_slope_pct, start_z, with_dn, with_duct_shape, with_elevation, with_material,
     with_slope, DuctShape,
 };
-pub use check::{MepDeviceRow, MepIssue, MepRunFlow, MepSystemCheck};
 pub(crate) use manual::{migrate as migrate_ports, prune_ports};
 pub use manual::{
     routed_points, DeviceSpec, MepHit, MepSnapSet, Placed, PortLink, RouteEnd, RouteSpec,
 };
+pub use split::{run_axis_length, NewSize};
 
 mod autoroute;
 mod riser_join;
@@ -1670,18 +1680,18 @@ mod circuit;
 mod wires;
 pub use wires::{bow as wire_bow, cable_mesh, CircuitWire, CABLE_DRAWN_R};
 mod single_line;
-pub use single_line::{Feeder, SingleLine};
-pub use cable::{
-    cable_log_csv, AmpTable, CableInput, CableRow, CableRules, Conductor, Laying, LoadType,
-    Standard, RuleFinding, Sized as CableSized,
-};
 pub use autoroute::{NetReq, Planned, RouteFrom, RouteMetrics, VARIANTS};
 pub use build::{Built, MepBuild, SysRef};
-pub(crate) use circuit::{migrate as migrate_circuits, prune as prune_circuits};
-pub use circuit::{
-    auto_size, preview_rules, Circuit, CircuitDevice, CircuitIssue, CircuitKind, CircuitReport,
-    CircuitSpec, CableTrace, PanelSchedule,
+pub use cable::{
+    cable_log_csv, AmpTable, CableInput, CableRow, CableRules, Conductor, Laying, LoadType,
+    RuleFinding, Sized as CableSized, Standard,
 };
+pub use circuit::{
+    auto_size, preview_rules, CableTrace, Circuit, CircuitDevice, CircuitIssue, CircuitKind,
+    CircuitReport, CircuitSpec, PanelSchedule,
+};
+pub(crate) use circuit::{migrate as migrate_circuits, prune as prune_circuits};
+pub use single_line::{Feeder, SingleLine};
 
 mod clash_set;
 pub(crate) use clash_set::{clash_begin, clash_gone, clash_track};
@@ -1691,14 +1701,14 @@ pub use clash_set::{
 };
 
 #[cfg(test)]
-mod manual_tests;
+mod autoroute_tests;
 #[cfg(test)]
-mod tests;
+mod build_tests;
 #[cfg(test)]
 mod follow_tests;
 #[cfg(test)]
-mod autoroute_tests;
-#[cfg(test)]
 mod hvac_tests;
 #[cfg(test)]
-mod build_tests;
+mod manual_tests;
+#[cfg(test)]
+mod tests;

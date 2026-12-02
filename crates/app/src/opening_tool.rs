@@ -241,9 +241,8 @@ impl AlongSnap {
     }
 
     pub fn label_in(self, ru: bool, u: Units) -> String {
-        let at = |k: &str, o: f64| {
-            crate::tr_lang(ru, k, &[("o", &crate::unit_text::len(o, ru, u))])
-        };
+        let at =
+            |k: &str, o: f64| crate::tr_lang(ru, k, &[("o", &crate::unit_text::len(o, ru, u))]);
         match self {
             AlongSnap::Center => crate::tr_lang(ru, "sketch_edit.along_center", &[]),
             AlongSnap::FromStart(o) => at("sketch_edit.along_start", o),
@@ -258,11 +257,23 @@ impl AlongSnap {
 pub enum PlaceError {
     NoWall,
     NonPositive,
-    Outside { len: f64, from: f64, to: f64 },
-    TooTall { top: f64, height: f64 },
-    Overlap { other: i64 },
+    Outside {
+        len: f64,
+        from: f64,
+        to: f64,
+    },
+    TooTall {
+        top: f64,
+        height: f64,
+    },
+    Overlap {
+        other: i64,
+    },
     /// A wall edit after which hosted opening `opening` no longer fits (`err` says how).
-    Hosts { opening: i64, err: Box<PlaceError> },
+    Hosts {
+        opening: i64,
+        err: Box<PlaceError>,
+    },
 }
 
 impl PlaceError {
@@ -280,12 +291,16 @@ impl PlaceError {
                     ("need", &format!("{}…{}", l(*from), l(*to))),
                 ],
             ),
-            PlaceError::TooTall { top, height } => {
-                crate::tr_lang(ru, "sketch_edit.pe_tall", &[("top", &l(*top)), ("h", &l(*height))])
-            }
-            PlaceError::Overlap { other } => {
-                crate::tr_lang(ru, "sketch_edit.pe_overlap", &[("other", &other.to_string())])
-            }
+            PlaceError::TooTall { top, height } => crate::tr_lang(
+                ru,
+                "sketch_edit.pe_tall",
+                &[("top", &l(*top)), ("h", &l(*height))],
+            ),
+            PlaceError::Overlap { other } => crate::tr_lang(
+                ru,
+                "sketch_edit.pe_overlap",
+                &[("other", &other.to_string())],
+            ),
             PlaceError::Hosts { opening, err } => crate::tr_lang(
                 ru,
                 "xlval.pe_hosts",
@@ -561,7 +576,14 @@ pub struct Symbol {
 }
 
 /// Door: leaf perpendicular to the wall from the hinge + 90° arc; window: two glass lines.
-pub fn symbol(w: &HostWall, along: f64, width: f64, kind: Kind, flip: Flip, rules: &DetailRules) -> Symbol {
+pub fn symbol(
+    w: &HostWall,
+    along: f64,
+    width: f64,
+    kind: Kind,
+    flip: Flip,
+    rules: &DetailRules,
+) -> Symbol {
     let h = w.half;
     let (s0, s1) = (along, along + width);
     let gap = vec![w.at(s0, -h), w.at(s1, -h), w.at(s1, h), w.at(s0, h)];
@@ -773,11 +795,16 @@ mod tests {
         // the leaf hangs in the frame: hinge 45 mm in from the jamb, leaf as wide as the clear opening
         let ends = |l: &Vec<V2>, a: V2, b: V2| {
             let (p, q) = (l[0], *l.last().unwrap());
-            ((p - a).len() < 1e-9 && (q - b).len() < 1e-9) || ((p - b).len() < 1e-9 && (q - a).len() < 1e-9)
+            ((p - a).len() < 1e-9 && (q - b).len() < 1e-9)
+                || ((p - b).len() < 1e-9 && (q - a).len() < 1e-9)
         };
         let s = symbol(&w, 1.0, 0.9, Kind::Door, Flip::default(), &r);
         assert_eq!(s.gap.len(), 4);
-        assert!(ends(&s.lines[2], v2(1.045, 0.1), v2(1.045, 0.91)), "{:?}", s.lines[2]);
+        assert!(
+            ends(&s.lines[2], v2(1.045, 0.1), v2(1.045, 0.91)),
+            "{:?}",
+            s.lines[2]
+        );
         assert!(ends(&s.lines[3], v2(1.045, 0.91), v2(1.855, 0.1)));
         // a true quarter circle about the hinge, not a chord
         for p in &s.lines[3] {
@@ -787,12 +814,30 @@ mod tests {
         assert_eq!(d.lines.len(), 6, "jambs, two leaves, two arcs");
         assert!(ends(&d.lines[3], v2(1.045, 0.855), v2(1.8, 0.1)));
         assert!(ends(&d.lines[5], v2(2.555, 0.855), v2(1.8, 0.1)));
-        let f = symbol(&w, 1.0, 0.9, Kind::Door, Flip { side: true, hinge: true }, &r);
+        let f = symbol(
+            &w,
+            1.0,
+            0.9,
+            Kind::Door,
+            Flip {
+                side: true,
+                hinge: true,
+            },
+            &r,
+        );
         assert!(ends(&f.lines[2], v2(1.855, -0.1), v2(1.855, -0.91)));
         assert!(ends(&f.lines[3], v2(1.855, -0.91), v2(1.045, -0.1)));
         // the leaf count follows the rule set
-        let wide = DetailRules { door_double_from: 2.0, ..r };
-        assert_eq!(symbol(&w, 1.0, 1.6, Kind::Door, Flip::default(), &wide).lines.len(), 4);
+        let wide = DetailRules {
+            door_double_from: 2.0,
+            ..r
+        };
+        assert_eq!(
+            symbol(&w, 1.0, 1.6, Kind::Door, Flip::default(), &wide)
+                .lines
+                .len(),
+            4
+        );
         let win = symbol(&w, 1.0, 1.2, Kind::Window, Flip::default(), &r);
         assert_eq!(win.lines.len(), 4);
     }

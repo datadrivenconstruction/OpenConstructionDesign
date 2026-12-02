@@ -16,9 +16,7 @@ use ddc_ui::i18n::Catalog;
 use ddc_ui::theme::Role;
 use ddc_ui::widgets;
 use ddc_ui::Theme;
-use egui::{
-    self, Align2, RichText, Sense, Shape, Stroke, StrokeKind, Ui, Vec2,
-};
+use egui::{self, Align2, RichText, Sense, Shape, Stroke, StrokeKind, Ui, Vec2};
 
 const ITEM_ROWS_SHOWN: f32 = 8.0;
 const QTY_LINES: usize = 3;
@@ -34,7 +32,13 @@ fn kind_icon(ui: &mut Ui, k: RowKind) {
 }
 
 /// `+12`: coloured like the overlay, absent at zero; hover shows those elements, click goes there.
-pub(super) fn chip(ui: &mut Ui, th: &Theme, k: RowKind, n: usize, tip: &str) -> Option<egui::Response> {
+pub(super) fn chip(
+    ui: &mut Ui,
+    th: &Theme,
+    k: RowKind,
+    n: usize,
+    tip: &str,
+) -> Option<egui::Response> {
     if n == 0 {
         return None;
     }
@@ -44,11 +48,7 @@ pub(super) fn chip(ui: &mut Ui, th: &Theme, k: RowKind, n: usize, tip: &str) -> 
     let inner = ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = space::XS;
         kind_icon(ui, k);
-        ui.label(
-            RichText::new(&text)
-                .font(th.font(Role::Numeric))
-                .color(col),
-        );
+        ui.label(RichText::new(&text).font(th.font(Role::Numeric)).color(col));
     });
     // the pill is one control: hover, pressed and keyboard focus read on its whole area
     let pill = inner.response.rect.expand2(Vec2::new(space::XS, 2.0));
@@ -208,7 +208,14 @@ fn cost_line(cx: &Cx<'_>, plan: &PlanView, u: Units) -> Option<String> {
         parts.push(cx.cat.tf("ai.plan.delta_area", &[("v", &v)]));
     }
     if let Some(c) = cost {
-        let cur = cx.ed.model.currency().ok().flatten().map(|c| format!(" {c}")).unwrap_or_default();
+        let cur = cx
+            .ed
+            .model
+            .currency()
+            .ok()
+            .flatten()
+            .map(|c| format!(" {c}"))
+            .unwrap_or_default();
         let v = format!("{}{}{cur}", sign(c), fmt_num_lang(c.abs(), 0, cx.cat.lang));
         parts.push(cx.cat.tf("ai.plan.delta_cost", &[("v", &v)]));
     }
@@ -290,11 +297,21 @@ fn variants(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, acts: &mut Vec<Action>) {
 fn variant_facts(cat: &ddc_ui::i18n::Catalog, v: &VariantInfo) -> String {
     let mut parts = vec![cat.tf("ai.plan.variant_time", &[("ms", &v.build_ms.to_string())])];
     parts.push(match v.audit {
-        Some((b, w)) => cat.tf("ai.plan.variant_audit", &[("blocks", &b.to_string()), ("warns", &w.to_string())]),
+        Some((b, w)) => cat.tf(
+            "ai.plan.variant_audit",
+            &[("blocks", &b.to_string()), ("warns", &w.to_string())],
+        ),
         None => cat.t("ai.plan.variant_unaudited"),
     });
-    if let Some((_, c)) = v.metrics.iter().find(|(k, _)| k.to_ascii_lowercase().contains("cost")) {
-        parts.push(cat.tf("ai.plan.variant_cost", &[("value", &fmt_num_lang(*c, 1, cat.lang))]));
+    if let Some((_, c)) = v
+        .metrics
+        .iter()
+        .find(|(k, _)| k.to_ascii_lowercase().contains("cost"))
+    {
+        parts.push(cat.tf(
+            "ai.plan.variant_cost",
+            &[("value", &fmt_num_lang(*c, 1, cat.lang))],
+        ));
     }
     parts.join(" · ")
 }
@@ -314,7 +331,11 @@ fn issues(
         .cloned()
         .collect();
     let sorted = logic::sorted_issues(&all);
-    for issue in sorted.iter().copied().filter(|i| i.level == IssueLevel::Block) {
+    for issue in sorted
+        .iter()
+        .copied()
+        .filter(|i| i.level == IssueLevel::Block)
+    {
         issue_line(ui, cx, issue, acts, hot);
     }
     if let Some(sc) = plan.self_check {
@@ -396,7 +417,11 @@ fn notes_header(ui: &mut Ui, cx: &Cx<'_>, n: usize) -> bool {
     let id = egui::Id::new("ddc.ai.plan.notes_open");
     let mut open: bool = ui.data(|d| d.get_temp(id)).unwrap_or(false);
     ui.horizontal(|ui| {
-        let tip = cat.t(if open { "ai.plan.notes.hide" } else { "ai.plan.notes.show" });
+        let tip = cat.t(if open {
+            "ai.plan.notes.hide"
+        } else {
+            "ai.plan.notes.show"
+        });
         if widgets::shell_kit::disclosure(ui, th, open, &tip).clicked() {
             open = !open;
         }
@@ -511,71 +536,79 @@ fn item_row(
     let bg = ui.painter().add(Shape::Noop);
     let at_cursor = st.cursor == Some(it.id);
     // an id per item keeps hover and open state on the same row when the list changes
-    let row = ui.push_id(("ai.item", it.id), |ui| ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = space::XS;
-        let mut on = it.checked;
-        // the title beside the box zooms, so the box is named for screen readers and tooltips
-        let tip = cat.tf("ai.items.check.tip", &[("title", &it.title)]);
-        let cb = kit::checkbox(ui, th, &mut on, "");
-        cb.widget_info(|| {
-            egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, &it.title)
-        });
-        if cb.on_hover_text(tip).changed() {
-            st.cursor = Some(it.id);
-            acts.push(Action::SetChecked(logic::toggled(&plan.items, it.id)));
-        }
-        let open = st.expanded.contains(&it.id);
-        if counts.total() > 0 {
-            let tip = cat.t(if open {
-                "ai.items.collapse"
-            } else {
-                "ai.items.expand"
-            });
-            if widgets::shell_kit::disclosure(ui, th, open, &tip).clicked() {
-                flip_open(&mut st.expanded, it.id);
-            }
-        } else {
-            ui.add_space(th.d().control_sm);
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            counts_row(ui, th, counts);
-            // back to left-to-right for what is left of the row: the title starts at its left edge
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                let col = if it.checked {
-                    th.c("text.primary")
-                } else {
-                    th.c("text.disabled")
-                };
-                if fresh {
-                    super::plan_delta::row_mark(ui, cx);
-                }
-                if let Some(name) = logic::agent_of(&it.actor) {
-                    kit::badge(ui, th, name, kit::Tone::Accent);
-                }
-                if let Some(s) = &step {
-                    let tone = if lit { kit::Tone::Accent } else { kit::Tone::Neutral };
-                    let n = s.n.to_string();
-                    let tool = super::steps::tool_name(cat, &s.name);
-                    let tip = cat.tf("ai.step.made_by", &[("n", &n), ("tool", &tool)]);
-                    kit::badge(ui, th, &n, tone).on_hover_text(tip);
-                }
-                let title = ui.add(
-                    egui::Label::new(
-                        RichText::new(&it.title)
-                            .font(th.font(Role::Label))
-                            .color(col),
-                    )
-                    .truncate()
-                    .sense(Sense::click()),
-                );
-                if title.clicked() {
+    let row = ui
+        .push_id(("ai.item", it.id), |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = space::XS;
+                let mut on = it.checked;
+                // the title beside the box zooms, so the box is named for screen readers and tooltips
+                let tip = cat.tf("ai.items.check.tip", &[("title", &it.title)]);
+                let cb = kit::checkbox(ui, th, &mut on, "");
+                cb.widget_info(|| {
+                    egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, &it.title)
+                });
+                if cb.on_hover_text(tip).changed() {
                     st.cursor = Some(it.id);
-                    acts.push(Action::Zoom(logic::keys_of(&plan.diff, it.id)));
+                    acts.push(Action::SetChecked(logic::toggled(&plan.items, it.id)));
                 }
-                title.on_hover_text(&it.title);
-            });
-        });
-    })).inner;
+                let open = st.expanded.contains(&it.id);
+                if counts.total() > 0 {
+                    let tip = cat.t(if open {
+                        "ai.items.collapse"
+                    } else {
+                        "ai.items.expand"
+                    });
+                    if widgets::shell_kit::disclosure(ui, th, open, &tip).clicked() {
+                        flip_open(&mut st.expanded, it.id);
+                    }
+                } else {
+                    ui.add_space(th.d().control_sm);
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    counts_row(ui, th, counts);
+                    // back to left-to-right for what is left of the row: the title starts at its left edge
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        let col = if it.checked {
+                            th.c("text.primary")
+                        } else {
+                            th.c("text.disabled")
+                        };
+                        if fresh {
+                            super::plan_delta::row_mark(ui, cx);
+                        }
+                        if let Some(name) = logic::agent_of(&it.actor) {
+                            kit::badge(ui, th, name, kit::Tone::Accent);
+                        }
+                        if let Some(s) = &step {
+                            let tone = if lit {
+                                kit::Tone::Accent
+                            } else {
+                                kit::Tone::Neutral
+                            };
+                            let n = s.n.to_string();
+                            let tool = super::steps::tool_name(cat, &s.name);
+                            let tip = cat.tf("ai.step.made_by", &[("n", &n), ("tool", &tool)]);
+                            kit::badge(ui, th, &n, tone).on_hover_text(tip);
+                        }
+                        let title = ui.add(
+                            egui::Label::new(
+                                RichText::new(&it.title)
+                                    .font(th.font(Role::Label))
+                                    .color(col),
+                            )
+                            .truncate()
+                            .sense(Sense::click()),
+                        );
+                        if title.clicked() {
+                            st.cursor = Some(it.id);
+                            acts.push(Action::Zoom(logic::keys_of(&plan.diff, it.id)));
+                        }
+                        title.on_hover_text(&it.title);
+                    });
+                });
+            })
+        })
+        .inner;
     let rect = row.response.rect;
     let hover = ui.rect_contains_pointer(rect);
     if hover {
@@ -609,7 +642,9 @@ fn item_row(
     }
     super::value_row::values(ui, st, cx, plan, it, acts);
     if matches!(it.op, crate::ai::plan::PlanOp::PlaceFamily(_)) {
-        let b = Button::quiet(&cat.t("ai.items.edit_family")).small().show(ui, th);
+        let b = Button::quiet(&cat.t("ai.items.edit_family"))
+            .small()
+            .show(ui, th);
         if b.on_hover_text(cat.t("ai.items.edit_family.tip")).clicked() {
             acts.push(Action::EditFamily(it.id));
         }
@@ -687,7 +722,9 @@ fn keyboard(ui: &Ui, st: &mut PanelUi, plan: &PlanView, can_apply: bool, acts: &
 /// A checked item writes values: the card says the assistant filled them and what that is not.
 fn fills_values(items: &[crate::ai::plan::PlanItem]) -> bool {
     use crate::ai::plan::PlanOp;
-    items.iter().any(|i| i.checked && matches!(i.op, PlanOp::Assign { .. }))
+    items
+        .iter()
+        .any(|i| i.checked && matches!(i.op, PlanOp::Assign { .. }))
 }
 
 pub fn card(
@@ -701,7 +738,9 @@ pub fn card(
 ) {
     let (th, cat) = (cx.th, cx.cat);
     // the review keys wait while Reject asks; Esc and Enter there only keep the draft
-    let confirm_open = ui.ctx().data(|d| d.get_temp::<u64>(egui::Id::new("ai.plan.reject_ask")))
+    let confirm_open = ui
+        .ctx()
+        .data(|d| d.get_temp::<u64>(egui::Id::new("ai.plan.reject_ask")))
         == Some(f.plan_rev);
     let stale = draft_stale(cx, plan.compiled.base_head, f.stale);
     st.values.busy = f.busy;
@@ -768,7 +807,12 @@ pub fn card(
     st.cursor_moved = false;
     // a press in the card gives it the review keys, a press anywhere else gives them back
     let area = egui::Rect::from_min_max(top, egui::pos2(top.x + wide, ui.min_rect().max.y));
-    if let Some(at) = ui.input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten()) {
+    if let Some(at) = ui.input(|i| {
+        i.pointer
+            .any_pressed()
+            .then(|| i.pointer.interact_pos())
+            .flatten()
+    }) {
         st.card_focus = area.contains(at);
     }
 }
@@ -783,11 +827,19 @@ fn cut_note(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) 
     let what = st.limit.map(logic::turn_limit_name).unwrap_or_default();
     kit::warn_note(ui, th, &cat.tf("ai.plan.cut", &[("what", &cat.t(what))]));
     ui.horizontal_wrapped(|ui| {
-        if Button::secondary(&cat.t("ai.limit.continue")).small().show(ui, th).clicked() {
+        if Button::secondary(&cat.t("ai.limit.continue"))
+            .small()
+            .show(ui, th)
+            .clicked()
+        {
             acts.push(Action::ContinueTurn { raise: false });
         }
         if st.limit.is_some_and(logic::can_raise) {
-            if Button::quiet(&cat.t("ai.limit.raise_continue")).small().show(ui, th).clicked() {
+            if Button::quiet(&cat.t("ai.limit.raise_continue"))
+                .small()
+                .show(ui, th)
+                .clicked()
+            {
                 acts.push(Action::ContinueTurn { raise: true });
             }
         }
@@ -809,13 +861,13 @@ fn deliver_row(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, plan: &PlanView) {
     ui.add_space(space::XS);
     kit::caption(ui, th, &cat.t("deliver.card.after"));
     let ifc = format!("{} {}", cat.t("deliver.ifc"), o.schema_name());
-    for (on, label) in [
-        (&mut o.pdf, cat.t("deliver.pdf")),
-        (&mut o.ifc, ifc),
-    ] {
+    for (on, label) in [(&mut o.pdf, cat.t("deliver.pdf")), (&mut o.ifc, ifc)] {
         kit::checkbox(ui, th, on, &label);
     }
-    let dir = crate::deliver::Target::default_for(cx.ed).dir.display().to_string();
+    let dir = crate::deliver::Target::default_for(cx.ed)
+        .dir
+        .display()
+        .to_string();
     kit::caption(ui, th, &cat.tf("deliver.card.folder", &[("dir", &dir)]));
 }
 
@@ -862,14 +914,21 @@ pub fn actions(
     let reason_text = reason.map(|(key, tone)| (cat.t(key), tone));
     if asking {
         let hint = cat.t("ai.plan.reject_ask.hint");
-        let (a, go) =
-            reject_confirm(ui, th, cat, plan.items.len() as u64, &hint, ask_id.with("seen"));
+        let (a, go) = reject_confirm(
+            ui,
+            th,
+            cat,
+            plan.items.len() as u64,
+            &hint,
+            ask_id.with("seen"),
+        );
         asking = a;
         if go {
             acts.push(Action::Reject);
         }
     } else {
-        ui.ctx().data_mut(|d| d.insert_temp(ask_id.with("seen"), false));
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(ask_id.with("seen"), false));
         // at the narrowest panel "show all" takes the next line instead of leaving the panel
         ui.horizontal_wrapped(|ui| {
             let why = reason_text
@@ -906,8 +965,15 @@ pub fn actions(
                 }
             }
             show_all_button(ui, st, cx, acts);
-            if Button::quiet(&cat.t("collab_diff.reveal.start")).show(ui, th).clicked() {
-                let groups = super::provenance::reveal_groups(cat, &st.log, super::provenance::Prov::of(plan));
+            if Button::quiet(&cat.t("collab_diff.reveal.start"))
+                .show(ui, th)
+                .clicked()
+            {
+                let groups = super::provenance::reveal_groups(
+                    cat,
+                    &st.log,
+                    super::provenance::Prov::of(plan),
+                );
                 crate::reveal::request_groups(groups, true);
             }
         });
@@ -968,16 +1034,26 @@ fn blocked_bar(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, acts: &mut Vec<Action>
     items.sort_unstable();
     items.dedup();
     items.retain(|n| plan.items.iter().any(|i| i.id == *n && i.checked));
-    let rest = plan.items.iter().filter(|i| i.checked && !items.contains(&i.id)).count();
+    let rest = plan
+        .items
+        .iter()
+        .filter(|i| i.checked && !items.contains(&i.id))
+        .count();
     ui.horizontal_wrapped(|ui| {
         if !items.is_empty() && rest > 0 {
-            let list = items.iter().map(u32::to_string).collect::<Vec<_>>().join(", ");
+            let list = items
+                .iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(", ");
             if Button::secondary(&cat.tf("ai.plan.untick_blocked", &[("items", &list)]))
                 .small()
                 .show(ui, th)
                 .clicked()
             {
-                acts.push(Action::SetChecked(items.iter().map(|n| (*n, false)).collect()));
+                acts.push(Action::SetChecked(
+                    items.iter().map(|n| (*n, false)).collect(),
+                ));
             }
         }
         if Button::secondary(&cat.t("ai.plan.ask_fix"))
@@ -990,7 +1066,9 @@ fn blocked_bar(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, acts: &mut Vec<Action>
                 .map(|i| logic::issue_text(cat, i))
                 .collect::<Vec<_>>()
                 .join("; ");
-            acts.push(Action::AskFix(cat.tf("ai.plan.fix_prompt", &[("what", &what)])));
+            acts.push(Action::AskFix(
+                cat.tf("ai.plan.fix_prompt", &[("what", &what)]),
+            ));
         }
     });
 }
@@ -1132,7 +1210,12 @@ fn apply_why(
 
 /// A big draft, or one the person has worked on (unchecked an item, picked a variant, allowed
 /// a large change), is not dropped on one click.
-fn reject_needs_confirm_of(items: usize, unchecked: usize, variant: u32, allow_large: bool) -> bool {
+fn reject_needs_confirm_of(
+    items: usize,
+    unchecked: usize,
+    variant: u32,
+    allow_large: bool,
+) -> bool {
     items >= REJECT_CONFIRM_ITEMS || unchecked > 0 || variant != 0 || allow_large
 }
 
@@ -1252,11 +1335,17 @@ mod tests {
         };
         let c = cat();
         let t = variant_facts(&c, &v);
-        assert!(t.contains("12 ms") && t.contains("not run yet") && !t.contains("cost"), "{t}");
+        assert!(
+            t.contains("12 ms") && t.contains("not run yet") && !t.contains("cost"),
+            "{t}"
+        );
         v.audit = Some((1, 3));
         v.metrics.push(("total_cost".into(), 1200.0));
         let t = variant_facts(&c, &v);
-        assert!(t.contains("1 blocking, 3 warnings") && t.contains("cost 1"), "{t}");
+        assert!(
+            t.contains("1 blocking, 3 warnings") && t.contains("cost 1"),
+            "{t}"
+        );
         assert!(!t.contains("ai.plan"), "untranslated key in {t}");
     }
 
@@ -1280,7 +1369,10 @@ mod tests {
     #[test]
     fn a_large_volume_shows_no_decimals_that_pass_for_thousands() {
         let line = qty_line(&ru(), &q("volume:Concrete", 0.0, 10400.0), Units::Metric);
-        assert!(line.contains("10\u{a0}400") && !line.contains(",000"), "{line}");
+        assert!(
+            line.contains("10\u{a0}400") && !line.contains(",000"),
+            "{line}"
+        );
         let line = qty_line(&en(), &q("volume:Concrete", 0.0, 1205.012), Units::Metric);
         assert!(line.contains("1,205") && !line.contains("1,205."), "{line}");
         assert_eq!(volume_decimals(0.5, 3), 3);
@@ -1314,13 +1406,22 @@ mod tests {
             set: vec![],
         };
         assert!(fills_values(&[it(fill(), true)]));
-        assert!(!fills_values(&[it(fill(), false)]), "an unchecked fill is not applied");
+        assert!(
+            !fills_values(&[it(fill(), false)]),
+            "an unchecked fill is not applied"
+        );
         let del = PlanOp::Delete {
             target: Targets::Selection,
         };
         assert!(!fills_values(&[it(del, true)]));
-        let (e, r) = (en().t("value_src.ai_fill_note"), ru().t("value_src.ai_fill_note"));
-        assert!(e.starts_with("Filled by AI.") && e.contains("verify"), "{e}");
+        let (e, r) = (
+            en().t("value_src.ai_fill_note"),
+            ru().t("value_src.ai_fill_note"),
+        );
+        assert!(
+            e.starts_with("Filled by AI.") && e.contains("verify"),
+            "{e}"
+        );
         assert!(r != e && r != "value_src.ai_fill_note", "{r}");
     }
 
@@ -1338,15 +1439,27 @@ mod tests {
     #[test]
     fn apply_is_disabled_at_zero_checked() {
         let on = |w: WhyIn| apply_armed(apply_why_of(&w));
-        assert!(!on(WhyIn { checked: 0, ..armed() }));
-        assert!(on(WhyIn { checked: 2, ..armed() }));
-        assert!(!on(WhyIn { can_apply: false, ..armed() }));
+        assert!(!on(WhyIn {
+            checked: 0,
+            ..armed()
+        }));
+        assert!(on(WhyIn {
+            checked: 2,
+            ..armed()
+        }));
+        assert!(!on(WhyIn {
+            can_apply: false,
+            ..armed()
+        }));
     }
 
     #[test]
     fn a_stale_draft_is_never_armed_even_if_the_session_says_it_may_apply() {
         // can_apply and checked alone used to arm Apply; stale now holds it off with its reason
-        let w = WhyIn { stale: true, ..armed() };
+        let w = WhyIn {
+            stale: true,
+            ..armed()
+        };
         assert_eq!(apply_why_of(&w), Some(("ai.plan.stale", Tone::Warn)));
         assert!(!apply_armed(apply_why_of(&w)));
         assert!(apply_armed(apply_why_of(&armed())));
@@ -1356,8 +1469,14 @@ mod tests {
     fn all_label_and_count_read_in_both_languages() {
         assert_eq!(en().plural("ai.items.all", 1), "All 1 item");
         assert_eq!(en().plural("ai.items.all", 30), "All 30 items");
-        assert_eq!(ru().plural("ai.items.all", 2), crate::app2_fx::fx("plan_all_2"));
-        assert_eq!(ru().plural("ai.items.all", 5), crate::app2_fx::fx("plan_all_5"));
+        assert_eq!(
+            ru().plural("ai.items.all", 2),
+            crate::app2_fx::fx("plan_all_2")
+        );
+        assert_eq!(
+            ru().plural("ai.items.all", 5),
+            crate::app2_fx::fx("plan_all_5")
+        );
         assert_eq!(
             en().tf("ai.items.checked", &[("n", "3"), ("m", "30")]),
             "3 of 30 checked"
@@ -1382,7 +1501,10 @@ mod tests {
     fn rows_use_the_kit_not_raw_checkboxes_or_glyph_toggles() {
         let src = include_str!("plan_card.rs");
         let code = src.split("#[cfg(test)]").next().unwrap();
-        let (down, right) = (char::from_u32(0x25BE).unwrap(), char::from_u32(0x25B8).unwrap());
+        let (down, right) = (
+            char::from_u32(0x25BE).unwrap(),
+            char::from_u32(0x25B8).unwrap(),
+        );
         assert!(!code.contains(down) && !code.contains(right));
         assert!(!code.contains("ui.checkbox("));
         // the chevron is the shared kit one, not a local copy
@@ -1407,14 +1529,74 @@ mod tests {
     fn apply_why_names_each_disabled_reason() {
         assert_eq!(apply_why_of(&armed()), None);
         let cases = [
-            (WhyIn { stale: true, can_apply: false, ..armed() }, "ai.plan.stale", Tone::Warn),
-            (WhyIn { blocked: true, can_apply: false, ..armed() }, "ai.err.plan_blocked", Tone::Warn),
-            (WhyIn { unreviewed: true, can_apply: false, ..armed() }, "ai.plan.review_first", Tone::Warn),
-            (WhyIn { redraft: true, can_apply: false, ..armed() }, "ai.redraft.review_first", Tone::Warn),
-            (WhyIn { choosing: true, ..armed() }, "ai.value.choose_first", Tone::Warn),
-            (WhyIn { cut: true, ..armed() }, "ai.plan.cut_first", Tone::Warn),
-            (WhyIn { checked: 0, ..armed() }, "ai.plan.nothing_checked", Tone::Muted),
-            (WhyIn { can_apply: false, ..armed() }, "ai.state.recomputing", Tone::Muted),
+            (
+                WhyIn {
+                    stale: true,
+                    can_apply: false,
+                    ..armed()
+                },
+                "ai.plan.stale",
+                Tone::Warn,
+            ),
+            (
+                WhyIn {
+                    blocked: true,
+                    can_apply: false,
+                    ..armed()
+                },
+                "ai.err.plan_blocked",
+                Tone::Warn,
+            ),
+            (
+                WhyIn {
+                    unreviewed: true,
+                    can_apply: false,
+                    ..armed()
+                },
+                "ai.plan.review_first",
+                Tone::Warn,
+            ),
+            (
+                WhyIn {
+                    redraft: true,
+                    can_apply: false,
+                    ..armed()
+                },
+                "ai.redraft.review_first",
+                Tone::Warn,
+            ),
+            (
+                WhyIn {
+                    choosing: true,
+                    ..armed()
+                },
+                "ai.value.choose_first",
+                Tone::Warn,
+            ),
+            (
+                WhyIn {
+                    cut: true,
+                    ..armed()
+                },
+                "ai.plan.cut_first",
+                Tone::Warn,
+            ),
+            (
+                WhyIn {
+                    checked: 0,
+                    ..armed()
+                },
+                "ai.plan.nothing_checked",
+                Tone::Muted,
+            ),
+            (
+                WhyIn {
+                    can_apply: false,
+                    ..armed()
+                },
+                "ai.state.recomputing",
+                Tone::Muted,
+            ),
         ];
         for (w, key, tone) in cases {
             assert_eq!(apply_why_of(&w), Some((key, tone)), "{key}");
@@ -1426,14 +1608,25 @@ mod tests {
 
     #[test]
     fn stale_wins_over_the_other_reasons() {
-        let w = WhyIn { stale: true, blocked: true, checked: 0, can_apply: false, ..armed() };
+        let w = WhyIn {
+            stale: true,
+            blocked: true,
+            checked: 0,
+            can_apply: false,
+            ..armed()
+        };
         assert_eq!(apply_why_of(&w), Some(("ai.plan.stale", Tone::Warn)));
     }
 
     #[test]
     fn reject_confirm_thresholds() {
         assert!(!reject_needs_confirm_of(1, 0, 0, false));
-        assert!(!reject_needs_confirm_of(REJECT_CONFIRM_ITEMS - 1, 0, 0, false));
+        assert!(!reject_needs_confirm_of(
+            REJECT_CONFIRM_ITEMS - 1,
+            0,
+            0,
+            false
+        ));
         assert!(reject_needs_confirm_of(REJECT_CONFIRM_ITEMS, 0, 0, false));
         // a small draft the person worked on still asks
         assert!(reject_needs_confirm_of(2, 1, 0, false));
@@ -1485,7 +1678,10 @@ mod tests {
             .unwrap();
         assert!(!arm.contains("apply(") && !arm.contains("run_op"));
         // the card only emits Action::Reject; Apply is a different arm
-        let code = include_str!("plan_card.rs").split("#[cfg(test)]").next().unwrap();
+        let code = include_str!("plan_card.rs")
+            .split("#[cfg(test)]")
+            .next()
+            .unwrap();
         assert!(code.contains("reject_step("));
     }
 
@@ -1494,7 +1690,10 @@ mod tests {
         assert_eq!(en().plural("ai.plan.reject_ask", 1), "Reject 1 change?");
         assert_eq!(en().plural("ai.plan.reject_ask", 40), "Reject 40 changes?");
         // ru "few" (2) and "many" (40) forms differ; texts stay in the locale files
-        let (few, many) = (ru().plural("ai.plan.reject_ask", 2), ru().plural("ai.plan.reject_ask", 40));
+        let (few, many) = (
+            ru().plural("ai.plan.reject_ask", 2),
+            ru().plural("ai.plan.reject_ask", 40),
+        );
         assert!(few.contains('2') && many.contains("40"), "{few} / {many}");
         assert_ne!(few.replace('2', "#"), many.replace("40", "#"));
         assert_ne!(few, en().plural("ai.plan.reject_ask", 2));

@@ -214,12 +214,20 @@ pub fn row(ui: &mut Ui, th: &Theme, cat: &Catalog, b: &Budget, way: Option<Way>)
     };
     let mut clicked = None;
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(text).font(th.font(Role::Caption)).color(color));
+        ui.label(
+            RichText::new(text)
+                .font(th.font(Role::Caption))
+                .color(color),
+        );
         if b.level != Level::Block {
             return;
         }
         if let Some(Way::Drop(k)) = way {
-            if Button::secondary(&cat.t(drop_key(k))).small().show(ui, th).clicked() {
+            if Button::secondary(&cat.t(drop_key(k)))
+                .small()
+                .show(ui, th)
+                .clicked()
+            {
                 clicked = Some(Way::Drop(k));
             }
         }
@@ -286,9 +294,17 @@ mod tests {
             chips_tokens(&on),
             "an empty message still carries its context"
         );
-        let off: Vec<Chip> = on.iter().map(|c| Chip { on: false, ..c.clone() }).collect();
+        let off: Vec<Chip> = on
+            .iter()
+            .map(|c| Chip {
+                on: false,
+                ..c.clone()
+            })
+            .collect();
         assert_eq!(chips_tokens(&off), 0);
-        assert!(measure("hello world", &on, 1000).tokens > measure("hello world", &off, 1000).tokens);
+        assert!(
+            measure("hello world", &on, 1000).tokens > measure("hello world", &off, 1000).tokens
+        );
     }
 
     #[test]
@@ -365,7 +381,10 @@ mod tests {
             context: 128_000,
             level: Level::Count,
         };
-        assert_eq!(counter(&cat, &b), cat.tf("ai.size.count", &[("n", "12k"), ("max", "128k")]));
+        assert_eq!(
+            counter(&cat, &b),
+            cat.tf("ai.size.count", &[("n", "12k"), ("max", "128k")])
+        );
         assert_eq!(group(0, ","), "0");
         assert_eq!(group(999, ","), "999");
         assert_eq!(group(1000, ","), "1,000");
@@ -376,7 +395,12 @@ mod tests {
     fn dropping_the_largest_chip_fits_when_it_can() {
         let c = chips();
         let ctx = 20; // limit 14
-        let big = c.iter().filter(|x| x.on).max_by_key(|x| chip_tokens(x)).unwrap().kind;
+        let big = c
+            .iter()
+            .filter(|x| x.on)
+            .max_by_key(|x| chip_tokens(x))
+            .unwrap()
+            .kind;
         let room = 14 - chips_tokens(&c);
         let input = text(room as usize + 1); // one token over
         assert_eq!(measure(&input, &c, ctx).level, Level::Block);
@@ -399,7 +423,10 @@ mod tests {
         let cut = trim_to_fit(&input, &c, 128_000);
         let b = measure(&cut, &c, 128_000);
         assert_ne!(b.level, Level::Block);
-        assert!(b.tokens > context_budget(128_000) - 4, "keeps as much as fits");
+        assert!(
+            b.tokens > context_budget(128_000) - 4,
+            "keeps as much as fits"
+        );
         assert!(input.starts_with(&cut));
         // a message that fits is left alone
         assert_eq!(trim_to_fit("short", &c, 128_000), "short");

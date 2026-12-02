@@ -254,7 +254,10 @@ mod tests {
         assert_eq!(refusal(&e, v2(12.0, 2.0)), None);
         assert_eq!(refusal(&e, v2(30.0, 30.0)), Some("tool.err.room_open"));
         // an unreadable room table refuses instead of skipping the check
-        e.model.sql().execute_batch("ALTER TABLE room RENAME TO room_gone").unwrap();
+        e.model
+            .sql()
+            .execute_batch("ALTER TABLE room RENAME TO room_gone")
+            .unwrap();
         assert_eq!(refusal(&e, v2(12.0, 2.0)), Some("tool.err.room_check"));
     }
 }

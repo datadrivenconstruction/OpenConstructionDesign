@@ -24,7 +24,9 @@ fn sweep(briefs: &[J]) -> (usize, Vec<String>) {
         match hosted_problems(v) {
             Ok(f) if f.is_empty() => built += 1,
             Ok(f) => bad.push(format!("{v}: {f:?}")),
-            Err(e) if e.contains("fixture") || e.contains("opening") => bad.push(format!("{v}: {e}")),
+            Err(e) if e.contains("fixture") || e.contains("opening") => {
+                bad.push(format!("{v}: {e}"))
+            }
             Err(e) => eprintln!("not built: {v}: {e}"),
         }
     }
@@ -55,15 +57,31 @@ fn the_sloped_villa_hosts_every_piece_on_its_wall() {
     let mut briefs = vec![villa(json!({})), villa(json!({"rooms": villa_rooms()}))];
     for (w, d) in [(10, 11.0), (11, 10.0), (12, 9.5), (14, 8.0), (9, 12.0)] {
         for origin in [json!([14, 10]), json!([0, 0]), json!(null)] {
-            for terrain in [json!({"slope": 0.1, "downhill": [0, 1]}), json!({"slope": 0.2, "downhill": [1, 0]}), json!(null)] {
-                briefs.push(villa(json!({"footprint": {"width": w, "depth": d}, "origin": origin,
-                    "site": {"terrain": terrain}})));
+            for terrain in [
+                json!({"slope": 0.1, "downhill": [0, 1]}),
+                json!({"slope": 0.2, "downhill": [1, 0]}),
+                json!(null),
+            ] {
+                briefs.push(villa(
+                    json!({"footprint": {"width": w, "depth": d}, "origin": origin,
+                    "site": {"terrain": terrain}}),
+                ));
             }
         }
     }
     let (built, bad) = sweep(&briefs);
-    assert!(bad.is_empty(), "{} of {} briefs host a piece off its wall:\n{}", bad.len(), briefs.len(), bad.join("\n"));
-    assert!(built * 2 >= briefs.len(), "only {built} of {} built", briefs.len());
+    assert!(
+        bad.is_empty(),
+        "{} of {} briefs host a piece off its wall:\n{}",
+        bad.len(),
+        briefs.len(),
+        bad.join("\n")
+    );
+    assert!(
+        built * 2 >= briefs.len(),
+        "only {built} of {} built",
+        briefs.len()
+    );
 }
 
 /// The origin moves every column and fixture with the walls, once.
@@ -74,13 +92,22 @@ fn the_origin_moves_columns_and_fixtures_once() {
         build_project(&s).unwrap()
     };
     let (p0, p1) = (at(json!([0, 0])), at(json!([14, 10])));
-    let near = |a: (f64, f64), b: (f64, f64)| (a.0 + 14.0 - b.0).abs() < 1e-6 && (a.1 + 10.0 - b.1).abs() < 1e-6;
+    let near = |a: (f64, f64), b: (f64, f64)| {
+        (a.0 + 14.0 - b.0).abs() < 1e-6 && (a.1 + 10.0 - b.1).abs() < 1e-6
+    };
     for (s0, s1) in p0.storeys.iter().zip(&p1.storeys) {
         let (l0, l1) = (&s0.layout, &s1.layout);
         assert!(!l0.fixtures.is_empty());
         assert_eq!(l0.fixtures.len(), l1.fixtures.len());
         for (f0, f1) in l0.fixtures.iter().zip(&l1.fixtures) {
-            assert!(near(f0.at, f1.at), "{} {}: {:?} -> {:?}", f0.family, f0.ty, f0.at, f1.at);
+            assert!(
+                near(f0.at, f1.at),
+                "{} {}: {:?} -> {:?}",
+                f0.family,
+                f0.ty,
+                f0.at,
+                f1.at
+            );
         }
         for (c0, c1) in l0.columns.iter().zip(&l1.columns) {
             assert!(near(c0.at, c1.at), "column {:?} -> {:?}", c0.at, c1.at);
@@ -106,13 +133,29 @@ fn the_u_shaped_mixed_use_hosts_every_piece_on_its_wall() {
         for depth in [json!(16), json!(14), json!(null)] {
             briefs.push(mixed(json!({"footprint": {"width": w, "depth": depth}})));
         }
-        briefs.push(mixed(json!({"footprint": {"width": w, "depth": 16}, "band_depth": 7.1, "corridor": 1.8})));
-        briefs.push(mixed(json!({"footprint": {"width": w}, "design": {"massing": "bar"}})));
-        briefs.push(mixed(json!({"footprint": {"width": w}, "design": {"massing": "l"}})));
+        briefs.push(mixed(
+            json!({"footprint": {"width": w, "depth": 16}, "band_depth": 7.1, "corridor": 1.8}),
+        ));
+        briefs.push(mixed(
+            json!({"footprint": {"width": w}, "design": {"massing": "bar"}}),
+        ));
+        briefs.push(mixed(
+            json!({"footprint": {"width": w}, "design": {"massing": "l"}}),
+        ));
     }
     let (built, bad) = sweep(&briefs);
-    assert!(bad.is_empty(), "{} of {} briefs host a piece off its wall:\n{}", bad.len(), briefs.len(), bad.join("\n"));
-    assert!(built * 2 >= briefs.len(), "only {built} of {} built", briefs.len());
+    assert!(
+        bad.is_empty(),
+        "{} of {} briefs host a piece off its wall:\n{}",
+        bad.len(),
+        briefs.len(),
+        bad.join("\n")
+    );
+    assert!(
+        built * 2 >= briefs.len(),
+        "only {built} of {} built",
+        briefs.len()
+    );
 }
 
 /// Three long wings carry more columns than one storey's own slot block holds: the block
@@ -126,8 +169,17 @@ fn a_long_u_shaped_block_finds_a_layout() {
         let p = build_project(&s).unwrap_or_else(|e| panic!("{v}: {e}"));
         let g = check_project(&s, &p);
         assert!(g.passed(), "{v}: {:?}", g.failures);
-        most = most.max(p.storeys.iter().map(|s| s.layout.columns.len()).max().unwrap_or(0));
+        most = most.max(
+            p.storeys
+                .iter()
+                .map(|s| s.layout.columns.len())
+                .max()
+                .unwrap_or(0),
+        );
     }
     let own = (ddc_gen::project::slots::PER_STOREY - ddc_gen::project::slots::COLUMNS) as usize;
-    assert!(most > own, "{most} columns: the case past one block is not exercised");
+    assert!(
+        most > own,
+        "{most} columns: the case past one block is not exercised"
+    );
 }

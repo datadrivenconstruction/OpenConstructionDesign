@@ -75,8 +75,16 @@ impl Model {
                 "SELECT surf_rough,surf_metal,surf_opacity,surf_ior FROM material WHERE name=?1",
                 [name],
                 |r| {
-                    let f = |i| r.get::<_, Option<f64>>(i).map(|v| v.filter(|x| x.is_finite()));
-                    Ok(MaterialSurface { roughness: f(0)?, metallic: f(1)?, opacity: f(2)?, ior: f(3)? })
+                    let f = |i| {
+                        r.get::<_, Option<f64>>(i)
+                            .map(|v| v.filter(|x| x.is_finite()))
+                    };
+                    Ok(MaterialSurface {
+                        roughness: f(0)?,
+                        metallic: f(1)?,
+                        opacity: f(2)?,
+                        ior: f(3)?,
+                    })
                 },
             )
             .optional()?;
@@ -114,11 +122,19 @@ mod tests {
     fn values_round_trip_undo_and_look_override() {
         let mut m = Model::open(":memory:").unwrap();
         let base = m.material_look("steel S355").unwrap().unwrap();
-        let s = MaterialSurface { roughness: Some(0.9), metallic: Some(0.0), opacity: Some(0.5), ior: Some(1.33) };
+        let s = MaterialSurface {
+            roughness: Some(0.9),
+            metallic: Some(0.0),
+            opacity: Some(0.5),
+            ior: Some(1.33),
+        };
         m.set_material_surface("steel S355", &s).unwrap();
         assert_eq!(m.material_surface("steel S355").unwrap(), s);
         let l = m.material_look("steel S355").unwrap().unwrap();
-        assert!((l.roughness - 0.9).abs() < 1e-6 && l.metallic == 0.0, "{l:?} vs {base:?}");
+        assert!(
+            (l.roughness - 0.9).abs() < 1e-6 && l.metallic == 0.0,
+            "{l:?} vs {base:?}"
+        );
         assert_eq!((l.opacity, l.ior), (Some(0.5), Some(1.33)));
         m.undo().unwrap();
         assert!(m.material_surface("steel S355").unwrap().is_default());
@@ -129,10 +145,22 @@ mod tests {
     fn out_of_range_values_are_refused() {
         let mut m = Model::open(":memory:").unwrap();
         for s in [
-            MaterialSurface { roughness: Some(1.5), ..Default::default() },
-            MaterialSurface { metallic: Some(-0.1), ..Default::default() },
-            MaterialSurface { opacity: Some(f64::NAN), ..Default::default() },
-            MaterialSurface { ior: Some(0.5), ..Default::default() },
+            MaterialSurface {
+                roughness: Some(1.5),
+                ..Default::default()
+            },
+            MaterialSurface {
+                metallic: Some(-0.1),
+                ..Default::default()
+            },
+            MaterialSurface {
+                opacity: Some(f64::NAN),
+                ..Default::default()
+            },
+            MaterialSurface {
+                ior: Some(0.5),
+                ..Default::default()
+            },
         ] {
             assert!(m.set_material_surface("Zz", &s).is_err(), "{s:?}");
         }

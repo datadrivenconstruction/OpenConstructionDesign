@@ -47,7 +47,12 @@ pub struct SplineWallSpec {
 
 impl SplineWallSpec {
     /// Wall on a cubic through plan points.
-    pub fn through(level: i64, wall_type: i64, pts: &[(f64, f64)], height: f64) -> Result<SplineWallSpec, Error> {
+    pub fn through(
+        level: i64,
+        wall_type: i64,
+        pts: &[(f64, f64)],
+        height: f64,
+    ) -> Result<SplineWallSpec, Error> {
         let p: Vec<V2> = pts.iter().map(|q| v2(q.0, q.1)).collect();
         let axis = SplineAxis::through(&p).map_err(spline_err)?;
         Ok(SplineWallSpec {
@@ -106,13 +111,21 @@ fn axis_of(s: &str) -> Result<Curve, Error> {
         .collect::<Option<_>>()
         .ok_or_else(bad)?;
     let degree = v["degree"].as_u64().ok_or_else(bad)? as usize;
-    Curve::new(degree, f("knots").ok_or_else(bad)?, ctrl, f("weights").ok_or_else(bad)?).map_err(|_| bad())
+    Curve::new(
+        degree,
+        f("knots").ok_or_else(bad)?,
+        ctrl,
+        f("weights").ok_or_else(bad)?,
+    )
+    .map_err(|_| bad())
 }
 
 /// Layer thicknesses of a wall type, outside in.
 fn layers(db: &Connection, wtype: i64) -> Result<Vec<(String, f64)>, Error> {
     Ok(db
-        .prepare_cached("SELECT material, thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos")?
+        .prepare_cached(
+            "SELECT material, thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos",
+        )?
         .query_map([wtype], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?)
 }
@@ -164,7 +177,8 @@ fn fit(ax: &SplineAxis, tol: f64) -> Result<Vec<ArcPiece>, Error> {
     for (a, b, bulge) in &ps {
         if (*b - *a).len() < crate::walls::MIN_LEN {
             return Err(Error::Invalid(
-                "spline wall: the axis bends too sharply for the tolerance (a piece under 1 mm)".into(),
+                "spline wall: the axis bends too sharply for the tolerance (a piece under 1 mm)"
+                    .into(),
             ));
         }
         crate::walls::check_bulge((a.x, a.y), (b.x, b.y), *bulge)?;
@@ -194,7 +208,15 @@ fn read(db: &Connection, id: i64) -> Result<SplineWallSpec, Error> {
         .optional()?;
     let (level, wall_type, axis, base_offset, height, offset0, tol) =
         row.ok_or_else(|| Error::Invalid(format!("no such spline wall {id}")))?;
-    Ok(SplineWallSpec { level, wall_type, axis: axis_of(&axis)?, base_offset, height, offset0, tol })
+    Ok(SplineWallSpec {
+        level,
+        wall_type,
+        axis: axis_of(&axis)?,
+        base_offset,
+        height,
+        offset0,
+        tol,
+    })
 }
 
 /// Openings of the pieces as (opening id, distance along the whole axis, width).
@@ -208,7 +230,13 @@ fn openings(db: &Connection, pieces: &[i64]) -> Result<Vec<(i64, f64, f64)>, Err
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
         )?;
         let mut st = db.prepare_cached("SELECT id, along, width FROM opening WHERE wall=?1")?;
-        for o in st.query_map([w], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?)))? {
+        for o in st.query_map([w], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, f64>(1)?,
+                r.get::<_, f64>(2)?,
+            ))
+        })? {
             let (id, along, width) = o?;
             out.push((id, start + along, width));
         }
@@ -264,11 +292,17 @@ fn write_pieces(
                     params![s.level, s.wall_type, a.x, a.y, b.x, b.y, s.base_offset, s.height, s.offset0, kind, bulge],
                 )?;
                 let w = db.last_insert_rowid();
-                inv = inv.delete("wall", "id", w).delete("wall_join", "wall", w).delete("wall_spline_piece", "wall", w);
+                inv = inv
+                    .delete("wall", "id", w)
+                    .delete("wall_join", "wall", w)
+                    .delete("wall_spline_piece", "wall", w);
                 w
             }
         };
-        db.execute("INSERT INTO wall_spline_piece(wall, spline, pos) VALUES (?1, ?2, ?3)", params![w, id, k as i64])?;
+        db.execute(
+            "INSERT INTO wall_spline_piece(wall, spline, pos) VALUES (?1, ?2, ?3)",
+            params![w, id, k as i64],
+        )?;
         for (end, inner) in [(0i64, k > 0), (1i64, k + 1 < ps.len())] {
             if inner {
                 db.execute(
@@ -297,7 +331,8 @@ fn write_pieces(
                     let last = k + 1 == lens.len();
                     if mid <= start + l || last {
                         if *l + 1e-9 >= width {
-                            host = Some((ids[k], (mid - width / 2.0 - start).min(l - width).max(0.0)));
+                            host =
+                                Some((ids[k], (mid - width / 2.0 - start).min(l - width).max(0.0)));
                         }
                         break;
                     }
@@ -310,7 +345,10 @@ fn write_pieces(
                 "spline wall {id}: opening {oid} would cross a joint of the arc chain; move it or change the tolerance"
             )));
         };
-        db.execute("UPDATE opening SET wall=?1, along=?2 WHERE id=?3", params![w, a, oid])?;
+        db.execute(
+            "UPDATE opening SET wall=?1, along=?2 WHERE id=?3",
+            params![w, a, oid],
+        )?;
     }
     inv = inv.then(crate::footings::follow_pieces(db, old, &ids)?);
     for &w in old.iter().skip(ps.len()) {
@@ -328,12 +366,18 @@ fn piece_of(db: &Connection, wall: i64) -> Result<Option<i64>, Error> {
         return Ok(None);
     }
     Ok(db
-        .query_row("SELECT spline FROM wall_spline_piece WHERE wall=?1", [wall], |r| r.get(0))
+        .query_row(
+            "SELECT spline FROM wall_spline_piece WHERE wall=?1",
+            [wall],
+            |r| r.get(0),
+        )
         .optional()?)
 }
 
 fn piece_error(wall: i64, spline: i64) -> Error {
-    Error::Invalid(format!("wall {wall} is a piece of spline wall {spline}: edit the spline wall as a whole"))
+    Error::Invalid(format!(
+        "wall {wall} is a piece of spline wall {spline}: edit the spline wall as a whole"
+    ))
 }
 
 /// A direct edit of one piece is refused: the chain follows its exact axis only.
@@ -346,7 +390,9 @@ pub(crate) fn refuse_piece(db: &Connection, wall: i64) -> Result<(), Error> {
 
 /// The inner ends of the chain stay unjoined; its two outer ends join like any wall end.
 pub(crate) fn refuse_inner_end(db: &Connection, wall: i64, end: u8) -> Result<(), Error> {
-    let Some(s) = piece_of(db, wall)? else { return Ok(()) };
+    let Some(s) = piece_of(db, wall)? else {
+        return Ok(());
+    };
     let ps = piece_ids(db, s)?;
     let k = ps.iter().position(|&p| p == wall).unwrap_or(0);
     if (end == 0 && k > 0) || (end == 1 && k + 1 < ps.len()) {
@@ -359,8 +405,15 @@ pub(crate) fn refuse_inner_end(db: &Connection, wall: i64, end: u8) -> Result<()
 
 /// A bulk write of a piece row passes only when it leaves the row as it is (tables that list
 /// every wall row write the pieces back on a round trip).
-pub(crate) fn refuse_piece_change(db: &Connection, id: i64, w: &crate::WallSpec, bulge: f64) -> Result<(), Error> {
-    let Some(s) = piece_of(db, id)? else { return Ok(()) };
+pub(crate) fn refuse_piece_change(
+    db: &Connection,
+    id: i64,
+    w: &crate::WallSpec,
+    bulge: f64,
+) -> Result<(), Error> {
+    let Some(s) = piece_of(db, id)? else {
+        return Ok(());
+    };
     let same: bool = db.query_row(
         "SELECT COALESCE(level=?2 AND wtype=?3 AND abs(ax-?4)<1e-9 AND abs(ay-?5)<1e-9 AND abs(bx-?6)<1e-9 \
          AND abs(by-?7)<1e-9 AND abs(base_offset-?8)<1e-9 AND abs(height-?9)<1e-9 AND abs(bulge-?10)<1e-12 \
@@ -376,8 +429,15 @@ pub(crate) fn refuse_piece_change(db: &Connection, id: i64, w: &crate::WallSpec,
 }
 
 /// Same for a bulk write of the lean of a piece.
-pub(crate) fn refuse_piece_shape(db: &Connection, id: i64, lean: f64, top_scale: f64) -> Result<(), Error> {
-    let Some(s) = piece_of(db, id)? else { return Ok(()) };
+pub(crate) fn refuse_piece_shape(
+    db: &Connection,
+    id: i64,
+    lean: f64,
+    top_scale: f64,
+) -> Result<(), Error> {
+    let Some(s) = piece_of(db, id)? else {
+        return Ok(());
+    };
     let same: bool = db.query_row(
         "SELECT COALESCE(abs(lean-?2)<1e-12 AND abs(top_scale-?3)<1e-12, 0) FROM wall WHERE id=?1",
         params![id, lean, top_scale],
@@ -411,7 +471,11 @@ pub(crate) fn whole_groups(db: &Connection, walls: &[i64]) -> Result<Vec<(i64, V
 }
 
 /// Clipboard: a piece or a spline wall stands for the spline wall and all its pieces.
-pub(crate) fn group_items(db: &Connection, kind: &str, id: i64) -> Result<Vec<(&'static str, i64)>, Error> {
+pub(crate) fn group_items(
+    db: &Connection,
+    kind: &str,
+    id: i64,
+) -> Result<Vec<(&'static str, i64)>, Error> {
     let s = match kind {
         "wall" => piece_of(db, id)?,
         "wall_spline" => Some(id),
@@ -426,8 +490,17 @@ pub(crate) fn group_items(db: &Connection, kind: &str, id: i64) -> Result<Vec<(&
 /// The axis under the plan map p -> m p + t (control points map exactly under an affine map).
 /// A mirror also reverses it: mirrored wall rows swap their ends to keep the layers' side.
 fn mapped_axis(c: &Curve, m: [[f64; 2]; 2], t: (f64, f64)) -> Result<Curve, Error> {
-    let mut ctrl: Vec<_> =
-        c.ctrl().iter().map(|p| v3(m[0][0] * p.x + m[0][1] * p.y + t.0, m[1][0] * p.x + m[1][1] * p.y + t.1, 0.0)).collect();
+    let mut ctrl: Vec<_> = c
+        .ctrl()
+        .iter()
+        .map(|p| {
+            v3(
+                m[0][0] * p.x + m[0][1] * p.y + t.0,
+                m[1][0] * p.x + m[1][1] * p.y + t.1,
+                0.0,
+            )
+        })
+        .collect();
     let mut knots = c.knots().to_vec();
     let mut weights = c.weights().to_vec();
     if m[0][0] * m[1][1] - m[0][1] * m[1][0] < 0.0 {
@@ -436,7 +509,8 @@ fn mapped_axis(c: &Curve, m: [[f64; 2]; 2], t: (f64, f64)) -> Result<Curve, Erro
         ctrl.reverse();
         weights.reverse();
     }
-    Curve::new(c.degree(), knots, ctrl, weights).map_err(|_| Error::Invalid("spline wall: bad mapped axis".into()))
+    Curve::new(c.degree(), knots, ctrl, weights)
+        .map_err(|_| Error::Invalid("spline wall: bad mapped axis".into()))
 }
 
 /// After a plan transform has placed the `pieces` (moved rows, or copies when `copy`) of
@@ -468,7 +542,10 @@ pub(crate) fn follow_xf(
         (sid, Inv::default())
     } else {
         let inv = Inv::default().restore(db, "wall_spline", "id", id)?;
-        db.execute("UPDATE wall_spline SET axis=?2 WHERE id=?1", params![id, axis_json(&s.axis)])?;
+        db.execute(
+            "UPDATE wall_spline SET axis=?2 WHERE id=?1",
+            params![id, axis_json(&s.axis)],
+        )?;
         (id, inv.then(write_pieces(db, id, &s, &ps, &rows, None)?))
     };
     Ok((sid, piece_ids(db, sid)?, inv))
@@ -477,7 +554,9 @@ pub(crate) fn follow_xf(
 /// Clipboard: the axis shifted by (dx, dy).
 pub(crate) fn translate_axis(text: &str, dx: f64, dy: f64) -> Option<String> {
     let c = axis_of(text).ok()?;
-    Some(axis_json(&mapped_axis(&c, [[1.0, 0.0], [0.0, 1.0]], (dx, dy)).ok()?))
+    Some(axis_json(
+        &mapped_axis(&c, [[1.0, 0.0], [0.0, 1.0]], (dx, dy)).ok()?,
+    ))
 }
 
 impl Model {
@@ -526,9 +605,11 @@ impl Model {
             refuse_piece(&self.db, w)?;
             let (ax_, ay, bx, by, bulge): (f64, f64, f64, f64, f64) = self
                 .db
-                .query_row("SELECT ax, ay, bx, by, bulge FROM wall WHERE id=?1", [w], |r| {
-                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
-                })
+                .query_row(
+                    "SELECT ax, ay, bx, by, bulge FROM wall WHERE id=?1",
+                    [w],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                )
                 .optional()?
                 .ok_or_else(|| Error::Invalid(format!("no such wall {w}")))?;
             chain += ddc_geom::arc::axis_length(v2(ax_, ay), v2(bx, by), bulge);
@@ -599,7 +680,9 @@ impl Model {
             .prepare("SELECT id FROM wall_spline WHERE ?1 IS NULL OR level=?1 ORDER BY id")?
             .query_map([level], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
-        ids.into_iter().map(|id| Ok((id, read(&self.db, id)?))).collect()
+        ids.into_iter()
+            .map(|id| Ok((id, read(&self.db, id)?)))
+            .collect()
     }
 
     /// Wall rows of the arc chain, in order along the axis.
@@ -614,7 +697,11 @@ impl Model {
         }
         Ok(self
             .db
-            .query_row("SELECT spline FROM wall_spline_piece WHERE wall=?1", [wall], |r| r.get(0))
+            .query_row(
+                "SELECT spline FROM wall_spline_piece WHERE wall=?1",
+                [wall],
+                |r| r.get(0),
+            )
             .optional()?)
     }
 
@@ -628,9 +715,17 @@ impl Model {
         let ps: Vec<ArcPiece> = piece_ids(&self.db, id)?
             .into_iter()
             .map(|w| {
-                self.db.query_row("SELECT ax, ay, bx, by, bulge FROM wall WHERE id=?1", [w], |r| {
-                    Ok((v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?), r.get(4)?))
-                })
+                self.db.query_row(
+                    "SELECT ax, ay, bx, by, bulge FROM wall WHERE id=?1",
+                    [w],
+                    |r| {
+                        Ok((
+                            v2(r.get(0)?, r.get(1)?),
+                            v2(r.get(2)?, r.get(3)?),
+                            r.get(4)?,
+                        ))
+                    },
+                )
             })
             .collect::<Result<_, _>>()?;
         let mut out = vec![];
@@ -642,7 +737,9 @@ impl Model {
             for w in piece_ids(&self.db, id)? {
                 let q: Vec<(f64, f64)> = self
                     .db
-                    .prepare_cached("SELECT plan_area, volume FROM wall_qty WHERE wall=?1 AND pos=?2")?
+                    .prepare_cached(
+                        "SELECT plan_area, volume FROM wall_qty WHERE wall=?1 AND pos=?2",
+                    )?
                     .query_map(params![w, k as i64], |r| Ok((r.get(0)?, r.get(1)?)))?
                     .collect::<Result<_, _>>()?;
                 for (a, v) in q {
@@ -651,7 +748,11 @@ impl Model {
                 }
             }
             let d = ax.layer_area(lo, hi) - chain;
-            out.push(SplineLayerQty { material: material.clone(), plan_area: area + d, volume: vol + d * s.height });
+            out.push(SplineLayerQty {
+                material: material.clone(),
+                plan_area: area + d,
+                volume: vol + d * s.height,
+            });
         }
         Ok(out)
     }

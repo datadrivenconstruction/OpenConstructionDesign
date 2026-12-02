@@ -55,7 +55,9 @@ const PILL_CATS: [&str; 22] = [
 
 /// `wall:12` or `solid:n3`: a known category, a colon, a number or `n` and a number.
 pub fn is_pill(s: &str) -> bool {
-    let Some((cat, id)) = s.split_once(':') else { return false };
+    let Some((cat, id)) = s.split_once(':') else {
+        return false;
+    };
     let digits = id.strip_prefix('n').unwrap_or(id);
     PILL_CATS.contains(&cat)
         && !digits.is_empty()
@@ -64,7 +66,11 @@ pub fn is_pill(s: &str) -> bool {
 }
 
 fn pill_span(base: &Span, text: &str) -> Span {
-    Span { text: text.to_string(), pill: Some(text.to_string()), ..base.clone() }
+    Span {
+        text: text.to_string(),
+        pill: Some(text.to_string()),
+        ..base.clone()
+    }
 }
 
 /// Splits plain and code runs at element references.
@@ -679,7 +685,9 @@ pub fn answer(ui: &mut Ui, cx: &Cx<'_>, text: &str, slot: usize) {
                 .iter()
                 .enumerate()
                 .map(|(n, b)| match &old {
-                    Some(o) if o.blocks.get(n) == Some(b) => o.heights.get(n).copied().unwrap_or(0.0),
+                    Some(o) if o.blocks.get(n) == Some(b) => {
+                        o.heights.get(n).copied().unwrap_or(0.0)
+                    }
                     _ => 0.0,
                 })
                 .collect();
@@ -746,7 +754,8 @@ fn rich(cx: &Cx<'_>, s: &Span, role: Role, color: Color32) -> RichText {
     let th = cx.th;
     let mut r = RichText::new(&s.text).color(color);
     r = if s.code {
-        r.font(th.font(Role::Code)).background_color(th.c("bg.sunken"))
+        r.font(th.font(Role::Code))
+            .background_color(th.c("bg.sunken"))
     } else if s.bold {
         r.font(th.font(Role::BodyStrong))
     } else {
@@ -772,7 +781,10 @@ pub fn pill_action(reference: &str) -> Option<super::Action> {
     if table.is_empty() {
         return None;
     }
-    Some(super::Action::SelectEl((table.to_string(), id.parse().ok()?)))
+    Some(super::Action::SelectEl((
+        table.to_string(),
+        id.parse().ok()?,
+    )))
 }
 
 fn pill_id() -> egui::Id {
@@ -793,7 +805,9 @@ fn pill(ui: &mut Ui, cx: &Cx<'_>, reference: &str) {
         .corner_radius(th.radius("md"))
         .inner_margin(Margin::symmetric(space::XS as i8, 0))
         .show(ui, |ui| {
-            let rt = RichText::new(reference).font(th.font(Role::Code)).color(th.c("accent"));
+            let rt = RichText::new(reference)
+                .font(th.font(Role::Code))
+                .color(th.c("accent"));
             ui.add(Label::new(rt).sense(Sense::click()))
         });
     let r = out
@@ -801,7 +815,8 @@ fn pill(ui: &mut Ui, cx: &Cx<'_>, reference: &str) {
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(cx.cat.tf("ai.md.pill", &[("ref", reference)]));
     if r.clicked() {
-        ui.ctx().data_mut(|d| d.insert_temp(pill_id(), reference.to_string()));
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(pill_id(), reference.to_string()));
     }
 }
 
@@ -868,7 +883,11 @@ fn block(ui: &mut Ui, cx: &Cx<'_>, b: &MdBlock, id: (usize, usize)) {
     let secondary = th.c("text.secondary");
     match b {
         MdBlock::Heading { level, spans } => {
-            let role = if *level == 1 { Role::Title } else { Role::BodyStrong };
+            let role = if *level == 1 {
+                Role::Title
+            } else {
+                Role::BodyStrong
+            };
             let col = if *level >= 3 { secondary } else { primary };
             spans_ui(ui, cx, spans, role, col);
         }
@@ -904,7 +923,8 @@ fn block(ui: &mut Ui, cx: &Cx<'_>, b: &MdBlock, id: (usize, usize)) {
                 })
                 .show(ui, |ui| spans_ui(ui, cx, spans, Role::Body, secondary));
             let r = shown.response.rect;
-            let bar = egui::Rect::from_min_max(r.left_top(), egui::pos2(r.left() + 2.0, r.bottom()));
+            let bar =
+                egui::Rect::from_min_max(r.left_top(), egui::pos2(r.left() + 2.0, r.bottom()));
             ui.painter().rect_filled(bar, 1.0, th.c("border.subtle"));
         }
         MdBlock::Code { lang, text } => {
@@ -924,9 +944,7 @@ fn block(ui: &mut Ui, cx: &Cx<'_>, b: &MdBlock, id: (usize, usize)) {
                         .show(ui, |ui| {
                             ui.add(
                                 Label::new(
-                                    RichText::new(text)
-                                        .font(th.font(Role::Code))
-                                        .color(primary),
+                                    RichText::new(text).font(th.font(Role::Code)).color(primary),
                                 )
                                 .selectable(true)
                                 .wrap_mode(egui::TextWrapMode::Extend),
@@ -1070,7 +1088,9 @@ mod tests {
     #[test]
     fn inline_nested_and_triple() {
         let s = inline("**bold *and italic* text**");
-        assert!(s.iter().any(|x| x.bold && x.italic && x.text == "and italic"));
+        assert!(s
+            .iter()
+            .any(|x| x.bold && x.italic && x.text == "and italic"));
         let s = inline("***both***");
         assert_eq!(s.len(), 1);
         assert!(s[0].bold && s[0].italic && s[0].text == "both");
@@ -1110,7 +1130,9 @@ mod tests {
     fn html_and_script_stay_text() {
         let v = md_blocks("<script>alert(1)</script>\n<b>x</b>");
         assert_eq!(v.len(), 1);
-        assert!(matches!(&v[0], MdBlock::Para(s) if plain(s) == "<script>alert(1)</script>\n<b>x</b>"));
+        assert!(
+            matches!(&v[0], MdBlock::Para(s) if plain(s) == "<script>alert(1)</script>\n<b>x</b>")
+        );
     }
 
     #[test]
@@ -1156,16 +1178,27 @@ mod tests {
 
     #[test]
     fn unterminated_markers_stay_text() {
-        for src in ["**bold", "*it", "`code", "[a](b", "[a]", "__x", "a ** b ** c"] {
+        for src in [
+            "**bold",
+            "*it",
+            "`code",
+            "[a](b",
+            "[a]",
+            "__x",
+            "a ** b ** c",
+        ] {
             let s = inline(src);
             assert_eq!(plain(&s), src, "{src}");
-            assert!(s.iter().all(|x| !x.bold && !x.italic && !x.code && x.link.is_none()));
+            assert!(s
+                .iter()
+                .all(|x| !x.bold && !x.italic && !x.code && x.link.is_none()));
         }
     }
 
     #[test]
     fn table_with_alignment() {
-        let src = "| Name | Area | Note |\n|:--|--:|:-:|\n| A | 12.5 | ok |\n| B | 7 | `x` |\n\nafter";
+        let src =
+            "| Name | Area | Note |\n|:--|--:|:-:|\n| A | 12.5 | ok |\n| B | 7 | `x` |\n\nafter";
         let v = md_blocks(src);
         assert_eq!(v.len(), 2);
         match &v[0] {
@@ -1287,8 +1320,14 @@ mod tests {
         let v = inline("Gap between wall:12 and `solid:n3`, not note:5 or wall:.");
         let pills: Vec<_> = v.iter().filter_map(|s| s.pill.as_deref()).collect();
         assert_eq!(pills, ["wall:12", "solid:n3"]);
-        assert_eq!(plain(&v), "Gap between wall:12 and solid:n3, not note:5 or wall:.");
-        assert!(v.iter().filter(|s| s.pill.is_some()).all(|s| s.text == *s.pill.as_ref().unwrap()));
+        assert_eq!(
+            plain(&v),
+            "Gap between wall:12 and solid:n3, not note:5 or wall:."
+        );
+        assert!(v
+            .iter()
+            .filter(|s| s.pill.is_some())
+            .all(|s| s.text == *s.pill.as_ref().unwrap()));
     }
 
     #[test]
@@ -1296,7 +1335,15 @@ mod tests {
         for ok in ["wall:1", "door:55", "solid:n7", "room:123456"] {
             assert!(is_pill(ok), "{ok}");
         }
-        for bad in ["wall:", "wall:n", "wall:1a", "wal:1", ":1", "wall:1234567890123", "x"] {
+        for bad in [
+            "wall:",
+            "wall:n",
+            "wall:1a",
+            "wal:1",
+            ":1",
+            "wall:1234567890123",
+            "x",
+        ] {
             assert!(!is_pill(bad), "{bad}");
         }
     }
@@ -1306,7 +1353,10 @@ mod tests {
         let got = pill_action("wall:12");
         let want = ("wall".to_string(), 12);
         assert!(matches!(got, Some(crate::ai::ui::Action::SelectEl(k)) if k == want));
-        assert!(matches!(pill_action("solid:5"), Some(crate::ai::ui::Action::SelectEl(_))));
+        assert!(matches!(
+            pill_action("solid:5"),
+            Some(crate::ai::ui::Action::SelectEl(_))
+        ));
         assert!(pill_action("solid:n3").is_none());
     }
 }

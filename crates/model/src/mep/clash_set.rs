@@ -37,7 +37,15 @@ pub fn is_mep(kind: &str) -> bool {
 pub fn is_body(kind: &str) -> bool {
     matches!(
         kind,
-        "opening" | "curtain_wall" | "comp" | "roof" | "ceiling" | "stair" | "railing" | "mesh" | "mass"
+        "opening"
+            | "curtain_wall"
+            | "comp"
+            | "roof"
+            | "ceiling"
+            | "stair"
+            | "railing"
+            | "mesh"
+            | "mass"
     )
 }
 
@@ -217,7 +225,10 @@ impl ClashInput {
                 let Some(bx) = bounds.filter(|_| v > self.min_volume) else {
                     continue;
                 };
-                let (lo, hi) = ([bx.min.x, bx.min.y, bx.min.z], [bx.max.x, bx.max.y, bx.max.z]);
+                let (lo, hi) = (
+                    [bx.min.x, bx.min.y, bx.min.z],
+                    [bx.max.x, bx.max.y, bx.max.z],
+                );
                 if x.0 == "wall" && y.0 == "wall" {
                     if let (Some(&wa), Some(&wb)) = (self.walls.get(&x.1), self.walls.get(&y.1)) {
                         if wall_joint(wa, wb, lo, hi) {
@@ -531,7 +542,11 @@ impl Model {
             },
             levels,
             test: p.test_key(),
-            walls: if want_str { self.wall_axes()? } else { HashMap::new() },
+            walls: if want_str {
+                self.wall_axes()?
+            } else {
+                HashMap::new()
+            },
         })
     }
 
@@ -808,7 +823,10 @@ impl Model {
     /// no geometry (a broken row is left out of a view, not an error).
     fn body_box(&self, kind: &str, id: i64) -> Result<Option<Aabb>, Error> {
         let of_meshes = |ms: Vec<ddc_geom::mesh::Mesh>| {
-            let pts: Vec<_> = ms.iter().flat_map(|m| m.positions.iter().copied()).collect();
+            let pts: Vec<_> = ms
+                .iter()
+                .flat_map(|m| m.positions.iter().copied())
+                .collect();
             (!pts.is_empty()).then(|| Aabb::of(pts))
         };
         Ok(match kind {
@@ -836,7 +854,14 @@ impl Model {
         let b = self
             .db
             .query_row(sql, [id], |r| {
-                Ok([r.get::<_, f64>(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?])
+                Ok([
+                    r.get::<_, f64>(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ])
             })
             .optional()?;
         Ok(b.map(|b| Aabb::of([v3(b[0], b[1], b[2]), v3(b[3], b[4], b[5])])))
@@ -898,7 +923,9 @@ impl Model {
             return Ok(None);
         };
         let pts = super::arc_points(v2(ax, ay), v2(bx, by), bulge);
-        let corners = pts.iter().flat_map(|p| [v3(p.x, p.y, z0), v3(p.x, p.y, z0 + h)]);
+        let corners = pts
+            .iter()
+            .flat_map(|p| [v3(p.x, p.y, z0), v3(p.x, p.y, z0 + h)]);
         Ok(Some(Aabb::of(corners)))
     }
 

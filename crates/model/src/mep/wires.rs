@@ -23,7 +23,10 @@ const CABLE_SIDES: usize = 8;
 
 /// The body a cable piece is drawn and exported with.
 pub fn cable_mesh(points: &[(f64, f64, f64)]) -> ddc_geom::mesh::Mesh {
-    let p: Vec<ddc_geom::math::V3> = points.iter().map(|q| ddc_geom::math::v3(q.0, q.1, q.2)).collect();
+    let p: Vec<ddc_geom::math::V3> = points
+        .iter()
+        .map(|q| ddc_geom::math::v3(q.0, q.1, q.2))
+        .collect();
     ddc_geom::rebar::tube(&p, CABLE_DRAWN_R, CABLE_SIDES)
 }
 
@@ -43,7 +46,10 @@ pub struct CircuitWire {
 /// A quadratic bow from `a` to `b`, bulging to the left of the chord.
 pub fn bow(a: (f64, f64), b: (f64, f64)) -> Vec<(f64, f64)> {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    let c = ((a.0 + b.0) / 2.0 - dy * BOW * 2.0, (a.1 + b.1) / 2.0 + dx * BOW * 2.0);
+    let c = (
+        (a.0 + b.0) / 2.0 - dy * BOW * 2.0,
+        (a.1 + b.1) / 2.0 + dx * BOW * 2.0,
+    );
     (0..=STEPS)
         .map(|i| {
             let t = i as f64 / STEPS as f64;
@@ -71,7 +77,9 @@ impl Model {
             let mut st = self.db.prepare(
                 "SELECT c.id, c.level, COALESCE(q.wx, c.x), COALESCE(q.wy, c.y) FROM comp c LEFT JOIN comp_qty q ON q.comp = c.id",
             )?;
-            let r = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, (r.get(1)?, r.get(2)?, r.get(3)?))))?;
+            let r = st.query_map([], |r| {
+                Ok((r.get::<_, i64>(0)?, (r.get(1)?, r.get(2)?, r.get(3)?)))
+            })?;
             for x in r {
                 let (id, p) = x?;
                 at.insert(id, p);
@@ -80,7 +88,9 @@ impl Model {
         let d2 = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2);
         let mut out = vec![];
         for c in self.circuits(None)? {
-            let Some(&(plevel, px, py)) = at.get(&c.spec.panel) else { continue };
+            let Some(&(plevel, px, py)) = at.get(&c.spec.panel) else {
+                continue;
+            };
             let panel = (px, py);
             let mut left: Vec<(f64, f64)> = vec![];
             for d in &c.spec.devices {
@@ -94,12 +104,16 @@ impl Model {
                 continue;
             }
             // the chain grows from the device nearest the panel to the nearest one left
-            let first = (0..left.len()).min_by(|&i, &j| d2(left[i], panel).total_cmp(&d2(left[j], panel))).unwrap_or(0);
+            let first = (0..left.len())
+                .min_by(|&i, &j| d2(left[i], panel).total_cmp(&d2(left[j], panel)))
+                .unwrap_or(0);
             let mut cur = left.swap_remove(first);
             let start = cur;
             let mut arcs = vec![];
             while !left.is_empty() {
-                let k = (0..left.len()).min_by(|&i, &j| d2(left[i], cur).total_cmp(&d2(left[j], cur))).unwrap_or(0);
+                let k = (0..left.len())
+                    .min_by(|&i, &j| d2(left[i], cur).total_cmp(&d2(left[j], cur)))
+                    .unwrap_or(0);
                 let next = left.swap_remove(k);
                 arcs.push(bow(cur, next));
                 cur = next;
@@ -108,7 +122,11 @@ impl Model {
                 panel
             } else {
                 let l = d2(start, panel).sqrt();
-                let (ux, uy) = if l > 1e-9 { ((panel.0 - start.0) / l, (panel.1 - start.1) / l) } else { (0.0, 1.0) };
+                let (ux, uy) = if l > 1e-9 {
+                    ((panel.0 - start.0) / l, (panel.1 - start.1) / l)
+                } else {
+                    (0.0, 1.0)
+                };
                 (start.0 + ux * HOME_AWAY, start.1 + uy * HOME_AWAY)
             };
             let cores = c.spec.poles + 2;
@@ -129,7 +147,10 @@ impl Model {
     }
 
     /// Cable pieces of the circuits, (circuit, piece) on one level or on all.
-    pub fn circuit_cables(&self, level: Option<i64>) -> Result<Vec<(i64, super::CableTrace)>, Error> {
+    pub fn circuit_cables(
+        &self,
+        level: Option<i64>,
+    ) -> Result<Vec<(i64, super::CableTrace)>, Error> {
         let mut out = vec![];
         for c in self.circuits(None)? {
             for t in c.spec.trace {

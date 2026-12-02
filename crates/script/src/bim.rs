@@ -4,7 +4,9 @@
 //! the model's own elements (not solids), so they count, schedule and export as such. `plate`,
 //! `bolt` and `rivet` are solid parts with the right IFC class.
 
-use ddc_ops::{Angle, Cat, End, Field, Len, NewEl, Op, Place, Ref, Side, Unit, Value as OpValue, P3};
+use ddc_ops::{
+    Angle, Cat, End, Field, Len, NewEl, Op, Place, Ref, Side, Unit, Value as OpValue, P3,
+};
 use mlua::{Lua, Table, UserData, Value};
 
 use crate::blocks::{block, Em, Opts};
@@ -21,7 +23,9 @@ pub(crate) struct ElH {
 
 impl UserData for ElH {
     fn add_methods<M: mlua::UserDataMethods<Self>>(m: &mut M) {
-        m.add_meta_method(mlua::MetaMethod::ToString, |_, s, ()| Ok(format!("{:?} #{}", s.cat, s.slot)));
+        m.add_meta_method(mlua::MetaMethod::ToString, |_, s, ()| {
+            Ok(format!("{:?} #{}", s.cat, s.slot))
+        });
     }
 }
 
@@ -36,7 +40,9 @@ impl Builder {
 }
 
 fn at(p: V3) -> Place {
-    Place::At { p: P3::m(p.x, p.y, p.z) }
+    Place::At {
+        p: P3::m(p.x, p.y, p.z),
+    }
 }
 
 fn level(lua: &Lua, f: &str) -> LResult<Ref> {
@@ -74,7 +80,20 @@ fn wall(lua: &Lua, t: Option<Table>) -> LResult<ElH> {
         return err("wall: from and to are the same point");
     }
     let level = level(lua, "wall")?;
-    make(lua, "wall", Cat::Wall, NewEl::Wall { level, a: at(a), b: at(b), height: Len::m(h), top: None, ty, fields: vec![] })
+    make(
+        lua,
+        "wall",
+        Cat::Wall,
+        NewEl::Wall {
+            level,
+            a: at(a),
+            b: at(b),
+            height: Len::m(h),
+            top: None,
+            ty,
+            fields: vec![],
+        },
+    )
 }
 
 /// `door` and `window` on a wall made by `wall{}`, centred `at` metres from the wall's start.
@@ -82,7 +101,9 @@ fn opening(lua: &Lua, t: Option<Table>, door: bool) -> LResult<ElH> {
     let f: &'static str = if door { "door" } else { "window" };
     let o = Opts::new(f, t, lua)?;
     let host = match o.value("wall")? {
-        Value::UserData(u) if u.is::<ElH>() && u.borrow::<ElH>()?.cat == Cat::Wall => *u.borrow::<ElH>()?,
+        Value::UserData(u) if u.is::<ElH>() && u.borrow::<ElH>()?.cat == Cat::Wall => {
+            *u.borrow::<ElH>()?
+        }
         _ => return err(format!("{f}: wall = the value returned by wall{{...}}")),
     };
     let along = o.len("at", 0.0)?;
@@ -91,12 +112,35 @@ fn opening(lua: &Lua, t: Option<Table>, door: bool) -> LResult<ElH> {
     let sill = o.len_in("sill", if door { 0.0 } else { 0.9 }, 0.0, 20.0)?;
     o.done()?;
     let hr = Ref::slot(host.slot);
-    let place = Place::OnHost { host: hr.clone(), along: Len::m(along), from_end: End::A, side: Side::Center, z: Len::m(sill) };
+    let place = Place::OnHost {
+        host: hr.clone(),
+        along: Len::m(along),
+        from_end: End::A,
+        side: Side::Center,
+        z: Len::m(sill),
+    };
     let fields = vec![m_("width", w), m_("height", h)];
     let el = if door {
-        NewEl::Door { host: hr, at: Place::OnHost { host: Ref::slot(host.slot), along: Len::m(along), from_end: End::A, side: Side::Center, z: Len::m(0.0) }, ty: None, fields: [fields, vec![m_("sill", sill)]].concat() }
+        NewEl::Door {
+            host: hr,
+            at: Place::OnHost {
+                host: Ref::slot(host.slot),
+                along: Len::m(along),
+                from_end: End::A,
+                side: Side::Center,
+                z: Len::m(0.0),
+            },
+            ty: None,
+            fields: [fields, vec![m_("sill", sill)]].concat(),
+        }
     } else {
-        NewEl::Window { host: hr, at: place, sill: Len::m(sill), ty: None, fields }
+        NewEl::Window {
+            host: hr,
+            at: place,
+            sill: Len::m(sill),
+            ty: None,
+            fields,
+        }
     };
     make(lua, f, if door { Cat::Door } else { Cat::Window }, el)
 }
@@ -104,13 +148,25 @@ fn opening(lua: &Lua, t: Option<Table>, door: bool) -> LResult<ElH> {
 fn room(lua: &Lua, t: Option<Table>) -> LResult<ElH> {
     let o = Opts::new("room", t, lua)?;
     let Some(p) = o.opt_point("at")? else {
-        return err("room: needs a point inside it, e.g. room{at = vec3(2, 2, 0), name = \"Hall\"}");
+        return err(
+            "room: needs a point inside it, e.g. room{at = vec3(2, 2, 0), name = \"Hall\"}",
+        );
     };
     let name = o.text("name", "Room")?;
     let number = o.text("number", "")?;
     o.done()?;
     let level = level(lua, "room")?;
-    make(lua, "room", Cat::Room, NewEl::Room { level, at: at(p), name, number: (!number.is_empty()).then_some(number) })
+    make(
+        lua,
+        "room",
+        Cat::Room,
+        NewEl::Room {
+            level,
+            at: at(p),
+            name,
+            number: (!number.is_empty()).then_some(number),
+        },
+    )
 }
 
 /// `place_family{family, at, rotation, host, type}`: one loaded family (furniture, fixture) as a
@@ -131,7 +187,20 @@ fn place_family(lua: &Lua, t: Option<Table>) -> LResult<ElH> {
     o.done()?;
     let level = level(lua, "place_family")?;
     let family = Ref::name(Cat::Family, &family);
-    make(lua, "place_family", Cat::Component, NewEl::Component { level, at: at(p), family, host, rotation: Angle::rad(rotation), ty, fields: vec![] })
+    make(
+        lua,
+        "place_family",
+        Cat::Component,
+        NewEl::Component {
+            level,
+            at: at(p),
+            family,
+            host,
+            rotation: Angle::rad(rotation),
+            ty,
+            fields: vec![],
+        },
+    )
 }
 
 /// `pipe{system, path, size}`: a run of pipe (or duct, cable tray) along a path, as a MEP element.
@@ -148,7 +217,19 @@ fn pipe(lua: &Lua, t: Option<Table>) -> LResult<ElH> {
     let ty = type_ref(&o, Cat::MepRun)?;
     o.done()?;
     let level = level(lua, "pipe")?;
-    make(lua, "pipe", Cat::MepRun, NewEl::MepRun { level, system, path: pts.into_iter().map(at).collect(), size: Len::m(size), ty, fields: vec![] })
+    make(
+        lua,
+        "pipe",
+        Cat::MepRun,
+        NewEl::MepRun {
+            level,
+            system,
+            path: pts.into_iter().map(at).collect(),
+            size: Len::m(size),
+            ty,
+            fields: vec![],
+        },
+    )
 }
 
 /// `roof{outline, slope, overhang, gables = {edge numbers}, type}`: a roof element over a plan.
@@ -170,14 +251,23 @@ fn roof(lua: &Lua, t: Option<Table>) -> LResult<ElH> {
     o.done()?;
     let mut fields = vec![m_("overhang", overhang), m_("offset", offset)];
     if !gables.is_empty() {
-        fields.push(Field::new("gables", OpValue::plain(serde_json::json!(gables))));
+        fields.push(Field::new(
+            "gables",
+            OpValue::plain(serde_json::json!(gables)),
+        ));
     }
     let level = level(lua, "roof")?;
     make(
         lua,
         "roof",
         Cat::Roof,
-        NewEl::Roof { level, boundary: pts.into_iter().map(at).collect(), slope: Angle::rad(slope), ty, fields },
+        NewEl::Roof {
+            level,
+            boundary: pts.into_iter().map(at).collect(),
+            slope: Angle::rad(slope),
+            ty,
+            fields,
+        },
     )
 }
 
@@ -190,7 +280,11 @@ fn plate(lua: &Lua, t: Option<Table>) -> LResult<(GroupH, Table)> {
     let th = o.len_in("thickness", 0.012, 0.001, 1.0)?;
     let mat = o.mat("material", "S355")?;
     let name = o.text("name", "plate")?;
-    let role = o.choice("role", "plate", &["plate", "panel", "gusset", "base_plate", "tread"])?;
+    let role = o.choice(
+        "role",
+        "plate",
+        &["plate", "panel", "gusset", "base_plate", "tread"],
+    )?;
     o.done()?;
     let mut em = Em::new(lua, "plate");
     if em.panel(&role, &pts, th, &mat)? == 0 {
@@ -211,11 +305,19 @@ fn fastener(lua: &Lua, t: Option<Table>, rivet: bool) -> LResult<(GroupH, Table)
     let d = o.len_in("diameter", if rivet { 0.016 } else { 0.020 }, 0.002, 0.2)?;
     let mat = o.mat("material", "S355")?;
     o.done()?;
-    let Some(n) = dir.unit() else { return err(format!("{f}: dir is a zero vector")) };
+    let Some(n) = dir.unit() else {
+        return err(format!("{f}: dir is a zero vector"));
+    };
     let mut em = Em::new(lua, f);
     if rivet {
         let rod = ddc_ops::Profile::Circle { r: Len::m(d / 2.0) };
-        em.member("rivet", &rod, p.sub(n.scale(0.4 * d)), p.add(n.scale(grip + 0.4 * d)), &mat)?;
+        em.member(
+            "rivet",
+            &rod,
+            p.sub(n.scale(0.4 * d)),
+            p.add(n.scale(grip + 0.4 * d)),
+            &mat,
+        )?;
     } else {
         em.bolt(p, n, grip, d, &mat)?;
     }
@@ -238,7 +340,9 @@ fn lattice_girder(lua: &Lua, t: Option<Table>) -> LResult<(GroupH, Table)> {
     let name = o.text("name", "lattice girder")?;
     o.done()?;
     let axis = b.sub(a);
-    let Some(ax) = axis.unit() else { return err("lattice_girder: from and to are the same point") };
+    let Some(ax) = axis.unit() else {
+        return err("lattice_girder: from and to are the same point");
+    };
     let Some(u) = up.sub(ax.scale(up.dot(ax))).unit() else {
         return err("lattice_girder: up must not be along the girder");
     };
@@ -248,7 +352,11 @@ fn lattice_girder(lua: &Lua, t: Option<Table>) -> LResult<(GroupH, Table)> {
     for i in 0..n {
         em.member("chord", &chord, low(i), low(i + 1), &mat)?;
         em.member("chord", &chord, high(i), high(i + 1), &mat)?;
-        let (p, q) = if i % 2 == 0 { (low(i), high(i + 1)) } else { (high(i), low(i + 1)) };
+        let (p, q) = if i % 2 == 0 {
+            (low(i), high(i + 1))
+        } else {
+            (high(i), low(i + 1))
+        };
         em.member("diagonal", &web, p, q, &mat)?;
     }
     for i in 0..=n {
@@ -260,8 +368,14 @@ fn lattice_girder(lua: &Lua, t: Option<Table>) -> LResult<(GroupH, Table)> {
 pub(crate) fn install(lua: &Lua, g: &Table) -> LResult<()> {
     g.set("lattice_girder", block(lua, lattice_girder)?)?;
     g.set("wall", lua.create_function(wall)?)?;
-    g.set("door", lua.create_function(|lua, t: Option<Table>| opening(lua, t, true))?)?;
-    g.set("window", lua.create_function(|lua, t: Option<Table>| opening(lua, t, false))?)?;
+    g.set(
+        "door",
+        lua.create_function(|lua, t: Option<Table>| opening(lua, t, true))?,
+    )?;
+    g.set(
+        "window",
+        lua.create_function(|lua, t: Option<Table>| opening(lua, t, false))?,
+    )?;
     g.set("room", lua.create_function(room)?)?;
     g.set("roof", lua.create_function(roof)?)?;
     g.set("place_family", lua.create_function(place_family)?)?;

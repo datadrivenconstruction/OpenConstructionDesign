@@ -77,7 +77,10 @@ pub fn axis_cross(rect: Rect, o: Pos2, full: bool) -> AxisCross {
         b: Pos2::new(o.x, cy(o.y - AXIS_ARM_PX)),
         label: Pos2::new(o.x, cy(o.y - AXIS_ARM_PX) - 3.0),
     };
-    AxisCross { x: Some(x), y: Some(y) }
+    AxisCross {
+        x: Some(x),
+        y: Some(y),
+    }
 }
 
 /// Full lines when the preference is on, or while the key is held outside a text field.
@@ -98,9 +101,23 @@ pub fn paint_axes(painter: &Painter, rect: Rect, o: Pos2, t: &Tokens, full: bool
         let col = axis_on_paper(t, i);
         painter.line_segment([ax.a, ax.b], Stroke::new(AXIS_STROKE_PX, col));
         let (anchor, text) = if i == 0 {
-            (if full { Align2::RIGHT_BOTTOM } else { Align2::LEFT_CENTER }, "X")
+            (
+                if full {
+                    Align2::RIGHT_BOTTOM
+                } else {
+                    Align2::LEFT_CENTER
+                },
+                "X",
+            )
         } else {
-            (if full { Align2::LEFT_TOP } else { Align2::CENTER_BOTTOM }, "Y")
+            (
+                if full {
+                    Align2::LEFT_TOP
+                } else {
+                    Align2::CENTER_BOTTOM
+                },
+                "Y",
+            )
         };
         painter.text(ax.label, anchor, text, small.clone(), col);
     }
@@ -164,17 +181,27 @@ pub fn layout(rect: Rect, w: HudIn) -> Hud {
         let s = take(scale_w, &mut x);
         (s, take(fit_w, &mut x))
     } else if x - left + fit_w <= avail {
-        (Rect::from_min_size(Pos2::new(x, top), Vec2::ZERO), take(fit_w, &mut x))
+        (
+            Rect::from_min_size(Pos2::new(x, top), Vec2::ZERO),
+            take(fit_w, &mut x),
+        )
     } else {
         let z = Rect::from_min_size(Pos2::new(x, top), Vec2::ZERO);
         (z, z)
     };
-    Hud { name, scale, fit, bar }
+    Hud {
+        name,
+        scale,
+        fit,
+        bar,
+    }
 }
 
 /// Paper ratio of the plan zoom (1 : n) at 96 dpi.
 pub fn paper_ratio(px_per_m: f64) -> u64 {
-    (1000.0 / (px_per_m.max(1e-6) * PX_MM)).round().clamp(1.0, 9_999_999.0) as u64
+    (1000.0 / (px_per_m.max(1e-6) * PX_MM))
+        .round()
+        .clamp(1.0, 9_999_999.0) as u64
 }
 
 pub fn scale_text(px_per_m: f64) -> String {
@@ -185,7 +212,11 @@ pub fn scale_text(px_per_m: f64) -> String {
 /// it in percent, so a zoom ratio is never read as the view scale.
 pub fn view_scale_text(view_denom: f64, px_per_m: f64) -> String {
     let zoom = view_denom * px_per_m.max(1e-6) * PX_MM / 10.0;
-    format!("1:{} \u{b7} {}%", view_denom.round() as u64, zoom.round() as u64)
+    format!(
+        "1:{} \u{b7} {}%",
+        view_denom.round() as u64,
+        zoom.round() as u64
+    )
 }
 
 fn font() -> egui::FontId {
@@ -193,7 +224,10 @@ fn font() -> egui::FontId {
 }
 
 pub fn text_w(painter: &Painter, s: &str, color: Color32) -> f32 {
-    painter.layout_no_wrap(s.to_string(), font(), color).size().x
+    painter
+        .layout_no_wrap(s.to_string(), font(), color)
+        .size()
+        .x
 }
 
 /// `s` cut with an ellipsis so that it is at most `max_w` wide.
@@ -240,7 +274,11 @@ pub fn paint_chips(
         chip(painter, hud.scale, scale, t.text_dim, t.border, t);
     }
     if shown(hud.fit) {
-        let (col, edge) = if fit_hot { (t.text, t.accent) } else { (t.text_dim, t.border) };
+        let (col, edge) = if fit_hot {
+            (t.text, t.accent)
+        } else {
+            (t.text_dim, t.border)
+        };
         chip(painter, hud.fit, fit, col, edge, t);
     }
 }
@@ -277,7 +315,13 @@ mod tests {
     }
 
     fn input(bar_px: f32) -> HudIn {
-        HudIn { name_w: 150.0, scale_w: 36.0, fit_w: 40.0, bar_px, bar_label_w: 48.0 }
+        HudIn {
+            name_w: 150.0,
+            scale_w: 36.0,
+            fit_w: 40.0,
+            bar_px,
+            bar_label_w: 48.0,
+        }
     }
 
     #[test]
@@ -289,7 +333,9 @@ mod tests {
             assert_eq!(holds, c.id == FULL_AXES_CMD, "{} / {key}", c.id);
         }
         assert!(reg.get(FULL_AXES_CMD).is_some_and(|c| c.hold));
-        assert!(reg.by_shortcut(FULL_AXES_KEY, egui::Modifiers::NONE).is_none());
+        assert!(reg
+            .by_shortcut(FULL_AXES_KEY, egui::Modifiers::NONE)
+            .is_none());
     }
 
     #[test]
@@ -297,15 +343,25 @@ mod tests {
         assert!(!full_axes(false, false, false));
         assert!(full_axes(true, false, false), "toggle on");
         assert!(full_axes(false, true, false), "hold F9");
-        assert!(!full_axes(false, true, true), "typing in a field ignores the hold");
-        assert!(full_axes(true, false, true), "the toggle stays on while typing");
+        assert!(
+            !full_axes(false, true, true),
+            "typing in a field ignores the hold"
+        );
+        assert!(
+            full_axes(true, false, true),
+            "the toggle stays on while typing"
+        );
         assert!(!full_axes(false, false, false), "toggle off and released");
     }
 
     #[test]
     fn short_axes_stay_near_the_origin() {
         let r = canvas(1024.0, 600.0);
-        for o in [r.center(), r.left_top() + Vec2::new(3.0, 3.0), r.right_bottom()] {
+        for o in [
+            r.center(),
+            r.left_top() + Vec2::new(3.0, 3.0),
+            r.right_bottom(),
+        ] {
             let c = axis_cross(r, o, false);
             for ax in [c.x, c.y].into_iter().flatten() {
                 let len = (ax.b - ax.a).length();
@@ -313,7 +369,10 @@ mod tests {
                 assert!(r.contains(ax.a) && r.contains(ax.b) && r.contains(ax.label));
             }
         }
-        assert_eq!(axis_cross(r, r.right_bottom() + Vec2::splat(5.0), false), AxisCross::default());
+        assert_eq!(
+            axis_cross(r, r.right_bottom() + Vec2::splat(5.0), false),
+            AxisCross::default()
+        );
     }
 
     #[test]
@@ -372,8 +431,14 @@ mod tests {
             let r = canvas(w, 500.0);
             let hud = layout(r, input(120.0));
             assert_hud(r, &hud, &format!("w={w}"));
-            assert!(shown(hud.fit) || w < 300.0, "w={w}: fit chip dropped too early");
-            for c in [hud.name, hud.scale, hud.fit].into_iter().filter(|c| shown(*c)) {
+            assert!(
+                shown(hud.fit) || w < 300.0,
+                "w={w}: fit chip dropped too early"
+            );
+            for c in [hud.name, hud.scale, hud.fit]
+                .into_iter()
+                .filter(|c| shown(*c))
+            {
                 assert_eq!(c.bottom(), hud.bar.bottom(), "w={w}: one baseline");
             }
         }

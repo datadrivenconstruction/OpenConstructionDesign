@@ -66,7 +66,8 @@ fn refresh(app: &mut EditorApp, ctx: &egui::Context) {
     let key = app.ed.cache_key();
     let st = &mut app.chrome.settings.logo;
     if st.default_on.is_none() {
-        st.default_on = Some(crate::project::app_dir().is_some_and(|d| crate::logo_ui::default_exists(&d)));
+        st.default_on =
+            Some(crate::project::app_dir().is_some_and(|d| crate::logo_ui::default_exists(&d)));
     }
     if st.seen == Some(key) {
         return;
@@ -122,7 +123,10 @@ fn card(ui: &mut egui::Ui, th: &Theme, c: &Catalog, st: &LogoState, out: &mut Ve
     let name = c.t("branding.zone");
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
     let drag = ui.ctx().input(|i| !i.raw.hovered_files.is_empty())
-        && ui.ctx().pointer_hover_pos().is_some_and(|p| zone.contains(p));
+        && ui
+            .ctx()
+            .pointer_hover_pos()
+            .is_some_and(|p| zone.contains(p));
     let p = ui.painter();
     let edge = if drag || resp.hovered() {
         th.c("accent")
@@ -132,7 +136,13 @@ fn card(ui: &mut egui::Ui, th: &Theme, c: &Catalog, st: &LogoState, out: &mut Ve
     p.rect_filled(zone, 8.0, th.c("bg.sunken"));
     let stroke = egui::Stroke::new(1.5, edge);
     let r = zone.shrink(1.0);
-    let ring = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()];
+    let ring = [
+        r.left_top(),
+        r.right_top(),
+        r.right_bottom(),
+        r.left_bottom(),
+        r.left_top(),
+    ];
     p.extend(egui::Shape::dashed_line(&ring, stroke, 6.0, 4.0));
     match &st.pic {
         None => empty_zone(ui, th, c, zone),
@@ -143,8 +153,24 @@ fn card(ui: &mut egui::Ui, th: &Theme, c: &Catalog, st: &LogoState, out: &mut Ve
                 zone.min + Vec2::new(half + space::MD, 0.0),
                 Vec2::new(half, zone.height()),
             );
-            swatch(ui, th, left, pic, PAPER, ON_PAPER, &c.t("branding.on_light"));
-            swatch(ui, th, right, pic, NIGHT, ON_NIGHT, &c.t("branding.on_dark"));
+            swatch(
+                ui,
+                th,
+                left,
+                pic,
+                PAPER,
+                ON_PAPER,
+                &c.t("branding.on_light"),
+            );
+            swatch(
+                ui,
+                th,
+                right,
+                pic,
+                NIGHT,
+                ON_NIGHT,
+                &c.t("branding.on_dark"),
+            );
         }
     }
     if resp.clicked() {
@@ -168,11 +194,17 @@ fn card(ui: &mut egui::Ui, th: &Theme, c: &Catalog, st: &LogoState, out: &mut Ve
     caption(ui, th, &c.t("branding.hint"), th.c("text.secondary"));
     ui.add_space(space::SM);
     ui.horizontal(|ui| {
-        if widgets::Button::primary(&c.t("branding.choose")).show(ui, th).clicked() {
+        if widgets::Button::primary(&c.t("branding.choose"))
+            .show(ui, th)
+            .clicked()
+        {
             out.push(Out::LogoPick);
         }
         ui.add_enabled_ui(st.pic.is_some(), |ui| {
-            if widgets::Button::secondary(&c.t("branding.remove")).show(ui, th).clicked() {
+            if widgets::Button::secondary(&c.t("branding.remove"))
+                .show(ui, th)
+                .clicked()
+            {
                 out.push(Out::LogoRemove);
             }
         });
@@ -180,13 +212,32 @@ fn card(ui: &mut egui::Ui, th: &Theme, c: &Catalog, st: &LogoState, out: &mut Ve
 }
 
 fn caption(ui: &mut egui::Ui, th: &Theme, text: &str, col: Color32) {
-    ui.add(egui::Label::new(egui::RichText::new(text).font(th.font(Role::Caption)).color(col)).wrap());
+    ui.add(
+        egui::Label::new(
+            egui::RichText::new(text)
+                .font(th.font(Role::Caption))
+                .color(col),
+        )
+        .wrap(),
+    );
 }
 
 fn empty_zone(ui: &egui::Ui, th: &Theme, c: &Catalog, zone: egui::Rect) {
     let max_w = zone.width() - 2.0 * space::LG;
-    let head = shell_kit::elided(ui, &c.t("branding.drop"), th.font(Role::BodyStrong), th.c("text.primary"), max_w);
-    let sub = shell_kit::elided(ui, &c.t("branding.formats"), th.font(Role::Caption), th.c("text.secondary"), max_w);
+    let head = shell_kit::elided(
+        ui,
+        &c.t("branding.drop"),
+        th.font(Role::BodyStrong),
+        th.c("text.primary"),
+        max_w,
+    );
+    let sub = shell_kit::elided(
+        ui,
+        &c.t("branding.formats"),
+        th.font(Role::Caption),
+        th.c("text.secondary"),
+        max_w,
+    );
     let gap = space::XS;
     let total = head.size().y + gap + sub.size().y;
     let top = zone.center().y - total / 2.0;
@@ -194,11 +245,23 @@ fn empty_zone(ui: &egui::Ui, th: &Theme, c: &Catalog, zone: egui::Rect) {
     let hx = zone.center().x - head.size().x / 2.0;
     p.galley(egui::pos2(hx, top), head.clone(), th.c("text.primary"));
     let sx = zone.center().x - sub.size().x / 2.0;
-    p.galley(egui::pos2(sx, top + head.size().y + gap), sub, th.c("text.secondary"));
+    p.galley(
+        egui::pos2(sx, top + head.size().y + gap),
+        sub,
+        th.c("text.secondary"),
+    );
 }
 
 /// One preview background with the logo fitted inside and a caption under it.
-fn swatch(ui: &egui::Ui, th: &Theme, rect: egui::Rect, pic: &Pic, bg: Color32, ink: Color32, label: &str) {
+fn swatch(
+    ui: &egui::Ui,
+    th: &Theme,
+    rect: egui::Rect,
+    pic: &Pic,
+    bg: Color32,
+    ink: Color32,
+    label: &str,
+) {
     let p = ui.painter();
     let rect = rect.shrink(4.0);
     p.rect_filled(rect, 6.0, bg);
@@ -213,7 +276,13 @@ fn swatch(ui: &egui::Ui, th: &Theme, rect: egui::Rect, pic: &Pic, bg: Color32, i
         let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
         p.image(pic.tex.id(), at, uv, Color32::WHITE); // design-lint: data (identity image tint)
     }
-    let g = shell_kit::elided(ui, label, th.font(Role::Caption), ink, rect.width() - 2.0 * PAD);
+    let g = shell_kit::elided(
+        ui,
+        label,
+        th.font(Role::Caption),
+        ink,
+        rect.width() - 2.0 * PAD,
+    );
     let pos = egui::pos2(rect.min.x + PAD, rect.max.y - PAD / 2.0 - g.size().y - 2.0);
     p.galley(pos, g, ink);
 }
@@ -247,8 +316,13 @@ pub(super) fn set(app: &mut EditorApp, logo: Option<Logo>) {
         m.set_project_logo(bytes.as_deref()).map(|_| ())
     }));
     if let Err(e) = app.ed.run_op(f) {
-        let msg = app.sh.cat.tf("branding.failed", &[("error", &e.to_string())]);
-        app.sh.toasts.push(ddc_ui::notify::Level::Warning, msg, None);
+        let msg = app
+            .sh
+            .cat
+            .tf("branding.failed", &[("error", &e.to_string())]);
+        app.sh
+            .toasts
+            .push(ddc_ui::notify::Level::Warning, msg, None);
         return;
     }
     if let Some(dir) = crate::project::app_dir() {
@@ -264,7 +338,11 @@ pub(super) fn set(app: &mut EditorApp, logo: Option<Logo>) {
             }
         }
     }
-    let key = if png.is_some() { "branding.added" } else { "branding.removed" };
+    let key = if png.is_some() {
+        "branding.added"
+    } else {
+        "branding.removed"
+    };
     let msg = app.sh.cat.t(key);
     app.sh.toasts.push(ddc_ui::notify::Level::Info, msg, None);
 }
@@ -295,7 +373,11 @@ mod tests {
     use ddc_ui::Lang;
 
     fn app() -> EditorApp {
-        let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "t".into());
+        let mut a = EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            "t".into(),
+        );
         // the default-logo file of the data folder is never touched by these tests
         a.chrome.settings.logo.default_on = Some(false);
         // the app starts in the language of the machine; the search words below are English
@@ -304,7 +386,12 @@ mod tests {
     }
 
     fn logo(w: u32, h: u32) -> Logo {
-        Logo::from_rgba(w, h, (0..w * h).flat_map(|_| [10u8, 90, 170, 255]).collect()).unwrap()
+        Logo::from_rgba(
+            w,
+            h,
+            (0..w * h).flat_map(|_| [10u8, 90, 170, 255]).collect(),
+        )
+        .unwrap()
     }
 
     fn scratch(tag: &str) -> PathBuf {
@@ -330,11 +417,39 @@ mod tests {
 
     #[test]
     fn every_key_exists_in_both_languages() {
-        let mut keys = vec!["settings.page.branding", "branding.zone", "branding.drop", "branding.formats"];
-        keys.extend([LOGO.0, LOGO.1, DEFAULT.0, DEFAULT.1, "branding.default_on", "branding.on_light"]);
-        keys.extend(["branding.on_dark", "branding.info", "branding.hint", "branding.choose", "branding.remove"]);
-        keys.extend(["branding.pick_title", "branding.filter", "branding.added", "branding.removed"]);
-        keys.extend(["branding.failed", "branding.info.none", "branding.info.have", "branding.info.open"]);
+        let mut keys = vec![
+            "settings.page.branding",
+            "branding.zone",
+            "branding.drop",
+            "branding.formats",
+        ];
+        keys.extend([
+            LOGO.0,
+            LOGO.1,
+            DEFAULT.0,
+            DEFAULT.1,
+            "branding.default_on",
+            "branding.on_light",
+        ]);
+        keys.extend([
+            "branding.on_dark",
+            "branding.info",
+            "branding.hint",
+            "branding.choose",
+            "branding.remove",
+        ]);
+        keys.extend([
+            "branding.pick_title",
+            "branding.filter",
+            "branding.added",
+            "branding.removed",
+        ]);
+        keys.extend([
+            "branding.failed",
+            "branding.info.none",
+            "branding.info.have",
+            "branding.info.open",
+        ]);
         use ddc_io::logo::LogoError::*;
         let errors = [TooLarge, Unsupported, Corrupt, Empty, Aspect].map(|e| e.key());
         keys.extend(errors);
@@ -347,7 +462,10 @@ mod tests {
             }
         }
         // the page is named in the language of the user's request: "Project / Branding" in Russian
-        assert_eq!(Catalog::new(Lang::Ru).t("settings.page.branding"), crate::app2_fx::fx("branding_page"));
+        assert_eq!(
+            Catalog::new(Lang::Ru).t("settings.page.branding"),
+            crate::app2_fx::fx("branding_page")
+        );
     }
 
     #[test]
@@ -363,10 +481,24 @@ mod tests {
         // the app starts in Russian; the English query needs the English catalog
         let mut a = app();
         a.sh.cat = Catalog::new(Lang::En);
-        assert_eq!(frame(&mut a, "logo"), 2, "both rows match a search for logo");
+        assert_eq!(
+            frame(&mut a, "logo"),
+            2,
+            "both rows match a search for logo"
+        );
         a.sh.cat = Catalog::new(Lang::Ru);
-        let word = a.sh.cat.t(LOGO.0).split_whitespace().next().unwrap().to_lowercase();
-        assert_eq!(frame(&mut a, &word), 2, "both rows match a search for {word}");
+        let word =
+            a.sh.cat
+                .t(LOGO.0)
+                .split_whitespace()
+                .next()
+                .unwrap()
+                .to_lowercase();
+        assert_eq!(
+            frame(&mut a, &word),
+            2,
+            "both rows match a search for {word}"
+        );
         assert_eq!(frame(&mut a, "zzqqxx"), 0);
     }
 
@@ -384,7 +516,10 @@ mod tests {
         frame(&mut a, "");
         assert!(!a.chrome.settings.logo.has_picture());
         a.ed.undo();
-        assert!(a.ed.model.project_logo().unwrap().is_some(), "undo brings the logo back");
+        assert!(
+            a.ed.model.project_logo().unwrap().is_some(),
+            "undo brings the logo back"
+        );
         frame(&mut a, "");
         assert!(a.chrome.settings.logo.has_picture());
     }
@@ -396,7 +531,10 @@ mod tests {
         let junk = d.join("junk.png");
         std::fs::write(&junk, b"definitely not a picture").unwrap();
         use_file(&mut a, &junk);
-        assert_eq!(a.chrome.settings.logo.error, Some("branding.err.unsupported"));
+        assert_eq!(
+            a.chrome.settings.logo.error,
+            Some("branding.err.unsupported")
+        );
         assert!(a.ed.model.project_logo().unwrap().is_none());
         let wide = d.join("wide.png");
         let thin = Logo {
@@ -410,7 +548,10 @@ mod tests {
         let good = d.join("good.png");
         std::fs::write(&good, logo(120, 60).to_png()).unwrap();
         dropped(&mut a, good);
-        assert_eq!(a.chrome.settings.logo.error, None, "a good file clears the message");
+        assert_eq!(
+            a.chrome.settings.logo.error, None,
+            "a good file clears the message"
+        );
         assert!(a.ed.model.project_logo().unwrap().is_some());
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -419,12 +560,21 @@ mod tests {
     fn page_code_uses_only_kit_widgets_and_tokens() {
         let src = include_str!("branding.rs");
         let body = src.split("mod tests {").next().unwrap_or("");
-        for raw in [".checkbox(", "ComboBox", "egui::Button", "ui.button(", "selectable_value"] {
+        for raw in [
+            ".checkbox(",
+            "ComboBox",
+            "egui::Button",
+            "ui.button(",
+            "selectable_value",
+        ] {
             assert!(!body.contains(raw), "raw widget {raw}");
         }
         for line in body.lines() {
             if let Some(i) = line.find("add_space(") {
-                assert!(line[i + "add_space(".len()..].starts_with("space::"), "literal spacing: {line}");
+                assert!(
+                    line[i + "add_space(".len()..].starts_with("space::"),
+                    "literal spacing: {line}"
+                );
             }
         }
     }

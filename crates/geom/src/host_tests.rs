@@ -8,7 +8,11 @@ fn hosts() -> Vec<Host> {
     let w = Axes::world();
     let tilted = Axes::new(v3(1.0, -2.0, 0.5), v3(0.3, -0.2, 1.0), v3(1.0, 0.4, 0.0)).unwrap();
     vec![
-        Host::Plane { ax: tilted, w: 12.0, h: 8.0 },
+        Host::Plane {
+            ax: tilted,
+            w: 12.0,
+            h: 8.0,
+        },
         Host::Cylinder {
             ax: Axes::new(v3(0.0, 0.0, 0.0), v3(0.0, 1.0, 0.0), v3(1.0, 0.0, 0.0)).unwrap(),
             r: 6.0,
@@ -39,7 +43,12 @@ fn hosts() -> Vec<Host> {
             v0: 0.0,
             v1: PI,
         },
-        Host::Paraboloid { ax: tilted, f: 4.5, r0: 0.9, r1: 9.0 },
+        Host::Paraboloid {
+            ax: tilted,
+            f: 4.5,
+            r0: 0.9,
+            r1: 9.0,
+        },
     ]
 }
 
@@ -66,8 +75,16 @@ fn derivatives_match_central_differences() {
             let fu = (h.point(u + e, v) - h.point(u - e, v)) * (0.5 / e);
             let fv = (h.point(u, v + e) - h.point(u, v - e)) * (0.5 / e);
             let (du, dv) = h.derivs(u, v);
-            assert!((fu - du).len() < 1e-6 * du.len().max(1.0), "{} du at {u},{v}", h.kind());
-            assert!((fv - dv).len() < 1e-6 * dv.len().max(1.0), "{} dv at {u},{v}", h.kind());
+            assert!(
+                (fu - du).len() < 1e-6 * du.len().max(1.0),
+                "{} du at {u},{v}",
+                h.kind()
+            );
+            assert!(
+                (fv - dv).len() < 1e-6 * dv.len().max(1.0),
+                "{} dv at {u},{v}",
+                h.kind()
+            );
             let n = h.normal(u, v);
             assert!((n.len() - 1.0).abs() < 1e-12);
             assert!(n.dot(du).abs() < 1e-9 * du.len() && n.dot(dv).abs() < 1e-9 * dv.len());
@@ -101,11 +118,19 @@ fn projection_recovers_parameters() {
         for (u, v) in samples(&h) {
             let p = h.point(u, v);
             let (pu, pv) = h.project(p);
-            assert!((h.point(pu, pv) - p).len() < 1e-9, "{} at {u},{v}", h.kind());
+            assert!(
+                (h.point(pu, pv) - p).len() < 1e-9,
+                "{} at {u},{v}",
+                h.kind()
+            );
             // off the surface along the normal: same foot point
             let q = p + h.normal(u, v) * 0.3;
             let (qu, qv) = h.project(q);
-            assert!((h.point(qu, qv) - p).len() < 1e-7, "{} offset at {u},{v}", h.kind());
+            assert!(
+                (h.point(qu, qv) - p).len() < 1e-7,
+                "{} offset at {u},{v}",
+                h.kind()
+            );
         }
     }
 }
@@ -117,7 +142,10 @@ fn areas_match_closed_forms() {
     assert!(close(hs[0].area(), 96.0));
     assert!(close(hs[1].area(), 6.0 * PI * 20.0));
     // spherical zone: 2 pi r^2 (sin lat1 - sin lat0)
-    assert!(close(hs[2].area(), TAU * 225.0 * (1.2f64.sin() - 0.1f64.sin())));
+    assert!(close(
+        hs[2].area(),
+        TAU * 225.0 * (1.2f64.sin() - 0.1f64.sin())
+    ));
     // torus patch: r du (R dv + r (sin v1 - sin v0))
     assert!(close(hs[4].area(), 6.0 * FRAC_PI_2 * (20.0 * PI)));
     // hypar: larger than its plan, by the slope
@@ -125,7 +153,10 @@ fn areas_match_closed_forms() {
     // paraboloid zone z = a rho^2: pi / (6 a^2) [(1 + 4 a^2 rho^2)^1.5] between the rings
     let a: f64 = 1.0 / 18.0;
     let ring = |r: f64| (1.0 + 4.0 * a * a * r * r).powf(1.5);
-    assert!(close(hs[5].area(), PI / (6.0 * a * a) * (ring(9.0) - ring(0.9))));
+    assert!(close(
+        hs[5].area(),
+        PI / (6.0 * a * a) * (ring(9.0) - ring(0.9))
+    ));
 }
 
 /// A 18 m dish 4.5 m deep: the rim lies on the asked circle and depth, every point is as far
@@ -133,25 +164,34 @@ fn areas_match_closed_forms() {
 #[test]
 fn a_dish_paraboloid_has_its_rim_focus_and_tilt() {
     let flat = Host::paraboloid(v3(2.0, 3.0, 1.0), 9.0, 4.5, 0.0, 0.0, 0.0).unwrap();
-    let Host::Paraboloid { f, r0, r1, .. } = flat else { panic!("{}", flat.kind()) };
+    let Host::Paraboloid { f, r0, r1, .. } = flat else {
+        panic!("{}", flat.kind())
+    };
     assert!((f - 4.5).abs() < 1e-12 && (r0 - 0.9).abs() < 1e-12 && r1 == 9.0);
     assert!(flat.closed_u());
     let focus = v3(2.0, 3.0, 1.0 + f);
     for (u, v) in samples(&flat) {
         let p = flat.point(u, v);
-        assert!(((p - focus).len() - (p.z - (1.0 - f))).abs() < 1e-9, "focus at {u},{v}");
+        assert!(
+            ((p - focus).len() - (p.z - (1.0 - f))).abs() < 1e-9,
+            "focus at {u},{v}"
+        );
         assert!(flat.normal(u, v).z < 0.0, "normal away from the focus");
     }
     for k in 0..8 {
         let p = flat.point(k as f64 * TAU / 8.0, 9.0);
-        assert!((v3(p.x - 2.0, p.y - 3.0, 0.0).len() - 9.0).abs() < 1e-9 && (p.z - 5.5).abs() < 1e-9);
+        assert!(
+            (v3(p.x - 2.0, p.y - 3.0, 0.0).len() - 9.0).abs() < 1e-9 && (p.z - 5.5).abs() < 1e-9
+        );
     }
     let tilt = 0.6;
     let up = Host::paraboloid(v3(0.0, 0.0, 0.0), 9.0, 4.5, 1.2, tilt, FRAC_PI_2).unwrap();
     let z = up.axes().z;
     assert!((z - v3(0.0, tilt.sin(), tilt.cos())).len() < 1e-12);
     // the rim centre sits on the tilted axis, one depth from the vertex
-    let rim: V3 = (0..8).map(|k| up.point(k as f64 * TAU / 8.0, 9.0)).fold(v3(0.0, 0.0, 0.0), |s, p| s + p);
+    let rim: V3 = (0..8)
+        .map(|k| up.point(k as f64 * TAU / 8.0, 9.0))
+        .fold(v3(0.0, 0.0, 0.0), |s, p| s + p);
     assert!((rim * (1.0 / 8.0) - z * 4.5).len() < 1e-9);
     assert!(Host::paraboloid(v3(0.0, 0.0, 0.0), 9.0, 10.0, 0.0, 0.0, 0.0).is_err());
     assert!(Host::paraboloid(v3(0.0, 0.0, 0.0), 9.0, 4.5, 9.5, 0.0, 0.0).is_err());

@@ -34,7 +34,10 @@ mod tests {
 
     #[test]
     fn times_cross_both_ways_unchanged_also_before_the_epoch() {
-        for t in [UNIX_EPOCH + Duration::from_millis(1_700_000_000_123), UNIX_EPOCH - Duration::from_secs(5)] {
+        for t in [
+            UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
+            UNIX_EPOCH - Duration::from_secs(5),
+        ] {
             assert_eq!(from_std(to_std(t)), t);
         }
         let now = SystemTime::now();

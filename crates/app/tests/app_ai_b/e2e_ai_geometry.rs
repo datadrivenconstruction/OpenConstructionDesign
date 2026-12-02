@@ -49,7 +49,10 @@ fn toilet() -> J {
 }
 
 fn define(def: J) -> Script {
-    tool("define_family", json!({"title": "Rural toilet", "family": def}))
+    tool(
+        "define_family",
+        json!({"title": "Rural toilet", "family": def}),
+    )
 }
 
 fn placed() -> Vec<Script> {
@@ -87,8 +90,15 @@ fn a_rural_toilet_is_defined_placed_and_applied_without_mcp() {
     let (mut s, provider) = run(&mut ed, placed());
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    assert_eq!(parsed(&results[0].0)["created"], json!(["family:RuralToilet"]));
-    assert_eq!(live_hash(&ed.model), before, "0 writes to the live model before Apply");
+    assert_eq!(
+        parsed(&results[0].0)["created"],
+        json!(["family:RuralToilet"])
+    );
+    assert_eq!(
+        live_hash(&ed.model),
+        before,
+        "0 writes to the live model before Apply"
+    );
     assert_eq!(count(&ed.model, "comp"), 0);
     assert_eq!(plan_of(&s).items.len(), 3);
 
@@ -212,9 +222,14 @@ fn extents(ed: &Editor) -> Vec<(f64, f64, f64)> {
 }
 
 fn set_length(ed: &mut Editor, ctype: i64, metres: f64) -> Result<(), ddc_model::Error> {
-    ed.run_op(ddc_app::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
-        m.set_comp_type_values(ctype, &[("Length".into(), ddc_model::ParamValue::Num(metres))])
-    })))
+    ed.run_op(ddc_app::editor::OpFn(std::sync::Arc::new(
+        move |m: &mut ddc_model::Model| {
+            m.set_comp_type_values(
+                ctype,
+                &[("Length".into(), ddc_model::ParamValue::Num(metres))],
+            )
+        },
+    )))
 }
 
 #[test]
@@ -231,12 +246,19 @@ fn changing_a_parameter_regenerates_all_three_placed_instances_in_one_undo() {
     let ops = count(&ed.model, "op");
 
     set_length(&mut ed, ctype, 2.0).unwrap();
-    assert_eq!(count(&ed.model, "op"), ops + 1, "one parameter change, one journal row");
+    assert_eq!(
+        count(&ed.model, "op"),
+        ops + 1,
+        "one parameter change, one journal row"
+    );
     let after = extents(&ed);
     for (b, a) in before.iter().zip(&after) {
         // 0.8 m longer along the instance's own length axis (the third one is turned 90 degrees)
         let grew = ((a.0 - b.0).abs() - 0.8).abs() < 1e-3 || ((a.1 - b.1).abs() - 0.8).abs() < 1e-3;
-        assert!(grew, "extent did not follow Length: {before:?} -> {after:?}");
+        assert!(
+            grew,
+            "extent did not follow Length: {before:?} -> {after:?}"
+        );
         assert!(a.2 > b.2, "volume did not follow Length");
     }
     // the flex range holds: a value outside it is refused and changes nothing
@@ -245,6 +267,10 @@ fn changing_a_parameter_regenerates_all_three_placed_instances_in_one_undo() {
     assert_eq!(live_hash(&ed.model), kept);
 
     ed.undo();
-    assert_eq!(live_hash(&ed.model), hash, "one undo restores all three instances");
+    assert_eq!(
+        live_hash(&ed.model),
+        hash,
+        "one undo restores all three instances"
+    );
     assert_eq!(extents(&ed), before);
 }

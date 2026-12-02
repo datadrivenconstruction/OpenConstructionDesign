@@ -53,11 +53,9 @@ fn check_scale(scale: f64) -> Result<(), Error> {
 /// Refuses a name another drafting view already has (`except` is the view being renamed).
 fn name_free(db: &Connection, name: &str, except: Option<i64>) -> Result<(), Error> {
     let other: Option<i64> = db
-        .query_row(
-            "SELECT id FROM anno_drafting WHERE name=?1",
-            [name],
-            |r| r.get(0),
-        )
+        .query_row("SELECT id FROM anno_drafting WHERE name=?1", [name], |r| {
+            r.get(0)
+        })
         .optional()?;
     match other {
         Some(o) if Some(o) != except => Err(Error::Invalid(format!(
@@ -266,14 +264,18 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(m.anno_scale(AnnoView::Drafting(id)).unwrap(), 20.0);
         assert_eq!(m.drafting(id).unwrap().scale, 10.0);
-        m.add_anno(AnnoView::Drafting(id), &line((0.0, 0.0), (1.0, 0.0)), None, None)
-            .unwrap();
+        m.add_anno(
+            AnnoView::Drafting(id),
+            &line((0.0, 0.0), (1.0, 0.0)),
+            None,
+            None,
+        )
+        .unwrap();
         m.delete_drafting(id).unwrap();
         assert!(m.drafting(id).is_err());
         assert!(m.draftings().unwrap().is_empty());
-        let left: i64 = m
-            .db
-            .query_row(
+        let left: i64 =
+            m.db.query_row(
                 "SELECT count(*) FROM anno WHERE view_kind='drafting' AND view_id=?1",
                 [id],
                 |r| r.get(0),
@@ -309,7 +311,12 @@ mod tests {
         let prims_before = m.plan_view(&spec).unwrap().prims.len();
         let id = m.add_drafting("Sill", 5.0).unwrap();
         let a = m
-            .add_anno(AnnoView::Drafting(id), &line((0.0, 0.0), (0.3, 0.0)), None, None)
+            .add_anno(
+                AnnoView::Drafting(id),
+                &line((0.0, 0.0), (0.3, 0.0)),
+                None,
+                None,
+            )
             .unwrap();
         assert_eq!(m.anno_view(a).unwrap(), AnnoView::Drafting(id));
         assert_eq!(m.annos(AnnoView::Drafting(id)).unwrap()[0].id, a);
@@ -334,7 +341,12 @@ mod tests {
         let spot = m.anno(s).unwrap().spot.unwrap();
         assert!((spot.z - 0.25).abs() < 1e-9 && !spot.free);
         assert!(m
-            .add_anno(AnnoView::Drafting(id + 100), &line((0.0, 0.0), (1.0, 0.0)), None, None)
+            .add_anno(
+                AnnoView::Drafting(id + 100),
+                &line((0.0, 0.0), (1.0, 0.0)),
+                None,
+                None
+            )
             .is_err());
         m.undo().unwrap();
         m.undo().unwrap();
@@ -350,8 +362,13 @@ mod tests {
         let v = AnnoView::Drafting(id);
         m.add_anno(v, &line((0.0, 0.0), (1.0, 0.0)), None, Some(ls))
             .unwrap();
-        m.add_anno(v, &AnnoShape::Text(TextNote::new((0.0, 0.5), "Flashing")), None, None)
-            .unwrap();
+        m.add_anno(
+            v,
+            &AnnoShape::Text(TextNote::new((0.0, 0.5), "Flashing")),
+            None,
+            None,
+        )
+        .unwrap();
         m.set_anno_scale(v, 20.0).unwrap();
         let name = m.drafting_free_name("Parapet").unwrap();
         assert_eq!(name, "Parapet 2");
@@ -359,7 +376,10 @@ mod tests {
         assert_ne!(copy, id);
         let d = m.drafting(copy).unwrap();
         assert_eq!((d.name.as_str(), d.scale), ("Parapet 2", 10.0));
-        let (a, b) = (m.annos(v).unwrap(), m.annos(AnnoView::Drafting(copy)).unwrap());
+        let (a, b) = (
+            m.annos(v).unwrap(),
+            m.annos(AnnoView::Drafting(copy)).unwrap(),
+        );
         assert_eq!(b.len(), 2);
         for (x, y) in a.iter().zip(&b) {
             assert_ne!(x.id, y.id);
@@ -376,9 +396,8 @@ mod tests {
         assert!(m.drafting(copy).is_err());
         assert_eq!(count(&m, AnnoView::Drafting(copy)), 0);
         assert_eq!(count(&m, v), 2);
-        let n: i64 = m
-            .db
-            .query_row(
+        let n: i64 =
+            m.db.query_row(
                 "SELECT count(*) FROM anno_view_scale WHERE view_kind='drafting' AND view_id=?1",
                 [copy],
                 |r| r.get(0),
@@ -395,19 +414,38 @@ mod tests {
         let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
         let a = m.add_drafting("A", 10.0).unwrap();
         let b = m.add_drafting("B", 10.0).unwrap();
-        m.add_anno(AnnoView::Drafting(a), &line((0.0, 0.0), (1.0, 0.0)), None, None)
-            .unwrap();
-        m.add_anno(AnnoView::Drafting(b), &line((0.0, 0.0), (2.0, 0.0)), None, None)
-            .unwrap();
-        m.add_anno(AnnoView::Plan(lv), &line((0.0, 0.0), (3.0, 0.0)), None, None)
-            .unwrap();
+        m.add_anno(
+            AnnoView::Drafting(a),
+            &line((0.0, 0.0), (1.0, 0.0)),
+            None,
+            None,
+        )
+        .unwrap();
+        m.add_anno(
+            AnnoView::Drafting(b),
+            &line((0.0, 0.0), (2.0, 0.0)),
+            None,
+            None,
+        )
+        .unwrap();
+        m.add_anno(
+            AnnoView::Plan(lv),
+            &line((0.0, 0.0), (3.0, 0.0)),
+            None,
+            None,
+        )
+        .unwrap();
         let plan = count(&m, AnnoView::Plan(lv));
         m.delete_drafting(a).unwrap();
         assert_eq!(count(&m, AnnoView::Drafting(a)), 0);
         assert_eq!(count(&m, AnnoView::Drafting(b)), 1);
         assert_eq!(count(&m, AnnoView::Plan(lv)), plan);
         assert_eq!(
-            m.draftings().unwrap().iter().map(|d| d.id).collect::<Vec<_>>(),
+            m.draftings()
+                .unwrap()
+                .iter()
+                .map(|d| d.id)
+                .collect::<Vec<_>>(),
             vec![b]
         );
         m.assert_integrity();

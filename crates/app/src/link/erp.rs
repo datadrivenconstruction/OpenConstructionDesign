@@ -9,7 +9,9 @@
 
 use std::path::{Path, PathBuf};
 
-use ddc_link::{Action, Context, ErpUrl, Keeper, LinkError, Linked, LockState, RevisionView, TokenStore};
+use ddc_link::{
+    Action, Context, ErpUrl, Keeper, LinkError, Linked, LockState, RevisionView, TokenStore,
+};
 use serde_json::{json, Value};
 
 use super::publish::{self, PublishArgs};
@@ -31,7 +33,10 @@ impl std::fmt::Display for Fail {
         match self {
             Fail::Link(e) => e.fmt(f),
             Fail::Generate(m) | Fail::Publish(m) | Fail::Io(m) => f.write_str(m),
-            Fail::Imported(n) => write!(f, "revision {n} is an imported model: the editor cannot build on it"),
+            Fail::Imported(n) => write!(
+                f,
+                "revision {n} is an imported model: the editor cannot build on it"
+            ),
         }
     }
 }
@@ -48,7 +53,17 @@ fn io(p: &Path, e: std::io::Error) -> Fail {
 
 /// The work folder of one ERP project.
 pub fn work_dir(base: &Path, erp: &ErpUrl, project_id: &str) -> PathBuf {
-    let host: String = erp.authority.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect();
+    let host: String = erp
+        .authority
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '.' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
     base.join("erp").join(host).join(project_id)
 }
 
@@ -79,7 +94,10 @@ pub struct Session {
 
 impl std::fmt::Debug for Session {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Session").field("project", &self.ctx.project.name).field("work", &self.work).finish()
+        f.debug_struct("Session")
+            .field("project", &self.ctx.project.name)
+            .field("work", &self.work)
+            .finish()
     }
 }
 
@@ -98,8 +116,17 @@ impl Session {
         let meta = json!({"schema": "ddc-link-work/1", "erp_url": linked.erp.base, "project_id": linked.project_id,
                           "project_name": ctx.project.name});
         let p = work.join("link.json");
-        std::fs::write(&p, serde_json::to_vec_pretty(&meta).unwrap_or_default()).map_err(|e| io(&p, e))?;
-        let mut s = Session { linked, ctx, work, keeper: None, held_by: None, generated_from: None, revision: None };
+        std::fs::write(&p, serde_json::to_vec_pretty(&meta).unwrap_or_default())
+            .map_err(|e| io(&p, e))?;
+        let mut s = Session {
+            linked,
+            ctx,
+            work,
+            keeper: None,
+            held_by: None,
+            generated_from: None,
+            revision: None,
+        };
         s.take_lock()?;
         Ok(s)
     }
@@ -114,7 +141,12 @@ impl Session {
         match self.linked.client.take_lock(&self.linked.project_id) {
             Ok(l) => {
                 self.held_by = Some(l.held_by);
-                self.keeper = Some(Keeper::start(self.linked.client.clone(), &self.linked.project_id, l.expires_at, ddc_link::HEARTBEAT));
+                self.keeper = Some(Keeper::start(
+                    self.linked.client.clone(),
+                    &self.linked.project_id,
+                    l.expires_at,
+                    ddc_link::HEARTBEAT,
+                ));
                 Ok(())
             }
             Err(LinkError::LockHeld { held_by, .. }) => {
@@ -181,7 +213,11 @@ impl Session {
             project_id: self.linked.project_id.clone(),
             project_name: self.ctx.project.name.clone(),
             author: self.held_by.clone(),
-            depth: self.ctx.brief.as_ref().and_then(|b| b["depth_level"].as_str().map(String::from)),
+            depth: self
+                .ctx
+                .brief
+                .as_ref()
+                .and_then(|b| b["depth_level"].as_str().map(String::from)),
             brief: self.generated_from.clone(),
             file: file.to_path_buf(),
             work: self.work.clone(),
@@ -227,7 +263,11 @@ pub fn open_link(path: &Path, store: &dyn TokenStore, base: &Path) -> Result<Ope
         }
         Action::Generate => Some(generate(&mut session)?),
     };
-    Ok(Opened { session, model, action: link.action })
+    Ok(Opened {
+        session,
+        model,
+        action: link.action,
+    })
 }
 
 /// A project linked before (its `link.json`), with the token from the key store.
@@ -254,9 +294,14 @@ fn fetch_model(s: &mut Session, revision_id: &str) -> Result<PathBuf, Fail> {
         return Err(Fail::Imported(rev.number));
     }
     let bytes = s.linked.client.download(revision_id, "model.ddc")?;
-    let listed = rev.manifest["files"].as_array().and_then(|f| f.iter().find(|x| x["path"] == "model.ddc")).and_then(|x| x["sha256"].as_str());
+    let listed = rev.manifest["files"]
+        .as_array()
+        .and_then(|f| f.iter().find(|x| x["path"] == "model.ddc"))
+        .and_then(|x| x["sha256"].as_str());
     if listed != Some(package::sha256(&bytes).as_str()) {
-        return Err(Fail::Link(LinkError::Protocol("model.ddc does not match its manifest hash".into())));
+        return Err(Fail::Link(LinkError::Protocol(
+            "model.ddc does not match its manifest hash".into(),
+        )));
     }
     let out = s.work.join(format!("R{}.ddc", rev.number));
     std::fs::write(&out, &bytes).map_err(|e| io(&out, e))?;
@@ -266,10 +311,15 @@ fn fetch_model(s: &mut Session, revision_id: &str) -> Result<PathBuf, Fail> {
 
 /// Generates the model from the project brief of the context.
 fn generate(s: &mut Session) -> Result<PathBuf, Fail> {
-    let brief = s.ctx.brief.clone().ok_or_else(|| Fail::Generate("the ERP project has no brief yet".into()))?;
+    let brief = s
+        .ctx
+        .brief
+        .clone()
+        .ok_or_else(|| Fail::Generate("the ERP project has no brief yet".into()))?;
     let v = brief["version"].as_i64().unwrap_or(0);
     let bp = s.work.join(format!("brief-v{v}.json"));
-    std::fs::write(&bp, serde_json::to_vec_pretty(&brief).unwrap_or_default()).map_err(|e| io(&bp, e))?;
+    std::fs::write(&bp, serde_json::to_vec_pretty(&brief).unwrap_or_default())
+        .map_err(|e| io(&bp, e))?;
     let out = s.work.join(format!("generated-v{v}.ddc"));
     if out.exists() {
         std::fs::remove_file(&out).map_err(|e| io(&out, e))?;
@@ -321,7 +371,8 @@ impl PublishJob {
             revision_id: Some(rid.clone()),
             ..PublishArgs::default()
         };
-        publish::publish(&args, progress).map_err(|e| Fail::Publish(format!("{}: {}", e.kind, e.msg)))?;
+        publish::publish(&args, progress)
+            .map_err(|e| Fail::Publish(format!("{}: {}", e.kind, e.msg)))?;
         progress("upload");
         let up = self.client.upload(&self.project_id, &out);
         let v = match up {
@@ -334,7 +385,10 @@ impl PublishJob {
                 return Err(e.into());
             }
         };
-        let keep = self.work.join("revs").join(format!("{}.ddcrev", v.revision_id));
+        let keep = self
+            .work
+            .join("revs")
+            .join(format!("{}.ddcrev", v.revision_id));
         if std::fs::rename(&out, &keep).is_err() {
             let _ = std::fs::remove_file(&out);
         }
@@ -361,15 +415,30 @@ impl PublishJob {
             .as_array()
             .and_then(|f| f.iter().find(|x| x["role"] == "elements"))
             .cloned()
-            .ok_or_else(|| Fail::Link(LinkError::Protocol("the parent revision lists no element table".into())))?;
-        let path = entry["path"].as_str().unwrap_or("elements.parquet").to_string();
+            .ok_or_else(|| {
+                Fail::Link(LinkError::Protocol(
+                    "the parent revision lists no element table".into(),
+                ))
+            })?;
+        let path = entry["path"]
+            .as_str()
+            .unwrap_or("elements.parquet")
+            .to_string();
         let bytes = self.client.download(&tip.revision_id, &path)?;
         if entry["sha256"].as_str() != Some(package::sha256(&bytes).as_str()) {
-            return Err(Fail::Link(LinkError::Protocol(format!("{path} of the parent does not match its manifest hash"))));
+            return Err(Fail::Link(LinkError::Protocol(format!(
+                "{path} of the parent does not match its manifest hash"
+            ))));
         }
         let mut m = tip.manifest.clone();
         m["files"] = json!([entry]);
-        let entries = vec![("manifest.json".to_string(), serde_json::to_vec(&m).unwrap_or_default()), (path, bytes)];
+        let entries = vec![
+            (
+                "manifest.json".to_string(),
+                serde_json::to_vec(&m).unwrap_or_default(),
+            ),
+            (path, bytes),
+        ];
         let zip = package::zip_bytes(&entries, &|_| false).map_err(Fail::Io)?;
         std::fs::write(&stub, zip).map_err(|e| io(&stub, e))?;
         Ok(stub)

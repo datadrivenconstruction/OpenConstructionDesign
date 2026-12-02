@@ -78,14 +78,24 @@ fn pairs(v: &serde_json::Value, field: &str) -> Vec<(String, String)> {
         .as_array()
         .unwrap_or_else(|| panic!("i18n_names.json: {field} is not a list"))
         .iter()
-        .map(|e| (e[0].as_str().unwrap().to_string(), e[1].as_str().unwrap().to_string()))
+        .map(|e| {
+            (
+                e[0].as_str().unwrap().to_string(),
+                e[1].as_str().unwrap().to_string(),
+            )
+        })
         .collect()
 }
 
 fn rules() -> Rules {
-    let v: serde_json::Value = serde_json::from_str(&read(&data().join("i18n_names.json"))).expect("i18n_names.json");
+    let v: serde_json::Value =
+        serde_json::from_str(&read(&data().join("i18n_names.json"))).expect("i18n_names.json");
     let strs = |f: &str| -> Vec<String> {
-        v[f].as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_string()).collect()
+        v[f].as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s.as_str().unwrap().to_string())
+            .collect()
     };
     let terms = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tools/name_lint/terms.txt");
     let mut hashes: HashSet<String> = strs("product_sha256").into_iter().collect();
@@ -102,7 +112,11 @@ fn rules() -> Rules {
         hashes,
         reasons: v["reasons"]
             .as_object()
-            .map(|m| m.iter().map(|(k, s)| (k.clone(), s.as_str().unwrap().to_string())).collect())
+            .map(|m| {
+                m.iter()
+                    .map(|(k, s)| (k.clone(), s.as_str().unwrap().to_string()))
+                    .collect()
+            })
             .unwrap_or_default(),
         allow_prefixes: pairs(&v, "allow_key_prefixes"),
         allow_keys: pairs(&v, "allow_keys"),
@@ -111,7 +125,10 @@ fn rules() -> Rules {
 }
 
 fn sha_hex(word: &str) -> String {
-    Sha256::digest(word.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+    Sha256::digest(word.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// A lowercase word of the name hashes to a banned product name.
@@ -119,7 +136,8 @@ fn product(name: &str, hashes: &HashSet<String>) -> bool {
     static WORD: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
     let word = WORD.get_or_init(|| Regex::new("[a-z][a-z0-9]*").unwrap());
     let low = name.to_lowercase();
-    word.find_iter(&low).any(|w| hashes.contains(&sha_hex(w.as_str())))
+    word.find_iter(&low)
+        .any(|w| hashes.contains(&sha_hex(w.as_str())))
 }
 
 fn is_id(r: &Rules, part: &str) -> bool {
@@ -158,7 +176,11 @@ fn values(lang: &str) -> BTreeMap<String, serde_json::Value> {
         .map(|b| i18n.join(b))
         .filter(|p| p.exists())
         .collect();
-    files.extend(fragment_stems(lang).into_iter().map(|s| i18n.join(lang).join(format!("{s}.json"))));
+    files.extend(
+        fragment_stems(lang)
+            .into_iter()
+            .map(|s| i18n.join(lang).join(format!("{s}.json"))),
+    );
     let mut out = BTreeMap::new();
     for p in files {
         let m: BTreeMap<String, serde_json::Value> =
@@ -174,7 +196,11 @@ fn values(lang: &str) -> BTreeMap<String, serde_json::Value> {
 fn every_locale_names_the_product_as_english_does() {
     const PRODUCT: &str = "OpenConstructionDesign";
     let en = values("en");
-    let named: Vec<&String> = en.iter().filter(|(_, v)| v.to_string().contains(PRODUCT)).map(|(k, _)| k).collect();
+    let named: Vec<&String> = en
+        .iter()
+        .filter(|(_, v)| v.to_string().contains(PRODUCT))
+        .map(|(k, _)| k)
+        .collect();
     assert!(!named.is_empty(), "no English string names {PRODUCT}");
     let mut bad = Vec::new();
     for loc in locales().iter().filter(|l| *l != "en") {
@@ -187,7 +213,12 @@ fn every_locale_names_the_product_as_english_does() {
             }
         }
     }
-    assert!(bad.is_empty(), "{} strings name the product otherwise: {:?}", bad.len(), &bad[..bad.len().min(20)]);
+    assert!(
+        bad.is_empty(),
+        "{} strings name the product otherwise: {:?}",
+        bad.len(),
+        &bad[..bad.len().min(20)]
+    );
 }
 
 #[test]
@@ -197,9 +228,16 @@ fn every_locale_file_has_an_english_twin() {
     en.extend(["ui".to_string(), "commands".to_string()]);
     let mut extra = Vec::new();
     for loc in locales().iter().filter(|l| *l != "en") {
-        extra.extend(fragment_stems(loc).difference(&en).map(|s| format!("{loc}/{s}.json")));
+        extra.extend(
+            fragment_stems(loc)
+                .difference(&en)
+                .map(|s| format!("{loc}/{s}.json")),
+        );
     }
-    assert!(extra.is_empty(), "fragments without an English file: {extra:?}");
+    assert!(
+        extra.is_empty(),
+        "fragments without an English file: {extra:?}"
+    );
 }
 
 #[test]
@@ -212,16 +250,26 @@ fn key_names_carry_no_work_id_or_product_name() {
         .filter(|k| bad_key(&r, k))
         .filter(|k| !pre.contains(k.split('.').next().unwrap()) && !one.contains(k.as_str()))
         .collect();
-    assert!(bad.is_empty(), "{} keys break data/i18n_names.json: {:?}", bad.len(), &bad[..bad.len().min(20)]);
+    assert!(
+        bad.is_empty(),
+        "{} keys break data/i18n_names.json: {:?}",
+        bad.len(),
+        &bad[..bad.len().min(20)]
+    );
 }
 
 #[test]
 fn file_names_carry_no_work_id_or_product_name() {
     let r = rules();
     let allow: HashSet<&str> = r.allow_files.iter().map(|p| p.0.as_str()).collect();
-    let bad: Vec<String> =
-        fragment_stems("en").into_iter().filter(|s| bad_file(&r, s) && !allow.contains(s.as_str())).collect();
-    assert!(bad.is_empty(), "fragment names break data/i18n_names.json: {bad:?}");
+    let bad: Vec<String> = fragment_stems("en")
+        .into_iter()
+        .filter(|s| bad_file(&r, s) && !allow.contains(s.as_str()))
+        .collect();
+    assert!(
+        bad.is_empty(),
+        "fragment names break data/i18n_names.json: {bad:?}"
+    );
 }
 
 #[test]
@@ -234,7 +282,10 @@ fn allowlist_entries_are_still_needed_and_explained() {
         if !r.reasons.contains_key(why) {
             stale.push(format!("prefix {p}: unknown reason {why}"));
         }
-        if !en.iter().any(|k| k.split('.').next() == Some(p.as_str()) && bad_key(&r, k)) {
+        if !en
+            .iter()
+            .any(|k| k.split('.').next() == Some(p.as_str()) && bad_key(&r, k))
+        {
             stale.push(format!("prefix {p}: no offending key left"));
         }
     }
@@ -254,10 +305,22 @@ fn allowlist_entries_are_still_needed_and_explained() {
 #[test]
 fn rules_catch_planted_names() {
     let mut r = rules();
-    for k in ["ux67i.title", "g8.cube", "a.b", "xl.msg.xs6_extra", "tl2fam.done"] {
+    for k in [
+        "ux67i.title",
+        "g8.cube",
+        "a.b",
+        "xl.msg.xs6_extra",
+        "tl2fam.done",
+    ] {
         assert!(bad_key(&r, k), "{k} should be caught");
     }
-    for k in ["v3d.cube", "mep3d.removed", "ux.m2_unit", "sched.ifc4x3", "view_gfx.title"] {
+    for k in [
+        "v3d.cube",
+        "mep3d.removed",
+        "ux.m2_unit",
+        "sched.ifc4x3",
+        "view_gfx.title",
+    ] {
         assert!(!bad_key(&r, k), "{k} should pass");
     }
     assert!(bad_file(&r, "ux67i") && bad_file(&r, "ai1_tiers") && bad_file(&r, "b"));

@@ -40,7 +40,10 @@ impl MemRole {
     }
     /// Built-up members carry stitch rivets along their length.
     pub fn built_up(self) -> bool {
-        matches!(self, MemRole::Chord | MemRole::Girder | MemRole::Arch | MemRole::Diagonal)
+        matches!(
+            self,
+            MemRole::Chord | MemRole::Girder | MemRole::Arch | MemRole::Diagonal
+        )
     }
 }
 
@@ -170,14 +173,25 @@ impl Deck {
         let (mut cut, mut dropped) = self.fit_each();
         loop {
             let near = |a: &[f64; 4], b: &[f64; 4]| {
-                a[0] < b[2] + DECK_EDGE && b[0] < a[2] + DECK_EDGE && a[1] < b[3] + DECK_EDGE && b[1] < a[3] + DECK_EDGE
+                a[0] < b[2] + DECK_EDGE
+                    && b[0] < a[2] + DECK_EDGE
+                    && a[1] < b[3] + DECK_EDGE
+                    && b[1] < a[3] + DECK_EDGE
             };
             let n = self.holes.len();
-            let Some((i, j)) = (0..n).flat_map(|i| (i + 1..n).map(move |j| (i, j))).find(|&(i, j)| near(&self.holes[i], &self.holes[j])) else {
+            let Some((i, j)) = (0..n)
+                .flat_map(|i| (i + 1..n).map(move |j| (i, j)))
+                .find(|&(i, j)| near(&self.holes[i], &self.holes[j]))
+            else {
                 break;
             };
             let (a, b) = (self.holes[i], self.holes.remove(j));
-            self.holes[i] = [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])];
+            self.holes[i] = [
+                a[0].min(b[0]),
+                a[1].min(b[1]),
+                a[2].max(b[2]),
+                a[3].max(b[3]),
+            ];
             cut += 1;
             let (c, k) = self.fit_each();
             cut += c;
@@ -190,7 +204,11 @@ impl Deck {
     fn fit_each(&mut self) -> (usize, usize) {
         let (mut cut, mut dropped) = (0, 0);
         let lim = self.half - DECK_EDGE;
-        let o = if self.open > 0.0 { self.open + DECK_EDGE } else { 0.0 };
+        let o = if self.open > 0.0 {
+            self.open + DECK_EDGE
+        } else {
+            0.0
+        };
         let ok = |r: &[f64; 4]| r[2] - r[0] >= DECK_MIN_OPENING && r[3] - r[1] >= DECK_MIN_OPENING;
         let area = |r: &[f64; 4]| (r[2] - r[0]).max(0.0) * (r[3] - r[1]).max(0.0);
         let mut out = vec![];
@@ -208,7 +226,9 @@ impl Deck {
                     [r[0].max(-o), r[1].max(o), r[2].min(o), r[3]],
                     [r[0].max(-o), r[1], r[2].min(o), r[3].min(-o)],
                 ];
-                r = strips.into_iter().fold([0.0; 4], |m, s| if area(&s) > area(&m) { s } else { m });
+                r = strips
+                    .into_iter()
+                    .fold([0.0; 4], |m, s| if area(&s) > area(&m) { s } else { m });
             }
             if !ok(&r) {
                 dropped += 1;
@@ -261,12 +281,26 @@ impl Flight {
         let risers = ((z1 - z0) / riser).ceil();
         let run = (risers / 2.0).ceil() * tread + width;
         let side = 2.0 * width + gap;
-        Flight { z0, z1, plan: [c.0 - run / 2.0, c.1 - side / 2.0, c.0 + run / 2.0, c.1 + side / 2.0], up_x: dir.signum() }
+        Flight {
+            z0,
+            z1,
+            plan: [
+                c.0 - run / 2.0,
+                c.1 - side / 2.0,
+                c.0 + run / 2.0,
+                c.1 + side / 2.0,
+            ],
+            up_x: dir.signum(),
+        }
     }
 }
 
 fn key(p: V3) -> (i64, i64, i64) {
-    ((p.x * 1e3).round() as i64, (p.y * 1e3).round() as i64, (p.z * 1e3).round() as i64)
+    (
+        (p.x * 1e3).round() as i64,
+        (p.y * 1e3).round() as i64,
+        (p.z * 1e3).round() as i64,
+    )
 }
 
 fn qn(n: V3) -> [i8; 3] {
@@ -332,7 +366,14 @@ impl Frame {
         }
         let s = self.sec(sec);
         let m = self.members.len() as u32;
-        self.members.push(Mem { a: ia, b: ib, sec: s, role, n: qn(normal), _pad: 0 });
+        self.members.push(Mem {
+            a: ia,
+            b: ib,
+            sec: s,
+            role,
+            n: qn(normal),
+            _pad: 0,
+        });
         self.pairs.insert(pk, m);
         Some(m)
     }
@@ -345,7 +386,17 @@ impl Frame {
 
     /// Bracing of one quadrilateral panel: chord A from a0 to a1, chord B from b0 to b1
     /// (chords themselves are added by the caller). `odd` flips the Warren direction.
-    pub fn panel(&mut self, a0: V3, a1: V3, b0: V3, b1: V3, pat: Pattern, odd: bool, s: Secs, strut_end: bool) {
+    pub fn panel(
+        &mut self,
+        a0: V3,
+        a1: V3,
+        b0: V3,
+        b1: V3,
+        pat: Pattern,
+        odd: bool,
+        s: Secs,
+        strut_end: bool,
+    ) {
         let n = (a1 - a0).cross(b0 - a0);
         let d = s.diag;
         match pat {
@@ -386,8 +437,16 @@ impl Frame {
 
     /// Planar truss between two chord polylines of equal point count (curved chords allowed).
     pub fn truss(&mut self, ca: &[V3], cb: &[V3], pat: Pattern, s: Secs, chord_role: MemRole) {
-        assert_eq!(ca.len(), cb.len(), "truss chords need the same panel points");
-        let n = if ca.len() > 1 { (ca[1] - ca[0]).cross(cb[0] - ca[0]) } else { v3(0.0, 0.0, 1.0) };
+        assert_eq!(
+            ca.len(),
+            cb.len(),
+            "truss chords need the same panel points"
+        );
+        let n = if ca.len() > 1 {
+            (ca[1] - ca[0]).cross(cb[0] - ca[0])
+        } else {
+            v3(0.0, 0.0, 1.0)
+        };
         if pat == Pattern::K {
             // K chords run through the mid nodes.
             let mut a2 = vec![ca[0]];
@@ -415,7 +474,14 @@ impl Frame {
 
     /// Four-chord box lattice from levels of four corners (counter-clockwise): chords, one
     /// lattice per face, and a plan diagonal every `plan_every` levels.
-    pub fn box_lattice(&mut self, levels: &[[V3; 4]], pat: Pattern, s: Secs, plan_every: usize, plan_sec: &str) {
+    pub fn box_lattice(
+        &mut self,
+        levels: &[[V3; 4]],
+        pat: Pattern,
+        s: Secs,
+        plan_every: usize,
+        plan_sec: &str,
+    ) {
         for c in 0..4 {
             let line: Vec<V3> = levels.iter().map(|l| l[c]).collect();
             let out = line[0] - (levels[0][0] + levels[0][2]) * 0.5;
@@ -424,7 +490,16 @@ impl Frame {
         for (k, w) in levels.windows(2).enumerate() {
             for f in 0..4 {
                 let g = (f + 1) % 4;
-                self.panel(w[0][f], w[1][f], w[0][g], w[1][g], pat, (k + f) % 2 == 1, s, true);
+                self.panel(
+                    w[0][f],
+                    w[1][f],
+                    w[0][g],
+                    w[1][g],
+                    pat,
+                    (k + f) % 2 == 1,
+                    s,
+                    true,
+                );
             }
             if plan_every > 0 && k % plan_every == 0 {
                 let l = &w[1];
@@ -433,7 +508,13 @@ impl Frame {
         }
         for f in 0..4 {
             let l = &levels[0];
-            self.add(l[f], l[(f + 1) % 4], s.strut, MemRole::Strut, v3(0.0, 0.0, 1.0));
+            self.add(
+                l[f],
+                l[(f + 1) % 4],
+                s.strut,
+                MemRole::Strut,
+                v3(0.0, 0.0, 1.0),
+            );
         }
     }
 
@@ -473,7 +554,18 @@ impl Frame {
 
     /// Where a part lies and what it is made of, for a refusal that names the loose part.
     fn part_text(&self, ms: &[usize]) -> String {
-        let (mut lo, mut hi) = (V3 { x: f64::MAX, y: f64::MAX, z: f64::MAX }, V3 { x: f64::MIN, y: f64::MIN, z: f64::MIN });
+        let (mut lo, mut hi) = (
+            V3 {
+                x: f64::MAX,
+                y: f64::MAX,
+                z: f64::MAX,
+            },
+            V3 {
+                x: f64::MIN,
+                y: f64::MIN,
+                z: f64::MIN,
+            },
+        );
         let mut roles: Vec<&str> = vec![];
         for &i in ms {
             let m = &self.members[i];
@@ -514,20 +606,37 @@ impl Frame {
         }
         let parts = self.parts();
         if parts.len() > 1 {
-            let loose: Vec<String> = parts[1..].iter().take(3).map(|ms| self.part_text(ms)).collect();
-            out.push(format!("{} disconnected parts; apart from the main one: {}", parts.len(), loose.join("; ")));
+            let loose: Vec<String> = parts[1..]
+                .iter()
+                .take(3)
+                .map(|ms| self.part_text(ms))
+                .collect();
+            out.push(format!(
+                "{} disconnected parts; apart from the main one: {}",
+                parts.len(),
+                loose.join("; ")
+            ));
         }
         out
     }
 
     pub fn bytes(&self) -> usize {
-        self.nodes.capacity() * std::mem::size_of::<V3>() + self.members.capacity() * std::mem::size_of::<Mem>()
+        self.nodes.capacity() * std::mem::size_of::<V3>()
+            + self.members.capacity() * std::mem::size_of::<Mem>()
     }
 
     /// Steel mass, kg (7850 kg/m3; wrought iron is within 2 %).
     pub fn mass(&self) -> f64 {
-        let areas: Vec<f64> = self.sections.iter().map(|s| sections::find(s).map(|x| sections::area(&x)).unwrap_or(0.0)).collect();
-        self.members.iter().map(|m| areas[m.sec as usize] * self.length(m)).sum::<f64>() * 7850.0
+        let areas: Vec<f64> = self
+            .sections
+            .iter()
+            .map(|s| sections::find(s).map(|x| sections::area(&x)).unwrap_or(0.0))
+            .collect();
+        self.members
+            .iter()
+            .map(|m| areas[m.sec as usize] * self.length(m))
+            .sum::<f64>()
+            * 7850.0
     }
 }
 
@@ -572,8 +681,12 @@ pub(crate) fn rivets_for(area: f64, d: f64) -> usize {
 
 pub(crate) fn thick(s: &str) -> f64 {
     match sections::find(s) {
-        Some(crate::member::Shape::Angle { t, .. }) | Some(crate::member::Shape::Pipe { t, .. }) | Some(crate::member::Shape::Tube { t, .. }) => t,
-        Some(crate::member::Shape::I { tf, .. }) | Some(crate::member::Shape::Channel { tf, .. }) | Some(crate::member::Shape::Tee { tf, .. }) => tf,
+        Some(crate::member::Shape::Angle { t, .. })
+        | Some(crate::member::Shape::Pipe { t, .. })
+        | Some(crate::member::Shape::Tube { t, .. }) => t,
+        Some(crate::member::Shape::I { tf, .. })
+        | Some(crate::member::Shape::Channel { tf, .. })
+        | Some(crate::member::Shape::Tee { tf, .. }) => tf,
         Some(crate::member::Shape::Rect { b, h }) => b.min(h),
         _ => 0.010,
     }
@@ -587,7 +700,15 @@ pub fn joints(f: &Frame, ground: f64) -> (Vec<Joint>, JointReport) {
         inc[m.a as usize].push(i as u32);
         inc[m.b as usize].push(i as u32);
     }
-    let area: Vec<f64> = f.sections.iter().map(|s| sections::find(s).map(|x| sections::area(&x)).unwrap_or(1e-3)).collect();
+    let area: Vec<f64> = f
+        .sections
+        .iter()
+        .map(|s| {
+            sections::find(s)
+                .map(|x| sections::area(&x))
+                .unwrap_or(1e-3)
+        })
+        .collect();
     let tk: Vec<f64> = f.sections.iter().map(|s| thick(s)).collect();
     let mut out = vec![];
     let mut rep = JointReport::default();
@@ -604,18 +725,28 @@ pub fn joints(f: &Frame, ground: f64) -> (Vec<Joint>, JointReport) {
         let dir = |m: u32| {
             let mm = &f.members[m as usize];
             let (a, b) = (f.nodes[mm.a as usize], f.nodes[mm.b as usize]);
-            if mm.a as usize == n { (b - a).normalized() } else { (a - b).normalized() }
+            if mm.a as usize == n {
+                (b - a).normalized()
+            } else {
+                (a - b).normalized()
+            }
         };
         let kind = if f.nodes[n].z <= ground + 1e-6 {
             JointKind::Base
         } else if ms.len() == 4 && roles.iter().all(|r| *r == MemRole::Diagonal) {
             JointKind::Crossing
-        } else if ms.len() == 2 && roles.iter().all(|r| *r == MemRole::Chord) && dir(ms[0]).dot(dir(ms[1])) < -0.995 {
+        } else if ms.len() == 2
+            && roles.iter().all(|r| *r == MemRole::Chord)
+            && dir(ms[0]).dot(dir(ms[1])) < -0.995
+        {
             JointKind::Splice
         } else {
             JointKind::Gusset
         };
-        let tmax = ms.iter().map(|&m| tk[f.members[m as usize].sec as usize]).fold(0.0, f64::max);
+        let tmax = ms
+            .iter()
+            .map(|&m| tk[f.members[m as usize].sec as usize])
+            .fold(0.0, f64::max);
         let tp = (tmax.max(0.008) * 1000.0 / 2.0).ceil() * 2.0 / 1000.0; // gusset at least as thick as the thickest leg, even mm
         let mut groups = vec![];
         let (mut along, mut across) = (0.0f64, 0.0f64);
@@ -643,10 +774,19 @@ pub fn joints(f: &Frame, ground: f64) -> (Vec<Joint>, JointReport) {
             _ => (2.0 * along, (2.0 * across).max(along), tp),
         };
         if plate.0 > 0.0 {
-            protos.insert(((plate.0 * 100.0).round() as i64, (plate.1 * 100.0).round() as i64, (plate.2 * 1e3).round() as i64));
+            protos.insert((
+                (plate.0 * 100.0).round() as i64,
+                (plate.1 * 100.0).round() as i64,
+                (plate.2 * 1e3).round() as i64,
+            ));
         }
         *kinds.entry(kind).or_default() += 1;
-        out.push(Joint { kind, node: n as u32, plate, groups });
+        out.push(Joint {
+            kind,
+            node: n as u32,
+            plate,
+            groups,
+        });
     }
     rep.joints = out.len();
     let mut bk: Vec<(JointKind, usize)> = kinds.into_iter().collect();
@@ -662,11 +802,24 @@ pub const STITCH_LINES: usize = 2;
 /// Expands joints and member stitching into instanced fastener sets, one per rivet size.
 pub fn fasteners(f: &Frame, joints: &[Joint], stitch: bool) -> Vec<FastenerSet> {
     let cat = rivet::catalog();
-    let mut sets: Vec<FastenerSet> = cat.sizes.iter().enumerate().map(|(i, _)| FastenerSet { size: i, origin: V3::default(), items: vec![] }).collect();
+    let mut sets: Vec<FastenerSet> = cat
+        .sizes
+        .iter()
+        .enumerate()
+        .map(|(i, _)| FastenerSet {
+            size: i,
+            origin: V3::default(),
+            items: vec![],
+        })
+        .collect();
     let normal = |m: &Mem, u: V3| {
         let n = v3(m.n[0] as f64, m.n[1] as f64, m.n[2] as f64);
         let n = if n.len() < 1e-9 || n.normalized().cross(u).len() < 0.1 {
-            let t = if u.z.abs() < 0.9 { v3(0.0, 0.0, 1.0) } else { v3(1.0, 0.0, 0.0) };
+            let t = if u.z.abs() < 0.9 {
+                v3(0.0, 0.0, 1.0)
+            } else {
+                v3(1.0, 0.0, 0.0)
+            };
             u.cross(t)
         } else {
             n
@@ -675,7 +828,9 @@ pub fn fasteners(f: &Frame, joints: &[Joint], stitch: bool) -> Vec<FastenerSet> 
     };
     let mut put = |d: f64, p: V3, ax: V3, grip: f64| {
         if let Some((i, _)) = cat.size(d) {
-            sets[i].items.push(FastInst::new(p, V3::default(), ax, grip));
+            sets[i]
+                .items
+                .push(FastInst::new(p, V3::default(), ax, grip));
         }
     };
     for j in joints {
@@ -687,9 +842,20 @@ pub fn fasteners(f: &Frame, joints: &[Joint], stitch: bool) -> Vec<FastenerSet> 
             let n = normal(mm, u);
             let v = n.cross(u).normalized();
             let (_, across) = g.footprint();
-            let start = if j.kind == JointKind::Crossing { 0.0 } else { 0.08 };
+            let start = if j.kind == JointKind::Crossing {
+                0.0
+            } else {
+                0.08
+            };
             for (a, c) in g.local_points() {
-                let p = o + u * (start + a - if j.kind == JointKind::Crossing { g.end } else { 0.0 }) + v * (c - across / 2.0);
+                let p = o
+                    + u * (start + a
+                        - if j.kind == JointKind::Crossing {
+                            g.end
+                        } else {
+                            0.0
+                        })
+                    + v * (c - across / 2.0);
                 put(g.d, p, n, g.grip);
             }
         }
@@ -703,7 +869,9 @@ pub fn fasteners(f: &Frame, joints: &[Joint], stitch: bool) -> Vec<FastenerSet> 
             let len = (b - a).len();
             let t = thick(&f.sections[mm.sec as usize]);
             let s = cat.for_ply(t);
-            let pitch = (cat.rules.stitch_t * t).min(cat.rules.p_max_abs).max(cat.rules.p_min * s.d0);
+            let pitch = (cat.rules.stitch_t * t)
+                .min(cat.rules.p_max_abs)
+                .max(cat.rules.p_min * s.d0);
             let u = (b - a) * (1.0 / len);
             let n = normal(mm, u);
             let v = n.cross(u).normalized();
@@ -715,7 +883,12 @@ pub fn fasteners(f: &Frame, joints: &[Joint], stitch: bool) -> Vec<FastenerSet> 
             for line in 0..STITCH_LINES {
                 let off = (line as f64 - 0.5) * 2.5 * s.d0;
                 for i in 0..=k as usize {
-                    put(s.d, a + u * (clear + i as f64 * pitch) + v * off, n, 2.0 * t);
+                    put(
+                        s.d,
+                        a + u * (clear + i as f64 * pitch) + v * off,
+                        n,
+                        2.0 * t,
+                    );
                 }
             }
         }

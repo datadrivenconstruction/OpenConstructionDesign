@@ -66,10 +66,16 @@ fn fit(pts: &[P]) -> Option<(P, f64)> {
     if m < 3 {
         return None;
     }
-    let (i1, i2) = if dist(pts[0], pts[m - 1]) < 1e-6 { (m / 3, 2 * m / 3) } else { (m / 2, m - 1) };
+    let (i1, i2) = if dist(pts[0], pts[m - 1]) < 1e-6 {
+        (m / 3, 2 * m / 3)
+    } else {
+        (m / 2, m - 1)
+    };
     let (c, r) = circle3(pts[0], pts[i1], pts[i2])?;
     let tol = 2.0 * rule("massing.arc_tolerance") + 1e-3;
-    pts.iter().all(|p| (dist(*p, c) - r).abs() <= tol).then_some((c, r))
+    pts.iter()
+        .all(|p| (dist(*p, c) - r).abs() <= tol)
+        .then_some((c, r))
 }
 
 /// Edge ranges `[e0, e1)` of the smooth runs of a polyline; edge `e` joins point `e` to the
@@ -86,7 +92,11 @@ fn edge_runs(pts: &[P], closed: bool) -> Vec<(usize, usize)> {
     let mut out = vec![];
     if closed {
         let Some(s) = (0..n).find(|&i| !smooth(i)) else {
-            return if (0..n).filter(|&i| tn(i).abs() > STRAIGHT_DEG).count() >= MIN_BENDS { vec![(0, n)] } else { vec![] };
+            return if (0..n).filter(|&i| tn(i).abs() > STRAIGHT_DEG).count() >= MIN_BENDS {
+                vec![(0, n)]
+            } else {
+                vec![]
+            };
         };
         let mut e0 = s;
         for k in 1..=n {
@@ -105,7 +115,9 @@ fn edge_runs(pts: &[P], closed: bool) -> Vec<(usize, usize)> {
             }
         }
     }
-    out.retain(|&(e0, e1)| (e0 + 1..e1).filter(|&v| tn(v).abs() > STRAIGHT_DEG).count() >= MIN_BENDS);
+    out.retain(|&(e0, e1)| {
+        (e0 + 1..e1).filter(|&v| tn(v).abs() > STRAIGHT_DEG).count() >= MIN_BENDS
+    });
     out
 }
 
@@ -117,7 +129,12 @@ pub(crate) fn smooth_runs(ring: &[P], closed: bool) -> Vec<Run> {
         .map(|(e0, e1)| {
             let pts: Vec<P> = (e0..=e1).map(|v| ring[v % n]).collect();
             let len = pts.windows(2).map(|w| dist(w[0], w[1])).sum();
-            Run { arc: fit(&pts), closed: closed && e1 - e0 == n, pts, len }
+            Run {
+                arc: fit(&pts),
+                closed: closed && e1 - e0 == n,
+                pts,
+                len,
+            }
         })
         .collect()
 }
@@ -129,8 +146,9 @@ fn key(p: P) -> (i64, i64) {
 /// The exterior walls joined end to end: each chain as (wall, start, end) in order, and
 /// whether it closes. A wall the generator already made an arc is no chord and ends a chain.
 fn chains(l: &GLayout) -> Vec<(Vec<(usize, P, P)>, bool)> {
-    let ext: Vec<usize> =
-        (0..l.walls.len()).filter(|&i| l.walls[i].role == WallRole::Exterior && l.walls[i].bulge == 0.0).collect();
+    let ext: Vec<usize> = (0..l.walls.len())
+        .filter(|&i| l.walls[i].role == WallRole::Exterior && l.walls[i].bulge == 0.0)
+        .collect();
     let mut at: BTreeMap<(i64, i64), Vec<usize>> = BTreeMap::new();
     for &i in &ext {
         at.entry(key(l.walls[i].a)).or_default().push(i);
@@ -138,7 +156,13 @@ fn chains(l: &GLayout) -> Vec<(Vec<(usize, P, P)>, bool)> {
     }
     let mut used = vec![false; l.walls.len()];
     let mut out = vec![];
-    let other = |i: usize, p: P| if key(l.walls[i].a) == key(p) { l.walls[i].b } else { l.walls[i].a };
+    let other = |i: usize, p: P| {
+        if key(l.walls[i].a) == key(p) {
+            l.walls[i].b
+        } else {
+            l.walls[i].a
+        }
+    };
     for &w0 in &ext {
         if used[w0] {
             continue;
@@ -147,7 +171,10 @@ fn chains(l: &GLayout) -> Vec<(Vec<(usize, P, P)>, bool)> {
         let mut chain = vec![(w0, l.walls[w0].a, l.walls[w0].b)];
         // forward from the end, then backward from the start
         let mut cur = l.walls[w0].b;
-        while let Some(&w) = at.get(&key(cur)).and_then(|v| v.iter().find(|&&w| !used[w])) {
+        while let Some(&w) = at
+            .get(&key(cur))
+            .and_then(|v| v.iter().find(|&&w| !used[w]))
+        {
             used[w] = true;
             let next = other(w, cur);
             chain.push((w, cur, next));
@@ -156,7 +183,10 @@ fn chains(l: &GLayout) -> Vec<(Vec<(usize, P, P)>, bool)> {
         let closed = key(cur) == key(l.walls[w0].a);
         if !closed {
             let mut cur = l.walls[w0].a;
-            while let Some(&w) = at.get(&key(cur)).and_then(|v| v.iter().find(|&&w| !used[w])) {
+            while let Some(&w) = at
+                .get(&key(cur))
+                .and_then(|v| v.iter().find(|&&w| !used[w]))
+            {
                 used[w] = true;
                 let prev = other(w, cur);
                 chain.insert(0, (w, prev, cur));
@@ -178,10 +208,16 @@ fn curve(chain: &[(usize, P, P)], e0: usize, e1: usize) -> Option<GCurve> {
     }
     let m = pts.len();
     let through: Vec<P> = (0..m)
-        .filter(|&i| i == 0 || i == m - 1 || turn(pts[i - 1], pts[i], pts[i + 1]).abs() > STRAIGHT_DEG)
+        .filter(|&i| {
+            i == 0 || i == m - 1 || turn(pts[i - 1], pts[i], pts[i + 1]).abs() > STRAIGHT_DEG
+        })
         .map(|i| pts[i])
         .collect();
-    (through.len() >= 3).then(|| GCurve { walls, arc: fit(&through), through })
+    (through.len() >= 3).then(|| GCurve {
+        walls,
+        arc: fit(&through),
+        through,
+    })
 }
 
 /// The curved walls of a storey: every smooth run of its exterior walls. Pure; the walls
@@ -189,7 +225,11 @@ fn curve(chain: &[(usize, P, P)], e0: usize, e1: usize) -> Option<GCurve> {
 pub fn curve_walls(l: &GLayout) -> Vec<GCurve> {
     let mut out = vec![];
     for (chain, closed) in chains(l) {
-        let pts: Vec<P> = chain.iter().map(|c| c.1).chain((!closed).then(|| chain[chain.len() - 1].2)).collect();
+        let pts: Vec<P> = chain
+            .iter()
+            .map(|c| c.1)
+            .chain((!closed).then(|| chain[chain.len() - 1].2))
+            .collect();
         let n = chain.len();
         for (e0, e1) in edge_runs(&pts, closed) {
             if closed && e1 - e0 == n {

@@ -91,7 +91,11 @@ pub(crate) fn record(sheet: &str, cols: &[Col], rows: &[Vec<V>], extra: &[XCol])
             Some(V::N(x)) => {
                 let mut vals: Vec<V> = r.iter().take(cols.len()).cloned().collect();
                 vals.resize(cols.len(), V::Blank);
-                vals.extend(extra.iter().map(|x| x.cells.get(i).cloned().unwrap_or(V::Blank)));
+                vals.extend(
+                    extra
+                        .iter()
+                        .map(|x| x.cells.get(i).cloned().unwrap_or(V::Blank)),
+                );
                 Some((*x as i64, vals))
             }
             _ => None,
@@ -155,7 +159,12 @@ pub struct AppliedCell {
 
 impl AppliedCell {
     pub(crate) fn new(sheet: &str, id: Option<i64>, key: &str, val: BVal) -> Option<AppliedCell> {
-        Some(AppliedCell { sheet: sheet.into(), id: id?, key: key.into(), val })
+        Some(AppliedCell {
+            sheet: sheet.into(),
+            id: id?,
+            key: key.into(),
+            val,
+        })
     }
 
     /// A cell of element `id` on `sheet`.
@@ -177,7 +186,10 @@ const APPLIED_DEPTH: usize = 16;
 impl Applied {
     pub fn record(&mut self, cells: &[AppliedCell]) {
         for c in cells {
-            let h = self.0.entry((c.sheet.clone(), c.id, c.key.clone())).or_default();
+            let h = self
+                .0
+                .entry((c.sheet.clone(), c.id, c.key.clone()))
+                .or_default();
             h.retain(|v| !v.same(&c.val));
             h.push(c.val.clone());
             if h.len() > APPLIED_DEPTH {
@@ -282,7 +294,13 @@ pub struct KeptCell {
 }
 
 impl KeptCell {
-    pub(crate) fn new(sheet: &str, id: Option<i64>, key: &str, book: BVal, base: BVal) -> Option<KeptCell> {
+    pub(crate) fn new(
+        sheet: &str,
+        id: Option<i64>,
+        key: &str,
+        book: BVal,
+        base: BVal,
+    ) -> Option<KeptCell> {
         Some(KeptCell {
             sheet: sheet.into(),
             id: id?,
@@ -303,7 +321,12 @@ thread_local! {
 pub fn with_kept<T>(cells: &[KeptCell], f: impl FnOnce() -> T) -> T {
     let map: KeepMap = cells
         .iter()
-        .map(|c| ((c.sheet.clone(), c.id, c.key.clone()), (c.book.clone(), c.base.clone())))
+        .map(|c| {
+            (
+                (c.sheet.clone(), c.id, c.key.clone()),
+                (c.book.clone(), c.base.clone()),
+            )
+        })
         .collect();
     struct Restore(Option<KeepMap>);
     impl Drop for Restore {
@@ -313,7 +336,9 @@ pub fn with_kept<T>(cells: &[KeptCell], f: impl FnOnce() -> T) -> T {
             }
         }
     }
-    let _guard = Restore(Some(KEEP.with(|k| std::mem::replace(&mut *k.borrow_mut(), map))));
+    let _guard = Restore(Some(
+        KEEP.with(|k| std::mem::replace(&mut *k.borrow_mut(), map)),
+    ));
     f()
 }
 
@@ -323,7 +348,11 @@ pub(crate) fn kept_on(sheet: &str) -> bool {
 
 /// (book value, baseline value) of a kept cell.
 pub(crate) fn kept_cell(sheet: &str, id: i64, key: &str) -> Option<(BVal, BVal)> {
-    KEEP.with(|k| k.borrow().get(&(sheet.to_string(), id, key.to_string())).cloned())
+    KEEP.with(|k| {
+        k.borrow()
+            .get(&(sheet.to_string(), id, key.to_string()))
+            .cloned()
+    })
 }
 
 pub(crate) fn bval_v(b: &BVal) -> V {
@@ -350,10 +379,18 @@ pub(crate) fn v_bval(v: &V) -> BVal {
 }
 
 /// Puts the kept cells' book values (`book`) or baseline values into the rows of a sheet.
-pub(crate) fn overlay(sheet: &str, cols: &[Col], rows: &mut [Vec<V>], extra: &mut [XCol], book: bool) {
+pub(crate) fn overlay(
+    sheet: &str,
+    cols: &[Col],
+    rows: &mut [Vec<V>],
+    extra: &mut [XCol],
+    book: bool,
+) {
     let pick = |c: (BVal, BVal)| bval_v(if book { &c.0 } else { &c.1 });
     for row in rows.iter_mut() {
-        let Some(V::N(id)) = row.first() else { continue };
+        let Some(V::N(id)) = row.first() else {
+            continue;
+        };
         let id = *id as i64;
         for (j, c) in cols.iter().enumerate() {
             if let (Some(k), true) = (kept_cell(sheet, id, c.key), j < row.len()) {
@@ -364,7 +401,9 @@ pub(crate) fn overlay(sheet: &str, cols: &[Col], rows: &mut [Vec<V>], extra: &mu
     for x in extra.iter_mut() {
         let key = extra_key(&x.header);
         for (i, cell) in x.cells.iter_mut().enumerate() {
-            let Some(V::N(id)) = rows.get(i).and_then(|r| r.first()) else { continue };
+            let Some(V::N(id)) = rows.get(i).and_then(|r| r.first()) else {
+                continue;
+            };
             if let Some(k) = kept_cell(sheet, *id as i64, &key) {
                 *cell = pick(k);
             }
@@ -403,19 +442,32 @@ pub(crate) fn is_made(sheet: &str, row: u32, fp: &str, legacy: &str) -> bool {
     TAKE.with(|t| made_lookup(&t.borrow(), sheet, row, fp, legacy).is_some())
 }
 
-fn made_lookup(t: &Take, sheet: &str, row: u32, fp: &str, legacy: &str) -> Option<(String, (u32, i64))> {
-    let free = |t: &Take, f: &str, h: u32| !t.claimed.contains(&(sheet.to_string(), f.to_string(), h));
+fn made_lookup(
+    t: &Take,
+    sheet: &str,
+    row: u32,
+    fp: &str,
+    legacy: &str,
+) -> Option<(String, (u32, i64))> {
+    let free =
+        |t: &Take, f: &str, h: u32| !t.claimed.contains(&(sheet.to_string(), f.to_string(), h));
     let mut found = None;
     for (i, f) in [fp, legacy, ""].into_iter().enumerate() {
         if i == 1 && (f == fp || f.is_empty()) {
             continue;
         }
-        let list = t.made.get(&(sheet.to_string(), f.to_string())).cloned().unwrap_or_default();
+        let list = t
+            .made
+            .get(&(sheet.to_string(), f.to_string()))
+            .cloned()
+            .unwrap_or_default();
         let hit = if f.is_empty() {
             // before fingerprints only the row number identified a record
             list.iter().find(|h| h.0 == row && free(t, f, h.0))
         } else {
-            list.iter().find(|h| h.0 == row && free(t, f, h.0)).or_else(|| list.iter().find(|h| free(t, f, h.0)))
+            list.iter()
+                .find(|h| h.0 == row && free(t, f, h.0))
+                .or_else(|| list.iter().find(|h| free(t, f, h.0)))
         };
         if let Some(h) = hit {
             found = Some((f.to_string(), *h));
@@ -507,7 +559,9 @@ impl Base {
 
     /// The element was in the export.
     pub(crate) fn has_id(&self, sheet: &str, id: i64) -> bool {
-        self.sheets.get(sheet).is_some_and(|s| s.rows.contains_key(&id))
+        self.sheets
+            .get(sheet)
+            .is_some_and(|s| s.rows.contains_key(&id))
     }
 
     pub(crate) fn get(&self, sheet: &str, id: i64, key: &str) -> Option<&BVal> {
@@ -576,7 +630,10 @@ pub(crate) fn read<RS: Read + Seek>(wb: &mut Xlsx<RS>) -> Option<Base> {
                     (0..sb.keys.len()).map(&val).collect()
                 } else {
                     // not compared: the book value counts, as for a row without a baseline
-                    sb.keys.iter().map(|k| keys.iter().position(|x| x == k).map_or(BVal::Any, &val)).collect()
+                    sb.keys
+                        .iter()
+                        .map(|k| keys.iter().position(|x| x == k).map_or(BVal::Any, &val))
+                        .collect()
                 };
                 sb.rows.insert(id, vals);
             }
@@ -608,7 +665,11 @@ mod applied_tests {
         t.applied.record(&[cell(4.0)]);
         assert_eq!(t.applied.len(), 1);
         assert_eq!(base(&t, 4.0), Some(BVal::N(4.0)));
-        assert_eq!(base(&t, 5.0), Some(BVal::N(5.0)), "an undo back to an older Apply");
+        assert_eq!(
+            base(&t, 5.0),
+            Some(BVal::N(5.0)),
+            "an undo back to an older Apply"
+        );
         // undone past every Apply, or edited in the model: the export's value
         assert_eq!(base(&t, 3.5), Some(BVal::N(3.0)));
         assert_eq!(base(&Take::default(), 4.0), Some(BVal::N(3.0)));

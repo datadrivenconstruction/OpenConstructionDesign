@@ -144,7 +144,9 @@ fn alone(side: &[One]) -> HashMap<u64, Option<usize>> {
 fn stays(a: &[P3], b: &[P3]) -> bool {
     let ends = |p: &[P3]| -> Vec<P3> { p.first().into_iter().chain(p.last()).copied().collect() };
     let b = ends(b);
-    ends(a).into_iter().any(|x| b.iter().any(|y| len(sub(x, *y)) <= STAYS))
+    ends(a)
+        .into_iter()
+        .any(|x| b.iter().any(|y| len(sub(x, *y)) <= STAYS))
 }
 
 /// The stored run of every planned one. `busy`: keys of runs that stay as they are.
@@ -161,13 +163,20 @@ pub(super) fn pair(old: &[One], new: &[One], busy: &HashSet<u64>) -> Vec<Option<
                 of[j] = Some(i);
             }
         }
-        let key = n.key.filter(|k| !busy.contains(k) && now.get(k) == Some(&Some(j)));
-        let Some(i) = key.and_then(|k| was.get(&k).copied().flatten()) else { continue };
-        let agree = (of_new[j].is_empty() || of_new[j].contains(&i)) && (of_old[i].is_empty() || of_old[i].contains(&j));
+        let key = n
+            .key
+            .filter(|k| !busy.contains(k) && now.get(k) == Some(&Some(j)));
+        let Some(i) = key.and_then(|k| was.get(&k).copied().flatten()) else {
+            continue;
+        };
+        let agree = (of_new[j].is_empty() || of_new[j].contains(&i))
+            && (of_old[i].is_empty() || of_old[i].contains(&j));
         if !agree {
             doubt.insert(i);
             of[j] = None;
-        } else if old[i].class == n.class && (of_new[j].contains(&i) || stays(&old[i].points, &n.points)) {
+        } else if old[i].class == n.class
+            && (of_new[j].contains(&i) || stays(&old[i].points, &n.points))
+        {
             of[j] = Some(i);
         }
     }
@@ -175,7 +184,9 @@ pub(super) fn pair(old: &[One], new: &[One], busy: &HashSet<u64>) -> Vec<Option<
     for i in of.iter().flatten() {
         *times.entry(*i).or_default() += 1;
     }
-    of.into_iter().map(|i| i.filter(|i| times.get(i) == Some(&1) && !doubt.contains(i))).collect()
+    of.into_iter()
+        .map(|i| i.filter(|i| times.get(i) == Some(&1) && !doubt.contains(i)))
+        .collect()
 }
 
 #[cfg(test)]
@@ -183,7 +194,11 @@ mod tests {
     use super::*;
 
     fn run(key: Option<u64>, points: &[P3]) -> One {
-        One { class: 1, key, points: points.to_vec() }
+        One {
+            class: 1,
+            key,
+            points: points.to_vec(),
+        }
     }
 
     fn of(old: &[One], new: &[One]) -> Vec<Option<usize>> {
@@ -211,7 +226,10 @@ mod tests {
         assert_eq!(of(&[to(5.0)], &[to(11.0)]), [None]);
         assert_eq!(of(&[to(11.0)], &[to(5.0)]), [None]);
         // drawn from the other end, with a point in the middle
-        assert_eq!(of(&[to(5.0)], &[run(None, &[A[1], (2.0, 0.0, 3.0), A[0]])]), [Some(0)]);
+        assert_eq!(
+            of(&[to(5.0)], &[run(None, &[A[1], (2.0, 0.0, 3.0), A[0]])]),
+            [Some(0)]
+        );
     }
 
     #[test]
@@ -222,7 +240,10 @@ mod tests {
 
     #[test]
     fn another_class_never_pairs() {
-        let other = One { class: 2, ..run(Some(10), &A) };
+        let other = One {
+            class: 2,
+            ..run(Some(10), &A)
+        };
         assert_eq!(of(&[run(Some(10), &A)], &[other]), [None]);
     }
 
@@ -232,17 +253,31 @@ mod tests {
         let old = [run(Some(10), &A)];
         assert_eq!(of(&old, std::slice::from_ref(&near)), [Some(0)]);
         assert_eq!(of(&old, &[run(Some(10), &B)]), [None], "another place");
-        assert_eq!(of(&old, &[near.clone(), near.clone()]), [None, None], "twice");
-        assert_eq!(pair(&old, &[near], &HashSet::from([10])), [None], "a standing run has it");
+        assert_eq!(
+            of(&old, &[near.clone(), near.clone()]),
+            [None, None],
+            "twice"
+        );
+        assert_eq!(
+            pair(&old, &[near], &HashSet::from([10])),
+            [None],
+            "a standing run has it"
+        );
     }
 
     #[test]
     fn a_doubt_pairs_nothing() {
         // two stored runs in one place
-        assert_eq!(of(&[run(None, &A), run(None, &A)], &[run(None, &A)]), [None]);
+        assert_eq!(
+            of(&[run(None, &A), run(None, &A)], &[run(None, &A)]),
+            [None]
+        );
         // the key names one run and the place another
         let near = run(Some(10), &[(0.0, 0.5, 3.0), (5.0, 0.5, 3.0)]);
-        assert_eq!(of(&[run(Some(10), &A)], &[run(None, &A), near]), [None, None]);
+        assert_eq!(
+            of(&[run(Some(10), &A)], &[run(None, &A), near]),
+            [None, None]
+        );
     }
 
     /// The runs of a tower, 250 to a storey on 100 storeys, all a little longer.
@@ -252,7 +287,11 @@ mod tests {
             let one = |n: usize| {
                 let (k, i) = (n / 250, n % 250);
                 let (x, y, z) = ((i % 25) as f64 * 3.0, (i / 25) as f64 * 3.0, k as f64 * 3.0);
-                One { class: 7, key: None, points: vec![(x, y, z), (x + l, y, z)] }
+                One {
+                    class: 7,
+                    key: None,
+                    points: vec![(x, y, z), (x + l, y, z)],
+                }
             };
             (0..25_000).map(one).collect()
         };

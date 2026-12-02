@@ -170,10 +170,16 @@ pub struct Len {
 
 impl Len {
     pub fn m(v: f64) -> Len {
-        Len { v, unit: LenUnit::M }
+        Len {
+            v,
+            unit: LenUnit::M,
+        }
     }
     pub fn mm(v: f64) -> Len {
-        Len { v, unit: LenUnit::Mm }
+        Len {
+            v,
+            unit: LenUnit::Mm,
+        }
     }
     pub fn to_m(self) -> f64 {
         Unit::from(self.unit).to_si(self.v)
@@ -192,10 +198,16 @@ pub struct Angle {
 
 impl Angle {
     pub fn deg(v: f64) -> Angle {
-        Angle { v, unit: AngleUnit::Deg }
+        Angle {
+            v,
+            unit: AngleUnit::Deg,
+        }
     }
     pub fn rad(v: f64) -> Angle {
-        Angle { v, unit: AngleUnit::Rad }
+        Angle {
+            v,
+            unit: AngleUnit::Rad,
+        }
     }
     pub fn to_rad(self) -> f64 {
         Unit::from(self.unit).to_si(self.v)
@@ -216,7 +228,11 @@ pub struct P2 {
 
 impl P2 {
     pub fn m(x: f64, y: f64) -> P2 {
-        P2 { x, y, unit: LenUnit::M }
+        P2 {
+            x,
+            y,
+            unit: LenUnit::M,
+        }
     }
     pub fn to_m(self) -> [f64; 2] {
         let k = Unit::from(self.unit).si_factor();
@@ -240,7 +256,12 @@ pub struct P3 {
 
 impl P3 {
     pub fn m(x: f64, y: f64, z: f64) -> P3 {
-        P3 { x, y, z, unit: LenUnit::M }
+        P3 {
+            x,
+            y,
+            z,
+            unit: LenUnit::M,
+        }
     }
     pub fn to_m(self) -> [f64; 3] {
         let k = Unit::from(self.unit).si_factor();
@@ -264,7 +285,12 @@ pub struct V3 {
 
 impl V3 {
     pub fn m(x: f64, y: f64, z: f64) -> V3 {
-        V3 { x, y, z, unit: LenUnit::M }
+        V3 {
+            x,
+            y,
+            z,
+            unit: LenUnit::M,
+        }
     }
     pub fn to_m(self) -> [f64; 3] {
         let k = Unit::from(self.unit).si_factor();
@@ -282,9 +308,21 @@ pub struct Dir3 {
 }
 
 impl Dir3 {
-    pub const X: Dir3 = Dir3 { x: 1.0, y: 0.0, z: 0.0 };
-    pub const Y: Dir3 = Dir3 { x: 0.0, y: 1.0, z: 0.0 };
-    pub const Z: Dir3 = Dir3 { x: 0.0, y: 0.0, z: 1.0 };
+    pub const X: Dir3 = Dir3 {
+        x: 1.0,
+        y: 0.0,
+        z: 0.0,
+    };
+    pub const Y: Dir3 = Dir3 {
+        x: 0.0,
+        y: 1.0,
+        z: 0.0,
+    };
+    pub const Z: Dir3 = Dir3 {
+        x: 0.0,
+        y: 0.0,
+        z: 1.0,
+    };
 }
 
 /// A parameter value. `unit` must be present on the wire; `null` means dimensionless
@@ -302,7 +340,10 @@ pub struct Value {
 
 impl Value {
     pub fn num(v: f64, unit: Unit) -> Value {
-        Value { v: serde_json::json!(v), unit: Some(unit) }
+        Value {
+            v: serde_json::json!(v),
+            unit: Some(unit),
+        }
     }
     pub fn plain(v: serde_json::Value) -> Value {
         Value { v, unit: None }
@@ -330,7 +371,10 @@ pub struct Field {
 
 impl Field {
     pub fn new(name: &str, value: Value) -> Field {
-        Field { name: name.to_owned(), value }
+        Field {
+            name: name.to_owned(),
+            value,
+        }
     }
 }
 

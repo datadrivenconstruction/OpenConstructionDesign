@@ -29,7 +29,10 @@ pub struct Build {
 }
 
 fn call(name: &str, args: J) -> Script {
-    Script::Tool { name: name.into(), args }
+    Script::Tool {
+        name: name.into(),
+        args,
+    }
 }
 
 impl Build {
@@ -39,7 +42,10 @@ impl Build {
 
     /// A level at `z` metres.
     pub fn level(&mut self, name: &str, z: f64) -> &mut Self {
-        self.levels.push(call("create_level", json!({"title": name, "name": name, "elevation": z})));
+        self.levels.push(call(
+            "create_level",
+            json!({"title": name, "name": name, "elevation": z}),
+        ));
         self
     }
 
@@ -56,18 +62,35 @@ impl Build {
     pub fn elements(&mut self, title: &str, cat: &str, mut items: Vec<J>) -> u32 {
         // a floor, roof, column or beam takes a type of the model: make one the first time
         let kind = match cat {
-            "floor" | "roof" | "ceiling" => Some(("slab_type", json!({"name": "Slab 250", "thickness": 0.25, "material": "concrete"}))),
-            "column" | "beam" => Some(("member_type", json!({"name": "Member 400", "shape": "rect 0.4 0.4", "material": "concrete"}))),
+            "floor" | "roof" | "ceiling" => Some((
+                "slab_type",
+                json!({"name": "Slab 250", "thickness": 0.25, "material": "concrete"}),
+            )),
+            "column" | "beam" => Some((
+                "member_type",
+                json!({"name": "Member 400", "shape": "rect 0.4 0.4", "material": "concrete"}),
+            )),
             _ => None,
         };
         if let Some((table, def)) = kind {
-            let have = if table == "slab_type" { &mut self.slab_type } else { &mut self.member_type };
+            let have = if table == "slab_type" {
+                &mut self.slab_type
+            } else {
+                &mut self.member_type
+            };
             if have.is_none() {
                 self.taken += 1;
                 *have = Some(format!("{table}:n{}", self.taken));
-                self.calls.push(call("create_elements", json!({"title": "Default type", "cat": table, "items": [def]})));
+                self.calls.push(call(
+                    "create_elements",
+                    json!({"title": "Default type", "cat": table, "items": [def]}),
+                ));
             }
-            let r = if table == "slab_type" { &self.slab_type } else { &self.member_type };
+            let r = if table == "slab_type" {
+                &self.slab_type
+            } else {
+                &self.member_type
+            };
             for it in &mut items {
                 if it.get("type").is_none() {
                     it["type"] = json!(r);
@@ -77,7 +100,10 @@ impl Build {
         let first = self.taken + 1;
         self.taken += items.len() as u32;
         for chunk in items.chunks(MAX_CREATE_ITEMS) {
-            self.calls.push(call("create_elements", json!({"title": title, "cat": cat, "items": chunk})));
+            self.calls.push(call(
+                "create_elements",
+                json!({"title": title, "cat": cat, "items": chunk}),
+            ));
         }
         first
     }
@@ -93,10 +119,17 @@ impl Build {
 
     /// One geometry call (at most the operations a call takes).
     pub fn geometry_set(&mut self, title: &str, level: &str, ops: Vec<J>) -> &mut Self {
-        assert!(ops.len() <= MAX_GEO_OPS, "{title}: {} operations", ops.len());
+        assert!(
+            ops.len() <= MAX_GEO_OPS,
+            "{title}: {} operations",
+            ops.len()
+        );
         self.taken += ops.len() as u32;
         let lv = json!({"by": "name", "cat": "level", "name": level});
-        self.calls.push(call("create_geometry", json!({"title": title, "level": lv, "ops": ops})));
+        self.calls.push(call(
+            "create_geometry",
+            json!({"title": title, "level": lv, "ops": ops}),
+        ));
         self
     }
 
@@ -138,9 +171,20 @@ pub fn rect(c: [f64; 2], w: f64, d: f64, deg: f64) -> Vec<[f64; 2]> {
 
 /// `n` points of an ellipse about `c` from angle `a0` to `a1` (radians), both ends included
 /// when the arc is open.
-pub fn arc(c: [f64; 2], rx: f64, ry: f64, a0: f64, a1: f64, n: usize, closed: bool) -> Vec<[f64; 2]> {
+pub fn arc(
+    c: [f64; 2],
+    rx: f64,
+    ry: f64,
+    a0: f64,
+    a1: f64,
+    n: usize,
+    closed: bool,
+) -> Vec<[f64; 2]> {
     let steps = if closed { n } else { n - 1 };
-    (0..n).map(|i| a0 + (a1 - a0) * i as f64 / steps as f64).map(|a| [c[0] + rx * a.cos(), c[1] + ry * a.sin()]).collect()
+    (0..n)
+        .map(|i| a0 + (a1 - a0) * i as f64 / steps as f64)
+        .map(|a| [c[0] + rx * a.cos(), c[1] + ry * a.sin()])
+        .collect()
 }
 
 /// Round to millimetres so the call text stays short.
@@ -151,17 +195,28 @@ pub fn mm(v: f64) -> f64 {
 /// Points of a ring turned by `deg` about `c`.
 pub fn turned(ring: &[[f64; 2]], c: [f64; 2], deg: f64) -> Vec<[f64; 2]> {
     let (s, k) = deg.to_radians().sin_cos();
-    ring.iter().map(|p| [mm(c[0] + (p[0] - c[0]) * k - (p[1] - c[1]) * s), mm(c[1] + (p[0] - c[0]) * s + (p[1] - c[1]) * k)]).collect()
+    ring.iter()
+        .map(|p| {
+            [
+                mm(c[0] + (p[0] - c[0]) * k - (p[1] - c[1]) * s),
+                mm(c[1] + (p[0] - c[0]) * s + (p[1] - c[1]) * k),
+            ]
+        })
+        .collect()
 }
 
 /// A closed polyline's segments as beams: point `i` to point `i + 1`, the last back to the first.
 pub fn loop_members(pts: &[[f64; 3]], section: &str, role: &str) -> Vec<J> {
-    (0..pts.len()).map(|i| member(pts[i], pts[(i + 1) % pts.len()], section, role)).collect()
+    (0..pts.len())
+        .map(|i| member(pts[i], pts[(i + 1) % pts.len()], section, role))
+        .collect()
 }
 
 /// An open polyline's segments as beams.
 pub fn chain_members(pts: &[[f64; 3]], section: &str, role: &str) -> Vec<J> {
-    pts.windows(2).map(|w| member(w[0], w[1], section, role)).collect()
+    pts.windows(2)
+        .map(|w| member(w[0], w[1], section, role))
+        .collect()
 }
 
 /// A column item: foot at `at` on `level`, its top `h` metres above the level.

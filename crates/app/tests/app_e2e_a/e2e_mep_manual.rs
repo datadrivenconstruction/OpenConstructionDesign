@@ -42,7 +42,11 @@ fn one_step(a: &mut EditorApp, before: &[TableRows], after: &[TableRows], what: 
     a.ed.set_mode(Mode::Select);
     let depth = a.ed.undo_len();
     a.ed.undo();
-    assert_eq!((a.ed.undo_len(), a.ed.redo_len()), (depth - 1, 1), "{what}: one gesture is one step");
+    assert_eq!(
+        (a.ed.undo_len(), a.ed.redo_len()),
+        (depth - 1, 1),
+        "{what}: one gesture is one step"
+    );
     let back = data(a);
     assert_eq!(
         ec::hash_of(&back),
@@ -58,7 +62,11 @@ fn one_step(a: &mut EditorApp, before: &[TableRows], after: &[TableRows], what: 
         "{what}: redo does not reproduce{}",
         ec::diff(&again, after)
     );
-    assert_eq!((a.ed.undo_len(), a.ed.redo_len()), (depth, 0), "{what}: no further step left");
+    assert_eq!(
+        (a.ed.undo_len(), a.ed.redo_len()),
+        (depth, 0),
+        "{what}: no further step left"
+    );
 }
 
 #[test]
@@ -86,7 +94,14 @@ fn manual_mep_run_attach_route_each_one_undo_step() {
     assert!(ran, "mep.terminal run; active {:?}", a.active_command());
     a.ed.model_tool_mut().unwrap().mep.system = Some(sys);
     click(&mut a, 4.0, 3.0);
-    assert_eq!(count(&a, "comp"), 1, "terminal placed; status {:?} tool {:?}", a.ed.status, a.ed.model_tool().map(|t| (t.types.len(), t.opts.ty, t.type_name().to_string())));
+    assert_eq!(
+        count(&a, "comp"),
+        1,
+        "terminal placed; status {:?} tool {:?}",
+        a.ed.status,
+        a.ed.model_tool()
+            .map(|t| (t.types.len(), t.opts.ty, t.type_name().to_string()))
+    );
     assert_eq!(count(&a, "mep_port"), 1);
     assert_eq!(count(&a, "mep_run"), 2, "stub from the terminal to the run");
     let h2 = data(&a);
@@ -100,11 +115,23 @@ fn manual_mep_run_attach_route_each_one_undo_step() {
     assert_eq!(count(&a, "mep_run"), 2, "first click only starts the route");
     click(&mut a, 8.0, 14.0);
     assert_eq!(count(&a, "mep_run"), 3, "one routed run");
-    assert_eq!(a.ed.model.mep_systems().unwrap().len(), 1, "no extra system");
-    let routed = *a.ed.model.mep_runs(Some(sys)).unwrap().iter().max().unwrap();
+    assert_eq!(
+        a.ed.model.mep_systems().unwrap().len(),
+        1,
+        "no extra system"
+    );
+    let routed = *a
+        .ed
+        .model
+        .mep_runs(Some(sys))
+        .unwrap()
+        .iter()
+        .max()
+        .unwrap();
     let run = a.ed.model.mep_run(routed).unwrap();
     assert!(run.points.len() >= 3, "an elbow between two free ends");
-    let near = |p: &(f64, f64, f64), x: f64, y: f64| (p.0 - x).abs() < 1e-6 && (p.1 - y).abs() < 1e-6;
+    let near =
+        |p: &(f64, f64, f64), x: f64, y: f64| (p.0 - x).abs() < 1e-6 && (p.1 - y).abs() < 1e-6;
     let (f, l) = (run.points.first().unwrap(), run.points.last().unwrap());
     assert!(
         (near(f, 0.0, 10.0) && near(l, 8.0, 14.0)) || (near(l, 0.0, 10.0) && near(f, 8.0, 14.0)),

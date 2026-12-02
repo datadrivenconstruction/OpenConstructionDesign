@@ -30,14 +30,29 @@ pub struct Refused {
 
 fn host(id: i64, a: V2, b: V2, height: f64, bulge: f64) -> HostWall {
     let run = ddc_geom::arc::axis_length(a, b, bulge);
-    HostWall { id, a, b, height, half: 0.05, run }
+    HostWall {
+        id,
+        a,
+        b,
+        height,
+        half: 0.05,
+        run,
+    }
 }
 
 impl Fit {
     /// The walls and openings the editor holds (its level), when the model cannot be read.
     pub fn of_editor(ed: &crate::editor::Editor) -> Fit {
-        let walls = ed.walls.iter().filter_map(|w| ed.host_of(w.id)).map(|h| (h.id, h)).collect();
-        Fit { walls, placed: ed.openings.clone() }
+        let walls = ed
+            .walls
+            .iter()
+            .filter_map(|w| ed.host_of(w.id))
+            .map(|h| (h.id, h))
+            .collect();
+        Fit {
+            walls,
+            placed: ed.openings.clone(),
+        }
     }
 
     /// Every wall and opening of the model.
@@ -115,7 +130,10 @@ fn stand(fit: &Fit, edits: &[Edit], walls_out: &BTreeMap<usize, Refused>) -> Sta
             Edit::Delete { table: "wall", id } => {
                 walls.remove(id);
             }
-            Edit::Delete { table: "opening", id } => {
+            Edit::Delete {
+                table: "opening",
+                id,
+            } => {
                 gone.insert(*id);
             }
             _ => {}
@@ -135,7 +153,13 @@ fn stand(fit: &Fit, edits: &[Edit], walls_out: &BTreeMap<usize, Refused>) -> Sta
             _ => continue,
         };
         let kind = Kind::from_model(&spec.kind);
-        let t = OpeningType { kind, width: spec.width, height: spec.height, sill: spec.sill, like: None };
+        let t = OpeningType {
+            kind,
+            width: spec.width,
+            height: spec.height,
+            sill: spec.sill,
+            like: None,
+        };
         let err = match walls.get(&wall) {
             Some(h) => validate(h, &placed, Some(id), spec.along, &t).err(),
             None => Some(PlaceError::NoWall),
@@ -145,14 +169,28 @@ fn stand(fit: &Fit, edits: &[Edit], walls_out: &BTreeMap<usize, Refused>) -> Sta
             continue;
         }
         let (along, width, sill, height) = (spec.along, spec.width, spec.sill, spec.height);
-        let p = Placed { id, wall, along, width, sill, height, kind, flip: Flip::default() };
+        let p = Placed {
+            id,
+            wall,
+            along,
+            width,
+            sill,
+            height,
+            kind,
+            flip: Flip::default(),
+        };
         match placed.iter_mut().find(|q| q.id == id) {
             Some(q) => *q = Placed { flip: q.flip, ..p },
             None => placed.push(p),
         }
         done.insert(id);
     }
-    Stand { walls, placed, done, refused }
+    Stand {
+        walls,
+        placed,
+        done,
+        refused,
+    }
 }
 
 /// First opening on wall `id`, not edited by the batch, that fits the wall as it is and would
@@ -163,10 +201,19 @@ fn hosted_misfit(fit: &Fit, s: &Stand, id: i64) -> Option<PlaceError> {
         .iter()
         .filter(|p| p.wall == id && !s.done.contains(&p.id))
         .find_map(|p| {
-            let t = OpeningType { kind: p.kind, width: p.width, height: p.height, sill: p.sill, like: None };
+            let t = OpeningType {
+                kind: p.kind,
+                width: p.width,
+                height: p.height,
+                sill: p.sill,
+                like: None,
+            };
             let now = validate(new, &[], Some(p.id), p.along, &t).err()?;
             let fitted = validate(old, &[], Some(p.id), p.along, &t).is_ok();
-            fitted.then(|| PlaceError::Hosts { opening: p.id, err: Box::new(now) })
+            fitted.then(|| PlaceError::Hosts {
+                opening: p.id,
+                err: Box::new(now),
+            })
         })
 }
 
@@ -183,7 +230,14 @@ pub fn screen(fit: &Fit, edits: &[Edit]) -> Vec<Refused> {
                 continue;
             }
             if let Some(why) = hosted_misfit(fit, &s, *id) {
-                walls_out.insert(i, Refused { index: i, id: *id, why });
+                walls_out.insert(
+                    i,
+                    Refused {
+                        index: i,
+                        id: *id,
+                        why,
+                    },
+                );
                 more = true;
             }
         }
@@ -198,9 +252,12 @@ pub fn screen(fit: &Fit, edits: &[Edit]) -> Vec<Refused> {
 
 /// Whether the batch has an edit these checks look at.
 pub fn touches(edits: &[Edit]) -> bool {
-    edits
-        .iter()
-        .any(|e| matches!(e, Edit::Opening { .. } | Edit::NewOpening { .. } | Edit::Wall { .. }))
+    edits.iter().any(|e| {
+        matches!(
+            e,
+            Edit::Opening { .. } | Edit::NewOpening { .. } | Edit::Wall { .. }
+        )
+    })
 }
 
 const OPENINGS: &str = "Openings";
@@ -224,7 +281,11 @@ pub fn reason(why: &PlaceError) -> String {
             m(*len)
         ),
         PlaceError::TooTall { top, height } => {
-            format!("opening top {} m is above the wall height {} m", m(*top), m(*height))
+            format!(
+                "opening top {} m is above the wall height {} m",
+                m(*top),
+                m(*height)
+            )
         }
         PlaceError::Overlap { other } if *other < 0 => {
             format!("opening overlaps the new opening in row {}", -other)
@@ -267,9 +328,10 @@ fn tied(e: &Edit, kind: &str, id: i64, row: Option<u32>) -> bool {
         Edit::ParamValue { kind: k, id: i, .. } | Edit::Phase { kind: k, id: i, .. } => {
             k == kind && row.is_none() && *i == id
         }
-        Edit::Mark { kind: k, row: r } | Edit::ParamValueNew { kind: k, row: r, .. } => {
-            k == kind && Some(*r) == row
-        }
+        Edit::Mark { kind: k, row: r }
+        | Edit::ParamValueNew {
+            kind: k, row: r, ..
+        } => k == kind && Some(*r) == row,
         _ => false,
     }
 }
@@ -306,8 +368,14 @@ pub fn screen_report(model: &Model, rep: &mut Report) -> Result<(), String> {
         let key = column_key(&r.why);
         let cell = row.and_then(|row| {
             let of_row = |c: &&ddc_io::xlsx::Change| c.sheet == sheet && c.row == row;
-            let by_key = rep.changes.iter().filter(of_row).find(|c| c.column.starts_with(key));
-            by_key.or_else(|| rep.changes.iter().find(of_row)).map(|c| (c.col, c.column.clone()))
+            let by_key = rep
+                .changes
+                .iter()
+                .filter(of_row)
+                .find(|c| c.column.starts_with(key));
+            by_key
+                .or_else(|| rep.changes.iter().find(of_row))
+                .map(|c| (c.col, c.column.clone()))
         });
         let (col, column) = cell.unwrap_or((0, key.to_string()));
         // no row found: row 0 stops the whole import rather than apply a refused edit
@@ -320,7 +388,8 @@ pub fn screen_report(model: &Model, rep: &mut Report) -> Result<(), String> {
         });
         if let Some(row) = row {
             rep.changes.retain(|c| !(c.sheet == sheet && c.row == row));
-            rep.conflicts.retain(|c| !(c.sheet == sheet && c.row == row));
+            rep.conflicts
+                .retain(|c| !(c.sheet == sheet && c.row == row));
             rep.fingerprints.remove(&(sheet.to_string(), row));
         }
         // nothing of the row applies: new-column values, and no "taken" base for the next read

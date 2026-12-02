@@ -50,7 +50,11 @@ pub struct ParityDiff {
 
 impl std::fmt::Display for ParityDiff {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(f, "{:?}: journal {} vs {}", self.view, self.len.0, self.len.1)?;
+        write!(
+            f,
+            "{:?}: journal {} vs {}",
+            self.view, self.len.0, self.len.1
+        )?;
         if let Some((i, a, b)) = &self.row {
             write!(f, ", row {i}:\n  want {a}\n  got  {b}")?;
         }
@@ -64,12 +68,16 @@ impl std::fmt::Display for ParityDiff {
 /// Journal rows without the clock column: what "the same model" means for a replay.
 pub fn journal_rows(ed: &Editor) -> Vec<String> {
     let db = ed.model.sql();
-    let Ok(mut st) = db.prepare("SELECT name FROM pragma_table_info('op') WHERE name<>'stamp' ORDER BY cid")
+    let Ok(mut st) =
+        db.prepare("SELECT name FROM pragma_table_info('op') WHERE name<>'stamp' ORDER BY cid")
     else {
         return vec![];
     };
     let cols: Vec<String> = match st.query_map([], |r| r.get::<_, String>(0)) {
-        Ok(m) => m.filter_map(Result::ok).map(|c| format!("quote({c})")).collect(),
+        Ok(m) => m
+            .filter_map(Result::ok)
+            .map(|c| format!("quote({c})"))
+            .collect(),
         Err(_) => return vec![],
     };
     if cols.is_empty() {
@@ -102,7 +110,12 @@ pub fn assert_parity(script: &Script, views: &[ViewKind]) -> Result<(), ParityDi
             .find(|(_, (a, b))| a != b)
             .map(|(i, (a, b))| (i, a.clone(), b.clone()));
         if !report.ok() || row.is_some() || reference.len() != rows.len() {
-            return Err(ParityDiff { view: v, failures: report.failures, len: (reference.len(), rows.len()), row });
+            return Err(ParityDiff {
+                view: v,
+                failures: report.failures,
+                len: (reference.len(), rows.len()),
+                row,
+            });
         }
     }
     Ok(())
@@ -124,7 +137,10 @@ mod tests {
     #[test]
     fn a_wall_drawn_in_3d_is_the_wall_drawn_in_plan() {
         let s = parse("tool(WA) click(0,0) click(6,0) key(Escape) → walls=1 journal=+1").unwrap();
-        assert_eq!(assert_parity(&s, &[ViewKind::Plan { level: 0 }, ViewKind::View3d]), Ok(()));
+        assert_eq!(
+            assert_parity(&s, &[ViewKind::Plan { level: 0 }, ViewKind::View3d]),
+            Ok(())
+        );
     }
 
     #[test]

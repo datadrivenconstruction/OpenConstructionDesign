@@ -216,7 +216,12 @@ fn model3_push_to_a_face_follows_the_target() {
     let through = Form::PushTo {
         base: low.clone().base(),
         face: ftag(1, 1),
-        region: vec![(0.5, 0.5, 1.), (1.5, 0.5, 1.), (1.5, 1.5, 1.), (0.5, 1.5, 1.)],
+        region: vec![
+            (0.5, 0.5, 1.),
+            (1.5, 0.5, 1.),
+            (1.5, 1.5, 1.),
+            (0.5, 1.5, 1.),
+        ],
         to: PushGoal::Through,
         keys: vec![],
     };

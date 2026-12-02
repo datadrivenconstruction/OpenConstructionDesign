@@ -214,7 +214,11 @@ fn a_rerun_that_would_change_a_boolean_part_is_refused_with_a_reason() {
     let (s, provider) = run(&mut ed, vec![rerun(id, json!({"height": "3 m"}))]);
     let results = tool_results(&provider);
     assert!(results[0].1, "{results:?}");
-    assert!(results[0].0.contains("rebuild booleans"), "{}", results[0].0);
+    assert!(
+        results[0].0.contains("rebuild booleans"),
+        "{}",
+        results[0].0
+    );
     assert!(s.plan().is_none());
     assert_eq!(rows(&ed, "mass"), masses, "nothing moved");
 }
@@ -248,7 +252,10 @@ fn a_rerun_checks_the_stored_hash_params_and_level() {
         .unwrap();
     let (s, provider) = run(&mut ed, vec![rerun(id, json!({"bays": 2}))]);
     let results = tool_results(&provider);
-    assert!(results[0].1 && results[0].0.contains("no longer builds"), "{results:?}");
+    assert!(
+        results[0].1 && results[0].0.contains("no longer builds"),
+        "{results:?}"
+    );
     assert!(s.plan().is_none());
     drop(s);
 
@@ -259,7 +266,10 @@ fn a_rerun_checks_the_stored_hash_params_and_level() {
         .unwrap();
     let (s, provider) = run(&mut ed, vec![rerun(id, json!({"bays": 2}))]);
     let results = tool_results(&provider);
-    assert!(results[0].1 && results[0].0.contains("not valid JSON"), "{results:?}");
+    assert!(
+        results[0].1 && results[0].0.contains("not valid JSON"),
+        "{results:?}"
+    );
     assert!(s.plan().is_none());
 }
 
@@ -339,7 +349,13 @@ fn run_stadium(ed: &mut Editor) {
 fn run_script_works_on_a_file_whose_meta_values_are_integers() {
     let mut ed = Editor::new_in_memory().unwrap();
     for k in ["project_uid", "schema_version"] {
-        let t: String = ed.model.sql().query_row("SELECT typeof(value) FROM meta WHERE key=?1", [k], |r| r.get(0)).unwrap();
+        let t: String = ed
+            .model
+            .sql()
+            .query_row("SELECT typeof(value) FROM meta WHERE key=?1", [k], |r| {
+                r.get(0)
+            })
+            .unwrap();
         assert_eq!(t, "integer", "{k}");
     }
     run_stadium(&mut ed);
@@ -348,18 +364,25 @@ fn run_script_works_on_a_file_whose_meta_values_are_integers() {
 /// The same on the real H04 model: set `DDC_H04_MODEL` to its `model.ddc`.
 #[test]
 fn run_script_works_on_the_h04_model_file() {
-    let Ok(path) = std::env::var("DDC_H04_MODEL") else { return };
+    let Ok(path) = std::env::var("DDC_H04_MODEL") else {
+        return;
+    };
     let tmp = std::env::temp_dir().join("h04_model_copy.ddc");
     std::fs::copy(&path, &tmp).unwrap();
     let mut ed = Editor::new_in_memory().unwrap();
-    ed.replace_model(ddc_model::Model::open(tmp.to_str().unwrap()).unwrap()).unwrap();
+    ed.replace_model(ddc_model::Model::open(tmp.to_str().unwrap()).unwrap())
+        .unwrap();
     run_stadium(&mut ed);
 }
 
 fn part_el(ed: &Editor, id: i64, key: &str) -> i64 {
     let parts = ed.model.recipe_parts(id).unwrap();
     let keys: Vec<&str> = parts.iter().map(|p| p.key.as_str()).collect();
-    parts.iter().find(|p| p.key == key).unwrap_or_else(|| panic!("no part {key} in {keys:?}")).el
+    parts
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no part {key} in {keys:?}"))
+        .el
 }
 
 #[test]
@@ -393,11 +416,18 @@ fn a_rerun_keeps_what_the_person_edited_or_deleted() {
     assert_eq!(r["held"]["edited"], json!(["post#2"]), "{r}");
     assert_eq!(r["held"]["removed"], json!(["post#3"]), "{r}");
     assert_eq!(r["changes"]["changed"], json!(7), "{r}");
-    assert_eq!(r["changes"]["created"], json!(0), "a deleted post is not made again");
+    assert_eq!(
+        r["changes"]["created"],
+        json!(0),
+        "a deleted post is not made again"
+    );
     apply_and_check(&mut s, &mut ed);
     drop(s);
     assert_eq!(count(&ed.model, "solid"), 8);
-    assert!(rows(&ed, "solid").contains(&mine), "the edited post is as the person left it");
+    assert!(
+        rows(&ed, "solid").contains(&mine),
+        "the edited post is as the person left it"
+    );
 
     // reshaped parts take a new print: the next rerun still changes them, not the edited one
     let (mut s, provider) = run(&mut ed, vec![rerun(id, json!({"height": "4 m"}))]);
@@ -417,5 +447,8 @@ fn a_rerun_keeps_what_the_person_edited_or_deleted() {
     assert_eq!(r["changes"]["changed"], json!(8), "{r}");
     assert_eq!(r["held"]["removed"], json!(["post#3"]), "{r}");
     apply_and_check(&mut s, &mut ed);
-    assert_eq!(ed.model.recipe_held(id).unwrap().edited, Vec::<String>::new());
+    assert_eq!(
+        ed.model.recipe_held(id).unwrap().edited,
+        Vec::<String>::new()
+    );
 }

@@ -140,12 +140,7 @@ fn value(u: &Units, v: &Value) -> Option<(PVal, &'static str)> {
 
 /// Value with the property's own unit (`IfcProperty*Value.Unit`) applied; project units
 /// are used when it is absent or not understood.
-fn value_own(
-    f: &StepFile,
-    u: &Units,
-    v: &Value,
-    own: Option<u32>,
-) -> Option<(PVal, &'static str)> {
+fn value_own(f: &StepFile, u: &Units, v: &Value, own: Option<u32>) -> Option<(PVal, &'static str)> {
     let Some(id) = own else { return value(u, v) };
     let x = match v {
         Value::Typed(_, a) if a.len() == 1 => a[0].as_f64(),
@@ -212,7 +207,11 @@ impl Out {
     }
     /// Adds `item` to the `;`-separated text list `key`.
     fn list(&mut self, key: &str, item: &str) {
-        let cur = self.0.iter().find(|p| p.key == key).map(|p| text_of(&p.value));
+        let cur = self
+            .0
+            .iter()
+            .find(|p| p.key == key)
+            .map(|p| text_of(&p.value));
         let v = match cur {
             Some(c) if c.split(';').any(|x| x == item) => return,
             Some(c) => format!("{c};{item}"),
@@ -516,7 +515,9 @@ pub fn site_crs(f: &StepFile, u: &Units) -> Option<ddc_model::SiteProps> {
         (Some(a), Some(b)) => -b.atan2(a).to_degrees(),
         _ => 0.0,
     };
-    let vertical = text(3).filter(|v| ddc_model::crs_code_valid(v)).unwrap_or_default();
+    let vertical = text(3)
+        .filter(|v| ddc_model::crs_code_valid(v))
+        .unwrap_or_default();
     Some(ddc_model::SiteProps {
         north_deg: north,
         base: (e * map_unit, n * map_unit, h * map_unit),

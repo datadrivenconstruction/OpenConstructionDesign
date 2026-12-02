@@ -22,7 +22,10 @@ static STORE: Mutex<Option<HashMap<Key, Applied>>> = Mutex::new(None);
 /// One book, however its path was spelled, in one project.
 fn key(project: Option<i64>, book: &Path) -> Key {
     let p = std::fs::canonicalize(book).unwrap_or_else(|_| book.to_path_buf());
-    (p.to_string_lossy().replace('\\', "/").to_lowercase(), project)
+    (
+        p.to_string_lossy().replace('\\', "/").to_lowercase(),
+        project,
+    )
 }
 
 fn project(model: &Model) -> Option<i64> {

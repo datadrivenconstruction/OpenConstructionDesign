@@ -237,9 +237,11 @@ fn level_of(db: &Connection, table: &str, id: i64) -> Result<Option<i64>, Error>
         return Ok(None);
     }
     Ok(db
-        .query_row(&format!("SELECT level FROM {table} WHERE id=?1"), [id], |r| {
-            r.get::<_, Option<i64>>(0)
-        })
+        .query_row(
+            &format!("SELECT level FROM {table} WHERE id=?1"),
+            [id],
+            |r| r.get::<_, Option<i64>>(0),
+        )
         .optional()?
         .flatten())
 }
@@ -764,12 +766,21 @@ mod tests {
         assert_eq!(find_spans("Door door doors", "door", false, false).len(), 3);
         let t = "Door door doors";
         assert_eq!(find_spans(t, "door", true, false), vec![(5, 9), (10, 14)]);
-        assert_eq!(find_spans("Door door doors", "door", false, true), vec![(0, 4), (5, 9)]);
-        assert_eq!(find_spans("Door door doors", "door", true, true), vec![(5, 9)]);
+        assert_eq!(
+            find_spans("Door door doors", "door", false, true),
+            vec![(0, 4), (5, 9)]
+        );
+        assert_eq!(
+            find_spans("Door door doors", "door", true, true),
+            vec![(5, 9)]
+        );
         assert_eq!(find_spans("a_door", "door", false, true), vec![]);
         assert_eq!(find_spans("aaaa", "aa", false, false), vec![(0, 2), (2, 4)]);
         // multibyte text keeps byte offsets valid
-        assert_eq!(find_spans("\u{00e9}t\u{00e9} T", "t", false, true), vec![(6, 7)]);
+        assert_eq!(
+            find_spans("\u{00e9}t\u{00e9} T", "t", false, true),
+            vec![(6, 7)]
+        );
         assert_eq!(find_spans("(D-1)", "D-1", true, true), vec![(1, 4)]);
         let f = fixture();
         let mut o = opts("OFFICE");
@@ -827,10 +838,9 @@ mod tests {
         // the window runs the replace inside the editor's step (`run_op`)
         let mut f = fixture();
         let before = f.m.op_top().unwrap();
-        let ((), wrote) = f
-            .m
-            .step(|m| m.replace_text(&opts("office"), "Lab", None).map(|_| ()))
-            .unwrap();
+        let ((), wrote) =
+            f.m.step(|m| m.replace_text(&opts("office"), "Lab", None).map(|_| ()))
+                .unwrap();
         assert!(wrote);
         assert_eq!(f.m.op_top().unwrap(), before + 1);
         assert_eq!(f.m.find_text(&opts("Lab")).unwrap().len(), 3);
@@ -896,10 +906,15 @@ mod tests {
         let mut f = fixture();
         let hits = f.m.find_text(&opts("office")).unwrap();
         let keys = [hits[1].hit_key()];
-        let rep = f.m.replace_text(&opts("office"), "Lab", Some(&keys)).unwrap();
+        let rep =
+            f.m.replace_text(&opts("office"), "Lab", Some(&keys))
+                .unwrap();
         assert_eq!((rep.replaced, rep.elements), (1, 1));
         assert_eq!(f.m.find_text(&opts("office")).unwrap().len(), 2);
-        assert_eq!(f.m.find_text(&opts("Lab")).unwrap()[0].field, FindField::RoomName);
+        assert_eq!(
+            f.m.find_text(&opts("Lab")).unwrap()[0].field,
+            FindField::RoomName
+        );
     }
 
     #[test]
@@ -908,7 +923,11 @@ mod tests {
         f.m.set_param_lock(&[("room", f.room, "Remarks")]).unwrap();
         let hits = f.m.find_text(&opts("office")).unwrap();
         let locked: Vec<FindField> = hits.iter().filter(|h| h.locked).map(|h| h.field).collect();
-        assert_eq!(locked, vec![FindField::Param], "only the locked parameter value");
+        assert_eq!(
+            locked,
+            vec![FindField::Param],
+            "only the locked parameter value"
+        );
         assert!(hits.iter().all(|h| !h.pinned));
         let before = f.m.op_top().unwrap();
         let rep = f.m.replace_text(&opts("office"), "Lab", None).unwrap();
@@ -932,7 +951,9 @@ mod tests {
         // only the locked value chosen: no step, the refusal is reported
         let keys = [kept[0].hit_key()];
         let top = f.m.op_top().unwrap();
-        let one = f.m.replace_text(&opts("office"), "Lab", Some(&keys)).unwrap();
+        let one =
+            f.m.replace_text(&opts("office"), "Lab", Some(&keys))
+                .unwrap();
         assert_eq!((one.replaced, one.locked), (0, 1));
         assert_eq!(f.m.op_top().unwrap(), top);
     }

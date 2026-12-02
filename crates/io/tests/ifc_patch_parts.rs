@@ -16,8 +16,8 @@ use ddc_io::ifc::patch::{
 };
 use ddc_io::ifc::{export_ifc, import_ifc_file};
 use ddc_model::{
-    MepDomain, MepSection, MepShape, Model, RailingHost, RailingSpec, RampSpec, RunSpec,
-    StairSpec, SystemKind,
+    MepDomain, MepSection, MepShape, Model, RailingHost, RailingSpec, RampSpec, RunSpec, StairSpec,
+    SystemKind,
 };
 
 const SCHEMAS: [&str; 2] = ["IFC4", "IFC4X3_ADD2"];
@@ -98,8 +98,7 @@ struct Fx {
 }
 
 fn setup(tag: &str, schema: &str) -> Fx {
-    let dir =
-        std::env::temp_dir().join(format!("ddc-parts-{tag}-{schema}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("ddc-parts-{tag}-{schema}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let src = dir.join("a.ifc");
@@ -298,9 +297,17 @@ fn new_stair_with_flights_patched_not_rewritten() {
         assert_eq!((nf, nl), (2, 1), "{s}: an L stair");
         let p = f.done();
         assert!(!p.no_changes, "{s}");
-        assert_eq!(p.added as usize, 1 + nf + nl + 2, "{s}: stair, parts, railings");
+        assert_eq!(
+            p.added as usize,
+            1 + nf + nl + 2,
+            "{s}: stair, parts, railings"
+        );
         let out = f.output();
-        assert_eq!(lost(&f.text, &out), Vec::<String>::new(), "{s}: nothing rewritten");
+        assert_eq!(
+            lost(&f.text, &out),
+            Vec::<String>::new(),
+            "{s}: nothing rewritten"
+        );
 
         let stair = new_of(&f.text, &out, "IFCSTAIR");
         assert_eq!(stair.len(), 1, "{s}");
@@ -327,7 +334,11 @@ fn new_stair_with_flights_patched_not_rewritten() {
         // the whole is contained in its storey, the parts are not
         let held = holding(&out, "IFCRELCONTAINEDINSPATIALSTRUCTURE", stair);
         assert_eq!(held.len(), 1, "{s}");
-        assert!(held[0].ends_with(&format!("(#{stair}),#16)")), "{s}: {}", held[0]);
+        assert!(
+            held[0].ends_with(&format!("(#{stair}),#16)")),
+            "{s}: {}",
+            held[0]
+        );
         for part in &parts {
             assert!(
                 holding(&out, "IFCRELCONTAINEDINSPATIALSTRUCTURE", *part).is_empty(),
@@ -347,12 +358,18 @@ fn new_stair_with_flights_patched_not_rewritten() {
         }
         // riser height in the file's millimetres
         let fl = stmt_of(&out, flights[0]);
-        let args: Vec<&str> = fl[fl.find('(').unwrap() + 1..fl.len() - 1].split(',').collect();
+        let args: Vec<&str> = fl[fl.find('(').unwrap() + 1..fl.len() - 1]
+            .split(',')
+            .collect();
         let riser: f64 = args[10].trim().parse().unwrap();
         assert!((riser - lay.riser * 1000.0).abs() < 1e-3, "{s}: {fl}");
         assert_refs_valid(&out);
         assert!(p.linked.iter().any(|l| l.0 == "stair"), "{s}");
-        assert_eq!(p.linked.iter().filter(|l| l.0 == "railing").count(), 2, "{s}");
+        assert_eq!(
+            p.linked.iter().filter(|l| l.0 == "railing").count(),
+            2,
+            "{s}"
+        );
     }
 
     // a schema that cannot hold the stair's body keeps the file and says so
@@ -382,7 +399,11 @@ fn reopen_same_stair_parts_count() {
         let out = f.output();
         let full = export_ifc(&f.m).unwrap();
         for ty in ["IFCSTAIR", "IFCSTAIRFLIGHT", "IFCRAILING", "IFCMEMBER"] {
-            assert_eq!(count(&out, ty), count(&full, ty), "{s}: {ty} as in a full export");
+            assert_eq!(
+                count(&out, ty),
+                count(&full, ty),
+                "{s}: {ty} as in a full export"
+            );
         }
         assert_eq!(landings(&out), landings(&full), "{s}: landings");
 
@@ -406,7 +427,11 @@ fn reopen_same_stair_parts_count() {
             .unwrap();
         assert_eq!(rails, 2, "{s}");
         let t = export_ifc(&back).unwrap();
-        assert_eq!(count(&t, "IFCSTAIRFLIGHT"), count(&full, "IFCSTAIRFLIGHT"), "{s}");
+        assert_eq!(
+            count(&t, "IFCSTAIRFLIGHT"),
+            count(&full, "IFCSTAIRFLIGHT"),
+            "{s}"
+        );
         assert_eq!(landings(&t), landings(&full), "{s}");
     }
 }
@@ -477,7 +502,11 @@ fn stair_on_new_level() {
         assert_eq!(stair.len(), 1, "{s}");
         let held = holding(&out, "IFCRELCONTAINEDINSPATIALSTRUCTURE", stair[0]);
         assert_eq!(held.len(), 1, "{s}");
-        assert!(held[0].ends_with(&format!("(#{}),#{on})", stair[0])), "{s}: {}", held[0]);
+        assert!(
+            held[0].ends_with(&format!("(#{}),#{on})", stair[0])),
+            "{s}: {}",
+            held[0]
+        );
         // the storeys extend the building's aggregation; the parts get one of their own
         assert_eq!(new_of(&f.text, &out, "IFCRELAGGREGATES").len(), 1, "{s}");
         let agg = holding(&out, "IFCRELAGGREGATES", stair[0]);
@@ -588,7 +617,11 @@ fn edit_stair_riser_count_patches_parts() {
         assert_eq!(p.added, 0, "{s}: no product added");
         let out = f.output();
         // the parts keep their ids and the aggregation its line
-        assert_eq!(ids_of(&out, "IFCSTAIRFLIGHT"), ids_of(&before, "IFCSTAIRFLIGHT"), "{s}");
+        assert_eq!(
+            ids_of(&out, "IFCSTAIRFLIGHT"),
+            ids_of(&before, "IFCSTAIRFLIGHT"),
+            "{s}"
+        );
         assert_eq!(landing_ids(&out), landing_ids(&before), "{s}");
         assert_eq!(
             holding(&out, "IFCRELAGGREGATES", stair),
@@ -605,14 +638,22 @@ fn edit_stair_riser_count_patches_parts() {
         lost_only(
             &before,
             &out,
-            &["IFCSTAIR", "IFCSTAIRFLIGHT", "IFCSLAB", "IFCPROPERTYSINGLEVALUE"],
+            &[
+                "IFCSTAIR",
+                "IFCSTAIRFLIGHT",
+                "IFCSLAB",
+                "IFCPROPERTYSINGLEVALUE",
+            ],
             s,
         );
         assert_refs_valid(&out);
 
         let back = f.reread();
         let id = stair_id(&back);
-        assert!((back.stair(id).unwrap().max_riser - 0.15).abs() < 1e-9, "{s}");
+        assert!(
+            (back.stair(id).unwrap().max_riser - 0.15).abs() < 1e-9,
+            "{s}"
+        );
         assert_eq!(risers(&back.stair_layout(id).unwrap()), risers(&lay), "{s}");
     }
 }
@@ -640,7 +681,11 @@ fn unchanged_part_lines_byte_identical() {
         for id in &parts {
             assert_eq!(stmt_of(&out, *id), stmt_of(&before, *id), "{s}: part #{id}");
             for r in refs_in(&stmt_of(&before, *id)) {
-                assert_eq!(stmt_of(&out, r), stmt_of(&before, r), "{s}: #{r} of part #{id}");
+                assert_eq!(
+                    stmt_of(&out, r),
+                    stmt_of(&before, r),
+                    "{s}: #{r} of part #{id}"
+                );
             }
         }
         assert_eq!(
@@ -651,13 +696,23 @@ fn unchanged_part_lines_byte_identical() {
         // the whole and its one data value changed, nothing else
         let gone = lost(&before, &out);
         assert_eq!(gone.len(), 2, "{s}: {gone:?}");
-        assert!(gone.iter().any(|t| id_of(t) == Some(stair)), "{s}: {gone:?}");
-        assert!(gone.iter().any(|t| t.contains("'Material'")), "{s}: {gone:?}");
+        assert!(
+            gone.iter().any(|t| id_of(t) == Some(stair)),
+            "{s}: {gone:?}"
+        );
+        assert!(
+            gone.iter().any(|t| t.contains("'Material'")),
+            "{s}: {gone:?}"
+        );
         assert!(out.contains("'Steel'"), "{s}");
         assert_refs_valid(&out);
 
         let back = f.reread();
-        assert_eq!(back.stair(stair_id(&back)).unwrap().material, "Steel", "{s}");
+        assert_eq!(
+            back.stair(stair_id(&back)).unwrap().material,
+            "Steel",
+            "{s}"
+        );
     }
 }
 
@@ -683,7 +738,11 @@ fn removed_flight_dropped_from_rel() {
         let p = f.done();
         assert_eq!(p.added, 0, "{s}");
         let out = f.output();
-        assert_eq!(ids_of(&out, "IFCSTAIRFLIGHT"), vec![first], "{s}: the first flight stays");
+        assert_eq!(
+            ids_of(&out, "IFCSTAIRFLIGHT"),
+            vec![first],
+            "{s}: the first flight stays"
+        );
         assert!(landing_ids(&out).is_empty(), "{s}");
         let ids: HashSet<u32> = statements(&out).iter().filter_map(|t| id_of(t)).collect();
         for gone in [second, landing[0]] {
@@ -695,7 +754,11 @@ fn removed_flight_dropped_from_rel() {
         // the one aggregation now lists the one flight
         let agg = holding(&out, "IFCRELAGGREGATES", stair);
         assert_eq!(agg.len(), 1, "{s}");
-        assert!(agg[0].ends_with(&format!("#{stair},(#{first}))")), "{s}: {}", agg[0]);
+        assert!(
+            agg[0].ends_with(&format!("#{stair},(#{first}))")),
+            "{s}: {}",
+            agg[0]
+        );
         assert!(new_of(&before, &out, "IFCRELAGGREGATES").is_empty(), "{s}");
         assert!(stmt_of(&out, stair).contains(".STRAIGHT_RUN_STAIR."), "{s}");
         assert_refs_valid(&out);
@@ -757,7 +820,11 @@ fn new_ramp_with_flights_patched() {
         let p = f.done();
         assert_eq!(p.added as usize, 1 + nf + nl, "{s}: ramp and parts");
         let out = f.output();
-        assert_eq!(lost(&f.text, &out), Vec::<String>::new(), "{s}: nothing rewritten");
+        assert_eq!(
+            lost(&f.text, &out),
+            Vec::<String>::new(),
+            "{s}: nothing rewritten"
+        );
 
         let ramp = new_of(&f.text, &out, "IFCRAMP");
         assert_eq!(ramp.len(), 1, "{s}");
@@ -780,7 +847,11 @@ fn new_ramp_with_flights_patched() {
         );
         let held = holding(&out, "IFCRELCONTAINEDINSPATIALSTRUCTURE", ramp);
         assert_eq!(held.len(), 1, "{s}");
-        assert!(held[0].ends_with(&format!("(#{ramp}),#16)")), "{s}: {}", held[0]);
+        assert!(
+            held[0].ends_with(&format!("(#{ramp}),#16)")),
+            "{s}: {}",
+            held[0]
+        );
         for part in &parts {
             assert!(
                 holding(&out, "IFCRELCONTAINEDINSPATIALSTRUCTURE", *part).is_empty(),
@@ -814,9 +885,17 @@ fn edit_ramp_patched() {
         let p = f.done();
         assert_eq!(p.added, 0, "{s}");
         let out = f.output();
-        assert_eq!(ids_of(&out, "IFCRAMPFLIGHT"), flights, "{s}: the flights keep their ids");
+        assert_eq!(
+            ids_of(&out, "IFCRAMPFLIGHT"),
+            flights,
+            "{s}: the flights keep their ids"
+        );
         for id in &flights {
-            assert_ne!(stmt_of(&out, *id), stmt_of(&before, *id), "{s}: flight #{id} rewritten");
+            assert_ne!(
+                stmt_of(&out, *id),
+                stmt_of(&before, *id),
+                "{s}: flight #{id} rewritten"
+            );
         }
         assert_eq!(
             holding(&out, "IFCRELAGGREGATES", ramp),
@@ -826,13 +905,21 @@ fn edit_ramp_patched() {
         lost_only(
             &before,
             &out,
-            &["IFCRAMP", "IFCRAMPFLIGHT", "IFCSLAB", "IFCPROPERTYSINGLEVALUE"],
+            &[
+                "IFCRAMP",
+                "IFCRAMPFLIGHT",
+                "IFCSLAB",
+                "IFCPROPERTYSINGLEVALUE",
+            ],
             s,
         );
         assert_refs_valid(&out);
 
         let back = f.reread();
-        assert!((back.ramp(ramp_id(&back)).unwrap().width - 1.5).abs() < 1e-9, "{s}");
+        assert!(
+            (back.ramp(ramp_id(&back)).unwrap().width - 1.5).abs() < 1e-9,
+            "{s}"
+        );
     }
 }
 
@@ -853,12 +940,17 @@ fn new_stair_part_failed_rel_is_retried() {
     // every failed link is kept under the stair, the parts' ones included
     let pend = f.m.pending_links(&f.key).unwrap();
     assert_eq!(pend.len(), 1, "{pend:?}");
-    assert!(pend[0].rels.len() > 1, "the parts' links are kept too: {:?}", pend[0].rels);
+    assert!(
+        pend[0].rels.len() > 1,
+        "the parts' links are kept too: {:?}",
+        pend[0].rels
+    );
     let parts_of = |t: &str| -> Vec<u32> {
         statements(t)
             .iter()
             .filter(|s| {
-                s.contains("=IFCSTAIRFLIGHT(") || (s.contains("=IFCSLAB(") && s.contains(".LANDING."))
+                s.contains("=IFCSTAIRFLIGHT(")
+                    || (s.contains("=IFCSLAB(") && s.contains(".LANDING."))
             })
             .filter_map(|s| id_of(s))
             .collect()
@@ -866,7 +958,10 @@ fn new_stair_part_failed_rel_is_retried() {
     let parts = parts_of(&f.text);
     assert_eq!(parts.len(), 3);
     for id in &parts {
-        assert!(holding(&f.text, "IFCRELASSOCIATESMATERIAL", *id).is_empty(), "#{id} blocked");
+        assert!(
+            holding(&f.text, "IFCRELASSOCIATESMATERIAL", *id).is_empty(),
+            "#{id} blocked"
+        );
     }
     assert!(!f.m.pending_links(&f.key).unwrap().is_empty());
 
@@ -876,7 +971,11 @@ fn new_stair_part_failed_rel_is_retried() {
     assert_eq!(count(&out, "IFCSTAIR"), 1, "nothing is appended twice");
     assert_eq!(parts_of(&out), parts);
     for id in &parts {
-        assert_eq!(holding(&out, "IFCRELASSOCIATESMATERIAL", *id).len(), 1, "#{id}");
+        assert_eq!(
+            holding(&out, "IFCRELASSOCIATESMATERIAL", *id).len(),
+            1,
+            "#{id}"
+        );
     }
     assert_refs_valid(&out);
     assert!(f.m.pending_links(&f.key).unwrap().is_empty());

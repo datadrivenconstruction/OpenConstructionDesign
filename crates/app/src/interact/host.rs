@@ -3,8 +3,8 @@
 //! Host under the pointer: the element the ray meets first, so a hosted family
 //! (door, window, opening) is placed by the face it was clicked on in 3D or in a section, and
 //! by the wall axis in plan. Straight walls as boxes in f64; arc walls keep the plan route.
-use super::pointer::{Feat, HostHit, Pointer, Ray3, ViewKind};
 use super::adapter::ViewAdapter;
+use super::pointer::{Feat, HostHit, Pointer, Ray3, ViewKind};
 use super::scope::Target;
 use crate::editor::{Editor, Wall};
 use crate::grips::Kind;
@@ -82,11 +82,19 @@ pub fn wall_hit(ed: &Editor, r: &Ray3) -> Option<HostHit> {
     let mut best: Option<(f64, HostHit)> = None;
     for w in &ed.walls {
         let Some(f) = frame(ed, w) else { continue };
-        let Some((t, feat, n)) = enter(&f, r) else { continue };
+        let Some((t, feat, n)) = enter(&f, r) else {
+            continue;
+        };
         if best.as_ref().is_none_or(|b| t < b.0) {
             let p = r.at(t);
             let axis = p - f.n * (p - f.o).dot(f.n);
-            let h = HostHit { target: Target::Elem(Kind::Wall, w.id), feat, p, n, axis };
+            let h = HostHit {
+                target: Target::Elem(Kind::Wall, w.id),
+                feat,
+                p,
+                n,
+                axis,
+            };
             best = Some((t, h));
         }
     }
@@ -107,7 +115,13 @@ pub fn wall_near(ed: &Editor, p: V2, radius: f64) -> Option<HostHit> {
             let sg = if o < 0.0 { -1.0 } else { 1.0 };
             let at = v3(p.x, p.y, f.o.z);
             let axis = at - f.n * o;
-            let h = HostHit { target: Target::Elem(Kind::Wall, w.id), feat: Feat::Side(sg as i8), p: at, n: f.n * sg, axis };
+            let h = HostHit {
+                target: Target::Elem(Kind::Wall, w.id),
+                feat: Feat::Side(sg as i8),
+                p: at,
+                n: f.n * sg,
+                axis,
+            };
             best = Some((o.abs(), h));
         }
     }
@@ -145,7 +159,11 @@ pub fn face_point(ed: &Editor, p: V2, eye: V3, z: f64) -> Option<V3> {
         if !(0.0..=f.len).contains(&s) || o.abs() > f.half + 1e-9 {
             continue;
         }
-        let side = if (eye - f.o).dot(f.n) < 0.0 { -1.0 } else { 1.0 };
+        let side = if (eye - f.o).dot(f.n) < 0.0 {
+            -1.0
+        } else {
+            1.0
+        };
         return Some(f.o + f.u * s + f.n * (side * f.half) + v3(0.0, 0.0, z.clamp(0.0, f.h)));
     }
     None
@@ -156,7 +174,10 @@ pub fn face_point(ed: &Editor, p: V2, eye: V3, z: f64) -> Option<V3> {
 /// script click on a wall becomes in a 3D or section view.
 pub fn aim(ed: &Editor, ad: &dyn ViewAdapter, q: V2) -> Option<Pointer> {
     let h = wall_near(ed, q, ed.otool.radius)?;
-    let w = ed.walls.iter().find(|w| Target::Elem(Kind::Wall, w.id) == h.target)?;
+    let w = ed
+        .walls
+        .iter()
+        .find(|w| Target::Elem(Kind::Wall, w.id) == h.target)?;
     let f = frame(ed, w)?;
     let want = v2(h.axis.x, h.axis.y);
     [f.h, f.h / 2.0].into_iter().find_map(|z| {
@@ -184,21 +205,43 @@ mod tests {
         let ed = editor();
         let half = ed.current_type().unwrap().thickness() / 2.0;
         // from the south, level with the middle of the wall
-        let r = Ray3 { o: v3(2.0, -5.0, 1.0), d: v3(0.0, 1.0, 0.0) };
+        let r = Ray3 {
+            o: v3(2.0, -5.0, 1.0),
+            d: v3(0.0, 1.0, 0.0),
+        };
         let h = wall_hit(&ed, &r).unwrap();
         assert_eq!(h.feat, Feat::Side(-1));
         assert!((h.p - v3(2.0, -half, 1.0)).len() < 1e-9);
         assert!((h.n - v3(0.0, -1.0, 0.0)).len() < 1e-12);
-        assert_eq!(wall_local(&ed, ed.walls[0].id, h.p).map(|l| (l.0 * 1e6).round() / 1e6), Some(2.0));
+        assert_eq!(
+            wall_local(&ed, ed.walls[0].id, h.p).map(|l| (l.0 * 1e6).round() / 1e6),
+            Some(2.0)
+        );
         // past the end: no host
-        assert!(wall_hit(&ed, &Ray3 { o: v3(7.0, -5.0, 1.0), d: v3(0.0, 1.0, 0.0) }).is_none());
+        assert!(wall_hit(
+            &ed,
+            &Ray3 {
+                o: v3(7.0, -5.0, 1.0),
+                d: v3(0.0, 1.0, 0.0)
+            }
+        )
+        .is_none());
     }
 
     #[test]
     fn face_point_is_what_the_3d_ray_meets() {
         let ed = editor();
-        let cam = ddc_render::OrbitCamera { distance: 40.0, ..Default::default() };
-        let ad = View3dAdapter::new(&cam, [0.0, 0.0], [1600.0, 1200.0], 0.0, WorkPlane::level(ed.level, 0.0));
+        let cam = ddc_render::OrbitCamera {
+            distance: 40.0,
+            ..Default::default()
+        };
+        let ad = View3dAdapter::new(
+            &cam,
+            [0.0, 0.0],
+            [1600.0, 1200.0],
+            0.0,
+            WorkPlane::level(ed.level, 0.0),
+        );
         let mut ed = ed;
         ed.start_opening(crate::opening_tool::OpeningType::window());
         let w = face_point(&ed, v2(3.0, 0.03), ad.eye, 1.0).unwrap();
@@ -214,15 +257,23 @@ mod tests {
     #[test]
     fn section_click_on_the_far_wall_hosts_it() {
         let mut ed = Editor::new_in_memory().unwrap();
-        ed.commit_walls(vec![(v2(0.0, 0.0), v2(6.0, 0.0)), (v2(6.0, 0.0), v2(6.0, 4.0))]);
+        ed.commit_walls(vec![
+            (v2(0.0, 0.0), v2(6.0, 0.0)),
+            (v2(6.0, 0.0), v2(6.0, 4.0)),
+        ]);
         ed.start_opening(crate::opening_tool::OpeningType::window());
         let east = ed.walls[1].id;
         // a cut across the building looking at the east wall, one of the two directions
-        let hit = [(v2(3.0, -1.0), v2(3.0, 5.0)), (v2(3.0, 5.0), v2(3.0, -1.0))].into_iter().find_map(|(a, b)| {
-            let ad = SectionAdapter::new(1, a, b, v2(0.0, 0.0), 100.0, [1600.0, 1200.0])?;
-            aim(&ed, &ad, v2(6.0, 2.0))
-        });
-        let h = hit.expect("east wall under a section pointer").host.unwrap();
+        let hit = [(v2(3.0, -1.0), v2(3.0, 5.0)), (v2(3.0, 5.0), v2(3.0, -1.0))]
+            .into_iter()
+            .find_map(|(a, b)| {
+                let ad = SectionAdapter::new(1, a, b, v2(0.0, 0.0), 100.0, [1600.0, 1200.0])?;
+                aim(&ed, &ad, v2(6.0, 2.0))
+            });
+        let h = hit
+            .expect("east wall under a section pointer")
+            .host
+            .unwrap();
         assert_eq!(h.target, Target::Elem(Kind::Wall, east));
         let (along, _) = wall_local(&ed, east, h.p).unwrap();
         assert!((along - 2.0).abs() < 1e-6, "{along}");

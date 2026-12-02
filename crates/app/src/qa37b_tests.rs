@@ -85,9 +85,17 @@ fn length_field_table() {
         for m in [EN, RU] {
             let got = parse_edit_length_lang(r.0, u, &crate::expr_field::Scope::none(), m);
             if let Err(e) = &got {
-                assert!(!e.text(true).is_empty() && !e.text(false).is_empty(), "{:?}: silent refusal", r.0);
+                assert!(
+                    !e.text(true).is_empty() && !e.text(false).is_empty(),
+                    "{:?}: silent refusal",
+                    r.0
+                );
             }
-            assert!(matches_want(got.ok(), want_for(r, m)), "{:?} {u:?} {m:?}", r.0);
+            assert!(
+                matches_want(got.ok(), want_for(r, m)),
+                "{:?} {u:?} {m:?}",
+                r.0
+            );
         }
     }
 }
@@ -97,7 +105,11 @@ fn property_row_commit_table() {
     for (u, r) in rows() {
         for m in [EN, RU] {
             let got = len_commit(r.0, u, 0.0, 1.0e6, m);
-            assert!(matches_want(got.ok(), want_for(r, m)), "{:?} {u:?} {m:?}", r.0);
+            assert!(
+                matches_want(got.ok(), want_for(r, m)),
+                "{:?} {u:?} {m:?}",
+                r.0
+            );
         }
     }
 }
@@ -137,14 +149,35 @@ fn array_bar_value_table() {
 #[test]
 fn array_bar_count_and_value() {
     for m in [EN, RU] {
-        assert_eq!(read_typed("4 3 000", false, Units::Metric, m), Ok((Some(4), Some(3.0))));
-        assert_eq!(read_typed("4;300 mm", false, Units::Metric, m), Ok((Some(4), Some(0.3))));
-        assert_eq!(read_typed("4 2' 6\"", false, Units::Imperial, m).map(|x| x.0), Ok(Some(4)));
-        assert_eq!(read_typed("1;300", false, Units::Metric, m), Err(TypedErr::Count));
-        assert_eq!(read_typed("4.5 300", false, Units::Metric, m), Err(TypedErr::Count));
+        assert_eq!(
+            read_typed("4 3 000", false, Units::Metric, m),
+            Ok((Some(4), Some(3.0)))
+        );
+        assert_eq!(
+            read_typed("4;300 mm", false, Units::Metric, m),
+            Ok((Some(4), Some(0.3)))
+        );
+        assert_eq!(
+            read_typed("4 2' 6\"", false, Units::Imperial, m).map(|x| x.0),
+            Ok(Some(4))
+        );
+        assert_eq!(
+            read_typed("1;300", false, Units::Metric, m),
+            Err(TypedErr::Count)
+        );
+        assert_eq!(
+            read_typed("4.5 300", false, Units::Metric, m),
+            Err(TypedErr::Count)
+        );
     }
-    assert_eq!(read_typed("4 3,5", false, Units::Metric, EN), Err(TypedErr::CommaDecimal));
-    assert_eq!(read_typed("4 3,5", false, Units::Metric, RU), Ok((Some(4), Some(0.0035))));
+    assert_eq!(
+        read_typed("4 3,5", false, Units::Metric, EN),
+        Err(TypedErr::CommaDecimal)
+    );
+    assert_eq!(
+        read_typed("4 3,5", false, Units::Metric, RU),
+        Ok((Some(4), Some(0.0035)))
+    );
 }
 
 #[test]
@@ -174,9 +207,17 @@ fn plan_distance_bar_table() {
         for m in [EN, RU] {
             let got = typed_length(r.0, u, m);
             if let Err(e) = &got {
-                assert!(!e.text(true).is_empty() && !e.text(false).is_empty(), "{:?}: silent refusal", r.0);
+                assert!(
+                    !e.text(true).is_empty() && !e.text(false).is_empty(),
+                    "{:?}: silent refusal",
+                    r.0
+                );
             }
-            assert!(matches_want(got.ok(), want_for(r, m)), "{:?} {u:?} {m:?}", r.0);
+            assert!(
+                matches_want(got.ok(), want_for(r, m)),
+                "{:?} {u:?} {m:?}",
+                r.0
+            );
         }
     }
 }
@@ -212,8 +253,16 @@ fn plan_offset_typed_applies_or_refuses_visibly() {
                         Out::Refused(why) => why,
                         o => panic!("{:?} {m:?}: {o:?}", r.0),
                     };
-                    assert!(!why.is_empty() && !why.contains("pair_input."), "{:?}: {why}", r.0);
-                    assert!(same(t.opts.dist, before), "{:?} {m:?}: distance changed", r.0);
+                    assert!(
+                        !why.is_empty() && !why.contains("pair_input."),
+                        "{:?}: {why}",
+                        r.0
+                    );
+                    assert!(
+                        same(t.opts.dist, before),
+                        "{:?} {m:?}: distance changed",
+                        r.0
+                    );
                 }
             }
         }
@@ -263,15 +312,31 @@ fn tool_bar_polar_table() {
                 Ok(t) => panic!("{:?} {u:?} {m:?}: {t:?}", r.0),
                 Err(_) => None,
             };
-            assert!(matches_want(got, want_for(r, m)), "{:?} {u:?} {m:?}: {got:?}", r.0);
+            assert!(
+                matches_want(got, want_for(r, m)),
+                "{:?} {u:?} {m:?}: {got:?}",
+                r.0
+            );
         }
     }
     for m in [EN, RU] {
-        assert_eq!(parse_typed("3000<90", Units::Metric, m), Ok(Typed::Polar(Some(3.0), Some(90.0))));
-        assert_eq!(parse_typed("@1000;500", Units::Metric, m), Ok(Typed::Pair(1.0, 0.5)));
-        assert_eq!(parse_typed("@3 000;-1 500", Units::Metric, m), Ok(Typed::Pair(3.0, -1.5)));
+        assert_eq!(
+            parse_typed("3000<90", Units::Metric, m),
+            Ok(Typed::Polar(Some(3.0), Some(90.0)))
+        );
+        assert_eq!(
+            parse_typed("@1000;500", Units::Metric, m),
+            Ok(Typed::Pair(1.0, 0.5))
+        );
+        assert_eq!(
+            parse_typed("@3 000;-1 500", Units::Metric, m),
+            Ok(Typed::Pair(3.0, -1.5))
+        );
     }
-    assert_eq!(parse_typed("@1000;2,5", Units::Metric, RU), Ok(Typed::Pair(1.0, 0.0025)));
+    assert_eq!(
+        parse_typed("@1000;2,5", Units::Metric, RU),
+        Ok(Typed::Pair(1.0, 0.0025))
+    );
     assert!(parse_typed("@1000;2,5", Units::Metric, EN).is_err());
 }
 
@@ -302,7 +367,8 @@ fn shape_edit_elevation_table() {
             s.mark = m;
             s.grip = Some(Grip::Vertex(0, 1));
             let (dz0, shape0) = (s.dz, format!("{:?}", s.shape));
-            r.0.chars().for_each(|c| assert_eq!(s.handle(Event::Char(c)), None));
+            r.0.chars()
+                .for_each(|c| assert_eq!(s.handle(Event::Char(c)), None));
             assert_eq!(s.input, r.0, "the canvas keeps what was typed");
             assert_eq!(s.handle(Event::Key(Key::Enter)), None, "{:?}", r.0);
             match want_for(&r, m) {
@@ -356,7 +422,11 @@ fn plain_number_table() {
     for r in &rows {
         for m in [EN, RU] {
             let got = parse_locale_number(r.0, m).ok();
-            assert!(matches_want(got, want_for(r, m)), "{:?} {m:?}: {got:?}", r.0);
+            assert!(
+                matches_want(got, want_for(r, m)),
+                "{:?} {m:?}: {got:?}",
+                r.0
+            );
         }
     }
 }

@@ -20,13 +20,23 @@ fn temp_dir(tag: &str) -> PathBuf {
 fn finish(run: &mut Run, ed: &Editor) {
     let end = Instant::now() + Duration::from_secs(180);
     while !run.step(ed) {
-        assert!(Instant::now() < end, "the run did not end: {:?}", run.rows());
+        assert!(
+            Instant::now() < end,
+            "the run did not end: {:?}",
+            run.rows()
+        );
         std::thread::sleep(Duration::from_millis(2));
     }
 }
 
 fn files(run: &Run, kind: Kind) -> Vec<PathBuf> {
-    match &run.rows().iter().find(|r| r.kind == kind).expect("row").state {
+    match &run
+        .rows()
+        .iter()
+        .find(|r| r.kind == kind)
+        .expect("row")
+        .state
+    {
         State::Done { files, .. } => files.clone(),
         s => panic!("{kind:?}: {s:?}"),
     }
@@ -50,7 +60,10 @@ fn outputs_from_the_tool_arguments() {
     }
     let e = Outputs::from_json(&json!({"outputs": [], "ifc_schema": "IFC5"})).unwrap_err();
     assert!(e.contains("IFC4X3"), "{e}");
-    assert!(Outputs::from_json(&json!({})).is_err(), "outputs are required");
+    assert!(
+        Outputs::from_json(&json!({})).is_err(),
+        "outputs are required"
+    );
 }
 
 #[test]
@@ -107,7 +120,11 @@ fn drawings_and_every_file_from_one_action() {
         .filter_map(|l| l.split_once('=').map(|(_, r)| r.trim_start()))
         .filter(|r| r.starts_with("IFCDOOR(") || r.starts_with("IFCDOORSTANDARDCASE("))
         .count();
-    assert!(doors >= made.doors, "{doors} doors in the IFC of {}", made.doors);
+    assert!(
+        doors >= made.doors,
+        "{doors} doors in the IFC of {}",
+        made.doors
+    );
     assert_eq!(run.file_of(Kind::Ifc), Some(ifc[0].as_path()));
     assert!(run.retry().is_none(), "nothing to run again");
     // Undo takes the sheets back; the files stay as written
@@ -152,8 +169,14 @@ fn failures_name_the_next_step_and_the_rest_runs() {
             panic!("{:?}", run.rows());
         };
         assert_eq!(why, &crate::tr_lang(ru, "deliver.err.no_sheets", &[]));
-        assert!(why.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)) == ru, "{why}");
-        assert!(files(&run, Kind::Ifc)[0].is_file(), "the IFC is written all the same");
+        assert!(
+            why.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)) == ru,
+            "{why}"
+        );
+        assert!(
+            files(&run, Kind::Ifc)[0].is_file(),
+            "the IFC is written all the same"
+        );
         let again = run.retry().unwrap();
         assert_eq!(again.outputs().names(), ["pdf"]);
         let _ = std::fs::remove_dir_all(&dir);
@@ -185,7 +208,10 @@ fn review_says_why_it_cannot_run() {
     let mut r = Review::new(&app, false);
     r.drawings = false;
     r.outputs = Outputs::none();
-    assert_eq!(r.blocked(&app, false).unwrap(), crate::tr_lang(false, "deliver.why.nothing", &[]));
+    assert_eq!(
+        r.blocked(&app, false).unwrap(),
+        crate::tr_lang(false, "deliver.why.nothing", &[])
+    );
     r.outputs.pdf = true;
     let want = crate::tr_lang(false, "deliver.why.no_sheets", &[]);
     assert_eq!(r.blocked(&app, false).unwrap(), want);
@@ -198,7 +224,10 @@ fn review_says_why_it_cannot_run() {
     r.brief = "  a two-storey house  ".into();
     let ask = r.ask_text(false);
     assert!(ask.starts_with("a two-storey house\n"), "{ask}");
-    assert!(ask.contains("deliver_project") && ask.contains("ifc, ifc_schema IFC4X3"), "{ask}");
+    assert!(
+        ask.contains("deliver_project") && ask.contains("ifc, ifc_schema IFC4X3"),
+        "{ask}"
+    );
 }
 
 #[test]

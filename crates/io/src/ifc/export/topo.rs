@@ -306,7 +306,13 @@ pub(super) fn map_conversion(c: &mut Ctx, model: &Model, context: u32, len_unit:
     if sp.crs_code.trim().is_empty() || !finite {
         return;
     }
-    let opt = |v: &str| if v.trim().is_empty() { s(NONE) } else { text(v.trim()) };
+    let opt = |v: &str| {
+        if v.trim().is_empty() {
+            s(NONE)
+        } else {
+            text(v.trim())
+        }
+    };
     let crs = c.s.add(
         "IFCPROJECTEDCRS",
         &[

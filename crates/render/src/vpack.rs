@@ -600,7 +600,8 @@ mod tests {
         let deq = Deq::of(&b);
         // per axis: half a step plus the f32 rounding of the world coordinate (as in
         // half_millimetre_at_chunk_size_and_far_beyond), over the three axes of a corner
-        let ulp = (b.min.abs().max(b.max.abs()).max_element() + (b.max - b.min).max_element()) * f32::EPSILON;
+        let ulp = (b.min.abs().max(b.max.abs()).max_element() + (b.max - b.min).max_element())
+            * f32::EPSILON;
         let tol = 3f32.sqrt() * (deq.max_error() + 2.0 * ulp);
         let mut out = None;
         for last in [false, true] {
@@ -707,18 +708,34 @@ mod tests {
 
     /// An octahedron as a triangle soup (no shared indices), elongated like a hedge when `long`.
     fn soup_blob(tag: u32, long: f32) -> SceneMesh {
-        let ax = [Vec3::X * long, -Vec3::X * long, Vec3::Y, -Vec3::Y, Vec3::Z, -Vec3::Z];
+        let ax = [
+            Vec3::X * long,
+            -Vec3::X * long,
+            Vec3::Y,
+            -Vec3::Y,
+            Vec3::Z,
+            -Vec3::Z,
+        ];
         let mut positions: Vec<[f32; 3]> = vec![];
         let mut triangles = vec![];
         for (a, b) in [(0, 2), (2, 1), (1, 3), (3, 0)] {
             for c in [4, 5] {
-                let t = if c == 4 { [ax[a], ax[b], ax[c]] } else { [ax[b], ax[a], ax[c]] };
+                let t = if c == 4 {
+                    [ax[a], ax[b], ax[c]]
+                } else {
+                    [ax[b], ax[a], ax[c]]
+                };
                 let k = positions.len() as u32;
                 positions.extend(t.map(|p| <[f32; 3]>::from(p + Vec3::new(5.0, 3.0, 2.0))));
                 triangles.push([k, k + 1, k + 2]);
             }
         }
-        SceneMesh { element: 7, tag, positions, triangles }
+        SceneMesh {
+            element: 7,
+            tag,
+            positions,
+            triangles,
+        }
     }
 
     /// Foliage corners at one place share one smooth normal, pointing away from the crown core;
@@ -738,7 +755,10 @@ mod tests {
             assert!(n.dot(out) > 0.999, "{n} at {:?}", x.pos);
         }
         let mut flat = vec![];
-        tri_vertices(&soup_blob(crate::scene::tag_rgb([60, 120, 50], false), 1.0), &mut flat);
+        tri_vertices(
+            &soup_blob(crate::scene::tag_rgb([60, 120, 50], false), 1.0),
+            &mut flat,
+        );
         for t in flat.chunks_exact(3) {
             assert!(t.iter().all(|x| x.normal == t[0].normal));
             assert!(Vec3::from(t[0].normal).dot((Vec3::from(t[0].pos) - centre).normalize()) < 0.8);
@@ -746,7 +766,10 @@ mod tests {
         // a long crown (hedge) bends round its axis, not towards one centre point
         let mut hedge = vec![];
         tri_vertices(&soup_blob(leaves, 4.0), &mut hedge);
-        let top = hedge.iter().find(|x| (x.pos[2] - 3.0).abs() < 1e-5).unwrap();
+        let top = hedge
+            .iter()
+            .find(|x| (x.pos[2] - 3.0).abs() < 1e-5)
+            .unwrap();
         assert!(Vec3::from(top.normal).z > 0.999, "{:?}", top.normal);
     }
 
@@ -763,8 +786,14 @@ mod tests {
             for k in 0..s.count() {
                 let g = s.v[s.vertex_of(k) as usize];
                 let p = deq.pos(unpack_q(g.q));
-                let want = v.iter().find(|x| (Vec3::from(x.pos) - p).length() < 1e-3).unwrap();
-                assert!(angle_deg(unoct(g.n), Vec3::from(want.normal)) < 0.05, "corner {k}");
+                let want = v
+                    .iter()
+                    .find(|x| (Vec3::from(x.pos) - p).length() < 1e-3)
+                    .unwrap();
+                assert!(
+                    angle_deg(unoct(g.n), Vec3::from(want.normal)) < 0.05,
+                    "corner {k}"
+                );
             }
             // one vertex per place: the six tips, not 24 corners
             assert_eq!(s.v.len(), 6);
@@ -775,9 +804,15 @@ mod tests {
     #[test]
     fn foliage_has_no_crease_lines() {
         let mut l = vec![];
-        crease_vertices(&soup_blob(crate::scene::tag_foliage([60, 120, 50]), 1.0), &mut l);
+        crease_vertices(
+            &soup_blob(crate::scene::tag_foliage([60, 120, 50]), 1.0),
+            &mut l,
+        );
         assert!(l.is_empty());
-        crease_vertices(&soup_blob(crate::scene::tag_rgb([60, 120, 50], false), 1.0), &mut l);
+        crease_vertices(
+            &soup_blob(crate::scene::tag_rgb([60, 120, 50], false), 1.0),
+            &mut l,
+        );
         assert!(!l.is_empty());
     }
 }

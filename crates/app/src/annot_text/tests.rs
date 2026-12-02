@@ -602,8 +602,10 @@ fn hint_strings_exist_in_both_languages() {
 #[test]
 fn detail_line_in_drafting_not_in_plan() {
     let mut e = editor();
-    e.run_op(OpFn(Arc::new(|m| m.add_drafting("Detail", 10.0).map(|_| ()))))
-        .unwrap();
+    e.run_op(OpFn(Arc::new(|m| {
+        m.add_drafting("Detail", 10.0).map(|_| ())
+    })))
+    .unwrap();
     let d = e.model.draftings().unwrap()[0].id;
     let view = AnnoView::Drafting(d);
     let vw = Vw {
@@ -665,15 +667,18 @@ fn generic_move_rotate_copy_of_an_annotation_are_one_undo_each() {
     let t = ddc_model::Target::Anno(id);
     let close = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9;
 
-    e.run_op(OpFn(Arc::new(move |m: &mut Model| m.move_elements(&[t], (1.0, 2.0)))))
-        .unwrap();
+    e.run_op(OpFn(Arc::new(move |m: &mut Model| {
+        m.move_elements(&[t], (1.0, 2.0))
+    })))
+    .unwrap();
     let g = e.model.anno(id).unwrap().shape.grips();
     assert!(close(g[0], (g0[0].0 + 1.0, g0[0].1 + 2.0)), "{g:?}");
     e.undo();
     assert_eq!(e.model.anno(id).unwrap().shape, before);
 
     e.run_op(OpFn(Arc::new(move |m: &mut Model| {
-        m.rotate_elements(&[t], (0.0, 0.0), std::f64::consts::PI, false).map(|_| ())
+        m.rotate_elements(&[t], (0.0, 0.0), std::f64::consts::PI, false)
+            .map(|_| ())
     })))
     .unwrap();
     let g = e.model.anno(id).unwrap().shape.grips();
@@ -694,8 +699,10 @@ fn generic_move_rotate_copy_of_an_annotation_are_one_undo_each() {
 /// A plan line and a drafting-view line; the drafting view is on screen.
 fn plan_and_drafting(e: &mut Editor) -> (i64, i64, i64) {
     let pid = with_line(e);
-    e.run_op(OpFn(Arc::new(|m| m.add_drafting("Detail", 10.0).map(|_| ()))))
-        .unwrap();
+    e.run_op(OpFn(Arc::new(|m| {
+        m.add_drafting("Detail", 10.0).map(|_| ())
+    })))
+    .unwrap();
     let d = e.model.draftings().unwrap()[0].id;
     let view = AnnoView::Drafting(d);
     let vw = Vw {
@@ -765,7 +772,10 @@ fn drafting_move_rotate_copy_change_only_that_view_one_undo_each() {
     t.click_snapped(&mut e, v2(0.0, 1.0));
     assert_eq!(e.undo_len(), steps + 1);
     let p = line_pts(&e, did);
-    assert!((p[1].0).abs() < 1e-9 && (p[1].1 - 4.0).abs() < 1e-9, "{p:?}");
+    assert!(
+        (p[1].0).abs() < 1e-9 && (p[1].1 - 4.0).abs() < 1e-9,
+        "{p:?}"
+    );
     assert_eq!(line_pts(&e, pid), plan_was);
     e.undo();
     assert_eq!(line_pts(&e, did), was);
@@ -827,9 +837,17 @@ fn detail_line_takes_typed_lengths_like_the_wall_tool() {
     e.handle(Event::Key(Key::Enter));
     let all = plan(&e);
     assert_eq!(all.len(), 1, "typed points finish into one line");
-    let AnnoShape::Line { pts, .. } = &all[0].shape else { panic!("{:?}", all[0].shape) };
+    let AnnoShape::Line { pts, .. } = &all[0].shape else {
+        panic!("{:?}", all[0].shape)
+    };
     assert_eq!(pts.len(), 3);
-    assert!((pts[1].0 - 3.0).abs() < 1e-6 && pts[1].1.abs() < 1e-6, "{pts:?}");
-    assert!((pts[2].0 - 3.0).abs() < 1e-6 && (pts[2].1 - 2.0).abs() < 1e-6, "{pts:?}");
+    assert!(
+        (pts[1].0 - 3.0).abs() < 1e-6 && pts[1].1.abs() < 1e-6,
+        "{pts:?}"
+    );
+    assert!(
+        (pts[2].0 - 3.0).abs() < 1e-6 && (pts[2].1 - 2.0).abs() < 1e-6,
+        "{pts:?}"
+    );
     assert!(e.wall_draft().input.is_empty());
 }

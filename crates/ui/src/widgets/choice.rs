@@ -30,7 +30,11 @@ fn full_width(ui: &Ui, th: &Theme, mark_w: f32, label: &str) -> f32 {
     if label.is_empty() {
         return mark_w;
     }
-    let g = ui.painter().layout_no_wrap(crate::rtl::display(label).into_owned(), th.font(Role::Body), th.sem().text_primary);
+    let g = ui.painter().layout_no_wrap(
+        crate::rtl::display(label).into_owned(),
+        th.font(Role::Body),
+        th.sem().text_primary,
+    );
     mark_w + space::SM + g.size().x
 }
 
@@ -213,7 +217,10 @@ fn toggle_shown(ui: &mut Ui, th: &Theme, on: &mut bool, label: &str, name: &str)
     let kc = egui::pos2(x, track.center().y);
     if enabled {
         let sh = th.shadow(1);
-        p.add(sh.as_shape(Rect::from_center_size(kc, Vec2::splat(TOGGLE_THUMB)), knob_r));
+        p.add(sh.as_shape(
+            Rect::from_center_size(kc, Vec2::splat(TOGGLE_THUMB)),
+            knob_r,
+        ));
     }
     p.circle_filled(kc, knob_r, knob);
     if paint_label(ui, th, text, label, enabled) {
@@ -235,17 +242,37 @@ pub fn radio(ui: &mut Ui, th: &Theme, selected: bool, label: &str) -> Response {
     let (fill, line) = if !enabled {
         (s.bg_sunken, s.border_subtle)
     } else if selected {
-        (s.accent, if resp.hovered() { s.accent_hover } else { s.accent })
+        (
+            s.accent,
+            if resp.hovered() {
+                s.accent_hover
+            } else {
+                s.accent
+            },
+        )
     } else if resp.hovered() {
         (s.bg_input, s.border_strong)
     } else {
         (s.bg_input, s.border_control)
     };
-    let fill = if selected && enabled && resp.hovered() { s.accent_hover } else { fill };
+    let fill = if selected && enabled && resp.hovered() {
+        s.accent_hover
+    } else {
+        fill
+    };
     let p = ui.painter();
-    p.circle(c, control::CHECK / 2.0, fill, Stroke::new(stroke::CONTROL, line));
+    p.circle(
+        c,
+        control::CHECK / 2.0,
+        fill,
+        Stroke::new(stroke::CONTROL, line),
+    );
     if selected {
-        let dot = if enabled { s.accent_text_on } else { s.text_disabled };
+        let dot = if enabled {
+            s.accent_text_on
+        } else {
+            s.text_disabled
+        };
         p.circle_filled(c, RADIO_DOT / 2.0, dot);
     }
     if paint_label(ui, th, text, label, enabled) {
@@ -277,22 +304,22 @@ pub fn slider(
 ) -> Response {
     let (lo, hi) = (*range.start(), *range.end());
     let w = ui.available_width().clamp(96.0, 240.0);
-    let (rect, mut resp) =
-        ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click_and_drag());
+    let (rect, mut resp) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click_and_drag());
     let enabled = ui.is_enabled();
     let half = SLIDER_THUMB_HOT / 2.0;
     let span = (rect.width() - 2.0 * half).max(1.0);
     let before = *value;
     if enabled {
-        if let Some(p) = resp.interact_pointer_pos().filter(|_| resp.is_pointer_button_down_on() || resp.clicked()) {
+        if let Some(p) = resp
+            .interact_pointer_pos()
+            .filter(|_| resp.is_pointer_button_down_on() || resp.clicked())
+        {
             let f = ((p.x - rect.left() - half) / span).clamp(0.0, 1.0);
             *value = lo + f * (hi - lo);
         }
         if resp.has_focus() {
             let k = ui.input(|i| {
-                let d = |a: Key, b: Key| {
-                    (i.key_pressed(a) as i32 - i.key_pressed(b) as i32) as f32
-                };
+                let d = |a: Key, b: Key| (i.key_pressed(a) as i32 - i.key_pressed(b) as i32) as f32;
                 (
                     d(Key::ArrowRight, Key::ArrowLeft) + d(Key::ArrowUp, Key::ArrowDown),
                     d(Key::PageUp, Key::PageDown),
@@ -317,9 +344,7 @@ pub fn slider(
         resp.mark_changed();
     }
     let v = *value;
-    resp.widget_info(|| {
-        egui::WidgetInfo::slider(enabled, v as f64, "")
-    });
+    resp.widget_info(|| egui::WidgetInfo::slider(enabled, v as f64, ""));
     let s = th.sem();
     let f = if hi > lo { (v - lo) / (hi - lo) } else { 0.0 };
     let cx = rect.left() + half + f * span;
@@ -345,7 +370,10 @@ pub fn slider(
     p.rect_filled(track.with_max_x(cx.max(track.left())), pill, fillc);
     let kc = egui::pos2(cx, y);
     if enabled {
-        p.add(th.shadow(1).as_shape(Rect::from_center_size(kc, Vec2::splat(2.0 * r)), r));
+        p.add(
+            th.shadow(1)
+                .as_shape(Rect::from_center_size(kc, Vec2::splat(2.0 * r)), r),
+        );
     }
     p.circle(
         kc,
@@ -353,7 +381,11 @@ pub fn slider(
         if enabled { s.bg_elevated } else { s.bg_sunken },
         Stroke::new(
             stroke::CONTROL,
-            if enabled { s.border_control } else { s.border_subtle },
+            if enabled {
+                s.border_control
+            } else {
+                s.border_subtle
+            },
         ),
     );
     resp
@@ -392,7 +424,12 @@ mod tests {
         }
     }
 
-    fn shapes(ctx: &egui::Context, th: &Theme, on: bool, f: impl Fn(&mut Ui, &Theme, &mut bool)) -> Vec<Shape> {
+    fn shapes(
+        ctx: &egui::Context,
+        th: &Theme,
+        on: bool,
+        f: impl Fn(&mut Ui, &Theme, &mut bool),
+    ) -> Vec<Shape> {
         let mut v = on;
         let out = ctx.run(Default::default(), |c| {
             egui::CentralPanel::default().show(c, |ui| f(ui, th, &mut v));
@@ -402,7 +439,18 @@ mod tests {
 
     #[test]
     fn metrics_sit_on_the_grid() {
-        for v in [TOGGLE_W, TOGGLE_H, TOGGLE_THUMB, control::CHECK, ROW_H, DASH_W, RADIO_DOT, SLIDER_THUMB, SLIDER_THUMB_HOT, SLIDER_TRACK_H] {
+        for v in [
+            TOGGLE_W,
+            TOGGLE_H,
+            TOGGLE_THUMB,
+            control::CHECK,
+            ROW_H,
+            DASH_W,
+            RADIO_DOT,
+            SLIDER_THUMB,
+            SLIDER_THUMB_HOT,
+            SLIDER_TRACK_H,
+        ] {
             assert_eq!(v % 2.0, 0.0, "{v}");
         }
         for v in [TOGGLE_W, control::CHECK, ROW_H, SLIDER_THUMB] {
@@ -425,7 +473,10 @@ mod tests {
             });
         });
         sh.extend(out.shapes.into_iter().map(|s| s.shape));
-        assert!(rect.width() > TOGGLE_W + space::SM + 20.0, "label is part of the hit rect");
+        assert!(
+            rect.width() > TOGGLE_W + space::SM + 20.0,
+            "label is part of the hit rect"
+        );
         assert_eq!(bare.size(), Vec2::new(TOGGLE_W, ROW_H));
         let track = sh.iter().find_map(|s| match s {
             Shape::Rect(r) if (r.rect.height() - TOGGLE_H).abs() < 0.01 => Some(r.rect),
@@ -481,14 +532,24 @@ mod tests {
         });
         let l = tick.expect("tick");
         assert_eq!(l.stroke.width, TICK_STROKE);
-        assert_eq!(l.stroke.color, egui::epaint::ColorMode::Solid(th.sem().accent_text_on));
-        let (mut lo, mut hi) = (egui::Pos2::new(f32::MAX, f32::MAX), egui::Pos2::new(f32::MIN, f32::MIN));
+        assert_eq!(
+            l.stroke.color,
+            egui::epaint::ColorMode::Solid(th.sem().accent_text_on)
+        );
+        let (mut lo, mut hi) = (
+            egui::Pos2::new(f32::MAX, f32::MAX),
+            egui::Pos2::new(f32::MIN, f32::MIN),
+        );
         for p in &l.points {
             lo = lo.min(*p);
             hi = hi.max(*p);
         }
         let mid = Rect::from_min_max(lo, hi).center();
-        assert!((mid - b.rect.center()).abs().max_elem() <= 0.5, "{mid:?} vs {:?}", b.rect.center());
+        assert!(
+            (mid - b.rect.center()).abs().max_elem() <= 0.5,
+            "{mid:?} vs {:?}",
+            b.rect.center()
+        );
     }
 
     #[test]
@@ -500,7 +561,9 @@ mod tests {
                 checkbox_mixed(ui, &th, &mut v, true, "");
             });
         });
-        assert!(out.shapes.iter().any(|s| matches!(&s.shape, Shape::Rect(r) if r.rect.size() == Vec2::new(DASH_W, DASH_H))));
+        assert!(out.shapes.iter().any(
+            |s| matches!(&s.shape, Shape::Rect(r) if r.rect.size() == Vec2::new(DASH_W, DASH_H))
+        ));
     }
 
     #[test]
@@ -521,13 +584,22 @@ mod tests {
             });
             let circles: Vec<_> = sh
                 .iter()
-                .filter_map(|s| if let Shape::Circle(c) = s { Some(c.clone()) } else { None })
+                .filter_map(|s| {
+                    if let Shape::Circle(c) = s {
+                        Some(c.clone())
+                    } else {
+                        None
+                    }
+                })
                 .collect();
             assert!(circles.iter().any(|c| c.radius == control::CHECK / 2.0));
             let dot = circles.iter().find(|c| c.radius == RADIO_DOT / 2.0);
             assert_eq!(dot.is_some(), sel);
             if let Some(d) = dot {
-                let ring = circles.iter().find(|c| c.radius == control::CHECK / 2.0).unwrap();
+                let ring = circles
+                    .iter()
+                    .find(|c| c.radius == control::CHECK / 2.0)
+                    .unwrap();
                 assert!((d.center - ring.center).abs().max_elem() <= 0.5);
             }
         }
@@ -625,29 +697,46 @@ mod tests {
                 Shape::Rect(r) if r.fill == th.c("bg.sunken") => Some(r.clone()),
                 _ => None,
             });
-            assert_eq!(track.expect("track").corner_radius.nw, th.radius("md") as u8);
+            assert_eq!(
+                track.expect("track").corner_radius.nw,
+                th.radius("md") as u8
+            );
             assert!(h >= th.d().control - 0.01);
         }
     }
 
     /// Software-rasterises the frame's meshes (solid vertex colours, source-over) and returns the
     /// pixel under the point `(x, y)` given in points.
-    fn probe(ctx: &egui::Context, out: &egui::FullOutput, bg: egui::Color32, at: egui::Pos2) -> egui::Color32 {
+    fn probe(
+        ctx: &egui::Context,
+        out: &egui::FullOutput,
+        bg: egui::Color32,
+        at: egui::Pos2,
+    ) -> egui::Color32 {
         let ppp = out.pixels_per_point;
         let (px, py) = (at.x * ppp, at.y * ppp);
         let mut acc = [bg.r() as f32, bg.g() as f32, bg.b() as f32];
         for cp in ctx.tessellate(out.shapes.clone(), ppp) {
-            let egui::epaint::Primitive::Mesh(m) = cp.primitive else { continue };
+            let egui::epaint::Primitive::Mesh(m) = cp.primitive else {
+                continue;
+            };
             if !cp.clip_rect.contains(at) {
                 continue;
             }
             for t in m.indices.chunks_exact(3) {
-                let v = [&m.vertices[t[0] as usize], &m.vertices[t[1] as usize], &m.vertices[t[2] as usize]];
+                let v = [
+                    &m.vertices[t[0] as usize],
+                    &m.vertices[t[1] as usize],
+                    &m.vertices[t[2] as usize],
+                ];
                 let p = |i: usize| (v[i].pos.x * ppp, v[i].pos.y * ppp);
                 let (a, b, c) = (p(0), p(1), p(2));
-                let e = |p0: (f32, f32), p1: (f32, f32)| (p1.0 - p0.0) * (py - p0.1) - (p1.1 - p0.1) * (px - p0.0);
+                let e = |p0: (f32, f32), p1: (f32, f32)| {
+                    (p1.0 - p0.0) * (py - p0.1) - (p1.1 - p0.1) * (px - p0.0)
+                };
                 let (w0, w1, w2) = (e(b, c), e(c, a), e(a, b));
-                let inside = (w0 >= 0.0 && w1 >= 0.0 && w2 >= 0.0) || (w0 <= 0.0 && w1 <= 0.0 && w2 <= 0.0);
+                let inside =
+                    (w0 >= 0.0 && w1 >= 0.0 && w2 >= 0.0) || (w0 <= 0.0 && w1 <= 0.0 && w2 <= 0.0);
                 if !inside {
                     continue;
                 }
@@ -668,11 +757,18 @@ mod tests {
                 }
             }
         }
-        egui::Color32::from_rgb(acc[0].round() as u8, acc[1].round() as u8, acc[2].round() as u8)
+        egui::Color32::from_rgb(
+            acc[0].round() as u8,
+            acc[1].round() as u8,
+            acc[2].round() as u8,
+        )
     }
 
     fn near(a: egui::Color32, b: egui::Color32) -> bool {
-        a.to_array().iter().zip(b.to_array()).all(|(x, y)| (*x as i32 - y as i32).abs() <= 2)
+        a.to_array()
+            .iter()
+            .zip(b.to_array())
+            .all(|(x, y)| (*x as i32 - y as i32).abs() <= 2)
     }
 
     /// Renders one unlabelled control at `ppp` and returns the frame, its rect and the panel fill.
@@ -688,16 +784,21 @@ mod tests {
             screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::splat(120.0))),
             viewports: std::iter::once((
                 egui::ViewportId::ROOT,
-                egui::ViewportInfo { native_pixels_per_point: Some(ppp), ..Default::default() },
+                egui::ViewportInfo {
+                    native_pixels_per_point: Some(ppp),
+                    ..Default::default()
+                },
             ))
             .collect(),
             ..Default::default()
         };
         ctx.set_pixels_per_point(ppp);
         let out = ctx.run(input, |c| {
-            egui::CentralPanel::default().frame(egui::Frame::NONE).show(c, |ui| {
-                rect = f(ui, &th);
-            });
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(c, |ui| {
+                    rect = f(ui, &th);
+                });
         });
         (ctx, out, rect, egui::Color32::TRANSPARENT)
     }
@@ -709,31 +810,78 @@ mod tests {
             let s = th.sem();
             for ppp in [1.0_f32, 2.0] {
                 // checkbox on: corner is accent, a point on the tick is text_on, off is bg_input
-                let (ctx, out, r, bg) = render(mode, ppp, |ui, th| checkbox(ui, th, &mut true.clone(), "").rect);
-                let b = Rect::from_min_size(r.min + Vec2::new(0.0, (r.height() - 16.0) / 2.0), Vec2::splat(16.0));
-                assert!(near(probe(&ctx, &out, bg, b.center() + Vec2::new(-6.0, -6.0)), s.accent), "{mode:?} {ppp} fill");
-                assert!(near(probe(&ctx, &out, bg, b.center() + Vec2::new(1.25, 0.0)), s.accent_text_on), "{mode:?} {ppp} tick");
-                let (ctx, out, r, bg) = render(mode, ppp, |ui, th| checkbox(ui, th, &mut false.clone(), "").rect);
+                let (ctx, out, r, bg) = render(mode, ppp, |ui, th| {
+                    checkbox(ui, th, &mut true.clone(), "").rect
+                });
+                let b = Rect::from_min_size(
+                    r.min + Vec2::new(0.0, (r.height() - 16.0) / 2.0),
+                    Vec2::splat(16.0),
+                );
+                assert!(
+                    near(
+                        probe(&ctx, &out, bg, b.center() + Vec2::new(-6.0, -6.0)),
+                        s.accent
+                    ),
+                    "{mode:?} {ppp} fill"
+                );
+                assert!(
+                    near(
+                        probe(&ctx, &out, bg, b.center() + Vec2::new(1.25, 0.0)),
+                        s.accent_text_on
+                    ),
+                    "{mode:?} {ppp} tick"
+                );
+                let (ctx, out, r, bg) = render(mode, ppp, |ui, th| {
+                    checkbox(ui, th, &mut false.clone(), "").rect
+                });
                 let c = r.center();
-                assert!(near(probe(&ctx, &out, bg, c), s.bg_input), "{mode:?} {ppp} off");
+                assert!(
+                    near(probe(&ctx, &out, bg, c), s.bg_input),
+                    "{mode:?} {ppp} off"
+                );
                 // toggle: thumb centre sits on the inset stop
                 for on in [false, true] {
-                    let (ctx, out, r, bg) = render(mode, ppp, move |ui, th| toggle_bare(ui, th, &mut on.clone(), "x").rect);
-                    let kx = if on { r.right() - 2.0 - 6.0 } else { r.left() + 2.0 + 6.0 };
-                    let want = if on { s.accent_text_on } else { s.control_thumb };
-                    assert!(near(probe(&ctx, &out, bg, egui::pos2(kx, r.center().y)), want), "{mode:?} {ppp} thumb on={on}");
+                    let (ctx, out, r, bg) = render(mode, ppp, move |ui, th| {
+                        toggle_bare(ui, th, &mut on.clone(), "x").rect
+                    });
+                    let kx = if on {
+                        r.right() - 2.0 - 6.0
+                    } else {
+                        r.left() + 2.0 + 6.0
+                    };
+                    let want = if on {
+                        s.accent_text_on
+                    } else {
+                        s.control_thumb
+                    };
+                    assert!(
+                        near(probe(&ctx, &out, bg, egui::pos2(kx, r.center().y)), want),
+                        "{mode:?} {ppp} thumb on={on}"
+                    );
                     let tx = if on { r.left() + 2.0 } else { r.right() - 2.0 };
                     let want = if on { s.accent } else { s.control_track };
-                    assert!(near(probe(&ctx, &out, bg, egui::pos2(tx, r.center().y)), want), "{mode:?} {ppp} track on={on}");
+                    assert!(
+                        near(probe(&ctx, &out, bg, egui::pos2(tx, r.center().y)), want),
+                        "{mode:?} {ppp} track on={on}"
+                    );
                 }
                 // radio selected: dot is text_on, ring body accent; unselected: centre is bg_input
                 let (ctx, out, r, bg) = render(mode, ppp, |ui, th| radio(ui, th, true, "").rect);
                 let c = egui::pos2(r.left() + 8.0, r.center().y);
-                assert!(near(probe(&ctx, &out, bg, c), s.accent_text_on), "{mode:?} {ppp} dot");
-                assert!(near(probe(&ctx, &out, bg, c + Vec2::new(5.5, 0.0)), s.accent), "{mode:?} {ppp} ring");
+                assert!(
+                    near(probe(&ctx, &out, bg, c), s.accent_text_on),
+                    "{mode:?} {ppp} dot"
+                );
+                assert!(
+                    near(probe(&ctx, &out, bg, c + Vec2::new(5.5, 0.0)), s.accent),
+                    "{mode:?} {ppp} ring"
+                );
                 let (ctx, out, r, bg) = render(mode, ppp, |ui, th| radio(ui, th, false, "").rect);
                 let c = egui::pos2(r.left() + 8.0, r.center().y);
-                assert!(near(probe(&ctx, &out, bg, c), s.bg_input), "{mode:?} {ppp} empty");
+                assert!(
+                    near(probe(&ctx, &out, bg, c), s.bg_input),
+                    "{mode:?} {ppp} empty"
+                );
             }
         }
     }
@@ -743,9 +891,18 @@ mod tests {
         for mode in [Mode::Light, Mode::Dark] {
             let (_, th) = ready(mode);
             let s = th.sem();
-            assert!(contrast(s.accent_text_on, s.accent) >= 4.5, "{mode:?} tick on accent");
-            assert!(contrast(s.control_track, s.bg_panel) >= 3.0, "{mode:?} off track");
-            assert!(contrast(s.border_control, s.bg_panel) >= 3.0, "{mode:?} box border");
+            assert!(
+                contrast(s.accent_text_on, s.accent) >= 4.5,
+                "{mode:?} tick on accent"
+            );
+            assert!(
+                contrast(s.control_track, s.bg_panel) >= 3.0,
+                "{mode:?} off track"
+            );
+            assert!(
+                contrast(s.border_control, s.bg_panel) >= 3.0,
+                "{mode:?} box border"
+            );
             assert!(contrast(s.accent, s.bg_panel) >= 3.0, "{mode:?} on state");
         }
     }

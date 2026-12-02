@@ -23,7 +23,12 @@ use std::sync::mpsc;
 
 const KEY: &str = "gen_rules";
 const CLIENT: &str = "rules";
-const TABS: [&str; 4] = ["gen.tab.rules", "gen.tab.conflicts", "gen.tab.variants", "gen.tab.explain"];
+const TABS: [&str; 4] = [
+    "gen.tab.rules",
+    "gen.tab.conflicts",
+    "gen.tab.variants",
+    "gen.tab.explain",
+];
 const WEIGHT_MAX: f64 = 10.0;
 const SKETCH_H: f32 = 96.0;
 const SEARCH_GLYPH_X: f32 = space::SM;
@@ -126,8 +131,18 @@ pub fn source(ed: &Editor) -> Option<(String, J)> {
 
 fn load(pid: String, brief: J) -> Cur {
     match gen_rules::build(&brief) {
-        Ok(b) => Cur { rows: gen_rules::rows(&brief, &b.spec, Some(&b.score)), pid, brief, error: None },
-        Err(e) => Cur { rows: vec![], pid, brief, error: Some(e) },
+        Ok(b) => Cur {
+            rows: gen_rules::rows(&brief, &b.spec, Some(&b.score)),
+            pid,
+            brief,
+            error: None,
+        },
+        Err(e) => Cur {
+            rows: vec![],
+            pid,
+            brief,
+            error: Some(e),
+        },
     }
 }
 
@@ -144,19 +159,33 @@ pub fn step_of(d: &RuleDef) -> (f64, usize) {
 
 /// The value the row shows: the pending one, the one in force, the default, the minimum.
 pub fn shown(r: &RuleRow, e: Option<&Edit>) -> f64 {
-    e.and_then(|e| e.value).or(r.value).or(r.def.default).unwrap_or(r.def.min)
+    e.and_then(|e| e.value)
+        .or(r.value)
+        .or(r.def.default)
+        .unwrap_or(r.def.min)
 }
 
 /// The `set_rule`, `lock` and `unlock` calls of the pending changes, releases first so a rule
 /// unlocked here can change, locks last so a rule locked here keeps its new value.
-pub fn calls(pid: &str, edits: &BTreeMap<String, Edit>, locks: &BTreeMap<String, bool>) -> Vec<(String, J)> {
+pub fn calls(
+    pid: &str,
+    edits: &BTreeMap<String, Edit>,
+    locks: &BTreeMap<String, bool>,
+) -> Vec<(String, J)> {
     let mut out = vec![];
     let targets = |on: bool| -> Vec<J> {
-        locks.iter().filter(|l| *l.1 == on).map(|l| json!({"rule": l.0})).collect()
+        locks
+            .iter()
+            .filter(|l| *l.1 == on)
+            .map(|l| json!({"rule": l.0}))
+            .collect()
     };
     let off = targets(false);
     if !off.is_empty() {
-        out.push(("unlock".to_string(), json!({"targets": off, "project": pid})));
+        out.push((
+            "unlock".to_string(),
+            json!({"targets": off, "project": pid}),
+        ));
     }
     let patch: Map<String, J> = edits
         .iter()
@@ -188,14 +217,20 @@ pub fn conflict_of(brief: &J, changes: Option<&J>) -> Option<ConflictView> {
     gen_rules::conflicts(brief, changes).map(|c| ConflictView {
         error: c.error.clone(),
         labels: c.labels.clone(),
-        fixes: c.fixes.iter().map(|f| (f.rule.clone(), f.value.clone(), f.clone())).collect(),
+        fixes: c
+            .fixes
+            .iter()
+            .map(|f| (f.rule.clone(), f.value.clone(), f.clone()))
+            .collect(),
     })
 }
 
 /// A fix taken: its value becomes the pending value of its rule.
 pub fn take_fix(edits: &mut BTreeMap<String, Edit>, rule: &str, value: &J) -> Result<(), String> {
     let d = rules::def(rule).ok_or(format!("no rule {rule}"))?;
-    let x = d.parse_value(value).ok_or(format!("{rule}: must be {}", d.takes()))?;
+    let x = d
+        .parse_value(value)
+        .ok_or(format!("{rule}: must be {}", d.takes()))?;
     edits.entry(rule.to_string()).or_default().value = Some(x);
     Ok(())
 }
@@ -210,7 +245,12 @@ pub fn variants_of(brief: &J, seed: u64) -> Result<Vec<VarView>, String> {
             let mut outlines = vec![vec![(0.0, 0.0), (w, 0.0), (w, d), (0.0, d)]];
             outlines.extend(x.project.court.clone());
             outlines.extend(x.project.podium.clone());
-            VarView { set: x.set.clone(), penalty: x.score.total(), tiers: x.score.tiers(), outlines }
+            VarView {
+                set: x.set.clone(),
+                penalty: x.score.total(),
+                tiers: x.score.tiers(),
+                outlines,
+            }
         })
         .collect())
 }
@@ -255,7 +295,11 @@ fn poll<T>(job: &mut Option<Job<T>>, into: &mut Option<Result<T, String>>) {
 /// What the person sees of a tool answer: its reason, or its error.
 pub fn note_of(o: &ToolOutcome) -> String {
     let v: J = serde_json::from_str(&o.text).unwrap_or(J::Null);
-    let pick = if o.is_error { ["error", "why"] } else { ["why", "error"] };
+    let pick = if o.is_error {
+        ["error", "why"]
+    } else {
+        ["why", "error"]
+    };
     pick.iter()
         .find_map(|k| v[*k].as_str().map(str::to_string))
         .unwrap_or_else(|| o.text.chars().take(240).collect())
@@ -297,7 +341,11 @@ fn value_text(d: &RuleDef, v: &J, cat: &Catalog) -> String {
         Some(x) if d.flag => cat.t(if x > 0.5 { "gen.yes" } else { "gen.no" }),
         Some(x) => {
             let n = widgets::field::format_number(x, step_of(d).1, nf);
-            if d.unit.is_empty() { n } else { format!("{n} {}", d.unit) }
+            if d.unit.is_empty() {
+                n
+            } else {
+                format!("{n} {}", d.unit)
+            }
         }
         None => v.to_string(),
     }
@@ -311,7 +359,12 @@ fn sync(w: &mut Win, ed: &Editor) {
     }
     w.at = key;
     // the window builds and compares only: it reads the terrain the model has now
-    w.cur = src.map(|(pid, brief)| load(pid, crate::ai::project_plan::with_model_terrain(&ed.model, &brief)));
+    w.cur = src.map(|(pid, brief)| {
+        load(
+            pid,
+            crate::ai::project_plan::with_model_terrain(&ed.model, &brief),
+        )
+    });
     w.conflict = None;
     w.vars = None;
     if let Some(c) = &w.cur {
@@ -364,7 +417,14 @@ fn rules_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
     }
 }
 
-fn rule_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, w: &mut Win, r: &RuleRow, cat: &Catalog, nf: NumberFormat) {
+fn rule_row(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    w: &mut Win,
+    r: &RuleRow,
+    cat: &Catalog,
+    nf: NumberFormat,
+) {
     let d = r.def;
     let id = d.id.as_str();
     let title = rule_title(cat, id);
@@ -381,7 +441,12 @@ fn rule_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, w: &mut Win, r: &RuleRow, cat
                 }
             }
             ui.add(egui::Label::new(egui::RichText::new(&title).strong()).truncate());
-            widgets::badge(ui, th, &cat.t(&format!("gen.src.{}", r.source)), Tone::Neutral);
+            widgets::badge(
+                ui,
+                th,
+                &cat.t(&format!("gen.src.{}", r.source)),
+                Tone::Neutral,
+            );
             if r.limiting() {
                 let c = widgets::field::format_number(r.cost, 3, nf);
                 widgets::badge(ui, th, &cat.tf("gen.cost", &[("cost", &c)]), Tone::Warning);
@@ -409,7 +474,16 @@ fn rule_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, w: &mut Win, r: &RuleRow, cat
                 }
             } else {
                 let (step, dec) = step_of(d);
-                if widgets::field::slider(ui, th, ("gen_rules.v", id), &mut x, (d.min, d.max), step, dec, nf) {
+                if widgets::field::slider(
+                    ui,
+                    th,
+                    ("gen_rules.v", id),
+                    &mut x,
+                    (d.min, d.max),
+                    step,
+                    dec,
+                    nf,
+                ) {
                     e.value = Some(x);
                 }
             }
@@ -421,9 +495,15 @@ fn rule_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, w: &mut Win, r: &RuleRow, cat
             );
             kit::hint(ui, cat.tf("gen.range", &[("range", range.trim())]));
             if let Some(t) = r.tier {
-                let tiers: Vec<String> = Tier::ALL.iter().map(|t| cat.t(&format!("gen.tier.{}", t.name()))).collect();
+                let tiers: Vec<String> = Tier::ALL
+                    .iter()
+                    .map(|t| cat.t(&format!("gen.tier.{}", t.name())))
+                    .collect();
                 let refs: Vec<&str> = tiers.iter().map(String::as_str).collect();
-                let was = Tier::ALL.iter().position(|x| *x == e.tier.unwrap_or(t)).unwrap_or(0);
+                let was = Tier::ALL
+                    .iter()
+                    .position(|x| *x == e.tier.unwrap_or(t))
+                    .unwrap_or(0);
                 let mut i = was;
                 ui.horizontal(|ui| {
                     widgets::dropdown(ui, th, ("gen_rules.tier", id), &mut i, &refs, Some(140.0));
@@ -432,7 +512,16 @@ fn rule_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, w: &mut Win, r: &RuleRow, cat
                     }
                     ui.label(cat.t("gen.weight"));
                     let mut wt = e.weight.unwrap_or(r.weight);
-                    if widgets::field::slider(ui, th, ("gen_rules.w", id), &mut wt, (0.0, WEIGHT_MAX), 0.5, 1, nf) {
+                    if widgets::field::slider(
+                        ui,
+                        th,
+                        ("gen_rules.w", id),
+                        &mut wt,
+                        (0.0, WEIGHT_MAX),
+                        0.5,
+                        1,
+                        nf,
+                    ) {
                         e.weight = Some(wt);
                     }
                 });
@@ -452,7 +541,17 @@ fn rule_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, w: &mut Win, r: &RuleRow, cat
 fn conflicts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
     kit::hint(ui, cat.t("gen.conflict.about"));
     let busy = w.conflict_job.is_some();
-    if kit::secondary_button(ui, cat.t(if busy { "gen.checking" } else { "gen.conflict.check" })).clicked() && !busy {
+    if kit::secondary_button(
+        ui,
+        cat.t(if busy {
+            "gen.checking"
+        } else {
+            "gen.conflict.check"
+        }),
+    )
+    .clicked()
+        && !busy
+    {
         let (brief, changes) = (cur.brief.clone(), what_if(&w.edits));
         w.conflict_job = Some(spawn(move || Ok(conflict_of(&brief, changes.as_ref()))));
     }
@@ -476,9 +575,12 @@ fn conflicts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
                 };
                 ui.push_id(("gen_rules.fix", i), |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        let what = format!("{} → {}", rule_title(cat, rule), value_text(d, value, cat));
+                        let what =
+                            format!("{} → {}", rule_title(cat, rule), value_text(d, value, cat));
                         ui.label(egui::RichText::new(&what).strong());
-                        if kit::secondary_button(ui, cat.t("gen.fix.use")).clicked() && take_fix(&mut w.edits, rule, value).is_ok() {
+                        if kit::secondary_button(ui, cat.t("gen.fix.use")).clicked()
+                            && take_fix(&mut w.edits, rule, value).is_ok()
+                        {
                             w.conflict = None;
                             w.tab = 0;
                         }
@@ -491,31 +593,55 @@ fn conflicts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
 }
 
 fn sketch(ui: &mut egui::Ui, v: &VarView) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), SKETCH_H), egui::Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), SKETCH_H),
+        egui::Sense::hover(),
+    );
     let pts: Vec<(f64, f64)> = v.outlines.iter().flatten().copied().collect();
     if pts.is_empty() {
         return;
     }
-    let (x0, x1) = pts.iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.0), a.1.max(p.0)));
-    let (y0, y1) = pts.iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.1), a.1.max(p.1)));
-    let s = ((rect.width() - 8.0) as f64 / (x1 - x0).max(1e-6)).min((rect.height() - 8.0) as f64 / (y1 - y0).max(1e-6));
+    let (x0, x1) = pts
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.0), a.1.max(p.0)));
+    let (y0, y1) = pts
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.1), a.1.max(p.1)));
+    let s = ((rect.width() - 8.0) as f64 / (x1 - x0).max(1e-6))
+        .min((rect.height() - 8.0) as f64 / (y1 - y0).max(1e-6));
     let c = rect.center();
     let at = |p: &(f64, f64)| {
-        egui::pos2(c.x + ((p.0 - (x0 + x1) / 2.0) * s) as f32, c.y - ((p.1 - (y0 + y1) / 2.0) * s) as f32)
+        egui::pos2(
+            c.x + ((p.0 - (x0 + x1) / 2.0) * s) as f32,
+            c.y - ((p.1 - (y0 + y1) / 2.0) * s) as f32,
+        )
     };
     let ink = ui.visuals().text_color();
     let p = ui.painter_at(rect);
     for (i, o) in v.outlines.iter().enumerate() {
         let line: Vec<egui::Pos2> = o.iter().map(at).collect();
         let width = if i == 0 { 1.5 } else { 1.0 };
-        p.add(egui::Shape::closed_line(line, egui::Stroke::new(width, ink)));
+        p.add(egui::Shape::closed_line(
+            line,
+            egui::Stroke::new(width, ink),
+        ));
     }
 }
 
 fn variants_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
     kit::hint(ui, cat.t("gen.variants.about"));
     let busy = w.vars_job.is_some();
-    if kit::secondary_button(ui, cat.t(if busy { "gen.checking" } else { "gen.variants.find" })).clicked() && !busy {
+    if kit::secondary_button(
+        ui,
+        cat.t(if busy {
+            "gen.checking"
+        } else {
+            "gen.variants.find"
+        }),
+    )
+    .clicked()
+        && !busy
+    {
         let (brief, seed) = (cur.brief.clone(), w.seed);
         w.vars_job = Some(spawn(move || variants_of(&brief, seed)));
     }
@@ -523,7 +649,9 @@ fn variants_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
     let vars = match &w.vars {
         None => return,
         Some(Err(e)) => return kit::empty_note(ui, cat.t("gen.failed"), Some(e.as_str())),
-        Some(Ok(v)) if v.is_empty() => return kit::empty_note(ui, cat.t("gen.variants.none"), None),
+        Some(Ok(v)) if v.is_empty() => {
+            return kit::empty_note(ui, cat.t("gen.variants.none"), None)
+        }
         Some(Ok(v)) => v.clone(),
     };
     let nf = NumberFormat::for_lang(cat.lang);
@@ -539,9 +667,17 @@ fn variants_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
                     let Some(d) = rules::def(rule) else {
                         continue;
                     };
-                    let differs = vars[0].set.iter().find(|b| b.0 == *rule).map(|b| &b.1) != Some(val);
+                    let differs =
+                        vars[0].set.iter().find(|b| b.0 == *rule).map(|b| &b.1) != Some(val);
                     let t = format!("{}: {}", rule_title(cat, rule), value_text(d, val, cat));
-                    ui.add(egui::Label::new(if differs { egui::RichText::new(t).strong() } else { t.into() }).wrap());
+                    ui.add(
+                        egui::Label::new(if differs {
+                            egui::RichText::new(t).strong()
+                        } else {
+                            t.into()
+                        })
+                        .wrap(),
+                    );
                 }
                 if v.tiers[0] > 0.0 {
                     let th = ddc_ui::theme::of(ui.ctx());
@@ -575,24 +711,35 @@ fn explain_tab(ui: &mut egui::Ui, w: &mut Win, ed: &Editor, cat: &Catalog) {
         w.why = Some(why_of(ed, s));
     }
     let (pid, reasons, refs) = match &w.why {
-        Some(Err(e)) => return kit::empty_note(ui, cat.t("gen.why.not_generated"), Some(e.as_str())),
+        Some(Err(e)) => {
+            return kit::empty_note(ui, cat.t("gen.why.not_generated"), Some(e.as_str()))
+        }
         Some(Ok(x)) => x.clone(),
         None => return,
     };
     let th = ddc_ui::theme::of(ui.ctx());
     for y in &reasons {
         let title = rule_title(cat, &y.rule);
-        let v = rules::def(&y.rule).map_or_else(|| y.value.to_string(), |d| value_text(d, &y.value, cat));
+        let v = rules::def(&y.rule)
+            .map_or_else(|| y.value.to_string(), |d| value_text(d, &y.value, cat));
         kit::section_title(ui, format!("{title}: {v}"));
         ui.horizontal(|ui| {
-            widgets::badge(ui, &th, &cat.t(&format!("gen.src.{}", y.source)), Tone::Neutral);
+            widgets::badge(
+                ui,
+                &th,
+                &cat.t(&format!("gen.src.{}", y.source)),
+                Tone::Neutral,
+            );
         });
         ui.add(egui::Label::new(effect_text(cat, y)).wrap());
         ui.add_space(space::XS);
     }
-    let storey = refs.iter().find_map(|r| r.strip_prefix("storey:")?.parse::<u32>().ok());
+    let storey = refs
+        .iter()
+        .find_map(|r| r.strip_prefix("storey:")?.parse::<u32>().ok());
     if let Some(k) = storey {
-        if kit::secondary_button(ui, cat.tf("gen.lock_storey", &[("n", &k.to_string())])).clicked() {
+        if kit::secondary_button(ui, cat.tf("gen.lock_storey", &[("n", &k.to_string())])).clicked()
+        {
             w.queue.push((
                 "lock".into(),
                 json!({"targets": [{"storey": k, "keep": "geometry"}], "project": pid}),
@@ -609,7 +756,9 @@ pub fn why_of(ed: &Editor, s: Sel) -> Result<(String, Vec<Why>, Vec<String>), St
     };
     let k = crate::ai::rows::key_of_sel(s, door).ok_or("this element is not generated")?;
     let (pid, brief, refs) = gen_rules::element_refs(&ed.model, k.cat, k.id)?;
-    let b = gen_rules::build(&crate::ai::project_plan::with_model_terrain(&ed.model, &brief))?;
+    let b = gen_rules::build(&crate::ai::project_plan::with_model_terrain(
+        &ed.model, &brief,
+    ))?;
     Ok((pid, gen_rules::explain(&b.spec, &b.project, &refs), refs))
 }
 
@@ -648,14 +797,25 @@ fn body(ui: &mut egui::Ui, w: &mut Win, ed: &Editor, cat: &Catalog) -> Act {
     if let Some((bad, text)) = &w.note {
         ui.add_space(space::SM);
         let tone = if *bad { Tone::Danger } else { Tone::Success };
-        widgets::badge(ui, &th, &cat.t(if *bad { "gen.refused" } else { "gen.drafted" }), tone);
+        widgets::badge(
+            ui,
+            &th,
+            &cat.t(if *bad { "gen.refused" } else { "gen.drafted" }),
+            tone,
+        );
         ui.add(egui::Label::new(text.as_str()).wrap());
     }
     let pending = w.edits.len() + w.locks.len();
     let mut act = Act::None;
     kit::dialog_footer(ui, |ui| {
         let busy = w.reply.is_some() || !w.queue.is_empty();
-        if kit::primary_button(ui, cat.tf("gen.preview", &[("n", &pending.to_string())]), pending > 0 && !busy).clicked() {
+        if kit::primary_button(
+            ui,
+            cat.tf("gen.preview", &[("n", &pending.to_string())]),
+            pending > 0 && !busy,
+        )
+        .clicked()
+        {
             w.queue.extend(calls(&cur.pid, &w.edits, &w.locks));
             w.note = None;
         }
@@ -699,7 +859,9 @@ fn take_reply(a: &mut EditorApp, w: &mut Win) {
     let out = match rx.try_recv() {
         Ok(o) => o,
         Err(mpsc::TryRecvError::Empty) => return,
-        Err(mpsc::TryRecvError::Disconnected) => ToolOutcome::error("the AI session ended".to_string()),
+        Err(mpsc::TryRecvError::Disconnected) => {
+            ToolOutcome::error("the AI session ended".to_string())
+        }
     };
     w.reply = None;
     w.note = Some((out.is_error, note_of(&out)));
@@ -725,7 +887,12 @@ fn run(_: &mut EditorApp) {
 /// Opens on `brief` as project `P1` (none: on the model's own) at `tab`.
 pub fn open_for_layout(brief: Option<J>, tab: usize) {
     WIN.with(|w| {
-        *w.borrow_mut() = Win { open: true, tab, fixed: brief.map(|b| ("P1".to_string(), b)), ..Win::default() }
+        *w.borrow_mut() = Win {
+            open: true,
+            tab,
+            fixed: brief.map(|b| ("P1".to_string(), b)),
+            ..Win::default()
+        }
     });
 }
 
@@ -769,7 +936,10 @@ mod tests {
         let (step, dec) = step_of(d);
         assert!(step > 0.0 && step <= (d.max - d.min) / 50.0, "{step}");
         assert!(dec >= 1, "{dec}");
-        for d in rules::defs().iter().filter(|d| d.int || d.flag || !d.options.is_empty()) {
+        for d in rules::defs()
+            .iter()
+            .filter(|d| d.int || d.flag || !d.options.is_empty())
+        {
             assert_eq!(step_of(d), (1.0, 0), "{}", d.id);
         }
     }
@@ -777,8 +947,21 @@ mod tests {
     #[test]
     fn pending_changes_become_unlock_set_lock_in_that_order() {
         let mut edits = BTreeMap::new();
-        edits.insert("grid.span".to_string(), Edit { value: Some(6.0), ..Edit::default() });
-        edits.insert("goal.compact".to_string(), Edit { weight: Some(4.0), tier: Some(Tier::Strong), value: None });
+        edits.insert(
+            "grid.span".to_string(),
+            Edit {
+                value: Some(6.0),
+                ..Edit::default()
+            },
+        );
+        edits.insert(
+            "goal.compact".to_string(),
+            Edit {
+                weight: Some(4.0),
+                tier: Some(Tier::Strong),
+                value: None,
+            },
+        );
         let mut locks = BTreeMap::new();
         locks.insert("depth.band".to_string(), false);
         locks.insert("grid.span".to_string(), true);
@@ -786,7 +969,10 @@ mod tests {
         let names: Vec<&str> = c.iter().map(|c| c.0.as_str()).collect();
         assert_eq!(names, ["unlock", "set_rule", "lock"]);
         assert_eq!(c[1].1["rules"]["grid.span"], json!(6.0));
-        assert_eq!(c[1].1["rules"]["goal.compact"], json!({"tier": "strong", "weight": 4.0}));
+        assert_eq!(
+            c[1].1["rules"]["goal.compact"],
+            json!({"tier": "strong", "weight": 4.0})
+        );
         assert_eq!(c[2].1["targets"], json!([{"rule": "grid.span"}]));
         assert!(c.iter().all(|c| c.1["project"] == "P1"));
         // each call passes the argument check of its tool
@@ -808,7 +994,10 @@ mod tests {
         take_fix(&mut edits, rule, value).unwrap();
         let mut patched = brief.clone();
         ddc_gen::project::merge_patch(&mut patched, &what_if(&edits).unwrap());
-        assert!(conflict_of(&patched, None).is_none(), "{rule} = {value} leaves a conflict");
+        assert!(
+            conflict_of(&patched, None).is_none(),
+            "{rule} = {value} leaves a conflict"
+        );
         assert!(take_fix(&mut edits, "no.such", &json!(1)).is_err());
     }
 
@@ -823,9 +1012,19 @@ mod tests {
 
     #[test]
     fn tool_answers_show_their_reason_or_error() {
-        let ok = ToolOutcome { text: json!({"why": "grid set"}).to_string(), images: vec![], is_error: false, flagged: 0 };
+        let ok = ToolOutcome {
+            text: json!({"why": "grid set"}).to_string(),
+            images: vec![],
+            is_error: false,
+            flagged: 0,
+        };
         assert_eq!(note_of(&ok), "grid set");
-        let bad = ToolOutcome { text: json!({"error": "locked"}).to_string(), images: vec![], is_error: true, flagged: 0 };
+        let bad = ToolOutcome {
+            text: json!({"error": "locked"}).to_string(),
+            images: vec![],
+            is_error: true,
+            flagged: 0,
+        };
         assert_eq!(note_of(&bad), "locked");
     }
 }

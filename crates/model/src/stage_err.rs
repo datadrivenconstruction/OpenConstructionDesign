@@ -64,7 +64,10 @@ impl std::fmt::Display for StageErr {
                 "Add refused: table {t} differs between the model and the imported copy"
             ),
             StageErr::UniqueKey(t) => {
-                write!(f, "Add refused: a unique key of table {t} cannot be followed")
+                write!(
+                    f,
+                    "Add refused: a unique key of table {t} cannot be followed"
+                )
             }
             StageErr::TableGone(t) => write!(
                 f,

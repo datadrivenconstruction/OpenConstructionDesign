@@ -124,7 +124,10 @@ pub fn counts_from_ifc(path: &Path, r: &ddc_io::ifc::ImportReport) -> Counts {
         details.push(tr("dlg.imp.no_levels", &[]));
     }
     if !r.locked.is_empty() {
-        details.push(tr("dlg.imp.locked_row", &[("n", &r.locked.len().to_string())]));
+        details.push(tr(
+            "dlg.imp.locked_row",
+            &[("n", &r.locked.len().to_string())],
+        ));
     }
     details.extend(skipped_rows(&r.skipped));
     Counts {

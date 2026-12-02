@@ -40,7 +40,10 @@ pub fn grey_parts(m: &Model, def: &str) -> Result<Vec<(String, String)>, String>
             let b = f.build(&r, lod).map_err(|e| e.to_string())?;
             for p in b.parts.iter().filter(|p| p.visible && !p.void) {
                 let part = (p.name.clone(), p.material.clone());
-                let looked = m.material_look(&p.material).map_err(|e| e.to_string())?.is_some();
+                let looked = m
+                    .material_look(&p.material)
+                    .map_err(|e| e.to_string())?
+                    .is_some();
                 if !looked && !out.contains(&part) {
                     out.push(part);
                 }
@@ -60,7 +63,10 @@ fn family_read(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 }
 
 fn family_reference(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
-    let mut o = Out::new(c.max_chars.max(ddc_ai::family_repair::DSL_REFERENCE.len() + 200));
+    let mut o = Out::new(
+        c.max_chars
+            .max(ddc_ai::family_repair::DSL_REFERENCE.len() + 200),
+    );
     o.put_own("reference", &json!(ddc_ai::family_repair::DSL_REFERENCE));
     Ok(o.finish().into())
 }
@@ -80,7 +86,11 @@ pub fn family_draft(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let repair = book.state(cx.actor, web_time::Instant::now());
     let before = (repair.rounds, repair.tokens);
     let d = repair.draft(a, &|n| project_def(&c.ed.model, n));
-    let (rounds, tokens) = if d.is_ok() { before } else { (repair.rounds, repair.tokens) };
+    let (rounds, tokens) = if d.is_ok() {
+        before
+    } else {
+        (repair.rounds, repair.tokens)
+    };
     c.fam_repair = book;
     let d = d?;
     c.send(FromWorker::FamilyDraft {
@@ -92,10 +102,20 @@ pub fn family_draft(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     });
     let mut o = Out::new(c.max_chars);
     o.put("draft_id", &json!(d.name))
-        .put("status", &json!(if c.fam_from_agent { "pending_user" } else { "draft" }))
+        .put(
+            "status",
+            &json!(if c.fam_from_agent {
+                "pending_user"
+            } else {
+                "draft"
+            }),
+        )
         .put("in_project", &json!(false))
         .put("report", &d.report)
-        .put("repair", &json!({ "rounds_used": rounds, "tokens": tokens }));
+        .put(
+            "repair",
+            &json!({ "rounds_used": rounds, "tokens": tokens }),
+        );
     Ok(o.finish().into())
 }
 
@@ -118,7 +138,9 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         let r = fd::draft(&json!({ "text": DESK }), &|n| project_def(&m, n)).unwrap_err();
         assert_eq!(r.kind(), "name_taken");
         assert_eq!(r.code(), ddc_model::refusal::RefusalCode::NameTaken);
-        let ok = fd::draft(&json!({ "text": DESK, "base_family": "Desk" }), &|n| project_def(&m, n));
+        let ok = fd::draft(&json!({ "text": DESK, "base_family": "Desk" }), &|n| {
+            project_def(&m, n)
+        });
         assert!(ok.is_ok());
     }
 }

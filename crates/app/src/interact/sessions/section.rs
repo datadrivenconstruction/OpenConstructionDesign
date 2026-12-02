@@ -54,7 +54,10 @@ impl ToolSession for SectionSession {
     fn scope(&self) -> Scope {
         // the two steps the flag scope named; the depth step stays "next"
         let step = if self.t.a.is_some() { "next" } else { "first" };
-        Scope::Drafting { tool: ToolId(ID), step }
+        Scope::Drafting {
+            tool: ToolId(ID),
+            step,
+        }
     }
 }
 

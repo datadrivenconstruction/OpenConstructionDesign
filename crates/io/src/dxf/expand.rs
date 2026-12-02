@@ -92,8 +92,20 @@ pub struct Expanded {
 
 pub fn block_kind(name: &str) -> Option<BlockKind> {
     let n = name.to_lowercase();
-    const DOOR: [&str; 5] = ["door", "\u{434}\u{432}\u{435}\u{440}", "dver", "porte", "tür"];
-    const WIN: [&str; 5] = ["window", "\u{43e}\u{43a}\u{43d}", "okno", "fenster", "fenêtre"];
+    const DOOR: [&str; 5] = [
+        "door",
+        "\u{434}\u{432}\u{435}\u{440}",
+        "dver",
+        "porte",
+        "tür",
+    ];
+    const WIN: [&str; 5] = [
+        "window",
+        "\u{43e}\u{43a}\u{43d}",
+        "okno",
+        "fenster",
+        "fenêtre",
+    ];
     if DOOR.iter().any(|k| n.contains(k)) {
         Some(BlockKind::Door)
     } else if WIN.iter().any(|k| n.contains(k)) {
@@ -1337,7 +1349,10 @@ mod tests {
         assert!(r.report.truncated);
         assert!(r.entities.len() <= 50);
         assert_eq!(r.hints[0].kind, BlockKind::Door);
-        assert_eq!(block_kind(&format!("{}_1", crate::ru_fixtures::ru("window_word"))), Some(BlockKind::Window));
+        assert_eq!(
+            block_kind(&format!("{}_1", crate::ru_fixtures::ru("window_word"))),
+            Some(BlockKind::Window)
+        );
         assert_eq!(block_kind("chair"), None);
     }
 
@@ -1450,7 +1465,10 @@ mod tests {
             vec![blk("D", vec![line("0", [0.0, 0.0], [1.0, 0.0])])],
             vec![Entity::Insert(i)],
         );
-        assert_eq!(run(&d).inserts[0].attribs[0].0, crate::ru_fixtures::ru("width_abbr"));
+        assert_eq!(
+            run(&d).inserts[0].attribs[0].0,
+            crate::ru_fixtures::ru("width_abbr")
+        );
     }
 
     #[test]

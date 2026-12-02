@@ -28,7 +28,15 @@ fn fixture() -> Fx {
     let mut m = Model::open(":memory:").unwrap();
     let l1 = m.add_level("L1", 0.0).unwrap();
     let l2 = m.add_level("L2", 3.0).unwrap();
-    let t = m.add_wall_type("ext", &[LayerSpec { material: "brick".into(), thickness: 0.25 }]).unwrap();
+    let t = m
+        .add_wall_type(
+            "ext",
+            &[LayerSpec {
+                material: "brick".into(),
+                thickness: 0.25,
+            }],
+        )
+        .unwrap();
     let mut walls = [0; 3];
     for (i, (x, lv)) in [(0.0, l2), (3.0, l2), (6.0, l1)].into_iter().enumerate() {
         let w = WallSpec {
@@ -43,7 +51,13 @@ fn fixture() -> Fx {
         walls[i] = m.add_wall(&w).unwrap();
     }
     let room = m
-        .add_room(&RoomSpec { level: l1, name: "Hall".into(), number: "101".into(), point: (20.0, 20.0), height: 3.0 })
+        .add_room(&RoomSpec {
+            level: l1,
+            name: "Hall".into(),
+            number: "101".into(),
+            point: (20.0, 20.0),
+            height: 3.0,
+        })
         .unwrap();
     Fx { m, walls, room }
 }
@@ -61,11 +75,17 @@ fn put(ws: &mut Worksheet, i: u32, j: u16, d: &Data) {
 
 fn grid(p: &Path, sheet: &str) -> Grid {
     let mut wb: Xlsx<_> = open_workbook(p).unwrap();
-    wb.worksheet_range(sheet).unwrap().rows().map(|r| r.to_vec()).collect()
+    wb.worksheet_range(sheet)
+        .unwrap()
+        .rows()
+        .map(|r| r.to_vec())
+        .collect()
 }
 
 fn col_of(g: &Grid, head: &str) -> u16 {
-    g[0].iter().position(|d| units::norm(&d.to_string()) == head).unwrap() as u16
+    g[0].iter()
+        .position(|d| units::norm(&d.to_string()) == head)
+        .unwrap() as u16
 }
 
 fn id_of(row: &[Data]) -> Option<i64> {
@@ -83,11 +103,21 @@ fn row_of(g: &Grid, id: i64) -> u32 {
 
 /// Copy of `src` as a user leaves it: values of every sheet, Walls sorted by level when `sort`,
 /// then `dress` writes its formulas over the copy of each sheet.
-fn edited(src: &Path, tag: &str, sort: bool, dress: impl Fn(&str, &Grid, &mut Worksheet)) -> PathBuf {
+fn edited(
+    src: &Path,
+    tag: &str,
+    sort: bool,
+    dress: impl Fn(&str, &Grid, &mut Worksheet),
+) -> PathBuf {
     let mut wb: Xlsx<_> = open_workbook(src).unwrap();
     let mut out = Workbook::new();
     for n in wb.sheet_names() {
-        let mut g: Grid = wb.worksheet_range(&n).unwrap().rows().map(|r| r.to_vec()).collect();
+        let mut g: Grid = wb
+            .worksheet_range(&n)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect();
         if sort && n == WALLS {
             let lv = col_of(&g, "level") as usize;
             g[1..].sort_by_key(|r| r[lv].to_string());
@@ -107,14 +137,19 @@ fn edited(src: &Path, tag: &str, sort: bool, dress: impl Fn(&str, &Grid, &mut Wo
 }
 
 fn formula(ws: &mut Worksheet, r: u32, c: u16, f: &str, res: &str) {
-    ws.write_formula(r, c, Formula::new(f).set_result(res)).unwrap();
+    ws.write_formula(r, c, Formula::new(f).set_result(res))
+        .unwrap();
 }
 
 /// Formula text of a cell without the leading "=", None when it holds none.
 fn formula_at(p: &Path, sheet: &str, r: u32, c: u16) -> Option<String> {
     let mut wb: Xlsx<_> = open_workbook(p).unwrap();
     let f = wb.worksheet_formula(sheet).ok()?;
-    let t = f.get_value((r, c as u32))?.trim().trim_start_matches('=').to_string();
+    let t = f
+        .get_value((r, c as u32))?
+        .trim()
+        .trim_start_matches('=')
+        .to_string();
     (!t.is_empty()).then_some(t)
 }
 
@@ -132,11 +167,15 @@ fn first(m: &Model, tag: &str) -> PathBuf {
 }
 
 fn height(m: &Model, id: i64) -> f64 {
-    m.sql().query_row("SELECT height FROM wall WHERE id=?1", [id], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT height FROM wall WHERE id=?1", [id], |r| r.get(0))
+        .unwrap()
 }
 
 fn formula_items(lost: &[String]) -> Vec<&String> {
-    lost.iter().filter(|l| match_template(msg::FORMULAS_DROPPED.1, l).is_some()).collect()
+    lost.iter()
+        .filter(|l| match_template(msg::FORMULAS_DROPPED.1, l).is_some())
+        .collect()
 }
 
 /// Walls book of `src` with Height of w1 = `f` (stored result `res`).
@@ -159,16 +198,31 @@ fn height_formula_kept_while_model_equals_its_result() {
     let g = grid(&p2, WALLS);
     let (r, c) = (row_of(&g, w1), col_of(&g, "height"));
     assert_eq!(formula_at(&p2, WALLS, r, c).as_deref(), Some("1+2"));
-    assert_eq!(g[r as usize][c as usize].as_f64(), Some(3.0), "the stored result is the model value");
+    assert_eq!(
+        g[r as usize][c as usize].as_f64(),
+        Some(3.0),
+        "the stored result is the model value"
+    );
     // the kept formula reads back as no change, and a second re-export keeps it again
     let rep = import_xlsx(&mut fx.m, &p2).unwrap();
-    assert!(rep.changes.iter().all(|ch| ch.id != Some(w1)), "{:?}", rep.changes);
-    assert!(rep.ignored.iter().all(|i| i.reason != msg::FORMULA_LEFT.1), "{:?}", rep.ignored);
+    assert!(
+        rep.changes.iter().all(|ch| ch.id != Some(w1)),
+        "{:?}",
+        rep.changes
+    );
+    assert!(
+        rep.ignored.iter().all(|i| i.reason != msg::FORMULA_LEFT.1),
+        "{:?}",
+        rep.ignored
+    );
     assert_eq!(height(&fx.m, w1), 3.0);
     let (p3, lost) = reexport(&fx.m, &p2, "xs19_keep3");
     assert!(formula_items(&lost).is_empty(), "{lost:?}");
     let g = grid(&p3, WALLS);
-    assert_eq!(formula_at(&p3, WALLS, row_of(&g, w1), col_of(&g, "height")).as_deref(), Some("1+2"));
+    assert_eq!(
+        formula_at(&p3, WALLS, row_of(&g, w1), col_of(&g, "height")).as_deref(),
+        Some("1+2")
+    );
 }
 
 #[test]
@@ -177,7 +231,9 @@ fn model_edit_since_replaces_the_formula_and_names_it() {
     let w1 = fx.walls[0];
     let p0 = first(&fx.m, "xs19_edit0");
     let p1 = height_formula(&p0, "xs19_edit1", w1, "=1+2", "3");
-    fx.m.sql().execute("UPDATE wall SET height=4.0 WHERE id=?1", [w1]).unwrap();
+    fx.m.sql()
+        .execute("UPDATE wall SET height=4.0 WHERE id=?1", [w1])
+        .unwrap();
     let (p2, lost) = reexport(&fx.m, &p1, "xs19_edit2");
     let g1 = grid(&p1, WALLS);
     let shown = g1[0][col_of(&g1, "height") as usize].to_string();
@@ -199,15 +255,24 @@ fn formula_result_in_a_model_column_is_reported_not_applied() {
     let p0 = first(&fx.m, "xs19_imp0");
     let p1 = height_formula(&p0, "xs19_imp1", w1, "=2+2", "4");
     let rep = import_xlsx(&mut fx.m, &p1).unwrap();
-    assert!(rep.changes.iter().all(|ch| ch.id != Some(w1)), "{:?}", rep.changes);
-    let left: Vec<_> = rep.ignored.iter().filter(|i| i.reason == msg::FORMULA_LEFT.1).collect();
+    assert!(
+        rep.changes.iter().all(|ch| ch.id != Some(w1)),
+        "{:?}",
+        rep.changes
+    );
+    let left: Vec<_> = rep
+        .ignored
+        .iter()
+        .filter(|i| i.reason == msg::FORMULA_LEFT.1)
+        .collect();
     assert_eq!(left.len(), 1, "{:?}", rep.ignored);
     assert_eq!((left[0].id, left[0].sheet.as_str()), (Some(w1), WALLS));
     assert_eq!(height(&fx.m, w1), 3.0, "the model value stays");
     // a plain typed value in the same cell still is an edit
     let p2 = edited(&p0, "xs19_imp2", false, |n, g, ws| {
         if n == WALLS {
-            ws.write_number(row_of(g, w1), col_of(g, "height"), 4.0).unwrap();
+            ws.write_number(row_of(g, w1), col_of(g, "height"), 4.0)
+                .unwrap();
         }
     });
     let mut m2 = fixture().m;
@@ -223,17 +288,30 @@ fn text_formula_round_trips() {
     let p0 = first(&fx.m, "xs19_txt0");
     let p1 = edited(&p0, "xs19_txt1", false, move |n, g, ws| {
         if n == ROOMS {
-            formula(ws, row_of(g, room), col_of(g, "name"), "=\"Ha\"&\"ll\"", "Hall");
+            formula(
+                ws,
+                row_of(g, room),
+                col_of(g, "name"),
+                "=\"Ha\"&\"ll\"",
+                "Hall",
+            );
         }
     });
     let (p2, lost) = reexport(&fx.m, &p1, "xs19_txt2");
     assert!(formula_items(&lost).is_empty(), "{lost:?}");
     let g = grid(&p2, ROOMS);
     let (r, c) = (row_of(&g, room), col_of(&g, "name"));
-    assert_eq!(formula_at(&p2, ROOMS, r, c).as_deref(), Some("\"Ha\"&\"ll\""));
+    assert_eq!(
+        formula_at(&p2, ROOMS, r, c).as_deref(),
+        Some("\"Ha\"&\"ll\"")
+    );
     assert_eq!(g[r as usize][c as usize], Data::String("Hall".into()));
     let rep = import_xlsx(&mut fx.m, &p2).unwrap();
-    assert!(rep.changes.iter().all(|ch| ch.id != Some(room)), "{:?}", rep.changes);
+    assert!(
+        rep.changes.iter().all(|ch| ch.id != Some(room)),
+        "{:?}",
+        rep.changes
+    );
 }
 
 #[test]
@@ -263,7 +341,11 @@ fn user_column_formula_survives_two_round_trips_and_follows_moved_rows() {
         for id in fx.walls {
             let r = row_of(&g, id);
             // each formula still points at its own row, wherever the row went
-            assert_eq!(formula_at(&p, WALLS, r, uc), Some(format!("{letter}{}*2", r + 1)), "round {round}, wall {id}");
+            assert_eq!(
+                formula_at(&p, WALLS, r, uc),
+                Some(format!("{letter}{}*2", r + 1)),
+                "round {round}, wall {id}"
+            );
         }
         old = p;
     }
@@ -286,7 +368,10 @@ fn model_formula_on_a_moved_row_points_at_its_new_row() {
     let g = grid(&p2, WALLS);
     let (r, c) = (row_of(&g, w1), col_of(&g, "height"));
     let bo = (b'A' + col_of(&g, "base_offset") as u8) as char;
-    assert_eq!(formula_at(&p2, WALLS, r, c), Some(format!("{bo}{}+3", r + 1)));
+    assert_eq!(
+        formula_at(&p2, WALLS, r, c),
+        Some(format!("{bo}{}+3", r + 1))
+    );
 }
 
 #[test]
@@ -334,24 +419,38 @@ fn idless_rows_and_error_constants_are_left_alone() {
     let (p3, _) = reexport(&fx.m, &p2, "xs19_skip3");
     let g = grid(&p3, WALLS);
     let c = col_of(&g, "check");
-    assert_eq!(formula_at(&p3, WALLS, 1, c).as_deref(), Some("#N/A"), "{:?}", g[1]);
+    assert_eq!(
+        formula_at(&p3, WALLS, 1, c).as_deref(),
+        Some("#N/A"),
+        "{:?}",
+        g[1]
+    );
 }
 
 #[test]
 fn formula_texts_have_en_and_ru() {
-    let cat = |src: &str| -> std::collections::BTreeMap<String, String> { serde_json::from_str(src).unwrap() };
+    let cat = |src: &str| -> std::collections::BTreeMap<String, String> {
+        serde_json::from_str(src).unwrap()
+    };
     let en = cat(include_str!("../../../ui/data/i18n/en/xl_formulas.json"));
     let ru = cat(include_str!("../../../ui/data/i18n/ru/xl_formulas.json"));
     assert_eq!(en.keys().collect::<Vec<_>>(), ru.keys().collect::<Vec<_>>());
     let cyr = |s: &str| s.chars().any(|c| ('\u{400}'..='\u{4FF}').contains(&c));
     for (key, tpl) in msg::FORMULA_REASONS {
-        assert_eq!(en.get(key).map(String::as_str), Some(tpl), "{key}: en text is the template");
+        assert_eq!(
+            en.get(key).map(String::as_str),
+            Some(tpl),
+            "{key}: en text is the template"
+        );
         let r = &ru[key];
         assert!(cyr(r), "{key}: {r}");
         assert_eq!(tpl.matches("{}").count(), r.matches("{}").count(), "{key}");
     }
     let item = fill_template(msg::FORMULAS_DROPPED.1, &["2", "height [m]", WALLS]);
-    assert_eq!(match_template(msg::FORMULAS_DROPPED.1, &item), Some(vec!["2", "height [m]", WALLS]));
+    assert_eq!(
+        match_template(msg::FORMULAS_DROPPED.1, &item),
+        Some(vec!["2", "height [m]", WALLS])
+    );
     // never read as the user-cell item of a column
     assert!(match_template("{} cells of column '{}' on sheet '{}'", &item).is_none());
 }

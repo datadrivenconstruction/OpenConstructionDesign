@@ -29,7 +29,15 @@ pub struct Facade {
 }
 
 pub const HEAT_PARTS: [&str; 5] = ["wall", "window", "roof", "ground", "infiltration"];
-pub const COOL_PARTS: [&str; 7] = ["wall", "window", "solar", "roof", "people", "lighting", "equipment"];
+pub const COOL_PARTS: [&str; 7] = [
+    "wall",
+    "window",
+    "solar",
+    "roof",
+    "people",
+    "lighting",
+    "equipment",
+];
 
 /// Loads of one room, W, and its outdoor air, m3/h.
 #[derive(Clone, Debug, PartialEq)]
@@ -66,7 +74,10 @@ pub fn residential(t: Typology) -> bool {
 
 /// Rooms kept at the design temperatures.
 pub fn conditioned(k: RoomKind) -> bool {
-    !matches!(k, RoomKind::Stair | RoomKind::Lift | RoomKind::Parking | RoomKind::Technical)
+    !matches!(
+        k,
+        RoomKind::Stair | RoomKind::Lift | RoomKind::Parking | RoomKind::Technical
+    )
 }
 
 /// Floor area per person, m2; zero for rooms nobody stays in.
@@ -171,7 +182,11 @@ pub fn facades(p: &GProject, k: usize, room: usize) -> Vec<Facade> {
             .map(|o| o.width * o.height)
             .sum();
         let az = (n.0.atan2(n.1).to_degrees() + rule("mep.hvac.north_deg")).rem_euclid(360.0);
-        out.push(Facade { azimuth: az, wall: ((hi - lo) * st.height - glass).max(0.0), glass });
+        out.push(Facade {
+            azimuth: az,
+            wall: ((hi - lo) * st.height - glass).max(0.0),
+            glass,
+        });
     }
     out
 }
@@ -202,10 +217,23 @@ pub fn room_loads(spec: &ProjectSpec, res: bool, p: &GProject) -> Vec<RoomLoad> 
             let roof = if covered { 0.0 } else { a };
             let ground = if k == 0 { a } else { 0.0 };
             let fac = facades(p, k, i);
-            let (wall, glass): (f64, f64) = (fac.iter().map(|f| f.wall).sum(), fac.iter().map(|f| f.glass).sum());
+            let (wall, glass): (f64, f64) = (
+                fac.iter().map(|f| f.wall).sum(),
+                fac.iter().map(|f| f.glass).sum(),
+            );
             let dh = ti - te;
-            let infil = if fac.is_empty() { 0.0 } else { air_wh() * rule("mep.hvac.infiltration") * a * clear * dh };
-            let heat = [uw * wall * dh, uf * glass * dh, ur * roof * dh, ug * ground * (ti - tg), infil];
+            let infil = if fac.is_empty() {
+                0.0
+            } else {
+                air_wh() * rule("mep.hvac.infiltration") * a * clear * dh
+            };
+            let heat = [
+                uw * wall * dh,
+                uf * glass * dh,
+                ur * roof * dh,
+                ug * ground * (ti - tg),
+                infil,
+            ];
             let per = per_person(pr.kind, res);
             let people = if per > 0.0 { (a / per).ceil() } else { 0.0 };
             let sun: f64 = fac.iter().map(|f| f.glass * gain * solar(f.azimuth)).sum();

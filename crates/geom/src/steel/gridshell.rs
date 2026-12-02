@@ -57,7 +57,12 @@ pub enum Pattern {
 }
 
 impl Pattern {
-    pub const ALL: [Pattern; 4] = [Pattern::Diagrid, Pattern::Triangular, Pattern::QuadBraced, Pattern::Quad];
+    pub const ALL: [Pattern; 4] = [
+        Pattern::Diagrid,
+        Pattern::Triangular,
+        Pattern::QuadBraced,
+        Pattern::Quad,
+    ];
     pub fn key(self) -> &'static str {
         match self {
             Pattern::Diagrid => "diagrid",
@@ -156,7 +161,9 @@ pub fn generate(
 ) -> Result<Grid, String> {
     let closed = host.closed_u();
     if !(1..=MAX_DIV).contains(&nu) || !(1..=MAX_DIV).contains(&nv) {
-        return Err(format!("grid divisions must be 1 to {MAX_DIV}, got {nu} x {nv}"));
+        return Err(format!(
+            "grid divisions must be 1 to {MAX_DIV}, got {nu} x {nv}"
+        ));
     }
     if closed && nu < 3 {
         return Err("a closed grid needs at least 3 divisions around".into());
@@ -229,7 +236,11 @@ pub fn generate(
     match pat {
         Pattern::Quad | Pattern::QuadBraced | Pattern::Triangular => {
             for j in 0..=nv {
-                let role = if j == 0 || j == nv { BarRole::Edge } else { BarRole::Grid };
+                let role = if j == 0 || j == nv {
+                    BarRole::Edge
+                } else {
+                    BarRole::Grid
+                };
                 for i in 0..cols {
                     add(&mut g, at(i, j), at(i + 1, j), role, nl(j));
                 }
@@ -284,7 +295,11 @@ pub fn generate(
                     if !has(i, j) {
                         continue;
                     }
-                    let la = if closed { (i + nu - j % nu) % nu } else { i + nv - j };
+                    let la = if closed {
+                        (i + nu - j % nu) % nu
+                    } else {
+                        i + nv - j
+                    };
                     add(&mut g, at(i, j), at(i + 1, j + 1), BarRole::Grid, nl(la));
                 }
                 for i in 0..ni {
@@ -411,7 +426,10 @@ impl Grid {
             let b = &self.bars[k as usize];
             let o = if b.a as usize == i { b.b } else { b.a };
             let p = self.nodes[o as usize].p;
-            match lines.iter_mut().find(|l| l.0 == b.line && b.line != NO_LINE) {
+            match lines
+                .iter_mut()
+                .find(|l| l.0 == b.line && b.line != NO_LINE)
+            {
                 Some(l) => l.1.push(p),
                 None => lines.push((b.line, vec![p])),
             }
@@ -536,7 +554,10 @@ impl Grid {
         for c in &self.cells {
             let mut n = v3(0.0, 0.0, 0.0);
             for k in 0..c.len() {
-                let (p, q) = (self.nodes[c[k] as usize].p, self.nodes[c[(k + 1) % c.len()] as usize].p);
+                let (p, q) = (
+                    self.nodes[c[k] as usize].p,
+                    self.nodes[c[(k + 1) % c.len()] as usize].p,
+                );
                 n = n + p.cross(q);
             }
             for &i in c {
@@ -627,7 +648,11 @@ impl Grid {
                     let (ka, da) = dirs[x];
                     let (kb, db) = dirs[y];
                     let th = da.cross(db).len().atan2(da.dot(db));
-                    let half = |k: u32| (bar_r.get(k as usize).copied().unwrap_or(0.0) / r).min(1.0).asin();
+                    let half = |k: u32| {
+                        (bar_r.get(k as usize).copied().unwrap_or(0.0) / r)
+                            .min(1.0)
+                            .asin()
+                    };
                     let need = half(ka) + half(kb) + gap.max(0.0) / r;
                     if th + 1e-9 < need {
                         out.push(Clash {

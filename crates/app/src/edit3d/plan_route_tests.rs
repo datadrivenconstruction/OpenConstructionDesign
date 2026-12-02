@@ -167,30 +167,43 @@ fn ribbon_component_sits_on_the_wall_face_clicked_in_3d() {
     let mut r = Rig::new();
     r.ed.commit_walls(vec![(v2(0.0, 0.0), v2(6.0, 0.0))]);
     with_scene(&mut r);
-    let pick = crate::tools::component::Pick { family: "Socket Outlet".into(), ty: "Single".into(), def: None };
+    let pick = crate::tools::component::Pick {
+        family: "Socket Outlet".into(),
+        ty: "Single".into(),
+        def: None,
+    };
     crate::tools::component::arm_with(&mut r.ed, &pick, ddc_ui::i18n::Lang::En);
     crate::interact::Interaction::refresh(&mut r.ed);
     assert!(super::live(&r.ed));
     let half = r.ed.current_type().unwrap().thickness() / 2.0;
     let rect = r.view.e3.rect.unwrap();
-    let eye = adapter(&r.view.camera, rect, 0.0, &WorkPlane::level(r.ed.level, 0.0)).eye;
+    let eye = adapter(
+        &r.view.camera,
+        rect,
+        0.0,
+        &WorkPlane::level(r.ed.level, 0.0),
+    )
+    .eye;
     let side = if eye.y < 0.0 { -1.0 } else { 1.0 };
     let at = r.screen(2.3, side * half, 1.2);
     r.click(at);
     assert_eq!(r.count("comp"), 1, "the socket is placed");
-    let (wall, x, y, z, rot): (Option<i64>, f64, f64, f64, f64) = r
-        .ed
-        .model
-        .sql()
-        .query_row("SELECT host_wall, x, y, z, rotation FROM comp", [], |q| {
-            Ok((q.get(0)?, q.get(1)?, q.get(2)?, q.get(3)?, q.get(4)?))
-        })
-        .unwrap();
+    let (wall, x, y, z, rot): (Option<i64>, f64, f64, f64, f64) =
+        r.ed.model
+            .sql()
+            .query_row("SELECT host_wall, x, y, z, rotation FROM comp", [], |q| {
+                Ok((q.get(0)?, q.get(1)?, q.get(2)?, q.get(3)?, q.get(4)?))
+            })
+            .unwrap();
     assert_eq!(wall, Some(r.ed.walls[0].id));
     assert!((x - 2.3).abs() < 0.05, "along {x}");
     assert!((y - side * half).abs() < 1e-9, "on the face clicked: {y}");
     assert!((z - 1.2).abs() < 0.05, "at the height clicked: {z}");
-    let want = if side < 0.0 { std::f64::consts::PI } else { 0.0 };
+    let want = if side < 0.0 {
+        std::f64::consts::PI
+    } else {
+        0.0
+    };
     assert!((rot - want).abs() < 1e-9, "back to the wall: {rot}");
 }
 
@@ -198,7 +211,10 @@ fn ribbon_component_sits_on_the_wall_face_clicked_in_3d() {
 #[test]
 fn ribbon_component_stands_on_the_face_clicked_in_3d() {
     let mut r = Rig::new();
-    let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
+    let layer = [ddc_model::LayerSpec {
+        material: "c".into(),
+        thickness: 0.2,
+    }];
     let st = r.ed.model.add_slab_type("S raised", &layer).unwrap();
     let s = ddc_model::SlabSpec {
         level: r.ed.level,
@@ -210,19 +226,30 @@ fn ribbon_component_stands_on_the_face_clicked_in_3d() {
     r.ed.model.add_slab(&s).unwrap();
     r.ed.reload().unwrap();
     with_scene(&mut r);
-    let pick = crate::tools::component::Pick { family: "Generic Box".into(), ty: crate::complib::type_labels(&r.ed.model).iter().find_map(|l| l.strip_prefix("Generic Box : ").map(str::to_string)).unwrap(), def: None };
+    let pick = crate::tools::component::Pick {
+        family: "Generic Box".into(),
+        ty: crate::complib::type_labels(&r.ed.model)
+            .iter()
+            .find_map(|l| l.strip_prefix("Generic Box : ").map(str::to_string))
+            .unwrap(),
+        def: None,
+    };
     crate::tools::component::arm_with(&mut r.ed, &pick, ddc_ui::i18n::Lang::En);
     crate::interact::Interaction::refresh(&mut r.ed);
     let top = 0.9;
     let at = r.screen(2.0, 2.0, top);
     r.click(at);
-    let (x, y, slab): (f64, f64, Option<i64>) = r
-        .ed
-        .model
-        .sql()
-        .query_row("SELECT x, y, host_slab FROM comp", [], |q| Ok((q.get(0)?, q.get(1)?, q.get(2)?)))
-        .unwrap();
-    assert!((x - 2.0).abs() < 0.05 && (y - 2.0).abs() < 0.05, "the point on the face, not the level plane behind it: {x}, {y}");
+    let (x, y, slab): (f64, f64, Option<i64>) =
+        r.ed.model
+            .sql()
+            .query_row("SELECT x, y, host_slab FROM comp", [], |q| {
+                Ok((q.get(0)?, q.get(1)?, q.get(2)?))
+            })
+            .unwrap();
+    assert!(
+        (x - 2.0).abs() < 0.05 && (y - 2.0).abs() < 0.05,
+        "the point on the face, not the level plane behind it: {x}, {y}"
+    );
     assert!(slab.is_some(), "hosted by the floor clicked");
 }
 
@@ -235,59 +262,8 @@ fn move_in_3d_points_on_the_height_of_the_element() {
     use ddc_model::{BeamJoin, BeamSpec, Just};
     let mut r = Rig::new();
     let mt = r.ed.model.add_catalog_member_type("R 400x400").unwrap();
-    let id = r
-        .ed
-        .model
-        .add_beam(&BeamSpec {
-            level: r.ed.level,
-            member_type: mt,
-            a: (0.0, 0.0, 4.8),
-            b: (6.0, 0.0, 4.8),
-            bulge: 0.0,
-            yjust: Just::Center,
-            zjust: Just::Center,
-            rotation: 0.0,
-            start_ext: 0.0,
-            end_ext: 0.0,
-            join_start: BeamJoin::default(),
-            join_end: BeamJoin::default(),
-        })
-        .unwrap();
-    r.ed.reload().unwrap();
-    r.scene = crate::edit3d::scene3d::compose(&mut r.ed).0;
-    r.frame(vec![]);
-    r.ed.selection = vec![Sel::Body(BodyKind::Beam, id)];
-    assert!(crate::interact::sessions::modify::start(&mut r.ed, crate::modify_tools::Op::Move));
-    r.frame(vec![]);
-    // points on the top face, 0.2 above the beam axis: the height seen under the cursor
-    let top = 5.0;
-    let (a, b) = (r.screen(1.0, 0.0, 5.0), r.screen(3.0, 0.0, 5.0));
-    r.click(a);
-    assert!(super::points(&r.ed) > 0, "the first point is set");
-    // before the second click: a ghost of the beam and the vector with its length at the cursor
-    r.frame(vec![egui::Event::PointerMoved(b)]);
-    let (ts, _, vector) = super::ghost(&r.ed, r.ed.elevation, r.view.e3.plan_z).expect("a ghost");
-    assert_eq!(ts.len(), 1);
-    let (va, vb, len) = vector.expect("a move vector");
-    assert!((len - 2.0).abs() < 0.35 && (va.z - top).abs() < 1e-3 && (vb.z - top).abs() < 1e-3, "{va:?} {vb:?} {len}");
-    r.click(b);
-    let moved = r.ed.model.beam(id).unwrap();
-    assert!((moved.a.0 - 2.0).abs() < 0.35 && moved.a.1.abs() < 0.35, "{:?}", moved.a);
-    assert!((moved.a.2 - 4.8).abs() < 1e-6, "height kept: {:?}", moved.a);
-}
-
-/// Rotate in 3D on a raised element: center and angle points are the ones seen on it, whether
-/// the center is the one of the selection or put under the cursor with Space.
-#[test]
-fn rotate_in_3d_turns_about_the_center_seen_on_the_element() {
-    use crate::editor::{bodies::BodyKind, Sel};
-    use ddc_model::{BeamJoin, BeamSpec, Just};
-    for space in [false, true] {
-        let mut r = Rig::new();
-        let mt = r.ed.model.add_catalog_member_type("R 400x400").unwrap();
-        let id = r
-            .ed
-            .model
+    let id =
+        r.ed.model
             .add_beam(&BeamSpec {
                 level: r.ed.level,
                 member_type: mt,
@@ -303,11 +279,73 @@ fn rotate_in_3d_turns_about_the_center_seen_on_the_element() {
                 join_end: BeamJoin::default(),
             })
             .unwrap();
+    r.ed.reload().unwrap();
+    r.scene = crate::edit3d::scene3d::compose(&mut r.ed).0;
+    r.frame(vec![]);
+    r.ed.selection = vec![Sel::Body(BodyKind::Beam, id)];
+    assert!(crate::interact::sessions::modify::start(
+        &mut r.ed,
+        crate::modify_tools::Op::Move
+    ));
+    r.frame(vec![]);
+    // points on the top face, 0.2 above the beam axis: the height seen under the cursor
+    let top = 5.0;
+    let (a, b) = (r.screen(1.0, 0.0, 5.0), r.screen(3.0, 0.0, 5.0));
+    r.click(a);
+    assert!(super::points(&r.ed) > 0, "the first point is set");
+    // before the second click: a ghost of the beam and the vector with its length at the cursor
+    r.frame(vec![egui::Event::PointerMoved(b)]);
+    let (ts, _, vector) = super::ghost(&r.ed, r.ed.elevation, r.view.e3.plan_z).expect("a ghost");
+    assert_eq!(ts.len(), 1);
+    let (va, vb, len) = vector.expect("a move vector");
+    assert!(
+        (len - 2.0).abs() < 0.35 && (va.z - top).abs() < 1e-3 && (vb.z - top).abs() < 1e-3,
+        "{va:?} {vb:?} {len}"
+    );
+    r.click(b);
+    let moved = r.ed.model.beam(id).unwrap();
+    assert!(
+        (moved.a.0 - 2.0).abs() < 0.35 && moved.a.1.abs() < 0.35,
+        "{:?}",
+        moved.a
+    );
+    assert!((moved.a.2 - 4.8).abs() < 1e-6, "height kept: {:?}", moved.a);
+}
+
+/// Rotate in 3D on a raised element: center and angle points are the ones seen on it, whether
+/// the center is the one of the selection or put under the cursor with Space.
+#[test]
+fn rotate_in_3d_turns_about_the_center_seen_on_the_element() {
+    use crate::editor::{bodies::BodyKind, Sel};
+    use ddc_model::{BeamJoin, BeamSpec, Just};
+    for space in [false, true] {
+        let mut r = Rig::new();
+        let mt = r.ed.model.add_catalog_member_type("R 400x400").unwrap();
+        let id =
+            r.ed.model
+                .add_beam(&BeamSpec {
+                    level: r.ed.level,
+                    member_type: mt,
+                    a: (0.0, 0.0, 4.8),
+                    b: (6.0, 0.0, 4.8),
+                    bulge: 0.0,
+                    yjust: Just::Center,
+                    zjust: Just::Center,
+                    rotation: 0.0,
+                    start_ext: 0.0,
+                    end_ext: 0.0,
+                    join_start: BeamJoin::default(),
+                    join_end: BeamJoin::default(),
+                })
+                .unwrap();
         r.ed.reload().unwrap();
         r.scene = crate::edit3d::scene3d::compose(&mut r.ed).0;
         r.frame(vec![]);
         r.ed.selection = vec![Sel::Body(BodyKind::Beam, id)];
-        assert!(crate::interact::sessions::modify::start(&mut r.ed, crate::modify_tools::Op::Rotate));
+        assert!(crate::interact::sessions::modify::start(
+            &mut r.ed,
+            crate::modify_tools::Op::Rotate
+        ));
         r.frame(vec![]);
         let c = r.screen(3.0, 0.0, 5.0);
         r.frame(vec![egui::Event::PointerMoved(c)]);
@@ -320,7 +358,15 @@ fn rotate_in_3d_turns_about_the_center_seen_on_the_element() {
             r.click(p);
         }
         let turned = r.ed.model.beam(id).unwrap();
-        assert!((turned.a.0 - 3.0).abs() < 0.35 && (turned.a.1 + 3.0).abs() < 0.35, "space {space}: {:?}", turned.a);
-        assert!((turned.a.2 - 4.8).abs() < 1e-6, "height kept: {:?}", turned.a);
+        assert!(
+            (turned.a.0 - 3.0).abs() < 0.35 && (turned.a.1 + 3.0).abs() < 0.35,
+            "space {space}: {:?}",
+            turned.a
+        );
+        assert!(
+            (turned.a.2 - 4.8).abs() < 1e-6,
+            "height kept: {:?}",
+            turned.a
+        );
     }
 }

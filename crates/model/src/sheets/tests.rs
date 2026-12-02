@@ -487,7 +487,13 @@ fn rich_sheet(m: &mut Model) -> (i64, i64) {
     d.landscape = false;
     d.fields.insert("developer".into(), "Smith".into());
     let s = m.add_sheet(&d).unwrap();
-    let mut v = vp(s, ViewRef::Plan { level: l1, cut: 1.5 });
+    let mut v = vp(
+        s,
+        ViewRef::Plan {
+            level: l1,
+            cut: 1.5,
+        },
+    );
     v.crop = Some([0.0, 1.0, 8.0, 9.0]);
     v.scale = 50.0;
     v.center = (120.0, 90.0);
@@ -514,11 +520,17 @@ fn duplicate_copies_fields_and_schedules() {
     let (s, _) = rich_sheet(&mut m);
     let c = m.duplicate_sheet(s, false, "copy").unwrap();
     let (a, b) = (m.sheet(s).unwrap(), m.sheet(c).unwrap());
-    assert_eq!((&a.paper, a.landscape, &a.fields), (&b.paper, b.landscape, &b.fields));
+    assert_eq!(
+        (&a.paper, a.landscape, &a.fields),
+        (&b.paper, b.landscape, &b.fields)
+    );
     assert_eq!(b.name, "Plan copy");
     let p = m.schedule_places(c).unwrap();
     assert_eq!(p.len(), 1);
-    assert_eq!((p[0].1.schedule.as_str(), p[0].1.pos), ("doors", (10.0, 20.0)));
+    assert_eq!(
+        (p[0].1.schedule.as_str(), p[0].1.pos),
+        ("doors", (10.0, 20.0))
+    );
     let n: i64 = m
         .sql()
         .query_row(

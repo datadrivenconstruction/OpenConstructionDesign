@@ -61,18 +61,40 @@ fn tokens(text: &str) -> Vec<String> {
 
 impl CostTable {
     pub fn parse(json: &str) -> Result<CostTable, String> {
-        let j: serde_json::Value = serde_json::from_str(json).map_err(|e| format!("cost table: {e}"))?;
+        let j: serde_json::Value =
+            serde_json::from_str(json).map_err(|e| format!("cost table: {e}"))?;
         let text = |o: &serde_json::Value, k: &str| o[k].as_str().map(str::to_string);
         let mut items = vec![];
         for o in j["items"].as_array().ok_or("cost table: no items")? {
-            let (code, name, unit) = (text(o, "code").unwrap_or_default(), text(o, "name").unwrap_or_default(), text(o, "unit").unwrap_or_default());
+            let (code, name, unit) = (
+                text(o, "code").unwrap_or_default(),
+                text(o, "name").unwrap_or_default(),
+                text(o, "unit").unwrap_or_default(),
+            );
             if code.trim().is_empty() || !UNITS.contains(&unit.as_str()) {
-                return Err(format!("cost table: item '{name}' needs a code and a unit of {UNITS:?}"));
+                return Err(format!(
+                    "cost table: item '{name}' needs a code and a unit of {UNITS:?}"
+                ));
             }
-            let words = o["words"].as_array().map(|w| w.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
-            items.push(CostItem { code, name, unit, words });
+            let words = o["words"]
+                .as_array()
+                .map(|w| {
+                    w.iter()
+                        .filter_map(|x| x.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default();
+            items.push(CostItem {
+                code,
+                name,
+                unit,
+                words,
+            });
         }
-        Ok(CostTable { version: j["version"].as_u64().unwrap_or(1) as u32, items })
+        Ok(CostTable {
+            version: j["version"].as_u64().unwrap_or(1) as u32,
+            items,
+        })
     }
 
     /// The table shipped with the editor.
@@ -89,7 +111,10 @@ impl CostTable {
             for it in &self.items {
                 let code = it.code.to_lowercase();
                 if tk.contains(&code) {
-                    return Some(CostMatch { item: it.clone(), by: MatchBy::Code });
+                    return Some(CostMatch {
+                        item: it.clone(),
+                        by: MatchBy::Code,
+                    });
                 }
             }
         }
@@ -101,7 +126,8 @@ impl CostTable {
                     .iter()
                     .filter(|w| {
                         let w = w.to_lowercase();
-                        tk.iter().any(|t| *t == w || (w.chars().count() >= 4 && t.starts_with(&w)))
+                        tk.iter()
+                            .any(|t| *t == w || (w.chars().count() >= 4 && t.starts_with(&w)))
                     })
                     .count();
                 if score > best.map_or(0, |b| b.0) {
@@ -109,7 +135,10 @@ impl CostTable {
                 }
             }
             if let Some((_, it)) = best {
-                return Some(CostMatch { item: it.clone(), by: MatchBy::Words });
+                return Some(CostMatch {
+                    item: it.clone(),
+                    by: MatchBy::Words,
+                });
             }
         }
         None
@@ -117,7 +146,14 @@ impl CostTable {
 }
 
 /// The quantity a unit asks for; `None` when the element has none of it.
-pub fn quantity_for_unit(unit: &str, area: Option<f64>, volume: Option<f64>, length: Option<f64>, count: Option<f64>, mass: Option<f64>) -> Option<f64> {
+pub fn quantity_for_unit(
+    unit: &str,
+    area: Option<f64>,
+    volume: Option<f64>,
+    length: Option<f64>,
+    count: Option<f64>,
+    mass: Option<f64>,
+) -> Option<f64> {
     match unit {
         "m2" => area,
         "m3" => volume,

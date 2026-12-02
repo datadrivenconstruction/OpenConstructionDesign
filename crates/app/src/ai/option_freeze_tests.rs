@@ -97,7 +97,9 @@ fn stored_refs(ed: &Editor, id: i64) -> Vec<Ref> {
 }
 
 fn wall_refs(ids: &[i64]) -> Vec<Ref> {
-    ids.iter().map(|&id| Ref::Id { cat: Cat::Wall, id }).collect()
+    ids.iter()
+        .map(|&id| Ref::Id { cat: Cat::Wall, id })
+        .collect()
 }
 
 fn status(ed: &Editor, id: i64) -> OptionStatus {
@@ -109,7 +111,11 @@ fn option_with_filter_applies_frozen_refs_as_one_undo_step() {
     let (mut ed, ids) = walls(2);
     let rec = recipe(&ed, &set_height(filter("walls"), 5.0));
     let id = add_option(Some(&ed), None, &ed.model, &rec).unwrap();
-    assert_eq!(stored_refs(&ed, id), wall_refs(&ids), "the stored recipe holds the refs");
+    assert_eq!(
+        stored_refs(&ed, id),
+        wall_refs(&ids),
+        "the stored recipe holds the refs"
+    );
     let (top, j0) = (ed.model.op_top().unwrap(), ed.model.journal_len().unwrap());
     apply_option(&mut ed, id).unwrap();
     assert!(ids.iter().all(|&w| (height(&ed, w) - 5.0).abs() < 1e-9));
@@ -118,7 +124,10 @@ fn option_with_filter_applies_frozen_refs_as_one_undo_step() {
     assert_eq!(status(&ed, id), OptionStatus::Accepted);
     let h1 = ed.model.content_hash().unwrap();
     ed.undo();
-    assert!(ids.iter().all(|&w| (height(&ed, w) - 3.0).abs() < 1e-9), "one undo step");
+    assert!(
+        ids.iter().all(|&w| (height(&ed, w) - 3.0).abs() < 1e-9),
+        "one undo step"
+    );
     assert_eq!(ed.model.op_top().unwrap(), top);
     assert_eq!(status(&ed, id), OptionStatus::Draft);
     ed.redo();
@@ -151,7 +160,10 @@ fn model_changed_after_option_shown_refused_unchanged() {
     assert_eq!(apply_option(&mut ed, id), Err(OptionApplyError::Stale));
     assert_eq!(ed.model.content_hash().unwrap(), h);
     assert_eq!(ed.model.op_top().unwrap(), top);
-    assert!(ids.iter().chain([&late]).all(|&w| (height(&ed, w) - 3.0).abs() < 1e-9));
+    assert!(ids
+        .iter()
+        .chain([&late])
+        .all(|&w| (height(&ed, w) - 3.0).abs() < 1e-9));
     assert_eq!(status(&ed, id), OptionStatus::Draft);
     // freezing the old recipe on the moved model is refused too
     assert_eq!(freeze_recipe(&ed, None, &rec), Err(OptionApplyError::Stale));
@@ -161,12 +173,22 @@ fn model_changed_after_option_shown_refused_unchanged() {
 fn stale_set_element_refused() {
     let (mut ed, ids) = walls(2);
     let mut sets = Sets::default();
-    let n = sets.add(ids.iter().map(|&id| Key { cat: "wall", id }).collect(), vec![]);
-    let env = set_height(Targets::Set { name: format!("s{n}") }, 5.0);
+    let n = sets.add(
+        ids.iter().map(|&id| Key { cat: "wall", id }).collect(),
+        vec![],
+    );
+    let env = set_height(
+        Targets::Set {
+            name: format!("s{n}"),
+        },
+        5.0,
+    );
     let ok = freeze_recipe(&ed, Some(&sets), &recipe(&ed, &env)).unwrap();
     assert!(!needs_freeze(&Envelope::from_json(&ok.envelope).unwrap()));
     ed.run_ops(env_with(Op::Delete {
-        target: Targets::Refs { refs: wall_refs(&ids[1..]) },
+        target: Targets::Refs {
+            refs: wall_refs(&ids[1..]),
+        },
     }))
     .unwrap();
     let h0 = ed.model.content_hash().unwrap();
@@ -175,9 +197,15 @@ fn stale_set_element_refused() {
         Err(OptionApplyError::Rejected(r)) => {
             assert_eq!(r.code, Code::NotFound);
             let got = r.got.as_deref().unwrap_or("");
-            assert!(got.contains(&format!("wall:{}", ids[1])), "names the gone element: {got}");
+            assert!(
+                got.contains(&format!("wall:{}", ids[1])),
+                "names the gone element: {got}"
+            );
             assert!(got.contains("no longer exist"), "{got}");
-            assert!(!got.contains(&format!("wall:{}", ids[0])), "only the gone one: {got}");
+            assert!(
+                !got.contains(&format!("wall:{}", ids[0])),
+                "only the gone one: {got}"
+            );
         }
         other => panic!("expected a rejection, got {other:?}"),
     }
@@ -189,7 +217,10 @@ fn stale_set_element_refused() {
 #[test]
 fn unfrozen_stored_recipe_refused_on_apply() {
     let (mut ed, ids) = walls(1);
-    let id = ed.model.ai_option_add(&recipe(&ed, &set_height(filter("walls"), 5.0))).unwrap();
+    let id = ed
+        .model
+        .ai_option_add(&recipe(&ed, &set_height(filter("walls"), 5.0)))
+        .unwrap();
     let (h, top) = (ed.model.content_hash().unwrap(), ed.model.op_top().unwrap());
     match apply_option(&mut ed, id) {
         Err(OptionApplyError::Rejected(r)) => assert_eq!(r.code, Code::Unsupported),
@@ -204,32 +235,69 @@ fn unfrozen_stored_recipe_refused_on_apply() {
 #[test]
 fn recipe_without_filter_keeps_its_text() {
     let (ed, ids) = walls(1);
-    let rec = recipe(&ed, &set_height(Targets::Refs { refs: wall_refs(&ids) }, 5.0));
-    assert_eq!(freeze_recipe(&ed, None, &rec).unwrap().envelope, rec.envelope);
+    let rec = recipe(
+        &ed,
+        &set_height(
+            Targets::Refs {
+                refs: wall_refs(&ids),
+            },
+            5.0,
+        ),
+    );
+    assert_eq!(
+        freeze_recipe(&ed, None, &rec).unwrap().envelope,
+        rec.envelope
+    );
     let gen = OptionRec {
         envelope: r#"{"op":"generate","generator":"g"}"#.into(),
         ..rec.clone()
     };
-    assert_eq!(freeze_recipe(&ed, None, &gen).unwrap(), gen, "generator recipes pass through");
+    assert_eq!(
+        freeze_recipe(&ed, None, &gen).unwrap(),
+        gen,
+        "generator recipes pass through"
+    );
 }
 
 #[test]
 fn producer_without_the_model_stores_only_what_needs_no_freeze() {
     let (ed, ids) = walls(1);
-    let rec = recipe(&ed, &set_height(Targets::Refs { refs: wall_refs(&ids) }, 5.0));
+    let rec = recipe(
+        &ed,
+        &set_height(
+            Targets::Refs {
+                refs: wall_refs(&ids),
+            },
+            5.0,
+        ),
+    );
     let gen = OptionRec {
         envelope: r#"{"op":"generate","generator":"g"}"#.into(),
         ..rec.clone()
     };
     let g = add_option(None, None, &ed.model, &gen).unwrap();
-    assert_eq!(ed.model.ai_option_get(g).unwrap().unwrap().envelope, gen.envelope);
-    assert_eq!(check_frozen(&ed.model, g), Ok(()), "a generator recipe is not refused at Apply");
+    assert_eq!(
+        ed.model.ai_option_get(g).unwrap().unwrap().envelope,
+        gen.envelope
+    );
+    assert_eq!(
+        check_frozen(&ed.model, g),
+        Ok(()),
+        "a generator recipe is not refused at Apply"
+    );
     let r = add_option(None, None, &ed.model, &rec).unwrap();
-    assert_eq!(ed.model.ai_option_get(r).unwrap().unwrap().envelope, rec.envelope);
+    assert_eq!(
+        ed.model.ai_option_get(r).unwrap().unwrap().envelope,
+        rec.envelope
+    );
     let unfrozen = recipe(&ed, &set_height(filter("walls"), 5.0));
     match add_option(None, None, &ed.model, &unfrozen) {
         Err(OptionApplyError::Rejected(r)) => assert_eq!(r.code, Code::Unsupported),
         other => panic!("expected a rejection, got {other:?}"),
     }
-    assert_eq!(ed.model.ai_option_list(None).unwrap().len(), 2, "the refused one is not stored");
+    assert_eq!(
+        ed.model.ai_option_list(None).unwrap().len(),
+        2,
+        "the refused one is not stored"
+    );
 }

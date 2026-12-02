@@ -14,7 +14,7 @@ use ddc_model::{
 
 use std::rc::Rc;
 
-use super::baseline::{self, Base, BVal, KeptCell};
+use super::baseline::{self, BVal, Base, KeptCell};
 use super::export::ring_text;
 use super::units::{self, Dim};
 
@@ -74,13 +74,19 @@ fn sheet_key(n: &str) -> String {
         Some((head, d)) if !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()) => head,
         _ => t,
     };
-    t.chars().filter(|c| !c.is_whitespace()).flat_map(char::to_lowercase).collect()
+    t.chars()
+        .filter(|c| !c.is_whitespace())
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 /// Sheets of the book that are not `name` but look like it.
 fn look_alikes(have: &[String], name: &str) -> Vec<String> {
     let key = sheet_key(name);
-    have.iter().filter(|n| n.as_str() != name && sheet_key(n) == key).cloned().collect()
+    have.iter()
+        .filter(|n| n.as_str() != name && sheet_key(n) == key)
+        .cloned()
+        .collect()
 }
 
 /// What every sheet read of one import shares.
@@ -104,7 +110,9 @@ pub(super) fn sheet_held(
     match base {
         Some(b) if b.has_sheet(sheet) => {
             let wrote = b.ids(sheet);
-            live.map_or(wrote.len(), |now| wrote.iter().filter(|id| now.contains(id)).count())
+            live.map_or(wrote.len(), |now| {
+                wrote.iter().filter(|id| now.contains(id)).count()
+            })
         }
         _ if !rep.scope.is_empty() || !rep.scope_spec.is_empty() => 0,
         _ => live.map_or(0, HashSet::len),
@@ -126,12 +134,18 @@ fn load(
     if !have.iter().any(|n| *n == actual) {
         let found = look_alikes(&have, name);
         if !found.is_empty() {
-            rep.look_alikes.push(super::LookAlike { expected: name.into(), found });
+            rep.look_alikes.push(super::LookAlike {
+                expected: name.into(),
+                found,
+            });
         }
         let keys = super::book::read_keys(wb);
         let found = super::sheet_alias::find(wb, &have, name, cols, &keys, al.alias);
         if !found.is_empty() {
-            rep.candidates.push(super::SheetCandidate { expected: name.into(), found });
+            rep.candidates.push(super::SheetCandidate {
+                expected: name.into(),
+                found,
+            });
         }
         return None;
     }
@@ -194,7 +208,12 @@ fn load(
         dims.insert(col.key, d);
         let want = units::norm(col.header);
         let all: Vec<usize> = (0..normed.len()).filter(|&i| normed[i] == want).collect();
-        match all.iter().copied().find(|&i| !is_copy(i)).or(all.first().copied()) {
+        match all
+            .iter()
+            .copied()
+            .find(|&i| !is_copy(i))
+            .or(all.first().copied())
+        {
             Some(i) => {
                 idx.insert(col.key, i);
                 let actual = &head[i];
@@ -218,8 +237,11 @@ fn load(
                     let of = |j: usize| {
                         units::header_factor(&head[j], d).unwrap_or_else(|| u.factor(col.header))
                     };
-                    let copies: Vec<(usize, f64)> =
-                        all.iter().filter(|&&j| j != i).map(|&j| (j, of(j))).collect();
+                    let copies: Vec<(usize, f64)> = all
+                        .iter()
+                        .filter(|&&j| j != i)
+                        .map(|&j| (j, of(j)))
+                        .collect();
                     also_known.extend(copies.iter().map(|c| c.0));
                     copied.push(super::dup_cols::Group {
                         keep: (i, k),
@@ -273,7 +295,16 @@ fn load(
         .map(|(i, r)| (r0 + i as u32 + 2, r.to_vec()))
         .collect();
     let merged = super::merge::regions(wb, &actual);
-    let mg = super::merge::apply(name, r0, c0, &head, idx.get("id").copied(), &merged, &mut rows, rep);
+    let mg = super::merge::apply(
+        name,
+        r0,
+        c0,
+        &head,
+        idx.get("id").copied(),
+        &merged,
+        &mut rows,
+        rep,
+    );
     rows.retain(|(r, _)| Some(*r) != total && !groups.contains(r));
     // only a header left where the export wrote rows: a wiped sheet, not an order to delete them
     if held > 0 && forms.is_empty() && rows.iter().all(|(_, r)| r.iter().all(blank)) {
@@ -285,8 +316,23 @@ fn load(
     }
     let mut covered = mg.covered;
     let mut formulas = HashSet::new();
-    uncalculated(&forms, &actual, c0, &head, &idx, &rows, (&mut covered, &mut formulas), rep);
-    let sheet = super::dup_cols::Sheet { name, r0: r0 + 1, c0, head: &head, rows: &rows };
+    uncalculated(
+        &forms,
+        &actual,
+        c0,
+        &head,
+        &idx,
+        &rows,
+        (&mut covered, &mut formulas),
+        rep,
+    );
+    let sheet = super::dup_cols::Sheet {
+        name,
+        r0: r0 + 1,
+        c0,
+        head: &head,
+        rows: &rows,
+    };
     super::dup_cols::check(&sheet, &copied, &mut covered, rep);
     Some(Tab {
         formulas,
@@ -323,7 +369,11 @@ pub(crate) fn id_column(
     }
     let i = *tab.idx.get("id")?;
     let actual = super::sheet_alias::target(&wb.sheet_names(), alias, name);
-    Some((actual, tab.c0 + i as u32, tab.rows.iter().map(|r| r.0).collect()))
+    Some((
+        actual,
+        tab.c0 + i as u32,
+        tab.rows.iter().map(|r| r.0).collect(),
+    ))
 }
 
 /// A formula in a model column whose result was never calculated (a script or an app that does
@@ -430,7 +480,10 @@ impl<'a> Row<'a> {
     }
 
     fn covered(&self, key: &str) -> bool {
-        self.tab.idx.get(key).is_some_and(|i| self.tab.covered.contains(&(self.r, *i)))
+        self.tab
+            .idx
+            .get(key)
+            .is_some_and(|i| self.tab.covered.contains(&(self.r, *i)))
     }
 
     fn factor(&self, key: &str) -> f64 {
@@ -484,7 +537,13 @@ impl<'a> Row<'a> {
     }
 
     /// A layer material naming no Materials row and no material in use becomes a new one.
-    fn warn_new_material(&self, rep: &mut Report, material: &str, cur: &str, known: &HashSet<String>) {
+    fn warn_new_material(
+        &self,
+        rep: &mut Report,
+        material: &str,
+        cur: &str,
+        known: &HashSet<String>,
+    ) {
         if material != cur && !known.contains(material) {
             let t = format!("material {material} is not in Materials: a new material will be used");
             self.warn(rep, "material", t);
@@ -509,14 +568,23 @@ impl<'a> Row<'a> {
 
     /// A value outside its range: the cell is skipped in an existing row (the model value is
     /// returned), the row in a new one.
-    fn in_range(&mut self, rep: &mut Report, key: &str, v: f64, cur: Option<f64>, valid: bool, why: String) -> f64 {
+    fn in_range(
+        &mut self,
+        rep: &mut Report,
+        key: &str,
+        v: f64,
+        cur: Option<f64>,
+        valid: bool,
+        why: String,
+    ) -> f64 {
         if valid {
             return v;
         }
         match cur {
             Some(c) if self.id.is_some() => {
                 let (sheet, r, col) = (self.tab.name, self.r, self.col_of(key));
-                rep.changes.retain(|ch| !(ch.sheet == sheet && ch.row == r && ch.col == col));
+                rep.changes
+                    .retain(|ch| !(ch.sheet == sheet && ch.row == r && ch.col == col));
                 self.bad(rep, key, why);
                 c
             }
@@ -551,7 +619,11 @@ impl<'a> Row<'a> {
     /// The element of this row is gone from the model (deleted after the export).
     fn stale(&mut self, rep: &mut Report, what: &str, id: i64) {
         self.id = Some(id);
-        self.skip(rep, "id", format!("{what} {id} no longer exists; row ignored"));
+        self.skip(
+            rep,
+            "id",
+            format!("{what} {id} no longer exists; row ignored"),
+        );
     }
 
     fn dup(&mut self, rep: &mut Report, id: i64) {
@@ -597,7 +669,8 @@ impl<'a> Row<'a> {
 
     /// The book value `v` of `key` is taken into the model; always `true`.
     fn took(&self, rep: &mut Report, key: &str, v: BVal) -> bool {
-        rep.applied_cells.extend(baseline::AppliedCell::new(self.tab.name, self.id, key, v));
+        rep.applied_cells
+            .extend(baseline::AppliedCell::new(self.tab.name, self.id, key, v));
         true
     }
 
@@ -617,7 +690,10 @@ impl<'a> Row<'a> {
         let base = match now {
             Some(BVal::N(x)) => Some(x),
             Some(BVal::Blank) => None,
-            _ => return !self.formula_left(rep, key, f(cur), f(book)) && self.took(rep, key, bv(book)),
+            _ => {
+                return !self.formula_left(rep, key, f(cur), f(book))
+                    && self.took(rep, key, bv(book))
+            }
         };
         if eq(base, book) {
             rep.model_newer += usize::from(!eq(base, cur));
@@ -629,7 +705,8 @@ impl<'a> Row<'a> {
         if eq(base, cur) {
             return self.took(rep, key, bv(book));
         }
-        self.conflict(rep, key, (f(base), f(book), f(cur)), (bv(book), bv(base))) && self.took(rep, key, bv(book))
+        self.conflict(rep, key, (f(base), f(book), f(cur)), (bv(book), bv(base)))
+            && self.took(rep, key, bv(book))
     }
 
     /// The book still has the exported number (model units): the user did not touch the cell.
@@ -679,7 +756,12 @@ impl<'a> Row<'a> {
         }
         let was = now.clone().unwrap_or(BVal::Blank);
         let pair = (BVal::S(ring_text(book, k)), was);
-        self.conflict(rep, "outline", (t(base.as_deref()), ring_text(book, k), t(cur)), pair) && took(rep)
+        self.conflict(
+            rep,
+            "outline",
+            (t(base.as_deref()), ring_text(book, k), t(cur)),
+            pair,
+        ) && took(rep)
     }
 
     fn book_edit_text(&self, rep: &mut Report, key: &str, cur: &str, book: &str) -> bool {
@@ -687,7 +769,11 @@ impl<'a> Row<'a> {
         if units::same_text(cur, book) {
             return false;
         }
-        let bv = if book.trim().is_empty() { BVal::Blank } else { BVal::S(book.into()) };
+        let bv = if book.trim().is_empty() {
+            BVal::Blank
+        } else {
+            BVal::S(book.into())
+        };
         let now = self.base_live(key, |b| match b {
             BVal::S(x) => units::same_text(x, cur),
             BVal::Blank => cur.trim().is_empty(),
@@ -696,7 +782,10 @@ impl<'a> Row<'a> {
         let base = match &now {
             Some(BVal::S(x)) => x.trim(),
             Some(BVal::Blank) => "",
-            _ => return !self.formula_left(rep, key, cur.into(), book.into()) && self.took(rep, key, bv),
+            _ => {
+                return !self.formula_left(rep, key, cur.into(), book.into())
+                    && self.took(rep, key, bv)
+            }
         };
         if units::same_text(base, book) {
             rep.model_newer += usize::from(!units::same_text(base, cur));
@@ -709,7 +798,8 @@ impl<'a> Row<'a> {
             return self.took(rep, key, bv);
         }
         let pair = (BVal::S(book.into()), BVal::S(base.into()));
-        self.conflict(rep, key, (base.into(), book.into(), cur.into()), pair) && self.took(rep, key, bv)
+        self.conflict(rep, key, (base.into(), book.into(), cur.into()), pair)
+            && self.took(rep, key, bv)
     }
 
     /// Records a conflict; `true` if the user chose the book value (the edit then applies).
@@ -722,7 +812,8 @@ impl<'a> Row<'a> {
     ) -> bool {
         let take = super::baseline::taken(self.tab.name, self.r, self.col_of(key));
         if !take {
-            rep.kept.extend(KeptCell::new(self.tab.name, self.id, key, book_v, base_v));
+            rep.kept
+                .extend(KeptCell::new(self.tab.name, self.id, key, book_v, base_v));
         }
         rep.conflicts.push(Conflict {
             sheet: self.tab.name.into(),
@@ -741,7 +832,11 @@ impl<'a> Row<'a> {
     fn changed(&self, rep: &mut Report, key: &str, old: String, new: String) {
         let col = if key == "id" { 0 } else { self.col_of(key) };
         // a row change keeps the canonical "id" (`Change::kind`), whatever the id caption says
-        let column = if key == "id" { key.to_string() } else { self.header(key) };
+        let column = if key == "id" {
+            key.to_string()
+        } else {
+            self.header(key)
+        };
         rep.changes.push(Change {
             sheet: self.tab.name.into(),
             row: self.r,
@@ -833,7 +928,8 @@ impl<'a> Row<'a> {
     /// A cell under a merge: an existing element keeps its value (Err, no rejection: the merge
     /// note says why); a new row reads it as blank.
     fn not_given<T>(&self, key: &str) -> Option<Result<Option<T>, ()>> {
-        self.covered(key).then(|| if self.id.is_some() { Err(()) } else { Ok(None) })
+        self.covered(key)
+            .then(|| if self.id.is_some() { Err(()) } else { Ok(None) })
     }
 
     fn parse_text(&mut self, rep: &mut Report, key: &str) -> Result<Option<String>, ()> {
@@ -846,7 +942,9 @@ impl<'a> Row<'a> {
             Some(d @ (Data::Float(_) | Data::Int(_))) => {
                 let d = d.clone();
                 // a new element has no model text: a number past 15 digits cannot be its code
-                if self.id.is_none() && units::num_text(&d, "", units::book_dec()) == units::NumText::Lossy {
+                if self.id.is_none()
+                    && units::num_text(&d, "", units::book_dec()) == units::NumText::Lossy
+                {
                     self.bad(rep, key, super::textcode::LOSSY);
                     return Err(());
                 }
@@ -984,7 +1082,9 @@ impl<'a> Row<'a> {
             }
         }
         // a whitespace-only cell is as blank as an empty one, never a rename to ""
-        let parsed = self.parse_text(rep, key).map(|v| v.filter(|v| !units::same_text(v, "")));
+        let parsed = self
+            .parse_text(rep, key)
+            .map(|v| v.filter(|v| !units::same_text(v, "")));
         match parsed {
             Err(()) => cur.unwrap_or("").to_string(),
             Ok(None) => {
@@ -1020,7 +1120,8 @@ impl<'a> Row<'a> {
                 units::DelWord::Yes => true,
                 units::DelWord::No => false,
                 units::DelWord::Unknown(other) => {
-                    let t = super::msg::fill_template(super::msg::DELETE_UNKNOWN.1, &[other.as_str()]);
+                    let t =
+                        super::msg::fill_template(super::msg::DELETE_UNKNOWN.1, &[other.as_str()]);
                     self.bad(rep, "delete", t);
                     false
                 }
@@ -1105,14 +1206,23 @@ impl<'a> Row<'a> {
         let Some(id) = super::baseline::made(self.tab.name, self.r, &fp, &legacy) else {
             return false;
         };
-        self.skip(rep, "id", format!("row already created as {id}, export the workbook again"));
+        self.skip(
+            rep,
+            "id",
+            format!("row already created as {id}, export the workbook again"),
+        );
         *rep.made_rows.entry(self.tab.name.to_string()).or_default() += 1;
         true
     }
 
     /// [`Self::made`] without claiming the record: a created row is not offered as a key match.
     fn is_made(&self) -> bool {
-        super::baseline::is_made(self.tab.name, self.r, &self.fingerprint(), &self.fingerprint_legacy())
+        super::baseline::is_made(
+            self.tab.name,
+            self.r,
+            &self.fingerprint(),
+            &self.fingerprint_legacy(),
+        )
     }
 
     /// Hash of the cells that say which element the row is (name, type, level, position),
@@ -1129,11 +1239,18 @@ impl<'a> Row<'a> {
 
     fn fingerprint_with(&self, legacy: bool) -> String {
         const KEYS: [&str; 14] = [
-            "level", "type", "name", "number", "ax", "ay", "bx", "by", "px", "py", "wall", "along", "kind", "outline",
+            "level", "type", "name", "number", "ax", "ay", "bx", "by", "px", "py", "wall", "along",
+            "kind", "outline",
         ];
-        let keys: &[&str] = if self.tab.name == LEVELS { &["name"] } else { &KEYS };
-        let parts: Vec<(&str, String)> =
-            keys.iter().filter_map(|k| Some((*k, fp_text(k, self.cell(k)?, legacy)))).collect();
+        let keys: &[&str] = if self.tab.name == LEVELS {
+            &["name"]
+        } else {
+            &KEYS
+        };
+        let parts: Vec<(&str, String)> = keys
+            .iter()
+            .filter_map(|k| Some((*k, fp_text(k, self.cell(k)?, legacy))))
+            .collect();
         super::baseline::fingerprint(&parts)
     }
 
@@ -1141,7 +1258,11 @@ impl<'a> Row<'a> {
     /// A code the spreadsheet coerced (`01` -> 1) keeps the model text byte-exact with a note;
     /// a code that lost digits is refused. A real numeric edit returns `false`.
     fn turned_code(&mut self, rep: &mut Report, key: &str, cur: &str) -> bool {
-        let Some(d) = self.cell(key).filter(|d| matches!(d, Data::Float(_) | Data::Int(_))).cloned() else {
+        let Some(d) = self
+            .cell(key)
+            .filter(|d| matches!(d, Data::Float(_) | Data::Int(_)))
+            .cloned()
+        else {
             return false;
         };
         match units::num_text(&d, cur, units::book_dec()) {
@@ -1175,7 +1296,8 @@ impl<'a> Row<'a> {
 
     fn row_change(&self, rep: &mut Report, what: &str) {
         if what == CREATED {
-            rep.fingerprints.insert((self.tab.name.to_string(), self.r), self.fingerprint());
+            rep.fingerprints
+                .insert((self.tab.name.to_string(), self.r), self.fingerprint());
         }
         self.changed(rep, "id", String::new(), what.into());
     }
@@ -1282,7 +1404,12 @@ fn explicit_ids(tab: &Tab) -> HashSet<i64> {
     let mut sink = Report::default();
     tab.rows
         .iter()
-        .filter_map(|(r, cells)| Row::new(tab, *r, cells).parse_id(&mut sink, "id").ok().flatten())
+        .filter_map(|(r, cells)| {
+            Row::new(tab, *r, cells)
+                .parse_id(&mut sink, "id")
+                .ok()
+                .flatten()
+        })
         .collect()
 }
 
@@ -1330,7 +1457,14 @@ fn note_kept(rep: &mut Report, sheet: &str, row: u32, id: i64, key: String) {
 }
 
 /// `note_kept` plus a listed `Rejected` match, so the decision can still be changed.
-fn note_rejected(rep: &mut Report, sheet: &str, row: u32, id: i64, kind: &'static str, key: String) {
+fn note_rejected(
+    rep: &mut Report,
+    sheet: &str,
+    row: u32,
+    id: i64,
+    kind: &'static str,
+    key: String,
+) {
     rep.matches.push(KeyMatch {
         sheet: sheet.into(),
         row,
@@ -1382,12 +1516,17 @@ fn finish_match(
         id,
         kind,
         key,
-        state: if accepted { MatchState::Accepted } else { MatchState::Pending },
+        state: if accepted {
+            MatchState::Accepted
+        } else {
+            MatchState::Pending
+        },
         changes,
     });
 }
 
-pub(crate) const NO_DELETES: &str = "unreadable id: elements without a row are not deleted in this import";
+pub(crate) const NO_DELETES: &str =
+    "unreadable id: elements without a row are not deleted in this import";
 
 /// Decimal separator the Info sheet declares (rows `decimal` or `locale`); None when it says nothing.
 pub(crate) fn info_dec(r: &calamine::Range<Data>) -> Option<units::Dec> {
@@ -1463,8 +1602,11 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
             }
         })
         .collect();
-    let mut gone: Vec<&str> =
-        rowless.keys().filter(|n| !blank_names.contains(*n)).map(String::as_str).collect();
+    let mut gone: Vec<&str> = rowless
+        .keys()
+        .filter(|n| !blank_names.contains(*n))
+        .map(String::as_str)
+        .collect();
     gone.sort_unstable();
     let mut seen_rowless: HashSet<String> = HashSet::new();
     let mut seen: HashSet<i64> = HashSet::new();
@@ -1519,7 +1661,11 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
                     row.reject(rep, "name", why);
                     continue;
                 } else {
-                    row.reject(rep, "id", "creating materials from a workbook is not supported");
+                    row.reject(
+                        rep,
+                        "id",
+                        "creating materials from a workbook is not supported",
+                    );
                     continue;
                 }
             }
@@ -1528,7 +1674,8 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
         // a cell refused after it was read: its change is dropped, the model value stays
         let drop_change = |rep: &mut Report, row: &Row, key: &str| {
             let (sheet, r, col) = (tab.name, row.r, row.col_of(key));
-            rep.changes.retain(|c| !(c.sheet == sheet && c.row == r && c.col == col));
+            rep.changes
+                .retain(|c| !(c.sheet == sheet && c.row == r && c.col == col));
         };
         new.name = row.text(rep, "name", Some(&old.name));
         let n = new.name.chars().count();
@@ -1557,7 +1704,11 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
                 // built-in keys in any case; a library hatch keeps its name as written
                 let t = t.map(|h| {
                     let low = h.to_lowercase();
-                    if ddc_model::material_hatch::is_builtin_hatch(&low) { low } else { h }
+                    if ddc_model::material_hatch::is_builtin_hatch(&low) {
+                        low
+                    } else {
+                        h
+                    }
                 });
                 match t {
                     None => row.bad(rep, "hatch", "value required"),
@@ -1567,7 +1718,11 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
                     {
                         let why = format!(
                             "unknown hatch '{h}' (use {})",
-                            [ddc_model::MATERIAL_HATCHES.join(", "), ddc_model::material_hatch::EXTRA_HATCHES.join(", ")].join(", ")
+                            [
+                                ddc_model::MATERIAL_HATCHES.join(", "),
+                                ddc_model::material_hatch::EXTRA_HATCHES.join(", ")
+                            ]
+                            .join(", ")
                         );
                         row.bad(rep, "hatch", why)
                     }
@@ -1610,7 +1765,10 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
                 }
             }
         }
-        let touched = rep.changes.iter().any(|c| c.sheet == MATERIALS && c.row == *r);
+        let touched = rep
+            .changes
+            .iter()
+            .any(|c| c.sheet == MATERIALS && c.row == *r);
         if row.ok && touched {
             pend.push(Pending {
                 r: *r,
@@ -1639,14 +1797,19 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
                     .retain(|c| !(c.sheet == MATERIALS && c.row == p.r && c.col == col));
                 let swap = pend_names.contains(&(p.new.name.clone(), p.old.name.clone()));
                 let why = if swap {
-                    "swapping two names is not supported: rename one to a free name first".to_string()
+                    "swapping two names is not supported: rename one to a free name first"
+                        .to_string()
                 } else {
                     format!("duplicate material name '{}'", p.new.name)
                 };
                 row.bad(rep, "name", why);
             }
             p.new.name = p.old.name.clone();
-            if !rep.changes.iter().any(|c| c.sheet == MATERIALS && c.row == p.r) {
+            if !rep
+                .changes
+                .iter()
+                .any(|c| c.sheet == MATERIALS && c.row == p.r)
+            {
                 continue;
             }
         }
@@ -1686,7 +1849,11 @@ fn ro_num(d: &Data, k: f64, len: bool) -> Result<Option<(f64, Option<f64>)>, ()>
         Data::Float(x) => Ok(Some((*x * k, None))),
         Data::Int(i) => Ok(Some((*i as f64 * k, None))),
         Data::String(s) => {
-            let r = if len { units::len_value(s, k) } else { units::number(s, None).map(|v| v * k) };
+            let r = if len {
+                units::len_value(s, k)
+            } else {
+                units::number(s, None).map(|v| v * k)
+            };
             match r {
                 Ok(v) if v.is_finite() => Ok(Some((v, None))),
                 Err(units::NumErr::Ambiguous { grouped, decimal }) => {
@@ -1745,17 +1912,23 @@ fn ro_text(d: &Data) -> String {
 
 /// Read-only columns of a parameter sheet: a cell that differs from the model (and from the
 /// export) is reported and never applied; the parameter columns of the row still are.
-fn param_read_only(model: &Model, ps: &ParamSheet, tab: &Tab, rep: &mut Report) -> Result<(), String> {
+fn param_read_only(
+    model: &Model,
+    ps: &ParamSheet,
+    tab: &Tab,
+    rep: &mut Report,
+) -> Result<(), String> {
     let Some(&idc) = tab.idx.get("id") else {
         return Ok(());
     };
-    let cur: HashMap<i64, Vec<super::export::V>> = super::export::query(model, ps.sql, ps.cols.len())?
-        .into_iter()
-        .filter_map(|r| match r.first() {
-            Some(super::export::V::N(x)) => Some((*x as i64, r)),
-            _ => None,
-        })
-        .collect();
+    let cur: HashMap<i64, Vec<super::export::V>> =
+        super::export::query(model, ps.sql, ps.cols.len())?
+            .into_iter()
+            .filter_map(|r| match r.first() {
+                Some(super::export::V::N(x)) => Some((*x as i64, r)),
+                _ => None,
+            })
+            .collect();
     for (r, cells) in &tab.rows {
         let id = match cells.get(idc) {
             Some(Data::Float(x)) if x.fract() == 0.0 => *x as i64,
@@ -1772,7 +1945,9 @@ fn param_read_only(model: &Model, ps: &ParamSheet, tab: &Tab, rep: &mut Report) 
             if col.edit {
                 continue;
             }
-            let Some(&i) = tab.idx.get(col.key) else { continue };
+            let Some(&i) = tab.idx.get(col.key) else {
+                continue;
+            };
             let d = cells.get(i).unwrap_or(&Data::Empty);
             let k = tab.factors.get(col.key).copied().unwrap_or(1.0);
             let base = tab.base.as_ref().and_then(|b| b.get(tab.name, id, col.key));
@@ -1785,7 +1960,11 @@ fn param_read_only(model: &Model, ps: &ParamSheet, tab: &Tab, rep: &mut Report) 
                         Some(BVal::Blank) => matches!(b, Ok(None)),
                         _ => false,
                     };
-                    let head = tab.headers.get(col.key).map(String::as_str).unwrap_or(col.header);
+                    let head = tab
+                        .headers
+                        .get(col.key)
+                        .map(String::as_str)
+                        .unwrap_or(col.header);
                     (ro_hits(&b, *x), base_eq, ro_shown(x / k, head))
                 }
                 Some(super::export::V::S(t)) => {
@@ -1799,7 +1978,11 @@ fn param_read_only(model: &Model, ps: &ParamSheet, tab: &Tab, rep: &mut Report) 
                 }
                 _ => {
                     let b = ro_text(d);
-                    (b.is_empty(), matches!(base, Some(BVal::Blank)) && b.is_empty(), String::new())
+                    (
+                        b.is_empty(),
+                        matches!(base, Some(BVal::Blank)) && b.is_empty(),
+                        String::new(),
+                    )
                 }
             };
             if same_now {
@@ -1919,8 +2102,13 @@ pub(crate) const ANNOT_DIM: &str = "dimension";
 
 /// Lists, one row each, the tags the planned deletions remove and the dimensions they orphan
 /// (`fams`: family sheets whose deleted rows count too). Rebuilds the list on every call.
-pub(crate) fn note_annotations(model: &Model, rep: &mut Report, fams: &[super::family::FamilySheet]) {
-    let note = |i: &Ignored| i.row == 0 && i.col == 0 && (i.column == ANNOT_TAG || i.column == ANNOT_DIM);
+pub(crate) fn note_annotations(
+    model: &Model,
+    rep: &mut Report,
+    fams: &[super::family::FamilySheet],
+) {
+    let note =
+        |i: &Ignored| i.row == 0 && i.col == 0 && (i.column == ANNOT_TAG || i.column == ANNOT_DIM);
     rep.ignored.retain(|i| !note(i));
     let mut items: Vec<(&str, i64)> = rep.edits.iter().filter_map(Edit::deletes).collect();
     for c in rep.changes.iter().filter(|c| c.kind() == "deleted") {
@@ -1950,9 +2138,18 @@ pub(crate) fn note_annotations(model: &Model, rep: &mut Report, fams: &[super::f
             .or_else(|| fams.iter().find(|f| f.table == table).map(|f| f.sheet))
             .unwrap_or("(model)");
         let (column, reason) = if a.tag {
-            (ANNOT_TAG, format!("tag {} is removed with {table} {owner}", a.id))
+            (
+                ANNOT_TAG,
+                format!("tag {} is removed with {table} {owner}", a.id),
+            )
         } else {
-            (ANNOT_DIM, format!("dimension {} loses {table} {owner} and keeps its last shape", a.id))
+            (
+                ANNOT_DIM,
+                format!(
+                    "dimension {} loses {table} {owner} and keeps its last shape",
+                    a.id
+                ),
+            )
         };
         rep.ignored.push(Ignored {
             sheet: sheet.into(),
@@ -1992,7 +2189,10 @@ type StagedRegions = HashMap<i64, Result<Vec<ddc_geom::rooms::Region>, String>>;
 /// caller refuses the rows instead of letting a duplicate through unchecked.
 fn staged_regions(model: &Model, geo: &[Edit], levels: &[i64]) -> StagedRegions {
     let read = |m: &Model| -> StagedRegions {
-        levels.iter().map(|l| (*l, m.room_regions(*l).map_err(|e| e.to_string()))).collect()
+        levels
+            .iter()
+            .map(|l| (*l, m.room_regions(*l).map_err(|e| e.to_string())))
+            .collect()
     };
     if geo.is_empty() {
         return read(model);
@@ -2000,7 +2200,8 @@ fn staged_regions(model: &Model, geo: &[Edit], levels: &[i64]) -> StagedRegions 
     let stamp = web_time::SystemTime::now()
         .duration_since(web_time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    let path = std::env::temp_dir().join(format!("ddc_xlsx_stage_{}_{stamp}.db", std::process::id()));
+    let path =
+        std::env::temp_dir().join(format!("ddc_xlsx_stage_{}_{stamp}.db", std::process::id()));
     let run = || -> Result<StagedRegions, String> {
         model.snapshot_to(&path).map_err(|e| e.to_string())?;
         let p = path.to_str().ok_or("temp path is not UTF-8")?;
@@ -2321,20 +2522,37 @@ pub fn import_xlsx_keyed(
     };
     // the guard lives to the end of this import: text numbers use the book's separator
     let _dec = units::DecGuard::set(wb.worksheet_range(INFO).ok().and_then(|r| info_dec(&r)));
-    report.no_project = wb.worksheet_range(INFO).ok().and_then(|r| info_project(&r)).is_none();
+    report.no_project = wb
+        .worksheet_range(INFO)
+        .ok()
+        .and_then(|r| info_project(&r))
+        .is_none();
     if let Ok(r) = wb.worksheet_range(INFO) {
-        if r.get_value((2, 0)).is_some_and(|d| d.to_string() == "scope") {
-            report.scope = r.get_value((2, 1)).map(|d| d.to_string()).unwrap_or_default();
+        if r.get_value((2, 0))
+            .is_some_and(|d| d.to_string() == "scope")
+        {
+            report.scope = r
+                .get_value((2, 1))
+                .map(|d| d.to_string())
+                .unwrap_or_default();
         }
-        if r.get_value((3, 0)).is_some_and(|d| d.to_string() == "scope_spec") {
-            report.scope_spec = r.get_value((3, 1)).map(|d| d.to_string()).unwrap_or_default();
+        if r.get_value((3, 0))
+            .is_some_and(|d| d.to_string() == "scope_spec")
+        {
+            report.scope_spec = r
+                .get_value((3, 1))
+                .map(|d| d.to_string())
+                .unwrap_or_default();
         }
     }
     let base: Option<Rc<Base>> = baseline::read(&mut wb)
         .filter(|b| super::no_base::covers(b, &wb.sheet_names()))
         .map(Rc::new);
     report.no_base = base.is_none();
-    if let Some(b) = base.as_ref().filter(|_| !report.scope.is_empty() || !report.scope_spec.is_empty()) {
+    if let Some(b) = base
+        .as_ref()
+        .filter(|_| !report.scope.is_empty() || !report.scope_spec.is_empty())
+    {
         report.base_ids = Selected {
             walls: b.ids(WALLS),
             openings: b.ids(OPENINGS),
@@ -2389,24 +2607,62 @@ pub fn import_xlsx_keyed(
         let have = wb.sheet_names();
         let mut gone: Vec<&str> = b
             .sheet_names()
-            .filter(|n| !have.iter().any(|h| h.as_str() == *n) && !super::sheet_alias::is_aliased(&have, &dec.alias, n))
+            .filter(|n| {
+                !have.iter().any(|h| h.as_str() == *n)
+                    && !super::sheet_alias::is_aliased(&have, &dec.alias, n)
+            })
             .collect();
         gone.sort_unstable();
         for n in gone {
             report.sheet_issues.push(SheetIssue::missing(n));
         }
     }
-    let al = &Reading { alias: &dec.alias, live: &live };
+    let al = &Reading {
+        alias: &dec.alias,
+        live: &live,
+    };
     let tab_levels = load(&mut wb, LEVELS, LEVELS_COLS, units, &mut report, &base, al);
     let tab_types = load(&mut wb, TYPES, TYPES_COLS, units, &mut report, &base, al);
     let tab_layers = load(&mut wb, LAYERS, LAYERS_COLS, units, &mut report, &base, al);
-    let tab_slayers = load(&mut wb, SLAB_LAYERS, SLAB_LAYERS_COLS, units, &mut report, &base, al);
-    let tab_mats = load(&mut wb, MATERIALS, MATERIALS_COLS, units, &mut report, &base, al);
+    let tab_slayers = load(
+        &mut wb,
+        SLAB_LAYERS,
+        SLAB_LAYERS_COLS,
+        units,
+        &mut report,
+        &base,
+        al,
+    );
+    let tab_mats = load(
+        &mut wb,
+        MATERIALS,
+        MATERIALS_COLS,
+        units,
+        &mut report,
+        &base,
+        al,
+    );
     let tab_walls = load(&mut wb, WALLS, WALLS_COLS, units, &mut report, &base, al);
-    let tab_ops = load(&mut wb, OPENINGS, OPENINGS_COLS, units, &mut report, &base, al);
+    let tab_ops = load(
+        &mut wb,
+        OPENINGS,
+        OPENINGS_COLS,
+        units,
+        &mut report,
+        &base,
+        al,
+    );
     let tab_rooms = load(&mut wb, ROOMS, ROOMS_COLS, units, &mut report, &base, al);
     let tab_slabs = load(&mut wb, SLABS, SLABS_COLS, units, &mut report, &base, al);
-    let tab_cws = load(&mut wb, CURTAINS, CURTAINS_COLS, units, &mut report, &base, al);
+    let tab_cws = load(
+        &mut wb,
+        CURTAINS,
+        CURTAINS_COLS,
+        units,
+        &mut report,
+        &base,
+        al,
+    );
     let mut tab_params: Vec<Tab> = vec![];
     for ps in &PARAM_SHEETS {
         let Some(mut tab) = load(&mut wb, ps.sheet, ps.cols, units, &mut report, &base, al) else {
@@ -2500,7 +2756,10 @@ pub fn import_xlsx_keyed(
                             name: name.clone(),
                             elevation,
                         });
-                        edits.push(Edit::Mark { kind: "level".into(), row: *r });
+                        edits.push(Edit::Mark {
+                            kind: "level".into(),
+                            row: *r,
+                        });
                         new_levels.push((name.clone(), ddc_model::new_level_ref(*r)));
                         names.push((*r, None, name));
                     }
@@ -2516,8 +2775,11 @@ pub fn import_xlsx_keyed(
             });
             if id.is_none() {
                 new_levels.retain(|(nn, _)| *nn != n);
-                let gone: Vec<u32> =
-                    names.iter().filter(|(_, i, nn)| i.is_none() && *nn == n).map(|x| x.0).collect();
+                let gone: Vec<u32> = names
+                    .iter()
+                    .filter(|(_, i, nn)| i.is_none() && *nn == n)
+                    .map(|x| x.0)
+                    .collect();
                 edits.retain(|e| match e {
                     Edit::Mark { kind, row } => !(kind == "level" && gone.contains(row)),
                     _ => true,
@@ -2546,17 +2808,18 @@ pub fn import_xlsx_keyed(
     let mut type_names = types.clone();
     seen.clear();
     // layer count and total thickness per type: read-only columns, an edit is reported
-    let type_ro: HashMap<i64, (f64, f64)> = super::export::query(model, super::export::TYPES_SQL, 4)?
-        .into_iter()
-        .filter_map(|r| match (r.first(), r.get(2), r.get(3)) {
-            (
-                Some(super::export::V::N(a)),
-                Some(super::export::V::N(n)),
-                Some(super::export::V::N(t)),
-            ) => Some((*a as i64, (*n, *t))),
-            _ => None,
-        })
-        .collect();
+    let type_ro: HashMap<i64, (f64, f64)> =
+        super::export::query(model, super::export::TYPES_SQL, 4)?
+            .into_iter()
+            .filter_map(|r| match (r.first(), r.get(2), r.get(3)) {
+                (
+                    Some(super::export::V::N(a)),
+                    Some(super::export::V::N(n)),
+                    Some(super::export::V::N(t)),
+                ) => Some((*a as i64, (*n, *t))),
+                _ => None,
+            })
+            .collect();
     if let Some(tab) = &tab_types {
         let mut names: Vec<(u32, Option<i64>, String)> = vec![];
         let dups = dup::Dups::plan(tab, dec);
@@ -2623,10 +2886,12 @@ pub fn import_xlsx_keyed(
         .into_iter()
         .map(|m| m.spec.name)
         .chain(tab_mats.iter().flat_map(|t| {
-            t.rows.iter().filter_map(move |(r, cells)| match Row::new(t, *r, cells).cell("name") {
-                Some(Data::String(n)) => Some(n.trim().to_string()),
-                _ => None,
-            })
+            t.rows.iter().filter_map(
+                move |(r, cells)| match Row::new(t, *r, cells).cell("name") {
+                    Some(Data::String(n)) => Some(n.trim().to_string()),
+                    _ => None,
+                },
+            )
         }))
         .collect();
 
@@ -2691,12 +2956,13 @@ pub fn import_xlsx_keyed(
 
     // --- SlabTypes (a parameter sheet: its tab is read with them), SlabLayers ---
     // one Edit::SlabType per touched type; ids the parameter reader reports are skipped here
-    let old_names: HashMap<i64, String> =
-        slab_types.iter().map(|(n, i)| (*i, n.clone())).collect();
+    let old_names: HashMap<i64, String> = slab_types.iter().map(|(n, i)| (*i, n.clone())).collect();
     let mut stype_names = old_names.clone();
     let mut touched: BTreeSet<i64> = BTreeSet::new();
     seen.clear();
-    let tab_stypes = tab_params.iter().find(|t| t.name == SLAB_TYPES && t.idx.contains_key("name"));
+    let tab_stypes = tab_params
+        .iter()
+        .find(|t| t.name == SLAB_TYPES && t.idx.contains_key("name"));
     if let Some(tab) = tab_stypes {
         let mut names: Vec<(u32, Option<i64>, String)> = vec![];
         let mut renamed: Vec<i64> = vec![];
@@ -2710,7 +2976,11 @@ pub fn import_xlsx_keyed(
             let id = match row.parse_id(&mut sink, "id") {
                 Ok(Some(id)) => id,
                 Ok(None) => {
-                    row.reject(rep, "id", "creating slab types from a workbook is not supported");
+                    row.reject(
+                        rep,
+                        "id",
+                        "creating slab types from a workbook is not supported",
+                    );
                     continue;
                 }
                 Err(()) => continue,
@@ -2735,7 +3005,11 @@ pub fn import_xlsx_keyed(
             names.push((*r, Some(id), name));
         }
         let dropped = dup_names(rep, tab, &names, &mut stype_names, &old_names, "slab type");
-        touched.extend(renamed.into_iter().filter(|i| !dropped.iter().any(|d| d.0 == Some(*i))));
+        touched.extend(
+            renamed
+                .into_iter()
+                .filter(|i| !dropped.iter().any(|d| d.0 == Some(*i))),
+        );
     }
     let mut slayer_new: HashMap<(i64, i64), LayerSpec> = HashMap::new();
     if let Some(tab) = &tab_slayers {
@@ -2749,12 +3023,20 @@ pub fn import_xlsx_keyed(
                 continue;
             };
             let (Some(t), Some(p)) = (t, p) else {
-                row.reject(rep, "stype", "creating slab layers from a workbook is not supported");
+                row.reject(
+                    rep,
+                    "stype",
+                    "creating slab layers from a workbook is not supported",
+                );
                 continue;
             };
             if !old_names.contains_key(&t) {
                 // an exported layer of a type deleted since is no edit, as on the types sheet
-                if tab.base.as_deref().is_some_and(|b| b.has_id(tab.name, layer_key(t, p))) {
+                if tab
+                    .base
+                    .as_deref()
+                    .is_some_and(|b| b.has_id(tab.name, layer_key(t, p)))
+                {
                     continue;
                 }
                 row.reject(rep, "stype", format!("unknown slab type '{t}'"));
@@ -2790,7 +3072,13 @@ pub fn import_xlsx_keyed(
             );
             if row.ok && rep.changes.len() > c0 {
                 row.warn_new_material(rep, &material, m0, &known_mats);
-                slayer_new.insert((t, p), LayerSpec { material, thickness });
+                slayer_new.insert(
+                    (t, p),
+                    LayerSpec {
+                        material,
+                        thickness,
+                    },
+                );
                 touched.insert(t);
             }
         }
@@ -2916,7 +3204,9 @@ pub fn import_xlsx_keyed(
                 .num_opt(rep, "bulge", cur.map(|w| w.bulge), ex)
                 .unwrap_or(0.0);
             row.read_only(rep, "length", cur.map(|w| w.length()));
-            let ext = id.and_then(|i| ext_flags.get(&i)).map(|f| f64::from(u8::from(*f)));
+            let ext = id
+                .and_then(|i| ext_flags.get(&i))
+                .map(|f| f64::from(u8::from(*f)));
             row.read_only(rep, "is_external", ext);
             if !row.ok {
                 continue;
@@ -2957,7 +3247,10 @@ pub fn import_xlsx_keyed(
                 None => {
                     row.row_change(rep, CREATED);
                     edits.push(Edit::NewWall { spec, bulge });
-                    edits.push(Edit::Mark { kind: "wall".into(), row: row.r });
+                    edits.push(Edit::Mark {
+                        kind: "wall".into(),
+                        row: row.r,
+                    });
                 }
             }
         }
@@ -3018,7 +3311,10 @@ pub fn import_xlsx_keyed(
                     if del {
                         if row.ok {
                             row.row_change(rep, DELETED);
-                            edits.push(Edit::Delete { table: "opening", id });
+                            edits.push(Edit::Delete {
+                                table: "opening",
+                                id,
+                            });
                         }
                         continue;
                     }
@@ -3034,19 +3330,17 @@ pub fn import_xlsx_keyed(
             };
             let c0 = rep.changes.len();
             let wall = match row.parse_id(rep, "wall") {
-                Ok(Some(w)) => {
-                    match cur {
-                        Some(o) if o.0 != w => {
-                            if row.book_edit(rep, "wall", Some(o.0 as f64), Some(w as f64)) {
-                                row.changed(rep, "wall", o.0.to_string(), w.to_string());
-                                w
-                            } else {
-                                o.0
-                            }
+                Ok(Some(w)) => match cur {
+                    Some(o) if o.0 != w => {
+                        if row.book_edit(rep, "wall", Some(o.0 as f64), Some(w as f64)) {
+                            row.changed(rep, "wall", o.0.to_string(), w.to_string());
+                            w
+                        } else {
+                            o.0
                         }
-                        _ => w,
                     }
-                }
+                    _ => w,
+                },
                 Ok(None) => {
                     row.reject(rep, "wall", "value required");
                     0
@@ -3183,7 +3477,10 @@ pub fn import_xlsx_keyed(
                         spec,
                         swing: sw,
                     });
-                    edits.push(Edit::Mark { kind: "opening".into(), row: row.r });
+                    edits.push(Edit::Mark {
+                        kind: "opening".into(),
+                        row: row.r,
+                    });
                 }
             }
         }
@@ -3201,7 +3498,12 @@ pub fn import_xlsx_keyed(
             &seen,
             base.as_deref(),
             opts.delete_missing,
-            |id| Some(Edit::Delete { table: "opening", id }),
+            |id| {
+                Some(Edit::Delete {
+                    table: "opening",
+                    id,
+                })
+            },
             &mut edits,
         );
     }
@@ -3242,7 +3544,9 @@ pub fn import_xlsx_keyed(
                     let nk = norm_key(&key);
                     let hits: Vec<i64> = rooms
                         .iter()
-                        .filter(|(_, c)| norm_key(if by_number { &c.number } else { &c.name }) == nk)
+                        .filter(|(_, c)| {
+                            norm_key(if by_number { &c.number } else { &c.name }) == nk
+                        })
                         .map(|(i, _)| *i)
                         .collect();
                     let taken: HashSet<i64> = explicit.union(&claimed).copied().collect();
@@ -3381,12 +3685,24 @@ pub fn import_xlsx_keyed(
             // a second room in a held region would count its area twice
             let mut cur: HashMap<i64, (i64, (f64, f64), String)> = rooms
                 .iter()
-                .map(|(id, c)| (*id, (c.level, c.point, format!("{} ({})", c.number, c.name))))
+                .map(|(id, c)| {
+                    (
+                        *id,
+                        (c.level, c.point, format!("{} ({})", c.number, c.name)),
+                    )
+                })
                 .collect();
             for e in &edits {
                 match e {
                     Edit::Room { id, spec } => {
-                        cur.insert(*id, (spec.level, spec.point, format!("{} ({})", spec.number, spec.name)));
+                        cur.insert(
+                            *id,
+                            (
+                                spec.level,
+                                spec.point,
+                                format!("{} ({})", spec.number, spec.name),
+                            ),
+                        );
                     }
                     Edit::DeleteRoom(id) => {
                         cur.remove(id);
@@ -3401,15 +3717,15 @@ pub fn import_xlsx_keyed(
                 .filter(|e| {
                     matches!(e, Edit::Mark { kind, .. } if kind == "level")
                         || matches!(
-                        e,
-                        Edit::Level { .. }
-                            | Edit::NewLevel { .. }
-                            | Edit::WallType { .. }
-                            | Edit::Layer { .. }
-                            | Edit::Wall { .. }
-                            | Edit::NewWall { .. }
-                            | Edit::Delete { table: "wall", .. }
-                    )
+                            e,
+                            Edit::Level { .. }
+                                | Edit::NewLevel { .. }
+                                | Edit::WallType { .. }
+                                | Edit::Layer { .. }
+                                | Edit::Wall { .. }
+                                | Edit::NewWall { .. }
+                                | Edit::Delete { table: "wall", .. }
+                        )
                 })
                 .cloned()
                 .collect();
@@ -3428,22 +3744,34 @@ pub fn import_xlsx_keyed(
                     }
                     None => &[],
                 };
-                let pts: Vec<((f64, f64), String)> =
-                    held.iter().filter(|h| h.0 == level).map(|h| (h.1, h.2.clone())).collect();
+                let pts: Vec<((f64, f64), String)> = held
+                    .iter()
+                    .filter(|h| h.0 == level)
+                    .map(|h| (h.1, h.2.clone()))
+                    .collect();
                 // a copied room turned new at its room's point (no closed region there) is the
                 // same room twice
                 let who = ddc_model::region_holder(regions, &pts, spec.point).or_else(|| {
                     let at = |q: &(f64, f64)| (q.0 - spec.point.0).hypot(q.1 - spec.point.1) < 1e-6;
-                    dups.is_new(r).then(|| pts.iter().find(|(q, _)| at(q)).map(|(_, w)| w.clone())).flatten()
+                    dups.is_new(r)
+                        .then(|| pts.iter().find(|(q, _)| at(q)).map(|(_, w)| w.clone()))
+                        .flatten()
                 });
                 if let Some(who) = who {
                     row.reject(rep, "px", format!("point is inside room {who}"));
                     continue;
                 }
-                held.push((level, spec.point, format!("{} ({})", spec.number, spec.name)));
+                held.push((
+                    level,
+                    spec.point,
+                    format!("{} ({})", spec.number, spec.name),
+                ));
                 row.row_change(rep, CREATED);
                 edits.push(Edit::NewRoom(spec));
-                edits.push(Edit::Mark { kind: "room".into(), row: r });
+                edits.push(Edit::Mark {
+                    kind: "room".into(),
+                    row: r,
+                });
             }
         }
     }
@@ -3508,7 +3836,8 @@ pub fn import_xlsx_keyed(
                 rep,
                 "type",
                 cur.map(|c| type_name.get(&c.stype).copied().unwrap_or("")),
-                cur.and_then(|c| old_names.get(&c.stype)).map(String::as_str),
+                cur.and_then(|c| old_names.get(&c.stype))
+                    .map(String::as_str),
             );
             let offset = row.num_keep(rep, "offset", cur.map(|c| c.offset), Some(0.0));
             let cur_rings = id.and_then(|i| rings.get(&i));
@@ -3520,7 +3849,12 @@ pub fn import_xlsx_keyed(
                         let k = row.factor("outline");
                         let unchanged = cur_outer.is_some_and(|o| same_ring(o, &pts))
                             || (cur.is_some()
-                                && !row.book_edit_ring(rep, cur_outer.map(|o| o.as_slice()), &pts, k));
+                                && !row.book_edit_ring(
+                                    rep,
+                                    cur_outer.map(|o| o.as_slice()),
+                                    &pts,
+                                    k,
+                                ));
                         if !unchanged {
                             if cur.is_some() {
                                 let k = row.factor("outline");
@@ -3584,7 +3918,10 @@ pub fn import_xlsx_keyed(
                         outer: outer.unwrap_or_default(),
                         holes: vec![],
                     }));
-                    edits.push(Edit::Mark { kind: "slab".into(), row: row.r });
+                    edits.push(Edit::Mark {
+                        kind: "slab".into(),
+                        row: row.r,
+                    });
                 }
             }
         }
@@ -3802,11 +4139,24 @@ pub fn import_xlsx_keyed(
                 None => {
                     row.row_change(rep, CREATED);
                     edits.push(Edit::NewCurtain(CurtainSpec { level, ..spec }));
-                    edits.push(Edit::Mark { kind: "curtain_wall".into(), row: row.r });
+                    edits.push(Edit::Mark {
+                        kind: "curtain_wall".into(),
+                        row: row.r,
+                    });
                 }
             }
             if let Some((mid, key)) = km {
-                finish_match(rep, &mut edits, marks, tab.name, *r, mid, "curtain_wall", key, dec);
+                finish_match(
+                    rep,
+                    &mut edits,
+                    marks,
+                    tab.name,
+                    *r,
+                    mid,
+                    "curtain_wall",
+                    key,
+                    dec,
+                );
             }
         }
         {
@@ -3824,17 +4174,22 @@ pub fn import_xlsx_keyed(
     }
 
     // parameters, stages, new columns; the Quantities sheet is verification only
-    let tabs: Vec<&Tab> = [&tab_types, &tab_walls, &tab_ops, &tab_rooms, &tab_slabs, &tab_cws]
-        .into_iter()
-        .filter_map(|t| t.as_ref())
-        .chain(&tab_params)
-        .collect();
+    let tabs: Vec<&Tab> = [
+        &tab_types, &tab_walls, &tab_ops, &tab_rooms, &tab_slabs, &tab_cws,
+    ]
+    .into_iter()
+    .filter_map(|t| t.as_ref())
+    .chain(&tab_params)
+    .collect();
     // parameters follow the row each sheet read for a repeated id
     let routed: Vec<_> = tabs.iter().map(|t| dup::view_rows(t, dec)).collect();
     let views: Vec<super::extra::SheetView> = tabs
         .iter()
         .zip(&routed)
-        .map(|(t, rows)| super::extra::SheetView { rows: rows.as_ref(), ..t.view() })
+        .map(|(t, rows)| super::extra::SheetView {
+            rows: rows.as_ref(),
+            ..t.view()
+        })
         .collect();
     super::extra::import_extra(model, &views, units, opts.new_params, rep, &mut edits)?;
     if let Ok(q) = wb.worksheet_range(QUANTITIES) {

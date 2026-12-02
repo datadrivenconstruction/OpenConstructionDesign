@@ -126,7 +126,11 @@ fn sandbox(lua: &Lua) -> mlua::Result<()> {
         _ => {
             let s = tostring.call::<String>(v)?;
             // a userdata without a name of its own would print its address
-            Ok(if s.starts_with("userdata: ") { "userdata".to_string() } else { s })
+            Ok(if s.starts_with("userdata: ") {
+                "userdata".to_string()
+            } else {
+                s
+            })
         }
     })?;
     g.raw_set("tostring", safe_tostring.clone())?;
@@ -222,13 +226,15 @@ fn check_pattern(name: &str, args: &[Value]) -> mlua::Result<()> {
     if name == "find" && matches!(args.get(3), Some(Value::Boolean(true))) {
         return Ok(());
     }
-    let (Some(Value::String(text)), Some(Value::String(pat))) = (args.first(), args.get(1))
-    else {
+    let (Some(Value::String(text)), Some(Value::String(pat))) = (args.first(), args.get(1)) else {
         return Ok(());
     };
     let (text, pat) = (text.as_bytes(), pat.as_bytes());
     if pat.len() > PATTERN_LEN {
-        return bad(format!("the pattern is {} bytes; at most {PATTERN_LEN}", pat.len()));
+        return bad(format!(
+            "the pattern is {} bytes; at most {PATTERN_LEN}",
+            pat.len()
+        ));
     }
     let (q, anchored) = pattern_shape(&pat);
     let exp = if q == 0 { 1 } else { q + u32::from(!anchored) };
@@ -251,7 +257,10 @@ fn limit_error(kind: LimitKind, line: u32, opts: &RunOpts) -> ScriptError {
     let message = match kind {
         LimitKind::Cpu => format!("CPU time limit of {} s reached", l.cpu.as_secs_f64()),
         LimitKind::Memory => format!("memory limit of {} MB reached", l.memory >> 20),
-        LimitKind::Ops => format!("operations limit of {} (executed lines plus loop turns) reached", l.ops),
+        LimitKind::Ops => format!(
+            "operations limit of {} (executed lines plus loop turns) reached",
+            l.ops
+        ),
         LimitKind::Elements => format!("elements limit of {} reached", max_elements(opts)),
     };
     ScriptError {
@@ -360,7 +369,10 @@ pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
             }
             _ => {
                 g.mem_peak = g.mem_peak.max(lua.used_memory());
-                let credit = lua.app_data_ref::<Builder>().map(|b| b.cpu_credit).unwrap_or_default();
+                let credit = lua
+                    .app_data_ref::<Builder>()
+                    .map(|b| b.cpu_credit)
+                    .unwrap_or_default();
                 if thread_cpu().saturating_sub(cpu0).saturating_sub(credit) > cpu_max {
                     return stop(&mut g, LimitKind::Cpu);
                 }

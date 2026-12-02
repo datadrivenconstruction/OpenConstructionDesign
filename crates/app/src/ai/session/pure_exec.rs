@@ -3,7 +3,10 @@
 //! A `Core` on the caller's thread: tool calls without a worker, a provider or a window. The
 //! contract tests run the same call here, over the wire and in the dialog and compare results.
 
-use super::{open_core, CallCx, CancelToken, Conversation, Core, SessionCfg, SourceCopy, ToolOutcome, ViewCtx, WorkerInit};
+use super::{
+    open_core, CallCx, CancelToken, Conversation, Core, SessionCfg, SourceCopy, ToolOutcome,
+    ViewCtx, WorkerInit,
+};
 use crate::ai::plan::CompiledPlan;
 use crate::ai::AiError;
 use ddc_ai::Mode;
@@ -22,7 +25,12 @@ pub struct PureRun {
 
 impl PureRun {
     /// A copy of the project file `base` at change head `head` (`Model::change_head`).
-    pub fn open(cfg: SessionCfg, base: &Path, head: u64, view: ViewCtx) -> Result<PureRun, AiError> {
+    pub fn open(
+        cfg: SessionCfg,
+        base: &Path,
+        head: u64,
+        view: ViewCtx,
+    ) -> Result<PureRun, AiError> {
         let (to, rx) = mpsc::channel();
         let (tx, from) = mpsc::channel();
         let init = WorkerInit {
@@ -91,7 +99,11 @@ impl PureRun {
             target: ddc_ai::catalog::Target::Main,
             auto_replan: false,
         };
-        let view = ViewCtx { view: "plan".to_string(), level: ed.level, ..ViewCtx::default() };
+        let view = ViewCtx {
+            view: "plan".to_string(),
+            level: ed.level,
+            ..ViewCtx::default()
+        };
         PureRun::open(cfg, &path, ed.model.change_head(), view).expect("pure run")
     }
 }

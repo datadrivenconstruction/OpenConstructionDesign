@@ -351,19 +351,30 @@ fn plan_view_draws_meshes_of_the_storey() {
         face_of: vec![0, 0],
     };
     let glass = add(&m, l2, "Glazing", &glass);
-    let low = add(&m, l2, "Generic", &prism(rect(5.0, 0.0, 6.0, 1.0), 0.4, &up));
+    let low = add(
+        &m,
+        l2,
+        "Generic",
+        &prism(rect(5.0, 0.0, 6.0, 1.0), 0.4, &up),
+    );
     let v = m
-        .plan_view(&crate::PlanViewSpec { level: l2, cut_height: 1.2, grids: vec![] })
+        .plan_view(&crate::PlanViewSpec {
+            level: l2,
+            cut_height: 1.2,
+            grids: vec![],
+        })
         .unwrap();
     let cut = |id| {
-        v.prims.iter().any(|p| {
-            matches!(p, ViewPrim::SectionCut { table: "mesh", element, .. } if *element == id)
-        })
+        v.prims.iter().any(
+            |p| matches!(p, ViewPrim::SectionCut { table: "mesh", element, .. } if *element == id),
+        )
     };
     let edges = |id| {
         v.prims
             .iter()
-            .filter(|p| matches!(p, ViewPrim::Edge { table: "mesh", element, .. } if *element == id))
+            .filter(
+                |p| matches!(p, ViewPrim::Edge { table: "mesh", element, .. } if *element == id),
+            )
             .count()
     };
     assert!(cut(facade), "facade section missing");
@@ -732,7 +743,10 @@ fn plan_cube_cut_is_a_square() {
     let o = &p[0].cut[0].outer;
     assert_eq!(o.len(), 4, "{o:?}");
     for c in rect(0.0, 0.0, 1.0, 1.0) {
-        assert!(o.iter().any(|q| (*q - c).len() < 1e-6), "corner {c:?} in {o:?}");
+        assert!(
+            o.iter().any(|q| (*q - c).len() < 1e-6),
+            "corner {c:?} in {o:?}"
+        );
     }
     assert!(near(p[0].cut[0].area(), 1.0));
 }

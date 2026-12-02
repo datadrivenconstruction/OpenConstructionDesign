@@ -100,9 +100,15 @@ pub(super) fn body(cat: &Catalog, a: &OwAsk) -> String {
     let mut list = a.names[..a.names.len().min(LIST_CAP)].join(", ");
     if a.names.len() > LIST_CAP {
         let more = (a.names.len() - LIST_CAP).to_string();
-        list = format!("{list} {}", cat.tf("family_overwrite.ow.more", &[("n", &more)]));
+        list = format!(
+            "{list} {}",
+            cat.tf("family_overwrite.ow.more", &[("n", &more)])
+        );
     }
-    let text = format!("{head}\n{}", cat.tf("family_overwrite.ow.list", &[("list", &list)]));
+    let text = format!(
+        "{head}\n{}",
+        cat.tf("family_overwrite.ow.list", &[("list", &list)])
+    );
     if a.then == Then::Project {
         format!("{text}\n{}", cat.t("drafts_overwrite.ow.project"))
     } else {
@@ -122,7 +128,8 @@ pub(super) fn modal(ctx: &egui::Context, th: &Theme, cat: &Catalog, a: &OwAsk) -
             if kit::primary_action(ui, cat.t("family_overwrite.ow.back"), None) {
                 pick = Some(false);
             }
-            if kit::confirm_danger_button(ui, cat.t("family_overwrite.ow.replace"), true).clicked() {
+            if kit::confirm_danger_button(ui, cat.t("family_overwrite.ow.replace"), true).clicked()
+            {
                 pick = Some(true);
             }
         });
@@ -191,7 +198,10 @@ mod tests {
         let (en, ru) = (Catalog::new(Lang::En), Catalog::new(Lang::Ru));
         let a = q(2, 3, 5);
         let e = body(&en, &a);
-        assert!(e.contains("3 values") && e.contains("2 types") && e.contains('5'), "{e}");
+        assert!(
+            e.contains("3 values") && e.contains("2 types") && e.contains('5'),
+            "{e}"
+        );
         assert!(e.contains("T0, T1"), "{e}");
         let r = body(&ru, &a);
         // ru: "3 values", "2 types", "1 value", "1 type"
@@ -213,7 +223,11 @@ mod tests {
         assert!(!e.contains(&format!("T{LIST_CAP}")), "{e}");
         assert!(e.contains("and 2 more"), "{e}");
         assert!(body(&ru, &a).contains("\u{438} \u{435}\u{449}\u{451} 2"));
-        assert_eq!(en.lang, Lang::En, "catalogs are explicit; no global language flip");
+        assert_eq!(
+            en.lang,
+            Lang::En,
+            "catalogs are explicit; no global language flip"
+        );
     }
 
     #[test]
@@ -235,8 +249,10 @@ mod tests {
         assert_eq!((a.values, a.instances, a.first), (3, 3, on.serial));
         // several families: names say which family
         let two = sess(&BOX.replace("Crate", "Bin"), true);
-        let a = ask([&on, &two], Then::Close(Ask::Window), &mut |_| vec![ow("Std", 1, 1)])
-            .unwrap();
+        let a = ask([&on, &two], Then::Close(Ask::Window), &mut |_| {
+            vec![ow("Std", 1, 1)]
+        })
+        .unwrap();
         assert_eq!(a.names, vec!["Crate: Std", "Bin: Std"]);
     }
 
@@ -254,7 +270,9 @@ mod tests {
             first: sn,
             ..a
         };
-        confirm_overwrite(&mut st, a.clone(), false, &mut |_, _| panic!("Back must not load"));
+        confirm_overwrite(&mut st, a.clone(), false, &mut |_, _| {
+            panic!("Back must not load")
+        });
         assert_eq!((st.docs.len(), st.active, st.ask), (2, 1, None));
         let mut loaded = vec![];
         confirm_overwrite(&mut st, a, true, &mut |d, w| {
@@ -275,7 +293,10 @@ mod tests {
                 ..q(1, 1, 1)
             };
             assert!(body(&cat, &a).contains(&line), "{lang:?}");
-            assert!(!body(&cat, &q(1, 1, 1)).contains(&line), "{lang:?}: only from the project");
+            assert!(
+                !body(&cat, &q(1, 1, 1)).contains(&line),
+                "{lang:?}: only from the project"
+            );
         }
         let mut st = State {
             open: true,
@@ -287,15 +308,24 @@ mod tests {
             first: st.docs[0].serial,
             ..q(1, 1, 1)
         };
-        confirm_overwrite(&mut st, a.clone(), false, &mut |_, _| panic!("Back must not load"));
+        confirm_overwrite(&mut st, a.clone(), false, &mut |_, _| {
+            panic!("Back must not load")
+        });
         assert_eq!((st.resume, st.docs.len()), (Some(Resume::Back), 1));
         let mut n = 0;
         confirm_overwrite(&mut st, a.clone(), true, &mut |_, w| {
             n += w.len();
             Ok(())
         });
-        assert_eq!((n, st.resume), (1, Some(Resume::Go)), "Replace loads every edit once");
-        assert!(st.open && st.docs.len() == 1, "the window stays until the file is written");
+        assert_eq!(
+            (n, st.resume),
+            (1, Some(Resume::Go)),
+            "Replace loads every edit once"
+        );
+        assert!(
+            st.open && st.docs.len() == 1,
+            "the window stays until the file is written"
+        );
         confirm_overwrite(&mut st, a, true, &mut |_, w| Err(w[0]));
         assert_eq!(st.resume, Some(Resume::Refused));
         assert!(st.docs[0].doc.dirty, "a refusal keeps the edits");
@@ -318,14 +348,22 @@ mod tests {
         let wide = BOX.replace("W=1m", "W=2m");
         let mut s = sess(&wide, true);
         let m = &ed.model;
-        let a = ask([&s], Then::Load(s.serial), &mut |d| m.type_overwrites(d).unwrap())
-            .expect("a differing value asks");
+        let a = ask([&s], Then::Load(s.serial), &mut |d| {
+            m.type_overwrites(d).unwrap()
+        })
+        .expect("a differing value asks");
         assert_eq!((a.names.len(), a.values), (1, 1));
-        assert!((std_w(&ed.model, fam) - 1.0).abs() < 1e-9, "asking writes nothing");
+        assert!(
+            (std_w(&ed.model, fam) - 1.0).abs() < 1e-9,
+            "asking writes nothing"
+        );
         assert!(load_doc(&mut ed, &cat, &mut s));
         assert!(!s.overwrite_types, "tick is off after the load");
         assert!((std_w(&ed.model, fam) - 2.0).abs() < 1e-9);
         ed.undo();
-        assert!((std_w(&ed.model, fam) - 1.0).abs() < 1e-9, "one undo restores the value");
+        assert!(
+            (std_w(&ed.model, fam) - 1.0).abs() < 1e-9,
+            "one undo restores the value"
+        );
     }
 }

@@ -29,11 +29,11 @@ use crate::status::Severity;
 use crate::ui_kit::Tokens;
 use crate::units::Units;
 
+#[cfg(test)]
+mod doc_lang_tests;
 mod dset;
 #[cfg(test)]
 mod dset_tests;
-#[cfg(test)]
-mod doc_lang_tests;
 mod issue;
 mod print;
 mod print_job;
@@ -43,7 +43,8 @@ mod props;
 mod ux56c_tests;
 
 pub use dset::{
-    build_drawing_set, mark_prefix, marks_to_assign, plan_drawing_set, plan_drawing_set_in, DsetDialog,
+    build_drawing_set, mark_prefix, marks_to_assign, plan_drawing_set, plan_drawing_set_in,
+    DsetDialog,
 };
 use print::print_window;
 pub use print::{print_to, Print, PrintDone, PrintRun};
@@ -204,35 +205,42 @@ fn delete_window(ctx: &egui::Context, ed: &mut Editor, ru: bool) {
     let lines = delete_lines(ru, &a);
     let mut open = true;
     let mut answer: Option<bool> = None;
-    kit::Dialog::new("sheet_delete", tr(ru, "shv.del.title"), kit::DialogSize::Confirm)
-        .open(&mut open)
-        .show(ctx, |ui| {
-            ui.label(
-                RichText::new(msg(ru, "shv.del.lead", &[("name", &a.label)]))
-                    .font(th.font(Role::Label))
-                    .color(th.c("text.primary")),
-            );
-            ui.add_space(ddc_ui::sem::space::SM);
-            if lines.is_empty() {
-                ui.label(RichText::new(tr(ru, "shv.del.empty")).color(th.c("text.secondary")));
+    kit::Dialog::new(
+        "sheet_delete",
+        tr(ru, "shv.del.title"),
+        kit::DialogSize::Confirm,
+    )
+    .open(&mut open)
+    .show(ctx, |ui| {
+        ui.label(
+            RichText::new(msg(ru, "shv.del.lead", &[("name", &a.label)]))
+                .font(th.font(Role::Label))
+                .color(th.c("text.primary")),
+        );
+        ui.add_space(ddc_ui::sem::space::SM);
+        if lines.is_empty() {
+            ui.label(RichText::new(tr(ru, "shv.del.empty")).color(th.c("text.secondary")));
+        }
+        for l in &lines {
+            ui.label(RichText::new(format!("\u{2022} {l}")).font(th.font(Role::Numeric)));
+        }
+        ui.add_space(ddc_ui::sem::space::SM);
+        kit::dialog_footer(ui, |ui| {
+            if Button::danger(tr(ru, "shv.del.confirm"))
+                .show(ui, &th)
+                .clicked()
+            {
+                answer = Some(true);
             }
-            for l in &lines {
-                ui.label(RichText::new(format!("\u{2022} {l}")).font(th.font(Role::Numeric)));
+            if Button::secondary(tr(ru, "shv.del.cancel"))
+                .tooltip("", "Esc")
+                .show(ui, &th)
+                .clicked()
+            {
+                answer = Some(false);
             }
-            ui.add_space(ddc_ui::sem::space::SM);
-            kit::dialog_footer(ui, |ui| {
-                if Button::danger(tr(ru, "shv.del.confirm")).show(ui, &th).clicked() {
-                    answer = Some(true);
-                }
-                if Button::secondary(tr(ru, "shv.del.cancel"))
-                    .tooltip("", "Esc")
-                    .show(ui, &th)
-                    .clicked()
-                {
-                    answer = Some(false);
-                }
-            });
         });
+    });
     match answer {
         Some(true) => {
             with(|s| confirm_delete(ed, s, ru));
@@ -326,7 +334,11 @@ pub fn schedule_table(ed: &Editor, key: &str) -> Option<io::Table> {
     let tb = schedule::build_building_in(ed, c, lang);
     Some(io::Table {
         title: c.title_in(lang),
-        header: tb.cols.iter().map(|k| schedule::header_in(k, u, lang)).collect(),
+        header: tb
+            .cols
+            .iter()
+            .map(|k| schedule::header_in(k, u, lang))
+            .collect(),
         rows: tb
             .rows
             .iter()
@@ -361,7 +373,14 @@ fn with_ctx_refs<R>(
     refs: Option<&io::SheetRefs>,
     f: impl FnOnce(&Ctx) -> R,
 ) -> R {
-    with_ctx_in(ed, crate::doc_lang::doc_lang_in(&ed.model, crate::flag_lang(ru)), index, paper, refs, f)
+    with_ctx_in(
+        ed,
+        crate::doc_lang::doc_lang_in(&ed.model, crate::flag_lang(ru)),
+        index,
+        paper,
+        refs,
+        f,
+    )
 }
 
 /// Same, the sheet words in any UI language.
@@ -414,10 +433,15 @@ fn composed_live(
     let lang = doc_lang(&ed.model);
     let key = (id, ed.cache_key(), ed.tool.units, lang);
     st.bg.poll();
-    let same_sheet = st.bg.shown().is_some_and(|s| s.key.0 == id && s.key.2 == key.2 && s.key.3 == lang);
+    let same_sheet = st
+        .bg
+        .shown()
+        .is_some_and(|s| s.key.0 == id && s.key.2 == key.2 && s.key.3 == lang);
     if !same_sheet {
-        let c = with_ctx_in(ed, lang, None, None, None, |ctx| io::compose_sheet(&ed.model, id, ctx))
-            .map_err(|e| e.0)?;
+        let c = with_ctx_in(ed, lang, None, None, None, |ctx| {
+            io::compose_sheet(&ed.model, id, ctx)
+        })
+        .map_err(|e| e.0)?;
         return Ok(st.bg.put(key, c));
     }
     if st.bg.wanted() != Some(&key) {
@@ -450,7 +474,11 @@ fn composed_live(
             r
         });
         // a small sheet lands within the frame; a large one shows the last picture meanwhile
-        let budget = if cfg!(test) { None } else { Some(std::time::Duration::from_millis(8)) };
+        let budget = if cfg!(test) {
+            None
+        } else {
+            Some(std::time::Duration::from_millis(8))
+        };
         st.bg.wait_for(budget);
     }
     Ok(st.bg.shown().expect("shown").value.clone())
@@ -1365,7 +1393,14 @@ fn toolbar(
     }
     let th = ddc_ui::theme::of(ui.ctx());
     let items = sheet_bar(sel_vp.is_some(), act.is_some(), sel_schedule.is_some());
-    let cx = BarCx { def, vps, c, act: *act, sel_vp: sel_vp.as_ref(), sel_schedule };
+    let cx = BarCx {
+        def,
+        vps,
+        c,
+        act: *act,
+        sel_vp: sel_vp.as_ref(),
+        sel_schedule,
+    };
     let inner = bar.shrink2(Vec2::new(10.0, 4.0));
     // the icon group is laid out first and owns its width: nothing on the left runs under it
     let rw = bar_w(ui.ctx(), "right").unwrap_or(4.0 * (th.d().control + space::SM));
@@ -1389,12 +1424,20 @@ fn toolbar(
     );
     l_ui.set_clip_rect(left.intersect(ui.clip_rect()));
     let ui = &mut l_ui;
-    let orient = if def.landscape { tr(ru, "shv.landscape") } else { tr(ru, "shv.portrait") };
+    let orient = if def.landscape {
+        tr(ru, "shv.landscape")
+    } else {
+        tr(ru, "shv.portrait")
+    };
     let name = format!("{}  {}", def.number, def.name);
     let paper = format!("{} · {orient}", def.paper);
     let body = ddc_ui::typo::font(Role::Body);
     let text_w = |s: &str, f: &egui::FontId| {
-        ui.fonts(|x| x.layout_no_wrap(s.to_owned(), f.clone(), Color32::PLACEHOLDER).size().x)
+        ui.fonts(|x| {
+            x.layout_no_wrap(s.to_owned(), f.clone(), Color32::PLACEHOLDER)
+                .size()
+                .x
+        })
     };
     let sp = ui.spacing().item_spacing.x;
     let (name_w, paper_w) = (text_w(&name, &body), text_w(&paper, &body) + sp);
@@ -1409,15 +1452,33 @@ fn toolbar(
     let lefts: Vec<(Item, f32)> = items
         .iter()
         .filter(|i| !i.right())
-        .map(|i| (*i, bar_w(ui.ctx(), &format!("{i:?}")).unwrap_or(BAR_ITEM_GUESS)))
+        .map(|i| {
+            (
+                *i,
+                bar_w(ui.ctx(), &format!("{i:?}")).unwrap_or(BAR_ITEM_GUESS),
+            )
+        })
         .collect();
     let fixed = warn_w + div_w + sp;
-    let kept = bar_keep(left.width() - fixed, name_w.min(BAR_NAME_MIN), &lefts, more_w);
-    let items_w: f32 = lefts.iter().filter(|(i, _)| kept.contains(i)).map(|(_, w)| w).sum();
+    let kept = bar_keep(
+        left.width() - fixed,
+        name_w.min(BAR_NAME_MIN),
+        &lefts,
+        more_w,
+    );
+    let items_w: f32 = lefts
+        .iter()
+        .filter(|(i, _)| kept.contains(i))
+        .map(|(_, w)| w)
+        .sum();
     let gone = kept.len() < lefts.len();
     let head = left.width() - fixed - items_w - if gone { more_w } else { 0.0 };
     let show_paper = head >= name_w + paper_w;
-    let name_room = if show_paper { name_w } else { head.max(BAR_NAME_MIN.min(name_w)) };
+    let name_room = if show_paper {
+        name_w
+    } else {
+        head.max(BAR_NAME_MIN.min(name_w))
+    };
     ui.allocate_ui(Vec2::new(name_room, inner.height()), |ui| {
         ui.centered_and_justified(|ui| {
             ddc_ui::widgets::elided_label(ui, &name, body.clone(), t.text);
@@ -1474,11 +1535,20 @@ fn set_bar_w(ctx: &egui::Context, k: &str, w: f32) {
 /// leaves first, then Activate, Detail, Title and Scale; once one leaves, the overflow button
 /// (`more`) needs its room too. Order of the kept items is unchanged.
 fn bar_keep(avail: f32, name_min: f32, items: &[(Item, f32)], more: f32) -> Vec<Item> {
-    const LEAVE: [Item; 5] =
-        [Item::OpenView, Item::Activate, Item::Detail, Item::Title, Item::Scale];
+    const LEAVE: [Item; 5] = [
+        Item::OpenView,
+        Item::Activate,
+        Item::Detail,
+        Item::Title,
+        Item::Scale,
+    ];
     let mut kept: Vec<Item> = items.iter().map(|(i, _)| *i).collect();
     let need = |kept: &[Item]| {
-        let w: f32 = items.iter().filter(|(i, _)| kept.contains(i)).map(|(_, w)| w).sum();
+        let w: f32 = items
+            .iter()
+            .filter(|(i, _)| kept.contains(i))
+            .map(|(_, w)| w)
+            .sum();
         name_min + w + if kept.len() < items.len() { more } else { 0.0 }
     };
     for leave in LEAVE {
@@ -1517,7 +1587,10 @@ enum Item {
 impl Item {
     /// Icon-only buttons sit at the right edge.
     fn right(self) -> bool {
-        matches!(self, Item::PlaceView | Item::Properties | Item::Print | Item::Fit)
+        matches!(
+            self,
+            Item::PlaceView | Item::Properties | Item::Print | Item::Fit
+        )
     }
 
     /// Catalog key of the tooltip, or `None` for items that need none.
@@ -1571,7 +1644,13 @@ fn sheet_bar(sel_vp: bool, active_vp: bool, sel_schedule: bool) -> Vec<Item> {
     }
     let mut v = Vec::new();
     if sel_vp {
-        v.extend([Item::Scale, Item::Title, Item::Detail, Item::Activate, Item::OpenView]);
+        v.extend([
+            Item::Scale,
+            Item::Title,
+            Item::Detail,
+            Item::Activate,
+            Item::OpenView,
+        ]);
         v.push(Item::Divider);
     }
     if sel_schedule {
@@ -1721,9 +1800,12 @@ fn bar_item(
         Item::Activate => {
             if let Some((vid, _)) = cx.sel_vp {
                 let r = widgets::with_icons(&ctx, |icons| {
-                    Button::secondary(tr(ru, "shv.activate"))
-                        .small()
-                        .show_icon(ui, th, icons, "edit-points")
+                    Button::secondary(tr(ru, "shv.activate")).small().show_icon(
+                        ui,
+                        th,
+                        icons,
+                        "edit-points",
+                    )
                 });
                 if bar_tip(r, th, ru, it).clicked() {
                     st.active_vp = Some(*vid);
@@ -1771,7 +1853,9 @@ fn bar_item(
 fn reset_crop(ed: &mut Editor, ru: bool, cx: &BarCx, v: i64) {
     if let (Some((_, d)), Some(p)) = (
         cx.vps.iter().find(|x| x.0 == v),
-        cx.c.placed.iter().find(|p| p.kind == PlacedKind::Viewport(v)),
+        cx.c.placed
+            .iter()
+            .find(|p| p.kind == PlacedKind::Viewport(v)),
     ) {
         if let Ok(view) = io::view_drawing(&ed.model, d) {
             let e = io::extent(&view);
@@ -1851,7 +1935,14 @@ fn detail_field(
 }
 
 /// Splitting the selected schedule: column height (0 means down to the frame bottom) and gap.
-fn schedule_bar(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor, ru: bool, st: &mut Sheets, pid: i64) {
+fn schedule_bar(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    ed: &mut Editor,
+    ru: bool,
+    st: &mut Sheets,
+    pid: i64,
+) {
     use ddc_ui::widgets::{NumberField, NumberFormat};
     let cur = ed.model.schedule_split(pid).unwrap_or_default();
     let mut b = match st.split_buf {
@@ -1918,7 +2009,16 @@ fn place_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, sheet: i64, p: &
                     } else {
                         format!("{} {on}", tr(ru, "shv.on_sheet"))
                     };
-                    if row(ui, &th, label, &right, p.pick == i, space::SM, Sense::click()).clicked()
+                    if row(
+                        ui,
+                        &th,
+                        label,
+                        &right,
+                        p.pick == i,
+                        space::SM,
+                        Sense::click(),
+                    )
+                    .clicked()
                     {
                         p.pick = i;
                     }
@@ -1937,10 +2037,7 @@ fn place_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, sheet: i64, p: &
             }
         });
         kit::dialog_footer(ui, |ui| {
-            let why =
-                items
-                    .is_empty()
-                    .then_some(tr(ru, "shv.no_views_to_place"));
+            let why = items.is_empty().then_some(tr(ru, "shv.no_views_to_place"));
             if kit::primary_action(ui, tr(ru, "shv.place"), why) {
                 if let Some((pl, ..)) = items.get(p.pick) {
                     let (w, h) = paper_of(ed, sheet);
@@ -2010,8 +2107,16 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
             ui.vertical(|ui| {
                 ui.set_width(control::DROPDOWN_W);
                 for (id, name, m) in &sets {
-                    if row(ui, &th, name, &m.len().to_string(), s.cur == Some(*id), space::SM, Sense::click())
-                        .clicked()
+                    if row(
+                        ui,
+                        &th,
+                        name,
+                        &m.len().to_string(),
+                        s.cur == Some(*id),
+                        space::SM,
+                        Sense::click(),
+                    )
+                    .clicked()
                     {
                         *s = Sets {
                             cur: Some(*id),
@@ -2044,11 +2149,7 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
                     .max_height(LIST_H)
                     .show(ui, |ui| {
                         if sheets.is_empty() {
-                            kit::empty_note(
-                                ui,
-                                tr(ru, "shv.the_project_has_no_sheets"),
-                                None,
-                            );
+                            kit::empty_note(ui, tr(ru, "shv.the_project_has_no_sheets"), None);
                         }
                         for (id, d) in &sheets {
                             let mut on = s.members.contains(id);
@@ -2076,7 +2177,11 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
         let mut del = None;
         if s.ask_delete && s.cur.is_some() {
             // the destructive step asks first and names what goes
-            let q = msg(ru, "sheet_tools.sets.delete_ask", &[("name", s.name.trim())]);
+            let q = msg(
+                ru,
+                "sheet_tools.sets.delete_ask",
+                &[("name", s.name.trim())],
+            );
             kit::warn_note(ui, q);
         }
         let (cur, asking) = (s.cur, s.ask_delete);
@@ -2095,7 +2200,11 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
             }
         };
         kit::dialog_footer_split(ui, left, |ui| {
-            let why = s.name.trim().is_empty().then_some(tr(ru, "shv.enter_a_set_name"));
+            let why = s
+                .name
+                .trim()
+                .is_empty()
+                .then_some(tr(ru, "shv.enter_a_set_name"));
             if kit::primary_action(ui, tr(ru, "shv.save"), why) {
                 // set order follows the sheet order in the project
                 let members: Vec<i64> = sheets
@@ -2106,7 +2215,9 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
                 let name = s.name.trim().to_string();
                 let r = match s.cur {
                     Some(id) => op_in(ed, ru, move |m| m.update_sheet_set(id, &name, &members)),
-                    None => op_in(ed, ru, move |m| m.add_sheet_set(&name, &members).map(|_| ())),
+                    None => op_in(ed, ru, move |m| {
+                        m.add_sheet_set(&name, &members).map(|_| ())
+                    }),
                 };
                 match r {
                     Ok(()) => {
@@ -2204,7 +2315,11 @@ fn browser_in(
     // sheet list and viewport counts are read once per (revision, total_changes), not every frame
     let rk = ed.cache_key();
     let ck = egui::Id::new("ddc.browser.sheets");
-    type Cached = ((u64, u64), Vec<(i64, ddc_model::SheetDef)>, Vec<(i64, usize)>);
+    type Cached = (
+        (u64, u64),
+        Vec<(i64, ddc_model::SheetDef)>,
+        Vec<(i64, usize)>,
+    );
     let (mut sheets, counts) = match ui.data(|d| d.get_temp::<Cached>(ck)).filter(|c| c.0 == rk) {
         Some(c) => (c.1, c.2),
         None => {
@@ -2251,7 +2366,10 @@ fn browser_in(
                 th,
                 icons,
                 Some("sheet"),
-                (format!("{}  {}", d.number, d.name).as_str(), n.to_string().as_str()),
+                (
+                    format!("{}  {}", d.number, d.name).as_str(),
+                    n.to_string().as_str(),
+                ),
                 (on, 0, Sense::click()),
             );
             if r.clicked() || r.double_clicked() {
@@ -2384,15 +2502,8 @@ fn browser_in(
     let sets = ed.model.sheet_sets().unwrap_or_default();
     let head = cat.t("browser.sheet_sets");
     let open = !sheets.is_empty()
-        && crate::shell::panels::browser_sec::section(
-            ui,
-            th,
-            &head,
-            &head,
-            Some(sets.len()),
-            None,
-        )
-        .open;
+        && crate::shell::panels::browser_sec::section(ui, th, &head, &head, Some(sets.len()), None)
+            .open;
     if open {
         for (id, name, m) in &sets {
             let r = brow(
@@ -2414,8 +2525,16 @@ fn browser_in(
             }
             r.context_menu(|ui| {
                 let print_icon = crate::ctx_menu::verb_icon("print");
-                if menu_item_icon(ui, th, print_icon, tr(ru, "shv.print"), "", MenuTone::Normal, true)
-                    .clicked()
+                if menu_item_icon(
+                    ui,
+                    th,
+                    print_icon,
+                    tr(ru, "shv.print"),
+                    "",
+                    MenuTone::Normal,
+                    true,
+                )
+                .clicked()
                 {
                     let mut p = Print::new(st.active);
                     p.range = 3;
@@ -2424,8 +2543,16 @@ fn browser_in(
                     ui.close();
                 }
                 let edit_icon = crate::ctx_menu::verb_icon("edit");
-                if menu_item_icon(ui, th, edit_icon, tr(ru, "shv.edit"), "", MenuTone::Normal, true)
-                    .clicked()
+                if menu_item_icon(
+                    ui,
+                    th,
+                    edit_icon,
+                    tr(ru, "shv.edit"),
+                    "",
+                    MenuTone::Normal,
+                    true,
+                )
+                .clicked()
                 {
                     st.sets = Some(Sets {
                         cur: Some(*id),
@@ -2438,8 +2565,11 @@ fn browser_in(
                 }
             });
         }
-        let r = ddc_ui::widgets::Button::quiet(tr(ru, "shv.new_set")).small().show(ui, th);
-        if ddc_ui::widgets::rich_tooltip(r, th, tr(ru, "sheet_place.new_set_tip"), "", "").clicked() {
+        let r = ddc_ui::widgets::Button::quiet(tr(ru, "shv.new_set"))
+            .small()
+            .show(ui, th);
+        if ddc_ui::widgets::rich_tooltip(r, th, tr(ru, "sheet_place.new_set_tip"), "", "").clicked()
+        {
             st.sets = Some(Sets::blank(ed, ru));
         }
     }
@@ -2507,10 +2637,7 @@ fn sheets_for_levels(app: &mut EditorApp) {
             if let Some(id) = first {
                 with(|st| open_sheet(st, id));
             }
-            let m = format!(
-                "{}: {n} · 1:{scale}",
-                tr(ru, "shv.sheets_created")
-            );
+            let m = format!("{}: {n} · 1:{scale}", tr(ru, "shv.sheets_created"));
             app.sh.toasts.push(Level::Success, m, None);
         }
         Err(e) => app.sh.toasts.push(Level::Error, e, None),
@@ -2529,7 +2656,13 @@ fn active_or_new(app: &mut EditorApp) -> Option<i64> {
     if id.is_none() {
         // a project with sheets: take the first, nothing to ask; without: the "new sheet"
         // window is the answer, the hint goes to the status line instead of a second toast
-        if let Some((first, _)) = app.ed.model.sheets().ok().and_then(|v| v.into_iter().next()) {
+        if let Some((first, _)) = app
+            .ed
+            .model
+            .sheets()
+            .ok()
+            .and_then(|v| v.into_iter().next())
+        {
             open(first);
             return Some(first);
         }
@@ -2642,7 +2775,10 @@ fn dup_message(ed: &Editor, ru: bool, src: i64, new: i64) -> String {
         ru,
         "sheets.dup.done",
         &[
-            ("number", &m.sheet(new).map(|s| s.number).unwrap_or_default()),
+            (
+                "number",
+                &m.sheet(new).map(|s| s.number).unwrap_or_default(),
+            ),
             ("src", &m.sheet(src).map(|s| s.number).unwrap_or_default()),
             ("views", &views.to_string()),
             ("sched", &(sched as i64 + legends).to_string()),
@@ -3125,7 +3261,9 @@ mod tests {
         let b = ed.model.add_sheet(&SheetDef::new("Qb", "Section")).unwrap();
         ed.model.add_sheet(&SheetDef::new("Qc", "Detail")).unwrap();
         let e = ed.model.renumber_sheets(&[b], "Qc").unwrap_err();
-        assert!(matches!(&e, ddc_model::Error::Sheet(s) if s.kind() == ddc_model::SheetKind::Conflict));
+        assert!(
+            matches!(&e, ddc_model::Error::Sheet(s) if s.kind() == ddc_model::SheetKind::Conflict)
+        );
         for ru in [false, true] {
             let t = err_text(ru, &e);
             assert!(t.contains("Qc") && t.contains("Detail"), "{t}");
@@ -3139,7 +3277,10 @@ mod tests {
         use ddc_model::SheetErr as E;
         let all = [
             E::NumberEmpty,
-            E::NumberTaken { number: "N1".into(), name: "Nm".into() },
+            E::NumberTaken {
+                number: "N1".into(),
+                name: "Nm".into(),
+            },
             E::UnknownPaper("P9".into()),
             E::UnknownStandard("S9".into()),
             E::NoSuch("sheet"),
@@ -3177,7 +3318,10 @@ mod tests {
         let s = ed.model.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
         let mut v = ViewportDef {
             sheet: s,
-            view: ViewRef::Plan { level: lv, cut: DEFAULT_CUT },
+            view: ViewRef::Plan {
+                level: lv,
+                cut: DEFAULT_CUT,
+            },
             scale: 100.0,
             center: (100.0, 100.0),
             crop: None,
@@ -3202,7 +3346,10 @@ mod tests {
         for t in ["a", "b"] {
             let v = ViewportDef {
                 sheet: s,
-                view: ViewRef::Plan { level: lv, cut: DEFAULT_CUT },
+                view: ViewRef::Plan {
+                    level: lv,
+                    cut: DEFAULT_CUT,
+                },
                 scale: 100.0,
                 center: (100.0, 100.0),
                 crop: None,
@@ -3303,12 +3450,21 @@ mod tests {
         }
         let b = sheet_bar(true, true, true);
         assert_eq!(b, vec![Item::Banner, Item::ResetCrop, Item::Done]);
-        assert!(b.iter().all(|i| !i.right()), "nothing right-aligned while editing");
+        assert!(
+            b.iter().all(|i| !i.right()),
+            "nothing right-aligned while editing"
+        );
     }
 
     #[test]
     fn viewport_group_only_with_a_viewport() {
-        let group = [Item::Scale, Item::Title, Item::Detail, Item::Activate, Item::OpenView];
+        let group = [
+            Item::Scale,
+            Item::Title,
+            Item::Detail,
+            Item::Activate,
+            Item::OpenView,
+        ];
         let with = sheet_bar(true, false, false);
         let without = sheet_bar(false, false, true);
         for g in group {
@@ -3335,11 +3491,25 @@ mod tests {
         let ru = |n| msg_n(true, "sheet_tools.print.save", n);
         let save = "\u{421}\u{43e}\u{445}\u{440}\u{430}\u{43d}\u{438}\u{442}\u{44c}";
         assert_eq!(ru(1), format!("{save} 1 \u{43b}\u{438}\u{441}\u{442}"));
-        assert!(ru(2).ends_with("2 \u{43b}\u{438}\u{441}\u{442}\u{430}"), "{}", ru(2));
-        assert!(ru(5).ends_with("5 \u{43b}\u{438}\u{441}\u{442}\u{43e}\u{432}"), "{}", ru(5));
+        assert!(
+            ru(2).ends_with("2 \u{43b}\u{438}\u{441}\u{442}\u{430}"),
+            "{}",
+            ru(2)
+        );
+        assert!(
+            ru(5).ends_with("5 \u{43b}\u{438}\u{441}\u{442}\u{43e}\u{432}"),
+            "{}",
+            ru(5)
+        );
         let src = include_str!("sheet_view/print.rs");
-        assert!(src.contains("msg_n(ru, \"sheet_tools.print.save\""), "footer uses the counted name");
-        assert!(!src.contains("tr(ru, \"shv.print\")"), "the bare Print verb left the footer");
+        assert!(
+            src.contains("msg_n(ru, \"sheet_tools.print.save\""),
+            "footer uses the counted name"
+        );
+        assert!(
+            !src.contains("tr(ru, \"shv.print\")"),
+            "the bare Print verb left the footer"
+        );
     }
 
     #[test]
@@ -3356,10 +3526,16 @@ mod tests {
         let all: Vec<Item> = items.iter().map(|i| i.0).collect();
         assert_eq!(bar_keep(1000.0, 96.0, &items, 30.0), all);
         let k = bar_keep(600.0, 96.0, &items, 30.0);
-        assert!(!k.contains(&Item::OpenView) && k.contains(&Item::Activate), "{k:?}");
+        assert!(
+            !k.contains(&Item::OpenView) && k.contains(&Item::Activate),
+            "{k:?}"
+        );
         let k = bar_keep(300.0, 96.0, &items, 30.0);
         assert_eq!(k, [Item::Scale, Item::Divider], "{k:?}");
-        assert!(bar_keep(50.0, 96.0, &items, 30.0).is_empty(), "a lone divider goes too");
+        assert!(
+            bar_keep(50.0, 96.0, &items, 30.0).is_empty(),
+            "a lone divider goes too"
+        );
     }
 
     #[test]
@@ -3367,7 +3543,13 @@ mod tests {
         for i in [Item::PlaceView, Item::Properties, Item::Print, Item::Fit] {
             assert!(i.right() && i.icon().is_some(), "{i:?}");
         }
-        for i in [Item::Scale, Item::Title, Item::Activate, Item::Done, Item::Banner] {
+        for i in [
+            Item::Scale,
+            Item::Title,
+            Item::Activate,
+            Item::Done,
+            Item::Banner,
+        ] {
             assert!(!i.right(), "{i:?}");
         }
     }
@@ -3393,7 +3575,11 @@ mod tests {
                 assert!(!t.trim().is_empty(), "{i:?}: {k} missing in {lang:?}");
             }
         }
-        for k in ["sheet_place.banner", "sheet_place.new_set_tip", "sheet_place.new_sheet_tip"] {
+        for k in [
+            "sheet_place.banner",
+            "sheet_place.new_set_tip",
+            "sheet_place.new_sheet_tip",
+        ] {
             for lang in [Lang::En, Lang::Ru] {
                 assert!(c.table(lang).get(k).is_some(), "{k} missing in {lang:?}");
             }

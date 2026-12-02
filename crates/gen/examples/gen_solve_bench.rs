@@ -9,12 +9,12 @@
 //! `steer_*`: the free layout, on briefs where it searches zones (the solver target);
 //! `auto_steer_*`: `layout.strategy` auto, which also builds and serves the band.
 
-#[path = "../bench/suite.rs"]
-#[allow(dead_code)]
-mod suite;
 #[path = "../tests/gen_b/eval.rs"]
 #[allow(dead_code)]
 mod eval;
+#[path = "../bench/suite.rs"]
+#[allow(dead_code)]
+mod suite;
 
 use ddc_gen::project::score::score;
 use ddc_gen::project::{build_project, parse_spec, steer, RoomKind};
@@ -37,14 +37,22 @@ fn edit(v: &J, k: usize) -> (J, &'static str) {
     let mut b = v.clone();
     let d = 0.5 * k as f64;
     for (key, what) in [("ground_rooms", "ground_room_area"), ("rooms", "room_area")] {
-        if let Some(last) = b.get_mut(key).and_then(J::as_array_mut).and_then(|a| a.last_mut()) {
+        if let Some(last) = b
+            .get_mut(key)
+            .and_then(J::as_array_mut)
+            .and_then(|a| a.last_mut())
+        {
             if let Some(a) = last["area"].as_f64() {
                 last["area"] = json!(a + d);
                 return (b, what);
             }
         }
     }
-    if let Some(last) = b.pointer_mut("/apartments/0/rooms").and_then(J::as_array_mut).and_then(|a| a.last_mut()) {
+    if let Some(last) = b
+        .pointer_mut("/apartments/0/rooms")
+        .and_then(J::as_array_mut)
+        .and_then(|a| a.last_mut())
+    {
         if let Some(a) = last["area"].as_f64() {
             last["area"] = json!(a + d);
             return (b, "flat_room_area");
@@ -107,7 +115,14 @@ fn steer_ms(v: &J, reps: usize) -> Option<Steer> {
         zones += steer::zones().1 - before;
     }
     let (p50, p95) = (pct(&mut ms, 0.5), pct(&mut ms, 0.95));
-    Some(Steer { p50: r1(p50), p95: r1(p95), zones: r1(zones as f64 / reps as f64), cold, zone_ms: r1(zone_ms), edit: kind })
+    Some(Steer {
+        p50: r1(p50),
+        p95: r1(p95),
+        zones: r1(zones as f64 / reps as f64),
+        cold,
+        zone_ms: r1(zone_ms),
+        edit: kind,
+    })
 }
 
 /// Circulation score of `v` built as it is; `None` when it does not build.
@@ -127,13 +142,18 @@ fn circ_of(v: &J) -> Option<f64> {
 }
 
 fn max(xs: &[f64]) -> Option<f64> {
-    xs.iter().copied().fold(None, |m: Option<f64>, x| Some(m.map_or(x, |m| m.max(x))))
+    xs.iter()
+        .copied()
+        .fold(None, |m: Option<f64>, x| Some(m.map_or(x, |m| m.max(x))))
 }
 
 fn main() {
     let only: Vec<String> = std::env::args().skip(1).collect();
     let pick = |n: &str| only.is_empty() || only.iter().any(|o| o == n);
-    let reps: usize = std::env::var("DDC_STEER_REPS").ok().and_then(|s| s.parse().ok()).unwrap_or(7);
+    let reps: usize = std::env::var("DDC_STEER_REPS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(7);
     let (mut band_sum, mut auto_sum, mut n_eval) = (0.0, 0.0, 0usize);
     // p95 of the free layout where it searches zones, and of auto on every brief
     let (mut free95, mut auto95) = (vec![], vec![]);
@@ -161,7 +181,13 @@ fn main() {
         band_sum += mb["circulation"];
         auto_sum += ma["circulation"];
         n_eval += 1;
-        emit("eval", name, Some(mb["circulation"]), Some(ma["circulation"]), &v);
+        emit(
+            "eval",
+            name,
+            Some(mb["circulation"]),
+            Some(ma["circulation"]),
+            &v,
+        );
     }
     let (mut bb, mut ba, mut nb) = (0.0, 0.0, 0usize);
     for b in suite::load_briefs() {
@@ -171,7 +197,9 @@ fn main() {
         let band = suite::measure(&b).get("circulation_ratio").map(circ_score);
         let mut auto_b = b.clone();
         auto_b.spec = with_strategy(&b.spec, "auto");
-        let auto = suite::measure(&auto_b).get("circulation_ratio").map(circ_score);
+        let auto = suite::measure(&auto_b)
+            .get("circulation_ratio")
+            .map(circ_score);
         if let (Some(x), Some(y)) = (band, auto) {
             bb += x;
             ba += y;

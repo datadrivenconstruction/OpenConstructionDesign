@@ -951,7 +951,10 @@ pub(super) fn split_nested(text: &str) -> Result<(String, Vec<(usize, String)>),
                 }
                 depth += 1;
                 if depth > MAX_NEST {
-                    return Err(perr(n + 1, &format!("nested families deeper than {MAX_NEST}")));
+                    return Err(perr(
+                        n + 1,
+                        &format!("nested families deeper than {MAX_NEST}"),
+                    ));
                 }
                 body.push(String::new());
             }

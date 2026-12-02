@@ -10,9 +10,9 @@
 
 use super::rules::rule;
 use super::svc;
-use ddc_geom::mep;
 use super::{AirSys, GAirLink, GDuct, GHvac, GProject, ProjectSpec, RoofKind, RoomKind};
 use crate::{GFixture, GShaft, GenError};
+use ddc_geom::mep;
 use ddc_geom::mep::duct_sizing::{
     friction_rect, pick_rect, pick_round, velocity, MAX_ASPECT, ROUND_MM,
 };
@@ -77,7 +77,12 @@ struct Dn {
 impl Dn {
     /// Housing takes the lower velocity caps of its quieter rooms.
     fn read(res: bool) -> Dn {
-        let v = |id: &str| rule(&format!("services.hvac.{id}{}", if res { "_res" } else { "" }));
+        let v = |id: &str| {
+            rule(&format!(
+                "services.hvac.{id}{}",
+                if res { "_res" } else { "" }
+            ))
+        };
         Dn {
             friction: rule("services.hvac.friction"),
             v_main: v("v_main"),
@@ -129,7 +134,10 @@ struct Term {
 
 /// The supply and extract names of air net `no` in `lang`: `S1`/`E1` in English.
 fn net_names(lang: &str, no: u8) -> (String, String) {
-    (format!("{}{no}", svc::text(&["hvac", "supply"], lang)), format!("{}{no}", svc::text(&["hvac", "extract"], lang)))
+    (
+        format!("{}{no}", svc::text(&["hvac", "supply"], lang)),
+        format!("{}{no}", svc::text(&["hvac", "extract"], lang)),
+    )
 }
 
 fn supply_terms() -> [Term; 2] {
@@ -249,7 +257,10 @@ pub fn air_ports(f: &GFixture) -> Vec<(&'static str, (f64, f64, f64))> {
             return vec![("Supply", at(off)), ("Return", at(-off))];
         }
     }
-    super::svc::air_outlets(f).into_iter().map(|(name, at, _)| (name, at)).collect()
+    super::svc::air_outlets(f)
+        .into_iter()
+        .map(|(name, at, _)| (name, at))
+        .collect()
 }
 
 /// Each appliance with an air outlet (a cooker hood) ducted to the extract terminal of its
@@ -267,12 +278,23 @@ fn duct_outlets(p: &mut GProject) {
         let fx = &st.layout.fixtures;
         for (i, f) in fx.iter().enumerate() {
             for (name, at, size) in super::svc::air_outlets(f) {
-                let room = st.layout.rooms.iter().map(|r| super::svc::bbox(&r.polygon)).find(|b| super::svc::inside((at.0, at.1), b));
-                let neck = p.hvac.links.iter().filter(|l| l.storey == k && l.sys == AirSys::Extract).find_map(|l| {
-                    let t = fx.get(l.fixture)?;
-                    let (_, q) = air_ports(t).into_iter().find(|c| c.0 == l.connector)?;
-                    room.is_some_and(|b| super::svc::inside((q.0, q.1), &b)).then_some(q)
-                });
+                let room = st
+                    .layout
+                    .rooms
+                    .iter()
+                    .map(|r| super::svc::bbox(&r.polygon))
+                    .find(|b| super::svc::inside((at.0, at.1), b));
+                let neck = p
+                    .hvac
+                    .links
+                    .iter()
+                    .filter(|l| l.storey == k && l.sys == AirSys::Extract)
+                    .find_map(|l| {
+                        let t = fx.get(l.fixture)?;
+                        let (_, q) = air_ports(t).into_iter().find(|c| c.0 == l.connector)?;
+                        room.is_some_and(|b| super::svc::inside((q.0, q.1), &b))
+                            .then_some(q)
+                    });
                 let Some(q) = neck else { continue };
                 // the terminal's own branch tells the air the room extracts
                 let z = st.elevation + q.2;
@@ -280,7 +302,11 @@ fn duct_outlets(p: &mut GProject) {
                     .hvac
                     .ducts
                     .iter()
-                    .position(|d| d.points.last().is_some_and(|e| (e.0 - q.0).hypot(e.1 - q.1) < svc::EPS && (e.2 - z).abs() < svc::EPS))
+                    .position(|d| {
+                        d.points.last().is_some_and(|e| {
+                            (e.0 - q.0).hypot(e.1 - q.1) < svc::EPS && (e.2 - z).abs() < svc::EPS
+                        })
+                    })
                     .filter(|b| !cuts.iter().any(|c| c.0 == *b));
                 let branch = bi.map(|b| &p.hvac.ducts[b]);
                 let flow = branch.map_or(0.0, |d| d.flow);
@@ -291,12 +317,17 @@ fn duct_outlets(p: &mut GProject) {
                 // the level straight of the branch whose tee window lies nearest the outlet
                 let tee = branch.and_then(|d| {
                     let bs = svc::duct_section(d.size);
-                    let rb = d.bend.unwrap_or_else(|| mep::default_bend_radius(&bs, false).max(mep::default_bend_radius(&bs, true)));
+                    let rb = d.bend.unwrap_or_else(|| {
+                        mep::default_bend_radius(&bs, false)
+                            .max(mep::default_bend_radius(&bs, true))
+                    });
                     let m = mep::junction_leg(&bs).max(rb) + mep::junction_leg(&bs) + leg;
                     let pts: Vec<V3> = d.points.iter().map(|e| v3(e.0, e.1, e.2)).collect();
                     pts.windows(2)
                         .enumerate()
-                        .filter(|(_, w)| (w[1].z - w[0].z).abs() < svc::EPS && (w[1] - w[0]).len() > 2.0 * m)
+                        .filter(|(_, w)| {
+                            (w[1].z - w[0].z).abs() < svc::EPS && (w[1] - w[0]).len() > 2.0 * m
+                        })
                         .map(|(si, w)| {
                             let dir = (w[1] - w[0]).normalized();
                             let u = (from - w[0]).dot(dir);
@@ -324,11 +355,24 @@ fn duct_outlets(p: &mut GProject) {
                     storey: k,
                     points: pts.iter().map(|q| (q.x, q.y, q.z)).collect(),
                     // a reducer at the outlet: never wider than the branch it tees into
-                    size: (if tee.is_some() { size.min(branch.map_or(size, |d| de(d.size))) } else { size }, 0.0),
+                    size: (
+                        if tee.is_some() {
+                            size.min(branch.map_or(size, |d| de(d.size)))
+                        } else {
+                            size
+                        },
+                        0.0,
+                    ),
                     flow: if tee.is_some() { hood_q(flow) } else { flow },
                     bend: None,
                 });
-                links.push(GAirLink { storey: k, fixture: i, connector: name, sys: AirSys::Extract, net });
+                links.push(GAirLink {
+                    storey: k,
+                    fixture: i,
+                    connector: name,
+                    sys: AirSys::Extract,
+                    net,
+                });
             }
         }
     }
@@ -344,7 +388,14 @@ fn duct_outlets(p: &mut GProject) {
         p.hvac.ducts[bi].points = head;
         // past the tee the grille draws what the hood does not
         let flow = d.flow - hood_q(d.flow);
-        p.hvac.ducts.insert(bi + 1, GDuct { points: tail, flow, ..d });
+        p.hvac.ducts.insert(
+            bi + 1,
+            GDuct {
+                points: tail,
+                flow,
+                ..d
+            },
+        );
     }
     p.hvac.ducts.extend(ducts);
     p.hvac.links.extend(links);
@@ -383,7 +434,8 @@ fn demand(k: RoomKind, area: f64, clear: f64, res: bool, tags: super::RoomTags) 
     }
     match k {
         Kitchen => {
-            let e = up5((rule("services.hvac.kitchen_rate") * area).max(rule("services.hvac.kitchen_ach") * vol));
+            let e = up5((rule("services.hvac.kitchen_rate") * area)
+                .max(rule("services.hvac.kitchen_ach") * vol));
             (up5(rule("services.hvac.kitchen_supply_ratio") * e), e)
         }
         Wc => (0.0, rule("services.hvac.wc_extract")),
@@ -429,14 +481,18 @@ fn round(k: &Dn, q: f64, v: f64) -> f64 {
 }
 
 /// Round sections of risers and plant runs: the catalogue goes on past the branch sizes.
-const RISER_MM: [u32; 14] = [80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1120, 1250];
+const RISER_MM: [u32; 14] = [
+    80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1120, 1250,
+];
 
 fn riser_round(k: &Dn, q: f64) -> f64 {
     pick_round(q, k.friction, k.v_riser, k.step, &RISER_MM)
 }
 
 fn main_size(k: &Dn, q: f64, h_max: f64) -> (f64, f64) {
-    sized(0, k, q, h_max, || pick_rect(q, k.friction, k.v_main, h_max, k.step))
+    sized(0, k, q, h_max, || {
+        pick_rect(q, k.friction, k.v_main, h_max, k.step)
+    })
 }
 
 type Sized = std::collections::HashMap<(u8, [u64; 5]), (f64, f64)>;
@@ -449,7 +505,10 @@ thread_local! {
 
 /// `f` remembered by its inputs; `what` tells the sizings apart.
 fn sized(what: u8, k: &Dn, q: f64, h_max: f64, f: impl FnOnce() -> (f64, f64)) -> (f64, f64) {
-    let key = (what, [q, h_max, k.friction, k.v_main, k.step].map(f64::to_bits));
+    let key = (
+        what,
+        [q, h_max, k.friction, k.v_main, k.step].map(f64::to_bits),
+    );
     if let Some(s) = SIZED.with(|m| m.borrow().get(&key).copied()) {
         return s;
     }
@@ -629,12 +688,19 @@ pub(super) fn in_rect_r(r: &Rect, q: (f64, f64)) -> bool {
 /// Bays of `kind` that stand at the same place on every storey of the building.
 pub(super) fn core_bays(p: &GProject, kind: crate::ShaftKind) -> Vec<Rect> {
     let of = |k: usize| -> Vec<Vec<(f64, f64)>> {
-        p.storeys[k].layout.shafts.iter().filter(|s| s.kind == kind).map(|s| s.ring.clone()).collect()
+        p.storeys[k]
+            .layout
+            .shafts
+            .iter()
+            .filter(|s| s.kind == kind)
+            .map(|s| s.ring.clone())
+            .collect()
     };
     if p.storeys.is_empty() {
         return vec![];
     }
-    of(0).into_iter()
+    of(0)
+        .into_iter()
         .filter(|r| (1..p.storeys.len()).all(|k| of(k).contains(r)))
         .map(|r| bbox(&r))
         .collect()
@@ -697,7 +763,14 @@ struct Pass {
 
 impl Pass {
     fn all() -> Pass {
-        Pass { tags: super::RoomTags::default(), dedicated: false, drop: 0.0, net: 0, plant_ix: 0, win: None }
+        Pass {
+            tags: super::RoomTags::default(),
+            dedicated: false,
+            drop: 0.0,
+            net: 0,
+            plant_ix: 0,
+            win: None,
+        }
     }
 
     fn skips(&self, tags: super::RoomTags) -> bool {
@@ -809,7 +882,11 @@ impl Ctx<'_> {
         let mut spans = vec![];
         for (i, (pr, gr)) in st.rooms.iter().zip(&st.layout.rooms).enumerate() {
             let b = bbox(&gr.polygon);
-            if b.0 >= ring.2 - 1e-6 || b.2 <= ring.0 + 1e-6 || b.1 >= ring.3 - 1e-6 || b.3 <= ring.1 + 1e-6 {
+            if b.0 >= ring.2 - 1e-6
+                || b.2 <= ring.0 + 1e-6
+                || b.1 >= ring.3 - 1e-6
+                || b.3 <= ring.1 + 1e-6
+            {
                 continue;
             }
             if !SHAFT_ROOMS.contains(&pr.kind) || b.1 > ring.1 + 1e-6 || b.3 < ring.3 - 1e-6 {
@@ -826,7 +903,10 @@ impl Ctx<'_> {
             reach = reach.max(x1);
         }
         (spans.len() > 1 && reach >= ring.2 - 1e-6).then_some(())?;
-        spans.into_iter().map(|s| s.2).max_by_key(|&i| SHAFT_ROOMS.iter().position(|k| *k == st.rooms[i].kind))
+        spans
+            .into_iter()
+            .map(|s| s.2)
+            .max_by_key(|&i| SHAFT_ROOMS.iter().position(|k| *k == st.rooms[i].kind))
     }
 
     /// The rooms a corridor niche cuts into on one storey: none of them circulation, together
@@ -835,21 +915,43 @@ impl Ctx<'_> {
         let wall = rule("services.hvac.straddle_wall");
         let mut boxes = vec![];
         // the partition slack never carries the ring past the outer rooms
-        let ext = st.layout.rooms.iter().map(|g| bbox(&g.polygon)).fold((f64::MAX, f64::MAX, f64::MIN, f64::MIN), |a, b| {
-            (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3))
-        });
-        if ring.0 < ext.0 - 1e-6 || ring.1 < ext.1 - 1e-6 || ring.2 > ext.2 + 1e-6 || ring.3 > ext.3 + 1e-6 {
+        let ext = st
+            .layout
+            .rooms
+            .iter()
+            .map(|g| bbox(&g.polygon))
+            .fold((f64::MAX, f64::MAX, f64::MIN, f64::MIN), |a, b| {
+                (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3))
+            });
+        if ring.0 < ext.0 - 1e-6
+            || ring.1 < ext.1 - 1e-6
+            || ring.2 > ext.2 + 1e-6
+            || ring.3 > ext.3 + 1e-6
+        {
             return None;
         }
         for (pr, gr) in st.rooms.iter().zip(&st.layout.rooms) {
             let b = bbox(&gr.polygon);
-            if b.0 >= ring.2 - 1e-6 || b.2 <= ring.0 + 1e-6 || b.1 >= ring.3 - 1e-6 || b.3 <= ring.1 + 1e-6 {
+            if b.0 >= ring.2 - 1e-6
+                || b.2 <= ring.0 + 1e-6
+                || b.1 >= ring.3 - 1e-6
+                || b.3 <= ring.1 + 1e-6
+            {
                 continue;
             }
-            if matches!(pr.kind, RoomKind::Corridor | RoomKind::Stair | RoomKind::Lift | RoomKind::Parking) {
+            if matches!(
+                pr.kind,
+                RoomKind::Corridor | RoomKind::Stair | RoomKind::Lift | RoomKind::Parking
+            ) {
                 return None;
             }
-            boxes.push((b, SHAFT_ROOMS.iter().position(|k| *k == pr.kind).unwrap_or(SHAFT_ROOMS.len())));
+            boxes.push((
+                b,
+                SHAFT_ROOMS
+                    .iter()
+                    .position(|k| *k == pr.kind)
+                    .unwrap_or(SHAFT_ROOMS.len()),
+            ));
         }
         // a grid over the ring: every point in a room or within a partition of one
         let n = 8;
@@ -857,7 +959,9 @@ impl Ctx<'_> {
             (0..=n).all(|j| {
                 let x = ring.0 + (ring.2 - ring.0) * i as f64 / n as f64;
                 let y = ring.1 + (ring.3 - ring.1) * j as f64 / n as f64;
-                boxes.iter().any(|(b, _)| x >= b.0 - wall && x <= b.2 + wall && y >= b.1 - wall && y <= b.3 + wall)
+                boxes.iter().any(|(b, _)| {
+                    x >= b.0 - wall && x <= b.2 + wall && y >= b.1 - wall && y <= b.3 + wall
+                })
             })
         });
         covered.then(|| boxes.iter().map(|b| b.1).max()).flatten()
@@ -893,7 +997,13 @@ impl Ctx<'_> {
         best
     }
 
-    fn deepen(&self, side: f64, x: f64, anchor: f64, fixed: Option<Rect>) -> Result<(f64, Shaft), usize> {
+    fn deepen(
+        &self,
+        side: f64,
+        x: f64,
+        anchor: f64,
+        fixed: Option<Rect>,
+    ) -> Result<(f64, Shaft), usize> {
         const MAIN: usize = 3;
         // the riser tee across to the main first; turned along the shaft only where no depth fits it
         for turn in [false, true] {
@@ -913,7 +1023,12 @@ impl Ctx<'_> {
     /// How much taller storey `k` is than the lowest: the duct band `zm` is measured under the
     /// lowest ceiling, a taller level hangs it that much higher, under its own ceiling.
     fn lift(&self, k: usize) -> f64 {
-        let low = self.p.storeys.iter().map(|s| s.height).fold(f64::MAX, f64::min);
+        let low = self
+            .p
+            .storeys
+            .iter()
+            .map(|s| s.height)
+            .fold(f64::MAX, f64::min);
         self.p.storeys.get(k).map_or(0.0, |s| s.height - low)
     }
 
@@ -927,7 +1042,15 @@ impl Ctx<'_> {
     }
 
     /// `fixed` is a core bay of the building: the risers stand in it, whatever the scan offers.
-    fn shaft_at(&self, side: f64, x: f64, extra: f64, anchor: f64, fixed: Option<Rect>, may_turn: bool) -> Result<(f64, Shaft), usize> {
+    fn shaft_at(
+        &self,
+        side: f64,
+        x: f64,
+        extra: f64,
+        anchor: f64,
+        fixed: Option<Rect>,
+        may_turn: bool,
+    ) -> Result<(f64, Shaft), usize> {
         let c = self.corridor().ok_or(0usize)?;
         let (ds, de) = (self.riser_d[0], self.riser_d[1]);
         let dn = &self.k;
@@ -943,15 +1066,31 @@ impl Ctx<'_> {
             .filter(|(_, h)| *h)
             .map(|(d, _)| *d)
             .fold(0.0, f64::max);
-        let x = fixed.map_or(x, |r| r.0 + dn.shaft_clear + if self.has[0] { ds } else { de } / 2.0);
+        let x = fixed.map_or(x, |r| {
+            r.0 + dn.shaft_clear + if self.has[0] { ds } else { de } / 2.0
+        });
         let xr = [x, x + gap];
-        let left = if self.has[0] { x - ds / 2.0 } else { x - de / 2.0 };
-        let right = if self.has[1] { x + gap + de / 2.0 } else { x + ds / 2.0 };
+        let left = if self.has[0] {
+            x - ds / 2.0
+        } else {
+            x - de / 2.0
+        };
+        let right = if self.has[1] {
+            x + gap + de / 2.0
+        } else {
+            x + ds / 2.0
+        };
         let depth = dmax + 2.0 * dn.shaft_clear + extra;
         let (y0, y1) = if side > 0.0 {
-            (c.3 + anchor + dn.shaft_off, c.3 + anchor + dn.shaft_off + depth)
+            (
+                c.3 + anchor + dn.shaft_off,
+                c.3 + anchor + dn.shaft_off + depth,
+            )
         } else {
-            (c.1 + anchor - dn.shaft_off - depth, c.1 + anchor - dn.shaft_off)
+            (
+                c.1 + anchor - dn.shaft_off - depth,
+                c.1 + anchor - dn.shaft_off,
+            )
         };
         let mut ring = (left - dn.shaft_clear, y0, right + dn.shaft_clear, y1);
         if let Some(r) = fixed {
@@ -974,7 +1113,12 @@ impl Ctx<'_> {
                     SHAFT_ROOMS.contains(&pr.kind) && inside(ring, bbox(&gr.polygon))
                 });
                 // or across a partition between two hosts: the shaft wall takes that stretch of it
-                let rank = |h: usize| SHAFT_ROOMS.iter().position(|k| *k == st.rooms[h].kind).ok_or(0usize);
+                let rank = |h: usize| {
+                    SHAFT_ROOMS
+                        .iter()
+                        .position(|k| *k == st.rooms[h].kind)
+                        .ok_or(0usize)
+                };
                 let rank = match host {
                     Some(h) => rank(h)?,
                     None => match self.straddle(st, ring) {
@@ -1005,10 +1149,12 @@ impl Ctx<'_> {
                 }
                 clear.push((k, i));
             }
-            if fixed.is_none() && l.shafts.iter().any(|s| {
-                let b = bbox(&s.ring);
-                b.0 < ring.2 && ring.0 < b.2 && b.1 < ring.3 && ring.1 < b.3
-            }) {
+            if fixed.is_none()
+                && l.shafts.iter().any(|s| {
+                    let b = bbox(&s.ring);
+                    b.0 < ring.2 && ring.0 < b.2 && b.1 < ring.3 && ring.1 < b.3
+                })
+            {
                 return Err(2);
             }
         }
@@ -1031,14 +1177,23 @@ impl Ctx<'_> {
             lq[s] = fmax;
             // a run along the shaft leaves the other riser behind it
             let dir = if s == 0 { -1.0 } else { 1.0 };
-            let off_corr = |xa: f64| self.floors.iter().flatten().any(|f| xa < f.corr.0 + dn.corr_end || xa > f.corr.2 - dn.corr_end);
+            let off_corr = |xa: f64| {
+                self.floors
+                    .iter()
+                    .flatten()
+                    .any(|f| xa < f.corr.0 + dn.corr_end || xa > f.corr.2 - dn.corr_end)
+            };
             let mut turn = None;
             let need = if main_fits(dn, fmax, h) {
                 let conn = main_size(dn, fmax, h);
                 // or the riser tee and its reducer along the shaft, then an elbow across to the main
-                let xa = xr[s] + dir * (node_trim(dn, &[riser, conn]) + node_trim(dn, &[conn]) + dn.margin);
+                let xa = xr[s]
+                    + dir * (node_trim(dn, &[riser, conn]) + node_trim(dn, &[conn]) + dn.margin);
                 if may_turn && !off_corr(xa) {
-                    turn = Some((xa, node_trim(dn, &[conn]) + node_trim(dn, &[conn, conn]) + dn.margin));
+                    turn = Some((
+                        xa,
+                        node_trim(dn, &[conn]) + node_trim(dn, &[conn, conn]) + dn.margin,
+                    ));
                 }
                 node_trim(dn, &[riser, conn]) + node_trim(dn, &[conn, conn]) + dn.margin
             } else {
@@ -1148,7 +1303,10 @@ impl Ctx<'_> {
             })
             .map(|r| r.q.iter().filter(|q| **q > 0.0).count())
             .sum();
-        let score = pref as f64 * dn.pref_weight + centre + clear.len() as f64 + (straddles + 2 * niches) as f64 * dn.pref_weight
+        let score = pref as f64 * dn.pref_weight
+            + centre
+            + clear.len() as f64
+            + (straddles + 2 * niches) as f64 * dn.pref_weight
             + shut as f64 * rule("services.hvac.shut_weight");
         Ok((
             score,
@@ -1222,17 +1380,28 @@ impl Ctx<'_> {
         let bend = |s: usize| 2.0 * dn.bend * d[s] + dn.margin;
         // over the top storey's tee on the riser, then the elbow into the low run
         let zlo = [0, 1].map(|s| {
-            (d[s] / 2.0 + dn.low_clear).max(ztop[s] + tee_leg((d[s], 0.0)) + dn.bend * d[s] + dn.margin)
+            (d[s] / 2.0 + dn.low_clear)
+                .max(ztop[s] + tee_leg((d[s], 0.0)) + dn.bend * d[s] + dn.margin)
         });
         let b = bbox(&self.p.roof.ring);
-        let dir = if (b.0 + b.2) / 2.0 >= xr[0] { 1.0 } else { -1.0 };
+        let dir = if (b.0 + b.2) / 2.0 >= xr[0] {
+            1.0
+        } else {
+            -1.0
+        };
         let trail = if dir > 0.0 { 0 } else { 1 };
         let both = has[0] && has[1];
         let sep = d[0] / 2.0 + d[1] / 2.0 + dn.riser_sep;
         // no length of run helps a riser whose start or whose unit rows stand too low under the
         // slopes: `roof_room` at a row is at most what its distance from the eaves gives
         let cap = |y: f64, r: f64| self.slope_room((y - r - b.1).min(b.3 - (y + r)));
-        let lane = |s: usize| if both && s == trail { yr + side * sep.max(bend(s)) } else { yr };
+        let lane = |s: usize| {
+            if both && s == trail {
+                yr + side * sep.max(bend(s))
+            } else {
+                yr
+            }
+        };
         let (z1, z2) = self.plant_z(u);
         let need = [z1 + d[0] / 2.0, z2 + d[1] / 2.0];
         let low = cap(y_at, u.w / 2.0) < dn.plinth + u.h + dn.roof_clear
@@ -1242,7 +1411,10 @@ impl Ctx<'_> {
                     let (dx, dy) = [(-r, -r), (r, r), (-r, r), (r, -r)][c];
                     self.roof_room(xr[s] + dx, yr + dy) < zlo[s] + r + dn.roof_clear
                 });
-                start || [lane(s), y_at].iter().any(|&y| cap(y, r) < need[s] + dn.roof_clear)
+                start
+                    || [lane(s), y_at]
+                        .iter()
+                        .any(|&y| cap(y, r) < need[s] + dn.roof_clear)
             });
         if low {
             return Err(why.unwrap_or(5));
@@ -1255,7 +1427,9 @@ impl Ctx<'_> {
             #[cfg(test)]
             LIFT_STEPS.with(|n| n.set(n.get() + 1));
             let r = xr.map(|x| x + dir * t);
-            if !(has[0] || has[1]) || (0..2).any(|s| has[s] && (r[s] < ox + m || r[s] > ox + fw - m)) {
+            if !(has[0] || has[1])
+                || (0..2).any(|s| has[s] && (r[s] < ox + m || r[s] > ox + fw - m))
+            {
                 break;
             }
             let mut lift = [vec![], vec![]];
@@ -1309,9 +1483,9 @@ impl Ctx<'_> {
         for s in (0..2).filter(|&s| self.has[s]) {
             let r = d[s] / 2.0;
             let room = path(s).iter().all(|&(x, y)| {
-                [(-r, -r), (r, r), (-r, r), (r, -r)]
-                    .iter()
-                    .all(|(dx, dy)| self.roof_room(x + dx, y + dy) >= zlo[s] + r + self.k.roof_clear)
+                [(-r, -r), (r, r), (-r, r), (r, -r)].iter().all(|(dx, dy)| {
+                    self.roof_room(x + dx, y + dy) >= zlo[s] + r + self.k.roof_clear
+                })
             });
             if !room {
                 return false;
@@ -1366,7 +1540,13 @@ impl Ctx<'_> {
     /// the footprint, every leg either straight above its port or a two-elbow jog away, the
     /// supply legs clear of the extract climb, and under a pitched roof each duct and the unit
     /// below the slopes. Errors: 4 off the footprint or no room for the legs, 5 under the roof.
-    fn plant_fits(&self, o: [(f64, f64); 2], at: (f64, f64), rot: f64, u: Unit) -> Result<(), usize> {
+    fn plant_fits(
+        &self,
+        o: [(f64, f64); 2],
+        at: (f64, f64),
+        rot: f64,
+        u: Unit,
+    ) -> Result<(), usize> {
         let (ox, oy) = (self.p.roof.ring[0].0, self.p.roof.ring[0].1);
         let (fw, fd) = self.p.footprint;
         let dn = &self.k;
@@ -1375,19 +1555,34 @@ impl Ctx<'_> {
         if ub.0 < ox + m || ub.2 > ox + fw - m || ub.1 < oy + m || ub.3 > oy + fd - m {
             return Err(4);
         }
-        if self.heads.iter().any(|(lo, hi)| ub.0 < hi.0 && ub.2 > lo.0 && ub.1 < hi.1 && ub.3 > lo.1) {
+        if self
+            .heads
+            .iter()
+            .any(|(lo, hi)| ub.0 < hi.0 && ub.2 > lo.0 && ub.1 < hi.1 && ub.3 > lo.1)
+        {
             return Err(ON_HEAD);
         }
         let d = self.riser_d;
         let p = Self::ports(dn, at, rot, u);
-        let hit = |a: Rect| self.taken.iter().any(|t| a.0 < t.2 && t.0 < a.2 && a.1 < t.3 && t.1 < a.3);
+        let hit = |a: Rect| {
+            self.taken
+                .iter()
+                .any(|t| a.0 < t.2 && t.0 < a.2 && a.1 < t.3 && t.1 < a.3)
+        };
         if hit(ub) {
             return Err(4);
         }
         for s in (0..2).filter(|&s| self.has[s]) {
             let r = d[s] / 2.0;
             let legs = [(o[s], (p[s], o[s].1)), ((p[s], o[s].1), (p[s], at.1))];
-            if legs.iter().any(|(a, b)| hit((a.0.min(b.0) - r, a.1.min(b.1) - r, a.0.max(b.0) + r, a.1.max(b.1) + r))) {
+            if legs.iter().any(|(a, b)| {
+                hit((
+                    a.0.min(b.0) - r,
+                    a.1.min(b.1) - r,
+                    a.0.max(b.0) + r,
+                    a.1.max(b.1) + r,
+                ))
+            }) {
                 return Err(4);
             }
             let leg = (p[s] - o[s].0).abs();
@@ -1461,9 +1656,16 @@ fn plant_z_of(dn: &Dn, u: Unit, d: [f64; 2], has: [bool; 2]) -> (f64, f64) {
 fn plant_rect(u: Unit, at: (f64, f64), rot: f64, risers: &[(f64, f64)], r: f64) -> Rect {
     let (c, s) = (rot.cos().abs(), rot.sin().abs());
     let (hx, hy) = ((u.l * c + u.w * s) / 2.0, (u.l * s + u.w * c) / 2.0);
-    risers.iter().fold((at.0 - hx, at.1 - hy, at.0 + hx, at.1 + hy), |b, p| {
-        (b.0.min(p.0 - r), b.1.min(p.1 - r), b.2.max(p.0 + r), b.3.max(p.1 + r))
-    })
+    risers
+        .iter()
+        .fold((at.0 - hx, at.1 - hy, at.0 + hx, at.1 + hy), |b, p| {
+            (
+                b.0.min(p.0 - r),
+                b.1.min(p.1 - r),
+                b.2.max(p.0 + r),
+                b.3.max(p.1 + r),
+            )
+        })
 }
 
 /// The roof equipment of a flat roof: per rooftop unit, its plan footprint grown to the
@@ -1478,7 +1680,10 @@ pub(crate) fn roof_plant_zones(p: &GProject) -> Vec<(Rect, f64)> {
     let mut d = [0.0f64; 2];
     let mut has = [false; 2];
     for g in &p.hvac.ducts {
-        let cross = g.points.windows(2).find(|w| (w[0].2 - roof) * (w[1].2 - roof) <= 0.0 && w[0].2.max(w[1].2) > roof + 1e-6);
+        let cross = g
+            .points
+            .windows(2)
+            .find(|w| (w[0].2 - roof) * (w[1].2 - roof) <= 0.0 && w[0].2.max(w[1].2) > roof + 1e-6);
         if let Some(w) = cross {
             risers.push((w[0].0, w[0].1));
             if let Some(s) = SYS.iter().position(|x| *x == g.sys) {
@@ -1494,8 +1699,15 @@ pub(crate) fn roof_plant_zones(p: &GProject) -> Vec<(Rect, f64)> {
         .filter_map(|f| {
             let u = units().into_iter().find(|u| u.ty == f.ty)?;
             let (z1, z2) = plant_z_of(&dn, u, d, has);
-            let top = if has[1] { z2 + d[1] / 2.0 } else { z1 + d[0] / 2.0 };
-            Some((plant_rect(u, f.at, f.rotation, &risers, r), roof + top.max(dn.plinth + u.h)))
+            let top = if has[1] {
+                z2 + d[1] / 2.0
+            } else {
+                z1 + d[0] / 2.0
+            };
+            Some((
+                plant_rect(u, f.at, f.rotation, &risers, r),
+                roof + top.max(dn.plinth + u.h),
+            ))
         })
         .collect()
 }
@@ -1518,7 +1730,12 @@ fn place(
         if x < w.lo - 1e-9 || x > w.hi + 1e-9 || blocked(w, x) {
             return false;
         }
-        let others = || taps.iter().enumerate().filter(|(k, _)| Some(*k) != skip).map(|(_, t)| t);
+        let others = || {
+            taps.iter()
+                .enumerate()
+                .filter(|(k, _)| Some(*k) != skip)
+                .map(|(_, t)| t)
+        };
         others().all(|t| {
             let dx = (t.x - x).abs();
             if dx < 1e-9 {
@@ -1530,13 +1747,21 @@ fn place(
                     .want
                     .is_some_and(|j| wants[j].lo == w.lo && wants[j].hi == w.hi);
                 // never closer than the two tees' legs: the main between them would vanish
-                dx >= (if stacked { stacked_ratio * spacing } else { spacing }).max(floor) - 1e-9
+                dx >= (if stacked {
+                    stacked_ratio * spacing
+                } else {
+                    spacing
+                })
+                .max(floor)
+                    - 1e-9
             }
         })
     };
     let grid = |lo: f64, hi: f64| {
         let steps = ((hi - lo) / grid_step).floor() as usize;
-        (0..=steps).map(move |k| lo + grid_step * k as f64).chain(std::iter::once(hi))
+        (0..=steps)
+            .map(move |k| lo + grid_step * k as f64)
+            .chain(std::iter::once(hi))
     };
     let mut lost = vec![];
     for &i in order {
@@ -1571,11 +1796,16 @@ fn place(
             if hi < lo - 1e-9 {
                 continue;
             }
-            moves.extend(grid(lo, hi).filter(|&x| fits(taps, j, x, Some(k))).filter(|&x| {
-                let mut moved = taps.clone();
-                moved[k].x = x;
-                fits(&moved, i, x, None)
-            }).map(|x| (k, x)));
+            moves.extend(
+                grid(lo, hi)
+                    .filter(|&x| fits(taps, j, x, Some(k)))
+                    .filter(|&x| {
+                        let mut moved = taps.clone();
+                        moved[k].x = x;
+                        fits(&moved, i, x, None)
+                    })
+                    .map(|x| (k, x)),
+            );
         }
         let cost = |&(k, x): &(usize, f64)| (taps[k].x - x).abs() + (w.x - x).abs();
         moves.sort_by(|a, b| cost(a).total_cmp(&cost(b)));
@@ -1642,13 +1872,23 @@ fn roof_taken(p: &GProject) -> Vec<Rect> {
     let mut out = vec![];
     for f in &p.hvac.plant {
         if let Some(u) = units().into_iter().find(|u| u.ty == f.ty) {
-            out.push((f.at.0 - u.l / 2.0 - pad, f.at.1 - u.w / 2.0 - pad, f.at.0 + u.l / 2.0 + pad, f.at.1 + u.w / 2.0 + pad));
+            out.push((
+                f.at.0 - u.l / 2.0 - pad,
+                f.at.1 - u.w / 2.0 - pad,
+                f.at.0 + u.l / 2.0 + pad,
+                f.at.1 + u.w / 2.0 + pad,
+            ));
         }
     }
     for d in p.hvac.ducts.iter().filter(|d| d.storey >= n) {
         let r = d.size.0.max(d.size.1) / 2.0 + pad;
         for w in d.points.windows(2) {
-            out.push((w[0].0.min(w[1].0) - r, w[0].1.min(w[1].1) - r, w[0].0.max(w[1].0) + r, w[0].1.max(w[1].1) + r));
+            out.push((
+                w[0].0.min(w[1].0) - r,
+                w[0].1.min(w[1].1) - r,
+                w[0].0.max(w[1].0) + r,
+                w[0].1.max(w[1].1) + r,
+            ));
         }
     }
     out
@@ -1742,8 +1982,17 @@ pub(crate) fn ventilate(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenE
         // the second one has no room, the zones serve all, as without the rule
         if let Some((mut q, span)) = zoned(spec, p, tags, &mut Vec::new())? {
             // no balance check: isolation rooms keep exhaust over supply on purpose
-            let own = Pass { tags, dedicated: true, drop: span, net: q.hvac.nets.len() as u8 + 1, plant_ix: q.hvac.plant.len(), win: None };
-            if let Some(dd) = best_design(spec, &q, &own, &mut Vec::new())?.filter(|dd| unserved(dd) == 0.0 && dd.fast == 0) {
+            let own = Pass {
+                tags,
+                dedicated: true,
+                drop: span,
+                net: q.hvac.nets.len() as u8 + 1,
+                plant_ix: q.hvac.plant.len(),
+                win: None,
+            };
+            if let Some(dd) = best_design(spec, &q, &own, &mut Vec::new())?
+                .filter(|dd| unserved(dd) == 0.0 && dd.fast == 0)
+            {
                 place_design(&mut q, dd)?;
                 finish(&mut q)?;
                 *p = q;
@@ -1793,7 +2042,10 @@ fn floors_h_max(p: &GProject) -> f64 {
 fn sound(d: &Design) -> bool {
     let [s, e] = d.placed;
     let cap = units().iter().map(|u| u.cap).fold(0.0, f64::max);
-    unserved(d) == 0.0 && d.fast == 0 && s.max(e) <= cap + 1e-6 && (s - e).abs() <= rule("services.hvac.balance_max") * s.max(e)
+    unserved(d) == 0.0
+        && d.fast == 0
+        && s.max(e) <= cap + 1e-6
+        && (s - e).abs() <= rule("services.hvac.balance_max") * s.max(e)
 }
 
 /// The general system split into zones along the corridor, as few as carry the air within the
@@ -1805,36 +2057,75 @@ fn zoned(
     tags: super::RoomTags,
     why: &mut Vec<(&'static str, f64)>,
 ) -> Result<Option<(GProject, f64)>, GenError> {
-    let all = Pass { tags, ..Pass::all() };
+    let all = Pass {
+        tags,
+        ..Pass::all()
+    };
     let floors = served(spec, p, &all);
     let dn = Dn::read(residential(spec));
     let h_max = floors_h_max(p);
     let big = |f: &Floor| f.total[0].max(f.total[1]);
-    let grand = [0, 1].map(|s| floors.iter().flatten().map(|f| f.total[s]).sum::<f64>()).into_iter().fold(0.0, f64::max);
+    let grand = [0, 1]
+        .map(|s| floors.iter().flatten().map(|f| f.total[s]).sum::<f64>())
+        .into_iter()
+        .fold(0.0, f64::max);
     let floor_max = floors.iter().flatten().map(big).fold(0.0, f64::max);
     // a floor splits at its riser into two mains at most
     let main_cap = {
         let (mut lo, mut hi) = (0.0, floor_max.max(1.0));
         for _ in 0..40 {
             let m = (lo + hi) / 2.0;
-            if main_fits(&dn, m, h_max) { lo = m } else { hi = m }
+            if main_fits(&dn, m, h_max) {
+                lo = m
+            } else {
+                hi = m
+            }
         }
         2.0 * lo
     };
-    let need = |q: f64, cap: f64| if cap > 0.0 { (q / cap).ceil() as usize } else { 1 };
+    let need = |q: f64, cap: f64| {
+        if cap > 0.0 {
+            (q / cap).ceil() as usize
+        } else {
+            1
+        }
+    };
     // a zone carries no more than its unit and the largest riser at its velocity cap
-    let riser_cap = dn.v_riser * 3600.0 * PI / 4.0 * (f64::from(RISER_MM[RISER_MM.len() - 1]) / 1000.0).powi(2);
-    let zone_cap = rule("services.hvac.zone_cap").min(units().iter().map(|u| u.cap).fold(0.0, f64::max)).min(riser_cap);
+    let riser_cap =
+        dn.v_riser * 3600.0 * PI / 4.0 * (f64::from(RISER_MM[RISER_MM.len() - 1]) / 1000.0).powi(2);
+    let zone_cap = rule("services.hvac.zone_cap")
+        .min(units().iter().map(|u| u.cap).fold(0.0, f64::max))
+        .min(riser_cap);
     let n_min = need(grand, zone_cap).max(need(floor_max, main_cap)).max(1);
     // a finer split only narrows the zones round the same shafts
-    let n_max = (rule("services.hvac.zones_max") as usize).min(n_min + 3).max(n_min);
-    let demand: f64 = [0, 1].map(|s| floors.iter().flatten().map(|f| f.total[s]).sum::<f64>()).iter().sum();
+    let n_max = (rule("services.hvac.zones_max") as usize)
+        .min(n_min + 3)
+        .max(n_min);
+    let demand: f64 = [0, 1]
+        .map(|s| floors.iter().flatten().map(|f| f.total[s]).sum::<f64>())
+        .iter()
+        .sum();
     // rooms by their centre along the corridor, with the air they move
-    let mut along: Vec<(f64, f64)> =
-        floors.iter().flatten().flat_map(|f| f.rooms.iter().map(|r| ((r.r.0 + r.r.2) / 2.0, r.q[0].max(r.q[1])))).collect();
+    let mut along: Vec<(f64, f64)> = floors
+        .iter()
+        .flatten()
+        .flat_map(|f| {
+            f.rooms
+                .iter()
+                .map(|r| ((r.r.0 + r.r.2) / 2.0, r.q[0].max(r.q[1])))
+        })
+        .collect();
     along.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let rects: Vec<Rect> = floors.iter().flatten().flat_map(|f| f.rooms.iter().map(|r| r.r)).collect();
-    let (x0, x1) = floors.iter().flatten().flat_map(|f| f.rooms.iter().map(|r| (r.r.0, r.r.2))).fold((f64::MAX, f64::MIN), |a, c| (a.0.min(c.0), a.1.max(c.1)));
+    let rects: Vec<Rect> = floors
+        .iter()
+        .flatten()
+        .flat_map(|f| f.rooms.iter().map(|r| r.r))
+        .collect();
+    let (x0, x1) = floors
+        .iter()
+        .flatten()
+        .flat_map(|f| f.rooms.iter().map(|r| (r.r.0, r.r.2)))
+        .fold((f64::MAX, f64::MIN), |a, c| (a.0.min(c.0), a.1.max(c.1)));
     let mut centres: Vec<f64> = along.iter().map(|a| a.0).collect();
     centres.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
     let mut best: Option<(f64, GProject, f64)> = None;
@@ -1846,7 +2137,13 @@ fn zoned(
             // equal shares of the air, not of the corridor: dense rooms get the shorter zones
             let share = along.iter().map(|a| a.1).sum::<f64>() * i as f64 / n as f64;
             let mut run = 0.0;
-            let ideal = along.iter().find(|a| { run += a.1; run >= share }).map_or(x0 + (x1 - x0) * i as f64 / n as f64, |a| a.0);
+            let ideal = along
+                .iter()
+                .find(|a| {
+                    run += a.1;
+                    run >= share
+                })
+                .map_or(x0 + (x1 - x0) * i as f64 / n as f64, |a| a.0);
             let prev = *cuts.last().expect("a cut");
             let cost = |c: f64| {
                 let split: f64 = rects
@@ -1861,13 +2158,19 @@ fn zoned(
                 .iter()
                 .flat_map(|r| [r.0, r.2])
                 .chain(along.windows(2).map(|w| (w[0].0 + w[1].0) / 2.0))
-                .filter(|&c| centres.iter().any(|&a| a > prev && a < c) && centres.iter().filter(|&&a| a > c).count() >= n - i)
+                .filter(|&c| {
+                    centres.iter().any(|&a| a > prev && a < c)
+                        && centres.iter().filter(|&&a| a > c).count() >= n - i
+                })
                 .collect();
             // one dense room can draw several air-share cuts onto itself: then the nearest
             // feasible wall line, however far
-            let best_of = |it: &mut dyn Iterator<Item = &f64>| it.copied().min_by(|a, b| cost(*a).total_cmp(&cost(*b)));
+            let best_of = |it: &mut dyn Iterator<Item = &f64>| {
+                it.copied().min_by(|a, b| cost(*a).total_cmp(&cost(*b)))
+            };
             let tol = (x1 - x0) / n as f64 / 3.0;
-            let pick = best_of(&mut cands.iter().filter(|c| (**c - ideal).abs() <= tol)).or_else(|| best_of(&mut cands.iter()));
+            let pick = best_of(&mut cands.iter().filter(|c| (**c - ideal).abs() <= tol))
+                .or_else(|| best_of(&mut cands.iter()));
             if let Some(c) = pick {
                 cuts.push(c);
             }
@@ -1886,14 +2189,21 @@ fn zoned(
             let m = cuts.len() - 1;
             let q = done.last().map_or(p, |z| &z.0);
             let win = (m > 1).then(|| (cuts[i], cuts[i + 1]));
-            let pass = Pass { tags, net: i as u8, plant_ix: q.hvac.plant.len(), win, ..Pass::all() };
+            let pass = Pass {
+                tags,
+                net: i as u8,
+                plant_ix: q.hvac.plant.len(),
+                win,
+                ..Pass::all()
+            };
             match best_design(spec, q, &pass, &mut zone_why)? {
                 Some(d) => {
                     let ok = sound(&d);
                     // what the zone falls short by: air of the terminals it lost, its
                     // imbalance past the limit and its ducts over their velocity cap
                     let [ps, pe] = d.placed;
-                    let off = ((ps - pe).abs() - rule("services.hvac.balance_max") * ps.max(pe)).max(0.0);
+                    let off =
+                        ((ps - pe).abs() - rule("services.hvac.balance_max") * ps.max(pe)).max(0.0);
                     let (span, short) = (d.span, off);
                     let mut q = q.clone();
                     place_design(&mut q, d)?;
@@ -1947,7 +2257,10 @@ fn dedicated_tags() -> super::RoomTags {
 /// Whether a room that needs air carries one of the tags.
 fn has_tagged(spec: &ProjectSpec, p: &GProject, tags: super::RoomTags) -> bool {
     p.storeys.iter().any(|st| {
-        st.rooms.iter().zip(&st.layout.rooms).any(|(pr, gr)| spec.room_tags.of(pr.kind, &gr.name).meets(tags))
+        st.rooms
+            .iter()
+            .zip(&st.layout.rooms)
+            .any(|(pr, gr)| spec.room_tags.of(pr.kind, &gr.name).meets(tags))
     })
 }
 
@@ -1960,13 +2273,24 @@ fn place_design(p: &mut GProject, mut d: Design) -> Result<(), GenError> {
     }
     for l in &mut p.hvac.links {
         if l.storey < p.storeys.len() {
-            l.fixture -= d.clear.iter().filter(|c| c.0 == l.storey && c.1 < l.fixture).count();
+            l.fixture -= d
+                .clear
+                .iter()
+                .filter(|c| c.0 == l.storey && c.1 < l.fixture)
+                .count();
         }
     }
     for (k, st) in p.storeys.iter_mut().enumerate() {
         st.layout.fixtures.append(&mut d.fixtures[k]);
-        if !st.layout.shafts.iter().any(|s| s.kind == crate::ShaftKind::Duct && s.ring == d.ring) {
-            st.layout.shafts.push(GShaft::new(d.ring.clone(), crate::ShaftKind::Duct));
+        if !st
+            .layout
+            .shafts
+            .iter()
+            .any(|s| s.kind == crate::ShaftKind::Duct && s.ring == d.ring)
+        {
+            st.layout
+                .shafts
+                .push(GShaft::new(d.ring.clone(), crate::ShaftKind::Duct));
         }
         if st.layout.fixtures.len() > super::slots::FIXTURES_MAX as usize {
             return Err(GenError::Infeasible(format!(
@@ -2004,13 +2328,22 @@ fn de(s: (f64, f64)) -> f64 {
 /// diameter reaches `need`; a rectangle stays within `h_max` and the aspect limit.
 fn cover(s: (f64, f64), need: f64, h_max: f64) -> (f64, f64) {
     if s.1 <= 0.0 {
-        let d = RISER_MM.iter().map(|&mm| f64::from(mm) / 1000.0).find(|&d| d + 1e-9 >= s.0 && d + 1e-9 >= need);
+        let d = RISER_MM
+            .iter()
+            .map(|&mm| f64::from(mm) / 1000.0)
+            .find(|&d| d + 1e-9 >= s.0 && d + 1e-9 >= need);
         return (d.unwrap_or(s.0.max(need)), 0.0);
     }
     let steps = ddc_geom::mep::duct_sizing::RECT_STEPS;
     let mut best: Option<(f64, (f64, f64))> = None;
-    for &h in steps.iter().filter(|&&h| h + 1e-9 >= s.1 && h <= h_max.max(s.1) + 1e-9) {
-        for &w in steps.iter().filter(|&&w| w + 1e-9 >= h.max(s.0) && w <= h * MAX_ASPECT + 1e-9) {
+    for &h in steps
+        .iter()
+        .filter(|&&h| h + 1e-9 >= s.1 && h <= h_max.max(s.1) + 1e-9)
+    {
+        for &w in steps
+            .iter()
+            .filter(|&&w| w + 1e-9 >= h.max(s.0) && w <= h * MAX_ASPECT + 1e-9)
+        {
             if de((w, h)) + 1e-9 < need {
                 continue;
             }
@@ -2029,18 +2362,43 @@ fn monotonic(p: &mut GProject) {
     let n = p.storeys.len();
     let roof = p.roof.elevation;
     let h_max = floors_h_max(p);
-    let key = |q: (f64, f64, f64)| ((q.0 * 1000.0).round() as i64, (q.1 * 1000.0).round() as i64, (q.2 * 1000.0).round() as i64);
+    let key = |q: (f64, f64, f64)| {
+        (
+            (q.0 * 1000.0).round() as i64,
+            (q.1 * 1000.0).round() as i64,
+            (q.2 * 1000.0).round() as i64,
+        )
+    };
     let mut systems: Vec<(AirSys, u8)> = p.hvac.ducts.iter().map(|d| (d.sys, d.net)).collect();
     systems.sort_by_key(|s| (s.0 == AirSys::Extract, s.1));
     systems.dedup();
     for (sys, net) in systems {
-        let Some(l) = p.hvac.links.iter().find(|l| l.storey == n && l.net == net && l.sys == sys) else { continue };
-        let Some(unit) = p.hvac.plant.get(l.fixture) else { continue };
-        let Some((_, q)) = air_ports(unit).into_iter().find(|c| c.0 == l.connector) else { continue };
+        let Some(l) = p
+            .hvac
+            .links
+            .iter()
+            .find(|l| l.storey == n && l.net == net && l.sys == sys)
+        else {
+            continue;
+        };
+        let Some(unit) = p.hvac.plant.get(l.fixture) else {
+            continue;
+        };
+        let Some((_, q)) = air_ports(unit).into_iter().find(|c| c.0 == l.connector) else {
+            continue;
+        };
         let mut ends: std::collections::HashMap<_, Vec<(usize, usize)>> = Default::default();
-        for (i, d) in p.hvac.ducts.iter().enumerate().filter(|(_, d)| d.sys == sys && d.net == net) {
+        for (i, d) in p
+            .hvac
+            .ducts
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| d.sys == sys && d.net == net)
+        {
             ends.entry(key(d.points[0])).or_default().push((i, 0));
-            ends.entry(key(*d.points.last().expect("a run has points"))).or_default().push((i, 1));
+            ends.entry(key(*d.points.last().expect("a run has points")))
+                .or_default()
+                .push((i, 1));
         }
         // breadth first from the unit port: the order, and each run's feeding run
         let mut order: Vec<(usize, Option<usize>)> = vec![];
@@ -2056,7 +2414,14 @@ fn monotonic(p: &mut GProject) {
                 }
                 order.push((d, parent));
                 let pts = &p.hvac.ducts[d].points;
-                queue.push((key(if e == 0 { *pts.last().expect("points") } else { pts[0] }), Some(d)));
+                queue.push((
+                    key(if e == 0 {
+                        *pts.last().expect("points")
+                    } else {
+                        pts[0]
+                    }),
+                    Some(d),
+                ));
             }
         }
         for &(d, parent) in order.iter().rev() {
@@ -2078,13 +2443,16 @@ fn monotonic(p: &mut GProject) {
 /// Whether each straight of a run holds the elbows at its ends, and a junction leg at each end.
 fn bends_fit(pts: &[(f64, f64, f64)], size: (f64, f64), bend: Option<f64>) -> bool {
     let sec = svc::duct_section(size);
-    let r = bend.unwrap_or_else(|| mep::default_bend_radius(&sec, false).max(mep::default_bend_radius(&sec, true)));
+    let r = bend.unwrap_or_else(|| {
+        mep::default_bend_radius(&sec, false).max(mep::default_bend_radius(&sec, true))
+    });
     let leg = mep::junction_leg(&sec);
     let m = pts.len().saturating_sub(1);
     (0..m).all(|i| {
         let (a, b) = (pts[i], pts[i + 1]);
         let l = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2) + (b.2 - a.2).powi(2)).sqrt();
-        let need = [i > 0, i + 1 < m].iter().filter(|&&x| x).count() as f64 * r + [i == 0, i + 1 == m].iter().filter(|&&x| x).count() as f64 * leg;
+        let need = [i > 0, i + 1 < m].iter().filter(|&&x| x).count() as f64 * r
+            + [i == 0, i + 1 == m].iter().filter(|&&x| x).count() as f64 * leg;
         l + 1e-6 >= need
     })
 }
@@ -2124,7 +2492,11 @@ fn served(spec: &ProjectSpec, p: &GProject, pass: &Pass) -> Vec<Option<Floor>> {
             let r = bbox(&gr.polygon);
             let area = (r.2 - r.0) * (r.3 - r.1);
             let tags = spec.room_tags.of(pr.kind, &gr.name);
-            if pass.skips(tags) || pass.win.is_some_and(|w| !((r.0 + r.2) / 2.0 >= w.0 && (r.0 + r.2) / 2.0 < w.1)) {
+            if pass.skips(tags)
+                || pass
+                    .win
+                    .is_some_and(|w| !((r.0 + r.2) / 2.0 >= w.0 && (r.0 + r.2) / 2.0 < w.1))
+            {
                 continue;
             }
             let (qs, qe) = spec
@@ -2166,7 +2538,11 @@ fn balance(floors: &mut [Option<Floor>], dedicated: bool) {
     let tot = [0, 1].map(|s| floors.iter().flatten().map(|f| f.total[s]).sum::<f64>());
     let big = tot[0].max(tot[1]);
     let small = if tot[0] < tot[1] { 0 } else { 1 };
-    let want = if dedicated { big * (1.0 - rule("services.hvac.cascade_max")) } else { big };
+    let want = if dedicated {
+        big * (1.0 - rule("services.hvac.cascade_max"))
+    } else {
+        big
+    };
     if tot[small] <= 0.0 || tot[small] >= want - 1e-9 {
         return;
     }
@@ -2221,7 +2597,10 @@ fn design_prep<'a>(
         riser_d: grand.map(|g| if g > 0.0 { riser_round(&dn, g) } else { 0.0 }),
         zm: [0.0; 2],
         face: [0.0; 2],
-        neck: [rule("services.hvac.neck_supply"), rule("services.hvac.neck_extract")],
+        neck: [
+            rule("services.hvac.neck_supply"),
+            rule("services.hvac.neck_extract"),
+        ],
         pitched,
         refused: Default::default(),
         heads: super::fire::head_keepout(spec, p),
@@ -2229,14 +2608,26 @@ fn design_prep<'a>(
         unit_t: pick_unit(grand[0].max(grand[1])),
         taken: roof_taken(p),
         rings: vec![],
-        win: pass.win.map(|w| (w.0 + rule("services.hvac.zone_gap"), w.1 - rule("services.hvac.zone_gap"))),
+        win: pass.win.map(|w| {
+            (
+                w.0 + rule("services.hvac.zone_gap"),
+                w.1 - rule("services.hvac.zone_gap"),
+            )
+        }),
         zone: pass.win,
         niche: false,
     };
     let tap_extra = rule("services.hvac.tap_extra");
     let h_max = cx.h_max();
-    let spacing = tee * node_trim(&dn, &[main_widest(&dn, cx.floors_max(0).max(cx.floors_max(1)), h_max)])
-        + tap_extra;
+    let spacing =
+        tee * node_trim(
+            &dn,
+            &[main_widest(
+                &dn,
+                cx.floors_max(0).max(cx.floors_max(1)),
+                h_max,
+            )],
+        ) + tap_extra;
     // taps along a main stand no closer than its two tees' legs: as many branches fit a window
     let pitch = |k: usize, s: usize| {
         let t = cx.floors[k].as_ref().map_or(0.0, |f| f.total[s]);
@@ -2270,9 +2661,18 @@ fn design_prep<'a>(
                 // a hood's outlet tees into the room's one extract branch
                 let hood = s == 1 && {
                     let st = &cx.p.storeys[k];
-                    st.layout.fixtures.iter().any(|fx| !super::svc::air_outlets(fx).is_empty() && super::svc::inside(fx.at, &[sv.r.0, sv.r.1, sv.r.2, sv.r.3]))
+                    st.layout.fixtures.iter().any(|fx| {
+                        !super::svc::air_outlets(fx).is_empty()
+                            && super::svc::inside(fx.at, &[sv.r.0, sv.r.1, sv.r.2, sv.r.3])
+                    })
                 };
-                let ny = if hood { 1 } else { total.min(1 + (depth.max(0.0) / row).floor() as usize).max(1) };
+                let ny = if hood {
+                    1
+                } else {
+                    total
+                        .min(1 + (depth.max(0.0) / row).floor() as usize)
+                        .max(1)
+                };
                 let fit = 1 + ((hi - lo) / pitch(k, s)).floor() as usize;
                 let n = total.div_ceil(ny).clamp(1, fit);
                 let qt = up5(q / (n * ny) as f64);
@@ -2316,7 +2716,13 @@ fn design_prep<'a>(
     }
     // rooms stacked across the corridor share one x window: spread their terminals over it
     for i in 0..wants.len() {
-        let (f, s, sd, lo, hi) = (wants[i].floor, wants[i].sys, wants[i].side, wants[i].lo, wants[i].hi);
+        let (f, s, sd, lo, hi) = (
+            wants[i].floor,
+            wants[i].sys,
+            wants[i].side,
+            wants[i].lo,
+            wants[i].hi,
+        );
         let mut group: Vec<usize> = (0..wants.len())
             .filter(|&j| {
                 let w = &wants[j];
@@ -2333,8 +2739,16 @@ fn design_prep<'a>(
         }
     }
     // the terminals round their flows up: the risers and the unit carry what they deliver
-    cx.grand = [0, 1].map(|s| wants.iter().filter(|w| w.sys == s).map(|w| w.q).sum::<f64>());
-    cx.riser_d = cx.grand.map(|g| if g > 0.0 { riser_round(&dn, g) } else { 0.0 });
+    cx.grand = [0, 1].map(|s| {
+        wants
+            .iter()
+            .filter(|w| w.sys == s)
+            .map(|w| w.q)
+            .sum::<f64>()
+    });
+    cx.riser_d = cx
+        .grand
+        .map(|g| if g > 0.0 { riser_round(&dn, g) } else { 0.0 });
     cx.unit_t = pick_unit(cx.grand[0].max(cx.grand[1]));
     let dmax = [0, 1].map(|s| {
         wants
@@ -2344,7 +2758,12 @@ fn design_prep<'a>(
             .fold(0.0, f64::max)
     });
     // the shared duct band hangs under the lowest ceiling so it clears every storey
-    let h = cx.p.storeys.iter().map(|s| s.height).reduce(f64::min).unwrap_or(rule("services.hvac.storey_height"));
+    let h =
+        cx.p.storeys
+            .iter()
+            .map(|s| s.height)
+            .reduce(f64::min)
+            .unwrap_or(rule("services.hvac.storey_height"));
     let top = h - svc::slab() - dn.top_gap - pass.drop;
     let band = [0, 1].map(|s| h_max.max(dmax[s]));
     cx.zm[0] = top - band[0] / 2.0;
@@ -2366,7 +2785,10 @@ fn design_prep<'a>(
     }
     // what the next system under this one starts from: the bottom of the lowest main
     let span = top + pass.drop
-        - (0..2).filter(|&s| cx.has[s]).map(|s| cx.zm[s] - band[s] / 2.0).fold(f64::INFINITY, f64::min)
+        - (0..2)
+            .filter(|&s| cx.has[s])
+            .map(|s| cx.zm[s] - band[s] / 2.0)
+            .fold(f64::INFINITY, f64::min)
         + dn.layer_gap;
     if pass.dedicated && ceil.is_finite() && ceil < rule("mep.hvac.dedicated_min_face") {
         why.push(("hvac_dedicated_low_ceiling", 1.0));
@@ -2383,7 +2805,11 @@ fn design_prep<'a>(
         let mut bays = core_bays(p, crate::ShaftKind::Duct);
         bays.retain(|r| r.0 >= wl && r.2 <= wh);
         for r in &bays {
-            let side = if (r.1 + r.3) / 2.0 > (c.1 + c.3) / 2.0 { 1.0 } else { -1.0 };
+            let side = if (r.1 + r.3) / 2.0 > (c.1 + c.3) / 2.0 {
+                1.0
+            } else {
+                -1.0
+            };
             found.extend(cx.try_shaft(side, r.0, Some(*r)));
         }
         if found.is_empty() && !bays.is_empty() {
@@ -2408,7 +2834,18 @@ fn design_prep<'a>(
         }
     }
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
-    Some(Prep { cx, dn, wants, found, notes, h_max, spacing, tap_extra, skipped, span })
+    Some(Prep {
+        cx,
+        dn,
+        wants,
+        found,
+        notes,
+        h_max,
+        spacing,
+        tap_extra,
+        skipped,
+        span,
+    })
 }
 
 /// The `rank`-th best shaft position of `pre`; `None` when there are fewer.
@@ -2435,7 +2872,13 @@ fn design(
                 why.push(("hvac_refused_no_corridor", 1.0));
             }
             let n = cx.refused.borrow();
-            why.extend(REFUSALS.iter().zip(n.iter()).filter(|(_, c)| **c > 0).map(|(r, c)| (*r, *c as f64)));
+            why.extend(
+                REFUSALS
+                    .iter()
+                    .zip(n.iter())
+                    .filter(|(_, c)| **c > 0)
+                    .map(|(r, c)| (*r, *c as f64)),
+            );
         }
         return Ok(None);
     };
@@ -2472,7 +2915,9 @@ fn design(
                 let fit = 1 + ((last - y) * w.side / row_pitch(&dn, w.d)).max(0.0).floor() as usize;
                 let m = w.ny.min(fit);
                 if m > 1 {
-                    ys = (0..m).map(|j| y + (last - y) * j as f64 / (m - 1) as f64).collect();
+                    ys = (0..m)
+                        .map(|j| y + (last - y) * j as f64 / (m - 1) as f64)
+                        .collect();
                 }
                 if m != w.ny {
                     w.qt = up5(w.q / m as f64);
@@ -2485,7 +2930,17 @@ fn design(
             }
         }
         w.y = y;
-        w.drops = ys.into_iter().map(|y| Drop { y, x: None, q: w.qt, term: w.term, d: w.dd, room: w.room }).collect();
+        w.drops = ys
+            .into_iter()
+            .map(|y| Drop {
+                y,
+                x: None,
+                q: w.qt,
+                term: w.term,
+                d: w.dd,
+                room: w.room,
+            })
+            .collect();
     }
     // rooms stacked away from the corridor in one window, more than its taps fit: one branch
     // runs out through the near rooms and drops into each in turn
@@ -2502,7 +2957,15 @@ fn design(
         let key = (w.floor, w.sys, w.side, w.lo, w.hi);
         let mut group: Vec<usize> = (i..wants.len())
             .filter(|&j| !gone[j])
-            .filter(|&j| (wants[j].floor, wants[j].sys, wants[j].side, wants[j].lo, wants[j].hi) == key)
+            .filter(|&j| {
+                (
+                    wants[j].floor,
+                    wants[j].sys,
+                    wants[j].side,
+                    wants[j].lo,
+                    wants[j].hi,
+                ) == key
+            })
             .collect();
         let fit = 1 + ((w.hi - w.lo) / pitch(w.floor, w.sys)).floor() as usize;
         group.retain(|&j| !wants[j].hood);
@@ -2510,14 +2973,22 @@ fn design(
             continue;
         }
         let ymw = ym[w.sys] + cx.shift(w.floor);
-        group.sort_by(|a, b| (wants[*a].y - ymw).abs().total_cmp(&(wants[*b].y - ymw).abs()));
+        group.sort_by(|a, b| {
+            (wants[*a].y - ymw)
+                .abs()
+                .total_cmp(&(wants[*b].y - ymw).abs())
+        });
         for c in 0..fit {
             let chain: Vec<usize> = group.iter().copied().skip(c).step_by(fit).collect();
             let head = chain[0];
             let mut drops: Vec<Drop> = chain.iter().flat_map(|&j| wants[j].drops.clone()).collect();
             drops.sort_by(|a, b| (a.y - ymw).abs().total_cmp(&(b.y - ymw).abs()));
             let q: f64 = drops.iter().map(|d| d.q).sum();
-            let x = if fit == 1 { (w.lo + w.hi) / 2.0 } else { w.lo + (w.hi - w.lo) * c as f64 / (fit - 1) as f64 };
+            let x = if fit == 1 {
+                (w.lo + w.hi) / 2.0
+            } else {
+                w.lo + (w.hi - w.lo) * c as f64 / (fit - 1) as f64
+            };
             let h = &mut wants[head];
             h.q = q;
             h.d = round(&dn, q, dn.v_branch).max(drops.iter().map(|d| d.d).fold(0.0, f64::max));
@@ -2532,7 +3003,11 @@ fn design(
     for w in &mut wants {
         let ymw = ym[w.sys] + cx.shift(w.floor);
         let reach = w.drops.iter().map(|d| (d.y - ymw).abs());
-        w.dist = if w.sys == 0 { reach.fold(f64::MAX, f64::min) } else { reach.fold(0.0, f64::max) };
+        w.dist = if w.sys == 0 {
+            reach.fold(f64::MAX, f64::min)
+        } else {
+            reach.fold(0.0, f64::max)
+        };
     }
     // taps: extract first, then supply clear of extract branches it would cross
     let excl_pad = rule("services.hvac.shaft_excl");
@@ -2553,7 +3028,11 @@ fn design(
     for w in wants.iter_mut().filter(|w| w.sys == 0 && w.side == sh.side) {
         let Some(c) = legs
             .iter()
-            .filter(|l| l.0 == 1 && w.hi > l.1 - w.d / 2.0 - l.3 / 2.0 - leg_clear && w.lo < l.2 + w.d / 2.0 + l.3 / 2.0 + leg_clear)
+            .filter(|l| {
+                l.0 == 1
+                    && w.hi > l.1 - w.d / 2.0 - l.3 / 2.0 - leg_clear
+                    && w.lo < l.2 + w.d / 2.0 + l.3 / 2.0 + leg_clear
+            })
             .map(|l| w.d / 2.0 + l.3 / 2.0 + leg_sep)
             .reduce(f64::max)
             .filter(|c| (w.y - sh.yr).abs() < *c)
@@ -2561,8 +3040,12 @@ fn design(
             continue;
         };
         let f = cx.floors[w.floor].as_ref().expect("a served floor");
-        let Some(r) = f.rooms.iter().find(|r| r.room == w.room) else { continue };
-        let need = node_trim(&dn, &[main_widest(&dn, f.total[0], h_max), (w.d, 0.0)]) + dn.drop_bend * w.d + dn.margin;
+        let Some(r) = f.rooms.iter().find(|r| r.room == w.room) else {
+            continue;
+        };
+        let need = node_trim(&dn, &[main_widest(&dn, f.total[0], h_max), (w.d, 0.0)])
+            + dn.drop_bend * w.d
+            + dn.margin;
         let ymw = sh.ym[0] + cx.shift(w.floor);
         let y = sh.yr - sh.side * (c + leg_off);
         if y >= r.near.min(r.far) + dn.wall_keep - 1e-9
@@ -2573,7 +3056,8 @@ fn design(
             w.dist = (y - ymw).abs();
         }
     }
-    let mut floor_taps: Vec<[Vec<Tap>; 2]> = (0..cx.floors.len()).map(|_| [vec![], vec![]]).collect();
+    let mut floor_taps: Vec<[Vec<Tap>; 2]> =
+        (0..cx.floors.len()).map(|_| [vec![], vec![]]).collect();
     for (k, f) in cx.floors.iter().enumerate() {
         let Some(f) = f else { continue };
         for s in 0..2 {
@@ -2611,7 +3095,11 @@ fn design(
                 if w.side == sh.side && x > excl.0 - w.d / 2.0 && x < excl.1 + w.d / 2.0 {
                     return true;
                 }
-                if cx.rings.iter().any(|(r, sd)| w.side == *sd && x > r.0 - excl_pad - w.d / 2.0 && x < r.2 + excl_pad + w.d / 2.0) {
+                if cx.rings.iter().any(|(r, sd)| {
+                    w.side == *sd
+                        && x > r.0 - excl_pad - w.d / 2.0
+                        && x < r.2 + excl_pad + w.d / 2.0
+                }) {
                     return true;
                 }
                 // a far branch runs along the shaft line, then across to its main at `xa`: a
@@ -2636,7 +3124,9 @@ fn design(
                 }
                 w.sys == 0
                     && ext.iter().any(|&(ex, es, ed, edd)| {
-                        es == w.side && (ex - x).abs() < (w.d + edd) / 2.0 + branch_clear && ed > w.dist
+                        es == w.side
+                            && (ex - x).abs() < (w.d + edd) / 2.0 + branch_clear
+                            && ed > w.dist
                     })
             };
             let mut taps = std::mem::take(&mut floor_taps[k][s]);
@@ -2651,7 +3141,13 @@ fn design(
                 wants
                     .iter()
                     .filter(|w| w.sys == s)
-                    .map(|w| dn.drop_bend * w.d + mep::transition_length(&svc::duct_section(main_size(&dn, w.q, h_max)), &svc::duct_section((w.d, 0.0))))
+                    .map(|w| {
+                        dn.drop_bend * w.d
+                            + mep::transition_length(
+                                &svc::duct_section(main_size(&dn, w.q, h_max)),
+                                &svc::duct_section((w.d, 0.0)),
+                            )
+                    })
                     .fold(0.0, f64::max)
             });
             let floor = tee_leg(main) + tee_leg(main).max(end) + dn.margin;
@@ -2665,10 +3161,23 @@ fn design(
                 // no wider: the taps are spaced for its tee
                 let same = |o: &Want| {
                     let d = round(&dn, o.q + w.q, dn.v_branch).max(w.dd);
-                    !o.hood && o.side == w.side && o.lo == w.lo && o.hi == w.hi && d <= o.d + 1e-9
-                        && w.drops.iter().all(|a| o.drops.iter().all(|b| (a.y - b.y).abs() >= row_pitch(&dn, d) - 1e-9))
+                    !o.hood
+                        && o.side == w.side
+                        && o.lo == w.lo
+                        && o.hi == w.hi
+                        && d <= o.d + 1e-9
+                        && w.drops.iter().all(|a| {
+                            o.drops
+                                .iter()
+                                .all(|b| (a.y - b.y).abs() >= row_pitch(&dn, d) - 1e-9)
+                        })
                 };
-                let host = if w.hood || blocked(w, w.x) { None } else { taps.iter().position(|t| t.want.is_some_and(|j| same(&wants[j]))) };
+                let host = if w.hood || blocked(w, w.x) {
+                    None
+                } else {
+                    taps.iter()
+                        .position(|t| t.want.is_some_and(|j| same(&wants[j])))
+                };
                 let Some(ti) = host else {
                     kept.push(i);
                     continue;
@@ -2681,7 +3190,11 @@ fn design(
                 let q: f64 = drops.iter().map(|d| d.q).sum();
                 let reach = drops.iter().map(|d| (d.y - ymw).abs());
                 let h = &mut wants[j];
-                h.dist = if s == 0 { reach.fold(f64::MAX, f64::min) } else { reach.fold(0.0, f64::max) };
+                h.dist = if s == 0 {
+                    reach.fold(f64::MAX, f64::min)
+                } else {
+                    reach.fold(0.0, f64::max)
+                };
                 h.d = round(&dn, q, dn.v_branch).max(drops.iter().map(|d| d.d).fold(0.0, f64::max));
                 h.q = q;
                 h.y = drops[0].y;
@@ -2691,7 +3204,11 @@ fn design(
                 gone[i] = true;
             }
             let lost = kept;
-            let shut: Vec<usize> = lost.iter().copied().filter(|&i| blocked(&wants[i], wants[i].x)).collect();
+            let shut: Vec<usize> = lost
+                .iter()
+                .copied()
+                .filter(|&i| blocked(&wants[i], wants[i].x))
+                .collect();
             lost_shaft += lost.iter().filter(|i| shut.contains(i)).count();
             for &i in &lost {
                 gone[i] = true;
@@ -2705,20 +3222,28 @@ fn design(
     let mut spurs: Vec<(usize, usize, usize, f64)> = vec![];
     for s in (0..2).filter(|&s| sh.legs[s].is_none()) {
         for k in 0..cx.floors.len() {
-            let Some(f) = cx.floors[k].as_ref() else { continue };
+            let Some(f) = cx.floors[k].as_ref() else {
+                continue;
+            };
             let xr = sh.xr[s];
             let reach = if sh.side > 0.0 { sh.ring.3 } else { sh.ring.1 };
             let pick = dropped
                 .iter()
                 .copied()
-                .filter(|&i| wants[i].floor == k && wants[i].sys == s && wants[i].side == sh.side && wants[i].drops.len() == 1)
+                .filter(|&i| {
+                    wants[i].floor == k
+                        && wants[i].sys == s
+                        && wants[i].side == sh.side
+                        && wants[i].drops.len() == 1
+                })
                 .filter_map(|i| {
                     let w = &wants[i];
                     let r = f.rooms.iter().find(|r| r.room == w.room)?;
                     let y = reach + sh.side * (dn.wall_keep + w.term.neck_d);
                     let far = r.far - sh.side * dn.wall_keep;
                     let room_x = xr > r.r.0 + dn.wall_keep && xr < r.r.2 - dn.wall_keep;
-                    let long = (y - sh.yr).abs() >= tee_leg((cx.riser_d[s], 0.0)) + dn.drop_bend * w.d + dn.margin;
+                    let long = (y - sh.yr).abs()
+                        >= tee_leg((cx.riser_d[s], 0.0)) + dn.drop_bend * w.d + dn.margin;
                     (room_x && long && (far - y) * sh.side >= 0.0).then_some((i, y))
                 })
                 .max_by(|a, b| wants[a.0].q.total_cmp(&wants[b.0].q));
@@ -2734,17 +3259,30 @@ fn design(
     // difference, as `balance` spreads it before placing, each within its duct sizes (the
     // taps were spaced for them)
     if !pass.dedicated {
-        let mut live: Vec<usize> = floor_taps.iter().flatten().flatten().filter_map(|t| t.want).collect();
+        let mut live: Vec<usize> = floor_taps
+            .iter()
+            .flatten()
+            .flatten()
+            .filter_map(|t| t.want)
+            .collect();
         live.extend(spurs.iter().map(|sp| sp.2));
         let air = |w: &Want| w.drops.iter().map(|d| d.q).sum::<f64>();
-        let tot = [0, 1].map(|s| live.iter().filter(|&&i| wants[i].sys == s).map(|&i| air(&wants[i])).sum::<f64>());
+        let tot = [0, 1].map(|s| {
+            live.iter()
+                .filter(|&&i| wants[i].sys == s)
+                .map(|&i| air(&wants[i]))
+                .sum::<f64>()
+        });
         let small = usize::from(tot[0] >= tot[1]);
         live.retain(|&i| wants[i].sys == small && !wants[i].hood);
-        let scaled = |w: &Want, f: f64| -> Vec<f64> { w.drops.iter().map(|d| up5(d.q * f)).collect() };
+        let scaled =
+            |w: &Want, f: f64| -> Vec<f64> { w.drops.iter().map(|d| up5(d.q * f)).collect() };
         let fits = |w: &Want, f: f64| {
             let qs = scaled(w, f);
             round(&dn, qs.iter().sum(), dn.v_branch) <= w.d + 1e-9
-                && w.drops.iter().zip(&qs).all(|(d, &q)| round(&dn, q, dn.v_branch).max(term_for(small, q).neck_d) <= d.d + 1e-9)
+                && w.drops.iter().zip(&qs).all(|(d, &q)| {
+                    round(&dn, q, dn.v_branch).max(term_for(small, q).neck_d) <= d.d + 1e-9
+                })
         };
         // each branch's largest factor that keeps its sizes
         // (the same terminal stands on many storeys: kept by all that `fits` reads of a want,
@@ -2754,16 +3292,33 @@ fn design(
             .iter()
             .map(|&i| {
                 let w = &wants[i];
-                let key = std::iter::once(w.d).chain(w.drops.iter().flat_map(|d| [d.q, d.d])).map(f64::to_bits).collect();
-                let largest = || (0..=100).rev().map(|k| 1.0 + f64::from(k) / 100.0).find(|&f| fits(w, f)).unwrap_or(1.0);
+                let key = std::iter::once(w.d)
+                    .chain(w.drops.iter().flat_map(|d| [d.q, d.d]))
+                    .map(f64::to_bits)
+                    .collect();
+                let largest = || {
+                    (0..=100)
+                        .rev()
+                        .map(|k| 1.0 + f64::from(k) / 100.0)
+                        .find(|&f| fits(w, f))
+                        .unwrap_or(1.0)
+                };
                 *kept.entry(key).or_insert_with(largest)
             })
             .collect();
-        let gain = |f: f64| live.iter().zip(&top).map(|(&i, &t)| scaled(&wants[i], f.min(t)).iter().sum::<f64>()).sum::<f64>();
+        let gain = |f: f64| {
+            live.iter()
+                .zip(&top)
+                .map(|(&i, &t)| scaled(&wants[i], f.min(t)).iter().sum::<f64>())
+                .sum::<f64>()
+        };
         let fixed: f64 = tot[small] - live.iter().map(|&i| air(&wants[i])).sum::<f64>();
         let want = tot[1 - small] - fixed;
         if tot[small] < tot[1 - small] - 1e-9 && !live.is_empty() {
-            let f = (0..=100).map(|k| 1.0 + f64::from(k) / 100.0).find(|&f| gain(f) >= want - 1e-9).unwrap_or(2.0);
+            let f = (0..=100)
+                .map(|k| 1.0 + f64::from(k) / 100.0)
+                .find(|&f| gain(f) >= want - 1e-9)
+                .unwrap_or(2.0);
             for (&i, &t) in live.iter().zip(&top) {
                 let qs = scaled(&wants[i], f.min(t));
                 let w = &mut wants[i];
@@ -2804,23 +3359,50 @@ fn design(
                 let m = w.drops.len();
                 let mut from = y;
                 for (j, dr) in w.drops.iter().enumerate() {
-                    let room_both = f.rooms.iter().find(|r| r.room == dr.room).is_some_and(|r| r.q[0] > 0.0 && r.q[1] > 0.0);
-                    let face = if room_both { cx.face[0].min(cx.face[1]) } else { cx.face[s] };
+                    let room_both = f
+                        .rooms
+                        .iter()
+                        .find(|r| r.room == dr.room)
+                        .is_some_and(|r| r.q[0] > 0.0 && r.q[1] > 0.0);
+                    let face = if room_both {
+                        cx.face[0].min(cx.face[1])
+                    } else {
+                        cx.face[s]
+                    };
                     let neck = f.elev + face + dr.term.neck_h;
                     let last = j + 1 == m;
                     let q: f64 = w.drops[j..].iter().map(|d| d.q).sum();
-                    let dj = if j == 0 { w.d } else if last { dr.d } else { round(&dn, q, dn.v_branch).max(dr.d) };
+                    let dj = if j == 0 {
+                        w.d
+                    } else if last {
+                        dr.d
+                    } else {
+                        round(&dn, q, dn.v_branch).max(dr.d)
+                    };
                     // a drop before the branch end stands off it, towards the middle of its room
                     let xd = if last {
                         t.x
                     } else if let Some(x) = dr.x {
                         x
                     } else {
-                        let stub = node_trim(&dn, &[(dj, 0.0), (dr.d, 0.0)]).max(tee_leg((dj, 0.0))) + dn.drop_bend * dr.d + dn.margin;
-                        let mid = f.rooms.iter().find(|r| r.room == dr.room).map_or(t.x, |r| (r.r.0 + r.r.2) / 2.0);
-                        if mid >= t.x { t.x + stub } else { t.x - stub }
+                        let stub = node_trim(&dn, &[(dj, 0.0), (dr.d, 0.0)])
+                            .max(tee_leg((dj, 0.0)))
+                            + dn.drop_bend * dr.d
+                            + dn.margin;
+                        let mid = f
+                            .rooms
+                            .iter()
+                            .find(|r| r.room == dr.room)
+                            .map_or(t.x, |r| (r.r.0 + r.r.2) / 2.0);
+                        if mid >= t.x {
+                            t.x + stub
+                        } else {
+                            t.x - stub
+                        }
                     };
-                    fixtures[k].push(GFixture { scale: 1.0, min_clear: 0.0,
+                    fixtures[k].push(GFixture {
+                        scale: 1.0,
+                        min_clear: 0.0,
                         family: dr.term.fam,
                         ty: dr.term.ty,
                         at: (xd, dr.y),
@@ -2888,7 +3470,7 @@ fn design(
                         g.iter().filter(|t| t.x <= a + 1e-9).map(|t| t.q).sum()
                     };
                     ducts.push(GDuct {
-                net: pass.net,
+                        net: pass.net,
                         sys: SYS[s],
                         storey: k,
                         points: vec![(a, y, z), (b, y, z)],
@@ -2904,7 +3486,7 @@ fn design(
                 }
                 points.push((feed, y, z));
                 ducts.push(GDuct {
-                net: pass.net,
+                    net: pass.net,
                     sys: SYS[s],
                     storey: k,
                     points,
@@ -2918,27 +3500,57 @@ fn design(
     for &(k, s, i, y) in &spurs {
         let f = cx.floors[k].as_ref().expect("a served floor");
         let w = &wants[i];
-        let both = f.rooms.iter().find(|r| r.room == w.room).is_some_and(|r| r.q[0] > 0.0 && r.q[1] > 0.0);
-        let face = if both { cx.face[0].min(cx.face[1]) } else { cx.face[s] };
+        let both = f
+            .rooms
+            .iter()
+            .find(|r| r.room == w.room)
+            .is_some_and(|r| r.q[0] > 0.0 && r.q[1] > 0.0);
+        let face = if both {
+            cx.face[0].min(cx.face[1])
+        } else {
+            cx.face[s]
+        };
         let xr = sh.xr[s];
         let z = cx.p.storeys[k].elevation + cx.zm[s] + cx.lift(k);
-        fixtures[k].push(GFixture { scale: 1.0, min_clear: 0.0, family: w.term.fam, ty: w.term.ty, at: (xr, y), rotation: 0.0, wall: None, z: face + cx.lift(k) });
+        fixtures[k].push(GFixture {
+            scale: 1.0,
+            min_clear: 0.0,
+            family: w.term.fam,
+            ty: w.term.ty,
+            at: (xr, y),
+            rotation: 0.0,
+            wall: None,
+            z: face + cx.lift(k),
+        });
         let gone = sh.clear.iter().filter(|c| c.0 == k).count();
         let idx = cx.p.storeys[k].layout.fixtures.len() - gone + fixtures[k].len() - 1;
-        links.push(GAirLink { storey: k, fixture: idx, connector: "Air", sys: SYS[s], net: pass.net });
+        links.push(GAirLink {
+            storey: k,
+            fixture: idx,
+            connector: "Air",
+            sys: SYS[s],
+            net: pass.net,
+        });
         terminals += 1;
         ducts.push(GDuct {
             net: pass.net,
             sys: SYS[s],
             storey: k,
-            points: vec![(xr, sh.yr, z), (xr, y, z), (xr, y, f.elev + face + w.term.neck_h)],
+            points: vec![
+                (xr, sh.yr, z),
+                (xr, y, z),
+                (xr, y, f.elev + face + w.term.neck_h),
+            ],
             size: (w.d, 0.0),
             flow: w.q,
             bend: Some(dn.drop_bend * w.d),
         });
     }
     // risers: from the lowest served storey up to the plant, carrying what the taps deliver
-    let mut fq: Vec<[f64; 2]> = floor_taps.iter().map(|t| [0, 1].map(|s| t[s].iter().filter(|t| t.want.is_some()).map(|t| t.q).sum())).collect();
+    let mut fq: Vec<[f64; 2]> = floor_taps
+        .iter()
+        .map(|t| [0, 1].map(|s| t[s].iter().filter(|t| t.want.is_some()).map(|t| t.q).sum()))
+        .collect();
     for &(k, s, i, _) in &spurs {
         fq[k][s] += wants[i].q;
     }
@@ -2948,9 +3560,7 @@ fn design(
     let (z1, z2) = cx.plant_z(unit);
     let pz = roof + dn.plinth + unit.h;
     for s in 0..2 {
-        let served: Vec<usize> = (0..cx.floors.len())
-            .filter(|&k| fq[k][s] > 0.0)
-            .collect();
+        let served: Vec<usize> = (0..cx.floors.len()).filter(|&k| fq[k][s] > 0.0).collect();
         let Some(&k0) = served.first() else { continue };
         let xr = sh.xr[s];
         let node = |k: usize| cx.p.storeys[k].elevation + cx.zm[s] + cx.lift(k);
@@ -2990,13 +3600,14 @@ fn design(
         // a jog shorter than the riser's elbows is cut across
         let size = (riser_round(&dn, all), 0.0);
         let sec = svc::duct_section(size);
-        let mut pts: Vec<ddc_geom::V3> = points.iter().map(|q| ddc_geom::v3(q.0, q.1, q.2)).collect();
+        let mut pts: Vec<ddc_geom::V3> =
+            points.iter().map(|q| ddc_geom::v3(q.0, q.1, q.2)).collect();
         pts.dedup_by(|a, b| (*a - *b).len() < svc::EPS);
         let r = mep::default_bend_radius(&sec, false).max(mep::default_bend_radius(&sec, true));
         mep::fit_bends(&mut pts, &|_| r, (mep::junction_leg(&sec), 0.0));
         let points: Vec<(f64, f64, f64)> = pts.iter().map(|q| (q.x, q.y, q.z)).collect();
         ducts.push(GDuct {
-                net: pass.net,
+            net: pass.net,
             sys: SYS[s],
             storey: n,
             points,
@@ -3012,7 +3623,9 @@ fn design(
             net: pass.net,
         });
     }
-    let plant = GFixture { scale: 1.0, min_clear: 0.0,
+    let plant = GFixture {
+        scale: 1.0,
+        min_clear: 0.0,
         family: UNIT_FAMILY,
         ty: unit.ty,
         at: sh.at,
@@ -3022,7 +3635,10 @@ fn design(
     };
     let ring = crate::layout::rect(sh.ring.0, sh.ring.1, sh.ring.2, sh.ring.3);
     let metres: f64 = ducts.iter().map(|d| len(&d.points)).sum();
-    let fast = ducts.iter().filter(|d| velocity(d.flow, duct_area(d.size)) > cap_of(&dn, d, n) + 0.05).count();
+    let fast = ducts
+        .iter()
+        .filter(|d| velocity(d.flow, duct_area(d.size)) > cap_of(&dn, d, n) + 0.05)
+        .count();
     let no = pass.net + 1;
     let names = net_names(spec.lang, no);
     let metrics = if pass.dedicated {
@@ -3046,7 +3662,10 @@ fn design(
             ("hvac_lost_window", skipped as f64),
             ("hvac_lost_depth", lost_depth as f64),
             ("hvac_lost_shaft", lost_shaft as f64),
-            ("hvac_lost_spacing", dropped.len().saturating_sub(lost_depth + lost_shaft) as f64),
+            (
+                "hvac_lost_spacing",
+                dropped.len().saturating_sub(lost_depth + lost_shaft) as f64,
+            ),
         ]
     };
     Ok(Some(Design {
@@ -3072,10 +3691,19 @@ fn design(
 /// Plan of one system's branches on a storey: runs across the corridor and stubs, and the
 /// points where drops go down, as the network cuts them near enough for keeping others clear.
 type Seg = ((f64, f64), (f64, f64));
-fn branch_plan(cx: &Ctx, sh: &Shaft, wants: &[Want], taps: &[Tap], k: usize, s: usize) -> (Vec<Seg>, Vec<(f64, f64, f64)>) {
+fn branch_plan(
+    cx: &Ctx,
+    sh: &Shaft,
+    wants: &[Want],
+    taps: &[Tap],
+    k: usize,
+    s: usize,
+) -> (Vec<Seg>, Vec<(f64, f64, f64)>) {
     let dn = &cx.k;
     let (mut segs, mut pts) = (vec![], vec![]);
-    let Some(f) = cx.floors[k].as_ref() else { return (segs, pts) };
+    let Some(f) = cx.floors[k].as_ref() else {
+        return (segs, pts);
+    };
     let ym = sh.ym[s] + cx.shift(k);
     for t in taps {
         let Some(i) = t.want else { continue };
@@ -3088,9 +3716,19 @@ fn branch_plan(cx: &Ctx, sh: &Shaft, wants: &[Want], taps: &[Tap], k: usize, s: 
                 continue;
             }
             let xd = dr.x.unwrap_or_else(|| {
-                let stub = node_trim(dn, &[(w.d, 0.0), (dr.d, 0.0)]).max(tee_leg((w.d, 0.0))) + dn.drop_bend * dr.d + dn.margin;
-                let mid = f.rooms.iter().find(|r| r.room == dr.room).map_or(t.x, |r| (r.r.0 + r.r.2) / 2.0);
-                if mid >= t.x { t.x + stub } else { t.x - stub }
+                let stub = node_trim(dn, &[(w.d, 0.0), (dr.d, 0.0)]).max(tee_leg((w.d, 0.0)))
+                    + dn.drop_bend * dr.d
+                    + dn.margin;
+                let mid = f
+                    .rooms
+                    .iter()
+                    .find(|r| r.room == dr.room)
+                    .map_or(t.x, |r| (r.r.0 + r.r.2) / 2.0);
+                if mid >= t.x {
+                    t.x + stub
+                } else {
+                    t.x - stub
+                }
             });
             segs.push(((t.x, dr.y), (xd, dr.y)));
             pts.push((xd, dr.y, dr.d));
@@ -3103,7 +3741,14 @@ fn branch_plan(cx: &Ctx, sh: &Shaft, wants: &[Want], taps: &[Tap], k: usize, s: 
 /// that side: a stub off the branch, between two of its drops, runs through the partition into
 /// the room; or, for a room beyond the branch's own on its line, the branch runs on into it.
 /// Extract first, then supply, each clear of the other's runs and drops.
-fn borrow(cx: &Ctx, sh: &Shaft, wants: &mut [Want], floor_taps: &mut [[Vec<Tap>; 2]], dropped: &mut Vec<usize>, h_max: f64) {
+fn borrow(
+    cx: &Ctx,
+    sh: &Shaft,
+    wants: &mut [Want],
+    floor_taps: &mut [[Vec<Tap>; 2]],
+    dropped: &mut Vec<usize>,
+    h_max: f64,
+) {
     let dn = cx.k;
     let reach = rule("services.hvac.borrow_reach");
     let clear = rule("services.hvac.branch_clear");
@@ -3111,22 +3756,43 @@ fn borrow(cx: &Ctx, sh: &Shaft, wants: &mut [Want], floor_taps: &mut [[Vec<Tap>;
     let step = rule("services.hvac.borrow_step");
     for s in [1, 0] {
         for k in 0..cx.floors.len() {
-            let Some(f) = cx.floors[k].as_ref() else { continue };
-            let mut lost: Vec<usize> = dropped.iter().copied().filter(|&i| wants[i].floor == k && wants[i].sys == s && !wants[i].hood).collect();
+            let Some(f) = cx.floors[k].as_ref() else {
+                continue;
+            };
+            let mut lost: Vec<usize> = dropped
+                .iter()
+                .copied()
+                .filter(|&i| wants[i].floor == k && wants[i].sys == s && !wants[i].hood)
+                .collect();
             lost.sort_unstable();
             lost.dedup();
             for i in lost {
                 let wi = wants[i].clone();
-                let Some(ri) = f.rooms.iter().find(|r| r.room == wi.room) else { continue };
+                let Some(ri) = f.rooms.iter().find(|r| r.room == wi.room) else {
+                    continue;
+                };
                 let (own_segs, own_pts) = branch_plan(cx, sh, wants, &floor_taps[k][s], k, s);
-                let (oth_segs, oth_pts) = branch_plan(cx, sh, wants, &floor_taps[k][1 - s], k, 1 - s);
+                let (oth_segs, oth_pts) =
+                    branch_plan(cx, sh, wants, &floor_taps[k][1 - s], k, 1 - s);
                 // a supply drop passes the extract layer clear of its widest branch
-                let oth_d = floor_taps[k][1 - s].iter().filter_map(|t| t.want).map(|j| wants[j].d).fold(0.0, f64::max);
+                let oth_d = floor_taps[k][1 - s]
+                    .iter()
+                    .filter_map(|t| t.want)
+                    .map(|j| wants[j].d)
+                    .fold(0.0, f64::max);
                 let ym = sh.ym[s] + cx.shift(k);
                 let dd = wi.drops.iter().map(|d| d.d).fold(0.0, f64::max);
                 let r = dd / 2.0 + clear;
-                let in_ring = |x: f64, y: f64, r: f64| x > sh.ring.0 - pad - r && x < sh.ring.2 + pad + r && y > sh.ring.1 - pad - r && y < sh.ring.3 + pad + r;
-                let (ilo, ihi) = (ri.near.min(ri.far) + dn.wall_keep, ri.near.max(ri.far) - dn.wall_keep);
+                let in_ring = |x: f64, y: f64, r: f64| {
+                    x > sh.ring.0 - pad - r
+                        && x < sh.ring.2 + pad + r
+                        && y > sh.ring.1 - pad - r
+                        && y < sh.ring.3 + pad + r
+                };
+                let (ilo, ihi) = (
+                    ri.near.min(ri.far) + dn.wall_keep,
+                    ri.near.max(ri.far) - dn.wall_keep,
+                );
                 // where along the main the room's terminals may stand
                 let mut xis = vec![wi.x.clamp(wi.lo, wi.hi)];
                 let mut x = wi.lo;
@@ -3137,7 +3803,8 @@ fn borrow(cx: &Ctx, sh: &Shaft, wants: &mut [Want], floor_taps: &mut [[Vec<Tap>;
                 xis.push(wi.hi);
                 // a run of this layer from `a` to `b` meets no other run of it, and no drop of the
                 // other system passes it; a supply drop at `b` keeps clear of the extract runs
-                let mine = |q: &Seg, tx: f64| (q.0 .0 - tx).abs() < 1e-6 && (q.1 .0 - tx).abs() < 1e-6;
+                let mine =
+                    |q: &Seg, tx: f64| (q.0 .0 - tx).abs() < 1e-6 && (q.1 .0 - tx).abs() < 1e-6;
                 let free = |a: (f64, f64), b: (f64, f64), tx: f64| {
                     let (x0, x1) = (a.0.min(b.0), a.0.max(b.0));
                     let (y0, y1) = (a.1.min(b.1), a.1.max(b.1));
@@ -3147,14 +3814,25 @@ fn borrow(cx: &Ctx, sh: &Shaft, wants: &mut [Want], floor_taps: &mut [[Vec<Tap>;
                         lx - r < x1 && hx + r > x0 && ly - r < y1 && hy + r > y0
                     }) || own_pts.iter().any(|p| {
                         let m = r + p.2 / 2.0;
-                        (p.0 - tx).abs() > 1e-6 && p.1 > y0 - m && p.1 < y1 + m && p.0 > x0 - m && p.0 < x1 + m
+                        (p.0 - tx).abs() > 1e-6
+                            && p.1 > y0 - m
+                            && p.1 < y1 + m
+                            && p.0 > x0 - m
+                            && p.0 < x1 + m
                     });
                     let oth = if s == 0 {
-                        oth_segs.iter().any(|q| seg_dist(b, q.0, q.1) < r + oth_d / 2.0)
+                        oth_segs
+                            .iter()
+                            .any(|q| seg_dist(b, q.0, q.1) < r + oth_d / 2.0)
                     } else {
-                        oth_pts.iter().any(|p| seg_dist((p.0, p.1), a, b) < r + p.2 / 2.0)
+                        oth_pts
+                            .iter()
+                            .any(|p| seg_dist((p.0, p.1), a, b) < r + p.2 / 2.0)
                     };
-                    let ring = x1 > sh.ring.0 - pad - r && x0 < sh.ring.2 + pad + r && y1 > sh.ring.1 - pad - r && y0 < sh.ring.3 + pad + r;
+                    let ring = x1 > sh.ring.0 - pad - r
+                        && x0 < sh.ring.2 + pad + r
+                        && y1 > sh.ring.1 - pad - r
+                        && y0 < sh.ring.3 + pad + r;
                     !own && !oth && !ring
                 };
                 // (cost, branch, drops as y and x, whether the branch runs on to them)
@@ -3162,21 +3840,35 @@ fn borrow(cx: &Ctx, sh: &Shaft, wants: &mut [Want], floor_taps: &mut [[Vec<Tap>;
                 for t in &floor_taps[k][s] {
                     let Some(j) = t.want else { continue };
                     let wj = &wants[j];
-                    if wj.side != wi.side || wj.hood || (t.x - wi.x).abs() > reach + (wi.hi - wi.lo) {
+                    if wj.side != wi.side || wj.hood || (t.x - wi.x).abs() > reach + (wi.hi - wi.lo)
+                    {
                         continue;
                     }
-                    let Some(rj) = f.rooms.iter().find(|r| r.room == wj.room) else { continue };
-                    let Some(last) = wj.drops.last().map(|d| d.y) else { continue };
+                    let Some(rj) = f.rooms.iter().find(|r| r.room == wj.room) else {
+                        continue;
+                    };
+                    let Some(last) = wj.drops.last().map(|d| d.y) else {
+                        continue;
+                    };
                     let d_new = round(&dn, wj.q + wi.q, dn.v_branch).max(wj.d);
                     // a stub off the branch holds the tee it leaves by and the elbow into its drop
-                    let stub_min = node_trim(&dn, &[(d_new, 0.0), (dd, 0.0)]).max(tee_leg((d_new, 0.0)).max(tee_leg((dd, 0.0)))) + dn.drop_bend * dd + dn.margin;
+                    let stub_min = node_trim(&dn, &[(d_new, 0.0), (dd, 0.0)])
+                        .max(tee_leg((d_new, 0.0)).max(tee_leg((dd, 0.0))))
+                        + dn.drop_bend * dd
+                        + dn.margin;
                     // on its line: drops off the branch where it crosses the room, or the branch
                     // runs on into a room beyond its own
-                    let need = node_trim(&dn, &[main_widest(&dn, f.total[s], h_max), (d_new, 0.0)]) + dn.drop_bend * d_new + dn.margin;
+                    let need = node_trim(&dn, &[main_widest(&dn, f.total[s], h_max), (d_new, 0.0)])
+                        + dn.drop_bend * d_new
+                        + dn.margin;
                     if t.x >= wi.lo - 1e-9 && t.x <= wi.hi + 1e-9 {
                         let pitch = row_pitch(&dn, d_new);
                         let first = ilo.max(ihi.min(ym + wi.side * need));
-                        let (a0, a1) = if wi.side > 0.0 { (first.max(ilo), ihi) } else { (ilo, first.min(ihi)) };
+                        let (a0, a1) = if wi.side > 0.0 {
+                            (first.max(ilo), ihi)
+                        } else {
+                            (ilo, first.min(ihi))
+                        };
                         let mid = (ri.r.0 + ri.r.2) / 2.0;
                         for m in (1..=wi.drops.len()).rev() {
                             if wi.q / m as f64 > terms(s)[1].cap + 1e-9 {
@@ -3185,22 +3877,52 @@ fn borrow(cx: &Ctx, sh: &Shaft, wants: &mut [Want], floor_taps: &mut [[Vec<Tap>;
                             let ys: Vec<f64> = if m == wi.drops.len() {
                                 wi.drops.iter().map(|d| d.y).collect()
                             } else {
-                                (0..m).map(|j| a0 + (a1 - a0) * (j as f64 + 0.5) / m as f64).collect()
+                                (0..m)
+                                    .map(|j| a0 + (a1 - a0) * (j as f64 + 0.5) / m as f64)
+                                    .collect()
                             };
-                            let ok_y = ys.iter().all(|&y| y >= ilo - 1e-9 && y <= ihi + 1e-9 && (y - ym) * wi.side >= need - 1e-9 && wj.drops.iter().all(|d| (d.y - y).abs() >= pitch - 1e-9));
+                            let ok_y = ys.iter().all(|&y| {
+                                y >= ilo - 1e-9
+                                    && y <= ihi + 1e-9
+                                    && (y - ym) * wi.side >= need - 1e-9
+                                    && wj.drops.iter().all(|d| (d.y - y).abs() >= pitch - 1e-9)
+                            });
                             if !ok_y {
                                 continue;
                             }
-                            let far = ys.iter().copied().fold(last, |a, y| if (y - ym) * wi.side > (a - ym) * wi.side { y } else { a });
+                            let far = ys.iter().copied().fold(last, |a, y| {
+                                if (y - ym) * wi.side > (a - ym) * wi.side {
+                                    y
+                                } else {
+                                    a
+                                }
+                            });
                             let stub = stub_min;
                             let xd = if mid >= t.x { t.x + stub } else { t.x - stub };
                             // the branch's new end stands on its line, the other drops off it
-                            let at = |y: f64| if (y - far).abs() < 1e-9 && (far - last).abs() > 1e-9 { t.x } else { xd };
-                            let runs_on = (far - last).abs() < 1e-9 || free((t.x, last), (t.x, far), t.x);
-                            if runs_on && ys.iter().all(|&y| free((t.x, y), (at(y), y), t.x) && free((at(y), y), (at(y), y), t.x)) {
+                            let at = |y: f64| {
+                                if (y - far).abs() < 1e-9 && (far - last).abs() > 1e-9 {
+                                    t.x
+                                } else {
+                                    xd
+                                }
+                            };
+                            let runs_on =
+                                (far - last).abs() < 1e-9 || free((t.x, last), (t.x, far), t.x);
+                            if runs_on
+                                && ys.iter().all(|&y| {
+                                    free((t.x, y), (at(y), y), t.x)
+                                        && free((at(y), y), (at(y), y), t.x)
+                                })
+                            {
                                 let cost = (far - last).abs() + (wi.drops.len() - m) as f64;
                                 if best.as_ref().is_none_or(|b| cost < b.0) {
-                                    best = Some((cost, j, ys.iter().map(|&y| (y, at(y))).collect(), true));
+                                    best = Some((
+                                        cost,
+                                        j,
+                                        ys.iter().map(|&y| (y, at(y))).collect(),
+                                        true,
+                                    ));
                                 }
                                 break;
                             }
@@ -3212,9 +3934,12 @@ fn borrow(cx: &Ctx, sh: &Shaft, wants: &mut [Want], floor_taps: &mut [[Vec<Tap>;
                     if hi < lo {
                         continue;
                     }
-                    let mut ys: Vec<f64> = std::iter::once(ym + wi.side * need).chain(wj.drops.iter().map(|d| d.y)).collect();
+                    let mut ys: Vec<f64> = std::iter::once(ym + wi.side * need)
+                        .chain(wj.drops.iter().map(|d| d.y))
+                        .collect();
                     ys.sort_by(|a, b| ((a - ym) * wi.side).total_cmp(&((b - ym) * wi.side)));
-                    let sep = node_trim(&dn, &[(d_new, 0.0), (dd, 0.0)]) + dn.drop_bend * dd + dn.margin;
+                    let sep =
+                        node_trim(&dn, &[(d_new, 0.0), (dd, 0.0)]) + dn.drop_bend * dd + dn.margin;
                     // the partition the stub passes takes a fire damper: clear of the tee
                     // behind it and of the elbow ahead
                     let wall = if t.x < ri.r.0 { ri.r.0 } else { ri.r.2 };
@@ -3223,13 +3948,20 @@ fn borrow(cx: &Ctx, sh: &Shaft, wants: &mut [Want], floor_taps: &mut [[Vec<Tap>;
                         continue;
                     }
                     for &xi in &xis {
-                        if (t.x - xi).abs() > reach || (t.x - xi).abs() < stub_min || (xi - wall).abs() < dl + dn.drop_bend * dd + dn.margin {
+                        if (t.x - xi).abs() > reach
+                            || (t.x - xi).abs() < stub_min
+                            || (xi - wall).abs() < dl + dn.drop_bend * dd + dn.margin
+                        {
                             continue;
                         }
                         let mut gaps: Vec<f64> = vec![];
                         for g in ys.windows(2) {
                             let y = (g[0] + g[1]) / 2.0;
-                            if (g[1] - g[0]).abs() < 2.0 * sep || y < lo - 1e-9 || y > hi + 1e-9 || in_ring(xi, y, dd / 2.0) {
+                            if (g[1] - g[0]).abs() < 2.0 * sep
+                                || y < lo - 1e-9
+                                || y > hi + 1e-9
+                                || in_ring(xi, y, dd / 2.0)
+                            {
                                 continue;
                             }
                             if free((t.x, y), (xi, y), t.x) {
@@ -3244,18 +3976,40 @@ fn borrow(cx: &Ctx, sh: &Shaft, wants: &mut [Want], floor_taps: &mut [[Vec<Tap>;
                         // the room's drops in the gaps nearest their own rows
                         let mut picks: Vec<(f64, f64)> = vec![];
                         for dr in wi.drops.iter().take(m) {
-                            let Some(y) = gaps.iter().copied().filter(|y| !picks.iter().any(|p| p.0 == *y)).min_by(|a, b| (a - dr.y).abs().total_cmp(&(b - dr.y).abs())) else { break };
+                            let Some(y) = gaps
+                                .iter()
+                                .copied()
+                                .filter(|y| !picks.iter().any(|p| p.0 == *y))
+                                .min_by(|a, b| (a - dr.y).abs().total_cmp(&(b - dr.y).abs()))
+                            else {
+                                break;
+                            };
                             picks.push((y, xi));
                         }
-                        let cost = (t.x - xi).abs() + picks.iter().zip(&wi.drops).map(|(p, d)| (p.0 - d.y).abs()).sum::<f64>() + (wi.drops.len() - m) as f64;
+                        let cost = (t.x - xi).abs()
+                            + picks
+                                .iter()
+                                .zip(&wi.drops)
+                                .map(|(p, d)| (p.0 - d.y).abs())
+                                .sum::<f64>()
+                            + (wi.drops.len() - m) as f64;
                         if best.as_ref().is_none_or(|b| cost < b.0) {
                             best = Some((cost, j, picks, false));
                         }
                     }
                 }
-                let Some((_, j, picks, on)) = best else { continue };
+                let Some((_, j, picks, on)) = best else {
+                    continue;
+                };
                 // a station the branch already drops at takes no second terminal
-                let picks: Vec<(f64, f64)> = picks.into_iter().filter(|p| !wants[j].drops.iter().any(|o| (o.y - p.0).abs() < 1e-6 && o.x.is_none_or(|x| (x - p.1).abs() < 1e-6))).collect();
+                let picks: Vec<(f64, f64)> = picks
+                    .into_iter()
+                    .filter(|p| {
+                        !wants[j].drops.iter().any(|o| {
+                            (o.y - p.0).abs() < 1e-6 && o.x.is_none_or(|x| (x - p.1).abs() < 1e-6)
+                        })
+                    })
+                    .collect();
                 if picks.is_empty() {
                     continue;
                 }
@@ -3263,14 +4017,35 @@ fn borrow(cx: &Ctx, sh: &Shaft, wants: &mut [Want], floor_taps: &mut [[Vec<Tap>;
                 let q = up5(wi.q / picks.len() as f64);
                 let term = term_for(s, q);
                 let d = round(&dn, q, dn.v_branch).max(term.neck_d);
-                let far = picks.iter().map(|p| p.0).fold(f64::NAN, |a, y| if a.is_nan() || (y - ym) * wi.side > (a - ym) * wi.side { y } else { a });
-                let end = wj.drops.last().map_or(true, |l| (far - ym) * wi.side > (l.y - ym) * wi.side + 1e-9);
+                let far = picks.iter().map(|p| p.0).fold(f64::NAN, |a, y| {
+                    if a.is_nan() || (y - ym) * wi.side > (a - ym) * wi.side {
+                        y
+                    } else {
+                        a
+                    }
+                });
+                let end = wj
+                    .drops
+                    .last()
+                    .map_or(true, |l| (far - ym) * wi.side > (l.y - ym) * wi.side + 1e-9);
                 for (y, x) in picks.iter().copied() {
                     // on the line, the branch's new end stands on it, the other drops off it
-                    let x = if on && end && (y - far).abs() < 1e-9 { None } else { Some(x) };
-                    wj.drops.push(Drop { y, x, q, term, d, room: wi.room });
+                    let x = if on && end && (y - far).abs() < 1e-9 {
+                        None
+                    } else {
+                        Some(x)
+                    };
+                    wj.drops.push(Drop {
+                        y,
+                        x,
+                        q,
+                        term,
+                        d,
+                        room: wi.room,
+                    });
                 }
-                wj.drops.sort_by(|a, b| (a.y - ym).abs().total_cmp(&(b.y - ym).abs()));
+                wj.drops
+                    .sort_by(|a, b| (a.y - ym).abs().total_cmp(&(b.y - ym).abs()));
                 let added = q * picks.len() as f64;
                 wj.q += added;
                 wj.d = round(&dn, wj.q, dn.v_branch).max(wj.d);
@@ -3299,7 +4074,10 @@ fn duct_area(s: (f64, f64)) -> f64 {
 
 /// The velocity cap of a duct by its place: a drop to a terminal, a riser or plant run, a main.
 fn cap_of(dn: &Dn, d: &GDuct, n: usize) -> f64 {
-    let vertical = d.points.windows(2).all(|w| (w[0].0 - w[1].0).abs() < 1e-6 && (w[0].1 - w[1].1).abs() < 1e-6);
+    let vertical = d
+        .points
+        .windows(2)
+        .all(|w| (w[0].0 - w[1].0).abs() < 1e-6 && (w[0].1 - w[1].1).abs() < 1e-6);
     if d.bend.is_some() {
         dn.v_branch
     } else if vertical || d.storey >= n {
@@ -3308,7 +4086,6 @@ fn cap_of(dn: &Dn, d: &GDuct, n: usize) -> f64 {
         dn.v_main
     }
 }
-
 
 #[cfg(test)]
 thread_local! {
@@ -3326,8 +4103,10 @@ mod lift_tests {
     /// searched hundreds of run lengths at each of thousands of shaft places.
     #[test]
     fn a_riser_too_low_under_the_roof_tries_no_run() {
-        let spec = parse_spec(&json!({"typology": "office", "floors": 2, "floor_height": 5.0,
-            "footprint": {"width": 60, "depth": 30}, "roof": {"kind": "gable"}}))
+        let spec = parse_spec(
+            &json!({"typology": "office", "floors": 2, "floor_height": 5.0,
+            "footprint": {"width": 60, "depth": 30}, "roof": {"kind": "gable"}}),
+        )
         .unwrap();
         LIFT_STEPS.with(|n| n.set(0));
         build_project(&spec).unwrap();

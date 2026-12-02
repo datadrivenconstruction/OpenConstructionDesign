@@ -17,12 +17,7 @@ pub enum Drag {
 
 /// Which drag a pointer press starts in the 3D view: middle button or shift+primary pans,
 /// primary orbits, unless a tool captured the pointer.
-pub fn drag_of(
-    dragged_primary: bool,
-    dragged_middle: bool,
-    shift: bool,
-    capture: bool,
-) -> Drag {
+pub fn drag_of(dragged_primary: bool, dragged_middle: bool, shift: bool, capture: bool) -> Drag {
     if capture && !shift && dragged_primary {
         Drag::Tool
     } else if dragged_middle || (shift && dragged_primary && !capture) {
@@ -78,9 +73,15 @@ pub struct WheelNav {
 /// scroll (touchpad) pans, and `pinch` always zooms.
 pub fn wheel_nav(touchpad: bool, scroll: egui::Vec2, pinch: f32) -> WheelNav {
     if touchpad {
-        WheelNav { pan: scroll, zoom: pinch }
+        WheelNav {
+            pan: scroll,
+            zoom: pinch,
+        }
     } else {
-        WheelNav { pan: egui::Vec2::ZERO, zoom: (scroll.y * 0.0025).exp() * pinch }
+        WheelNav {
+            pan: egui::Vec2::ZERO,
+            zoom: (scroll.y * 0.0025).exp() * pinch,
+        }
     }
 }
 
@@ -89,7 +90,13 @@ pub fn wheel_nav(touchpad: bool, scroll: egui::Vec2, pinch: f32) -> WheelNav {
 pub fn touchpad_scroll(i: &egui::InputState) -> bool {
     !i.modifiers.command
         && i.events.iter().any(|e| {
-            matches!(e, egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, .. })
+            matches!(
+                e,
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    ..
+                }
+            )
         })
 }
 
@@ -116,9 +123,15 @@ mod tests {
     #[test]
     fn view_cursor_table() {
         assert_eq!(cursor_for(Drag::Orbit, false, false, false), Some(C::Move));
-        assert_eq!(cursor_for(Drag::Pan, false, false, false), Some(C::Grabbing));
+        assert_eq!(
+            cursor_for(Drag::Pan, false, false, false),
+            Some(C::Grabbing)
+        );
         assert_eq!(cursor_for(Drag::Tool, false, true, false), None);
-        assert_eq!(cursor_for(Drag::None, false, false, true), Some(C::PointingHand));
+        assert_eq!(
+            cursor_for(Drag::None, false, false, true),
+            Some(C::PointingHand)
+        );
         assert_eq!(cursor_for(Drag::None, true, false, false), Some(C::Grab));
         // a tool owning the pointer keeps its own icon; shift does not promise a pan there
         assert_eq!(cursor_for(Drag::None, true, true, false), None);
@@ -137,7 +150,11 @@ mod tests {
 
     fn nav_of(unit: egui::MouseWheelUnit, ctrl: bool, pinch: Option<f32>) -> WheelNav {
         let ctx = egui::Context::default();
-        let mods = if ctrl { egui::Modifiers::COMMAND } else { egui::Modifiers::NONE };
+        let mods = if ctrl {
+            egui::Modifiers::COMMAND
+        } else {
+            egui::Modifiers::NONE
+        };
         let mut events = vec![egui::Event::MouseWheel {
             unit,
             delta: egui::vec2(0.0, 40.0),
@@ -146,7 +163,11 @@ mod tests {
         if let Some(z) = pinch {
             events.push(egui::Event::Zoom(z));
         }
-        let raw = egui::RawInput { events, modifiers: mods, ..Default::default() };
+        let raw = egui::RawInput {
+            events,
+            modifiers: mods,
+            ..Default::default()
+        };
         let mut out = None;
         let _ = ctx.run(raw, |ctx| out = Some(ctx.input(read_wheel_nav)));
         out.unwrap()

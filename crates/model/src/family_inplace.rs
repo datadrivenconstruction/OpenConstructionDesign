@@ -43,11 +43,11 @@ impl Model {
         if spec.mirror {
             return invalid("family: a mirrored instance cannot be edited in place");
         }
-        let fid: i64 =
-            self.db
-                .query_row("SELECT family FROM comp_type WHERE id=?1", [spec.ctype], |r| {
-                    r.get(0)
-                })?;
+        let fid: i64 = self.db.query_row(
+            "SELECT family FROM comp_type WHERE id=?1",
+            [spec.ctype],
+            |r| r.get(0),
+        )?;
         let f = self.family(fid)?;
         if !f.params.is_empty()
             || !f.refs.is_empty()
@@ -63,12 +63,21 @@ impl Model {
         let members = self.compound("family_edit_begin", |m| m.family_parts(inst))?;
         let mut top = vec![];
         for t in PART_TABLES {
-            let v: i64 = self
-                .db
-                .query_row(&format!("SELECT coalesce(max(id),0) FROM {t}"), [], |r| r.get(0))?;
+            let v: i64 =
+                self.db
+                    .query_row(&format!("SELECT coalesce(max(id),0) FROM {t}"), [], |r| {
+                        r.get(0)
+                    })?;
             top.push((t, v));
         }
-        Ok(InPlace { family: fid, inst, spec, mark, members, top })
+        Ok(InPlace {
+            family: fid,
+            inst,
+            spec,
+            mark,
+            members,
+            top,
+        })
     }
 
     /// The parts that go back into the family: the members still in the model, rows added while
@@ -95,7 +104,9 @@ impl Model {
             }
         }
         for (t, top) in &s.top {
-            let mut st = self.db.prepare(&format!("SELECT id FROM {t} WHERE id>?1 ORDER BY id"))?;
+            let mut st = self
+                .db
+                .prepare(&format!("SELECT id FROM {t} WHERE id>?1 ORDER BY id"))?;
             for id in st.query_map([top], |r| r.get::<_, i64>(0))? {
                 push(t, id?);
             }
@@ -121,10 +132,15 @@ impl Model {
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         let old = Family::parse(&def).map_err(fam_err)?;
-        let frame = Frame { level: s.spec.level, at: s.spec.at, rotation: s.spec.rotation };
+        let frame = Frame {
+            level: s.spec.level,
+            at: s.spec.at,
+            rotation: s.spec.rotation,
+        };
         let parts = self.family_edit_parts(s, extra)?;
         let items: Vec<(&str, i64)> = parts.iter().map(|x| (x.0.as_str(), x.1)).collect();
-        let text = self.capture_text(&name, old.category, old.meta.uid.as_deref(), &items, &frame)?;
+        let text =
+            self.capture_text(&name, old.category, old.meta.uid.as_deref(), &items, &frame)?;
         self.compound("family_edit_in_place", |m| {
             m.reload_family(s.family, &text)?;
             for (k, id) in &parts {

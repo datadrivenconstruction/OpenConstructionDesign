@@ -15,7 +15,13 @@ fn built(v: &J) -> (ProjectSpec, GProject) {
 
 fn first_room(p: &GProject, k: usize) -> String {
     let st = &p.storeys[k];
-    st.rooms.iter().find(|r| r.kind.habitable()).or(st.rooms.first()).unwrap().number.clone()
+    st.rooms
+        .iter()
+        .find(|r| r.kind.habitable())
+        .or(st.rooms.first())
+        .unwrap()
+        .number
+        .clone()
 }
 
 #[test]
@@ -25,7 +31,17 @@ fn a_hundred_regenerations_keep_every_lock() {
     let room = first_room(&p, 1);
     let locks = vec![
         Lock::take(Target::Storey(0), Keep::Geometry, &prev, &s, &p).unwrap(),
-        Lock::take(Target::Room { storey: 1, number: room }, Keep::Geometry, &prev, &s, &p).unwrap(),
+        Lock::take(
+            Target::Room {
+                storey: 1,
+                number: room,
+            },
+            Keep::Geometry,
+            &prev,
+            &s,
+            &p,
+        )
+        .unwrap(),
     ];
     let grids = [6.0, 7.2, 8.4];
     let doors = [0.8, 0.9, 1.0];
@@ -39,13 +55,20 @@ fn a_hundred_regenerations_keep_every_lock() {
         });
         let r = regenerate(&prev, &next, &locks).unwrap();
         for l in &locks {
-            assert!(l.holds(&r.brief, &r.spec, &r.project), "run {i}: {} broken", l.label());
+            assert!(
+                l.holds(&r.brief, &r.spec, &r.project),
+                "run {i}: {} broken",
+                l.label()
+            );
         }
         assert!(r.refused.iter().all(|x| !x.because.is_empty()), "run {i}");
         assert!(r.applied.len() + r.refused.len() <= 3, "run {i}");
         // a regeneration that changed something must have said what it kept back
         if r.brief["rules"] != next["rules"] {
-            assert!(!r.refused.is_empty(), "run {i}: changes dropped without a report");
+            assert!(
+                !r.refused.is_empty(),
+                "run {i}: changes dropped without a report"
+            );
         }
     }
 }
@@ -54,8 +77,16 @@ fn a_hundred_regenerations_keep_every_lock() {
 fn a_locked_rule_keeps_its_value_and_says_so() {
     let prev = json!({"typology": "office", "floors": 2});
     let (s, p) = built(&prev);
-    let lock = Lock::take(Target::Rule("grid.span".into()), Keep::Geometry, &prev, &s, &p).unwrap();
-    let next = json!({"typology": "office", "floors": 2, "rules": {"grid.span": 6.0, "room.door": 1.0}});
+    let lock = Lock::take(
+        Target::Rule("grid.span".into()),
+        Keep::Geometry,
+        &prev,
+        &s,
+        &p,
+    )
+    .unwrap();
+    let next =
+        json!({"typology": "office", "floors": 2, "rules": {"grid.span": 6.0, "room.door": 1.0}});
     let r = regenerate(&prev, &next, &[lock.clone()]).unwrap();
     assert_eq!(r.spec.grid, s.grid);
     let refused: Vec<String> = r.refused.iter().map(|x| x.path.join("/")).collect();
@@ -72,17 +103,36 @@ fn a_program_lock_lets_geometry_free_changes_through() {
     let next = json!({"typology": "office", "floors": 2, "rules": {"room.door": 1.0}});
     let r = regenerate(&prev, &next, &[lock]).unwrap();
     assert!(r.refused.is_empty(), "{:?}", r.refused);
-    assert!(r.applied.iter().any(|x| x.join("/") == "rules/room.door"), "{:?}", r.applied);
+    assert!(
+        r.applied.iter().any(|x| x.join("/") == "rules/room.door"),
+        "{:?}",
+        r.applied
+    );
 }
 
 #[test]
 fn locks_ride_in_the_brief_and_a_foreign_seal_is_an_error() {
     let prev = json!({"typology": "office", "floors": 2});
     let (s, p) = built(&prev);
-    let zone = vec![(-1000.0, -1000.0), (1000.0, -1000.0), (1000.0, 1000.0), (-1000.0, 1000.0)];
+    let zone = vec![
+        (-1000.0, -1000.0),
+        (1000.0, -1000.0),
+        (1000.0, 1000.0),
+        (-1000.0, 1000.0),
+    ];
     let locks = vec![
         Lock::take(Target::Storey(0), Keep::Geometry, &prev, &s, &p).unwrap(),
-        Lock::take(Target::Zone { storey: 1, polygon: zone }, Keep::Program, &prev, &s, &p).unwrap(),
+        Lock::take(
+            Target::Zone {
+                storey: 1,
+                polygon: zone,
+            },
+            Keep::Program,
+            &prev,
+            &s,
+            &p,
+        )
+        .unwrap(),
     ];
     let r = regenerate(&prev, &prev, &locks).unwrap();
     assert_eq!(of_brief(&r.brief).unwrap(), locks);

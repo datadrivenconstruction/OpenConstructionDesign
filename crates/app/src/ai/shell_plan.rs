@@ -131,7 +131,11 @@ fn exists(cx: &CompileCx<'_>, table: &str, id: i64) -> bool {
             .ed
             .model
             .sql()
-            .query_row(&format!("SELECT COUNT(*) FROM {table} WHERE id=?1"), [id], |r| r.get::<_, i64>(0))
+            .query_row(
+                &format!("SELECT COUNT(*) FROM {table} WHERE id=?1"),
+                [id],
+                |r| r.get::<_, i64>(0),
+            )
             .is_ok_and(|n| n > 0)
 }
 
@@ -147,24 +151,48 @@ fn rows_of(head: &J) -> Vec<Row> {
 }
 
 /// Rows of the stored shell still in the model, deleted in one envelope.
-fn delete_old(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, old: &[Row]) -> Result<(), PlanError> {
+fn delete_old(
+    cx: &mut CompileCx<'_>,
+    out: &mut Vec<ModelStep>,
+    old: &[Row],
+) -> Result<(), PlanError> {
     let refs: Vec<Ref> = old
         .iter()
         .filter(|r| exists(cx, &r.0, r.1))
-        .filter_map(|r| TABLES.iter().find(|t| t.0 == r.0).map(|t| Ref::id(t.1, r.1)))
+        .filter_map(|r| {
+            TABLES
+                .iter()
+                .find(|t| t.0 == r.0)
+                .map(|t| Ref::id(t.1, r.1))
+        })
         .collect();
     if refs.is_empty() {
         return Ok(());
     }
-    let mut env = Envelope::new(Actor::Ai { session: "chat".into(), model: "plan".into() }, "shell");
+    let mut env = Envelope::new(
+        Actor::Ai {
+            session: "chat".into(),
+            model: "plan".into(),
+        },
+        "shell",
+    );
     env.groups.push(Group {
         id: 1,
         title: "shell".into(),
-        ops: vec![Op::Delete { target: Targets::Refs { refs } }],
+        ops: vec![Op::Delete {
+            target: Targets::Refs { refs },
+        }],
         depends_on: vec![],
         why: String::new(),
     });
-    push(cx, out, ModelStep::Geometry { env: Box::new(env), made: vec![] })?;
+    push(
+        cx,
+        out,
+        ModelStep::Geometry {
+            env: Box::new(env),
+            made: vec![],
+        },
+    )?;
     Ok(())
 }
 
@@ -196,7 +224,9 @@ pub(super) fn compile(
     let mut rows: Vec<Row> = vec![];
     for run in runs(groups(sh, base, &lvl)) {
         if slot + run.len() as u32 > at + slots::SHELL + slots::SHELL_MAX {
-            return Err(PlanError("the free-form shell has more elements than its slots".into()));
+            return Err(PlanError(
+                "the free-form shell has more elements than its slots".into(),
+            ));
         }
         let from = out.len();
         super::geo_tools::compile(cx, slot, &run, out)?;
@@ -233,18 +263,28 @@ mod tests {
         let level = json!({"by": "id", "cat": "level", "id": l});
         let g = groups(&sh, 0.0, &level);
         let run = runs(g[..3].to_vec()).remove(0);
-        let env = super::super::geo_tools::envelope_of(super::super::geo_tools::geo_ops(0, &run).unwrap(), "t").unwrap();
+        let env = super::super::geo_tools::envelope_of(
+            super::super::geo_tools::geo_ops(0, &run).unwrap(),
+            "t",
+        )
+        .unwrap();
         let r = model.apply_envelope(&env).unwrap();
         let ids: Vec<i64> = r
             .created
             .iter()
             .filter_map(|c| match &c.1 {
-                Ref::Id { cat: Cat::Freeform, id } => Some(*id),
+                Ref::Id {
+                    cat: Cat::Freeform,
+                    id,
+                } => Some(*id),
                 _ => None,
             })
             .collect();
         assert_eq!(ids.len(), 3);
-        let s: Vec<_> = ids.iter().map(|id| model.freeform(*id).unwrap().surface).collect();
+        let s: Vec<_> = ids
+            .iter()
+            .map(|id| model.freeform(*id).unwrap().surface)
+            .collect();
         for w in s.windows(2) {
             let gap = (0..=40)
                 .map(|i| {
@@ -275,10 +315,18 @@ mod tests {
         let roofs = g[sh.skin.len()..sh.skin.len() + sh.roof.len()].to_vec();
         let mut surfaces = vec![];
         for run in runs(roofs) {
-            let env = super::super::geo_tools::envelope_of(super::super::geo_tools::geo_ops(0, &run).unwrap(), "t").unwrap();
+            let env = super::super::geo_tools::envelope_of(
+                super::super::geo_tools::geo_ops(0, &run).unwrap(),
+                "t",
+            )
+            .unwrap();
             let r = model.apply_envelope(&env).unwrap();
             for c in r.created {
-                if let Ref::Id { cat: Cat::Freeform, id } = c.1 {
+                if let Ref::Id {
+                    cat: Cat::Freeform,
+                    id,
+                } = c.1
+                {
                     surfaces.push(model.freeform(id).unwrap().surface);
                 }
             }
@@ -291,36 +339,81 @@ mod tests {
             let (v0, v1) = s.domain_v();
             for i in 0..=60 {
                 for j in 0..=60 {
-                    let p = s.point(u0 + (u1 - u0) * i as f64 / 60.0, v0 + (v1 - v0) * j as f64 / 60.0);
+                    let p = s.point(
+                        u0 + (u1 - u0) * i as f64 / 60.0,
+                        v0 + (v1 - v0) * j as f64 / 60.0,
+                    );
                     cloud.push([p.x, p.y, p.z]);
                 }
             }
         }
-        let wt = model.add_wall_type("Wall", &[ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.3 }]).unwrap();
+        let wt = model
+            .add_wall_type(
+                "Wall",
+                &[ddc_model::LayerSpec {
+                    material: "Concrete".into(),
+                    thickness: 0.3,
+                }],
+            )
+            .unwrap();
         let mut checked = 0;
         for i in 0..n {
             let (a, b) = (ring[i], ring[(i + 1) % n]);
             let w = model
-                .add_wall(&ddc_model::WallSpec { a, b, level: l, base_offset: 0.0, height: 12.0, wall_type: wt, offset0: None })
+                .add_wall(&ddc_model::WallSpec {
+                    a,
+                    b,
+                    level: l,
+                    base_offset: 0.0,
+                    height: 12.0,
+                    wall_type: wt,
+                    offset0: None,
+                })
                 .unwrap();
-            let top = model.wall_top_profile(w).unwrap().unwrap_or_else(|| panic!("wall {i} is not trimmed by the shell"));
+            let top = model
+                .wall_top_profile(w)
+                .unwrap()
+                .unwrap_or_else(|| panic!("wall {i} is not trimmed by the shell"));
             let len = (b.0 - a.0).hypot(b.1 - a.1);
             for k in 0..=4 {
                 let u = len * k as f64 / 4.0;
                 let h = {
-                    let j = top.iter().position(|p| p.0 >= u - 1e-9).unwrap_or(top.len() - 1);
-                    if j == 0 || (top[j].0 - u).abs() < 1e-9 { top[j].1 } else {
+                    let j = top
+                        .iter()
+                        .position(|p| p.0 >= u - 1e-9)
+                        .unwrap_or(top.len() - 1);
+                    if j == 0 || (top[j].0 - u).abs() < 1e-9 {
+                        top[j].1
+                    } else {
                         let (p, q) = (top[j - 1], top[j]);
                         p.1 + (q.1 - p.1) * (u - p.0) / (q.0 - p.0)
                     }
                 };
-                let (x, y) = (a.0 + (b.0 - a.0) * k as f64 / 4.0, a.1 + (b.1 - a.1) * k as f64 / 4.0);
-                let near = cloud.iter().min_by(|p, q| (p[0] - x).hypot(p[1] - y).total_cmp(&(q[0] - x).hypot(q[1] - y))).unwrap();
+                let (x, y) = (
+                    a.0 + (b.0 - a.0) * k as f64 / 4.0,
+                    a.1 + (b.1 - a.1) * k as f64 / 4.0,
+                );
+                let near = cloud
+                    .iter()
+                    .min_by(|p, q| {
+                        (p[0] - x)
+                            .hypot(p[1] - y)
+                            .total_cmp(&(q[0] - x).hypot(q[1] - y))
+                    })
+                    .unwrap();
                 // the underside lies the roof build-up below the top surface; the nearest sample
                 // of the cloud sets the slope tolerance
                 let slack = 0.25;
-                assert!(h <= near[2] + slack, "wall {i} at {u:.1} m: top {h:.3} above the roof {:.3}", near[2]);
-                assert!(h >= near[2] - sh.roof_thickness * 1.5 - slack, "wall {i} at {u:.1} m: top {h:.3} short of the roof {:.3}", near[2]);
+                assert!(
+                    h <= near[2] + slack,
+                    "wall {i} at {u:.1} m: top {h:.3} above the roof {:.3}",
+                    near[2]
+                );
+                assert!(
+                    h >= near[2] - sh.roof_thickness * 1.5 - slack,
+                    "wall {i} at {u:.1} m: top {h:.3} short of the roof {:.3}",
+                    near[2]
+                );
                 checked += 1;
             }
         }

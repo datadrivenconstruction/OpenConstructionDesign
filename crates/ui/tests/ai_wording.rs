@@ -13,11 +13,17 @@ fn parse(s: &str) -> BTreeMap<String, String> {
 
 const EN: [(&str, &str); 2] = [
     ("ai.json", include_str!("../data/i18n/en/ai.json")),
-    ("mcp_bridge.json", include_str!("../data/i18n/en/mcp_bridge.json")),
+    (
+        "mcp_bridge.json",
+        include_str!("../data/i18n/en/mcp_bridge.json"),
+    ),
 ];
 const RU: [(&str, &str); 2] = [
     ("ai.json", include_str!("../data/i18n/ru/ai.json")),
-    ("mcp_bridge.json", include_str!("../data/i18n/ru/mcp_bridge.json")),
+    (
+        "mcp_bridge.json",
+        include_str!("../data/i18n/ru/mcp_bridge.json"),
+    ),
 ];
 
 #[test]

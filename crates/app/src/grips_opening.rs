@@ -117,7 +117,13 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
         _ => return Err(Error::Invalid("not an opening grip".into())),
     }
     let p0 = a + u * spec.along;
-    Ok(Change::Opening(id, spec.clone(), swing, p0, p0 + u * spec.width))
+    Ok(Change::Opening(
+        id,
+        spec.clone(),
+        swing,
+        p0,
+        p0 + u * spec.width,
+    ))
 }
 
 pub fn write(m: &mut Model, id: i64, spec: &OpeningSpec, swing: Swing) -> Result<(), Error> {
@@ -165,11 +171,17 @@ pub fn flip_selected(ed: &mut Editor, hand: bool) -> usize {
     let f = OpFn(Arc::new(move |m: &mut Model| flip(m, &ids, hand)));
     match ed.run_op(f) {
         Ok(()) => {
-            ed.status = Some(crate::tr("opening_grips.flip.done", &[("n", &n.to_string())]));
+            ed.status = Some(crate::tr(
+                "opening_grips.flip.done",
+                &[("n", &n.to_string())],
+            ));
             n
         }
         Err(e) => {
-            ed.status = Some(crate::tr("opening_grips.flip.fail", &[("why", &e.to_string())]));
+            ed.status = Some(crate::tr(
+                "opening_grips.flip.fail",
+                &[("why", &e.to_string())],
+            ));
             0
         }
     }
@@ -273,11 +285,23 @@ mod tests {
         let g = find(&e.model, d, Role::FlipHand);
         apply(&mut e.model, &g, g.pos).unwrap();
         let r = row(&e.model, d).unwrap();
-        assert_eq!(r.swing, Swing { side: false, hinge: true });
+        assert_eq!(
+            r.swing,
+            Swing {
+                side: false,
+                hinge: true
+            }
+        );
         assert!((r.spec.along - 1.0).abs() < 1e-9);
         let g = find(&e.model, d, Role::FlipFacing);
         apply(&mut e.model, &g, g.pos).unwrap();
-        assert_eq!(row(&e.model, d).unwrap().swing, Swing { side: true, hinge: true });
+        assert_eq!(
+            row(&e.model, d).unwrap().swing,
+            Swing {
+                side: true,
+                hinge: true
+            }
+        );
     }
 
     #[test]
@@ -285,7 +309,9 @@ mod tests {
         let (mut e, _, d, _) = setup();
         e.selection = vec![Sel::Opening(d)];
         let vis = crate::grips::visible(&e);
-        assert!(vis.iter().any(|g| g.kind == Kind::Opening && g.role == Role::FlipHand));
+        assert!(vis
+            .iter()
+            .any(|g| g.kind == Kind::Opening && g.role == Role::FlipHand));
         let g = find(&e.model, d, Role::FlipHand);
         let f = OpFn(Arc::new(move |m: &mut Model| apply(m, &g, g.pos)));
         e.run_op(f).unwrap();
@@ -321,7 +347,11 @@ mod tests {
         let mut out: std::collections::BTreeMap<u32, Vec<i64>> = Default::default();
         for m in &e.scene().meshes {
             let v = out.entry(m.element).or_default();
-            v.extend(m.positions.iter().flat_map(|p| p.map(|c| (c as f64 * 1000.0).round() as i64)));
+            v.extend(
+                m.positions
+                    .iter()
+                    .flat_map(|p| p.map(|c| (c as f64 * 1000.0).round() as i64)),
+            );
         }
         for v in out.values_mut() {
             v.sort_unstable();
@@ -346,10 +376,21 @@ mod tests {
             assert_ne!(now, base, "hand={hand}: the 3D fill must change");
             // sorted vertex sets: a window is symmetric about its own centre, so only the door must differ
             let el = (e.walls.len()) as u32;
-            assert_ne!(now[&el], base[&el], "hand={hand}: the door fill must change");
-            assert_ne!(sym(&e, d), sd, "hand={hand}: the door plan symbol must change");
+            assert_ne!(
+                now[&el], base[&el],
+                "hand={hand}: the door fill must change"
+            );
+            assert_ne!(
+                sym(&e, d),
+                sd,
+                "hand={hand}: the door plan symbol must change"
+            );
             if !hand {
-                assert_ne!(now[&(el + 1)], base[&(el + 1)], "facing: the window sill must switch side");
+                assert_ne!(
+                    now[&(el + 1)],
+                    base[&(el + 1)],
+                    "facing: the window sill must switch side"
+                );
             }
             e.undo();
             assert_eq!(scene_sig(&e), base, "undo restores the fill");
@@ -361,27 +402,49 @@ mod tests {
         let (mut e, w, d, o) = setup();
         let base = scene_sig(&e);
         let n = e.walls.len() as u32;
-        assert!(base.contains_key(&n) && base.contains_key(&(n + 1)), "{:?}", base.keys());
+        assert!(
+            base.contains_key(&n) && base.contains_key(&(n + 1)),
+            "{:?}",
+            base.keys()
+        );
         let len = e.model.wall_length(w).unwrap();
-        let pts = vec![(0.0, 0.0), (len, 0.0), (len, 3.0), (len / 2.0, 4.5), (0.0, 3.0)];
+        let pts = vec![
+            (0.0, 0.0),
+            (len, 0.0),
+            (len, 3.0),
+            (len / 2.0, 4.5),
+            (0.0, 3.0),
+        ];
         crate::wall_profile_ui::write(&mut e, w, Some(pts)).unwrap();
         let now = scene_sig(&e);
         for k in [n, n + 1] {
-            assert_eq!(now.get(&k), base.get(&k), "opening element {k} lost or moved");
+            assert_eq!(
+                now.get(&k),
+                base.get(&k),
+                "opening element {k} lost or moved"
+            );
         }
         assert!(e.opening(d).is_some() && e.opening(o).is_some());
     }
 
     #[test]
     fn strings_exist_in_both_locales_without_cyrillic_in_en() {
-        for k in ["opening_grips.flip_hand", "opening_grips.flip_facing", "opening_grips.flip.done", "opening_grips.flip.none"] {
+        for k in [
+            "opening_grips.flip_hand",
+            "opening_grips.flip_facing",
+            "opening_grips.flip.done",
+            "opening_grips.flip.none",
+        ] {
             let en = ddc_ui::i18n::Catalog::new(ddc_ui::i18n::Lang::En);
             let (a, b) = (
                 en.t_in(ddc_ui::i18n::Lang::En, k),
                 en.t_in(ddc_ui::i18n::Lang::Ru, k),
             );
             assert!(a != k && b != k, "{k}");
-            assert!(!a.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)), "{k}");
+            assert!(
+                !a.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)),
+                "{k}"
+            );
         }
     }
 }

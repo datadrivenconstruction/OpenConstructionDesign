@@ -14,7 +14,10 @@ fn library_families_validate_ok() {
     for src in ddc_model::library_sources() {
         let r = validate(src, &lim);
         if !r.ok {
-            let name = src.lines().find(|l| l.starts_with("family ")).unwrap_or("?");
+            let name = src
+                .lines()
+                .find(|l| l.starts_with("family "))
+                .unwrap_or("?");
             let errs: Vec<_> = r
                 .findings
                 .iter()
@@ -39,7 +42,11 @@ fn library_standard_warnings_are_counted() {
     let mut per: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for src in ddc_model::library_sources() {
         let r = validate(src, &lim);
-        let name = src.lines().find(|l| l.starts_with("family ")).unwrap_or("?")[7..].to_string();
+        let name = src
+            .lines()
+            .find(|l| l.starts_with("family "))
+            .unwrap_or("?")[7..]
+            .to_string();
         for f in r.findings.iter().filter(|f| f.severity == Severity::Warn) {
             per.entry(f.code).or_default().push(name.clone());
         }

@@ -141,7 +141,8 @@ impl Target {
             Cat::Ext(c) if c == crate::scene_ids::EXT_MASS => Sel::Mass(self.id),
             Cat::Ext(c) if native_ext(c) => Sel::Ext(c, self.id),
             Cat::Ext(c)
-                if crate::editor::structx::kind_of(c).is_some() || crate::elem::is_hosted_ext(c) =>
+                if crate::editor::structx::kind_of(c).is_some()
+                    || crate::elem::is_hosted_ext(c) =>
             {
                 Sel::Ext(c, self.id)
             }
@@ -421,7 +422,10 @@ const NO_BODY: usize = usize::MAX;
 /// A placement group between scenes: addresses of its placement list and prototype (the scheme
 /// of `spatial::Index`).
 fn group_id(g: &Instanced) -> (usize, usize) {
-    (Arc::as_ptr(&g.inst) as usize, Arc::as_ptr(&g.proto) as usize)
+    (
+        Arc::as_ptr(&g.inst) as usize,
+        Arc::as_ptr(&g.proto) as usize,
+    )
 }
 
 #[derive(Clone, Debug, Default)]
@@ -484,7 +488,12 @@ impl Bodies {
             .grids()
             .unwrap_or_default()
             .into_iter()
-            .map(|g| (g.id, crate::elem::datum::grid_line(g.spec.a, g.spec.b, g.spec.bulge)))
+            .map(|g| {
+                (
+                    g.id,
+                    crate::elem::datum::grid_line(g.spec.a, g.spec.b, g.spec.bulge),
+                )
+            })
             .collect();
         self.grid_segs.clear();
         self.add_grid_lines(&lines);
@@ -647,10 +656,7 @@ impl Bodies {
             .iter()
             .enumerate()
             .map(|(g, (inst, proto, _))| {
-                (
-                    (Arc::as_ptr(inst) as usize, Arc::as_ptr(proto) as usize),
-                    g,
-                )
+                ((Arc::as_ptr(inst) as usize, Arc::as_ptr(proto) as usize), g)
             })
             .collect();
         let mut by_el: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
@@ -760,8 +766,7 @@ impl Bodies {
         // a target with a scene body keeps it; among providers the first body of a target wins
         let mut seen = HashSet::new();
         for b in extra {
-            if b
-                .target
+            if b.target
                 .is_some_and(|t| !out.by_target.contains_key(&t) && seen.insert(t))
                 && !b.aabb.is_empty()
             {
@@ -841,7 +846,10 @@ impl Bodies {
     /// The nearest point of a body that is not pickable (another level) under the ray, when no
     /// pickable body is in front of it.
     pub fn other_level_point(&self, scene: &Scene, r: &Ray, q: &Query) -> Option<Vec3> {
-        let near = self.hits_in(scene, r, q).first().map_or(f32::INFINITY, |h| h.t);
+        let near = self
+            .hits_in(scene, r, q)
+            .first()
+            .map_or(f32::INFINITY, |h| h.t);
         let mut best = f32::INFINITY;
         for i in self.cands(scene, q, |ix| ix.along(r)) {
             let b = &self.list[i];
@@ -1146,7 +1154,10 @@ mod tests {
         let mut pos = vec![];
         let mut tris = vec![];
         for w in line.windows(2) {
-            let (a, b) = (Vec3::new(w[0].0 as f32, w[0].1 as f32, 0.03), Vec3::new(w[1].0 as f32, w[1].1 as f32, 0.03));
+            let (a, b) = (
+                Vec3::new(w[0].0 as f32, w[0].1 as f32, 0.03),
+                Vec3::new(w[1].0 as f32, w[1].1 as f32, 0.03),
+            );
             let (p, t3) = bar(a, b, 0.06, 0.04, Vec3::Z);
             let o = pos.len() as u32;
             pos.extend(p);
@@ -1164,10 +1175,15 @@ mod tests {
         b.add_grid_lines(&[(7, line.clone())]);
         let mut oc = ddc_render::OrbitCamera::default();
         oc.target = Vec3::new(5.0, line[line.len() / 2].1 as f32, 0.0);
-        let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
+        let cam = Cam::new(
+            &oc,
+            Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)),
+        );
         let s = Scene::default();
         let m = line[line.len() / 2];
-        let on = cam.to_screen(Vec3::new(m.0 as f32, m.1 as f32, 0.03)).unwrap();
+        let on = cam
+            .to_screen(Vec3::new(m.0 as f32, m.1 as f32, 0.03))
+            .unwrap();
         let near = b.hits_px(&s, &cam, on + egui::vec2(0.0, 3.0), &ALL, GRID_PX);
         assert_eq!(near.first().map(|h| h.target), Some(t));
         assert_eq!(near.len(), 1, "one hit per grid");
@@ -1183,12 +1199,21 @@ mod tests {
         b.add_grid_lines(&[(4, line.to_vec())]);
         let mut oc = ddc_render::OrbitCamera::default();
         oc.target = Vec3::new(5.0, 0.0, 0.0);
-        let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
+        let cam = Cam::new(
+            &oc,
+            Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)),
+        );
         let s = Scene::default();
         let on = cam.to_screen(Vec3::new(5.0, 0.0, 0.03)).unwrap();
         let inside = b.hits_px(&s, &cam, on + egui::vec2(0.0, GRID_PX - 2.0), &ALL, GRID_PX);
         assert_eq!(inside.first().map(|h| h.target), Some(t));
-        let outside = b.hits_px(&s, &cam, on + egui::vec2(0.0, GRID_PX + 14.0), &ALL, GRID_PX);
+        let outside = b.hits_px(
+            &s,
+            &cam,
+            on + egui::vec2(0.0, GRID_PX + 14.0),
+            &ALL,
+            GRID_PX,
+        );
         assert!(outside.is_empty(), "beyond the tolerance nothing is hit");
         assert!(is_grid(t));
         assert!(!is_grid(Target::new(Cat::Column, 4)));
@@ -1238,7 +1263,9 @@ mod tests {
         b.list.push(other);
         let s = Scene::default();
         let q = ALL;
-        let p = b.other_level_point(&s, &down(5.0, 0.0), &q).expect("point on the other level");
+        let p = b
+            .other_level_point(&s, &down(5.0, 0.0), &q)
+            .expect("point on the other level");
         assert!((p.z - 3.0).abs() < 1e-4, "{p:?}");
         assert!(b.other_level_point(&s, &down(0.0, 0.0), &q).is_none());
     }
@@ -1431,7 +1458,10 @@ mod tests {
         let r = ray_at_first_tri(&b, &s, t);
         assert_eq!(b.hits(&s, &r).first().map(|h| h.target), Some(t));
         assert_eq!(t.grip_kind(), Some(crate::grips::Kind::Stair));
-        assert_eq!(Target::from_grip_kind(crate::grips::Kind::Stair, t.id), Some(t));
+        assert_eq!(
+            Target::from_grip_kind(crate::grips::Kind::Stair, t.id),
+            Some(t)
+        );
     }
 
     #[test]

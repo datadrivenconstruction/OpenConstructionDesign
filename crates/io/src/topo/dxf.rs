@@ -258,7 +258,12 @@ pub fn from_dxf(doc: &DxfDocument, o: &DxfTopoOptions) -> TopoSource {
             }
         }
     });
-    out.scale(o.unit.or_else(|| dxf_unit(doc)).unwrap_or_default().meters());
+    out.scale(
+        o.unit
+            .or_else(|| dxf_unit(doc))
+            .unwrap_or_default()
+            .meters(),
+    );
     out
 }
 
@@ -349,7 +354,11 @@ mod tests {
         let mut d = doc("0\nPOINT\n8\n0\n10\n5000\n20\n6000\n30\n101500\n");
         assert_eq!(dxf_unit(&d), None);
         let raw = from_dxf(&d, &DxfTopoOptions::default());
-        assert_eq!(raw.points, vec![(5000.0, 6000.0, 101500.0)], "unitless: metres");
+        assert_eq!(
+            raw.points,
+            vec![(5000.0, 6000.0, 101500.0)],
+            "unitless: metres"
+        );
         d.header.push(crate::dxf::HeaderVar {
             name: "$INSUNITS".into(),
             values: vec![Pair::new(70, "4")],

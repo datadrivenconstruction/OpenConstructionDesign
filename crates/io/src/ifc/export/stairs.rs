@@ -155,14 +155,25 @@ pub(super) fn stairs(
                             "IFCSTAIRFLIGHT",
                             "stair-winder",
                             format!("Winder {}", k - flights * per - l.landings.len() + 1),
-                            vec![1.to_string(), 1.to_string(), real(l.riser), real(l.tread), s(".SPIRAL.")],
+                            vec![
+                                1.to_string(),
+                                1.to_string(),
+                                real(l.riser),
+                                real(l.tread),
+                                s(".SPIRAL."),
+                            ],
                         )
                     };
                 let mut args = vec![s(NONE), r(ppl), pds, s(NONE)];
                 args.extend(rest);
                 kids.push(c.rooted(class, &format!("{kind}/{k}"), id, &label, &args));
             }
-            c.rel("IFCRELAGGREGATES", "stair-parts", id, &[r(ent), list(&kids)]);
+            c.rel(
+                "IFCRELAGGREGATES",
+                "stair-parts",
+                id,
+                &[r(ent), list(&kids)],
+            );
             all.extend(kids);
         }
         material(c, "stair", id, &sp.material, &all);

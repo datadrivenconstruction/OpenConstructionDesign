@@ -15,13 +15,17 @@ const REF_DEBUG_MS: f64 = 150.0;
 fn machine_scale() -> f64 {
     let run = || {
         let c = rusqlite::Connection::open_in_memory().unwrap();
-        c.execute_batch("CREATE TABLE t(a INTEGER PRIMARY KEY, b REAL, c INTEGER); CREATE INDEX tc ON t(c);").unwrap();
+        c.execute_batch(
+            "CREATE TABLE t(a INTEGER PRIMARY KEY, b REAL, c INTEGER); CREATE INDEX tc ON t(c);",
+        )
+        .unwrap();
         let t = std::time::Instant::now();
         c.execute_batch("BEGIN").unwrap();
         {
             let mut st = c.prepare("INSERT INTO t(b, c) VALUES (?1, ?2)").unwrap();
             for i in 0..20_000i64 {
-                st.execute(rusqlite::params![i as f64 * 0.5, i % 97]).unwrap();
+                st.execute(rusqlite::params![i as f64 * 0.5, i % 97])
+                    .unwrap();
             }
         }
         c.execute_batch("COMMIT").unwrap();
@@ -95,14 +99,38 @@ fn clear_between_face_pins_is_the_plane_gap_not_the_end_distance() {
     let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
     let w = walls(&m, lv);
     // south and north walls run in opposite directions, so their start points are 6 m apart in x
-    let clear = m.add_measure(&spec(MeasureKind::Clear, lv, &[face(w[0], 1), face(w[2], 1)], &m)).unwrap();
-    let dist = m.add_measure(&spec(MeasureKind::Distance, lv, &[face(w[0], 1), face(w[2], 1)], &m)).unwrap();
+    let clear = m
+        .add_measure(&spec(
+            MeasureKind::Clear,
+            lv,
+            &[face(w[0], 1), face(w[2], 1)],
+            &m,
+        ))
+        .unwrap();
+    let dist = m
+        .add_measure(&spec(
+            MeasureKind::Distance,
+            lv,
+            &[face(w[0], 1), face(w[2], 1)],
+            &m,
+        ))
+        .unwrap();
     let gap = ok(m.measure_value(clear).unwrap());
     assert!((gap - 3.6).abs() < 1e-9, "{gap}");
     let end = ok(m.measure_value(dist).unwrap());
-    assert!((end - (6.0f64 * 6.0 + 3.6 * 3.6).sqrt()).abs() < 1e-9, "{end}");
+    assert!(
+        (end - (6.0f64 * 6.0 + 3.6 * 3.6).sqrt()).abs() < 1e-9,
+        "{end}"
+    );
     // the two faces of one wall are a thickness apart
-    let t = m.add_measure(&spec(MeasureKind::Clear, lv, &[face(w[0], 0), face(w[0], 1)], &m)).unwrap();
+    let t = m
+        .add_measure(&spec(
+            MeasureKind::Clear,
+            lv,
+            &[face(w[0], 0), face(w[0], 1)],
+            &m,
+        ))
+        .unwrap();
     assert!((ok(m.measure_value(t).unwrap()) - 0.2).abs() < 1e-9);
 }
 
@@ -163,12 +191,7 @@ fn measure_mass_face_tag_survives_vertex_insert() {
     let id = m.add_mass(&tower(lv)).unwrap();
     let (south, east, west) = (ftag(1, 2), ftag(1, 3), ftag(1, 5));
     let a = |m: &Model, t| m.mass_face_anchor(id, t).unwrap();
-    let across = spec(
-        MeasureKind::Clear,
-        lv,
-        &[a(&m, west), a(&m, east)],
-        &m,
-    );
+    let across = spec(MeasureKind::Clear, lv, &[a(&m, west), a(&m, east)], &m);
     let across = m.add_measure(&across).unwrap();
     let on_south = spec(MeasureKind::Area, lv, &[a(&m, south)], &m);
     let on_south = m.add_measure(&on_south).unwrap();
@@ -259,7 +282,10 @@ fn measure_unavailable_reason() {
     let s = spec(
         MeasureKind::Slope,
         lv,
-        &[Anchor::Point([0.0, 0.0, 0.0]), Anchor::Point([0.0, 0.0, 2.0])],
+        &[
+            Anchor::Point([0.0, 0.0, 0.0]),
+            Anchor::Point([0.0, 0.0, 2.0]),
+        ],
         &m,
     );
     assert_eq!(
@@ -295,21 +321,30 @@ fn measure_basic_kinds() {
     let s = spec(
         MeasureKind::Distance,
         lv,
-        &[Anchor::Dim(DimRef::AxisEnd { wall: w[0], end: 0 }), Anchor::Dim(DimRef::AxisEnd { wall: w[0], end: 1 })],
+        &[
+            Anchor::Dim(DimRef::AxisEnd { wall: w[0], end: 0 }),
+            Anchor::Dim(DimRef::AxisEnd { wall: w[0], end: 1 }),
+        ],
         &m,
     );
     assert!((ok(m.eval_measure_spec(&s)) - 6.0).abs() < 1e-9);
     let s = spec(
         MeasureKind::Angle,
         lv,
-        &[Anchor::Dim(DimRef::AxisLine { wall: w[0] }), Anchor::Dim(DimRef::AxisLine { wall: w[1] })],
+        &[
+            Anchor::Dim(DimRef::AxisLine { wall: w[0] }),
+            Anchor::Dim(DimRef::AxisLine { wall: w[1] }),
+        ],
         &m,
     );
     assert!((ok(m.eval_measure_spec(&s)) - 90.0).abs() < 1e-9);
     let s = spec(
         MeasureKind::Slope,
         lv,
-        &[Anchor::Point([0.0, 0.0, 0.0]), Anchor::Point([4.0, 0.0, 0.5])],
+        &[
+            Anchor::Point([0.0, 0.0, 0.0]),
+            Anchor::Point([4.0, 0.0, 0.5]),
+        ],
         &m,
     );
     assert!((ok(m.eval_measure_spec(&s)) - 12.5).abs() < 1e-9);
@@ -347,8 +382,14 @@ fn measure_file_roundtrip_and_old_file_opens() {
             kind: MeasureKind::Distance,
             view: ViewKey::Plan(lv2),
             pins: vec![
-                Pin { anchor: Anchor::Point([0.0, 0.0, 0.0]), fallback: [0.0; 3] },
-                Pin { anchor: Anchor::Point([3.0, 4.0, 0.0]), fallback: [3.0, 4.0, 0.0] },
+                Pin {
+                    anchor: Anchor::Point([0.0, 0.0, 0.0]),
+                    fallback: [0.0; 3],
+                },
+                Pin {
+                    anchor: Anchor::Point([3.0, 4.0, 0.0]),
+                    fallback: [3.0, 4.0, 0.0],
+                },
             ],
             label: "diag".into(),
         };
@@ -358,7 +399,10 @@ fn measure_file_roundtrip_and_old_file_opens() {
         // reopening twice changes nothing (idempotent step)
         let m = Model::open(&p).unwrap();
         assert!((ok(m.measure_value(id).unwrap()) - 5.0).abs() < 1e-9);
-        assert_eq!(m.schema_version().unwrap(), Model::open(":memory:").unwrap().schema_version().unwrap());
+        assert_eq!(
+            m.schema_version().unwrap(),
+            Model::open(":memory:").unwrap().schema_version().unwrap()
+        );
     }
     {
         let m = Model::open(&p).unwrap();
@@ -372,7 +416,10 @@ fn measure_file_roundtrip_and_old_file_opens() {
             .unwrap();
     }
     let mut m = Model::open(&p).unwrap();
-    assert_eq!(m.schema_version().unwrap(), Model::open(":memory:").unwrap().schema_version().unwrap());
+    assert_eq!(
+        m.schema_version().unwrap(),
+        Model::open(":memory:").unwrap().schema_version().unwrap()
+    );
     let lv = m.add_level("L2", 3.0).unwrap();
     assert!(m.measures_in_view(ViewKey::Plan(lv)).unwrap().is_empty());
     drop(m);
@@ -387,7 +434,13 @@ fn measure_refresh_budget_many_measures() {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
     let wt = m
-        .add_wall_type("W", &[crate::LayerSpec { material: "B".into(), thickness: 0.2 }])
+        .add_wall_type(
+            "W",
+            &[crate::LayerSpec {
+                material: "B".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let specs: Vec<crate::WallSpec> = (0..200)
         .map(|k| crate::WallSpec {
@@ -416,7 +469,8 @@ fn measure_refresh_budget_many_measures() {
     assert_eq!(all.len(), 199 * 50);
     assert!(all.iter().all(|i| (ok(i.value) - 3.0).abs() < 1e-9));
     let t = std::time::Instant::now();
-    m.set_wall_axis(ids[100], (0.0, 301.0), (5.0, 301.0)).unwrap();
+    m.set_wall_axis(ids[100], (0.0, 301.0), (5.0, 301.0))
+        .unwrap();
     let dt = t.elapsed();
     let touched = m
         .measures_in_view(ViewKey::Plan(lv))
@@ -424,7 +478,10 @@ fn measure_refresh_budget_many_measures() {
         .iter()
         .filter(|i| (ok(i.value) - 3.0).abs() > 1e-6)
         .count();
-    assert_eq!(touched, 100, "the moved wall belongs to two neighbours' 50 each");
+    assert_eq!(
+        touched, 100,
+        "the moved wall belongs to two neighbours' 50 each"
+    );
     // budgets are for release; a debug build gets ten times as much, a slower machine its
     // measured share more
     let k = (if cfg!(debug_assertions) { 10.0 } else { 1.0 } * machine_scale()).ceil() as u128;
@@ -451,7 +508,9 @@ fn measure_refresh_budget_many_measures() {
 }
 
 fn axis_y(m: &Model, w: i64) -> f64 {
-    m.sql().query_row("SELECT ay FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT ay FROM wall WHERE id=?1", [w], |r| r.get(0))
+        .unwrap()
 }
 
 #[test]
@@ -476,17 +535,24 @@ fn drive_clear_moves_far_wall() {
 
 #[test]
 fn drive_conflict_rolls_back() {
-    use crate::{ConstraintKind, ConstraintSpec};
     use crate::MeasureSide;
+    use crate::{ConstraintKind, ConstraintSpec};
     let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
     let (id, w) = gap(&mut m, lv);
-    m.add_constraint(&ConstraintSpec { kind: ConstraintKind::LockDist, walls: vec![w[0], w[2]], value: None })
-        .unwrap();
+    m.add_constraint(&ConstraintSpec {
+        kind: ConstraintKind::LockDist,
+        walls: vec![w[0], w[2]],
+        value: None,
+    })
+    .unwrap();
     let before = axis_y(&m, w[2]);
     let r = m.drive_measure(id, 4.6, MeasureSide::B);
     match &r {
         Err(crate::Error::Conflict(t)) => {
-            assert!(t.contains("lock_dist") && t.contains("driving measurement"), "{t}")
+            assert!(
+                t.contains("lock_dist") && t.contains("driving measurement"),
+                "{t}"
+            )
         }
         other => panic!("{other:?}"),
     }
@@ -496,13 +562,20 @@ fn drive_conflict_rolls_back() {
 
 #[test]
 fn drive_level_gap_moves_upper_levels() {
-    use crate::{ConstraintKind, ConstraintSpec};
     use crate::MeasureSide;
+    use crate::{ConstraintKind, ConstraintSpec};
     let mut m = Model::open(":memory:").unwrap();
     // level names are UNIQUE in the schema
-    let l: Vec<i64> = [0.0, 3.0, 6.0].iter().map(|z| m.add_level(&format!("L{z}"), *z).unwrap()).collect();
-    m.add_constraint(&ConstraintSpec { kind: ConstraintKind::LevelGap, walls: vec![l[1], l[2]], value: None })
-        .unwrap();
+    let l: Vec<i64> = [0.0, 3.0, 6.0]
+        .iter()
+        .map(|z| m.add_level(&format!("L{z}"), *z).unwrap())
+        .collect();
+    m.add_constraint(&ConstraintSpec {
+        kind: ConstraintKind::LevelGap,
+        walls: vec![l[1], l[2]],
+        value: None,
+    })
+    .unwrap();
     let anchors = [Anchor::Level { id: l[0] }, Anchor::Level { id: l[1] }];
     let s = MeasureSpec {
         kind: MeasureKind::Distance,
@@ -513,10 +586,15 @@ fn drive_level_gap_moves_upper_levels() {
     let id = m.add_measure(&s).unwrap();
     m.drive_measure(id, 3.5, MeasureSide::B).unwrap();
     let z = |m: &Model, l: i64| -> f64 {
-        m.sql().query_row("SELECT elevation FROM level WHERE id=?1", [l], |r| r.get(0)).unwrap()
+        m.sql()
+            .query_row("SELECT elevation FROM level WHERE id=?1", [l], |r| r.get(0))
+            .unwrap()
     };
     assert!((z(&m, l[1]) - 3.5).abs() < 1e-9);
-    assert!((z(&m, l[2]) - 6.5).abs() < 1e-9, "the level above keeps its gap");
+    assert!(
+        (z(&m, l[2]) - 6.5).abs() < 1e-9,
+        "the level above keeps its gap"
+    );
     assert!((ok(m.measure_value(id).unwrap()) - 3.5).abs() < 1e-9);
     m.undo().unwrap();
     assert!((z(&m, l[2]) - 6.0).abs() < 1e-9);
@@ -524,7 +602,13 @@ fn drive_level_gap_moves_upper_levels() {
 
 fn three_walls(m: &mut Model, lv: i64, n: usize, step: f64) -> Vec<i64> {
     let wt = m
-        .add_wall_type("W3", &[crate::LayerSpec { material: "B".into(), thickness: 0.2 }])
+        .add_wall_type(
+            "W3",
+            &[crate::LayerSpec {
+                material: "B".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let specs: Vec<crate::WallSpec> = (0..n)
         .map(|k| crate::WallSpec {
@@ -546,9 +630,18 @@ fn drive_keeps_eq_and_parallel() {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
     let w = three_walls(&mut m, lv, 3, 4.0);
-    m.add_constraint(&ConstraintSpec { kind: ConstraintKind::Equal, walls: w.clone(), value: None }).unwrap();
-    m.add_constraint(&ConstraintSpec { kind: ConstraintKind::Parallel, walls: vec![w[0], w[2]], value: None })
-        .unwrap();
+    m.add_constraint(&ConstraintSpec {
+        kind: ConstraintKind::Equal,
+        walls: w.clone(),
+        value: None,
+    })
+    .unwrap();
+    m.add_constraint(&ConstraintSpec {
+        kind: ConstraintKind::Parallel,
+        walls: vec![w[0], w[2]],
+        value: None,
+    })
+    .unwrap();
     let s = spec(MeasureKind::Clear, lv, &[face(w[1], 1), face(w[2], 1)], &m);
     let id = m.add_measure(&s).unwrap();
     assert!((ok(m.measure_value(id).unwrap()) - 4.0).abs() < 1e-9);
@@ -556,10 +649,19 @@ fn drive_keeps_eq_and_parallel() {
     let y: Vec<f64> = w.iter().map(|&k| axis_y(&m, k)).collect();
     assert!((y[1] - 4.0).abs() < 1e-6, "the fixed support stays: {y:?}");
     assert!((y[2] - y[1] - 5.0).abs() < 1e-6, "{y:?}");
-    assert!(((y[1] - y[0]) - (y[2] - y[1])).abs() < 1e-6, "equal steps kept: {y:?}");
+    assert!(
+        ((y[1] - y[0]) - (y[2] - y[1])).abs() < 1e-6,
+        "equal steps kept: {y:?}"
+    );
     for &k in &w {
-        let by: f64 = m.sql().query_row("SELECT by FROM wall WHERE id=?1", [k], |r| r.get(0)).unwrap();
-        assert!((by - axis_y(&m, k)).abs() < 1e-6, "still parallel to the x axis");
+        let by: f64 = m
+            .sql()
+            .query_row("SELECT by FROM wall WHERE id=?1", [k], |r| r.get(0))
+            .unwrap();
+        assert!(
+            (by - axis_y(&m, k)).abs() < 1e-6,
+            "still parallel to the x axis"
+        );
     }
     // the number is held: moving the fixed wall carries the far one along
     m.set_wall_axis(w[1], (0.0, 5.0), (5.0, 5.0)).unwrap();
@@ -573,7 +675,12 @@ fn drive_mass_face_push_pull() {
     let lv = m.add_level("L0", 0.0).unwrap();
     let mass = m.add_mass(&tower(lv)).unwrap();
     let a = |m: &Model, t| m.mass_face_anchor(mass, t).unwrap();
-    let s = spec(MeasureKind::Clear, lv, &[a(&m, ftag(1, 5)), a(&m, ftag(1, 3))], &m);
+    let s = spec(
+        MeasureKind::Clear,
+        lv,
+        &[a(&m, ftag(1, 5)), a(&m, ftag(1, 3))],
+        &m,
+    );
     let id = m.add_measure(&s).unwrap();
     assert!((ok(m.measure_value(id).unwrap()) - 10.0).abs() < 1e-9);
     m.drive_measure(id, 12.0, MeasureSide::B).unwrap();
@@ -584,7 +691,11 @@ fn drive_mass_face_push_pull() {
 
 fn twins(m: &Model) -> i64 {
     m.sql()
-        .query_row("SELECT COUNT(*) FROM constraint_rule WHERE kind='measure'", [], |r| r.get(0))
+        .query_row(
+            "SELECT COUNT(*) FROM constraint_rule WHERE kind='measure'",
+            [],
+            |r| r.get(0),
+        )
         .unwrap()
 }
 
@@ -625,11 +736,20 @@ fn drive_budget_200_linked_walls() {
     let dt = t.elapsed();
     // walls stand 3 m apart (y = 3k); the far support w[101] moves by 3.5 - 3 off the fixed
     // w[100] at y = 300, and the 98 locked gaps beyond carry w[199] along by the same 0.5
-    assert!((axis_y(&m, w[100]) - 300.0).abs() < 1e-9, "the fixed support stays");
+    assert!(
+        (axis_y(&m, w[100]) - 300.0).abs() < 1e-9,
+        "the fixed support stays"
+    );
     assert!((axis_y(&m, w[101]) - 303.5).abs() < 1e-5);
-    assert!((axis_y(&m, w[199]) - 597.5).abs() < 1e-5, "the walls beyond keep their gaps");
+    assert!(
+        (axis_y(&m, w[199]) - 597.5).abs() < 1e-5,
+        "the walls beyond keep their gaps"
+    );
     let k = (if cfg!(debug_assertions) { 20.0 } else { 1.0 } * machine_scale()).ceil() as u128;
-    assert!(dt.as_millis() < 30 * k, "drive of 200 linked walls took {dt:?}");
+    assert!(
+        dt.as_millis() < 30 * k,
+        "drive of 200 linked walls took {dt:?}"
+    );
 }
 
 #[test]
@@ -639,15 +759,26 @@ fn drive_refusals_are_typed_and_leave_the_model() {
     let w = walls(&m, lv);
     let before = axis_y(&m, w[2]);
     // a distance between wall points is not a gap
-    let s = spec(MeasureKind::Distance, lv, &[face(w[0], 1), face(w[2], 1)], &m);
+    let s = spec(
+        MeasureKind::Distance,
+        lv,
+        &[face(w[0], 1), face(w[2], 1)],
+        &m,
+    );
     let d = m.add_measure(&s).unwrap();
-    let e = m.drive_measure(d, 5.0, MeasureSide::B).unwrap_err().to_string();
+    let e = m
+        .drive_measure(d, 5.0, MeasureSide::B)
+        .unwrap_err()
+        .to_string();
     assert!(e.contains("unsupported: wall_points_need_clear"), "{e}");
     // an axis anchor
     let ax = Anchor::Dim(DimRef::AxisLine { wall: w[0] });
     let s = spec(MeasureKind::Distance, lv, &[ax, face(w[2], 1)], &m);
     let a = m.add_measure(&s).unwrap();
-    let e = m.drive_measure(a, 5.0, MeasureSide::B).unwrap_err().to_string();
+    let e = m
+        .drive_measure(a, 5.0, MeasureSide::B)
+        .unwrap_err()
+        .to_string();
     assert!(e.contains("unsupported"), "{e}");
     assert_eq!(axis_y(&m, w[2]), before);
 }
@@ -660,7 +791,12 @@ fn drive_mass_faces_with_zero_gap_push_outward() {
     let mass = m.add_mass(&tower(lv)).unwrap();
     let a = |m: &Model, t| m.mass_face_anchor(mass, t).unwrap();
     // the same face twice: gap 0
-    let s = spec(MeasureKind::Distance, lv, &[a(&m, ftag(1, 3)), a(&m, ftag(1, 3))], &m);
+    let s = spec(
+        MeasureKind::Distance,
+        lv,
+        &[a(&m, ftag(1, 3)), a(&m, ftag(1, 3))],
+        &m,
+    );
     let id = m.add_measure(&s).unwrap();
     assert!(ok(m.measure_value(id).unwrap()).abs() < 1e-9);
     m.drive_measure(id, 2.0, MeasureSide::B).unwrap();
@@ -685,7 +821,10 @@ fn driving_survives_reopen_and_migration_is_idempotent() {
         let i = m.measure_info(id).unwrap();
         assert!(i.driving);
         assert!((ok(i.value) - 5.0).abs() < 1e-6);
-        assert_eq!(m.schema_version().unwrap(), Model::open(":memory:").unwrap().schema_version().unwrap());
+        assert_eq!(
+            m.schema_version().unwrap(),
+            Model::open(":memory:").unwrap().schema_version().unwrap()
+        );
     }
     for s in ["", "-wal", "-shm"] {
         let _ = std::fs::remove_file(format!("{p}{s}"));
@@ -703,7 +842,10 @@ fn axis_distance_is_between_lines_and_drives() {
     assert!((ok(m.eval_measure_spec(&s)) - 4.0).abs() < 1e-9);
     // perpendicular axes have no distance
     let s2 = spec(MeasureKind::Distance, lv, &[ax(0), ax(1)], &m);
-    assert!(matches!(m.eval_measure_spec(&s2), Value::Unavailable(Reason::Unsupported("axes_not_parallel"))));
+    assert!(matches!(
+        m.eval_measure_spec(&s2),
+        Value::Unavailable(Reason::Unsupported("axes_not_parallel"))
+    ));
     let id = m.add_measure(&s).unwrap();
     let steps = m.journal_len().unwrap();
     m.drive_measure(id, 5.0, MeasureSide::B).unwrap();
@@ -728,7 +870,13 @@ fn old_axis_distance_loads_and_shows_the_line_value() {
         let mut m = Model::open(&p).unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
         let wt = m
-            .add_wall_type("W", &[crate::LayerSpec { material: "B".into(), thickness: 0.2 }])
+            .add_wall_type(
+                "W",
+                &[crate::LayerSpec {
+                    material: "B".into(),
+                    thickness: 0.2,
+                }],
+            )
             .unwrap();
         let mk = |a: (f64, f64), b: (f64, f64)| crate::WallSpec {
             a,
@@ -739,32 +887,72 @@ fn old_axis_distance_loads_and_shows_the_line_value() {
             wall_type: wt,
             offset0: Some(0.0),
         };
-        let w = m.add_walls(&[mk((0.0, 0.0), (6.0, 0.0)), mk((2.0, 4.0), (8.0, 4.0))]).unwrap();
+        let w = m
+            .add_walls(&[mk((0.0, 0.0), (6.0, 0.0)), mk((2.0, 4.0), (8.0, 4.0))])
+            .unwrap();
         let ax = |i: usize| Anchor::Dim(DimRef::AxisLine { wall: w[i] });
         let s = spec(MeasureKind::Distance, lv, &[ax(0), ax(1)], &m);
         id = m.add_measure(&s).unwrap();
-        assert!((ok(m.measure_value(id).unwrap()) - 4.0).abs() < 1e-9, "lines are 4 apart");
+        assert!(
+            (ok(m.measure_value(id).unwrap()) - 4.0).abs() < 1e-9,
+            "lines are 4 apart"
+        );
         // what the previous version stored: the distance between the start points
         old = (2.0f64 * 2.0 + 4.0 * 4.0).sqrt();
-        m.sql().execute("UPDATE measure_geo SET value=?2 WHERE measure=?1", rusqlite::params![id, old]).unwrap();
-        let stored: f64 = m.sql().query_row("SELECT value FROM measure_geo WHERE measure=?1", [id], |r| r.get(0)).unwrap();
-        assert!((stored - old).abs() < 1e-12, "the old number is what is stored");
+        m.sql()
+            .execute(
+                "UPDATE measure_geo SET value=?2 WHERE measure=?1",
+                rusqlite::params![id, old],
+            )
+            .unwrap();
+        let stored: f64 = m
+            .sql()
+            .query_row(
+                "SELECT value FROM measure_geo WHERE measure=?1",
+                [id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(
+            (stored - old).abs() < 1e-12,
+            "the old number is what is stored"
+        );
     }
     for _ in 0..2 {
         let m = Model::open(&p).unwrap();
         let i = m.measure_info(id).unwrap();
-        assert!((ok(i.value) - 4.0).abs() < 1e-9, "the reopened file shows the line value");
+        assert!(
+            (ok(i.value) - 4.0).abs() < 1e-9,
+            "the reopened file shows the line value"
+        );
         assert_eq!(i.state, MeasureState::Live);
         assert_eq!(i.points.len(), 2);
         // reading wrote nothing: the file still holds the old number
-        let stored: f64 = m.sql().query_row("SELECT value FROM measure_geo WHERE measure=?1", [id], |r| r.get(0)).unwrap();
-        assert!((stored - old).abs() < 1e-12, "open and read leave the old row alone: {stored}");
+        let stored: f64 = m
+            .sql()
+            .query_row(
+                "SELECT value FROM measure_geo WHERE measure=?1",
+                [id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(
+            (stored - old).abs() < 1e-12,
+            "open and read leave the old row alone: {stored}"
+        );
     }
     // the next regeneration (any save) replaces it
     {
         let m = Model::open(&p).unwrap();
         crate::measure::regenerate(m.sql()).unwrap();
-        let stored: f64 = m.sql().query_row("SELECT value FROM measure_geo WHERE measure=?1", [id], |r| r.get(0)).unwrap();
+        let stored: f64 = m
+            .sql()
+            .query_row(
+                "SELECT value FROM measure_geo WHERE measure=?1",
+                [id],
+                |r| r.get(0),
+            )
+            .unwrap();
         assert!((stored - 4.0).abs() < 1e-9, "{stored}");
     }
     for s in ["", "-wal", "-shm"] {

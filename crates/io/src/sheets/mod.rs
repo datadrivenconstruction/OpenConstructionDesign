@@ -17,10 +17,10 @@ mod annot;
 mod dset;
 mod dset_area;
 mod dset_check;
-mod dset_rooms;
-mod dset_tags;
 #[doc(hidden)]
 pub mod dset_fixture;
+mod dset_rooms;
+mod dset_tags;
 #[cfg(test)]
 mod dset_tests;
 mod output;
@@ -35,19 +35,18 @@ mod view_style;
 pub use anno::{anno_fmt, view_anno_fmt, AnnoFmt};
 pub use annot::text_width;
 pub use dset::{
-    add_default_views, compass_keys, flow_tables, footprint, mark_box, mark_prefix, pack_views, page_key, page_table,
-    plan_drawing_set, tag_levels,
-    DsetOptions, Foot, Part, Planned, Region, SCHEDULES,
+    add_default_views, compass_keys, flow_tables, footprint, mark_box, mark_prefix, pack_views,
+    page_key, page_table, plan_drawing_set, tag_levels, DsetOptions, Foot, Part, Planned, Region,
+    SCHEDULES,
 };
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
-    hatch_rule, project_cells, stamp_cells, stamp_from_project, today_local, view_reference, StampCell, LEGENDS,
-    LEGEND_LINES, LEGEND_MATERIALS, LEGEND_WALL_TYPES, SHEET_LIST,
+    hatch_rule, project_cells, stamp_cells, stamp_from_project, today_local, view_reference,
+    StampCell, LEGENDS, LEGEND_LINES, LEGEND_MATERIALS, LEGEND_WALL_TYPES, SHEET_LIST,
 };
 pub use set::{
     compose_sheet, export_sheets_pdf, extent, file_name, print_composed, print_sheet, to_pdf,
-    unique_name, view_drawing, Composed, Ctx, Placed, PlacedKind, PlanMarks, SheetRefs,
-    POCHE_FROM,
+    unique_name, view_drawing, Composed, Ctx, Placed, PlacedKind, PlanMarks, SheetRefs, POCHE_FROM,
 };
 pub use table::{plan_columns, split_rows, Plan, Room, Swatch, Table};
 pub use view_style::ViewStyle;
@@ -505,7 +504,10 @@ pub(super) fn tag_lines(tag: &ddc_model::Tag, unit: &str, sep: &str, finish: boo
 /// `0.6 * half height` further on each side.
 pub(super) fn tag_half(lines: &[String], th: f64) -> (f64, f64) {
     let tw = lines.iter().map(|l| text_w(l, th)).fold(0.0, f64::max);
-    (tw / 2.0 + th * 0.45, lines.len() as f64 * th * 0.8 + th * 0.25)
+    (
+        tw / 2.0 + th * 0.45,
+        lines.len() as f64 * th * 0.8 + th * 0.25,
+    )
 }
 
 fn fmt_num(v: f64, decimals: usize, sep: &str) -> String {
@@ -728,7 +730,10 @@ pub fn compose_styled(
         .flatten()
         .filter_map(Value::as_f64)
         .collect();
-    let unit = spec.area_unit.clone().unwrap_or_else(|| text(&st, "area_unit"));
+    let unit = spec
+        .area_unit
+        .clone()
+        .unwrap_or_else(|| text(&st, "area_unit"));
     let sep = text(&st, "decimal");
     let fmt = anno::anno_fmt(&spec.standard, spec.words);
     let hatch_rules = d["hatch"].as_array().cloned().unwrap_or_default();
@@ -815,17 +820,14 @@ pub fn compose_styled(
                 } => {
                     let area = format!("{} {unit}", fmt_num(*area, 2, &sep));
                     // the standard says up to which scale a room tag also names its finish
-                    let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);
+                    let show = st["tag_finish_max_scale"]
+                        .as_f64()
+                        .is_some_and(|m| vp.scale <= m);
                     let mut lines = vec![name.as_str(), number.as_str(), area.as_str()];
                     if let (true, Some(f)) = (show, finish.as_deref().filter(|f| !f.is_empty())) {
                         lines.push(f);
                     }
-                    let tag = annot::room_tag(
-                        tf(*pos),
-                        &lines,
-                        wt.tag,
-                        TAGS,
-                    );
+                    let tag = annot::room_tag(tf(*pos), &lines, wt.tag, TAGS);
                     // a section names a room only where its tag fits the room's cut on paper
                     let r = tag.rect();
                     let fits = cut.is_none_or(|(w, h)| {
@@ -838,7 +840,14 @@ pub fn compose_styled(
                 ViewPrim::Annot { tier, geom, .. } => {
                     pending.extend(actx.draw(&mut pen, &tf, *tier, geom));
                 }
-                ViewPrim::Measure { a, b, value, unit, reason, .. } => {
+                ViewPrim::Measure {
+                    a,
+                    b,
+                    value,
+                    unit,
+                    reason,
+                    ..
+                } => {
                     let (pa, pb) = (tf(*a), tf(*b));
                     if (pa[0] - pb[0]).abs() + (pa[1] - pb[1]).abs() > 1e-9 {
                         pen.line(vec![pa, pb], false, wt.dim, DIMS);
@@ -846,10 +855,21 @@ pub fn compose_styled(
                     let s = measure_text(*value, unit, reason, spec.units);
                     let th = wt.dim_text;
                     let mid = [(pa[0] + pb[0]) / 2.0, (pa[1] + pb[1]) / 2.0];
-                    pen.text([mid[0] - text_w(&s, th) / 2.0, mid[1] + num(&dim, "text_gap")], th, 0.0, &s, DIMS);
+                    pen.text(
+                        [
+                            mid[0] - text_w(&s, th) / 2.0,
+                            mid[1] + num(&dim, "text_gap"),
+                        ],
+                        th,
+                        0.0,
+                        &s,
+                        DIMS,
+                    );
                 }
                 ViewPrim::Tag { tag } => {
-                    let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);
+                    let show = st["tag_finish_max_scale"]
+                        .as_f64()
+                        .is_some_and(|m| vp.scale <= m);
                     let lines = tag_lines(tag, &unit, &sep, show);
                     let th = wt.tag;
                     let (c, at) = (tf(tag.head), tf(tag.anchor));
@@ -996,7 +1016,13 @@ pub fn compose_styled(
                     b,
                     value,
                 } if *chain >= ddc_model::INNER_CHAIN => {
-                    inner.extend(actx.inner(*side, tf(*a), tf(*b), *value, *chain == ddc_model::RADIUS_CHAIN));
+                    inner.extend(actx.inner(
+                        *side,
+                        tf(*a),
+                        tf(*b),
+                        *value,
+                        *chain == ddc_model::RADIUS_CHAIN,
+                    ));
                 }
                 ViewPrim::Dim {
                     side,

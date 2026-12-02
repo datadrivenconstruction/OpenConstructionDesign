@@ -5,8 +5,7 @@
 
 use crate::expr_field::Scope;
 use crate::units::{
-    edit_length, parse_edit_length, parse_edit_length_lang, DecimalMark,
-    InputError, Units,
+    edit_length, parse_edit_length, parse_edit_length_lang, DecimalMark, InputError, Units,
 };
 use ddc_ui::widgets::field::NumberFormat;
 use egui::{self, Color32, CornerRadius, RichText, Stroke};
@@ -314,7 +313,8 @@ fn key_col_w(avail: f32) -> f32 {
 /// (`Galley::elided`).
 fn key_galley(ui: &egui::Ui, k: &str, w: f32, c: Color32) -> std::sync::Arc<egui::Galley> {
     let font = egui::TextStyle::Body.resolve(ui.style());
-    let mut job = egui::text::LayoutJob::single_section(k.to_owned(), egui::TextFormat::simple(font, c));
+    let mut job =
+        egui::text::LayoutJob::single_section(k.to_owned(), egui::TextFormat::simple(font, c));
     job.wrap = egui::text::TextWrapping::truncate_at_width(w);
     ui.fonts(|f| f.layout_job(job))
 }
@@ -324,7 +324,11 @@ fn key_galley(ui: &egui::Ui, k: &str, w: f32, c: Color32) -> std::sync::Arc<egui
 #[cfg(test)]
 fn key_natural_w(ui: &egui::Ui, k: &str) -> f32 {
     let font = egui::TextStyle::Body.resolve(ui.style());
-    ui.fonts(|f| f.layout_no_wrap(k.to_owned(), font, Color32::PLACEHOLDER).size().x)
+    ui.fonts(|f| {
+        f.layout_no_wrap(k.to_owned(), font, Color32::PLACEHOLDER)
+            .size()
+            .x
+    })
 }
 
 /// Test hook: (key text, rect, laid-out rows, elided) of every key cell drawn since the log
@@ -361,7 +365,8 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
             r.max.x = r.min.x + g.size().x;
             #[cfg(test)]
             ui.ctx().data_mut(|d| {
-                d.get_temp_mut_or_default::<Vec<KeyRow>>(key_log_id()).push((k.to_owned(), r, rows, elided))
+                d.get_temp_mut_or_default::<Vec<KeyRow>>(key_log_id())
+                    .push((k.to_owned(), r, rows, elided))
             });
             ui.painter().galley(r.min, g, c);
             if elided {
@@ -382,13 +387,20 @@ pub fn canvas_bar_pos(rect: egui::Rect, row: u8) -> egui::Pos2 {
 
 pub fn dim(ui: &mut egui::Ui, t: &Tokens, text: impl Into<String>) {
     let text: String = text.into();
-    ddc_ui::widgets::text::state_label(ui, &text, egui::TextStyle::Body.resolve(ui.style()), t.text_dim);
+    ddc_ui::widgets::text::state_label(
+        ui,
+        &text,
+        egui::TextStyle::Body.resolve(ui.style()),
+        t.text_dim,
+    );
 }
 
 /// Distance from a galley's top to the middle of its lower-case letters (baseline less 3/8 of
 /// the ascent): where the eye reads the line, unlike the box egui centres.
 pub(crate) fn x_mid(g: &egui::Galley) -> f32 {
-    let Some(row) = g.rows.first() else { return g.size().y / 2.0 };
+    let Some(row) = g.rows.first() else {
+        return g.size().y / 2.0;
+    };
     match row.row.glyphs.iter().find(|x| !x.chr.is_whitespace()) {
         Some(gl) => row.pos.y + gl.pos.y - 0.375 * gl.font_ascent,
         None => row.pos.y + row.row.size.y / 2.0,
@@ -397,15 +409,23 @@ pub(crate) fn x_mid(g: &egui::Galley) -> f32 {
 
 /// A caption whose font differs from the row's controls (`line` is their text font), placed in
 /// a centred row so both read on one line: boxes of a larger or bolder font centre lower.
-pub fn caption_on_line(ui: &mut egui::Ui, text: egui::RichText, line: &egui::FontId) -> egui::Response {
+pub fn caption_on_line(
+    ui: &mut egui::Ui,
+    text: egui::RichText,
+    line: &egui::FontId,
+) -> egui::Response {
     let plain = text.text().to_owned();
     let wrap = Some(egui::TextWrapMode::Extend);
-    let g = egui::WidgetText::from(text).into_galley(ui, wrap, f32::INFINITY, egui::TextStyle::Body);
-    let probe = ui.painter().layout_no_wrap("x".into(), line.clone(), egui::Color32::PLACEHOLDER);
+    let g =
+        egui::WidgetText::from(text).into_galley(ui, wrap, f32::INFINITY, egui::TextStyle::Body);
+    let probe = ui
+        .painter()
+        .layout_no_wrap("x".into(), line.clone(), egui::Color32::PLACEHOLDER);
     let dy = (x_mid(&probe) - probe.size().y / 2.0) - (x_mid(&g) - g.size().y / 2.0);
     let (rect, resp) = ui.allocate_exact_size(g.size(), egui::Sense::hover());
     let col = ui.visuals().text_color();
-    ui.painter().galley(rect.min + egui::vec2(0.0, dy.round()), g, col);
+    ui.painter()
+        .galley(rect.min + egui::vec2(0.0, dy.round()), g, col);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &plain));
     resp
 }
@@ -426,7 +446,8 @@ pub fn user_text_tip(
 pub fn mark_user_text(ctx: &egui::Context, text: &str) {
     #[cfg(test)]
     ctx.data_mut(|d| {
-        d.get_temp_mut_or_default::<Vec<String>>(user_text_id()).push(text.to_owned())
+        d.get_temp_mut_or_default::<Vec<String>>(user_text_id())
+            .push(text.to_owned())
     });
     #[cfg(not(test))]
     let _ = (ctx, text);
@@ -443,7 +464,8 @@ pub(crate) fn user_text_id() -> egui::Id {
 pub fn mark_scroll_viewport(ctx: &egui::Context, viewport: egui::Rect) {
     #[cfg(test)]
     ctx.data_mut(|d| {
-        d.get_temp_mut_or_default::<Vec<egui::Rect>>(scroll_viewport_id()).push(viewport)
+        d.get_temp_mut_or_default::<Vec<egui::Rect>>(scroll_viewport_id())
+            .push(viewport)
     });
     #[cfg(not(test))]
     let _ = (ctx, viewport);
@@ -482,7 +504,10 @@ pub fn mark_scroll<R>(ui: &egui::Ui, out: &egui::scroll_area::ScrollAreaOutput<R
     mark_scroll_viewport(ui.ctx(), out.inner_rect);
     #[cfg(test)]
     if let Some(bar) = vbar_rect(&ui.spacing().scroll, out.inner_rect, out.content_size) {
-        ui.ctx().data_mut(|d| d.get_temp_mut_or_default::<Vec<egui::Rect>>(scroll_bar_id()).push(bar));
+        ui.ctx().data_mut(|d| {
+            d.get_temp_mut_or_default::<Vec<egui::Rect>>(scroll_bar_id())
+                .push(bar)
+        });
     }
 }
 
@@ -498,8 +523,15 @@ pub(crate) fn vbar_rect(
         return None;
     }
     let right = viewport.right() + sc.allocated_width() - sc.bar_outer_margin;
-    let left = if sc.floating { right - sc.bar_width } else { viewport.right() + sc.bar_inner_margin };
-    Some(egui::Rect::from_x_y_ranges(left..=right, viewport.y_range()))
+    let left = if sc.floating {
+        right - sc.bar_width
+    } else {
+        viewport.right() + sc.bar_inner_margin
+    };
+    Some(egui::Rect::from_x_y_ranges(
+        left..=right,
+        viewport.y_range(),
+    ))
 }
 
 /// Where the vertical bars of the pass are kept for the layout contract.
@@ -513,7 +545,8 @@ pub(crate) fn scroll_bar_id() -> egui::Id {
 pub fn mark_hscroll_viewport(ctx: &egui::Context, viewport: egui::Rect) {
     #[cfg(test)]
     ctx.data_mut(|d| {
-        d.get_temp_mut_or_default::<Vec<egui::Rect>>(hscroll_viewport_id()).push(viewport)
+        d.get_temp_mut_or_default::<Vec<egui::Rect>>(hscroll_viewport_id())
+            .push(viewport)
     });
     #[cfg(not(test))]
     let _ = (ctx, viewport);
@@ -534,7 +567,8 @@ pub fn bar_row<R>(ui: &mut egui::Ui, salt: &str, add: impl FnOnce(&mut egui::Ui)
             .auto_shrink([true, false])
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
             .show(ui, |ui| {
-                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), add).inner
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), add)
+                    .inner
             });
         mark_hscroll_viewport(ui.ctx(), out.inner_rect);
         out.inner
@@ -575,7 +609,13 @@ pub fn empty_state_lang(ui: &mut egui::Ui, ru: bool, what: &str, with_action: bo
 }
 
 /// As `empty_state_lang`, with `{name}` values for the title, hint and action.
-pub fn empty_state_args(ui: &mut egui::Ui, ru: bool, what: &str, with_action: bool, args: &[(&str, &str)]) -> bool {
+pub fn empty_state_args(
+    ui: &mut egui::Ui,
+    ru: bool,
+    what: &str,
+    with_action: bool,
+    args: &[(&str, &str)],
+) -> bool {
     let th = ddc_ui::theme::of(ui.ctx());
     let action = with_action.then(|| crate::tr_lang(ru, &format!("empty.{what}.action"), args));
     ddc_ui::widgets::empty_state(
@@ -630,7 +670,9 @@ pub fn hint_strip_h() -> f32 {
 pub fn with_hint_strip(ui: &mut egui::Ui, body: impl FnOnce(&mut egui::Ui)) {
     let full = ui.available_rect_before_wrap();
     let room = full.height() >= HINT_MIN_PANEL_H;
-    let had = ui.data(|d| d.get_temp::<bool>(hint_last_id())).unwrap_or(false);
+    let had = ui
+        .data(|d| d.get_temp::<bool>(hint_last_id()))
+        .unwrap_or(false);
     let strip = if room && had { hint_strip_h() } else { 0.0 };
     let foot = egui::pos2(full.right(), full.bottom() - strip);
     let body_rect = egui::Rect::from_min_max(full.min, foot);
@@ -654,7 +696,8 @@ pub fn with_hint_strip(ui: &mut egui::Ui, body: impl FnOnce(&mut egui::Ui)) {
         let r = egui::Rect::from_min_max(egui::pos2(full.left(), full.bottom() - strip), full.max);
         let px = 1.0 / ui.pixels_per_point();
         let line = ui.visuals().widgets.noninteractive.bg_stroke.color;
-        ui.painter().hline(r.x_range(), r.top() + px / 2.0, Stroke::new(px, line));
+        ui.painter()
+            .hline(r.x_range(), r.top() + px / 2.0, Stroke::new(px, line));
         let inner = r.shrink2(egui::vec2(0.0, ddc_ui::theme::space::XS));
         let mut s_ui = ui.new_child(egui::UiBuilder::new().max_rect(inner));
         let th = ddc_ui::theme::of(ui.ctx());
@@ -671,7 +714,10 @@ pub fn with_hint_strip(ui: &mut egui::Ui, body: impl FnOnce(&mut egui::Ui)) {
 /// Panel footer: hairline and one caption line pinned to the bottom (elided if long). Inside
 /// `with_hint_strip` the strip draws it instead.
 pub fn hint_footer(ui: &mut egui::Ui) {
-    if ui.data(|d| d.get_temp::<bool>(hint_pinned_id())).unwrap_or(false) {
+    if ui
+        .data(|d| d.get_temp::<bool>(hint_pinned_id()))
+        .unwrap_or(false)
+    {
         return;
     }
     let Some(s) = ui.data_mut(|d| d.remove_temp::<String>(egui::Id::new(HINT_ID))) else {
@@ -681,11 +727,21 @@ pub fn hint_footer(ui: &mut egui::Ui) {
     // inside a scroll area there is no bottom to anchor to: the hint just follows the rows
     if !ui.max_rect().bottom().is_finite() || ui.max_rect().bottom() > 1e6 {
         ui.add_space(4.0);
-        ddc_ui::widgets::text::state_label(ui, &s, ddc_ui::typo::font(ddc_ui::theme::Role::Caption), c);
+        ddc_ui::widgets::text::state_label(
+            ui,
+            &s,
+            ddc_ui::typo::font(ddc_ui::theme::Role::Caption),
+            c,
+        );
         return;
     }
     ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-        ddc_ui::widgets::text::state_label(ui, &s, ddc_ui::typo::font(ddc_ui::theme::Role::Caption), c);
+        ddc_ui::widgets::text::state_label(
+            ui,
+            &s,
+            ddc_ui::typo::font(ddc_ui::theme::Role::Caption),
+            c,
+        );
         ui.add_space(4.0);
         let r = ui.available_rect_before_wrap();
         let y = (r.bottom() * ui.pixels_per_point()).round() / ui.pixels_per_point();
@@ -708,7 +764,9 @@ pub fn props(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui)) {
 /// Key column width of the panel at the current width; read once per panel and handed to
 /// every group, so all value columns start at the same x.
 pub fn shared_key_w(ui: &egui::Ui) -> f32 {
-    let gutter = ui.data(|d| d.get_temp::<f32>(props_gutter_id())).unwrap_or(0.0);
+    let gutter = ui
+        .data(|d| d.get_temp::<f32>(props_gutter_id()))
+        .unwrap_or(0.0);
     key_col_w(ui.available_width() - gutter)
 }
 
@@ -722,7 +780,8 @@ fn props_scrolled_id() -> egui::Id {
 
 /// Whether the Properties rows overflowed their area last frame.
 pub fn props_scrolled(ui: &egui::Ui) -> bool {
-    ui.data(|d| d.get_temp::<bool>(props_scrolled_id())).unwrap_or(false)
+    ui.data(|d| d.get_temp::<bool>(props_scrolled_id()))
+        .unwrap_or(false)
 }
 
 pub fn set_props_scrolled(ui: &egui::Ui, on: bool) {
@@ -732,7 +791,11 @@ pub fn set_props_scrolled(ui: &egui::Ui, on: bool) {
 /// Called first inside the Properties scroll area, `full` being its width without a bar: while
 /// the bar fades in, rows take the width they keep once it is in, so the grid never runs under it.
 pub fn props_gutter(ui: &egui::Ui, full: f32, scrolled: bool) {
-    let bar = if scrolled { ui.spacing().scroll.allocated_width() } else { 0.0 };
+    let bar = if scrolled {
+        ui.spacing().scroll.allocated_width()
+    } else {
+        0.0
+    };
     let gutter = (ui.available_width() - (full - bar)).max(0.0);
     ui.data_mut(|d| d.insert_temp(props_gutter_id(), gutter));
 }
@@ -770,7 +833,8 @@ pub fn split_unit(s: &str) -> (&str, &str) {
     };
     let n = n.trim_end_matches(GAP);
     let plain = n.chars().any(|c| c.is_ascii_digit())
-        && n.chars().all(|c| c.is_ascii_digit() || GAP.contains(&c) || ".,+-\u{2212}".contains(c));
+        && n.chars()
+            .all(|c| c.is_ascii_digit() || GAP.contains(&c) || ".,+-\u{2212}".contains(c));
     if plain && is_unit_token(u) {
         (n, u)
     } else {
@@ -781,10 +845,39 @@ pub fn split_unit(s: &str) -> (&str, &str) {
 /// Unit words drawn apart from the number (en and ru, with powers).
 pub(crate) fn is_unit_token(u: &str) -> bool {
     const UNITS: [&str; 33] = [
-        "mm", "cm", "dm", "m", "km", "ft", "in", "yd", "ft-in", "%", "\u{b0}", "kg", "t",
-        "\u{43c}\u{43c}", "\u{441}\u{43c}", "\u{434}\u{43c}", "\u{43c}", "\u{43a}\u{43c}",
-        "\u{43a}\u{433}", "\u{442}", "kN", "kW", "W", "Pa", "kPa", "MPa", "L", "h", "pcs",
-        "\u{b0}C", "\u{b0}F", "\u{43b}", "\u{448}\u{442}",
+        "mm",
+        "cm",
+        "dm",
+        "m",
+        "km",
+        "ft",
+        "in",
+        "yd",
+        "ft-in",
+        "%",
+        "\u{b0}",
+        "kg",
+        "t",
+        "\u{43c}\u{43c}",
+        "\u{441}\u{43c}",
+        "\u{434}\u{43c}",
+        "\u{43c}",
+        "\u{43a}\u{43c}",
+        "\u{43a}\u{433}",
+        "\u{442}",
+        "kN",
+        "kW",
+        "W",
+        "Pa",
+        "kPa",
+        "MPa",
+        "L",
+        "h",
+        "pcs",
+        "\u{b0}C",
+        "\u{b0}F",
+        "\u{43b}",
+        "\u{448}\u{442}",
     ];
     let base = u.trim_end_matches(['\u{b2}', '\u{b3}', '2', '3']);
     UNITS.contains(&u) || UNITS.contains(&base)
@@ -891,14 +984,25 @@ pub fn kv_dropdown_shown(
     all.extend(closed);
     let want = ddc_ui::widgets::field::dropdown_want(ui, &th, &all, WIDGET_W);
     kv_widget_w(ui, k, want, |ui, w| {
-        ddc_ui::widgets::field::dropdown_shown(ui, &th, salt, sel, items, Some(w), None, None, closed)
+        ddc_ui::widgets::field::dropdown_shown(
+            ui,
+            &th,
+            salt,
+            sel,
+            items,
+            Some(w),
+            None,
+            None,
+            closed,
+        )
     })
 }
 
 /// Test hook: where the value widget of row `k` ended up.
 #[cfg(test)]
 fn probe(ui: &egui::Ui, k: &str, r: egui::Rect) {
-    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("ddc.kv.probe", k.to_string())), r));
+    ui.ctx()
+        .data_mut(|d| d.insert_temp(egui::Id::new(("ddc.kv.probe", k.to_string())), r));
 }
 
 #[cfg(test)]
@@ -1141,15 +1245,30 @@ pub enum NumKind {
 }
 
 impl NumKind {
-    pub const DEG: Self = Self::Plain { decimals: 2, step: 1.0 };
-    pub const PCT: Self = Self::Plain { decimals: 2, step: 0.1 };
-    pub const COUNT: Self = Self::Plain { decimals: 0, step: 1.0 };
+    pub const DEG: Self = Self::Plain {
+        decimals: 2,
+        step: 1.0,
+    };
+    pub const PCT: Self = Self::Plain {
+        decimals: 2,
+        step: 0.1,
+    };
+    pub const COUNT: Self = Self::Plain {
+        decimals: 0,
+        step: 1.0,
+    };
 }
 
 /// Field text of a length in the locale of `mark`, at the project display precision
 /// (whole mm by default, the fraction denominator in imperial). Display only: see `len_step`.
 pub fn len_text(m: f64, u: Units, mark: DecimalMark) -> String {
-    len_text_prec(m, u, mark, crate::units::length_decimals(), crate::units::frac_denominator())
+    len_text_prec(
+        m,
+        u,
+        mark,
+        crate::units::length_decimals(),
+        crate::units::frac_denominator(),
+    )
 }
 
 /// [`len_text`] at an explicit precision (`dec` mm decimals, 1/`den` inch).
@@ -1168,7 +1287,15 @@ pub enum LenStep {
 }
 
 /// Decides a commit from the typed `text`, the `shown` text of the stored value `v`.
-pub fn len_step(text: &str, shown: &str, v: f64, u: Units, lo: f64, hi: f64, mark: DecimalMark) -> LenStep {
+pub fn len_step(
+    text: &str,
+    shown: &str,
+    v: f64,
+    u: Units,
+    lo: f64,
+    hi: f64,
+    mark: DecimalMark,
+) -> LenStep {
     if text.trim() == shown {
         return LenStep::Keep;
     }
@@ -1181,7 +1308,13 @@ pub fn len_step(text: &str, shown: &str, v: f64, u: Units, lo: f64, hi: f64, mar
 
 /// Typed length to metres, clamped to `lo..=hi`; refused text gives the reason and no value.
 /// A leading minus is read only where the range allows negatives.
-pub fn len_commit(text: &str, u: Units, lo: f64, hi: f64, mark: DecimalMark) -> Result<f64, InputError> {
+pub fn len_commit(
+    text: &str,
+    u: Units,
+    lo: f64,
+    hi: f64,
+    mark: DecimalMark,
+) -> Result<f64, InputError> {
     let sc = Scope::none();
     let v = match parse_edit_length_lang(text, u, &sc, mark) {
         Ok(v) => v,
@@ -1205,19 +1338,44 @@ pub fn len_commit(text: &str, u: Units, lo: f64, hi: f64, mark: DecimalMark) -> 
 /// does not parse keeps the old value and shows the field error (Enter keeps the field open).
 /// Esc restores. An untouched field commits nothing, so a sub-mm value is not rounded.
 #[allow(clippy::too_many_arguments)]
-pub fn len_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f64, u: Units, lo: f64, hi: f64, ru: bool, label_id: egui::Id, k: &str) -> bool {
+pub fn len_field(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    id: egui::Id,
+    v: &mut f64,
+    u: Units,
+    lo: f64,
+    hi: f64,
+    ru: bool,
+    label_id: egui::Id,
+    k: &str,
+) -> bool {
     len_field_w(ui, th, id, v, u, lo, hi, ru, label_id, k, VAL_W)
 }
 
 /// [`len_field`] `w` points wide.
 #[allow(clippy::too_many_arguments)]
-fn len_field_w(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f64, u: Units, lo: f64, hi: f64, ru: bool, label_id: egui::Id, k: &str, w: f32) -> bool {
+fn len_field_w(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    id: egui::Id,
+    v: &mut f64,
+    u: Units,
+    lo: f64,
+    hi: f64,
+    ru: bool,
+    label_id: egui::Id,
+    k: &str,
+    w: f32,
+) -> bool {
     let mark = DecimalMark::for_ru(ru);
     let buf_id = id.with("buf");
     let stored = ui.data(|d| d.get_temp::<String>(buf_id));
     let shown = len_text(*v, u, mark);
     let mut text = stored.clone().unwrap_or_else(|| shown.clone());
-    let bad = stored.as_deref().and_then(|s| len_commit(s, u, lo, hi, mark).err());
+    let bad = stored
+        .as_deref()
+        .and_then(|s| len_commit(s, u, lo, hi, mark).err());
     let reason = bad.as_ref().map(|e| e.text(ru)).unwrap_or_default();
     let out = ddc_ui::widgets::field::TextField::new(&mut text)
         .id_salt(id)
@@ -1270,13 +1428,32 @@ fn len_field_w(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f64,
 /// `salt` names the edited value (include the element id). true: the value was changed by a
 /// commit (one per Enter, Tab or blur; Up/Down step); never while typing, never on bad text.
 #[allow(clippy::too_many_arguments)]
-pub fn kv_field(ui: &mut egui::Ui, salt: egui::Id, k: &str, v: &mut f64, kind: NumKind, lo: f64, hi: f64, unit: &str) -> bool {
+pub fn kv_field(
+    ui: &mut egui::Ui,
+    salt: egui::Id,
+    k: &str,
+    v: &mut f64,
+    kind: NumKind,
+    lo: f64,
+    hi: f64,
+    unit: &str,
+) -> bool {
     kv_field_lang(ui, salt, k, v, kind, lo, hi, unit, crate::ui_is_ru())
 }
 
 /// [`kv_field`] in an explicit language (no global read).
 #[allow(clippy::too_many_arguments)]
-pub fn kv_field_lang(ui: &mut egui::Ui, salt: egui::Id, k: &str, v: &mut f64, kind: NumKind, lo: f64, hi: f64, unit: &str, ru: bool) -> bool {
+pub fn kv_field_lang(
+    ui: &mut egui::Ui,
+    salt: egui::Id,
+    k: &str,
+    v: &mut f64,
+    kind: NumKind,
+    lo: f64,
+    hi: f64,
+    unit: &str,
+    ru: bool,
+) -> bool {
     let kr = key(ui, k);
     let th = ddc_ui::theme::of(ui.ctx());
     let done = cell(
@@ -1298,7 +1475,19 @@ pub fn kv_field_lang(ui: &mut egui::Ui, salt: egui::Id, k: &str, v: &mut f64, ki
 /// A number row of a kit form: the field in the form's field column and width, digits on the
 /// right, the unit in the form's unit column. Commits as [`kv_field`].
 #[allow(clippy::too_many_arguments)]
-pub fn form_num(ui: &mut egui::Ui, th: &ddc_ui::Theme, form: &ddc_ui::widgets::form::Form, salt: egui::Id, k: &str, v: &mut f64, kind: NumKind, lo: f64, hi: f64, unit: &str, ru: bool) -> bool {
+pub fn form_num(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    form: &ddc_ui::widgets::form::Form,
+    salt: egui::Id,
+    k: &str,
+    v: &mut f64,
+    kind: NumKind,
+    lo: f64,
+    hi: f64,
+    unit: &str,
+    ru: bool,
+) -> bool {
     form.row(ui, th, k, |ui, lid, w| {
         let done = kv_field_body(ui, th, salt, v, kind, lo, hi, ru, lid, k, w);
         form.unit(ui, th, unit);
@@ -1307,23 +1496,39 @@ pub fn form_num(ui: &mut egui::Ui, th: &ddc_ui::Theme, form: &ddc_ui::widgets::f
 }
 
 #[allow(clippy::too_many_arguments)]
-fn kv_field_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, salt: egui::Id, v: &mut f64, kind: NumKind, lo: f64, hi: f64, ru: bool, label_id: egui::Id, k: &str, w: f32) -> bool {
+fn kv_field_body(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    salt: egui::Id,
+    v: &mut f64,
+    kind: NumKind,
+    lo: f64,
+    hi: f64,
+    ru: bool,
+    label_id: egui::Id,
+    k: &str,
+    w: f32,
+) -> bool {
     match kind {
-            NumKind::Len(u) => len_field_w(ui, th, salt, v, u, lo, hi, ru, label_id, k, w),
-            NumKind::Plain { decimals, step } => {
-                let nf = if ru { NumberFormat::RU } else { NumberFormat::EN };
-                let err = crate::tr_lang(ru, "number_input.bad_number", &[]);
-                ddc_ui::widgets::NumberField::new(salt, v, nf)
-                    .labelled_by(label_id, k)
-                    .error_text(&err)
-                    .decimals(decimals)
-                    .step(step)
-                    .range(lo, hi)
-                    .stepper(true)
-                    .width(w)
-                    .show(ui, th)
-                    .committed
-            }
+        NumKind::Len(u) => len_field_w(ui, th, salt, v, u, lo, hi, ru, label_id, k, w),
+        NumKind::Plain { decimals, step } => {
+            let nf = if ru {
+                NumberFormat::RU
+            } else {
+                NumberFormat::EN
+            };
+            let err = crate::tr_lang(ru, "number_input.bad_number", &[]);
+            ddc_ui::widgets::NumberField::new(salt, v, nf)
+                .labelled_by(label_id, k)
+                .error_text(&err)
+                .decimals(decimals)
+                .step(step)
+                .range(lo, hi)
+                .stepper(true)
+                .width(w)
+                .show(ui, th)
+                .committed
+        }
     }
 }
 
@@ -1360,7 +1565,10 @@ mod tests {
             }
             let gap = full.bottom() - clip.bottom();
             if want_strip {
-                assert!((gap - hint_strip_h()).abs() < 0.5, "{h}: body ends {gap} above");
+                assert!(
+                    (gap - hint_strip_h()).abs() < 0.5,
+                    "{h}: body ends {gap} above"
+                );
             } else {
                 assert!(gap.abs() < 0.5, "{h}: low panel keeps a strip of {gap}");
             }
@@ -1418,7 +1626,14 @@ mod tests {
 
     #[test]
     fn xlsx_head_shares_the_kit_splitter() {
-        for s in ["3 000 mm", "3\u{a0}000\u{a0}mm", "1 250,5 m\u{b2}", "12 ft 6 in", "3000", "A 3 m"] {
+        for s in [
+            "3 000 mm",
+            "3\u{a0}000\u{a0}mm",
+            "1 250,5 m\u{b2}",
+            "12 ft 6 in",
+            "3000",
+            "A 3 m",
+        ] {
             assert_eq!(crate::shell::xlsx_head::split_unit(s), split_unit(s));
         }
     }
@@ -1502,7 +1717,15 @@ mod tests {
     /// Every empty-state place has a title, hint and action in both languages.
     #[test]
     fn every_empty_place_has_an_action() {
-        for what in ["props", "totals", "sheets", "schedule", "schedule_filtered", "schedule_fields", "library"] {
+        for what in [
+            "props",
+            "totals",
+            "sheets",
+            "schedule",
+            "schedule_filtered",
+            "schedule_fields",
+            "library",
+        ] {
             for ru in [false, true] {
                 for part in ["title", "hint", "action"] {
                     let k = format!("empty.{what}.{part}");
@@ -1531,7 +1754,13 @@ mod tests {
         };
         for what in ["props", "sheets", "schedule_filtered"] {
             let mut hits = 0;
-            for input in [RawInput::default(), key(true), RawInput::default(), key(false), RawInput::default()] {
+            for input in [
+                RawInput::default(),
+                key(true),
+                RawInput::default(),
+                key(false),
+                RawInput::default(),
+            ] {
                 let _ = ctx.run(input, |c| {
                     egui::CentralPanel::default().show(c, |ui| {
                         if empty_state(ui, what) {
@@ -1599,13 +1828,21 @@ mod tests {
         // a metre-sized value is shown in mm with groups and read back from the same text
         assert_eq!(fine(3.0, Units::Metric, PT), "3,000");
         assert_eq!(fine(3.0, Units::Metric, CM), "3\u{a0}000");
-        close(len_commit("3 000", Units::Metric, 0.0, 100.0, CM).unwrap(), 3.0);
+        close(
+            len_commit("3 000", Units::Metric, 0.0, 100.0, CM).unwrap(),
+            3.0,
+        );
     }
 
     #[test]
     fn feet_inches_round_trip() {
         let u = Units::Imperial;
-        for v in [5.0 * FOOT + 6.5 * INCH, 10.0 * FOOT, 0.25 * INCH, 19.0 * FOOT + 8.25 * INCH] {
+        for v in [
+            5.0 * FOOT + 6.5 * INCH,
+            10.0 * FOOT,
+            0.25 * INCH,
+            19.0 * FOOT + 8.25 * INCH,
+        ] {
             for mark in [PT, CM] {
                 let t = len_text(v, u, mark);
                 let back = len_commit(&t, u, 0.0, 100.0, mark).unwrap();
@@ -1619,15 +1856,24 @@ mod tests {
         let m = Units::Metric;
         close(len_commit("1,000", m, 0.0, 100.0, PT).unwrap(), 1.0);
         close(len_commit("1,000.5", m, 0.0, 100.0, PT).unwrap(), 1.0005);
-        assert_eq!(len_commit("1,5", m, 0.0, 100.0, PT), Err(InputError::CommaDecimal));
+        assert_eq!(
+            len_commit("1,5", m, 0.0, 100.0, PT),
+            Err(InputError::CommaDecimal)
+        );
         assert_eq!(parse_number("1,000", NumberFormat::EN), Some(1000.0));
         assert_eq!(parse_number("1,5", NumberFormat::EN), None);
     }
 
     #[test]
     fn russian_groups_and_decimal_comma() {
-        close(len_commit("1 000,5", Units::Metric, 0.0, 100.0, CM).unwrap(), 1.0005);
-        close(len_commit("1\u{a0}000,5", Units::Metric, 0.0, 100.0, CM).unwrap(), 1.0005);
+        close(
+            len_commit("1 000,5", Units::Metric, 0.0, 100.0, CM).unwrap(),
+            1.0005,
+        );
+        close(
+            len_commit("1\u{a0}000,5", Units::Metric, 0.0, 100.0, CM).unwrap(),
+            1.0005,
+        );
         assert_eq!(parse_number("1 000,5", NumberFormat::RU), Some(1000.5));
         assert_eq!(format_number(2400.5, 1, NumberFormat::RU), "2\u{a0}400,5");
         assert_eq!(format_number(2400.5, 1, NumberFormat::EN), "2,400.5");
@@ -1681,7 +1927,12 @@ mod tests {
     #[test]
     fn value_widgets_of_every_kind_share_one_column() {
         use ddc_model::Phase;
-        let ph = |id: i64, n: &str| Phase { id, name: n.into(), seq: id, key: None };
+        let ph = |id: i64, n: &str| Phase {
+            id,
+            name: n.into(),
+            seq: id,
+            key: None,
+        };
         let phases = vec![ph(1, "Existing"), ph(2, "New construction")];
         for ru in [false, true] {
             let ctx = font_ctx();
@@ -1694,17 +1945,66 @@ mod tests {
                 props(ui, "col", |ui| {
                     crate::phase_ui::phase_rows(ui, &phases, Some(1), &mut c, &mut d, ru);
                     kv_widget(ui, "dd", |ui| {
-                        ddc_ui::widgets::field::dropdown(ui, &th, "dd", &mut ix, &items, Some(WIDGET_W));
+                        ddc_ui::widgets::field::dropdown(
+                            ui,
+                            &th,
+                            "dd",
+                            &mut ix,
+                            &items,
+                            Some(WIDGET_W),
+                        );
                     });
                     kv_widget(ui, "bare", |ui| {
-                        egui::ComboBox::from_id_salt("bare").selected_text("x").show_ui(ui, |_| {});
+                        egui::ComboBox::from_id_salt("bare")
+                            .selected_text("x")
+                            .show_ui(ui, |_| {});
                     });
                     let m = Units::Metric;
                     let id = |s: &str| egui::Id::new(("col", s));
-                    kv_field_lang(ui, id("len"), "len", &mut len, NumKind::Len(m), 0.0, 9.0, "mm", ru);
-                    kv_field_lang(ui, id("ang"), "ang", &mut ang, NumKind::DEG, 0.0, 9.0, "d", ru);
-                    kv_field_lang(ui, id("pct"), "pct", &mut pct, NumKind::PCT, 0.0, 9.0, "%", ru);
-                    kv_field_lang(ui, id("cnt"), "cnt", &mut cnt, NumKind::COUNT, 0.0, 9.0, "", ru);
+                    kv_field_lang(
+                        ui,
+                        id("len"),
+                        "len",
+                        &mut len,
+                        NumKind::Len(m),
+                        0.0,
+                        9.0,
+                        "mm",
+                        ru,
+                    );
+                    kv_field_lang(
+                        ui,
+                        id("ang"),
+                        "ang",
+                        &mut ang,
+                        NumKind::DEG,
+                        0.0,
+                        9.0,
+                        "d",
+                        ru,
+                    );
+                    kv_field_lang(
+                        ui,
+                        id("pct"),
+                        "pct",
+                        &mut pct,
+                        NumKind::PCT,
+                        0.0,
+                        9.0,
+                        "%",
+                        ru,
+                    );
+                    kv_field_lang(
+                        ui,
+                        id("cnt"),
+                        "cnt",
+                        &mut cnt,
+                        NumKind::COUNT,
+                        0.0,
+                        9.0,
+                        "",
+                        ru,
+                    );
                 });
             });
             let keys = [
@@ -1716,8 +2016,16 @@ mod tests {
             let left = probed(&ctx, "len").expect("len probed").min.x;
             for k in keys {
                 let r = probed(&ctx, k).unwrap_or_else(|| panic!("{k} probed"));
-                assert!((r.min.x - left).abs() < 0.5, "{k}: {} vs {left} (ru {ru})", r.min.x);
-                assert!((r.width() - WIDGET_W).abs() < 0.5, "{k}: width {} (ru {ru})", r.width());
+                assert!(
+                    (r.min.x - left).abs() < 0.5,
+                    "{k}: {} vs {left} (ru {ru})",
+                    r.min.x
+                );
+                assert!(
+                    (r.width() - WIDGET_W).abs() < 0.5,
+                    "{k}: width {} (ru {ru})",
+                    r.width()
+                );
             }
             for k in ["ang", "pct", "cnt"] {
                 let r = probed(&ctx, k).unwrap();
@@ -1740,9 +2048,16 @@ mod tests {
         });
         let short = probed(&ctx, "short").unwrap();
         let wide = probed(&ctx, "long").unwrap();
-        assert!((short.width() - WIDGET_W).abs() < 0.5, "short {}", short.width());
+        assert!(
+            (short.width() - WIDGET_W).abs() < 0.5,
+            "short {}",
+            short.width()
+        );
         assert!(wide.width() > WIDGET_W + 1.0, "long {}", wide.width());
-        assert!((wide.max.x - short.max.x).abs() < 0.5, "grows leftwards only");
+        assert!(
+            (wide.max.x - short.max.x).abs() < 0.5,
+            "grows leftwards only"
+        );
     }
 
     #[test]
@@ -1777,10 +2092,16 @@ mod tests {
         ];
         for (u, mark, v) in cases {
             let shown = len_text_prec(v, u, mark, 0, 16);
-            assert_eq!(len_step(&shown, &shown, v, u, 0.0, 100.0, mark), LenStep::Keep);
+            assert_eq!(
+                len_step(&shown, &shown, v, u, 0.0, 100.0, mark),
+                LenStep::Keep
+            );
             // surrounding blanks are not an edit either
             let padded = format!(" {shown} ");
-            assert_eq!(len_step(&padded, &shown, v, u, 0.0, 100.0, mark), LenStep::Keep);
+            assert_eq!(
+                len_step(&padded, &shown, v, u, 0.0, 100.0, mark),
+                LenStep::Keep
+            );
         }
         let shown = len_text_prec(0.277059, Units::Metric, PT, 0, 16);
         match len_step("300", &shown, 0.277059, Units::Metric, 0.0, 100.0, PT) {
@@ -1797,7 +2118,15 @@ mod tests {
             LenStep::Refuse(_)
         ));
         assert_eq!(
-            len_step("1,5", &len_text_prec(1.0, Units::Metric, PT, 0, 16), 1.0, Units::Metric, 0.0, 100.0, PT),
+            len_step(
+                "1,5",
+                &len_text_prec(1.0, Units::Metric, PT, 0, 16),
+                1.0,
+                Units::Metric,
+                0.0,
+                100.0,
+                PT
+            ),
             LenStep::Refuse(InputError::CommaDecimal)
         );
     }
@@ -1811,7 +2140,17 @@ mod tests {
                 let mut any = false;
                 frames(&ctx, |ui| {
                     props(ui, "one", |ui| {
-                        any |= kv_field_lang(ui, egui::Id::new("one"), "len", &mut v, NumKind::Len(u), 0.0, 9.0, "mm", ru);
+                        any |= kv_field_lang(
+                            ui,
+                            egui::Id::new("one"),
+                            "len",
+                            &mut v,
+                            NumKind::Len(u),
+                            0.0,
+                            9.0,
+                            "mm",
+                            ru,
+                        );
                     });
                 });
                 assert!(!any, "idle frames write nothing (ru {ru}, {u:?})");

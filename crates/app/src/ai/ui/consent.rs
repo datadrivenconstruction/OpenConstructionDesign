@@ -194,10 +194,18 @@ pub fn unknown_names(what: &str, names: &[&str], tb: &Table) -> String {
             Some(format!("{} -> {k}", crate::ai::fmt::text(n)))
         })
         .collect();
-    let did = if hints.is_empty() { String::new() } else { format!("; did you mean {}", hints.join(", ")) };
+    let did = if hints.is_empty() {
+        String::new()
+    } else {
+        format!("; did you mean {}", hints.join(", "))
+    };
     format!(
         "unknown {what}: {}{did}; valid keys: {}",
-        names.iter().map(|n| crate::ai::fmt::text(n)).collect::<Vec<_>>().join(", "),
+        names
+            .iter()
+            .map(|n| crate::ai::fmt::text(n))
+            .collect::<Vec<_>>()
+            .join(", "),
         keys.join(", ")
     )
 }
@@ -206,16 +214,23 @@ pub fn find_col(tbs: &[&Table], name: &str) -> Option<usize> {
     let name = name.trim();
     let direct = (0..tbs[0].cols.len()).find(|&j| {
         tbs[0].cols[j].key.eq_ignore_ascii_case(name)
-            || tbs.iter().any(|t| t.cols.get(j).is_some_and(|c| c.title == name))
+            || tbs
+                .iter()
+                .any(|t| t.cols.get(j).is_some_and(|c| c.title == name))
     });
     direct.or_else(|| {
         let word = name.to_lowercase().replace([' ', '_', '-'], "");
         let case = (0..tbs[0].cols.len()).find(|&j| {
-            tbs.iter().any(|t| t.cols.get(j).is_some_and(|c| c.title.to_lowercase().replace([' ', '_', '-'], "") == word))
+            tbs.iter().any(|t| {
+                t.cols
+                    .get(j)
+                    .is_some_and(|c| c.title.to_lowercase().replace([' ', '_', '-'], "") == word)
+            })
         });
         case.or_else(|| {
             let keys = ALIASES.iter().find(|(w, _)| *w == word)?.1;
-            keys.iter().find_map(|k| tbs[0].cols.iter().position(|c| c.key == *k))
+            keys.iter()
+                .find_map(|k| tbs[0].cols.iter().position(|c| c.key == *k))
         })
     })
 }
@@ -308,11 +323,7 @@ pub fn export_offer(
         schedule_cat(cat).ok_or_else(|| app.sh.cat.tf("ai.export.unknown", &[("cat", cat)]))?;
     let units = app.ed.tool.units;
     let keep: Option<HashSet<crate::editor::Sel>> = match filter.filter(|f| !f.trim().is_empty()) {
-        Some(f) => Some(
-            query::eval_tool(&app.ed, f)?
-                .into_iter()
-                .collect(),
-        ),
+        Some(f) => Some(query::eval_tool(&app.ed, f)?.into_iter().collect()),
         None => None,
     };
     let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
@@ -347,7 +358,11 @@ pub fn export_preset(
 
 /// The file the card writes: the path the request named (inside the project's folder, made
 /// when missing), else the one the person picks. `Ok(None)`: the dialog was closed.
-fn destination(app: &EditorApp, rel: Option<&str>, title: &str) -> Result<Option<std::path::PathBuf>, String> {
+fn destination(
+    app: &EditorApp,
+    rel: Option<&str>,
+    title: &str,
+) -> Result<Option<std::path::PathBuf>, String> {
     if let Some(r) = rel {
         let f = crate::ai::sched_tool::project_file(app.ed.model.db_path().as_deref(), r)?;
         if let Some(d) = f.parent() {
@@ -426,7 +441,11 @@ mod tests {
         calls.set(0);
         let (_, n) = with_tables(&ed, Cat::Walls, true, |tbs| {
             calls.set(calls.get() + 1);
-            if tbs.len() == 1 { Err("miss".to_string()) } else { Ok(tbs.len()) }
+            if tbs.len() == 1 {
+                Err("miss".to_string())
+            } else {
+                Ok(tbs.len())
+            }
         })
         .unwrap();
         assert_eq!((n, calls.get()), (2, 2));
@@ -447,7 +466,12 @@ mod tests {
                 col("type", "Type", Kind::Text, Edit::No),
                 col("len", "Length", Kind::Len, Edit::No),
             ],
-            rows: vec![r(1, "b", 1.0), r(2, "a", 2.0), r(3, "b", 3.0), r(4, "a", 4.0)],
+            rows: vec![
+                r(1, "b", 1.0),
+                r(2, "a", 2.0),
+                r(3, "b", 3.0),
+                r(4, "a", 4.0),
+            ],
             row_phase: vec![None; 4],
             phases: vec![],
         }
@@ -470,7 +494,10 @@ mod tests {
     #[test]
     fn column_names_take_synonyms_and_misspellings_name_the_nearest_key() {
         let tb = sample();
-        assert_eq!(resolve_cols(&[&tb], &names(&["Length", "name", "LEN"])).unwrap(), vec![2, 1, 2]);
+        assert_eq!(
+            resolve_cols(&[&tb], &names(&["Length", "name", "LEN"])).unwrap(),
+            vec![2, 1, 2]
+        );
         let e = resolve_cols(&[&tb], &names(&["lenght"])).unwrap_err();
         assert!(e.contains("did you mean lenght -> len"), "{e}");
         let g = resolve_group(&[&tb], Some("tyep")).unwrap_err();
@@ -481,8 +508,8 @@ mod tests {
     fn export_offer_groups_rows() {
         use crate::units::Units;
         let tb = sample();
-        let (rows, cols) = plan_export(&[&tb], None, &names(&["id"]), Some("type"), Units::Metric)
-            .unwrap();
+        let (rows, cols) =
+            plan_export(&[&tb], None, &names(&["id"]), Some("type"), Units::Metric).unwrap();
         assert_eq!(cols, vec![0]);
         // group "a" first, source order kept inside each group
         assert_eq!(rows, vec![1, 3, 0, 2]);

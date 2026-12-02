@@ -145,7 +145,12 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
 pub fn iso(ts: i64) -> String {
     let (y, m, d) = civil_from_days(ts.div_euclid(86_400));
     let s = ts.rem_euclid(86_400);
-    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", s / 3600, s % 3600 / 60, s % 60)
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        s / 3600,
+        s % 3600 / 60,
+        s % 60
+    )
 }
 
 /// `2026-11-08T12:30:00Z`, with fraction and offset (`+02:00`) or date only; unix seconds.
@@ -282,7 +287,8 @@ fn safe_name(name: &str) -> Result<String, BcfError> {
     let n = name.replace('\\', "/");
     let bad = n.contains('\0')
         || n.starts_with('/')
-        || n.split('/').any(|c| c == ".." || (c.len() == 2 && c.ends_with(':')))
+        || n.split('/')
+            .any(|c| c == ".." || (c.len() == 2 && c.ends_with(':')))
         || n.as_bytes().get(1) == Some(&b':');
     if bad {
         return Err(BcfError::UnsafePath(name.chars().take(120).collect()));
@@ -368,7 +374,10 @@ fn xml_of(files: &BTreeMap<String, Vec<u8>>, name: &str) -> Result<Option<Node>,
 
 fn num(n: &Node, name: &str) -> Option<f64> {
     // num-lint: BCF XML numbers are always dot-decimal
-    n.kid_text(name)?.parse::<f64>().ok().filter(|v| v.is_finite())
+    n.kid_text(name)?
+        .parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
 }
 
 fn point(n: &Node, name: &str) -> Option<[f64; 3]> {
@@ -401,8 +410,16 @@ fn camera_of(info: &Node) -> Option<Viewpoint> {
         dir: point(cam, "CameraDirection")?,
         up: point(cam, "CameraUpVector")?,
         ortho,
-        fov: if ortho { 45.0 } else { num(cam, "FieldOfView").unwrap_or(45.0) },
-        scale: if ortho { num(cam, "ViewToWorldScale").unwrap_or(10.0) } else { 0.0 },
+        fov: if ortho {
+            45.0
+        } else {
+            num(cam, "FieldOfView").unwrap_or(45.0)
+        },
+        scale: if ortho {
+            num(cam, "ViewToWorldScale").unwrap_or(10.0)
+        } else {
+            0.0
+        },
         aspect: num(cam, "AspectRatio").filter(|a| *a > 0.0).unwrap_or(0.0),
         clip,
         orbit: None,
@@ -412,7 +429,10 @@ fn camera_of(info: &Node) -> Option<Viewpoint> {
 
 /// A component id: a child element (the schemas) or an attribute (some older writers).
 fn comp_id<'a>(c: &'a Node, name: &str) -> Option<&'a str> {
-    c.kid_text(name).or_else(|| c.attr(name)).map(str::trim).filter(|s| !s.is_empty())
+    c.kid_text(name)
+        .or_else(|| c.attr(name))
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
 }
 
 /// The selected components, and how many named nothing this project can use.
@@ -423,7 +443,10 @@ fn components_of(info: &Node, project: &str) -> (Vec<TopicElem>, usize) {
         return (out, 0);
     };
     for c in sel.kids_named("Component") {
-        let guid = c.attr("IfcGuid").filter(|g| !g.is_empty()).map(str::to_string);
+        let guid = c
+            .attr("IfcGuid")
+            .filter(|g| !g.is_empty())
+            .map(str::to_string);
         let mut e = TopicElem {
             guid,
             ..TopicElem::default()
@@ -472,14 +495,23 @@ fn author_in(a: Option<&str>) -> String {
 const DOC_DIR: &str = "documents/";
 
 /// 3.0 `documents.xml`: document guid (lower case) to file name and description.
-fn documents_of(files: &BTreeMap<String, Vec<u8>>) -> Result<BTreeMap<String, (String, String)>, BcfError> {
+fn documents_of(
+    files: &BTreeMap<String, Vec<u8>>,
+) -> Result<BTreeMap<String, (String, String)>, BcfError> {
     let mut out = BTreeMap::new();
     if let Some(root) = xml_of(files, "documents.xml")? {
-        for d in root.kid("Documents").into_iter().flat_map(|d| d.kids_named("Document")) {
+        for d in root
+            .kid("Documents")
+            .into_iter()
+            .flat_map(|d| d.kids_named("Document"))
+        {
             let (Some(g), Some(n)) = (d.attr("Guid"), d.kid_text("Filename")) else {
                 continue;
             };
-            let desc = d.kid("Description").map(|x| x.text.clone()).unwrap_or_default();
+            let desc = d
+                .kid("Description")
+                .map(|x| x.text.clone())
+                .unwrap_or_default();
             out.insert(g.trim().to_ascii_lowercase(), (n.trim().to_string(), desc));
         }
     }
@@ -502,7 +534,11 @@ fn items(top: &Node, outer: &str, inner: &str) -> Vec<String> {
 }
 
 /// A carried document by its path in the archive; the guid comes from our own layout.
-fn doc_file(files: &BTreeMap<String, Vec<u8>>, path: &str, desc_guid: &str) -> Option<TopicDocFile> {
+fn doc_file(
+    files: &BTreeMap<String, Vec<u8>>,
+    path: &str,
+    desc_guid: &str,
+) -> Option<TopicDocFile> {
     let data = files.get(path)?;
     if data.len() > TOPIC_DOC_MAX {
         return None;
@@ -535,7 +571,11 @@ fn exchange_of(
         topic_type: top.attr("TopicType").unwrap_or("").trim().to_string(),
         labels: items(top, "Labels", "Label"),
         stage: top.kid_text("Stage").unwrap_or("").trim().to_string(),
-        links: [items(top, "ReferenceLink", ""), items(top, "ReferenceLinks", "ReferenceLink")].concat(),
+        links: [
+            items(top, "ReferenceLink", ""),
+            items(top, "ReferenceLinks", "ReferenceLink"),
+        ]
+        .concat(),
         status_word: top.attr("TopicStatus").unwrap_or("").trim().to_string(),
         priority_word: top.kid_text("Priority").unwrap_or("").trim().to_string(),
         ..TopicBcf::default()
@@ -549,25 +589,41 @@ fn exchange_of(
     if b.priority_word == priority_label(&t.priority) || b.priority_word.is_empty() {
         b.priority_word.clear();
     }
-    if let Some(d) = top.kid_text("DueDate").map(str::trim).filter(|d| !d.is_empty()) {
+    if let Some(d) = top
+        .kid_text("DueDate")
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+    {
         if is_datetime(d) {
             b.due = d.to_string();
         } else {
-            warn.push(format!("{}: due date {d:?} is not a date and time", t.title));
+            warn.push(format!(
+                "{}: due date {d:?} is not a date and time",
+                t.title
+            ));
         }
     }
     // 2.1: repeated DocumentReference; 3.0: DocumentReferences/DocumentReference
     let refs: Vec<&Node> = top
         .kids_named("DocumentReference")
-        .chain(top.kids_named("DocumentReferences").flat_map(|d| d.kids_named("DocumentReference")))
+        .chain(
+            top.kids_named("DocumentReferences")
+                .flat_map(|d| d.kids_named("DocumentReference")),
+        )
         .collect();
     for (i, r) in refs.into_iter().enumerate() {
         let guid = r
             .attr("Guid")
             .map(str::trim)
             .filter(|g| !g.is_empty())
-            .map_or_else(|| ddc_model::new_guid(&format!("docref|{}|{i}", t.guid)), str::to_string);
-        let description = r.kid("Description").map(|x| x.text.clone()).unwrap_or_default();
+            .map_or_else(
+                || ddc_model::new_guid(&format!("docref|{}|{i}", t.guid)),
+                str::to_string,
+            );
+        let description = r
+            .kid("Description")
+            .map(|x| x.text.clone())
+            .unwrap_or_default();
         let mut d = TopicDoc {
             guid,
             description,
@@ -575,7 +631,11 @@ fn exchange_of(
         };
         if let Some(u) = r.kid_text("Url").map(str::trim).filter(|u| !u.is_empty()) {
             d.url = u.to_string();
-        } else if let Some(g) = r.kid_text("DocumentGuid").map(str::trim).filter(|g| !g.is_empty()) {
+        } else if let Some(g) = r
+            .kid_text("DocumentGuid")
+            .map(str::trim)
+            .filter(|g| !g.is_empty())
+        {
             let key = g.to_ascii_lowercase();
             let path = format!("{DOC_DIR}{key}");
             match (docs3.get(&key), files.get(&path)) {
@@ -591,14 +651,20 @@ fn exchange_of(
                     continue;
                 }
             }
-        } else if let Some(p) = r.kid_text("ReferencedDocument").map(str::trim).filter(|p| !p.is_empty()) {
+        } else if let Some(p) = r
+            .kid_text("ReferencedDocument")
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
+        {
             // the attribute defaults to false, but writers often leave it off for addresses
             let external = matches!(r.attr("isExternal"), Some("true" | "1")) || p.contains("://");
             if external {
                 d.url = p.to_string();
             } else {
                 // a path that leaves the archive (or names a disk) is not read, only reported
-                let found = resolve(dir, p).ok().and_then(|path| doc_file(files, &path, &d.guid));
+                let found = resolve(dir, p)
+                    .ok()
+                    .and_then(|path| doc_file(files, &path, &d.guid));
                 match found {
                     Some(f) => d.file = Some(f),
                     None => {
@@ -650,7 +716,9 @@ fn parse_topic(
     let guid = top.attr("Guid").unwrap_or("").trim().to_string();
     let title = top.kid_text("Title").unwrap_or("").to_string();
     if guid.is_empty() || title.is_empty() {
-        warn.push(format!("{markup_path}: topic without guid or title skipped"));
+        warn.push(format!(
+            "{markup_path}: topic without guid or title skipped"
+        ));
         return Ok(None);
     }
     let mut t = Topic::new(&title);
@@ -658,17 +726,29 @@ fn parse_topic(
     t.status = status_from(top.attr("TopicStatus").unwrap_or(""));
     t.priority = priority_from(top.kid_text("Priority").unwrap_or(""));
     t.assignee = top.kid_text("AssignedTo").unwrap_or("").to_string();
-    t.description = top.kid("Description").map(|d| d.text.clone()).unwrap_or_default();
+    t.description = top
+        .kid("Description")
+        .map(|d| d.text.clone())
+        .unwrap_or_default();
     t.author = author_in(top.kid_text("CreationAuthor"));
-    t.created = top.kid_text("CreationDate").and_then(parse_iso).unwrap_or(0);
-    t.modified = top.kid_text("ModifiedDate").and_then(parse_iso).unwrap_or(t.created);
+    t.created = top
+        .kid_text("CreationDate")
+        .and_then(parse_iso)
+        .unwrap_or(0);
+    t.modified = top
+        .kid_text("ModifiedDate")
+        .and_then(parse_iso)
+        .unwrap_or(t.created);
     t.source = "bcf".to_string();
     t.bcf = exchange_of(files, docs3, top, &t, folder_of(markup_path), warn)?;
 
     // 2.x keeps comments and viewpoints beside the topic, 3.0 inside it
     let mut all = vec![];
     root.descendants(&mut all);
-    for c in all.iter().filter(|n| n.name == "Comment" && n.attr("Guid").is_some()) {
+    for c in all
+        .iter()
+        .filter(|n| n.name == "Comment" && n.attr("Guid").is_some())
+    {
         let text = c.kid("Comment").map(|x| x.text.clone()).unwrap_or_default();
         if text.trim().is_empty() {
             continue;
@@ -682,7 +762,10 @@ fn parse_topic(
     }
     let dir = folder_of(markup_path);
     let mut seen = 0;
-    for n in all.iter().filter(|n| matches!(n.name.as_str(), "Viewpoints" | "ViewPoint")) {
+    for n in all
+        .iter()
+        .filter(|n| matches!(n.name.as_str(), "Viewpoints" | "ViewPoint"))
+    {
         let vfile = n.kid_text("Viewpoint").filter(|s| !s.is_empty());
         let sfile = n.kid_text("Snapshot").filter(|s| !s.is_empty());
         if vfile.is_none() && sfile.is_none() {
@@ -747,7 +830,11 @@ pub fn parse(bytes: &[u8], project: &str) -> Result<(String, Vec<Topic>, Vec<Str
     let paths: Vec<&String> = files
         .keys()
         .filter(|k| !k.starts_with(DOC_DIR))
-        .filter(|k| k.rsplit('/').next().is_some_and(|f| f.eq_ignore_ascii_case("markup.bcf")))
+        .filter(|k| {
+            k.rsplit('/')
+                .next()
+                .is_some_and(|f| f.eq_ignore_ascii_case("markup.bcf"))
+        })
         .collect();
     if paths.len() > MAX_TOPICS {
         return Err(BcfError::TooLarge("topic count".into()));

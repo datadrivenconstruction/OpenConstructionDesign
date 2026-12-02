@@ -9,8 +9,7 @@
 pub const LEN: usize = 94;
 
 #[used]
-pub static BUILD_RECORD: [u8; LEN] =
-    *include_bytes!(concat!(env!("OUT_DIR"), "/build_record.bin"));
+pub static BUILD_RECORD: [u8; LEN] = *include_bytes!(concat!(env!("OUT_DIR"), "/build_record.bin"));
 
 /// The record's fields; `tag` is all zero when the build had no key.
 #[derive(Debug, PartialEq, Eq)]

@@ -4,8 +4,8 @@
 
 use ddc_io::ifc::{export_ifc, import_ifc};
 use ddc_model::{
-    CompHost, LayerSpec, WallSpec, CircuitDevice, CircuitKind, CircuitSpec, CompSpec, DeviceSpec, MepDomain, MepSection,
-    MepShape, Model, RunSpec, SystemKind,
+    CircuitDevice, CircuitKind, CircuitSpec, CompHost, CompSpec, DeviceSpec, LayerSpec, MepDomain,
+    MepSection, MepShape, Model, RunSpec, SystemKind, WallSpec,
 };
 
 /// Devices of the library are wall-hosted: x runs along the wall from (0, 0) to (10, 0).
@@ -37,7 +37,13 @@ fn circuits_round_trip_through_ifc() {
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();
     let wt = m
-        .add_wall_type("W200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
+        .add_wall_type(
+            "W200",
+            &[LayerSpec {
+                material: "Concrete".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let wall = m
         .add_wall(&WallSpec {
@@ -60,7 +66,17 @@ fn circuits_round_trip_through_ifc() {
     .unwrap();
     let panel = place(&mut m, l, wall, "Distribution Board", "400x600", 0.0, 0.0);
     let s: Vec<i64> = (0..3)
-        .map(|i| place(&mut m, l, wall, "Socket Outlet", "Single", 1.0 + i as f64, 2.0))
+        .map(|i| {
+            place(
+                &mut m,
+                l,
+                wall,
+                "Socket Outlet",
+                "Single",
+                1.0 + i as f64,
+                2.0,
+            )
+        })
         .collect();
 
     let mut a = CircuitSpec::new(
@@ -94,7 +110,11 @@ fn circuits_round_trip_through_ifc() {
 
     let mut back = Model::open(":memory:").unwrap();
     let rep = import_ifc(&mut back, t.as_bytes()).unwrap();
-    assert!(rep.warnings.iter().all(|w| !w.contains("circuit")), "{:?}", rep.warnings);
+    assert!(
+        rep.warnings.iter().all(|w| !w.contains("circuit")),
+        "{:?}",
+        rep.warnings
+    );
     let cs = back.circuits(None).unwrap();
     assert_eq!(cs.len(), 2);
     assert_eq!(cs[0].spec.number, 1);
@@ -107,7 +127,10 @@ fn circuits_round_trip_through_ifc() {
     assert_eq!(cs[0].spec.devices[1].load, None);
     assert_eq!(cs[0].spec.devices[0].connector, "Power");
     let sys = back.mep_systems().unwrap();
-    let name = sys.iter().find(|x| Some(x.id) == cs[0].spec.system).map(|x| x.name.as_str());
+    let name = sys
+        .iter()
+        .find(|x| Some(x.id) == cs[0].spec.system)
+        .map(|x| x.name.as_str());
     assert_eq!(name, Some("PW-1"));
     assert_eq!(cs[1].spec.number, 2);
     assert_eq!(cs[1].spec.kind, CircuitKind::Lighting);
@@ -134,7 +157,13 @@ fn cable_traces_round_trip_as_cable_segments_and_wires_reach_the_panel() {
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();
     let wt = m
-        .add_wall_type("W200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
+        .add_wall_type(
+            "W200",
+            &[LayerSpec {
+                material: "Concrete".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let wall = m
         .add_wall(&WallSpec {
@@ -149,15 +178,32 @@ fn cable_traces_round_trip_as_cable_segments_and_wires_reach_the_panel() {
         .unwrap();
     let panel = place(&mut m, l, wall, "Distribution Board", "400x600", 0.0, 0.0);
     let s: Vec<i64> = (0..3)
-        .map(|i| place(&mut m, l, wall, "Socket Outlet", "Single", 3.0 + 2.0 * i as f64, 0.0))
+        .map(|i| {
+            place(
+                &mut m,
+                l,
+                wall,
+                "Socket Outlet",
+                "Single",
+                3.0 + 2.0 * i as f64,
+                0.0,
+            )
+        })
         .collect();
-    let mut a = CircuitSpec::new(panel, CircuitKind::Power, s.iter().map(|&c| dev(c, None)).collect());
+    let mut a = CircuitSpec::new(
+        panel,
+        CircuitKind::Power,
+        s.iter().map(|&c| dev(c, None)).collect(),
+    );
     a.number = 3;
     a.name = "Sockets".into();
     a.cable = 2.5;
     a.cable_type = "NYM-J 3x2.5".into();
     let axis = vec![(0.0, 0.3, 2.8), (3.0, 0.3, 2.8), (3.0, 0.3, 1.2)];
-    a.trace = vec![ddc_model::CableTrace { level: l, points: axis.clone() }];
+    a.trace = vec![ddc_model::CableTrace {
+        level: l,
+        points: axis.clone(),
+    }];
     let id = m.add_circuit(&a).unwrap();
 
     // the plan: one chain of two bows, a home run from the nearest socket to the panel
@@ -168,7 +214,11 @@ fn cable_traces_round_trip_as_cable_segments_and_wires_reach_the_panel() {
     assert_eq!(w[0].cores, 3);
     assert_eq!(w[0].label, "F3 / NYM-J 3x2.5");
     let near = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() < 1e-9 && (p.1 - q.1).abs() < 1e-9;
-    assert!(near(w[0].home[0], (3.0, 0.0)) && near(w[0].home[1], (0.0, 0.0)), "{:?}", w[0].home);
+    assert!(
+        near(w[0].home[0], (3.0, 0.0)) && near(w[0].home[1], (0.0, 0.0)),
+        "{:?}",
+        w[0].home
+    );
     assert!(near(*w[0].arcs[1].last().unwrap(), (7.0, 0.0)));
     let other = m.add_level("L2", 3.0).unwrap();
     assert!(m.circuit_wires(other).unwrap().is_empty());
@@ -176,11 +226,19 @@ fn cable_traces_round_trip_as_cable_segments_and_wires_reach_the_panel() {
     let t = export_ifc(&m).unwrap();
     assert_eq!(t.matches("=IFCCABLESEGMENT(").count(), 1);
     assert!(t.contains("'DDC_Cable'"));
-    assert_eq!(t.matches("=IFCCABLECARRIERSEGMENT(").count(), 0, "the cable is no carrier");
+    assert_eq!(
+        t.matches("=IFCCABLECARRIERSEGMENT(").count(),
+        0,
+        "the cable is no carrier"
+    );
 
     let mut back = Model::open(":memory:").unwrap();
     let rep = import_ifc(&mut back, t.as_bytes()).unwrap();
-    assert!(rep.warnings.iter().all(|w| !w.contains("cable")), "{:?}", rep.warnings);
+    assert!(
+        rep.warnings.iter().all(|w| !w.contains("cable")),
+        "{:?}",
+        rep.warnings
+    );
     let cs = back.circuits(None).unwrap();
     assert_eq!(cs.len(), 1);
     assert_eq!(cs[0].spec.trace.len(), 1);
@@ -189,7 +247,11 @@ fn cable_traces_round_trip_as_cable_segments_and_wires_reach_the_panel() {
     for (p, q) in got.iter().zip(&axis) {
         assert!((p.0 - q.0).abs() < 1e-9 && (p.1 - q.1).abs() < 1e-9 && (p.2 - q.2).abs() < 1e-9);
     }
-    assert_eq!(back.mep_runs(None).unwrap().len(), 0, "no carrier run was made of it");
+    assert_eq!(
+        back.mep_runs(None).unwrap().len(),
+        0,
+        "no carrier run was made of it"
+    );
     // deleting the circuit takes its cable; undo brings it back
     back.delete_circuit(cs[0].id).unwrap();
     assert!(back.circuit_cables(None).unwrap().is_empty());

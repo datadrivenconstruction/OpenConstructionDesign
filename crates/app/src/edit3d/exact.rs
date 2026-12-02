@@ -35,18 +35,32 @@ pub fn d(v: Vec3) -> V3 {
 
 impl Shape3 {
     pub fn new(target: Target, curves: Vec<Curve>, surface: Option<Surface>) -> Shape3 {
-        let mut b = Aabb { min: Vec3::splat(f32::INFINITY), max: Vec3::splat(f32::NEG_INFINITY) };
-        let pts = curves.iter().flat_map(|c| c.ctrl().iter()).chain(surface.iter().flat_map(|s| s.ctrl().iter()));
+        let mut b = Aabb {
+            min: Vec3::splat(f32::INFINITY),
+            max: Vec3::splat(f32::NEG_INFINITY),
+        };
+        let pts = curves
+            .iter()
+            .flat_map(|c| c.ctrl().iter())
+            .chain(surface.iter().flat_map(|s| s.ctrl().iter()));
         for p in pts {
             b.min = b.min.min(g(*p));
             b.max = b.max.max(g(*p));
         }
-        Shape3 { target, curves, surface, aabb: b }
+        Shape3 {
+            target,
+            curves,
+            surface,
+            aabb: b,
+        }
     }
 
     /// The ray passes within `tol` of the box.
     pub fn near_ray(&self, r: &Ray, tol: f32) -> bool {
-        let fat = Aabb { min: self.aabb.min - Vec3::splat(tol), max: self.aabb.max + Vec3::splat(tol) };
+        let fat = Aabb {
+            min: self.aabb.min - Vec3::splat(tol),
+            max: self.aabb.max + Vec3::splat(tol),
+        };
         fat.min.x <= fat.max.x && ray_aabb(r, &fat).is_some()
     }
 

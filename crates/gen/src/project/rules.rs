@@ -80,7 +80,9 @@ impl RuleDef {
     pub fn parse_value(&self, v: &J) -> Option<f64> {
         let x = match v {
             J::Bool(b) if self.flag => f64::from(*b),
-            J::String(s) if !self.options.is_empty() => self.options.iter().position(|o| o == s)? as f64,
+            J::String(s) if !self.options.is_empty() => {
+                self.options.iter().position(|o| o == s)? as f64
+            }
             J::Number(n) => n.as_f64()?,
             _ => return None,
         };
@@ -91,7 +93,11 @@ impl RuleDef {
     pub fn value_json(&self, x: f64) -> J {
         if self.flag {
             json!(x != 0.0)
-        } else if let Some(o) = self.options.get(x as usize).filter(|_| !self.options.is_empty()) {
+        } else if let Some(o) = self
+            .options
+            .get(x as usize)
+            .filter(|_| !self.options.is_empty())
+        {
             json!(o)
         } else if self.int {
             json!(x as i64)
@@ -155,9 +161,15 @@ impl Layer {
     }
 
     pub fn parse(s: &str) -> Option<Layer> {
-        [Layer::Builtin, Layer::Norm, Layer::Preset, Layer::Project, Layer::Brief]
-            .into_iter()
-            .find(|l| l.name() == s)
+        [
+            Layer::Builtin,
+            Layer::Norm,
+            Layer::Preset,
+            Layer::Project,
+            Layer::Brief,
+        ]
+        .into_iter()
+        .find(|l| l.name() == s)
     }
 
     fn slot(self) -> Option<usize> {
@@ -234,11 +246,19 @@ fn parse_defs(text: &str) -> Result<Vec<RuleDef>, String> {
     let mut out: Vec<RuleDef> = vec![];
     for r in list {
         let id = r["id"].as_str().ok_or("a rule without id")?.to_string();
-        let text = |k: &str| r[k].as_str().map(str::to_string).ok_or(format!("{id}: no {k}"));
+        let text = |k: &str| {
+            r[k].as_str()
+                .map(str::to_string)
+                .ok_or(format!("{id}: no {k}"))
+        };
         let num = |k: &str| r[k].as_f64().ok_or(format!("{id}: no {k}"));
         let flag = r["flag"].as_bool().unwrap_or(false);
-        let options: Vec<String> =
-            r["options"].as_array().into_iter().flatten().filter_map(|o| o.as_str().map(str::to_string)).collect();
+        let options: Vec<String> = r["options"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|o| o.as_str().map(str::to_string))
+            .collect();
         let (unit, min, max) = if flag {
             ("flag".to_string(), 0.0, 1.0)
         } else if !options.is_empty() {
@@ -257,12 +277,20 @@ fn parse_defs(text: &str) -> Result<Vec<RuleDef>, String> {
             flag,
             options,
             tier: match r["tier"].as_str() {
-                Some(t) => Some(Tier::parse(t).ok_or(format!("{id}: tier must be hard, strong, medium or weak"))?),
+                Some(t) => Some(
+                    Tier::parse(t)
+                        .ok_or(format!("{id}: tier must be hard, strong, medium or weak"))?,
+                ),
                 None => None,
             },
             weight: r["weight"].as_f64().unwrap_or(1.0),
             why: r["why"].as_str().unwrap_or_default().to_string(),
-            norm: r["norm"].as_array().into_iter().flatten().filter_map(|k| k.as_str().map(str::to_string)).collect(),
+            norm: r["norm"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|k| k.as_str().map(str::to_string))
+                .collect(),
             id,
         };
         if (d.group == "goal") != d.tier.is_some() {
@@ -273,7 +301,11 @@ fn parse_defs(text: &str) -> Result<Vec<RuleDef>, String> {
         }
         d.default = match &r["default"] {
             J::Null => None,
-            v => Some(d.parse_value(v).ok_or(format!("{}: default must be {}", d.id, d.takes()))?),
+            v => Some(d.parse_value(v).ok_or(format!(
+                "{}: default must be {}",
+                d.id,
+                d.takes()
+            ))?),
         };
         if d.min > d.max || d.default.is_some_and(|x| !d.contains(x)) {
             return Err(format!("{}: default outside {}", d.id, d.range()));
@@ -314,7 +346,10 @@ pub fn norms_from(dim: impl Fn(&str) -> Option<(J, String)>) -> J {
         };
         // a null value is a source that sets no limit (the pack check allows it only so)
         if value.is_null() {
-            out.insert(d.id.clone(), json!({"value": null, "unlimited": true, "cite": cite}));
+            out.insert(
+                d.id.clone(),
+                json!({"value": null, "unlimited": true, "cite": cite}),
+            );
         } else if d.parse_value(&value).is_some_and(|x| d.contains(x)) {
             out.insert(d.id.clone(), json!({"value": value, "cite": cite}));
         }
@@ -349,17 +384,20 @@ impl RuleSet {
     }
 
     fn top(&self, id: &str, pick: impl Fn(&Override) -> Option<f64>) -> Option<(f64, Layer)> {
-        Layer::OVER
-            .iter()
-            .rev()
-            .find_map(|l| self.layers[l.slot()?].get(id).and_then(&pick).map(|x| (x, *l)))
+        Layer::OVER.iter().rev().find_map(|l| {
+            self.layers[l.slot()?]
+                .get(id)
+                .and_then(&pick)
+                .map(|x| (x, *l))
+        })
     }
 
     /// The value in force and the layer it comes from; `None` for an unknown rule or one only
     /// a preset decides and none did.
     pub fn resolve(&self, id: &str) -> Option<(f64, Layer)> {
         let d = def(id)?;
-        self.top(id, |o| o.value).or(d.default.map(|x| (x, Layer::Builtin)))
+        self.top(id, |o| o.value)
+            .or(d.default.map(|x| (x, Layer::Builtin)))
     }
 
     pub fn value(&self, id: &str) -> Option<f64> {
@@ -369,7 +407,8 @@ impl RuleSet {
     /// The value in force. Panics for a rule without a built-in default that no layer set:
     /// the builder reads only rules with a default.
     pub fn get(&self, id: &str) -> f64 {
-        self.value(id).unwrap_or_else(|| panic!("rule {id}: unknown or without a value"))
+        self.value(id)
+            .unwrap_or_else(|| panic!("rule {id}: unknown or without a value"))
     }
 
     pub fn source(&self, id: &str) -> Option<Layer> {
@@ -379,7 +418,8 @@ impl RuleSet {
     /// Weight of the rule as a soft goal within its tier: the highest layer that set one, else
     /// the built-in weight (1 for a rule that is not a goal).
     pub fn weight(&self, id: &str) -> f64 {
-        self.top(id, |o| o.weight).map_or_else(|| def(id).map_or(1.0, |d| d.weight), |w| w.0)
+        self.top(id, |o| o.weight)
+            .map_or_else(|| def(id).map_or(1.0, |d| d.weight), |w| w.0)
     }
 
     /// The tier in force: the highest layer that set a tier or `hard`, else the built-in tier.
@@ -395,7 +435,9 @@ impl RuleSet {
             }
             match o.hard {
                 Some(true) => return Some(Tier::Hard),
-                Some(false) => return builtin.map(|t| if t == Tier::Hard { Tier::Strong } else { t }),
+                Some(false) => {
+                    return builtin.map(|t| if t == Tier::Hard { Tier::Strong } else { t })
+                }
                 None => {}
             }
         }
@@ -453,7 +495,9 @@ impl RuleSet {
     }
 
     fn slot_of(&mut self, layer: Layer, id: &str) -> Result<&mut Override, RuleError> {
-        let k = layer.slot().ok_or_else(|| err(id, "the built-in layer is read only"))?;
+        let k = layer
+            .slot()
+            .ok_or_else(|| err(id, "the built-in layer is read only"))?;
         def(id).ok_or_else(|| err(id, "no such rule"))?;
         Ok(self.layers[k].entry(id.to_string()).or_default())
     }
@@ -472,7 +516,9 @@ impl RuleSet {
     /// choice's option name.
     pub fn set_json(&mut self, layer: Layer, id: &str, v: &J) -> Result<(), RuleError> {
         let d = def(id).ok_or_else(|| err(id, "no such rule"))?;
-        let x = d.parse_value(v).ok_or_else(|| err(id, format!("must be {}", d.takes())))?;
+        let x = d
+            .parse_value(v)
+            .ok_or_else(|| err(id, format!("must be {}", d.takes())))?;
         self.set(layer, id, x)
     }
 
@@ -516,7 +562,9 @@ impl RuleSet {
 
     /// The rules `layer` overrides, in id order.
     pub fn overridden(&self, layer: Layer) -> Vec<&str> {
-        layer.slot().map_or(vec![], |k| self.layers[k].keys().map(String::as_str).collect())
+        layer.slot().map_or(vec![], |k| {
+            self.layers[k].keys().map(String::as_str).collect()
+        })
     }
 
     /// Applies `{id: value | {value?, weight?, hard?}}` at `layer`: every entry is checked and
@@ -538,7 +586,10 @@ impl RuleSet {
                     let known = ["value", "weight", "hard", "tier"];
                     let tier = g.get("tier").map(|t| t.as_str().and_then(Tier::parse));
                     if let Some(k) = g.keys().find(|k| !known.contains(&k.as_str())) {
-                        Err(err(id, format!("unknown field {k}; use value, weight, hard, tier")))
+                        Err(err(
+                            id,
+                            format!("unknown field {k}; use value, weight, hard, tier"),
+                        ))
                     } else if tier == Some(None) {
                         Err(err(id, "tier is hard, strong, medium or weak"))
                     } else {
@@ -627,7 +678,10 @@ impl RuleSet {
 
     /// Every value in force, for fast reads while building.
     fn values(&self) -> HashMap<String, f64> {
-        defs().iter().filter_map(|d| self.value(&d.id).map(|x| (d.id.clone(), x))).collect()
+        defs()
+            .iter()
+            .filter_map(|d| self.value(&d.id).map(|x| (d.id.clone(), x)))
+            .collect()
     }
 }
 

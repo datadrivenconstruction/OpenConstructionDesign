@@ -9,8 +9,8 @@ use crate::editor::{Editor, Sel};
 use crate::ui_kit as kit;
 use ddc_model::Model;
 use ddc_ui::theme::{space, Role};
-use ddc_ui::widgets::type_pick::{Pick, PickItem, PickTexts, TypePick};
 use ddc_ui::widgets;
+use ddc_ui::widgets::type_pick::{Pick, PickItem, PickTexts, TypePick};
 use ddc_ui::Theme;
 use egui::{self, RichText};
 use std::cell::RefCell;
@@ -183,17 +183,15 @@ pub fn as_selection(insts: &[Inst]) -> Vec<Sel> {
 pub fn preview(insts: &[Inst], ru: bool) -> String {
     let lv: BTreeSet<i64> = insts.iter().map(|i| i.level).collect();
     let (n, m) = (insts.len(), lv.len());
-    crate::tr_lang(ru, "type_dialog.rt.preview", &[("n", n.to_string().as_str()), ("m", m.to_string().as_str())])
+    crate::tr_lang(
+        ru,
+        "type_dialog.rt.preview",
+        &[("n", n.to_string().as_str()), ("m", m.to_string().as_str())],
+    )
 }
 
 /// Replace the type on all instances in one operation (one undo step); returns the number changed.
-pub fn apply(
-    ed: &mut Editor,
-    act: Act,
-    to: i64,
-    project: bool,
-    ru: bool,
-) -> Result<usize, String> {
+pub fn apply(ed: &mut Editor, act: Act, to: i64, project: bool, ru: bool) -> Result<usize, String> {
     let level = (!project).then_some(ed.level);
     let insts = instances(&ed.model, act, level);
     if insts.is_empty() {
@@ -452,7 +450,11 @@ pub fn show(ctx: &egui::Context, th: &Theme, ru: bool, ed: &mut Editor) {
     if ok {
         if let Some(to) = r.to {
             if let Err(e) = apply(ed, r.act, to, r.project, ru) {
-                ed.status = Some(crate::tr_lang(ru, "type_dialog.rt.not_replaced", &[("e", e.as_str())]));
+                ed.status = Some(crate::tr_lang(
+                    ru,
+                    "type_dialog.rt.not_replaced",
+                    &[("e", e.as_str())],
+                ));
             }
         }
     }
@@ -477,8 +479,14 @@ pub(crate) fn two_levels() -> Editor {
     ed.current_type = 0;
     walls(&mut ed, &[((0.0, 2.0), (6.0, 2.0))]);
     ed.set_level(l1);
-    ed.model.sql().execute("UPDATE level SET name='Ground' WHERE id=?1", [l1]).unwrap();
-    ed.model.sql().execute("UPDATE wall_type SET name='Type '||id", []).unwrap();
+    ed.model
+        .sql()
+        .execute("UPDATE level SET name='Ground' WHERE id=?1", [l1])
+        .unwrap();
+    ed.model
+        .sql()
+        .execute("UPDATE wall_type SET name='Type '||id", [])
+        .unwrap();
     ed
 }
 
@@ -502,15 +510,23 @@ pub(crate) fn layout_probe(ru: bool, case: Case) -> crate::layout_contract::Prob
     let mut ed = two_levels();
     let (from, second) = (ed.types[1].id, ed.types[2].id);
     let act = if case == Case::NoOther {
-        let id = ed.model.add_mep_system("Sys", ddc_model::SystemKind::ColdWater).unwrap();
+        let id = ed
+            .model
+            .add_mep_system("Sys", ddc_model::SystemKind::ColdWater)
+            .unwrap();
         Act::Type(Fam::Mep, id)
     } else {
         Act::Type(Fam::Wall, from)
     };
     if case == Case::Many {
         for i in 0..13 {
-            let lay = ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 };
-            ed.model.add_wall_type(&format!("Extra {i}"), &[lay]).unwrap();
+            let lay = ddc_model::LayerSpec {
+                material: "Brick".into(),
+                thickness: 0.2,
+            };
+            ed.model
+                .add_wall_type(&format!("Extra {i}"), &[lay])
+                .unwrap();
         }
     }
     open(act);
@@ -533,7 +549,11 @@ mod tests {
     }
 
     fn lefts(p: &crate::layout_contract::Probe, role: Ak) -> Vec<f32> {
-        p.controls.iter().filter(|c| c.role == role).map(|c| c.rect.left()).collect()
+        p.controls
+            .iter()
+            .filter(|c| c.role == role)
+            .map(|c| c.rect.left())
+            .collect()
     }
 
     #[test]
@@ -549,7 +569,10 @@ mod tests {
             let inset = space::XXS;
             // the tree lists nodes by id, not by place: the first pill is the leftmost one
             let first = pills.iter().copied().fold(f32::MAX, f32::min);
-            assert!((first - inset - x).abs() < 0.5, "ru={ru}: dropdown {x} pills {pills:?}");
+            assert!(
+                (first - inset - x).abs() < 0.5,
+                "ru={ru}: dropdown {x} pills {pills:?}"
+            );
         }
     }
 
@@ -564,7 +587,10 @@ mod tests {
             // the button is drawn in the language of the dialog
             let p = layout_probe(ru, Case::Fresh);
             let want = crate::tr_str(ru, "type_dialog.rt.replace");
-            let b = p.controls.iter().find(|c| c.role == Ak::Button && c.label == want);
+            let b = p
+                .controls
+                .iter()
+                .find(|c| c.role == Ak::Button && c.label == want);
             assert!(b.is_some(), "ru={ru}: {:?}", p.controls);
         }
         assert_ne!(blocked(None, false, false), blocked(None, false, true));
@@ -574,7 +600,11 @@ mod tests {
     fn no_other_types_shows_the_note_and_no_dropdown() {
         for ru in [false, true] {
             let p = layout_probe(ru, Case::NoOther);
-            assert!(lefts(&p, Ak::ComboBox).is_empty(), "ru={ru}: {:?}", p.controls);
+            assert!(
+                lefts(&p, Ak::ComboBox).is_empty(),
+                "ru={ru}: {:?}",
+                p.controls
+            );
             assert_eq!(lefts(&p, Ak::RadioButton).len(), 2, "ru={ru}");
             let cancel = crate::tr_str(ru, "type_dialog.rt.cancel");
             assert!(p.controls.iter().any(|c| c.label == cancel), "ru={ru}");
@@ -587,7 +617,11 @@ mod tests {
         assert!(searchable(SEARCH_OVER + 1));
         for ru in [false, true] {
             let p = layout_probe(ru, Case::Many);
-            assert!(!lefts(&p, Ak::ComboBox).is_empty(), "ru={ru}: {:?}", p.controls);
+            assert!(
+                !lefts(&p, Ak::ComboBox).is_empty(),
+                "ru={ru}: {:?}",
+                p.controls
+            );
         }
     }
 
@@ -597,8 +631,12 @@ mod tests {
             for case in [Case::Fresh, Case::Chosen, Case::NoOther] {
                 let p = layout_probe(ru, case);
                 let any = p.controls.iter().any(|c| cyr(&c.label));
-                let en_bad: Vec<&str> =
-                    p.controls.iter().map(|c| c.label.as_str()).filter(|l| cyr(l)).collect();
+                let en_bad: Vec<&str> = p
+                    .controls
+                    .iter()
+                    .map(|c| c.label.as_str())
+                    .filter(|l| cyr(l))
+                    .collect();
                 if ru {
                     assert!(any, "{case:?}: no Russian label");
                 } else {

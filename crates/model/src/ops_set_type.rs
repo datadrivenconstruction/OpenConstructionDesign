@@ -13,7 +13,9 @@
 use ddc_ops::{Cat, Field, Ref, TypeOp, Value};
 use rusqlite::OptionalExtension;
 
-use super::super::{bad_ref, bad_value, length_of, resolve, table, text_of, unsupported, Fail, Run};
+use super::super::{
+    bad_ref, bad_value, length_of, resolve, table, text_of, unsupported, Fail, Run,
+};
 use crate::ops::Inv;
 use crate::{Edit, LayerSpec, MemberShape, Model};
 
@@ -44,12 +46,16 @@ pub(super) fn type_op(m: &mut Model, run: &mut Run, op: &TypeOp) -> Result<(), F
             (target, &renamed[..], true)
         }
         TypeOp::Set { target, fields } => (target, fields.as_slice(), false),
-        TypeOp::Duplicate { slot, from, name, fields } => {
-            return duplicate(m, run, *slot, from, name, fields)
-        }
-        TypeOp::Delete { target, replace_with } => {
-            return delete(m, run, target, replace_with.as_ref())
-        }
+        TypeOp::Duplicate {
+            slot,
+            from,
+            name,
+            fields,
+        } => return duplicate(m, run, *slot, from, name, fields),
+        TypeOp::Delete {
+            target,
+            replace_with,
+        } => return delete(m, run, target, replace_with.as_ref()),
     };
     if fields.is_empty() {
         return Err(bad_value("`type.set` without fields").at("/fields"));
@@ -84,17 +90,23 @@ fn duplicate(
     let (cat, src) = resolve(m, run, from).map_err(|e| e.at("/from"))?;
     let cat = if cat == Cat::Type { Cat::WallType } else { cat };
     if !is_type(cat) {
-        return Err(bad_ref(format!("{} is not a type row (wtype:, stype:, mtype:)", from.label()))
-            .at("/from"));
+        return Err(bad_ref(format!(
+            "{} is not a type row (wtype:, stype:, mtype:)",
+            from.label()
+        ))
+        .at("/from"));
     }
     let name = name.trim();
     if name.is_empty() {
         return Err(bad_value("`type.duplicate` needs a non-empty name").at("/name"));
     }
     let t = table(cat).ok_or_else(|| unsupported("no table for the type"))?;
-    let used: Option<i64> = m
-        .db
-        .query_row(&format!("SELECT id FROM {t} WHERE name=?1 LIMIT 1"), [name], |r| r.get(0))
+    let used: Option<i64> =
+        m.db.query_row(
+            &format!("SELECT id FROM {t} WHERE name=?1 LIMIT 1"),
+            [name],
+            |r| r.get(0),
+        )
         .optional()?;
     if let Some(o) = used {
         return Err(bad_value(format!(
@@ -164,8 +176,11 @@ fn delete(m: &mut Model, run: &mut Run, target: &Ref, with: Option<&Ref>) -> Res
     let label = Ref::id(cat, id).label();
     let mut used = Vec::new();
     for &(t, col, ic) in users(cat) {
-        let mut st = m.db.prepare(&format!("SELECT id FROM {t} WHERE {col}=?1 ORDER BY id"))?;
-        let ids: Vec<i64> = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        let mut st =
+            m.db.prepare(&format!("SELECT id FROM {t} WHERE {col}=?1 ORDER BY id"))?;
+        let ids: Vec<i64> = st
+            .query_map([id], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
         used.push((t, col, ic, ids));
     }
     let count: usize = used.iter().map(|u| u.3.len()).sum();
@@ -183,7 +198,11 @@ fn delete(m: &mut Model, run: &mut Run, target: &Ref, with: Option<&Ref>) -> Res
             .at("/target"));
         };
         let (wcat, to) = resolve(m, run, with).map_err(|e| e.at("/replace_with"))?;
-        let wcat = if wcat == Cat::Type { Cat::WallType } else { wcat };
+        let wcat = if wcat == Cat::Type {
+            Cat::WallType
+        } else {
+            wcat
+        };
         if wcat != cat {
             return Err(bad_value(format!(
                 "{} is not a type of the same kind as {label}",
@@ -215,7 +234,9 @@ fn delete(m: &mut Model, run: &mut Run, target: &Ref, with: Option<&Ref>) -> Res
         })?;
         for (_, _, ic, ids) in &used {
             if let Some(ic) = ic {
-                run.receipt.changed.extend(ids.iter().map(|&i| Ref::id(*ic, i)));
+                run.receipt
+                    .changed
+                    .extend(ids.iter().map(|&i| Ref::id(*ic, i)));
             }
         }
     }
@@ -270,8 +291,14 @@ pub(super) fn type_own(
             }
         }
     }
-    let mut edits: Vec<Edit> =
-        layers.into_iter().map(|(pos, layer)| Edit::Layer { wtype: id, pos, layer }).collect();
+    let mut edits: Vec<Edit> = layers
+        .into_iter()
+        .map(|(pos, layer)| Edit::Layer {
+            wtype: id,
+            pos,
+            layer,
+        })
+        .collect();
     let Some(name) = name else { return Ok(edits) };
     match cat {
         Cat::WallType => edits.insert(0, Edit::WallType { id, name }),
@@ -316,7 +343,11 @@ fn layer_field(
         return Err(bad_ref(format!(
             "{label}: field `{}`: no layer {pos} (layers: {})",
             f.name,
-            if known.is_empty() { "none".to_owned() } else { known.join(", ") }
+            if known.is_empty() {
+                "none".to_owned()
+            } else {
+                known.join(", ")
+            }
         )));
     };
     let i = match out.iter().position(|(p, _)| *p == pos) {
@@ -331,13 +362,19 @@ fn layer_field(
         "material" => {
             let text = text_of(f).map(|t| t.trim().to_owned()).unwrap_or_default();
             if text.is_empty() {
-                return Err(bad_value(format!("{label}: `{}` needs non-empty text", f.name)));
+                return Err(bad_value(format!(
+                    "{label}: `{}` needs non-empty text",
+                    f.name
+                )));
             }
             layer.material = text;
         }
         "thickness" => {
             let t = length_of(f).map_err(|_| {
-                bad_value(format!("{label}: `{}` needs a length with a unit (m, mm, ...)", f.name))
+                bad_value(format!(
+                    "{label}: `{}` needs a length with a unit (m, mm, ...)",
+                    f.name
+                ))
             })?;
             if !(t > 0.0) {
                 return Err(bad_value(format!("{label}: `{}` must be above 0", f.name)));
@@ -346,20 +383,26 @@ fn layer_field(
         }
         other => {
             return Err(unsupported(format!(
-                "{label}: field `{}`: layer attribute `{other}` is not settable (material, thickness)",
-                f.name
-            )))
+            "{label}: field `{}`: layer attribute `{other}` is not settable (material, thickness)",
+            f.name
+        )))
         }
     }
     Ok(())
 }
 
 fn wall_layers(m: &Model, id: i64) -> Result<Vec<(i64, LayerSpec)>, Fail> {
-    let mut st = m
-        .db
-        .prepare("SELECT pos, material, thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos")?;
+    let mut st = m.db.prepare(
+        "SELECT pos, material, thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos",
+    )?;
     let rows = st.query_map([id], |r| {
-        Ok((r.get(0)?, LayerSpec { material: r.get(1)?, thickness: r.get(2)? }))
+        Ok((
+            r.get(0)?,
+            LayerSpec {
+                material: r.get(1)?,
+                thickness: r.get(2)?,
+            },
+        ))
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
@@ -371,9 +414,8 @@ fn free_name(m: &Model, cat: Cat, id: i64, label: &str, f: &Field) -> Result<Str
         .trim()
         .to_owned();
     let t = table(cat).ok_or_else(|| unsupported(format!("{label}: no table")))?;
-    let other: Option<i64> = m
-        .db
-        .query_row(
+    let other: Option<i64> =
+        m.db.query_row(
             &format!("SELECT id FROM {t} WHERE name=?1 AND id<>?2 LIMIT 1"),
             rusqlite::params![name, id],
             |r| r.get(0),
@@ -392,16 +434,25 @@ fn slab_layers(m: &Model, id: i64) -> Result<Vec<LayerSpec>, Fail> {
     let mut st = m
         .db
         .prepare("SELECT material, thickness FROM slab_type_layer WHERE stype=?1 ORDER BY pos")?;
-    let rows = st.query_map([id], |r| Ok(LayerSpec { material: r.get(0)?, thickness: r.get(1)? }))?;
+    let rows = st.query_map([id], |r| {
+        Ok(LayerSpec {
+            material: r.get(0)?,
+            thickness: r.get(1)?,
+        })
+    })?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
 fn member_row(m: &Model, id: i64, label: &str) -> Result<(MemberShape, String), Fail> {
-    let (shape, material): (String, String) =
-        m.db.query_row("SELECT shape, material FROM member_type WHERE id=?1", [id], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })?;
-    let shape = MemberShape::parse(&shape)
-        .ok_or_else(|| bad_value(format!("{label}: stored section \"{shape}\" does not parse")))?;
+    let (shape, material): (String, String) = m.db.query_row(
+        "SELECT shape, material FROM member_type WHERE id=?1",
+        [id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let shape = MemberShape::parse(&shape).ok_or_else(|| {
+        bad_value(format!(
+            "{label}: stored section \"{shape}\" does not parse"
+        ))
+    })?;
     Ok((shape, material))
 }

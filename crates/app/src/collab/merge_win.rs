@@ -79,7 +79,9 @@ fn begin(w: &mut MergeWin, a: &mut EditorApp, path: PathBuf) {
     let source = path.clone();
     let work = work_dir("merge");
     let dir = work.clone();
-    let job = Job::spawn(work, move |c| worker(&line, &source, &dir, model.as_deref(), c));
+    let job = Job::spawn(work, move |c| {
+        worker(&line, &source, &dir, model.as_deref(), c)
+    });
     w.stage = Stage::Working(path, job);
 }
 
@@ -155,7 +157,10 @@ fn poll(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
         Polled::Done(v) => v,
         Polled::Pending => return,
         Polled::Lost => {
-            w.stage = Stage::Refused(a.sh.cat.tf("merge.failed", &[("e", &crate::jobs::internal_error())]));
+            w.stage = Stage::Refused(
+                a.sh.cat
+                    .tf("merge.failed", &[("e", &crate::jobs::internal_error())]),
+            );
             return;
         }
     };
@@ -232,10 +237,16 @@ fn conflicts(ui: &mut egui::Ui, a: &EditorApp, r: &mut Review, out: &mut Vec<Row
             "merge.resolve",
             &[("n", &r.plan.conflicts.len().to_string())],
         ));
-        if ddc_ui::widgets::Button::secondary(&c.t("merge.all_mine")).show(ui, &a.sh.theme).clicked() {
+        if ddc_ui::widgets::Button::secondary(&c.t("merge.all_mine"))
+            .show(ui, &a.sh.theme)
+            .clicked()
+        {
             r.picks.clear();
         }
-        if ddc_ui::widgets::Button::secondary(&c.t("merge.all_theirs")).show(ui, &a.sh.theme).clicked() {
+        if ddc_ui::widgets::Button::secondary(&c.t("merge.all_theirs"))
+            .show(ui, &a.sh.theme)
+            .clicked()
+        {
             for cf in &r.plan.conflicts {
                 r.picks.insert((cf.table.clone(), cf.id), Pick::Theirs);
             }
@@ -263,7 +274,8 @@ fn conflicts(ui: &mut egui::Ui, a: &EditorApp, r: &mut Review, out: &mut Vec<Row
                             let items = [c.t("merge.mine"), c.t("merge.theirs")];
                             let refs: Vec<&str> = items.iter().map(String::as_str).collect();
                             let cur = usize::from(matches!(pick, Pick::Theirs));
-                            if let Some(i) = ddc_ui::widgets::segmented(ui, &a.sh.theme, &refs, cur) {
+                            if let Some(i) = ddc_ui::widgets::segmented(ui, &a.sh.theme, &refs, cur)
+                            {
                                 pick = if i == 1 { Pick::Theirs } else { Pick::Mine };
                             }
                         });
@@ -342,28 +354,36 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
         Stage::Working(path, job) => {
             let text = a.sh.cat.tf("merge.working", &[("file", &file_label(path))]);
             let mut open = true;
-            kit::Dialog::new("collab.merge.work", title.as_str(), kit::DialogSize::Confirm)
-                .id(egui::Id::new("ddc_merge"))
-                .open(&mut open)
-                .show(ctx, |ui| {
-                    cancel = working_body(ui, &a.sh.cat, &text, job.elapsed());
-                });
+            kit::Dialog::new(
+                "collab.merge.work",
+                title.as_str(),
+                kit::DialogSize::Confirm,
+            )
+            .id(egui::Id::new("ddc_merge"))
+            .open(&mut open)
+            .show(ctx, |ui| {
+                cancel = working_body(ui, &a.sh.cat, &text, job.elapsed());
+            });
             cancel |= !open;
         }
         Stage::Refused(msg) => {
             let mut open = true;
-            kit::Dialog::new("collab.merge.refused", title.as_str(), kit::DialogSize::Confirm)
-                .id(egui::Id::new("ddc_merge"))
-                .open(&mut open)
-                .show(ctx, |ui| {
-                    ui.colored_label(a.sh.theme.c("warning"), msg.as_str());
-                    ui.add_space(a.sh.theme.d().gap);
-                    kit::dialog_footer(ui, |ui| {
-                        if kit::primary_action(ui, a.sh.cat.t("merge.close"), None) {
-                            close = true;
-                        }
-                    });
+            kit::Dialog::new(
+                "collab.merge.refused",
+                title.as_str(),
+                kit::DialogSize::Confirm,
+            )
+            .id(egui::Id::new("ddc_merge"))
+            .open(&mut open)
+            .show(ctx, |ui| {
+                ui.colored_label(a.sh.theme.c("warning"), msg.as_str());
+                ui.add_space(a.sh.theme.d().gap);
+                kit::dialog_footer(ui, |ui| {
+                    if kit::primary_action(ui, a.sh.cat.t("merge.close"), None) {
+                        close = true;
+                    }
                 });
+            });
             close |= !open;
         }
         Stage::Review(r) => {
@@ -378,7 +398,12 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
                         ui.label(a.sh.cat.t("merge.nothing"));
                     } else {
                         counts(ui, a, &r.plan);
-                        if ddc_ui::widgets::Button::secondary(&a.sh.cat.t("collab_diff.reveal.start")).show(ui, &a.sh.theme).clicked() {
+                        if ddc_ui::widgets::Button::secondary(
+                            &a.sh.cat.t("collab_diff.reveal.start"),
+                        )
+                        .show(ui, &a.sh.theme)
+                        .clicked()
+                        {
                             crate::reveal::request(crate::reveal::from_merge(&r.plan), false);
                         }
                     }
@@ -409,7 +434,8 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
         }
     }
     if cancel && cancel_work(w).is_some() {
-        a.sh.toasts.push(Level::Info, a.sh.cat.t("collab.cancelled"), None);
+        a.sh.toasts
+            .push(Level::Info, a.sh.cat.t("collab.cancelled"), None);
     }
     for Row::Show(t, id) in rows {
         select(a, &t, id);
@@ -428,7 +454,9 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
                         ],
                     );
                     let msg = if rep.locked > 0 {
-                        let more = a.sh.cat.tf("merge.locked", &[("n", &rep.locked.to_string())]);
+                        let more =
+                            a.sh.cat
+                                .tf("merge.locked", &[("n", &rep.locked.to_string())]);
                         format!("{msg} {more}")
                     } else {
                         msg
@@ -482,7 +510,11 @@ mod tests {
         let before = std::fs::read(&mine).unwrap();
         let work = d.join("ddc-collab-1-0-merge");
         let (go, gate) = std::sync::mpsc::channel::<()>();
-        let (m, wk, src) = (mine.to_string_lossy().into_owned(), work.clone(), theirs.clone());
+        let (m, wk, src) = (
+            mine.to_string_lossy().into_owned(),
+            work.clone(),
+            theirs.clone(),
+        );
         let job = Job::spawn(work.clone(), move |c| {
             let _ = gate.recv();
             worker(&line, &src, &wk, Some(&m), c)
@@ -496,10 +528,16 @@ mod tests {
         assert_eq!(job.state(), JobState::Cancelled);
         go.send(()).unwrap();
         job.join();
-        assert!(matches!(job.poll(), Polled::Pending), "late result is ignored");
+        assert!(
+            matches!(job.poll(), Polled::Pending),
+            "late result is ignored"
+        );
         assert_eq!(std::fs::read(&mine).unwrap(), before);
         assert!(!work.exists(), "cancelled before any copy was made");
-        assert!(cancel_work(&mut w).is_none(), "nothing to cancel once closed");
+        assert!(
+            cancel_work(&mut w).is_none(),
+            "nothing to cancel once closed"
+        );
     }
 
     #[test]
@@ -510,7 +548,11 @@ mod tests {
         let work = d.join("ddc-collab-1-2-merge");
         let (copied_tx, copied) = std::sync::mpsc::channel::<()>();
         let (go, gate) = std::sync::mpsc::channel::<()>();
-        let (m, wk, src) = (mine.to_string_lossy().into_owned(), work.clone(), theirs.clone());
+        let (m, wk, src) = (
+            mine.to_string_lossy().into_owned(),
+            work.clone(),
+            theirs.clone(),
+        );
         let job = Job::spawn(work.clone(), move |c| {
             worker_steps(&line, &src, &wk, Some(&m), c, move || {
                 let _ = copied_tx.send(());
@@ -526,10 +568,16 @@ mod tests {
         let mut job = cancel_work(&mut w).expect("was working");
         go.send(()).unwrap();
         job.join();
-        assert!(matches!(job.poll(), Polled::Pending), "late result is ignored");
+        assert!(
+            matches!(job.poll(), Polled::Pending),
+            "late result is ignored"
+        );
         assert_eq!(std::fs::read(&mine).unwrap(), before);
         assert!(!work.exists());
-        let kept = d.join("_archive").join("ddc-collab").join(work.file_name().unwrap());
+        let kept = d
+            .join("_archive")
+            .join("ddc-collab")
+            .join(work.file_name().unwrap());
         assert!(kept.is_dir(), "the copy is archived, not deleted");
     }
 
@@ -554,7 +602,10 @@ mod tests {
         };
         assert_eq!(job.state(), JobState::Done);
         let (prepared, plan) = got.expect("shared history");
-        assert!(plan.is_none(), "no model file given: preview runs on the UI side");
+        assert!(
+            plan.is_none(),
+            "no model file given: preview runs on the UI side"
+        );
         assert!(prepared.their.starts_with(&work) && prepared.their.is_file());
         assert_eq!(std::fs::read(&mine).unwrap(), before);
     }

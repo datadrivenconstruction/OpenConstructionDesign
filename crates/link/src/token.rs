@@ -48,7 +48,9 @@ impl TokenStore for OsKeyring {
     }
 
     fn set(&self, id: &str, token: &Secret) -> Result<(), LinkError> {
-        entry(id)?.set_password(token.expose()).map_err(|e| LinkError::Store(e.to_string()))
+        entry(id)?
+            .set_password(token.expose())
+            .map_err(|e| LinkError::Store(e.to_string()))
     }
 
     fn remove(&self, id: &str) -> Result<(), LinkError> {
@@ -66,7 +68,9 @@ impl TokenStore for OsKeyring {
     }
 
     fn set(&self, _: &str, _: &Secret) -> Result<(), LinkError> {
-        Err(LinkError::Store("no key store on this system: the link lasts for this session".into()))
+        Err(LinkError::Store(
+            "no key store on this system: the link lasts for this session".into(),
+        ))
     }
 
     fn remove(&self, _: &str) -> Result<(), LinkError> {
@@ -84,7 +88,13 @@ impl MemoryTokens {
     }
 
     pub fn ids(&self) -> Vec<String> {
-        let mut v: Vec<String> = self.0.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect();
+        let mut v: Vec<String> = self
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect();
         v.sort();
         v
     }
@@ -92,11 +102,19 @@ impl MemoryTokens {
 
 impl TokenStore for MemoryTokens {
     fn get(&self, id: &str) -> Result<Option<Secret>, LinkError> {
-        Ok(self.0.lock().unwrap_or_else(|e| e.into_inner()).get(id).cloned())
+        Ok(self
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(id)
+            .cloned())
     }
 
     fn set(&self, id: &str, token: &Secret) -> Result<(), LinkError> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).insert(id.to_string(), token.clone());
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id.to_string(), token.clone());
         Ok(())
     }
 
@@ -118,8 +136,15 @@ mod tests {
         let id = store_id(&erp, &pid);
         assert_eq!(id, format!("ddc-link/127.0.0.1:1/{pid}"));
         let s = OsKeyring;
-        s.set(&id, &Secret::new("ddcl_TEST_ONLY_round_trip_value_0123456789")).unwrap();
-        assert_eq!(s.get(&id).unwrap().unwrap().expose(), "ddcl_TEST_ONLY_round_trip_value_0123456789");
+        s.set(
+            &id,
+            &Secret::new("ddcl_TEST_ONLY_round_trip_value_0123456789"),
+        )
+        .unwrap();
+        assert_eq!(
+            s.get(&id).unwrap().unwrap().expose(),
+            "ddcl_TEST_ONLY_round_trip_value_0123456789"
+        );
         s.remove(&id).unwrap();
         assert!(s.get(&id).unwrap().is_none());
         s.remove(&id).unwrap();

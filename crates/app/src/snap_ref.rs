@@ -32,9 +32,16 @@ pub fn parse(s: &str) -> Option<SnapRef> {
 
 /// The exact point of a reference on the editor's current level, at mid-height of the wall.
 pub fn resolve(ed: &Editor, r: &SnapRef) -> Option<V3> {
-    let Target::Wall(id) = r.target else { return None };
+    let Target::Wall(id) = r.target else {
+        return None;
+    };
     let w = ed.walls.iter().find(|w| w.id == id)?;
-    let z0 = ed.levels().into_iter().find(|l| l.0 == ed.level).map_or(0.0, |l| l.2) + w.base_offset;
+    let z0 = ed
+        .levels()
+        .into_iter()
+        .find(|l| l.0 == ed.level)
+        .map_or(0.0, |l| l.2)
+        + w.base_offset;
     let (a, b) = (w.a, w.b);
     let d = b - a;
     let len = d.len();
@@ -46,7 +53,9 @@ pub fn resolve(ed: &Editor, r: &SnapRef) -> Option<V3> {
             if len == 0.0 {
                 return None;
             }
-            let half = ed.type_by_id(w.wall_type).map_or(0.0, |t| t.thickness() / 2.0);
+            let half = ed
+                .type_by_id(w.wall_type)
+                .map_or(0.0, |t| t.thickness() / 2.0);
             let n = ddc_geom::v2(-d.y / len, d.x / len);
             (a + b) * 0.5 + n * (half * f64::from(s))
         }
@@ -76,7 +85,8 @@ mod tests {
         let half = ed.type_by_id(ed.walls[0].wall_type).unwrap().thickness() / 2.0;
         assert!(near(at("side+"), v3(3.0, half, 1.5)) && near(at("side-"), v3(3.0, -half, 1.5)));
         assert!(resolve_text(&ed, "wall:9999/mid").is_none());
-        assert!(parse("wall:12/mid").is_some_and(|r| r.target == Target::Wall(12) && r.feat == Feat::Mid));
+        assert!(parse("wall:12/mid")
+            .is_some_and(|r| r.target == Target::Wall(12) && r.feat == Feat::Mid));
         for bad in ["wall:12", "door:1/mid", "wall:x/mid", "wall:1/top"] {
             assert!(parse(bad).is_none(), "{bad}");
         }

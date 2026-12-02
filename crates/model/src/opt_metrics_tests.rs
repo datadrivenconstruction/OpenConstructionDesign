@@ -9,7 +9,10 @@ use std::path::PathBuf;
 /// Adds one wall; the x offset comes from the seed, so the replay is a pure function of the recipe.
 fn lower(m: &mut Model, r: &Replay<'_>) -> Result<(), Error> {
     let p: serde_json::Value = serde_json::from_str(r.params)?;
-    let int = |k: &str| p[k].as_i64().ok_or_else(|| Error::Invalid(format!("no {k}")));
+    let int = |k: &str| {
+        p[k].as_i64()
+            .ok_or_else(|| Error::Invalid(format!("no {k}")))
+    };
     let x = (r.seed % 1000) as f64 / 10.0;
     let y = p["y"].as_f64().unwrap_or(30.0);
     m.add_wall(&WallSpec {
@@ -117,7 +120,13 @@ fn assert_cells_equal(a: &OptionMetrics, b: &OptionMetrics) {
     assert_eq!(ca.len(), cb.len());
     for (x, y) in ca.iter().zip(&cb) {
         assert_eq!((&x.key, x.unit), (&y.key, y.unit));
-        assert!(near(x.value, y.value), "{}: {} vs {}", x.key, x.value, y.value);
+        assert!(
+            near(x.value, y.value),
+            "{}: {} vs {}",
+            x.key,
+            x.value,
+            y.value
+        );
     }
 }
 
@@ -140,9 +149,8 @@ fn totals_respect_option_filter() {
     let mut fx = fixture("filter");
     let (set, a) = fx.m.add_option_set("S", "A").unwrap();
     let b = fx.m.add_option(set, "B").unwrap();
-    let w2 = fx
-        .m
-        .add_wall(&WallSpec {
+    let w2 =
+        fx.m.add_wall(&WallSpec {
             a: (0.0, 10.0),
             b: (4.0, 10.0),
             level: fx.lv,
@@ -164,7 +172,10 @@ fn totals_respect_option_filter() {
     };
     assert!(near(brick(Some(b)) - brick(Some(a)), 4.0 * 3.0 * 0.2));
     assert!(near(brick(None), brick(Some(a))));
-    assert!(near(fx.m.material_totals(None).unwrap()[0].volume, brick(None)));
+    assert!(near(
+        fx.m.material_totals(None).unwrap()[0].volume,
+        brick(None)
+    ));
 }
 
 #[test]
@@ -180,11 +191,18 @@ fn metrics_row_matches_branch_copy() {
         assert_eq!(got.totals.walls, 2, "shared wall plus the option's own");
         assert_cells_equal(&got, &want);
     }
-    let json: serde_json::Value =
-        serde_json::from_str(&option_copy_metrics(&out[0], &no_prices()).unwrap().to_json())
-            .unwrap();
+    let json: serde_json::Value = serde_json::from_str(
+        &option_copy_metrics(&out[0], &no_prices())
+            .unwrap()
+            .to_json(),
+    )
+    .unwrap();
     assert_eq!(json["units"]["area"], "m2");
-    assert!(json["cells"].as_array().unwrap().iter().all(|c| c["unit"].is_string()));
+    assert!(json["cells"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|c| c["unit"].is_string()));
 }
 
 #[test]
@@ -192,25 +210,44 @@ fn cost_missing_prices_reported() {
     let fx = fixture("cost");
     let none = fx.m.option_metrics(None, &no_prices(), false).unwrap();
     assert!(!none.cost.priced, "no price table: quantities only");
-    assert_eq!(none.cost.missing, vec!["brick".to_string(), "insul".to_string()]);
+    assert_eq!(
+        none.cost.missing,
+        vec!["brick".to_string(), "insul".to_string()]
+    );
     assert!(near(none.cost.total, 0.0));
 
-    fx.m.set_ai_policy(UNIT_COST_KEY, r#"{"brick": 100.0}"#).unwrap();
+    fx.m.set_ai_policy(UNIT_COST_KEY, r#"{"brick": 100.0}"#)
+        .unwrap();
     let prices = fx.m.unit_prices().unwrap();
     let c = fx.m.option_metrics(None, &prices, false).unwrap().cost;
     assert!(c.priced);
     assert_eq!(c.missing, vec!["insul".to_string()]);
     let brick = c.lines.iter().find(|l| l.material == "brick").unwrap();
     assert!(near(brick.volume, 5.0 * 3.0 * 0.2));
-    assert!(near(c.total, brick.volume * 100.0), "the unpriced line is not in the total");
-    assert_eq!(c.lines.iter().find(|l| l.material == "insul").unwrap().cost, None);
+    assert!(
+        near(c.total, brick.volume * 100.0),
+        "the unpriced line is not in the total"
+    );
+    assert_eq!(
+        c.lines.iter().find(|l| l.material == "insul").unwrap().cost,
+        None
+    );
 }
 
 #[test]
 fn currency_is_an_iso_code_or_none() {
     let fx = fixture("cur");
-    assert_eq!(fx.m.currency().unwrap(), None, "unset: no currency is guessed");
-    for (raw, want) in [(" jpy ", Some("JPY")), ("EUR", Some("EUR")), ("€", None), ("euro", None)] {
+    assert_eq!(
+        fx.m.currency().unwrap(),
+        None,
+        "unset: no currency is guessed"
+    );
+    for (raw, want) in [
+        (" jpy ", Some("JPY")),
+        ("EUR", Some("EUR")),
+        ("€", None),
+        ("euro", None),
+    ] {
         fx.m.set_ai_policy(CURRENCY_KEY, raw).unwrap();
         assert_eq!(fx.m.currency().unwrap().as_deref(), want, "{raw}");
     }

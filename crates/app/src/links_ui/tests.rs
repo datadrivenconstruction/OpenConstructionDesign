@@ -216,8 +216,14 @@ fn clash_row_on_current_level_frames_the_element() {
     assert!((a.plan.center.x - 110.0).abs() < 1.0 && (a.plan.center.y - 40.0).abs() < 1.0);
 }
 
-const RU: Loc = Loc { ru: true, mark: DecimalMark::Comma };
-const EN: Loc = Loc { ru: false, mark: DecimalMark::Point };
+const RU: Loc = Loc {
+    ru: true,
+    mark: DecimalMark::Comma,
+};
+const EN: Loc = Loc {
+    ru: false,
+    mark: DecimalMark::Point,
+};
 
 fn buf(a: &str, b: &str, c: &str, d: &str) -> [String; 4] {
     [a, b, c, d].map(String::from)
@@ -225,17 +231,29 @@ fn buf(a: &str, b: &str, c: &str, d: &str) -> [String; 4] {
 
 #[test]
 fn offsets_round_trip_in_both_marks_and_units() {
-    let xf = Transform { dx: 1.5, dy: -2.25, dz: 3.81, rot: 0.5 };
+    let xf = Transform {
+        dx: 1.5,
+        dy: -2.25,
+        dz: 3.81,
+        rot: 0.5,
+    };
     for units in [Units::Metric, Units::Imperial] {
         for loc in [RU, EN] {
-            let back = parse_fields(&fields(&xf, units, loc), units, loc).expect("own text reads back");
-            assert!((back.dx - xf.dx).abs() < 2e-3 && (back.dy - xf.dy).abs() < 2e-3, "{units:?}");
+            let back =
+                parse_fields(&fields(&xf, units, loc), units, loc).expect("own text reads back");
+            assert!(
+                (back.dx - xf.dx).abs() < 2e-3 && (back.dy - xf.dy).abs() < 2e-3,
+                "{units:?}"
+            );
             assert!((back.dz - xf.dz).abs() < 2e-3, "{units:?}");
             assert!((back.rot - xf.rot).abs() < 1e-3, "{units:?}");
         }
     }
     // feet and inches survive exactly: 12 ft 6 in
-    let ft = Transform { dz: 3.81, ..Default::default() };
+    let ft = Transform {
+        dz: 3.81,
+        ..Default::default()
+    };
     let back = parse_fields(&fields(&ft, Units::Imperial, RU), Units::Imperial, RU).unwrap();
     assert!((back.dz - 3.81).abs() < 1e-6);
 }
@@ -254,26 +272,44 @@ fn refused_text_writes_nothing_and_apply_is_one_undo() {
     assert!(parse_fields(&buf("abc", "0", "0", "0"), Units::Metric, RU).is_none());
     assert!(parse_fields(&buf("1", "0", "0", "x"), Units::Metric, RU).is_none());
     let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
-    apply(&mut State::default(), &mut a, Act::Add("missing/site.ifc".into()));
+    apply(
+        &mut State::default(),
+        &mut a,
+        Act::Add("missing/site.ifc".into()),
+    );
     let id = a.ed.model.links().unwrap()[0].id;
     let xf = parse_fields(&buf("1,5 m", "2 m", "0", "90"), Units::Metric, RU).unwrap();
     apply(&mut State::default(), &mut a, Act::Update(id, xf, true));
     assert_eq!(a.ed.model.link(id).unwrap().unwrap().xf, xf);
     a.ed.undo();
-    assert_eq!(a.ed.model.link(id).unwrap().unwrap().xf, Transform::default());
+    assert_eq!(
+        a.ed.model.link(id).unwrap().unwrap().xf,
+        Transform::default()
+    );
 }
 
 #[test]
 fn refused_rotation_with_valid_offsets_disables_apply_and_writes_nothing() {
     let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
-    apply(&mut State::default(), &mut a, Act::Add("missing/site.ifc".into()));
+    apply(
+        &mut State::default(),
+        &mut a,
+        Act::Add("missing/site.ifc".into()),
+    );
     let id = a.ed.model.links().unwrap()[0].id;
     let base = a.ed.model.link(id).unwrap().unwrap().xf;
     // offsets read fine, the rotation text does not
     assert!(parse_fields(&buf("1,5 m", "2 m", "0", "9o"), Units::Metric, RU).is_none());
-    let draft = Transform { dx: 1.5, dy: 2.0, ..base };
+    let draft = Transform {
+        dx: 1.5,
+        dy: 2.0,
+        ..base
+    };
     assert!(can_apply(false, &draft, &base));
-    assert!(!can_apply(true, &draft, &base), "refused text holds Apply back");
+    assert!(
+        !can_apply(true, &draft, &base),
+        "refused text holds Apply back"
+    );
     assert_eq!(a.ed.model.link(id).unwrap().unwrap().xf, base);
 }
 
@@ -289,7 +325,12 @@ fn offset_fields_render_headless_in_both_languages() {
     for loc in [RU, EN] {
         for units in [Units::Metric, Units::Imperial] {
             let ctx = font_ctx();
-            let mut draft = Transform { dx: 1.5, dy: 0.0, dz: 3.81, rot: 0.3 };
+            let mut draft = Transform {
+                dx: 1.5,
+                dy: 0.0,
+                dz: 3.81,
+                rot: 0.3,
+            };
             let before = draft;
             for _ in 0..2 {
                 let _ = ctx.run(Default::default(), |ctx| {
@@ -308,11 +349,24 @@ fn offset_fields_render_headless_in_both_languages() {
 #[test]
 fn window_uses_kit_widgets_only() {
     let src = include_str!("../links_ui.rs");
-    for raw in ["DragValue", "ui.checkbox(", "ui.button(", "egui::Button::new(", "format!(\"{:.3}\""] {
+    for raw in [
+        "DragValue",
+        "ui.checkbox(",
+        "ui.button(",
+        "egui::Button::new(",
+        "format!(\"{:.3}\"",
+    ] {
         assert!(!src.contains(raw), "raw widget left: {raw}");
     }
     assert!(src.contains("len_field(") && src.contains("number_field("));
-    for raw in ["TextEdit", "TextField", "desired_width(", "PATH_RESERVE", "560", "empty_note("] {
+    for raw in [
+        "TextEdit",
+        "TextField",
+        "desired_width(",
+        "PATH_RESERVE",
+        "560",
+        "empty_note(",
+    ] {
         assert!(!src.contains(raw), "raw widget or literal size left: {raw}");
     }
     assert!(src.contains("empty_state(") && src.contains("pinned_footer("));
@@ -339,7 +393,12 @@ fn empty_state_renders_in_both_languages_and_idle_frames_write_nothing() {
         assert!(!clicked, "an idle empty state opens no picker");
         assert!(st.refused.is_none());
         assert!(a.ed.model.links().unwrap().is_empty());
-        for k in ["links.empty", "links.empty_hint", "links.add_pick", "links.format_bad"] {
+        for k in [
+            "links.empty",
+            "links.empty_hint",
+            "links.add_pick",
+            "links.format_bad",
+        ] {
             let s = crate::tr_lang(ru, k, &[]);
             assert!(!s.is_empty() && s != k, "{k} missing for ru={ru}");
         }
@@ -361,7 +420,10 @@ fn one_primary_and_the_path_still_adds_the_same_link() {
     let act = picked(&mut refused, Some("missing/site.ifc".into()));
     assert!(matches!(&act, Some(Act::Add(p)) if p == "missing/site.ifc"));
     let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
-    let mut st = State { refused, ..State::default() };
+    let mut st = State {
+        refused,
+        ..State::default()
+    };
     apply(&mut st, &mut a, act.unwrap());
     assert!(st.refused.is_none(), "a successful add clears the notice");
     let links = a.ed.model.links().unwrap();
@@ -389,6 +451,9 @@ fn read_only_note_uses_the_secondary_text_token() {
     let src = include_str!("../links_ui.rs");
     let body = src.split("fn intro(").nth(1).expect("intro");
     let body = &body[..body.find("\n}\n").expect("end of intro")];
-    assert!(!body.contains("ui.weak("), "weak text for the read-only note");
+    assert!(
+        !body.contains("ui.weak("),
+        "weak text for the read-only note"
+    );
     assert!(body.contains("text_secondary"));
 }

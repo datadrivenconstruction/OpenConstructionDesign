@@ -45,7 +45,9 @@ impl GenError {
 impl std::fmt::Display for GenError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            GenError::Schema(v) => write!(f, "the brief does not follow ddc-brief/1: {}", v.join("; ")),
+            GenError::Schema(v) => {
+                write!(f, "the brief does not follow ddc-brief/1: {}", v.join("; "))
+            }
             GenError::Unconfirmed(v) => write!(
                 f,
                 "values the generator needs are not confirmed (status proposed or default): {}",
@@ -96,7 +98,9 @@ impl Cx<'_> {
     }
 
     fn derive(&mut self, ptr: &str, what: impl Into<String>) {
-        self.out.derived.push(json!({"pointer": ptr, "what": what.into()}));
+        self.out
+            .derived
+            .push(json!({"pointer": ptr, "what": what.into()}));
     }
 }
 
@@ -114,7 +118,10 @@ fn typology(cx: &mut Cx) -> Result<String, GenError> {
             )))
         };
     }
-    let c = cx.take("/use/category").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+    let c = cx
+        .take("/use/category")
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default();
     Ok(match c.as_str() {
         "residential_single" => "house",
         "residential_multi" => "apartment_section",
@@ -122,9 +129,9 @@ fn typology(cx: &mut Cx) -> Result<String, GenError> {
         "school" | "kindergarten" => "school",
         other => {
             return Err(GenError::Unsupported(format!(
-                "use.category '{other}' has no generator template: pin generator.template to one of {}",
-                KNOWN.join(", ")
-            )))
+            "use.category '{other}' has no generator template: pin generator.template to one of {}",
+            KNOWN.join(", ")
+        )))
         }
     }
     .to_string())
@@ -188,7 +195,11 @@ fn unit_rooms(cx: &mut Cx, ptr: &str, unit: &Value) -> Vec<Value> {
 
 /// Maps the brief to a generator spec without building anything.
 pub fn map_brief(brief: &Value) -> Result<Mapped, GenError> {
-    let mut cx = Cx { b: brief, used: BTreeSet::new(), out: Mapped::default() };
+    let mut cx = Cx {
+        b: brief,
+        used: BTreeSet::new(),
+        out: Mapped::default(),
+    };
     let typ = typology(&mut cx)?;
     let mut spec = Map::new();
     spec.insert("typology".into(), json!(typ));
@@ -197,18 +208,31 @@ pub fn map_brief(brief: &Value) -> Result<Mapped, GenError> {
     }
     if let Some(l) = cx.take("/locale") {
         let l = l.as_str().unwrap_or_default();
-        let lang = if l == "ru" || l.starts_with("ru-") { "ru" } else { "en" };
+        let lang = if l == "ru" || l.starts_with("ru-") {
+            "ru"
+        } else {
+            "en"
+        };
         if l != lang && !l.starts_with(&format!("{lang}-")) {
-            cx.derive("/locale", format!("locale '{l}' is not a generator language: names are written in English"));
+            cx.derive(
+                "/locale",
+                format!("locale '{l}' is not a generator language: names are written in English"),
+            );
         }
         spec.insert("lang".into(), json!(lang));
     }
-    let floors = cx.take("/massing/floors_above").and_then(|v| v.as_u64()).unwrap_or(1);
+    let floors = cx
+        .take("/massing/floors_above")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(1);
     spec.insert("floors".into(), json!(floors));
     if let Some(h) = cx.take("/massing/floor_height_m") {
         spec.insert("floor_height".into(), h);
     }
-    let (w, d) = (cx.take("/massing/footprint/width_m"), cx.take("/massing/footprint/depth_m"));
+    let (w, d) = (
+        cx.take("/massing/footprint/width_m"),
+        cx.take("/massing/footprint/depth_m"),
+    );
     if w.is_some() || d.is_some() {
         spec.insert("footprint".into(), json!({"width": w, "depth": d}));
     }
@@ -219,12 +243,19 @@ pub fn map_brief(brief: &Value) -> Result<Mapped, GenError> {
         spec.insert("grid".into(), g);
     }
     // piles are not built: the pointer stays unused and is reported as such
-    let found = brief.pointer("/structure/foundation").and_then(|v| v.as_str()).map(String::from);
+    let found = brief
+        .pointer("/structure/foundation")
+        .and_then(|v| v.as_str())
+        .map(String::from);
     match found.as_deref() {
         Some(k @ ("raft" | "strip")) => {
             cx.take("/structure/foundation");
             spec.insert("foundation".into(), json!(k));
-            let what = if k == "raft" { "raft 0.40 m thick under the footprint (brief gives no thickness)" } else { "strips 0.60 m wide, 0.50 m deep under exterior and party walls (brief gives no size)" };
+            let what = if k == "raft" {
+                "raft 0.40 m thick under the footprint (brief gives no thickness)"
+            } else {
+                "strips 0.60 m wide, 0.50 m deep under exterior and party walls (brief gives no size)"
+            };
             cx.derive("/structure/foundation", what.to_string());
         }
         Some(_) | None => {}
@@ -233,7 +264,10 @@ pub fn map_brief(brief: &Value) -> Result<Mapped, GenError> {
         let k = r.as_str().unwrap_or_default();
         let kind = if k == "flat" { "flat" } else { "pitched" };
         if k != "flat" && k != "gable" {
-            cx.derive("/envelope/roof", format!("'{k}' is built as a pitched roof"));
+            cx.derive(
+                "/envelope/roof",
+                format!("'{k}' is built as a pitched roof"),
+            );
         }
         let mut roof = Map::new();
         roof.insert("kind".into(), json!(kind));
@@ -245,7 +279,11 @@ pub fn map_brief(brief: &Value) -> Result<Mapped, GenError> {
         spec.insert("roof".into(), json!({"slope": s}));
     }
 
-    if let Some(units) = brief.pointer("/programme/units").and_then(|v| v.as_array()).cloned() {
+    if let Some(units) = brief
+        .pointer("/programme/units")
+        .and_then(|v| v.as_array())
+        .cloned()
+    {
         if typ == "apartment_section" || typ == "house" {
             let mut apts = vec![];
             for (i, u) in units.iter().enumerate() {
@@ -258,7 +296,10 @@ pub fn map_brief(brief: &Value) -> Result<Mapped, GenError> {
                 if per * floors != total {
                     cx.derive(
                         &format!("{p}/count"),
-                        format!("{total} units over {floors} floors: {per} per floor, {} in all", per * floors),
+                        format!(
+                            "{total} units over {floors} floors: {per} per floor, {} in all",
+                            per * floors
+                        ),
                     );
                 }
                 let rooms = unit_rooms(&mut cx, &p, u);
@@ -275,7 +316,11 @@ pub fn map_brief(brief: &Value) -> Result<Mapped, GenError> {
             }
         }
     }
-    if let Some(spaces) = brief.pointer("/programme/spaces").and_then(|v| v.as_array()).cloned() {
+    if let Some(spaces) = brief
+        .pointer("/programme/spaces")
+        .and_then(|v| v.as_array())
+        .cloned()
+    {
         let (mut all, mut ground) = (vec![], vec![]);
         for (i, s) in spaces.iter().enumerate() {
             let p = format!("/programme/spaces/{i}");
@@ -296,7 +341,9 @@ pub fn map_brief(brief: &Value) -> Result<Mapped, GenError> {
                 [] => all.push(r),
                 [0] => ground.push(r),
                 f if f.iter().all(|x| *x < 0) => {
-                    cx.out.unsupported.push(json!({"pointer": p, "reason": "storeys below ground are not generated"}));
+                    cx.out.unsupported.push(
+                        json!({"pointer": p, "reason": "storeys below ground are not generated"}),
+                    );
                 }
                 _ => {
                     cx.out.unsupported.push(json!({"pointer": p, "reason": "the generator places a room on every floor or on the ground floor only"}));
@@ -312,18 +359,33 @@ pub fn map_brief(brief: &Value) -> Result<Mapped, GenError> {
     }
     country_norms(&mut cx, &mut spec);
     // the budget is checked after the build against the rates the model holds, not by the generator
-    for p in ["/budget/amount", "/budget/currency", "/budget/includes_vat", "/budget/cost_groups"] {
+    for p in [
+        "/budget/amount",
+        "/budget/currency",
+        "/budget/includes_vat",
+        "/budget/cost_groups",
+    ] {
         cx.take(p);
     }
     let mut spec = Value::Object(spec);
     if let Some(o) = cx.take("/generator/spec_overrides") {
         merge_patch(&mut spec, &o);
-        cx.derive("/generator/spec_overrides", "merged into the spec as written, last");
+        cx.derive(
+            "/generator/spec_overrides",
+            "merged into the spec as written, last",
+        );
     }
 
     // every leaf nothing consumed is reported
-    let skip: BTreeSet<&str> =
-        ["schema", "brief_id", "project_id", "version", "provenance", "questions"].into();
+    let skip: BTreeSet<&str> = [
+        "schema",
+        "brief_id",
+        "project_id",
+        "version",
+        "provenance",
+        "questions",
+    ]
+    .into();
     let mut leaves = vec![];
     if let Some(o) = brief.as_object() {
         for (k, v) in o {
@@ -332,17 +394,27 @@ pub fn map_brief(brief: &Value) -> Result<Mapped, GenError> {
             }
         }
     }
-    let have: BTreeSet<String> =
-        cx.out.unsupported.iter().filter_map(|u| u["pointer"].as_str().map(String::from)).collect();
+    let have: BTreeSet<String> = cx
+        .out
+        .unsupported
+        .iter()
+        .filter_map(|u| u["pointer"].as_str().map(String::from))
+        .collect();
     for p in leaves {
         let covered = cx.used.contains(&p)
-            || have.iter().any(|h| p == *h || p.starts_with(&format!("{h}/")))
+            || have
+                .iter()
+                .any(|h| p == *h || p.starts_with(&format!("{h}/")))
             || cx.used.iter().any(|u| p.starts_with(&format!("{u}/")));
         if !covered {
-            cx.out.unsupported.push(json!({"pointer": p, "reason": reason(&p)}));
+            cx.out
+                .unsupported
+                .push(json!({"pointer": p, "reason": reason(&p)}));
         }
     }
-    cx.out.unsupported.sort_by(|a, b| a["pointer"].as_str().cmp(&b["pointer"].as_str()));
+    cx.out
+        .unsupported
+        .sort_by(|a, b| a["pointer"].as_str().cmp(&b["pointer"].as_str()));
     cx.out.spec = spec;
     cx.out.mapped = cx.used.into_iter().collect();
     Ok(cx.out)
@@ -352,8 +424,12 @@ pub fn map_brief(brief: &Value) -> Result<Mapped, GenError> {
 /// spec's `norms`, the lowest layer a brief or the project may still override.
 fn country_norms(cx: &mut Cx, spec: &mut Map<String, Value>) {
     use ddc_model::checks::norm_pack::{nearest_pack, PackSet};
-    let pack = cx.take("/norm_pack").and_then(|v| v.as_str().map(str::to_string));
-    let country = cx.take("/country").and_then(|v| v.as_str().map(str::to_string));
+    let pack = cx
+        .take("/norm_pack")
+        .and_then(|v| v.as_str().map(str::to_string));
+    let country = cx
+        .take("/country")
+        .and_then(|v| v.as_str().map(str::to_string));
     let (ptr, wanted) = match (&pack, &country) {
         (Some(p), _) => ("/norm_pack", p.to_lowercase()),
         (None, Some(c)) => ("/country", c.to_lowercase()),
@@ -362,15 +438,23 @@ fn country_norms(cx: &mut Cx, spec: &mut Map<String, Value>) {
     let set = PackSet::embedded();
     let id = nearest_pack(&set, &wanted);
     if id != wanted {
-        cx.derive(ptr, format!("no norm pack '{wanted}': the nearest, '{id}', is used"));
+        cx.derive(
+            ptr,
+            format!("no norm pack '{wanted}': the nearest, '{id}', is used"),
+        );
     }
     match set.resolve(&id) {
         Ok(p) => {
             spec.insert("norms".into(), crate::ai::norm_tools::rule_norms(&p));
-            cx.derive(ptr, format!("rules of norm pack '{id}' set as the norms layer of the spec"));
+            cx.derive(
+                ptr,
+                format!("rules of norm pack '{id}' set as the norms layer of the spec"),
+            );
         }
         Err(e) => {
-            cx.out.unsupported.push(json!({"pointer": ptr, "reason": format!("norm pack '{id}' cannot be read: {e}")}));
+            cx.out.unsupported.push(
+                json!({"pointer": ptr, "reason": format!("norm pack '{id}' cannot be read: {e}")}),
+            );
         }
     }
 }
@@ -407,7 +491,9 @@ fn reason(p: &str) -> &'static str {
         "quality_level" => "the generator has no rule that a quality level changes",
         "budget" => "the budget is not an input of the generator",
         "structure" => "the generator builds one structural system",
-        "country" | "norm_pack" | "depth_level" => "norms and depth are applied in the editor, not by the generator",
+        "country" | "norm_pack" | "depth_level" => {
+            "norms and depth are applied in the editor, not by the generator"
+        }
         "generator" => "the generator has no such setting",
         _ => "the generator has no input for this field",
     }
@@ -432,15 +518,22 @@ fn leaves_of(ptr: &str, v: &Value, out: &mut Vec<String>) {
 
 /// Pointers the generator uses whose provenance says a person has not confirmed them.
 pub fn unconfirmed(brief: &Value, mapped: &[String]) -> Vec<String> {
-    let Some(pv) = brief["provenance"].as_object() else { return vec![] };
+    let Some(pv) = brief["provenance"].as_object() else {
+        return vec![];
+    };
     let mut out = BTreeSet::new();
     for (k, v) in pv {
         if v["status"].as_str() == Some("confirmed") {
             continue;
         }
-        let hit = mapped.iter().any(|m| m == k || m.starts_with(&format!("{k}/")) || k.starts_with(&format!("{m}/")));
+        let hit = mapped
+            .iter()
+            .any(|m| m == k || m.starts_with(&format!("{k}/")) || k.starts_with(&format!("{m}/")));
         if hit {
-            out.insert(format!("{k} ({})", v["status"].as_str().unwrap_or("unknown")));
+            out.insert(format!(
+                "{k} ({})",
+                v["status"].as_str().unwrap_or("unknown")
+            ));
         }
     }
     out.into_iter().collect()
@@ -465,7 +558,8 @@ pub struct Report {
 /// Checks the brief, maps it, builds the project and saves it to `out` (a `.ddc`).
 pub fn generate(brief: &Value, out: &Path) -> Result<Report, GenError> {
     let (mut ed, report) = build(brief)?;
-    ed.save_project_as(out).map_err(|e| GenError::Save(e.to_string()))?;
+    ed.save_project_as(out)
+        .map_err(|e| GenError::Save(e.to_string()))?;
     Ok(report)
 }
 
@@ -486,9 +580,16 @@ pub fn brief_tool_call(m: &ddc_model::Model, brief: &Value) -> Result<Value, Gen
     }
     let stored = project_plan::stored(m).map_err(|e| GenError::Spec(e.to_string()))?;
     Ok(match stored.last() {
-        Some((pid, _)) => json!({"name": "revise_project", "args": {"project": pid, "changes": mapped.spec, "why": why}}),
+        Some((pid, _)) => {
+            json!({"name": "revise_project", "args": {"project": pid, "changes": mapped.spec, "why": why}})
+        }
         None => {
-            let title: String = brief["name"].as_str().unwrap_or("Project from the ERP brief").chars().take(80).collect();
+            let title: String = brief["name"]
+                .as_str()
+                .unwrap_or("Project from the ERP brief")
+                .chars()
+                .take(80)
+                .collect();
             json!({"name": "generate_project", "args": {"spec": mapped.spec, "title": title, "why": why}})
         }
     })
@@ -509,7 +610,12 @@ pub fn build(brief: &Value) -> Result<(Editor, Report), GenError> {
     let mep = ddc_gen::project::route_metrics(&built.project, built.spec.origin);
     let mut ed = Editor::new_in_memory().map_err(|e| GenError::Spec(e.to_string()))?;
     ed.reload().map_err(|e| GenError::Spec(e.to_string()))?;
-    let op = PlanOp::Project(ProjectOp { input: m.spec.clone(), level: ed.level, slot0: 0, pid: "P1".into() });
+    let op = PlanOp::Project(ProjectOp {
+        input: m.spec.clone(),
+        level: ed.level,
+        slot0: 0,
+        pid: "P1".into(),
+    });
     let mut slots = std::collections::HashMap::new();
     let sets = crate::ai::sets::Sets::default();
     {
@@ -525,7 +631,8 @@ pub fn build(brief: &Value) -> Result<(Editor, Report), GenError> {
         // the scratch copy is the model: the compiled steps are already written to it
         compile_one(&mut cx, &op).map_err(|e| GenError::Spec(e.0))?;
     }
-    let foundation = crate::link::foundation::build(&mut ed, &built.spec, &built.project).map_err(GenError::Spec)?;
+    let foundation = crate::link::foundation::build(&mut ed, &built.spec, &built.project)
+        .map_err(GenError::Spec)?;
     let mut counts = BTreeMap::new();
     for (k, n) in crate::headless_file::counts(&ed.model) {
         counts.insert(k.to_string(), n);
@@ -559,10 +666,19 @@ mod tests {
     #[test]
     fn country_sets_the_norms_layer_and_no_longer_counts_as_dropped() {
         let m = map_brief(&brief()).unwrap();
-        let norms = m.spec["norms"].as_object().expect("norms from the pack of the country");
+        let norms = m.spec["norms"]
+            .as_object()
+            .expect("norms from the pack of the country");
         assert!(!norms.is_empty());
-        let un: Vec<&str> = m.unsupported.iter().filter_map(|u| u["pointer"].as_str()).collect();
-        assert!(!un.contains(&"/country") && !un.contains(&"/budget/amount"), "{un:?}");
+        let un: Vec<&str> = m
+            .unsupported
+            .iter()
+            .filter_map(|u| u["pointer"].as_str())
+            .collect();
+        assert!(
+            !un.contains(&"/country") && !un.contains(&"/budget/amount"),
+            "{un:?}"
+        );
         // the quality level has no rule to change and is still named
         assert!(un.contains(&"/quality_level"), "{un:?}");
         assert!(m.mapped.contains(&"/country".to_string()));
@@ -573,7 +689,14 @@ mod tests {
         let mut b = brief();
         b["norm_pack"] = json!("zz-nowhere");
         let m = map_brief(&b).unwrap();
-        assert!(m.derived.iter().any(|d| d["pointer"] == "/norm_pack" && d["what"].as_str().unwrap().contains("nearest")), "{:?}", m.derived);
+        assert!(
+            m.derived
+                .iter()
+                .any(|d| d["pointer"] == "/norm_pack"
+                    && d["what"].as_str().unwrap().contains("nearest")),
+            "{:?}",
+            m.derived
+        );
         assert!(m.spec["norms"].is_object());
     }
 
@@ -582,25 +705,60 @@ mod tests {
         use ddc_model::{LayerSpec, MaterialRate, Model, WallSpec};
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("EG", 0.0).unwrap();
-        let t = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
-        let w = WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+        let t = m
+            .add_wall_type(
+                "w",
+                &[LayerSpec {
+                    material: "brick".into(),
+                    thickness: 0.2,
+                }],
+            )
+            .unwrap();
+        let w = WallSpec {
+            a: (0.0, 0.0),
+            b: (5.0, 0.0),
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: t,
+            offset0: None,
+        };
         m.add_wall(&w).unwrap();
         // no rates: nothing is priced and the verdict says it does not know
         let v = budget_verdict(&brief(), &mut m).unwrap();
         assert_eq!(v["within"], Value::Null);
         assert_eq!(v["unpriced_materials"], json!(["brick"]));
-        m.set_material_rate("brick", Some(&MaterialRate { value: 100.0, unit: "m3".into() })).unwrap();
+        m.set_material_rate(
+            "brick",
+            Some(&MaterialRate {
+                value: 100.0,
+                unit: "m3".into(),
+            }),
+        )
+        .unwrap();
         let v = budget_verdict(&brief(), &mut m).unwrap();
         assert_eq!(v["within"], json!(true), "3 m3 at 100 against 1000: {v}");
-        m.set_material_rate("brick", Some(&MaterialRate { value: 1000.0, unit: "m3".into() })).unwrap();
-        assert_eq!(budget_verdict(&brief(), &mut m).unwrap()["within"], json!(false));
+        m.set_material_rate(
+            "brick",
+            Some(&MaterialRate {
+                value: 1000.0,
+                unit: "m3".into(),
+            }),
+        )
+        .unwrap();
+        assert_eq!(
+            budget_verdict(&brief(), &mut m).unwrap()["within"],
+            json!(false)
+        );
         assert!(budget_verdict(&json!({"schema": "ddc-brief/1"}), &mut m).is_none());
     }
 
     // the browser build has no `link` feature: the schema gate must hold without it
     #[test]
     fn build_refuses_a_brief_off_the_schema_in_every_build() {
-        let e = build(&json!({ "schema": "ddc-brief/1", "nonsense": true })).err().expect("refused");
+        let e = build(&json!({ "schema": "ddc-brief/1", "nonsense": true }))
+            .err()
+            .expect("refused");
         assert_eq!(e.kind(), "brief_invalid", "{e}");
     }
 }

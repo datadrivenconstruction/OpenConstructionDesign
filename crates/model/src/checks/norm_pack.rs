@@ -33,15 +33,30 @@ pub const LEGACY_KINDS: [&str; 9] = [
     "cases",
     "compare",
 ];
-pub const NEW_KINDS: [&str; 6] = ["formula", "ratio", "adjacency", "stack", "distance", "programme"];
+pub const NEW_KINDS: [&str; 6] = [
+    "formula",
+    "ratio",
+    "adjacency",
+    "stack",
+    "distance",
+    "programme",
+];
 /// Unit systems a pack may display in; numbers are stored SI either way.
 pub const DISPLAY_SYSTEMS: [&str; 2] = ["metric", "imperial"];
 /// What a stated dwelling or programme area measures: outside of the walls, inside of the
 /// outer walls, the rooms only, or the rooms less some kinds (balconies, stores, shafts).
 pub const AREA_STANDARDS: [&str; 4] = ["gross", "gross_internal", "net", "usable"];
 /// Keys `applies` may hold, on a rule or a dimension.
-pub const APPLIES_KEYS: [&str; 8] =
-    ["typology", "room_kind", "region", "min_floors", "max_floors", "sprinklered", "height_min", "height_max"];
+pub const APPLIES_KEYS: [&str; 8] = [
+    "typology",
+    "room_kind",
+    "region",
+    "min_floors",
+    "max_floors",
+    "sprinklered",
+    "height_min",
+    "height_max",
+];
 /// Field names that would carry the text of a standard; packs store numbers and our own words.
 const FORBIDDEN_KEYS: [&str; 4] = ["quote", "verbatim", "excerpt", "source_text"];
 /// A paraphrase is one short sentence of our own.
@@ -132,7 +147,11 @@ fn orig_problem(orig: &J, si: &J, unit: &str) -> Option<String> {
         return Some(format!("orig: {ou} is not a {unit} unit"));
     }
     let pairs: Vec<(Option<f64>, Option<f64>)> = match (&orig["value"], si) {
-        (J::Array(a), J::Array(b)) if a.len() == b.len() => a.iter().zip(b).map(|(x, y)| (x.as_f64(), y.as_f64())).collect(),
+        (J::Array(a), J::Array(b)) if a.len() == b.len() => a
+            .iter()
+            .zip(b)
+            .map(|(x, y)| (x.as_f64(), y.as_f64()))
+            .collect(),
         (a, b) => vec![(a.as_f64(), b.as_f64())],
     };
     for (o, v) in pairs {
@@ -140,7 +159,10 @@ fn orig_problem(orig: &J, si: &J, unit: &str) -> Option<String> {
             return Some("orig: value does not match the shape of value".into());
         };
         if ((o * k) - v).abs() > 0.01 * v.abs().max(1e-6) {
-            return Some(format!("orig: {o} {ou} is {} {unit}, value says {v}", o * k));
+            return Some(format!(
+                "orig: {o} {ou} is {} {unit}, value says {v}",
+                o * k
+            ));
         }
     }
     None
@@ -163,7 +185,9 @@ fn applies_problems(a: &J, at: &str, out: &mut Vec<String>) {
             "sprinklered" => v.is_boolean(),
             "height_min" | "height_max" => v.as_f64().is_some_and(|h| (0.0..=1000.0).contains(&h)),
             _ => {
-                out.push(format!("{at}: unknown applies key {k:?} (one of {APPLIES_KEYS:?})"));
+                out.push(format!(
+                    "{at}: unknown applies key {k:?} (one of {APPLIES_KEYS:?})"
+                ));
                 continue;
             }
         };
@@ -193,8 +217,12 @@ fn forbidden_keys(v: &J, at: &str, out: &mut Vec<String>) {
 fn paraphrase_problem(v: &J, at: &str, out: &mut Vec<String>) {
     match &v["paraphrase"] {
         J::Null => {}
-        J::String(p) if p.chars().count() <= PARAPHRASE_MAX && !p.contains('\n') && !p.trim().is_empty() => {}
-        _ => out.push(format!("{at}: `paraphrase` must be one sentence of at most {PARAPHRASE_MAX} characters")),
+        J::String(p)
+            if p.chars().count() <= PARAPHRASE_MAX && !p.contains('\n') && !p.trim().is_empty() => {
+        }
+        _ => out.push(format!(
+            "{at}: `paraphrase` must be one sentence of at most {PARAPHRASE_MAX} characters"
+        )),
     }
 }
 
@@ -411,7 +439,11 @@ impl NormPack {
         self.sources.iter().find(|s| s.id == id)
     }
     pub fn programme(&self, typology: &str) -> Option<&Programme> {
-        let t = if typology == "apartment_section" { "apartment" } else { typology };
+        let t = if typology == "apartment_section" {
+            "apartment"
+        } else {
+            typology
+        };
         self.programmes.iter().find(|p| p.typology == t)
     }
     pub fn dim(&self, key: &str) -> Option<&DimItem> {
@@ -424,21 +456,36 @@ impl NormPack {
             return self.assembly_cite(rest);
         }
         let d = self.dim(key)?;
-        let title = self.source(&d.source).map_or(d.source.as_str(), |s| s.title.as_str());
+        let title = self
+            .source(&d.source)
+            .map_or(d.source.as_str(), |s| s.title.as_str());
         let mark = if d.verified { "" } else { ", unverified" };
-        Some((d.value.clone(), format!("{} {}: {}, {}{mark}", d.pack, d.key, title, d.clause)))
+        Some((
+            d.value.clone(),
+            format!("{} {}: {}, {}{mark}", d.pack, d.key, title, d.clause),
+        ))
     }
     /// `<role>.<field>` of the first assembly with that role (`exterior_wall.u_value`), cited
     /// like a dimension.
     fn assembly_cite(&self, key: &str) -> Option<(J, String)> {
         let (role, field) = key.rsplit_once('.')?;
-        let a = self.assemblies.iter().find(|a| a["role"].as_str() == Some(role))?;
+        let a = self
+            .assemblies
+            .iter()
+            .find(|a| a["role"].as_str() == Some(role))?;
         let v = a.get(field)?.clone();
         let src = a["source"].as_str().unwrap_or("");
         let title = self.source(src).map_or(src, |s| s.title.as_str());
-        let mark = if a["verified"].as_bool() == Some(true) { "" } else { ", unverified" };
+        let mark = if a["verified"].as_bool() == Some(true) {
+            ""
+        } else {
+            ", unverified"
+        };
         let id = a["id"].as_str().unwrap_or(role);
-        Some((v, format!("{} assembly {id}: {title}, {field}{mark}", self.id)))
+        Some((
+            v,
+            format!("{} assembly {id}: {title}, {field}{mark}", self.id),
+        ))
     }
     /// The pack claims every key of the reference pack (`"complete": true` in its own pack.json).
     /// A partial pack is labelled so wherever it is shown or exported.
@@ -457,7 +504,9 @@ impl NormPack {
         let area_standard = c["area_standard"].as_str().unwrap_or("net").to_string();
         Conventions {
             ground_floor: c["ground_floor"].as_i64().unwrap_or(0) as i32,
-            net_share: c["net_share"].as_f64().unwrap_or(if area_standard == "net" { 1.0 } else { 0.9 }),
+            net_share: c["net_share"]
+                .as_f64()
+                .unwrap_or(if area_standard == "net" { 1.0 } else { 0.9 }),
             area_standard,
         }
     }
@@ -701,7 +750,10 @@ fn s(v: &J, k: &str) -> String {
 fn strs(v: &J) -> Vec<String> {
     match v {
         J::String(x) => vec![x.clone()],
-        J::Array(a) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
+        J::Array(a) => a
+            .iter()
+            .filter_map(|x| x.as_str().map(String::from))
+            .collect(),
         _ => vec![],
     }
 }
@@ -724,7 +776,8 @@ pub fn valid_pack_id(id: &str) -> bool {
     let head = parts.next().unwrap_or("");
     let ok = |p: &str, lo: usize, hi: usize| {
         (lo..=hi).contains(&p.len())
-            && p.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+            && p.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
     };
     ok(head, 2, 10) && head.chars().all(|c| c.is_ascii_lowercase()) && {
         let rest: Vec<&str> = parts.collect();
@@ -756,7 +809,8 @@ impl PackSet {
         for (path, text) in sorted {
             let path = path.replace('\\', "/");
             let Some((id, rest)) = path.split_once('/') else {
-                self.problems.push(format!("{path}: not inside a pack folder"));
+                self.problems
+                    .push(format!("{path}: not inside a pack folder"));
                 continue;
             };
             let v: J = match serde_json::from_str(text) {
@@ -795,7 +849,11 @@ impl PackSet {
                 if p.is_dir() {
                     walk(base, &p, out)?;
                 } else if p.extension().is_some_and(|x| x == "json") {
-                    let rel = p.strip_prefix(base).unwrap_or(&p).to_string_lossy().to_string();
+                    let rel = p
+                        .strip_prefix(base)
+                        .unwrap_or(&p)
+                        .to_string_lossy()
+                        .to_string();
                     out.push((rel, std::fs::read_to_string(&p)?));
                 }
             }
@@ -841,7 +899,11 @@ impl PackSet {
         let mut problems: Vec<String> = self
             .problems
             .iter()
-            .filter(|p| chain.iter().any(|c| p.starts_with(&format!("{c}/")) || p.starts_with(&format!("{c}:"))))
+            .filter(|p| {
+                chain
+                    .iter()
+                    .any(|c| p.starts_with(&format!("{c}/")) || p.starts_with(&format!("{c}:")))
+            })
             .cloned()
             .collect();
         let mut meta = J::Object(Map::new());
@@ -915,7 +977,10 @@ impl PackSet {
                 problems.push(format!("{at}: source {doc:?} is not in sources"));
                 continue;
             };
-            for k in strs(&v["applies"]["room_kind"]).iter().chain(strs(&v["check"]["room_kind"]).iter()) {
+            for k in strs(&v["applies"]["room_kind"])
+                .iter()
+                .chain(strs(&v["check"]["room_kind"]).iter())
+            {
                 if !known_kind(k) {
                     problems.push(format!("{at}: unknown room kind {k:?}"));
                 }
@@ -930,8 +995,12 @@ impl PackSet {
             let at = format!("{}: programme {typ}", s(&v, "_pack"));
             let mut variants = vec![];
             for var in list(&v, "variants") {
-                let src = var["source"].as_str().map_or_else(|| s(&v, "source"), String::from);
-                let clause = var["clause"].as_str().map_or_else(|| s(&v, "clause"), String::from);
+                let src = var["source"]
+                    .as_str()
+                    .map_or_else(|| s(&v, "source"), String::from);
+                let clause = var["clause"]
+                    .as_str()
+                    .map_or_else(|| s(&v, "clause"), String::from);
                 if !has_source(&src) {
                     problems.push(format!("{at}: source {src:?} is not in sources"));
                 }
@@ -962,7 +1031,10 @@ impl PackSet {
             }
             let src = s(&v, "source");
             if !has_source(&src) {
-                problems.push(format!("{}: dim {key}: source {src:?} is not in sources", s(&v, "_pack")));
+                problems.push(format!(
+                    "{}: dim {key}: source {src:?} is not in sources",
+                    s(&v, "_pack")
+                ));
             }
             out_dims.push(DimItem {
                 key,
@@ -979,7 +1051,10 @@ impl PackSet {
         for (aid, v) in &assemblies {
             let src = s(v, "source");
             if !has_source(&src) {
-                problems.push(format!("{}: assembly {aid}: source {src:?} is not in sources", s(v, "_pack")));
+                problems.push(format!(
+                    "{}: assembly {aid}: source {src:?} is not in sources",
+                    s(v, "_pack")
+                ));
             }
         }
         if !problems.is_empty() {
@@ -1035,7 +1110,9 @@ fn check_layer(id: &str, l: &Layer) -> Vec<String> {
     let mut out = vec![];
     let at = format!("{id}/pack.json");
     if !valid_pack_id(id) {
-        out.push(format!("{id}: pack id must be lower case like `de` or `de-by`"));
+        out.push(format!(
+            "{id}: pack id must be lower case like `de` or `de-by`"
+        ));
     }
     if l.meta.is_null() {
         out.push(format!("{at}: missing"));
@@ -1060,15 +1137,22 @@ fn check_layer(id: &str, l: &Layer) -> Vec<String> {
     }
     if !missing.is_null() {
         if complete.as_bool() != Some(false) {
-            out.push(format!("{at}: `missing` belongs to a pack with `complete: false`"));
+            out.push(format!(
+                "{at}: `missing` belongs to a pack with `complete: false`"
+            ));
         }
-        if !missing.as_array().is_some_and(|a| a.iter().all(|k| k.as_str().is_some_and(|k| !k.is_empty()))) {
+        if !missing
+            .as_array()
+            .is_some_and(|a| a.iter().all(|k| k.as_str().is_some_and(|k| !k.is_empty())))
+        {
             out.push(format!("{at}: `missing` must list key names"));
         }
     }
     if let Some(d) = l.meta["units"].get("display").filter(|d| !d.is_null()) {
         if !d.as_str().is_some_and(|d| DISPLAY_SYSTEMS.contains(&d)) {
-            out.push(format!("{at}: units.display must be one of {DISPLAY_SYSTEMS:?}"));
+            out.push(format!(
+                "{at}: units.display must be one of {DISPLAY_SYSTEMS:?}"
+            ));
         }
     }
     let c = &l.meta["conventions"];
@@ -1079,13 +1163,25 @@ fn check_layer(id: &str, l: &Layer) -> Vec<String> {
         if !c["ground_floor"].is_null() && !matches!(c["ground_floor"].as_i64(), Some(0 | 1)) {
             out.push(format!("{at}: conventions.ground_floor must be 0 or 1"));
         }
-        if !c["area_standard"].is_null() && !c["area_standard"].as_str().is_some_and(|a| AREA_STANDARDS.contains(&a)) {
-            out.push(format!("{at}: conventions.area_standard must be one of {AREA_STANDARDS:?}"));
+        if !c["area_standard"].is_null()
+            && !c["area_standard"]
+                .as_str()
+                .is_some_and(|a| AREA_STANDARDS.contains(&a))
+        {
+            out.push(format!(
+                "{at}: conventions.area_standard must be one of {AREA_STANDARDS:?}"
+            ));
         }
-        if !c["net_share"].is_null() && !c["net_share"].as_f64().is_some_and(|x| x > 0.5 && x <= 1.0) {
-            out.push(format!("{at}: conventions.net_share must be a share over 0.5 and at most 1"));
+        if !c["net_share"].is_null()
+            && !c["net_share"].as_f64().is_some_and(|x| x > 0.5 && x <= 1.0)
+        {
+            out.push(format!(
+                "{at}: conventions.net_share must be a share over 0.5 and at most 1"
+            ));
         }
-        if c["area_standard"].as_str() == Some("net") && c["net_share"].as_f64().is_some_and(|x| x != 1.0) {
+        if c["area_standard"].as_str() == Some("net")
+            && c["net_share"].as_f64().is_some_and(|x| x != 1.0)
+        {
             out.push(format!("{at}: a net area standard has net_share 1"));
         }
     }
@@ -1137,7 +1233,8 @@ fn check_layer(id: &str, l: &Layer) -> Vec<String> {
         paraphrase_problem(r, &at, &mut out);
         paraphrase_problem(&r["source"], &at, &mut out);
         if !r["orig"].is_null() {
-            if let Some(p) = orig_problem(&r["orig"], &r["value"], r["unit"].as_str().unwrap_or("")) {
+            if let Some(p) = orig_problem(&r["orig"], &r["value"], r["unit"].as_str().unwrap_or(""))
+            {
                 out.push(format!("{at}: {p}"));
             }
         }
@@ -1169,7 +1266,10 @@ fn check_layer(id: &str, l: &Layer) -> Vec<String> {
         // a key the country does not have: `"na": true`, a null value and the reason in `note`
         if d["na"] == J::Bool(true) {
             if !d["value"].is_null() || d["unlimited"] == J::Bool(true) {
-                out.push(format!("{at} {}: a not-applicable dim has a null value and no limit flag", s(d, "key")));
+                out.push(format!(
+                    "{at} {}: a not-applicable dim has a null value and no limit flag",
+                    s(d, "key")
+                ));
             }
             need_str(d, "note", &at, &mut out);
             forbidden_keys(d, &at, &mut out);
@@ -1178,13 +1278,19 @@ fn check_layer(id: &str, l: &Layer) -> Vec<String> {
         // a source that sets no limit: `"unlimited": true` with a null value
         if d["unlimited"] == J::Bool(true) {
             if !d["value"].is_null() {
-                out.push(format!("{at} {}: an unlimited dim has a null value", s(d, "key")));
+                out.push(format!(
+                    "{at} {}: an unlimited dim has a null value",
+                    s(d, "key")
+                ));
             }
         } else if let Some(p) = unit_problem(&s(d, "unit"), &d["value"]) {
             out.push(format!("{at} {}: {p}", s(d, "key")));
         }
         if d["verified"].as_bool() == Some(true) && s(d, "clause").trim().is_empty() {
-            out.push(format!("{at} {}: a verified number names its clause", s(d, "key")));
+            out.push(format!(
+                "{at} {}: a verified number names its clause",
+                s(d, "key")
+            ));
         }
         applies_problems(&d["applies"], &at, &mut out);
         forbidden_keys(d, &at, &mut out);
@@ -1228,7 +1334,9 @@ fn compile_rule(v: &J, src: &Source) -> Result<PackRule, String> {
     let unit = s(v, "unit");
     if let Some(ok) = kind_unit(&kind) {
         if !ok.contains(&unit.as_str()) {
-            return Err(format!("unit {unit:?} does not fit a {kind} check ({ok:?})"));
+            return Err(format!(
+                "unit {unit:?} does not fit a {kind} check ({ok:?})"
+            ));
         }
     }
     let text: BTreeMap<String, String> = v["text"]
@@ -1302,7 +1410,9 @@ fn compile_variant(v: &J, source: String, clause: String) -> Result<Variant, Str
     if code.is_empty() {
         return Err("a variant has no `code`".into());
     }
-    let verified = v["verified"].as_bool().ok_or(format!("{code}: `verified` is required"))?;
+    let verified = v["verified"]
+        .as_bool()
+        .ok_or(format!("{code}: `verified` is required"))?;
     let mut rooms = vec![];
     for r in list(v, "rooms") {
         let kind = s(&r, "kind");
@@ -1338,7 +1448,9 @@ fn compile_variant(v: &J, source: String, clause: String) -> Result<Variant, Str
         J::Null => None,
         sel => Some((
             strs(&sel["room_kind"]),
-            sel["count"].as_u64().ok_or(format!("{code}: select.count"))? as usize,
+            sel["count"]
+                .as_u64()
+                .ok_or(format!("{code}: select.count"))? as usize,
         )),
     };
     Ok(Variant {
@@ -1370,7 +1482,9 @@ pub fn country_for_locale(lang: &str, region: Option<&str>) -> String {
         Some((a, b)) => (a.to_string(), Some(b.to_string())),
         None => (tag.clone(), None),
     };
-    let region = tag_region.or(region.map(|r| r.trim().to_lowercase())).filter(|r| r.len() == 2);
+    let region = tag_region
+        .or(region.map(|r| r.trim().to_lowercase()))
+        .filter(|r| r.len() == 2);
     let base = match l.as_str() {
         "uk" => "ua",
         "kk" => "kz",
@@ -1402,7 +1516,13 @@ pub fn country_for_locale(lang: &str, region: Option<&str>) -> String {
     // languages spoken in several markets follow the region
     let multi = ["en", "es", "pt", "ar", "de", "fr", "nl"].contains(&l.as_str());
     match region {
-        Some(r) if multi => if r == "gb" { "uk".into() } else { r },
+        Some(r) if multi => {
+            if r == "gb" {
+                "uk".into()
+            } else {
+                r
+            }
+        }
         _ => base.to_string(),
     }
 }

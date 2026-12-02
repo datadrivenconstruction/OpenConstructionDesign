@@ -565,7 +565,9 @@ pub fn write_uparam(
         .prepare_cached(
             "SELECT rowid, value FROM pparam_val WHERE param=?1 AND kind=?2 AND ref=?3",
         )?
-        .query_row(params![slot.0, slot.1, slot.2], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_row(params![slot.0, slot.1, slot.2], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
         .optional()?;
     match (old, v) {
         (None, Sql::Null) => {}
@@ -889,10 +891,18 @@ impl Model {
             )
             .optional()?;
         // a door or window filler is linked as `opening_fill` but lives on its opening row
-        let r = r.map(|(k, id)| if k == "opening_fill" { ("opening".to_string(), id) } else { (k, id) });
+        let r = r.map(|(k, id)| {
+            if k == "opening_fill" {
+                ("opening".to_string(), id)
+            } else {
+                (k, id)
+            }
+        });
         match r {
             // project, site and building have no table: their link alone is the element
-            Some((k, id)) if matches!(k.as_str(), "project" | "site" | "building") => Ok(Some((k, id))),
+            Some((k, id)) if matches!(k.as_str(), "project" | "site" | "building") => {
+                Ok(Some((k, id)))
+            }
             Some((k, id)) if current_fields(&self.db, &k, id, &Vec::<String>::new())?.is_some() => {
                 Ok(Some((k, id)))
             }
@@ -1110,7 +1120,11 @@ impl Model {
     pub fn kids_count(&self, kind: &str, id: i64) -> Option<i64> {
         let (table, col) = kids_table(kind)?;
         self.db
-            .query_row(&format!("SELECT COUNT(*) FROM {table} WHERE {col}=?1"), [id], |r| r.get(0))
+            .query_row(
+                &format!("SELECT COUNT(*) FROM {table} WHERE {col}=?1"),
+                [id],
+                |r| r.get(0),
+            )
             .ok()
     }
 
@@ -1349,7 +1363,9 @@ fn uparam_values(db: &Connection, kind: &str, id: i64) -> Result<Vec<(String, J)
         "SELECT p.name, v.value FROM pparam_val v JOIN pparam p ON p.id=v.param \
          WHERE v.kind=?1 AND v.ref=?2 AND v.value IS NOT NULL AND v.value<>'' ORDER BY p.name",
     )?;
-    let rows = st.query_map(params![kind, id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Sql>(1)?)))?;
+    let rows = st.query_map(params![kind, id], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, Sql>(1)?))
+    })?;
     let mut out = vec![];
     for r in rows {
         let (n, v) = r?;

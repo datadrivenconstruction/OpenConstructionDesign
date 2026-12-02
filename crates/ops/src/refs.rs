@@ -9,7 +9,9 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 
 /// Element category. The wire name (`Cat::key`) is the stable prefix of `cat:id` labels.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Cat {
     Wall,
@@ -205,10 +207,16 @@ impl Ref {
         Ref::New { slot }
     }
     pub fn name(cat: Cat, name: &str) -> Ref {
-        Ref::Name { cat, name: name.to_owned() }
+        Ref::Name {
+            cat,
+            name: name.to_owned(),
+        }
     }
     pub fn part(of: Ref, part: &str) -> Ref {
-        Ref::Part { of: Box::new(of), part: part.to_owned() }
+        Ref::Part {
+            of: Box::new(of),
+            part: part.to_owned(),
+        }
     }
 
     /// The ref a `Part` chain hangs on.
@@ -228,7 +236,11 @@ impl Ref {
     /// `wall:55/face:left`, `slab:9/edge:3/end:a`. A bare all-digit value is an id; a name that
     /// is not a plain token is quoted. Part names are checked and stored in canonical form.
     pub fn parse(text: &str) -> Result<Ref, RefParseError> {
-        let err = |at: usize, why: &'static str| RefParseError { text: text.to_owned(), at, why };
+        let err = |at: usize, why: &'static str| RefParseError {
+            text: text.to_owned(),
+            at,
+            why,
+        };
         let b = text.as_bytes();
         let colon = text.find(':').ok_or_else(|| err(0, "expected `cat:`"))?;
         let key = &text[..colon];
@@ -251,7 +263,11 @@ impl Ref {
                 if quoted || !raw.bytes().all(|c| c.is_ascii_digit()) {
                     return Err(err(colon + 1, "slot must be a number"));
                 }
-                Ref::New { slot: raw.parse().map_err(|_| err(colon + 1, "slot out of range"))? }
+                Ref::New {
+                    slot: raw
+                        .parse()
+                        .map_err(|_| err(colon + 1, "slot out of range"))?,
+                }
             }
             "set" => {
                 if !quoted && !is_bare(&raw) {
@@ -279,7 +295,10 @@ impl Ref {
             i += 1;
             let end = text[i..].find('/').map_or(text.len(), |k| i + k);
             let part = crate::parts::PartName::parse(&text[i..end]).map_err(|why| err(i, why))?;
-            r = Ref::Part { of: Box::new(r), part: part.to_string() };
+            r = Ref::Part {
+                of: Box::new(r),
+                part: part.to_string(),
+            };
             i = end;
         }
         Ok(r)
@@ -326,7 +345,8 @@ fn parse_id(s: &str) -> Option<i64> {
 /// A name printed without quotes: ASCII letters, digits, `_ . -`, and not readable as an id.
 fn is_bare(s: &str) -> bool {
     !s.is_empty()
-        && s.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.' | b'-'))
+        && s.bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.' | b'-'))
         && parse_id(s).is_none()
 }
 
@@ -370,11 +390,18 @@ fn unquote(text: &str, at: usize) -> Option<(String, usize)> {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "by", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Targets {
-    Refs { refs: Vec<Ref> },
+    Refs {
+        refs: Vec<Ref>,
+    },
     /// Frozen selection set by name.
-    Set { name: String },
+    Set {
+        name: String,
+    },
     /// Filter DSL of `query_elements`, evaluated when the envelope is applied.
-    Filter { cat: Option<Cat>, query: String },
+    Filter {
+        cat: Option<Cat>,
+        query: String,
+    },
 }
 
 impl Targets {

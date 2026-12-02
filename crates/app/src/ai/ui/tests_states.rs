@@ -21,7 +21,12 @@ use std::sync::Arc;
 
 /// The test host of the AI panel and its cards: a fixed-size window under the dialog id (the
 /// panel is a dock in the product). Every AI test draws through this one host.
-pub(crate) fn host(ctx: &egui::Context, id: &str, size: egui::Vec2, add: impl FnOnce(&mut egui::Ui)) {
+pub(crate) fn host(
+    ctx: &egui::Context,
+    id: &str,
+    size: egui::Vec2,
+    add: impl FnOnce(&mut egui::Ui),
+) {
     egui::Window::new(id.to_owned())
         .id(egui::Id::new(("ddc.dialog", id)))
         .title_bar(false)
@@ -187,7 +192,8 @@ fn busy() -> Facts {
 }
 
 fn talk(st: &mut PanelUi) {
-    st.log.push(Entry::User(format!("Move {LONG_WORD} to level 2")));
+    st.log
+        .push(Entry::User(format!("Move {LONG_WORD} to level 2")));
     st.log.push(Entry::Assistant(format!(
         "Found 12 walls.\n\n- {LONG_WORD}\n- second item that is long enough to wrap on a narrow panel\n\n`{LONG_WORD}`"
     )));
@@ -229,7 +235,13 @@ pub(crate) fn layout_probe_draft_receipt(lang: ddc_ui::Lang) -> crate::layout_co
     let mut hot = None;
     let f = Facts::default();
     crate::layout_contract::probe("ai.panel", |ctx| {
-        let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
+        let cx = Cx {
+            th: &th,
+            cat: &cat,
+            ed: &ed,
+            view3d: false,
+            palette_open: false,
+        };
         let mut acts: Vec<Action> = vec![];
         host(ctx, "ai.panel", egui::vec2(PANEL_W.0, 600.0), |ui| {
             chat::panel(ui, &mut st, &cx, &mut icons, &f, &mut acts, &mut hot);
@@ -241,10 +253,20 @@ fn cases(ed: &Editor) -> Vec<Case> {
     let mut v: Vec<Case> = vec![];
     let mut add = |name, st, f, want| v.push(Case { name, st, f, want });
 
-    add("no_profile", base(false), Facts::default(), PanelState::NoProfile);
+    add(
+        "no_profile",
+        base(false),
+        Facts::default(),
+        PanelState::NoProfile,
+    );
     let mut st = base(false);
     talk(&mut st);
-    add("no_profile_with_log", st, Facts::default(), PanelState::NoProfile);
+    add(
+        "no_profile_with_log",
+        st,
+        Facts::default(),
+        PanelState::NoProfile,
+    );
 
     add("idle", base(true), Facts::default(), PanelState::Idle);
     let mut st = base(true);
@@ -253,11 +275,21 @@ fn cases(ed: &Editor) -> Vec<Case> {
 
     let mut st = base(true);
     st.local_wait = true;
-    add("local_only_blocked", st, Facts::default(), PanelState::LocalOnlyBlocked);
+    add(
+        "local_only_blocked",
+        st,
+        Facts::default(),
+        PanelState::LocalOnlyBlocked,
+    );
 
     let mut st = base(true);
     st.consent = Some(format!("{LONG_WORD}.example.test"));
-    add("need_consent", st, Facts::default(), PanelState::NeedConsent);
+    add(
+        "need_consent",
+        st,
+        Facts::default(),
+        PanelState::NeedConsent,
+    );
 
     let mut st = base(true);
     st.starting = true;
@@ -265,7 +297,12 @@ fn cases(ed: &Editor) -> Vec<Case> {
     let mut st = base(true);
     st.starting = true;
     st.prepared = Some((3, 10));
-    add("preparing_progress", st, Facts::default(), PanelState::Preparing);
+    add(
+        "preparing_progress",
+        st,
+        Facts::default(),
+        PanelState::Preparing,
+    );
 
     let mut st = base(true);
     talk(&mut st);
@@ -275,7 +312,10 @@ fn cases(ed: &Editor) -> Vec<Case> {
     add("tool", st, busy(), PanelState::Tool);
 
     let errors = [
-        ("err_auth", AiError::Provider("authentication failed".to_string())),
+        (
+            "err_auth",
+            AiError::Provider("authentication failed".to_string()),
+        ),
         ("err_rate", AiError::Provider("rate limited".to_string())),
         (
             "err_context",
@@ -289,11 +329,17 @@ fn cases(ed: &Editor) -> Vec<Case> {
             "err_network",
             AiError::Provider(format!("network error: {LONG_WORD} refused")),
         ),
-        ("err_model", AiError::Model(format!("wall 5 is locked {LONG_WORD}"))),
+        (
+            "err_model",
+            AiError::Model(format!("wall 5 is locked {LONG_WORD}")),
+        ),
         ("err_internal", AiError::Internal(LONG_WORD.to_string())),
         ("err_stale", AiError::Stale),
         ("err_blocked", AiError::Blocked),
-        ("err_diverged", AiError::Diverged(format!("wall 5 {LONG_WORD}"))),
+        (
+            "err_diverged",
+            AiError::Diverged(format!("wall 5 {LONG_WORD}")),
+        ),
     ];
     for (name, e) in errors {
         let mut st = base(true);
@@ -302,8 +348,14 @@ fn cases(ed: &Editor) -> Vec<Case> {
     }
     let mut st = base(true);
     st.error = Some(AiError::Provider("rate limited".to_string()));
-    st.retry.step(Some(ErrKind::RateLimit), Some(30), false, 0.0);
-    add("err_rate_countdown", st, Facts::default(), PanelState::Error);
+    st.retry
+        .step(Some(ErrKind::RateLimit), Some(30), false, 0.0);
+    add(
+        "err_rate_countdown",
+        st,
+        Facts::default(),
+        PanelState::Error,
+    );
     for what in ["tokens", "cost", "wall", "output", "filtered", "steps"] {
         let mut st = base(true);
         st.limit = Some(what);
@@ -312,7 +364,12 @@ fn cases(ed: &Editor) -> Vec<Case> {
 
     let mut st = base(true);
     talk(&mut st);
-    add("plan_ready", st, facts(plan(ed, 3, false, false), true, false), PanelState::PlanReady);
+    add(
+        "plan_ready",
+        st,
+        facts(plan(ed, 3, false, false), true, false),
+        PanelState::PlanReady,
+    );
     add(
         "plan_many",
         base(true),
@@ -353,7 +410,12 @@ fn cases(ed: &Editor) -> Vec<Case> {
     }
     let mut st = base(false);
     st.tab = 1;
-    add("tab_checks_no_profile", st, Facts::default(), PanelState::NoProfile);
+    add(
+        "tab_checks_no_profile",
+        st,
+        Facts::default(),
+        PanelState::NoProfile,
+    );
 
     add(
         "no_profile_plan",
@@ -404,13 +466,7 @@ fn collect(s: &egui::Shape, clip: egui::Rect, out: &mut Vec<(String, egui::Rect,
 }
 
 /// Three frames so the layout settles; the last one is measured.
-fn render(
-    ed: &Editor,
-    st: &mut PanelUi,
-    f: &Facts,
-    lang: ddc_ui::Lang,
-    mode: ddc_ui::Mode,
-) -> Out {
+fn render(ed: &Editor, st: &mut PanelUi, f: &Facts, lang: ddc_ui::Lang, mode: ddc_ui::Mode) -> Out {
     render_at(ed, st, f, lang, mode, egui::vec2(PANEL_W.0, 900.0))
 }
 
@@ -483,8 +539,14 @@ fn looks_like_key(t: &str) -> bool {
 
 fn check(tag: &str, o: &Out) {
     assert!(!o.texts.is_empty(), "{tag}: nothing drawn");
-    assert_eq!(o.head_before, o.head_after, "{tag}: the model changed without Apply");
-    assert!(o.acts.is_empty(), "{tag}: a frame without input emitted an action");
+    assert_eq!(
+        o.head_before, o.head_after,
+        "{tag}: the model changed without Apply"
+    );
+    assert!(
+        o.acts.is_empty(),
+        "{tag}: a frame without input emitted an action"
+    );
     let primaries: Vec<_> = o.buttons.iter().filter(|b| b.primary).collect();
     assert!(primaries.len() <= 1, "{tag}: primaries {primaries:?}");
     assert!(
@@ -492,7 +554,10 @@ fn check(tag: &str, o: &Out) {
         "{tag}: enabled primaries {primaries:?}"
     );
     for b in &o.buttons {
-        assert!(b.right <= PANEL_W.0 + EPS, "{tag}: button {b:?} past the panel edge");
+        assert!(
+            b.right <= PANEL_W.0 + EPS,
+            "{tag}: button {b:?} past the panel edge"
+        );
     }
     for (text, r, clip) in &o.texts {
         assert!(!looks_like_key(text), "{tag}: missing translation {text:?}");
@@ -536,7 +601,10 @@ fn run_lang(lang: ddc_ui::Lang) {
             let on_dialog = c.st.tab == 0;
             match c.want {
                 PanelState::Streaming | PanelState::Tool if on_dialog => {
-                    assert!(o.buttons.iter().all(|b| !b.primary), "{tag}: primary while busy");
+                    assert!(
+                        o.buttons.iter().all(|b| !b.primary),
+                        "{tag}: primary while busy"
+                    );
                     assert!(o.buttons.iter().any(|b| b.label == stop), "{tag}: no Stop");
                 }
                 PanelState::PlanReady | PanelState::Recomputing | PanelState::Stale
@@ -552,7 +620,10 @@ fn run_lang(lang: ddc_ui::Lang) {
                         "{tag}: Send stays quiet next to a plan"
                     );
                     let armed = o.buttons.iter().any(|b| b.primary && b.enabled);
-                    assert_eq!(armed, c.f.can_apply, "{tag}: Apply enabled only when it can run");
+                    assert_eq!(
+                        armed, c.f.can_apply,
+                        "{tag}: Apply enabled only when it can run"
+                    );
                 }
                 PanelState::Idle if on_dialog && c.f.plan.is_none() => {
                     assert!(
@@ -565,7 +636,11 @@ fn run_lang(lang: ddc_ui::Lang) {
             if c.name == "no_profile" {
                 let title = cat.t("ai.state.no_profile");
                 let action = cat.t("ai.state.no_profile.action");
-                assert_eq!(count_text(&o, &title), 1, "{tag}: the missing connection is named once");
+                assert_eq!(
+                    count_text(&o, &title),
+                    1,
+                    "{tag}: the missing connection is named once"
+                );
                 assert_eq!(count_text(&o, &action), 1, "{tag}: one connect action");
                 assert_eq!(
                     o.buttons.iter().filter(|b| b.label == action).count(),
@@ -603,12 +678,30 @@ fn not_connected_group(lang: ddc_ui::Lang) {
             assert_eq!(primaries.len(), 1, "{tag}: one primary {primaries:?}");
             assert_eq!(primaries[0].label, action, "{tag}: the primary connects");
             assert!(primaries[0].enabled, "{tag}: connect is enabled");
-            assert!(o.buttons.iter().all(|b| b.label != send), "{tag}: no Send while disconnected");
-            assert_eq!(count_text(&o, &off_hint), 0, "{tag}: no dead composer under the card");
-            assert!(o.field.is_none(), "{tag}: an input is drawn while disconnected");
-            assert_eq!(count_text(&o, &keys_hint), 0, "{tag}: no typing hint on a dead field");
+            assert!(
+                o.buttons.iter().all(|b| b.label != send),
+                "{tag}: no Send while disconnected"
+            );
+            assert_eq!(
+                count_text(&o, &off_hint),
+                0,
+                "{tag}: no dead composer under the card"
+            );
+            assert!(
+                o.field.is_none(),
+                "{tag}: an input is drawn while disconnected"
+            );
+            assert_eq!(
+                count_text(&o, &keys_hint),
+                0,
+                "{tag}: no typing hint on a dead field"
+            );
             let title = cat.t("ai.state.no_profile");
-            assert_eq!(count_text(&o, &title), 1, "{tag}: the missing connection is named once");
+            assert_eq!(
+                count_text(&o, &title),
+                1,
+                "{tag}: the missing connection is named once"
+            );
             assert_eq!(count_text(&o, &action), 1, "{tag}: one connect action");
             for (text, r, clip) in &o.texts {
                 assert!(!looks_like_key(text), "{tag}: missing translation {text:?}");
@@ -639,9 +732,16 @@ fn not_connected_group(lang: ddc_ui::Lang) {
                 .map(|(_, r, _)| r.top())
                 .unwrap();
             // the group reads from under the panel title: some air above the card, never a void
-            let head = o.texts.iter().filter(|(_, r, _)| r.bottom() < first).map(|(_, r, _)| r.bottom());
+            let head = o
+                .texts
+                .iter()
+                .filter(|(_, r, _)| r.bottom() < first)
+                .map(|(_, r, _)| r.bottom());
             let above = first - head.fold(0.0, f32::max);
-            assert!(above >= space::MD - EPS, "{tag}: group touches the top ({above})");
+            assert!(
+                above >= space::MD - EPS,
+                "{tag}: group touches the top ({above})"
+            );
             assert!(
                 above <= chat::CONNECT_TOP_MAX + 2.0 * th.d().row,
                 "{tag}: {above} px of void above the card"
@@ -669,10 +769,17 @@ fn not_connected_tall_panel(lang: ddc_ui::Lang) {
                 ddc_ui::Mode::Light,
                 egui::vec2(w, h),
             );
-            let top = o.texts.iter().find(|(x, _, _)| *x == title).map(|(_, r, _)| r.top());
+            let top = o
+                .texts
+                .iter()
+                .find(|(x, _, _)| *x == title)
+                .map(|(_, r, _)| r.top());
             tops.push(top.unwrap_or_else(|| panic!("{lang:?} {w}x{h}: no card")));
         }
-        assert!((tops[0] - tops[1]).abs() <= 1.0, "{lang:?} {w}: card moves down {tops:?}");
+        assert!(
+            (tops[0] - tops[1]).abs() <= 1.0,
+            "{lang:?} {w}: card moves down {tops:?}"
+        );
     }
 }
 
@@ -702,7 +809,14 @@ fn connected_composer(lang: ddc_ui::Lang) {
                 let mut st = base(true);
                 st.input = vec!["line"; lines].join("\n");
                 let before = st.input.clone();
-                let o = render_at(&ed, &mut st, &Facts::default(), lang, mode, egui::vec2(w, 900.0));
+                let o = render_at(
+                    &ed,
+                    &mut st,
+                    &Facts::default(),
+                    lang,
+                    mode,
+                    egui::vec2(w, 900.0),
+                );
                 assert!(o.acts.is_empty(), "{tag}: an idle frame sent something");
                 assert_eq!(o.head_before, o.head_after, "{tag}: the model changed");
                 assert_eq!(st.input, before, "{tag}: the idle frame rewrote the input");
@@ -714,7 +828,10 @@ fn connected_composer(lang: ddc_ui::Lang) {
                     .unwrap_or_else(|| panic!("{tag}: no Send"));
                 let gap = btn.top - field.bottom();
                 assert!(gap >= -EPS, "{tag}: Send overlaps the input ({gap})");
-                assert!(gap <= space::MD, "{tag}: Send floats {gap} px under the input");
+                assert!(
+                    gap <= space::MD,
+                    "{tag}: Send floats {gap} px under the input"
+                );
                 assert!(btn.right <= w + EPS, "{tag}: Send past the panel edge");
                 let (_, hint, _) = o
                     .texts
@@ -722,7 +839,10 @@ fn connected_composer(lang: ddc_ui::Lang) {
                     .find(|(t, _, _)| *t == keys_hint)
                     .unwrap_or_else(|| panic!("{tag}: no key hint"));
                 assert!(hint.top() >= btn.bottom - EPS, "{tag}: hint not under Send");
-                assert!(hint.top() - btn.bottom <= space::LG, "{tag}: hint floats under the composer");
+                assert!(
+                    hint.top() - btn.bottom <= space::LG,
+                    "{tag}: hint floats under the composer"
+                );
                 assert!(hint.right() <= w + EPS, "{tag}: hint past the panel edge");
                 heights.push(field.height());
                 assert!(
@@ -731,7 +851,10 @@ fn connected_composer(lang: ddc_ui::Lang) {
                     field.height()
                 );
             }
-            assert!(heights[1] > heights[0] + EPS, "{lang:?} {mode:?} {w}px: the input does not grow");
+            assert!(
+                heights[1] > heights[0] + EPS,
+                "{lang:?} {mode:?} {w}px: the input does not grow"
+            );
             assert!(
                 (heights[2] - chat::input_max_height(&th)).abs() <= EPS,
                 "{lang:?} {mode:?} {w}px: long text is not capped at the maximum ({})",
@@ -745,7 +868,11 @@ const MY_MODEL: &str = "My model";
 
 /// The panel at its narrowest width in a fixed window, for the layout contract.
 pub(crate) fn layout_probe(lang: ddc_ui::Lang, connected: bool) -> crate::layout_contract::Probe {
-    let shape = Shape { items: 0, log: false, size: egui::vec2(PANEL_W.0, 600.0) };
+    let shape = Shape {
+        items: 0,
+        log: false,
+        size: egui::vec2(PANEL_W.0, 600.0),
+    };
     layout_probe_shape(lang, connected, shape)
 }
 
@@ -807,7 +934,11 @@ fn title_strip_and_name(lang: ddc_ui::Lang) {
     let ed = Editor::new_in_memory().unwrap();
     let cat = ddc_ui::Catalog::new(lang);
     let title = cat.t("ai.panel.title");
-    let tabs = [cat.t("ai.tab.dialog"), cat.t("ai.tab.checks"), cat.t("ai.tab.options")];
+    let tabs = [
+        cat.t("ai.tab.dialog"),
+        cat.t("ai.tab.checks"),
+        cat.t("ai.tab.options"),
+    ];
     let view = cat.t("ai.ctx.view_plan");
     let connect = cat.t("ai.state.no_profile.action");
     for mode in [ddc_ui::Mode::Light, ddc_ui::Mode::Dark] {
@@ -822,12 +953,31 @@ fn title_strip_and_name(lang: ddc_ui::Lang) {
             for t in &tabs {
                 assert!(!has_text(&o, t), "{tag}: tab {t} while disconnected");
             }
-            assert!(!has_text(&o, &view), "{tag}: context chip while disconnected");
+            assert!(
+                !has_text(&o, &view),
+                "{tag}: context chip while disconnected"
+            );
             assert_eq!(o.buttons.iter().filter(|b| b.primary).count(), 1, "{tag}");
-            assert!(o.buttons.iter().any(|b| b.primary && b.enabled && b.label == connect), "{tag}");
-            assert_eq!(count_text(&o, &cat.t("ai.composer.hint_off")), 0, "{tag}: no composer");
-            assert_eq!(count_text(&o, &cat.t("ai.state.no_profile")), 1, "{tag}: said once");
-            assert!(o.buttons.iter().all(|b| b.label != cat.t("ai.common.send")), "{tag}");
+            assert!(
+                o.buttons
+                    .iter()
+                    .any(|b| b.primary && b.enabled && b.label == connect),
+                "{tag}"
+            );
+            assert_eq!(
+                count_text(&o, &cat.t("ai.composer.hint_off")),
+                0,
+                "{tag}: no composer"
+            );
+            assert_eq!(
+                count_text(&o, &cat.t("ai.state.no_profile")),
+                1,
+                "{tag}: said once"
+            );
+            assert!(
+                o.buttons.iter().all(|b| b.label != cat.t("ai.common.send")),
+                "{tag}"
+            );
             assert_eq!(st.tab, 0, "{tag}: the dialog is the only tab");
         }
         // connecting, error, idle: title, tabs and chips; the name the person set
@@ -896,7 +1046,11 @@ fn pending_plan_keeps_actions(lang: ddc_ui::Lang) {
                     o.buttons
                 );
                 // Send follows the connection; the plan's actions do not
-                assert_eq!(o.buttons.iter().any(|b| b.label == send), ready, "{tag}: Send");
+                assert_eq!(
+                    o.buttons.iter().any(|b| b.label == send),
+                    ready,
+                    "{tag}: Send"
+                );
                 match (ready, with_log) {
                     (true, _) => assert!(o.field.is_some(), "{tag}: the input"),
                     (false, false) => {
@@ -929,14 +1083,27 @@ fn no_plan_shows_only_the_connect_card(lang: ddc_ui::Lang) {
         let mut st = base(false);
         let o = render(&ed, &mut st, &f, lang, ddc_ui::Mode::Light);
         check(&tag, &o);
-        assert!(o.buttons.iter().all(|b| b.label != reject), "{tag}: {:?}", o.buttons);
+        assert!(
+            o.buttons.iter().all(|b| b.label != reject),
+            "{tag}: {:?}",
+            o.buttons
+        );
         let primaries: Vec<_> = o.buttons.iter().filter(|b| b.primary).collect();
         assert_eq!(primaries.len(), 1, "{tag}: {primaries:?}");
         assert_eq!(primaries[0].label, connect, "{tag}: the primary connects");
         assert!(o.field.is_none(), "{tag}: no input");
-        assert!(!has_text(&o, &cat.t("ai.plan.title")), "{tag}: no plan card");
-        assert!(!has_text(&o, &cat.t("ai.proposal.title")), "{tag}: no proposal card");
-        assert!(has_text(&o, &cat.t(chat::CONNECT_EXAMPLES[0])), "{tag}: the examples");
+        assert!(
+            !has_text(&o, &cat.t("ai.plan.title")),
+            "{tag}: no plan card"
+        );
+        assert!(
+            !has_text(&o, &cat.t("ai.proposal.title")),
+            "{tag}: no proposal card"
+        );
+        assert!(
+            has_text(&o, &cat.t(chat::CONNECT_EXAMPLES[0])),
+            "{tag}: the examples"
+        );
     }
 }
 
@@ -947,19 +1114,32 @@ fn not_connected_plan_says_why(lang: ddc_ui::Lang) {
     let reject = cat.t("ai.plan.reject");
     let apply = cat.plural("ai.items.apply", 2);
     for (name, f, why) in [
-        ("stale", facts(plan(&ed, 2, true, false), false, true), "ai.plan.stale"),
-        ("blocked", facts(plan(&ed, 2, false, true), false, false), "ai.err.plan_blocked"),
+        (
+            "stale",
+            facts(plan(&ed, 2, true, false), false, true),
+            "ai.plan.stale",
+        ),
+        (
+            "blocked",
+            facts(plan(&ed, 2, false, true), false, false),
+            "ai.err.plan_blocked",
+        ),
     ] {
         let tag = format!("{name} {lang:?}");
         let mut st = base(false);
         let o = render(&ed, &mut st, &f, lang, ddc_ui::Mode::Light);
         check(&tag, &o);
         assert!(
-            o.buttons.iter().any(|b| b.label == apply && b.primary && !b.enabled),
+            o.buttons
+                .iter()
+                .any(|b| b.label == apply && b.primary && !b.enabled),
             "{tag}: Apply is drawn and off {:?}",
             o.buttons
         );
-        assert!(o.buttons.iter().any(|b| b.label == reject && b.enabled), "{tag}: Reject");
+        assert!(
+            o.buttons.iter().any(|b| b.label == reject && b.enabled),
+            "{tag}: Reject"
+        );
         assert!(has_text(&o, &cat.t(why)), "{tag}: the reason");
     }
     let mut st = base(false);
@@ -967,7 +1147,10 @@ fn not_connected_plan_says_why(lang: ddc_ui::Lang) {
     let f = facts(plan(&ed, 2, false, false), true, false);
     let o = render(&ed, &mut st, &f, lang, ddc_ui::Mode::Light);
     check("refused", &o);
-    assert!(has_text(&o, &cat.t(logic::err_key(ErrKind::Stale))), "{lang:?}: the refusal is seen");
+    assert!(
+        has_text(&o, &cat.t(logic::err_key(ErrKind::Stale))),
+        "{lang:?}: the refusal is seen"
+    );
 }
 
 /// The not-connected panel holding an error or a turn limit, for the layout contract.
@@ -981,7 +1164,13 @@ pub(crate) fn layout_probe_error(lang: ddc_ui::Lang) -> crate::layout_contract::
     let mut hot = None;
     let f = Facts::default();
     crate::layout_contract::probe("ai.panel", |ctx| {
-        let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
+        let cx = Cx {
+            th: &th,
+            cat: &cat,
+            ed: &ed,
+            view3d: false,
+            palette_open: false,
+        };
         let mut acts: Vec<Action> = vec![];
         host(ctx, "ai.panel", egui::vec2(PANEL_W.0, 600.0), |ui| {
             chat::panel(ui, &mut st, &cx, &mut icons, &f, &mut acts, &mut hot);
@@ -990,7 +1179,10 @@ pub(crate) fn layout_probe_error(lang: ddc_ui::Lang) -> crate::layout_contract::
 }
 
 fn text_top(o: &Out, text: &str) -> Option<f32> {
-    o.texts.iter().find(|(t, _, _)| t == text).map(|(_, r, _)| r.top())
+    o.texts
+        .iter()
+        .find(|(t, _, _)| t == text)
+        .map(|(_, r, _)| r.top())
 }
 
 /// Not connected, empty log, no draft: an error or a turn limit is drawn above the connect card
@@ -1031,9 +1223,15 @@ fn not_connected_errors_stay_seen(lang: ddc_ui::Lang) {
             assert_eq!(count_text(&o, &title), 1, "{tag}: said once");
             let primaries: Vec<_> = o.buttons.iter().filter(|b| b.primary).collect();
             assert_eq!(primaries.len(), 1, "{tag}: {primaries:?}");
-            assert_eq!(primaries[0].label, connect, "{tag}: the primary still connects");
+            assert_eq!(
+                primaries[0].label, connect,
+                "{tag}: the primary still connects"
+            );
             let card = text_top(&o, &no_profile).expect("the connect card");
-            assert!(at.unwrap() < card, "{tag}: the error sits above the connect card");
+            assert!(
+                at.unwrap() < card,
+                "{tag}: the error sits above the connect card"
+            );
         }
     }
 }
@@ -1060,7 +1258,11 @@ fn agent_facts(ed: &Editor, n: usize) -> Facts {
         ops,
         plan: plan(ed, n, false, false),
     };
-    Facts { agents: vec![Arc::new(d)], agent_ready: true, ..Facts::default() }
+    Facts {
+        agents: vec![Arc::new(d)],
+        agent_ready: true,
+        ..Facts::default()
+    }
 }
 
 /// ui_no_model_agent_draft: with no model configured an agent's draft still shows its card with
@@ -1076,11 +1278,21 @@ fn no_model_agent_draft(lang: ddc_ui::Lang) {
         let tag = format!("{lang:?} {mode:?}");
         check(&tag, &o);
         let labels: Vec<&str> = o.buttons.iter().map(|b| b.label.as_str()).collect();
-        for k in ["agent_draft.card.apply", "agent_draft.ag.preview", "agent_draft.card.discard"] {
-            assert!(labels.contains(&cat.t(k).as_str()), "{tag}: no {k} button in {labels:?}");
+        for k in [
+            "agent_draft.card.apply",
+            "agent_draft.ag.preview",
+            "agent_draft.card.discard",
+        ] {
+            assert!(
+                labels.contains(&cat.t(k).as_str()),
+                "{tag}: no {k} button in {labels:?}"
+            );
         }
         let ops = cat.tf("agent_draft.card.ops", &[("n", "4")]);
-        assert!(text_top(&o, &ops).is_some(), "{tag}: the count {ops:?} is missing");
+        assert!(
+            text_top(&o, &ops).is_some(),
+            "{tag}: the count {ops:?} is missing"
+        );
         let primaries: Vec<_> = o.buttons.iter().filter(|b| b.primary).collect();
         assert_eq!(primaries.len(), 1, "{tag}: {primaries:?}");
         assert_eq!(primaries[0].label, cat.t("agent_draft.card.apply"), "{tag}");
@@ -1141,14 +1353,25 @@ fn blocked_bar_names_the_problem(lang: ddc_ui::Lang) {
     let tag = format!("{lang:?}");
     let bar = o.buttons.iter().find(|b| b.label == apply).expect("Apply");
     assert!(
-        o.texts.iter().any(|(t, r, _)| t.contains(&what) && r.top() > bar.top),
+        o.texts
+            .iter()
+            .any(|(t, r, _)| t.contains(&what) && r.top() > bar.top),
         "{tag}: the problem is named under Apply"
     );
-    assert!(has_text(&o, &cat.t("ai.plan.will_apply_none")), "{tag}: nothing will apply");
+    assert!(
+        has_text(&o, &cat.t("ai.plan.will_apply_none")),
+        "{tag}: nothing will apply"
+    );
     let untick = cat.tf("ai.plan.untick_blocked", &[("items", "1")]);
-    assert!(o.buttons.iter().any(|b| b.label == untick && b.enabled), "{tag}: leave item 1 out");
+    assert!(
+        o.buttons.iter().any(|b| b.label == untick && b.enabled),
+        "{tag}: leave item 1 out"
+    );
     let ask = cat.t("ai.plan.ask_fix");
-    assert!(o.buttons.iter().any(|b| b.label == ask && b.enabled), "{tag}: ask to fix");
+    assert!(
+        o.buttons.iter().any(|b| b.label == ask && b.enabled),
+        "{tag}: ask to fix"
+    );
 }
 
 #[test]
@@ -1218,8 +1441,14 @@ fn drawing_a_ready_plan_leaves_the_model_alone() {
     let f = facts(plan(&ed, 3, false, false), true, false);
     let o = render(&ed, &mut st, &f, ddc_ui::Lang::En, ddc_ui::Mode::Light);
     assert_eq!(o.head_before, o.head_after);
-    assert!(!o.acts.iter().any(|a| matches!(a, Action::Apply | Action::ApplyProposal(_))));
-    assert!(o.buttons.iter().any(|b| b.primary && b.enabled), "Apply is armed but not fired");
+    assert!(!o
+        .acts
+        .iter()
+        .any(|a| matches!(a, Action::Apply | Action::ApplyProposal(_))));
+    assert!(
+        o.buttons.iter().any(|b| b.primary && b.enabled),
+        "Apply is armed but not fired"
+    );
 }
 
 /// Not connected is never a dead end: each example has a quiet button that answers it by hand
@@ -1238,10 +1467,15 @@ fn not_connected_examples_each_answer_by_hand() {
             let l = cat.t(label);
             assert!(!looks_like_key(&l), "{tag}: {label} untranslated");
             let b = o.buttons.iter().find(|b| b.label == l);
-            assert!(b.is_some_and(|b| !b.primary && b.enabled), "{tag}: {l:?} in {:?}", o.buttons);
+            assert!(
+                b.is_some_and(|b| !b.primary && b.enabled),
+                "{tag}: {l:?} in {:?}",
+                o.buttons
+            );
         }
     }
-    let mut app = crate::shell::EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let mut app =
+        crate::shell::EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
     for (_, cmd) in chat::OFFLINE_ANSWERS {
         assert!(app.run(cmd), "{cmd} does not run without a connection");
     }
@@ -1251,7 +1485,10 @@ fn not_connected_examples_each_answer_by_hand() {
 /// label at the wide panel, the project depth at least at the narrow one. Not connected: none.
 fn depth_chip_above_the_input(lang: ddc_ui::Lang) {
     let mut ed = Editor::new_in_memory().unwrap();
-    let s = ddc_model::DepthSettings { project: 3, ..Default::default() };
+    let s = ddc_model::DepthSettings {
+        project: 3,
+        ..Default::default()
+    };
     crate::depth_ui::apply(&mut ed, s).unwrap();
     let cat = ddc_ui::Catalog::new(lang);
     let full = format!("{} \u{25be}", crate::depth_ui::chip_text(&cat, &s));
@@ -1259,7 +1496,14 @@ fn depth_chip_above_the_input(lang: ddc_ui::Lang) {
         for w in [PANEL_W.0, PANEL_W.1] {
             let tag = format!("depth chip {lang:?} {mode:?} {w}px");
             let mut st = base(true);
-            let o = render_at(&ed, &mut st, &Facts::default(), lang, mode, egui::vec2(w, 900.0));
+            let o = render_at(
+                &ed,
+                &mut st,
+                &Facts::default(),
+                lang,
+                mode,
+                egui::vec2(w, 900.0),
+            );
             assert!(o.acts.is_empty(), "{tag}: an idle frame emitted an action");
             assert_eq!(o.head_before, o.head_after, "{tag}: the model changed");
             let field = o.field.unwrap_or_else(|| panic!("{tag}: no input drawn"));
@@ -1273,13 +1517,25 @@ fn depth_chip_above_the_input(lang: ddc_ui::Lang) {
             assert!(chip.right <= w + EPS, "{tag}: chip past the panel edge");
             let gap = field.top() - chip.bottom;
             assert!(gap >= -EPS, "{tag}: chip overlaps the input ({gap})");
-            assert!(gap <= space::MD, "{tag}: chip floats {gap} px over the input");
+            assert!(
+                gap <= space::MD,
+                "{tag}: chip floats {gap} px over the input"
+            );
             if w >= PANEL_W.1 {
-                assert_eq!(chip.label, full, "{tag}: the wide panel shows the whole chip");
+                assert_eq!(
+                    chip.label, full,
+                    "{tag}: the wide panel shows the whole chip"
+                );
             }
         }
     }
-    let o = render(&ed, &mut base(false), &Facts::default(), lang, ddc_ui::Mode::Light);
+    let o = render(
+        &ed,
+        &mut base(false),
+        &Facts::default(),
+        lang,
+        ddc_ui::Mode::Light,
+    );
     assert!(
         !o.buttons.iter().any(|b| b.label.ends_with('\u{25be}')),
         "{lang:?}: no chip without a connection"
@@ -1312,12 +1568,23 @@ fn depth_popup_body_fits_and_stays_idle() {
         for _ in 0..3 {
             acts.clear();
             let out = ctx.run(Default::default(), |ctx| {
-                let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
+                let cx = Cx {
+                    th: &th,
+                    cat: &cat,
+                    ed: &ed,
+                    view3d: false,
+                    palette_open: false,
+                };
                 egui::SidePanel::left("depth.popup.test")
                     .exact_width(PANEL_W.0)
                     .resizable(false)
                     .show(ctx, |ui| {
-                        super::depth_chip::popup(ui, &cx, ed.model.depth_settings().unwrap(), &mut acts)
+                        super::depth_chip::popup(
+                            ui,
+                            &cx,
+                            ed.model.depth_settings().unwrap(),
+                            &mut acts,
+                        )
                     });
             });
             texts.clear();
@@ -1325,7 +1592,11 @@ fn depth_popup_body_fits_and_stays_idle() {
                 collect(&c.shape, c.clip_rect, &mut texts);
             }
         }
-        assert!(acts.is_empty(), "{lang:?}: idle popup emitted {}", acts.len());
+        assert!(
+            acts.is_empty(),
+            "{lang:?}: idle popup emitted {}",
+            acts.len()
+        );
         let est = cat.t("depth.estimate");
         let head = est.split('{').next().unwrap_or("").trim().to_string();
         assert!(
@@ -1334,7 +1605,10 @@ fn depth_popup_body_fits_and_stays_idle() {
         );
         for (t, r, _) in &texts {
             assert!(!looks_like_key(t), "{lang:?}: missing translation {t:?}");
-            assert!(r.right() <= PANEL_W.0 + EPS, "{lang:?}: {t:?} past the panel");
+            assert!(
+                r.right() <= PANEL_W.0 + EPS,
+                "{lang:?}: {t:?} past the panel"
+            );
         }
     }
 }

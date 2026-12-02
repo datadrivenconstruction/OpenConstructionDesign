@@ -248,9 +248,11 @@ pub fn conflict_text_in(c: SlotConflict, ru: bool) -> String {
     match c {
         SlotConflict::OffWall => crate::tr_lang(ru, "sketch_edit.conflict_off", &[]),
         SlotConflict::Overlap => crate::tr_lang(ru, "sketch_edit.conflict_overlap", &[]),
-        SlotConflict::Opening(id) => {
-            crate::tr_lang(ru, "sketch_edit.conflict_opening", &[("id", &id.to_string())])
-        }
+        SlotConflict::Opening(id) => crate::tr_lang(
+            ru,
+            "sketch_edit.conflict_opening",
+            &[("id", &id.to_string())],
+        ),
     }
 }
 

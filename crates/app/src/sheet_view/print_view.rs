@@ -174,8 +174,10 @@ pub(super) fn preview_fit(page: Vec2, area: Vec2, zoom: f32, pan: Vec2) -> Rect 
     let fit = (avail.x / page.x).min(avail.y / page.y).max(0.0);
     let size = page * fit * zoom.clamp(ZOOM_MIN, ZOOM_MAX);
     let pan = Vec2::new(
-        pan.x.clamp(-pan_limit(size.x, area.x), pan_limit(size.x, area.x)),
-        pan.y.clamp(-pan_limit(size.y, area.y), pan_limit(size.y, area.y)),
+        pan.x
+            .clamp(-pan_limit(size.x, area.x), pan_limit(size.x, area.x)),
+        pan.y
+            .clamp(-pan_limit(size.y, area.y), pan_limit(size.y, area.y)),
     );
     Rect::from_center_size(Pos2::ZERO + area / 2.0 + pan, size)
 }
@@ -249,7 +251,11 @@ mod tests {
     const PAGE: Vec2 = Vec2::new(420.0, 297.0);
     const AREA: Vec2 = Vec2::new(800.0, 600.0);
 
-    fn settle<T: Send + 'static>(s: &mut Slot<u32, T>, want: u32, start: &dyn Fn(u32) -> Worker<T>) {
+    fn settle<T: Send + 'static>(
+        s: &mut Slot<u32, T>,
+        want: u32,
+        start: &dyn Fn(u32) -> Worker<T>,
+    ) {
         let end = Instant::now() + Duration::from_secs(5);
         loop {
             s.drive(&want, |k| start(*k));

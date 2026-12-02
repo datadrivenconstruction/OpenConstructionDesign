@@ -15,11 +15,11 @@ use rusqlite::types::Value as Sql;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::Value as J;
 
+use super::rebase::PENDING;
 use super::{
     added_props, current_fields, diff, fields_text, fnv, hashes_blob, load_base, props_of,
     same_value, vhash, Base, Bv, ConflictCase, ParamDef, Shapes, SourceView, DELETABLE, TABLES,
 };
-use super::rebase::PENDING;
 use crate::ops::Inv;
 use crate::{Error, Snapshots};
 
@@ -842,7 +842,9 @@ impl Merge {
             .collect::<Result<_, _>>()?;
         for r in rails {
             let g: Option<String> = db
-                .prepare_cached("SELECT guid FROM ext_ref WHERE source=?1 AND kind='railing' AND ref=?2")?
+                .prepare_cached(
+                    "SELECT guid FROM ext_ref WHERE source=?1 AND kind='railing' AND ref=?2",
+                )?
                 .query_row(params![self.source, r], |x| x.get(0))
                 .optional()?;
             if g.is_some_and(|g| seen.contains(&g) || self.next.contains_key(&g)) {

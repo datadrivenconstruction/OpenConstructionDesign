@@ -13,7 +13,10 @@ use std::collections::HashSet;
 #[derive(Clone, Debug, PartialEq)]
 pub enum LayerAct {
     /// Inserted at `at` (None: after the last layer).
-    Add { at: Option<usize>, layer: TypeLayer },
+    Add {
+        at: Option<usize>,
+        layer: TypeLayer,
+    },
     Remove(usize),
     Resize(usize, f64),
 }
@@ -47,7 +50,10 @@ pub fn type_name(m: &Model, ty: i64) -> Result<String, String> {
 pub fn resolve_type(m: &Model, s: &str) -> Result<i64, String> {
     let s = s.trim();
     let all = m.wall_type_usage().map_err(|e| e.to_string())?;
-    if let Some(id) = s.strip_prefix("wall_type:").and_then(|n| n.trim().parse::<i64>().ok()) {
+    if let Some(id) = s
+        .strip_prefix("wall_type:")
+        .and_then(|n| n.trim().parse::<i64>().ok())
+    {
         return all
             .iter()
             .find(|t| t.id == id)
@@ -125,7 +131,9 @@ pub fn walls_hit(m: &Model, op: &WallTypeOp) -> Result<(usize, usize), String> {
             let new = ddc_model::wall_types::total(&layers_after(m, *ty, act)?);
             Ok((if (old - new).abs() > 1e-9 { n } else { 0 }, n))
         }
-        WallTypeOp::CopyFrom { pack, names, rule, .. } => {
+        WallTypeOp::CopyFrom {
+            pack, names, rule, ..
+        } => {
             let rows = m.plan_type_import(pack).map_err(e)?;
             let picked = |n: &str| names.is_empty() || names.iter().any(|p| p.trim() == n);
             let hit: usize = rows
@@ -157,9 +165,16 @@ pub fn compile(
             declare_type(cx, *ty)?;
             push(cx, out, ModelStep::TypeLib(step))?;
         }
-        WallTypeOp::CopyFrom { pack, names, rule, .. } => {
-            let before: HashSet<i64> =
-                cx.ed.model.wall_type_usage()?.iter().map(|t| t.id).collect();
+        WallTypeOp::CopyFrom {
+            pack, names, rule, ..
+        } => {
+            let before: HashSet<i64> = cx
+                .ed
+                .model
+                .wall_type_usage()?
+                .iter()
+                .map(|t| t.id)
+                .collect();
             if *rule == Conflict::Overwrite {
                 let rows = cx.ed.model.plan_type_import(pack)?;
                 let usage = cx.ed.model.wall_type_usage()?;
@@ -204,8 +219,14 @@ mod tests {
     fn model() -> (Model, i64) {
         let mut m = Model::open(":memory:").unwrap();
         let ls = [
-            LayerSpec { material: "plaster".into(), thickness: 0.02 },
-            LayerSpec { material: "brick".into(), thickness: 0.25 },
+            LayerSpec {
+                material: "plaster".into(),
+                thickness: 0.02,
+            },
+            LayerSpec {
+                material: "brick".into(),
+                thickness: 0.25,
+            },
         ];
         let t = m.add_wall_type("AI test", &ls).unwrap();
         (m, t)
@@ -214,7 +235,10 @@ mod tests {
     #[test]
     fn layer_actions_resolve_and_refuse_bad_input() {
         let (m, t) = model();
-        let add = LayerAct::Add { at: Some(0), layer: new_layer("render", 0.015, None).unwrap() };
+        let add = LayerAct::Add {
+            at: Some(0),
+            layer: new_layer("render", 0.015, None).unwrap(),
+        };
         let ls = layers_after(&m, t, &add).unwrap();
         assert_eq!(ls.len(), 3);
         assert_eq!(ls[0].material, "render");
@@ -225,7 +249,10 @@ mod tests {
         assert!(layers_after(&m, t, &LayerAct::Resize(0, 0.0)).is_err());
         assert!(layers_after(&m, t, &LayerAct::Resize(0, -1.0)).is_err());
         assert!(new_layer("x", 0.1, Some("nope")).is_err());
-        assert_eq!(new_layer("x", 0.1, Some("membrane")).unwrap().function, LayerFn::Membrane);
+        assert_eq!(
+            new_layer("x", 0.1, Some("membrane")).unwrap().function,
+            LayerFn::Membrane
+        );
     }
 
     #[test]
@@ -240,7 +267,11 @@ mod tests {
     #[test]
     fn the_step_carries_resolved_layers_and_replays() {
         let (mut m, t) = model();
-        let op = WallTypeOp::Layer { ty: t, act: LayerAct::Resize(1, 0.3), align: Align::Exterior };
+        let op = WallTypeOp::Layer {
+            ty: t,
+            act: LayerAct::Resize(1, 0.3),
+            align: Align::Exterior,
+        };
         let s = step_of(&m, &op).unwrap();
         assert_eq!(walls_hit(&m, &op).unwrap(), (0, 0));
         m.apply_type_lib(&s).unwrap();

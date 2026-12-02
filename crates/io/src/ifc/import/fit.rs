@@ -28,7 +28,11 @@ fn tris(m: &tess::Tri) -> impl Iterator<Item = [V3; 3]> + '_ {
 
 /// Enclosed volume; the winding may run either way round.
 pub(super) fn volume(m: &tess::Tri) -> f64 {
-    tris(m).map(|[a, b, c]| dot(a, cross(b, c))).sum::<f64>().abs() / 6.0
+    tris(m)
+        .map(|[a, b, c]| dot(a, cross(b, c)))
+        .sum::<f64>()
+        .abs()
+        / 6.0
 }
 
 /// Distinct heights of the used vertices, ascending, merged within `EPS`.
@@ -190,9 +194,8 @@ pub(super) fn prism(m: &tess::Tri) -> Result<(Vec<Ring>, f64, f64), Why> {
     };
     let bottom = plan_rings(m, z0).map_err(|_| NOT)?;
     let top = plan_rings(m, z1).map_err(|_| NOT)?;
-    let keys = |rs: &[Ring]| -> BTreeSet<K> {
-        rs.iter().flatten().map(|p| key(p.0, p.1)).collect()
-    };
+    let keys =
+        |rs: &[Ring]| -> BTreeSet<K> { rs.iter().flatten().map(|p| key(p.0, p.1)).collect() };
     if keys(&bottom) != keys(&top) {
         return Err(NOT);
     }
@@ -218,22 +221,46 @@ pub(super) fn extrusion(m: &tess::Tri) -> Result<(super::Frame, Ring, f64), Why>
             continue;
         }
         tried.push(n);
-        let up = if n[2].abs() > 1.0 - 1e-9 { [1.0, 0.0, 0.0] } else { [0.0, 0.0, 1.0] };
-        let Some(x) = super::norm(cross(up, n)) else { continue };
+        let up = if n[2].abs() > 1.0 - 1e-9 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 0.0, 1.0]
+        };
+        let Some(x) = super::norm(cross(up, n)) else {
+            continue;
+        };
         let y = cross(n, x);
-        let fr = super::Frame { o: [0.0; 3], x, y, z: n };
+        let fr = super::Frame {
+            o: [0.0; 3],
+            x,
+            y,
+            z: n,
+        };
         let local = tess::Tri {
             p: m.p.iter().map(|p| fr.local(*p)).collect(),
             t: m.t.clone(),
         };
-        let Ok((rings, z0, z1)) = prism(&local) else { continue };
+        let Ok((rings, z0, z1)) = prism(&local) else {
+            continue;
+        };
         let [ring] = rings.as_slice() else { continue };
         let len = z1 - z0;
         if best.as_ref().is_some_and(|b| b.2 >= len - EPS) {
             continue;
         }
-        let ring = if area(ring) < 0.0 { ring.iter().rev().copied().collect() } else { ring.clone() };
-        best = Some((super::Frame { o: fr.apply([0.0, 0.0, z0]), ..fr }, ring, len));
+        let ring = if area(ring) < 0.0 {
+            ring.iter().rev().copied().collect()
+        } else {
+            ring.clone()
+        };
+        best = Some((
+            super::Frame {
+                o: fr.apply([0.0, 0.0, z0]),
+                ..fr
+            },
+            ring,
+            len,
+        ));
     }
     best.ok_or(NOT)
 }
@@ -278,7 +305,10 @@ pub(super) fn sloped_prism(
         pl.1 + pl.2 .0 * (x - pl.0 .0) + pl.2 .1 * (y - pl.0 .1)
     };
     let on = |pl: ((f64, f64), f64, (f64, f64))| {
-        move |t: &[V3; 3]| t.iter().all(|p| (p[2] - z_of(&pl, p[0], p[1])).abs() <= EPS)
+        move |t: &[V3; 3]| {
+            t.iter()
+                .all(|p| (p[2] - z_of(&pl, p[0], p[1])).abs() <= EPS)
+        }
     };
     // every face lies on one of the planes or is vertical
     for t in tris(m) {
@@ -288,9 +318,8 @@ pub(super) fn sloped_prism(
     }
     let up = plan_rings_of(m, &on(top)).map_err(|_| NOT)?;
     let down = plan_rings_of(m, &on(bot)).map_err(|_| NOT)?;
-    let keys = |rs: &[Ring]| -> BTreeSet<K> {
-        rs.iter().flatten().map(|p| key(p.0, p.1)).collect()
-    };
+    let keys =
+        |rs: &[Ring]| -> BTreeSet<K> { rs.iter().flatten().map(|p| key(p.0, p.1)).collect() };
     if keys(&up) != keys(&down) {
         return Err(NOT);
     }
@@ -321,7 +350,12 @@ pub(super) fn footprint(m: &tess::Tri) -> Result<(Vec<Ring>, f64, f64), Why> {
         })
     };
     let inner = |p: &V3| (p[2] - z0).abs() <= EPS;
-    if m.t.iter().flatten().map(|&i| &m.p[i as usize]).any(|p| !inner(p) && !on((p[0], p[1]))) {
+    if m.t
+        .iter()
+        .flatten()
+        .map(|&i| &m.p[i as usize])
+        .any(|p| !inner(p) && !on((p[0], p[1])))
+    {
         return Err(NOT);
     }
     Ok((rings, z0, z1))
@@ -478,7 +512,14 @@ mod tests {
 
     #[test]
     fn an_l_shaped_prism_gives_its_outline_and_a_wedge_does_not() {
-        let l = vec![(0.0, 0.0), (4.0, 0.0), (4.0, 2.0), (2.0, 2.0), (2.0, 5.0), (0.0, 5.0)];
+        let l = vec![
+            (0.0, 0.0),
+            (4.0, 0.0),
+            (4.0, 2.0),
+            (2.0, 2.0),
+            (2.0, 5.0),
+            (0.0, 5.0),
+        ];
         let mut m = tess::Tri::default();
         prism_mesh(&mut m, &l, -0.2, 0.0);
         let (rings, z0, z1) = prism(&m).unwrap();
@@ -487,7 +528,12 @@ mod tests {
         assert_eq!(rings[0].len(), 6);
         assert!((area(&rings[0]) - 14.0).abs() < 1e-9);
         let mut w = tess::Tri::default();
-        let (a, b, c, d) = ([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]);
+        let (a, b, c, d) = (
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+        );
         w.tri(a, c, b);
         w.tri(a, b, d);
         w.tri(a, d, c);
@@ -500,7 +546,12 @@ mod tests {
         let mut m = tess::Tri::default();
         let turn = |r: Ring, a: f64| -> Ring {
             r.into_iter()
-                .map(|p| (p.0 * a.cos() - p.1 * a.sin() + 3.0, p.0 * a.sin() + p.1 * a.cos() + 1.0))
+                .map(|p| {
+                    (
+                        p.0 * a.cos() - p.1 * a.sin() + 3.0,
+                        p.0 * a.sin() + p.1 * a.cos() + 1.0,
+                    )
+                })
                 .collect()
         };
         prism_mesh(&mut m, &turn(rect(0.0, 0.0, 1.8, 1.2), 0.3), -1.0, -0.7);

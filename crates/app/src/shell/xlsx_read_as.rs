@@ -25,20 +25,33 @@ pub fn count(r: &Report, alias: &HashMap<String, String>) -> usize {
 }
 
 fn quoted(names: impl Iterator<Item = String>) -> String {
-    names.map(|f| format!("'{f}'")).collect::<Vec<_>>().join(", ")
+    names
+        .map(|f| format!("'{f}'"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Text of the explanation for one proposal: key and arguments.
-pub fn detail(expected: &str, found: &[(String, u32)]) -> (&'static str, Vec<(&'static str, String)>) {
+pub fn detail(
+    expected: &str,
+    found: &[(String, u32)],
+) -> (&'static str, Vec<(&'static str, String)>) {
     let sheet = expected.to_string();
     match found {
         [(f, score)] => (
             "xlsx_read_as.detail",
-            vec![("found", format!("'{f}'")), ("sheet", sheet), ("score", score.to_string())],
+            vec![
+                ("found", format!("'{f}'")),
+                ("sheet", sheet),
+                ("score", score.to_string()),
+            ],
         ),
         _ => (
             "xlsx_read_as.detail_many",
-            vec![("found", quoted(found.iter().map(|f| f.0.clone()))), ("sheet", sheet)],
+            vec![
+                ("found", quoted(found.iter().map(|f| f.0.clone()))),
+                ("sheet", sheet),
+            ],
         ),
     }
 }
@@ -72,21 +85,35 @@ pub fn show(
             ui.set_min_width(inner_w.max(0.0));
             ui.horizontal(|ui| {
                 widgets::surface::badge(ui, th, &count(r, alias).to_string(), tone);
-                ui.label(RichText::new(tr_lang(ru, "xlsx_read_as.title", &[])).strong().color(s.text_primary));
+                ui.label(
+                    RichText::new(tr_lang(ru, "xlsx_read_as.title", &[]))
+                        .strong()
+                        .color(s.text_primary),
+                );
             });
             let mut active: Vec<(&String, &String)> = alias.iter().collect();
             active.sort();
             for (expected, found) in active {
                 let args = [("found", found.clone()), ("sheet", expected.clone())];
-                ui.label(RichText::new(say(ru, "xlsx_read_as.active", &args)).color(s.text_secondary));
+                ui.label(
+                    RichText::new(say(ru, "xlsx_read_as.active", &args)).color(s.text_secondary),
+                );
                 let t = say(ru, "xlsx_read_as.undo", &[("sheet", expected.clone())]);
                 let tip = tr_lang(ru, "xlsx_read_as.undo_tip", &[]);
-                if widgets::Button::secondary(&t).small().show(ui, th).on_hover_text(tip).clicked() {
-                    click = Some(ReadAsClick::Undo { expected: expected.clone() });
+                if widgets::Button::secondary(&t)
+                    .small()
+                    .show(ui, th)
+                    .on_hover_text(tip)
+                    .clicked()
+                {
+                    click = Some(ReadAsClick::Undo {
+                        expected: expected.clone(),
+                    });
                 }
             }
             for c in &r.candidates {
-                let found: Vec<(String, u32)> = c.found.iter().map(|f| (f.sheet.clone(), f.score)).collect();
+                let found: Vec<(String, u32)> =
+                    c.found.iter().map(|f| (f.sheet.clone(), f.score)).collect();
                 let (key, args) = detail(&c.expected, &found);
                 ui.label(RichText::new(say(ru, key, &args)).color(s.text_secondary));
                 ui.add_space(space::XS);
@@ -95,8 +122,16 @@ pub fn show(
                         let args = [("found", name.clone()), ("sheet", c.expected.clone())];
                         let t = say(ru, "xlsx_read_as.read_as", &args);
                         let tip = tr_lang(ru, "xlsx_read_as.read_as_tip", &[]);
-                        if widgets::Button::secondary(&t).small().show(ui, th).on_hover_text(tip).clicked() {
-                            click = Some(ReadAsClick::Read { expected: c.expected.clone(), found: name.clone() });
+                        if widgets::Button::secondary(&t)
+                            .small()
+                            .show(ui, th)
+                            .on_hover_text(tip)
+                            .clicked()
+                        {
+                            click = Some(ReadAsClick::Read {
+                                expected: c.expected.clone(),
+                                found: name.clone(),
+                            });
                         }
                     }
                 });
@@ -115,7 +150,13 @@ mod tests {
         let mut r = Report::default();
         r.candidates.push(SheetCandidate {
             expected: "Walls".into(),
-            found: found.iter().map(|(s, p)| Renamed { sheet: (*s).into(), score: *p }).collect(),
+            found: found
+                .iter()
+                .map(|(s, p)| Renamed {
+                    sheet: (*s).into(),
+                    score: *p,
+                })
+                .collect(),
         });
         r
     }
@@ -139,25 +180,50 @@ mod tests {
         for ru in [false, true] {
             for (k, args) in [
                 ("xlsx_read_as.title", vec![]),
-                ("xlsx_read_as.detail", vec![("found", "'A'".to_string()), ("sheet", "Walls".into()), ("score", "92".into())]),
-                ("xlsx_read_as.detail_many", vec![("found", "'A', 'B'".to_string()), ("sheet", "Walls".into())]),
-                ("xlsx_read_as.read_as", vec![("found", "A".to_string()), ("sheet", "Walls".into())]),
+                (
+                    "xlsx_read_as.detail",
+                    vec![
+                        ("found", "'A'".to_string()),
+                        ("sheet", "Walls".into()),
+                        ("score", "92".into()),
+                    ],
+                ),
+                (
+                    "xlsx_read_as.detail_many",
+                    vec![("found", "'A', 'B'".to_string()), ("sheet", "Walls".into())],
+                ),
+                (
+                    "xlsx_read_as.read_as",
+                    vec![("found", "A".to_string()), ("sheet", "Walls".into())],
+                ),
                 ("xlsx_read_as.read_as_tip", vec![]),
-                ("xlsx_read_as.active", vec![("found", "A".to_string()), ("sheet", "Walls".into())]),
+                (
+                    "xlsx_read_as.active",
+                    vec![("found", "A".to_string()), ("sheet", "Walls".into())],
+                ),
                 ("xlsx_read_as.undo", vec![("sheet", "Walls".to_string())]),
                 ("xlsx_read_as.undo_tip", vec![]),
                 ("xlsx_read_as.not_rewritten", vec![]),
             ] {
                 let t = say(ru, k, &args);
-                assert!(t != k && !t.is_empty() && !t.contains('{'), "{k} ru={ru}: {t}");
+                assert!(
+                    t != k && !t.is_empty() && !t.contains('{'),
+                    "{k} ru={ru}: {t}"
+                );
             }
         }
-        assert_ne!(tr_lang(true, "xlsx_read_as.title", &[]), tr_lang(false, "xlsx_read_as.title", &[]));
+        assert_ne!(
+            tr_lang(true, "xlsx_read_as.title", &[]),
+            tr_lang(false, "xlsx_read_as.title", &[])
+        );
     }
 
     #[test]
     fn card_paints_headless_and_reports_no_click() {
-        let mut th = Theme::new(ddc_ui::theme::Mode::Light, ddc_ui::theme::Density::Comfortable);
+        let mut th = Theme::new(
+            ddc_ui::theme::Mode::Light,
+            ddc_ui::theme::Density::Comfortable,
+        );
         let cx = egui::Context::default();
         let _ = cx.run(Default::default(), |c| {
             th.apply(c);

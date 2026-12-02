@@ -43,7 +43,11 @@ fn refuse(key: &str) -> Error {
 /// True for a `rings_ok` refusal text: it is already in a UI language.
 pub fn is_ring_refusal(text: &str) -> bool {
     use ddc_ui::i18n::Lang;
-    RING_KEYS.iter().any(|k| [Lang::En, Lang::Ru].into_iter().any(|l| crate::tr_in(l, k, &[]) == text))
+    RING_KEYS.iter().any(|k| {
+        [Lang::En, Lang::Ru]
+            .into_iter()
+            .any(|l| crate::tr_in(l, k, &[]) == text)
+    })
 }
 
 /// Every hole is a simple ring, lies strictly inside the outer ring (edges too) and
@@ -160,7 +164,9 @@ pub(super) fn remove(m: &mut Model, kind: Kind, id: i64, role: &Role) -> Result<
             let r = ring_v2(ring);
             for k in m.skylights(id)? {
                 if point_in_ring(pv(m.skylight(k)?.center), &r) < 0 {
-                    return Err(degenerate("a skylight would fall outside the new footprint"));
+                    return Err(degenerate(
+                        "a skylight would fall outside the new footprint",
+                    ));
                 }
             }
             m.update_roof(id, &s)

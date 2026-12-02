@@ -6,11 +6,11 @@
 //! hatching, an ellipse and a spline, a sheet with a caption. Units are mm (`$INSUNITS` = 4).
 
 use crate::dxf::lower::hatch_record;
-use crate::ru_fixtures::ru;
 use crate::dxf::{
     self, Arc, Block, Circle, Common, DxfDocument, Entity, HeaderVar, Insert, Layer, Line,
     LineType, MText, Pair, RawSection, Text,
 };
+use crate::ru_fixtures::ru;
 
 const K: f64 = 1000.0;
 

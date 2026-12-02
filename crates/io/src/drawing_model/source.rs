@@ -6,11 +6,11 @@
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::{PI, TAU};
 
+use super::textfmt::TextFmt;
 use crate::dxf::{
     block_kind, decode_unicode, expand_inserts, mtext_plain, text_plain, BlockKind, Common,
     DxfDocument, Entity as DEntity, ExpandOptions, ExpandReport, LwPolyline,
 };
-use super::textfmt::TextFmt;
 use crate::pdf::import::{model_entities, Geom, ImportError, ImportOptions, PageDrawing};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -360,7 +360,11 @@ fn text_height(doc: &DxfDocument, h: f64, style: Option<&str>, unit: f64) -> f64
         return h * unit;
     }
     let from_style = style
-        .and_then(|n| doc.styles.iter().find(|s| s.name.eq_ignore_ascii_case(n.trim())))
+        .and_then(|n| {
+            doc.styles
+                .iter()
+                .find(|s| s.name.eq_ignore_ascii_case(n.trim()))
+        })
         .map(|s| s.height)
         .filter(|v| ok(*v));
     match from_style {
@@ -954,7 +958,15 @@ impl Underlay {
                     height,
                     rotation,
                     string,
-                } => u.text(layer, (pos[0], pos[1]), height, rotation, &string, 0, TextFmt::default()),
+                } => u.text(
+                    layer,
+                    (pos[0], pos[1]),
+                    height,
+                    rotation,
+                    &string,
+                    0,
+                    TextFmt::default(),
+                ),
             }
         }
         Ok(u)

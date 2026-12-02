@@ -72,7 +72,13 @@ pub enum WallRole {
 }
 
 impl WallRole {
-    pub const ALL: [WallRole; 5] = [WallRole::Exterior, WallRole::Party, WallRole::Partition, WallRole::Corridor, WallRole::Retaining];
+    pub const ALL: [WallRole; 5] = [
+        WallRole::Exterior,
+        WallRole::Party,
+        WallRole::Partition,
+        WallRole::Corridor,
+        WallRole::Retaining,
+    ];
 
     /// The word a model property stores for this role.
     pub fn key(self) -> &'static str {
@@ -129,7 +135,9 @@ pub struct GWall {
 impl std::fmt::Debug for GWall {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut d = f.debug_struct("GWall");
-        d.field("a", &self.a).field("b", &self.b).field("role", &self.role);
+        d.field("a", &self.a)
+            .field("b", &self.b)
+            .field("role", &self.role);
         if self.bulge != 0.0 {
             d.field("bulge", &self.bulge);
         }
@@ -142,11 +150,20 @@ impl std::fmt::Debug for GWall {
 
 impl GWall {
     pub fn line(a: (f64, f64), b: (f64, f64), role: WallRole) -> GWall {
-        GWall { a, b, role, bulge: 0.0, fire: None }
+        GWall {
+            a,
+            b,
+            role,
+            bulge: 0.0,
+            fire: None,
+        }
     }
 
     fn arc(&self) -> Option<ddc_geom::arc::ArcAxis> {
-        let (a, b) = (ddc_geom::v2(self.a.0, self.a.1), ddc_geom::v2(self.b.0, self.b.1));
+        let (a, b) = (
+            ddc_geom::v2(self.a.0, self.a.1),
+            ddc_geom::v2(self.b.0, self.b.1),
+        );
         ddc_geom::arc::ArcAxis::new(a, b, self.bulge, ddc_geom::Tol::default()).ok()
     }
 
@@ -171,7 +188,10 @@ impl GWall {
                 (p.x, p.y)
             }
             None => {
-                let (d, l) = ((self.b.0 - self.a.0, self.b.1 - self.a.1), self.length().max(1e-12));
+                let (d, l) = (
+                    (self.b.0 - self.a.0, self.b.1 - self.a.1),
+                    self.length().max(1e-12),
+                );
                 (self.a.0 + d.0 * t / l, self.a.1 + d.1 * t / l)
             }
         }
@@ -185,7 +205,10 @@ impl GWall {
                 (u.x, u.y)
             }
             None => {
-                let (d, l) = ((self.b.0 - self.a.0, self.b.1 - self.a.1), self.length().max(1e-12));
+                let (d, l) = (
+                    (self.b.0 - self.a.0, self.b.1 - self.a.1),
+                    self.length().max(1e-12),
+                );
                 (d.0 / l, d.1 / l)
             }
         }
@@ -358,7 +381,12 @@ pub enum ShaftKind {
 }
 
 impl ShaftKind {
-    pub const ALL: [ShaftKind; 4] = [ShaftKind::Lift, ShaftKind::Duct, ShaftKind::Riser, ShaftKind::Electrical];
+    pub const ALL: [ShaftKind; 4] = [
+        ShaftKind::Lift,
+        ShaftKind::Duct,
+        ShaftKind::Riser,
+        ShaftKind::Electrical,
+    ];
 
     /// The word a model property stores for this kind.
     pub fn key(self) -> &'static str {
@@ -421,7 +449,9 @@ pub struct GLayout {
 #[derive(Clone, Debug, PartialEq)]
 pub enum GenOut {
     Layout(GLayout),
-    Family { def: String },
+    Family {
+        def: String,
+    },
     /// A steel frame graph; joints and fasteners are derived from it on demand.
     Steel {
         frame: Box<ddc_geom::steel::lattice::Frame>,

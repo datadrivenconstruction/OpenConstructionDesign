@@ -15,7 +15,10 @@ use crate::units::Units;
 /// Why an edit broke a constraint, in the user's words.
 pub fn conflict_why(e: &Error) -> String {
     match e {
-        Error::Conflict(m) => m.replace("edit breaks constraints", &crate::tr("modify_ops.con.breaks", &[])),
+        Error::Conflict(m) => m.replace(
+            "edit breaks constraints",
+            &crate::tr("modify_ops.con.breaks", &[]),
+        ),
         e => e.to_string(),
     }
 }
@@ -280,7 +283,11 @@ pub fn markers_in(m: &Model, ru: bool, u: Units) -> Vec<Marker> {
 /// Badge size for an icon and a value text of width `text_w` (0 when there is no value).
 pub fn marker_size(text_w: f32, line_h: f32) -> egui::Vec2 {
     use ddc_ui::theme::{icon_size, space};
-    let gap = if text_w > 0.0 { space::XS + text_w } else { 0.0 };
+    let gap = if text_w > 0.0 {
+        space::XS + text_w
+    } else {
+        0.0
+    };
     egui::vec2(
         2.0 * space::XS + icon_size::SM + gap,
         (2.0 * space::XXS + line_h).max(icon_size::SM + 2.0 * space::XXS),
@@ -549,9 +556,15 @@ mod tests {
         for k in ALL {
             let locks = matches!(
                 k,
-                ConstraintKind::LockLength | ConstraintKind::LockDist | ConstraintKind::LockDistGrid
+                ConstraintKind::LockLength
+                    | ConstraintKind::LockDist
+                    | ConstraintKind::LockDistGrid
             );
-            assert_eq!(value_text(k, Some(1.5), false, Units::Metric).is_some(), locks, "{k:?}");
+            assert_eq!(
+                value_text(k, Some(1.5), false, Units::Metric).is_some(),
+                locks,
+                "{k:?}"
+            );
             assert_eq!(value_text(k, None, false, Units::Metric), None, "{k:?}");
         }
         assert_eq!(
@@ -568,13 +581,23 @@ mod tests {
     fn every_kind_has_icon_title_and_its_own_tip_in_both_languages() {
         let mut tips = std::collections::HashSet::new();
         for k in ALL {
-            assert!(ddc_ui::icons::source(icon(k)).is_some(), "{k:?}: {}", icon(k));
+            assert!(
+                ddc_ui::icons::source(icon(k)).is_some(),
+                "{k:?}: {}",
+                icon(k)
+            );
             assert!(ddc_ui::icons::source(&format!("{}.fill", icon(k))).is_some());
             for ru in [false, true] {
                 let (t, tip) = (title_lang(ru, k), tip_lang(ru, k));
                 assert!(!t.is_empty() && !t.contains("modify_ops."), "{k:?}: {t}");
-                assert!(!tip.is_empty() && !tip.contains("constraints."), "{k:?}: {tip}");
-                assert!(tips.insert((ru, tip)), "{k:?}: tip shared with another kind");
+                assert!(
+                    !tip.is_empty() && !tip.contains("constraints."),
+                    "{k:?}: {tip}"
+                );
+                assert!(
+                    tips.insert((ru, tip)),
+                    "{k:?}: tip shared with another kind"
+                );
             }
             assert_ne!(tip_lang(false, k), tip_lang(true, k), "{k:?}");
         }
@@ -601,10 +624,7 @@ mod tests {
         kinds: &[ConstraintKind],
         ru: bool,
     ) -> (Option<ConstraintKind>, egui::Rect) {
-        let rect = egui::Rect::from_min_size(
-            egui::pos2(0.0, 0.0),
-            egui::vec2(1280.0, 800.0),
-        );
+        let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1280.0, 800.0));
         let pos = crate::ui_kit::canvas_bar_pos(rect, 0);
         let mut out = (None, rect);
         let _ = ctx.run(input, |c| out = bar_at(c, pos, 1280.0 - 24.0, kinds, ru));
@@ -636,14 +656,17 @@ mod tests {
                 r = frame(&ctx, input(), &worst, ru).1;
             }
             let slot = crate::ui_kit::canvas_bar_pos(r, 0);
-            assert!(r.left() >= 0.0 && r.right() <= 1280.0 && r.bottom() <= 800.0, "{r:?}");
+            assert!(
+                r.left() >= 0.0 && r.right() <= 1280.0 && r.bottom() <= 800.0,
+                "{r:?}"
+            );
             assert!(r.width() > 100.0, "{r:?}");
             assert!(r.top() >= 0.0 && slot.y >= 0.0);
             // the second row of the shared slot starts below the first bar
-            let row1 = crate::ui_kit::canvas_bar_pos(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(1280.0, 800.0),
-            ), 1);
+            let row1 = crate::ui_kit::canvas_bar_pos(
+                egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0)),
+                1,
+            );
             assert!(row1.y >= r.bottom(), "{row1:?} {r:?}");
         }
     }
@@ -682,7 +705,9 @@ mod tests {
         let src = include_str!("constraints_ui.rs");
         let code = src.split("\n#[cfg(test)]").next().unwrap_or(src);
         assert!(
-            !code.chars().any(|c| ('\u{1F000}'..='\u{1FFFF}').contains(&c)),
+            !code
+                .chars()
+                .any(|c| ('\u{1F000}'..='\u{1FFFF}').contains(&c)),
             "emoji glyph in constraints_ui.rs"
         );
         let raw_metres = ["{", ":.3}"].concat();
@@ -706,13 +731,35 @@ pub fn paint_pin(
 ) {
     use ddc_ui::theme::{icon_size, radius, space, stroke};
     use egui::{pos2, vec2, Rect, Stroke, StrokeKind};
-    let (Some(at), Some(sn)) = (ed.tool.pin_chip(), ed.tool.snap()) else { return };
-    let Some(kind) = crate::snap_pin::pin_kind(sn.kind) else { return };
-    let r = Rect::from_center_size(to_s(at), vec2(icon_size::SM + 2.0 * space::XS, icon_size::SM + 2.0 * space::XS));
+    let (Some(at), Some(sn)) = (ed.tool.pin_chip(), ed.tool.snap()) else {
+        return;
+    };
+    let Some(kind) = crate::snap_pin::pin_kind(sn.kind) else {
+        return;
+    };
+    let r = Rect::from_center_size(
+        to_s(at),
+        vec2(
+            icon_size::SM + 2.0 * space::XS,
+            icon_size::SM + 2.0 * space::XS,
+        ),
+    );
     let armed = ed.tool.pin_armed.is_some();
     painter.rect_filled(r, radius::SM, if armed { t.accent } else { t.paper });
-    painter.rect_stroke(r, radius::SM, Stroke::new(stroke::HAIRLINE, t.accent), StrokeKind::Inside);
-    let tex = ddc_ui::widgets::with_icons(painter.ctx(), |icons| icons.get(painter.ctx(), icon(kind), icon_size::SM as u32));
+    painter.rect_stroke(
+        r,
+        radius::SM,
+        Stroke::new(stroke::HAIRLINE, t.accent),
+        StrokeKind::Inside,
+    );
+    let tex = ddc_ui::widgets::with_icons(painter.ctx(), |icons| {
+        icons.get(painter.ctx(), icon(kind), icon_size::SM as u32)
+    });
     let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-    painter.image(tex.id(), Rect::from_center_size(r.center(), vec2(icon_size::SM, icon_size::SM)), uv, if armed { t.paper } else { t.accent });
+    painter.image(
+        tex.id(),
+        Rect::from_center_size(r.center(), vec2(icon_size::SM, icon_size::SM)),
+        uv,
+        if armed { t.paper } else { t.accent },
+    );
 }

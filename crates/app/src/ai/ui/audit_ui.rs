@@ -70,7 +70,9 @@ impl AuditUi {
 pub fn load(m: &Model) -> Vec<Row> {
     let top: i64 = m
         .sql()
-        .query_row("SELECT coalesce(max(seq),0) FROM ai_audit", [], |r| r.get(0))
+        .query_row("SELECT coalesce(max(seq),0) FROM ai_audit", [], |r| {
+            r.get(0)
+        })
         .unwrap_or(0);
     let rows = super::consent::AUDIT_ROWS;
     m.audit_list(top.saturating_sub(rows as i64), rows)
@@ -100,10 +102,14 @@ pub fn audit_filter(rows: &[Row], src: Src, q: &str) -> Vec<usize> {
                 Src::Me => !is_ai(e),
             };
             side && (q.is_empty()
-                || [e.text.as_deref(), Some(e.actor.as_str()), e.model.as_deref()]
-                    .into_iter()
-                    .flatten()
-                    .any(|s| s.to_lowercase().contains(&q)))
+                || [
+                    e.text.as_deref(),
+                    Some(e.actor.as_str()),
+                    e.model.as_deref(),
+                ]
+                .into_iter()
+                .flatten()
+                .any(|s| s.to_lowercase().contains(&q)))
         })
         .collect()
 }
@@ -183,7 +189,10 @@ pub(super) fn ask(app: &mut EditorApp, seq: i64) -> Option<Confirm> {
             ddc_model::RevertCheck::Conflict(t) => t.as_str(),
             _ => "",
         };
-        let text = app.sh.cat.tf(super::revert_why(&check), &[("table", table)]);
+        let text = app
+            .sh
+            .cat
+            .tf(super::revert_why(&check), &[("table", table)]);
         app.sh.toasts.push(Level::Warning, text, None);
         return None;
     }
@@ -335,7 +344,11 @@ fn row(
                 logic::UndoState::NoChange => None,
             };
             if let Some((key, why)) = slot {
-                let tip = if why.is_empty() { String::new() } else { cat.t(why) };
+                let tip = if why.is_empty() {
+                    String::new()
+                } else {
+                    cat.t(why)
+                };
                 let ready = matches!(state, logic::UndoState::Ready | logic::UndoState::Covered);
                 if Button::secondary(&cat.t(key))
                     .small()
@@ -425,7 +438,10 @@ fn confirm_card(ui: &mut Ui, cx: &Cx<'_>, c: &Confirm, acts: &mut Vec<Action>) {
             {
                 acts.push(Action::RevertAudit(c.seq));
             }
-            if Button::quiet(&cat.t("ai.audit.cancel")).show(ui, th).clicked() {
+            if Button::quiet(&cat.t("ai.audit.cancel"))
+                .show(ui, th)
+                .clicked()
+            {
                 acts.push(Action::CancelRevert);
             }
         });
@@ -445,7 +461,11 @@ pub(crate) enum LayoutCase {
 /// The journal window headless at its class size, for `layout_contract`.
 #[cfg(test)]
 pub(crate) fn layout_probe(lang: ddc_ui::Lang, case: LayoutCase) -> crate::layout_contract::Probe {
-    let app = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+    let app = EditorApp::new(
+        crate::editor::Editor::new_in_memory().unwrap(),
+        None,
+        "test".into(),
+    );
     let cat = Catalog::new(lang);
     let mut st = PanelUi::default();
     st.audit_open = true;
@@ -571,7 +591,12 @@ mod tests {
                     _ => None,
                 })
                 .collect();
-            Drawn { texts, controls, boxes, acts }
+            Drawn {
+                texts,
+                controls,
+                boxes,
+                acts,
+            }
         }
 
         fn settle(&mut self, st: &mut PanelUi, ed: &Editor) -> Drawn {
@@ -626,7 +651,10 @@ mod tests {
         add(a, "Gone", true);
         a.ed.model
             .sql()
-            .execute("UPDATE ai_audit SET op_undone=1 WHERE text LIKE 'Gone%'", [])
+            .execute(
+                "UPDATE ai_audit SET op_undone=1 WHERE text LIKE 'Gone%'",
+                [],
+            )
             .unwrap();
         add(a, "Ready", true);
         add(a, "Plain", false);
@@ -703,7 +731,11 @@ mod tests {
             .iter()
             .any(|b| b.contains_rect(f.2) && (b.height() - control).abs() < 0.5);
         assert!(framed, "{:?} in {:?}", f.2, d.boxes);
-        assert!(f.2.width() > 100.0, "the field takes the free width: {:?}", f.2);
+        assert!(
+            f.2.width() > 100.0,
+            "the field takes the free width: {:?}",
+            f.2
+        );
     }
 
     #[test]
@@ -718,7 +750,10 @@ mod tests {
             let has = |s: String| d.texts.iter().any(|(t, _)| *t == s);
             assert!(has(cat.t("ai.audit.empty")), "{lang:?}: title");
             assert!(has(cat.t("ai.audit.empty.hint")), "{lang:?}: hint");
-            assert!(button(&d, &cat.t("ai.audit.show_all")).is_none(), "{lang:?}");
+            assert!(
+                button(&d, &cat.t("ai.audit.show_all")).is_none(),
+                "{lang:?}"
+            );
             assert!(!has(cat.t("ai.audit.no_match")), "{lang:?}");
         }
     }
@@ -736,7 +771,12 @@ mod tests {
             let mut rig = Rig::new(lang);
             let cat = Catalog::new(lang);
             let d = rig.settle(&mut st, &a.ed);
-            assert!(d.texts.iter().any(|(t, _)| *t == cat.t("ai.audit.no_match")), "{lang:?}");
+            assert!(
+                d.texts
+                    .iter()
+                    .any(|(t, _)| *t == cat.t("ai.audit.no_match")),
+                "{lang:?}"
+            );
             assert!(
                 !d.texts.iter().any(|(t, _)| *t == cat.t("ai.audit.empty")),
                 "{lang:?}: rows exist, the journal is not empty"
@@ -748,8 +788,14 @@ mod tests {
             assert_eq!(st.audit_ui.src, Src::All, "{lang:?}");
             assert!(st.audit_ui.q.is_empty(), "{lang:?}");
             let d = rig.settle(&mut st, &a.ed);
-            assert!(d.texts.iter().any(|(t, _)| t.starts_with("Ready")), "{lang:?}: rows are back");
-            assert!(d.acts.is_empty(), "{lang:?}: no action without a click on a row");
+            assert!(
+                d.texts.iter().any(|(t, _)| t.starts_with("Ready")),
+                "{lang:?}: rows are back"
+            );
+            assert!(
+                d.acts.is_empty(),
+                "{lang:?}: no action without a click on a row"
+            );
         }
     }
 
@@ -790,8 +836,14 @@ mod tests {
             ..bare.clone()
         };
         let line = audit_line(&cat, &paid);
-        assert!(line.starts_with("Raise walls  \u{b7}  m-large  \u{b7}  "), "{line}");
-        assert!(line.contains("tokens") && line.contains('$') && line.contains("04"), "{line}");
+        assert!(
+            line.starts_with("Raise walls  \u{b7}  m-large  \u{b7}  "),
+            "{line}"
+        );
+        assert!(
+            line.contains("tokens") && line.contains('$') && line.contains("04"),
+            "{line}"
+        );
         let free = AuditEntry {
             cost: Some(0.0),
             ..paid
@@ -848,7 +900,11 @@ mod tests {
             (4, 0, drafted),
             (5, 0, entry("user", "reject", "Wall heights")),
         ];
-        assert_eq!(audit_filter(&rows, Src::All, ""), vec![4, 3, 1, 0], "no chat turns");
+        assert_eq!(
+            audit_filter(&rows, Src::All, ""),
+            vec![4, 3, 1, 0],
+            "no chat turns"
+        );
         assert_eq!(audit_filter(&rows, Src::Ai, ""), vec![3, 1]);
         assert_eq!(audit_filter(&rows, Src::Me, ""), vec![4, 0]);
         assert_eq!(audit_filter(&rows, Src::All, "  SLAB "), vec![1]);
@@ -930,15 +986,17 @@ mod tests {
         let (row, l1, _) = two_steps(&mut a);
         a.ed.model.update_level(l1, "A2", 1.0).unwrap();
         st.run(&mut a, Action::AskRevert(row));
-        assert!(st.audit_ui.confirm.is_none(), "no question for a refused revert");
+        assert!(
+            st.audit_ui.confirm.is_none(),
+            "no question for a refused revert"
+        );
         let (lv, _) = a.sh.toasts.history.last().cloned().expect("a reason");
         assert_eq!(lv, Level::Warning);
-        let name: String = a
-            .ed
-            .model
-            .sql()
-            .query_row("SELECT name FROM level WHERE id=?1", [l1], |r| r.get(0))
-            .unwrap();
+        let name: String =
+            a.ed.model
+                .sql()
+                .query_row("SELECT name FROM level WHERE id=?1", [l1], |r| r.get(0))
+                .unwrap();
         assert_eq!(name, "A2", "the later edit stays");
     }
 
@@ -956,17 +1014,20 @@ mod tests {
         };
         let w = a.ed.model.add_wall(&spec).unwrap();
         let op = a.ed.model.last_op_seq().unwrap().unwrap();
-        let row = a
-            .ed
-            .model
-            .audit_append(&AuditEntry {
-                op_seq: Some(op),
-                ..entry("user", "apply", "Wall")
-            })
-            .unwrap();
+        let row =
+            a.ed.model
+                .audit_append(&AuditEntry {
+                    op_seq: Some(op),
+                    ..entry("user", "apply", "Wall")
+                })
+                .unwrap();
         let before = a.ed.model.last_op_seq().unwrap();
         assert!(show(&mut a, row) >= 1);
-        assert!(a.ed.selection.contains(&Sel::Wall(w)), "{:?}", a.ed.selection);
+        assert!(
+            a.ed.selection.contains(&Sel::Wall(w)),
+            "{:?}",
+            a.ed.selection
+        );
         assert_eq!(a.ed.model.last_op_seq().unwrap(), before, "no undo step");
     }
 
@@ -976,7 +1037,8 @@ mod tests {
         let m = &a.ed.model;
         let n = super::super::consent::AUDIT_ROWS + 5;
         for i in 0..n {
-            m.audit_append(&entry("user", "apply", &format!("r{i}"))).unwrap();
+            m.audit_append(&entry("user", "apply", &format!("r{i}")))
+                .unwrap();
         }
         let rows = load(m);
         assert_eq!(rows.len(), super::super::consent::AUDIT_ROWS, "bounded");

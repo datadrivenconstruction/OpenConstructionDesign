@@ -327,11 +327,7 @@ fn spawn(
             end_gap: 0.0,
             zjust: Just::Center,
         }),
-        "ramp" => m.add_ramp(&RampSpec::new(
-            lv,
-            Some(s.top),
-            vec![(x, y), (x + 12.0, y)],
-        )),
+        "ramp" => m.add_ramp(&RampSpec::new(lv, Some(s.top), vec![(x, y), (x + 12.0, y)])),
         "rebar_set" => m
             .add_rebar_sets(&[RebarSetSpec {
                 host_kind: "beam".into(),
@@ -703,9 +699,11 @@ impl Fuzz {
 }
 
 fn mix(seed: u64, table: &str) -> u64 {
-    table.bytes().fold(seed.wrapping_mul(0x0100_0000_01B3), |h, b| {
-        (h ^ b as u64).wrapping_mul(0x0100_0000_01B3)
-    })
+    table
+        .bytes()
+        .fold(seed.wrapping_mul(0x0100_0000_01B3), |h, b| {
+            (h ^ b as u64).wrapping_mul(0x0100_0000_01B3)
+        })
 }
 
 /// One family, one seed. A failure prints the replay line first.

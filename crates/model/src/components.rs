@@ -12,8 +12,8 @@
 //! (kind, width, height), one instance per opening, `opening` stores a reference to `comp`; IFC uses the same
 //! IfcDoor/IfcWindow with `DDC_Component`. Old files open unchanged until migrated.
 
-use std::sync::atomic::Ordering;
 use std::collections::HashMap;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use ddc_geom::arc::ArcAxis;
@@ -40,7 +40,9 @@ pub fn library_sources() -> Vec<&'static str> {
 
 /// The text of the built-in family `name`, whatever header lines come before its family line.
 pub fn library_source(name: &str) -> Option<&'static str> {
-    library_sources().into_iter().find(|s| Family::parse(s).is_ok_and(|f| f.name == name))
+    library_sources()
+        .into_iter()
+        .find(|s| Family::parse(s).is_ok_and(|f| f.name == name))
 }
 
 /// Built-in library families.
@@ -106,11 +108,27 @@ pub struct Placement {
 /// Rotation matrix of a quaternion (x, y, z, w), normalized first; rows.
 pub fn quat_matrix(q: [f64; 4]) -> [[f64; 3]; 3] {
     let n = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
-    let [x, y, z, w] = if n > 1e-300 { q.map(|v| v / n) } else { [0.0, 0.0, 0.0, 1.0] };
+    let [x, y, z, w] = if n > 1e-300 {
+        q.map(|v| v / n)
+    } else {
+        [0.0, 0.0, 0.0, 1.0]
+    };
     [
-        [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - z * w), 2.0 * (x * z + y * w)],
-        [2.0 * (x * y + z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z - x * w)],
-        [2.0 * (x * z - y * w), 2.0 * (y * z + x * w), 1.0 - 2.0 * (x * x + y * y)],
+        [
+            1.0 - 2.0 * (y * y + z * z),
+            2.0 * (x * y - z * w),
+            2.0 * (x * z + y * w),
+        ],
+        [
+            2.0 * (x * y + z * w),
+            1.0 - 2.0 * (x * x + z * z),
+            2.0 * (y * z - x * w),
+        ],
+        [
+            2.0 * (x * z - y * w),
+            2.0 * (y * z + x * w),
+            1.0 - 2.0 * (x * x + y * y),
+        ],
     ]
 }
 
@@ -119,16 +137,36 @@ pub fn matrix_quat(m: [[f64; 3]; 3]) -> [f64; 4] {
     let t = m[0][0] + m[1][1] + m[2][2];
     let q = if t > 0.0 {
         let s = (t + 1.0).sqrt() * 2.0;
-        [(m[2][1] - m[1][2]) / s, (m[0][2] - m[2][0]) / s, (m[1][0] - m[0][1]) / s, 0.25 * s]
+        [
+            (m[2][1] - m[1][2]) / s,
+            (m[0][2] - m[2][0]) / s,
+            (m[1][0] - m[0][1]) / s,
+            0.25 * s,
+        ]
     } else if m[0][0] > m[1][1] && m[0][0] > m[2][2] {
         let s = (1.0 + m[0][0] - m[1][1] - m[2][2]).sqrt() * 2.0;
-        [0.25 * s, (m[0][1] + m[1][0]) / s, (m[0][2] + m[2][0]) / s, (m[2][1] - m[1][2]) / s]
+        [
+            0.25 * s,
+            (m[0][1] + m[1][0]) / s,
+            (m[0][2] + m[2][0]) / s,
+            (m[2][1] - m[1][2]) / s,
+        ]
     } else if m[1][1] > m[2][2] {
         let s = (1.0 + m[1][1] - m[0][0] - m[2][2]).sqrt() * 2.0;
-        [(m[0][1] + m[1][0]) / s, 0.25 * s, (m[1][2] + m[2][1]) / s, (m[0][2] - m[2][0]) / s]
+        [
+            (m[0][1] + m[1][0]) / s,
+            0.25 * s,
+            (m[1][2] + m[2][1]) / s,
+            (m[0][2] - m[2][0]) / s,
+        ]
     } else {
         let s = (1.0 + m[2][2] - m[0][0] - m[1][1]).sqrt() * 2.0;
-        [(m[0][2] + m[2][0]) / s, (m[1][2] + m[2][1]) / s, 0.25 * s, (m[1][0] - m[0][1]) / s]
+        [
+            (m[0][2] + m[2][0]) / s,
+            (m[1][2] + m[2][1]) / s,
+            0.25 * s,
+            (m[1][0] - m[0][1]) / s,
+        ]
     };
     let n = q.iter().map(|v| v * v).sum::<f64>().sqrt();
     let k = if q[3] < 0.0 { -1.0 / n } else { 1.0 / n };
@@ -141,7 +179,10 @@ pub(crate) fn tilt_text(t: Option<[f64; 4]>) -> Option<String> {
 }
 
 pub(crate) fn tilt_parse(s: Option<String>) -> Option<[f64; 4]> {
-    let v: Vec<f64> = s?.split_whitespace().filter_map(|x| x.parse().ok()).collect();
+    let v: Vec<f64> = s?
+        .split_whitespace()
+        .filter_map(|x| x.parse().ok())
+        .collect();
     (v.len() == 4 && v.iter().all(|x| x.is_finite()) && v.iter().any(|x| *x != 0.0))
         .then(|| [v[0], v[1], v[2], v[3]])
 }
@@ -153,7 +194,10 @@ impl Placement {
         let k = if self.mirror { -1.0 } else { 1.0 };
         let o = self.origin;
         let rz = [[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]];
-        let t = self.tilt.map_or([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], quat_matrix);
+        let t = self.tilt.map_or(
+            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            quat_matrix,
+        );
         let mut m = [0.0; 12];
         for i in 0..3 {
             for j in 0..3 {
@@ -258,23 +302,37 @@ pub enum Crowd {
 fn plant_lod() -> &'static PlantLod {
     static T: std::sync::OnceLock<PlantLod> = std::sync::OnceLock::new();
     T.get_or_init(|| {
-        let v: serde_json::Value = serde_json::from_str(PLANT_LOD).expect("data/plant_lod.json is not JSON");
+        let v: serde_json::Value =
+            serde_json::from_str(PLANT_LOD).expect("data/plant_lod.json is not JSON");
         let one = |k: &str| {
-            let n = |f: &str| v[k][f].as_u64().unwrap_or_else(|| panic!("data/plant_lod.json: `{k}.{f}` is not a count")) as usize;
-            let t = Crowd2 { medium: (n("medium_over"), n("medium_under")), coarse: (n("coarse_over"), n("coarse_under")) };
+            let n = |f: &str| {
+                v[k][f]
+                    .as_u64()
+                    .unwrap_or_else(|| panic!("data/plant_lod.json: `{k}.{f}` is not a count"))
+                    as usize
+            };
+            let t = Crowd2 {
+                medium: (n("medium_over"), n("medium_under")),
+                coarse: (n("coarse_over"), n("coarse_under")),
+            };
             assert!(
                 t.medium.1 <= t.medium.0 && t.medium.0 < t.coarse.1 && t.coarse.1 <= t.coarse.0,
                 "data/plant_lod.json: `{k}` thresholds out of order"
             );
             t
         };
-        PlantLod { scene: one("scene"), plan: one("plan") }
+        PlantLod {
+            scene: one("scene"),
+            plan: one("plan"),
+        }
     })
 }
 
 /// Whether the family grows a plant: one with leaf lumps, a tree to be drawn in a crowd.
 fn is_plant(f: &Family) -> bool {
-    f.solids.iter().any(|s| matches!(s.shape, ddc_geom::component::Shape::Plant { .. }))
+    f.solids
+        .iter()
+        .any(|s| matches!(s.shape, ddc_geom::component::Shape::Plant { .. }))
 }
 
 /// The level a plant is built at among `plants` of them, and the rank (0 as asked, 1 medium,
@@ -282,8 +340,18 @@ fn is_plant(f: &Family) -> bool {
 /// below its `under` count, so a count hovering at a limit does not flip the drawing.
 pub fn plant_level(lod: Lod, plants: usize, last: u8, kind: Crowd) -> (Lod, u8) {
     let t = plant_lod();
-    let t = if kind == Crowd::Scene { &t.scene } else { &t.plan };
-    let enter = |r: u8, (over, under): (usize, usize)| if last >= r { plants >= under } else { plants > over };
+    let t = if kind == Crowd::Scene {
+        &t.scene
+    } else {
+        &t.plan
+    };
+    let enter = |r: u8, (over, under): (usize, usize)| {
+        if last >= r {
+            plants >= under
+        } else {
+            plants > over
+        }
+    };
     let rank = if enter(2, t.coarse) {
         2
     } else if enter(1, t.medium) {
@@ -336,7 +404,10 @@ fn plant_count(cache: &mut Cache, db: &Connection, ctypes: impl Iterator<Item = 
     for c in ctypes {
         *by.entry(c).or_default() += 1;
     }
-    by.into_iter().filter(|(c, _)| cache.ctype(db, *c).is_ok_and(|(f, _)| is_plant(&f))).map(|(_, n)| n).sum()
+    by.into_iter()
+        .filter(|(c, _)| cache.ctype(db, *c).is_ok_and(|(f, _)| is_plant(&f)))
+        .map(|(_, n)| n)
+        .sum()
 }
 
 /// Coarser levels of a plant: the same tree with fewer, larger pieces, and last a far picture of
@@ -893,9 +964,14 @@ pub(crate) fn checked(db: &Connection, s: &CompSpec) -> Result<(i64, String), Er
 }
 
 /// Family id, family and values of type `ctype`, read through `db` (inside an operation too).
-pub(crate) fn type_of(db: &Connection, ctype: i64) -> Result<(i64, Family, Vec<(String, Value)>), Error> {
+pub(crate) fn type_of(
+    db: &Connection,
+    ctype: i64,
+) -> Result<(i64, Family, Vec<(String, Value)>), Error> {
     let fid: i64 = db
-        .query_row("SELECT family FROM comp_type WHERE id=?1", [ctype], |r| r.get(0))
+        .query_row("SELECT family FROM comp_type WHERE id=?1", [ctype], |r| {
+            r.get(0)
+        })
         .optional()?
         .ok_or_else(|| Error::Invalid(format!("no component type {ctype}")))?;
     let (f, v) = Cache::default().ctype(db, ctype)?;
@@ -1252,7 +1328,9 @@ impl Model {
         }
         let family_of = |db: &Connection, t: i64| -> Result<Option<i64>, Error> {
             Ok(db
-                .query_row("SELECT family FROM comp_type WHERE id=?1", [t], |r| r.get(0))
+                .query_row("SELECT family FROM comp_type WHERE id=?1", [t], |r| {
+                    r.get(0)
+                })
                 .optional()?)
         };
         let Some(family) = family_of(&self.db, ctype)? else {
@@ -1489,7 +1567,12 @@ impl Model {
             v
         };
         let plants = plant_count(&mut cache, &self.db, rows.iter().map(|r| r.1));
-        let (crowd, rank) = plant_level(plant_lod, plants, self.plant_rank[0].load(Ordering::Relaxed), Crowd::Scene);
+        let (crowd, rank) = plant_level(
+            plant_lod,
+            plants,
+            self.plant_rank[0].load(Ordering::Relaxed),
+            Crowd::Scene,
+        );
         self.plant_rank[0].store(rank, Ordering::Relaxed);
         for (id, ctype, vals, family, placement) in rows {
             let vk = (ctype, vals);
@@ -1514,7 +1597,12 @@ impl Model {
                                     let lod = if is_plant(&f) { crowd } else { lod };
                                     match f.build(&r, lod) {
                                         Ok(b) => {
-                                            scene.materials.push(b.parts.iter().map(|p| p.material.clone()).collect());
+                                            scene.materials.push(
+                                                b.parts
+                                                    .iter()
+                                                    .map(|p| p.material.clone())
+                                                    .collect(),
+                                            );
                                             scene.lods.push(coarser(&f, &r, lod, &b));
                                             scene.meshes.push(Arc::new(b.mesh));
                                             by_key.insert(key, scene.meshes.len() - 1);
@@ -1575,7 +1663,12 @@ impl Model {
         };
         let mut out = vec![];
         let plants = plant_count(&mut cache, &self.db, rows.iter().map(|r| r.1));
-        let (crowd, rank) = plant_level(lod, plants, self.plant_rank[1].load(Ordering::Relaxed), Crowd::Plan);
+        let (crowd, rank) = plant_level(
+            lod,
+            plants,
+            self.plant_rank[1].load(Ordering::Relaxed),
+            Crowd::Plan,
+        );
         self.plant_rank[1].store(rank, Ordering::Relaxed);
         for (id, ctype, vals, p) in rows {
             let k = (ctype, vals);
@@ -1586,9 +1679,7 @@ impl Model {
                         Some(r) => {
                             let f = cache.ctype(&self.db, ctype)?.0;
                             let lod = if is_plant(&f) { crowd } else { lod };
-                            f.build(&r, lod)
-                            .ok()
-                            .map(|b| Arc::new(b.plan))
+                            f.build(&r, lod).ok().map(|b| Arc::new(b.plan))
                         }
                         None => None,
                     };
@@ -1613,14 +1704,19 @@ impl Model {
     /// Plants placed in the model as world-space bodies for sections and elevations: the
     /// crown and trunk of every tree, shrub and hedge, cut or seen like any other body. Coarse
     /// when there are many of them; other components stay out of the views.
-    pub fn plant_bodies(&self) -> Result<Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>, Error> {
+    pub fn plant_bodies(
+        &self,
+    ) -> Result<Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>, Error> {
         let mut cache = Cache::default();
         let n = plant_count(&mut cache, &self.db, self.comp_ctypes()?.into_iter());
         let lod = if n > 150 { Lod::Coarse } else { Lod::Medium };
         let cs = self.component_scene(lod, None)?;
         let (mut out, mut tris) = (vec![], 0usize);
         for i in &cs.instances {
-            if !cache.ctype(&self.db, i.ctype).is_ok_and(|(f, _)| is_plant(&f)) {
+            if !cache
+                .ctype(&self.db, i.ctype)
+                .is_ok_and(|(f, _)| is_plant(&f))
+            {
                 continue;
             }
             let m = &cs.meshes[i.mesh];
@@ -1636,7 +1732,16 @@ impl Model {
                     ddc_geom::v3(q.0, q.1, q.2)
                 })
                 .collect();
-            out.push(("comp", i.id, String::new(), ddc_geom::mesh::Mesh { positions, triangles: m.triangles.clone(), face_of: m.face_of.clone() }));
+            out.push((
+                "comp",
+                i.id,
+                String::new(),
+                ddc_geom::mesh::Mesh {
+                    positions,
+                    triangles: m.triangles.clone(),
+                    face_of: m.face_of.clone(),
+                },
+            ));
         }
         Ok(out)
     }

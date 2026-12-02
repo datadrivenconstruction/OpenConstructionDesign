@@ -100,7 +100,11 @@ fn seg_dist(p: V2, a: V2, b: V2) -> f64 {
 
 /// Tessellation of the kept region within `tol` along the grid; loop edges are straight in
 /// the parameters. An empty trim returns the plain tessellation.
-pub fn tessellate_trimmed(s: &Surface, trim: &Trim, tol: &TessTol) -> Result<SurfaceMesh, NurbsError> {
+pub fn tessellate_trimmed(
+    s: &Surface,
+    trim: &Trim,
+    tol: &TessTol,
+) -> Result<SurfaceMesh, NurbsError> {
     let base = tessellate(s, tol);
     if trim.is_empty() {
         return Ok(base);
@@ -114,7 +118,10 @@ pub fn tessellate_trimmed(s: &Surface, trim: &Trim, tol: &TessTol) -> Result<Sur
     let h = step(&nrm_u).min(step(&nrm_v)).max(1e-4);
     // densified loops (closed, without the repeated first point)
     let mut loops: Vec<Vec<V2>> = vec![];
-    let outer = trim.outer.clone().unwrap_or_else(|| vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]);
+    let outer = trim
+        .outer
+        .clone()
+        .unwrap_or_else(|| vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]);
     for r in std::iter::once(&outer).chain(&trim.holes) {
         let mut d = vec![];
         for i in 0..r.len() {
@@ -135,9 +142,9 @@ pub fn tessellate_trimmed(s: &Surface, trim: &Trim, tol: &TessTol) -> Result<Sur
         loop_ids.push(ids);
     }
     let near_loop = |p: V2| {
-        loops.iter().any(|l| {
-            (0..l.len()).any(|i| seg_dist(p, l[i], l[(i + 1) % l.len()]) < 0.35 * h)
-        })
+        loops
+            .iter()
+            .any(|l| (0..l.len()).any(|i| seg_dist(p, l[i], l[(i + 1) % l.len()]) < 0.35 * h))
     };
     for &u in &nrm_u {
         for &v in &nrm_v {
@@ -154,7 +161,10 @@ pub fn tessellate_trimmed(s: &Surface, trim: &Trim, tol: &TessTol) -> Result<Sur
     }
     for ids in &loop_ids {
         for i in 0..ids.len() {
-            let (a, b) = (alias[ids[i] as usize], alias[ids[(i + 1) % ids.len()] as usize]);
+            let (a, b) = (
+                alias[ids[i] as usize],
+                alias[ids[(i + 1) % ids.len()] as usize],
+            );
             if a != b {
                 c.constrain(a, b);
             }

@@ -8,8 +8,8 @@ use super::kit::{self, space, Button};
 use super::logic::{self, ErrKind};
 use super::{Action, Cx};
 use crate::ai::AiError;
-use egui::{RichText, Ui};
 use ddc_ui::theme::Role;
+use egui::{RichText, Ui};
 
 /// Automatic resends per prompt.
 pub const MAX_TRIES: u32 = ddc_ai::limits::RETRY_TRIES.u32v();
@@ -189,14 +189,25 @@ pub fn card(ui: &mut Ui, cx: &Cx<'_>, st: &RetryState, acts: &mut Vec<Action>) -
             th,
             &cat.tf(
                 "ai.retry.try",
-                &[("i", &st.attempt().to_string()), ("max", &MAX_TRIES.to_string())],
+                &[
+                    ("i", &st.attempt().to_string()),
+                    ("max", &MAX_TRIES.to_string()),
+                ],
             ),
         );
         ui.horizontal(|ui| {
-            if Button::secondary(&cat.t("ai.retry.now")).small().show(ui, th).clicked() {
+            if Button::secondary(&cat.t("ai.retry.now"))
+                .small()
+                .show(ui, th)
+                .clicked()
+            {
                 acts.push(Action::RetryNow);
             }
-            if Button::quiet(&cat.t("ai.common.cancel")).small().show(ui, th).clicked() {
+            if Button::quiet(&cat.t("ai.common.cancel"))
+                .small()
+                .show(ui, th)
+                .clicked()
+            {
                 acts.push(Action::RetryCancel);
             }
         });
@@ -210,7 +221,8 @@ pub fn exhausted_note(ui: &mut Ui, cx: &Cx<'_>) {
     kit::caption(
         ui,
         cx.th,
-        &cx.cat.tf("ai.retry.gave_up", &[("max", &MAX_TRIES.to_string())]),
+        &cx.cat
+            .tf("ai.retry.gave_up", &[("max", &MAX_TRIES.to_string())]),
     );
 }
 
@@ -237,7 +249,11 @@ mod tests {
             ("account balance used up: x", ErrKind::NoCredit, false),
             ("request blocked: bad host", ErrKind::Blocked, false),
             ("request exceeds the model context", ErrKind::Context, false),
-            ("model does not support tool calling", ErrKind::NoTools, false),
+            (
+                "model does not support tool calling",
+                ErrKind::NoTools,
+                false,
+            ),
             ("protocol error: junk", ErrKind::Protocol, false),
         ];
         for (text, kind, auto) in cases {
@@ -253,7 +269,9 @@ mod tests {
     #[test]
     fn only_server_side_http_codes_are_resent() {
         assert!(!retryable(auto_kind(&prov("http status 400: bad request"))));
-        assert!(!retryable(auto_kind(&prov("http status 404: no such model"))));
+        assert!(!retryable(auto_kind(&prov(
+            "http status 404: no such model"
+        ))));
         assert!(!retryable(auto_kind(&prov("http status 422: invalid"))));
         assert!(retryable(auto_kind(&prov("http status 502: bad gateway"))));
         assert!(retryable(auto_kind(&prov("http status 500: x"))));
@@ -292,7 +310,12 @@ mod tests {
 
     #[test]
     fn never_waits_for_other_kinds() {
-        for k in [ErrKind::Auth, ErrKind::Blocked, ErrKind::Context, ErrKind::Stale] {
+        for k in [
+            ErrKind::Auth,
+            ErrKind::Blocked,
+            ErrKind::Context,
+            ErrKind::Stale,
+        ] {
             assert_eq!(retry_plan(k, Some(5), 0), Next::GiveUp);
         }
     }
@@ -320,10 +343,16 @@ mod tests {
         let (waits, mut st) = run_fails(4, None);
         assert_eq!(waits, vec![2, 4, 8]);
         let now = 200.0;
-        assert_eq!(st.step(Some(ErrKind::Network), None, false, now), Step::Idle);
+        assert_eq!(
+            st.step(Some(ErrKind::Network), None, false, now),
+            Step::Idle
+        );
         assert!(st.remaining(now).is_none());
         assert!(st.exhausted());
-        assert_eq!(st.step(Some(ErrKind::Network), None, false, now + 99.0), Step::Idle);
+        assert_eq!(
+            st.step(Some(ErrKind::Network), None, false, now + 99.0),
+            Step::Idle
+        );
     }
 
     #[test]
@@ -357,7 +386,10 @@ mod tests {
         assert!(st.remaining(0.0).is_some());
         st.cancel();
         assert!(st.remaining(0.0).is_none());
-        assert_eq!(st.step(Some(ErrKind::Network), None, false, 100.0), Step::Idle);
+        assert_eq!(
+            st.step(Some(ErrKind::Network), None, false, 100.0),
+            Step::Idle
+        );
         // the next failure of the same prompt does not count down either
         st.step(None, None, false, 101.0);
         st.step(Some(ErrKind::Network), None, false, 102.0);
@@ -388,7 +420,10 @@ mod tests {
         assert_eq!(st.step(Some(ErrKind::Network), None, true, 0.0), Step::Idle);
         assert!(st.remaining(0.0).is_none());
         assert_eq!(st.attempt(), 0);
-        assert_eq!(st.step(Some(ErrKind::Network), None, true, 50.0), Step::Idle);
+        assert_eq!(
+            st.step(Some(ErrKind::Network), None, true, 50.0),
+            Step::Idle
+        );
     }
 
     #[test]

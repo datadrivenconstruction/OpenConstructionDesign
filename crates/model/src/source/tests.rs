@@ -228,9 +228,15 @@ fn first_import_records_base_and_provenance() {
 /// the save to the source file sees it as a `UPARAM_FIELD` field.
 #[test]
 fn project_param_value_after_import_is_a_local_edit() {
-    use crate::{ParamSet, ParamSpec, ParamType, PVal};
+    use crate::{PVal, ParamSet, ParamSpec, ParamType};
     let (mut m, w) = model();
-    import(&mut m, w, &[("height", json!(3.0))], Policy::default(), true);
+    import(
+        &mut m,
+        w,
+        &[("height", json!(3.0))],
+        Policy::default(),
+        true,
+    );
     assert!(!m.is_edited("wall", w).unwrap());
     let p = m
         .add_param(&ParamSpec {
@@ -243,18 +249,42 @@ fn project_param_value_after_import_is_a_local_edit() {
             categories: vec!["wall".into()],
         })
         .unwrap();
-    assert!(!m.is_edited("wall", w).unwrap(), "a parameter without a value edits nothing");
-    m.set_param_values(&[ParamSet { param: p, kind: "wall".into(), id: w, value: Some(PVal::Text("W-01".into())) }])
-        .unwrap();
+    assert!(
+        !m.is_edited("wall", w).unwrap(),
+        "a parameter without a value edits nothing"
+    );
+    m.set_param_values(&[ParamSet {
+        param: p,
+        kind: "wall".into(),
+        id: w,
+        value: Some(PVal::Text("W-01".into())),
+    }])
+    .unwrap();
     let d = m.element_diff("wall", w).unwrap();
     let f = format!("{UPARAM_FIELD}Mark");
     assert_eq!(d.len(), 1, "{d:?}");
-    assert_eq!((d[0].field.as_str(), &d[0].base, &d[0].mine), (f.as_str(), &J::Null, &json!("W-01")));
+    assert_eq!(
+        (d[0].field.as_str(), &d[0].base, &d[0].mine),
+        (f.as_str(), &J::Null, &json!("W-01"))
+    );
     let ch = m.local_changes(SRC, false).unwrap();
     assert_eq!(ch.len(), 1);
-    assert!(ch[0].fields.iter().any(|x| x.field == f), "{:?}", ch[0].fields);
-    m.set_param_values(&[ParamSet { param: p, kind: "wall".into(), id: w, value: None }]).unwrap();
-    assert!(!m.is_edited("wall", w).unwrap(), "the value removed again: no edit left");
+    assert!(
+        ch[0].fields.iter().any(|x| x.field == f),
+        "{:?}",
+        ch[0].fields
+    );
+    m.set_param_values(&[ParamSet {
+        param: p,
+        kind: "wall".into(),
+        id: w,
+        value: None,
+    }])
+    .unwrap();
+    assert!(
+        !m.is_edited("wall", w).unwrap(),
+        "the value removed again: no edit left"
+    );
 }
 
 #[test]
@@ -268,7 +298,10 @@ fn element_by_guid_finds_tableless_spatial_links() {
         .unwrap();
         assert_eq!(m.element_by_guid(SRC, g).unwrap(), Some((k.into(), 0)));
     }
-    assert_eq!(m.element_by_guid(SRC, "g1").unwrap(), Some(("wall".into(), w)));
+    assert_eq!(
+        m.element_by_guid(SRC, "g1").unwrap(),
+        Some(("wall".into(), w))
+    );
     assert_eq!(m.element_by_guid(SRC, "nope").unwrap(), None);
 }
 
@@ -870,9 +903,8 @@ fn set_source_props_is_one_step_and_all_or_nothing() {
         m.db.query_row("SELECT count(*) FROM op", [], |r| r.get(0))
             .unwrap()
     };
-    let (level, wall_type): (i64, i64) = m
-        .db
-        .query_row("SELECT level, wtype FROM wall WHERE id=?1", [w], |r| {
+    let (level, wall_type): (i64, i64) =
+        m.db.query_row("SELECT level, wtype FROM wall WHERE id=?1", [w], |r| {
             Ok((r.get(0)?, r.get(1)?))
         })
         .unwrap();
@@ -888,17 +920,32 @@ fn set_source_props_is_one_step_and_all_or_nothing() {
         })
         .unwrap();
     let before = ops(&m);
-    m.set_source_props(&[("wall", w), ("wall", w2)], "Own.Fire", Sql::Text("EI 90".into()), "")
-        .unwrap();
+    m.set_source_props(
+        &[("wall", w), ("wall", w2)],
+        "Own.Fire",
+        Sql::Text("EI 90".into()),
+        "",
+    )
+    .unwrap();
     assert_eq!(ops(&m), before + 1, "one journal entry");
-    let fire = |m: &Model, id: i64| m.props("wall", id).unwrap().into_iter().find(|p| p.0 == "Own.Fire");
+    let fire = |m: &Model, id: i64| {
+        m.props("wall", id)
+            .unwrap()
+            .into_iter()
+            .find(|p| p.0 == "Own.Fire")
+    };
     assert!(fire(&m, w).is_some() && fire(&m, w2).is_some());
     m.undo().unwrap();
     assert!(fire(&m, w).is_none() && fire(&m, w2).is_none());
     // a missing element or a non-finite number writes nothing
     let before = ops(&m);
     assert!(m
-        .set_source_props(&[("wall", w), ("wall", 9999)], "Own.Fire", Sql::Text("x".into()), "")
+        .set_source_props(
+            &[("wall", w), ("wall", 9999)],
+            "Own.Fire",
+            Sql::Text("x".into()),
+            ""
+        )
         .is_err());
     assert!(m
         .set_source_props(&[("wall", w)], "Own.Load", Sql::Real(f64::INFINITY), "kg")
@@ -970,10 +1017,12 @@ fn recreated_element_takes_file_children_no_conflict() {
     let first = kids(&m, a);
     roof_pass(&mut m, a, &first);
     // the element is recreated with a new id and identical children
-    m.db.execute("DELETE FROM roof_vertex WHERE roof=?1", [a]).unwrap();
+    m.db.execute("DELETE FROM roof_vertex WHERE roof=?1", [a])
+        .unwrap();
     m.db.execute("DELETE FROM roof WHERE id=?1", [a]).unwrap();
     let b = add_roof(&m, &v);
-    m.db.execute("UPDATE ext_ref SET ref=?1 WHERE guid='gr'", [b]).unwrap();
+    m.db.execute("UPDATE ext_ref SET ref=?1 WHERE guid='gr'", [b])
+        .unwrap();
     // the file changed the children: taken, not a conflict
     let (d, s) = roof_pass(&mut m, b, "ffffffffffffffff");
     assert_eq!(d, Decision::Take);
@@ -985,8 +1034,10 @@ fn recreated_element_takes_file_children_no_conflict() {
 fn three_pending() -> Model {
     let (mut m, a) = model();
     let (lv, t): (i64, i64) = (
-        m.db.query_row("SELECT level FROM wall WHERE id=?1", [a], |r| r.get(0)).unwrap(),
-        m.db.query_row("SELECT wtype FROM wall WHERE id=?1", [a], |r| r.get(0)).unwrap(),
+        m.db.query_row("SELECT level FROM wall WHERE id=?1", [a], |r| r.get(0))
+            .unwrap(),
+        m.db.query_row("SELECT wtype FROM wall WHERE id=?1", [a], |r| r.get(0))
+            .unwrap(),
     );
     let mut ids = vec![a];
     for k in 1..3 {
@@ -1005,7 +1056,8 @@ fn three_pending() -> Model {
     }
     for (i, w) in ids.iter().enumerate() {
         let g = format!("g{}", i + 1);
-        m.db.execute("DELETE FROM ext_ref WHERE guid=?1", [&g]).unwrap();
+        m.db.execute("DELETE FROM ext_ref WHERE guid=?1", [&g])
+            .unwrap();
         m.db.execute(
             "INSERT INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,'wall',?3)",
             params![SRC, g, w],
@@ -1025,7 +1077,12 @@ fn drop_one_pending_link_keeps_the_others() {
     let mut m = three_pending();
     assert_eq!(m.pending_links(SRC).unwrap().len(), 3);
     assert_eq!(m.drop_pending_link(SRC, "g2", None).unwrap(), 2);
-    let left: Vec<String> = m.pending_links(SRC).unwrap().into_iter().map(|l| l.guid).collect();
+    let left: Vec<String> = m
+        .pending_links(SRC)
+        .unwrap()
+        .into_iter()
+        .map(|l| l.guid)
+        .collect();
     assert_eq!(left, vec!["g1".to_string(), "g3".to_string()]);
     // dropped again, or unknown: nothing, no journal step
     assert_eq!(m.drop_pending_link(SRC, "g2", None).unwrap(), 0);
@@ -1070,16 +1127,32 @@ fn resolve_theirs_refuses_locked_parameter_value() {
     };
     let field = format!("{}Fire", UPARAM_FIELD);
     set(&mut m, "A");
-    import(&mut m, w, &[(field.as_str(), json!("A"))], Policy::default(), true);
+    import(
+        &mut m,
+        w,
+        &[(field.as_str(), json!("A"))],
+        Policy::default(),
+        true,
+    );
     set(&mut m, "B");
-    let s = import(&mut m, w, &[(field.as_str(), json!("C"))], Policy::default(), true);
+    let s = import(
+        &mut m,
+        w,
+        &[(field.as_str(), json!("C"))],
+        Policy::default(),
+        true,
+    );
     assert_eq!(s.conflicts, 1);
     let id = m.conflicts(Some(SRC)).unwrap()[0].id;
     m.set_param_lock(&[("wall", w, "Fire")]).unwrap();
     let r = m.resolve_conflicts(&[(id, Pick::Theirs)]).unwrap();
     assert_eq!(r.took_theirs, 0);
     assert_eq!(r.refused, vec![("wall".to_string(), w, field.clone())]);
-    assert_eq!(m.conflicts(Some(SRC)).unwrap().len(), 1, "conflict stays open");
+    assert_eq!(
+        m.conflicts(Some(SRC)).unwrap().len(),
+        1,
+        "conflict stays open"
+    );
     let slot = uparam_slot(&m.db, "wall", w, "Fire").unwrap().unwrap();
     assert_eq!(uparam_value(&m.db, &slot).unwrap(), json!("B"));
     // after the unlock the same choice applies

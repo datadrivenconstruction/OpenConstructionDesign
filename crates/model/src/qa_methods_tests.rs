@@ -14,7 +14,10 @@ pub struct Fx {
 }
 
 fn lay(t: f64) -> LayerSpec {
-    LayerSpec { material: "Concrete".into(), thickness: t }
+    LayerSpec {
+        material: "Concrete".into(),
+        thickness: t,
+    }
 }
 
 pub fn fx() -> Fx {
@@ -37,7 +40,14 @@ pub fn fx() -> Fx {
         };
         walls.push(m.add_wall(&w).unwrap());
     }
-    Fx { m, l1, l2, wt, st, walls }
+    Fx {
+        m,
+        l1,
+        l2,
+        wt,
+        st,
+        walls,
+    }
 }
 
 pub fn rect(x: f64, y: f64, w: f64, h: f64) -> Vec<(f64, f64)> {
@@ -67,7 +77,11 @@ fn options_rename_primary_remove() {
     assert!(sets[0].options.iter().any(|o| o.name == "B2"));
     f.m.set_primary_option(b).unwrap();
     let prim = |m: &Model| {
-        m.option_sets().unwrap()[0].options.iter().find(|o| o.is_primary).map(|o| o.id)
+        m.option_sets().unwrap()[0]
+            .options
+            .iter()
+            .find(|o| o.is_primary)
+            .map(|o| o.id)
     };
     assert_eq!(prim(&f.m), Some(b));
     f.m.undo().unwrap();
@@ -94,14 +108,25 @@ fn rooms_shape_outline_zone() {
         height: 2.7,
     };
     let id = f.m.add_room(&r).unwrap();
-    assert!(f.m.room_outline(id).unwrap().is_none(), "bounded room has no sketch");
+    assert!(
+        f.m.room_outline(id).unwrap().is_none(),
+        "bounded room has no sketch"
+    );
     f.m.set_room_shape(id, (2.0, 2.0), None).unwrap();
     f.m.undo().unwrap();
     assert!(f.m.set_room_shape(id, (f64::NAN, 0.0), None).is_err());
-    assert!(f.m.set_room_shape(id, (1.0, 1.0), Some(&[(0.0, 0.0), (1.0, 0.0)])).is_err());
+    assert!(f
+        .m
+        .set_room_shape(id, (1.0, 1.0), Some(&[(0.0, 0.0), (1.0, 0.0)]))
+        .is_err());
     assert!(f.m.set_room_shape(9999, (1.0, 1.0), None).is_err());
     assert!(f.m.wall_regions(f.l1).is_ok());
-    let z = f.m.add_zone(&ZoneSpec { name: "Z".into(), rooms: vec![id] }).unwrap();
+    let z =
+        f.m.add_zone(&ZoneSpec {
+            name: "Z".into(),
+            rooms: vec![id],
+        })
+        .unwrap();
     assert!(f.m.zone_area(z).unwrap() >= 0.0);
     assert_eq!(f.m.zone_area(424242).unwrap(), 0.0);
 }
@@ -111,23 +136,34 @@ fn ref_plane_move_and_undo() {
     let mut f = fx();
     let id = f.m.add_ref_plane("RP", (0.0, 0.0), (5.0, 0.0)).unwrap();
     f.m.set_ref_plane(id, (0.0, 1.0), (5.0, 1.0)).unwrap();
-    assert!(f.m.set_ref_plane(id, (1.0, 1.0), (1.0, 1.0)).is_err(), "degenerate");
+    assert!(
+        f.m.set_ref_plane(id, (1.0, 1.0), (1.0, 1.0)).is_err(),
+        "degenerate"
+    );
     assert!(f.m.set_ref_plane(id, (f64::NAN, 0.0), (1.0, 1.0)).is_err());
     assert!(f.m.set_ref_plane(9999, (0.0, 0.0), (1.0, 0.0)).is_err());
     f.m.undo().unwrap();
-    let ay: f64 = f
-        .m
-        .sql()
-        .query_row("SELECT ay FROM ref_plane WHERE id=?1", [id], |r| r.get(0))
-        .unwrap();
+    let ay: f64 =
+        f.m.sql()
+            .query_row("SELECT ay FROM ref_plane WHERE id=?1", [id], |r| r.get(0))
+            .unwrap();
     assert_eq!(ay, 0.0);
 }
 
 #[test]
 fn wall_type_queries_and_edit() {
     let mut f = fx();
-    assert_eq!(f.m.wall_layer_materials(f.wt).unwrap(), vec!["Concrete".to_string()]);
-    let layers = [lay(0.1), LayerSpec { material: "Brick".into(), thickness: 0.2 }];
+    assert_eq!(
+        f.m.wall_layer_materials(f.wt).unwrap(),
+        vec!["Concrete".to_string()]
+    );
+    let layers = [
+        lay(0.1),
+        LayerSpec {
+            material: "Brick".into(),
+            thickness: 0.2,
+        },
+    ];
     f.m.set_wall_type_layers(f.wt, "W2", &layers).unwrap();
     assert_eq!(
         f.m.wall_layer_materials(f.wt).unwrap(),
@@ -152,7 +188,9 @@ fn element_type_assignment() {
     let st2 = f.m.add_slab_type("S2", &[lay(0.3)]).unwrap();
     f.m.set_elements_type("slab", &[s], st2).unwrap();
     let ty = |m: &Model| -> i64 {
-        m.sql().query_row("SELECT stype FROM slab WHERE id=?1", [s], |r| r.get(0)).unwrap()
+        m.sql()
+            .query_row("SELECT stype FROM slab WHERE id=?1", [s], |r| r.get(0))
+            .unwrap()
     };
     assert_eq!(ty(&f.m), st2);
     f.m.undo().unwrap();
@@ -224,7 +262,11 @@ fn terrain_edit_methods() {
     assert!(f.m.set_topo_props(9999, "T", 1.0, "x").is_err());
     f.m.undo().unwrap();
     let th: f64 =
-        f.m.sql().query_row("SELECT thickness FROM toposolid WHERE id=?1", [t], |r| r.get(0)).unwrap();
+        f.m.sql()
+            .query_row("SELECT thickness FROM toposolid WHERE id=?1", [t], |r| {
+                r.get(0)
+            })
+            .unwrap();
     assert_eq!(th, 1.0);
     let mut s2 = topo_spec();
     s2.name = "T3".into();
@@ -233,13 +275,18 @@ fn terrain_edit_methods() {
     assert!(f.m.update_toposolid(t, &s2).is_err());
     let pts = f.m.topo_points(t).unwrap();
     assert_eq!(pts.len(), 5);
-    f.m.move_topo_points(t, &[(pts[0].0, (0.0, 0.0, 2.0))]).unwrap();
+    f.m.move_topo_points(t, &[(pts[0].0, (0.0, 0.0, 2.0))])
+        .unwrap();
     f.m.move_topo_points(t, &[]).unwrap();
-    assert!(f.m.move_topo_points(t, &[(pts[0].0, (f64::NAN, 0.0, 0.0))]).is_err());
+    assert!(f
+        .m
+        .move_topo_points(t, &[(pts[0].0, (f64::NAN, 0.0, 0.0))])
+        .is_err());
     assert_eq!(f.m.topo_points(t).unwrap()[0].1 .2, 2.0);
     f.m.undo().unwrap();
     assert_eq!(f.m.topo_points(t).unwrap()[0].1 .2, 0.0);
-    f.m.set_topo_boundary(t, &rect(0.0, 0.0, 10.0, 10.0)).unwrap();
+    f.m.set_topo_boundary(t, &rect(0.0, 0.0, 10.0, 10.0))
+        .unwrap();
     f.m.set_topo_boundary(t, &[]).unwrap();
     assert!(f.m.set_topo_boundary(t, &[(0.0, 0.0), (1.0, 1.0)]).is_err());
     let pieces = f.m.topo_pieces_shared(t).unwrap();
@@ -297,11 +344,18 @@ fn stair_and_railing_queries() {
     let mut f = fx();
     let sid = f.m.add_stair(&stair_spec(&f)).unwrap();
     let lay = f.m.stair_layout(sid).unwrap();
-    assert!(lay.risers >= 15, "3 m at 0.18 needs 17 risers, got {}", lay.risers);
+    assert!(
+        lay.risers >= 15,
+        "3 m at 0.18 needs 17 risers, got {}",
+        lay.risers
+    );
     assert!(f.m.stair_layout(9999).is_err());
     let spec = RailingSpec {
         level: f.l1,
-        host: RailingHost::Stair { stair: sid, side: 0 },
+        host: RailingHost::Stair {
+            stair: sid,
+            side: 0,
+        },
         height: 1.0,
         post_spacing: 1.2,
         baluster_spacing: 0.12,
@@ -319,10 +373,14 @@ fn stair_and_railing_queries() {
     };
     let fid = f.m.add_railing(&free).unwrap();
     assert_eq!(f.m.railing_path(fid).unwrap().len(), 2);
-    f.m.set_railing_path(fid, &[(0.0, 0.0, 0.0), (3.0, 0.0, 0.0), (3.0, 2.0, 0.0)]).unwrap();
+    f.m.set_railing_path(fid, &[(0.0, 0.0, 0.0), (3.0, 0.0, 0.0), (3.0, 2.0, 0.0)])
+        .unwrap();
     assert_eq!(f.m.railing_path(fid).unwrap().len(), 3);
     assert!(f.m.set_railing_path(fid, &[(0.0, 0.0, 0.0)]).is_err());
-    assert!(f.m.set_railing_path(fid, &[(f64::NAN, 0.0, 0.0), (1.0, 0.0, 0.0)]).is_err());
+    assert!(f
+        .m
+        .set_railing_path(fid, &[(f64::NAN, 0.0, 0.0), (1.0, 0.0, 0.0)])
+        .is_err());
     f.m.undo().unwrap();
     assert_eq!(f.m.railing_path(fid).unwrap().len(), 2);
     let mut up = free.clone();
@@ -363,8 +421,8 @@ fn ramp_queries() {
 }
 
 // ---- structure, braces, roof edge ----
-use crate::{BeamJoin, BeamSpec, ColumnSpec, RoofKind, RoofSpec, SkylightSpec, TaperSpec};
 use crate::BraceSpec;
+use crate::{BeamJoin, BeamSpec, ColumnSpec, RoofKind, RoofSpec, SkylightSpec, TaperSpec};
 
 fn beam_at(f: &Fx, mt: i64) -> BeamSpec {
     BeamSpec {
@@ -470,11 +528,29 @@ fn roof_edge_elements() {
     assert!(f.m.update_soffit(so, 0.3, -1.0, None).is_err());
     f.m.undo().unwrap();
     // skylight
-    let k = SkylightSpec { roof, center: (3.0, 2.5), width: 1.0, length: 1.2, curb: 0.15 };
+    let k = SkylightSpec {
+        roof,
+        center: (3.0, 2.5),
+        width: 1.0,
+        length: 1.2,
+        curb: 0.15,
+    };
     let kid = f.m.add_skylight(&k).unwrap();
     assert_eq!(f.m.level_skylights(f.l2).unwrap(), vec![kid]);
-    assert!(f.m.add_skylight(&SkylightSpec { curb: -0.1, ..k.clone() }).is_err());
-    assert!(f.m.add_skylight(&SkylightSpec { curb: f64::NAN, ..k.clone() }).is_err());
+    assert!(f
+        .m
+        .add_skylight(&SkylightSpec {
+            curb: -0.1,
+            ..k.clone()
+        })
+        .is_err());
+    assert!(f
+        .m
+        .add_skylight(&SkylightSpec {
+            curb: f64::NAN,
+            ..k.clone()
+        })
+        .is_err());
     f.m.delete_skylight(kid).unwrap();
     assert!(f.m.level_skylights(f.l2).unwrap().is_empty());
     f.m.undo().unwrap();
@@ -575,12 +651,18 @@ fn topics_basic_queries() {
     f.m.topic_set_view(id, None, None).unwrap();
     assert!(f.m.topic_all().unwrap()[0].viewpoint.is_none());
     assert!(f.m.topic_set_view(9999, None, None).is_err());
-    let bad = Viewpoint { dir: [0.0, 0.0, 0.0], ..vp.clone() };
+    let bad = Viewpoint {
+        dir: [0.0, 0.0, 0.0],
+        ..vp.clone()
+    };
     assert!(f.m.topic_set_view(id, Some(&bad), None).is_err());
     let w = f.walls[0];
     assert!(f.m.topic_elem_alive("wall", w));
     assert!(!f.m.topic_elem_alive("wall", 9999));
-    assert!(!f.m.topic_elem_alive("not a table\"; drop", 1), "unknown table is refused");
+    assert!(
+        !f.m.topic_elem_alive("not a table\"; drop", 1),
+        "unknown table is refused"
+    );
     let tag = f.m.topic_project_tag();
     assert_eq!(tag, f.m.topic_project_tag(), "stable");
 }
@@ -602,9 +684,25 @@ fn load_case_edit_and_delete_guard() {
     let mut e = c.clone();
     e.note = "n".into();
     f.m.set_load_case(id, &e).unwrap();
-    assert_eq!(f.m.load_cases().unwrap().iter().find(|x| x.id == id).unwrap().note, "n");
+    assert_eq!(
+        f.m.load_cases()
+            .unwrap()
+            .iter()
+            .find(|x| x.id == id)
+            .unwrap()
+            .note,
+        "n"
+    );
     f.m.undo().unwrap();
-    assert_eq!(f.m.load_cases().unwrap().iter().find(|x| x.id == id).unwrap().note, "");
+    assert_eq!(
+        f.m.load_cases()
+            .unwrap()
+            .iter()
+            .find(|x| x.id == id)
+            .unwrap()
+            .note,
+        ""
+    );
     e.name = " bad ".into();
     assert!(f.m.set_load_case(id, &e).is_err(), "padded name");
     e.name = "Dead".into();
@@ -619,7 +717,11 @@ fn annotation_batches_and_legends() {
     use crate::{DimKind, DimRef, DimSpec};
     let mut f = fx();
     let w = f.walls[0];
-    let end = |e| DimRef::WallEnd { wall: w, face: 0, end: e };
+    let end = |e| DimRef::WallEnd {
+        wall: w,
+        face: 0,
+        end: e,
+    };
     let d = |off: f64| DimSpec {
         level: f.l1,
         kind: DimKind::Linear,
@@ -634,7 +736,10 @@ fn annotation_batches_and_legends() {
     assert_eq!(ids.len(), 2);
     assert_eq!(f.m.dims(f.l1).unwrap().len(), 2);
     f.m.undo().unwrap();
-    assert!(f.m.dims(f.l1).unwrap().is_empty(), "a batch is one undo step");
+    assert!(
+        f.m.dims(f.l1).unwrap().is_empty(),
+        "a batch is one undo step"
+    );
     // tags that do not exist
     assert!(f.m.set_tag_leader(9999, true).is_err());
     assert!(f.m.delete_tag(9999).is_err());
@@ -653,7 +758,10 @@ fn annotation_batches_and_legends() {
 fn put_mesh(f: &mut Fx, cat: &str) -> i64 {
     let ps: [[f64; 3]; 4] = [[0., 0., 0.], [1., 0., 0.], [1., 1., 0.], [0., 1., 0.]];
     let pb: Vec<u8> = ps.iter().flatten().flat_map(|v| v.to_le_bytes()).collect();
-    let ib: Vec<u8> = [0u32, 1, 2, 0, 2, 3].iter().flat_map(|i| i.to_le_bytes()).collect();
+    let ib: Vec<u8> = [0u32, 1, 2, 0, 2, 3]
+        .iter()
+        .flat_map(|i| i.to_le_bytes())
+        .collect();
     f.m.sql()
         .execute(
             "INSERT INTO mesh(level,category,name,positions,indices) VALUES (?1,?2,'M',?3,?4)",
@@ -678,18 +786,20 @@ fn mesh_queries_and_edits() {
         vec![("furniture".to_string(), 2), ("generic".to_string(), 1)]
     );
     f.m.delete_mesh_faces(a, &[0]).unwrap();
-    let n: i64 = f
-        .m
-        .sql()
-        .query_row("SELECT length(indices) FROM mesh WHERE id=?1", [a], |r| r.get(0))
-        .unwrap();
+    let n: i64 =
+        f.m.sql()
+            .query_row("SELECT length(indices) FROM mesh WHERE id=?1", [a], |r| {
+                r.get(0)
+            })
+            .unwrap();
     assert_eq!(n, 12, "one of two triangles left");
     f.m.undo().unwrap();
-    let n: i64 = f
-        .m
-        .sql()
-        .query_row("SELECT length(indices) FROM mesh WHERE id=?1", [a], |r| r.get(0))
-        .unwrap();
+    let n: i64 =
+        f.m.sql()
+            .query_row("SELECT length(indices) FROM mesh WHERE id=?1", [a], |r| {
+                r.get(0)
+            })
+            .unwrap();
     assert_eq!(n, 24);
     assert!(f.m.clean_meshes(&[], 1e-6).is_err());
     assert!(f.m.clean_meshes(&[a, b], 1e-6).is_ok());
@@ -718,10 +828,18 @@ fn rebar_types_and_names() {
     assert!(f.m.add_rebar_type("x", 0.5, "B500", 0.0).is_err());
     assert!(f.m.add_rebar_type("x", f64::NAN, "B500", 0.0).is_err());
     assert!(f.m.add_rebar_type("x", 0.016, "B500", -1.0).is_err());
-    let t = f.m.rebar_types().unwrap().into_iter().find(|t| t.id == id).unwrap();
+    let t =
+        f.m.rebar_types()
+            .unwrap()
+            .into_iter()
+            .find(|t| t.id == id)
+            .unwrap();
     assert!(t.bend_radius() > 0.0);
     let m1 = t.mass_per_m();
-    assert!((m1 - 1.578).abs() < 0.05, "D16 weighs about 1.58 kg/m, got {m1}");
+    assert!(
+        (m1 - 1.578).abs() < 0.05,
+        "D16 weighs about 1.58 kg/m, got {m1}"
+    );
     let mut own = t.clone();
     own.unit_mass = 2.0;
     assert_eq!(own.mass_per_m(), 2.0, "a stated mass wins over the density");
@@ -735,8 +853,8 @@ fn rebar_types_and_names() {
 #[test]
 fn plan_views_and_cut_profiles() {
     use crate::curtain::GridLines;
-    use ddc_geom::curtain::Section;
     use crate::CurtainSpec;
+    use ddc_geom::curtain::Section;
     let mut f = fx();
     // empty levels give empty plans
     assert!(f.m.stairs_plan(f.l1, 1.2).unwrap().is_empty());
@@ -758,11 +876,23 @@ fn plan_views_and_cut_profiles() {
         lines: Default::default(),
         top: vec![],
     };
-    let two = f.m.add_curtain_walls(&[cw.clone(), CurtainSpec { a: (10.0, 5.0), b: (16.0, 5.0), ..cw }]).unwrap();
+    let two =
+        f.m.add_curtain_walls(&[
+            cw.clone(),
+            CurtainSpec {
+                a: (10.0, 5.0),
+                b: (16.0, 5.0),
+                ..cw
+            },
+        ])
+        .unwrap();
     assert_eq!(two.len(), 2);
     assert!(!f.m.curtain_plan(f.l1).unwrap().is_empty());
     f.m.undo().unwrap();
-    assert!(f.m.curtain_plan(f.l1).unwrap().is_empty(), "both walls are one undo step");
+    assert!(
+        f.m.curtain_plan(f.l1).unwrap().is_empty(),
+        "both walls are one undo step"
+    );
     assert!(f.m.add_curtain_walls(&[]).is_err());
     // stair plan marks
     f.m.add_stair(&stair_spec(&f)).unwrap();
@@ -782,7 +912,11 @@ fn plan_views_and_cut_profiles() {
 #[test]
 fn view_gfx_fields_filters_and_styles() {
     use crate::view_gfx::{DetailLevel, GfxOverride, TemplateField, ViewFilterSpec, ViewGfx};
-    let a = ViewGfx { detail: DetailLevel::Fine, thin_lines: true, ..Default::default() };
+    let a = ViewGfx {
+        detail: DetailLevel::Fine,
+        thin_lines: true,
+        ..Default::default()
+    };
     let mut b = ViewGfx::default();
     b.take_fields(&a, &[TemplateField::Detail]);
     assert_eq!(b.detail, DetailLevel::Fine);
@@ -793,25 +927,49 @@ fn view_gfx_fields_filters_and_styles() {
     assert_eq!(b, a);
 
     let all = ViewFilterSpec::default();
-    assert!(all.applies_to("wall") && all.applies_to(""), "no categories means all");
-    let some = ViewFilterSpec { categories: vec!["wall".into()], ..Default::default() };
+    assert!(
+        all.applies_to("wall") && all.applies_to(""),
+        "no categories means all"
+    );
+    let some = ViewFilterSpec {
+        categories: vec!["wall".into()],
+        ..Default::default()
+    };
     assert!(some.applies_to("wall"));
     assert!(!some.applies_to("slab"));
-    assert!(some.matches("wall", &|_| None), "no rules match every element");
+    assert!(
+        some.matches("wall", &|_| None),
+        "no rules match every element"
+    );
     assert!(!some.matches("slab", &|_| None));
 
     let mut f = fx();
     assert!(f.m.view_filters().unwrap().is_empty());
-    let red = GfxOverride { line: Some(0xff0000), ..Default::default() };
+    let red = GfxOverride {
+        line: Some(0xff0000),
+        ..Default::default()
+    };
     f.m.set_object_styles(&[("wall".to_string(), red)]).unwrap();
     f.m.undo().unwrap();
     f.m.set_object_styles(&[]).unwrap();
-    assert!(f.m.set_object_styles(&[("nonsense".to_string(), red)]).is_err());
-    let bad = GfxOverride { line: Some(0x1_000_000), ..Default::default() };
+    assert!(f
+        .m
+        .set_object_styles(&[("nonsense".to_string(), red)])
+        .is_err());
+    let bad = GfxOverride {
+        line: Some(0x1_000_000),
+        ..Default::default()
+    };
     assert!(f.m.set_object_styles(&[("wall".to_string(), bad)]).is_err());
-    let bad = GfxOverride { transparency: Some(101), ..Default::default() };
+    let bad = GfxOverride {
+        transparency: Some(101),
+        ..Default::default()
+    };
     assert!(f.m.set_object_styles(&[("wall".to_string(), bad)]).is_err());
-    let bad = GfxOverride { line_weight: Some(f32::NAN), ..Default::default() };
+    let bad = GfxOverride {
+        line_weight: Some(f32::NAN),
+        ..Default::default()
+    };
     assert!(f.m.set_object_styles(&[("wall".to_string(), bad)]).is_err());
 }
 
@@ -820,13 +978,17 @@ fn bulk_batch_and_phase_index() {
     use crate::phases::PhaseIndex;
     let mut f = fx();
     let sync = |m: &Model| -> i64 {
-        m.sql().query_row("PRAGMA synchronous", [], |r| r.get(0)).unwrap()
+        m.sql()
+            .query_row("PRAGMA synchronous", [], |r| r.get(0))
+            .unwrap()
     };
     let before = sync(&f.m);
-    let n0: i64 = f.m.sql().query_row("SELECT COUNT(*) FROM level", [], |r| r.get(0)).unwrap();
-    let n: i64 = f
-        .m
-        .batch_bulk("level_bulk_test", |db| {
+    let n0: i64 =
+        f.m.sql()
+            .query_row("SELECT COUNT(*) FROM level", [], |r| r.get(0))
+            .unwrap();
+    let n: i64 =
+        f.m.batch_bulk("level_bulk_test", |db| {
             db.execute("INSERT INTO level(name, elevation) VALUES ('B', 9.0)", [])?;
             Ok(db.query_row("SELECT COUNT(*) FROM level", [], |r| r.get(0))?)
         })
@@ -840,7 +1002,10 @@ fn bulk_batch_and_phase_index() {
     });
     assert!(r.is_err());
     assert_eq!(sync(&f.m), before);
-    let c: i64 = f.m.sql().query_row("SELECT COUNT(*) FROM level", [], |r| r.get(0)).unwrap();
+    let c: i64 =
+        f.m.sql()
+            .query_row("SELECT COUNT(*) FROM level", [], |r| r.get(0))
+            .unwrap();
     assert_eq!(c, n0 + 1, "rolled back");
     // phases: names and defaults
     let px = PhaseIndex::load(f.m.sql()).unwrap();

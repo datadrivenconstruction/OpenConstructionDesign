@@ -103,8 +103,10 @@ fn whole(text: &str, mut s: Stmt) -> Stmt {
     if s.head == "begin" {
         let l: Vec<&str> = text.lines().collect();
         let end = s.last.min(l.len().saturating_sub(1));
-        s.text = l[s.first.min(end)..=end].join("
-");
+        s.text = l[s.first.min(end)..=end].join(
+            "
+",
+        );
     }
     s
 }
@@ -116,11 +118,17 @@ fn same(a: &str, b: &str) -> bool {
 /// What changed in `new` relative to `old`: in new-text order, then the deleted ones.
 /// Repeats of the same (head, name) pair are matched in order of appearance.
 pub fn op_diff(old: &FamDoc, new: &str) -> Vec<OpChange> {
-    let mut left: Vec<Stmt> = stmts(old.text()).into_iter().map(|s| whole(old.text(), s)).collect();
+    let mut left: Vec<Stmt> = stmts(old.text())
+        .into_iter()
+        .map(|s| whole(old.text(), s))
+        .collect();
     let mut out = vec![];
     for n in stmts(new) {
         let n = whole(new, n);
-        match left.iter().position(|o| o.head == n.head && o.name == n.name) {
+        match left
+            .iter()
+            .position(|o| o.head == n.head && o.name == n.name)
+        {
             Some(k) => {
                 let o = left.remove(k);
                 if !same(&o.text, &n.text) {
@@ -296,8 +304,11 @@ impl FamDoc {
                 self.replace_stmt(&cur, &old.text)
             }
             OpChange::Removed(o) if o.head == "begin" => {
-                let t = format!("{}{}
-", self.text, o.text);
+                let t = format!(
+                    "{}{}
+",
+                    self.text, o.text
+                );
                 self.set_text(t)
             }
             OpChange::Removed(o) => self.add_stmt(&o.text),

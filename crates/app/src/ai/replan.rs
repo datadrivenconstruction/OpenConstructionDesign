@@ -30,7 +30,11 @@ pub fn with_dependents(items: &[PlanItem], ids: &[u32]) -> Vec<u32> {
             break;
         }
     }
-    items.iter().map(|i| i.id).filter(|i| out.contains(i)).collect()
+    items
+        .iter()
+        .map(|i| i.id)
+        .filter(|i| out.contains(i))
+        .collect()
 }
 
 /// A new item takes the first place its own actor's `replan_items` freed, else goes last.
@@ -55,7 +59,10 @@ pub const AUTO_MODE: ddc_ai::Mode = ddc_ai::Mode::Propose;
 /// A turn the person stopped or that failed starts no automatic turn: it would spend tokens
 /// on a dialog that just broke off.
 pub fn after_turn<E>(res: &Result<ddc_ai::TurnEnd, E>) -> bool {
-    matches!(res, Ok(ddc_ai::TurnEnd::Answered | ddc_ai::TurnEnd::LimitHit(_)))
+    matches!(
+        res,
+        Ok(ddc_ai::TurnEnd::Answered | ddc_ai::TurnEnd::LimitHit(_))
+    )
 }
 
 /// The text of the automatic turn after a live edit held items, once per item and only while
@@ -89,11 +96,20 @@ pub fn auto_text(c: &mut Core) -> Option<String> {
 }
 
 fn ids_of(a: &J) -> Result<Vec<u32>, String> {
-    let bad = || CmdError::wire(ErrorCode::InvalidArgs, "items must be a list of item numbers");
+    let bad = || {
+        CmdError::wire(
+            ErrorCode::InvalidArgs,
+            "items must be a list of item numbers",
+        )
+    };
     let list = a["items"].as_array().ok_or_else(bad)?;
     let ids: Vec<u32> = list
         .iter()
-        .map(|x| x.as_u64().and_then(|x| u32::try_from(x).ok()).ok_or_else(bad))
+        .map(|x| {
+            x.as_u64()
+                .and_then(|x| u32::try_from(x).ok())
+                .ok_or_else(bad)
+        })
         .collect::<Result<_, _>>()?;
     if ids.is_empty() {
         return Err(bad());
@@ -103,7 +119,10 @@ fn ids_of(a: &J) -> Result<Vec<u32>, String> {
 
 pub fn replan_items(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let asked = ids_of(a)?;
-    if let Some(id) = asked.iter().find(|id| !c.plan.items.iter().any(|i| i.id == **id)) {
+    if let Some(id) = asked
+        .iter()
+        .find(|id| !c.plan.items.iter().any(|i| i.id == **id))
+    {
         return Err(CmdError::wire(ErrorCode::NotFound, format!("no item {id}")));
     }
     let gone = with_dependents(&c.plan.items, &asked);
@@ -124,13 +143,22 @@ pub fn replan_items(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         if !gone.contains(&it.id) {
             continue;
         }
-        let conflict = c.plan.held.get(&it.id).cloned().or_else(|| it.conflict.clone());
+        let conflict = c
+            .plan
+            .held
+            .get(&it.id)
+            .cloned()
+            .or_else(|| it.conflict.clone());
         let units = c.plan.units.get(&it.id).copied();
         let op = match super::lower::lower_op(&it.op, units) {
             Ok(ops) => serde_json::to_value(ops).unwrap_or(J::Null),
             Err(_) => json!(super::lower::op_kind(&it.op)),
         };
-        why.push(format!("{}: {}", it.id, conflict.as_deref().unwrap_or("asked")));
+        why.push(format!(
+            "{}: {}",
+            it.id,
+            conflict.as_deref().unwrap_or("asked")
+        ));
         out_items.push(json!({
             "item": it.id, "title": it.title, "why": it.why, "conflict": conflict, "op": op,
         }));
@@ -139,7 +167,9 @@ pub fn replan_items(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
             .iter()
             .find(|i| !gone.contains(&i.id))
             .map(|i| i.id);
-        c.plan.refill.push_back((before, tries + 1, cx.actor.to_string()));
+        c.plan
+            .refill
+            .push_back((before, tries + 1, cx.actor.to_string()));
     }
     // a held item has no steps; only items compiled on the copy need the plan replayed
     let compiled = c
@@ -158,7 +188,11 @@ pub fn replan_items(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         st.units.remove(id);
         st.tries.remove(id);
     }
-    let list = gone.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
+    let list = gone
+        .iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
     c.audit_as(
         cx.actor,
         "replan",
@@ -202,7 +236,13 @@ mod tests {
 
     #[test]
     fn dependents_follow_the_chain_in_plan_order() {
-        let items = vec![item(1, &[]), item(2, &[1]), item(3, &[]), item(4, &[2]), item(5, &[3])];
+        let items = vec![
+            item(1, &[]),
+            item(2, &[1]),
+            item(3, &[]),
+            item(4, &[2]),
+            item(5, &[3]),
+        ];
         assert_eq!(with_dependents(&items, &[1]), vec![1, 2, 4]);
         assert_eq!(with_dependents(&items, &[3]), vec![3, 5]);
     }
@@ -222,7 +262,11 @@ mod tests {
         let order: Vec<u32> = st.items.iter().map(|i| i.id).collect();
         assert_eq!(order, vec![1, 7, 8, 4, 9, 10]);
         assert_eq!(st.tries.get(&7), Some(&1));
-        assert_eq!(st.tries.get(&10), None, "past the freed places an item is new");
+        assert_eq!(
+            st.tries.get(&10),
+            None,
+            "past the freed places an item is new"
+        );
     }
 
     #[test]
@@ -233,7 +277,11 @@ mod tests {
         };
         st.refill.push_back((Some(4), 1, "ai".into()));
         place(&mut st, by(7, &[], "mcp:agent-b"));
-        assert_eq!(st.items.last().map(|i| i.id), Some(7), "a foreign item goes last");
+        assert_eq!(
+            st.items.last().map(|i| i.id),
+            Some(7),
+            "a foreign item goes last"
+        );
         assert_eq!(st.tries.get(&7), None, "and inherits no attempts");
         assert_eq!(st.refill.len(), 1, "the place stays for its own actor");
         place(&mut st, item(8, &[]));

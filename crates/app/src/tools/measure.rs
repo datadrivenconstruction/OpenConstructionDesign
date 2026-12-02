@@ -43,7 +43,12 @@ pub enum MeasureOut {
 
 impl MeasureTool {
     pub fn new(mode: Mode) -> Self {
-        MeasureTool { mode, picks: Picks::default(), cursor: ddc_geom::v2(0.0, 0.0), edit: None }
+        MeasureTool {
+            mode,
+            picks: Picks::default(),
+            cursor: ddc_geom::v2(0.0, 0.0),
+            edit: None,
+        }
     }
 
     pub fn hint_tool(&self) -> &'static str {
@@ -69,7 +74,11 @@ impl MeasureTool {
             return Some(a);
         }
         matches!(self.mode, Mode::Distance | Mode::Angle).then(|| {
-            let z = ed.levels().iter().find(|l| l.0 == ed.level).map_or(0.0, |l| l.2);
+            let z = ed
+                .levels()
+                .iter()
+                .find(|l| l.0 == ed.level)
+                .map_or(0.0, |l| l.2);
             Anchor::Point([p.x, p.y, z])
         })
     }
@@ -94,7 +103,9 @@ impl MeasureTool {
         let Some(spec) = self.picks.click(&ed.model, self.mode, view, a) else {
             return MeasureOut::Nothing;
         };
-        match ed.apply_ext(crate::tools::Rec::new("measure_add", move |m| m.add_measure(&spec).map(|_| 1))) {
+        match ed.apply_ext(crate::tools::Rec::new("measure_add", move |m| {
+            m.add_measure(&spec).map(|_| 1)
+        })) {
             Ok(_) => MeasureOut::Done,
             Err(e) => MeasureOut::Error(e.to_string()),
         }
@@ -107,28 +118,46 @@ impl MeasureTool {
         if self.edit.is_some() {
             return true;
         }
-        let Ok(list) = ed.model.measures_in_view(ViewKey::Plan(ed.level)) else { return false };
+        let Ok(list) = ed.model.measures_in_view(ViewKey::Plan(ed.level)) else {
+            return false;
+        };
         let best = list
             .iter()
             .filter(|i| matches!(i.spec.kind, MeasureKind::Distance | MeasureKind::Clear))
             .filter(|i| i.points.len() >= 2)
             .filter_map(|i| {
-                let MeasureValue::Ok(v) = i.value else { return None };
+                let MeasureValue::Ok(v) = i.value else {
+                    return None;
+                };
                 let (a, b) = (i.points[0], i.points[1]);
                 let mid = ddc_geom::v2((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0);
                 let d = ((mid.x - self.cursor.x).powi(2) + (mid.y - self.cursor.y).powi(2)).sqrt();
                 (d <= r).then_some((d, i.id, v, mid))
             })
             .min_by(|x, y| x.0.total_cmp(&y.0));
-        let Some((_, id, v, at)) = best else { return false };
-        self.edit = Some(DriveEdit { id, text: crate::units::format_length(v, ed.tool.units), at, fresh: true });
+        let Some((_, id, v, at)) = best else {
+            return false;
+        };
+        self.edit = Some(DriveEdit {
+            id,
+            text: crate::units::format_length(v, ed.tool.units),
+            at,
+            fresh: true,
+        });
         true
     }
 
     /// The field itself: Enter drives (Shift moves the first support instead of the second),
     /// Esc closes it. The outcome of a drive is returned for the caller to report.
-    pub fn edit_ui(&mut self, ui: &mut egui::Ui, ed: &mut Editor, to_s: &dyn Fn(V2) -> Pos2) -> MeasureOut {
-        let Some(e) = &mut self.edit else { return MeasureOut::Nothing };
+    pub fn edit_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        ed: &mut Editor,
+        to_s: &dyn Fn(V2) -> Pos2,
+    ) -> MeasureOut {
+        let Some(e) = &mut self.edit else {
+            return MeasureOut::Nothing;
+        };
         let (mut enter, mut esc, mut first_side) = (false, false, false);
         egui::Area::new(egui::Id::new("measure_drive_edit"))
             .order(ddc_ui::z::Z::Canvas.order())
@@ -140,8 +169,13 @@ impl MeasureTool {
                         r.request_focus();
                         e.fresh = false;
                     }
-                    let (k_enter, k_esc, shift) =
-                        ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape), i.modifiers.shift));
+                    let (k_enter, k_esc, shift) = ui.input(|i| {
+                        (
+                            i.key_pressed(egui::Key::Enter),
+                            i.key_pressed(egui::Key::Escape),
+                            i.modifiers.shift,
+                        )
+                    });
                     enter = k_enter && !k_esc;
                     esc = k_esc;
                     first_side = shift;
@@ -154,8 +188,14 @@ impl MeasureTool {
         if !enter {
             return MeasureOut::Nothing;
         }
-        let Some(e) = self.edit.take() else { return MeasureOut::Nothing };
-        let side = if first_side { ddc_model::MeasureSide::A } else { ddc_model::MeasureSide::B };
+        let Some(e) = self.edit.take() else {
+            return MeasureOut::Nothing;
+        };
+        let side = if first_side {
+            ddc_model::MeasureSide::A
+        } else {
+            ddc_model::MeasureSide::B
+        };
         drive_text(ed, e.id, &e.text, side)
     }
 
@@ -179,7 +219,14 @@ impl MeasureTool {
 }
 
 /// The running tool on the plan: the picked faces and the quick value at the cursor.
-pub fn draw_tool(p: &egui::Painter, ed: &Editor, tool: &MeasureTool, to_s: &dyn Fn(V2) -> Pos2, r: f64, t: &Tokens) {
+pub fn draw_tool(
+    p: &egui::Painter,
+    ed: &Editor,
+    tool: &MeasureTool,
+    to_s: &dyn Fn(V2) -> Pos2,
+    r: f64,
+    t: &Tokens,
+) {
     if let Some(txt) = tool.lens(ed, r) {
         p.text(
             to_s(tool.cursor) + egui::vec2(16.0, 16.0),
@@ -193,7 +240,12 @@ pub fn draw_tool(p: &egui::Painter, ed: &Editor, tool: &MeasureTool, to_s: &dyn 
 
 /// The typed number of a driving measurement: parsed in the project units, then one journal
 /// record moves the geometry. A support that cannot be driven is a refusal, a conflict an error.
-pub fn drive_text(ed: &mut Editor, id: i64, text: &str, side: ddc_model::MeasureSide) -> MeasureOut {
+pub fn drive_text(
+    ed: &mut Editor,
+    id: i64,
+    text: &str,
+    side: ddc_model::MeasureSide,
+) -> MeasureOut {
     let value = match crate::units::parse_length(text, ed.tool.units) {
         Ok(v) => v,
         Err(e) => return MeasureOut::Refused(e.to_string()),
@@ -250,28 +302,58 @@ pub fn section_takes(mode: Mode) -> bool {
 
 /// Measurements of the level's plan; returns how many were drawn.
 pub fn draw(p: &egui::Painter, ed: &Editor, to_s: &dyn Fn(V2) -> Pos2, t: &Tokens) -> usize {
-    paint(p, ed, ViewKey::Plan(ed.level), &|q| Some(to_s(ddc_geom::v2(q[0], q[1]))), t)
+    paint(
+        p,
+        ed,
+        ViewKey::Plan(ed.level),
+        &|q| Some(to_s(ddc_geom::v2(q[0], q[1]))),
+        t,
+    )
 }
 
 /// Where a model point lands on the section's canvas.
 pub fn section_screen(ad: &crate::interact::SectionAdapter, q: [f64; 3]) -> Option<Pos2> {
     use crate::interact::ViewAdapter;
-    ad.project_at(ddc_geom::v3(q[0], q[1], q[2])).map(|s| Pos2::new(s[0] as f32, s[1] as f32))
+    ad.project_at(ddc_geom::v3(q[0], q[1], q[2]))
+        .map(|s| Pos2::new(s[0] as f32, s[1] as f32))
 }
 
 /// Measurements of a section: model points projected onto the cut by `to_screen`.
-pub fn draw_section(p: &egui::Painter, ed: &Editor, id: i64, to_screen: &dyn Fn([f64; 3]) -> Option<Pos2>, t: &Tokens) -> usize {
+pub fn draw_section(
+    p: &egui::Painter,
+    ed: &Editor,
+    id: i64,
+    to_screen: &dyn Fn([f64; 3]) -> Option<Pos2>,
+    t: &Tokens,
+) -> usize {
     paint(p, ed, ViewKey::Section(id), to_screen, t)
 }
 
-fn paint(p: &egui::Painter, ed: &Editor, view: ViewKey, to_s: &dyn Fn([f64; 3]) -> Option<Pos2>, t: &Tokens) -> usize {
+fn paint(
+    p: &egui::Painter,
+    ed: &Editor,
+    view: ViewKey,
+    to_s: &dyn Fn([f64; 3]) -> Option<Pos2>,
+    t: &Tokens,
+) -> usize {
     let Ok(list) = ed.model.measures_in_view(view) else {
         return 0;
     };
     for i in &list {
-        let col = if i.state == MeasureState::Live { t.text } else { t.ov().warning };
+        let col = if i.state == MeasureState::Live {
+            t.text
+        } else {
+            t.ov().warning
+        };
         // a measurement with a point off the canvas is skipped whole, not drawn as a lone label
-        let Some(pts) = i.points.iter().map(|q| to_s(*q)).collect::<Option<Vec<Pos2>>>() else { continue };
+        let Some(pts) = i
+            .points
+            .iter()
+            .map(|q| to_s(*q))
+            .collect::<Option<Vec<Pos2>>>()
+        else {
+            continue;
+        };
         let text = info_text(ed, i);
         let at = match pts.as_slice() {
             [] => continue,
@@ -281,7 +363,13 @@ fn paint(p: &egui::Painter, ed: &Editor, view: ViewKey, to_s: &dyn Fn([f64; 3]) 
                 a.lerp(*b, 0.5)
             }
         };
-        p.text(at, egui::Align2::CENTER_BOTTOM, text, ddc_ui::typo::font(ddc_ui::typo::Role::Small), col);
+        p.text(
+            at,
+            egui::Align2::CENTER_BOTTOM,
+            text,
+            ddc_ui::typo::font(ddc_ui::typo::Role::Small),
+            col,
+        );
     }
     list.len()
 }
@@ -293,18 +381,36 @@ mod tests {
 
     fn room() -> (Editor, i64, Vec<i64>) {
         let mut ed = Editor::new_in_memory().unwrap();
-        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (6.0, 0.0)), ((0.0, 3.0), (6.0, 3.0))]);
+        crate::modify_tools::tests::walls(
+            &mut ed,
+            &[((0.0, 0.0), (6.0, 0.0)), ((0.0, 3.0), (6.0, 3.0))],
+        );
         let w: Vec<i64> = {
-            let mut st = ed.model.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
-            st.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
+            let mut st = ed
+                .model
+                .sql()
+                .prepare("SELECT id FROM wall ORDER BY id")
+                .unwrap();
+            st.query_map([], |r| r.get(0))
+                .unwrap()
+                .map(|r| r.unwrap())
+                .collect()
         };
         (ed, 0, w)
     }
 
     fn clear(ed: &mut Editor, w: &[i64]) -> i64 {
         let anchors = [
-            Anchor::Dim(ddc_model::DimRef::WallEnd { wall: w[0], face: 1, end: 0 }),
-            Anchor::Dim(ddc_model::DimRef::WallEnd { wall: w[1], face: 0, end: 0 }),
+            Anchor::Dim(ddc_model::DimRef::WallEnd {
+                wall: w[0],
+                face: 1,
+                end: 0,
+            }),
+            Anchor::Dim(ddc_model::DimRef::WallEnd {
+                wall: w[1],
+                face: 0,
+                end: 0,
+            }),
         ];
         let spec = ddc_model::MeasureSpec {
             kind: MeasureKind::Clear,
@@ -346,11 +452,22 @@ mod tests {
     fn unsupported_support_is_a_refusal_and_bad_text_too() {
         let (mut ed, _, w) = room();
         let id = clear(&mut ed, &w);
-        assert!(matches!(drive_text(&mut ed, id, "abc", MeasureSide::B), MeasureOut::Refused(_)));
+        assert!(matches!(
+            drive_text(&mut ed, id, "abc", MeasureSide::B),
+            MeasureOut::Refused(_)
+        ));
         // a point-to-point distance between wall faces is not drivable
         let anchors = [
-            Anchor::Dim(ddc_model::DimRef::WallEnd { wall: w[0], face: 1, end: 0 }),
-            Anchor::Dim(ddc_model::DimRef::WallEnd { wall: w[1], face: 0, end: 0 }),
+            Anchor::Dim(ddc_model::DimRef::WallEnd {
+                wall: w[0],
+                face: 1,
+                end: 0,
+            }),
+            Anchor::Dim(ddc_model::DimRef::WallEnd {
+                wall: w[1],
+                face: 0,
+                end: 0,
+            }),
         ];
         let spec = ddc_model::MeasureSpec {
             kind: MeasureKind::Distance,
@@ -361,12 +478,21 @@ mod tests {
         let d = ed.model.add_measure(&spec).unwrap();
         let before = ed.model.journal_len().unwrap();
         let txt = crate::units::format_length(5.0, ed.tool.units);
-        assert!(matches!(drive_text(&mut ed, d, &txt, MeasureSide::B), MeasureOut::Refused(_)));
+        assert!(matches!(
+            drive_text(&mut ed, d, &txt, MeasureSide::B),
+            MeasureOut::Refused(_)
+        ));
         assert_eq!(ed.model.journal_len().unwrap(), before, "nothing written");
     }
 
     fn at_label(ed: &Editor, id: i64) -> V2 {
-        let i = ed.model.measures_in_view(ViewKey::Plan(ed.level)).unwrap().into_iter().find(|i| i.id == id).unwrap();
+        let i = ed
+            .model
+            .measures_in_view(ViewKey::Plan(ed.level))
+            .unwrap()
+            .into_iter()
+            .find(|i| i.id == id)
+            .unwrap();
         let (a, b) = (i.points[0], i.points[1]);
         ddc_geom::v2((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
     }
@@ -382,7 +508,10 @@ mod tests {
         assert!(tool.open_edit(&ed, 0.25));
         assert_eq!(tool.edit.as_ref().map(|e| e.id), Some(id));
         assert!(matches!(tool.escape(), MeasureOut::Nothing));
-        assert!(tool.edit.is_none(), "the first Esc closes the field, the tool stays");
+        assert!(
+            tool.edit.is_none(),
+            "the first Esc closes the field, the tool stays"
+        );
     }
 
     #[test]
@@ -413,7 +542,10 @@ mod tests {
                 out = tool.edit_ui(ui, &mut ed, &to_s);
             });
         });
-        assert!(matches!(out, MeasureOut::Done), "field Enter drives: {out:?}");
+        assert!(
+            matches!(out, MeasureOut::Done),
+            "field Enter drives: {out:?}"
+        );
         assert!(tool.edit.is_none());
         match ed.model.measure_value(id).unwrap() {
             MeasureValue::Ok(x) => assert!((x - (v0 + 0.4)).abs() < 1e-3, "{x}"),
@@ -426,24 +558,47 @@ mod tests {
         let (mut ed, _, _) = room();
         let view = ViewKey::Section(7);
         let mut tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Distance);
-        assert!(matches!(tool.click_point(&mut ed, view, [1.0, 0.0, 0.0]), MeasureOut::Nothing));
-        assert!(matches!(tool.click_point(&mut ed, view, [1.0, 0.0, 2.5]), MeasureOut::Done));
+        assert!(matches!(
+            tool.click_point(&mut ed, view, [1.0, 0.0, 0.0]),
+            MeasureOut::Nothing
+        ));
+        assert!(matches!(
+            tool.click_point(&mut ed, view, [1.0, 0.0, 2.5]),
+            MeasureOut::Done
+        ));
         let list = ed.model.measures_in_view(view).unwrap();
         assert_eq!(list.len(), 1);
         match list[0].value {
             MeasureValue::Ok(x) => assert!((x - 2.5).abs() < 1e-9),
             o => panic!("{o:?}"),
         }
-        assert!(ed.model.measures_in_view(ViewKey::Plan(ed.level)).unwrap().is_empty(), "not on the plan");
+        assert!(
+            ed.model
+                .measures_in_view(ViewKey::Plan(ed.level))
+                .unwrap()
+                .is_empty(),
+            "not on the plan"
+        );
         // faces are not picked on a section: the modes that need them refuse
         let mut clear = MeasureTool::new(crate::edit3d::measure_saved::Mode::Clear);
-        assert!(matches!(clear.click_point(&mut ed, view, [0.0, 0.0, 0.0]), MeasureOut::Refused(_)));
+        assert!(matches!(
+            clear.click_point(&mut ed, view, [0.0, 0.0, 0.0]),
+            MeasureOut::Refused(_)
+        ));
     }
 
     #[test]
     fn section_points_land_on_the_cut_canvas() {
         // a cut along x from the origin, 50 px per metre, drawing (0, 0) at canvas (100, 100)
-        let ad = crate::interact::SectionAdapter::new(7, ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0), ddc_geom::v2(0.0, 0.0), 50.0, [100.0, 100.0]).unwrap();
+        let ad = crate::interact::SectionAdapter::new(
+            7,
+            ddc_geom::v2(0.0, 0.0),
+            ddc_geom::v2(6.0, 0.0),
+            ddc_geom::v2(0.0, 0.0),
+            50.0,
+            [100.0, 100.0],
+        )
+        .unwrap();
         let p = section_screen(&ad, [3.0, 0.0, 2.0]).unwrap();
         assert!((p.x - 250.0).abs() < 1e-3 && p.y.abs() < 1e-3, "{p:?}");
     }

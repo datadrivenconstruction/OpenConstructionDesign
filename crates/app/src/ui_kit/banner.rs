@@ -92,10 +92,8 @@ pub fn banner_closable<R>(
         .show(ui, |ui| {
             ui.set_min_height(th.d().control);
             ui.horizontal(|ui| {
-                let (r, _) = ui.allocate_exact_size(
-                    egui::Vec2::splat(theme::icon_size::SM),
-                    Sense::hover(),
-                );
+                let (r, _) =
+                    ui.allocate_exact_size(egui::Vec2::splat(theme::icon_size::SM), Sense::hover());
                 let col = tone.foreground(s);
                 let ctx = ui.ctx().clone();
                 widgets::with_icons(&ctx, |icons| {
@@ -120,7 +118,14 @@ pub fn banner_closable<R>(
 
 /// Selectable row: file name and, muted below it, its folder cut in the middle. The tooltip
 /// holds the full path. Clicking it is the choice.
-pub fn file_row(ui: &mut Ui, th: &Theme, selected: bool, name: &str, folder: &str, full: &str) -> Response {
+pub fn file_row(
+    ui: &mut Ui,
+    th: &Theme,
+    selected: bool,
+    name: &str,
+    folder: &str,
+    full: &str,
+) -> Response {
     let s = th.sem();
     widgets::card_button(ui, th, selected, |ui| {
         ui.set_width(ui.available_width());
@@ -161,7 +166,10 @@ mod tests {
 
     #[test]
     fn short_text_is_kept() {
-        assert_eq!(mid_ellipsis("a.xlsx", |s| s.chars().count() <= 20), "a.xlsx");
+        assert_eq!(
+            mid_ellipsis("a.xlsx", |s| s.chars().count() <= 20),
+            "a.xlsx"
+        );
     }
 
     #[test]

@@ -123,7 +123,10 @@ fn every_command_and_caption_has_its_own_label_in_en_and_ru() {
     }
     // the three commands of the audit, by name: they showed their ids on the Architecture tab
     for id in ["arch.wall_sweep", "arch.skylight", "arch.sweep_profiles"] {
-        assert!(reg.get(id).is_some_and(|c| c.on("R")), "{id} left the ribbon");
+        assert!(
+            reg.get(id).is_some_and(|c| c.on("R")),
+            "{id} left the ribbon"
+        );
     }
     assert!(bad.is_empty(), "{} labels:\n{}", bad.len(), bad.join("\n"));
 }
@@ -134,9 +137,15 @@ fn label_check_fires_on_a_missing_or_raw_label() {
     assert!(label_fault(&cat, Lang::En, "cmd.no.such", "no.such").is_some());
     assert!(label_fault(&cat, Lang::Ru, "cmd.arch.wall", "arch.wall").is_none());
     let raw: HashSet<String> = ["cmd.arch.wall".to_string()].into_iter().collect();
-    let p = Probe { text: vec!["cmd.arch.wall".into(), "Wall".into()], ..Probe::default() };
+    let p = Probe {
+        text: vec!["cmd.arch.wall".into(), "Wall".into()],
+        ..Probe::default()
+    };
     assert_eq!(leaks(&p, &raw), ["cmd.arch.wall"]);
-    let p = Probe { text: vec!["Wall cmd.x.y".into()], ..Probe::default() };
+    let p = Probe {
+        text: vec!["Wall cmd.x.y".into()],
+        ..Probe::default()
+    };
     assert_eq!(leaks(&p, &HashSet::new()).len(), 1);
 }
 
@@ -151,7 +160,11 @@ fn the_ribbon_shows_no_id_or_key() {
             a.sh.ribbon.tab = tab.clone();
             let p = frames(&mut a, vec![]);
             assert!(p.text.len() > 20, "{lang:?} {tab}: nothing drawn");
-            assert_eq!(leaks(&p, &raw), Vec::<String>::new(), "{lang:?} ribbon {tab}");
+            assert_eq!(
+                leaks(&p, &raw),
+                Vec::<String>::new(),
+                "{lang:?} ribbon {tab}"
+            );
             tabs += 1;
         }
         assert!(tabs >= 8, "{lang:?}: {tabs} tabs");
@@ -160,7 +173,11 @@ fn the_ribbon_shows_no_id_or_key() {
         a.sh.ribbon.tab = CTX_TAB.into();
         let p = frames(&mut a, vec![]);
         assert!(p.text.len() > 20, "{lang:?}: contextual tab not drawn");
-        assert_eq!(leaks(&p, &raw), Vec::<String>::new(), "{lang:?} contextual tab");
+        assert_eq!(
+            leaks(&p, &raw),
+            Vec::<String>::new(),
+            "{lang:?} contextual tab"
+        );
     }
 }
 
@@ -201,8 +218,15 @@ fn the_menus_show_no_id_or_key() {
             a.quick.menu = Some(egui::pos2(700.0, 450.0));
             a.quick.menu_fresh = true;
             let p = frames(&mut a, vec![]);
-            assert!(p.text.len() > shut + 5, "{lang:?} {select}: no context menu");
-            assert_eq!(leaks(&p, &raw), Vec::<String>::new(), "{lang:?} context menu");
+            assert!(
+                p.text.len() > shut + 5,
+                "{lang:?} {select}: no context menu"
+            );
+            assert_eq!(
+                leaks(&p, &raw),
+                Vec::<String>::new(),
+                "{lang:?} context menu"
+            );
         }
     }
 }
@@ -210,7 +234,9 @@ fn the_menus_show_no_id_or_key() {
 /// Ctrl+K: the empty list and queries that reach every tab's commands.
 #[test]
 fn the_palette_shows_no_id_or_key() {
-    let queries = ["", "a", "e", "o", "roof", "sweep", "wall", "sheet", "ai", "ifc", "xlsx"];
+    let queries = [
+        "", "a", "e", "o", "roof", "sweep", "wall", "sheet", "ai", "ifc", "xlsx",
+    ];
     for lang in LANGS {
         let mut a = app(lang, false);
         let raw = raw_strings(&a.sh.cat, &a.sh.reg);
@@ -221,14 +247,21 @@ fn the_palette_shows_no_id_or_key() {
             a.sh.palette.sel = 0;
             let p = frames(&mut a, vec![]);
             assert!(a.sh.palette.open, "{lang:?} {q:?}: the palette closed");
-            assert_eq!(leaks(&p, &raw), Vec::<String>::new(), "{lang:?} palette {q:?}");
+            assert_eq!(
+                leaks(&p, &raw),
+                Vec::<String>::new(),
+                "{lang:?} palette {q:?}"
+            );
             rows.extend(a.sh.palette.rows(&a.sh.reg, &a.sh.cat));
         }
         assert!(rows.len() >= 40, "{lang:?}: only {} rows seen", rows.len());
         // one command is one row: an alias never repeats its target
         let targets: Vec<&str> = rows.iter().map(|r| a.sh.reg.resolve(r)).collect();
         let distinct: BTreeSet<&str> = targets.iter().copied().collect();
-        assert!(distinct.len() * 10 >= targets.len() * 9, "{lang:?}: duplicate rows");
+        assert!(
+            distinct.len() * 10 >= targets.len() * 9,
+            "{lang:?}: duplicate rows"
+        );
     }
 }
 
@@ -247,27 +280,42 @@ fn one_command_has_one_button_per_tab_and_one_name() {
             .iter()
             .filter(|c| c.tab.as_deref() == Some(tab.as_str()) && c.on("R"))
             .collect();
-        let folded: HashSet<&str> =
-            on.iter().flat_map(|c| c.variants.iter().map(String::as_str)).collect();
+        let folded: HashSet<&str> = on
+            .iter()
+            .flat_map(|c| c.variants.iter().map(String::as_str))
+            .collect();
         for c in on.iter().filter(|c| !folded.contains(c.id.as_str())) {
             let target = reg.resolve(&c.id).to_string();
             seen.entry(target).or_default().push(c.id.clone());
         }
         for (t, v) in seen.iter().filter(|(_, v)| v.len() > 1) {
-            bad.push(format!("{tab}: {t} on {} buttons: {}", v.len(), v.join(", ")));
+            bad.push(format!(
+                "{tab}: {t} on {} buttons: {}",
+                v.len(),
+                v.join(", ")
+            ));
         }
     }
     for c in reg.all().iter().filter(|c| c.alias.is_some() && c.on("R")) {
         let t = reg.resolve(&c.id);
         for l in LANGS {
-            let (a, b) = (cat.t_in(l, &c.label_key()), cat.t_in(l, &format!("cmd.{t}")));
+            let (a, b) = (
+                cat.t_in(l, &c.label_key()),
+                cat.t_in(l, &format!("cmd.{t}")),
+            );
             if a != b {
                 bad.push(format!("{l:?} {} {a:?} is an alias of {t} {b:?}", c.id));
             }
         }
     }
-    assert!(bad.is_empty(), "{}", bad.join("
-"));
+    assert!(
+        bad.is_empty(),
+        "{}",
+        bad.join(
+            "
+"
+        )
+    );
 }
 
 /// Band buttons of one ribbon tab at width `w` in `lang`: (accessible label, width), and the
@@ -284,9 +332,11 @@ fn ribbon_band(tab: &str, lang: Lang, w: f32) -> (Vec<(String, bool)>, Vec<Strin
     rb.tab = tab.to_string();
     let mut icons = IconCache::default();
     let p = crate::layout_contract::probe_on(egui::Id::new(("uxfix2.rb", tab)), (w, 300.0), |c| {
-        egui::TopBottomPanel::top("uxfix2.rb").frame(egui::Frame::NONE).show(c, |ui| {
-            rb.show(ui, &th, &cat, &reg, &mut icons, None);
-        });
+        egui::TopBottomPanel::top("uxfix2.rb")
+            .frame(egui::Frame::NONE)
+            .show(c, |ui| {
+                rb.show(ui, &th, &cat, &reg, &mut icons, None);
+            });
     });
     let band_bottom = k::TAB_H + k::PAD_Y + k::BAND_H;
     // the caret part is named "<command> - <tip>"; a command whose own name holds the tip
@@ -294,7 +344,9 @@ fn ribbon_band(tab: &str, lang: Lang, w: f32) -> (Vec<(String, bool)>, Vec<Strin
     let caret = format!(" - {}", cat.t("ribbon.split_tip"));
     // a label painted inside the button, or in the caret part right under it (large split)
     let painted = |r: egui::Rect| {
-        p.spans.iter().any(|(s, sr)| !s.trim().is_empty() && r.expand(0.5).contains_rect(*sr))
+        p.spans
+            .iter()
+            .any(|(s, sr)| !s.trim().is_empty() && r.expand(0.5).contains_rect(*sr))
     };
     let named = |r: egui::Rect| {
         r.width() > 2.0 * k::SMALL_W
@@ -362,7 +414,10 @@ fn ribbon_groups_keep_captions_and_collapse_alike_in_en_and_ru() {
                 counts.push(band.into_iter().map(|b| b.0).collect::<Vec<_>>());
             }
             let n: Vec<usize> = counts.iter().map(Vec::len).collect();
-            assert_eq!(n[0], n[1], "{tab} @{w}: en and ru collapse differently: {counts:?}");
+            assert_eq!(
+                n[0], n[1],
+                "{tab} @{w}: en and ru collapse differently: {counts:?}"
+            );
         }
     }
     assert!(checked >= 300, "only {checked} buttons checked");
@@ -390,11 +445,17 @@ fn short_labels_only_leave_words_out() {
             if !base.starts_with("cmd.") {
                 continue;
             }
-            let full = cat.table(l).get(base).and_then(|v| v.as_str()).unwrap_or("");
+            let full = cat
+                .table(l)
+                .get(base)
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
             let fw = words(full);
             let mut it = fw.iter();
             if !words(short).iter().all(|w| it.any(|f| f == w)) {
-                bad.push(format!("{l:?} {k}: {short:?} is not a shortening of {full:?}"));
+                bad.push(format!(
+                    "{l:?} {k}: {short:?} is not a shortening of {full:?}"
+                ));
             }
             // a word cut with a dot: "Sync.", "Pl."; a dotted number or ".rvt" is not one
             let abbrev = |s: &str| {

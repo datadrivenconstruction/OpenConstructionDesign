@@ -43,7 +43,10 @@ fn one_call_drafts_the_building_and_its_sheets_then_writes_the_files() {
     let reply = parsed(&results[0].0);
     assert_eq!(reply["outputs"], json!(["pdf", "ifc"]));
     assert_eq!(reply["ifc_schema"], "IFC4");
-    assert!(reply["project"].is_object() && reply["drawings"].is_object(), "{reply}");
+    assert!(
+        reply["project"].is_object() && reply["drawings"].is_object(),
+        "{reply}"
+    );
     let plan = plan_of(&s);
     let want = Outputs {
         pdf: true,
@@ -52,7 +55,11 @@ fn one_call_drafts_the_building_and_its_sheets_then_writes_the_files() {
     };
     assert_eq!(plan.deliver, Some(want), "the card carries the files");
     assert_eq!(plan.items.len(), 2, "the project and its drawing set");
-    assert_eq!(count(&ed.model, "wall"), 0, "nothing reaches the model before Apply");
+    assert_eq!(
+        count(&ed.model, "wall"),
+        0,
+        "nothing reaches the model before Apply"
+    );
     assert!(ed.model.sheets().unwrap().is_empty());
 
     apply_and_check(&mut s, &mut ed);
@@ -74,7 +81,11 @@ fn one_call_drafts_the_building_and_its_sheets_then_writes_the_files() {
     let mut run = Run::start(want, target, ddc_app::deliver::sheets_to_print(&ed), false);
     let end = Instant::now() + Duration::from_secs(240);
     while !run.step(&ed) {
-        assert!(Instant::now() < end, "the run did not end: {:?}", run.rows());
+        assert!(
+            Instant::now() < end,
+            "the run did not end: {:?}",
+            run.rows()
+        );
         std::thread::sleep(Duration::from_millis(2));
     }
     for row in run.rows() {
@@ -84,7 +95,10 @@ fn one_call_drafts_the_building_and_its_sheets_then_writes_the_files() {
     assert_eq!(pdf, dir.join("Office.pdf"));
     assert!(std::fs::read(pdf).unwrap().starts_with(b"%PDF"));
     let ifc = std::fs::read_to_string(run.file_of(Kind::Ifc).unwrap()).unwrap();
-    let header = ifc.lines().find(|l| l.starts_with("FILE_SCHEMA")).unwrap_or_default();
+    let header = ifc
+        .lines()
+        .find(|l| l.starts_with("FILE_SCHEMA"))
+        .unwrap_or_default();
     assert!(header.contains("'IFC4'"), "IFC4 header: {header}");
     assert!(ifc.contains("IFCWALL"), "walls in the IFC");
     let _ = std::fs::remove_dir_all(&dir);
@@ -124,7 +138,9 @@ fn contradictions_are_refused_and_leave_no_draft() {
         assert!(results[0].1, "refused: {results:?}");
         assert!(results[0].0.contains(needle), "{}", results[0].0);
         // a refused call leaves no plan at all, or an empty one
-        let draft = s.plan().is_some_and(|p| !p.items.is_empty() || p.deliver.is_some());
+        let draft = s
+            .plan()
+            .is_some_and(|p| !p.items.is_empty() || p.deliver.is_some());
         assert!(!draft, "no draft");
     }
 }

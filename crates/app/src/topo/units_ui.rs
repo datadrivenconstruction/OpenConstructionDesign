@@ -37,7 +37,11 @@ pub fn extent_text(raw: Option<Span>, unit: SurveyUnit, lu: LenUnit, lang: Lang)
         return crate::tr_in(lang, "topo_units.extent.none", &[]);
     };
     let m = s.scaled(unit.meters());
-    let (x, y, z) = (lu.format(m.dx, lang), lu.format(m.dy, lang), lu.format(m.dz, lang));
+    let (x, y, z) = (
+        lu.format(m.dx, lang),
+        lu.format(m.dy, lang),
+        lu.format(m.dz, lang),
+    );
     let u = lu.unit_text(lang);
     crate::tr_in(
         lang,
@@ -92,8 +96,14 @@ pub fn refresh(d: &mut ImportDlg) {
 /// Unit picker, the default's source and the resulting extent.
 pub fn unit_rows(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, d: &mut ImportDlg, lu: LenUnit) {
     kit::section_title(ui, cat.t("topo_units.unit.section"));
-    let items: Vec<String> = SurveyUnit::ALL.iter().map(|u| cat.t(unit_key(*u))).collect();
-    let mut sel = SurveyUnit::ALL.iter().position(|u| *u == d.unit).unwrap_or(0);
+    let items: Vec<String> = SurveyUnit::ALL
+        .iter()
+        .map(|u| cat.t(unit_key(*u)))
+        .collect();
+    let mut sel = SurveyUnit::ALL
+        .iter()
+        .position(|u| *u == d.unit)
+        .unwrap_or(0);
     if pick_row(ui, th, &cat.t("topo_units.unit"), "unit", &mut sel, &items) {
         d.unit = SurveyUnit::ALL[sel];
     }

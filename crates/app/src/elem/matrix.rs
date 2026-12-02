@@ -108,7 +108,10 @@ const NOT_ELEMENTS: &[(&str, &str)] = &[
     ("wall_attach", "relation of a wall"),
     ("wall_attach_level", "relation of a wall"),
     ("wall_spline", "axis of a spline wall: its pieces are walls"),
-    ("wall_spline_piece", "relation of a spline wall to its pieces"),
+    (
+        "wall_spline_piece",
+        "relation of a spline wall to its pieces",
+    ),
     ("curtain_panel", "sub-element of a curtain wall"),
     ("curtain_edit", "part of a curtain wall"),
     ("view_def", "a view, not a model element"),
@@ -123,7 +126,10 @@ const NOT_ELEMENTS: &[(&str, &str)] = &[
     ("mass_paint", "part of a mass"),
     ("mass_host", "relation of a mass"),
     ("solid_host", "relation of a solid"),
-    ("host_opening", "cut of its host, edited by the sketch tools"),
+    (
+        "host_opening",
+        "cut of its host, edited by the sketch tools",
+    ),
     ("raft_vertex", "part of a raft"),
     ("beam_system_vertex", "part of a beam system"),
     ("topo_point", "part of a topography"),
@@ -175,7 +181,11 @@ pub(super) struct Ctx {
 }
 
 /// Adds the family's element when the shared fixture has none.
-pub(super) fn spawn(table: &str, ed: &mut Editor, ids: &std::collections::HashMap<&'static str, i64>) -> i64 {
+pub(super) fn spawn(
+    table: &str,
+    ed: &mut Editor,
+    ids: &std::collections::HashMap<&'static str, i64>,
+) -> i64 {
     if let Some(id) = ids.get(table) {
         return *id;
     }
@@ -388,7 +398,10 @@ pub(super) fn ctx(table: &str) -> Ctx {
     // the fixture solid and mass cover the square where other families are spawned and are
     // picked first
     for t in ["solid", "mass"].into_iter().filter(|t| *t != table) {
-        fx.ed.model.delete_items("elem_delete", &[(t, fx.ids[t])]).unwrap();
+        fx.ed
+            .model
+            .delete_items("elem_delete", &[(t, fx.ids[t])])
+            .unwrap();
     }
     let mut spec = crate::edit3d::grips::wall_spec(&fx.ed.model, fx.ids["wall"]).unwrap();
     spec.a = (0.0, 100.0);
@@ -468,7 +481,10 @@ fn has_key(key: &str) -> bool {
 pub(super) fn plan(c: &mut Ctx, f: &Family) -> Probe {
     let sel = f.sel(c.id).ok_or("no selection")?;
     let rings = outlines(&c.ed, sel);
-    let ring = rings.iter().find(|r| r.len() >= 2).ok_or("no plan outline")?;
+    let ring = rings
+        .iter()
+        .find(|r| r.len() >= 2)
+        .ok_or("no plan outline")?;
     let n = ring.len() as f64;
     let inner = ring.iter().fold(v2(0.0, 0.0), |a, p| a + *p * (1.0 / n));
     let edge = (ring[0] + ring[1]) * 0.5;
@@ -486,15 +502,22 @@ pub(super) fn plan(c: &mut Ctx, f: &Family) -> Probe {
         }
         Pick::EdgeOnly => {
             if click(edge) != [sel] {
-                return Err(format!("click on the edge did not select it (got {:?})", click(edge)));
+                return Err(format!(
+                    "click on the edge did not select it (got {:?})",
+                    click(edge)
+                ));
             }
             if ring.len() >= 3 && click(inner).contains(&sel) {
                 return Err("click inside an edge-only family selected it".into());
             }
         }
     }
-    let lo = ring.iter().fold(ring[0], |a, p| v2(a.x.min(p.x), a.y.min(p.y)));
-    let hi = ring.iter().fold(ring[0], |a, p| v2(a.x.max(p.x), a.y.max(p.y)));
+    let lo = ring
+        .iter()
+        .fold(ring[0], |a, p| v2(a.x.min(p.x), a.y.min(p.y)));
+    let hi = ring
+        .iter()
+        .fold(ring[0], |a, p| v2(a.x.max(p.x), a.y.max(p.y)));
     let boxed = in_box(
         &c.ed,
         lo - v2(1.0, 1.0),
@@ -505,7 +528,11 @@ pub(super) fn plan(c: &mut Ctx, f: &Family) -> Probe {
     if !boxed.contains(&sel) {
         return Err("box did not select it".into());
     }
-    let at = if f.pick == Pick::EdgeOnly { edge } else { inner };
+    let at = if f.pick == Pick::EdgeOnly {
+        edge
+    } else {
+        inner
+    };
     let tab = candidates(&c.ed, at, 0.25, |_| true);
     if !tab.iter().flatten().any(|s| *s == sel) {
         return Err("Tab does not offer it".into());
@@ -523,7 +550,9 @@ pub(super) fn three_d(c: &mut Ctx, f: &Family) -> Probe {
     let (table, id) = (f.table, c.id);
     let items = [(table, id)];
     let before = snap(c, &items);
-    op(&mut c.ed, move |m| m.delete_items("wall_cut", &[(table, id)]))?;
+    op(&mut c.ed, move |m| {
+        m.delete_items("wall_cut", &[(table, id)])
+    })?;
     let gone = scene_fp(&mut c.ed, &mut c.cache);
     if gone == before.scene {
         return Err("the scene has no body for it".into());
@@ -751,16 +780,28 @@ fn xlsx_probe(c: &mut Ctx, f: &Family) -> Probe {
     ) else {
         return Ok(());
     };
-    let col = fam.cols.iter().find(|x| x.key == r.key).ok_or("no column for the row")?;
+    let col = fam
+        .cols
+        .iter()
+        .find(|x| x.key == r.key)
+        .ok_or("no column for the row")?;
     let id = c.id;
     let v0 = (r.get)(&c.ed.model, id).map_err(|e| e.to_string())?;
     let v1 = match r.unit {
         Unit::Type(t) => type_options(&c.ed.model, t).last().ok_or("no type")?.0 as f64,
         _ => v0 + r.delta,
     };
-    let cell = if r.unit == Unit::Deg { v1.to_degrees() } else { v1 };
+    let cell = if r.unit == Unit::Deg {
+        v1.to_degrees()
+    } else {
+        v1
+    };
     xlsx::patch_cell(&src, &dst, sheet, id, &col.header(u), cell)?;
-    let o = xlsx::ImportOptions { apply: false, delete_missing: false, new_params: false };
+    let o = xlsx::ImportOptions {
+        apply: false,
+        delete_missing: false,
+        new_params: false,
+    };
     let rep = xlsx::import_xlsx_families(&mut c.ed.model, &dst, o, &fams)?;
     if !rep.rejected.is_empty() || rep.props.len() != 1 {
         return Err(format!("preview: {:?} {:?}", rep.rejected, rep.props));
@@ -926,10 +967,20 @@ fn table_is_unique_and_selection_maps_back() {
     for f in FAMILIES {
         assert!(seen.insert(f.table), "duplicate row {}", f.table);
         if let Some(s) = f.sel(1) {
-            assert_eq!(of_sel(s).map(|x| x.table), Some(f.table), "Sel of {}", f.table);
+            assert_eq!(
+                of_sel(s).map(|x| x.table),
+                Some(f.table),
+                "Sel of {}",
+                f.table
+            );
         }
         if let Some(c) = f.cat3d {
-            assert_eq!(of_cat(c).map(|x| x.table), Some(f.table), "Cat of {}", f.table);
+            assert_eq!(
+                of_cat(c).map(|x| x.table),
+                Some(f.table),
+                "Cat of {}",
+                f.table
+            );
         }
     }
 }
@@ -938,13 +989,24 @@ fn table_is_unique_and_selection_maps_back() {
 fn every_selectable_category_names_a_family() {
     let mut codes = vec![EXT_SOLID, EXT_REBAR, EXT_ANALYTICAL];
     codes.extend(STRUCT_KINDS.iter().filter_map(|k| structx::code_of(k)));
-    codes.extend(structx::CORE_KINDS.iter().filter_map(|k| structx::code_of(k)));
-    codes.extend(structx::DATUM_KINDS.iter().filter_map(|k| structx::code_of(k)));
+    codes.extend(
+        structx::CORE_KINDS
+            .iter()
+            .filter_map(|k| structx::code_of(k)),
+    );
+    codes.extend(
+        structx::DATUM_KINDS
+            .iter()
+            .filter_map(|k| structx::code_of(k)),
+    );
     for c in codes {
         assert!(of_sel(Sel::Ext(c, 1)).is_some(), "Sel::Ext {c}");
         assert!(of_cat(Cat::Ext(c)).is_some(), "Cat::Ext {c}");
     }
-    assert_eq!(of_sel(Sel::Panel(1, 0)).map(|f| f.table), Some("curtain_wall"));
+    assert_eq!(
+        of_sel(Sel::Panel(1, 0)).map(|f| f.table),
+        Some("curtain_wall")
+    );
     assert_eq!(of_cat(Cat::Panel).map(|f| f.table), Some("curtain_wall"));
 }
 
@@ -992,10 +1054,16 @@ fn xlsx_row_delete_is_one_undo_step_or_a_clear_refusal() {
     let dir = std::env::temp_dir().join("ddc_elem_xlsx_del");
     std::fs::create_dir_all(&dir).unwrap();
     let u = xlsx::Units::Metric;
-    let o = xlsx::ImportOptions { apply: false, delete_missing: false, new_params: false };
+    let o = xlsx::ImportOptions {
+        apply: false,
+        delete_missing: false,
+        new_params: false,
+    };
     let mut bad = vec![];
     for f in FAMILIES {
-        let Some(fam) = fams.iter().find(|x| x.table == f.table) else { continue };
+        let Some(fam) = fams.iter().find(|x| x.table == f.table) else {
+            continue;
+        };
         let mut c = ctx(f.table);
         let (src, dst) = (
             dir.join(format!("{}_{}.xlsx", std::process::id(), f.table)),

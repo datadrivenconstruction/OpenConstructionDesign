@@ -79,7 +79,10 @@ pub fn about_lines(i: &AboutInfo) -> Vec<(&'static str, String)> {
     let home = home_markers();
     let mut v = vec![
         ("about.version", i.version.clone()),
-        ("about.build", build_label(i.commit.as_deref(), i.date.as_deref())),
+        (
+            "about.build",
+            build_label(i.commit.as_deref(), i.date.as_deref()),
+        ),
         ("about.schema", i.schema.to_string()),
         ("about.system", i.os.clone()),
         ("about.gpu", i.gpu.clone()),
@@ -206,17 +209,29 @@ fn body(
     );
     let show_full = FULL.with(std::cell::Cell::get);
     let (list_t, full_t) = (c.t("about.licenses.list"), c.t("about.licenses.full"));
-    if let Some(i) = ddc_ui::widgets::segmented(ui, th, &[list_t.as_str(), full_t.as_str()], show_full as usize) {
+    if let Some(i) = ddc_ui::widgets::segmented(
+        ui,
+        th,
+        &[list_t.as_str(), full_t.as_str()],
+        show_full as usize,
+    ) {
         FULL.with(|f| f.set(i == 1));
     }
     if show_full {
         let lines: Vec<&str> = full_texts().lines().collect();
         let h = th.d().row;
-        egui::ScrollArea::vertical().auto_shrink([false, false]).max_height((ui.available_height() - h * 3.0).max(h * 4.0)).show_rows(ui, h, lines.len(), |ui, range| {
-            for l in &lines[range] {
-                ui.label(RichText::new(*l).font(th.font(Role::Caption)).color(th.c("text.secondary")));
-            }
-        });
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .max_height((ui.available_height() - h * 3.0).max(h * 4.0))
+            .show_rows(ui, h, lines.len(), |ui, range| {
+                for l in &lines[range] {
+                    ui.label(
+                        RichText::new(*l)
+                            .font(th.font(Role::Caption))
+                            .color(th.c("text.secondary")),
+                    );
+                }
+            });
         return;
     }
     let searching = !query.trim().is_empty();
@@ -252,7 +267,10 @@ fn body(
         + th.d().control
         + 2.0 * ui.spacing().item_spacing.y
         + space::XS;
-    let (n, l) = (c.t("about.licenses.col_name"), c.t("about.licenses.col_license"));
+    let (n, l) = (
+        c.t("about.licenses.col_name"),
+        c.t("about.licenses.col_license"),
+    );
     let cols = columns(&n, &l);
     let mut sort = None;
     Table::new("licenses.table", &cols, rows.len())
@@ -365,7 +383,9 @@ mod tests {
         assert_eq!(build_label(Some("abc"), None), "abc");
         let mut i = info();
         i.commit = None;
-        assert!(about_lines(&i).iter().any(|(k, v)| *k == "about.build" && v == "dev"));
+        assert!(about_lines(&i)
+            .iter()
+            .any(|(k, v)| *k == "about.build" && v == "dev"));
     }
 
     #[test]
@@ -408,7 +428,10 @@ mod tests {
             "Noto Emoji",
             "Poly Haven",
         ] {
-            assert!(t.contains(needle), "THIRD_PARTY_LICENSES.txt lacks {needle}");
+            assert!(
+                t.contains(needle),
+                "THIRD_PARTY_LICENSES.txt lacks {needle}"
+            );
         }
         // every crate row has a "Used by" mention in the texts
         let missing: Vec<_> = licenses()
@@ -416,7 +439,10 @@ mod tests {
             .filter(|(n, _)| n.contains(' ') && !t.contains(n.as_str()))
             .map(|(n, _)| n)
             .collect();
-        assert!(missing.len() * 20 < licenses().len(), "too many rows without text: {missing:?}");
+        assert!(
+            missing.len() * 20 < licenses().len(),
+            "too many rows without text: {missing:?}"
+        );
     }
 
     #[test]
@@ -427,14 +453,22 @@ mod tests {
         let c = Catalog::new(Lang::En);
         let mut q = String::new();
         let out = ctx.run(Default::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| body(ui, &th, &c, &licenses(), &mut q, false));
+            egui::CentralPanel::default()
+                .show(ctx, |ui| body(ui, &th, &c, &licenses(), &mut q, false));
         });
         FULL.with(|f| f.set(false));
         let mut seen = vec![];
         out.shapes.iter().for_each(|s| texts(&s.shape, &mut seen));
         // the file's own heading, whatever tree generated it
-        let head = full_texts().lines().map(str::trim).find(|l| !l.is_empty()).expect("a heading");
-        assert!(seen.iter().any(|(t, _)| t.contains(head)), "{head:?} not drawn: {seen:?}");
+        let head = full_texts()
+            .lines()
+            .map(str::trim)
+            .find(|l| !l.is_empty())
+            .expect("a heading");
+        assert!(
+            seen.iter().any(|(t, _)| t.contains(head)),
+            "{head:?} not drawn: {seen:?}"
+        );
     }
 
     #[test]
@@ -442,7 +476,9 @@ mod tests {
         let l = licenses();
         assert!(!l.is_empty());
         assert!(has_licenses());
-        assert!(l.windows(2).all(|w| w[0].0.to_lowercase() <= w[1].0.to_lowercase()));
+        assert!(l
+            .windows(2)
+            .all(|w| w[0].0.to_lowercase() <= w[1].0.to_lowercase()));
         assert!(l.iter().all(|(n, lic)| !n.is_empty() && !lic.is_empty()));
     }
 
@@ -496,7 +532,8 @@ mod tests {
             };
             let out = ctx.run(raw, |ctx| {
                 let _ = th.apply(ctx);
-                egui::CentralPanel::default().show(ctx, |ui| body(ui, &th, &c, list, &mut q, false));
+                egui::CentralPanel::default()
+                    .show(ctx, |ui| body(ui, &th, &c, list, &mut q, false));
             });
             seen.clear();
             for s in &out.shapes {
@@ -559,7 +596,10 @@ mod tests {
             let seen = draw(lang, &l, "");
             let name = seen.iter().find(|(t, _)| *t == long).expect("name drawn");
             assert!(name.1, "{lang:?}: an 80-char name is elided");
-            let lic = seen.iter().find(|(t, _)| t == "MIT OR Apache-2.0").expect("license drawn");
+            let lic = seen
+                .iter()
+                .find(|(t, _)| t == "MIT OR Apache-2.0")
+                .expect("license drawn");
             assert!(!lic.1, "{lang:?}: the license column is not cut");
         }
     }
@@ -575,8 +615,14 @@ mod tests {
                 assert!(seen.contains(&(lic.clone(), false)), "{lang:?} {lic}");
             }
             assert!(has(&seen, &count_text(&c, 3, 3, false)), "{lang:?} count");
-            assert!(has(&seen, &c.t("about.licenses.col_name")), "{lang:?} name title");
-            assert!(has(&seen, &c.t("about.licenses.col_license")), "{lang:?} license title");
+            assert!(
+                has(&seen, &c.t("about.licenses.col_name")),
+                "{lang:?} name title"
+            );
+            assert!(
+                has(&seen, &c.t("about.licenses.col_license")),
+                "{lang:?} license title"
+            );
         }
     }
 
@@ -591,7 +637,10 @@ mod tests {
             for (i, (n, _)) in l.iter().enumerate() {
                 assert_eq!(has(&seen, n), shown.contains(&i), "{lang:?} row {n}");
             }
-            assert!(has(&seen, &count_text(&c, 1, 3, true)), "{lang:?} filtered count");
+            assert!(
+                has(&seen, &count_text(&c, 1, 3, true)),
+                "{lang:?} filtered count"
+            );
         }
     }
 
@@ -602,7 +651,10 @@ mod tests {
             let c = Catalog::new(lang);
             let seen = draw(lang, &l, "no-such-library");
             assert!(has(&seen, &c.t("about.licenses.none")), "{lang:?} note");
-            assert!(has(&seen, &count_text(&c, 0, 3, true)), "{lang:?} zero count");
+            assert!(
+                has(&seen, &count_text(&c, 0, 3, true)),
+                "{lang:?} zero count"
+            );
             for (n, _) in &l {
                 assert!(!has(&seen, n), "{lang:?} {n} must be hidden");
             }
@@ -636,7 +688,10 @@ mod tests {
         for lang in [Lang::En, Lang::Ru] {
             let c = Catalog::new(lang);
             let s = c.tf("about.licenses.count_of", &[("shown", "7"), ("total", "9")]);
-            assert!(s.contains('7') && s.contains('9') && !s.contains('{'), "{lang:?}");
+            assert!(
+                s.contains('7') && s.contains('9') && !s.contains('{'),
+                "{lang:?}"
+            );
             for k in [
                 "about.licenses.col_name",
                 "about.licenses.col_license",

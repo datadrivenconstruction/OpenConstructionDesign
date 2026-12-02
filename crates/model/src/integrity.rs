@@ -198,7 +198,12 @@ impl Model {
             "SELECT o.id, o.along, o.width, w.ax, w.ay, w.bx, w.by FROM opening o              JOIN wall w ON w.id=o.wall ORDER BY o.id",
         )?;
         let rows = st.query_map([], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, [r.get::<_, f64>(3)?, r.get(4)?, r.get(5)?, r.get(6)?]))
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, f64>(1)?,
+                r.get::<_, f64>(2)?,
+                [r.get::<_, f64>(3)?, r.get(4)?, r.get(5)?, r.get(6)?],
+            ))
         })?;
         for r in rows {
             let (id, along, width, p) = r?;
@@ -211,9 +216,17 @@ impl Model {
                 });
             }
         }
-        let mut st = self.db.prepare("SELECT id, level, ax, ay, bx, by FROM wall ORDER BY id")?;
+        let mut st = self
+            .db
+            .prepare("SELECT id, level, ax, ay, bx, by FROM wall ORDER BY id")?;
         let walls: Vec<(i64, i64, [f64; 4])> = st
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, [r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?])))?
+            .query_map([], |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    [r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?],
+                ))
+            })?
             .collect::<Result<_, _>>()?;
         for (i, (ia, la, a)) in walls.iter().enumerate() {
             for (ib, lb, b) in &walls[i + 1..] {
@@ -386,7 +399,11 @@ impl Model {
     /// attachments and sheet views do not count.
     pub fn level_has_elements(&self, id: i64) -> Result<bool, Error> {
         for (child, col, p) in REFS {
-            if p != "level" || col != "level" || OWNED.contains(&child) || child == "wall_attach_level" {
+            if p != "level"
+                || col != "level"
+                || OWNED.contains(&child)
+                || child == "wall_attach_level"
+            {
                 continue;
             }
             let q = format!("SELECT EXISTS(SELECT 1 FROM {child} WHERE level=?1)");
@@ -417,7 +434,8 @@ impl Model {
                     names.join(", ")
                 )));
             }
-            let n: i64 = db.query_row("SELECT count(*) FROM level WHERE id=?1", [to], |r| r.get(0))?;
+            let n: i64 =
+                db.query_row("SELECT count(*) FROM level WHERE id=?1", [to], |r| r.get(0))?;
             if n == 0 {
                 return Err(Error::Invalid(format!("no such level {to}")));
             }
@@ -557,13 +575,9 @@ impl Model {
                 owned.push((t, "wtype"));
             }
         }
-        self.delete_ref_with(
-            "wall_type",
-            "wall_type_delete",
-            id,
-            &owned,
-            |db, inv| crate::purge::drop_links(db, inv, "wall_type", id),
-        )
+        self.delete_ref_with("wall_type", "wall_type_delete", id, &owned, |db, inv| {
+            crate::purge::drop_links(db, inv, "wall_type", id)
+        })
     }
 
     pub fn delete_layer(&mut self, id: i64) -> Result<(), Error> {
@@ -797,11 +811,22 @@ mod tests {
     fn geometry_issues_find_corner_gaps_and_openings_outside_the_wall() {
         let mut m = Model::open(":memory:").unwrap();
         let (a, _, _) = l_plus_t(&mut m);
-        assert!(m.geometry_issues().unwrap().is_empty(), "a closed corner and a T are clean");
-        let (lv, t): (i64, i64) = m.db.query_row("SELECT level, wtype FROM wall WHERE id=?1", [a], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert!(
+            m.geometry_issues().unwrap().is_empty(),
+            "a closed corner and a T are clean"
+        );
+        let (lv, t): (i64, i64) =
+            m.db.query_row("SELECT level, wtype FROM wall WHERE id=?1", [a], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
         let d = m.add_wall(&spec((6.2, 4.), (9., 4.), lv, t)).unwrap();
         let gap = m.geometry_issues().unwrap();
-        assert!(gap.iter().any(|i| i.table == "wall" && i.problem.contains("gap")), "{gap:?}");
+        assert!(
+            gap.iter()
+                .any(|i| i.table == "wall" && i.problem.contains("gap")),
+            "{gap:?}"
+        );
         m.db.execute("DELETE FROM wall WHERE id=?1", [d]).unwrap();
         m.db.execute(
             "INSERT INTO opening(wall,along,width,sill,height,kind) VALUES (?1,5.9,0.5,0.0,2.1,'door')",
@@ -1346,7 +1371,13 @@ mod tests {
         m.attach_wall_to_level(a, top, 0.0).unwrap();
         m.attach_wall_to_level(a, lv, 0.2).unwrap();
         run_on(&mut m, lv, 3.5);
-        let names = ["level", "wall", "wall_attach_level", "mep_run", "mep_system"];
+        let names = [
+            "level",
+            "wall",
+            "wall_attach_level",
+            "mep_run",
+            "mep_system",
+        ];
         let before = tables(&m, &names);
         m.delete_level_into(lv, to).unwrap();
         m.assert_integrity();
@@ -1414,7 +1445,10 @@ mod tests {
         let before = tables(&m, &names);
         let head = m.change_head();
         let e = m.delete_level_into(lv, to).unwrap_err().to_string();
-        assert!(e.contains("pinned") && e.contains(&format!("wall {a}")), "{e}");
+        assert!(
+            e.contains("pinned") && e.contains(&format!("wall {a}")),
+            "{e}"
+        );
         assert_eq!(tables(&m, &names), before, "refused move writes nothing");
         assert_eq!(m.change_head(), head, "no undo step for a refusal");
     }

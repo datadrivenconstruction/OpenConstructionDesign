@@ -91,7 +91,9 @@ fn lex(s: &str) -> Result<Vec<Tok>, String> {
                 i += 1;
             }
             let t: String = cs[st..i].iter().collect();
-            out.push(Tok::Num(t.parse().map_err(|_| format!("bad number {t:?}"))?));
+            out.push(Tok::Num(
+                t.parse().map_err(|_| format!("bad number {t:?}"))?,
+            ));
         } else if c.is_ascii_alphabetic() || c == '_' {
             let st = i;
             while i < cs.len() && (cs[i].is_ascii_alphanumeric() || cs[i] == '_') {
@@ -200,7 +202,10 @@ pub enum NormKind {
 fn strs(v: &J) -> Vec<String> {
     match v {
         J::String(x) => vec![x.clone()],
-        J::Array(a) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
+        J::Array(a) => a
+            .iter()
+            .filter_map(|x| x.as_str().map(String::from))
+            .collect(),
         _ => vec![],
     }
 }
@@ -231,7 +236,11 @@ fn agg(v: &J) -> Result<Agg, String> {
         if !ROOM_FIELDS.contains(&f) {
             return Err(format!("where: unknown room field {f:?}"));
         }
-        when.push((f.to_string(), op.to_string(), w["value"].as_f64().ok_or("where: `value`")?));
+        when.push((
+            f.to_string(),
+            op.to_string(),
+            w["value"].as_f64().ok_or("where: `value`")?,
+        ));
     }
     let field = v["field"].as_str().unwrap_or("area").to_string();
     if !ROOM_FIELDS.contains(&field.as_str()) {
@@ -267,7 +276,10 @@ fn fields_of(cat: &str) -> Result<&'static [&'static str], String> {
 
 /// Element fields a fix may set straight to the limit: the rest are results of other inputs.
 pub fn settable(cat: &str, field: &str) -> bool {
-    matches!((cat, field), ("door", "width" | "height") | ("railing", "height") | ("stair", "width"))
+    matches!(
+        (cat, field),
+        ("door", "width" | "height") | ("railing", "height") | ("stair", "width")
+    )
 }
 
 /// Reads a `check` object of a new kind; every name it uses must exist.
@@ -283,7 +295,12 @@ pub fn parse_kind(kind: &str, c: &J) -> Result<NormKind, String> {
                 return Err(format!("unknown {cat} field {v:?}"));
             }
             let (min, max) = bounds(c)?;
-            Ok(NormKind::Formula { cat, expr, min, max })
+            Ok(NormKind::Formula {
+                cat,
+                expr,
+                min,
+                max,
+            })
         }
         "ratio" => {
             let (min, max) = bounds(c)?;
@@ -356,14 +373,20 @@ pub fn parse_kind(kind: &str, c: &J) -> Result<NormKind, String> {
             Ok(NormKind::Stack { room_kind })
         }
         "distance" => {
-            let max = c["max"].as_f64().filter(|m| *m > 0.0).ok_or("`max` > 0 is required")?;
+            let max = c["max"]
+                .as_f64()
+                .filter(|m| *m > 0.0)
+                .ok_or("`max` > 0 is required")?;
             Ok(NormKind::Distance {
                 max,
                 exit_kinds: strs(&c["exit_kinds"]),
             })
         }
         "programme" => Ok(NormKind::Programme {
-            typology: c["typology"].as_str().ok_or("`typology` is required")?.to_string(),
+            typology: c["typology"]
+                .as_str()
+                .ok_or("`typology` is required")?
+                .to_string(),
         }),
         k => Err(format!("unknown kind {k:?}")),
     }
@@ -441,7 +464,9 @@ impl PlanFacts {
 }
 
 /// Slabs as (underside z, outer ring, holes), absolute elevations.
-fn slab_undersides(db: &rusqlite::Connection) -> Result<Vec<(f64, Vec<(f64, f64)>, Vec<Vec<(f64, f64)>>)>, Error> {
+fn slab_undersides(
+    db: &rusqlite::Connection,
+) -> Result<Vec<(f64, Vec<(f64, f64)>, Vec<Vec<(f64, f64)>>)>, Error> {
     let mut st = db.prepare(
         "SELECT s.id, l.elevation + s.offset - COALESCE((SELECT SUM(thickness) FROM slab_type_layer \
          WHERE stype=s.stype), 0) FROM slab s JOIN level l ON l.id=s.level ORDER BY s.id",
@@ -449,11 +474,18 @@ fn slab_undersides(db: &rusqlite::Connection) -> Result<Vec<(f64, Vec<(f64, f64)
     let slabs = st
         .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))?
         .collect::<Result<Vec<_>, _>>()?;
-    let mut vs = db.prepare("SELECT ring, x, y FROM slab_vertex WHERE slab=?1 ORDER BY ring, idx")?;
+    let mut vs =
+        db.prepare("SELECT ring, x, y FROM slab_vertex WHERE slab=?1 ORDER BY ring, idx")?;
     let mut out = vec![];
     for (id, z) in slabs {
         let mut rings: BTreeMap<i64, Vec<(f64, f64)>> = BTreeMap::new();
-        for row in vs.query_map([id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?)))? {
+        for row in vs.query_map([id], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, f64>(1)?,
+                r.get::<_, f64>(2)?,
+            ))
+        })? {
             let (ring, x, y) = row?;
             rings.entry(ring).or_default().push((x, y));
         }
@@ -530,9 +562,19 @@ impl PlanFacts {
             }
         }
         let rows: Vec<(i64, i64, String, f64, f64, f64)> = {
-            let mut st = db.prepare("SELECT id, level, name, height, px, py FROM room ORDER BY id")?;
+            let mut st =
+                db.prepare("SELECT id, level, name, height, px, py FROM room ORDER BY id")?;
             let v = st
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
+                .query_map([], |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                    ))
+                })?
                 .collect::<Result<Vec<_>, _>>()?;
             v
         };
@@ -628,7 +670,10 @@ impl PlanFacts {
             let s = along + width / 2.0;
             let c = (w[0] + ux * s, w[1] + uy * s);
             let off = t / 2.0 + 0.05;
-            let sides = [(c.0 - uy * off, c.1 + ux * off), (c.0 + uy * off, c.1 - ux * off)];
+            let sides = [
+                (c.0 - uy * off, c.1 + ux * off),
+                (c.0 + uy * off, c.1 - ux * off),
+            ];
             let mut rooms: Vec<usize> = sides.iter().filter_map(|p| room_at(level, *p)).collect();
             rooms.dedup();
             match kind.as_str() {
@@ -656,7 +701,10 @@ impl PlanFacts {
         let stairs = st
             .query_map([], |r| {
                 let mut vals = BTreeMap::new();
-                for (i, k) in ["width", "landing", "riser", "tread", "risers"].iter().enumerate() {
+                for (i, k) in ["width", "landing", "riser", "tread", "risers"]
+                    .iter()
+                    .enumerate()
+                {
                     if let Some(x) = r.get::<_, Option<f64>>(i + 1)? {
                         vals.insert(k.to_string(), x);
                     }
@@ -672,23 +720,37 @@ impl PlanFacts {
         if !slabs.is_empty() {
             for s in &mut f.stairs {
                 // a stair whose layout fails has no steps to stand on: its other rules say so
-                if let Some(h) = m.stair_layout(s.key.1).ok().and_then(|l| stair_headroom(&l, &slabs)) {
+                if let Some(h) = m
+                    .stair_layout(s.key.1)
+                    .ok()
+                    .and_then(|l| stair_headroom(&l, &slabs))
+                {
                     s.vals.insert("headroom".into(), h);
                 }
             }
         }
-        let mut st = db.prepare("SELECT id, width, height FROM opening WHERE kind='door' ORDER BY id")?;
+        let mut st =
+            db.prepare("SELECT id, width, height FROM opening WHERE kind='door' ORDER BY id")?;
         f.door_sizes = st
             .query_map([], |r| {
-                let vals = BTreeMap::from([("width".to_string(), r.get(1)?), ("height".to_string(), r.get(2)?)]);
-                Ok(FactStair { key: ("opening".to_string(), r.get(0)?), vals })
+                let vals = BTreeMap::from([
+                    ("width".to_string(), r.get(1)?),
+                    ("height".to_string(), r.get(2)?),
+                ]);
+                Ok(FactStair {
+                    key: ("opening".to_string(), r.get(0)?),
+                    vals,
+                })
             })?
             .collect::<Result<Vec<_>, _>>()?;
         let mut st = db.prepare("SELECT id, height FROM railing ORDER BY id")?;
         f.railings = st
             .query_map([], |r| {
                 let vals = BTreeMap::from([("height".to_string(), r.get(1)?)]);
-                Ok(FactStair { key: ("railing".to_string(), r.get(0)?), vals })
+                Ok(FactStair {
+                    key: ("railing".to_string(), r.get(0)?),
+                    vals,
+                })
             })?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(f)
@@ -712,7 +774,12 @@ pub struct Hit {
     pub verified: bool,
 }
 
-fn hit(elements: Vec<ElKey>, measured: Option<f64>, required: Option<f64>, what: &'static str) -> Hit {
+fn hit(
+    elements: Vec<ElKey>,
+    measured: Option<f64>,
+    required: Option<f64>,
+    what: &'static str,
+) -> Hit {
     Hit {
         elements,
         measured,
@@ -757,7 +824,11 @@ fn agg_sum(a: &Agg, rooms: &[&FactRoom]) -> (f64, Vec<ElKey>) {
         if !kind_in(&r.kind, &a.room_kind) {
             continue;
         }
-        if !a.when.iter().all(|(f, op, v)| r.field(f).is_some_and(|x| op_holds(x, op, *v))) {
+        if !a
+            .when
+            .iter()
+            .all(|(f, op, v)| r.field(f).is_some_and(|x| op_holds(x, op, *v)))
+        {
             continue;
         }
         if let Some(x) = r.field(&a.field) {
@@ -798,7 +869,13 @@ fn dist(a: (f64, f64), b: (f64, f64)) -> f64 {
 pub fn travel_distances(f: &PlanFacts, exit_kinds: &[String]) -> Vec<Option<f64>> {
     let nr = f.rooms.len();
     let n = nr + f.doors.len();
-    let pos = |i: usize| if i < nr { f.rooms[i].centroid } else { f.doors[i - nr].at };
+    let pos = |i: usize| {
+        if i < nr {
+            f.rooms[i].centroid
+        } else {
+            f.doors[i - nr].at
+        }
+    };
     let mut adj: Vec<Vec<usize>> = vec![vec![]; n];
     let mut link = |a: usize, b: usize, adj: &mut Vec<Vec<usize>>| {
         adj[a].push(b);
@@ -847,7 +924,9 @@ pub fn travel_distances(f: &PlanFacts, exit_kinds: &[String]) -> Vec<Option<f64>
             }
         }
     }
-    (0..nr).map(|i| best[i].is_finite().then_some(best[i])).collect()
+    (0..nr)
+        .map(|i| best[i].is_finite().then_some(best[i]))
+        .collect()
 }
 
 fn overlap(a: &[f64; 4], b: &[f64; 4]) -> f64 {
@@ -866,9 +945,15 @@ fn programme_hits(f: &PlanFacts, p: &Programme, net_share: f64) -> Vec<Hit> {
     let mut out = vec![];
     for g in groups(f, "unit") {
         let keys: Vec<ElKey> = g.iter().map(|r| r.key.clone()).collect();
-        let sel_count = p.variants.iter().find_map(|v| v.select.as_ref()).map(|(kinds, _)| {
-            g.iter().filter(|r| kinds.iter().any(|k| *k == r.kind)).count()
-        });
+        let sel_count = p
+            .variants
+            .iter()
+            .find_map(|v| v.select.as_ref())
+            .map(|(kinds, _)| {
+                g.iter()
+                    .filter(|r| kinds.iter().any(|k| *k == r.kind))
+                    .count()
+            });
         let Some(v) = p.variant(sel_count) else {
             let mut h = hit(keys, sel_count.map(|c| c as f64), None, "no_variant");
             h.verified = false;
@@ -888,13 +973,22 @@ fn programme_hits(f: &PlanFacts, p: &Programme, net_share: f64) -> Vec<Hit> {
             by_kind.entry(r.kind.as_str()).or_default().push(r);
         }
         for (kind, mut reqs) in by_kind {
-            reqs.sort_by(|a, b| b.min_area.unwrap_or(0.0).total_cmp(&a.min_area.unwrap_or(0.0)));
+            reqs.sort_by(|a, b| {
+                b.min_area
+                    .unwrap_or(0.0)
+                    .total_cmp(&a.min_area.unwrap_or(0.0))
+            });
             let mut have: Vec<&&FactRoom> = g.iter().filter(|r| r.kind == kind).collect();
             have.sort_by(|a, b| b.area.total_cmp(&a.area).then(a.key.cmp(&b.key)));
             for (i, req) in reqs.iter().enumerate() {
                 match have.get(i) {
                     None => {
-                        let mut h = hit(keys.clone(), Some(have.len() as f64), Some(reqs.len() as f64), "missing_room");
+                        let mut h = hit(
+                            keys.clone(),
+                            Some(have.len() as f64),
+                            Some(reqs.len() as f64),
+                            "missing_room",
+                        );
                         h.detail = kind.to_string();
                         h.verified = v.verified && req.verified;
                         out.push(h);
@@ -902,7 +996,8 @@ fn programme_hits(f: &PlanFacts, p: &Programme, net_share: f64) -> Vec<Hit> {
                     }
                     Some(r) => {
                         if let Some(min) = req.min_area.filter(|m| r.area < m - EPS) {
-                            let mut h = hit(vec![r.key.clone()], Some(r.area), Some(min), "room_area");
+                            let mut h =
+                                hit(vec![r.key.clone()], Some(r.area), Some(min), "room_area");
                             h.detail = kind.to_string();
                             h.verified = v.verified && req.verified;
                             out.push(h);
@@ -912,13 +1007,23 @@ fn programme_hits(f: &PlanFacts, p: &Programme, net_share: f64) -> Vec<Hit> {
             }
         }
         let share = |kinds: &[&str]| -> (f64, Vec<ElKey>) {
-            let rs: Vec<&&FactRoom> = g.iter().filter(|r| kinds.contains(&r.kind.as_str())).collect();
+            let rs: Vec<&&FactRoom> = g
+                .iter()
+                .filter(|r| kinds.contains(&r.kind.as_str()))
+                .collect();
             let a: f64 = rs.iter().map(|r| r.area).sum();
-            (if total > 0.0 { a / total } else { 0.0 }, rs.iter().map(|r| r.key.clone()).collect())
+            (
+                if total > 0.0 { a / total } else { 0.0 },
+                rs.iter().map(|r| r.key.clone()).collect(),
+            )
         };
         for (lim, kinds, what) in [
             (v.storage_max, &["storage"][..], "storage_share"),
-            (v.circulation_max, &["corridor", "hall"][..], "circulation_share"),
+            (
+                v.circulation_max,
+                &["corridor", "hall"][..],
+                "circulation_share",
+            ),
         ] {
             let (x, els) = share(kinds);
             if let Some(m) = lim.filter(|m| x > m + EPS) {
@@ -945,22 +1050,44 @@ fn programme_hits(f: &PlanFacts, p: &Programme, net_share: f64) -> Vec<Hit> {
 /// Results of one new-kind check on the facts. `room_kind` narrows the rooms further (the
 /// rule's `applies.room_kind`).
 pub fn eval_kind(k: &NormKind, f: &PlanFacts, pack: &NormPack, room_kind: &[String]) -> Vec<Hit> {
-    let rooms: Vec<&FactRoom> = f.rooms.iter().filter(|r| kind_in(&r.kind, room_kind)).collect();
+    let rooms: Vec<&FactRoom> = f
+        .rooms
+        .iter()
+        .filter(|r| kind_in(&r.kind, room_kind))
+        .collect();
     let mut out = vec![];
     match k {
-        NormKind::Formula { cat, expr, min, max } => {
+        NormKind::Formula {
+            cat,
+            expr,
+            min,
+            max,
+        } => {
             let mut vars = vec![];
             expr.vars(&mut vars);
             let optional = vars.iter().any(|v| v == "headroom");
-            let subjects: Vec<(ElKey, Box<dyn Fn(&str) -> Option<f64> + '_>)> = if let Some(els) = f.els(cat) {
+            let subjects: Vec<(ElKey, Box<dyn Fn(&str) -> Option<f64> + '_>)> = if let Some(els) =
+                f.els(cat)
+            {
                 els.iter()
                     .filter(|s| !optional || s.vals.contains_key("headroom"))
-                    .map(|s| (s.key.clone(), Box::new(move |n: &str| s.vals.get(n).copied()) as Box<dyn Fn(&str) -> Option<f64>>))
+                    .map(|s| {
+                        (
+                            s.key.clone(),
+                            Box::new(move |n: &str| s.vals.get(n).copied())
+                                as Box<dyn Fn(&str) -> Option<f64>>,
+                        )
+                    })
                     .collect()
             } else {
                 rooms
                     .iter()
-                    .map(|r| (r.key.clone(), Box::new(move |n: &str| r.field(n)) as Box<dyn Fn(&str) -> Option<f64>>))
+                    .map(|r| {
+                        (
+                            r.key.clone(),
+                            Box::new(move |n: &str| r.field(n)) as Box<dyn Fn(&str) -> Option<f64>>,
+                        )
+                    })
                     .collect()
             };
             for (key, get) in subjects {
@@ -974,10 +1101,19 @@ pub fn eval_kind(k: &NormKind, f: &PlanFacts, pack: &NormPack, room_kind: &[Stri
                 }
             }
         }
-        NormKind::RatioElement { cat, room_kind: rk, num, den, min, max } => {
+        NormKind::RatioElement {
+            cat,
+            room_kind: rk,
+            num,
+            den,
+            min,
+            max,
+        } => {
             if let Some(els) = f.els(cat) {
                 for s in els {
-                    if let (Some(a), Some(b)) = (s.vals.get(num), s.vals.get(den).filter(|b| **b > 0.0)) {
+                    if let (Some(a), Some(b)) =
+                        (s.vals.get(num), s.vals.get(den).filter(|b| **b > 0.0))
+                    {
                         out.extend(range_hits(vec![s.key.clone()], a / b, *min, *max));
                     }
                 }
@@ -989,7 +1125,13 @@ pub fn eval_kind(k: &NormKind, f: &PlanFacts, pack: &NormPack, room_kind: &[Stri
                 }
             }
         }
-        NormKind::RatioTotal { group_by, num, den, min, max } => {
+        NormKind::RatioTotal {
+            group_by,
+            num,
+            den,
+            min,
+            max,
+        } => {
             let narrowed = PlanFacts {
                 rooms: rooms.iter().map(|r| (*r).clone()).collect(),
                 ..PlanFacts::default()
@@ -1008,7 +1150,9 @@ pub fn eval_kind(k: &NormKind, f: &PlanFacts, pack: &NormPack, room_kind: &[Stri
                 f.doors.iter().any(|d| {
                     d.rooms.len() == 2
                         && d.rooms.contains(&i)
-                        && d.rooms.iter().any(|j| *j != i && kinds.contains(&f.rooms[*j].kind))
+                        && d.rooms
+                            .iter()
+                            .any(|j| *j != i && kinds.contains(&f.rooms[*j].kind))
                 })
             };
             for (a, b) in require {
@@ -1016,9 +1160,10 @@ pub fn eval_kind(k: &NormKind, f: &PlanFacts, pack: &NormPack, room_kind: &[Stri
                     if r.kind != *a || !kind_in(&r.kind, room_kind) {
                         continue;
                     }
-                    let near = f.rooms.iter().any(|o| {
-                        o.level == r.level && o.unit == r.unit && b.contains(&o.kind)
-                    });
+                    let near = f
+                        .rooms
+                        .iter()
+                        .any(|o| o.level == r.level && o.unit == r.unit && b.contains(&o.kind));
                     if near && !linked(i, b) {
                         let mut h = hit(vec![r.key.clone()], None, None, "adjacency_missing");
                         h.detail = format!("{a} -> {}", b.join("|"));
@@ -1033,7 +1178,12 @@ pub fn eval_kind(k: &NormKind, f: &PlanFacts, pack: &NormPack, room_kind: &[Stri
                 let (x, y) = (&f.rooms[d.rooms[0]], &f.rooms[d.rooms[1]]);
                 for (a, b) in forbid {
                     if (x.kind == *a && y.kind == *b) || (x.kind == *b && y.kind == *a) {
-                        let mut h = hit(vec![d.key.clone(), x.key.clone(), y.key.clone()], None, None, "adjacency_forbidden");
+                        let mut h = hit(
+                            vec![d.key.clone(), x.key.clone(), y.key.clone()],
+                            None,
+                            None,
+                            "adjacency_forbidden",
+                        );
                         h.detail = format!("{a} - {b}");
                         out.push(h);
                     }
@@ -1042,7 +1192,12 @@ pub fn eval_kind(k: &NormKind, f: &PlanFacts, pack: &NormPack, room_kind: &[Stri
         }
         NormKind::Stack { room_kind: wet } => {
             for r in rooms.iter().filter(|r| wet.contains(&r.kind)) {
-                let below = f.rooms.iter().filter(|o| o.storey < r.storey).map(|o| o.storey).max();
+                let below = f
+                    .rooms
+                    .iter()
+                    .filter(|o| o.storey < r.storey)
+                    .map(|o| o.storey)
+                    .max();
                 let Some(b) = below else { continue };
                 let over = f
                     .rooms
@@ -1063,7 +1218,9 @@ pub fn eval_kind(k: &NormKind, f: &PlanFacts, pack: &NormPack, room_kind: &[Stri
                 }
                 match d[i] {
                     None => out.push(hit(vec![r.key.clone()], None, Some(*max), "no_route")),
-                    Some(x) if x > max + EPS => out.push(hit(vec![r.key.clone()], Some(x), Some(*max), "max")),
+                    Some(x) if x > max + EPS => {
+                        out.push(hit(vec![r.key.clone()], Some(x), Some(*max), "max"))
+                    }
                     _ => {}
                 }
             }
@@ -1132,10 +1289,17 @@ pub struct PackFinding {
 
 /// The value a `min`/`max` hit of a one-field formula proposes for its element.
 pub fn fix_of(k: &NormKind, h: &Hit) -> Option<(String, f64)> {
-    let NormKind::Formula { cat, expr: Expr::Var(field), .. } = k else {
+    let NormKind::Formula {
+        cat,
+        expr: Expr::Var(field),
+        ..
+    } = k
+    else {
         return None;
     };
-    let v = h.required.filter(|_| matches!(h.what, "min" | "max") && h.elements.len() == 1)?;
+    let v = h
+        .required
+        .filter(|_| matches!(h.what, "min" | "max") && h.elements.len() == 1)?;
     settable(cat, field).then(|| (field.clone(), v))
 }
 
@@ -1155,13 +1319,20 @@ impl PackReport {
 
 fn skip_reason(r: &PackRule, ctx: &PackCtx, floors: usize) -> Option<&'static str> {
     let a = &r.applies;
-    if !a.typology.is_empty() && !ctx.typology.as_ref().is_some_and(|t| a.typology.contains(t)) {
+    if !a.typology.is_empty()
+        && !ctx
+            .typology
+            .as_ref()
+            .is_some_and(|t| a.typology.contains(t))
+    {
         return Some("typology");
     }
     if !a.region.is_empty() && !ctx.region.as_ref().is_some_and(|t| a.region.contains(t)) {
         return Some("region");
     }
-    if a.min_floors.is_some_and(|m| floors < m as usize) || a.max_floors.is_some_and(|m| floors > m as usize) {
+    if a.min_floors.is_some_and(|m| floors < m as usize)
+        || a.max_floors.is_some_and(|m| floors > m as usize)
+    {
         return Some("floors");
     }
     // a sprinkler relief needs sprinklers known; an unsprinklered limit holds unless known
@@ -1194,7 +1365,9 @@ fn finding(r: &PackRule, pack: &NormPack, h: Hit) -> PackFinding {
             "room_area" | "area_min" => "m2".into(),
             _ => r.unit.clone(),
         },
-        source: pack.source(&r.source).map_or(r.source.clone(), |s| s.title.clone()),
+        source: pack
+            .source(&r.source)
+            .map_or(r.source.clone(), |s| s.title.clone()),
         clause: r.clause.clone(),
         what: h.what.to_string(),
         detail: h.detail,
@@ -1205,7 +1378,12 @@ fn finding(r: &PackRule, pack: &NormPack, h: Hit) -> PackFinding {
 /// Runs the pack's rules for `ctx` on the model. A rule not verified against its source
 /// only gives advice (severity info, `hard: false`), never a hard finding. Same model and
 /// pack, same report.
-pub fn run_pack(m: &Model, pack: &NormPack, scope: &CheckScope, ctx: &PackCtx) -> Result<PackReport, Error> {
+pub fn run_pack(
+    m: &Model,
+    pack: &NormPack,
+    scope: &CheckScope,
+    ctx: &PackCtx,
+) -> Result<PackReport, Error> {
     let facts = PlanFacts::from_model(m, pack)?;
     let floors = {
         let mut s: Vec<usize> = facts.rooms.iter().map(|r| r.storey).collect();
@@ -1263,10 +1441,25 @@ pub fn run_pack(m: &Model, pack: &NormPack, scope: &CheckScope, ctx: &PackCtx) -
             }
         }
     }
-    let order: BTreeMap<&str, usize> = pack.rules.iter().enumerate().map(|(i, r)| (r.id.as_str(), i)).collect();
+    let order: BTreeMap<&str, usize> = pack
+        .rules
+        .iter()
+        .enumerate()
+        .map(|(i, r)| (r.id.as_str(), i))
+        .collect();
     rep.findings.sort_by(|a, b| {
-        (a.severity, order.get(a.rule_id.as_str()), &a.elements, &a.what)
-            .cmp(&(b.severity, order.get(b.rule_id.as_str()), &b.elements, &b.what))
+        (
+            a.severity,
+            order.get(a.rule_id.as_str()),
+            &a.elements,
+            &a.what,
+        )
+            .cmp(&(
+                b.severity,
+                order.get(b.rule_id.as_str()),
+                &b.elements,
+                &b.what,
+            ))
     });
     Ok(rep)
 }

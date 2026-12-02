@@ -8,13 +8,13 @@
 //! filter, temporary isolation, dimensions; `plan_view` calls the input and drawing.
 
 use crate::editor::{Editor, OpFn, Sel};
+use crate::interact::sessions::modify;
 use crate::isolate::Vis;
 use crate::selection::{self, BoxMode, Cycle};
-use crate::status::Severity;
 use crate::shell::EditorApp;
+use crate::status::Severity;
 use crate::ui_kit as kit;
 use crate::ui_kit::Tokens;
-use crate::interact::sessions::modify;
 use ddc_geom::{v2, V2};
 use ddc_model::{AlignEdge, Model, Reference, Spacing, Target};
 use egui::{self, Color32, Pos2, Stroke};
@@ -33,9 +33,9 @@ use match_type::{MatchOut, MatchTool};
 #[path = "tools/tags.rs"]
 pub mod tags;
 use tags::{AnnMode, AnnOut, AnnTool, TagAllDlg, TagEdit};
+mod drafting;
 #[path = "tools/sel_panels.rs"]
 mod sel_panels;
-mod drafting;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Op {
@@ -92,13 +92,7 @@ impl Op {
     pub fn needs_selection(self) -> bool {
         matches!(
             self,
-            Op::Move
-                | Op::Copy
-                | Op::Rotate
-                | Op::Mirror
-                | Op::MirrorDraw
-                | Op::Array
-                | Op::Scale
+            Op::Move | Op::Copy | Op::Rotate | Op::Mirror | Op::MirrorDraw | Op::Array | Op::Scale
         )
     }
 }
@@ -203,16 +197,31 @@ pub(crate) fn typed_count(text: &str, mark: crate::units::DecimalMark) -> Option
     }
 }
 
-fn bad_length_text(e: &crate::units::InputError, text: &str, mark: crate::units::DecimalMark) -> String {
+fn bad_length_text(
+    e: &crate::units::InputError,
+    text: &str,
+    mark: crate::units::DecimalMark,
+) -> String {
     let ru = mark == crate::units::DecimalMark::Comma;
     let why = crate::units::typed_error_text(e, text, ru);
-    crate::tr_lang(ru, "pair_input.op.bad_length", &[("text", text), ("why", &why)])
+    crate::tr_lang(
+        ru,
+        "pair_input.op.bad_length",
+        &[("text", text), ("why", &why)],
+    )
 }
 
 fn bad_count_text(text: &str, mark: crate::units::DecimalMark) -> String {
     let ru = mark == crate::units::DecimalMark::Comma;
-    let (lo, hi) = (crate::modify_opts::COUNT_MIN.to_string(), crate::modify_opts::COUNT_MAX.to_string());
-    crate::tr_lang(ru, "pair_input.op.bad_count", &[("text", text.trim()), ("min", &lo), ("max", &hi)])
+    let (lo, hi) = (
+        crate::modify_opts::COUNT_MIN.to_string(),
+        crate::modify_opts::COUNT_MAX.to_string(),
+    );
+    crate::tr_lang(
+        ru,
+        "pair_input.op.bad_count",
+        &[("text", text.trim()), ("min", &lo), ("max", &hi)],
+    )
 }
 
 /// A model operation target; masses are separate (moved by their own operation, see `translate`).
@@ -369,7 +378,11 @@ impl ModTool {
 
     /// Click from the plan: the point is snapped first, then handled as [`ModTool::click`].
     pub fn click_snapped(&mut self, ed: &mut Editor, p: V2) -> Out {
-        let p = if self.selecting { p } else { self.resolve(ed, p) };
+        let p = if self.selecting {
+            p
+        } else {
+            self.resolve(ed, p)
+        };
         self.snap_raw = None;
         self.click(ed, p)
     }
@@ -486,7 +499,10 @@ impl ModTool {
                 let dist = self.parse(ed).unwrap_or(self.opts.dist);
                 let key = Key::new("offset")
                     .h(ed.model.change_head())
-                    .h(w).h(left).f(dist).done();
+                    .h(w)
+                    .h(left)
+                    .f(dist)
+                    .done();
                 Some(Ask {
                     key,
                     field: Field::Distance,
@@ -604,7 +620,12 @@ impl ModTool {
     /// Names of picked categories the tool does not edit; without repeats.
     fn skipped(&self, ed: &Editor) -> String {
         let mut names: Vec<String> = vec![];
-        let left: Vec<Sel> = self.targets.iter().copied().filter(|s| !self.handled(*s)).collect();
+        let left: Vec<Sel> = self
+            .targets
+            .iter()
+            .copied()
+            .filter(|s| !self.handled(*s))
+            .collect();
         crate::elem::panel_rule::offer(&left);
         for &s in &left {
             let n = if matches!(s, Sel::Panel(..)) {
@@ -650,7 +671,10 @@ impl ModTool {
         if self.op.needs_selection() && !kinds.is_empty() {
             let said = crate::tr(
                 "mt.partial",
-                &[("op", &crate::tr(&format!("cmd.{}", self.op.command()), &[])), ("kinds", kinds.as_str())],
+                &[
+                    ("op", &crate::tr(&format!("cmd.{}", self.op.command()), &[])),
+                    ("kinds", kinds.as_str()),
+                ],
             );
             if self.turns_mass() {
                 format!("{said} {}", crate::tr("elem.no.mass_turn", &[]))
@@ -658,7 +682,10 @@ impl ModTool {
                 said
             }
         } else {
-            crate::tr("modify_ops.op.done", &[("op", &crate::tr(&format!("cmd.{}", self.op.command()), &[]))])
+            crate::tr(
+                "modify_ops.op.done",
+                &[("op", &crate::tr(&format!("cmd.{}", self.op.command()), &[]))],
+            )
         }
     }
 
@@ -822,7 +849,11 @@ impl ModTool {
                 self.walls.clear();
                 self.pts.clear();
                 let c2 = (p.x, p.y);
-                self.run(ed, op_fn(move |m| m.trim_corner_at(w1, w, c1, Some(c2))), true)
+                self.run(
+                    ed,
+                    op_fn(move |m| m.trim_corner_at(w1, w, c1, Some(c2))),
+                    true,
+                )
             }
             Op::Extend => {
                 let Some(w) = wall_at(ed, p, self.r) else {
@@ -1003,7 +1034,10 @@ impl ModTool {
             Err(e) => {
                 self.pts.clear();
                 self.walls.clear();
-                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
+                Out::Error(crate::tr(
+                    "modify_ops.op.failed",
+                    &[("why", &crate::elem::mep::explain(&e))],
+                ))
             }
         }
     }
@@ -1028,7 +1062,13 @@ impl ModTool {
         steps.push(annos);
         match ed.apply_ext(steps_rec("undo.anno.modify", steps)) {
             Ok(()) => {
-                ed.say(Severity::Info, crate::tr("modify_ops.op.done", &[("op", &crate::tr(&format!("cmd.{}", self.op.command()), &[]))]));
+                ed.say(
+                    Severity::Info,
+                    crate::tr(
+                        "modify_ops.op.done",
+                        &[("op", &crate::tr(&format!("cmd.{}", self.op.command()), &[]))],
+                    ),
+                );
                 if stay {
                     Out::Done
                 } else {
@@ -1038,7 +1078,10 @@ impl ModTool {
             Err(e) => {
                 self.pts.clear();
                 self.walls.clear();
-                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
+                Out::Error(crate::tr(
+                    "modify_ops.op.failed",
+                    &[("why", &crate::elem::mep::explain(&e))],
+                ))
             }
         }
     }
@@ -1064,7 +1107,10 @@ impl ModTool {
             Err(e) => {
                 self.pts.clear();
                 self.walls.clear();
-                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
+                Out::Error(crate::tr(
+                    "modify_ops.op.failed",
+                    &[("why", &crate::elem::mep::explain(&e))],
+                ))
             }
         }
     }
@@ -1271,7 +1317,12 @@ fn modify_keys(ui: &mut egui::Ui, ed: &mut Editor) {
     for e in evs {
         match e {
             egui::Event::Text(s) => s.chars().for_each(|c| ed.input(Input::Char(c))),
-            egui::Event::Key { key, pressed: true, modifiers, .. } if !modifiers.command => {
+            egui::Event::Key {
+                key,
+                pressed: true,
+                modifiers,
+                ..
+            } if !modifiers.command => {
                 let k = match key {
                     egui::Key::Escape => Key::Escape,
                     egui::Key::Enter => Key::Enter,
@@ -1317,7 +1368,11 @@ pub struct Lane {
 impl Lane {
     /// A tool the lane itself still drives (dimensions, distribute, match type, tags).
     pub fn active(&self) -> bool {
-        self.dim.is_some() || self.dist.is_some() || self.mt.is_some() || self.ann.is_some() || self.ms.is_some()
+        self.dim.is_some()
+            || self.dist.is_some()
+            || self.mt.is_some()
+            || self.ann.is_some()
+            || self.ms.is_some()
     }
 
     /// `active`, or the modify session (`interact::sessions::modify`) runs.
@@ -1392,7 +1447,11 @@ impl Lane {
             return Some((a.hint_tool().into(), "first".into()));
         }
         if let Some(m) = &self.ms {
-            let step = if m.picks.anchors.is_empty() { "first" } else { "second" };
+            let step = if m.picks.anchors.is_empty() {
+                "first"
+            } else {
+                "second"
+            };
             return Some((m.hint_tool().into(), step.into()));
         }
         self.dim
@@ -1492,7 +1551,10 @@ impl Lane {
                         ui.label(egui::RichText::new(w).small());
                     }
                     let (k_enter, k_esc) = ui.input(|i| {
-                        (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape))
+                        (
+                            i.key_pressed(egui::Key::Enter),
+                            i.key_pressed(egui::Key::Escape),
+                        )
                     });
                     // Enter and a click elsewhere (blur) both commit; Tab between fields does not
                     enter = (k_enter || !k_esc) && lost && !has;
@@ -1519,7 +1581,10 @@ impl Lane {
         match o {
             DimOut::Exit => self.dim = None,
             DimOut::Error(m) => ed.say(Severity::Refusal, m),
-            DimOut::Done(n) => ed.say(Severity::Info, crate::tr("modify_ops.dims.done", &[("n", &n.to_string())])),
+            DimOut::Done(n) => ed.say(
+                Severity::Info,
+                crate::tr("modify_ops.dims.done", &[("n", &n.to_string())]),
+            ),
             DimOut::Nothing => {}
         }
     }
@@ -1671,7 +1736,12 @@ impl Lane {
         let Some(t) = modify::tool(ed) else {
             return false;
         };
-        if !t.selecting && !t.targets.iter().all(|s| crate::annot_text::in_tool_view(ed, *s)) {
+        if !t.selecting
+            && !t
+                .targets
+                .iter()
+                .all(|s| crate::annot_text::in_tool_view(ed, *s))
+        {
             // started on the plan: its targets are hidden behind this tab, never edited unseen
             modify::stop(ed);
             return false;
@@ -1691,7 +1761,11 @@ impl Lane {
         }
         // drafting coordinates are not plan points: the tab drives the tool directly
         let hover = resp.hover_pos().map(to_w);
-        let click = resp.clicked().then(|| resp.interact_pointer_pos()).flatten().map(to_w);
+        let click = resp
+            .clicked()
+            .then(|| resp.interact_pointer_pos())
+            .flatten()
+            .map(to_w);
         let o = modify::with(ed, |t, ed| {
             if let Some(h) = hover {
                 t.hover(ed, h);
@@ -1932,7 +2006,8 @@ impl Lane {
             // face/axis snapping belongs to the linear dimension only
             if let Some(d) = self.dim.as_mut().filter(|d| d.mode == DimMode::Linear) {
                 use dims::Attach;
-                let at = rect.left_top() + egui::vec2(ddc_ui::theme::space::SM, ddc_ui::theme::space::SM);
+                let at = rect.left_top()
+                    + egui::vec2(ddc_ui::theme::space::SM, ddc_ui::theme::space::SM);
                 egui::Area::new(egui::Id::new("ddc.b.opts"))
                     .fixed_pos(at)
                     .show(ui.ctx(), |ui| {
@@ -1941,7 +2016,9 @@ impl Lane {
                             let face = lb.t("mt.attach_face");
                             let axis = lb.t("mt.attach_axis");
                             let sel = usize::from(d.attach == Attach::Axis);
-                            if let Some(i) = widgets::segmented(ui, th, &[face.as_str(), axis.as_str()], sel) {
+                            if let Some(i) =
+                                widgets::segmented(ui, th, &[face.as_str(), axis.as_str()], sel)
+                            {
                                 d.attach = if i == 0 { Attach::Face } else { Attach::Axis };
                             }
                         });
@@ -1949,7 +2026,9 @@ impl Lane {
             }
             return;
         }
-        modify::with(ed, |tool, ed| Self::tool_bar(ui, ed, tool, rect, th, &lb, ru));
+        modify::with(ed, |tool, ed| {
+            Self::tool_bar(ui, ed, tool, rect, th, &lb, ru)
+        });
     }
 
     /// Option bar of the running modify tool (top of the plan).
@@ -2097,9 +2176,12 @@ impl Lane {
                 }
                 None => {}
             }
-            live = counts.iter().map(|c| c.0).filter(|c| self.filter_keep.contains(c)).collect();
-            let why = sel_panels::filter_ok_block(live.len())
-                .map(|k| crate::tr_lang(ru, k, &[]));
+            live = counts
+                .iter()
+                .map(|c| c.0)
+                .filter(|c| self.filter_keep.contains(c))
+                .collect();
+            let why = sel_panels::filter_ok_block(live.len()).map(|k| crate::tr_lang(ru, k, &[]));
             if let Some(w) = &why {
                 sel_panels::note(ui, th, w);
             }
@@ -2142,16 +2224,38 @@ impl Lane {
                         if let Some(d) = &mut self.dist {
                             let (eq, st) = (lb.t("dt.equal"), lb.t("dt.step"));
                             let sel = usize::from(!d.equal);
-                            if let Some(i) = widgets::segmented(ui, th, &[eq.as_str(), st.as_str()], sel) {
+                            if let Some(i) =
+                                widgets::segmented(ui, th, &[eq.as_str(), st.as_str()], sel)
+                            {
                                 d.equal = i == 0;
                             }
                             widgets::vdivider(ui, th, th.d().control);
                             sel_panels::count_field(ui, th, ru, &mut d.n);
                             let lbl = lb.t("dt.margin");
-                            sel_panels::len_field(ui, th, ru, units, "margin", &lbl, &mut d.margin, 50.0, true);
+                            sel_panels::len_field(
+                                ui,
+                                th,
+                                ru,
+                                units,
+                                "margin",
+                                &lbl,
+                                &mut d.margin,
+                                50.0,
+                                true,
+                            );
                             if !d.equal {
                                 let lbl = lb.t("dt.stepv");
-                                sel_panels::len_field(ui, th, ru, units, "step", &lbl, &mut d.step, 50.0, false);
+                                sel_panels::len_field(
+                                    ui,
+                                    th,
+                                    ru,
+                                    units,
+                                    "step",
+                                    &lbl,
+                                    &mut d.step,
+                                    50.0,
+                                    false,
+                                );
                             }
                             if !d.input.is_empty() {
                                 widgets::vdivider(ui, th, th.d().control);
@@ -2159,14 +2263,21 @@ impl Lane {
                             }
                             widgets::vdivider(ui, th, th.d().control);
                             if d.rule.is_some() {
-                                if Button::secondary(&lb.t("dt.release")).small().show(ui, th).clicked() {
+                                if Button::secondary(&lb.t("dt.release"))
+                                    .small()
+                                    .show(ui, th)
+                                    .clicked()
+                                {
                                     out = Some(d.release(ed));
                                 }
                             } else {
                                 widgets::toggle(ui, th, &mut d.link, &lb.t("dt.link"));
                             }
                             if d.src.is_some()
-                                && Button::secondary(&lb.t("dt.edit")).small().show(ui, th).clicked()
+                                && Button::secondary(&lb.t("dt.edit"))
+                                    .small()
+                                    .show(ui, th)
+                                    .clicked()
                             {
                                 out = Some(d.commit(ed));
                             }
@@ -2179,14 +2290,24 @@ impl Lane {
                                     use tags::NumCat;
                                     sel_panels::caption(ui, th, &lb.t("tg.num.cat"));
                                     let cats = [NumCat::Door, NumCat::Window, NumCat::Room];
-                                    let names = [lb.t("tg.cat.door"), lb.t("tg.cat.window"), lb.t("tg.cat.room")];
-                                    let items = [names[0].as_str(), names[1].as_str(), names[2].as_str()];
+                                    let names = [
+                                        lb.t("tg.cat.door"),
+                                        lb.t("tg.cat.window"),
+                                        lb.t("tg.cat.room"),
+                                    ];
+                                    let items =
+                                        [names[0].as_str(), names[1].as_str(), names[2].as_str()];
                                     let sel = cats.iter().position(|c| *c == a.cat).unwrap_or(0);
                                     if let Some(i) = widgets::segmented(ui, th, &items, sel) {
                                         a.cat = cats[i];
                                     }
                                     widgets::vdivider(ui, th, th.d().control);
-                                    sel_panels::start_field(ui, th, &lb.t("tg.num.start"), &mut a.next);
+                                    sel_panels::start_field(
+                                        ui,
+                                        th,
+                                        &lb.t("tg.num.start"),
+                                        &mut a.next,
+                                    );
                                 }
                             }
                         }
@@ -2223,7 +2344,15 @@ impl Lane {
                     })
                     .collect();
                 let all = crate::tr_lang(ru, "sel_filter.flt.all_cats", &[]);
-                let ev = sel_panels::cat_list(ui, th, "tg_all", &all, &lb.t("tg.new"), &lb.t("flt.only"), &rows);
+                let ev = sel_panels::cat_list(
+                    ui,
+                    th,
+                    "tg_all",
+                    &all,
+                    &lb.t("tg.new"),
+                    &lb.t("flt.only"),
+                    &rows,
+                );
                 match ev {
                     Some(sel_panels::RowEvent::Toggle(i, on)) => dlg.cats[i].1 = on,
                     Some(sel_panels::RowEvent::Only(i)) => {
@@ -2637,7 +2766,10 @@ fn h_number(a: &mut EditorApp) {
 }
 fn h_tag_all(a: &mut EditorApp) {
     if crate::annot_text::in_drafting(&a.ed) {
-        a.ed.say(Severity::Refusal, crate::tr("drafting_tools.free.plan_only", &[]));
+        a.ed.say(
+            Severity::Refusal,
+            crate::tr("drafting_tools.free.plan_only", &[]),
+        );
         return;
     }
     labels(a);
@@ -2645,7 +2777,10 @@ fn h_tag_all(a: &mut EditorApp) {
 }
 fn h_dim_auto(a: &mut EditorApp) {
     if crate::annot_text::in_drafting(&a.ed) {
-        a.ed.say(Severity::Refusal, crate::tr("drafting_tools.free.plan_only", &[]));
+        a.ed.say(
+            Severity::Refusal,
+            crate::tr("drafting_tools.free.plan_only", &[]),
+        );
         return;
     }
     let o = tags::dim_auto(&mut a.ed);
@@ -2720,7 +2855,10 @@ fn h_apply_hide(a: &mut EditorApp) {
 }
 fn similar(a: &mut EditorApp, project: bool) {
     let Some(&s) = a.ed.selection.first() else {
-        a.ed.say(Severity::Refusal, crate::tr("modify_ops.op.nothing_selected", &[]));
+        a.ed.say(
+            Severity::Refusal,
+            crate::tr("modify_ops.op.nothing_selected", &[]),
+        );
         return;
     };
     let v = &a.plan.b.vis;
@@ -2751,7 +2889,11 @@ fn h_filter(a: &mut EditorApp) {
 fn h_select_all(a: &mut EditorApp) {
     let v = &a.plan.b.vis;
     let ed = &a.ed;
-    let solids = if a.view3d { selection::level_solids(ed) } else { vec![] };
+    let solids = if a.view3d {
+        selection::level_solids(ed)
+    } else {
+        vec![]
+    };
     let all: Vec<Sel> = selection::all(ed)
         .into_iter()
         .chain(solids)
@@ -2833,7 +2975,10 @@ pub(crate) mod tests {
                 egui::CentralPanel::default().show(c, |ui| a.plan.b.keys(ui, &mut a.ed));
             });
             let b = &a.plan.b;
-            assert!(b.dist.is_none() && b.mt.is_none() && b.ann.is_none(), "{id}");
+            assert!(
+                b.dist.is_none() && b.mt.is_none() && b.ann.is_none(),
+                "{id}"
+            );
             assert_eq!(a.active_command(), None, "{id} after Esc");
         }
     }
@@ -3029,10 +3174,7 @@ pub(crate) mod tests {
             t.say_done(ed);
         });
         assert!(t.is_some(), "partial start keeps a tool");
-        assert_eq!(
-            ed.status_sev.as_ref().map(|x| x.0),
-            Some(Severity::Warning)
-        );
+        assert_eq!(ed.status_sev.as_ref().map(|x| x.0), Some(Severity::Warning));
     }
 
     #[test]
@@ -3077,7 +3219,10 @@ pub(crate) mod tests {
     #[test]
     fn move_points_snap_to_wall_ends() {
         let mut ed = Editor::new_in_memory().unwrap();
-        walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0)), ((10.0, 3.0), (15.0, 3.0))]);
+        walls(
+            &mut ed,
+            &[((0.0, 0.0), (5.0, 0.0)), ((10.0, 3.0), (15.0, 3.0))],
+        );
         let id = ed.walls[0].id;
         ed.selection = vec![Sel::Wall(id)];
         let mut t = ModTool::new(Op::Move, &ed.selection);
@@ -3093,7 +3238,10 @@ pub(crate) mod tests {
     #[test]
     fn rotate_base_snaps_to_a_midpoint() {
         let mut ed = Editor::new_in_memory().unwrap();
-        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0)), ((10.0, 0.0), (10.0, 6.0))]);
+        walls(
+            &mut ed,
+            &[((0.0, 0.0), (4.0, 0.0)), ((10.0, 0.0), (10.0, 6.0))],
+        );
         ed.selection = vec![Sel::Wall(ed.walls[0].id)];
         let mut t = ModTool::new(Op::Rotate, &ed.selection);
         t.hover(&ed, v2(10.01, 3.02));
@@ -3105,7 +3253,10 @@ pub(crate) mod tests {
     #[test]
     fn tab_cycles_modify_snaps() {
         let mut ed = Editor::new_in_memory().unwrap();
-        walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0)), ((5.05, 0.0), (8.0, 0.0))]);
+        walls(
+            &mut ed,
+            &[((0.0, 0.0), (5.0, 0.0)), ((5.05, 0.0), (8.0, 0.0))],
+        );
         ed.selection = vec![Sel::Wall(ed.walls[0].id)];
         let mut t = ModTool::new(Op::Move, &ed.selection);
         t.hover(&ed, v2(5.02, 0.01));
@@ -3164,7 +3315,10 @@ pub(crate) mod tests {
         "2,5".chars().for_each(|c| t.char(c));
         assert_eq!(t.enter(&mut ed), Out::Exit);
         let (a, b) = ends(&ed, id);
-        assert!(near(a, v2(0.0, 0.0)) && near(b, v2(10.0, 0.0)), "{a:?} {b:?}");
+        assert!(
+            near(a, v2(0.0, 0.0)) && near(b, v2(10.0, 0.0)),
+            "{a:?} {b:?}"
+        );
         assert_eq!(ed.undo_len(), steps + 1, "one action, one undo step");
         ed.undo();
         assert!(near(ends(&ed, id).1, v2(4.0, 0.0)));
@@ -3192,7 +3346,10 @@ pub(crate) mod tests {
         assert_eq!(t.enter(&mut ed), Out::Exit);
         assert_eq!(ed.walls.len(), 2);
         assert!(near(ends(&ed, id).1, v2(4.0, 0.0)));
-        assert!(ed.walls.iter().any(|w| near(w.a, v2(0.0, 1.0)) && near(w.b, v2(2.0, 1.0))));
+        assert!(ed
+            .walls
+            .iter()
+            .any(|w| near(w.a, v2(0.0, 1.0)) && near(w.b, v2(2.0, 1.0))));
         assert_eq!(ed.undo_len(), steps + 1);
     }
 
@@ -3293,7 +3450,10 @@ pub(crate) mod tests {
     #[test]
     fn tr4_parallel_message() {
         let mut ed = Editor::new_in_memory().unwrap();
-        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 2.0), (4.0, 2.0))]);
+        walls(
+            &mut ed,
+            &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 2.0), (4.0, 2.0))],
+        );
         let mut t = ModTool::new(Op::Extend, &[]);
         t.click(&mut ed, v2(2.0, 0.0));
         assert!(matches!(t.click(&mut ed, v2(2.0, 2.0)), Out::Error(_)));
@@ -3411,11 +3571,7 @@ pub(crate) mod tests {
         ed.reload().unwrap();
     }
 
-    fn render(
-        rs: &crate::RenderState,
-        app: &mut EditorApp,
-        size: (u32, u32),
-    ) -> Vec<u8> {
+    fn render(rs: &crate::RenderState, app: &mut EditorApp, size: (u32, u32)) -> Vec<u8> {
         let ctx = egui::Context::default();
         crate::shot::frame(rs, &ctx, size, 1.0, 8, None, |c, _| app.ui(c, Some(rs)))
     }

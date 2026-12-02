@@ -182,7 +182,11 @@ pub(super) fn measured(m: &Model, sql: &str) -> Result<Vec<(i64, f64)>, Error> {
 
 fn row3(m: &Model, sql: &str, id: i64) -> Option<[f64; 3]> {
     m.db.query_row(sql, [id], |r| {
-        Ok([r.get::<_, f64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?])
+        Ok([
+            r.get::<_, f64>(0)?,
+            r.get::<_, f64>(1)?,
+            r.get::<_, f64>(2)?,
+        ])
     })
     .ok()
 }

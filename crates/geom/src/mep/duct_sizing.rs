@@ -66,8 +66,14 @@ pub fn pick_round(q: f64, pa_m: f64, v_max: f64, min_d: f64, catalog_mm: &[u32])
 /// the friction and velocity limits; ties go to the squarer section.
 pub fn pick_rect(q: f64, pa_m: f64, v_max: f64, h_max: f64, min_side: f64) -> (f64, f64) {
     let mut best: Option<(f64, f64, f64)> = None;
-    for &h in RECT_STEPS.iter().filter(|h| **h <= h_max + 1e-9 && **h + 1e-9 >= min_side) {
-        for &w in RECT_STEPS.iter().filter(|w| **w + 1e-9 >= h && **w <= h * MAX_ASPECT + 1e-9) {
+    for &h in RECT_STEPS
+        .iter()
+        .filter(|h| **h <= h_max + 1e-9 && **h + 1e-9 >= min_side)
+    {
+        for &w in RECT_STEPS
+            .iter()
+            .filter(|w| **w + 1e-9 >= h && **w <= h * MAX_ASPECT + 1e-9)
+        {
             if friction_rect(q, w, h) > pa_m || velocity(q, w * h) > v_max {
                 continue;
             }
@@ -158,7 +164,10 @@ mod tests {
         // 1200 m3/h D315 10 m (0.7183 Pa/m) + 800 D250 6 m (1.0650) + 400 D200 4 m (0.8932)
         // + two elbows on D200 (v = 3.537 m/s, pd = 7.505 Pa, zeta 0.25): 20.90 Pa by hand
         let seg = [(1200.0, 0.315, 10.0), (800.0, 0.25, 6.0), (400.0, 0.2, 4.0)];
-        let mut loss: Vec<f64> = seg.iter().map(|(q, d, l)| friction_round(*q, *d) * l).collect();
+        let mut loss: Vec<f64> = seg
+            .iter()
+            .map(|(q, d, l)| friction_round(*q, *d) * l)
+            .collect();
         let v = velocity(400.0, std::f64::consts::PI * 0.04 / 4.0);
         loss[2] += 2.0 * ZETA_ELBOW * dynamic(v);
         // a short side branch from the main must not be the critical one

@@ -17,7 +17,12 @@ const MARK: &str = "menu-lint: allow";
 const ENTRIES: &[&str] = &[".menu_button(", "egui::menu::"];
 /// Closures whose bodies are searched for raw rows.
 const BODIES: &[&str] = &[".menu_button(", ".context_menu("];
-const ROWS: &[&str] = &[".button(", ".separator()", ".selectable_label(", "egui::Button"];
+const ROWS: &[&str] = &[
+    ".button(",
+    ".separator()",
+    ".selectable_label(",
+    "egui::Button",
+];
 
 fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())) {
@@ -246,7 +251,10 @@ fn baseline_loads() {
     let base = baseline();
     assert!(!base.is_empty());
     for (name, n) in &base {
-        assert!(name.starts_with("crates/") && name.ends_with(".rs"), "{name}");
+        assert!(
+            name.starts_with("crates/") && name.ends_with(".rs"),
+            "{name}"
+        );
         assert!(*n > 0, "{name}: drop entries that reached 0");
     }
     assert!(parse_baseline("a.rs x").is_err());
@@ -298,7 +306,8 @@ r.context_menu(|ui| {
 
 #[test]
 fn opt_out_is_honored_with_a_reason() {
-    let site = "ui.menu_button(\"A\", |ui| { ui.button(\"b\"); }); // menu-lint: allow native menu bar";
+    let site =
+        "ui.menu_button(\"A\", |ui| { ui.button(\"b\"); }); // menu-lint: allow native menu bar";
     assert!(scan(site).is_empty());
     let row = "r.context_menu(|ui| {\n    ui.separator(); // menu-lint: allow thin rule\n    ui.button(\"x\");\n});";
     assert_eq!(scan(row), vec![(3, ".button(")]);
@@ -309,7 +318,10 @@ fn opt_out_is_honored_with_a_reason() {
 #[test]
 fn decrease_passes_and_increase_fails() {
     let mut f = BTreeMap::new();
-    f.insert("a.rs".to_string(), vec![(1, ".button("), (2, ".separator()")]);
+    f.insert(
+        "a.rs".to_string(),
+        vec![(1, ".button("), (2, ".separator()")],
+    );
     let mut b = BTreeMap::new();
     b.insert("a.rs".to_string(), 5);
     assert!(over_baseline(&f, &b).is_empty());

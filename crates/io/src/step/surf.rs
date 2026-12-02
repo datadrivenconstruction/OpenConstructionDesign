@@ -87,19 +87,27 @@ impl Surf {
             let k = st
                 .rec(id, "B_SPLINE_SURFACE_WITH_KNOTS")
                 .ok_or_else(|| format!("unsupported surface {}", st.describe(id)))?;
-            let w = st.rec(id, "RATIONAL_B_SPLINE_SURFACE").and_then(|r| r.first());
+            let w = st
+                .rec(id, "RATIONAL_B_SPLINE_SURFACE")
+                .and_then(|r| r.first());
             return spline(st, &a[..a.len().min(3)], k, w, tol);
         }
         let kind = st.kind(id).unwrap_or("?");
         let a = st.rec(id, kind).unwrap_or(&[]);
         let num = |i: usize| a.get(i).and_then(P::num).filter(|x| x.is_finite());
         let pos = || placement(st, a.get(1).and_then(P::id).unwrap_or(0));
-        let rad = |i: usize| num(i).filter(|r| *r > 0.0).ok_or_else(|| format!("#{id}: bad radius"));
+        let rad = |i: usize| {
+            num(i)
+                .filter(|r| *r > 0.0)
+                .ok_or_else(|| format!("#{id}: bad radius"))
+        };
         let k = match kind {
             "PLANE" => return Ok(Surf::plane(pos()?, tol)),
             "CYLINDRICAL_SURFACE" => Kind::Cyl(rad(2)?),
             "CONICAL_SURFACE" => {
-                let r = num(2).filter(|r| *r >= 0.0).ok_or_else(|| format!("#{id}: bad radius"))?;
+                let r = num(2)
+                    .filter(|r| *r >= 0.0)
+                    .ok_or_else(|| format!("#{id}: bad radius"))?;
                 let t = (num(3).ok_or_else(|| format!("#{id}: bad semi-angle"))? * ang).tan();
                 if !t.is_finite() || (r == 0.0 && t == 0.0) {
                     return Err(format!("#{id}: degenerate cone"));
@@ -115,7 +123,13 @@ impl Surf {
                 Kind::Torus(big, small)
             }
             "B_SPLINE_SURFACE_WITH_KNOTS" => {
-                return spline(st, a.get(1..4).unwrap_or(&[]), a.get(8..).unwrap_or(&[]), None, tol)
+                return spline(
+                    st,
+                    a.get(1..4).unwrap_or(&[]),
+                    a.get(8..).unwrap_or(&[]),
+                    None,
+                    tol,
+                )
             }
             _ => return Err(format!("unsupported surface {}", st.describe(id))),
         };
@@ -165,7 +179,11 @@ impl Surf {
     fn derivs(&self, q: [f64; 2]) -> (V, V) {
         let h = [0, 1].map(|d| {
             let (lo, hi) = self.dom[d];
-            if lo > f64::MIN { (hi - lo) * 1e-6 } else { 1e-6 }
+            if lo > f64::MIN {
+                (hi - lo) * 1e-6
+            } else {
+                1e-6
+            }
         });
         let fd = |d: usize| {
             let (mut a, mut b) = (q, q);
@@ -240,7 +258,13 @@ impl Surf {
         let q = best.map_or([self.dom[0].0, self.dom[1].0], |b| b.0);
         let (su, sv) = self.derivs(q);
         let r = [0, 1].map(|d| self.dom[d].1 - self.dom[d].0);
-        (q, [len(su) * r[0] <= self.tol * 1e-2, len(sv) * r[1] <= self.tol * 1e-2])
+        (
+            q,
+            [
+                len(su) * r[0] <= self.tol * 1e-2,
+                len(sv) * r[1] <= self.tol * 1e-2,
+            ],
+        )
     }
 
     fn newton(&self, p: V, q0: [f64; 2]) -> [f64; 2] {
@@ -295,10 +319,14 @@ impl Surf {
             Kind::Spline(_) => {
                 let closed = |d: usize| {
                     let e = 1 - d;
-                    self.per[d].is_some() && (self.per[e].is_some() || (self.poles[e][0] && self.poles[e][1]))
+                    self.per[d].is_some()
+                        && (self.per[e].is_some() || (self.poles[e][0] && self.poles[e][1]))
                 };
                 (closed(0) || closed(1)).then(|| {
-                    [[self.dom[0].0, self.dom[0].1], [self.dom[1].0, self.dom[1].1]]
+                    [
+                        [self.dom[0].0, self.dom[0].1],
+                        [self.dom[1].0, self.dom[1].1],
+                    ]
                 })
             }
             _ => None,
@@ -324,7 +352,12 @@ fn spline(st: &Store, a: &[P], k: &[P], w: Option<&P>, tol: f64) -> Result<Surf,
     let bv = Basis::new(a[1].num().unwrap_or(0.0), &k[1].nums(), &k[3].nums(), nv)?;
     let w = match w {
         Some(wp) => {
-            let flat: Vec<P> = wp.list().unwrap_or(&[]).iter().flat_map(|r| r.list().unwrap_or(&[]).to_vec()).collect();
+            let flat: Vec<P> = wp
+                .list()
+                .unwrap_or(&[])
+                .iter()
+                .flat_map(|r| r.list().unwrap_or(&[]).to_vec())
+                .collect();
             weights(Some(&P::List(flat)), nu * nv)?
         }
         None => None,

@@ -69,7 +69,11 @@ impl SceneProvider for Solids {
                 Arc::new(SceneMesh {
                     element: 0,
                     tag: ss::TAG_SOLID,
-                    positions: mesh.positions.iter().map(|p| [p.x as f32, p.y as f32, p.z as f32]).collect(),
+                    positions: mesh
+                        .positions
+                        .iter()
+                        .map(|p| [p.x as f32, p.y as f32, p.z as f32])
+                        .collect(),
                     triangles: mesh.triangles.clone(),
                 })
             });
@@ -84,7 +88,8 @@ impl SceneProvider for Solids {
                         m: placement(&fr, z0),
                     }),
                     _ => {
-                        let mut q = Part::new(target, if void { ss::TAG_VOID } else { ss::TAG_SOLID });
+                        let mut q =
+                            Part::new(target, if void { ss::TAG_VOID } else { ss::TAG_SOLID });
                         q.pos = mesh
                             .positions
                             .iter()

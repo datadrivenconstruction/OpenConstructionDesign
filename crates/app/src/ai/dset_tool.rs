@@ -33,13 +33,25 @@ pub fn options_of(a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String
     }
     let lang = match a["language"].as_str() {
         None => ddc_ui::Lang::from_code(ui),
-        Some(l) if ddc_gen::project::names::locales().iter().any(|x| x.eq_ignore_ascii_case(l)) => ddc_ui::Lang::from_code(l),
-        Some(_) => return Err("language must be a locale code such as en, ru, de, ja, pt-BR".into()),
+        Some(l)
+            if ddc_gen::project::names::locales()
+                .iter()
+                .any(|x| x.eq_ignore_ascii_case(l)) =>
+        {
+            ddc_ui::Lang::from_code(l)
+        }
+        Some(_) => {
+            return Err("language must be a locale code such as en, ru, de, ja, pt-BR".into())
+        }
     };
     let mut stamp = std::collections::BTreeMap::new();
     for (k, v) in a["stamp"].as_object().into_iter().flatten() {
         let v = v.as_str().unwrap_or_default().trim();
-        if !ddc_model::ProjectInfo::default().fields().iter().any(|f| f.0 == k) {
+        if !ddc_model::ProjectInfo::default()
+            .fields()
+            .iter()
+            .any(|f| f.0 == k)
+        {
             return Err(format!("stamp: unknown field '{k}'"));
         }
         if !v.is_empty() {
@@ -63,7 +75,11 @@ pub fn options_of(a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String
 
 /// `options_of` for the project `m`: without `language` the words follow the project's document
 /// language, as a set made by hand does, and only then the interface language `ui`.
-pub fn options_for(m: &ddc_model::Model, a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String> {
+pub fn options_for(
+    m: &ddc_model::Model,
+    a: &J,
+    ui: &str,
+) -> Result<(DsetOptions, ddc_ui::Lang), String> {
     let doc = crate::doc_lang::doc_lang_in(m, ddc_ui::Lang::from_code(ui));
     options_of(a, doc.code())
 }
@@ -115,8 +131,14 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
 /// What the stamp of the set's first sheet holds, and the project cells of the standard it leaves
 /// empty: the reply says what is written, not what was asked.
 fn stamp_report(m: &ddc_model::Model, standard: &str) -> (J, J) {
-    let first = m.drawing_set_sheets().ok().and_then(|s| s.first().map(|f| f.0));
-    let fields = first.and_then(|id| m.sheet(id).ok()).map(|s| s.fields).unwrap_or_default();
+    let first = m
+        .drawing_set_sheets()
+        .ok()
+        .and_then(|s| s.first().map(|f| f.0));
+    let fields = first
+        .and_then(|id| m.sheet(id).ok())
+        .map(|s| s.fields)
+        .unwrap_or_default();
     let mut held = serde_json::Map::new();
     let mut empty = vec![];
     for (cell, key) in ddc_io::sheets::project_cells(standard) {
@@ -151,7 +173,13 @@ mod tests {
         let lang = |ed: &crate::editor::Editor, a: J| options_for(&ed.model, &a, "en").unwrap().1;
         assert!(lang(&ed, json!({})) == Lang::from_code("en"));
         ed.model.set_document_lang(Some("de")).unwrap();
-        assert!(lang(&ed, json!({})) == Lang::from_code("de"), "the stamp words of the project");
-        assert!(lang(&ed, json!({"language": "ru"})) == Lang::Ru, "an asked language still wins");
+        assert!(
+            lang(&ed, json!({})) == Lang::from_code("de"),
+            "the stamp words of the project"
+        );
+        assert!(
+            lang(&ed, json!({"language": "ru"})) == Lang::Ru,
+            "an asked language still wins"
+        );
     }
 }

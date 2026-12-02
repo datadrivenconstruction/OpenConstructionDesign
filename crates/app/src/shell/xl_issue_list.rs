@@ -5,10 +5,10 @@
 //! be fixed in the book one by one. Both follow the filters of the change list.
 use super::xl_diff::{self, DiffState, Item, Kind};
 use crate::xl_text::{self, Lang};
+use ddc_geom::csv;
 use ddc_io::xlsx::Report;
 use ddc_ui::widgets::Button;
 use ddc_ui::Theme;
-use ddc_geom::csv;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -38,7 +38,9 @@ pub fn issue_rows<'a>(items: impl Iterator<Item = Item<'a>>, lang: Lang) -> Vec<
         .map(|it| {
             let val = |v: &str| super::xlsx_win::shown_value(it.sheet, it.column, v);
             let (book, model) = match it.kind {
-                Kind::Changed | Kind::Conflict | Kind::Locked | Kind::Ignored => (val(it.now), val(it.was)),
+                Kind::Changed | Kind::Conflict | Kind::Locked | Kind::Ignored => {
+                    (val(it.now), val(it.was))
+                }
                 _ => (String::new(), String::new()),
             };
             let reason = if !it.reason.is_empty() {
@@ -92,7 +94,10 @@ pub fn to_tsv(header: &Row, rows: &[Row]) -> String {
 
 /// Content of the .csv file: UTF-8 with a byte order mark, [`csv_sep`] separated, CRLF lines.
 pub fn to_csv(header: &Row, rows: &[Row], lang: Lang) -> String {
-    csv::file(std::iter::once(header).chain(rows.iter()), csv::Style::for_decimal_comma(crate::units::decimal_comma(lang)))
+    csv::file(
+        std::iter::once(header).chain(rows.iter()),
+        csv::Style::for_decimal_comma(crate::units::decimal_comma(lang)),
+    )
 }
 
 /// `<book>-issues.csv`, `<book>-issues-2.csv`, ... beside the book.
@@ -101,7 +106,11 @@ fn candidate(book: &Path, n: u32) -> PathBuf {
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "book".to_string());
-    let tail = if n <= 1 { String::new() } else { format!("-{n}") };
+    let tail = if n <= 1 {
+        String::new()
+    } else {
+        format!("-{n}")
+    };
     book.with_file_name(format!("{stem}-issues{tail}.csv"))
 }
 
@@ -110,8 +119,15 @@ fn candidate(book: &Path, n: u32) -> PathBuf {
 /// the book included, is replaced. Returns the path written.
 pub fn save_csv(book: &Path, text: &str) -> std::io::Result<PathBuf> {
     let first = candidate(book, 1);
-    let tmp = first.with_file_name(format!(".{}.{}.tmp", first.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
-    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+    let tmp = first.with_file_name(format!(
+        ".{}.{}.tmp",
+        first.file_name().unwrap_or_default().to_string_lossy(),
+        std::process::id()
+    ));
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)?;
     let written = f.write_all(text.as_bytes()).and_then(|_| f.sync_all());
     drop(f);
     if let Err(e) = written {
@@ -145,15 +161,26 @@ pub fn save_csv(book: &Path, text: &str) -> std::io::Result<PathBuf> {
 }
 
 /// Copy and save buttons under the change list; the status line text of what was done.
-pub fn toolbar(ui: &mut egui::Ui, th: &Theme, diff: &DiffState, rep: &Report, book: &Path, lang: Lang) -> Option<String> {
+pub fn toolbar(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    diff: &DiffState,
+    rep: &Report,
+    book: &Path,
+    lang: Lang,
+) -> Option<String> {
     let ru = lang == Lang::Ru;
     let t = |k: &'static str| crate::tr_str(ru, k);
     let any = diff.shown() > 0;
     let mut msg = None;
     ui.horizontal(|ui| {
-        let copy = ui.add_enabled_ui(any, |ui| Button::quiet(t("xlw.copy_list")).show(ui, th)).inner;
+        let copy = ui
+            .add_enabled_ui(any, |ui| Button::quiet(t("xlw.copy_list")).show(ui, th))
+            .inner;
         let copy = copy.on_hover_text(t("xlw.copy_list_tip"));
-        let save = ui.add_enabled_ui(any, |ui| Button::quiet(t("xlw.save_list")).show(ui, th)).inner;
+        let save = ui
+            .add_enabled_ui(any, |ui| Button::quiet(t("xlw.save_list")).show(ui, th))
+            .inner;
         let save = save.on_hover_text(t("xlw.save_list_tip"));
         if !copy.clicked() && !save.clicked() {
             return;
@@ -168,7 +195,10 @@ pub fn toolbar(ui: &mut egui::Ui, th: &Theme, diff: &DiffState, rep: &Report, bo
         } else {
             msg = Some(match save_csv(book, &to_csv(&header(lang), &rows, lang)) {
                 Ok(p) => {
-                    let file = p.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                    let file = p
+                        .file_name()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_default();
                     crate::tr_lang(ru, "xlw.list_saved", &[("n", &n), ("file", &file)])
                 }
                 Err(e) => format!("{}: {e}", t("xlw.list_save_failed")),
@@ -180,11 +210,11 @@ pub fn toolbar(ui: &mut egui::Ui, th: &Theme, diff: &DiffState, rep: &Report, bo
 
 #[cfg(test)]
 mod tests {
+    use super::xl_diff::Ctx;
     use super::*;
     use crate::editor::Editor;
     use ddc_geom::csv::field;
     use ddc_io::xlsx::{Change, Conflict, Rejection};
-    use super::xl_diff::Ctx;
 
     fn row(cells: [&str; COLS]) -> Row {
         cells.map(str::to_string)
@@ -209,7 +239,8 @@ mod tests {
 
     fn sample() -> Report {
         let mut r = Report::default();
-        r.rejected.push(reject("Walls", 7, 27, "mark", "not a number"));
+        r.rejected
+            .push(reject("Walls", 7, 27, "mark", "not a number"));
         r.rejected.push(reject("Walls", 8, 2, "mark", "bad"));
         r.changes.push(Change {
             sheet: "Doors".into(),
@@ -238,7 +269,13 @@ mod tests {
     fn column_27_is_aa_and_row_has_seven_fields() {
         let r = sample();
         let ed = Editor::new_in_memory().unwrap();
-        let cx = Ctx { rep: &r, model: &ed.model, gen: 0, rev: ed.cache_key(), lang: Lang::En };
+        let cx = Ctx {
+            rep: &r,
+            model: &ed.model,
+            gen: 0,
+            rev: ed.cache_key(),
+            lang: Lang::En,
+        };
         let mut d = DiffState::default();
         d.ensure(&cx);
         let rows = filtered_rows(&d, &r, Lang::En);
@@ -257,7 +294,13 @@ mod tests {
     fn rows_follow_the_filters() {
         let r = sample();
         let ed = Editor::new_in_memory().unwrap();
-        let cx = Ctx { rep: &r, model: &ed.model, gen: 0, rev: ed.cache_key(), lang: Lang::En };
+        let cx = Ctx {
+            rep: &r,
+            model: &ed.model,
+            gen: 0,
+            rev: ed.cache_key(),
+            lang: Lang::En,
+        };
         let mut d = DiffState::default();
         d.ensure(&cx);
         d.set_sheet(Some("Doors"));
@@ -280,7 +323,10 @@ mod tests {
     fn header_is_localized_without_touching_the_global_language() {
         let (en, ru) = (header(Lang::En), header(Lang::Ru));
         assert_ne!(en, ru);
-        assert!(en.iter().chain(ru.iter()).all(|h| !h.is_empty() && !h.starts_with("xlw.")));
+        assert!(en
+            .iter()
+            .chain(ru.iter())
+            .all(|h| !h.is_empty() && !h.starts_with("xlw.")));
     }
 
     #[test]
@@ -293,7 +339,15 @@ mod tests {
     #[test]
     fn tabs_quotes_and_newlines_are_escaped() {
         let h = row(["h"; COLS]);
-        let r = row(["a\tb", "x,y", "say \"hi\"", "l1\nl2", "l1\r\nl2", "plain", ""]);
+        let r = row([
+            "a\tb",
+            "x,y",
+            "say \"hi\"",
+            "l1\nl2",
+            "l1\r\nl2",
+            "plain",
+            "",
+        ]);
         let tsv = to_tsv(&h, &[r.clone()]);
         assert!(tsv.contains("\"a\tb\""));
         assert!(tsv.contains("\"say \"\"hi\"\"\""));
@@ -334,7 +388,15 @@ mod tests {
     #[test]
     fn unicode_survives_and_csv_starts_with_a_bom() {
         let h = row(["h"; COLS]);
-        let r = row(["\u{041B}\u{0438}\u{0441}\u{0442}", "A1", "", "\u{00E4}\u{4E2D}", "\u{1F600}", "", ""]);
+        let r = row([
+            "\u{041B}\u{0438}\u{0441}\u{0442}",
+            "A1",
+            "",
+            "\u{00E4}\u{4E2D}",
+            "\u{1F600}",
+            "",
+            "",
+        ]);
         let csv = to_csv(&h, &[r.clone()], Lang::En);
         assert!(csv.starts_with('\u{FEFF}'));
         assert_eq!(&csv.as_bytes()[..3], &[0xEF, 0xBB, 0xBF]);
@@ -347,7 +409,10 @@ mod tests {
         let src = include_str!("xl_issue_list.rs");
         let code = &src[..src.find("#[cfg(test)]").unwrap()];
         assert!(code.contains("csv::file(") && code.contains("csv::join("));
-        assert!(!code.contains("fn field(") && !code.contains("fn is_number("), "own writer is back");
+        assert!(
+            !code.contains("fn field(") && !code.contains("fn is_number("),
+            "own writer is back"
+        );
     }
 
     #[test]
@@ -358,7 +423,13 @@ mod tests {
         assert_eq!(csv.trim_start_matches('\u{FEFF}').lines().count(), 1);
         let ed = Editor::new_in_memory().unwrap();
         let r = Report::default();
-        let cx = Ctx { rep: &r, model: &ed.model, gen: 0, rev: ed.cache_key(), lang: Lang::En };
+        let cx = Ctx {
+            rep: &r,
+            model: &ed.model,
+            gen: 0,
+            rev: ed.cache_key(),
+            lang: Lang::En,
+        };
         let mut d = DiffState::default();
         d.ensure(&cx);
         assert!(filtered_rows(&d, &r, Lang::En).is_empty());
@@ -393,7 +464,10 @@ mod tests {
         let p = save_csv(&book, "new").unwrap();
         assert_eq!(p, dir.join("plan-issues-3.csv"));
         assert_eq!(std::fs::read(dir.join("plan-issues.csv")).unwrap(), b"mine");
-        assert_eq!(std::fs::read(dir.join("plan-issues-2.csv")).unwrap(), b"mine too");
+        assert_eq!(
+            std::fs::read(dir.join("plan-issues-2.csv")).unwrap(),
+            b"mine too"
+        );
         assert_eq!(std::fs::read(&p).unwrap(), b"new");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -412,8 +486,14 @@ mod tests {
     #[test]
     fn candidate_never_equals_an_xlsx_path() {
         for n in 1..5 {
-            assert_ne!(candidate(Path::new("d/plan.xlsx"), n), PathBuf::from("d/plan.xlsx"));
-            assert_eq!(candidate(Path::new("d/plan.xlsx"), n).extension().unwrap(), "csv");
+            assert_ne!(
+                candidate(Path::new("d/plan.xlsx"), n),
+                PathBuf::from("d/plan.xlsx")
+            );
+            assert_eq!(
+                candidate(Path::new("d/plan.xlsx"), n).extension().unwrap(),
+                "csv"
+            );
         }
     }
 

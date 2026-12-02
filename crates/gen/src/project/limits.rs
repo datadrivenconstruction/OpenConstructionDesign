@@ -25,7 +25,10 @@ impl ParamDef {
     pub fn of(id: &str) -> ParamDef {
         let d: &'static RuleDef = rules::def(id).unwrap_or_else(|| panic!("no rule {id}"));
         ParamDef {
-            path: d.alias.as_deref().unwrap_or_else(|| panic!("rule {id} has no brief field")),
+            path: d
+                .alias
+                .as_deref()
+                .unwrap_or_else(|| panic!("rule {id} has no brief field")),
             rule: &d.id,
             min: d.min,
             max: d.max,
@@ -146,7 +149,9 @@ impl Typology {
     /// Storeys above ground this typology may have by the built-in rules; a project's own
     /// rules and the height rule (see [`floors_allowed`]) decide for a given brief.
     pub fn max_floors(self) -> u32 {
-        let d = super::rules::def(self.floors_rule()).and_then(|d| d.default).unwrap_or(1.0);
+        let d = super::rules::def(self.floors_rule())
+            .and_then(|d| d.default)
+            .unwrap_or(1.0);
         (d as u32).min(super::slots::MAX_STOREYS)
     }
 }

@@ -29,10 +29,38 @@ pub const MIN_COVER: &str = "min_cover";
 pub const MIN_HEIGHT: &str = "min_height";
 
 pub const RULES: [RoofRule; 4] = [
-    RoofRule { key: INSULATION_LAMBDA, meta: "insulation_lambda", default: 0.1, min: 0.01, max: 1.0, unit: "W/(m K)" },
-    RoofRule { key: REACH, meta: "roof_trim.reach", default: 0.6, min: 0.0, max: 3.0, unit: "m" },
-    RoofRule { key: MIN_COVER, meta: "roof_trim.min_cover", default: 0.5, min: 0.1, max: 1.0, unit: "" },
-    RoofRule { key: MIN_HEIGHT, meta: "roof_trim.min_height", default: 0.05, min: 0.0, max: 1.0, unit: "m" },
+    RoofRule {
+        key: INSULATION_LAMBDA,
+        meta: "insulation_lambda",
+        default: 0.1,
+        min: 0.01,
+        max: 1.0,
+        unit: "W/(m K)",
+    },
+    RoofRule {
+        key: REACH,
+        meta: "roof_trim.reach",
+        default: 0.6,
+        min: 0.0,
+        max: 3.0,
+        unit: "m",
+    },
+    RoofRule {
+        key: MIN_COVER,
+        meta: "roof_trim.min_cover",
+        default: 0.5,
+        min: 0.1,
+        max: 1.0,
+        unit: "",
+    },
+    RoofRule {
+        key: MIN_HEIGHT,
+        meta: "roof_trim.min_height",
+        default: 0.05,
+        min: 0.0,
+        max: 1.0,
+        unit: "m",
+    },
 ];
 
 pub fn rule_info(key: &str) -> Option<&'static RoofRule> {
@@ -41,10 +69,12 @@ pub fn rule_info(key: &str) -> Option<&'static RoofRule> {
 
 pub(crate) fn value(db: &Connection, key: &str) -> f64 {
     let r = rule_info(key).expect("known roof rule");
-    db.query_row("SELECT value FROM meta WHERE key=?1", [r.meta], |x| x.get::<_, f64>(0))
-        .ok()
-        .filter(|v| v.is_finite() && (r.min..=r.max).contains(v))
-        .unwrap_or(r.default)
+    db.query_row("SELECT value FROM meta WHERE key=?1", [r.meta], |x| {
+        x.get::<_, f64>(0)
+    })
+    .ok()
+    .filter(|v| v.is_finite() && (r.min..=r.max).contains(v))
+    .unwrap_or(r.default)
 }
 
 impl Model {
@@ -68,13 +98,20 @@ impl Model {
             return Err(Error::Invalid(format!("unknown roof rule '{key}'")));
         };
         if !v.is_finite() || !(r.min..=r.max).contains(&v) {
-            return Err(Error::Invalid(format!("roof rule {key}: {}..{} {}", r.min, r.max, r.unit)));
+            return Err(Error::Invalid(format!(
+                "roof rule {key}: {}..{} {}",
+                r.min, r.max, r.unit
+            )));
         }
         if (v - self.roof_rule(key)).abs() < 1e-12 {
             return Ok(());
         }
         self.op("wall_roof_rule", |db| {
-            let was: Option<f64> = db.query_row("SELECT value FROM meta WHERE key=?1", [r.meta], |x| x.get(0)).ok();
+            let was: Option<f64> = db
+                .query_row("SELECT value FROM meta WHERE key=?1", [r.meta], |x| {
+                    x.get(0)
+                })
+                .ok();
             let text = |s: &str| rusqlite::types::Value::Text(s.into());
             let inv = match was {
                 Some(w) => Inv::default().sql(
@@ -83,7 +120,10 @@ impl Model {
                 ),
                 None => Inv::default().sql("DELETE FROM meta WHERE key=?1", vec![text(r.meta)]),
             };
-            db.execute("INSERT OR REPLACE INTO meta(key,value) VALUES (?1,?2)", rusqlite::params![r.meta, v])?;
+            db.execute(
+                "INSERT OR REPLACE INTO meta(key,value) VALUES (?1,?2)",
+                rusqlite::params![r.meta, v],
+            )?;
             let inv = crate::roof_auto::sync(db, inv, None)?;
             Ok(((), 0, inv))
         })

@@ -49,33 +49,57 @@ fn design_plant(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         Some(id) => {
             let known = drafted(c).iter().any(|d| d == id);
             match stored.iter().find(|s| s.0 == id) {
-                Some((_, head)) => (id.to_string(), head["level"].as_i64().unwrap_or(c.view.level)),
+                Some((_, head)) => (
+                    id.to_string(),
+                    head["level"].as_i64().unwrap_or(c.view.level),
+                ),
                 None if known => (id.to_string(), c.view.level),
                 None => return Err(format!("no plant {id} in this plan or the model")),
             }
         }
-        None => (plant_plan::next_pid(&c.ed.model, &drafted(c)).map_err(|e| e.to_string())?, c.view.level),
+        None => (
+            plant_plan::next_pid(&c.ed.model, &drafted(c)).map_err(|e| e.to_string())?,
+            c.view.level,
+        ),
     };
     if !c.ed.levels().iter().any(|l| l.0 == level) {
-        return Err(format!("the level of {pid} was deleted: design the plant again without plant_id"));
+        return Err(format!(
+            "the level of {pid} was deleted: design the plant again without plant_id"
+        ));
     }
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(SLOTS, item);
     let title = match a["title"].as_str() {
         Some(s) if !s.trim().is_empty() => fmt::text(s),
-        _ => format!("{} ({pid})", p.to_json()["kind"].as_str().unwrap_or("plant")),
+        _ => format!(
+            "{} ({pid})",
+            p.to_json()["kind"].as_str().unwrap_or("plant")
+        ),
     };
-    let op = PlanOp::Plant(PlantOp { input: brief, level, slot0, pid: pid.clone() });
+    let op = PlanOp::Plant(PlantOp {
+        input: brief,
+        level,
+        slot0,
+        pid: pid.clone(),
+    });
     let mut o = Out::new(c.max_chars);
     match c.add_item(title, why_of(a), op, cx.actor) {
         Ok(added) => {
             o.put("item", &json!(added.0));
-            o.put("changes", &json!({"created": added.1 .0, "changed": added.1 .1, "deleted": added.1 .2}));
+            o.put(
+                "changes",
+                &json!({"created": added.1 .0, "changed": added.1 .1, "deleted": added.1 .2}),
+            );
         }
         // the stored plant already is this brief: nothing to draft, which is the answer
-        Err(e) if a["plant_id"].is_string() && CmdError::from_text(&e).code == ErrorCode::NoEffect => {
+        Err(e)
+            if a["plant_id"].is_string() && CmdError::from_text(&e).code == ErrorCode::NoEffect =>
+        {
             o.put("unchanged", &json!(true));
-            o.put("changes", &json!({"created": 0, "changed": 0, "deleted": 0}));
+            o.put(
+                "changes",
+                &json!({"created": 0, "changed": 0, "deleted": 0}),
+            );
         }
         Err(e) => return Err(e),
     }
@@ -85,7 +109,11 @@ fn design_plant(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     o.put_own("kind", &all["kind"]);
     o.put_own("hall", &all["hall"]);
     let r = &p.report;
-    let issues: Vec<J> = r.issues.iter().map(|i| json!(format!("{}: {}", i.check, i.what))).collect();
+    let issues: Vec<J> = r
+        .issues
+        .iter()
+        .map(|i| json!(format!("{}: {}", i.check, i.what)))
+        .collect();
     o.put_own(
         "report",
         &json!({"ok": r.ok, "nozzles": r.nozzles, "connected": r.connected, "valves": r.valves,
@@ -99,8 +127,15 @@ fn design_plant(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         .flatten()
         .map(|e| json!({"tag": e["tag"], "kind": e["kind"], "role": e["role"], "standby": e["standby"], "duty": e["duty"]}))
         .collect();
-    let why: Vec<J> = p.why.iter().map(|y| json!({"rule": y.rule, "source": y.source, "why": y.effect})).collect();
-    let lines = all["schedules"]["lines"].as_array().cloned().unwrap_or_default();
+    let why: Vec<J> = p
+        .why
+        .iter()
+        .map(|y| json!({"rule": y.rule, "source": y.source, "why": y.effect}))
+        .collect();
+    let lines = all["schedules"]["lines"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     match show {
         "equipment" => {
             o.list("equipment", &units);
@@ -122,7 +157,16 @@ fn design_plant(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             // each line with its service and size, so the answer can quote them
             let short: Vec<J> = lines
                 .iter()
-                .map(|l| json!(format!("{} {} DN {} PN {} {} m", l["number"].as_str().unwrap_or(""), l["service"].as_str().unwrap_or(""), l["dn"], l["pn"], l["length"])))
+                .map(|l| {
+                    json!(format!(
+                        "{} {} DN {} PN {} {} m",
+                        l["number"].as_str().unwrap_or(""),
+                        l["service"].as_str().unwrap_or(""),
+                        l["dn"],
+                        l["pn"],
+                        l["length"]
+                    ))
+                })
                 .collect();
             o.list_capped("lines", &short, 2500);
             let top: Vec<J> = why.iter().take(12).cloned().collect();

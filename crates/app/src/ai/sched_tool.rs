@@ -39,11 +39,20 @@ pub struct ExportOpts {
 
 /// The `path` argument: a relative .xlsx name inside the project's folder.
 pub fn export_path(a: &J) -> Result<Option<String>, String> {
-    let Some(p) = a["path"].as_str() else { return Ok(None) };
+    let Some(p) = a["path"].as_str() else {
+        return Ok(None);
+    };
     let p = p.trim().replace('\\', "/");
     let rel = p.strip_prefix("./").unwrap_or(&p);
-    if rel.is_empty() || rel.starts_with('/') || rel.contains(':') || rel.split('/').any(|s| s.is_empty() || s == "..") {
-        return Err("path must be a relative file name inside the project's folder, no .. and no drive".to_string());
+    if rel.is_empty()
+        || rel.starts_with('/')
+        || rel.contains(':')
+        || rel.split('/').any(|s| s.is_empty() || s == "..")
+    {
+        return Err(
+            "path must be a relative file name inside the project's folder, no .. and no drive"
+                .to_string(),
+        );
     }
     if !rel.to_lowercase().ends_with(".xlsx") {
         return Err("path must end with .xlsx".to_string());
@@ -73,7 +82,11 @@ pub fn preset_of(en: &Table, ru: &Table, a: &J) -> Result<Preset, String> {
     };
     let names = |k: &str| -> Vec<String> {
         a[k].as_array()
-            .map(|v| v.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+            .map(|v| {
+                v.iter()
+                    .filter_map(|x| x.as_str().map(str::to_string))
+                    .collect()
+            })
             .unwrap_or_default()
     };
     let mut columns = vec![];
@@ -115,7 +128,14 @@ pub fn preset_of(en: &Table, ru: &Table, a: &J) -> Result<Preset, String> {
     let word = a["cat"].as_str().unwrap_or_default();
     let cat = super::ui::consent::schedule_cat(word)
         .ok_or_else(|| format!("no schedule for category: {}", fmt::text(word)))?;
-    Ok(Preset { cat, columns, group, sort, filters, subtotals })
+    Ok(Preset {
+        cat,
+        columns,
+        group,
+        sort,
+        filters,
+        subtotals,
+    })
 }
 
 pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
@@ -207,9 +227,19 @@ mod tests {
     #[test]
     fn export_path_stays_inside_the_project_folder() {
         let p = |t: &str| export_path(&json!({"path": t}));
-        assert_eq!(p("out/walls.xlsx").unwrap().as_deref(), Some("out/walls.xlsx"));
+        assert_eq!(
+            p("out/walls.xlsx").unwrap().as_deref(),
+            Some("out/walls.xlsx")
+        );
         assert_eq!(p(".\\walls.XLSX").unwrap().as_deref(), Some("walls.XLSX"));
-        for bad in ["../x.xlsx", "/etc/x.xlsx", "C:/x.xlsx", "a/../../x.xlsx", "x.csv", ""] {
+        for bad in [
+            "../x.xlsx",
+            "/etc/x.xlsx",
+            "C:/x.xlsx",
+            "a/../../x.xlsx",
+            "x.csv",
+            "",
+        ] {
             assert!(p(bad).is_err(), "{bad}");
         }
         assert_eq!(export_path(&json!({})).unwrap(), None);
@@ -221,7 +251,13 @@ mod tests {
     #[test]
     fn names_resolve_to_keys_in_either_language() {
         let (en, ru) = tables();
-        let title_ru = ru.cols.iter().find(|c| c.key == "type").unwrap().title.clone();
+        let title_ru = ru
+            .cols
+            .iter()
+            .find(|c| c.key == "type")
+            .unwrap()
+            .title
+            .clone();
         let a = json!({
             "cat": "wall",
             "columns": ["id", title_ru, "Vol"],
@@ -234,7 +270,10 @@ mod tests {
         assert_eq!(p.group, vec!["type"], "a repeated level is dropped");
         assert_eq!(p.sort, Some(("len".to_string(), false)));
         assert_eq!(p.filters, vec![("h".to_string(), ">=2".to_string())]);
-        assert!(p.subtotals, "groups come with subtotals unless asked otherwise");
+        assert!(
+            p.subtotals,
+            "groups come with subtotals unless asked otherwise"
+        );
     }
 
     #[test]
@@ -245,7 +284,10 @@ mod tests {
         assert_eq!(p.columns, vec!["id", "type"]);
         let bad = json!({"cat": "wall", "group_by": ["nope"]});
         let e = preset_of(&en, &ru, &bad).unwrap_err();
-        assert!(e.contains("nope") && e.contains("valid keys") && e.contains("type"), "{e}");
+        assert!(
+            e.contains("nope") && e.contains("valid keys") && e.contains("type"),
+            "{e}"
+        );
         let bad = json!({"cat": "wall", "filters": {"zzz": "1"}});
         assert!(preset_of(&en, &ru, &bad).is_err());
         let bad = json!({"cat": "wall", "filters": ["x"]});

@@ -73,19 +73,27 @@ fn spec_for(brief: &str) -> J {
 }
 
 fn tool_names(p: &ScriptedProvider, k: usize) -> Vec<String> {
-    p.requests()[k].tools.iter().map(|t| t.name.clone()).collect()
+    p.requests()[k]
+        .tools
+        .iter()
+        .map(|t| t.name.clone())
+        .collect()
 }
 
 /// Every char-boundary prefix of `s`: the cut a stream or a limit can make anywhere.
 fn prefixes(s: &str) -> impl Iterator<Item = &str> {
-    s.char_indices().map(|(i, _)| &s[..i]).chain(std::iter::once(s))
+    s.char_indices()
+        .map(|(i, _)| &s[..i])
+        .chain(std::iter::once(s))
 }
 
 #[test]
 fn briefs_cover_the_scripts_asked_for() {
     let langs: BTreeSet<&str> = briefs().iter().map(|b| b.0).collect();
     assert!(langs.len() > MIN_LANGS, "{langs:?}");
-    for l in ["ar", "he", "zh", "ja", "ko", "hi", "th", "el", "tr", "vi", "emoji", "mixed"] {
+    for l in [
+        "ar", "he", "zh", "ja", "ko", "hi", "th", "el", "tr", "vi", "emoji", "mixed",
+    ] {
         assert!(langs.contains(l), "{l}");
     }
 }
@@ -99,7 +107,10 @@ fn every_text_path_takes_any_script_cut_anywhere() {
         let mut last = 0;
         for p in prefixes(brief) {
             let t = estimate_text_tokens(p);
-            assert!(t >= last, "{lang}: the estimate never shrinks as text grows");
+            assert!(
+                t >= last,
+                "{lang}: the estimate never shrinks as text grows"
+            );
             last = t;
             let _ = logic::palette_offer(p, true);
             let _ = md::plain(&md::inline(p));
@@ -114,16 +125,28 @@ fn every_text_path_takes_any_script_cut_anywhere() {
         // dense scripts count at least a token a character, so a long brief is never underpriced
         let dense = brief.chars().filter(|c| c.len_utf8() >= 3).count() as u64;
         assert!(estimate_text_tokens(brief) >= dense, "{lang}");
-        assert_eq!(logic::mask_secrets(brief), brief, "{lang}: a brief is not a secret");
+        assert_eq!(
+            logic::mask_secrets(brief),
+            brief,
+            "{lang}: a brief is not a secret"
+        );
         let long = brief.repeat(400);
         for context in [0u32, 200, 1000, 8000] {
             let cut = budget::trim_to_fit(&long, &[], context);
-            assert!(long.starts_with(&cut), "{lang}: a cut on a character boundary");
+            assert!(
+                long.starts_with(&cut),
+                "{lang}: a cut on a character boundary"
+            );
             if context > 0 {
-                assert_ne!(budget::measure(&cut, &[], context).level, budget::Level::Block, "{lang} {context}");
+                assert_ne!(
+                    budget::measure(&cut, &[], context).level,
+                    budget::Level::Block,
+                    "{lang} {context}"
+                );
             }
         }
-        let file = ddc_app::ai::attach::from_bytes("brief.txt", brief.as_bytes().to_vec(), 1).expect(lang);
+        let file =
+            ddc_app::ai::attach::from_bytes("brief.txt", brief.as_bytes().to_vec(), 1).expect(lang);
         let mut req = ddc_app::ai::attach::Requirements::default();
         req.add_file(&file);
         req.confirmed = true;
@@ -136,7 +159,14 @@ fn every_text_path_takes_any_script_cut_anywhere() {
 #[test]
 fn numbers_in_any_script_read_alike() {
     use numparse::DecimalMark::{Comma, Point};
-    for (s, want) in [("14.5", 14.5), ("١٤٫٥", 14.5), ("۱۴٫۵", 14.5), ("१४.५", 14.5), ("๑๔.๕", 14.5), ("１４．５", 14.5)] {
+    for (s, want) in [
+        ("14.5", 14.5),
+        ("١٤٫٥", 14.5),
+        ("۱۴٫۵", 14.5),
+        ("१४.५", 14.5),
+        ("๑๔.๕", 14.5),
+        ("１４．５", 14.5),
+    ] {
         assert_eq!(numparse::parse(s, Point), Ok(want), "{s}");
         assert_eq!(numparse::parse(s, Comma), Ok(want), "{s}");
     }
@@ -152,7 +182,10 @@ fn the_same_tool_args_give_the_same_project_in_every_language() {
     for (lang, brief) in briefs() {
         let brief = brief.as_str();
         let mut ed = editor();
-        let answer = format!("**{}**\n\n- {brief}\n\n| {lang} | {brief} |\n|---|---|\n| 1 | 2 |", label(brief, 20));
+        let answer = format!(
+            "**{}**\n\n- {brief}\n\n| {lang} | {brief} |\n|---|---|\n| 1 | 2 |",
+            label(brief, 20)
+        );
         let provider = ScriptedProvider::new(vec![
             vec![tool("generate_project", json!({"spec": spec_for(brief)}))],
             vec![Script::Text(answer)],
@@ -173,7 +206,10 @@ fn the_same_tool_args_give_the_same_project_in_every_language() {
         match &first {
             None => first = Some((offered.0, offered.1, counts, model)),
             Some((t0, t1, c, m)) => {
-                assert_eq!(&offered.0, t0, "{lang}: the first request offers the same tools");
+                assert_eq!(
+                    &offered.0, t0,
+                    "{lang}: the first request offers the same tools"
+                );
                 assert_eq!(&offered.1, t1, "{lang}: and so does the next");
                 assert_eq!(&counts, c, "{lang}: same args, same project");
                 assert_eq!(&model, m, "{lang}: same model after Apply");
@@ -191,10 +227,16 @@ fn every_reason_of_the_catalog_has_its_english_template() {
     let en = Catalog::new(Lang::En);
     let mut n = 0;
     for (k, v) in en.table(Lang::En) {
-        let Some(key) = k.strip_prefix("gen.why.e.") else { continue };
+        let Some(key) = k.strip_prefix("gen.why.e.") else {
+            continue;
+        };
         n += 1;
         let t = ddc_gen::project::why_text::any_template(key);
-        assert_eq!(t, v.as_str(), "{key}: the catalog and the tool reply read differently");
+        assert_eq!(
+            t,
+            v.as_str(),
+            "{key}: the catalog and the tool reply read differently"
+        );
     }
     assert!(n >= 20, "{n} reasons in the catalog");
 }
@@ -205,13 +247,25 @@ fn every_reason_of_the_catalog_has_its_english_template() {
 fn reasons_render_from_their_keys_in_the_ui_language() {
     let spec = parse_spec(&json!({"typology": "house", "floors": 2})).unwrap();
     let p = build_project(&spec).unwrap();
-    let all: Vec<why::Why> = why::explain_project(&spec, &p).into_iter().chain(why::trade_offs(&spec, &p)).collect();
+    let all: Vec<why::Why> = why::explain_project(&spec, &p)
+        .into_iter()
+        .chain(why::trade_offs(&spec, &p))
+        .collect();
     assert!(all.len() >= 8, "{}", all.len());
     let en = Catalog::new(Lang::En);
     let ru = Catalog::new(Lang::Ru);
     for y in &all {
-        assert!(ddc_gen::project::why_text::template(y.key).is_some(), "{} has no template", y.key);
-        assert_eq!(ddc_app::gen_rules_ui::effect_text(&en, y), y.effect, "{}", y.key);
+        assert!(
+            ddc_gen::project::why_text::template(y.key).is_some(),
+            "{} has no template",
+            y.key
+        );
+        assert_eq!(
+            ddc_app::gen_rules_ui::effect_text(&en, y),
+            y.effect,
+            "{}",
+            y.key
+        );
         let r = ddc_app::gen_rules_ui::effect_text(&ru, y);
         assert_ne!(r, y.effect, "{}: not translated", y.key);
         for (_, v) in &y.args {
@@ -222,7 +276,11 @@ fn reasons_render_from_their_keys_in_the_ui_language() {
         let c = Catalog::new(lang);
         for y in &all {
             let t = ddc_app::gen_rules_ui::effect_text(&c, y);
-            assert!(!t.contains("gen.why.e.") && !t.contains('{'), "{}: {t}", lang.code());
+            assert!(
+                !t.contains("gen.why.e.") && !t.contains('{'),
+                "{}: {t}",
+                lang.code()
+            );
         }
     }
     // the English catalog says exactly what the tool reply says
@@ -240,26 +298,47 @@ fn spec_lang_takes_every_ui_locale_and_names_from_its_catalog() {
     for &l in Lang::ALL {
         assert!(locales().contains(&l.code()), "{}", l.code());
     }
-    for (tag, want) in [("pt_BR", "pt-BR"), ("de-AT", "de"), ("JA", "ja"), ("iw", "he"), ("nb", "no"), ("xx", "en"), ("", "en")] {
+    for (tag, want) in [
+        ("pt_BR", "pt-BR"),
+        ("de-AT", "de"),
+        ("JA", "ja"),
+        ("iw", "he"),
+        ("nb", "no"),
+        ("xx", "en"),
+        ("", "en"),
+    ] {
         assert_eq!(locale(tag), want, "{tag}");
     }
     let en_cat = Catalog::new(Lang::En);
-    let en = build_project(&parse_spec(&json!({"typology": "house", "floors": 2})).unwrap()).unwrap();
+    let en =
+        build_project(&parse_spec(&json!({"typology": "house", "floors": 2})).unwrap()).unwrap();
     let mut renamed = 0;
     for &l in Lang::ALL {
-        let spec = parse_spec(&json!({"typology": "house", "floors": 2, "lang": l.code()})).expect(l.code());
+        let spec = parse_spec(&json!({"typology": "house", "floors": 2, "lang": l.code()}))
+            .expect(l.code());
         assert_eq!(spec.lang, l.code());
         let p = build_project(&spec).expect(l.code());
         let c = Catalog::new(l);
         for (k, st) in p.storeys.iter().enumerate() {
             let n = (k + 1).to_string();
-            assert_eq!(st.name, c.tf("gen.name.level", &[("n", &n)]), "{}", l.code());
+            assert_eq!(
+                st.name,
+                c.tf("gen.name.level", &[("n", &n)]),
+                "{}",
+                l.code()
+            );
         }
         assert_eq!(p.roof.name, c.t("gen.name.roof"), "{}", l.code());
         // rooms the English project names by their kind's default take the locale's default;
         // programme rooms with their own en/ru names keep them
         for (st, st_en) in p.storeys.iter().zip(&en.storeys) {
-            for ((g, r), g_en) in st.layout.rooms.iter().zip(&st.rooms).zip(&st_en.layout.rooms) {
+            for ((g, r), g_en) in st
+                .layout
+                .rooms
+                .iter()
+                .zip(&st.rooms)
+                .zip(&st_en.layout.rooms)
+            {
                 let key = format!("gen.name.room.{}", r.kind.key());
                 // ru keeps its own programme tables
                 if g_en.name == en_cat.t(&key) && l != Lang::Ru {
@@ -278,13 +357,28 @@ fn spec_lang_takes_every_ui_locale_and_names_from_its_catalog() {
 #[test]
 fn attached_room_areas_read_in_any_script() {
     use ddc_io::attach::facts::{fold_digits, rooms_of_table};
-    let rows: Vec<Vec<String>> = [["Room", "Area", "Count"], ["مطبخ", "١٤٫٥", "١"], ["寝室", "１２", "３"], ["रसोई", "१४.५", "२"]]
-        .iter()
-        .map(|r| r.iter().map(|s| s.to_string()).collect())
-        .collect();
+    let rows: Vec<Vec<String>> = [
+        ["Room", "Area", "Count"],
+        ["مطبخ", "١٤٫٥", "١"],
+        ["寝室", "１２", "３"],
+        ["रसोई", "१४.५", "२"],
+    ]
+    .iter()
+    .map(|r| r.iter().map(|s| s.to_string()).collect())
+    .collect();
     let f = rooms_of_table("brief.xlsx", &rows);
-    let got: Vec<(&str, Option<f64>, Option<u32>)> = f.iter().map(|x| (x.label.as_str(), x.area_m2, x.count)).collect();
-    assert_eq!(got, vec![("مطبخ", Some(14.5), Some(1)), ("寝室", Some(12.0), Some(3)), ("रसोई", Some(14.5), Some(2))]);
+    let got: Vec<(&str, Option<f64>, Option<u32>)> = f
+        .iter()
+        .map(|x| (x.label.as_str(), x.area_m2, x.count))
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            ("مطبخ", Some(14.5), Some(1)),
+            ("寝室", Some(12.0), Some(3)),
+            ("रसोई", Some(14.5), Some(2))
+        ]
+    );
     assert_eq!(fold_digits("٢٫٥ و ۳ और ४"), "2.5 و 3 और 4");
 }
 
@@ -300,7 +394,11 @@ fn conflict_fixes_render_in_the_ui_language() {
         assert_eq!(ddc_app::gen_rules_ui::fix_text(&en, f), f.why);
         assert_ne!(ddc_app::gen_rules_ui::fix_text(&ru, f), f.why, "{}", f.key);
         for &l in Lang::ALL {
-            assert!(!ddc_app::gen_rules_ui::fix_text(&Catalog::new(l), f).contains("gen.why.e."), "{}", l.code());
+            assert!(
+                !ddc_app::gen_rules_ui::fix_text(&Catalog::new(l), f).contains("gen.why.e."),
+                "{}",
+                l.code()
+            );
         }
     }
 }

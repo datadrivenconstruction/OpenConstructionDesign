@@ -142,7 +142,10 @@ mod tests {
         let defs = [def("H", ParamType::Length)];
         let save = |v: &str, u| value_of(to_model(&filter("H", RuleOp::Gt, v), &vec![], &defs, u));
         assert_eq!(save("3000", Units::Metric).as_deref(), Some("3"));
-        assert_eq!(save(&crate::app2_fx::fx("rule_3_m"), Units::Metric).as_deref(), Some("3"));
+        assert_eq!(
+            save(&crate::app2_fx::fx("rule_3_m"), Units::Metric).as_deref(),
+            Some("3")
+        );
         assert_eq!(save("2,5 m", Units::Metric).as_deref(), Some("2.5"));
         assert_eq!(save("abc", Units::Metric), None);
         assert_eq!(save("", Units::Metric), None);

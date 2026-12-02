@@ -12,7 +12,11 @@ use crate::meshx::{MeshSet, Part, Units, GENERIC};
 fn normal(a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> [f32; 3] {
     let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
     let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
     if l > 0.0 && l.is_finite() {
         n.map(|x| (x / l) as f32)
@@ -28,14 +32,16 @@ pub fn write_binary(set: &MeshSet, units: Units) -> Result<Vec<u8>, String> {
     if n == 0 {
         return Err("nothing to export: the selection has no triangles".into());
     }
-    let count = u32::try_from(n).map_err(|_| format!("{n} triangles do not fit in one STL file"))?;
+    let count =
+        u32::try_from(n).map_err(|_| format!("{n} triangles do not fit in one STL file"))?;
     let k = units.per_metre();
     let mut out = Vec::with_capacity(84 + 50 * n);
     let unit = match units {
         Units::Metre => "m",
         Units::Millimetre => "mm",
     };
-    let mut head = format!("binary STL, units {unit}, Z up, {} parts", set.parts.len()).into_bytes();
+    let mut head =
+        format!("binary STL, units {unit}, Z up, {} parts", set.parts.len()).into_bytes();
     head.resize(80, b' ');
     out.extend_from_slice(&head);
     out.extend_from_slice(&count.to_le_bytes());
@@ -136,10 +142,14 @@ pub fn read_bytes(
                 }
             }
             let r = &bytes[84 + 50 * i..84 + 50 * i + 50];
-            let f = |k: usize| f64::from(f32::from_le_bytes([r[k], r[k + 1], r[k + 2], r[k + 3]])) * s;
+            let f =
+                |k: usize| f64::from(f32::from_le_bytes([r[k], r[k + 1], r[k + 2], r[k + 3]])) * s;
             let t = [0, 1, 2].map(|c| [f(12 + 12 * c), f(16 + 12 * c), f(20 + 12 * c)]);
             if t.iter().flatten().any(|x| !x.is_finite()) {
-                return Err(format!("{name}: triangle {} has a non-finite coordinate", i + 1));
+                return Err(format!(
+                    "{name}: triangle {} has a non-finite coordinate",
+                    i + 1
+                ));
             }
             w.tri(t);
         }
@@ -165,17 +175,27 @@ pub fn read_bytes(
                     let mut w = Welder::default();
                     let rest: Vec<&str> = it.collect();
                     w.part.key = format!("stl:{}", set.parts.len());
-                    w.part.name = if rest.is_empty() { stem.clone() } else { rest.join(" ") };
+                    w.part.name = if rest.is_empty() {
+                        stem.clone()
+                    } else {
+                        rest.join(" ")
+                    };
                     w.part.category = GENERIC.into();
                     cur = Some((w, 0));
                 }
                 Some("vertex") => {
                     // num-lint: ASCII STL numbers, invariant form by the file format
-                    let v: Vec<f64> = it.map(|x| x.parse::<f64>()).collect::<Result<_, _>>().map_err(|_| {
-                        format!("{name}: line {}: bad vertex `{}`", ln + 1, line.trim())
-                    })?;
+                    let v: Vec<f64> = it
+                        .map(|x| x.parse::<f64>())
+                        .collect::<Result<_, _>>()
+                        .map_err(|_| {
+                            format!("{name}: line {}: bad vertex `{}`", ln + 1, line.trim())
+                        })?;
                     if v.len() != 3 || v.iter().any(|x| !x.is_finite()) {
-                        return Err(format!("{name}: line {}: a vertex needs three numbers", ln + 1));
+                        return Err(format!(
+                            "{name}: line {}: a vertex needs three numbers",
+                            ln + 1
+                        ));
                     }
                     corners.push([v[0] * s, v[1] * s, v[2] * s]);
                 }
@@ -184,7 +204,10 @@ pub fn read_bytes(
                         return Err(format!("{name}: line {}: facet outside a solid", ln + 1));
                     };
                     if corners.len() < 3 {
-                        return Err(format!("{name}: line {}: a facet needs three vertices", ln + 1));
+                        return Err(format!(
+                            "{name}: line {}: a facet needs three vertices",
+                            ln + 1
+                        ));
                     }
                     // a polygon facet becomes a fan
                     for k in 1..corners.len() - 1 {
@@ -205,7 +228,10 @@ pub fn read_bytes(
             }
         }
         if let Some((w, raw)) = cur.take() {
-            warns.push(format!("{name}: the file ends inside `solid {}`", w.part.name));
+            warns.push(format!(
+                "{name}: the file ends inside `solid {}`",
+                w.part.name
+            ));
             finish(w, raw, &mut set, &mut dropped);
         }
     }
@@ -218,7 +244,11 @@ pub fn read_bytes(
     Ok((set, warns))
 }
 
-pub fn read_file(path: &Path, units: Units, progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>), String> {
+pub fn read_file(
+    path: &Path,
+    units: Units,
+    progress: Option<&Progress>,
+) -> Result<(MeshSet, Vec<String>), String> {
     if let Some(p) = progress {
         p.phase("job.stage.read", 0.0, 0.1);
     }
@@ -245,7 +275,11 @@ mod tests {
             for k in 0..3 {
                 assert!((lo[k] - elo[k]).abs() < 1e-6 && (hi[k] - ehi[k]).abs() < 1e-6);
             }
-            assert_eq!(back.parts[0].positions.len(), 16, "welded corners of two cubes in one part");
+            assert_eq!(
+                back.parts[0].positions.len(),
+                16,
+                "welded corners of two cubes in one part"
+            );
         }
     }
 
@@ -270,7 +304,13 @@ mod tests {
     fn errors_are_plain() {
         let e = read_bytes(b"\x00\x01garbage", "x.stl", Units::Metre, None).unwrap_err();
         assert!(e.contains("not an STL file"), "{e}");
-        let e = read_bytes(b"solid a\nfacet\nouter loop\nvertex 0 zero 0\n", "x.stl", Units::Metre, None).unwrap_err();
+        let e = read_bytes(
+            b"solid a\nfacet\nouter loop\nvertex 0 zero 0\n",
+            "x.stl",
+            Units::Metre,
+            None,
+        )
+        .unwrap_err();
         assert!(e.contains("line 4"), "{e}");
         let e = write_binary(&MeshSet::default(), Units::Metre).unwrap_err();
         assert!(e.contains("nothing to export"), "{e}");
@@ -284,6 +324,9 @@ mod tests {
         let b = write_binary(&two_cubes(), Units::Metre).unwrap();
         let p = Progress::new();
         p.cancel();
-        assert_eq!(read_bytes(&b, "a.stl", Units::Metre, Some(&p)).unwrap_err(), CANCELLED);
+        assert_eq!(
+            read_bytes(&b, "a.stl", Units::Metre, Some(&p)).unwrap_err(),
+            CANCELLED
+        );
     }
 }

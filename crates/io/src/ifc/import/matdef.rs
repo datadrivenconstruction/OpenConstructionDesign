@@ -22,7 +22,8 @@ fn rgb_of(f: &StepFile, style: u32) -> Option<u32> {
     }
     let ch = |i: usize| -> Option<u32> {
         let v = Rd::at(&c, i).as_f64()?;
-        v.is_finite().then(|| (v.clamp(0.0, 1.0) * 255.0).round() as u32)
+        v.is_finite()
+            .then(|| (v.clamp(0.0, 1.0) * 255.0).round() as u32)
     };
     Some((ch(1)? << 16) | (ch(2)? << 8) | ch(3)?)
 }
@@ -34,9 +35,7 @@ fn colour(f: &StepFile, id: u32, depth: usize) -> Option<u32> {
     }
     let a = f.leaf(id)?;
     match f.type_of(id)? {
-        "IFCSURFACESTYLE" => Rd::refs_at(&a, 2)
-            .into_iter()
-            .find_map(|s| rgb_of(f, s)),
+        "IFCSURFACESTYLE" => Rd::refs_at(&a, 2).into_iter().find_map(|s| rgb_of(f, s)),
         "IFCPRESENTATIONSTYLEASSIGNMENT" => Rd::refs_at(&a, 0)
             .into_iter()
             .find_map(|s| colour(f, s, depth + 1)),
@@ -131,7 +130,10 @@ pub(super) fn read(f: &StepFile) -> Vec<PMaterial> {
         .filter_map(|id| out.remove(&id))
         .map(|mut m| {
             // the colour the export wrote from the library look is no colour of the row
-            let shown = ddc_model::material_look::resolve(&m.name, ddc_model::material_defaults(&m.name).color);
+            let shown = ddc_model::material_look::resolve(
+                &m.name,
+                ddc_model::material_defaults(&m.name).color,
+            );
             if m.color.is_some() && m.color == shown.map(|l| l.rgb) {
                 m.color = None;
             }

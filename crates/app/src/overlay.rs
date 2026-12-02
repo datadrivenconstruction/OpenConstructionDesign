@@ -9,9 +9,7 @@
 use std::sync::OnceLock;
 
 use ddc_ui::theme::{Mode, Tokens as DesignTokens, W_SEMIBOLD};
-use egui::{
-    self, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2,
-};
+use egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2};
 
 // Sizes in logical pixels; independent of view scale (`tokens.json`, `viewport`).
 pub const GRIP_PX: f32 = 8.0;
@@ -160,7 +158,10 @@ impl Palette {
     /// Fill over the element color: selection only; hover does not change the fill.
     /// Wide soft stroke drawn under a selected outline.
     pub fn halo(&self, base: Stroke) -> Stroke {
-        Stroke::new(base.width.max(OUTLINE_PX) + 2.0 * HALO_PX, self.selection_fill)
+        Stroke::new(
+            base.width.max(OUTLINE_PX) + 2.0 * HALO_PX,
+            self.selection_fill,
+        )
     }
 
     pub fn state_fill(&self, sel: bool, base: Color32) -> Color32 {
@@ -383,7 +384,12 @@ pub fn snap_glyph(p: &Painter, at: Pos2, g: SnapGlyph, ov: &Palette) {
         }
         SnapGlyph::Quadrant => {
             p.circle_stroke(at, r * 0.6, s);
-            for (a, b) in [((0.6, 0.0), (1.0, 0.0)), ((-0.6, 0.0), (-1.0, 0.0)), ((0.0, 0.6), (0.0, 1.0)), ((0.0, -0.6), (0.0, -1.0))] {
+            for (a, b) in [
+                ((0.6, 0.0), (1.0, 0.0)),
+                ((-0.6, 0.0), (-1.0, 0.0)),
+                ((0.0, 0.6), (0.0, 1.0)),
+                ((0.0, -0.6), (0.0, -1.0)),
+            ] {
                 p.line_segment([v(a.0, a.1), v(b.0, b.1)], s);
             }
         }
@@ -465,7 +471,10 @@ pub fn rest_step(prev: Option<(Pos2, f64)>, pos: Pos2, now: f64) -> ((Pos2, f64)
         Some((p, t)) if p.distance(pos) < 1.0 => t,
         _ => now,
     };
-    ((pos, since), now - since >= SNAP_LABEL_DELAY_MS as f64 / 1000.0)
+    (
+        (pos, since),
+        now - since >= SNAP_LABEL_DELAY_MS as f64 / 1000.0,
+    )
 }
 
 /// True once the cursor has rested at `pos`; asks for a repaint when the delay ends.
@@ -677,21 +686,38 @@ pub fn paint_preview(
 ) {
     use crate::interact::{Draw, Glyph, Style};
     let pos = |s: [f32; 2]| Pos2::new(s[0], s[1]);
-    let col = |st: Style| if st == Style::Invalid { ov.error } else { ov.preview };
+    let col = |st: Style| {
+        if st == Style::Invalid {
+            ov.error
+        } else {
+            ov.preview
+        }
+    };
     for d in draws {
         match d {
-            Draw::Path { pts, closed, fill, style } => {
+            Draw::Path {
+                pts,
+                closed,
+                fill,
+                style,
+            } => {
                 let pts: Vec<Pos2> = pts.iter().map(|&s| pos(s)).collect();
                 let st = Stroke::new(GHOST_PX, col(*style).gamma_multiply(0.9));
                 if *fill && pts.len() >= 3 {
-                    let f = if *style == Style::Invalid { ov.error_fill() } else { ov.ghost_fill() };
+                    let f = if *style == Style::Invalid {
+                        ov.error_fill()
+                    } else {
+                        ov.ghost_fill()
+                    };
                     // a band or a cut may be concave: fill by triangulation
                     let mut m = egui::Mesh::default();
                     for &q in &pts {
                         m.colored_vertex(q, f);
                     }
                     for t in ddc_geom::poly::triangulate(
-                        &pts.iter().map(|q| ddc_geom::v2(q.x as f64, q.y as f64)).collect::<Vec<_>>(),
+                        &pts.iter()
+                            .map(|q| ddc_geom::v2(q.x as f64, q.y as f64))
+                            .collect::<Vec<_>>(),
                     ) {
                         m.add_triangle(t[0] as u32, t[1] as u32, t[2] as u32);
                     }
@@ -706,7 +732,11 @@ pub fn paint_preview(
                 p.extend(Shape::dashed_line(&ring, st, GHOST_DASH.0, GHOST_DASH.1));
             }
             Draw::Tris { pts, tris, style } => {
-                let f = if *style == Style::Invalid { ov.error_fill() } else { ov.ghost_fill() };
+                let f = if *style == Style::Invalid {
+                    ov.error_fill()
+                } else {
+                    ov.ghost_fill()
+                };
                 let mut m = egui::Mesh::default();
                 for &q in pts {
                     m.colored_vertex(pos(q), f);
@@ -728,7 +758,13 @@ pub fn paint_preview(
                     snap_glyph(p, pos(*at), g, ov);
                 }
             }
-            Draw::Dim { a, b, value, editable, style } => {
+            Draw::Dim {
+                a,
+                b,
+                value,
+                editable,
+                style,
+            } => {
                 let (pa, pb) = (pos(*a), pos(*b));
                 dim_line(p, pa, pb, col(*style));
                 let kind = match (*style, *editable) {
@@ -739,8 +775,18 @@ pub fn paint_preview(
                 dim_label(p, pa + (pb - pa) * 0.5, len(*value), kind, ov);
             }
             Draw::Label { at, key, style } => {
-                let kind = if *style == Style::Invalid { Plate::Error } else { Plate::Temp };
-                label_at(p, pos(*at) + Vec2::new(8.0, 8.0), crate::tr(key, &[]), kind, ov);
+                let kind = if *style == Style::Invalid {
+                    Plate::Error
+                } else {
+                    Plate::Temp
+                };
+                label_at(
+                    p,
+                    pos(*at) + Vec2::new(8.0, 8.0),
+                    crate::tr(key, &[]),
+                    kind,
+                    ov,
+                );
             }
         }
     }
@@ -900,7 +946,9 @@ fn family_ab(
                 let q = a + (b - a) * (fa / (fa - fb));
                 // insertion by x: pairs run along the line
                 let mut j = c;
-                while j > 0 && (hits[j - 1].x > q.x || (hits[j - 1].x == q.x && hits[j - 1].y > q.y)) {
+                while j > 0
+                    && (hits[j - 1].x > q.x || (hits[j - 1].x == q.x && hits[j - 1].y > q.y))
+                {
                     hits[j] = hits[j - 1];
                     j -= 1;
                 }
@@ -1056,7 +1104,12 @@ mod tests {
     fn every_hatch_pattern_marks_a_square_and_none_marks_nothing() {
         let ctx = egui::Context::default();
         let p = ctx.layer_painter(egui::LayerId::background());
-        let sq = [Pos2::new(0.0, 0.0), Pos2::new(120.0, 0.0), Pos2::new(120.0, 120.0), Pos2::new(0.0, 120.0)];
+        let sq = [
+            Pos2::new(0.0, 0.0),
+            Pos2::new(120.0, 0.0),
+            Pos2::new(120.0, 120.0),
+            Pos2::new(0.0, 120.0),
+        ];
         let clip = Rect::from_min_max(Pos2::new(-10.0, -10.0), Pos2::new(130.0, 130.0));
         let st = Stroke::new(1.0, Color32::BLACK);
         let used = |k: Hatch| {
@@ -1066,8 +1119,16 @@ mod tests {
         };
         assert_eq!(used(Hatch::None), 0);
         for k in [
-            Hatch::Diagonal, Hatch::BackDiagonal, Hatch::Cross, Hatch::Dots, Hatch::Steel,
-            Hatch::Earth, Hatch::Water, Hatch::Stone, Hatch::Stipple, Hatch::Glass,
+            Hatch::Diagonal,
+            Hatch::BackDiagonal,
+            Hatch::Cross,
+            Hatch::Dots,
+            Hatch::Steel,
+            Hatch::Earth,
+            Hatch::Water,
+            Hatch::Stone,
+            Hatch::Stipple,
+            Hatch::Glass,
         ] {
             assert!(used(k) > 0, "{k:?} draws nothing");
         }
@@ -1183,7 +1244,11 @@ mod tests {
     fn flat(c: Color32, under: Color32) -> Color32 {
         let a = f32::from(c.a()) / 255.0;
         let m = |x: u8, y: u8| (f32::from(x) * a + f32::from(y) * (1.0 - a)).round() as u8;
-        Color32::from_rgb(m(c.r(), under.r()), m(c.g(), under.g()), m(c.b(), under.b()))
+        Color32::from_rgb(
+            m(c.r(), under.r()),
+            m(c.g(), under.g()),
+            m(c.b(), under.b()),
+        )
     }
 
     #[test]
@@ -1194,12 +1259,22 @@ mod tests {
             let chip = flat(o.chip, o.paper);
             assert!(contrast(o.ink, chip) >= 4.5, "label text dark={dark}");
             assert!(contrast(o.ink_dim, chip) >= 4.5, "dim text dark={dark}");
-            for (n, c) in [("selection", o.selection), ("snap", o.snap), ("preview", o.preview)] {
+            for (n, c) in [
+                ("selection", o.selection),
+                ("snap", o.snap),
+                ("preview", o.preview),
+            ] {
                 assert!(contrast(c, chip) >= 3.0, "{n} vs chip dark={dark}");
             }
-            assert!(contrast(o.selection, o.elevated) >= 3.0, "grip outline dark={dark}");
+            assert!(
+                contrast(o.selection, o.elevated) >= 3.0,
+                "grip outline dark={dark}"
+            );
             assert!(contrast(o.snap, o.paper) >= 3.0, "snap glyph dark={dark}");
-            assert!(contrast(o.selection, o.paper) >= 3.0, "selection dark={dark}");
+            assert!(
+                contrast(o.selection, o.paper) >= 3.0,
+                "selection dark={dark}"
+            );
         }
     }
 
@@ -1223,7 +1298,10 @@ mod tests {
                         _ => None,
                     })
                     .collect();
-                let body = rects.iter().find(|r| r.fill != Color32::TRANSPARENT).unwrap();
+                let body = rects
+                    .iter()
+                    .find(|r| r.fill != Color32::TRANSPARENT)
+                    .unwrap();
                 assert_eq!(body.fill, o.elevated);
                 assert_eq!(body.rect.width() * ppp, GRIP_PX * ppp);
                 assert_eq!(body.rect.height() * ppp, GRIP_PX * ppp);

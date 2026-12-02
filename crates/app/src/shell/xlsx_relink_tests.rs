@@ -15,7 +15,13 @@ fn editor() -> Editor {
     let lv = ed.level;
     let t = ed
         .model
-        .add_wall_type("ext", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.25 }])
+        .add_wall_type(
+            "ext",
+            &[ddc_model::LayerSpec {
+                material: "brick".into(),
+                thickness: 0.25,
+            }],
+        )
         .unwrap();
     let p = [(0., 0.), (6., 0.), (6., 4.), (0., 4.)];
     for k in 0..4 {
@@ -43,11 +49,20 @@ fn dir(tag: &str) -> PathBuf {
 }
 
 fn export(model: &Model, path: &Path) {
-    xlsx::export_xlsx_families(model, path, xlsx::Units::Metric, &crate::elem::sheets::families()).unwrap();
+    xlsx::export_xlsx_families(
+        model,
+        path,
+        xlsx::Units::Metric,
+        &crate::elem::sheets::families(),
+    )
+    .unwrap();
 }
 
 fn first_wall(ed: &Editor) -> i64 {
-    ed.model.sql().query_row("SELECT min(id) FROM wall", [], |r| r.get(0)).unwrap()
+    ed.model
+        .sql()
+        .query_row("SELECT min(id) FROM wall", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn stored_path(a: &EditorApp) -> PathBuf {
@@ -89,7 +104,10 @@ fn link_round_trip_through_meta_across_a_reopen() {
     assert_eq!(l.project, uid);
     assert_eq!(l.id, book_id(&book).map(|b| b.1));
     assert!(l.id.is_some());
-    assert_eq!(sync_action(false, stored_target(&m)), SyncAction::Open(book.clone(), false));
+    assert_eq!(
+        sync_action(false, stored_target(&m)),
+        SyncAction::Open(book.clone(), false)
+    );
     drop(m);
     let _ = std::fs::remove_dir_all(&d);
 }
@@ -107,12 +125,27 @@ fn renamed_in_the_same_folder_is_offered_never_linked_by_itself() {
     a.xlsx_sync();
     assert!(!a.xlsx_offer, "no fresh-export offer for a moved book");
     // the card opens at once; the look runs on a worker and its result lands on a later frame
-    assert_eq!(pending(), Some(Missing { old: book.clone(), found: vec![] }));
+    assert_eq!(
+        pending(),
+        Some(Missing {
+            old: book.clone(),
+            found: vec![]
+        })
+    );
     assert!(searching());
     settle();
     assert!(!searching());
-    assert_eq!(pending(), Some(Missing { old: book.clone(), found: vec![v2.clone()] }));
-    assert!(a.xlsx.is_none() && a.xlsx_load.is_none(), "nothing is read before the user confirms");
+    assert_eq!(
+        pending(),
+        Some(Missing {
+            old: book.clone(),
+            found: vec![v2.clone()]
+        })
+    );
+    assert!(
+        a.xlsx.is_none() && a.xlsx_load.is_none(),
+        "nothing is read before the user confirms"
+    );
     assert_eq!(stored_path(&a), book);
     // the user confirms: the normal read moves the link to the new name
     a.xlsx_open_now(&v2, false);
@@ -126,9 +159,21 @@ fn renamed_in_the_same_folder_is_offered_never_linked_by_itself() {
 fn a_book_edited_and_saved_again_after_the_rename_is_still_found() {
     let (mut a, d, book) = linked("edited");
     let edited = d.join("Project edited.xlsx");
-    xlsx::patch_cell(&book, &edited, "Walls", first_wall(&a.ed), "height [m]", 4.0).unwrap();
+    xlsx::patch_cell(
+        &book,
+        &edited,
+        "Walls",
+        first_wall(&a.ed),
+        "height [m]",
+        4.0,
+    )
+    .unwrap();
     std::fs::remove_file(&book).unwrap();
-    assert_eq!(book_id(&edited).map(|b| b.1), stored(&a.ed.model).unwrap().id, "cell edits keep the export fingerprint");
+    assert_eq!(
+        book_id(&edited).map(|b| b.1),
+        stored(&a.ed.model).unwrap().id,
+        "cell edits keep the export fingerprint"
+    );
     a.xlsx_sync();
     settle();
     assert_eq!(pending().map(|m| m.found), Some(vec![edited.clone()]));
@@ -144,14 +189,26 @@ fn a_book_moved_into_a_subfolder_is_found_one_moved_far_is_picked_by_the_user() 
     std::fs::rename(&book, &moved).unwrap();
     a.xlsx_sync();
     settle();
-    assert_eq!(pending(), Some(Missing { old: book.clone(), found: vec![moved.clone()] }));
+    assert_eq!(
+        pending(),
+        Some(Missing {
+            old: book.clone(),
+            found: vec![moved.clone()]
+        })
+    );
     // moved far away: nothing near the old place; "Find it" is the way back
     let far_dir = dir("move_far");
     let far = far_dir.join("Project.xlsx");
     std::fs::rename(&moved, &far).unwrap();
     a.xlsx_sync();
     settle();
-    assert_eq!(pending(), Some(Missing { old: book.clone(), found: vec![] }));
+    assert_eq!(
+        pending(),
+        Some(Missing {
+            old: book.clone(),
+            found: vec![]
+        })
+    );
     assert_eq!(stored_path(&a), book);
     // the user's pick goes through the normal read and is linked
     a.xlsx_open_now(&far, false);
@@ -171,7 +228,11 @@ fn a_book_of_another_project_is_never_offered_and_its_pick_is_refused() {
     std::fs::remove_file(&book).unwrap();
     a.xlsx_sync();
     settle();
-    assert_eq!(pending().map(|m| m.found), Some(vec![]), "another project's book is no candidate");
+    assert_eq!(
+        pending().map(|m| m.found),
+        Some(vec![]),
+        "another project's book is no candidate"
+    );
     // a link naming another project offers nothing at all
     let mut l = stored(&a.ed.model).unwrap();
     l.project = model_uid(&other.model);
@@ -193,7 +254,13 @@ fn two_candidates_none_is_picked_the_user_chooses() {
     std::fs::copy(&v2, &copy).unwrap();
     a.xlsx_sync();
     settle();
-    assert_eq!(pending(), Some(Missing { old: book.clone(), found: vec![copy.clone(), v2.clone()] }));
+    assert_eq!(
+        pending(),
+        Some(Missing {
+            old: book.clone(),
+            found: vec![copy.clone(), v2.clone()]
+        })
+    );
     assert!(a.xlsx.is_none() && a.xlsx_load.is_none());
     assert_eq!(stored_path(&a), book, "no candidate is linked by itself");
     a.xlsx_open_now(&v2, false);
@@ -210,7 +277,10 @@ fn export_new_keeps_the_old_link_until_the_new_book_is_written() {
     a.xlsx_relink_click(&m, Click::Close);
     assert_eq!(stored_path(&a), book, "Close changes nothing");
     a.xlsx_relink_click(&m, Click::ExportNew);
-    assert!(a.xlsx_card.is_some(), "the export starts with its scope card");
+    assert!(
+        a.xlsx_card.is_some(),
+        "the export starts with its scope card"
+    );
     assert_eq!(stored_path(&a), book);
     let _ = std::fs::remove_dir_all(&d);
 }
@@ -232,7 +302,10 @@ fn a_vanished_preview_book_counts_only_after_the_grace_and_never_while_busy() {
     let (mut a, d, book) = linked("stale");
     a.xlsx_open_now(&book, false);
     std::fs::remove_file(&book).unwrap();
-    assert!(!vanished(&book, true, t0 + GRACE * 2), "an export may be replacing it");
+    assert!(
+        !vanished(&book, true, t0 + GRACE * 2),
+        "an export may be replacing it"
+    );
     assert!(!vanished(&book, false, t0));
     assert!(vanished(&book, false, t0 + GRACE));
     a.xlsx_missing(book.clone());
@@ -249,22 +322,47 @@ fn link_and_pref_writes_keep_the_content_hash_a_real_edit_changes_it() {
     let h0 = ed.model.content_hash().unwrap();
     store(&ed.model, &book);
     assert!(stored(&ed.model).is_some());
-    assert_eq!(ed.model.content_hash().unwrap(), h0, "a link write is no model change");
+    assert_eq!(
+        ed.model.content_hash().unwrap(),
+        h0,
+        "a link write is no model change"
+    );
     store(&ed.model, &d.join("Project v2.xlsx"));
-    assert_eq!(ed.model.content_hash().unwrap(), h0, "a link moved to another book neither");
+    assert_eq!(
+        ed.model.content_hash().unwrap(),
+        h0,
+        "a link moved to another book neither"
+    );
     let put = |k: &str, v: &str| {
-        ed.model.sql().execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)", [k, v]).unwrap();
+        ed.model
+            .sql()
+            .execute(
+                "INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)",
+                [k, v],
+            )
+            .unwrap();
     };
     put("pref:panel.width", "320");
     put("view:zoom", "3");
-    assert_eq!(ed.model.content_hash().unwrap(), h0, "pref and view keys are UI state");
+    assert_eq!(
+        ed.model.content_hash().unwrap(),
+        h0,
+        "pref and view keys are UI state"
+    );
     // user meta that only looks alike is content
     put("viewer_note", "1");
     let h1 = ed.model.content_hash().unwrap();
     assert_ne!(h1, h0, "a user meta key is content");
     let w = first_wall(&ed);
-    ed.model.sql().execute("UPDATE wall SET height = height + 1.5 WHERE id = ?1", [w]).unwrap();
-    assert_ne!(ed.model.content_hash().unwrap(), h1, "a real parameter edit changes the hash");
+    ed.model
+        .sql()
+        .execute("UPDATE wall SET height = height + 1.5 WHERE id = ?1", [w])
+        .unwrap();
+    assert_ne!(
+        ed.model.content_hash().unwrap(),
+        h1,
+        "a real parameter edit changes the hash"
+    );
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -311,7 +409,11 @@ fn the_cache_stays_bounded() {
     let cache = IdCache::new();
     let t0 = SystemTime::UNIX_EPOCH;
     for i in 0..IdCache::CAP + 5 {
-        cache.get(&PathBuf::from(format!("D:/b{i}.xlsx")), Some((t0, 1)), |_| Some((None, 1)));
+        cache.get(
+            &PathBuf::from(format!("D:/b{i}.xlsx")),
+            Some((t0, 1)),
+            |_| Some((None, 1)),
+        );
     }
     assert!(cache.0.lock().unwrap().len() <= IdCache::CAP);
 }
@@ -396,7 +498,10 @@ fn texts_in_both_languages_without_flipping_the_ui_language() {
     let cyr = |s: &str| s.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c));
     let old = Path::new("D:/work/Project.xlsx");
     let one = [PathBuf::from("D:/work/Project v2.xlsx")];
-    let two = [PathBuf::from("D:/work/a.xlsx"), PathBuf::from("D:/work/b.xlsx")];
+    let two = [
+        PathBuf::from("D:/work/a.xlsx"),
+        PathBuf::from("D:/work/b.xlsx"),
+    ];
     for ru in [false, true] {
         let b = body(old, ru);
         assert!(b.contains("Project.xlsx") && !b.contains('{'), "{b}");
@@ -425,16 +530,22 @@ fn warm() -> egui::Context {
 
 fn screen(w: f32) -> egui::RawInput {
     egui::RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, 800.0))),
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(w, 800.0),
+        )),
         ..Default::default()
     }
 }
 
 fn long_missing(n: usize) -> Missing {
-    let deep = "D:/Projects/Very Long Customer Name/Tower B/Structure/Revision 14/Exports/Spreadsheets";
+    let deep =
+        "D:/Projects/Very Long Customer Name/Tower B/Structure/Revision 14/Exports/Spreadsheets";
     Missing {
         old: PathBuf::from(format!("{deep}/Book.xlsx")),
-        found: (0..n).map(|i| PathBuf::from(format!("{deep}/Archive {i}/Project v2.xlsx"))).collect(),
+        found: (0..n)
+            .map(|i| PathBuf::from(format!("{deep}/Archive {i}/Project v2.xlsx")))
+            .collect(),
     }
 }
 
@@ -448,23 +559,73 @@ fn card_has_one_primary_in_every_state() {
             assert!(list.iter().any(|(k, _)| *k == "xlsx_relink.close"));
         }
     }
-    let lead = |s: CardState| actions(&s).into_iter().find(|(_, t)| *t == Tone::Accent).unwrap().0;
-    assert_eq!(lead(CardState { found: 1, part: false, bak: false }), "xlsx_relink.link");
-    assert_eq!(lead(CardState { found: 3, part: false, bak: false }), "xlsx_relink.find");
-    assert_eq!(lead(CardState { found: 1, part: true, bak: true }), "xlsx_recover.finish");
-    assert_eq!(lead(CardState { found: 1, part: false, bak: true }), "xlsx_recover.restore");
+    let lead = |s: CardState| {
+        actions(&s)
+            .into_iter()
+            .find(|(_, t)| *t == Tone::Accent)
+            .unwrap()
+            .0
+    };
+    assert_eq!(
+        lead(CardState {
+            found: 1,
+            part: false,
+            bak: false
+        }),
+        "xlsx_relink.link"
+    );
+    assert_eq!(
+        lead(CardState {
+            found: 3,
+            part: false,
+            bak: false
+        }),
+        "xlsx_relink.find"
+    );
+    assert_eq!(
+        lead(CardState {
+            found: 1,
+            part: true,
+            bak: true
+        }),
+        "xlsx_recover.finish"
+    );
+    assert_eq!(
+        lead(CardState {
+            found: 1,
+            part: false,
+            bak: true
+        }),
+        "xlsx_recover.restore"
+    );
 }
 
 #[test]
 fn card_buttons_dispatch_the_same_clicks() {
     let m = long_missing(1);
-    let l = Leftover { dest: m.old.clone(), part: Some(PathBuf::from("p")), bak: Some(PathBuf::from("b")) };
-    assert_eq!(click_of("xlsx_relink.link", &m, None), Some(Click::Link(m.found[0].clone())));
+    let l = Leftover {
+        dest: m.old.clone(),
+        part: Some(PathBuf::from("p")),
+        bak: Some(PathBuf::from("b")),
+    };
+    assert_eq!(
+        click_of("xlsx_relink.link", &m, None),
+        Some(Click::Link(m.found[0].clone()))
+    );
     assert_eq!(click_of("xlsx_relink.find", &m, None), Some(Click::Find));
-    assert_eq!(click_of("xlsx_relink.export_new", &m, None), Some(Click::ExportNew));
+    assert_eq!(
+        click_of("xlsx_relink.export_new", &m, None),
+        Some(Click::ExportNew)
+    );
     assert_eq!(click_of("xlsx_relink.close", &m, None), Some(Click::Close));
-    assert_eq!(click_of("xlsx_recover.finish", &m, Some(&l)), Some(Click::Finish(l.clone())));
-    assert_eq!(click_of("xlsx_recover.restore", &m, Some(&l)), Some(Click::Restore(l.clone())));
+    assert_eq!(
+        click_of("xlsx_recover.finish", &m, Some(&l)),
+        Some(Click::Finish(l.clone()))
+    );
+    assert_eq!(
+        click_of("xlsx_recover.restore", &m, Some(&l)),
+        Some(Click::Restore(l.clone()))
+    );
     assert_eq!(click_of("xlsx_recover.finish", &m, None), None);
     assert_eq!(click_of("xlsx_relink.link", &long_missing(2), None), None);
 }
@@ -488,17 +649,31 @@ fn idle_card_clicks_nothing_and_changes_nothing() {
 fn card_renders_en_ru_and_fits_a_narrow_screen() {
     use ddc_ui::theme::layout;
     let ctx = warm();
-    let left = Leftover { dest: long_missing(0).old, part: Some(PathBuf::from("D:/x/part.xlsx")), bak: None };
+    let left = Leftover {
+        dest: long_missing(0).old,
+        part: Some(PathBuf::from("D:/x/part.xlsx")),
+        bak: None,
+    };
     for ru in [false, true] {
         for w in [1280.0_f32, 520.0] {
-            for (m, l) in [(long_missing(3), None), (long_missing(1), Some(&left)), (long_missing(0), None)] {
+            for (m, l) in [
+                (long_missing(3), None),
+                (long_missing(1), Some(&left)),
+                (long_missing(0), None),
+            ] {
                 for _ in 0..2 {
                     let _ = ctx.run(screen(w), |c| {
                         let _ = card(c, &m, l, ru, false);
                     });
                 }
-                let r = ctx.memory(|mem| mem.area_rect(egui::Id::new("xlsx_relink"))).expect("card shown");
-                assert!(r.width() <= layout::DIALOG_FORM + 48.0, "{} wide at screen {w}", r.width());
+                let r = ctx
+                    .memory(|mem| mem.area_rect(egui::Id::new("xlsx_relink")))
+                    .expect("card shown");
+                assert!(
+                    r.width() <= layout::DIALOG_FORM + 48.0,
+                    "{} wide at screen {w}",
+                    r.width()
+                );
                 assert!(r.width() <= w, "card {} wider than screen {w}", r.width());
             }
         }
@@ -509,7 +684,13 @@ fn card_renders_en_ru_and_fits_a_narrow_screen() {
 fn relink_card_uses_no_raw_widgets() {
     let src = include_str!("xlsx_relink.rs");
     let prod = src.split("#[path = ").next().unwrap();
-    for raw in ["ui.button(", "egui::Button::new", "ui.add_enabled(", "ui.small_button(", "Frame::popup"] {
+    for raw in [
+        "ui.button(",
+        "egui::Button::new",
+        "ui.add_enabled(",
+        "ui.small_button(",
+        "Frame::popup",
+    ] {
         assert!(!prod.contains(raw), "raw widget {raw} in the relink card");
     }
 }

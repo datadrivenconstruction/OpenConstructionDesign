@@ -793,7 +793,12 @@ mod tests {
         }
         let cols = got.iter().filter(|s| *s == ru("name_word")).count();
         assert!(cols > 1, "header in every column: {cols}");
-        assert_eq!(got.iter().filter(|s| s.starts_with(ru("doors_word"))).count(), cols);
+        assert_eq!(
+            got.iter()
+                .filter(|s| s.starts_with(ru("doors_word")))
+                .count(),
+            cols
+        );
         assert_eq!(
             got.iter().filter(|s| *s == ru("doors_continued")).count(),
             cols - 1
@@ -831,8 +836,12 @@ mod tests {
         assert_eq!((d.hidden, d.clipped), (0, 0));
         // all text is in place and no line is wider than the column
         let got = texts(&marks);
-        for word in [ru("brick_word"), ru("mineral_word"), ru("plaster_word"), ru("paint_word")]
-        {
+        for word in [
+            ru("brick_word"),
+            ru("mineral_word"),
+            ru("plaster_word"),
+            ru("paint_word"),
+        ] {
             assert!(got.iter().any(|s| s.contains(word)), "{word}: {got:?}");
         }
         assert!(got.iter().all(|s| text_w(s, 2.5) <= l.w[0]), "{got:?}");
@@ -852,7 +861,10 @@ mod tests {
             let w = 10.0 + 0.37 * k as f64;
             let lines = wrap(&word, 2.5, w);
             assert!(lines.len() > 1);
-            assert!(lines.iter().all(|l| !l.starts_with('\u{301}')), "{w}: {lines:?}");
+            assert!(
+                lines.iter().all(|l| !l.starts_with('\u{301}')),
+                "{w}: {lines:?}"
+            );
             assert_eq!(lines.concat(), word);
         }
         // CJK without spaces breaks between characters and every line fits
@@ -868,7 +880,10 @@ mod tests {
         let t = Table {
             title: String::new(),
             header: vec!["A".into(), "B".into()],
-            rows: vec![vec![format!("{} ", ru("word_lc")).repeat(40), format!("{} ", ru("word_lc")).repeat(40)]],
+            rows: vec![vec![
+                format!("{} ", ru("word_lc")).repeat(40),
+                format!("{} ", ru("word_lc")).repeat(40),
+            ]],
             swatches: vec![],
         };
         // 100 mm remain on the right, two 80 mm columns do not fit
@@ -882,7 +897,10 @@ mod tests {
         let t = Table {
             title: "T".into(),
             header: vec![],
-            rows: vec![vec![format!("{} ", ru("word_lc")).repeat(4000)], vec![ru("more_word").into()]],
+            rows: vec![
+                vec![format!("{} ", ru("word_lc")).repeat(4000)],
+                vec![ru("more_word").into()],
+            ],
             swatches: vec![],
         };
         let (marks, d) = drawn(&t, [30.0, 100.0], 0.0);

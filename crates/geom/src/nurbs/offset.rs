@@ -106,7 +106,11 @@ pub fn offset(s: &Surface, d: f64, tol: f64) -> Result<Offset, NurbsError> {
         return Err(NurbsError::BadThickness);
     }
     if d == 0.0 {
-        return Ok(Offset { surface: s.clone(), max_dev: 0.0, converged: true });
+        return Ok(Offset {
+            surface: s.clone(),
+            max_dev: 0.0,
+            converged: true,
+        });
     }
     check_offset(s, d)?;
     let mut base = s.clone();
@@ -115,7 +119,11 @@ pub fn offset(s: &Surface, d: f64, tol: f64) -> Result<Offset, NurbsError> {
         let o = moved(&base, d)?;
         let dev = deviation(s, &o, d)?;
         let done = dev <= tol;
-        best = Some(Offset { surface: o, max_dev: dev, converged: done });
+        best = Some(Offset {
+            surface: o,
+            max_dev: dev,
+            converged: done,
+        });
         if done || base.nu() * base.nv() * 4 > MAX_CTRL {
             break;
         }

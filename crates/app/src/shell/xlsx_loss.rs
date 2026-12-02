@@ -67,7 +67,11 @@ impl EditorApp {
         };
         let ru = lang == Lang::Ru;
         let t = |k: &'static str| crate::tr_str(ru, k);
-        let file = c.path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let file = c
+            .path
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
         let (mut keep, mut export, mut open) = (false, false, true);
         kit::Dialog::new("xlloss", t("xlloss.title"), kit::DialogSize::Confirm)
             .open(&mut open)

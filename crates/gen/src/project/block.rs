@@ -124,13 +124,19 @@ fn area(r: &[P]) -> f64 {
 fn dist_seg(p: P, a: P, b: P) -> f64 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let l2 = dx * dx + dy * dy;
-    let t = if l2 > 0.0 { (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+    let t = if l2 > 0.0 {
+        (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     (a.0 + dx * t - p.0).hypot(a.1 + dy * t - p.1)
 }
 
 fn dist_ring(p: P, r: &[P]) -> f64 {
     let n = r.len();
-    (0..n).map(|i| dist_seg(p, r[i], r[(i + 1) % n])).fold(f64::MAX, f64::min)
+    (0..n)
+        .map(|i| dist_seg(p, r[i], r[(i + 1) % n]))
+        .fold(f64::MAX, f64::min)
 }
 
 fn cross(o: P, a: P, b: P) -> f64 {
@@ -160,7 +166,11 @@ pub fn ring_gap(r: &[P], s: &[P]) -> f64 {
             if segs_cross(a, b, c, d) {
                 return 0.0;
             }
-            best = best.min(dist_seg(a, c, d)).min(dist_seg(b, c, d)).min(dist_seg(c, a, b)).min(dist_seg(d, a, b));
+            best = best
+                .min(dist_seg(a, c, d))
+                .min(dist_seg(b, c, d))
+                .min(dist_seg(c, a, b))
+                .min(dist_seg(d, a, b));
         }
     }
     best
@@ -176,7 +186,9 @@ fn width(r: &[P]) -> f64 {
             if l <= 0.0 {
                 return f64::MAX;
             }
-            r.iter().map(|q| cross(a, b, *q).abs() / l).fold(0.0, f64::max)
+            r.iter()
+                .map(|q| cross(a, b, *q).abs() / l)
+                .fold(0.0, f64::max)
         })
         .fold(f64::MAX, f64::min)
 }
@@ -190,7 +202,9 @@ fn bbox_gap(a: &[P], b: &[P]) -> f64 {
 }
 
 fn points(v: &J, path: &str) -> Result<Vec<P>, String> {
-    let a = v.as_array().ok_or(format!("{path}: a list of [x, y] in metres"))?;
+    let a = v
+        .as_array()
+        .ok_or(format!("{path}: a list of [x, y] in metres"))?;
     let mut out = Vec::with_capacity(a.len());
     for (i, q) in a.iter().enumerate() {
         match (q[0].as_f64(), q[1].as_f64()) {
@@ -211,7 +225,10 @@ fn points(v: &J, path: &str) -> Result<Vec<P>, String> {
 /// The request as the tool and the command line give it: `plots` [{id, ring, overrides}],
 /// `streets` [ring], `spec` the shared brief and `rules` the shared rules (merged into it).
 pub fn read(args: &J) -> Result<BlockInput, String> {
-    let list = args["plots"].as_array().filter(|a| !a.is_empty()).ok_or("plots: a list of {id, ring, overrides}")?;
+    let list = args["plots"]
+        .as_array()
+        .filter(|a| !a.is_empty())
+        .ok_or("plots: a list of {id, ring, overrides}")?;
     let mut plots: Vec<Plot> = Vec::with_capacity(list.len());
     for (i, p) in list.iter().enumerate() {
         let id = match &p["id"] {
@@ -224,9 +241,15 @@ pub fn read(args: &J) -> Result<BlockInput, String> {
         }
         let patch = p["overrides"].clone();
         if !(patch.is_null() || patch.is_object()) {
-            return Err(format!("plots[{i}].overrides: a merge patch on the shared spec"));
+            return Err(format!(
+                "plots[{i}].overrides: a merge patch on the shared spec"
+            ));
         }
-        plots.push(Plot { id, ring: points(&p["ring"], &format!("plots[{i}].ring"))?, patch });
+        plots.push(Plot {
+            id,
+            ring: points(&p["ring"], &format!("plots[{i}].ring"))?,
+            patch,
+        });
     }
     let mut streets = vec![];
     if let Some(a) = args["streets"].as_array() {
@@ -250,14 +273,21 @@ pub fn read(args: &J) -> Result<BlockInput, String> {
         }
         merge_patch(&mut base["rules"], &args["rules"]);
     }
-    Ok(BlockInput { plots, streets, base })
+    Ok(BlockInput {
+        plots,
+        streets,
+        base,
+    })
 }
 
 fn rules_of(patches: &[&J]) -> Result<RuleSet, String> {
     let mut rs = RuleSet::new();
     for p in patches.iter().filter(|p| !p.is_null()) {
         rs.apply_patch(Layer::Brief, p).map_err(|e| {
-            e.iter().map(|x| format!("rules.{}: {}", x.rule, x.msg)).collect::<Vec<_>>().join("; ")
+            e.iter()
+                .map(|x| format!("rules.{}: {}", x.rule, x.msg))
+                .collect::<Vec<_>>()
+                .join("; ")
         })?;
     }
     Ok(rs)
@@ -265,7 +295,10 @@ fn rules_of(patches: &[&J]) -> Result<RuleSet, String> {
 
 fn option(rs: &RuleSet, id: &str) -> String {
     let d = def(id).unwrap_or_else(|| panic!("rule {id} is not in rules.json"));
-    d.options.get(rs.get(id) as usize).cloned().unwrap_or_default()
+    d.options
+        .get(rs.get(id) as usize)
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// Kind of every plot edge: on a street when its middle lies on or in a street area, shared
@@ -280,12 +313,20 @@ fn edges_of(rings: &[Vec<P>], streets: &[Vec<P>], near: f64) -> Vec<Vec<Edge>> {
                 .map(|e| {
                     let (a, b) = (r[e], r[(e + 1) % n]);
                     let mid = ((a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5);
-                    if streets.iter().any(|s| crate::check::inside(s, mid) || dist_ring(mid, s) <= near) {
+                    if streets
+                        .iter()
+                        .any(|s| crate::check::inside(s, mid) || dist_ring(mid, s) <= near)
+                    {
                         return Edge::Street;
                     }
-                    let js: Vec<usize> =
-                        (0..rings.len()).filter(|&j| j != i && dist_ring(mid, &rings[j]) <= near).collect();
-                    if js.is_empty() { Edge::Free } else { Edge::Shared(js) }
+                    let js: Vec<usize> = (0..rings.len())
+                        .filter(|&j| j != i && dist_ring(mid, &rings[j]) <= near)
+                        .collect();
+                    if js.is_empty() {
+                        Edge::Free
+                    } else {
+                        Edge::Shared(js)
+                    }
                 })
                 .collect()
         })
@@ -303,13 +344,21 @@ fn corner(r: &[P], edges: &[Edge]) -> bool {
             ((b.0 - a.0) / l, (b.1 - a.1) / l)
         })
         .collect();
-    dirs.iter().enumerate().any(|(k, u)| dirs[k + 1..].iter().any(|w| (u.0 * w.1 - u.1 * w.0).abs() > 0.5))
+    dirs.iter().enumerate().any(|(k, u)| {
+        dirs[k + 1..]
+            .iter()
+            .any(|w| (u.0 * w.1 - u.1 * w.0).abs() > 0.5)
+    })
 }
 
 fn foot(p: P, a: P, b: P) -> P {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let l2 = dx * dx + dy * dy;
-    let t = if l2 > 0.0 { (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+    let t = if l2 > 0.0 {
+        (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     (a.0 + dx * t, a.1 + dy * t)
 }
 
@@ -319,7 +368,12 @@ fn nearest(a: P, b: P, r: &[P]) -> (f64, P, P) {
     let mut best = (f64::MAX, a, a);
     for j in 0..m {
         let (c, d) = (r[j], r[(j + 1) % m]);
-        for (p, q) in [(a, foot(a, c, d)), (b, foot(b, c, d)), (foot(c, a, b), c), (foot(d, a, b), d)] {
+        for (p, q) in [
+            (a, foot(a, c, d)),
+            (b, foot(b, c, d)),
+            (foot(c, a, b), c),
+            (foot(d, a, b), d),
+        ] {
             let l = (q.0 - p.0).hypot(q.1 - p.1);
             if l < best.0 {
                 best = (l, p, q);
@@ -347,7 +401,15 @@ struct Around<'a> {
 /// Set-back of each edge of plot `i` for the heights `h`, with the rule behind each. A plot that
 /// does not touch this one but stands closer than the clear distance pushes the edges that face
 /// it back by their share of the rest, so the two buildings keep it whatever lies between.
-fn setbacks(i: usize, edges: &[Edge], rs: &RuleSet, h: &[f64], spacing: f64, sun: f64, at: &Around<'_>) -> Vec<(f64, String)> {
+fn setbacks(
+    i: usize,
+    edges: &[Edge],
+    rs: &RuleSet,
+    h: &[f64],
+    spacing: f64,
+    sun: f64,
+    at: &Around<'_>,
+) -> Vec<(f64, String)> {
     let side = rs.get("block.side_setback");
     let near = rs.get("block.street_tol");
     let ring = &at.rings[i];
@@ -357,7 +419,10 @@ fn setbacks(i: usize, edges: &[Edge], rs: &RuleSet, h: &[f64], spacing: f64, sun
         .enumerate()
         .map(|(k, e)| {
             let mut best = match e {
-                Edge::Street => (rs.get("block.street_setback"), "block.street_setback".to_string()),
+                Edge::Street => (
+                    rs.get("block.street_setback"),
+                    "block.street_setback".to_string(),
+                ),
                 Edge::Free => (side, "block.side_setback".to_string()),
                 Edge::Shared(js) => {
                     let mut best = (side, "block.side_setback".to_string());
@@ -390,7 +455,10 @@ fn setbacks(i: usize, edges: &[Edge], rs: &RuleSet, h: &[f64], spacing: f64, sun
                 let (need, why) = need_of(h[i].max(h[j]), spacing, sun);
                 let s = (need - d) * 0.5 / facing;
                 if s > best.0 {
-                    best = (s, format!("half of {why} less the {d:.2} m to plot {}", at.ids[j]));
+                    best = (
+                        s,
+                        format!("half of {why} less the {d:.2} m to plot {}", at.ids[j]),
+                    );
                 }
             }
             best
@@ -403,9 +471,14 @@ fn overlap(r: &[P], s: &[P]) -> bool {
     let t = tol();
     let deep = |r: &[P], s: &[P]| {
         let k = s.len() as f64;
-        let mid = (s.iter().map(|q| q.0).sum::<f64>() / k, s.iter().map(|q| q.1).sum::<f64>() / k);
+        let mid = (
+            s.iter().map(|q| q.0).sum::<f64>() / k,
+            s.iter().map(|q| q.1).sum::<f64>() / k,
+        );
         let own = crate::check::inside(s, mid).then_some(&mid);
-        s.iter().chain(own).any(|q| crate::check::inside(r, *q) && dist_ring(*q, r) > t)
+        s.iter()
+            .chain(own)
+            .any(|q| crate::check::inside(r, *q) && dist_ring(*q, r) > t)
     };
     let (n, m) = (r.len(), s.len());
     deep(r, s)
@@ -415,7 +488,14 @@ fn overlap(r: &[P], s: &[P]) -> bool {
 
 /// The brief of one plot: the shared brief, the plot's patch, then what the rules decided where
 /// neither names it. Plot rings go in relative to `origin`, the plot's south-west corner.
-fn brief_of(base: &J, plot: &Plot, ring: &[P], program: Option<&str>, floors: Option<u32>, sb: &[f64]) -> J {
+fn brief_of(
+    base: &J,
+    plot: &Plot,
+    ring: &[P],
+    program: Option<&str>,
+    floors: Option<u32>,
+    sb: &[f64],
+) -> J {
     let mut b = base.clone();
     merge_patch(&mut b, &plot.patch);
     let ((ox, oy), _) = footprint::bbox(ring);
@@ -457,18 +537,27 @@ pub fn plan(input: &BlockInput) -> Result<BlockPlan, String> {
     let n = input.plots.len();
     let mut rs = Vec::with_capacity(n);
     for p in &input.plots {
-        rs.push(rules_of(&[&input.base["rules"], &p.patch["rules"]]).map_err(|e| format!("plot {}: {e}", p.id))?);
+        rs.push(
+            rules_of(&[&input.base["rules"], &p.patch["rules"]])
+                .map_err(|e| format!("plot {}: {e}", p.id))?,
+        );
     }
     let rings: Vec<Vec<P>> = input.plots.iter().map(|p| p.ring.clone()).collect();
     for i in 0..n {
         for j in i + 1..n {
             if overlap(&rings[i], &rings[j]) {
-                return Err(format!("plots {} and {} overlap: every building needs its own plot", input.plots[i].id, input.plots[j].id));
+                return Err(format!(
+                    "plots {} and {} overlap: every building needs its own plot",
+                    input.plots[i].id, input.plots[j].id
+                ));
             }
         }
     }
     let ids: Vec<&str> = input.plots.iter().map(|p| p.id.as_str()).collect();
-    let at = Around { rings: &rings, ids: &ids };
+    let at = Around {
+        rings: &rings,
+        ids: &ids,
+    };
     let edges = edges_of(&rings, &input.streets, near);
     let mut why: Vec<Vec<String>> = vec![vec![]; n];
     // the program: named by the brief or the plot, else by the street rule
@@ -489,7 +578,9 @@ pub fn plan(input: &BlockInput) -> Result<BlockPlan, String> {
             program[i] = Some(p);
         }
         if !edges[i].contains(&Edge::Street) {
-            why[i].push("no edge on a street: reached across the neighbours (block.fire_access)".into());
+            why[i].push(
+                "no edge on a street: reached across the neighbours (block.fire_access)".into(),
+            );
         }
     }
     // floor heights and fixed storeys from the brief as parsed, spacing-only set-backs first
@@ -497,15 +588,29 @@ pub fn plan(input: &BlockInput) -> Result<BlockPlan, String> {
     let mut floors: Vec<u32> = vec![0; n];
     let mut fh: Vec<f64> = vec![0.0; n];
     for i in 0..n {
-        let sb: Vec<f64> = setbacks(i, &edges[i], &rs[i], &zero, spacing, sun, &at).into_iter().map(|s| s.0).collect();
-        let env = super::site::inset_edges(&rings[i], &sb)
-            .ok_or_else(|| format!("plot {}: the set-backs leave nothing of it (block.street_setback, block.spacing)", input.plots[i].id))?;
+        let sb: Vec<f64> = setbacks(i, &edges[i], &rs[i], &zero, spacing, sun, &at)
+            .into_iter()
+            .map(|s| s.0)
+            .collect();
+        let env = super::site::inset_edges(&rings[i], &sb).ok_or_else(|| {
+            format!(
+                "plot {}: the set-backs leave nothing of it (block.street_setback, block.spacing)",
+                input.plots[i].id
+            )
+        })?;
         let lo = rs[i].get("block.storeys_min") as u32;
         let hi = (rs[i].get("block.storeys_max") as u32).max(lo);
         let far = rs[i].get("block.far_target");
         let want = (far * area(&rings[i]) / area(&env)).round().max(1.0) as u32;
         let f = want.clamp(lo, hi);
-        let probe = brief_of(&input.base, &input.plots[i], &rings[i], program[i].as_deref(), (!fixed_floors[i]).then_some(f), &sb);
+        let probe = brief_of(
+            &input.base,
+            &input.plots[i],
+            &rings[i],
+            program[i].as_deref(),
+            (!fixed_floors[i]).then_some(f),
+            &sb,
+        );
         let spec = parse_spec(&probe).map_err(|e| format!("plot {}: {e}", input.plots[i].id))?;
         floors[i] = spec.floors;
         // mean storey: tall levels count in the plot height
@@ -518,24 +623,53 @@ pub fn plan(input: &BlockInput) -> Result<BlockPlan, String> {
             ));
         }
     }
-    let lo: Vec<u32> = rs.iter().map(|r| r.get("block.storeys_min") as u32).collect();
-    let heights = |floors: &[u32]| -> Vec<f64> { (0..n).map(|i| f64::from(floors[i]) * fh[i] + allowance).collect() };
+    let lo: Vec<u32> = rs
+        .iter()
+        .map(|r| r.get("block.storeys_min") as u32)
+        .collect();
+    let heights = |floors: &[u32]| -> Vec<f64> {
+        (0..n)
+            .map(|i| f64::from(floors[i]) * fh[i] + allowance)
+            .collect()
+    };
     // plots that share an edge, and plots near enough for the clear distance to reach across
     let neighbours = |i: usize, h: &[f64]| -> Vec<usize> {
-        let mut js: Vec<usize> = edges[i].iter().flat_map(|e| if let Edge::Shared(js) = e { js.clone() } else { vec![] }).collect();
-        js.extend((0..n).filter(|&j| j != i && ring_gap(&rings[i], &rings[j]) < need_of(h[i].max(h[j]), spacing, sun).0));
+        let mut js: Vec<usize> = edges[i]
+            .iter()
+            .flat_map(|e| {
+                if let Edge::Shared(js) = e {
+                    js.clone()
+                } else {
+                    vec![]
+                }
+            })
+            .collect();
+        js.extend((0..n).filter(|&j| {
+            j != i && ring_gap(&rings[i], &rings[j]) < need_of(h[i].max(h[j]), spacing, sun).0
+        }));
         js.sort_unstable();
         js.dedup();
         js
     };
     let sb_all = loop {
         let h = heights(&floors);
-        let sb_all: Vec<Vec<(f64, String)>> = (0..n).map(|i| setbacks(i, &edges[i], &rs[i], &h, spacing, sun, &at)).collect();
+        let sb_all: Vec<Vec<(f64, String)>> = (0..n)
+            .map(|i| setbacks(i, &edges[i], &rs[i], &h, spacing, sun, &at))
+            .collect();
         let env_all: Vec<Option<Vec<P>>> = (0..n)
-            .map(|i| super::site::inset_edges(&rings[i], &sb_all[i].iter().map(|s| s.0).collect::<Vec<_>>()))
+            .map(|i| {
+                super::site::inset_edges(
+                    &rings[i],
+                    &sb_all[i].iter().map(|s| s.0).collect::<Vec<_>>(),
+                )
+            })
             .collect();
         let bad: Vec<usize> = (0..n)
-            .filter(|&i| env_all[i].as_ref().is_none_or(|e| width(e) + tol() < rs[i].get("block.min_width")))
+            .filter(|&i| {
+                env_all[i]
+                    .as_ref()
+                    .is_none_or(|e| width(e) + tol() < rs[i].get("block.min_width"))
+            })
             .collect();
         if bad.is_empty() {
             break sb_all;
@@ -570,8 +704,16 @@ pub fn plan(input: &BlockInput) -> Result<BlockPlan, String> {
                         .filter(|&k| fixed_floors[k])
                         .map(|k| format!("{} {} storeys", input.plots[k].id, floors[k]))
                         .collect();
-                    let kept = if kept.is_empty() { String::new() } else { format!(", storeys the brief asks are kept ({})", kept.join(", ")) };
-                    format!("plot {}: narrower than block.min_width {} inside its set-backs{kept}", input.plots[i].id, rs[i].get("block.min_width"))
+                    let kept = if kept.is_empty() {
+                        String::new()
+                    } else {
+                        format!(", storeys the brief asks are kept ({})", kept.join(", "))
+                    };
+                    format!(
+                        "plot {}: narrower than block.min_width {} inside its set-backs{kept}",
+                        input.plots[i].id,
+                        rs[i].get("block.min_width")
+                    )
                 })
                 .collect();
             return Err(format!(
@@ -587,13 +729,26 @@ pub fn plan(input: &BlockInput) -> Result<BlockPlan, String> {
         for (e, s) in sb_all[i].iter().enumerate() {
             why[i].push(format!("edge {e}: set back {:.2} m ({})", s.0, s.1));
         }
-        let brief = brief_of(&input.base, &input.plots[i], &rings[i], program[i].as_deref(), (!fixed_floors[i]).then_some(floors[i]), &sb);
+        let brief = brief_of(
+            &input.base,
+            &input.plots[i],
+            &rings[i],
+            program[i].as_deref(),
+            (!fixed_floors[i]).then_some(floors[i]),
+            &sb,
+        );
         plots.push(PlotPlan {
             id: input.plots[i].id.clone(),
             ring: rings[i].clone(),
             edges: edges[i].clone(),
             setbacks: sb,
-            program: program[i].clone().unwrap_or_else(|| brief["typology"].as_str().or(brief["preset"].as_str()).unwrap_or_default().to_string()),
+            program: program[i].clone().unwrap_or_else(|| {
+                brief["typology"]
+                    .as_str()
+                    .or(brief["preset"].as_str())
+                    .unwrap_or_default()
+                    .to_string()
+            }),
             floors: floors[i],
             height: h[i],
             brief,
@@ -616,9 +771,16 @@ pub fn build_one(brief: &J) -> Result<Built, String> {
     let project = build_project(&spec).map_err(|e| e.to_string())?;
     let gates = check_project(&spec, &project);
     if !gates.passed() {
-        return Err(format!("the project fails its gates: {}", gates.failures.join("; ")));
+        return Err(format!(
+            "the project fails its gates: {}",
+            gates.failures.join("; ")
+        ));
     }
-    Ok(Built { spec, project, gates })
+    Ok(Built {
+        spec,
+        project,
+        gates,
+    })
 }
 
 /// Threads the machine offers.
@@ -681,14 +843,24 @@ pub fn height(p: &GProject, allowance: f64) -> f64 {
 /// and sun rules, and within reach of a street.
 pub fn check(plan: &BlockPlan, built: &[&GProject]) -> BlockReport {
     let tol = tol();
-    let mut out = BlockReport { min_gap: f64::MAX, ..BlockReport::default() };
+    let mut out = BlockReport {
+        min_gap: f64::MAX,
+        ..BlockReport::default()
+    };
     let rings: Vec<Vec<&[P]>> = built.iter().map(|p| outlines(p)).collect();
-    let hs: Vec<f64> = built.iter().map(|p| height(p, plan.roof_allowance)).collect();
+    let hs: Vec<f64> = built
+        .iter()
+        .map(|p| height(p, plan.roof_allowance))
+        .collect();
     let mut nearest = vec![f64::MAX; built.len()];
     for (i, pp) in plan.plots.iter().enumerate() {
-        let out_of = rings[i].iter().flat_map(|r| r.iter()).any(|q| !crate::check::inside(&pp.ring, *q) && dist_ring(*q, &pp.ring) > tol);
+        let out_of = rings[i]
+            .iter()
+            .flat_map(|r| r.iter())
+            .any(|q| !crate::check::inside(&pp.ring, *q) && dist_ring(*q, &pp.ring) > tol);
         if out_of {
-            out.failures.push(format!("plot {}: the building leaves its plot", pp.id));
+            out.failures
+                .push(format!("plot {}: the building leaves its plot", pp.id));
         }
     }
     for i in 0..built.len() {
@@ -701,15 +873,22 @@ pub fn check(plan: &BlockPlan, built: &[&GProject]) -> BlockReport {
                     continue;
                 }
             }
-            let gap = rings[i].iter().flat_map(|a| rings[j].iter().map(move |b| ring_gap(a, b))).fold(f64::MAX, f64::min);
+            let gap = rings[i]
+                .iter()
+                .flat_map(|a| rings[j].iter().map(move |b| ring_gap(a, b)))
+                .fold(f64::MAX, f64::min);
             nearest[i] = nearest[i].min(gap);
             nearest[j] = nearest[j].min(gap);
             out.min_gap = out.min_gap.min(gap);
             let (a, b) = (&plan.plots[i].id, &plan.plots[j].id);
             if gap <= tol {
-                out.failures.push(format!("plots {a} and {b}: the buildings overlap"));
+                out.failures
+                    .push(format!("plots {a} and {b}: the buildings overlap"));
             } else if gap + tol < plan.spacing {
-                out.failures.push(format!("plots {a} and {b}: {gap:.2} m apart, block.spacing asks {}", plan.spacing));
+                out.failures.push(format!(
+                    "plots {a} and {b}: {gap:.2} m apart, block.spacing asks {}",
+                    plan.spacing
+                ));
             } else if gap + tol < need {
                 out.failures.push(format!(
                     "plots {a} and {b}: {gap:.2} m apart, block.sun_ratio {} x {tall:.1} m asks {need:.2}",
@@ -720,10 +899,21 @@ pub fn check(plan: &BlockPlan, built: &[&GProject]) -> BlockReport {
     }
     for (i, p) in built.iter().enumerate() {
         let ground = rings[i].first().copied().unwrap_or(&[]);
-        let street_gap = plan.streets.iter().map(|s| ring_gap(ground, s)).fold(f64::MAX, f64::min);
+        let street_gap = plan
+            .streets
+            .iter()
+            .map(|s| ring_gap(ground, s))
+            .fold(f64::MAX, f64::min);
         if street_gap > plan.fire_access + tol {
-            let d = if street_gap == f64::MAX { "no street given".to_string() } else { format!("{street_gap:.1} m from a street") };
-            out.failures.push(format!("plot {}: {d}, block.fire_access asks at most {}", plan.plots[i].id, plan.fire_access));
+            let d = if street_gap == f64::MAX {
+                "no street given".to_string()
+            } else {
+                format!("{street_gap:.1} m from a street")
+            };
+            out.failures.push(format!(
+                "plot {}: {d}, block.fire_access asks at most {}",
+                plan.plots[i].id, plan.fire_access
+            ));
         }
         let gfa: f64 = p.storeys.iter().map(|s| area(&s.layout.slab)).sum();
         out.facts.push(Facts {
@@ -765,7 +955,10 @@ pub fn clearance(a: &GProject, b: &GProject, rules: &J) -> Result<Clearance, Str
     let rs = rules_of(&[rules])?;
     let allowance = rs.get("block.roof_allowance");
     let (ra, rb) = (outlines(a), outlines(b));
-    let gap = ra.iter().flat_map(|x| rb.iter().map(move |y| ring_gap(x, y))).fold(f64::MAX, f64::min);
+    let gap = ra
+        .iter()
+        .flat_map(|x| rb.iter().map(move |y| ring_gap(x, y)))
+        .fold(f64::MAX, f64::min);
     let tall = height(a, allowance).max(height(b, allowance));
     let (need, rule) = need_of(tall, rs.get("block.spacing"), rs.get("block.sun_ratio"));
     Ok(Clearance { gap, need, rule })
@@ -773,7 +966,10 @@ pub fn clearance(a: &GProject, b: &GProject, rules: &J) -> Result<Clearance, Str
 
 /// Box of a building's outlines, m.
 pub fn extent(p: &GProject) -> Option<(P, P)> {
-    let all: Vec<P> = outlines(p).into_iter().flat_map(|r| r.iter().copied()).collect();
+    let all: Vec<P> = outlines(p)
+        .into_iter()
+        .flat_map(|r| r.iter().copied())
+        .collect();
     (!all.is_empty()).then(|| footprint::bbox(&all))
 }
 
@@ -784,7 +980,13 @@ fn spread(rings: &[&[P]]) -> f64 {
     rings
         .iter()
         .flat_map(|r| r.iter())
-        .map(|q| (x0 - q.0).max(q.0 - x1).max(y0 - q.1).max(q.1 - y1).max(0.0))
+        .map(|q| {
+            (x0 - q.0)
+                .max(q.0 - x1)
+                .max(y0 - q.1)
+                .max(q.1 - y1)
+                .max(0.0)
+        })
         .fold(0.0, f64::max)
 }
 
@@ -812,13 +1014,25 @@ pub fn generate(input: &BlockInput, workers: usize) -> Result<Block, String> {
     let t = Instant::now();
     let report = check(&plan, &built.iter().map(|b| &b.project).collect::<Vec<_>>());
     let t_check = ms(t);
-    Ok(Block { plan, built, report, ms: [t_plan, t_build, t_check], workers: workers.clamp(1, briefs.len().max(1)) })
+    Ok(Block {
+        plan,
+        built,
+        report,
+        ms: [t_plan, t_build, t_check],
+        workers: workers.clamp(1, briefs.len().max(1)),
+    })
 }
 
 impl BlockReport {
     /// What the assistant hears about the block.
     pub fn to_json(&self) -> J {
-        let r = |x: f64| if x == f64::MAX { J::Null } else { json!((x * 1000.0).round() / 1000.0) };
+        let r = |x: f64| {
+            if x == f64::MAX {
+                J::Null
+            } else {
+                json!((x * 1000.0).round() / 1000.0)
+            }
+        };
         json!({
             "passed": self.failures.is_empty(),
             "failures": self.failures,

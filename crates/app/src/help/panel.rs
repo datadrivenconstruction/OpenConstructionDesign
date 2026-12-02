@@ -3,13 +3,13 @@
 //! Help window (F1): topic search on the left, the topic on the right (what it is, steps, keys, tips);
 //! topic commands are buttons that run the command; links to other topics.
 use crate::ui_kit as kit;
+use crate::ui_kit::KitScroll;
 use ddc_ui::help::{Block, Inline, Library, Topic, REQUIRED};
 use ddc_ui::theme::{self, layout, space, Role};
 use ddc_ui::widgets::table::{row_colors, RowState};
 use ddc_ui::widgets::{self, Button, TextField};
 use ddc_ui::{Catalog, Registry, Theme};
 use egui::{self, Align, RichText, Sense, Vec2};
-use crate::ui_kit::KitScroll;
 
 /// Shortcut shown in the back button tooltip; the key itself is handled in `show`.
 const BACK_KEYS: &str = "Alt+Left";
@@ -200,7 +200,9 @@ pub fn show(
             let th = theme::of(ui.ctx());
             // the window keeps to the screen whatever a topic holds: columns are sized from
             // this width and never from what the rows ask for
-            let total = ui.available_width().min(ui.ctx().screen_rect().width() - 64.0);
+            let total = ui
+                .available_width()
+                .min(ui.ctx().screen_rect().width() - 64.0);
             ui.set_max_width(total.max(layout::PROP_KEY_MAX));
             ui.horizontal_wrapped(|ui| {
                 let can_back = !p.back.is_empty();
@@ -242,9 +244,14 @@ pub fn show(
                     // wide enough for the longest topic title in both languages
                     ui.set_width(list_w);
                     // rows stay out of the topic beside them
-                    let x = ui.max_rect().x_range().expand(ui.visuals().clip_rect_margin);
+                    let x = ui
+                        .max_rect()
+                        .x_range()
+                        .expand(ui.visuals().clip_rect_margin);
                     let clip = ui.clip_rect();
-                    ui.set_clip_rect(clip.intersect(egui::Rect::from_x_y_ranges(x, clip.y_range())));
+                    ui.set_clip_rect(
+                        clip.intersect(egui::Rect::from_x_y_ranges(x, clip.y_range())),
+                    );
                     egui::ScrollArea::vertical()
                         .id_salt("ddc.help.list")
                         .max_height(h)
@@ -440,7 +447,10 @@ mod tests {
             assert!(!p.enabled);
             assert_eq!(p.label, "no.such.command");
             assert!(p.keys.is_empty());
-            assert_ne!(p.reason, "help_nav.help.unknown_cmd", "string is translated");
+            assert_ne!(
+                p.reason, "help_nav.help.unknown_cmd",
+                "string is translated"
+            );
             assert!(!p.reason.is_empty());
             assert!(ddc_ui::icons::source(&p.icon).is_some());
         }

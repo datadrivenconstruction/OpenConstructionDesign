@@ -17,13 +17,26 @@ fn near(a: V2, b: V2) -> bool {
 /// Plane through `o` with normal `n` (unit length not needed).
 fn world(o: (f64, f64, f64), n: (f64, f64, f64)) -> World {
     let n = DVec3::new(n.0, n.1, n.2).normalize();
-    let u = if n.z.abs() > 0.999 { DVec3::X } else { DVec3::Z.cross(n).normalize() };
-    World { origin: DVec3::new(o.0, o.1, o.2), u, n }
+    let u = if n.z.abs() > 0.999 {
+        DVec3::X
+    } else {
+        DVec3::Z.cross(n).normalize()
+    };
+    World {
+        origin: DVec3::new(o.0, o.1, o.2),
+        u,
+        n,
+    }
 }
 
 fn shown(w: World) -> Option<Shown> {
     let source = crate::edit3d::plane::Source::Face;
-    Some(Shown { plane: w, name: "Slope".into(), source, rev: 0 })
+    Some(Shown {
+        plane: w,
+        name: "Slope".into(),
+        source,
+        rev: 0,
+    })
 }
 
 /// The segment lies on the line `y = k x + c` within the box, end to end.
@@ -62,7 +75,9 @@ fn plan_trace_of_vertical_inclined_and_horizontal_planes() {
     let d = world((1.0, 0.0, 0.0), (1.0, -1.0, 0.0));
     on_line(d.plan_trace(0.0, LO, HI).unwrap(), |x| x - 1.0);
     // horizontal planes never cut a plan level
-    assert!(world((0.0, 0.0, 3.0), (0.0, 0.0, 1.0)).plan_trace(3.0, LO, HI).is_none());
+    assert!(world((0.0, 0.0, 3.0), (0.0, 0.0, 1.0))
+        .plan_trace(3.0, LO, HI)
+        .is_none());
     // a trace outside the drawn box is not drawn
     assert!(v.plan_trace(0.0, v2(10.0, 10.0), v2(20.0, 20.0)).is_none());
 }
@@ -94,7 +109,10 @@ fn section_trace_in_section_coordinates() {
 fn world_and_scene_frames_round_trip_across_levels() {
     let w = world((1.0, 2.0, 5.0), (0.0, -1.0, 1.0));
     let p = w.to_scene(3.0, crate::edit3d::plane::Source::Face);
-    assert!((p.origin.z - 2.0).abs() < 1e-6, "scene z counts from the level");
+    assert!(
+        (p.origin.z - 2.0).abs() < 1e-6,
+        "scene z counts from the level"
+    );
     assert!(p.u.dot(p.v).abs() < 1e-6 && p.u.dot(p.n).abs() < 1e-6 && p.v.dot(p.n).abs() < 1e-6);
     let back = p.to_world(3.0);
     assert!((back.origin - w.origin).length() < 1e-5);
@@ -112,7 +130,10 @@ fn plan_snaps_onto_the_trace_and_its_crossings() {
     // a vertical plane along y = 3: the cursor 5 cm off it lands on it
     ed.work_plane = shown(world((0.0, 3.0, 0.0), (0.0, 1.0, 0.0)));
     let l = ed.snap_list(v2(4.0, 3.05), None, r, None);
-    let s = l.iter().find(|s| s.kind == SnapKind::WorkPlane).expect("work plane snap");
+    let s = l
+        .iter()
+        .find(|s| s.kind == SnapKind::WorkPlane)
+        .expect("work plane snap");
     assert!(near(s.p, v2(4.0, 3.0)), "{:?}", s.p);
     assert_eq!(l[0].kind, SnapKind::WorkPlane, "{l:?}");
     // a plane crossing the wall: the crossing with the wall axis wins over the line
@@ -123,7 +144,10 @@ fn plan_snaps_onto_the_trace_and_its_crossings() {
     // an inclined plane snaps along its trace on the view level only
     ed.work_plane = shown(world((0.0, 5.0, ed.elevation), (0.0, -1.0, 1.0)));
     let l = ed.snap_list(v2(2.0, 5.04), None, r, None);
-    let s = l.iter().find(|s| s.kind == SnapKind::WorkPlane).expect("trace on the level");
+    let s = l
+        .iter()
+        .find(|s| s.kind == SnapKind::WorkPlane)
+        .expect("trace on the level");
     assert!(near(s.p, v2(2.0, 5.0)), "{:?}", s.p);
     // a horizontal plane has no plan trace and gives no snap
     ed.work_plane = shown(world((0.0, 0.0, ed.elevation + 1.0), (0.0, 0.0, 1.0)));
@@ -156,7 +180,9 @@ fn the_3d_plane_reaches_the_editor_only_when_the_user_set_one() {
     assert!(a.ed.work_plane.is_none(), "the level plane is not shown");
     let w = world((0.0, 0.0, 2.0), (1.0, 0.0, 0.0));
     let elev = a.ed.elevation;
-    a.view.e3.set_world_plane(&w, crate::edit3d::plane::Source::Face, elev);
+    a.view
+        .e3
+        .set_world_plane(&w, crate::edit3d::plane::Source::Face, elev);
     sync(&mut a);
     let s = a.ed.work_plane.clone().expect("shown");
     assert!((s.plane.origin - w.origin).length() < 1e-5);

@@ -99,8 +99,15 @@ pub(crate) fn check(
                 if same_cell(cells.get(keep), ka, cells.get(copy), kb) {
                     continue;
                 }
-                let tpl = if g.names_row { DUP_COL_ID.1 } else { DUP_COL_DIFFERS.1 };
-                let (a, b) = (cell_ref(s.name, r, col(keep)), cell_ref(s.name, r, col(copy)));
+                let tpl = if g.names_row {
+                    DUP_COL_ID.1
+                } else {
+                    DUP_COL_DIFFERS.1
+                };
+                let (a, b) = (
+                    cell_ref(s.name, r, col(keep)),
+                    cell_ref(s.name, r, col(copy)),
+                );
                 rep.rejected.push(Rejection {
                     sheet: s.name.into(),
                     // row 0 stops the whole import: the row itself is in doubt

@@ -230,13 +230,24 @@ fn assert_no_op_reimport(m: &mut Model, p: &Path) {
 #[test]
 fn export_has_column_and_beam_params() {
     let (mut m, ids) = model();
-    let mark = m.add_param(&spec("Mark", ParamType::Text, false, &["col"])).unwrap();
-    let load = m.add_param(&spec("Load", ParamType::Number, false, &["beam"])).unwrap();
-    let fire = m.add_param(&spec("Fire", ParamType::Text, true, &["col", "beam"])).unwrap();
+    let mark = m
+        .add_param(&spec("Mark", ParamType::Text, false, &["col"]))
+        .unwrap();
+    let load = m
+        .add_param(&spec("Load", ParamType::Number, false, &["beam"]))
+        .unwrap();
+    let fire = m
+        .add_param(&spec("Fire", ParamType::Text, true, &["col", "beam"]))
+        .unwrap();
     m.set_param_values(&[
         pv(mark, "col", ids.col, PVal::Text("C-1".into())),
         pv(load, "beam", ids.beam, PVal::Num(12.5)),
-        pv(fire, "member_type", ids.member_type, PVal::Text("R90".into())),
+        pv(
+            fire,
+            "member_type",
+            ids.member_type,
+            PVal::Text("R90".into()),
+        ),
     ])
     .unwrap();
     let p = export(&m, "cb");
@@ -246,7 +257,10 @@ fn export_has_column_and_beam_params() {
     assert_eq!(g[r][col(&g, "level")].to_string(), "L1");
     assert_eq!(g[r][col(&g, "type")].to_string(), "C400");
     assert!((g[r][col(&g, "x [m] (read-only)")].as_f64().unwrap() - 1.0).abs() < 1e-12);
-    assert!(!g[0].iter().any(|h| h.to_string() == "Load"), "beam parameter on Columns");
+    assert!(
+        !g[0].iter().any(|h| h.to_string() == "Load"),
+        "beam parameter on Columns"
+    );
     let b = read_sheet(&p, BEAMS);
     let r = row_of(&b, ids.beam);
     assert!((b[r][col(&b, "Load")].as_f64().unwrap() - 12.5).abs() < 1e-12);
@@ -260,8 +274,12 @@ fn export_has_column_and_beam_params() {
 #[test]
 fn roof_param_edit_round_trips() {
     let (mut m, ids) = model();
-    let cover = m.add_param(&spec("Cover", ParamType::Text, false, &["roof"])).unwrap();
-    let gap = m.add_param(&spec("Gap", ParamType::Length, false, &["ceiling"])).unwrap();
+    let cover = m
+        .add_param(&spec("Cover", ParamType::Text, false, &["roof"]))
+        .unwrap();
+    let gap = m
+        .add_param(&spec("Gap", ParamType::Length, false, &["ceiling"]))
+        .unwrap();
     m.set_param_values(&[pv(cover, "roof", ids.roof, PVal::Text("slate".into()))])
         .unwrap();
     let p = export(&m, "roof_src");
@@ -317,11 +335,20 @@ fn roof_param_edit_round_trips() {
 #[test]
 fn instance_and_type_param_edits_round_trip_in_one_step() {
     let (mut m, ids) = model();
-    let mark = m.add_param(&spec("Mark", ParamType::Text, false, &["col"])).unwrap();
-    let fire = m.add_param(&spec("Fire", ParamType::Text, true, &["col", "beam"])).unwrap();
+    let mark = m
+        .add_param(&spec("Mark", ParamType::Text, false, &["col"]))
+        .unwrap();
+    let fire = m
+        .add_param(&spec("Fire", ParamType::Text, true, &["col", "beam"]))
+        .unwrap();
     m.set_param_values(&[
         pv(mark, "col", ids.col, PVal::Text("C-1".into())),
-        pv(fire, "member_type", ids.member_type, PVal::Text("R90".into())),
+        pv(
+            fire,
+            "member_type",
+            ids.member_type,
+            PVal::Text("R90".into()),
+        ),
     ])
     .unwrap();
     let p = export(&m, "mix_src");
@@ -348,7 +375,10 @@ fn instance_and_type_param_edits_round_trip_in_one_step() {
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
     assert_eq!(rep.changes.len(), 2, "{:?}", rep.changes);
     assert_eq!(ops(&m), n + 1, "one Apply is one undo step");
-    assert_eq!(m.param_value(mark, "col", ids.col).unwrap(), Some(PVal::Text("C-2".into())));
+    assert_eq!(
+        m.param_value(mark, "col", ids.col).unwrap(),
+        Some(PVal::Text("C-2".into()))
+    );
     assert_eq!(
         m.param_value(fire, "member_type", ids.member_type).unwrap(),
         Some(PVal::Text("R120".into()))
@@ -359,9 +389,16 @@ fn instance_and_type_param_edits_round_trip_in_one_step() {
         .iter()
         .find(|i| i.sheet == COLUMNS && i.column == "Fire")
         .unwrap_or_else(|| panic!("no report entry for the type column: {:?}", rep.ignored));
-    assert!(ig.reason.contains("type parameter") && ig.reason.contains("types sheet"), "{}", ig.reason);
+    assert!(
+        ig.reason.contains("type parameter") && ig.reason.contains("types sheet"),
+        "{}",
+        ig.reason
+    );
     m.undo().unwrap();
-    assert_eq!(m.param_value(mark, "col", ids.col).unwrap(), Some(PVal::Text("C-1".into())));
+    assert_eq!(
+        m.param_value(mark, "col", ids.col).unwrap(),
+        Some(PVal::Text("C-1".into()))
+    );
     assert_eq!(
         m.param_value(fire, "member_type", ids.member_type).unwrap(),
         Some(PVal::Text("R90".into()))
@@ -372,10 +409,20 @@ fn instance_and_type_param_edits_round_trip_in_one_step() {
 fn slab_type_param_edit_round_trips() {
     let (mut m, ids) = model();
     let code = m
-        .add_param(&spec("Code", ParamType::Text, true, &["slab", "roof", "ceiling"]))
+        .add_param(&spec(
+            "Code",
+            ParamType::Text,
+            true,
+            &["slab", "roof", "ceiling"],
+        ))
         .unwrap();
-    m.set_param_values(&[pv(code, "slab_type", ids.slab_type, PVal::Text("D-1".into()))])
-        .unwrap();
+    m.set_param_values(&[pv(
+        code,
+        "slab_type",
+        ids.slab_type,
+        PVal::Text("D-1".into()),
+    )])
+    .unwrap();
     let p = export(&m, "st_src");
     let g = read_sheet(&p, SLAB_TYPES);
     let r = row_of(&g, ids.slab_type);
@@ -401,8 +448,13 @@ fn slab_type_param_edit_round_trips() {
     m.undo().unwrap();
 
     // edited in the model after the export and in the book: a conflict, never applied
-    m.set_param_values(&[pv(code, "slab_type", ids.slab_type, PVal::Text("D-9".into()))])
-        .unwrap();
+    m.set_param_values(&[pv(
+        code,
+        "slab_type",
+        ids.slab_type,
+        PVal::Text("D-9".into()),
+    )])
+    .unwrap();
     let n = ops(&m);
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert_eq!(rep.conflicts.len(), 1, "{rep:?}");
@@ -417,7 +469,9 @@ fn slab_type_param_edit_round_trips() {
 #[test]
 fn old_book_without_new_sheets_imports() {
     let (mut m, ids) = model();
-    let cover = m.add_param(&spec("Cover", ParamType::Text, false, &["roof"])).unwrap();
+    let cover = m
+        .add_param(&spec("Cover", ParamType::Text, false, &["roof"]))
+        .unwrap();
     m.set_param_values(&[pv(cover, "roof", ids.roof, PVal::Text("slate".into()))])
         .unwrap();
     let p = export(&m, "old_src");
@@ -463,7 +517,9 @@ fn old_book_without_new_sheets_imports() {
 #[test]
 fn read_only_geometry_edit_refused_or_ignored() {
     let (mut m, ids) = model();
-    let mark = m.add_param(&spec("Mark", ParamType::Text, false, &["col"])).unwrap();
+    let mark = m
+        .add_param(&spec("Mark", ParamType::Text, false, &["col"]))
+        .unwrap();
     let p = export(&m, "ro_src");
     let q = tmp("ro_dst");
     edit(&p, &q, |sh, g| {
@@ -484,8 +540,14 @@ fn read_only_geometry_edit_refused_or_ignored() {
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
     let ro: Vec<&Ignored> = rep.ignored.iter().filter(|i| i.sheet == COLUMNS).collect();
     assert_eq!(ro.len(), 2, "{:?}", rep.ignored);
-    assert!(ro.iter().all(|i| i.reason.starts_with("read-only column") && i.id == Some(ids.col)));
-    assert!(ro.iter().any(|i| i.column == "x [m] (read-only)" && i.new == "99"), "{ro:?}");
+    assert!(ro
+        .iter()
+        .all(|i| i.reason.starts_with("read-only column") && i.id == Some(ids.col)));
+    assert!(
+        ro.iter()
+            .any(|i| i.column == "x [m] (read-only)" && i.new == "99"),
+        "{ro:?}"
+    );
     assert_eq!(x(&m), 1.0, "geometry is never written from the book");
     assert_eq!(rep.changes.len(), 1, "{:?}", rep.changes);
     assert_eq!(ops(&m), n + 1);
@@ -525,7 +587,9 @@ fn col_family() -> Vec<FamilySheet> {
 #[test]
 fn family_sheet_carries_params_and_edits_apply() {
     let (mut m, ids) = model();
-    let mark = m.add_param(&spec("Mark", ParamType::Text, false, &["col"])).unwrap();
+    let mark = m
+        .add_param(&spec("Mark", ParamType::Text, false, &["col"]))
+        .unwrap();
     m.set_param_values(&[pv(mark, "col", ids.col, PVal::Text("C-1".into()))])
         .unwrap();
     let p = tmp("fam_src");
@@ -533,7 +597,11 @@ fn family_sheet_carries_params_and_edits_apply() {
     let g = read_sheet(&p, COLUMNS);
     let r = row_of(&g, ids.col);
     assert_eq!(g[r][col(&g, "Mark")].to_string(), "C-1");
-    assert!(g[0].iter().any(|h| h.to_string() == "X [m]"), "family layout: {:?}", g[0]);
+    assert!(
+        g[0].iter().any(|h| h.to_string() == "X [m]"),
+        "family layout: {:?}",
+        g[0]
+    );
     let opts = ImportOptions {
         apply: true,
         delete_missing: false,
@@ -552,7 +620,10 @@ fn family_sheet_carries_params_and_edits_apply() {
         }
     });
     let rep = import_xlsx_families(&mut m, &q, opts, &col_family()).unwrap();
-    assert!(rep.applied && rep.rejected.is_empty() && rep.ignored.is_empty(), "{rep:?}");
+    assert!(
+        rep.applied && rep.rejected.is_empty() && rep.ignored.is_empty(),
+        "{rep:?}"
+    );
     assert_eq!(
         m.param_value(mark, "col", ids.col).unwrap(),
         Some(PVal::Text("C-2".into()))
@@ -562,18 +633,28 @@ fn family_sheet_carries_params_and_edits_apply() {
 #[test]
 fn styled_param_sheet_inserted_column_maps_by_caption() {
     let (mut m, ids) = model();
-    let mark = m.add_param(&spec("Mark", ParamType::Text, false, &["col"])).unwrap();
+    let mark = m
+        .add_param(&spec("Mark", ParamType::Text, false, &["col"]))
+        .unwrap();
     m.set_param_values(&[pv(mark, "col", ids.col, PVal::Text("C-1".into()))])
         .unwrap();
-    let caps: std::collections::HashMap<String, String> =
-        [("x", "Pos X"), ("y", "Pos Y"), ("level", "Storey"), ("type", "Kind")]
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .into();
+    let caps: std::collections::HashMap<String, String> = [
+        ("x", "Pos X"),
+        ("y", "Pos Y"),
+        ("level", "Storey"),
+        ("type", "Kind"),
+    ]
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .into();
     let p = tmp("styled_ins_src");
     export_xlsx_styled(&m, &p, &p, Units::Metric, &[], &Style::professional(caps)).unwrap();
     let keys = read_sheet(&p, KEYS);
     let row = format!("{COLUMNS}:captions");
-    assert!(keys.iter().any(|r| r.first().is_some_and(|d| d.to_string() == row)), "{keys:?}");
+    assert!(
+        keys.iter()
+            .any(|r| r.first().is_some_and(|d| d.to_string() == row)),
+        "{keys:?}"
+    );
     let q = tmp("styled_ins_dst");
     edit(&p, &q, |sh, g| {
         if sh == COLUMNS {
@@ -608,7 +689,9 @@ fn styled_param_sheet_inserted_column_maps_by_caption() {
 /// A roof with a Text parameter `Cover` holding `code`, and its exported book.
 fn cover_book(code: &str, name: &str) -> (Model, Ids, i64, PathBuf) {
     let (mut m, ids) = model();
-    let cover = m.add_param(&spec("Cover", ParamType::Text, false, &["roof"])).unwrap();
+    let cover = m
+        .add_param(&spec("Cover", ParamType::Text, false, &["roof"]))
+        .unwrap();
     m.set_param_values(&[pv(cover, "roof", ids.roof, PVal::Text(code.into()))])
         .unwrap();
     let p = export(&m, name);
@@ -646,20 +729,47 @@ fn text_code_turned_into_number_keeps_model_text() {
             assert!(rep.ignored.is_empty(), "{code}: {rep:?}");
             assert_eq!(rep.rejected.len(), 1, "{code}: {rep:?}");
             let x = &rep.rejected[0];
-            (x.row, x.col, x.sheet.clone(), x.column.clone(), x.reason.clone())
+            (
+                x.row,
+                x.col,
+                x.sheet.clone(),
+                x.column.clone(),
+                x.reason.clone(),
+            )
         } else {
             assert!(rep.rejected.is_empty(), "{code}: {rep:?}");
             assert_eq!(rep.ignored.len(), 1, "{code}: {rep:?}");
             let x = &rep.ignored[0];
-            (x.row, x.col, x.sheet.clone(), x.column.clone(), x.reason.clone())
+            (
+                x.row,
+                x.col,
+                x.sheet.clone(),
+                x.column.clone(),
+                x.reason.clone(),
+            )
         };
-        assert_eq!((sheet.as_str(), column.as_str()), (ROOFS, "Cover"), "{code}");
+        assert_eq!(
+            (sheet.as_str(), column.as_str()),
+            (ROOFS, "Cover"),
+            "{code}"
+        );
         assert!(row > 1 && col > 0, "{code}: the cell is named");
-        assert!(reason.contains("turned this code into a number"), "{code}: {reason}");
+        assert!(
+            reason.contains("turned this code into a number"),
+            "{code}: {reason}"
+        );
         assert_eq!(reason.contains("dropped digits"), lossy, "{code}: {reason}");
-        assert!(rep.changes.is_empty() && rep.model_newer == 0, "{code}: {:?}", rep.changes);
+        assert!(
+            rep.changes.is_empty() && rep.model_newer == 0,
+            "{code}: {:?}",
+            rep.changes
+        );
         assert_eq!(ops(&m), n, "{code}");
-        assert_eq!(cover_of(&m, cover, &ids), Some(PVal::Text(code.into())), "{code}");
+        assert_eq!(
+            cover_of(&m, cover, &ids),
+            Some(PVal::Text(code.into())),
+            "{code}"
+        );
     }
 }
 
@@ -696,8 +806,11 @@ fn text_param_equal_number_reading_is_no_change() {
 #[test]
 fn numeric_param_is_not_affected() {
     let (mut m, ids) = model();
-    let gap = m.add_param(&spec("Gap", ParamType::Number, false, &["roof"])).unwrap();
-    m.set_param_values(&[pv(gap, "roof", ids.roof, PVal::Num(7.0))]).unwrap();
+    let gap = m
+        .add_param(&spec("Gap", ParamType::Number, false, &["roof"]))
+        .unwrap();
+    m.set_param_values(&[pv(gap, "roof", ids.roof, PVal::Num(7.0))])
+        .unwrap();
     let p = export(&m, "tc_num_src");
     let q = tmp("tc_num_dst");
     edit(&p, &q, |sh, g| {
@@ -721,7 +834,10 @@ fn export_writes_text_param_as_text_cell_and_round_trips() {
     let mut z = zip::ZipArchive::new(std::fs::File::open(&p).unwrap()).unwrap();
     let mut styles = String::new();
     std::io::Read::read_to_string(&mut z.by_name("xl/styles.xml").unwrap(), &mut styles).unwrap();
-    assert!(styles.contains("numFmtId=\"49\""), "Text number format missing");
+    assert!(
+        styles.contains("numFmtId=\"49\""),
+        "Text number format missing"
+    );
     assert_no_op_reimport(&mut m, &p);
     assert_eq!(cover_of(&m, cover, &ids), Some(PVal::Text("007".into())));
 }
@@ -752,7 +868,10 @@ fn ro_cell(xm: f64, head: Option<&str>, cell: Data, comma: bool, tag: &str) -> V
     });
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
-    rep.ignored.into_iter().filter(|i| i.sheet == COLUMNS && i.column.starts_with("x [")).collect()
+    rep.ignored
+        .into_iter()
+        .filter(|i| i.sheet == COLUMNS && i.column.starts_with("x ["))
+        .collect()
 }
 
 #[test]
@@ -770,8 +889,22 @@ fn read_only_formatted_text_equal_to_model_is_not_flagged() {
 fn read_only_length_text_with_unit_equals_model() {
     assert!(ro_cell(3.5, None, s("3500 mm"), false, "ro_mm_txt").is_empty());
     assert!(ro_cell(3.5, None, s("3.5 m"), false, "ro_m_txt").is_empty());
-    assert!(ro_cell(3.5, Some("x [mm] (read-only)"), Data::Float(3500.0), false, "ro_mm_col").is_empty());
-    assert!(ro_cell(3.5, Some("x [mm] (read-only)"), s("3 500"), false, "ro_mm_grp").is_empty());
+    assert!(ro_cell(
+        3.5,
+        Some("x [mm] (read-only)"),
+        Data::Float(3500.0),
+        false,
+        "ro_mm_col"
+    )
+    .is_empty());
+    assert!(ro_cell(
+        3.5,
+        Some("x [mm] (read-only)"),
+        s("3 500"),
+        false,
+        "ro_mm_grp"
+    )
+    .is_empty());
 }
 
 #[test]
@@ -784,10 +917,19 @@ fn read_only_ambiguous_group_matches_either_reading() {
 
 #[test]
 fn read_only_real_change_is_flagged_with_clean_value() {
-    let bad = ro_cell(3.5, Some("x [mm] (read-only)"), Data::Float(4000.0), false, "ro_chg");
+    let bad = ro_cell(
+        3.5,
+        Some("x [mm] (read-only)"),
+        Data::Float(4000.0),
+        false,
+        "ro_chg",
+    );
     assert_eq!(bad.len(), 1, "{bad:?}");
     assert_eq!(bad[0].old, "3500");
-    assert_eq!(bad[0].reason, "read-only column, computed value is 3500; edit not accepted");
+    assert_eq!(
+        bad[0].reason,
+        "read-only column, computed value is 3500; edit not accepted"
+    );
     let bad = ro_cell(3.5, None, s("4000 mm"), false, "ro_chg_txt");
     assert_eq!(bad.len(), 1, "{bad:?}");
     assert_eq!(bad[0].old, "3.5");
@@ -801,7 +943,10 @@ fn read_only_message_uses_book_decimal_mark() {
     let bad = ro_cell(1250.5, None, Data::Float(1.0), true, "ro_msg_c");
     assert_eq!(bad.len(), 1, "{bad:?}");
     assert_eq!(bad[0].old, "1250,5");
-    assert_eq!(bad[0].reason, "read-only column, computed value is 1250,5; edit not accepted");
+    assert_eq!(
+        bad[0].reason,
+        "read-only column, computed value is 1250,5; edit not accepted"
+    );
     let bad = ro_cell(1250.5, None, Data::Float(1.0), false, "ro_msg_p");
     assert_eq!(bad[0].old, "1250.5");
 }

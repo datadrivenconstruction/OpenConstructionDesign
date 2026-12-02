@@ -17,14 +17,28 @@ fn lab(hex: &str) -> [f64; 3] {
     let c = parse_hex(hex).unwrap();
     let lin = |v: u8| {
         let v = v as f64 / 255.0;
-        if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
     };
     let (r, g, b) = (lin(c.r()), lin(c.g()), lin(c.b()));
     let x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047;
     let y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     let z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
-    let f = |t: f64| if t > 0.008856 { t.cbrt() } else { 7.787 * t + 16.0 / 116.0 };
-    [116.0 * f(y) - 16.0, 500.0 * (f(x) - f(y)), 200.0 * (f(y) - f(z))]
+    let f = |t: f64| {
+        if t > 0.008856 {
+            t.cbrt()
+        } else {
+            7.787 * t + 16.0 / 116.0
+        }
+    };
+    [
+        116.0 * f(y) - 16.0,
+        500.0 * (f(x) - f(y)),
+        200.0 * (f(y) - f(z)),
+    ]
 }
 
 #[test]
@@ -36,10 +50,20 @@ fn contrast_contract() {
         ("ai.accent", "bg.panel"),
         ("text.primary", "bg.canvas_chip"),
     ] {
-        assert!(TEXT_PAIRS.iter().any(|p| (p.0, p.1) == need), "{need:?} not in TEXT_PAIRS");
+        assert!(
+            TEXT_PAIRS.iter().any(|p| (p.0, p.1) == need),
+            "{need:?} not in TEXT_PAIRS"
+        );
     }
-    for need in [("border.focus", "bg.input"), ("focus.ring", "bg.panel"), ("border.control", "bg.input")] {
-        assert!(GRAPHIC_PAIRS.iter().any(|p| (p.0, p.1) == need), "{need:?} not in GRAPHIC_PAIRS");
+    for need in [
+        ("border.focus", "bg.input"),
+        ("focus.ring", "bg.panel"),
+        ("border.control", "bg.input"),
+    ] {
+        assert!(
+            GRAPHIC_PAIRS.iter().any(|p| (p.0, p.1) == need),
+            "{need:?} not in GRAPHIC_PAIRS"
+        );
     }
     let mut bad = Vec::new();
     for l in looks {
@@ -60,7 +84,10 @@ fn contrast_contract() {
                 ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
             };
             if de < 10.0 {
-                bad.push(format!("{} {mode:?}: ai.accent vs preview dE {de:.1} < 10", l.id));
+                bad.push(format!(
+                    "{} {mode:?}: ai.accent vs preview dE {de:.1} < 10",
+                    l.id
+                ));
             }
         }
     }

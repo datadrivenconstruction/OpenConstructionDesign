@@ -113,7 +113,12 @@ impl Surface {
     pub fn boundary(&self) -> Result<[Curve; 4], NurbsError> {
         let (u0, u1) = self.domain_u();
         let (v0, v1) = self.domain_v();
-        Ok([self.iso_v(v0)?, self.iso_u(u1)?, self.iso_v(v1)?, self.iso_u(u0)?])
+        Ok([
+            self.iso_v(v0)?,
+            self.iso_u(u1)?,
+            self.iso_v(v1)?,
+            self.iso_u(u0)?,
+        ])
     }
 
     /// Inserts every knot of `us` once in u; the shape is unchanged.
@@ -302,9 +307,19 @@ impl Surface {
         let q = self.point(u, v);
         let dn = (q - p).len();
         if dn <= bd {
-            Closest { u, v, point: q, dist: dn }
+            Closest {
+                u,
+                v,
+                point: q,
+                dist: dn,
+            }
         } else {
-            Closest { u: bu, v: bv, point: self.point(bu, bv), dist: bd }
+            Closest {
+                u: bu,
+                v: bv,
+                point: self.point(bu, bv),
+                dist: bd,
+            }
         }
     }
 }

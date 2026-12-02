@@ -76,10 +76,25 @@ pub fn section_info(s: &Section) -> Option<SectionInfo> {
     if pts.len() < 3 {
         return None;
     }
-    let (mut lo, mut hi) = (V2 { x: f64::MAX, y: f64::MAX }, V2 { x: f64::MIN, y: f64::MIN });
+    let (mut lo, mut hi) = (
+        V2 {
+            x: f64::MAX,
+            y: f64::MAX,
+        },
+        V2 {
+            x: f64::MIN,
+            y: f64::MIN,
+        },
+    );
     for p in &pts {
-        lo = V2 { x: lo.x.min(p.x), y: lo.y.min(p.y) };
-        hi = V2 { x: hi.x.max(p.x), y: hi.y.max(p.y) };
+        lo = V2 {
+            x: lo.x.min(p.x),
+            y: lo.y.min(p.y),
+        };
+        hi = V2 {
+            x: hi.x.max(p.x),
+            y: hi.y.max(p.y),
+        };
     }
     let (w, h) = (hi.x - lo.x, hi.y - lo.y);
     let (mut a2, mut cx, mut cy) = (0.0, 0.0, 0.0);
@@ -91,9 +106,15 @@ pub fn section_info(s: &Section) -> Option<SectionInfo> {
         cy += (p.y + q.y) * c;
     }
     let centroid = if a2.abs() > 1e-18 {
-        V2 { x: cx / (3.0 * a2), y: cy / (3.0 * a2) }
+        V2 {
+            x: cx / (3.0 * a2),
+            y: cy / (3.0 * a2),
+        }
     } else {
-        V2 { x: (lo.x + hi.x) / 2.0, y: (lo.y + hi.y) / 2.0 }
+        V2 {
+            x: (lo.x + hi.x) / 2.0,
+            y: (lo.y + hi.y) / 2.0,
+        }
     };
     let holes: f64 = s.holes.iter().map(|r: &BulgeRing| r.area().abs()).sum();
     let area = s.outer.area().abs() - holes;
@@ -107,7 +128,13 @@ pub fn section_info(s: &Section) -> Option<SectionInfo> {
     } else {
         Shape::Bar
     };
-    Some(SectionInfo { shape, depth: w.max(h), min_side, thin, centroid })
+    Some(SectionInfo {
+        shape,
+        depth: w.max(h),
+        min_side,
+        thin,
+        centroid,
+    })
 }
 
 fn world(f: &Frame, z0: f64, p: V3) -> [f64; 3] {
@@ -141,7 +168,11 @@ fn seg_points(p: V3, q: V3, b: f64) -> (Vec<V3>, Option<f64>) {
         .map(|i| {
             let t = i as f64 / n as f64;
             let a = start + theta * t;
-            v3(centre.x + r * a.cos(), centre.y + r * a.sin(), p.z + (q.z - p.z) * t)
+            v3(
+                centre.x + r * a.cos(),
+                centre.y + r * a.sin(),
+                p.z + (q.z - p.z) * t,
+            )
         })
         .collect();
     (pts, Some(r))
@@ -217,7 +248,9 @@ fn revolve_axis(si: &SectionInfo, o: V2, d: V2, a0: f64, a1: f64) -> Option<(Vec
     let closed = sweep >= 2.0 * std::f64::consts::PI - 1e-6;
     let step = 2.0 * (1.0 - (SAG / r).min(0.5)).acos();
     let n = ((sweep.abs() / step).ceil() as usize).clamp(8, MAX_ARC_PTS);
-    let pts = (0..=n).map(|i| rodrigues(c, o3, k, a0 + sweep * i as f64 / n as f64)).collect();
+    let pts = (0..=n)
+        .map(|i| rodrigues(c, o3, k, a0 + sweep * i as f64 / n as f64))
+        .collect();
     Some((pts, r, closed))
 }
 
@@ -244,7 +277,11 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
         ecc: t.ecc,
     };
     match form {
-        Form::Extrusion { profile, start, end } => {
+        Form::Extrusion {
+            profile,
+            start,
+            end,
+        } => {
             info = section_info(profile);
             if let Some(si) = info {
                 let c = si.centroid;
@@ -264,7 +301,13 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
                 member = Some(mk(&si, w, false, radius));
             }
         }
-        Form::Revolve { profile, axis_o, axis_d, start, end } => {
+        Form::Revolve {
+            profile,
+            axis_o,
+            axis_d,
+            start,
+            end,
+        } => {
             info = section_info(profile);
             if let Some(si) = info {
                 if let Some((axis, r, closed)) = revolve_axis(&si, *axis_o, *axis_d, *start, *end) {
@@ -275,7 +318,12 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
         }
         _ => {}
     }
-    Built { part, member, info, ext }
+    Built {
+        part,
+        member,
+        info,
+        ext,
+    }
 }
 
 fn length_of(form: &Form) -> f64 {
@@ -287,7 +335,10 @@ fn length_of(form: &Form) -> f64 {
 }
 
 fn level_z(m: &Model, level: i64) -> f64 {
-    m.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0)).unwrap_or(0.0)
+    m.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| {
+        r.get(0)
+    })
+    .unwrap_or(0.0)
 }
 
 fn bbox_dims(b: &[f64; 6]) -> [f64; 3] {
@@ -297,9 +348,10 @@ fn bbox_dims(b: &[f64; 6]) -> [f64; 3] {
 /// The model as the critic reads it.
 pub(super) fn collect(m: &Model) -> Result<Input, Error> {
     let mut inp = Input::default();
-    inp.ground_z = m
-        .db
-        .query_row("SELECT MIN(elevation) FROM level", [], |r| r.get::<_, Option<f64>>(0))
+    inp.ground_z =
+        m.db.query_row("SELECT MIN(elevation) FROM level", [], |r| {
+            r.get::<_, Option<f64>>(0)
+        })
         .ok()
         .flatten();
     solids(m, &mut inp)?;
@@ -320,19 +372,34 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
         if s.void {
             continue;
         }
-        let Some(q) = m.solid_quantities(id)? else { continue };
+        let Some(q) = m.solid_quantities(id)? else {
+            continue;
+        };
         let (_, tags) = tags_of(&s.material);
         let key = ("solid".to_string(), id);
         let mesh = crate::solids::mesh_of(&m.db, &s).ok();
         let z0 = level_z(m, s.level);
         let dims = bbox_dims(&q.bbox);
         let min_ext = dims.iter().copied().fold(f64::MAX, f64::min);
-        let glass = s.material.to_lowercase().contains("glass") || s.material.to_lowercase().contains("glaz");
-        let part = Part { key: key.clone(), bbox: q.bbox, min_dim: min_ext, mesh, volume: q.volume, area: q.area, glass };
+        let glass = s.material.to_lowercase().contains("glass")
+            || s.material.to_lowercase().contains("glaz");
+        let part = Part {
+            key: key.clone(),
+            bbox: q.bbox,
+            min_dim: min_ext,
+            mesh,
+            volume: q.volume,
+            area: q.area,
+            glass,
+        };
         let mut b = build(key, &s.form, &s.frame, z0, &tags, part);
         if let Some(si) = b.info {
             // a tube's size is its outside; its wall counts only when below what is rolled
-            let own = if si.shape == Shape::Bar || si.thin >= MIN_WALL { si.min_side } else { si.thin };
+            let own = if si.shape == Shape::Bar || si.thin >= MIN_WALL {
+                si.min_side
+            } else {
+                si.thin
+            };
             b.part.min_dim = own.min(length_of(&s.form)).max(0.0);
         }
         built.push((b, tags));
@@ -528,7 +595,9 @@ fn rebar(m: &Model, inp: &mut Input) {
         Err(_) => return,
     };
     for kind in ["column", "beam", "wall", "slab", "footing", "raft"] {
-        let Ok(sets) = m.rebar_sets_of(kind, None) else { continue };
+        let Ok(sets) = m.rebar_sets_of(kind, None) else {
+            continue;
+        };
         for (id, s) in sets {
             let cover = m
                 .rebar_covers(kind, s.host)
@@ -545,13 +614,20 @@ fn rebar(m: &Model, inp: &mut Input) {
                 _ => None,
             };
             let d = types.get(&s.rtype).copied().unwrap_or(0.0);
-            inp.rebar.push(Rebar { key: ("rebar_set".to_string(), id), d, cover, spacing });
+            inp.rebar.push(Rebar {
+                key: ("rebar_set".to_string(), id),
+                d,
+                cover,
+                spacing,
+            });
         }
     }
 }
 
 fn stairs(m: &Model, inp: &mut Input) {
-    let Ok(mut st) = m.db.prepare("SELECT id FROM stair ORDER BY id") else { return };
+    let Ok(mut st) = m.db.prepare("SELECT id FROM stair ORDER BY id") else {
+        return;
+    };
     let ids: Vec<i64> = st
         .query_map([], |r| r.get(0))
         .map(|r| r.flatten().collect())
@@ -559,7 +635,11 @@ fn stairs(m: &Model, inp: &mut Input) {
     for id in ids {
         if let Ok(s) = m.stair_layout(id) {
             let key = ("stair".to_string(), id);
-            inp.stairs.push(Stair { key, riser: s.riser, tread: s.tread });
+            inp.stairs.push(Stair {
+                key,
+                riser: s.riser,
+                tread: s.tread,
+            });
         }
     }
 }
@@ -572,7 +652,9 @@ mod grid_tests {
     fn grid_finds_every_box_a_scan_finds() {
         let mut s = 7u64;
         let mut r = || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             (s >> 11) as f64 / (1u64 << 53) as f64
         };
         let boxes: Vec<[f64; 6]> = (0..300)
@@ -583,14 +665,23 @@ mod grid_tests {
             })
             .collect();
         let g = Grid::new(boxes.iter().copied().enumerate(), 0.4);
-        let pts: Vec<[f64; 3]> = (0..400).map(|_| [r() * 20.0 - 10.0, r() * 20.0 - 10.0, r() * 5.0]).collect();
-        let pg = Grid::new(pts.iter().map(|p| [p[0], p[1], p[2], p[0], p[1], p[2]]).enumerate(), 0.4);
+        let pts: Vec<[f64; 3]> = (0..400)
+            .map(|_| [r() * 20.0 - 10.0, r() * 20.0 - 10.0, r() * 5.0])
+            .collect();
+        let pg = Grid::new(
+            pts.iter()
+                .map(|p| [p[0], p[1], p[2], p[0], p[1], p[2]])
+                .enumerate(),
+            0.4,
+        );
         for p in &pts {
             let scan = (0..boxes.len()).find(|&b| boxes_touch(&boxes[b], p));
             assert_eq!(g.at(*p).filter(|&b| boxes_touch(&boxes[b], p)).min(), scan);
         }
         for b in &boxes {
-            let mut scan: Vec<usize> = (0..pts.len()).filter(|&i| boxes_touch(b, &pts[i])).collect();
+            let mut scan: Vec<usize> = (0..pts.len())
+                .filter(|&i| boxes_touch(b, &pts[i]))
+                .collect();
             let mut got: Vec<usize> = pg.within(b).filter(|&i| boxes_touch(b, &pts[i])).collect();
             got.sort_unstable();
             got.dedup();

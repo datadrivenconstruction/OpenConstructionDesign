@@ -20,13 +20,18 @@ pub struct MRow {
 
 /// The parameter category of the first element and the selected elements that share it.
 pub fn targets(ed: &Editor, sels: &[Sel]) -> (String, Vec<(&'static str, i64)>) {
-    let refs: Vec<(&'static str, i64)> =
-        sels.iter().filter_map(|s| crate::phase_ui::sel_ref(*s)).collect();
+    let refs: Vec<(&'static str, i64)> = sels
+        .iter()
+        .filter_map(|s| crate::phase_ui::sel_ref(*s))
+        .collect();
     let cat_of = |r: &(&'static str, i64)| ed.model.category_of(r.0, r.1).ok().flatten();
     let Some(cat) = refs.iter().find_map(cat_of) else {
         return (String::new(), vec![]);
     };
-    let out = refs.into_iter().filter(|r| cat_of(r) == Some(cat)).collect();
+    let out = refs
+        .into_iter()
+        .filter(|r| cat_of(r) == Some(cat))
+        .collect();
     (cat.to_string(), out)
 }
 
@@ -44,8 +49,15 @@ pub fn rows(ed: &Editor, cat: &str, targets: &[(&'static str, i64)]) -> Vec<MRow
                 Some((f, _)) => Some(f.clone()),
                 None => Some(None),
             };
-            let locked = targets.iter().filter(|&&(k, id)| locked(ed, &def, k, id)).count();
-            MRow { def, common, locked }
+            let locked = targets
+                .iter()
+                .filter(|&&(k, id)| locked(ed, &def, k, id))
+                .count();
+            MRow {
+                def,
+                common,
+                locked,
+            }
         })
         .collect()
 }
@@ -53,7 +65,11 @@ pub fn rows(ed: &Editor, cat: &str, targets: &[(&'static str, i64)]) -> Vec<MRow
 /// The value is locked on the row that holds it (the type row for a type parameter).
 fn locked(ed: &Editor, d: &ParamDef, kind: &str, id: i64) -> bool {
     let at = if d.spec.per_type {
-        ed.model.type_of(kind, id).ok().flatten().map(|(tk, tid)| (tk.to_string(), tid))
+        ed.model
+            .type_of(kind, id)
+            .ok()
+            .flatten()
+            .map(|(tk, tid)| (tk.to_string(), tid))
     } else {
         Some((kind.to_string(), id))
     };
@@ -78,7 +94,9 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, sels: &[Sel]) {
     }
     let rk = ed.cache_key();
     let ck = egui::Id::new(("ddc.pparam.multi", &tg));
-    let hit = ui.data(|d| d.get_temp::<((u64, u64), Vec<MRow>)>(ck)).filter(|c| c.0 == rk);
+    let hit = ui
+        .data(|d| d.get_temp::<((u64, u64), Vec<MRow>)>(ck))
+        .filter(|c| c.0 == rk);
     let rows = match hit {
         Some(c) => c.1,
         None => {
@@ -117,7 +135,11 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, sels: &[Sel]) {
                 };
                 if r.locked >= tg.len() {
                     // every value is locked: read only, as on one element
-                    let v = if r.common.is_none() { varies.to_string() } else { cur };
+                    let v = if r.common.is_none() {
+                        varies.to_string()
+                    } else {
+                        cur
+                    };
                     kit::kv(ui, &key, v);
                     continue;
                 }
@@ -170,7 +192,10 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, sels: &[Sel]) {
             }
         });
         if let Some(n) = rows.iter().map(|r| r.locked).max().filter(|n| *n > 0) {
-            kit::hint(ui, crate::tr_lang(ru, "lnp.locked_hint", &[("n", &n.to_string())]));
+            kit::hint(
+                ui,
+                crate::tr_lang(ru, "lnp.locked_hint", &[("n", &n.to_string())]),
+            );
         }
     }
     ui.data_mut(|d| match &focus {
@@ -229,7 +254,10 @@ mod tests {
         let (cat, tg) = targets(&ed, &sels);
         assert_eq!((cat.as_str(), tg.len()), ("wall", 3));
         let d0 = ed.undo_len();
-        assert_eq!(crate::schedule::extra::edit_param_many(&mut ed, pid, &tg, "A-1"), 3);
+        assert_eq!(
+            crate::schedule::extra::edit_param_many(&mut ed, pid, &tg, "A-1"),
+            3
+        );
         let text = Some(PVal::Text("A-1".into()));
         for &id in &ids {
             assert_eq!(ed.model.param_value(pid, "wall", id).unwrap(), text);
@@ -245,7 +273,10 @@ mod tests {
         // the same value again writes nothing and leaves no step
         ed.redo();
         let d1 = ed.undo_len();
-        assert_eq!(crate::schedule::extra::edit_param_many(&mut ed, pid, &tg, "A-1"), 0);
+        assert_eq!(
+            crate::schedule::extra::edit_param_many(&mut ed, pid, &tg, "A-1"),
+            0
+        );
         assert_eq!(ed.undo_len(), d1);
     }
 
@@ -261,10 +292,16 @@ mod tests {
         assert!(r[0].common.is_none(), "5 and nothing differ");
         // invalid text: refused, nothing written, no step
         let d0 = ed.undo_len();
-        assert_eq!(crate::schedule::extra::edit_param_many(&mut ed, pid, &tg, "abc"), 0);
+        assert_eq!(
+            crate::schedule::extra::edit_param_many(&mut ed, pid, &tg, "abc"),
+            0
+        );
         assert_eq!(ed.undo_len(), d0);
         assert_eq!(ed.status_severity(), Some(crate::status::Severity::Refusal));
-        assert_eq!(ed.model.param_value(pid, "wall", ids[0]).unwrap(), Some(PVal::Num(5.0)));
+        assert_eq!(
+            ed.model.param_value(pid, "wall", ids[0]).unwrap(),
+            Some(PVal::Num(5.0))
+        );
         assert_eq!(ed.model.param_value(pid, "wall", ids[1]).unwrap(), None);
     }
 
@@ -273,17 +310,28 @@ mod tests {
         let mut ed = room();
         let pid = mark(&mut ed, ParamType::Text);
         let ids: Vec<i64> = ed.walls.iter().map(|w| w.id).take(2).collect();
-        ed.model.set_param_lock(&[("wall", ids[0], "Mark")]).unwrap();
+        ed.model
+            .set_param_lock(&[("wall", ids[0], "Mark")])
+            .unwrap();
         let sels: Vec<Sel> = ids.iter().map(|i| Sel::Wall(*i)).collect();
         let (cat, tg) = targets(&ed, &sels);
         assert_eq!(rows(&ed, &cat, &tg)[0].locked, 1);
-        assert_eq!(crate::schedule::extra::edit_param_many(&mut ed, pid, &tg, "B"), 1);
+        assert_eq!(
+            crate::schedule::extra::edit_param_many(&mut ed, pid, &tg, "B"),
+            1
+        );
         assert_eq!(ed.model.param_value(pid, "wall", ids[0]).unwrap(), None);
         let b = Some(PVal::Text("B".into()));
         assert_eq!(ed.model.param_value(pid, "wall", ids[1]).unwrap(), b);
         let st = ed.status.clone().unwrap_or_default();
-        assert!(st.contains(&crate::tr("locked_values.kept", &[("n", "1")])), "{st}");
-        assert!(st.contains(&crate::tr("lnp.params_changed", &[("n", "1")])), "{st}");
+        assert!(
+            st.contains(&crate::tr("locked_values.kept", &[("n", "1")])),
+            "{st}"
+        );
+        assert!(
+            st.contains(&crate::tr("lnp.params_changed", &[("n", "1")])),
+            "{st}"
+        );
     }
 
     #[test]
@@ -300,7 +348,12 @@ mod tests {
 
     #[test]
     fn texts_exist_in_both_languages() {
-        for key in ["lnp.params_changed", "lnp.params_same", "lnp.params_tip", "lnp.locked_hint"] {
+        for key in [
+            "lnp.params_changed",
+            "lnp.params_same",
+            "lnp.params_tip",
+            "lnp.locked_hint",
+        ] {
             let (en, ru) = (crate::tr_str(false, key), crate::tr_str(true, key));
             assert_ne!(en, key);
             assert_ne!(ru, key);

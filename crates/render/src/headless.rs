@@ -41,7 +41,14 @@ pub fn run_with(
     quality: Quality,
 ) -> Result<Report, String> {
     pollster::block_on(run_async(
-        scene, cam, size, frames, selected, &[], probe, quality,
+        scene,
+        cam,
+        size,
+        frames,
+        selected,
+        &[],
+        probe,
+        quality,
     ))
 }
 
@@ -358,7 +365,11 @@ pub fn render_rgba_on(
     renderer.set_adapter(info);
     renderer.set_selection(std::sync::Arc::from(look.highlight.to_vec()));
     if look.realistic {
-        let fx = crate::graphics::FrameFx { samples: 1, realistic: true, ..crate::graphics::FrameFx::from_quality(look.quality) };
+        let fx = crate::graphics::FrameFx {
+            samples: 1,
+            realistic: true,
+            ..crate::graphics::FrameFx::from_quality(look.quality)
+        };
         renderer.set_fx(Some(fx));
     }
     renderer.chunks.build_all(device);
@@ -369,7 +380,9 @@ pub fn render_rgba_on(
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
-    let mut u = FrameUniforms::new(cam, w as f32 / h as f32, None).with_quality(look.quality).with_style(look.style);
+    let mut u = FrameUniforms::new(cam, w as f32 / h as f32, None)
+        .with_quality(look.quality)
+        .with_style(look.style);
     if let Some(at) = look.sun {
         u = u.with_sun(at);
     }
@@ -511,7 +524,11 @@ mod tests {
                 let tex = |format, usage| {
                     device.create_texture(&wgpu::TextureDescriptor {
                         label: None,
-                        size: wgpu::Extent3d { width: size.0, height: size.1, depth_or_array_layers: 1 },
+                        size: wgpu::Extent3d {
+                            width: size.0,
+                            height: size.1,
+                            depth_or_array_layers: 1,
+                        },
                         mip_level_count: 1,
                         sample_count: 1,
                         dimension: wgpu::TextureDimension::D2,
@@ -526,8 +543,14 @@ mod tests {
                             wgpu::TextureFormat::Rgba8UnormSrgb,
                             wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
                         );
-                        let d = tex(wgpu::TextureFormat::Depth32Float, wgpu::TextureUsages::RENDER_ATTACHMENT);
-                        let (cv, dv) = (c.create_view(&Default::default()), d.create_view(&Default::default()));
+                        let d = tex(
+                            wgpu::TextureFormat::Depth32Float,
+                            wgpu::TextureUsages::RENDER_ATTACHMENT,
+                        );
+                        let (cv, dv) = (
+                            c.create_view(&Default::default()),
+                            d.create_view(&Default::default()),
+                        );
                         (c, cv, dv)
                     })
                     .collect();
@@ -542,7 +565,14 @@ mod tests {
                 );
                 r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, targets, class })
+                Ok(Views {
+                    device,
+                    queue,
+                    r,
+                    size,
+                    targets,
+                    class,
+                })
             })
         }
 
@@ -555,7 +585,8 @@ mod tests {
                 self.r.set_fx(None);
                 let u = FrameUniforms::new(cam, aspect, None).with_quality(Quality::High);
                 let mut enc = self.device.create_command_encoder(&Default::default());
-                self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
+                self.r
+                    .prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
                 self.queue.submit([enc.finish()]);
             }
             let bufs: Vec<wgpu::Buffer> = (0..cams.len())
@@ -604,7 +635,11 @@ mod tests {
                             rows_per_image: Some(h),
                         },
                     },
-                    wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+                    wgpu::Extent3d {
+                        width: w,
+                        height: h,
+                        depth_or_array_layers: 1,
+                    },
                 );
             }
             self.queue.submit([enc.finish()]);
@@ -626,7 +661,12 @@ mod tests {
         let quad = |element: u32, x: f32| SceneMesh {
             element,
             tag: 0,
-            positions: vec![[x - 1., -1., 0.], [x + 1., -1., 0.], [x + 1., 1., 0.], [x - 1., 1., 0.]],
+            positions: vec![
+                [x - 1., -1., 0.],
+                [x + 1., -1., 0.],
+                [x + 1., 1., 0.],
+                [x - 1., 1., 0.],
+            ],
             triangles: vec![[0, 1, 2], [0, 2, 3]],
         };
         Scene::new(vec![quad(1, -3.), quad(3, 0.), quad(5, 3.)])
@@ -637,15 +677,29 @@ mod tests {
     /// The strip fills the 2:1 test frames with a 5% margin; the bounding-sphere fit alone left
     /// each quad at ~170 pixels, too few to measure a dither share.
     fn cam_over(lo: f32, hi: f32) -> OrbitCamera {
-        let mut cam = OrbitCamera { pitch: 1.5, yaw: -std::f32::consts::FRAC_PI_2, ..Default::default() };
-        cam.fit(&Aabb { min: Vec3::new(lo, -1., 0.), max: Vec3::new(hi, 1., 0.) }, 1.0);
+        let mut cam = OrbitCamera {
+            pitch: 1.5,
+            yaw: -std::f32::consts::FRAC_PI_2,
+            ..Default::default()
+        };
+        cam.fit(
+            &Aabb {
+                min: Vec3::new(lo, -1., 0.),
+                max: Vec3::new(hi, 1., 0.),
+            },
+            1.0,
+        );
         let (aspect, half_y) = (2.0, 1.0);
         cam.distance = ((hi - lo) * 0.5 / aspect).max(half_y) * 1.05 / (cam.fov_y * 0.5).tan();
         cam
     }
 
     fn diff(a: &[u8], b: &[u8]) -> u8 {
-        a.iter().zip(b).map(|(x, y)| x.abs_diff(*y)).max().unwrap_or(0)
+        a.iter()
+            .zip(b)
+            .map(|(x, y)| x.abs_diff(*y))
+            .max()
+            .unwrap_or(0)
     }
 
     /// Two views with different cameras give different pictures, each the same as that camera
@@ -663,14 +717,20 @@ mod tests {
         for _ in 0..rest {
             pics = both.frame(&cams);
         }
-        assert!(diff(&pics[0], &pics[1]) > 40, "the two cameras show different pictures");
+        assert!(
+            diff(&pics[0], &pics[1]) > 40,
+            "the two cameras show different pictures"
+        );
         for (i, cam) in cams.iter().enumerate() {
             let mut one = Views::new(&s, 1, (64, 64)).unwrap();
             let mut alone = vec![];
             for _ in 0..rest {
                 alone = one.frame(std::slice::from_ref(cam));
             }
-            assert!(diff(&pics[i], &alone[0]) <= 2, "view {i} is its own camera's picture");
+            assert!(
+                diff(&pics[i], &alone[0]) <= 2,
+                "view {i} is its own camera's picture"
+            );
         }
     }
 
@@ -794,8 +854,14 @@ mod tests {
         assert!(shift(0) > 15, "first range: {seen:?} vs {plain:?}");
         assert!(shift(2) > 15, "second range: {seen:?} vs {plain:?}");
         let moved = (0..3).map(|c| (i32::from(seen[1][c]) - i32::from(plain[1][c])).abs());
-        assert!(moved.max() <= Some(2), "the quad outside the set stays plain: {seen:?} {plain:?}");
-        assert!(seen.iter().chain(&plain).all(|p| *p != CLEAR), "{seen:?} {plain:?}");
+        assert!(
+            moved.max() <= Some(2),
+            "the quad outside the set stays plain: {seen:?} {plain:?}"
+        );
+        assert!(
+            seen.iter().chain(&plain).all(|p| *p != CLEAR),
+            "{seen:?} {plain:?}"
+        );
     }
 
     // ---- show-as-built (reveal) ----
@@ -803,7 +869,13 @@ mod tests {
     use crate::reveal::{Ease, Effect, ElemAnim, Timeline, Track};
 
     fn track(a: u32, b: u32, t0: u32, t1: u32, effect: Effect) -> Track {
-        Track { elements: (a, b), t0, t1, effect, ease: Ease::Linear }
+        Track {
+            elements: (a, b),
+            t0,
+            t1,
+            effect,
+            ease: Ease::Linear,
+        }
     }
 
     /// The picture of one view after the resting ladder, with `tl` sampled at `frame` (none: no
@@ -837,7 +909,15 @@ mod tests {
             30,
             vec![
                 track(0, 6, 0, 60, Effect::Appear { rise: 2.0 }),
-                track(2, 4, 10, 80, Effect::Move { from: Vec3::new(1.0, 0.5, 0.0) }),
+                track(
+                    2,
+                    4,
+                    10,
+                    80,
+                    Effect::Move {
+                        from: Vec3::new(1.0, 0.5, 0.0),
+                    },
+                ),
                 track(0, 6, 20, 100, Effect::Tint { rgb: [200, 40, 40] }),
             ],
         );
@@ -848,7 +928,10 @@ mod tests {
         let beyond = pic_at(&s, Some((&tl, tl.len + 500))).unwrap();
         assert_eq!(plain, beyond);
         let start = pic_at(&s, Some((&tl, 0))).unwrap();
-        assert!(diff(&plain, &start) > 40, "at frame 0 the quads are not there");
+        assert!(
+            diff(&plain, &start) > 40,
+            "at frame 0 the quads are not there"
+        );
     }
 
     /// Pixels that differ clearly from `hidden` (the quads are bright against the black clear).
@@ -870,7 +953,15 @@ mod tests {
             30,
             vec![
                 track(1, 2, 0, 100, Effect::Appear { rise: 0.0 }),
-                track(3, 4, 0, 100, Effect::Move { from: Vec3::new(-1.0, 0.0, 0.0) }),
+                track(
+                    3,
+                    4,
+                    0,
+                    100,
+                    Effect::Move {
+                        from: Vec3::new(-1.0, 0.0, 0.0),
+                    },
+                ),
             ],
         );
         let at = |f| pic_at(&s, Some((&tl, f)));
@@ -895,22 +986,37 @@ mod tests {
             left.iter().filter(|i| l[**i]).count() as f32 / left.len() as f32
         };
         assert_eq!(share(&p0), 0.0);
-        assert!((share(&p25) - 0.25).abs() < 0.06, "t25 share {}", share(&p25));
-        assert!((share(&p50) - 0.50).abs() < 0.06, "t50 share {}", share(&p50));
+        assert!(
+            (share(&p25) - 0.25).abs() < 0.06,
+            "t25 share {}",
+            share(&p25)
+        );
+        assert!(
+            (share(&p50) - 0.50).abs() < 0.06,
+            "t50 share {}",
+            share(&p50)
+        );
         assert!(share(&p100) > 0.99, "t100 share {}", share(&p100));
         // element 3: mean column of its pixels between elements 1 and 5, found against the
         // picture with element 3 hidden (a brightness cut also takes the light background)
         let gone = Timeline::new(30, vec![track(3, 4, 0, 100, Effect::Appear { rise: 0.0 })]);
-        let Some(bg) = pic_at(&s, Some((&gone, 0))) else { return };
+        let Some(bg) = pic_at(&s, Some((&gone, 0))) else {
+            return;
+        };
         let centre = |p: &[u8]| {
             let l = lit(p, &bg);
-            let band: Vec<usize> = (0..w * h).filter(|i| (col(-2.) + 1..col(2.) - 1).contains(&(i % w)) && l[*i]).collect();
+            let band: Vec<usize> = (0..w * h)
+                .filter(|i| (col(-2.) + 1..col(2.) - 1).contains(&(i % w)) && l[*i])
+                .collect();
             assert!(band.len() > 100, "element 3 covers pixels: {}", band.len());
             band.iter().map(|i| (i % w) as f32).sum::<f32>() / band.len().max(1) as f32
         };
         let (c0, c50, c100) = (centre(&p0), centre(&p50), centre(&p100));
         assert!(c0 < c100 - 3.0, "starts left of its place: {c0} vs {c100}");
-        assert!((c50 - (c0 + c100) / 2.0).abs() < 1.5, "halfway at t50: {c0} {c50} {c100}");
+        assert!(
+            (c50 - (c0 + c100) / 2.0).abs() < 1.5,
+            "halfway at t50: {c0} {c50} {c100}"
+        );
         // a frame is repeatable to a bit
         let again = at(50).unwrap();
         assert!(diff(&p50, &again) <= 1);
@@ -924,7 +1030,9 @@ mod tests {
         let u = FrameUniforms::new(&cam, 1.0, None).with_selection_set(&[], 0);
         assert_eq!(u.sel_n[3], 0);
         let s = three_quads();
-        let Ok(mut v) = Views::new(&s, 1, (128, 64)) else { return };
+        let Ok(mut v) = Views::new(&s, 1, (128, 64)) else {
+            return;
+        };
         assert!(!v.r.reveal_active());
         assert_eq!(v.r.reveal_rows(), 1);
         let plain = pic_at(&s, None).unwrap();
@@ -951,10 +1059,22 @@ mod tests {
     #[test]
     fn timeline_cost_budget_follows_the_adapter_class() {
         use crate::perf::GpuClass;
-        assert_eq!(timeline_cost_budget(GpuClass::of(wgpu::DeviceType::DiscreteGpu)), 1.10);
-        assert_eq!(timeline_cost_budget(GpuClass::of(wgpu::DeviceType::IntegratedGpu)), 1.10);
-        assert_eq!(timeline_cost_budget(GpuClass::of(wgpu::DeviceType::VirtualGpu)), 1.10);
-        assert_eq!(timeline_cost_budget(GpuClass::of(wgpu::DeviceType::Cpu)), 2.5);
+        assert_eq!(
+            timeline_cost_budget(GpuClass::of(wgpu::DeviceType::DiscreteGpu)),
+            1.10
+        );
+        assert_eq!(
+            timeline_cost_budget(GpuClass::of(wgpu::DeviceType::IntegratedGpu)),
+            1.10
+        );
+        assert_eq!(
+            timeline_cost_budget(GpuClass::of(wgpu::DeviceType::VirtualGpu)),
+            1.10
+        );
+        assert_eq!(
+            timeline_cost_budget(GpuClass::of(wgpu::DeviceType::Cpu)),
+            2.5
+        );
     }
 
     /// A 10k-element scene with a running timeline costs at most a tenth more than the static
@@ -965,7 +1085,9 @@ mod tests {
             elements: 10_000,
             ..Default::default()
         });
-        let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { return };
+        let Ok(mut v) = Views::new(&s, 1, (256, 128)) else {
+            return;
+        };
         v.r.redraw_at_rest = true;
         let cam = {
             let mut c = OrbitCamera::default();
@@ -975,7 +1097,15 @@ mod tests {
         let tl = Timeline::new(
             30,
             (0..10u32)
-                .map(|k| track(k * 1000, k * 1000 + 1000, k * 5, k * 5 + 40, Effect::Appear { rise: 3.0 }))
+                .map(|k| {
+                    track(
+                        k * 1000,
+                        k * 1000 + 1000,
+                        k * 5,
+                        k * 5 + 40,
+                        Effect::Appear { rise: 3.0 },
+                    )
+                })
                 .collect(),
         );
         let run = |v: &mut Views, n: u32, reveal: bool| {
@@ -998,8 +1128,15 @@ mod tests {
             anim = anim.min(run(&mut v, 20, true));
         }
         let k = timeline_cost_budget(v.class);
-        eprintln!("{:?} budget {k}: static {plain:.2} ms, with timeline {anim:.2} ms", v.class);
-        assert!(anim <= plain * k + 0.5, "{:?}: static {plain:.2} ms, with timeline {anim:.2} ms", v.class);
+        eprintln!(
+            "{:?} budget {k}: static {plain:.2} ms, with timeline {anim:.2} ms",
+            v.class
+        );
+        assert!(
+            anim <= plain * k + 0.5,
+            "{:?}: static {plain:.2} ms, with timeline {anim:.2} ms",
+            v.class
+        );
     }
 
     /// One quad facing the camera, element 3.
@@ -1048,7 +1185,11 @@ mod tests {
         let lean = |p: [u8; 3]| i32::from(p[0]) - i32::from(p[2]);
         let shift = lean(at(&hot, 48, 32)) - lean(at(&plain, 48, 32));
         assert!(shift > 15, "highlighted pixel leans to the accent: {shift}");
-        assert_eq!(at(&hot, 1, 1), at(&plain, 1, 1), "the background is untouched");
+        assert_eq!(
+            at(&hot, 1, 1),
+            at(&plain, 1, 1),
+            "the background is untouched"
+        );
         let outside = Look {
             clip: Some([5., 5., -1., 6., 6., 1.]),
             ..Look::default()
@@ -1057,13 +1198,32 @@ mod tests {
         // probe between ground grid lines (1 m step): the frame centre is the origin, where the
         // grid's axis lines cross, and the grid is not part of the model the section box cuts
         let c = cam.view_proj(96.0 / 64.0) * Vec3::new(0.5, 0.5, 0.0).extend(1.0);
-        let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 96.0) as usize, ((0.5 - c.y / c.w * 0.5) * 64.0) as usize);
-        assert_ne!(at(&plain, x, y), at(&plain, 1, 1), "the probe lies on the quad");
+        let (x, y) = (
+            ((c.x / c.w * 0.5 + 0.5) * 96.0) as usize,
+            ((0.5 - c.y / c.w * 0.5) * 64.0) as usize,
+        );
+        assert_ne!(
+            at(&plain, x, y),
+            at(&plain, 1, 1),
+            "the probe lies on the quad"
+        );
         // the ground under the model is shaded by distance from the look-at point, so the
         // background at the probe may differ from the corner's by a unit
-        let gone = |p: [u8; 3]| p.iter().zip(at(&cut, 1, 1)).all(|(a, b)| a.abs_diff(b) <= 2);
-        assert!(gone(at(&cut, x, y)), "everything outside the section box is gone: {:?} vs {:?}", at(&cut, x, y), at(&cut, 1, 1));
-        assert!(!gone(at(&plain, x, y)), "the probe tells the quad from the background");
+        let gone = |p: [u8; 3]| {
+            p.iter()
+                .zip(at(&cut, 1, 1))
+                .all(|(a, b)| a.abs_diff(b) <= 2)
+        };
+        assert!(
+            gone(at(&cut, x, y)),
+            "everything outside the section box is gone: {:?} vs {:?}",
+            at(&cut, x, y),
+            at(&cut, 1, 1)
+        );
+        assert!(
+            !gone(at(&plain, x, y)),
+            "the probe tells the quad from the background"
+        );
     }
 
     #[test]
@@ -1078,10 +1238,28 @@ mod tests {
             triangles: vec![[0, 1, 2], [0, 2, 3]],
         };
         let s = Scene::new(vec![wall]);
-        let mut cam = OrbitCamera { yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.15, ..Default::default() };
-        cam.fit(&Aabb { min: Vec3::new(-2., 0., 0.), max: Vec3::new(2., 0., 3.) }, 1.0);
+        let mut cam = OrbitCamera {
+            yaw: -std::f32::consts::FRAC_PI_2,
+            pitch: 0.15,
+            ..Default::default()
+        };
+        cam.fit(
+            &Aabb {
+                min: Vec3::new(-2., 0., 0.),
+                max: Vec3::new(2., 0., 3.),
+            },
+            1.0,
+        );
         let shot = |realistic| {
-            render_rgba(&s, &cam, (96, 96), &Look { realistic, ..Look::default() })
+            render_rgba(
+                &s,
+                &cam,
+                (96, 96),
+                &Look {
+                    realistic,
+                    ..Look::default()
+                },
+            )
         };
         let (Ok(shaded), Ok(real)) = (shot(false), shot(true)) else {
             eprintln!("offscreen skipped: no adapter");
@@ -1108,21 +1286,36 @@ mod tests {
     #[test]
     fn xray_face_is_even_not_dithered() {
         let (s, cam) = facing_quad();
-        let look = Look { style: crate::style::VisualStyle::XRay, quality: Quality::Off, ..Look::default() };
+        let look = Look {
+            style: crate::style::VisualStyle::XRay,
+            quality: Quality::Off,
+            ..Look::default()
+        };
         let img = match render_rgba(&s, &cam, (96, 64), &look) {
             Ok(i) => i,
             Err(e) => return eprintln!("offscreen skipped: {e}"),
         };
         // a 4x4 block between grid lines: a screen door would show face and background in turns
         let c = cam.view_proj(96.0 / 64.0) * Vec3::new(0.5, 0.5, 0.0).extend(1.0);
-        let (x0, y0) = (((c.x / c.w * 0.5 + 0.5) * 96.0) as usize - 2, ((0.5 - c.y / c.w * 0.5) * 64.0) as usize - 2);
+        let (x0, y0) = (
+            ((c.x / c.w * 0.5 + 0.5) * 96.0) as usize - 2,
+            ((0.5 - c.y / c.w * 0.5) * 64.0) as usize - 2,
+        );
         let first = px(&img, x0, y0);
         assert_ne!(first, px(&img, 1, 1), "the face tints what is behind it");
         for y in y0..y0 + 4 {
             for x in x0..x0 + 4 {
                 let p = px(&img, x, y);
-                let d = p.iter().zip(first).map(|(a, b)| a.abs_diff(b)).max().unwrap_or(0);
-                assert!(d <= 2, "x-ray face is even: {p:?} at ({x},{y}) vs {first:?}");
+                let d = p
+                    .iter()
+                    .zip(first)
+                    .map(|(a, b)| a.abs_diff(b))
+                    .max()
+                    .unwrap_or(0);
+                assert!(
+                    d <= 2,
+                    "x-ray face is even: {p:?} at ({x},{y}) vs {first:?}"
+                );
             }
         }
     }
@@ -1131,18 +1324,44 @@ mod tests {
     fn sun_of_a_place_and_time_lights_the_frame() {
         let (s, cam) = facing_quad();
         let at = |hour| {
-            let sun = crate::sun::SunAt { latitude: 0.0, day: 81, hour };
-            render_rgba(&s, &cam, (96, 64), &Look { quality: Quality::Off, sun: Some(sun), ..Look::default() })
+            let sun = crate::sun::SunAt {
+                latitude: 0.0,
+                day: 81,
+                hour,
+            };
+            render_rgba(
+                &s,
+                &cam,
+                (96, 64),
+                &Look {
+                    quality: Quality::Off,
+                    sun: Some(sun),
+                    ..Look::default()
+                },
+            )
         };
         let (Ok(noon), Ok(low), Ok(night)) = (at(12.0), at(6.6), at(0.0)) else {
             return eprintln!("offscreen skipped: no adapter");
         };
         // between grid lines: the frame centre is where the axes cross
         let c = cam.view_proj(96.0 / 64.0) * Vec3::new(0.5, 0.5, 0.0).extend(1.0);
-        let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 96.0) as usize, ((0.5 - c.y / c.w * 0.5) * 64.0) as usize);
+        let (x, y) = (
+            ((c.x / c.w * 0.5 + 0.5) * 96.0) as usize,
+            ((0.5 - c.y / c.w * 0.5) * 64.0) as usize,
+        );
         let lum = |i: &Image| px(i, x, y).iter().map(|&v| u32::from(v)).sum::<u32>();
-        assert!(lum(&noon) > lum(&low) + 15, "overhead sun lights a roof more: {} vs {}", lum(&noon), lum(&low));
-        assert!(lum(&low) > lum(&night), "below the horizon only the sky lights it: {} vs {}", lum(&low), lum(&night));
+        assert!(
+            lum(&noon) > lum(&low) + 15,
+            "overhead sun lights a roof more: {} vs {}",
+            lum(&noon),
+            lum(&low)
+        );
+        assert!(
+            lum(&low) > lum(&night),
+            "below the horizon only the sky lights it: {} vs {}",
+            lum(&low),
+            lum(&night)
+        );
     }
 
     #[test]
@@ -1155,24 +1374,47 @@ mod tests {
             triangles: vec![[0, 1, 2]],
         };
         let s = Scene::new(vec![speck(1, -150.0), speck(2, 150.0)]);
-        let cam = OrbitCamera { target: Vec3::ZERO, yaw: 0.3, pitch: 0.12, distance: 12.0, scene_radius: 220.0, ..Default::default() };
+        let cam = OrbitCamera {
+            target: Vec3::ZERO,
+            yaw: 0.3,
+            pitch: 0.12,
+            distance: 12.0,
+            scene_radius: 220.0,
+            ..Default::default()
+        };
         let (w, h) = (320u32, 200u32);
-        let img = match render_rgba(&s, &cam, (w, h), &Look { quality: Quality::Off, ..Look::default() }) {
+        let img = match render_rgba(
+            &s,
+            &cam,
+            (w, h),
+            &Look {
+                quality: Quality::Off,
+                ..Look::default()
+            },
+        ) {
             Ok(i) => i,
             Err(e) => return eprintln!("offscreen skipped: {e}"),
         };
         // the band just under the horizon: neighbouring pixels must not flicker between line and gap
-        let horizon = ((1.0 - cam.pitch.tan() / (cam.fov_y * 0.5).tan()) * h as f32 * 0.5) as usize + 2;
+        let horizon =
+            ((1.0 - cam.pitch.tan() / (cam.fov_y * 0.5).tan()) * h as f32 * 0.5) as usize + 2;
         let mut jump = 0u32;
         let mut n = 0u32;
         for y in horizon..(horizon + 25).min(h as usize - 1) {
             for x in 0..w as usize - 1 {
                 let (a, b) = (px(&img, x, y), px(&img, x + 1, y));
-                jump += a.iter().zip(b).map(|(p, q)| u32::from(p.abs_diff(q))).sum::<u32>();
+                jump += a
+                    .iter()
+                    .zip(b)
+                    .map(|(p, q)| u32::from(p.abs_diff(q)))
+                    .sum::<u32>();
                 n += 1;
             }
         }
         let mean = jump as f32 / n as f32;
-        assert!(mean < 1.5, "far grid is calm, mean step between neighbours {mean}");
+        assert!(
+            mean < 1.5,
+            "far grid is calm, mean step between neighbours {mean}"
+        );
     }
 }

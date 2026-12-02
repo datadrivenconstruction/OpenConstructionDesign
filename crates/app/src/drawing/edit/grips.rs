@@ -26,17 +26,36 @@ const MEET: f64 = 1e-6;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Grip {
     /// End `b` (else `a`) of a line that is no edge of a straight closed ring.
-    LineEnd { line: usize, b: bool },
+    LineEnd {
+        line: usize,
+        b: bool,
+    },
     /// Vertex `i` of a closed ring whose edges are all lines.
-    Vertex { ring: usize, i: usize },
+    Vertex {
+        ring: usize,
+        i: usize,
+    },
     /// A new vertex on edge `i` (vertex `i` to `i + 1`) of such a ring.
-    Insert { ring: usize, i: usize },
+    Insert {
+        ring: usize,
+        i: usize,
+    },
     /// End `a1` (else `a0`) of an arc.
-    ArcEnd { arc: usize, end: bool },
-    ArcMid { arc: usize },
+    ArcEnd {
+        arc: usize,
+        end: bool,
+    },
+    ArcMid {
+        arc: usize,
+    },
     /// Quadrant `q` (0 east, counter-clockwise) of a full circle.
-    Quad { arc: usize, q: u8 },
-    Text { text: usize },
+    Quad {
+        arc: usize,
+        q: u8,
+    },
+    Text {
+        text: usize,
+    },
 }
 
 impl Grip {
@@ -175,9 +194,10 @@ fn ring_of_line(u: &Underlay, li: usize) -> Option<(usize, Option<Vec<(usize, bo
 /// Another ring than `ring` has an edge on one of `lines`: moving them would open it.
 fn shared(u: &Underlay, ring: usize, lines: &[usize]) -> bool {
     lines.iter().filter_map(|&i| u.lines.get(i)).any(|l| {
-        u.closed.iter().enumerate().any(|(r, c)| {
-            r != ring && c.layer == l.layer && has_edge(c, pv(l.a), pv(l.b))
-        })
+        u.closed
+            .iter()
+            .enumerate()
+            .any(|(r, c)| r != ring && c.layer == l.layer && has_edge(c, pv(l.a), pv(l.b)))
     })
 }
 
@@ -241,7 +261,10 @@ impl Drawings {
             return None;
         }
         let (k, pk) = self.pick.as_ref()?;
-        let d = self.list.get(*k).filter(|d| d.level == level && d.visible)?;
+        let d = self
+            .list
+            .get(*k)
+            .filter(|d| d.level == level && d.visible)?;
         let u = &d.u;
         let pk = &one_pick(u, pk)?;
         let mut out = vec![];
@@ -267,7 +290,13 @@ impl Drawings {
                     out.push((Grip::Quad { arc: ai, q }, at(c, a.r, t)));
                 }
             } else {
-                out.push((Grip::ArcEnd { arc: ai, end: false }, at(c, a.r, a.a0)));
+                out.push((
+                    Grip::ArcEnd {
+                        arc: ai,
+                        end: false,
+                    },
+                    at(c, a.r, a.a0),
+                ));
                 out.push((Grip::ArcMid { arc: ai }, at(c, a.r, (a.a0 + a.a1) / 2.0)));
                 out.push((Grip::ArcEnd { arc: ai, end: true }, at(c, a.r, a.a1)));
             }
@@ -386,8 +415,9 @@ impl Drawings {
         };
         let prims = self.prims(level).filter(|pr| match *pr {
             Prim::Line(a, b) => !moves(a, b),
-            Prim::Arc { c, r, .. } => !circle
-                .is_some_and(|(c0, r0)| same(c, c0) && (r - r0).abs() <= 1e-7 * r0.max(1.0)),
+            Prim::Arc { c, r, .. } => {
+                !circle.is_some_and(|(c0, r0)| same(c, c0) && (r - r0).abs() <= 1e-7 * r0.max(1.0))
+            }
         });
         pick(prims, &[], p, tol)
     }
@@ -541,7 +571,9 @@ impl Drawings {
                 }
                 // a box pick holding every edge of the ring keeps covering it
                 let full = self.pick.as_ref().is_some_and(|(pk_k, pk)| {
-                    *pk_k == k && pk.closed.contains(&ring) && es.iter().all(|e| pk.lines.contains(&e.0))
+                    *pk_k == k
+                        && pk.closed.contains(&ring)
+                        && es.iter().all(|e| pk.lines.contains(&e.0))
                 });
                 self.steps.push(Step::geometry(d));
                 let u = &mut d.u;
@@ -748,7 +780,11 @@ impl Drawings {
             }
         }
         if self.edit.grip.drag.is_some() {
-            let gen = self.edit.grip.drag.and_then(|dr| Some((dr.gen, self.list.get(dr.k)?.gen)));
+            let gen = self
+                .edit
+                .grip
+                .drag
+                .and_then(|dr| Some((dr.gen, self.list.get(dr.k)?.gen)));
             if gen.is_none_or(|(a, b)| a != b) || self.grips_of(level).is_none() {
                 // undone or edited meanwhile: the drag would write over that
                 self.edit.grip.drag = None;
@@ -797,8 +833,9 @@ impl Drawings {
             });
             let typed = &mut self.edit.grip.typed;
             typed.extend(
-                text.chars()
-                    .filter(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | ' ' | '\'' | '"' | '/')),
+                text.chars().filter(|c| {
+                    c.is_ascii_digit() || matches!(c, '.' | ',' | ' ' | '\'' | '"' | '/')
+                }),
             );
             if back {
                 typed.pop();
@@ -901,8 +938,7 @@ impl Drawings {
                 _ => overlay::Grip::Square,
             };
             let hot = sel == Some(g)
-                || (drag.is_none()
-                    && hover.is_some_and(|h| h.distance(at) < overlay::GRIP_HIT_PX));
+                || (drag.is_none() && hover.is_some_and(|h| h.distance(at) < overlay::GRIP_HIT_PX));
             overlay::grip(p, at, shape, hot, ov);
         }
         let Some(dr) = drag else { return };
@@ -962,7 +998,15 @@ mod tests {
             end: [101.0, 100.0, 0.0],
         }));
         let mut ds = Drawings::default();
-        ds.add(&doc, "m", None, ed.level, Some(1.0), Origin::AsIs, v2(0.0, 0.0));
+        ds.add(
+            &doc,
+            "m",
+            None,
+            ed.level,
+            Some(1.0),
+            Origin::AsIs,
+            v2(0.0, 0.0),
+        );
         ds.sel = 0;
         (ed, ds)
     }
@@ -1078,7 +1122,10 @@ mod tests {
         assert!(ds.grip_press(lv, end, TOL, false));
         ds.grip_move(lv, v2(5.0, 5.0), TOL);
         ds.list[0].mark_edited();
-        assert!(ds.grip_release().unwrap().is_err(), "changed during the drag");
+        assert!(
+            ds.grip_release().unwrap().is_err(),
+            "changed during the drag"
+        );
         sync(&mut ed, &mut ds);
         assert_eq!(ed.undo_len(), n0 + 2);
         assert!(near(ds.list[0].u.lines[l1].b, (end.x, end.y)));
@@ -1127,19 +1174,34 @@ mod tests {
         sync(&mut ed, &mut ds);
         let ring = ds.list[0].u.closed.len() - 1;
         // a box over one edge: that line and the ring
-        pick(&mut ds, Pick { lines: vec![s], closed: vec![ring], ..Default::default() });
+        pick(
+            &mut ds,
+            Pick {
+                lines: vec![s],
+                closed: vec![ring],
+                ..Default::default()
+            },
+        );
         assert_eq!(ds.grips_of(lv).unwrap().1.len(), 4);
         // a box over the whole polyline
         pick(
             &mut ds,
-            Pick { lines: (s..s + 4).collect(), closed: vec![ring], ..Default::default() },
+            Pick {
+                lines: (s..s + 4).collect(),
+                closed: vec![ring],
+                ..Default::default()
+            },
         );
         assert_eq!(ds.grips_of(lv).unwrap().1.len(), 4);
         // a second primitive: no grips
         let other = line(&mut ds, (10.0, 0.0), (11.0, 0.0));
         pick(
             &mut ds,
-            Pick { lines: vec![s, other], closed: vec![ring], ..Default::default() },
+            Pick {
+                lines: vec![s, other],
+                closed: vec![ring],
+                ..Default::default()
+            },
         );
         assert!(ds.grips_of(lv).is_none());
     }
@@ -1219,11 +1281,19 @@ mod tests {
                 ..Default::default()
             },
         );
-        assert_eq!(ds.grips_of(lv).unwrap().1.len(), 3, "two ends and the middle");
+        assert_eq!(
+            ds.grips_of(lv).unwrap().1.len(),
+            3,
+            "two ends and the middle"
+        );
         let ends = |ds: &Drawings| {
             let a = &ds.list[0].u.arcs[ai];
             let c = pv(a.c);
-            (at(c, a.r, a.a0), at(c, a.r, (a.a0 + a.a1) / 2.0), at(c, a.r, a.a1))
+            (
+                at(c, a.r, a.a0),
+                at(c, a.r, (a.a0 + a.a1) / 2.0),
+                at(c, a.r, a.a1),
+            )
         };
         let n0 = ed.undo_len();
         let h = 0.5f64.sqrt();
@@ -1243,7 +1313,11 @@ mod tests {
         assert_eq!(ed.undo_len(), n0 + 1);
         // an end grip: the arc runs through the new end, the other end and the old middle
         let (s, m, e) = ends(&ds);
-        let (from, keep) = if near(s.into_t(), (1.0, 0.0)) { (s, e) } else { (e, s) };
+        let (from, keep) = if near(s.into_t(), (1.0, 0.0)) {
+            (s, e)
+        } else {
+            (e, s)
+        };
         drag(&mut ds, lv, from, v2(1.2, -0.3), false).unwrap();
         let (s2, _, e2) = ends(&ds);
         let a = &ds.list[0].u.arcs[ai];
@@ -1280,7 +1354,10 @@ mod tests {
         let lv = ed.level;
         let l = line(&mut ds, (0.0, 0.0), (1.0, 0.0));
         let tri = square(&mut ds, &[(10.0, 0.0), (12.0, 0.0), (11.0, 2.0)]);
-        let sq = square(&mut ds, &[(20.0, 0.0), (24.0, 0.0), (24.0, 4.0), (20.0, 4.0)]);
+        let sq = square(
+            &mut ds,
+            &[(20.0, 0.0), (24.0, 0.0), (24.0, 4.0), (20.0, 4.0)],
+        );
         sync(&mut ed, &mut ds);
         let ring = ds.list[0].u.closed.len() - 1;
         let n0 = ed.undo_len();
@@ -1309,8 +1386,14 @@ mod tests {
         assert_eq!(u_len(&ds), lines0 - 1);
         assert!(ring_closed(&ds, ring));
         let (_, pk) = ds.pick.as_ref().unwrap();
-        assert!(pk.lines.iter().all(|&i| i < u_len(&ds)), "the pick stays valid");
-        assert!(ds.grip_delete().is_err(), "the selection went with the vertex");
+        assert!(
+            pk.lines.iter().all(|&i| i < u_len(&ds)),
+            "the pick stays valid"
+        );
+        assert!(
+            ds.grip_delete().is_err(),
+            "the selection went with the vertex"
+        );
         ed.undo();
         sync(&mut ed, &mut ds);
         assert_eq!(ds.list[0].u.closed[ring].pts.len(), 4);
@@ -1325,7 +1408,14 @@ mod tests {
         let s = square(&mut ds, &[(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)]);
         sync(&mut ed, &mut ds);
         let ring = ds.list[0].u.closed.len() - 1;
-        pick(&mut ds, Pick { lines: (s..s + 4).collect(), closed: vec![ring], ..Default::default() });
+        pick(
+            &mut ds,
+            Pick {
+                lines: (s..s + 4).collect(),
+                closed: vec![ring],
+                ..Default::default()
+            },
+        );
         assert!(ds.grip_click(lv, v2(0.0, 0.0), TOL));
         ds.grip_delete().unwrap();
         sync(&mut ed, &mut ds);
@@ -1341,7 +1431,11 @@ mod tests {
         sync(&mut ed, &mut ds);
         assert_eq!(ed.undo_len(), n0 + 1);
         assert_eq!(ds.list[0].u.closed.len(), closed0 + 1);
-        assert_eq!(u_len(&ds), lines0 + 3, "one closed copy, no duplicate edges");
+        assert_eq!(
+            u_len(&ds),
+            lines0 + 3,
+            "one closed copy, no duplicate edges"
+        );
     }
 
     #[test]
@@ -1351,7 +1445,14 @@ mod tests {
         let s = square(&mut ds, &[(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)]);
         sync(&mut ed, &mut ds);
         let ring = ds.list[0].u.closed.len() - 1;
-        pick(&mut ds, Pick { lines: (s..s + 4).collect(), closed: vec![ring], ..Default::default() });
+        pick(
+            &mut ds,
+            Pick {
+                lines: (s..s + 4).collect(),
+                closed: vec![ring],
+                ..Default::default()
+            },
+        );
         let n0 = ed.undo_len();
         drag(&mut ds, lv, v2(2.0, 0.0), v2(2.0, 0.0), true).unwrap();
         sync(&mut ed, &mut ds);

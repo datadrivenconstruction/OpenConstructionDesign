@@ -89,7 +89,11 @@ impl Skyline {
             start.push(len);
             len += i - f + 1;
         }
-        Skyline { first, start, a: vec![0.0; len] }
+        Skyline {
+            first,
+            start,
+            a: vec![0.0; len],
+        }
     }
 
     pub fn n(&self) -> usize {

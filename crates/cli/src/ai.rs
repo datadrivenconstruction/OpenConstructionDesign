@@ -200,7 +200,8 @@ pub fn estimate_lines(r: &Report, budget: Option<f64>) -> Vec<String> {
 pub fn exit_of(r: &Report, apply: bool) -> i32 {
     if r.failed.is_some() {
         EXIT_FAILED
-    } else if (apply && r.applied.is_none()) || r.over_budget || r.limit.is_some() || r.held_partial {
+    } else if (apply && r.applied.is_none()) || r.over_budget || r.limit.is_some() || r.held_partial
+    {
         EXIT_PARTIAL
     } else {
         EXIT_OK
@@ -360,18 +361,36 @@ mod tests {
     #[test]
     fn the_unlimited_flags_reach_the_request_and_a_cut_plan_is_held() {
         let (a, _, _) = parse(&os(&[
-            "draw", "--profile", "p", "--ai-unlimited", "--auto-continue", "3", "--apply", "--out", "o.ddc",
+            "draw",
+            "--profile",
+            "p",
+            "--ai-unlimited",
+            "--auto-continue",
+            "3",
+            "--apply",
+            "--out",
+            "o.ddc",
         ]))
         .unwrap();
         assert!(a.unlimited && a.auto_continue == 3 && !a.apply_partial);
         let (b, _, _) = parse(&os(&["draw", "--profile", "p", "--apply-partial"])).unwrap();
         assert!(b.apply_partial && !b.unlimited);
-        let held = Report { held_partial: true, items: vec!["wall".into()], limit: Some("tool_calls"), ..Report::default() };
+        let held = Report {
+            held_partial: true,
+            items: vec!["wall".into()],
+            limit: Some("tool_calls"),
+            ..Report::default()
+        };
         assert_eq!(exit_of(&held, true), EXIT_PARTIAL);
         let text = render(&a, &held, "en");
-        assert!(text.contains("not applied: the plan is incomplete"), "{text}");
+        assert!(
+            text.contains("not applied: the plan is incomplete"),
+            "{text}"
+        );
         assert!(text.contains("--auto-continue"), "{text}");
-        assert!(report_json(&a, &held, EXIT_PARTIAL)["partial_held"].as_bool().unwrap());
+        assert!(report_json(&a, &held, EXIT_PARTIAL)["partial_held"]
+            .as_bool()
+            .unwrap());
     }
 
     #[test]
@@ -440,7 +459,16 @@ mod tests {
     #[test]
     fn turn_limits_parse_and_a_stop_names_the_limit() {
         let os = |v: &[&str]| v.iter().map(OsString::from).collect::<Vec<_>>();
-        let (a, _, _) = parse(&os(&["x", "--profile", "p", "--max-tokens", "900000", "--max-time-s", "1800"])).unwrap();
+        let (a, _, _) = parse(&os(&[
+            "x",
+            "--profile",
+            "p",
+            "--max-tokens",
+            "900000",
+            "--max-time-s",
+            "1800",
+        ]))
+        .unwrap();
         assert_eq!((a.max_tokens, a.max_time_s), (Some(900_000), Some(1800)));
         assert!(parse(&os(&["x", "--profile", "p", "--max-tokens", "0"])).is_err());
         let mut r = Report::default();

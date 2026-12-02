@@ -164,7 +164,13 @@ fn nearest(name: &str) -> Option<&'static str> {
 
 /// What the variable in "(local 'x')", "(global 'x')", "(field 'x')" is, in plain words.
 fn subject(msg: &str) -> String {
-    for (k, w) in [("local", "variable"), ("global", "name"), ("upvalue", "variable"), ("field", "field"), ("method", "method")] {
+    for (k, w) in [
+        ("local", "variable"),
+        ("global", "name"),
+        ("upvalue", "variable"),
+        ("field", "field"),
+        ("method", "method"),
+    ] {
         if let Some(i) = msg.find(&format!("({k} '")) {
             let rest = &msg[i + k.len() + 3..];
             if let Some(e) = rest.find('\'') {
@@ -183,29 +189,40 @@ fn lua_plain(msg: &str) -> Option<String> {
         let a = msg.find(s)? + s.len();
         msg[a..].split_whitespace().next().map(str::to_string)
     };
-    Some(if msg.contains("attempt to perform arithmetic on") || msg.contains("attempt to concatenate") {
-        let op = if msg.contains("concatenate") { "joined with .." } else { "used in a calculation" };
-        if nil {
-            format!("{who} is nil, it was never given a value: check its spelling and that it is assigned before it is {op}")
+    Some(
+        if msg.contains("attempt to perform arithmetic on")
+            || msg.contains("attempt to concatenate")
+        {
+            let op = if msg.contains("concatenate") {
+                "joined with .."
+            } else {
+                "used in a calculation"
+            };
+            if nil {
+                format!("{who} is nil, it was never given a value: check its spelling and that it is assigned before it is {op}")
+            } else {
+                let t = kind_of(" a ").unwrap_or_default();
+                format!("{who} is a {t} and cannot be {op}: use a number (or tostring() for text)")
+            }
+        } else if msg.contains("attempt to index") {
+            let t = kind_of("index a ").unwrap_or_else(|| "nil".into());
+            format!("{who} is a {t}, so it has no fields: check that it was assigned a table or a form before use")
+        } else if msg.contains("attempt to compare") {
+            "a number was compared with text or nil with < or >: both sides must be numbers".into()
+        } else if msg.contains("attempt to call") {
+            let t = kind_of("call a ").unwrap_or_default();
+            format!("{who} is a {t}, not a function: a name was reused, or a function name is misspelled")
+        } else if msg.contains("'for' initial value")
+            || msg.contains("'for' limit")
+            || msg.contains("'for' step")
+        {
+            "the numbers of a for loop must be numbers, not text or nil: check the variables in `for i = a, b`".into()
+        } else if msg.contains("stack overflow") {
+            "a function calls itself without end: add a case that stops the recursion".into()
         } else {
-            let t = kind_of(" a ").unwrap_or_default();
-            format!("{who} is a {t} and cannot be {op}: use a number (or tostring() for text)")
-        }
-    } else if msg.contains("attempt to index") {
-        let t = kind_of("index a ").unwrap_or_else(|| "nil".into());
-        format!("{who} is a {t}, so it has no fields: check that it was assigned a table or a form before use")
-    } else if msg.contains("attempt to compare") {
-        "a number was compared with text or nil with < or >: both sides must be numbers".into()
-    } else if msg.contains("attempt to call") {
-        let t = kind_of("call a ").unwrap_or_default();
-        format!("{who} is a {t}, not a function: a name was reused, or a function name is misspelled")
-    } else if msg.contains("'for' initial value") || msg.contains("'for' limit") || msg.contains("'for' step") {
-        "the numbers of a for loop must be numbers, not text or nil: check the variables in `for i = a, b`".into()
-    } else if msg.contains("stack overflow") {
-        "a function calls itself without end: add a case that stops the recursion".into()
-    } else {
-        return None;
-    })
+            return None;
+        },
+    )
 }
 
 fn hint_for(kind: ErrorKind, msg: &str) -> String {
@@ -242,7 +259,9 @@ fn hint_for(kind: ErrorKind, msg: &str) -> String {
     if msg.contains("bad argument") && msg.contains("expected") {
         // the message already lists the accepted forms: do not say it twice
         return match bad_arg(msg) {
-            Some((n, f)) => format!("argument {n} of `{f}` has the wrong kind of value: use one of the forms listed"),
+            Some((n, f)) => format!(
+                "argument {n} of `{f}` has the wrong kind of value: use one of the forms listed"
+            ),
             None => "an argument has the wrong kind of value: use one of the forms listed".into(),
         };
     }
@@ -312,7 +331,10 @@ pub(crate) fn global_names(lua: &mlua::Lua) -> std::collections::HashSet<String>
 
 /// A callback that is called from Rust has no name for the interpreter, so a refused argument
 /// reads "bad argument #1 to ''". Wrap each function the library adds and put its name in.
-pub(crate) fn name_functions(lua: &mlua::Lua, known: &std::collections::HashSet<String>) -> mlua::Result<()> {
+pub(crate) fn name_functions(
+    lua: &mlua::Lua,
+    known: &std::collections::HashSet<String>,
+) -> mlua::Result<()> {
     use mlua::Value;
     let g = lua.globals();
     let all: Vec<(String, Value)> = g.pairs::<String, Value>().filter_map(Result::ok).collect();
@@ -323,7 +345,8 @@ pub(crate) fn name_functions(lua: &mlua::Lua, known: &std::collections::HashSet<
         match v {
             Value::Function(f) => g.raw_set(k.as_str(), named_fn(lua, f, k.clone())?)?,
             Value::Table(t) => {
-                let items: Vec<(String, Value)> = t.pairs::<String, Value>().filter_map(Result::ok).collect();
+                let items: Vec<(String, Value)> =
+                    t.pairs::<String, Value>().filter_map(Result::ok).collect();
                 for (n, item) in items {
                     if let Value::Function(f) = item {
                         t.raw_set(n.as_str(), named_fn(lua, f, format!("{k}.{n}"))?)?;
@@ -338,7 +361,8 @@ pub(crate) fn name_functions(lua: &mlua::Lua, known: &std::collections::HashSet<
 
 fn named_fn(lua: &mlua::Lua, f: mlua::Function, name: String) -> mlua::Result<mlua::Function> {
     lua.create_function(move |_, args: mlua::MultiValue| {
-        f.call::<mlua::MultiValue>(args).map_err(|e| with_name(e, &name))
+        f.call::<mlua::MultiValue>(args)
+            .map_err(|e| with_name(e, &name))
     })
 }
 
@@ -349,9 +373,17 @@ fn with_name(e: mlua::Error, name: &str) -> mlua::Error {
             traceback,
             cause: std::sync::Arc::new(with_name((*cause).clone(), name)),
         },
-        E::BadArgument { to, pos, name: arg, cause } if to.as_deref().unwrap_or("").is_empty() => {
-            E::BadArgument { to: Some(name.to_string()), pos, name: arg, cause }
-        }
+        E::BadArgument {
+            to,
+            pos,
+            name: arg,
+            cause,
+        } if to.as_deref().unwrap_or("").is_empty() => E::BadArgument {
+            to: Some(name.to_string()),
+            pos,
+            name: arg,
+            cause,
+        },
         other => other,
     }
 }

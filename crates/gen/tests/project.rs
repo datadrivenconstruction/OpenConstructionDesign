@@ -74,7 +74,9 @@ fn nine_storey_section_builds_within_two_seconds() {
     // every floor carries a stair up, the top one on to the roof (`fire.stair_to_roof` from
     // `fire.tall_storeys`); with that rule off the top has none. Every floor but the ground a hole
     assert_eq!(count(&p, "stairs"), 9);
-    let (_, off) = built(json!({"typology": "apartment_section", "floors": 9, "rules": {"fire.stair_to_roof": false}}));
+    let (_, off) = built(
+        json!({"typology": "apartment_section", "floors": 9, "rules": {"fire.stair_to_roof": false}}),
+    );
     assert_eq!(count(&off, "stairs"), 8);
     assert!(p.storeys[0].layout.slab_holes.is_empty());
     assert!(p.storeys[1..]
@@ -283,7 +285,9 @@ fn one_floor_has_no_stair_and_forty_floors_reach_the_roof() {
     // a high-rise has two stairs on every storey, and they run on to the roof
     assert_eq!(count(&p, "stairs"), 80);
     assert!((p.roof.elevation - 40.0 * s.floor_height).abs() < 1e-6);
-    let (_, off) = built(json!({"typology": "apartment_section", "floors": 40, "rules": {"fire.stair_to_roof": false}}));
+    let (_, off) = built(
+        json!({"typology": "apartment_section", "floors": 40, "rules": {"fire.stair_to_roof": false}}),
+    );
     assert_eq!(count(&off, "stairs"), 78);
     let e = parse_spec(&json!({"typology": "apartment_section", "floors": 201})).unwrap_err();
     assert!(e.to_string().contains("floors"), "{e}");
@@ -296,7 +300,9 @@ fn the_smallest_and_largest_footprints_build_or_say_why() {
     let e =
         depth_err(json!({"typology": "house", "floors": 1, "footprint": {"width": 6, "depth": 6}}));
     assert!(
-        e.contains("footprint.depth: 6 m is out of range: between 7.4 m and 126.2 m with a 1.4 m corridor"),
+        e.contains(
+            "footprint.depth: 6 m is out of range: between 7.4 m and 126.2 m with a 1.4 m corridor"
+        ),
         "{e}"
     );
     let e = depth_err(json!({"typology": "office", "footprint": {"width": 200, "depth": 130}}));
@@ -319,9 +325,19 @@ fn the_smallest_and_largest_footprints_build_or_say_why() {
                 && xs.fold(f64::MIN, f64::max) > 40.0 - 1e-6
         });
         assert_eq!(bay.count(), 1, "{}", st.name);
-        assert!(st.layout.columns.len() >= 10, "{}: {} columns", st.name, st.layout.columns.len());
+        assert!(
+            st.layout.columns.len() >= 10,
+            "{}: {} columns",
+            st.name,
+            st.layout.columns.len()
+        );
     }
-    let gates = p.storeys[0].layout.openings.iter().filter(|o| o.door && o.width > 3.0).count();
+    let gates = p.storeys[0]
+        .layout
+        .openings
+        .iter()
+        .filter(|o| o.door && o.width > 3.0)
+        .count();
     assert_eq!(gates, 1);
     // both ends of the range parse
     for d in [25.8, 7.8] {
@@ -399,20 +415,28 @@ fn every_room_gets_the_kit_of_its_kind_inside_it_and_hosted_items_sit_on_walls()
                     let len = dx.hypot(dy);
                     let off = ((f.at.0 - wl.a.0) * dy - (f.at.1 - wl.a.1) * dx).abs() / len;
                     let half = wl.role.thickness() / 2.0;
-                    assert!((off - half).abs() < 1e-6, "{}: {off} off its wall", f.family);
+                    assert!(
+                        (off - half).abs() < 1e-6,
+                        "{}: {off} off its wall",
+                        f.family
+                    );
                 }
             }
             for (g, r) in l.rooms.iter().zip(&st.rooms) {
                 let xs = g.polygon.iter().map(|p| p.0);
                 let ys = g.polygon.iter().map(|p| p.1);
-                let bx = (xs.clone().fold(f64::MAX, f64::min), xs.fold(f64::MIN, f64::max));
-                let by = (ys.clone().fold(f64::MAX, f64::min), ys.fold(f64::MIN, f64::max));
+                let bx = (
+                    xs.clone().fold(f64::MAX, f64::min),
+                    xs.fold(f64::MIN, f64::max),
+                );
+                let by = (
+                    ys.clone().fold(f64::MAX, f64::min),
+                    ys.fold(f64::MIN, f64::max),
+                );
                 let inside: Vec<&str> = l
                     .fixtures
                     .iter()
-                    .filter(|f| {
-                        f.at.0 > bx.0 && f.at.0 < bx.1 && f.at.1 > by.0 && f.at.1 < by.1
-                    })
+                    .filter(|f| f.at.0 > bx.0 && f.at.0 < bx.1 && f.at.1 > by.0 && f.at.1 < by.1)
                     .map(|f| f.family)
                     .collect();
                 for (kind, fams) in &wants {
@@ -506,8 +530,14 @@ fn ventilation_serves_every_room_from_one_connected_tree_per_system() {
             for (pr, gr) in st.rooms.iter().zip(&st.layout.rooms) {
                 let xs = gr.polygon.iter().map(|q| q.0);
                 let ys = gr.polygon.iter().map(|q| q.1);
-                let (x0, x1) = (xs.clone().fold(f64::MAX, f64::min), xs.fold(f64::MIN, f64::max));
-                let (y0, y1) = (ys.clone().fold(f64::MAX, f64::min), ys.fold(f64::MIN, f64::max));
+                let (x0, x1) = (
+                    xs.clone().fold(f64::MAX, f64::min),
+                    xs.fold(f64::MIN, f64::max),
+                );
+                let (y0, y1) = (
+                    ys.clone().fold(f64::MAX, f64::min),
+                    ys.fold(f64::MIN, f64::max),
+                );
                 let has = |fam: &str| {
                     st.layout.fixtures.iter().any(|f| {
                         f.family == fam && f.at.0 > x0 && f.at.0 < x1 && f.at.1 > y0 && f.at.1 < y1
@@ -590,7 +620,10 @@ fn ventilation_serves_every_room_from_one_connected_tree_per_system() {
                 ports.push(k);
             }
             for (k, c) in &ends {
-                assert!(*c >= 2 || ports.contains(k), "{b}: {sys:?} open duct end {k:?}");
+                assert!(
+                    *c >= 2 || ports.contains(k),
+                    "{b}: {sys:?} open duct end {k:?}"
+                );
             }
             let roots: HashSet<usize> = (0..parent.len()).map(|i| root(&mut parent, i)).collect();
             assert_eq!(roots.len(), 1, "{b}: {sys:?} ducts form one tree");
@@ -644,7 +677,10 @@ fn ducts_are_long_enough_for_their_bends() {
         }
         for (i, d) in p.hvac.ducts.iter().enumerate() {
             let shape = if d.size.1 > 0.0 {
-                Shape::Rect { w: d.size.0, h: d.size.1 }
+                Shape::Rect {
+                    w: d.size.0,
+                    h: d.size.1,
+                }
             } else {
                 Shape::Round { d: d.size.0 }
             };
@@ -656,7 +692,13 @@ fn ducts_are_long_enough_for_their_bends() {
                 &|u| d.bend.unwrap_or_else(|| default_bend_radius(&sec, u)),
                 (0.0, 0.0),
             );
-            assert!(r.is_ok(), "{b}: duct {i} {:?} {:?}: {:?}", d.sys, d.points, r.err());
+            assert!(
+                r.is_ok(),
+                "{b}: duct {i} {:?} {:?}: {:?}",
+                d.sys,
+                d.points,
+                r.err()
+            );
         }
     }
 }
@@ -685,12 +727,26 @@ fn readme_briefs_with_services_off_give_runs_the_model_can_bend() {
     for b in briefs {
         let s = spec(b.clone());
         let p = build_project(&s).unwrap_or_else(|e| panic!("{b}: {e}"));
-        assert!(!p.storeys.is_empty() && p.storeys.iter().any(|st| !st.layout.walls.is_empty()), "{b}: empty plan");
+        assert!(
+            !p.storeys.is_empty() && p.storeys.iter().any(|st| !st.layout.walls.is_empty()),
+            "{b}: empty plan"
+        );
         // and the networks build with the fittings at every junction
-        bad.extend(ddc_gen::project::duct_faults(&p).into_iter().map(|f| format!("{}: {f}", s.typology_name())));
+        bad.extend(
+            ddc_gen::project::duct_faults(&p)
+                .into_iter()
+                .map(|f| format!("{}: {f}", s.typology_name())),
+        );
         let mut runs: Vec<RunSpec> = vec![];
         for d in &p.hvac.ducts {
-            let shape = if d.size.1 > 0.0 { Shape::Rect { w: d.size.0, h: d.size.1 } } else { Shape::Round { d: d.size.0 } };
+            let shape = if d.size.1 > 0.0 {
+                Shape::Rect {
+                    w: d.size.0,
+                    h: d.size.1,
+                }
+            } else {
+                Shape::Round { d: d.size.0 }
+            };
             let mut sec = Section::new(Domain::Duct, shape);
             sec.wall = 0.0008;
             let mut r = RunSpec::new(0, 0, sec, d.points.clone());
@@ -706,12 +762,22 @@ fn readme_briefs_with_services_off_give_runs_the_model_can_bend() {
             r.fit_bends();
             let pts: Vec<_> = r.points.iter().map(|q| v3(q.0, q.1, q.2)).collect();
             if let Err(e) = route(&pts, &|u| r.radius(u), (0.0, 0.0)) {
-                bad.push(format!("{}: run {i} {:?}: {e}", s.typology_name(), r.points));
+                bad.push(format!(
+                    "{}: run {i} {:?}: {e}",
+                    s.typology_name(),
+                    r.points
+                ));
             }
         }
     }
-    assert!(bad.is_empty(), "{}", bad.join("
-"));
+    assert!(
+        bad.is_empty(),
+        "{}",
+        bad.join(
+            "
+"
+        )
+    );
 }
 
 /// Every duct of every building type routes in the model as one network per air system: each
@@ -750,18 +816,40 @@ fn a_family_house_has_its_garage_a_gable_roof_and_takes_a_basement() {
         "features": ["garage", "gable_roof"]});
     let (s, p) = built(brief.clone());
     let report = ddc_gen::project::brief::check(&s, &p).report;
-    assert_eq!(report["features"]["met"], json!(["garage", "gable_roof"]), "{report}");
+    assert_eq!(
+        report["features"]["met"],
+        json!(["garage", "gable_roof"]),
+        "{report}"
+    );
     let e = &p.roof.edges;
-    assert_eq!((e.len(), e.iter().filter(|x| x.is_some()).count()), (4, 2), "gable: {e:?}");
+    assert_eq!(
+        (e.len(), e.iter().filter(|x| x.is_some()).count()),
+        (4, 2),
+        "gable: {e:?}"
+    );
     let (w, d) = p.footprint;
     let long = |i: usize| if w >= d { i % 2 == 0 } else { i % 2 == 1 };
-    assert!(e.iter().enumerate().all(|(i, x)| x.is_some() == long(i)), "the long sides slope: {e:?} on {w}x{d}");
-    let names: Vec<&str> = p.storeys[0].layout.rooms.iter().map(|r| r.name.as_str()).collect();
+    assert!(
+        e.iter().enumerate().all(|(i, x)| x.is_some() == long(i)),
+        "the long sides slope: {e:?} on {w}x{d}"
+    );
+    let names: Vec<&str> = p.storeys[0]
+        .layout
+        .rooms
+        .iter()
+        .map(|r| r.name.as_str())
+        .collect();
     assert!(names.contains(&"Garage"), "{names:?}");
     let hip = built(json!({"typology": "house", "floors": 2, "roof": {"kind": "hip", "slope": 35, "overhang": 0.6}})).1;
-    assert!(hip.roof.edges.iter().all(Option::is_some), "{:?}", hip.roof.edges);
+    assert!(
+        hip.roof.edges.iter().all(Option::is_some),
+        "{:?}",
+        hip.roof.edges
+    );
     assert_eq!((hip.roof.slope, hip.roof.overhang), (35.0, 0.6));
-    assert!(parse_spec(&json!({"typology": "house", "roof": {"kind": "hip", "overhang": 9}})).is_err());
+    assert!(
+        parse_spec(&json!({"typology": "house", "roof": {"kind": "hip", "overhang": 9}})).is_err()
+    );
 
     let mut deeper = brief;
     deeper["basements"] = json!(1);
@@ -786,15 +874,28 @@ fn storey_rooms_add_rooms_to_that_storey_only() {
     let mut more = base.clone();
     more["storey_rooms"] = json!({"2": [theatre]});
     let (s, p1) = built(more);
-    assert_eq!(s.floor_rooms(2).len(), spec(base.clone()).floor_rooms(2).len() + 1);
+    assert_eq!(
+        s.floor_rooms(2).len(),
+        spec(base.clone()).floor_rooms(2).len() + 1
+    );
     assert_eq!(s.floor_rooms(1).len(), spec(base).floor_rooms(1).len());
     let area = |r: &[(f64, f64)]| {
         let n = r.len();
-        (0..n).map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1).sum::<f64>().abs() / 2.0
+        (0..n)
+            .map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1)
+            .sum::<f64>()
+            .abs()
+            / 2.0
     };
     let rooms = |p: &GProject, k: usize| -> Vec<(String, RoomKind, f64)> {
         let st = &p.storeys[k];
-        let mut v: Vec<_> = st.layout.rooms.iter().zip(&st.rooms).map(|(g, r)| (g.name.clone(), r.kind, area(&g.polygon))).collect();
+        let mut v: Vec<_> = st
+            .layout
+            .rooms
+            .iter()
+            .zip(&st.rooms)
+            .map(|(g, r)| (g.name.clone(), r.kind, area(&g.polygon)))
+            .collect();
         v.sort_by(|a, b| a.0.cmp(&b.0).then(a.2.total_cmp(&b.2)));
         v
     };
@@ -803,14 +904,22 @@ fn storey_rooms_add_rooms_to_that_storey_only() {
         let (a, b) = (rooms(&p0, k), rooms(&p1, k));
         assert_eq!(a.len(), b.len(), "storey {k}: {a:?} / {b:?}");
         for (x, y) in a.iter().zip(&b) {
-            assert!(x.0 == y.0 && x.1 == y.1 && (x.2 - y.2).abs() < 1e-6, "storey {k}: {x:?} became {y:?}");
+            assert!(
+                x.0 == y.0 && x.1 == y.1 && (x.2 - y.2).abs() < 1e-6,
+                "storey {k}: {x:?} became {y:?}"
+            );
         }
     }
     let spare = &s0.spare;
-    let filler = |r: &(String, RoomKind, f64)| r.1 == RoomKind::Storage || (r.1 == spare.kind && r.0 == spare.name.en);
+    let filler = |r: &(String, RoomKind, f64)| {
+        r.1 == RoomKind::Storage || (r.1 == spare.kind && r.0 == spare.name.en)
+    };
     let (before, after) = (rooms(&p0, 2), rooms(&p1, 2));
     // (a) the ordered room is there
-    assert!(after.iter().any(|r| r.0 == "Operating theatre"), "{after:?}");
+    assert!(
+        after.iter().any(|r| r.0 == "Operating theatre"),
+        "{after:?}"
+    );
     // (b) beyond the ordered room and fillers, only its declared derivative is new
     let mut left: Vec<&(String, RoomKind, f64)> = before.iter().filter(|r| !filler(r)).collect();
     let mut gained = vec![];
@@ -823,12 +932,24 @@ fn storey_rooms_add_rooms_to_that_storey_only() {
         }
     }
     gained.sort_unstable();
-    assert_eq!(gained, ["Operating theatre", "Scrub anteroom"], "storey 2 gained {gained:?}");
+    assert_eq!(
+        gained,
+        ["Operating theatre", "Scrub anteroom"],
+        "storey 2 gained {gained:?}"
+    );
     assert!(left.is_empty(), "storey 2 lost {left:?}");
     // (d) the storey's rooms cover the same floor area
     let total = |v: &[(String, RoomKind, f64)]| v.iter().map(|r| r.2).sum::<f64>();
-    assert!((total(&before) - total(&after)).abs() < 0.1, "storey 2 covers {:.2} m2, was {:.2}", total(&after), total(&before));
+    assert!(
+        (total(&before) - total(&after)).abs() < 0.1,
+        "storey 2 covers {:.2} m2, was {:.2}",
+        total(&after),
+        total(&before)
+    );
     // a storey out of range is refused with its field
-    let err = parse_spec(&json!({"typology": "hospital_wing", "floors": 4, "storey_rooms": {"9": []}})).err().map(|e| e.to_string());
+    let err =
+        parse_spec(&json!({"typology": "hospital_wing", "floors": 4, "storey_rooms": {"9": []}}))
+            .err()
+            .map(|e| e.to_string());
     assert!(err.is_some_and(|e| e.contains("storey_rooms.9")));
 }

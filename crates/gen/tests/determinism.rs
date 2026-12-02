@@ -27,5 +27,9 @@ fn the_same_brief_gives_the_same_layout_hash_twice() {
     };
     let (a, b) = (hash(), hash());
     assert_eq!(a, b, "two cold builds of one brief differ");
-    assert_eq!(steer::capped(), 0, "a zone search was stopped by the clock, not its node budget");
+    assert_eq!(
+        steer::capped(),
+        0,
+        "a zone search was stopped by the clock, not its node budget"
+    );
 }

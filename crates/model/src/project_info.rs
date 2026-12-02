@@ -113,7 +113,9 @@ fn write_fields(db: &Connection, info: &ProjectInfo) -> Result<Inv, Error> {
 pub fn read_info(db: &Connection) -> Result<ProjectInfo, Error> {
     let mut p = ProjectInfo::default();
     let mut st = db.prepare("SELECT key, value FROM prop WHERE kind=?1 AND ref=0")?;
-    let rows = st.query_map([KIND], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Value>(1)?)))?;
+    let rows = st.query_map([KIND], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, Value>(1)?))
+    })?;
     for row in rows {
         let (k, v) = row?;
         if let (Some(slot), Value::Text(t)) = (p.slot(&k), v) {
@@ -178,8 +180,14 @@ impl Model {
     pub fn set_document_lang(&mut self, code: Option<&str>) -> Result<bool, Error> {
         let code = code.map(str::trim).filter(|c| !c.is_empty());
         if let Some(c) = code {
-            if c.len() > 16 || !c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_') {
-                return Err(Error::Invalid(format!("document language: bad locale code '{c}'")));
+            if c.len() > 16
+                || !c
+                    .chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+            {
+                return Err(Error::Invalid(format!(
+                    "document language: bad locale code '{c}'"
+                )));
             }
         }
         if code.map(str::to_string) == self.document_lang()? {

@@ -73,7 +73,9 @@ fn bounds_of(u: &Underlay, pk: &Pick) -> Vec<Bound> {
     }
     for &i in &pk.arcs {
         let Some(x) = u.arcs.get(i) else { continue };
-        let ok = [x.c.0, x.c.1, x.r, x.a0, x.a1].iter().all(|v| v.is_finite());
+        let ok = [x.c.0, x.c.1, x.r, x.a0, x.a1]
+            .iter()
+            .all(|v| v.is_finite());
         if ok && x.r > SAME && x.a1 > x.a0 {
             out.push(Bound::Arc {
                 c: v2(x.c.0, x.c.1),
@@ -94,7 +96,12 @@ fn bounds_of(u: &Underlay, pk: &Pick) -> Vec<Bound> {
             let mean = v2(sx / n as f64, sy / n as f64);
             let c = exact_centre(u, p, r, mean).unwrap_or(mean);
             if fin(c) && r.is_finite() && r > SAME {
-                out.push(Bound::Arc { c, r, a0: 0.0, a1: TAU });
+                out.push(Bound::Arc {
+                    c,
+                    r,
+                    a0: 0.0,
+                    a1: TAU,
+                });
             }
             continue;
         }
@@ -149,7 +156,12 @@ fn pick_sig(u: &Underlay, pk: &Pick) -> Option<Vec<String>> {
             .iter()
             .map(|q| format!("{:.6},{:.6}", q.0, q.1))
             .collect();
-        out.push(format!("C|{}|{}|{}", p.layer, p.circle.is_some(), pts.join(";")));
+        out.push(format!(
+            "C|{}|{}|{}",
+            p.layer,
+            p.circle.is_some(),
+            pts.join(";")
+        ));
     }
     Some(out)
 }
@@ -218,8 +230,16 @@ fn trim_line(a: V2, b: V2, click: V2, bounds: &[Bound]) -> Result<Vec<(V2, V2)>,
         .filter(|t| *t > e && *t < 1.0 - e)
         .collect();
     let tc = t_of(click).clamp(0.0, 1.0);
-    let lo = ts.iter().copied().filter(|t| *t <= tc).max_by(|x, y| x.total_cmp(y));
-    let hi = ts.iter().copied().filter(|t| *t > tc).min_by(|x, y| x.total_cmp(y));
+    let lo = ts
+        .iter()
+        .copied()
+        .filter(|t| *t <= tc)
+        .max_by(|x, y| x.total_cmp(y));
+    let hi = ts
+        .iter()
+        .copied()
+        .filter(|t| *t > tc)
+        .min_by(|x, y| x.total_cmp(y));
     let mut out = vec![];
     if let Some(t) = lo {
         out.push((a, a + d * t));
@@ -309,7 +329,10 @@ fn extend_line(a: V2, b: V2, click: V2, bounds: &[Bound]) -> Result<(V2, V2), &'
         .map(t_of)
         .collect();
     let at_b = t_of(click) >= 0.5;
-    if ts.iter().any(|t| (if at_b { *t - 1.0 } else { *t }).abs() <= e) {
+    if ts
+        .iter()
+        .any(|t| (if at_b { *t - 1.0 } else { *t }).abs() <= e)
+    {
         return Err("dwg_trim.st.extend_already");
     }
     if at_b {
@@ -464,7 +487,10 @@ impl Drawings {
         let change = if let Some(&i) = hp.lines.first() {
             let l = &u.lines[i];
             let (a, b) = (v2(l.a.0, l.a.1), v2(l.b.0, l.b.1));
-            if u.closed.iter().any(|c| member(c, &l.layer, &Geo::Line(a, b))) {
+            if u.closed
+                .iter()
+                .any(|c| member(c, &l.layer, &Geo::Line(a, b)))
+            {
                 return Err(tr("dwg_trim.st.in_poly"));
             }
             let segs = if mode == TrimMode::Trim {
@@ -483,8 +509,7 @@ impl Drawings {
                 a1: x.a1,
                 fwd: true,
             };
-            if u
-                .closed
+            if u.closed
                 .iter()
                 .any(|q| member(q, &x.layer, &g) || circle_of(q, &x.layer, &g))
             {
@@ -593,7 +618,12 @@ impl Drawings {
         ui.add_enabled_ui(enabled, |ui| {
             ui.horizontal(|ui| {
                 let rows = [
-                    (TrimMode::Trim, "dwg_trim.trim", "dwg_trim.trim_cancel", "dwg_trim.trim_tip"),
+                    (
+                        TrimMode::Trim,
+                        "dwg_trim.trim",
+                        "dwg_trim.trim_cancel",
+                        "dwg_trim.trim_tip",
+                    ),
                     (
                         TrimMode::Extend,
                         "dwg_trim.extend",
@@ -648,7 +678,15 @@ mod tests {
         }));
         let ed = Editor::new_in_memory().unwrap();
         let mut ds = Drawings::default();
-        ds.add(&doc, "m", None, ed.level, Some(1.0), Origin::AsIs, v2(0.0, 0.0));
+        ds.add(
+            &doc,
+            "m",
+            None,
+            ed.level,
+            Some(1.0),
+            Origin::AsIs,
+            v2(0.0, 0.0),
+        );
         ds.sel = 0;
         (ed, ds)
     }
@@ -755,7 +793,10 @@ mod tests {
         assert_eq!(u.arcs.len(), n + 1);
         assert!(u.arcs[ai].a0.abs() < EPS && (u.arcs[ai].a1 - PI / 6.0).abs() < EPS);
         let t = u.arcs.last().unwrap();
-        assert!((t.a0 - 5.0 * PI / 6.0).abs() < EPS && (t.a1 - PI).abs() < EPS, "{t:?}");
+        assert!(
+            (t.a0 - 5.0 * PI / 6.0).abs() < EPS && (t.a1 - PI).abs() < EPS,
+            "{t:?}"
+        );
         assert!(near(t.c, (0.0, 0.0)) && (t.r - 2.0).abs() < EPS);
 
         // a click near the start removes the piece up to the crossing
@@ -766,7 +807,10 @@ mod tests {
         ds.cut_at(v2(2.0 * 0.1_f64.cos(), 2.0 * 0.1_f64.sin()), 0.05)
             .unwrap();
         let a = &ds.list[0].u.arcs[ai];
-        assert!((a.a0 - PI / 6.0).abs() < EPS && (a.a1 - PI).abs() < EPS, "{a:?}");
+        assert!(
+            (a.a0 - PI / 6.0).abs() < EPS && (a.a1 - PI).abs() < EPS,
+            "{a:?}"
+        );
     }
 
     #[test]

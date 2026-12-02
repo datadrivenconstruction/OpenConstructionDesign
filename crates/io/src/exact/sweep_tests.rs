@@ -15,7 +15,12 @@ fn rel(a: f64, b: f64) -> f64 {
 }
 
 pub(crate) fn rect(w: f64, h: f64) -> ddc_geom::arc::BulgeRing {
-    ring(&[(-w / 2.0, -h / 2.0, 0.0), (w / 2.0, -h / 2.0, 0.0), (w / 2.0, h / 2.0, 0.0), (-w / 2.0, h / 2.0, 0.0)])
+    ring(&[
+        (-w / 2.0, -h / 2.0, 0.0),
+        (w / 2.0, -h / 2.0, 0.0),
+        (w / 2.0, h / 2.0, 0.0),
+        (-w / 2.0, h / 2.0, 0.0),
+    ])
 }
 
 pub(crate) fn circle(r: f64) -> ddc_geom::arc::BulgeRing {
@@ -29,7 +34,11 @@ pub(crate) fn l_sweep() -> Form {
             outer: rect(0.3, 0.2),
             holes: vec![circle(0.05)],
         },
-        path: Path3::polyline(vec![v3(0.0, 0.0, 0.0), v3(2.0, 0.0, 0.0), v3(2.0, 1.5, 0.5)]),
+        path: Path3::polyline(vec![
+            v3(0.0, 0.0, 0.0),
+            v3(2.0, 0.0, 0.0),
+            v3(2.0, 1.5, 0.5),
+        ]),
     }
 }
 
@@ -41,7 +50,12 @@ pub(crate) fn bend() -> Form {
             holes: vec![],
         },
         path: Path3 {
-            pts: vec![v3(0.0, 0.0, 0.0), v3(2.0, 0.0, 0.0), v3(3.0, 1.0, 0.0), v3(3.0, 3.0, 0.0)],
+            pts: vec![
+                v3(0.0, 0.0, 0.0),
+                v3(2.0, 0.0, 0.0),
+                v3(3.0, 1.0, 0.0),
+                v3(3.0, 3.0, 0.0),
+            ],
             bulges: vec![0.0, FRAC_PI_8.tan(), 0.0],
             smooth: None,
         },
@@ -88,7 +102,10 @@ fn mitred_sweep_is_planes_and_ruled_faces() {
     let f = l_sweep();
     let b = exact(&f, &tilted());
     // 4 sides x 2 pieces, 2 caps; the hole: 2 arcs x 2 pieces
-    assert_eq!(kinds(&b), hist(&[(FaceKind::Plane, 10), (FaceKind::Nurbs, 4)]));
+    assert_eq!(
+        kinds(&b),
+        hist(&[(FaceKind::Plane, 10), (FaceKind::Nurbs, 4)])
+    );
     let v = volume(&b).unwrap();
     let q = gsolid::quantities(&f).unwrap().volume;
     assert!(rel(v, q) < 1e-6, "{v} vs {q}");
@@ -98,7 +115,10 @@ fn mitred_sweep_is_planes_and_ruled_faces() {
 fn bend_is_exact_revolution() {
     let f = bend();
     let b = exact(&f, &Frame::default());
-    assert_eq!(kinds(&b), hist(&[(FaceKind::Plane, 2), (FaceKind::Nurbs, 6)]));
+    assert_eq!(
+        kinds(&b),
+        hist(&[(FaceKind::Plane, 2), (FaceKind::Nurbs, 6)])
+    );
     let v = volume(&b).unwrap();
     let q = gsolid::quantities(&f).unwrap().volume;
     assert!(rel(v, q) < 1e-5, "{v} vs {q}");
@@ -108,10 +128,21 @@ fn bend_is_exact_revolution() {
 fn helix_faces_are_fitted_within_tolerance() {
     let f = helix();
     for tol in [1e-4, 1e-6] {
-        let (b, why) = build::form_with(&f, &Frame::default(), &Opts { tol, ..Opts::default() }).unwrap();
+        let (b, why) = build::form_with(
+            &f,
+            &Frame::default(),
+            &Opts {
+                tol,
+                ..Opts::default()
+            },
+        )
+        .unwrap();
         assert!(why.is_none(), "{why:?}");
         b.check().unwrap();
-        assert_eq!(kinds(&b), hist(&[(FaceKind::Plane, 2), (FaceKind::Nurbs, 4)]));
+        assert_eq!(
+            kinds(&b),
+            hist(&[(FaceKind::Plane, 2), (FaceKind::Nurbs, 4)])
+        );
         let v = volume(&b).unwrap();
         let q = gsolid::quantities(&f).unwrap().volume;
         assert!(rel(v, q) < 1e-3, "tol {tol}: {v} vs {q}");
@@ -155,7 +186,10 @@ fn corner_next_to_an_arc_falls_back_with_a_reason() {
     };
     let (b, why) = build::form_with(&f, &Frame::default(), &Opts::default()).unwrap();
     assert!(why.unwrap().contains("corner"));
-    assert!(b.faces.iter().all(|x| matches!(x.surface, Surface::Plane(_))));
+    assert!(b
+        .faces
+        .iter()
+        .all(|x| matches!(x.surface, Surface::Plane(_))));
 }
 
 #[test]
@@ -205,7 +239,10 @@ fn swept_blend_straight_and_curved() {
         },
     };
     let b = exact(&curved, &tilted());
-    assert_eq!(kinds(&b), hist(&[(FaceKind::Plane, 2), (FaceKind::Nurbs, 4)]));
+    assert_eq!(
+        kinds(&b),
+        hist(&[(FaceKind::Plane, 2), (FaceKind::Nurbs, 4)])
+    );
     let q = gsolid::quantities(&curved).unwrap().volume;
     let v = volume(&b).unwrap();
     assert!(rel(v, q) < 2e-3, "{v} vs {q}");

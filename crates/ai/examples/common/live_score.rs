@@ -21,7 +21,12 @@ pub struct Prices {
 impl Prices {
     pub fn of(p: &J) -> Prices {
         let f = |k: &str| p[k].as_f64().unwrap_or(0.0);
-        Prices { input: f("in"), output: f("out"), cache_read: f("cache_read"), cache_write: f("cache_write") }
+        Prices {
+            input: f("in"),
+            output: f("out"),
+            cache_read: f("cache_read"),
+            cache_write: f("cache_write"),
+        }
     }
 
     /// `input` holds every input token, cached ones included, as the usage totals report it.
@@ -109,12 +114,20 @@ pub fn numbers_in(text: &str) -> Vec<f64> {
                 s.push(ch);
                 i += 1;
             } else if (ch == ',' || ch == '\u{a0}' || ch == '\u{202f}')
-                && c[i + 1..].iter().take(3).filter(|d| d.is_ascii_digit()).count() == 3
+                && c[i + 1..]
+                    .iter()
+                    .take(3)
+                    .filter(|d| d.is_ascii_digit())
+                    .count()
+                    == 3
                 && c.get(i + 4).is_none_or(|d| !d.is_ascii_digit())
                 && !s.contains('.')
             {
                 i += 1;
-            } else if (ch == '.' || ch == ',') && c.get(i + 1).is_some_and(|d| d.is_ascii_digit()) && !s.contains('.') {
+            } else if (ch == '.' || ch == ',')
+                && c.get(i + 1).is_some_and(|d| d.is_ascii_digit())
+                && !s.contains('.')
+            {
                 s.push('.');
                 i += 1;
             } else {
@@ -146,7 +159,10 @@ pub fn score_text(expect: &J, text: &str) -> Vec<J> {
     let mut out = vec![];
     let nums = numbers_in(text);
     for r in expect["numbers"].as_array().into_iter().flatten() {
-        let (label, want) = (r["label"].as_str().unwrap_or("?"), r["value"].as_f64().unwrap_or(f64::NAN));
+        let (label, want) = (
+            r["label"].as_str().unwrap_or("?"),
+            r["value"].as_f64().unwrap_or(f64::NAN),
+        );
         let tol = r["tol"].as_f64().unwrap_or(0.05);
         let hit = nums.iter().find(|v| near(**v, want, tol));
         out.push(check(
@@ -159,7 +175,12 @@ pub fn score_text(expect: &J, text: &str) -> Vec<J> {
         ));
     }
     let low = text.to_lowercase();
-    for t in expect["terms"].as_array().into_iter().flatten().filter_map(J::as_str) {
+    for t in expect["terms"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(J::as_str)
+    {
         let ok = t.split('|').any(|alt| low.contains(&alt.to_lowercase()));
         out.push(check(&format!("term {t}"), ok, String::new()));
     }
@@ -172,11 +193,25 @@ pub fn score_generate(expect: &J, facts: &J, text: &str) -> Vec<J> {
     let mut out = vec![];
     let built = facts["built"].as_bool().unwrap_or(false);
     out.push(check("built", built, String::new()));
-    let list = |k: &str| facts[k].as_array().map(|a| a.iter().filter_map(J::as_str).collect::<Vec<_>>().join("; ")).unwrap_or_default();
+    let list = |k: &str| {
+        facts[k]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(J::as_str)
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            })
+            .unwrap_or_default()
+    };
     let gates = facts["gate_failures"].as_array().map_or(0, Vec::len);
     out.push(check("gates", built && gates == 0, list("gate_failures")));
     let coll = facts["collisions"].as_array().map_or(0, Vec::len);
-    out.push(check("no collisions", built && coll == 0, list("collisions")));
+    out.push(check(
+        "no collisions",
+        built && coll == 0,
+        list("collisions"),
+    ));
     if let Some(t) = expect["typology"].as_str().filter(|t| !t.is_empty()) {
         let got = facts["typology"].as_str().unwrap_or("");
         out.push(check("typology", got == t, format!("got {got}, asked {t}")));
@@ -184,21 +219,43 @@ pub fn score_generate(expect: &J, facts: &J, text: &str) -> Vec<J> {
     let n = |k: &str| facts[k].as_f64().unwrap_or(0.0);
     if let Some((lo, hi)) = range(&expect["storeys"]) {
         let s = n("storeys");
-        out.push(check("storeys", built && s >= lo && s <= hi, format!("{s} built, brief {lo}-{hi}")));
+        out.push(check(
+            "storeys",
+            built && s >= lo && s <= hi,
+            format!("{s} built, brief {lo}-{hi}"),
+        ));
     }
     if let Some((lo, hi)) = range(&expect["gfa"]) {
         let g = n("gfa");
-        out.push(check("gross area", built && g >= lo && g <= hi, format!("{g:.0} m2, brief {lo:.0}-{hi:.0}")));
+        out.push(check(
+            "gross area",
+            built && g >= lo && g <= hi,
+            format!("{g:.0} m2, brief {lo:.0}-{hi:.0}"),
+        ));
     }
-    if let (Some(w), Some(d)) = (expect["footprint"][0].as_f64(), expect["footprint"][1].as_f64()) {
-        let (gw, gd) = (facts["footprint"][0].as_f64().unwrap_or(0.0), facts["footprint"][1].as_f64().unwrap_or(0.0));
+    if let (Some(w), Some(d)) = (
+        expect["footprint"][0].as_f64(),
+        expect["footprint"][1].as_f64(),
+    ) {
+        let (gw, gd) = (
+            facts["footprint"][0].as_f64().unwrap_or(0.0),
+            facts["footprint"][1].as_f64().unwrap_or(0.0),
+        );
         let ok = (near(gw, w, 0.1) && near(gd, d, 0.1)) || (near(gw, d, 0.1) && near(gd, w, 0.1));
-        out.push(check("footprint", built && ok, format!("{gw:.1}x{gd:.1}, brief {w}x{d}")));
+        out.push(check(
+            "footprint",
+            built && ok,
+            format!("{gw:.1}x{gd:.1}, brief {w}x{d}"),
+        ));
     }
     for (k, v) in expect["rooms"].as_object().into_iter().flatten() {
         let want = v.as_f64().unwrap_or(0.0);
         let got = facts["rooms"][k].as_f64().unwrap_or(0.0);
-        out.push(check(&format!("rooms {k}"), got >= want, format!("{got} of {want}")));
+        out.push(check(
+            &format!("rooms {k}"),
+            got >= want,
+            format!("{got} of {want}"),
+        ));
     }
     if let Some(a) = expect["apartments"].as_f64() {
         let got = n("apartments");
@@ -206,7 +263,11 @@ pub fn score_generate(expect: &J, facts: &J, text: &str) -> Vec<J> {
     }
     if let Some(f) = facts["dropped_features"].as_array() {
         let names: Vec<&str> = f.iter().filter_map(J::as_str).collect();
-        out.push(check("features (keyword)", names.is_empty(), names.join(", ")));
+        out.push(check(
+            "features (keyword)",
+            names.is_empty(),
+            names.join(", "),
+        ));
     }
     out.extend(score_text(expect, text));
     out
@@ -218,11 +279,23 @@ fn rows(summary: &J, table: &str) -> i64 {
 
 /// Full-tool runs: the reply, and model rows before and after Apply (`model.delta`: table ->
 /// least new rows; `model.at_least`: table -> least rows after; `model.unchanged`: read-only).
-pub fn score_model(expect: &J, finished: bool, applied: bool, drafted: usize, text: &str, before: &J, after: &J) -> Vec<J> {
+pub fn score_model(
+    expect: &J,
+    finished: bool,
+    applied: bool,
+    drafted: usize,
+    text: &str,
+    before: &J,
+    after: &J,
+) -> Vec<J> {
     let mut out = vec![check("finished", finished, String::new())];
     let m = &expect["model"];
     if m["draft"].as_bool() == Some(true) {
-        out.push(check("draft prepared", drafted > 0, format!("{drafted} plan items")));
+        out.push(check(
+            "draft prepared",
+            drafted > 0,
+            format!("{drafted} plan items"),
+        ));
     }
     if m["unchanged"].as_bool() == Some(true) {
         let same = before == after;
@@ -234,23 +307,37 @@ pub fn score_model(expect: &J, finished: bool, applied: bool, drafted: usize, te
     for (t, v) in m["delta"].as_object().into_iter().flatten() {
         let d = rows(after, t) - rows(before, t);
         let want = v.as_i64().unwrap_or(1);
-        out.push(check(&format!("new {t}"), d >= want, format!("+{d}, want +{want}")));
+        out.push(check(
+            &format!("new {t}"),
+            d >= want,
+            format!("+{d}, want +{want}"),
+        ));
     }
     for (t, v) in m["at_least"].as_object().into_iter().flatten() {
         let got = rows(after, t);
         let want = v.as_i64().unwrap_or(1);
-        out.push(check(&format!("{t} rows"), got >= want, format!("{got}, want {want}")));
+        out.push(check(
+            &format!("{t} rows"),
+            got >= want,
+            format!("{got}, want {want}"),
+        ));
     }
     out.extend(score_text(expect, text));
     out
 }
 
 pub fn tally(checks: &[J]) -> (usize, usize) {
-    (checks.iter().filter(|c| c["pass"] == true).count(), checks.len())
+    (
+        checks.iter().filter(|c| c["pass"] == true).count(),
+        checks.len(),
+    )
 }
 
 fn esc(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 fn thousands(v: f64) -> String {
@@ -279,7 +366,11 @@ pub fn report_html(lines: &[J], labels: &J) -> String {
     let l = |k: &str| esc(labels[k].as_str().unwrap_or(k));
     let ran: Vec<&J> = lines.iter().filter(|x| x["skipped"].is_null()).collect();
     let n = ran.len().max(1) as f64;
-    let sum = |k: &str| ran.iter().map(|x| x[k].as_f64().unwrap_or(0.0)).sum::<f64>();
+    let sum = |k: &str| {
+        ran.iter()
+            .map(|x| x[k].as_f64().unwrap_or(0.0))
+            .sum::<f64>()
+    };
     let ok = ran.iter().filter(|x| x["ok"] == true).count();
     let (mut cp, mut ct) = (0usize, 0usize);
     for x in &ran {
@@ -290,7 +381,8 @@ pub fn report_html(lines: &[J], labels: &J) -> String {
     }
     let input = sum("input_tokens");
     let cached = sum("cache_read");
-    let models: std::collections::BTreeSet<&str> = ran.iter().filter_map(|x| x["model"].as_str()).collect();
+    let models: std::collections::BTreeSet<&str> =
+        ran.iter().filter_map(|x| x["model"].as_str()).collect();
     let mut h = format!("<!doctype html><title>{}</title>{STYLE}\n<h1>{}</h1><p style=\"color:var(--mute)\">{} {}</p>\n", l("title"), l("title"), l("subtitle"), esc(&models.into_iter().collect::<Vec<_>>().join(", ")));
     let tiles = [
         (format!("{ok}/{}", ran.len()), l("t_ok")),
@@ -298,8 +390,21 @@ pub fn report_html(lines: &[J], labels: &J) -> String {
         (format!("${:.2}", sum("cost_usd")), l("t_cost")),
         (thousands(input / n), l("t_in")),
         (thousands(sum("output_tokens") / n), l("t_out")),
-        (format!("{:.0} %", if input > 0.0 { cached / input * 100.0 } else { 0.0 }), l("t_cache")),
-        (format!("{:.0} s", sum("latency_ms") / n / 1000.0), l("t_time")),
+        (
+            format!(
+                "{:.0} %",
+                if input > 0.0 {
+                    cached / input * 100.0
+                } else {
+                    0.0
+                }
+            ),
+            l("t_cache"),
+        ),
+        (
+            format!("{:.0} s", sum("latency_ms") / n / 1000.0),
+            l("t_time"),
+        ),
     ];
     h.push_str("<div class=k>");
     for (v, k) in tiles {
@@ -310,14 +415,19 @@ pub fn report_html(lines: &[J], labels: &J) -> String {
         h.push_str(&format!("<div class=note>{}</div>\n", esc(note)));
     }
     h.push_str(&format!("<h2>{}</h2><div class=tw><table><tr>", l("runs")));
-    for c in ["c_id", "c_ok", "c_score", "c_in", "c_out", "c_cost", "c_time", "c_tools", "c_failed"] {
+    for c in [
+        "c_id", "c_ok", "c_score", "c_in", "c_out", "c_cost", "c_time", "c_tools", "c_failed",
+    ] {
         h.push_str(&format!("<th>{}</th>", l(c)));
     }
     h.push_str("</tr>");
     for x in lines {
         let id = esc(x["id"].as_str().unwrap_or("?"));
         if let Some(why) = x["skipped"].as_str() {
-            h.push_str(&format!("<tr><td>{id}</td><td>\u{2014}</td><td colspan=6></td><td>{}</td></tr>", esc(why)));
+            h.push_str(&format!(
+                "<tr><td>{id}</td><td>\u{2014}</td><td colspan=6></td><td>{}</td></tr>",
+                esc(why)
+            ));
             continue;
         }
         let c: Vec<J> = x["checks"].as_array().cloned().unwrap_or_default();
@@ -328,7 +438,11 @@ pub fn report_html(lines: &[J], labels: &J) -> String {
             .map(|k| {
                 let d = k["detail"].as_str().unwrap_or("");
                 let name = k["name"].as_str().unwrap_or("?");
-                if d.is_empty() { name.to_string() } else { format!("{name}: {}", d.chars().take(140).collect::<String>()) }
+                if d.is_empty() {
+                    name.to_string()
+                } else {
+                    format!("{name}: {}", d.chars().take(140).collect::<String>())
+                }
             })
             .collect();
         let good = x["ok"] == true;

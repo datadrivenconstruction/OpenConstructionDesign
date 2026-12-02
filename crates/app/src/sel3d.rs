@@ -82,7 +82,10 @@ mod tests {
         assert_eq!(ranges_of(&[Sel::Wall(4)], range), vec![(4, 5)]);
         // contiguous walls fold into one range, order of picking does not matter
         assert_eq!(
-            ranges_of(&[Sel::Wall(3), Sel::Wall(1), Sel::Wall(2), Sel::Wall(7)], range),
+            ranges_of(
+                &[Sel::Wall(3), Sel::Wall(1), Sel::Wall(2), Sel::Wall(7)],
+                range
+            ),
             vec![(1, 4), (7, 8)]
         );
         assert_eq!(
@@ -119,7 +122,10 @@ mod tests {
         assert!(!c.stale(1, &sel));
         assert!(c.stale(2, &sel), "model changed");
         assert!(c.stale(1, &sel[..1]), "one fewer");
-        assert!(c.stale(1, &[Sel::Wall(2), Sel::Wall(1)]), "other order is a new list");
+        assert!(
+            c.stale(1, &[Sel::Wall(2), Sel::Wall(1)]),
+            "other order is a new list"
+        );
     }
 
     #[test]

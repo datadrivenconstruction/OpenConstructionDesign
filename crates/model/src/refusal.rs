@@ -178,7 +178,13 @@ pub struct Refusal {
 
 impl Refusal {
     pub fn new(code: RefusalCode, msg_key: &'static str) -> Self {
-        Self { code, msg_key, args: vec![], fixes: vec![], detail: None }
+        Self {
+            code,
+            msg_key,
+            args: vec![],
+            fixes: vec![],
+            detail: None,
+        }
     }
 
     pub fn arg(mut self, k: &'static str, v: impl Into<String>) -> Self {
@@ -199,7 +205,10 @@ impl Refusal {
     }
 
     pub fn arg_of(&self, k: &str) -> Option<&str> {
-        self.args.iter().find(|(key, _)| *key == k).map(|(_, v)| v.as_str())
+        self.args
+            .iter()
+            .find(|(key, _)| *key == k)
+            .map(|(_, v)| v.as_str())
     }
 }
 
@@ -213,7 +222,10 @@ mod tests {
         for &c in RefusalCode::ALL {
             let s = c.as_str();
             assert!(seen.insert(s), "duplicate code {s}");
-            assert!(s.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'), "{s}");
+            assert!(
+                s.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'),
+                "{s}"
+            );
             assert_eq!(RefusalCode::parse(s), Some(c));
             // the JSON form the AI reads is the same string
             assert_eq!(serde_json::to_string(&c).unwrap(), format!("\"{s}\""));
@@ -226,8 +238,15 @@ mod tests {
         let r = Refusal::new(RefusalCode::NoTarget, "ix.refuse.no_host")
             .arg("kind", "door")
             .arg("level", "1")
-            .fix(Fix { label_key: "ix.fix.pick_wall", command: "arch.wall", args: vec![] });
-        assert_eq!(r.args, vec![("kind", "door".to_string()), ("level", "1".to_string())]);
+            .fix(Fix {
+                label_key: "ix.fix.pick_wall",
+                command: "arch.wall",
+                args: vec![],
+            });
+        assert_eq!(
+            r.args,
+            vec![("kind", "door".to_string()), ("level", "1".to_string())]
+        );
         assert_eq!(r.fixes[0].command, "arch.wall");
         let j = serde_json::to_value(&r).unwrap();
         assert_eq!(j["code"], "no_target");

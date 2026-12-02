@@ -46,7 +46,11 @@ fn a_stepped_session_with_a_host_three_frames_late_reaches_the_end_of_the_plan()
     assert!(s.wait_idle(&mut ed, WAIT), "the session did not open");
     // the browser build has no files: both copies are held in memory
     for p in [s.base_path().unwrap(), s.work_path().unwrap()] {
-        assert!(ddc_model::is_memory_copy(p) && !p.exists(), "{}", p.display());
+        assert!(
+            ddc_model::is_memory_copy(p) && !p.exists(),
+            "{}",
+            p.display()
+        );
     }
 
     let mut replies = VecDeque::from(vec![
@@ -54,7 +58,8 @@ fn a_stepped_session_with_a_host_three_frames_late_reaches_the_end_of_the_plan()
         json!({"bridge": BRIDGE, "text": "done", "finish": "stop"}),
     ]);
     let view = view_of(&ed);
-    s.send_turn(&ed, "two posts".to_string(), view, Mode::Propose).unwrap();
+    s.send_turn(&ed, "two posts".to_string(), view, Mode::Propose)
+        .unwrap();
     let (mut waiting, mut asked, mut frames) = (Vec::<(u64, u32)>::new(), 0, 0);
     loop {
         frames += 1;
@@ -77,15 +82,30 @@ fn a_stepped_session_with_a_host_three_frames_late_reaches_the_end_of_the_plan()
             break;
         }
     }
-    assert!(s.wait_idle(&mut ed, WAIT), "the stepped session did not settle");
-    assert_eq!(asked, 2, "one request per model step, none repeated while waiting");
-    assert!(frames > 2 * LATE as usize, "the answers really came frames later");
+    assert!(
+        s.wait_idle(&mut ed, WAIT),
+        "the stepped session did not settle"
+    );
+    assert_eq!(
+        asked, 2,
+        "one request per model step, none repeated while waiting"
+    );
+    assert!(
+        frames > 2 * LATE as usize,
+        "the answers really came frames later"
+    );
     let stepped = plan_of(&s);
     assert!(!stepped.items.is_empty(), "the plan is there");
 
     // the same script on the desktop worker thread: the same plan
     let mut ed2 = fresh();
-    let (t, _) = run(&mut ed2, vec![Script::Tool { name: "create_elements".into(), args: posts() }]);
+    let (t, _) = run(
+        &mut ed2,
+        vec![Script::Tool {
+            name: "create_elements".into(),
+            args: posts(),
+        }],
+    );
     let threaded = plan_of(&t);
     let checked = |p: &ddc_app::ai::PlanView| p.items.iter().map(|i| i.checked).collect::<Vec<_>>();
     assert_eq!(checked(&stepped), checked(&threaded));

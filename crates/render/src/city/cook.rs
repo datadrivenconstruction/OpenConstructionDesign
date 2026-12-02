@@ -102,7 +102,11 @@ pub fn cook(project: &dyn Project, off: Vec3, base: u32, salt: u64) -> Cooked {
             cur: levels.len() as i32 - 1,
             levels,
             root,
-            bytes_hint: if info.bytes > 0 { info.bytes } else { placed.bytes },
+            bytes_hint: if info.bytes > 0 {
+                info.bytes
+            } else {
+                placed.bytes
+            },
             triangles: placed.triangles,
         });
     }

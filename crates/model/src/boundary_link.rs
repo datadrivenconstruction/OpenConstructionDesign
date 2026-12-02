@@ -344,7 +344,9 @@ fn write_outline(
     };
     let extrusion = kind == "roof"
         && db
-            .query_row("SELECT kind FROM roof WHERE id=?1", [id], |r| r.get::<_, String>(0))
+            .query_row("SELECT kind FROM roof WHERE id=?1", [id], |r| {
+                r.get::<_, String>(0)
+            })
             .optional()?
             .is_some_and(|k| k == "extrusion");
     // new corners in memory first: an invalid ring writes nothing
@@ -355,7 +357,11 @@ fn write_outline(
             "SELECT rowid, {ring}, x, y FROM {table} WHERE {owner}=?1 ORDER BY {ring}, idx"
         ))?;
         let it = st.query_map([id], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, v2(r.get(2)?, r.get(3)?)))
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                v2(r.get(2)?, r.get(3)?),
+            ))
         })?;
         for r in it {
             let (rid, k, p) = r?;
@@ -479,7 +485,9 @@ pub(crate) fn after_op(db: &Connection, t: &Touch, inv: Inv) -> Result<Inv, Erro
                 "SELECT DISTINCT host FROM boundary_link WHERE host_kind=?1 \
                  AND host NOT IN (SELECT id FROM {kind})"
             ))?;
-            let v = st.query_map([kind], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            let v = st
+                .query_map([kind], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
             v
         };
         for h in gone {
@@ -548,7 +556,11 @@ pub(crate) fn on_finish(
         .collect();
     cand.extend(
         old.iter()
-            .filter(|o| !given.iter().any(|g| same(g, &o.link) || g.edge == o.link.edge))
+            .filter(|o| {
+                !given
+                    .iter()
+                    .any(|g| same(g, &o.link) || g.edge == o.link.edge)
+            })
             .copied(),
     );
     let mut keep: Vec<LinkedEdge> = vec![];
@@ -606,7 +618,9 @@ fn host_enum(kind: &str, id: i64) -> Option<SketchHost> {
 fn sketch_host(host: SketchHost) -> Result<(&'static str, i64), Error> {
     let (kind, id) = host.key();
     if host_of(kind).is_none() {
-        return Err(Error::Invalid(format!("{kind} outlines cannot link to walls")));
+        return Err(Error::Invalid(format!(
+            "{kind} outlines cannot link to walls"
+        )));
     }
     Ok((kind, id))
 }
@@ -667,9 +681,11 @@ impl Model {
             };
             let lv: Option<i64> = self
                 .db
-                .query_row(&format!("SELECT level FROM {kind} WHERE id=?1"), [id], |r| {
-                    r.get(0)
-                })
+                .query_row(
+                    &format!("SELECT level FROM {kind} WHERE id=?1"),
+                    [id],
+                    |r| r.get(0),
+                )
                 .optional()?;
             if lv != Some(level) {
                 continue;
@@ -734,18 +750,16 @@ impl Model {
 
     /// «Re-pick»: edge `edge` follows `face` of `wall` from now on and moves onto it in the
     /// same step. Fails (nothing changes) if the outline cannot follow the new wall.
-    pub fn relink_boundary_edge(
-        &mut self,
-        host: SketchHost,
-        link: EdgeLink,
-    ) -> Result<(), Error> {
+    pub fn relink_boundary_edge(&mut self, host: SketchHost, link: EdgeLink) -> Result<(), Error> {
         let (kind, id) = sketch_host(host)?;
         self.op(&format!("{kind}_sketch"), |db| {
             let text = sketch_text_of(db, kind, id)?
                 .ok_or_else(|| Error::Invalid(format!("{kind} {id} has no sketch")))?;
             let sk = parse_sketch(&text)?;
             if !matches!(sk.curves.get(link.edge), Some(SketchCurve::Line { .. })) {
-                return Err(Error::Invalid("only a straight edge can link to a wall".into()));
+                return Err(Error::Invalid(
+                    "only a straight edge can link to a wall".into(),
+                ));
             }
             let mut es = load(db, kind, id)?;
             es.retain(|e| e.link.edge != link.edge);

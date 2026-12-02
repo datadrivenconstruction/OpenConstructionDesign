@@ -89,7 +89,9 @@ fn bspline_surface(c: &mut Ctx, sf: &Surface) -> u32 {
         s(".UNSPECIFIED."),
     ];
     if rational(sf.weights()) {
-        let w: Vec<String> = (0..nu).map(|i| reals(&sf.weights()[i * nv..(i + 1) * nv])).collect();
+        let w: Vec<String> = (0..nu)
+            .map(|i| reals(&sf.weights()[i * nv..(i + 1) * nv]))
+            .collect();
         a.push(format!("({})", w.join(",")));
         return c.s.add("IFCRATIONALBSPLINESURFACEWITHKNOTS", &a);
     }
@@ -103,7 +105,9 @@ struct Edge {
 }
 
 fn edge(c: &mut Ctx, a: u32, b: u32, geom: u32) -> Edge {
-    Edge { id: c.s.add("IFCEDGECURVE", &[r(a), r(b), r(geom), s(".T.")]) }
+    Edge {
+        id: c.s.add("IFCEDGECURVE", &[r(a), r(b), r(geom), s(".T.")]),
+    }
 }
 
 /// Face bounded by the loop `base` (edge, forward) taken in the order that is counterclockwise
@@ -116,11 +120,16 @@ fn face(c: &mut Ctx, surface: u32, base: &[(Edge, bool)], same: bool) -> u32 {
     };
     let oes: Vec<u32> = uses
         .iter()
-        .map(|(e, f)| c.s.add("IFCORIENTEDEDGE", &[s("*"), s("*"), r(e.id), logical(*f)]))
+        .map(|(e, f)| {
+            c.s.add("IFCORIENTEDEDGE", &[s("*"), s("*"), r(e.id), logical(*f)])
+        })
         .collect();
     let lp = c.s.add("IFCEDGELOOP", &[list(&oes)]);
     let bound = c.s.add("IFCFACEOUTERBOUND", &[r(lp), s(".T.")]);
-    c.s.add("IFCADVANCEDFACE", &[list(&[bound]), r(surface), logical(same)])
+    c.s.add(
+        "IFCADVANCEDFACE",
+        &[list(&[bound]), r(surface), logical(same)],
+    )
 }
 
 /// Corners [S(u0,v0), S(u1,v0), S(u1,v1), S(u0,v1)] as (cartesian point, vertex).
@@ -190,14 +199,22 @@ pub(super) fn exact(c: &mut Ctx, sp: &FreeformSpec) -> Result<Option<(u32, &'sta
     let out = b > a; // the normal points from face a to face b
     let ga = bspline_surface(c, &sa);
     let gb = bspline_surface(c, &sb);
-    let mut faces = vec![face(c, ga, &patch_loop(&ea), !out), face(c, gb, &patch_loop(&eb), out)];
+    let mut faces = vec![
+        face(c, ga, &patch_loop(&ea), !out),
+        face(c, gb, &patch_loop(&eb), out),
+    ];
     // side k joins rim k of a and b: (start corner, end corner) of the rim edge
     let ends = [(0, 1), (1, 2), (3, 2), (0, 3)];
     for k in 0..4 {
         let side = nurbs::ruled(&ca[k], &cb[k]).map_err(|e| e.to_string())?;
         let g = bspline_surface(c, &side);
         let (s0, s1) = ends[k];
-        let lp = [(ea[k], true), (up[s1], true), (eb[k], false), (up[s0], false)];
+        let lp = [
+            (ea[k], true),
+            (up[s1], true),
+            (eb[k], false),
+            (up[s0], false),
+        ];
         // the ruled normal points out of the shell on sides v0 and u1 when b > a
         let same = if k < 2 { out } else { !out };
         faces.push(face(c, g, &lp, same));
@@ -211,8 +228,15 @@ pub(super) fn exact(c: &mut Ctx, sp: &FreeformSpec) -> Result<Option<(u32, &'sta
 fn tessellated(c: &mut Ctx, sp: &FreeformSpec) -> Result<u32, String> {
     let fm = mesh_of(sp, 0.0).map_err(|e| e.to_string())?;
     let mesh = super::mep::finite_part(&fm.mesh);
-    let coords: Vec<String> = mesh.positions.iter().map(|p| reals(&[p.x, p.y, p.z])).collect();
-    let pts = c.s.add("IFCCARTESIANPOINTLIST3D", &[format!("({})", coords.join(",")), s(NONE)]);
+    let coords: Vec<String> = mesh
+        .positions
+        .iter()
+        .map(|p| reals(&[p.x, p.y, p.z]))
+        .collect();
+    let pts = c.s.add(
+        "IFCCARTESIANPOINTLIST3D",
+        &[format!("({})", coords.join(",")), s(NONE)],
+    );
     let idx: Vec<String> = mesh
         .triangles
         .iter()
@@ -222,7 +246,13 @@ fn tessellated(c: &mut Ctx, sp: &FreeformSpec) -> Result<u32, String> {
     let closed = logical(fm.solid && mesh.triangles.len() == fm.mesh.triangles.len());
     Ok(c.s.add(
         "IFCTRIANGULATEDFACESET",
-        &[r(pts), s(NONE), closed, format!("({})", idx.join(",")), s(NONE)],
+        &[
+            r(pts),
+            s(NONE),
+            closed,
+            format!("({})", idx.join(",")),
+            s(NONE),
+        ],
     ))
 }
 
@@ -242,7 +272,11 @@ pub(super) fn freeforms(
         let tri = tessellated(c, &sp)?;
         let mut reps = vec![];
         let ex = exact(c, &sp)?;
-        let fallback = if ex.is_some() { "Body-FallBack" } else { "Body" };
+        let fallback = if ex.is_some() {
+            "Body-FallBack"
+        } else {
+            "Body"
+        };
         if let Some((item, kind)) = ex {
             reps.push(c.s.add(
                 "IFCSHAPEREPRESENTATION",
@@ -251,13 +285,25 @@ pub(super) fn freeforms(
         }
         reps.push(c.s.add(
             "IFCSHAPEREPRESENTATION",
-            &[r(g.body_ctx), text(fallback), text("Tessellation"), list(&[tri])],
+            &[
+                r(g.body_ctx),
+                text(fallback),
+                text("Tessellation"),
+                list(&[tri]),
+            ],
         ));
-        let pds = c.s.add("IFCPRODUCTDEFINITIONSHAPE", &[s(NONE), s(NONE), list(&reps)]);
+        let pds = c.s.add(
+            "IFCPRODUCTDEFINITIONSHAPE",
+            &[s(NONE), s(NONE), list(&reps)],
+        );
         let o = c.point3(0.0, 0.0, 0.0);
         let ax = c.axis3(o, None);
         let pl = c.placement(Some(g.storey_pl), ax);
-        let label = if sp.name.is_empty() { format!("Freeform {id}") } else { sp.name.clone() };
+        let label = if sp.name.is_empty() {
+            format!("Freeform {id}")
+        } else {
+            sp.name.clone()
+        };
         let ent = c.rooted(
             "IFCBUILDINGELEMENTPROXY",
             "freeform",
@@ -270,19 +316,47 @@ pub(super) fn freeforms(
         let lab = |v: &str| format!("IFCLABEL({})", text(v));
         let fields = [
             ("Origin", lab(&sp.origin)),
-            ("Thickness", format!("IFCLENGTHMEASURE({})", real(sp.thickness))),
+            (
+                "Thickness",
+                format!("IFCLENGTHMEASURE({})", real(sp.thickness)),
+            ),
             ("Side", lab(sp.side.key())),
-            ("Degree", lab(&format!("{} x {}", sp.surface.deg_u(), sp.surface.deg_v()))),
-            ("ControlNet", lab(&format!("{} x {}", sp.surface.nu(), sp.surface.nv()))),
-            ("Trimmed", format!("IFCBOOLEAN({})", logical(!sp.trim.is_empty()))),
-            ("ExactGeometry", format!("IFCBOOLEAN({})", logical(ex.is_some()))),
+            (
+                "Degree",
+                lab(&format!("{} x {}", sp.surface.deg_u(), sp.surface.deg_v())),
+            ),
+            (
+                "ControlNet",
+                lab(&format!("{} x {}", sp.surface.nu(), sp.surface.nv())),
+            ),
+            (
+                "Trimmed",
+                format!("IFCBOOLEAN({})", logical(!sp.trim.is_empty())),
+            ),
+            (
+                "ExactGeometry",
+                format!("IFCBOOLEAN({})", logical(ex.is_some())),
+            ),
         ];
         let props: Vec<u32> = fields
             .into_iter()
-            .map(|(n, v)| c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), v, s(NONE)]))
+            .map(|(n, v)| {
+                c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), v, s(NONE)])
+            })
             .collect();
-        let set = c.rooted("IFCPROPERTYSET", "freeform-pset", id, "DDC_Freeform", &[list(&props)]);
-        c.rel("IFCRELDEFINESBYPROPERTIES", "freeform-pset-rel", id, &[list(&[ent]), r(set)]);
+        let set = c.rooted(
+            "IFCPROPERTYSET",
+            "freeform-pset",
+            id,
+            "DDC_Freeform",
+            &[list(&props)],
+        );
+        c.rel(
+            "IFCRELDEFINESBYPROPERTIES",
+            "freeform-pset-rel",
+            id,
+            &[list(&[ent]), r(set)],
+        );
         let mut qs = vec![("GrossSurfaceArea", 1, q.area)];
         if q.volume > 0.0 {
             qs.push(("GrossVolume", 2, q.volume));

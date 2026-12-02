@@ -6,12 +6,16 @@ use serde_json::json;
 
 fn clashes(v: serde_json::Value) -> Vec<String> {
     let p = build_project(&parse_spec(&v).unwrap()).unwrap();
-    assert!(!p.hvac.ducts.is_empty() && !p.services.elec.is_empty(), "nothing to check");
+    assert!(
+        !p.hvac.ducts.is_empty() && !p.services.elec.is_empty(),
+        "nothing to check"
+    );
     void_check(&p)
 }
 
 fn hospital(extra: serde_json::Value) -> serde_json::Value {
-    let ward = |n: &str| json!({"kind": "ward", "area": 22, "count": 4, "name": n, "tags": ["clinical"]});
+    let ward =
+        |n: &str| json!({"kind": "ward", "area": 22, "count": 4, "name": n, "tags": ["clinical"]});
     json!({"typology": "office", "floors": 10, "services": true, "sprinklers": true, "rules": extra,
         "rooms": [ward("Ward"), {"kind": "technical", "area": 36, "name": "Theatre", "tags": ["operating"]},
                   {"kind": "ward", "area": 20, "name": "Isolation", "tags": ["isolation"]},
@@ -26,7 +30,8 @@ fn the_hospital_has_no_clash_with_the_raised_electrical_level() {
 
 #[test]
 fn an_eight_storey_office_has_no_clash_with_the_raised_electrical_level() {
-    let c = clashes(json!({"typology": "office", "floors": 8, "services": true, "sprinklers": true}));
+    let c =
+        clashes(json!({"typology": "office", "floors": 8, "services": true, "sprinklers": true}));
     assert!(c.is_empty(), "{} clashes, first: {:?}", c.len(), c.first());
 }
 
@@ -34,7 +39,19 @@ fn an_eight_storey_office_has_no_clash_with_the_raised_electrical_level() {
 fn the_same_two_buildings_hold_with_the_void_layers_on() {
     let on = json!({"mep.layers": true});
     let c = clashes(hospital(on.clone()));
-    assert!(c.is_empty(), "hospital: {} clashes, first: {:?}", c.len(), c.first());
-    let c = clashes(json!({"typology": "office", "floors": 8, "services": true, "sprinklers": true, "rules": on}));
-    assert!(c.is_empty(), "office: {} clashes, first: {:?}", c.len(), c.first());
+    assert!(
+        c.is_empty(),
+        "hospital: {} clashes, first: {:?}",
+        c.len(),
+        c.first()
+    );
+    let c = clashes(
+        json!({"typology": "office", "floors": 8, "services": true, "sprinklers": true, "rules": on}),
+    );
+    assert!(
+        c.is_empty(),
+        "office: {} clashes, first: {:?}",
+        c.len(),
+        c.first()
+    );
 }

@@ -213,7 +213,11 @@ fn revolve_with_points_on_the_axis_is_closed() {
     for f in [f, cone] {
         let r = f.resolve(&[], &[]).unwrap();
         for lod in [Lod::Coarse, Lod::Fine] {
-            assert!(f.build(&r, lod).unwrap().mesh.is_watertight(), "{} {lod:?}", f.name);
+            assert!(
+                f.build(&r, lod).unwrap().mesh.is_watertight(),
+                "{} {lod:?}",
+                f.name
+            );
         }
     }
 }
@@ -360,9 +364,7 @@ mod shared_evaluator {
     }
 
     fn code(s: &str) -> Code {
-        run(s, Dialect::Component, false, false)
-            .expect_err(s)
-            .code
+        run(s, Dialect::Component, false, false).expect_err(s).code
     }
 
     #[test]

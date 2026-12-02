@@ -81,14 +81,31 @@ mod tests {
     #[test]
     fn every_chip_has_a_distinct_form_per_language_category() {
         for ru in [false, true] {
-            for chip in [Chip::NewColumns, Chip::Conflicts, Chip::Removed, Chip::Skipped, Chip::Errors] {
-                let ns: &[usize] = if ru { &[1, 2, 5, 11, 21, 22, 25] } else { &[1, 2] };
+            for chip in [
+                Chip::NewColumns,
+                Chip::Conflicts,
+                Chip::Removed,
+                Chip::Skipped,
+                Chip::Errors,
+            ] {
+                let ns: &[usize] = if ru {
+                    &[1, 2, 5, 11, 21, 22, 25]
+                } else {
+                    &[1, 2]
+                };
                 for &n in ns {
                     let t = chip_label(ru, chip, n);
-                    assert!(!t.is_empty() && !t.starts_with("xlw."), "{ru} {chip:?} {n}: {t}");
+                    assert!(
+                        !t.is_empty() && !t.starts_with("xlw."),
+                        "{ru} {chip:?} {n}: {t}"
+                    );
                     assert!(!t.contains('#') && !t.contains('{'), "{t}");
                 }
-                assert_ne!(chip_label(ru, chip, 1), chip_label(ru, chip, 5), "{ru} {chip:?}");
+                assert_ne!(
+                    chip_label(ru, chip, 1),
+                    chip_label(ru, chip, 5),
+                    "{ru} {chip:?}"
+                );
             }
         }
     }

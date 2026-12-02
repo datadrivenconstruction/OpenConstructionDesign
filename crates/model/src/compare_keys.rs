@@ -73,7 +73,9 @@ fn load_rows(db: &Connection, schema: &str, t: &Table) -> Result<Rows, Error> {
     let mut rows = st.query([])?;
     while let Some(r) = rows.next()? {
         let id: i64 = r.get(0)?;
-        let v = (0..n).map(|i| r.get::<_, Value>(i + 1)).collect::<Result<Vec<_>, _>>()?;
+        let v = (0..n)
+            .map(|i| r.get::<_, Value>(i + 1))
+            .collect::<Result<Vec<_>, _>>()?;
         out.insert(id, v);
     }
     Ok(out)
@@ -101,7 +103,10 @@ impl Side {
     }
 
     pub fn ids(&self, table: &str) -> impl Iterator<Item = i64> + '_ {
-        self.rows.get(table).into_iter().flat_map(|r| r.keys().copied())
+        self.rows
+            .get(table)
+            .into_iter()
+            .flat_map(|r| r.keys().copied())
     }
 
     /// How a reference to `table`/`id` reads: the element's name, else its key, else `#id`.
@@ -215,7 +220,10 @@ impl Paired {
     }
 
     pub fn pairs_of(&self, table: &str) -> impl Iterator<Item = (i64, i64)> + '_ {
-        self.pairs.get(table).into_iter().flat_map(|m| m.iter().map(|(a, b)| (*a, *b)))
+        self.pairs
+            .get(table)
+            .into_iter()
+            .flat_map(|m| m.iter().map(|(a, b)| (*a, *b)))
     }
 
     /// The element key on either side.
@@ -331,8 +339,11 @@ impl Paired {
             type Groups = HashMap<(String, i64), Vec<Vec<Value>>>;
             let load = |schema: &str, there: bool| -> Result<Groups, Error> {
                 let cols: Vec<String> = c.cols.iter().map(|x| q(x)).collect();
-                let mut st =
-                    db.prepare(&format!("SELECT {} FROM {schema}.{}", cols.join(", "), q(name)))?;
+                let mut st = db.prepare(&format!(
+                    "SELECT {} FROM {schema}.{}",
+                    cols.join(", "),
+                    q(name)
+                ))?;
                 let mut g: Groups = HashMap::new();
                 let mut rows = st.query([])?;
                 while let Some(r) = rows.next()? {
@@ -399,14 +410,19 @@ impl Paired {
         skip: &dyn Fn(usize) -> bool,
     ) -> Vec<FieldChange> {
         let key_text = |row: &[Value]| -> String {
-            let parent = refs.iter().find(|r| r.0 == ki).and_then(|r| Self::parent_of(r, row));
+            let parent = refs
+                .iter()
+                .find(|r| r.0 == ki)
+                .and_then(|r| Self::parent_of(r, row));
             match parent {
                 Some(p) => self.ref_text(s, true, &row[ki], &p).unwrap_or_default(),
                 None => show(&row[ki]).unwrap_or_default(),
             }
         };
         let by_key = |rows: &[Vec<Value>]| -> BTreeMap<String, Vec<Value>> {
-            rows.iter().map(|r| (canon_key(&r[ki]), r.clone())).collect()
+            rows.iter()
+                .map(|r| (canon_key(&r[ki]), r.clone()))
+                .collect()
         };
         let (ma, mb) = (by_key(a), by_key(b));
         let mut out = vec![];
@@ -451,7 +467,11 @@ fn canon_key(v: &Value) -> String {
 }
 
 fn row_text(v: &[Value]) -> String {
-    v.iter().filter_map(show).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ")
+    v.iter()
+        .filter_map(show)
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Unkeyed part rows compare as a whole group: same rows in any order, or a change that
@@ -466,14 +486,22 @@ fn unkeyed_rows(
     let strip = |rows: &[Vec<Value>]| -> Vec<Vec<Value>> {
         let mut v: Vec<Vec<Value>> = rows
             .iter()
-            .map(|r| r.iter().enumerate().filter(|(i, _)| !skip(*i)).map(|(_, x)| x.clone()).collect())
+            .map(|r| {
+                r.iter()
+                    .enumerate()
+                    .filter(|(i, _)| !skip(*i))
+                    .map(|(_, x)| x.clone())
+                    .collect()
+            })
             .collect();
         v.sort_by(|x, y| format!("{x:?}").cmp(&format!("{y:?}")));
         v
     };
     let (x, y) = (strip(a), strip(b));
     let equal = x.len() == y.len()
-        && x.iter().zip(&y).all(|(p, q)| p.len() == q.len() && p.iter().zip(q).all(|(u, w)| same(u, w)));
+        && x.iter()
+            .zip(&y)
+            .all(|(p, q)| p.len() == q.len() && p.iter().zip(q).all(|(u, w)| same(u, w)));
     if equal {
         return vec![];
     }
@@ -522,10 +550,22 @@ mod tests {
         let mut m = Model::open(path.to_str().unwrap()).unwrap();
         if extra_level {
             let l0 = m.add_level("Basement", -3.0).unwrap();
-            m.set_prop("level", l0, KEY_PROP, Some((Value::Text("lvl-b".into()), ""))).unwrap();
+            m.set_prop(
+                "level",
+                l0,
+                KEY_PROP,
+                Some((Value::Text("lvl-b".into()), "")),
+            )
+            .unwrap();
         }
         let level = m.add_level("L1", 0.0).unwrap();
-        m.set_prop("level", level, KEY_PROP, Some((Value::Text("lvl-1".into()), ""))).unwrap();
+        m.set_prop(
+            "level",
+            level,
+            KEY_PROP,
+            Some((Value::Text("lvl-1".into()), "")),
+        )
+        .unwrap();
         let layer = vec![LayerSpec {
             material: "brick".into(),
             thickness: 0.2,
@@ -545,8 +585,10 @@ mod tests {
                     offset0: None,
                 })
                 .unwrap();
-            m.set_prop("wall", id, KEY_PROP, Some((Value::Text(w.0.into()), ""))).unwrap();
-            m.set_prop("wall", id, "Fire", Some((Value::Text(w.3.into()), ""))).unwrap();
+            m.set_prop("wall", id, KEY_PROP, Some((Value::Text(w.0.into()), "")))
+                .unwrap();
+            m.set_prop("wall", id, "Fire", Some((Value::Text(w.3.into()), "")))
+                .unwrap();
         }
     }
 
@@ -564,7 +606,10 @@ mod tests {
     }
 
     fn change<'e>(e: &'e ElementDiff, field: &str) -> &'e FieldChange {
-        e.changes.iter().find(|c| c.field == field).unwrap_or_else(|| panic!("{field}: {e:?}"))
+        e.changes
+            .iter()
+            .find(|c| c.field == field)
+            .unwrap_or_else(|| panic!("{field}: {e:?}"))
     }
 
     #[test]
@@ -585,19 +630,37 @@ mod tests {
         let (v, _d) = diff(&old, &new, true);
         let walls: Vec<_> = v.elements.iter().filter(|e| e.table == "wall").collect();
         assert_eq!(walls.len(), 4, "{walls:?}");
-        assert!(by_key(&v, "k4").is_none(), "float noise and a new id are no change");
+        assert!(
+            by_key(&v, "k4").is_none(),
+            "float noise and a new id are no change"
+        );
 
         let k2 = by_key(&v, "k2").unwrap();
         assert_eq!(k2.kind, DiffKind::Differs);
         let bx = change(k2, "bx");
-        assert_eq!((bx.group, bx.old.as_deref(), bx.new.as_deref()), (FieldGroup::Column, Some("5"), Some("6")));
-        assert_eq!(k2.fields, vec!["bx".to_string()], "the level moved id but is the same level");
+        assert_eq!(
+            (bx.group, bx.old.as_deref(), bx.new.as_deref()),
+            (FieldGroup::Column, Some("5"), Some("6"))
+        );
+        assert_eq!(
+            k2.fields,
+            vec!["bx".to_string()],
+            "the level moved id but is the same level"
+        );
 
         let k1 = by_key(&v, "k1").unwrap();
         let fire = change(k1, "prop.Fire");
         assert_eq!(fire.group, FieldGroup::Param);
-        assert_eq!((fire.old.as_deref(), fire.new.as_deref()), (Some("EI60"), Some("EI90")));
-        assert_eq!(k1.changes.len(), 1, "identity keys are not changes: {:?}", k1.changes);
+        assert_eq!(
+            (fire.old.as_deref(), fire.new.as_deref()),
+            (Some("EI60"), Some("EI90"))
+        );
+        assert_eq!(
+            k1.changes.len(),
+            1,
+            "identity keys are not changes: {:?}",
+            k1.changes
+        );
         assert_ne!(k1.other, Some(k1.id), "paired across ids");
 
         let k3 = by_key(&v, "k3").unwrap();
@@ -608,7 +671,10 @@ mod tests {
 
         let levels: Vec<_> = v.elements.iter().filter(|e| e.table == "level").collect();
         assert_eq!(levels.len(), 1, "{levels:?}");
-        assert_eq!((levels[0].kind, levels[0].key.as_deref()), (DiffKind::HereOnly, Some("lvl-b")));
+        assert_eq!(
+            (levels[0].kind, levels[0].key.as_deref()),
+            (DiffKind::HereOnly, Some("lvl-b"))
+        );
     }
 
     #[test]
@@ -618,16 +684,25 @@ mod tests {
         revision(&d.0.join("old.ddc"), false, &w);
         revision(&d.0.join("new.ddc"), true, &w);
         let m = Model::open(d.0.join("new.ddc").to_str().unwrap()).unwrap();
-        let wall: i64 = m.db.query_row("SELECT id FROM wall", [], |r| r.get(0)).unwrap();
+        let wall: i64 =
+            m.db.query_row("SELECT id FROM wall", [], |r| r.get(0))
+                .unwrap();
         let basement: i64 =
-            m.db.query_row("SELECT id FROM level WHERE name='Basement'", [], |r| r.get(0)).unwrap();
-        m.db.execute("UPDATE wall SET level=?1 WHERE id=?2", [basement, wall]).unwrap();
+            m.db.query_row("SELECT id FROM level WHERE name='Basement'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        m.db.execute("UPDATE wall SET level=?1 WHERE id=?2", [basement, wall])
+            .unwrap();
         let copy = crate::prepare_compare(&d.0.join("old.ddc"), &d.0.join("cmp")).unwrap();
         let v = m.compare_version(&copy).unwrap();
         let e = by_key(&v, "k1").unwrap();
         let lv = change(e, "level");
         assert_eq!(lv.group, FieldGroup::Relation);
-        assert_eq!((lv.old.as_deref(), lv.new.as_deref()), (Some("L1"), Some("Basement")));
+        assert_eq!(
+            (lv.old.as_deref(), lv.new.as_deref()),
+            (Some("L1"), Some("Basement"))
+        );
     }
 
     #[test]
@@ -638,9 +713,11 @@ mod tests {
         revision(&d.0.join("new.ddc"), false, &w);
         let m = Model::open(d.0.join("new.ddc").to_str().unwrap()).unwrap();
         // a generator wrote new keys: the element key replaces the old one
-        m.db.execute("UPDATE prop SET value='k2-new' WHERE value='k2'", []).unwrap();
+        m.db.execute("UPDATE prop SET value='k2-new' WHERE value='k2'", [])
+            .unwrap();
         // an unkeyed wall type edited in place still pairs by id
-        m.db.execute("UPDATE wall_type SET name='std-2'", []).unwrap();
+        m.db.execute("UPDATE wall_type SET name='std-2'", [])
+            .unwrap();
         let copy = crate::prepare_compare(&d.0.join("old.ddc"), &d.0.join("cmp")).unwrap();
         let v = m.compare_version(&copy).unwrap();
         assert_eq!(by_key(&v, "k2-new").unwrap().kind, DiffKind::HereOnly);
@@ -649,7 +726,10 @@ mod tests {
         let t = v.elements.iter().find(|e| e.table == "wall_type").unwrap();
         assert_eq!(t.kind, DiffKind::Differs);
         let n = change(t, "name");
-        assert_eq!((n.old.as_deref(), n.new.as_deref()), (Some("std"), Some("std-2")));
+        assert_eq!(
+            (n.old.as_deref(), n.new.as_deref()),
+            (Some("std"), Some("std-2"))
+        );
     }
 
     #[test]
@@ -699,13 +779,18 @@ mod tests {
         )
         .unwrap();
         let keys = load_keys(&m.db, "main").unwrap();
-        let (ka, kb) = (&keys[&("mass".to_string(), a)], &keys[&("mass".to_string(), b)]);
+        let (ka, kb) = (
+            &keys[&("mass".to_string(), a)],
+            &keys[&("mass".to_string(), b)],
+        );
         assert_ne!(ka, kb, "one part key in two scripts is two elements");
         let copy = crate::prepare_compare(&d.0.join("old.ddc"), &d.0.join("cmp")).unwrap();
         let v = m.compare_version(&copy).unwrap();
         let masses: Vec<_> = v.elements.iter().filter(|e| e.table == "mass").collect();
         assert_eq!(masses.len(), 2, "{masses:?}");
-        assert!(masses.iter().all(|e| e.kind == DiffKind::Differs && e.other != Some(e.id)));
+        assert!(masses
+            .iter()
+            .all(|e| e.kind == DiffKind::Differs && e.other != Some(e.id)));
     }
 
     #[test]
@@ -720,11 +805,20 @@ mod tests {
         )
         .unwrap();
         let k = load_keys(&db, "main").unwrap();
-        let wall: i64 = db.query_row("SELECT id FROM wall", [], |r| r.get(0)).unwrap();
-        assert_eq!(k.get(&("wall".to_string(), wall)).map(String::as_str), Some("k1"));
-        db.execute("DELETE FROM prop WHERE key=?1", [KEY_PROP]).unwrap();
+        let wall: i64 = db
+            .query_row("SELECT id FROM wall", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(
+            k.get(&("wall".to_string(), wall)).map(String::as_str),
+            Some("k1")
+        );
+        db.execute("DELETE FROM prop WHERE key=?1", [KEY_PROP])
+            .unwrap();
         let k = load_keys(&db, "main").unwrap();
-        assert_eq!(k.get(&("wall".to_string(), wall)).map(String::as_str), Some("g-1"));
+        assert_eq!(
+            k.get(&("wall".to_string(), wall)).map(String::as_str),
+            Some("g-1")
+        );
     }
 
     #[test]

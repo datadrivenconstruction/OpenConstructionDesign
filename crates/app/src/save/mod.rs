@@ -106,8 +106,12 @@ pub fn register(a: &mut EditorApp) {
     a.register_command("data.export_ifc", export_ifc_copy);
     a.register_command("file.ifc_replace_original", toggle_replace_original);
     a.register_command("data.export_ifc4", |a| export_ifc_as(a, IfcSchema::Ifc4));
-    a.register_command("data.export_ifc4x3", |a| export_ifc_as(a, IfcSchema::Ifc4x3));
-    a.register_command("data.export_ifc2x3", |a| export_ifc_as(a, IfcSchema::Ifc2x3));
+    a.register_command("data.export_ifc4x3", |a| {
+        export_ifc_as(a, IfcSchema::Ifc4x3)
+    });
+    a.register_command("data.export_ifc2x3", |a| {
+        export_ifc_as(a, IfcSchema::Ifc2x3)
+    });
 }
 
 /// `data.export_ifc4` / `4x3` / `2x3`: a copy in the chosen schema, always a fresh export.
@@ -484,8 +488,14 @@ fn fail_strip_for(
         .map(|n| n.to_string_lossy().into_owned());
     let c = &a.sh.cat;
     let text = match (name, had_file) {
-        (Some(n), true) => c.tf("save.failed_kept", &[("error", detail), ("name", n.as_str())]),
-        (Some(n), false) => c.tf("save.failed_new_kept", &[("error", detail), ("name", n.as_str())]),
+        (Some(n), true) => c.tf(
+            "save.failed_kept",
+            &[("error", detail), ("name", n.as_str())],
+        ),
+        (Some(n), false) => c.tf(
+            "save.failed_new_kept",
+            &[("error", detail), ("name", n.as_str())],
+        ),
         (None, true) => c.tf("save.failed", &[("error", detail)]),
         (None, false) => c.tf("save.failed_new", &[("error", detail)]),
     };
@@ -577,18 +587,19 @@ fn finished(a: &mut EditorApp, r: Running, o: Outcome) {
     record(a, &r, &o);
     let mut text = o.report.line(&a.sh.cat);
     if o.report.target_changed {
-        text = a.sh.cat.tf("save.target_changed", &[("line", text.as_str())]);
+        text =
+            a.sh.cat
+                .tf("save.target_changed", &[("line", text.as_str())]);
     }
     if o.report.replaced_unknown && !o.report.target_changed {
         let kept = o.report.prev.clone().unwrap_or_default();
-        text = a
-            .sh
-            .cat
-            .tf("save.replaced_unknown", &[("line", text.as_str()), ("backup", kept.as_str())]);
+        text = a.sh.cat.tf(
+            "save.replaced_unknown",
+            &[("line", text.as_str()), ("backup", kept.as_str())],
+        );
     }
-    let warn = o.report.not_written_total > 0
-        || o.report.target_changed
-        || o.report.replaced_unknown;
+    let warn =
+        o.report.not_written_total > 0 || o.report.target_changed || o.report.replaced_unknown;
     let source_is_ifc = r.plan.source.as_ref().is_some_and(|s| s.is_ifc);
     let mut strip = Strip::new(text, warn, Some(written_file(&r.target, &o)));
     strip.has_report = true;
@@ -649,16 +660,20 @@ pub(crate) fn replace_anyway(a: &mut EditorApp) -> bool {
         Ok(moved) => {
             a.save.refusal = None;
             let p = moved.display().to_string();
-            a.sh.toasts
-                .push(Level::Info, a.sh.cat.tf("save_guard.replace.moved", &[("path", p.as_str())]), None);
+            a.sh.toasts.push(
+                Level::Info,
+                a.sh.cat
+                    .tf("save_guard.replace.moved", &[("path", p.as_str())]),
+                None,
+            );
             start(a, r.plan)
         }
         Err(e) => {
             let name = r.plan.target.display().to_string();
-            let msg = a
-                .sh
-                .cat
-                .tf("save_guard.replace.move_failed", &[("name", name.as_str()), ("error", &e.to_string())]);
+            let msg = a.sh.cat.tf(
+                "save_guard.replace.move_failed",
+                &[("name", name.as_str()), ("error", &e.to_string())],
+            );
             a.sh.toasts.push(Level::Warning, msg, None);
             false
         }
@@ -693,12 +708,15 @@ fn refusal_card(a: &mut EditorApp, ctx: &egui::Context) {
                     ui.set_max_width(520.0);
                     ui.label(c.tf("save_guard.refuse.body", &[("name", name.as_str())]));
                     if !r.holds.can_replace() {
-                        ui.label(RichText::new(c.t("save_guard.refuse.foreign")).color(th.c("warning")));
+                        ui.label(
+                            RichText::new(c.t("save_guard.refuse.foreign")).color(th.c("warning")),
+                        );
                     } else if r.asked {
                         let what = match r.holds {
-                            guard::Holds::Ours(n) => {
-                                c.tf("save_guard.refuse.holds_db", &[("n", n.to_string().as_str())])
-                            }
+                            guard::Holds::Ours(n) => c.tf(
+                                "save_guard.refuse.holds_db",
+                                &[("n", n.to_string().as_str())],
+                            ),
                             _ => c.t("save_guard.refuse.holds_ifc"),
                         };
                         ui.label(c.tf(
@@ -707,9 +725,14 @@ fn refusal_card(a: &mut EditorApp, ctx: &egui::Context) {
                         ));
                     }
                     ui.horizontal(|ui| {
-                        no |= crate::ui_kit::cancel_button(ui, c.t("save_guard.refuse.cancel")).clicked();
+                        no |= crate::ui_kit::cancel_button(ui, c.t("save_guard.refuse.cancel"))
+                            .clicked();
                         // the safe way out is the accent button, click only; Enter stays unbound
-                        save_as = crate::ui_kit::primary_click(ui, c.t("save_guard.refuse.save_as"), None);
+                        save_as = crate::ui_kit::primary_click(
+                            ui,
+                            c.t("save_guard.refuse.save_as"),
+                            None,
+                        );
                         if r.holds.can_replace() {
                             // destructive: danger style, never the default
                             let key = if r.asked {
@@ -826,12 +849,16 @@ fn closing_note(a: &mut EditorApp, ctx: &egui::Context) {
     let mut stop = false;
     let c = &a.sh.cat;
     // no open flag: Esc and Enter leave the running save alone, only the button stops it
-    crate::ui_kit::Dialog::new("save.closing", c.t("save.closing.title"), crate::ui_kit::DialogSize::Confirm)
-        .id(egui::Id::new("save.closing"))
-        .show(ctx, |ui| {
-            ui.label(c.t("save.closing.body"));
-            stop = crate::ui_kit::secondary_button(ui, c.t("save.closing.cancel")).clicked();
-        });
+    crate::ui_kit::Dialog::new(
+        "save.closing",
+        c.t("save.closing.title"),
+        crate::ui_kit::DialogSize::Confirm,
+    )
+    .id(egui::Id::new("save.closing"))
+    .show(ctx, |ui| {
+        ui.label(c.t("save.closing.body"));
+        stop = crate::ui_kit::secondary_button(ui, c.t("save.closing.cancel")).clicked();
+    });
     if stop {
         cancel_closing(a);
     }
@@ -1160,7 +1187,10 @@ mod tests {
             rel_path: String::new(),
             ..row
         };
-        assert_eq!(remembered(&far, Some(&project)), old.join("House-edited.ifc"));
+        assert_eq!(
+            remembered(&far, Some(&project)),
+            old.join("House-edited.ifc")
+        );
     }
 
     #[cfg(windows)]
@@ -1205,7 +1235,10 @@ mod tests {
         assert!(hold_close(&mut a, &ctx));
         assert!(a.save.closing);
         cancel_closing(&mut a);
-        assert!(!a.save.closing, "the cancelled save must not close the window");
+        assert!(
+            !a.save.closing,
+            "the cancelled save must not close the window"
+        );
         assert_eq!(a.ed.status, Some(a.sh.cat.t("save.cancelled")));
         wait(&mut a);
         assert!(!a.save.closing);
@@ -1214,7 +1247,10 @@ mod tests {
     #[test]
     fn close_after_failed_ifc_save_keeps_window() {
         let (mut a, d) = app("closing-failed");
-        let job = Job::spawn("save.job.save", |_c: &Arc<Progress>| Err("boom".to_string()));
+        let job = Job::spawn(
+            "save.job.save",
+            |_c: &Arc<Progress>| Err("boom".to_string()),
+        );
         let mark = a.ed.save_mark();
         a.save.running = Some(Running {
             job,
@@ -1225,7 +1261,10 @@ mod tests {
         });
         a.save.closing = true;
         wait(&mut a);
-        assert!(!a.save.closing, "the held close is dropped after a failed save");
+        assert!(
+            !a.save.closing,
+            "the held close is dropped after a failed save"
+        );
         assert_eq!(a.ed.status, Some(a.sh.cat.t("save.close_held")));
     }
 
@@ -1354,9 +1393,15 @@ mod tests {
         let lv = a.ed.level;
         let doc = ddc_io::drawing_model::fixture::sample_plan(0);
         let origin = crate::drawing::Origin::AsIs;
-        a.plan
-            .drawings
-            .add(&doc, "p", None, lv, Some(0.001), origin, ddc_geom::v2(0.0, 0.0));
+        a.plan.drawings.add(
+            &doc,
+            "p",
+            None,
+            lv,
+            Some(0.001),
+            origin,
+            ddc_geom::v2(0.0, 0.0),
+        );
         let st = crate::drawing::tess::Style::plain(egui::Color32::WHITE, egui::Color32::BLACK);
         assert!(!a.plan.drawings.tess_warm(lv, 40.0, &st));
         let (v, n) = (a.plan.drawings.version, a.plan.drawings.tess_builds());
@@ -1366,7 +1411,10 @@ mod tests {
         export_copy(&mut a, d.join("copy.ifc"));
         wait(&mut a);
         assert_eq!(a.plan.drawings.version, v, "saving is not a drawing edit");
-        assert!(a.plan.drawings.tess_warm(lv, 40.0, &st), "no rebuild after save");
+        assert!(
+            a.plan.drawings.tess_warm(lv, 40.0, &st),
+            "no rebuild after save"
+        );
         assert_eq!(a.plan.drawings.tess_builds(), n);
     }
 
@@ -1527,7 +1575,10 @@ mod tests {
         assert!(start(&mut a, to(&t)));
         wait(&mut a);
         assert!(a.save.strip.as_ref().unwrap().can_relocate);
-        assert_ne!(a.sh.cat.t("save.btn.choose_location"), "save.btn.choose_location");
+        assert_ne!(
+            a.sh.cat.t("save.btn.choose_location"),
+            "save.btn.choose_location"
+        );
     }
 
     #[test]
@@ -1617,7 +1668,11 @@ END-ISO-10303-21;
             .map(|e| e.unwrap().path())
             .collect();
         assert_eq!(arch.len(), 1);
-        assert!(arch[0].file_name().unwrap().to_string_lossy().starts_with("House.ifc."));
+        assert!(arch[0]
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("House.ifc."));
         assert_eq!(std::fs::read(&arch[0]).unwrap(), STEP);
         assert!(t.is_file());
         assert_ne!(std::fs::read(&t).unwrap(), STEP);
@@ -1702,7 +1757,10 @@ END-ISO-10303-21;
         let before = std::fs::read(&t).unwrap();
         assert!(start(&mut a, to(&t)));
         wait(&mut a);
-        assert_eq!(a.save.refusal.as_ref().unwrap().holds, guard::Holds::Foreign);
+        assert_eq!(
+            a.save.refusal.as_ref().unwrap().holds,
+            guard::Holds::Foreign
+        );
         ask_replace(&mut a);
         assert!(!a.save.refusal.as_ref().unwrap().asked);
         assert!(!replace_anyway(&mut a));

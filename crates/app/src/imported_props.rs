@@ -176,7 +176,9 @@ pub fn common_rows_in(lists: &[Vec<Prop>], u: Units, mark: DecimalMark) -> Vec<R
         };
         let same_unit = all.iter().all(|(_, un)| *un == unit.as_str());
         let shown = value_text(v, unit, u, mark);
-        let same_value = all.iter().all(|(w, un)| value_text(w, un, u, mark) == shown);
+        let same_value = all
+            .iter()
+            .all(|(w, un)| value_text(w, un, u, mark) == shown);
         out.push(Row {
             key: k.clone(),
             value: same_value.then_some(shown),
@@ -251,7 +253,10 @@ fn parse_len(s: &str, u: Units, mark: DecimalMark) -> Result<f64, NumError> {
         .char_indices()
         .find(|&(_, c)| {
             !(c.is_ascii_digit()
-                || matches!(c, '+' | '-' | '.' | ',' | 'e' | 'E' | ' ' | '\u{a0}' | '\u{202f}'))
+                || matches!(
+                    c,
+                    '+' | '-' | '.' | ',' | 'e' | 'E' | ' ' | '\u{a0}' | '\u{202f}'
+                ))
         })
         .map_or(t.len(), |(i, _)| i);
     let (num, suffix) = (&t[..split], t[split..].trim());
@@ -272,7 +277,13 @@ fn parse_len(s: &str, u: Units, mark: DecimalMark) -> Result<f64, NumError> {
 
 /// Text typed into a row → stored value. Text rows keep the text as is; numbers are read in the
 /// locale of `mark` and the row's unit, stored invariant, and must be finite.
-pub fn parse_value(text: &str, ty: Ty, unit: &str, u: Units, mark: DecimalMark) -> Result<Sql, Refuse> {
+pub fn parse_value(
+    text: &str,
+    ty: Ty,
+    unit: &str,
+    u: Units,
+    mark: DecimalMark,
+) -> Result<Sql, Refuse> {
     let bad = || Refuse::Number(text.trim().to_string());
     let x = match ty {
         Ty::Text => return Ok(Sql::Text(text.to_string())),
@@ -304,7 +315,10 @@ pub fn parse_value(text: &str, ty: Ty, unit: &str, u: Units, mark: DecimalMark) 
 /// Runs `f` as one undo step. `Ok(true)`: the step is committed but the view reload failed
 /// (status says so); `Err`: nothing was committed.
 fn run_checked(ed: &mut Editor, f: OpFn) -> Result<bool, Refuse> {
-    let top = ed.model.op_top().map_err(|e| Refuse::Failed(e.to_string()))?;
+    let top = ed
+        .model
+        .op_top()
+        .map_err(|e| Refuse::Failed(e.to_string()))?;
     match ed.run_op(f) {
         Ok(()) => Ok(false),
         Err(_) if ed.model.op_top().is_ok_and(|now| now != top) => {
@@ -316,17 +330,34 @@ fn run_checked(ed: &mut Editor, f: OpFn) -> Result<bool, Refuse> {
 }
 
 /// One value on every item: one model operation, one undo step.
-pub fn set_all(ed: &mut Editor, items: &[Item], key: &str, v: Sql, unit: &str) -> Result<(), Refuse> {
+pub fn set_all(
+    ed: &mut Editor,
+    items: &[Item],
+    key: &str,
+    v: Sql,
+    unit: &str,
+) -> Result<(), Refuse> {
     set_all_w(ed, items, key, v, unit).map(|_| ())
 }
 
 /// `set_all` that also tells whether the reload failed after the step was committed.
-fn set_all_w(ed: &mut Editor, items: &[Item], key: &str, v: Sql, unit: &str) -> Result<bool, Refuse> {
+fn set_all_w(
+    ed: &mut Editor,
+    items: &[Item],
+    key: &str,
+    v: Sql,
+    unit: &str,
+) -> Result<bool, Refuse> {
     set_groups(ed, vec![(v, items.to_vec())], key, unit)
 }
 
 /// Writes each value to its own items, all in one model operation and one undo step.
-fn set_groups(ed: &mut Editor, groups: Vec<(Sql, Vec<Item>)>, key: &str, unit: &str) -> Result<bool, Refuse> {
+fn set_groups(
+    ed: &mut Editor,
+    groups: Vec<(Sql, Vec<Item>)>,
+    key: &str,
+    unit: &str,
+) -> Result<bool, Refuse> {
     if groups.iter().all(|g| g.1.is_empty()) {
         return Ok(false);
     }
@@ -404,7 +435,12 @@ pub fn commit_in(
 /// Key and value of a new property: «Set.Name» (or the bare name without a set); a value that
 /// reads as a number in the locale of `mark` is stored as one (invariant) and must be finite,
 /// a comma the mark cannot read is refused, anything else is text.
-pub fn new_prop(set: &str, name: &str, value: &str, mark: DecimalMark) -> Result<(String, Sql), Refuse> {
+pub fn new_prop(
+    set: &str,
+    name: &str,
+    value: &str,
+    mark: DecimalMark,
+) -> Result<(String, Sql), Refuse> {
     let (set, name) = (set.trim(), name.trim());
     if name.is_empty() {
         return Err(Refuse::Name);
@@ -415,7 +451,10 @@ pub fn new_prop(set: &str, name: &str, value: &str, mark: DecimalMark) -> Result
         format!("{set}.{name}")
     };
     let refuse = || Refuse::Number(value.trim().to_string());
-    let word = value.trim().trim_start_matches(['+', '-']).to_ascii_lowercase();
+    let word = value
+        .trim()
+        .trim_start_matches(['+', '-'])
+        .to_ascii_lowercase();
     if matches!(word.as_str(), "inf" | "infinity" | "nan") {
         return Err(refuse());
     }
@@ -568,7 +607,12 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor) {
     let tip = tr("imported_props.tip.edit", &[("n", &n)]);
     ui.add_space(space::XS);
     if items.len() > 1 {
-        caption(ui, th, tr("imported_props.common", &[("n", &n)]), "text.secondary");
+        caption(
+            ui,
+            th,
+            tr("imported_props.common", &[("n", &n)]),
+            "text.secondary",
+        );
     }
     if rows.len() > FILTER_AT {
         ui.add(
@@ -583,7 +627,10 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor) {
         caption(
             ui,
             th,
-            tr("imported_props.filter.count", &[("shown", &a), ("total", &b)]),
+            tr(
+                "imported_props.filter.count",
+                &[("shown", &a), ("total", &b)],
+            ),
             "text.secondary",
         );
     }
@@ -610,7 +657,9 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor) {
                         let text = format!("{v} {}", r.label).trim().to_string();
                         ui_kit::kv_widget(ui, &label, |ui| {
                             let resp = ui.add(
-                                egui::Label::new(text).truncate().sense(egui::Sense::click()),
+                                egui::Label::new(text)
+                                    .truncate()
+                                    .sense(egui::Sense::click()),
                             );
                             resp.context_menu(|ui| {
                                 if crate::ctx_menu::danger_icon_row(ui, th, &rm_text)
@@ -632,7 +681,11 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor) {
                     Some((k, b)) if *k == r.key => b.clone(),
                     _ => orig.clone(),
                 };
-                let hint = if r.value.is_none() { varies.as_str() } else { "" };
+                let hint = if r.value.is_none() {
+                    varies.as_str()
+                } else {
+                    ""
+                };
                 let align = if matches!(r.ty, Ty::Text | Ty::Mixed) {
                     egui::Align::LEFT
                 } else {
@@ -667,11 +720,15 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor) {
         });
     }
     if let Some((i, text)) = done {
-        st.err = commit_in(ed, &items, &rows[i], &text, mark).err().map(|e| e.text());
+        st.err = commit_in(ed, &items, &rows[i], &text, mark)
+            .err()
+            .map(|e| e.text());
     }
     if let Some(i) = remove {
         st.focus = None;
-        st.err = remove_prop(ed, &items, &rows[i].key).err().map(|e| e.text());
+        st.err = remove_prop(ed, &items, &rows[i].key)
+            .err()
+            .map(|e| e.text());
     }
     let mesh = items.iter().all(|i| i.0 == "mesh");
     crate::geom_props::data_note(ui, mesh, rows.iter().map(|r| r.key.as_str()));

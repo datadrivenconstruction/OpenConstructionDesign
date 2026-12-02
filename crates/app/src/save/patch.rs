@@ -364,7 +364,10 @@ mod tests {
         assert_eq!(written_file(&zipped, &o), d.join("a-edited.ifc"));
         let why = |k: &str| o.report.not_written.iter().any(|r| r.reason == k);
         assert!(why(ddc_io::ifc::patch::DOUBT_ZIP));
-        assert!(!why("ifc_patch.fallback.source_changed"), "the file did not change");
+        assert!(
+            !why("ifc_patch.fallback.source_changed"),
+            "the file did not change"
+        );
     }
 
     #[test]

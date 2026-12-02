@@ -76,10 +76,20 @@ pub fn from_extracted(file: &str, kind: Kind, e: &Extracted) -> Vec<Fact> {
             ScaleSrc::Text(t) => format!("text \u{ab}{t}\u{bb}"),
             ScaleSrc::Dimensions(n) => format!("{n} dimensions"),
         };
-        out.push(fact(FactKind::Scale, "", format!("1:{}", s.ratio), src(file, Some(s.page + 1), region)));
+        out.push(fact(
+            FactKind::Scale,
+            "",
+            format!("1:{}", s.ratio),
+            src(file, Some(s.page + 1), region),
+        ));
     }
     if !e.storeys.is_empty() {
-        let mut f = fact(FactKind::Storeys, "", e.storeys.len().to_string(), src(file, None, "IfcBuildingStorey".into()));
+        let mut f = fact(
+            FactKind::Storeys,
+            "",
+            e.storeys.len().to_string(),
+            src(file, None, "IfcBuildingStorey".into()),
+        );
         f.count = Some(e.storeys.len() as u32);
         out.push(f);
     }
@@ -124,10 +134,13 @@ fn has_any(l: &str, words: &[String]) -> bool {
 /// A word list of `data/brief_words.json` (site, total, limit, area_units, ...): the words
 /// briefs use, in every language the reader knows, kept out of the code.
 fn words(list: &str) -> &'static [String] {
-    static W: std::sync::OnceLock<std::collections::BTreeMap<String, Vec<String>>> = std::sync::OnceLock::new();
-    W.get_or_init(|| serde_json::from_str(include_str!("../../data/brief_words.json")).expect("brief_words.json"))
-        .get(list)
-        .map_or(&[], Vec::as_slice)
+    static W: std::sync::OnceLock<std::collections::BTreeMap<String, Vec<String>>> =
+        std::sync::OnceLock::new();
+    W.get_or_init(|| {
+        serde_json::from_str(include_str!("../../data/brief_words.json")).expect("brief_words.json")
+    })
+    .get(list)
+    .map_or(&[], Vec::as_slice)
 }
 
 fn starts_any(rest: &str, list: &str) -> bool {
@@ -147,7 +160,12 @@ fn facts_of_line(line: &str, has_table: bool, at: &dyn Fn() -> SourceRef, out: &
     }
     if has_any(&l, words("site")) {
         if let Some((a, b)) = size_pair(&l) {
-            out.push(fact(FactKind::Site, "", format!("{} \u{d7} {} m", fmt(a), fmt(b)), at()));
+            out.push(fact(
+                FactKind::Site,
+                "",
+                format!("{} \u{d7} {} m", fmt(a), fmt(b)),
+                at(),
+            ));
             return;
         }
     }
@@ -168,7 +186,12 @@ fn facts_of_line(line: &str, has_table: bool, at: &dyn Fn() -> SourceRef, out: &
     }
     if has_any(&l, words("height")) {
         if let Some(h) = metres_in(&l) {
-            out.push(fact(FactKind::Height, "", format!("{} m \u{2014} {}", fmt(h), short(t)), at()));
+            out.push(fact(
+                FactKind::Height,
+                "",
+                format!("{} m \u{2014} {}", fmt(h), short(t)),
+                at(),
+            ));
             return;
         }
     }
@@ -189,7 +212,11 @@ fn facts_of_line(line: &str, has_table: bool, at: &dyn Fn() -> SourceRef, out: &
 
 fn short(t: &str) -> String {
     let s: String = t.chars().take(160).collect();
-    if t.chars().count() > 160 { format!("{s}\u{2026}") } else { s }
+    if t.chars().count() > 160 {
+        format!("{s}\u{2026}")
+    } else {
+        s
+    }
 }
 
 pub fn fmt(v: f64) -> String {
@@ -209,8 +236,12 @@ pub fn numbers(s: &str) -> Vec<(f64, usize, usize)> {
     let mut i = 0;
     while i < b.len() {
         // a Latin x between two numbers is a times sign ("30x40"), not a code like "B12"
-        let times = i > 1 && matches!(b[i - 1], b'x' | b'X') && (b[i - 2].is_ascii_digit() || b[i - 2] == b' ');
-        if !b[i].is_ascii_digit() || (i > 0 && !times && (b[i - 1].is_ascii_alphabetic() || b[i - 1] == b'.')) {
+        let times = i > 1
+            && matches!(b[i - 1], b'x' | b'X')
+            && (b[i - 2].is_ascii_digit() || b[i - 2] == b' ');
+        if !b[i].is_ascii_digit()
+            || (i > 0 && !times && (b[i - 1].is_ascii_alphabetic() || b[i - 1] == b'.'))
+        {
             i += 1;
             continue;
         }
@@ -220,10 +251,18 @@ pub fn numbers(s: &str) -> Vec<(f64, usize, usize)> {
             let c = b[i];
             if c.is_ascii_digit() {
                 txt.push(c as char);
-            } else if (c == b',' || c == b'.') && i + 1 < b.len() && b[i + 1].is_ascii_digit() && !txt.contains('.') {
+            } else if (c == b',' || c == b'.')
+                && i + 1 < b.len()
+                && b[i + 1].is_ascii_digit()
+                && !txt.contains('.')
+            {
                 txt.push('.');
-            } else if c == b' ' && i + 3 < b.len() && b[i + 1..i + 4].iter().all(u8::is_ascii_digit)
-                && (i + 4 >= b.len() || !b[i + 4].is_ascii_digit()) && !txt.contains('.') && txt.len() <= 3
+            } else if c == b' '
+                && i + 3 < b.len()
+                && b[i + 1..i + 4].iter().all(u8::is_ascii_digit)
+                && (i + 4 >= b.len() || !b[i + 4].is_ascii_digit())
+                && !txt.contains('.')
+                && txt.len() <= 3
             {
                 // thousands separated by a space: "1 200"
             } else {
@@ -268,7 +307,10 @@ fn storeys_in(l: &str) -> Option<u32> {
     for key in words("storeys_key") {
         if let Some(p) = l.find(key) {
             if let Some((v, s, _)) = numbers(&l[p..]).first().copied() {
-                if l[p + key.len()..p + s].trim_matches([':', ' ', '-', '\u{2014}']).is_empty() {
+                if l[p + key.len()..p + s]
+                    .trim_matches([':', ' ', '-', '\u{2014}'])
+                    .is_empty()
+                {
                     return ok(v);
                 }
             }
@@ -281,14 +323,20 @@ fn storeys_in(l: &str) -> Option<u32> {
 fn area_in(l: &str) -> Option<(f64, usize)> {
     numbers(l).into_iter().find_map(|(v, s, e)| {
         let rest = after(l, e);
-        (starts_any(rest, "area_units") || area_symbol(rest)).then_some((v, s)).filter(|(v, _)| *v > 0.0)
+        (starts_any(rest, "area_units") || area_symbol(rest))
+            .then_some((v, s))
+            .filter(|(v, _)| *v > 0.0)
     })
 }
 
 /// A unit written with a square sign (`m²`, Cyrillic, Arabic or CJK variants such as `㎡`): an area in any language, the
 /// word list above only adds units spelled out.
 fn area_symbol(rest: &str) -> bool {
-    let unit: String = rest.chars().take_while(|c| !c.is_whitespace() && !matches!(c, ',' | ';' | ')')).take(6).collect();
+    let unit: String = rest
+        .chars()
+        .take_while(|c| !c.is_whitespace() && !matches!(c, ',' | ';' | ')'))
+        .take(6)
+        .collect();
     unit.contains(['\u{b2}', '\u{33a1}'])
 }
 
@@ -321,7 +369,9 @@ pub fn fold_digits(s: &str) -> std::borrow::Cow<'_, str> {
 fn metres_in(l: &str) -> Option<f64> {
     numbers(l).into_iter().find_map(|(v, _, e)| {
         let rest = after(l, e);
-        let unit = words("metre").iter().find(|m| rest.starts_with(m.as_str()))?;
+        let unit = words("metre")
+            .iter()
+            .find(|m| rest.starts_with(m.as_str()))?;
         let next = rest[unit.len()..].chars().next();
         let bare = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric() && c != '²');
         (bare(next) && v > 0.0).then_some(v)
@@ -339,8 +389,13 @@ fn count_in(l: &str) -> Option<u32> {
 }
 
 fn room_name(head: &str) -> String {
-    let s = head.trim().trim_end_matches([':', '-', '\u{2014}', '\u{2013}', '\t', ' ', '=', '.', ',']).trim();
-    let s = s.trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, '.' | ')' | ' ' | '-' | '\u{2022}' | '*'));
+    let s = head
+        .trim()
+        .trim_end_matches([':', '-', '\u{2014}', '\u{2013}', '\t', ' ', '=', '.', ','])
+        .trim();
+    let s = s.trim_start_matches(|c: char| {
+        c.is_ascii_digit() || matches!(c, '.' | ')' | ' ' | '-' | '\u{2022}' | '*')
+    });
     if s.chars().any(char::is_alphabetic) && s.chars().count() <= 60 {
         s.trim().to_string()
     } else {
@@ -357,7 +412,10 @@ pub fn norms_in(t: &str) -> Vec<String> {
         while let Some(p) = t[from..].find(h) {
             let at = from + p;
             from = at + h.len();
-            let before_ok = t[..at].chars().next_back().is_none_or(|c| !c.is_alphanumeric());
+            let before_ok = t[..at]
+                .chars()
+                .next_back()
+                .is_none_or(|c| !c.is_alphanumeric());
             let rest = &t[at + h.len()..];
             let code: String = rest
                 .trim_start_matches(' ')
@@ -365,7 +423,10 @@ pub fn norms_in(t: &str) -> Vec<String> {
                 .take_while(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | ':' | '/'))
                 .collect();
             let code = code.trim_end_matches(['.', '-', ':', '/']);
-            if before_ok && rest.starts_with(' ') && code.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+            if before_ok
+                && rest.starts_with(' ')
+                && code.chars().next().is_some_and(|c| c.is_ascii_digit())
+            {
                 let n = format!("{h} {code}");
                 if !out.iter().any(|o| o.contains(&n) || n.contains(o.as_str())) {
                     out.push(n);
@@ -376,13 +437,18 @@ pub fn norms_in(t: &str) -> Vec<String> {
     out
 }
 
-
 /// A room programme: a header with a name and an area column within the first rows.
 pub fn rooms_of_table(file: &str, rows: &[Vec<String>]) -> Vec<Fact> {
-    let find = |r: &[String], list: &str| r.iter().position(|c| has_any(&c.to_lowercase(), words(list)));
+    let find = |r: &[String], list: &str| {
+        r.iter()
+            .position(|c| has_any(&c.to_lowercase(), words(list)))
+    };
     let Some((hi, name, area, count)) = rows.iter().take(10).enumerate().find_map(|(i, r)| {
         let n = find(r, "name_col")?;
-        let a = r.iter().enumerate().position(|(j, c)| j != n && has_any(&c.to_lowercase(), words("area_col")))?;
+        let a = r
+            .iter()
+            .enumerate()
+            .position(|(j, c)| j != n && has_any(&c.to_lowercase(), words("area_col")))?;
         let k = r
             .iter()
             .enumerate()
@@ -394,13 +460,22 @@ pub fn rooms_of_table(file: &str, rows: &[Vec<String>]) -> Vec<Fact> {
     let mut out = vec![];
     for (i, r) in rows.iter().enumerate().skip(hi + 1) {
         let label = r.get(name).map(|s| s.trim()).unwrap_or("");
-        let Some(v) = r.get(area).and_then(|s| numbers(&fold_digits(s)).first().map(|n| n.0)).filter(|v| *v > 0.0) else {
+        let Some(v) = r
+            .get(area)
+            .and_then(|s| numbers(&fold_digits(s)).first().map(|n| n.0))
+            .filter(|v| *v > 0.0)
+        else {
             continue;
         };
         if label.is_empty() || has_any(&label.to_lowercase(), words("total")) {
             continue;
         }
-        let mut f = fact(FactKind::Room, label, format!("{} m\u{b2}", fmt(v)), src(file, None, format!("row {}", i + 1)));
+        let mut f = fact(
+            FactKind::Room,
+            label,
+            format!("{} m\u{b2}", fmt(v)),
+            src(file, None, format!("row {}", i + 1)),
+        );
         f.area_m2 = Some(v);
         f.count = count
             .and_then(|k| r.get(k))

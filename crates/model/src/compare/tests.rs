@@ -74,7 +74,9 @@ fn identical_versions_have_no_differences() {
     assert_eq!(v.total, 0);
     assert!(v.elements.is_empty(), "{:?}", v.elements);
     assert!(
-        v.tables.iter().all(|t| t.added + t.removed + t.changed == 0),
+        v.tables
+            .iter()
+            .all(|t| t.added + t.removed + t.changed == 0),
         "{:?}",
         v.tables
     );
@@ -116,21 +118,25 @@ fn comparing_writes_nothing_and_leaves_the_other_file_alone() {
     let (mut m, copy, walls, types, _) = base(&d);
     m.set_wall_type(walls[0], types[1]).unwrap();
     let hash = m.content_hash().unwrap();
-    let ops: i64 = m
-        .db
-        .query_row("SELECT COUNT(*) FROM op", [], |r| r.get(0))
+    let ops: i64 =
+        m.db.query_row("SELECT COUNT(*) FROM op", [], |r| r.get(0))
+            .unwrap();
+    let there = Model::open(copy.to_str().unwrap())
+        .unwrap()
+        .content_hash()
         .unwrap();
-    let there = Model::open(copy.to_str().unwrap()).unwrap().content_hash().unwrap();
     let a = m.compare_version(&copy).unwrap();
     let b = m.compare_version(&copy).unwrap();
     assert_eq!(a, b, "repeatable");
     assert_eq!(m.content_hash().unwrap(), hash);
-    let after: i64 = m
-        .db
-        .query_row("SELECT COUNT(*) FROM op", [], |r| r.get(0))
-        .unwrap();
+    let after: i64 =
+        m.db.query_row("SELECT COUNT(*) FROM op", [], |r| r.get(0))
+            .unwrap();
     assert_eq!(after, ops, "no journal record");
-    let again = Model::open(copy.to_str().unwrap()).unwrap().content_hash().unwrap();
+    let again = Model::open(copy.to_str().unwrap())
+        .unwrap()
+        .content_hash()
+        .unwrap();
     assert_eq!(again, there, "the other version is unchanged");
     // no leftover attachment: a second attach under the same alias succeeds
     assert!(compare_file(m.db_path().unwrap().as_str(), &copy).is_ok());
@@ -142,7 +148,10 @@ fn compare_file_matches_the_model_call() {
     let (mut m, copy, walls, types, _) = base(&d);
     m.set_wall_type(walls[1], types[1]).unwrap();
     let path = m.db_path().unwrap();
-    assert_eq!(compare_file(&path, &copy).unwrap(), m.compare_version(&copy).unwrap());
+    assert_eq!(
+        compare_file(&path, &copy).unwrap(),
+        m.compare_version(&copy).unwrap()
+    );
 }
 
 #[test]
@@ -166,7 +175,15 @@ fn content_hash_follows_content_not_view_state() {
 
 #[test]
 fn only_project_content_keys_count_for_the_hash() {
-    for k in ["view:plan", "pref:units", "project_uid", "phase_current", "schema_version", "view3d.style", "src_shared_a"] {
+    for k in [
+        "view:plan",
+        "pref:units",
+        "project_uid",
+        "phase_current",
+        "schema_version",
+        "view3d.style",
+        "src_shared_a",
+    ] {
         assert!(!content_meta_key(k), "{k}");
     }
     for k in ["saved_filter:a", "title", "wall_default"] {

@@ -2,12 +2,16 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 
 use super::*;
-use crate::geom_props::tests::fixture;
 use crate::elem::{Cap, FAMILIES};
+use crate::geom_props::tests::fixture;
 use ddc_model::TYPE_ROW;
 
 fn val(m: &Model, t: &str, id: i64, name: &str) -> Option<String> {
-    describe(m, t, id).unwrap().into_iter().find(|r| r.name == name).and_then(|r| r.value)
+    describe(m, t, id)
+        .unwrap()
+        .into_iter()
+        .find(|r| r.name == name)
+        .and_then(|r| r.value)
 }
 
 #[test]
@@ -16,8 +20,14 @@ fn wall_lists_type_first_then_its_own_values() {
     let w = fx.ids["wall"];
     let list = describe(&fx.ed.model, "wall", w).unwrap();
     assert_eq!(list[0].name, TYPE_ROW);
-    let h = list.iter().find(|r| r.name == "height").expect("height row");
-    assert_eq!((h.kind, h.unit.as_str(), h.origin), ("length", "m", ParamOrigin::Native));
+    let h = list
+        .iter()
+        .find(|r| r.name == "height")
+        .expect("height row");
+    assert_eq!(
+        (h.kind, h.unit.as_str(), h.origin),
+        ("length", "m", ParamOrigin::Native)
+    );
     // the column the height row writes is not listed twice
     assert_eq!(list.iter().filter(|r| r.name == "height").count(), 1);
 }
@@ -32,7 +42,10 @@ fn native_value_goes_through_the_panel_edit_and_undoes() {
     assert_eq!(val(m, "wall", w, "height").as_deref(), Some("3.7"));
     m.undo().unwrap();
     assert_eq!(val(m, "wall", w, "height"), before);
-    assert!(set(m, "wall", w, "height", "-5", &TypeScope::Auto).is_err(), "out of range");
+    assert!(
+        set(m, "wall", w, "height", "-5", &TypeScope::Auto).is_err(),
+        "out of range"
+    );
     assert!(set(m, "wall", w, "height", "tall", &TypeScope::Auto).is_err());
 }
 
@@ -40,8 +53,12 @@ fn native_value_goes_through_the_panel_edit_and_undoes() {
 fn every_family_lists_its_parameters() {
     let fx = fixture();
     for f in FAMILIES {
-        let Some(id) = fx.ids.get(f.table) else { continue };
-        let Cap::Yes(get) = f.params else { panic!("{}: no list", f.table) };
+        let Some(id) = fx.ids.get(f.table) else {
+            continue;
+        };
+        let Cap::Yes(get) = f.params else {
+            panic!("{}: no list", f.table)
+        };
         let list = get(&fx.ed.model, f.table, *id).unwrap_or_else(|e| panic!("{}: {e}", f.table));
         assert!(!list.is_empty(), "{}", f.table);
     }

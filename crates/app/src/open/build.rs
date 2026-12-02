@@ -164,8 +164,7 @@ pub(crate) fn tidy(model: &mut Model, seeded: i64) -> Option<i64> {
     if let Err(e) = ddc_io::sheets::add_default_views(model) {
         eprintln!("import: default views not added: {e}");
     }
-    shown
-        .or_else(|| crate::bigfile::open_level(model))
+    shown.or_else(|| crate::bigfile::open_level(model))
 }
 
 fn has_meshes(model: &Model) -> bool {
@@ -247,8 +246,7 @@ fn from_cache(
         }
         let _ = model.refresh_source_stat(&f.source, &stat);
     }
-    let level = imported_level(&model)
-        .or_else(|| crate::bigfile::open_level(&model));
+    let level = imported_level(&model).or_else(|| crate::bigfile::open_level(&model));
     let done = if model
         .source_files()
         .unwrap_or_default()
@@ -350,7 +348,10 @@ pub(crate) fn build_mesh(
     let (set, notes) = ddc_io::meshx::read_file(&path, Some(c))?;
     check(c)?;
     let (work, mut model, seeded) = fresh(&shared)?;
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     ddc_io::meshx::import_into(&mut model, &set, &name, Some(c))?;
     drop(set);
     check(c)?;
@@ -540,7 +541,11 @@ pub fn start_underlay(
         let mut out: Vec<UnderlayRead> = Vec::with_capacity(work.len());
         for (i, (p, pick)) in work.into_iter().enumerate() {
             check(c)?;
-            c.set_detail(&p.file_name().map(|n| n.to_string_lossy()).unwrap_or_default());
+            c.set_detail(
+                &p.file_name()
+                    .map(|n| n.to_string_lossy())
+                    .unwrap_or_default(),
+            );
             let r = crate::drawing::read_underlay_with(&p, unit, ratio, 0, &|| c.is_cancelled());
             check(c)?;
             c.set(i as u64 + 1);
@@ -549,7 +554,10 @@ pub fn start_underlay(
         c.finish();
         Ok(out)
     });
-    let size = files.iter().filter_map(|f| crate::bigfile::file_size(&f.0)).sum();
+    let size = files
+        .iter()
+        .filter_map(|f| crate::bigfile::file_size(&f.0))
+        .sum();
     a.big
         .set_open(Task::Underlay(Box::new(UnderlayTask { job, files })), name);
     a.big.set_size(Some(size));
@@ -654,7 +662,9 @@ pub fn adopt(a: &mut EditorApp, b: Built) {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let msg = a.sh.cat.tf("open_guard.from_cache", &[("name", name.as_str())]);
+        let msg =
+            a.sh.cat
+                .tf("open_guard.from_cache", &[("name", name.as_str())]);
         a.sh.toasts.push(Level::Info, msg, None);
     }
 }
@@ -674,7 +684,9 @@ mod tests {
     fn ifc_file(tag: &str) -> PathBuf {
         use ddc_model::{LayerSpec, WallSpec};
         let mut m = Model::open(":memory:").unwrap();
-        let l = m.add_level(&format!("imp1 {tag} {}", std::process::id()), 0.0).unwrap();
+        let l = m
+            .add_level(&format!("imp1 {tag} {}", std::process::id()), 0.0)
+            .unwrap();
         let layer = LayerSpec {
             material: "masonry".into(),
             thickness: 0.2,
@@ -724,7 +736,10 @@ mod tests {
         let views = b.model.view_defs().unwrap();
         let count = |k| views.iter().filter(|v| v.1.kind == k).count();
         assert_eq!(
-            (count(ddc_model::ViewKind::Section), count(ddc_model::ViewKind::Elevation)),
+            (
+                count(ddc_model::ViewKind::Section),
+                count(ddc_model::ViewKind::Elevation)
+            ),
             (2, 4),
             "{views:?}"
         );

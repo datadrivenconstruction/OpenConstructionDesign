@@ -17,242 +17,242 @@ pub use eframe::egui_wgpu::RenderState;
 pub enum RenderState {}
 
 pub mod ai;
-pub mod link;
+pub mod annot_text;
 #[cfg(test)]
 mod app2_fx;
-#[cfg(test)]
-mod btn_fix_tests;
-#[cfg(test)]
-mod known_gaps;
-#[cfg(test)]
-mod label_coverage;
-#[cfg(test)]
-mod layout_contract;
-#[cfg(test)]
-mod layout_fold;
-#[cfg(test)]
-mod layout_looks_tests;
-#[cfg(test)]
-mod qa_app_layout;
-#[cfg(test)]
-mod qa16d_tests;
-#[cfg(test)]
-mod qa37b_tests;
-#[cfg(test)]
-mod ux29e_tests;
-pub mod annot_text;
-pub mod doc_lang;
-pub mod safe_file;
+pub mod bg_latest;
 pub mod bigfile;
 pub mod boundary_link_ui;
+pub mod brand;
+#[cfg(test)]
+mod btn_fix_tests;
+pub mod build_record;
+pub mod circuit_edit;
+pub mod classify_ui;
+pub mod clearance;
 pub mod clip_tools;
-pub mod family_inplace;
-pub mod family_make;
+pub mod cmdline;
 pub mod collab;
+pub mod complib;
 pub mod constraints_ui;
 pub mod create_names;
+pub mod ctx_menu;
+pub mod cursor_labels;
 pub mod curtain_edit;
 pub mod cw_props;
-pub mod ctx_menu;
 pub mod data_ui;
-pub mod depth_ui;
 pub mod deliver;
-pub mod issues_ui;
 pub mod demo;
+pub mod depth_ui;
+pub mod doc_lang;
 pub mod drafting_view;
+pub mod draw_chip;
 pub mod drawing;
 pub mod edit3d;
 pub mod edit_bind;
 pub mod editor;
 pub mod elem;
+pub mod empty_kind;
+pub mod explain_ui;
+pub mod expr_field;
+pub mod fam_label;
+pub mod fam_params_ui;
 pub mod family_editor;
+pub mod family_inplace;
+pub mod family_make;
+pub mod file_pick;
 pub mod find_replace;
-pub mod query_win;
-pub mod script_rec;
-pub mod scripts_win;
-pub mod view_cmds;
-pub mod view_panes;
-pub mod wp_views;
 pub mod fit_check;
 pub mod fitting_insert;
-pub mod classify_ui;
-pub mod wall_ext_ui;
-pub mod explain_ui;
+pub mod freeform_edit3d;
 pub mod gen_rules_ui;
-pub mod pdf_underlay;
-pub mod wall_profile_ui;
-pub mod where_is;
 pub mod geom_props;
-pub mod complib;
-pub mod fam_label;
 pub mod gfx;
 #[cfg(feature = "gui")]
 pub mod gfx_bench;
 pub mod gfx_guard;
 pub mod gfx_ui;
 pub mod gltf_export;
-pub mod mesh_io;
 pub mod grid_set;
 pub mod grid_set_ui;
 pub mod grips;
-pub mod interact;
-pub mod headless_file;
-pub mod build_record;
-#[cfg(feature = "gui")]
-pub mod perf_bench;
 pub mod grips3d;
 pub mod grips_opening;
+pub mod headless_file;
+pub mod heavy;
 pub mod help;
-pub mod ix_card;
-pub mod refusals;
 pub mod import;
 pub mod imported_props;
+pub mod interact;
+pub mod io_kind;
 pub mod isolate;
-pub mod line_pick;
+pub mod issues_ui;
+pub mod ix_card;
 pub mod jobs;
-pub mod heavy;
-pub mod links_ui;
-pub mod mass_tools;
+#[cfg(test)]
+mod known_gaps;
+#[cfg(test)]
+mod label_coverage;
 pub mod layer_split;
-pub mod mat_anchor;
+#[cfg(test)]
+mod layout_contract;
+#[cfg(test)]
+mod layout_fold;
+#[cfg(test)]
+mod layout_looks_tests;
+pub mod level_ask;
+pub mod line_pick;
+pub mod link;
+pub mod links_ui;
 pub mod logo_ui;
+pub mod mass_tools;
+pub mod mat_anchor;
 pub mod mat_tex;
 pub mod mep3d;
-pub mod circuit_edit;
 pub mod mep_browser;
 pub mod mep_follow;
+pub mod mesh_io;
 pub mod mesh_tools;
-pub mod outline_cleanup;
 pub mod modify_opts;
 pub mod modify_tools;
 pub mod multi_edit;
+pub mod nav_cursor;
 pub mod open;
 pub mod opening_tool;
 pub mod ops_exec;
+pub mod origin_ui;
 pub mod os_assoc;
+pub mod os_clip;
+pub mod outline_cleanup;
 pub mod overlay;
+pub mod panel_system_edit3d;
 pub mod params_multi;
 pub mod params_ui;
-pub mod fam_params_ui;
+pub mod pdf_underlay;
+#[cfg(feature = "gui")]
+pub mod perf_bench;
 pub mod phase_ui;
-pub mod plan_cull;
 pub mod pick_rules;
+pub mod plan_cull;
 pub mod plan_cycle;
-pub mod plan_hovertip;
 pub mod plan_empty;
-pub mod nav_cursor;
+pub mod plan_hovertip;
 pub mod plan_hud;
 pub mod plan_range;
 pub mod plan_view;
-pub mod wire_plan;
-pub mod room_label_fit;
 pub mod prefs;
-pub mod cmdline;
 pub mod project;
-pub mod recent_probe;
 pub mod project_ui;
+#[cfg(test)]
+mod qa16d_tests;
+#[cfg(test)]
+mod qa16e_tests;
+#[cfg(test)]
+mod qa37b_tests;
 pub mod qa_accept;
+#[cfg(test)]
+mod qa_app_layout;
 pub mod query;
+pub mod query_win;
 /// Quick work: a palette with arguments, repeat, menus, HUD, sets, history (g9).
 pub mod quick;
 pub mod range_layer;
 pub mod range_libs;
 pub mod range_styles;
 pub mod range_ui;
-pub mod unsaved;
-pub mod reveal;
 pub mod rebar_scene;
-pub mod level_ask;
 pub mod rebar_ui;
-pub mod room_watch;
+pub mod recent_probe;
+pub mod refusals;
+pub mod report_shot;
+pub mod reveal;
 pub mod roof_edge_scene;
 pub mod roof_edge_tools;
 pub mod roof_edge_ui;
+pub mod room_label_fit;
+pub mod room_watch;
+pub mod safe_file;
 pub mod save;
 pub mod scene_ids;
 pub mod schedule;
-pub mod steel_text;
-#[cfg(all(feature = "web", target_arch = "wasm32"))]
-pub mod web;
-pub mod file_pick;
-pub mod os_clip;
+pub mod script_rec;
+pub mod scripts_win;
 pub mod section_hud;
 pub mod section_view;
-pub mod bg_latest;
+pub mod sel3d;
 pub mod sel_dims;
 pub mod selection;
 pub mod shape_edit;
 pub mod sheet_view;
 pub mod shell;
-pub mod report_shot;
+pub mod shell_elem_edit3d;
 pub mod shot;
-pub mod video_badge;
 pub mod shot_press;
 pub mod shot_scenes;
-#[cfg(feature = "gui")]
-pub mod ui_shot;
 pub mod sketch_mode;
 pub mod snap;
+pub mod snap_align;
 pub mod snap_core;
 pub mod snap_pin;
 pub mod snap_ref;
-pub mod snap_svc;
-pub mod status;
-pub mod snap_align;
 pub mod snap_refine;
-pub mod draw_chip;
-pub mod cursor_labels;
-pub mod empty_kind;
+pub mod snap_svc;
 #[path = "solid_scene_edit3d.rs"]
 pub mod solid_edit3d;
-pub mod freeform_edit3d;
-pub mod panel_system_edit3d;
-pub mod shell_elem_edit3d;
 pub mod solid_scene;
 pub mod solid_tools;
 pub mod source_cf;
 pub mod source_ui;
 pub mod source_watch;
 pub mod spatial;
+pub mod status;
+pub mod steel_text;
 pub mod struct_props;
-pub mod clearance;
 pub mod temp_dims;
 #[path = "tools/mod_arch.rs"]
 pub mod tools;
 pub mod topo;
 pub mod trial;
-pub mod wall_cuts;
 pub mod type_use;
 pub mod ui_err;
-pub mod io_kind;
-pub mod brand;
-pub mod update;
 pub mod ui_kit;
-pub mod xl_text;
-pub mod expr_field;
+#[cfg(feature = "gui")]
+pub mod ui_shot;
+pub mod unit_text;
+pub mod units;
 #[cfg(test)]
-mod qa16e_tests;
+mod units_round_trip_tests;
+pub mod unsaved;
+#[cfg(test)]
+mod untouched_matrix_tests;
+pub mod update;
 #[cfg(test)]
 mod ux28a_tests;
 #[cfg(test)]
 mod ux28b_tests;
-pub mod sel3d;
-pub mod unit_text;
-pub mod units;
-pub mod origin_ui;
+#[cfg(test)]
+mod ux29e_tests;
 pub mod value_src_ui;
-#[cfg(test)]
-mod units_round_trip_tests;
-#[cfg(test)]
-mod untouched_matrix_tests;
+pub mod video_badge;
 pub mod view3d;
+pub mod view_cmds;
 pub mod view_gfx_ui;
+pub mod view_panes;
 pub mod viewport;
+pub mod wall_cuts;
 pub mod wall_edit;
+pub mod wall_ext_ui;
 pub mod wall_pick;
+pub mod wall_profile_ui;
 pub mod wall_tool;
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
+pub mod web;
+pub mod where_is;
 pub mod win;
 pub mod win_geom;
+pub mod wire_plan;
+pub mod wp_views;
+pub mod xl_text;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -306,7 +306,8 @@ pub fn tr_n(key: &str, n: u64) -> String {
 /// As `tr_n`, in an explicit language.
 pub fn tr_n_lang(ru: bool, key: &str, n: u64) -> String {
     use ddc_ui::i18n::{Catalog, Lang};
-    static CATS: std::sync::Mutex<Vec<(Lang, &'static Catalog)>> = std::sync::Mutex::new(Vec::new());
+    static CATS: std::sync::Mutex<Vec<(Lang, &'static Catalog)>> =
+        std::sync::Mutex::new(Vec::new());
     let lang = flag_lang(ru);
     let mut g = CATS.lock().unwrap_or_else(|e| e.into_inner());
     let c = match g.iter().find(|(l, _)| *l == lang) {
@@ -404,7 +405,11 @@ pub fn tr_str(ru: bool, key: &'static str) -> &'static str {
 /// As `tr_str`, for any language; a key missing there falls back to English, then to the key.
 pub fn tr_str_in(lang: ddc_ui::i18n::Lang, key: &'static str) -> &'static str {
     let c = catalog();
-    c.table(lang).get(key).or_else(|| c.table(ddc_ui::i18n::Lang::En).get(key)).and_then(|v| v.as_str()).unwrap_or(key)
+    c.table(lang)
+        .get(key)
+        .or_else(|| c.table(ddc_ui::i18n::Lang::En).get(key))
+        .and_then(|v| v.as_str())
+        .unwrap_or(key)
 }
 
 /// Same as `tr` for an explicit language; a key missing there falls back to English.
@@ -428,7 +433,10 @@ mod lang_guard_tests {
     fn tests_never_flip_the_global_ui_language() {
         for l in [Lang::En, Lang::Ru, Lang::En] {
             super::set_ui_lang(l);
-            assert!(super::UI_RU.load(super::Ordering::Relaxed), "set_ui_lang({l:?}) wrote it");
+            assert!(
+                super::UI_RU.load(super::Ordering::Relaxed),
+                "set_ui_lang({l:?}) wrote it"
+            );
         }
         // an unpinned thread follows its last call (En here), and with_test_lang wins over it
         assert!(!super::ui_is_ru());
@@ -439,7 +447,10 @@ mod lang_guard_tests {
     #[test]
     fn frames_switch_the_thread_language_each_time() {
         const KEY: &str = "ribbon.split_tip";
-        let (en, ru) = (super::tr_lang(false, KEY, &[]), super::tr_lang(true, KEY, &[]));
+        let (en, ru) = (
+            super::tr_lang(false, KEY, &[]),
+            super::tr_lang(true, KEY, &[]),
+        );
         assert_ne!(en, ru, "{KEY} must differ in en and ru");
         let mut seen = Vec::new();
         for l in [Lang::En, Lang::Ru, Lang::En] {
@@ -453,6 +464,9 @@ mod lang_guard_tests {
             assert_eq!(super::tr(KEY, &[]), ru);
         });
         assert_eq!(super::tr(KEY, &[]), en);
-        assert!(super::UI_RU.load(super::Ordering::Relaxed), "the global flag stays");
+        assert!(
+            super::UI_RU.load(super::Ordering::Relaxed),
+            "the global flag stays"
+        );
     }
 }

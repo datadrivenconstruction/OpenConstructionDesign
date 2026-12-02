@@ -302,12 +302,22 @@ fn zero_length_wall_footprint_is_empty_not_nan() {
 fn degenerate_direction_gives_a_finite_frame() {
     for t in [v3(0.0, 0.0, 0.0), v3(f64::NAN, 0.0, 1.0)] {
         let f = start_frame(t);
-        assert!([f.side, f.up].iter().all(|v| v.x.is_finite() && v.y.is_finite() && v.z.is_finite()));
+        assert!([f.side, f.up]
+            .iter()
+            .all(|v| v.x.is_finite() && v.y.is_finite() && v.z.is_finite()));
     }
     // vertical riser with no horizontal run
-    let ps = route(&[v3(1.0, 1.0, 0.0), v3(1.0, 1.0, 0.0), v3(1.0, 1.0, 3.0)], &|_| 0.1, (0.0, 0.0)).unwrap();
+    let ps = route(
+        &[v3(1.0, 1.0, 0.0), v3(1.0, 1.0, 0.0), v3(1.0, 1.0, 3.0)],
+        &|_| 0.1,
+        (0.0, 0.0),
+    )
+    .unwrap();
     assert_eq!(ps.len(), 1);
     let m = sweep(Shape::Rect { w: 0.3, h: 0.1 }, &ps[0].samples(8), 24);
-    assert!(m.positions.iter().all(|p| p.x.is_finite() && p.y.is_finite() && p.z.is_finite()));
+    assert!(m
+        .positions
+        .iter()
+        .all(|p| p.x.is_finite() && p.y.is_finite() && p.z.is_finite()));
     assert!(sweep(Shape::Round { d: 0.1 }, &[], 8).positions.is_empty());
 }

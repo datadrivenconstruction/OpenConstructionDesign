@@ -11,7 +11,10 @@ fn rel(a: f64, b: f64) -> f64 {
 
 #[test]
 fn layer_offsets_stack_along_the_normal() {
-    assert_eq!(layer_offsets(&[0.1, 0.2, 0.05], -0.1), vec![(-0.1, 0.0), (0.0, 0.2), (0.2, 0.25)]);
+    assert_eq!(
+        layer_offsets(&[0.1, 0.2, 0.05], -0.1),
+        vec![(-0.1, 0.0), (0.0, 0.2), (0.2, 0.25)]
+    );
     assert!(layer_offsets(&[], 0.0).is_empty());
 }
 
@@ -19,7 +22,10 @@ fn layer_offsets_stack_along_the_normal() {
 fn hemisphere_shell_volume_is_exact() {
     let c = v3(1.0, 2.0, 3.0);
     let s = dome(c, 5.0, 5.0).unwrap();
-    assert!((s.point(0.3, 1.0) - v3(1.0, 2.0, 8.0)).len() < 1e-12, "apex");
+    assert!(
+        (s.point(0.3, 1.0) - v3(1.0, 2.0, 8.0)).len() < 1e-12,
+        "apex"
+    );
     let (u0, u1) = s.domain_u();
     let n = s.normal(0.5 * (u0 + u1), 0.5).unwrap();
     let p = s.point(0.5 * (u0 + u1), 0.5);
@@ -61,7 +67,11 @@ fn plan_points_project_onto_the_surface() {
         let t = s.at_plan(x, y, 1e-9).unwrap();
         let p = s.point(t[0], t[1]);
         assert!((p.x - x).abs() < 1e-9 && (p.y - y).abs() < 1e-9);
-        assert!((p.z - (25.0 - x * x - y * y).sqrt()).abs() < 1e-8, "{x} {y}: {}", p.z);
+        assert!(
+            (p.z - (25.0 - x * x - y * y).sqrt()).abs() < 1e-8,
+            "{x} {y}: {}",
+            p.z
+        );
     }
     assert!(s.at_plan(6.0, 0.0, 1e-6).is_none());
 }

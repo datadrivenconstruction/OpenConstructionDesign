@@ -23,7 +23,11 @@ pub fn read_exact(bytes: &[u8]) -> Result<(Doc, Vec<String>), String> {
     let mut doc = Doc::default();
     let mut part_of: HashMap<(u64, u64, u64), Option<usize>> = HashMap::new();
     for inst in &insts {
-        let key = (inst.solid, inst.units.len.to_bits(), inst.units.ang.to_bits());
+        let key = (
+            inst.solid,
+            inst.units.len.to_bits(),
+            inst.units.ang.to_bits(),
+        );
         let part = match part_of.get(&key) {
             Some(p) => *p,
             None => {
@@ -31,7 +35,11 @@ pub fn read_exact(bytes: &[u8]) -> Result<(Doc, Vec<String>), String> {
                     Ok(body) => {
                         let rgb = cols
                             .get(&inst.solid)
-                            .or_else(|| topo::shells(&st, inst.solid).iter().find_map(|(s, _)| cols.get(s)))
+                            .or_else(|| {
+                                topo::shells(&st, inst.solid)
+                                    .iter()
+                                    .find_map(|(s, _)| cols.get(s))
+                            })
                             .map(|c| c.0);
                         doc.parts.push(Part {
                             name: solid_name(&st, inst.solid).unwrap_or_else(|| inst.name.clone()),
@@ -135,7 +143,10 @@ impl<'a> Reader<'a> {
 
     fn body(mut self, solid: u64) -> Result<Body, String> {
         let kind = self.st.kind(solid).unwrap_or("?");
-        self.b.closed = matches!(kind, "MANIFOLD_SOLID_BREP" | "BREP_WITH_VOIDS" | "FACETED_BREP");
+        self.b.closed = matches!(
+            kind,
+            "MANIFOLD_SOLID_BREP" | "BREP_WITH_VOIDS" | "FACETED_BREP"
+        );
         for (shell, flip) in topo::shells(self.st, solid) {
             let mut fs = vec![];
             topo::faces(self.st, shell, flip, &mut fs, 0);
@@ -201,7 +212,10 @@ impl<'a> Reader<'a> {
                     if ok != "ORIENTED_EDGE" {
                         return Err(format!("unsupported loop member {}", self.st.describe(oe)));
                     }
-                    let e = oa.get(3).and_then(P::id).ok_or("oriented edge without edge")?;
+                    let e = oa
+                        .get(3)
+                        .and_then(P::id)
+                        .ok_or("oriented edge without edge")?;
                     let fwd = oa.get(4).and_then(P::flag).unwrap_or(true);
                     out.push((self.edge(e)?, fwd));
                 }
@@ -273,7 +287,11 @@ impl<'a> Reader<'a> {
         let v1 = self.vertex(a.get(2).and_then(P::id).ok_or("edge without end")?)?;
         let curve = self.curve(a.get(3).and_then(P::id).ok_or("edge without curve")?, 0)?;
         let sense = a.get(4).and_then(P::flag).unwrap_or(true);
-        self.b.edges.push(Edge { v: [v0, v1], curve, sense });
+        self.b.edges.push(Edge {
+            v: [v0, v1],
+            curve,
+            sense,
+        });
         let i = (self.b.edges.len() - 1) as u32;
         self.edges.insert(id, i);
         Ok(i)
@@ -294,12 +312,20 @@ impl<'a> Reader<'a> {
         }
         let st = self.st;
         if let Some(a) = st.rec(id, "B_SPLINE_CURVE") {
-            let k = st.rec(id, "B_SPLINE_CURVE_WITH_KNOTS").ok_or_else(|| format!("unsupported curve {}", st.describe(id)))?;
-            let w = st.rec(id, "RATIONAL_B_SPLINE_CURVE").and_then(|r| r.first());
+            let k = st
+                .rec(id, "B_SPLINE_CURVE_WITH_KNOTS")
+                .ok_or_else(|| format!("unsupported curve {}", st.describe(id)))?;
+            let w = st
+                .rec(id, "RATIONAL_B_SPLINE_CURVE")
+                .and_then(|r| r.first());
             return self.spline_curve(a.first(), a.get(1), k.first(), k.get(1), w);
         }
         let (k, a) = self.args(id)?;
-        let num = |i: usize| a.get(i).and_then(P::num).filter(|x| x.is_finite() && *x > 0.0);
+        let num = |i: usize| {
+            a.get(i)
+                .and_then(P::num)
+                .filter(|x| x.is_finite() && *x > 0.0)
+        };
         match k {
             "LINE" => Ok(Curve::Line),
             "CIRCLE" => Ok(Curve::Circle {
@@ -312,15 +338,27 @@ impl<'a> Reader<'a> {
                 b: num(3).ok_or_else(|| format!("#{id}: bad semi axis"))? * self.u.len,
             }),
             "POLYLINE" if a.get(1).map(P::ids).unwrap_or_default().len() == 2 => Ok(Curve::Line),
-            "B_SPLINE_CURVE_WITH_KNOTS" => self.spline_curve(a.get(1), a.get(2), a.get(6), a.get(7), None),
-            "SURFACE_CURVE" | "SEAM_CURVE" | "INTERSECTION_CURVE" | "TRIMMED_CURVE" => {
-                self.curve(a.get(1).and_then(P::id).ok_or_else(|| format!("#{id}: no basis curve"))?, depth + 1)
+            "B_SPLINE_CURVE_WITH_KNOTS" => {
+                self.spline_curve(a.get(1), a.get(2), a.get(6), a.get(7), None)
             }
+            "SURFACE_CURVE" | "SEAM_CURVE" | "INTERSECTION_CURVE" | "TRIMMED_CURVE" => self.curve(
+                a.get(1)
+                    .and_then(P::id)
+                    .ok_or_else(|| format!("#{id}: no basis curve"))?,
+                depth + 1,
+            ),
             _ => Err(format!("unsupported curve {}", st.describe(id))),
         }
     }
 
-    fn spline_curve(&self, deg: Option<&P>, ctrl: Option<&P>, mults: Option<&P>, knots: Option<&P>, w: Option<&P>) -> Result<Curve, String> {
+    fn spline_curve(
+        &self,
+        deg: Option<&P>,
+        ctrl: Option<&P>,
+        mults: Option<&P>,
+        knots: Option<&P>,
+        w: Option<&P>,
+    ) -> Result<Curve, String> {
         let pts = ctrl
             .map(P::ids)
             .unwrap_or_default()
@@ -338,8 +376,12 @@ impl<'a> Reader<'a> {
     fn surface(&self, id: u64) -> Result<Surface, String> {
         let st = self.st;
         if let Some(a) = st.rec(id, "B_SPLINE_SURFACE") {
-            let k = st.rec(id, "B_SPLINE_SURFACE_WITH_KNOTS").ok_or_else(|| format!("unsupported surface {}", st.describe(id)))?;
-            let w = st.rec(id, "RATIONAL_B_SPLINE_SURFACE").and_then(|r| r.first());
+            let k = st
+                .rec(id, "B_SPLINE_SURFACE_WITH_KNOTS")
+                .ok_or_else(|| format!("unsupported surface {}", st.describe(id)))?;
+            let w = st
+                .rec(id, "RATIONAL_B_SPLINE_SURFACE")
+                .and_then(|r| r.first());
             return self.spline_surface(&a[..a.len().min(3)], k, w);
         }
         let (k, a) = self.args(id)?;
@@ -353,20 +395,33 @@ impl<'a> Reader<'a> {
         let ax = || self.ax(a.get(1));
         Ok(match k {
             "PLANE" => Surface::Plane(ax()?),
-            "CYLINDRICAL_SURFACE" => Surface::Cylinder { ax: ax()?, r: rad(2)? },
+            "CYLINDRICAL_SURFACE" => Surface::Cylinder {
+                ax: ax()?,
+                r: rad(2)?,
+            },
             "CONICAL_SURFACE" => Surface::Cone {
                 ax: ax()?,
-                r: num(2).filter(|r| *r >= 0.0).ok_or_else(|| format!("#{id}: bad radius"))? * self.u.len,
+                r: num(2)
+                    .filter(|r| *r >= 0.0)
+                    .ok_or_else(|| format!("#{id}: bad radius"))?
+                    * self.u.len,
                 semi: num(3).ok_or_else(|| format!("#{id}: bad semi-angle"))? * self.u.ang,
             },
-            "SPHERICAL_SURFACE" => Surface::Sphere { ax: ax()?, r: rad(2)? },
+            "SPHERICAL_SURFACE" => Surface::Sphere {
+                ax: ax()?,
+                r: rad(2)?,
+            },
             "TOROIDAL_SURFACE" => Surface::Torus {
                 ax: ax()?,
                 major: rad(2)?,
                 minor: rad(3)?,
             },
             "B_SPLINE_SURFACE_WITH_KNOTS" => {
-                return self.spline_surface(a.get(1..4).unwrap_or(&[]), a.get(8..).unwrap_or(&[]), None)
+                return self.spline_surface(
+                    a.get(1..4).unwrap_or(&[]),
+                    a.get(8..).unwrap_or(&[]),
+                    None,
+                )
             }
             _ => return Err(format!("unsupported surface {}", st.describe(id))),
         })

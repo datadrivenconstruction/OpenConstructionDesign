@@ -51,23 +51,34 @@ impl Format {
         if base == "3mf" {
             let u = match &unit_text {
                 None => Unit::default(),
-                Some(t) => Unit::parse(t).ok_or_else(|| format!("unknown unit '{t}' in '{s}': expected um, mm, cm, in, ft or m"))?,
+                Some(t) => Unit::parse(t).ok_or_else(|| {
+                    format!("unknown unit '{t}' in '{s}': expected um, mm, cm, in, ft or m")
+                })?,
             };
             return Ok(Self::ThreeMf(u));
         }
         let unit = match &unit_text {
             None => None,
-            Some(u) => Some(Units::parse(u).ok_or_else(|| format!("unknown unit '{u}' in '{s}': expected m or mm"))?),
+            Some(u) => Some(
+                Units::parse(u)
+                    .ok_or_else(|| format!("unknown unit '{u}' in '{s}': expected m or mm"))?,
+            ),
         };
         let u = unit.unwrap_or_default();
         match base.as_str() {
-            "step" | "stp" | "step214" => return Ok(Self::Step(Schema::Ap214, unit.unwrap_or(Units::Millimetre))),
+            "step" | "stp" | "step214" => {
+                return Ok(Self::Step(Schema::Ap214, unit.unwrap_or(Units::Millimetre)))
+            }
             "step242" => return Ok(Self::Step(Schema::Ap242, unit.unwrap_or(Units::Millimetre))),
             "stl" => return Ok(Self::Stl(u)),
             "obj" => return Ok(Self::Obj(u)),
             #[cfg(feature = "dxf-export")]
             "dxf" => return Ok(Self::Dxf(u)),
-            _ if unit.is_some() => return Err(format!("'{s}': only stl, obj, step, 3mf and dxf take a unit")),
+            _ if unit.is_some() => {
+                return Err(format!(
+                    "'{s}': only stl, obj, step, 3mf and dxf take a unit"
+                ))
+            }
             _ => {}
         }
         match low.as_str() {
@@ -145,8 +156,14 @@ pub fn check_new(out: &Path, companions: &[&Path], force: bool) -> Result<(), St
     if force {
         return Ok(());
     }
-    match std::iter::once(out).chain(companions.iter().copied()).find(|p| p.exists()) {
-        Some(p) => Err(format!("{} exists: pass --force (or --overwrite) to replace it", p.display())),
+    match std::iter::once(out)
+        .chain(companions.iter().copied())
+        .find(|p| p.exists())
+    {
+        Some(p) => Err(format!(
+            "{} exists: pass --force (or --overwrite) to replace it",
+            p.display()
+        )),
         None => Ok(()),
     }
 }
@@ -171,7 +188,11 @@ pub fn write_from(
     force: bool,
 ) -> Result<Vec<String>, String> {
     let mtl = out.with_extension("mtl");
-    let companions: &[&Path] = if matches!(fmt, Format::Obj(_)) { &[&mtl] } else { &[] };
+    let companions: &[&Path] = if matches!(fmt, Format::Obj(_)) {
+        &[&mtl]
+    } else {
+        &[]
+    };
     check_new(out, companions, force)?;
     let name = out
         .file_name()
@@ -185,7 +206,10 @@ pub fn write_from(
                 let (text, warns) = match schema {
                     None => ddc_io::ifc::export_ifc_with_warnings(m)?,
                     Some(schema) => {
-                        let o = IfcOptions { schema, ..Default::default() };
+                        let o = IfcOptions {
+                            schema,
+                            ..Default::default()
+                        };
                         ddc_io::ifc::export_ifc_with(m, &o)?
                     }
                 };
@@ -206,8 +230,14 @@ pub fn write_from(
             Format::Obj(u) => {
                 let (set, warns) = MeshSet::from_model(m)?;
                 let mtl = out.with_extension("mtl");
-                let mtl_name = mtl.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                let o = ddc_io::obj::ObjOptions { units: u, y_up: true };
+                let mtl_name = mtl
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let o = ddc_io::obj::ObjOptions {
+                    units: u,
+                    y_up: true,
+                };
                 let (obj_text, mtl_text) = ddc_io::obj::write(&set, &mtl_name, o)?;
                 std::fs::write(&tmp, obj_text).map_err(|e| e.to_string())?;
                 let mtl_tmp = mtl.with_file_name(format!(".{mtl_name}.ddc-tmp"));
@@ -241,7 +271,10 @@ pub fn write_from(
                     units,
                     stamp: String::new(),
                 };
-                let title = out.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let title = out
+                    .file_stem()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
                 let o = ddc_io::exact::build::Opts::default();
                 // all_solids: the model's solids and freeform patches join as exact parts
                 let rep = ddc_io::exact::model::write_step(m, &set, true, &title, &w, &o, &tmp)?;
@@ -253,7 +286,10 @@ pub fn write_from(
                 ddc_io::exact::model::add_solids(m, &mut set)?;
                 let o = ddc_io::threemf::Options {
                     unit,
-                    title: out.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                    title: out
+                        .file_stem()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
                     ..Default::default()
                 };
                 let rep = ddc_io::threemf::write_file(&set, &o, &tmp)?;
@@ -275,13 +311,24 @@ pub fn write_from(
             }
             Format::Glb => {
                 let (set, warns) = MeshSet::from_model(m)?;
-                let title = out.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let title = out
+                    .file_stem()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
                 let mut g = ddc_io::gltf::Scene::new(&title);
-                let mats: Vec<usize> = set.materials.iter().map(|x| g.material(&x.name, x.rgba, serde_json::Value::Null)).collect();
+                let mats: Vec<usize> = set
+                    .materials
+                    .iter()
+                    .map(|x| g.material(&x.name, x.rgba, serde_json::Value::Null))
+                    .collect();
                 let fallback = g.material("default", [0.8, 0.8, 0.8, 1.0], serde_json::Value::Null);
                 for p in &set.parts {
-                    let pos: Vec<[f32; 3]> = p.positions.iter().map(|v| v.map(|c| c as f32)).collect();
-                    let mat = p.material.and_then(|i| mats.get(i).copied()).unwrap_or(fallback);
+                    let pos: Vec<[f32; 3]> =
+                        p.positions.iter().map(|v| v.map(|c| c as f32)).collect();
+                    let mat = p
+                        .material
+                        .and_then(|i| mats.get(i).copied())
+                        .unwrap_or(fallback);
                     let extras = serde_json::json!({"ddc": {"category": p.category, "key": p.key}});
                     g.add_part(&p.name, mat, &pos, &p.triangles, extras);
                 }
@@ -336,11 +383,19 @@ pub fn add_auto_sheets(m: &mut Model) -> Result<(), String> {
     let tpl = ddc_model::SheetDef::new("A-101", "Plan");
     if let Some(name) = view {
         let levels = m.level_list().map_err(|e| e.to_string())?;
-        let Some(l) = levels.iter().find(|l| l.1.trim().to_lowercase() == name.to_lowercase()) else {
+        let Some(l) = levels
+            .iter()
+            .find(|l| l.1.trim().to_lowercase() == name.to_lowercase())
+        else {
             let names: Vec<&str> = levels.iter().map(|l| l.1.as_str()).collect();
-            return Err(format!("--view plan:{name}: no such level; the model has {}", names.join(", ")));
+            return Err(format!(
+                "--view plan:{name}: no such level; the model has {}",
+                names.join(", ")
+            ));
         };
-        let (_, ids) = m.add_plan_sheet_set("View", &tpl, &[l.0], 100.0, (176.4, 172.3)).map_err(|e| e.to_string())?;
+        let (_, ids) = m
+            .add_plan_sheet_set("View", &tpl, &[l.0], 100.0, (176.4, 172.3))
+            .map_err(|e| e.to_string())?;
         *VIEW_SHEETS.lock().map_err(|e| e.to_string())? = Some(ids);
         return Ok(());
     }
@@ -348,14 +403,20 @@ pub fn add_auto_sheets(m: &mut Model) -> Result<(), String> {
         return Ok(());
     }
     let levels: Vec<i64> = {
-        let mut st = m.sql().prepare("SELECT id FROM level ORDER BY elevation, id").map_err(|e| e.to_string())?;
-        let rows = st.query_map([], |r| r.get::<_, i64>(0)).map_err(|e| e.to_string())?;
+        let mut st = m
+            .sql()
+            .prepare("SELECT id FROM level ORDER BY elevation, id")
+            .map_err(|e| e.to_string())?;
+        let rows = st
+            .query_map([], |r| r.get::<_, i64>(0))
+            .map_err(|e| e.to_string())?;
         rows.flatten().collect()
     };
     if levels.is_empty() {
         return Err("--auto-sheets: the model has no level to make a plan sheet from".into());
     }
-    m.add_plan_sheet_set("Plans", &tpl, &levels, 100.0, (176.4, 172.3)).map_err(|e| e.to_string())?;
+    m.add_plan_sheet_set("Plans", &tpl, &levels, 100.0, (176.4, 172.3))
+        .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -408,7 +469,8 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
             text: &text,
             refs: Some(&refs),
         };
-        let c = ddc_io::sheets::print_composed(m, *id, &ctx).map_err(|e| format!("{}: {e}", def.number))?;
+        let c = ddc_io::sheets::print_composed(m, *id, &ctx)
+            .map_err(|e| format!("{}: {e}", def.number))?;
         warns.extend(c.warnings.iter().map(|w| format!("{}: {w}", def.number)));
         out.push((def.clone(), c.drawing.to_pdf_sheet()));
     }
@@ -420,11 +482,20 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
 fn svg_sheets(m: &Model, out: &Path, first: &Path, force: bool) -> Result<Vec<String>, String> {
     use ddc_io::sheets::file_name;
     let (sheets, warns) = compose_sheets(m)?;
-    let stem = out.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem = out
+        .file_stem()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let beside = |number: &str, name: &str| {
-        out.with_file_name(file_name("{stem}-{number}", number, name, "svg").replace("{stem}", &stem))
+        out.with_file_name(
+            file_name("{stem}-{number}", number, name, "svg").replace("{stem}", &stem),
+        )
     };
-    let others: Vec<PathBuf> = sheets.iter().skip(1).map(|(d, _)| beside(&d.number, &d.name)).collect();
+    let others: Vec<PathBuf> = sheets
+        .iter()
+        .skip(1)
+        .map(|(d, _)| beside(&d.number, &d.name))
+        .collect();
     let others: Vec<&Path> = others.iter().map(|p| p.as_path()).collect();
     check_new(out, &others, force)?;
     for (i, (def, sheet)) in sheets.iter().enumerate() {
@@ -437,7 +508,10 @@ fn svg_sheets(m: &Model, out: &Path, first: &Path, force: bool) -> Result<Vec<St
             std::fs::write(first, svg).map_err(|e| e.to_string())?;
         } else {
             let p = beside(&def.number, &def.name);
-            let tmp = p.with_file_name(format!(".{}.ddc-tmp", p.file_name().unwrap_or_default().to_string_lossy()));
+            let tmp = p.with_file_name(format!(
+                ".{}.ddc-tmp",
+                p.file_name().unwrap_or_default().to_string_lossy()
+            ));
             std::fs::write(&tmp, svg).map_err(|e| e.to_string())?;
             std::fs::rename(&tmp, &p).map_err(|e| {
                 let _ = std::fs::remove_file(&tmp);

@@ -72,11 +72,17 @@ type Stamp = (u64, Option<web_time::SystemTime>);
 
 /// [`read_book`] once per book state: a changed or rewritten file (size or mtime) is read again.
 pub(crate) fn cached(path: &Path) -> Rc<HashMap<String, View>> {
-    let Some(stamp) = std::fs::metadata(path).ok().map(|m| (m.len(), ddc_model::wtime::modified(&m).ok())) else {
+    let Some(stamp) = std::fs::metadata(path)
+        .ok()
+        .map(|m| (m.len(), ddc_model::wtime::modified(&m).ok()))
+    else {
         return Rc::new(HashMap::new());
     };
     if let Some(v) = CACHE.with(|c| {
-        c.borrow().iter().find(|(p, s, _)| p == path && *s == stamp).map(|x| x.2.clone())
+        c.borrow()
+            .iter()
+            .find(|(p, s, _)| p == path && *s == stamp)
+            .map(|x| x.2.clone())
     }) {
         return v;
     }
@@ -96,8 +102,18 @@ pub(crate) fn cached(path: &Path) -> Rc<HashMap<String, View>> {
 fn written_here(name: &str) -> bool {
     matches!(
         name,
-        LEVELS | TYPES | LAYERS | SLAB_LAYERS | MATERIALS | WALLS | OPENINGS | ROOMS | SLABS
-            | CURTAINS | QUANTITIES | SUMMARY
+        LEVELS
+            | TYPES
+            | LAYERS
+            | SLAB_LAYERS
+            | MATERIALS
+            | WALLS
+            | OPENINGS
+            | ROOMS
+            | SLABS
+            | CURTAINS
+            | QUANTITIES
+            | SUMMARY
     ) || param_sheet(name).is_some()
 }
 
@@ -191,10 +207,15 @@ fn view_of(
     };
     let hr = r0 + h as u32;
     let raw: Vec<String> = (c0..=end.1)
-        .map(|c| vals.get_value((hr, c)).map_or(String::new(), |d| d.to_string().trim().to_string()))
+        .map(|c| {
+            vals.get_value((hr, c))
+                .map_or(String::new(), |d| d.to_string().trim().to_string())
+        })
         .collect();
     let heads = super::book::resolve(keys, name, cols, c0 as usize, &raw).texts;
-    let head: Vec<(u32, String)> = (c0..=end.1).zip(heads.iter().map(|t| units::norm(t))).collect();
+    let head: Vec<(u32, String)> = (c0..=end.1)
+        .zip(heads.iter().map(|t| units::norm(t)))
+        .collect();
     let at = |n: &str| head.iter().find(|h| h.1 == n).map(|h| h.0);
     let layer = is_layer(name);
     let idc = at(if layer { "type_id" } else { "id" });
@@ -212,9 +233,21 @@ fn view_of(
     };
     if v.keyed {
         let mut seen = HashSet::new();
-        v.order = (hr + 1..=end.0).filter_map(&key_at).filter(|k| seen.insert(*k)).collect();
+        v.order = (hr + 1..=end.0)
+            .filter_map(&key_at)
+            .filter(|k| seen.insert(*k))
+            .collect();
         if let Some(fr) = forms {
-            app_formulas(&mut v, cols, &head, &raw, (hr, c0, end.0), vals, fr, &key_at);
+            app_formulas(
+                &mut v,
+                cols,
+                &head,
+                &raw,
+                (hr, c0, end.0),
+                vals,
+                fr,
+                &key_at,
+            );
         }
     }
     let mut hidden_ranges: Vec<(u32, u32)> = vec![];
@@ -222,7 +255,10 @@ fn view_of(
         let a = |k: &str| super::loss::attr(t, k);
         match tag {
             "row" => {
-                let Some(r) = a("r").and_then(|s| s.parse::<u32>().ok()).filter(|r| *r > 0) else {
+                let Some(r) = a("r")
+                    .and_then(|s| s.parse::<u32>().ok())
+                    .filter(|r| *r > 0)
+                else {
                     continue;
                 };
                 let r = r - 1;
@@ -267,7 +303,8 @@ fn view_of(
                 }
                 // a range up to the last sheet column stops at the header's last cell
                 for c in lo - 1..=(hi - 1).min(end.1) {
-                    if let Some((_, h)) = head.iter().find(|h| h.0 == c).filter(|h| !h.1.is_empty()) {
+                    if let Some((_, h)) = head.iter().find(|h| h.0 == c).filter(|h| !h.1.is_empty())
+                    {
                         v.cols.insert(h.clone(), ColView { hidden, width });
                     }
                 }
@@ -293,18 +330,29 @@ fn app_formulas(
     key_at: &dyn Fn(u32) -> Option<i64>,
 ) {
     for (c, h) in head {
-        let Some(col) = cols.iter().find(|x| !h.is_empty() && units::norm(x.header) == *h) else {
+        let Some(col) = cols
+            .iter()
+            .find(|x| !h.is_empty() && units::norm(x.header) == *h)
+        else {
             continue;
         };
-        if matches!(col.key, "id" | "pos" | "wtype" | "stype") || matches!(h.as_str(), "id" | "type_id" | "pos") {
+        if matches!(col.key, "id" | "pos" | "wtype" | "stype")
+            || matches!(h.as_str(), "id" | "type_id" | "pos")
+        {
             continue;
         }
         for r in hr + 1..=last {
-            let Some(f) = forms.get_value((r, *c)).map(|f| f.trim()).filter(|f| !f.is_empty()) else {
+            let Some(f) = forms
+                .get_value((r, *c))
+                .map(|f| f.trim())
+                .filter(|f| !f.is_empty())
+            else {
                 continue;
             };
             let cached = vals.get_value((r, *c)).cloned().unwrap_or(Data::Empty);
-            if matches!(cached, Data::Empty | Data::Error(_)) || super::extra::error_const(f).is_some() {
+            if matches!(cached, Data::Empty | Data::Error(_))
+                || super::extra::error_const(f).is_some()
+            {
                 continue;
             }
             let Some(k) = key_at(r) else {
@@ -313,7 +361,11 @@ fn app_formulas(
             let shown = raw.get((c - c0) as usize).cloned().unwrap_or_default();
             v.fheads.entry(col.key.to_string()).or_insert(shown);
             let text = format!("={}", f.trim_start_matches('='));
-            v.formulas.entry((col.key.to_string(), k)).or_insert(FCell { text, cached, row: r + 1 });
+            v.formulas.entry((col.key.to_string(), k)).or_insert(FCell {
+                text,
+                cached,
+                row: r + 1,
+            });
         }
     }
 }
@@ -408,7 +460,11 @@ pub(crate) fn formulas_dropped(
 /// reach the sheet end past the header's last column (`last` when the header row is empty).
 /// The writer splits one hidden run where column styles change, so adjoining ranges are one.
 fn note_hidden_tail(v: &mut View, head: &[(u32, String)], last: u32, ranges: &[(u32, u32)]) {
-    let last = head.iter().rev().find(|h| !h.1.is_empty()).map_or(last, |h| h.0);
+    let last = head
+        .iter()
+        .rev()
+        .find(|h| !h.1.is_empty())
+        .map_or(last, |h| h.0);
     let Some(&(mut lo, hi)) = ranges.iter().find(|r| r.1 >= super::loss::LAST_COL) else {
         return;
     };
@@ -422,7 +478,11 @@ fn note_hidden_tail(v: &mut View, head: &[(u32, String)], last: u32, ranges: &[(
 }
 
 /// Re-applies [`View::hidden_tail`] after the `width` written columns of the new sheet.
-fn apply_hidden_tail(ws: &mut Worksheet, gap: u32, width: usize) -> Result<(), rust_xlsxwriter::XlsxError> {
+fn apply_hidden_tail(
+    ws: &mut Worksheet,
+    gap: u32,
+    width: usize,
+) -> Result<(), rust_xlsxwriter::XlsxError> {
     let first = width as u32 + gap;
     if first < super::loss::LAST_COL {
         ws.set_column_range_hidden(first as u16, (super::loss::LAST_COL - 1) as u16)?;
@@ -474,14 +534,24 @@ pub(crate) fn placement_near(old: &[i64], keys: &[Option<i64>]) -> Option<Vec<us
         rank.entry(*k).or_insert(i);
     }
     let at = |k: &Option<i64>| k.and_then(|k| rank.get(&k).copied());
-    let mut known: Vec<(usize, usize)> = keys.iter().enumerate().filter_map(|(i, k)| at(k).map(|r| (r, i))).collect();
+    let mut known: Vec<(usize, usize)> = keys
+        .iter()
+        .enumerate()
+        .filter_map(|(i, k)| at(k).map(|r| (r, i)))
+        .collect();
     known.sort_unstable();
     let mut p: Vec<usize> = known.into_iter().map(|x| x.1).collect();
     for (i, k) in keys.iter().enumerate() {
         if at(k).is_some() {
             continue;
         }
-        let to = if i == 0 { 0 } else { p.iter().position(|&x| x == i - 1).map_or(p.len(), |x| x + 1) };
+        let to = if i == 0 {
+            0
+        } else {
+            p.iter()
+                .position(|&x| x == i - 1)
+                .map_or(p.len(), |x| x + 1)
+        };
         p.insert(to, i);
     }
     p.iter().enumerate().any(|(i, j)| i != *j).then_some(p)
@@ -489,17 +559,29 @@ pub(crate) fn placement_near(old: &[i64], keys: &[Option<i64>]) -> Option<Vec<us
 
 /// Rows of `sheet` hidden in the book `path`, by row key.
 pub(crate) fn hidden_rows_of(path: &Path, sheet: &str) -> HashSet<i64> {
-    cached(path).get(sheet).map(|v| v.hidden_rows.clone()).unwrap_or_default()
+    cached(path)
+        .get(sheet)
+        .map(|v| v.hidden_rows.clone())
+        .unwrap_or_default()
 }
 
 /// The old book of this export hides rows of `sheet` or sets their heights.
 pub(crate) fn marks_rows(sheet: &str) -> bool {
-    VIEWS.with(|v| v.borrow().get(sheet).is_some_and(|v| !v.hidden_rows.is_empty() || !v.heights.is_empty()))
+    VIEWS.with(|v| {
+        v.borrow()
+            .get(sheet)
+            .is_some_and(|v| !v.hidden_rows.is_empty() || !v.heights.is_empty())
+    })
 }
 
 /// Puts `rows` of `name` into the old book's order; returns the user and parameter columns
 /// moved along with them, or None when the order stays as it is.
-pub(crate) fn arrange(name: &str, cols: &[Col], rows: &mut Rows, extra: &[XCol]) -> Option<Vec<XCol>> {
+pub(crate) fn arrange(
+    name: &str,
+    cols: &[Col],
+    rows: &mut Rows,
+    extra: &[XCol],
+) -> Option<Vec<XCol>> {
     let keys: Vec<Option<i64>> = rows.iter().map(|r| row_key(name, cols, r)).collect();
     let p = VIEWS.with(|v| {
         let b = v.borrow();
@@ -511,14 +593,20 @@ pub(crate) fn arrange(name: &str, cols: &[Col], rows: &mut Rows, extra: &[XCol])
         }
     })?;
     let mut old: Vec<Option<Vec<V>>> = std::mem::take(rows).into_iter().map(Some).collect();
-    *rows = p.iter().map(|&i| old[i].take().unwrap_or_default()).collect();
+    *rows = p
+        .iter()
+        .map(|&i| old[i].take().unwrap_or_default())
+        .collect();
     Some(
         extra
             .iter()
             .map(|x| XCol {
                 header: x.header.clone(),
                 edit: x.edit,
-                cells: p.iter().map(|&i| x.cells.get(i).cloned().unwrap_or(V::Blank)).collect(),
+                cells: p
+                    .iter()
+                    .map(|&i| x.cells.get(i).cloned().unwrap_or(V::Blank))
+                    .collect(),
             })
             .collect(),
     )
@@ -531,7 +619,13 @@ pub(crate) fn final_rows(name: &str, keys: &[i64]) -> Vec<usize> {
     let layer = is_layer(name);
     let keys: Vec<Option<i64>> = keys
         .iter()
-        .map(|k| if layer { super::layer_match::old_key(name, *k) } else { Some(*k) })
+        .map(|k| {
+            if layer {
+                super::layer_match::old_key(name, *k)
+            } else {
+                Some(*k)
+            }
+        })
         .collect();
     let mut at: Vec<usize> = (0..keys.len()).collect();
     let p = VIEWS.with(|v| {
@@ -620,7 +714,11 @@ pub(crate) fn rows_kept(
     fams: &[super::family::FamilySheet],
 ) -> HashSet<String> {
     a.iter()
-        .filter(|(n, v)| v.keyed && b.get(*n).is_some_and(|w| w.keyed) && !fams.iter().any(|f| f.sheet == n.as_str()))
+        .filter(|(n, v)| {
+            v.keyed
+                && b.get(*n).is_some_and(|w| w.keyed)
+                && !fams.iter().any(|f| f.sheet == n.as_str())
+        })
         .map(|(n, _)| n.clone())
         .collect()
 }
@@ -634,10 +732,19 @@ mod cache_tests {
         let p = std::env::temp_dir().join(format!("ddc_sv_cache_{}.xlsx", std::process::id()));
         std::fs::write(&p, b"not a zip").unwrap();
         let a = cached(&p);
-        assert!(a.is_empty(), "a malformed old book never blocks: model order");
-        assert!(Rc::ptr_eq(&a, &cached(&p)), "the loss check reuses the export's parse");
+        assert!(
+            a.is_empty(),
+            "a malformed old book never blocks: model order"
+        );
+        assert!(
+            Rc::ptr_eq(&a, &cached(&p)),
+            "the loss check reuses the export's parse"
+        );
         std::fs::write(&p, b"still not a zip, longer").unwrap();
-        assert!(!Rc::ptr_eq(&a, &cached(&p)), "a rewritten book is read again");
+        assert!(
+            !Rc::ptr_eq(&a, &cached(&p)),
+            "a rewritten book is read again"
+        );
         assert!(cached(&p.with_extension("missing")).is_empty());
         let _ = std::fs::remove_file(&p);
     }

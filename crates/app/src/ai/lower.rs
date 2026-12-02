@@ -17,17 +17,17 @@
 //!   height row), as the spreadsheet path sends it;
 //! - roof, stair, curtain wall and shaft travel as `generic` with named fields.
 
+use super::modify_plan::{ModifyAct, ToolAct};
 use super::plan::{self, ElRef, IdOrNew, NewElem, NewType, PlanItem, PlanOp, PlanState, Targets};
 use super::sets::{norm_cat, parse_set, Sets};
 use crate::query::{self, Assign, Expr, Val};
 use crate::units::Units;
 use ddc_model::{LayerSpec, ParamSpec, ParamType, ParamValue, StairShape};
+use ddc_ops::LevelOp;
 use ddc_ops::{
     Actor, Angle, Cat, Dir3, End, Envelope, Field, GridOp, Group, Len, NewEl, Op, ParamKind,
     ParamOp, Place, Ref, Side, TypeOp, Unit, Value, Xform, P2, P3, V3,
 };
-use super::modify_plan::{ModifyAct, ToolAct};
-use ddc_ops::LevelOp;
 use serde_json::{json, Value as J};
 use std::collections::{HashMap, HashSet};
 
@@ -90,14 +90,24 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
     Ok(match act {
         // a new level holds no plan slot, so a v1 create could not be referenced
         ToolAct::AddLevel { .. } => return Err("a new level has no v1 form yet".into()),
-        ToolAct::EditLevel { id, name, elevation } => {
+        ToolAct::EditLevel {
+            id,
+            name,
+            elevation,
+        } => {
             let mut ops = vec![];
             if let Some(n) = name {
-                ops.push(Op::Level(LevelOp::Rename { target: level(*id), name: n.clone() }));
+                ops.push(Op::Level(LevelOp::Rename {
+                    target: level(*id),
+                    name: n.clone(),
+                }));
             }
             if let Some(z) = elevation {
                 let elevation = Len::m(*z);
-                ops.push(Op::Level(LevelOp::SetElevation { target: level(*id), elevation }));
+                ops.push(Op::Level(LevelOp::SetElevation {
+                    target: level(*id),
+                    elevation,
+                }));
             }
             ops
         }
@@ -111,7 +121,9 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::Measure { .. } => return Err("a saved measurement has no v1 form yet".into()),
         ToolAct::MassEdit { .. } => return Err("a mass history step has no v1 form yet".into()),
         ToolAct::TimelineFamily { .. } => return Err("a timeline family has no v1 form yet".into()),
-        ToolAct::ElemSet { .. } => return Err("an element parameter edit has no v1 form yet".into()),
+        ToolAct::ElemSet { .. } => {
+            return Err("an element parameter edit has no v1 form yet".into())
+        }
         ToolAct::ElemType { .. } => return Err("an element type change has no v1 form yet".into()),
     })
 }
@@ -120,15 +132,33 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
 fn lower_modify(target: OpTargets, act: &ModifyAct) -> Result<Vec<Op>, String> {
     let p3 = |p: (f64, f64)| P3::m(p.0, p.1, 0.0);
     let (xf, copy) = match act {
-        ModifyAct::Move { by } => (Xform::Move { by: V3::m(by.0, by.1, by.2) }, false),
-        ModifyAct::Copy { by } if by.len() == 1 => {
-            (Xform::Move { by: V3::m(by[0].0, by[0].1, by[0].2) }, true)
-        }
+        ModifyAct::Move { by } => (
+            Xform::Move {
+                by: V3::m(by.0, by.1, by.2),
+            },
+            false,
+        ),
+        ModifyAct::Copy { by } if by.len() == 1 => (
+            Xform::Move {
+                by: V3::m(by[0].0, by[0].1, by[0].2),
+            },
+            true,
+        ),
         ModifyAct::Rotate { center, deg, copy } => (
-            Xform::Rotate { center: p3(*center), axis: Dir3::Z, angle: Angle::deg(*deg) },
+            Xform::Rotate {
+                center: p3(*center),
+                axis: Dir3::Z,
+                angle: Angle::deg(*deg),
+            },
             *copy,
         ),
-        ModifyAct::Mirror { a, b, copy } => (Xform::Mirror { a: p3(*a), b: p3(*b) }, *copy),
+        ModifyAct::Mirror { a, b, copy } => (
+            Xform::Mirror {
+                a: p3(*a),
+                b: p3(*b),
+            },
+            *copy,
+        ),
         other => return Err(format!("{} has no v1 form yet", other.ui_command())),
     };
     Ok(vec![Op::Transform { target, xf, copy }])
@@ -227,41 +257,57 @@ pub fn lower_op_in(
         PlanOp::NewType(t) => vec![lower_type(t)?],
         PlanOp::NewParam(p) => vec![lower_param(p)?],
         PlanOp::LoadFamily { .. } | PlanOp::PlaceFamily(_) => {
-            return Err("family text has no v1 form: family.define takes structured \
+            return Err(
+                "family text has no v1 form: family.define takes structured \
                         parameters, planes and forms"
-                .into())
+                    .into(),
+            )
         }
         PlanOp::DefineFamily { .. } => {
-            return Err("a defined family keeps its formulas: it travels as the structured \
+            return Err(
+                "a defined family keeps its formulas: it travels as the structured \
                         definition, not as family.define"
-                .into())
+                    .into(),
+            )
         }
         PlanOp::Geometry { slot0, ops } => super::geo_tools::geo_ops(*slot0, ops)?,
         PlanOp::Script { slot0, item } => super::script_tools::ops_at(*slot0, item)?,
         PlanOp::Generate { .. } => {
-            return Err("a generator runs when the plan compiles: its output is lowered \
+            return Err(
+                "a generator runs when the plan compiles: its output is lowered \
                         once a variant is chosen"
-                .into())
+                    .into(),
+            )
         }
         PlanOp::Fix(_) => {
-            return Err("a fix is taken again from a re-run of its rule: lower the edits \
+            return Err(
+                "a fix is taken again from a re-run of its rule: lower the edits \
                         it produced"
-                .into())
+                    .into(),
+            )
         }
         PlanOp::WallType(_) => {
             return Err("a wall type layer change or type copy has no v1 form yet".into())
         }
         PlanOp::Mep(_) => {
-            return Err("a routed network is planned when the plan compiles: lower the \
+            return Err(
+                "a routed network is planned when the plan compiles: lower the \
                         runs it produced"
-                .into())
+                    .into(),
+            )
         }
         PlanOp::Project(_) => {
-            return Err("a project is built when the plan compiles: lower the elements \
+            return Err(
+                "a project is built when the plan compiles: lower the elements \
                         it produced"
-                .into())
+                    .into(),
+            )
         }
-        PlanOp::Plant(_) => return Err("a plant is built when the plan compiles: lower the elements it produced".into()),
+        PlanOp::Plant(_) => {
+            return Err(
+                "a plant is built when the plan compiles: lower the elements it produced".into(),
+            )
+        }
         PlanOp::DrawingSet(..) => return Err("a drawing set has no v1 form yet".into()),
         PlanOp::Modify { target, act } => lower_modify(lower_targets(target, sets)?, act)?,
         PlanOp::Tool(act) => lower_tool(act)?,
@@ -631,7 +677,11 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             ]
             .into_iter()
             // the executor's slanted-column fields (`ops_create::COLUMN_FIELDS`)
-            .chain(top_at.into_iter().flat_map(|p| [len("top_at_x", p.0), len("top_at_y", p.1)]))
+            .chain(
+                top_at
+                    .into_iter()
+                    .flat_map(|p| [len("top_at_x", p.0), len("top_at_y", p.1)]),
+            )
             .collect(),
         },
         NewElem::Roof {
@@ -752,7 +802,10 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             level: Some(level(*l)),
             at: ring.iter().map(|p| at2(*p)).collect(),
             ty: None,
-            fields: vec![plain("top_level", json!(top_level)), len("top_offset", *top_offset)],
+            fields: vec![
+                plain("top_level", json!(top_level)),
+                len("top_offset", *top_offset),
+            ],
         },
         NewElem::Grid { name, a, b } => {
             return Ok(Op::Grid(GridOp::Create {
@@ -766,7 +819,12 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
         NewElem::SteelConn { .. } => {
             return Err("steel connections run as model steps, not as edit ops".into())
         }
-        NewElem::Railing { level: l, path, stair, height } => NewEl::Railing {
+        NewElem::Railing {
+            level: l,
+            path,
+            stair,
+            height,
+        } => NewEl::Railing {
             level: level(*l),
             path: path.iter().map(|p| at3(*p)).collect(),
             host: stair.as_ref().map(|(r, _)| lower_ref(r)).transpose()?,
@@ -785,10 +843,9 @@ fn shape_json(s: &StairShape) -> (J, Option<f64>) {
             json!({ "kind": "spiral", "radius": radius, "core": core, "turn": turn }),
             None,
         ),
-        StairShape::L { left, first } => (
-            json!({ "kind": "l", "left": left, "first": first }),
-            None,
-        ),
+        StairShape::L { left, first } => {
+            (json!({ "kind": "l", "left": left, "first": first }), None)
+        }
         StairShape::U { left, first, gap } => (
             json!({ "kind": "u", "left": left, "first": first }),
             Some(*gap),
@@ -1011,8 +1068,7 @@ fn lift_group(
             slot, name, fields, ..
         }) => {
             let t = lift_type(*slot, name, fields)?;
-            let table = new_type_table(&t.cat)
-                .ok_or_else(|| format!("{} has no types", t.cat))?;
+            let table = new_type_table(&t.cat).ok_or_else(|| format!("{} has no types", t.cat))?;
             slots.insert(*slot, table.to_string());
             (PlanOp::NewType(t), None)
         }
@@ -1023,7 +1079,10 @@ fn lift_group(
             instance,
             group,
             ..
-        }) => (PlanOp::NewParam(lift_param(name, *kind, cats, *instance, group)?), None),
+        }) => (
+            PlanOp::NewParam(lift_param(name, *kind, cats, *instance, group)?),
+            None,
+        ),
         other => return Err(format!("{} has no plan item yet", other.kind())),
     })
 }
@@ -1469,11 +1528,7 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
             holes: Fs(fields).rings("holes")?,
         },
         NewEl::Beam {
-            level,
-            a,
-            b,
-            ty: t,
-            ..
+            level, a, b, ty: t, ..
         } => NewElem::Beam {
             level: lift_level(level)?,
             mtype: ty(t, "member_type")?,
@@ -1494,8 +1549,16 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
             at: xyz(at)?,
             rotation: rotation.to_rad(),
             host: host.as_ref().map(|h| lift_ref(h, slots)).transpose()?,
-            scale: fields.iter().find(|f| f.name == "scale").and_then(|f| f.value.si()).unwrap_or(1.0),
-            min_clear: fields.iter().find(|f| f.name == "min_clear").and_then(|f| f.value.si()).unwrap_or(0.0),
+            scale: fields
+                .iter()
+                .find(|f| f.name == "scale")
+                .and_then(|f| f.value.si())
+                .unwrap_or(1.0),
+            min_clear: fields
+                .iter()
+                .find(|f| f.name == "min_clear")
+                .and_then(|f| f.value.si())
+                .unwrap_or(0.0),
         },
         NewEl::MepRun {
             level,
@@ -1508,7 +1571,10 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
             let section = match Fs(fields).find("domain").is_some() {
                 true => {
                     let d = Fs(fields).text("domain")?;
-                    let h: f64 = Fs(fields).text("height_mm")?.parse().map_err(|_| "bad height")?;
+                    let h: f64 = Fs(fields)
+                        .text("height_mm")?
+                        .parse()
+                        .map_err(|_| "bad height")?;
                     Some(super::plan::RunSection {
                         domain: ddc_model::MepDomain::parse(&d).ok_or("bad domain")?,
                         w: size.to_m(),
@@ -1562,7 +1628,10 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
                 }
                 (None, base_offset + h)
             } else {
-                (top.as_ref().map(lift_level).transpose()?, f.num_or("top_offset", 0.0)?)
+                (
+                    top.as_ref().map(lift_level).transpose()?,
+                    f.num_or("top_offset", 0.0)?,
+                )
             };
             NewElem::Column {
                 level: lift_level(level)?,
@@ -1649,16 +1718,20 @@ fn lift_generic(
                 slope,
                 edges: match f.find("edge_slopes") {
                     None => vec![],
-                    Some(v) => v
-                        .v
-                        .as_array()
-                        .ok_or("field edge_slopes is a list of degrees or null")?
-                        .iter()
-                        .map(|x| match x {
-                            J::Null => Ok(None),
-                            x => x.as_f64().filter(|d| d.is_finite()).map(Some).ok_or("edge_slopes holds degrees or null"),
-                        })
-                        .collect::<Result<_, _>>()?,
+                    Some(v) => {
+                        v.v.as_array()
+                            .ok_or("field edge_slopes is a list of degrees or null")?
+                            .iter()
+                            .map(|x| match x {
+                                J::Null => Ok(None),
+                                x => x
+                                    .as_f64()
+                                    .filter(|d| d.is_finite())
+                                    .map(Some)
+                                    .ok_or("edge_slopes holds degrees or null"),
+                            })
+                            .collect::<Result<_, _>>()?
+                    }
                 },
                 vault: match f.find("vault") {
                     None => None,
@@ -1671,7 +1744,11 @@ fn lift_generic(
                             let p = v.v.get(i)?;
                             Some((p.get(0)?.as_f64()?, p.get(1)?.as_f64()?))
                         };
-                        Some(pt(0).zip(pt(1)).ok_or("field eave is two points [[x, y], [x, y]]")?)
+                        Some(
+                            pt(0)
+                                .zip(pt(1))
+                                .ok_or("field eave is two points [[x, y], [x, y]]")?,
+                        )
                     }
                 },
             }
@@ -1723,12 +1800,20 @@ pub(crate) fn lift_vault(v: &J) -> Result<super::plan::RoofVault, String> {
         Some((a[0].as_f64()?, a[1].as_f64()?)).filter(|p| p.0.is_finite() && p.1.is_finite())
     };
     let bad = "vault is {a: [x, y], b: [x, y], profile: [[u, z], ...], depth}";
-    let profile = v["profile"].as_array().ok_or(bad)?.iter().map(|p| pt(p).ok_or(bad)).collect::<Result<Vec<_>, _>>()?;
+    let profile = v["profile"]
+        .as_array()
+        .ok_or(bad)?
+        .iter()
+        .map(|p| pt(p).ok_or(bad))
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(super::plan::RoofVault {
         a: pt(&v["a"]).ok_or(bad)?,
         b: pt(&v["b"]).ok_or(bad)?,
         profile,
-        depth: v["depth"].as_f64().filter(|d| d.is_finite() && *d > 0.0).ok_or(bad)?,
+        depth: v["depth"]
+            .as_f64()
+            .filter(|d| d.is_finite() && *d > 0.0)
+            .ok_or(bad)?,
     })
 }
 
@@ -1770,7 +1855,11 @@ fn lift_type(slot: u32, name: &str, fields: &[Field]) -> Result<NewType, String>
         let bad = || "field layers is a list of material and thickness".to_string();
         for l in v.as_array().ok_or_else(bad)? {
             layers.push(LayerSpec {
-                material: l.get("material").and_then(J::as_str).ok_or_else(bad)?.to_string(),
+                material: l
+                    .get("material")
+                    .and_then(J::as_str)
+                    .ok_or_else(bad)?
+                    .to_string(),
                 thickness: l.get("thickness").and_then(J::as_f64).ok_or_else(bad)? * k,
             });
         }

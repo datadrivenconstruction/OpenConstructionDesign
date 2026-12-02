@@ -37,7 +37,14 @@ impl ProjectKeys {
     pub fn all(&self) -> Vec<&str> {
         let mut out = vec![];
         for s in &self.storeys {
-            let groups = [&s.walls, &s.openings, &s.rooms, &s.stairs, &s.shafts, &s.grids];
+            let groups = [
+                &s.walls,
+                &s.openings,
+                &s.rooms,
+                &s.stairs,
+                &s.shafts,
+                &s.grids,
+            ];
             for g in groups.into_iter().chain([&s.columns, &s.fixtures]) {
                 out.extend(g.iter().map(String::as_str));
             }
@@ -140,10 +147,10 @@ fn room_labels(s: &PStorey) -> Vec<String> {
     let mut count = Count::default();
     (0..l.rooms.len())
         .map(|i| {
-            let kind = s
-                .rooms
-                .get(i)
-                .map_or_else(|| slug(&l.rooms[i].name), |r| format!("{:?}", r.kind).to_lowercase());
+            let kind = s.rooms.get(i).map_or_else(
+                || slug(&l.rooms[i].name),
+                |r| format!("{:?}", r.kind).to_lowercase(),
+            );
             let owner = match s.rooms.get(i).map(|r| r.owner) {
                 Some(PRole::Apartment(a)) => {
                     let rank = apts.iter().position(|x| *x == a).unwrap_or(0) + 1;
@@ -299,8 +306,16 @@ fn storey_keys(s: &PStorey, pre: &str) -> StoreyKeys {
         openings: openings.iter().map(|k| full(k)).collect(),
         rooms: labels.iter().map(|k| full(k)).collect(),
         slab: (l.slab.len() >= 3).then(|| full("slab")),
-        stairs: l.stairs.iter().map(|_| stairs.next(&full("stair"))).collect(),
-        shafts: l.shafts.iter().map(|_| shafts.next(&full("shaft"))).collect(),
+        stairs: l
+            .stairs
+            .iter()
+            .map(|_| stairs.next(&full("stair")))
+            .collect(),
+        shafts: l
+            .shafts
+            .iter()
+            .map(|_| shafts.next(&full("shaft")))
+            .collect(),
         grids: grid_keys(l).iter().map(|k| full(k)).collect(),
         columns: column_keys(l).iter().map(|k| cols.next(&full(k))).collect(),
         fixtures,

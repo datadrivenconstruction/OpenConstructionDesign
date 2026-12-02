@@ -172,7 +172,11 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
             rows.push((HDR.into(), c.t("pick_rules.here"), String::new()));
             for (i, h) in here.iter().enumerate() {
                 let on = app.ed.selection.contains(&h.sel);
-                let keys = if on { c.t("pick_rules.here.selected") } else { String::new() };
+                let keys = if on {
+                    c.t("pick_rules.here.selected")
+                } else {
+                    String::new()
+                };
                 rows.push((
                     format!("{HERE}{i}"),
                     crate::pick_rules::describe(&app.ed, h),
@@ -377,7 +381,10 @@ mod tests {
         assert!(none.len() <= all.len());
         let extras = |v: &[String]| {
             let from = v.iter().position(|x| x == "view.zoom_sel_3d").unwrap();
-            v[from + 1..].iter().filter(|x| *x != SEP && *x != "mod.delete").count()
+            v[from + 1..]
+                .iter()
+                .filter(|x| *x != SEP && *x != "mod.delete")
+                .count()
         };
         assert_eq!(extras(&none), 0, "dead ids take no slot");
         assert!(extras(&all) <= 8);

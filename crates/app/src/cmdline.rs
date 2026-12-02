@@ -72,7 +72,12 @@ const HISTORY_MAX: usize = 100;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pt {
     /// `x;y` (`#` makes it absolute even where a pair means a size).
-    Pair { x: f64, y: f64, rel: bool, hash: bool },
+    Pair {
+        x: f64,
+        y: f64,
+        rel: bool,
+        hash: bool,
+    },
     /// `d<a`, `<a`, `d`: from the last point, along the cursor when the angle is left out.
     Polar { len: Option<f64>, ang: Option<f64> },
 }
@@ -134,7 +139,12 @@ pub fn parse(text: &str, u: Units, known: &dyn Fn(&str) -> bool) -> Result<Line,
         None => (false, t),
     };
     if let Some((a, b)) = t.split_once(PAIR_SEP) {
-        return Ok(Line::Point(Pt::Pair { x: len(a, u)?, y: len(b, u)?, rel, hash }));
+        return Ok(Line::Point(Pt::Pair {
+            x: len(a, u)?,
+            y: len(b, u)?,
+            rel,
+            hash,
+        }));
     }
     if hash {
         return Err(PtErr::Shape);
@@ -143,7 +153,11 @@ pub fn parse(text: &str, u: Units, known: &dyn Fn(&str) -> bool) -> Result<Line,
         Some((l, a)) => (l, Some(a)),
         None => (t, None),
     };
-    let len = if l.trim().is_empty() { None } else { Some(len(l, u)?) };
+    let len = if l.trim().is_empty() {
+        None
+    } else {
+        Some(len(l, u)?)
+    };
     if len.is_some_and(|d| d <= 0.0) {
         return Err(PtErr::Shape);
     }
@@ -183,9 +197,12 @@ pub fn feed_of(p: &Pt, rect: bool, u: Units, mark: DecimalMark) -> Feed {
     let n = |m: f64| field_num(m, u, mark);
     match *p {
         // a bare pair in the rectangle tool is its size, as typed there
-        Pt::Pair { x, y, rel, hash } if rel || (rect && !hash) => {
-            Feed::Typed(format!("{}{}{PAIR_SEP}{}", if rel { "@" } else { "" }, n(x), n(y)))
-        }
+        Pt::Pair { x, y, rel, hash } if rel || (rect && !hash) => Feed::Typed(format!(
+            "{}{}{PAIR_SEP}{}",
+            if rel { "@" } else { "" },
+            n(x),
+            n(y)
+        )),
         Pt::Pair { x, y, .. } => Feed::Click(x, y),
         Pt::Polar { len, ang } => {
             let mut s = len.map(n).unwrap_or_default();
@@ -244,7 +261,9 @@ impl State {
         if self.history.is_empty() {
             return;
         }
-        let i = self.at.map_or(self.history.len() - 1, |i| i.saturating_sub(1));
+        let i = self
+            .at
+            .map_or(self.history.len() - 1, |i| i.saturating_sub(1));
         self.at = Some(i);
         self.text = self.history[i].clone();
     }
@@ -324,8 +343,16 @@ pub fn panel(app: &mut EditorApp, ctx: &egui::Context) {
 
 fn bar(app: &mut EditorApp, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
     let mut st = ST.with(|s| std::mem::take(&mut *s.borrow_mut()));
-    let mode = if st.ai { crate::tr("cmdl.mode_ai", &[]) } else { crate::tr("cmdl.mode_cmd", &[]) };
-    let chip = if st.ai { ddc_ui::widgets::Button::secondary(&mode) } else { ddc_ui::widgets::Button::quiet(&mode) };
+    let mode = if st.ai {
+        crate::tr("cmdl.mode_ai", &[])
+    } else {
+        crate::tr("cmdl.mode_cmd", &[])
+    };
+    let chip = if st.ai {
+        ddc_ui::widgets::Button::secondary(&mode)
+    } else {
+        ddc_ui::widgets::Button::quiet(&mode)
+    };
     if chip
         .small()
         .show(ui, th)
@@ -334,8 +361,16 @@ fn bar(app: &mut EditorApp, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
     {
         st.ai = !st.ai;
     }
-    let hint = if st.ai { crate::tr("cmdl.hint_ai", &[]) } else { crate::tr("cmdl.hint", &[]) };
-    let note_w = if st.note.is_empty() { 0.0 } else { ui.available_width() * 0.35 };
+    let hint = if st.ai {
+        crate::tr("cmdl.hint_ai", &[])
+    } else {
+        crate::tr("cmdl.hint", &[])
+    };
+    let note_w = if st.note.is_empty() {
+        0.0
+    } else {
+        ui.available_width() * 0.35
+    };
     let id = egui::Id::new(FIELD_ID);
     let r = ui.add(
         egui::TextEdit::singleline(&mut st.text)
@@ -415,14 +450,48 @@ mod tests {
     #[test]
     fn points_absolute_relative_polar_with_math() {
         let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
-        let Ok(Line::Point(Pt::Pair { x, y, rel: true, hash: false })) = p("@1000;-500") else { panic!() };
+        let Ok(Line::Point(Pt::Pair {
+            x,
+            y,
+            rel: true,
+            hash: false,
+        })) = p("@1000;-500")
+        else {
+            panic!()
+        };
         assert!(near(x, 1.0) && near(y, -0.5));
-        let Ok(Line::Point(Pt::Pair { x, y, rel: false, hash: true })) = p("#3000*2;(6000-200)/2") else { panic!() };
+        let Ok(Line::Point(Pt::Pair {
+            x,
+            y,
+            rel: false,
+            hash: true,
+        })) = p("#3000*2;(6000-200)/2")
+        else {
+            panic!()
+        };
         assert!(near(x, 6.0) && near(y, 2.9));
-        let Ok(Line::Point(Pt::Polar { len: Some(l), ang: Some(a) })) = p("@3500<45+45") else { panic!() };
+        let Ok(Line::Point(Pt::Polar {
+            len: Some(l),
+            ang: Some(a),
+        })) = p("@3500<45+45")
+        else {
+            panic!()
+        };
         assert!(near(l, 3.5) && near(a, 90.0));
-        assert_eq!(p("<30"), Ok(Line::Point(Pt::Polar { len: None, ang: Some(30.0) })));
-        let Ok(Line::Point(Pt::Polar { len: Some(l), ang: None })) = p("2.5m") else { panic!() };
+        assert_eq!(
+            p("<30"),
+            Ok(Line::Point(Pt::Polar {
+                len: None,
+                ang: Some(30.0)
+            }))
+        );
+        let Ok(Line::Point(Pt::Polar {
+            len: Some(l),
+            ang: None,
+        })) = p("2.5m")
+        else {
+            panic!()
+        };
         assert!(near(l, 2.5));
         assert!(p("@1000;abc").is_err());
         assert!(p("-200").is_err(), "a distance is positive");
@@ -431,17 +500,59 @@ mod tests {
 
     #[test]
     fn a_point_reaches_the_tool_as_click_or_its_own_typing() {
-        let pair = |rel, hash| Pt::Pair { x: 1.5, y: -0.25, rel, hash };
+        let pair = |rel, hash| Pt::Pair {
+            x: 1.5,
+            y: -0.25,
+            rel,
+            hash,
+        };
         let (u, dot, comma) = (Units::Metric, DecimalMark::Point, DecimalMark::Comma);
-        assert_eq!(feed_of(&pair(false, false), false, u, dot), Feed::Click(1.5, -0.25));
-        assert_eq!(feed_of(&pair(true, false), false, u, dot), Feed::Typed("@1500;-250".into()));
+        assert_eq!(
+            feed_of(&pair(false, false), false, u, dot),
+            Feed::Click(1.5, -0.25)
+        );
+        assert_eq!(
+            feed_of(&pair(true, false), false, u, dot),
+            Feed::Typed("@1500;-250".into())
+        );
         // in the rectangle tool a bare pair is the size; # still clicks a corner
-        assert_eq!(feed_of(&pair(false, false), true, u, dot), Feed::Typed("1500;-250".into()));
-        assert_eq!(feed_of(&pair(false, true), true, u, dot), Feed::Click(1.5, -0.25));
-        let polar = Pt::Polar { len: Some(1.2345), ang: Some(22.5) };
-        assert_eq!(feed_of(&polar, false, u, comma), Feed::Typed("1234,5<22,5".into()));
-        assert_eq!(feed_of(&Pt::Polar { len: None, ang: Some(90.0) }, false, u, dot), Feed::Typed("<90".into()));
-        let inch = feed_of(&Pt::Polar { len: Some(INCH * 12.0), ang: None }, false, Units::Imperial, dot);
+        assert_eq!(
+            feed_of(&pair(false, false), true, u, dot),
+            Feed::Typed("1500;-250".into())
+        );
+        assert_eq!(
+            feed_of(&pair(false, true), true, u, dot),
+            Feed::Click(1.5, -0.25)
+        );
+        let polar = Pt::Polar {
+            len: Some(1.2345),
+            ang: Some(22.5),
+        };
+        assert_eq!(
+            feed_of(&polar, false, u, comma),
+            Feed::Typed("1234,5<22,5".into())
+        );
+        assert_eq!(
+            feed_of(
+                &Pt::Polar {
+                    len: None,
+                    ang: Some(90.0)
+                },
+                false,
+                u,
+                dot
+            ),
+            Feed::Typed("<90".into())
+        );
+        let inch = feed_of(
+            &Pt::Polar {
+                len: Some(INCH * 12.0),
+                ang: None,
+            },
+            false,
+            Units::Imperial,
+            dot,
+        );
         assert_eq!(inch, Feed::Typed("12".into()));
     }
 
@@ -450,10 +561,28 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         ed.set_mode(Mode::Polyline);
         feed(&mut ed, &Feed::Click(0.0, 0.0));
-        let f = feed_of(&Pt::Pair { x: 4.0, y: 0.0, rel: true, hash: false }, false, ed.tool.units, ed.tool.mark);
+        let f = feed_of(
+            &Pt::Pair {
+                x: 4.0,
+                y: 0.0,
+                rel: true,
+                hash: false,
+            },
+            false,
+            ed.tool.units,
+            ed.tool.mark,
+        );
         feed(&mut ed, &f);
-        assert_eq!(ed.wall_draft().points.len(), 2, "{:?}", ed.wall_draft().points);
-        assert!((ed.wall_draft().points[1].x - 4.0).abs() < 1e-9 && ed.wall_draft().points[1].y.abs() < 1e-9);
+        assert_eq!(
+            ed.wall_draft().points.len(),
+            2,
+            "{:?}",
+            ed.wall_draft().points
+        );
+        assert!(
+            (ed.wall_draft().points[1].x - 4.0).abs() < 1e-9
+                && ed.wall_draft().points[1].y.abs() < 1e-9
+        );
     }
 
     #[test]

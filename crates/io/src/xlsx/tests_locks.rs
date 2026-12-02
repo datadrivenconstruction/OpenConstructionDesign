@@ -211,13 +211,19 @@ fn catalog() -> Vec<(&'static str, &'static [Col])> {
 }
 
 fn class_of(sheet: &str, key: &str) -> Option<Class> {
-    CLASSES.iter().find(|c| c.0 == sheet && c.1 == key).map(|c| c.2)
+    CLASSES
+        .iter()
+        .find(|c| c.0 == sheet && c.1 == key)
+        .map(|c| c.2)
 }
 
 fn fixture() -> Model {
     let mut m = Model::open(":memory:").unwrap();
     let l1 = m.add_level("L1", 0.0).unwrap();
-    let layer = |n: &str, t: f64| LayerSpec { material: n.into(), thickness: t };
+    let layer = |n: &str, t: f64| LayerSpec {
+        material: n.into(),
+        thickness: t,
+    };
     let ext = m.add_wall_type("ext", &[layer("brick", 0.2)]).unwrap();
     let p = [(0., 0.), (5., 0.), (5., 4.), (0., 4.), (0., 0.)];
     for i in 0..4 {
@@ -232,7 +238,13 @@ fn fixture() -> Model {
         };
         m.add_wall(&w).unwrap();
     }
-    let door = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    let door = OpeningSpec {
+        along: 1.0,
+        width: 0.9,
+        sill: 0.0,
+        height: 2.1,
+        kind: "door".into(),
+    };
     m.add_opening(1, &door).unwrap();
     m.add_room(&RoomSpec {
         level: l1,
@@ -305,7 +317,11 @@ fn fixture() -> Model {
         offset: 3.0,
         overhang: 0.3,
         fascia: 0.2,
-        kind: RoofKind::Footprint { ring: ring.clone(), slopes: vec![Some(30.0); 4], mansard: None },
+        kind: RoofKind::Footprint {
+            ring: ring.clone(),
+            slopes: vec![Some(30.0); 4],
+            mansard: None,
+        },
     })
     .unwrap();
     m.add_ceiling(&CeilingSpec {
@@ -333,7 +349,11 @@ fn fixture() -> Model {
     })
     .unwrap();
     let tri = ddc_geom::mesh::Mesh {
-        positions: vec![ddc_geom::v3(0.0, 0.0, 0.0), ddc_geom::v3(1.0, 0.0, 0.0), ddc_geom::v3(0.0, 1.0, 0.0)],
+        positions: vec![
+            ddc_geom::v3(0.0, 0.0, 0.0),
+            ddc_geom::v3(1.0, 0.0, 0.0),
+            ddc_geom::v3(0.0, 1.0, 0.0),
+        ],
         triangles: vec![[0, 1, 2]],
         face_of: vec![0],
     };
@@ -348,11 +368,17 @@ fn fixture() -> Model {
 }
 
 fn preview() -> ImportOptions {
-    ImportOptions { apply: false, delete_missing: false, new_params: false }
+    ImportOptions {
+        apply: false,
+        delete_missing: false,
+        new_params: false,
+    }
 }
 
 fn ops(m: &Model) -> i64 {
-    m.sql().query_row("SELECT COUNT(*) FROM op", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT COUNT(*) FROM op", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn export(m: &Model, name: &str) -> PathBuf {
@@ -395,7 +421,9 @@ fn assert_localized(why: &str, ctx: &str) {
         .find(|(_, t)| match_template(t, why).is_some())
         .map(|(k, _)| k.clone())
         .unwrap_or_else(|| panic!("{ctx}: reason {why:?} has no xl.msg template"));
-    let tr = ru.get(&key).unwrap_or_else(|| panic!("{ctx}: {key} is missing in ru"));
+    let tr = ru
+        .get(&key)
+        .unwrap_or_else(|| panic!("{ctx}: {key} is missing in ru"));
     assert!(
         tr.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)),
         "{ctx}: {key} is not translated: {tr:?}"
@@ -445,16 +473,29 @@ fn every_catalog_column_has_a_lock_class() {
     let cat = catalog();
     for (sheet, cols) in &cat {
         for c in *cols {
-            let class = class_of(sheet, c.key)
-                .unwrap_or_else(|| panic!("{sheet}.{} has no lock class: add it to CLASSES", c.key));
+            let class = class_of(sheet, c.key).unwrap_or_else(|| {
+                panic!("{sheet}.{} has no lock class: add it to CLASSES", c.key)
+            });
             let editable = matches!(class, Edit | Editor);
-            assert_eq!(editable, c.edit, "{sheet}.{}: class {class:?} against edit={}", c.key, c.edit);
+            assert_eq!(
+                editable, c.edit,
+                "{sheet}.{}: class {class:?} against edit={}",
+                c.key, c.edit
+            );
         }
     }
     for (i, (sheet, key, _)) in CLASSES.iter().enumerate() {
-        let known = cat.iter().any(|(s, cols)| s == sheet && cols.iter().any(|c| c.key == *key));
-        assert!(known, "CLASSES lists {sheet}.{key}, which is not in the catalog");
-        let again = CLASSES.iter().skip(i + 1).any(|c| c.0 == *sheet && c.1 == *key);
+        let known = cat
+            .iter()
+            .any(|(s, cols)| s == sheet && cols.iter().any(|c| c.key == *key));
+        assert!(
+            known,
+            "CLASSES lists {sheet}.{key}, which is not in the catalog"
+        );
+        let again = CLASSES
+            .iter()
+            .skip(i + 1)
+            .any(|c| c.0 == *sheet && c.1 == *key);
         assert!(!again, "CLASSES lists {sheet}.{key} twice");
     }
 }
@@ -467,10 +508,16 @@ fn every_exported_sheet_is_in_the_catalog() {
         if [INFO, BASELINE, KEYS, LISTS].contains(&name.as_str()) {
             continue;
         }
-        assert!(cat.iter().any(|c| c.0 == name), "sheet {name} has no lock classes");
+        assert!(
+            cat.iter().any(|c| c.0 == name),
+            "sheet {name} has no lock classes"
+        );
     }
     for (sheet, _) in &cat {
-        assert!(sheet_names(&p).iter().any(|n| n == sheet), "catalog sheet {sheet} is not exported");
+        assert!(
+            sheet_names(&p).iter().any(|n| n == sheet),
+            "catalog sheet {sheet} is not exported"
+        );
     }
 }
 
@@ -493,21 +540,38 @@ fn refuse_case(sheet: &str, c: &Col, class: Class) {
     let rep = import_xlsx(&mut m, &q).unwrap();
     for (what, r) in [("preview", &pre), ("apply", &rep)] {
         let why = refused(r, sheet, c.header).unwrap_or_else(|| {
-            panic!("{ctx} {what}: no refused row; ignored {:?}; rejected {:?}", r.ignored, r.rejected)
+            panic!(
+                "{ctx} {what}: no refused row; ignored {:?}; rejected {:?}",
+                r.ignored, r.rejected
+            )
         });
         assert_localized(&why, &format!("{ctx} {what}"));
         assert!(
-            r.changes.iter().all(|x| !(x.sheet == sheet && x.column == c.header)),
+            r.changes
+                .iter()
+                .all(|x| !(x.sheet == sheet && x.column == c.header)),
             "{ctx} {what}: the cell is listed as a change: {:?}",
             r.changes
         );
         let _ = class;
     }
-    assert_eq!((ops(&m), m.change_head()), (n, head), "{ctx}: the journal moved");
-    assert_eq!(read_sheet(&export(&m, &format!("c_{tag}")), sheet), before, "{ctx}: the model moved");
+    assert_eq!(
+        (ops(&m), m.change_head()),
+        (n, head),
+        "{ctx}: the journal moved"
+    );
+    assert_eq!(
+        read_sheet(&export(&m, &format!("c_{tag}")), sheet),
+        before,
+        "{ctx}: the model moved"
+    );
     // a re-export over the edited book gives the model value back
     export_xlsx_units(&m, &q, Units::Metric).unwrap();
-    assert_eq!(read_sheet(&q, sheet), before, "{ctx}: the re-export kept the book value");
+    assert_eq!(
+        read_sheet(&q, sheet),
+        before,
+        "{ctx}: the re-export kept the book value"
+    );
 }
 
 #[test]
@@ -548,7 +612,11 @@ fn row_of(g: &Grid, id: i64) -> usize {
 #[test]
 fn user_locked_param_value_is_refused_on_every_parameter_sheet() {
     for sc in super::extra::SHEET_CATS.iter() {
-        let ctx = format!("{} ({})", sc.sheet, if sc.per_type { "type" } else { "instance" });
+        let ctx = format!(
+            "{} ({})",
+            sc.sheet,
+            if sc.per_type { "type" } else { "instance" }
+        );
         let mut m = fixture();
         let id = first_id(&m, sc.kind);
         let pid = m.add_param(&spec("LockP", sc.per_type, sc.cats)).unwrap();
@@ -574,21 +642,42 @@ fn user_locked_param_value_is_refused_on_every_parameter_sheet() {
         let pre = import_xlsx_with(&mut m, &q, preview()).unwrap();
         let rep = import_xlsx(&mut m, &q).unwrap();
         for (what, r) in [("preview", &pre), ("apply", &rep)] {
-            let hit = r.ignored.iter().find(|i| i.sheet == sc.sheet && i.column == "LockP");
-            let hit = hit.unwrap_or_else(|| panic!("{ctx} {what}: no refused row: {:?}", r.ignored));
+            let hit = r
+                .ignored
+                .iter()
+                .find(|i| i.sheet == sc.sheet && i.column == "LockP");
+            let hit =
+                hit.unwrap_or_else(|| panic!("{ctx} {what}: no refused row: {:?}", r.ignored));
             assert_eq!(hit.id, Some(id), "{ctx} {what}");
-            assert_eq!(hit.reason, "value of 'LockP' is locked: skipped", "{ctx} {what}");
+            assert_eq!(
+                hit.reason, "value of 'LockP' is locked: skipped",
+                "{ctx} {what}"
+            );
             assert_localized(&hit.reason, &ctx);
             assert!(
-                r.changes.iter().all(|c| !(c.id == Some(id) && c.column == "LockP")),
+                r.changes
+                    .iter()
+                    .all(|c| !(c.id == Some(id) && c.column == "LockP")),
                 "{ctx} {what}: {:?}",
                 r.changes
             );
         }
-        assert_eq!(m.param_value(pid, sc.kind, id).unwrap(), Some(PVal::Text("v0".into())), "{ctx}");
-        assert_eq!((ops(&m), m.change_head()), (n, head), "{ctx}: the journal moved");
+        assert_eq!(
+            m.param_value(pid, sc.kind, id).unwrap(),
+            Some(PVal::Text("v0".into())),
+            "{ctx}"
+        );
+        assert_eq!(
+            (ops(&m), m.change_head()),
+            (n, head),
+            "{ctx}: the journal moved"
+        );
         export_xlsx_units(&m, &q, Units::Metric).unwrap();
-        assert_eq!(read_sheet(&q, sc.sheet), before, "{ctx}: the re-export kept the book value");
+        assert_eq!(
+            read_sheet(&q, sc.sheet),
+            before,
+            "{ctx}: the re-export kept the book value"
+        );
     }
 }
 
@@ -609,14 +698,24 @@ fn pinned_wall_edit_is_refused_not_applied() {
     let pre = import_xlsx_with(&mut m, &q, preview()).unwrap();
     let rep = import_xlsx(&mut m, &q).unwrap();
     for (what, r) in [("preview", &pre), ("apply", &rep)] {
-        let hit = r.ignored.iter().find(|i| i.id == Some(1) && i.reason.contains("is pinned"));
+        let hit = r
+            .ignored
+            .iter()
+            .find(|i| i.id == Some(1) && i.reason.contains("is pinned"));
         let hit = hit.unwrap_or_else(|| panic!("{what}: no refused row: {:?}", r.ignored));
         assert_eq!(hit.reason, "wall 1 is pinned: skipped");
         assert_localized(&hit.reason, what);
-        assert!(r.changes.iter().all(|c| c.id != Some(1)), "{what}: {:?}", r.changes);
+        assert!(
+            r.changes.iter().all(|c| c.id != Some(1)),
+            "{what}: {:?}",
+            r.changes
+        );
     }
     assert_eq!((ops(&m), m.change_head()), (n, head));
-    let h: f64 = m.sql().query_row("SELECT height FROM wall WHERE id=1", [], |r| r.get(0)).unwrap();
+    let h: f64 = m
+        .sql()
+        .query_row("SELECT height FROM wall WHERE id=1", [], |r| r.get(0))
+        .unwrap();
     assert!((h - 3.0).abs() < 1e-12);
     export_xlsx_units(&m, &q, Units::Metric).unwrap();
     assert_eq!(read_sheet(&q, WALLS), before);
@@ -652,7 +751,11 @@ fn unlocked(sheet_xml: &str, styles: &str, cell: &str) -> Option<bool> {
         .and_then(|r| r.split('"').next())
         .and_then(|n| n.parse().ok())
         .unwrap_or(0);
-    let xfs = styles.split("<cellXfs").nth(1)?.split("</cellXfs>").next()?;
+    let xfs = styles
+        .split("<cellXfs")
+        .nth(1)?
+        .split("</cellXfs>")
+        .next()?;
     let xf = xfs.split("<xf ").nth(s + 1)?;
     Some(xf.contains("locked=\"0\""))
 }
@@ -668,14 +771,21 @@ fn lock_style(p: &Path) -> (Vec<String>, Vec<(String, String, Option<bool>)>) {
     let styles = zip_text(p, "xl/styles.xml");
     let (mut protected, mut cells) = (vec![], vec![]);
     for (sheet, cols) in catalog() {
-        let i = names.iter().position(|n| n == sheet).unwrap_or_else(|| panic!("sheet {sheet}"));
+        let i = names
+            .iter()
+            .position(|n| n == sheet)
+            .unwrap_or_else(|| panic!("sheet {sheet}"));
         let xml = zip_text(p, &format!("xl/worksheets/sheet{}.xml", i + 1));
         if xml.contains("<sheetProtection") {
             protected.push(sheet.to_string());
         }
         for (j, c) in cols.iter().enumerate() {
             let cell = format!("{}2", col_letters(j));
-            cells.push((sheet.to_string(), c.key.to_string(), unlocked(&xml, &styles, &cell)));
+            cells.push((
+                sheet.to_string(),
+                c.key.to_string(),
+                unlocked(&xml, &styles, &cell),
+            ));
         }
     }
     (protected, cells)
@@ -689,7 +799,11 @@ fn reexport_keeps_lock_style_protection_and_values() {
     let p = export(&m, "style_a");
     let (prot0, cells0) = lock_style(&p);
     let all: Vec<&str> = catalog().iter().map(|c| c.0).collect();
-    assert_eq!(prot0.len(), all.len(), "every catalog sheet is protected: {prot0:?}");
+    assert_eq!(
+        prot0.len(),
+        all.len(),
+        "every catalog sheet is protected: {prot0:?}"
+    );
     for (sheet, key, state) in &cells0 {
         let class = class_of(sheet, key).unwrap();
         match (class, state) {

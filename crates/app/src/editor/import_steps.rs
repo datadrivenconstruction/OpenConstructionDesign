@@ -44,7 +44,11 @@ fn undo_redo_exact(e: &mut Editor, before: u64, u: usize) {
 
 /// A refused import: same content, same undo stack, no journal record left.
 fn unchanged(e: &Editor, before: u64, u: usize, top: i64) {
-    assert_eq!(hash(e), before, "a failed import leaves the model identical");
+    assert_eq!(
+        hash(e),
+        before,
+        "a failed import leaves the model identical"
+    );
     assert_eq!(e.undo.len(), u, "a failed import pushes no undo step");
     assert_eq!(e.model.op_top().unwrap(), top, "no journal record left");
     assert!(e.model.sql().is_autocommit(), "no transaction left open");
@@ -67,7 +71,9 @@ fn ifc_op(p: &std::path::Path, fail: bool) -> OpFn {
         ddc_io::ifc::import_ifc_path(m, &p)
             .map_err(|e| ddc_model::Error::Invalid(e.to_string()))?;
         if fail {
-            return Err(ddc_model::Error::Invalid("injected after the import".into()));
+            return Err(ddc_model::Error::Invalid(
+                "injected after the import".into(),
+            ));
         }
         Ok(())
     }))
@@ -108,7 +114,9 @@ fn dxf_op(doc: Arc<ddc_io::dxf::DxfDocument>, fail: bool) -> OpFn {
     OpFn(Arc::new(move |m: &mut Model| {
         ddc_io::dxf::import_into(m, &doc).map_err(|e| ddc_model::Error::Invalid(e.to_string()))?;
         if fail {
-            return Err(ddc_model::Error::Invalid("injected after the import".into()));
+            return Err(ddc_model::Error::Invalid(
+                "injected after the import".into(),
+            ));
         }
         Ok(())
     }))

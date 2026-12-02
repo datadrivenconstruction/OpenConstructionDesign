@@ -34,20 +34,46 @@ fn source_rows_stamps_and_versions() {
     assert_eq!(all.len(), 2);
     assert_eq!(all[0].source, "ifc:B", "newest import first");
     assert!(SourceFile::has_file(&all[1]));
-    assert!(!SourceFile::has_file(&all[0]), "no path and no relative path");
+    assert!(
+        !SourceFile::has_file(&all[0]),
+        "no path and no relative path"
+    );
     // find by key, then by content
-    assert_eq!(find_source(m.sql(), "key-a", "").unwrap().as_deref(), Some("ifc:A"));
+    assert_eq!(
+        find_source(m.sql(), "key-a", "").unwrap().as_deref(),
+        Some("ifc:A")
+    );
     assert_eq!(find_source(m.sql(), "other", "").unwrap(), None);
-    let st = FileStamp { hash: "h1".into(), stat: Stat { size: 10, mtime: 5 } };
+    let st = FileStamp {
+        hash: "h1".into(),
+        stat: Stat { size: 10, mtime: 5 },
+    };
     stamp_db(m.sql(), "ifc:A", &st, Some("../a.ifc")).unwrap();
     let a = m.source_file("ifc:A").unwrap().unwrap();
-    assert_eq!((a.content_hash.as_str(), a.size, a.mtime, a.rel_path.as_str()), ("h1", 10, 5, "../a.ifc"));
-    assert_eq!(find_source(m.sql(), "moved", "h1").unwrap().as_deref(), Some("ifc:A"), "by content");
+    assert_eq!(
+        (
+            a.content_hash.as_str(),
+            a.size,
+            a.mtime,
+            a.rel_path.as_str()
+        ),
+        ("h1", 10, 5, "../a.ifc")
+    );
+    assert_eq!(
+        find_source(m.sql(), "moved", "h1").unwrap().as_deref(),
+        Some("ifc:A"),
+        "by content"
+    );
     assert_eq!(find_source(m.sql(), "moved", "nope").unwrap(), None);
     stamp_db(m.sql(), "ifc:A", &st, None).unwrap();
-    assert_eq!(m.source_file("ifc:A").unwrap().unwrap().rel_path, "../a.ifc", "None keeps it");
+    assert_eq!(
+        m.source_file("ifc:A").unwrap().unwrap().rel_path,
+        "../a.ifc",
+        "None keeps it"
+    );
     // stat only
-    m.refresh_source_stat("ifc:A", &Stat { size: 11, mtime: 6 }).unwrap();
+    m.refresh_source_stat("ifc:A", &Stat { size: 11, mtime: 6 })
+        .unwrap();
     let a = m.source_file("ifc:A").unwrap().unwrap();
     assert_eq!((a.size, a.mtime, a.content_hash.as_str()), (11, 6, "h1"));
     // ignore and clear
@@ -56,7 +82,10 @@ fn source_rows_stamps_and_versions() {
     m.ignore_source_version("ifc:A", "").unwrap();
     assert_eq!(m.source_file("ifc:A").unwrap().unwrap().ignored_hash, "");
     // our own write
-    let w = FileStamp { hash: "w1".into(), stat: Stat { size: 12, mtime: 7 } };
+    let w = FileStamp {
+        hash: "w1".into(),
+        stat: Stat { size: 12, mtime: 7 },
+    };
     m.mark_source_written("ifc:A", &w).unwrap();
     let a = m.source_file("ifc:A").unwrap().unwrap();
     assert_eq!((a.written_hash.as_str(), a.size, a.mtime), ("w1", 12, 7));
@@ -88,7 +117,11 @@ fn file_stamp_of_real_files() {
 fn shared_rows_baseline() {
     let m = Model::open(":memory:").unwrap();
     put(&m, "ifc:A", "k", "C:/a.ifc", 1);
-    assert_eq!(m.shared_rows_changed("ifc:A").unwrap(), None, "no baseline recorded");
+    assert_eq!(
+        m.shared_rows_changed("ifc:A").unwrap(),
+        None,
+        "no baseline recorded"
+    );
     note_shared_base(m.sql(), "ifc:A").unwrap();
     assert_eq!(m.shared_rows_changed("ifc:A").unwrap(), Some(false));
     assert_eq!(m.shared_rows_changed("ifc:other").unwrap(), None);

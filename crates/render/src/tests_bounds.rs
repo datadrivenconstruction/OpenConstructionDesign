@@ -119,8 +119,11 @@ fn focus_tall_and_all_match_old() {
     let (m1, m2) = (mesh(7, 50.0, 500.0), mesh(8, 0.5, -300.0));
     let boxes: Vec<Aabb> = [&m1, &m2].iter().map(|m| mesh_box_of(m)).collect();
     let mk = |groups: Vec<Instanced>| {
-        let mut s = Scene::from_parts(vec![Arc::new(m1.clone()), Arc::new(m2.clone())], boxes.clone())
-            .with_instanced(groups);
+        let mut s = Scene::from_parts(
+            vec![Arc::new(m1.clone()), Arc::new(m2.clone())],
+            boxes.clone(),
+        )
+        .with_instanced(groups);
         s.exclude_from_focus(7);
         s
     };

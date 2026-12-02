@@ -86,7 +86,10 @@ fn open_region_is_refused_with_a_message() {
     arm(&mut e, Kind::Room, Lang::En);
     click(&mut e, 3.0, 2.0);
     assert_eq!(rooms(&e), 0);
-    assert_eq!(e.status.as_deref(), Some(msg("tool.err.room_open").as_str()));
+    assert_eq!(
+        e.status.as_deref(),
+        Some(msg("tool.err.room_open").as_str())
+    );
     click(&mut e, 20.0, 20.0);
     assert_eq!(rooms(&e), 0, "outside any walls");
 }
@@ -99,7 +102,10 @@ fn second_click_in_the_same_loop_is_refused() {
     click(&mut e, 3.0, 2.0);
     click(&mut e, 2.0, 1.0);
     assert_eq!(rooms(&e), 1);
-    assert_eq!(e.status.as_deref(), Some(msg("tool.err.room_exists").as_str()));
+    assert_eq!(
+        e.status.as_deref(),
+        Some(msg("tool.err.room_exists").as_str())
+    );
 }
 
 #[test]

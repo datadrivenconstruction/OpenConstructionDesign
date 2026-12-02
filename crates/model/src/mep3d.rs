@@ -405,7 +405,12 @@ mod tests {
     }
 
     /// Bodies of two runs sharing an end point must form one connected solid at the corner.
-    fn corner_components(b: Vec<(Section, Section)>, ends: [(f64, f64, f64); 2], from: (f64, f64, f64), slope: f64) -> Vec<usize> {
+    fn corner_components(
+        b: Vec<(Section, Section)>,
+        ends: [(f64, f64, f64); 2],
+        from: (f64, f64, f64),
+        slope: f64,
+    ) -> Vec<usize> {
         let mut out = vec![];
         for (sa, sb) in b {
             let (mut m, l, s) = model();
@@ -498,7 +503,11 @@ mod tests {
             ),
         ] {
             let n = sets.len();
-            assert_eq!(corner_components(sets, ends, from, 0.0), vec![1; n], "{ends:?} {from:?}");
+            assert_eq!(
+                corner_components(sets, ends, from, 0.0),
+                vec![1; n],
+                "{ends:?} {from:?}"
+            );
         }
     }
 
@@ -507,9 +516,6 @@ mod tests {
         let round = |d| Section::new(Domain::Pipe, Shape::Round { d });
         let ends = [(4.0, 4.0, 3.0); 2];
         let sets = vec![(round(0.05), round(0.05)), (round(0.1), round(0.05))];
-        assert_eq!(
-            corner_components(sets, ends, (0., 0., 3.), 2.0),
-            vec![1, 1]
-        );
+        assert_eq!(corner_components(sets, ends, (0., 0., 3.), 2.0), vec![1, 1]);
     }
 }

@@ -607,7 +607,12 @@ fn entity_strings(es: &[Entity]) -> Vec<String> {
 /// Every non-empty string of `want` must be in `got` (as a multiset). Extra strings in `got`
 /// are fine: the writer adds the mandatory records (layer "0", ByBlock/ByLayer/Continuous,
 /// style "Standard").
-fn all_come_back(what: &str, want: &[String], got: &[String], fold_breaks: bool) -> Result<(), String> {
+fn all_come_back(
+    what: &str,
+    want: &[String],
+    got: &[String],
+    fold_breaks: bool,
+) -> Result<(), String> {
     use super::text::decode_unicode;
     let mut left: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     for g in got {
@@ -641,7 +646,12 @@ pub fn check_text_round_trip(doc: &DxfDocument, back: &DxfDocument) -> Result<()
     for l in &doc.layers {
         let key = decode_unicode(&l.name);
         if let Some(b) = back.layers.iter().find(|b| decode_unicode(&b.name) == key) {
-            all_come_back("layer linetype", &[l.linetype.clone()], &[b.linetype.clone()], false)?;
+            all_come_back(
+                "layer linetype",
+                &[l.linetype.clone()],
+                &[b.linetype.clone()],
+                false,
+            )?;
         }
     }
     all_come_back(
@@ -665,10 +675,20 @@ pub fn check_text_round_trip(doc: &DxfDocument, back: &DxfDocument) -> Result<()
     for blk in &doc.blocks {
         let key = decode_unicode(&blk.name);
         if let Some(b) = back.blocks.iter().find(|b| decode_unicode(&b.name) == key) {
-            all_come_back("block text", &entity_strings(&blk.entities), &entity_strings(&b.entities), true)?;
+            all_come_back(
+                "block text",
+                &entity_strings(&blk.entities),
+                &entity_strings(&b.entities),
+                true,
+            )?;
         }
     }
-    all_come_back("text", &entity_strings(&doc.entities), &entity_strings(&back.entities), true)
+    all_come_back(
+        "text",
+        &entity_strings(&doc.entities),
+        &entity_strings(&back.entities),
+        true,
+    )
 }
 
 pub fn write_file(doc: &DxfDocument, path: &Path) -> Result<(), DxfError> {
@@ -683,8 +703,10 @@ mod ascii_tests {
     const KIT: &str = "\u{41a}\u{443}\u{445}\u{43d}\u{44f}";
 
     fn doc(ver: &str) -> DxfDocument {
-        let mut d = read_str(&format!("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\n{ver}\n0\nENDSEC\n0\nEOF\n"))
-            .unwrap();
+        let mut d = read_str(&format!(
+            "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\n{ver}\n0\nENDSEC\n0\nEOF\n"
+        ))
+        .unwrap();
         d.layers.push(Layer {
             name: KIT.into(),
             flags: 0,
@@ -706,11 +728,17 @@ mod ascii_tests {
             let d = doc(v);
             let back = read_str(&write_string(&d)).unwrap();
             // the writer adds layer "0", ByBlock/ByLayer/Continuous and "Standard"
-            assert!(back.layers.len() + back.ltypes.len() + back.styles.len()
-                > d.layers.len() + d.ltypes.len() + d.styles.len());
+            assert!(
+                back.layers.len() + back.ltypes.len() + back.styles.len()
+                    > d.layers.len() + d.ltypes.len() + d.styles.len()
+            );
             assert_eq!(check_text_round_trip(&d, &back), Ok(()), "{v}");
             let mut bad = back.clone();
-            for l in bad.layers.iter_mut().filter(|l| decode_unicode(&l.name) == KIT) {
+            for l in bad
+                .layers
+                .iter_mut()
+                .filter(|l| decode_unicode(&l.name) == KIT)
+            {
                 l.name = "?????".into();
             }
             assert!(check_text_round_trip(&d, &bad).is_err(), "{v}");
@@ -729,7 +757,9 @@ mod ascii_tests {
     fn pre2007_export_round_trips_text() {
         let d = doc("AC1015");
         let back = read_str(&write_string(&d)).unwrap();
-        let Entity::Text(t) = &back.entities[0] else { panic!("text") };
+        let Entity::Text(t) = &back.entities[0] else {
+            panic!("text")
+        };
         assert_eq!(decode_unicode(&t.text), format!("{KIT} \u{1F600}"));
         assert!(check_text_round_trip(&d, &back).is_ok());
         let mut bad = back.clone();

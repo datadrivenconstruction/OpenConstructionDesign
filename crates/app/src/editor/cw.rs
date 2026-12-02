@@ -618,8 +618,16 @@ impl Editor {
             .map(|c| {
                 let ax = axis(c.spec())?;
                 let len = ax.length();
-                let pad = cw_half(c) + if ax.arc.is_some() { len / N as f64 } else { 0.0 };
-                super::pick_index::bx_of((0..=N).map(|k| ax.point_at(len * k as f64 / N as f64)), pad)
+                let pad = cw_half(c)
+                    + if ax.arc.is_some() {
+                        len / N as f64
+                    } else {
+                        0.0
+                    };
+                super::pick_index::bx_of(
+                    (0..=N).map(|k| ax.point_at(len * k as f64 / N as f64)),
+                    pad,
+                )
             })
             .collect();
         super::pick_index::BoxIndex::build(boxes)
@@ -683,7 +691,10 @@ impl Editor {
                 self.push(Cmd::AddCurtains(specs, ids));
             }
             Err(e) => {
-                self.status = Some(crate::tr("curtain_wall.cw.add_failed", &[("e", &e.to_string())]))
+                self.status = Some(crate::tr(
+                    "curtain_wall.cw.add_failed",
+                    &[("e", &e.to_string())],
+                ))
             }
         }
     }
@@ -729,7 +740,12 @@ impl Editor {
                 });
                 self.push(Cmd::EditCurtain(id, after));
             }
-            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.to_string())])),
+            Err(e) => {
+                self.status = Some(crate::tr(
+                    "curtain_wall.cw.not_changed",
+                    &[("e", &e.to_string())],
+                ))
+            }
         }
     }
 
@@ -768,7 +784,12 @@ impl Editor {
                 ));
                 self.push(Cmd::Panel(id, i, j, p));
             }
-            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.to_string())])),
+            Err(e) => {
+                self.status = Some(crate::tr(
+                    "curtain_wall.cw.not_changed",
+                    &[("e", &e.to_string())],
+                ))
+            }
         }
     }
 
@@ -799,10 +820,18 @@ impl Editor {
             .and_then(|_| self.reload())
         {
             Ok(()) => {
-                self.status = Some(crate::tr("curtain_wall.cw.room_edited", &[("id", &id.to_string())]));
+                self.status = Some(crate::tr(
+                    "curtain_wall.cw.room_edited",
+                    &[("id", &id.to_string())],
+                ));
                 self.push(Cmd::Room(id, after));
             }
-            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.to_string())])),
+            Err(e) => {
+                self.status = Some(crate::tr(
+                    "curtain_wall.cw.not_changed",
+                    &[("e", &e.to_string())],
+                ))
+            }
         }
     }
 
@@ -831,7 +860,12 @@ impl Editor {
                 ));
                 self.push(Cmd::SlabSlope(id, after));
             }
-            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.to_string())])),
+            Err(e) => {
+                self.status = Some(crate::tr(
+                    "curtain_wall.cw.not_changed",
+                    &[("e", &e.to_string())],
+                ))
+            }
         }
     }
 
@@ -885,7 +919,11 @@ pub fn panel_key(k: PanelKind) -> &'static str {
 
 /// Panel type label in an explicit language.
 pub fn panel_label_in(k: PanelKind, lang: impl crate::doc_lang::AsLang) -> String {
-    crate::tr_in(lang.lang(), &format!("curtain_props.cw.kind.{}", panel_key(k)), &[])
+    crate::tr_in(
+        lang.lang(),
+        &format!("curtain_props.cw.kind.{}", panel_key(k)),
+        &[],
+    )
 }
 
 /// Panel type from typed text: the stable key or the label in either language.
@@ -1018,7 +1056,10 @@ pub(crate) mod tests {
     fn cw_default_name_en() {
         let en = crate::tr_lang(false, "curtain_wall.cw.default_name", &[]);
         assert!(!en.is_empty() && !has_cyrillic(&en), "{en}");
-        assert_ne!(en, crate::tr_lang(true, "curtain_wall.cw.default_name", &[]));
+        assert_ne!(
+            en,
+            crate::tr_lang(true, "curtain_wall.cw.default_name", &[])
+        );
         let (e, id) = facade();
         assert_eq!(
             e.curtain(id).unwrap().spec().name,
@@ -1037,7 +1078,9 @@ pub(crate) mod tests {
     pub(crate) fn random_segs(n: usize, side: f64, seed: u64) -> Vec<(V2, V2, f64)> {
         let mut st = seed;
         let mut rnd = move || {
-            st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            st = st
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             (st >> 33) as f64 / (1u64 << 31) as f64
         };
         (0..n)
@@ -1114,7 +1157,10 @@ pub(crate) mod tests {
         e.redo();
         assert!(is_cw(&e), "redone wall not picked");
         // matches the full scan after each step
-        assert_eq!(e.cw_pick(p).filter(|g| matches!(g.0, Sel::Curtain(_))), cw_pick_scan(&e, p));
+        assert_eq!(
+            e.cw_pick(p).filter(|g| matches!(g.0, Sel::Curtain(_))),
+            cw_pick_scan(&e, p)
+        );
     }
 
     #[test]

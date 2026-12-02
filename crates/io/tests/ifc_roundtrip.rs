@@ -69,19 +69,20 @@ fn building() -> Model {
         holes: vec![],
     })
     .unwrap();
-    let roof = m.add_roof(&RoofSpec {
-        level: l1,
-        slab_type: st,
-        offset: 3.0,
-        overhang: 0.3,
-        fascia: 0.0,
-        kind: RoofKind::Footprint {
-            ring: p.to_vec(),
-            slopes: vec![Some(30.0), None, Some(30.0), None],
-            mansard: None,
-        },
-    })
-    .unwrap();
+    let roof = m
+        .add_roof(&RoofSpec {
+            level: l1,
+            slab_type: st,
+            offset: 3.0,
+            overhang: 0.3,
+            fascia: 0.0,
+            kind: RoofKind::Footprint {
+                ring: p.to_vec(),
+                slopes: vec![Some(30.0), None, Some(30.0), None],
+                mansard: None,
+            },
+        })
+        .unwrap();
     // gable ends: every outer wall top follows the roof underside
     for &wall in &w {
         m.attach_wall_top(wall, roof).unwrap();
@@ -170,9 +171,15 @@ const CLASSES: &[(&str, &str)] = &[
     ("window", "SELECT count(*) FROM opening WHERE kind='window'"),
     ("stair", "SELECT count(*) FROM stair"),
     ("mesh", "SELECT count(*) FROM mesh"),
-    ("wall volume, l", "SELECT CAST(round(sum(volume) * 1000) AS INTEGER) FROM wall_qty"),
+    (
+        "wall volume, l",
+        "SELECT CAST(round(sum(volume) * 1000) AS INTEGER) FROM wall_qty",
+    ),
     // whole litres: tessellation noise stays below, a changed roof shape does not
-    ("roof volume, l", "SELECT CAST(round(sum(volume) * 1000) AS INTEGER) FROM roof_qty"),
+    (
+        "roof volume, l",
+        "SELECT CAST(round(sum(volume) * 1000) AS INTEGER) FROM roof_qty",
+    ),
 ];
 
 fn counts(m: &Model) -> Vec<(&'static str, i64)> {
@@ -189,7 +196,12 @@ fn wall_types(m: &Model) -> Vec<String> {
         .unwrap();
     let mut v: Vec<String> = st
         .query_map([], |r| {
-            Ok(format!("{} {} {}", r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, f64>(2)?))
+            Ok(format!(
+                "{} {} {}",
+                r.get::<_, String>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, f64>(2)?
+            ))
         })
         .unwrap()
         .map(Result::unwrap)
@@ -219,7 +231,8 @@ fn round_trip(schema: IfcSchema) {
         "{schema:?}: wall types of the walls changed"
     );
     assert_eq!(
-        before, after,
+        before,
+        after,
         "{schema:?}: per-class counts changed; not native: {:?}; warnings: {:?}",
         rep.not_native(),
         rep.warnings
@@ -249,11 +262,18 @@ fn different_models_get_different_project_guids() {
         let ta = export_ifc_with(&a, &opts(schema)).unwrap().0;
         let ta2 = export_ifc_with(&a, &opts(schema)).unwrap().0;
         let tb = export_ifc_with(&b, &opts(schema)).unwrap().0;
-        assert_eq!(project_guid(&ta), project_guid(&ta2), "{schema:?}: re-export must keep the id");
-        assert_ne!(project_guid(&ta), project_guid(&tb), "{schema:?}: two models share one id");
+        assert_eq!(
+            project_guid(&ta),
+            project_guid(&ta2),
+            "{schema:?}: re-export must keep the id"
+        );
+        assert_ne!(
+            project_guid(&ta),
+            project_guid(&tb),
+            "{schema:?}: two models share one id"
+        );
     }
 }
-
 
 /// A file from another program has no exact member data: beams and columns are read from their
 /// tessellated prisms and keep their class, a vertical beam included.
@@ -262,14 +282,20 @@ fn members_from_geometry_keep_their_class() {
     for schema in [IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
         let m = building();
         let (text, _) = export_ifc_with(&m, &opts(schema)).unwrap();
-        assert!(text.contains("'DDC_Member'"), "{schema:?}: fixture layout changed");
+        assert!(
+            text.contains("'DDC_Member'"),
+            "{schema:?}: fixture layout changed"
+        );
         let text = text.replace("'DDC_Member'", "'Other_Member'");
         let mut back = Model::open(":memory:").unwrap();
         let rep = import_ifc(&mut back, text.as_bytes()).unwrap();
         for (class, q) in [
             ("beam", "SELECT count(*) FROM beam"),
             ("column", "SELECT count(*) FROM col"),
-            ("vertical beam", "SELECT count(*) FROM beam WHERE abs(az - bz) > 1"),
+            (
+                "vertical beam",
+                "SELECT count(*) FROM beam WHERE abs(az - bz) > 1",
+            ),
         ] {
             assert_eq!(
                 count(&m, q),
@@ -300,12 +326,19 @@ fn a_mesh_is_exported_with_its_material() {
         material: "oak".into(),
         ifc: None,
         frame: SolidFrame::default(),
-        form: SolidForm::Extrusion { profile: SolidSection::polygon(sq), start: 0.0, end: 2.0 },
+        form: SolidForm::Extrusion {
+            profile: SolidSection::polygon(sq),
+            start: 0.0,
+            end: 2.0,
+        },
     })
     .unwrap();
     let (text, _) = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap();
     // without our own body data the proxy is another program's: it is read as a mesh
-    assert!(text.contains("'DDC_GenericSolid'"), "fixture layout changed");
+    assert!(
+        text.contains("'DDC_GenericSolid'"),
+        "fixture layout changed"
+    );
     let text = text.replace("'DDC_GenericSolid'", "'Other_Body'");
     let mut back = Model::open(":memory:").unwrap();
     import_ifc(&mut back, text.as_bytes()).unwrap();

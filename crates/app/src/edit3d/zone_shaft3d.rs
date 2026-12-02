@@ -54,7 +54,12 @@ pub(super) fn zones(ed: &Editor, level: i64) -> Vec<Part> {
         let Some((x, y)) = crate::tools::zone_anchor(m, &z, level) else {
             continue;
         };
-        let ring = vec![(x - h, y - h), (x + h, y - h), (x + h, y + h), (x - h, y + h)];
+        let ring = vec![
+            (x - h, y - h),
+            (x + h, y - h),
+            (x + h, y + h),
+            (x - h, y + h),
+        ];
         let Some(mesh) = prism(&[ring], z0, PAD) else {
             continue;
         };

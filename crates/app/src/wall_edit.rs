@@ -476,7 +476,11 @@ impl WallEdit {
             let label = crate::tr("edit_panels.we.void_face", &[]);
             let clicked = ui
                 .add_enabled_ui(face.is_some(), |ui| {
-                    Button::secondary(&label).small().tooltip(&tip, "").show(ui, th).clicked()
+                    Button::secondary(&label)
+                        .small()
+                        .tooltip(&tip, "")
+                        .show(ui, th)
+                        .clicked()
                 })
                 .inner;
             if clicked {
@@ -529,15 +533,33 @@ impl WallEdit {
                         edits.push((k, SweepField::Left, if i == 0 { 1.0 } else { 0.0 }));
                     }
                     let (mut s0, mut s1) = (sw.s0, sw.s1);
-                    if opt_field::len(ui, &crate::tr("wall_stack.we.from", &[]), &mut s0, (0.0, len), u) {
+                    if opt_field::len(
+                        ui,
+                        &crate::tr("wall_stack.we.from", &[]),
+                        &mut s0,
+                        (0.0, len),
+                        u,
+                    ) {
                         edits.push((k, SweepField::From, s0));
                     }
-                    if opt_field::len(ui, &crate::tr("wall_stack.we.to", &[]), &mut s1, (0.0, len), u) {
+                    if opt_field::len(
+                        ui,
+                        &crate::tr("wall_stack.we.to", &[]),
+                        &mut s1,
+                        (0.0, len),
+                        u,
+                    ) {
                         edits.push((k, SweepField::To, s1));
                     }
                     let z0 = Self::sweep_bottom(sw);
                     let mut z = z0;
-                    if opt_field::len(ui, &crate::tr("wall_stack.we.bottom", &[]), &mut z, (0.0, height), u) {
+                    if opt_field::len(
+                        ui,
+                        &crate::tr("wall_stack.we.bottom", &[]),
+                        &mut z,
+                        (0.0, height),
+                        u,
+                    ) {
                         edits.push((k, SweepField::Bottom, z));
                     }
                     let tip = crate::tr("wall_stack.we.delete_tip", &[]);
@@ -573,8 +595,12 @@ impl WallEdit {
             return Err(crate::tr("length_input.opt.bad_length", &[]));
         }
         match f {
-            SweepField::From if v >= sw.s1 => return Err(crate::tr("wall_stack.we.from_after_to", &[])),
-            SweepField::To if v <= sw.s0 => return Err(crate::tr("wall_stack.we.from_after_to", &[])),
+            SweepField::From if v >= sw.s1 => {
+                return Err(crate::tr("wall_stack.we.from_after_to", &[]))
+            }
+            SweepField::To if v <= sw.s0 => {
+                return Err(crate::tr("wall_stack.we.from_after_to", &[]))
+            }
             SweepField::From => sw.s0 = v,
             SweepField::To => sw.s1 = v,
             SweepField::Left => sw.left = v > 0.5,
@@ -675,11 +701,25 @@ impl WallEdit {
                         crate::tr("edit_panels.we.no_join", &[])
                     };
                     let node = if c.degree > 2 {
-                        crate::tr("edit_panels.we.node", &[("n", c.degree.to_string().as_str())])
+                        crate::tr(
+                            "edit_panels.we.node",
+                            &[("n", c.degree.to_string().as_str())],
+                        )
                     } else {
                         String::new()
                     };
-                    crate::tr("edit_panels.we.join", &[("kind", kind.as_str()), ("a", runs.iter().filter(|x| **x).count().to_string().as_str()), ("b", runs.len().to_string().as_str()), ("node", node.as_str())])
+                    crate::tr(
+                        "edit_panels.we.join",
+                        &[
+                            ("kind", kind.as_str()),
+                            (
+                                "a",
+                                runs.iter().filter(|x| **x).count().to_string().as_str(),
+                            ),
+                            ("b", runs.len().to_string().as_str()),
+                            ("node", node.as_str()),
+                        ],
+                    )
                 },
                 egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION),
                 t.text_dim,
@@ -863,7 +903,8 @@ impl WallEdit {
             let resp = ui.put(at, egui::TextEdit::singleline(text).desired_width(110.0));
             resp.request_focus();
             if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                let v = crate::units::parse_locale_number(text.trim(), crate::units::ui_decimal_mark());
+                let v =
+                    crate::units::parse_locale_number(text.trim(), crate::units::ui_decimal_mark());
                 done = Some((*k, *which, v));
             } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 done = Some((*k, *which, Ok(f64::NAN)));
@@ -962,14 +1003,41 @@ impl WallEdit {
             .layer_info
             .iter()
             .map(|(n, th, pr, core)| {
-                let core_s = if *core { crate::tr("edit_panels.we.core", &[]) } else { String::new() };
-                crate::tr("edit_panels.we.layer", &[("name", n.as_str()), ("mm", format!("{:.0}", th * 1000.0).as_str()), ("pr", pr.to_string().as_str()), ("core", core_s.as_str())])
+                let core_s = if *core {
+                    crate::tr("edit_panels.we.core", &[])
+                } else {
+                    String::new()
+                };
+                crate::tr(
+                    "edit_panels.we.layer",
+                    &[
+                        ("name", n.as_str()),
+                        ("mm", format!("{:.0}", th * 1000.0).as_str()),
+                        ("pr", pr.to_string().as_str()),
+                        ("core", core_s.as_str()),
+                    ],
+                )
             })
             .collect();
         p.text(
             Pos2::new(r.min.x + 8.0, r.min.y + 8.0),
             egui::Align2::LEFT_TOP,
-            crate::tr("edit_panels.we.totals", &[("wrap", st.at_inserts.as_str()), ("add", format!("{add:.4}").as_str()), ("cut", cut.iter().map(|c| format!("{c:.4}")).collect::<Vec<_>>().join(" · ").as_str()), ("layers", layers.as_str())]),
+            crate::tr(
+                "edit_panels.we.totals",
+                &[
+                    ("wrap", st.at_inserts.as_str()),
+                    ("add", format!("{add:.4}").as_str()),
+                    (
+                        "cut",
+                        cut.iter()
+                            .map(|c| format!("{c:.4}"))
+                            .collect::<Vec<_>>()
+                            .join(" · ")
+                            .as_str(),
+                    ),
+                    ("layers", layers.as_str()),
+                ],
+            ),
             egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION),
             t.text,
         );
@@ -1065,7 +1133,11 @@ mod tests {
             assert!((back - ft).abs() < 1e-3, "{u:?}");
         }
         // bottom moves the whole profile and keeps its shape
-        let h0 = w.sweeps[k].profile.iter().map(|q| q.y).fold(f64::MIN, f64::max)
+        let h0 = w.sweeps[k]
+            .profile
+            .iter()
+            .map(|q| q.y)
+            .fold(f64::MIN, f64::max)
             - WallEdit::sweep_bottom(&w.sweeps[k]);
         w.set_sweep(k, SweepField::Bottom, 2.0).unwrap();
         let sw = &w.sweeps[k];
@@ -1081,7 +1153,10 @@ mod tests {
         let k = w.sweeps.len() - 1;
         let before = w.sweeps[k].clone();
         for bad in ["", "abc", "1..2", "--3"] {
-            assert!(from_display_mark(bad, Units::Metric, R, DecimalMark::Point).is_err(), "{bad:?}");
+            assert!(
+                from_display_mark(bad, Units::Metric, R, DecimalMark::Point).is_err(),
+                "{bad:?}"
+            );
         }
         assert!(from_display_mark("1,5", Units::Metric, R, DecimalMark::Point).is_err());
         assert!(w.set_sweep(k, SweepField::Bottom, f64::NAN).is_err());
@@ -1091,7 +1166,10 @@ mod tests {
         assert!(!e.is_empty() && !e.starts_with("wall_stack."), "{e}");
         assert!(w.set_sweep(k, SweepField::To, s0).is_err());
         assert!(w.set_sweep(99, SweepField::From, 0.1).is_err());
-        assert_eq!(w.sweeps[k], before, "refused values leave the profile as it was");
+        assert_eq!(
+            w.sweeps[k], before,
+            "refused values leave the profile as it was"
+        );
     }
 
     #[test]
@@ -1116,7 +1194,14 @@ mod tests {
     fn edit_window_uses_the_kit_only() {
         let src = include_str!("wall_edit.rs");
         let body = src.split("#[cfg(test)]").next().unwrap();
-        for raw in ["DragValue", "ComboBox", "ui.button(", "small_button", "selectable_label", ".checkbox("] {
+        for raw in [
+            "DragValue",
+            "ComboBox",
+            "ui.button(",
+            "small_button",
+            "selectable_label",
+            ".checkbox(",
+        ] {
             assert!(!body.contains(raw), "raw widget left: {raw}");
         }
         assert!(body.contains("opt_field::len"));

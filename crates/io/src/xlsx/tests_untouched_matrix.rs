@@ -33,7 +33,11 @@ fn spec(name: &str, t: ParamType, per_type: bool, cats: &[&str]) -> ParamSpec {
         name: name.into(),
         ptype: t,
         per_type,
-        unit: if t == ParamType::Number { "kg".into() } else { String::new() },
+        unit: if t == ParamType::Number {
+            "kg".into()
+        } else {
+            String::new()
+        },
         group: String::new(),
         guid: None,
         categories: cats.iter().map(|c| c.to_string()).collect(),
@@ -41,7 +45,12 @@ fn spec(name: &str, t: ParamType, per_type: bool, cats: &[&str]) -> ParamSpec {
 }
 
 fn pv(param: i64, kind: &str, id: i64, v: PVal) -> ParamSet {
-    ParamSet { param, kind: kind.into(), id, value: Some(v) }
+    ParamSet {
+        param,
+        kind: kind.into(),
+        id,
+        value: Some(v),
+    }
 }
 
 /// Walls with a door, a column, a beam, a roof and a ceiling; with fractional dimensions so
@@ -68,10 +77,22 @@ fn model(params: bool) -> Model {
         };
         walls.push(m.add_wall(&w).unwrap());
     }
-    let door = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    let door = OpeningSpec {
+        along: 1.0,
+        width: 0.9,
+        sill: 0.0,
+        height: 2.1,
+        kind: "door".into(),
+    };
     m.add_opening(walls[0], &door).unwrap();
     let st = m
-        .add_slab_type("deck", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }])
+        .add_slab_type(
+            "deck",
+            &[LayerSpec {
+                material: "concrete".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let mt = m
         .add_member_type("C400", &MemberShape::Rect { b: 0.4, h: 0.4 }, "concrete")
@@ -110,20 +131,46 @@ fn model(params: bool) -> Model {
         offset: 3.0,
         overhang: 0.3,
         fascia: 0.2,
-        kind: RoofKind::Footprint { ring: ring(), slopes: vec![Some(30.0); 4], mansard: None },
+        kind: RoofKind::Footprint {
+            ring: ring(),
+            slopes: vec![Some(30.0); 4],
+            mansard: None,
+        },
     })
     .unwrap();
-    m.add_ceiling(&CeilingSpec { level: lv, slab_type: st, height: 2.7, outer: ring(), holes: vec![] })
-        .unwrap();
+    m.add_ceiling(&CeilingSpec {
+        level: lv,
+        slab_type: st,
+        height: 2.7,
+        outer: ring(),
+        holes: vec![],
+    })
+    .unwrap();
     if params {
-        let len = m.add_param(&spec("Offset", ParamType::Length, false, &["wall", "col"])).unwrap();
-        let area = m.add_param(&spec("Paint", ParamType::Area, false, &["wall"])).unwrap();
-        let vol = m.add_param(&spec("Fill", ParamType::Volume, false, &["wall"])).unwrap();
-        let num = m.add_param(&spec("Load", ParamType::Number, false, &["wall", "col"])).unwrap();
-        let int = m.add_param(&spec("Count", ParamType::Int, false, &["wall"])).unwrap();
-        let txt = m.add_param(&spec("Zone", ParamType::Text, false, &["wall"])).unwrap();
-        let yes = m.add_param(&spec("Rated", ParamType::YesNo, false, &["wall"])).unwrap();
-        let tlen = m.add_param(&spec("Cover", ParamType::Length, true, &["col", "beam"])).unwrap();
+        let len = m
+            .add_param(&spec("Offset", ParamType::Length, false, &["wall", "col"]))
+            .unwrap();
+        let area = m
+            .add_param(&spec("Paint", ParamType::Area, false, &["wall"]))
+            .unwrap();
+        let vol = m
+            .add_param(&spec("Fill", ParamType::Volume, false, &["wall"]))
+            .unwrap();
+        let num = m
+            .add_param(&spec("Load", ParamType::Number, false, &["wall", "col"]))
+            .unwrap();
+        let int = m
+            .add_param(&spec("Count", ParamType::Int, false, &["wall"]))
+            .unwrap();
+        let txt = m
+            .add_param(&spec("Zone", ParamType::Text, false, &["wall"]))
+            .unwrap();
+        let yes = m
+            .add_param(&spec("Rated", ParamType::YesNo, false, &["wall"]))
+            .unwrap();
+        let tlen = m
+            .add_param(&spec("Cover", ParamType::Length, true, &["col", "beam"]))
+            .unwrap();
         let mut sets = vec![
             pv(len, "col", col, PVal::Num(0.1234)),
             pv(num, "col", col, PVal::Num(2.5)),
@@ -145,7 +192,9 @@ fn model(params: bool) -> Model {
 }
 
 fn ops(m: &Model) -> i64 {
-    m.sql().query_row("SELECT COUNT(*) FROM op", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT COUNT(*) FROM op", [], |r| r.get(0))
+        .unwrap()
 }
 
 /// Numbers typed as text the way a spreadsheet shows them in the book's mark.
@@ -170,7 +219,10 @@ fn all_numbers_as_text(sheet: &str, g: &mut Vec<Vec<Data>>, comma: bool) {
         .map(|(j, h)| {
             let h = h.to_string().to_lowercase();
             let h = h.trim().trim_end_matches("(read-only)").trim().to_string();
-            j == 0 || h == "id" || h.ends_with(" id") || ["pos", "wall", "wtype", "stype"].contains(&h.as_str())
+            j == 0
+                || h == "id"
+                || h.ends_with(" id")
+                || ["pos", "wall", "wtype", "stype"].contains(&h.as_str())
         })
         .collect();
     for row in g.iter_mut().skip(1) {
@@ -223,8 +275,12 @@ fn one(params: bool, u: Units, comma: bool, pro: bool, text: bool) -> Result<(),
         u8::from(text)
     );
     let p = tmp(&tag);
-    let style = if pro { Style::professional(HashMap::new()) } else { Style::default() }
-        .with_number_format(comma, "");
+    let style = if pro {
+        Style::professional(HashMap::new())
+    } else {
+        Style::default()
+    }
+    .with_number_format(comma, "");
     export_xlsx_styled(&m, &p, &p, u, &[], &style)?;
     let src = if text {
         let q = tmp(&format!("{tag}_text"));
@@ -234,7 +290,11 @@ fn one(params: bool, u: Units, comma: bool, pro: bool, text: bool) -> Result<(),
         p
     };
     let before = ops(&m);
-    let preview = ImportOptions { apply: false, delete_missing: false, new_params: false };
+    let preview = ImportOptions {
+        apply: false,
+        delete_missing: false,
+        new_params: false,
+    };
     let rep = import_xlsx_with(&mut m, &src, preview)?;
     noop(&rep).map_err(|e| format!("preview: {e}"))?;
     let rep = import_xlsx(&mut m, &src)?;
@@ -264,7 +324,12 @@ fn matrix(params: bool) {
             }
         }
     }
-    assert!(bad.is_empty(), "{} of 16 cells fail:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} of 16 cells fail:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
 
 #[test]

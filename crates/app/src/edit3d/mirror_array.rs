@@ -27,13 +27,13 @@ use super::snap::SnapKind;
 use super::xform::Xform;
 use super::{fmt_len, paint, parse_value, tr, Edit3d, Tool};
 use crate::editor::{Editor, OpFn};
+use crate::elem::{self, Cap};
 use crate::modify_opts as mo;
+use crate::shell::EditorApp;
 use crate::units::Units;
 use ddc_ui::theme::{control, space, Role};
 use ddc_ui::widgets::{self, field::TextField, Button};
 use ddc_ui::Theme;
-use crate::elem::{self, Cap};
-use crate::shell::EditorApp;
 
 /// Most placements an array takes (the same limit as in the plan).
 pub const MAX_COUNT: usize = 200;
@@ -187,11 +187,7 @@ pub fn classify(m: &Model, sel: &[Target], mirror: bool) -> Plan {
 pub fn why(ru: bool, skipped: &[(Cat, &'static str)]) -> String {
     let mut out: Vec<String> = vec![];
     for (c, r) in skipped {
-        let s = format!(
-            "{}: {}",
-            tr(ru, &format!("e3d.cat.{}", c.key())),
-            tr(ru, r)
-        );
+        let s = format!("{}: {}", tr(ru, &format!("e3d.cat.{}", c.key())), tr(ru, r));
         if !out.contains(&s) {
             out.push(s);
         }
@@ -270,14 +266,23 @@ fn reason_for(
     let count_ok = |t: &str| {
         !t.is_empty()
             && t.bytes().all(|b| b.is_ascii_digit())
-            && t.parse::<usize>().is_ok_and(|c| (2..=MAX_COUNT).contains(&c))
+            && t.parse::<usize>()
+                .is_ok_and(|c| (2..=MAX_COUNT).contains(&c))
     };
     if n.is_some_and(|t| !count_ok(t)) {
         let (lo, hi) = (2.to_string(), MAX_COUNT.to_string());
-        return Some(crate::tr_lang(ru, "offset_opts.count_bad", &[("min", &lo), ("max", &hi)]));
+        return Some(crate::tr_lang(
+            ru,
+            "offset_opts.count_bad",
+            &[("min", &lo), ("max", &hi)],
+        ));
     }
     if !rest.is_empty() && parse(rest, radial).is_none() {
-        let key = if radial { "x3d.bad_angle" } else { "length_input.opt.bad_length" };
+        let key = if radial {
+            "x3d.bad_angle"
+        } else {
+            "length_input.opt.bad_length"
+        };
         return Some(crate::tr_lang(ru, key, &[]));
     }
     None
@@ -316,7 +321,11 @@ fn bar_ui(
                 let (lin, rad) = (t("x3d.linear"), t("mt.radial"));
                 let sel = usize::from(ma.kind == ArrayKind::Radial);
                 if let Some(i) = widgets::segmented(ui, th, &[lin.as_str(), rad.as_str()], sel) {
-                    ma.kind = if i == 0 { ArrayKind::Linear } else { ArrayKind::Radial };
+                    ma.kind = if i == 0 {
+                        ArrayKind::Linear
+                    } else {
+                        ArrayKind::Radial
+                    };
                 }
                 widgets::vdivider(ui, th, th.d().control);
                 mo::count_field(ui, th, ru, &mut ma.count);
@@ -360,7 +369,10 @@ fn bar_ui(
             widgets::vdivider(ui, th, th.d().control);
             let primary = ui
                 .add_enabled_ui(ok, |ui| {
-                    Button::primary(&t("x3d.apply")).small().tooltip("", "Enter").show(ui, th)
+                    Button::primary(&t("x3d.apply"))
+                        .small()
+                        .tooltip("", "Enter")
+                        .show(ui, th)
                 })
                 .inner;
             apply |= primary.clicked();
@@ -377,12 +389,19 @@ fn bar_ui(
             widgets::elided_label(ui, why, th.font(Role::Caption), th.sem().error);
         }
     });
-    BarOut { apply, cancel, apply_ok: reason.is_none(), reason }
+    BarOut {
+        apply,
+        cancel,
+        apply_ok: reason.is_none(),
+        reason,
+    }
 }
 
 /// True when the hovered wall is one of the elements being mirrored.
 fn axis_wall_selected(hover: Option<Target>, plan: &Plan) -> bool {
-    hover.is_some_and(|h| h.cat == Cat::Wall && plan.ok.iter().any(|(t, _)| t.cat == h.cat && t.id == h.id))
+    hover.is_some_and(|h| {
+        h.cat == Cat::Wall && plan.ok.iter().any(|(t, _)| t.cat == h.cat && t.id == h.id)
+    })
 }
 
 // ---- geometry of the preview (pure) ----
@@ -416,7 +435,8 @@ pub fn split_typed(s: &str) -> (Option<&str>, &str) {
     // only number-shaped heads before a number are counts: `1.5 3000` is a bad count,
     // `12 ft 6 in` and `2' 6"` stay one value
     let numeric = a.chars().any(|c| c.is_ascii_digit())
-        && a.chars().all(|c| c.is_ascii_digit() || ".,+-\u{2212}".contains(c));
+        && a.chars()
+            .all(|c| c.is_ascii_digit() || ".,+-\u{2212}".contains(c));
     let next_is_number = b.starts_with(|c: char| c.is_ascii_digit() || c == '.' || c == ',');
     if numeric && next_is_number && !group && !fraction {
         return (Some(a), b);
@@ -463,10 +483,12 @@ pub fn read_typed(
     let (n, rest) = split_typed(s);
     let count = match n {
         None => None,
-        Some(t) if !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()) => match t.parse::<usize>() {
-            Ok(c) if (2..=MAX_COUNT).contains(&c) => Some(c),
-            _ => return Err(TypedErr::Count),
-        },
+        Some(t) if !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()) => {
+            match t.parse::<usize>() {
+                Ok(c) if (2..=MAX_COUNT).contains(&c) => Some(c),
+                _ => return Err(TypedErr::Count),
+            }
+        }
         Some(_) => return Err(TypedErr::Count),
     };
     if rest.is_empty() {
@@ -667,7 +689,10 @@ impl Edit3d {
     /// through that point, so the next click lands under the cursor, not on the level behind it.
     pub(super) fn ma_plane(&self) -> super::plane::WorkPlane {
         let mut wp = self.plane;
-        if let (true, Some(a)) = (matches!(self.tool, Tool::Mirror | Tool::Array) && wp.is_horizontal(), self.ma.pts.first()) {
+        if let (true, Some(a)) = (
+            matches!(self.tool, Tool::Mirror | Tool::Array) && wp.is_horizontal(),
+            self.ma.pts.first(),
+        ) {
             wp.origin.z = a.z;
         }
         wp
@@ -793,7 +818,9 @@ impl Edit3d {
         let out = egui::Area::new(egui::Id::new("ddc.x3d.bar"))
             .order(ddc_ui::z::Z::Canvas.order())
             .fixed_pos(bar_origin(rect))
-            .show(ui.ctx(), |ui| bar_ui(ui, &th, ru, units, mirror, ma, &parse));
+            .show(ui.ctx(), |ui| {
+                bar_ui(ui, &th, ru, units, mirror, ma, &parse)
+            });
         let b = out.inner;
         self.ma.bar = Some(out.response.rect);
         (b.apply, b.cancel)
@@ -843,7 +870,13 @@ impl Edit3d {
         };
         // the first point keeps the height it was picked at (a face, an edge), the next ones its plane
         let wp = self.ma_plane();
-        let cur = pt.map(|p| if self.ma.pts.is_empty() { p } else { wp.project(p) });
+        let cur = pt.map(|p| {
+            if self.ma.pts.is_empty() {
+                p
+            } else {
+                wp.project(p)
+            }
+        });
         if cur.is_some() {
             self.ma.last = cur;
         }
@@ -872,16 +905,45 @@ impl Edit3d {
             if let Some((a, b)) = valid {
                 let d = (b - a).normalize_or_zero();
                 let e = cam.m_per_px(a) * 40.0;
-                paint::dashed(painter, cam, a - d * e, b + d * e, Stroke::new(1.5, ov.snap));
-                draw_ghost(painter, cam, bodies, scene, &idx, &[Xform::Mirror { a, b }], ghost_col);
+                paint::dashed(
+                    painter,
+                    cam,
+                    a - d * e,
+                    b + d * e,
+                    Stroke::new(1.5, ov.snap),
+                );
+                draw_ghost(
+                    painter,
+                    cam,
+                    bodies,
+                    scene,
+                    &idx,
+                    &[Xform::Mirror { a, b }],
+                    ghost_col,
+                );
             }
             if let (Some((_, _, key)), Some(p)) = (cand, pointer) {
                 let txt = tr(self.ru, key);
-                paint::label(painter, p + Vec2::new(16.0, 16.0), &txt, fg, bg, Some(ov.snap));
+                paint::label(
+                    painter,
+                    p + Vec2::new(16.0, 16.0),
+                    &txt,
+                    fg,
+                    bg,
+                    Some(ov.snap),
+                );
             }
             if let Some(a) = self.ma.pts.first().copied() {
                 if let Some(at) = cam.to_screen(a) {
-                    paint::grip(painter, at, paint::Glyph::Square, Vec2::ZERO, true, ov.snap, ov);
+                    paint::grip(
+                        painter,
+                        at,
+                        paint::Glyph::Square,
+                        Vec2::ZERO,
+                        true,
+                        ov.snap,
+                        ov,
+                    );
                 }
             }
             let go = apply || click || enter;
@@ -913,7 +975,14 @@ impl Edit3d {
             // refused text is never replaced by the cursor or the count field: nothing applies
             let msg = tr(self.ru, e.key());
             if let Some(p) = pointer {
-                paint::label(painter, p + Vec2::new(16.0, 16.0), &msg, fg, bg, Some(ov.snap));
+                paint::label(
+                    painter,
+                    p + Vec2::new(16.0, 16.0),
+                    &msg,
+                    fg,
+                    bg,
+                    Some(ov.snap),
+                );
             }
             if ed.status.as_deref() != Some(msg.as_str()) {
                 ed.status = Some(msg);
@@ -947,7 +1016,9 @@ impl Edit3d {
                 linear_geometry(base, c, count, self.ma.fit, typed_v, self.plane.u)
             }
             (ArrayKind::Radial, Some(c)) => {
-                let exact = self.snap.is_some_and(|s| !matches!(s.kind, SnapKind::Plane));
+                let exact = self
+                    .snap
+                    .is_some_and(|s| !matches!(s.kind, SnapKind::Plane));
                 let step = if exact {
                     0.0
                 } else if shift {
@@ -960,7 +1031,15 @@ impl Edit3d {
             _ => None,
         };
         if let Some(at) = cam.to_screen(base) {
-            paint::grip(painter, at, paint::Glyph::Square, Vec2::ZERO, true, ov.snap, ov);
+            paint::grip(
+                painter,
+                at,
+                paint::Glyph::Square,
+                Vec2::ZERO,
+                true,
+                ov.snap,
+                ov,
+            );
         }
         let Some(g) = geo else {
             if apply || enter {
@@ -992,7 +1071,14 @@ impl Edit3d {
                 paint::dashed(painter, cam, base, c, Stroke::new(1.0, ov.snap));
                 if let Some(mid) = cam.to_screen(arc[16]) {
                     let txt = format!("{:.1}\u{b0}  \u{d7}{count}", total.to_degrees());
-                    paint::label(painter, mid + Vec2::new(10.0, -10.0), &txt, fg, bg, Some(ov.snap));
+                    paint::label(
+                        painter,
+                        mid + Vec2::new(10.0, -10.0),
+                        &txt,
+                        fg,
+                        bg,
+                        Some(ov.snap),
+                    );
                 }
             }
             _ => {}
@@ -1024,7 +1110,12 @@ pub fn route_3d_only(a: &mut EditorApp, op: crate::modify_tools::Op) -> bool {
         return false;
     }
     a.view.e3.take_outside_sel(&a.ed);
-    let only3d = a.view.e3.sel.iter().any(|t| t.sel().is_none() || t.cat == Cat::Panel);
+    let only3d = a
+        .view
+        .e3
+        .sel
+        .iter()
+        .any(|t| t.sel().is_none() || t.cat == Cat::Panel);
     only3d && route(a, op)
 }
 
@@ -1074,7 +1165,10 @@ mod tests {
     fn second_point_lies_on_the_plane_through_the_first() {
         let mut e = Edit3d::default();
         let at = Vec3::new(2.0, 1.0, 4.8);
-        let r = ddc_render::Ray { origin: Vec3::new(10.0, -6.0, 20.0), dir: (at - Vec3::new(10.0, -6.0, 20.0)).normalize() };
+        let r = ddc_render::Ray {
+            origin: Vec3::new(10.0, -6.0, 20.0),
+            dir: (at - Vec3::new(10.0, -6.0, 20.0)).normalize(),
+        };
         for tool in [Tool::Array, Tool::Mirror] {
             e.tool = tool;
             e.ma.pts = vec![Vec3::new(0.0, 0.0, 4.8)];
@@ -1172,7 +1266,11 @@ mod tests {
             // units in the spacing
             val(read_typed("5 2 m", false, Metric, mark), Some(5), 2.0);
             val(read_typed("5 1 200 mm", false, Metric, mark), Some(5), 1.2);
-            val(read_typed("4 2' 6\"", false, Imperial, mark), Some(4), 0.762);
+            val(
+                read_typed("4 2' 6\"", false, Imperial, mark),
+                Some(4),
+                0.762,
+            );
             assert_eq!(read_typed("  ", false, Metric, mark), Ok((None, None)));
             assert_eq!(read_typed("6;", false, Metric, mark), Ok((Some(6), None)));
         }
@@ -1182,8 +1280,14 @@ mod tests {
         val(read_typed("3,5", false, Metric, ru), None, 0.0035);
         val(read_typed("4 3,5", false, Metric, ru), Some(4), 0.0035);
         // ambiguous in English: refused with the decimal-point message, not read as 35
-        assert_eq!(read_typed("3,5", false, Metric, en), Err(TypedErr::CommaDecimal));
-        assert_eq!(read_typed("4 3,5", false, Metric, en), Err(TypedErr::CommaDecimal));
+        assert_eq!(
+            read_typed("3,5", false, Metric, en),
+            Err(TypedErr::CommaDecimal)
+        );
+        assert_eq!(
+            read_typed("4 3,5", false, Metric, en),
+            Err(TypedErr::CommaDecimal)
+        );
         assert_eq!(TypedErr::CommaDecimal.key(), "decimal_input.comma_decimal");
     }
 
@@ -1192,16 +1296,34 @@ mod tests {
         use crate::units::Units::Metric;
         for mark in [DecimalMark::Point, DecimalMark::Comma] {
             for s in [
-                "1.5 3000", "1,5 3000", "0 3000", "0 300", "1 3000", "-2 3000", "-1 3",
-                "201 3000", "99999999999999999999999 3000", ";3000", "x;3000", "2.0;300",
+                "1.5 3000",
+                "1,5 3000",
+                "0 3000",
+                "0 300",
+                "1 3000",
+                "-2 3000",
+                "-1 3",
+                "201 3000",
+                "99999999999999999999999 3000",
+                ";3000",
+                "x;3000",
+                "2.0;300",
             ] {
-                assert_eq!(read_typed(s, false, Metric, mark), Err(TypedErr::Count), "{s:?} {mark:?}");
+                assert_eq!(
+                    read_typed(s, false, Metric, mark),
+                    Err(TypedErr::Count),
+                    "{s:?} {mark:?}"
+                );
             }
             val(read_typed("2 3000", false, Metric, mark), Some(2), 3.0);
             val(read_typed("200 3000", false, Metric, mark), Some(200), 3.0);
             // the step itself must be a positive length
             for s in ["0", "-3000", "abc", "4 abc", "4;-300"] {
-                assert_eq!(read_typed(s, false, Metric, mark), Err(TypedErr::Length), "{s:?}");
+                assert_eq!(
+                    read_typed(s, false, Metric, mark),
+                    Err(TypedErr::Length),
+                    "{s:?}"
+                );
             }
         }
         assert_eq!(TypedErr::Count.key(), "mirror_array.err.count");
@@ -1218,13 +1340,23 @@ mod tests {
             val(read_typed("-180", true, Metric, mark), None, -180.0);
             val(read_typed("360", true, Metric, mark), None, 360.0);
             for s in ["0", "400", "90 mm", "abc"] {
-                assert_eq!(read_typed(s, true, Metric, mark), Err(TypedErr::Angle), "{s:?}");
+                assert_eq!(
+                    read_typed(s, true, Metric, mark),
+                    Err(TypedErr::Angle),
+                    "{s:?}"
+                );
             }
-            assert_eq!(read_typed("1.5 90", true, Metric, mark), Err(TypedErr::Count));
+            assert_eq!(
+                read_typed("1.5 90", true, Metric, mark),
+                Err(TypedErr::Count)
+            );
         }
         val(read_typed("22,5", true, Metric, ru), None, 22.5);
         val(read_typed("22.5", true, Metric, en), None, 22.5);
-        assert_eq!(read_typed("22,5", true, Metric, en), Err(TypedErr::CommaDecimal));
+        assert_eq!(
+            read_typed("22,5", true, Metric, en),
+            Err(TypedErr::CommaDecimal)
+        );
     }
 
     #[test]
@@ -1254,7 +1386,11 @@ mod tests {
         assert_eq!(e3.ma_typed(&a.ed), Err(TypedErr::Count));
         for k in [TypedErr::Count, TypedErr::Length, TypedErr::Angle] {
             for ru in [false, true] {
-                assert_ne!(tr(ru, k.key()), k.key(), "{k:?} has a message in both languages");
+                assert_ne!(
+                    tr(ru, k.key()),
+                    k.key(),
+                    "{k:?} has a message in both languages"
+                );
             }
         }
     }
@@ -1269,7 +1405,10 @@ mod tests {
         let Request::Linear { v, fit, .. } = g.req else {
             panic!()
         };
-        assert!(!fit && (v.0 - 4.0).abs() < 1e-9 && v.1.abs() < 1e-9, "height is ignored");
+        assert!(
+            !fit && (v.0 - 4.0).abs() < 1e-9 && v.1.abs() < 1e-9,
+            "height is ignored"
+        );
         // total length: the last placement sits at the cursor
         let g = linear_geometry(b, c, 5, true, None, Vec3::X).unwrap();
         assert_eq!(g.ghosts[3], Xform::Move(Vec3::new(4.0, 0.0, 0.0)));
@@ -1393,14 +1532,22 @@ mod tests {
             v: (1.0, 0.0),
             fit: false,
         };
-        assert!(matches!(run(&mut t.m, &ts, &bad), Err(Error::Invalid(k)) if k == "e3d.err.array_count"));
+        assert!(
+            matches!(run(&mut t.m, &ts, &bad), Err(Error::Invalid(k)) if k == "e3d.err.array_count")
+        );
         let big = Request::Linear {
             count: MAX_COUNT + 1,
             v: (1.0, 0.0),
             fit: false,
         };
-        assert!(matches!(run(&mut t.m, &ts, &big), Err(Error::Invalid(k)) if k == "e3d.err.array_max"));
-        assert_eq!(count(&t.m, "wall"), 4, "a refused request leaves the model alone");
+        assert!(
+            matches!(run(&mut t.m, &ts, &big), Err(Error::Invalid(k)) if k == "e3d.err.array_max")
+        );
+        assert_eq!(
+            count(&t.m, "wall"),
+            4,
+            "a refused request leaves the model alone"
+        );
     }
 
     #[test]
@@ -1448,7 +1595,11 @@ mod tests {
         };
         run(&mut t.m, &ts, &req).unwrap();
         assert_eq!(count(&t.m, "wall"), 2);
-        assert_eq!(count(&t.m, "opening"), 2, "the copy of the wall keeps its opening");
+        assert_eq!(
+            count(&t.m, "opening"),
+            2,
+            "the copy of the wall keeps its opening"
+        );
     }
 
     #[test]
@@ -1466,7 +1617,9 @@ mod tests {
         let p = classify(&t.m, &sel, false);
         assert!(p.ok.is_empty());
         assert!(p.skipped.contains(&(Cat::Panel, "x3d.no.panel")));
-        assert!(p.skipped.contains(&(Cat::Ext(crate::scene_ids::EXT_REBAR), elem::NOT_YET)));
+        assert!(p
+            .skipped
+            .contains(&(Cat::Ext(crate::scene_ids::EXT_REBAR), elem::NOT_YET)));
         let txt = why(false, &p.skipped);
         assert!(!txt.is_empty() && !txt.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)));
     }
@@ -1475,25 +1628,50 @@ mod tests {
     fn mixed_selection_applies_to_the_supported_part_only() {
         let mut t = base();
         let w = wall(&mut t, (0.0, 0.0), (2.0, 0.0));
-        let p = classify(&t.m, &[tgt(Cat::Wall, w), tgt(Cat::Ext(crate::scene_ids::EXT_REBAR), 9)], true);
+        let p = classify(
+            &t.m,
+            &[
+                tgt(Cat::Wall, w),
+                tgt(Cat::Ext(crate::scene_ids::EXT_REBAR), 9),
+            ],
+            true,
+        );
         assert_eq!(p.ok.len(), 1);
         assert_eq!(p.skipped.len(), 1);
     }
 
     #[test]
     fn grid_line_distance_in_pixels() {
-        let d = seg_dist_px(Pos2::new(5.0, 3.0), Pos2::new(0.0, 0.0), Pos2::new(10.0, 0.0));
+        let d = seg_dist_px(
+            Pos2::new(5.0, 3.0),
+            Pos2::new(0.0, 0.0),
+            Pos2::new(10.0, 0.0),
+        );
         assert!((d - 3.0).abs() < 1e-6);
-        let d = seg_dist_px(Pos2::new(14.0, 3.0), Pos2::new(0.0, 0.0), Pos2::new(10.0, 0.0));
-        assert!((d - 5.0).abs() < 1e-6, "beyond the end the distance is to the end");
+        let d = seg_dist_px(
+            Pos2::new(14.0, 3.0),
+            Pos2::new(0.0, 0.0),
+            Pos2::new(10.0, 0.0),
+        );
+        assert!(
+            (d - 5.0).abs() < 1e-6,
+            "beyond the end the distance is to the end"
+        );
     }
 
     /// Two walls selected in the plan only; the 3D view has never synced them.
     fn plan_selected_walls() -> EditorApp {
         let mut ed = Editor::new_in_memory().unwrap();
-        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 2.0), (4.0, 2.0))]);
+        crate::modify_tools::tests::walls(
+            &mut ed,
+            &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 2.0), (4.0, 2.0))],
+        );
         let mut a = EditorApp::new(ed, None, "test".into());
-        a.ed.selection = a.ed.walls.iter().map(|w| crate::editor::Sel::Wall(w.id)).collect();
+        a.ed.selection =
+            a.ed.walls
+                .iter()
+                .map(|w| crate::editor::Sel::Wall(w.id))
+                .collect();
         assert_eq!(a.ed.selection.len(), 2);
         a.view3d = false;
         a.view.e3.sel.clear();
@@ -1504,7 +1682,11 @@ mod tests {
         let mut a = plan_selected_walls();
         start(&mut a, tool);
         assert_eq!(a.view.e3.tool, tool, "{:?}", a.ed.status);
-        assert_eq!(a.view.e3.sel.len(), 2, "the plan selection became the 3D selection");
+        assert_eq!(
+            a.view.e3.sel.len(),
+            2,
+            "the plan selection became the 3D selection"
+        );
         let plan = classify(&a.ed.model, &a.view.e3.sel, tool == Tool::Mirror);
         assert_eq!(plan.ok.len(), 2);
         let (n0, h0) = (a.ed.undo_len(), a.ed.model.content_hash().unwrap());
@@ -1513,7 +1695,11 @@ mod tests {
         assert_eq!(a.ed.undo_len(), n0 + 1, "one gesture, one undo step");
         a.ed.undo();
         assert_eq!(count(&a.ed.model, "wall"), 2);
-        assert_eq!(a.ed.model.content_hash().unwrap(), h0, "one undo takes it all back");
+        assert_eq!(
+            a.ed.model.content_hash().unwrap(),
+            h0,
+            "one undo takes it all back"
+        );
     }
 
     #[test]
@@ -1540,16 +1726,32 @@ mod tests {
     fn a_3d_only_selection_keeps_the_3d_tool_and_its_refusal() {
         use crate::modify_tools::Op;
         let mut a = plan_selected_walls();
-        assert!(!route_3d_only(&mut a, Op::Mirror), "plan-held walls go to the plan session");
+        assert!(
+            !route_3d_only(&mut a, Op::Mirror),
+            "plan-held walls go to the plan session"
+        );
         a.ed.selection.clear();
         // picked in 3D: the plan selection mirrored into the view holds none of it
         a.view.e3.mirror.clear();
-        a.view.e3.sel = vec![Target { cat: Cat::Panel, id: 1, sub: 3 }];
-        assert!(route_3d_only(&mut a, Op::Array), "a panel is not dropped on the way to the plan");
+        a.view.e3.sel = vec![Target {
+            cat: Cat::Panel,
+            id: 1,
+            sub: 3,
+        }];
+        assert!(
+            route_3d_only(&mut a, Op::Array),
+            "a panel is not dropped on the way to the plan"
+        );
         assert_eq!(a.view.e3.tool, Tool::Select);
         let st = a.ed.status.clone().unwrap_or_default();
-        assert!(!st.is_empty() && st != "x3d.refused", "the 3D refusal says why: {st}");
-        assert!(!route_3d_only(&mut a, Op::Move), "only mirror and array have a 3D tool");
+        assert!(
+            !st.is_empty() && st != "x3d.refused",
+            "the 3D refusal says why: {st}"
+        );
+        assert!(
+            !route_3d_only(&mut a, Op::Move),
+            "only mirror and array have a 3D tool"
+        );
     }
 
     #[test]
@@ -1600,9 +1802,11 @@ mod tests {
             let _ = ctx.run(screen(), |c| {
                 let th = ddc_ui::theme::of(c);
                 let at = Pos2::new(space::SM, 60.0);
-                let a = egui::Area::new(egui::Id::new("t.bar")).fixed_pos(at).show(c, |ui| {
-                    bar_ui(ui, &th, ru, Units::Metric, mirror, &mut ma, &parse_plain)
-                });
+                let a = egui::Area::new(egui::Id::new("t.bar"))
+                    .fixed_pos(at)
+                    .show(c, |ui| {
+                        bar_ui(ui, &th, ru, Units::Metric, mirror, &mut ma, &parse_plain)
+                    });
                 res = Some((a.response.rect, a.inner));
             });
         }
@@ -1617,18 +1821,20 @@ mod tests {
             let _ = ctx.run(screen(), |c| {
                 let th = ddc_ui::theme::of(c);
                 let at = Pos2::new(space::SM, 60.0);
-                let a = egui::Area::new(egui::Id::new("t.plan")).fixed_pos(at).show(c, |ui| {
-                    mo::bar_frame(&th).show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            mo::row_style(ui, &th);
-                            let mut on = true;
-                            widgets::checkbox(ui, &th, &mut on, "x");
-                            let mut n = 4usize;
-                            mo::count_field(ui, &th, ru, &mut n);
-                            mo::done_button(ui, &th, ru, "OK");
+                let a = egui::Area::new(egui::Id::new("t.plan"))
+                    .fixed_pos(at)
+                    .show(c, |ui| {
+                        mo::bar_frame(&th).show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                mo::row_style(ui, &th);
+                                let mut on = true;
+                                widgets::checkbox(ui, &th, &mut on, "x");
+                                let mut n = 4usize;
+                                mo::count_field(ui, &th, ru, &mut n);
+                                mo::done_button(ui, &th, ru, "OK");
+                            });
                         });
                     });
-                });
                 rect = a.response.rect;
             });
         }
@@ -1646,7 +1852,10 @@ mod tests {
         for ru in [false, true] {
             for (mirror, kind) in CASES {
                 let (r, out) = run_bar(ru, mirror, kind, "");
-                assert!(r.left() >= 0.0 && r.right() <= 1280.0 - space::SM, "{ru} {mirror} {kind:?}: {r:?}");
+                assert!(
+                    r.left() >= 0.0 && r.right() <= 1280.0 - space::SM,
+                    "{ru} {mirror} {kind:?}: {r:?}"
+                );
                 assert!(out.apply_ok && out.reason.is_none());
             }
         }
@@ -1658,7 +1867,10 @@ mod tests {
             let plan = plan_bar_rect(ru).height();
             for (mirror, kind) in CASES {
                 let h = run_bar(ru, mirror, kind, "").0.height();
-                assert!((h - plan).abs() <= 2.0, "{ru} {mirror} {kind:?}: {h} vs plan {plan}");
+                assert!(
+                    (h - plan).abs() <= 2.0,
+                    "{ru} {mirror} {kind:?}: {h} vs plan {plan}"
+                );
             }
         }
     }
@@ -1668,7 +1880,10 @@ mod tests {
         for ru in [false, true] {
             let lin = run_bar(ru, false, ArrayKind::Linear, "abc").1;
             assert!(!lin.apply_ok && !lin.apply);
-            assert_eq!(lin.reason, Some(crate::tr_lang(ru, "length_input.opt.bad_length", &[])));
+            assert_eq!(
+                lin.reason,
+                Some(crate::tr_lang(ru, "length_input.opt.bad_length", &[]))
+            );
             let rad = run_bar(ru, false, ArrayKind::Radial, "abc").1;
             assert!(!rad.apply_ok);
             assert_eq!(rad.reason, Some(crate::tr_lang(ru, "x3d.bad_angle", &[])));
@@ -1704,8 +1919,17 @@ mod tests {
     fn bar_origin_comes_from_tokens_and_clears_the_view_bar() {
         let ctx = font_ctx();
         let th = ddc_ui::theme::of(&ctx);
-        let p = bar_origin(Rect::from_min_size(Pos2::new(100.0, 50.0), Vec2::new(800.0, 600.0)));
-        assert_eq!(p, crate::ui_kit::canvas_bar_pos(Rect::from_min_size(Pos2::new(100.0, 50.0), Vec2::ZERO), 1));
+        let p = bar_origin(Rect::from_min_size(
+            Pos2::new(100.0, 50.0),
+            Vec2::new(800.0, 600.0),
+        ));
+        assert_eq!(
+            p,
+            crate::ui_kit::canvas_bar_pos(
+                Rect::from_min_size(Pos2::new(100.0, 50.0), Vec2::ZERO),
+                1
+            )
+        );
         // the view bar: one control row in its frame at the SM inset
         let view_bottom = 50.0 + space::SM + th.d().control + 2.0 * space::XS;
         assert!(p.y >= view_bottom + space::SM, "{p:?}");
@@ -1729,11 +1953,22 @@ mod tests {
             "Frame::popup",
             "Vec2::new(12.0, 44.0)",
         ] {
-            assert!(!code.contains(bad), "raw widget or literal offset left: {bad}");
+            assert!(
+                !code.contains(bad),
+                "raw widget or literal offset left: {bad}"
+            );
         }
         let from = code.find("fn bar_ui(").expect("bar_ui");
         let bar = &code[from..code.find("fn axis_wall_selected(").expect("next fn")];
-        for want in ["mo::bar_frame", "mo::count_field", "TextField::new", "Button::primary", "Button::quiet", "widgets::segmented", "widgets::checkbox"] {
+        for want in [
+            "mo::bar_frame",
+            "mo::count_field",
+            "TextField::new",
+            "Button::primary",
+            "Button::quiet",
+            "widgets::segmented",
+            "widgets::checkbox",
+        ] {
             assert!(bar.contains(want), "missing {want}");
         }
     }

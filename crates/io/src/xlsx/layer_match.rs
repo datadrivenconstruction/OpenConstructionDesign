@@ -70,7 +70,9 @@ fn norm(b: BVal) -> BVal {
 fn rows_of(cols: &[Col], rows: &[(i64, Vec<V>)]) -> Vec<Row> {
     let at = |k: &str| cols.iter().position(|c| c.key == k);
     let (m, t, n) = (at("material"), at("thickness"), at("type_name"));
-    let get = |r: &[V], j: Option<usize>| norm(j.and_then(|j| r.get(j)).map_or(BVal::Any, baseline::v_bval));
+    let get = |r: &[V], j: Option<usize>| {
+        norm(j.and_then(|j| r.get(j)).map_or(BVal::Any, baseline::v_bval))
+    };
     rows.iter()
         .map(|(key, r)| Row {
             key: *key,
@@ -131,8 +133,10 @@ impl Plan {
             return Some(*n);
         }
         // a row the Baseline does not know keeps its key while no matched row takes it
-        (!self.known.contains(&old) && self.new_keys.contains(&old) && !self.to_old.contains_key(&old))
-            .then_some(old)
+        (!self.known.contains(&old)
+            && self.new_keys.contains(&old)
+            && !self.to_old.contains_key(&old))
+        .then_some(old)
     }
 
     /// Old key whose cells and marks the new row `new` takes; None for a new layer.
@@ -230,14 +234,19 @@ fn pair(a: &[&Row], b: &[&Row]) -> Vec<Option<usize>> {
             let &[j] = cand.as_slice() else {
                 continue;
             };
-            let rivals = (0..n).filter(|&k| out[k].is_none() && eq(a[k], b[j])).count();
+            let rivals = (0..n)
+                .filter(|&k| out[k].is_none() && eq(a[k], b[j]))
+                .count();
             if rivals == 1 {
                 out[i] = Some(j);
                 used[j] = true;
             }
         }
     }
-    let in_place = out.iter().enumerate().all(|(i, j)| j.is_none_or(|j| j == i));
+    let in_place = out
+        .iter()
+        .enumerate()
+        .all(|(i, j)| j.is_none_or(|j| j == i));
     if n == m && in_place {
         for i in 0..n {
             if out[i].is_none() && !used[i] {
@@ -259,7 +268,11 @@ thread_local! {
 /// Starts an export from the old book `old`; `need` false (no user cells or row marks on the
 /// layer sheets) skips reading its Baseline and keys stay as they are.
 pub(crate) fn begin(old: &Path, need: bool) {
-    let rows = if need && old.exists() { book_rows(old) } else { HashMap::new() };
+    let rows = if need && old.exists() {
+        book_rows(old)
+    } else {
+        HashMap::new()
+    };
     OLD.with(|o| *o.borrow_mut() = rows);
     PLANS.with(|p| p.borrow_mut().clear());
 }
@@ -311,9 +324,15 @@ pub(crate) fn rekey_losses(old: &Path, new: &Path, counts: &mut UserCounts) -> V
         for (key, n) in cells {
             let name = p.lost(key).unwrap_or_default();
             let pos = split(key).1.to_string();
-            out.push(fill_template(CELLS_UNPLACED.1, &[&n.to_string(), name, &pos, sheet]));
+            out.push(fill_template(
+                CELLS_UNPLACED.1,
+                &[&n.to_string(), name, &pos, sheet],
+            ));
         }
-        let mut hid: Vec<i64> = hidden(sheet).into_iter().filter(|k| p.lost(*k).is_some()).collect();
+        let mut hid: Vec<i64> = hidden(sheet)
+            .into_iter()
+            .filter(|k| p.lost(*k).is_some())
+            .collect();
         hid.sort_unstable();
         for key in hid {
             let name = p.lost(key).unwrap_or_default();
@@ -338,7 +357,10 @@ mod tests {
     }
 
     fn rows(t: i64, l: &[(&str, f64)]) -> Vec<Row> {
-        l.iter().enumerate().map(|(i, (m, th))| row(t, i as i64, m, *th)).collect()
+        l.iter()
+            .enumerate()
+            .map(|(i, (m, th))| row(t, i as i64, m, *th))
+            .collect()
     }
 
     fn k(t: i64, pos: i64) -> i64 {
@@ -348,9 +370,20 @@ mod tests {
     #[test]
     fn insert_above_shifts_every_row_to_its_own_layer() {
         let old = rows(1, &[("brick", 0.25), ("wool", 0.1), ("plaster", 0.02)]);
-        let new = rows(1, &[("render", 0.01), ("brick", 0.25), ("wool", 0.1), ("plaster", 0.02)]);
+        let new = rows(
+            1,
+            &[
+                ("render", 0.01),
+                ("brick", 0.25),
+                ("wool", 0.1),
+                ("plaster", 0.02),
+            ],
+        );
         let p = plan(&old, &new);
-        assert_eq!((0..3).map(|i| p.new_of(k(1, i))).collect::<Vec<_>>(), vec![Some(k(1, 1)), Some(k(1, 2)), Some(k(1, 3))]);
+        assert_eq!(
+            (0..3).map(|i| p.new_of(k(1, i))).collect::<Vec<_>>(),
+            vec![Some(k(1, 1)), Some(k(1, 2)), Some(k(1, 3))]
+        );
         assert_eq!(p.old_of(k(1, 0)), None, "the new layer takes nothing");
         assert!(p.lost.is_empty());
     }
@@ -365,7 +398,11 @@ mod tests {
         let p = plan(&old, &rows(1, &[("brick", 0.25), ("plaster", 0.02)]));
         assert_eq!(p.new_of(k(1, 1)), None);
         assert_eq!(p.lost(k(1, 1)), Some("T1"));
-        assert_eq!(p.old_of(k(1, 1)), Some(k(1, 2)), "pos 1 is now plaster, not the removed wool");
+        assert_eq!(
+            p.old_of(k(1, 1)),
+            Some(k(1, 2)),
+            "pos 1 is now plaster, not the removed wool"
+        );
     }
 
     #[test]
@@ -378,7 +415,10 @@ mod tests {
         }
         // a layer above in type 2 only: type 1 stays put, type 2 shifts
         let mut new = rows(1, &[("board", 0.0125), ("board", 0.0125)]);
-        new.extend(rows(2, &[("stud", 0.1), ("board", 0.0125), ("board", 0.0125)]));
+        new.extend(rows(
+            2,
+            &[("stud", 0.1), ("board", 0.0125), ("board", 0.0125)],
+        ));
         let p = plan(&old, &new);
         assert_eq!(p.new_of(k(1, 1)), Some(k(1, 1)));
         assert_eq!(p.new_of(k(2, 0)), Some(k(2, 1)));
@@ -395,7 +435,10 @@ mod tests {
         let p = plan(&old, &rows(1, &[("brick", 0.25), ("cork", 0.08)]));
         assert_eq!(p.new_of(k(1, 1)), Some(k(1, 1)));
         // replaced and a layer added: no confident place
-        let p = plan(&old, &rows(1, &[("render", 0.01), ("brick", 0.25), ("cork", 0.08)]));
+        let p = plan(
+            &old,
+            &rows(1, &[("render", 0.01), ("brick", 0.25), ("cork", 0.08)]),
+        );
         assert_eq!(p.new_of(k(1, 1)), None);
         assert!(p.lost(k(1, 1)).is_some());
         // the whole type deleted: its rows go with it

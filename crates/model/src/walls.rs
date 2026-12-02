@@ -57,7 +57,9 @@ fn invalid<T>(msg: &str) -> Result<T, Error> {
 /// Deletes one wall row with its openings and everything it hosts or owns (roof edge hosts
 /// are dropped by the caller for the whole set); a piece of a spline wall leaves its chain.
 pub(crate) fn drop_wall_row(db: &Connection, inv: Inv, id: i64) -> Result<Inv, Error> {
-    let mut inv = inv.restore(db, "wall", "id", id)?.restore(db, "opening", "wall", id)?;
+    let mut inv = inv
+        .restore(db, "wall", "id", id)?
+        .restore(db, "opening", "wall", id)?;
     if db.execute("DELETE FROM wall WHERE id=?1", [id])? == 0 {
         return invalid(&format!("no such wall {id}"));
     }
@@ -259,9 +261,7 @@ impl Model {
         let text = match top {
             Some(t) => {
                 if !top_profile_ok(t) {
-                    return invalid(
-                        "wall top profile: need >= 2 points, u ascending, h > 0",
-                    );
+                    return invalid("wall top profile: need >= 2 points, u ascending, h > 0");
                 }
                 Some(top_profile_text(t))
             }
@@ -1420,7 +1420,11 @@ pub const ROOM_CUT: f64 = 1.2;
 
 /// Wall footprints the rooms of a level are bounded by: the plan join at the base, or, when
 /// a wall leans or tapers, the joined section at `ROOM_CUT` above the level.
-pub(crate) fn room_wall_polys(db: &Connection, level: i64, elevation: f64) -> Result<Vec<Vec<ddc_geom::V2>>, Error> {
+pub(crate) fn room_wall_polys(
+    db: &Connection,
+    level: i64,
+    elevation: f64,
+) -> Result<Vec<Vec<ddc_geom::V2>>, Error> {
     match leaning_section(db, level, elevation)? {
         Some(p) => Ok(p),
         None => Ok(level_walls(db, level, elevation)?.polys),
@@ -1457,8 +1461,14 @@ pub(crate) fn leaning_section(
         ddc_geom::wall_lean::section_strips(&strips, &bulges, &leans, elevation + ROOM_CUT);
     let j = join_walls(&cut, &cut_b, &prefs, Tol::default())
         .map_err(|e| Error::Geom(format!("walls at the room cut height: {e:?}")))?;
-    let mut polys: Vec<Vec<ddc_geom::V2>> =
-        j.walls.rings.iter().flatten().flatten().map(|r| r.tessellate(CHORD_SAG)).collect();
+    let mut polys: Vec<Vec<ddc_geom::V2>> = j
+        .walls
+        .rings
+        .iter()
+        .flatten()
+        .flatten()
+        .map(|r| r.tessellate(CHORD_SAG))
+        .collect();
     polys.extend(j.walls.fillers.iter().cloned());
     Ok(Some(polys))
 }
@@ -1548,11 +1558,12 @@ fn build_walls(
                 .map(|o| (o.along, o.along + o.width, o.sill, o.sill + o.height))
                 .collect(),
         );
-        let top = walls[i]
-            .5
-            .as_deref()
-            .and_then(parse_top_profile);
-        let alen = if bulges[i] != 0.0 { ddc_geom::arc::axis_length(s.a, s.b, bulges[i]) } else { s.length() };
+        let top = walls[i].5.as_deref().and_then(parse_top_profile);
+        let alen = if bulges[i] != 0.0 {
+            ddc_geom::arc::axis_length(s.a, s.b, bulges[i])
+        } else {
+            s.length()
+        };
         let arc_ax = (bulges[i] != 0.0)
             .then(|| ddc_geom::arc::ArcAxis::new(s.a, s.b, bulges[i], tol).ok())
             .flatten();
@@ -1626,7 +1637,13 @@ fn build_walls(
                 let cut: f64 = ops
                     .iter()
                     .map(|o| {
-                        ddc_geom::top::area_under(top, o.along, o.along + o.width, o.sill, o.sill + o.height)
+                        ddc_geom::top::area_under(
+                            top,
+                            o.along,
+                            o.along + o.width,
+                            o.sill,
+                            o.sill + o.height,
+                        )
                     })
                     .sum::<f64>()
                     * ring_k;
@@ -1634,8 +1651,16 @@ fn build_walls(
                 let real: f64 = rings
                     .iter()
                     .map(|r| match &arc_ax {
-                        Some(ax) => ddc_geom::top::integral_arc(&r.tessellate(CHORD_SAG), r.area().abs(), ax, top),
-                        None => ddc_geom::top::integral(&r.tessellate(CHORD_SAG), s.a, s.dir(), top).abs(),
+                        Some(ax) => ddc_geom::top::integral_arc(
+                            &r.tessellate(CHORD_SAG),
+                            r.area().abs(),
+                            ax,
+                            top,
+                        ),
+                        None => {
+                            ddc_geom::top::integral(&r.tessellate(CHORD_SAG), s.a, s.dir(), top)
+                                .abs()
+                        }
                     })
                     .sum();
                 lq.volume += real - flat - cut * l.thickness;
@@ -1787,7 +1812,9 @@ fn lean_volumes(
     let bo = s.bounds();
     let arc = arc_of(s, bulge);
     for (li, (lq, rings)) in q.iter_mut().zip(base).enumerate() {
-        let tl = top.and_then(|t| t.get(li)).filter(|t| t.len() == rings.len());
+        let tl = top
+            .and_then(|t| t.get(li))
+            .filter(|t| t.len() == rings.len());
         let mut v = 0.0;
         for (k, r) in rings.iter().enumerate() {
             let t = top_bulge_ring(s, bulge, l, r, tl.map(|t| &t[k]));
@@ -1918,7 +1945,11 @@ pub(crate) fn regenerate(
         let rows = st.query_map([], |r| {
             Ok((
                 (r.get::<_, i64>(0)?, r.get::<_, i64>(1)?),
-                (r.get::<_, String>(2)?, r.get::<_, f64>(3)?.to_bits(), r.get::<_, f64>(4)?.to_bits()),
+                (
+                    r.get::<_, String>(2)?,
+                    r.get::<_, f64>(3)?.to_bits(),
+                    r.get::<_, f64>(4)?.to_bits(),
+                ),
                 r.get::<_, Option<i64>>(5)?,
             ))
         })?;
@@ -2070,11 +2101,13 @@ impl Model {
                         rows.collect::<Result<_, _>>()?
                     };
                     for w in &walls {
-                        if build_walls(&self.db, elevation, std::slice::from_ref(w), None).is_err() {
+                        if build_walls(&self.db, elevation, std::slice::from_ref(w), None).is_err()
+                        {
                             out.push(ElementWarning {
                                 table: "wall",
                                 id: w.0,
-                                message: "degenerate footprint: wall not drawn, no quantities".into(),
+                                message: "degenerate footprint: wall not drawn, no quantities"
+                                    .into(),
                             });
                         }
                     }
@@ -2878,11 +2911,29 @@ mod overlap_tests {
         let mut m = Model::open(":memory:").unwrap();
         let l = m.add_level("L1", 0.0).unwrap();
         let t = m
-            .add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.3 }])
+            .add_wall_type(
+                "W",
+                &[LayerSpec {
+                    material: "Brick".into(),
+                    thickness: 0.3,
+                }],
+            )
             .unwrap();
-        let w = |a, b| WallSpec { a, b, level: l, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+        let w = |a, b| WallSpec {
+            a,
+            b,
+            level: l,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: t,
+            offset0: None,
+        };
         let (arc, line) = (w((0.0, 0.0), (20.0, 0.0)), w((20.0, 0.0), (20.0, 8.0)));
-        assert!(m.add_arc_walls(&[arc.clone(), line.clone()], &[0.15]).is_err(), "one bulge per wall");
+        assert!(
+            m.add_arc_walls(&[arc.clone(), line.clone()], &[0.15])
+                .is_err(),
+            "one bulge per wall"
+        );
         // a bulge of 1e3 or more is no arc
         assert!(m.add_arc_walls(&[arc.clone()], &[2e3]).is_err());
         let ids = m.add_arc_walls(&[arc, line], &[0.15, 0.0]).unwrap();
@@ -2891,7 +2942,10 @@ mod overlap_tests {
         let len = ddc_geom::arc::axis_length(v2(0.0, 0.0), v2(20.0, 0.0), 0.15);
         assert!(len > 20.29 && len < 20.31, "{len}");
         m.undo().unwrap();
-        let n: i64 = m.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap();
+        let n: i64 = m
+            .sql()
+            .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(n, 0);
     }
 }

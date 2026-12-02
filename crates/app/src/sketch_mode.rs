@@ -446,13 +446,10 @@ impl SketchMode {
 
     /// Write to the model as a single undo operation. On sketch errors we stay in the mode.
     pub fn record(&self, ed: &Editor) -> Result<Rec, String> {
-        let regions = self
-            .sketch
-            .validate()
-            .map_err(|_| {
-                self.issue_text()
-                    .unwrap_or_else(|| crate::tr("sketch_edit.sk_empty", &[]))
-            })?;
+        let regions = self.sketch.validate().map_err(|_| {
+            self.issue_text()
+                .unwrap_or_else(|| crate::tr("sketch_edit.sk_empty", &[]))
+        })?;
         let host = self.host;
         let sk = self.sketch.clone();
         let (links, release) = (self.links.clone(), self.release.clone());
@@ -488,7 +485,8 @@ impl SketchMode {
                     }
                 };
                 let k = all_or_nothing(m, n + 1, |m| {
-                    m.finish_sketch_links(SketchHost::Slab(id), &sk, &links, &[]).map(|_| ())
+                    m.finish_sketch_links(SketchHost::Slab(id), &sk, &links, &[])
+                        .map(|_| ())
                 })?;
                 match slope {
                     Some(pl) => all_or_nothing(m, k, |m| m.set_slab_slope(id, Some(pl))),
@@ -954,9 +952,13 @@ pub fn bar_buttons(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor) {
     let (rf, rc) = bar_button_rects(rect);
     let finish = ui.put(
         rf,
-        egui::Button::new(crate::tr("sketch_hints.sk_finish", &[])).fill(ui.visuals().selection.bg_fill),
+        egui::Button::new(crate::tr("sketch_hints.sk_finish", &[]))
+            .fill(ui.visuals().selection.bg_fill),
     );
-    let cancel = ui.put(rc, egui::Button::new(crate::tr("sketch_hints.sk_cancel", &[])));
+    let cancel = ui.put(
+        rc,
+        egui::Button::new(crate::tr("sketch_hints.sk_cancel", &[])),
+    );
     if finish.clicked() {
         finish_now(ed);
     } else if cancel.clicked() {
@@ -1012,7 +1014,11 @@ pub fn bar_texts(m: &SketchMode, ru: bool, u: crate::units::Units) -> (String, S
         return (title, msg, true);
     }
     if m.sketch.curves.is_empty() {
-        return (title, crate::tr_lang(ru, "sketch_hints.sk_start", &[]), false);
+        return (
+            title,
+            crate::tr_lang(ru, "sketch_hints.sk_start", &[]),
+            false,
+        );
     }
     let a: f64 = m
         .sketch
@@ -1206,7 +1212,9 @@ mod tests {
         // two open ends: the text is "open (+1 more)", so match the head, not the whole line
         let err = m.error.as_deref().unwrap_or_default();
         assert!(
-            [true, false].iter().any(|ru| err.starts_with(&crate::tr_lang(*ru, "sketch_edit.sk_open", &[]))),
+            [true, false]
+                .iter()
+                .any(|ru| err.starts_with(&crate::tr_lang(*ru, "sketch_edit.sk_open", &[]))),
             "{err}"
         );
         // closing with an endpoint snap (click nearby)
@@ -1318,7 +1326,10 @@ mod tests {
         // Finish on an empty sketch still refuses, with the reason
         finish_now(&mut ed);
         let m = ed.sketch.as_ref().expect("stays in the mode");
-        assert_eq!(m.error.as_deref(), Some(crate::tr("sketch_edit.sk_empty", &[]).as_str()));
+        assert_eq!(
+            m.error.as_deref(),
+            Some(crate::tr("sketch_edit.sk_empty", &[]).as_str())
+        );
         cancel_now(&mut ed);
         assert!(ed.sketch.is_none());
     }
@@ -1337,7 +1348,13 @@ mod tests {
             },
         );
         ed.sketch.as_mut().unwrap().radius = 0.05;
-        for p in [v2(0.0, 0.0), v2(5.0, 0.0), v2(5.0, 4.0), v2(0.0, 4.0), v2(0.0, 0.0)] {
+        for p in [
+            v2(0.0, 0.0),
+            v2(5.0, 0.0),
+            v2(5.0, 4.0),
+            v2(0.0, 4.0),
+            v2(0.0, 0.0),
+        ] {
             ed.handle(Event::Click(p));
         }
         finish_now(&mut ed);

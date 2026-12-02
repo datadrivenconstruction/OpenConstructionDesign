@@ -14,8 +14,8 @@ use ddc_model::{
 use super::output::{builtin_table, section_marks, stamp_from_project};
 use super::table::{draw_split, Layout, Room, Table};
 use super::{
-    arc_pts, compose_styled, data, err, num, pdf, text_w, weights, LengthUnits, Mark, Pen, SheetDrawing,
-    SheetError, SheetSpec, ViewStyle, Viewport, LEVELS, SCHED, STAMP, TITLES,
+    arc_pts, compose_styled, data, err, num, pdf, text_w, weights, LengthUnits, Mark, Pen,
+    SheetDrawing, SheetError, SheetSpec, ViewStyle, Viewport, LEVELS, SCHED, STAMP, TITLES,
 };
 
 /// Scale denominator from which sections are filled solid (hatching is indistinguishable on paper).
@@ -87,12 +87,9 @@ fn me(e: ddc_model::Error) -> SheetError {
 /// Drawing of a viewport's view in model coordinates.
 pub fn view_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> {
     match v.view {
-        ViewRef::Plan { level, .. }
-            if m.plan_range_saved(level).map_err(me)?.is_some() =>
-        {
-            m.plan_view_ranged(level, m.grid_axes(Some(level)).map_err(me)?)
-                .map_err(me)
-        }
+        ViewRef::Plan { level, .. } if m.plan_range_saved(level).map_err(me)?.is_some() => m
+            .plan_view_ranged(level, m.grid_axes(Some(level)).map_err(me)?)
+            .map_err(me),
         ViewRef::Plan { level, cut } => m
             .plan_view(&PlanViewSpec {
                 level,
@@ -174,13 +171,15 @@ pub fn extent_with_labels(d: &PlanView, scale: f64, standard: &str) -> [f64; 4] 
             // the elevation label is "+0.000" wide at most: sign, digits, separator
             let widest = [name.as_str(), "+000.000"]
                 .iter()
-                .map(|s| super::dset::mark_box(&Mark::Text {
-                    pos: [0.0, 0.0],
-                    h: th,
-                    rot: 0.0,
-                    s: (*s).to_string(),
-                    layer: LEVELS,
-                })[2])
+                .map(|s| {
+                    super::dset::mark_box(&Mark::Text {
+                        pos: [0.0, 0.0],
+                        h: th,
+                        rot: 0.0,
+                        s: (*s).to_string(),
+                        layer: LEVELS,
+                    })[2]
+                })
                 .fold(0.0, f64::max);
             let reach_mm = th * 0.8 + 1.0 + widest;
             bb[2] = bb[2].max(b.0 + reach_mm * scale / 1000.0);
@@ -500,7 +499,10 @@ const TITLE_LIFT: f64 = 1.2;
 
 /// Title line of a view under `rect`: where the title text starts, and the line's height.
 fn title_line(rect: [f64; 4]) -> (f64, f64) {
-    (rect[0] + 2.0 * BUBBLE_R + 2.0, rect[1] - TITLE_DROP - BUBBLE_R)
+    (
+        rect[0] + 2.0 * BUBBLE_R + 2.0,
+        rect[1] - TITLE_DROP - BUBBLE_R,
+    )
 }
 
 /// View caption under the viewport: number in a circle, name on a shelf line, scale under the shelf.
@@ -716,7 +718,12 @@ impl DrawArea {
         let d = data();
         let st = &d["standards"][standard];
         let fr = &st["frame"];
-        let frame = [num(fr, "left"), num(fr, "bottom"), w - num(fr, "right"), h - num(fr, "top")];
+        let frame = [
+            num(fr, "left"),
+            num(fr, "bottom"),
+            w - num(fr, "right"),
+            h - num(fr, "top"),
+        ];
         let (sw, sh) = (num(&st["stamp"], "w"), num(&st["stamp"], "h"));
         let stamp = [frame[2] - sw, frame[1], frame[2], frame[1] + sh];
         DrawArea { frame, stamp }
@@ -726,10 +733,20 @@ impl DrawArea {
 /// The least shift, mm, that keeps the marks of viewport `k` (view, dimensions, tags, title)
 /// inside the frame and clear of the title block; zero when they already are.
 pub(super) fn keep_in_area(marks: &[(Option<usize>, Mark)], k: usize, a: &DrawArea) -> [f64; 2] {
-    let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    let mut b = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
     for (_, m) in marks.iter().filter(|(v, _)| *v == Some(k)) {
         let q = super::dset::mark_box(m);
-        b = [b[0].min(q[0]), b[1].min(q[1]), b[2].max(q[2]), b[3].max(q[3])];
+        b = [
+            b[0].min(q[0]),
+            b[1].min(q[1]),
+            b[2].max(q[2]),
+            b[3].max(q[3]),
+        ];
     }
     if !b.iter().all(|v| v.is_finite()) {
         return [0.0, 0.0];
@@ -738,7 +755,11 @@ pub(super) fn keep_in_area(marks: &[(Option<usize>, Mark)], k: usize, a: &DrawAr
     // into the frame; a box larger than the frame keeps its left and top edges
     let into = |lo: f64, hi: f64, min: f64, max: f64, keep_hi: bool| {
         if hi - lo > max - min {
-            if keep_hi { max - hi } else { min - lo }
+            if keep_hi {
+                max - hi
+            } else {
+                min - lo
+            }
         } else if lo < min {
             min - lo
         } else if hi > max {
@@ -793,7 +814,9 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     let mut warnings = vec![];
     for (_, v) in &vps {
         let mut d = view_drawing(m, v)?;
-        d.bbox = v.crop.unwrap_or_else(|| extent_with_labels(&d, v.scale, &s.standard));
+        d.bbox = v
+            .crop
+            .unwrap_or_else(|| extent_with_labels(&d, v.scale, &s.standard));
         let typical = match v.view {
             ViewRef::Plan { level, .. } => typical_of(&s, level),
             ViewRef::View(_) => None,
@@ -1234,7 +1257,10 @@ mod tests {
         let empty = compose_sheet(&m, a, &ctx(none)).unwrap().drawing;
         let area = DrawArea::of(&std, empty.width, empty.height);
         let st = area.stamp;
-        let plan = ViewRef::Plan { level: lv, cut: DEFAULT_CUT };
+        let plan = ViewRef::Plan {
+            level: lv,
+            cut: DEFAULT_CUT,
+        };
         let c = ((st[0] + st[2]) / 2.0, (st[1] + st[3]) / 2.0);
         m.add_viewport(&vp(a, plan, 50.0, c)).unwrap();
         let d = compose_sheet(&m, a, &ctx(none)).unwrap().drawing;
@@ -1245,7 +1271,10 @@ mod tests {
         let f = area.frame;
         for (_, mk) in d.marks.iter().filter(|(v, _)| *v == Some(0)) {
             let b = super::super::dset::mark_box(mk);
-            let inside = b[0] >= f[0] - 1e-6 && b[1] >= f[1] - 1e-6 && b[2] <= f[2] + 1e-6 && b[3] <= f[3] + 1e-6;
+            let inside = b[0] >= f[0] - 1e-6
+                && b[1] >= f[1] - 1e-6
+                && b[2] <= f[2] + 1e-6
+                && b[3] <= f[3] + 1e-6;
             let on_stamp = b[2] > st[0] + 1e-6 && b[1] < st[3] - 1e-6;
             assert!(inside && !on_stamp, "{mk:?} at {b:?}, stamp {st:?}");
         }
@@ -1256,7 +1285,9 @@ mod tests {
     #[test]
     fn view_graphics_reach_the_sheet() {
         let (mut m, lv, sec) = house();
-        let a = m.add_sheet(&SheetDef::new("A-101", ru("plan_cap"))).unwrap();
+        let a = m
+            .add_sheet(&SheetDef::new("A-101", ru("plan_cap")))
+            .unwrap();
         let plan = ViewRef::Plan {
             level: lv,
             cut: DEFAULT_CUT,
@@ -1349,7 +1380,11 @@ mod tests {
         assert!(long.ends_with(".pdf"));
         // a name of 3-byte characters stays under the 255-byte limit together with its temporary name
         let cjk = file_name("{name}", "", &"\u{5E73}\u{9762}\u{56FE}".repeat(100), "pdf");
-        assert!(cjk.len() + ".4294967295.tmp".len() + 1 <= 255, "{}", cjk.len());
+        assert!(
+            cjk.len() + ".4294967295.tmp".len() + 1 <= 255,
+            "{}",
+            cjk.len()
+        );
         assert!(cjk.starts_with("\u{5E73}\u{9762}\u{56FE}") && cjk.ends_with(".pdf"));
         let mut used = std::collections::HashSet::new();
         let a = file_name("{number}", "A/1", "", "pdf");
@@ -1432,9 +1467,12 @@ mod tests {
         let (mut m, lv, sec) = house();
         let mut s1 = SheetDef::new("A-101", ru("plan_floor1"));
         s1.standard = "gost".into();
-        s1.fields.insert("designation".into(), ru("designation_code").into());
+        s1.fields
+            .insert("designation".into(), ru("designation_code").into());
         let a = m.add_sheet(&s1).unwrap();
-        let b = m.add_sheet(&SheetDef::new("A-102", ru("site_plan"))).unwrap();
+        let b = m
+            .add_sheet(&SheetDef::new("A-102", ru("site_plan")))
+            .unwrap();
         let plan = ViewRef::Plan {
             level: lv,
             cut: DEFAULT_CUT,
@@ -1508,7 +1546,11 @@ mod tests {
         // form 3 of the gost title block has no scale cell (scales stand under the view
         // titles): the mixed scales are still named "as indicated" in the stamp fields
         let fa = auto_fields(&m, a, &m.sheet(a).unwrap(), &m.viewports(a).unwrap(), &c).unwrap();
-        assert_eq!(fa.get("scale"), Some(&ru_text("sheets.paper.as_indicated")), "{fa:?}");
+        assert_eq!(
+            fa.get("scale"),
+            Some(&ru_text("sheets.paper.as_indicated")),
+            "{fa:?}"
+        );
         assert!(t1.iter().any(|t| t == "2"), "sheets total");
         for want in [ru("doors_schedule"), "900", "A-102", "2/2", "1:200"] {
             assert!(t2.iter().any(|t| t == want), "{want} in {t2:?}");
@@ -1550,8 +1592,12 @@ mod tests {
     #[test]
     fn shared_refs_give_the_same_marks_as_reading_them_per_sheet() {
         let (mut m, lv, sec) = house();
-        let a = m.add_sheet(&SheetDef::new("A-101", ru("plan_cap"))).unwrap();
-        let b = m.add_sheet(&SheetDef::new("A-102", ru("section_word"))).unwrap();
+        let a = m
+            .add_sheet(&SheetDef::new("A-101", ru("plan_cap")))
+            .unwrap();
+        let b = m
+            .add_sheet(&SheetDef::new("A-102", ru("section_word")))
+            .unwrap();
         let plan = ViewRef::Plan {
             level: lv,
             cut: DEFAULT_CUT,
@@ -1573,7 +1619,9 @@ mod tests {
     #[test]
     fn revisions_that_do_not_fit_keep_the_newest_and_tell_the_user() {
         let (mut m, _, _) = house();
-        let a = m.add_sheet(&SheetDef::new("A-101", ru("sheet_word"))).unwrap();
+        let a = m
+            .add_sheet(&SheetDef::new("A-101", ru("sheet_word")))
+            .unwrap();
         let revs: Vec<Revision> = (0..300)
             .map(|k| Revision {
                 mark: format!("rev{k}"),
@@ -1611,7 +1659,9 @@ mod tests {
     #[test]
     fn deleted_view_leaves_sheet_printable() {
         let (mut m, _, sec) = house();
-        let a = m.add_sheet(&SheetDef::new("A-101", ru("sections_word"))).unwrap();
+        let a = m
+            .add_sheet(&SheetDef::new("A-101", ru("sections_word")))
+            .unwrap();
         m.add_viewport(&vp(a, ViewRef::View(sec), 50.0, (200.0, 150.0)))
             .unwrap();
         let f = doors;
@@ -1812,7 +1862,9 @@ mod tests {
             ],
         )
         .unwrap();
-        let a = m.add_sheet(&SheetDef::new("A-102", ru("legend_sheet"))).unwrap();
+        let a = m
+            .add_sheet(&SheetDef::new("A-102", ru("legend_sheet")))
+            .unwrap();
         m.place_legend(a, leg, (30.0, 250.0)).unwrap();
         let f = doors;
         let c = ctx(&f);
@@ -1840,7 +1892,10 @@ mod tests {
         assert!(dxf_on(&d, "Notes") >= 3);
         let pdf = PdfFile::parse(&export_sheets_pdf(&m, &[a], &c).unwrap()).unwrap();
         let page = pdf.page(0).unwrap();
-        assert!(page.texts.iter().any(|t| t.string.contains(ru("demolition_word"))));
+        assert!(page
+            .texts
+            .iter()
+            .any(|t| t.string.contains(ru("demolition_word"))));
         m.delete_legend(leg).unwrap();
         assert_eq!(
             marks_on(

@@ -605,7 +605,10 @@ fn with_logo(standard: &str, logo: Option<crate::logo::Logo>) -> SheetDrawing {
 fn logo_sits_inside_the_owner_cell_of_both_standards() {
     for (standard, cell) in [("gost", "organization"), ("iso", "legal_owner")] {
         let d = with_logo(standard, Some(logo_px(300, 100)));
-        let lg = d.logo.as_ref().unwrap_or_else(|| panic!("{standard}: no logo"));
+        let lg = d
+            .logo
+            .as_ref()
+            .unwrap_or_else(|| panic!("{standard}: no logo"));
         let c = stamp_cells(standard, "A3", true)
             .unwrap()
             .into_iter()
@@ -613,8 +616,14 @@ fn logo_sits_inside_the_owner_cell_of_both_standards() {
             .unwrap();
         let [x, y, w, h] = lg.rect;
         let r = c.rect;
-        assert!(x >= r[0] && y >= r[1], "{standard}: starts outside the cell");
-        assert!(x + w <= r[0] + r[2] && y + h <= r[1] + r[3], "{standard}: leaves the cell");
+        assert!(
+            x >= r[0] && y >= r[1],
+            "{standard}: starts outside the cell"
+        );
+        assert!(
+            x + w <= r[0] + r[2] && y + h <= r[1] + r[3],
+            "{standard}: leaves the cell"
+        );
         assert!((w / h - 3.0).abs() < 1e-6, "{standard}: proportions kept");
         // the cell's text starts right of the picture
         let text_x = d
@@ -635,7 +644,11 @@ fn logo_sits_inside_the_owner_cell_of_both_standards() {
 fn no_logo_means_no_image_and_the_text_stays_put() {
     let d = with_logo("gost", None);
     assert!(d.logo.is_none());
-    assert!(!d.to_pdf_sheet().items.iter().any(|i| matches!(i, crate::pdf::Item::Image { .. })));
+    assert!(!d
+        .to_pdf_sheet()
+        .items
+        .iter()
+        .any(|i| matches!(i, crate::pdf::Item::Image { .. })));
     let pdf = d.to_pdf().unwrap();
     assert!(!pdf.windows(15).any(|w| w == b"/Subtype /Image"));
     let c = stamp_cells("gost", "A3", true).unwrap();

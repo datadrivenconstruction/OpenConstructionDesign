@@ -46,20 +46,29 @@ pub(super) fn kept_copies(path: &Path) -> Vec<Kept> {
     let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
         return vec![];
     };
-    let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let dir = path
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
     let bak = dir.join(crate::save::job::BACKUP_DIR);
-    let mut found = vec![bak.join(format!("{name}.prev")), bak.join(format!("{name}.original"))];
+    let mut found = vec![
+        bak.join(format!("{name}.prev")),
+        bak.join(format!("{name}.original")),
+    ];
     let pre = format!("{name}.bak-v");
     if let Ok(rd) = std::fs::read_dir(dir) {
         found.extend(rd.flatten().map(|e| e.path()).filter(|p| {
-            p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&pre))
+            p.file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with(&pre))
         }));
     }
     let mut out: Vec<Kept> = found
         .into_iter()
         .filter(|p| p.is_file() && ddc_model::probe_project(p).is_ok())
         .filter_map(|p| {
-            let at = std::fs::metadata(&p).and_then(|m| ddc_model::wtime::modified(&m)).ok()?;
+            let at = std::fs::metadata(&p)
+                .and_then(|m| ddc_model::wtime::modified(&m))
+                .ok()?;
             Some(Kept { path: p, at })
         })
         .collect();
@@ -70,13 +79,21 @@ pub(super) fn kept_copies(path: &Path) -> Vec<Kept> {
 /// What can stand in for the damaged `path`; `autosave` is the snapshot folder.
 pub(super) fn find(path: &Path, detail: String, autosave: Option<&Path>) -> Damaged {
     let prev = kept_copies(path).into_iter().next();
-    let snaps = autosave.and_then(|d| recover_win::all_for(d, path)).and_then(|r| {
-        let good: Vec<_> = r.snaps.iter().filter(|s| s.damage.is_none()).collect();
-        let newest = good.iter().map(|s| s.ms).max()?;
-        let at = UNIX_EPOCH + std::time::Duration::from_millis(newest as u64);
-        Some((at, good.len()))
-    });
-    Damaged { path: path.to_path_buf(), detail, prev, snaps, since: None }
+    let snaps = autosave
+        .and_then(|d| recover_win::all_for(d, path))
+        .and_then(|r| {
+            let good: Vec<_> = r.snaps.iter().filter(|s| s.damage.is_none()).collect();
+            let newest = good.iter().map(|s| s.ms).max()?;
+            let at = UNIX_EPOCH + std::time::Duration::from_millis(newest as u64);
+            Some((at, good.len()))
+        });
+    Damaged {
+        path: path.to_path_buf(),
+        detail,
+        prev,
+        snaps,
+        since: None,
+    }
 }
 
 /// Footer actions, the far-right (primary, Enter) first: the newest usable copy leads.
@@ -108,11 +125,17 @@ pub(super) fn lines(c: &Catalog, d: &Damaged, ru: bool) -> Vec<String> {
     if let Some(p) = &d.prev {
         let name = super::file_name(&p.path);
         let date = recover_win::fmt_time(p.at);
-        v.push(c.tf("project.damaged.prev", &[("name", name.as_str()), ("date", date.as_str())]));
+        v.push(c.tf(
+            "project.damaged.prev",
+            &[("name", name.as_str()), ("date", date.as_str())],
+        ));
     }
     if let Some((at, n)) = d.snaps {
         let (date, n) = (recover_win::fmt_time(at), n.to_string());
-        v.push(c.tf("project.damaged.snap", &[("date", date.as_str()), ("count", n.as_str())]));
+        v.push(c.tf(
+            "project.damaged.snap",
+            &[("date", date.as_str()), ("count", n.as_str())],
+        ));
     }
     if d.prev.is_none() && d.snaps.is_none() {
         v.push(c.t("project.damaged.none"));
@@ -183,10 +206,12 @@ pub(super) fn run(a: &mut EditorApp, act: Act, d: Damaged) {
         }
         Act::Snapshots => {
             let dir = a.prefs.autosave_folder();
-            a.recover = dir.and_then(|dir| recover_win::all_for(&dir, &d.path)).map(|mut r| {
-                r.damaged = true;
-                r
-            });
+            a.recover = dir
+                .and_then(|dir| recover_win::all_for(&dir, &d.path))
+                .map(|mut r| {
+                    r.damaged = true;
+                    r
+                });
         }
         Act::ShowFolder => {
             crate::shell::xlsx_head::show_in_folder(&d.path);
@@ -222,17 +247,28 @@ mod tests {
         project(&bak.join("a.ddc.prev"));
         let before = std::fs::read(&file).unwrap();
         let dm = find(&file, "file is not a database".into(), None);
-        assert_eq!(dm.prev.as_ref().map(|k| k.path.clone()), Some(bak.join("a.ddc.prev")));
+        assert_eq!(
+            dm.prev.as_ref().map(|k| k.path.clone()),
+            Some(bak.join("a.ddc.prev"))
+        );
         assert_eq!(actions(&dm), vec![Act::OpenPrev, Act::Close]);
         for lang in [Lang::En, Lang::Ru] {
             let c = Catalog::new(lang);
             let l = lines(&c, &dm, lang == Lang::Ru);
             assert_eq!(l.len(), 2, "cause and the copy");
             let date = recover_win::fmt_time(dm.prev.as_ref().unwrap().at);
-            assert!(l[1].contains("a.ddc.prev") && l[1].contains(&date), "{}", l[1]);
+            assert!(
+                l[1].contains("a.ddc.prev") && l[1].contains(&date),
+                "{}",
+                l[1]
+            );
             assert_ne!(label(&c, Act::OpenPrev), "project.damaged.open_prev");
         }
-        assert_eq!(std::fs::read(&file).unwrap(), before, "the damaged file is not touched");
+        assert_eq!(
+            std::fs::read(&file).unwrap(),
+            before,
+            "the damaged file is not touched"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -249,7 +285,10 @@ mod tests {
         assert!(dm.prev.is_none());
         assert_eq!(actions(&dm), vec![Act::Close]);
         let c = Catalog::new(Lang::En);
-        assert_eq!(lines(&c, &dm, false).last().cloned(), Some(c.t("project.damaged.none")));
+        assert_eq!(
+            lines(&c, &dm, false).last().cloned(),
+            Some(c.t("project.damaged.none"))
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -264,10 +303,18 @@ mod tests {
         std::fs::write(&file, b"not a database").unwrap();
         std::thread::sleep(std::time::Duration::from_millis(20));
         let m = ddc_model::Model::open(":memory:").unwrap();
-        m.autosave_as(&auto.join(recover_win::autosave_name(Some(&file))), 3).unwrap();
+        m.autosave_as(&auto.join(recover_win::autosave_name(Some(&file))), 3)
+            .unwrap();
         let dm = find(&file, "x".into(), Some(&auto));
-        assert_eq!(dm.snaps.map(|s| s.1), Some(1), "older than the damaged file still counts");
-        assert_eq!(actions(&dm), vec![Act::Snapshots, Act::OpenPrev, Act::Close]);
+        assert_eq!(
+            dm.snaps.map(|s| s.1),
+            Some(1),
+            "older than the damaged file still counts"
+        );
+        assert_eq!(
+            actions(&dm),
+            vec![Act::Snapshots, Act::OpenPrev, Act::Close]
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 }

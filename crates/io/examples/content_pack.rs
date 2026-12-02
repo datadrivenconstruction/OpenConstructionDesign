@@ -26,8 +26,11 @@ fn main() -> Result<(), String> {
         let id = it["id"].as_str().ok_or("id")?;
         let name = it["name"].as_str().ok_or("name")?;
         let cat = Category::parse(it["category"].as_str().ok_or("category")?).ok_or("category")?;
-        let src = read_path(&raw.join("dl").join(id).join(format!("{id}.gltf")), Axes::GLTF)
-            .map_err(|e| format!("{id}: {e}"))?;
+        let src = read_path(
+            &raw.join("dl").join(id).join(format!("{id}.gltf")),
+            Axes::GLTF,
+        )
+        .map_err(|e| format!("{id}: {e}"))?;
         let mut spec = ImportSpec::new(name, cat);
         spec.hosting = match it["hosting"].as_str() {
             Some("ceiling") => Hosting::Ceiling,
@@ -35,7 +38,10 @@ fn main() -> Result<(), String> {
             _ => spec.hosting,
         };
         spec.props = vec![
-            ("Licence".into(), it["licence"].as_str().unwrap_or("").into()),
+            (
+                "Licence".into(),
+                it["licence"].as_str().unwrap_or("").into(),
+            ),
             ("ContentId".into(), id.into()),
         ];
         let text = family_text(&src.parts, &spec).map_err(|e| format!("{id}: {e}"))?;

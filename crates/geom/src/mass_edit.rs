@@ -65,8 +65,8 @@ fn solve3(n: [V3; 3], w: [f64; 3]) -> Option<V3> {
     if det.abs() < 1e-9 {
         return None;
     }
-    let x = (n[1].cross(n[2]) * w[0] + n[2].cross(n[0]) * w[1] + n[0].cross(n[1]) * w[2])
-        * (1.0 / det);
+    let x =
+        (n[1].cross(n[2]) * w[0] + n[2].cross(n[0]) * w[1] + n[0].cross(n[1]) * w[2]) * (1.0 / det);
     [x.x, x.y, x.z].iter().all(|c| c.is_finite()).then_some(x)
 }
 
@@ -942,13 +942,7 @@ fn fillet_corner(pl: &Plan, k: usize, kind: BlendKind, tag: u32, op: u32) -> Vec
 /// at a trihedral vertex get a vertex blend (fillet: sphere patch, chamfer: flat triangle).
 /// Tags: blend surface of edge i `ftag(op, 2 + 3i)`, vertex blend k `ftag(op, 2 + 3n + k)`.
 /// A size the faces cannot hold: `TooLarge { value, max }`.
-pub fn blend_edges(
-    b: &Body,
-    edges: &[(u32, u32)],
-    kind: BlendKind,
-    op: u32,
-    tol: Tol,
-) -> R<Body> {
+pub fn blend_edges(b: &Body, edges: &[(u32, u32)], kind: BlendKind, op: u32, tol: Tol) -> R<Body> {
     let what = match kind {
         BlendKind::Fillet { .. } => "fillet radius",
         BlendKind::Chamfer { .. } => "chamfer distance",
@@ -1041,9 +1035,8 @@ pub fn blend_edges(
     let n_corner = pl.corners.len() as u32;
     for (k, sb) in pl.setbacks.iter().enumerate() {
         let tag = ftag(op, 2 + 3 * n as u32 + n_corner + k as u32);
-        let polys = setback_patch(&pl.sel, sb, kind, tag, op, lt).ok_or(MassError::Corner(
-            "degenerate corner",
-        ))?;
+        let polys = setback_patch(&pl.sel, sb, kind, tag, op, lt)
+            .ok_or(MassError::Corner("degenerate corner"))?;
         let r = root(&mut comp, sb.ends[0].0);
         if let Some(p) = parts.iter_mut().find(|p| p.0 == r) {
             p.1.extend(polys);
@@ -1167,15 +1160,7 @@ fn draft_planes(
 /// Draft: faces turn about their lines on the neutral plane (point `at`, normal `pull`) by
 /// `angle` (radians, 0 < |angle| <= 89 deg; > 0 narrows the body along +pull). Each face keeps
 /// its tag; neighbours stretch or shrink to meet it. A face that vanishes: `FaceLost`.
-pub fn draft(
-    b: &Body,
-    faces: &[u32],
-    at: V3,
-    pull: V3,
-    angle: f64,
-    op: u32,
-    tol: Tol,
-) -> R<Body> {
+pub fn draft(b: &Body, faces: &[u32], at: V3, pull: V3, angle: f64, op: u32, tol: Tol) -> R<Body> {
     let lt = tol.length;
     let dr = draft_planes(b, faces, at, pull, angle, lt)?;
     let groups = planes(b);

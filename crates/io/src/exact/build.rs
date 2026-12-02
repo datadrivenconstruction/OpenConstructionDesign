@@ -97,16 +97,31 @@ impl Bld {
         (self.b.verts.len() - 1) as u32
     }
     pub(super) fn edge(&mut self, v: [u32; 2], curve: Curve) -> u32 {
-        self.b.edges.push(Edge { v, curve, sense: true });
+        self.b.edges.push(Edge {
+            v,
+            curve,
+            sense: true,
+        });
         (self.b.edges.len() - 1) as u32
     }
     /// Circular edge from `a` to `b` counter-clockwise about `n` around `c` (closed if a == b).
     pub(super) fn arc(&mut self, a: u32, b: u32, c: V3, n: V3) -> u32 {
         let pa = self.b.verts[a as usize];
         let r = (pa - c).len();
-        self.edge([a, b], Curve::Circle { ax: Ax3::new(c, n, pa - c), r })
+        self.edge(
+            [a, b],
+            Curve::Circle {
+                ax: Ax3::new(c, n, pa - c),
+                r,
+            },
+        )
     }
-    pub(super) fn face(&mut self, surface: Surface, sense: bool, loops: Vec<Vec<(u32, bool)>>) -> u32 {
+    pub(super) fn face(
+        &mut self,
+        surface: Surface,
+        sense: bool,
+        loops: Vec<Vec<(u32, bool)>>,
+    ) -> u32 {
         self.b.faces.push(Face {
             surface,
             sense,
@@ -158,7 +173,11 @@ impl Default for Opts {
 pub fn form_with(f: &Form, fr: &Frame, o: &Opts) -> Result<(Body, Option<String>), String> {
     gsolid::validate(f).map_err(|e| e.to_string())?;
     let exact = match f {
-        Form::Extrusion { profile, start, end } => extrusion(profile, *start, *end, fr),
+        Form::Extrusion {
+            profile,
+            start,
+            end,
+        } => extrusion(profile, *start, *end, fr),
         Form::Revolve {
             profile,
             axis_o,
@@ -166,9 +185,15 @@ pub fn form_with(f: &Form, fr: &Frame, o: &Opts) -> Result<(Body, Option<String>
             start,
             end,
         } => revolve(profile, *axis_o, *axis_d, *start, *end, fr),
-        Form::Blend { bottom, top, height } => super::sweep::blend(bottom, top, *height, fr, o.tol),
+        Form::Blend {
+            bottom,
+            top,
+            height,
+        } => super::sweep::blend(bottom, top, *height, fr, o.tol),
         Form::Sweep { profile, path } => super::sweep::sweep(profile, path, fr, o.tol),
-        Form::SweptBlend { bottom, top, path } => super::sweep::swept_blend(bottom, top, path, fr, o.tol),
+        Form::SweptBlend { bottom, top, path } => {
+            super::sweep::swept_blend(bottom, top, path, fr, o.tol)
+        }
     };
     match exact {
         Ok(b) => Ok((b, None)),
@@ -181,7 +206,10 @@ pub fn form_with(f: &Form, fr: &Frame, o: &Opts) -> Result<(Body, Option<String>
 
 /// [`form_with`] at the default fit tolerance; the flag is false for a polyhedron.
 pub fn form(f: &Form, fr: &Frame, sag: f64) -> Result<(Body, bool), String> {
-    let o = Opts { sag, ..Opts::default() };
+    let o = Opts {
+        sag,
+        ..Opts::default()
+    };
     form_with(f, fr, &o).map(|(b, why)| (b, why.is_none()))
 }
 
@@ -202,7 +230,9 @@ pub fn extrusion(profile: &Section, start: f64, end: f64, fr: &Frame) -> Result<
         let n = ring.len();
         let vb: Vec<u32> = ring.iter().map(|s| k.v(v3(s.a.x, s.a.y, z0))).collect();
         let vt: Vec<u32> = ring.iter().map(|s| k.v(v3(s.a.x, s.a.y, z1))).collect();
-        let vert: Vec<u32> = (0..n).map(|i| k.edge([vb[i], vt[i]], Curve::Line)).collect();
+        let vert: Vec<u32> = (0..n)
+            .map(|i| k.edge([vb[i], vt[i]], Curve::Line))
+            .collect();
         let (mut eb, mut et) = (vec![], vec![]);
         for (i, s) in ring.iter().enumerate() {
             let j = (i + 1) % n;
@@ -212,7 +242,10 @@ pub fn extrusion(profile: &Section, start: f64, end: f64, fr: &Frame) -> Result<
                     et.push(k.edge([vt[i], vt[j]], Curve::Line));
                     let d = s.b - s.a;
                     let out = v3(d.y, -d.x, 0.0);
-                    (Surface::Plane(Ax3::new(v3(s.a.x, s.a.y, z0), out, v3(d.x, d.y, 0.0))), true)
+                    (
+                        Surface::Plane(Ax3::new(v3(s.a.x, s.a.y, z0), out, v3(d.x, d.y, 0.0))),
+                        true,
+                    )
                 }
                 Some((c, r, sweep)) => {
                     let n_arc = if sweep > 0.0 { up } else { -up };
@@ -228,13 +261,26 @@ pub fn extrusion(profile: &Section, start: f64, end: f64, fr: &Frame) -> Result<
                     )
                 }
             };
-            sides.push((surface, sense, vec![(eb[i], true), (vert[j], true), (et[i], false), (vert[i], false)]));
+            sides.push((
+                surface,
+                sense,
+                vec![
+                    (eb[i], true),
+                    (vert[j], true),
+                    (et[i], false),
+                    (vert[i], false),
+                ],
+            ));
         }
         bottom.push((0..n).rev().map(|i| (eb[i], false)).collect::<Vec<_>>());
         top.push((0..n).map(|i| (et[i], true)).collect::<Vec<_>>());
     }
     let x = v3(1.0, 0.0, 0.0);
-    k.face(Surface::Plane(Ax3::new(v3(0.0, 0.0, z0), -up, x)), true, bottom);
+    k.face(
+        Surface::Plane(Ax3::new(v3(0.0, 0.0, z0), -up, x)),
+        true,
+        bottom,
+    );
     k.face(Surface::Plane(Ax3::new(v3(0.0, 0.0, z1), up, x)), true, top);
     for (s, sense, l) in sides {
         k.face(s, sense, vec![l]);
@@ -254,7 +300,14 @@ struct Hr {
 /// Revolution of the profile about the axis (`axis_o`, `axis_d`) of its plane from `start` to
 /// `end`. Meridian segments: radial line -> plane, axial line -> cylinder, other line -> cone,
 /// arc centred on the axis -> sphere, other arc -> torus (rational NURBS when it would self-cross).
-pub fn revolve(profile: &Section, axis_o: V2, axis_d: V2, start: f64, end: f64, fr: &Frame) -> Result<Body, String> {
+pub fn revolve(
+    profile: &Section,
+    axis_o: V2,
+    axis_d: V2,
+    start: f64,
+    end: f64,
+    fr: &Frame,
+) -> Result<Body, String> {
     gsolid::validate(&Form::Revolve {
         profile: profile.clone(),
         axis_o,
@@ -267,18 +320,26 @@ pub fn revolve(profile: &Section, axis_o: V2, axis_d: V2, start: f64, end: f64, 
     let da = (end - start).abs().min(TAU);
     let full = (da - TAU).abs() < 1e-9;
     let probe = gsolid::tess(&profile.outer, 1e-4);
-    let hi = probe.iter().map(|p| d.cross(*p - axis_o)).fold(f64::MIN, f64::max);
+    let hi = probe
+        .iter()
+        .map(|p| d.cross(*p - axis_o))
+        .fold(f64::MIN, f64::max);
     let side = if hi > 1e-9 { 1.0 } else { -1.0 };
     let to_hr = |p: V2| v2(d.dot(p - axis_o), side * d.cross(p - axis_o));
     let map_ring = |r: &BulgeRing| BulgeRing {
         pts: r.pts.iter().map(|&p| to_hr(p)).collect(),
-        bulges: (0..r.pts.len()).map(|i| side * r.bulges.get(i).copied().unwrap_or(0.0)).collect(),
+        bulges: (0..r.pts.len())
+            .map(|i| side * r.bulges.get(i).copied().unwrap_or(0.0))
+            .collect(),
     };
     let hr = Section {
         outer: map_ring(&profile.outer),
         holes: profile.holes.iter().map(map_ring).collect(),
     };
-    let size = probe.iter().map(|p| (*p - axis_o).len()).fold(0.0, f64::max);
+    let size = probe
+        .iter()
+        .map(|p| (*p - axis_o).len())
+        .fold(0.0, f64::max);
     let tol = 1e-9 * (1.0 + size);
 
     let ao = v3(axis_o.x, axis_o.y, 0.0);
@@ -301,11 +362,23 @@ pub fn revolve(profile: &Section, axis_o: V2, axis_d: V2, start: f64, end: f64, 
     let mut end_loops: Vec<(Vec<(u32, bool)>, Vec<(u32, bool)>)> = vec![];
     for ring in rings(&hr) {
         let n = ring.len();
-        let pts: Vec<Hr> = ring.iter().map(|s| Hr { h: s.a.x, r: s.a.y.max(0.0) }).collect();
+        let pts: Vec<Hr> = ring
+            .iter()
+            .map(|s| Hr {
+                h: s.a.x,
+                r: s.a.y.max(0.0),
+            })
+            .collect();
         let on_axis: Vec<bool> = pts.iter().map(|p| p.r <= tol).collect();
         let v0: Vec<u32> = pts.iter().map(|&p| k.v(at(p, 0.0))).collect();
         let v1: Vec<u32> = (0..n)
-            .map(|i| if full || on_axis[i] { v0[i] } else { k.v(at(pts[i], da)) })
+            .map(|i| {
+                if full || on_axis[i] {
+                    v0[i]
+                } else {
+                    k.v(at(pts[i], da))
+                }
+            })
             .collect();
         let circ: Vec<Option<u32>> = (0..n)
             .map(|i| (!on_axis[i]).then(|| k.arc(v0[i], v1[i], ao + ad * pts[i].h, ad)))
@@ -335,7 +408,13 @@ pub fn revolve(profile: &Section, axis_o: V2, axis_d: V2, start: f64, end: f64, 
             let (dh, dr) = (s.b.x - s.a.x, s.b.y - s.a.y);
             let len = dh.hypot(dr);
             let (surface, sense) = match s.arc() {
-                None if dr.abs() <= 1e-12 * len => (Surface::Cylinder { ax: axis_at(0.0), r: pts[i].r }, dh < 0.0),
+                None if dr.abs() <= 1e-12 * len => (
+                    Surface::Cylinder {
+                        ax: axis_at(0.0),
+                        r: pts[i].r,
+                    },
+                    dh < 0.0,
+                ),
                 None if dh.abs() <= 1e-12 * len => {
                     let a = axis_at(s.a.x);
                     (
@@ -359,7 +438,13 @@ pub fn revolve(profile: &Section, axis_o: V2, axis_d: V2, start: f64, end: f64, 
                         dh < 0.0,
                     )
                 }
-                Some((c, r, sweep)) if c.y.abs() <= tol * 10.0 => (Surface::Sphere { ax: axis_at(c.x), r }, sweep > 0.0),
+                Some((c, r, sweep)) if c.y.abs() <= tol * 10.0 => (
+                    Surface::Sphere {
+                        ax: axis_at(c.x),
+                        r,
+                    },
+                    sweep > 0.0,
+                ),
                 Some((c, r, sweep)) if c.y > r + tol => (
                     Surface::Torus {
                         ax: axis_at(c.x),
@@ -373,7 +458,8 @@ pub fn revolve(profile: &Section, axis_o: V2, axis_d: V2, start: f64, end: f64, 
                     let pa = at(pts[i], 0.0);
                     let xa = (pa - cc) * (1.0 / r);
                     let nrm = if sweep > 0.0 { e_phi(0.0) } else { -e_phi(0.0) };
-                    let arc = nurbs::Curve::arc(cc, xa, nrm.cross(xa), r, 0.0, sweep.abs()).map_err(|e| e.to_string())?;
+                    let arc = nurbs::Curve::arc(cc, xa, nrm.cross(xa), r, 0.0, sweep.abs())
+                        .map_err(|e| e.to_string())?;
                     let srf = nurbs::revolve(&arc, ao, ad, da).map_err(|e| e.to_string())?;
                     (Surface::Nurbs(srf), false)
                 }
@@ -391,7 +477,11 @@ pub fn revolve(profile: &Section, axis_o: V2, axis_d: V2, start: f64, end: f64, 
                 ls.into_iter().map(|x| x.1).collect()
             } else {
                 let m0 = merid(&mut k, s, 0.0, v0[i], v0[j]);
-                let m1 = if full { m0 } else { merid(&mut k, s, da, v1[i], v1[j]) };
+                let m1 = if full {
+                    m0
+                } else {
+                    merid(&mut k, s, da, v1[i], v1[j])
+                };
                 if !full {
                     l_start.push((m0, false));
                     l_end.push((m1, true));
@@ -463,12 +553,18 @@ pub fn polyhedron(m: &Mesh) -> Result<Body, String> {
             *dir_count.entry((a, b)).or_default() += 1;
             l.push((e, a == key.0));
         }
-        k.face(Surface::Plane(Ax3::new(p[0], nrm, p[1] - p[0])), true, vec![l]);
+        k.face(
+            Surface::Plane(Ax3::new(p[0], nrm, p[1] - p[0])),
+            true,
+            vec![l],
+        );
     }
     if k.b.faces.is_empty() {
         return Err("the mesh has no triangle with area".into());
     }
-    k.b.closed = dir_count.iter().all(|(&(a, b), &n)| n == 1 && dir_count.get(&(b, a)) == Some(&1));
+    k.b.closed = dir_count
+        .iter()
+        .all(|(&(a, b), &n)| n == 1 && dir_count.get(&(b, a)) == Some(&1));
     k.b.shells = vec![(0..k.b.faces.len() as u32).collect()];
     Ok(k.b)
 }

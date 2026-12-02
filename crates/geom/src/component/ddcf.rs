@@ -119,7 +119,9 @@ pub(super) fn header(m: &mut Meta, index: usize, head: &str, rest: &str) -> Resu
         }
         "version" | "uid" | "kind" => {
             if m.format < 2 {
-                return Err(format!("'{head}' needs the 'ddcf 2' header on the first line"));
+                return Err(format!(
+                    "'{head}' needs the 'ddcf 2' header on the first line"
+                ));
             }
             if head == "version" {
                 if m.version.is_some() {
@@ -132,16 +134,18 @@ pub(super) fn header(m: &mut Meta, index: usize, head: &str, rest: &str) -> Resu
                 if m.kind.is_some() {
                     return Err("duplicate 'kind'".into());
                 }
-                m.kind = Some(
-                    FamilyKind::parse(rest)
-                        .ok_or_else(|| format!("bad kind '{rest}', expected generic or product"))?,
-                );
+                m.kind =
+                    Some(FamilyKind::parse(rest).ok_or_else(|| {
+                        format!("bad kind '{rest}', expected generic or product")
+                    })?);
             } else {
                 if m.uid.is_some() {
                     return Err("duplicate 'uid'".into());
                 }
                 if !uid_ok(rest) {
-                    return Err(format!("bad uid '{rest}', expected 8 to 64 hex digits 0-9a-f"));
+                    return Err(format!(
+                        "bad uid '{rest}', expected 8 to 64 hex digits 0-9a-f"
+                    ));
                 }
                 m.uid = Some(rest.to_string());
             }
@@ -196,7 +200,11 @@ pub fn locate(text: &str, e: &FamilyError) -> DdcfError {
         for n in span {
             let l = lines.get(n - 1).copied().unwrap_or("");
             if let Some(c) = tok.and_then(|t| col_of(l, t)) {
-                return DdcfError { line: n, col: c, msg };
+                return DdcfError {
+                    line: n,
+                    col: c,
+                    msg,
+                };
             }
         }
         let col = first_col(lines.get(line - 1).copied().unwrap_or(""));
@@ -457,7 +465,10 @@ pub fn replace_uid(text: &str, uid: &str) -> Option<String> {
             "end" => depth = depth.saturating_sub(1),
             "uid" if depth == 0 && !done => {
                 done = true;
-                out.push(with_tail(&format!("uid {uid}"), &comment.into_iter().collect::<Vec<_>>()));
+                out.push(with_tail(
+                    &format!("uid {uid}"),
+                    &comment.into_iter().collect::<Vec<_>>(),
+                ));
                 continue;
             }
             _ => {}

@@ -183,12 +183,21 @@ impl WindowType {
 pub fn proto_key(t: &OpeningType, p: &Placement, lod: crate::component::Lod) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    let q = |x: f64, h: &mut std::collections::hash_map::DefaultHasher| ((x * 1e4).round() as i64).hash(h);
+    let q = |x: f64, h: &mut std::collections::hash_map::DefaultHasher| {
+        ((x * 1e4).round() as i64).hash(h)
+    };
     match t {
         OpeningType::Door(d) => {
             0u8.hash(&mut h);
             (d.leaves, d.op, d.leaf, d.handle).hash(&mut h);
-            for x in [d.frame.face, d.frame.depth, d.frame.stop, d.frame.stop_depth, d.leaf_t, d.handle_z] {
+            for x in [
+                d.frame.face,
+                d.frame.depth,
+                d.frame.stop,
+                d.frame.stop_depth,
+                d.leaf_t,
+                d.handle_z,
+            ] {
                 q(x, &mut h);
             }
             for x in [d.casing.map(|c| c.0), d.casing.map(|c| c.1), d.threshold] {
@@ -198,7 +207,16 @@ pub fn proto_key(t: &OpeningType, p: &Placement, lod: crate::component::Lod) -> 
         OpeningType::Window(w) => {
             1u8.hash(&mut h);
             (w.cols, w.sashes).hash(&mut h);
-            for x in [w.frame.face, w.frame.depth, w.frame.stop, w.frame.stop_depth, w.sash, w.bar, w.glass_t, w.setback] {
+            for x in [
+                w.frame.face,
+                w.frame.depth,
+                w.frame.stop,
+                w.frame.stop_depth,
+                w.sash,
+                w.bar,
+                w.glass_t,
+                w.setback,
+            ] {
                 q(x, &mut h);
             }
             for x in [w.top_light, w.sill, w.board] {

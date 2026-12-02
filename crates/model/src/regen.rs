@@ -324,7 +324,9 @@ impl Index {
         self.head.is_some()
             && !self.held
             && !self.owed
-            && self.mark.is_some_and(|m| crate::changes::quiet_since(tracker, m, unread))
+            && self
+                .mark
+                .is_some_and(|m| crate::changes::quiet_since(tracker, m, unread))
     }
 
     pub(crate) fn promote_committed(&mut self, head: u64) {
@@ -545,7 +547,11 @@ impl Plan {
         rows: &HashMap<String, HashSet<i64>>,
     ) -> Result<Option<Plan>, Error> {
         // connection rows rebuild one by one whatever their number
-        let n: usize = rows.iter().filter(|(t, _)| t.as_str() != "steel_conn").map(|(_, v)| v.len()).sum();
+        let n: usize = rows
+            .iter()
+            .filter(|(t, _)| t.as_str() != "steel_conn")
+            .map(|(_, v)| v.len())
+            .sum();
         if n > MAX_ROWS || exists(db, "geom_join")? {
             return Ok(None);
         }

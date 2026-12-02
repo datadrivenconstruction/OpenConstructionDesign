@@ -103,7 +103,9 @@ impl ReadSet {
             if ch.whole(t) {
                 w.table(t);
             } else {
-                let ids = ch.ids(t).filter(|id| made.is_empty() || !made.contains(&(t.to_string(), *id)));
+                let ids = ch
+                    .ids(t)
+                    .filter(|id| made.is_empty() || !made.contains(&(t.to_string(), *id)));
                 w.rows.entry(t).or_default().extend(ids);
             }
         }
@@ -191,8 +193,18 @@ const TYPE_TABLES: &[&str] = &["wall_type", "slab_type", "member_type", "comp_ty
 
 /// Row fields of the query that are not element parameters (`query::canon`).
 const BUILTIN: &[&str] = &[
-    "id", "category", "name", "mark", "width", "height", "sill", "length", "thickness", "area",
-    "offset", "volume",
+    "id",
+    "category",
+    "name",
+    "mark",
+    "width",
+    "height",
+    "sill",
+    "length",
+    "thickness",
+    "area",
+    "offset",
+    "volume",
 ];
 
 /// Column → table a row stands on. `opening.wall` is a host; `mep_run.wall` is a thickness.
@@ -424,15 +436,27 @@ mod tests {
             .query_row("SELECT wtype FROM wall WHERE id=?1", [w], |r| r.get(0))
             .unwrap();
         let mut r = ReadSet::default();
-        r.keys(m.sql(), &[Key { cat: "door", id: door }]);
+        r.keys(
+            m.sql(),
+            &[Key {
+                cat: "door",
+                id: door,
+            }],
+        );
         assert!(r.covers("opening", door));
         assert!(r.covers("wall", w), "the host");
         assert!(r.covers("level", lv), "the host's level");
         assert!(r.covers("wall_type", ty), "the host's type");
         // the same through one pass over the table
         let many: Vec<Key> = (0..SCAN_FROM as i64 + 5)
-            .map(|i| Key { cat: "door", id: door + 1000 + i })
-            .chain([Key { cat: "door", id: door }])
+            .map(|i| Key {
+                cat: "door",
+                id: door + 1000 + i,
+            })
+            .chain([Key {
+                cat: "door",
+                id: door,
+            }])
             .collect();
         let mut s = ReadSet::default();
         s.keys(m.sql(), &many);
@@ -444,7 +468,14 @@ mod tests {
         let (m, lv, w, door) = model();
         let q = crate::query::parse("door level=L2").unwrap();
         let mut r = ReadSet::default();
-        r.filter(m.sql(), &q.expr, &[Key { cat: "door", id: door }]);
+        r.filter(
+            m.sql(),
+            &q.expr,
+            &[Key {
+                cat: "door",
+                id: door,
+            }],
+        );
         assert!(r.tables.contains("opening"), "{r:?}");
         assert!(r.covers("opening", door + 77), "a new door may match");
         assert!(!r.tables.contains("wall"), "walls are read by id only");
@@ -484,13 +515,22 @@ mod tests {
             .execute("UPDATE opening SET width=1.0 WHERE id=?1", [door])
             .unwrap();
         let ws = ReadSet::from_changes(&m.changes_since(h));
-        assert!(ws.covers("opening", door) && !ws.covers("wall", w), "{ws:?}");
+        assert!(
+            ws.covers("opening", door) && !ws.covers("wall", w),
+            "{ws:?}"
+        );
         assert!(ReadSet::from_changes(&m.changes_since(u64::MAX)).meta);
         assert!(std::ptr::eq(intern("some_table"), intern("some_table")));
     }
 
     /// One plan item per wall: its height by reference.
-    fn wall_plan(n: usize) -> (crate::editor::Editor, super::super::plan::PlanState, Vec<i64>) {
+    fn wall_plan(
+        n: usize,
+    ) -> (
+        crate::editor::Editor,
+        super::super::plan::PlanState,
+        Vec<i64>,
+    ) {
         use super::super::plan::{ElRef, PlanItem, PlanOp, PlanState, Targets};
         use crate::query::{Assign, Val};
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
@@ -545,7 +585,10 @@ mod tests {
         let top = ed.model.op_top().unwrap();
         replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
         let s = &st.items[0].sets;
-        assert!(s.reads.tables.contains("opening"), "the tool read stays: {s:?}");
+        assert!(
+            s.reads.tables.contains("opening"),
+            "the tool read stays: {s:?}"
+        );
         assert!(s.reads.covers("wall", walls[0]) && s.reads.covers("level", ed.level));
         assert!(!s.reads.covers("wall", walls[1]), "the other item's wall");
         assert!(s.writes.covers("wall", walls[0]) && !s.writes.covers("wall", walls[1]));
@@ -571,7 +614,10 @@ mod tests {
             let t = web_time::Instant::now();
             replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
             compile = compile.min(t.elapsed());
-            assert!(st.items.iter().all(|i| i.conflict.is_none() && !i.sets.writes.is_empty()));
+            assert!(st
+                .items
+                .iter()
+                .all(|i| i.conflict.is_none() && !i.sets.writes.is_empty()));
             ed.model.rollback_to(top).unwrap();
             ed.reload().unwrap();
             // the same bookkeeping alone
@@ -579,7 +625,15 @@ mod tests {
             let t = web_time::Instant::now();
             for (it, w) in st.items.iter().zip(&walls) {
                 let ((), r) = record(|| {
-                    note(|r| r.keys(ed.model.sql(), &[Key { cat: "wall", id: *w }]))
+                    note(|r| {
+                        r.keys(
+                            ed.model.sql(),
+                            &[Key {
+                                cat: "wall",
+                                id: *w,
+                            }],
+                        )
+                    })
                 });
                 let mut own = (*it.sets).clone();
                 own.reads.merge(r);
@@ -603,7 +657,10 @@ mod tests {
             assert!(inner.covers("wall", 3) && !inner.covers("wall", 2));
         });
         assert!(outer.covers("wall", 2) && outer.covers("wall", 3));
-        assert!(!outer.covers("wall", 1), "nothing is noted outside a recording");
+        assert!(
+            !outer.covers("wall", 1),
+            "nothing is noted outside a recording"
+        );
         let ((), after) = record(|| {});
         assert!(after.is_empty());
     }

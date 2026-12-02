@@ -39,7 +39,10 @@ pub trait Project: Send + Sync {
 /// Bytes of loaded content on the CPU: own meshes and placements. Prototypes are shared by many
 /// units and projects, they are not charged to one unit.
 pub fn content_bytes(meshes: &[(Arc<SceneMesh>, Aabb)], groups: &[Instanced]) -> u64 {
-    let m: u64 = meshes.iter().map(|(m, _)| crate::city::hlod::mesh_bytes(m)).sum();
+    let m: u64 = meshes
+        .iter()
+        .map(|(m, _)| crate::city::hlod::mesh_bytes(m))
+        .sum();
     let i: usize = groups.iter().map(|g| g.inst.len()).sum();
     m + (i * std::mem::size_of::<Inst>()) as u64
 }

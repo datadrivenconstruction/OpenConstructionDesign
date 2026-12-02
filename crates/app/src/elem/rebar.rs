@@ -5,14 +5,12 @@
 //! the delete items. Both families are hosted: they never move on their own, their reasons say so.
 
 use super::{Family, Rings};
-use crate::geom_props::{Effect, Row, Unit};
 use crate::editor::{Editor, OpFn, Sel};
+use crate::geom_props::{Effect, Row, Unit};
 use crate::scene_ids::{EXT_ANALYTICAL, EXT_REBAR};
 use crate::units::{display_length, fmt_num, Units};
 use crate::{tr, ui_kit};
-use ddc_model::{
-    AnRelease, AnalyticalAdj, Error, Model, RebarLayout, RebarPath, RebarSetSpec,
-};
+use ddc_model::{AnRelease, AnalyticalAdj, Error, Model, RebarLayout, RebarPath, RebarSetSpec};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -246,7 +244,10 @@ fn main_face(host_kind: &str) -> &'static str {
 fn cover_of(m: &Model, id: i64) -> Result<f64, Error> {
     let s = spec_of(m, id)?;
     let face = main_face(&s.host_kind);
-    if !ddc_model::rebar_default_covers(&s.host_kind).iter().any(|c| c.0 == face) {
+    if !ddc_model::rebar_default_covers(&s.host_kind)
+        .iter()
+        .any(|c| c.0 == face)
+    {
         return Err(Error::Invalid("this host has no cover".into()));
     }
     let stored = m
@@ -401,7 +402,16 @@ fn drag_row(
             hi,
             crate::units::unit_label(u),
         ),
-        Num::Count => ui_kit::kv_field(ui, id, label, &mut v, ui_kit::NumKind::COUNT, 1.0, 999.0, ""),
+        Num::Count => ui_kit::kv_field(
+            ui,
+            id,
+            label,
+            &mut v,
+            ui_kit::NumKind::COUNT,
+            1.0,
+            999.0,
+            "",
+        ),
     };
     ui.data_mut(|d| d.insert_temp(id, (rev, v)));
     (done && (v - cur).abs() > 1e-9).then_some(v)
@@ -480,7 +490,11 @@ fn quantities(ui: &mut egui::Ui, ed: &Editor, id: i64) {
     let u = ed.tool.units;
     ui_kit::props(ui, &format!("elem.rebar.live.{id}"), |ui| {
         ui_kit::kv_num(ui, &tr("elem.rebar.bars", &[]), l.bars.to_string());
-        ui_kit::kv_num(ui, &tr("elem.rebar.length", &[]), display_length(l.length, u));
+        ui_kit::kv_num(
+            ui,
+            &tr("elem.rebar.length", &[]),
+            display_length(l.length, u),
+        );
         let weight = tr("elem.rebar.kg", &[("v", fmt_num(l.weight, 1).as_str())]);
         ui_kit::kv_num(ui, &tr("elem.rebar.weight", &[]), weight);
         if !l.marks.is_empty() {
@@ -662,7 +676,9 @@ mod tests {
         for (kind, _) in ddc_model::REBAR_HOSTS {
             let face = main_face(kind);
             assert!(
-                ddc_model::rebar_default_covers(kind).iter().any(|c| c.0 == face),
+                ddc_model::rebar_default_covers(kind)
+                    .iter()
+                    .any(|c| c.0 == face),
                 "{kind}: {face}"
             );
         }
@@ -810,7 +826,12 @@ mod tests {
         let mut fx = fixture();
         let beam = fx.ids["beam"];
         let ed = &mut fx.ed;
-        commit_axis(ed, "beam", beam, with_offset(&AnalyticalAdj::default(), 2, 0.1));
+        commit_axis(
+            ed,
+            "beam",
+            beam,
+            with_offset(&AnalyticalAdj::default(), 2, 0.1),
+        );
         let row = adjustment_row(&ed.model, "beam", beam).unwrap();
         let key = axis_key(&ed.model, row).unwrap();
         assert_eq!(key, crate::rebar_scene::an_id("beam", beam));
@@ -818,7 +839,10 @@ mod tests {
         let sel = Sel::Ext(EXT_ANALYTICAL, key);
         let t = Target::new(Cat::Ext(EXT_ANALYTICAL), key);
         assert!(t.sel() == Some(sel) && Target::from_sel(sel) == Some(t));
-        assert_eq!(super::super::of_sel(sel).map(|f| f.table), Some("analytical_adj"));
+        assert_eq!(
+            super::super::of_sel(sel).map(|f| f.table),
+            Some("analytical_adj")
+        );
         // Delete from that selection drops the row, whatever its id
         ed.selection = vec![sel];
         ed.delete_selection();

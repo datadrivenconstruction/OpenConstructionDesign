@@ -106,7 +106,10 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
             PRIMARY KEY(kind, ref));",
     )?;
     // turn of an instance against its definition: flip (mirror) first, then rotate, about (x, y)
-    for (c, def) in [("rot", "REAL NOT NULL DEFAULT 0"), ("mirror", "INTEGER NOT NULL DEFAULT 0")] {
+    for (c, def) in [
+        ("rot", "REAL NOT NULL DEFAULT 0"),
+        ("mirror", "INTEGER NOT NULL DEFAULT 0"),
+    ] {
         if !table_cols(db, "group_inst")?.iter().any(|x| x == c) {
             db.execute_batch(&format!("ALTER TABLE group_inst ADD COLUMN {c} {def}"))?;
         }
@@ -198,7 +201,11 @@ pub(crate) fn held_rows(
         let mut st = db.prepare_cached(sql)?;
         let n = st.column_count();
         let rows = st
-            .query_map([id], |r| (0..n).map(|i| r.get::<_, Value>(i)).collect::<Result<Vec<_>, _>>())?
+            .query_map([id], |r| {
+                (0..n)
+                    .map(|i| r.get::<_, Value>(i))
+                    .collect::<Result<Vec<_>, _>>()
+            })?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(rows)
     };
@@ -210,14 +217,23 @@ pub(crate) fn held_rows(
                 continue;
             }
             let have = table_cols(db, t)?;
-            let mut cols: Vec<&str> =
-                cols.iter().copied().filter(|c| have.iter().any(|h| h == c)).collect();
+            let mut cols: Vec<&str> = cols
+                .iter()
+                .copied()
+                .filter(|c| have.iter().any(|h| h == c))
+                .collect();
             cols.insert(0, "id");
-            vals.extend(read(&format!("SELECT {} FROM {t} WHERE id=?1", cols.join(",")), id)?);
+            vals.extend(read(
+                &format!("SELECT {} FROM {t} WHERE id=?1", cols.join(",")),
+                id,
+            )?);
         }
         for (v, owner, parent) in PIN_VERTICES {
             if *parent == kind.as_str() && has_table(db, v)? {
-                vals.extend(read(&format!("SELECT * FROM {v} WHERE {owner}=?1 ORDER BY rowid"), id)?);
+                vals.extend(read(
+                    &format!("SELECT * FROM {v} WHERE {owner}=?1 ORDER BY rowid"),
+                    id,
+                )?);
             }
         }
         out.insert((kind, id), vals);
@@ -520,7 +536,10 @@ fn drop_values(db: &Connection, inst: i64, inv: Inv) -> Result<Inv, Error> {
         "kind='group_inst' AND ref=?1",
         &[Value::Integer(inst)],
     )?;
-    db.execute("DELETE FROM pparam_val WHERE kind='group_inst' AND ref=?1", [inst])?;
+    db.execute(
+        "DELETE FROM pparam_val WHERE kind='group_inst' AND ref=?1",
+        [inst],
+    )?;
     Ok(inv)
 }
 
@@ -603,7 +622,14 @@ pub(crate) fn paste_instances(
         let grp = ensure_group(db, &ci.group, &ci.def)?;
         db.execute(
             "INSERT INTO group_inst(grp,level,x,y,rot,mirror) VALUES (?1,?2,?3,?4,?5,?6)",
-            params![grp, level, ci.at.0 + o.dx, ci.at.1 + o.dy, ci.rot, ci.mirror as i64],
+            params![
+                grp,
+                level,
+                ci.at.0 + o.dx,
+                ci.at.1 + o.dy,
+                ci.rot,
+                ci.mirror as i64
+            ],
         )?;
         let inst = db.last_insert_rowid();
         let mut member = db.prepare_cached(
@@ -846,7 +872,9 @@ impl Model {
     ) -> Result<(), Error> {
         let group: i64 =
             self.db
-                .query_row("SELECT grp FROM group_inst WHERE id=?1", [inst], |r| r.get(0))?;
+                .query_row("SELECT grp FROM group_inst WHERE id=?1", [inst], |r| {
+                    r.get(0)
+                })?;
         let turned = turned_of(&self.db, group)?;
         if turned.is_empty() {
             return self.finish_edit_in(inst, add, remove, &[]);
@@ -859,7 +887,9 @@ impl Model {
                     let mut ms: Vec<(String, i64)> = members_of(db, t.inst)?
                         .into_iter()
                         .map(|x| (x.0, x.1))
-                        .filter(|x| t.inst != inst || !remove.iter().any(|r| r.0 == x.0 && r.1 == x.1))
+                        .filter(|x| {
+                            t.inst != inst || !remove.iter().any(|r| r.0 == x.0 && r.1 == x.1)
+                        })
                         .collect();
                     if t.inst == inst {
                         for a in add {
@@ -1410,7 +1440,12 @@ pub(crate) fn is_locked_in(db: &Connection, tbl: &str, id: i64, name: &str) -> R
 }
 
 /// [`is_locked_in`] by parameter id (paths that copy values by id).
-pub(crate) fn is_locked_param(db: &Connection, tbl: &str, id: i64, param: i64) -> Result<bool, Error> {
+pub(crate) fn is_locked_param(
+    db: &Connection,
+    tbl: &str,
+    id: i64,
+    param: i64,
+) -> Result<bool, Error> {
     if !has_table(db, LOCK_TABLE)? {
         return Ok(false);
     }
@@ -1430,11 +1465,17 @@ struct Builtin(HashMap<String, HashSet<String>>);
 impl Builtin {
     fn has(&mut self, db: &Connection, tbl: &str, name: &str) -> Result<bool, Error> {
         if !self.0.contains_key(tbl) {
-            let mut st = db.prepare(&format!("PRAGMA table_info(\"{}\")", tbl.replace('"', "\"\"")))?;
+            let mut st = db.prepare(&format!(
+                "PRAGMA table_info(\"{}\")",
+                tbl.replace('"', "\"\"")
+            ))?;
             let v = st
                 .query_map([], |r| r.get::<_, String>(1))?
                 .collect::<Result<Vec<_>, _>>()?;
-            self.0.insert(tbl.to_string(), v.iter().map(|c| c.to_lowercase()).collect());
+            self.0.insert(
+                tbl.to_string(),
+                v.iter().map(|c| c.to_lowercase()).collect(),
+            );
         }
         Ok(self.0[tbl].contains(&name.trim().to_lowercase()))
     }
@@ -1534,7 +1575,9 @@ fn prune_tables(db: &Connection) -> Result<(Inv, usize), Error> {
     }
     let tables: Vec<String> = {
         let mut st = db.prepare_cached("SELECT DISTINCT tbl FROM param_lock")?;
-        let v = st.query_map([], |r| r.get(0))?.collect::<Result<Vec<_>, _>>()?;
+        let v = st
+            .query_map([], |r| r.get(0))?
+            .collect::<Result<Vec<_>, _>>()?;
         v
     };
     for t in tables {

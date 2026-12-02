@@ -46,7 +46,10 @@ pub fn build(t: &DoorType, p: &Placement, lod: Lod) -> Detail {
             let y1 = half - 0.005;
             let leaves: Vec<(f64, f64, bool)> = if t.leaves >= 2 {
                 let m = (x0 + x1) / 2.0;
-                vec![(x0, m - MEET_GAP / 2.0, false), (m + MEET_GAP / 2.0, x1, true)]
+                vec![
+                    (x0, m - MEET_GAP / 2.0, false),
+                    (m + MEET_GAP / 2.0, x1, true),
+                ]
             } else {
                 vec![(x0, x1, false)]
             };
@@ -67,7 +70,10 @@ pub fn build(t: &DoorType, p: &Placement, lod: Lod) -> Detail {
             // two panels on two tracks, overlapping at the middle
             let m = (x0 + x1) / 2.0;
             let ov = 0.025;
-            let tracks = [(half - 0.005 - lt, half - 0.005), (half - 0.01 - 2.0 * lt, half - 0.01 - lt)];
+            let tracks = [
+                (half - 0.005 - lt, half - 0.005),
+                (half - 0.01 - 2.0 * lt, half - 0.01 - lt),
+            ];
             leaf(&mut d, t, (x0, m + ov), (z0, z1), tracks[0], lod);
             leaf(&mut d, t, (m - ov, x1), (z0, z1), tracks[1], lod);
             if lod != Lod::Coarse {
@@ -143,7 +149,11 @@ fn casings(d: &mut Detail, w: f64, h: f64, half: f64, f: f64, cw: f64, ct: f64, 
 
 /// Threshold across the reveal: bevelled both sides.
 fn threshold(d: &mut Detail, w: f64, half: f64, f: f64, th: f64, lod: Lod) {
-    let bev = if lod == Lod::Coarse { 0.0 } else { (th * 0.8).min(0.012) };
+    let bev = if lod == Lod::Coarse {
+        0.0
+    } else {
+        (th * 0.8).min(0.012)
+    };
     let sec = [
         v2(-half, 0.0),
         v2(half, 0.0),
@@ -151,14 +161,22 @@ fn threshold(d: &mut Detail, w: f64, half: f64, f: f64, th: f64, lod: Lod) {
         v2(-half + bev, th),
     ];
     // section in (y, z), run along x
-    super::prim::prism(d.part(Mat::Stone), &sec, v3(f, 0.0, 0.0), Y, Z, X * (w - 2.0 * f));
+    super::prim::prism(
+        d.part(Mat::Stone),
+        &sec,
+        v3(f, 0.0, 0.0),
+        Y,
+        Z,
+        X * (w - 2.0 * f),
+    );
 }
 
 /// One leaf over `x`, `z`, between `y.0` (back) and `y.1` (face).
 fn leaf(d: &mut Detail, t: &DoorType, x: (f64, f64), z: (f64, f64), y: (f64, f64), lod: Lod) {
     let (a, b) = x;
     let lw = b - a;
-    let framed = !matches!(t.leaf, LeafStyle::Flush) && lod != Lod::Coarse && lw > 2.0 * STILE + 0.1;
+    let framed =
+        !matches!(t.leaf, LeafStyle::Flush) && lod != Lod::Coarse && lw > 2.0 * STILE + 0.1;
     if !framed {
         // a flush leaf: arrised edges at medium and fine
         let c = if lod == Lod::Coarse { 0.0 } else { 0.003 };
@@ -196,11 +214,18 @@ fn leaf(d: &mut Detail, t: &DoorType, x: (f64, f64), z: (f64, f64), y: (f64, f64
     let mid = (y.0 + y.1) / 2.0;
     for i in 0..rows {
         for j in 0..cols {
-            let (px0, pz0) = (fx0 + j as f64 * (cwid + MID_RAIL), fz0 + i as f64 * (ch + MID_RAIL));
+            let (px0, pz0) = (
+                fx0 + j as f64 * (cwid + MID_RAIL),
+                fz0 + i as f64 * (ch + MID_RAIL),
+            );
             let (px1, pz1) = (px0 + cwid, pz0 + ch);
             if glazed {
                 let gt = 0.016_f64.min(y.1 - y.0 - 0.004);
-                block(d.part(Mat::Glass), v3(px0, mid - gt / 2.0, pz0), v3(px1, mid + gt / 2.0, pz1));
+                block(
+                    d.part(Mat::Glass),
+                    v3(px0, mid - gt / 2.0, pz0),
+                    v3(px1, mid + gt / 2.0, pz1),
+                );
             } else {
                 // recessed field, a raised fielding at fine
                 let (p0, p1) = (y.0 + RECESS, y.1 - RECESS);

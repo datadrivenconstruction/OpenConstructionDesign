@@ -131,8 +131,16 @@ impl OptionMetrics {
         put("slab_volume", vo, t.slab_volume);
         put("room_volume", vo, t.room_volume);
         for l in &self.levels {
-            put(&format!("level:{}:room_area", l.name), a, l.totals.room_area);
-            put(&format!("level:{}:slab_area", l.name), a, l.totals.slab_area);
+            put(
+                &format!("level:{}:room_area", l.name),
+                a,
+                l.totals.room_area,
+            );
+            put(
+                &format!("level:{}:slab_area", l.name),
+                a,
+                l.totals.slab_area,
+            );
         }
         for r in &self.room_types {
             put(&format!("room_type:{}:area", r.name), a, r.area);
@@ -219,7 +227,9 @@ impl Model {
 
     /// Currency of the price table (ISO 4217, upper case); `None` when unset or not a code.
     pub fn currency(&self) -> Result<Option<String>, Error> {
-        let c = self.ai_policy(CURRENCY_KEY)?.map(|s| s.trim().to_ascii_uppercase());
+        let c = self
+            .ai_policy(CURRENCY_KEY)?
+            .map(|s| s.trim().to_ascii_uppercase());
         Ok(c.filter(|c| c.len() == 3 && c.bytes().all(|b| b.is_ascii_uppercase())))
     }
 

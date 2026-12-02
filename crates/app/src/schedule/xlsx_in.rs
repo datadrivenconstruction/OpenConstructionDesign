@@ -27,14 +27,21 @@ static EMPTY: SheetCell = SheetCell::Empty;
 
 /// Hidden key sheet grid of a keyed export: project uid, change head, then the exported
 /// table itself (`headers` and `data` already carry the leading Id column).
-pub fn key_grid(model: &ddc_model::Model, headers: &[String], data: &[Vec<TableCell>]) -> Vec<Vec<TableCell>> {
+pub fn key_grid(
+    model: &ddc_model::Model,
+    headers: &[String],
+    data: &[Vec<TableCell>],
+) -> Vec<Vec<TableCell>> {
     let uid = crate::shell::xlsx_project::model_uid(model);
     let mut g = vec![
         vec![
             TableCell::Text(KEY_PROJECT.into()),
             TableCell::Text(uid.map(|u| u.to_string()).unwrap_or_default()),
         ],
-        vec![TableCell::Text(KEY_HEAD.into()), TableCell::Num(model.change_head() as f64)],
+        vec![
+            TableCell::Text(KEY_HEAD.into()),
+            TableCell::Num(model.change_head() as f64),
+        ],
         headers.iter().cloned().map(TableCell::Text).collect(),
     ];
     g.extend(data.iter().cloned());
@@ -292,7 +299,9 @@ pub enum Why {
     Refused(Reason),
     /// Changed in the book and, after the export, in the model too (`model` = value now):
     /// never applied, the model edit stays.
-    Conflict { model: String },
+    Conflict {
+        model: String,
+    },
     /// An error value (`#REF!`): never written, the model value stays.
     FormulaError,
     /// A formula saved without its result: never read as a blank, the model value stays.
@@ -398,7 +407,13 @@ impl CellChange {
     /// "Walls!D7 · 12 · Height, mm: 3000 -> 3500".
     pub fn line(&self, sheet: &str) -> String {
         let blank = crate::tr("sched_import.blank", &[]);
-        let or_blank = |s: &str| if s.is_empty() { blank.clone() } else { s.to_string() };
+        let or_blank = |s: &str| {
+            if s.is_empty() {
+                blank.clone()
+            } else {
+                s.to_string()
+            }
+        };
         crate::tr(
             "sched_import.change",
             &[
@@ -443,7 +458,9 @@ fn is_export_line(
         .iter()
         .enumerate()
         .filter(|(j, c)| *j != idc && !is_blank(c));
-    let label = row.iter().any(|c| matches!(c, SheetCell::Text(t) if is_total_label(t)));
+    let label = row
+        .iter()
+        .any(|c| matches!(c, SheetCell::Text(t) if is_total_label(t)));
     label
         || typed.all(|(j, c)| {
             formulas.contains(&(ri, j)) || matches!(c, SheetCell::Text(t) if t.trim() == "#")
@@ -461,10 +478,17 @@ impl Plan {
         if n == 0 {
             return None;
         }
-        let mut list: Vec<String> =
-            self.no_id_rows.iter().take(ROWS_NAMED).map(|r| r.to_string()).collect();
+        let mut list: Vec<String> = self
+            .no_id_rows
+            .iter()
+            .take(ROWS_NAMED)
+            .map(|r| r.to_string())
+            .collect();
         if n > ROWS_NAMED {
-            list.push(crate::tr("sched_import.more", &[("n", &(n - ROWS_NAMED).to_string())]));
+            list.push(crate::tr(
+                "sched_import.more",
+                &[("n", &(n - ROWS_NAMED).to_string())],
+            ));
         }
         Some(crate::tr(
             "sched_import.no_id_rows",
@@ -599,7 +623,10 @@ fn plan_in(
         // blank Id: totals row or a row the user typed below; never an element, but a typed
         // row is named so it does not vanish without a word
         if is_blank(idv) {
-            let typed = row.iter().enumerate().any(|(j, c)| j != idc && !is_blank(c));
+            let typed = row
+                .iter()
+                .enumerate()
+                .any(|(j, c)| j != idc && !is_blank(c));
             if typed && !is_export_line(row, ri, idc, formulas) {
                 p.no_id_rows.push(sr);
             }
@@ -673,7 +700,8 @@ fn plan_in(
                 continue;
             }
             let id = (tb.rows[i].id, tb.rows[i].sub);
-            if let Some(b) = key.and_then(|kk| kk.base_now(id, &labels[k], |a| same(a, cur, c, u))) {
+            if let Some(b) = key.and_then(|kk| kk.base_now(id, &labels[k], |a| same(a, cur, c, u)))
+            {
                 if cell_eq(v, b) {
                     // the book still shows the export: the model moved since, keep it
                     p.kept += 1;
@@ -686,7 +714,9 @@ fn plan_in(
                         col: j as u32 + 1,
                         header: header(c, u),
                         text: shown(v),
-                        why: Why::Conflict { model: fmt(cur, c.kind, u).trim().to_string() },
+                        why: Why::Conflict {
+                            model: fmt(cur, c.kind, u).trim().to_string(),
+                        },
                     });
                     continue;
                 }
@@ -802,7 +832,12 @@ pub fn apply_say(ed: &mut Editor, tb: &Table, p: &Plan, preview: usize) -> (Stri
 }
 
 /// Pure part of [`apply_say`]: a write that failed shows the failure itself, never "Imported 0".
-pub fn say_after(o: &Outcome, planned: usize, status: Option<String>, preview: usize) -> (String, bool) {
+pub fn say_after(
+    o: &Outcome,
+    planned: usize,
+    status: Option<String>,
+    preview: usize,
+) -> (String, bool) {
     if planned > 0 && o.done == 0 {
         if let Some(s) = status {
             return (s, true);
@@ -833,7 +868,10 @@ pub fn say(o: &Outcome) -> (String, bool) {
         (crate::tr("sched_import.applied", &[("n", &n)]), false)
     } else {
         let k = o.skipped().to_string();
-        (crate::tr("sched_import.applied_skipped", &[("n", &n), ("k", &k)]), true)
+        (
+            crate::tr("sched_import.applied_skipped", &[("n", &n), ("k", &k)]),
+            true,
+        )
     }
 }
 
@@ -936,13 +974,20 @@ mod tests {
         e.undo();
         let tb2 = build(&e, Cat::Walls);
         let jl2 = tb2.cols.iter().position(|c| c.key == "len").unwrap();
-        assert_eq!(tb2.rows.iter().find(|r| r.id == a).unwrap().vals[jl2], tb.rows[0].vals[jl2]);
+        assert_eq!(
+            tb2.rows.iter().find(|r| r.id == a).unwrap().vals[jl2],
+            tb.rows[0].vals[jl2]
+        );
         assert_eq!(val(&e, b, "h"), h0);
         let _ = std::fs::remove_file(&p);
     }
 
     /// Export one category with every column, read the book back.
-    fn exported_cat(e: &Editor, cat: Cat, tag: &str) -> (Table, std::path::PathBuf, String, Vec<Vec<SheetCell>>) {
+    fn exported_cat(
+        e: &Editor,
+        cat: Cat,
+        tag: &str,
+    ) -> (Table, std::path::PathBuf, String, Vec<Vec<SheetCell>>) {
         let tb = build(e, cat);
         let ord = order(&tb, &[], None, Units::Metric);
         let cols: Vec<usize> = (0..tb.cols.len()).collect();
@@ -982,7 +1027,12 @@ mod tests {
         assert_eq!(pl.changed(), 2, "{:?}", pl.refusals);
         let u0 = e.undo_len();
         let o = apply(&mut e, &tb, &pl);
-        assert_eq!(o.done, pl.changed(), "applied equals preview: {:?}", e.status);
+        assert_eq!(
+            o.done,
+            pl.changed(),
+            "applied equals preview: {:?}",
+            e.status
+        );
         assert_eq!(e.undo_len(), u0 + 1);
         assert!((len(&e, a) - 5.5).abs() < 1e-9);
         assert_eq!(val(&e, a, "h"), Val::N(3.2));
@@ -1013,15 +1063,29 @@ mod tests {
         let f = &pl.refusals[0];
         assert_eq!((f.row, f.col), (ra as u32 + 1, jw as u32 + 1));
         assert!(
-            matches!(&f.why, Why::Refused(Reason::Place { err: crate::opening_tool::PlaceError::Overlap { .. }, .. })),
+            matches!(
+                &f.why,
+                Why::Refused(Reason::Place {
+                    err: crate::opening_tool::PlaceError::Overlap { .. },
+                    ..
+                })
+            ),
             "{:?}",
             f.why
         );
         let u0 = e.undo_len();
         let o = apply(&mut e, &tb, &pl);
-        assert_eq!((o.done, o.bad), (pl.changed(), pl.bad), "applied equals preview: {:?}", e.status);
+        assert_eq!(
+            (o.done, o.bad),
+            (pl.changed(), pl.bad),
+            "applied equals preview: {:?}",
+            e.status
+        );
         assert_eq!(e.undo_len(), u0 + 1);
-        assert!((e.opening(a).unwrap().width - 1.0).abs() < 1e-9, "refused cell kept");
+        assert!(
+            (e.opening(a).unwrap().width - 1.0).abs() < 1e-9,
+            "refused cell kept"
+        );
         assert!((e.opening(b).unwrap().width - 1.5).abs() < 1e-9);
         let (msg, flag) = say_after(&o, pl.cells.len(), None, pl.changed());
         assert_eq!(msg, say(&o).0, "no preview/applied mismatch note");
@@ -1051,12 +1115,23 @@ mod tests {
             "reason names the door: {:?}",
             pl.refusals
         );
-        assert_eq!((pl.refusals[0].row, pl.refusals[0].col), (rw as u32 + 1, jl as u32 + 1));
+        assert_eq!(
+            (pl.refusals[0].row, pl.refusals[0].col),
+            (rw as u32 + 1, jl as u32 + 1)
+        );
         let (u0, rev) = (e.undo_len(), e.revision);
         let o = apply(&mut e, &tb, &pl);
-        assert_eq!((o.done, o.bad), (pl.changed(), pl.bad), "applied equals preview");
+        assert_eq!(
+            (o.done, o.bad),
+            (pl.changed(), pl.bad),
+            "applied equals preview"
+        );
         assert_eq!(o.done, 0);
-        assert_eq!((e.undo_len(), e.revision), (u0, rev), "nothing written, no undo step");
+        assert_eq!(
+            (e.undo_len(), e.revision),
+            (u0, rev),
+            "nothing written, no undo step"
+        );
         assert!((len(&e, wall) - len0).abs() < 1e-9);
         assert!(e.opening(a).is_some());
         let _ = std::fs::remove_file(&p);
@@ -1098,7 +1173,9 @@ mod tests {
         assert!(unk.iter().any(|r| r.text == gone.to_string()));
         assert!(unk.iter().any(|r| r.text == "abc"));
         // joined neighbours of the deleted wall may differ from the book; unknown rows plan nothing
-        let gone_row = grid.iter().position(|r| r.first() == Some(&SheetCell::Num(gone as f64)));
+        let gone_row = grid
+            .iter()
+            .position(|r| r.first() == Some(&SheetCell::Num(gone as f64)));
         assert!(gone_row.is_some());
         assert!(pl.cells.iter().all(|(i, _, _)| tb.rows[*i].id != gone));
         let walls = e.walls.len();
@@ -1125,12 +1202,26 @@ mod tests {
         grid[rb][jh] = SheetCell::Num(3100.0);
         let grid = resave(&p, &sheet, &grid);
         let pl = plan(&e, &tb, Units::Metric, &sheet, &grid).unwrap();
-        assert_eq!((pl.changed(), pl.readonly, pl.bad), (1, 1, 1), "{:?}", pl.refusals);
+        assert_eq!(
+            (pl.changed(), pl.readonly, pl.bad),
+            (1, 1, 1),
+            "{:?}",
+            pl.refusals
+        );
         let ro = pl.refusals.iter().find(|r| r.why == Why::ReadOnly).unwrap();
         assert_eq!((ro.row, ro.col), (ra as u32 + 1, jv as u32 + 1));
-        assert_eq!(ro.header, header(&tb.cols[tb.cols.iter().position(|c| c.key == "vol").unwrap()], Units::Metric));
+        assert_eq!(
+            ro.header,
+            header(
+                &tb.cols[tb.cols.iter().position(|c| c.key == "vol").unwrap()],
+                Units::Metric
+            )
+        );
         let bad = pl.refusals.iter().find(|r| r.why == Why::Bad).unwrap();
-        assert_eq!((bad.row, bad.col, bad.text.as_str()), (ra as u32 + 1, jl as u32 + 1, "abc"));
+        assert_eq!(
+            (bad.row, bad.col, bad.text.as_str()),
+            (ra as u32 + 1, jl as u32 + 1, "abc")
+        );
         assert!(bad.line(&sheet).contains("abc"));
         let len_a = val(&e, a, "len");
         let o = apply(&mut e, &tb, &pl);
@@ -1183,16 +1274,27 @@ mod tests {
 
     /// One-row book: Id and the param column set to `v`.
     fn book(tb: &Table, pid: i64, u: Units, v: f64) -> Vec<Vec<SheetCell>> {
-        let c = &tb.cols[tb.cols.iter().position(|c| c.key == format!("p:{pid}")).unwrap()];
+        let c = &tb.cols[tb
+            .cols
+            .iter()
+            .position(|c| c.key == format!("p:{pid}"))
+            .unwrap()];
         vec![
-            vec![SheetCell::Text(ID_HEADER.to_string()), SheetCell::Text(header(c, u))],
+            vec![
+                SheetCell::Text(ID_HEADER.to_string()),
+                SheetCell::Text(header(c, u)),
+            ],
             vec![SheetCell::Num(tb.rows[0].id as f64), SheetCell::Num(v)],
         ]
     }
 
     fn param_val(e: &Editor, pid: i64) -> f64 {
         let tb = build(e, Cat::Walls);
-        let k = tb.cols.iter().position(|c| c.key == format!("p:{pid}")).unwrap();
+        let k = tb
+            .cols
+            .iter()
+            .position(|c| c.key == format!("p:{pid}"))
+            .unwrap();
         match tb.rows[0].vals[k] {
             Val::N(x) => x,
             ref v => panic!("{v:?}"),
@@ -1207,7 +1309,11 @@ mod tests {
         let grid = book(&tb, pid, u, 200.0);
         let pl = plan(&e, &tb, u, "Walls", &grid).unwrap();
         assert_eq!(pl.changed(), 1, "{:?}", pl.refusals);
-        assert!(pl.cells[0].2.ends_with("m2"), "explicit SI unit: {}", pl.cells[0].2);
+        assert!(
+            pl.cells[0].2.ends_with("m2"),
+            "explicit SI unit: {}",
+            pl.cells[0].2
+        );
         let o = apply(&mut e, &tb, &pl);
         assert_eq!(o.done, 1, "{:?}", e.status);
         let m2 = param_val(&e, pid);
@@ -1253,7 +1359,12 @@ mod tests {
         assert_eq!(apply(&mut e, &tb, &pl).done, 1, "{v:?} {:?}", e.status);
         let tb = build(&e, Cat::Walls);
         let pl = plan(&e, &tb, u, "Walls", &grid).unwrap();
-        assert_eq!((pl.changed(), pl.bad), (0, 0), "unchanged {v:?} {:?}", pl.refusals);
+        assert_eq!(
+            (pl.changed(), pl.bad),
+            (0, 0),
+            "unchanged {v:?} {:?}",
+            pl.refusals
+        );
         param_val(&e, pid)
     }
 
@@ -1285,11 +1396,23 @@ mod tests {
         let i = Units::Imperial;
         let m2 = applied(ddc_model::ParamType::Area, i, SheetCell::Text("200".into()));
         assert!((m2 - 200.0 * 0.3048 * 0.3048).abs() < 1e-9, "{m2}");
-        let m2 = applied(ddc_model::ParamType::Area, i, SheetCell::Text("3.5 m2".into()));
+        let m2 = applied(
+            ddc_model::ParamType::Area,
+            i,
+            SheetCell::Text("3.5 m2".into()),
+        );
         assert!((m2 - 3.5).abs() < 1e-12, "explicit SI kept: {m2}");
-        let m3 = applied(ddc_model::ParamType::Volume, i, SheetCell::Text("10".into()));
+        let m3 = applied(
+            ddc_model::ParamType::Volume,
+            i,
+            SheetCell::Text("10".into()),
+        );
         assert!((m3 - 10.0 * 0.3048f64.powi(3)).abs() < 1e-9, "{m3}");
-        let m2 = applied(ddc_model::ParamType::Area, Units::Metric, SheetCell::Text("12.5".into()));
+        let m2 = applied(
+            ddc_model::ParamType::Area,
+            Units::Metric,
+            SheetCell::Text("12.5".into()),
+        );
         assert_eq!(m2, 12.5);
     }
 
@@ -1303,7 +1426,14 @@ mod tests {
         assert_eq!(apply(&mut e, &tb, &pl).done, 1, "{:?}", e.status);
         let tb = build(&e, Cat::Walls);
         for t in ["12.5", " 12.5 ", "12.50"] {
-            let pl = plan(&e, &tb, u, "Walls", &book_cell(&tb, pid, u, SheetCell::Text(t.into()))).unwrap();
+            let pl = plan(
+                &e,
+                &tb,
+                u,
+                "Walls",
+                &book_cell(&tb, pid, u, SheetCell::Text(t.into())),
+            )
+            .unwrap();
             assert_eq!((pl.changed(), pl.bad), (0, 0), "{t}: {:?}", pl.refusals);
             assert_eq!(pl.unchanged, 1, "{t}");
         }
@@ -1320,7 +1450,14 @@ mod tests {
         set_ui_decimal_mark(DecimalMark::Point);
         let (e, pid) = with_param(len, i);
         let tb = build(&e, Cat::Walls);
-        let pl = plan(&e, &tb, i, "Walls", &book_cell(&tb, pid, i, SheetCell::Text("12,5".into()))).unwrap();
+        let pl = plan(
+            &e,
+            &tb,
+            i,
+            "Walls",
+            &book_cell(&tb, pid, i, SheetCell::Text("12,5".into())),
+        )
+        .unwrap();
         assert_eq!((pl.changed(), pl.bad), (0, 1), "{:?}", pl.refusals);
         set_ui_decimal_mark(DecimalMark::Comma);
     }
@@ -1345,16 +1482,33 @@ mod tests {
         let (msg, flag) = apply_say(&mut e, &tb, &now, shown.changed());
         assert!(flag);
         assert!(msg.contains('2') && msg.contains('1'), "{msg}");
-        assert!(msg.ends_with(&crate::tr("sched_import.preview_diff", &[("p", "2"), ("n", "1"), ("d", "1")])), "{msg}");
+        assert!(
+            msg.ends_with(&crate::tr(
+                "sched_import.preview_diff",
+                &[("p", "2"), ("n", "1"), ("d", "1")]
+            )),
+            "{msg}"
+        );
         // same counts: no extra text
-        let (same, flag) = say_after(&Outcome { done: 2, ..Outcome::default() }, 2, None, 2);
+        let (same, flag) = say_after(
+            &Outcome {
+                done: 2,
+                ..Outcome::default()
+            },
+            2,
+            None,
+            2,
+        );
         assert!(!flag && !same.contains("2 cells changed"), "{same}");
         let _ = std::fs::remove_file(&p);
     }
 
     #[test]
     fn failed_write_says_failure_not_zero_imported() {
-        let failed = Outcome { bad: 3, ..Outcome::default() };
+        let failed = Outcome {
+            bad: 3,
+            ..Outcome::default()
+        };
         let (msg, flag) = say_after(&failed, 3, Some("not changed: disk full".into()), 3);
         assert!(flag);
         assert_eq!(msg, "not changed: disk full");
@@ -1386,20 +1540,37 @@ mod tests {
         let tb = build(&e, Cat::Walls);
         let grid = book(&tb, pid, u, 9.0);
         let pl = plan(&e, &tb, u, "Walls", &grid).unwrap();
-        assert_eq!((pl.changed(), pl.locked, pl.readonly, pl.bad), (0, 1, 0, 0), "{:?}", pl.refusals);
+        assert_eq!(
+            (pl.changed(), pl.locked, pl.readonly, pl.bad),
+            (0, 1, 0, 0),
+            "{:?}",
+            pl.refusals
+        );
         let r = &pl.refusals[0];
         assert_eq!((r.why.clone(), r.row, r.col), (Why::Locked, 2, 2));
-        assert!(pl.count_lines().iter().any(|l| l.contains('1') && !l.contains("sched_import.")));
+        assert!(pl
+            .count_lines()
+            .iter()
+            .any(|l| l.contains('1') && !l.contains("sched_import.")));
         let (top, rev) = (e.model.op_top().ok(), e.revision);
         let o = apply(&mut e, &tb, &pl);
         assert_eq!((o.done, o.readonly), (0, 1));
         assert_eq!(param_val(&e, pid), 5.0, "locked value kept");
-        assert_eq!((e.model.op_top().ok(), e.revision), (top, rev), "no op, no undo step");
+        assert_eq!(
+            (e.model.op_top().ok(), e.revision),
+            (top, rev),
+            "no op, no undo step"
+        );
         assert!(say(&o).1, "a locked cell is a skipped cell");
         // the book already showing the locked value is unchanged, not refused
         let grid = book(&tb, pid, u, 5.0);
         let pl = plan(&e, &tb, u, "Walls", &grid).unwrap();
-        assert_eq!((pl.changed(), pl.locked, pl.unchanged), (0, 0, 1), "{:?}", pl.refusals);
+        assert_eq!(
+            (pl.changed(), pl.locked, pl.unchanged),
+            (0, 0, 1),
+            "{:?}",
+            pl.refusals
+        );
     }
 
     #[test]
@@ -1408,9 +1579,16 @@ mod tests {
         let (mut e, pid) = with_param(ddc_model::ParamType::Number, u);
         let tb = build(&e, Cat::Walls);
         let (a, b) = (tb.rows[0].id, tb.rows[1].id);
-        let c = &tb.cols[tb.cols.iter().position(|c| c.key == format!("p:{pid}")).unwrap()];
+        let c = &tb.cols[tb
+            .cols
+            .iter()
+            .position(|c| c.key == format!("p:{pid}"))
+            .unwrap()];
         let grid = vec![
-            vec![SheetCell::Text(ID_HEADER.to_string()), SheetCell::Text(header(c, u))],
+            vec![
+                SheetCell::Text(ID_HEADER.to_string()),
+                SheetCell::Text(header(c, u)),
+            ],
             vec![SheetCell::Num(a as f64), SheetCell::Num(7.0)],
             vec![SheetCell::Num(b as f64), SheetCell::Num(8.0)],
         ];
@@ -1426,7 +1604,11 @@ mod tests {
         assert!(flag, "{msg}");
         assert_eq!(e.undo_len(), u0 + 1, "the unlocked cell: one undo step");
         let tb = build(&e, Cat::Walls);
-        let k = tb.cols.iter().position(|c| c.key == format!("p:{pid}")).unwrap();
+        let k = tb
+            .cols
+            .iter()
+            .position(|c| c.key == format!("p:{pid}"))
+            .unwrap();
         let v = |id: i64| tb.rows.iter().find(|r| r.id == id).unwrap().vals[k].clone();
         assert_eq!((v(a), v(b)), (Val::N(1.0), Val::N(8.0)));
     }
@@ -1447,7 +1629,11 @@ mod tests {
         let (sheet, grid) = read_sheet_cells(&p, None).unwrap();
         assert!(is_id_head(&grid[0][0]), "{:?}", grid[0]);
         let pl = plan(&e, &tb, Units::Metric, &sheet, &grid).unwrap();
-        assert!(pl.refusals.is_empty(), "group and subtotal lines are not elements: {:?}", pl.refusals);
+        assert!(
+            pl.refusals.is_empty(),
+            "group and subtotal lines are not elements: {:?}",
+            pl.refusals
+        );
         assert_eq!((pl.changed(), pl.rows), (0, tb.rows.len()));
         let _ = std::fs::remove_file(&p);
     }
@@ -1461,20 +1647,43 @@ mod tests {
     }
 
     /// Save an edited grid as the user's book, keeping the hidden key sheet of the export.
-    fn resave_keyed(p: &std::path::Path, sheet: &str, grid: &[Vec<SheetCell>]) -> Vec<Vec<SheetCell>> {
+    fn resave_keyed(
+        p: &std::path::Path,
+        sheet: &str,
+        grid: &[Vec<SheetCell>],
+    ) -> Vec<Vec<SheetCell>> {
         let (name, key) = read_sheet_cells(p, Some(ddc_io::xlsx::KEY_SHEET)).unwrap();
         assert_eq!(name, ddc_io::xlsx::KEY_SHEET);
         let headers: Vec<String> = grid[0].iter().map(shown).collect();
         let rows = cells(&grid[1..]);
-        let lines: Vec<ddc_io::xlsx::TableLine> = (0..rows.len()).map(ddc_io::xlsx::TableLine::Row).collect();
-        ddc_io::xlsx::export_keyed_table_lines_with_key(p, sheet, &headers, &[], &rows, &lines, None, &cells(&key))
-            .unwrap();
+        let lines: Vec<ddc_io::xlsx::TableLine> =
+            (0..rows.len()).map(ddc_io::xlsx::TableLine::Row).collect();
+        ddc_io::xlsx::export_keyed_table_lines_with_key(
+            p,
+            sheet,
+            &headers,
+            &[],
+            &rows,
+            &lines,
+            None,
+            &cells(&key),
+        )
+        .unwrap();
         read_sheet_cells(p, Some(sheet)).unwrap().1
     }
 
     fn set_uid(e: &Editor, uid: i64) {
-        e.model.sql().execute("DELETE FROM meta WHERE key='project_uid'", []).unwrap();
-        e.model.sql().execute("INSERT INTO meta(key, value) VALUES('project_uid', ?1)", [uid]).unwrap();
+        e.model
+            .sql()
+            .execute("DELETE FROM meta WHERE key='project_uid'", [])
+            .unwrap();
+        e.model
+            .sql()
+            .execute(
+                "INSERT INTO meta(key, value) VALUES('project_uid', ?1)",
+                [uid],
+            )
+            .unwrap();
     }
 
     #[test]
@@ -1501,10 +1710,19 @@ mod tests {
         let tb = build(&e, Cat::Walls);
         let key = Key::read(&p);
         let pl = plan_keyed(&e, &tb, Units::Metric, &sheet, &grid, key.as_ref()).unwrap();
-        assert_eq!((pl.changed(), pl.conflicts), (0, 0), "{:?} {:?}", pl.cells, pl.refusals);
+        assert_eq!(
+            (pl.changed(), pl.conflicts),
+            (0, 0),
+            "{:?} {:?}",
+            pl.cells,
+            pl.refusals
+        );
         assert!(pl.kept >= 1, "the moved height counts as kept");
         assert!(pl.warn.is_none(), "{:?}", pl.warn);
-        assert!(pl.count_lines().contains(&crate::tr("sched_import.n_kept", &[("n", &pl.kept.to_string())])));
+        assert!(pl.count_lines().contains(&crate::tr(
+            "sched_import.n_kept",
+            &[("n", &pl.kept.to_string())]
+        )));
         let (u0, rev) = (e.undo_len(), e.revision);
         let o = apply(&mut e, &tb, &pl);
         assert_eq!(o.done, 0);
@@ -1530,7 +1748,11 @@ mod tests {
         let key = Key::read(&p);
         let pl = plan_keyed(&e, &tb, Units::Metric, &sheet, &grid, key.as_ref()).unwrap();
         assert_eq!((pl.changed(), pl.conflicts), (1, 1), "{:?}", pl.refusals);
-        let f = pl.refusals.iter().find(|r| matches!(r.why, Why::Conflict { .. })).unwrap();
+        let f = pl
+            .refusals
+            .iter()
+            .find(|r| matches!(r.why, Why::Conflict { .. }))
+            .unwrap();
         assert_eq!((f.row, f.col), (rb as u32 + 1, jh as u32 + 1));
         assert!(f.line(&sheet).contains("3500"), "{}", f.line(&sheet));
         let u0 = e.undo_len();
@@ -1539,7 +1761,11 @@ mod tests {
         assert!(say(&o).1, "a conflict is a skipped cell");
         assert_eq!(e.undo_len(), u0 + 1, "one Apply, one undo step");
         assert!((len(&e, a) - 7.0).abs() < 1e-9, "book-only edit applied");
-        assert_eq!(val(&e, b, "h"), Val::N(3.2), "conflict never overwrites the model");
+        assert_eq!(
+            val(&e, b, "h"),
+            Val::N(3.2),
+            "conflict never overwrites the model"
+        );
         e.undo();
         assert_eq!(val(&e, a, "len"), len_a);
         assert_eq!(val(&e, b, "h"), Val::N(3.2));
@@ -1595,7 +1821,13 @@ mod tests {
     }
 
     /// Plan as the schedule window does: the book's key plus what was applied from it.
-    fn again(e: &Editor, p: &std::path::Path, sheet: &str, grid: &[Vec<SheetCell>], a: &Applied) -> (Table, Plan) {
+    fn again(
+        e: &Editor,
+        p: &std::path::Path,
+        sheet: &str,
+        grid: &[Vec<SheetCell>],
+        a: &Applied,
+    ) -> (Table, Plan) {
         let tb = build(e, Cat::Walls);
         let key = Key::read(p).map(|k| k.with_applied(Some(a)));
         assert!(key.is_some(), "keyed book");
@@ -1618,7 +1850,18 @@ mod tests {
     }
 
     /// A keyed book of one wall whose height cell the user edits: (path, sheet, grid, row, col, wall).
-    fn height_book(e: &Editor, uid: i64, tag: &str) -> (std::path::PathBuf, String, Vec<Vec<SheetCell>>, usize, usize, i64) {
+    fn height_book(
+        e: &Editor,
+        uid: i64,
+        tag: &str,
+    ) -> (
+        std::path::PathBuf,
+        String,
+        Vec<Vec<SheetCell>>,
+        usize,
+        usize,
+        i64,
+    ) {
         set_uid(e, uid);
         let (tb, p, sheet, grid) = exported(e, tag);
         let b = tb.rows[0].id;
@@ -1626,7 +1869,14 @@ mod tests {
         (p, sheet, grid, r, j, b)
     }
 
-    fn put(p: &std::path::Path, sheet: &str, grid: &mut [Vec<SheetCell>], r: usize, j: usize, v: SheetCell) -> Vec<Vec<SheetCell>> {
+    fn put(
+        p: &std::path::Path,
+        sheet: &str,
+        grid: &mut [Vec<SheetCell>],
+        r: usize,
+        j: usize,
+        v: SheetCell,
+    ) -> Vec<Vec<SheetCell>> {
         grid[r][j] = v;
         resave_keyed(p, sheet, grid)
     }
@@ -1642,7 +1892,11 @@ mod tests {
         assert_eq!(pl.changed(), 1, "{:?}", pl.refusals);
         let file = std::fs::read(&p).unwrap();
         assert_eq!(apply_rec(&mut e, &tb, &pl, &mut a), 1, "{:?}", e.status);
-        assert_eq!(std::fs::read(&p).unwrap(), file, "Apply never rewrites the user's book");
+        assert_eq!(
+            std::fs::read(&p).unwrap(),
+            file,
+            "Apply never rewrites the user's book"
+        );
         assert!((hgt(&e, b) - 3.5).abs() < 1e-9);
         let g0 = put(&p, &sheet, &mut grid, r, j, b0);
         // the export key alone takes the old value for "model moved since": the silent drop
@@ -1656,7 +1910,10 @@ mod tests {
         let u0 = e.undo_len();
         assert_eq!(apply_rec(&mut e, &tb, &pl, &mut a), 1, "{:?}", e.status);
         assert_eq!(e.undo_len(), u0 + 1, "one Apply, one undo step");
-        assert!((hgt(&e, b) - h0).abs() < 1e-9, "the model is back at the exported value");
+        assert!(
+            (hgt(&e, b) - h0).abs() < 1e-9,
+            "the model is back at the exported value"
+        );
         let _ = std::fs::remove_file(&p);
     }
 
@@ -1672,7 +1929,11 @@ mod tests {
         assert_eq!((pl.changed(), pl.conflicts), (0, 0), "{:?}", pl.refusals);
         let (u0, rev) = (e.undo_len(), e.revision);
         assert_eq!(apply_rec(&mut e, &tb, &pl, &mut a), 0);
-        assert_eq!((e.undo_len(), e.revision), (u0, rev), "a true no-op writes nothing");
+        assert_eq!(
+            (e.undo_len(), e.revision),
+            (u0, rev),
+            "a true no-op writes nothing"
+        );
         assert!((hgt(&e, b) - 3.5).abs() < 1e-9);
         let _ = std::fs::remove_file(&p);
     }
@@ -1683,10 +1944,19 @@ mod tests {
         let (p, sheet, mut grid, r, j, b) = height_book(&e, 4603, "twice");
         let (b0, h0) = (grid[r][j].clone(), hgt(&e, b));
         let mut a = Applied::default();
-        for (cell, want) in [(SheetCell::Num(3500.0), 3.5), (SheetCell::Num(3800.0), 3.8), (b0, h0)] {
+        for (cell, want) in [
+            (SheetCell::Num(3500.0), 3.5),
+            (SheetCell::Num(3800.0), 3.8),
+            (b0, h0),
+        ] {
             let g = put(&p, &sheet, &mut grid, r, j, cell);
             let (tb, pl) = again(&e, &p, &sheet, &g, &a);
-            assert_eq!((pl.changed(), pl.conflicts), (1, 0), "{want}: {:?}", pl.refusals);
+            assert_eq!(
+                (pl.changed(), pl.conflicts),
+                (1, 0),
+                "{want}: {:?}",
+                pl.refusals
+            );
             assert_eq!(apply_rec(&mut e, &tb, &pl, &mut a), 1, "{:?}", e.status);
             assert!((hgt(&e, b) - want).abs() < 1e-9, "{want}");
         }
@@ -1707,10 +1977,17 @@ mod tests {
         let (tb, pl) = again(&e, &p, &sheet, &g1, &a);
         assert_eq!(apply_rec(&mut e, &tb, &pl, &mut a), 1, "{:?}", e.status);
         e.edit_wall(b, None, None, Some(3.2));
-        for g in [g1.clone(), put(&p, &sheet, &mut grid, r, j, SheetCell::Num(3800.0))] {
+        for g in [
+            g1.clone(),
+            put(&p, &sheet, &mut grid, r, j, SheetCell::Num(3800.0)),
+        ] {
             let (tb, pl) = again(&e, &p, &sheet, &g, &a);
             assert_eq!((pl.changed(), pl.conflicts), (0, 1), "{:?}", pl.refusals);
-            let f = pl.refusals.iter().find(|f| matches!(f.why, Why::Conflict { .. })).unwrap();
+            let f = pl
+                .refusals
+                .iter()
+                .find(|f| matches!(f.why, Why::Conflict { .. }))
+                .unwrap();
             assert_eq!((f.row, f.col), (r as u32 + 1, j as u32 + 1));
             let u0 = e.undo_len();
             assert_eq!(apply(&mut e, &tb, &pl).done, 0);
@@ -1736,15 +2013,30 @@ mod tests {
         assert_eq!(e.undo_len(), u0);
         // the undone value is offered again, not taken for a newer model edit
         let (_, pl) = again(&e, &p, &sheet, &g1, &a);
-        assert_eq!((pl.changed(), pl.kept, pl.conflicts), (1, 0, 0), "{:?}", pl.refusals);
+        assert_eq!(
+            (pl.changed(), pl.kept, pl.conflicts),
+            (1, 0, 0),
+            "{:?}",
+            pl.refusals
+        );
         // the book put back to the export matches the model: nothing to do
         let g0 = put(&p, &sheet, &mut grid, r, j, b0);
         let (_, none) = again(&e, &p, &sheet, &g0, &a);
-        assert_eq!((none.changed(), none.conflicts), (0, 0), "{:?}", none.refusals);
+        assert_eq!(
+            (none.changed(), none.conflicts),
+            (0, 0),
+            "{:?}",
+            none.refusals
+        );
         e.redo();
         assert!((hgt(&e, b) - 3.5).abs() < 1e-9, "redo repeats the Apply");
         let (tb, back) = again(&e, &p, &sheet, &g0, &a);
-        assert_eq!((back.changed(), back.conflicts), (1, 0), "{:?}", back.refusals);
+        assert_eq!(
+            (back.changed(), back.conflicts),
+            (1, 0),
+            "{:?}",
+            back.refusals
+        );
         assert_eq!(apply_rec(&mut e, &tb, &back, &mut a), 1, "{:?}", e.status);
         assert!((hgt(&e, b) - h0).abs() < 1e-9);
         let _ = std::fs::remove_file(&p);

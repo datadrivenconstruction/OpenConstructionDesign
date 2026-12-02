@@ -66,7 +66,14 @@ pub fn register_plan(exe: &str, default_models: bool) -> Vec<Vec<String>> {
     ]));
     if cfg!(feature = "link") {
         v.extend(prog_id(LINK_ID, "OpenConstructionDesign ERP link", exe));
-        v.push(args(&["add", &format!(r"{CLASSES}\.ddclink"), "/ve", "/d", LINK_ID, "/f"]));
+        v.push(args(&[
+            "add",
+            &format!(r"{CLASSES}\.ddclink"),
+            "/ve",
+            "/d",
+            LINK_ID,
+            "/f",
+        ]));
     }
     for e in OPEN_WITH {
         let key = format!(r"{CLASSES}\.{e}\OpenWithProgids");
@@ -259,8 +266,14 @@ mod tests {
     #[test]
     fn ddclink_claimed_only_with_the_link() {
         let t = text(&register_plan(EXE, false));
-        assert_eq!(t.contains(r"Classes\.ddclink /ve /d DDC.Link"), cfg!(feature = "link"));
-        assert_eq!(t.contains(r"Classes\DDC.Link\shell\open\command"), cfg!(feature = "link"));
+        assert_eq!(
+            t.contains(r"Classes\.ddclink /ve /d DDC.Link"),
+            cfg!(feature = "link")
+        );
+        assert_eq!(
+            t.contains(r"Classes\DDC.Link\shell\open\command"),
+            cfg!(feature = "link")
+        );
         let r = text(&remove_plan(&[]));
         assert!(r.contains(r"delete HKCU\Software\Classes\.ddclink /f"));
         assert!(r.contains(r"delete HKCU\Software\Classes\DDC.Link /f"));

@@ -149,7 +149,10 @@ mod tests {
     }
 
     fn rows(bad: &[bool]) -> Vec<SnapInfo> {
-        bad.iter().enumerate().map(|(i, b)| snap(i as u128, *b)).collect()
+        bad.iter()
+            .enumerate()
+            .map(|(i, b)| snap(i as u128, *b))
+            .collect()
     }
 
     #[test]
@@ -195,13 +198,22 @@ mod tests {
             (30 * 60 * MIN, "rel_yesterday"),
         ];
         for (ago, key) in cases {
-            assert_eq!(rel_time(&c, NOW, NOW - ago), crate::app2_fx::fx(key), "{key}");
+            assert_eq!(
+                rel_time(&c, NOW, NOW - ago),
+                crate::app2_fx::fx(key),
+                "{key}"
+            );
         }
     }
 
     #[test]
     fn newest_first_order() {
-        let mut v = vec![snap(5, false), snap(9, false), snap(1, true), snap(7, false)];
+        let mut v = vec![
+            snap(5, false),
+            snap(9, false),
+            snap(1, true),
+            snap(7, false),
+        ];
         super::super::recover_win::newest_first(&mut v);
         let ms: Vec<u128> = v.iter().map(|s| s.ms).collect();
         assert_eq!(ms, [9, 7, 5, 1]);
@@ -241,7 +253,10 @@ mod tests {
     fn enter_only_focuses_restore() {
         let v = rows(&[false, true]);
         assert!(enter_focuses_restore(&v, 0));
-        assert!(!enter_focuses_restore(&v, 1), "damaged row: nothing to focus");
+        assert!(
+            !enter_focuses_restore(&v, 1),
+            "damaged row: nothing to focus"
+        );
         // the dialog must not bind Enter to the restore action
         let src = include_str!("recover_win.rs");
         let code = src.split("#[cfg(test)]").next().unwrap();

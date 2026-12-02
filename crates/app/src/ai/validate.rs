@@ -239,7 +239,11 @@ fn opening_issues(
                     outside_print(m, w, o)
                         .is_ok_and(|now| now.iter().zip(was).all(|(u, v)| (u - v).abs() < 1e-6))
                 });
-                let level = if inherited { IssueLevel::Warn } else { IssueLevel::Block };
+                let level = if inherited {
+                    IssueLevel::Warn
+                } else {
+                    IssueLevel::Block
+                };
                 out.push(issue(
                     level,
                     item,
@@ -363,7 +367,10 @@ fn room_issues(m: &Model, base: &Baseline, diff: &[ElemDiff], out: &mut Vec<Plan
         .filter(|e| e.kind != RowKind::Deleted && e.key.0 == "room")
     {
         // a duplicate the model already had (rename-only plan) is not the plan's doing
-        if dups.iter().any(|d| d.0 == e.key.1 && base.room_dups.contains(d)) {
+        if dups
+            .iter()
+            .any(|d| d.0 == e.key.1 && base.room_dups.contains(d))
+        {
             continue;
         }
         if let Some((_, k)) = dups.iter().find(|d| d.0 == e.key.1) {
@@ -727,17 +734,28 @@ pub fn mass_of(per_category: &[(usize, usize)]) -> Option<MassDelete> {
         return None;
     }
     if before >= WIPE_FLOOR && gone >= before {
-        return Some(MassDelete { n: gone, of: before, wipe: true });
+        return Some(MassDelete {
+            n: gone,
+            of: before,
+            wipe: true,
+        });
     }
     let worst = per_category
         .iter()
         .filter(|c| c.1 > MASS_MIN.max(c.0 * MASS_CATEGORY_PERCENT / 100))
         .max_by_key(|c| c.1);
     if let Some(c) = worst {
-        return Some(MassDelete { n: c.1, of: c.0, wipe: false });
+        return Some(MassDelete {
+            n: c.1,
+            of: c.0,
+            wipe: false,
+        });
     }
-    (gone > MASS_MIN.max(before * MASS_MODEL_PERCENT / 100))
-        .then_some(MassDelete { n: gone, of: before, wipe: false })
+    (gone > MASS_MIN.max(before * MASS_MODEL_PERCENT / 100)).then_some(MassDelete {
+        n: gone,
+        of: before,
+        wipe: false,
+    })
 }
 
 /// The deletion of `diff` against the scratch model it was drawn on: the count before the plan
@@ -974,7 +992,10 @@ mod tests {
         let o = put(&ed, w, 1.0, 1.0, 2.5, 1.0);
         let base = Baseline::capture(&ed.model).unwrap();
         // an unrelated edit of the same wall
-        ed.model.sql().execute("UPDATE wall SET base_offset=0.0 WHERE id=?1", [w]).unwrap();
+        ed.model
+            .sql()
+            .execute("UPDATE wall SET base_offset=0.0 WHERE id=?1", [w])
+            .unwrap();
         let got = validate(&ed, &base, &[elem("wall", w, RowKind::Changed)]);
         assert!(!outside_blocks(&got), "{got:?}");
         assert!(
@@ -990,14 +1011,20 @@ mod tests {
         let (ed, w) = wall_ed();
         let o = put(&ed, w, 1.0, 1.0, 2.5, 1.0);
         let base = Baseline::capture(&ed.model).unwrap();
-        ed.model.sql().execute("UPDATE opening SET height=1.5 WHERE id=?1", [o]).unwrap();
+        ed.model
+            .sql()
+            .execute("UPDATE opening SET height=1.5 WHERE id=?1", [o])
+            .unwrap();
         let got = validate(&ed, &base, &[elem("opening", o, RowKind::Changed)]);
         assert!(outside_blocks(&got), "{got:?}");
         // a lower wall makes a fitting opening a new misfit
         let (ed, w) = wall_ed();
         put(&ed, w, 1.0, 1.0, 1.0, 1.5);
         let base = Baseline::capture(&ed.model).unwrap();
-        ed.model.sql().execute("UPDATE wall SET height=2.0 WHERE id=?1", [w]).unwrap();
+        ed.model
+            .sql()
+            .execute("UPDATE wall SET height=2.0 WHERE id=?1", [w])
+            .unwrap();
         let got = validate(&ed, &base, &[elem("wall", w, RowKind::Changed)]);
         assert!(outside_blocks(&got), "{got:?}");
     }
@@ -1152,7 +1179,12 @@ mod tests {
         };
         room(&mut ed, 2.0);
         let old_dup = room(&mut ed, 3.0);
-        assert!(ed.model.room_duplicates().unwrap().iter().any(|d| d.0 == old_dup));
+        assert!(ed
+            .model
+            .room_duplicates()
+            .unwrap()
+            .iter()
+            .any(|d| d.0 == old_dup));
         let base = Baseline::capture(&ed.model).unwrap();
         ed.model
             .sql()
@@ -1202,25 +1234,45 @@ mod tests {
     }
 
     fn size(touched: usize, deleted: usize) -> PlanSize {
-        PlanSize { touched, deleted, created: 0 }
+        PlanSize {
+            touched,
+            deleted,
+            created: 0,
+        }
     }
 
     #[test]
     fn a_large_plan_that_only_creates_needs_no_allow() {
-        let made = PlanSize { touched: 2424, deleted: 0, created: 2424 };
+        let made = PlanSize {
+            touched: 2424,
+            deleted: 0,
+            created: 2424,
+        };
         assert!(made.create_only());
         assert!(plan_issues(&[], made, Target::Main, false).is_empty());
         assert_eq!(confirm(Target::Main, Tier::T2Apply, made), Confirm::Apply);
         // a few changed elements among the new ones (a generated house sets its level): no ask
-        let mixed = PlanSize { touched: 2424, deleted: 0, created: 2422 };
+        let mixed = PlanSize {
+            touched: 2424,
+            deleted: 0,
+            created: 2422,
+        };
         assert!(plan_issues(&[], mixed, Target::Main, false).is_empty());
         // past the cap in changed elements it asks, counting only those
-        let edits = PlanSize { touched: 2424, deleted: 0, created: 2424 - LARGE_PLAN - 1 };
+        let edits = PlanSize {
+            touched: 2424,
+            deleted: 0,
+            created: 2424 - LARGE_PLAN - 1,
+        };
         let got = plan_issues(&[], edits, Target::Main, false);
         assert_eq!(keys(&got), vec!["ai.issue.too_large"]);
         assert_eq!(got[0].args[0], (LARGE_PLAN + 1).to_string());
         // no size refuses: a tower of 700 000 new bodies is an ordinary Apply
-        let huge = PlanSize { touched: 700_000, deleted: 0, created: 700_000 };
+        let huge = PlanSize {
+            touched: 700_000,
+            deleted: 0,
+            created: 700_000,
+        };
         assert_eq!(confirm(Target::Main, Tier::T2Apply, huge), Confirm::Apply);
         assert!(plan_issues(&[], huge, Target::Main, false).is_empty());
     }
@@ -1252,8 +1304,14 @@ mod tests {
             vec![(LARGE_PLAN + 1).to_string(), LARGE_PLAN.to_string()]
         );
         assert!(plan_issues(&[], big, Target::Main, true).is_empty());
-        assert_eq!(confirm(Target::Main, Tier::T2Apply, big), Confirm::AllowLarge);
-        assert_eq!(confirm(Target::Main, Tier::T3Auto, big), Confirm::AllowLarge);
+        assert_eq!(
+            confirm(Target::Main, Tier::T2Apply, big),
+            Confirm::AllowLarge
+        );
+        assert_eq!(
+            confirm(Target::Main, Tier::T3Auto, big),
+            Confirm::AllowLarge
+        );
     }
 
     #[test]
@@ -1280,18 +1338,29 @@ mod tests {
             Confirm::AllowLarge
         );
         assert_eq!(
-            confirm(Target::Main, Tier::T2Apply, size(LARGE_DELETE, LARGE_DELETE + 1)),
+            confirm(
+                Target::Main,
+                Tier::T2Apply,
+                size(LARGE_DELETE, LARGE_DELETE + 1)
+            ),
             Confirm::AllowLarge
         );
         let huge = size(700_000, 0);
-        assert_eq!(confirm(Target::Main, Tier::T3Auto, huge), Confirm::AllowLarge);
+        assert_eq!(
+            confirm(Target::Main, Tier::T3Auto, huge),
+            Confirm::AllowLarge
+        );
         assert!(plan_issues(&[], huge, Target::Main, true).is_empty());
     }
 
     #[test]
     fn main_model_never_skips_apply() {
         for t in TIERS {
-            for s in [size(0, 0), size(1, 1), size(LARGE_PLAN + 1, LARGE_DELETE + 1)] {
+            for s in [
+                size(0, 0),
+                size(1, 1),
+                size(LARGE_PLAN + 1, LARGE_DELETE + 1),
+            ] {
                 assert_ne!(confirm(Target::Main, t, s), Confirm::Free, "{t:?} {s:?}");
             }
         }
@@ -1325,21 +1394,41 @@ mod tests {
         let caps = PlanCaps::read(&ed.model);
         assert_eq!(caps.confirm_above, 5000);
         assert!(k(&caps).is_empty());
-        assert_eq!(confirm_with(&caps, Target::Main, Tier::T2Apply, big), Confirm::Apply);
         assert_eq!(
-            keys(&plan_issues_with(&caps, &[], size(5001, 0), Target::Main, false)),
+            confirm_with(&caps, Target::Main, Tier::T2Apply, big),
+            Confirm::Apply
+        );
+        assert_eq!(
+            keys(&plan_issues_with(
+                &caps,
+                &[],
+                size(5001, 0),
+                Target::Main,
+                false
+            )),
             vec!["ai.issue.too_large"]
         );
         PlanCaps::set(&ed.model, "plan.confirm_above", 0).unwrap();
         PlanCaps::set(&ed.model, "plan.delete_above", 0).unwrap();
         let off = PlanCaps::read(&ed.model);
-        assert!(plan_issues_with(&off, &[], size(150_000, 150_000), Target::Main, false).is_empty());
+        assert!(
+            plan_issues_with(&off, &[], size(150_000, 150_000), Target::Main, false).is_empty()
+        );
         // no limit refuses by size; a refusal stored by an older version is not read
         assert!(PlanCaps::set(&ed.model, "plan.refuse_above", 10).is_err());
         ed.model.set_ai_policy("plan.refuse_above", "10").unwrap();
-        assert!(plan_issues_with(&PlanCaps::read(&ed.model), &[], size(900_000, 0), Target::Main, true).is_empty());
+        assert!(plan_issues_with(
+            &PlanCaps::read(&ed.model),
+            &[],
+            size(900_000, 0),
+            Target::Main,
+            true
+        )
+        .is_empty());
         assert!(PlanCaps::set(&ed.model, "nope", 1).is_err());
-        ed.model.set_ai_policy("plan.confirm_above", "many").unwrap();
+        ed.model
+            .set_ai_policy("plan.confirm_above", "many")
+            .unwrap();
         assert_eq!(PlanCaps::read(&ed.model).confirm_above, LARGE_PLAN);
     }
 
@@ -1351,8 +1440,14 @@ mod tests {
         assert_eq!(base.under(&ed.model, Reach::Normal), base);
         let big = size(2424, 0);
         let k = |c: &PlanCaps| keys(&plan_issues_with(c, &[], big, Target::Main, false));
-        assert_eq!(k(&base.under(&ed.model, Reach::Normal)), vec!["ai.issue.too_large"]);
-        assert!(k(&base.under(&ed.model, Reach::Large)).is_empty(), "large mode raises the size");
+        assert_eq!(
+            k(&base.under(&ed.model, Reach::Normal)),
+            vec!["ai.issue.too_large"]
+        );
+        assert!(
+            k(&base.under(&ed.model, Reach::Large)).is_empty(),
+            "large mode raises the size"
+        );
         let un = base.under(&ed.model, Reach::Unlimited);
         assert!(k(&un).is_empty());
         assert_eq!(un.delete_above, LARGE_DELETE, "mass delete still asks");
@@ -1362,7 +1457,10 @@ mod tests {
         PlanCaps::set(&ed.model, "plan.confirm_above", 700).unwrap();
         let own = PlanCaps::read(&ed.model);
         assert_eq!(own.under(&ed.model, Reach::Large).confirm_above, 700);
-        assert_eq!(own.under(&ed.model, Reach::Unlimited).confirm_above, usize::MAX);
+        assert_eq!(
+            own.under(&ed.model, Reach::Unlimited).confirm_above,
+            usize::MAX
+        );
     }
 
     // Pinned behaviour: no plan size refuses, even past the card's page of rows; a card that lists
@@ -1372,7 +1470,10 @@ mod tests {
         let huge = size(700_000, 0);
         for allow in [false, true] {
             let got = plan_issues(&[], huge, Target::Main, allow);
-            assert!(got.iter().all(|i| i.text_key == "ai.issue.too_large"), "allow_large={allow}");
+            assert!(
+                got.iter().all(|i| i.text_key == "ai.issue.too_large"),
+                "allow_large={allow}"
+            );
         }
         assert!(plan_issues(&[], huge, Target::Main, true).is_empty());
         let t = truncation_issues(200_000, 700_000);
@@ -1409,7 +1510,10 @@ mod tests {
     fn main_target_keeps_allow_large() {
         let big = size(LARGE_PLAN + 1, LARGE_DELETE + 1);
         assert_eq!(Target::default(), Target::Main);
-        assert_eq!(confirm(Target::Main, Tier::T3Auto, big), Confirm::AllowLarge);
+        assert_eq!(
+            confirm(Target::Main, Tier::T3Auto, big),
+            Confirm::AllowLarge
+        );
         assert_eq!(plan_issues(&[], big, Target::Main, false).len(), 2);
         assert!(plan_issues(&[], big, Target::Main, true).is_empty());
     }
@@ -1428,7 +1532,11 @@ mod tests {
         // 900 of 1000 walls: the category rule names the counts
         assert_eq!(
             mass_of(&[(1000, 900), (20, 0)]),
-            Some(MassDelete { n: 900, of: 1000, wipe: false })
+            Some(MassDelete {
+                n: 900,
+                of: 1000,
+                wipe: false
+            })
         );
         // a few doors of a small model are an ordinary edit
         assert_eq!(mass_of(&[(12, 3), (30, 0)]), None);
@@ -1447,5 +1555,4 @@ mod tests {
         assert!(d.wipe);
         assert_eq!(mass_of(&[(3, 3)]), None, "a tiny model can be cleared");
     }
-
 }

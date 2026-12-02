@@ -298,8 +298,11 @@ pub(super) fn keep_host_of_dropped_stair(
         .prepare_cached("SELECT guid FROM ext_ref WHERE source=?1 AND kind='stair' AND ref=?2")?
         .query_row(params![source, stair], |r| r.get(0))
         .optional()?;
-    let alive: bool =
-        db.query_row("SELECT EXISTS(SELECT 1 FROM stair WHERE id=?1)", [stair], |r| r.get(0))?;
+    let alive: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM stair WHERE id=?1)",
+        [stair],
+        |r| r.get(0),
+    )?;
     // a stair still in the file, or not from it: the file's re-hosting is taken
     if !alive || guid.is_none_or(|g| seen.contains(&g)) {
         return Ok(());
@@ -330,7 +333,9 @@ pub(super) fn merge_props(
         return Ok(());
     };
     fn value(ps: &[(String, Sql, String)], k: &str) -> J {
-        ps.iter().find(|p| p.0 == k).map_or(J::Null, |p| src::enc(&p.1))
+        ps.iter()
+            .find(|p| p.0 == k)
+            .map_or(J::Null, |p| src::enc(&p.1))
     }
     let keys: Vec<&str> = now
         .props

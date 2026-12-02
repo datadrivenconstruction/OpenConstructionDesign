@@ -42,7 +42,9 @@ fn lines(a: f64, b: f64, lo: f64, hi: f64, step: f64) -> Vec<f64> {
 }
 
 fn find(v: &[f64], x: f64) -> usize {
-    (0..v.len()).min_by(|&i, &j| (v[i] - x).abs().total_cmp(&(v[j] - x).abs())).unwrap_or(0)
+    (0..v.len())
+        .min_by(|&i, &j| (v[i] - x).abs().total_cmp(&(v[j] - x).abs()))
+        .unwrap_or(0)
 }
 
 /// The path from `a` to `b` clear of `solid` and, away from their joints, of `joined`.
@@ -60,13 +62,17 @@ pub fn detour(a: P3, b: P3, room: &Room, solid: &[Bx], joined: &[Joined]) -> Opt
     }
     let id = |i: usize, j: usize, k: usize| (k * ny + j) * nx + i;
     let at = |n: usize| (xs[n % nx], ys[n / nx % ny], zs[n / (nx * ny)]);
-    let cost = |p: P3, q: P3| (((p.0 - q.0).abs() + (p.1 - q.1).abs() + (p.2 - q.2).abs()) * UNIT).round() as u64;
+    let cost = |p: P3, q: P3| {
+        (((p.0 - q.0).abs() + (p.1 - q.1).abs() + (p.2 - q.2).abs()) * UNIT).round() as u64
+    };
     let start = id(find(&xs, a.0), find(&ys, a.1), find(&zs, a.2));
     let goal = id(find(&xs, b.0), find(&ys, b.1), find(&zs, b.2));
     let blocked = |p: P3, q: P3| {
         let bx = seg_box(p, q, room.half, room.half);
         solid.iter().any(|s| overlap(&bx, s, 0.0))
-            || joined.iter().any(|(s, j, r)| dist(p, *j) > *r && dist(q, *j) > *r && overlap(&bx, s, 0.0))
+            || joined
+                .iter()
+                .any(|(s, j, r)| dist(p, *j) > *r && dist(q, *j) > *r && overlap(&bx, s, 0.0))
     };
     // per node the edge to its next node along each axis: 0 not tested, 1 free, 2 blocked
     let mut edge = vec![0u8; count * 3];
@@ -114,7 +120,11 @@ pub fn detour(a: P3, b: P3, room: &Room, solid: &[Bx], joined: &[Joined]) -> Opt
             if edge[e] == 2 {
                 continue;
             }
-            let bend = if d != 6 && d != nd { (BEND * UNIT) as u64 } else { 0 };
+            let bend = if d != 6 && d != nd {
+                (BEND * UNIT) as u64
+            } else {
+                0
+            };
             let ng = g + cost(at(n), at(m)) + bend;
             let t = m * 7 + nd;
             if ng < best[t] {
@@ -132,7 +142,12 @@ mod tests {
     use super::*;
 
     fn room() -> Room {
-        Room { lo: (-1.0, -1.0, 0.0), hi: (3.0, 3.0, 1.0), half: 0.05, step: (0.1, 0.05) }
+        Room {
+            lo: (-1.0, -1.0, 0.0),
+            hi: (3.0, 3.0, 1.0),
+            half: 0.05,
+            step: (0.1, 0.05),
+        }
     }
 
     #[test]
@@ -142,7 +157,10 @@ mod tests {
         let p = detour(a, b, &room(), &wall, &[]).expect("round the end of the box");
         assert_eq!((p[0], p[p.len() - 1]), (a, b));
         for w in p.windows(2) {
-            assert!(!overlap(&seg_box(w[0], w[1], 0.05, 0.05), &wall[0], 0.0), "{w:?}");
+            assert!(
+                !overlap(&seg_box(w[0], w[1], 0.05, 0.05), &wall[0], 0.0),
+                "{w:?}"
+            );
             let d = [w[0].0 - w[1].0, w[0].1 - w[1].1, w[0].2 - w[1].2];
             assert_eq!(d.iter().filter(|x| x.abs() > 1e-9).count(), 1, "{w:?}");
         }

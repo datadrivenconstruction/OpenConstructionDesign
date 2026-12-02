@@ -17,7 +17,7 @@ use mlua::{Lua, Table, Value};
 
 use crate::blocks::{block, lerp, prof_text, turn, v, Em, Opts};
 use crate::span_check::{self as sc, Crit, Design, Group, Ladder, Lat, Rules};
-use crate::values::{err, GroupH, LResult, V3, UP};
+use crate::values::{err, GroupH, LResult, UP, V3};
 
 type Out = LResult<(GroupH, Table)>;
 
@@ -61,7 +61,10 @@ fn rules_of(o: &Opts) -> LResult<Rules> {
 }
 
 /// Section groups of a block; the ones the script gave a profile for are fixed.
-fn groups_of(o: &Opts, specs: &[(&'static str, Ladder, bool)]) -> LResult<(Vec<Group>, Vec<Option<Profile>>)> {
+fn groups_of(
+    o: &Opts,
+    specs: &[(&'static str, Ladder, bool)],
+) -> LResult<(Vec<Group>, Vec<Option<Profile>>)> {
     let mut gs = vec![];
     let mut us = vec![];
     for &(name, lad, tension) in specs {
@@ -79,11 +82,20 @@ fn groups_of(o: &Opts, specs: &[(&'static str, Ladder, bool)]) -> LResult<(Vec<G
     Ok((gs, us))
 }
 
-fn final_profile(g: &Group, user: &Option<Profile>, default: &str, sized: bool) -> LResult<Profile> {
+fn final_profile(
+    g: &Group,
+    user: &Option<Profile>,
+    default: &str,
+    sized: bool,
+) -> LResult<Profile> {
     if let Some(p) = user {
         return Ok(p.clone());
     }
-    let t = if sized { sc::text_of(g) } else { default.to_string() };
+    let t = if sized {
+        sc::text_of(g)
+    } else {
+        default.to_string()
+    };
     prof_text(&t).map_err(mlua::Error::RuntimeError)
 }
 
@@ -99,7 +111,14 @@ fn rz_at(lat: &Lat, d: &Design, p: V3) -> Option<[f64; 3]> {
 }
 
 /// Runs the check unless `size` is off or there is nothing to hold the lattice up.
-fn run_design(lua: &Lua, lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, size: bool) -> LResult<Option<Design>> {
+fn run_design(
+    lua: &Lua,
+    lat: &Lat,
+    groups: &mut [Group],
+    crit: &Crit,
+    r: &Rules,
+    size: bool,
+) -> LResult<Option<Design>> {
     if !size {
         return Ok(None);
     }
@@ -197,10 +216,18 @@ fn report(
             }
         }
     }
-    why.push(format!("proportions: span/depth {ratio:.1}; usual {}-{} for {}", typ.lo, typ.hi, typ.what));
-    if let (Some(area), Some(d)) = (deck.filter(|a| *a > 0.0), d.as_ref().filter(|d| d.failed.is_none())) {
+    why.push(format!(
+        "proportions: span/depth {ratio:.1}; usual {}-{} for {}",
+        typ.lo, typ.hi, typ.what
+    ));
+    if let (Some(area), Some(d)) = (
+        deck.filter(|a| *a > 0.0),
+        d.as_ref().filter(|d| d.failed.is_none()),
+    ) {
         let kg = d.mass / area;
-        why.push(format!("steel: {kg:.0} kg/m2 of deck; usual up to {STEEL_PER_DECK:.0}"));
+        why.push(format!(
+            "steel: {kg:.0} kg/m2 of deck; usual up to {STEEL_PER_DECK:.0}"
+        ));
         if kg > STEEL_PER_DECK {
             notes.push(format!(
                 "steel {kg:.0} kg/m2 of deck is above the usual {STEEL_PER_DECK:.0}: check the span, the sections and the loads"
@@ -208,11 +235,16 @@ fn report(
         }
     }
     if ratio < typ.lo || ratio > typ.hi {
-        notes.push(format!("span/depth {ratio:.1} is outside the usual {}-{} for {}", typ.lo, typ.hi, typ.what));
+        notes.push(format!(
+            "span/depth {ratio:.1} is outside the usual {}-{} for {}",
+            typ.lo, typ.hi, typ.what
+        ));
     }
     let sections = lua.create_table()?;
     for (i, g) in groups.iter().enumerate() {
-        let used = d.as_ref().is_some_and(|d| d.util.get(i).is_some_and(|u| *u > 0.0));
+        let used = d
+            .as_ref()
+            .is_some_and(|d| d.util.get(i).is_some_and(|u| *u > 0.0));
         if !used {
             continue;
         }
@@ -266,7 +298,12 @@ fn slab_box(
     mat: &str,
 ) -> LResult<()> {
     let at = |x: f64, y: f64| lw(v(x, y, 0.0));
-    let outer = [at(r[0], r[2]), at(r[1], r[2]), at(r[1], r[3]), at(r[0], r[3])];
+    let outer = [
+        at(r[0], r[2]),
+        at(r[1], r[2]),
+        at(r[1], r[3]),
+        at(r[0], r[3]),
+    ];
     em.slab(role, &outer, &[], lw(v(0.0, 0.0, top)).z, t, mat)
 }
 
@@ -298,7 +335,9 @@ fn gussets(
     mat: &str,
 ) -> LResult<Vec<String>> {
     let mut lines = vec![];
-    let Some(d) = des.as_ref().filter(|d| d.failed.is_none()) else { return Ok(lines) };
+    let Some(d) = des.as_ref().filter(|d| d.failed.is_none()) else {
+        return Ok(lines);
+    };
     for (g, gr) in groups.iter().enumerate() {
         if !gr.tension || d.per_group.get(g).is_none_or(|n| *n == 0) {
             continue;
@@ -312,14 +351,21 @@ fn gussets(
                 let Some(u) = q.sub(p).unit() else { continue };
                 let w = u.cross(UP).unit().unwrap_or(v(1.0, 0.0, 0.0));
                 let (hw, far) = (w.scale(j.w / 2.0), p.add(u.scale(j.l)));
-                let pts: Vec<V3> = [p.sub(hw), p.add(hw), far.add(hw), far.sub(hw)].iter().map(|x| lw(*x)).collect();
+                let pts: Vec<V3> = [p.sub(hw), p.add(hw), far.add(hw), far.sub(hw)]
+                    .iter()
+                    .map(|x| lw(*x))
+                    .collect();
                 plates += em.panel("plate", &pts, j.t, mat)?;
                 // bolts in two columns beside the rod axis, one bar from face to face of the plate
                 let nrm = u.cross(w);
-                let bolt = Profile::Circle { r: ddc_ops::Len::m(j.d / 2.0) };
+                let bolt = Profile::Circle {
+                    r: ddc_ops::Len::m(j.d / 2.0),
+                };
                 for k in 0..j.bolts {
                     let side = if k % 2 == 0 { -1.0 } else { 1.0 };
-                    let at = p.add(u.scale(2.0 * j.pitch / 3.0 * 1.5 + (k / 2) as f64 * j.pitch)).add(w.scale(side * j.w / 4.0));
+                    let at = p
+                        .add(u.scale(2.0 * j.pitch / 3.0 * 1.5 + (k / 2) as f64 * j.pitch))
+                        .add(w.scale(side * j.w / 4.0));
                     // head and nut stand half a diameter proud of the plate faces
                     let half = j.t / 2.0 + 0.5 * j.d;
                     let (a, b) = (at.sub(nrm.scale(half)), at.add(nrm.scale(half)));
@@ -352,7 +398,14 @@ const B_PYLON: usize = 7;
 const B_WIND: usize = 8;
 
 const B_DEFAULT: [&str; 9] = [
-    "I 600x300", "I 300x150", "SHS 300x16", "SHS 200x10", "CHS 610x25", "round 60", "round 80", "CHS 1016x40",
+    "I 600x300",
+    "I 300x150",
+    "SHS 300x16",
+    "SHS 200x10",
+    "CHS 610x25",
+    "round 60",
+    "round 80",
+    "CHS 1016x40",
     "CHS 139.7x6",
 ];
 
@@ -371,7 +424,11 @@ struct Ramp {
 fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     let o = Opts::new("bridge", t, lua)?;
     let org = o.point("origin", v(0.0, 0.0, 0.0))?;
-    let kind = o.choice("kind", "truss", &["truss", "arch", "cable_stayed", "girder"])?;
+    let kind = o.choice(
+        "kind",
+        "truss",
+        &["truss", "arch", "cable_stayed", "girder"],
+    )?;
     let span = o.len_in("span", 60.0, 6.0, 1000.0)?;
     let width = o.len_in("width", 4.0, 1.5, 40.0)?;
     let deck_z = o.len_in("deck_z", 6.0, 0.5, 200.0)?;
@@ -406,7 +463,11 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         ("wind_brace", Ladder::Chs, false),
     ];
     let (mut groups, user) = groups_of(&o, &specs)?;
-    let pier_user = if given(&o, "pier")? { Some(o.prof("pier", "CHS 813x25")?) } else { None };
+    let pier_user = if given(&o, "pier")? {
+        Some(o.prof("pier", "CHS 813x25")?)
+    } else {
+        None
+    };
     o.done()?;
     if piers > 0 && kind != "truss" && kind != "girder" {
         return err("bridge: piers apply to the truss and girder kinds; an arch or cable-stayed span has none inside");
@@ -420,9 +481,13 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     let xs: Vec<f64> = (0..=bays).map(|i| span * i as f64 / bays as f64).collect();
     let d = |i: usize, s: f64| v(xs[i], s * w2, deck_z);
     let lw = |p: V3| turn(v(org.x + p.x, org.y + p.y, org.z + p.z), org, angle);
-    let mut kp: Vec<usize> = (1..=piers).map(|j| bays * j / (piers + 1)).filter(|k| *k > 0 && *k < bays).collect();
+    let mut kp: Vec<usize> = (1..=piers)
+        .map(|j| bays * j / (piers + 1))
+        .filter(|k| *k > 0 && *k < bays)
+        .collect();
     kp.dedup();
-    let pyl: Option<usize> = (kind == "cable_stayed").then(|| ((pylon_at * bays as f64).round() as usize).clamp(1, bays - 1));
+    let pyl: Option<usize> = (kind == "cable_stayed")
+        .then(|| ((pylon_at * bays as f64).round() as usize).clamp(1, bays - 1));
     let off = w2 + 0.8;
     let leg = |s: f64, z: f64| v(xs[pyl.unwrap_or(1)], s * off, z);
     let top_z = deck_z + pylon_h;
@@ -433,9 +498,20 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
                 el(&mut els, "girder", d(i, s), d(i + 1, s), B_GIRDER, false);
             }
         }
-        el(&mut els, "cross_beam", d(i, -1.0), d(i, 1.0), B_CROSS, false);
+        el(
+            &mut els,
+            "cross_beam",
+            d(i, -1.0),
+            d(i, 1.0),
+            B_CROSS,
+            false,
+        );
         if wind_bracing && i < bays {
-            let (a, b) = if i % 2 == 0 { (d(i, -1.0), d(i + 1, 1.0)) } else { (d(i, 1.0), d(i + 1, -1.0)) };
+            let (a, b) = if i % 2 == 0 {
+                (d(i, -1.0), d(i + 1, 1.0))
+            } else {
+                (d(i, 1.0), d(i + 1, -1.0))
+            };
             el(&mut els, "wind_brace", a, b, B_WIND, false);
         }
     }
@@ -446,7 +522,14 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
                 for i in 0..=bays {
                     el(&mut els, "vertical", d(i, s), top(i, s), B_WEB, false);
                     if i < bays {
-                        el(&mut els, "top_chord", top(i, s), top(i + 1, s), B_CHORD, false);
+                        el(
+                            &mut els,
+                            "top_chord",
+                            top(i, s),
+                            top(i + 1, s),
+                            B_CHORD,
+                            false,
+                        );
                         // Pratt: diagonals fall towards mid-span
                         if (i as f64) < bays as f64 / 2.0 {
                             el(&mut els, "diagonal", top(i, s), d(i + 1, s), B_WEB, false);
@@ -458,7 +541,14 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
             }
             if depth >= 2.6 {
                 for i in 0..=bays {
-                    el(&mut els, "top_brace", top(i, -1.0), top(i, 1.0), B_WEB, false);
+                    el(
+                        &mut els,
+                        "top_brace",
+                        top(i, -1.0),
+                        top(i, 1.0),
+                        B_WEB,
+                        false,
+                    );
                 }
             }
         }
@@ -491,11 +581,32 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
             zs.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
             for s in [-1.0, 1.0] {
                 for w in zs.windows(2) {
-                    el(&mut els, "pylon", leg(s, w[0]), leg(s, w[1]), B_PYLON, false);
+                    el(
+                        &mut els,
+                        "pylon",
+                        leg(s, w[0]),
+                        leg(s, w[1]),
+                        B_PYLON,
+                        false,
+                    );
                 }
-                el(&mut els, "pylon_beam", leg(s, deck_z), d(k, s), B_CROSS, false);
+                el(
+                    &mut els,
+                    "pylon_beam",
+                    leg(s, deck_z),
+                    d(k, s),
+                    B_CROSS,
+                    false,
+                );
             }
-            el(&mut els, "pylon_beam", leg(-1.0, top_z), leg(1.0, top_z), B_CROSS, false);
+            el(
+                &mut els,
+                "pylon_beam",
+                leg(-1.0, top_z),
+                leg(1.0, top_z),
+                B_CROSS,
+                false,
+            );
             for s in [-1.0, 1.0] {
                 for i in 1..bays {
                     if i != k {
@@ -523,7 +634,10 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         }
     }
     let h_exp = 1.1 + deck_t + if kind == "truss" { depth } else { 0.0 };
-    let (q_dead, q_live) = ((deck_t * 25.0 + r.get("surfacing")) * 1e3, r.get("live_deck") * 1e3);
+    let (q_dead, q_live) = (
+        (deck_t * 25.0 + r.get("surfacing")) * 1e3,
+        r.get("live_deck") * 1e3,
+    );
     let q_wind = r.get("wind") * 1e3 * h_exp;
     let mut crit_nodes = vec![];
     for i in 0..=bays {
@@ -567,12 +681,17 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         let len = deck_z / slope;
         let nb = ((len / ramp_bay).ceil() as usize).max(2);
         let xs: Vec<f64> = (0..=nb).map(|t| len * t as f64 / nb as f64).collect();
-        let zs: Vec<f64> = (0..=nb).map(|t| deck_z * (1.0 - t as f64 / nb as f64)).collect();
+        let zs: Vec<f64> = (0..=nb)
+            .map(|t| deck_z * (1.0 - t as f64 / nb as f64))
+            .collect();
         Some(Ramp { xs, zs })
     } else {
         None
     };
-    let rspecs = [("girder", Ladder::Beam, false), ("cross", Ladder::Beam, false)];
+    let rspecs = [
+        ("girder", Ladder::Beam, false),
+        ("cross", Ladder::Beam, false),
+    ];
     let mut rgroups: Vec<Group> = rspecs
         .iter()
         .enumerate()
@@ -618,7 +737,13 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
                 }
             }
         }
-        let rc = Crit { nodes: cn, limit: 2.0 * ramp_bay / r.get(defl_rule), total: false, stiff: vec![0], f_min: 0.0 };
+        let rc = Crit {
+            nodes: cn,
+            limit: 2.0 * ramp_bay / r.get(defl_rule),
+            total: false,
+            stiff: vec![0],
+            f_min: 0.0,
+        };
         rdes = run_design(lua, &rlat, &mut rgroups, &rc, &r, size)?;
         let rsized = rdes.as_ref().is_some_and(|d| d.failed.is_none());
         for (g, grp) in rgroups.iter().enumerate() {
@@ -646,7 +771,12 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     }
     let joint_lines = gussets(&mut em, &els, &groups, &des, &r, &lw, &mat)?;
     for i in 0..bays {
-        let q = [lw(d(i, -1.0)), lw(d(i + 1, -1.0)), lw(d(i + 1, 1.0)), lw(d(i, 1.0))];
+        let q = [
+            lw(d(i, -1.0)),
+            lw(d(i + 1, -1.0)),
+            lw(d(i + 1, 1.0)),
+            lw(d(i, 1.0)),
+        ];
         em.panel("deck", &q, deck_t, &deck_m)?;
     }
     // supports: bearing pad sized by the reaction, abutment or pier below it
@@ -658,17 +788,57 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         let n = rz.map_or(0.0, |f| f[2].abs()) / 1.4;
         (n / (r.get("soil") * 1e3)).sqrt().clamp(1.6, 9.0)
     };
-    let pad_of = |x: f64, y: f64, side: f64| [x - side / 2.0, x + side / 2.0, y - side / 2.0, y + side / 2.0];
-    let nodes_rz = |lt: &Lat, ds: &Option<Design>, p: V3| ds.as_ref().and_then(|dd| rz_at(lt, dd, p));
+    let pad_of = |x: f64, y: f64, side: f64| {
+        [
+            x - side / 2.0,
+            x + side / 2.0,
+            y - side / 2.0,
+            y + side / 2.0,
+        ]
+    };
+    let nodes_rz =
+        |lt: &Lat, ds: &Option<Design>, p: V3| ds.as_ref().and_then(|dd| rz_at(lt, dd, p));
     for (x_end, dir) in [(0.0, -1.0), (span, 1.0)] {
-        let (x0, x1) = if dir < 0.0 { (x_end - 3.0, x_end + 0.6) } else { (x_end - 0.6, x_end + 3.0) };
-        slab_box(&mut em, &lw, "abutment", [x0, x1, -(w2 + 1.0), w2 + 1.0], seat, seat, &conc)?;
-        let (f0, f1) = if dir < 0.0 { (x_end - 4.0, x_end + 1.6) } else { (x_end - 1.6, x_end + 4.0) };
-        slab_box(&mut em, &lw, "footing", [f0, f1, -(w2 + 2.0), w2 + 2.0], 0.0, 1.0, &conc)?;
+        let (x0, x1) = if dir < 0.0 {
+            (x_end - 3.0, x_end + 0.6)
+        } else {
+            (x_end - 0.6, x_end + 3.0)
+        };
+        slab_box(
+            &mut em,
+            &lw,
+            "abutment",
+            [x0, x1, -(w2 + 1.0), w2 + 1.0],
+            seat,
+            seat,
+            &conc,
+        )?;
+        let (f0, f1) = if dir < 0.0 {
+            (x_end - 4.0, x_end + 1.6)
+        } else {
+            (x_end - 1.6, x_end + 4.0)
+        };
+        slab_box(
+            &mut em,
+            &lw,
+            "footing",
+            [f0, f1, -(w2 + 2.0), w2 + 2.0],
+            0.0,
+            1.0,
+            &conc,
+        )?;
         let i = if dir < 0.0 { 0 } else { bays };
         for s in [-1.0, 1.0] {
             let side = pad(nodes_rz(&lat, &des, d(i, s)));
-            slab_box(&mut em, &lw, "bearing", pad_of(x_end, s * w2, side), bear_top, bh, &mat)?;
+            slab_box(
+                &mut em,
+                &lw,
+                "bearing",
+                pad_of(x_end, s * w2, side),
+                bear_top,
+                bh,
+                &mat,
+            )?;
         }
     }
     let height = seat;
@@ -678,14 +848,42 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
             let rz = nodes_rz(&lat, &des, d(k, s));
             if ppr.is_none() {
                 let (n, hz) = rz.map_or((2e6, 1e5), |f| (f[2].abs(), f[0].hypot(f[1])));
-                ppr = Some(prof_text(&sc::ladder(Ladder::Chs)[sc::size_column(Ladder::Chs, n, hz, height, &r)].text).map_err(mlua::Error::RuntimeError)?);
+                ppr = Some(
+                    prof_text(
+                        &sc::ladder(Ladder::Chs)[sc::size_column(Ladder::Chs, n, hz, height, &r)]
+                            .text,
+                    )
+                    .map_err(mlua::Error::RuntimeError)?,
+                );
             }
             let pp = ppr.clone().unwrap_or(profs[B_WEB].clone());
-            em.member("pier", &pp, lw(v(xs[k], s * w2, 0.0)), lw(v(xs[k], s * w2, seat)), &mat)?;
+            em.member(
+                "pier",
+                &pp,
+                lw(v(xs[k], s * w2, 0.0)),
+                lw(v(xs[k], s * w2, seat)),
+                &mat,
+            )?;
             let side = pad(rz);
-            slab_box(&mut em, &lw, "bearing", pad_of(xs[k], s * w2, side), bear_top, bh, &mat)?;
+            slab_box(
+                &mut em,
+                &lw,
+                "bearing",
+                pad_of(xs[k], s * w2, side),
+                bear_top,
+                bh,
+                &mat,
+            )?;
             let fs = foot(rz);
-            slab_box(&mut em, &lw, "footing", pad_of(xs[k], s * w2, fs), 0.0, 0.8, &conc)?;
+            slab_box(
+                &mut em,
+                &lw,
+                "footing",
+                pad_of(xs[k], s * w2, fs),
+                0.0,
+                0.8,
+                &conc,
+            )?;
         }
     }
     if let Some(ra) = &ramp {
@@ -705,18 +903,39 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
             }
             let n = if n > 0.0 { n } else { 1.5e6 };
             let hmax = ra.zs[1].max(2.0);
-            cpr = Some(prof_text(&sc::ladder(Ladder::Chs)[sc::size_column(Ladder::Chs, n, hz.max(5e4), hmax, &r)].text).map_err(mlua::Error::RuntimeError)?);
+            cpr = Some(
+                prof_text(
+                    &sc::ladder(Ladder::Chs)
+                        [sc::size_column(Ladder::Chs, n, hz.max(5e4), hmax, &r)]
+                    .text,
+                )
+                .map_err(mlua::Error::RuntimeError)?,
+            );
         }
         let cp = cpr.unwrap_or(profs[B_WEB].clone());
         for end in [false, true] {
-            let m = |t: usize, s: f64, z: f64| v(if end { span + ra.xs[t] } else { -ra.xs[t] }, s * w2, z);
+            let m = |t: usize, s: f64, z: f64| {
+                v(if end { span + ra.xs[t] } else { -ra.xs[t] }, s * w2, z)
+            };
             for t in 0..nb {
                 for s in [-1.0, 1.0] {
-                    em.member("girder", &rprofs[0], lw(m(t, s, ra.zs[t])), lw(m(t + 1, s, ra.zs[t + 1])), &mat)?;
+                    em.member(
+                        "girder",
+                        &rprofs[0],
+                        lw(m(t, s, ra.zs[t])),
+                        lw(m(t + 1, s, ra.zs[t + 1])),
+                        &mat,
+                    )?;
                 }
             }
             for t in 0..=nb {
-                em.member("cross_beam", &rprofs[1], lw(m(t, -1.0, ra.zs[t])), lw(m(t, 1.0, ra.zs[t])), &mat)?;
+                em.member(
+                    "cross_beam",
+                    &rprofs[1],
+                    lw(m(t, -1.0, ra.zs[t])),
+                    lw(m(t, 1.0, ra.zs[t])),
+                    &mat,
+                )?;
                 if t < nb {
                     let q = [
                         lw(m(t, -1.0, ra.zs[t])),
@@ -736,13 +955,31 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
                     let p0 = m(t, s, 0.0);
                     let rz = nodes_rz(&rlat, &rdes, v(ra.xs[t], s * w2, ra.zs[t]));
                     em.member("pier", &cp, lw(p0), lw(v(p0.x, p0.y, btop - bh)), &mat)?;
-                    slab_box(&mut em, &lw, "bearing", pad_of(p0.x, p0.y, pad(rz)), btop, bh, &mat)?;
-                    slab_box(&mut em, &lw, "footing", pad_of(p0.x, p0.y, foot(rz)), 0.0, 0.8, &conc)?;
+                    slab_box(
+                        &mut em,
+                        &lw,
+                        "bearing",
+                        pad_of(p0.x, p0.y, pad(rz)),
+                        btop,
+                        bh,
+                        &mat,
+                    )?;
+                    slab_box(
+                        &mut em,
+                        &lw,
+                        "footing",
+                        pad_of(p0.x, p0.y, foot(rz)),
+                        0.0,
+                        0.8,
+                        &conc,
+                    )?;
                 }
             }
             if railing {
                 for s in [-1.0, 1.0] {
-                    let pts: Vec<V3> = (0..=nb).map(|t| lw(m(t, s * (w2 - inset) / w2, ra.zs[t]))).collect();
+                    let pts: Vec<V3> = (0..=nb)
+                        .map(|t| lw(m(t, s * (w2 - inset) / w2, ra.zs[t])))
+                        .collect();
                     rail(&mut em, &pts, &rail_p, &mat)?;
                 }
             }
@@ -750,7 +987,9 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     }
     if railing {
         for s in [-1.0, 1.0] {
-            let pts: Vec<V3> = (0..=bays).map(|i| lw(v(xs[i], s * (w2 - inset), deck_z))).collect();
+            let pts: Vec<V3> = (0..=bays)
+                .map(|i| lw(v(xs[i], s * (w2 - inset), deck_z)))
+                .collect();
             rail(&mut em, &pts, &rail_p, &mat)?;
         }
     }
@@ -758,10 +997,38 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
 
     // ---- report
     let (ratio, typ) = match kind.as_str() {
-        "arch" => (span / rise, Typical { lo: 4.0, hi: 10.0, what: "a tied arch (span/rise)" }),
-        "cable_stayed" => (span / pylon_h, Typical { lo: 2.0, hi: 5.0, what: "a cable-stayed span (span/pylon height above deck)" }),
-        "girder" => (span / (2.0 * hh), Typical { lo: 15.0, hi: 30.0, what: "a plate girder bridge" }),
-        _ => (span / depth, Typical { lo: 8.0, hi: 16.0, what: "a truss bridge" }),
+        "arch" => (
+            span / rise,
+            Typical {
+                lo: 4.0,
+                hi: 10.0,
+                what: "a tied arch (span/rise)",
+            },
+        ),
+        "cable_stayed" => (
+            span / pylon_h,
+            Typical {
+                lo: 2.0,
+                hi: 5.0,
+                what: "a cable-stayed span (span/pylon height above deck)",
+            },
+        ),
+        "girder" => (
+            span / (2.0 * hh),
+            Typical {
+                lo: 15.0,
+                hi: 30.0,
+                what: "a plate girder bridge",
+            },
+        ),
+        _ => (
+            span / depth,
+            Typical {
+                lo: 8.0,
+                hi: 16.0,
+                what: "a truss bridge",
+            },
+        ),
     };
     let mut extra: Vec<String> = joint_lines;
     extra.push(format!(
@@ -769,7 +1036,11 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         r.get("bearing_stress"),
         sc::why_of("bearing_stress")
     ));
-    extra.push(format!("footings: plan from the service reaction over {} kPa [soil]; {}", r.get("soil"), sc::why_of("soil")));
+    extra.push(format!(
+        "footings: plan from the service reaction over {} kPa [soil]; {}",
+        r.get("soil"),
+        sc::why_of("soil")
+    ));
     if let Some(rd) = &rdes {
         if rd.failed.is_none() {
             extra.push(format!(
@@ -787,7 +1058,20 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     for (i, g) in all.iter_mut().enumerate() {
         g.fixed = user[i].is_some();
     }
-    report(lua, &info, "bridge", &des, &all, &r, defl_rule, ratio, typ, footbridge, &extra, Some(span * width))?;
+    report(
+        lua,
+        &info,
+        "bridge",
+        &des,
+        &all,
+        &r,
+        defl_rule,
+        ratio,
+        typ,
+        footbridge,
+        &extra,
+        Some(span * width),
+    )?;
     Ok((g, info))
 }
 
@@ -800,7 +1084,14 @@ const S_PURLIN: usize = 3;
 const S_COLUMN: usize = 4;
 const S_STAY: usize = 5;
 
-const S_DEFAULT: [&str; 6] = ["CHS 457x16", "CHS 219.1x10", "CHS 610x20", "RHS 300x200x10", "CHS 914x30", "round 100"];
+const S_DEFAULT: [&str; 6] = [
+    "CHS 457x16",
+    "CHS 219.1x10",
+    "CHS 610x20",
+    "RHS 300x200x10",
+    "CHS 914x30",
+    "round 100",
+];
 
 /// A stadium roof: cantilever trusses round an elliptic opening, two columns each (the front one
 /// `backspan` ahead of the back one), purlins,
@@ -846,16 +1137,27 @@ fn stadium_roof(lua: &Lua, t: Option<Table>) -> Out {
         return err("stadium_roof: truss_depth leaves less than 3 m under the back of the roof");
     }
     // the front column stands on the panel node nearest the asked back-span
-    let kf = if backspan > 0.0 { ((backspan * m as f64 / depth).round() as usize).clamp(1, m - 1) } else { 1 };
+    let kf = if backspan > 0.0 {
+        ((backspan * m as f64 / depth).round() as usize).clamp(1, m - 1)
+    } else {
+        1
+    };
     if backspan > 0.0 {
-        let (back, reach) = (depth * kf as f64 / m as f64, depth * (m - kf) as f64 / m as f64);
+        let (back, reach) = (
+            depth * kf as f64 / m as f64,
+            depth * (m - kf) as f64 / m as f64,
+        );
         if back < reach / 4.0 {
             return err(format!(
                 "stadium_roof: back-span {back:.1} m is under a quarter of the {reach:.1} m cantilever; raise backspan or divisions"
             ));
         }
     }
-    let normal = |th: f64| v(th.cos() / ra, th.sin() / rb, 0.0).unit().unwrap_or(v(1.0, 0.0, 0.0));
+    let normal = |th: f64| {
+        v(th.cos() / ra, th.sin() / rb, 0.0)
+            .unit()
+            .unwrap_or(v(1.0, 0.0, 0.0))
+    };
     let at = |i: usize, k: usize, bottom: bool| {
         let th = 2.0 * PI * (i % bays) as f64 / bays as f64;
         let inner = v(c.x + ra * th.cos(), c.y + rb * th.sin(), 0.0);
@@ -873,19 +1175,68 @@ fn stadium_roof(lua: &Lua, t: Option<Table>) -> Out {
     let mut els: Vec<El> = vec![];
     for i in 0..bays {
         for k in 0..=m {
-            el(&mut els, "vertical", at(i, k, true), at(i, k, false), S_WEB, false);
+            el(
+                &mut els,
+                "vertical",
+                at(i, k, true),
+                at(i, k, false),
+                S_WEB,
+                false,
+            );
             if k < m {
-                el(&mut els, "top_chord", at(i, k, false), at(i, k + 1, false), S_CHORD, false);
-                el(&mut els, "bottom_chord", at(i, k, true), at(i, k + 1, true), S_CHORD, false);
-                el(&mut els, "diagonal", at(i, k, false), at(i, k + 1, true), S_WEB, false);
+                el(
+                    &mut els,
+                    "top_chord",
+                    at(i, k, false),
+                    at(i, k + 1, false),
+                    S_CHORD,
+                    false,
+                );
+                el(
+                    &mut els,
+                    "bottom_chord",
+                    at(i, k, true),
+                    at(i, k + 1, true),
+                    S_CHORD,
+                    false,
+                );
+                el(
+                    &mut els,
+                    "diagonal",
+                    at(i, k, false),
+                    at(i, k + 1, true),
+                    S_WEB,
+                    false,
+                );
             }
             if k == m {
-                el(&mut els, "front_ring", at(i, k, false), at(i + 1, k, false), S_RING, false);
+                el(
+                    &mut els,
+                    "front_ring",
+                    at(i, k, false),
+                    at(i + 1, k, false),
+                    S_RING,
+                    false,
+                );
             } else {
-                el(&mut els, "purlin", at(i, k, false), at(i + 1, k, false), S_PURLIN, false);
+                el(
+                    &mut els,
+                    "purlin",
+                    at(i, k, false),
+                    at(i + 1, k, false),
+                    S_PURLIN,
+                    false,
+                );
             }
             if k == 0 {
-                el(&mut els, "back_ring", at(i, 0, true), at(i + 1, 0, true), S_RING, false);
+                el(
+                    &mut els,
+                    "back_ring",
+                    at(i, 0, true),
+                    at(i + 1, 0, true),
+                    S_RING,
+                    false,
+                );
             }
         }
         for k in [0usize, kf] {
@@ -893,7 +1244,14 @@ fn stadium_roof(lua: &Lua, t: Option<Table>) -> Out {
             el(&mut els, "column", v(b.x, b.y, c.z), b, S_COLUMN, false);
         }
         if backstay && i % stay_every == 0 {
-            el(&mut els, "stay", at(i, 0, false), anchor_at(i), S_STAY, true);
+            el(
+                &mut els,
+                "stay",
+                at(i, 0, false),
+                anchor_at(i),
+                S_STAY,
+                true,
+            );
         }
     }
     let mut lat = Lat::default();
@@ -908,7 +1266,11 @@ fn stadium_roof(lua: &Lua, t: Option<Table>) -> Out {
             lat.support(e.b, [true, true, true], true);
         }
     }
-    let (q_dead, q_live, q_up) = (r.get("dead_roof") * 1e3, r.get("live_roof") * 1e3, r.get("uplift") * 1e3);
+    let (q_dead, q_live, q_up) = (
+        r.get("dead_roof") * 1e3,
+        r.get("live_roof") * 1e3,
+        r.get("uplift") * 1e3,
+    );
     for i in 0..bays {
         for k in 0..=m {
             let circ = at(i + 1, k, false).sub(at(i + bays - 1, k, false)).len() / 2.0;
@@ -948,7 +1310,12 @@ fn stadium_roof(lua: &Lua, t: Option<Table>) -> Out {
     if cover > 0.0 {
         for i in 0..bays {
             for k in 0..m {
-                let q = [at(i, k, false), at(i, k + 1, false), at(i + 1, k + 1, false), at(i + 1, k, false)];
+                let q = [
+                    at(i, k, false),
+                    at(i, k + 1, false),
+                    at(i + 1, k + 1, false),
+                    at(i + 1, k, false),
+                ];
                 em.panel("cover", &q, cover, &cmat)?;
             }
         }
@@ -956,7 +1323,12 @@ fn stadium_roof(lua: &Lua, t: Option<Table>) -> Out {
     if backstay {
         for i in (0..bays).filter(|i| i % stay_every == 0) {
             let a = anchor_at(i);
-            let outer = [v(a.x - 1.5, a.y - 1.5, 0.0), v(a.x + 1.5, a.y - 1.5, 0.0), v(a.x + 1.5, a.y + 1.5, 0.0), v(a.x - 1.5, a.y + 1.5, 0.0)];
+            let outer = [
+                v(a.x - 1.5, a.y - 1.5, 0.0),
+                v(a.x + 1.5, a.y - 1.5, 0.0),
+                v(a.x + 1.5, a.y + 1.5, 0.0),
+                v(a.x - 1.5, a.y + 1.5, 0.0),
+            ];
             em.slab("footing", &outer, &[], c.z, 1.2, &conc)?;
         }
     }
@@ -970,19 +1342,35 @@ fn stadium_roof(lua: &Lua, t: Option<Table>) -> Out {
         }
         let lo = -inset;
         let third = (end - lo - 5.0) / 3.0;
-        let bands: Vec<(f64, f64)> = (0..3).map(|j| (lo + j as f64 * (third + 2.5), lo + j as f64 * (third + 2.5) + third)).collect();
+        let bands: Vec<(f64, f64)> = (0..3)
+            .map(|j| {
+                (
+                    lo + j as f64 * (third + 2.5),
+                    lo + j as f64 * (third + 2.5) + third,
+                )
+            })
+            .collect();
         let rise_per_m = 0.45;
         let outward = |i: usize, off: f64, j: usize| {
             let th = 2.0 * PI * (i % bays) as f64 / bays as f64;
             let inner = v(c.x + ra * th.cos(), c.y + rb * th.sin(), 0.0);
             // off measured from the opening edge outwards (negative = inside the opening)
             let p = inner.add(normal(th).scale(off));
-            v(p.x, p.y, c.z + 0.6 + rise_per_m * (off - lo) + 1.2 * j as f64)
+            v(
+                p.x,
+                p.y,
+                c.z + 0.6 + rise_per_m * (off - lo) + 1.2 * j as f64,
+            )
         };
         let post = prof_text("CHS 193.7x8").map_err(mlua::Error::RuntimeError)?;
         for (j, (o0, o1)) in bands.iter().enumerate() {
             for i in 0..bays {
-                let q = [outward(i, *o0, j), outward(i, *o1, j), outward(i + 1, *o1, j), outward(i + 1, *o0, j)];
+                let q = [
+                    outward(i, *o0, j),
+                    outward(i, *o1, j),
+                    outward(i + 1, *o1, j),
+                    outward(i + 1, *o0, j),
+                ];
                 if em.panel("slab", &q, 0.3, &conc)? > 0 {
                     tiers += 1;
                 }
@@ -1010,8 +1398,25 @@ fn stadium_roof(lua: &Lua, t: Option<Table>) -> Out {
         r.get("defl_cantilever")
     )];
     extra.extend(joint_lines);
-    let typ = Typical { lo: 3.0, hi: 8.0, what: "a cantilever roof truss (overhang/depth at the root)" };
-    report(lua, &info, "stadium_roof", &des, &all, &r, "defl_cantilever", ratio, typ, false, &extra, None)?;
+    let typ = Typical {
+        lo: 3.0,
+        hi: 8.0,
+        what: "a cantilever roof truss (overhang/depth at the root)",
+    };
+    report(
+        lua,
+        &info,
+        "stadium_roof",
+        &des,
+        &all,
+        &r,
+        "defl_cantilever",
+        ratio,
+        typ,
+        false,
+        &extra,
+        None,
+    )?;
     Ok((g, info))
 }
 
@@ -1023,7 +1428,13 @@ const H_DIAG: usize = 2;
 const H_COLUMN: usize = 3;
 const H_RUNWAY: usize = 4;
 
-const H_DEFAULT: [&str; 5] = ["CHS 168.3x8", "CHS 168.3x8", "CHS 114.3x6", "CHS 406.4x12", "I 600x300"];
+const H_DEFAULT: [&str; 5] = [
+    "CHS 168.3x8",
+    "CHS 168.3x8",
+    "CHS 114.3x6",
+    "CHS 406.4x12",
+    "I 600x300",
+];
 
 /// A double-layer space frame on columns. Hangar options: `crane_z` (runway beams between
 /// the columns of the two long sides at that height, a crane girder across at mid-length)
@@ -1078,20 +1489,48 @@ fn space_frame(lua: &Lua, t: Option<Table>) -> Out {
     for i in 0..=nx {
         for j in 0..=ny {
             if i < nx {
-                el(&mut els, "top_chord", top(i, j), top(i + 1, j), H_CHORD, false);
+                el(
+                    &mut els,
+                    "top_chord",
+                    top(i, j),
+                    top(i + 1, j),
+                    H_CHORD,
+                    false,
+                );
             }
             if j < ny {
-                el(&mut els, "top_chord", top(i, j), top(i, j + 1), H_CHORD, false);
+                el(
+                    &mut els,
+                    "top_chord",
+                    top(i, j),
+                    top(i, j + 1),
+                    H_CHORD,
+                    false,
+                );
             }
         }
     }
     for i in 0..nx {
         for j in 0..ny {
             if i + 1 < nx {
-                el(&mut els, "bottom_chord", bot(i, j), bot(i + 1, j), H_BOTTOM, false);
+                el(
+                    &mut els,
+                    "bottom_chord",
+                    bot(i, j),
+                    bot(i + 1, j),
+                    H_BOTTOM,
+                    false,
+                );
             }
             if j + 1 < ny {
-                el(&mut els, "bottom_chord", bot(i, j), bot(i, j + 1), H_BOTTOM, false);
+                el(
+                    &mut els,
+                    "bottom_chord",
+                    bot(i, j),
+                    bot(i, j + 1),
+                    H_BOTTOM,
+                    false,
+                );
             }
             for (a, b) in [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)] {
                 el(&mut els, "diagonal", bot(i, j), top(a, b), H_DIAG, false);
@@ -1177,7 +1616,11 @@ fn space_frame(lua: &Lua, t: Option<Table>) -> Out {
     for &(i, j) in &col_at {
         lat.support(under(i, j), [true, true, true], true);
     }
-    let (q_dead, q_live, q_up) = (r.get("dead_roof") * 1e3, r.get("live_roof") * 1e3, r.get("uplift") * 1e3);
+    let (q_dead, q_live, q_up) = (
+        r.get("dead_roof") * 1e3,
+        r.get("live_roof") * 1e3,
+        r.get("uplift") * 1e3,
+    );
     let mut tops = vec![];
     for i in 0..=nx {
         for j in 0..=ny {
@@ -1201,7 +1644,11 @@ fn space_frame(lua: &Lua, t: Option<Table>) -> Out {
         stiff: vec![H_CHORD, H_BOTTOM, H_DIAG],
         f_min: 0.0,
     };
-    let des = if col_at.is_empty() { None } else { run_design(lua, &lat, &mut groups, &crit, &r, size)? };
+    let des = if col_at.is_empty() {
+        None
+    } else {
+        run_design(lua, &lat, &mut groups, &crit, &r, size)?
+    };
     let sized = des.as_ref().is_some_and(|d| d.failed.is_none());
     let mut profs: Vec<Profile> = vec![];
     for (g, grp) in groups.iter().enumerate() {
@@ -1215,7 +1662,12 @@ fn space_frame(lua: &Lua, t: Option<Table>) -> Out {
     for i in 0..nx {
         for j in 0..ny {
             if deck > 0.0 {
-                let q = [lw(top(i, j)), lw(top(i + 1, j)), lw(top(i + 1, j + 1)), lw(top(i, j + 1))];
+                let q = [
+                    lw(top(i, j)),
+                    lw(top(i + 1, j)),
+                    lw(top(i + 1, j + 1)),
+                    lw(top(i, j + 1)),
+                ];
                 em.panel("deck", &q, deck, &deck_m)?;
             }
         }
@@ -1224,22 +1676,45 @@ fn space_frame(lua: &Lua, t: Option<Table>) -> Out {
         // the crane's own girder spans the hall: about span/25 deep, from the beam ladder
         let want = b.sub(*a).len() / 25.0;
         let lad = sc::ladder(Ladder::Beam);
-        let sec = lad.iter().find(|c| c.h >= want).unwrap_or(&lad[lad.len() - 1]);
+        let sec = lad
+            .iter()
+            .find(|c| c.h >= want)
+            .unwrap_or(&lad[lad.len() - 1]);
         let cg = prof_text(&sec.text).map_err(mlua::Error::RuntimeError)?;
         em.member("crane_girder", &cg, lw(*a), lw(*b), &steel)?;
     }
     if gates > 0 && row_a.len() >= 2 {
-        let gh = if gate_h > 0.0 { gate_h } else { (z - depth - 1.0).max(2.0) };
-        let (first, last) = (under(row_a[0].0, row_a[0].1), under(row_a[row_a.len() - 1].0, row_a[row_a.len() - 1].1));
+        let gh = if gate_h > 0.0 {
+            gate_h
+        } else {
+            (z - depth - 1.0).max(2.0)
+        };
+        let (first, last) = (
+            under(row_a[0].0, row_a[0].1),
+            under(row_a[row_a.len() - 1].0, row_a[row_a.len() - 1].1),
+        );
         // header between consecutive columns, leaves across the whole row, just outside the line
         for w in row_a.windows(2) {
             let (a, b) = (under(w[0].0, w[0].1), under(w[1].0, w[1].1));
-            em.member("gate_header", &header, lw(v(a.x, a.y, gh)), lw(v(b.x, b.y, gh)), &steel)?;
+            em.member(
+                "gate_header",
+                &header,
+                lw(v(a.x, a.y, gh)),
+                lw(v(b.x, b.y, gh)),
+                &steel,
+            )?;
         }
-        let out = if along_x { v(0.0, -0.6, 0.0) } else { v(-0.6, 0.0, 0.0) };
+        let out = if along_x {
+            v(0.0, -0.6, 0.0)
+        } else {
+            v(-0.6, 0.0, 0.0)
+        };
         for k in 0..gates {
             let (t0, t1) = (k as f64 / gates as f64, (k + 1) as f64 / gates as f64);
-            let (pa, pb) = (lerp(first, last, t0).add(out), lerp(first, last, t1).add(out));
+            let (pa, pb) = (
+                lerp(first, last, t0).add(out),
+                lerp(first, last, t1).add(out),
+            );
             let q = [lw(pa), lw(pb), lw(v(pb.x, pb.y, gh)), lw(v(pa.x, pa.y, gh))];
             em.panel("gate", &q, 0.12, &steel)?;
         }
@@ -1258,12 +1733,33 @@ fn space_frame(lua: &Lua, t: Option<Table>) -> Out {
         r.get("defl_roof")
     )];
     if split {
-        extra.push(format!("runway: {} kN at mid-span of each beam [crane]; {}", r.get("crane"), sc::why_of("crane")));
+        extra.push(format!(
+            "runway: {} kN at mid-span of each beam [crane]; {}",
+            r.get("crane"),
+            sc::why_of("crane")
+        ));
     }
     if col_at.is_empty() {
         extra.push("check skipped: columns = none leaves no supports in this block".into());
     }
-    let typ = Typical { lo: 12.0, hi: 25.0, what: "a double-layer space frame (short span/depth)" };
-    report(lua, &info, "space_frame", &des, &all, &r, "defl_roof", ratio, typ, false, &extra, None)?;
+    let typ = Typical {
+        lo: 12.0,
+        hi: 25.0,
+        what: "a double-layer space frame (short span/depth)",
+    };
+    report(
+        lua,
+        &info,
+        "space_frame",
+        &des,
+        &all,
+        &r,
+        "defl_roof",
+        ratio,
+        typ,
+        false,
+        &extra,
+        None,
+    )?;
     Ok((g, info))
 }

@@ -42,7 +42,15 @@ enum Row {
     Conflict,
 }
 
-const KINDS: [Row; 7] = [Row::Keep, Row::Height, Row::Offset, Row::Param, Row::Locked, Row::Refused, Row::Conflict];
+const KINDS: [Row; 7] = [
+    Row::Keep,
+    Row::Height,
+    Row::Offset,
+    Row::Param,
+    Row::Locked,
+    Row::Refused,
+    Row::Conflict,
+];
 
 struct World {
     ed: Editor,
@@ -78,7 +86,9 @@ fn world(tag: &str, seed: u64) -> World {
         offset0: None,
     };
     let n = 4 + rng.below(5);
-    let walls: Vec<i64> = (0..n).map(|i| ed.model.add_wall(&wall(6.0 * i as f64, 0.0)).unwrap()).collect();
+    let walls: Vec<i64> = (0..n)
+        .map(|i| ed.model.add_wall(&wall(6.0 * i as f64, 0.0)).unwrap())
+        .collect();
     let spec = ParamSpec {
         name: "Load".into(),
         ptype: ParamType::Number,
@@ -91,12 +101,23 @@ fn world(tag: &str, seed: u64) -> World {
     let mut edits = vec![Edit::NewParam(spec)];
     for (i, id) in walls.iter().enumerate() {
         let value = Some(PVal::Num(1.5 + i as f64));
-        edits.push(Edit::ParamValue { param: "Load".into(), kind: "wall".into(), id: *id, value });
+        edits.push(Edit::ParamValue {
+            param: "Load".into(),
+            kind: "wall".into(),
+            id: *id,
+            value,
+        });
     }
     ed.model.apply_edits(&edits).unwrap();
     ed.reload().unwrap();
     let src = dir.join("src.xlsx");
-    xlsx::export_xlsx_families(&ed.model, &src, xlsx::Units::Metric, &crate::elem::sheets::families()).unwrap();
+    xlsx::export_xlsx_families(
+        &ed.model,
+        &src,
+        xlsx::Units::Metric,
+        &crate::elem::sheets::families(),
+    )
+    .unwrap();
     // wall 0 stays as exported (one hook deletes it), wall 1 always gets a new base offset
     let rows: Vec<Row> = (0..n)
         .map(|i| match i {
@@ -119,7 +140,8 @@ fn world(tag: &str, seed: u64) -> World {
         };
         if let Some((head, v)) = cell {
             let to = next(&dir, &mut gen);
-            xlsx::patch_cell(&cur, &to, "Walls", *id, head, v).unwrap_or_else(|e| panic!("seed {seed}: {head}: {e}"));
+            xlsx::patch_cell(&cur, &to, "Walls", *id, head, v)
+                .unwrap_or_else(|e| panic!("seed {seed}: {head}: {e}"));
             cur = to;
         }
     }
@@ -144,7 +166,10 @@ fn world(tag: &str, seed: u64) -> World {
                 ed.model.set_param_lock(&[("wall", *id, "Load")]).unwrap();
             }
             Row::Conflict => {
-                ed.model.sql().execute("UPDATE wall SET height=3.5 WHERE id=?1", [id]).unwrap();
+                ed.model
+                    .sql()
+                    .execute("UPDATE wall SET height=3.5 WHERE id=?1", [id])
+                    .unwrap();
             }
             _ => {}
         }
@@ -153,7 +178,15 @@ fn world(tag: &str, seed: u64) -> World {
         .map(|k| ed.model.add_wall(&wall(6.0 * k as f64, -10.0)).unwrap())
         .collect();
     ed.reload().unwrap();
-    World { ed, dir, book, walls, rows, gone, news }
+    World {
+        ed,
+        dir,
+        book,
+        walls,
+        rows,
+        gone,
+        news,
+    }
 }
 
 impl World {
@@ -173,30 +206,52 @@ impl World {
 }
 
 fn op_count(m: &Model) -> i64 {
-    m.sql().query_row("SELECT count(*) FROM op", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT count(*) FROM op", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn wall_count(m: &Model) -> usize {
-    m.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get::<_, i64>(0)).unwrap() as usize
+    m.sql()
+        .query_row("SELECT count(*) FROM wall", [], |r| r.get::<_, i64>(0))
+        .unwrap() as usize
 }
 
 fn exists(m: &Model, id: i64) -> bool {
-    m.sql().query_row("SELECT count(*) FROM wall WHERE id=?1", [id], |r| r.get::<_, i64>(0)).unwrap() > 0
+    m.sql()
+        .query_row("SELECT count(*) FROM wall WHERE id=?1", [id], |r| {
+            r.get::<_, i64>(0)
+        })
+        .unwrap()
+        > 0
 }
 
 fn wall_f(m: &Model, id: i64, col: &str) -> f64 {
-    m.sql().query_row(&format!("SELECT {col} FROM wall WHERE id=?1"), [id], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row(&format!("SELECT {col} FROM wall WHERE id=?1"), [id], |r| {
+            r.get(0)
+        })
+        .unwrap()
 }
 
 fn load(m: &Model, id: i64) -> Option<f64> {
     let d = m.param_by_name("Load").unwrap().unwrap();
-    m.param_value(d.id, "wall", id).unwrap().and_then(|v| v.as_f64())
+    m.param_value(d.id, "wall", id)
+        .unwrap()
+        .and_then(|v| v.as_f64())
 }
 
 /// Every row of the tables the Apply writes, sorted (undo may put rows back in another order).
 fn dump(m: &Model) -> Vec<String> {
     let mut out = vec![];
-    for t in ["level", "wall", "wall_type", "pparam", "pparam_val", "param_lock"] {
+    for t in [
+        "level",
+        "wall",
+        "wall_type",
+        "pparam",
+        "pparam_val",
+        "param_lock",
+    ] {
         let mut st = m.sql().prepare(&format!("SELECT * FROM {t}")).unwrap();
         let n = st.column_count();
         let rows = st
@@ -220,7 +275,10 @@ fn honest_apply_passes_the_check_over_random_books() {
     for seed in 1..=16u64 {
         let mut w = world("ok", seed);
         let mut pv = w.preview();
-        let ctx = format!("seed {seed}, rows {:?}, new {}, gone {:?}", w.rows, w.news, w.gone);
+        let ctx = format!(
+            "seed {seed}, rows {:?}, new {}, gone {:?}",
+            w.rows, w.news, w.gone
+        );
         assert_eq!(pv.report.blocking(), 0, "{ctx}: {:?}", pv.report.rejected);
         let ops = op_count(&w.ed.model);
         if let Err(e) = apply_begin(&mut w.ed, &mut pv, Lang::En) {
@@ -229,15 +287,25 @@ fn honest_apply_passes_the_check_over_random_books() {
         let m = &w.ed.model;
         assert_eq!(op_count(m), ops + 1, "{ctx}: one undo step");
         let walls = w.walls.len() + w.news + w.gone.len();
-        assert_eq!(wall_count(m), walls, "{ctx}: new rows made, newer walls kept");
+        assert_eq!(
+            wall_count(m),
+            walls,
+            "{ctx}: new rows made, newer walls kept"
+        );
         for g in &w.gone {
-            assert!(exists(m, *g), "{ctx}: wall {g} is newer than the export, so it stays");
+            assert!(
+                exists(m, *g),
+                "{ctx}: wall {g} is newer than the export, so it stays"
+            );
         }
         for (i, (id, row)) in w.walls.iter().zip(&w.rows).enumerate() {
             let k = i as f64;
             let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
             let ok = match row {
-                Row::Keep => near(wall_f(m, *id, "height"), 3.0) && load(m, *id).is_some_and(|v| near(v, 1.5 + k)),
+                Row::Keep => {
+                    near(wall_f(m, *id, "height"), 3.0)
+                        && load(m, *id).is_some_and(|v| near(v, 1.5 + k))
+                }
                 Row::Height => near(wall_f(m, *id, "height"), 3.4 + 0.1 * k),
                 Row::Offset => near(wall_f(m, *id, "base_offset"), 0.5),
                 Row::Param => load(m, *id).is_some_and(|v| near(v, 10.5 + k)),
@@ -245,7 +313,10 @@ fn honest_apply_passes_the_check_over_random_books() {
                 Row::Refused => near(wall_f(m, *id, "height"), 3.0),
                 Row::Conflict => near(wall_f(m, *id, "height"), 3.5),
             };
-            assert!(ok, "{ctx}: wall {id} ({row:?}) is not as the preview showed");
+            assert!(
+                ok,
+                "{ctx}: wall {id} ({row:?}) is not as the preview showed"
+            );
         }
         let iss = m.check_integrity().unwrap();
         assert!(iss.is_empty(), "{ctx}: integrity {iss:?}");
@@ -292,7 +363,12 @@ fn diverged(seed: u64, how: usize) {
             format!("#{w1}")
         }
         _ => {
-            set_tamper(Some(Box::new(move |b: &mut Vec<Edit>| b.push(Edit::Delete { table: "wall", id: w0 }))));
+            set_tamper(Some(Box::new(move |b: &mut Vec<Edit>| {
+                b.push(Edit::Delete {
+                    table: "wall",
+                    id: w0,
+                })
+            })));
             format!("#{w0}")
         }
     };
@@ -301,13 +377,35 @@ fn diverged(seed: u64, how: usize) {
         Err(m) => m,
         Ok(_) => panic!("{ctx}: an Apply that differs from its preview went through"),
     };
-    assert!(msg.contains(&want), "{ctx}: the message names {want}: {msg}");
-    assert!(w.ed.status.as_deref() == Some(msg.as_str()), "{ctx}: the user is told: {:?}", w.ed.status);
-    assert_eq!(dump(&w.ed.model), before, "{ctx}: the model is as before the Apply");
-    assert_eq!((op_count(&w.ed.model), w.ed.model.op_top().unwrap()), (ops, top), "{ctx}: no step left");
-    assert!(!pv.report.changes.is_empty(), "{ctx}: the preview stays whole for another try");
+    assert!(
+        msg.contains(&want),
+        "{ctx}: the message names {want}: {msg}"
+    );
+    assert!(
+        w.ed.status.as_deref() == Some(msg.as_str()),
+        "{ctx}: the user is told: {:?}",
+        w.ed.status
+    );
+    assert_eq!(
+        dump(&w.ed.model),
+        before,
+        "{ctx}: the model is as before the Apply"
+    );
+    assert_eq!(
+        (op_count(&w.ed.model), w.ed.model.op_top().unwrap()),
+        (ops, top),
+        "{ctx}: no step left"
+    );
+    assert!(
+        !pv.report.changes.is_empty(),
+        "{ctx}: the preview stays whole for another try"
+    );
     w.ed.redo();
-    assert_eq!(dump(&w.ed.model), before, "{ctx}: the taken-back step is not offered for Redo");
+    assert_eq!(
+        dump(&w.ed.model),
+        before,
+        "{ctx}: the taken-back step is not offered for Redo"
+    );
     w.done();
 }
 
@@ -325,22 +423,68 @@ fn plan_checks_values_and_creates() {
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("A", 0.0).unwrap();
     let e = [
-        Edit::Level { id: l, name: "B".into(), elevation: 3.0 },
-        Edit::NewLevel { name: "N".into(), elevation: 6.0 },
+        Edit::Level {
+            id: l,
+            name: "B".into(),
+            elevation: 3.0,
+        },
+        Edit::NewLevel {
+            name: "N".into(),
+            elevation: 6.0,
+        },
     ];
     let p = Plan::of(&m, &e, &[]).unwrap();
     m.apply_edits(&e).unwrap();
     assert_eq!(p.check(&m).unwrap(), None, "honest write");
-    let p2 = Plan::of(&m, &[Edit::Level { id: l, name: "C".into(), elevation: 3.0 }], &[]).unwrap();
-    m.apply_edits(&[Edit::Level { id: l, name: "D".into(), elevation: 3.0 }]).unwrap();
+    let p2 = Plan::of(
+        &m,
+        &[Edit::Level {
+            id: l,
+            name: "C".into(),
+            elevation: 3.0,
+        }],
+        &[],
+    )
+    .unwrap();
+    m.apply_edits(&[Edit::Level {
+        id: l,
+        name: "D".into(),
+        elevation: 3.0,
+    }])
+    .unwrap();
     match p2.check(&m).unwrap() {
-        Some(Diff::Value { table, field, old, want, got, .. }) => {
-            assert_eq!([table, field, old, want, got], ["level", "name", "'B'", "'C'", "'D'"].map(String::from));
+        Some(Diff::Value {
+            table,
+            field,
+            old,
+            want,
+            got,
+            ..
+        }) => {
+            assert_eq!(
+                [table, field, old, want, got],
+                ["level", "name", "'B'", "'C'", "'D'"].map(String::from)
+            );
         }
         d => panic!("{d:?}"),
     }
-    let p3 = Plan::of(&m, &[Edit::NewLevel { name: "M".into(), elevation: 9.0 }], &[]).unwrap();
-    assert_eq!(p3.check(&m).unwrap(), Some(Diff::Created { table: "level".into(), want: 1, got: 0 }));
+    let p3 = Plan::of(
+        &m,
+        &[Edit::NewLevel {
+            name: "M".into(),
+            elevation: 9.0,
+        }],
+        &[],
+    )
+    .unwrap();
+    assert_eq!(
+        p3.check(&m).unwrap(),
+        Some(Diff::Created {
+            table: "level".into(),
+            want: 1,
+            got: 0
+        })
+    );
 }
 
 #[test]
@@ -357,10 +501,19 @@ fn type_parameter_is_one_change_of_the_type_row() {
     };
     ed.model.apply_edits(&[Edit::NewParam(spec)]).unwrap();
     let t = ed.types[0].id;
-    let e = [Edit::ParamValue { param: "Rating".into(), kind: "wall_type".into(), id: t, value: Some(PVal::Text("EI60".into())) }];
+    let e = [Edit::ParamValue {
+        param: "Rating".into(),
+        kind: "wall_type".into(),
+        id: t,
+        value: Some(PVal::Text("EI60".into())),
+    }];
     let p = Plan::of(&ed.model, &e, &[]).unwrap();
     ed.model.apply_edits(&e).unwrap();
-    assert_eq!(p.check(&ed.model).unwrap(), None, "no element of the type is expected in the journal");
+    assert_eq!(
+        p.check(&ed.model).unwrap(),
+        None,
+        "no element of the type is expected in the journal"
+    );
 }
 
 #[test]
@@ -378,7 +531,13 @@ fn opening_reusing_the_id_of_one_deleted_with_its_wall_is_no_difference() {
     };
     let keep = ed.model.add_wall(&w(0.0)).unwrap();
     let gone = ed.model.add_wall(&w(10.0)).unwrap();
-    let spec = || OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    let spec = || OpeningSpec {
+        along: 1.0,
+        width: 0.9,
+        sill: 0.0,
+        height: 2.1,
+        kind: "door".into(),
+    };
     ed.model.add_opening(keep, &spec()).unwrap();
     let last = ed.model.add_opening(gone, &spec()).unwrap();
     fn no_set(_: &mut Model, _: i64, _: f64) -> Result<(), ddc_model::Error> {
@@ -393,19 +552,40 @@ fn opening_reusing_the_id_of_one_deleted_with_its_wall_is_no_difference() {
         set: no_set,
         delete: true,
     };
-    let e = [Edit::NewOpening { wall: keep, spec: spec(), swing: Swing::default() }];
+    let e = [Edit::NewOpening {
+        wall: keep,
+        spec: spec(),
+        swing: Swing::default(),
+    }];
     let p = Plan::of(&ed.model, &e, std::slice::from_ref(&del)).unwrap();
     ed.model.delete_wall(gone).unwrap();
     ed.model.apply_edits(&e).unwrap();
-    let max: i64 = ed.model.sql().query_row("SELECT max(id) FROM opening", [], |r| r.get(0)).unwrap();
+    let max: i64 = ed
+        .model
+        .sql()
+        .query_row("SELECT max(id) FROM opening", [], |r| r.get(0))
+        .unwrap();
     assert_eq!(max, last, "the new opening took the freed id");
-    assert_eq!(p.check(&ed.model).unwrap(), None, "honest write with a reused id");
+    assert_eq!(
+        p.check(&ed.model).unwrap(),
+        None,
+        "honest write with a reused id"
+    );
 }
 
 #[test]
 fn difference_text_in_both_languages() {
-    let d = Diff::ExtraDeleted { table: "wall".into(), id: 7 };
+    let d = Diff::ExtraDeleted {
+        table: "wall".into(),
+        id: 7,
+    };
     let (en, ru) = (d.text(false), d.text(true));
-    assert!(en.contains("#7") && ru.contains("#7") && en != ru, "{en} | {ru}");
-    assert!(!en.contains("xlsx_verify.") && !ru.contains("xlsx_verify."), "{en} | {ru}");
+    assert!(
+        en.contains("#7") && ru.contains("#7") && en != ru,
+        "{en} | {ru}"
+    );
+    assert!(
+        !en.contains("xlsx_verify.") && !ru.contains("xlsx_verify."),
+        "{en} | {ru}"
+    );
 }

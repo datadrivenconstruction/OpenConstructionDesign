@@ -371,7 +371,9 @@ impl Parser<'_> {
             self.expect(b';')?;
             if k == "FILE_SCHEMA" {
                 if let Some(l) = a.first().and_then(P::list) {
-                    self.st.schema.extend(l.iter().filter_map(P::text).map(str::to_string));
+                    self.st
+                        .schema
+                        .extend(l.iter().filter_map(P::text).map(str::to_string));
                 }
             }
         }
@@ -527,10 +529,8 @@ impl Parser<'_> {
                         Some(b'.') => break,
                         Some(c) if c.is_ascii_alphanumeric() || c == b'_' => self.i += 1,
                         Some(c) => {
-                            return Err(self.err(format!(
-                                "bad character '{}' in an enumeration",
-                                c as char
-                            )))
+                            return Err(self
+                                .err(format!("bad character '{}' in an enumeration", c as char)))
                         }
                     }
                 }
@@ -543,7 +543,11 @@ impl Parser<'_> {
             c if c.is_ascii_alphabetic() || c == b'!' => {
                 let k = self.keyword()?;
                 let mut a = self.args()?;
-                let inner = if a.len() == 1 { a.pop().unwrap_or(P::Null) } else { P::List(a) };
+                let inner = if a.len() == 1 {
+                    a.pop().unwrap_or(P::Null)
+                } else {
+                    P::List(a)
+                };
                 Ok(P::Typed(k, Box::new(inner)))
             }
             _ => Err(self.err(format!("unexpected character '{}'", c as char))),
@@ -603,7 +607,9 @@ impl Parser<'_> {
 }
 
 fn hex(b: &[u8]) -> Option<u32> {
-    std::str::from_utf8(b).ok().and_then(|t| u32::from_str_radix(t, 16).ok())
+    std::str::from_utf8(b)
+        .ok()
+        .and_then(|t| u32::from_str_radix(t, 16).ok())
 }
 
 fn push_char(out: &mut Vec<u8>, c: char) {
@@ -650,7 +656,10 @@ pub fn decode(raw: &[u8]) -> String {
                     }
                 } else {
                     for u in units {
-                        push_char(&mut out, char::from_u32(u).unwrap_or(char::REPLACEMENT_CHARACTER));
+                        push_char(
+                            &mut out,
+                            char::from_u32(u).unwrap_or(char::REPLACEMENT_CHARACTER),
+                        );
                     }
                 }
                 i = j;
@@ -658,13 +667,19 @@ pub fn decode(raw: &[u8]) -> String {
             }
             if rest.len() >= 5 && rest.starts_with(b"\\X\\") {
                 if let Some(h) = hex(&rest[3..5]) {
-                    push_char(&mut out, char::from_u32(h).unwrap_or(char::REPLACEMENT_CHARACTER));
+                    push_char(
+                        &mut out,
+                        char::from_u32(h).unwrap_or(char::REPLACEMENT_CHARACTER),
+                    );
                     i += 5;
                     continue;
                 }
             }
             if rest.len() >= 4 && rest.starts_with(b"\\S\\") {
-                push_char(&mut out, char::from_u32(u32::from(rest[3]) + 128).unwrap_or('?'));
+                push_char(
+                    &mut out,
+                    char::from_u32(u32::from(rest[3]) + 128).unwrap_or('?'),
+                );
                 i += 4;
                 continue;
             }

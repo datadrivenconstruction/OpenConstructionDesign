@@ -18,7 +18,11 @@ fn font_ctx_binds_the_named_weights() {
     let ctx = font_ctx();
     let _ = ctx.run(Default::default(), |c| {
         for role in [Role::Section, Role::TableHeader] {
-            let w = c.fonts(|f| f.layout_no_wrap("A".into(), ddc_ui::typo::font(role), Color32::WHITE).size().x);
+            let w = c.fonts(|f| {
+                f.layout_no_wrap("A".into(), ddc_ui::typo::font(role), Color32::WHITE)
+                    .size()
+                    .x
+            });
             assert!(w > 0.0);
         }
     });
@@ -53,7 +57,10 @@ fn rev(mark: &str, text: &str) -> Revision {
 fn duplicate_number_keeps_the_inline_error_and_refuses_the_save() {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.model.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
-    let b = ed.model.add_sheet(&SheetDef::new("A-102", "Section")).unwrap();
+    let b = ed
+        .model
+        .add_sheet(&SheetDef::new("A-102", "Section"))
+        .unwrap();
     for ru in [false, true] {
         let mut p = Props::load(&ed, ed.model.sheet(b).unwrap(), Some(b));
         p.def.number = "A-101".into();
@@ -116,7 +123,10 @@ fn dialogs_render_headless_in_both_languages() {
             d.standard = if gost { "gost" } else { "iso" }.into();
             let mut p = Props::load(&ed, d, Some(a));
             p.revs = vec![
-                rev("1", "A very long revision description that must be elided in the table"),
+                rev(
+                    "1",
+                    "A very long revision description that must be elided in the table",
+                ),
                 rev("2", "short"),
             ];
             p.sel = Some(1);
@@ -150,11 +160,19 @@ fn revision_headers_fit_the_form_width_in_ru_and_en() {
         let _ = ctx.run(egui::RawInput::default(), |ctx| {
             for (c, w) in cols.iter().zip(&widths) {
                 let tw = ctx.fonts(|f| {
-                    f.layout_no_wrap(c.title.to_string(), th.font(Role::TableHeader), Color32::WHITE)
-                        .size()
-                        .x
+                    f.layout_no_wrap(
+                        c.title.to_string(),
+                        th.font(Role::TableHeader),
+                        Color32::WHITE,
+                    )
+                    .size()
+                    .x
                 });
-                assert!(tw + 2.0 * th.d().pad_x <= *w, "{} ru={ru}: {tw} > {w}", c.title);
+                assert!(
+                    tw + 2.0 * th.d().pad_x <= *w,
+                    "{} ru={ru}: {tw} > {w}",
+                    c.title
+                );
             }
         });
     }
@@ -203,8 +221,14 @@ fn props_and_issue_dialogs_use_no_raw_widgets_or_literal_widths() {
 fn bare_sheet_demo_flag_opens_the_canvas() {
     let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     assert_eq!(super::demo_arg(&a(&["x", "--sheet-demo"])), Some("canvas"));
-    assert_eq!(super::demo_arg(&a(&["--sheet-demo", "--lang", "ru"])), Some("canvas"));
-    assert_eq!(super::demo_arg(&a(&["--sheet-demo", "print"])), Some("print"));
+    assert_eq!(
+        super::demo_arg(&a(&["--sheet-demo", "--lang", "ru"])),
+        Some("canvas")
+    );
+    assert_eq!(
+        super::demo_arg(&a(&["--sheet-demo", "print"])),
+        Some("print")
+    );
     assert_eq!(super::demo_arg(&a(&["--screenshot", "o.png"])), None);
 }
 
@@ -214,7 +238,10 @@ fn publish_pdf_is_found_by_name_and_runs_sheet_export() {
     let reg = ddc_ui::Registry::builtin();
     assert_eq!(reg.resolve("file.publish_pdf"), "data.export_pdf");
     let ru_q = crate::app2_fx::fx("publish_pdf_query");
-    for (lang, q) in [(ddc_ui::Lang::Ru, ru_q.as_str()), (ddc_ui::Lang::En, "publish pdf")] {
+    for (lang, q) in [
+        (ddc_ui::Lang::Ru, ru_q.as_str()),
+        (ddc_ui::Lang::En, "publish pdf"),
+    ] {
         let cat = ddc_ui::Catalog::new(lang);
         let hits = ddc_ui::fuzzy::search(&reg, &cat, q);
         let top: Vec<&str> = hits.iter().take(3).map(|c| reg.resolve(&c.id)).collect();
@@ -228,11 +255,22 @@ fn new_sheet_dialog_keeps_its_footer_on_a_1600x1000_screen() {
         let mut ed = Editor::new_in_memory().unwrap();
         let mut p = Props::new_with(&ed, ru, None);
         let ok = tr(ru, "shv.ok");
-        let probe = crate::layout_contract::probe_on(egui::Id::new("sheet_properties"), (1600.0, 1000.0), |c| {
-            let _ = props::props_window(c, &mut ed, ru, &mut p);
-        });
+        let probe = crate::layout_contract::probe_on(
+            egui::Id::new("sheet_properties"),
+            (1600.0, 1000.0),
+            |c| {
+                let _ = props::props_window(c, &mut ed, ru, &mut p);
+            },
+        );
         let screen = probe.screen.unwrap();
-        let (_, r) = probe.spans.iter().find(|(t, _)| t == ok).expect("the OK button is drawn");
-        assert!(screen.contains_rect(*r), "ru={ru}: footer outside the window {r:?}");
+        let (_, r) = probe
+            .spans
+            .iter()
+            .find(|(t, _)| t == ok)
+            .expect("the OK button is drawn");
+        assert!(
+            screen.contains_rect(*r),
+            "ru={ru}: footer outside the window {r:?}"
+        );
     }
 }

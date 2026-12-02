@@ -26,9 +26,17 @@ pub enum Shape {
     Point(V),
     /// A plan line: wall axis (`half` = half thickness), grid or reference plane (`half` 0).
     /// `bounded` lines (walls, faces) keep their extent; unbounded ones (grids) extend.
-    Line { a: V, b: V, half: f64, bounded: bool },
+    Line {
+        a: V,
+        b: V,
+        half: f64,
+        bounded: bool,
+    },
     /// Anything with a centre only (room, slab, solid bounding box).
-    Box { min: V, max: V },
+    Box {
+        min: V,
+        max: V,
+    },
 }
 
 /// Read-only view of the model used by the resolver.
@@ -50,8 +58,8 @@ pub trait PlaceModel {
     }
 }
 
-pub use crate::reason::Rejection;
 use crate::reason::Code;
+pub use crate::reason::Rejection;
 
 /// Place failures as the one `Rejection`: the local cause maps to a stable `Code`, the readable
 /// reason goes to `got`. Local causes: `unknown_ref`, `unknown_part`, `no_snap` (not found),
@@ -87,7 +95,11 @@ impl Placed {
     pub fn frame(&self) -> Frame {
         Frame {
             origin: P3::m(self.at[0], self.at[1], self.at[2]),
-            x: Dir3 { x: self.x[0], y: self.x[1], z: self.x[2] },
+            x: Dir3 {
+                x: self.x[0],
+                y: self.x[1],
+                z: self.x[2],
+            },
             z: Dir3::Z,
         }
     }
@@ -98,7 +110,11 @@ impl Placed {
 enum Locus {
     Point(V),
     /// `p + d * s`, `d` unit in plan; `range` limits `s` for bounded lines.
-    Line { p: V, d: V, range: Option<(f64, f64)> },
+    Line {
+        p: V,
+        d: V,
+        range: Option<(f64, f64)>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -160,7 +176,11 @@ fn shape_of(m: &dyn PlaceModel, r: &Ref) -> Result<Shape, Rejection> {
             }
             // One part grammar for refs, checks and placement.
             let name = crate::parts::PartName::parse(part).map_err(|why| {
-                reject("unknown_part", format!("{} has no part `{part}`: {why}", of.label()), vec![r.clone()])
+                reject(
+                    "unknown_part",
+                    format!("{} has no part `{part}`: {why}", of.label()),
+                    vec![r.clone()],
+                )
             })?;
             let canon = name.to_string();
             let base = shape_of(m, of)?;
@@ -173,7 +193,11 @@ fn shape_of(m: &dyn PlaceModel, r: &Ref) -> Result<Shape, Rejection> {
             })
         }
         _ => m.shape(r).ok_or_else(|| {
-            reject("unknown_ref", format!("{} does not exist", r.label()), vec![r.clone()])
+            reject(
+                "unknown_ref",
+                format!("{} does not exist", r.label()),
+                vec![r.clone()],
+            )
         }),
     }
 }
@@ -181,14 +205,32 @@ fn shape_of(m: &dyn PlaceModel, r: &Ref) -> Result<Shape, Rejection> {
 fn builtin_part(s: Shape, part: &str) -> Option<Shape> {
     match (s, part) {
         (_, "center") => Some(Shape::Point(center_of(s))),
-        (Shape::Line { a, b, half, bounded }, _) => {
+        (
+            Shape::Line {
+                a,
+                b,
+                half,
+                bounded,
+            },
+            _,
+        ) => {
             let (d, _) = plan_dir(a, b)?;
             let face = |k: f64| {
                 let o = mul(left(d), k);
-                Shape::Line { a: add(a, o), b: add(b, o), half: 0.0, bounded }
+                Shape::Line {
+                    a: add(a, o),
+                    b: add(b, o),
+                    half: 0.0,
+                    bounded,
+                }
             };
             match part {
-                "axis" => Some(Shape::Line { a, b, half: 0.0, bounded }),
+                "axis" => Some(Shape::Line {
+                    a,
+                    b,
+                    half: 0.0,
+                    bounded,
+                }),
                 "face:left" => Some(face(half)),
                 "face:right" => Some(face(-half)),
                 "end:a" => Some(Shape::Point(a)),
@@ -211,18 +253,41 @@ struct LineRef {
 
 fn line_of(m: &dyn PlaceModel, r: &Ref) -> Result<LineRef, Rejection> {
     match shape_of(m, r)? {
-        Shape::Line { a, b, half, bounded } => {
+        Shape::Line {
+            a,
+            b,
+            half,
+            bounded,
+        } => {
             let (d, l) = plan_dir(a, b).ok_or_else(|| {
-                reject("not_a_line", format!("{} has zero length", r.label()), vec![r.clone()])
+                reject(
+                    "not_a_line",
+                    format!("{} has zero length", r.label()),
+                    vec![r.clone()],
+                )
             })?;
-            Ok(LineRef { a, d, len: l, half, bounded })
+            Ok(LineRef {
+                a,
+                d,
+                len: l,
+                half,
+                bounded,
+            })
         }
-        _ => Err(reject("not_a_line", format!("{} is not a line", r.label()), vec![r.clone()])),
+        _ => Err(reject(
+            "not_a_line",
+            format!("{} is not a line", r.label()),
+            vec![r.clone()],
+        )),
     }
 }
 
 fn line_locus(a: V, d: V, l: f64, bounded: bool) -> Locus {
-    Locus::Line { p: a, d, range: bounded.then_some((0.0, l)) }
+    Locus::Line {
+        p: a,
+        d,
+        range: bounded.then_some((0.0, l)),
+    }
 }
 
 fn locus_of_ref(m: &dyn PlaceModel, r: &Ref) -> Result<Con, Rejection> {
@@ -230,11 +295,23 @@ fn locus_of_ref(m: &dyn PlaceModel, r: &Ref) -> Result<Con, Rejection> {
     Ok(match shape_of(m, r)? {
         Shape::Line { a, b, bounded, .. } => {
             let (d, l) = plan_dir(a, b).ok_or_else(|| {
-                reject("not_a_line", format!("{} has zero length", r.label()), refs.clone())
+                reject(
+                    "not_a_line",
+                    format!("{} has zero length", r.label()),
+                    refs.clone(),
+                )
             })?;
-            Con { locus: line_locus(a, d, l, bounded), x: Some(d), refs }
+            Con {
+                locus: line_locus(a, d, l, bounded),
+                x: Some(d),
+                refs,
+            }
         }
-        s => Con { locus: Locus::Point(center_of(s)), x: None, refs },
+        s => Con {
+            locus: Locus::Point(center_of(s)),
+            x: None,
+            refs,
+        },
     })
 }
 
@@ -242,9 +319,19 @@ fn locus_of_ref(m: &dyn PlaceModel, r: &Ref) -> Result<Con, Rejection> {
 
 fn constraint(m: &dyn PlaceModel, place: &Place) -> Result<Con, Rejection> {
     match place {
-        Place::At { p } => Ok(Con { locus: Locus::Point(p.to_m()), x: None, refs: vec![] }),
+        Place::At { p } => Ok(Con {
+            locus: Locus::Point(p.to_m()),
+            x: None,
+            refs: vec![],
+        }),
         Place::Offset { from, d, side } => {
-            let LineRef { a, d: dir, len: l, half, bounded } = line_of(m, from)?;
+            let LineRef {
+                a,
+                d: dir,
+                len: l,
+                half,
+                bounded,
+            } = line_of(m, from)?;
             let d = d.to_m();
             let k = match side {
                 Side::Left => half + d,
@@ -252,15 +339,36 @@ fn constraint(m: &dyn PlaceModel, place: &Place) -> Result<Con, Rejection> {
                 Side::Center => d,
             };
             let p = add(a, mul(left(dir), k));
-            Ok(Con { locus: line_locus(p, dir, l, bounded), x: Some(dir), refs: vec![from.clone()] })
+            Ok(Con {
+                locus: line_locus(p, dir, l, bounded),
+                x: Some(dir),
+                refs: vec![from.clone()],
+            })
         }
-        Place::OnHost { host, along, from_end, side, z } => {
-            let LineRef { a, d: dir, len: l, half, .. } = line_of(m, host)?;
+        Place::OnHost {
+            host,
+            along,
+            from_end,
+            side,
+            z,
+        } => {
+            let LineRef {
+                a,
+                d: dir,
+                len: l,
+                half,
+                ..
+            } = line_of(m, host)?;
             let s = along.to_m();
             if s < -TOL || s > l + TOL {
                 return Err(reject(
                     "outside_host",
-                    format!("{:.3} m along {} is outside its length {:.3} m", s, host.label(), l),
+                    format!(
+                        "{:.3} m along {} is outside its length {:.3} m",
+                        s,
+                        host.label(),
+                        l
+                    ),
                     vec![host.clone()],
                 ));
             }
@@ -275,7 +383,11 @@ fn constraint(m: &dyn PlaceModel, place: &Place) -> Result<Con, Rejection> {
             };
             let mut p = add(add(a, mul(dir, t)), mul(left(dir), k));
             p[2] += z.to_m();
-            Ok(Con { locus: Locus::Point(p), x: Some(dir), refs: vec![host.clone()] })
+            Ok(Con {
+                locus: Locus::Point(p),
+                x: Some(dir),
+                refs: vec![host.clone()],
+            })
         }
         Place::Crossing { a, b } => {
             let ca = locus_of_ref(m, a)?;
@@ -294,7 +406,11 @@ fn constraint(m: &dyn PlaceModel, place: &Place) -> Result<Con, Rejection> {
             if matches!(c.locus, Locus::Line { .. }) {
                 return Err(reject(
                     "parallel",
-                    format!("{} and {} coincide; they have no single crossing", a.label(), b.label()),
+                    format!(
+                        "{} and {} coincide; they have no single crossing",
+                        a.label(),
+                        b.label()
+                    ),
                     c.refs,
                 ));
             }
@@ -307,13 +423,17 @@ fn constraint(m: &dyn PlaceModel, place: &Place) -> Result<Con, Rejection> {
                 Shape::Line { a, b, .. } => plan_dir(a, b).map(|(d, _)| d),
                 _ => None,
             };
-            Ok(Con { locus: Locus::Point(center_of(s)), x, refs: vec![of.clone()] })
+            Ok(Con {
+                locus: Locus::Point(center_of(s)),
+                x,
+                refs: vec![of.clone()],
+            })
         }
         Place::AlignTo { refs } => {
             let mut it = refs.iter();
-            let first = it.next().ok_or_else(|| {
-                reject("empty", "align_to names no refs".to_owned(), vec![])
-            })?;
+            let first = it
+                .next()
+                .ok_or_else(|| reject("empty", "align_to names no refs".to_owned(), vec![]))?;
             let mut c = locus_of_ref(m, first)?;
             for r in it {
                 c = meet(c, locus_of_ref(m, r)?)?;
@@ -332,14 +452,20 @@ fn constraint(m: &dyn PlaceModel, place: &Place) -> Result<Con, Rejection> {
             let pb = center_of(shape_of(m, b)?);
             let x = plan_dir(pa, pb).map(|(d, _)| d);
             let p = add(pa, mul(sub(pb, pa), *t));
-            Ok(Con { locus: Locus::Point(p), x, refs: vec![a.clone(), b.clone()] })
+            Ok(Con {
+                locus: Locus::Point(p),
+                x,
+                refs: vec![a.clone(), b.clone()],
+            })
         }
         Place::Snap { near, kinds, max } => {
             let (near, max) = (near.to_m(), max.to_m());
             match m.snap(near, kinds, max) {
-                Some((p, _)) if dist(p, near) <= max + TOL => {
-                    Ok(Con { locus: Locus::Point(p), x: None, refs: vec![] })
-                }
+                Some((p, _)) if dist(p, near) <= max + TOL => Ok(Con {
+                    locus: Locus::Point(p),
+                    x: None,
+                    refs: vec![],
+                }),
                 _ => Err(reject(
                     "no_snap",
                     format!("no snap of {kinds:?} within {max:.3} m"),
@@ -368,7 +494,11 @@ fn in_range(s: f64, range: Option<(f64, f64)>) -> bool {
 fn conflict(a: &Con, b: &Con, why: &str) -> Rejection {
     let refs: Vec<Ref> = a.refs.iter().chain(b.refs.iter()).cloned().collect();
     let names: Vec<String> = refs.iter().map(Ref::label).collect();
-    let code = if why == "parallel" { "parallel" } else { "conflict" };
+    let code = if why == "parallel" {
+        "parallel"
+    } else {
+        "conflict"
+    };
     let reason = if names.is_empty() {
         format!("placements disagree: {why}")
     } else {
@@ -393,14 +523,29 @@ fn meet(a: Con, b: Con) -> Result<Con, Rejection> {
         | (Locus::Line { p, d, range }, Locus::Point(q)) => {
             let (s, off) = on_line(*q, *p, *d);
             if off > TOL {
-                return Err(conflict(&a, &b, &format!("point is {off:.3} m off the line")));
+                return Err(conflict(
+                    &a,
+                    &b,
+                    &format!("point is {off:.3} m off the line"),
+                ));
             }
             if !in_range(s, *range) {
                 return Err(conflict(&a, &b, "point is beyond the line extent"));
             }
             Locus::Point(*q)
         }
-        (Locus::Line { p: p1, d: d1, range: r1 }, Locus::Line { p: p2, d: d2, range: r2 }) => {
+        (
+            Locus::Line {
+                p: p1,
+                d: d1,
+                range: r1,
+            },
+            Locus::Line {
+                p: p2,
+                d: d2,
+                range: r2,
+            },
+        ) => {
             let den = cross2(*d1, *d2);
             if den.abs() < 1e-9 {
                 let (_, off) = on_line(*p2, *p1, *d1);
@@ -417,7 +562,11 @@ fn meet(a: Con, b: Con) -> Result<Con, Rejection> {
                     }
                     (None, None) => None,
                 };
-                Locus::Line { p: *p1, d: *d1, range }
+                Locus::Line {
+                    p: *p1,
+                    d: *d1,
+                    range,
+                }
             } else {
                 let w = sub(*p2, *p1);
                 let s = cross2(w, *d2) / den;
@@ -459,7 +608,11 @@ fn finish(c: Con, hint: Option<V>) -> Result<Placed, Rejection> {
             [q[0], q[1], h[2]]
         }
     };
-    Ok(Placed { at, x, refs: c.refs })
+    Ok(Placed {
+        at,
+        x,
+        refs: c.refs,
+    })
 }
 
 /// Resolve one intent. `hint` is the current or proposed point (metres) used only when the
@@ -517,7 +670,12 @@ mod tests {
         Ref::name(Cat::Grid, n)
     }
     fn grid_line(a: [f64; 2], b: [f64; 2]) -> Shape {
-        Shape::Line { a: [a[0], a[1], 0.0], b: [b[0], b[1], 0.0], half: 0.0, bounded: false }
+        Shape::Line {
+            a: [a[0], a[1], 0.0],
+            b: [b[0], b[1], 0.0],
+            half: 0.0,
+            bounded: false,
+        }
     }
 
     /// Wall (0,0)-(10,0), 200 mm thick; grids A,B vertical at x=0,6; grids 1,2 horizontal.
@@ -526,13 +684,24 @@ mod tests {
             items: vec![
                 (
                     wall(),
-                    Shape::Line { a: [0.0, 0.0, 0.0], b: [10.0, 0.0, 0.0], half: 0.1, bounded: true },
+                    Shape::Line {
+                        a: [0.0, 0.0, 0.0],
+                        b: [10.0, 0.0, 0.0],
+                        half: 0.1,
+                        bounded: true,
+                    },
                 ),
                 (grid("A"), grid_line([0.0, -5.0], [0.0, 20.0])),
                 (grid("B"), grid_line([6.0, -5.0], [6.0, 20.0])),
                 (grid("1"), grid_line([-5.0, 0.0], [20.0, 0.0])),
                 (grid("2"), grid_line([-5.0, 4.0], [20.0, 4.0])),
-                (Ref::id(Cat::Room, 7), Shape::Box { min: [0.0, 0.0, 0.0], max: [6.0, 4.0, 3.0] }),
+                (
+                    Ref::id(Cat::Room, 7),
+                    Shape::Box {
+                        min: [0.0, 0.0, 0.0],
+                        max: [6.0, 4.0, 3.0],
+                    },
+                ),
             ],
             snaps: vec![([10.0, 0.0, 0.0], SnapKind::Endpoint)],
         }
@@ -544,23 +713,42 @@ mod tests {
 
     #[test]
     fn at_is_taken_as_given() {
-        let p = resolve(&model(), &Place::At { p: P3::m(1.0, 2.0, 3.0) }, None).unwrap();
+        let p = resolve(
+            &model(),
+            &Place::At {
+                p: P3::m(1.0, 2.0, 3.0),
+            },
+            None,
+        )
+        .unwrap();
         assert!(near(p.at, [1.0, 2.0, 3.0]));
     }
 
     #[test]
     fn offset_from_wall_face() {
         let m = model();
-        let off = Place::Offset { from: wall(), d: Len::mm(500.0), side: Side::Left };
+        let off = Place::Offset {
+            from: wall(),
+            d: Len::mm(500.0),
+            side: Side::Left,
+        };
         let p = resolve(&m, &off, Some([3.0, 2.0, 0.0])).unwrap();
         assert!(near(p.at, [3.0, 0.6, 0.0]), "{:?}", p.at);
         assert!(near(p.x, [1.0, 0.0, 0.0]));
         // Same point through the explicit face part, measured from the face itself.
         let face = Ref::part(wall(), "face:left");
-        let via = Place::Offset { from: face, d: Len::mm(500.0), side: Side::Center };
+        let via = Place::Offset {
+            from: face,
+            d: Len::mm(500.0),
+            side: Side::Center,
+        };
         let q = resolve(&m, &via, Some([3.0, 2.0, 0.0])).unwrap();
         assert!(near(q.at, p.at));
-        let right = Place::Offset { from: wall(), d: Len::m(0.4), side: Side::Right };
+        let right = Place::Offset {
+            from: wall(),
+            d: Len::m(0.4),
+            side: Side::Right,
+        };
         let r = resolve(&m, &right, Some([3.0, 2.0, 0.0])).unwrap();
         assert!(near(r.at, [3.0, -0.5, 0.0]), "{:?}", r.at);
         // A line alone needs a second ref or a current point.
@@ -586,16 +774,26 @@ mod tests {
         assert_eq!(e.refs, vec![wall()]);
         let why = e.got.clone().unwrap_or_default();
         assert!(why.contains("10.500"), "{why}");
-        assert_eq!(resolve(&m, &host(-0.1, End::B), None).unwrap_err().code, Code::OutsideHost);
+        assert_eq!(
+            resolve(&m, &host(-0.1, End::B), None).unwrap_err().code,
+            Code::OutsideHost
+        );
         // An offset line from a bounded wall does not extend past the wall ends.
-        let off = Place::Offset { from: wall(), d: Len::m(1.0), side: Side::Left };
+        let off = Place::Offset {
+            from: wall(),
+            d: Len::m(1.0),
+            side: Side::Left,
+        };
         let e = resolve(&m, &off, Some([12.0, 3.0, 0.0])).unwrap_err();
         assert_eq!(e.code, Code::OffHost);
     }
 
     #[test]
     fn grid_crossing_point() {
-        let c = Place::Crossing { a: grid("B"), b: grid("2") };
+        let c = Place::Crossing {
+            a: grid("B"),
+            b: grid("2"),
+        };
         let p = resolve(&model(), &c, None).unwrap();
         assert!(near(p.at, [6.0, 4.0, 0.0]), "{:?}", p.at);
         assert_eq!(p.refs, vec![grid("B"), grid("2")]);
@@ -603,7 +801,10 @@ mod tests {
 
     #[test]
     fn grid_crossing_of_parallel_grids_is_refused() {
-        let c = Place::Crossing { a: grid("A"), b: grid("B") };
+        let c = Place::Crossing {
+            a: grid("A"),
+            b: grid("B"),
+        };
         let e = resolve(&model(), &c, None).unwrap_err();
         assert_eq!(e.code, Code::Parallel);
         assert_eq!(e.refs, vec![grid("A"), grid("B")]);
@@ -614,15 +815,22 @@ mod tests {
     #[test]
     fn align_three_columns_to_grid() {
         let m = model();
-        let align = Place::AlignTo { refs: vec![grid("A")] };
+        let align = Place::AlignTo {
+            refs: vec![grid("A")],
+        };
         let cols = [[0.12, 1.0, 0.0], [-0.07, 5.0, 0.0], [0.03, 9.0, 0.0]];
-        let out: Vec<V> = cols.iter().map(|h| resolve(&m, &align, Some(*h)).unwrap().at).collect();
+        let out: Vec<V> = cols
+            .iter()
+            .map(|h| resolve(&m, &align, Some(*h)).unwrap().at)
+            .collect();
         for (o, h) in out.iter().zip(cols) {
             assert!(o[0].abs() < 1e-9, "{o:?}");
             assert!((o[1] - h[1]).abs() < 1e-9, "least move keeps y: {o:?}");
         }
         // Two grids fix the point fully.
-        let both = Place::AlignTo { refs: vec![grid("A"), grid("2")] };
+        let both = Place::AlignTo {
+            refs: vec![grid("A"), grid("2")],
+        };
         assert!(near(resolve(&m, &both, None).unwrap().at, [0.0, 4.0, 0.0]));
     }
 
@@ -636,7 +844,10 @@ mod tests {
             side: Side::Center,
             z: Len::m(0.0),
         };
-        let at_grid = Place::Crossing { a: grid("B"), b: grid("1") };
+        let at_grid = Place::Crossing {
+            a: grid("B"),
+            b: grid("1"),
+        };
         let e = resolve_all(&m, &[on_wall.clone(), at_grid], None).unwrap_err();
         assert_eq!(e.code, Code::Conflict);
         assert_eq!(e.refs, vec![wall(), grid("B"), grid("1")]);
@@ -648,18 +859,36 @@ mod tests {
             side: Side::Center,
             z: Len::m(0.0),
         };
-        let at = Place::Crossing { a: grid("B"), b: grid("1") };
-        assert!(near(resolve_all(&m, &[ok, at], None).unwrap().at, [6.0, 0.0, 0.0]));
+        let at = Place::Crossing {
+            a: grid("B"),
+            b: grid("1"),
+        };
+        assert!(near(
+            resolve_all(&m, &[ok, at], None).unwrap().at,
+            [6.0, 0.0, 0.0]
+        ));
         // Parallel alignments that never meet.
-        let par = Place::AlignTo { refs: vec![grid("1"), grid("2")] };
+        let par = Place::AlignTo {
+            refs: vec![grid("1"), grid("2")],
+        };
         assert_eq!(resolve(&m, &par, None).unwrap_err().code, Code::Parallel);
-        assert_eq!(resolve_all(&m, &[], None).unwrap_err().code, Code::EmptySelection);
+        assert_eq!(
+            resolve_all(&m, &[], None).unwrap_err().code,
+            Code::EmptySelection
+        );
     }
 
     #[test]
     fn center_between_snap_and_unknown_refs() {
         let m = model();
-        let c = resolve(&m, &Place::Center { of: Ref::id(Cat::Room, 7) }, None).unwrap();
+        let c = resolve(
+            &m,
+            &Place::Center {
+                of: Ref::id(Cat::Room, 7),
+            },
+            None,
+        )
+        .unwrap();
         assert!(near(c.at, [3.0, 2.0, 1.5]));
         let w = resolve(&m, &Place::Center { of: wall() }, None).unwrap();
         assert!(near(w.at, [5.0, 0.0, 0.0]));
@@ -669,21 +898,44 @@ mod tests {
             t: 0.25,
         };
         assert!(near(resolve(&m, &ends, None).unwrap().at, [2.5, 0.0, 0.0]));
-        let bad_t = Place::Between { a: wall(), b: grid("A"), t: 1.5 };
-        assert_eq!(resolve(&m, &bad_t, None).unwrap_err().code, Code::OutOfRange);
+        let bad_t = Place::Between {
+            a: wall(),
+            b: grid("A"),
+            t: 1.5,
+        };
+        assert_eq!(
+            resolve(&m, &bad_t, None).unwrap_err().code,
+            Code::OutOfRange
+        );
         let snap = |max: f64| Place::Snap {
             near: P3::m(9.95, 0.02, 0.0),
             kinds: vec![SnapKind::Endpoint],
             max: Len::m(max),
         };
-        assert!(near(resolve(&m, &snap(0.1), None).unwrap().at, [10.0, 0.0, 0.0]));
-        assert_eq!(resolve(&m, &snap(0.01), None).unwrap_err().code, Code::NotFound);
-        let ghost = Place::Center { of: Ref::id(Cat::Column, 99) };
+        assert!(near(
+            resolve(&m, &snap(0.1), None).unwrap().at,
+            [10.0, 0.0, 0.0]
+        ));
+        assert_eq!(
+            resolve(&m, &snap(0.01), None).unwrap_err().code,
+            Code::NotFound
+        );
+        let ghost = Place::Center {
+            of: Ref::id(Cat::Column, 99),
+        };
         let e = resolve(&m, &ghost, None).unwrap_err();
-        assert_eq!((e.code, e.refs), (Code::NotFound, vec![Ref::id(Cat::Column, 99)]));
-        let part = Place::Center { of: Ref::part(wall(), "face:top") };
+        assert_eq!(
+            (e.code, e.refs),
+            (Code::NotFound, vec![Ref::id(Cat::Column, 99)])
+        );
+        let part = Place::Center {
+            of: Ref::part(wall(), "face:top"),
+        };
         assert_eq!(resolve(&m, &part, None).unwrap_err().code, Code::NotFound);
-        let pt = Place::Crossing { a: Ref::id(Cat::Room, 7), b: grid("A") };
+        let pt = Place::Crossing {
+            a: Ref::id(Cat::Room, 7),
+            b: grid("A"),
+        };
         assert_eq!(resolve(&m, &pt, None).unwrap_err().code, Code::BadKind);
     }
 }

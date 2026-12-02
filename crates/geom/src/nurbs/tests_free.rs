@@ -7,8 +7,16 @@ use super::*;
 use crate::math::{v3, V3};
 use std::f64::consts::TAU;
 
-const O: V3 = V3 { x: 0.0, y: 0.0, z: 0.0 };
-const Z: V3 = V3 { x: 0.0, y: 0.0, z: 1.0 };
+const O: V3 = V3 {
+    x: 0.0,
+    y: 0.0,
+    z: 0.0,
+};
+const Z: V3 = V3 {
+    x: 0.0,
+    y: 0.0,
+    z: 1.0,
+};
 
 fn cylinder(r: f64, h: f64) -> Surface {
     let line = Curve::polyline(&[v3(r, 0.0, 0.0), v3(r, 0.0, h)]).unwrap();
@@ -18,7 +26,12 @@ fn cylinder(r: f64, h: f64) -> Surface {
 /// z = x y over [-1, 1]^2 as a bilinear patch (exact: a hyperbolic paraboloid is ruled).
 fn hypar() -> Surface {
     let k = vec![0.0, 0.0, 1.0, 1.0];
-    let ctrl = vec![v3(-1.0, -1.0, 1.0), v3(-1.0, 1.0, -1.0), v3(1.0, -1.0, -1.0), v3(1.0, 1.0, 1.0)];
+    let ctrl = vec![
+        v3(-1.0, -1.0, 1.0),
+        v3(-1.0, 1.0, -1.0),
+        v3(1.0, -1.0, -1.0),
+        v3(1.0, 1.0, 1.0),
+    ];
     Surface::new(1, 1, k.clone(), k, 2, 2, ctrl, vec![1.0; 4]).unwrap()
 }
 
@@ -122,7 +135,11 @@ fn offset_deviation_within_tol_and_fold_refused() {
     let n = s.normal(0.3, 0.5).unwrap();
     let p = s.point(0.3, 0.5);
     // the normal points out of or into the cylinder; test both ways
-    let out = if n.dot(v3(p.x, p.y, 0.0)) > 0.0 { 1.0 } else { -1.0 };
+    let out = if n.dot(v3(p.x, p.y, 0.0)) > 0.0 {
+        1.0
+    } else {
+        -1.0
+    };
     let o = offset(&s, 0.25 * out, tol).unwrap();
     assert!(o.converged && o.max_dev <= tol, "{}", o.max_dev);
     let (u0, u1) = o.surface.domain_u();
@@ -131,7 +148,10 @@ fn offset_deviation_within_tol_and_fold_refused() {
         let q = o.surface.point(u0 + (u1 - u0) * a, v0 + (v1 - v0) * b);
         assert!(((q.x * q.x + q.y * q.y).sqrt() - 2.25).abs() < tol, "{q:?}");
     }
-    assert!(matches!(offset(&s, -2.5 * out, tol), Err(NurbsError::BadThickness)));
+    assert!(matches!(
+        offset(&s, -2.5 * out, tol),
+        Err(NurbsError::BadThickness)
+    ));
     // a plane offsets exactly with no refinement
     let h = hypar();
     let o = offset(&h, 0.01, 1e-5).unwrap();
@@ -141,28 +161,57 @@ fn offset_deviation_within_tol_and_fold_refused() {
 #[test]
 fn trimmed_tessellation_closes_when_thickened() {
     let k = vec![0.0, 0.0, 1.0, 1.0];
-    let ctrl = vec![v3(0.0, 0.0, 0.0), v3(0.0, 4.0, 0.0), v3(4.0, 0.0, 0.0), v3(4.0, 4.0, 0.0)];
+    let ctrl = vec![
+        v3(0.0, 0.0, 0.0),
+        v3(0.0, 4.0, 0.0),
+        v3(4.0, 0.0, 0.0),
+        v3(4.0, 4.0, 0.0),
+    ];
     let plane = Surface::new(1, 1, k.clone(), k, 2, 2, ctrl, vec![1.0; 4]).unwrap();
     let hole = vec![[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]];
-    let trim = Trim { outer: None, holes: vec![hole] };
+    let trim = Trim {
+        outer: None,
+        holes: vec![hole],
+    };
     assert!((trim.kept_fraction() - 0.75).abs() < 1e-12);
     let sm = tessellate_trimmed(&plane, &trim, &TessTol::default()).unwrap();
     assert!((sm.mesh.area() - 12.0).abs() < 1e-9, "{}", sm.mesh.area());
     let th = thicken_between(&sm, 0.0, 0.2).unwrap();
     assert!(th.mesh.is_watertight());
-    assert!((th.mesh.volume() - 2.4).abs() < 1e-9, "{}", th.mesh.volume());
+    assert!(
+        (th.mesh.volume() - 2.4).abs() < 1e-9,
+        "{}",
+        th.mesh.volume()
+    );
     // a curved patch with an outer loop: closed and within tolerance
     let hy = hypar();
-    let tri = Trim { outer: Some(vec![[0.1, 0.1], [0.9, 0.2], [0.5, 0.9]]), holes: vec![] };
-    let tol = TessTol { chord: 1e-3, ..TessTol::default() };
+    let tri = Trim {
+        outer: Some(vec![[0.1, 0.1], [0.9, 0.2], [0.5, 0.9]]),
+        holes: vec![],
+    };
+    let tol = TessTol {
+        chord: 1e-3,
+        ..TessTol::default()
+    };
     let sm = tessellate_trimmed(&hy, &tri, &tol).unwrap();
-    assert!(thicken_between(&sm, -0.05, 0.05).unwrap().mesh.is_watertight());
+    assert!(thicken_between(&sm, -0.05, 0.05)
+        .unwrap()
+        .mesh
+        .is_watertight());
     for (k, p) in sm.mesh.positions.iter().enumerate() {
         let uv = sm.uv[k];
         assert!((hy.point(uv[0], uv[1]) - *p).len() < 1e-12);
     }
-    assert!(Trim { outer: Some(vec![[0.0, 0.0], [1.0, 1.0]]), holes: vec![] }.validate().is_err());
-    assert!(Trim { outer: Some(vec![[0.0, 0.0], [2.0, 0.0], [0.0, 1.0]]), holes: vec![] }
-        .validate()
-        .is_err());
+    assert!(Trim {
+        outer: Some(vec![[0.0, 0.0], [1.0, 1.0]]),
+        holes: vec![]
+    }
+    .validate()
+    .is_err());
+    assert!(Trim {
+        outer: Some(vec![[0.0, 0.0], [2.0, 0.0], [0.0, 1.0]]),
+        holes: vec![]
+    }
+    .validate()
+    .is_err());
 }

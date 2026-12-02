@@ -135,10 +135,12 @@ struct St {
 
 fn members(args: &[u8], id: u32) -> Result<Vec<u32>, PatchError> {
     let a = split_top(args);
-    let items = a
-        .get(4)
-        .and_then(|v| list_items(v))
-        .ok_or_else(|| doubt(DOUBT_STRUCTURE, format!("relation #{id} has no object list")))?;
+    let items = a.get(4).and_then(|v| list_items(v)).ok_or_else(|| {
+        doubt(
+            DOUBT_STRUCTURE,
+            format!("relation #{id} has no object list"),
+        )
+    })?;
     items
         .iter()
         .map(|t| single_ref(t))
@@ -250,7 +252,10 @@ pub(super) fn apply(
     }
     for (target, objects) in fresh {
         let Some(hist) = owner_token(ix, None) else {
-            return Err(doubt(DOUBT_STRUCTURE, "no owner history for a new relation"));
+            return Err(doubt(
+                DOUBT_STRUCTURE,
+                "no owner history for a new relation",
+            ));
         };
         let g = o.new_guid(&format!("typerel|#{target}"), ix);
         let args = join_args(&[
@@ -352,7 +357,8 @@ fn move_material(
                 .and_then(|t| t.parse::<f64>().ok());
             // a centred layer set stays centred on the reference line
             if let Some(off) = off {
-                if old_t > 0.0 && new_t > 0.0 && (off + old_t / 2.0).abs() <= 1e-6 * old_t.max(1.0) {
+                if old_t > 0.0 && new_t > 0.0 && (off + old_t / 2.0).abs() <= 1e-6 * old_t.max(1.0)
+                {
                     tail[2] = format!("{:.6}", -new_t / 2.0).into_bytes();
                 }
             }
@@ -362,7 +368,9 @@ fn move_material(
             });
             if let Some((id, _)) = same {
                 *id
-            } else if let Some((_, _, id)) = ms.made.iter().find(|(s, t, _)| *s == tset && *t == tail) {
+            } else if let Some((_, _, id)) =
+                ms.made.iter().find(|(s, t, _)| *s == tset && *t == tail)
+            {
                 *id
             } else {
                 let mut all = vec![format!("#{tset}").into_bytes()];
@@ -419,7 +427,10 @@ fn write_material(ix: &Index, ms: MatState, o: &mut Out) -> Result<(), PatchErro
     }
     for (material, objects) in ms.fresh {
         let Some(hist) = owner_token(ix, None) else {
-            return Err(doubt(DOUBT_STRUCTURE, "no owner history for a new relation"));
+            return Err(doubt(
+                DOUBT_STRUCTURE,
+                "no owner history for a new relation",
+            ));
         };
         let g = o.new_guid(&format!("matrel|#{material}"), ix);
         let args = join_args(&[

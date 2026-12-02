@@ -110,7 +110,11 @@ pub fn room_warning(ru: bool, ed: &Editor, ask: &Ask, to: i64) -> Option<String>
             ed.model
                 .sql()
                 .query_row("SELECT number, name FROM room WHERE id=?1", [id], |r| {
-                    Ok(format!("{} {}", r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+                    Ok(format!(
+                        "{} {}",
+                        r.get::<_, String>(0)?,
+                        r.get::<_, String>(1)?
+                    ))
                 })
                 .ok()
         })
@@ -139,7 +143,11 @@ pub fn pinned_names(ru: bool, ed: &Editor, id: i64) -> Option<String> {
         .iter()
         .map(|(t, i)| format!("{} #{i}", kind_name(ru, t)))
         .collect();
-    Some(crate::tr_lang(ru, "lv.level.pinned", &[("names", &names.join(", "))]))
+    Some(crate::tr_lang(
+        ru,
+        "lv.level.pinned",
+        &[("names", &names.join(", "))],
+    ))
 }
 
 fn sel_of(table: &str, id: i64) -> Option<Sel> {
@@ -158,11 +166,7 @@ fn sel_of(table: &str, id: i64) -> Option<Sel> {
 /// Makes the level active and selects what it holds; the level stays.
 pub fn select_contents(ru: bool, ed: &mut Editor, ask: &Ask) {
     ed.set_level(ask.id);
-    let sel: Vec<Sel> = ask
-        .by
-        .iter()
-        .filter_map(|(t, id)| sel_of(t, *id))
-        .collect();
+    let sel: Vec<Sel> = ask.by.iter().filter_map(|(t, id)| sel_of(t, *id)).collect();
     let n = sel.len();
     ed.selection = sel;
     ed.say(
@@ -188,7 +192,10 @@ pub fn move_and_delete(ru: bool, ed: &mut Editor, id: i64, to: i64) -> bool {
     let head = ed.model.change_head();
     match ed.run_op(op) {
         Ok(()) => {
-            ed.say(Severity::Info, crate::tr_lang(ru, "level_ask.level.moved", &[]));
+            ed.say(
+                Severity::Info,
+                crate::tr_lang(ru, "level_ask.level.moved", &[]),
+            );
             true
         }
         // the move is done and on the undo stack; only the view reload failed
@@ -205,7 +212,10 @@ pub fn move_and_delete(ru: bool, ed: &mut Editor, id: i64, to: i64) -> bool {
             }
             ed.say(
                 Severity::Error,
-                format!("{}: {e}", crate::tr_lang(ru, "level_ask.level.move_failed", &[])),
+                format!(
+                    "{}: {e}",
+                    crate::tr_lang(ru, "level_ask.level.move_failed", &[])
+                ),
             );
             false
         }
@@ -259,10 +269,17 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                     .is_none()
                     .then(|| crate::tr_lang(ru, "level_ask.level.pick_target", &[]))
             });
-            if kit::primary_action(ui, crate::tr_lang(ru, "level_ask.level.move_btn", &[]), why.as_deref()) {
+            if kit::primary_action(
+                ui,
+                crate::tr_lang(ru, "level_ask.level.move_btn", &[]),
+                why.as_deref(),
+            ) {
                 mv = true;
             }
-            if ui.button(crate::tr_lang(ru, "level_ask.level.select_btn", &[])).clicked() {
+            if ui
+                .button(crate::tr_lang(ru, "level_ask.level.select_btn", &[]))
+                .clicked()
+            {
                 select = true;
             }
             if kit::cancel_button(ui, crate::tr_lang(ru, "dlg.cancel", &[])).clicked() {
@@ -398,7 +415,10 @@ mod tests {
         assert!(w.contains("3.00"), "{w}");
         let z = e.levels().iter().find(|l| l.0 == a).unwrap().2;
         let same = e.add_level("Same", z).unwrap();
-        assert!(room_warning(false, &e, &ask, same).is_none(), "equal elevation: no change");
+        assert!(
+            room_warning(false, &e, &ask, same).is_none(),
+            "equal elevation: no change"
+        );
         clear();
     }
 
@@ -407,7 +427,10 @@ mod tests {
         let (mut e, a, b) = with_walls();
         let rows = wall_rows(&e);
         assert_eq!(rows.len(), 2);
-        assert!(!e.delete_level(a), "occupied level is never deleted directly");
+        assert!(
+            !e.delete_level(a),
+            "occupied level is never deleted directly"
+        );
         assert_eq!(wall_rows(&e), rows, "the refusal writes nothing");
         let ask = pending().expect("choice is offered");
         assert!(move_and_delete(false, &mut e, ask.id, b));
@@ -417,11 +440,16 @@ mod tests {
         let on_b: i64 = e
             .model
             .sql()
-            .query_row("SELECT count(*) FROM wall WHERE level=?1", [b], |r| r.get(0))
+            .query_row("SELECT count(*) FROM wall WHERE level=?1", [b], |r| {
+                r.get(0)
+            })
             .unwrap();
         assert_eq!(on_b, 2, "all walls now stand on the target level");
         e.undo();
-        assert!(e.levels().iter().any(|l| l.0 == a), "one undo restores the level");
+        assert!(
+            e.levels().iter().any(|l| l.0 == a),
+            "one undo restores the level"
+        );
         assert_eq!(wall_rows(&e), rows);
     }
 
@@ -453,14 +481,24 @@ mod tests {
         let head = e.model.change_head();
         assert!(!e.delete_level(a));
         let ask = pending().expect("choice is offered");
-        assert!(!move_and_delete(false, &mut e, ask.id, b), "pinned contents block the move");
+        assert!(
+            !move_and_delete(false, &mut e, ask.id, b),
+            "pinned contents block the move"
+        );
         clear();
         let st = e.status.clone().unwrap_or_default();
-        assert!(st.contains(&format!("#{w}")), "reason names the pinned wall: {st}");
+        assert!(
+            st.contains(&format!("#{w}")),
+            "reason names the pinned wall: {st}"
+        );
         assert_eq!(e.status_severity(), Some(Severity::Refusal));
         assert_eq!(wall_rows(&e), walls0);
         assert_eq!(level_rows(&e), levels0);
-        assert_eq!(e.model.change_head(), head, "nothing written, nothing to undo");
+        assert_eq!(
+            e.model.change_head(),
+            head,
+            "nothing written, nothing to undo"
+        );
     }
 
     #[test]

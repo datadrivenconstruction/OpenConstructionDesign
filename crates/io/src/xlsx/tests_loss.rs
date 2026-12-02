@@ -17,7 +17,10 @@ type Grid = Vec<Vec<Data>>;
 fn walls_model() -> Model {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
-    let layer = LayerSpec { material: "brick".into(), thickness: 0.25 };
+    let layer = LayerSpec {
+        material: "brick".into(),
+        thickness: 0.25,
+    };
     let t = m.add_wall_type("ext", &[layer]).unwrap();
     for x in [0.0, 3.0, 6.0] {
         let w = WallSpec {
@@ -55,7 +58,12 @@ fn rewrite(
     let mut wb: Xlsx<_> = open_workbook(src).unwrap();
     let mut out = Workbook::new();
     for n in wb.sheet_names() {
-        let mut grid: Grid = wb.worksheet_range(&n).unwrap().rows().map(|r| r.to_vec()).collect();
+        let mut grid: Grid = wb
+            .worksheet_range(&n)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect();
         f(&n, &mut grid);
         let ws = out.add_worksheet();
         ws.set_name(&n).unwrap();
@@ -101,7 +109,9 @@ fn missing_old_book_loses_nothing() {
     let m = walls_model();
     let new = tmp("loss_none_new");
     export_xlsx(&m, &new).unwrap();
-    assert!(reexport_losses(&tmp("loss_none_missing"), &new, &[], 0).unwrap().is_empty());
+    assert!(reexport_losses(&tmp("loss_none_missing"), &new, &[], 0)
+        .unwrap()
+        .is_empty());
 }
 
 #[test]
@@ -147,11 +157,22 @@ fn headerless_cells_and_rows_without_id_are_listed() {
         |_| {},
     );
     let lost = losses(&m, &q, "loss_bare", 0);
-    assert!(lost.contains(&format!("1 cells without a column header on sheet '{WALLS}'")), "{lost:?}");
-    assert!(lost.contains(&format!("1 rows without an id on sheet '{WALLS}'")), "{lost:?}");
+    assert!(
+        lost.contains(&format!(
+            "1 cells without a column header on sheet '{WALLS}'"
+        )),
+        "{lost:?}"
+    );
+    assert!(
+        lost.contains(&format!("1 rows without an id on sheet '{WALLS}'")),
+        "{lost:?}"
+    );
     // rows the Apply before the re-export numbered are not lost
     let lost = losses(&m, &q, "loss_bare_given", 1);
-    assert!(!lost.iter().any(|l| l.contains("rows without an id")), "{lost:?}");
+    assert!(
+        !lost.iter().any(|l| l.contains("rows without an id")),
+        "{lost:?}"
+    );
 }
 
 #[test]
@@ -173,7 +194,10 @@ fn user_cells_of_a_deleted_element_are_not_listed() {
         },
         |_| {},
     );
-    let id: i64 = m.sql().query_row("SELECT MAX(id) FROM wall", [], |r| r.get(0)).unwrap();
+    let id: i64 = m
+        .sql()
+        .query_row("SELECT MAX(id) FROM wall", [], |r| r.get(0))
+        .unwrap();
     m.delete_wall(id).unwrap();
     assert_eq!(losses(&m, &q, "loss_del", 0), Vec::<String>::new());
 }
@@ -199,14 +223,28 @@ fn duplicate_id_row_listed_as_loss() {
         |_| {},
     );
     // the preview names the row it ignores
-    let o = ImportOptions { apply: false, delete_missing: false, new_params: false };
+    let o = ImportOptions {
+        apply: false,
+        delete_missing: false,
+        new_params: false,
+    };
     let rep = import_xlsx_with(&mut m, &q, o).unwrap();
-    assert!(rep.ignored.iter().any(|i| i.sheet == WALLS && i.reason.starts_with("duplicate id")), "{rep:?}");
+    assert!(
+        rep.ignored
+            .iter()
+            .any(|i| i.sheet == WALLS && i.reason.starts_with("duplicate id")),
+        "{rep:?}"
+    );
     // the re-export does not drop it unasked
     let lost = losses(&m, &q, "loss_dup", 0);
-    assert!(lost.contains(&format!("1 rows with a repeated id on sheet '{WALLS}'")), "{lost:?}");
+    assert!(
+        lost.contains(&format!("1 rows with a repeated id on sheet '{WALLS}'")),
+        "{lost:?}"
+    );
     // a plain book has no repeated rows to list
-    assert!(!losses(&m, &p, "loss_dup_plain", 0).iter().any(|l| l.contains("repeated id")));
+    assert!(!losses(&m, &p, "loss_dup_plain", 0)
+        .iter()
+        .any(|l| l.contains("repeated id")));
 }
 
 #[test]
@@ -222,7 +260,9 @@ fn merges_validation_and_links_of_a_user_sheet_are_listed() {
             let ws = wb.add_worksheet();
             ws.set_name("Notes").unwrap();
             ws.merge_range(0, 0, 0, 2, "plan", &Format::new()).unwrap();
-            let dv = DataValidation::new().allow_list_strings(&["yes", "no"]).unwrap();
+            let dv = DataValidation::new()
+                .allow_list_strings(&["yes", "no"])
+                .unwrap();
             ws.add_data_validation(2, 0, 5, 0, &dv).unwrap();
             ws.write_url(3, 1, "https://example.com").unwrap();
         },
@@ -236,7 +276,10 @@ fn merges_validation_and_links_of_a_user_sheet_are_listed() {
         assert!(lost.iter().any(|l| l == want), "{want}: {lost:?}");
     }
     // values of the user sheet are carried: not listed as cells
-    assert!(!lost.iter().any(|l| l.contains("cells of sheet")), "{lost:?}");
+    assert!(
+        !lost.iter().any(|l| l.contains("cells of sheet")),
+        "{lost:?}"
+    );
 }
 
 #[test]
@@ -252,7 +295,10 @@ fn foreign_book_is_listed_whole() {
 
 #[test]
 fn refusal_names_only_items_not_accepted() {
-    let lost = vec!["charts on sheet 'A'".to_string(), "macros of the workbook".to_string()];
+    let lost = vec![
+        "charts on sheet 'A'".to_string(),
+        "macros of the workbook".to_string(),
+    ];
     let e = refusal(&lost, &[]).expect("refused");
     assert!(e.starts_with(LOSS_PREFIX));
     assert_eq!(loss_items(&e), Some(lost.clone()));
@@ -271,7 +317,12 @@ fn col_of(g: &Grid, h: &str) -> usize {
 fn row_with(g: &Grid, heads: &[&str], vals: &[i64]) -> usize {
     let num = |d: &Data| d.to_string().parse::<f64>().unwrap_or(f64::NAN);
     (1..g.len())
-        .find(|&r| heads.iter().zip(vals).all(|(h, v)| num(&g[r][col_of(g, h)]) == *v as f64))
+        .find(|&r| {
+            heads
+                .iter()
+                .zip(vals)
+                .all(|(h, v)| num(&g[r][col_of(g, h)]) == *v as f64)
+        })
         .unwrap()
 }
 
@@ -279,8 +330,14 @@ fn row_with(g: &Grid, heads: &[&str], vals: &[i64]) -> usize {
 fn layered_model() -> (Model, i64, i64) {
     let mut m = walls_model();
     let two = [
-        LayerSpec { material: "brick".into(), thickness: 0.2 },
-        LayerSpec { material: "wool".into(), thickness: 0.1 },
+        LayerSpec {
+            material: "brick".into(),
+            thickness: 0.2,
+        },
+        LayerSpec {
+            material: "wool".into(),
+            thickness: 0.1,
+        },
     ];
     let t = m.add_wall_type("two", &two).unwrap();
     let l2 = m.add_level("L2", 3.0).unwrap();
@@ -301,7 +358,10 @@ fn keyed_notes_book(m: &Model, t: i64, l2: i64, tag: &str) -> PathBuf {
                 set(g, 0, c, Data::String("my note".into()));
                 set(g, r, c, Data::String("roof".into()));
             } else if n == LAYERS {
-                let (a, b) = (row_with(g, &["type_id", "pos"], &[t, 0]), row_with(g, &["type_id", "pos"], &[t, 1]));
+                let (a, b) = (
+                    row_with(g, &["type_id", "pos"], &[t, 0]),
+                    row_with(g, &["type_id", "pos"], &[t, 1]),
+                );
                 set(g, 0, c, Data::String("my note".into()));
                 set(g, a, c, Data::String("outer".into()));
                 set(g, b, c, Data::String("inner".into()));
@@ -326,9 +386,16 @@ fn cells_of_removed_keyed_rows_are_reported_lost_not_asked() {
     // a removed layer of a type that still has layers is a loss item: its row has no id to go with
     let (m, t, l2) = layered_model();
     let q = keyed_notes_book(&m, t, l2, "loss_keyed_del");
-    m.sql().execute("DELETE FROM wall_type_layer WHERE wtype=?1 AND pos=1", [t]).unwrap();
-    m.sql().execute("DELETE FROM level WHERE id=?1", [l2]).unwrap();
-    let layer = super::msg::fill_template(super::layer_match::CELLS_UNPLACED.1, &["1", "two", "1", LAYERS]);
+    m.sql()
+        .execute("DELETE FROM wall_type_layer WHERE wtype=?1 AND pos=1", [t])
+        .unwrap();
+    m.sql()
+        .execute("DELETE FROM level WHERE id=?1", [l2])
+        .unwrap();
+    let layer = super::msg::fill_template(
+        super::layer_match::CELLS_UNPLACED.1,
+        &["1", "two", "1", LAYERS],
+    );
     assert_eq!(losses(&m, &q, "loss_keyed_del", 0), vec![layer]);
     let lost = take_lost_cells();
     assert_eq!(lost.cells, 2, "{:?}", lost.notes);
@@ -351,5 +418,10 @@ fn headerless_cells_on_a_keyed_sheet_are_listed() {
         },
         |_| {},
     );
-    assert_eq!(losses(&m, &q, "loss_keyed_bare", 0), vec![format!("1 cells without a column header on sheet '{LEVELS}'")]);
+    assert_eq!(
+        losses(&m, &q, "loss_keyed_bare", 0),
+        vec![format!(
+            "1 cells without a column header on sheet '{LEVELS}'"
+        )]
+    );
 }

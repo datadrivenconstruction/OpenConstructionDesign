@@ -15,20 +15,74 @@ pub const EMPTY_OVER_FULL: &str = "save_guard.save.empty_over_full";
 /// Tables whose rows count as content next to the elements. Built elements (walls, slabs...)
 /// live in their own tables without an `element` row, so they are listed here too.
 const TABLES: &[&str] = &[
-    "d_line", "d_polyline", "d_text", "d_insert", "d_arc", "mesh", "solid", "topo_point", "sheet",
-    "mass", "group_inst", "mep_run", "room", "ref_plane", "wall", "slab", "roof", "ceiling",
-    "beam", "brace", "col", "comp", "curtain_wall", "opening", "railing", "ramp", "stair",
-    "skylight", "shaft", "soffit", "iso_footing", "strip_footing", "raft", "truss", "toposolid",
-    "topo_pad", "rebar_set", "beam_system",
+    "d_line",
+    "d_polyline",
+    "d_text",
+    "d_insert",
+    "d_arc",
+    "mesh",
+    "solid",
+    "topo_point",
+    "sheet",
+    "mass",
+    "group_inst",
+    "mep_run",
+    "room",
+    "ref_plane",
+    "wall",
+    "slab",
+    "roof",
+    "ceiling",
+    "beam",
+    "brace",
+    "col",
+    "comp",
+    "curtain_wall",
+    "opening",
+    "railing",
+    "ramp",
+    "stair",
+    "skylight",
+    "shaft",
+    "soffit",
+    "iso_footing",
+    "strip_footing",
+    "raft",
+    "truss",
+    "toposolid",
+    "topo_pad",
+    "rebar_set",
+    "beam_system",
 ];
 
 /// IFC entity names that mean "a thing in the building".
 const PRODUCTS: &[&str] = &[
-    "IFCWALL", "IFCWALLSTANDARDCASE", "IFCSLAB", "IFCBEAM", "IFCCOLUMN", "IFCDOOR", "IFCWINDOW",
-    "IFCROOF", "IFCSTAIR", "IFCSTAIRFLIGHT", "IFCRAMP", "IFCRAILING", "IFCMEMBER", "IFCPLATE",
-    "IFCFOOTING", "IFCCOVERING", "IFCCURTAINWALL", "IFCFURNISHINGELEMENT",
-    "IFCBUILDINGELEMENTPROXY", "IFCSPACE", "IFCFLOWSEGMENT", "IFCFLOWFITTING",
-    "IFCFLOWTERMINAL", "IFCGEOGRAPHICELEMENT", "IFCANNOTATION", "IFCOPENINGELEMENT",
+    "IFCWALL",
+    "IFCWALLSTANDARDCASE",
+    "IFCSLAB",
+    "IFCBEAM",
+    "IFCCOLUMN",
+    "IFCDOOR",
+    "IFCWINDOW",
+    "IFCROOF",
+    "IFCSTAIR",
+    "IFCSTAIRFLIGHT",
+    "IFCRAMP",
+    "IFCRAILING",
+    "IFCMEMBER",
+    "IFCPLATE",
+    "IFCFOOTING",
+    "IFCCOVERING",
+    "IFCCURTAINWALL",
+    "IFCFURNISHINGELEMENT",
+    "IFCBUILDINGELEMENTPROXY",
+    "IFCSPACE",
+    "IFCFLOWSEGMENT",
+    "IFCFLOWFITTING",
+    "IFCFLOWTERMINAL",
+    "IFCGEOGRAPHICELEMENT",
+    "IFCANNOTATION",
+    "IFCOPENINGELEMENT",
 ];
 
 fn count(m: &Model, sql: &str) -> i64 {
@@ -77,7 +131,9 @@ fn db_weight(path: &Path) -> Option<i64> {
     )
     .ok()?;
     let mut w = db
-        .query_row::<i64, _, _>("SELECT count(*) FROM element WHERE alive=1", [], |r| r.get(0))
+        .query_row::<i64, _, _>("SELECT count(*) FROM element WHERE alive=1", [], |r| {
+            r.get(0)
+        })
         .ok()?;
     for t in TABLES {
         w += db
@@ -120,9 +176,7 @@ pub fn holds(path: &Path) -> Holds {
     if head[..n].starts_with(b"SQLite format 3") {
         return db_weight(path).map_or(Holds::Foreign, Holds::Ours);
     }
-    if head[..n].starts_with(b"ISO-10303-21")
-        && File::open(path).is_ok_and(step_has_product)
-    {
+    if head[..n].starts_with(b"ISO-10303-21") && File::open(path).is_ok_and(step_has_product) {
         return Holds::Ifc;
     }
     Holds::Foreign
@@ -277,7 +331,11 @@ mod tests {
             let lwal = super::with_suffix(&live, "-wal");
             assert!(std::fs::metadata(&lwal).unwrap().len() > 0);
             std::fs::write(&t, std::fs::read(&live).unwrap()).unwrap();
-            std::fs::write(super::with_suffix(&t, "-wal"), std::fs::read(&lwal).unwrap()).unwrap();
+            std::fs::write(
+                super::with_suffix(&t, "-wal"),
+                std::fs::read(&lwal).unwrap(),
+            )
+            .unwrap();
         }
         let wal = super::with_suffix(&t, "-wal");
         let moved = super::archive_target(&t, "S").unwrap();
@@ -322,7 +380,10 @@ mod tests {
             .unwrap();
         assert!(super::archive_target(&t, "S").is_err());
         assert_eq!(std::fs::read(&t).unwrap(), b"main");
-        assert_eq!(std::fs::read(super::with_suffix(&t, "-wal")).unwrap(), b"wal");
+        assert_eq!(
+            std::fs::read(super::with_suffix(&t, "-wal")).unwrap(),
+            b"wal"
+        );
         // the unshared handle also blocks reading, so it goes before the last check
         drop(_lock);
         assert_eq!(std::fs::read(&shm).unwrap(), b"shm");

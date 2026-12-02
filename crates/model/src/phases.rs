@@ -59,8 +59,14 @@ pub const DEFAULT_PHASES: [(&str, &str); 3] = [
 
 /// Default names earlier versions stored (key, name); read as the standard phase of that key.
 const LEGACY_PHASE_NAMES: [(&str, &str); 3] = [
-    ("existing", "\u{421}\u{443}\u{449}\u{435}\u{441}\u{442}\u{432}\u{443}\u{44e}\u{449}\u{435}\u{435}"),
-    ("demolition", "\u{414}\u{435}\u{43c}\u{43e}\u{43d}\u{442}\u{430}\u{436}"),
+    (
+        "existing",
+        "\u{421}\u{443}\u{449}\u{435}\u{441}\u{442}\u{432}\u{443}\u{44e}\u{449}\u{435}\u{435}",
+    ),
+    (
+        "demolition",
+        "\u{414}\u{435}\u{43c}\u{43e}\u{43d}\u{442}\u{430}\u{436}",
+    ),
     ("new", "\u{41d}\u{43e}\u{432}\u{43e}\u{435}"),
 ];
 
@@ -100,13 +106,13 @@ pub fn find_phase(phases: &[Phase], text: &str) -> Option<i64> {
         .find(|p| p.name.trim().to_lowercase() == t)
         .or_else(|| {
             phases.iter().find(|p| {
-                p.key
-                    .as_deref()
-                    .is_some_and(|k| {
-                        k == t
-                            || std_phase_en(k).to_lowercase() == t
-                            || LEGACY_PHASE_NAMES.iter().any(|(lk, n)| *lk == k && n.to_lowercase() == t)
-                    })
+                p.key.as_deref().is_some_and(|k| {
+                    k == t
+                        || std_phase_en(k).to_lowercase() == t
+                        || LEGACY_PHASE_NAMES
+                            .iter()
+                            .any(|(lk, n)| *lk == k && n.to_lowercase() == t)
+                })
             })
         })
         .map(|p| p.id)
@@ -902,7 +908,10 @@ impl Model {
             return Err(bad("phase name is empty".into()));
         }
         self.op("phase_rename", |db| {
-            if load_phases(db)?.iter().any(|p| p.name == name && p.id != id) {
+            if load_phases(db)?
+                .iter()
+                .any(|p| p.name == name && p.id != id)
+            {
                 return Err(bad(format!("phase '{name}' already exists")));
             }
             let inv = Inv::default().restore(db, "phase", "id", id)?;
@@ -1420,13 +1429,24 @@ mod tests {
             m.add_columns(&specs).unwrap();
             ms.push(t.elapsed().as_secs_f64());
             let rows = |m: &Model| -> i64 {
-                m.sql().query_row("SELECT count(*) FROM elem_phase WHERE kind='col'", [], |r| r.get(0)).unwrap()
+                m.sql()
+                    .query_row(
+                        "SELECT count(*) FROM elem_phase WHERE kind='col'",
+                        [],
+                        |r| r.get(0),
+                    )
+                    .unwrap()
             };
             assert_eq!(rows(&m), n as i64);
             m.undo().unwrap();
             assert_eq!(rows(&m), 0, "one undo step");
         }
-        assert!(ms[1] <= 7.0 * ms[0], "4x columns took {:.2} s vs {:.2} s", ms[1], ms[0]);
+        assert!(
+            ms[1] <= 7.0 * ms[0],
+            "4x columns took {:.2} s vs {:.2} s",
+            ms[1],
+            ms[0]
+        );
     }
 
     #[test]
@@ -1692,7 +1712,11 @@ mod tests {
         let names: Vec<String> = m.phases().unwrap().into_iter().map(|p| p.name).collect();
         assert_eq!(
             names,
-            [DEFAULT_PHASES[0].1, DEFAULT_PHASES[2].1, DEFAULT_PHASES[1].1]
+            [
+                DEFAULT_PHASES[0].1,
+                DEFAULT_PHASES[2].1,
+                DEFAULT_PHASES[1].1
+            ]
         );
         m.assert_integrity();
         m.undo().unwrap();
@@ -1726,7 +1750,10 @@ mod tests {
             for ph in &ps_[1..] {
                 m.delete_phase(ph.id, None).unwrap();
             }
-            assert!(m.delete_phase(ps_[0].id, None).is_err(), "last phase is refused");
+            assert!(
+                m.delete_phase(ps_[0].id, None).is_err(),
+                "last phase is refused"
+            );
             assert_eq!(m.phases().unwrap().len(), 1);
             // emptied by an outside tool, its journal with it
             m.db.execute_batch("DELETE FROM phase; DELETE FROM op;")
@@ -1747,17 +1774,24 @@ mod tests {
         let (mut m, _, _) = model();
         let (ex, demo, new) = ids(&m);
         for (id, (_, old)) in [ex, demo, new].into_iter().zip(LEGACY_PHASE_NAMES) {
-            m.db.execute("UPDATE phase SET name=?2 WHERE id=?1", params![id, old]).unwrap();
+            m.db.execute("UPDATE phase SET name=?2 WHERE id=?1", params![id, old])
+                .unwrap();
         }
-        m.db.execute("UPDATE phase SET key=NULL WHERE id=?1", [demo]).unwrap();
+        m.db.execute("UPDATE phase SET key=NULL WHERE id=?1", [demo])
+            .unwrap();
         let ps = m.phases().unwrap();
-        let got: Vec<(&str, Option<&str>)> =
-            ps.iter().map(|p| (p.name.as_str(), p.key.as_deref())).collect();
+        let got: Vec<(&str, Option<&str>)> = ps
+            .iter()
+            .map(|p| (p.name.as_str(), p.key.as_deref()))
+            .collect();
         let want: Vec<(&str, Option<&str>)> =
             DEFAULT_PHASES.iter().map(|(k, n)| (*n, Some(*k))).collect();
         assert_eq!(got, want);
         assert_eq!(find_phase(&ps, LEGACY_PHASE_NAMES[2].1), Some(new));
-        assert!(m.rename_phase(ex, DEFAULT_PHASES[2].1).is_err(), "taken by the standard phase");
+        assert!(
+            m.rename_phase(ex, DEFAULT_PHASES[2].1).is_err(),
+            "taken by the standard phase"
+        );
         m.rename_phase(ex, "Survey").unwrap();
         assert_eq!(m.phases().unwrap()[0].name, "Survey");
     }
@@ -1771,7 +1805,8 @@ mod tests {
         drop(Model::open(ps).unwrap());
         {
             let c = Connection::open(ps).unwrap();
-            c.execute_batch("DROP TABLE phase; DELETE FROM op;").unwrap();
+            c.execute_batch("DROP TABLE phase; DELETE FROM op;")
+                .unwrap();
             c.execute(
                 "UPDATE meta SET value=?1 WHERE key='schema_version'",
                 [crate::schema::VERSION - 1],

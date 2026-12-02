@@ -524,7 +524,11 @@ const SPECS: &[Spec] = &[
     Spec {
         t: "d_insert",
         id: ID,
-        dicts: &[("layer", "d_layer"), ("def", "d_block"), ("block", "d_block")],
+        dicts: &[
+            ("layer", "d_layer"),
+            ("def", "d_block"),
+            ("block", "d_block"),
+        ],
         xy: XY,
         ..B
     },
@@ -882,7 +886,11 @@ impl Clip {
                 None => kinds.push((t, 1)),
             }
         }
-        let list = kinds.iter().map(|(t, n)| format!("{n} {t}")).collect::<Vec<_>>().join(", ");
+        let list = kinds
+            .iter()
+            .map(|(t, n)| format!("{n} {t}"))
+            .collect::<Vec<_>>()
+            .join(", ");
         let size = self
             .bbox
             .map(|b| format!("; {:.2} x {:.2} m", b.2 - b.0, b.3 - b.1))
@@ -892,7 +900,12 @@ impl Clip {
 
     /// The copied elements as refs a chat message can carry, e.g. `wall:3 solid:67`.
     pub fn refs(&self) -> String {
-        let mut out: Vec<String> = self.roots.iter().take(REFS_MAX).map(|(t, i)| format!("{t}:{i}")).collect();
+        let mut out: Vec<String> = self
+            .roots
+            .iter()
+            .take(REFS_MAX)
+            .map(|(t, i)| format!("{t}:{i}"))
+            .collect();
         if self.roots.len() > REFS_MAX {
             out.push("...".into());
         }
@@ -904,7 +917,12 @@ impl Clip {
     pub fn chat_text(s: &str) -> Option<String> {
         match Self::parse(s).ok()? {
             ClipText::Clip(c) => Some(format!("{} ({})", c.describe(), c.refs())),
-            ClipText::Marker(_) => Some(s.lines().next().filter(|l| l.starts_with(HEAD))?.to_string()),
+            ClipText::Marker(_) => Some(
+                s.lines()
+                    .next()
+                    .filter(|l| l.starts_with(HEAD))?
+                    .to_string(),
+            ),
             ClipText::Foreign => None,
         }
     }
@@ -1201,9 +1219,11 @@ fn row_exists(db: &Connection, t: &str, id: i64) -> Result<bool, Error> {
     let Some(c) = spec(t).and_then(|s| s.id) else {
         return Ok(false);
     };
-    let n: i64 = db.query_row(&format!("SELECT count(*) FROM {t} WHERE {c}=?1"), [id], |r| {
-        r.get(0)
-    })?;
+    let n: i64 = db.query_row(
+        &format!("SELECT count(*) FROM {t} WHERE {c}=?1"),
+        [id],
+        |r| r.get(0),
+    )?;
     Ok(n > 0)
 }
 
@@ -2311,9 +2331,11 @@ impl<'a> Paster<'a> {
         let mut st = self
             .db
             .prepare_cached(&format!("SELECT count(*) FROM {t} WHERE {col}=?1"))?;
-        crate::free_name(name, |n| format!("{name}-{n}"), |cand| {
-            Ok::<_, Error>(st.query_row([cand], |r| r.get::<_, i64>(0))? > 0)
-        })
+        crate::free_name(
+            name,
+            |n| format!("{name}-{n}"),
+            |cand| Ok::<_, Error>(st.query_row([cand], |r| r.get::<_, i64>(0))? > 0),
+        )
     }
 
     fn map_dicts(&mut self) -> Result<(), Error> {

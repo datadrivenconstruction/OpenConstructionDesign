@@ -34,13 +34,12 @@ pub fn text(a: &EditorApp) -> Option<String> {
             return v.clone();
         }
     }
-    let on = a
-        .ed
-        .model
-        .save_target("ifc")
-        .ok()
-        .flatten()
-        .is_some_and(|r| r.over_source);
+    let on =
+        a.ed.model
+            .save_target("ifc")
+            .ok()
+            .flatten()
+            .is_some_and(|r| r.over_source);
     let v = edits(a).map(|n| {
         let l = label(&a.sh.cat, n);
         if on {

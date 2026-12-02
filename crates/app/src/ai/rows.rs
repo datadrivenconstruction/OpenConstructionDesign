@@ -6,8 +6,8 @@
 use super::sets::{Key, Marks};
 use crate::editor::bodies::BodyKind;
 use crate::editor::{Editor, Sel};
-use crate::scene_ids::EXT_SOLID;
 use crate::query::{self, Row};
+use crate::scene_ids::EXT_SOLID;
 use ddc_model::Model;
 use rusqlite::types::Value as Sql;
 use std::cell::RefCell;
@@ -308,13 +308,29 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
          LEFT JOIN solid_qty q ON q.solid=e.id WHERE e.void=0 ORDER BY e.id",
         |r| {
             let n = nums([("volume", r.get(4)?), ("area", r.get(5)?)]);
-            Ok(row(Sel::Ext(EXT_SOLID, r.get(0)?), "solid", r.get(1)?, r.get(2)?, r.get(3)?, n))
+            Ok(row(
+                Sel::Ext(EXT_SOLID, r.get(0)?),
+                "solid",
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                n,
+            ))
         },
     ));
     out.extend(sql_rows(
         m,
         "SELECT id, level, name FROM mass WHERE void=0 ORDER BY id",
-        |r| Ok(row(Sel::Mass(r.get(0)?), "mass", r.get(1)?, String::new(), r.get(2)?, vec![])),
+        |r| {
+            Ok(row(
+                Sel::Mass(r.get(0)?),
+                "mass",
+                r.get(1)?,
+                String::new(),
+                r.get(2)?,
+                vec![],
+            ))
+        },
     ));
     out.extend(sql_rows(
         m,
@@ -601,7 +617,11 @@ mod tests {
             void,
             material: "Puddled iron".into(),
             frame: SolidFrame::default(),
-            form: SolidForm::Blend { bottom: ring.clone(), top: ring.clone(), height: 3.0 },
+            form: SolidForm::Blend {
+                bottom: ring.clone(),
+                top: ring.clone(),
+                height: 3.0,
+            },
             ifc: None,
         };
         let id = ed.model.add_solid(&spec(false)).unwrap();
@@ -609,9 +629,16 @@ mod tests {
         ed.revision += 1;
         let r = rows(&ed);
         let solids: Vec<_> = r.iter().filter(|x| x.cat == "solid").collect();
-        assert_eq!(solids.len(), 1, "one solid, the void cuts and is no element");
+        assert_eq!(
+            solids.len(),
+            1,
+            "one solid, the void cuts and is no element"
+        );
         let s = solids[0];
-        assert_eq!((s.id(), s.ty.as_str(), s.name.as_str()), (id, "Puddled iron", "pier"));
+        assert_eq!(
+            (s.id(), s.ty.as_str(), s.name.as_str()),
+            (id, "Puddled iron", "pier")
+        );
         let v = s.nums.iter().find(|n| n.0 == "volume").map(|n| n.1);
         assert!(v.is_some_and(|v| (v - 6.0).abs() < 1e-6), "{:?}", s.nums);
         assert_eq!(key_of(s).table(), "solid");

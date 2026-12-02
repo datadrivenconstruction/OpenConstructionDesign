@@ -93,10 +93,22 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
                 .filter(|b| b.0 == sig.0 && b.1 == sig.1)
                 .map_or(z, |b| b.2);
             let mut done = false;
-            let label = tr("elem.toposolid.z", &[("n", ed.topo.picked.len().to_string().as_str())]);
+            let label = tr(
+                "elem.toposolid.z",
+                &[("n", ed.topo.picked.len().to_string().as_str())],
+            );
             ui_kit::props(ui, &format!("elem.topo.z.{id}"), |ui| {
                 let kind = ui_kit::NumKind::Len(u);
-                done = ui_kit::kv_field(ui, key, &label, &mut v, kind, -1e4, 1e4, crate::units::unit_label(u));
+                done = ui_kit::kv_field(
+                    ui,
+                    key,
+                    &label,
+                    &mut v,
+                    kind,
+                    -1e4,
+                    1e4,
+                    crate::units::unit_label(u),
+                );
             });
             ui.data_mut(|d| d.insert_temp(key, (sig.0, sig.1, v)));
             if !same {
@@ -132,9 +144,18 @@ mod tests {
 
     #[test]
     fn outline_is_the_boundary_or_the_hull() {
-        let pts = vec![(0.0, 0.0, 1.0), (4.0, 0.0, 1.0), (4.0, 4.0, 1.0), (0.0, 4.0, 1.0), (2.0, 2.0, 5.0)];
+        let pts = vec![
+            (0.0, 0.0, 1.0),
+            (4.0, 0.0, 1.0),
+            (4.0, 4.0, 1.0),
+            (0.0, 4.0, 1.0),
+            (2.0, 2.0, 5.0),
+        ];
         assert_eq!(outline(&spec(pts.clone(), vec![])).len(), 4);
         let b = vec![(-1.0, -1.0), (9.0, -1.0), (9.0, 9.0)];
-        assert_eq!(outline(&spec(pts, b.clone())), vec![v2(-1.0, -1.0), v2(9.0, -1.0), v2(9.0, 9.0)]);
+        assert_eq!(
+            outline(&spec(pts, b.clone())),
+            vec![v2(-1.0, -1.0), v2(9.0, -1.0), v2(9.0, 9.0)]
+        );
     }
 }

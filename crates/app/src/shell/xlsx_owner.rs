@@ -43,7 +43,9 @@ pub fn owner_file(book: &Path) -> PathBuf {
 /// Every name the owner file can have: `~$` plus the file name, or the name without its first
 /// one or two characters (the short-name rule of long names). Characters, not bytes.
 pub fn owner_files(book: &Path) -> Vec<PathBuf> {
-    let name = book.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
+    let name = book
+        .file_name()
+        .map_or(String::new(), |n| n.to_string_lossy().into_owned());
     (0..3)
         .map(|skip| {
             let rest: String = name.chars().skip(skip).collect();
@@ -104,7 +106,9 @@ pub fn why(path: &Path, e: &io::Error) -> Why {
         Why::Held
     } else if read_only(path) {
         Why::ReadOnly
-    } else if e.kind() == io::ErrorKind::PermissionDenied || (cfg!(windows) && e.raw_os_error() == Some(5)) {
+    } else if e.kind() == io::ErrorKind::PermissionDenied
+        || (cfg!(windows) && e.raw_os_error() == Some(5))
+    {
         Why::Denied
     } else {
         Why::Other(e.to_string())
@@ -138,7 +142,10 @@ pub fn read_anyway(book: &Path) {
 /// not on every re-read of the poll.
 pub fn soft_note_due(book: &Path) -> bool {
     static N: OnceLock<Mutex<HashSet<(PathBuf, Option<SystemTime>)>>> = OnceLock::new();
-    let stamp = owner_files(book).into_iter().find(|p| p.is_file()).and_then(|p| modified(&p));
+    let stamp = owner_files(book)
+        .into_iter()
+        .find(|p| p.is_file())
+        .and_then(|p| modified(&p));
     N.get_or_init(Default::default)
         .lock()
         .is_ok_and(|mut n| n.insert((book.to_path_buf(), stamp)))
@@ -156,7 +163,11 @@ fn gate_of(book: &Path, write: bool) -> Gate {
     };
     if let Err(e) = opened {
         // a missing or unreadable-for-other-reasons book is the reader's own error
-        return if open_elsewhere(&e) { Gate::Locked } else { Gate::Free };
+        return if open_elsewhere(&e) {
+            Gate::Locked
+        } else {
+            Gate::Free
+        };
     }
     let Some(owner) = owner_files(book).into_iter().find(|p| p.is_file()) else {
         return Gate::Free;
@@ -192,7 +203,8 @@ mod tests {
 
     fn set_age(p: &Path, secs: u64) {
         let f = std::fs::OpenOptions::new().write(true).open(p).unwrap();
-        f.set_modified(SystemTime::now() - Duration::from_secs(secs)).unwrap();
+        f.set_modified(SystemTime::now() - Duration::from_secs(secs))
+            .unwrap();
     }
 
     fn book_and_owner(tag: &str, owner_age: u64, book_age: u64) -> (PathBuf, PathBuf) {
@@ -211,12 +223,28 @@ mod tests {
         let p = Path::new("C:/data/plan.xlsx");
         assert_eq!(owner_file(p).file_name().unwrap(), "~$plan.xlsx");
         let all = owner_files(Path::new("C:/data/Quarterly report.xlsx"));
-        let names: Vec<_> = all.iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
-        assert_eq!(names, ["~$Quarterly report.xlsx", "~$uarterly report.xlsx", "~$arterly report.xlsx"]);
+        let names: Vec<_> = all
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "~$Quarterly report.xlsx",
+                "~$uarterly report.xlsx",
+                "~$arterly report.xlsx"
+            ]
+        );
         // characters, never a cut inside a multi-byte one
         let uni = owner_files(Path::new("D:/\u{00dc}bersicht \u{4e2d}\u{6587}.xlsx"));
-        assert_eq!(uni[1].file_name().unwrap(), "~$bersicht \u{4e2d}\u{6587}.xlsx");
-        assert_eq!(uni[0].parent(), Path::new("D:/\u{00dc}bersicht \u{4e2d}\u{6587}.xlsx").parent());
+        assert_eq!(
+            uni[1].file_name().unwrap(),
+            "~$bersicht \u{4e2d}\u{6587}.xlsx"
+        );
+        assert_eq!(
+            uni[0].parent(),
+            Path::new("D:/\u{00dc}bersicht \u{4e2d}\u{6587}.xlsx").parent()
+        );
         assert_eq!(owner_files(Path::new("a")).len(), 3);
     }
 
@@ -281,7 +309,14 @@ mod tests {
     #[test]
     fn sharing_violation_is_the_open_line() {
         let e = io::Error::from_raw_os_error(32);
-        assert_eq!(failed(&e), if cfg!(windows) { OPEN_ELSEWHERE.to_string() } else { e.to_string() });
+        assert_eq!(
+            failed(&e),
+            if cfg!(windows) {
+                OPEN_ELSEWHERE.to_string()
+            } else {
+                e.to_string()
+            }
+        );
         assert_eq!(failed(&io::Error::other("boom")), "boom");
         // access denied is a read-only file or missing rights, not an open book
         assert_ne!(failed(&io::Error::from_raw_os_error(5)), OPEN_ELSEWHERE);
@@ -310,7 +345,10 @@ mod tests {
         std::fs::write(&book, b"x").unwrap();
         let denied = io::Error::from(io::ErrorKind::PermissionDenied);
         assert_eq!(why(&book, &denied), Why::Denied);
-        assert_eq!(why(&book, &io::Error::other("boom")), Why::Other("boom".into()));
+        assert_eq!(
+            why(&book, &io::Error::other("boom")),
+            Why::Other("boom".into())
+        );
         if cfg!(windows) {
             assert_eq!(why(&book, &io::Error::from_raw_os_error(32)), Why::Held);
         }
@@ -320,7 +358,10 @@ mod tests {
         if cfg!(windows) {
             // a held book stays held even when it is also read-only
             assert_eq!(why(&book, &io::Error::from_raw_os_error(33)), Why::Held);
-            assert_eq!(failed_at(&book, &io::Error::from_raw_os_error(33)), OPEN_ELSEWHERE);
+            assert_eq!(
+                failed_at(&book, &io::Error::from_raw_os_error(33)),
+                OPEN_ELSEWHERE
+            );
         }
         set_read_only(&book, false);
         // rights without the attribute: another folder is the way out
@@ -339,13 +380,21 @@ mod tests {
         std::fs::write(&book, b"x").unwrap();
         {
             // held against reading and writing
-            let _h = std::fs::OpenOptions::new().read(true).share_mode(0).open(&book).unwrap();
+            let _h = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(&book)
+                .unwrap();
             assert_eq!(check(&book), Gate::Locked);
             assert_eq!(check_replace(&book), Gate::Locked);
         }
         {
             // held against writing only: a read goes through, a replace does not
-            let _h = std::fs::OpenOptions::new().read(true).share_mode(1).open(&book).unwrap();
+            let _h = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(1)
+                .open(&book)
+                .unwrap();
             assert_eq!(check(&book), Gate::Free);
             assert_eq!(check_replace(&book), Gate::Locked);
         }
@@ -365,7 +414,11 @@ mod tests {
         let mut perm = std::fs::metadata(&book).unwrap().permissions();
         perm.set_readonly(true);
         std::fs::set_permissions(&book, perm.clone()).unwrap();
-        assert_eq!(failed_at(&book, &e), READ_ONLY, "a read-only file keeps the copy line");
+        assert_eq!(
+            failed_at(&book, &e),
+            READ_ONLY,
+            "a read-only file keeps the copy line"
+        );
         perm.set_readonly(false);
         std::fs::set_permissions(&book, perm).unwrap();
         let _ = std::fs::remove_dir_all(&d);

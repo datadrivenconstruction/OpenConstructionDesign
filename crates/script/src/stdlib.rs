@@ -156,7 +156,9 @@ pub(crate) fn install(lua: &Lua) -> LResult<()> {
             let path = match &p {
                 Value::UserData(u) if u.is::<PathV>() => PathV::from_lua(p, lua)?,
                 Value::Table(_) => path_of("sweep", Vec::<V3>::from_lua(p, lua)?, None, false)?,
-                _ => return err("sweep: path must be polyline(...), arc(...), curve.*{...} or a list of vec3"),
+                _ => return err(
+                    "sweep: path must be polyline(...), arc(...), curve.*{...} or a list of vec3",
+                ),
             };
             let o = crate::blocks::Opts::new("sweep", t, lua)?;
             let twist = o.ang("twist", 0.0)?;
@@ -165,14 +167,24 @@ pub(crate) fn install(lua: &Lua) -> LResult<()> {
             if (twist != 0.0 || scale != 1.0) && path.closed {
                 return err("sweep: twist and scale need an open path (a closed loop has no end)");
             }
-            Ok(FormV(Shape::Sweep { prof: prof.0, path, twist, scale }))
+            Ok(FormV(Shape::Sweep {
+                prof: prof.0,
+                path,
+                twist,
+                scale,
+            }))
         })?,
     )?;
     f(
         "revolve",
         lua.create_function(|_, (prof, c, r, a): (Prof, V3, f64, f64)| {
             let path = arc("revolve", c, r, 0.0, a)?;
-            Ok(FormV(Shape::Sweep { prof: prof.0, path, twist: 0.0, scale: 1.0 }))
+            Ok(FormV(Shape::Sweep {
+                prof: prof.0,
+                path,
+                twist: 0.0,
+                scale: 1.0,
+            }))
         })?,
     )?;
     f("loft", lua.create_function(loft)?)?;
@@ -212,7 +224,9 @@ pub(crate) fn install(lua: &Lua) -> LResult<()> {
         "member",
         lua.create_function(|lua, args: mlua::MultiValue| match args.front() {
             Some(Value::Table(_)) if args.len() == 1 => {
-                let Some(Value::Table(t)) = args.into_iter().next() else { unreachable!() };
+                let Some(Value::Table(t)) = args.into_iter().next() else {
+                    unreachable!()
+                };
                 member_of(lua, t)
             }
             _ => member(lua, mlua::FromLuaMulti::from_lua_multi(args, lua)?),
@@ -632,7 +646,10 @@ fn path_of(f: &str, pts: Vec<V3>, bulges: Option<Vec<f64>>, closed: bool) -> LRe
         return err(format!("{f}: need 2 or more finite points"));
     }
     if pts.len() > MAX_INPUT_POINTS {
-        return err(format!("{f}: {} points; at most {MAX_INPUT_POINTS}", pts.len()));
+        return err(format!(
+            "{f}: {} points; at most {MAX_INPUT_POINTS}",
+            pts.len()
+        ));
     }
     let segs = if closed { pts.len() } else { pts.len() - 1 };
     let bulges = bulges.unwrap_or_else(|| vec![0.0; segs]);
@@ -676,7 +693,10 @@ fn loft(lua: &Lua, secs: Vec<Table>) -> LResult<FormV> {
         return err("loft: need 2 or more sections {profile, at}");
     }
     if secs.len() > MAX_INPUT_POINTS {
-        return err(format!("loft: {} sections; at most {MAX_INPUT_POINTS}", secs.len()));
+        return err(format!(
+            "loft: {} sections; at most {MAX_INPUT_POINTS}",
+            secs.len()
+        ));
     }
     let mut out = Vec::with_capacity(secs.len());
     for s in secs {
@@ -751,7 +771,12 @@ fn part(lua: &Lua, args: Variadic<Value>) -> LResult<PartH> {
         .part_in(&name, &form, po.material, po.ifc, po.level)
         .map_err(|e| format!("part: {e}")))?;
     let (a, b) = form.ends();
-    Ok(PartH { idx, a, b, len: form.length() })
+    Ok(PartH {
+        idx,
+        a,
+        b,
+        len: form.length(),
+    })
 }
 
 /// `member(name, a, b, section[, role])`: a straight beam or brace row of a catalogue section
@@ -768,7 +793,12 @@ fn member(
     let idx = ok(builder(lua)?
         .member(&name, a, b, &section, role, 0.1)
         .map_err(|e| format!("member: {e}")))?;
-    Ok(PartH { idx, a, b, len: b.sub(a).len() })
+    Ok(PartH {
+        idx,
+        a,
+        b,
+        len: b.sub(a).len(),
+    })
 }
 
 /// `member{from, to, profile, role, material, name, roll}`: one straight member of any
@@ -791,7 +821,12 @@ fn member_of(lua: &Lua, t: Table) -> LResult<PartH> {
     let idx = ok(builder(lua)?
         .part(&name, &form, Some(mat), ifc)
         .map_err(|e| format!("member: {e}")))?;
-    Ok(PartH { idx, a, b, len: b.sub(a).len() })
+    Ok(PartH {
+        idx,
+        a,
+        b,
+        len: b.sub(a).len(),
+    })
 }
 
 /// `material{name, roughness, metallic, opacity, ior}`: surface values of the material of
@@ -803,16 +838,23 @@ fn material(lua: &Lua, t: Option<Table>) -> LResult<()> {
         return err("material: needs a name, e.g. material{name = \"Brushed steel\", roughness = 0.3, metallic = 1}");
     }
     let mut v = [None; 4];
-    for (i, (k, lo, hi)) in [("roughness", 0.0, 1.0), ("metallic", 0.0, 1.0), ("opacity", 0.0, 1.0), ("ior", 1.0, 3.0)]
-        .into_iter()
-        .enumerate()
+    for (i, (k, lo, hi)) in [
+        ("roughness", 0.0, 1.0),
+        ("metallic", 0.0, 1.0),
+        ("opacity", 0.0, 1.0),
+        ("ior", 1.0, 3.0),
+    ]
+    .into_iter()
+    .enumerate()
     {
         if !matches!(o.value(k)?, Value::Nil) {
             v[i] = Some(o.num(k, 0.0, lo, hi)?);
         }
     }
     o.done()?;
-    ok(builder(lua)?.material_surface(&name, v).map_err(|e| format!("material: {e}")))
+    ok(builder(lua)?
+        .material_surface(&name, v)
+        .map_err(|e| format!("material: {e}")))
 }
 
 /// `slab{outline, z, thickness, holes, role, material, name}`: a flat slab, outline in plan,
@@ -843,7 +885,10 @@ fn slab(lua: &Lua, t: Option<Table>) -> LResult<PartH> {
     let idx = ok(builder(lua)?
         .part(&name, &form, Some(mat), ifc)
         .map_err(|e| format!("slab: {e}")))?;
-    let c = outline.iter().fold(V3::new(0.0, 0.0, 0.0), |s, p| s.add(*p)).scale(1.0 / outline.len() as f64);
+    let c = outline
+        .iter()
+        .fold(V3::new(0.0, 0.0, 0.0), |s, p| s.add(*p))
+        .scale(1.0 / outline.len() as f64);
     let (a, b) = (V3::new(c.x, c.y, z - th), V3::new(c.x, c.y, z));
     Ok(PartH { idx, a, b, len: th })
 }
@@ -935,7 +980,10 @@ fn define_component(lua: &Lua, (name, def): (String, Value)) -> LResult<Comp> {
 /// `place(component, at[, rot][, role])`: rot is an angle about the vertical or a transform; a
 /// string in its place (or after it) is the role: the placed group also becomes one component
 /// row of that name (`place(blade, v(0, 0, 80), "blade")`), so counts read it as a blade.
-fn place(lua: &Lua, (c, at, rot, role): (Comp, V3, Option<Value>, Option<String>)) -> LResult<GroupH> {
+fn place(
+    lua: &Lua,
+    (c, at, rot, role): (Comp, V3, Option<Value>, Option<String>),
+) -> LResult<GroupH> {
     let (rot, role) = match rot {
         Some(Value::String(s)) => (None, Some(s.to_str()?.to_string())),
         other => (other, role),
@@ -954,7 +1002,9 @@ fn place(lua: &Lua, (c, at, rot, role): (Comp, V3, Option<Value>, Option<String>
         parts.push(make_part(lua, n, &s, mat.clone())?.idx);
     }
     if let Some(role) = role {
-        ok(builder(lua)?.tag(&parts, &role, at).map_err(|e| format!("place: {e}")))?;
+        ok(builder(lua)?
+            .tag(&parts, &role, at)
+            .map_err(|e| format!("place: {e}")))?;
     }
     ok(builder(lua)?
         .group(&c.name, &parts)

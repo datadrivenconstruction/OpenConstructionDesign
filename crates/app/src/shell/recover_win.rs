@@ -252,10 +252,16 @@ fn collect_snaps(
     let virt = folder.join(&base);
     let file = project.map_or_else(|| virt.clone(), Path::to_path_buf);
     let file_time = file_time_of(&file);
-    let mut snaps: Vec<SnapInfo> =
-        ddc_model::snapshot_infos(&virt).into_iter().filter(|s| keep(s)).collect();
+    let mut snaps: Vec<SnapInfo> = ddc_model::snapshot_infos(&virt)
+        .into_iter()
+        .filter(|s| keep(s))
+        .collect();
     for f in side_families(folder, &base) {
-        snaps.extend(ddc_model::snapshot_infos(&f).into_iter().filter(|s| keep(s)));
+        snaps.extend(
+            ddc_model::snapshot_infos(&f)
+                .into_iter()
+                .filter(|s| keep(s)),
+        );
     }
     snaps.sort_by(|a, b| b.ms.cmp(&a.ms));
     let pick = snaps.iter().position(|s| s.damage.is_none()).unwrap_or(0);
@@ -306,7 +312,10 @@ pub fn recovered_name(bad: &Path, first: bool) -> String {
     let stem = bad
         .file_stem()
         .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
-    let base = format!("{UNTITLED}.recovered-{stem}-{}", crate::project::path_key(bad));
+    let base = format!(
+        "{UNTITLED}.recovered-{stem}-{}",
+        crate::project::path_key(bad)
+    );
     if first {
         base
     } else {
@@ -484,7 +493,9 @@ pub fn held_snapshots(folder: &Path) -> Vec<SnapInfo> {
 /// Held snapshots of one project (or of the untitled model), newer than `after`.
 pub fn held_for(folder: &Path, project: Option<&Path>, after: Option<SystemTime>) -> Vec<SnapInfo> {
     let base = autosave_name(project);
-    let min = after.map_or(0, |t| t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis()));
+    let min = after.map_or(0, |t| {
+        t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis())
+    });
     held_snapshots(folder)
         .into_iter()
         .filter(|s| {
@@ -500,11 +511,7 @@ pub fn held_for(folder: &Path, project: Option<&Path>, after: Option<SystemTime>
 }
 
 /// Held snapshots of the same project join its offer; other projects' never do.
-pub fn with_held(
-    found: Option<Recover>,
-    folder: &Path,
-    project: Option<&Path>,
-) -> Option<Recover> {
+pub fn with_held(found: Option<Recover>, folder: &Path, project: Option<&Path>) -> Option<Recover> {
     let file_time = match &found {
         Some(r) => r.file_time,
         None => project.and_then(file_time_of),
@@ -861,7 +868,11 @@ impl EditorApp {
             self.write_autosave();
             return;
         }
-        let changes = if edited { a.changes(self.ed.revision) } else { 0 };
+        let changes = if edited {
+            a.changes(self.ed.revision)
+        } else {
+            0
+        };
         let p = &self.prefs;
         if kit::autosave::is_due(p, changes, a.last_at.elapsed()) {
             // indicator first, write on the next frame
@@ -1140,7 +1151,11 @@ impl EditorApp {
         } else {
             "recover.later_done"
         };
-        let level = if failed > 0 { Level::Warning } else { Level::Info };
+        let level = if failed > 0 {
+            Level::Warning
+        } else {
+            Level::Info
+        };
         let msg = later_text(&self.sh.cat, key);
         self.sh.toasts.push(level, msg, None);
     }
@@ -1280,110 +1295,114 @@ impl EditorApp {
                         .max_height(list_h)
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
-                    ui.scope(|ui| {
-                        ui.spacing_mut().item_spacing.y = space::XS;
-                        for (i, s) in r.snaps.iter().enumerate() {
-                            let ok = rows::restorable(s);
-                            let (row, resp) = ui.allocate_exact_size(
-                                egui::vec2(ui.available_width(), row_h),
-                                if ok {
-                                    egui::Sense::click()
-                                } else {
-                                    egui::Sense::hover()
-                                },
-                            );
-                            let on = r.pick == i && ok;
-                            let fg = if ok {
-                                widgets::paint_state(ui, th, row, &resp, on)
-                            } else {
-                                sem.text_secondary
-                            };
-                            let inner = row.shrink2(egui::vec2(space::SM, 0.0));
-                            // right to left: size, then the tag; the time gets what is left
-                            let mut cu = ui.new_child(
-                                egui::UiBuilder::new()
-                                    .max_rect(inner)
-                                    .layout(egui::Layout::right_to_left(egui::Align::Center)),
-                            );
-                            cu.add(
-                                egui::Label::new(
-                                    RichText::new(kit::fmt_size(c, s.bytes))
-                                        .font(th.font(Role::Numeric))
-                                        .color(sem.text_secondary),
-                                )
-                                .selectable(false),
-                            );
-                            cu.add_space(space::SM);
-                            let tag = if !ok {
-                                Some((c.t("recover.damaged"), Tone::Warning))
-                            } else if best == Some(i) {
-                                Some((c.t("recover.recommended"), Tone::Success))
-                            } else {
-                                None
-                            };
-                            if let Some((text, tone)) = &tag {
-                                widgets::badge(&mut cu, th, text, *tone);
-                            }
-                            let stop = cu.min_rect().left() - space::SM;
-                            let dot = egui::pos2(inner.left() + control::CHECK / 2.0, row.center().y);
-                            let p = ui.painter();
-                            p.circle_stroke(
-                                dot,
-                                control::CHECK / 2.0,
-                                egui::Stroke::new(stroke::CONTROL, fg),
-                            );
-                            if on {
-                                p.circle_filled(dot, control::CHECK / 4.0, sem.accent);
-                            }
-                            let abs = fmt_time(ms_time(s.ms));
-                            let x = inner.left() + control::CHECK + space::SM;
-                            let font = th.font(Role::Numeric);
-                            let abs_w = ui
-                                .painter()
-                                .layout_no_wrap(abs.clone(), font.clone(), fg)
-                                .size()
-                                .x;
-                            let band = |x0: f32, x1: f32| {
-                                egui::Rect::from_min_max(
-                                    egui::pos2(x0, row.top()),
-                                    egui::pos2(x1.max(x0), row.bottom()),
-                                )
-                            };
-                            let cut = widgets::text::paint_in(
-                                ui,
-                                band(x, stop),
-                                &abs,
-                                font,
-                                fg,
-                                egui::Align::Min,
-                            );
-                            let rel_x = x + abs_w + space::SM;
-                            if !cut && stop - rel_x > icon_size::LG {
-                                widgets::text::paint_in(
-                                    ui,
-                                    band(rel_x, stop),
-                                    &rows::rel_time(c, now_ms, s.ms),
-                                    th.font(Role::Caption),
-                                    sem.text_secondary,
-                                    egui::Align::Min,
-                                );
-                            }
-                            if on && nav.is_some() {
-                                resp.scroll_to_me(None);
-                            }
-                            let resp = match &s.damage {
-                                Some(why) => resp.on_hover_text(
-                                    c.tf("recover.row_damaged_tip", &[("reason", why.as_str())]),
-                                ),
-                                None => resp.on_hover_text(
-                                    c.tf("recover.row_tip", &[("time", abs.as_str())]),
-                                ),
-                            };
-                            if resp.clicked() {
-                                picked = Some(i);
-                            }
-                        }
-                    });
+                            ui.scope(|ui| {
+                                ui.spacing_mut().item_spacing.y = space::XS;
+                                for (i, s) in r.snaps.iter().enumerate() {
+                                    let ok = rows::restorable(s);
+                                    let (row, resp) = ui.allocate_exact_size(
+                                        egui::vec2(ui.available_width(), row_h),
+                                        if ok {
+                                            egui::Sense::click()
+                                        } else {
+                                            egui::Sense::hover()
+                                        },
+                                    );
+                                    let on = r.pick == i && ok;
+                                    let fg = if ok {
+                                        widgets::paint_state(ui, th, row, &resp, on)
+                                    } else {
+                                        sem.text_secondary
+                                    };
+                                    let inner = row.shrink2(egui::vec2(space::SM, 0.0));
+                                    // right to left: size, then the tag; the time gets what is left
+                                    let mut cu = ui.new_child(
+                                        egui::UiBuilder::new().max_rect(inner).layout(
+                                            egui::Layout::right_to_left(egui::Align::Center),
+                                        ),
+                                    );
+                                    cu.add(
+                                        egui::Label::new(
+                                            RichText::new(kit::fmt_size(c, s.bytes))
+                                                .font(th.font(Role::Numeric))
+                                                .color(sem.text_secondary),
+                                        )
+                                        .selectable(false),
+                                    );
+                                    cu.add_space(space::SM);
+                                    let tag = if !ok {
+                                        Some((c.t("recover.damaged"), Tone::Warning))
+                                    } else if best == Some(i) {
+                                        Some((c.t("recover.recommended"), Tone::Success))
+                                    } else {
+                                        None
+                                    };
+                                    if let Some((text, tone)) = &tag {
+                                        widgets::badge(&mut cu, th, text, *tone);
+                                    }
+                                    let stop = cu.min_rect().left() - space::SM;
+                                    let dot = egui::pos2(
+                                        inner.left() + control::CHECK / 2.0,
+                                        row.center().y,
+                                    );
+                                    let p = ui.painter();
+                                    p.circle_stroke(
+                                        dot,
+                                        control::CHECK / 2.0,
+                                        egui::Stroke::new(stroke::CONTROL, fg),
+                                    );
+                                    if on {
+                                        p.circle_filled(dot, control::CHECK / 4.0, sem.accent);
+                                    }
+                                    let abs = fmt_time(ms_time(s.ms));
+                                    let x = inner.left() + control::CHECK + space::SM;
+                                    let font = th.font(Role::Numeric);
+                                    let abs_w = ui
+                                        .painter()
+                                        .layout_no_wrap(abs.clone(), font.clone(), fg)
+                                        .size()
+                                        .x;
+                                    let band = |x0: f32, x1: f32| {
+                                        egui::Rect::from_min_max(
+                                            egui::pos2(x0, row.top()),
+                                            egui::pos2(x1.max(x0), row.bottom()),
+                                        )
+                                    };
+                                    let cut = widgets::text::paint_in(
+                                        ui,
+                                        band(x, stop),
+                                        &abs,
+                                        font,
+                                        fg,
+                                        egui::Align::Min,
+                                    );
+                                    let rel_x = x + abs_w + space::SM;
+                                    if !cut && stop - rel_x > icon_size::LG {
+                                        widgets::text::paint_in(
+                                            ui,
+                                            band(rel_x, stop),
+                                            &rows::rel_time(c, now_ms, s.ms),
+                                            th.font(Role::Caption),
+                                            sem.text_secondary,
+                                            egui::Align::Min,
+                                        );
+                                    }
+                                    if on && nav.is_some() {
+                                        resp.scroll_to_me(None);
+                                    }
+                                    let resp = match &s.damage {
+                                        Some(why) => resp.on_hover_text(c.tf(
+                                            "recover.row_damaged_tip",
+                                            &[("reason", why.as_str())],
+                                        )),
+                                        None => resp.on_hover_text(
+                                            c.tf("recover.row_tip", &[("time", abs.as_str())]),
+                                        ),
+                                    };
+                                    if resp.clicked() {
+                                        picked = Some(i);
+                                    }
+                                }
+                            });
                         });
                     if state == ListState::Ready {
                         ui.label(
@@ -1441,7 +1460,11 @@ impl EditorApp {
                 Some(_) => {
                     // the safe answer takes focus; Enter never confirms the move
                     let keep = Button::secondary(&c.t("recover.confirm_no")).show(ui, th);
-                    if ui.ctx().data_mut(|m| m.remove_temp::<bool>(ask_focus_id)).is_some() {
+                    if ui
+                        .ctx()
+                        .data_mut(|m| m.remove_temp::<bool>(ask_focus_id))
+                        .is_some()
+                    {
                         keep.request_focus();
                     }
                     if keep.clicked() {
@@ -1586,8 +1609,8 @@ impl EditorApp {
             .open(&mut open)
             .show(ctx, |ui| {
                 let th = &self.sh.theme;
-                changed |= widgets::checkbox(ui, th, &mut p.autosave, &c.t("autosave.enable"))
-                    .changed();
+                changed |=
+                    widgets::checkbox(ui, th, &mut p.autosave, &c.t("autosave.enable")).changed();
                 ui.add_space(space::SM);
                 // folder edits apply on focus loss, not per keystroke: a half-typed path would become a folder
                 let on = p.autosave;
@@ -1595,13 +1618,14 @@ impl EditorApp {
                     .num_columns(2)
                     .spacing([space::LG, space::MD])
                     .show(ui, |ui| {
-                        let mut host = |ui: &mut egui::Ui,
-                                        keys: [&'static str; 2],
-                                        add: &mut dyn FnMut(&mut egui::Ui)| {
-                            ui.label(c.t(keys[0])).on_hover_text(c.t(keys[1]));
-                            ui.horizontal(|ui| add(ui));
-                            ui.end_row();
-                        };
+                        let mut host =
+                            |ui: &mut egui::Ui,
+                             keys: [&'static str; 2],
+                             add: &mut dyn FnMut(&mut egui::Ui)| {
+                                ui.label(c.t(keys[0])).on_hover_text(c.t(keys[1]));
+                                ui.horizontal(|ui| add(ui));
+                                ui.end_row();
+                            };
                         let r = kit::autosave_section(ui, th, c, p, on, &mut host);
                         changed |= r.changed;
                         browse = r.browse;
@@ -1907,12 +1931,20 @@ mod tests {
     }
 
     fn warnings(a: &EditorApp) -> usize {
-        a.sh.toasts.live.iter().filter(|t| t.level == Level::Warning).count()
+        a.sh.toasts
+            .live
+            .iter()
+            .filter(|t| t.level == Level::Warning)
+            .count()
     }
 
     #[test]
     fn first_autosave_failure_pushes_one_warning_toast() {
-        let mut a = EditorApp::new(crate::editor::Editor::start_project().unwrap(), None, "t".into());
+        let mut a = EditorApp::new(
+            crate::editor::Editor::start_project().unwrap(),
+            None,
+            "t".into(),
+        );
         let n = a.autosave.record(Some("disk full".into()));
         assert_eq!(n, Notice::Failed);
         a.announce_autosave(n);
@@ -1925,7 +1957,11 @@ mod tests {
 
     #[test]
     fn toast_action_opens_and_never_closes_the_autosave_window() {
-        let mut a = EditorApp::new(crate::editor::Editor::start_project().unwrap(), None, "t".into());
+        let mut a = EditorApp::new(
+            crate::editor::Editor::start_project().unwrap(),
+            None,
+            "t".into(),
+        );
         let n = a.autosave.record(Some("disk full".into()));
         a.announce_autosave(n);
         let cmd = a.sh.toasts.live[0].command.clone().unwrap();
@@ -1937,7 +1973,11 @@ mod tests {
 
     #[test]
     fn repeated_failures_do_not_repeat_toast() {
-        let mut a = EditorApp::new(crate::editor::Editor::start_project().unwrap(), None, "t".into());
+        let mut a = EditorApp::new(
+            crate::editor::Editor::start_project().unwrap(),
+            None,
+            "t".into(),
+        );
         for i in 0..4 {
             let n = a.autosave.record(Some(format!("disk full {i}")));
             a.announce_autosave(n);
@@ -1948,7 +1988,11 @@ mod tests {
 
     #[test]
     fn recovery_after_failure_clears_flag_and_says_so() {
-        let mut a = EditorApp::new(crate::editor::Editor::start_project().unwrap(), None, "t".into());
+        let mut a = EditorApp::new(
+            crate::editor::Editor::start_project().unwrap(),
+            None,
+            "t".into(),
+        );
         let n = a.autosave.record(Some("disk full".into()));
         a.announce_autosave(n);
         let n = a.autosave.record(None);
@@ -2076,7 +2120,10 @@ mod tests {
         let bak = d.join(crate::save::job::BACKUP_DIR);
         std::fs::create_dir_all(&bak).unwrap();
         let prev = bak.join("bad.ddc.prev");
-        crate::editor::Editor::new_in_memory().unwrap().save_project_as(&prev).unwrap();
+        crate::editor::Editor::new_in_memory()
+            .unwrap()
+            .save_project_as(&prev)
+            .unwrap();
         let mut a = autosave_app(auto.clone());
         let family = auto.join(autosave_name(Some(&bad)));
         let snap = a.ed.model.autosave_as(&family, 3).unwrap();
@@ -2098,10 +2145,21 @@ mod tests {
         snapshot_now(&mut a);
         assert!(a.autosave.last_ok.is_some(), "the snapshot was written");
         assert!(!ddc_model::snapshot_infos(&file).is_empty());
-        assert_eq!(ddc_model::snapshot_infos(&family).len(), family0, "not rotated");
-        assert!(a.ed.save_project().is_err(), "a plain save has no file to write");
+        assert_eq!(
+            ddc_model::snapshot_infos(&family).len(),
+            family0,
+            "not rotated"
+        );
+        assert!(
+            a.ed.save_project().is_err(),
+            "a plain save has no file to write"
+        );
         assert_eq!(state(&bad), bad0, "the damaged file is untouched");
-        assert_eq!(state(&prev), prev0, "the .prev is neither written nor rotated");
+        assert_eq!(
+            state(&prev),
+            prev0,
+            "the .prev is neither written nor rotated"
+        );
         drop(a);
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -2113,17 +2171,27 @@ mod tests {
         let (x, y) = (Path::new("C:/a/house.ddc"), Path::new("C:/b/house.ddc"));
         for first in [true, false] {
             let n = recovered_name(x, first);
-            assert!(n.starts_with(&format!("{UNTITLED}.r")), "{n}: a side family of untitled");
+            assert!(
+                n.starts_with(&format!("{UNTITLED}.r")),
+                "{n}: a side family of untitled"
+            );
             assert!(n.contains("house"), "{n}: named after the damaged file");
             assert_ne!(n, snapshot_name(None, false, first));
-            assert_ne!(n, recovered_name(y, first), "two damaged files, two families");
+            assert_ne!(
+                n,
+                recovered_name(y, first),
+                "two damaged files, two families"
+            );
         }
         let d = scratch("r111b");
         let auto = d.join("auto");
         let bad = d.join("bad.ddc");
         std::fs::write(&bad, b"not a database").unwrap();
         let mut a = autosave_app(auto.clone());
-        let snap = a.ed.model.autosave_as(&auto.join(autosave_name(Some(&bad))), 3).unwrap();
+        let snap =
+            a.ed.model
+                .autosave_as(&auto.join(autosave_name(Some(&bad))), 3)
+                .unwrap();
         a.restore(&snap, Some(&bad), true).unwrap();
         let file = a.autosave_file().unwrap();
         let first = a.autosave.instance.is_some();
@@ -2235,7 +2303,10 @@ mod tests {
             settle_ticks(&mut a);
         }
         assert!(a.autosave.last_ok.is_none(), "no snapshot was taken");
-        assert!(!crate::project_ui::close_requested(&mut a), "the close asks nothing");
+        assert!(
+            !crate::project_ui::close_requested(&mut a),
+            "the close asks nothing"
+        );
         a.end_autosave_session();
         assert_eq!(snapshot_files(&auto), 0, "a clean close leaves no snapshot");
         assert!(!auto.join(SESSION_LOCK).exists());
@@ -2259,7 +2330,10 @@ mod tests {
         settle_ticks(&mut a);
         assert!(a.autosave.last_ok.is_some(), "the edit was snapshotted");
         assert!(!ddc_model::snapshot_infos(&auto.join(UNTITLED)).is_empty());
-        assert!(crate::project_ui::close_requested(&mut a), "the close dialog decides");
+        assert!(
+            crate::project_ui::close_requested(&mut a),
+            "the close dialog decides"
+        );
         a.end_autosave_session();
         assert!(snapshot_files(&auto) > 0, "the edit stays protected");
         drop(a);
@@ -2303,7 +2377,11 @@ mod tests {
         let rev = a.ed.revision;
         let before = a.autosave.changes(rev);
         snapshot_now(&mut a);
-        assert_eq!(a.autosave.changes(rev), before, "not one edit counted as saved");
+        assert_eq!(
+            a.autosave.changes(rev),
+            before,
+            "not one edit counted as saved"
+        );
         assert!(a.autosave.failed.is_some());
         assert!(a.autosave.last_ok.is_none());
         drop(a);
@@ -2370,7 +2448,10 @@ mod tests {
         let long_ago = Instant::now().checked_sub(GESTURE_CAP + Duration::from_secs(1));
         a.autosave.held_since = long_ago;
         let _ = ctx.run(raw(vec![]), |c| a.autosave_tick(c));
-        assert!(a.autosave.pending, "past the cap the snapshot is due while still held");
+        assert!(
+            a.autosave.pending,
+            "past the cap the snapshot is due while still held"
+        );
         drop(a);
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -2401,18 +2482,34 @@ mod tests {
         }
         let kept = crash_notes(&d);
         assert_eq!(kept.len(), CRASH_KEEP);
-        let total: u64 = kept.iter().map(|p| std::fs::metadata(p).unwrap().len()).sum();
-        assert!(total <= 1024 * 1024, "notes beside the snapshots stay within 1 MiB");
-        assert!(std::fs::read_to_string(&kept[0]).is_ok(), "cut at a character boundary");
+        let total: u64 = kept
+            .iter()
+            .map(|p| std::fs::metadata(p).unwrap().len())
+            .sum();
+        assert!(
+            total <= 1024 * 1024,
+            "notes beside the snapshots stay within 1 MiB"
+        );
+        assert!(
+            std::fs::read_to_string(&kept[0]).is_ok(),
+            "cut at a character boundary"
+        );
         let archived = crash_notes(&d.join("_archive"));
-        assert_eq!(archived.len() as u128, extra, "older notes moved, never deleted");
+        assert_eq!(
+            archived.len() as u128,
+            extra,
+            "older notes moved, never deleted"
+        );
         assert_eq!(last_crash_note(&d), kept.last().cloned());
         let _ = std::fs::remove_dir_all(&d);
     }
 
     fn held_snap(d: &Path, project: Option<&Path>) -> Vec<SnapInfo> {
         let file = d.join(autosave_name(project));
-        Model::open(":memory:").unwrap().autosave_as(&file, 1).unwrap();
+        Model::open(":memory:")
+            .unwrap()
+            .autosave_as(&file, 1)
+            .unwrap();
         let r = scan_for(d, true, project).unwrap();
         assert_eq!(hold_snapshots(d, &r.snaps), 0);
         r.snaps
@@ -2448,7 +2545,10 @@ mod tests {
     fn untitled_crash_is_offered_once() {
         let d = scratch("untitled-once");
         let file = d.join(UNTITLED);
-        Model::open(":memory:").unwrap().autosave_as(&file, 1).unwrap();
+        Model::open(":memory:")
+            .unwrap()
+            .autosave_as(&file, 1)
+            .unwrap();
         mark_undecided(&d, None).unwrap();
         let first = pending_recoveries(&d);
         assert_eq!(first.len(), 1);

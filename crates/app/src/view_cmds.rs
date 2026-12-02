@@ -93,7 +93,14 @@ fn h_tabs(a: &mut EditorApp) {
         s.tabs = !s.tabs;
         s.tabs
     });
-    say(a, if on { "view_cmds.tabs.on" } else { "view_cmds.tabs.off" });
+    say(
+        a,
+        if on {
+            "view_cmds.tabs.on"
+        } else {
+            "view_cmds.tabs.off"
+        },
+    );
 }
 
 fn h_tile(a: &mut EditorApp) {
@@ -111,7 +118,14 @@ fn h_tile(a: &mut EditorApp) {
     // the plan pane changes size: frame the model now and again at the new pane size if cut
     a.plan.fit(&a.ed);
     a.plan.fit_if_cut = true;
-    say(a, if on { "view_cmds.tile.on" } else { "view_cmds.tile.off" });
+    say(
+        a,
+        if on {
+            "view_cmds.tile.on"
+        } else {
+            "view_cmds.tile.off"
+        },
+    );
 }
 
 fn h_sync(a: &mut EditorApp) {
@@ -122,7 +136,14 @@ fn h_sync(a: &mut EditorApp) {
         s.last_sel = sel;
         s.sync
     });
-    say(a, if on { "view_cmds.sync.on" } else { "view_cmds.sync.off" });
+    say(
+        a,
+        if on {
+            "view_cmds.sync.on"
+        } else {
+            "view_cmds.sync.off"
+        },
+    );
 }
 
 fn h_goto(_: &mut EditorApp) {
@@ -152,7 +173,10 @@ fn h_section_here(a: &mut EditorApp) {
 /// `view.zoom_sel`: the plan frames what the selection draws there (rooms and slabs included),
 /// 3D frames the selected solids.
 fn h_zoom_sel(a: &mut EditorApp) {
-    if a.ed.selection.is_empty() && a.ed.highlight().is_none() && !(a.view3d && !a.view.e3.sel.is_empty()) {
+    if a.ed.selection.is_empty()
+        && a.ed.highlight().is_none()
+        && !(a.view3d && !a.view.e3.sel.is_empty())
+    {
         return say(a, "v3d.msg.no_sel");
     }
     if a.view3d {
@@ -276,7 +300,11 @@ fn viewpoint(a: &EditorApp) -> Option<(V2, V2)> {
             return None;
         }
         let n = crate::editor::sec::look(s);
-        let half = if s.kind == ViewKind::Section { s.depth / 2.0 } else { 0.0 };
+        let half = if s.kind == ViewKind::Section {
+            s.depth / 2.0
+        } else {
+            0.0
+        };
         return Some(((p + q) * 0.5 + n * half, d * (1.0 / l)));
     }
     Some((a.plan.center, v2(0.0, 1.0)))
@@ -303,14 +331,29 @@ pub(crate) fn section_through(
     let d = dir * (1.0 / l);
     // the look is to the left of a->b: u = (d.y, -d.x) gives left(u) = d
     let u = v2(d.y, -d.x);
-    let corners = bb.map(|b| [v2(b[0], b[1]), v2(b[2], b[1]), v2(b[2], b[3]), v2(b[0], b[3])]);
+    let corners = bb.map(|b| {
+        [
+            v2(b[0], b[1]),
+            v2(b[2], b[1]),
+            v2(b[2], b[3]),
+            v2(b[0], b[3]),
+        ]
+    });
     let dot = |p: V2, w: V2| (p - at).x * w.x + (p - at).y * w.y;
     let (t0, t1, depth) = match corners {
         Some(cs) => {
             let ts: Vec<f64> = cs.iter().map(|c| dot(*c, u)).collect();
             let far = cs.iter().map(|c| dot(*c, d)).fold(f64::MIN, f64::max);
-            let t0 = ts.iter().copied().fold(f64::MAX, f64::min).min(-HERE_HALF / 5.0);
-            let t1 = ts.iter().copied().fold(f64::MIN, f64::max).max(HERE_HALF / 5.0);
+            let t0 = ts
+                .iter()
+                .copied()
+                .fold(f64::MAX, f64::min)
+                .min(-HERE_HALF / 5.0);
+            let t1 = ts
+                .iter()
+                .copied()
+                .fold(f64::MIN, f64::max)
+                .max(HERE_HALF / 5.0);
             let depth = if far > 0.0 {
                 far + HERE_MARGIN
             } else {
@@ -335,8 +378,7 @@ pub(crate) fn section_through(
 
 /// Bounding box of the selection in the 3D scene (world metres), every selected range.
 pub(crate) fn selection_box(a: &EditorApp) -> Option<ddc_render::Aabb> {
-    a.ed
-        .highlight_all()
+    a.ed.highlight_all()
         .into_iter()
         .filter_map(|r| a.scene.bounds_of(r))
         .reduce(|x, y| ddc_render::Aabb {
@@ -558,7 +600,11 @@ fn goto_body(
     st.hi = st.hi.min(shown.len().saturating_sub(1));
     ui.add_space(space::XS);
     if shown.is_empty() {
-        empty_note(ui, c.t("view_cmds.goto.none"), Some(c.t("view_cmds.goto.none_hint").as_str()));
+        empty_note(
+            ui,
+            c.t("view_cmds.goto.none"),
+            Some(c.t("view_cmds.goto.none_hint").as_str()),
+        );
     } else {
         let row_h = ui.text_style_height(&egui::TextStyle::Body) + 2.0 * space::XS;
         let height = (ui.available_height() - space::XXXL).max(row_h * 3.0);
@@ -629,7 +675,9 @@ fn goto_frame(a: &mut EditorApp, ctx: &egui::Context) {
         let c = &a.sh.cat;
         Dialog::new("view_cmds.goto", c.t("cmd.view.goto"), DialogSize::Tool)
             .open(&mut open)
-            .show(ctx, |ui| goto_body(ui, c, &mut st, &items, cur, &mut pick, &mut close));
+            .show(ctx, |ui| {
+                goto_body(ui, c, &mut st, &items, cur, &mut pick, &mut close)
+            });
     }
     st.open = open && !close && pick.is_none();
     with(|s| s.goto = st);
@@ -694,7 +742,10 @@ mod tests {
         assert!(!tabs_always() && !tiled() && !sync_on());
         assert!(a.run("view.tabs"));
         assert!(tabs_always());
-        assert_eq!(a.ed.status.as_deref(), Some(crate::tr("view_cmds.tabs.on", &[]).as_str()));
+        assert_eq!(
+            a.ed.status.as_deref(),
+            Some(crate::tr("view_cmds.tabs.on", &[]).as_str())
+        );
         assert!(a.run("view.tabs"));
         assert!(!tabs_always());
         assert!(a.run("view.tile"));
@@ -703,7 +754,10 @@ mod tests {
         assert!(!tiled());
         assert!(a.run("view.sync_sel"));
         assert!(sync_on());
-        assert_eq!(a.ed.status.as_deref(), Some(crate::tr("view_cmds.sync.on", &[]).as_str()));
+        assert_eq!(
+            a.ed.status.as_deref(),
+            Some(crate::tr("view_cmds.sync.on", &[]).as_str())
+        );
     }
 
     #[test]
@@ -711,11 +765,21 @@ mod tests {
         let bb = Some([0.0, 0.0, 10.0, 6.0]);
         let s = section_through(bb, v2(5.0, 1.0), v2(0.0, 1.0), "S").unwrap();
         let n = crate::editor::sec::look(&s);
-        assert!((n.x).abs() < 1e-9 && (n.y - 1.0).abs() < 1e-9, "looks north: {n:?}");
+        assert!(
+            (n.x).abs() < 1e-9 && (n.y - 1.0).abs() < 1e-9,
+            "looks north: {n:?}"
+        );
         let (xa, xb) = (s.a.0.min(s.b.0), s.a.0.max(s.b.0));
-        assert!(xa <= -1.0 + 1e-9 && xb >= 11.0 - 1e-9, "line spans the model: {s:?}");
+        assert!(
+            xa <= -1.0 + 1e-9 && xb >= 11.0 - 1e-9,
+            "line spans the model: {s:?}"
+        );
         assert!((s.a.1 - 1.0).abs() < 1e-9 && (s.b.1 - 1.0).abs() < 1e-9);
-        assert!((s.depth - 6.0).abs() < 1e-9, "far side 5 m ahead + 1 m: {}", s.depth);
+        assert!(
+            (s.depth - 6.0).abs() < 1e-9,
+            "far side 5 m ahead + 1 m: {}",
+            s.depth
+        );
         // the model behind the cut: default depth, never below the minimum
         let s = section_through(bb, v2(5.0, 9.0), v2(0.0, 1.0), "S").unwrap();
         assert_eq!(s.depth, crate::editor::sec::DEFAULT_DEPTH);
@@ -741,13 +805,19 @@ mod tests {
         let (id, s) = a.ed.views.last().cloned().unwrap();
         assert_eq!(a.section, Some(id));
         assert!(a.tabs.contains(&id));
-        assert!(s.a.1 == 2.0 && s.b.1 == 2.0, "through the plan centre: {s:?}");
+        assert!(
+            s.a.1 == 2.0 && s.b.1 == 2.0,
+            "through the plan centre: {s:?}"
+        );
         assert!(s.depth > 3.0, "reaches the far wall: {}", s.depth);
         // from the open section: across it
         assert!(a.run("view.section_here"));
         let (_, s2) = a.ed.views.last().cloned().unwrap();
         let n = crate::editor::sec::look(&s2);
-        assert!(n.y.abs() < 1e-9, "looks along the first section's line: {n:?}");
+        assert!(
+            n.y.abs() < 1e-9,
+            "looks along the first section's line: {n:?}"
+        );
         a.run("edit.undo");
         a.run("edit.undo");
         assert_eq!(a.ed.views.len(), before);
@@ -765,7 +835,10 @@ mod tests {
         assert!((n.x - 1.0).abs() < 1e-6 && n.y.abs() < 1e-6, "{n:?}");
         let (p, q) = crate::editor::sec::ends(&s);
         assert!((((p + q) * 0.5).x - 3.0).abs() < 1e-6);
-        assert!(!a.view3d && a.section.is_some(), "the new section is opened");
+        assert!(
+            !a.view3d && a.section.is_some(),
+            "the new section is opened"
+        );
     }
 
     #[test]
@@ -779,8 +852,12 @@ mod tests {
             let it = items(&a.ed, &c);
             assert!(it.iter().any(|i| i.dest == Dest::Plan(l2)));
             assert!(it.iter().any(|i| i.dest == Dest::D3));
-            assert!(it.iter().any(|i| i.dest == Dest::View(sec) && i.name == "Cut A"));
-            assert!(it.iter().all(|i| !i.kind.is_empty() && !i.kind.starts_with("view_cmds.")));
+            assert!(it
+                .iter()
+                .any(|i| i.dest == Dest::View(sec) && i.name == "Cut A"));
+            assert!(it
+                .iter()
+                .all(|i| !i.kind.is_empty() && !i.kind.starts_with("view_cmds.")));
             let f = filtered(&it, "cut a");
             assert_eq!(f.len(), 1);
             assert_eq!(it[f[0]].dest, Dest::View(sec));
@@ -820,7 +897,11 @@ mod tests {
         sync(&mut a, None);
         a.ed.selection = vec![Sel::Wall(w)];
         sync(&mut a, Some(egui::pos2(900.0, 10.0)));
-        assert!((a.plan.center - v2(102.0, 100.0)).len() < 3.0, "{:?}", a.plan.center);
+        assert!(
+            (a.plan.center - v2(102.0, 100.0)).len() < 3.0,
+            "{:?}",
+            a.plan.center
+        );
     }
 
     fn room_app() -> (EditorApp, i64) {
@@ -853,11 +934,25 @@ mod tests {
         assert!(a.run("view.zoom_sel"));
         let ring = &a.ed.rooms[0].rings[0];
         let (lo, hi) = ring.iter().fold((ring[0], ring[0]), |(lo, hi), p| {
-            (v2(lo.x.min(p.x), lo.y.min(p.y)), v2(hi.x.max(p.x), hi.y.max(p.y)))
+            (
+                v2(lo.x.min(p.x), lo.y.min(p.y)),
+                v2(hi.x.max(p.x), hi.y.max(p.y)),
+            )
         });
-        assert!((a.plan.center - (lo + hi) * 0.5).len() < 0.5, "{:?}", a.plan.center);
-        assert!(a.plan.scale > 10.0, "the room fills the view: {}", a.plan.scale);
-        assert_ne!(a.ed.status.as_deref(), Some(crate::tr("v3d.msg.no_sel", &[]).as_str()));
+        assert!(
+            (a.plan.center - (lo + hi) * 0.5).len() < 0.5,
+            "{:?}",
+            a.plan.center
+        );
+        assert!(
+            a.plan.scale > 10.0,
+            "the room fills the view: {}",
+            a.plan.scale
+        );
+        assert_ne!(
+            a.ed.status.as_deref(),
+            Some(crate::tr("v3d.msg.no_sel", &[]).as_str())
+        );
     }
 
     #[test]
@@ -867,7 +962,10 @@ mod tests {
         a.plan.center = v2(7.0, 8.0);
         assert!(a.run("view.zoom_sel"));
         assert_eq!(a.plan.center, v2(7.0, 8.0));
-        assert_eq!(a.ed.status.as_deref(), Some(crate::tr("v3d.msg.no_sel", &[]).as_str()));
+        assert_eq!(
+            a.ed.status.as_deref(),
+            Some(crate::tr("v3d.msg.no_sel", &[]).as_str())
+        );
     }
 
     #[test]
@@ -899,7 +997,10 @@ mod tests {
         let tabs = a.tabs.clone();
         assert!(a.run("view.close"));
         assert_eq!(a.tabs, tabs);
-        assert_eq!(a.ed.status.as_deref(), Some(crate::tr("cmd_buttons.close.base", &[]).as_str()));
+        assert_eq!(
+            a.ed.status.as_deref(),
+            Some(crate::tr("cmd_buttons.close.base", &[]).as_str())
+        );
     }
 
     #[test]
@@ -908,6 +1009,10 @@ mod tests {
         wall(&mut a, 0.0, 0.0, 8.0, 0.0);
         a.plan.center = v2(900.0, 900.0);
         assert!(a.run("view.tile"));
-        assert!((a.plan.center - v2(4.0, 0.0)).len() < 1.0, "{:?}", a.plan.center);
+        assert!(
+            (a.plan.center - v2(4.0, 0.0)).len() < 1.0,
+            "{:?}",
+            a.plan.center
+        );
     }
 }

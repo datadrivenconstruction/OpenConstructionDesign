@@ -228,8 +228,19 @@ pub fn num_text(v: f64, d: usize, ru: bool) -> String {
 pub fn metric_text(key: &str, v: f64, u: crate::units::Units, ru: bool) -> String {
     match shape_of(key) {
         Shape::Count => num_text(v.round(), 0, ru),
-        Shape::Area => crate::units::fmt_area_lang(v, u, crate::units::AREA_DECIMALS, false, crate::units::lang_of(ru)),
-        Shape::Volume => crate::units::fmt_volume_lang(v, u, crate::units::VOLUME_DECIMALS, crate::units::lang_of(ru)),
+        Shape::Area => crate::units::fmt_area_lang(
+            v,
+            u,
+            crate::units::AREA_DECIMALS,
+            false,
+            crate::units::lang_of(ru),
+        ),
+        Shape::Volume => crate::units::fmt_volume_lang(
+            v,
+            u,
+            crate::units::VOLUME_DECIMALS,
+            crate::units::lang_of(ru),
+        ),
         Shape::Plain => num_text(v, 2, ru),
     }
 }
@@ -240,7 +251,10 @@ pub fn diff_rows<'a>(rows: &[&'a Row], keys: &[String]) -> Vec<&'a Row> {
     let mut seen: Vec<Vec<Option<u64>>> = Vec::new();
     let mut out = Vec::new();
     for r in rows {
-        let sig: Vec<Option<u64>> = keys.iter().map(|k| r.cells.get(k).map(|v| v.to_bits())).collect();
+        let sig: Vec<Option<u64>> = keys
+            .iter()
+            .map(|k| r.cells.get(k).map(|v| v.to_bits()))
+            .collect();
         if sig.iter().all(Option::is_none) {
             out.push(*r);
         } else if !seen.contains(&sig) {
@@ -397,13 +411,19 @@ mod tests {
             seed: 0,
             params: "{}".into(),
             generator: None,
-            metrics: Some(r#"{"cells":[{"key":"cost","unit":"u","value":3.5}],"findings":{"error":2}}"#.into()),
+            metrics: Some(
+                r#"{"cells":[{"key":"cost","unit":"u","value":3.5}],"findings":{"error":2}}"#
+                    .into(),
+            ),
             note: None,
             why: None,
             status: ddc_model::OptionStatus::Draft,
         };
         let r = row_from_rec(&rec);
-        assert_eq!((r.id, r.blocks, r.cells.get("cost").copied()), (7, Some(2), Some(3.5)));
+        assert_eq!(
+            (r.id, r.blocks, r.cells.get("cost").copied()),
+            (7, Some(2), Some(3.5))
+        );
         rec.metrics = None;
         assert!(row_from_rec(&rec).cells.is_empty());
     }
@@ -519,7 +539,10 @@ mod tests {
     #[test]
     fn counts_are_whole_numbers_in_both_languages() {
         use crate::units::Units;
-        assert_eq!(metric_text("findings_error", 3.0, Units::Metric, false), "3");
+        assert_eq!(
+            metric_text("findings_error", 3.0, Units::Metric, false),
+            "3"
+        );
         assert_eq!(metric_text("findings_error", 3.0, Units::Metric, true), "3");
     }
 
@@ -552,7 +575,10 @@ mod tests {
         let c = row(3, None, &[("cost", 6.0), ("room_area", 9.0)]);
         let n = row(4, None, &[]);
         let keys = vec!["cost".to_string(), "room_area".to_string()];
-        let got: Vec<i64> = diff_rows(&[&a, &b, &c, &n], &keys).iter().map(|r| r.id).collect();
+        let got: Vec<i64> = diff_rows(&[&a, &b, &c, &n], &keys)
+            .iter()
+            .map(|r| r.id)
+            .collect();
         assert_eq!(got, vec![1, 3, 4], "the duplicate goes, unknown stays");
         let one: Vec<i64> = diff_rows(&[&a], &keys).iter().map(|r| r.id).collect();
         assert_eq!(one, vec![1]);
@@ -566,7 +592,11 @@ mod tests {
             {"op":"x","at":"new:1","t":"level:2","c":"column:8"}]}]}"#;
         assert_eq!(
             option_elements(env),
-            vec![("wall".to_string(), 5), ("comp".to_string(), 7), ("col".to_string(), 8)]
+            vec![
+                ("wall".to_string(), 5),
+                ("comp".to_string(), 7),
+                ("col".to_string(), 8)
+            ]
         );
         assert!(option_elements("not json").is_empty());
     }

@@ -1013,7 +1013,10 @@ mod tests {
     #[test]
     fn step_string_pb_s_decodes_central_european() {
         let f = StepFile::parse(wrap(r"#1=A('Z\PB\\S\3\S\1');").as_bytes()).unwrap();
-        assert_eq!(f.get(1).unwrap().args()[0].as_str(), Some("Z\u{142}\u{105}"));
+        assert_eq!(
+            f.get(1).unwrap().args()[0].as_str(),
+            Some("Z\u{142}\u{105}")
+        );
     }
 
     #[test]
@@ -1038,7 +1041,11 @@ mod tests {
         assert_eq!(f.get(1).unwrap().args()[0].as_str(), Some("C:\\Temp\\x"));
         assert_eq!(f.get(2).unwrap().args()[0].as_str(), Some("\\Q"));
         // counted once per file, not once per string
-        let w: Vec<_> = f.warnings.iter().filter(|w| w.contains("backslash")).collect();
+        let w: Vec<_> = f
+            .warnings
+            .iter()
+            .filter(|w| w.contains("backslash"))
+            .collect();
         assert_eq!(w.len(), 1, "{:?}", f.warnings);
         assert!(w[0].contains("3 unknown"), "{w:?}");
     }
@@ -1052,13 +1059,8 @@ mod tests {
 
     #[test]
     fn tolerant_parse_warns_on_duplicates_and_dangling() {
-        let f = StepFile::parse_tolerant(
-            wrap(
-                "#1=A(#9);\n#2=B(1);\n#2=C(#1);",
-            )
-            .as_bytes(),
-        )
-        .unwrap();
+        let f =
+            StepFile::parse_tolerant(wrap("#1=A(#9);\n#2=B(1);\n#2=C(#1);").as_bytes()).unwrap();
         assert_eq!(f.len(), 2);
         assert_eq!(f.type_of(2), Some("B"));
         assert_eq!(f.warnings.len(), 2, "{:?}", f.warnings);

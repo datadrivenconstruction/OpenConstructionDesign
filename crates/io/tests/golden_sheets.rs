@@ -29,8 +29,10 @@ fn round_numbers(s: &str) -> String {
     let (mut out, mut i) = (String::new(), 0);
     while i < b.len() {
         let c = b[i];
-        let starts = c.is_ascii_digit() || (c == b'-' && i + 1 < b.len() && b[i + 1].is_ascii_digit());
-        let glued = i > 0 && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'#' || b[i - 1] == b'_');
+        let starts =
+            c.is_ascii_digit() || (c == b'-' && i + 1 < b.len() && b[i + 1].is_ascii_digit());
+        let glued =
+            i > 0 && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'#' || b[i - 1] == b'_');
         if starts && !glued {
             let mut j = i + 1;
             while j < b.len() && (b[j].is_ascii_digit() || b[j] == b'.') {
@@ -66,7 +68,11 @@ fn fingerprint(svg: &str) -> (String, usize) {
             if let Some(g) = groups.last_mut() {
                 g.push(round_numbers(l));
             }
-        } else if l.starts_with("<path") || l.starts_with("<polyline") || l.starts_with("<line") || l.starts_with("<image") {
+        } else if l.starts_with("<path")
+            || l.starts_with("<polyline")
+            || l.starts_with("<line")
+            || l.starts_with("<image")
+        {
             if let Some(g) = groups.last_mut() {
                 g.push(round_numbers(l));
             }
@@ -100,16 +106,32 @@ fn rows(name: &str, mut m: Model) -> Vec<String> {
     let cat = catalog();
     let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
     let none = |_: &str| -> Option<ddc_io::sheets::Table> { None };
-    let ctx = Ctx { units: LengthUnits::Metric, schedules: &none, index: None, paper: None, text: &text, refs: None };
+    let ctx = Ctx {
+        units: LengthUnits::Metric,
+        schedules: &none,
+        index: None,
+        paper: None,
+        text: &text,
+        refs: None,
+    };
     let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx).unwrap();
     m.apply_drawing_set(&p.plan).unwrap();
     let mut out = vec![];
     for (id, def) in m.sheets().unwrap() {
         let c = print_composed(&m, id, &ctx).unwrap();
-        let svg = ddc_io::svg::write(&c.drawing.to_pdf_sheet(), &ddc_io::svg::Options::default()).unwrap();
+        let svg = ddc_io::svg::write(&c.drawing.to_pdf_sheet(), &ddc_io::svg::Options::default())
+            .unwrap();
         if let Some((y, mo, d)) = ddc_io::sheets::today_local() {
-            for t in [format!("{y}-{mo:02}-{d:02}"), format!("{d:02}.{mo:02}.{y}"), format!("{d:02}.{mo:02}.{}", y % 100)] {
-                assert!(!svg.contains(&t), "{name} {}: today's date {t} is drawn, so the fingerprint would drift", def.number);
+            for t in [
+                format!("{y}-{mo:02}-{d:02}"),
+                format!("{d:02}.{mo:02}.{y}"),
+                format!("{d:02}.{mo:02}.{}", y % 100),
+            ] {
+                assert!(
+                    !svg.contains(&t),
+                    "{name} {}: today's date {t} is drawn, so the fingerprint would drift",
+                    def.number
+                );
             }
         }
         let (h, n) = fingerprint(&svg);
@@ -134,7 +156,8 @@ fn the_drawing_set_of_each_reference_model_matches_its_fingerprints() {
         std::fs::write(&path, &now).unwrap();
         return;
     }
-    let pinned = std::fs::read_to_string(&path).expect("tests/data/golden_sheets.tsv: run with BLESS=1 to create it");
+    let pinned = std::fs::read_to_string(&path)
+        .expect("tests/data/golden_sheets.tsv: run with BLESS=1 to create it");
     let pinned = pinned.replace("\r\n", "\n");
     if pinned != now {
         let (a, b): (Vec<&str>, Vec<&str>) = (pinned.lines().collect(), now.lines().collect());
@@ -155,25 +178,43 @@ fn the_drawing_set_of_each_reference_model_matches_its_fingerprints() {
 
 #[test]
 fn a_fingerprint_ignores_order_and_a_hair_of_drift_but_not_a_real_change() {
-    let doc = |a: &str, b: &str, t: &str| format!("<svg>\n<g id=\"x\" data-layer=\"x\">\n{a}\n{b}\n{t}\n</g>\n</svg>\n");
+    let doc = |a: &str, b: &str, t: &str| {
+        format!("<svg>\n<g id=\"x\" data-layer=\"x\">\n{a}\n{b}\n{t}\n</g>\n</svg>\n")
+    };
     let l1 = "<path d=\"M 10.00 20.00 L 30.00 20.00\" stroke=\"#000000\"/>";
     let l2 = "<path d=\"M 40.00 50.00 L 60.00 50.00\" stroke=\"#000000\"/>";
     let t = "<text x=\"5\" y=\"5\" font-size=\"2.5\">A</text>";
     let base = fingerprint(&doc(l1, l2, t));
     assert_eq!(base, fingerprint(&doc(l2, l1, t)), "order is not a change");
     let drift = "<path d=\"M 10.03 20.00 L 30.00 20.00\" stroke=\"#000000\"/>";
-    assert_eq!(base, fingerprint(&doc(drift, l2, t)), "0.03 mm is not a change");
+    assert_eq!(
+        base,
+        fingerprint(&doc(drift, l2, t)),
+        "0.03 mm is not a change"
+    );
     let moved = "<path d=\"M 10.30 20.00 L 30.00 20.00\" stroke=\"#000000\"/>";
-    assert_ne!(base.0, fingerprint(&doc(moved, l2, t)).0, "0.3 mm is a change");
+    assert_ne!(
+        base.0,
+        fingerprint(&doc(moved, l2, t)).0,
+        "0.3 mm is a change"
+    );
     let other = "<text x=\"5\" y=\"5\" font-size=\"2.5\">B</text>";
-    assert_ne!(base.0, fingerprint(&doc(l1, l2, other)).0, "a label is a change");
+    assert_ne!(
+        base.0,
+        fingerprint(&doc(l1, l2, other)).0,
+        "a label is a change"
+    );
     assert_eq!(fingerprint(&doc(l1, l2, &format!("{t}\n{t}"))).1, 2);
 }
 
 #[test]
 fn a_real_change_of_the_model_moves_the_fingerprints() {
     let base = rows("m", typical_building(2).unwrap().0);
-    assert_eq!(base, rows("m", typical_building(2).unwrap().0), "the same model draws the same");
+    assert_eq!(
+        base,
+        rows("m", typical_building(2).unwrap().0),
+        "the same model draws the same"
+    );
     let (mut m, made) = typical_building(2).unwrap();
     let w = ddc_model::WallSpec {
         a: (1.0, 1.0),

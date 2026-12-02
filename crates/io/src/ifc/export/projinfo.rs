@@ -28,7 +28,13 @@ pub(super) fn name(info: &ProjectInfo) -> &str {
 
 /// IFCPROJECT attributes after Description: ObjectType, LongName, Phase.
 pub(super) fn head(info: &ProjectInfo) -> [String; 3] {
-    let opt = |v: &str| if v.is_empty() { NONE.to_string() } else { text(v) };
+    let opt = |v: &str| {
+        if v.is_empty() {
+            NONE.to_string()
+        } else {
+            text(v)
+        }
+    };
     [NONE.to_string(), opt(&info.name), opt(&info.stage)]
 }
 
@@ -83,7 +89,13 @@ pub(super) fn pset(c: &mut Ctx, project: u32, info: &ProjectInfo) {
     if props.is_empty() {
         return;
     }
-    let set = c.rooted("IFCPROPERTYSET", "project-pset", 0, "DDC_ProjectInfo", &[list(&props)]);
+    let set = c.rooted(
+        "IFCPROPERTYSET",
+        "project-pset",
+        0,
+        "DDC_ProjectInfo",
+        &[list(&props)],
+    );
     c.rel(
         "IFCRELDEFINESBYPROPERTIES",
         "project-pset-rel",

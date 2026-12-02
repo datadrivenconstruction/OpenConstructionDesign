@@ -11,15 +11,15 @@ use super::{sel_category, CATS};
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::ui_kit::Tokens;
+use crate::RenderState;
 use ddc_render::caps::{self, Budget};
 use ddc_render::glam::Vec3;
 use ddc_render::scene::mesh_box;
 use ddc_render::style::cap_tag;
-use ddc_render::{Aabb, Inst, Instanced, Scene, SceneMesh, VisualStyle};
 #[cfg(feature = "gui")]
 use ddc_render::Renderer;
+use ddc_render::{Aabb, Inst, Instanced, Scene, SceneMesh, VisualStyle};
 use ddc_render::{TAG_DOOR, TAG_GLASS, TAG_MULLION, TAG_PANEL, TAG_SLAB, TAG_WINDOW};
-use crate::RenderState;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};

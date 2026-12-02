@@ -66,7 +66,11 @@ fn radio_dot(ui: &mut egui::Ui, th: &Theme, on: bool, name: &str, tip: &str) -> 
         p.circle_filled(c, r * 0.4, s.accent_text_on);
     }
     if resp.has_focus() {
-        p.circle_stroke(c, r + space::XXS, egui::Stroke::new(stroke::FOCUS, s.focus_ring));
+        p.circle_stroke(
+            c,
+            r + space::XXS,
+            egui::Stroke::new(stroke::FOCUS, s.focus_ring),
+        );
     }
     resp.on_hover_text(tip)
 }
@@ -74,7 +78,12 @@ fn radio_dot(ui: &mut egui::Ui, th: &Theme, on: bool, name: &str, tip: &str) -> 
 fn head_cell(ui: &mut egui::Ui, th: &Theme, w: f32, text: &str, right: bool) {
     crate::ui_kit::fixed_cell(ui, w, |ui| {
         let draw = |ui: &mut egui::Ui| {
-            widgets::elided_label(ui, text, th.font(Role::TableHeader), th.sem().text_secondary);
+            widgets::elided_label(
+                ui,
+                text,
+                th.font(Role::TableHeader),
+                th.sem().text_secondary,
+            );
         };
         if right {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -212,11 +221,26 @@ fn set_group(
     let shown = Shown {
         plan: ViewKey::Plan(a.ed.level),
         three: ViewKey::ThreeD,
-        in_plan: a.ed.model.view_option(ViewKey::Plan(a.ed.level), set.id).ok().flatten(),
-        in_3d: a.ed.model.view_option(ViewKey::ThreeD, set.id).ok().flatten(),
+        in_plan: a
+            .ed
+            .model
+            .view_option(ViewKey::Plan(a.ed.level), set.id)
+            .ok()
+            .flatten(),
+        in_3d: a
+            .ed
+            .model
+            .view_option(ViewKey::ThreeD, set.id)
+            .ok()
+            .flatten(),
     };
     widgets::card(ui, th, |ui| {
-        widgets::elided_label(ui, &set.name, th.font(Role::BodyStrong), th.sem().text_primary);
+        widgets::elided_label(
+            ui,
+            &set.name,
+            th.font(Role::BodyStrong),
+            th.sem().text_primary,
+        );
         ui.add_space(space::XS);
         crate::ui_kit::fixed_row(ui, &format!("ddc.options.head.{}", set.id), |ui| {
             crate::ui_kit::no_gap(ui, crate::ui_kit::Gap::Cells);
@@ -241,8 +265,9 @@ fn set_group(
                 .width(W_NEW_OPTION)
                 .id_salt(("ddc.options.new_option", set.id))
                 .show(ui, th);
-            out.response
-                .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, hint.as_str()));
+            out.response.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, hint.as_str())
+            });
             let enter = out.committed && ui.input(|i| i.key_pressed(Key::Enter));
             let ready = !typed.trim().is_empty();
             let label = c.t("options.add");
@@ -305,7 +330,11 @@ fn option_row(
         });
         let prim = c.tf("options.primary_named", &name);
         crate::ui_kit::fixed_cell(ui, W_PRIMARY, |ui| {
-            let tip = if o.is_primary { prim.clone() } else { c.t(PRIMARY_TIP) };
+            let tip = if o.is_primary {
+                prim.clone()
+            } else {
+                c.t(PRIMARY_TIP)
+            };
             if radio_dot(ui, th, o.is_primary, &prim, &tip).clicked() && !o.is_primary {
                 acts.push(Act::Primary(o.id));
             }
@@ -389,29 +418,33 @@ fn confirm_window(w: &mut OptionsWin, a: &EditorApp, ctx: &egui::Context, acts: 
     let mut chosen = None;
     let destructive = matches!(cf, Confirm::Delete(..));
     let mut open = true;
-    crate::ui_kit::Dialog::new("collab.options.confirm", title, crate::ui_kit::DialogSize::Confirm)
-        .id(egui::Id::new("ddc_options_confirm"))
-        .open(&mut open)
-        .show(ctx, |ui| {
-            ui.label(text);
-            ui.add_space(a.sh.theme.d().gap);
-            // a destructive action is never bound to Enter; accepting an option changes the
-            // model, so it answers clicks only
-            crate::ui_kit::dialog_footer(ui, |ui| {
-                let go = if destructive {
-                    crate::ui_kit::confirm_danger_button(ui, label, true).clicked()
-                } else {
-                    crate::ui_kit::primary_click(ui, label, None)
-                };
-                if go {
-                    chosen = Some(());
-                    done = true;
-                }
-                if crate::ui_kit::cancel_button(ui, c.t("options.cancel")).clicked() {
-                    done = true;
-                }
-            });
+    crate::ui_kit::Dialog::new(
+        "collab.options.confirm",
+        title,
+        crate::ui_kit::DialogSize::Confirm,
+    )
+    .id(egui::Id::new("ddc_options_confirm"))
+    .open(&mut open)
+    .show(ctx, |ui| {
+        ui.label(text);
+        ui.add_space(a.sh.theme.d().gap);
+        // a destructive action is never bound to Enter; accepting an option changes the
+        // model, so it answers clicks only
+        crate::ui_kit::dialog_footer(ui, |ui| {
+            let go = if destructive {
+                crate::ui_kit::confirm_danger_button(ui, label, true).clicked()
+            } else {
+                crate::ui_kit::primary_click(ui, label, None)
+            };
+            if go {
+                chosen = Some(());
+                done = true;
+            }
+            if crate::ui_kit::cancel_button(ui, c.t("options.cancel")).clicked() {
+                done = true;
+            }
         });
+    });
     done |= !open;
     if chosen.is_some() {
         acts.push(act);
@@ -437,79 +470,83 @@ pub fn frame(w: &mut OptionsWin, a: &mut EditorApp, ctx: &egui::Context) {
     let mut open = w.open;
     let has_sel = !a.ed.selection.is_empty();
     let c = &a.sh.cat;
-    crate::ui_kit::Dialog::new("collab.options", c.t("options.title"), crate::ui_kit::DialogSize::Wide)
-        .id(egui::Id::new("ddc_options"))
-        .open(&mut open)
-        .show(ctx, |ui| {
-            let th = ddc_ui::theme::of(ui.ctx());
-            let th: &Theme = &th;
-            if w.sets.is_empty() {
-                crate::ui_kit::empty_note(
-                    ui,
-                    c.t("options.empty_title"),
-                    Some(c.t("options.empty").as_str()),
-                );
-            }
-            let (sets, typed, confirm) = (&w.sets, &mut w.new_option, &mut w.confirm);
-            egui::ScrollArea::vertical()
-                .id_salt("ddc.options.sets")
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    for set in sets {
-                        let at = typed.iter().position(|x| x.0 == set.id).unwrap_or_else(|| {
-                            typed.push((set.id, String::new()));
-                            typed.len() - 1
-                        });
-                        set_group(ui, a, set, &mut typed[at].1, has_sel, &mut acts, confirm);
-                        ui.add_space(space::SM);
-                    }
-                });
-            ui.separator();
-            crate::ui_kit::fixed_row(ui, "ddc.options.new_set_row", |ui| {
-                ui.spacing_mut().item_spacing.x = space::SM;
-                let hint = c.t("options.new_set");
-                let out = TextField::new(&mut w.new_set)
-                    .labelled_by(egui::Id::new("ddc.options.new_set.lbl"), &hint)
-                    .hint(&hint)
-                    .width(W_NEW_SET)
-                    .id_salt("ddc.options.new_set")
-                    .show(ui, th);
-                out.response.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, hint.as_str())
-                });
-                let enter = out.committed && ui.input(|i| i.key_pressed(Key::Enter));
-                let ready = !w.new_set.trim().is_empty();
-                let label = c.t("options.add_set");
-                let clicked = ui
-                    .add_enabled_ui(ready, |ui| Button::primary(&label).show(ui, th))
-                    .inner
-                    .clicked();
-                if submit(ready, clicked, enter) {
-                    acts.push(Act::NewSet(
-                        w.new_set.trim().to_string(),
-                        c.t("options.first_name"),
-                    ));
-                    w.new_set.clear();
-                }
-                let label = c.t("options.to_main");
-                let moved = ui
-                    .add_enabled_ui(has_sel, |ui| Button::secondary(&label).show(ui, th))
-                    .inner;
-                let moved = if has_sel {
-                    moved.on_hover_text(c.t("options.to_main_hint"))
-                } else {
-                    moved.on_disabled_hover_text(c.t("options.select_first"))
-                };
-                if moved.clicked() {
-                    acts.push(Act::RemoveSelection);
+    crate::ui_kit::Dialog::new(
+        "collab.options",
+        c.t("options.title"),
+        crate::ui_kit::DialogSize::Wide,
+    )
+    .id(egui::Id::new("ddc_options"))
+    .open(&mut open)
+    .show(ctx, |ui| {
+        let th = ddc_ui::theme::of(ui.ctx());
+        let th: &Theme = &th;
+        if w.sets.is_empty() {
+            crate::ui_kit::empty_note(
+                ui,
+                c.t("options.empty_title"),
+                Some(c.t("options.empty").as_str()),
+            );
+        }
+        let (sets, typed, confirm) = (&w.sets, &mut w.new_option, &mut w.confirm);
+        egui::ScrollArea::vertical()
+            .id_salt("ddc.options.sets")
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                for set in sets {
+                    let at = typed.iter().position(|x| x.0 == set.id).unwrap_or_else(|| {
+                        typed.push((set.id, String::new()));
+                        typed.len() - 1
+                    });
+                    set_group(ui, a, set, &mut typed[at].1, has_sel, &mut acts, confirm);
+                    ui.add_space(space::SM);
                 }
             });
-            ui.add_space(space::XS);
-            ui.label(th.rich(Role::Caption, &c.t("options.limit")));
-            if let Some(e) = &w.error {
-                crate::ui_kit::error_note(ui, e);
+        ui.separator();
+        crate::ui_kit::fixed_row(ui, "ddc.options.new_set_row", |ui| {
+            ui.spacing_mut().item_spacing.x = space::SM;
+            let hint = c.t("options.new_set");
+            let out = TextField::new(&mut w.new_set)
+                .labelled_by(egui::Id::new("ddc.options.new_set.lbl"), &hint)
+                .hint(&hint)
+                .width(W_NEW_SET)
+                .id_salt("ddc.options.new_set")
+                .show(ui, th);
+            out.response.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, hint.as_str())
+            });
+            let enter = out.committed && ui.input(|i| i.key_pressed(Key::Enter));
+            let ready = !w.new_set.trim().is_empty();
+            let label = c.t("options.add_set");
+            let clicked = ui
+                .add_enabled_ui(ready, |ui| Button::primary(&label).show(ui, th))
+                .inner
+                .clicked();
+            if submit(ready, clicked, enter) {
+                acts.push(Act::NewSet(
+                    w.new_set.trim().to_string(),
+                    c.t("options.first_name"),
+                ));
+                w.new_set.clear();
+            }
+            let label = c.t("options.to_main");
+            let moved = ui
+                .add_enabled_ui(has_sel, |ui| Button::secondary(&label).show(ui, th))
+                .inner;
+            let moved = if has_sel {
+                moved.on_hover_text(c.t("options.to_main_hint"))
+            } else {
+                moved.on_disabled_hover_text(c.t("options.select_first"))
+            };
+            if moved.clicked() {
+                acts.push(Act::RemoveSelection);
             }
         });
+        ui.add_space(space::XS);
+        ui.label(th.rich(Role::Caption, &c.t("options.limit")));
+        if let Some(e) = &w.error {
+            crate::ui_kit::error_note(ui, e);
+        }
+    });
     w.open = open;
     confirm_window(w, a, ctx, &mut acts);
     for act in acts {
@@ -564,7 +601,12 @@ mod tests {
     fn named_controls_carry_the_option_name_in_both_languages() {
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
             let c = ddc_ui::Catalog::new(lang);
-            for k in ["options.show_plan", "options.show_3d", "options.primary_named", "options.more"] {
+            for k in [
+                "options.show_plan",
+                "options.show_3d",
+                "options.primary_named",
+                "options.more",
+            ] {
                 let s = c.tf(k, &[("name", "Variant A")]);
                 assert!(s.contains("Variant A"), "{k} {lang:?}: {s}");
             }

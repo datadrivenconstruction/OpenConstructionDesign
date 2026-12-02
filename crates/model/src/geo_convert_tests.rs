@@ -71,10 +71,19 @@ fn count(m: &Model, t: &str) -> i64 {
 
 /// Row counts of the touched tables, mesh blobs and the journal length.
 fn state(m: &Model) -> (Vec<i64>, Vec<(i64, Vec<u8>, Vec<u8>)>, usize) {
-    let counts = ["mesh", "solid", "solid_host", "prop", "wall", "slab", "col", "beam"]
-        .iter()
-        .map(|t| count(m, t))
-        .collect();
+    let counts = [
+        "mesh",
+        "solid",
+        "solid_host",
+        "prop",
+        "wall",
+        "slab",
+        "col",
+        "beam",
+    ]
+    .iter()
+    .map(|t| count(m, t))
+    .collect();
     let mut st = m
         .sql()
         .prepare("SELECT id, positions, indices FROM mesh ORDER BY id")
@@ -101,16 +110,26 @@ fn solid_to_mesh_reports_tree_loss() {
         .add_solid(&boxy(l, rect(0.5, 0.25, 1.0, 0.75), -1.0, 4.0, true))
         .unwrap();
     assert!(
-        m.solid_cuts(v).unwrap().iter().any(|c| (c.kind.as_str(), c.id) == ("solid", s)),
+        m.solid_cuts(v)
+            .unwrap()
+            .iter()
+            .any(|c| (c.kind.as_str(), c.id) == ("solid", s)),
         "precondition: the void cuts the solid"
     );
     let req = ConvertRequest::new("solid", s, ConvertTo::Mesh);
     let dry = m.convert_kind_dry(&req).unwrap();
     assert!(has(&dry, "boolean tree"), "{dry:?}");
     assert!(has(&dry, "parameters"), "{dry:?}");
-    assert!(!has(&dry, "curved faces"), "box has no curved faces: {dry:?}");
+    assert!(
+        !has(&dry, "curved faces"),
+        "box has no curved faces: {dry:?}"
+    );
     let tree = dry.loss.iter().find(|l| l.what == "boolean tree").unwrap();
-    assert!(tree.measure.starts_with("1 void cut(s)"), "{}", tree.measure);
+    assert!(
+        tree.measure.starts_with("1 void cut(s)"),
+        "{}",
+        tree.measure
+    );
 
     let before = state(&m);
     let (r, mesh) = m.convert_kind(&req).unwrap();
@@ -118,7 +137,10 @@ fn solid_to_mesh_reports_tree_loss() {
     assert_eq!(r.result_table, "mesh");
     assert!(m.solid(s).is_err(), "source solid replaced");
     let info = m.mesh_info(mesh).unwrap();
-    assert!((info.mesh.volume().abs() - 6.0).abs() < 1e-9, "uncut body kept");
+    assert!(
+        (info.mesh.volume().abs() - 6.0).abs() < 1e-9,
+        "uncut body kept"
+    );
     let mat: String = m
         .sql()
         .query_row(
@@ -164,7 +186,11 @@ fn mesh_fit_reports_tolerance() {
         .iter()
         .find(|l| l.what == "geometry beyond fit tolerance")
         .unwrap_or_else(|| panic!("{dry:?}"));
-    assert!(lost.measure.contains("tolerance 0.001 m"), "{}", lost.measure);
+    assert!(
+        lost.measure.contains("tolerance 0.001 m"),
+        "{}",
+        lost.measure
+    );
     // a looser tolerance accepts the same fit
     let mut loose = req.clone();
     loose.tol = 0.05;

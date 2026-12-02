@@ -4,11 +4,9 @@
 //! the whole app in hand, from the one `PanelUi`; the actions run after the draw.
 
 use super::kit::{self, space, Button, Tone};
-use super::modes::{
-    build_step, AiMode, BuildForm, BuildStep, Layout, Preview, OUTPUTS,
-};
-use super::{chat, checks, logic, preview, Action, Cx, Facts, PanelUi, PANEL};
 use super::modes::AiFold;
+use super::modes::{build_step, AiMode, BuildForm, BuildStep, Layout, Preview, OUTPUTS};
+use super::{chat, checks, logic, preview, Action, Cx, Facts, PanelUi, PANEL};
 use crate::shell::{fold, EditorApp};
 use ddc_ai::Mode;
 use ddc_model::ElKey;
@@ -58,7 +56,11 @@ pub(super) struct Offer {
 pub(super) fn offer(app: &EditorApp, form: &BuildForm) -> Offer {
     let has = |id: &str| app.handlers.contains_key(id);
     let label = |id: &'static str| {
-        let key = app.sh.reg.get(id).map_or(format!("cmd.{id}"), |c| c.label_key());
+        let key = app
+            .sh
+            .reg
+            .get(id)
+            .map_or(format!("cmd.{id}"), |c| c.label_key());
         (id, app.sh.cat.t(&key))
     };
     let deliver = has(DELIVER);
@@ -72,13 +74,21 @@ pub(super) fn offer(app: &EditorApp, form: &BuildForm) -> Offer {
     let files = if deliver {
         vec![label(DELIVER)]
     } else {
-        form.output_cmds().filter(|&id| has(id)).map(|id| label(id)).collect()
+        form.output_cmds()
+            .filter(|&id| has(id))
+            .map(|id| label(id))
+            .collect()
     };
     Offer {
         drawings: pick(DRAWINGS),
         files,
         ifc: pick("data.export_ifc"),
-        first_sheet: app.ed.model.sheets().ok().and_then(|v| v.first().map(|s| s.0)),
+        first_sheet: app
+            .ed
+            .model
+            .sheets()
+            .ok()
+            .and_then(|v| v.first().map(|s| s.0)),
     }
 }
 
@@ -114,7 +124,10 @@ fn frame(
     if let Some(c) = side_rail(app, ctx, lay) {
         cmds.push(c);
     }
-    let keys = (app.fold_keys(fold::CMD_AI_WORK), app.fold_keys(fold::CMD_AI_PREVIEW));
+    let keys = (
+        app.fold_keys(fold::CMD_AI_WORK),
+        app.fold_keys(fold::CMD_AI_PREVIEW),
+    );
     {
         let sh = &mut app.sh;
         let (th, cat, icons) = (&sh.theme, &sh.cat, &mut sh.icons);
@@ -127,7 +140,9 @@ fn frame(
         };
         if lay.work.is_positive() {
             let mut ui = layer_ui(ctx, "ddc.ai.modes.work", lay.work);
-            work(&mut ui, st, &cx, icons, &facts, mode, &offer, &mut acts, &mut hot);
+            work(
+                &mut ui, st, &cx, icons, &facts, mode, &offer, &mut acts, &mut hot,
+            );
         }
         if lay.grip.is_positive() && grip(ctx, st, lay, th) {
             cmds.push(fold::CMD_AI_WORK);
@@ -228,7 +243,11 @@ fn status(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, connected: bool) {
     ui.horizontal_wrapped(|ui| {
         let (key, tone) = if !connected {
             ("ai_modes.status.off", Tone::Warning)
-        } else if st.profiles.get(st.profile).is_some_and(super::connect::is_local) {
+        } else if st
+            .profiles
+            .get(st.profile)
+            .is_some_and(super::connect::is_local)
+        {
             ("ai_modes.status.local", Tone::Success)
         } else {
             ("ai_modes.status.cloud", Tone::Accent)
@@ -253,10 +272,14 @@ fn quick_requests(
 ) {
     let (th, cat) = (cx.th, cx.cat);
     ui.horizontal_wrapped(|ui| {
-        if has_plan && chip(ui, th, Button::quiet(&cat.t("ai_modes.chat.edit_request")).tooltip(
-            &cat.t("ai_modes.chat.edit_request_tip"),
-            "",
-        )) {
+        if has_plan
+            && chip(
+                ui,
+                th,
+                Button::quiet(&cat.t("ai_modes.chat.edit_request"))
+                    .tooltip(&cat.t("ai_modes.chat.edit_request_tip"), ""),
+            )
+        {
             acts.push(Action::EditRequest);
         }
         if !ready {
@@ -264,7 +287,10 @@ fn quick_requests(
         }
         if ddc_ai::catalog::find(SET_TOOL).is_some() {
             if chip(ui, th, Button::quiet(&cat.t("ai_modes.chat.drawings"))) {
-                acts.push(Action::Send(cat.t("ai_modes.chat.drawings_prompt"), Mode::Propose));
+                acts.push(Action::Send(
+                    cat.t("ai_modes.chat.drawings_prompt"),
+                    Mode::Propose,
+                ));
             }
         } else if let Some((id, label)) = &offer.drawings {
             if chip(ui, th, Button::quiet(label)) {
@@ -277,7 +303,11 @@ fn quick_requests(
             }
         }
         let check_tip = cat.t("ai_modes.chat.check_tip");
-        if chip(ui, th, Button::quiet(&cat.t("ai_modes.chat.check")).tooltip(&check_tip, "")) {
+        if chip(
+            ui,
+            th,
+            Button::quiet(&cat.t("ai_modes.chat.check")).tooltip(&check_tip, ""),
+        ) {
             acts.push(Action::CheckInReview);
         }
     });
@@ -322,7 +352,10 @@ fn setup(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
             }
             ui.add_space(space::MD);
             ui.horizontal_wrapped(|ui| {
-                if Button::primary(&cat.t("ai_modes.setup.connect")).show(ui, th).clicked() {
+                if Button::primary(&cat.t("ai_modes.setup.connect"))
+                    .show(ui, th)
+                    .clicked()
+                {
                     acts.push(Action::OpenSettings);
                 }
                 let mcp_label = cat.t("ai_modes.setup.mcp");
@@ -380,7 +413,13 @@ fn build(
     hot: &mut Option<Vec<ElKey>>,
 ) {
     let busy = f.busy || st.starting;
-    let step = build_step(&st.log, pending, busy, st.modes.fresh, offer.first_sheet.is_some());
+    let step = build_step(
+        &st.log,
+        pending,
+        busy,
+        st.modes.fresh,
+        offer.first_sheet.is_some(),
+    );
     stepper(ui, cx, step);
     ui.add_space(space::SM);
     match step {
@@ -408,14 +447,20 @@ fn build(
                         .show(ui, th)
                         .clicked()
                 {
-                    acts.push(Action::Send(cat.t("ai_modes.build.fix_prompt"), Mode::Propose));
+                    acts.push(Action::Send(
+                        cat.t("ai_modes.build.fix_prompt"),
+                        Mode::Propose,
+                    ));
                 }
             };
             chat::dialog(ui, st, cx, icons, f, acts, hot, true, Some(&mut row));
         }
         BuildStep::Drawings => {
             let next: Vec<_> = offer.drawings.iter().cloned().collect();
-            let keys = ["ai_modes.build.drawings.title", "ai_modes.build.drawings.hint"];
+            let keys = [
+                "ai_modes.build.drawings.title",
+                "ai_modes.build.drawings.hint",
+            ];
             next_card(ui, st, cx, keys, &next, acts);
             ui.add_space(space::SM);
             chat::dialog(ui, st, cx, icons, f, acts, hot, false, None);
@@ -442,11 +487,25 @@ fn stepper(ui: &mut Ui, cx: &Cx<'_>, step: BuildStep) {
             } else {
                 (format!("{}", i + 1), th.c("text.disabled"))
             };
-            let text_color = if i == at { th.c("text.primary") } else { th.c("text.secondary") };
+            let text_color = if i == at {
+                th.c("text.primary")
+            } else {
+                th.c("text.secondary")
+            };
             // whole words: a wrapped row moves a step down, it never splits its number or name
             let keep = |ui: &mut Ui, t: RichText| ui.add(egui::Label::new(t).extend());
-            keep(ui, RichText::new(mark).font(th.font(Role::BodyStrong)).color(color));
-            keep(ui, RichText::new(cat.t(s.key())).font(th.font(Role::Label)).color(text_color));
+            keep(
+                ui,
+                RichText::new(mark)
+                    .font(th.font(Role::BodyStrong))
+                    .color(color),
+            );
+            keep(
+                ui,
+                RichText::new(cat.t(s.key()))
+                    .font(th.font(Role::Label))
+                    .color(text_color),
+            );
             if i + 1 < BuildStep::ALL.len() {
                 keep(ui, RichText::new("\u{2192}").color(th.c("text.disabled")));
             }
@@ -639,12 +698,19 @@ fn next_card(
             ui.add_space(space::SM);
             ui.horizontal_wrapped(|ui| {
                 for (i, (id, name)) in cmds.iter().enumerate() {
-                    let b = if i == 0 { Button::primary(name) } else { Button::secondary(name) };
+                    let b = if i == 0 {
+                        Button::primary(name)
+                    } else {
+                        Button::secondary(name)
+                    };
                     if b.show(ui, th).clicked() {
                         acts.push(Action::Command(*id));
                     }
                 }
-                if Button::quiet(&cat.t("ai_modes.build.new_brief")).show(ui, th).clicked() {
+                if Button::quiet(&cat.t("ai_modes.build.new_brief"))
+                    .show(ui, th)
+                    .clicked()
+                {
                     st.modes.fresh = true;
                     st.modes.focus_brief = true;
                 }
@@ -694,8 +760,16 @@ fn review(
         let y = resp.interact_pointer_pos().map_or(line.center().y, |p| p.y);
         st.modes.review_split = ((y - r.top()) / room).clamp(0.1, 0.9);
     }
-    let c = if resp.hovered() || resp.dragged() { th.c("accent") } else { th.c("border.subtle") };
-    ui.painter().hline(line.x_range(), line.center().y, egui::Stroke::new(stroke::HAIRLINE, c));
+    let c = if resp.hovered() || resp.dragged() {
+        th.c("accent")
+    } else {
+        th.c("border.subtle")
+    };
+    ui.painter().hline(
+        line.x_range(),
+        line.center().y,
+        egui::Stroke::new(stroke::HAIRLINE, c),
+    );
     let mut down = ui.new_child(UiBuilder::new().max_rect(bottom));
     down.set_clip_rect(bottom.intersect(ui.clip_rect()));
     kit::caption(&mut down, th, &cx.cat.t("ai_modes.review.ask"));
@@ -733,18 +807,36 @@ fn counters(ui: &mut Ui, cx: &Cx<'_>, n: [usize; 3]) {
 fn grip(ctx: &egui::Context, st: &mut PanelUi, lay: &Layout, th: &ddc_ui::Theme) -> bool {
     let ui = layer_ui(ctx, "ddc.ai.modes.grip", lay.grip);
     let resp = ui
-        .interact(lay.grip, ui.id().with("grip"), egui::Sense::click_and_drag())
+        .interact(
+            lay.grip,
+            ui.id().with("grip"),
+            egui::Sense::click_and_drag(),
+        )
         .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
     let total = lay.view.right() - lay.work.left();
     if resp.dragged() && total > 0.0 {
-        let x = resp.interact_pointer_pos().map_or(lay.grip.center().x, |p| p.x);
+        let x = resp
+            .interact_pointer_pos()
+            .map_or(lay.grip.center().x, |p| p.x);
         st.modes.split = ((x - lay.work.left()) / total).clamp(0.2, 0.8);
     }
     let on = resp.hovered() || resp.dragged();
-    let c = if on { th.c("accent") } else { th.c("border.subtle") };
-    let w = if on { stroke::INDICATOR } else { stroke::HAIRLINE };
+    let c = if on {
+        th.c("accent")
+    } else {
+        th.c("border.subtle")
+    };
+    let w = if on {
+        stroke::INDICATOR
+    } else {
+        stroke::HAIRLINE
+    };
     ui.painter().rect_filled(lay.grip, 0.0, th.c("bg.panel"));
-    ui.painter().vline(lay.grip.center().x, lay.grip.y_range(), egui::Stroke::new(w, c));
+    ui.painter().vline(
+        lay.grip.center().x,
+        lay.grip.y_range(),
+        egui::Stroke::new(w, c),
+    );
     resp.double_clicked()
 }
 
@@ -756,16 +848,30 @@ fn side_rail(app: &mut EditorApp, ctx: &egui::Context, lay: &Layout) -> Option<&
     }
     let work = lay.folded == AiFold::Work;
     let (icon, title, tip, cmd) = if work {
-        (ddc_ui::icons::ctl::AI, "layout_fold.ai.work", "layout_fold.ai.work.show", fold::CMD_AI_WORK)
+        (
+            ddc_ui::icons::ctl::AI,
+            "layout_fold.ai.work",
+            "layout_fold.ai.work.show",
+            fold::CMD_AI_WORK,
+        )
     } else {
-        ("plan-view", "layout_fold.ai.preview", "layout_fold.ai.preview.show", fold::CMD_AI_PREVIEW)
+        (
+            "plan-view",
+            "layout_fold.ai.preview",
+            "layout_fold.ai.preview.show",
+            fold::CMD_AI_PREVIEW,
+        )
     };
     // too narrow for both: the preview comes back in place of the work column
     let narrow = !work && app.prefs.fold.ai != AiFold::Preview;
     let cmd = if narrow { fold::CMD_AI_WORK } else { cmd };
     let keys = app.fold_keys(cmd);
     let (title, tip) = (app.sh.cat.t(title), app.sh.cat.t(tip));
-    let edge = if work { fold::Edge::Left } else { fold::Edge::Right };
+    let edge = if work {
+        fold::Edge::Left
+    } else {
+        fold::Edge::Right
+    };
     let mut ui = layer_ui(ctx, "ddc.ai.modes.rail", lay.rail);
     let text = fold::RailText {
         icon,
@@ -776,7 +882,16 @@ fn side_rail(app: &mut EditorApp, ctx: &egui::Context, lay: &Layout) -> Option<&
     let sh = &mut app.sh;
     let hold = &mut app.chrome.fold.hold_ai;
     let id = egui::Id::new("ddc.ai.modes.rail");
-    let out = fold::rail(&mut ui, lay.rail, id, &sh.theme, &mut sh.icons, &text, edge, hold);
+    let out = fold::rail(
+        &mut ui,
+        lay.rail,
+        id,
+        &sh.theme,
+        &mut sh.icons,
+        &text,
+        edge,
+        hold,
+    );
     (out.clicked || out.held).then_some(cmd)
 }
 
@@ -831,7 +946,11 @@ fn preview_bar(
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
     let draft = preview::rev() != 0 && f.plan.is_some();
-    let title = if draft { "ai_modes.preview.draft" } else { "ai_modes.preview.model" };
+    let title = if draft {
+        "ai_modes.preview.draft"
+    } else {
+        "ai_modes.preview.model"
+    };
     kit::caption(&mut ui, th, &cat.t(title));
     ui.add_space(space::SM);
     let plan = cat.t("ai_modes.preview.plan");
@@ -843,7 +962,10 @@ fn preview_bar(
         items.push(sheet.as_str());
         kinds.push(Preview::Sheet);
     }
-    let sel = kinds.iter().position(|k| *k == st.modes.preview).unwrap_or(0);
+    let sel = kinds
+        .iter()
+        .position(|k| *k == st.modes.preview)
+        .unwrap_or(0);
     if let Some(i) = widgets::segmented(&mut ui, th, &items, sel) {
         if kinds[i] != st.modes.preview {
             acts.push(Action::Preview(kinds[i], first_sheet));
@@ -851,6 +973,11 @@ fn preview_bar(
     }
     if draft {
         ui.add_space(space::SM);
-        kit::badge(&mut ui, th, &cat.t("ai_modes.preview.untouched"), Tone::Accent);
+        kit::badge(
+            &mut ui,
+            th,
+            &cat.t("ai_modes.preview.untouched"),
+            Tone::Accent,
+        );
     }
 }

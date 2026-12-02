@@ -491,8 +491,14 @@ mod tests {
 
     #[test]
     fn faded_pairs_contrast_both_themes() {
-        for (fg, a) in [("preview", fade::ZONE_EDGE), ("text.secondary", fade::MESH_EDGE)] {
-            assert!(FADED_PAIRS.contains(&(fg, a, "canvas.paper")), "{fg} missing");
+        for (fg, a) in [
+            ("preview", fade::ZONE_EDGE),
+            ("text.secondary", fade::MESH_EDGE),
+        ] {
+            assert!(
+                FADED_PAIRS.contains(&(fg, a, "canvas.paper")),
+                "{fg} missing"
+            );
         }
         faded_pairs_pass_aa();
     }
@@ -512,10 +518,14 @@ mod tests {
     /// Every semantic name is a key of both theme blocks of the embedded tokens.
     #[test]
     fn sem_names_match_tokens_json() {
-        let v: Value = serde_json::from_str(include_str!("../../../docs/design/tokens.json")).unwrap();
+        let v: Value =
+            serde_json::from_str(include_str!("../../../docs/design/tokens.json")).unwrap();
         let txt = v.to_string();
         for n in SEM_NAMES {
-            assert!(txt.matches(&format!("\"{n}\"")).count() >= 2, "{n} missing in a theme");
+            assert!(
+                txt.matches(&format!("\"{n}\"")).count() >= 2,
+                "{n} missing in a theme"
+            );
         }
         for mode in MODES {
             Sem::resolve(&Tokens::embedded().unwrap(), mode).unwrap();

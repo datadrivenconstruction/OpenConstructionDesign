@@ -15,8 +15,8 @@ use egui::{self, RichText};
 
 use super::job::{Backups, WritePlan};
 use crate::editor::Sel;
-use crate::ui_kit as kit;
 use crate::shell::EditorApp;
+use crate::ui_kit as kit;
 
 /// The strip folds to the status bar after this long.
 const STRIP_LIFE: Duration = Duration::from_secs(10);
@@ -337,18 +337,22 @@ pub fn strip_ui(a: &mut EditorApp, ctx: &egui::Context) {
                         };
                         ui.label(RichText::new(st.text.as_str()).color(color));
                         if st.file.is_some() {
-                            folder = kit::secondary_button(ui, c.t("save.btn.open_folder")).clicked();
+                            folder =
+                                kit::secondary_button(ui, c.t("save.btn.open_folder")).clicked();
                         }
                         if st.can_use_original {
-                            original = kit::secondary_button(ui, c.t("save.btn.use_original")).clicked();
+                            original =
+                                kit::secondary_button(ui, c.t("save.btn.use_original")).clicked();
                         }
                         if st.can_relocate {
-                            relocate = kit::secondary_button(ui, c.t("save.btn.choose_location")).clicked();
+                            relocate = kit::secondary_button(ui, c.t("save.btn.choose_location"))
+                                .clicked();
                         }
                         if st.has_report {
                             report = kit::secondary_button(ui, c.t("save.btn.report")).clicked();
                         }
-                        close = ddc_ui::widgets::close_button(ui, &c.t("save_report.close")).clicked();
+                        close =
+                            ddc_ui::widgets::close_button(ui, &c.t("save_report.close")).clicked();
                     });
                 });
         });
@@ -387,71 +391,75 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
     let num = |ui: &mut egui::Ui, key: &str, n: u64| {
         ui.label(c.tf(key, &[("n", n.to_string().as_str())]));
     };
-    crate::ui_kit::Dialog::new("save.report", c.t("save.report.title"), crate::ui_kit::DialogSize::Tool)
-        .open(&mut open)
-        .show(ctx, |ui| {
-            ui.label(rep.line(c));
+    crate::ui_kit::Dialog::new(
+        "save.report",
+        c.t("save.report.title"),
+        crate::ui_kit::DialogSize::Tool,
+    )
+    .open(&mut open)
+    .show(ctx, |ui| {
+        ui.label(rep.line(c));
+        ui.separator();
+        ui.strong(c.t("save.report.written"));
+        for (k, n) in &rep.by_kind {
+            ui.label(format!("{k}: {n}"));
+        }
+        num(ui, "save.report.proxies", rep.proxies);
+        ui.separator();
+        ui.strong(c.t("save.report.ids"));
+        num(ui, "save.report.ids_kept", rep.ids_kept);
+        num(ui, "save.report.ids_new", rep.ids_new);
+        num(ui, "save.report.ids_conflict", rep.ids_conflict);
+        if rep.target_changed {
             ui.separator();
-            ui.strong(c.t("save.report.written"));
-            for (k, n) in &rep.by_kind {
-                ui.label(format!("{k}: {n}"));
-            }
-            num(ui, "save.report.proxies", rep.proxies);
+            ui.label(c.t("save.report.target_changed"));
+        }
+        if rep.replaced_unknown {
             ui.separator();
-            ui.strong(c.t("save.report.ids"));
-            num(ui, "save.report.ids_kept", rep.ids_kept);
-            num(ui, "save.report.ids_new", rep.ids_new);
-            num(ui, "save.report.ids_conflict", rep.ids_conflict);
-            if rep.target_changed {
-                ui.separator();
-                ui.label(c.t("save.report.target_changed"));
-            }
-            if rep.replaced_unknown {
-                ui.separator();
-                ui.label(c.t("save.report.replaced_unknown"));
-            }
-            if let Some(p) = &rep.prev {
-                ui.weak(c.tf("save.report.prev", &[("path", p.as_str())]));
-            }
-            ui.separator();
-            ui.strong(c.tf(
-                "save.report.not",
-                &[("n", rep.not_written_total.to_string().as_str())],
-            ));
-            egui::ScrollArea::vertical()
-                .max_height(240.0)
-                .show(ui, |ui| {
-                    for r in &rep.not_written {
-                        let reason = c.t(&r.reason);
-                        let id = r.id.map_or(String::new(), |i| format!(" {i}"));
-                        let text = format!("{}{id}: {reason}", r.kind);
-                        // the button is placed first, at the right: a long reason wraps in what
-                        // it leaves instead of pushing the button out of the row
-                        let right = egui::Layout::right_to_left(egui::Align::Min);
-                        ui.with_layout(right, |ui| {
-                            if r.reason == REASON_LINK
-                                && kit::secondary_button(ui, c.t("ifc_patch.drop")).clicked()
-                            {
-                                drop_kind = r.id.map(|i| (r.kind.clone(), i));
+            ui.label(c.t("save.report.replaced_unknown"));
+        }
+        if let Some(p) = &rep.prev {
+            ui.weak(c.tf("save.report.prev", &[("path", p.as_str())]));
+        }
+        ui.separator();
+        ui.strong(c.tf(
+            "save.report.not",
+            &[("n", rep.not_written_total.to_string().as_str())],
+        ));
+        egui::ScrollArea::vertical()
+            .max_height(240.0)
+            .show(ui, |ui| {
+                for r in &rep.not_written {
+                    let reason = c.t(&r.reason);
+                    let id = r.id.map_or(String::new(), |i| format!(" {i}"));
+                    let text = format!("{}{id}: {reason}", r.kind);
+                    // the button is placed first, at the right: a long reason wraps in what
+                    // it leaves instead of pushing the button out of the row
+                    let right = egui::Layout::right_to_left(egui::Align::Min);
+                    ui.with_layout(right, |ui| {
+                        if r.reason == REASON_LINK
+                            && kit::secondary_button(ui, c.t("ifc_patch.drop")).clicked()
+                        {
+                            drop_kind = r.id.map(|i| (r.kind.clone(), i));
+                        }
+                        let left = egui::Layout::top_down(egui::Align::Min);
+                        ui.with_layout(left, |ui| match r.id.and_then(|i| sel_of(&r.kind, i)) {
+                            Some(s) => {
+                                if ui.link(text).clicked() {
+                                    pick = Some(s);
+                                }
                             }
-                            let left = egui::Layout::top_down(egui::Align::Min);
-                            ui.with_layout(left, |ui| match r.id.and_then(|i| sel_of(&r.kind, i)) {
-                                Some(s) => {
-                                    if ui.link(text).clicked() {
-                                        pick = Some(s);
-                                    }
-                                }
-                                None => {
-                                    ui.label(text);
-                                }
-                            });
+                            None => {
+                                ui.label(text);
+                            }
                         });
-                    }
-                    for w in &rep.warnings {
-                        ui.weak(w.as_str());
-                    }
-                });
-        });
+                    });
+                }
+                for w in &rep.warnings {
+                    ui.weak(w.as_str());
+                }
+            });
+    });
     if let Some(s) = pick {
         a.ed.selection = vec![s];
     }
@@ -506,7 +514,9 @@ fn drop_links(a: &mut EditorApp, kind: &str, row: i64) {
             .not_written_total
             .saturating_sub((before - r.not_written.len()) as u64);
     }
-    let n = dropped.load(std::sync::atomic::Ordering::Relaxed).to_string();
+    let n = dropped
+        .load(std::sync::atomic::Ordering::Relaxed)
+        .to_string();
     a.ed.status = Some(a.sh.cat.tf("ifc_patch.drop_done", &[("n", n.as_str())]));
 }
 

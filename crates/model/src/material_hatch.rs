@@ -83,9 +83,13 @@ mod tests {
 
     #[test]
     fn every_listed_local_word_names_a_class() {
-        let j: serde_json::Value = serde_json::from_str(include_str!("../data/material_words.json")).unwrap();
+        let j: serde_json::Value =
+            serde_json::from_str(include_str!("../data/material_words.json")).unwrap();
         for (class, langs) in j.as_object().unwrap() {
-            assert!(crate::material_look::look_by_key(class).is_some(), "{class}");
+            assert!(
+                crate::material_look::look_by_key(class).is_some(),
+                "{class}"
+            );
             for (lang, ws) in langs.as_object().unwrap() {
                 for w in ws.as_array().unwrap().iter().filter_map(|w| w.as_str()) {
                     assert!(look_of(w).is_some(), "{class}/{lang}: {w}");

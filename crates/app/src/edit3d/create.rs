@@ -234,12 +234,14 @@ impl Create {
 
 /// Beam/column profile: the first in the project or a standard one (then +1 operation).
 pub fn member_type(m: &mut Model) -> Result<(i64, usize), Error> {
-    m.default_member_type().map(|(id, made)| (id, usize::from(made)))
+    m.default_member_type()
+        .map(|(id, made)| (id, usize::from(made)))
 }
 
 /// Slab type: the first in the project or a standard one.
 pub fn slab_type(m: &mut Model) -> Result<(i64, usize), Error> {
-    m.default_slab_type().map(|(id, made)| (id, usize::from(made)))
+    m.default_slab_type()
+        .map(|(id, made)| (id, usize::from(made)))
 }
 
 /// Write to the model; Ok(n) is the number of operations.
@@ -376,10 +378,17 @@ mod tests {
             let mut c = Create::new(Kind::Floor);
             let mut cx = ctx();
             cx.close_tol = tol;
-            for p in [Vec3::ZERO, Vec3::X, Vec3::new(1.0, 1.0, 0.0), Vec3::new(0.0, 1.0, 0.0)] {
+            for p in [
+                Vec3::ZERO,
+                Vec3::X,
+                Vec3::new(1.0, 1.0, 0.0),
+                Vec3::new(0.0, 1.0, 0.0),
+            ] {
                 assert_eq!(c.click(&cx, &wp, p).unwrap(), Step::More, "tol {tol}");
             }
-            let Step::Done(New::Slab(s)) = c.finish(&cx, &wp).unwrap() else { panic!() };
+            let Step::Done(New::Slab(s)) = c.finish(&cx, &wp).unwrap() else {
+                panic!()
+            };
             assert_eq!(s.outer.len(), 4, "tol {tol}");
         }
     }

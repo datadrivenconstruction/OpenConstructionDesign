@@ -73,7 +73,11 @@ impl Logo {
             return Err(LogoError::Aspect);
         }
         if long <= STORE_SIDE {
-            return Ok(Logo { width, height, rgba });
+            return Ok(Logo {
+                width,
+                height,
+                rgba,
+            });
         }
         let f = f64::from(STORE_SIDE) / f64::from(long);
         let dw = ((f64::from(width) * f).round() as u32).max(1);
@@ -104,7 +108,9 @@ impl Logo {
             return Err(LogoError::TooLarge);
         }
         let mut buf = vec![0u8; reader.output_buffer_size()];
-        let fr = reader.next_frame(&mut buf).map_err(|_| LogoError::Corrupt)?;
+        let fr = reader
+            .next_frame(&mut buf)
+            .map_err(|_| LogoError::Corrupt)?;
         let d = &buf[..fr.buffer_size()];
         let rgba: Vec<u8> = match fr.color_type {
             png::ColorType::Rgba => d.to_vec(),
@@ -130,7 +136,8 @@ impl Logo {
             enc.set_color(png::ColorType::Rgba);
             enc.set_depth(png::BitDepth::Eight);
             let mut w = enc.write_header().expect("PNG header into memory");
-            w.write_image_data(&self.rgba).expect("PNG data into memory");
+            w.write_image_data(&self.rgba)
+                .expect("PNG data into memory");
         }
         out
     }
@@ -249,8 +256,14 @@ mod tests {
 
     #[test]
     fn invalid_pictures_get_a_named_error() {
-        assert_eq!(Logo::from_rgba(0, 4, vec![]).unwrap_err(), LogoError::Corrupt);
-        assert_eq!(Logo::from_rgba(2, 2, vec![0; 3]).unwrap_err(), LogoError::Corrupt);
+        assert_eq!(
+            Logo::from_rgba(0, 4, vec![]).unwrap_err(),
+            LogoError::Corrupt
+        );
+        assert_eq!(
+            Logo::from_rgba(2, 2, vec![0; 3]).unwrap_err(),
+            LogoError::Corrupt
+        );
         assert_eq!(
             Logo::from_rgba(2, 2, solid(2, 2, [1, 2, 3, 0])).unwrap_err(),
             LogoError::Empty
@@ -259,7 +272,10 @@ mod tests {
             Logo::from_rgba(200, 10, solid(200, 10, [1, 2, 3, 255])).unwrap_err(),
             LogoError::Aspect
         );
-        assert_eq!(Logo::from_png(b"GIF89a").unwrap_err(), LogoError::Unsupported);
+        assert_eq!(
+            Logo::from_png(b"GIF89a").unwrap_err(),
+            LogoError::Unsupported
+        );
         assert_eq!(
             Logo::from_png(&[0x89, b'P', b'N', b'G', 1, 2, 3]).unwrap_err(),
             LogoError::Corrupt

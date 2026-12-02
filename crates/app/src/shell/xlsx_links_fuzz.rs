@@ -43,7 +43,9 @@ struct World {
 }
 
 fn count(m: &Model, table: &str) -> i64 {
-    m.sql().query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+        .unwrap()
 }
 
 fn counts(m: &Model) -> [i64; 3] {
@@ -51,7 +53,9 @@ fn counts(m: &Model) -> [i64; 3] {
 }
 
 fn first_id(m: &Model, table: &str) -> i64 {
-    m.sql().query_row(&format!("SELECT min(id) FROM {table}"), [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row(&format!("SELECT min(id) FROM {table}"), [], |r| r.get(0))
+        .unwrap()
 }
 
 /// A project with 4 walls, 2 rooms and 2 levels, exported to a book that then gets
@@ -65,19 +69,46 @@ fn world(tag: &str, seed: u64, extra: [usize; 3]) -> World {
     let (lv, ty) = (ed.level, ed.types[1].id);
     let p = [(0., 0.), (6., 0.), (6., 4.), (0., 4.)];
     for i in 0..4 {
-        let spec = WallSpec { a: p[i], b: p[(i + 1) % 4], level: lv, base_offset: 0.0, height: 3.0, wall_type: ty, offset0: None };
+        let spec = WallSpec {
+            a: p[i],
+            b: p[(i + 1) % 4],
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: ty,
+            offset0: None,
+        };
         ed.model.add_wall(&spec).unwrap();
     }
     for (name, number, point) in [("Hall", "101", (1.0, 1.0)), ("Office", "102", (5.0, 3.0))] {
-        let spec = RoomSpec { level: lv, name: name.into(), number: number.into(), point, height: 2.7 };
+        let spec = RoomSpec {
+            level: lv,
+            name: name.into(),
+            number: number.into(),
+            point,
+            height: 2.7,
+        };
         ed.model.add_room(&spec).unwrap();
     }
     ed.model.add_level("L2", 3.0).unwrap();
     ed.reload().unwrap();
     let book = dir.join("book.xlsx");
-    assert!(matches!(xlsx_job::export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
-    let rows = [1 + extra[0] as i64, 1 + extra[1] as i64, 1 + extra[2] as i64];
-    let w = World { base: counts(&ed.model), ed, dir, book, rows };
+    assert!(matches!(
+        xlsx_job::export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+        Outcome::Done
+    ));
+    let rows = [
+        1 + extra[0] as i64,
+        1 + extra[1] as i64,
+        1 + extra[2] as i64,
+    ];
+    let w = World {
+        base: counts(&ed.model),
+        ed,
+        dir,
+        book,
+        rows,
+    };
     w.append_rows();
     w
 }
@@ -130,7 +161,11 @@ impl World {
     }
 
     fn preview_added(&mut self) -> usize {
-        XlsxPreview::load(&mut self.ed.model, &self.book, false).unwrap().report.counts().added
+        XlsxPreview::load(&mut self.ed.model, &self.book, false)
+            .unwrap()
+            .report
+            .counts()
+            .added
     }
 
     /// A plain re-export: the rows an Apply created get their ids. While the book holds new rows
@@ -145,20 +180,39 @@ impl World {
                 panic!("re-export over {fresh} rows no Apply made: {o:?}");
             };
             let items = xlsx::loss_items(e).unwrap_or_else(|| panic!("not a loss question: {e}"));
-            assert!(items.iter().all(|i| i.contains("rows without an id")), "{items:?}");
-            assert_eq!(std::fs::read(&self.book).unwrap(), before, "a refused re-export wrote the book");
+            assert!(
+                items.iter().all(|i| i.contains("rows without an id")),
+                "{items:?}"
+            );
+            assert_eq!(
+                std::fs::read(&self.book).unwrap(),
+                before,
+                "a refused re-export wrote the book"
+            );
             return;
         }
         assert!(matches!(o, Outcome::Done), "re-export failed: {o:?}");
         let mut pv = XlsxPreview::linked(&self.book, false);
-        let tail = ApplyTail { created: 0, ..Default::default() };
-        apply_finish(self.ed.content_snap(), &mut self.ed.model, &mut pv, &tail, &Outcome::Done);
+        let tail = ApplyTail {
+            created: 0,
+            ..Default::default()
+        };
+        apply_finish(
+            self.ed.content_snap(),
+            &mut self.ed.model,
+            &mut pv,
+            &tail,
+            &Outcome::Done,
+        );
     }
 
     /// Save and open the project file again (the connection is closed first).
     fn reopen(&mut self) {
         let path = self.ed.model.db_path().expect("file model");
-        drop(std::mem::replace(&mut self.ed.model, Model::open(":memory:").unwrap()));
+        drop(std::mem::replace(
+            &mut self.ed.model,
+            Model::open(":memory:").unwrap(),
+        ));
         self.ed.model = Model::open(&path).unwrap();
         self.ed.reload().unwrap();
     }
@@ -171,7 +225,11 @@ impl World {
 }
 
 fn limit(w: &World) -> [i64; 3] {
-    [w.base[0] + w.rows[0], w.base[1] + w.rows[1], w.base[2] + w.rows[2]]
+    [
+        w.base[0] + w.rows[0],
+        w.base[1] + w.rows[1],
+        w.base[2] + w.rows[2],
+    ]
 }
 
 fn ctx(seed: u64, log: &[&str]) -> String {
@@ -185,7 +243,11 @@ fn walk(seed: u64, steps: usize) {
     let mut w = world("walk", seed, extra);
     let lim = limit(&w);
     let rows = w.preview_added();
-    assert_eq!(rows as i64, w.rows.iter().sum::<i64>(), "setup: every appended row is offered as new, seed {seed}");
+    assert_eq!(
+        rows as i64,
+        w.rows.iter().sum::<i64>(),
+        "setup: every appended row is offered as new, seed {seed}"
+    );
     let mut log: Vec<&str> = vec![];
     // the model is exactly as the last Apply left it: another Apply has nothing to create
     let mut settled = false;
@@ -197,9 +259,19 @@ fn walk(seed: u64, steps: usize) {
                 let refused = w.apply().is_err();
                 let after = counts(&w.ed.model);
                 if refused {
-                    assert_eq!(after, before, "a refused Apply changed the model, {}", ctx(seed, &log));
+                    assert_eq!(
+                        after,
+                        before,
+                        "a refused Apply changed the model, {}",
+                        ctx(seed, &log)
+                    );
                 } else if settled {
-                    assert_eq!(after, before, "second Apply of an unchanged book created elements, {}", ctx(seed, &log));
+                    assert_eq!(
+                        after,
+                        before,
+                        "second Apply of an unchanged book created elements, {}",
+                        ctx(seed, &log)
+                    );
                 }
                 settled = !refused;
             }
@@ -208,7 +280,12 @@ fn walk(seed: u64, steps: usize) {
                 let _ = w.apply();
                 let mid = counts(&w.ed.model);
                 let second = w.apply();
-                assert_eq!(counts(&w.ed.model), mid, "second Apply created elements, {}", ctx(seed, &log));
+                assert_eq!(
+                    counts(&w.ed.model),
+                    mid,
+                    "second Apply created elements, {}",
+                    ctx(seed, &log)
+                );
                 settled = second.is_ok();
             }
             3 => {
@@ -232,7 +309,14 @@ fn walk(seed: u64, steps: usize) {
         }
         let now = counts(&w.ed.model);
         for i in 0..3 {
-            assert!(now[i] <= lim[i], "{} has {} elements, at most {}, {}", SHEETS[i].1, now[i], lim[i], ctx(seed, &log));
+            assert!(
+                now[i] <= lim[i],
+                "{} has {} elements, at most {}, {}",
+                SHEETS[i].1,
+                now[i],
+                lim[i],
+                ctx(seed, &log)
+            );
         }
         let iss = w.ed.model.check_integrity().unwrap();
         assert!(iss.is_empty(), "integrity {iss:?}, {}", ctx(seed, &log));
@@ -261,15 +345,32 @@ fn links_fuzz_undo_then_apply_once() {
         let mut rng = Rng::new(seed);
         let mut w = world("undo", seed, [rng.below(3), rng.below(3), rng.below(3)]);
         let lim = limit(&w);
-        w.apply().unwrap_or_else(|e| panic!("seed {seed}: first Apply refused: {e}"));
+        w.apply()
+            .unwrap_or_else(|e| panic!("seed {seed}: first Apply refused: {e}"));
         let created = counts(&w.ed.model);
-        assert_eq!(created, lim, "seed {seed}: the first Apply creates every new row once");
+        assert_eq!(
+            created, lim,
+            "seed {seed}: the first Apply creates every new row once"
+        );
         // the creating Apply is undone: its rows are new again and the next Apply makes them once
         w.ed.undo();
-        assert_eq!(counts(&w.ed.model), w.base, "seed {seed}: one undo step removes everything the Apply made");
-        assert_eq!(w.preview_added() as i64, w.rows.iter().sum::<i64>(), "seed {seed}: undone rows are offered again");
-        w.apply().unwrap_or_else(|e| panic!("seed {seed}: Apply after undo refused: {e}"));
-        assert_eq!(counts(&w.ed.model), lim, "seed {seed}: Apply after undo creates the rows once");
+        assert_eq!(
+            counts(&w.ed.model),
+            w.base,
+            "seed {seed}: one undo step removes everything the Apply made"
+        );
+        assert_eq!(
+            w.preview_added() as i64,
+            w.rows.iter().sum::<i64>(),
+            "seed {seed}: undone rows are offered again"
+        );
+        w.apply()
+            .unwrap_or_else(|e| panic!("seed {seed}: Apply after undo refused: {e}"));
+        assert_eq!(
+            counts(&w.ed.model),
+            lim,
+            "seed {seed}: Apply after undo creates the rows once"
+        );
         w.apply().ok();
         assert_eq!(counts(&w.ed.model), lim, "seed {seed}: and not twice");
         w.done();
@@ -288,15 +389,23 @@ fn plain_reexport_numbers_created_rows_and_keeps_typed_ones() {
     let typed = w.dir.join("typed.xlsx");
     let from = first_id(&w.ed.model, "wall");
     let caps = super::super::xlsx_style::style("en").captions;
-    let tweaks = [(caps["ax"].as_str(), C::Num(50.0)), (caps["bx"].as_str(), C::Num(52.0))];
+    let tweaks = [
+        (caps["ax"].as_str(), C::Num(50.0)),
+        (caps["bx"].as_str(), C::Num(52.0)),
+    ];
     xlsx::clone_row_as_new(&book, &typed, "Walls", from, &tweaks).unwrap();
     let applied = std::fs::read(&book).unwrap();
     std::fs::copy(&typed, &book).unwrap();
     let before = std::fs::read(&book).unwrap();
     let o = xlsx_job::export_sync(&w.ed.model, &book, xlsx::Units::Metric, "en");
-    let Outcome::Failed(e) = &o else { panic!("the typed row was dropped: {o:?}") };
+    let Outcome::Failed(e) = &o else {
+        panic!("the typed row was dropped: {o:?}")
+    };
     let items = xlsx::loss_items(e).unwrap_or_else(|| panic!("not a loss question: {e}"));
-    assert_eq!(items, vec!["1 rows without an id on sheet 'Walls'".to_string()]);
+    assert_eq!(
+        items,
+        vec!["1 rows without an id on sheet 'Walls'".to_string()]
+    );
     assert_eq!(std::fs::read(&book).unwrap(), before);
     // without the typed row the created rows alone are no loss: the export numbers them
     std::fs::write(&book, applied).unwrap();
@@ -304,7 +413,11 @@ fn plain_reexport_numbers_created_rows_and_keeps_typed_ones() {
     assert!(matches!(o, Outcome::Done), "{o:?}");
     let pv = XlsxPreview::load(&mut w.ed.model, &book, false).unwrap();
     assert_eq!(pv.report.counts().added, 0);
-    assert!(pv.report.made_rows.is_empty(), "every row has its id: {:?}", pv.report.made_rows);
+    assert!(
+        pv.report.made_rows.is_empty(),
+        "every row has its id: {:?}",
+        pv.report.made_rows
+    );
     assert_eq!(counts(&w.ed.model), lim);
     w.done();
 }
@@ -315,18 +428,35 @@ fn links_fuzz_reopen_keeps_record() {
         let mut rng = Rng::new(seed);
         let mut w = world("reopen", seed, [rng.below(3), rng.below(3), rng.below(3)]);
         let lim = limit(&w);
-        w.apply().unwrap_or_else(|e| panic!("seed {seed}: Apply refused: {e}"));
+        w.apply()
+            .unwrap_or_else(|e| panic!("seed {seed}: Apply refused: {e}"));
         assert_eq!(counts(&w.ed.model), lim);
         w.reopen();
-        assert_eq!(w.preview_added(), 0, "seed {seed}: reopened project offers the created rows again");
+        assert_eq!(
+            w.preview_added(),
+            0,
+            "seed {seed}: reopened project offers the created rows again"
+        );
         w.apply().ok();
-        assert_eq!(counts(&w.ed.model), lim, "seed {seed}: Apply after reopen created elements");
+        assert_eq!(
+            counts(&w.ed.model),
+            lim,
+            "seed {seed}: Apply after reopen created elements"
+        );
         // the re-export gives the rows their ids; reopening again and applying still creates nothing
         w.reexport();
         w.reopen();
-        assert_eq!(w.preview_added(), 0, "seed {seed}: re-exported book offers new rows");
+        assert_eq!(
+            w.preview_added(),
+            0,
+            "seed {seed}: re-exported book offers new rows"
+        );
         w.apply().ok();
-        assert_eq!(counts(&w.ed.model), lim, "seed {seed}: Apply after re-export and reopen created elements");
+        assert_eq!(
+            counts(&w.ed.model),
+            lim,
+            "seed {seed}: Apply after re-export and reopen created elements"
+        );
         w.done();
     }
 }

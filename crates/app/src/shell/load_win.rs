@@ -769,7 +769,11 @@ mod tests {
         // the first pass of a dialog only sizes it; the next one paints, the reader still held
         let mut f = |ctx: &egui::Context| window(&mut a, ctx);
         let probe = crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut f);
-        assert_eq!(a.chrome.load.view().unwrap().counts, (0, 0), "still nothing read");
+        assert_eq!(
+            a.chrome.load.view().unwrap().counts,
+            (0, 0),
+            "still nothing read"
+        );
         assert!(
             probe.text.iter().any(|t| t.contains("plan.dxf")),
             "{:?}",

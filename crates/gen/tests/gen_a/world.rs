@@ -41,14 +41,21 @@ fn every_country_builds_a_house_and_a_block_under_its_own_pack() {
                     continue;
                 }
             };
-            for rule in ["egress.max_travel", "light.glazing_floor", "fire.compartment_area"] {
+            for rule in [
+                "egress.max_travel",
+                "light.glazing_floor",
+                "fire.compartment_area",
+            ] {
                 if s.rules.source(rule) != Some(Layer::Norm) && s.rules.unlimited(rule).is_none() {
                     bad.push(format!("{id}/{name}: {rule} is not set by the pack"));
                 }
             }
             if let Some(r) = norms["core.max_riser"]["value"].as_f64() {
                 if s.max_riser > r + 1e-9 {
-                    bad.push(format!("{id}/{name}: riser {} over the pack's {r}", s.max_riser));
+                    bad.push(format!(
+                        "{id}/{name}: riser {} over the pack's {r}",
+                        s.max_riser
+                    ));
                 }
             }
             let p = match build_project(&s) {
@@ -60,15 +67,27 @@ fn every_country_builds_a_house_and_a_block_under_its_own_pack() {
             };
             let g = check_project(&s, &p);
             if !g.failures.is_empty() {
-                bad.push(format!("{id}/{name}: {:?}", g.failures.iter().take(3).collect::<Vec<_>>()));
+                bad.push(format!(
+                    "{id}/{name}: {:?}",
+                    g.failures.iter().take(3).collect::<Vec<_>>()
+                ));
             }
             let row = suite::measure(&b);
             if row.refused.is_some() || row.get("hard_failures") != Some(0.0) {
-                bad.push(format!("{id}/{name}: bench row {:?} {:?}", row.refused, row.get("hard_failures")));
+                bad.push(format!(
+                    "{id}/{name}: bench row {:?} {:?}",
+                    row.refused,
+                    row.get("hard_failures")
+                ));
             }
         }
     }
-    assert!(bad.is_empty(), "{} problems:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} problems:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
 
 #[test]
@@ -80,12 +99,30 @@ fn every_country_riser_limit_reaches_the_rules_even_a_loose_one() {
         let mut b = suite::read_brief(&dir.join("section_5.json"));
         b.spec["norms"] = norms;
         let s = parse_spec(&b.spec).unwrap();
-        assert_eq!(s.rules.resolve("core.max_riser"), Some((limit, Layer::Norm)), "{id}");
-        assert!(s.rules.cite("core.max_riser").unwrap().starts_with(&format!("{id} stair.riser_max")), "{id}");
+        assert_eq!(
+            s.rules.resolve("core.max_riser"),
+            Some((limit, Layer::Norm)),
+            "{id}"
+        );
+        assert!(
+            s.rules
+                .cite("core.max_riser")
+                .unwrap()
+                .starts_with(&format!("{id} stair.riser_max")),
+            "{id}"
+        );
         // a maximum: the stair keeps its comfortable riser when the country allows a steeper one
-        assert!((s.max_riser - limit.min(0.18)).abs() < 1e-9, "{id}: {}", s.max_riser);
+        assert!(
+            (s.max_riser - limit.min(0.18)).abs() < 1e-9,
+            "{id}: {}",
+            s.max_riser
+        );
         let why = ddc_gen::project::why::explain_project(&s, &build_project(&s).unwrap());
-        assert!(why.iter().any(|w| w.rule == "core.max_riser" && w.source.contains(id)), "{id}");
+        assert!(
+            why.iter()
+                .any(|w| w.rule == "core.max_riser" && w.source.contains(id)),
+            "{id}"
+        );
     }
 }
 
@@ -98,17 +135,30 @@ fn a_country_stair_width_raises_the_flights_and_the_check_holds_them_to_it() {
     let s = parse_spec(&b.spec).unwrap();
     assert!((s.stair_width - 1.1).abs() < 1e-9, "{}", s.stair_width);
     let p = build_project(&s).unwrap();
-    assert!(p.storeys.iter().flat_map(|st| &st.layout.stairs).all(|x| (x.width - 1.1).abs() < 1e-9));
-    assert!(!ddc_gen::project::nav::check(&s, &p).iter().any(|f| f.rule == "core.stair_width_house"));
+    assert!(p
+        .storeys
+        .iter()
+        .flat_map(|st| &st.layout.stairs)
+        .all(|x| (x.width - 1.1).abs() < 1e-9));
+    assert!(!ddc_gen::project::nav::check(&s, &p)
+        .iter()
+        .any(|f| f.rule == "core.stair_width_house"));
     let why = ddc_gen::project::why::explain_project(&s, &p);
-    assert!(why.iter().any(|w| w.rule == "core.stair_width_house" && w.source.contains(cite)), "{why:?}");
+    assert!(
+        why.iter()
+            .any(|w| w.rule == "core.stair_width_house" && w.source.contains(cite)),
+        "{why:?}"
+    );
     // a narrower flight the brief asks for is its own choice, and the check names the clause
     b.spec["stair"] = serde_json::json!({"width": 0.95});
     let s = parse_spec(&b.spec).unwrap();
     assert!((s.stair_width - 0.95).abs() < 1e-9);
     let p = build_project(&s).unwrap();
     let f = ddc_gen::project::nav::check(&s, &p);
-    let w = f.iter().find(|f| f.rule == "core.stair_width_house").expect("width finding");
+    let w = f
+        .iter()
+        .find(|f| f.rule == "core.stair_width_house")
+        .expect("width finding");
     assert_eq!(w.cite.as_deref(), Some(cite));
     // the apartment block reads the general minimum, not the house one
     let mut b = suite::read_brief(&dir.join("section_5.json"));
@@ -141,12 +191,28 @@ fn full_country_packs_set_the_riser_and_build_the_block_without_hard_failures() 
         let mut b = suite::read_brief(&dir.join("section_5.json"));
         b.spec["norms"] = norms;
         let s = parse_spec(&b.spec).unwrap();
-        assert_eq!(s.rules.resolve("core.max_riser"), Some((limit, Layer::Norm)), "{id}");
-        assert!((s.max_riser - limit.min(0.18)).abs() < 1e-9, "{id}: {}", s.max_riser);
+        assert_eq!(
+            s.rules.resolve("core.max_riser"),
+            Some((limit, Layer::Norm)),
+            "{id}"
+        );
+        assert!(
+            (s.max_riser - limit.min(0.18)).abs() < 1e-9,
+            "{id}: {}",
+            s.max_riser
+        );
         let p = build_project(&s).unwrap_or_else(|e| panic!("{id}: {e}"));
         let g = check_project(&s, &p);
         assert!(g.failures.is_empty(), "{id}: {:?}", g.failures);
-        let risers: Vec<f64> = p.storeys.iter().flat_map(|st| &st.layout.stairs).map(|x| x.max_riser).collect();
-        assert!(!risers.is_empty() && risers.iter().all(|r| *r <= limit + 1e-9), "{id}: {risers:?}");
+        let risers: Vec<f64> = p
+            .storeys
+            .iter()
+            .flat_map(|st| &st.layout.stairs)
+            .map(|x| x.max_riser)
+            .collect();
+        assert!(
+            !risers.is_empty() && risers.iter().all(|r| *r <= limit + 1e-9),
+            "{id}: {risers:?}"
+        );
     }
 }

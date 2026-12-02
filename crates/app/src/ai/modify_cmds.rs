@@ -55,8 +55,14 @@ fn flag(a: &J, k: &str, default: bool) -> Result<bool, String> {
 fn count(a: &J) -> Result<usize, String> {
     match a["count"].as_u64() {
         Some(n) if (2..=max_copies() as u64 + 1).contains(&n) => Ok(n as usize),
-        Some(n) if n > max_copies() as u64 + 1 => Err(bad("count", &ddc_ai::limits::COPIES.refusal(format!("{} copies", n - 1)))),
-        _ => Err(bad("count", &format!("needs a whole number 2..={}", max_copies() + 1))),
+        Some(n) if n > max_copies() as u64 + 1 => Err(bad(
+            "count",
+            &ddc_ai::limits::COPIES.refusal(format!("{} copies", n - 1)),
+        )),
+        _ => Err(bad(
+            "count",
+            &format!("needs a whole number 2..={}", max_copies() + 1),
+        )),
     }
 }
 
@@ -86,10 +92,17 @@ fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, act: ModifyAct) -> Result<Done, Str
 
 /// A level argument: `level:3` or the exact name.
 fn level_arg(c: &Core, a: &J, k: &str) -> Result<i64, String> {
-    let s = a[k].as_str().map(str::trim).ok_or_else(|| bad(k, "needs level:ID or a name"))?;
+    let s = a[k]
+        .as_str()
+        .map(str::trim)
+        .ok_or_else(|| bad(k, "needs level:ID or a name"))?;
     let all = levels(&c.ed.model).map_err(|e| e.to_string())?;
     let id = match s.strip_prefix("level:") {
-        Some(n) => n.trim().parse::<i64>().ok().filter(|id| all.iter().any(|l| l.0 == *id)),
+        Some(n) => n
+            .trim()
+            .parse::<i64>()
+            .ok()
+            .filter(|id| all.iter().any(|l| l.0 == *id)),
         None => all.iter().find(|l| l.1 == s).map(|l| l.0),
     };
     id.ok_or_else(|| {
@@ -148,7 +161,12 @@ pub fn create_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     if all.iter().any(|l| l.1 == name) {
         return Err(bad("name", "a level of that name exists already"));
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::AddLevel { name, elevation }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::AddLevel { name, elevation }),
+    )
 }
 
 pub fn edit_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -161,7 +179,16 @@ pub fn edit_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     if name.is_none() && elevation.is_none() {
         return Err(bad("name", "give a new name, a new elevation or both"));
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::EditLevel { id, name, elevation }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::EditLevel {
+            id,
+            name,
+            elevation,
+        }),
+    )
 }
 
 pub fn delete_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -174,8 +201,16 @@ pub fn delete_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
 fn storey_height(c: &Core, level: i64) -> Result<f64, String> {
     let all = levels(&c.ed.model).map_err(|e| e.to_string())?;
     let z = all.iter().find(|l| l.0 == level).map_or(0.0, |l| l.2);
-    let next = all.iter().map(|l| l.2).filter(|&e| e > z + 1e-6).fold(f64::INFINITY, f64::min);
-    Ok(if next.is_finite() { next - z } else { c.ed.height })
+    let next = all
+        .iter()
+        .map(|l| l.2)
+        .filter(|&e| e > z + 1e-6)
+        .fold(f64::INFINITY, f64::min);
+    Ok(if next.is_finite() {
+        next - z
+    } else {
+        c.ed.height
+    })
 }
 
 pub fn place_rooms(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -189,12 +224,27 @@ pub fn place_rooms(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     }
     let name = name_arg(a, "name")?.unwrap_or_default();
     let kind = super::gen_import::kind_arg(a, "kind")?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::PlaceRooms { level, height, name, kind }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::PlaceRooms {
+            level,
+            height,
+            name,
+            kind,
+        }),
+    )
 }
 
 pub fn place_footings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let level = level_arg(c, a, "level")?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::FootingsUnderColumns { level }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::FootingsUnderColumns { level }),
+    )
 }
 
 /// Most survey points one call may carry (`limits::TERRAIN_POINTS`, a setting).
@@ -229,12 +279,24 @@ fn terrain_points(a: &J, boundary: &[P2]) -> Result<Vec<(f64, f64, f64)>, String
         });
         return match pts {
             Some(p) if (3..=max_terrain_points()).contains(&p.len()) => Ok(p),
-            Some(p) if p.len() > max_terrain_points() => Err(bad("points", &ddc_ai::limits::TERRAIN_POINTS.refusal(format!("{} points", p.len())))),
-            _ => Err(bad("points", &format!("needs 3..={} [x, y, z] points in metres", max_terrain_points()))),
+            Some(p) if p.len() > max_terrain_points() => Err(bad(
+                "points",
+                &ddc_ai::limits::TERRAIN_POINTS.refusal(format!("{} points", p.len())),
+            )),
+            _ => Err(bad(
+                "points",
+                &format!(
+                    "needs 3..={} [x, y, z] points in metres",
+                    max_terrain_points()
+                ),
+            )),
         };
     }
     if boundary.is_empty() {
-        return Err(bad("points", "give survey points, or a boundary with z and an optional slope"));
+        return Err(bad(
+            "points",
+            "give survey points, or a boundary with z and an optional slope",
+        ));
     }
     let z = match &a["z"] {
         J::Null => 0.0,
@@ -253,11 +315,19 @@ fn terrain_points(a: &J, boundary: &[P2]) -> Result<Vec<(f64, f64, f64)>, String
     }
     .to_radians();
     let n = boundary.len() as f64;
-    let c = boundary.iter().fold((0.0, 0.0), |s, p| (s.0 + p.0 / n, s.1 + p.1 / n));
+    let c = boundary
+        .iter()
+        .fold((0.0, 0.0), |s, p| (s.0 + p.0 / n, s.1 + p.1 / n));
     let fall = slope / 100.0;
     Ok(boundary
         .iter()
-        .map(|p| (p.0, p.1, z - fall * ((p.0 - c.0) * dir.cos() + (p.1 - c.1) * dir.sin())))
+        .map(|p| {
+            (
+                p.0,
+                p.1,
+                z - fall * ((p.0 - c.0) * dir.cos() + (p.1 - c.1) * dir.sin()),
+            )
+        })
         .collect())
 }
 
@@ -325,11 +395,24 @@ pub fn set_material(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         opacity: opt("opacity", "0 to 1")?,
         ior: opt("ior", "1 to 3")?,
     };
-    surface.check().map_err(|e| bad("surface", &e.to_string()))?;
+    surface
+        .check()
+        .map_err(|e| bad("surface", &e.to_string()))?;
     if look.is_none() && color.is_none() && texture.is_none() && surface.is_default() {
         return Err(bad("look", "give look, color, texture or a surface value"));
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::SetMaterial { name, look, color, texture, surface }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::SetMaterial {
+            name,
+            look,
+            color,
+            texture,
+            surface,
+        }),
+    )
 }
 
 pub fn move_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -345,9 +428,14 @@ pub fn move_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
 }
 
 pub fn copy_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let list = a["offsets"].as_array().ok_or_else(|| bad("offsets", "needs [[dx, dy], ...]"))?;
+    let list = a["offsets"]
+        .as_array()
+        .ok_or_else(|| bad("offsets", "needs [[dx, dy], ...]"))?;
     if list.len() > max_copies() {
-        return Err(bad("offsets", &ddc_ai::limits::COPIES.refusal(format!("{} offsets", list.len()))));
+        return Err(bad(
+            "offsets",
+            &ddc_ai::limits::COPIES.refusal(format!("{} offsets", list.len())),
+        ));
     }
     if list.is_empty() {
         return Err(bad("offsets", "needs at least one offset"));
@@ -357,10 +445,18 @@ pub fn copy_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         let p = match numbers(o).as_deref() {
             Some([x, y]) => (*x, *y, 0.0),
             Some([x, y, z]) => (*x, *y, *z),
-            _ => return Err(bad(&format!("offsets[{i}]"), "needs [dx, dy] or [dx, dy, dz] in metres")),
+            _ => {
+                return Err(bad(
+                    &format!("offsets[{i}]"),
+                    "needs [dx, dy] or [dx, dy, dz] in metres",
+                ))
+            }
         };
         if p.0.hypot(p.1).hypot(p.2) < 1e-9 {
-            return Err(bad(&format!("offsets[{i}]"), "a copy in place would overlap"));
+            return Err(bad(
+                &format!("offsets[{i}]"),
+                "a copy in place would overlap",
+            ));
         }
         by.push(p);
     }
@@ -394,7 +490,16 @@ pub fn scale_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         return Err(bad("factor", "needs a factor above zero other than 1"));
     }
     let copy = flag(a, "copy", false)?;
-    add(c, a, cx, ModifyAct::Scale { center, factor, copy })
+    add(
+        c,
+        a,
+        cx,
+        ModifyAct::Scale {
+            center,
+            factor,
+            copy,
+        },
+    )
 }
 
 pub fn array_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -405,7 +510,11 @@ pub fn array_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
             if step.0.hypot(step.1) < 1e-9 {
                 return Err(bad("step", "needs a step other than zero"));
             }
-            ModifyAct::ArrayLinear { count: n, step, fit: flag(a, "fit", false)? }
+            ModifyAct::ArrayLinear {
+                count: n,
+                step,
+                fit: flag(a, "fit", false)?,
+            }
         }
         Some("radial") => {
             let center = point(a, "center")?;
@@ -413,7 +522,11 @@ pub fn array_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
             if deg.abs() < 1e-9 || deg.abs() > 360.0 {
                 return Err(bad("angle", "needs a total angle in 0..360 degrees, not 0"));
             }
-            ModifyAct::ArrayRadial { count: n, center, deg }
+            ModifyAct::ArrayRadial {
+                count: n,
+                center,
+                deg,
+            }
         }
         _ => return Err(bad("mode", "needs linear or radial")),
     };
@@ -428,7 +541,12 @@ pub fn offset_wall(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let left = match a["side"].as_str() {
         Some("left") => true,
         Some("right") => false,
-        _ => return Err(bad("side", "needs left or right of the wall's start-to-end axis")),
+        _ => {
+            return Err(bad(
+                "side",
+                "needs left or right of the wall's start-to-end axis",
+            ))
+        }
     };
     add(c, a, cx, ModifyAct::Offset { dist, left })
 }
@@ -448,6 +566,8 @@ pub fn split_wall(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
 }
 
 pub fn pin_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let on = a["pinned"].as_bool().ok_or_else(|| bad("pinned", "needs true or false"))?;
+    let on = a["pinned"]
+        .as_bool()
+        .ok_or_else(|| bad("pinned", "needs true or false"))?;
     add(c, a, cx, ModifyAct::Pin(on))
 }

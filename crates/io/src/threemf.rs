@@ -27,7 +27,14 @@ pub enum Unit {
 }
 
 impl Unit {
-    pub const ALL: [Unit; 6] = [Unit::Micron, Unit::Millimeter, Unit::Centimeter, Unit::Inch, Unit::Foot, Unit::Meter];
+    pub const ALL: [Unit; 6] = [
+        Unit::Micron,
+        Unit::Millimeter,
+        Unit::Centimeter,
+        Unit::Inch,
+        Unit::Foot,
+        Unit::Meter,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -55,7 +62,12 @@ impl Unit {
             u.name() == s
                 || matches!(
                     (u, s.as_str()),
-                    (Unit::Micron, "um") | (Unit::Millimeter, "mm") | (Unit::Centimeter, "cm") | (Unit::Inch, "in") | (Unit::Foot, "ft") | (Unit::Meter, "m")
+                    (Unit::Micron, "um")
+                        | (Unit::Millimeter, "mm")
+                        | (Unit::Centimeter, "cm")
+                        | (Unit::Inch, "in")
+                        | (Unit::Foot, "ft")
+                        | (Unit::Meter, "m")
                 )
         })
     }
@@ -136,7 +148,11 @@ fn weld(p: &Part, chk: &mut PartCheck) -> Welded {
         .collect();
     let mut tri = vec![];
     for t in &p.triangles {
-        let Some(v) = t.iter().map(|&i| map.get(i as usize).copied()).collect::<Option<Vec<u32>>>() else {
+        let Some(v) = t
+            .iter()
+            .map(|&i| map.get(i as usize).copied())
+            .collect::<Option<Vec<u32>>>()
+        else {
             chk.degenerate += 1;
             continue;
         };
@@ -144,7 +160,11 @@ fn weld(p: &Part, chk: &mut PartCheck) -> Welded {
         let (pa, pb, pc) = (pos[a as usize], pos[b as usize], pos[c as usize]);
         let u = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]];
         let w = [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]];
-        let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+        let n = [
+            u[1] * w[2] - u[2] * w[1],
+            u[2] * w[0] - u[0] * w[2],
+            u[0] * w[1] - u[1] * w[0],
+        ];
         if a == b || b == c || a == c || n.iter().all(|x| *x == 0.0) {
             chk.degenerate += 1;
             continue;
@@ -181,7 +201,9 @@ fn check(w: &mut Welded, chk: &mut PartCheck) {
             .iter()
             .map(|t| {
                 let [a, b, c] = t.map(|i| w.pos[i as usize]);
-                a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])
+                a[0] * (b[1] * c[2] - b[2] * c[1])
+                    + a[1] * (b[2] * c[0] - b[0] * c[2])
+                    + a[2] * (b[0] * c[1] - b[1] * c[0])
             })
             .sum();
         if vol < 0.0 {
@@ -246,13 +268,27 @@ pub fn model_xml(ms: &MeshSet, opt: &Options) -> Result<(String, Report), String
                 Some(m) => format!(" pid=\"1\" pindex=\"{m}\""),
                 None => String::new(),
             };
-            let _ = write!(objects, "<object id=\"{id}\" type=\"model\" name=\"{}\"{mat}><mesh><vertices>", esc(&p.name));
+            let _ = write!(
+                objects,
+                "<object id=\"{id}\" type=\"model\" name=\"{}\"{mat}><mesh><vertices>",
+                esc(&p.name)
+            );
             for q in &w.pos {
-                let _ = write!(objects, "<vertex x=\"{}\" y=\"{}\" z=\"{}\"/>", num(q[0] * k), num(q[1] * k), num(q[2] * k));
+                let _ = write!(
+                    objects,
+                    "<vertex x=\"{}\" y=\"{}\" z=\"{}\"/>",
+                    num(q[0] * k),
+                    num(q[1] * k),
+                    num(q[2] * k)
+                );
             }
             objects.push_str("</vertices><triangles>");
             for t in &w.tri {
-                let _ = write!(objects, "<triangle v1=\"{}\" v2=\"{}\" v3=\"{}\"/>", t[0], t[1], t[2]);
+                let _ = write!(
+                    objects,
+                    "<triangle v1=\"{}\" v2=\"{}\" v3=\"{}\"/>",
+                    t[0], t[1], t[2]
+                );
             }
             objects.push_str("</triangles></mesh></object>\n");
             let _ = writeln!(items, "<item objectid=\"{id}\"/>");
@@ -264,7 +300,11 @@ pub fn model_xml(ms: &MeshSet, opt: &Options) -> Result<(String, Report), String
         return Err("no part to write: every part is empty or left out as not watertight".into());
     }
     let mut x = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-    let _ = writeln!(x, "<model unit=\"{}\" xml:lang=\"en-US\" xmlns=\"{CORE_NS}\">", opt.unit.name());
+    let _ = writeln!(
+        x,
+        "<model unit=\"{}\" xml:lang=\"en-US\" xmlns=\"{CORE_NS}\">",
+        opt.unit.name()
+    );
     if !opt.title.is_empty() {
         let _ = writeln!(x, "<metadata name=\"Title\">{}</metadata>", esc(&opt.title));
     }
@@ -274,8 +314,16 @@ pub fn model_xml(ms: &MeshSet, opt: &Options) -> Result<(String, Report), String
         for m in &ms.materials {
             let [r, g, b] = [0, 1, 2].map(|i| linear_to_srgb8(m.rgba[i]));
             let a = (m.rgba[3].clamp(0.0, 1.0) * 255.0).round() as u8;
-            let alpha = if a < 255 { format!("{a:02X}") } else { String::new() };
-            let _ = write!(x, "<base name=\"{}\" displaycolor=\"#{r:02X}{g:02X}{b:02X}{alpha}\"/>", esc(&m.name));
+            let alpha = if a < 255 {
+                format!("{a:02X}")
+            } else {
+                String::new()
+            };
+            let _ = write!(
+                x,
+                "<base name=\"{}\" displaycolor=\"#{r:02X}{g:02X}{b:02X}{alpha}\"/>",
+                esc(&m.name)
+            );
         }
         x.push_str("</basematerials>\n");
     }
@@ -300,8 +348,13 @@ pub fn write(ms: &MeshSet, opt: &Options) -> Result<(Vec<u8>, Report), String> {
          <Relationship Target=\"/{MODEL_PATH}\" Id=\"rel0\" Type=\"{REL_TYPE}\"/></Relationships>\n"
     );
     let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-    let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-    for (name, body) in [("[Content_Types].xml", types), ("_rels/.rels", rels.as_str()), (MODEL_PATH, model.as_str())] {
+    let o = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    for (name, body) in [
+        ("[Content_Types].xml", types),
+        ("_rels/.rels", rels.as_str()),
+        (MODEL_PATH, model.as_str()),
+    ] {
         z.start_file(name, o).map_err(|e| e.to_string())?;
         z.write_all(body.as_bytes()).map_err(|e| e.to_string())?;
     }
@@ -312,7 +365,8 @@ pub fn write(ms: &MeshSet, opt: &Options) -> Result<(Vec<u8>, Report), String> {
 /// Writes the package next to `path` and renames it into place.
 pub fn write_file(ms: &MeshSet, opt: &Options, path: &std::path::Path) -> Result<Report, String> {
     let (bytes, report) = write(ms, opt)?;
-    crate::fsutil::replace_durably_bytes(path, &bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    crate::fsutil::replace_durably_bytes(path, &bytes)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(report)
 }
 

@@ -309,18 +309,39 @@ pub fn layout(r: egui::Rect, split: f32, fold: AiFold) -> Layout {
         AiFold::Work => {
             let (rail, right) = split_left(r, RAIL_W);
             let (bar, view) = preview(right);
-            Layout { work: none, grip: none, bar, view, rail, folded: AiFold::Work }
+            Layout {
+                work: none,
+                grip: none,
+                bar,
+                view,
+                rail,
+                folded: AiFold::Work,
+            }
         }
         _ if fold == AiFold::Preview || narrow => {
             let (work, rail) = split_left(r, r.width() - RAIL_W);
-            Layout { work, grip: none, bar: none, view: none, rail, folded: AiFold::Preview }
+            Layout {
+                work,
+                grip: none,
+                bar: none,
+                view: none,
+                rail,
+                folded: AiFold::Preview,
+            }
         }
         _ => {
             let w = (r.width() * split).clamp(WORK_MIN, r.width() - PREVIEW_MIN - GRIP);
             let (work, rest) = split_left(r, w);
             let (grip, right) = split_left(rest, GRIP);
             let (bar, view) = preview(right);
-            Layout { work, grip, bar, view, rail: none, folded: AiFold::Open }
+            Layout {
+                work,
+                grip,
+                bar,
+                view,
+                rail: none,
+                folded: AiFold::Open,
+            }
         }
     }
 }
@@ -335,7 +356,11 @@ fn split_left(r: egui::Rect, w: f32) -> (egui::Rect, egui::Rect) {
 
 /// The tab shown this frame, after checking that the view under it did not change.
 pub fn sync(now: Base) -> Option<(AiMode, Preview, f32)> {
-    super::with(|st| st.modes.sync(now).map(|m| (m, st.modes.preview, st.modes.split)))
+    super::with(|st| {
+        st.modes
+            .sync(now)
+            .map(|m| (m, st.modes.preview, st.modes.split))
+    })
 }
 
 pub fn current() -> Option<AiMode> {
@@ -368,9 +393,11 @@ pub fn tabs_width(ui: &Ui, cat: &Catalog) -> f32 {
     let sum: f32 = AiMode::ALL
         .iter()
         .map(|m| {
-            let g = ui
-                .painter()
-                .layout_no_wrap(cat.t(m.label_key()), font.clone(), egui::Color32::PLACEHOLDER);
+            let g = ui.painter().layout_no_wrap(
+                cat.t(m.label_key()),
+                font.clone(),
+                egui::Color32::PLACEHOLDER,
+            );
             g.size().x + mark + 2.0 * space::MD + gap
         })
         .sum();
@@ -404,7 +431,11 @@ pub fn paint_tabs(
     let widths: Vec<f32> = AiMode::ALL
         .iter()
         .map(|m| {
-            let g = p.layout_no_wrap(cat.t(m.label_key()), font.clone(), egui::Color32::PLACEHOLDER);
+            let g = p.layout_no_wrap(
+                cat.t(m.label_key()),
+                font.clone(),
+                egui::Color32::PLACEHOLDER,
+            );
             g.size().x + mark + space::XS + 2.0 * space::MD
         })
         .collect();
@@ -437,7 +468,11 @@ pub fn paint_tabs(
             p.rect_filled(seg, radius::SM, th.c("bg.panel").gamma_multiply(0.5));
         }
         let c = egui::pos2(r.left() + space::MD + mark / 2.0, r.center().y);
-        let color = if on { th.c("accent") } else { th.c("text.secondary") };
+        let color = if on {
+            th.c("accent")
+        } else {
+            th.c("text.secondary")
+        };
         let ir = egui::Rect::from_center_size(c, egui::vec2(mark, mark));
         icons.paint(ui, m.icon(), mark as u32, ir, color);
         let g = p.layout_no_wrap(name.clone(), font.clone(), color);

@@ -80,7 +80,9 @@ impl B {
             .enumerate()
             .map(|(i, t)| {
                 let r = parse_requirement(t).unwrap();
-                self.m.requirement_rule(i + 2, &format!("Requirements!{}", i + 2), &r).unwrap()
+                self.m
+                    .requirement_rule(i + 2, &format!("Requirements!{}", i + 2), &r)
+                    .unwrap()
             })
             .collect();
         self.m.save_requirements(&rules).unwrap();
@@ -112,23 +114,65 @@ fn each_bad_cell_names_its_column() {
     let ok = row("Windows", "FireRating", "one_of", "EI30; EI60", "");
     assert!(parse_requirement(&ok).is_ok());
     let cases = [
-        (ReqText { cat: "Spaceships".into(), ..ok.clone() }, ReqField::Category),
-        (ReqText { param: " ".into(), ..ok.clone() }, ReqField::Parameter),
-        (ReqText { required: "maybe".into(), ..ok.clone() }, ReqField::Required),
-        (ReqText { kind: "fuzzy".into(), ..ok.clone() }, ReqField::Rule),
-        (ReqText { value: "".into(), ..ok.clone() }, ReqField::Value),
+        (
+            ReqText {
+                cat: "Spaceships".into(),
+                ..ok.clone()
+            },
+            ReqField::Category,
+        ),
+        (
+            ReqText {
+                param: " ".into(),
+                ..ok.clone()
+            },
+            ReqField::Parameter,
+        ),
+        (
+            ReqText {
+                required: "maybe".into(),
+                ..ok.clone()
+            },
+            ReqField::Required,
+        ),
+        (
+            ReqText {
+                kind: "fuzzy".into(),
+                ..ok.clone()
+            },
+            ReqField::Rule,
+        ),
+        (
+            ReqText {
+                value: "".into(),
+                ..ok.clone()
+            },
+            ReqField::Value,
+        ),
         (row("window", "w", "range", "a..b", ""), ReqField::Value),
-        (row("window", "w", "range", "900..2400", "furlong"), ReqField::Unit),
+        (
+            row("window", "w", "range", "900..2400", "furlong"),
+            ReqField::Unit,
+        ),
         (row("window", "w", "regex", "EI(", ""), ReqField::Value),
         (row("window", "w", "unit", "", ""), ReqField::Unit),
-        (ReqText { type_name: "T".into(), ..row("room", "Name", "", "", "") }, ReqField::Type),
+        (
+            ReqText {
+                type_name: "T".into(),
+                ..row("room", "Name", "", "", "")
+            },
+            ReqField::Type,
+        ),
     ];
     for (t, want) in cases {
         let (got, code) = field_of(t.clone());
         assert_eq!(got, want, "{t:?}");
         assert!(code.starts_with("req.err."), "{code}");
     }
-    assert_eq!(field_of(row("window", "w", "range", "5..1", "")).1, "req.err.range_order");
+    assert_eq!(
+        field_of(row("window", "w", "range", "5..1", "")).1,
+        "req.err.range_order"
+    );
 }
 
 #[test]
@@ -145,11 +189,29 @@ fn rows_parse_to_every_rule_kind_in_base_units() {
         panic!("{r:?}")
     };
     assert!((min.unwrap() - 0.9).abs() < 1e-12 && (max.unwrap() - 2.4).abs() < 1e-12);
-    assert_eq!(p("range", ">= 0,5", "").rule, ValueRule::Range { min: Some(0.5), max: None });
-    assert_eq!(p("range", "..3", "").rule, ValueRule::Range { min: None, max: Some(3.0) });
-    assert_eq!(p("pattern", "EI\\d+", "").rule, ValueRule::Regex("EI\\d+".into()));
+    assert_eq!(
+        p("range", ">= 0,5", "").rule,
+        ValueRule::Range {
+            min: Some(0.5),
+            max: None
+        }
+    );
+    assert_eq!(
+        p("range", "..3", "").rule,
+        ValueRule::Range {
+            min: None,
+            max: Some(3.0)
+        }
+    );
+    assert_eq!(
+        p("pattern", "EI\\d+", "").rule,
+        ValueRule::Regex("EI\\d+".into())
+    );
     assert_eq!(p("unit", "", "mm").rule, ValueRule::Unit("mm".into()));
-    let opt = parse_requirement(&ReqText { required: "no".into(), ..row("wall", "P", "", "", "") });
+    let opt = parse_requirement(&ReqText {
+        required: "no".into(),
+        ..row("wall", "P", "", "", "")
+    });
     assert!(!opt.unwrap().required);
 }
 
@@ -161,13 +223,23 @@ fn level_and_phase_must_exist_in_the_model() {
     let r = parse_requirement(&t).unwrap();
     let rule = b.m.requirement_rule(4, "Requirements!4", &r).unwrap();
     assert_eq!(rule.scope.levels, Some(vec![b.level]));
-    assert_eq!((rule.id.as_str(), rule.severity), ("req.4", Severity::Error));
+    assert_eq!(
+        (rule.id.as_str(), rule.severity),
+        ("req.4", Severity::Error)
+    );
     t.level = "L9".into();
-    let e = b.m.requirement_rule(4, "", &parse_requirement(&t).unwrap()).unwrap_err();
-    assert_eq!((e.field, e.code, e.arg.as_str()), (ReqField::Level, "req.err.level", "L9"));
+    let e =
+        b.m.requirement_rule(4, "", &parse_requirement(&t).unwrap())
+            .unwrap_err();
+    assert_eq!(
+        (e.field, e.code, e.arg.as_str()),
+        (ReqField::Level, "req.err.level", "L9")
+    );
     t.level.clear();
     t.phase = "No such phase".into();
-    let e = b.m.requirement_rule(4, "", &parse_requirement(&t).unwrap()).unwrap_err();
+    let e =
+        b.m.requirement_rule(4, "", &parse_requirement(&t).unwrap())
+            .unwrap_err();
     assert_eq!(e.field, ReqField::Phase);
 }
 
@@ -192,7 +264,11 @@ fn the_pack_round_trips_and_feeds_the_company_rules() {
     let mut dup = stored.clone();
     dup[1].id = dup[0].id.clone();
     assert!(b.m.save_requirements(&dup).is_err());
-    let raw = b.m.ai_policy(REQ_PACK).unwrap().unwrap().replace("EI\\\\d+", "EI(");
+    let raw =
+        b.m.ai_policy(REQ_PACK)
+            .unwrap()
+            .unwrap()
+            .replace("EI\\\\d+", "EI(");
     assert!(load_pack(&raw).is_err());
     b.m.save_requirements(&[]).unwrap();
     assert!(b.report().cats.is_empty());
@@ -204,7 +280,9 @@ fn every_value_rule_kind_is_checked() {
     b.param("FireRating", ParamType::Text, "");
     b.param("ClearWidth", ParamType::Length, "");
     b.param("Mass", ParamType::Number, "kg");
-    let ids: Vec<i64> = (0..4).map(|i| b.opening("window", 1.0 + 3.0 * i as f64, 1.2)).collect();
+    let ids: Vec<i64> = (0..4)
+        .map(|i| b.opening("window", 1.0 + 3.0 * i as f64, 1.2))
+        .collect();
     b.set("FireRating", ids[0], PVal::Text("EI30".into()));
     b.set("FireRating", ids[1], PVal::Text("EI 30".into()));
     b.set("ClearWidth", ids[0], PVal::Num(1.1));
@@ -233,18 +311,29 @@ fn every_value_rule_kind_is_checked() {
     assert_eq!(counts[2], (0, 1), "optional pattern: blanks pass, w1 fails");
     assert_eq!(counts[3], (0, 0), "range: 1.2 m inside 1000..1300 mm");
     assert_eq!(counts[4], (3, 0), "unit: a length parameter is in mm");
-    assert_eq!(counts[5], (3, 0), "unit: the number parameter is labelled kg");
+    assert_eq!(
+        counts[5],
+        (3, 0),
+        "unit: the number parameter is labelled kg"
+    );
     assert_eq!(counts[6], (2, 1), "unit: text must carry mm");
     assert_eq!(counts[7], (0, 4), "unit: a width is no area");
-    assert!(l[2].hits.iter().all(|h| h.el == ("opening".to_string(), ids[1])));
+    assert!(l[2]
+        .hits
+        .iter()
+        .all(|h| h.el == ("opening".to_string(), ids[1])));
 }
 
 #[test]
 fn report_counts_compliant_elements_per_category() {
     let mut b = base();
     b.param("FireRating", ParamType::Text, "");
-    let wins: Vec<i64> = (0..5).map(|i| b.opening("window", 1.0 + 3.0 * i as f64, 1.2)).collect();
-    let doors: Vec<i64> = (0..2).map(|i| b.opening("door", 20.0 + 3.0 * i as f64, 0.9)).collect();
+    let wins: Vec<i64> = (0..5)
+        .map(|i| b.opening("window", 1.0 + 3.0 * i as f64, 1.2))
+        .collect();
+    let doors: Vec<i64> = (0..2)
+        .map(|i| b.opening("door", 20.0 + 3.0 * i as f64, 0.9))
+        .collect();
     for w in &wins[..4] {
         b.set("FireRating", *w, PVal::Text("EI30".into()));
     }
@@ -261,11 +350,18 @@ fn report_counts_compliant_elements_per_category() {
     assert_eq!(w.lines[1].invalid(), 5);
     assert_eq!(w.failing().len(), 5, "each element once");
     assert_eq!((d.cat.as_str(), d.total, d.compliant), ("door", 2, 0));
-    assert!(d.lines[0].hits.iter().all(|h| h.missing && h.fixable), "one allowed text value");
+    assert!(
+        d.lines[0].hits.iter().all(|h| h.missing && h.fixable),
+        "one allowed text value"
+    );
     assert_eq!(rep.total(), 7);
     assert_eq!(rep.requirements(), 3);
     let (fixable, manual) = rep.fixable_split();
-    assert_eq!((fixable, manual), (2 + 5, 1), "a width clamps into range; a blank waits");
+    assert_eq!(
+        (fixable, manual),
+        (2 + 5, 1),
+        "a width clamps into range; a blank waits"
+    );
     // the fix of a requirement finding is found again and undoes exactly
     let one = CheckScope::Elements(vec![("opening".into(), doors[0])]);
     let found = requirement_findings(&b.m, &one).unwrap();
@@ -297,7 +393,10 @@ fn filters_narrow_by_level_and_phase() {
     b.load(&[t, on_level]);
     let rep = b.report();
     let l = &rep.cats[0].lines;
-    assert_eq!((l[0].checked, l[0].elements()), (1, vec![("opening".to_string(), w2)]));
+    assert_eq!(
+        (l[0].checked, l[0].elements()),
+        (1, vec![("opening".to_string(), w2)])
+    );
     assert_eq!(l[1].checked, 2);
     assert!(l[1].elements().contains(&("opening".to_string(), w1)));
 }
@@ -307,7 +406,13 @@ fn a_pattern_from_a_book_cannot_reach_the_sql() {
     let mut b = base();
     let w = b.opening("window", 1.0, 1.2);
     b.prop(w, "x' OR 1=1 --", "v");
-    b.load(&[row("window", "x' OR 1=1 --", "one_of", "a'); DROP TABLE wall; --", "")]);
+    b.load(&[row(
+        "window",
+        "x' OR 1=1 --",
+        "one_of",
+        "a'); DROP TABLE wall; --",
+        "",
+    )]);
     let rep = b.report();
     assert_eq!(rep.cats[0].lines[0].invalid(), 1);
     assert!(b.m.sql().prepare("SELECT 1 FROM wall").is_ok());

@@ -455,7 +455,11 @@ fn xlsx_keeps_guids_and_untouched() {
         .collect();
     let src_text = std::fs::read_to_string(&fx.src).unwrap();
     fx.xlsx_edit("guids");
-    assert_eq!(all_guids(&fx.ed.model), before, "Apply keeps every GlobalId");
+    assert_eq!(
+        all_guids(&fx.ed.model),
+        before,
+        "Apply keeps every GlobalId"
+    );
     fx.save();
 
     let (m, key) = reopen(&fx, "guids");
@@ -490,7 +494,10 @@ fn xlsx_keeps_guids_and_untouched() {
         // and it is still the same element after the reopen
         row_of(&m, &key, g);
     }
-    assert!(same >= 5, "only {same} untouched statements found by GlobalId");
+    assert!(
+        same >= 5,
+        "only {same} untouched statements found by GlobalId"
+    );
 }
 
 #[test]
@@ -506,7 +513,10 @@ fn xlsx_apply_undo_then_save_original() {
     assert_eq!(wall_level(&fx.ed.model, north), "L1");
 
     let p = fx.save();
-    assert!(p.no_changes, "an undone Apply leaves nothing to write: {p:?}");
+    assert!(
+        p.no_changes,
+        "an undone Apply leaves nothing to write: {p:?}"
+    );
     assert_eq!(
         std::fs::read(&fx.out).unwrap(),
         std::fs::read(&fx.src).unwrap(),
@@ -519,7 +529,10 @@ fn xlsx_apply_undo_then_save_original() {
         row_of(&m, &key, &guids.2),
     );
     assert!(near(wall_height(&m, rp), h0));
-    assert_eq!((wall_level(&m, rn).as_str(), wall_level(&m, rd).as_str()), ("L1", "L1"));
+    assert_eq!(
+        (wall_level(&m, rn).as_str(), wall_level(&m, rd).as_str()),
+        ("L1", "L1")
+    );
     assert!(!has_value(&m, "wall", rd, MARK) && !has_value(&m, "wall", rd, FIRE));
 
     // redo brings the edits back into the saved file

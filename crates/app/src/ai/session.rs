@@ -5,10 +5,10 @@
 
 use super::critic_hook;
 use super::fmt::{self, Reply};
+use super::materials;
 use super::plan::{
     self, CompileCx, CompiledPlan, FindingRef, PlanOp, PlanState, PlanView, Targets,
 };
-use super::materials;
 use super::preview;
 use super::rows;
 use super::sets::{Key, Sets};
@@ -54,12 +54,12 @@ mod lifecycle;
 mod mcp_core;
 mod mcp_info;
 mod mcp_ops;
-#[doc(hidden)]
-pub mod pure_exec;
 mod merge_card;
 mod partial;
-pub use partial::{set_gap_ms as set_partial_gap_ms, PartialMsg};
+#[doc(hidden)]
+pub mod pure_exec;
 pub use lifecycle::{sweep_on_start, sweep_stale_snapshots, SNAP_STALE_AGE};
+pub use partial::{set_gap_ms as set_partial_gap_ms, PartialMsg};
 
 thread_local! {
     static SESSION: ThreadOwned<Option<UiSession>> = const { ThreadOwned::new(None) };
@@ -82,14 +82,18 @@ pub fn apply_note(proposers: &[String]) -> Option<String> {
     if proposers.is_empty() {
         None
     } else {
-        Some(format!("proposer=agent:{}; approver=user", proposers.join(",")))
+        Some(format!(
+            "proposer=agent:{}; approver=user",
+            proposers.join(",")
+        ))
     }
 }
 
 pub use agent_draft::{ops_of, queued_note, AgentDraftView, AgentOp};
 pub use mcp_core::{ACTOR_PREFIX, AWAITING_APPLY, AWAITING_CARD_SAVE, POLICY_KEY};
 pub use mcp_ops::{
-    join_runner, DryRun, EnvelopeRunner, Proposal, ProposalCard, ProposalState, Proposals, Rejection,
+    join_runner, DryRun, EnvelopeRunner, Proposal, ProposalCard, ProposalState, Proposals,
+    Rejection,
 };
 
 #[derive(Clone, Debug, Default)]
@@ -160,7 +164,10 @@ pub enum ToWorker {
     /// The `point_ctx` block of the next turn (from `point::message` without the text); `None` clears it.
     SetPoint(Option<String>),
     /// Attached files and the requirements the person confirmed; replaces the last ones.
-    SetAttachments(Vec<Arc<super::attach::AttachData>>, Vec<ddc_io::attach::facts::Fact>),
+    SetAttachments(
+        Vec<Arc<super::attach::AttachData>>,
+        Vec<ddc_io::attach::facts::Fact>,
+    ),
     /// The person corrected one drafted value on the card; only the draft changes.
     SetValue {
         item: u32,
@@ -445,7 +452,10 @@ const NO_EFFECT_SHOWN: usize = 10;
 fn no_effect_text(skips: &[super::rel_value::Skip]) -> String {
     let none = ErrorCode::NoEffect;
     if skips.is_empty() {
-        return CmdError::wire(none, "the call is valid but changes nothing: no element matched");
+        return CmdError::wire(
+            none,
+            "the call is valid but changes nothing: no element matched",
+        );
     }
     let shown: Vec<String> = skips
         .iter()
@@ -826,7 +836,13 @@ impl Core {
     /// after other items it stays, it may take one of them back. Unknown counts as changed.
     pub(super) fn take_back_unchanged(&mut self, id: u32) -> Result<bool, String> {
         let alone = matches!(self.plan.items.as_slice(), [it] if it.id == id);
-        if !alone || !self.ed.model.same_content(self.copies.base()).unwrap_or(false) {
+        if !alone
+            || !self
+                .ed
+                .model
+                .same_content(self.copies.base())
+                .unwrap_or(false)
+        {
             return Ok(false);
         }
         self.plan.items.clear();
@@ -879,7 +895,11 @@ impl Core {
                 );
                 // every element was left out: name each one and why
                 let none = CmdError::from_text(&e.0).code == ErrorCode::NoEffect;
-                return Err(if none && !skips.is_empty() { no_effect_text(&skips) } else { e.0 });
+                return Err(if none && !skips.is_empty() {
+                    no_effect_text(&skips)
+                } else {
+                    e.0
+                });
             }
         };
         let touched = self.ed.model.changes_since(head);
@@ -897,10 +917,12 @@ impl Core {
             return Err(no_effect_text(&skips));
         }
         let mut tally = plan::ItemTally::new(&steps);
-        let read = self
-            .ed
-            .model
-            .diff_pages(self.copies.base(), &touched, self.diff_page, &mut |page| tally.add(&page));
+        let read =
+            self.ed
+                .model
+                .diff_pages(self.copies.base(), &touched, self.diff_page, &mut |page| {
+                    tally.add(&page)
+                });
         match read {
             Ok(_) => {}
             Err(e) => {
@@ -1075,10 +1097,18 @@ impl Core {
         let mut issues = vec![];
         let mut rules = validate::RuleFindings::default();
         let mut first = true;
-        let read = self.ed.model.diff_pages(self.copies.base(), &touched, self.diff_page, &mut |raw| {
-            let page = plan::split_reused(plan::group_diff(&raw), &reused);
-            issues.extend(self.plan_checks(b, &page, std::mem::take(&mut first), &mut rules))
-        });
+        let read =
+            self.ed
+                .model
+                .diff_pages(self.copies.base(), &touched, self.diff_page, &mut |raw| {
+                    let page = plan::split_reused(plan::group_diff(&raw), &reused);
+                    issues.extend(self.plan_checks(
+                        b,
+                        &page,
+                        std::mem::take(&mut first),
+                        &mut rules,
+                    ))
+                });
         if read.is_err() {
             return vec![];
         }
@@ -1114,19 +1144,22 @@ impl Core {
         let mut tally = validate::Tally::default();
         let mut later: Vec<PlanIssue> = vec![];
         let mut rules = validate::RuleFindings::default();
-        let scan = self.ed.model.diff_pages(self.copies.base(), &touched, self.diff_page, &mut |raw| {
-            let page = plan::split_reused(plan::group_diff(&raw), &reused);
-            tally.add(&page);
-            if first.is_none() {
-                // the card's own page is validated below, once its rows know their items
-                if self.baseline.is_some() {
-                    rules.add(&self.ed.model, &plan::all_rules(&self.rules), &page);
-                }
-                first = Some((page, raw.truncated, raw.rows.len()));
-            } else if let Some(b) = &self.baseline {
-                later.extend(self.plan_checks(b, &page, false, &mut rules));
-            }
-        })?;
+        let scan =
+            self.ed
+                .model
+                .diff_pages(self.copies.base(), &touched, self.diff_page, &mut |raw| {
+                    let page = plan::split_reused(plan::group_diff(&raw), &reused);
+                    tally.add(&page);
+                    if first.is_none() {
+                        // the card's own page is validated below, once its rows know their items
+                        if self.baseline.is_some() {
+                            rules.add(&self.ed.model, &plan::all_rules(&self.rules), &page);
+                        }
+                        first = Some((page, raw.truncated, raw.rows.len()));
+                    } else if let Some(b) = &self.baseline {
+                        later.extend(self.plan_checks(b, &page, false, &mut rules));
+                    }
+                })?;
         let (mut diff, truncated, shown_rows) = first.unwrap_or_default();
         drop(span);
         let span = ddc_model::perf::span("draft.view.group");
@@ -1146,7 +1179,12 @@ impl Core {
             qty = validate::qty_deltas(&self.ed.model, b)?;
         }
         let caps = validate::PlanCaps::read(&self.ed.model).under(&self.ed.model, self.reach);
-        issues.extend(gate_issues_sized(&caps, self.target, &self.plan, tally.size));
+        issues.extend(gate_issues_sized(
+            &caps,
+            self.target,
+            &self.plan,
+            tally.size,
+        ));
         let mass = validate::mass_issues_of(&self.ed.model, &tally, self.plan.allow_large);
         if self.target == catalog::Target::Main {
             issues.extend(mass.iter().cloned());
@@ -1391,7 +1429,8 @@ impl Core {
                     self.send(FromWorker::AutoTurn);
                     let view = self.view.clone();
                     let mode = super::replan::AUTO_MODE;
-                    self.deferred.push_front(ToWorker::Turn { text, view, mode });
+                    self.deferred
+                        .push_front(ToWorker::Turn { text, view, mode });
                 }
                 self.send(FromWorker::Synced { head });
                 self.publish_shown();
@@ -1414,8 +1453,10 @@ impl Core {
         self.before = None;
         let mut res = Ok(());
         if let Some((cells, src)) = &stamped {
-            let refs: Vec<(&str, i64, &str)> =
-                cells.iter().map(|(t, id, n)| (t.as_str(), *id, n.as_str())).collect();
+            let refs: Vec<(&str, i64, &str)> = cells
+                .iter()
+                .map(|(t, id, n)| (t.as_str(), *id, n.as_str()))
+                .collect();
             res = self.ed.model.record_value_src(&refs, src).map(|_| ());
         }
         // a copy without the Apply's records is not the live model: never promote it
@@ -1484,7 +1525,11 @@ impl Core {
         }
         // the host checks again what the registry gate checked: a caller may skip the gate
         let Some(spec) = catalog::find(name) else {
-            return CmdError::from_text(&format!("unknown tool: {}", name.chars().take(64).collect::<String>())).outcome();
+            return CmdError::from_text(&format!(
+                "unknown tool: {}",
+                name.chars().take(64).collect::<String>()
+            ))
+            .outcome();
         };
         if !catalog::allowed(spec, cx.mode, images) {
             return CmdError::new(ErrorCode::NotAllowed, "not_allowed").outcome();
@@ -1493,7 +1538,11 @@ impl Core {
             return CmdError::from_text(&e).outcome();
         }
         let Some(run) = handler(name) else {
-            return CmdError::from_text(&format!("unknown tool: {}", name.chars().take(64).collect::<String>())).outcome();
+            return CmdError::from_text(&format!(
+                "unknown tool: {}",
+                name.chars().take(64).collect::<String>()
+            ))
+            .outcome();
         };
         let can_see = images;
         match run(self, args, cx) {
@@ -1655,7 +1704,10 @@ impl Core {
             Ok(TurnEnd::Cancelled) => "cancelled",
             Err(_) => "failed",
         };
-        let took = self.turn_t0.take().map(|t| format!("ms={}", t.elapsed().as_millis()));
+        let took = self
+            .turn_t0
+            .take()
+            .map(|t| format!("ms={}", t.elapsed().as_millis()));
         let mut entry = self.entry("user", "turn", took, kept, status);
         if let Some(u) = last {
             entry.tok_in = u.turn.input_tokens;
@@ -1690,7 +1742,8 @@ impl Core {
             self.send(FromWorker::AutoTurn);
             let view = self.view.clone();
             let mode = super::replan::AUTO_MODE;
-            self.deferred.push_front(ToWorker::Turn { text, view, mode });
+            self.deferred
+                .push_front(ToWorker::Turn { text, view, mode });
             return;
         }
         self.send(FromWorker::Idle);
@@ -1831,10 +1884,10 @@ impl Core {
                 self.set_value(item, &field, &value);
             }
             ToWorker::Sync {
-                    source,
-                    head,
-                    changes,
-                } => self.on_sync(source, head, changes, false),
+                source,
+                head,
+                changes,
+            } => self.on_sync(source, head, changes, false),
             ToWorker::Applied { head, stamped, .. } => {
                 self.unreviewed.clear();
                 self.settle_items(true);
@@ -1968,7 +2021,11 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         cfg.limits.clone(),
         cancel,
     );
-    let lang = if crate::ui_lang_now() { "ru" } else { ddc_ai::refusal::lang(ddc_ui::i18n::current().code()) };
+    let lang = if crate::ui_lang_now() {
+        "ru"
+    } else {
+        ddc_ai::refusal::lang(ddc_ui::i18n::current().code())
+    };
     conv.set_lang(lang);
     conv.share_live(live);
     let mut core = Core {
@@ -2128,7 +2185,8 @@ fn source_of(ed: &Editor, memory: bool) -> Result<SourceCopy, AiError> {
         return Ok(SourceCopy::Bytes(ed.model.to_bytes()?.into()));
     }
     let n = SNAP_SEQ.fetch_add(1, Ordering::Relaxed);
-    let path = ddc_model::temp_dir().join(format!("ddc-ai-snap-{}-{n}.db", ddc_model::process_id()));
+    let path =
+        ddc_model::temp_dir().join(format!("ddc-ai-snap-{}-{n}.db", ddc_model::process_id()));
     ed.model.snapshot_to(&path)?;
     Ok(SourceCopy::Done(path))
 }
@@ -2227,7 +2285,10 @@ pub(crate) fn src_kind(items: &[plan::PlanItem]) -> ddc_model::SrcKind {
     use ddc_model::SrcKind;
     let on: Vec<&plan::PlanItem> = items.iter().filter(|i| i.checked).collect();
     let built = |op: &plan::PlanOp| {
-        matches!(op, plan::PlanOp::Generate { .. } | plan::PlanOp::Project(_) | plan::PlanOp::Plant(_))
+        matches!(
+            op,
+            plan::PlanOp::Generate { .. } | plan::PlanOp::Project(_) | plan::PlanOp::Plant(_)
+        )
     };
     if on.iter().any(|i| built(&i.op)) {
         SrcKind::Generator
@@ -2259,11 +2320,20 @@ impl UiSession {
 
     /// The worker runs inside `pump_core`, a step per frame, never blocking: the browser
     /// build's mode (a provider over the host page answers "pending" until the reply is in).
-    pub fn start_stepped(ed: &Editor, cfg: SessionCfg, view: ViewCtx) -> Result<UiSession, AiError> {
+    pub fn start_stepped(
+        ed: &Editor,
+        cfg: SessionCfg,
+        view: ViewCtx,
+    ) -> Result<UiSession, AiError> {
         Self::start_mode(ed, cfg, view, true)
     }
 
-    fn start_mode(ed: &Editor, cfg: SessionCfg, view: ViewCtx, stepped: bool) -> Result<UiSession, AiError> {
+    fn start_mode(
+        ed: &Editor,
+        cfg: SessionCfg,
+        view: ViewCtx,
+        stepped: bool,
+    ) -> Result<UiSession, AiError> {
         ddc_model::set_audit_scrubber(ddc_ai::secret::scrub_known);
         let head = ed.model.change_head();
         let source = source_of(ed, stepped)?;
@@ -2293,7 +2363,13 @@ impl UiSession {
         };
         let (join, stepped_worker) = if stepped {
             // a failed open already sent Failed + Idle; the dropped sender then ends the session
-            let s = open_worker(init).map(|(core, conv)| Box::new(Stepped { core, conv, _done: done_tx }));
+            let s = open_worker(init).map(|(core, conv)| {
+                Box::new(Stepped {
+                    core,
+                    conv,
+                    _done: done_tx,
+                })
+            });
             (None, s)
         } else {
             // the worker never writes the live model: proposals come back and run on the main thread;
@@ -2386,7 +2462,12 @@ impl UiSession {
                 }
                 return;
             }
-            PartialMsg::Delta { turn, seq, reset, set } => (turn, seq, reset, set),
+            PartialMsg::Delta {
+                turn,
+                seq,
+                reset,
+                set,
+            } => (turn, seq, reset, set),
         };
         if self.cancel.is_cancelled() {
             return;
@@ -2542,7 +2623,11 @@ impl UiSession {
     /// `rev`: the card revision the person saw (`plan_rev` when it was drawn).
     pub fn review(&mut self, rev: Option<u64>) -> Option<crate::ai::ui::plan_delta::Note> {
         // only what the card showed: items an agent adds before the worker reads this stay locked
-        let seen = self.plan.as_ref().map(|p| p.unreviewed.clone()).unwrap_or_default();
+        let seen = self
+            .plan
+            .as_ref()
+            .map(|p| p.unreviewed.clone())
+            .unwrap_or_default();
         let note = self.redraft.acknowledge(rev);
         if note.is_none() || !seen.is_empty() {
             self.acked_send(ToWorker::Reviewed(seen));
@@ -2716,7 +2801,11 @@ impl UiSession {
             self.proposal_out = None;
             if std::mem::take(&mut self.proposal_dropped) {
                 // the worker heard the reject before this: the card it settles is closed
-                self.send(ToWorker::SettleProposal { id, to: ProposalState::Waiting, rebase: None });
+                self.send(ToWorker::SettleProposal {
+                    id,
+                    to: ProposalState::Waiting,
+                    rebase: None,
+                });
                 return;
             }
         }
@@ -3095,7 +3184,14 @@ impl UiSession {
         }
         // read before the write: a failed read after the commit must not undo the bookkeeping
         let top = ed.model.op_top()?;
-        let mut job = ApplyJob { p: p.clone(), by, top, stamp: None, begun: Err(AiError::Stale), write: None };
+        let mut job = ApplyJob {
+            p: p.clone(),
+            by,
+            top,
+            stamp: None,
+            begun: Err(AiError::Stale),
+            write: None,
+        };
         if self.stale {
             return Ok(job);
         }
@@ -3152,11 +3248,26 @@ impl UiSession {
         parts: Vec<super::exec::Part>,
     ) -> Result<i64, AiError> {
         let _s = ddc_model::perf::span("apply.total");
-        let ApplyJob { p, by, top, stamp, begun, write } = job;
+        let ApplyJob {
+            p,
+            by,
+            top,
+            stamp,
+            begun,
+            write,
+        } = job;
         let res = match (begun, write, done) {
             (Err(e), _, _) => Err(e),
             (Ok(b), Some(w), Some(done)) => {
-                let r = super::apply_verify::finish(ed, b.pending, &w, done, &p.compiled, &b.audit, b.ru);
+                let r = super::apply_verify::finish(
+                    ed,
+                    b.pending,
+                    &w,
+                    done,
+                    &p.compiled,
+                    &b.audit,
+                    b.ru,
+                );
                 if let (Ok(_), Some(last)) = (&r, parts.last()) {
                     if parts.len() > 1 {
                         let (rows, n) = (last.rows.to_string(), parts.len().to_string());
@@ -3283,9 +3394,8 @@ impl UiSession {
                 .as_ref()
                 .is_some_and(|p| ed.model.plan_stale(p.compiled.base_head));
         let due = self.next_sync.is_none_or(|t| Instant::now() >= t);
-        let wanted =
-            self.force_sync || (moved
-                && (self.plan.is_some() || self.busy || !self.agent_drafts.is_empty()));
+        let wanted = self.force_sync
+            || (moved && (self.plan.is_some() || self.busy || !self.agent_drafts.is_empty()));
         if wanted && !self.sync_out && due {
             self.send_sync(ed);
         }
@@ -3294,16 +3404,36 @@ impl UiSession {
     fn on_message(&mut self, m: FromWorker, ed: &mut Editor) {
         match m {
             FromWorker::Text(t) => self.events.push_back(UiEvent::Text(t)),
-            FromWorker::Tool { name, ok, err, seq, made } => {
+            FromWorker::Tool {
+                name,
+                ok,
+                err,
+                seq,
+                made,
+            } => {
                 if ok == Some(false) {
-                    let e = tool_error_entry(&self.session, &self.endpoint, &self.model_name, &name, err.as_deref());
+                    let e = tool_error_entry(
+                        &self.session,
+                        &self.endpoint,
+                        &self.model_name,
+                        &name,
+                        err.as_deref(),
+                    );
                     audit_write(&ed.model, &e);
                 }
                 // the model got the refusal as JSON; the person reads it in the UI language
                 let code = err.as_deref().and_then(super::refusals::code_of);
                 let detail = err.clone();
                 let err = err.map(|e| super::refusals::human(&e));
-                self.events.push_back(UiEvent::Tool { name, ok, err, code, detail, seq, made })
+                self.events.push_back(UiEvent::Tool {
+                    name,
+                    ok,
+                    err,
+                    code,
+                    detail,
+                    seq,
+                    made,
+                })
             }
             FromWorker::Plan(v) => {
                 self.acked = v.ack;
@@ -3334,7 +3464,8 @@ impl UiSession {
                 &s,
             ))),
             FromWorker::Audit(e) => {
-                if e.event == "reject" && e.status == "timeout" && e.actor.starts_with(ACTOR_PREFIX) {
+                if e.event == "reject" && e.status == "timeout" && e.actor.starts_with(ACTOR_PREFIX)
+                {
                     self.events.push_back(UiEvent::AgentExpired);
                 }
                 audit_write(&ed.model, &e);
@@ -3353,7 +3484,8 @@ impl UiSession {
                 self.head = head;
                 if let Some(p) = self.plan.as_ref().filter(|_| self.sync_out) {
                     // the recompiled card follows this message: its rows are compared with these
-                    self.track.on_synced(crate::ai::ui::plan_delta::keyed(&p.items, &p.diff));
+                    self.track
+                        .on_synced(crate::ai::ui::plan_delta::keyed(&p.items, &p.diff));
                     self.events.push_back(UiEvent::Replanned);
                 }
                 self.sync_out = false;
@@ -3644,7 +3776,10 @@ pub(crate) fn encode_png(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>
 /// Blocking findings and warnings of a plan.
 fn audit_counts(issues: &[PlanIssue]) -> (u32, u32) {
     let n = |l: validate::IssueLevel| issues.iter().filter(|i| i.level == l).count() as u32;
-    (n(validate::IssueLevel::Block), n(validate::IssueLevel::Warn))
+    (
+        n(validate::IssueLevel::Block),
+        n(validate::IssueLevel::Warn),
+    )
 }
 
 /// Caps and confirms follow the session's own target: only a draft skips the main model's caps.
@@ -3737,7 +3872,10 @@ pub fn audit_write(m: &Model, e: &AuditEntry) -> bool {
     match m.audit_append(e) {
         Ok(_) => true,
         Err(err) => {
-            eprintln!("assistant audit: {}", ddc_ai::secret::scrub_known(&err.to_string()));
+            eprintln!(
+                "assistant audit: {}",
+                ddc_ai::secret::scrub_known(&err.to_string())
+            );
             let applied = e.event == "apply" && e.status.starts_with("ok");
             AUDIT_LOST.with(|c| {
                 let (a, o) = c.get();
@@ -3752,7 +3890,13 @@ pub fn audit_write(m: &Model, e: &AuditEntry) -> bool {
 const AUDIT_ERR_CHARS: usize = 2000;
 
 /// A failed tool call as a log entry: the tool and the full reason, not only that it failed.
-fn tool_error_entry(session: &str, endpoint: &str, model: &str, name: &str, err: Option<&str>) -> AuditEntry {
+fn tool_error_entry(
+    session: &str,
+    endpoint: &str,
+    model: &str,
+    name: &str,
+    err: Option<&str>,
+) -> AuditEntry {
     let why: String = err.unwrap_or("").chars().take(AUDIT_ERR_CHARS).collect();
     AuditEntry {
         session: session.to_string(),
@@ -3794,9 +3938,21 @@ mod tool_error_tests {
 
     #[test]
     fn a_failed_tool_leaves_its_reason_in_the_log() {
-        let e = tool_error_entry("s", "ep", "m", "create_geometry", Some("door GF-D06 does not fit the wall"));
-        assert_eq!((e.event.as_str(), e.status.as_str()), ("tool_error", "failed"));
-        assert_eq!(e.text.as_deref(), Some("create_geometry: door GF-D06 does not fit the wall"));
+        let e = tool_error_entry(
+            "s",
+            "ep",
+            "m",
+            "create_geometry",
+            Some("door GF-D06 does not fit the wall"),
+        );
+        assert_eq!(
+            (e.event.as_str(), e.status.as_str()),
+            ("tool_error", "failed")
+        );
+        assert_eq!(
+            e.text.as_deref(),
+            Some("create_geometry: door GF-D06 does not fit the wall")
+        );
         let long = "x".repeat(AUDIT_ERR_CHARS * 2);
         let e = tool_error_entry("s", "ep", "m", "t", Some(&long));
         assert_eq!(e.text.unwrap().chars().count(), AUDIT_ERR_CHARS + 3);
@@ -3813,7 +3969,11 @@ mod tests {
         assert_eq!(applied_seq(Ok(9), 4, &mut ev), 9);
         assert!(ev.is_empty(), "a good read says nothing");
         let read = Err(ddc_model::Error::Invalid("disk read".into()));
-        assert_eq!(applied_seq(read, 4, &mut ev), 5, "the committed step, not a failure");
+        assert_eq!(
+            applied_seq(read, 4, &mut ev),
+            5,
+            "the committed step, not a failure"
+        );
         assert_eq!(ev.len(), 1, "said once");
         match ev.pop_front() {
             Some(UiEvent::Failed(AiError::AppliedNotRefreshed(t))) => {
@@ -3852,7 +4012,10 @@ mod tests {
                 "{name}"
             );
         }
-        for (name, _) in tools_write::HANDLERS.iter().chain(super::super::plant_tools::HANDLERS.iter()) {
+        for (name, _) in tools_write::HANDLERS
+            .iter()
+            .chain(super::super::plant_tools::HANDLERS.iter())
+        {
             assert!(
                 !matches!(catalog::find(name).unwrap().access, Access::Read),
                 "{name}"
@@ -3907,10 +4070,28 @@ mod tests {
             })
             .collect();
         let mut st = PlanState::default();
-        assert!(gate_issues(&validate::PlanCaps::default(), catalog::Target::Draft, &st, &diff).is_empty());
-        assert!(!gate_issues(&validate::PlanCaps::default(), catalog::Target::Main, &st, &diff).is_empty());
+        assert!(gate_issues(
+            &validate::PlanCaps::default(),
+            catalog::Target::Draft,
+            &st,
+            &diff
+        )
+        .is_empty());
+        assert!(!gate_issues(
+            &validate::PlanCaps::default(),
+            catalog::Target::Main,
+            &st,
+            &diff
+        )
+        .is_empty());
         st.allow_large = true;
-        assert!(gate_issues(&validate::PlanCaps::default(), catalog::Target::Main, &st, &diff).is_empty());
+        assert!(gate_issues(
+            &validate::PlanCaps::default(),
+            catalog::Target::Main,
+            &st,
+            &diff
+        )
+        .is_empty());
     }
 
     fn gated_view(gated: catalog::Target, n: usize, compiled: CompiledPlan) -> PlanView {
@@ -3970,7 +4151,12 @@ mod tests {
         assert!(v.main_gate_blocks(), "the main model's caps refuse it");
         let mut st = PlanState::default();
         st.allow_large = true;
-        v.main_issues = main_issues_of(&validate::PlanCaps::default(), catalog::Target::Draft, &st, &v.diff);
+        v.main_issues = main_issues_of(
+            &validate::PlanCaps::default(),
+            catalog::Target::Draft,
+            &st,
+            &v.diff,
+        );
         assert!(!v.main_gate_blocks(), "the person's confirm still counts");
     }
 
@@ -4007,7 +4193,12 @@ mod tests {
         let mut st = PlanState::default();
         st.allow_large = true;
         v.allow_large = true;
-        v.main_issues = main_issues_of(&validate::PlanCaps::default(), catalog::Target::Draft, &st, &v.diff);
+        v.main_issues = main_issues_of(
+            &validate::PlanCaps::default(),
+            catalog::Target::Draft,
+            &st,
+            &v.diff,
+        );
         assert!(!v.main_gate_blocks());
         let small = gated_view(catalog::Target::Draft, 1, no_steps(&ed));
         assert!(!small.main_gate_blocks() && small.main_issues.is_empty());
@@ -4069,18 +4260,30 @@ mod tests {
         assert_eq!(value_refusal(Ok(()), Some(old), None), None);
         // a new conflict, or another one than before: refused with that reason
         let new = "the wall overlaps item 2";
-        assert_eq!(value_refusal(Ok(()), None, Some(new)), Some(new.to_string()));
-        assert_eq!(value_refusal(Ok(()), Some(old), Some(new)), Some(new.to_string()));
+        assert_eq!(
+            value_refusal(Ok(()), None, Some(new)),
+            Some(new.to_string())
+        );
+        assert_eq!(
+            value_refusal(Ok(()), Some(old), Some(new)),
+            Some(new.to_string())
+        );
         // a value that does not compile is refused whatever the item had
         let err = Err("zero length".to_string());
-        assert_eq!(value_refusal(err, Some(old), Some(old)), Some("zero length".to_string()));
+        assert_eq!(
+            value_refusal(err, Some(old), Some(old)),
+            Some("zero length".to_string())
+        );
         // the refusal says what to do next, in both languages
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
             let cat = ddc_ui::Catalog::new(lang);
             let line = cat.tf("ai.value.refused", &[("why", new)]);
             assert!(line.contains(new), "{lang:?}: {line}");
             let next = cat.t("ai.value.refused_next");
-            assert!(!next.is_empty() && next != "ai.value.refused_next", "{lang:?}");
+            assert!(
+                !next.is_empty() && next != "ai.value.refused_next",
+                "{lang:?}"
+            );
             let ru = next.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c));
             assert_eq!(ru, lang == ddc_ui::Lang::Ru, "{lang:?}: {next}");
         }

@@ -24,10 +24,7 @@ impl Model {
 
     /// Runs `f` and returns its result, then rolls everything back. An error or a panic in `f`
     /// rolls back the same way. Refused inside another open transaction.
-    pub fn trial<T>(
-        &mut self,
-        f: impl FnOnce(&mut Model) -> Result<T, Error>,
-    ) -> Result<T, Error> {
+    pub fn trial<T>(&mut self, f: impl FnOnce(&mut Model) -> Result<T, Error>) -> Result<T, Error> {
         if !self.db.is_autocommit() {
             return Err(Error::Invalid(
                 "trial: a transaction is already open".into(),

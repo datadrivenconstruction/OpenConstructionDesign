@@ -52,16 +52,22 @@ fn one_joint_to_the_ground_leaves_its_own_freedom() {
 #[test]
 fn chains_add_freedom() {
     // double pendulum
-    let a = asm(2, vec![
-        joint(JointKind::Revolute, 0, None, [0.0; 3], Z),
-        joint(JointKind::Revolute, 1, Some(0), [1.0, 0.0, 0.0], Z),
-    ]);
+    let a = asm(
+        2,
+        vec![
+            joint(JointKind::Revolute, 0, None, [0.0; 3], Z),
+            joint(JointKind::Revolute, 1, Some(0), [1.0, 0.0, 0.0], Z),
+        ],
+    );
     assert_eq!(a.dof().unwrap().dof, 2);
     // ball then slider
-    let a = asm(2, vec![
-        joint(JointKind::Ball, 0, None, [0.0; 3], Z),
-        joint(JointKind::Slider, 1, Some(0), [1.0, 0.0, 0.0], X),
-    ]);
+    let a = asm(
+        2,
+        vec![
+            joint(JointKind::Ball, 0, None, [0.0; 3], Z),
+            joint(JointKind::Slider, 1, Some(0), [1.0, 0.0, 0.0], X),
+        ],
+    );
     assert_eq!(a.dof().unwrap().dof, 4);
 }
 
@@ -69,12 +75,15 @@ fn chains_add_freedom() {
 fn four_bar_linkage_has_one_degree_of_freedom() {
     // Gruebler in space gives 6*3 - 5*4 = -2; the rank shows the true mobility
     let (o1, p, q, o2) = ([0.0; 3], [1.0, 2.0, 0.0], [4.0, 3.0, 0.0], [4.0, 0.0, 0.0]);
-    let a = asm(3, vec![
-        joint(JointKind::Revolute, 0, None, o1, Z),
-        joint(JointKind::Revolute, 1, Some(0), p, Z),
-        joint(JointKind::Revolute, 2, Some(1), q, Z),
-        joint(JointKind::Revolute, 2, None, o2, Z),
-    ]);
+    let a = asm(
+        3,
+        vec![
+            joint(JointKind::Revolute, 0, None, o1, Z),
+            joint(JointKind::Revolute, 1, Some(0), p, Z),
+            joint(JointKind::Revolute, 2, Some(1), q, Z),
+            joint(JointKind::Revolute, 2, None, o2, Z),
+        ],
+    );
     let d = a.dof().unwrap();
     assert_eq!(d.dof, 1);
     assert_eq!(d.equations, 20);
@@ -86,30 +95,39 @@ fn four_bar_linkage_has_one_degree_of_freedom() {
 #[test]
 fn slider_crank_has_one_degree_of_freedom() {
     let (o, p, q) = ([0.0; 3], [0.0, 1.0, 0.0], [2.0, 0.0, 0.0]);
-    let a = asm(3, vec![
-        joint(JointKind::Revolute, 0, None, o, Z),
-        joint(JointKind::Revolute, 1, Some(0), p, Z),
-        joint(JointKind::Revolute, 2, Some(1), q, Z),
-        joint(JointKind::Slider, 2, None, q, X),
-    ]);
+    let a = asm(
+        3,
+        vec![
+            joint(JointKind::Revolute, 0, None, o, Z),
+            joint(JointKind::Revolute, 1, Some(0), p, Z),
+            joint(JointKind::Revolute, 2, Some(1), q, Z),
+            joint(JointKind::Slider, 2, None, q, X),
+        ],
+    );
     assert_eq!(a.dof().unwrap().dof, 1);
 }
 
 #[test]
 fn redundant_and_locking_joints() {
     // two coaxial hinges on one door: still one freedom, the second hinge is redundant
-    let a = asm(1, vec![
-        joint(JointKind::Revolute, 0, None, [0.0; 3], Z),
-        joint(JointKind::Revolute, 0, None, [0.0, 0.0, 2.0], Z),
-    ]);
+    let a = asm(
+        1,
+        vec![
+            joint(JointKind::Revolute, 0, None, [0.0; 3], Z),
+            joint(JointKind::Revolute, 0, None, [0.0, 0.0, 2.0], Z),
+        ],
+    );
     let d = a.dof().unwrap();
     assert_eq!(d.dof, 1);
     assert_eq!(d.redundant, vec![1]);
     // hinges on crossing axes lock the part
-    let a = asm(1, vec![
-        joint(JointKind::Revolute, 0, None, [0.0; 3], Z),
-        joint(JointKind::Revolute, 0, None, [1.0, 0.0, 0.0], X),
-    ]);
+    let a = asm(
+        1,
+        vec![
+            joint(JointKind::Revolute, 0, None, [0.0; 3], Z),
+            joint(JointKind::Revolute, 0, None, [1.0, 0.0, 0.0], X),
+        ],
+    );
     assert_eq!(a.dof().unwrap().dof, 0);
     assert!(matches!(
         asm(1, vec![joint(JointKind::Ball, 0, Some(0), [0.0; 3], Z)]).dof(),
@@ -119,7 +137,10 @@ fn redundant_and_locking_joints() {
 
 #[test]
 fn drive_a_hinge_within_limits() {
-    let mut a = asm(1, vec![joint(JointKind::Revolute, 0, None, [1.0, 0.0, 0.0], Z)]);
+    let mut a = asm(
+        1,
+        vec![joint(JointKind::Revolute, 0, None, [1.0, 0.0, 0.0], Z)],
+    );
     let r = a.drive(0, Coord::Angle, 30f64.to_radians(), &[]).unwrap();
     let p = r.poses[0];
     near(p.yaw(1e-9).unwrap(), 30f64.to_radians(), 1e-9);
@@ -131,8 +152,15 @@ fn drive_a_hinge_within_limits() {
     let r = a.drive(0, Coord::Angle, 30f64.to_radians(), &[]).unwrap();
     near(r.value, 20f64.to_radians(), 1e-12);
     a.poses = r.poses;
-    near(a.coordinate(0, Coord::Angle).unwrap(), 20f64.to_radians(), 1e-9);
-    assert_eq!(a.drive(0, Coord::Slide, 1.0, &[]), Err(JointError::NoCoordinate));
+    near(
+        a.coordinate(0, Coord::Angle).unwrap(),
+        20f64.to_radians(),
+        1e-9,
+    );
+    assert_eq!(
+        a.drive(0, Coord::Slide, 1.0, &[]),
+        Err(JointError::NoCoordinate)
+    );
 }
 
 #[test]
@@ -153,16 +181,23 @@ fn drive_a_slider_and_a_cylinder() {
 #[test]
 fn driving_the_crank_moves_the_whole_loop() {
     let (o1, p, q, o2) = ([0.0; 3], [1.0, 2.0, 0.0], [4.0, 3.0, 0.0], [4.0, 0.0, 0.0]);
-    let mut a = asm(3, vec![
-        joint(JointKind::Revolute, 0, None, o1, Z),
-        joint(JointKind::Revolute, 1, Some(0), p, Z),
-        joint(JointKind::Revolute, 2, Some(1), q, Z),
-        joint(JointKind::Revolute, 2, None, o2, Z),
-    ]);
+    let mut a = asm(
+        3,
+        vec![
+            joint(JointKind::Revolute, 0, None, o1, Z),
+            joint(JointKind::Revolute, 1, Some(0), p, Z),
+            joint(JointKind::Revolute, 2, Some(1), q, Z),
+            joint(JointKind::Revolute, 2, None, o2, Z),
+        ],
+    );
     let r = a.drive(0, Coord::Angle, 10f64.to_radians(), &[]).unwrap();
     a.poses = r.poses.clone();
     assert!(a.residual() < 1e-9);
-    near(a.coordinate(0, Coord::Angle).unwrap(), 10f64.to_radians(), 1e-9);
+    near(
+        a.coordinate(0, Coord::Angle).unwrap(),
+        10f64.to_radians(),
+        1e-9,
+    );
     // the rocker turned too, and every part stays in the plane
     assert!(a.coordinate(3, Coord::Angle).unwrap().abs() > 1e-3);
     for pose in &r.poses {

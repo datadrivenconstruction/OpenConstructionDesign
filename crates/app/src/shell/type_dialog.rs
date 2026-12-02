@@ -277,16 +277,21 @@ impl TypeDraft {
         let layers = self.layers.iter().zip(&base.layers).any(|(a, b)| {
             a.material.trim() != b.material.trim() || !same_num(&a.thickness, &b.thickness)
         });
-        let vals = self.vals.iter().zip(&base.vals).enumerate().any(|(i, (a, b))| {
-            // member material (first value) is text, every other value a length or size
-            if self.fam == Fam::Member && i == 0 {
-                a.trim() != b.trim()
-            } else if self.fam == Fam::Member {
-                !same_num(a, b)
-            } else {
-                a.trim() != b.trim()
-            }
-        });
+        let vals = self
+            .vals
+            .iter()
+            .zip(&base.vals)
+            .enumerate()
+            .any(|(i, (a, b))| {
+                // member material (first value) is text, every other value a length or size
+                if self.fam == Fam::Member && i == 0 {
+                    a.trim() != b.trim()
+                } else if self.fam == Fam::Member {
+                    !same_num(a, b)
+                } else {
+                    a.trim() != b.trim()
+                }
+            });
         layers || vals
     }
 
@@ -383,12 +388,17 @@ impl TypeDraft {
                 let t = parse_edit_length(&l.thickness, u)
                     .filter(|t| *t > 0.0)
                     .ok_or_else(|| {
-                        crate::tr_lang(ru, "type_dialog.typedial.bad_layer_thickness", &[("m", l.material.as_str())])
+                        crate::tr_lang(
+                            ru,
+                            "type_dialog.typedial.bad_layer_thickness",
+                            &[("m", l.material.as_str())],
+                        )
                     })?;
                 let mat = l.material.trim();
                 if mat.is_empty() {
-                    return Err(crate::tr_str(ru, "type_dialog.typedial.empty_layer_material")
-                    .into());
+                    return Err(
+                        crate::tr_str(ru, "type_dialog.typedial.empty_layer_material").into(),
+                    );
                 }
                 Ok(LayerSpec {
                     material: mat.into(),
@@ -402,8 +412,7 @@ impl TypeDraft {
     pub fn op(&self, u: Units, ru: bool) -> Result<Option<OpFn>, String> {
         let name = self.name.trim().to_string();
         if name.is_empty() {
-            return Err(crate::tr_str(ru, "type_dialog.typedial.empty_type_name")
-            .into());
+            return Err(crate::tr_str(ru, "type_dialog.typedial.empty_type_name").into());
         }
         let id = self.id;
         let bad = |what: &str| -> String {
@@ -511,8 +520,7 @@ impl TypeDraft {
         let mut out = vec![];
         let name = self.name.trim();
         if name.is_empty() {
-            return Err(crate::tr_str(ru, "type_dialog.typedial.empty_type_name")
-            .into());
+            return Err(crate::tr_str(ru, "type_dialog.typedial.empty_type_name").into());
         }
         if name != self.orig_name {
             out.push(Edit::WallType {
@@ -524,12 +532,15 @@ impl TypeDraft {
             let t = parse_edit_length(&l.thickness, u)
                 .filter(|t| *t > 0.0)
                 .ok_or_else(|| {
-                    crate::tr_lang(ru, "type_dialog.typedial.bad_layer_thickness", &[("m", l.material.as_str())])
+                    crate::tr_lang(
+                        ru,
+                        "type_dialog.typedial.bad_layer_thickness",
+                        &[("m", l.material.as_str())],
+                    )
                 })?;
             let mat = l.material.trim();
             if mat.is_empty() {
-                return Err(crate::tr_str(ru, "type_dialog.typedial.empty_layer_material")
-                .into());
+                return Err(crate::tr_str(ru, "type_dialog.typedial.empty_layer_material").into());
             }
             if mat != o.0 || (t - o.1).abs() > 1e-9 {
                 out.push(Edit::Layer {
@@ -650,7 +661,11 @@ pub fn apply(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> bool {
         return match r {
             Ok(changed) => {
                 if changed {
-                    ed.status = Some(crate::tr_lang(ru, "type_dialog.typedial.type_changed", &[("name", d.name.trim())]));
+                    ed.status = Some(crate::tr_lang(
+                        ru,
+                        "type_dialog.typedial.type_changed",
+                        &[("name", d.name.trim())],
+                    ));
                     let st = d.structure;
                     *d = TypeDraft::load(&ed.model, d.fam, d.id, u);
                     d.structure = st;
@@ -671,7 +686,11 @@ pub fn apply(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> bool {
         }
         Ok(e) => match ed.apply_xlsx(e, "") {
             Ok(()) => {
-                ed.status = Some(crate::tr_lang(ru, "type_dialog.typedial.type_changed", &[("name", d.name.trim())]));
+                ed.status = Some(crate::tr_lang(
+                    ru,
+                    "type_dialog.typedial.type_changed",
+                    &[("name", d.name.trim())],
+                ));
                 *d = TypeDraft::load(&ed.model, d.fam, d.id, u);
                 true
             }
@@ -782,7 +801,11 @@ fn key_width(ui: &egui::Ui, th: &Theme, keys: &[(&str, Role)]) -> f32 {
         .map(|(k, role)| {
             // measured only, never drawn: the placeholder colour
             let c = egui::Color32::PLACEHOLDER;
-            ui.fonts(|f| f.layout_no_wrap((*k).to_owned(), th.font(*role), c).size().x)
+            ui.fonts(|f| {
+                f.layout_no_wrap((*k).to_owned(), th.font(*role), c)
+                    .size()
+                    .x
+            })
         })
         .fold(0.0_f32, f32::max);
     // a little air so the widest key is never cut by rounding
@@ -816,16 +839,29 @@ fn readonly_value(ui: &mut egui::Ui, th: &Theme, w: f32, value: &str, unit: &str
     let color = ui.visuals().text_color();
     let mut right = rect.right() - d.pad_x;
     if !unit.is_empty() {
-        let g = ui.painter().layout_no_wrap(unit.to_owned(), th.font(Role::Body), muted);
+        let g = ui
+            .painter()
+            .layout_no_wrap(unit.to_owned(), th.font(Role::Body), muted);
         let at = egui::pos2(right - g.size().x, rect.center().y - g.size().y / 2.0);
         right = at.x - space::XS;
         ui.painter().galley(at, g, muted);
     }
     let numeric = has_digit(value);
     let font = th.font(if numeric { Role::Numeric } else { Role::Body });
-    let g = widgets::elide(ui, value, font, color, (right - rect.left() - d.pad_x).max(1.0));
-    let x = if numeric { right - g.size().x } else { rect.left() + d.pad_x };
-    ui.painter().galley(egui::pos2(x, rect.center().y - g.size().y / 2.0), g, color);
+    let g = widgets::elide(
+        ui,
+        value,
+        font,
+        color,
+        (right - rect.left() - d.pad_x).max(1.0),
+    );
+    let x = if numeric {
+        right - g.size().x
+    } else {
+        rect.left() + d.pad_x
+    };
+    ui.painter()
+        .galley(egui::pos2(x, rect.center().y - g.size().y / 2.0), g, color);
     rect
 }
 
@@ -843,7 +879,8 @@ pub(crate) fn cell_log_id() -> egui::Id {
 #[cfg(test)]
 fn note_cell(ui: &egui::Ui, key: &str, rect: egui::Rect, kind: char) {
     ui.ctx().data_mut(|d| {
-        d.get_temp_mut_or_default::<Vec<CellRow>>(cell_log_id()).push((key.to_owned(), rect, kind))
+        d.get_temp_mut_or_default::<Vec<CellRow>>(cell_log_id())
+            .push((key.to_owned(), rect, kind))
     });
 }
 
@@ -890,8 +927,10 @@ pub fn window(
                 crate::tr_str(ru, "type_dialog.typedial.h_param"),
                 crate::tr_str(ru, "type_dialog.typedial.h_value"),
             );
-            let mut keys: Vec<(&str, Role)> =
-                [l_fam, l_type, l_name, h_par].into_iter().map(|k| (k, Role::Label)).collect();
+            let mut keys: Vec<(&str, Role)> = [l_fam, l_type, l_name, h_par]
+                .into_iter()
+                .map(|k| (k, Role::Label))
+                .collect();
             keys.extend(rows.iter().map(|p| (p.name.as_str(), Role::Body)));
             let kw = key_width(ui, th, &keys);
             // one grid for the head and the parameters: keys, values and the Duplicate button
@@ -921,8 +960,11 @@ pub fn window(
                     let en = d.editable() && d.fam != Fam::Mep;
                     let r = ui
                         .add_enabled_ui(en, |ui| {
-                            widgets::Button::secondary(crate::tr_str(ru, "type_dialog.typedial.duplicate"))
-                                .show(ui, th)
+                            widgets::Button::secondary(crate::tr_str(
+                                ru,
+                                "type_dialog.typedial.duplicate",
+                            ))
+                            .show(ui, th)
                         })
                         .inner;
                     if r.on_disabled_hover_text(hook).clicked() {
@@ -945,10 +987,8 @@ pub fn window(
                     ui.allocate_space(egui::vec2(0.0, space::XS));
                     ui.end_row();
                     key_cell(ui, th, Role::Label, h_par, kw);
-                    let (hr, _) = ui.allocate_exact_size(
-                        egui::vec2(vw, th.d().control),
-                        egui::Sense::hover(),
-                    );
+                    let (hr, _) = ui
+                        .allocate_exact_size(egui::vec2(vw, th.d().control), egui::Sense::hover());
                     let hg = widgets::elide(
                         ui,
                         h_val,
@@ -1010,7 +1050,12 @@ pub fn window(
             if d.fam.layered() {
                 ui.add_space(space::SM);
                 let mut open_s = d.structure;
-                widgets::section_header(ui, th, crate::tr_str(ru, "type_dialog.typedial.structure"), &mut open_s);
+                widgets::section_header(
+                    ui,
+                    th,
+                    crate::tr_str(ru, "type_dialog.typedial.structure"),
+                    &mut open_s,
+                );
                 d.structure = open_s;
                 if d.structure {
                     let extra = crate::view_gfx_ui::project_materials(ed);
@@ -1025,16 +1070,22 @@ pub fn window(
             }
             kit::dialog_footer(ui, |ui| {
                 ok = kit::primary_action_table(ui, "OK", None);
-                if kit::cancel_button(ui, crate::tr_str(ru, "type_dialog.typedial.cancel")).clicked() {
+                if kit::cancel_button(ui, crate::tr_str(ru, "type_dialog.typedial.cancel"))
+                    .clicked()
+                {
                     close = true;
                 }
                 let r = ui
                     .add_enabled_ui(d.editable(), |ui| {
-                        widgets::Button::secondary(crate::tr_str(ru, "type_dialog.typedial.apply")).show(ui, th)
+                        widgets::Button::secondary(crate::tr_str(ru, "type_dialog.typedial.apply"))
+                            .show(ui, th)
                     })
                     .inner;
                 apply_now = r
-                    .on_disabled_hover_text(crate::tr_str(ru, "type_dialog.typedial.this_type_cannot_be"))
+                    .on_disabled_hover_text(crate::tr_str(
+                        ru,
+                        "type_dialog.typedial.this_type_cannot_be",
+                    ))
                     .clicked();
             });
         });
@@ -1180,7 +1231,11 @@ pub fn duplicate(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> Option<i64> {
     }));
     match ed.run_op(f) {
         Ok(()) => {
-            ed.status = Some(crate::tr_lang(ru, "type_dialog.typedial.type_created", &[("name", name.as_str())]));
+            ed.status = Some(crate::tr_lang(
+                ru,
+                "type_dialog.typedial.type_created",
+                &[("name", name.as_str())],
+            ));
             types_of(&ed.model, d.fam)
                 .into_iter()
                 .find(|t| t.1 == name)
@@ -1195,19 +1250,20 @@ pub fn duplicate(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> Option<i64> {
 
 /// Width of everything in the layer table but the material list: number, function, swatch,
 /// thickness, the four row buttons and the gaps.
-fn fixed_w(
-    ui: &egui::Ui,
-    th: &Theme,
-    ru: bool,
-    n: usize,
-    functions: &[&str],
-    unit: &str,
-) -> f32 {
-    let width = |s: &str, font| ui.painter().layout_no_wrap(s.to_owned(), font, th.sem().text_primary).size().x;
+fn fixed_w(ui: &egui::Ui, th: &Theme, ru: bool, n: usize, functions: &[&str], unit: &str) -> f32 {
+    let width = |s: &str, font| {
+        ui.painter()
+            .layout_no_wrap(s.to_owned(), font, th.sem().text_primary)
+            .size()
+            .x
+    };
     let head = |key| width(crate::tr_str(ru, key), th.font(Role::Caption));
     let body = |s: &str| width(s, egui::TextStyle::Body.resolve(ui.style()));
     let num = head("type_dialog.typedial.h_num").max(body(&n.to_string()));
-    let function = functions.iter().map(|f| body(f)).fold(head("type_dialog.typedial.h_function"), f32::max);
+    let function = functions
+        .iter()
+        .map(|f| body(f))
+        .fold(head("type_dialog.typedial.h_function"), f32::max);
     let gap = ui.spacing().item_spacing.x;
     let thick = head("type_dialog.typedial.h_thickness").max(layout::PROP_VALUE + gap + body(unit));
     let buttons = 4.0 * (th.d().control + 4.0) + 3.0 * gap;
@@ -1232,7 +1288,12 @@ fn structure(
     let cur: Vec<(String, f64)> = d
         .layers
         .iter()
-        .map(|l| (l.material.clone(), parse_edit_length(&l.thickness, u).unwrap_or(0.0)))
+        .map(|l| {
+            (
+                l.material.clone(),
+                parse_edit_length(&l.thickness, u).unwrap_or(0.0),
+            )
+        })
         .collect();
     let lu = crate::units::unit_label_in(u, crate::units::lang_of(ru));
     let avail = ui.available_width();
@@ -1247,7 +1308,10 @@ fn structure(
             let row_h = ui.spacing().interact_size.y.max(th.d().control + 4.0);
             let line = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui)| {
                 ui.vertical(|ui| {
-                    let (size, centre) = (egui::vec2(0.0, row_h), egui::Layout::left_to_right(egui::Align::Center));
+                    let (size, centre) = (
+                        egui::vec2(0.0, row_h),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                    );
                     ui.allocate_ui_with_layout(size, centre, |ui| add(ui));
                 });
             };
@@ -1367,19 +1431,34 @@ fn structure(
                             }
                         });
                         line(ui, &mut |ui| {
-                            if widgets::glyph_button(ui, "move-up", edit && i > 0, &cat.t("rebar_list.move_up"))
-                                .clicked()
+                            if widgets::glyph_button(
+                                ui,
+                                "move-up",
+                                edit && i > 0,
+                                &cat.t("rebar_list.move_up"),
+                            )
+                            .clicked()
                             {
                                 mv = Some((i, true));
                             }
-                            if widgets::glyph_button(ui, "move-down", edit && i + 1 < n, &cat.t("rebar_list.move_down"))
-                                .clicked()
+                            if widgets::glyph_button(
+                                ui,
+                                "move-down",
+                                edit && i + 1 < n,
+                                &cat.t("rebar_list.move_down"),
+                            )
+                            .clicked()
                             {
                                 mv = Some((i, false));
                             }
                             let can_ins = edit && n < MAX_LAYERS;
-                            if widgets::glyph_button(ui, "plus", can_ins, &cat.t("type_layers.layer.insert"))
-                                .clicked()
+                            if widgets::glyph_button(
+                                ui,
+                                "plus",
+                                can_ins,
+                                &cat.t("type_layers.layer.insert"),
+                            )
+                            .clicked()
                             {
                                 ins = Some(i);
                             }
@@ -1388,7 +1467,9 @@ fn structure(
                             } else {
                                 cat.t("type_layers.layer.delete_last")
                             };
-                            if widgets::glyph_button(ui, "delete", edit && n > 1, &del_tip).clicked() {
+                            if widgets::glyph_button(ui, "delete", edit && n > 1, &del_tip)
+                                .clicked()
+                            {
                                 del = Some(i);
                             }
                         });
@@ -1397,7 +1478,10 @@ fn structure(
                 });
             if !edit {
                 ui.label(
-                    RichText::new(crate::tr_str(ru, "type_dialog.typedial.layers_of_this_family"))
+                    RichText::new(crate::tr_str(
+                        ru,
+                        "type_dialog.typedial.layers_of_this_family",
+                    ))
                     .font(th.font(Role::Caption))
                     .color(th.c("text.secondary")),
                 );
@@ -1431,15 +1515,25 @@ pub(crate) fn layout_probe(ru: bool, case: Case) -> (crate::layout_contract::Pro
     let mut ed = Editor::new_in_memory().unwrap();
     let u = ed.tool.units;
     let long = matches!(case, Case::WallLong | Case::MemberLong);
-    let name = if long { "Long type name ".repeat(8) } else { "Type A".to_owned() };
+    let name = if long {
+        "Long type name ".repeat(8)
+    } else {
+        "Type A".to_owned()
+    };
     let (fam, id) = match case {
         Case::Wall | Case::WallLong => {
-            let lay = LayerSpec { material: "Brick".into(), thickness: 0.2 };
+            let lay = LayerSpec {
+                material: "Brick".into(),
+                thickness: 0.2,
+            };
             (Fam::Wall, ed.model.add_wall_type(&name, &[lay]).unwrap())
         }
         Case::Member | Case::MemberLong => {
             let shape = MemberShape::Rect { b: 0.4, h: 0.4 };
-            (Fam::Member, ed.model.add_member_type(&name, &shape, "Concrete").unwrap())
+            (
+                Fam::Member,
+                ed.model.add_member_type(&name, &shape, "Concrete").unwrap(),
+            )
         }
     };
     let mut d = TypeDraft::load(&ed.model, fam, id, u);
@@ -1449,7 +1543,9 @@ pub(crate) fn layout_probe(ru: bool, case: Case) -> (crate::layout_contract::Pro
     let p = crate::layout_contract::probe("type_properties", |ctx| {
         ctx.data_mut(|m| m.remove::<Vec<CellRow>>(cell_log_id()));
         window(ctx, &th, &cat, ru, &mut ed, &mut d);
-        cells = ctx.data(|m| m.get_temp::<Vec<CellRow>>(cell_log_id())).unwrap_or_default();
+        cells = ctx
+            .data(|m| m.get_temp::<Vec<CellRow>>(cell_log_id()))
+            .unwrap_or_default();
     });
     (p, cells)
 }
@@ -1486,8 +1582,18 @@ mod tests {
                 assert!(vals.len() >= 6, "{tag}: {} value cells", vals.len());
                 let (vl, vr) = (vals[0].1.left(), vals[0].1.right());
                 for v in &vals {
-                    assert!((v.1.left() - vl).abs() < 0.5, "{tag}: value {:?} left {} vs {vl}", v.0, v.1.left());
-                    assert!((v.1.right() - vr).abs() < 0.5, "{tag}: value {:?} right {} vs {vr}", v.0, v.1.right());
+                    assert!(
+                        (v.1.left() - vl).abs() < 0.5,
+                        "{tag}: value {:?} left {} vs {vl}",
+                        v.0,
+                        v.1.left()
+                    );
+                    assert!(
+                        (v.1.right() - vr).abs() < 0.5,
+                        "{tag}: value {:?} right {} vs {vr}",
+                        v.0,
+                        v.1.right()
+                    );
                 }
                 assert!(vl > kr, "{tag}: values start right of the keys");
             }
@@ -1503,8 +1609,15 @@ mod tests {
             let (_, member) = layout_probe(ru, Case::Member);
             // section (text) read-only, material (text) editable, b and h numeric
             assert_eq!(of(&member, 'l').len(), 1, "member: read-only text");
-            assert_eq!(of(&member, 't').len(), 2, "member: name and material are text fields");
-            assert!(of(&member, 'e').len() >= 2, "member: b and h are right-aligned fields");
+            assert_eq!(
+                of(&member, 't').len(),
+                2,
+                "member: name and material are text fields"
+            );
+            assert!(
+                of(&member, 'e').len() >= 2,
+                "member: b and h are right-aligned fields"
+            );
         }
     }
 
@@ -1523,7 +1636,10 @@ mod tests {
                 let title = shorten(&"Long type name ".repeat(8), TITLE_NAME_MAX);
                 assert_eq!(title.chars().count(), TITLE_NAME_MAX);
                 assert!(title.ends_with('\u{2026}'));
-                assert!(cells.iter().all(|c| c.1.right() <= win.right() + 0.5), "{case:?}: cell past the window");
+                assert!(
+                    cells.iter().all(|c| c.1.right() <= win.right() + 0.5),
+                    "{case:?}: cell past the window"
+                );
             }
         }
     }
@@ -1538,7 +1654,10 @@ mod tests {
         let src = include_str!("type_dialog.rs");
         let body = &src[..src.find("#[cfg(test)]\nmod tests").unwrap()];
         for bad in [".size([", ".min_size(["] {
-            assert!(!body.contains(bad), "type dialog sets {bad}..: use DialogSize");
+            assert!(
+                !body.contains(bad),
+                "type dialog sets {bad}..: use DialogSize"
+            );
         }
         assert!(body.contains("DialogSize::Wide"));
     }
@@ -1595,7 +1714,11 @@ mod tests {
         let mut d = TypeDraft::first(&e.model, Fam::Wall, u);
         d.layers[0].thickness = "abc".into();
         assert!(!apply(&mut e, &mut d, true));
-        assert!(d.error.as_deref().unwrap().contains(&crate::app2_fx::fx("td_thickness")));
+        assert!(d
+            .error
+            .as_deref()
+            .unwrap()
+            .contains(&crate::app2_fx::fx("td_thickness")));
         assert!(!e.can_undo());
         let mut d = TypeDraft::first(&e.model, Fam::Wall, u);
         assert!(d.edits(u, true).unwrap().is_empty());
@@ -1609,8 +1732,14 @@ mod tests {
             .iter()
             .map(|(m, t)| (m.to_string(), *t))
             .collect();
-        assert_eq!(layer_function(&ls, 1, true), crate::app2_fx::fx("td_structural"));
-        assert_eq!(layer_function(&ls, 2, true), crate::app2_fx::fx("td_insulation"));
+        assert_eq!(
+            layer_function(&ls, 1, true),
+            crate::app2_fx::fx("td_structural")
+        );
+        assert_eq!(
+            layer_function(&ls, 2, true),
+            crate::app2_fx::fx("td_insulation")
+        );
         assert_eq!(layer_function(&ls, 0, false), "Finish");
     }
 
@@ -1725,7 +1854,7 @@ mod tests {
             .find(|t| t.1 == crate::app2_fx::fx("td_exterior_380"))
             .unwrap()
             .0;
-    TypeDraft::load(&e.model, Fam::Wall, id, u)
+        TypeDraft::load(&e.model, Fam::Wall, id, u)
     }
 
     #[test]
@@ -1769,7 +1898,11 @@ mod tests {
         assert!(!d.delete_layer(n), "past the end");
         assert!(d.insert_layer(n - 1));
         assert_eq!(d.layers.len(), n + 1);
-        assert_eq!(d.layers[n].material, d.layers[n - 1].material, "same material");
+        assert_eq!(
+            d.layers[n].material,
+            d.layers[n - 1].material,
+            "same material"
+        );
         let t = parse_edit_length(&d.layers[n].thickness, d.u).unwrap();
         assert!((t - NEW_LAYER_T).abs() < 1e-9);
         let pos: Vec<i64> = d.layers.iter().map(|l| l.pos).collect();
@@ -1836,8 +1969,14 @@ mod tests {
         assert_eq!(decide_switch(false, None), Switch::Now);
         assert_eq!(decide_switch(false, Some(Choice::Cancel)), Switch::Now);
         assert_eq!(decide_switch(true, None), Switch::Ask);
-        assert_eq!(decide_switch(true, Some(Choice::Apply)), Switch::ApplyThenGo);
-        assert_eq!(decide_switch(true, Some(Choice::Discard)), Switch::DiscardThenGo);
+        assert_eq!(
+            decide_switch(true, Some(Choice::Apply)),
+            Switch::ApplyThenGo
+        );
+        assert_eq!(
+            decide_switch(true, Some(Choice::Discard)),
+            Switch::DiscardThenGo
+        );
         assert_eq!(decide_switch(true, Some(Choice::Cancel)), Switch::Stay);
     }
 
@@ -1852,7 +1991,10 @@ mod tests {
         // switch or close with unsaved edits: ask first, draft untouched
         assert_eq!(decide_switch(d.dirty(&e.model), None), Switch::Ask);
         // cancel keeps the edits
-        assert_eq!(decide_switch(d.dirty(&e.model), Some(Choice::Cancel)), Switch::Stay);
+        assert_eq!(
+            decide_switch(d.dirty(&e.model), Some(Choice::Cancel)),
+            Switch::Stay
+        );
         assert_eq!(d.name, kept.name);
         assert_eq!(d.layers, kept.layers);
         assert!(d.dirty(&e.model));
@@ -1867,7 +2009,10 @@ mod tests {
         assert!(!n.dirty(&e.model));
         assert!(!e.can_undo(), "discard writes nothing");
         // apply then go: one undo step, then clean
-        assert_eq!(decide_switch(true, Some(Choice::Apply)), Switch::ApplyThenGo);
+        assert_eq!(
+            decide_switch(true, Some(Choice::Apply)),
+            Switch::ApplyThenGo
+        );
         assert!(apply(&mut e, &mut d, true));
         assert!(!d.dirty(&e.model));
         e.undo();
@@ -1886,18 +2031,30 @@ mod tests {
             .0;
         // clean draft: replaced at once
         let mut slot = Some(d.clone());
-        open_in(&mut slot, TypeDraft::load(&e.model, Fam::Wall, other, u), &e.model);
+        open_in(
+            &mut slot,
+            TypeDraft::load(&e.model, Fam::Wall, other, u),
+            &e.model,
+        );
         assert_eq!(slot.as_ref().unwrap().id, other);
         // dirty draft: kept with its edits, the request waits for the question
         d.name = "Edited".into();
         let mut slot = Some(d.clone());
-        open_in(&mut slot, TypeDraft::load(&e.model, Fam::Wall, other, u), &e.model);
+        open_in(
+            &mut slot,
+            TypeDraft::load(&e.model, Fam::Wall, other, u),
+            &e.model,
+        );
         let s = slot.unwrap();
         assert_eq!((s.id, s.name.as_str()), (d.id, "Edited"));
         assert_eq!(s.want, Some((Fam::Wall, other)));
         // the same type again keeps the edits and asks nothing
         let mut slot = Some(d.clone());
-        open_in(&mut slot, TypeDraft::load(&e.model, Fam::Wall, d.id, u), &e.model);
+        open_in(
+            &mut slot,
+            TypeDraft::load(&e.model, Fam::Wall, d.id, u),
+            &e.model,
+        );
         let s = slot.unwrap();
         assert_eq!((s.name.as_str(), s.want), ("Edited", None));
     }

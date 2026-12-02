@@ -49,7 +49,12 @@ pub fn type_block(
     egui::Frame::new()
         .fill(th.c("bg.sunken"))
         .corner_radius(th.radius("md"))
-        .inner_margin(egui::Margin { left: pad, right: 0, top: pad, bottom: pad })
+        .inner_margin(egui::Margin {
+            left: pad,
+            right: 0,
+            top: pad,
+            bottom: pad,
+        })
         .show(ui, |ui| {
             shell_kit::section_title(ui, th, &c.t("props.type_block"));
             if let Some(n) = affects {
@@ -269,7 +274,10 @@ pub fn lock_toggle(ui: &mut egui::Ui, locked: bool) -> egui::Response {
 
 /// Locks or unlocks one parameter value as one undo step; the status says which.
 pub fn toggle_lock(ed: &mut Editor, key: &LockKey) -> bool {
-    let locked = ed.model.param_locked(&key.0, key.1, &key.2).unwrap_or(false);
+    let locked = ed
+        .model
+        .param_locked(&key.0, key.1, &key.2)
+        .unwrap_or(false);
     let k = key.clone();
     let f = move |m: &mut ddc_model::Model| {
         let it = [(k.0.as_str(), k.1, k.2.as_str())];
@@ -282,7 +290,11 @@ pub fn toggle_lock(ed: &mut Editor, key: &LockKey) -> bool {
     };
     match ed.run_op(crate::editor::OpFn(Arc::new(f))) {
         Ok(()) => {
-            let msg = if locked { "locked_values.unlocked" } else { "locked_values.locked" };
+            let msg = if locked {
+                "locked_values.unlocked"
+            } else {
+                "locked_values.locked"
+            };
             ed.status = Some(crate::tr(msg, &[("name", key.2.as_str())]));
             true
         }
@@ -387,11 +399,19 @@ mod lock_tests {
         assert_eq!(value(&e, w1), Some(PVal::Text("EI15".into())));
         assert_eq!(value(&e, w2), Some(PVal::Text("EI60".into())));
         let kept = crate::tr("locked_values.kept", &[("n", "1")]);
-        assert!(e.status.as_deref().unwrap_or("").contains(&kept), "{:?}", e.status);
+        assert!(
+            e.status.as_deref().unwrap_or("").contains(&kept),
+            "{:?}",
+            e.status
+        );
         // only locked values: nothing to apply, still said
         e.apply_xlsx(vec![fire(w1, "EI90")], "").unwrap();
         assert_eq!(value(&e, w1), Some(PVal::Text("EI15".into())));
-        assert!(e.status.as_deref().unwrap_or("").contains(&kept), "{:?}", e.status);
+        assert!(
+            e.status.as_deref().unwrap_or("").contains(&kept),
+            "{:?}",
+            e.status
+        );
         // the entry with family-sheet cells drops it too
         e.apply_xlsx_props(vec![fire(w1, "EI90"), fire(w2, "EI30")], vec![], "")
             .unwrap();

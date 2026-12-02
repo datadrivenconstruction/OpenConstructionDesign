@@ -28,8 +28,17 @@ impl OverlaySet {
     pub const HINT: OverlaySet = OverlaySet(1 << 8);
 
     /// Names in bit order, for the table snapshot.
-    pub const NAMES: [&'static str; 9] =
-        ["grips", "temp_dims", "snap", "preview", "selection", "hover", "box", "measure", "hint"];
+    pub const NAMES: [&'static str; 9] = [
+        "grips",
+        "temp_dims",
+        "snap",
+        "preview",
+        "selection",
+        "hover",
+        "box",
+        "measure",
+        "hint",
+    ];
 
     pub const fn or(self, o: OverlaySet) -> OverlaySet {
         OverlaySet(self.0 | o.0)
@@ -40,7 +49,10 @@ impl OverlaySet {
     }
 
     pub fn names(self) -> Vec<&'static str> {
-        (0..Self::NAMES.len()).filter(|b| self.0 & (1 << b) != 0).map(|b| Self::NAMES[b]).collect()
+        (0..Self::NAMES.len())
+            .filter(|b| self.0 & (1 << b) != 0)
+            .map(|b| Self::NAMES[b])
+            .collect()
     }
 
     pub fn of(s: &Scope) -> OverlaySet {

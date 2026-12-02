@@ -189,7 +189,10 @@ fn keycaps_w(ui: &egui::Ui, th: &ddc_ui::Theme, keys: &str) -> f32 {
 
 /// Chip caption of a recent command: its ribbon short label, else its name, cut to the chip.
 fn chip_label(cat: &ddc_ui::Catalog, cmd: Option<&ddc_ui::Command>, name: &str) -> String {
-    let full = cmd.map_or_else(|| name.to_string(), |c| ddc_ui::widgets::ribbon::short_label(cat, c));
+    let full = cmd.map_or_else(
+        || name.to_string(),
+        |c| ddc_ui::widgets::ribbon::short_label(cat, c),
+    );
     short(&full, 18)
 }
 
@@ -284,7 +287,12 @@ mod tests {
         for lang in ddc_ui::Lang::ALL {
             let cat = ddc_ui::Catalog::new(*lang);
             let mut seen = std::collections::HashSet::new();
-            for id in ["view.style_xray", "view.style_realistic", "view.style_hidden", "view.style_wireframe"] {
+            for id in [
+                "view.style_xray",
+                "view.style_realistic",
+                "view.style_hidden",
+                "view.style_wireframe",
+            ] {
                 let name = cat.t(&format!("cmd.{id}"));
                 let chip = super::chip_label(&cat, reg.get(id), &name);
                 assert!(seen.insert(chip.clone()), "{lang:?}: '{chip}' repeats");

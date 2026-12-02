@@ -12,12 +12,12 @@ use super::param_editor::{kind_label_l, value_text, Draft};
 use crate::complib::{Entry, Ready, Source};
 use crate::tools::component::Pick;
 use crate::ui_kit as kit;
+use crate::ui_kit::KitScroll;
 use ddc_geom::component::{thumb, Family, Hosting, Lod, Value};
 use ddc_ui::theme::{icon_size, space, stroke, Role};
 use ddc_ui::widgets::{self, Cell, Column, RowState, Table, TextField, Tone};
 use ddc_ui::{Catalog, Theme};
 use egui::{self, Align, Layout};
-use crate::ui_kit::KitScroll;
 
 /// Width of the count column of the source and category lists.
 const COUNT_W: f32 = 40.0;
@@ -206,7 +206,9 @@ pub fn filtered(entries: &[Entry], lib: &Library) -> Vec<usize> {
 fn in_source(entries: &[Entry], lib: &Library) -> Vec<usize> {
     let q = lib.query.trim().to_lowercase();
     let mut out: Vec<usize> = (0..entries.len())
-        .filter(|&i| entries[i].source == lib.source && (q.is_empty() || matches(&entries[i].fam, &q)))
+        .filter(|&i| {
+            entries[i].source == lib.source && (q.is_empty() || matches(&entries[i].fam, &q))
+        })
         .collect();
     let key = |i: usize| (entries[i].fam.category.name(), entries[i].fam.name.as_str());
     out.sort_by(|&a, &b| key(a).cmp(&key(b)));
@@ -216,7 +218,9 @@ fn in_source(entries: &[Entry], lib: &Library) -> Vec<usize> {
 /// The picked entry of the picked source.
 pub fn picked<'a>(entries: &'a [Entry], lib: &Library) -> Option<&'a Entry> {
     let n = lib.pick.as_deref()?;
-    entries.iter().find(|e| e.source == lib.source && e.fam.name == n)
+    entries
+        .iter()
+        .find(|e| e.source == lib.source && e.fam.name == n)
 }
 
 /// What a drag or a double-click of `e` places: its type `ty` (else the first one); the
@@ -264,10 +268,14 @@ pub fn show(
                 ui.horizontal_top(|ui| {
                     let h = ui.available_height();
                     let pane = |ui: &mut egui::Ui, w: f32, add: &mut dyn FnMut(&mut egui::Ui)| {
-                        ui.allocate_ui_with_layout(egui::vec2(w, h), Layout::top_down(Align::Min), |ui| {
-                            ui.set_min_size(egui::vec2(w, h));
-                            add(ui)
-                        })
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(w, h),
+                            Layout::top_down(Align::Min),
+                            |ui| {
+                                ui.set_min_size(egui::vec2(w, h));
+                                add(ui)
+                            },
+                        )
                         .response
                         .rect
                     };
@@ -291,12 +299,18 @@ pub fn show(
 /// third of the dialog.
 fn side_w(ui: &egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry]) -> f32 {
     let font = th.font(Role::TableCell);
-    let names = Source::ALL
-        .iter()
-        .map(|s| cat.t(s.key()))
-        .chain(entries.iter().map(|e| category_label(cat, e.fam.category.name())));
+    let names = Source::ALL.iter().map(|s| cat.t(s.key())).chain(
+        entries
+            .iter()
+            .map(|e| category_label(cat, e.fam.category.name())),
+    );
     let widest = names
-        .map(|n| ui.painter().layout_no_wrap(n, font.clone(), th.c("text.primary")).size().x)
+        .map(|n| {
+            ui.painter()
+                .layout_no_wrap(n, font.clone(), th.c("text.primary"))
+                .size()
+                .x
+        })
         .fold(0.0, f32::max);
     let need = widest + COUNT_W + 2.0 * space::LG + space::SM;
     need.clamp(SIDE_W, (ui.available_width() / 3.0).max(SIDE_W))
@@ -330,7 +344,12 @@ fn search(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
         .hint(&hint)
         .labelled_by(search_id().with("lbl"), &hint)
         .width(w)
-        .search("find", space::SM, space::SM + icon_size::SM + space::SM, &tip)
+        .search(
+            "find",
+            space::SM,
+            space::SM + icon_size::SM + space::SM,
+            &tip,
+        )
         .show(ui, th);
 }
 
@@ -360,7 +379,9 @@ fn footer(
             }
             let what = picked.and_then(|e| pick_of(e, lib.ty.as_deref()));
             let place = ui
-                .add_enabled_ui(what.is_some(), |ui| kit::secondary_button(ui, cat.t("complib.place")))
+                .add_enabled_ui(what.is_some(), |ui| {
+                    kit::secondary_button(ui, cat.t("complib.place"))
+                })
                 .inner;
             if place.on_hover_text(cat.t("complib.place_tip")).clicked() {
                 lib.place = what;
@@ -407,7 +428,13 @@ fn pick_list(
         ui,
         th,
         &mut sort,
-        |r| if Some(r) == on { RowState::Selected } else { RowState::Normal },
+        |r| {
+            if Some(r) == on {
+                RowState::Selected
+            } else {
+                RowState::Normal
+            }
+        },
         |r, c| {
             if c == 0 {
                 Cell::text(rows[r].0.clone())
@@ -427,7 +454,12 @@ fn sources(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib:
         .kit_show(ui, |ui| {
             let rows: Vec<(String, usize)> = Source::ALL
                 .iter()
-                .map(|s| (cat.t(s.key()), entries.iter().filter(|e| e.source == *s).count()))
+                .map(|s| {
+                    (
+                        cat.t(s.key()),
+                        entries.iter().filter(|e| e.source == *s).count(),
+                    )
+                })
                 .collect();
             let on = Source::ALL.iter().position(|s| *s == lib.source);
             if let Some(r) = pick_list(ui, th, "c.lib.src", &cat.t("complib.source"), &rows, on) {
@@ -513,14 +545,21 @@ pub fn family_label(cat: &Catalog, name: &str) -> String {
         .join("_");
     let key = format!("complib.fam.{slug}");
     let text = cat.t(&key);
-    if text == key { name.to_string() } else { text }
+    if text == key {
+        name.to_string()
+    } else {
+        text
+    }
 }
 
 /// Accessible name of a card: the name and the number of types.
 pub fn card_label(cat: &Catalog, f: &Family) -> String {
     cat.tf(
         "complib.card",
-        &[("name", &family_label(cat, &f.name)), ("n", &f.types.len().to_string())],
+        &[
+            ("name", &family_label(cat, &f.name)),
+            ("n", &f.types.len().to_string()),
+        ],
     )
 }
 
@@ -545,7 +584,8 @@ fn card(
     on: bool,
     budget: &mut usize,
 ) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(CARD_W, CARD_H), egui::Sense::click_and_drag());
+    let (rect, resp) =
+        ui.allocate_exact_size(egui::vec2(CARD_W, CARD_H), egui::Sense::click_and_drag());
     let label = card_label(cat, &e.fam);
     note_card(ui.ctx(), &label, rect);
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &label));
@@ -557,18 +597,29 @@ fn card(
     let (fill, line) = if on {
         (s.selection_bg, s.accent)
     } else if resp.hovered() {
-        (ddc_ui::theme::over_rgba(s.bg_hover, s.bg_panel), s.border_strong)
+        (
+            ddc_ui::theme::over_rgba(s.bg_hover, s.bg_panel),
+            s.border_strong,
+        )
     } else {
         (s.bg_panel, s.border_subtle)
     };
     let p = ui.painter();
-    p.rect(rect, th.radius("lg"), fill, egui::Stroke::new(stroke::HAIRLINE, line), egui::StrokeKind::Inside);
+    p.rect(
+        rect,
+        th.radius("lg"),
+        fill,
+        egui::Stroke::new(stroke::HAIRLINE, line),
+        egui::StrokeKind::Inside,
+    );
     let side = THUMB as f32;
     let img = egui::Rect::from_center_size(
         egui::pos2(rect.center().x, rect.top() + space::SM + side / 2.0),
         egui::vec2(side, side),
     );
-    paint_thumb(ui, th, (e.hash, THUMB), img, budget, || type_rgba(&e.fam, None, THUMB));
+    paint_thumb(ui, th, (e.hash, THUMB), img, budget, || {
+        type_rgba(&e.fam, None, THUMB)
+    });
     let text = egui::Rect::from_min_max(
         egui::pos2(rect.left() + space::SM, img.bottom() + space::SM),
         egui::pos2(rect.right() - space::SM, rect.bottom() - space::SM),
@@ -577,7 +628,13 @@ fn card(
     let mut tui = ui.new_child(egui::UiBuilder::new().max_rect(text));
     tui.spacing_mut().item_spacing.y = space::XXS;
     // two lines before the cut: a long family name stays readable in the grid
-    widgets::wrapped_label(&mut tui, &family_label(cat, &e.fam.name), th.font(Role::Small), s.text_primary, 2);
+    widgets::wrapped_label(
+        &mut tui,
+        &family_label(cat, &e.fam.name),
+        th.font(Role::Small),
+        s.text_primary,
+        2,
+    );
     kit::elided_weak(&mut tui, &category_label(cat, e.fam.category.name()));
     if let Some(pk) = pick_of(e, None) {
         resp.dnd_set_drag_payload(pk);
@@ -590,14 +647,22 @@ fn card(
 
 /// Label under the pointer while a card is dragged, on the menu layer above every view.
 fn ghost(ctx: &egui::Context, th: &Theme, text: &str) {
-    let Some(at) = ctx.pointer_hover_pos() else { return };
+    let Some(at) = ctx.pointer_hover_pos() else {
+        return;
+    };
     let layer = egui::LayerId::new(ddc_ui::z::Z::Menu.order(), egui::Id::new("c.lib.ghost"));
     let p = ctx.layer_painter(layer);
     let s = th.sem();
     let g = p.layout_no_wrap(text.to_owned(), th.font(Role::Small), s.text_primary);
     let pad = egui::vec2(space::SM, space::SM);
     let r = egui::Rect::from_min_size(at + egui::vec2(space::MD, space::MD), g.size() + pad * 2.0);
-    p.rect(r, th.radius("lg"), s.bg_elevated, egui::Stroke::new(stroke::HAIRLINE, s.border_strong), egui::StrokeKind::Inside);
+    p.rect(
+        r,
+        th.radius("lg"),
+        s.bg_elevated,
+        egui::Stroke::new(stroke::HAIRLINE, s.border_strong),
+        egui::StrokeKind::Inside,
+    );
     p.galley(r.min + pad, g, s.text_primary);
 }
 
@@ -635,9 +700,16 @@ fn paint_thumb(
         let n = thumb::clamp_size(key.1) as usize;
         let t = make().map(|px| {
             let img = egui::ColorImage::from_rgba_unmultiplied([n, n], &px);
-            ctx.load_texture(format!("c.lib.thumb.{:x}.{}", key.0, key.1), img, egui::TextureOptions::LINEAR)
+            ctx.load_texture(
+                format!("c.lib.thumb.{:x}.{}", key.0, key.1),
+                img,
+                egui::TextureOptions::LINEAR,
+            )
         });
-        ctx.data_mut(|d| d.get_temp_mut_or_default::<Thumbs>(id).insert(key, t.clone()));
+        ctx.data_mut(|d| {
+            d.get_temp_mut_or_default::<Thumbs>(id)
+                .insert(key, t.clone())
+        });
         tex = Some(t);
     } else if tex.is_none() {
         ctx.request_repaint();
@@ -648,7 +720,8 @@ fn paint_thumb(
             ui.painter().image(t.id(), rect, uv, egui::Color32::WHITE); // design-lint: data (identity image tint)
         }
         None => {
-            ui.painter().rect_filled(rect, th.radius("lg"), th.sem().bg_sunken);
+            ui.painter()
+                .rect_filled(rect, th.radius("lg"), th.sem().bg_sunken);
         }
     }
 }
@@ -712,7 +785,13 @@ fn value_of<'a>(f: &'a Family, ty: Option<&str>, name: &str, default: &'a Value)
 
 /// Right pane: thumbnail of the picked type, name, meta, state and format badges, types,
 /// parameters with their values.
-fn details(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, picked: Option<&Entry>, lib: &mut Library) {
+fn details(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    cat: &Catalog,
+    picked: Option<&Entry>,
+    lib: &mut Library,
+) {
     let Some(e) = picked else {
         kit::empty_note(ui, cat.t("type_dialog.library.pick_a_family"), None);
         return;
@@ -724,15 +803,26 @@ fn details(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, picked: Option<&Entry>,
         .auto_shrink([false, false])
         .kit_show(ui, |ui| {
             let s = th.sem();
-            let ty = lib.ty.clone().or_else(|| f.types.first().map(|t| t.name.clone()));
+            let ty = lib
+                .ty
+                .clone()
+                .or_else(|| f.types.first().map(|t| t.name.clone()));
             let side = BIG_THUMB as f32;
-            let (img, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), side), egui::Sense::hover());
+            let (img, _) = ui
+                .allocate_exact_size(egui::vec2(ui.available_width(), side), egui::Sense::hover());
             let img = egui::Rect::from_center_size(img.center(), egui::vec2(side, side));
             let key = (e.type_hash(ty.as_deref().unwrap_or("")), BIG_THUMB);
             let mut budget = 1;
-            paint_thumb(ui, th, key, img, &mut budget, || type_rgba(f, ty.as_deref(), BIG_THUMB));
+            paint_thumb(ui, th, key, img, &mut budget, || {
+                type_rgba(f, ty.as_deref(), BIG_THUMB)
+            });
             ui.add_space(space::SM);
-            widgets::elided_label(ui, &family_label(cat, &f.name), th.font(Role::Title), s.text_primary);
+            widgets::elided_label(
+                ui,
+                &family_label(cat, &f.name),
+                th.font(Role::Title),
+                s.text_primary,
+            );
             let meta = format!(
                 "{} · {} · {}",
                 category_label(cat, f.category.name()),
@@ -754,18 +844,31 @@ fn details(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, picked: Option<&Entry>,
             ui.horizontal_wrapped(|ui| {
                 for (fmt, r) in e.formats.list() {
                     let (word, tone) = ready_badge(cat, r);
-                    widgets::badge(ui, th, fmt, tone)
-                        .on_hover_text(cat.tf("complib.format_tip", &[("fmt", fmt), ("state", &word)]));
+                    widgets::badge(ui, th, fmt, tone).on_hover_text(
+                        cat.tf("complib.format_tip", &[("fmt", fmt), ("state", &word)]),
+                    );
                 }
             });
             ui.add_space(space::SM);
             let types: Vec<(String, usize)> = f
                 .types
                 .iter()
-                .map(|t| (crate::fam_label::type_name(cat.lang, &t.name), t.values.len()))
+                .map(|t| {
+                    (
+                        crate::fam_label::type_name(cat.lang, &t.name),
+                        t.values.len(),
+                    )
+                })
                 .collect();
             let on = f.types.iter().position(|t| Some(&t.name) == ty.as_ref());
-            if let Some(r) = pick_list(ui, th, "c.lib.types", &cat.t("type_dialog.library.types"), &types, on) {
+            if let Some(r) = pick_list(
+                ui,
+                th,
+                "c.lib.types",
+                &cat.t("type_dialog.library.types"),
+                &types,
+                on,
+            ) {
                 lib.ty = Some(f.types[r].name.clone());
             }
             ui.add_space(space::SM);
@@ -787,8 +890,11 @@ fn details(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, picked: Option<&Entry>,
                     let p = &f.params[r];
                     match c {
                         0 => Cell::text(p.name.clone()),
-                        1 => Cell::muted(value_text(p.kind, value_of(f, ty.as_deref(), &p.name, &p.default)))
-                            .with_tip(kind_label_l(ru, p.kind)),
+                        1 => Cell::muted(value_text(
+                            p.kind,
+                            value_of(f, ty.as_deref(), &p.name, &p.default),
+                        ))
+                        .with_tip(kind_label_l(ru, p.kind)),
                         _ if p.formula.is_some() => Cell::muted(mark.clone()).with_tip(tip.clone()),
                         _ => Cell::text(""),
                     }
@@ -855,7 +961,11 @@ pub(crate) fn layout_probe(key: &str, ru: bool, case: Case) -> Shot {
         show(ctx, &th, &cat, &entries, &mut lib, &mut edit);
         rects.set(ctx.data(|d| d.get_temp::<[egui::Rect; 3]>(egui::Id::new("ux63a.rects"))));
     });
-    Shot { probe, rects: rects.get(), long_name }
+    Shot {
+        probe,
+        rects: rects.get(),
+        long_name,
+    }
 }
 
 #[cfg(test)]
@@ -930,7 +1040,10 @@ mod tests {
             let shot = layout_probe("component_library", ru, Case::Long);
             assert_eq!(shot.long_name.chars().count(), LONG_NAME);
             let [list, details, _] = shot.rects.expect("frame noted its rects");
-            assert!(list.right() < details.left(), "ru={ru}: {list:?} vs {details:?}");
+            assert!(
+                list.right() < details.left(),
+                "ru={ru}: {list:?} vs {details:?}"
+            );
             assert!(
                 shot.probe.elided.iter().any(|t| t.trim() == shot.long_name),
                 "ru={ru}: the long name is elided: {:?}",
@@ -956,15 +1069,30 @@ mod tests {
                     (inner.bottom() - foot.bottom()).abs() < space::SM,
                     "ru={ru} {case:?}: footer {foot:?} window {inner:?}"
                 );
-                assert!(foot.top() > details.top(), "ru={ru} {case:?}: footer under the columns");
+                assert!(
+                    foot.top() > details.top(),
+                    "ru={ru} {case:?}: footer under the columns"
+                );
                 let (l, q) = (button(&shot.probe, &load), button(&shot.probe, &params));
-                assert!(l.right() > q.right(), "ru={ru} {case:?}: primary is the far right one");
-                assert!((l.center().y - q.center().y).abs() < 1.0, "ru={ru} {case:?}: one row");
+                assert!(
+                    l.right() > q.right(),
+                    "ru={ru} {case:?}: primary is the far right one"
+                );
+                assert!(
+                    (l.center().y - q.center().y).abs() < 1.0,
+                    "ru={ru} {case:?}: one row"
+                );
                 loads.push(l);
             }
             for l in &loads[1..] {
-                assert!((l.left() - loads[0].left()).abs() < 0.5, "ru={ru}: Load moved {loads:?}");
-                assert!((l.bottom() - loads[0].bottom()).abs() < 0.5, "ru={ru}: Load moved {loads:?}");
+                assert!(
+                    (l.left() - loads[0].left()).abs() < 0.5,
+                    "ru={ru}: Load moved {loads:?}"
+                );
+                assert!(
+                    (l.bottom() - loads[0].bottom()).abs() < 0.5,
+                    "ru={ru}: Load moved {loads:?}"
+                );
             }
         }
     }
@@ -981,7 +1109,13 @@ mod tests {
     #[test]
     fn labels_follow_the_catalog_language() {
         let (en, ru) = (catalog(false), catalog(true));
-        for h in [Hosting::None, Hosting::Wall, Hosting::Floor, Hosting::Ceiling, Hosting::Face] {
+        for h in [
+            Hosting::None,
+            Hosting::Wall,
+            Hosting::Floor,
+            Hosting::Ceiling,
+            Hosting::Face,
+        ] {
             let (a, b) = (host_label(&en, h), host_label(&ru, h));
             assert!(!cyr(&a) && cyr(&b), "{h:?}: {a:?} {b:?}");
         }
@@ -991,7 +1125,11 @@ mod tests {
         }
         for f in ddc_model::library().unwrap() {
             let (a, b) = (ifc_label(&en, &f.ifc.0), ifc_label(&ru, &f.ifc.0));
-            assert!(a != f.ifc.0 && !cyr(&a) && cyr(&b), "{}: {a:?} {b:?}", f.ifc.0);
+            assert!(
+                a != f.ifc.0 && !cyr(&a) && cyr(&b),
+                "{}: {a:?} {b:?}",
+                f.ifc.0
+            );
         }
         assert_eq!(ifc_label(&ru, "IfcUnknownThing"), "IfcUnknownThing");
     }
@@ -1000,7 +1138,11 @@ mod tests {
     fn new_strings_exist_in_both_languages() {
         let (en, ru) = (catalog(false), catalog(true));
         let keys = |c: &Catalog, l: Lang| -> Vec<String> {
-            c.table(l).keys().filter(|k| k.starts_with("library.")).cloned().collect()
+            c.table(l)
+                .keys()
+                .filter(|k| k.starts_with("library."))
+                .cloned()
+                .collect()
         };
         let (ke, kr) = (keys(&en, Lang::En), keys(&ru, Lang::Ru));
         assert_eq!(ke, kr);
@@ -1019,7 +1161,13 @@ mod tests {
         crate::complib::gather(&m, None).0
     }
 
-    fn esc_frame(ctx: &egui::Context, cat: &Catalog, fams: &[Entry], lib: &mut Library, esc: bool) -> bool {
+    fn esc_frame(
+        ctx: &egui::Context,
+        cat: &Catalog,
+        fams: &[Entry],
+        lib: &mut Library,
+        esc: bool,
+    ) -> bool {
         let events = if esc {
             vec![egui::Event::Key {
                 key: egui::Key::Escape,
@@ -1032,7 +1180,10 @@ mod tests {
             vec![]
         };
         let raw = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1600.0, 1000.0),
+            )),
             events,
             ..Default::default()
         };
@@ -1054,7 +1205,10 @@ mod tests {
             let ctx = egui::Context::default();
             ddc_ui::theme::install_fonts(&ctx);
             let _ = ctx.run(Default::default(), |_| {});
-            let mut lib = Library { query: "tab".into(), ..Default::default() };
+            let mut lib = Library {
+                query: "tab".into(),
+                ..Default::default()
+            };
             // the window's first frames only measure it: focus is asked once it is on screen
             for _ in 0..2 {
                 assert!(esc_frame(&ctx, &cat, &fams, &mut lib, false));
@@ -1064,9 +1218,15 @@ mod tests {
                 assert!(esc_frame(&ctx, &cat, &fams, &mut lib, false));
             }
             assert!(ctx.memory(|m| m.has_focus(search_id())), "ru={ru}: focused");
-            assert!(esc_frame(&ctx, &cat, &fams, &mut lib, true), "ru={ru}: window stays");
+            assert!(
+                esc_frame(&ctx, &cat, &fams, &mut lib, true),
+                "ru={ru}: window stays"
+            );
             assert!(lib.query.is_empty(), "ru={ru}: Esc clears");
-            assert!(ctx.memory(|m| m.has_focus(search_id())), "ru={ru}: focus kept");
+            assert!(
+                ctx.memory(|m| m.has_focus(search_id())),
+                "ru={ru}: focus kept"
+            );
         }
     }
 
@@ -1099,7 +1259,10 @@ mod tests {
         let all = filtered(&es, &lib);
         assert!(!all.is_empty() && all.iter().all(|&i| es[i].source == Source::Builtin));
         lib.source = Source::Project;
-        assert!(filtered(&es, &lib).is_empty(), "an empty project lists nothing");
+        assert!(
+            filtered(&es, &lib).is_empty(),
+            "an empty project lists nothing"
+        );
         lib.source = Source::Builtin;
         lib.query = "ifclightfixture".into();
         let lights = filtered(&es, &lib);
@@ -1107,7 +1270,12 @@ mod tests {
         let table = es.iter().find(|e| e.fam.name == "Table").unwrap();
         let p = &table.fam.params[0].name;
         lib.query = p.to_uppercase();
-        assert!(filtered(&es, &lib).iter().any(|&i| es[i].fam.name == "Table"), "by parameter {p}");
+        assert!(
+            filtered(&es, &lib)
+                .iter()
+                .any(|&i| es[i].fam.name == "Table"),
+            "by parameter {p}"
+        );
         lib.query.clear();
         lib.category = Some("furniture".into());
         let f = filtered(&es, &lib);
@@ -1117,10 +1285,16 @@ mod tests {
     #[test]
     fn pick_carries_the_type_and_the_definition_of_a_family_not_in_the_project() {
         let es = entries();
-        let e = es.iter().find(|e| e.fam.types.len() > 1).expect("a family with two types");
+        let e = es
+            .iter()
+            .find(|e| e.fam.types.len() > 1)
+            .expect("a family with two types");
         let second = e.fam.types[1].name.clone();
         let p = pick_of(e, Some(&second)).unwrap();
-        assert_eq!((p.family.as_str(), p.ty.as_str()), (e.fam.name.as_str(), second.as_str()));
+        assert_eq!(
+            (p.family.as_str(), p.ty.as_str()),
+            (e.fam.name.as_str(), second.as_str())
+        );
         assert_eq!(p.def.as_deref(), Some(&*e.def));
         assert_eq!(pick_of(e, Some("no such")).unwrap().ty, e.fam.types[0].name);
         let mut m = ddc_model::Model::open(":memory:").unwrap();
@@ -1131,7 +1305,11 @@ mod tests {
             .find(|x| x.source == Source::Project && x.fam.name == e.fam.name)
             .unwrap();
         assert!(own.in_project && !own.edited);
-        assert_eq!(pick_of(own, None).unwrap().def, None, "the project has it already");
+        assert_eq!(
+            pick_of(own, None).unwrap().def,
+            None,
+            "the project has it already"
+        );
     }
 
     #[test]
@@ -1141,10 +1319,16 @@ mod tests {
             let cat = catalog(ru);
             let es = entries();
             let want = card_label(&cat, &es[filtered(&es, &Library::default())[0]].fam);
-            assert!(shot.probe.controls.iter().any(|c| c.label == want), "ru={ru}: card {want:?}");
+            assert!(
+                shot.probe.controls.iter().any(|c| c.label == want),
+                "ru={ru}: card {want:?}"
+            );
         }
         let es = entries();
-        let lit = es.iter().filter(|e| type_rgba(&e.fam, None, THUMB).is_some()).count();
+        let lit = es
+            .iter()
+            .filter(|e| type_rgba(&e.fam, None, THUMB).is_some())
+            .count();
         assert_eq!(lit, es.len(), "every built-in family draws a thumbnail");
         let px = type_rgba(&es[0].fam, None, THUMB).unwrap();
         assert_eq!(px.len(), (THUMB * THUMB * 4) as usize);
@@ -1163,7 +1347,11 @@ mod tests {
             let r = family_label(&ru, n);
             assert!(cyr(&r), "{n}: no Russian name, got {r:?}");
         }
-        assert_eq!(family_label(&ru, "My Custom Crate"), "My Custom Crate", "user families keep their name");
+        assert_eq!(
+            family_label(&ru, "My Custom Crate"),
+            "My Custom Crate",
+            "user families keep their name"
+        );
     }
 
     #[test]
@@ -1173,16 +1361,27 @@ mod tests {
         let cat = catalog(false);
         let sizes: Vec<egui::Vec2> = es
             .iter()
-            .filter_map(|e| shot.probe.controls.iter().find(|c| c.label == card_label(&cat, &e.fam)))
+            .filter_map(|e| {
+                shot.probe
+                    .controls
+                    .iter()
+                    .find(|c| c.label == card_label(&cat, &e.fam))
+            })
             .map(|c| c.rect.size())
             .collect();
         assert!(sizes.len() >= 3, "{} cards on screen", sizes.len());
-        assert!(sizes.iter().all(|s| *s == egui::vec2(CARD_W, CARD_H)), "{sizes:?}");
+        assert!(
+            sizes.iter().all(|s| *s == egui::vec2(CARD_W, CARD_H)),
+            "{sizes:?}"
+        );
         for ru in [false, true] {
             let c = catalog(ru);
             for e in &es {
                 let tip = card_tip(&c, &e.fam);
-                assert!(tip.contains(&family_label(&c, &e.fam.name)) && !tip.contains("{"), "{tip}");
+                assert!(
+                    tip.contains(&family_label(&c, &e.fam.name)) && !tip.contains("{"),
+                    "{tip}"
+                );
             }
         }
     }
@@ -1218,7 +1417,11 @@ mod tests {
             vec![ev(true), ev(false)],
             vec![],
         ] {
-            let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+            let raw = egui::RawInput {
+                screen_rect: Some(screen),
+                events,
+                ..Default::default()
+            };
             let _ = ctx.run(raw, |ctx| {
                 let _ = th.apply(ctx);
                 show(ctx, &th, &cat, &es, &mut lib, &mut edit);

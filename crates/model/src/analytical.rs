@@ -614,7 +614,11 @@ pub(crate) fn build(db: &Connection, tol: Tolerances) -> Result<Analytical, Erro
             thickness: s.thickness,
             material: s.material.clone(),
             key: String::new(),
-            role: if s.kind == "wall" { "line_support" } else { "load_only" },
+            role: if s.kind == "wall" {
+                "line_support"
+            } else {
+                "load_only"
+            },
             holes: s.holes.clone(),
             span: None,
             mesh: None,
@@ -788,11 +792,11 @@ impl Model {
             "calc_run",
         ] {
             if crate::rebar::has_table(&self.db, t)? {
-                let n: i64 = self.db.query_row(
-                    &format!("SELECT EXISTS(SELECT 1 FROM {t})"),
-                    [],
-                    |r| r.get(0),
-                )?;
+                let n: i64 =
+                    self.db
+                        .query_row(&format!("SELECT EXISTS(SELECT 1 FROM {t})"), [], |r| {
+                            r.get(0)
+                        })?;
                 if n != 0 {
                     return Ok(true);
                 }

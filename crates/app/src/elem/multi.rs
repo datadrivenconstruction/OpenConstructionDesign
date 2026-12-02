@@ -279,9 +279,12 @@ fn edit_row(ui: &mut egui::Ui, ed: &Editor, r: &MRow, sig: u64) -> Option<f64> {
             ui_kit::kv_widget(ui, &label, |ui| {
                 let e = num_field(ui, &label, &mut buf, "\u{b0}", &varies);
                 if ui_kit::track_field(ui, &e, &mut buf) == ui_kit::FieldEnd::Apply {
-                    out = crate::units::parse_locale_number(buf.trim(), crate::units::ui_decimal_mark())
-                        .ok()
-                        .map(f64::to_radians);
+                    out = crate::units::parse_locale_number(
+                        buf.trim(),
+                        crate::units::ui_decimal_mark(),
+                    )
+                    .ok()
+                    .map(f64::to_radians);
                 }
             });
             ui.data_mut(|d| d.insert_temp(id, buf));
@@ -290,17 +293,26 @@ fn edit_row(ui: &mut egui::Ui, ed: &Editor, r: &MRow, sig: u64) -> Option<f64> {
         Unit::Pct | Unit::Count => {
             let count = matches!(r.unit, Unit::Count);
             let mut buf = stored.unwrap_or_else(|| {
-                cur.map(|v| if count { format!("{v:.0}") } else { format!("{v:.2}") })
-                    .unwrap_or_default()
+                cur.map(|v| {
+                    if count {
+                        format!("{v:.0}")
+                    } else {
+                        format!("{v:.2}")
+                    }
+                })
+                .unwrap_or_default()
             });
             let mut out = None;
             ui_kit::kv_widget(ui, &label, |ui| {
                 let e = num_field(ui, &label, &mut buf, if count { "" } else { "%" }, &varies);
                 if ui_kit::track_field(ui, &e, &mut buf) == ui_kit::FieldEnd::Apply {
-                    out = crate::units::parse_locale_number(buf.trim(), crate::units::ui_decimal_mark())
-                        .ok()
-                        .map(|v| if count { v.round() } else { v })
-                        .map(|v| v.clamp(r.lo, r.hi));
+                    out = crate::units::parse_locale_number(
+                        buf.trim(),
+                        crate::units::ui_decimal_mark(),
+                    )
+                    .ok()
+                    .map(|v| if count { v.round() } else { v })
+                    .map(|v| v.clamp(r.lo, r.hi));
                 }
             });
             ui.data_mut(|d| d.insert_temp(id, buf));
@@ -320,17 +332,22 @@ fn edit_row(ui: &mut egui::Ui, ed: &Editor, r: &MRow, sig: u64) -> Option<f64> {
                         .enumerate()
                         .map(|(i, k)| (i as i64, tr(k, &[])))
                         .collect(),
-                    cur.and_then(|c| keys.get(c as usize))
-                        .map(|k| tr(k, &[])),
+                    cur.and_then(|c| keys.get(c as usize)).map(|k| tr(k, &[])),
                 ),
                 _ => (vec![], None),
             };
             let mut chosen = None;
             let names: Vec<&str> = opts.iter().map(|(_, n)| n.as_str()).collect();
             // different values: no row is current, the closed list says so
-            let at = opts.iter().position(|(o, _)| cur.is_some_and(|c| c as i64 == *o));
+            let at = opts
+                .iter()
+                .position(|(o, _)| cur.is_some_and(|c| c as i64 == *o));
             let mut sel = at.unwrap_or(usize::MAX);
-            let closed = if at.is_some() { name.as_deref() } else { Some(varies.as_str()) };
+            let closed = if at.is_some() {
+                name.as_deref()
+            } else {
+                Some(varies.as_str())
+            };
             if ui_kit::kv_dropdown_shown(ui, &label, id, &mut sel, &names, closed).changed() {
                 chosen = opts.get(sel).map(|(o, _)| *o as f64);
             }

@@ -212,7 +212,11 @@ impl MatchTool {
         if Kind::of(t) != Some(src.kind) {
             return Some(Why::Category);
         }
-        if ed.model.is_pinned(src.kind.pin_table(), id_of(t)).unwrap_or(false) {
+        if ed
+            .model
+            .is_pinned(src.kind.pin_table(), id_of(t))
+            .unwrap_or(false)
+        {
             return Some(Why::Pinned);
         }
         // a component takes only a type of its own family
@@ -395,8 +399,8 @@ pub fn draw(
 mod tests {
     use super::*;
     use crate::editor::Sel;
-    use crate::selection::BoxMode;
     use crate::modify_tools::tests::walls;
+    use crate::selection::BoxMode;
     use ddc_geom::v2;
     use ddc_model::{BeamSpec, ColumnSpec, LayerSpec, MemberShape, SlabSpec};
 
@@ -457,7 +461,9 @@ mod tests {
     fn set_wall_type(ed: &mut Editor, id: i64, ty: i64) {
         let (mut spec, bulge) = crate::query::wall_spec(&ed.model, id).unwrap();
         spec.wall_type = ty;
-        ed.model.apply_edits(&[Edit::Wall { id, spec, bulge }]).unwrap();
+        ed.model
+            .apply_edits(&[Edit::Wall { id, spec, bulge }])
+            .unwrap();
     }
 
     fn done(o: MatchOut) -> bool {
@@ -471,7 +477,10 @@ mod tests {
             ed.model.add_wall_type("A", &layer()).unwrap(),
             ed.model.add_wall_type("B", &layer()).unwrap(),
         );
-        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 5.0), (4.0, 5.0))]);
+        walls(
+            &mut ed,
+            &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 5.0), (4.0, 5.0))],
+        );
         let (w0, w1) = (ed.walls[0].id, ed.walls[1].id);
         set_wall_type(&mut ed, w0, ta);
         set_wall_type(&mut ed, w1, tb);
@@ -480,7 +489,10 @@ mod tests {
         let steps = ed.undo_len();
         let mut t = MatchTool::new(&ed);
         // first click picks the source, the second changes the target
-        assert!(matches!(t.click(&mut ed, v2(2.0, 0.0), 0.1), MatchOut::Nothing));
+        assert!(matches!(
+            t.click(&mut ed, v2(2.0, 0.0), 0.1),
+            MatchOut::Nothing
+        ));
         assert_eq!(t.src.map(|s| s.sel), Some(Sel::Wall(w0)));
         assert!(done(t.click(&mut ed, v2(2.0, 5.0), 0.1)));
         assert_eq!(ed.undo_len(), steps + 1);
@@ -494,7 +506,10 @@ mod tests {
         // source stays armed; one undo brings the old type back
         assert!(t.src.is_some());
         ed.undo();
-        assert_eq!(crate::query::wall_spec(&ed.model, w1).unwrap().0.wall_type, tb);
+        assert_eq!(
+            crate::query::wall_spec(&ed.model, w1).unwrap().0.wall_type,
+            tb
+        );
         assert_eq!(ed.undo_len(), steps);
     }
 
@@ -524,11 +539,19 @@ mod tests {
         assert!(set(&mut ed, "comp", &ids[1..2], b));
         let mut t = MatchTool::new(&ed);
         // picked and applied by clicks on the plan, as a user does
-        assert!(matches!(t.click(&mut ed, v2(3.0, 0.0), 0.1), MatchOut::Nothing));
+        assert!(matches!(
+            t.click(&mut ed, v2(3.0, 0.0), 0.1),
+            MatchOut::Nothing
+        ));
         assert_eq!(t.src.map(|s| s.sel), Some(Sel::Comp(ids[1])));
-        assert!(matches!(t.click(&mut ed, v2(9.0, 0.0), 0.1), MatchOut::Error(_)));
+        assert!(matches!(
+            t.click(&mut ed, v2(9.0, 0.0), 0.1),
+            MatchOut::Error(_)
+        ));
         assert_eq!(t.refusal(&ed, Sel::Comp(ids[3])), Some(Why::Family));
-        assert!(matches!(t.apply(&mut ed, &[Sel::Comp(ids[3])]), MatchOut::Error(e) if e == Why::Family.text(Kind::Comp)));
+        assert!(
+            matches!(t.apply(&mut ed, &[Sel::Comp(ids[3])]), MatchOut::Error(e) if e == Why::Family.text(Kind::Comp))
+        );
         let steps = ed.undo_len();
         assert!(done(t.click(&mut ed, v2(6.0, 0.0), 0.1)));
         assert_eq!(ed.undo_len(), steps + 1);
@@ -540,7 +563,10 @@ mod tests {
         assert_eq!([ty(&ed, 0), ty(&ed, 1), ty(&ed, 2)], [Some(b); 3]);
         assert_eq!(ty(&ed, 3), Some(ct), "a chair keeps its own family type");
         ed.undo();
-        assert_eq!([ty(&ed, 0), ty(&ed, 1), ty(&ed, 2)], [Some(a), Some(b), Some(b)]);
+        assert_eq!(
+            [ty(&ed, 0), ty(&ed, 1), ty(&ed, 2)],
+            [Some(a), Some(b), Some(b)]
+        );
         ed.undo();
         assert_eq!(ty(&ed, 2), Some(a));
     }
@@ -552,7 +578,11 @@ mod tests {
         let ti = crate::shell::panels::type_items::instance_type_rows;
         let rows = ti(&ed.model, "comp", &ids[..3]).unwrap();
         assert_eq!(rows.cur, Some(a));
-        let info = ed.model.type_info(TypeRef::new(TypeKind::Comp, a)).unwrap().unwrap();
+        let info = ed
+            .model
+            .type_info(TypeRef::new(TypeKind::Comp, a))
+            .unwrap()
+            .unwrap();
         let fam_types = ed.model.comp_types(info.family.unwrap()).unwrap();
         assert_eq!(rows.items.len(), fam_types.len());
         // a table and a chair have no common type list
@@ -565,7 +595,10 @@ mod tests {
         assert_eq!(ti(&ed.model, "comp", &ids[..3]).unwrap().cur, None, "mixed");
         let same = crate::selection::typed_instances(&ed, Sel::Comp(ids[0])).unwrap();
         assert_eq!(same, vec![Sel::Comp(ids[0]), Sel::Comp(ids[1])]);
-        assert_eq!(selection::similar(&ed, Sel::Comp(ids[0]), true, |_| true), same);
+        assert_eq!(
+            selection::similar(&ed, Sel::Comp(ids[0]), true, |_| true),
+            same
+        );
         ed.undo();
         assert_eq!(ti(&ed.model, "comp", &ids[..3]).unwrap().cur, Some(a));
     }
@@ -600,7 +633,10 @@ mod tests {
         let steps = ed.undo_len();
         assert!(done(t.apply(&mut ed, &[Sel::Slab(s1)])));
         let after = crate::query::slab_spec(&ed.model, s1).unwrap();
-        assert_eq!((after.0, after.1, after.2), (slab_before.0, sa, slab_before.2));
+        assert_eq!(
+            (after.0, after.1, after.2),
+            (slab_before.0, sa, slab_before.2)
+        );
         assert_eq!(ed.undo_len(), steps + 1);
 
         t.pick(&ed, Sel::Body(BodyKind::Column, c0)).unwrap();
@@ -647,7 +683,10 @@ mod tests {
         assert!(matches!(&o, MatchOut::Error(m) if !m.is_empty()));
         assert_eq!(t.refusal(&ed, Sel::Curtain(cw)), Some(Why::Curtain));
         assert_eq!(t.refusal(&ed, Sel::Slab(s)), Some(Why::Category));
-        assert!(matches!(t.apply(&mut ed, &[Sel::Curtain(cw)]), MatchOut::Error(_)));
+        assert!(matches!(
+            t.apply(&mut ed, &[Sel::Curtain(cw)]),
+            MatchOut::Error(_)
+        ));
         assert_eq!(ed.model.change_head(), head);
         assert_eq!(ed.undo_len(), steps);
         // a curtain wall is not a source either
@@ -663,7 +702,14 @@ mod tests {
             ed.model.add_wall_type("A", &layer()).unwrap(),
             ed.model.add_wall_type("B", &layer()).unwrap(),
         );
-        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 5.0), (4.0, 5.0)), ((0.0, 9.0), (4.0, 9.0))]);
+        walls(
+            &mut ed,
+            &[
+                ((0.0, 0.0), (4.0, 0.0)),
+                ((0.0, 5.0), (4.0, 5.0)),
+                ((0.0, 9.0), (4.0, 9.0)),
+            ],
+        );
         let ids: Vec<i64> = ed.walls.iter().map(|w| w.id).collect();
         set_wall_type(&mut ed, ids[0], ta);
         set_wall_type(&mut ed, ids[1], tb);
@@ -675,11 +721,16 @@ mod tests {
         // pinned alone: refused, nothing changes
         let (head, steps) = (ed.model.change_head(), ed.undo_len());
         assert_eq!(t.refusal(&ed, Sel::Wall(ids[1])), Some(Why::Pinned));
-        assert!(matches!(t.apply(&mut ed, &[Sel::Wall(ids[1])]), MatchOut::Error(_)));
+        assert!(matches!(
+            t.apply(&mut ed, &[Sel::Wall(ids[1])]),
+            MatchOut::Error(_)
+        ));
         assert_eq!(ed.model.change_head(), head);
         assert_eq!(ed.undo_len(), steps);
         // pinned plus free: the free one changes, one step
-        assert!(done(t.apply(&mut ed, &[Sel::Wall(ids[1]), Sel::Wall(ids[2])])));
+        assert!(done(
+            t.apply(&mut ed, &[Sel::Wall(ids[1]), Sel::Wall(ids[2])])
+        ));
         assert_eq!(ed.undo_len(), steps + 1);
         assert_eq!(type_of(&ed, Sel::Wall(ids[2])), Some(ta));
         assert_eq!(type_of(&ed, Sel::Wall(ids[1])), Some(tb));

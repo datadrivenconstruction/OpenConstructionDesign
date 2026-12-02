@@ -179,8 +179,8 @@ pub fn loop_at(p: V2, radius: f64, walls: &[(i64, V2, V2)]) -> Vec<i64> {
     while i < set.len() {
         let w = set[i];
         for o in walls {
-            let joined = [o.1, o.2].iter().any(|&q| meets(q, &w))
-                || [w.1, w.2].iter().any(|&q| meets(q, o));
+            let joined =
+                [o.1, o.2].iter().any(|&q| meets(q, &w)) || [w.1, w.2].iter().any(|&q| meets(q, o));
             if joined && !set.iter().any(|s| s.0 == o.0) {
                 set.push(*o);
             }
@@ -222,7 +222,11 @@ fn floor(a: &mut EditorApp, accept: bool) {
         };
         r.map(|_| ())
     };
-    let ok = if accept { "boundary_link.accepted" } else { "boundary_link.unlinked" };
+    let ok = if accept {
+        "boundary_link.accepted"
+    } else {
+        "boundary_link.unlinked"
+    };
     ed.status = Some(match ed.run_op(OpFn(Arc::new(f))) {
         Ok(()) => crate::tr(ok, &[]),
         Err(e) => format!("{}: {e}", crate::tr("boundary_link.failed", &[])),
@@ -300,7 +304,9 @@ mod tests {
 
     fn room() -> Vec<(i64, V2, V2)> {
         let c = [v2(0.0, 0.0), v2(6.0, 0.0), v2(6.0, 4.0), v2(0.0, 4.0)];
-        (0..4).map(|k| (k as i64 + 1, c[k], c[(k + 1) % 4])).collect()
+        (0..4)
+            .map(|k| (k as i64 + 1, c[k], c[(k + 1) % 4]))
+            .collect()
     }
 
     #[test]
@@ -339,7 +345,10 @@ mod tests {
         );
         m.repick = Some(1);
         // wall 1 runs along x: not parallel to edge 1 (x = 6)
-        assert_eq!(repick(&mut m, v2(3.0, 0.0), &walls), Err("boundary_link.not_parallel"));
+        assert_eq!(
+            repick(&mut m, v2(3.0, 0.0), &walls),
+            Err("boundary_link.not_parallel")
+        );
         m.repick = Some(1);
         assert_eq!(repick(&mut m, v2(6.0, 2.0), &walls), Ok(()));
         assert_eq!(m.links.len(), 1);

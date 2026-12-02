@@ -22,8 +22,16 @@ pub const BBOX: &str = "bbox";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Tgt {
-    Solid { id: i64, level: i64 },
-    Boxed { lo: [f64; 3], hi: [f64; 3], level: Option<i64>, axis: Option<f64> },
+    Solid {
+        id: i64,
+        level: i64,
+    },
+    Boxed {
+        lo: [f64; 3],
+        hi: [f64; 3],
+        level: Option<i64>,
+        axis: Option<f64>,
+    },
     Point([f64; 3]),
 }
 
@@ -49,18 +57,30 @@ fn resolve(c: &Core, v: &J, space: &mut Option<Space>) -> Result<Tgt, String> {
     if let Some(p) = arr3(v) {
         return Ok(Tgt::Point(p));
     }
-    let text = v.as_str().ok_or("a and b are references such as solid:5 or [x, y, z] in metres")?;
+    let text = v
+        .as_str()
+        .ok_or("a and b are references such as solid:5 or [x, y, z] in metres")?;
     let r = ElRef::parse(text).map_err(|e| e.0)?;
     let id = match r.id {
         IdOrNew::Id(i) => i,
-        IdOrNew::New(n) => *c.plan.slots.get(&n).ok_or_else(|| format!("no new element n{n}"))?,
+        IdOrNew::New(n) => *c
+            .plan
+            .slots
+            .get(&n)
+            .ok_or_else(|| format!("no new element n{n}"))?,
     };
     if r.cat == "solid" {
-        let s = c.ed.model.solid(id).map_err(|_| format!("no element solid:{id}"))?;
+        let s =
+            c.ed.model
+                .solid(id)
+                .map_err(|_| format!("no element solid:{id}"))?;
         return Ok(Tgt::Solid { id, level: s.level });
     }
     if r.cat == "mass" {
-        return Err(CmdError::wire(ErrorCode::InvalidArgs, "mass elements cannot be measured yet"));
+        return Err(CmdError::wire(
+            ErrorCode::InvalidArgs,
+            "mass elements cannot be measured yet",
+        ));
     }
     let cat = super::sets::norm_cat(&r.cat)
         .ok_or_else(|| format!("unknown category: {}", fmt::text(&r.cat)))?;
@@ -71,20 +91,38 @@ fn resolve(c: &Core, v: &J, space: &mut Option<Space>) -> Result<Tgt, String> {
         .as_ref()
         .and_then(|s| s.els.iter().find(|e| e.cat == cat && e.id == id))
         .ok_or_else(|| match qspatial::body_table(cat) {
-            Some(_) => CmdError::wire(ErrorCode::NotFound, format!("{}:{id} has no 3D body in the model", fmt::text(&r.cat))),
-            None => CmdError::wire(ErrorCode::InvalidArgs, format!("{} elements have no 3D body to measure", fmt::text(&r.cat))),
+            Some(_) => CmdError::wire(
+                ErrorCode::NotFound,
+                format!("{}:{id} has no 3D body in the model", fmt::text(&r.cat)),
+            ),
+            None => CmdError::wire(
+                ErrorCode::InvalidArgs,
+                format!("{} elements have no 3D body to measure", fmt::text(&r.cat)),
+            ),
         })?;
-    Ok(Tgt::Boxed { lo: el.lo, hi: el.hi, level: Some(el.level), axis: el.axis })
+    Ok(Tgt::Boxed {
+        lo: el.lo,
+        hi: el.hi,
+        level: Some(el.level),
+        axis: el.axis,
+    })
 }
 
 fn solid_box(c: &Core, id: i64) -> Result<([f64; 3], [f64; 3]), String> {
-    let q = c
-        .ed
-        .model
-        .solid_quantities(id)
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| CmdError::wire(ErrorCode::NotFound, format!("solid:{id} has no valid geometry")))?;
-    Ok(([q.bbox[0], q.bbox[1], q.bbox[2]], [q.bbox[3], q.bbox[4], q.bbox[5]]))
+    let q =
+        c.ed.model
+            .solid_quantities(id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| {
+                CmdError::wire(
+                    ErrorCode::NotFound,
+                    format!("solid:{id} has no valid geometry"),
+                )
+            })?;
+    Ok((
+        [q.bbox[0], q.bbox[1], q.bbox[2]],
+        [q.bbox[3], q.bbox[4], q.bbox[5]],
+    ))
 }
 
 fn bounds(c: &Core, t: &Tgt) -> Result<([f64; 3], [f64; 3]), String> {
@@ -100,7 +138,9 @@ pub fn centroid(m: &Mesh) -> V3 {
     let (mut vol, mut acc) = (0.0, v3(0.0, 0.0, 0.0));
     for t in &m.triangles {
         let p = |i: u32| m.positions.get(i as usize).copied();
-        let (Some(a), Some(b), Some(c)) = (p(t[0]), p(t[1]), p(t[2])) else { continue };
+        let (Some(a), Some(b), Some(c)) = (p(t[0]), p(t[1]), p(t[2])) else {
+            continue;
+        };
         let v = a.dot(b.cross(c)) / 6.0;
         vol += v;
         acc = acc + (a + b + c) * (v / 4.0);
@@ -145,7 +185,9 @@ fn point_to_mesh(p: [f64; 3], m: &Mesh) -> Option<(f64, [f64; 3])> {
     let mut best: Option<(f64, V3)> = None;
     for t in &m.triangles {
         let g = |i: u32| m.positions.get(i as usize).copied();
-        let (Some(a), Some(b), Some(c)) = (g(t[0]), g(t[1]), g(t[2])) else { continue };
+        let (Some(a), Some(b), Some(c)) = (g(t[0]), g(t[1]), g(t[2])) else {
+            continue;
+        };
         let r = mesh_dist::closest_on_triangle(q, a, b, c);
         let d = (r - q).len();
         if best.is_none_or(|x| d < x.0) {
@@ -173,10 +215,20 @@ fn clearance(c: &Core, a: &Tgt, b: &Tgt) -> Result<Meas, String> {
         _ => None,
     };
     if let Some((d, at)) = exact {
-        return Ok(Meas { value: d, unit: "m", source: EXACT, at: Some(at) });
+        return Ok(Meas {
+            value: d,
+            unit: "m",
+            source: EXACT,
+            at: Some(at),
+        });
     }
     let (ba, bb) = (bounds(c, a)?, bounds(c, b)?);
-    Ok(Meas { value: box_gap(&ba, &bb), unit: "m", source: BBOX, at: None })
+    Ok(Meas {
+        value: box_gap(&ba, &bb),
+        unit: "m",
+        source: BBOX,
+        at: None,
+    })
 }
 
 fn floor_of(c: &Core, t: &Tgt) -> f64 {
@@ -223,43 +275,93 @@ pub fn measure_of(c: &Core, kind: &str, a: &Tgt, b: Option<&Tgt>) -> Result<Meas
         "distance" => {
             let (pa, sa) = point_of(c, a)?;
             let (pb, sb) = point_of(c, need_b()?)?;
-            let source = if sa == EXACT && sb == EXACT { EXACT } else { BBOX };
-            Ok(Meas { value: dist3(pa, pb), unit: "m", source, at: Some(pa) })
+            let source = if sa == EXACT && sb == EXACT {
+                EXACT
+            } else {
+                BBOX
+            };
+            Ok(Meas {
+                value: dist3(pa, pb),
+                unit: "m",
+                source,
+                at: Some(pa),
+            })
         }
         "clearance" => clearance(c, a, need_b()?),
         "height" => {
             let (lo, _) = bounds(c, a)?;
-            let source = if matches!(a, Tgt::Solid { .. } | Tgt::Point(_)) { EXACT } else { BBOX };
-            Ok(Meas { value: lo[2] - floor_of(c, a), unit: "m", source, at: Some(lo) })
+            let source = if matches!(a, Tgt::Solid { .. } | Tgt::Point(_)) {
+                EXACT
+            } else {
+                BBOX
+            };
+            Ok(Meas {
+                value: lo[2] - floor_of(c, a),
+                unit: "m",
+                source,
+                at: Some(lo),
+            })
         }
         "length" => {
             if let Tgt::Solid { id, .. } = a {
                 let spec = c.ed.model.solid(*id).map_err(|e| e.to_string())?;
                 if let Some(l) = form_length(&spec.form) {
-                    return Ok(Meas { value: l, unit: "m", source: EXACT, at: None });
+                    return Ok(Meas {
+                        value: l,
+                        unit: "m",
+                        source: EXACT,
+                        at: None,
+                    });
                 }
             }
             if let Tgt::Boxed { axis: Some(l), .. } = a {
-                return Ok(Meas { value: *l, unit: "m", source: EXACT, at: None });
+                return Ok(Meas {
+                    value: *l,
+                    unit: "m",
+                    source: EXACT,
+                    at: None,
+                });
             }
             let (lo, hi) = bounds(c, a)?;
             let v = (0..3).map(|k| hi[k] - lo[k]).fold(0.0, f64::max);
-            Ok(Meas { value: v, unit: "m", source: BBOX, at: None })
+            Ok(Meas {
+                value: v,
+                unit: "m",
+                source: BBOX,
+                at: None,
+            })
         }
         "volume" => match a {
             Tgt::Solid { id, .. } => {
-                let q = c
-                    .ed
-                    .model
-                    .solid_quantities(*id)
-                    .map_err(|e| e.to_string())?
-                    .ok_or_else(|| CmdError::wire(ErrorCode::NotFound, format!("solid:{id} has no valid geometry")))?;
-                Ok(Meas { value: q.net_volume, unit: "m3", source: EXACT, at: None })
+                let q =
+                    c.ed.model
+                        .solid_quantities(*id)
+                        .map_err(|e| e.to_string())?
+                        .ok_or_else(|| {
+                            CmdError::wire(
+                                ErrorCode::NotFound,
+                                format!("solid:{id} has no valid geometry"),
+                            )
+                        })?;
+                Ok(Meas {
+                    value: q.net_volume,
+                    unit: "m3",
+                    source: EXACT,
+                    at: None,
+                })
             }
-            Tgt::Point(_) => Err(CmdError::wire(ErrorCode::InvalidArgs, "a point has no volume")),
+            Tgt::Point(_) => Err(CmdError::wire(
+                ErrorCode::InvalidArgs,
+                "a point has no volume",
+            )),
             Tgt::Boxed { lo, hi, .. } => {
                 let v: f64 = (0..3).map(|k| hi[k] - lo[k]).product();
-                Ok(Meas { value: v, unit: "m3", source: BBOX, at: None })
+                Ok(Meas {
+                    value: v,
+                    unit: "m3",
+                    source: BBOX,
+                    at: None,
+                })
             }
         },
         other => Err(format!("unknown kind: {}", fmt::text(other))),
@@ -285,12 +387,20 @@ pub fn measure(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     o.put("unit", &json!(m.unit));
     o.put("source", &json!(m.source));
     if m.source == BBOX {
-        o.put("note", &json!("estimate from bounding boxes, not a kernel measurement"));
+        o.put(
+            "note",
+            &json!("estimate from bounding boxes, not a kernel measurement"),
+        );
     }
     if let Some(p) = m.at {
         o.put("at", &json!(p.map(round4)));
     }
-    c.audit("measure", None, Some(format!("{kind} {} {}", m.source, round4(m.value))), "ok");
+    c.audit(
+        "measure",
+        None,
+        Some(format!("{kind} {} {}", m.source, round4(m.value))),
+        "ok",
+    );
     c.note_measured(m.value, m.source);
     Ok(o.finish().into())
 }
@@ -325,7 +435,11 @@ fn row_json(i: &ddc_model::MeasureInfo) -> J {
 
 /// Rows of `measure_list`: every saved measurement of the model.
 pub fn list_rows(m: &ddc_model::Model) -> Result<Vec<J>, String> {
-    Ok(m.all_measures().map_err(|e| e.to_string())?.iter().map(row_json).collect())
+    Ok(m.all_measures()
+        .map_err(|e| e.to_string())?
+        .iter()
+        .map(row_json)
+        .collect())
 }
 
 /// The answer of `measure_eval`: a saved measurement by id, or a kind over points. Both go
@@ -410,17 +524,26 @@ mod tests {
         let by_pts = eval_json(&m, &json!({"kind": "distance", "anchors": pts})).unwrap();
         for r in [&by_id, &by_pts] {
             assert_eq!(r["value"].as_f64().unwrap(), r4(want));
-            assert_eq!((r["unit"].as_str(), r["state"].as_str()), (Some("m"), Some("live")));
+            assert_eq!(
+                (r["unit"].as_str(), r["state"].as_str()),
+                (Some("m"), Some("live"))
+            );
         }
         assert_eq!(list_rows(&m).unwrap().len(), 1);
         // two coincident points are 0 m apart: a number
-        let zero = eval_json(&m, &json!({"kind": "distance", "anchors": [[1.0, 1.0, 1.0], [1.0, 1.0, 1.0]]}))
-            .unwrap();
+        let zero = eval_json(
+            &m,
+            &json!({"kind": "distance", "anchors": [[1.0, 1.0, 1.0], [1.0, 1.0, 1.0]]}),
+        )
+        .unwrap();
         assert_eq!(zero["value"].as_f64(), Some(0.0));
         // no number (an angle at a point that coincides with its arm): a reason, no value field
         let bad = eval_json(&m, &json!({"kind": "angle", "anchors": [[1.0, 1.0, 1.0], [1.0, 1.0, 1.0], [2.0, 1.0, 1.0]]}))
             .unwrap();
-        assert!(bad.get("value").is_none() && bad["reason"].as_str().is_some_and(|r| !r.is_empty()), "{bad}");
+        assert!(
+            bad.get("value").is_none() && bad["reason"].as_str().is_some_and(|r| !r.is_empty()),
+            "{bad}"
+        );
         assert!(eval_json(&m, &json!({"measure_id": 999})).is_err());
     }
 
@@ -437,10 +560,24 @@ mod tests {
             p(x0, 1.0, 1.0),
         ];
         let t = [
-            [0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4],
-            [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7],
+            [0, 2, 1],
+            [0, 3, 2],
+            [4, 5, 6],
+            [4, 6, 7],
+            [0, 1, 5],
+            [0, 5, 4],
+            [1, 2, 6],
+            [1, 6, 5],
+            [2, 3, 7],
+            [2, 7, 6],
+            [3, 0, 4],
+            [3, 4, 7],
         ];
-        Mesh { positions, triangles: t.to_vec(), face_of: vec![0; 12] }
+        Mesh {
+            positions,
+            triangles: t.to_vec(),
+            face_of: vec![0; 12],
+        }
     }
 
     #[test]
@@ -469,7 +606,11 @@ mod tests {
         use ddc_geom::gsolid::{Path3, Section};
         let f = |b: f64| Form::Sweep {
             profile: Section::polygon(vec![]),
-            path: Path3 { pts: vec![v3(0.0, 0.0, 0.0), v3(2.0, 0.0, 0.0)], bulges: vec![b], smooth: None },
+            path: Path3 {
+                pts: vec![v3(0.0, 0.0, 0.0), v3(2.0, 0.0, 0.0)],
+                bulges: vec![b],
+                smooth: None,
+            },
         };
         assert!((form_length(&f(0.0)).unwrap() - 2.0).abs() < 1e-12);
         // bulge 1: a half circle of diameter 2
@@ -485,11 +626,22 @@ mod tests {
         let mut ed = crate::editor::Editor::start_project().unwrap();
         ed.adopt_untitled(m, level).unwrap();
         // an imported body on the upper level: its box comes from the stored mesh
-        let top: (i64, f64) = ed.model.sql()
-            .query_row("SELECT id, elevation FROM level ORDER BY elevation DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
+        let top: (i64, f64) = ed
+            .model
+            .sql()
+            .query_row(
+                "SELECT id, elevation FROM level ORDER BY elevation DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .unwrap();
         let cube = Mesh {
-            positions: vec![v3(1.0, 1.0, top.1), v3(2.0, 1.0, top.1), v3(1.0, 2.0, top.1), v3(1.0, 1.0, top.1 + 1.0)],
+            positions: vec![
+                v3(1.0, 1.0, top.1),
+                v3(2.0, 1.0, top.1),
+                v3(1.0, 2.0, top.1),
+                v3(1.0, 1.0, top.1 + 1.0),
+            ],
             triangles: vec![[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]],
             face_of: vec![0, 1, 2, 3],
         };
@@ -500,35 +652,73 @@ mod tests {
             .unwrap();
         ed.reload().unwrap();
         let space = qspatial::space_of(&ed).unwrap();
-        let imported = space.els.iter().find(|e| e.cat == "imported").expect("the imported body has bounds");
-        assert!((imported.lo[2] - top.1).abs() < 1e-6 && (imported.hi[2] - top.1 - 1.0).abs() < 1e-6, "{imported:?}");
+        let imported = space
+            .els
+            .iter()
+            .find(|e| e.cat == "imported")
+            .expect("the imported body has bounds");
+        assert!(
+            (imported.lo[2] - top.1).abs() < 1e-6 && (imported.hi[2] - top.1 - 1.0).abs() < 1e-6,
+            "{imported:?}"
+        );
         let mut seen = std::collections::BTreeSet::new();
         for r in super::super::rows::rows(&ed).iter() {
             if r.cat == "room" {
                 continue;
             }
-            assert!(qspatial::body_table(r.cat).is_some(), "{}: no body table", r.cat);
+            assert!(
+                qspatial::body_table(r.cat).is_some(),
+                "{}: no body table",
+                r.cat
+            );
             let el = space.els.iter().find(|e| e.cat == r.cat && e.id == r.id());
             let el = el.unwrap_or_else(|| panic!("{}:{} has no bounds", r.cat, r.id()));
             assert!((0..3).all(|k| el.lo[k] <= el.hi[k]), "{el:?}");
             seen.insert(r.cat);
         }
-        for cat in ["wall", "door", "window", "floor", "roof", "stair", "railing", "column", "beam", "imported"] {
+        for cat in [
+            "wall", "door", "window", "floor", "roof", "stair", "railing", "column", "beam",
+            "imported",
+        ] {
             assert!(seen.contains(cat), "the sample has no {cat}: {seen:?}");
         }
         // an opening lies inside its host wall, at the wall's own elevation on every level
         let host = |id: i64| -> i64 {
-            ed.model.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get(0)).unwrap()
+            ed.model
+                .sql()
+                .query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get(0))
+                .unwrap()
         };
-        let box_of = |cat: &str, id: i64| space.els.iter().find(|e| e.cat == cat && e.id == id).unwrap();
+        let box_of = |cat: &str, id: i64| {
+            space
+                .els
+                .iter()
+                .find(|e| e.cat == cat && e.id == id)
+                .unwrap()
+        };
         let mut levels = std::collections::BTreeSet::new();
-        for o in space.els.iter().filter(|e| matches!(e.cat, "door" | "window")) {
+        for o in space
+            .els
+            .iter()
+            .filter(|e| matches!(e.cat, "door" | "window"))
+        {
             let w = box_of("wall", host(o.id));
-            assert!((0..3).all(|k| o.lo[k] >= w.lo[k] - 1e-6 && o.hi[k] <= w.hi[k] + 1e-6), "{o:?} not in {w:?}");
+            assert!(
+                (0..3).all(|k| o.lo[k] >= w.lo[k] - 1e-6 && o.hi[k] <= w.hi[k] + 1e-6),
+                "{o:?} not in {w:?}"
+            );
             levels.insert(o.level);
         }
-        assert!(levels.len() > 1, "openings on one level only prove nothing about elevations");
-        let doors: Vec<i64> = space.els.iter().filter(|e| e.cat == "door").map(|e| e.id).collect();
+        assert!(
+            levels.len() > 1,
+            "openings on one level only prove nothing about elevations"
+        );
+        let doors: Vec<i64> = space
+            .els
+            .iter()
+            .filter(|e| e.cat == "door")
+            .map(|e| e.id)
+            .collect();
         let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "measure_doors");
         let a = format!("door:{}", doors[0]);
         let b = format!("door:{}", doors[doors.len() - 1]);
@@ -541,10 +731,18 @@ mod tests {
             assert!(!o.is_error, "{args}: {}", o.text);
         }
         let near = run.call("query_spatial", &json!({"near": {"ref": a, "radius": 3.0}}));
-        assert!(!near.is_error && near.text.contains("door:"), "{}", near.text);
+        assert!(
+            !near.is_error && near.text.contains("door:"),
+            "{}",
+            near.text
+        );
         // a category without a body is the model's argument, not an editor fault
         let o = run.call("measure", &json!({"kind": "length", "a": "grid:1"}));
         let v: J = serde_json::from_str(&o.text).unwrap();
-        assert!(o.is_error && v["refused"]["code"] != "internal", "{}", o.text);
+        assert!(
+            o.is_error && v["refused"]["code"] != "internal",
+            "{}",
+            o.text
+        );
     }
 }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::super::tests::{envelope, group, hash, model};
-use ddc_ops::Code;
 use super::*;
+use ddc_ops::Code;
 
 use ddc_ops::{Envelope, Op, Unit, Value};
 use serde_json::json;
@@ -35,7 +35,11 @@ fn fixture() -> (Model, Fx) {
     let mut m = model();
     let wt: i64 = m
         .sql()
-        .query_row("SELECT id FROM wall_type WHERE name=?1", [super::super::tests::WT], |r| r.get(0))
+        .query_row(
+            "SELECT id FROM wall_type WHERE name=?1",
+            [super::super::tests::WT],
+            |r| r.get(0),
+        )
         .unwrap();
     let lv = m.add_level("set-L1", 0.0).unwrap();
     let l2 = m.add_level("set-L2", 3.0).unwrap();
@@ -51,7 +55,11 @@ fn fixture() -> (Model, Fx) {
         })
         .unwrap();
     let mt = m
-        .add_member_type("set-C300", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Concrete")
+        .add_member_type(
+            "set-C300",
+            &MemberShape::Rect { b: 0.3, h: 0.3 },
+            "Concrete",
+        )
         .unwrap();
     let col = m
         .add_column(&ColumnSpec {
@@ -82,9 +90,26 @@ fn fixture() -> (Model, Fx) {
             join_end: BeamJoin::Auto,
         })
         .unwrap();
-    m.add_param(&param("Fire rating", ParamType::Text, &["wall", "col", "beam"])).unwrap();
-    m.add_param(&param("Clear span", ParamType::Length, &["beam"])).unwrap();
-    (m, Fx { lv, l2, wt, mt, wall, col, beam })
+    m.add_param(&param(
+        "Fire rating",
+        ParamType::Text,
+        &["wall", "col", "beam"],
+    ))
+    .unwrap();
+    m.add_param(&param("Clear span", ParamType::Length, &["beam"]))
+        .unwrap();
+    (
+        m,
+        Fx {
+            lv,
+            l2,
+            wt,
+            mt,
+            wall,
+            col,
+            beam,
+        },
+    )
 }
 
 fn lm(v: f64) -> Value {
@@ -96,7 +121,10 @@ fn fl(name: &str, v: Value) -> Field {
 }
 
 fn set(cat: Cat, id: i64, fields: Vec<Field>) -> Op {
-    Op::Set { target: Targets::one(Ref::id(cat, id)), fields }
+    Op::Set {
+        target: Targets::one(Ref::id(cat, id)),
+        fields,
+    }
 }
 
 fn one(ops: Vec<Op>) -> Envelope {
@@ -110,7 +138,9 @@ fn param_of(m: &Model, name: &str, kind: &str, id: i64) -> Option<PVal> {
 
 fn wall_height(m: &Model, id: i64) -> (f64, f64) {
     m.sql()
-        .query_row("SELECT ax, height FROM wall WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_row("SELECT ax, height FROM wall WHERE id=?1", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
         .unwrap()
 }
 
@@ -157,7 +187,10 @@ fn wall_set_and_undo() {
     set_and_undo(&mut m, &env, |m| {
         let (ax, h) = wall_height(m, fx.wall);
         assert!((ax - 0.5).abs() < 1e-12 && (h - 4.5).abs() < 1e-12);
-        assert_eq!(param_of(m, "Fire rating", "wall", fx.wall), Some(PVal::Text("EI60".into())));
+        assert_eq!(
+            param_of(m, "Fire rating", "wall", fx.wall),
+            Some(PVal::Text("EI60".into()))
+        );
     });
 }
 
@@ -203,24 +236,37 @@ fn beam_set_and_undo() {
         assert_eq!(b.a.2, 0.2);
         assert_eq!(b.zjust, Just::Neg);
         assert_eq!(b.join_end, BeamJoin::Miter);
-        assert_eq!(param_of(m, "Clear span", "beam", fx.beam), Some(PVal::Num(5.8)));
+        assert_eq!(
+            param_of(m, "Clear span", "beam", fx.beam),
+            Some(PVal::Num(5.8))
+        );
     });
 }
 
 #[test]
 fn parameter_set_and_clear_and_undo() {
     let (mut m, fx) = fixture();
-    m.apply_envelope(&one(vec![set(Cat::Column, fx.col, vec![fl("Fire rating", Value::text("R90"))])]))
-        .unwrap();
+    m.apply_envelope(&one(vec![set(
+        Cat::Column,
+        fx.col,
+        vec![fl("Fire rating", Value::text("R90"))],
+    )]))
+    .unwrap();
     let env = one(vec![set(
         Cat::Column,
         fx.col,
-        vec![fl("param.Fire rating", Value::plain(serde_json::Value::Null))],
+        vec![fl(
+            "param.Fire rating",
+            Value::plain(serde_json::Value::Null),
+        )],
     )]);
     set_and_undo(&mut m, &env, |m| {
         assert_eq!(param_of(m, "Fire rating", "col", fx.col), None);
     });
-    assert_eq!(param_of(&m, "Fire rating", "col", fx.col), Some(PVal::Text("R90".into())));
+    assert_eq!(
+        param_of(&m, "Fire rating", "col", fx.col),
+        Some(PVal::Text("R90".into()))
+    );
 }
 
 #[test]
@@ -229,8 +275,20 @@ fn unknown_field_rejects_the_whole_envelope() {
     let h0 = hash(&m);
     let n0 = m.journal_len().unwrap();
     let env = envelope(vec![
-        group(1, &[], vec![set(Cat::Wall, fx.wall, vec![fl("height", lm(5.0))])]),
-        group(2, &[1], vec![set(Cat::Column, fx.col, vec![fl("colour", Value::text("red"))])]),
+        group(
+            1,
+            &[],
+            vec![set(Cat::Wall, fx.wall, vec![fl("height", lm(5.0))])],
+        ),
+        group(
+            2,
+            &[1],
+            vec![set(
+                Cat::Column,
+                fx.col,
+                vec![fl("colour", Value::text("red"))],
+            )],
+        ),
     ]);
     let e = m.apply_envelope(&env).unwrap_err();
     assert_eq!(e.code, Code::Unsupported);
@@ -245,16 +303,60 @@ fn bad_units_and_refs_name_the_field() {
     let (mut m, fx) = fixture();
     let h0 = hash(&m);
     let cases = [
-        (Cat::Wall, fx.wall, fl("height", Value::num(3.0, Unit::Deg)), "`height`", Code::Invalid),
-        (Cat::Wall, fx.wall, fl("ax", Value::plain(json!(1.0))), "`ax`", Code::Invalid),
-        (Cat::Column, fx.col, fl("rotation", lm(1.0)), "`rotation`", Code::Invalid),
-        (Cat::Beam, fx.beam, fl("yjust", Value::text("left")), "`yjust`", Code::Invalid),
-        (Cat::Beam, fx.beam, fl("member_type", Value::plain(json!(9999))), "`member_type`", Code::NotFound),
-        (Cat::Beam, fx.beam, fl("Clear span", Value::num(2.0, Unit::M2)), "`Clear span`", Code::Invalid),
-        (Cat::Wall, fx.wall, fl("param.Nope", Value::text("x")), "`param.Nope`", Code::NotFound),
+        (
+            Cat::Wall,
+            fx.wall,
+            fl("height", Value::num(3.0, Unit::Deg)),
+            "`height`",
+            Code::Invalid,
+        ),
+        (
+            Cat::Wall,
+            fx.wall,
+            fl("ax", Value::plain(json!(1.0))),
+            "`ax`",
+            Code::Invalid,
+        ),
+        (
+            Cat::Column,
+            fx.col,
+            fl("rotation", lm(1.0)),
+            "`rotation`",
+            Code::Invalid,
+        ),
+        (
+            Cat::Beam,
+            fx.beam,
+            fl("yjust", Value::text("left")),
+            "`yjust`",
+            Code::Invalid,
+        ),
+        (
+            Cat::Beam,
+            fx.beam,
+            fl("member_type", Value::plain(json!(9999))),
+            "`member_type`",
+            Code::NotFound,
+        ),
+        (
+            Cat::Beam,
+            fx.beam,
+            fl("Clear span", Value::num(2.0, Unit::M2)),
+            "`Clear span`",
+            Code::Invalid,
+        ),
+        (
+            Cat::Wall,
+            fx.wall,
+            fl("param.Nope", Value::text("x")),
+            "`param.Nope`",
+            Code::NotFound,
+        ),
     ];
     for (cat, id, f, name, code) in cases {
-        let e = m.apply_envelope(&one(vec![set(cat, id, vec![f])])).unwrap_err();
+        let e = m
+            .apply_envelope(&one(vec![set(cat, id, vec![f])]))
+            .unwrap_err();
         assert_eq!(e.code, code, "{name}: {e}");
         assert!(e.to_string().contains(name), "{name}: {e}");
     }
@@ -264,22 +366,39 @@ fn bad_units_and_refs_name_the_field() {
 #[test]
 fn field_named_like_a_parameter_is_refused_not_guessed() {
     let (mut m, fx) = fixture();
-    m.add_param(&param("height", ParamType::Length, &["wall"])).unwrap();
+    m.add_param(&param("height", ParamType::Length, &["wall"]))
+        .unwrap();
     let h0 = hash(&m);
     let e = m
-        .apply_envelope(&one(vec![set(Cat::Wall, fx.wall, vec![fl("height", lm(4.0))])]))
+        .apply_envelope(&one(vec![set(
+            Cat::Wall,
+            fx.wall,
+            vec![fl("height", lm(4.0))],
+        )]))
         .unwrap_err();
     assert!(e.to_string().contains("param.height"), "{e}");
     assert_eq!(hash(&m), h0);
-    m.apply_envelope(&one(vec![set(Cat::Wall, fx.wall, vec![fl("param.height", lm(4.0))])]))
-        .unwrap();
+    m.apply_envelope(&one(vec![set(
+        Cat::Wall,
+        fx.wall,
+        vec![fl("param.height", lm(4.0))],
+    )]))
+    .unwrap();
     assert_eq!(wall_height(&m, fx.wall).1, 3.0);
-    assert_eq!(param_of(&m, "height", "wall", fx.wall), Some(PVal::Num(4.0)));
+    assert_eq!(
+        param_of(&m, "height", "wall", fx.wall),
+        Some(PVal::Num(4.0))
+    );
 }
 
 /// A slab, an opening in the fixture wall and a room, plus a second slab type: (slab, stype2, opening, room).
 fn hosted(m: &mut Model, fx: &Fx) -> (i64, i64, i64, i64) {
-    let layer = || vec![LayerSpec { material: "concrete".into(), thickness: 0.2 }];
+    let layer = || {
+        vec![LayerSpec {
+            material: "concrete".into(),
+            thickness: 0.2,
+        }]
+    };
     let st = m.add_slab_type("set-floor", &layer()).unwrap();
     let st2 = m.add_slab_type("set-floor2", &layer()).unwrap();
     let slab = m
@@ -294,7 +413,13 @@ fn hosted(m: &mut Model, fx: &Fx) -> (i64, i64, i64, i64) {
     let opening = m
         .add_opening(
             fx.wall,
-            &OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() },
+            &OpeningSpec {
+                along: 1.0,
+                width: 0.9,
+                sill: 0.0,
+                height: 2.1,
+                kind: "door".into(),
+            },
         )
         .unwrap();
     let room = m
@@ -314,38 +439,61 @@ fn slab_opening_room_set_and_undo() {
     let (mut m, fx) = fixture();
     let (slab, st2, opening, room) = hosted(&mut m, &fx);
     let env = one(vec![
-        set(Cat::Slab, slab, vec![fl("slab_type", Value::plain(json!(st2))), fl("offset", lm(-0.05))]),
+        set(
+            Cat::Slab,
+            slab,
+            vec![
+                fl("slab_type", Value::plain(json!(st2))),
+                fl("offset", lm(-0.05)),
+            ],
+        ),
         set(
             Cat::Opening,
             opening,
-            vec![fl("width", Value::num(1200.0, Unit::Mm)), fl("kind", Value::text("window")), fl("sill", lm(0.9))],
+            vec![
+                fl("width", Value::num(1200.0, Unit::Mm)),
+                fl("kind", Value::text("window")),
+                fl("sill", lm(0.9)),
+            ],
         ),
         set(
             Cat::Room,
             room,
-            vec![fl("name", Value::text("Lobby")), fl("number", Value::text("")), fl("level", Value::plain(json!(fx.l2)))],
+            vec![
+                fl("name", Value::text("Lobby")),
+                fl("number", Value::text("")),
+                fl("level", Value::plain(json!(fx.l2))),
+            ],
         ),
     ]);
     set_and_undo(&mut m, &env, |m| {
         let (st, off): (i64, f64) = m
             .sql()
-            .query_row("SELECT stype, offset FROM slab WHERE id=?1", [slab], |r| Ok((r.get(0)?, r.get(1)?)))
+            .query_row("SELECT stype, offset FROM slab WHERE id=?1", [slab], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
             .unwrap();
         assert_eq!(st, st2);
         assert!((off + 0.05).abs() < 1e-12);
         let (w, sill, along, kind): (f64, f64, f64, String) = m
             .sql()
-            .query_row("SELECT width, sill, along, kind FROM opening WHERE id=?1", [opening], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
-            })
+            .query_row(
+                "SELECT width, sill, along, kind FROM opening WHERE id=?1",
+                [opening],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
             .unwrap();
-        assert!((w - 1.2).abs() < 1e-12 && (sill - 0.9).abs() < 1e-12 && (along - 1.0).abs() < 1e-12);
+        assert!(
+            (w - 1.2).abs() < 1e-12 && (sill - 0.9).abs() < 1e-12 && (along - 1.0).abs() < 1e-12
+        );
         assert_eq!(kind, "window");
         let (lv, name, number, h): (i64, String, String, f64) = m
             .sql()
-            .query_row("SELECT level, name, number, height FROM room WHERE id=?1", [room], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
-            })
+            .query_row(
+                "SELECT level, name, number, height FROM room WHERE id=?1",
+                [room],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
             .unwrap();
         assert_eq!((lv, name.as_str(), number.as_str()), (fx.l2, "Lobby", ""));
         assert!((h - 3.0).abs() < 1e-12);
@@ -354,9 +502,11 @@ fn slab_opening_room_set_and_undo() {
 
 fn swing_of(m: &Model, id: i64) -> (bool, bool, f64) {
     m.sql()
-        .query_row("SELECT swing_side, swing_hinge, width FROM opening WHERE id=?1", [id], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-        })
+        .query_row(
+            "SELECT swing_side, swing_hinge, width FROM opening WHERE id=?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
         .unwrap()
 }
 
@@ -365,7 +515,11 @@ fn swing_only_row_one_edit() {
     let (mut m, fx) = fixture();
     let (_, _, opening, _) = hosted(&mut m, &fx);
     let (s0, h0, w0) = swing_of(&m, opening);
-    let env = one(vec![set(Cat::Opening, opening, vec![fl("swing_side", Value::plain(json!(!s0)))])]);
+    let env = one(vec![set(
+        Cat::Opening,
+        opening,
+        vec![fl("swing_side", Value::plain(json!(!s0)))],
+    )]);
     set_and_undo(&mut m, &env, |m| {
         assert_eq!(swing_of(m, opening), (!s0, h0, w0));
     });
@@ -373,21 +527,41 @@ fn swing_only_row_one_edit() {
 }
 
 fn kind_of(m: &Model, id: i64) -> String {
-    m.sql().query_row("SELECT kind FROM opening WHERE id=?1", [id], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT kind FROM opening WHERE id=?1", [id], |r| r.get(0))
+        .unwrap()
 }
 
 #[test]
 fn kind_door_to_window_receipt_is_window() {
     let (mut m, fx) = fixture();
     let (_, _, opening, _) = hosted(&mut m, &fx);
-    let env = one(vec![set(Cat::Door, opening, vec![fl("kind", Value::plain(json!("window")))])]);
+    let env = one(vec![set(
+        Cat::Door,
+        opening,
+        vec![fl("kind", Value::plain(json!("window")))],
+    )]);
     let r = m.apply_envelope(&env).unwrap();
     assert_eq!(kind_of(&m, opening), "window");
     assert_eq!(r.changed, vec![Ref::id(Cat::Window, opening)]);
-    let back = one(vec![set(Cat::Window, opening, vec![fl("kind", Value::plain(json!("door")))])]);
-    assert_eq!(m.apply_envelope(&back).unwrap().changed, vec![Ref::id(Cat::Door, opening)]);
-    let v = one(vec![set(Cat::Door, opening, vec![fl("kind", Value::plain(json!("void")))])]);
-    assert_eq!(m.apply_envelope(&v).unwrap().changed, vec![Ref::id(Cat::Door, opening)]);
+    let back = one(vec![set(
+        Cat::Window,
+        opening,
+        vec![fl("kind", Value::plain(json!("door")))],
+    )]);
+    assert_eq!(
+        m.apply_envelope(&back).unwrap().changed,
+        vec![Ref::id(Cat::Door, opening)]
+    );
+    let v = one(vec![set(
+        Cat::Door,
+        opening,
+        vec![fl("kind", Value::plain(json!("void")))],
+    )]);
+    assert_eq!(
+        m.apply_envelope(&v).unwrap().changed,
+        vec![Ref::id(Cat::Door, opening)]
+    );
 }
 
 #[test]
@@ -398,7 +572,11 @@ fn geometry_and_swing_in_one_row() {
     let env = one(vec![set(
         Cat::Door,
         opening,
-        vec![fl("kind", Value::plain(json!("window"))), fl("width", lm(1.2)), fl("swing_side", Value::plain(json!(!s0)))],
+        vec![
+            fl("kind", Value::plain(json!("window"))),
+            fl("width", lm(1.2)),
+            fl("swing_side", Value::plain(json!(!s0))),
+        ],
     )]);
     let r = m.apply_envelope(&env).unwrap();
     assert_eq!(r.changed, vec![Ref::id(Cat::Window, opening)]);
@@ -413,7 +591,11 @@ fn swing_bad_value_rejected() {
     let h0 = hash(&m);
     for name in ["swing_side", "swing_hinge"] {
         let e = m
-            .apply_envelope(&one(vec![set(Cat::Opening, opening, vec![fl(name, Value::text("left"))])]))
+            .apply_envelope(&one(vec![set(
+                Cat::Opening,
+                opening,
+                vec![fl(name, Value::text("left"))],
+            )]))
             .unwrap_err();
         assert_eq!(e.code, Code::Invalid, "{name}: {e}");
         assert!(e.to_string().contains(name), "{name}: {e}");
@@ -427,17 +609,67 @@ fn slab_opening_room_bad_values_name_the_field() {
     let (slab, _, opening, room) = hosted(&mut m, &fx);
     let h0 = hash(&m);
     let cases = [
-        (Cat::Slab, slab, fl("slab_type", Value::plain(json!(9999))), "`slab_type`", Code::NotFound),
-        (Cat::Slab, slab, fl("offset", Value::plain(json!(0.1))), "`offset`", Code::Invalid),
-        (Cat::Opening, opening, fl("width", lm(0.0)), "`width`", Code::Invalid),
-        (Cat::Opening, opening, fl("kind", Value::text("hatch")), "`kind`", Code::Invalid),
-        (Cat::Opening, opening, fl("wall", Value::plain(json!(9999))), "`wall`", Code::NotFound),
-        (Cat::Room, room, fl("height", lm(-1.0)), "`height`", Code::Invalid),
-        (Cat::Room, room, fl("number", Value::plain(json!(101))), "`number`", Code::Invalid),
-        (Cat::Room, room, fl("area", lm(1.0)), "`area`", Code::Unsupported),
+        (
+            Cat::Slab,
+            slab,
+            fl("slab_type", Value::plain(json!(9999))),
+            "`slab_type`",
+            Code::NotFound,
+        ),
+        (
+            Cat::Slab,
+            slab,
+            fl("offset", Value::plain(json!(0.1))),
+            "`offset`",
+            Code::Invalid,
+        ),
+        (
+            Cat::Opening,
+            opening,
+            fl("width", lm(0.0)),
+            "`width`",
+            Code::Invalid,
+        ),
+        (
+            Cat::Opening,
+            opening,
+            fl("kind", Value::text("hatch")),
+            "`kind`",
+            Code::Invalid,
+        ),
+        (
+            Cat::Opening,
+            opening,
+            fl("wall", Value::plain(json!(9999))),
+            "`wall`",
+            Code::NotFound,
+        ),
+        (
+            Cat::Room,
+            room,
+            fl("height", lm(-1.0)),
+            "`height`",
+            Code::Invalid,
+        ),
+        (
+            Cat::Room,
+            room,
+            fl("number", Value::plain(json!(101))),
+            "`number`",
+            Code::Invalid,
+        ),
+        (
+            Cat::Room,
+            room,
+            fl("area", lm(1.0)),
+            "`area`",
+            Code::Unsupported,
+        ),
     ];
     for (cat, id, f, name, code) in cases {
-        let e = m.apply_envelope(&one(vec![set(cat, id, vec![f])])).unwrap_err();
+        let e = m
+            .apply_envelope(&one(vec![set(cat, id, vec![f])]))
+            .unwrap_err();
         assert_eq!(e.code, code, "{name}: {e}");
         assert!(e.to_string().contains(name), "{name}: {e}");
     }
@@ -448,7 +680,11 @@ fn slab_opening_room_bad_values_name_the_field() {
 fn type_targets_are_refused() {
     let (mut m, fx) = fixture();
     let e = m
-        .apply_envelope(&one(vec![set(Cat::Type, fx.wt, vec![fl("Fire rating", Value::text("x"))])]))
+        .apply_envelope(&one(vec![set(
+            Cat::Type,
+            fx.wt,
+            vec![fl("Fire rating", Value::text("x"))],
+        )]))
         .unwrap_err();
     assert_eq!(e.code, Code::Unsupported);
     assert!(e.to_string().contains("wtype:"), "{e}");
@@ -458,7 +694,13 @@ fn type_targets_are_refused() {
 fn set_slab_type_param() {
     let (mut m, _) = fixture();
     let st = m
-        .add_slab_type("set-S200", &[crate::LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
+        .add_slab_type(
+            "set-S200",
+            &[crate::LayerSpec {
+                material: "Concrete".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let mut p = param("Fire class", ParamType::Text, &["slab"]);
     p.per_type = true;
@@ -466,11 +708,17 @@ fn set_slab_type_param() {
     let env = one(vec![set(
         Cat::SlabType,
         st,
-        vec![fl("Fire class", Value::text("REI90")), fl("name", Value::text("set-S200 fire"))],
+        vec![
+            fl("Fire class", Value::text("REI90")),
+            fl("name", Value::text("set-S200 fire")),
+        ],
     )]);
     set_and_undo(&mut m, &env, |m| {
         let vals = m.param_values(pid).unwrap();
-        assert_eq!(vals.get(&("slab_type".to_owned(), st)), Some(&PVal::Text("REI90".into())));
+        assert_eq!(
+            vals.get(&("slab_type".to_owned(), st)),
+            Some(&PVal::Text("REI90".into()))
+        );
         let (name, layers): (String, i64) = m
             .sql()
             .query_row(
@@ -486,17 +734,33 @@ fn set_slab_type_param() {
 #[test]
 fn set_member_type_name_unique_refused() {
     let (mut m, fx) = fixture();
-    m.add_member_type("set-C400", &MemberShape::Rect { b: 0.4, h: 0.4 }, "Concrete").unwrap();
+    m.add_member_type(
+        "set-C400",
+        &MemberShape::Rect { b: 0.4, h: 0.4 },
+        "Concrete",
+    )
+    .unwrap();
     let h0 = hash(&m);
     let e = m
-        .apply_envelope(&one(vec![set(Cat::MemberType, fx.mt, vec![fl("name", Value::text("set-C400"))])]))
+        .apply_envelope(&one(vec![set(
+            Cat::MemberType,
+            fx.mt,
+            vec![fl("name", Value::text("set-C400"))],
+        )]))
         .unwrap_err();
     assert_eq!(e.code, Code::Invalid);
-    assert!(e.to_string().contains("`name`") && e.to_string().contains("set-C400"), "{e}");
+    assert!(
+        e.to_string().contains("`name`") && e.to_string().contains("set-C400"),
+        "{e}"
+    );
     assert_eq!(hash(&m), h0);
     // its own name again is no clash
-    m.apply_envelope(&one(vec![set(Cat::MemberType, fx.mt, vec![fl("name", Value::text("set-C300"))])]))
-        .unwrap();
+    m.apply_envelope(&one(vec![set(
+        Cat::MemberType,
+        fx.mt,
+        vec![fl("name", Value::text("set-C300"))],
+    )]))
+    .unwrap();
 }
 
 #[test]
@@ -504,10 +768,17 @@ fn unknown_type_field_rejected_with_name() {
     let (mut m, fx) = fixture();
     let h0 = hash(&m);
     let e = m
-        .apply_envelope(&one(vec![set(Cat::WallType, fx.wt, vec![fl("thickness", lm(0.3))])]))
+        .apply_envelope(&one(vec![set(
+            Cat::WallType,
+            fx.wt,
+            vec![fl("thickness", lm(0.3))],
+        )]))
         .unwrap_err();
     assert_eq!(e.code, Code::Unsupported);
-    assert!(e.to_string().contains("`thickness`") && e.to_string().contains("wtype:"), "{e}");
+    assert!(
+        e.to_string().contains("`thickness`") && e.to_string().contains("wtype:"),
+        "{e}"
+    );
     assert_eq!(hash(&m), h0);
 }
 
@@ -535,7 +806,13 @@ fn adapter_wall(s: &WallSpec, bulge: f64) -> Vec<Field> {
 fn adapter_column(s: &ColumnSpec) -> Vec<Field> {
     vec![
         fl("level", Value::plain(json!(s.level))),
-        fl("top_level", s.top_level.map_or_else(|| Value::plain(serde_json::Value::Null), |t| Value::plain(json!(t)))),
+        fl(
+            "top_level",
+            s.top_level.map_or_else(
+                || Value::plain(serde_json::Value::Null),
+                |t| Value::plain(json!(t)),
+            ),
+        ),
         fl("member_type", Value::plain(json!(s.member_type))),
         fl("structural", Value::plain(json!(s.structural))),
         fl("x", lm(s.at.0)),
@@ -598,9 +875,19 @@ fn xlsx_shaped_envelope_matches_the_import_path() {
     assert_eq!(col.level, fx.lv);
     assert_eq!(beam.member_type, fx.mt);
     let edits = vec![
-        Edit::Wall { id: fx.wall, spec: wall.clone(), bulge: 0.0 },
-        Edit::Column { id: fx.col, spec: col.clone() },
-        Edit::Beam { id: fx.beam, spec: beam.clone() },
+        Edit::Wall {
+            id: fx.wall,
+            spec: wall.clone(),
+            bulge: 0.0,
+        },
+        Edit::Column {
+            id: fx.col,
+            spec: col.clone(),
+        },
+        Edit::Beam {
+            id: fx.beam,
+            spec: beam.clone(),
+        },
         Edit::ParamValue {
             param: "Fire rating".into(),
             kind: "wall".into(),
@@ -617,15 +904,31 @@ fn xlsx_shaped_envelope_matches_the_import_path() {
     old.apply_edits(&edits).unwrap();
     // groups as the adapter builds them: one per run of one kind, each after the previous
     let env = envelope(vec![
-        group(1, &[], vec![set(Cat::Wall, fx.wall, adapter_wall(&wall, 0.0))]),
-        group(2, &[1], vec![set(Cat::Column, fx.col, adapter_column(&col))]),
+        group(
+            1,
+            &[],
+            vec![set(Cat::Wall, fx.wall, adapter_wall(&wall, 0.0))],
+        ),
+        group(
+            2,
+            &[1],
+            vec![set(Cat::Column, fx.col, adapter_column(&col))],
+        ),
         group(3, &[2], vec![set(Cat::Beam, fx.beam, adapter_beam(&beam))]),
         group(
             4,
             &[3],
             vec![
-                set(Cat::Wall, fx.wall, vec![fl("Fire rating", Value::text("EI90"))]),
-                set(Cat::Beam, fx.beam, vec![fl("Clear span", Value::plain(json!(6.2)))]),
+                set(
+                    Cat::Wall,
+                    fx.wall,
+                    vec![fl("Fire rating", Value::text("EI90"))],
+                ),
+                set(
+                    Cat::Beam,
+                    fx.beam,
+                    vec![fl("Clear span", Value::plain(json!(6.2)))],
+                ),
             ],
         ),
     ]);
@@ -659,31 +962,52 @@ fn wall_type_row(m: &Model, wt: i64) -> (String, String, f64) {
 fn type_rename_via_envelope() {
     use ddc_ops::TypeOp;
     let (mut m, fx) = fixture();
-    let env = type_op(TypeOp::Rename { target: Ref::id(Cat::WallType, fx.wt), name: "set-W200 renamed".into() });
+    let env = type_op(TypeOp::Rename {
+        target: Ref::id(Cat::WallType, fx.wt),
+        name: "set-W200 renamed".into(),
+    });
     set_and_undo(&mut m, &env, |m| {
         assert_eq!(wall_type_row(m, fx.wt).0, "set-W200 renamed");
     });
     // a bare v1 `type:N` still means a wall type here, and a name ref works too
-    let env = type_op(TypeOp::Rename { target: Ref::id(Cat::Type, fx.wt), name: "set-W200 v1".into() });
+    let env = type_op(TypeOp::Rename {
+        target: Ref::id(Cat::Type, fx.wt),
+        name: "set-W200 v1".into(),
+    });
     let r = m.apply_envelope(&env).unwrap();
     assert_eq!(r.changed, vec![Ref::id(Cat::WallType, fx.wt)]);
-    let env = type_op(TypeOp::Rename { target: Ref::name(Cat::WallType, "set-W200 v1"), name: "set-W200 by name".into() });
+    let env = type_op(TypeOp::Rename {
+        target: Ref::name(Cat::WallType, "set-W200 v1"),
+        name: "set-W200 by name".into(),
+    });
     m.apply_envelope(&env).unwrap();
     assert_eq!(wall_type_row(&m, fx.wt).0, "set-W200 by name");
     // a clash names the `name` member of the op
     let other = m
-        .add_wall_type("set-W300", &[crate::LayerSpec { material: "Brick".into(), thickness: 0.3 }])
+        .add_wall_type(
+            "set-W300",
+            &[crate::LayerSpec {
+                material: "Brick".into(),
+                thickness: 0.3,
+            }],
+        )
         .unwrap();
     let h0 = hash(&m);
     let e = m
-        .apply_envelope(&type_op(TypeOp::Rename { target: Ref::id(Cat::WallType, other), name: "set-W200 by name".into() }))
+        .apply_envelope(&type_op(TypeOp::Rename {
+            target: Ref::id(Cat::WallType, other),
+            name: "set-W200 by name".into(),
+        }))
         .unwrap_err();
     assert_eq!(e.code, Code::Invalid);
     assert_eq!(e.path, "/groups/0/ops/0/name");
     assert_eq!(hash(&m), h0);
     // not a type row
     let e = m
-        .apply_envelope(&type_op(TypeOp::Rename { target: Ref::id(Cat::Wall, fx.wall), name: "x".into() }))
+        .apply_envelope(&type_op(TypeOp::Rename {
+            target: Ref::id(Cat::Wall, fx.wall),
+            name: "x".into(),
+        }))
         .unwrap_err();
     assert_eq!(e.code, Code::NotFound);
     assert_eq!(e.path, "/groups/0/ops/0/target");
@@ -707,14 +1031,24 @@ fn wall_type_layer_thickness_set() {
     });
     set_and_undo(&mut m, &env, |m| {
         let (name, material, thickness) = wall_type_row(m, fx.wt);
-        assert_eq!((name.as_str(), material.as_str()), ("set-W250 brick", "Brick"));
+        assert_eq!(
+            (name.as_str(), material.as_str()),
+            ("set-W250 brick", "Brick")
+        );
         assert!((thickness - 0.25).abs() < 1e-12);
         let vals = m.param_values(pid).unwrap();
-        assert_eq!(vals.get(&("wall_type".to_owned(), fx.wt)), Some(&PVal::Text("B".into())));
+        assert_eq!(
+            vals.get(&("wall_type".to_owned(), fx.wt)),
+            Some(&PVal::Text("B".into()))
+        );
     });
     // the same fields through plain `set` on `wtype:` give the same rows
     let r = m
-        .apply_envelope(&one(vec![set(Cat::WallType, fx.wt, vec![fl("layer.0.thickness", lm(0.3))])]))
+        .apply_envelope(&one(vec![set(
+            Cat::WallType,
+            fx.wt,
+            vec![fl("layer.0.thickness", lm(0.3))],
+        )]))
         .unwrap();
     assert_eq!(r.changed, vec![Ref::id(Cat::WallType, fx.wt)]);
     assert!((wall_type_row(&m, fx.wt).2 - 0.3).abs() < 1e-12);
@@ -732,23 +1066,49 @@ fn bad_layer_index_rejected_with_path() {
             fields: vec![fl("name", Value::text("set-W200 ok")), field],
         })
     };
-    let e = m.apply_envelope(&bad(fl("layer.3.thickness", lm(0.3)))).unwrap_err();
+    let e = m
+        .apply_envelope(&bad(fl("layer.3.thickness", lm(0.3))))
+        .unwrap_err();
     assert_eq!(e.code, Code::NotFound);
     assert_eq!(e.path, "/groups/0/ops/0/fields/1");
     let t = e.to_string();
-    assert!(t.contains("`layer.3.thickness`") && t.contains("layers: 0"), "{t}");
-    let e = m.apply_envelope(&bad(fl("layer.x.thickness", lm(0.3)))).unwrap_err();
-    assert_eq!((e.code, e.path.as_str()), (Code::Invalid, "/groups/0/ops/0/fields/1"));
-    let e = m.apply_envelope(&bad(fl("layer.0.color", Value::text("red")))).unwrap_err();
-    assert_eq!((e.code, e.path.as_str()), (Code::Unsupported, "/groups/0/ops/0/fields/1"));
-    let e = m.apply_envelope(&bad(fl("layer.0.thickness", lm(0.0)))).unwrap_err();
-    assert_eq!((e.code, e.path.as_str()), (Code::Invalid, "/groups/0/ops/0/fields/1"));
+    assert!(
+        t.contains("`layer.3.thickness`") && t.contains("layers: 0"),
+        "{t}"
+    );
+    let e = m
+        .apply_envelope(&bad(fl("layer.x.thickness", lm(0.3))))
+        .unwrap_err();
+    assert_eq!(
+        (e.code, e.path.as_str()),
+        (Code::Invalid, "/groups/0/ops/0/fields/1")
+    );
+    let e = m
+        .apply_envelope(&bad(fl("layer.0.color", Value::text("red"))))
+        .unwrap_err();
+    assert_eq!(
+        (e.code, e.path.as_str()),
+        (Code::Unsupported, "/groups/0/ops/0/fields/1")
+    );
+    let e = m
+        .apply_envelope(&bad(fl("layer.0.thickness", lm(0.0))))
+        .unwrap_err();
+    assert_eq!(
+        (e.code, e.path.as_str()),
+        (Code::Invalid, "/groups/0/ops/0/fields/1")
+    );
     // the valid rename in the same op did not land
     assert_eq!(hash(&m), h0);
     assert_eq!(m.journal_len().unwrap(), n0);
     // layers are wall type fields only
     let st = m
-        .add_slab_type("set-S100", &[crate::LayerSpec { material: "Concrete".into(), thickness: 0.1 }])
+        .add_slab_type(
+            "set-S100",
+            &[crate::LayerSpec {
+                material: "Concrete".into(),
+                thickness: 0.1,
+            }],
+        )
         .unwrap();
     let h1 = hash(&m);
     let e = m
@@ -764,7 +1124,12 @@ fn bad_layer_index_rejected_with_path() {
 // ---- type.duplicate ----
 
 fn dup(slot: u32, from: Ref, name: &str, fields: Vec<Field>) -> Op {
-    Op::Type(ddc_ops::TypeOp::Duplicate { slot, from, name: name.into(), fields })
+    Op::Type(ddc_ops::TypeOp::Duplicate {
+        slot,
+        from,
+        name: name.into(),
+        fields,
+    })
 }
 
 fn wall_layer_rows(m: &Model, wt: i64) -> Vec<(String, f64)> {
@@ -779,12 +1144,21 @@ fn wall_layer_rows(m: &Model, wt: i64) -> Vec<(String, f64)> {
 #[test]
 fn type_duplicate_wall_copies_layers() {
     let (mut m, fx) = fixture();
-    let env = one(vec![dup(1, Ref::id(Cat::WallType, fx.wt), "set-W200 copy", vec![])]);
+    let env = one(vec![dup(
+        1,
+        Ref::id(Cat::WallType, fx.wt),
+        "set-W200 copy",
+        vec![],
+    )]);
     let before = wall_layer_rows(&m, fx.wt);
     create_and_undo(&mut m, &env, |m| {
         let new: i64 = m
             .sql()
-            .query_row("SELECT id FROM wall_type WHERE name='set-W200 copy'", [], |r| r.get(0))
+            .query_row(
+                "SELECT id FROM wall_type WHERE name='set-W200 copy'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_ne!(new, fx.wt);
         assert_eq!(wall_layer_rows(m, new), before);
@@ -792,7 +1166,13 @@ fn type_duplicate_wall_copies_layers() {
     });
     // slab and member types copy too
     let st = m
-        .add_slab_type("set-S100", &[LayerSpec { material: "Concrete".into(), thickness: 0.1 }])
+        .add_slab_type(
+            "set-S100",
+            &[LayerSpec {
+                material: "Concrete".into(),
+                thickness: 0.1,
+            }],
+        )
         .unwrap();
     let r = m
         .apply_envelope(&one(vec![
@@ -813,14 +1193,18 @@ fn type_duplicate_wall_copies_layers() {
     assert_eq!(n, 1);
     let (shape, mat): (String, String) = m
         .sql()
-        .query_row("SELECT shape, material FROM member_type WHERE name='set-C300 copy'", [], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })
+        .query_row(
+            "SELECT shape, material FROM member_type WHERE name='set-C300 copy'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
         .unwrap();
     assert_eq!(mat, "Concrete");
     let orig: String = m
         .sql()
-        .query_row("SELECT shape FROM member_type WHERE id=?1", [fx.mt], |r| r.get(0))
+        .query_row("SELECT shape FROM member_type WHERE id=?1", [fx.mt], |r| {
+            r.get(0)
+        })
         .unwrap();
     assert_eq!(shape, orig);
 }
@@ -845,7 +1229,11 @@ fn type_duplicate_then_set_by_slot() {
     set_and_undo(&mut m, &env, |m| {
         let id: i64 = m
             .sql()
-            .query_row("SELECT id FROM wall_type WHERE name='set-W250 copy'", [], |r| r.get(0))
+            .query_row(
+                "SELECT id FROM wall_type WHERE name='set-W250 copy'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         let rows = wall_layer_rows(m, id);
         assert_eq!(rows[0].0, "Brick");
@@ -862,21 +1250,47 @@ fn type_duplicate_name_taken_refused() {
     let n0 = m.journal_len().unwrap();
     let taken: String = m
         .sql()
-        .query_row("SELECT name FROM wall_type WHERE id=?1", [fx.wt], |r| r.get(0))
+        .query_row("SELECT name FROM wall_type WHERE id=?1", [fx.wt], |r| {
+            r.get(0)
+        })
         .unwrap();
     let e = m
-        .apply_envelope(&one(vec![dup(1, Ref::id(Cat::WallType, fx.wt), &taken, vec![])]))
+        .apply_envelope(&one(vec![dup(
+            1,
+            Ref::id(Cat::WallType, fx.wt),
+            &taken,
+            vec![],
+        )]))
         .unwrap_err();
-    assert_eq!((e.code, e.path.as_str()), (Code::Invalid, "/groups/0/ops/0/name"));
+    assert_eq!(
+        (e.code, e.path.as_str()),
+        (Code::Invalid, "/groups/0/ops/0/name")
+    );
     // a blank name and a non-type source are refused too
     let e = m
-        .apply_envelope(&one(vec![dup(1, Ref::id(Cat::WallType, fx.wt), "  ", vec![])]))
+        .apply_envelope(&one(vec![dup(
+            1,
+            Ref::id(Cat::WallType, fx.wt),
+            "  ",
+            vec![],
+        )]))
         .unwrap_err();
-    assert_eq!((e.code, e.path.as_str()), (Code::Invalid, "/groups/0/ops/0/name"));
+    assert_eq!(
+        (e.code, e.path.as_str()),
+        (Code::Invalid, "/groups/0/ops/0/name")
+    );
     let e = m
-        .apply_envelope(&one(vec![dup(1, Ref::id(Cat::Wall, fx.wall), "set-W x", vec![])]))
+        .apply_envelope(&one(vec![dup(
+            1,
+            Ref::id(Cat::Wall, fx.wall),
+            "set-W x",
+            vec![],
+        )]))
         .unwrap_err();
-    assert_eq!((e.code, e.path.as_str()), (Code::NotFound, "/groups/0/ops/0/from"));
+    assert_eq!(
+        (e.code, e.path.as_str()),
+        (Code::NotFound, "/groups/0/ops/0/from")
+    );
     // a bad field after the copy rolls the copy back
     let e = m
         .apply_envelope(&one(vec![dup(
@@ -894,7 +1308,10 @@ fn type_duplicate_name_taken_refused() {
 // ---- type.delete ----
 
 fn del_type(target: Ref, replace_with: Option<Ref>) -> Op {
-    Op::Type(ddc_ops::TypeOp::Delete { target, replace_with })
+    Op::Type(ddc_ops::TypeOp::Delete {
+        target,
+        replace_with,
+    })
 }
 
 fn count(m: &Model, sql: &str) -> i64 {
@@ -902,7 +1319,10 @@ fn count(m: &Model, sql: &str) -> i64 {
 }
 
 fn spare_layers() -> Vec<LayerSpec> {
-    vec![LayerSpec { material: "Concrete".into(), thickness: 0.2 }]
+    vec![LayerSpec {
+        material: "Concrete".into(),
+        thickness: 0.2,
+    }]
 }
 
 #[test]
@@ -910,7 +1330,13 @@ fn type_delete_unused() {
     let (mut m, _fx) = fixture();
     let w = m.add_wall_type("set-W-spare", &spare_layers()).unwrap();
     let s = m.add_slab_type("set-S-spare", &spare_layers()).unwrap();
-    let mt = m.add_member_type("set-M-spare", &MemberShape::Rect { b: 0.2, h: 0.2 }, "Steel").unwrap();
+    let mt = m
+        .add_member_type(
+            "set-M-spare",
+            &MemberShape::Rect { b: 0.2, h: 0.2 },
+            "Steel",
+        )
+        .unwrap();
     for (cat, id, table) in [
         (Cat::WallType, w, "wall_type"),
         (Cat::SlabType, s, "slab_type"),
@@ -922,10 +1348,16 @@ fn type_delete_unused() {
         let r = m.apply_envelope(&env).unwrap();
         assert_eq!(r.deleted, vec![Ref::id(cat, id)]);
         assert_eq!(m.journal_len().unwrap(), n0 + 1);
-        assert_eq!(count(&m, &format!("SELECT count(*) FROM {table} WHERE id={id}")), 0);
+        assert_eq!(
+            count(&m, &format!("SELECT count(*) FROM {table} WHERE id={id}")),
+            0
+        );
         m.undo().unwrap();
         assert_eq!(hash(&m), h0);
-        assert_eq!(count(&m, &format!("SELECT count(*) FROM {table} WHERE id={id}")), 1);
+        assert_eq!(
+            count(&m, &format!("SELECT count(*) FROM {table} WHERE id={id}")),
+            1
+        );
     }
 }
 
@@ -941,8 +1373,13 @@ fn type_delete_in_use_refused_with_count() {
         (Cat::SlabType, st, "1 slab"),
         (Cat::MemberType, fx.mt, "2 instance(s)"),
     ] {
-        let e = m.apply_envelope(&one(vec![del_type(Ref::id(cat, id), None)])).unwrap_err();
-        assert_eq!((e.code, e.path.as_str()), (Code::Invalid, "/groups/0/ops/0/target"));
+        let e = m
+            .apply_envelope(&one(vec![del_type(Ref::id(cat, id), None)]))
+            .unwrap_err();
+        assert_eq!(
+            (e.code, e.path.as_str()),
+            (Code::Invalid, "/groups/0/ops/0/target")
+        );
         let msg = e.got.clone().unwrap_or_default();
         assert!(msg.contains(want), "{msg}");
         assert!(msg.contains("replace_with"), "{msg}");
@@ -957,26 +1394,71 @@ fn type_delete_replace_retypes_one_undo() {
     let (slab, st2, _op, _room) = hosted(&mut m, &fx);
     let st: i64 = count(&m, &format!("SELECT stype FROM slab WHERE id={slab}"));
     let w2 = m.add_wall_type("set-W-other", &spare_layers()).unwrap();
-    let m2 = m.add_member_type("set-M-other", &MemberShape::Rect { b: 0.4, h: 0.4 }, "Concrete").unwrap();
+    let m2 = m
+        .add_member_type(
+            "set-M-other",
+            &MemberShape::Rect { b: 0.4, h: 0.4 },
+            "Concrete",
+        )
+        .unwrap();
     let env = one(vec![
-        del_type(Ref::id(Cat::WallType, fx.wt), Some(Ref::id(Cat::WallType, w2))),
-        del_type(Ref::id(Cat::SlabType, st), Some(Ref::id(Cat::SlabType, st2))),
-        del_type(Ref::id(Cat::MemberType, fx.mt), Some(Ref::id(Cat::MemberType, m2))),
+        del_type(
+            Ref::id(Cat::WallType, fx.wt),
+            Some(Ref::id(Cat::WallType, w2)),
+        ),
+        del_type(
+            Ref::id(Cat::SlabType, st),
+            Some(Ref::id(Cat::SlabType, st2)),
+        ),
+        del_type(
+            Ref::id(Cat::MemberType, fx.mt),
+            Some(Ref::id(Cat::MemberType, m2)),
+        ),
     ]);
     set_and_undo(&mut m, &env, |m| {
-        assert_eq!(count(m, &format!("SELECT wtype FROM wall WHERE id={}", fx.wall)), w2);
-        assert_eq!(count(m, &format!("SELECT stype FROM slab WHERE id={slab}")), st2);
-        assert_eq!(count(m, &format!("SELECT mtype FROM col WHERE id={}", fx.col)), m2);
-        assert_eq!(count(m, &format!("SELECT mtype FROM beam WHERE id={}", fx.beam)), m2);
         assert_eq!(
-            count(m, &format!("SELECT count(*) FROM wall_type WHERE id={}", fx.wt)),
+            count(m, &format!("SELECT wtype FROM wall WHERE id={}", fx.wall)),
+            w2
+        );
+        assert_eq!(
+            count(m, &format!("SELECT stype FROM slab WHERE id={slab}")),
+            st2
+        );
+        assert_eq!(
+            count(m, &format!("SELECT mtype FROM col WHERE id={}", fx.col)),
+            m2
+        );
+        assert_eq!(
+            count(m, &format!("SELECT mtype FROM beam WHERE id={}", fx.beam)),
+            m2
+        );
+        assert_eq!(
+            count(
+                m,
+                &format!("SELECT count(*) FROM wall_type WHERE id={}", fx.wt)
+            ),
             0
         );
-        assert_eq!(count(m, &format!("SELECT count(*) FROM slab_type WHERE id={st}")), 0);
-        assert_eq!(count(m, &format!("SELECT count(*) FROM member_type WHERE id={}", fx.mt)), 0);
+        assert_eq!(
+            count(m, &format!("SELECT count(*) FROM slab_type WHERE id={st}")),
+            0
+        );
+        assert_eq!(
+            count(
+                m,
+                &format!("SELECT count(*) FROM member_type WHERE id={}", fx.mt)
+            ),
+            0
+        );
     });
-    assert_eq!(count(&m, &format!("SELECT wtype FROM wall WHERE id={}", fx.wall)), fx.wt);
-    assert_eq!(count(&m, &format!("SELECT mtype FROM col WHERE id={}", fx.col)), fx.mt);
+    assert_eq!(
+        count(&m, &format!("SELECT wtype FROM wall WHERE id={}", fx.wall)),
+        fx.wt
+    );
+    assert_eq!(
+        count(&m, &format!("SELECT mtype FROM col WHERE id={}", fx.col)),
+        fx.mt
+    );
 }
 
 #[test]
@@ -988,13 +1470,33 @@ fn type_delete_bad_replacement_refused() {
     let wt = Ref::id(Cat::WallType, fx.wt);
     // a type of another kind, the type itself, a missing row, a non-type target
     for (target, with, code, path) in [
-        (wt.clone(), Ref::id(Cat::MemberType, fx.mt), Code::Invalid, "replace_with"),
+        (
+            wt.clone(),
+            Ref::id(Cat::MemberType, fx.mt),
+            Code::Invalid,
+            "replace_with",
+        ),
         (wt.clone(), wt.clone(), Code::Invalid, "replace_with"),
-        (wt.clone(), Ref::id(Cat::WallType, 99_999), Code::NotFound, "replace_with"),
-        (Ref::id(Cat::Wall, fx.wall), Ref::id(Cat::WallType, w2), Code::NotFound, "target"),
+        (
+            wt.clone(),
+            Ref::id(Cat::WallType, 99_999),
+            Code::NotFound,
+            "replace_with",
+        ),
+        (
+            Ref::id(Cat::Wall, fx.wall),
+            Ref::id(Cat::WallType, w2),
+            Code::NotFound,
+            "target",
+        ),
     ] {
-        let e = m.apply_envelope(&one(vec![del_type(target, Some(with))])).unwrap_err();
-        assert_eq!((e.code, e.path.as_str()), (code, format!("/groups/0/ops/0/{path}").as_str()));
+        let e = m
+            .apply_envelope(&one(vec![del_type(target, Some(with))]))
+            .unwrap_err();
+        assert_eq!(
+            (e.code, e.path.as_str()),
+            (code, format!("/groups/0/ops/0/{path}").as_str())
+        );
         assert_eq!(hash(&m), h0);
         assert_eq!(m.journal_len().unwrap(), n0);
     }
@@ -1008,7 +1510,10 @@ fn type_delete_failure_later_in_envelope_rolls_back_retype() {
     let n0 = m.journal_len().unwrap();
     let e = m
         .apply_envelope(&one(vec![
-            del_type(Ref::id(Cat::WallType, fx.wt), Some(Ref::id(Cat::WallType, w2))),
+            del_type(
+                Ref::id(Cat::WallType, fx.wt),
+                Some(Ref::id(Cat::WallType, w2)),
+            ),
             // the member type is still in use and has no replacement
             del_type(Ref::id(Cat::MemberType, fx.mt), None),
         ]))
@@ -1016,7 +1521,10 @@ fn type_delete_failure_later_in_envelope_rolls_back_retype() {
     assert_eq!(e.code, Code::Invalid);
     assert_eq!(hash(&m), h0);
     assert_eq!(m.journal_len().unwrap(), n0);
-    assert_eq!(count(&m, &format!("SELECT wtype FROM wall WHERE id={}", fx.wall)), fx.wt);
+    assert_eq!(
+        count(&m, &format!("SELECT wtype FROM wall WHERE id={}", fx.wall)),
+        fx.wt
+    );
 }
 
 #[test]
@@ -1028,10 +1536,16 @@ fn layer_material_blank_refused() {
     for blank in ["   ", "", "\t\n"] {
         let env = type_op(TypeOp::Set {
             target: Ref::id(Cat::WallType, fx.wt),
-            fields: vec![fl("name", Value::text("set-W200 ok")), fl("layer.0.material", Value::text(blank))],
+            fields: vec![
+                fl("name", Value::text("set-W200 ok")),
+                fl("layer.0.material", Value::text(blank)),
+            ],
         });
         let e = m.apply_envelope(&env).unwrap_err();
-        assert_eq!((e.code, e.path.as_str()), (Code::Invalid, "/groups/0/ops/0/fields/1"));
+        assert_eq!(
+            (e.code, e.path.as_str()),
+            (Code::Invalid, "/groups/0/ops/0/fields/1")
+        );
         let t = e.to_string();
         assert!(t.contains("`layer.0.material` needs non-empty text"), "{t}");
         assert_eq!(hash(&m), h0);
@@ -1055,14 +1569,25 @@ fn layer_material_trimmed_kept() {
 fn set_name_two_types_refused() {
     let (mut m, fx) = fixture();
     let other = m
-        .add_wall_type("set-W300", &[crate::LayerSpec { material: "Brick".into(), thickness: 0.3 }])
+        .add_wall_type(
+            "set-W300",
+            &[crate::LayerSpec {
+                material: "Brick".into(),
+                thickness: 0.3,
+            }],
+        )
         .unwrap();
     let h0 = hash(&m);
     let n0 = m.journal_len().unwrap();
-    let both = Targets::Refs { refs: vec![Ref::id(Cat::WallType, fx.wt), Ref::id(Cat::WallType, other)] };
+    let both = Targets::Refs {
+        refs: vec![Ref::id(Cat::WallType, fx.wt), Ref::id(Cat::WallType, other)],
+    };
     let env = one(vec![
         set(Cat::Wall, fx.wall, vec![fl("height", lm(3.5))]),
-        Op::Set { target: both, fields: vec![fl("name", Value::text("set-W same"))] },
+        Op::Set {
+            target: both,
+            fields: vec![fl("name", Value::text("set-W same"))],
+        },
     ]);
     let e = m.apply_envelope(&env).unwrap_err();
     assert_eq!(e.code, Code::Invalid);
@@ -1071,34 +1596,54 @@ fn set_name_two_types_refused() {
     assert_eq!(hash(&m), h0);
     assert_eq!(m.journal_len().unwrap(), n0);
     // the same row listed twice is one rename
-    let twice = Targets::Refs { refs: vec![Ref::id(Cat::WallType, fx.wt), Ref::id(Cat::WallType, fx.wt)] };
-    m.apply_envelope(&one(vec![Op::Set { target: twice, fields: vec![fl("name", Value::text("set-W once"))] }]))
-        .unwrap();
+    let twice = Targets::Refs {
+        refs: vec![Ref::id(Cat::WallType, fx.wt), Ref::id(Cat::WallType, fx.wt)],
+    };
+    m.apply_envelope(&one(vec![Op::Set {
+        target: twice,
+        fields: vec![fl("name", Value::text("set-W once"))],
+    }]))
+    .unwrap();
     assert_eq!(wall_type_row(&m, fx.wt).0, "set-W once");
 }
 
 #[test]
 fn instance_param_on_type_row_refused() {
     let (mut m, fx) = fixture();
-    m.add_param(&param("set-Mark", ParamType::Text, &["wall"])).unwrap();
+    m.add_param(&param("set-Mark", ParamType::Text, &["wall"]))
+        .unwrap();
     let h0 = hash(&m);
     let n0 = m.journal_len().unwrap();
     for field in ["set-Mark", "param.set-Mark"] {
         let env = one(vec![set(
             Cat::WallType,
             fx.wt,
-            vec![fl("name", Value::text("set-W200 marked")), fl(field, Value::text("A1"))],
+            vec![
+                fl("name", Value::text("set-W200 marked")),
+                fl(field, Value::text("A1")),
+            ],
         )]);
         let e = m.apply_envelope(&env).unwrap_err();
         assert_eq!(e.code, Code::Invalid);
         let t = e.to_string();
-        assert!(t.contains("`set-Mark`") && t.contains("instance parameter"), "{t}");
+        assert!(
+            t.contains("`set-Mark`") && t.contains("instance parameter"),
+            "{t}"
+        );
         assert_eq!(hash(&m), h0);
         assert_eq!(m.journal_len().unwrap(), n0);
     }
     // on the wall itself it lands
-    m.apply_envelope(&one(vec![set(Cat::Wall, fx.wall, vec![fl("set-Mark", Value::text("A1"))])])).unwrap();
-    assert_eq!(param_of(&m, "set-Mark", "wall", fx.wall), Some(PVal::Text("A1".into())));
+    m.apply_envelope(&one(vec![set(
+        Cat::Wall,
+        fx.wall,
+        vec![fl("set-Mark", Value::text("A1"))],
+    )]))
+    .unwrap();
+    assert_eq!(
+        param_of(&m, "set-Mark", "wall", fx.wall),
+        Some(PVal::Text("A1".into()))
+    );
 }
 
 fn type_param(m: &mut Model, name: &str, cats: &[&str]) {
@@ -1124,54 +1669,108 @@ fn mixed_type_and_instance_params_split_in_one_step() {
     )]);
     set_and_undo(&mut m, &env, |m| {
         assert_eq!(wall_height(m, fx.wall).1, 3.5);
-        assert_eq!(param_of(m, "Fire rating", "wall", fx.wall), Some(PVal::Text("EI60".into())));
-        assert_eq!(param_of(m, "Acoustic class", "wall_type", fx.wt), Some(PVal::Text("B".into())));
+        assert_eq!(
+            param_of(m, "Fire rating", "wall", fx.wall),
+            Some(PVal::Text("EI60".into()))
+        );
+        assert_eq!(
+            param_of(m, "Acoustic class", "wall_type", fx.wt),
+            Some(PVal::Text("B".into()))
+        );
         // no own value on the wall row; the element still shows its type's value
         let d = m.param_by_name("Acoustic class").unwrap().unwrap();
         assert_eq!(m.param_value(d.id, "wall", fx.wall).unwrap(), None);
-        assert_eq!(param_of(m, "Acoustic class", "wall", fx.wall), Some(PVal::Text("B".into())));
+        assert_eq!(
+            param_of(m, "Acoustic class", "wall", fx.wall),
+            Some(PVal::Text("B".into()))
+        );
     });
     let r = m.apply_envelope(&env).unwrap();
-    assert!(r.changed.contains(&Ref::id(Cat::WallType, fx.wt)), "{:?}", r.changed);
-    assert!(r.changed.contains(&Ref::id(Cat::Wall, fx.wall)), "{:?}", r.changed);
+    assert!(
+        r.changed.contains(&Ref::id(Cat::WallType, fx.wt)),
+        "{:?}",
+        r.changed
+    );
+    assert!(
+        r.changed.contains(&Ref::id(Cat::Wall, fx.wall)),
+        "{:?}",
+        r.changed
+    );
 }
 
 #[test]
 fn type_param_on_elements_of_one_type_written_once() {
     let (mut m, fx) = fixture();
     type_param(&mut m, "Load class", &["col", "beam"]);
-    let both = Targets::Refs { refs: vec![Ref::id(Cat::Column, fx.col), Ref::id(Cat::Beam, fx.beam)] };
+    let both = Targets::Refs {
+        refs: vec![Ref::id(Cat::Column, fx.col), Ref::id(Cat::Beam, fx.beam)],
+    };
     let env = one(vec![Op::Set {
         target: both,
-        fields: vec![fl("Load class", Value::text("S2")), fl("Fire rating", Value::text("R90"))],
+        fields: vec![
+            fl("Load class", Value::text("S2")),
+            fl("Fire rating", Value::text("R90")),
+        ],
     }]);
     let r = m.apply_envelope(&env).unwrap();
     let mt = Ref::id(Cat::MemberType, fx.mt);
-    assert_eq!(r.changed.iter().filter(|c| **c == mt).count(), 1, "{:?}", r.changed);
-    assert_eq!(param_of(&m, "Load class", "member_type", fx.mt), Some(PVal::Text("S2".into())));
-    assert_eq!(param_of(&m, "Fire rating", "col", fx.col), Some(PVal::Text("R90".into())));
-    assert_eq!(param_of(&m, "Fire rating", "beam", fx.beam), Some(PVal::Text("R90".into())));
+    assert_eq!(
+        r.changed.iter().filter(|c| **c == mt).count(),
+        1,
+        "{:?}",
+        r.changed
+    );
+    assert_eq!(
+        param_of(&m, "Load class", "member_type", fx.mt),
+        Some(PVal::Text("S2".into()))
+    );
+    assert_eq!(
+        param_of(&m, "Fire rating", "col", fx.col),
+        Some(PVal::Text("R90".into()))
+    );
+    assert_eq!(
+        param_of(&m, "Fire rating", "beam", fx.beam),
+        Some(PVal::Text("R90".into()))
+    );
 }
 
 #[test]
 fn type_param_with_type_change_refused() {
     let (mut m, fx) = fixture();
     type_param(&mut m, "Acoustic class", &["wall"]);
-    let other = m.add_wall_type("set-W250", &[LayerSpec { material: "Brick".into(), thickness: 0.25 }]).unwrap();
+    let other = m
+        .add_wall_type(
+            "set-W250",
+            &[LayerSpec {
+                material: "Brick".into(),
+                thickness: 0.25,
+            }],
+        )
+        .unwrap();
     let h0 = hash(&m);
     let n0 = m.journal_len().unwrap();
     let env = one(vec![
-        set(Cat::Wall, fx.wall, vec![fl("Fire rating", Value::text("EI30"))]),
         set(
             Cat::Wall,
             fx.wall,
-            vec![fl("wall_type", Value::plain(json!(other))), fl("Acoustic class", Value::text("C"))],
+            vec![fl("Fire rating", Value::text("EI30"))],
+        ),
+        set(
+            Cat::Wall,
+            fx.wall,
+            vec![
+                fl("wall_type", Value::plain(json!(other))),
+                fl("Acoustic class", Value::text("C")),
+            ],
         ),
     ]);
     let e = m.apply_envelope(&env).unwrap_err();
     assert_eq!(e.code, Code::Invalid);
     let t = e.to_string();
-    assert!(t.contains("`Acoustic class`") && t.contains("`wall_type`"), "{t}");
+    assert!(
+        t.contains("`Acoustic class`") && t.contains("`wall_type`"),
+        "{t}"
+    );
     // the whole envelope is refused: the first op's edit is gone too, and no undo step is left
     assert_eq!(hash(&m), h0);
     assert_eq!(m.journal_len().unwrap(), n0);
@@ -1179,7 +1778,10 @@ fn type_param_with_type_change_refused() {
 }
 
 fn fsum(m: &Model, sql: &str) -> f64 {
-    m.sql().query_row(sql, [], |r| r.get::<_, Option<f64>>(0)).unwrap().unwrap_or(0.0)
+    m.sql()
+        .query_row(sql, [], |r| r.get::<_, Option<f64>>(0))
+        .unwrap()
+        .unwrap_or(0.0)
 }
 
 /// Deletes `from` replacing it with `to` (one undo step), checks the derived total moved off
@@ -1189,7 +1791,10 @@ fn retype_recomputes(m: &mut Model, cat: Cat, from: i64, to: i64, sql: &str, bef
     let mut after = 0.0;
     set_and_undo(m, &env, |m| {
         after = fsum(m, sql);
-        assert!((after - before).abs() > 1e-6, "derived data stale: {after} vs {before}");
+        assert!(
+            (after - before).abs() > 1e-6,
+            "derived data stale: {after} vs {before}"
+        );
     });
     assert!((fsum(m, sql) - before).abs() < 1e-9);
     after
@@ -1200,7 +1805,13 @@ fn delete_slab_type_replace_recomputes_thickness() {
     let (mut m, fx) = fixture();
     let thin = m.add_slab_type("set-S-thin", &spare_layers()).unwrap();
     let thick = m
-        .add_slab_type("set-S-thick", &[LayerSpec { material: "Concrete".into(), thickness: 0.35 }])
+        .add_slab_type(
+            "set-S-thick",
+            &[LayerSpec {
+                material: "Concrete".into(),
+                thickness: 0.35,
+            }],
+        )
         .unwrap();
     let slab = m
         .add_slab(&SlabSpec {
@@ -1221,8 +1832,17 @@ fn delete_slab_type_replace_recomputes_thickness() {
 #[test]
 fn delete_column_type_replace_recomputes_section() {
     let (mut m, fx) = fixture();
-    let big = m.add_member_type("set-C500", &MemberShape::Rect { b: 0.5, h: 0.5 }, "Concrete").unwrap();
-    let sql = format!("SELECT SUM(volume) FROM member_qty WHERE kind='column' AND ref={}", fx.col);
+    let big = m
+        .add_member_type(
+            "set-C500",
+            &MemberShape::Rect { b: 0.5, h: 0.5 },
+            "Concrete",
+        )
+        .unwrap();
+    let sql = format!(
+        "SELECT SUM(volume) FROM member_qty WHERE kind='column' AND ref={}",
+        fx.col
+    );
     let before = fsum(&m, &sql);
     let after = retype_recomputes(&mut m, Cat::MemberType, fx.mt, big, &sql, before);
     assert!(after > before);
@@ -1231,8 +1851,17 @@ fn delete_column_type_replace_recomputes_section() {
 #[test]
 fn delete_beam_type_replace_recomputes_section() {
     let (mut m, fx) = fixture();
-    let big = m.add_member_type("set-B500", &MemberShape::Rect { b: 0.5, h: 0.5 }, "Concrete").unwrap();
-    let sql = format!("SELECT SUM(volume) FROM member_qty WHERE kind='beam' AND ref={}", fx.beam);
+    let big = m
+        .add_member_type(
+            "set-B500",
+            &MemberShape::Rect { b: 0.5, h: 0.5 },
+            "Concrete",
+        )
+        .unwrap();
+    let sql = format!(
+        "SELECT SUM(volume) FROM member_qty WHERE kind='beam' AND ref={}",
+        fx.beam
+    );
     let before = fsum(&m, &sql);
     let after = retype_recomputes(&mut m, Cat::MemberType, fx.mt, big, &sql, before);
     assert!(after > before);
@@ -1242,7 +1871,13 @@ fn delete_beam_type_replace_recomputes_section() {
 fn delete_wall_type_replace_recomputes_quantities() {
     let (mut m, fx) = fixture();
     let thick = m
-        .add_wall_type("set-W-thick", &[LayerSpec { material: "Concrete".into(), thickness: 0.77 }])
+        .add_wall_type(
+            "set-W-thick",
+            &[LayerSpec {
+                material: "Concrete".into(),
+                thickness: 0.77,
+            }],
+        )
         .unwrap();
     let sql = format!("SELECT SUM(volume) FROM wall_qty WHERE wall={}", fx.wall);
     let before = fsum(&m, &sql);
@@ -1255,7 +1890,13 @@ fn delete_slab_type_replace_recomputes_roof() {
     let (mut m, fx) = fixture();
     let thin = m.add_slab_type("set-R-thin", &spare_layers()).unwrap();
     let thick = m
-        .add_slab_type("set-R-thick", &[LayerSpec { material: "Concrete".into(), thickness: 0.35 }])
+        .add_slab_type(
+            "set-R-thick",
+            &[LayerSpec {
+                material: "Concrete".into(),
+                thickness: 0.35,
+            }],
+        )
         .unwrap();
     let roof = m
         .add_roof(&crate::RoofSpec {

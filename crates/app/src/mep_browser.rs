@@ -12,8 +12,8 @@ use ddc_ui::Theme;
 use egui::{self, RichText};
 
 use crate::editor::{OpFn, Sel};
-use crate::shell::EditorApp;
 use crate::shell::drawing_kit::{fmt_len, len_field, number_format};
+use crate::shell::EditorApp;
 use crate::units::Units;
 
 #[derive(Default)]
@@ -136,9 +136,13 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
             units: crate::units::active_units(),
             ru: cat.lang == ddc_ui::i18n::Lang::Ru,
         };
-        crate::ui_kit::Dialog::new("mep.browser", cat.t("mep.browser.title"), crate::ui_kit::DialogSize::Wide)
-            .open(&mut open)
-            .show(ctx, |ui| body(ui, &cx, &mut w, &mut acts));
+        crate::ui_kit::Dialog::new(
+            "mep.browser",
+            cat.t("mep.browser.title"),
+            crate::ui_kit::DialogSize::Wide,
+        )
+        .open(&mut open)
+        .show(ctx, |ui| body(ui, &cx, &mut w, &mut acts));
         if let Some(sys) = w.confirm {
             let info = w
                 .cache
@@ -219,7 +223,10 @@ fn confirm_modal(ctx: &egui::Context, cx: &Cx, name: &str, runs: usize) -> Optio
 fn system_row(ui: &mut egui::Ui, cx: &Cx, selected: bool, c: &MepSystemCheck) -> egui::Response {
     let th = cx.th;
     let d = th.d();
-    let size = egui::vec2(ui.available_width(), d.row + th.font(Role::Caption).size + space::XS);
+    let size = egui::vec2(
+        ui.available_width(),
+        d.row + th.font(Role::Caption).size + space::XS,
+    );
     let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
     let state = if selected {
         RowState::Selected
@@ -252,7 +259,14 @@ fn system_row(ui: &mut egui::Ui, cx: &Cx, selected: bool, c: &MepSystemCheck) ->
         egui::pos2(left, rect.top()),
         egui::pos2(rect.right() - space::SM, rect.top() + d.row),
     );
-    let cut = widgets::text::paint_in(ui, line1, &c.name, th.font(Role::Body), ink, egui::Align::Min);
+    let cut = widgets::text::paint_in(
+        ui,
+        line1,
+        &c.name,
+        th.font(Role::Body),
+        ink,
+        egui::Align::Min,
+    );
     let sub = format!(
         "{} · {}",
         cx.cat.t(&format!("mep.kind.{}", c.kind.name())),
@@ -262,7 +276,14 @@ fn system_row(ui: &mut egui::Ui, cx: &Cx, selected: bool, c: &MepSystemCheck) ->
         egui::pos2(left, rect.top() + d.row - space::XS),
         egui::pos2(rect.right() - space::SM, rect.bottom()),
     );
-    widgets::text::paint_in(ui, line2, &sub, th.font(Role::Caption), muted, egui::Align::Min);
+    widgets::text::paint_in(
+        ui,
+        line2,
+        &sub,
+        th.font(Role::Caption),
+        muted,
+        egui::Align::Min,
+    );
     resp.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, &c.name)
     });
@@ -294,7 +315,14 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, acts: &mut Vec<Act>) {
         // wide enough for the longest kind name: "Supply air" must not read "Supply a..."
         let longest = items.iter().map(|s| s.chars().count()).max().unwrap_or(0) as f32;
         let kind_w = (row * KIND_W).max(longest * 8.5 + 40.0);
-        widgets::dropdown(ui, th, "mep_new_kind", &mut w.new_kind, &items, Some(kind_w));
+        widgets::dropdown(
+            ui,
+            th,
+            "mep_new_kind",
+            &mut w.new_kind,
+            &items,
+            Some(kind_w),
+        );
         let name = new_system_name(&w.new_name);
         let blocked = name.is_none();
         let r = ui
@@ -314,7 +342,11 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, acts: &mut Vec<Act>) {
             w.new_name.clear();
         }
         let tip = cat.t("cmd_buttons.circuits.tip");
-        if Button::secondary(&cat.t("ce.open")).tooltip(&tip, "").show(ui, th).clicked() {
+        if Button::secondary(&cat.t("ce.open"))
+            .tooltip(&tip, "")
+            .show(ui, th)
+            .clicked()
+        {
             acts.push(Act::OpenCircuits);
         }
     });
@@ -408,7 +440,8 @@ fn detail(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, c: &MepSystemCheck, ac
         ui.colored_label(s.success, cat.t("mep.browser.clean"));
     }
     let shown = w.issue_limit.max(ISSUE_PAGE);
-    let quiet = |ui: &mut egui::Ui, text: String| Button::quiet(&text).small().show(ui, th).clicked();
+    let quiet =
+        |ui: &mut egui::Ui, text: String| Button::quiet(&text).small().show(ui, th).clicked();
     for (k, i) in c.issues.iter().enumerate().take(shown) {
         ui.horizontal_wrapped(|ui| {
             let col = if i.is_error() { s.error } else { s.warning };
@@ -494,8 +527,20 @@ fn detail(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, c: &MepSystemCheck, ac
         let lbl = cat.t("mep.browser.insulation");
         let lr = ui.label(RichText::new(&lbl).color(s.text_secondary));
         let (salt, lim) = (("mep_ins", c.system), Some((0.0, INS_MAX_M)));
-        len_field(ui, th, salt, (lr.id, &lbl), &mut w.ins_m, cx.units, cx.ru, lim);
-        if Button::secondary(&cat.t("mep.browser.apply")).show(ui, th).clicked() {
+        len_field(
+            ui,
+            th,
+            salt,
+            (lr.id, &lbl),
+            &mut w.ins_m,
+            cx.units,
+            cx.ru,
+            lim,
+        );
+        if Button::secondary(&cat.t("mep.browser.apply"))
+            .show(ui, th)
+            .clicked()
+        {
             let (sys, t) = (c.system, w.ins_m);
             acts.push(op(move |m| m.mep_set_system_insulation(sys, t)));
         }
@@ -551,19 +596,26 @@ fn device_row(ui: &mut egui::Ui, cx: &Cx, w: &MepBrowser, d: &MepDeviceRow, acts
     let key = w
         .cache
         .as_ref()
-        .and_then(|c| c.1.iter().find(|sys| sys.devices.iter().any(|x| x.comp == d.comp)))
+        .and_then(|c| {
+            c.1.iter()
+                .find(|sys| sys.devices.iter().any(|x| x.comp == d.comp))
+        })
         .map_or("mep.unit.air", |sys| sys.unit_key());
     let unit = cat.t(key);
     let out = ui
         .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_enabled_ui(!d.source, |ui| {
-                NumberField::new(("mep_flow", d.comp, &d.connector), &mut v, number_format(cx.ru))
-                    .labelled_by(cap.id, &d.connector)
-                    .decimals(flow_decimals(key))
-                    .range(0.0, FLOW_MAX)
-                    .unit(&unit)
-                    .width(th.d().row * FLOW_W)
-                    .show(ui, th)
+                NumberField::new(
+                    ("mep_flow", d.comp, &d.connector),
+                    &mut v,
+                    number_format(cx.ru),
+                )
+                .labelled_by(cap.id, &d.connector)
+                .decimals(flow_decimals(key))
+                .range(0.0, FLOW_MAX)
+                .unit(&unit)
+                .width(th.d().row * FLOW_W)
+                .show(ui, th)
             })
             .inner
         })
@@ -720,7 +772,10 @@ mod tests {
             assert!((back - m).abs() < 1e-6, "{met} -> {back} vs {m}");
         }
         // the field shows feet in an imperial project and millimetres in a metric one
-        let (i, mm) = (len_unit(Units::Imperial, false), len_unit(Units::Metric, false));
+        let (i, mm) = (
+            len_unit(Units::Imperial, false),
+            len_unit(Units::Metric, false),
+        );
         assert!((0.05 * mm.factor - 50.0).abs() < 1e-9);
         assert!((FOOT * i.factor - 1.0).abs() < 1e-12);
         assert_ne!(i.unit, mm.unit);
@@ -762,7 +817,9 @@ mod tests {
             assert!(s.contains(kit), "kit widget missing: {kit}");
         }
         // the Delete button only asks; the delete op is queued by the confirmation alone
-        let at = s.find("danger_button(ui, cat.t(\"mep.browser.delete\")").unwrap();
+        let at = s
+            .find("danger_button(ui, cat.t(\"mep.browser.delete\")")
+            .unwrap();
         assert!(s[at..at + 250].contains("Ask::Open("));
         assert_eq!(s.matches("delete_mep_system(").count(), 1);
     }

@@ -10,7 +10,13 @@ use ddc_model::Model;
 use serde_json::{json, Value};
 
 /// Rules the gate runs; the rest of the checks stay in the editor.
-pub const RULES: [&str; 5] = ["integrity", "company_rules", "missing_params", "din276", "ai_unverified"];
+pub const RULES: [&str; 5] = [
+    "integrity",
+    "company_rules",
+    "missing_params",
+    "din276",
+    "ai_unverified",
+];
 
 /// Findings the gate reads; more of one kind add nothing to the decision.
 const LIMIT: usize = 500;
@@ -26,7 +32,12 @@ pub fn to_json(f: &Finding, cat: &ddc_ui::Catalog) -> Value {
         Severity::Warning => "warning",
         Severity::Info => "info",
     };
-    let els: Vec<String> = f.elements.iter().take(20).map(|e| format!("{}#{}", e.0, e.1)).collect();
+    let els: Vec<String> = f
+        .elements
+        .iter()
+        .take(20)
+        .map(|e| format!("{}#{}", e.0, e.1))
+        .collect();
     json!({"rule": f.rule, "severity": sev, "text": text, "elements": els})
 }
 
@@ -41,7 +52,8 @@ pub fn blocks(f: &Finding, allow_unreviewed: bool) -> bool {
 /// (blocking, the rest), each as `to_json`.
 pub fn run(m: &Model, allow_unreviewed: bool) -> Result<(Vec<Value>, Vec<Value>), String> {
     let found = run_all(m, Some(&RULES), &CheckScope::All, LIMIT).map_err(|e| e.to_string())?;
-    let (stop, rest): (Vec<&Finding>, Vec<&Finding>) = found.iter().partition(|f| blocks(f, allow_unreviewed));
+    let (stop, rest): (Vec<&Finding>, Vec<&Finding>) =
+        found.iter().partition(|f| blocks(f, allow_unreviewed));
     let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
     let js = |v: Vec<&Finding>| v.into_iter().map(|f| to_json(f, &cat)).collect();
     Ok((js(stop), js(rest)))

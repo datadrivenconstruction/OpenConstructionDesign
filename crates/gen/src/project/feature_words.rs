@@ -36,7 +36,10 @@ fn table() -> &'static Vec<(String, Vec<String>)> {
 }
 
 fn find(word: &str) -> Option<&'static str> {
-    table().iter().find(|(id, ws)| id == word || ws.iter().any(|x| x == word)).map(|(id, _)| id.as_str())
+    table()
+        .iter()
+        .find(|(id, ws)| id == word || ws.iter().any(|x| x == word))
+        .map(|(id, _)| id.as_str())
 }
 
 /// The keyword of a brief word: the word itself, lower case with underscores, when no list

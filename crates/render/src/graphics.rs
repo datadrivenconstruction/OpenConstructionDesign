@@ -20,7 +20,13 @@ pub enum PerfLevel {
 }
 
 impl PerfLevel {
-    pub const ALL: [PerfLevel; 5] = [Self::Auto, Self::Speed, Self::Lite, Self::Balanced, Self::Quality];
+    pub const ALL: [PerfLevel; 5] = [
+        Self::Auto,
+        Self::Speed,
+        Self::Lite,
+        Self::Balanced,
+        Self::Quality,
+    ];
     pub fn key(self) -> &'static str {
         match self {
             Self::Auto => "auto",
@@ -519,7 +525,11 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         shadows_live: r.shadows_live && !still_only,
         shadows: !still_only,
         relief: b.relief,
-        ao: if r.ao && !still_only { ao_alloc } else { AoMode::Off },
+        ao: if r.ao && !still_only {
+            ao_alloc
+        } else {
+            AoMode::Off
+        },
         ao_alloc,
         edges: style.has_edges() && (lines || edges_now),
         contour: style.has_edges(),
@@ -883,7 +893,10 @@ mod tests {
     fn lite_sits_between_speed_and_balanced_and_is_the_unmeasured_integrated_default() {
         assert!(Tier::Speed < Tier::Lite && Tier::Lite < Tier::Balanced);
         let at = |l| PerfLevel::ALL.iter().position(|x| *x == l).unwrap();
-        assert!(at(PerfLevel::Speed) + 1 == at(PerfLevel::Lite) && at(PerfLevel::Lite) + 1 == at(PerfLevel::Balanced));
+        assert!(
+            at(PerfLevel::Speed) + 1 == at(PerfLevel::Lite)
+                && at(PerfLevel::Lite) + 1 == at(PerfLevel::Balanced)
+        );
         let int = facts(GpuClass::Integrated);
         assert_eq!(resolve(PerfLevel::Lite, &int, None, false), Tier::Lite);
         assert_eq!(pick_tier(&int, None), Tier::Lite);

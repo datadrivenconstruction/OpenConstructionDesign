@@ -155,7 +155,9 @@ fn components_round_trip_exactly() {
 }
 
 fn line_of<'a>(t: &'a str, ent: &str) -> Vec<&'a str> {
-    t.lines().filter(|l| l.contains(&format!("={ent}("))).collect()
+    t.lines()
+        .filter(|l| l.contains(&format!("={ent}(")))
+        .collect()
 }
 
 /// Every component type goes as its own type object of the subtype of its class, with its
@@ -193,9 +195,18 @@ fn component_types_with_property_sets_and_classification_round_trip() {
     assert_eq!(fts.len(), 3, "{fts:?}");
     assert_eq!(line_of(&text, "IFCLIGHTFIXTURETYPE").len(), 1);
     assert_eq!(count(&text, "IFCRELDEFINESBYTYPE"), 4);
-    let t900 = fts.iter().find(|l| l.contains(",'900',")).expect("type 900");
-    assert!(t900.ends_with(",'Shelf Unit',.NOTDEFINED.,.SHELF.);"), "{t900}");
-    let tt = fts.iter().find(|l| l.contains(",'1600x800',")).expect("table type");
+    let t900 = fts
+        .iter()
+        .find(|l| l.contains(",'900',"))
+        .expect("type 900");
+    assert!(
+        t900.ends_with(",'Shelf Unit',.NOTDEFINED.,.SHELF.);"),
+        "{t900}"
+    );
+    let tt = fts
+        .iter()
+        .find(|l| l.contains(",'1600x800',"))
+        .expect("table type");
     assert!(tt.ends_with(",'Table',.NOTDEFINED.,.TABLE.);"), "{tt}");
     // the shelf type relates both of its instances, and carries its map and value set
     let id_of = |l: &str| l[1..l.find('=').unwrap()].to_string();
@@ -217,7 +228,13 @@ fn component_types_with_property_sets_and_classification_round_trip() {
     assert!(cls.iter().any(|l| l.contains("'Uniclass 2015'")));
     let refs = line_of(&text, "IFCCLASSIFICATIONREFERENCE");
     assert_eq!(refs.len(), 6);
-    assert_eq!(refs.iter().filter(|l| l.contains("($,'Pr_40_30_25',$,#")).count(), 2, "{refs:?}");
+    assert_eq!(
+        refs.iter()
+            .filter(|l| l.contains("($,'Pr_40_30_25',$,#"))
+            .count(),
+        2,
+        "{refs:?}"
+    );
     assert_eq!(count(&text, "IFCRELASSOCIATESCLASSIFICATION"), 6);
 
     // round trip: family, type and values come back; a re-export writes the same types
@@ -226,21 +243,36 @@ fn component_types_with_property_sets_and_classification_round_trip() {
     assert_eq!(rep.components, 5);
     assert_eq!(snapshot(&dst), snapshot(&m));
     let df = dst.family_id("Shelf Unit").unwrap().unwrap();
-    let names: Vec<String> = dst.comp_types(df).unwrap().into_iter().map(|t| t.1).collect();
+    let names: Vec<String> = dst
+        .comp_types(df)
+        .unwrap()
+        .into_iter()
+        .map(|t| t.1)
+        .collect();
     assert_eq!(names, ["900", "1200"]);
     for (a, b) in [(s1200, "1200"), (s900, "900")] {
         let d = dst.comp_type_id(df, b).unwrap().unwrap();
-        assert_eq!(dst.comp_type_values(d).unwrap(), m.comp_type_values(a).unwrap(), "{b}");
+        assert_eq!(
+            dst.comp_type_values(d).unwrap(),
+            m.comp_type_values(a).unwrap(),
+            "{b}"
+        );
     }
     let again = export_ifc(&dst).unwrap();
-    for ent in ["IFCFURNITURETYPE", "IFCLIGHTFIXTURETYPE", "IFCCLASSIFICATIONREFERENCE"] {
+    for ent in [
+        "IFCFURNITURETYPE",
+        "IFCLIGHTFIXTURETYPE",
+        "IFCCLASSIFICATIONREFERENCE",
+    ] {
         let strip = |t: &str| -> Vec<String> {
             let mut v: Vec<String> = line_of(t, ent)
                 .into_iter()
                 .map(|l| {
                     // entity numbers and generated GlobalIds differ between files
                     let body = &l[l.find(',').unwrap_or(0)..];
-                    body.split('#').map(|p| p.trim_start_matches(|c: char| c.is_ascii_digit())).collect()
+                    body.split('#')
+                        .map(|p| p.trim_start_matches(|c: char| c.is_ascii_digit()))
+                        .collect()
                 })
                 .collect();
             v.sort();
@@ -263,7 +295,9 @@ fn component_types_with_property_sets_and_classification_round_trip() {
     assert_eq!(f2.len(), 3);
     assert!(f2.iter().all(|l| l.ends_with(",.NOTDEFINED.);")), "{f2:?}");
     assert!(line_of(&old, "IFCLIGHTFIXTURETYPE")[0].ends_with(",.NOTDEFINED.);"));
-    assert!(line_of(&old, "IFCCLASSIFICATIONREFERENCE").iter().all(|l| l.ends_with(");") && l.matches(',').count() == 3));
+    assert!(line_of(&old, "IFCCLASSIFICATIONREFERENCE")
+        .iter()
+        .all(|l| l.ends_with(");") && l.matches(',').count() == 3));
 }
 
 /// Library families of lift, pump, valve, tank, heat exchanger, column and beam classes go with
@@ -285,13 +319,24 @@ fn equipment_and_lift_families_export_their_own_types() {
     let mut specs = vec![];
     for (k, (fam, _)) in cases.iter().enumerate() {
         let f = m.load_library_family(fam).unwrap();
-        specs.push(CompSpec::at(lv, m.comp_types(f).unwrap()[0].0, 3.0 * k as f64, 5.0));
+        specs.push(CompSpec::at(
+            lv,
+            m.comp_types(f).unwrap()[0].0,
+            3.0 * k as f64,
+            5.0,
+        ));
     }
     m.add_components(&specs).unwrap();
     let text = export_ifc(&m).unwrap();
     let rep = ddc_io::ifc::validate_ifc(text.as_bytes());
     assert!(rep.is_clean(), "{:?}", rep.errors);
-    for ty in ["IFCVALVETYPE", "IFCTANKTYPE", "IFCHEATEXCHANGERTYPE", "IFCCOLUMNTYPE", "IFCBEAMTYPE"] {
+    for ty in [
+        "IFCVALVETYPE",
+        "IFCTANKTYPE",
+        "IFCHEATEXCHANGERTYPE",
+        "IFCCOLUMNTYPE",
+        "IFCBEAMTYPE",
+    ] {
         assert_eq!(line_of(&text, ty).len(), 1, "{ty}");
     }
     assert_eq!(line_of(&text, "IFCPUMPTYPE").len(), 2);
@@ -374,7 +419,11 @@ fn a_tree_exports_as_vegetation_with_its_botanical_name_and_a_light_body() {
     let t = m.comp_type_id(f, "Oak A Autumn").unwrap().unwrap();
     m.add_components(&[CompSpec::at(lv, t, 1.0, 1.0)]).unwrap();
     let with = |schema| {
-        let opts = ddc_io::ifc::IfcOptions { schema, timestamp: Some("2026-01-01T00:00:00".into()), ..Default::default() };
+        let opts = ddc_io::ifc::IfcOptions {
+            schema,
+            timestamp: Some("2026-01-01T00:00:00".into()),
+            ..Default::default()
+        };
         let (text, _) = ddc_io::ifc::export_ifc_with(&m, &opts).unwrap();
         let rep = ddc_io::ifc::validate_ifc(text.as_bytes());
         assert!(rep.is_clean(), "{schema:?}: {:?}", rep.errors);
@@ -382,22 +431,44 @@ fn a_tree_exports_as_vegetation_with_its_botanical_name_and_a_light_body() {
     };
     let x3 = with(ddc_io::ifc::IfcSchema::Ifc4x3);
     let occ = line_of(&x3, "IFCGEOGRAPHICELEMENT");
-    assert!(occ.len() == 1 && occ[0].ends_with(",.VEGETATION.);"), "{occ:?}");
+    assert!(
+        occ.len() == 1 && occ[0].ends_with(",.VEGETATION.);"),
+        "{occ:?}"
+    );
     let ty = line_of(&x3, "IFCGEOGRAPHICELEMENTTYPE");
-    assert!(ty.len() == 1 && ty[0].ends_with(",.VEGETATION.);"), "{ty:?}");
+    assert!(
+        ty.len() == 1 && ty[0].ends_with(",.VEGETATION.);"),
+        "{ty:?}"
+    );
     let x4 = with(ddc_io::ifc::IfcSchema::Ifc4);
     let occ = line_of(&x4, "IFCGEOGRAPHICELEMENT");
-    assert!(occ.len() == 1 && occ[0].contains("'Vegetation'") && occ[0].ends_with(",.USERDEFINED.);"), "{occ:?}");
+    assert!(
+        occ.len() == 1 && occ[0].contains("'Vegetation'") && occ[0].ends_with(",.USERDEFINED.);"),
+        "{occ:?}"
+    );
     let ty = line_of(&x4, "IFCGEOGRAPHICELEMENTTYPE");
-    assert!(ty.len() == 1 && ty[0].ends_with(",'Vegetation',.USERDEFINED.);"), "{ty:?}");
+    assert!(
+        ty.len() == 1 && ty[0].ends_with(",'Vegetation',.USERDEFINED.);"),
+        "{ty:?}"
+    );
     assert_eq!(x4.matches(".VEGETATION.").count(), 0);
     assert_eq!(x4.matches("'DDC_Vegetation'").count(), 1);
-    for p in ["('BotanicalName',$,IFCLABEL('Quercus robur'),$)", "('Season',$,IFCLABEL('autumn'),$)", "('CrownDiameter',$,IFCLENGTHMEASURE("] {
+    for p in [
+        "('BotanicalName',$,IFCLABEL('Quercus robur'),$)",
+        "('Season',$,IFCLABEL('autumn'),$)",
+        "('CrownDiameter',$,IFCLENGTHMEASURE(",
+    ] {
         assert!(x4.contains(p), "missing {p}");
     }
     // the far view: one face set of a few hundred triangles
-    let tris: usize = line_of(&x4, "IFCTRIANGULATEDFACESET").iter().map(|l| l.matches("),(").count() + 1).sum();
+    let tris: usize = line_of(&x4, "IFCTRIANGULATEDFACESET")
+        .iter()
+        .map(|l| l.matches("),(").count() + 1)
+        .sum();
     assert!((40..=400).contains(&tris), "{tris}");
     let x2 = with(ddc_io::ifc::IfcSchema::Ifc2x3);
-    assert_eq!(x2.matches(".VEGETATION.").count() + x2.matches("=IFCGEOGRAPHICELEMENT").count(), 0);
+    assert_eq!(
+        x2.matches(".VEGETATION.").count() + x2.matches("=IFCGEOGRAPHICELEMENT").count(),
+        0
+    );
 }

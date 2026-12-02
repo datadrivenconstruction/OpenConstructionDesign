@@ -23,14 +23,20 @@ fn comp_instances_swap_type_one_undo() {
     let ids = m
         .add_components(&[0.0, 3.0, 6.0].map(|x| CompSpec::at(level, a.id, x, 0.0)))
         .unwrap();
-    let before: Vec<_> = ids.iter().map(|&i| m.component_quantities(i).unwrap().bbox).collect();
+    let before: Vec<_> = ids
+        .iter()
+        .map(|&i| m.component_quantities(i).unwrap().bbox)
+        .collect();
 
     m.set_instances_type("comp", &ids[..2], b).unwrap();
     assert_eq!(m.type_ref("comp", ids[0]).unwrap(), Some(b));
     assert_eq!(m.type_ref("comp", ids[1]).unwrap(), Some(b));
     assert_eq!(m.type_ref("comp", ids[2]).unwrap(), Some(a));
     assert_ne!(m.component_quantities(ids[0]).unwrap().bbox, before[0]);
-    assert_eq!(m.instances_of(b).unwrap(), vec![("comp", ids[0]), ("comp", ids[1])]);
+    assert_eq!(
+        m.instances_of(b).unwrap(),
+        vec![("comp", ids[0]), ("comp", ids[1])]
+    );
     assert!(m.check_integrity().unwrap().is_empty());
 
     // one undo step brings every instance back
@@ -47,7 +53,9 @@ fn comp_instances_swap_type_one_undo() {
     let head = m.change_head();
     assert!(m.set_instances_type("comp", &ids, ct).is_err());
     assert_eq!(m.change_head(), head);
-    assert!(ids.iter().all(|&id| m.type_ref("comp", id).unwrap() == Some(a)));
+    assert!(ids
+        .iter()
+        .all(|&id| m.type_ref("comp", id).unwrap() == Some(a)));
 }
 
 #[test]
@@ -72,9 +80,15 @@ fn facade_assigns_wall_types_and_refuses_other_kinds() {
         })
         .collect();
     let to = TypeRef::new(TypeKind::Wall, thick);
-    assert!(m.types_of(TypeKind::Wall, None).unwrap().iter().any(|t| t.r == to));
+    assert!(m
+        .types_of(TypeKind::Wall, None)
+        .unwrap()
+        .iter()
+        .any(|t| t.r == to));
     m.set_instances_type("wall", &ids, to).unwrap();
-    assert!(ids.iter().all(|&i| m.type_ref("wall", i).unwrap() == Some(to)));
+    assert!(ids
+        .iter()
+        .all(|&i| m.type_ref("wall", i).unwrap() == Some(to)));
     m.undo().unwrap();
     assert!(ids
         .iter()
@@ -92,21 +106,43 @@ fn facade_assigns_wall_types_and_refuses_other_kinds() {
 fn facade_renames_duplicates_and_counts_every_kind() {
     let mut m = Model::open(":memory:").unwrap();
     let level = m.add_level("L1", 3.0).unwrap();
-    let wall = TypeRef::new(TypeKind::Wall, m.add_wall_type("W200", &layer(0.2)).unwrap());
-    let slab = TypeRef::new(TypeKind::Slab, m.add_slab_type("S200", &layer(0.2)).unwrap());
-    let member = TypeRef::new(TypeKind::Member, m.add_catalog_member_type("IPE 300").unwrap());
+    let wall = TypeRef::new(
+        TypeKind::Wall,
+        m.add_wall_type("W200", &layer(0.2)).unwrap(),
+    );
+    let slab = TypeRef::new(
+        TypeKind::Slab,
+        m.add_slab_type("S200", &layer(0.2)).unwrap(),
+    );
+    let member = TypeRef::new(
+        TypeKind::Member,
+        m.add_catalog_member_type("IPE 300").unwrap(),
+    );
     let f = m.load_library_family("Table").unwrap();
     let comp = m.types_of(TypeKind::Comp, Some(f)).unwrap()[0].r;
-    m.add_components(&[CompSpec::at(level, comp.id, 0.0, 0.0)]).unwrap();
+    m.add_components(&[CompSpec::at(level, comp.id, 0.0, 0.0)])
+        .unwrap();
 
     for t in [wall, slab, member, comp] {
         let name = m.type_info(t).unwrap().unwrap().name;
         let copy = m.duplicate_type_ref(t, &format!("{name} copy")).unwrap();
         assert_eq!(copy.kind, t.kind);
         let info = m.type_info(copy).unwrap().unwrap();
-        assert_eq!(info.family, m.type_info(t).unwrap().unwrap().family, "{t:?}");
-        assert_eq!(m.type_use_count(copy).unwrap(), 0, "a copy has no instances");
-        assert!(m.types_of(t.kind, info.family).unwrap().iter().any(|i| i.r == copy));
+        assert_eq!(
+            info.family,
+            m.type_info(t).unwrap().unwrap().family,
+            "{t:?}"
+        );
+        assert_eq!(
+            m.type_use_count(copy).unwrap(),
+            0,
+            "a copy has no instances"
+        );
+        assert!(m
+            .types_of(t.kind, info.family)
+            .unwrap()
+            .iter()
+            .any(|i| i.r == copy));
 
         // a name the kind already uses is refused; a free one renames in one undo step
         assert!(m.rename_type(copy, &name).is_err(), "{t:?}");
@@ -114,7 +150,10 @@ fn facade_renames_duplicates_and_counts_every_kind() {
         m.rename_type(copy, "Renamed").unwrap();
         assert_eq!(m.type_info(copy).unwrap().unwrap().name, "Renamed");
         m.undo().unwrap();
-        assert_eq!(m.type_info(copy).unwrap().unwrap().name, format!("{name} copy"));
+        assert_eq!(
+            m.type_info(copy).unwrap().unwrap().name,
+            format!("{name} copy")
+        );
         m.undo().unwrap();
         assert_eq!(m.type_info(copy).unwrap(), None, "undo removes the copy");
     }
@@ -126,8 +165,14 @@ fn facade_renames_duplicates_and_counts_every_kind() {
 fn facade_assigns_ceiling_and_brace_types() {
     let mut m = Model::open(":memory:").unwrap();
     let level = m.add_level("L1", 3.0).unwrap();
-    let s1 = TypeRef::new(TypeKind::Slab, m.add_slab_type("S20", &layer(0.02)).unwrap());
-    let s2 = TypeRef::new(TypeKind::Slab, m.add_slab_type("S40", &layer(0.04)).unwrap());
+    let s1 = TypeRef::new(
+        TypeKind::Slab,
+        m.add_slab_type("S20", &layer(0.02)).unwrap(),
+    );
+    let s2 = TypeRef::new(
+        TypeKind::Slab,
+        m.add_slab_type("S40", &layer(0.04)).unwrap(),
+    );
     let ceiling = m
         .add_ceiling(&ddc_model::CeilingSpec {
             level,
@@ -144,8 +189,14 @@ fn facade_assigns_ceiling_and_brace_types() {
     m.undo().unwrap();
     assert_eq!(m.type_ref("ceiling", ceiling).unwrap(), Some(s1));
 
-    let m1 = TypeRef::new(TypeKind::Member, m.add_catalog_member_type("IPE 300").unwrap());
-    let m2 = TypeRef::new(TypeKind::Member, m.add_catalog_member_type("IPE 200").unwrap());
+    let m1 = TypeRef::new(
+        TypeKind::Member,
+        m.add_catalog_member_type("IPE 300").unwrap(),
+    );
+    let m2 = TypeRef::new(
+        TypeKind::Member,
+        m.add_catalog_member_type("IPE 200").unwrap(),
+    );
     let brace = m
         .add_brace(&ddc_model::BraceSpec {
             level,
@@ -166,16 +217,19 @@ fn facade_assigns_ceiling_and_brace_types() {
 
 #[test]
 fn stair_railing_and_curtain_wall_types_go_through_the_facade() {
-    use ddc_model::{
-        CurtainSpec, GridLines, MullionSection, RailingHost, RailingSpec, StairSpec,
-    };
+    use ddc_model::{CurtainSpec, GridLines, MullionSection, RailingHost, RailingSpec, StairSpec};
     let mut m = Model::open(":memory:").unwrap();
     let l1 = m.add_level("L1", 0.0).unwrap();
     let l2 = m.add_level("L2", 3.0).unwrap();
     let sec = MullionSection::Rect { w: 0.05, d: 0.15 };
-    let stair = m.add_stair(&StairSpec::straight(l1, l2, (0.0, 0.0), 0.0)).unwrap();
+    let stair = m
+        .add_stair(&StairSpec::straight(l1, l2, (0.0, 0.0), 0.0))
+        .unwrap();
     let rail = m
-        .add_railing(&RailingSpec::new(l1, RailingHost::Path(vec![(0.0, 5.0, 0.0), (4.0, 5.0, 0.0)])))
+        .add_railing(&RailingSpec::new(
+            l1,
+            RailingHost::Path(vec![(0.0, 5.0, 0.0), (4.0, 5.0, 0.0)]),
+        ))
         .unwrap();
     let cw = m
         .add_curtain_wall(&CurtainSpec {
@@ -207,10 +261,22 @@ fn stair_railing_and_curtain_wall_types_go_through_the_facade() {
         assert_eq!(m.types_of(t.kind, None).unwrap().len(), 1, "{t:?}");
         assert_eq!(m.type_info(t).unwrap().unwrap().name, "Standard");
     }
-    assert_eq!(m.type_info(TypeRef::new(TypeKind::Stair, tr.id)).unwrap(), None, "a railing type is no stair type");
+    assert_eq!(
+        m.type_info(TypeRef::new(TypeKind::Stair, tr.id)).unwrap(),
+        None,
+        "a railing type is no stair type"
+    );
 
-    for (table, id, t) in [("stair", stair, ts), ("railing", rail, tr), ("curtain_wall", cw, tc)] {
-        assert_eq!(m.type_ref(table, id).unwrap(), None, "{table} starts without a type");
+    for (table, id, t) in [
+        ("stair", stair, ts),
+        ("railing", rail, tr),
+        ("curtain_wall", cw, tc),
+    ] {
+        assert_eq!(
+            m.type_ref(table, id).unwrap(),
+            None,
+            "{table} starts without a type"
+        );
         m.set_instances_type(table, &[id], t).unwrap();
         assert_eq!(m.type_ref(table, id).unwrap(), Some(t));
         assert_eq!(m.instances_of(t).unwrap(), vec![(table, id)]);
@@ -220,14 +286,26 @@ fn stair_railing_and_curtain_wall_types_go_through_the_facade() {
         let copy = m.duplicate_type_ref(t, "Premium").unwrap();
         assert_eq!(copy.kind, t.kind);
         m.set_instances_type(table, &[id], copy).unwrap();
-        assert_eq!((m.type_use_count(t).unwrap(), m.type_use_count(copy).unwrap()), (0, 1));
+        assert_eq!(
+            (
+                m.type_use_count(t).unwrap(),
+                m.type_use_count(copy).unwrap()
+            ),
+            (0, 1)
+        );
         m.undo().unwrap();
         assert_eq!(m.type_ref(table, id).unwrap(), Some(t));
 
         // a type of another kind is refused
         let other = [ts, tr, tc].into_iter().find(|o| o.kind != t.kind).unwrap();
-        assert!(m.set_instances_type(table, &[id], other).is_err(), "{table}");
-        assert!(m.rename_type(copy, "Standard").is_err(), "name taken in the kind");
+        assert!(
+            m.set_instances_type(table, &[id], other).is_err(),
+            "{table}"
+        );
+        assert!(
+            m.rename_type(copy, "Standard").is_err(),
+            "name taken in the kind"
+        );
         m.rename_type(copy, "Premium 2").unwrap();
     }
     assert!(m.check_integrity().unwrap().is_empty());

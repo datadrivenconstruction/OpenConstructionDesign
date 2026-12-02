@@ -145,7 +145,11 @@ fn unit(f: &StepFile) -> f64 {
                     }
                 }
                 Value::Typed(t, x) if t == "CONVERSION_BASED_UNIT" => {
-                    let n = x.first().and_then(|v| v.as_str()).unwrap_or("").to_ascii_uppercase();
+                    let n = x
+                        .first()
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_ascii_uppercase();
                     return match n.as_str() {
                         "INCH" => 0.0254,
                         "FOOT" => 0.3048,
@@ -167,7 +171,9 @@ fn colours(f: &StepFile) -> HashMap<u32, String> {
             continue;
         }
         let Some(e) = f.get(id) else { continue };
-        let Some(item) = e.args().get(2).and_then(|v| v.as_ref()) else { continue };
+        let Some(item) = e.args().get(2).and_then(|v| v.as_ref()) else {
+            continue;
+        };
         let mut stack: Vec<u32> = e.args().get(1).map(|v| v.refs()).unwrap_or_default();
         let mut seen = 0;
         while let Some(s) = stack.pop() {
@@ -179,7 +185,10 @@ fn colours(f: &StepFile) -> HashMap<u32, String> {
             if f.type_of(s) == Some("COLOUR_RGB") {
                 let c = |i: usize| se.args().get(i).and_then(|v| v.as_f64()).unwrap_or(0.0);
                 let to = |x: f64| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
-                out.insert(item, format!("Colour #{:02X}{:02X}{:02X}", to(c(1)), to(c(2)), to(c(3))));
+                out.insert(
+                    item,
+                    format!("Colour #{:02X}{:02X}{:02X}", to(c(1)), to(c(2)), to(c(3))),
+                );
                 break;
             }
             for a in se.args() {
@@ -226,7 +235,10 @@ pub fn read(bytes: &[u8]) -> Result<Source, String> {
         args(&rest, &mut text);
         text.push_str(");\n");
         if SOLIDS.contains(&ty) {
-            items.push((id, col.get(&id).cloned().unwrap_or_else(|| "Default".into())));
+            items.push((
+                id,
+                col.get(&id).cloned().unwrap_or_else(|| "Default".into()),
+            ));
         }
     }
     text.push_str("ENDSEC;\nEND-ISO-10303-21;\n");

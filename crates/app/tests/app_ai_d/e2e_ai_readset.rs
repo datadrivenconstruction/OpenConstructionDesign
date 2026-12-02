@@ -54,7 +54,10 @@ fn writes_match_steps() {
     assert_eq!(written, doors);
     assert!(!sets.writes.covers("opening", l1_door));
     for (key, _, _) in fingerprint(&plan.diff) {
-        assert!(sets.writes.covers(&key.0, key.1), "{key:?} changed but not written");
+        assert!(
+            sets.writes.covers(&key.0, key.1),
+            "{key:?} changed but not written"
+        );
     }
     // the agent sees the sizes
     let shown = parsed(&results[2].0);
@@ -83,7 +86,10 @@ fn live_edits_mark_only_the_items_they_touch() {
     let w1 = add_wall(&mut ed, l1, (0.0, 0.0), (10.0, 0.0));
     let w2 = add_wall(&mut ed, l2, (0.0, 0.0), (10.0, 0.0));
     let w5 = add_wall(&mut ed, l5, (0.0, 0.0), (10.0, 0.0));
-    let doors: Vec<i64> = [2.0, 6.0].iter().map(|x| add_door(&mut ed, w2, *x)).collect();
+    let doors: Vec<i64> = [2.0, 6.0]
+        .iter()
+        .map(|x| add_door(&mut ed, w2, *x))
+        .collect();
     let (mut s, provider) = run(
         &mut ed,
         vec![
@@ -107,7 +113,11 @@ fn live_edits_mark_only_the_items_they_touch() {
     ed.reload().unwrap();
     assert!(s.wait_idle(&mut ed, WAIT));
     let p = plan_of(&s);
-    assert!(p.items.iter().all(|i| i.conflict.is_none()), "{:?}", p.items);
+    assert!(
+        p.items.iter().all(|i| i.conflict.is_none()),
+        "{:?}",
+        p.items
+    );
     assert!(!p.blocked());
 
     // a door of item 1 deleted: item 1 conflicts and names it, item 2 stays applicable
@@ -116,23 +126,47 @@ fn live_edits_mark_only_the_items_they_touch() {
     assert!(s.wait_idle(&mut ed, WAIT));
     let p = plan_of(&s);
     let c = p.items[0].conflict.clone().unwrap_or_default();
-    assert!(c.contains("plan_conflict") && c.contains(&format!("opening:{}", doors[0])), "{c}");
+    assert!(
+        c.contains("plan_conflict") && c.contains(&format!("opening:{}", doors[0])),
+        "{c}"
+    );
     assert!(p.items[1].conflict.is_none(), "{:?}", p.items[1]);
-    assert!(!p.items[0].checked && p.items[1].checked, "the held item is unticked: {:?}", p.items);
+    assert!(
+        !p.items[0].checked && p.items[1].checked,
+        "the held item is unticked: {:?}",
+        p.items
+    );
     assert!(!p.blocked(), "the independent item stays applicable");
     let widths = |ed: &ddc_app::editor::Editor| -> Vec<f64> {
-        let mut st = ed.model.sql().prepare("SELECT width FROM opening ORDER BY id").unwrap();
-        let v = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        let mut st = ed
+            .model
+            .sql()
+            .prepare("SELECT width FROM opening ORDER BY id")
+            .unwrap();
+        let v = st
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
         v
     };
     let height = |ed: &ddc_app::editor::Editor| -> f64 {
-        ed.model.sql().query_row("SELECT height FROM wall WHERE id=?1", [w1], |r| r.get(0)).unwrap()
+        ed.model
+            .sql()
+            .query_row("SELECT height FROM wall WHERE id=?1", [w1], |r| r.get(0))
+            .unwrap()
     };
     let before = widths(&ed);
-    assert!(before.len() == 1 && (before[0] - 1.0).abs() > 1e-6, "{before:?}");
+    assert!(
+        before.len() == 1 && (before[0] - 1.0).abs() > 1e-6,
+        "{before:?}"
+    );
     s.apply(&mut ed).unwrap();
     assert_eq!(widths(&ed), before, "the held item is not applied");
-    assert!((height(&ed) - 3.5).abs() < 1e-9, "the ticked item is applied");
+    assert!(
+        (height(&ed) - 3.5).abs() < 1e-9,
+        "the ticked item is applied"
+    );
 }
 
 /// With no independent item left the conflict blocks Apply: the person decides.
@@ -148,7 +182,11 @@ fn a_live_edit_that_holds_every_item_blocks_apply() {
     ed.reload().unwrap();
     assert!(s.wait_idle(&mut ed, WAIT));
     let p = plan_of(&s);
-    assert!(p.items[0].checked && p.items[0].conflict.is_some(), "{:?}", p.items);
+    assert!(
+        p.items[0].checked && p.items[0].conflict.is_some(),
+        "{:?}",
+        p.items
+    );
     assert!(p.blocked() && !s.can_apply());
 }
 
@@ -163,7 +201,10 @@ fn doors_wider() -> ddc_ai::fake::Script {
 fn auto_session(
     ed: &mut ddc_app::editor::Editor,
     turns: Vec<Vec<ddc_ai::fake::Script>>,
-) -> (ddc_app::ai::UiSession, std::sync::Arc<ddc_ai::fake::ScriptedProvider>) {
+) -> (
+    ddc_app::ai::UiSession,
+    std::sync::Arc<ddc_ai::fake::ScriptedProvider>,
+) {
     let provider = ddc_ai::fake::ScriptedProvider::new(turns);
     let mut c = cfg(provider.clone());
     c.auto_replan = true;
@@ -186,7 +227,10 @@ fn replan_only_conflicted() {
     let l2 = add_level(&mut ed, "L2", 3.0);
     let w1 = add_wall(&mut ed, l1, (0.0, 0.0), (10.0, 0.0));
     let w2 = add_wall(&mut ed, l2, (0.0, 0.0), (10.0, 0.0));
-    let doors: Vec<i64> = [2.0, 6.0].iter().map(|x| add_door(&mut ed, w2, *x)).collect();
+    let doors: Vec<i64> = [2.0, 6.0]
+        .iter()
+        .map(|x| add_door(&mut ed, w2, *x))
+        .collect();
     let mut turns = script(vec![
         doors_wider(),
         tool(
@@ -194,19 +238,29 @@ fn replan_only_conflicted() {
             json!({"title": "Taller L1 wall", "target": {"refs": [format!("wall:{w1}")]}, "set": {"height": "3500"}}),
         ),
     ]);
-    turns.extend(script(vec![tool("replan_items", json!({"items": [1]})), doors_wider()]));
+    turns.extend(script(vec![
+        tool("replan_items", json!({"items": [1]})),
+        doors_wider(),
+    ]));
     let (mut s, provider) = auto_session(&mut ed, turns);
     assert_eq!(plan_of(&s).items.len(), 2);
 
     ed.model.delete_opening(doors[0]).unwrap();
     ed.reload().unwrap();
     assert!(s.wait_idle(&mut ed, WAIT));
-    assert_eq!(provider.remaining(), 0, "one automatic turn drafted the item again");
+    assert_eq!(
+        provider.remaining(),
+        0,
+        "one automatic turn drafted the item again"
+    );
     let replies = replan_reply(&provider);
     assert_eq!(replies.len(), 1, "{replies:?}");
     assert!(!replies[0].1, "{replies:?}");
     let r = parsed(&replies[0].0);
-    assert_eq!(r["replayed"], false, "the rest of the plan was not compiled again: {r}");
+    assert_eq!(
+        r["replayed"], false,
+        "the rest of the plan was not compiled again: {r}"
+    );
     assert_eq!(r["items"][0]["title"], "Wider doors on L2", "{r}");
     let c = r["items"][0]["conflict"].as_str().unwrap_or_default();
     assert!(c.contains(&format!("opening:{}", doors[0])), "{c}");
@@ -214,10 +268,17 @@ fn replan_only_conflicted() {
     let p = plan_of(&s);
     let ids: Vec<u32> = p.items.iter().map(|i| i.id).collect();
     assert_eq!(ids, vec![3, 2], "the new item took the place of item 1");
-    assert!(p.items.iter().all(|i| i.conflict.is_none()), "{:?}", p.items);
+    assert!(
+        p.items.iter().all(|i| i.conflict.is_none()),
+        "{:?}",
+        p.items
+    );
     assert!(!p.blocked());
     let audit = ed.model.audit_list(0, 500).unwrap();
-    let replan = audit.iter().find(|e| e.2.event == "replan").expect("a replan audit row");
+    let replan = audit
+        .iter()
+        .find(|e| e.2.event == "replan")
+        .expect("a replan audit row");
     let why = replan.2.text.clone().unwrap_or_default();
     assert!(why.contains(&format!("opening:{}", doors[0])), "{why}");
 }
@@ -232,8 +293,14 @@ fn replan_attempts_capped() {
         .map(|x| add_door(&mut ed, w2, *x))
         .collect();
     let mut turns = script(vec![doors_wider()]);
-    turns.extend(script(vec![tool("replan_items", json!({"items": [1]})), doors_wider()]));
-    turns.extend(script(vec![tool("replan_items", json!({"items": [2]})), doors_wider()]));
+    turns.extend(script(vec![
+        tool("replan_items", json!({"items": [1]})),
+        doors_wider(),
+    ]));
+    turns.extend(script(vec![
+        tool("replan_items", json!({"items": [2]})),
+        doors_wider(),
+    ]));
     // left for the person's own turn: no third automatic one
     turns.extend(script(vec![tool("replan_items", json!({"items": [3]}))]));
     let (mut s, provider) = auto_session(&mut ed, turns);
@@ -242,7 +309,11 @@ fn replan_attempts_capped() {
         ed.reload().unwrap();
         assert!(s.wait_idle(&mut ed, WAIT));
     }
-    assert_eq!(provider.remaining(), 2, "two automatic turns, then the person decides");
+    assert_eq!(
+        provider.remaining(),
+        2,
+        "two automatic turns, then the person decides"
+    );
     let p = plan_of(&s);
     assert_eq!(p.items.len(), 1);
     assert_eq!(p.items[0].id, 3);
@@ -282,12 +353,18 @@ fn replan_of_a_compiled_item_replays_and_its_place_ends_with_the_turn() {
     let replies = replan_reply(&provider);
     assert_eq!(replies.len(), 1, "{replies:?}");
     let r = parsed(&replies[0].0);
-    assert_eq!(r["replayed"], true, "item 1 had steps: the plan was replayed: {r}");
+    assert_eq!(
+        r["replayed"], true,
+        "item 1 had steps: the plan was replayed: {r}"
+    );
     assert!(r["items"][0]["conflict"].is_null(), "{r}");
     let p = plan_of(&s);
     assert_eq!(p.items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![2]);
     assert!(p.items[0].conflict.is_none() && !p.blocked());
-    assert!(p.diff.iter().all(|d| d.item == Some(2)), "nothing of item 1 is left on the copy");
+    assert!(
+        p.diff.iter().all(|d| d.item == Some(2)),
+        "nothing of item 1 is left on the copy"
+    );
 
     turn(&mut s, &mut ed, "the wall again", ddc_ai::Mode::Propose);
     let p = plan_of(&s);
@@ -301,18 +378,25 @@ fn an_edit_during_a_turn_starts_the_replan_after_it() {
     let mut ed = ddc_app::editor::Editor::new_in_memory().unwrap();
     let l2 = add_level(&mut ed, "L2", 3.0);
     let w2 = add_wall(&mut ed, l2, (0.0, 0.0), (10.0, 0.0));
-    let doors: Vec<i64> = [2.0, 6.0].iter().map(|x| add_door(&mut ed, w2, *x)).collect();
+    let doors: Vec<i64> = [2.0, 6.0]
+        .iter()
+        .map(|x| add_door(&mut ed, w2, *x))
+        .collect();
     let mut turns = script(vec![doors_wider()]);
     turns.extend(script(vec![
         tool("get_plan", json!({})),
         tool("get_plan", json!({})),
         tool("get_plan", json!({})),
     ]));
-    turns.extend(script(vec![tool("replan_items", json!({"items": [1]})), doors_wider()]));
+    turns.extend(script(vec![
+        tool("replan_items", json!({"items": [1]})),
+        doors_wider(),
+    ]));
     let (mut s, provider) = auto_session(&mut ed, turns);
 
     let view = view_of(&ed);
-    s.send_turn(&ed, "look".to_string(), view, ddc_ai::Mode::Propose).unwrap();
+    s.send_turn(&ed, "look".to_string(), view, ddc_ai::Mode::Propose)
+        .unwrap();
     ed.model.delete_opening(doors[0]).unwrap();
     ed.reload().unwrap();
     assert!(s.wait_idle(&mut ed, WAIT));
@@ -359,10 +443,19 @@ fn an_edit_drained_mid_turn_starts_the_replan_after_it() {
     let mut ed = ddc_app::editor::Editor::new_in_memory().unwrap();
     let l2 = add_level(&mut ed, "L2", 3.0);
     let w2 = add_wall(&mut ed, l2, (0.0, 0.0), (10.0, 0.0));
-    let doors: Vec<i64> = [2.0, 6.0].iter().map(|x| add_door(&mut ed, w2, *x)).collect();
+    let doors: Vec<i64> = [2.0, 6.0]
+        .iter()
+        .map(|x| add_door(&mut ed, w2, *x))
+        .collect();
     let mut turns = script(vec![doors_wider()]);
-    turns.extend(script(vec![tool("get_plan", json!({})), tool("get_plan", json!({}))]));
-    turns.extend(script(vec![tool("replan_items", json!({"items": [1]})), doors_wider()]));
+    turns.extend(script(vec![
+        tool("get_plan", json!({})),
+        tool("get_plan", json!({})),
+    ]));
+    turns.extend(script(vec![
+        tool("replan_items", json!({"items": [1]})),
+        doors_wider(),
+    ]));
     let provider = ddc_ai::fake::ScriptedProvider::new(turns);
     let (reached_tx, reached) = mpsc::channel();
     let (go, go_rx) = mpsc::channel();
@@ -380,8 +473,11 @@ fn an_edit_drained_mid_turn_starts_the_replan_after_it() {
     turn(&mut s, &mut ed, "go", ddc_ai::Mode::Propose);
 
     let view = view_of(&ed);
-    s.send_turn(&ed, "look".to_string(), view, ddc_ai::Mode::Propose).unwrap();
-    reached.recv_timeout(WAIT).expect("the second turn reached its held call");
+    s.send_turn(&ed, "look".to_string(), view, ddc_ai::Mode::Propose)
+        .unwrap();
+    reached
+        .recv_timeout(WAIT)
+        .expect("the second turn reached its held call");
     ed.model.delete_opening(doors[0]).unwrap();
     ed.reload().unwrap();
     // past the sync gap the edit is surely sent; the held turn has not taken it yet
@@ -406,12 +502,23 @@ fn the_automatic_turn_drafts_whatever_the_last_mode() {
     let mut ed = ddc_app::editor::Editor::new_in_memory().unwrap();
     let l2 = add_level(&mut ed, "L2", 3.0);
     let w2 = add_wall(&mut ed, l2, (0.0, 0.0), (10.0, 0.0));
-    let doors: Vec<i64> = [2.0, 6.0].iter().map(|x| add_door(&mut ed, w2, *x)).collect();
+    let doors: Vec<i64> = [2.0, 6.0]
+        .iter()
+        .map(|x| add_door(&mut ed, w2, *x))
+        .collect();
     let mut turns = script(vec![doors_wider()]);
     turns.extend(script(vec![]));
-    turns.extend(script(vec![tool("replan_items", json!({"items": [1]})), doors_wider()]));
+    turns.extend(script(vec![
+        tool("replan_items", json!({"items": [1]})),
+        doors_wider(),
+    ]));
     let (mut s, provider) = auto_session(&mut ed, turns);
-    turn(&mut s, &mut ed, "what is in the plan?", ddc_ai::Mode::ReadOnly);
+    turn(
+        &mut s,
+        &mut ed,
+        "what is in the plan?",
+        ddc_ai::Mode::ReadOnly,
+    );
     let asked = provider.requests().len();
     let before = live_hash(&ed.model);
 
@@ -422,7 +529,17 @@ fn the_automatic_turn_drafts_whatever_the_last_mode() {
     assert!(s.wait_idle(&mut ed, WAIT));
     assert_eq!(provider.remaining(), 0, "the replan turn ran");
     let auto = &provider.requests()[asked];
-    assert!(auto.tools.iter().any(|t| t.name == "replan_items"), "drafting tools on offer");
-    assert_eq!(live_hash(&ed.model), edited, "nothing applied without the person");
-    assert_eq!(plan_of(&s).items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![2]);
+    assert!(
+        auto.tools.iter().any(|t| t.name == "replan_items"),
+        "drafting tools on offer"
+    );
+    assert_eq!(
+        live_hash(&ed.model),
+        edited,
+        "nothing applied without the person"
+    );
+    assert_eq!(
+        plan_of(&s).items.iter().map(|i| i.id).collect::<Vec<_>>(),
+        vec![2]
+    );
 }

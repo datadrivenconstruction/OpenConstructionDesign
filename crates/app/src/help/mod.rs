@@ -100,7 +100,8 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     // F1 during a tool: the keys of its current step, from the hint table
     let mut tool_topic = None;
     if st.panel.want_context {
-        if let (Some(t), Some(lib)) = (crate::interact::hints::help_topic(&app.ed), st.lib.as_mut()) {
+        if let (Some(t), Some(lib)) = (crate::interact::hints::help_topic(&app.ed), st.lib.as_mut())
+        {
             lib.topics.retain(|x| x.id != t.id);
             tool_topic = Some(t.id.clone());
             lib.topics.push(t);
@@ -109,8 +110,10 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     if let Some(lib) = &st.lib {
         if std::mem::take(&mut st.panel.want_context) {
             let keys = context_keys(app, hovered_command(app, ctx));
-            let id = tool_topic
-                .or_else(|| lib.for_keys(keys.iter().map(String::as_str)).map(|t| t.id.clone()));
+            let id = tool_topic.or_else(|| {
+                lib.for_keys(keys.iter().map(String::as_str))
+                    .map(|t| t.id.clone())
+            });
             if let Some(id) = id {
                 st.panel.show_topic(&id);
             }

@@ -22,7 +22,13 @@ pub enum PlateKind {
 }
 
 impl PlateKind {
-    pub const ALL: [PlateKind; 5] = [PlateKind::Gusset, PlateKind::Lacing, PlateKind::Crossing, PlateKind::Splice, PlateKind::Base];
+    pub const ALL: [PlateKind; 5] = [
+        PlateKind::Gusset,
+        PlateKind::Lacing,
+        PlateKind::Crossing,
+        PlateKind::Splice,
+        PlateKind::Base,
+    ];
     pub fn key(self) -> &'static str {
         match self {
             PlateKind::Gusset => "gusset",
@@ -70,11 +76,17 @@ pub fn hull(mut p: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
     if p.len() < 3 {
         return p;
     }
-    let cross = |o: (f64, f64), a: (f64, f64), b: (f64, f64)| (a.0 - o.0) * (b.1 - o.1) - (a.1 - o.1) * (b.0 - o.0);
+    let cross = |o: (f64, f64), a: (f64, f64), b: (f64, f64)| {
+        (a.0 - o.0) * (b.1 - o.1) - (a.1 - o.1) * (b.0 - o.0)
+    };
     let mut h: Vec<(f64, f64)> = vec![];
     for pass in 0..2 {
         let start = h.len();
-        let it: Box<dyn Iterator<Item = &(f64, f64)>> = if pass == 0 { Box::new(p.iter()) } else { Box::new(p.iter().rev()) };
+        let it: Box<dyn Iterator<Item = &(f64, f64)>> = if pass == 0 {
+            Box::new(p.iter())
+        } else {
+            Box::new(p.iter().rev())
+        };
         for &q in it {
             while h.len() >= start + 2 && cross(h[h.len() - 2], h[h.len() - 1], q) <= 0.0 {
                 h.pop();
@@ -126,17 +138,31 @@ pub fn build(kind: PlateKind, o: V3, e1: V3, e2: V3, t: f64, ends: &[End]) -> (P
     let t_min = ends.iter().map(|e| e.t_ply).fold(f64::INFINITY, f64::min);
     let t_min = if t_min.is_finite() { t_min } else { t };
     let grip = ends.iter().map(|e| e.grip).fold(0.0, f64::max);
-    let groups: Vec<RivetGroup> = ends.iter().map(|e| RivetGroup::layout(e.n.max(1), if e.n > 6 { 2 } else { 1 }, t_min, grip)).collect();
+    let groups: Vec<RivetGroup> = ends
+        .iter()
+        .map(|e| RivetGroup::layout(e.n.max(1), if e.n > 6 { 2 } else { 1 }, t_min, grip))
+        .collect();
     let mut findings: usize = groups.iter().map(|g| g.check().len()).sum();
     let size = cat.for_ply(t_min);
     let (d, d0) = (size.d, size.d0);
     let dirs: Vec<(f64, f64)> = ends.iter().map(|e| proj(e1, e2, e.u)).collect();
-    let across: Vec<f64> = groups.iter().map(|g| g.gauge * (g.lines - 1) as f64).collect();
+    let across: Vec<f64> = groups
+        .iter()
+        .map(|g| g.gauge * (g.lines - 1) as f64)
+        .collect();
     let clear = cat.rules.p_min * d0;
     let mut rivets = vec![];
     let mut r_edge: f64 = 0.0;
     // along-extent of each group past its first rivet, and where each placed group starts
-    let reach: Vec<f64> = groups.iter().map(|g| g.local_points().iter().map(|p| p.0 - g.end).fold(0.0, f64::max)).collect();
+    let reach: Vec<f64> = groups
+        .iter()
+        .map(|g| {
+            g.local_points()
+                .iter()
+                .map(|p| p.0 - g.end)
+                .fold(0.0, f64::max)
+        })
+        .collect();
     let mut starts: Vec<f64> = vec![];
     for (i, g) in groups.iter().enumerate() {
         let mut s = ends[i].start;
@@ -181,7 +207,17 @@ pub fn build(kind: PlateKind, o: V3, e1: V3, e2: V3, t: f64, ends: &[End]) -> (P
     for &p in &rivets {
         disc(p, r_edge, &mut pts);
     }
-    let plate = Plate { kind, o, e1, e2, t, outline: hull(pts), d, d0, rivets };
+    let plate = Plate {
+        kind,
+        o,
+        e1,
+        e2,
+        t,
+        outline: hull(pts),
+        d,
+        d0,
+        rivets,
+    };
     findings += check(&plate).len();
     (plate, findings)
 }
@@ -192,7 +228,17 @@ pub fn crossing(o: V3, e1: V3, e2: V3, t_ply: f64) -> Plate {
     let s = cat.for_ply(t_ply);
     let mut pts = vec![];
     disc((0.0, 0.0), cat.rules.e_min * s.d0, &mut pts);
-    Plate { kind: PlateKind::Crossing, o, e1, e2, t: 0.0, outline: hull(pts), d: s.d, d0: s.d0, rivets: vec![(0.0, 0.0)] }
+    Plate {
+        kind: PlateKind::Crossing,
+        o,
+        e1,
+        e2,
+        t: 0.0,
+        outline: hull(pts),
+        d: s.d,
+        d0: s.d0,
+        rivets: vec![(0.0, 0.0)],
+    }
 }
 
 /// Base plate under a member foot `size` wide: anchor rods from the connection catalogue on a
@@ -213,7 +259,17 @@ pub fn base(o: V3, size: f64, t: f64) -> Plate {
     }
     let x = crate::math::v3(1.0, 0.0, 0.0);
     let y = crate::math::v3(0.0, 1.0, 0.0);
-    Plate { kind: PlateKind::Base, o, e1: x, e2: y, t, outline: hull(pts), d, d0, rivets }
+    Plate {
+        kind: PlateKind::Base,
+        o,
+        e1: x,
+        e2: y,
+        t,
+        outline: hull(pts),
+        d,
+        d0,
+        rivets,
+    }
 }
 
 /// Every fastener inside the outline with the minimum edge distance, and fasteners in a plate
@@ -227,14 +283,28 @@ pub fn check(p: &Plate) -> Vec<String> {
     let mut out = vec![];
     for (i, &q) in p.rivets.iter().enumerate() {
         let m = margin(&p.outline, q);
-        let need = if p.kind == PlateKind::Base { p.d0 / 2.0 } else { edge };
+        let need = if p.kind == PlateKind::Base {
+            p.d0 / 2.0
+        } else {
+            edge
+        };
         if m + 1e-9 < need {
-            out.push(format!("fastener {i} at ({:.3}, {:.3}): {:.1} mm from the plate edge, {:.1} mm needed", q.0, q.1, m * 1e3, need * 1e3));
+            out.push(format!(
+                "fastener {i} at ({:.3}, {:.3}): {:.1} mm from the plate edge, {:.1} mm needed",
+                q.0,
+                q.1,
+                m * 1e3,
+                need * 1e3
+            ));
         }
         for (j, &w) in p.rivets.iter().enumerate().skip(i + 1) {
             let dd = ((q.0 - w.0).powi(2) + (q.1 - w.1).powi(2)).sqrt();
             if dd + 1e-9 < pitch {
-                out.push(format!("fasteners {i} and {j}: {:.1} mm apart, {:.1} mm needed", dd * 1e3, pitch * 1e3));
+                out.push(format!(
+                    "fasteners {i} and {j}: {:.1} mm apart, {:.1} mm needed",
+                    dd * 1e3,
+                    pitch * 1e3
+                ));
             }
         }
     }

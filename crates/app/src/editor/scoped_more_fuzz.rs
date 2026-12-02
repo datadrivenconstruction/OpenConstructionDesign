@@ -160,11 +160,7 @@ fn fixture() -> Fix {
     }
 }
 
-fn wall_set(
-    m: &mut Model,
-    id: i64,
-    f: impl FnOnce(&mut WallSpec),
-) -> Result<(), ddc_model::Error> {
+fn wall_set(m: &mut Model, id: i64, f: impl FnOnce(&mut WallSpec)) -> Result<(), ddc_model::Error> {
     let (mut s, bulge) = crate::query::wall_spec(m, id)?;
     f(&mut s);
     m.apply_edits(&[Edit::Wall { id, spec: s, bulge }])
@@ -322,7 +318,11 @@ fn drive(f: &mut Fix, seed: u64, ops: usize, wall_every: usize, stride: usize) -
                     let hi = outer.iter().map(key).fold(f64::MIN, f64::max);
                     // an edge on the low side shrinks the extent when it moves up
                     let toward = if side % 2 == 0 { -amount } else { amount };
-                    let dd = if hi - lo + toward < 1.0 { -amount } else { amount };
+                    let dd = if hi - lo + toward < 1.0 {
+                        -amount
+                    } else {
+                        amount
+                    };
                     let at = if side % 2 == 0 { lo } else { hi };
                     for p in outer.iter_mut().filter(|p| (key(p) - at).abs() < 1e-9) {
                         if side < 2 {
@@ -405,8 +405,16 @@ fn scoped_more_fuzz_doors_slabs_rooms() {
     for seed in [0x5eed_u64, 7, 20_261_106] {
         let mut f = fixture();
         let s = drive(&mut f, seed, 200, 0, 1);
-        assert!(s.scoped >= 100, "seed {seed}: only {} scoped reloads", s.scoped);
-        assert!(s.refused < 100, "seed {seed}: {} operations refused", s.refused);
+        assert!(
+            s.scoped >= 100,
+            "seed {seed}: only {} scoped reloads",
+            s.scoped
+        );
+        assert!(
+            s.refused < 100,
+            "seed {seed}: {} operations refused",
+            s.refused
+        );
         assert_eq!(s.walls_moved, 0);
         stats.push(s);
     }
@@ -419,8 +427,16 @@ fn scoped_more_fuzz_mixed_with_walls() {
     for seed in [3_u64, 0xdd_c0de, 1_106] {
         let mut f = fixture();
         let s = drive(&mut f, seed, 200, 10, 1);
-        assert!(s.scoped >= 80, "seed {seed}: only {} scoped reloads", s.scoped);
-        assert!(s.refused < 100, "seed {seed}: {} operations refused", s.refused);
+        assert!(
+            s.scoped >= 80,
+            "seed {seed}: only {} scoped reloads",
+            s.scoped
+        );
+        assert!(
+            s.refused < 100,
+            "seed {seed}: {} operations refused",
+            s.refused
+        );
         assert!(s.walls_moved > 0, "seed {seed}: no wall move was applied");
         stats.push(s);
     }

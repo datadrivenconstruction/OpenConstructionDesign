@@ -15,7 +15,11 @@ fn every_g_prompt_routes_to_the_group_of_its_subject() {
     let (mut seen, mut lost) = (0, vec![]);
     for e in std::fs::read_dir(&dir).expect("evals/cases") {
         let path = e.expect("entry").path();
-        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default()
+            .to_string();
         if !(name.starts_with('G') && name.ends_with(".toml")) {
             continue;
         }
@@ -28,7 +32,11 @@ fn every_g_prompt_routes_to_the_group_of_its_subject() {
         seen += 1;
         let got = intent_groups(&say);
         let mut want = vec!["scripts"];
-        want.extend(ALSO.iter().filter(|(c, _)| name.starts_with(c)).map(|(_, g)| *g));
+        want.extend(
+            ALSO.iter()
+                .filter(|(c, _)| name.starts_with(c))
+                .map(|(_, g)| *g),
+        );
         for g in want {
             if !got.contains(g) {
                 lost.push(format!("{name}: no {g} in {got:?}: {say}"));
@@ -36,5 +44,9 @@ fn every_g_prompt_routes_to_the_group_of_its_subject() {
         }
     }
     assert!(seen >= 90, "only {seen} G cases found");
-    assert!(lost.is_empty(), "prompts that miss their group:\n{}", lost.join("\n"));
+    assert!(
+        lost.is_empty(),
+        "prompts that miss their group:\n{}",
+        lost.join("\n")
+    );
 }

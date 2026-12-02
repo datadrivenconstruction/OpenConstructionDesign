@@ -62,7 +62,13 @@ pub(crate) fn grid_chains(prims: &mut Vec<ViewPrim>, bb: [f64; 4]) {
         }
         if span {
             let (lo, hi) = (pts[0], pts[pts.len() - 1]);
-            add.push(ViewPrim::Dim { side, chain: 2, a: pt(lo), b: pt(hi), value: hi - lo });
+            add.push(ViewPrim::Dim {
+                side,
+                chain: 2,
+                a: pt(lo),
+                b: pt(hi),
+                value: hi - lo,
+            });
         }
         for w in pts.windows(2) {
             add.push(ViewPrim::Dim {
@@ -109,9 +115,9 @@ mod tests {
         grid_chains(&mut p, bb);
         let tier = |s: Side, c: u8| {
             p.iter()
-                .filter(|q| {
-                    matches!(q, ViewPrim::Dim { side, chain, .. } if *side == s && *chain == c)
-                })
+                .filter(
+                    |q| matches!(q, ViewPrim::Dim { side, chain, .. } if *side == s && *chain == c),
+                )
                 .count()
         };
         assert_eq!(tier(Side::South, 2), 1, "first to last axis");
@@ -126,7 +132,12 @@ mod tests {
         let total: f64 = p
             .iter()
             .filter_map(|q| match q {
-                ViewPrim::Dim { side: Side::South, chain: 1, value, .. } => Some(*value),
+                ViewPrim::Dim {
+                    side: Side::South,
+                    chain: 1,
+                    value,
+                    ..
+                } => Some(*value),
                 _ => None,
             })
             .sum();

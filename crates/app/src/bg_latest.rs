@@ -48,7 +48,14 @@ pub struct Latest<K, T> {
 
 impl<K, T> Default for Latest<K, T> {
     fn default() -> Self {
-        Self { done: None, flight: None, error: None, wanted: None, started: 0, cancelled: 0 }
+        Self {
+            done: None,
+            flight: None,
+            error: None,
+            wanted: None,
+            started: 0,
+            cancelled: 0,
+        }
     }
 }
 
@@ -160,7 +167,10 @@ impl<K: Clone + PartialEq + Send + 'static, T: Send + Sync + 'static> Latest<K, 
             return false;
         };
         let r = match budget {
-            None => f.rx.recv().unwrap_or_else(|_| Err(crate::jobs::internal_error())),
+            None => {
+                f.rx.recv()
+                    .unwrap_or_else(|_| Err(crate::jobs::internal_error()))
+            }
             Some(d) => match f.rx.recv_timeout(d) {
                 Ok(r) => r,
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => return false,
@@ -228,7 +238,11 @@ mod tests {
             Ok("r2".into())
         });
         let s = l.shown().unwrap();
-        assert_eq!((s.value.as_str(), s.fresh), ("r1", false), "old picture while building");
+        assert_eq!(
+            (s.value.as_str(), s.fresh),
+            ("r1", false),
+            "old picture while building"
+        );
         assert!(!l.poll());
         go.send(()).unwrap();
         assert!(l.wait());
@@ -249,7 +263,10 @@ mod tests {
         });
         l.request(2, |_| Ok(222));
         assert_eq!(l.cancelled, 1);
-        assert!(seen.recv_timeout(Duration::from_secs(10)).unwrap(), "stale build saw stop");
+        assert!(
+            seen.recv_timeout(Duration::from_secs(10)).unwrap(),
+            "stale build saw stop"
+        );
         assert!(l.wait());
         assert_eq!(**l.shown().unwrap().value, 222);
         assert_eq!(l.started, 2);
@@ -276,7 +293,10 @@ mod tests {
         let mut l: Latest<u8, u8> = Latest::default();
         l.request(1, |_| panic!("boom"));
         assert!(!l.wait());
-        assert!(l.error.as_deref().is_some_and(crate::jobs::is_internal_error));
+        assert!(l
+            .error
+            .as_deref()
+            .is_some_and(crate::jobs::is_internal_error));
         assert!(l.shown().is_none());
     }
 }

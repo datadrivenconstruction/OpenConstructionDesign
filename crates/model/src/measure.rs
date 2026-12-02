@@ -29,13 +29,29 @@ pub enum Anchor {
     /// Wall faces and ends, axes, opening edges, grid crossings (as dimensions use them).
     Dim(DimRef),
     /// A mass face by its history tag; `op` is the kind of the operation that made it.
-    MassFace { mass: i64, ftag: u32, op: String },
+    MassFace {
+        mass: i64,
+        ftag: u32,
+        op: String,
+    },
     /// Top or bottom plane of a slab (`kind` is `"slab"`).
-    SlabFace { kind: String, id: i64, top: bool },
-    Level { id: i64 },
-    Room { id: i64 },
+    SlabFace {
+        kind: String,
+        id: i64,
+        top: bool,
+    },
+    Level {
+        id: i64,
+    },
+    Room {
+        id: i64,
+    },
     /// Corner of the bounding box of an element (`wall`, `mass`, `slab`): bit 0 x max, 1 y max, 2 z max.
-    ElemBox { kind: String, id: i64, corner: u8 },
+    ElemBox {
+        kind: String,
+        id: i64,
+        corner: u8,
+    },
 }
 
 /// An anchor and the point shown while it cannot be found.
@@ -200,7 +216,16 @@ fn axis_pair(spec: &MeasureSpec) -> bool {
     spec.kind == MeasureKind::Distance
         && matches!(
             spec.pins.as_slice(),
-            [Pin { anchor: Anchor::Dim(DimRef::AxisLine { .. }), .. }, Pin { anchor: Anchor::Dim(DimRef::AxisLine { .. }), .. }]
+            [
+                Pin {
+                    anchor: Anchor::Dim(DimRef::AxisLine { .. }),
+                    ..
+                },
+                Pin {
+                    anchor: Anchor::Dim(DimRef::AxisLine { .. }),
+                    ..
+                }
+            ]
         )
 }
 
@@ -235,7 +260,9 @@ fn anchor_json(a: &Anchor) -> J {
         Anchor::MassFace { mass, ftag, op } => {
             json!({"t": "mf", "mass": mass, "ftag": ftag, "op": op})
         }
-        Anchor::SlabFace { kind, id, top } => json!({"t": "sf", "kind": kind, "id": id, "top": top}),
+        Anchor::SlabFace { kind, id, top } => {
+            json!({"t": "sf", "kind": kind, "id": id, "top": top})
+        }
         Anchor::Level { id } => json!({"t": "lv", "id": id}),
         Anchor::Room { id } => json!({"t": "rm", "id": id}),
         Anchor::ElemBox { kind, id, corner } => {
@@ -329,7 +356,11 @@ const REASONS: &[&str] = &[
 ];
 
 fn intern(s: &str) -> &'static str {
-    REASONS.iter().copied().find(|r| *r == s).unwrap_or("unsupported")
+    REASONS
+        .iter()
+        .copied()
+        .find(|r| *r == s)
+        .unwrap_or("unsupported")
 }
 
 fn reason_text(v: &Value) -> String {
@@ -343,7 +374,10 @@ fn reason_text(v: &Value) -> String {
 
 fn value_of(state: &str, value: Option<f64>, reason: &str) -> Value {
     match state {
-        "live" => value.map_or(Value::Unavailable(Reason::Unsupported("unsupported")), Value::Ok),
+        "live" => value.map_or(
+            Value::Unavailable(Reason::Unsupported("unsupported")),
+            Value::Ok,
+        ),
         _ => Value::Unavailable(match reason.split_once(':') {
             Some(("orphan", n)) => Reason::Orphan(n.parse().unwrap_or(1)),
             Some(("unsup", s)) => Reason::Unsupported(intern(s)),
@@ -434,11 +468,13 @@ fn slab_rings(db: &Connection, id: i64) -> Result<Option<SlabRings>, Error> {
     let Some((top, th)) = row else {
         return Ok(None);
     };
-    let mut st = db.prepare_cached(
-        "SELECT ring,x,y FROM slab_vertex WHERE slab=?1 ORDER BY ring,idx",
-    )?;
+    let mut st =
+        db.prepare_cached("SELECT ring,x,y FROM slab_vertex WHERE slab=?1 ORDER BY ring,idx")?;
     let rows = st.query_map([id], |r| {
-        Ok((r.get::<_, i64>(0)?, (r.get::<_, f64>(1)?, r.get::<_, f64>(2)?)))
+        Ok((
+            r.get::<_, i64>(0)?,
+            (r.get::<_, f64>(1)?, r.get::<_, f64>(2)?),
+        ))
     })?;
     let mut rings: BTreeMap<i64, Vec<(f64, f64)>> = BTreeMap::new();
     for r in rows {
@@ -466,34 +502,38 @@ fn resolve(cx: &mut Ctx, a: &Anchor) -> Result<Res, Error> {
             ..R::default()
         }),
         Anchor::Dim(r) => return resolve_dim(cx, r),
-        Anchor::MassFace { mass, ftag, op } => match crate::mass::anchor_face(db, *mass, *ftag, op)? {
-            None => Err(Fail::Orphan),
-            Some(f) => {
-                let Some(first) = f.outline.first().and_then(|o| o.first()) else {
-                    return Ok(Err(Fail::Orphan));
-                };
-                let perim: f64 = f
-                    .outline
-                    .iter()
-                    .map(|ring| {
-                        (0..ring.len())
-                            .map(|i| {
-                                let (u, v) = (ring[i], ring[(i + 1) % ring.len()]);
-                                norm(sub([v.0, v.1, v.2], [u.0, u.1, u.2]))
-                            })
-                            .sum::<f64>()
+        Anchor::MassFace { mass, ftag, op } => {
+            match crate::mass::anchor_face(db, *mass, *ftag, op)? {
+                None => Err(Fail::Orphan),
+                Some(f) => {
+                    let Some(first) = f.outline.first().and_then(|o| o.first()) else {
+                        return Ok(Err(Fail::Orphan));
+                    };
+                    let perim: f64 = f
+                        .outline
+                        .iter()
+                        .map(|ring| {
+                            (0..ring.len())
+                                .map(|i| {
+                                    let (u, v) = (ring[i], ring[(i + 1) % ring.len()]);
+                                    norm(sub([v.0, v.1, v.2], [u.0, u.1, u.2]))
+                                })
+                                .sum::<f64>()
+                        })
+                        .sum();
+                    let curved = f.class == crate::mass::FaceClass::Curved;
+                    Ok(R {
+                        p: [first.0, first.1, first.2],
+                        n: (!curved)
+                            .then(|| unit([f.normal.0, f.normal.1, f.normal.2]))
+                            .flatten(),
+                        area: Some(f.area),
+                        perim: Some(perim),
+                        ..R::default()
                     })
-                    .sum();
-                let curved = f.class == crate::mass::FaceClass::Curved;
-                Ok(R {
-                    p: [first.0, first.1, first.2],
-                    n: (!curved).then(|| unit([f.normal.0, f.normal.1, f.normal.2])).flatten(),
-                    area: Some(f.area),
-                    perim: Some(perim),
-                    ..R::default()
-                })
+                }
             }
-        },
+        }
         Anchor::SlabFace { kind, id, top } => {
             if kind != "slab" {
                 return Ok(Err(Fail::Unsupported("slab_kind")));
@@ -508,7 +548,11 @@ fn resolve(cx: &mut Ctx, a: &Anchor) -> Result<Res, Error> {
                         area += if k == 0 { a } else { -a };
                         perim += p;
                     }
-                    let first = rings.first().and_then(|r| r.first()).copied().unwrap_or((0.0, 0.0));
+                    let first = rings
+                        .first()
+                        .and_then(|r| r.first())
+                        .copied()
+                        .unwrap_or((0.0, 0.0));
                     Ok(R {
                         p: [first.0, first.1, z],
                         n: Some([0.0, 0.0, 1.0]),
@@ -592,7 +636,8 @@ fn resolve(cx: &mut Ctx, a: &Anchor) -> Result<Res, Error> {
             "slab" => match slab_rings(db, *id)? {
                 None => Err(Fail::Orphan),
                 Some((rings, top, th)) => {
-                    let (mut lo, mut hi) = ([f64::MAX, f64::MAX, top - th], [f64::MIN, f64::MIN, top]);
+                    let (mut lo, mut hi) =
+                        ([f64::MAX, f64::MAX, top - th], [f64::MIN, f64::MIN, top]);
                     for p in rings.iter().flatten() {
                         lo[0] = lo[0].min(p.0);
                         lo[1] = lo[1].min(p.1);
@@ -600,7 +645,9 @@ fn resolve(cx: &mut Ctx, a: &Anchor) -> Result<Res, Error> {
                         hi[1] = hi[1].max(p.1);
                     }
                     let vol: f64 = db
-                        .prepare_cached("SELECT COALESCE(SUM(volume),0) FROM slab_qty WHERE slab=?1")?
+                        .prepare_cached(
+                            "SELECT COALESCE(SUM(volume),0) FROM slab_qty WHERE slab=?1",
+                        )?
                         .query_row([id], |r| r.get(0))?;
                     Ok(R {
                         p: box_corner(lo, hi, *corner),
@@ -669,7 +716,12 @@ fn resolve_dim(cx: &mut Ctx, r: &DimRef) -> Result<Res, Error> {
                     }
                 }
             }
-            Ok(Ok(R { p, n, d, ..R::default() }))
+            Ok(Ok(R {
+                p,
+                n,
+                d,
+                ..R::default()
+            }))
         }
     }
 }
@@ -694,8 +746,14 @@ fn polygon(rs: &[&R]) -> Result<(f64, f64), Reason> {
     let Some(nu) = unit(nrm) else {
         return Err(Reason::Unsupported("points_degenerate"));
     };
-    let scale = rs.iter().map(|r| norm(sub(r.p, rs[0].p))).fold(1.0, f64::max);
-    if rs.iter().any(|r| dot(sub(r.p, rs[0].p), nu).abs() > 1e-6 * scale) {
+    let scale = rs
+        .iter()
+        .map(|r| norm(sub(r.p, rs[0].p)))
+        .fold(1.0, f64::max);
+    if rs
+        .iter()
+        .any(|r| dot(sub(r.p, rs[0].p), nu).abs() > 1e-6 * scale)
+    {
         return Err(Reason::NotPlanar);
     }
     Ok((area, perim))
@@ -933,7 +991,11 @@ fn write_geo(db: &Connection, id: i64, out: &Out, last: Option<f64>) -> Result<(
     };
     let geom = pts_text(&out.pts);
     // the memory follows the found points, so it is mostly the same text
-    let fb = if out.fb == out.pts { geom.clone() } else { pts_text(&out.fb) };
+    let fb = if out.fb == out.pts {
+        geom.clone()
+    } else {
+        pts_text(&out.fb)
+    };
     db.prepare_cached(
         "INSERT OR REPLACE INTO measure_geo(measure,state,value,geom,fb,reason) VALUES (?1,?2,?3,?4,?5,?6)",
     )?
@@ -944,19 +1006,29 @@ fn write_geo(db: &Connection, id: i64, out: &Out, last: Option<f64>) -> Result<(
 fn write_refs(db: &Connection, id: i64, spec: &MeasureSpec) -> Result<(), Error> {
     db.prepare_cached("DELETE FROM measure_ref WHERE measure=?1")?
         .execute([id])?;
-    let mut ins = db.prepare_cached("INSERT OR IGNORE INTO measure_ref(measure,kind,elem) VALUES (?1,?2,?3)")?;
+    let mut ins = db
+        .prepare_cached("INSERT OR IGNORE INTO measure_ref(measure,kind,elem) VALUES (?1,?2,?3)")?;
     for (k, e) in refs_of(db, &spec.pins)? {
         ins.execute(params![id, k, e])?;
     }
     Ok(())
 }
 
-fn recompute(db: &Connection, cx: &mut Ctx, id: i64, spec: Option<&MeasureSpec>) -> Result<(), Error> {
+fn recompute(
+    db: &Connection,
+    cx: &mut Ctx,
+    id: i64,
+    spec: Option<&MeasureSpec>,
+) -> Result<(), Error> {
     let (fb, last) = memory(db, id)?;
     match spec {
         Some(s) => {
             let out = evaluate(cx, s, &fb)?;
-            let last = if let Value::Ok(v) = out.value { Some(v) } else { last };
+            let last = if let Value::Ok(v) = out.value {
+                Some(v)
+            } else {
+                last
+            };
             write_geo(db, id, &out, last)
         }
         // an unreadable row (a newer kind): nothing to compute, keep what was there
@@ -969,7 +1041,10 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
     if !has_geo(db)? {
         return Ok(());
     }
-    db.execute("DELETE FROM measure_geo WHERE measure NOT IN (SELECT id FROM measure)", [])?;
+    db.execute(
+        "DELETE FROM measure_geo WHERE measure NOT IN (SELECT id FROM measure)",
+        [],
+    )?;
     db.execute("DELETE FROM measure_ref", [])?;
     let rows: Vec<Row> = {
         let mut st = db.prepare(&format!("SELECT {COLS} FROM measure ORDER BY id"))?;
@@ -1012,7 +1087,8 @@ pub(crate) fn refresh(db: &Connection, t: &Touch) -> Result<(), Error> {
     }
     let mut ids: BTreeSet<i64> = t.measures.clone();
     {
-        let mut q = db.prepare_cached("SELECT measure FROM measure_ref WHERE kind=?1 AND elem=?2")?;
+        let mut q =
+            db.prepare_cached("SELECT measure FROM measure_ref WHERE kind=?1 AND elem=?2")?;
         for (kind, set) in [("wall", t.walls), ("slab", t.slabs), ("room", t.rooms)] {
             for &e in set {
                 for m in q.query_map(params![kind, e], |r| r.get::<_, i64>(0))? {
@@ -1021,7 +1097,8 @@ pub(crate) fn refresh(db: &Connection, t: &Touch) -> Result<(), Error> {
             }
         }
         if t.rooms_any {
-            let mut all = db.prepare_cached("SELECT DISTINCT measure FROM measure_ref WHERE kind='room'")?;
+            let mut all =
+                db.prepare_cached("SELECT DISTINCT measure FROM measure_ref WHERE kind='room'")?;
             for m in all.query_map([], |r| r.get::<_, i64>(0))? {
                 ids.insert(m?);
             }
@@ -1035,8 +1112,10 @@ pub(crate) fn refresh(db: &Connection, t: &Touch) -> Result<(), Error> {
             .optional()?;
         match row {
             None => {
-                db.prepare_cached("DELETE FROM measure_geo WHERE measure=?1")?.execute([id])?;
-                db.prepare_cached("DELETE FROM measure_ref WHERE measure=?1")?.execute([id])?;
+                db.prepare_cached("DELETE FROM measure_geo WHERE measure=?1")?
+                    .execute([id])?;
+                db.prepare_cached("DELETE FROM measure_ref WHERE measure=?1")?
+                    .execute([id])?;
             }
             Some((id, spec)) => {
                 if let (Some(s), true) = (&spec, t.measures.contains(&id)) {
@@ -1062,7 +1141,11 @@ fn info_of(db: &Connection, id: i64, spec: MeasureSpec) -> Result<MeasureInfo, E
         // no derived row yet (a file written before this step): compute without storing
         let mut cx = Ctx::new(db);
         let out = evaluate(&mut cx, &spec, &[])?;
-        let last = if let Value::Ok(v) = out.value { Some(v) } else { None };
+        let last = if let Value::Ok(v) = out.value {
+            Some(v)
+        } else {
+            None
+        };
         return Ok(MeasureInfo {
             id,
             state: match out.value {
@@ -1096,7 +1179,9 @@ fn info_of(db: &Connection, id: i64, spec: MeasureSpec) -> Result<MeasureInfo, E
 fn twin_rule(db: &Connection, measure: i64) -> Result<Option<(i64, f64)>, Error> {
     Ok(db
         .prepare_cached("SELECT id, value FROM constraint_rule WHERE kind='measure' AND walls=?1")?
-        .query_row([measure.to_string()], |r| Ok((r.get(0)?, r.get::<_, Option<f64>>(1)?.unwrap_or(0.0))))
+        .query_row([measure.to_string()], |r| {
+            Ok((r.get(0)?, r.get::<_, Option<f64>>(1)?.unwrap_or(0.0)))
+        })
         .optional()?)
 }
 
@@ -1120,12 +1205,16 @@ pub(crate) fn twin_spec(
     target: f64,
 ) -> Result<Option<crate::ConstraintSpec>, Error> {
     use crate::{ConstraintKind, ConstraintSpec};
-    let Ok(id) = rule_walls.trim().parse::<i64>() else { return Ok(None) };
+    let Ok(id) = rule_walls.trim().parse::<i64>() else {
+        return Ok(None);
+    };
     let row: Option<Row> = db
         .prepare_cached(&format!("SELECT {COLS} FROM measure WHERE id=?1"))?
         .query_row([id], read_row)
         .optional()?;
-    let Some((_, Some(spec))) = row else { return Ok(None) };
+    let Some((_, Some(spec))) = row else {
+        return Ok(None);
+    };
     if spec.pins.len() != 2 {
         return Ok(None);
     }
@@ -1135,19 +1224,39 @@ pub(crate) fn twin_spec(
             Anchor::Dim(DimRef::WallEnd { wall: b, .. }),
         ) if a != b && spec.kind == MeasureKind::Clear => {
             let mut cx = Ctx::new(db);
-            let Value::Ok(g0) = evaluate(&mut cx, &spec, &[])?.value else { return Ok(None) };
-            let lock = ConstraintSpec { kind: ConstraintKind::LockDist, walls: vec![*a, *b], value: None };
-            let Some(d0) = crate::constraints::current_value(db, &lock)? else { return Ok(None) };
+            let Value::Ok(g0) = evaluate(&mut cx, &spec, &[])?.value else {
+                return Ok(None);
+            };
+            let lock = ConstraintSpec {
+                kind: ConstraintKind::LockDist,
+                walls: vec![*a, *b],
+                value: None,
+            };
+            let Some(d0) = crate::constraints::current_value(db, &lock)? else {
+                return Ok(None);
+            };
             let sign = if d0 < 0.0 { -1.0 } else { 1.0 };
-            Ok(Some(ConstraintSpec { value: Some(sign * (target + d0.abs() - g0)), ..lock }))
+            Ok(Some(ConstraintSpec {
+                value: Some(sign * (target + d0.abs() - g0)),
+                ..lock
+            }))
         }
         (Anchor::Dim(DimRef::AxisLine { wall: a }), Anchor::Dim(DimRef::AxisLine { wall: b }))
             if a != b && spec.kind == MeasureKind::Distance =>
         {
-            let lock = ConstraintSpec { kind: ConstraintKind::LockDist, walls: vec![*a, *b], value: None };
-            let Some(d0) = crate::constraints::current_value(db, &lock)? else { return Ok(None) };
+            let lock = ConstraintSpec {
+                kind: ConstraintKind::LockDist,
+                walls: vec![*a, *b],
+                value: None,
+            };
+            let Some(d0) = crate::constraints::current_value(db, &lock)? else {
+                return Ok(None);
+            };
             let sign = if d0 < 0.0 { -1.0 } else { 1.0 };
-            Ok(Some(ConstraintSpec { value: Some(sign * target), ..lock }))
+            Ok(Some(ConstraintSpec {
+                value: Some(sign * target),
+                ..lock
+            }))
         }
         (Anchor::Level { id: a }, Anchor::Level { id: b })
             if a != b && matches!(spec.kind, MeasureKind::Distance | MeasureKind::Clear) =>
@@ -1186,10 +1295,14 @@ impl Model {
                     fallback: r.p,
                 }),
                 Err(Fail::Orphan) => {
-                    return Err(Error::Invalid("measurement references missing elements".into()))
+                    return Err(Error::Invalid(
+                        "measurement references missing elements".into(),
+                    ))
                 }
                 Err(Fail::Unsupported(w)) => {
-                    return Err(Error::Invalid(format!("measurement anchor unsupported: {w}")))
+                    return Err(Error::Invalid(format!(
+                        "measurement anchor unsupported: {w}"
+                    )))
                 }
             }
         }
@@ -1220,7 +1333,9 @@ impl Model {
             check(s)?;
             for p in &s.pins {
                 if matches!(resolve(&mut cx, &p.anchor)?, Err(Fail::Orphan)) {
-                    return Err(Error::Invalid("measurement references missing elements".into()));
+                    return Err(Error::Invalid(
+                        "measurement references missing elements".into(),
+                    ));
                 }
             }
         }
@@ -1261,7 +1376,11 @@ impl Model {
     pub fn set_measure_label(&mut self, id: i64, label: &str) -> Result<(), Error> {
         self.op("measure_label", |db| {
             let inv = Inv::default().restore(db, "measure", "id", id)?;
-            if db.execute("UPDATE measure SET label=?2 WHERE id=?1", params![id, label])? == 0 {
+            if db.execute(
+                "UPDATE measure SET label=?2 WHERE id=?1",
+                params![id, label],
+            )? == 0
+            {
                 return Err(Error::Invalid(format!("no such measurement {id}")));
             }
             Ok(((), id, inv))
@@ -1311,7 +1430,9 @@ impl Model {
             let mut st = self.db.prepare_cached(&format!(
                 "SELECT {COLS} FROM measure WHERE view_kind=?1 AND view_ref=?2 ORDER BY id"
             ))?;
-            let v = st.query_map(params![vk, vr], read_row)?.collect::<Result<_, _>>()?;
+            let v = st
+                .query_map(params![vk, vr], read_row)?
+                .collect::<Result<_, _>>()?;
             v
         };
         let mut out = vec![];
@@ -1348,8 +1469,12 @@ impl Model {
         }
         let info = self.measure_info(id)?;
         let spec = &info.spec;
-        if !matches!(spec.kind, MeasureKind::Distance | MeasureKind::Clear) || spec.pins.len() != 2 {
-            return Err(unsupported(&format!("{} cannot be driven", spec.kind.code())));
+        if !matches!(spec.kind, MeasureKind::Distance | MeasureKind::Clear) || spec.pins.len() != 2
+        {
+            return Err(unsupported(&format!(
+                "{} cannot be driven",
+                spec.kind.code()
+            )));
         }
         let cur = match info.value {
             Value::Ok(v) => v,
@@ -1367,18 +1492,26 @@ impl Model {
                         _ => return Err(unsupported("support not found")),
                     }
                 };
-                let Some(n) = rm.n else { return Err(unsupported("curved face")) };
+                let Some(n) = rm.n else {
+                    return Err(unsupported("curved face"));
+                };
                 let s = dot(sub(rm.p, rf.p), n);
                 // the face moves along its normal: outward when it is the far one, and outward
                 // when the supports coincide (zero gap)
                 let sign = if s.abs() < 1e-9 { 1.0 } else { s.signum() };
                 let d = sign * (value - cur);
                 let (mass, ftag) = (*mass, *ftag);
-                self.edit_mass_form(mass, |f| crate::Form::PushPull { base: f, face: ftag, d, keys: vec![] })
+                self.edit_mass_form(mass, |f| crate::Form::PushPull {
+                    base: f,
+                    face: ftag,
+                    d,
+                    keys: vec![],
+                })
             }
-            (Anchor::Dim(DimRef::WallEnd { wall: wm, .. }), Anchor::Dim(DimRef::WallEnd { wall: wf, .. }))
-                if wm != wf && kind == MeasureKind::Clear =>
-            {
+            (
+                Anchor::Dim(DimRef::WallEnd { wall: wm, .. }),
+                Anchor::Dim(DimRef::WallEnd { wall: wf, .. }),
+            ) if wm != wf && kind == MeasureKind::Clear => {
                 let (wf, target) = (*wf, value);
                 self.drive_with_twin(id, target, move |db| {
                     crate::constraints::propagate_refs(db, &[crate::constraints::Ref::Wall(wf)])
@@ -1386,23 +1519,27 @@ impl Model {
             }
             (Anchor::Level { id: lm }, Anchor::Level { id: lf }) if lm != lf => {
                 let lf = *lf;
-                self.drive_with_twin(id, value, move |db| crate::constraints::propagate_levels(db, lf))
+                self.drive_with_twin(id, value, move |db| {
+                    crate::constraints::propagate_levels(db, lf)
+                })
             }
-            (Anchor::Dim(DimRef::AxisLine { wall: wm }), Anchor::Dim(DimRef::AxisLine { wall: wf }))
-                if wm != wf && kind == MeasureKind::Distance =>
-            {
+            (
+                Anchor::Dim(DimRef::AxisLine { wall: wm }),
+                Anchor::Dim(DimRef::AxisLine { wall: wf }),
+            ) if wm != wf && kind == MeasureKind::Distance => {
                 let wf = *wf;
                 self.drive_with_twin(id, value, move |db| {
                     crate::constraints::propagate_refs(db, &[crate::constraints::Ref::Wall(wf)])
                 })
             }
-            (Anchor::Dim(DimRef::AxisLine { .. }), _) | (_, Anchor::Dim(DimRef::AxisLine { .. })) => {
-                Err(unsupported("axis_anchor"))
-            }
+            (Anchor::Dim(DimRef::AxisLine { .. }), _)
+            | (_, Anchor::Dim(DimRef::AxisLine { .. })) => Err(unsupported("axis_anchor")),
             (Anchor::Dim(DimRef::WallEnd { .. }), Anchor::Dim(DimRef::WallEnd { .. })) => {
                 Err(unsupported("wall_points_need_clear"))
             }
-            _ => Err(unsupported("only wall faces, levels and mass faces can be driven")),
+            _ => Err(unsupported(
+                "only wall faces, levels and mass faces can be driven",
+            )),
         }
     }
 

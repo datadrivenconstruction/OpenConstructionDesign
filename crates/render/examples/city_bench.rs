@@ -47,33 +47,54 @@ fn check(rep: &CityBenchReport, b: &Budget) -> Vec<String> {
     let mut fails = vec![];
     for p in &rep.paths {
         if p.moving.p95_ms > b.moving_ms {
-            fails.push(format!("{}: moving p95 {:.1} > {} ms", p.name, p.moving.p95_ms, b.moving_ms));
+            fails.push(format!(
+                "{}: moving p95 {:.1} > {} ms",
+                p.name, p.moving.p95_ms, b.moving_ms
+            ));
         }
         if p.rest.p95_ms > b.rest_ms {
-            fails.push(format!("{}: rest p95 {:.1} > {} ms", p.name, p.rest.p95_ms, b.rest_ms));
+            fails.push(format!(
+                "{}: rest p95 {:.1} > {} ms",
+                p.name, p.rest.p95_ms, b.rest_ms
+            ));
         }
         if p.update_p95_ms > b.update_ms {
-            fails.push(format!("{}: update p95 {:.2} > {} ms", p.name, p.update_p95_ms, b.update_ms));
+            fails.push(format!(
+                "{}: update p95 {:.2} > {} ms",
+                p.name, p.update_p95_ms, b.update_ms
+            ));
         }
         if p.peak_full_bytes > rep.budget {
-            fails.push(format!("{}: full content {} > budget {}", p.name, p.peak_full_bytes, rep.budget));
+            fails.push(format!(
+                "{}: full content {} > budget {}",
+                p.name, p.peak_full_bytes, rep.budget
+            ));
         }
         if !p.settled {
             fails.push(format!("{}: did not converge at rest", p.name));
         }
         if p.name == "orbit" && p.peak_triangles > b.orbit_tris {
-            fails.push(format!("orbit: {} triangles > {}", p.peak_triangles, b.orbit_tris));
+            fails.push(format!(
+                "orbit: {} triangles > {}",
+                p.peak_triangles, b.orbit_tris
+            ));
         }
     }
     if rep.proxy_bytes > b.proxy_mib << 20 {
-        fails.push(format!("proxies {} MiB > {} MiB", rep.proxy_bytes >> 20, b.proxy_mib));
+        fails.push(format!(
+            "proxies {} MiB > {} MiB",
+            rep.proxy_bytes >> 20,
+            b.proxy_mib
+        ));
     }
     fails
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let preset = args.first().map_or("S".to_string(), |s| s.to_ascii_uppercase());
+    let preset = args
+        .first()
+        .map_or("S".to_string(), |s| s.to_ascii_uppercase());
     let Some(city) = CitySpec::preset(&preset) else {
         eprintln!("unknown preset {preset}: S, M or L");
         std::process::exit(2);

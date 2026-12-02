@@ -3,9 +3,9 @@
 //! HUD at the cursor: key parameters of the selected elements of one category. For a multi-selection
 //! it shows the common value or a "mixed" placeholder; an edit (Enter) applies to all selected in one operation.
 use crate::editor::{Editor, Sel};
+use crate::shell::panels::type_dialog;
 use crate::shell::panels::{edit_openings, edit_walls};
 use crate::shell::EditorApp;
-use crate::shell::panels::type_dialog;
 use crate::units::{display_length, edit_length, unit_label, Units};
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::type_pick::{Pick, TypePick};
@@ -188,7 +188,12 @@ pub fn text(v: &Val, u: Units, editable: bool, various: &str) -> String {
 /// Apply the entered value to all HUD elements; false means it did not parse or nothing changed.
 pub fn commit(ed: &mut Editor, h: &Hud, t: Target, input: &str, u: Units) -> bool {
     let mark = crate::units::ui_decimal_mark();
-    let v = match crate::units::parse_edit_length_lang(input, u, &crate::expr_field::Scope::none(), mark) {
+    let v = match crate::units::parse_edit_length_lang(
+        input,
+        u,
+        &crate::expr_field::Scope::none(),
+        mark,
+    ) {
         Ok(v) => v,
         Err(e) => {
             // a value the checks refuse (0, garbage) is a refusal like a refused size
@@ -636,7 +641,15 @@ mod tests {
         assert_eq!(mixed_len([3.0, 3.0 + 1e-9]), Mixed::Same(3.0));
         assert_eq!(mixed_len([3.0, 2.5]), Mixed::Various);
         let v = Val::Len(Mixed::Various);
-        assert_eq!(text(&v, Units::Metric, true, "<\u{440}\u{430}\u{437}\u{43d}\u{44b}\u{435}>"), "<\u{440}\u{430}\u{437}\u{43d}\u{44b}\u{435}>");
+        assert_eq!(
+            text(
+                &v,
+                Units::Metric,
+                true,
+                "<\u{440}\u{430}\u{437}\u{43d}\u{44b}\u{435}>"
+            ),
+            "<\u{440}\u{430}\u{437}\u{43d}\u{44b}\u{435}>"
+        );
         assert_eq!(
             text(&Val::Len(Mixed::Same(2.8)), Units::Metric, true, "-"),
             "2\u{a0}800"
@@ -651,9 +664,21 @@ mod tests {
     fn a_hud_with_nothing_to_show_does_not_repeat_the_option_bar_chip() {
         let mut ed = room();
         ed.selection = ed.walls.iter().map(|w| Sel::Wall(w.id)).collect();
-        assert!(worth_showing(&build(&ed).unwrap()), "walls: height, length, type");
-        let bare = Hud { cat: "stair", ids: vec![1], total: 1, wall_type: None, fields: vec![] };
-        assert!(!worth_showing(&bare), "a stair has no HUD value: the chip says it all");
+        assert!(
+            worth_showing(&build(&ed).unwrap()),
+            "walls: height, length, type"
+        );
+        let bare = Hud {
+            cat: "stair",
+            ids: vec![1],
+            total: 1,
+            wall_type: None,
+            fields: vec![],
+        };
+        assert!(
+            !worth_showing(&bare),
+            "a stair has no HUD value: the chip says it all"
+        );
     }
 
     #[test]
@@ -731,7 +756,10 @@ mod tests {
         assert!(view.contains_rect(r), "{r:?} leaves {view:?}");
         assert_eq!(at.y, 312.0, "only moved sideways");
         let at = fit_in(egui::pos2(100.0, 900.0), size, view);
-        assert!(view.contains_rect(egui::Rect::from_min_size(at, size)), "{at:?}");
+        assert!(
+            view.contains_rect(egui::Rect::from_min_size(at, size)),
+            "{at:?}"
+        );
         let three = field_text(&Val::Len(Mixed::Same(3.0)), Units::Metric);
         assert_eq!(three, edit_length(3.0, Units::Metric));
         assert!(three.starts_with('3') && three.ends_with("000"), "{three}");
@@ -773,10 +801,22 @@ mod tests {
     fn fields_leave_length_first_then_height_then_type() {
         let f = [60.0, 70.0];
         assert_eq!(fit(1000.0, 100.0, Some(200.0), &f, 20.0), (true, 2));
-        assert_eq!(fit(429.0, 100.0, Some(200.0), &f, 20.0), (true, 1), "Length leaves");
-        assert_eq!(fit(379.0, 100.0, Some(200.0), &f, 20.0), (true, 0), "then Height");
+        assert_eq!(
+            fit(429.0, 100.0, Some(200.0), &f, 20.0),
+            (true, 1),
+            "Length leaves"
+        );
+        assert_eq!(
+            fit(379.0, 100.0, Some(200.0), &f, 20.0),
+            (true, 0),
+            "then Height"
+        );
         assert_eq!(fit(200.0, 100.0, Some(200.0), &f, 20.0), (false, 0));
-        assert_eq!(fit(10.0, 100.0, None, &f, 20.0), (false, 0), "the head always stays");
+        assert_eq!(
+            fit(10.0, 100.0, None, &f, 20.0),
+            (false, 0),
+            "the head always stays"
+        );
     }
 
     #[test]
@@ -785,12 +825,18 @@ mod tests {
         let size = egui::vec2(400.0, 36.0);
         let p = place(egui::pos2(600.0, 240.0), size, canvas, &[]);
         let r = egui::Rect::from_min_size(p, size);
-        assert!(canvas.shrink(EDGE - 0.01).contains_rect(r), "{r:?} in {canvas:?}");
+        assert!(
+            canvas.shrink(EDGE - 0.01).contains_rect(r),
+            "{r:?} in {canvas:?}"
+        );
         let bar_at = canvas.min + egui::vec2(8.0, 8.0);
         let bar = egui::Rect::from_min_size(bar_at, egui::vec2(300.0, 32.0));
         let p = place(canvas.min + egui::vec2(12.0, 12.0), size, canvas, &[bar]);
         let r = egui::Rect::from_min_size(p, size);
         assert!(!r.intersects(bar), "{r:?} under the view bar {bar:?}");
-        assert!((r.top() - (bar.bottom() + STEP)).abs() < 0.01, "stacked with the step");
+        assert!(
+            (r.top() - (bar.bottom() + STEP)).abs() < 0.01,
+            "stacked with the step"
+        );
     }
 }

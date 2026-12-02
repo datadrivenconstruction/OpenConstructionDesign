@@ -5,7 +5,12 @@
 use ddc_ui::widgets::NumberFormat;
 use ddc_ui::Catalog;
 
-const KEYS: [&str; 4] = ["unit.size_b", "unit.size_kb", "unit.size_mb", "unit.size_gb"];
+const KEYS: [&str; 4] = [
+    "unit.size_b",
+    "unit.size_kb",
+    "unit.size_mb",
+    "unit.size_gb",
+];
 
 /// `512 B`, `1.5 KB`, `3.0 MB`, `2.0 GB`; Russian reads `3,0 MB` with its own unit names.
 /// Whole bytes below 1 KB, one decimal above; a value that rounds up to 1024 moves to the next unit.
@@ -88,6 +93,9 @@ mod tests {
             }
         }
         assert_eq!(hits.len(), 1, "{hits:?}");
-        assert!(hits[0].replace('\\', "/").ends_with("ui_kit/size.rs"), "{hits:?}");
+        assert!(
+            hits[0].replace('\\', "/").ends_with("ui_kit/size.rs"),
+            "{hits:?}"
+        );
     }
 }

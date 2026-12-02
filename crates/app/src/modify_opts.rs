@@ -3,8 +3,8 @@
 //! Option bar of the modify tools (Move, Copy, Rotate, Array, Offset) and the temporary isolate
 //! banner, built from the design-kit widgets and tokens only. `opts_of` decides which options a
 //! tool shows; `check_dist` / `clamp_count` are the validation rules, free of any UI state.
-use crate::modify_tools::Op;
 use crate::expr_field::Scope;
+use crate::modify_tools::Op;
 use crate::units::{parse_edit_length_lang, DecimalMark, InputError, Units};
 use ddc_ui::theme::{control, space, Role};
 use ddc_ui::widgets::{self, field::NumberFormat, field::TextField, Button};
@@ -133,7 +133,12 @@ pub fn commit_dist(last: f64, text: &str, u: Units) -> (f64, Option<Reject>) {
 }
 
 /// [`commit_dist`] with the decimal mark of the bar's language.
-pub fn commit_dist_mark(last: f64, text: &str, u: Units, mark: DecimalMark) -> (f64, Option<Reject>) {
+pub fn commit_dist_mark(
+    last: f64,
+    text: &str,
+    u: Units,
+    mark: DecimalMark,
+) -> (f64, Option<Reject>) {
     match check_dist_mark(text, u, mark) {
         Ok(v) => (v, None),
         Err(r) => (last, Some(r)),
@@ -238,13 +243,7 @@ pub fn count_field(ui: &mut egui::Ui, th: &Theme, ru: bool, count: &mut usize) -
 
 /// Length field of the offset distance with a muted unit; refused text keeps the last valid
 /// value and leaves the reason under the bar.
-pub fn dist_field(
-    ui: &mut egui::Ui,
-    th: &Theme,
-    ru: bool,
-    u: Units,
-    dist: &mut f64,
-) -> bool {
+pub fn dist_field(ui: &mut egui::Ui, th: &Theme, ru: bool, u: Units, dist: &mut f64) -> bool {
     let label = crate::tr_lang(ru, OptKind::Dist.label_key(), &[]);
     let unit = match u {
         Units::Metric => crate::tr_lang(ru, "unit_fmt.unit.mm", &[]),
@@ -257,7 +256,9 @@ pub fn dist_field(
     let mut text = stored
         .clone()
         .unwrap_or_else(|| crate::units::edit_length_mark(*dist, u, mark));
-    let bad = stored.as_deref().and_then(|s| check_dist_mark(s, u, mark).err());
+    let bad = stored
+        .as_deref()
+        .and_then(|s| check_dist_mark(s, u, mark).err());
     let err = crate::tr_lang(ru, bad.unwrap_or(Reject::NotLength).key(), &[]);
     let out = TextField::new(&mut text)
         .id_salt("offset_opts.dist")
@@ -304,7 +305,11 @@ pub fn typed_chip(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Response {
         egui::StrokeKind::Inside,
     );
     let x0 = r.left() + space::SM;
-    p.galley(egui::pos2(x0, r.center().y - g.size().y / 2.0), g.clone(), s.text_primary);
+    p.galley(
+        egui::pos2(x0, r.center().y - g.size().y / 2.0),
+        g.clone(),
+        s.text_primary,
+    );
     let cx = x0 + g.size().x + 1.0;
     let half = (g.size().y / 2.0).min(h / 2.0 - space::XS / 2.0);
     p.line_segment(
@@ -481,9 +486,20 @@ mod tests {
         assert_eq!(parse_number("2,5", number_format(true)), Some(2.5));
         assert_eq!(parse_number("2.5", number_format(false)), Some(2.5));
         assert_eq!(parse_number("x", number_format(true)), None);
-        let msg = crate::tr_lang(true, "offset_opts.count_bad", &[("min", "2"), ("max", "200")]);
-        assert!(msg.contains('2') && msg.contains("200") && !msg.contains('{'), "{msg}");
-        let msg = crate::tr_lang(false, "offset_opts.count_bad", &[("min", "2"), ("max", "200")]);
+        let msg = crate::tr_lang(
+            true,
+            "offset_opts.count_bad",
+            &[("min", "2"), ("max", "200")],
+        );
+        assert!(
+            msg.contains('2') && msg.contains("200") && !msg.contains('{'),
+            "{msg}"
+        );
+        let msg = crate::tr_lang(
+            false,
+            "offset_opts.count_bad",
+            &[("min", "2"), ("max", "200")],
+        );
         assert!(msg.contains("200") && !msg.contains('{'), "{msg}");
     }
 
@@ -501,7 +517,10 @@ mod tests {
         assert_ne!(banner(false, true).label, ru.label);
         for b in [&en, &ru] {
             for s in [&b.label, &b.apply, &b.apply_tip, &b.exit_tip] {
-                assert!(!s.is_empty() && !s.starts_with("offset_opts.") && !s.starts_with("iso."), "{s}");
+                assert!(
+                    !s.is_empty() && !s.starts_with("offset_opts.") && !s.starts_with("iso."),
+                    "{s}"
+                );
             }
         }
     }

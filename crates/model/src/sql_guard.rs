@@ -30,7 +30,8 @@ pub(crate) fn tokens(sql: &str) -> Option<Vec<Tok>> {
                 i += 1;
             }
         } else if ch == '/' && c.get(i + 1) == Some(&'*') {
-            let end = (i + 2..c.len().saturating_sub(1)).find(|&k| c[k] == '*' && c[k + 1] == '/')?;
+            let end =
+                (i + 2..c.len().saturating_sub(1)).find(|&k| c[k] == '*' && c[k + 1] == '/')?;
             i = end + 2;
         } else if let Some(close) = match ch {
             '\'' | '"' | '`' => Some(ch),
@@ -59,7 +60,9 @@ pub(crate) fn tokens(sql: &str) -> Option<Vec<Tok>> {
             while i < c.len() && word(c[i]) {
                 i += 1;
             }
-            out.push(Tok::Word(c[st..i].iter().collect::<String>().to_ascii_uppercase()));
+            out.push(Tok::Word(
+                c[st..i].iter().collect::<String>().to_ascii_uppercase(),
+            ));
         } else {
             out.push(if ch == ';' { Tok::Semi } else { Tok::Punct(ch) });
             i += 1;
@@ -80,10 +83,14 @@ pub(crate) fn is_row_edit(sql: &str) -> bool {
     while t.last() == Some(&Tok::Semi) {
         t.pop();
     }
-    let kind = ["INSERT", "UPDATE", "DELETE", "REPLACE"].iter().any(|w| is_word(t.first(), w));
+    let kind = ["INSERT", "UPDATE", "DELETE", "REPLACE"]
+        .iter()
+        .any(|w| is_word(t.first(), w));
     let barred = ["ATTACH", "DETACH", "VACUUM", "PRAGMA"];
     kind && t.len() > 1
-        && !t.iter().any(|x| *x == Tok::Semi || barred.iter().any(|w| is_word(Some(x), w)))
+        && !t
+            .iter()
+            .any(|x| *x == Tok::Semi || barred.iter().any(|w| is_word(Some(x), w)))
 }
 
 /// A stored `CREATE TABLE table(...)` or `CREATE [UNIQUE] INDEX name ON table(...)`, unqualified
@@ -92,7 +99,9 @@ pub(crate) fn is_plain_ddl(sql: &str, table: &str) -> bool {
     let Some(t) = tokens(sql) else {
         return false;
     };
-    if t.iter().any(|x| *x == Tok::Semi || is_word(Some(x), "SELECT")) {
+    if t.iter()
+        .any(|x| *x == Tok::Semi || is_word(Some(x), "SELECT"))
+    {
         return false;
     }
     let name_is = |x: Option<&Tok>, n: &str| match x {

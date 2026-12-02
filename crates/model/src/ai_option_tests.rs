@@ -8,7 +8,10 @@ use crate::{LayerSpec, Target, WallSpec};
 fn lower(m: &mut Model, r: &Replay<'_>) -> Result<(), Error> {
     let p: serde_json::Value = serde_json::from_str(r.params)?;
     let x = (splitmix(r.seed) % 1000) as f64 / 100.0;
-    let int = |k: &str| p[k].as_i64().ok_or_else(|| Error::Invalid(format!("no {k}")));
+    let int = |k: &str| {
+        p[k].as_i64()
+            .ok_or_else(|| Error::Invalid(format!("no {k}")))
+    };
     match r.envelope {
         "add_wall" => {
             let y = p["y"].as_f64().unwrap_or(30.0);
@@ -123,7 +126,13 @@ fn walls(m: &Model) -> i64 {
 fn option_recipe_rematerialises_identical_diff() {
     let fx = fixture("replay");
     let add = recipe(&fx, "A", "add_wall", 7, add_params(&fx, 30.0));
-    let mv = recipe(&fx, "B", "move_wall", 11, format!(r#"{{"wall":{}}}"#, fx.wall));
+    let mv = recipe(
+        &fx,
+        "B",
+        "move_wall",
+        11,
+        format!(r#"{{"wall":{}}}"#, fx.wall),
+    );
     let recs = [add.clone(), mv.clone()];
     let one = materialize_options(&fx.base, &recs, &fx.dir.join("one"), &mut lower).unwrap();
     let two = materialize_options(&fx.base, &recs, &fx.dir.join("two"), &mut lower).unwrap();
@@ -131,7 +140,10 @@ fn option_recipe_rematerialises_identical_diff() {
     for (a, b) in one.iter().zip(&two) {
         assert!(!a.diff.rows.is_empty() && !a.diff.truncated);
         assert_eq!(a.mode, b.mode);
-        assert_eq!(a.diff, b.diff, "same recipe on the same base must give the same rows");
+        assert_eq!(
+            a.diff, b.diff,
+            "same recipe on the same base must give the same rows"
+        );
     }
     // the stored recipe is the whole input: re-read and replayed again in the same folder
     let again = fx.m.ai_option_get(add.id).unwrap().unwrap();
@@ -150,7 +162,10 @@ fn add_only_option_uses_alternatives() {
     let b = recipe(&fx, "B", "add_wall", 2, add_params(&fx, 60.0));
     let out = materialize_options(&fx.base, &[a.clone(), b.clone()], &fx.dir, &mut lower).unwrap();
     assert!(out.iter().all(|c| c.mode == OptionMode::Alternative));
-    assert_eq!(out[0].path, out[1].path, "one copy holds all add-only options");
+    assert_eq!(
+        out[0].path, out[1].path,
+        "one copy holds all add-only options"
+    );
     assert_ne!(out[0].alternative, out[1].alternative);
     assert!(!fx.dir.join(format!("opt-{}.db", a.id)).exists());
     assert!(!fx.dir.join(format!("opt-{}.db", b.id)).exists());
@@ -163,7 +178,11 @@ fn add_only_option_uses_alternatives() {
     assert_eq!(walls(&alt), 3, "main wall shared, one wall per alternative");
     let in_options: i64 = alt
         .sql()
-        .query_row("SELECT count(*) FROM option_member WHERE kind='wall'", [], |r| r.get(0))
+        .query_row(
+            "SELECT count(*) FROM option_member WHERE kind='wall'",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     assert_eq!(in_options, 2, "the shared wall stays in the main model");
 }
@@ -171,7 +190,13 @@ fn add_only_option_uses_alternatives() {
 #[test]
 fn shared_edit_option_uses_branch() {
     let fx = fixture("branch");
-    let mv = recipe(&fx, "Moved", "move_wall", 3, format!(r#"{{"wall":{}}}"#, fx.wall));
+    let mv = recipe(
+        &fx,
+        "Moved",
+        "move_wall",
+        3,
+        format!(r#"{{"wall":{}}}"#, fx.wall),
+    );
     let add = recipe(&fx, "Added", "add_wall", 4, add_params(&fx, 30.0));
     let out = materialize_options(&fx.base, &[mv.clone(), add], &fx.dir, &mut lower).unwrap();
     assert_eq!(out[0].mode, OptionMode::Branch);
@@ -186,7 +211,10 @@ fn shared_edit_option_uses_branch() {
     assert_eq!(out[1].mode, OptionMode::Alternative);
     assert_eq!(added_elements(&out[0].diff), None);
     let branch = Model::open_copy(out[0].path.to_str().unwrap()).unwrap();
-    assert!(branch.option_sets().unwrap().is_empty(), "a branch holds no alternatives");
+    assert!(
+        branch.option_sets().unwrap().is_empty(),
+        "a branch holds no alternatives"
+    );
 }
 
 #[test]
@@ -195,10 +223,19 @@ fn option_never_touches_main_until_applied() {
     let head = fx.m.change_head();
     let top = fx.m.op_top().unwrap();
     let a = recipe(&fx, "A", "add_wall", 5, add_params(&fx, 30.0));
-    let b = recipe(&fx, "B", "move_wall", 6, format!(r#"{{"wall":{}}}"#, fx.wall));
+    let b = recipe(
+        &fx,
+        "B",
+        "move_wall",
+        6,
+        format!(r#"{{"wall":{}}}"#, fx.wall),
+    );
     materialize_options(&fx.base, &[a.clone(), b.clone()], &fx.dir, &mut lower).unwrap();
     fx.m.ai_option_set_metrics(a.id, r#"{"walls":2}"#).unwrap();
-    assert!(fx.m.changes_since(head).is_empty(), "recipes and copies leave the model as is");
+    assert!(
+        fx.m.changes_since(head).is_empty(),
+        "recipes and copies leave the model as is"
+    );
     assert_eq!(fx.m.op_top().unwrap(), top, "no undo step before Apply");
     assert_eq!(walls(&fx.m), 1);
 
@@ -278,19 +315,35 @@ fn rejected_option_revivable() {
     let mut fx = fixture("revive");
     let a = recipe(&fx, "A", "add_wall", 3, add_params(&fx, 40.0));
     fx.m.ai_option_reject(a.id).unwrap();
-    assert!(fx.m.ai_option_apply(a.id, &mut lower).is_err(), "a rejected option is not applied");
+    assert!(
+        fx.m.ai_option_apply(a.id, &mut lower).is_err(),
+        "a rejected option is not applied"
+    );
     assert!(fx.m.ai_option_revive(a.id).is_ok());
-    assert!(fx.m.ai_option_revive(a.id).is_err(), "only a rejected option revives");
+    assert!(
+        fx.m.ai_option_revive(a.id).is_err(),
+        "only a rejected option revives"
+    );
     let back = fx.m.ai_option_get(a.id).unwrap().unwrap();
     assert_eq!(back.status, OptionStatus::Draft);
-    assert_eq!(back.envelope, a.envelope, "the recipe survives the rejection");
+    assert_eq!(
+        back.envelope, a.envelope,
+        "the recipe survives the rejection"
+    );
 
     merge_wall(&mut fx, a.id, Some("widest entrance"), 40.0).unwrap();
     merge_wall(&mut fx, a.id, None, 50.0).unwrap();
     let merged = fx.m.ai_option_get(a.id).unwrap().unwrap();
     assert_eq!(merged.status, OptionStatus::Merged);
-    assert_eq!(merged.note.as_deref(), Some("widest entrance"), "history keeps why this one");
-    assert!(fx.m.ai_option_reject(a.id).is_err(), "a merged option is not rejected");
+    assert_eq!(
+        merged.note.as_deref(),
+        Some("widest entrance"),
+        "history keeps why this one"
+    );
+    assert!(
+        fx.m.ai_option_reject(a.id).is_err(),
+        "a merged option is not rejected"
+    );
 }
 
 /// The Apply of a merge card of `id`: one wall at `y`, the mark in the same journal entry.
@@ -316,19 +369,30 @@ fn undo_merge_apply_reverts_merged_mark() {
     let top = fx.m.op_top().unwrap();
     let a = recipe(&fx, "A", "add_wall", 5, add_params(&fx, 30.0));
     merge_wall(&mut fx, a.id, Some("widest entrance"), 30.0).unwrap();
-    assert_eq!(fx.m.op_top().unwrap(), top + 1, "mark and elements are one undo step");
+    assert_eq!(
+        fx.m.op_top().unwrap(),
+        top + 1,
+        "mark and elements are one undo step"
+    );
     assert_eq!(status(&fx, a.id), OptionStatus::Merged);
     fx.m.undo().unwrap();
     assert_eq!(walls(&fx.m), 1, "undo removes the merged elements");
     assert_eq!(fx.m.op_top().unwrap(), top);
     let back = fx.m.ai_option_get(a.id).unwrap().unwrap();
-    assert_eq!(back.status, OptionStatus::Draft, "undo of the merge returns it to draft");
+    assert_eq!(
+        back.status,
+        OptionStatus::Draft,
+        "undo of the merge returns it to draft"
+    );
     assert_eq!(back.note, None, "and takes the note back");
     // a new operation reuses the undone seq; its stamp differs, so the option stays draft
     fx.m.add_level("L2", 3.0).unwrap();
     assert_eq!(fx.m.op_top().unwrap(), top + 1);
     assert_eq!(status(&fx, a.id), OptionStatus::Draft);
-    assert!(fx.m.ai_option_reject(a.id).is_ok(), "an undone merge can be rejected");
+    assert!(
+        fx.m.ai_option_reject(a.id).is_ok(),
+        "an undone merge can be rejected"
+    );
 }
 
 #[test]
@@ -342,7 +406,11 @@ fn redo_merge_apply_restores_merged_mark() {
     // redo re-runs the same Apply closure
     merge_wall(&mut fx, a.id, Some("why"), 30.0).unwrap();
     assert_eq!(walls(&fx.m), 2);
-    assert_eq!(fx.m.op_top().unwrap(), top + 1, "redo is one undo step again");
+    assert_eq!(
+        fx.m.op_top().unwrap(),
+        top + 1,
+        "redo is one undo step again"
+    );
     let rec = fx.m.ai_option_get(a.id).unwrap().unwrap();
     assert_eq!(rec.status, OptionStatus::Merged);
     assert_eq!(rec.note.as_deref(), Some("why"));
@@ -381,10 +449,17 @@ fn undo_second_part_merge_keeps_first() {
     let a = recipe(&fx, "A", "add_wall", 5, add_params(&fx, 30.0));
     merge_wall(&mut fx, a.id, Some("first"), 30.0).unwrap();
     merge_wall(&mut fx, a.id, Some("second"), 40.0).unwrap();
-    assert_eq!(fx.m.ai_option_get(a.id).unwrap().unwrap().note.as_deref(), Some("second"));
+    assert_eq!(
+        fx.m.ai_option_get(a.id).unwrap().unwrap().note.as_deref(),
+        Some("second")
+    );
     fx.m.undo().unwrap();
     let rec = fx.m.ai_option_get(a.id).unwrap().unwrap();
-    assert_eq!(rec.status, OptionStatus::Merged, "the first part merge is still live");
+    assert_eq!(
+        rec.status,
+        OptionStatus::Merged,
+        "the first part merge is still live"
+    );
     assert_eq!(rec.note.as_deref(), Some("first"));
     fx.m.undo().unwrap();
     assert_eq!(status(&fx, a.id), OptionStatus::Draft);
@@ -413,7 +488,11 @@ fn undo_accept_option_back_to_draft() {
     fx.m.undo().unwrap();
     assert_eq!(walls(&fx.m), 1);
     assert_eq!(fx.m.op_top().unwrap(), top);
-    assert_eq!(status(&fx, a.id), OptionStatus::Draft, "undo of Apply returns it to draft");
+    assert_eq!(
+        status(&fx, a.id),
+        OptionStatus::Draft,
+        "undo of Apply returns it to draft"
+    );
     // a new operation reuses the undone seq; its stamp differs, so the option stays draft
     fx.m.add_level("L2", 3.0).unwrap();
     assert_eq!(fx.m.op_top().unwrap(), top + 1);
@@ -430,7 +509,11 @@ fn redo_accept_option_accepted_again() {
     assert_eq!(status(&fx, a.id), OptionStatus::Draft);
     fx.m.ai_option_apply(a.id, &mut lower).unwrap();
     assert_eq!(walls(&fx.m), 2);
-    assert_eq!(fx.m.op_top().unwrap(), top + 1, "redo is one undo step again");
+    assert_eq!(
+        fx.m.op_top().unwrap(),
+        top + 1,
+        "redo is one undo step again"
+    );
     assert_eq!(status(&fx, a.id), OptionStatus::Accepted);
     fx.m.undo().unwrap();
     assert_eq!(status(&fx, a.id), OptionStatus::Draft);
@@ -444,7 +527,10 @@ fn accepted_option_cannot_reapply() {
     fx.m.ai_option_apply(a.id, &mut lower).unwrap();
     let err = fx.m.ai_option_apply(a.id, &mut lower).unwrap_err();
     assert!(err.to_string().contains("accepted"), "{err}");
-    assert!(fx.m.ai_option_reject(a.id).is_err(), "an accepted option is not rejected");
+    assert!(
+        fx.m.ai_option_reject(a.id).is_err(),
+        "an accepted option is not rejected"
+    );
     assert_eq!(walls(&fx.m), 2);
     assert_eq!(fx.m.op_top().unwrap(), top + 1);
     assert_eq!(status(&fx, a.id), OptionStatus::Accepted);

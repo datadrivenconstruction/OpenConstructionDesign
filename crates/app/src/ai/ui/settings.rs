@@ -6,12 +6,12 @@
 use super::kit::{self, space, Button, Dialog, DialogSize};
 use super::{connect, keys, logic, Action, Cx, PanelUi};
 use crate::ai::{validate, AiError};
+use crate::units::{self, DecimalMark, NumError};
 use ddc_ai::gateway::ModelInfo;
 use ddc_ai::{
-    build_provider, consent_key, AuthKind, ChatRequest, EgressGuard, Executor, Flow, Message, Profile,
-    Protocol, Role, Secret, SecretStore, StreamEvent, ToolCalling, ToolSchema,
+    build_provider, consent_key, AuthKind, ChatRequest, EgressGuard, Executor, Flow, Message,
+    Profile, Protocol, Role, Secret, SecretStore, StreamEvent, ToolCalling, ToolSchema,
 };
-use crate::units::{self, DecimalMark, NumError};
 use ddc_model::Model;
 use ddc_ui::theme::Role as FontRole;
 use egui::{self, TextEdit, Ui};
@@ -23,7 +23,10 @@ const PING_OUTPUT_TOKENS: u32 = 64;
 
 enum JobMsg {
     /// `models`: the server's model list, read in the same go when it has one.
-    Tested { tool: bool, models: Option<Vec<ModelInfo>> },
+    Tested {
+        tool: bool,
+        models: Option<Vec<ModelInfo>>,
+    },
     Models(Vec<ModelInfo>),
     Failed {
         key: &'static str,
@@ -53,13 +56,19 @@ enum Settled {
 fn settle(r: Result<JobMsg, mpsc::TryRecvError>) -> Option<Settled> {
     match r {
         Ok(JobMsg::Tested { tool, models }) => {
-            let ok = Outcome::Ok(if tool { "ai.settings.test_ok" } else { "ai.settings.test_no_tool" });
+            let ok = Outcome::Ok(if tool {
+                "ai.settings.test_ok"
+            } else {
+                "ai.settings.test_no_tool"
+            });
             Some(match models.filter(|l| !l.is_empty()) {
                 Some(list) => Settled::Models(list, ok),
                 None => Settled::Done(ok),
             })
         }
-        Ok(JobMsg::Models(list)) => Some(Settled::Models(list, Outcome::Ok("ai.settings.models_ok"))),
+        Ok(JobMsg::Models(list)) => {
+            Some(Settled::Models(list, Outcome::Ok("ai.settings.models_ok")))
+        }
         Ok(JobMsg::Failed { key, detail }) => Some(Settled::Done(Outcome::Failed { key, detail })),
         Err(mpsc::TryRecvError::Empty) => None,
         // The thread died without sending: it panicked.
@@ -172,7 +181,10 @@ fn adopt_listed(
 /// The reply size of a listed model replaces the stock one: a long script or draft needs more
 /// than 4096. A value the person set stays.
 fn adopt_output(p: &mut Profile, m: &ModelInfo) {
-    if let Some(n) = m.max_output_tokens.filter(|_| p.max_output_tokens <= STOCK_OUTPUT) {
+    if let Some(n) = m
+        .max_output_tokens
+        .filter(|_| p.max_output_tokens <= STOCK_OUTPUT)
+    {
         p.max_output_tokens = n.min(MAX_OUTPUT_DEFAULT);
     }
 }
@@ -273,8 +285,12 @@ impl Settings {
         self.max_cost = stored_text(m.ai_policy("limits.max_cost").ok().flatten(), mark);
         self.max_tokens = stored_text(m.ai_policy("limits.max_turn_tokens").ok().flatten(), mark);
         self.max_wall = stored_text(m.ai_policy("limits.max_wall_s").ok().flatten(), mark);
-        self.project_cost = stored_text(m.ai_policy(connect::PROJECT_COST_KEY).ok().flatten(), mark);
-        self.plan_confirm = stored_text(m.ai_policy(validate::PlanCaps::KEYS[0]).ok().flatten(), mark);
+        self.project_cost =
+            stored_text(m.ai_policy(connect::PROJECT_COST_KEY).ok().flatten(), mark);
+        self.plan_confirm = stored_text(
+            m.ai_policy(validate::PlanCaps::KEYS[0]).ok().flatten(),
+            mark,
+        );
         self.limit_err = [None; 5];
         self.consents = consents_of(m);
         self.load_form();
@@ -488,14 +504,20 @@ impl Settings {
         let mark = units::ui_decimal_mark();
         if let Some(p) = self.draft.get_mut(self.sel) {
             if let Some(m) = list.iter().find(|m| m.id == p.model) {
-                if m.context_tokens.is_some() || m.max_output_tokens.is_some() || m.price_in_per_mtok.is_some() {
+                if m.context_tokens.is_some()
+                    || m.max_output_tokens.is_some()
+                    || m.price_in_per_mtok.is_some()
+                {
                     self.listed_from = Some(p.id.clone());
                 }
                 if self.price_in.trim().is_empty() && self.price_out.trim().is_empty() {
                     adopt_listed(p, m, &mut self.price_in, &mut self.price_out, mark);
                 } else {
                     // typed prices stay; the sizes still come from the list while they are stock
-                    if let Some(n) = m.context_tokens.filter(|_| p.context_tokens == STOCK_CONTEXT) {
+                    if let Some(n) = m
+                        .context_tokens
+                        .filter(|_| p.context_tokens == STOCK_CONTEXT)
+                    {
                         p.context_tokens = n;
                     }
                     adopt_output(p, m);
@@ -1071,7 +1093,11 @@ fn preset_list(ui: &mut Ui, cx: &Cx<'_>) -> Option<connect::Preset> {
             );
             kit::caption(ui, th, &cat.t(&format!("{key}_sub")));
         });
-        let hit = ui.interact(card.response.rect, egui::Id::new(("ddc.ai.preset_card", key)), egui::Sense::click());
+        let hit = ui.interact(
+            card.response.rect,
+            egui::Id::new(("ddc.ai.preset_card", key)),
+            egui::Sense::click(),
+        );
         if hit.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
@@ -1112,7 +1138,9 @@ fn connections(
         // With no connection yet the presets are in the body: one way in, not two.
         if !s.draft.is_empty() {
             // a kit button with a kit popup: the same look as the other buttons of the row
-            let add = Button::secondary(&cat.t("ai.settings.add")).small().show(ui, th);
+            let add = Button::secondary(&cat.t("ai.settings.add"))
+                .small()
+                .show(ui, th);
             egui::Popup::menu(&add).show(|ui| {
                 if let Some(preset) = preset_list(ui, cx) {
                     s.add_preset(preset, cat);
@@ -1122,7 +1150,11 @@ fn connections(
         }
         let unsaved = s.draft.get(s.sel).is_some_and(|p| !s.saved.contains(&p.id));
         // a connection that was never saved is discarded, not deleted
-        let gone_label = cat.t(if unsaved { "ai.settings.discard" } else { "ai.settings.remove" });
+        let gone_label = cat.t(if unsaved {
+            "ai.settings.discard"
+        } else {
+            "ai.settings.remove"
+        });
         let gone_btn = if unsaved {
             Button::quiet(&gone_label).small()
         } else {
@@ -1152,7 +1184,9 @@ fn connections(
             kit::caption(ui, th, &cat.t("ai.settings.cloud_note"));
         }
     }
-    if s.listed_from.as_deref() == s.draft.get(s.sel).map(|p| p.id.as_str()) && s.listed_from.is_some() {
+    if s.listed_from.as_deref() == s.draft.get(s.sel).map(|p| p.id.as_str())
+        && s.listed_from.is_some()
+    {
         kit::caption(ui, th, &cat.t("ai.settings.from_list"));
     }
     let missing = s.missing();
@@ -1162,36 +1196,36 @@ fn connections(
     // the status lines sit in a slot of fixed height, so the buttons below do not move when a
     // test result appears
     ui.scope(|ui| {
-    ui.set_min_height(STATUS_SLOT_H);
-    for k in &missing {
-        kit::caption(ui, th, &cat.t(k));
-    }
-    match &s.outcome {
-        Some(Outcome::Ok(key)) => {
-            ui.label(
-                egui::RichText::new(cat.t(key))
-                    .font(th.font(FontRole::Label))
-                    .color(th.c("success")),
-            );
+        ui.set_min_height(STATUS_SLOT_H);
+        for k in &missing {
+            kit::caption(ui, th, &cat.t(k));
         }
-        Some(Outcome::Failed { key, detail }) => {
-            kit::error_note(ui, th, &cat.t(key));
-            if let Some(h) = hint_of(cat, key) {
-                kit::caption(ui, th, &h);
+        match &s.outcome {
+            Some(Outcome::Ok(key)) => {
+                ui.label(
+                    egui::RichText::new(cat.t(key))
+                        .font(th.font(FontRole::Label))
+                        .color(th.c("success")),
+                );
             }
-            if let Some(d) = detail {
-                kit::caption(ui, th, d);
+            Some(Outcome::Failed { key, detail }) => {
+                kit::error_note(ui, th, &cat.t(key));
+                if let Some(h) = hint_of(cat, key) {
+                    kit::caption(ui, th, &h);
+                }
+                if let Some(d) = detail {
+                    kit::caption(ui, th, d);
+                }
             }
+            None if busy => kit::loading_state(ui, th, &cat.t("ai.settings.testing")),
+            None => {}
         }
-        None if busy => kit::loading_state(ui, th, &cat.t("ai.settings.testing")),
-        None => {}
-    }
-    if let Some(e) = &s.save_error {
-        kit::error_note(ui, th, e);
-    }
-    if blocked.is_some() {
-        kit::caption(ui, th, &block_reason);
-    }
+        if let Some(e) = &s.save_error {
+            kit::error_note(ui, th, e);
+        }
+        if blocked.is_some() {
+            kit::caption(ui, th, &block_reason);
+        }
     });
     kit::dialog_footer(ui, |ui| {
         let save_label = cat.t("ai.common.save");
@@ -1355,8 +1389,20 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         });
     let spent = connect::spent_of(m);
     ui.horizontal(|ui| {
-        kit::caption(ui, th, &cat.tf("ai.settings.spent", &[("n", &amount_text(spent, units::ui_decimal_mark()))]));
-        if spent > 0.0 && Button::quiet(&cat.t("ai.settings.spent_reset")).small().show(ui, th).clicked() {
+        kit::caption(
+            ui,
+            th,
+            &cat.tf(
+                "ai.settings.spent",
+                &[("n", &amount_text(spent, units::ui_decimal_mark()))],
+            ),
+        );
+        if spent > 0.0
+            && Button::quiet(&cat.t("ai.settings.spent_reset"))
+                .small()
+                .show(ui, th)
+                .clicked()
+        {
             let _ = m.set_ai_policy(connect::SPENT_KEY, "0");
         }
     });
@@ -1368,7 +1414,10 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         th,
         &cat.tf(
             "ai.settings.limits_defaults",
-            &[("tokens", &d.max_turn_tokens.to_string()), ("secs", &d.max_wall_s.to_string())],
+            &[
+                ("tokens", &d.max_turn_tokens.to_string()),
+                ("secs", &d.max_wall_s.to_string()),
+            ],
         ),
     );
     kit::section_title(ui, th, &cat.t("ai.settings.consents"));
@@ -1427,7 +1476,12 @@ fn mcp(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     mcp_server_button(ui, th, cat, acts);
 }
 
-fn mcp_server_button(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog, acts: &mut Vec<Action>) {
+fn mcp_server_button(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    cat: &ddc_ui::Catalog,
+    acts: &mut Vec<Action>,
+) {
     if Button::secondary(&cat.t("mcp.set.title"))
         .small()
         .show(ui, th)
@@ -1508,9 +1562,18 @@ mod tests {
         let read = || m.ai_policy("limits.max_cost").unwrap();
         assert_eq!(commit_limit(m, "limits.max_cost", "0,5", RU), Ok(true));
         assert_eq!(read().as_deref(), Some("0.5"));
-        assert_eq!(commit_limit(m, "limits.max_cost", "abc", RU), Err("ai.settings.num_bad"));
-        assert_eq!(commit_limit(m, "limits.max_cost", "0,7", EN), Err("ai.settings.num_comma"));
-        assert_eq!(commit_limit(m, "limits.max_cost", "-2", EN), Err("ai.settings.num_negative"));
+        assert_eq!(
+            commit_limit(m, "limits.max_cost", "abc", RU),
+            Err("ai.settings.num_bad")
+        );
+        assert_eq!(
+            commit_limit(m, "limits.max_cost", "0,7", EN),
+            Err("ai.settings.num_comma")
+        );
+        assert_eq!(
+            commit_limit(m, "limits.max_cost", "-2", EN),
+            Err("ai.settings.num_negative")
+        );
         assert_eq!(read().as_deref(), Some("0.5"), "old limit stays");
         assert_eq!(commit_limit(m, "limits.max_cost", "", EN), Ok(false));
         assert_eq!(read().as_deref(), Some("0.5"));
@@ -1544,20 +1607,42 @@ mod tests {
             context_tokens: c,
             max_output_tokens: c.map(|_| 32_000),
         };
-        s.take_models(vec![listed("a", Some(3.0), Some(15.0), Some(200_000)), listed("b", Some(1.0), None, None)]);
-        assert_eq!(s.price_in, price_text(Some(3.0), mark), "the chosen model's prices fill an empty form");
+        s.take_models(vec![
+            listed("a", Some(3.0), Some(15.0), Some(200_000)),
+            listed("b", Some(1.0), None, None),
+        ]);
+        assert_eq!(
+            s.price_in,
+            price_text(Some(3.0), mark),
+            "the chosen model's prices fill an empty form"
+        );
         assert_eq!(s.price_out, price_text(Some(15.0), mark));
         assert_eq!(s.draft[0].context_tokens, 200_000);
-        assert_eq!(s.draft[0].max_output_tokens, 32_000, "a listed output cap becomes the default");
+        assert_eq!(
+            s.draft[0].max_output_tokens, 32_000,
+            "a listed output cap becomes the default"
+        );
         s.price_in = price_text(Some(9.0), mark);
         s.take_models(vec![listed("a", Some(3.0), Some(15.0), None)]);
-        assert_eq!(s.price_in, price_text(Some(9.0), mark), "a typed price stays on a new list");
+        assert_eq!(
+            s.price_in,
+            price_text(Some(9.0), mark),
+            "a typed price stays on a new list"
+        );
         let m = listed("b", Some(1.0), None, None);
         let (mut pi, mut po) = (s.price_in.clone(), s.price_out.clone());
         adopt_listed(&mut s.draft[0], &m, &mut pi, &mut po, mark);
         assert_eq!(s.draft[0].model, "b");
-        assert_eq!(pi, price_text(Some(1.0), mark), "picking a model brings its price");
-        assert_eq!(po, price_text(Some(15.0), mark), "an unreported price stays");
+        assert_eq!(
+            pi,
+            price_text(Some(1.0), mark),
+            "picking a model brings its price"
+        );
+        assert_eq!(
+            po,
+            price_text(Some(15.0), mark),
+            "an unreported price stays"
+        );
     }
 
     #[test]
@@ -1577,10 +1662,16 @@ mod tests {
         s.take_models(vec![big.clone()]);
         assert_eq!(s.price_in, "1", "the typed price stays");
         assert_eq!(s.draft[0].context_tokens, 1_000_000);
-        assert_eq!(s.draft[0].max_output_tokens, MAX_OUTPUT_DEFAULT, "capped, not left at 4096");
+        assert_eq!(
+            s.draft[0].max_output_tokens, MAX_OUTPUT_DEFAULT,
+            "capped, not left at 4096"
+        );
         s.draft[0].max_output_tokens = 9_000;
         s.take_models(vec![big]);
-        assert_eq!(s.draft[0].max_output_tokens, 9_000, "a value of the person stays");
+        assert_eq!(
+            s.draft[0].max_output_tokens, 9_000,
+            "a value of the person stays"
+        );
     }
 
     #[test]
@@ -1594,7 +1685,11 @@ mod tests {
         p.price_out_per_mtok = Some(2.0);
         s.draft = vec![p];
         s.commit_form();
-        assert_eq!(s.draft[0].price_out_per_mtok, Some(2.0), "refused text does not drop the price");
+        assert_eq!(
+            s.draft[0].price_out_per_mtok,
+            Some(2.0),
+            "refused text does not drop the price"
+        );
         assert_eq!(s.price_out, "abc", "typed text stays");
     }
 
@@ -1666,17 +1761,27 @@ mod tests {
         let mut acts = Vec::new();
         let mut centre = egui::Pos2::ZERO;
         let mut frame = |ev: Vec<egui::Event>, acts: &mut Vec<Action>, centre: &mut egui::Pos2| {
-            let input = egui::RawInput { events: ev, ..Default::default() };
+            let input = egui::RawInput {
+                events: ev,
+                ..Default::default()
+            };
             let _ = ctx.run(input, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
                     // the panel's own rect fills the screen; the scope's rect is the button's
-                    let r = ui.scope(|ui| mcp_server_button(ui, &th, &cat, acts)).response.rect;
+                    let r = ui
+                        .scope(|ui| mcp_server_button(ui, &th, &cat, acts))
+                        .response
+                        .rect;
                     *centre = r.center();
                 });
             });
         };
         frame(vec![], &mut acts, &mut centre);
-        frame(vec![egui::Event::PointerMoved(centre)], &mut acts, &mut centre);
+        frame(
+            vec![egui::Event::PointerMoved(centre)],
+            &mut acts,
+            &mut centre,
+        );
         let btn = |pressed, pos| egui::Event::PointerButton {
             pos,
             button: egui::PointerButton::Primary,
@@ -1706,16 +1811,28 @@ mod tests {
     #[test]
     fn settings_ping_ok_and_models_show_outcome() {
         assert_eq!(
-            settle(Ok(JobMsg::Tested { tool: true, models: None })),
+            settle(Ok(JobMsg::Tested {
+                tool: true,
+                models: None
+            })),
             Some(Settled::Done(Outcome::Ok("ai.settings.test_ok")))
         );
         assert_eq!(
-            settle(Ok(JobMsg::Tested { tool: true, models: Some(vec![ModelInfo::named("m")]) })),
-            Some(Settled::Models(vec![ModelInfo::named("m")], Outcome::Ok("ai.settings.test_ok"))),
+            settle(Ok(JobMsg::Tested {
+                tool: true,
+                models: Some(vec![ModelInfo::named("m")])
+            })),
+            Some(Settled::Models(
+                vec![ModelInfo::named("m")],
+                Outcome::Ok("ai.settings.test_ok")
+            )),
             "a test also brings the model list"
         );
         assert_eq!(
-            settle(Ok(JobMsg::Tested { tool: false, models: None })),
+            settle(Ok(JobMsg::Tested {
+                tool: false,
+                models: None
+            })),
             Some(Settled::Done(Outcome::Ok("ai.settings.test_no_tool")))
         );
         assert_eq!(
@@ -1862,7 +1979,10 @@ mod tests {
             }
         }
         assert!(!en.t("ai.state.no_profile").to_lowercase().contains("model"));
-        assert!(!en.t("ai.state.error").to_lowercase().contains("did not work"));
+        assert!(!en
+            .t("ai.state.error")
+            .to_lowercase()
+            .contains("did not work"));
     }
 
     #[test]
@@ -1910,7 +2030,10 @@ mod tests {
     #[test]
     fn the_executor_model_is_a_setting_of_the_connection_and_empty_means_none() {
         let mut s = one_profile();
-        assert!(s.draft[0].executor.is_none(), "default: one model for every step");
+        assert!(
+            s.draft[0].executor.is_none(),
+            "default: one model for every step"
+        );
         s.exec_model = " small ".into();
         s.exec_price_in = "2".into();
         s.commit_form();
@@ -1921,7 +2044,10 @@ mod tests {
         // a refused price keeps the old one and blocks Save, like the main prices
         s.exec_price_in = "abc".into();
         s.commit_form();
-        assert_eq!(s.draft[0].executor.as_ref().unwrap().price_in_per_mtok, Some(2.0));
+        assert_eq!(
+            s.draft[0].executor.as_ref().unwrap().price_in_per_mtok,
+            Some(2.0)
+        );
         assert!(s.save_blocked().is_some());
         s.exec_model.clear();
         s.commit_form();
@@ -2018,7 +2144,10 @@ mod tests {
             Ok(())
         });
         assert!(r.is_ok());
-        assert!(!written.is_empty() && !written.contains(FAKE_KEY), "{written}");
+        assert!(
+            !written.is_empty() && !written.contains(FAKE_KEY),
+            "{written}"
+        );
         // a typed key wins over the one in the address
         let mut p = s.draft[0].clone();
         p.base_url = "https://h.test/v1?token=other-SECRET-1".into();

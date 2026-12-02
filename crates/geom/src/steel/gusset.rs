@@ -164,7 +164,8 @@ fn node(k: &mut Kit, hosts: &[&Bar], webs: &[&Bar], first: usize) -> Result<(), 
     }
     let mut sb: Vec<f64> = vec![0.0; ws.len()];
     for (i, w) in ws.iter().enumerate() {
-        let r = sizes[i].hex_r().max(sizes[i].w_od / 2.0) + k.cat.spacing.face_clear + lines[i].abs();
+        let r =
+            sizes[i].hex_r().max(sizes[i].w_od / 2.0) + k.cat.spacing.face_clear + lines[i].abs();
         let mut s = (y0 + gap + w.half * w.d.x.abs()) / w.d.y.max(1e-6);
         if let Some((sx, xf)) = x_face {
             let dx = w.d.x * sx;
@@ -369,7 +370,9 @@ fn bolt_line(k: &Kit, w: &Web, nrm: V3, tg: f64) -> Result<(BoltSize, f64), Conn
         // the checker's test: head and nut samples must stay out of the member's material
         let tm = (bar.t0 + bar.t1) / 2.0;
         let fits = |u: f64| -> bool {
-            let (Some(c), Some((lo, hi))) = (span(u, 0.0), span(u, r)) else { return false };
+            let (Some(c), Some((lo, hi))) = (span(u, 0.0), span(u, r)) else {
+                return false;
+            };
             // a face sloping under the head would leave it bearing on an edge: bound the gap
             if [-e, e].iter().any(|d| span(u + d, 0.0).is_none()) || hi - lo > c.1 - c.0 + 2.0 * r {
                 return false;
@@ -411,15 +414,31 @@ fn bolt_line(k: &Kit, w: &Web, nrm: V3, tg: f64) -> Result<(BoltSize, f64), Conn
 /// `p` along unit `nn`, as (min, max) of the line parameter; None when the line misses it.
 fn stack(bar: &Bar, p: V2, nn: V2, r: f64) -> Option<(f64, f64)> {
     let ls = v2(-nn.y, nn.x);
-    let mut t: Vec<f64> = bar.cut_line(p, nn).into_iter().flat_map(|(a, b)| [a, b]).collect();
+    let mut t: Vec<f64> = bar
+        .cut_line(p, nn)
+        .into_iter()
+        .flat_map(|(a, b)| [a, b])
+        .collect();
     if t.is_empty() {
         return None;
     }
     for d in [-r, r] {
-        t.extend(bar.cut_line(p + ls * d, nn).into_iter().flat_map(|(a, b)| [a, b]));
+        t.extend(
+            bar.cut_line(p + ls * d, nn)
+                .into_iter()
+                .flat_map(|(a, b)| [a, b]),
+        );
     }
-    t.extend(bar.outer.iter().filter(|v| (**v - p).dot(ls).abs() <= r).map(|v| (*v - p).dot(nn)));
-    Some((t.iter().cloned().fold(f64::MAX, f64::min), t.iter().cloned().fold(f64::MIN, f64::max)))
+    t.extend(
+        bar.outer
+            .iter()
+            .filter(|v| (**v - p).dot(ls).abs() <= r)
+            .map(|v| (*v - p).dot(nn)),
+    );
+    Some((
+        t.iter().cloned().fold(f64::MAX, f64::min),
+        t.iter().cloned().fold(f64::MIN, f64::max),
+    ))
 }
 
 /// Bolt for a web member: by its depth, small enough for the edge distance across its width.

@@ -238,7 +238,10 @@ pub fn run(ed: &mut Editor, req: &Request) -> Report {
     let cfg = SessionCfg {
         provider: req.provider.clone(),
         // no snapshots are allowed here: the model is not offered a picture tool the gate refuses
-        profile: Profile { images: false, ..req.profile.clone() },
+        profile: Profile {
+            images: false,
+            ..req.profile.clone()
+        },
         limits: limits.clone(),
         session: format!("cli-{}", std::process::id()),
         allow_snapshots: Arc::new(AtomicBool::new(false)),
@@ -291,7 +294,9 @@ pub fn run(ed: &mut Editor, req: &Request) -> Report {
             *failed_at.borrow_mut() = Some(e.to_string());
             break;
         }
-        let goes_on = limit_hit.get().is_some_and(|w| matches!(w, "steps" | "tool_calls" | "tokens" | "wall"));
+        let goes_on = limit_hit
+            .get()
+            .is_some_and(|w| matches!(w, "steps" | "tool_calls" | "tokens" | "wall"));
         if !goes_on || left == 0 || failed_at.borrow().is_some() {
             break;
         }
@@ -313,7 +318,13 @@ pub fn run(ed: &mut Editor, req: &Request) -> Report {
             .collect();
     }
     // a plan a limit cut short is not applied unless asked for: it may lack parts
-    if req.apply && failed.is_none() && !over && !r.items.is_empty() && r.limit.is_some() && !req.apply_partial {
+    if req.apply
+        && failed.is_none()
+        && !over
+        && !r.items.is_empty()
+        && r.limit.is_some()
+        && !req.apply_partial
+    {
         r.held_partial = true;
     } else if req.apply && failed.is_none() && !over && !r.items.is_empty() {
         if ready_to_apply(&mut s, ed, req.turn_timeout, req.allow_large) {
@@ -345,9 +356,18 @@ pub struct ToolReport {
 
 /// One catalog tool, no model and no window: a read answers, a write queues plan items. With
 /// `out` the items are applied to a copy of `project` as one undo step and saved there.
-pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &serde_json::Value) -> ToolReport {
+pub fn call_tool(
+    project: Option<&Path>,
+    out: Option<&Path>,
+    name: &str,
+    args: &serde_json::Value,
+) -> ToolReport {
     use crate::ai::session::pure_exec::PureRun;
-    let fail = |e: String| ToolReport { text: e, is_error: true, ..ToolReport::default() };
+    let fail = |e: String| ToolReport {
+        text: e,
+        is_error: true,
+        ..ToolReport::default()
+    };
     let mut ed = match open(project) {
         Ok(e) => e,
         Err(e) => return fail(e),
@@ -379,11 +399,19 @@ pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &
         }
     };
     let o = run.call(name, args);
-    let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items(), saved: false };
+    let mut r = ToolReport {
+        text: o.text,
+        is_error: o.is_error,
+        items: run.items(),
+        saved: false,
+    };
     if let (Some(out), false, true) = (out, r.is_error, r.items > 0) {
-        match crate::ai::exec::apply(&mut ed, &run.compiled()).map_err(|e| format!("apply: {e:?}")).and_then(|_| {
-            ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
-        }) {
+        match crate::ai::exec::apply(&mut ed, &run.compiled())
+            .map_err(|e| format!("apply: {e:?}"))
+            .and_then(|_| {
+                ed.save_project_as(out)
+                    .map_err(|e| format!("{}: {e:?}", out.display()))
+            }) {
             Ok(()) => r.saved = true,
             Err(e) => {
                 r.text = e;
@@ -493,7 +521,9 @@ mod tests {
         let _ = run(&mut ed, &q);
         let asked = p.requests();
         assert!(!asked.is_empty());
-        assert!(asked.iter().all(|r| r.tools.iter().all(|t| t.name != "view_snapshot")));
+        assert!(asked
+            .iter()
+            .all(|r| r.tools.iter().all(|t| t.name != "view_snapshot")));
     }
 
     #[test]
@@ -502,8 +532,15 @@ mod tests {
         let before = ops(&ed);
         let r = run(&mut ed, &req(ScriptedProvider::new(long_run(30)), true));
         assert_eq!(r.limit, Some("steps"), "{r:?}");
-        assert!(r.held_partial && r.applied.is_none() && r.failed.is_none(), "{r:?}");
-        assert!(r.items.len() >= 20, "every finished part stays in the plan: {}", r.items.len());
+        assert!(
+            r.held_partial && r.applied.is_none() && r.failed.is_none(),
+            "{r:?}"
+        );
+        assert!(
+            r.items.len() >= 20,
+            "every finished part stays in the plan: {}",
+            r.items.len()
+        );
         assert_eq!(ops(&ed), before);
         let mut ed = editor();
         let mut q = req(ScriptedProvider::new(long_run(30)), true);
@@ -525,18 +562,34 @@ mod tests {
         let p = ScriptedProvider::new(script);
         let mut ed = editor();
         let r = run(&mut ed, &req(p.clone(), false));
-        assert_eq!((r.limit, r.failed.as_deref()), (Some("steps"), None), "{r:?}");
+        assert_eq!(
+            (r.limit, r.failed.as_deref()),
+            (Some("steps"), None),
+            "{r:?}"
+        );
         assert!(r.blocked.is_empty(), "a refused call blocks nothing: {r:?}");
-        assert!(r.items.len() >= 19 && !r.items.iter().any(|t| t == "Bad"), "{:?}", r.items);
+        assert!(
+            r.items.len() >= 19 && !r.items.iter().any(|t| t == "Bad"),
+            "{:?}",
+            r.items
+        );
         let asked = p.requests();
-        let parts = |i: usize| asked[i].messages.iter().flat_map(|m| m.parts.iter()).collect::<Vec<_>>();
+        let parts = |i: usize| {
+            asked[i]
+                .messages
+                .iter()
+                .flat_map(|m| m.parts.iter())
+                .collect::<Vec<_>>()
+        };
         let last = parts(asked.len() - 1);
         assert!(
             (0..asked.len()).any(|i| parts(i).iter().any(|x| matches!(x, ddc_ai::Part::ToolResult { content, is_error: true, .. } if content.contains("zzz_extra_key")))),
             "the reason of the refusal reaches the model"
         );
         assert!(
-            last.iter().any(|x| matches!(x, ddc_ai::Part::Text(t) if t.starts_with("This is your last step"))),
+            last.iter().any(
+                |x| matches!(x, ddc_ai::Part::Text(t) if t.starts_with("This is your last step"))
+            ),
             "the step limit asks for the final report"
         );
     }
@@ -640,7 +693,11 @@ mod tests {
         let args = json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]});
         let r = call_tool(None, None, "create_elements", &args);
         assert!(!r.is_error, "{}", r.text);
-        assert_eq!((r.items, r.saved), (1, false), "queued, nothing written without --out");
+        assert_eq!(
+            (r.items, r.saved),
+            (1, false),
+            "queued, nothing written without --out"
+        );
         let out = std::env::temp_dir().join(format!("ddc-tool-out-{}.ddc", std::process::id()));
         let _ = std::fs::remove_file(&out);
         let r = call_tool(None, Some(&out), "create_elements", &args);

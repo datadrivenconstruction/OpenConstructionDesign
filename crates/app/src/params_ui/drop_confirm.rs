@@ -78,7 +78,11 @@ pub(super) fn modal(ctx: &egui::Context, p: &Pending, ru: bool) -> Option<Ask> {
     let out = kit::modal_dialog("xs45.drop", ctx, |ui| {
         ui.set_width(th.d().row * 16.0);
         kit::modal_title(ui, tr("param_drop.title"));
-        ui.label(crate::tr_lang(ru, "param_drop.intro", &[("name", &p.spec.name)]));
+        ui.label(crate::tr_lang(
+            ru,
+            "param_drop.intro",
+            &[("name", &p.spec.name)],
+        ));
         for l in lines(p, ru) {
             ui.label(l);
         }
@@ -124,7 +128,10 @@ mod tests {
 
     fn enter() -> egui::RawInput {
         egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1280.0, 720.0),
+            )),
             events: vec![egui::Event::Key {
                 key: egui::Key::Enter,
                 physical_key: None,
@@ -240,7 +247,10 @@ mod tests {
         for ru in [false, true] {
             let l = lines(&p, ru);
             assert_eq!(l.len(), 1);
-            assert!(l[0].contains(category_name("door", ru)) && l[0].contains('3'), "{l:?}");
+            assert!(
+                l[0].contains(category_name("door", ru)) && l[0].contains('3'),
+                "{l:?}"
+            );
             assert!(!l[0].contains('{'), "{l:?}");
         }
     }
@@ -265,7 +275,9 @@ mod tests {
         let mut f = fixture();
         let mut pending = None;
         let _ = save_edit(&mut f.ed, &mut pending, f.pid, spec(&["wall", "window"]));
-        answer(&mut f.ed, &mut pending, Ask::Confirm).unwrap().unwrap();
+        answer(&mut f.ed, &mut pending, Ask::Confirm)
+            .unwrap()
+            .unwrap();
         assert!(pending.is_none());
         let left = f.ed.model.param_values(f.pid).unwrap();
         assert_eq!(left.len(), 2);
@@ -324,7 +336,14 @@ mod tests {
 
     #[test]
     fn strings_exist_in_both_languages() {
-        for key in ["param_drop.title", "param_drop.intro", "param_drop.line", "param_drop.undo", "param_drop.confirm", "param_drop.cancel"] {
+        for key in [
+            "param_drop.title",
+            "param_drop.intro",
+            "param_drop.line",
+            "param_drop.undo",
+            "param_drop.confirm",
+            "param_drop.cancel",
+        ] {
             let (en, ru) = (crate::tr_str(false, key), crate::tr_str(true, key));
             assert_ne!(en, key);
             assert_ne!(ru, key);

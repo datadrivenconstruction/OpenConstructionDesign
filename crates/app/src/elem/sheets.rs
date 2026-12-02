@@ -21,7 +21,11 @@ fn row_delete(table: &str) -> RowDelete {
     if let Some(x) = NO_ROW_DELETE.iter().find(|x| x.0 == table) {
         return RowDelete::Refused(x.1);
     }
-    match FAMILIES.iter().find(|f| f.table == table).map(|f| f.xf.delete) {
+    match FAMILIES
+        .iter()
+        .find(|f| f.table == table)
+        .map(|f| f.xf.delete)
+    {
         Some(Cap::No(_)) => RowDelete::Refused(EDITOR_ONLY),
         _ => RowDelete::Allowed,
     }
@@ -32,7 +36,9 @@ pub const EDITOR_ONLY: &str = "this element is deleted in the editor only";
 
 fn english(key: &str) -> String {
     static CAT: OnceLock<Catalog> = OnceLock::new();
-    let t = CAT.get_or_init(|| Catalog::new(Lang::En)).t_in(Lang::En, key);
+    let t = CAT
+        .get_or_init(|| Catalog::new(Lang::En))
+        .t_in(Lang::En, key);
     if t.is_empty() || t == key {
         key.rsplit('.').next().unwrap_or(key).replace('_', " ")
     } else {

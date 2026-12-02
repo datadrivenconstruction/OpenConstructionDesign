@@ -29,7 +29,8 @@ fn layer(material: &str, thickness: f64) -> LayerSpec {
 /// A wall type and a slab type that both carry a "brick" layer.
 fn fixture() -> Model {
     let mut m = Model::open(":memory:").unwrap();
-    m.add_wall_type("W", &[layer("brick", 0.2), layer("plaster", 0.02)]).unwrap();
+    m.add_wall_type("W", &[layer("brick", 0.2), layer("plaster", 0.02)])
+        .unwrap();
     m.add_slab_type("S", &[layer("brick", 0.1)]).unwrap();
     m
 }
@@ -42,7 +43,11 @@ fn export(m: &Model, name: &str) -> PathBuf {
 
 fn grid(p: &Path, sheet: &str) -> Grid {
     let mut wb: Xlsx<_> = open_workbook(p).unwrap();
-    wb.worksheet_range(sheet).unwrap().rows().map(|r| r.to_vec()).collect()
+    wb.worksheet_range(sheet)
+        .unwrap()
+        .rows()
+        .map(|r| r.to_vec())
+        .collect()
 }
 
 fn num(d: &Data) -> f64 {
@@ -78,12 +83,18 @@ fn cell(g: &Grid, name: &str, header: &str) -> Data {
 }
 
 fn ops(m: &Model) -> i64 {
-    m.sql().query_row("SELECT count(*) FROM op", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT count(*) FROM op", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn texts(m: &Model, sql: &str) -> Vec<String> {
     let mut st = m.sql().prepare(sql).unwrap();
-    let v = st.query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
+    let v = st
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(|x| x.unwrap())
+        .collect();
     v
 }
 
@@ -110,7 +121,10 @@ fn material_props_roundtrip() {
     assert_eq!(num(&cell(&g, "concrete", H_COND)), 1.5);
     assert_eq!(num(&cell(&g, "concrete", H_HEAT)), 900.0);
     assert_eq!(cell(&g, "concrete", "note").to_string(), "C30/37");
-    assert!(matches!(cell(&g, "wood", H_COLOR), Data::Empty), "no colour = empty cell");
+    assert!(
+        matches!(cell(&g, "wood", H_COLOR), Data::Empty),
+        "no colour = empty cell"
+    );
     let mut wb: Xlsx<_> = open_workbook(&p).unwrap();
     let base = baseline::read(&mut wb).expect("baseline");
     assert!(base.has_id(MATERIALS, id_of(&m, "concrete")));
@@ -118,7 +132,10 @@ fn material_props_roundtrip() {
     // an untouched book is no edit and no undo step
     let before = ops(&m);
     let rep = import_xlsx(&mut m, &p).unwrap();
-    assert!(rep.applied && rep.changes.is_empty() && rep.rejected.is_empty(), "{rep:?}");
+    assert!(
+        rep.applied && rep.changes.is_empty() && rep.rejected.is_empty(),
+        "{rep:?}"
+    );
     assert_eq!(ops(&m), before);
 
     // every value of one row and the colour of another change in one undo step
@@ -142,7 +159,10 @@ fn material_props_roundtrip() {
     let c2 = spec(&m, "concrete");
     assert_eq!(c2.color, Some(0xA0B0C0));
     assert_eq!(c2.hatch, "dots");
-    assert_eq!((c2.density, c2.conductivity, c2.specific_heat), (Some(2300.0), Some(1.2), Some(880.0)));
+    assert_eq!(
+        (c2.density, c2.conductivity, c2.specific_heat),
+        (Some(2300.0), Some(1.2), Some(880.0))
+    );
     assert_eq!(c2.note, "C25/30");
     assert_eq!(spec(&m, "wood").color, Some(0x00FF00));
 
@@ -184,33 +204,69 @@ fn material_rename_updates_layers() {
     });
     let before = ops(&m);
     let rep = import_xlsx(&mut m, &q).unwrap();
-    assert!(rep.applied && rep.blocking() == 0 && rep.rejected.is_empty(), "{rep:?}");
-    assert_eq!(ops(&m), before + 1, "rename and every reference in one step");
-    assert_eq!(m.material("clinker").unwrap().id, brick, "the row keeps its id");
+    assert!(
+        rep.applied && rep.blocking() == 0 && rep.rejected.is_empty(),
+        "{rep:?}"
+    );
+    assert_eq!(
+        ops(&m),
+        before + 1,
+        "rename and every reference in one step"
+    );
+    assert_eq!(
+        m.material("clinker").unwrap().id,
+        brick,
+        "the row keeps its id"
+    );
     for sql in [
         "SELECT material FROM wall_type_layer WHERE pos=0",
         "SELECT material FROM slab_type_layer WHERE pos=0",
     ] {
         assert_eq!(texts(&m, sql), vec!["clinker".to_string()], "{sql}");
     }
-    assert_eq!(texts(&m, "SELECT material FROM wall_type_layer WHERE pos=1"), vec!["plaster".to_string()]);
+    assert_eq!(
+        texts(&m, "SELECT material FROM wall_type_layer WHERE pos=1"),
+        vec!["plaster".to_string()]
+    );
 
     // the next book shows the new name on the layer sheets and in the dropdown list
     let styled = tmp("mat_ren_styled");
-    export_xlsx_styled(&m, &styled, &styled, Units::Metric, &[], &Style::professional(HashMap::new()))
-        .unwrap();
+    export_xlsx_styled(
+        &m,
+        &styled,
+        &styled,
+        Units::Metric,
+        &[],
+        &Style::professional(HashMap::new()),
+    )
+    .unwrap();
     for sh in [LAYERS, SLAB_LAYERS] {
         let g = grid(&styled, sh);
         // captions of a styled book follow the key: "Material"
         let c = col(&g, "Material");
-        assert!(g.iter().skip(1).any(|r| r[c].to_string() == "clinker"), "{sh}");
-        assert!(!g.iter().skip(1).any(|r| r[c].to_string() == "brick"), "{sh}");
+        assert!(
+            g.iter().skip(1).any(|r| r[c].to_string() == "clinker"),
+            "{sh}"
+        );
+        assert!(
+            !g.iter().skip(1).any(|r| r[c].to_string() == "brick"),
+            "{sh}"
+        );
     }
     let lists = grid(&styled, LISTS);
-    let mats = lists[0].iter().position(|d| d.to_string() == "materials").unwrap();
+    let mats = lists[0]
+        .iter()
+        .position(|d| d.to_string() == "materials")
+        .unwrap();
     let names: Vec<String> = lists.iter().skip(1).map(|r| r[mats].to_string()).collect();
-    assert!(names.iter().any(|n| n == "clinker") && !names.iter().any(|n| n == "brick"), "{names:?}");
-    let hatches = lists[0].iter().position(|d| d.to_string() == "hatches").unwrap();
+    assert!(
+        names.iter().any(|n| n == "clinker") && !names.iter().any(|n| n == "brick"),
+        "{names:?}"
+    );
+    let hatches = lists[0]
+        .iter()
+        .position(|d| d.to_string() == "hatches")
+        .unwrap();
     assert_eq!(lists[1][hatches].to_string(), "none");
 
     // a layer cell edited on the Layers sheet to the new name goes through the same batch
@@ -286,22 +342,39 @@ fn material_bad_color_refused_per_cell() {
     assert_eq!(why(H_DENSITY), "value must be 0 or more, got -5");
     assert!(why(H_COND).starts_with("not a number"));
     let glass = row_named(&g, "glass") as u32 + 1;
-    assert!(rep.rejected.iter().any(|x| x.row == glass && x.reason.starts_with("not a colour")));
+    assert!(rep
+        .rejected
+        .iter()
+        .any(|x| x.row == glass && x.reason.starts_with("not a colour")));
     let fresh = row_named(&g, "Fresh") as u32 + 1;
-    let f = rep.rejected.iter().find(|x| x.row == fresh).expect("new row refused");
-    assert_eq!(f.reason, "creating materials from a workbook is not supported");
+    let f = rep
+        .rejected
+        .iter()
+        .find(|x| x.row == fresh)
+        .expect("new row refused");
+    assert_eq!(
+        f.reason,
+        "creating materials from a workbook is not supported"
+    );
     assert_eq!(m.material("Fresh").unwrap().id, 0, "no material was made");
     // refused cells keep the model value, the good cell of the same row applies
     let now = spec(&m, "concrete");
     assert_eq!(
         (now.color, now.hatch.as_str(), now.density, now.conductivity),
-        (before_spec.color, before_spec.hatch.as_str(), before_spec.density, before_spec.conductivity)
+        (
+            before_spec.color,
+            before_spec.hatch.as_str(),
+            before_spec.density,
+            before_spec.conductivity
+        )
     );
     assert_eq!(now.note, "kept");
     assert_eq!(spec(&m, "glass").color, None);
     assert_eq!(ops(&m), before + 1);
     assert!(
-        !rep.changes.iter().any(|c| c.sheet == MATERIALS && c.column == H_COLOR),
+        !rep.changes
+            .iter()
+            .any(|c| c.sheet == MATERIALS && c.column == H_COLOR),
         "{:?}",
         rep.changes
     );
@@ -339,18 +412,32 @@ fn material_dup_name_refused() {
             .clone()
     };
     let b = refusal("brick");
-    assert_eq!((b.col, b.reason.as_str()), (name_col, "duplicate material name 'concrete'"));
+    assert_eq!(
+        (b.col, b.reason.as_str()),
+        (name_col, "duplicate material name 'concrete'")
+    );
     for n in ["wood", "steel"] {
         let x = refusal(n);
-        assert_eq!((x.col, x.reason.as_str()), (name_col, "duplicate material name 'Same'"), "{n}");
+        assert_eq!(
+            (x.col, x.reason.as_str()),
+            (name_col, "duplicate material name 'Same'"),
+            "{n}"
+        );
     }
     assert_eq!(refusal("glass").reason, "value required");
     assert_eq!(ops(&m), before, "nothing is left to apply");
     for n in ["brick", "wood", "steel", "glass"] {
         assert!(m.material(n).unwrap().id > 0, "{n} keeps its name");
     }
-    assert!(!rep.changes.iter().any(|c| c.sheet == MATERIALS), "{:?}", rep.changes);
-    assert_eq!(texts(&m, "SELECT material FROM wall_type_layer WHERE pos=0"), vec!["brick".to_string()]);
+    assert!(
+        !rep.changes.iter().any(|c| c.sheet == MATERIALS),
+        "{:?}",
+        rep.changes
+    );
+    assert_eq!(
+        texts(&m, "SELECT material FROM wall_type_layer WHERE pos=0"),
+        vec!["brick".to_string()]
+    );
 
     // a refused name does not block the other cells of its row
     let q2 = tmp("mat_dup_dst2");
@@ -386,13 +473,23 @@ fn material_conflict_per_cell() {
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(rep.applied, "{rep:?}");
     let g = grid(&q, MATERIALS);
-    let want = vec![(MATERIALS.to_string(), row_named(&g, "concrete") as u32 + 1, col(&g, H_DENSITY) as u32 + 1)];
-    let got: Vec<(String, u32, u32)> =
-        rep.conflicts.iter().map(|c| (c.sheet.clone(), c.row, c.col)).collect();
+    let want = vec![(
+        MATERIALS.to_string(),
+        row_named(&g, "concrete") as u32 + 1,
+        col(&g, H_DENSITY) as u32 + 1,
+    )];
+    let got: Vec<(String, u32, u32)> = rep
+        .conflicts
+        .iter()
+        .map(|c| (c.sheet.clone(), c.row, c.col))
+        .collect();
     assert_eq!(got, want, "{:?}", rep.conflicts);
     assert!(rep.conflicts.iter().all(|c| !c.take_book));
     let now = spec(&m, "concrete");
-    assert_eq!((now.density, now.note.as_str()), (Some(2500.0), "book note"));
+    assert_eq!(
+        (now.density, now.note.as_str()),
+        (Some(2500.0), "book note")
+    );
 
     // a re-export keeps the book value of the kept cell, so the conflict is found again
     let r = tmp("mat_conf_again");
@@ -409,7 +506,10 @@ fn material_conflict_per_cell() {
         ..Take::default()
     };
     let rep = baseline::with_take(&all, || import_xlsx(&mut m, &r)).unwrap();
-    assert!(rep.applied && rep.conflicts.iter().all(|c| c.take_book), "{rep:?}");
+    assert!(
+        rep.applied && rep.conflicts.iter().all(|c| c.take_book),
+        "{rep:?}"
+    );
     assert_eq!(ops(&m), before + 1);
     assert_eq!(spec(&m, "concrete").density, Some(2600.0));
 }
@@ -432,14 +532,26 @@ fn unknown_layer_material_warned_not_refused() {
     let mut m = fixture();
     let q = layer_typo_book(&m, "Concret", "mat_typo");
     let rep = import_xlsx(&mut m, &q).unwrap();
-    assert!(rep.applied && rep.rejected.is_empty() && rep.blocking() == 0, "{rep:?}");
+    assert!(
+        rep.applied && rep.rejected.is_empty() && rep.blocking() == 0,
+        "{rep:?}"
+    );
     // still accepted as before
-    assert_eq!(texts(&m, "SELECT material FROM wall_type_layer WHERE pos=0"), vec!["Concret".to_string()]);
-    assert_eq!(texts(&m, "SELECT material FROM slab_type_layer WHERE pos=0"), vec!["Concret".to_string()]);
+    assert_eq!(
+        texts(&m, "SELECT material FROM wall_type_layer WHERE pos=0"),
+        vec!["Concret".to_string()]
+    );
+    assert_eq!(
+        texts(&m, "SELECT material FROM slab_type_layer WHERE pos=0"),
+        vec!["Concret".to_string()]
+    );
     let sheets: Vec<&str> = rep.warnings.iter().map(|w| w.sheet.as_str()).collect();
     assert_eq!(sheets, vec![LAYERS, SLAB_LAYERS], "{:?}", rep.warnings);
     for w in &rep.warnings {
-        assert_eq!(w.reason, "material Concret is not in Materials: a new material will be used");
+        assert_eq!(
+            w.reason,
+            "material Concret is not in Materials: a new material will be used"
+        );
         assert!(w.col > 0 && !w.column.is_empty(), "{w:?}");
     }
 }
@@ -486,7 +598,11 @@ fn swap_refusal_names_swap() {
     let g = grid(&p, MATERIALS);
     for n in ["wood", "steel"] {
         let r = row_named(&g, n) as u32 + 1;
-        let x = rep.rejected.iter().find(|x| x.sheet == MATERIALS && x.row == r).unwrap();
+        let x = rep
+            .rejected
+            .iter()
+            .find(|x| x.sheet == MATERIALS && x.row == r)
+            .unwrap();
         assert_eq!(x.reason, swap, "{n}");
     }
     assert!(m.material("wood").unwrap().id > 0 && m.material("steel").unwrap().id > 0);
@@ -500,7 +616,13 @@ fn swap_refusal_names_swap() {
         }
     });
     let rep = import_xlsx(&mut m, &q2).unwrap();
-    assert!(rep.rejected.iter().any(|x| x.reason == "duplicate material name 'steel'"), "{:?}", rep.rejected);
+    assert!(
+        rep.rejected
+            .iter()
+            .any(|x| x.reason == "duplicate material name 'steel'"),
+        "{:?}",
+        rep.rejected
+    );
 }
 
 #[test]
@@ -508,7 +630,11 @@ fn warning_counted_in_preview() {
     let mut m = fixture();
     let q = layer_typo_book(&m, "Concret", "mat_prev");
     let before = ops(&m);
-    let ask = ImportOptions { apply: false, delete_missing: false, new_params: false };
+    let ask = ImportOptions {
+        apply: false,
+        delete_missing: false,
+        new_params: false,
+    };
     let rep = import_xlsx_with(&mut m, &q, ask).unwrap();
     assert!(!rep.applied && ops(&m) == before);
     assert_eq!(rep.warnings.len(), 2, "{:?}", rep.warnings);
@@ -523,10 +649,20 @@ fn library_hatch_in_use_is_in_the_dropdown() {
     b.hatch = "lib:brick".into();
     m.set_material("brick", &b).unwrap();
     let styled = tmp("mat_lib_hatch");
-    export_xlsx_styled(&m, &styled, &styled, Units::Metric, &[], &Style::professional(HashMap::new()))
-        .unwrap();
+    export_xlsx_styled(
+        &m,
+        &styled,
+        &styled,
+        Units::Metric,
+        &[],
+        &Style::professional(HashMap::new()),
+    )
+    .unwrap();
     let lists = grid(&styled, LISTS);
-    let h = lists[0].iter().position(|d| d.to_string() == "hatches").unwrap();
+    let h = lists[0]
+        .iter()
+        .position(|d| d.to_string() == "hatches")
+        .unwrap();
     let names: Vec<String> = lists.iter().skip(1).map(|r| r[h].to_string()).collect();
     assert!(names.iter().any(|n| n == "lib:brick"), "{names:?}");
     assert!(names.iter().any(|n| n == "none"), "built-ins stay");
@@ -555,7 +691,11 @@ fn rowless_material_is_listed_and_round_trips() {
     assert!(rep.rejected.is_empty(), "{rep:?}");
     assert!(rep.ignored.iter().all(|x| x.sheet != MATERIALS), "{rep:?}");
     assert_eq!(ops(&m), before);
-    assert_eq!(m.material("Tuff").unwrap().id, 0, "the untouched book makes no row");
+    assert_eq!(
+        m.material("Tuff").unwrap().id,
+        0,
+        "the untouched book makes no row"
+    );
 
     // an edited value gives it a row, in one undo step; the layer text stays
     let q = tmp("mat_rowless_dst");
@@ -585,7 +725,10 @@ fn rowless_material_with_a_row_since_export_is_skipped() {
     let p = export(&m, "mat_rowed_src");
     let mut now = spec(&m, "Tuff");
     now.density = Some(1700.0);
-    assert!(m.set_material("Tuff", &now).unwrap() > 0, "row made after the export");
+    assert!(
+        m.set_material("Tuff", &now).unwrap() > 0,
+        "row made after the export"
+    );
     let q = tmp("mat_rowed_dst");
     edit(&p, &q, |sh, g| {
         if sh == MATERIALS {
@@ -604,7 +747,10 @@ fn rowless_material_with_a_row_since_export_is_skipped() {
         .map(|x| x.reason.as_str())
         .collect();
     assert_eq!(why.len(), 1, "{rep:?}");
-    assert!(why[0].contains("Tuff") && why[0].contains("has an id now"), "{why:?}");
+    assert!(
+        why[0].contains("Tuff") && why[0].contains("has an id now"),
+        "{why:?}"
+    );
     assert_eq!(ops(&m), before, "nothing written");
     assert_eq!(m.material("Tuff").unwrap().spec.density, Some(1700.0));
 }
@@ -638,16 +784,35 @@ fn rowless_material_renamed_says_why() {
     assert_eq!(args, ["Tuff stone", "Tuff"], "{why:?}");
     assert!(!why[0].contains("not supported"), "{why:?}");
     assert_eq!(ops(&m), before, "nothing written");
-    assert_eq!(m.material("Tuff").unwrap().spec, want, "the material is untouched");
-    let names: Vec<String> = m.materials().unwrap().into_iter().map(|x| x.spec.name).collect();
-    assert!(!names.iter().any(|n| n == "Tuff stone"), "no material was made: {names:?}");
+    assert_eq!(
+        m.material("Tuff").unwrap().spec,
+        want,
+        "the material is untouched"
+    );
+    let names: Vec<String> = m
+        .materials()
+        .unwrap()
+        .into_iter()
+        .map(|x| x.spec.name)
+        .collect();
+    assert!(
+        !names.iter().any(|n| n == "Tuff stone"),
+        "no material was made: {names:?}"
+    );
     // the reason reads in both languages with the same substitutions
     let cat = |src: &str| -> HashMap<String, String> { serde_json::from_str(src).unwrap() };
     let en = cat(include_str!("../../../ui/data/i18n/en/xl.json"));
     let ru = cat(include_str!("../../../ui/data/i18n/ru/xl.json"));
     let (key, tpl) = super::msg::MAT_RENAMED;
-    assert_eq!(en.get(key).map(String::as_str), Some(tpl), "en text is the template");
+    assert_eq!(
+        en.get(key).map(String::as_str),
+        Some(tpl),
+        "en text is the template"
+    );
     let r = &ru[key];
-    assert!(r.chars().any(|c| ('\u{400}'..='\u{4FF}').contains(&c)), "{r}");
+    assert!(
+        r.chars().any(|c| ('\u{400}'..='\u{4FF}').contains(&c)),
+        "{r}"
+    );
     assert_eq!(tpl.matches("{}").count(), r.matches("{}").count(), "{r}");
 }

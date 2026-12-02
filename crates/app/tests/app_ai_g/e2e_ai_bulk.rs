@@ -189,7 +189,10 @@ fn a_locked_value_stops_the_ai_item_and_says_why() {
     assert!(results[0].0.contains("locked"), "{results:?}");
     assert!(s.plan().is_none());
     assert_eq!(live_hash(&h.ed.model), before);
-    assert_eq!(doors_with(&h.ed, "fire rating", "EI15"), BTreeSet::from([door]));
+    assert_eq!(
+        doors_with(&h.ed, "fire rating", "EI15"),
+        BTreeSet::from([door])
+    );
     assert!(doors_with(&h.ed, "fire rating", "EI30").is_empty());
 }
 
@@ -202,7 +205,10 @@ fn a_level_number_counts_by_elevation_and_a_quoted_name_is_exact() {
         &mut h.ed,
         vec![
             tool("query_elements", json!({"filter": "door level=3"})),
-            tool("query_elements", json!({"filter": "door level=\"Floor 3\""})),
+            tool(
+                "query_elements",
+                json!({"filter": "door level=\"Floor 3\""}),
+            ),
         ],
     );
     let results = tool_results(&provider);
@@ -403,9 +409,7 @@ fn doors_in_walls_refuse_a_type_with_a_clear_reason() {
 }
 
 fn type_material(ed: &Editor, table: &str, id: i64) -> (String, String) {
-    let q = |sql: String| -> i64 {
-        ed.model.sql().query_row(&sql, [id], |r| r.get(0)).unwrap()
-    };
+    let q = |sql: String| -> i64 { ed.model.sql().query_row(&sql, [id], |r| r.get(0)).unwrap() };
     match table {
         "wall" => {
             let t = q("SELECT wtype FROM wall WHERE id=?1".into());
@@ -425,7 +429,9 @@ fn type_material(ed: &Editor, table: &str, id: i64) -> (String, String) {
             let m: String = ed
                 .model
                 .sql()
-                .query_row("SELECT material FROM member_type WHERE id=?1", [t], |r| r.get(0))
+                .query_row("SELECT material FROM member_type WHERE id=?1", [t], |r| {
+                    r.get(0)
+                })
                 .unwrap();
             (t.to_string(), m)
         }
@@ -449,7 +455,9 @@ fn the_material_of_some_walls_changes_through_a_derived_type_and_leaves_the_rest
     let results = tool_results(&provider);
     assert!(!results[0].1, "{results:?}");
     apply_and_check(&mut s, &mut h.ed);
-    assert!(type_material(&h.ed, "wall", a).1.eq_ignore_ascii_case("Brick"));
+    assert!(type_material(&h.ed, "wall", a)
+        .1
+        .eq_ignore_ascii_case("Brick"));
     assert_eq!(type_material(&h.ed, "wall", b), before);
 }
 
@@ -486,7 +494,9 @@ fn the_material_of_columns_changes_the_same_way() {
     let results = tool_results(&provider);
     assert!(!results[0].1, "{results:?}");
     apply_and_check(&mut s, &mut h.ed);
-    assert!(type_material(&h.ed, "col", c1).1.eq_ignore_ascii_case("Timber"));
+    assert!(type_material(&h.ed, "col", c1)
+        .1
+        .eq_ignore_ascii_case("Timber"));
     assert_eq!(type_material(&h.ed, "col", c2), before);
 }
 
@@ -494,30 +504,41 @@ fn the_material_of_columns_changes_the_same_way() {
 fn the_material_of_a_roof_and_a_ceiling_changes_through_a_derived_type() {
     let mut h = house();
     let level = h.ed.level;
-    let st = h
-        .ed
-        .model
-        .add_slab_type(
-            "Shared deck",
-            &[ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 }],
-        )
-        .unwrap();
+    let st =
+        h.ed.model
+            .add_slab_type(
+                "Shared deck",
+                &[ddc_model::LayerSpec {
+                    material: "Concrete".into(),
+                    thickness: 0.2,
+                }],
+            )
+            .unwrap();
     let ring = |x: f64| vec![(x, 0.0), (x + 4.0, 0.0), (x + 4.0, 4.0), (x, 4.0)];
-    let roof = h
-        .ed
-        .model
-        .add_roof(&ddc_model::RoofSpec {
+    let roof =
+        h.ed.model
+            .add_roof(&ddc_model::RoofSpec {
+                level,
+                slab_type: st,
+                offset: 0.0,
+                overhang: 0.2,
+                fascia: 0.1,
+                kind: ddc_model::RoofKind::Footprint {
+                    ring: ring(30.0),
+                    slopes: vec![Some(30.0); 4],
+                    mansard: None,
+                },
+            })
+            .unwrap();
+    let ceil = |m: &mut Model, x: f64| {
+        m.add_ceiling(&ddc_model::CeilingSpec {
             level,
             slab_type: st,
-            offset: 0.0,
-            overhang: 0.2,
-            fascia: 0.1,
-            kind: ddc_model::RoofKind::Footprint { ring: ring(30.0), slopes: vec![Some(30.0); 4], mansard: None },
+            height: 2.7,
+            outer: ring(x),
+            holes: vec![],
         })
-        .unwrap();
-    let ceil = |m: &mut Model, x: f64| {
-        m.add_ceiling(&ddc_model::CeilingSpec { level, slab_type: st, height: 2.7, outer: ring(x), holes: vec![] })
-            .unwrap()
+        .unwrap()
     };
     let (c1, c2) = (ceil(&mut h.ed.model, 40.0), ceil(&mut h.ed.model, 50.0));
     h.ed.reload().unwrap();
@@ -525,7 +546,11 @@ fn the_material_of_a_roof_and_a_ceiling_changes_through_a_derived_type() {
         let t: i64 = ed
             .model
             .sql()
-            .query_row(&format!("SELECT stype FROM {table} WHERE id=?1"), [id], |r| r.get(0))
+            .query_row(
+                &format!("SELECT stype FROM {table} WHERE id=?1"),
+                [id],
+                |r| r.get(0),
+            )
             .unwrap();
         let m: String = ed
             .model
@@ -551,7 +576,10 @@ fn the_material_of_a_roof_and_a_ceiling_changes_through_a_derived_type() {
     apply_and_check(&mut s, &mut h.ed);
     let (rt, rm) = main(&h.ed, "roof", roof);
     let (ct, cm) = main(&h.ed, "ceiling", c1);
-    assert!(rm.eq_ignore_ascii_case("Timber") && cm.eq_ignore_ascii_case("Timber"), "{rm} {cm}");
+    assert!(
+        rm.eq_ignore_ascii_case("Timber") && cm.eq_ignore_ascii_case("Timber"),
+        "{rm} {cm}"
+    );
     assert_eq!(rt, ct, "one derived type serves both");
     assert_ne!(rt, st);
     assert_eq!(main(&h.ed, "ceiling", c2), before);

@@ -66,7 +66,12 @@ fn curtain_wall_aggregates_plates_and_mullions() {
     assert_eq!(t.matches(".CURTAIN_PANEL.").count(), 18);
     assert_eq!(t.matches(".MULLION.").count(), 45);
     // one aggregation lists all 63 parts
-    let agg = t.lines().filter(|l| l.contains("=IFCRELAGGREGATES(")).map(|l| l.matches('#').count()).max().unwrap();
+    let agg = t
+        .lines()
+        .filter(|l| l.contains("=IFCRELAGGREGATES("))
+        .map(|l| l.matches('#').count())
+        .max()
+        .unwrap();
     assert!(agg >= 63 + 2, "{agg}");
     // the drum facets are planar rectangles of one type
     assert_eq!(t.matches("'Type 1'").count(), 18);
@@ -75,7 +80,11 @@ fn curtain_wall_aggregates_plates_and_mullions() {
     assert!(t.contains("'Qto_PlateBaseQuantities'") && t.contains("'Qto_MemberBaseQuantities'"));
     assert!(count(&t, "IFCRELASSOCIATESMATERIAL") >= 1);
 
-    let opts = IfcOptions { schema: IfcSchema::Ifc2x3, timestamp: Some("2026-01-01T00:00:00".into()), ..Default::default() };
+    let opts = IfcOptions {
+        schema: IfcSchema::Ifc2x3,
+        timestamp: Some("2026-01-01T00:00:00".into()),
+        ..Default::default()
+    };
     let (t2, _) = export_ifc_with(&m, &opts).unwrap();
     clean(&t2);
     assert_eq!((count(&t2, "IFCPLATE"), count(&t2, "IFCMEMBER")), (18, 45));

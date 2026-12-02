@@ -134,14 +134,12 @@ fn open(a: &mut EditorApp) {
 /// The preview of `host`: None when its outline has no spike. Writes nothing.
 pub fn prepare(ed: &Editor, host: Host) -> Result<Option<Pending>, ddc_model::Error> {
     let before = host.rings(&ed.model)?;
-    Ok(host
-        .cleanup(&ed.model)?
-        .map(|(after, spikes)| Pending {
-            host,
-            before,
-            after,
-            spikes,
-        }))
+    Ok(host.cleanup(&ed.model)?.map(|(after, spikes)| Pending {
+        host,
+        before,
+        after,
+        spikes,
+    }))
 }
 
 pub fn set_pending(p: Option<Pending>) {
@@ -259,7 +257,11 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                 crate::tr_lang(ru, "outline_cleanup.done", &[("n", &p.spikes.to_string())])
             }
             Ok(Applied::Changed(fresh)) => {
-                let key = if fresh.is_some() { "outline_cleanup.changed" } else { p.host.none_key() };
+                let key = if fresh.is_some() {
+                    "outline_cleanup.changed"
+                } else {
+                    p.host.none_key()
+                };
                 set_pending(fresh);
                 crate::tr_lang(ru, key, &[])
             }
@@ -292,7 +294,8 @@ mod tests {
         };
         let s = m.add_slab(&spec).unwrap();
         let db = m.sql();
-        db.execute("DELETE FROM slab_vertex WHERE slab=?1", [s]).unwrap();
+        db.execute("DELETE FROM slab_vertex WHERE slab=?1", [s])
+            .unwrap();
         for (i, p) in spiked().iter().enumerate() {
             db.execute(
                 "INSERT INTO slab_vertex VALUES (?1,0,?2,?3,?4)",
@@ -322,16 +325,28 @@ mod tests {
         let s = legacy(&mut ed);
         let p = prepare(&ed, Host::Floor(s)).unwrap().expect("a spike");
         assert_eq!((p.spikes, p.before[0].clone()), (1, spiked()));
-        assert_eq!(ed.model.slab_rings(s).unwrap()[0], spiked(), "preview is read-only");
+        assert_eq!(
+            ed.model.slab_rings(s).unwrap()[0],
+            spiked(),
+            "preview is read-only"
+        );
         let undo = ed.can_undo();
         assert_eq!(apply(&mut ed, &p).unwrap(), Applied::Done);
         assert_eq!(ed.model.slab_rings(s).unwrap(), p.after);
         assert!(ed.can_undo());
         ed.undo();
-        assert_eq!(ed.model.slab_rings(s).unwrap()[0], spiked(), "one undo restores it");
+        assert_eq!(
+            ed.model.slab_rings(s).unwrap()[0],
+            spiked(),
+            "one undo restores it"
+        );
         assert_eq!(ed.can_undo(), undo, "the clean-up was a single step");
         ed.redo();
-        assert_eq!(ed.model.slab_rings(s).unwrap(), p.after, "redo writes the preview again");
+        assert_eq!(
+            ed.model.slab_rings(s).unwrap(),
+            p.after,
+            "redo writes the preview again"
+        );
         // a clean outline has nothing to offer
         assert!(prepare(&ed, Host::Floor(s)).unwrap().is_none());
     }
@@ -350,14 +365,24 @@ mod tests {
             Applied::Changed(Some(f)) => f,
             other => panic!("{other:?}"),
         };
-        assert_eq!(ed.model.slab_rings(s).unwrap()[0], moved, "the stale preview wrote nothing");
+        assert_eq!(
+            ed.model.slab_rings(s).unwrap()[0],
+            moved,
+            "the stale preview wrote nothing"
+        );
         assert_eq!(fresh.before[0], moved);
-        assert_ne!(fresh.after, p.after, "the new preview shows the moved floor");
+        assert_ne!(
+            fresh.after, p.after,
+            "the new preview shows the moved floor"
+        );
         // undo takes back the move, not a clean-up
         ed.undo();
         assert_eq!(ed.model.slab_rings(s).unwrap()[0], spiked());
         // the fresh preview is now stale too; the first one applies again
-        assert!(matches!(apply(&mut ed, &fresh).unwrap(), Applied::Changed(Some(_))));
+        assert!(matches!(
+            apply(&mut ed, &fresh).unwrap(),
+            Applied::Changed(Some(_))
+        ));
         assert_eq!(apply(&mut ed, &p).unwrap(), Applied::Done);
         assert_eq!(ed.model.slab_rings(s).unwrap(), p.after);
     }
@@ -417,7 +442,10 @@ mod tests {
             }
             for c in [COMMAND, CEILING_COMMAND, SHAFT_COMMAND] {
                 let cmd = crate::tr_lang(ru, &format!("cmd.{c}"), &[]);
-                assert!(cmd.starts_with(if ru { "\u{41e}" } else { "Clean" }), "{cmd}");
+                assert!(
+                    cmd.starts_with(if ru { "\u{41e}" } else { "Clean" }),
+                    "{cmd}"
+                );
                 let desc = format!("cmd.{c}.desc");
                 assert_ne!(crate::tr_lang(ru, &desc, &[]), desc, "missing {desc}");
             }
@@ -449,7 +477,8 @@ mod tests {
         };
         let c = ed.model.add_ceiling(&spec).unwrap();
         let db = ed.model.sql();
-        db.execute("DELETE FROM ceiling_vertex WHERE ceiling=?1", [c]).unwrap();
+        db.execute("DELETE FROM ceiling_vertex WHERE ceiling=?1", [c])
+            .unwrap();
         for (i, p) in spiked().iter().enumerate() {
             db.execute(
                 "INSERT INTO ceiling_vertex VALUES (?1,0,?2,?3,?4)",
@@ -477,7 +506,8 @@ mod tests {
         };
         let s = ed.model.add_shaft(&spec).unwrap();
         let db = ed.model.sql();
-        db.execute("DELETE FROM shaft_vertex WHERE shaft=?1", [s]).unwrap();
+        db.execute("DELETE FROM shaft_vertex WHERE shaft=?1", [s])
+            .unwrap();
         for (i, p) in shaft_ring().iter().enumerate() {
             db.execute(
                 "INSERT INTO shaft_vertex VALUES (?1,?2,?3,?4)",
@@ -489,7 +519,9 @@ mod tests {
     }
 
     fn shaft_sel(id: i64) -> Sel {
-        crate::elem::by_table("shaft").and_then(|f| f.sel(id)).expect("shafts are selectable")
+        crate::elem::by_table("shaft")
+            .and_then(|f| f.sel(id))
+            .expect("shafts are selectable")
     }
 
     #[test]
@@ -499,23 +531,49 @@ mod tests {
         let s = legacy_shaft(&mut ed);
         for (h, before) in [(Host::Ceiling(c), spiked()), (Host::Shaft(s), shaft_ring())] {
             let p = prepare(&ed, h).unwrap().expect("a spike");
-            assert_eq!((p.spikes, p.before[0].clone()), (1, before.clone()), "{h:?}");
-            assert_eq!(h.rings(&ed.model).unwrap()[0], before, "{h:?}: preview is read-only");
+            assert_eq!(
+                (p.spikes, p.before[0].clone()),
+                (1, before.clone()),
+                "{h:?}"
+            );
+            assert_eq!(
+                h.rings(&ed.model).unwrap()[0],
+                before,
+                "{h:?}: preview is read-only"
+            );
             // a stale preview: the app previews again and the model refuses it on its own
             let mut stale = p.clone();
             stale.before[0].reverse();
             let r = apply(&mut ed, &stale).unwrap();
             assert!(matches!(r, Applied::Changed(Some(_))), "{h:?}: {r:?}");
-            assert!(h.apply(&mut ed.model, &stale.before, &p.after).is_err(), "{h:?}");
+            assert!(
+                h.apply(&mut ed.model, &stale.before, &p.after).is_err(),
+                "{h:?}"
+            );
             let mut other = p.after.clone();
             other[0].reverse();
-            assert!(h.apply(&mut ed.model, &p.before, &other).is_err(), "{h:?}: not the preview");
-            assert_eq!(h.rings(&ed.model).unwrap()[0], before, "{h:?}: nothing written");
+            assert!(
+                h.apply(&mut ed.model, &p.before, &other).is_err(),
+                "{h:?}: not the preview"
+            );
+            assert_eq!(
+                h.rings(&ed.model).unwrap()[0],
+                before,
+                "{h:?}: nothing written"
+            );
             assert_eq!(apply(&mut ed, &p).unwrap(), Applied::Done, "{h:?}");
-            assert_eq!(h.rings(&ed.model).unwrap(), p.after, "{h:?}: exactly the preview");
+            assert_eq!(
+                h.rings(&ed.model).unwrap(),
+                p.after,
+                "{h:?}: exactly the preview"
+            );
             assert!(prepare(&ed, h).unwrap().is_none(), "{h:?}: nothing left");
             ed.undo();
-            assert_eq!(h.rings(&ed.model).unwrap()[0], before, "{h:?}: one undo restores it");
+            assert_eq!(
+                h.rings(&ed.model).unwrap()[0],
+                before,
+                "{h:?}: one undo restores it"
+            );
         }
     }
 
@@ -564,15 +622,30 @@ mod tests {
         assert!(issues.is_empty(), "{issues:?}");
         assert!(ed.model.slab_mesh(f).is_ok(), "the floor draws");
         let (sc, ts) = crate::edit3d::scene3d::compose(&mut ed);
-        let shaft = crate::elem::by_table("shaft").and_then(|x| x.code).expect("shaft code");
+        let shaft = crate::elem::by_table("shaft")
+            .and_then(|x| x.code)
+            .expect("shaft code");
         use crate::edit3d::pick::{Cat, Target};
-        for t in [Target::new(Cat::Ceiling, c), Target::new(Cat::Ext(shaft), s)] {
-            let k = ts.iter().position(|x| *x == t).unwrap_or_else(|| panic!("{t:?} drawn"));
+        for t in [
+            Target::new(Cat::Ceiling, c),
+            Target::new(Cat::Ext(shaft), s),
+        ] {
+            let k = ts
+                .iter()
+                .position(|x| *x == t)
+                .unwrap_or_else(|| panic!("{t:?} drawn"));
             let e = crate::edit3d::scene3d::EXT_BASE + k as u32;
-            let drawn = sc.meshes.iter().any(|m| m.element == e && !m.triangles.is_empty());
+            let drawn = sc
+                .meshes
+                .iter()
+                .any(|m| m.element == e && !m.triangles.is_empty());
             assert!(drawn, "{t:?} has a body");
         }
-        assert_eq!(ed.model.slab_rings(f).unwrap()[0], spiked(), "never cleaned on its own");
+        assert_eq!(
+            ed.model.slab_rings(f).unwrap()[0],
+            spiked(),
+            "never cleaned on its own"
+        );
         assert_eq!(ed.model.ceiling_rings(c).unwrap()[0], spiked());
         assert_eq!(ed.model.shaft_ring(s).unwrap(), shaft_ring());
         assert!(pending().is_none(), "nothing is offered on its own");

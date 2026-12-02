@@ -33,7 +33,10 @@ pub fn tip_rect(anchor: egui::Rect, size: egui::Vec2, screen: egui::Rect) -> egu
     } else {
         anchor.top() - TIP_GAP - size.y
     };
-    let x = anchor.left().min(screen.right() - size.x).max(screen.left());
+    let x = anchor
+        .left()
+        .min(screen.right() - size.x)
+        .max(screen.left());
     egui::Rect::from_min_size(egui::pos2(x, y), size)
 }
 
@@ -300,7 +303,11 @@ mod tests {
         for (k, v) in &en {
             // the same placeholders on both sides
             let ph = |s: &str| -> Vec<String> {
-                s.split('{').skip(1).filter_map(|x| x.split('}').next()).map(String::from).collect()
+                s.split('{')
+                    .skip(1)
+                    .filter_map(|x| x.split('}').next())
+                    .map(String::from)
+                    .collect()
             };
             assert_eq!(ph(v), ph(&ru[k]), "{k}");
         }

@@ -683,8 +683,21 @@ mod tests {
             vec![0.0, 1.0, 4.0, 5.0]
         );
         assert_eq!(spacing_lines(3.0, 1.5), vec![0.0, 1.5, 3.0]);
-        for (len, step) in [(3.0, 1.5), (6.0, 1.5), (3.0, 1.0), (0.0005, 1.0), (10.0, 0.002), (7.3, 0.7), (1.0, 5.0), (3.0, 0.0)] {
-            assert_eq!(spacing_cells(len, step), (spacing_lines(len, step).len() - 1) as f64, "{len} {step}");
+        for (len, step) in [
+            (3.0, 1.5),
+            (6.0, 1.5),
+            (3.0, 1.0),
+            (0.0005, 1.0),
+            (10.0, 0.002),
+            (7.3, 0.7),
+            (1.0, 5.0),
+            (3.0, 0.0),
+        ] {
+            assert_eq!(
+                spacing_cells(len, step),
+                (spacing_lines(len, step).len() - 1) as f64,
+                "{len} {step}"
+            );
         }
         assert!(spacing_cells(1e6, 0.002) > 1e8 && spacing_cells(f64::INFINITY, 1.5).is_infinite());
         // 1 mm: near the start, a duplicate and near the end are dropped

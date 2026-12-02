@@ -62,7 +62,11 @@ fn all() -> &'static [Preset] {
     T.get_or_init(|| {
         let list: Result<Vec<Preset>, String> = BUILTIN
             .iter()
-            .map(|t| serde_json::from_str::<J>(t).map_err(|e| e.to_string()).and_then(|v| Preset::from_json(&v)))
+            .map(|t| {
+                serde_json::from_str::<J>(t)
+                    .map_err(|e| e.to_string())
+                    .and_then(|v| Preset::from_json(&v))
+            })
             .collect();
         let list = list.unwrap_or_else(|e| panic!("data/presets: {e}"));
         check_names(&list).unwrap_or_else(|e| panic!("data/presets: {e}"));
@@ -75,9 +79,14 @@ pub fn check_names(list: &[Preset]) -> Result<(), String> {
     for (i, t) in list.iter().enumerate() {
         let taken = |n: &str| {
             Typology::NAMES.iter().any(|x| *x == n)
-                || list[..i].iter().any(|o| o.name == n || o.aliases.iter().any(|a| a == n))
+                || list[..i]
+                    .iter()
+                    .any(|o| o.name == n || o.aliases.iter().any(|a| a == n))
         };
-        if let Some(n) = std::iter::once(&t.name).chain(&t.aliases).find(|n| taken(n.as_str())) {
+        if let Some(n) = std::iter::once(&t.name)
+            .chain(&t.aliases)
+            .find(|n| taken(n.as_str()))
+        {
             return Err(format!("{}: the name '{n}' is already taken", t.name));
         }
     }
@@ -87,10 +96,18 @@ pub fn check_names(list: &[Preset]) -> Result<(), String> {
 impl Preset {
     /// Reads a preset; every problem names the preset.
     pub fn from_json(t: &J) -> Result<Preset, String> {
-        let name = t["name"].as_str().filter(|n| !n.trim().is_empty()).ok_or("a preset without a name")?;
+        let name = t["name"]
+            .as_str()
+            .filter(|n| !n.trim().is_empty())
+            .ok_or("a preset without a name")?;
         let name = name.to_string();
-        if t.get("schema").is_some_and(|s| s != SCHEMA && s != super::typology::SCHEMA) {
-            return Err(format!("{name}: schema must be {SCHEMA} or {}", super::typology::SCHEMA));
+        if t.get("schema")
+            .is_some_and(|s| s != SCHEMA && s != super::typology::SCHEMA)
+        {
+            return Err(format!(
+                "{name}: schema must be {SCHEMA} or {}",
+                super::typology::SCHEMA
+            ));
         }
         let b = t["base"].as_str().unwrap_or_default();
         let base = Typology::ALL
@@ -100,27 +117,40 @@ impl Preset {
         let model = match &t["model"] {
             J::Null => None,
             m => {
-                let mut md = super::typology::Model::from_json(m).map_err(|e| format!("{name}.model: {}", e.join("; ")))?;
+                let mut md = super::typology::Model::from_json(m)
+                    .map_err(|e| format!("{name}.model: {}", e.join("; ")))?;
                 md.id = name.to_string();
                 md.set_scope(&name);
                 Some(std::sync::Arc::new(md))
             }
         };
         // a base typology's names are translated under its `base.<name>` bundle scope
-        let scope = if Typology::ALL.iter().any(|x| x.name() == name) { format!("base.{name}") } else { name.clone() };
+        let scope = if Typology::ALL.iter().any(|x| x.name() == name) {
+            format!("base.{name}")
+        } else {
+            name.clone()
+        };
         // a model's spaces above ground are the programme, unless the preset gives its own
         let program = match (&t["program"], &model) {
             (J::Null, Some(m)) => m.program(),
             (J::Null, None) => Program::default(),
-            (p, _) => Program::from_json(p).map(|p| p.in_scope(&scope)).map_err(|e| format!("{name}.program: {}", e.join("; ")))?,
+            (p, _) => Program::from_json(p)
+                .map(|p| p.in_scope(&scope))
+                .map_err(|e| format!("{name}.program: {}", e.join("; ")))?,
         };
         let mut programme = program.over(&default_programme(base));
         if let Some(sp) = model.as_ref().and_then(|m| m.spare.clone()) {
             programme.spare = sp;
         }
-        let mut all_lines = programme.ground.iter().chain(&programme.typical).chain(&programme.single);
+        let mut all_lines = programme
+            .ground
+            .iter()
+            .chain(&programme.typical)
+            .chain(&programme.single);
         if base != Typology::House && all_lines.any(|l| l.kind == RoomKind::Hall) {
-            return Err(format!("{name}: hall rooms belong to houses and apartments"));
+            return Err(format!(
+                "{name}: hall rooms belong to houses and apartments"
+            ));
         }
         let brief = match &t["brief"] {
             J::Null => J::Object(Map::new()),
@@ -136,10 +166,22 @@ impl Preset {
         };
         RuleSet::new()
             .apply_patch(Layer::Preset, &rules)
-            .map_err(|e| format!("{name}.rules: {}", e.iter().map(|x| x.to_string()).collect::<Vec<_>>().join("; ")))?;
+            .map_err(|e| {
+                format!(
+                    "{name}.rules: {}",
+                    e.iter()
+                        .map(|x| x.to_string())
+                        .collect::<Vec<_>>()
+                        .join("; ")
+                )
+            })?;
         let aliases = t["aliases"]
             .as_array()
-            .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(str::to_string))
+                    .collect()
+            })
             .unwrap_or_default();
         Ok(Preset {
             note: t["note"].as_str().unwrap_or_default().to_string(),
@@ -197,7 +239,11 @@ impl Preset {
         if self.note.is_empty() {
             return String::new();
         }
-        format!("approximated: {} (base typology {})", self.note, self.base.name())
+        format!(
+            "approximated: {} (base typology {})",
+            self.note,
+            self.base.name()
+        )
     }
 
     /// The rule set with this preset's values at the preset layer.
@@ -253,7 +299,9 @@ impl Preset {
 pub fn find(name: &str) -> Option<&'static Preset> {
     // the brief's word in any case: "Krankenhaus" finds the alias "krankenhaus"
     let name = name.trim().to_lowercase();
-    all().iter().find(|t| t.name == name || t.aliases.iter().any(|a| *a == name))
+    all()
+        .iter()
+        .find(|t| t.name == name || t.aliases.iter().any(|a| *a == name))
 }
 
 /// Built-in preset names, without aliases, in data order.
@@ -263,7 +311,11 @@ pub fn names() -> Vec<&'static str> {
 
 /// Every built-in preset: the base typologies, then the data presets.
 pub fn builtin() -> Vec<Preset> {
-    Typology::ALL.into_iter().map(Preset::for_typology).chain(all().iter().cloned()).collect()
+    Typology::ALL
+        .into_iter()
+        .map(Preset::for_typology)
+        .chain(all().iter().cloned())
+        .collect()
 }
 
 /// The preset a brief asks for: `preset` as a whole preset object or a name, else a
@@ -277,7 +329,10 @@ pub fn of_brief(v: &J) -> Result<Option<Cow<'static, Preset>>, String> {
                 .into_iter()
                 .find(|t| t.name() == s)
                 .map(|t| Some(Cow::Owned(Preset::for_typology(t))))
-                .ok_or(format!("no preset '{s}'; one of {}", all_names().join(", "))),
+                .ok_or(format!(
+                    "no preset '{s}'; one of {}",
+                    all_names().join(", ")
+                )),
         },
         J::Null => Ok(v["typology"].as_str().and_then(find).map(Cow::Borrowed)),
         _ => Err("a preset name or a whole preset object".into()),
@@ -301,7 +356,13 @@ pub fn library_dir() -> Option<PathBuf> {
 pub fn file_name(name: &str) -> String {
     let s: String = name
         .chars()
-        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     format!("{s}.json")
 }
@@ -343,19 +404,35 @@ mod tests {
     #[test]
     fn the_data_loads_and_names_do_not_clash() {
         let n = names();
-        for want in ["hotel", "clinic", "warehouse", "mixed_use", "school_campus", "residential"] {
+        for want in [
+            "hotel",
+            "clinic",
+            "warehouse",
+            "mixed_use",
+            "school_campus",
+            "residential",
+        ] {
             assert!(n.contains(&want), "{want} in {n:?}");
         }
-        assert_eq!(find("hospital").map(|t| t.name.as_str()), Some("hospital_wing"));
-        assert_eq!(find("Medical_Centre").map(|t| t.name.as_str()), Some("clinic"));
+        assert_eq!(
+            find("hospital").map(|t| t.name.as_str()),
+            Some("hospital_wing")
+        );
+        assert_eq!(
+            find("Medical_Centre").map(|t| t.name.as_str()),
+            Some("clinic")
+        );
         let a = Preset::from_json(&json!({"name": "a", "base": "office"})).unwrap();
-        let b = Preset::from_json(&json!({"name": "b", "aliases": ["a"], "base": "office"})).unwrap();
+        let b =
+            Preset::from_json(&json!({"name": "b", "aliases": ["a"], "base": "office"})).unwrap();
         assert!(check_names(&[a, b]).unwrap_err().contains("already taken"));
         let bad = json!({"name": "x", "base": "office",
             "program": {"spaces": [{"kind": "hall", "area": 5, "floor": "typical"}]}});
         assert!(Preset::from_json(&bad).unwrap_err().contains("hall"));
         let rule = json!({"name": "x", "base": "office", "rules": {"corridor.width": 9}});
-        assert!(Preset::from_json(&rule).unwrap_err().contains("corridor.width"));
+        assert!(Preset::from_json(&rule)
+            .unwrap_err()
+            .contains("corridor.width"));
     }
 
     #[test]
@@ -368,7 +445,10 @@ mod tests {
         assert_eq!(v["floor_height"], 5.0);
         assert!(v["band_depth"].is_null(), "{v}");
         assert!(v["name"].as_str().is_some_and(|s| !s.is_ascii()), "{v}");
-        assert_eq!(t.rule_set().resolve("depth.band"), Some((11.0, Layer::Preset)));
+        assert_eq!(
+            t.rule_set().resolve("depth.band"),
+            Some((11.0, Layer::Preset))
+        );
     }
 
     #[test]

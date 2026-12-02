@@ -16,23 +16,52 @@ fn dir() -> PathBuf {
 /// The six example briefs and nine more over typologies, massings and design fields.
 fn briefs() -> Vec<(String, J)> {
     let mut out = vec![];
-    for name in ["apartment_block", "hotel", "house", "mixed_use", "office", "school"] {
-        let text = std::fs::read_to_string(dir().join("data").join(format!("{name}.json"))).unwrap();
+    for name in [
+        "apartment_block",
+        "hotel",
+        "house",
+        "mixed_use",
+        "office",
+        "school",
+    ] {
+        let text =
+            std::fs::read_to_string(dir().join("data").join(format!("{name}.json"))).unwrap();
         out.push((format!("data_{name}"), serde_json::from_str(&text).unwrap()));
     }
     let more = [
-        ("office_9", json!({"typology": "office", "floors": 9, "lift": true})),
-        ("section_5", json!({"typology": "apartment_section", "floors": 5})),
+        (
+            "office_9",
+            json!({"typology": "office", "floors": 9, "lift": true}),
+        ),
+        (
+            "section_5",
+            json!({"typology": "apartment_section", "floors": 5}),
+        ),
         ("school_2", json!({"typology": "school", "floors": 2})),
         ("house_1", json!({"typology": "house", "floors": 1})),
-        ("office_l", json!({"typology": "office", "floors": 4, "design": {"massing": "l", "facade": "fins"}})),
-        ("office_court", json!({"typology": "office", "floors": 3, "design": {"massing": "courtyard"}})),
-        ("tower_podium", json!({"typology": "office", "floors": 10,
-            "design": {"massing": "tower_podium", "setback": 3, "terrace": true}})),
-        ("cantilever", json!({"typology": "office", "floors": 5,
-            "design": {"cantilever": 2, "facade": "curtain", "balconies": "balcony"}})),
-        ("hotel_basement_curve", json!({"typology": "hotel", "floors": 6, "basements": 1,
-            "design": {"curve": 2.5}})),
+        (
+            "office_l",
+            json!({"typology": "office", "floors": 4, "design": {"massing": "l", "facade": "fins"}}),
+        ),
+        (
+            "office_court",
+            json!({"typology": "office", "floors": 3, "design": {"massing": "courtyard"}}),
+        ),
+        (
+            "tower_podium",
+            json!({"typology": "office", "floors": 10,
+            "design": {"massing": "tower_podium", "setback": 3, "terrace": true}}),
+        ),
+        (
+            "cantilever",
+            json!({"typology": "office", "floors": 5,
+            "design": {"cantilever": 2, "facade": "curtain", "balconies": "balcony"}}),
+        ),
+        (
+            "hotel_basement_curve",
+            json!({"typology": "hotel", "floors": 6, "basements": 1,
+            "design": {"curve": 2.5}}),
+        ),
     ];
     out.extend(more.into_iter().map(|(k, v)| (k.to_string(), v)));
     out
@@ -50,14 +79,26 @@ fn fnv(s: &str) -> String {
 
 fn ring_area(r: &[(f64, f64)]) -> f64 {
     let n = r.len();
-    (0..n).map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1).sum::<f64>().abs() / 2.0
+    (0..n)
+        .map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1)
+        .sum::<f64>()
+        .abs()
+        / 2.0
 }
 
 fn cents(x: f64) -> f64 {
     (x * 100.0).round() / 100.0
 }
 
-const SANITARY: [&str; 7] = ["WC", "Washbasin", "Sink", "Bathtub", "Shower Tray", "Urinal", "Floor Drain"];
+const SANITARY: [&str; 7] = [
+    "WC",
+    "Washbasin",
+    "Sink",
+    "Bathtub",
+    "Shower Tray",
+    "Urinal",
+    "Floor Drain",
+];
 
 /// What a reader checks at a glance: storeys, rooms, room area by kind, the corridor share and
 /// the counts of walls, openings, sanitary fixtures and air terminals.
@@ -88,10 +129,17 @@ fn metrics(p: &GProject) -> BTreeMap<String, f64> {
         }
     }
     add("area.total".into(), total);
-    add("corridor_share".into(), if total > 0.0 { corridor / total } else { 0.0 });
+    add(
+        "corridor_share".into(),
+        if total > 0.0 { corridor / total } else { 0.0 },
+    );
     m.into_iter()
         .map(|(k, v)| {
-            let x = if k == "corridor_share" { (v * 1000.0).round() / 1000.0 } else { cents(v) };
+            let x = if k == "corridor_share" {
+                (v * 1000.0).round() / 1000.0
+            } else {
+                cents(v)
+            };
             (k, x)
         })
         .collect()
@@ -104,7 +152,12 @@ fn pinned_of(v: &J) -> (Option<&str>, BTreeMap<String, f64>) {
         J::String(h) => (Some(h), BTreeMap::new()),
         _ => (
             v["hash"].as_str(),
-            v["metrics"].as_object().into_iter().flatten().filter_map(|(k, x)| Some((k.clone(), x.as_f64()?))).collect(),
+            v["metrics"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter_map(|(k, x)| Some((k.clone(), x.as_f64()?)))
+                .collect(),
         ),
     }
 }
@@ -128,15 +181,22 @@ fn the_fifteen_pinned_projects_build_unchanged() {
     assert_eq!(now.len(), 15);
     let file = dir().join("golden_projects.json");
     if std::env::var("DDC_GOLDEN_UPDATE").is_ok() {
-        let out: BTreeMap<&String, J> = now.iter().map(|(k, (h, m))| (k, json!({"hash": h, "metrics": m}))).collect();
+        let out: BTreeMap<&String, J> = now
+            .iter()
+            .map(|(k, (h, m))| (k, json!({"hash": h, "metrics": m})))
+            .collect();
         std::fs::write(&file, serde_json::to_string_pretty(&out).unwrap() + "\n").unwrap();
         return;
     }
-    let text = std::fs::read_to_string(&file).expect("golden_projects.json: pin with DDC_GOLDEN_UPDATE=1");
+    let text =
+        std::fs::read_to_string(&file).expect("golden_projects.json: pin with DDC_GOLDEN_UPDATE=1");
     let pinned: BTreeMap<String, J> = serde_json::from_str(&text).unwrap();
     let mut changed = vec![];
     for (name, (hash, m)) in &now {
-        let (was_hash, was_m) = pinned.get(name).map(pinned_of).unwrap_or((None, BTreeMap::new()));
+        let (was_hash, was_m) = pinned
+            .get(name)
+            .map(pinned_of)
+            .unwrap_or((None, BTreeMap::new()));
         if was_hash != Some(hash.as_str()) {
             let d = metric_diff(&was_m, m);
             let why = if was_m.is_empty() {
@@ -149,5 +209,9 @@ fn the_fifteen_pinned_projects_build_unchanged() {
             changed.push(format!("{name}: {why}"));
         }
     }
-    assert!(changed.is_empty(), "projects changed:\n{}", changed.join("\n"));
+    assert!(
+        changed.is_empty(),
+        "projects changed:\n{}",
+        changed.join("\n")
+    );
 }

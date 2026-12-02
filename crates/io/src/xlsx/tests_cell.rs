@@ -22,7 +22,11 @@ fn tmp(name: &str) -> PathBuf {
 
 fn grid(p: &Path, sheet: &str) -> Grid {
     let mut wb: Xlsx<_> = open_workbook(p).unwrap();
-    wb.worksheet_range(sheet).unwrap().rows().map(|r| r.to_vec()).collect()
+    wb.worksheet_range(sheet)
+        .unwrap()
+        .rows()
+        .map(|r| r.to_vec())
+        .collect()
 }
 
 /// Copies a book with the grid of every sheet passed through `f` (a stand-in for editing).
@@ -64,7 +68,9 @@ fn model_with(name: &str) -> Model {
 }
 
 fn level_name(m: &Model) -> String {
-    m.sql().query_row("SELECT name FROM level", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT name FROM level", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn col_of(g: &Grid, key: &str) -> usize {
@@ -82,11 +88,15 @@ fn long_text_roundtrip_keeps_model_value() {
     export_xlsx(&m, &p).unwrap();
     let notes = take_export_notes();
     assert!(
-        notes.iter().any(|n| n.kind == ExportNoteKind::Clipped && n.sheet == LEVELS && n.id.is_some()),
+        notes
+            .iter()
+            .any(|n| n.kind == ExportNoteKind::Clipped && n.sheet == LEVELS && n.id.is_some()),
         "{notes:?}"
     );
     let g = grid(&p, LEVELS);
-    let Data::String(cell) = &g[1][col_of(&g, "name")] else { panic!("name cell") };
+    let Data::String(cell) = &g[1][col_of(&g, "name")] else {
+        panic!("name cell")
+    };
     assert!(units(cell) <= MAX_CELL_UNITS && cell.ends_with(TRUNC_MARK));
     let rep = import_xlsx(&mut m, &p).unwrap();
     assert!(rep.changes.is_empty() && rep.rejected.is_empty(), "{rep:?}");
@@ -111,22 +121,31 @@ fn text_at_the_limit_is_written_as_is() {
 #[test]
 fn nan_and_inf_exported_as_empty_and_reported() {
     let mut m = model_with("L1");
-    m.sql().execute("UPDATE level SET elevation=9e999", []).unwrap();
+    m.sql()
+        .execute("UPDATE level SET elevation=9e999", [])
+        .unwrap();
     let p = tmp("inf");
     export_xlsx(&m, &p).unwrap();
     let notes = take_export_notes();
     assert!(
-        notes.iter().any(|n| n.kind == ExportNoteKind::NonFinite && n.sheet == LEVELS),
+        notes
+            .iter()
+            .any(|n| n.kind == ExportNoteKind::NonFinite && n.sheet == LEVELS),
         "{notes:?}"
     );
     let g = grid(&p, LEVELS);
     assert!(matches!(g[1][col_of(&g, "elevation")], Data::Empty));
     let rep = import_xlsx(&mut m, &p).unwrap();
     assert!(
-        !rep.changes.iter().any(|c| c.sheet == LEVELS && c.column.starts_with("elevation")),
+        !rep.changes
+            .iter()
+            .any(|c| c.sheet == LEVELS && c.column.starts_with("elevation")),
         "{rep:?}"
     );
-    let e: f64 = m.sql().query_row("SELECT elevation FROM level", [], |r| r.get(0)).unwrap();
+    let e: f64 = m
+        .sql()
+        .query_row("SELECT elevation FROM level", [], |r| r.get(0))
+        .unwrap();
     assert!(e.is_infinite());
 }
 
@@ -156,10 +175,15 @@ fn truncated_import_refused_with_reason() {
         });
         let rep = import_xlsx(&mut m, &q).unwrap();
         assert!(
-            rep.ignored.iter().any(|i| i.reason == CLIPPED_REASON && i.sheet == LEVELS),
+            rep.ignored
+                .iter()
+                .any(|i| i.reason == CLIPPED_REASON && i.sheet == LEVELS),
             "{tag}: {rep:?}"
         );
-        assert!(!rep.changes.iter().any(|c| c.sheet == LEVELS), "{tag}: {rep:?}");
+        assert!(
+            !rep.changes.iter().any(|c| c.sheet == LEVELS),
+            "{tag}: {rep:?}"
+        );
         assert_eq!(level_name(&m), full, "{tag}");
     }
 }

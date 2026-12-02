@@ -36,30 +36,126 @@ pub struct Metric {
     pub tol: f64,
 }
 
-const fn metric(id: &'static str, short: &'static str, unit: &'static str, better: Better, tol: f64) -> Metric {
-    Metric { id, short, unit, better, tol }
+const fn metric(
+    id: &'static str,
+    short: &'static str,
+    unit: &'static str,
+    better: Better,
+    tol: f64,
+) -> Metric {
+    Metric {
+        id,
+        short,
+        unit,
+        better,
+        tol,
+    }
 }
 
 pub const RUNTIME: &str = "runtime_ms";
 
 pub const METRICS: [Metric; 18] = [
     metric("area_efficiency", "eff", "% net/gross", Better::Higher, 1.0),
-    metric("programme_error", "prg_err", "% mean area error", Better::Lower, 1.0),
-    metric("adjacency", "adj", "% weighted wishes met", Better::Higher, 1.0),
-    metric("circulation_ratio", "circ", "% of room area", Better::Lower, 1.0),
-    metric("daylight", "dayl", "% lit rooms passing", Better::Higher, 1.0),
+    metric(
+        "programme_error",
+        "prg_err",
+        "% mean area error",
+        Better::Lower,
+        1.0,
+    ),
+    metric(
+        "adjacency",
+        "adj",
+        "% weighted wishes met",
+        Better::Higher,
+        1.0,
+    ),
+    metric(
+        "circulation_ratio",
+        "circ",
+        "% of room area",
+        Better::Lower,
+        1.0,
+    ),
+    metric(
+        "daylight",
+        "dayl",
+        "% lit rooms passing",
+        Better::Higher,
+        1.0,
+    ),
     metric("egress_max", "egr_m", "m to an exit", Better::Lower, 1.0),
-    metric("egress_reachable", "egr_ok", "% rooms with a way out", Better::Higher, 0.5),
-    metric("wet_stacking", "wet", "% wet rooms stacked", Better::Higher, 1.0),
-    metric("grid_regularity", "grid", "% span uniformity", Better::Higher, 1.0),
-    metric("column_continuity", "cols", "% columns carried", Better::Higher, 0.5),
-    metric("risers_per_1000m2", "risers", "risers / 1000 m2", Better::Lower, 0.25),
-    metric("norm_findings", "norms", "checker findings", Better::Lower, 0.0),
-    metric("hard_failures", "hard", "checker failures", Better::Lower, 0.0),
+    metric(
+        "egress_reachable",
+        "egr_ok",
+        "% rooms with a way out",
+        Better::Higher,
+        0.5,
+    ),
+    metric(
+        "wet_stacking",
+        "wet",
+        "% wet rooms stacked",
+        Better::Higher,
+        1.0,
+    ),
+    metric(
+        "grid_regularity",
+        "grid",
+        "% span uniformity",
+        Better::Higher,
+        1.0,
+    ),
+    metric(
+        "column_continuity",
+        "cols",
+        "% columns carried",
+        Better::Higher,
+        0.5,
+    ),
+    metric(
+        "risers_per_1000m2",
+        "risers",
+        "risers / 1000 m2",
+        Better::Lower,
+        0.25,
+    ),
+    metric(
+        "norm_findings",
+        "norms",
+        "checker findings",
+        Better::Lower,
+        0.0,
+    ),
+    metric(
+        "hard_failures",
+        "hard",
+        "checker failures",
+        Better::Lower,
+        0.0,
+    ),
     metric("clashes", "clash", "geometric clashes", Better::Lower, 0.0),
-    metric("site_fit", "site", "% slab corners on plot", Better::Higher, 0.5),
-    metric("deterministic", "det", "% identical rebuild", Better::Higher, 0.0),
-    metric("why_coverage", "why", "% elements explained", Better::Higher, 1.0),
+    metric(
+        "site_fit",
+        "site",
+        "% slab corners on plot",
+        Better::Higher,
+        0.5,
+    ),
+    metric(
+        "deterministic",
+        "det",
+        "% identical rebuild",
+        Better::Higher,
+        0.0,
+    ),
+    metric(
+        "why_coverage",
+        "why",
+        "% elements explained",
+        Better::Higher,
+        1.0,
+    ),
     metric(RUNTIME, "ms", "build ms (total gated)", Better::Lower, 0.0),
 ];
 
@@ -130,7 +226,11 @@ fn points(v: &J) -> Option<Vec<P>> {
 }
 
 pub fn read_brief(f: &Path) -> Brief {
-    let name = f.file_stem().and_then(|s| s.to_str()).unwrap_or_default().to_string();
+    let name = f
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_string();
     let text = std::fs::read_to_string(f).unwrap_or_else(|e| panic!("{name}: {e}"));
     let v: J = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
     assert_eq!(v["schema"], "gen_bench.v1", "{name}: schema");
@@ -145,7 +245,9 @@ pub fn read_brief(f: &Path) -> Brief {
                             .and_then(kind_of)
                             .unwrap_or_else(|| panic!("{name}: adjacency {w}: unknown kind"))
                     };
-                    let weight = w[2].as_f64().unwrap_or_else(|| panic!("{name}: adjacency {w}: weight"));
+                    let weight = w[2]
+                        .as_f64()
+                        .unwrap_or_else(|| panic!("{name}: adjacency {w}: weight"));
                     (k(0), k(1), weight)
                 })
                 .collect()
@@ -159,7 +261,10 @@ pub fn read_brief(f: &Path) -> Brief {
         site["downhill"][1].as_f64().unwrap_or(-1.0),
     );
     Brief {
-        group: v["group"].as_str().unwrap_or_else(|| panic!("{name}: group")).to_string(),
+        group: v["group"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{name}: group"))
+            .to_string(),
         spec: v["spec"].clone(),
         adjacency,
         plot,
@@ -391,8 +496,9 @@ fn programme_error(s: &ProjectSpec, p: &GProject) -> (Option<f64>, usize) {
     for (k, st) in p.storeys.iter().enumerate() {
         let mut want = requests(s, k, p.copies);
         want.sort_by(|a, b| b.1.total_cmp(&a.1));
-        let mut pool: Vec<(RoomKind, f64, bool)> =
-            rooms(st).map(|(g, r)| (r.kind, area(&g.polygon), false)).collect();
+        let mut pool: Vec<(RoomKind, f64, bool)> = rooms(st)
+            .map(|(g, r)| (r.kind, area(&g.polygon), false))
+            .collect();
         for (kind, a) in want {
             n += 1;
             let best = pool
@@ -448,7 +554,9 @@ fn adjacency(p: &GProject, wishes: &[(RoomKind, RoomKind, f64)]) -> Option<f64> 
                 let next = list.iter().any(|(gb, rb)| {
                     rb.kind == b
                         && !std::ptr::eq(*ga, *gb)
-                        && (ga.apartment.is_none() || gb.apartment.is_none() || ga.apartment == gb.apartment)
+                        && (ga.apartment.is_none()
+                            || gb.apartment.is_none()
+                            || ga.apartment == gb.apartment)
                         && shared_edge(&ga.polygon, &gb.polygon) >= MIN_SHARED - 1e-6
                 });
                 ok += usize::from(next);
@@ -476,16 +584,24 @@ fn daylight(p: &GProject) -> (Option<f64>, Option<f64>) {
                 .filter(|o| !o.door)
                 .filter_map(|o| l.walls.get(o.wall).map(|w| (w, o)))
                 .filter(|(w, o)| {
-                    w.role == WallRole::Exterior && dist_poly(opening_centre(w, o), &g.polygon) < ON_ROOM
+                    w.role == WallRole::Exterior
+                        && dist_poly(opening_centre(w, o), &g.polygon) < ON_ROOM
                 })
                 .collect();
             let a = area(&g.polygon).max(1e-9);
             let glass: f64 = lit.iter().map(|(_, o)| o.width * o.height).sum();
-            let head = lit.iter().map(|(_, o)| o.sill + o.height).fold(0.0, f64::max);
+            let head = lit
+                .iter()
+                .map(|(_, o)| o.sill + o.height)
+                .fold(0.0, f64::max);
             let depth = g
                 .polygon
                 .iter()
-                .map(|v| lit.iter().map(|(w, _)| dist_seg(*v, w.a, w.b)).fold(f64::MAX, f64::min))
+                .map(|v| {
+                    lit.iter()
+                        .map(|(w, _)| dist_seg(*v, w.a, w.b))
+                        .fold(f64::MAX, f64::min)
+                })
                 .fold(0.0, f64::max);
             wfr += glass / a;
             let pass = !lit.is_empty()
@@ -514,7 +630,11 @@ fn egress(p: &GProject) -> (Option<f64>, Option<f64>) {
         let list: Vec<(&GRoom, &PRoom)> = rooms(st).collect();
         let of_room: Vec<Vec<usize>> = list
             .iter()
-            .map(|(g, _)| (0..doors.len()).filter(|&d| dist_poly(doors[d].0, &g.polygon) < ON_ROOM).collect())
+            .map(|(g, _)| {
+                (0..doors.len())
+                    .filter(|&d| dist_poly(doors[d].0, &g.polygon) < ON_ROOM)
+                    .collect()
+            })
             .collect();
         let mut dist = vec![f64::INFINITY; doors.len()];
         if ground {
@@ -625,7 +745,11 @@ fn grid_regularity(s: &ProjectSpec, p: &GProject) -> Option<f64> {
     let mut scores = vec![];
     for (_, mut offs) in groups {
         offs.sort_by(f64::total_cmp);
-        let spans: Vec<f64> = offs.windows(2).map(|w| w[1] - w[0]).filter(|x| *x > 0.01).collect();
+        let spans: Vec<f64> = offs
+            .windows(2)
+            .map(|w| w[1] - w[0])
+            .filter(|x| *x > 0.01)
+            .collect();
         if spans.is_empty() {
             continue;
         }
@@ -647,7 +771,13 @@ fn column_continuity(p: &GProject) -> Option<f64> {
     for k in 1..p.storeys.len() {
         for c in &p.storeys[k].layout.columns {
             all += 1;
-            ok += usize::from(p.storeys[k - 1].layout.columns.iter().any(|u| hyp(u.at, c.at) < 0.05));
+            ok += usize::from(
+                p.storeys[k - 1]
+                    .layout
+                    .columns
+                    .iter()
+                    .any(|u| hyp(u.at, c.at) < 0.05),
+            );
         }
     }
     pct(ok, all)
@@ -658,14 +788,19 @@ fn column_continuity(p: &GProject) -> Option<f64> {
 fn risers(p: &GProject, gross: f64) -> (Option<f64>, usize) {
     let mut stacks: Vec<P> = vec![];
     for st in &p.storeys {
-        for (g, _) in rooms(st).filter(|(_, r)| matches!(r.kind, RoomKind::Bath | RoomKind::Wc | RoomKind::Kitchen)) {
+        for (g, _) in rooms(st)
+            .filter(|(_, r)| matches!(r.kind, RoomKind::Bath | RoomKind::Wc | RoomKind::Kitchen))
+        {
             let c = centroid(&g.polygon);
             if !stacks.iter().any(|s| hyp(*s, c) <= STACK_REACH) {
                 stacks.push(c);
             }
         }
     }
-    ((gross > 0.0).then(|| 1000.0 * stacks.len() as f64 / gross), stacks.len())
+    (
+        (gross > 0.0).then(|| 1000.0 * stacks.len() as f64 / gross),
+        stacks.len(),
+    )
 }
 
 fn overlap(a: &GRoom, b: &GRoom) -> bool {
@@ -680,12 +815,21 @@ fn overlap(a: &GRoom, b: &GRoom) -> bool {
         let c = centroid(&r.polygon);
         deep(c, &r.polygon).then_some(c)
     }
-    if probe(a).is_some_and(|q| deep(q, &b.polygon)) || probe(b).is_some_and(|q| deep(q, &a.polygon)) {
+    if probe(a).is_some_and(|q| deep(q, &b.polygon))
+        || probe(b).is_some_and(|q| deep(q, &a.polygon))
+    {
         return true;
     }
     let (na, nb) = (a.polygon.len(), b.polygon.len());
     (0..na).any(|i| {
-        (0..nb).any(|j| crosses(a.polygon[i], a.polygon[(i + 1) % na], b.polygon[j], b.polygon[(j + 1) % nb]))
+        (0..nb).any(|j| {
+            crosses(
+                a.polygon[i],
+                a.polygon[(i + 1) % na],
+                b.polygon[j],
+                b.polygon[(j + 1) % nb],
+            )
+        })
     })
 }
 
@@ -699,7 +843,11 @@ fn clashes(p: &GProject) -> (usize, J) {
         for i in 0..l.rooms.len() {
             for j in i + 1..l.rooms.len() {
                 let (a, b) = (boxes[i], boxes[j]);
-                if a.1 .0 <= b.0 .0 + 0.01 || b.1 .0 <= a.0 .0 + 0.01 || a.1 .1 <= b.0 .1 + 0.01 || b.1 .1 <= a.0 .1 + 0.01 {
+                if a.1 .0 <= b.0 .0 + 0.01
+                    || b.1 .0 <= a.0 .0 + 0.01
+                    || a.1 .1 <= b.0 .1 + 0.01
+                    || b.1 .1 <= a.0 .1 + 0.01
+                {
                     continue;
                 }
                 room_n += usize::from(overlap(&l.rooms[i], &l.rooms[j]));
@@ -745,8 +893,15 @@ fn clashes(p: &GProject) -> (usize, J) {
 /// Slab corners of every storey above ground on the plot.
 fn site_fit(p: &GProject, plot: Option<&[P]>) -> Option<f64> {
     let plot = plot?;
-    let pts: Vec<P> = p.storeys.iter().flat_map(|s| s.layout.slab.iter().copied()).collect();
-    let ok = pts.iter().filter(|q| inside(**q, plot) || dist_poly(**q, plot) < ON_ROOM).count();
+    let pts: Vec<P> = p
+        .storeys
+        .iter()
+        .flat_map(|s| s.layout.slab.iter().copied())
+        .collect();
+    let ok = pts
+        .iter()
+        .filter(|q| inside(**q, plot) || dist_poly(**q, plot) < ON_ROOM)
+        .count();
     pct(ok, pts.len())
 }
 
@@ -754,7 +909,14 @@ fn site_fit(p: &GProject, plot: Option<&[P]>) -> Option<f64> {
 fn terrain_drop(p: &GProject, slope: Option<(f64, P)>) -> Option<f64> {
     let (s, d) = slope?;
     let n = d.0.hypot(d.1).max(1e-9);
-    let proj: Vec<f64> = p.storeys.first()?.layout.slab.iter().map(|q| (q.0 * d.0 + q.1 * d.1) / n).collect();
+    let proj: Vec<f64> = p
+        .storeys
+        .first()?
+        .layout
+        .slab
+        .iter()
+        .map(|q| (q.0 * d.0 + q.1 * d.1) / n)
+        .collect();
     let lo = proj.iter().copied().fold(f64::MAX, f64::min);
     let hi = proj.iter().copied().fold(f64::MIN, f64::max);
     (hi >= lo).then(|| s * (hi - lo))
@@ -768,9 +930,17 @@ fn why_coverage(s: &ProjectSpec, p: &GProject) -> (Option<f64>, J) {
     let whys = explain_project(s, p);
     let has = |t: &str, rule: &str| whys.iter().any(|w| w.target == t && w.rule == rule);
     let is = |t: &str, rule: &str, x: f64| {
-        whys.iter().any(|w| w.target == t && w.rule == rule && w.value.as_f64().is_some_and(|v| (v - x).abs() < 1e-6))
+        whys.iter().any(|w| {
+            w.target == t
+                && w.rule == rule
+                && w.value.as_f64().is_some_and(|v| (v - x).abs() < 1e-6)
+        })
     };
-    let door = |o: &GOpening| ["room.door", "room.door_wet", "room.door_wide"].iter().any(|r| is("rooms", *r, o.width));
+    let door = |o: &GOpening| {
+        ["room.door", "room.door_wet", "room.door_wide"]
+            .iter()
+            .any(|r| is("rooms", *r, o.width))
+    };
     let mut tally: BTreeMap<&'static str, (usize, usize)> = BTreeMap::new();
     let mut count = |class: &'static str, ok: bool| {
         let e = tally.entry(class).or_default();
@@ -852,7 +1022,9 @@ pub fn measure(b: &Brief) -> Row {
     let t = Instant::now();
     let again = build_project(&s);
     let second = t.elapsed();
-    let same = again.as_ref().is_ok_and(|q| format!("{q:?}") == format!("{p:?}"));
+    let same = again
+        .as_ref()
+        .is_ok_and(|q| format!("{q:?}") == format!("{p:?}"));
     let ms = first.min(second).as_secs_f64() * 1000.0;
 
     let gfa = gross(&p);
@@ -876,7 +1048,10 @@ pub fn measure(b: &Brief) -> Row {
         ("grid_regularity", grid_regularity(&s, &p)),
         ("column_continuity", column_continuity(&p)),
         ("risers_per_1000m2", riser_rate),
-        ("norm_findings", Some((gates.failures.len() + gates.warnings.len()) as f64)),
+        (
+            "norm_findings",
+            Some((gates.failures.len() + gates.warnings.len()) as f64),
+        ),
         ("hard_failures", Some(gates.failures.len() as f64)),
         ("clashes", Some(clash_n as f64)),
         ("site_fit", site_fit(&p, b.plot.as_deref())),
@@ -884,7 +1059,8 @@ pub fn measure(b: &Brief) -> Row {
         ("why_coverage", why),
         (RUNTIME, Some(ms)),
     ];
-    let metrics: BTreeMap<&'static str, Option<f64>> = values.into_iter().map(|(k, v)| (k, v.map(r2))).collect();
+    let metrics: BTreeMap<&'static str, Option<f64>> =
+        values.into_iter().map(|(k, v)| (k, v.map(r2))).collect();
     debug_assert!(METRICS.iter().all(|m| metrics.contains_key(m.id)));
     let detail = json!({
         "storeys": p.storeys.len(),
@@ -929,7 +1105,10 @@ pub fn means(rows: &[Row]) -> BTreeMap<&'static str, Option<f64>> {
         .iter()
         .map(|m| {
             let xs: Vec<f64> = rows.iter().filter_map(|r| r.get(m.id)).collect();
-            (m.id, (!xs.is_empty()).then(|| r2(xs.iter().sum::<f64>() / xs.len() as f64)))
+            (
+                m.id,
+                (!xs.is_empty()).then(|| r2(xs.iter().sum::<f64>() / xs.len() as f64)),
+            )
         })
         .collect()
 }
@@ -987,7 +1166,10 @@ pub fn regressions(base: &J, rows: &[Row]) -> Vec<String> {
                         Better::Lower => now - old,
                     };
                     if worse > m.tol + 1e-9 {
-                        out.push(format!("{name}: {} {old} -> {now} (tolerance {})", m.id, m.tol));
+                        out.push(format!(
+                            "{name}: {} {old} -> {now} (tolerance {})",
+                            m.id, m.tol
+                        ));
                     }
                 }
             }
@@ -996,7 +1178,9 @@ pub fn regressions(base: &J, rows: &[Row]) -> Vec<String> {
     if let Some(old) = base["runtime_ms_total"].as_f64() {
         let now = total_runtime(rows);
         if now > RUNTIME_FACTOR * old + RUNTIME_SLACK_MS {
-            out.push(format!("{RUNTIME} total {old} -> {now} (allowed x{RUNTIME_FACTOR} + {RUNTIME_SLACK_MS})"));
+            out.push(format!(
+                "{RUNTIME} total {old} -> {now} (allowed x{RUNTIME_FACTOR} + {RUNTIME_SLACK_MS})"
+            ));
         }
     }
     out
@@ -1033,13 +1217,21 @@ pub fn table(rows: &[Row]) -> String {
     for m in &METRICS {
         s += &cell(mean.get(m.id).copied().flatten());
     }
-    s += &format!("\n\n{} briefs, {} metrics, total build {:.0} ms\n", rows.len(), METRICS.len(), total_runtime(rows));
+    s += &format!(
+        "\n\n{} briefs, {} metrics, total build {:.0} ms\n",
+        rows.len(),
+        METRICS.len(),
+        total_runtime(rows)
+    );
     for m in &METRICS {
         let dir = match m.better {
             Better::Higher => "higher",
             Better::Lower => "lower",
         };
-        s += &format!("  {:<7} {:<20} {:<24} {dir} is better, tolerance {}\n", m.short, m.id, m.unit, m.tol);
+        s += &format!(
+            "  {:<7} {:<20} {:<24} {dir} is better, tolerance {}\n",
+            m.short, m.id, m.unit, m.tol
+        );
     }
     s
 }
@@ -1067,7 +1259,12 @@ mod geometry_tests {
 
     #[test]
     fn overlapping_rooms_clash() {
-        let room = |poly: Vec<P>| GRoom { name: String::new(), apartment: None, point: centroid(&poly), polygon: poly };
+        let room = |poly: Vec<P>| GRoom {
+            name: String::new(),
+            apartment: None,
+            point: centroid(&poly),
+            polygon: poly,
+        };
         let a = room(vec![(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)]);
         let b = room(vec![(2.0, 2.0), (6.0, 2.0), (6.0, 6.0), (2.0, 6.0)]);
         let c = room(vec![(4.0, 0.0), (8.0, 0.0), (8.0, 4.0), (4.0, 4.0)]);

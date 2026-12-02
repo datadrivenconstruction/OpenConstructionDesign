@@ -41,7 +41,11 @@ fn same_as_ui(name: &str, args: J, ui: impl Fn(&mut Model, [i64; 3])) -> J {
     let results = tool_results(&provider);
     assert_eq!(results.len(), 1, "{name}: {results:?}");
     assert!(!results[0].1, "{name}: {}", results[0].0);
-    assert_eq!(live_hash(&ed.model), before, "{name}: a draft never touches the model");
+    assert_eq!(
+        live_hash(&ed.model),
+        before,
+        "{name}: a draft never touches the model"
+    );
     apply_and_check(&mut s, &mut ed);
     let (mut twin, twin_ids) = fixture();
     assert_eq!(ids, twin_ids);
@@ -57,7 +61,11 @@ fn same_as_ui(name: &str, args: J, ui: impl Fn(&mut Model, [i64; 3])) -> J {
 fn created(reply: &J) -> Vec<String> {
     reply["created"]
         .as_array()
-        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(String::from))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -82,7 +90,8 @@ fn copy_matches_the_copy_tool_and_names_the_copies() {
     let args = with_ids(json!({"title": "Copy", "target": target(&[3]),
         "offsets": [[0.0, 3.0], [0.0, 6.0]]}));
     let reply = same_as_ui("copy_elements", args, |m, [_, _, c]| {
-        m.copy_elements(&[Target::Wall(c)], &[(0.0, 3.0), (0.0, 6.0)]).unwrap();
+        m.copy_elements(&[Target::Wall(c)], &[(0.0, 3.0), (0.0, 6.0)])
+            .unwrap();
     });
     let made = created(&reply);
     assert_eq!(made.len(), 2, "{reply}");
@@ -95,7 +104,8 @@ fn rotate_copy_matches_the_rotate_tool() {
         "center": [0.0, 10.0], "angle": 90.0, "copy": true}));
     let reply = same_as_ui("rotate_elements", args, |m, [_, _, c]| {
         let a = 90f64.to_radians();
-        m.rotate_elements(&[Target::Wall(c)], (0.0, 10.0), a, true).unwrap();
+        m.rotate_elements(&[Target::Wall(c)], (0.0, 10.0), a, true)
+            .unwrap();
     });
     assert_eq!(created(&reply).len(), 1, "{reply}");
 }
@@ -106,7 +116,8 @@ fn mirror_matches_the_mirror_tool() {
         "a": [0.0, -5.0], "b": [10.0, -5.0], "copy": true}));
     same_as_ui("mirror_elements", args, |m, [a, b, _]| {
         let ts = [Target::Wall(a), Target::Wall(b)];
-        m.mirror_elements(&ts, (0.0, -5.0), (10.0, -5.0), true).unwrap();
+        m.mirror_elements(&ts, (0.0, -5.0), (10.0, -5.0), true)
+            .unwrap();
     });
 }
 
@@ -115,7 +126,8 @@ fn scale_matches_the_scale_tool() {
     let args = with_ids(json!({"title": "Scale", "target": target(&[3]),
         "center": [0.0, 10.0], "factor": 0.5}));
     same_as_ui("scale_elements", args, |m, [_, _, c]| {
-        m.scale_elements(&[Target::Wall(c)], (0.0, 10.0), 0.5, false).unwrap();
+        m.scale_elements(&[Target::Wall(c)], (0.0, 10.0), 0.5, false)
+            .unwrap();
     });
 }
 
@@ -124,19 +136,22 @@ fn linear_and_radial_arrays_match_the_array_tool() {
     let args = with_ids(json!({"title": "Row", "target": target(&[3]),
         "mode": "linear", "count": 3, "step": [0.0, 2.0]}));
     let reply = same_as_ui("array_elements", args, |m, [_, _, c]| {
-        m.array_linear(&[Target::Wall(c)], 3, Spacing::Step((0.0, 2.0))).unwrap();
+        m.array_linear(&[Target::Wall(c)], 3, Spacing::Step((0.0, 2.0)))
+            .unwrap();
     });
     assert_eq!(created(&reply).len(), 2, "{reply}");
     let args = with_ids(json!({"title": "Fit", "target": target(&[3]),
         "mode": "linear", "count": 3, "step": [0.0, 4.0], "fit": true}));
     same_as_ui("array_elements", args, |m, [_, _, c]| {
-        m.array_linear(&[Target::Wall(c)], 3, Spacing::Fit((0.0, 4.0))).unwrap();
+        m.array_linear(&[Target::Wall(c)], 3, Spacing::Fit((0.0, 4.0)))
+            .unwrap();
     });
     let args = with_ids(json!({"title": "Ring", "target": target(&[3]),
         "mode": "radial", "count": 4, "center": [0.0, 10.0], "angle": 360.0}));
     let reply = same_as_ui("array_elements", args, |m, [_, _, c]| {
         let full = std::f64::consts::TAU;
-        m.array_radial(&[Target::Wall(c)], 4, (0.0, 10.0), full).unwrap();
+        m.array_radial(&[Target::Wall(c)], 4, (0.0, 10.0), full)
+            .unwrap();
     });
     assert_eq!(created(&reply).len(), 3, "{reply}");
 }
@@ -183,8 +198,18 @@ fn pin_matches_the_pin_tool_and_a_second_pin_has_no_effect() {
     let results = tool_results(&provider);
     assert_eq!(results.len(), 3, "{results:?}");
     assert!(!results[0].1, "{}", results[0].0);
-    assert_eq!(code_of(&results[1].0), ErrorCode::NoEffect, "{}", results[1].0);
-    assert_eq!(code_of(&results[2].0), ErrorCode::NoEffect, "{}", results[2].0);
+    assert_eq!(
+        code_of(&results[1].0),
+        ErrorCode::NoEffect,
+        "{}",
+        results[1].0
+    );
+    assert_eq!(
+        code_of(&results[2].0),
+        ErrorCode::NoEffect,
+        "{}",
+        results[2].0
+    );
     assert_eq!(live_hash(&ed.model), before);
 }
 
@@ -196,7 +221,10 @@ fn join_matches_the_join_tool_and_switch_and_unjoin_follow_it() {
     });
     let (mut ed, _) = fixture();
     let call = |action: &str| {
-        tool("join_elements", json!({"title": action, "target": target(&[1, 2]), "action": action}))
+        tool(
+            "join_elements",
+            json!({"title": action, "target": target(&[1, 2]), "action": action}),
+        )
     };
     let (mut s, provider) = run(&mut ed, vec![call("join"), call("switch")]);
     let results = tool_results(&provider);
@@ -218,7 +246,9 @@ fn join_matches_the_join_tool_and_switch_and_unjoin_follow_it() {
 
 fn code_of(text: &str) -> ErrorCode {
     assert!(text.starts_with("{\"untrusted\":\"data\""), "{text}");
-    registry::error_of(&ToolOutcome::error(text)).expect("an error").code
+    registry::error_of(&ToolOutcome::error(text))
+        .expect("an error")
+        .code
 }
 
 fn path_of(text: &str) -> Option<String> {
@@ -235,17 +265,57 @@ fn bad_arguments_are_coded_and_name_the_argument() {
         ("move_elements", json!({"by": [1.0]}), "args.by"),
         ("move_elements", json!({"by": [0.0, 0.0]}), "args.by"),
         ("copy_elements", json!({"offsets": []}), "args.offsets"),
-        ("copy_elements", json!({"offsets": [[1.0, 0.0], [0.0]]}), "args.offsets[1]"),
-        ("rotate_elements", json!({"center": [0.0, 0.0], "angle": 360.0}), "args.angle"),
-        ("rotate_elements", json!({"center": [0.0], "angle": 30.0}), "args.center"),
-        ("mirror_elements", json!({"a": [1.0, 1.0], "b": [1.0, 1.0]}), "args.b"),
-        ("scale_elements", json!({"center": [0.0, 0.0], "factor": 0.0}), "args.factor"),
-        ("array_elements", json!({"mode": "linear", "count": 3, "step": [0.0, 0.0]}), "args.step"),
-        ("array_elements", json!({"mode": "radial", "count": 3, "angle": 30.0}), "args.center"),
-        ("array_elements", json!({"mode": "linear", "count": 1, "step": [1.0, 0.0]}), "args.count"),
-        ("offset_wall", json!({"distance": -1.0, "side": "left"}), "args.distance"),
+        (
+            "copy_elements",
+            json!({"offsets": [[1.0, 0.0], [0.0]]}),
+            "args.offsets[1]",
+        ),
+        (
+            "rotate_elements",
+            json!({"center": [0.0, 0.0], "angle": 360.0}),
+            "args.angle",
+        ),
+        (
+            "rotate_elements",
+            json!({"center": [0.0], "angle": 30.0}),
+            "args.center",
+        ),
+        (
+            "mirror_elements",
+            json!({"a": [1.0, 1.0], "b": [1.0, 1.0]}),
+            "args.b",
+        ),
+        (
+            "scale_elements",
+            json!({"center": [0.0, 0.0], "factor": 0.0}),
+            "args.factor",
+        ),
+        (
+            "array_elements",
+            json!({"mode": "linear", "count": 3, "step": [0.0, 0.0]}),
+            "args.step",
+        ),
+        (
+            "array_elements",
+            json!({"mode": "radial", "count": 3, "angle": 30.0}),
+            "args.center",
+        ),
+        (
+            "array_elements",
+            json!({"mode": "linear", "count": 1, "step": [1.0, 0.0]}),
+            "args.count",
+        ),
+        (
+            "offset_wall",
+            json!({"distance": -1.0, "side": "left"}),
+            "args.distance",
+        ),
         ("split_wall", json!({"at": [1.0, 10.0]}), "args.target"),
-        ("split_wall", json!({"at": [1.0, 10.0], "parts": 2}), "args.parts"),
+        (
+            "split_wall",
+            json!({"at": [1.0, 10.0], "parts": 2}),
+            "args.parts",
+        ),
         ("join_elements", json!({"action": "join"}), "args.target"),
     ];
     for (name, extra, path) in cases {
@@ -261,9 +331,22 @@ fn bad_arguments_are_coded_and_name_the_argument() {
         let (s, provider) = run(&mut ed, vec![tool(name, args.clone())]);
         let results = tool_results(&provider);
         assert!(results[0].1, "{name} {args}: {results:?}");
-        assert_eq!(code_of(&results[0].0), ErrorCode::InvalidArgs, "{name}: {}", results[0].0);
-        assert_eq!(path_of(&results[0].0).as_deref(), Some(path), "{name}: {}", results[0].0);
-        assert!(s.plan().is_none_or(|p| p.items.is_empty()), "{name}: no item stays");
+        assert_eq!(
+            code_of(&results[0].0),
+            ErrorCode::InvalidArgs,
+            "{name}: {}",
+            results[0].0
+        );
+        assert_eq!(
+            path_of(&results[0].0).as_deref(),
+            Some(path),
+            "{name}: {}",
+            results[0].0
+        );
+        assert!(
+            s.plan().is_none_or(|p| p.items.is_empty()),
+            "{name}: no item stays"
+        );
         assert_eq!(live_hash(&ed.model), before, "{name}");
     }
 }
@@ -272,21 +355,40 @@ fn bad_arguments_are_coded_and_name_the_argument() {
 #[test]
 fn schema_violations_are_refused_by_the_gate() {
     for (name, args) in [
-        ("move_elements", json!({"title": "x", "target": target(&[3]), "by": "north"})),
-        ("pin_elements", json!({"title": "x", "target": target(&[3])})),
-        ("array_elements", json!({"title": "x", "target": target(&[3]), "mode": "spiral",
-            "count": 3})),
+        (
+            "move_elements",
+            json!({"title": "x", "target": target(&[3]), "by": "north"}),
+        ),
+        (
+            "pin_elements",
+            json!({"title": "x", "target": target(&[3])}),
+        ),
+        (
+            "array_elements",
+            json!({"title": "x", "target": target(&[3]), "mode": "spiral",
+            "count": 3}),
+        ),
     ] {
         let (mut ed, _) = fixture();
         let (_s, provider) = run(&mut ed, vec![tool(name, args)]);
         let results = tool_results(&provider);
-        assert_eq!(code_of(&results[0].0), ErrorCode::InvalidArgs, "{name}: {}", results[0].0);
+        assert_eq!(
+            code_of(&results[0].0),
+            ErrorCode::InvalidArgs,
+            "{name}: {}",
+            results[0].0
+        );
     }
 }
 
 #[test]
 fn pin_all_walls_pins_exactly_the_walls_once_each() {
-    let pin = |target: J| tool("pin_elements", json!({"title": "Pin", "target": target, "pinned": true}));
+    let pin = |target: J| {
+        tool(
+            "pin_elements",
+            json!({"title": "Pin", "target": target, "pinned": true}),
+        )
+    };
     // a filter, and the same wall named twice: either way one pin per wall, none for the doors
     let calls = [
         pin(json!({"filter": "walls"})),
@@ -310,7 +412,10 @@ fn a_level_is_locked_through_pin_elements_and_keeps_its_elevation() {
     let (mut ed, _) = fixture();
     let lv = ed.level;
     let refs = json!({"refs": [format!("level:{lv}")]});
-    let call = tool("pin_elements", json!({"title": "Lock", "target": refs, "pinned": true}));
+    let call = tool(
+        "pin_elements",
+        json!({"title": "Lock", "target": refs, "pinned": true}),
+    );
     let (mut s, provider) = run(&mut ed, vec![call]);
     let results = tool_results(&provider);
     assert!(!results[0].1, "{}", results[0].0);

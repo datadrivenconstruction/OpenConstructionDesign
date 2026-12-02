@@ -176,7 +176,11 @@ impl Viewpoint {
             up: cross(right, dir),
             ortho: o.ortho,
             fov: o.fov_y.to_degrees(),
-            scale: if o.ortho { 2.0 * d * (o.fov_y * 0.5).tan() } else { 0.0 },
+            scale: if o.ortho {
+                2.0 * d * (o.fov_y * 0.5).tan()
+            } else {
+                0.0
+            },
             clip: vec![],
             aspect: 0.0,
             orbit: Some(*o),
@@ -344,7 +348,9 @@ fn clean_bcf(b: &TopicBcf) -> Result<TopicBcf, Error> {
                 return Err(Error::Invalid("issue document is too large".into()));
             }
             if one_line(&f.guid).is_empty() || one_line(&f.name).is_empty() {
-                return Err(Error::Invalid("issue document without a guid or name".into()));
+                return Err(Error::Invalid(
+                    "issue document without a guid or name".into(),
+                ));
             }
         } else if one_line(&d.url).is_empty() {
             continue;
@@ -374,7 +380,9 @@ fn clean_bcf(b: &TopicBcf) -> Result<TopicBcf, Error> {
 
 /// Stores the exchange fields of issue `id` (replacing its documents).
 fn put_bcf(tx: &Connection, id: i64, b: &TopicBcf) -> Result<(), Error> {
-    let json = (!b.is_empty()).then(|| serde_json::to_string(b)).transpose()?;
+    let json = (!b.is_empty())
+        .then(|| serde_json::to_string(b))
+        .transpose()?;
     tx.execute("UPDATE issue SET bcf=?2 WHERE id=?1", params![id, json])?;
     tx.execute("DELETE FROM issue_doc WHERE issue=?1", [id])?;
     for f in b.docs.iter().filter_map(|d| d.file.as_ref()) {
@@ -387,7 +395,9 @@ fn put_bcf(tx: &Connection, id: i64, b: &TopicBcf) -> Result<(), Error> {
 }
 
 fn get_bcf(db: &Connection, id: i64, json: Option<String>) -> Result<TopicBcf, Error> {
-    let mut b: TopicBcf = json.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    let mut b: TopicBcf = json
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
     let mut st = db.prepare_cached("SELECT data FROM issue_doc WHERE issue=?1 AND guid=?2")?;
     for f in b.docs.iter_mut().filter_map(|d| d.file.as_mut()) {
         f.data = st
@@ -459,7 +469,10 @@ pub fn now_secs() -> i64 {
 }
 
 fn clip(s: &str) -> String {
-    let s: String = s.chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).collect();
+    let s: String = s
+        .chars()
+        .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+        .collect();
     s.chars().take(TEXT_MAX).collect()
 }
 
@@ -522,7 +535,11 @@ impl Model {
         is_element_table(table)
             && self
                 .sql()
-                .query_row(&format!("SELECT 1 FROM \"{table}\" WHERE id=?1"), [id], |_| Ok(()))
+                .query_row(
+                    &format!("SELECT 1 FROM \"{table}\" WHERE id=?1"),
+                    [id],
+                    |_| Ok(()),
+                )
                 .optional()
                 .map(|r| r.is_some())
                 .unwrap_or(false)
@@ -554,11 +571,23 @@ impl Model {
         } else {
             t.guid.clone()
         };
-        let status = if t.status.trim().is_empty() { STATUSES[0] } else { t.status.trim() };
-        let priority = if t.priority.trim().is_empty() { PRIORITIES[1] } else { t.priority.trim() };
+        let status = if t.status.trim().is_empty() {
+            STATUSES[0]
+        } else {
+            t.status.trim()
+        };
+        let priority = if t.priority.trim().is_empty() {
+            PRIORITIES[1]
+        } else {
+            t.priority.trim()
+        };
         let created = if t.created > 0 { t.created } else { now };
         let modified = if t.modified > 0 { t.modified } else { now };
-        let vp = t.viewpoint.as_ref().map(serde_json::to_string).transpose()?;
+        let vp = t
+            .viewpoint
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()?;
         let bcf = clean_bcf(&t.bcf)?;
         let db = self.sql();
         let tx = db.unchecked_transaction()?;
@@ -842,7 +871,11 @@ impl Model {
         let half = ((0..3).map(|i| (hi[i] - lo[i]).powi(2)).sum::<f64>().sqrt() * 0.5).max(1.0);
         let fov_y = FRAME_FOV_DEG.to_radians();
         let o = Orbit {
-            target: [(lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5, (lo[2] + hi[2]) * 0.5],
+            target: [
+                (lo[0] + hi[0]) * 0.5,
+                (lo[1] + hi[1]) * 0.5,
+                (lo[2] + hi[2]) * 0.5,
+            ],
             yaw: -0.75 * std::f64::consts::PI,
             pitch: 0.6,
             distance: half / (fov_y * 0.5).sin(),
@@ -890,7 +923,10 @@ impl Model {
             };
             let db = self.sql();
             let n = insert_comment(db, id, &c)?;
-            db.execute("UPDATE issue SET modified=?2 WHERE id=?1", params![id, c.ts])?;
+            db.execute(
+                "UPDATE issue SET modified=?2 WHERE id=?1",
+                params![id, c.ts],
+            )?;
             Ok(n)
         } else {
             Err(Error::Invalid(format!("no such issue {id}")))
@@ -1004,7 +1040,11 @@ mod tests {
     fn orbit_viewpoint_round_trips() {
         // 1.5707963 is a pitch just short of straight down, not FRAC_PI_2
         #[allow(clippy::approx_constant)]
-        let cases = [(-2.2, 0.6, false), (0.4, -0.3, true), (1.0, 1.5707963, false)];
+        let cases = [
+            (-2.2, 0.6, false),
+            (0.4, -0.3, true),
+            (1.0, 1.5707963, false),
+        ];
         for (yaw, pitch, ortho) in cases {
             let o = Orbit {
                 target: [1.0, 2.0, 3.0],
@@ -1036,7 +1076,11 @@ mod tests {
         };
         for i in 0..200 {
             v.push(Orbit {
-                target: [next() * 400.0 - 200.0, next() * 400.0 - 200.0, next() * 60.0],
+                target: [
+                    next() * 400.0 - 200.0,
+                    next() * 400.0 - 200.0,
+                    next() * 60.0,
+                ],
                 yaw: next() * 6.2 - 3.1,
                 pitch: next() * 3.0 - 1.5,
                 distance: 0.5 + next() * 300.0,
@@ -1160,14 +1204,23 @@ mod tests {
         again.bcf.docs.truncate(1);
         m.topic_import(&again).unwrap();
         let got = m.topic_get(id).unwrap().bcf;
-        assert_eq!(got.labels, vec!["MEP".to_string()], "trimmed, no repeats or blanks");
+        assert_eq!(
+            got.labels,
+            vec!["MEP".to_string()],
+            "trimmed, no repeats or blanks"
+        );
         assert_eq!(got.docs.len(), 1);
-        let left: i64 = m.sql().query_row("SELECT count(*) FROM issue_doc", [], |r| r.get(0)).unwrap();
+        let left: i64 = m
+            .sql()
+            .query_row("SELECT count(*) FROM issue_doc", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(left, 0, "the dropped document's bytes go too");
         // an issue without them stores no JSON
         let plain = m.topic_add(&Topic::new("plain")).unwrap();
-        let json: Option<String> =
-            m.sql().query_row("SELECT bcf FROM issue WHERE id=?1", [plain], |r| r.get(0)).unwrap();
+        let json: Option<String> = m
+            .sql()
+            .query_row("SELECT bcf FROM issue WHERE id=?1", [plain], |r| r.get(0))
+            .unwrap();
         assert_eq!(json, None);
     }
 
@@ -1200,7 +1253,10 @@ mod tests {
         let spot = crate::compare::spots_here(m.sql(), &[("wall", wall)]).unwrap()[0];
         assert!((o.target[0] - (spot.min[0] + spot.max[0]) * 0.5).abs() < 1e-9);
         assert!(v.dir[2] < 0.0, "looks down");
-        assert!(m.topic_frame_view(&[TopicElem::external("x")]).unwrap().is_none());
+        assert!(m
+            .topic_frame_view(&[TopicElem::external("x")])
+            .unwrap()
+            .is_none());
     }
 
     #[test]
@@ -1245,7 +1301,10 @@ mod tests {
         let got = m.topic_get(id).unwrap();
         assert_eq!(got.title, "Door clash");
         assert_eq!(got.status, "open");
-        assert_eq!(got.elements[0].guid.as_deref(), Some("1abcDEF2ghiJKL3mnoPQR4"));
+        assert_eq!(
+            got.elements[0].guid.as_deref(),
+            Some("1abcDEF2ghiJKL3mnoPQR4")
+        );
         assert!(!got.guid.is_empty());
         m.topic_edit(
             id,
@@ -1323,7 +1382,10 @@ mod tests {
             author: "A".into(),
             text: "one".into(),
         }];
-        assert!(matches!(m.topic_import(&t).unwrap(), TopicImport::Created(_)));
+        assert!(matches!(
+            m.topic_import(&t).unwrap(),
+            TopicImport::Created(_)
+        ));
         t.title = "second".into();
         t.comments.push(TopicComment {
             guid: "c2".into(),

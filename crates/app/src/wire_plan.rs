@@ -86,13 +86,18 @@ pub fn place_labels(runs: &[(Pos2, Pos2, egui::Vec2)]) -> Vec<Option<Pos2>> {
         .map(|&(a, b, size)| {
             let d = b - a;
             let len = d.length();
-            let u = if len > 1e-3 { d / len } else { egui::vec2(1.0, 0.0) };
+            let u = if len > 1e-3 {
+                d / len
+            } else {
+                egui::vec2(1.0, 0.0)
+            };
             let n = egui::vec2(-u.y, u.x);
             let spot = (0..LABEL_TRIES * 2).find_map(|i| {
                 let along = (LABEL_AT.0 + (i / 2) as f32 * LABEL_AT.1).min(len.max(LABEL_AT.0));
                 let side = if i % 2 == 0 { 1.0 } else { -1.0 };
                 let q = a + u * along + n * side * (size.y * 0.5 + 2.0);
-                let r = egui::Rect::from_center_size(q + n * side * (size.x * 0.5 * n.x.abs()), size);
+                let r =
+                    egui::Rect::from_center_size(q + n * side * (size.x * 0.5 * n.x.abs()), size);
                 (!set.iter().any(|o| o.expand(1.0).intersects(r))).then_some(r)
             })?;
             set.push(spot);
@@ -138,10 +143,19 @@ pub fn paint_plan(
     }
     let galleys: Vec<_> = wires
         .iter()
-        .map(|w| painter.layout_no_wrap(w.label.clone(), egui::FontId::proportional(LABEL_PX), t.text))
+        .map(|w| {
+            painter.layout_no_wrap(
+                w.label.clone(),
+                egui::FontId::proportional(LABEL_PX),
+                t.text,
+            )
+        })
         .collect();
-    let runs: Vec<(Pos2, Pos2, egui::Vec2)> =
-        wires.iter().zip(&galleys).map(|(w, g)| (p(w.home[0]), p(w.home[1]), g.size())).collect();
+    let runs: Vec<(Pos2, Pos2, egui::Vec2)> = wires
+        .iter()
+        .zip(&galleys)
+        .map(|(w, g)| (p(w.home[0]), p(w.home[1]), g.size()))
+        .collect();
     for (at, g) in place_labels(&runs).into_iter().zip(galleys) {
         if let Some(at) = at {
             painter.galley(at, g, t.text);
@@ -169,17 +183,26 @@ mod tests {
         let size = egui::vec2(90.0, 12.0);
         // home runs of one panel: their far ends meet, their devices lie apart or together
         let panel = Pos2::new(0.0, 0.0);
-        let mut runs: Vec<(Pos2, Pos2, egui::Vec2)> = (0..8).map(|i| (Pos2::new(200.0, -60.0 + 15.0 * i as f32), panel, size)).collect();
+        let mut runs: Vec<(Pos2, Pos2, egui::Vec2)> = (0..8)
+            .map(|i| (Pos2::new(200.0, -60.0 + 15.0 * i as f32), panel, size))
+            .collect();
         runs.extend((0..30).map(|_| (Pos2::new(-150.0, 40.0), panel, size)));
         let at = place_labels(&runs);
-        let set: Vec<egui::Rect> = at.iter().flatten().map(|p| egui::Rect::from_min_size(*p, size)).collect();
+        let set: Vec<egui::Rect> = at
+            .iter()
+            .flatten()
+            .map(|p| egui::Rect::from_min_size(*p, size))
+            .collect();
         for (i, a) in set.iter().enumerate() {
             for b in &set[i + 1..] {
                 assert!(!a.intersects(*b), "{a:?} overlaps {b:?}");
             }
         }
         assert!(at[..8].iter().all(Option::is_some), "spread labels all set");
-        assert!(at[8..].iter().any(Option::is_none), "a pile of labels is thinned");
+        assert!(
+            at[8..].iter().any(Option::is_none),
+            "a pile of labels is thinned"
+        );
         for (r, (a, _, _)) in set.iter().zip(&runs) {
             assert!(r.center().distance(*a) < 150.0, "label far from its device");
         }

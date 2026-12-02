@@ -258,7 +258,10 @@ impl Lane {
     ) -> Option<bool> {
         let kind = if let Some(d) = &self.dim {
             if d.mode != DimMode::Linear {
-                ed.say(Severity::Refusal, crate::tr("drafting_tools.free.dim_kind", &[]));
+                ed.say(
+                    Severity::Refusal,
+                    crate::tr("drafting_tools.free.dim_kind", &[]),
+                );
                 self.clear_tools(ed);
                 return Some(true);
             }
@@ -416,11 +419,14 @@ mod tests {
         let level = e.level;
         let l2 = line.clone();
         e.run_op(OpFn(Arc::new(move |m| {
-            m.add_anno(AnnoView::Plan(level), &l2, None, None).map(|_| ())
+            m.add_anno(AnnoView::Plan(level), &l2, None, None)
+                .map(|_| ())
         })))
         .unwrap();
-        e.run_op(OpFn(Arc::new(|m| m.add_drafting("Detail", 10.0).map(|_| ()))))
-            .unwrap();
+        e.run_op(OpFn(Arc::new(|m| {
+            m.add_drafting("Detail", 10.0).map(|_| ())
+        })))
+        .unwrap();
         let d = e.model.draftings().unwrap()[0].id;
         let view = AnnoView::Drafting(d);
         e.run_op(OpFn(Arc::new(move |m| {
@@ -448,7 +454,11 @@ mod tests {
             let r = dim_click(&mut e, &mut pts, p);
             assert!(!matches!(r, Res::Error(_) | Res::Refused(_)), "{r:?}");
         }
-        assert_eq!(counts(&e, view), (3, 1), "line + bracket + length text; plan unchanged");
+        assert_eq!(
+            counts(&e, view),
+            (3, 1),
+            "line + bracket + length text; plan unchanged"
+        );
         assert_eq!(e.undo_len(), steps + 1);
         let all = e.model.annos(view).unwrap();
         match &all[1].shape {
@@ -483,7 +493,10 @@ mod tests {
         let (mut e, view, _) = setup();
         let steps = e.undo_len();
         let mut pts = vec![v2(1.0, 1.0)];
-        assert!(matches!(dim_click(&mut e, &mut pts, v2(1.0, 1.0)), Res::Refused(_)));
+        assert!(matches!(
+            dim_click(&mut e, &mut pts, v2(1.0, 1.0)),
+            Res::Refused(_)
+        ));
         crate::annot_text::sync_view(&mut e, false, None);
         let mut pts = vec![];
         for p in [v2(0.0, 0.0), v2(4.0, 0.0), v2(2.0, 1.0)] {
@@ -502,14 +515,21 @@ mod tests {
         let mut pts = vec![];
         assert_eq!(dist_click(&mut e, &mut pts, v2(0.0, 0.0), 4), Res::Nothing);
         assert_eq!(dist_click(&mut e, &mut pts, v2(0.0, 9.0), 4), Res::Done);
-        assert_eq!(counts(&e, view), (4, 1), "the original and three copies; plan unchanged");
+        assert_eq!(
+            counts(&e, view),
+            (4, 1),
+            "the original and three copies; plan unchanged"
+        );
         assert_eq!(e.undo_len(), steps + 1);
         e.undo();
         assert_eq!(counts(&e, view), (1, 1));
         // nothing selected: refused, no step
         e.selection.clear();
         let mut pts = vec![];
-        assert!(matches!(dist_click(&mut e, &mut pts, v2(0.0, 0.0), 4), Res::Refused(_)));
+        assert!(matches!(
+            dist_click(&mut e, &mut pts, v2(0.0, 0.0), 4),
+            Res::Refused(_)
+        ));
         assert_eq!(e.undo_len(), steps);
     }
 
@@ -518,9 +538,15 @@ mod tests {
         let (mut e, view, _) = setup();
         let steps = e.undo_len();
         let mut next = "7".to_string();
-        assert_eq!(mark_click(&mut e, v2(1.0, 3.0), 0.1, &mut next, false), Res::Done);
+        assert_eq!(
+            mark_click(&mut e, v2(1.0, 3.0), 0.1, &mut next, false),
+            Res::Done
+        );
         assert_eq!(next, "8");
-        assert_eq!(mark_click(&mut e, v2(2.0, 3.0), 0.1, &mut next, false), Res::Done);
+        assert_eq!(
+            mark_click(&mut e, v2(2.0, 3.0), 0.1, &mut next, false),
+            Res::Done
+        );
         assert_eq!(e.undo_len(), steps + 2);
         assert_eq!(counts(&e, view), (3, 1));
         // tag: needs an item under the click
@@ -529,7 +555,10 @@ mod tests {
             Res::Refused(_)
         ));
         assert_eq!(next, "9", "a refused click does not use a number");
-        assert_eq!(mark_click(&mut e, v2(2.0, 0.0), 0.1, &mut next, true), Res::Done);
+        assert_eq!(
+            mark_click(&mut e, v2(2.0, 0.0), 0.1, &mut next, true),
+            Res::Done
+        );
         assert_eq!(e.undo_len(), steps + 3);
         let last = e.model.annos(view).unwrap().pop().unwrap();
         match last.shape {

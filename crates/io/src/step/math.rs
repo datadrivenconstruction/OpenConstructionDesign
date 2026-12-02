@@ -155,13 +155,18 @@ impl Xf {
             return None;
         }
         let m = &self.m;
-        let c = |r0: usize, c0: usize, r1: usize, c1: usize| m[r0][c0] * m[r1][c1] - m[r0][c1] * m[r1][c0];
+        let c = |r0: usize, c0: usize, r1: usize, c1: usize| {
+            m[r0][c0] * m[r1][c1] - m[r0][c1] * m[r1][c0]
+        };
         let inv = [
             [c(1, 1, 2, 2) / d, -c(0, 1, 2, 2) / d, c(0, 1, 1, 2) / d],
             [-c(1, 0, 2, 2) / d, c(0, 0, 2, 2) / d, -c(0, 0, 1, 2) / d],
             [c(1, 0, 2, 1) / d, -c(0, 0, 2, 1) / d, c(0, 0, 1, 1) / d],
         ];
-        let x = Xf { m: inv, t: [0.0; 3] };
+        let x = Xf {
+            m: inv,
+            t: [0.0; 3],
+        };
         let t = x.lin(self.t);
         Some(Xf {
             m: inv,

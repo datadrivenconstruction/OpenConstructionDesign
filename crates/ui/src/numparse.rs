@@ -166,7 +166,11 @@ pub fn canonical(s: &str, mark: DecimalMark) -> Result<String, NumError> {
     let (dec, group) = match mant.rfind([',', '.']) {
         None => (None, spaced.then_some(' ')),
         Some(at) => {
-            let sep = if mant[at..].starts_with(',') { ',' } else { '.' };
+            let sep = if mant[at..].starts_with(',') {
+                ','
+            } else {
+                '.'
+            };
             let (same, other) = if sep == ',' {
                 (commas, points)
             } else {
@@ -209,7 +213,10 @@ pub fn canonical(s: &str, mark: DecimalMark) -> Result<String, NumError> {
                 int.split(g).collect()
             };
             let head_ok = (1..=3).contains(&parts[0].len());
-            if !head_ok || parts[1..].iter().any(|p| p.len() != 3) || !parts.iter().all(|p| all_digits(p)) {
+            if !head_ok
+                || parts[1..].iter().any(|p| p.len() != 3)
+                || !parts.iter().all(|p| all_digits(p))
+            {
                 return Err(NumError::NotNumber);
             }
             parts.concat()
@@ -270,7 +277,9 @@ mod tests {
 
     #[test]
     fn english_ambiguous_comma_is_refused_not_scaled() {
-        for s in ["1,5", "-0,5", "0,250", "1,2345", "1234,567", "1 000,5", ",5", "1,50"] {
+        for s in [
+            "1,5", "-0,5", "0,250", "1,2345", "1234,567", "1 000,5", ",5", "1,50",
+        ] {
             assert_eq!(parse(s, EN), Err(NumError::CommaDecimal), "{s}");
         }
     }
@@ -305,8 +314,23 @@ mod tests {
             assert_eq!(parse("", m), Err(NumError::Empty));
             assert_eq!(parse("  ", m), Err(NumError::Empty));
             for s in [
-                "abc", "inf", "NaN", "1e", "e3", "-", "--5", "1 5", "1,23,456", "1,000,00",
-                "1234,567.5", "1,2.5", "1.5,2,3", "1 000,000.5", "1'000", "12x", "1e400",
+                "abc",
+                "inf",
+                "NaN",
+                "1e",
+                "e3",
+                "-",
+                "--5",
+                "1 5",
+                "1,23,456",
+                "1,000,00",
+                "1234,567.5",
+                "1,2.5",
+                "1.5,2,3",
+                "1 000,000.5",
+                "1'000",
+                "12x",
+                "1e400",
             ] {
                 assert!(parse(s, m).is_err(), "{s} {m:?}");
             }
@@ -348,7 +372,11 @@ mod tests {
                 assert_eq!(parse(&s, mark), Ok(v), "{} {s}", l.code());
             }
         }
-        let comma: Vec<&str> = Lang::ALL.iter().filter(|l| DecimalMark::for_lang(**l) == RU).map(|l| l.code()).collect();
+        let comma: Vec<&str> = Lang::ALL
+            .iter()
+            .filter(|l| DecimalMark::for_lang(**l) == RU)
+            .map(|l| l.code())
+            .collect();
         for c in ["ru", "de", "fr", "es", "pt-BR", "tr", "uk", "pl"] {
             assert!(comma.contains(&c), "{c} writes a decimal comma");
         }
@@ -375,6 +403,10 @@ mod tests {
         }
         assert_eq!(fold_digits("12 m"), "12 m");
         assert_eq!(parse("\u{663}x", EN), Err(NumError::NotNumber));
-        assert_eq!(parse("\u{2468}", EN), Err(NumError::NotNumber), "a circled digit is a symbol");
+        assert_eq!(
+            parse("\u{2468}", EN),
+            Err(NumError::NotNumber),
+            "a circled digit is a symbol"
+        );
     }
 }

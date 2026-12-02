@@ -178,7 +178,12 @@ pub fn write_with(
                 title: title.to_string(),
             };
             let r = ddc_io::threemf::write_file(&set, &o, path)?;
-            issues.extend(r.leaky().map(|p| format!("{}: not watertight ({} open, {} bad edges)", p.name, p.open_edges, p.bad_edges)));
+            issues.extend(r.leaky().map(|p| {
+                format!(
+                    "{}: not watertight ({} open, {} bad edges)",
+                    p.name, p.open_edges, p.bad_edges
+                )
+            }));
         }
     }
     Ok(Report {
@@ -249,7 +254,9 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                 d.selection = false;
                 widgets::radio(ui, th, true, &all);
                 ui.add_enabled_ui(false, |ui| widgets::radio(ui, th, false, &sel));
-            } else if let Some(i) = widgets::radio_group(ui, th, &[&all, &sel], usize::from(d.selection)) {
+            } else if let Some(i) =
+                widgets::radio_group(ui, th, &[&all, &sel], usize::from(d.selection))
+            {
                 d.selection = i == 1;
             }
             crate::ui_kit::section_title(ui, cat.t("mx.units"));
@@ -269,7 +276,11 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
             if d.fmt == Fmt::ThreeMf {
                 use ddc_io::threemf::Policy;
                 crate::ui_kit::section_title(ui, cat.t("mx.watertight"));
-                let keys = ["mx.watertight.report", "mx.watertight.skip", "mx.watertight.require"];
+                let keys = [
+                    "mx.watertight.report",
+                    "mx.watertight.skip",
+                    "mx.watertight.require",
+                ];
                 let labels: Vec<String> = keys.iter().map(|k| cat.t(k)).collect();
                 let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
                 const ALL: [Policy; 3] = [Policy::Report, Policy::Skip, Policy::Require];
@@ -306,7 +317,11 @@ fn with_ext(p: PathBuf, ext: &str) -> PathBuf {
 }
 
 fn save(a: &mut EditorApp, d: &Dlg) {
-    let name = a.ed.model.project_info().map(|p| p.name).unwrap_or_default();
+    let name =
+        a.ed.model
+            .project_info()
+            .map(|p| p.name)
+            .unwrap_or_default();
     let stem = crate::data_ui::safe_stem(&name);
     let ext = d.fmt.ext();
     let Some(p) = crate::file_pick::Dlg::new()
@@ -319,10 +334,22 @@ fn save(a: &mut EditorApp, d: &Dlg) {
     };
     let path = with_ext(p, ext);
     let only = d.selection.then(|| selection_keys(&a.ed));
-    let units = if d.mm { Units::Millimetre } else { Units::Metre };
+    let units = if d.mm {
+        Units::Millimetre
+    } else {
+        Units::Metre
+    };
     let title = if name.is_empty() { stem } else { name };
     let fmt = d.fmt.label();
-    match write_with(&mut a.ed, &title, &path, d.fmt, units, only.as_ref(), d.extra) {
+    match write_with(
+        &mut a.ed,
+        &title,
+        &path,
+        d.fmt,
+        units,
+        only.as_ref(),
+        d.extra,
+    ) {
         Ok(r) => {
             for i in r.issues.iter().chain(&r.faceted) {
                 eprintln!("{fmt}: {i}");
@@ -330,13 +357,31 @@ fn save(a: &mut EditorApp, d: &Dlg) {
             let shown = path.display().to_string();
             if let (true, Some(first)) = (r.issues.is_empty(), r.faceted.first()) {
                 let (e, n) = (r.exact.to_string(), r.faceted.len().to_string());
-                status(a, "mx.faceted", &[("fmt", fmt), ("path", &shown), ("exact", &e), ("n", &n), ("first", first)]);
+                status(
+                    a,
+                    "mx.faceted",
+                    &[
+                        ("fmt", fmt),
+                        ("path", &shown),
+                        ("exact", &e),
+                        ("n", &n),
+                        ("first", first),
+                    ],
+                );
             } else if r.issues.is_empty() {
                 let (p, t) = (r.parts.to_string(), r.triangles.to_string());
-                status(a, "mx.saved", &[("fmt", fmt), ("path", &shown), ("parts", &p), ("tris", &t)]);
+                status(
+                    a,
+                    "mx.saved",
+                    &[("fmt", fmt), ("path", &shown), ("parts", &p), ("tris", &t)],
+                );
             } else {
                 let n = r.issues.len().to_string();
-                status(a, "mx.partial", &[("fmt", fmt), ("path", &shown), ("n", &n)]);
+                status(
+                    a,
+                    "mx.partial",
+                    &[("fmt", fmt), ("path", &shown), ("n", &n)],
+                );
             }
         }
         Err(e) => status(a, "mx.failed", &[("fmt", fmt), ("error", &e)]),
@@ -367,10 +412,22 @@ pub fn read(path: &Path, c: &Arc<Progress>) -> Result<Arc<Read>, String> {
 pub fn summary(file: &str, st: &ddc_io::meshx::ImportStats, warns: &[String]) -> (String, bool) {
     let (n, t) = (st.meshes.to_string(), st.triangles.to_string());
     match warns.first() {
-        None => (crate::tr("mx.imported", &[("file", file), ("n", &n), ("tris", &t)]), false),
+        None => (
+            crate::tr("mx.imported", &[("file", file), ("n", &n), ("tris", &t)]),
+            false,
+        ),
         Some(first) => {
             let w = warns.len().to_string();
-            let text = crate::tr("mx.imported_notes", &[("file", file), ("n", &n), ("tris", &t), ("w", &w), ("first", first)]);
+            let text = crate::tr(
+                "mx.imported_notes",
+                &[
+                    ("file", file),
+                    ("n", &n),
+                    ("tris", &t),
+                    ("w", &w),
+                    ("first", first),
+                ],
+            );
             (text, true)
         }
     }
@@ -401,7 +458,10 @@ mod tests {
 
     fn same_box(a: ([f64; 3], [f64; 3]), b: ([f64; 3], [f64; 3]), tol: f64) {
         for k in 0..3 {
-            assert!((a.0[k] - b.0[k]).abs() < tol && (a.1[k] - b.1[k]).abs() < tol, "{a:?} vs {b:?}");
+            assert!(
+                (a.0[k] - b.0[k]).abs() < tol && (a.1[k] - b.1[k]).abs() < tol,
+                "{a:?} vs {b:?}"
+            );
         }
     }
 
@@ -413,7 +473,11 @@ mod tests {
         let (set, _) = mesh_set(&mut ed, "room", None).unwrap();
         assert_eq!(set.parts.len(), 4);
         let want = (set.triangle_count(), set.bbox().unwrap());
-        for (fmt, units) in [(Fmt::Stl, Units::Metre), (Fmt::Stl, Units::Millimetre), (Fmt::Obj, Units::Metre)] {
+        for (fmt, units) in [
+            (Fmt::Stl, Units::Metre),
+            (Fmt::Stl, Units::Millimetre),
+            (Fmt::Obj, Units::Metre),
+        ] {
             let p = tmp(&format!("room-{}-{units:?}.{}", fmt.ext(), fmt.ext()));
             let r = write(&mut ed, "room", &p, fmt, units, None).unwrap();
             assert_eq!(r.triangles, want.0);
@@ -442,11 +506,23 @@ mod tests {
         let r = write(&mut ed, "room", &p, Fmt::Stl, Units::Metre, Some(&keys)).unwrap();
         assert_eq!(r.parts, 1);
         let (all, _) = mesh_set(&mut ed, "room", None).unwrap();
-        let one = all.parts.iter().find(|p| p.key == format!("wall:{id}")).unwrap();
+        let one = all
+            .parts
+            .iter()
+            .find(|p| p.key == format!("wall:{id}"))
+            .unwrap();
         assert_eq!(r.triangles, one.triangles.len());
         ed.selection.clear();
         let none = HashSet::new();
-        let e = write(&mut ed, "room", &tmp("none.stl"), Fmt::Stl, Units::Metre, Some(&none)).unwrap_err();
+        let e = write(
+            &mut ed,
+            "room",
+            &tmp("none.stl"),
+            Fmt::Stl,
+            Units::Metre,
+            Some(&none),
+        )
+        .unwrap_err();
         assert!(e.contains("selection"), "{e}");
     }
 
@@ -464,7 +540,10 @@ mod tests {
             bulges: vec![1.0, 1.0],
         };
         let form = Form::Sweep {
-            profile: Section { outer: circle, holes: vec![] },
+            profile: Section {
+                outer: circle,
+                holes: vec![],
+            },
             path: Path3 {
                 pts: vec![v3(1.0, 1.0, 1.0), v3(3.0, 1.0, 1.0), v3(4.0, 2.0, 1.0)],
                 bulges: vec![0.0, std::f64::consts::FRAC_PI_8.tan()],
@@ -494,8 +573,16 @@ mod tests {
         let (doc, warns) = ddc_io::step::read_exact(text.as_bytes()).unwrap();
         assert!(warns.is_empty(), "{warns:?}");
         assert_eq!(doc.parts.len(), 5, "four walls and the pipe");
-        let curved = |q: &&ddc_io::exact::Part| q.body.histogram().contains_key(&ddc_io::exact::FaceKind::Nurbs);
-        let pipe = doc.parts.iter().find(curved).expect("a part with B-spline faces");
+        let curved = |q: &&ddc_io::exact::Part| {
+            q.body
+                .histogram()
+                .contains_key(&ddc_io::exact::FaceKind::Nurbs)
+        };
+        let pipe = doc
+            .parts
+            .iter()
+            .find(curved)
+            .expect("a part with B-spline faces");
         let v = ddc_io::exact::volume(&pipe.body).unwrap();
         assert!((v - vol).abs() <= 1e-3 * vol, "{v} vs {vol}");
         let p = tmp("room.3mf");
@@ -507,7 +594,12 @@ mod tests {
 
     #[test]
     fn summary_names_the_file_and_the_notes() {
-        let st = ddc_io::meshx::ImportStats { meshes: 3, triangles: 36, materials: 1, ids: vec![] };
+        let st = ddc_io::meshx::ImportStats {
+            meshes: 3,
+            triangles: 36,
+            materials: 1,
+            ids: vec![],
+        };
         let (t, warn) = summary("a.step", &st, &[]);
         assert!(t.contains("a.step") && t.contains("36") && !warn, "{t}");
         let (t, warn) = summary("a.step", &st, &["2 faces skipped".into()]);

@@ -9,8 +9,16 @@ use ddc_model::Model;
 use rust_xlsxwriter::Workbook;
 
 pub(crate) const SHEET: &str = "ValueSources";
-const HEAD: [&str; 8] =
-    ["Table", "Id", "Parameter", "Source", "Set at", "Request", "Prompt", "Verified"];
+const HEAD: [&str; 8] = [
+    "Table",
+    "Id",
+    "Parameter",
+    "Source",
+    "Set at",
+    "Request",
+    "Prompt",
+    "Verified",
+];
 
 fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
@@ -28,7 +36,11 @@ pub(crate) fn utc(unix: i64) -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02} {:02}:{:02} UTC", sec / 3600, sec % 3600 / 60)
+    format!(
+        "{y:04}-{m:02}-{d:02} {:02}:{:02} UTC",
+        sec / 3600,
+        sec % 3600 / 60
+    )
 }
 
 /// The sheet, after every other sheet; nothing when the model records no source.
@@ -47,8 +59,10 @@ pub(crate) fn write(model: &Model, wb: &mut Workbook) -> Result<(), String> {
         ws.write_string(r, 3, s.kind.as_str()).map_err(err)?;
         ws.write_string(r, 4, utc(s.at)).map_err(err)?;
         // text, never a formula: a prompt that starts with '=' stays words
-        ws.write_string(r, 5, s.request.as_deref().unwrap_or("")).map_err(err)?;
-        ws.write_string(r, 6, s.prompt.as_deref().unwrap_or("")).map_err(err)?;
+        ws.write_string(r, 5, s.request.as_deref().unwrap_or(""))
+            .map_err(err)?;
+        ws.write_string(r, 6, s.prompt.as_deref().unwrap_or(""))
+            .map_err(err)?;
         let v = s.verified_at.map(utc).unwrap_or_default();
         ws.write_string(r, 7, v).map_err(err)?;
     }

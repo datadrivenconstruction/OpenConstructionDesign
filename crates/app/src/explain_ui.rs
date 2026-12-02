@@ -48,11 +48,20 @@ const TOP_LEVEL: &str = "SELECT level, offset FROM wall_attach_level WHERE wall=
 
 fn one_i64(ed: &Editor, sql: &str, id: i64) -> Option<i64> {
     // a table that is not in this project yet reads as "nothing attached"
-    ed.model.sql().query_row(sql, [id], |r| r.get(0)).optional().ok().flatten()
+    ed.model
+        .sql()
+        .query_row(sql, [id], |r| r.get(0))
+        .optional()
+        .ok()
+        .flatten()
 }
 
 fn level_name(ed: &Editor, id: i64) -> String {
-    ed.levels().into_iter().find(|l| l.0 == id).map(|l| l.1).unwrap_or_else(|| format!("#{id}"))
+    ed.levels()
+        .into_iter()
+        .find(|l| l.0 == id)
+        .map(|l| l.1)
+        .unwrap_or_else(|| format!("#{id}"))
 }
 
 fn join_name(cat: &Catalog, k: JoinKind) -> String {
@@ -79,7 +88,9 @@ fn wall_facts(ed: &Editor, id: i64, cat: &Catalog, out: &mut Vec<Fact>) {
     } else if let Ok(Some((lv, off))) = ed
         .model
         .sql()
-        .query_row(TOP_LEVEL, [id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))
+        .query_row(TOP_LEVEL, [id], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?))
+        })
         .optional()
     {
         let (lv, off) = (level_name(ed, lv), len(off));
@@ -104,7 +115,11 @@ fn wall_facts(ed: &Editor, id: i64, cat: &Catalog, out: &mut Vec<Fact>) {
         if !p.allowed {
             out.push(fact(cat, "join_off", &[("end", &at)]));
         } else if p.kind != JoinKind::Butt {
-            out.push(fact(cat, "join_kind", &[("end", &at), ("kind", &join_name(cat, p.kind))]));
+            out.push(fact(
+                cat,
+                "join_kind",
+                &[("end", &at), ("kind", &join_name(cat, p.kind))],
+            ));
         }
     }
     for (_, c) in ed.model.constraints_of(id).unwrap_or_default() {
@@ -127,7 +142,11 @@ pub fn facts(ed: &Editor, s: Sel, cat: &Catalog) -> Vec<Fact> {
         Some(c) => crate::classify_ui::category_label(cat, c),
         None => crate::phase_ui::kind_name(table, cat.lang == ddc_ui::Lang::Ru).to_string(),
     };
-    out.push(fact(cat, "what", &[("what", &what), ("id", &id.to_string())]));
+    out.push(fact(
+        cat,
+        "what",
+        &[("what", &what), ("id", &id.to_string())],
+    ));
     // the level column is on most element tables; a table without it says nothing here
     let sql = format!("SELECT level FROM {table} WHERE id=?1");
     if let Some(lv) = one_i64(ed, &sql, id) {
@@ -178,14 +197,21 @@ fn rules_section(ui: &mut egui::Ui, ed: &mut Editor, cat: &Catalog) {
         let th = ddc_ui::theme::of(ui.ctx());
         let committed = ui
             .horizontal(|ui| {
-                let out = ddc_ui::widgets::NumberField::new(("why.rt", r.key), &mut v, ddc_ui::widgets::NumberFormat::for_lang(cat.lang))
-                    .labelled_by(name_id, &name)
-                    .width(ddc_ui::theme::layout::PROP_VALUE)
-                    .decimals(3)
-                    .step(0.01)
-                    .range(r.min, r.max)
-                    .show(ui, &th);
-                reset = ddc_ui::widgets::Button::quiet(&cat.t("why.rt_reset")).small().show(ui, &th).clicked();
+                let out = ddc_ui::widgets::NumberField::new(
+                    ("why.rt", r.key),
+                    &mut v,
+                    ddc_ui::widgets::NumberFormat::for_lang(cat.lang),
+                )
+                .labelled_by(name_id, &name)
+                .width(ddc_ui::theme::layout::PROP_VALUE)
+                .decimals(3)
+                .step(0.01)
+                .range(r.min, r.max)
+                .show(ui, &th);
+                reset = ddc_ui::widgets::Button::quiet(&cat.t("why.rt_reset"))
+                    .small()
+                    .show(ui, &th)
+                    .clicked();
                 out.committed
             })
             .inner;
@@ -214,7 +240,11 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &Editor, cat: &Catalog) -> bool 
         w.at = key;
     }
     if w.facts.is_empty() {
-        let k = if ed.selection.len() > 1 { "why.many" } else { "why.none" };
+        let k = if ed.selection.len() > 1 {
+            "why.many"
+        } else {
+            "why.none"
+        };
         kit::empty_note(ui, cat.t(k), Some(&cat.t("why.none_hint")));
     } else {
         for f in &w.facts {
@@ -239,7 +269,12 @@ fn run(_: &mut EditorApp) {
 }
 
 pub fn open_for_layout() {
-    WIN.with(|w| *w.borrow_mut() = Win { open: true, ..Win::default() });
+    WIN.with(|w| {
+        *w.borrow_mut() = Win {
+            open: true,
+            ..Win::default()
+        }
+    });
 }
 
 /// Called every frame.
@@ -249,13 +284,17 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         return;
     }
     let (mut open, mut close) = (true, false);
-    kit::Dialog::new("explain", a.sh.cat.t("cmd.mod.explain"), kit::DialogSize::Tool)
-        .open(&mut open)
-        .scroll_body()
-        .show(ctx, |ui| {
-            rules_section(ui, &mut a.ed, &a.sh.cat);
-            close = body(ui, &mut w, &a.ed, &a.sh.cat);
-        });
+    kit::Dialog::new(
+        "explain",
+        a.sh.cat.t("cmd.mod.explain"),
+        kit::DialogSize::Tool,
+    )
+    .open(&mut open)
+    .scroll_body()
+    .show(ctx, |ui| {
+        rules_section(ui, &mut a.ed, &a.sh.cat);
+        close = body(ui, &mut w, &a.ed, &a.sh.cat);
+    });
     w.open = open && !close;
     WIN.with(|s| *s.borrow_mut() = w);
 }
@@ -306,9 +345,15 @@ mod tests {
             let cat = Catalog::new(lang);
             let f = facts(&ed, Sel::Wall(id), &cat);
             let k = keys(&f);
-            assert!(k.contains(&"profile") && k.contains(&"pinned"), "{lang:?} {k:?}");
+            assert!(
+                k.contains(&"profile") && k.contains(&"pinned"),
+                "{lang:?} {k:?}"
+            );
             for x in &f {
-                assert!(!x.title.starts_with("why.") && !x.text.starts_with("why."), "{x:?}");
+                assert!(
+                    !x.title.starts_with("why.") && !x.text.starts_with("why."),
+                    "{x:?}"
+                );
             }
         }
     }
@@ -317,7 +362,10 @@ mod tests {
     fn the_window_follows_the_selection() {
         let (mut ed, id) = room();
         let cat = Catalog::new(Lang::En);
-        let mut w = Win { open: true, ..Win::default() };
+        let mut w = Win {
+            open: true,
+            ..Win::default()
+        };
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
         let draw = |ed: &Editor, w: &mut Win| {
@@ -346,9 +394,25 @@ mod tests {
     #[test]
     fn every_text_is_in_both_languages() {
         let facts = [
-            "what", "level", "top_roof", "top_core", "top_level", "top_slab", "profile", "top_flat",
-            "base_slab", "base_offset", "join_off", "join_kind", "rule", "openings", "pinned",
-            "group", "phase", "demolished", "warning",
+            "what",
+            "level",
+            "top_roof",
+            "top_core",
+            "top_level",
+            "top_slab",
+            "profile",
+            "top_flat",
+            "base_slab",
+            "base_offset",
+            "join_off",
+            "join_kind",
+            "rule",
+            "openings",
+            "pinned",
+            "group",
+            "phase",
+            "demolished",
+            "warning",
         ];
         for lang in [Lang::En, Lang::Ru] {
             let cat = Catalog::new(lang);
@@ -358,8 +422,14 @@ mod tests {
                 }
             }
             for k in [
-                "why.start", "why.end", "why.join.butt", "why.join.miter", "why.join.square",
-                "why.none", "why.many", "why.none_hint",
+                "why.start",
+                "why.end",
+                "why.join.butt",
+                "why.join.miter",
+                "why.join.square",
+                "why.none",
+                "why.many",
+                "why.none_hint",
             ] {
                 assert_ne!(cat.t(k), k, "{lang:?} {k}");
             }

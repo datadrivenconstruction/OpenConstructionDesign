@@ -209,7 +209,11 @@ fn replace_kids(
     let (lock_del, lock_ins) = if locked.is_empty() {
         (String::new(), String::new())
     } else {
-        let list = locked.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+        let list = locked
+            .iter()
+            .map(i64::to_string)
+            .collect::<Vec<_>>()
+            .join(",");
         let theirs_param = canon(&c.refs, "r", "param");
         let kind_t = c.kind_filter("r", parent);
         let key_ins = key_ins.as_str();

@@ -4,12 +4,12 @@
 //! angle, project base point, latitude/longitude), terrain properties (name, thickness,
 //! material), contour interval and the site report (cut, fill, area).
 
+use super::units_ui;
 use super::{Tool, MATERIALS};
 use crate::editor::Editor;
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 use crate::units::{Units, FOOT};
-use super::units_ui;
 use ddc_io::topo::{
     preview_xyz, ColumnOrder, DxfLayer, DxfTopoOptions, SourceKind, Span, SurveyUnit, TopoSource,
     UnitGuess, XyzOptions,
@@ -69,7 +69,11 @@ impl LenUnit {
     }
     /// Number as the length field shows it: locale separators, no unit.
     pub fn format(self, m: f64, lang: Lang) -> String {
-        widgets::field::format_number(self.to_disp(m), self.decimals(), NumberFormat::for_lang(lang))
+        widgets::field::format_number(
+            self.to_disp(m),
+            self.decimals(),
+            NumberFormat::for_lang(lang),
+        )
     }
 }
 
@@ -184,7 +188,15 @@ fn num_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &NumSpec, v: &mut f6
     });
 }
 
-fn count_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, key: &str, v: &mut u32, lo: u32, hi: u32) {
+fn count_row(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    cat: &Catalog,
+    key: &str,
+    v: &mut u32,
+    lo: u32,
+    hi: u32,
+) {
     let spec = NumSpec::plain(key, 0, 1.0, String::new()).range(f64::from(lo), f64::from(hi));
     let mut f = f64::from(*v);
     num_row(ui, th, cat, &spec, &mut f);
@@ -202,7 +214,14 @@ fn text_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, key: &str, buf: &mut S
 }
 
 /// Dropdown row over translated items; true when the selection moved.
-pub(super) fn pick_row(ui: &mut egui::Ui, th: &Theme, label: &str, salt: &str, sel: &mut usize, items: &[String]) -> bool {
+pub(super) fn pick_row(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    label: &str,
+    salt: &str,
+    sel: &mut usize,
+    items: &[String],
+) -> bool {
     kit::labeled_row_id(ui, label, |ui, _| {
         let refs: Vec<&str> = items.iter().map(String::as_str).collect();
         widgets::dropdown(ui, th, ("topo.pick", salt), sel, &refs, None).changed()
@@ -263,7 +282,10 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
 /// where survey points are clicked (a click on the panel never reaches the canvas).
 pub fn tool_pos(screen: egui::Rect) -> egui::Pos2 {
     let w = ddc_ui::theme::layout::DIALOG_HUD;
-    egui::pos2((screen.right() - w - 4.0).max(screen.left()), screen.top() + 200.0)
+    egui::pos2(
+        (screen.right() - w - 4.0).max(screen.left()),
+        screen.top() + 200.0,
+    )
 }
 
 fn tool_window(app: &mut EditorApp, ctx: &egui::Context) {
@@ -288,7 +310,12 @@ fn tool_window(app: &mut EditorApp, ctx: &egui::Context) {
                     num_row(ui, &th, cat, &s, &mut o.elevation);
                     let s = NumSpec::len(cat, "topo.opt.thickness", lu, 0.05, MIN_THICK);
                     num_row(ui, &th, cat, &s, &mut o.thickness);
-                    widgets::checkbox(ui, &th, &mut o.add_to_active, &cat.t("topo.opt.add_to_active"));
+                    widgets::checkbox(
+                        ui,
+                        &th,
+                        &mut o.add_to_active,
+                        &cat.t("topo.opt.add_to_active"),
+                    );
                 }
                 Tool::Region => {
                     let items: Vec<String> = MATERIALS
@@ -296,12 +323,21 @@ fn tool_window(app: &mut EditorApp, ctx: &egui::Context) {
                         .map(|mk| cat.t(&format!("topo.mat.{mk}")))
                         .collect();
                     o.material = o.material.min(MATERIALS.len() - 1);
-                    pick_row(ui, &th, &cat.t("topo.opt.material"), "mat", &mut o.material, &items);
+                    pick_row(
+                        ui,
+                        &th,
+                        &cat.t("topo.opt.material"),
+                        "mat",
+                        &mut o.material,
+                        &items,
+                    );
                 }
                 Tool::Pad => {
-                    let s = NumSpec::len(cat, "topo.opt.pad_elevation", lu, 0.05, f64::NEG_INFINITY);
+                    let s =
+                        NumSpec::len(cat, "topo.opt.pad_elevation", lu, 0.05, f64::NEG_INFINITY);
                     num_row(ui, &th, cat, &s, &mut o.pad_elevation);
-                    let s = NumSpec::plain("topo.opt.slope", 2, 0.05, String::new()).range(0.0, f64::INFINITY);
+                    let s = NumSpec::plain("topo.opt.slope", 2, 0.05, String::new())
+                        .range(0.0, f64::INFINITY);
                     num_row(ui, &th, cat, &s, &mut o.slope);
                     let s = NumSpec::len(cat, "topo.opt.pad_thickness", lu, 0.01, MIN_THICK);
                     num_row(ui, &th, cat, &s, &mut o.pad_thickness);
@@ -400,7 +436,8 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                 num_row(ui, &th, cat, &s, &mut b.base[2]);
                 let s = NumSpec::plain("topo.site.lat", 4, 0.0001, deg.clone()).range(-90.0, 90.0);
                 num_row(ui, &th, cat, &s, &mut b.lat);
-                let s = NumSpec::plain("topo.site.lon", 4, 0.0001, deg.clone()).range(-180.0, 180.0);
+                let s =
+                    NumSpec::plain("topo.site.lon", 4, 0.0001, deg.clone()).range(-180.0, 180.0);
                 num_row(ui, &th, cat, &s, &mut b.lon);
                 b.lat = b.lat.clamp(-90.0, 90.0);
                 b.lon = b.lon.clamp(-180.0, 180.0);
@@ -439,7 +476,14 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
             }
             let names: Vec<String> = list.iter().map(|t| t.1.clone()).collect();
             let mut sel = list.iter().position(|t| Some(t.0) == act).unwrap_or(0);
-            if pick_row(ui, &th, &cat.t("topo.row.active"), "active", &mut sel, &names) {
+            if pick_row(
+                ui,
+                &th,
+                &cat.t("topo.row.active"),
+                "active",
+                &mut sel,
+                &names,
+            ) {
                 choose = list.get(sel).map(|t| t.0);
             }
             if let Some(p) = &mut ed.topo.props_buf {
@@ -450,7 +494,9 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                 text_row(ui, &th, cat, "topo.prop.material", &mut p.material);
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        props_apply = Button::primary(&cat.t("topo.btn.apply")).show(ui, &th).clicked();
+                        props_apply = Button::primary(&cat.t("topo.btn.apply"))
+                            .show(ui, &th)
+                            .clicked();
                         del_topo = kit::danger_button(ui, cat.t("topo.btn.delete"), true).clicked();
                     });
                 });
@@ -487,7 +533,11 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                     });
                 }
                 kit::props(ui, "topo.info", |ui| {
-                    kit::kv(ui, &cat.t("topo.info.points_label"), it.points.len().to_string());
+                    kit::kv(
+                        ui,
+                        &cat.t("topo.info.points_label"),
+                        it.points.len().to_string(),
+                    );
                 });
                 if !it.pads.is_empty() {
                     ui.separator();
@@ -756,7 +806,9 @@ fn import_window(app: &mut EditorApp, ctx: &egui::Context) {
                 let st = all_state(layers);
                 let mut all = st == AllState::All;
                 let head = cat.t("topo.import.all_layers");
-                if widgets::checkbox_mixed(ui, &th, &mut all, st == AllState::Mixed, &head).changed() {
+                if widgets::checkbox_mixed(ui, &th, &mut all, st == AllState::Mixed, &head)
+                    .changed()
+                {
                     for l in layers.iter_mut() {
                         l.1 = all;
                     }
@@ -805,8 +857,18 @@ fn xyz_preview(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, head: &str, order: 
         .iter()
         .map(|o| cat.t(&format!("topo.import.order.{}", o.key())))
         .collect();
-    let mut sel = ColumnOrder::ALL.iter().position(|o| *o == *order).unwrap_or(0);
-    if pick_row(ui, th, &cat.t("topo.import.order"), "order", &mut sel, &items) {
+    let mut sel = ColumnOrder::ALL
+        .iter()
+        .position(|o| *o == *order)
+        .unwrap_or(0);
+    if pick_row(
+        ui,
+        th,
+        &cat.t("topo.import.order"),
+        "order",
+        &mut sel,
+        &items,
+    ) {
         *order = ColumnOrder::ALL[sel];
     }
     let o = XyzOptions {

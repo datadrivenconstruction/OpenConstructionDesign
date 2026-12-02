@@ -41,7 +41,16 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: &'static [Kind] = &[Kind::Rack, Kind::Crah, Kind::Chiller, Kind::Ups, Kind::Battery, Kind::Genset, Kind::Pdu, Kind::Door];
+    pub const ALL: &'static [Kind] = &[
+        Kind::Rack,
+        Kind::Crah,
+        Kind::Chiller,
+        Kind::Ups,
+        Kind::Battery,
+        Kind::Genset,
+        Kind::Pdu,
+        Kind::Door,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -81,7 +90,9 @@ impl Net {
 
     /// The system's name in `lang`.
     pub fn name(self, lang: &str) -> String {
-        let en = data()["systems"][self.key()]["en"].as_str().unwrap_or(self.key());
+        let en = data()["systems"][self.key()]["en"]
+            .as_str()
+            .unwrap_or(self.key());
         super::names::tr(lang, "dc", en)
     }
 
@@ -129,7 +140,10 @@ impl DcRun {
     /// Half the outer size: a pipe's outside diameter or a tray's larger side, over two.
     pub fn half(&self) -> f64 {
         if self.dn > 0 {
-            ddc_geom::mep::PipeMaterial::Steel.by_dn(self.dn).map_or(0.0, |x| x.od) / 2.0
+            ddc_geom::mep::PipeMaterial::Steel
+                .by_dn(self.dn)
+                .map_or(0.0, |x| x.od)
+                / 2.0
         } else {
             self.tray.0.max(self.tray.1) / 2.0
         }
@@ -210,11 +224,21 @@ impl GDc {
             Some((d, b)) if b == d => "N".to_string(),
             Some((d, b)) => format!("N+{}", b - d),
         };
-        let paths: Vec<String> = ["ups_a", "ups_b"].iter().filter(|s| self.duty_built(s).is_some()).map(|s| scheme(self.duty_built(s))).collect();
+        let paths: Vec<String> = ["ups_a", "ups_b"]
+            .iter()
+            .filter(|s| self.duty_built(s).is_some())
+            .map(|s| scheme(self.duty_built(s)))
+            .collect();
         let ok = |c: &String| c != "short" && c != "none";
         let power = match paths.as_slice() {
             [a, b] if ok(a) && ok(b) => "2N".to_string(),
-            [a, b] if ok(a) || ok(b) => if ok(a) { a.clone() } else { b.clone() },
+            [a, b] if ok(a) || ok(b) => {
+                if ok(a) {
+                    a.clone()
+                } else {
+                    b.clone()
+                }
+            }
             [a] => a.clone(),
             _ => "none".to_string(),
         };
@@ -249,9 +273,20 @@ impl GDc {
             "N" => "N, no spare".to_string(),
             x => x.to_string(),
         };
-        let parts: Vec<String> = codes.iter().map(|(s, c)| format!("{} {}", word(s), said(c))).collect();
-        let not: Vec<&str> = codes.iter().filter(|(s, c)| !(c.starts_with("N+") || c == "dual" || (*s == "power" && c == "2N"))).map(|(s, _)| word(s)).collect();
-        let not = if not.is_empty() { "nothing".to_string() } else { not.join(", ") };
+        let parts: Vec<String> = codes
+            .iter()
+            .map(|(s, c)| format!("{} {}", word(s), said(c)))
+            .collect();
+        let not: Vec<&str> = codes
+            .iter()
+            .filter(|(s, c)| !(c.starts_with("N+") || c == "dual" || (*s == "power" && c == "2N")))
+            .map(|(s, _)| word(s))
+            .collect();
+        let not = if not.is_empty() {
+            "nothing".to_string()
+        } else {
+            not.join(", ")
+        };
         format!("Redundancy: {}. Not redundant: {not}.", parts.join("; "))
     }
 
@@ -283,7 +318,9 @@ impl GDc {
 }
 
 fn lib_of_unit(u: &DcUnit) -> Option<Lib> {
-    types(u.kind).into_iter().find(|l| l.family == u.family && l.ty == u.ty)
+    types(u.kind)
+        .into_iter()
+        .find(|l| l.family == u.family && l.ty == u.ty)
 }
 
 /// Plan box of a unit's body: x0, y0, x1, y1.
@@ -299,7 +336,12 @@ pub fn unit_height(u: &DcUnit) -> Option<f64> {
 /// World point of a link's connector, z above the project base.
 pub fn link_at(p: &GProject, dc: &GDc, k: &DcLink) -> Option<(f64, f64, f64)> {
     let u = dc.units.get(k.unit)?;
-    let (q, _) = port_world(u, &lib_of_unit(u)?, &k.connector, p.storeys.get(u.storey)?.elevation)?;
+    let (q, _) = port_world(
+        u,
+        &lib_of_unit(u)?,
+        &k.connector,
+        p.storeys.get(u.storey)?.elevation,
+    )?;
     Some((q.x, q.y, q.z))
 }
 
@@ -356,7 +398,10 @@ fn library() -> &'static (HashMap<String, Family>, Vec<String>) {
                     ok.insert(f.name.clone(), f);
                 }
                 Err(e) => {
-                    let head = s.lines().find(|l| l.trim_start().starts_with("family ")).unwrap_or("?");
+                    let head = s
+                        .lines()
+                        .find(|l| l.trim_start().starts_with("family "))
+                        .unwrap_or("?");
                     bad.push(format!("{}: {e:?}", head.trim()));
                 }
             }
@@ -376,7 +421,10 @@ mod library_tests {
     #[test]
     fn every_library_family_parses_and_every_kind_has_its_types() {
         let bad = &library().1;
-        assert!(bad.is_empty(), "library families that do not parse: {bad:?}");
+        assert!(
+            bad.is_empty(),
+            "library families that do not parse: {bad:?}"
+        );
         for k in Kind::ALL {
             assert!(!types(*k).is_empty(), "no library type resolves for {k:?}");
         }
@@ -387,9 +435,21 @@ fn lib_of(family: &str, ty: &str, cap: &str) -> Option<Lib> {
     let f = families().get(family)?;
     let r = f.resolve(&f.family_type(ty)?.values, &[]).ok()?;
     let b = f.build(&r, Lod::Fine).ok()?.bbox;
-    let ports = f.ports(&r).ok()?.into_iter().map(|p| (p.name, p.at, p.dir, p.size)).collect();
+    let ports = f
+        .ports(&r)
+        .ok()?
+        .into_iter()
+        .map(|p| (p.name, p.at, p.dir, p.size))
+        .collect();
     let cap = r.nums.get(cap).map(|q| q.v).unwrap_or(0.0);
-    Some(Lib { family: family.to_string(), ty: ty.to_string(), lo: b[0], hi: b[1], cap, ports })
+    Some(Lib {
+        family: family.to_string(),
+        ty: ty.to_string(),
+        lo: b[0],
+        hi: b[1],
+        cap,
+        ports,
+    })
 }
 
 /// The library types of a unit kind, in the data file's order.
@@ -397,7 +457,12 @@ pub(crate) fn types(k: Kind) -> Vec<Lib> {
     let u = &data()["units"][k.key()];
     let fam = u["family"].as_str().unwrap_or("");
     let cap = u["capacity"].as_str().unwrap_or("");
-    u["types"].as_array().into_iter().flatten().filter_map(|t| lib_of(fam, t.as_str()?, cap)).collect()
+    u["types"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| lib_of(fam, t.as_str()?, cap))
+        .collect()
 }
 
 /// Local to plan: turn by `rot` and move to `at`.
@@ -413,8 +478,13 @@ pub(crate) fn turn(rot: f64, d: V3) -> V3 {
 
 /// Plan corners of a unit's box, grown by `g`.
 pub(crate) fn footprint(l: &Lib, at: (f64, f64), rot: f64, g: f64) -> svc_box::R {
-    let cs = [(l.lo.x - g, l.lo.y - g), (l.hi.x + g, l.lo.y - g), (l.hi.x + g, l.hi.y + g), (l.lo.x - g, l.hi.y + g)]
-        .map(|(x, y)| place(at, rot, v3(x, y, 0.0)));
+    let cs = [
+        (l.lo.x - g, l.lo.y - g),
+        (l.hi.x + g, l.lo.y - g),
+        (l.hi.x + g, l.hi.y + g),
+        (l.lo.x - g, l.hi.y + g),
+    ]
+    .map(|(x, y)| place(at, rot, v3(x, y, 0.0)));
     svc_box::bbox(&cs)
 }
 
@@ -425,7 +495,10 @@ pub(crate) mod svc_box {
     }
     /// Boxes overlap by more than the tolerance.
     pub fn hit(a: &R, b: &R) -> bool {
-        a[0] < b[2] - super::EPS && b[0] < a[2] - super::EPS && a[1] < b[3] - super::EPS && b[1] < a[3] - super::EPS
+        a[0] < b[2] - super::EPS
+            && b[0] < a[2] - super::EPS
+            && a[1] < b[3] - super::EPS
+            && b[1] < a[3] - super::EPS
     }
 }
 
@@ -464,49 +537,87 @@ fn role_of(spec: &ProjectSpec, kind: super::RoomKind, name: &str) -> Option<Role
     let low = name.to_lowercase();
     let roles = data()["roles"].as_array()?;
     let by = |f: &dyn Fn(&J) -> bool| {
-        roles.iter().find(|r| f(r)).and_then(|r| match r["role"].as_str()? {
-            "hall" => Some(Role::Hall),
-            "ups" => Some(Role::Ups),
-            "battery" => Some(Role::Battery),
-            "cooling" => Some(Role::Cooling),
-            _ => None,
-        })
+        roles
+            .iter()
+            .find(|r| f(r))
+            .and_then(|r| match r["role"].as_str()? {
+                "hall" => Some(Role::Hall),
+                "ups" => Some(Role::Ups),
+                "battery" => Some(Role::Battery),
+                "cooling" => Some(Role::Cooling),
+                _ => None,
+            })
     };
-    by(&|r| r["tag"].as_str().and_then(RoomTags::parse).is_some_and(|t| tags.meets(t))).or_else(|| {
-        by(&|r| r["name_has"].as_array().into_iter().flatten().filter_map(|w| w.as_str()).any(|w| low.contains(w)))
+    by(&|r| {
+        r["tag"]
+            .as_str()
+            .and_then(RoomTags::parse)
+            .is_some_and(|t| tags.meets(t))
+    })
+    .or_else(|| {
+        by(&|r| {
+            r["name_has"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|w| w.as_str())
+                .any(|w| low.contains(w))
+        })
     })
 }
 
 /// The brief asks for a data hall: a room of its kind, with its tag, or named as one.
 pub(crate) fn brief_has_hall(v: &J) -> bool {
     let roles = data()["roles"].as_array();
-    let Some(hall) = roles.into_iter().flatten().find(|r| r["role"].as_str() == Some("hall")) else {
+    let Some(hall) = roles
+        .into_iter()
+        .flatten()
+        .find(|r| r["role"].as_str() == Some("hall"))
+    else {
         return false;
     };
     let tag = hall["tag"].as_str().unwrap_or("data_hall");
-    let words: Vec<&str> = hall["name_has"].as_array().into_iter().flatten().filter_map(|w| w.as_str()).collect();
+    let words: Vec<&str> = hall["name_has"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|w| w.as_str())
+        .collect();
     v["rooms"].as_array().into_iter().flatten().any(|r| {
         let low = r["name"].as_str().unwrap_or_default().to_lowercase();
         r["kind"].as_str() == Some(tag)
-            || r["tags"].as_array().into_iter().flatten().any(|t| t.as_str() == Some(tag))
+            || r["tags"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|t| t.as_str() == Some(tag))
             || words.iter().any(|w| low.contains(w))
     })
 }
 
 /// Rooms of the storeys above ground by role, in storey and room order.
-pub(crate) fn rooms_by_role(spec: &ProjectSpec, p: &GProject) -> HashMap<&'static str, Vec<DcRoom>> {
+pub(crate) fn rooms_by_role(
+    spec: &ProjectSpec,
+    p: &GProject,
+) -> HashMap<&'static str, Vec<DcRoom>> {
     let mut out: HashMap<&'static str, Vec<DcRoom>> = HashMap::new();
     for (k, st) in p.storeys.iter().enumerate() {
         for r in svc::rooms(st) {
             let name = st.layout.rooms[r.idx].name.clone();
-            let Some(role) = role_of(spec, r.kind, &name) else { continue };
+            let Some(role) = role_of(spec, r.kind, &name) else {
+                continue;
+            };
             let key = match role {
                 Role::Hall => "hall",
                 Role::Ups => "ups",
                 Role::Battery => "battery",
                 Role::Cooling => "cooling",
             };
-            out.entry(key).or_default().push(DcRoom { storey: k, name, room: r });
+            out.entry(key).or_default().push(DcRoom {
+                storey: k,
+                name,
+                room: r,
+            });
         }
     }
     out
@@ -541,12 +652,22 @@ pub(crate) fn dn_for(flow: f64) -> (u32, f64) {
 /// Chilled water flow in m3/s carrying `kw` at the design rise `dc.chw_dt`.
 pub(crate) fn flow_of(kw: f64) -> f64 {
     let w = &data()["water"];
-    let (cp, rho) = (w["cp"].as_f64().unwrap_or(f64::NAN), w["rho"].as_f64().unwrap_or(f64::NAN));
+    let (cp, rho) = (
+        w["cp"].as_f64().unwrap_or(f64::NAN),
+        w["rho"].as_f64().unwrap_or(f64::NAN),
+    );
     kw / (cp * rule("dc.chw_dt") * rho)
 }
 
 pub(crate) fn pipe(net: Net, storey: usize, dn: u32, pts: &[V3]) -> DcRun {
-    DcRun { net, storey, points: pts.iter().map(|p| (p.x, p.y, p.z)).collect(), dn, tray: (0.0, 0.0), caps: (false, false) }
+    DcRun {
+        net,
+        storey,
+        points: pts.iter().map(|p| (p.x, p.y, p.z)).collect(),
+        dn,
+        tray: (0.0, 0.0),
+        caps: (false, false),
+    }
 }
 
 pub(crate) fn tray(net: Net, storey: usize, pts: &[V3], caps: (bool, bool)) -> DcRun {
@@ -590,16 +711,21 @@ pub fn design(spec: &ProjectSpec, p: &GProject) -> GDc {
 
 /// Brief features the fit-out answers: (feature, built).
 pub fn features(spec: &ProjectSpec, dc: &GDc) -> Vec<(&'static str, bool)> {
-    rules::scoped(&spec.rules, || vec![
-        ("data_hall", !dc.halls.is_empty()),
-        ("hot_cold_aisle", dc.count(Kind::Rack) > 0),
-        ("raised_floor", dc.count(Kind::Rack) > 0 && rule("dc.raised_floor") > 0.0),
-        ("crah", dc.count(Kind::Crah) > 0),
-        ("chilled_water", dc.pipes() > 0),
-        ("ups", dc.count(Kind::Ups) > 0),
-        ("generators_outside", dc.count(Kind::Genset) > 0),
-        ("cable_tray", dc.trays() > 0),
-        ("aisle_containment", dc.count(Kind::Door) > 0),
-        ("pdu", dc.count(Kind::Pdu) > 0),
-    ])
+    rules::scoped(&spec.rules, || {
+        vec![
+            ("data_hall", !dc.halls.is_empty()),
+            ("hot_cold_aisle", dc.count(Kind::Rack) > 0),
+            (
+                "raised_floor",
+                dc.count(Kind::Rack) > 0 && rule("dc.raised_floor") > 0.0,
+            ),
+            ("crah", dc.count(Kind::Crah) > 0),
+            ("chilled_water", dc.pipes() > 0),
+            ("ups", dc.count(Kind::Ups) > 0),
+            ("generators_outside", dc.count(Kind::Genset) > 0),
+            ("cable_tray", dc.trays() > 0),
+            ("aisle_containment", dc.count(Kind::Door) > 0),
+            ("pdu", dc.count(Kind::Pdu) > 0),
+        ]
+    })
 }

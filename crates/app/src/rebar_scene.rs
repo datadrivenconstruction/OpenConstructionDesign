@@ -376,7 +376,8 @@ pub(crate) fn pick_sets(m: &Model, level: i64) -> Vec<(i64, Vec<Vec<V2>>)> {
         }
     }
     let key = (level, h.finish());
-    if let Some(v) = PICK_SETS.with_borrow(|c| c.as_ref().filter(|x| x.0 == key).map(|x| x.1.clone()))
+    if let Some(v) =
+        PICK_SETS.with_borrow(|c| c.as_ref().filter(|x| x.0 == key).map(|x| x.1.clone()))
     {
         return v;
     }

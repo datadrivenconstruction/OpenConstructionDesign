@@ -51,7 +51,8 @@ pub fn get(path: &str) -> Option<&'static [u8]> {
 /// A fetched bundle file; kept for the session (a few per language).
 pub fn add(path: &str, bytes: Vec<u8>) {
     let mut r = reg().lock().unwrap_or_else(|e| e.into_inner());
-    r.files.insert(path.to_owned(), Box::leak(bytes.into_boxed_slice()));
+    r.files
+        .insert(path.to_owned(), Box::leak(bytes.into_boxed_slice()));
     r.asked.remove(path);
 }
 
@@ -79,10 +80,17 @@ mod tests {
         assert!(get(path).is_none(), "nothing before the hook");
         let s = seen.clone();
         set_hook(move |p| s.lock().unwrap().push(p.to_owned()));
-        assert!(seen.lock().unwrap().iter().any(|p| p == path), "pending path sent when the hook is set");
+        assert!(
+            seen.lock().unwrap().iter().any(|p| p == path),
+            "pending path sent when the hook is set"
+        );
         let before = seen.lock().unwrap().len();
         assert!(get(path).is_none());
-        assert_eq!(seen.lock().unwrap().len(), before, "a path is asked for once");
+        assert_eq!(
+            seen.lock().unwrap().len(),
+            before,
+            "a path is asked for once"
+        );
         add(path, b"{}".to_vec());
         assert_eq!(get(path), Some(&b"{}"[..]));
     }

@@ -58,12 +58,21 @@ impl Model {
 
     /// Same as [`Model::element_key`], minting and storing a key (undoable property write)
     /// when the element has none, so the next export names it the same.
-    pub fn ensure_element_key(&mut self, kind: &str, id: i64) -> Result<(String, KeySource), Error> {
+    pub fn ensure_element_key(
+        &mut self,
+        kind: &str,
+        id: i64,
+    ) -> Result<(String, KeySource), Error> {
         if let Some(k) = self.element_key(kind, id)? {
             return Ok(k);
         }
         let key = minted_key(kind, id);
-        self.set_prop(kind, id, MINTED_PROP, Some((rusqlite::types::Value::Text(key.clone()), "")))?;
+        self.set_prop(
+            kind,
+            id,
+            MINTED_PROP,
+            Some((rusqlite::types::Value::Text(key.clone()), "")),
+        )?;
         Ok((key, KeySource::Minted))
     }
 }
@@ -71,7 +80,10 @@ impl Model {
 /// The key [`Model::ensure_element_key`] mints for element `id` of `kind`: derived from both,
 /// so a view that cannot write (or has not yet) names the element as the next export will.
 pub fn minted_key(kind: &str, id: i64) -> String {
-    format!("x/{kind}/{}", crate::new_guid(&format!("minted|{kind}|{id}")))
+    format!(
+        "x/{kind}/{}",
+        crate::new_guid(&format!("minted|{kind}|{id}"))
+    )
 }
 
 fn has_table(db: &Connection, schema: &str, name: &str) -> Result<bool, Error> {
@@ -87,12 +99,19 @@ fn has_table(db: &Connection, schema: &str, name: &str) -> Result<bool, Error> {
 
 /// Keys of every keyed element of `schema`, lowest precedence first so higher ones overwrite
 /// (the order of [`Model::element_key`]).
-pub(crate) fn load_keys(db: &Connection, schema: &str) -> Result<HashMap<(String, i64), String>, Error> {
+pub(crate) fn load_keys(
+    db: &Connection,
+    schema: &str,
+) -> Result<HashMap<(String, i64), String>, Error> {
     let mut out = HashMap::new();
     let mut put = |sql: String| -> Result<(), Error> {
         let mut st = db.prepare(&sql)?;
         let rows = st.query_map([], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, Option<String>>(2)?))
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, Option<String>>(2)?,
+            ))
         })?;
         for row in rows {
             let (t, id, k) = row?;
@@ -112,12 +131,16 @@ pub(crate) fn load_keys(db: &Connection, schema: &str) -> Result<HashMap<(String
         put(prop(MINTED_PROP))?;
     }
     if has_table(db, schema, "ext_ref")? {
-        put(format!("SELECT kind, ref, min(guid) FROM {schema}.ext_ref GROUP BY kind, ref"))?;
+        put(format!(
+            "SELECT kind, ref, min(guid) FROM {schema}.ext_ref GROUP BY kind, ref"
+        ))?;
     }
     if has_table(db, schema, "recipe_part")? {
         // a tombstone keeps the id of a deleted element, which a new element may take again
         let live = if db
-            .prepare(&format!("SELECT 1 FROM pragma_table_info('recipe_part', '{schema}') WHERE name='gone'"))?
+            .prepare(&format!(
+                "SELECT 1 FROM pragma_table_info('recipe_part', '{schema}') WHERE name='gone'"
+            ))?
             .exists([])?
         {
             " WHERE p.gone=0"
@@ -146,7 +169,13 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
         let t = m
-            .add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }])
+            .add_wall_type(
+                "w",
+                &[LayerSpec {
+                    material: "brick".into(),
+                    thickness: 0.2,
+                }],
+            )
             .unwrap();
         let mut walls = vec![];
         for i in 0..3 {
@@ -165,35 +194,67 @@ mod tests {
         }
         assert_eq!(m.element_key("wall", walls[0]).unwrap(), None);
         m.sql()
-            .execute("INSERT INTO ext_ref(source,guid,kind,ref) VALUES ('f','2Gx1',?1,?2)", params!["wall", walls[1]])
+            .execute(
+                "INSERT INTO ext_ref(source,guid,kind,ref) VALUES ('f','2Gx1',?1,?2)",
+                params!["wall", walls[1]],
+            )
             .unwrap();
         assert_eq!(
             m.element_key("wall", walls[1]).unwrap(),
             Some(("2Gx1".into(), KeySource::Imported))
         );
-        m.set_prop("wall", walls[1], KEY_PROP, Some((Value::Text("b1/s01/wall".into()), ""))).unwrap();
+        m.set_prop(
+            "wall",
+            walls[1],
+            KEY_PROP,
+            Some((Value::Text("b1/s01/wall".into()), "")),
+        )
+        .unwrap();
         assert_eq!(
             m.element_key("wall", walls[1]).unwrap(),
             Some(("b1/s01/wall".into(), KeySource::Generator))
         );
         let a = m.ensure_element_key("wall", walls[0]).unwrap();
         assert_eq!(a.1, KeySource::Minted);
-        assert_eq!(a.0, minted_key("wall", walls[0]), "known before it is stored");
-        assert_eq!(m.ensure_element_key("wall", walls[0]).unwrap(), a, "a minted key is kept");
+        assert_eq!(
+            a.0,
+            minted_key("wall", walls[0]),
+            "known before it is stored"
+        );
+        assert_eq!(
+            m.ensure_element_key("wall", walls[0]).unwrap(),
+            a,
+            "a minted key is kept"
+        );
         let b = m.ensure_element_key("wall", walls[2]).unwrap();
         assert_ne!(a.0, b.0);
         // a file written before keys existed: no key until the first export asks, then the
         // same key every time, including after undo of nothing else
-        assert_eq!(m.element_key("wall", walls[2]).unwrap().unwrap().1, KeySource::Minted);
+        assert_eq!(
+            m.element_key("wall", walls[2]).unwrap().unwrap().1,
+            KeySource::Minted
+        );
         assert_eq!(m.ensure_element_key("wall", walls[2]).unwrap(), b);
         // a generator key beats a minted one
-        m.set_prop("wall", walls[2], KEY_PROP, Some((Value::Text("b1/s01/wall-x/0".into()), ""))).unwrap();
-        assert_eq!(m.element_key("wall", walls[2]).unwrap().unwrap().1, KeySource::Generator);
+        m.set_prop(
+            "wall",
+            walls[2],
+            KEY_PROP,
+            Some((Value::Text("b1/s01/wall-x/0".into()), "")),
+        )
+        .unwrap();
+        assert_eq!(
+            m.element_key("wall", walls[2]).unwrap().unwrap().1,
+            KeySource::Generator
+        );
         // all at once: the same key per element as one by one
         let all = m.element_keys().unwrap();
         assert_eq!(all.len(), 3);
         for w in &walls {
-            assert_eq!(all.get(&("wall".to_string(), *w)), m.element_key("wall", *w).unwrap().map(|k| k.0).as_ref());
+            assert_eq!(
+                all.get(&("wall".to_string(), *w)),
+                m.element_key("wall", *w).unwrap().map(|k| k.0).as_ref()
+            );
         }
     }
 }

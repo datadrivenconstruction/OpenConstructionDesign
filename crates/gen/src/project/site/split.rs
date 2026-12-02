@@ -49,7 +49,10 @@ impl GCut {
 
     fn at_t(&self, t: f64) -> P {
         let u = self.u();
-        (self.low.0 * self.at + u.0 * t, self.low.1 * self.at + u.1 * t)
+        (
+            self.low.0 * self.at + u.0 * t,
+            self.low.1 * self.at + u.1 * t,
+        )
     }
 
     fn extent(&self) -> (f64, f64) {
@@ -77,16 +80,21 @@ impl GCut {
             return None;
         }
         let s = fa / (fa - fb);
-        self.on((a.0 + (b.0 - a.0) * s, a.1 + (b.1 - a.1) * s), tol).then_some(s)
+        self.on((a.0 + (b.0 - a.0) * s, a.1 + (b.1 - a.1) * s), tol)
+            .then_some(s)
     }
 
     /// Whether a ring has points on both sides of the line beside the chord.
     fn crosses(&self, ring: &[P], tol: f64) -> bool {
-        let (lo, hi) = ring.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(self.f(*q)), a.1.max(self.f(*q))));
+        let (lo, hi) = ring.iter().fold((f64::MAX, f64::MIN), |a, q| {
+            (a.0.min(self.f(*q)), a.1.max(self.f(*q)))
+        });
         if lo >= -tol || hi <= tol {
             return false;
         }
-        let (s, e) = ring.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(self.t(*q)), a.1.max(self.t(*q))));
+        let (s, e) = ring.iter().fold((f64::MAX, f64::MIN), |a, q| {
+            (a.0.min(self.t(*q)), a.1.max(self.t(*q)))
+        });
         self.overlaps(s, e, tol)
     }
 
@@ -180,7 +188,10 @@ impl GSplit {
     pub fn is_low(&self, q: P) -> bool {
         !self.near_cut(q)
             && self.lows.iter().any(|(o, hs)| {
-                (inside(q, o) || dist_ring(q, o) <= self.tol) && !hs.iter().any(|h| inside(q, h) && dist_ring(q, h) > self.tol)
+                (inside(q, o) || dist_ring(q, o) <= self.tol)
+                    && !hs
+                        .iter()
+                        .any(|h| inside(q, h) && dist_ring(q, h) > self.tol)
             })
     }
 
@@ -221,7 +232,8 @@ impl GSplit {
                     let t = fa / (fa - fb);
                     let x = (a.0 + (q.0 - a.0) * t, a.1 + (q.1 - a.1) * t);
                     let at = c.t(x);
-                    c.overlaps(at - 2.0 * self.tol, at + 2.0 * self.tol, self.tol).then_some((x, a.2 + (q.2 - a.2) * t))
+                    c.overlaps(at - 2.0 * self.tol, at + 2.0 * self.tol, self.tol)
+                        .then_some((x, a.2 + (q.2 - a.2) * t))
                 });
                 if let (true, Some((x, z))) = (was != low, hit) {
                     put(&mut out, x, z, was);
@@ -240,7 +252,9 @@ impl GSplit {
 
     /// Whether segment `a`-`b` lies on the line of a cut.
     pub(super) fn on_line(&self, a: P, b: P) -> bool {
-        self.cuts.iter().any(|c| c.f(a).abs() <= self.tol && c.f(b).abs() <= self.tol)
+        self.cuts
+            .iter()
+            .any(|c| c.f(a).abs() <= self.tol && c.f(b).abs() <= self.tol)
     }
 
     /// The chords of the cuts across a region: each stretch of a cut's line inside it that
@@ -301,11 +315,23 @@ impl GSplit {
             return (vec![r.clone()], vec![]);
         };
         if hi.len() + lo.len() == 1 {
-            return if hi.is_empty() { (vec![], vec![r.clone()]) } else { (vec![r.clone()], vec![]) };
+            return if hi.is_empty() {
+                (vec![], vec![r.clone()])
+            } else {
+                (vec![r.clone()], vec![])
+            };
         }
         // a vault spans its whole roof: the parted pieces are plain roofs, each on its half-level
-        let mk = |f: Face| PRoof { edges: self.roof_edges(&f.0, r), ring: f.0, vault: None, ..r.clone() };
-        (hi.into_iter().map(mk).collect(), lo.into_iter().map(mk).collect())
+        let mk = |f: Face| PRoof {
+            edges: self.roof_edges(&f.0, r),
+            ring: f.0,
+            vault: None,
+            ..r.clone()
+        };
+        (
+            hi.into_iter().map(mk).collect(),
+            lo.into_iter().map(mk).collect(),
+        )
     }
 
     fn roof_edges(&self, ring: &[P], r: &PRoof) -> Vec<Option<f64>> {
@@ -320,7 +346,10 @@ impl GSplit {
         let mut out = Vec::with_capacity(n);
         for i in 0..n {
             let (p, q) = (ring[i], ring[(i + 1) % n]);
-            let cut = self.cuts.iter().find(|c| c.f(p).abs() <= self.tol && c.f(q).abs() <= self.tol);
+            let cut = self
+                .cuts
+                .iter()
+                .find(|c| c.f(p).abs() <= self.tol && c.f(q).abs() <= self.tol);
             let j = match cut {
                 Some(c) => {
                     let across = |j: &usize| {
@@ -339,7 +368,9 @@ impl GSplit {
                     dist_seg(p, a, b) <= self.tol && dist_seg(q, a, b) <= self.tol
                 }),
             };
-            out.push(j.map_or(Some(r.slope), |j| r.edges.get(j).copied().unwrap_or(Some(r.slope))));
+            out.push(j.map_or(Some(r.slope), |j| {
+                r.edges.get(j).copied().unwrap_or(Some(r.slope))
+            }));
         }
         out
     }
@@ -481,7 +512,10 @@ fn door_points(l: &GLayout) -> Vec<(P, f64, usize)> {
             continue;
         }
         let t = o.along + o.width * 0.5;
-        let q = (w.a.0 + (w.b.0 - w.a.0) / len * t, w.a.1 + (w.b.1 - w.a.1) / len * t);
+        let q = (
+            w.a.0 + (w.b.0 - w.a.0) / len * t,
+            w.a.1 + (w.b.1 - w.a.1) / len * t,
+        );
         out.push((q, w.role.thickness() * 0.5, k));
     }
     out
@@ -501,8 +535,14 @@ fn span(ring: &[P], c: &GCut, tol: f64) -> Option<(P, P)> {
             pts.push((a.0 + (b.0 - a.0) * s, a.1 + (b.1 - a.1) * s));
         }
     }
-    let lo = pts.iter().copied().min_by(|x, y| c.t(*x).total_cmp(&c.t(*y)))?;
-    let hi = pts.iter().copied().max_by(|x, y| c.t(*x).total_cmp(&c.t(*y)))?;
+    let lo = pts
+        .iter()
+        .copied()
+        .min_by(|x, y| c.t(*x).total_cmp(&c.t(*y)))?;
+    let hi = pts
+        .iter()
+        .copied()
+        .max_by(|x, y| c.t(*x).total_cmp(&c.t(*y)))?;
     Some((lo, hi))
 }
 
@@ -517,7 +557,9 @@ fn holes_above(p: &GProject, k: u32) -> Vec<Vec<P>> {
         Some(slots::Floor::Basement(b)) => p.basements.get(b - 1),
         None => None,
     };
-    layout.map(|s| s.layout.slab_holes.clone()).unwrap_or_default()
+    layout
+        .map(|s| s.layout.slab_holes.clone())
+        .unwrap_or_default()
 }
 
 /// Whether a part of the flight, its foot at the origin and its head on the upper half-level,
@@ -525,11 +567,16 @@ fn holes_above(p: &GProject, k: u32) -> Vec<Vec<P>> {
 /// upper, with less than `HEADROOM` clear and no hole in that slab. `above` is the storey height
 /// and the holes of the slab over it.
 fn under_slab(s: &GStair, c: &GCut, drop: f64, above: (f64, &[Vec<P>]), tol: f64) -> bool {
-    let Ok(lay) = s.def().layout() else { return false };
+    let Ok(lay) = s.def().layout() else {
+        return false;
+    };
     let run = lay.tread * lay.risers.saturating_sub(1) as f64;
     (0..=8).any(|i| {
         let t = i as f64 / 8.0;
-        let q = (s.origin.0 - c.low.0 * run * t, s.origin.1 - c.low.1 * run * t);
+        let q = (
+            s.origin.0 - c.low.0 * run * t,
+            s.origin.1 - c.low.1 * run * t,
+        );
         c.f(q) > tol && above.0 - drop * t < HEADROOM && !above.1.iter().any(|h| inside(q, h))
     })
 }
@@ -565,7 +612,10 @@ fn flight(
         None => vec![(along(clear * 0.5), clear, None)],
         Some((pw, _)) => {
             let w = clear - pw - gap;
-            vec![(along(pw + gap + w * 0.5), w, Some(along(pw * 0.5))), (along(w * 0.5), w, Some(along(clear - pw * 0.5)))]
+            vec![
+                (along(pw + gap + w * 0.5), w, Some(along(pw * 0.5))),
+                (along(w * 0.5), w, Some(along(clear - pw * 0.5))),
+            ]
         }
     };
     let angle = (-c.low.1).atan2(-c.low.0);
@@ -582,7 +632,11 @@ fn flight(
             doors.push((w.a.0 + wu.0 * t, w.a.1 + wu.1 * t));
         }
     }
-    let clear_of = |ring: &[P]| doors.iter().all(|q| !inside(*q, ring) && dist_ring(*q, ring) > reach);
+    let clear_of = |ring: &[P]| {
+        doors
+            .iter()
+            .all(|q| !inside(*q, ring) && dist_ring(*q, ring) > reach)
+    };
     // a door beside a flight counts only at its ends, where people step on and off
     let d = (angle.cos(), angle.sin());
     let ends_clear = |ring: &[P]| {
@@ -596,9 +650,15 @@ fn flight(
                 l > tol && ((b.0 - a.0) * d.0 + (b.1 - a.1) * d.1).abs() <= 1e-6 * l
             })
             .collect();
-        ends.len() == 2 && doors.iter().all(|q| !inside(*q, ring) && ends.iter().all(|(a, b)| dist_seg(*q, *a, *b) > reach))
+        ends.len() == 2
+            && doors.iter().all(|q| {
+                !inside(*q, ring) && ends.iter().all(|(a, b)| dist_seg(*q, *a, *b) > reach)
+            })
     };
-    let within = |ring: &[P]| ring.iter().all(|q| inside(*q, room) || dist_ring(*q, room) <= tol);
+    let within = |ring: &[P]| {
+        ring.iter()
+            .all(|q| inside(*q, room) || dist_ring(*q, room) <= tol)
+    };
     for (mid, width, pl) in places {
         if width < least {
             continue;
@@ -612,7 +672,9 @@ fn flight(
             landing: width,
             height: drop,
         };
-        let Ok(lay) = make(mid).def().layout() else { continue };
+        let Ok(lay) = make(mid).def().layout() else {
+            continue;
+        };
         let run = lay.tread * lay.risers.saturating_sub(1) as f64;
         let platform = match (pl, aside) {
             (Some(q), Some((pw, pd))) => {
@@ -628,7 +690,9 @@ fn flight(
                     continue;
                 }
                 // the family's +y, its upper exit, faces the step
-                Some(GFixture { scale: 1.0, min_clear: 0.0,
+                Some(GFixture {
+                    scale: 1.0,
+                    min_clear: 0.0,
                     family: PLATFORM.0,
                     ty: PLATFORM.1,
                     at: (q.0 + n.0 * pd * 0.5, q.1 + n.1 * pd * 0.5),
@@ -649,10 +713,17 @@ fn flight(
         }
         tries.push((mid, width));
         for (origin, width) in tries {
-            let st = GStair { width, landing: width, ..make(origin) };
-            let Some(ring) = stair_ring(&st) else { continue };
+            let st = GStair {
+                width,
+                landing: width,
+                ..make(origin)
+            };
+            let Some(ring) = stair_ring(&st) else {
+                continue;
+            };
             let apart = platform.as_ref().is_none_or(|f| !inside(f.at, &ring));
-            if within(&ring) && ends_clear(&ring) && apart && !under_slab(&st, c, drop, above, tol) {
+            if within(&ring) && ends_clear(&ring) && apart && !under_slab(&st, c, drop, above, tol)
+            {
                 return Some((st, platform));
             }
         }
@@ -667,7 +738,10 @@ fn through(l: &GLayout, rooms: &[PRoom], i: usize, c: &GCut, tol: f64) -> Option
     if r.len() != 4 {
         return None;
     }
-    let door = door_points(l).into_iter().find(|d| dist_ring(d.0, r) <= d.1 + tol).map(|d| l.openings[d.2].clone())?;
+    let door = door_points(l)
+        .into_iter()
+        .find(|d| dist_ring(d.0, r) <= d.1 + tol)
+        .map(|d| l.openings[d.2].clone())?;
     let mut out = vec![];
     let mut faces = 0;
     for e in 0..4 {
@@ -681,7 +755,12 @@ fn through(l: &GLayout, rooms: &[PRoom], i: usize, c: &GCut, tol: f64) -> Option
             return None;
         }
         faces += 1;
-        let open = l.rooms.iter().zip(rooms).enumerate().any(|(j, (g, pr))| j != i && joins(pr.kind) && dist_ring(m, &g.polygon) <= tol);
+        let open = l
+            .rooms
+            .iter()
+            .zip(rooms)
+            .enumerate()
+            .any(|(j, (g, pr))| j != i && joins(pr.kind) && dist_ring(m, &g.polygon) <= tol);
         if !open {
             return None;
         }
@@ -691,10 +770,19 @@ fn through(l: &GLayout, rooms: &[PRoom], i: usize, c: &GCut, tol: f64) -> Option
         if wl <= tol {
             return None;
         }
-        let s = ((m.0 - wall.a.0) * (wall.b.0 - wall.a.0) + (m.1 - wall.a.1) * (wall.b.1 - wall.a.1)) / wl;
-        let has = l.openings.iter().any(|o| o.door && o.wall == w && s >= o.along - tol && s <= o.along + o.width + tol);
+        let s = ((m.0 - wall.a.0) * (wall.b.0 - wall.a.0)
+            + (m.1 - wall.a.1) * (wall.b.1 - wall.a.1))
+            / wl;
+        let has = l
+            .openings
+            .iter()
+            .any(|o| o.door && o.wall == w && s >= o.along - tol && s <= o.along + o.width + tol);
         if !has {
-            out.push(GOpening { wall: w, along: s - door.width * 0.5, ..door.clone() });
+            out.push(GOpening {
+                wall: w,
+                along: s - door.width * 0.5,
+                ..door.clone()
+            });
         }
     }
     (faces == 2).then_some(out)
@@ -703,41 +791,88 @@ fn through(l: &GLayout, rooms: &[PRoom], i: usize, c: &GCut, tol: f64) -> Option
 /// Whether one cut parts every storey: no room but a corridor or lobby (or a lift car with a
 /// door on each face) across it, a flight in each of those, a corridor wherever rooms meet
 /// the cut, no door, window, hole, shaft or stair on it.
-fn check_cut(spec: &ProjectSpec, p: &GProject, c: &GCut, drop: f64, tol: f64) -> Result<(), String> {
+fn check_cut(
+    spec: &ProjectSpec,
+    p: &GProject,
+    c: &GCut,
+    drop: f64,
+    tol: f64,
+) -> Result<(), String> {
     for (k, st) in p.blocks() {
         let l = &st.layout;
         let holes = holes_above(p, k);
-        let car = |i: usize| st.rooms[i].kind == RoomKind::Lift && through(l, &st.rooms, i, c, tol).is_some();
+        let car = |i: usize| {
+            st.rooms[i].kind == RoomKind::Lift && through(l, &st.rooms, i, c, tol).is_some()
+        };
         let mut joined = false;
         for (i, (gr, pr)) in l.rooms.iter().zip(&st.rooms).enumerate() {
             if !c.crosses(&gr.polygon, tol) || car(i) {
                 continue;
             }
             if !joins(pr.kind) {
-                return Err(format!("{}: room {} would stand on both half-levels", st.name, pr.number));
+                return Err(format!(
+                    "{}: room {} would stand on both half-levels",
+                    st.name, pr.number
+                ));
             }
-            flight(spec, l, &gr.polygon, c, drop, tol, None, (st.height, &holes))
-                .ok_or_else(|| format!("{}: no room for a half-level flight clear of the doors in {}", st.name, pr.number))?;
+            flight(
+                spec,
+                l,
+                &gr.polygon,
+                c,
+                drop,
+                tol,
+                None,
+                (st.height, &holes),
+            )
+            .ok_or_else(|| {
+                format!(
+                    "{}: no room for a half-level flight clear of the doors in {}",
+                    st.name, pr.number
+                )
+            })?;
             joined = true;
         }
-        let touched = l.rooms.iter().any(|r| r.polygon.iter().any(|q| c.on(*q, tol)));
+        let touched = l
+            .rooms
+            .iter()
+            .any(|r| r.polygon.iter().any(|q| c.on(*q, tol)));
         if touched && !joined {
-            return Err(format!("{}: no corridor or lobby crosses the cut to join the half-levels", st.name));
+            return Err(format!(
+                "{}: no corridor or lobby crosses the cut to join the half-levels",
+                st.name
+            ));
         }
         let in_car = |r: &[P]| {
             l.rooms.iter().enumerate().any(|(i, g)| {
-                c.crosses(&g.polygon, tol) && car(i) && r.iter().all(|q| inside(*q, &g.polygon) || dist_ring(*q, &g.polygon) <= tol)
+                c.crosses(&g.polygon, tol)
+                    && car(i)
+                    && r.iter()
+                        .all(|q| inside(*q, &g.polygon) || dist_ring(*q, &g.polygon) <= tol)
             })
         };
-        let held = l.slab_holes.iter().any(|r| c.crosses(r, tol)) || l.shafts.iter().any(|s| c.crosses(&s.ring, tol) && !in_car(&s.ring));
-        let stairs = l.stairs.iter().filter_map(stair_ring).any(|r| c.crosses(&r, tol));
+        let held = l.slab_holes.iter().any(|r| c.crosses(r, tol))
+            || l.shafts
+                .iter()
+                .any(|s| c.crosses(&s.ring, tol) && !in_car(&s.ring));
+        let stairs = l
+            .stairs
+            .iter()
+            .filter_map(stair_ring)
+            .any(|r| c.crosses(&r, tol));
         if held || stairs {
-            return Err(format!("{}: a stair, hole or shaft crosses the cut", st.name));
+            return Err(format!(
+                "{}: a stair, hole or shaft crosses the cut",
+                st.name
+            ));
         }
         for o in &l.openings {
             let w = &l.walls[o.wall];
             if o.door && c.on(w.a, tol) && c.on(w.b, tol) {
-                return Err(format!("{}: a door in a wall on the cut would join two half-levels", st.name));
+                return Err(format!(
+                    "{}: a door in a wall on the cut would join two half-levels",
+                    st.name
+                ));
             }
             if let Some(s) = c.spans(w.a, w.b, tol) {
                 let x = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1) * s;
@@ -769,13 +904,19 @@ fn each_set(n: usize, most: usize, f: &mut dyn FnMut(&[usize])) {
 /// chord of a ground-floor wall line across the slope within `site.split_skew` that every
 /// storey parts on, whose faces fall on two half-levels with at least `site.split_share` of
 /// the floor on each; the most even share first, then the fewest cuts.
-pub(in super::super) fn candidates(spec: &ProjectSpec, p: &GProject, downhill: P) -> Result<Vec<GSplit>, String> {
+pub(in super::super) fn candidates(
+    spec: &ProjectSpec,
+    p: &GProject,
+    downhill: P,
+) -> Result<Vec<GSplit>, String> {
     let sv = spec.services;
     if p.podium.is_some() {
         return Err("a podium keeps one level: its storeys step back over it".into());
     }
     if sv.electrical || sv.water || sv.appliances {
-        return Err("pipes and cables run along whole storeys: split levels need the services off".into());
+        return Err(
+            "pipes and cables run along whole storeys: split levels need the services off".into(),
+        );
     }
     let Some(g) = p.storeys.first() else {
         return Err("no storey".into());
@@ -796,21 +937,37 @@ pub(in super::super) fn candidates(spec: &ProjectSpec, p: &GProject, downhill: P
         if (u.0 * downhill.0 + u.1 * downhill.1).abs() > skew {
             continue;
         }
-        let n = if u.1 * downhill.0 - u.0 * downhill.1 >= 0.0 { (u.1, -u.0) } else { (-u.1, u.0) };
-        let line = GCut { a: w.a, b: w.b, low: n, at: w.a.0 * n.0 + w.a.1 * n.1 };
+        let n = if u.1 * downhill.0 - u.0 * downhill.1 >= 0.0 {
+            (u.1, -u.0)
+        } else {
+            (-u.1, u.0)
+        };
+        let line = GCut {
+            a: w.a,
+            b: w.b,
+            low: n,
+            at: w.a.0 * n.0 + w.a.1 * n.1,
+        };
         for (s, e) in line.stretches(&l.slab, &court) {
-            let c = GCut { a: line.at_t(s), b: line.at_t(e), ..line.clone() };
+            let c = GCut {
+                a: line.at_t(s),
+                b: line.at_t(e),
+                ..line.clone()
+            };
             let m = ((c.a.0 + c.b.0) * 0.5, (c.a.1 + c.b.1) * 0.5);
             let inner = e - s > tol && inside(m, &l.slab) && dist_ring(m, &l.slab) > tol;
             let known = cands.iter().any(|x| {
-                x.low.0 * n.0 + x.low.1 * n.1 > 1.0 - tol && (x.at - c.at).abs() <= tol && (x.t(x.a) - c.t(c.a)).abs() <= tol
+                x.low.0 * n.0 + x.low.1 * n.1 > 1.0 - tol
+                    && (x.at - c.at).abs() <= tol
+                    && (x.t(x.a) - c.t(c.a)).abs() <= tol
             });
             if inner && !known {
                 cands.push(c);
             }
         }
     }
-    let mut why = String::from("site.split_skew: no wall line of the ground floor runs across the slope");
+    let mut why =
+        String::from("site.split_skew: no wall line of the ground floor runs across the slope");
     let mut ok: Vec<GCut> = vec![];
     for c in cands {
         match check_cut(spec, p, &c, drop, tol) {
@@ -825,7 +982,11 @@ pub(in super::super) fn candidates(spec: &ProjectSpec, p: &GProject, downhill: P
     each_set(ok.len(), most, &mut |set: &[usize]| {
         let mut sp = GSplit::new(set.iter().map(|&i| ok[i].clone()).collect(), tol, drop);
         if let Some((_, lo)) = sp.pieces(&l.slab, &l.slab_holes) {
-            let share = if total > 0.0 { lo.iter().map(face_area).sum::<f64>() / total } else { 0.0 };
+            let share = if total > 0.0 {
+                lo.iter().map(face_area).sum::<f64>() / total
+            } else {
+                0.0
+            };
             if share >= least && share <= 1.0 - least {
                 sp.share = share;
                 sp.lows = lo;
@@ -835,7 +996,9 @@ pub(in super::super) fn candidates(spec: &ProjectSpec, p: &GProject, downhill: P
     });
     if sets.is_empty() {
         if !ok.is_empty() {
-            why = format!("site.split_share: no set of cuts leaves {least} of the floor on each half-level");
+            why = format!(
+                "site.split_share: no set of cuts leaves {least} of the floor on each half-level"
+            );
         }
         return Err(why);
     }
@@ -860,14 +1023,20 @@ fn part_walls(l: &mut GLayout, c: &GCut, tol: f64) {
     let n = l.walls.len();
     for i in 0..n {
         let w = l.walls[i].clone();
-        let Some(t) = c.spans(w.a, w.b, tol) else { continue };
+        let Some(t) = c.spans(w.a, w.b, tol) else {
+            continue;
+        };
         let x = (w.a.0 + (w.b.0 - w.a.0) * t, w.a.1 + (w.b.1 - w.a.1) * t);
         let cut = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1) * t;
         let j = l.walls.len();
         l.walls[i].b = x;
         let far = c.f(w.b) > 0.0;
         l.walls.push(GWall { a: x, ..w });
-        for o in l.openings.iter_mut().filter(|o| o.wall == i && o.along >= cut) {
+        for o in l
+            .openings
+            .iter_mut()
+            .filter(|o| o.wall == i && o.along >= cut)
+        {
             o.wall = j;
             o.along -= cut;
         }
@@ -882,7 +1051,12 @@ fn part_walls(l: &mut GLayout, c: &GCut, tol: f64) {
 /// The flights of every block; with a platform lift beside each in the blocks of `aside`.
 type Flights = (Vec<(u32, GStair)>, Vec<(u32, usize, GFixture)>);
 
-fn layout_flights(spec: &ProjectSpec, p: &GProject, sp: &GSplit, aside: &[u32]) -> Result<Flights, String> {
+fn layout_flights(
+    spec: &ProjectSpec,
+    p: &GProject,
+    sp: &GSplit,
+    aside: &[u32],
+) -> Result<Flights, String> {
     let room = (rule("site.platform_width"), rule("site.platform_depth"));
     let (mut flights, mut platforms) = (vec![], vec![]);
     for (k, st) in p.blocks() {
@@ -916,7 +1090,9 @@ fn layout_flights(spec: &ProjectSpec, p: &GProject, sp: &GSplit, aside: &[u32]) 
 
 /// A lift shaft of the core's size centred in a rectangular room, when it fits.
 fn shaft_in(r: &[P]) -> Option<Vec<P>> {
-    let (sw, sd) = build::shaft_of(super::super::lift::class_for(crate::project::rules::rule("core.lift_capacity") as u32));
+    let (sw, sd) = build::shaft_of(super::super::lift::class_for(crate::project::rules::rule(
+        "core.lift_capacity",
+    ) as u32));
     let margin = build::lift_inset() * 2.0 + WallRole::Party.thickness();
     let e0 = (r[1].0 - r[0].0, r[1].1 - r[0].1);
     let e1 = (r[2].0 - r[1].0, r[2].1 - r[1].1);
@@ -933,8 +1109,18 @@ fn shaft_in(r: &[P]) -> Option<Vec<P>> {
         return None;
     };
     let c = footprint::centroid(r);
-    let at = |s: f64, t: f64| (c.0 + (d0.0 * a * s + d1.0 * b * t) * 0.5, c.1 + (d0.1 * a * s + d1.1 * b * t) * 0.5);
-    Some(vec![at(-1.0, -1.0), at(1.0, -1.0), at(1.0, 1.0), at(-1.0, 1.0)])
+    let at = |s: f64, t: f64| {
+        (
+            c.0 + (d0.0 * a * s + d1.0 * b * t) * 0.5,
+            c.1 + (d0.1 * a * s + d1.1 * b * t) * 0.5,
+        )
+    };
+    Some(vec![
+        at(-1.0, -1.0),
+        at(1.0, -1.0),
+        at(1.0, 1.0),
+        at(-1.0, 1.0),
+    ])
 }
 
 /// A second lift for the half-levels the first misses: a technical or storage room there with
@@ -942,21 +1128,35 @@ fn shaft_in(r: &[P]) -> Option<Vec<P>> {
 /// core's shaft. Gives every block's room and the shaft.
 fn second_lift(p: &GProject, sp: &GSplit, need: &[u32]) -> Option<(Vec<(u32, usize)>, Vec<P>)> {
     let tol = sp.tol;
-    let high = p
-        .blocks()
-        .any(|(_, st)| st.layout.rooms.iter().zip(&st.rooms).any(|(g, r)| r.kind == RoomKind::Lift && !sp.is_low(g.point)));
+    let high = p.blocks().any(|(_, st)| {
+        st.layout
+            .rooms
+            .iter()
+            .zip(&st.rooms)
+            .any(|(g, r)| r.kind == RoomKind::Lift && !sp.is_low(g.point))
+    });
     let st0 = block(p, *need.first()?)?;
     let l = &st0.layout;
     let ds = door_points(l);
     for (i, (gr, pr)) in l.rooms.iter().zip(&st0.rooms).enumerate() {
         let r = &gr.polygon;
-        if !matches!(pr.kind, RoomKind::Technical | RoomKind::Storage) || r.len() != 4 || sp.crosses(r) || sp.is_low(gr.point) != high {
+        if !matches!(pr.kind, RoomKind::Technical | RoomKind::Storage)
+            || r.len() != 4
+            || sp.crosses(r)
+            || sp.is_low(gr.point) != high
+        {
             continue;
         }
         let Some(shaft) = shaft_in(r) else { continue };
         let opens = ds.iter().any(|(q, reach, _)| {
             dist_ring(*q, r) <= reach + tol
-                && l.rooms.iter().zip(&st0.rooms).enumerate().any(|(j, (g, x))| j != i && joins(x.kind) && dist_ring(*q, &g.polygon) <= reach + tol)
+                && l.rooms
+                    .iter()
+                    .zip(&st0.rooms)
+                    .enumerate()
+                    .any(|(j, (g, x))| {
+                        j != i && joins(x.kind) && dist_ring(*q, &g.polygon) <= reach + tol
+                    })
         });
         if !opens {
             continue;
@@ -966,7 +1166,9 @@ fn second_lift(p: &GProject, sp: &GSplit, need: &[u32]) -> Option<(Vec<(u32, usi
         for (k, st) in p.blocks() {
             let same = st.layout.rooms.iter().zip(&st.rooms).position(|(g, x)| {
                 let m = footprint::centroid(&g.polygon);
-                x.kind == pr.kind && (m.0 - c.0).hypot(m.1 - c.1) <= tol && (area(&g.polygon) - a).abs() <= tol
+                x.kind == pr.kind
+                    && (m.0 - c.0).hypot(m.1 - c.1) <= tol
+                    && (area(&g.polygon) - a).abs() <= tol
             });
             if let Some(j) = same {
                 rooms.push((k, j));
@@ -986,8 +1188,12 @@ fn convert(spec: &ProjectSpec, p: &mut GProject, rooms: &[(u32, usize)], shaft: 
         let poly = st.layout.rooms[i].polygon.clone();
         st.rooms[i].kind = RoomKind::Lift;
         st.layout.rooms[i].name = names::kind_name(RoomKind::Lift, spec.lang).to_string();
-        st.layout.shafts.push(GShaft::new(shaft.to_vec(), crate::ShaftKind::Lift));
-        st.layout.fixtures.retain(|f| !(inside(f.at, &poly) || dist_ring(f.at, &poly) <= tol));
+        st.layout
+            .shafts
+            .push(GShaft::new(shaft.to_vec(), crate::ShaftKind::Lift));
+        st.layout
+            .fixtures
+            .retain(|f| !(inside(f.at, &poly) || dist_ring(f.at, &poly) <= tol));
         st.fit.retain(|f| f.room != i);
     }
 }
@@ -997,10 +1203,15 @@ fn convert(spec: &ProjectSpec, p: &mut GProject, rooms: &[(u32, usize)], shaft: 
 /// floor): a through car, else by `site.split_lift` platform lifts beside the flights or a
 /// second lift. Refuses when a slab or roof would stand on both half-levels, a storey has no
 /// slots left, or no lift reaches both half-levels.
-pub(in super::super) fn provide(spec: &ProjectSpec, p: &mut GProject, sp: &mut GSplit) -> Result<(), String> {
+pub(in super::super) fn provide(
+    spec: &ProjectSpec,
+    p: &mut GProject,
+    sp: &mut GSplit,
+) -> Result<(), String> {
     let tol = sp.tol;
     for r in std::iter::once(&p.roof).chain(&p.extra_roofs) {
-        sp.pieces(&r.ring, &[]).ok_or("a roof would stand on both half-levels")?;
+        sp.pieces(&r.ring, &[])
+            .ok_or("a roof would stand on both half-levels")?;
     }
     let blocks: Vec<u32> = p.blocks().map(|b| b.0).collect();
     for &k in &blocks {
@@ -1011,11 +1222,20 @@ pub(in super::super) fn provide(spec: &ProjectSpec, p: &mut GProject, sp: &mut G
             if pr.kind != RoomKind::Lift {
                 continue;
             }
-            for c in sp.cuts.iter().filter(|c| c.crosses(&l.rooms[i].polygon, tol)) {
+            for c in sp
+                .cuts
+                .iter()
+                .filter(|c| c.crosses(&l.rooms[i].polygon, tol))
+            {
                 if let Some(d) = through(l, &st.rooms, i, c, tol) {
                     doors.extend(d);
                     let at = footprint::centroid(&l.rooms[i].polygon);
-                    sp.access.push(GAccess { block: k, kind: Access::Through, room: i, at });
+                    sp.access.push(GAccess {
+                        block: k,
+                        kind: Access::Through,
+                        room: i,
+                        at,
+                    });
                 }
             }
         }
@@ -1029,9 +1249,18 @@ pub(in super::super) fn provide(spec: &ProjectSpec, p: &mut GProject, sp: &mut G
         let l = &st.layout;
         let lows = l.rooms.iter().any(|r| sp.is_low(r.point));
         let highs = l.rooms.iter().any(|r| sp.is_high(r.point));
-        let lifts: Vec<bool> = l.rooms.iter().zip(&st.rooms).filter(|x| x.1.kind == RoomKind::Lift).map(|x| sp.is_low(x.0.point)).collect();
+        let lifts: Vec<bool> = l
+            .rooms
+            .iter()
+            .zip(&st.rooms)
+            .filter(|x| x.1.kind == RoomKind::Lift)
+            .map(|x| sp.is_low(x.0.point))
+            .collect();
         let served = k == 0 || !lifts.is_empty();
-        let car = sp.access.iter().any(|a| a.block == k && a.kind == Access::Through);
+        let car = sp
+            .access
+            .iter()
+            .any(|a| a.block == k && a.kind == Access::Through);
         let both = lifts.contains(&true) && lifts.contains(&false);
         if lows && highs && served && !car && !both {
             need.push(k);
@@ -1042,7 +1271,11 @@ pub(in super::super) fn provide(spec: &ProjectSpec, p: &mut GProject, sp: &mut G
         SplitLift::Lift => [Access::Lift, Access::Platform],
     };
     let mut tried = vec![];
-    let mut plan = if need.is_empty() { Some(layout_flights(spec, p, sp, &[])?) } else { None };
+    let mut plan = if need.is_empty() {
+        Some(layout_flights(spec, p, sp, &[])?)
+    } else {
+        None
+    };
     for kind in order {
         if plan.is_some() {
             break;
@@ -1069,9 +1302,15 @@ pub(in super::super) fn provide(spec: &ProjectSpec, p: &mut GProject, sp: &mut G
             }
         }
     }
-    let (flights, platforms) = plan.ok_or_else(|| format!("no lift reaches both half-levels: {}", tried.join("; ")))?;
+    let (flights, platforms) =
+        plan.ok_or_else(|| format!("no lift reaches both half-levels: {}", tried.join("; ")))?;
     for (k, i, f) in platforms {
-        sp.access.push(GAccess { block: k, kind: Access::Platform, room: i, at: f.at });
+        sp.access.push(GAccess {
+            block: k,
+            kind: Access::Platform,
+            room: i,
+            at: f.at,
+        });
         if let Some(st) = block_mut(p, k) {
             st.layout.fixtures.push(f);
         }
@@ -1079,10 +1318,17 @@ pub(in super::super) fn provide(spec: &ProjectSpec, p: &mut GProject, sp: &mut G
     sp.flights = flights;
     for (k, st) in p.blocks() {
         let l = &st.layout;
-        let (hi, lo) = sp.pieces(&l.slab, &l.slab_holes).ok_or_else(|| format!("{}: the slab would stand on both half-levels", st.name))?;
-        let n = (hi.len() + lo.len()).saturating_sub(1) + sp.flights.iter().filter(|f| f.0 == k).count();
+        let (hi, lo) = sp
+            .pieces(&l.slab, &l.slab_holes)
+            .ok_or_else(|| format!("{}: the slab would stand on both half-levels", st.name))?;
+        let n = (hi.len() + lo.len()).saturating_sub(1)
+            + sp.flights.iter().filter(|f| f.0 == k).count();
         if n > slots::SPLIT_PER_STOREY as usize {
-            return Err(format!("{}: {n} slab pieces and flights, at most {}", st.name, slots::SPLIT_PER_STOREY));
+            return Err(format!(
+                "{}: {n} slab pieces and flights, at most {}",
+                st.name,
+                slots::SPLIT_PER_STOREY
+            ));
         }
     }
     Ok(())
@@ -1162,7 +1408,8 @@ pub fn barrier_free(p: &GProject) -> Vec<String> {
     let level = |q: P| {
         !p.site.terrain
             || p.site.approaches.iter().any(|a| {
-                (a.door.0 - q.0).hypot(a.door.1 - q.1) <= tol && matches!(a.kind, Some(Approach::Grade) | Some(Approach::Ramp))
+                (a.door.0 - q.0).hypot(a.door.1 - q.1) <= tol
+                    && matches!(a.kind, Some(Approach::Grade) | Some(Approach::Ramp))
             })
     };
     let mut gr = Graph::default();
@@ -1172,14 +1419,21 @@ pub fn barrier_free(p: &GProject) -> Vec<String> {
     for (k, st) in p.blocks() {
         let l = &st.layout;
         let rooms = &l.rooms;
-        let cross: Vec<bool> = rooms.iter().map(|r| sp.is_some_and(|s| s.crosses(&r.polygon))).collect();
+        let cross: Vec<bool> = rooms
+            .iter()
+            .map(|r| sp.is_some_and(|s| s.crosses(&r.polygon)))
+            .collect();
         let key = |i: usize, q: P| (k, i, cross[i] && sp.is_some_and(|s| s.is_low(q)));
         for (i, r) in rooms.iter().enumerate() {
             let a = gr.id((k, i, false));
             if cross[i] {
                 let b = gr.id((k, i, true));
                 let joined = st.rooms[i].kind == RoomKind::Lift
-                    || sp.is_some_and(|s| s.access.iter().any(|x| x.block == k && x.room == i && x.kind == Access::Platform));
+                    || sp.is_some_and(|s| {
+                        s.access
+                            .iter()
+                            .any(|x| x.block == k && x.room == i && x.kind == Access::Platform)
+                    });
                 if joined {
                     gr.join(a, b);
                 }
@@ -1189,10 +1443,14 @@ pub fn barrier_free(p: &GProject) -> Vec<String> {
             }
         }
         for (q, reach, o) in door_points(l) {
-            let by: Vec<usize> = (0..rooms.len()).filter(|&i| dist_ring(q, &rooms[i].polygon) <= reach + tol).collect();
+            let by: Vec<usize> = (0..rooms.len())
+                .filter(|&i| dist_ring(q, &rooms[i].polygon) <= reach + tol)
+                .collect();
             let w = &l.walls[l.openings[o].wall];
             match by.as_slice() {
-                [i] if k == 0 && w.role == WallRole::Exterior && level(q) => entrances.push(gr.id(key(*i, q))),
+                [i] if k == 0 && w.role == WallRole::Exterior && level(q) => {
+                    entrances.push(gr.id(key(*i, q)))
+                }
                 [i, rest @ ..] => {
                     let a = gr.id(key(*i, q));
                     for j in rest {
@@ -1227,7 +1485,11 @@ pub fn barrier_free(p: &GProject) -> Vec<String> {
     let mut out = vec![];
     for (k, st, cross) in counted {
         for (i, r) in st.rooms.iter().enumerate() {
-            let parts: &[(bool, &str)] = if cross[i] { &[(false, " (upper part)"), (true, " (lower part)")] } else { &[(false, "")] };
+            let parts: &[(bool, &str)] = if cross[i] {
+                &[(false, " (upper part)"), (true, " (lower part)")]
+            } else {
+                &[(false, "")]
+            };
             for &(low, what) in parts {
                 let n = gr.id((k, i, low));
                 if !roots.contains(&gr.root(n)) {
@@ -1243,25 +1505,49 @@ pub fn barrier_free(p: &GProject) -> Vec<String> {
 /// half-level, so wet rooms and their risers too; on every storey with rooms on both, a flight
 /// of exactly the drop within the rules in a corridor or lobby; platform lifts within their
 /// rise; and every room with a barrier-free way to an entrance.
-pub(in super::super) fn audit(spec: &ProjectSpec, p: &GProject, sp: &GSplit, fail: &mut Vec<String>) {
+pub(in super::super) fn audit(
+    spec: &ProjectSpec,
+    p: &GProject,
+    sp: &GSplit,
+    fail: &mut Vec<String>,
+) {
     for (k, st) in p.blocks() {
         let l = &st.layout;
         for (i, (gr, pr)) in l.rooms.iter().zip(&st.rooms).enumerate() {
-            let car = pr.kind == RoomKind::Lift && sp.access.iter().any(|a| a.block == k && a.room == i && a.kind == Access::Through);
+            let car = pr.kind == RoomKind::Lift
+                && sp
+                    .access
+                    .iter()
+                    .any(|a| a.block == k && a.room == i && a.kind == Access::Through);
             if sp.crosses(&gr.polygon) && !joins(pr.kind) && !car {
-                fail.push(format!("site.split_slope: {} room {} stands on both half-levels", st.name, pr.number));
+                fail.push(format!(
+                    "site.split_slope: {} room {} stands on both half-levels",
+                    st.name, pr.number
+                ));
             }
         }
-        let both = l.rooms.iter().any(|r| sp.is_low(r.point)) && l.rooms.iter().any(|r| sp.is_high(r.point));
-        let mine: Vec<&GStair> = sp.flights.iter().filter(|f| f.0 == k).map(|f| &f.1).collect();
+        let both = l.rooms.iter().any(|r| sp.is_low(r.point))
+            && l.rooms.iter().any(|r| sp.is_high(r.point));
+        let mine: Vec<&GStair> = sp
+            .flights
+            .iter()
+            .filter(|f| f.0 == k)
+            .map(|f| &f.1)
+            .collect();
         if both && mine.is_empty() {
-            fail.push(format!("site.split_slope: {}: no flight joins the half-levels", st.name));
+            fail.push(format!(
+                "site.split_slope: {}: no flight joins the half-levels",
+                st.name
+            ));
         }
         for s in mine {
             let lay = match s.def().layout() {
                 Ok(x) => x,
                 Err(e) => {
-                    fail.push(format!("site.split_slope: {}: half-level flight {e:?}", st.name));
+                    fail.push(format!(
+                        "site.split_slope: {}: half-level flight {e:?}",
+                        st.name
+                    ));
                     continue;
                 }
             };
@@ -1273,25 +1559,44 @@ pub(in super::super) fn audit(spec: &ProjectSpec, p: &GProject, sp: &GSplit, fai
                 ));
             }
             let holes = holes_above(p, k);
-            if sp.cuts.iter().any(|c| under_slab(s, c, sp.drop, (st.height, &holes), sp.tol)) {
-                fail.push(format!("site.split_slope: {}: a half-level flight stands under a slab with no opening", st.name));
+            if sp
+                .cuts
+                .iter()
+                .any(|c| under_slab(s, c, sp.drop, (st.height, &holes), sp.tol))
+            {
+                fail.push(format!(
+                    "site.split_slope: {}: a half-level flight stands under a slab with no opening",
+                    st.name
+                ));
             }
             let ring = stair_ring(s).unwrap_or_default();
             let held = l.rooms.iter().zip(&st.rooms).any(|(gr, pr)| {
-                joins(pr.kind) && ring.iter().all(|q| inside(*q, &gr.polygon) || dist_ring(*q, &gr.polygon) <= sp.tol)
+                joins(pr.kind)
+                    && ring
+                        .iter()
+                        .all(|q| inside(*q, &gr.polygon) || dist_ring(*q, &gr.polygon) <= sp.tol)
             });
             if !held {
-                fail.push(format!("site.split_slope: {}: a half-level flight leaves its corridor", st.name));
+                fail.push(format!(
+                    "site.split_slope: {}: a half-level flight leaves its corridor",
+                    st.name
+                ));
             }
         }
     }
     let rise = rule("site.platform_rise");
     if sp.access.iter().any(|a| a.kind == Access::Platform) && sp.drop > rise + sp.tol {
-        fail.push(format!("site.platform_rise: platform lifts rise {:.2} m, at most {rise}", sp.drop));
+        fail.push(format!(
+            "site.platform_rise: platform lifts rise {:.2} m, at most {rise}",
+            sp.drop
+        ));
     }
     let lost = barrier_free(p);
     if !lost.is_empty() {
-        fail.push(format!("site.split_lift: no barrier-free way to an entrance from {}", lost.join(", ")));
+        fail.push(format!(
+            "site.split_lift: no barrier-free way to an entrance from {}",
+            lost.join(", ")
+        ));
     }
 }
 
@@ -1300,17 +1605,42 @@ mod tests {
     use super::*;
 
     fn flight_at(x: f64) -> GStair {
-        GStair { origin: (x, 0.0), angle: std::f64::consts::PI, shape: Shape::Straight, width: 1.2, max_riser: 0.18, landing: 1.2, height: 1.5 }
+        GStair {
+            origin: (x, 0.0),
+            angle: std::f64::consts::PI,
+            shape: Shape::Straight,
+            width: 1.2,
+            max_riser: 0.18,
+            landing: 1.2,
+            height: 1.5,
+        }
     }
 
     #[test]
     fn a_flight_under_the_lower_slab_needs_an_opening() {
-        let c = GCut { a: (0.0, -5.0), b: (0.0, 5.0), low: (1.0, 0.0), at: 0.0 };
+        let c = GCut {
+            a: (0.0, -5.0),
+            b: (0.0, 5.0),
+            low: (1.0, 0.0),
+            at: 0.0,
+        };
         let hole = vec![(-1.0, -2.0), (9.0, -2.0), (9.0, 2.0), (-1.0, 2.0)];
         let foot_low = flight_at(4.0);
-        assert!(under_slab(&foot_low, &c, 1.5, (3.0, &[]), 1e-6), "the head under a slab 1.5 m over it");
-        assert!(!under_slab(&foot_low, &c, 1.5, (3.0, &[hole]), 1e-6), "a hole over it");
-        assert!(!under_slab(&foot_low, &c, 1.5, (4.0, &[]), 1e-6), "2.5 m clear");
-        assert!(!under_slab(&flight_at(0.0), &c, 1.5, (3.0, &[]), 1e-6), "the flight rises on the upper side");
+        assert!(
+            under_slab(&foot_low, &c, 1.5, (3.0, &[]), 1e-6),
+            "the head under a slab 1.5 m over it"
+        );
+        assert!(
+            !under_slab(&foot_low, &c, 1.5, (3.0, &[hole]), 1e-6),
+            "a hole over it"
+        );
+        assert!(
+            !under_slab(&foot_low, &c, 1.5, (4.0, &[]), 1e-6),
+            "2.5 m clear"
+        );
+        assert!(
+            !under_slab(&flight_at(0.0), &c, 1.5, (3.0, &[]), 1e-6),
+            "the flight rises on the upper side"
+        );
     }
 }

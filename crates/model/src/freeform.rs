@@ -43,7 +43,11 @@ pub const MAX_NET: usize = 10_000;
 /// Thickest shell, metres.
 pub const MAX_THICKNESS: f64 = 5.0;
 /// Chord and angle tolerance of the scene mesh and the tessellated fallbacks.
-pub const TESS: TessTol = TessTol { chord: 2e-3, angle: 0.174_532_925_199_432_95, max_per_dir: 512 };
+pub const TESS: TessTol = TessTol {
+    chord: 2e-3,
+    angle: 0.174_532_925_199_432_95,
+    max_per_dir: 512,
+};
 
 /// Where the shell lies relative to the surface (along its normal Su x Sv).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -131,7 +135,11 @@ fn nums(v: &Value) -> Result<Vec<f64>, Error> {
     v.as_array()
         .ok_or_else(|| Error::Invalid("freeform: expected an array".into()))?
         .iter()
-        .map(|x| x.as_f64().filter(|f| f.is_finite()).ok_or_else(|| Error::Invalid("freeform: bad number".into())))
+        .map(|x| {
+            x.as_f64()
+                .filter(|f| f.is_finite())
+                .ok_or_else(|| Error::Invalid("freeform: bad number".into()))
+        })
         .collect()
 }
 
@@ -187,9 +195,11 @@ pub fn trim_of(v: &Value) -> Result<Trim, Error> {
 // ---------- storage ----------
 
 fn elev(db: &Connection, level: i64) -> Result<f64, Error> {
-    db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))
-        .optional()?
-        .ok_or_else(|| Error::Invalid(format!("no level {level}")))
+    db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| {
+        r.get(0)
+    })
+    .optional()?
+    .ok_or_else(|| Error::Invalid(format!("no level {level}")))
 }
 
 /// Refuses what cannot be built: unknown level, oversized or degenerate net, bad trims,
@@ -201,9 +211,17 @@ pub(crate) fn check(db: &Connection, s: &FreeformSpec) -> Result<(), Error> {
     }
     let sf = &s.surface;
     if sf.nu() * sf.nv() > MAX_NET {
-        return bad(format!("freeform: control net {}x{} is over {MAX_NET} points", sf.nu(), sf.nv()));
+        return bad(format!(
+            "freeform: control net {}x{} is over {MAX_NET} points",
+            sf.nu(),
+            sf.nv()
+        ));
     }
-    if sf.ctrl().iter().any(|p| p.x.abs().max(p.y.abs()).max(p.z.abs()) > 1e5) {
+    if sf
+        .ctrl()
+        .iter()
+        .any(|p| p.x.abs().max(p.y.abs()).max(p.z.abs()) > 1e5)
+    {
         return bad("freeform: control point farther than 100 km");
     }
     let area = sf.area(2);
@@ -213,9 +231,14 @@ pub(crate) fn check(db: &Connection, s: &FreeformSpec) -> Result<(), Error> {
         )));
     }
     if !(s.thickness.is_finite() && (0.0..=MAX_THICKNESS).contains(&s.thickness)) {
-        return bad(format!("freeform: thickness {} m is outside 0..{MAX_THICKNESS} m", s.thickness));
+        return bad(format!(
+            "freeform: thickness {} m is outside 0..{MAX_THICKNESS} m",
+            s.thickness
+        ));
     }
-    s.trim.validate().map_err(|e| Error::Invalid(format!("freeform trim: {e}")))?;
+    s.trim
+        .validate()
+        .map_err(|e| Error::Invalid(format!("freeform trim: {e}")))?;
     if s.thickness > 0.0 {
         let (a, b) = s.side.offsets(s.thickness);
         for d in [a, b] {
@@ -278,18 +301,43 @@ pub(crate) fn read(db: &Connection, id: i64) -> Result<FreeformSpec, Error> {
             [id],
             |r| {
                 Ok((
-                    (r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?),
-                    (r.get::<_, i64>(3)?, r.get::<_, i64>(4)?, r.get::<_, i64>(5)?, r.get::<_, i64>(6)?),
-                    (r.get::<_, String>(7)?, r.get::<_, String>(8)?, r.get::<_, String>(9)?, r.get::<_, String>(10)?),
-                    (r.get::<_, f64>(11)?, r.get::<_, String>(12)?, r.get::<_, String>(13)?, r.get::<_, String>(14)?),
+                    (
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                    ),
+                    (
+                        r.get::<_, i64>(3)?,
+                        r.get::<_, i64>(4)?,
+                        r.get::<_, i64>(5)?,
+                        r.get::<_, i64>(6)?,
+                    ),
+                    (
+                        r.get::<_, String>(7)?,
+                        r.get::<_, String>(8)?,
+                        r.get::<_, String>(9)?,
+                        r.get::<_, String>(10)?,
+                    ),
+                    (
+                        r.get::<_, f64>(11)?,
+                        r.get::<_, String>(12)?,
+                        r.get::<_, String>(13)?,
+                        r.get::<_, String>(14)?,
+                    ),
                 ))
             },
         )
         .optional()?
         .ok_or_else(|| Error::Invalid(format!("no freeform {id}")))?;
-    let ((level, name, material), (du, dv, nu, nv), (ku, kv, net, w), (thickness, side, trim, origin)) = row;
+    let (
+        (level, name, material),
+        (du, dv, nu, nv),
+        (ku, kv, net, w),
+        (thickness, side, trim, origin),
+    ) = row;
     let p = |t: &str| -> Result<Value, Error> { Ok(serde_json::from_str(t)?) };
-    let u = |x: i64| usize::try_from(x).map_err(|_| Error::Invalid("freeform: negative size".into()));
+    let u =
+        |x: i64| usize::try_from(x).map_err(|_| Error::Invalid("freeform: negative size".into()));
     let surface = Surface::new(
         u(du)?,
         u(dv)?,
@@ -314,7 +362,8 @@ pub(crate) fn read(db: &Connection, id: i64) -> Result<FreeformSpec, Error> {
 }
 
 fn ids(db: &Connection, level: Option<i64>) -> Result<Vec<i64>, Error> {
-    let mut st = db.prepare("SELECT id FROM freeform WHERE (?1 IS NULL OR level=?1) ORDER BY id")?;
+    let mut st =
+        db.prepare("SELECT id FROM freeform WHERE (?1 IS NULL OR level=?1) ORDER BY id")?;
     let r = st.query_map([level], |r| r.get(0))?;
     Ok(r.collect::<Result<_, _>>()?)
 }
@@ -340,7 +389,13 @@ pub fn mesh_of(s: &FreeformSpec, z0: f64) -> Result<FreeformMesh, Error> {
     for p in mesh.positions.iter_mut() {
         p.z += z0;
     }
-    Ok(FreeformMesh { mesh, solid, max_dev: sm.max_dev, converged: sm.converged, loss })
+    Ok(FreeformMesh {
+        mesh,
+        solid,
+        max_dev: sm.max_dev,
+        converged: sm.converged,
+        loss,
+    })
 }
 
 /// Quantities of a spec (`z0` is the level elevation).
@@ -349,14 +404,39 @@ pub fn qty_of(s: &FreeformSpec, z0: f64) -> Result<FreeformQty, Error> {
     let area = if s.trim.is_empty() {
         s.surface.area(4)
     } else {
-        nurbs::tessellate_trimmed(&s.surface, &s.trim, &TESS).map_err(nerr)?.mesh.area()
+        nurbs::tessellate_trimmed(&s.surface, &s.trim, &TESS)
+            .map_err(nerr)?
+            .mesh
+            .area()
     };
-    let volume = if fm.solid { fm.mesh.volume().abs() } else { 0.0 };
-    let mut bb = [f64::INFINITY, f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    let volume = if fm.solid {
+        fm.mesh.volume().abs()
+    } else {
+        0.0
+    };
+    let mut bb = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
     for p in &fm.mesh.positions {
-        bb = [bb[0].min(p.x), bb[1].min(p.y), bb[2].min(p.z), bb[3].max(p.x), bb[4].max(p.y), bb[5].max(p.z)];
+        bb = [
+            bb[0].min(p.x),
+            bb[1].min(p.y),
+            bb[2].min(p.z),
+            bb[3].max(p.x),
+            bb[4].max(p.y),
+            bb[5].max(p.z),
+        ];
     }
-    Ok(FreeformQty { area, volume, bbox: bb })
+    Ok(FreeformQty {
+        area,
+        volume,
+        bbox: bb,
+    })
 }
 
 // ---------- API ----------
@@ -419,7 +499,13 @@ impl Model {
     }
 
     /// Sets the weight of control point (i, j); one undo step. Refused unless finite and > 0.
-    pub fn set_freeform_weight(&mut self, id: i64, i: usize, j: usize, w: f64) -> Result<(), Error> {
+    pub fn set_freeform_weight(
+        &mut self,
+        id: i64,
+        i: usize,
+        j: usize,
+        w: f64,
+    ) -> Result<(), Error> {
         let mut s = self.freeform(id)?;
         s.surface = s.surface.with_weight(i, j, w).map_err(|_| {
             Error::Invalid(format!(
@@ -431,13 +517,25 @@ impl Model {
         self.update_freeform(id, &s)
     }
 
-    pub fn set_freeform_shell(&mut self, id: i64, thickness: f64, side: ShellSide) -> Result<(), Error> {
-        let s = FreeformSpec { thickness, side, ..self.freeform(id)? };
+    pub fn set_freeform_shell(
+        &mut self,
+        id: i64,
+        thickness: f64,
+        side: ShellSide,
+    ) -> Result<(), Error> {
+        let s = FreeformSpec {
+            thickness,
+            side,
+            ..self.freeform(id)?
+        };
         self.update_freeform(id, &s)
     }
 
     pub fn set_freeform_trim(&mut self, id: i64, trim: Trim) -> Result<(), Error> {
-        let s = FreeformSpec { trim, ..self.freeform(id)? };
+        let s = FreeformSpec {
+            trim,
+            ..self.freeform(id)?
+        };
         self.update_freeform(id, &s)
     }
 
@@ -458,14 +556,22 @@ impl Model {
         let s = self.freeform(id)?;
         let fm = mesh_of(&s, elev(&self.db, s.level)?)?;
         let mut loss = fm.loss.clone();
-        loss.push(format!("control net {}x{} and trims dropped", s.surface.nu(), s.surface.nv()));
+        loss.push(format!(
+            "control net {}x{} and trims dropped",
+            s.surface.nu(),
+            s.surface.nv()
+        ));
         let hosted = self.panel_systems_on(id)?.len();
         if hosted > 0 {
-            loss.push(format!("panel systems: {hosted} on the surface deleted with it"));
+            loss.push(format!(
+                "panel systems: {hosted} on the surface deleted with it"
+            ));
         }
         let shells = self.shells_on(id)?.len();
         if shells > 0 {
-            loss.push(format!("roofs and slabs: {shells} on the surface keep its last shape, flagged orphan"));
+            loss.push(format!(
+                "roofs and slabs: {shells} on the surface keep its last shape, flagged orphan"
+            ));
         }
         let (pos, idx) = crate::mesh_blobs(&fm.mesh);
         let new = self.op("freeform_to_mesh", |db| {

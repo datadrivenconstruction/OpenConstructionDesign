@@ -99,8 +99,12 @@ mod tests {
     fn directions_point_to_the_hidden_side() {
         let planes = ClipPlane::of_box([0.0; 3], [1.0; 3]);
         // the plane at x = 0 hides x < 0
-        assert!(planes.iter().any(|p| p.at[0] == 0.0 && p.dir == [-1.0, 0.0, 0.0]));
-        assert!(planes.iter().any(|p| p.at[2] == 1.0 && p.dir == [0.0, 0.0, 1.0]));
+        assert!(planes
+            .iter()
+            .any(|p| p.at[0] == 0.0 && p.dir == [-1.0, 0.0, 0.0]));
+        assert!(planes
+            .iter()
+            .any(|p| p.at[2] == 1.0 && p.dir == [0.0, 0.0, 1.0]));
     }
 
     #[test]
@@ -110,15 +114,29 @@ mod tests {
             [f64::INFINITY, f64::INFINITY, 4.0],
         );
         assert_eq!(planes.len(), 2);
-        planes.push(ClipPlane { at: [0.0, 0.0, 3.0], dir: [0.0, 0.0, 2.0] });
-        planes.push(ClipPlane { at: [1.0, 1.0, 1.0], dir: [1.0, 1.0, 0.0] });
+        planes.push(ClipPlane {
+            at: [0.0, 0.0, 3.0],
+            dir: [0.0, 0.0, 2.0],
+        });
+        planes.push(ClipPlane {
+            at: [1.0, 1.0, 1.0],
+            dir: [1.0, 1.0, 0.0],
+        });
         let b = clip_box(&planes).unwrap();
         assert_eq!(b.min[1], 0.0);
         assert_eq!(b.max[2], 3.0, "the tighter top plane wins");
         assert_eq!(b.min[0], f64::NEG_INFINITY);
         assert_eq!(b.oblique, 1);
         assert!(clip_box(&[]).is_none());
-        assert!(!ClipPlane { at: [0.0; 3], dir: [0.0; 3] }.is_valid());
-        assert!(!ClipPlane { at: [f64::NAN, 0.0, 0.0], dir: [1.0, 0.0, 0.0] }.is_valid());
+        assert!(!ClipPlane {
+            at: [0.0; 3],
+            dir: [0.0; 3]
+        }
+        .is_valid());
+        assert!(!ClipPlane {
+            at: [f64::NAN, 0.0, 0.0],
+            dir: [1.0, 0.0, 0.0]
+        }
+        .is_valid());
     }
 }

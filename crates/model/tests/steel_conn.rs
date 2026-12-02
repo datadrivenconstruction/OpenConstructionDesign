@@ -194,10 +194,17 @@ fn connection_parts_take_plate_and_fastener_classes() {
         .expect("a classed part");
     let sid = parts[k];
     g.m.sql()
-        .execute("UPDATE solid SET ifc_class=NULL, ifc_type=NULL WHERE id=?1", [sid])
+        .execute(
+            "UPDATE solid SET ifc_class=NULL, ifc_type=NULL WHERE id=?1",
+            [sid],
+        )
         .unwrap();
     g.m.update_steel_conn(cid, &spec).unwrap();
-    assert_eq!(g.m.steel_conn_parts(cid).unwrap()[k], sid, "rows are kept in place");
+    assert_eq!(
+        g.m.steel_conn_parts(cid).unwrap()[k],
+        sid,
+        "rows are kept in place"
+    );
     assert!(g.m.solid(sid).unwrap().ifc.is_some());
 }
 
@@ -260,7 +267,9 @@ fn bad_requests_are_refused_and_lost_members_raise_an_issue() {
 #[test]
 fn a_pair_of_members_takes_one_connection_of_any_type() {
     let mut g = gazebo();
-    let pinned = g.m.steel_conn_candidates(Some(ConnKind::Pinned), None).unwrap();
+    let pinned =
+        g.m.steel_conn_candidates(Some(ConnKind::Pinned), None)
+            .unwrap();
     let pin = pinned[0].clone();
     let id = g.m.add_steel_conn(&pin).unwrap();
     // the same pair as another type is refused with the existing connection named
@@ -269,19 +278,33 @@ fn a_pair_of_members_takes_one_connection_of_any_type() {
         ..pin.clone()
     };
     let e = g.m.add_steel_conn(&rigid).unwrap_err().to_string();
-    assert!(e.contains("already have connection") && e.contains("pinned"), "{e}");
+    assert!(
+        e.contains("already have connection") && e.contains("pinned"),
+        "{e}"
+    );
     let mut swapped = rigid.clone();
     swapped.members.reverse();
     assert!(g.m.add_steel_conn(&swapped).is_err());
     // an auto request never offers that pair again, as any type
     let left = g.m.steel_conn_candidates(None, None).unwrap();
-    assert!(left
-        .iter()
-        .all(|s| { let mut a = s.members.clone(); a.sort(); let mut b = pin.members.clone(); b.sort(); a != b }));
+    assert!(left.iter().all(|s| {
+        let mut a = s.members.clone();
+        a.sort();
+        let mut b = pin.members.clone();
+        b.sort();
+        a != b
+    }));
     // two specs of one batch for one pair are refused too, nothing written
     let n = g.m.steel_conns().unwrap().len();
-    let other = left.iter().find(|s| s.kind == ConnKind::Pinned).unwrap().clone();
-    let twin = SteelConnSpec { kind: ConnKind::RigidEndPlate, ..other.clone() };
+    let other = left
+        .iter()
+        .find(|s| s.kind == ConnKind::Pinned)
+        .unwrap()
+        .clone();
+    let twin = SteelConnSpec {
+        kind: ConnKind::RigidEndPlate,
+        ..other.clone()
+    };
     assert!(g.m.add_steel_conns(&[other, twin]).is_err());
     assert_eq!(g.m.steel_conns().unwrap().len(), n);
     // editing a connection to its own pair is fine
@@ -291,16 +314,26 @@ fn a_pair_of_members_takes_one_connection_of_any_type() {
 #[test]
 fn an_unreadable_row_does_not_stop_the_others_from_being_rebuilt() {
     let mut g = gazebo();
-    let bases = g.m.steel_conn_candidates(Some(ConnKind::BasePlate), None).unwrap();
+    let bases =
+        g.m.steel_conn_candidates(Some(ConnKind::BasePlate), None)
+            .unwrap();
     let ids = g.m.add_steel_conns(&bases).unwrap();
     g.m.sql()
-        .execute("UPDATE steel_conn SET kind='nonsense' WHERE id=?1", [ids[0]])
+        .execute(
+            "UPDATE steel_conn SET kind='nonsense' WHERE id=?1",
+            [ids[0]],
+        )
         .unwrap();
     // a section change regenerates every connection: the broken row is reported, the rest build
     g.m.set_member_type(
         g.ring_type,
         "IPE 220",
-        &Shape::I { h: 0.22, b: 0.11, tw: 0.0059, tf: 0.0092 },
+        &Shape::I {
+            h: 0.22,
+            b: 0.11,
+            tw: 0.0059,
+            tf: 0.0092,
+        },
         "S355",
     )
     .unwrap();
@@ -308,7 +341,10 @@ fn an_unreadable_row_does_not_stop_the_others_from_being_rebuilt() {
         assert!(!g.m.steel_conn_parts(*id).unwrap().is_empty(), "{id}");
     }
     let issues = steel_issues(&g.m);
-    assert!(issues.iter().any(|i| i.starts_with(&ids[0].to_string())), "{issues:?}");
+    assert!(
+        issues.iter().any(|i| i.starts_with(&ids[0].to_string())),
+        "{issues:?}"
+    );
 }
 
 /// A brace in line with a column (no gusset plane) is spliced to it; any brace end at the
@@ -318,7 +354,16 @@ fn a_brace_in_line_with_a_column_is_spliced_and_no_end_goes_unreported() {
     let mut m = Model::open(":memory:").unwrap();
     let l0 = m.add_level("L0", 0.0).unwrap();
     let t = m
-        .add_member_type("IPE 200", &Shape::I { h: 0.2, b: 0.1, tw: 0.0056, tf: 0.0085 }, "S355")
+        .add_member_type(
+            "IPE 200",
+            &Shape::I {
+                h: 0.2,
+                b: 0.1,
+                tw: 0.0056,
+                tf: 0.0085,
+            },
+            "S355",
+        )
         .unwrap();
     let col = m
         .add_columns(&[ColumnSpec {
@@ -343,20 +388,35 @@ fn a_brace_in_line_with_a_column_is_spliced_and_no_end_goes_unreported() {
         rotation: 0.0,
     };
     // above the column top, along its axis; and one along the axis inside the column's height
-    let ids = m.add_braces(&[brace((0.0, 0.0, 3.0), (0.0, 0.0, 5.0)), brace((0.0, 0.0, 1.0), (0.0, 0.0, 2.0))]).unwrap();
+    let ids = m
+        .add_braces(&[
+            brace((0.0, 0.0, 3.0), (0.0, 0.0, 5.0)),
+            brace((0.0, 0.0, 1.0), (0.0, 0.0, 2.0)),
+        ])
+        .unwrap();
     let all = m.steel_conn_candidates(None, None).unwrap();
     let audit = m.steel_conn_audit().unwrap();
     let col_ref = ("column".to_string(), col);
     let splice = all
         .iter()
-        .find(|s| s.kind == ConnKind::ColumnSplice && s.members == [col_ref.clone(), ("brace".to_string(), ids[0])])
+        .find(|s| {
+            s.kind == ConnKind::ColumnSplice
+                && s.members == [col_ref.clone(), ("brace".to_string(), ids[0])]
+        })
         .unwrap_or_else(|| panic!("in-line brace spliced: {all:?} {audit:?}"));
     let id = m.add_steel_conn(splice).unwrap();
     assert!(m.steel_conn_report(id).unwrap().error.is_none());
     assert!(!m.steel_conn_parts(id).unwrap().is_empty());
     for b in &ids {
-        let joined = all.iter().any(|s| s.members.contains(&("brace".to_string(), *b)));
-        let told = audit.iter().any(|s| s.member == ("brace".to_string(), *b) && !s.reason.is_empty());
-        assert!(joined || told, "brace {b}: a connection or a reason, {all:?} {audit:?}");
+        let joined = all
+            .iter()
+            .any(|s| s.members.contains(&("brace".to_string(), *b)));
+        let told = audit
+            .iter()
+            .any(|s| s.member == ("brace".to_string(), *b) && !s.reason.is_empty());
+        assert!(
+            joined || told,
+            "brace {b}: a connection or a reason, {all:?} {audit:?}"
+        );
     }
 }

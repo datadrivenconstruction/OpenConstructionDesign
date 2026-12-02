@@ -507,7 +507,13 @@ pub fn rows() -> Vec<Row> {
                 |m: &Model, id: i64| Ok(m.wall_lean(id)?.top_scale * 100.0),
                 |m: &mut Model, id: i64, v: f64| {
                     let l = m.wall_lean(id)?;
-                    m.set_wall_lean(id, ddc_model::Lean { top_scale: v / 100.0, ..l })
+                    m.set_wall_lean(
+                        id,
+                        ddc_model::Lean {
+                            top_scale: v / 100.0,
+                            ..l
+                        },
+                    )
                 },
             ),
         ),
@@ -1400,7 +1406,11 @@ fn stair_shape_set(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
         0 => S::Straight,
         1 => S::L { left, first },
         2 => S::U { left, first, gap },
-        3 => return Err(Error::Invalid("a spiral stair takes its radius, core and turn from create_elements".into())),
+        3 => {
+            return Err(Error::Invalid(
+                "a spiral stair takes its radius, core and turn from create_elements".into(),
+            ))
+        }
         _ => return Err(Error::Invalid("stair shape out of range".into())),
     };
     m.update_stair(id, &s)
@@ -1410,7 +1420,9 @@ fn stair_turn_get(m: &Model, id: i64) -> Result<f64, Error> {
     use ddc_model::StairShape as S;
     match m.stair(id)?.shape {
         S::L { left, .. } | S::U { left, .. } => Ok(if left { 0.0 } else { 1.0 }),
-        S::Straight | S::Spiral { .. } => Err(Error::Invalid("a straight stair does not turn".into())),
+        S::Straight | S::Spiral { .. } => {
+            Err(Error::Invalid("a straight stair does not turn".into()))
+        }
     }
 }
 
@@ -1420,7 +1432,9 @@ fn stair_turn_set(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
     let to_left = v < 0.5;
     match &mut s.shape {
         S::L { left, .. } | S::U { left, .. } => *left = to_left,
-        S::Straight | S::Spiral { .. } => return Err(Error::Invalid("a straight stair does not turn".into())),
+        S::Straight | S::Spiral { .. } => {
+            return Err(Error::Invalid("a straight stair does not turn".into()))
+        }
     }
     m.update_stair(id, &s)
 }
@@ -1478,18 +1492,54 @@ fn edit_row(ui: &mut egui::Ui, ed: &Editor, r: &Row, id: i64, known: Option<f64>
         .filter(|b| b.0 == rev)
         .map_or(cur, |b| b.1);
     let done = match r.unit {
-        Unit::Len => ui_kit::kv_field(ui, key, &label, &mut v, ui_kit::NumKind::Len(u), r.lo, r.hi, unit_label(u)),
+        Unit::Len => ui_kit::kv_field(
+            ui,
+            key,
+            &label,
+            &mut v,
+            ui_kit::NumKind::Len(u),
+            r.lo,
+            r.hi,
+            unit_label(u),
+        ),
         Unit::Deg => {
             let shown = v.to_degrees();
             let mut d = shown;
-            let c = ui_kit::kv_field(ui, key, &label, &mut d, ui_kit::NumKind::DEG, r.lo, r.hi, "\u{b0}");
+            let c = ui_kit::kv_field(
+                ui,
+                key,
+                &label,
+                &mut d,
+                ui_kit::NumKind::DEG,
+                r.lo,
+                r.hi,
+                "\u{b0}",
+            );
             if d != shown {
                 v = d.to_radians();
             }
             c
         }
-        Unit::Pct => ui_kit::kv_field(ui, key, &label, &mut v, ui_kit::NumKind::PCT, r.lo, r.hi, "%"),
-        Unit::Count => ui_kit::kv_field(ui, key, &label, &mut v, ui_kit::NumKind::COUNT, r.lo, r.hi, ""),
+        Unit::Pct => ui_kit::kv_field(
+            ui,
+            key,
+            &label,
+            &mut v,
+            ui_kit::NumKind::PCT,
+            r.lo,
+            r.hi,
+            "%",
+        ),
+        Unit::Count => ui_kit::kv_field(
+            ui,
+            key,
+            &label,
+            &mut v,
+            ui_kit::NumKind::COUNT,
+            r.lo,
+            r.hi,
+            "",
+        ),
         Unit::Type(table) => {
             let tk = egui::Id::new(("geom_props.types", table));
             let opts = match ui
@@ -1546,7 +1596,10 @@ fn pick(
         names.insert(0, selected);
     }
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    let mut at = ids.iter().position(|i| *i == *v as i64 || *i == i64::MIN).unwrap_or(0);
+    let mut at = ids
+        .iter()
+        .position(|i| *i == *v as i64 || *i == i64::MIN)
+        .unwrap_or(0);
     let changed = ui_kit::kv_dropdown(ui, label, salt, &mut at, &names).changed();
     if changed {
         if let Some(id) = ids.get(at).filter(|i| **i != i64::MIN) {
@@ -1583,7 +1636,10 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, kind: &str, id: i64) {
         .into_iter()
         .partition(|r| matches!(r.unit, Unit::Type(_) | Unit::Choice(_)));
     let kw = ui_kit::shared_key_w(ui);
-    for (key, group) in [("geom_props.dimensions", size), ("geom_props.construction", build)] {
+    for (key, group) in [
+        ("geom_props.dimensions", size),
+        ("geom_props.construction", build),
+    ] {
         if group.is_empty() {
             continue;
         }
@@ -1933,7 +1989,11 @@ pub fn refusal(m: &Model, r: &Row, ids: &[i64], v: f64, u: Units) -> Option<Stri
             }
         }
         _ => {
-            let shown = if r.unit == Unit::Deg { v.to_degrees() } else { v };
+            let shown = if r.unit == Unit::Deg {
+                v.to_degrees()
+            } else {
+                v
+            };
             if !shown.is_finite() || shown < r.lo - 1e-9 || shown > r.hi + 1e-9 {
                 let f = |x: f64| match r.unit {
                     Unit::Len => display_length(x, u),
@@ -1974,7 +2034,10 @@ pub fn commit_many(ed: &mut Editor, r: &Row, ids: &[i64], v: f64) -> usize {
         .collect();
     let n = todo.len();
     if n == 0 {
-        ed.status = Some(tr("geom_props.same", &[("n", ids.len().to_string().as_str())]));
+        ed.status = Some(tr(
+            "geom_props.same",
+            &[("n", ids.len().to_string().as_str())],
+        ));
         return 0;
     }
     let (set, kind) = (r.set, format!("{}_geom_multi", r.kind));
@@ -1996,7 +2059,10 @@ pub fn commit_many(ed: &mut Editor, r: &Row, ids: &[i64], v: f64) -> usize {
         }
         // the record is written and only the reload failed
         Err(e) if ed.model.op_top().ok() != top => {
-            ed.status = Some(tr("geom_props.not_refreshed", &[("e", e.to_string().as_str())]));
+            ed.status = Some(tr(
+                "geom_props.not_refreshed",
+                &[("e", e.to_string().as_str())],
+            ));
             n
         }
         Err(e) => {
@@ -2017,7 +2083,11 @@ fn parse_num(s: &str, unit: &str) -> Option<f64> {
 /// [`parse_num`] in the locale of `mark`: English `1,000` is a thousand, `1,5` is refused.
 fn parse_num_mark(s: &str, unit: &str, mark: crate::units::DecimalMark) -> Option<f64> {
     let t = s.trim();
-    let t = if unit.is_empty() { t } else { t.trim_end_matches(unit) };
+    let t = if unit.is_empty() {
+        t
+    } else {
+        t.trim_end_matches(unit)
+    };
     crate::units::parse_locale_number(t.trim(), mark).ok()
 }
 
@@ -2078,7 +2148,11 @@ fn multi_row(
                 .data(|d| d.get_temp::<(u64, String)>(key))
                 .filter(|b| b.0 == rev)
                 .map_or_else(fresh, |b| b.1);
-            let hint = if common.is_none() { varies.as_str() } else { "" };
+            let hint = if common.is_none() {
+                varies.as_str()
+            } else {
+                ""
+            };
             let out = match r.unit {
                 Unit::Len => ui_kit::kv_length_hint(ui, &label, &mut buf, u, &tip, hint),
                 Unit::Deg => {
@@ -2158,7 +2232,10 @@ pub fn show_multi(ui: &mut egui::Ui, ed: &mut Editor, sels: &[Sel]) -> bool {
     for (table, ids, vals, pinned) in &groups {
         let kind = tr(&format!("geom_props.kind.{table}"), &[]);
         let n = ids.len().to_string();
-        let head = tr("geom_props.head", &[("kind", kind.as_str()), ("n", n.as_str())]);
+        let head = tr(
+            "geom_props.head",
+            &[("kind", kind.as_str()), ("n", n.as_str())],
+        );
         if !ui_kit::heading(ui, &head) {
             continue;
         }
@@ -2170,7 +2247,13 @@ pub fn show_multi(ui: &mut egui::Ui, ed: &mut Editor, sels: &[Sel]) -> bool {
             }
         });
         if *pinned > 0 {
-            ui_kit::hint(ui, tr("geom_props.pinned_note", &[("n", pinned.to_string().as_str())]));
+            ui_kit::hint(
+                ui,
+                tr(
+                    "geom_props.pinned_note",
+                    &[("n", pinned.to_string().as_str())],
+                ),
+            );
         }
     }
     if let Some((r, ids, v)) = pending {

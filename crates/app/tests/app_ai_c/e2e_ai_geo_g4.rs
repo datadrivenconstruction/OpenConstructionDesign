@@ -39,11 +39,17 @@ fn the_critic_answers_a_step_and_its_findings_show_on_the_card() {
     let (s, provider) = run(&mut ed, vec![two_solids(l)]);
     let results = tool_results(&provider);
     assert!(!results[0].1, "{results:?}");
-    assert!(results[0].0.contains("critic cycle 1/3"), "{}", results[0].0);
+    assert!(
+        results[0].0.contains("critic cycle 1/3"),
+        "{}",
+        results[0].0
+    );
     assert!(results[0].0.contains("realism"), "{}", results[0].0);
     let plan = plan_of(&s);
     assert!(
-        plan.issues.iter().any(|i| i.text_key == "ai.realism.tiny_part"),
+        plan.issues
+            .iter()
+            .any(|i| i.text_key == "ai.realism.tiny_part"),
         "{:?}",
         plan.issues
     );
@@ -53,16 +59,28 @@ fn the_critic_answers_a_step_and_its_findings_show_on_the_card() {
 fn every_measured_number_names_its_source() {
     let mut ed = Editor::new_in_memory().unwrap();
     let ask = |kind: &str| {
-        tool("measure", json!({"kind": kind, "a": "solid:n1", "b": "solid:n2"}))
+        tool(
+            "measure",
+            json!({"kind": kind, "a": "solid:n1", "b": "solid:n2"}),
+        )
     };
     let l = add_level(&mut ed, "L1", 0.0);
-    let steps = vec![two_solids(l), ask("clearance"), ask("distance"), ask("volume"), ask("height")];
+    let steps = vec![
+        two_solids(l),
+        ask("clearance"),
+        ask("distance"),
+        ask("volume"),
+        ask("height"),
+    ];
     let (_s, provider) = run(&mut ed, steps);
     let results = tool_results(&provider);
     for (text, err) in &results[1..] {
         assert!(!err, "{text}");
         let j = parsed(text);
-        assert!(["exact", "bbox"].contains(&j["source"].as_str().unwrap_or("")), "{text}");
+        assert!(
+            ["exact", "bbox"].contains(&j["source"].as_str().unwrap_or("")),
+            "{text}"
+        );
         assert!(j["value"].is_number(), "{text}");
     }
 }

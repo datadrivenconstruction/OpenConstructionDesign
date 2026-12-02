@@ -14,7 +14,15 @@ type Grid = Vec<Vec<Data>>;
 fn model() -> Model {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
-    let t = m.add_wall_type("ext", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+    let t = m
+        .add_wall_type(
+            "ext",
+            &[LayerSpec {
+                material: "brick".into(),
+                thickness: 0.2,
+            }],
+        )
+        .unwrap();
     for x0 in [0.0, 10.0] {
         let p = [(x0, 0.0), (x0 + 5.0, 0.0), (x0 + 5.0, 4.0), (x0, 4.0)];
         for k in 0..4 {
@@ -30,13 +38,21 @@ fn model() -> Model {
             .unwrap();
         }
     }
-    m.add_room(&RoomSpec { level: lv, name: "Hall".into(), number: "101".into(), point: (2.5, 2.0), height: 3.0 })
-        .unwrap();
+    m.add_room(&RoomSpec {
+        level: lv,
+        name: "Hall".into(),
+        number: "101".into(),
+        point: (2.5, 2.0),
+        height: 3.0,
+    })
+    .unwrap();
     m
 }
 
 fn room_count(m: &Model) -> i64 {
-    m.sql().query_row("SELECT count(*) FROM room", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT count(*) FROM room", [], |r| r.get(0))
+        .unwrap()
 }
 
 /// Book with one new Rooms row per `(number, name, x, y)`, each a copy of the Hall row without id.
@@ -75,7 +91,11 @@ fn book_with(
 }
 
 fn opts() -> ImportOptions {
-    ImportOptions { apply: true, delete_missing: false, new_params: false }
+    ImportOptions {
+        apply: true,
+        delete_missing: false,
+        new_params: false,
+    }
 }
 
 #[test]
@@ -93,7 +113,11 @@ fn new_room_row_inside_existing_room_rejected() {
 #[test]
 fn two_new_rows_same_region_second_rejected() {
     let mut m = model();
-    let p = book(&m, "rd_two", &[("201", "First", 12.0, 2.0), ("202", "Second", 13.0, 1.0)]);
+    let p = book(
+        &m,
+        "rd_two",
+        &[("201", "First", 12.0, 2.0), ("202", "Second", 13.0, 1.0)],
+    );
     let rep = import_xlsx_keyed(&mut m, &p, opts(), &KeyDecisions::default()).unwrap();
     assert_eq!(rep.rejected.len(), 1, "{:?}", rep.rejected);
     assert_eq!(rep.rejected[0].reason, "point is inside room 201 (First)");
@@ -114,7 +138,11 @@ fn new_room_row_in_empty_region_applies() {
 #[test]
 fn point_outside_any_region_unchanged_behaviour() {
     let mut m = model();
-    let p = book(&m, "rd_out", &[("301", "Yard", 30.0, 30.0), ("302", "Yard 2", 31.0, 30.0)]);
+    let p = book(
+        &m,
+        "rd_out",
+        &[("301", "Yard", 30.0, 30.0), ("302", "Yard 2", 31.0, 30.0)],
+    );
     let rep = import_xlsx_keyed(&mut m, &p, opts(), &KeyDecisions::default()).unwrap();
     assert!(rep.rejected.is_empty(), "{:?}", rep.rejected);
     assert_eq!(rep.counts().added, 2);
@@ -239,7 +267,10 @@ fn new_row_in_region_of_room_dropped_from_book_applies() {
     let p = book_with(&m, "rd_drop", &[("102", "Copy", 2.5, 2.0)], |g| {
         g.remove(1);
     });
-    let o = ImportOptions { delete_missing: true, ..opts() };
+    let o = ImportOptions {
+        delete_missing: true,
+        ..opts()
+    };
     let rep = import_xlsx_keyed(&mut m, &p, o, &KeyDecisions::default()).unwrap();
     assert!(rep.rejected.is_empty(), "{:?}", rep.rejected);
     assert_eq!(rep.counts().added, 1);

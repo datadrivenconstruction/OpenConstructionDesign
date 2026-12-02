@@ -221,8 +221,18 @@ mod tests {
         });
         let r = rows(&d);
         assert_eq!(r.len(), 6);
-        assert_eq!(counts(&r), Counts { created: 2, changed: 2, deleted: 2 });
-        assert_eq!(r[0].key, None, "a created wall is not in the live model yet");
+        assert_eq!(
+            counts(&r),
+            Counts {
+                created: 2,
+                changed: 2,
+                deleted: 2
+            }
+        );
+        assert_eq!(
+            r[0].key, None,
+            "a created wall is not in the live model yet"
+        );
         assert_eq!(r[1].key, None);
         assert_eq!(r[2].key, Some(key("wall", 3)));
         assert_eq!(r[3].key, Some(key("wall", 55)), "a face is its element");
@@ -253,8 +263,15 @@ mod tests {
             assert_eq!(wall, format!("{} 55", cat.t("ai.proposal.el.wall")));
             assert!(!wall.contains("ai.proposal"), "{wall}");
             assert!(!wall.contains(':'), "no raw ref: {wall}");
-            assert_eq!(human(&cat, &r[1]), format!("{} 2", cat.t("ai.proposal.el_other")));
-            assert_eq!(human(&cat, &r[2]), "set:north", "an unparsed label stays as written");
+            assert_eq!(
+                human(&cat, &r[1]),
+                format!("{} 2", cat.t("ai.proposal.el_other"))
+            );
+            assert_eq!(
+                human(&cat, &r[2]),
+                "set:north",
+                "an unparsed label stays as written"
+            );
             assert!(human(&cat, &r[3]).ends_with(" Level 1"));
             for w in WORDS {
                 let k = format!("ai.proposal.el.{w}");
@@ -270,8 +287,15 @@ mod tests {
         let keys: HashSet<ElKey> = open_keys(&[open.clone()]).into_iter().collect();
         assert_eq!(keys, [key("wall", 1), key("wall", 2)].into_iter().collect());
         assert_eq!(open_keys(&[open]).len(), 2, "each element once");
-        for s in [ProposalState::Approved, ProposalState::Rejected, ProposalState::Stale] {
-            assert!(open_keys(&[card(2, d.clone(), s)]).is_empty(), "{s:?} lights nothing");
+        for s in [
+            ProposalState::Approved,
+            ProposalState::Rejected,
+            ProposalState::Stale,
+        ] {
+            assert!(
+                open_keys(&[card(2, d.clone(), s)]).is_empty(),
+                "{s:?} lights nothing"
+            );
         }
         assert!(open_keys(&[]).is_empty());
     }

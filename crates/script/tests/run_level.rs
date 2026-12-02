@@ -9,9 +9,18 @@ use ddc_script::{GeoScript, RunOpts, Sandbox, ScriptRun};
 use serde_json::json;
 
 const FORMS: [(&str, &str); 3] = [
-    ("extrude", "extrude(profile.rect(0.3, 0.3), vec3(0, 0, 0), vec3(0, 0, 2))"),
-    ("sweep", "sweep({vec3(0, 0, 0), vec3(0, 0, 2)}, profile.circle(0.1))"),
-    ("loft", "loft({{profile.rect(1, 1), vec3(0, 0, 0)}, {profile.rect(0.5, 0.5), vec3(0, 0, 2)}})"),
+    (
+        "extrude",
+        "extrude(profile.rect(0.3, 0.3), vec3(0, 0, 0), vec3(0, 0, 2))",
+    ),
+    (
+        "sweep",
+        "sweep({vec3(0, 0, 0), vec3(0, 0, 2)}, profile.circle(0.1))",
+    ),
+    (
+        "loft",
+        "loft({{profile.rect(1, 1), vec3(0, 0, 0)}, {profile.rect(0.5, 0.5), vec3(0, 0, 2)}})",
+    ),
 ];
 
 fn project() -> (Model, [i64; 3]) {
@@ -42,9 +51,14 @@ fn a_part_stays_on_the_level_it_names() {
     for (form, text) in FORMS {
         let (mut m, l) = project();
         let r = run(&format!("part('x', {text}, {{level = \"L2\"}})"), l[0]);
-        m.apply_envelope(&r.env).unwrap_or_else(|e| panic!("{form}: {e:?}"));
+        m.apply_envelope(&r.env)
+            .unwrap_or_else(|e| panic!("{form}: {e:?}"));
         if levels(&m) != [l[1]] {
-            bad.push(format!("{form}: names L2 ({}), is on {:?}", l[1], levels(&m)));
+            bad.push(format!(
+                "{form}: names L2 ({}), is on {:?}",
+                l[1],
+                levels(&m)
+            ));
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
@@ -60,10 +74,15 @@ fn a_recipe_run_above_the_ground_reruns_from_its_own_rows() {
             let (mut m, l) = project();
             let src = format!("part('x', {text})");
             let r = run(&src, l[at]);
-            m.apply_envelope(&r.env).unwrap_or_else(|e| panic!("{form}: {e:?}"));
+            m.apply_envelope(&r.env)
+                .unwrap_or_else(|e| panic!("{form}: {e:?}"));
             let again = run(&src, levels(&m)[0]);
             if again.hash != r.hash {
-                bad.push(format!("{form}: run on {}, its row is on {:?}", l[at], levels(&m)));
+                bad.push(format!(
+                    "{form}: run on {}, its row is on {:?}",
+                    l[at],
+                    levels(&m)
+                ));
             }
         }
     }

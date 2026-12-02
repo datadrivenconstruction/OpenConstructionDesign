@@ -58,8 +58,10 @@ pub fn deliver_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     }
     o.put_own(
         "after_apply",
-        &json!("the person reviews one card; on Apply the files are written in the background \
-                to a folder named after the project, with Open and Show in folder at the end"),
+        &json!(
+            "the person reviews one card; on Apply the files are written in the background \
+                to a folder named after the project, with Open and Show in folder at the end"
+        ),
     );
     o.put_own("project", &pv);
     if let Some(s) = set {

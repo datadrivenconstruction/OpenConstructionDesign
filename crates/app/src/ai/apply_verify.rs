@@ -90,9 +90,10 @@ impl Divergence {
                     ("applied", &t(kind_key(*applied), &[])),
                 ],
             ),
-            Divergence::Value { key, col } => {
-                t("apply_verify.diff.value", &[("what", &what(key)), ("col", col)])
-            }
+            Divergence::Value { key, col } => t(
+                "apply_verify.diff.value",
+                &[("what", &what(key)), ("col", col)],
+            ),
             Divergence::Truncated => t("apply_verify.diff.truncated", &[]),
             Divergence::Beyond { shown } => {
                 t("apply_verify.diff.beyond", &[("n", &shown.to_string())])
@@ -310,19 +311,30 @@ pub fn finish(
     let Written { wrote, mut verdict } = done;
     let mut found: Option<Divergence> = None;
     let since = w.since;
-    let res = exec::apply_end(ed, pending, w.op.clone(), wrote, &mut |ed: &mut Editor, top: i64| {
-        // a write that failed after its commit is checked here, on the model as it came back
-        let v = verdict.take().unwrap_or_else(|| (w.check)(&ed.model, since));
-        let Err(d) = v else {
-            return Ok(());
-        };
-        let mut msg = d.text(ru);
-        if let Err(e) = ed.take_back_ai(top) {
-            msg = format!("{msg} {}", crate::tr_lang(ru, "apply_verify.take_back_failed", &[("e", &e)]));
-        }
-        found = Some(d);
-        Err(AiError::Diverged(msg))
-    });
+    let res = exec::apply_end(
+        ed,
+        pending,
+        w.op.clone(),
+        wrote,
+        &mut |ed: &mut Editor, top: i64| {
+            // a write that failed after its commit is checked here, on the model as it came back
+            let v = verdict
+                .take()
+                .unwrap_or_else(|| (w.check)(&ed.model, since));
+            let Err(d) = v else {
+                return Ok(());
+            };
+            let mut msg = d.text(ru);
+            if let Err(e) = ed.take_back_ai(top) {
+                msg = format!(
+                    "{msg} {}",
+                    crate::tr_lang(ru, "apply_verify.take_back_failed", &[("e", &e)])
+                );
+            }
+            found = Some(d);
+            Err(AiError::Diverged(msg))
+        },
+    );
     if let (Some(d), Err(AiError::Diverged(msg))) = (&found, &res) {
         diverged(ed, d, msg, p, audit);
     }

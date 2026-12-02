@@ -41,7 +41,11 @@ pub(crate) fn recording() -> bool {
 pub(crate) fn note(entry: u64, env: &Arc<Envelope>, created: &[(u32, Ref)]) {
     REC.with(|r| {
         if let Some(rec) = r.borrow_mut().as_mut() {
-            rec.taken.push(Taken { entry, env: env.clone(), created: created.to_vec() });
+            rec.taken.push(Taken {
+                entry,
+                env: env.clone(),
+                created: created.to_vec(),
+            });
         }
     });
 }
@@ -52,7 +56,9 @@ fn remap(v: &mut Value, off: u32, made: &[(Value, i64, u32)]) {
     match v {
         Value::Object(o) => {
             if o.get("by").and_then(Value::as_str) == Some("id") {
-                let hit = made.iter().find(|m| o.get("cat") == Some(&m.0) && o.get("id").and_then(Value::as_i64) == Some(m.1));
+                let hit = made.iter().find(|m| {
+                    o.get("cat") == Some(&m.0) && o.get("id").and_then(Value::as_i64) == Some(m.1)
+                });
                 if let Some(m) = hit {
                     *v = json!({"by": "new", "slot": m.2});
                 }
@@ -94,7 +100,11 @@ fn merge(name: &str, parts: &[(&Envelope, &[(u32, Ref)])]) -> Result<Envelope, S
         }
         for (s, r) in created.iter() {
             if let Ref::Id { cat, id } = r {
-                made.push((serde_json::to_value(cat).map_err(|e| e.to_string())?, *id, off + s));
+                made.push((
+                    serde_json::to_value(cat).map_err(|e| e.to_string())?,
+                    *id,
+                    off + s,
+                ));
             }
         }
         off = next;
@@ -110,29 +120,65 @@ fn finish(a: &mut EditorApp, rec: Rec, dir: Option<std::path::PathBuf>) -> (Leve
     let c = &a.sh.cat;
     let (_, live) = a.ed.undo_entries();
     let after: Vec<u64> = live.iter().copied().filter(|e| *e > rec.from).collect();
-    let kept: Vec<&Taken> = rec.taken.iter().filter(|t| after.contains(&t.entry)).collect();
+    let kept: Vec<&Taken> = rec
+        .taken
+        .iter()
+        .filter(|t| after.contains(&t.entry))
+        .collect();
     let skipped = after.len() - kept.len();
-    let tail = if skipped > 0 { format!(" {}", c.tf("script_rec.skipped", &[("k", &skipped.to_string())])) } else { String::new() };
+    let tail = if skipped > 0 {
+        format!(
+            " {}",
+            c.tf("script_rec.skipped", &[("k", &skipped.to_string())])
+        )
+    } else {
+        String::new()
+    };
     if kept.is_empty() {
-        return (Level::Warning, format!("{}{tail}", c.t("script_rec.nothing")));
+        return (
+            Level::Warning,
+            format!("{}{tail}", c.t("script_rec.nothing")),
+        );
     }
     let Some(dir) = dir else {
-        return (Level::Error, c.tf("script_rec.failed", &[("why", &c.t("script_rec.no_folder"))]));
+        return (
+            Level::Error,
+            c.tf(
+                "script_rec.failed",
+                &[("why", &c.t("script_rec.no_folder"))],
+            ),
+        );
     };
     let stem = c.t("cmd.mgr.record.short");
     let saved = (|| {
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let path = crate::scripts_win::free_path(&dir, &stem);
-        let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-        let parts: Vec<(&Envelope, &[(u32, Ref)])> = kept.iter().map(|t| (&*t.env, t.created.as_slice())).collect();
+        let name = path
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let parts: Vec<(&Envelope, &[(u32, Ref)])> = kept
+            .iter()
+            .map(|t| (&*t.env, t.created.as_slice()))
+            .collect();
         let env = merge(&name, &parts)?;
-        std::fs::write(&path, env.to_json_pretty().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        std::fs::write(&path, env.to_json_pretty().map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
         Ok::<_, String>((path, name))
     })();
     match saved {
         Ok((path, name)) => {
             crate::scripts_win::show(path);
-            (Level::Success, format!("{}{tail}", c.tf("script_rec.saved", &[("name", &name), ("n", &kept.len().to_string())])))
+            (
+                Level::Success,
+                format!(
+                    "{}{tail}",
+                    c.tf(
+                        "script_rec.saved",
+                        &[("name", &name), ("n", &kept.len().to_string())]
+                    )
+                ),
+            )
         }
         Err(why) => (Level::Error, c.tf("script_rec.failed", &[("why", &why)])),
     }
@@ -143,7 +189,12 @@ fn h_record(a: &mut EditorApp) {
     let (level, line) = match rec {
         None => {
             let (from, _) = a.ed.undo_entries();
-            REC.with(|r| *r.borrow_mut() = Some(Rec { from, taken: vec![] }));
+            REC.with(|r| {
+                *r.borrow_mut() = Some(Rec {
+                    from,
+                    taken: vec![],
+                })
+            });
             (Level::Info, a.sh.cat.t("script_rec.started"))
         }
         Some(rec) => finish(a, rec, crate::scripts_win::folder()),
@@ -174,7 +225,9 @@ mod tests {
     }
 
     fn wall(a: &mut EditorApp, x: f64) {
-        let env = a.ed.wall_envelope(&[(v2(x, 0.0), v2(x + 4.0, 0.0))]).unwrap();
+        let env =
+            a.ed.wall_envelope(&[(v2(x, 0.0), v2(x + 4.0, 0.0))])
+                .unwrap();
         a.ed.run_ops(env).unwrap();
     }
 
@@ -215,7 +268,11 @@ mod tests {
         del.groups.push(Group {
             id: 1,
             title: "delete".into(),
-            ops: vec![ddc_ops::Op::Delete { target: ddc_ops::Targets::Refs { refs: vec![made.clone()] } }],
+            ops: vec![ddc_ops::Op::Delete {
+                target: ddc_ops::Targets::Refs {
+                    refs: vec![made.clone()],
+                },
+            }],
             depends_on: vec![],
             why: String::new(),
         });
@@ -223,7 +280,14 @@ mod tests {
         let env = merge("s", &[(&first, &r1.created), (&del, &r2.created)]).unwrap();
         let ops = &env.groups.last().unwrap().ops;
         let slot = r1.created[0].0;
-        assert_eq!(ops[0], ddc_ops::Op::Delete { target: ddc_ops::Targets::Refs { refs: vec![Ref::slot(slot)] } });
+        assert_eq!(
+            ops[0],
+            ddc_ops::Op::Delete {
+                target: ddc_ops::Targets::Refs {
+                    refs: vec![Ref::slot(slot)]
+                }
+            }
+        );
         // run again: a wall of its own is made and deleted, the other walls stay
         let n = a.ed.walls.len();
         a.ed.run_ops(env).unwrap();
@@ -231,7 +295,10 @@ mod tests {
         // a ref to a row made before the recording stays as it is
         let mut v = json!({"slot": 0, "target": {"by": "id", "cat": "wall", "id": 8}});
         remap(&mut v, 3, &[(json!("wall"), 7, 1)]);
-        assert_eq!(v, json!({"slot": 3, "target": {"by": "id", "cat": "wall", "id": 8}}));
+        assert_eq!(
+            v,
+            json!({"slot": 3, "target": {"by": "id", "cat": "wall", "id": 8}})
+        );
     }
 
     #[test]
@@ -265,7 +332,10 @@ mod tests {
         assert!(!recording());
         let files = crate::scripts_win::list(&d);
         assert_eq!(files.len(), 1);
-        let env = files[0].read.clone().expect("the recording is a valid script");
+        let env = files[0]
+            .read
+            .clone()
+            .expect("the recording is a valid script");
         assert_eq!(env.groups.len(), 1);
         assert_eq!(env.groups[0].id, 1);
         let mut b = layout_app();
@@ -286,7 +356,10 @@ mod tests {
         assert!(a.run("mgr.record"));
         assert!(!recording());
         assert!(crate::scripts_win::list(&d).is_empty());
-        assert_eq!(a.ed.status.as_deref(), Some(a.sh.cat.t("script_rec.nothing").as_str()));
+        assert_eq!(
+            a.ed.status.as_deref(),
+            Some(a.sh.cat.t("script_rec.nothing").as_str())
+        );
         crate::scripts_win::open_for_layout(None, None);
         let _ = std::fs::remove_dir_all(&d);
     }

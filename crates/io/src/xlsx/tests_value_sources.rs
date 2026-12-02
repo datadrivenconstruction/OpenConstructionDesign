@@ -4,9 +4,7 @@
 //! present on request with the Source and Verified columns, and never read back by import.
 
 use calamine::{open_workbook, Data, Reader, Xlsx};
-use ddc_model::{
-    Edit, LayerSpec, Model, PVal, ParamSpec, ParamType, SrcKind, ValueSrc, WallSpec,
-};
+use ddc_model::{Edit, LayerSpec, Model, PVal, ParamSpec, ParamType, SrcKind, ValueSrc, WallSpec};
 
 use super::tests::tmp;
 use super::value_sources::{utc, SHEET};
@@ -19,7 +17,13 @@ fn model() -> (Model, i64) {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
     let t = m
-        .add_wall_type("ext", &[LayerSpec { material: "brick".into(), thickness: 0.2 }])
+        .add_wall_type(
+            "ext",
+            &[LayerSpec {
+                material: "brick".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let mut ids = vec![];
     for y in [0.0, 4.0] {
@@ -52,7 +56,8 @@ fn model() -> (Model, i64) {
     };
     m.apply_edits(&[set(ids[0]), set(ids[1])]).unwrap();
     let src = ValueSrc::ai(SrcKind::Ai, T0, "s", "s#2", "=fill the fire ratings");
-    m.record_value_src(&[("wall", ids[0], "Fire")], &src).unwrap();
+    m.record_value_src(&[("wall", ids[0], "Fire")], &src)
+        .unwrap();
     (m, ids[0])
 }
 
@@ -62,7 +67,9 @@ fn export_with(m: &Model, from: &std::path::Path, to: &std::path::Path, on: bool
 }
 
 fn ops(m: &Model) -> i64 {
-    m.sql().query_row("SELECT count(*) FROM op", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT count(*) FROM op", [], |r| r.get(0))
+        .unwrap()
 }
 
 #[test]
@@ -86,17 +93,30 @@ fn on_request_it_lists_source_and_verified_and_import_ignores_it() {
     assert_eq!(text(0, 7), "Verified");
     assert_eq!(text(1, 0), "wall");
     assert_eq!(g.get((1, 1)), Some(&Data::Float(w as f64)));
-    assert_eq!((text(1, 2), text(1, 3)), ("Fire".to_string(), "ai".to_string()));
+    assert_eq!(
+        (text(1, 2), text(1, 3)),
+        ("Fire".to_string(), "ai".to_string())
+    );
     assert_eq!(text(1, 4), utc(T0));
     assert_eq!(text(1, 6), "=fill the fire ratings", "a prompt stays text");
     assert_eq!(text(1, 7), "", "not verified");
-    assert!(g.get((2, 0)).is_none_or(|d| *d == Data::Empty), "one recorded value");
+    assert!(
+        g.get((2, 0)).is_none_or(|d| *d == Data::Empty),
+        "one recorded value"
+    );
     drop(wb);
     let (before, n) = (m.value_srcs().unwrap(), ops(&m));
     let rep = import_xlsx(&mut m, &p).unwrap();
-    assert!(rep.applied && rep.changes.is_empty() && rep.rejected.is_empty(), "{rep:?}");
+    assert!(
+        rep.applied && rep.changes.is_empty() && rep.rejected.is_empty(),
+        "{rep:?}"
+    );
     assert_eq!(ops(&m), n, "nothing written");
-    assert_eq!(m.value_srcs().unwrap(), before, "the records stay as they were");
+    assert_eq!(
+        m.value_srcs().unwrap(),
+        before,
+        "the records stay as they were"
+    );
 }
 
 #[test]
@@ -105,7 +125,10 @@ fn a_reexport_without_sources_does_not_keep_an_old_copy() {
     let (a, b) = (tmp("vs_old"), tmp("vs_again"));
     export_with(&m, &a, &a, true);
     export_with(&m, &a, &b, false);
-    assert!(!sheet_names(&b).unwrap().iter().any(|n| n == SHEET), "not a user sheet");
+    assert!(
+        !sheet_names(&b).unwrap().iter().any(|n| n == SHEET),
+        "not a user sheet"
+    );
 }
 
 #[test]

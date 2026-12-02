@@ -5,7 +5,9 @@
 //! the design it governs.
 
 use ddc_gen::project::why::explain_project;
-use ddc_gen::project::{build_project, fire_check, hazard_of, parse_spec, FireRun, GProject, ProjectSpec, RoomKind};
+use ddc_gen::project::{
+    build_project, fire_check, hazard_of, parse_spec, FireRun, GProject, ProjectSpec, RoomKind,
+};
 use serde_json::{json, Value as J};
 
 fn built(v: J) -> (ProjectSpec, GProject) {
@@ -34,7 +36,11 @@ fn inside(poly: &[(f64, f64)], q: (f64, f64)) -> bool {
 }
 
 fn heads(p: &GProject) -> usize {
-    p.storeys.iter().flat_map(|s| &s.layout.fixtures).filter(|f| f.family == "Sprinkler Head").count()
+    p.storeys
+        .iter()
+        .flat_map(|s| &s.layout.fixtures)
+        .filter(|f| f.family == "Sprinkler Head")
+        .count()
 }
 
 fn first(issues: &[String]) -> &[String] {
@@ -50,20 +56,39 @@ fn every_occupied_room_of_a_forty_storey_tower_is_covered() {
     let (_, p) = built(office(40, json!({})));
     assert_eq!(p.storeys.len(), 40);
     let issues = fire_check(&p);
-    assert!(issues.is_empty(), "{} faults: {:?}", issues.len(), first(&issues));
+    assert!(
+        issues.is_empty(),
+        "{} faults: {:?}",
+        issues.len(),
+        first(&issues)
+    );
     for (k, st) in p.storeys.iter().enumerate() {
-        let hs: Vec<(f64, f64)> =
-            st.layout.fixtures.iter().filter(|f| f.family == "Sprinkler Head").map(|f| f.at).collect();
+        let hs: Vec<(f64, f64)> = st
+            .layout
+            .fixtures
+            .iter()
+            .filter(|f| f.family == "Sprinkler Head")
+            .map(|f| f.at)
+            .collect();
         for (i, (r, g)) in st.rooms.iter().zip(&st.layout.rooms).enumerate() {
             if matches!(r.kind, RoomKind::Stair | RoomKind::Lift) {
                 continue;
             }
-            assert!(hs.iter().any(|h| inside(&g.polygon, *h)), "storey {k} room {i} {:?} has no head", r.kind);
+            assert!(
+                hs.iter().any(|h| inside(&g.polygon, *h)),
+                "storey {k} room {i} {:?} has no head",
+                r.kind
+            );
         }
     }
     assert!(heads(&p) >= 400, "{} heads", heads(&p));
     let f = &p.fire;
-    assert!(f.covered >= f.area * (1.0 - 1e-9), "{} of {}", f.covered, f.area);
+    assert!(
+        f.covered >= f.area * (1.0 - 1e-9),
+        "{} of {}",
+        f.covered,
+        f.area
+    );
     assert!(!f.standpipes.is_empty(), "no standpipe");
     for sp in &f.standpipes {
         assert_eq!(sp.valves.len(), 40, "{}", sp.name);
@@ -71,7 +96,11 @@ fn every_occupied_room_of_a_forty_storey_tower_is_covered() {
         assert_eq!(risers, 40, "{}", sp.name);
         assert!(sp.runs.iter().all(|r| r.run.pipe.is_some() && r.flow > 0.0));
     }
-    assert!(f.reach_gaps.is_empty(), "{:?}", &f.reach_gaps[..f.reach_gaps.len().min(3)]);
+    assert!(
+        f.reach_gaps.is_empty(),
+        "{:?}",
+        &f.reach_gaps[..f.reach_gaps.len().min(3)]
+    );
 }
 
 /// A heavier hazard class for a room kind puts in more heads and sizes the pipes for more
@@ -84,7 +113,14 @@ fn the_hazard_rule_of_a_room_kind_sets_its_heads() {
     let (_, a) = built(base);
     let (_, b) = built(high);
     assert!(heads(&b) > heads(&a), "{} vs {}", heads(&b), heads(&a));
-    let flow = |p: &GProject| p.fire.runs.iter().filter(|r| r.kind == FireRun::Drop).map(|r| r.flow).fold(0.0, f64::max);
+    let flow = |p: &GProject| {
+        p.fire
+            .runs
+            .iter()
+            .filter(|r| r.kind == FireRun::Drop)
+            .map(|r| r.flow)
+            .fold(0.0, f64::max)
+    };
     assert!(flow(&b) > flow(&a), "{} vs {}", flow(&b), flow(&a));
     assert!(fire_check(&a).is_empty(), "{:?}", first(&fire_check(&a)));
     assert!(fire_check(&b).is_empty(), "{:?}", first(&fire_check(&b)));
@@ -108,10 +144,29 @@ fn the_class_spacing_and_area_rules_set_the_grid() {
 /// how far under the ceiling face.
 #[test]
 fn heads_hang_under_the_ceiling() {
-    let (_, p) = built(office(2, json!({"sprinklers": true, "rules": {"fire.deflector_below": 0.2}})));
-    let (_, q) = built(office(2, json!({"sprinklers": true, "rules": {"fire.deflector_below": 0.3}})));
-    let low = |p: &GProject| p.storeys[0].layout.fixtures.iter().filter(|f| f.family == "Sprinkler Head").map(|f| f.z).fold(f64::MAX, f64::min);
-    assert!((low(&p) - low(&q) - 0.1).abs() < 1e-6, "{} vs {}", low(&p), low(&q));
+    let (_, p) = built(office(
+        2,
+        json!({"sprinklers": true, "rules": {"fire.deflector_below": 0.2}}),
+    ));
+    let (_, q) = built(office(
+        2,
+        json!({"sprinklers": true, "rules": {"fire.deflector_below": 0.3}}),
+    ));
+    let low = |p: &GProject| {
+        p.storeys[0]
+            .layout
+            .fixtures
+            .iter()
+            .filter(|f| f.family == "Sprinkler Head")
+            .map(|f| f.z)
+            .fold(f64::MAX, f64::min)
+    };
+    assert!(
+        (low(&p) - low(&q) - 0.1).abs() < 1e-6,
+        "{} vs {}",
+        low(&p),
+        low(&q)
+    );
     assert!(fire_check(&p).is_empty(), "{:?}", first(&fire_check(&p)));
     assert!(fire_check(&q).is_empty(), "{:?}", first(&fire_check(&q)));
 }
@@ -122,17 +177,30 @@ fn heads_hang_under_the_ceiling() {
 fn standpipes_follow_the_height_rule() {
     let (_, low) = built(office(3, json!({})));
     assert!(low.fire.standpipes.is_empty());
-    let (s, p) = built(office(3, json!({"rules": {"fire.standpipe_height": 0, "fire.valve_height": 1.4}})));
+    let (s, p) = built(office(
+        3,
+        json!({"rules": {"fire.standpipe_height": 0, "fire.valve_height": 1.4}}),
+    ));
     assert!(!p.fire.standpipes.is_empty());
     for sp in &p.fire.standpipes {
         assert_eq!(sp.valves.len(), 3);
         for (k, fx) in &sp.valves {
             let st = &p.storeys[*k];
-            let port = ddc_gen::project::svc_ports(&st.layout.fixtures[*fx]).into_iter().find(|c| c.name == "Inlet").unwrap();
-            assert!((port.at.2 - 1.4).abs() < 1e-6, "valve port at {}", port.at.2);
+            let port = ddc_gen::project::svc_ports(&st.layout.fixtures[*fx])
+                .into_iter()
+                .find(|c| c.name == "Inlet")
+                .unwrap();
+            assert!(
+                (port.at.2 - 1.4).abs() < 1e-6,
+                "valve port at {}",
+                port.at.2
+            );
         }
         // the foot stands on the inlet of the ground storey
-        assert!(sp.links.iter().any(|l| l.storey == 0 && l.connector == "Outlet"));
+        assert!(sp
+            .links
+            .iter()
+            .any(|l| l.storey == 0 && l.connector == "Outlet"));
     }
     assert!(fire_check(&p).is_empty(), "{:?}", first(&fire_check(&p)));
     let keys: Vec<&str> = explain_project(&s, &p).iter().map(|w| w.key).collect();
@@ -143,7 +211,10 @@ fn standpipes_follow_the_height_rule() {
 /// leaves rooms out of reach, which the check reports.
 #[test]
 fn the_hose_reach_rule_is_measured() {
-    let (_, p) = built(office(3, json!({"rules": {"fire.standpipe_height": 0, "fire.hose_reach": 10}})));
+    let (_, p) = built(office(
+        3,
+        json!({"rules": {"fire.standpipe_height": 0, "fire.hose_reach": 10}}),
+    ));
     assert!(!p.fire.reach_gaps.is_empty());
     assert!(fire_check(&p).iter().any(|i| i.contains("hose reach")));
 }
@@ -153,5 +224,9 @@ fn the_hose_reach_rule_is_measured() {
 fn the_hazard_classes_explain_themselves() {
     let (s, p) = built(office(3, json!({"sprinklers": true})));
     let w = explain_project(&s, &p);
-    assert!(w.iter().any(|w| w.key == "sprinkler_hazard"), "{:?}", w.iter().map(|w| w.key).collect::<Vec<_>>());
+    assert!(
+        w.iter().any(|w| w.key == "sprinkler_hazard"),
+        "{:?}",
+        w.iter().map(|w| w.key).collect::<Vec<_>>()
+    );
 }

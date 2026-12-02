@@ -112,7 +112,9 @@ pub fn spec_from(name: &str, a: V2, b: V2, c: Option<V2>) -> Option<SectionSpec>
 impl Editor {
     pub fn start_section(&mut self) {
         self.set_mode(Mode::Select);
-        self.ix.begin(Box::new(crate::interact::sessions::section::SectionSession::default()));
+        self.ix.begin(Box::new(
+            crate::interact::sessions::section::SectionSession::default(),
+        ));
         self.say(Severity::Info, crate::tr("edit_panels.sec.start", &[]));
     }
 
@@ -290,12 +292,21 @@ impl Editor {
             .and_then(|id| self.reload().map(|_| id))
         {
             Ok(id) => {
-                self.say(Severity::Info, crate::tr("edit_panels.sec.added", &[("name", display_name(s).as_str())]));
+                self.say(
+                    Severity::Info,
+                    crate::tr(
+                        "edit_panels.sec.added",
+                        &[("name", display_name(s).as_str())],
+                    ),
+                );
                 self.push(Cmd::AddView(s.clone(), id));
                 Some(id)
             }
             Err(e) => {
-                self.say(Severity::Error, crate::tr("edit_panels.sec.add_fail", &[("e", e.to_string().as_str())]));
+                self.say(
+                    Severity::Error,
+                    crate::tr("edit_panels.sec.add_fail", &[("e", e.to_string().as_str())]),
+                );
                 None
             }
         }
@@ -308,7 +319,13 @@ impl Editor {
             .and_then(|_| self.reload())
         {
             Ok(()) => self.push(Cmd::EditView(id, s.clone())),
-            Err(e) => self.say(Severity::Error, crate::tr("edit_panels.sec.edit_fail", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(
+                Severity::Error,
+                crate::tr(
+                    "edit_panels.sec.edit_fail",
+                    &[("e", e.to_string().as_str())],
+                ),
+            ),
         }
     }
 
@@ -318,7 +335,10 @@ impl Editor {
                 self.say(Severity::Info, crate::tr("edit_panels.sec.deleted", &[]));
                 self.push(Cmd::DeleteView(id));
             }
-            Err(e) => self.say(Severity::Error, crate::tr("edit_panels.sec.del_fail", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(
+                Severity::Error,
+                crate::tr("edit_panels.sec.del_fail", &[("e", e.to_string().as_str())]),
+            ),
         }
     }
 
@@ -330,21 +350,36 @@ impl Editor {
             .and_then(|ids| self.reload().map(|_| ids))
         {
             Ok(ids) if ids.is_empty() => {
-                self.say(Severity::Info, if self.walls.is_empty() {
-                    crate::tr("edit_panels.sec.compass_empty", &[])
-                } else {
-                    crate::tr("edit_panels.sec.compass_exist", &[])
-                });
+                self.say(
+                    Severity::Info,
+                    if self.walls.is_empty() {
+                        crate::tr("edit_panels.sec.compass_empty", &[])
+                    } else {
+                        crate::tr("edit_panels.sec.compass_exist", &[])
+                    },
+                );
                 0
             }
             Ok(ids) => {
                 let n = ids.len();
-                self.say(Severity::Info, crate::tr("edit_panels.sec.compass_added", &[("n", n.to_string().as_str())]));
+                self.say(
+                    Severity::Info,
+                    crate::tr(
+                        "edit_panels.sec.compass_added",
+                        &[("n", n.to_string().as_str())],
+                    ),
+                );
                 self.push(Cmd::Compass(ids));
                 n
             }
             Err(e) => {
-                self.say(Severity::Error, crate::tr("edit_panels.sec.compass_fail", &[("e", e.to_string().as_str())]));
+                self.say(
+                    Severity::Error,
+                    crate::tr(
+                        "edit_panels.sec.compass_fail",
+                        &[("e", e.to_string().as_str())],
+                    ),
+                );
                 0
             }
         }

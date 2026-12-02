@@ -112,11 +112,12 @@ impl Layout {
         let d = Prefs::default();
         p.browser_open = self.browser_open;
         p.browser_folded = false;
-        p.browser_width = ok(self.browser_width, d.browser_width).clamp(super::dock_ui::BROWSER_MIN_W, super::fold::PANEL_MAX_W);
+        p.browser_width = ok(self.browser_width, d.browser_width)
+            .clamp(super::dock_ui::BROWSER_MIN_W, super::fold::PANEL_MAX_W);
         p.props_open = self.props_open;
         p.props_folded = false;
-        p.props_width =
-            ok(self.props_width, d.props_width).clamp(crate::ui_kit::PROPS_MIN_W, super::fold::PANEL_MAX_W);
+        p.props_width = ok(self.props_width, d.props_width)
+            .clamp(crate::ui_kit::PROPS_MIN_W, super::fold::PANEL_MAX_W);
         p.table_height = ok(self.table_height, d.table_height).clamp(0.0, 2000.0);
         self.ribbon.store(p);
         p.ribbon_small = self.ribbon_small;
@@ -280,7 +281,13 @@ impl Store {
 fn saved_from(a: &[Value]) -> Vec<(String, Layout)> {
     a.iter()
         .filter_map(|e| {
-            let name: String = e.get("name")?.as_str()?.trim().chars().take(NAME_MAX).collect();
+            let name: String = e
+                .get("name")?
+                .as_str()?
+                .trim()
+                .chars()
+                .take(NAME_MAX)
+                .collect();
             let l = Layout::from_json(e.get("layout")?)?;
             (!name.is_empty()).then_some((name, l))
         })
@@ -398,11 +405,21 @@ impl EditorApp {
                 }
                 self.prefs.save();
                 let n = n.to_string();
-                crate::quick::toast(self, ddc_ui::notify::Level::Info, "theme.layout.imported", &[("n", &n)]);
+                crate::quick::toast(
+                    self,
+                    ddc_ui::notify::Level::Info,
+                    "theme.layout.imported",
+                    &[("n", &n)],
+                );
             }
             Err(_) => {
                 let p = path.display().to_string();
-                crate::quick::toast(self, ddc_ui::notify::Level::Error, "theme.layout.import_failed", &[("path", &p)]);
+                crate::quick::toast(
+                    self,
+                    ddc_ui::notify::Level::Error,
+                    "theme.layout.import_failed",
+                    &[("path", &p)],
+                );
             }
         }
     }
@@ -469,7 +486,10 @@ mod tests {
         let mut s = Store::default();
         s.modes.insert(WorkMode::Data, odd());
         s.modes.insert(WorkMode::Ai, Layout::default());
-        assert_eq!(s.save_as("  My view = 2  ", odd()).as_deref(), Some("My view = 2"));
+        assert_eq!(
+            s.save_as("  My view = 2  ", odd()).as_deref(),
+            Some("My view = 2")
+        );
         assert_eq!(s.save_as("   ", odd()), None);
         let mut back = Store::default();
         for (k, v) in s.text().lines().filter_map(|l| l.split_once('=')) {

@@ -56,7 +56,12 @@ fn every_command_has_a_label_in_en_and_ru() {
             }
         }
     }
-    assert!(bad.is_empty(), "{} commands:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} commands:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
 
 /// Registered commands whose tool is not built yet (stage M): the shell keeps them off the
@@ -81,7 +86,9 @@ fn every_command_is_handled_or_listed_as_unwired_and_disabled() {
             bad.push(format!("{id}: no handler and not listed in UNWIRED"));
         }
         if a.sh.ribbon.enabled(&a.sh.reg, id) {
-            bad.push(format!("{id}: no handler but the ribbon enables it (dead button)"));
+            bad.push(format!(
+                "{id}: no handler but the ribbon enables it (dead button)"
+            ));
         }
     }
     for id in UNWIRED {
@@ -126,7 +133,12 @@ fn every_shortcut_reaches_its_command() {
         }
     }
     assert!(n > 100, "only {n} shortcuts checked");
-    assert!(bad.is_empty(), "{} shortcuts:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} shortcuts:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
 
 #[test]
@@ -136,8 +148,10 @@ fn every_two_letter_sequence_fires_its_command() {
     let mut n = 0;
     for c in a.sh.reg.all() {
         let Some(mn) = &c.mnemonic else { continue };
-        let keys: Vec<egui::Key> =
-            mn.chars().filter_map(|ch| egui::Key::from_name(&ch.to_string())).collect();
+        let keys: Vec<egui::Key> = mn
+            .chars()
+            .filter_map(|ch| egui::Key::from_name(&ch.to_string()))
+            .collect();
         if keys.len() != 2 {
             bad.push(format!("{}: mnemonic {mn} has no keys", c.id));
             continue;
@@ -153,13 +167,21 @@ fn every_two_letter_sequence_fires_its_command() {
         }
     }
     assert!(n > 100, "only {n} sequences checked");
-    assert!(bad.is_empty(), "{} sequences:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} sequences:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
 
 fn frame(a: &mut EditorApp, ctx: &egui::Context, t: &mut f64, events: Vec<egui::Event>) {
     *t += 0.05;
     let input = egui::RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(1600.0, 1000.0),
+        )),
         time: Some(*t),
         events,
         ..Default::default()
@@ -168,11 +190,21 @@ fn frame(a: &mut EditorApp, ctx: &egui::Context, t: &mut f64, events: Vec<egui::
 }
 
 fn key_event(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
-    egui::Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers }
+    egui::Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed: true,
+        repeat: false,
+        modifiers,
+    }
 }
 
 fn ctrl() -> egui::Modifiers {
-    egui::Modifiers { ctrl: true, command: true, ..Default::default() }
+    egui::Modifiers {
+        ctrl: true,
+        command: true,
+        ..Default::default()
+    }
 }
 
 #[test]
@@ -188,7 +220,11 @@ fn ctrl_z_and_ctrl_y_in_a_frame_undo_and_redo_one_step() {
     let h1 = a.ed.model.content_hash().unwrap();
     assert_ne!(h0, h1);
     frame(&mut a, &ctx, &mut t, vec![key_event(egui::Key::Z, ctrl())]);
-    assert_eq!(a.ed.model.content_hash().unwrap(), h0, "Ctrl+Z restores the model");
+    assert_eq!(
+        a.ed.model.content_hash().unwrap(),
+        h0,
+        "Ctrl+Z restores the model"
+    );
     assert_eq!(a.ed.undo_len(), steps0);
     frame(&mut a, &ctx, &mut t, vec![key_event(egui::Key::Y, ctrl())]);
     assert_eq!(a.ed.model.content_hash().unwrap(), h1, "Ctrl+Y redoes it");
@@ -214,7 +250,11 @@ fn every_assistant_tool_is_described_unique_and_reachable() {
         if s.summary.trim().len() < 20 {
             bad.push(format!("{}: summary too short", s.name));
         }
-        if !s.name.chars().all(|c| c.is_ascii_lowercase() || c == '_' || c.is_ascii_digit()) {
+        if !s
+            .name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c == '_' || c.is_ascii_digit())
+        {
             bad.push(format!("{}: name is not snake_case", s.name));
         }
         if catalog::find(s.name).is_none() {

@@ -76,11 +76,18 @@ const GRIDS: [&str; 4] = [
     "SHS 100x100x5 / RHS 200x100x8",
     "CHS 60.3x4 / CHS 114.3x6",
 ];
-pub const GRID_FORM_KEYS: [&str; 4] =
-    ["opt.grid_form.dome", "opt.grid_form.vault", "opt.grid_form.hypar", "opt.grid_form.plane"];
+pub const GRID_FORM_KEYS: [&str; 4] = [
+    "opt.grid_form.dome",
+    "opt.grid_form.vault",
+    "opt.grid_form.hypar",
+    "opt.grid_form.plane",
+];
 const GRID_KINDS: [GridKind; 3] = [GridKind::Diagrid, GridKind::Gridshell, GridKind::CableNet];
-pub const GRID_KIND_KEYS: [&str; 3] =
-    ["opt.grid_kind.diagrid", "opt.grid_kind.gridshell", "opt.grid_kind.cable_net"];
+pub const GRID_KIND_KEYS: [&str; 3] = [
+    "opt.grid_kind.diagrid",
+    "opt.grid_kind.gridshell",
+    "opt.grid_kind.cable_net",
+];
 /// Index 0 takes the kind's own pattern.
 const GRID_PATTERNS: [Option<GridPattern>; 5] = [
     None,
@@ -129,14 +136,22 @@ pub fn defaults(k: Kind, o: &mut Opts, wall_h: f64) {
 /// The form over the rectangle with diagonal `s`-`e`: a dome on its inscribed circle, a vault
 /// along its long side, a saddle or a flat grid over all of it; base at `z`, crown `rise` up.
 pub fn grid_form(form: u8, s: V2, e: V2, z: f64, rise: f64) -> GridForm {
-    let (lo, hi) = (v2(s.x.min(e.x), s.y.min(e.y)), v2(s.x.max(e.x), s.y.max(e.y)));
+    let (lo, hi) = (
+        v2(s.x.min(e.x), s.y.min(e.y)),
+        v2(s.x.max(e.x), s.y.max(e.y)),
+    );
     let (w, h) = (hi.x - lo.x, hi.y - lo.y);
     let c = (lo + hi) * 0.5;
     let p = |q: V2| ddc_geom::v3(q.x, q.y, z);
     match form {
         0 => {
             let radius = w.min(h) / 2.0;
-            GridForm::Dome { center: p(c), radius, rise: rise.min(radius), oculus: 0.0 }
+            GridForm::Dome {
+                center: p(c),
+                radius,
+                rise: rise.min(radius),
+                oculus: 0.0,
+            }
         }
         1 => {
             let (a, b, span) = if w >= h {
@@ -144,10 +159,26 @@ pub fn grid_form(form: u8, s: V2, e: V2, z: f64, rise: f64) -> GridForm {
             } else {
                 (v2(c.x, lo.y), v2(c.x, hi.y), w)
             };
-            GridForm::Vault { a: p(a), b: p(b), span, rise: rise.min(span / 2.0) }
+            GridForm::Vault {
+                a: p(a),
+                b: p(b),
+                span,
+                rise: rise.min(span / 2.0),
+            }
         }
-        2 => GridForm::Hypar { center: p(c), lx: w, ly: h, rise, angle: 0.0 },
-        _ => GridForm::Plane { corner: p(lo), w, h, angle: 0.0 },
+        2 => GridForm::Hypar {
+            center: p(c),
+            lx: w,
+            ly: h,
+            rise,
+            angle: 0.0,
+        },
+        _ => GridForm::Plane {
+            corner: p(lo),
+            w,
+            h,
+            angle: 0.0,
+        },
     }
 }
 
@@ -596,7 +627,13 @@ pub fn options(ui: &mut egui::Ui, k: Kind, a: &ddc_ui::i18n::Catalog, o: &mut Op
         Kind::BeamSystem => {
             len(ui, "opt.z", &mut o.z, (-10.0, 50.0));
             ui.label(a.t("opt.layout"));
-            opt_field::pick_u8(ui, "tool_layout", &mut o.layout, &names(&LAYOUT_KEYS), false);
+            opt_field::pick_u8(
+                ui,
+                "tool_layout",
+                &mut o.layout,
+                &names(&LAYOUT_KEYS),
+                false,
+            );
             if matches!(layout(o), BeamLayout::FixedCount(_)) {
                 opt_field::count(ui, &a.t("opt.count"), &mut o.count, (1, 1000));
             } else {
@@ -608,11 +645,29 @@ pub fn options(ui: &mut egui::Ui, k: Kind, a: &ddc_ui::i18n::Catalog, o: &mut Op
         }
         Kind::Gridshell => {
             ui.label(a.t("opt.grid_form"));
-            opt_field::pick_u8(ui, "tool_grid_form", &mut o.layout, &names(&GRID_FORM_KEYS), false);
+            opt_field::pick_u8(
+                ui,
+                "tool_grid_form",
+                &mut o.layout,
+                &names(&GRID_FORM_KEYS),
+                false,
+            );
             ui.label(a.t("opt.grid_kind"));
-            opt_field::pick_u8(ui, "tool_grid_kind", &mut o.just, &names(&GRID_KIND_KEYS), false);
+            opt_field::pick_u8(
+                ui,
+                "tool_grid_kind",
+                &mut o.just,
+                &names(&GRID_KIND_KEYS),
+                false,
+            );
             ui.label(a.t("opt.grid_pattern"));
-            opt_field::pick_u8(ui, "tool_grid_pattern", &mut o.web, &names(&GRID_PATTERN_KEYS), false);
+            opt_field::pick_u8(
+                ui,
+                "tool_grid_pattern",
+                &mut o.web,
+                &names(&GRID_PATTERN_KEYS),
+                false,
+            );
             len(ui, "opt.z", &mut o.z, (-10.0, 200.0));
             len(ui, "opt.rise", &mut o.height, (0.0, 100.0));
             opt_field::count(ui, &a.t("opt.divisions_u"), &mut o.panels, (2, 400));
@@ -680,21 +735,31 @@ pub fn preview(
         }
         Kind::Gridshell => {
             let Some(&p0) = a.pts.first() else { return };
-            let (lo, hi) = (v2(p0.x.min(cur.x), p0.y.min(cur.y)), v2(p0.x.max(cur.x), p0.y.max(cur.y)));
+            let (lo, hi) = (
+                v2(p0.x.min(cur.x), p0.y.min(cur.y)),
+                v2(p0.x.max(cur.x), p0.y.max(cur.y)),
+            );
             let rect = vec![lo, v2(hi.x, lo.y), hi, v2(lo.x, hi.y)];
             p.add(egui::Shape::closed_line(s(&rect), st));
             // the plan outline of the form inside it
             match grid_form(a.opts.layout, p0, cur, 0.0, a.opts.height.max(0.01)) {
                 GridForm::Dome { center, radius, .. } => {
-                    let r = (to_s(v2(center.x + radius, center.y)) - to_s(v2(center.x, center.y))).length();
+                    let r = (to_s(v2(center.x + radius, center.y)) - to_s(v2(center.x, center.y)))
+                        .length();
                     p.circle_stroke(to_s(v2(center.x, center.y)), r, st);
                 }
                 GridForm::Vault { a: va, b: vb, .. } => {
-                    p.line_segment([to_s(v2(va.x, va.y)), to_s(v2(vb.x, vb.y))], Stroke::new(1.0, st.color));
+                    p.line_segment(
+                        [to_s(v2(va.x, va.y)), to_s(v2(vb.x, vb.y))],
+                        Stroke::new(1.0, st.color),
+                    );
                 }
                 _ => {
                     p.line_segment([to_s(lo), to_s(hi)], Stroke::new(1.0, st.color));
-                    p.line_segment([to_s(v2(hi.x, lo.y)), to_s(v2(lo.x, hi.y))], Stroke::new(1.0, st.color));
+                    p.line_segment(
+                        [to_s(v2(hi.x, lo.y)), to_s(v2(lo.x, hi.y))],
+                        Stroke::new(1.0, st.color),
+                    );
                 }
             }
         }
@@ -782,18 +847,37 @@ mod tests {
         assert_eq!(count(&e, "gridshell"), 1, "{:?}", e.status);
         let id = e.model.gridshells(None).unwrap()[0];
         let s = e.model.gridshell(id).unwrap();
-        assert_eq!((s.kind, s.pattern, s.nu, s.nv), (ddc_model::GridKind::Diagrid, ddc_model::GridPattern::Diagrid, 16, 4));
+        assert_eq!(
+            (s.kind, s.pattern, s.nu, s.nv),
+            (
+                ddc_model::GridKind::Diagrid,
+                ddc_model::GridPattern::Diagrid,
+                16,
+                4
+            )
+        );
         assert_eq!(s.host.kind(), "sphere");
         assert!(s.edge_type.is_some());
-        let far = e.model.gridshell_nodes(id).unwrap().iter().map(|n| (n.p.x - 12.0).hypot(n.p.y - 10.0)).fold(0.0, f64::max);
+        let far = e
+            .model
+            .gridshell_nodes(id)
+            .unwrap()
+            .iter()
+            .map(|n| (n.p.x - 12.0).hypot(n.p.y - 10.0))
+            .fold(0.0, f64::max);
         assert!((far - 10.0).abs() < 1e-6, "base circle radius {far}");
         assert_eq!(count(&e, "member_type"), 2);
         e.undo();
         assert_eq!(count(&e, "gridshell"), 0);
         assert_eq!(count(&e, "member_type"), 0);
         let f = super::grid_form(1, v2(0.0, 0.0), v2(30.0, 12.0), 0.0, 4.0);
-        let ddc_model::GridForm::Vault { a, b, span, rise } = f else { panic!("{f:?}") };
-        assert_eq!((a.y, b.y, a.x, b.x, span, rise), (6.0, 6.0, 0.0, 30.0, 12.0, 4.0));
+        let ddc_model::GridForm::Vault { a, b, span, rise } = f else {
+            panic!("{f:?}")
+        };
+        assert_eq!(
+            (a.y, b.y, a.x, b.x, span, rise),
+            (6.0, 6.0, 0.0, 30.0, 12.0, 4.0)
+        );
     }
 
     #[test]

@@ -139,11 +139,26 @@ pub fn hint_from_category(cat: &str) -> Option<Kind> {
         None
     } else if has(&["wall", "\u{441}\u{442}\u{435}\u{43d}"]) {
         Some(Kind::Wall)
-    } else if has(&["roof", "\u{43a}\u{440}\u{43e}\u{432}\u{43b}", "\u{43a}\u{440}\u{44b}\u{448}"]) {
+    } else if has(&[
+        "roof",
+        "\u{43a}\u{440}\u{43e}\u{432}\u{43b}",
+        "\u{43a}\u{440}\u{44b}\u{448}",
+    ]) {
         Some(Kind::Roof)
-    } else if has(&["slab", "floor", "deck", "\u{43f}\u{435}\u{440}\u{435}\u{43a}\u{440}", "\u{43f}\u{43b}\u{438}\u{442}"]) {
+    } else if has(&[
+        "slab",
+        "floor",
+        "deck",
+        "\u{43f}\u{435}\u{440}\u{435}\u{43a}\u{440}",
+        "\u{43f}\u{43b}\u{438}\u{442}",
+    ]) {
         Some(Kind::Slab)
-    } else if has(&["column", "pillar", "\u{43a}\u{43e}\u{43b}\u{43e}\u{43d}", "\u{441}\u{442}\u{43e}\u{439}\u{43a}"]) {
+    } else if has(&[
+        "column",
+        "pillar",
+        "\u{43a}\u{43e}\u{43b}\u{43e}\u{43d}",
+        "\u{441}\u{442}\u{43e}\u{439}\u{43a}",
+    ]) {
         Some(Kind::Column)
     } else if has(&[
         "beam",

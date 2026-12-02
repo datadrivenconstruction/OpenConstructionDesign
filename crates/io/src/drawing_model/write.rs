@@ -167,7 +167,11 @@ fn lineweight(mm: f32) -> i32 {
     }
     *LINEWEIGHTS
         .iter()
-        .min_by(|a, b| (f64::from(**a) - h).abs().total_cmp(&(f64::from(**b) - h).abs()))
+        .min_by(|a, b| {
+            (f64::from(**a) - h)
+                .abs()
+                .total_cmp(&(f64::from(**b) - h).abs())
+        })
         .unwrap()
 }
 
@@ -275,9 +279,9 @@ impl Writer<'_> {
             return;
         }
         let unit = self.pl.k();
-        if let Some(code) = (1..=24).find(|&c| {
-            units_meters(c).is_some_and(|m| (m - unit).abs() <= 1e-9 * m.max(unit))
-        }) {
+        if let Some(code) = (1..=24)
+            .find(|&c| units_meters(c).is_some_and(|m| (m - unit).abs() <= 1e-9 * m.max(unit)))
+        {
             self.doc.header.push(HeaderVar {
                 name: "$INSUNITS".into(),
                 values: vec![Pair::new(70, code.to_string())],
@@ -327,7 +331,12 @@ impl Writer<'_> {
         } else if dashed {
             // dashed by name, but its pattern has no length: an empty pattern keeps both
             const NAME: &str = "DDC_DASHED";
-            if !self.doc.ltypes.iter().any(|t| t.name.eq_ignore_ascii_case(NAME)) {
+            if !self
+                .doc
+                .ltypes
+                .iter()
+                .any(|t| t.name.eq_ignore_ascii_case(NAME))
+            {
                 self.doc.ltypes.push(LineType {
                     name: NAME.into(),
                     description: String::new(),
@@ -426,7 +435,13 @@ impl Writer<'_> {
             .iter()
             .filter(|l| l.layer == layer)
             .map(|l| l.pen)
-            .chain(self.u.arcs.iter().filter(|a| a.layer == layer).map(|a| a.pen));
+            .chain(
+                self.u
+                    .arcs
+                    .iter()
+                    .filter(|a| a.layer == layer)
+                    .map(|a| a.pen),
+            );
         for p in pens {
             if !self.u.pen(p).dash.is_empty() {
                 *n.entry(p).or_default() += 1;
@@ -434,7 +449,14 @@ impl Writer<'_> {
         }
         let best = n.into_iter().max_by_key(|(p, c)| (*c, u32::MAX - p))?.0;
         let k = self.pl.k();
-        Some(self.u.pen(best).dash.iter().map(|d| f64::from(*d) / k).collect())
+        Some(
+            self.u
+                .pen(best)
+                .dash
+                .iter()
+                .map(|d| f64::from(*d) / k)
+                .collect(),
+        )
     }
 
     /// Closed outlines whose every edge is still one of the underlay's lines or arcs become
@@ -553,7 +575,12 @@ impl Writer<'_> {
     /// A text style table entry for `name` when the document has none: the file's own style
     /// if the underlay kept it, else a plain one.
     fn text_style(&mut self, name: &str) {
-        if self.doc.styles.iter().any(|s| s.name.eq_ignore_ascii_case(name)) {
+        if self
+            .doc
+            .styles
+            .iter()
+            .any(|s| s.name.eq_ignore_ascii_case(name))
+        {
             return;
         }
         let st = self
@@ -595,7 +622,9 @@ impl Writer<'_> {
             if let Some(name) = &t.fmt.style {
                 self.text_style(name);
             }
-            self.doc.entities.push(super::textfmt::entity(t, &self.pl, common, text));
+            self.doc
+                .entities
+                .push(super::textfmt::entity(t, &self.pl, common, text));
             self.rep.texts += 1;
         }
     }
@@ -620,7 +649,10 @@ impl Writer<'_> {
             let pattern = if f.solid { "SOLID" } else { f.pattern.as_str() };
             let mut rec = hatch_record(&c, &loops, pattern);
             // after code 8: line type and weight, which the record leaves out
-            let at = rec.iter().position(|p| p.code == 8).map_or(rec.len(), |k| k + 1);
+            let at = rec
+                .iter()
+                .position(|p| p.code == 8)
+                .map_or(rec.len(), |k| k + 1);
             let mut style = vec![];
             if let Some(lt) = &c.linetype {
                 style.push(Pair::new(6, lt.clone()));
@@ -777,7 +809,11 @@ mod tests {
             .map(|l| key("line", &l.layer, l.pen, l.dashed))
             .chain(u.arcs.iter().map(|a| key("arc", &a.layer, a.pen, false)))
             .chain(u.texts.iter().map(|t| key("text", &t.layer, t.pen, false)))
-            .chain(u.fills.iter().map(|f| key("fill", &f.layer, f.pen, f.solid)))
+            .chain(
+                u.fills
+                    .iter()
+                    .map(|f| key("fill", &f.layer, f.pen, f.solid)),
+            )
             .collect();
         v.sort();
         v
@@ -791,7 +827,11 @@ mod tests {
         let (out, rep) = to_dxf(&u1, &Placement::file(UNIT));
         let doc2 = back(&out);
         let u2 = Underlay::from_dxf(&doc2, UNIT);
-        assert_eq!(counts(&u2), counts(&u1), "lines, arcs, texts, closed, fills, layers");
+        assert_eq!(
+            counts(&u2),
+            counts(&u1),
+            "lines, arcs, texts, closed, fills, layers"
+        );
         // the file's four doors and windows stay blocks
         assert_eq!((rep.blocks, rep.blocks_exploded), (u1.blocks.refs.len(), 0));
         assert_eq!(rep.blocks, 4);
@@ -814,7 +854,11 @@ mod tests {
         furn.off = true;
         furn.frozen = true;
         // a colour off the palette goes out as true colour
-        u1.layers.iter_mut().find(|l| l.name == "A-DOOR").unwrap().color = Some([1, 2, 3]);
+        u1.layers
+            .iter_mut()
+            .find(|l| l.name == "A-DOOR")
+            .unwrap()
+            .color = Some([1, 2, 3]);
         let (out, _) = to_dxf(&u1, &Placement::file(UNIT));
         let u2 = Underlay::from_dxf(&back(&out), UNIT);
         for l in &u1.layers {
@@ -844,7 +888,10 @@ mod tests {
         }
         want.sort();
         assert_eq!(pens(&u2), want);
-        assert!(u1.lines.iter().any(|l| l.dashed && !u1.pen(l.pen).dash.is_empty()));
+        assert!(u1
+            .lines
+            .iter()
+            .any(|l| l.dashed && !u1.pen(l.pen).dash.is_empty()));
     }
 
     #[test]
@@ -854,7 +901,11 @@ mod tests {
         let mut moved = u1.clone();
         let (rot, off) = (0.7, (120.0, -35.5));
         moved.transform((0.0, 0.0), rot, off);
-        let pl = Placement { offset: off, rot, unit: UNIT };
+        let pl = Placement {
+            offset: off,
+            rot,
+            unit: UNIT,
+        };
         let (a, _) = to_dxf(&u1, &Placement::file(UNIT));
         let (b, _) = to_dxf(&moved, &pl);
         assert_eq!(a.entities.len(), b.entities.len());
@@ -870,7 +921,12 @@ mod tests {
                     assert!((x.pos[0] - y.pos[0]).abs() < 1e-6);
                     assert!((x.pos[1] - y.pos[1]).abs() < 1e-6);
                     let d = (x.rotation - y.rotation).rem_euclid(360.0);
-                    assert!(d < 1e-6 || d > 360.0 - 1e-6, "{} vs {}", x.rotation, y.rotation);
+                    assert!(
+                        d < 1e-6 || d > 360.0 - 1e-6,
+                        "{} vs {}",
+                        x.rotation,
+                        y.rotation
+                    );
                 }
                 (Entity::Arc(x), Entity::Arc(y)) => {
                     assert!((x.center[0] - y.center[0]).abs() < 1e-6);

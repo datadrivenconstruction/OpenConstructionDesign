@@ -83,7 +83,10 @@ impl Surface {
         let (mut u, mut v, mut best) = (u0, v0, f64::INFINITY);
         for i in 0..=k {
             for j in 0..=k {
-                let (a, b) = (u0 + (u1 - u0) * i as f64 / k as f64, v0 + (v1 - v0) * j as f64 / k as f64);
+                let (a, b) = (
+                    u0 + (u1 - u0) * i as f64 / k as f64,
+                    v0 + (v1 - v0) * j as f64 / k as f64,
+                );
                 let d = gap(self.point(a, b));
                 if d < best {
                     (u, v, best) = (a, b, d);
@@ -136,7 +139,14 @@ pub fn dome(c: V3, r: f64, rise: f64) -> Result<Surface, NurbsError> {
     let rho = (r * r + rise * rise) / (2.0 * rise);
     let centre = c + v3(0.0, 0.0, rise - rho);
     let a0 = ((rho - rise) / rho).clamp(-1.0, 1.0).asin();
-    let prof = Curve::arc(centre, v3(1.0, 0.0, 0.0), v3(0.0, 0.0, 1.0), rho, a0, PI / 2.0)?;
+    let prof = Curve::arc(
+        centre,
+        v3(1.0, 0.0, 0.0),
+        v3(0.0, 0.0, 1.0),
+        rho,
+        a0,
+        PI / 2.0,
+    )?;
     revolve(&prof, centre, v3(0.0, 0.0, 1.0), TAU)
 }
 
@@ -147,7 +157,8 @@ pub fn vault(a: V3, b: V3, span: f64, rise: f64) -> Result<Surface, NurbsError> 
     let ax = b - a;
     let flat = v3(ax.x, ax.y, 0.0);
     let half = 0.5 * span;
-    if !(flat.len() > 1e-9 && ax.z.abs() <= 1e-9 && rise > 0.0 && rise <= half && half.is_finite()) {
+    if !(flat.len() > 1e-9 && ax.z.abs() <= 1e-9 && rise > 0.0 && rise <= half && half.is_finite())
+    {
         return Err(NurbsError::Degenerate);
     }
     let along = flat * (1.0 / flat.len());

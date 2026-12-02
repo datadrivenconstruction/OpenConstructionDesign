@@ -235,7 +235,11 @@ pub struct SheetReq {
 /// argument the only sheet. `sheets` is (id, number, name).
 pub fn parse_sheet(a: &J, sheets: &[(i64, String, String)]) -> Result<SheetReq, String> {
     let known = || {
-        sheets.iter().map(|s| format!("{}:{} {}", s.0, s.1, s.2)).collect::<Vec<_>>().join(", ")
+        sheets
+            .iter()
+            .map(|s| format!("{}:{} {}", s.0, s.1, s.2))
+            .collect::<Vec<_>>()
+            .join(", ")
     };
     let sheet = match &a["sheet"] {
         J::Null => match sheets {
@@ -249,7 +253,9 @@ pub fn parse_sheet(a: &J, sheets: &[(i64, String, String)]) -> Result<SheetReq, 
                 .iter()
                 .find(|s| {
                     v.as_i64() == Some(s.0)
-                        || want.as_deref().is_some_and(|w| s.1.trim().to_lowercase() == w || s.2.trim().to_lowercase() == w)
+                        || want.as_deref().is_some_and(|w| {
+                            s.1.trim().to_lowercase() == w || s.2.trim().to_lowercase() == w
+                        })
                 })
                 .map(|s| s.0)
                 .ok_or_else(|| format!("unknown sheet {v}; sheets: {}", known()))?
@@ -269,7 +275,10 @@ pub fn parse_sheet(a: &J, sheets: &[(i64, String, String)]) -> Result<SheetReq, 
 pub fn sheet_size(paper: (f64, f64), max_px: u32) -> (u32, u32) {
     let long = max_px.clamp(16, MAX_SIDE) as f64;
     let k = long / paper.0.max(paper.1).max(1.0);
-    let (w, h) = ((paper.0 * k).round().max(16.0), (paper.1 * k).round().max(16.0));
+    let (w, h) = (
+        (paper.0 * k).round().max(16.0),
+        (paper.1 * k).round().max(16.0),
+    );
     let over = ((w * h) / MAX_PIXELS as f64).sqrt().max(1.0);
     ((w / over) as u32, (h / over) as u32)
 }
@@ -331,8 +340,10 @@ fn natural(s: &str) -> (String, i64) {
 pub fn legend_json(rows: &[Legend], cut: usize) -> J {
     let v = json!(rows
         .iter()
-        .map(|r| json!({"label": r.label, "ref": r.reference, "kind": r.kind,
-            "at": [round(r.at[0]), round(r.at[1]), round(r.at[2])]}))
+        .map(
+            |r| json!({"label": r.label, "ref": r.reference, "kind": r.kind,
+            "at": [round(r.at[0]), round(r.at[1]), round(r.at[2])]})
+        )
         .collect::<Vec<_>>());
     if cut > 0 {
         json!({"rows": v, "elided": {"rows": cut}})
@@ -402,11 +413,17 @@ mod tests {
             (5, "A-102".to_string(), "Sections".to_string()),
         ];
         let id = |v: J| parse_sheet(&json!({"sheet": v}), &sheets).map(|r| r.sheet);
-        assert_eq!((id(json!("a-101")), id(json!(" Sections ")), id(json!(3))), (Ok(3), Ok(5), Ok(3)));
+        assert_eq!(
+            (id(json!("a-101")), id(json!(" Sections ")), id(json!(3))),
+            (Ok(3), Ok(5), Ok(3))
+        );
         let e = id(json!("B-1")).unwrap_err();
         assert!(e.contains("A-101") && e.contains("A-102"), "{e}");
         assert!(parse_sheet(&json!({}), &sheets).is_err());
-        assert_eq!(parse_sheet(&json!({}), &sheets[..1]).map(|r| r.sheet), Ok(3));
+        assert_eq!(
+            parse_sheet(&json!({}), &sheets[..1]).map(|r| r.sheet),
+            Ok(3)
+        );
         assert!(parse_sheet(&json!({"max_px": 5000}), &sheets[..1]).is_err());
         let (w, h) = sheet_size((420.0, 297.0), 1100);
         assert_eq!(w, 1100);
@@ -472,7 +489,11 @@ mod tests {
             .contains("preset"));
         assert!(parse_3d(&json!({"camera": {"pitch": 120}})).is_err());
         assert!(parse_3d(&json!({"max_px": 5000})).is_err());
-        assert!(parse_3d(&json!({"camera": {"preset": "top"}})).unwrap().ortho);
+        assert!(
+            parse_3d(&json!({"camera": {"preset": "top"}}))
+                .unwrap()
+                .ortho
+        );
     }
 
     #[test]

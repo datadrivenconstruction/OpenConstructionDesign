@@ -81,7 +81,9 @@ impl EnvelopeRunner for ModelExec {
 /// A run that writes nothing is [`NOTHING_TO_APPLY`] and the card waits again.
 /// A session's cards live in its worker; `UiSession::apply_proposal` is that path.
 pub fn apply_proposal(ed: &mut Editor, cards: &mut Proposals, id: u32) -> Result<Receipt, String> {
-    let env = cards.approve(id, &ed.model).map_err(|r| format!("{}: {}", r.code, r.detail))?;
+    let env = cards
+        .approve(id, &ed.model)
+        .map_err(|r| format!("{}: {}", r.code, r.detail))?;
     let pushes = ed.pushes;
     match ed.run_ops(env) {
         Ok(_) if ed.pushes == pushes => {
@@ -123,9 +125,11 @@ pub fn apply_option_rec(
     rec: ddc_model::OptionRec,
 ) -> Result<(), OptionApplyError> {
     crate::ai::option_freeze::check_frozen_rec(&rec)?;
-    run_option(ed, move |m| match crate::ai::options_keep::model_twin(m, &rec) {
-        Some(t) => m.ai_option_apply_ops(t.id).map(|_| ()),
-        None => m.ai_option_apply_new_ops(&rec).map(|_| ()),
+    run_option(ed, move |m| {
+        match crate::ai::options_keep::model_twin(m, &rec) {
+            Some(t) => m.ai_option_apply_ops(t.id).map(|_| ()),
+            None => m.ai_option_apply_new_ops(&rec).map(|_| ()),
+        }
     })
 }
 

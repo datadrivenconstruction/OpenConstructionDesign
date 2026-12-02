@@ -42,7 +42,12 @@ impl EditorApp {
     /// row is on screen.
     pub(crate) fn row_rename(&mut self, t: Target) {
         let old = match t {
-            Target::Level(id) => self.ed.levels().into_iter().find(|l| l.0 == id).map(|l| l.1),
+            Target::Level(id) => self
+                .ed
+                .levels()
+                .into_iter()
+                .find(|l| l.0 == id)
+                .map(|l| l.1),
             Target::View(id) => self.ed.view_spec(id).map(crate::editor::sec::display_name),
         };
         let Some(old) = old else { return };
@@ -125,10 +130,17 @@ mod tests {
     fn without_a_row_the_commands_say_so_and_change_nothing() {
         let mut a = app();
         let rev = a.ed.revision;
-        for id in [crate::ctx_menu::OPEN, crate::ctx_menu::RENAME, crate::ctx_menu::DELETE] {
+        for id in [
+            crate::ctx_menu::OPEN,
+            crate::ctx_menu::RENAME,
+            crate::ctx_menu::DELETE,
+        ] {
             a.ed.status = None;
             assert!(a.run(id), "{id}");
-            assert_eq!(a.ed.status.as_deref(), Some(crate::tr("view_cmds.row.none", &[]).as_str()));
+            assert_eq!(
+                a.ed.status.as_deref(),
+                Some(crate::tr("view_cmds.row.none", &[]).as_str())
+            );
         }
         assert_eq!(a.ed.revision, rev);
     }

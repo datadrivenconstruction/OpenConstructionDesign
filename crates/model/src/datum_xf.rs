@@ -244,11 +244,10 @@ pub(crate) fn transform(
             )?;
         }
         Target::RefPlane(id) => {
-            let (a, b): (P, P) = db.query_row(
-                "SELECT ax,ay,bx,by FROM ref_plane WHERE id=?1",
-                [id],
-                |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))),
-            )?;
+            let (a, b): (P, P) =
+                db.query_row("SELECT ax,ay,bx,by FROM ref_plane WHERE id=?1", [id], |r| {
+                    Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?)))
+                })?;
             let (a, b) = (p(a), p(b));
             db.execute(
                 "UPDATE ref_plane SET ax=?2,ay=?3,bx=?4,by=?5 WHERE id=?1",
@@ -280,8 +279,12 @@ mod tests {
     fn grid_move_keeps_hosted_dims() {
         let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
         let wall = ids(&m, "SELECT id FROM wall ORDER BY id")[0];
-        let g1 = m.add_grid(&GridSpec::line("A", (1.0, -1.0), (1.0, 5.0))).unwrap();
-        let g2 = m.add_grid(&GridSpec::line("B", (4.0, -1.0), (4.0, 5.0))).unwrap();
+        let g1 = m
+            .add_grid(&GridSpec::line("A", (1.0, -1.0), (1.0, 5.0)))
+            .unwrap();
+        let g2 = m
+            .add_grid(&GridSpec::line("B", (4.0, -1.0), (4.0, 5.0)))
+            .unwrap();
         let spec = DimSpec {
             level: lv,
             kind: DimKind::Linear,
@@ -306,7 +309,10 @@ mod tests {
         };
         assert!((len(&m) - 3.0).abs() < 1e-9);
         m.move_elements(&[Target::Grid(g1)], (0.5, 0.0)).unwrap();
-        assert!((len(&m) - 2.5).abs() < 1e-9, "the dimension follows the grid");
+        assert!(
+            (len(&m) - 2.5).abs() < 1e-9,
+            "the dimension follows the grid"
+        );
         assert_eq!(m.dims(lv).unwrap().len(), 1);
         m.undo().unwrap();
         assert!((len(&m) - 3.0).abs() < 1e-9);
@@ -316,8 +322,11 @@ mod tests {
     #[test]
     fn column_follows_grid_only_when_placed_on_the_crossing() {
         let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
-        let g1 = m.add_grid(&GridSpec::line("A", (1.0, -1.0), (1.0, 5.0))).unwrap();
-        m.add_grid(&GridSpec::line("B", (-1.0, 2.0), (7.0, 2.0))).unwrap();
+        let g1 = m
+            .add_grid(&GridSpec::line("A", (1.0, -1.0), (1.0, 5.0)))
+            .unwrap();
+        m.add_grid(&GridSpec::line("B", (-1.0, 2.0), (7.0, 2.0)))
+            .unwrap();
         let mt = m
             .add_member_type("C", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Concrete")
             .unwrap();

@@ -173,9 +173,12 @@ fn write(db: &Connection, s: &StairSpec, id: Option<i64>) -> Result<i64, Error> 
         Shape::Straight => ("straight", false, None, 0.0, None),
         Shape::L { left, first } => ("l", left, first, 0.0, None),
         Shape::U { left, first, gap } => ("u", left, first, gap, None),
-        Shape::Spiral { radius, core, turn } => ("spiral", false, None, 0.0, Some((radius, core, turn))),
+        Shape::Spiral { radius, core, turn } => {
+            ("spiral", false, None, 0.0, Some((radius, core, turn)))
+        }
     };
-    let (spr, spc, spt) = spiral.map_or((None, None, None), |(a, b, c)| (Some(a), Some(b), Some(c)));
+    let (spr, spc, spt) =
+        spiral.map_or((None, None, None), |(a, b, c)| (Some(a), Some(b), Some(c)));
     db.execute(
         "INSERT OR REPLACE INTO stair(id,level,top_level,base_offset,top_offset,kind,turn,x,y,angle,width,\
          max_riser,tread,first,gap,landing,thickness,stringer_w,stringer_h,material,spiral_r,spiral_core,spiral_turn) \
@@ -451,12 +454,20 @@ pub fn put_railing(db: &Connection, s: &RailingSpec, id: Option<i64>) -> Result<
 impl Model {
     /// Stairs on `level`, by id.
     pub fn stairs(&self, level: i64) -> Result<Vec<i64>, Error> {
-        ids_where(&self.db, "SELECT id FROM stair WHERE level=?1 ORDER BY id", level)
+        ids_where(
+            &self.db,
+            "SELECT id FROM stair WHERE level=?1 ORDER BY id",
+            level,
+        )
     }
 
     /// Railings on `level`, by id.
     pub fn railings(&self, level: i64) -> Result<Vec<i64>, Error> {
-        ids_where(&self.db, "SELECT id FROM railing WHERE level=?1 ORDER BY id", level)
+        ids_where(
+            &self.db,
+            "SELECT id FROM railing WHERE level=?1 ORDER BY id",
+            level,
+        )
     }
 
     pub fn add_stair(&mut self, s: &StairSpec) -> Result<i64, Error> {
@@ -751,7 +762,11 @@ mod tests {
     fn spiral_stair_round_trips_and_builds_winders() {
         let (mut m, a, b) = model();
         let mut s = StairSpec::straight(a, b, (0.0, 0.0), 0.0);
-        s.shape = Shape::Spiral { radius: 1.2, core: 0.3, turn: 4.5 };
+        s.shape = Shape::Spiral {
+            radius: 1.2,
+            core: 0.3,
+            turn: 4.5,
+        };
         s.max_riser = 0.2;
         let id = m.add_stair(&s).unwrap();
         assert_eq!(m.stair(id).unwrap().shape, s.shape);

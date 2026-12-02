@@ -241,7 +241,11 @@ fn a_reused_row_id_is_never_taken_for_the_deleted_part() {
         .unwrap();
     // the person deletes the last row; the next solid gets the same id
     m.delete_solid(el).unwrap();
-    assert_eq!(m.recipe_of("solid", el).unwrap(), None, "the link left with the row");
+    assert_eq!(
+        m.recipe_of("solid", el).unwrap(),
+        None,
+        "the link left with the row"
+    );
     let other = m.atomic("by hand", |m| {
         let r = m
             .apply_envelope_step(&env(vec![solid(0, &l, 5.0)]))
@@ -253,18 +257,32 @@ fn a_reused_row_id_is_never_taken_for_the_deleted_part() {
     });
     let other = other.unwrap();
     assert_eq!(other, el, "SQLite hands the freed id out again");
-    assert_eq!(m.recipe_of("solid", other).unwrap(), None, "a stranger is not a recipe part");
+    assert_eq!(
+        m.recipe_of("solid", other).unwrap(),
+        None,
+        "a stranger is not a recipe part"
+    );
     assert!(m.recipe_parts(rid).unwrap().is_empty());
     // undo of the hand-made solid and of the delete brings the original link back
     m.undo().unwrap();
     m.undo().unwrap();
-    assert_eq!(m.recipe_of("solid", el).unwrap(), Some((rid, "bar".to_string())));
+    assert_eq!(
+        m.recipe_of("solid", el).unwrap(),
+        Some((rid, "bar".to_string()))
+    );
     assert_eq!(m.recipe_parts(rid).unwrap().len(), 1);
 }
 
 fn role_solid(slot: u32, level: &Ref, role: &str, x: f64) -> Op {
-    let Op::Geometry(GeoOp::Solid { slot, level, form, material, name, ifc, .. }) =
-        solid(slot, level, x)
+    let Op::Geometry(GeoOp::Solid {
+        slot,
+        level,
+        form,
+        material,
+        name,
+        ifc,
+        ..
+    }) = solid(slot, level, x)
     else {
         unreachable!()
     };
@@ -275,7 +293,10 @@ fn role_solid(slot: u32, level: &Ref, role: &str, x: f64) -> Op {
         material,
         name,
         ifc,
-        role: Some(ddc_ops::RoleTag { name: role.into(), at: P3::m(x, 0.0, 5.0) }),
+        role: Some(ddc_ops::RoleTag {
+            name: role.into(),
+            at: P3::m(x, 0.0, 5.0),
+        }),
     })
 }
 
@@ -331,21 +352,31 @@ fn solid_ids(m: &Model) -> Vec<Ref> {
 fn deleting_tagged_solids_deletes_their_component_rows_and_undo_brings_both_back() {
     let (mut m, l) = model();
     let blades = |slot0: u32| -> Vec<Op> {
-        (0..3).map(|i| role_solid(slot0 + i, &l, "blade", 3.0 * i as f64)).collect()
+        (0..3)
+            .map(|i| role_solid(slot0 + i, &l, "blade", 3.0 * i as f64))
+            .collect()
     };
     m.apply_envelope_step(&env(blades(0))).unwrap();
     assert_eq!((count(&m, "solid"), count(&m, "comp")), (3, 3));
 
     // a rerun twice: delete what the recipe made, make it again
     for _ in 0..2 {
-        let mut ops = vec![Op::Delete { target: Targets::Refs { refs: solid_ids(&m) } }];
+        let mut ops = vec![Op::Delete {
+            target: Targets::Refs {
+                refs: solid_ids(&m),
+            },
+        }];
         ops.extend(blades(0));
         m.apply_envelope_step(&env(ops)).unwrap();
     }
     assert_eq!((count(&m, "solid"), count(&m, "comp")), (3, 3));
 
-    m.apply_envelope_step(&env(vec![Op::Delete { target: Targets::Refs { refs: solid_ids(&m) } }]))
-        .unwrap();
+    m.apply_envelope_step(&env(vec![Op::Delete {
+        target: Targets::Refs {
+            refs: solid_ids(&m),
+        },
+    }]))
+    .unwrap();
     assert_eq!((count(&m, "solid"), count(&m, "comp")), (0, 0));
     m.undo().unwrap();
     assert_eq!((count(&m, "solid"), count(&m, "comp")), (3, 3));
@@ -365,22 +396,27 @@ fn comp_ids(m: &Model) -> Vec<i64> {
 #[test]
 fn deleting_the_component_drops_its_link_so_a_reused_id_is_safe() {
     let (mut m, l) = model();
-    m.apply_envelope_step(&env(vec![role_solid(0, &l, "blade", 0.0)])).unwrap();
+    m.apply_envelope_step(&env(vec![role_solid(0, &l, "blade", 0.0)]))
+        .unwrap();
     let comp = comp_ids(&m)[0];
     m.delete_component(comp).unwrap();
     assert_eq!(count(&m, "solid_comp"), 0);
     // the freed id is taken by an unrelated component, then the solid goes
-    m.apply_envelope_step(&env(vec![role_solid(1, &l, "gondola", 3.0)])).unwrap();
+    m.apply_envelope_step(&env(vec![role_solid(1, &l, "gondola", 3.0)]))
+        .unwrap();
     let ids = comp_ids(&m);
     assert_eq!(ids.len(), 1);
     let first = solid_ids(&m)[0].clone();
-    m.apply_envelope_step(&env(vec![Op::Delete { target: Targets::Refs { refs: vec![first] } }]))
-        .unwrap();
+    m.apply_envelope_step(&env(vec![Op::Delete {
+        target: Targets::Refs { refs: vec![first] },
+    }]))
+    .unwrap();
     // the first solid had no link left: only its own row would go, and it has none
     assert_eq!(count(&m, "comp"), 1, "someone else's component survived");
     // undo of the component delete brings the link back with the row
     let (mut m, l) = model();
-    m.apply_envelope_step(&env(vec![role_solid(0, &l, "blade", 0.0)])).unwrap();
+    m.apply_envelope_step(&env(vec![role_solid(0, &l, "blade", 0.0)]))
+        .unwrap();
     m.delete_component(comp_ids(&m)[0]).unwrap();
     m.undo().unwrap();
     assert_eq!((count(&m, "comp"), count(&m, "solid_comp")), (1, 1));
@@ -389,10 +425,25 @@ fn deleting_the_component_drops_its_link_so_a_reused_id_is_safe() {
 #[test]
 fn converting_a_tagged_solid_to_a_mesh_takes_its_component_row_and_undo_returns_it() {
     let (mut m, l) = model();
-    m.apply_envelope_step(&env(vec![role_solid(0, &l, "blade", 0.0)])).unwrap();
-    let Ref::Id { id, .. } = solid_ids(&m)[0].clone() else { unreachable!() };
-    m.convert_kind(&ddc_model::ConvertRequest::new("solid", id, ddc_model::ConvertTo::Mesh)).unwrap();
+    m.apply_envelope_step(&env(vec![role_solid(0, &l, "blade", 0.0)]))
+        .unwrap();
+    let Ref::Id { id, .. } = solid_ids(&m)[0].clone() else {
+        unreachable!()
+    };
+    m.convert_kind(&ddc_model::ConvertRequest::new(
+        "solid",
+        id,
+        ddc_model::ConvertTo::Mesh,
+    ))
+    .unwrap();
     assert_eq!((count(&m, "comp"), count(&m, "solid_comp")), (0, 0));
     m.undo().unwrap();
-    assert_eq!((count(&m, "solid"), count(&m, "comp"), count(&m, "solid_comp")), (1, 1, 1));
+    assert_eq!(
+        (
+            count(&m, "solid"),
+            count(&m, "comp"),
+            count(&m, "solid_comp")
+        ),
+        (1, 1, 1)
+    );
 }

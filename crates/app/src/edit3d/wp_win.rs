@@ -7,14 +7,14 @@
 use super::plane::{Source, WorkPlane, World};
 use super::{Edit3d, Tool};
 use crate::editor::{Editor, OpFn};
-use ddc_render::glam::DVec3;
-use std::sync::Arc;
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
+use ddc_render::glam::DVec3;
 use ddc_ui::theme::space;
 use ddc_ui::widgets;
 use ddc_ui::Catalog;
 use std::cell::RefCell;
+use std::sync::Arc;
 
 #[derive(Default)]
 pub struct Win {
@@ -52,7 +52,11 @@ pub enum Act {
 
 /// Named plane `id` of the project.
 fn named(ed: &Editor, id: i64) -> Option<ddc_model::NamedPlane> {
-    ed.model.work_planes().ok()?.into_iter().find(|p| p.id == id)
+    ed.model
+        .work_planes()
+        .ok()?
+        .into_iter()
+        .find(|p| p.id == id)
 }
 
 /// One plane of the named list: the saved planes, then every level (horizontal) and every
@@ -108,7 +112,11 @@ pub fn entries(ed: &Editor, cat: &Catalog) -> Vec<Entry> {
         .work_planes()
         .unwrap_or_default()
         .iter()
-        .map(|p| Entry { source: Source::Named(p.id), name: p.name.clone(), plane: saved_plane(p) })
+        .map(|p| Entry {
+            source: Source::Named(p.id),
+            name: p.name.clone(),
+            plane: saved_plane(p),
+        })
         .collect();
     v.extend(ed.levels().into_iter().map(|(id, name, z)| Entry {
         source: Source::Level(id, 0.0),
@@ -118,7 +126,11 @@ pub fn entries(ed: &Editor, cat: &Catalog) -> Vec<Entry> {
     for g in ed.model.grids().unwrap_or_default() {
         if let Some(plane) = grid_plane(&g) {
             let name = cat.tf("view_cube.wp.grid", &[("name", &g.name)]);
-            v.push(Entry { source: Source::Grid(g.id), name, plane });
+            v.push(Entry {
+                source: Source::Grid(g.id),
+                name,
+                plane,
+            });
         }
     }
     v
@@ -133,7 +145,13 @@ pub fn resolve(ed: &Editor, source: Source) -> Option<World> {
             let z = ed.levels().into_iter().find(|l| l.0 == id)?.2;
             Some(level_plane(z + f64::from(off)))
         }
-        Source::Grid(id) => ed.model.grids().ok()?.iter().find(|g| g.id == id).and_then(grid_plane),
+        Source::Grid(id) => ed
+            .model
+            .grids()
+            .ok()?
+            .iter()
+            .find(|g| g.id == id)
+            .and_then(grid_plane),
         Source::Face | Source::Ref(_) => None,
     }
 }
@@ -142,14 +160,25 @@ pub fn resolve(ed: &Editor, source: Source) -> Option<World> {
 pub fn label(e: &Edit3d, ed: &Editor, cat: &Catalog) -> String {
     match e.plane.source {
         Source::Named(id) => named(ed, id).map_or_else(|| cat.t("view_cube.wp.face"), |p| p.name),
-        Source::Grid(id) => match ed.model.grids().unwrap_or_default().into_iter().find(|g| g.id == id) {
+        Source::Grid(id) => match ed
+            .model
+            .grids()
+            .unwrap_or_default()
+            .into_iter()
+            .find(|g| g.id == id)
+        {
             Some(g) => cat.tf("view_cube.wp.grid", &[("name", &g.name)]),
             None => cat.t("view_cube.wp.face"),
         },
         Source::Ref(id) => ref_name(ed, id, cat),
         Source::Level(..) if e.plane.is_horizontal() => {
             let (id, off) = level_of(e, ed);
-            let name = ed.levels().into_iter().find(|l| l.0 == id).map(|l| l.1).unwrap_or_default();
+            let name = ed
+                .levels()
+                .into_iter()
+                .find(|l| l.0 == id)
+                .map(|l| l.1)
+                .unwrap_or_default();
             let off = crate::units::display_length(off, ed.tool.units);
             cat.tf("view_cube.wp.level", &[("level", &name), ("offset", &off)])
         }
@@ -178,17 +207,22 @@ pub fn describe(e: &Edit3d, ed: &Editor, cat: &Catalog) -> String {
     match e.plane.source {
         Source::Level(..) if e.plane.is_horizontal() || !e.plane_user => {
             let (id, off) = level_of(e, ed);
-            let name = ed.levels().into_iter().find(|l| l.0 == id).map(|l| l.1).unwrap_or_default();
+            let name = ed
+                .levels()
+                .into_iter()
+                .find(|l| l.0 == id)
+                .map(|l| l.1)
+                .unwrap_or_default();
             if off.abs() < 1e-6 {
                 return cat.tf("cmd_buttons.wpw.now.on_level", &[("level", &name)]);
             }
             let off = crate::units::display_length(off, ed.tool.units);
             cat.tf("wpw.now.level", &[("level", &name), ("offset", &off)])
         }
-        Source::Ref(id) => {
-            cat.tf("wpw.now.ref", &[("name", &ref_name(ed, id, cat))])
+        Source::Ref(id) => cat.tf("wpw.now.ref", &[("name", &ref_name(ed, id, cat))]),
+        Source::Named(_) | Source::Grid(_) => {
+            cat.tf("view_cube.wp.now_named", &[("name", &label(e, ed, cat))])
         }
-        Source::Named(_) | Source::Grid(_) => cat.tf("view_cube.wp.now_named", &[("name", &label(e, ed, cat))]),
         _ => cat.t("wpw.now.face"),
     }
 }
@@ -226,7 +260,10 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
         }
         Act::Ref => {
             let rps = a.ed.model.ref_planes().unwrap_or_default();
-            let Some(wp) = rps.get(w.rp).and_then(|r| WorkPlane::vertical(r.0, r.1, r.2)) else {
+            let Some(wp) = rps
+                .get(w.rp)
+                .and_then(|r| WorkPlane::vertical(r.0, r.1, r.2))
+            else {
                 a.ed.status = Some(super::tr(ru, "e3d.wp.no_ref"));
                 return false;
             };
@@ -237,7 +274,11 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
         }
         Act::Face | Act::Points => {
             a.view3d = true;
-            a.view.e3.set_tool(if act == Act::Face { Tool::Face } else { Tool::Pick3 });
+            a.view.e3.set_tool(if act == Act::Face {
+                Tool::Face
+            } else {
+                Tool::Pick3
+            });
             return true;
         }
         Act::Named => {
@@ -246,7 +287,9 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
                 a.ed.status = Some(a.sh.cat.t("view_cube.wp.none"));
                 return false;
             };
-            a.view.e3.set_world_plane(&p.plane, p.source, a.ed.elevation);
+            a.view
+                .e3
+                .set_world_plane(&p.plane, p.source, a.ed.elevation);
         }
         Act::Save => return save(a, &w.name),
         Act::Delete => {
@@ -279,14 +322,18 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
 /// Saves the current plane as named plane `name` (one undo step) and works on it.
 pub fn save(a: &mut EditorApp, name: &str) -> bool {
     let e = &a.view.e3;
-    let pl = e.world_plane().unwrap_or_else(|| e.plane.to_world(a.ed.elevation));
+    let pl = e
+        .world_plane()
+        .unwrap_or_else(|| e.plane.to_world(a.ed.elevation));
     let (o, u, n) = (pl.origin.to_array(), pl.u.to_array(), pl.n.to_array());
     let Some(p) = ddc_model::NamedPlane::new(0, name, o, u, n) else {
         a.ed.status = Some(a.sh.cat.t("view_cube.wp.need_name"));
         return false;
     };
     let key = p.name.to_lowercase();
-    let op = OpFn(Arc::new(move |m: &mut ddc_model::Model| m.save_work_plane(&p).map(|_| ())));
+    let op = OpFn(Arc::new(move |m: &mut ddc_model::Model| {
+        m.save_work_plane(&p).map(|_| ())
+    }));
     if let Err(e) = a.ed.run_op(op) {
         let e = e.to_string();
         a.ed.status = Some(a.sh.cat.tf("view_cube.wp.failed", &[("e", &e)]));
@@ -296,7 +343,9 @@ pub fn save(a: &mut EditorApp, name: &str) -> bool {
     let Some(p) = list.iter().find(|p| p.name.to_lowercase() == key) else {
         return false;
     };
-    a.view.e3.set_world_plane(&pl, Source::Named(p.id), a.ed.elevation);
+    a.view
+        .e3
+        .set_world_plane(&pl, Source::Named(p.id), a.ed.elevation);
     a.ed.status = Some(a.sh.cat.tf("view_cube.wp.saved", &[("name", &p.name)]));
     true
 }
@@ -308,7 +357,9 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, e: &Edit3d, ed: &Editor, cat: &Catal
     let mut act = None;
     ui.add(egui::Label::new(cat.t("wpw.lead")).wrap());
     ui.add_space(space::XS);
-    kit::props(ui, "wpw.now", |ui| kit::kv(ui, &cat.t("wpw.now"), describe(e, ed, cat)));
+    kit::props(ui, "wpw.now", |ui| {
+        kit::kv(ui, &cat.t("wpw.now"), describe(e, ed, cat))
+    });
     ui.add_space(space::SM);
     kit::section_title(ui, cat.t("wpw.on_level"));
     let lv = ed.levels();
@@ -321,7 +372,18 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, e: &Edit3d, ed: &Editor, cat: &Catal
     let off = cat.t("wpw.offset");
     kit::labeled_row_id(ui, &off, |ui, lid| {
         let id = egui::Id::new("wpw.offset");
-        kit::len_field(ui, &th, id, &mut w.offset, ed.tool.units, -1000.0, 1000.0, ru, lid, &off);
+        kit::len_field(
+            ui,
+            &th,
+            id,
+            &mut w.offset,
+            ed.tool.units,
+            -1000.0,
+            1000.0,
+            ru,
+            lid,
+            &off,
+        );
     });
     if kit::secondary_button(ui, cat.t("wpw.set_level")).clicked() {
         act = Some(Act::Level);
@@ -346,7 +408,11 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, e: &Edit3d, ed: &Editor, cat: &Catal
     kit::section_title(ui, cat.t("view_cube.wp.named"));
     let list = entries(ed, cat);
     if list.is_empty() {
-        kit::empty_note(ui, cat.t("view_cube.wp.none"), Some(&cat.t("view_cube.wp.none_hint")));
+        kit::empty_note(
+            ui,
+            cat.t("view_cube.wp.none"),
+            Some(&cat.t("view_cube.wp.none_hint")),
+        );
     } else {
         let items: Vec<&str> = list.iter().map(|p| p.name.as_str()).collect();
         w.named = w.named.min(items.len() - 1);
@@ -374,7 +440,13 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, e: &Edit3d, ed: &Editor, cat: &Catal
             .show(ui, &th);
     });
     let can = !w.name.trim().is_empty();
-    if ui.add_enabled_ui(can, |ui| kit::secondary_button(ui, cat.t("view_cube.wp.save"))).inner.clicked() {
+    if ui
+        .add_enabled_ui(can, |ui| {
+            kit::secondary_button(ui, cat.t("view_cube.wp.save"))
+        })
+        .inner
+        .clicked()
+    {
         act = Some(Act::Save);
     }
     ui.add_space(space::SM);
@@ -399,7 +471,15 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, e: &Edit3d, ed: &Editor, cat: &Catal
 fn run(a: &mut EditorApp) {
     let (id, off) = level_of(&a.view.e3, &a.ed);
     let level = a.ed.levels().iter().position(|l| l.0 == id).unwrap_or(0);
-    WIN.with(|w| *w.borrow_mut() = Win { open: true, level, offset: off, rp: 0, ..Default::default() });
+    WIN.with(|w| {
+        *w.borrow_mut() = Win {
+            open: true,
+            level,
+            offset: off,
+            rp: 0,
+            ..Default::default()
+        }
+    });
 }
 
 pub fn open_for_layout(a: &mut EditorApp) {
@@ -422,7 +502,9 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     kit::Dialog::new("workplane", title, kit::DialogSize::Tool)
         .open(&mut open)
         .scroll_body()
-        .show(ctx, |ui| act = body(ui, &mut w, &a.view.e3, &a.ed, &a.sh.cat));
+        .show(ctx, |ui| {
+            act = body(ui, &mut w, &a.view.e3, &a.ed, &a.sh.cat)
+        });
     // picking a face or points happens in the 3D view: the window steps aside
     if let Some(x) = act {
         if apply(a, &w, x) && matches!(x, Act::Face | Act::Points) {
@@ -452,7 +534,13 @@ mod tests {
         a.ed.add_level("Upper", 3.0).unwrap();
         a.ed.set_level(l0);
         let up = a.ed.levels().iter().position(|l| l.1 == "Upper").unwrap();
-        let w = Win { open: true, level: up, offset: 1.2, rp: 0, ..Default::default() };
+        let w = Win {
+            open: true,
+            level: up,
+            offset: 1.2,
+            rp: 0,
+            ..Default::default()
+        };
         assert!(apply(&mut a, &w, Act::Level));
         let e = &a.view.e3;
         assert!(e.plane.is_horizontal());
@@ -470,8 +558,18 @@ mod tests {
     #[test]
     fn active_level_at_zero_is_the_default_plane() {
         let mut a = app(ddc_ui::Lang::En);
-        let i = a.ed.levels().iter().position(|l| l.0 == a.ed.level).unwrap();
-        let w = Win { open: true, level: i, offset: 0.0, rp: 0, ..Default::default() };
+        let i =
+            a.ed.levels()
+                .iter()
+                .position(|l| l.0 == a.ed.level)
+                .unwrap();
+        let w = Win {
+            open: true,
+            level: i,
+            offset: 0.0,
+            rp: 0,
+            ..Default::default()
+        };
         assert!(apply(&mut a, &w, Act::Level));
         assert!(!a.view.e3.plane_user);
     }
@@ -479,10 +577,23 @@ mod tests {
     #[test]
     fn reference_plane_is_vertical_and_missing_one_is_said() {
         let mut a = app(ddc_ui::Lang::En);
-        let w = Win { open: true, level: 0, offset: 0.0, rp: 0, ..Default::default() };
+        let w = Win {
+            open: true,
+            level: 0,
+            offset: 0.0,
+            rp: 0,
+            ..Default::default()
+        };
         assert!(!apply(&mut a, &w, Act::Ref));
-        assert!(a.ed.status.clone().unwrap_or_default().contains("reference"));
-        a.ed.model.add_ref_plane("Axis K", (0.0, 0.0), (0.0, 5.0)).unwrap();
+        assert!(a
+            .ed
+            .status
+            .clone()
+            .unwrap_or_default()
+            .contains("reference"));
+        a.ed.model
+            .add_ref_plane("Axis K", (0.0, 0.0), (0.0, 5.0))
+            .unwrap();
         a.ed.reload().unwrap();
         assert!(apply(&mut a, &w, Act::Ref));
         let p = a.view.e3.plane;
@@ -522,12 +633,22 @@ mod tests {
         a.ed.set_level(l0);
         let p0 = DVec3::new(0.0, 0.0, 1.0);
         let n = DVec3::new(0.0, -1.0, 1.0).normalize();
-        let pl = World { origin: p0, u: DVec3::X, n };
+        let pl = World {
+            origin: p0,
+            u: DVec3::X,
+            n,
+        };
         a.view.e3.set_world_plane(&pl, Source::Face, a.ed.elevation);
-        let w = Win { name: String::new(), ..Default::default() };
+        let w = Win {
+            name: String::new(),
+            ..Default::default()
+        };
         assert!(!apply(&mut a, &w, Act::Save), "a name is needed");
         let before = a.ed.undo_len();
-        let w = Win { name: " Ramp ".into(), ..Default::default() };
+        let w = Win {
+            name: " Ramp ".into(),
+            ..Default::default()
+        };
         assert!(apply(&mut a, &w, Act::Save));
         assert_eq!(a.ed.undo_len(), before + 1, "one undo step");
         let saved = a.ed.model.work_planes().unwrap();
@@ -538,13 +659,21 @@ mod tests {
         assert_eq!(label(&a.view.e3, &a.ed, &cat), "Ramp");
         // on the upper level the plane is the same plane of the model
         a.view.e3.plane_user = false;
-        let up = a.ed.levels().into_iter().find(|l| l.1 == "Upper").unwrap().0;
+        let up =
+            a.ed.levels()
+                .into_iter()
+                .find(|l| l.1 == "Upper")
+                .unwrap()
+                .0;
         a.ed.set_level(up);
         assert!(apply(&mut a, &Win::default(), Act::Named));
         let back = a.view.e3.world_plane().unwrap();
         assert!((back.origin - p0).length() < 1e-5, "{:?}", back.origin);
         assert!((back.n - n).length() < 1e-5);
-        assert!((f64::from(a.view.e3.plane.origin.z) - (1.0 - 3.0)).abs() < 1e-5, "scene z from Upper");
+        assert!(
+            (f64::from(a.view.e3.plane.origin.z) - (1.0 - 3.0)).abs() < 1e-5,
+            "scene z from Upper"
+        );
         // delete: one undo step, the plane stays and loses its name
         assert!(apply(&mut a, &Win::default(), Act::Delete));
         assert!(a.ed.model.work_planes().unwrap().is_empty());
@@ -577,31 +706,75 @@ mod tests {
             bubble_end: false,
         };
         let s = spec.clone();
-        a.ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| m.add_grid(&s).map(|_| ())))).unwrap();
-        let arc = ddc_model::GridSpec { name: Some("R".into()), bulge: 0.4, ..spec.clone() };
-        a.ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| m.add_grid(&arc).map(|_| ())))).unwrap();
+        a.ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| {
+            m.add_grid(&s).map(|_| ())
+        })))
+        .unwrap();
+        let arc = ddc_model::GridSpec {
+            name: Some("R".into()),
+            bulge: 0.4,
+            ..spec.clone()
+        };
+        a.ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| {
+            m.add_grid(&arc).map(|_| ())
+        })))
+        .unwrap();
         let cat = Catalog::new(ddc_ui::Lang::En);
         let list = entries(&a.ed, &cat);
         let names: Vec<&str> = list.iter().map(|e| e.name.as_str()).collect();
         let lname = a.ed.levels()[0].1.clone();
-        assert!(names.contains(&format!("Level {lname}").as_str()), "{names:?}");
-        assert!(names.contains(&"Grid B") && !names.contains(&"Grid R"), "an arc has no plane: {names:?}");
+        assert!(
+            names.contains(&format!("Level {lname}").as_str()),
+            "{names:?}"
+        );
+        assert!(
+            names.contains(&"Grid B") && !names.contains(&"Grid R"),
+            "an arc has no plane: {names:?}"
+        );
         let gi = names.iter().position(|n| *n == "Grid B").unwrap();
         let g = list[gi].plane;
-        assert!(g.n.z.abs() < 1e-9 && (g.n.x.abs() - 1.0).abs() < 1e-9, "vertical along the axis");
+        assert!(
+            g.n.z.abs() < 1e-9 && (g.n.x.abs() - 1.0).abs() < 1e-9,
+            "vertical along the axis"
+        );
         // work on the axis, then move it 3 m east: the plane and its plan trace follow
-        let w = Win { named: gi, ..Default::default() };
+        let w = Win {
+            named: gi,
+            ..Default::default()
+        };
         assert!(apply(&mut a, &w, Act::Named));
         crate::wp_views::sync(&mut a);
         assert_eq!(a.ed.work_plane.as_ref().unwrap().name, "Grid B");
-        let id = a.ed.model.grids().unwrap().iter().find(|g| g.name == "B").unwrap().id;
-        let moved = ddc_model::GridSpec { a: (5.0, 0.0), b: (5.0, 10.0), ..spec };
-        a.ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| m.update_grid(id, &moved)))).unwrap();
+        let id =
+            a.ed.model
+                .grids()
+                .unwrap()
+                .iter()
+                .find(|g| g.name == "B")
+                .unwrap()
+                .id;
+        let moved = ddc_model::GridSpec {
+            a: (5.0, 0.0),
+            b: (5.0, 10.0),
+            ..spec
+        };
+        a.ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| {
+            m.update_grid(id, &moved)
+        })))
+        .unwrap();
         crate::wp_views::sync(&mut a);
         let x = |a: &EditorApp| a.view.e3.world_plane().unwrap().origin.x;
         assert!((x(&a) - 5.0).abs() < 1e-9, "{}", x(&a));
-        let tr = crate::wp_views::plan_segment(&a.ed, ddc_geom::v2(-20.0, -20.0), ddc_geom::v2(20.0, 20.0)).unwrap();
-        assert!((tr.0.x - 5.0).abs() < 1e-6 && (tr.1.x - 5.0).abs() < 1e-6, "{tr:?}");
+        let tr = crate::wp_views::plan_segment(
+            &a.ed,
+            ddc_geom::v2(-20.0, -20.0),
+            ddc_geom::v2(20.0, 20.0),
+        )
+        .unwrap();
+        assert!(
+            (tr.0.x - 5.0).abs() < 1e-6 && (tr.1.x - 5.0).abs() < 1e-6,
+            "{tr:?}"
+        );
         a.ed.undo();
         crate::wp_views::sync(&mut a);
         assert!((x(&a) - 2.0).abs() < 1e-9, "undo moves it back");
@@ -609,24 +782,47 @@ mod tests {
         let up = a.ed.add_level("Upper", 3.0).unwrap();
         a.ed.set_level(l0);
         let ui = a.ed.levels().iter().position(|l| l.0 == up).unwrap();
-        let w = Win { level: ui, offset: 1.0, ..Default::default() };
+        let w = Win {
+            level: ui,
+            offset: 1.0,
+            ..Default::default()
+        };
         assert!(apply(&mut a, &w, Act::Level));
         crate::wp_views::sync(&mut a);
         assert!((a.view.e3.world_plane().unwrap().origin.z - 4.0).abs() < 1e-5);
-        a.ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| m.update_level(up, "Upper", 3.5)))).unwrap();
+        a.ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| {
+            m.update_level(up, "Upper", 3.5)
+        })))
+        .unwrap();
         crate::wp_views::sync(&mut a);
         assert!((a.view.e3.world_plane().unwrap().origin.z - 4.5).abs() < 1e-5);
     }
 
     #[test]
     fn named_plane_strings_exist_in_both_languages() {
-        let (en, ru) = (Catalog::new(ddc_ui::Lang::En), Catalog::new(ddc_ui::Lang::Ru));
+        let (en, ru) = (
+            Catalog::new(ddc_ui::Lang::En),
+            Catalog::new(ddc_ui::Lang::Ru),
+        );
         for k in [
-            "view_cube.wp.named", "view_cube.wp.none", "view_cube.wp.none_hint", "view_cube.wp.plane",
-            "view_cube.wp.use", "view_cube.wp.delete", "view_cube.wp.name", "view_cube.wp.name_hint",
-            "view_cube.wp.save", "view_cube.wp.saved", "view_cube.wp.deleted", "view_cube.wp.need_name",
-            "view_cube.wp.failed", "view_cube.wp.face", "view_cube.wp.level", "view_cube.wp.now_named",
-            "view_cube.wp.level_plane", "view_cube.wp.grid",
+            "view_cube.wp.named",
+            "view_cube.wp.none",
+            "view_cube.wp.none_hint",
+            "view_cube.wp.plane",
+            "view_cube.wp.use",
+            "view_cube.wp.delete",
+            "view_cube.wp.name",
+            "view_cube.wp.name_hint",
+            "view_cube.wp.save",
+            "view_cube.wp.saved",
+            "view_cube.wp.deleted",
+            "view_cube.wp.need_name",
+            "view_cube.wp.failed",
+            "view_cube.wp.face",
+            "view_cube.wp.level",
+            "view_cube.wp.now_named",
+            "view_cube.wp.level_plane",
+            "view_cube.wp.grid",
             "snap.work_plane",
         ] {
             assert_ne!(en.t(k), k, "{k}");

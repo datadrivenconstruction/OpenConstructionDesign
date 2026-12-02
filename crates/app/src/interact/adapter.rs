@@ -112,11 +112,19 @@ impl View3dAdapter {
         let right = v3(-sy, cy, 0.0);
         let fwd = -back;
         let up = right.cross(fwd);
-        let target = v3(cam.target.x as f64, cam.target.y as f64, cam.target.z as f64 + z0);
+        let target = v3(
+            cam.target.x as f64,
+            cam.target.y as f64,
+            cam.target.z as f64 + z0,
+        );
         let dist = cam.distance as f64;
         let tan = (cam.fov_y as f64 * 0.5).tan();
         // the virtual orthographic eye sits behind the near plane (`OrbitCamera::render_eye`)
-        let back_by = if cam.ortho { dist + 4.0 * cam.scene_radius as f64 + 10.0 } else { dist };
+        let back_by = if cam.ortho {
+            dist + 4.0 * cam.scene_radius as f64 + 10.0
+        } else {
+            dist
+        };
         View3dAdapter {
             eye: target + back * back_by,
             fwd,
@@ -137,7 +145,10 @@ impl View3dAdapter {
     }
 
     fn ndc(&self, s: [f64; 2]) -> (f64, f64) {
-        ((s[0] - self.min[0]) / self.size[0] * 2.0 - 1.0, 1.0 - (s[1] - self.min[1]) / self.size[1] * 2.0)
+        (
+            (s[0] - self.min[0]) / self.size[0] * 2.0 - 1.0,
+            1.0 - (s[1] - self.min[1]) / self.size[1] * 2.0,
+        )
     }
 }
 
@@ -150,10 +161,16 @@ impl ViewAdapter for View3dAdapter {
         let a = self.aspect();
         let ray = if self.ortho {
             let h = self.half_h;
-            Ray3 { o: self.eye + self.right * (x * h * a) + self.up * (y * h), d: self.fwd }
+            Ray3 {
+                o: self.eye + self.right * (x * h * a) + self.up * (y * h),
+                d: self.fwd,
+            }
         } else {
             let d = self.fwd + self.right * (x * self.tan * a) + self.up * (y * self.tan);
-            Ray3 { o: self.eye, d: d.normalized() }
+            Ray3 {
+                o: self.eye,
+                d: d.normalized(),
+            }
         };
         let at = self.plane.hit(&ray).unwrap_or(ray.at(1.0));
         Pointer {
@@ -173,11 +190,20 @@ impl ViewAdapter for View3dAdapter {
         }
         let a = self.aspect();
         let (x, y) = if self.ortho {
-            (d.dot(self.right) / (self.half_h * a), d.dot(self.up) / self.half_h)
+            (
+                d.dot(self.right) / (self.half_h * a),
+                d.dot(self.up) / self.half_h,
+            )
         } else {
-            (d.dot(self.right) / (depth * self.tan * a), d.dot(self.up) / (depth * self.tan))
+            (
+                d.dot(self.right) / (depth * self.tan * a),
+                d.dot(self.up) / (depth * self.tan),
+            )
         };
-        Some([self.min[0] + (x + 1.0) * 0.5 * self.size[0], self.min[1] + (1.0 - y) * 0.5 * self.size[1]])
+        Some([
+            self.min[0] + (x + 1.0) * 0.5 * self.size[0],
+            self.min[1] + (1.0 - y) * 0.5 * self.size[1],
+        ])
     }
     fn px_per_m(&self, at: V3) -> f64 {
         let half_px = self.size[1] * 0.5;
@@ -203,9 +229,22 @@ pub struct SectionAdapter {
 
 impl SectionAdapter {
     /// `None` for a section line of zero length.
-    pub fn new(view: i64, a: V2, b: V2, center: V2, scale: f64, canvas: [f64; 2]) -> Option<SectionAdapter> {
+    pub fn new(
+        view: i64,
+        a: V2,
+        b: V2,
+        center: V2,
+        scale: f64,
+        canvas: [f64; 2],
+    ) -> Option<SectionAdapter> {
         let plane = WorkPlane::vertical(Source::View(view), a, b)?;
-        Some(SectionAdapter { view, center, scale, canvas, plane })
+        Some(SectionAdapter {
+            view,
+            center,
+            scale,
+            canvas,
+            plane,
+        })
     }
 
     /// Drawing coordinates (s, z) of a screen position.
@@ -224,7 +263,10 @@ impl ViewAdapter for SectionAdapter {
     fn pointer_at(&self, s: [f64; 2]) -> Pointer {
         let w = self.plane.from_uv(self.to_drawing(s));
         Pointer {
-            ray: Ray3 { o: w - self.plane.n * SECTION_EYE, d: self.plane.n },
+            ray: Ray3 {
+                o: w - self.plane.n * SECTION_EYE,
+                d: self.plane.n,
+            },
             plane: self.plane,
             px_per_m: self.scale,
             view: self.kind(),
@@ -256,7 +298,13 @@ mod tests {
     }
 
     fn plan() -> PlanAdapter {
-        PlanAdapter { center: v2(0.0, 0.0), scale: 100.0, canvas: [0.0, 0.0], level: 1, z: 3.0 }
+        PlanAdapter {
+            center: v2(0.0, 0.0),
+            scale: 100.0,
+            canvas: [0.0, 0.0],
+            level: 1,
+            z: 3.0,
+        }
     }
 
     fn cam(ortho: bool) -> ddc_render::OrbitCamera {
@@ -272,11 +320,25 @@ mod tests {
 
     /// 3D view of the level at elevation 3 (scene origin there), work plane on the level.
     fn view3d(ortho: bool) -> View3dAdapter {
-        View3dAdapter::new(&cam(ortho), [10.0, 20.0], [800.0, 600.0], 3.0, WorkPlane::level(1, 3.0))
+        View3dAdapter::new(
+            &cam(ortho),
+            [10.0, 20.0],
+            [800.0, 600.0],
+            3.0,
+            WorkPlane::level(1, 3.0),
+        )
     }
 
     fn section() -> SectionAdapter {
-        SectionAdapter::new(7, v2(1.45, -1.0), v2(1.45, 5.0), v2(0.0, 0.0), 100.0, [0.0, 0.0]).unwrap()
+        SectionAdapter::new(
+            7,
+            v2(1.45, -1.0),
+            v2(1.45, 5.0),
+            v2(0.0, 0.0),
+            100.0,
+            [0.0, 0.0],
+        )
+        .unwrap()
     }
 
     #[test]
@@ -319,7 +381,12 @@ mod tests {
     #[test]
     fn roundtrip_project_pointer() {
         let adapters: [&dyn ViewAdapter; 4] = [&plan(), &view3d(false), &view3d(true), &section()];
-        let world = [v3(0.0, 0.0, 3.0), v3(4.0, -3.0, 3.0), v3(1.45, 2.0, 3.0), v3(-2.5, 6.0, 3.0)];
+        let world = [
+            v3(0.0, 0.0, 3.0),
+            v3(4.0, -3.0, 3.0),
+            v3(1.45, 2.0, 3.0),
+            v3(-2.5, 6.0, 3.0),
+        ];
         for a in adapters {
             for &w in &world {
                 // model → screen → model, f64 all the way
@@ -338,7 +405,11 @@ mod tests {
                 // screen → model → screen through the f32 screen of the UI
                 let s32 = a.project(w).unwrap();
                 let again = a.project(a.pointer(s32).point().unwrap()).unwrap();
-                assert!((again[0] - s32[0]).abs() <= 1e-3 && (again[1] - s32[1]).abs() <= 1e-3, "{:?}", a.kind());
+                assert!(
+                    (again[0] - s32[0]).abs() <= 1e-3 && (again[1] - s32[1]).abs() <= 1e-3,
+                    "{:?}",
+                    a.kind()
+                );
             }
         }
     }
@@ -348,13 +419,26 @@ mod tests {
         // the f64 ray agrees with the renderer's f32 ray to float precision
         for ortho in [false, true] {
             let c = cam(ortho);
-            let a = View3dAdapter::new(&c, [0.0, 0.0], [800.0, 600.0], 0.0, WorkPlane::level(0, 0.0));
+            let a = View3dAdapter::new(
+                &c,
+                [0.0, 0.0],
+                [800.0, 600.0],
+                0.0,
+                WorkPlane::level(0, 0.0),
+            );
             let r32 = c.ray(0.25, -0.4, 800.0 / 600.0);
             let p = a.pointer_at([(0.25 + 1.0) * 400.0, (1.0 + 0.4) * 300.0]);
             let d = v3(r32.dir.x as f64, r32.dir.y as f64, r32.dir.z as f64);
             assert!(close(p.ray.d, d, 1e-5), "ortho={ortho}");
-            let o = v3(r32.origin.x as f64, r32.origin.y as f64, r32.origin.z as f64);
-            assert!((o - p.ray.o).cross(p.ray.d).len() < 1e-3, "same line, ortho={ortho}");
+            let o = v3(
+                r32.origin.x as f64,
+                r32.origin.y as f64,
+                r32.origin.z as f64,
+            );
+            assert!(
+                (o - p.ray.o).cross(p.ray.d).len() < 1e-3,
+                "same line, ortho={ortho}"
+            );
         }
     }
 

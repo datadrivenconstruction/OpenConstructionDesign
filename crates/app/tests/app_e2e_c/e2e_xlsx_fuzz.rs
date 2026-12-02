@@ -15,9 +15,7 @@ use std::path::{Path, PathBuf};
 
 use ddc_app::editor::Editor;
 use ddc_app::elem::sheets::families;
-use ddc_io::xlsx::{
-    self, FamDim, FamilySheet, ImportOptions, Report, TableCell as C, Units,
-};
+use ddc_io::xlsx::{self, FamDim, FamilySheet, ImportOptions, Report, TableCell as C, Units};
 use ddc_model::{
     BeamJoin, BeamSpec, ColumnSpec, CurtainSpec, GridLines, Just, LayerSpec, MullionSection,
     OpeningSpec, RoomSpec, SlabSpec, WallSpec,
@@ -574,14 +572,18 @@ impl Plan {
     }
 
     fn edit_layers(&mut self, sheet: &str, den: usize) {
-        let (cm, ct) = (self.col(sheet, "material"), self.col(sheet, "thickness [m]"));
+        let (cm, ct) = (
+            self.col(sheet, "material"),
+            self.col(sheet, "thickness [m]"),
+        );
         for r in 1..self.n(sheet) {
             if self.chance(den) {
                 let m = MATERIALS[self.rng.below(MATERIALS.len())];
                 self.put_text(sheet, r, cm, m);
             }
             if self.chance(den) {
-                let v = self.numv(sheet, r, "thickness [m]") + 0.01 * (1 + self.rng.below(5)) as f64;
+                let v =
+                    self.numv(sheet, r, "thickness [m]") + 0.01 * (1 + self.rng.below(5)) as f64;
                 self.put_num(sheet, r, ct, v);
             }
         }
@@ -658,7 +660,9 @@ impl Plan {
         for r in 1..self.n(s) {
             let wall = self.numv(s, r, "wall_id") as i64;
             let l = len.get(&wall).copied().unwrap_or(4.0);
-            let kind = text_of(&self.want(s, r, "kind")).trim().to_ascii_lowercase();
+            let kind = text_of(&self.want(s, r, "kind"))
+                .trim()
+                .to_ascii_lowercase();
             if self.chance(den) {
                 let w = 0.5 + 0.1 * self.rng.below(8) as f64;
                 if self.numv(s, r, "along [m]") + w <= l - 0.1 {
@@ -722,7 +726,13 @@ impl Plan {
             if self.chance(den) {
                 let k = self.next();
                 if k % 2 == 0 {
-                    self.try_put(s, r, cu, C::Num((200 + k) as f64), C::Text(format!("{}", 200 + k)));
+                    self.try_put(
+                        s,
+                        r,
+                        cu,
+                        C::Num((200 + k) as f64),
+                        C::Text(format!("{}", 200 + k)),
+                    );
                 } else {
                     self.put_text(s, r, cu, &format!("R{k}"));
                 }
@@ -770,7 +780,10 @@ impl Plan {
                 let cur = text_of(&self.want(s, r, outline));
                 let (dx, dy) = (self.step(5), self.step(5));
                 if let Some(p) = pts_of(&cur) {
-                    let t: Vec<String> = p.iter().map(|q| format!("{} {}", q.0 + dx, q.1 + dy)).collect();
+                    let t: Vec<String> = p
+                        .iter()
+                        .map(|q| format!("{} {}", q.0 + dx, q.1 + dy))
+                        .collect();
                     self.put_text(s, r, cp, &t.join("; "));
                 }
             }
@@ -835,7 +848,8 @@ impl Plan {
                         v
                     }
                     FamDim::Type(_) => {
-                        let others: Vec<i64> = mts.iter().copied().filter(|&m| m as f64 != cur).collect();
+                        let others: Vec<i64> =
+                            mts.iter().copied().filter(|&m| m as f64 != cur).collect();
                         match self.rng.pick(&others) {
                             Some(m) => m as f64,
                             None => continue,
@@ -889,7 +903,10 @@ impl Plan {
                 self.edit_curtains(den);
             }
         }
-        for fam in fams.iter().filter(|f| f.sheet == "Columns" || f.sheet == "Beams") {
+        for fam in fams
+            .iter()
+            .filter(|f| f.sheet == "Columns" || f.sheet == "Beams")
+        {
             for den in [2, 1] {
                 if self.count(fam.sheet) == 0 {
                     self.edit_family(fam, mts, den);
@@ -980,7 +997,9 @@ impl Plan {
         self.bad_cell("Slabs", "offset [m]", &text("high"));
         self.bad_cell("Openings", "sill [m]", &num(-0.3));
         self.bad_cell("Openings", "along [m]", &text("far"));
-        self.bad_cell("Curtain walls", "ax [m]", &|c: &C| C::Num(num_of(c).unwrap_or(0.0) + 1.0));
+        self.bad_cell("Curtain walls", "ax [m]", &|c: &C| {
+            C::Num(num_of(c).unwrap_or(0.0) + 1.0)
+        });
         for (sheet, bad) in [("Columns", C::Text("far".into())), ("Beams", C::Num(2.0e4))] {
             if let Some(fam) = fams.iter().find(|f| f.sheet == sheet) {
                 if let Some(fc) = fam.cols.iter().find(|c| c.dim == FamDim::Len) {
@@ -997,7 +1016,11 @@ impl Plan {
 
     fn addr(&self, k: &Key) -> Addr {
         let s = &self.orig[self.si(&k.0)];
-        (k.0.clone(), k.1 as u32 + s.origin.0 + 1, k.2 as u32 + s.origin.1 + 1)
+        (
+            k.0.clone(),
+            k.1 as u32 + s.origin.0 + 1,
+            k.2 as u32 + s.origin.1 + 1,
+        )
     }
 
     fn valid_addrs(&self) -> BTreeSet<Addr> {
@@ -1036,11 +1059,23 @@ fn prepare(seed: u64, tag: &str, with_bad: bool) -> Run {
     if with_bad {
         plan.bad_edits(&fams);
     }
-    let missing: Vec<&str> = EDITED.iter().copied().filter(|s| plan.count(s) == 0).collect();
-    assert!(missing.is_empty(), "seed {seed}: setup made no edit on {missing:?}");
+    let missing: Vec<&str> = EDITED
+        .iter()
+        .copied()
+        .filter(|s| plan.count(s) == 0)
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "seed {seed}: setup made no edit on {missing:?}"
+    );
     let book = ec::temp_file(&format!("fz_{tag}_{seed}_book.xlsx"));
     write_grids(&book, &plan.book).unwrap();
-    Run { ed, fams, plan, book }
+    Run {
+        ed,
+        fams,
+        plan,
+        book,
+    }
 }
 
 fn preview(ed: &mut Editor, book: &Path, fams: &[FamilySheet]) -> Report {
@@ -1053,7 +1088,8 @@ fn preview(ed: &mut Editor, book: &Path, fams: &[FamilySheet]) -> Report {
 }
 
 fn apply(ed: &mut Editor, rep: &Report) {
-    ed.apply_xlsx_props(rep.batch(), rep.props.clone(), "fuzz").unwrap();
+    ed.apply_xlsx_props(rep.batch(), rep.props.clone(), "fuzz")
+        .unwrap();
     assert_clean(&ed.model, "after the book is applied");
 }
 
@@ -1071,7 +1107,11 @@ fn fail(seed: u64, what: &str, problems: &[String]) {
     panic!(
         "seed {seed}: {what}: {} problems\n{}",
         problems.len(),
-        shown.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("\n")
+        shown
+            .iter()
+            .map(|s| s.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
     );
 }
 
@@ -1094,10 +1134,17 @@ fn check_preview(rep: &Report, plan: &Plan) -> Vec<String> {
         ));
     }
     if rep.skipped() != want_rej.len() {
-        out.push(format!("skipped() is {}, want {}", rep.skipped(), want_rej.len()));
+        out.push(format!(
+            "skipped() is {}, want {}",
+            rep.skipped(),
+            want_rej.len()
+        ));
     }
     if !rep.conflicts.is_empty() {
-        out.push(format!("conflicts on a book of the current model: {:?}", rep.conflicts));
+        out.push(format!(
+            "conflicts on a book of the current model: {:?}",
+            rep.conflicts
+        ));
     }
     let want = plan.valid_addrs();
     let got: Vec<Addr> = rep
@@ -1137,7 +1184,11 @@ fn compare(plan: &Plan, got: &[SheetGrid], fams: &[FamilySheet], part: Part) -> 
     let mut out = vec![];
     let names = |g: &[SheetGrid]| g.iter().map(|s| s.name.clone()).collect::<Vec<_>>();
     if names(got) != names(&plan.orig[..]) {
-        out.push(format!("sheets differ: {:?} vs {:?}", names(got), names(&plan.orig[..])));
+        out.push(format!(
+            "sheets differ: {:?} vs {:?}",
+            names(got),
+            names(&plan.orig[..])
+        ));
     }
     for o in &plan.orig {
         let Some(g) = got.iter().find(|s| s.name == o.name) else {
@@ -1153,9 +1204,15 @@ fn compare(plan: &Plan, got: &[SheetGrid], fams: &[FamilySheet], part: Part) -> 
             continue;
         }
         if g.rows.len() != o.rows.len() {
-            out.push(format!("{}: {} rows, was {}", o.name, g.rows.len(), o.rows.len()));
+            out.push(format!(
+                "{}: {} rows, was {}",
+                o.name,
+                g.rows.len(),
+                o.rows.len()
+            ));
         }
-        let by_key: BTreeMap<String, usize> = (1..g.rows.len()).map(|r| (row_key(g, r), r)).collect();
+        let by_key: BTreeMap<String, usize> =
+            (1..g.rows.len()).map(|r| (row_key(g, r), r)).collect();
         for r in 1..o.rows.len() {
             let Some(&gr) = by_key.get(&row_key(o, r)) else {
                 out.push(format!("{}: element {} is gone", o.name, row_key(o, r)));
@@ -1176,7 +1233,11 @@ fn compare(plan: &Plan, got: &[SheetGrid], fams: &[FamilySheet], part: Part) -> 
                         "{}[{}] {h}: want {want:?}, got {have:?} ({})",
                         o.name,
                         row_key(o, r),
-                        if edited { "edited cell" } else { "untouched cell" }
+                        if edited {
+                            "edited cell"
+                        } else {
+                            "untouched cell"
+                        }
                     ));
                 }
             }
@@ -1191,10 +1252,18 @@ fn valid_round(seed: u64, tag: &str, part: Part) {
     let before = dump_data(&run.ed.model);
     let rep = preview(&mut run.ed, &run.book, &run.fams);
     fail(seed, "preview", &check_preview(&rep, &run.plan));
-    assert_same(&dump_data(&run.ed.model), &before, "preview changes nothing");
+    assert_same(
+        &dump_data(&run.ed.model),
+        &before,
+        "preview changes nothing",
+    );
     apply(&mut run.ed, &rep);
     let back = reexport(&run.ed, &run.fams, seed, tag);
-    fail(seed, "re-export", &compare(&run.plan, &back, &run.fams, part));
+    fail(
+        seed,
+        "re-export",
+        &compare(&run.plan, &back, &run.fams, part),
+    );
 }
 
 /// Valid and bad cells: bad ones refused alone, the rest applied, bad cells keep the model value.
@@ -1203,10 +1272,18 @@ fn bad_round(seed: u64, tag: &str) {
     let before = dump_data(&run.ed.model);
     let rep = preview(&mut run.ed, &run.book, &run.fams);
     fail(seed, "preview", &check_preview(&rep, &run.plan));
-    assert_same(&dump_data(&run.ed.model), &before, "preview changes nothing");
+    assert_same(
+        &dump_data(&run.ed.model),
+        &before,
+        "preview changes nothing",
+    );
     apply(&mut run.ed, &rep);
     let back = reexport(&run.ed, &run.fams, seed, tag);
-    fail(seed, "re-export", &compare(&run.plan, &back, &run.fams, Part::All));
+    fail(
+        seed,
+        "re-export",
+        &compare(&run.plan, &back, &run.fams, Part::All),
+    );
 }
 
 /// One undo restores the whole model; redo brings the edits back; a second undo restores again.
@@ -1218,19 +1295,41 @@ fn undo_round(seed: u64, tag: &str, with_bad: bool) {
     fail(seed, "preview", &check_preview(&rep, &run.plan));
     apply(&mut run.ed, &rep);
     let after = dump_data(&run.ed.model);
-    assert_ne!(data_hash(&run.ed.model), h0, "seed {seed}: the book changed nothing");
-    assert!(run.ed.can_undo(), "seed {seed}: the book is not an undo step");
+    assert_ne!(
+        data_hash(&run.ed.model),
+        h0,
+        "seed {seed}: the book changed nothing"
+    );
+    assert!(
+        run.ed.can_undo(),
+        "seed {seed}: the book is not an undo step"
+    );
     run.ed.undo();
     assert_clean(&run.ed.model, "after undo");
-    assert_eq!(data_hash(&run.ed.model), h0, "seed {seed}: one undo left a different model");
-    assert_same(&dump_data(&run.ed.model), &before, "one undo of the whole book");
-    assert!(!run.ed.can_undo(), "seed {seed}: the book took more than one undo step");
+    assert_eq!(
+        data_hash(&run.ed.model),
+        h0,
+        "seed {seed}: one undo left a different model"
+    );
+    assert_same(
+        &dump_data(&run.ed.model),
+        &before,
+        "one undo of the whole book",
+    );
+    assert!(
+        !run.ed.can_undo(),
+        "seed {seed}: the book took more than one undo step"
+    );
     assert!(run.ed.can_redo(), "seed {seed}: nothing to redo after undo");
     run.ed.redo();
     assert_clean(&run.ed.model, "after redo");
     assert_same(&dump_data(&run.ed.model), &after, "redo of the whole book");
     run.ed.undo();
-    assert_eq!(data_hash(&run.ed.model), h0, "seed {seed}: second undo left a different model");
+    assert_eq!(
+        data_hash(&run.ed.model),
+        h0,
+        "seed {seed}: second undo left a different model"
+    );
 }
 
 // ---------------------------------------------------------------- tests

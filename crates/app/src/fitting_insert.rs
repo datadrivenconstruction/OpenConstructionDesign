@@ -50,7 +50,11 @@ pub fn other_dns(s: &RunSpec) -> Vec<u32> {
     let Some(mat) = s.material else {
         return vec![];
     };
-    mat.sizes().into_iter().map(|z| z.dn).filter(|dn| Some(*dn) != s.dn).collect()
+    mat.sizes()
+        .into_iter()
+        .map(|z| z.dn)
+        .filter(|dn| Some(*dn) != s.dn)
+        .collect()
 }
 
 /// The editor for run `id`: a transition at mid-length, one size down.
@@ -59,7 +63,9 @@ pub fn win_for(ed: &Editor, id: i64) -> Result<Win, Error> {
     let len = ddc_model::run_axis_length(&s);
     let dns = other_dns(&s);
     // the next smaller catalog size, else the first other one
-    let dn = s.dn.and_then(|d| dns.iter().rposition(|x| *x < d)).unwrap_or(0);
+    let dn =
+        s.dn.and_then(|d| dns.iter().rposition(|x| *x < d))
+            .unwrap_or(0);
     let (w, h) = s.section.shape.wh();
     Ok(Win {
         open: true,
@@ -102,7 +108,9 @@ pub fn apply(ed: &mut Editor, w: &Win) -> Result<(), Error> {
                 MepNewSize::Shape(new_shape(s.section.shape, w.w, w.h))
             };
             let at = w.at;
-            ed.run_op(OpFn(Arc::new(move |m| m.mep_insert_transition(run, at, size).map(drop))))
+            ed.run_op(OpFn(Arc::new(move |m| {
+                m.mep_insert_transition(run, at, size).map(drop)
+            })))
         }
     }
 }
@@ -139,7 +147,18 @@ fn transition_rows(
     let u = ed.tool.units;
     let at = cat.t("fit.at");
     kit::labeled_row_id(ui, &at, |ui, lid| {
-        kit::len_field(ui, &th, egui::Id::new("fit.at"), &mut w.at, u, 0.0, len, ru, lid, &at);
+        kit::len_field(
+            ui,
+            &th,
+            egui::Id::new("fit.at"),
+            &mut w.at,
+            u,
+            0.0,
+            len,
+            ru,
+            lid,
+            &at,
+        );
     });
     if s.section.domain == Domain::Pipe {
         let dns = other_dns(s);
@@ -158,12 +177,34 @@ fn transition_rows(
     let round = matches!(s.section.shape, Shape::Round { .. });
     let wl = cat.t(if round { "fit.diameter" } else { "fit.width" });
     kit::labeled_row_id(ui, &wl, |ui, lid| {
-        kit::len_field(ui, &th, egui::Id::new("fit.w"), &mut w.w, u, 0.005, 10.0, ru, lid, &wl);
+        kit::len_field(
+            ui,
+            &th,
+            egui::Id::new("fit.w"),
+            &mut w.w,
+            u,
+            0.005,
+            10.0,
+            ru,
+            lid,
+            &wl,
+        );
     });
     if !round {
         let hl = cat.t("fit.height");
         kit::labeled_row_id(ui, &hl, |ui, lid| {
-            kit::len_field(ui, &th, egui::Id::new("fit.h"), &mut w.h, u, 0.005, 10.0, ru, lid, &hl);
+            kit::len_field(
+                ui,
+                &th,
+                egui::Id::new("fit.h"),
+                &mut w.h,
+                u,
+                0.005,
+                10.0,
+                ru,
+                lid,
+                &hl,
+            );
         });
     }
 }
@@ -239,7 +280,13 @@ fn selected_run(ed: &Editor) -> Option<i64> {
     let runs: Vec<i64> = ed
         .selection
         .iter()
-        .filter_map(|s| if let Sel::Mep(id) = s { Some(*id) } else { None })
+        .filter_map(|s| {
+            if let Sel::Mep(id) = s {
+                Some(*id)
+            } else {
+                None
+            }
+        })
         .collect();
     match runs[..] {
         [id] if ed.model.mep_run(id).is_ok() => Some(id),
@@ -274,10 +321,14 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         return;
     }
     let (mut open, mut close) = (true, false);
-    kit::Dialog::new("mep_fitting", a.sh.cat.t("cmd.ctx.mep.fitting"), kit::DialogSize::Form)
-        .open(&mut open)
-        .scroll_body()
-        .show(ctx, |ui| close = body(ui, &mut w, &mut a.ed, &a.sh.cat));
+    kit::Dialog::new(
+        "mep_fitting",
+        a.sh.cat.t("cmd.ctx.mep.fitting"),
+        kit::DialogSize::Form,
+    )
+    .open(&mut open)
+    .scroll_body()
+    .show(ctx, |ui| close = body(ui, &mut w, &mut a.ed, &a.sh.cat));
     w.open = open && !close;
     WIN.with(|s| *s.borrow_mut() = w);
 }
@@ -290,7 +341,10 @@ pub fn register(a: &mut EditorApp) {
 #[cfg(test)]
 pub(crate) fn test_duct(ed: &mut Editor) -> i64 {
     use ddc_geom::mep::{Section, SystemKind};
-    let sa = ed.model.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let sa = ed
+        .model
+        .add_mep_system("SA", SystemKind::SupplyAir)
+        .unwrap();
     let sec = Section::new(Domain::Duct, Shape::Round { d: 0.4 });
     let spec = RunSpec::new(sa, ed.level, sec, vec![(0.0, 0.0, 3.0), (8.0, 0.0, 3.0)]);
     let r = ed.model.add_mep_run(&spec).unwrap();
@@ -336,7 +390,10 @@ mod tests {
         let dns = other_dns(&ed.model.mep_run(r).unwrap());
         assert!(!dns.contains(&100));
         let dn = dns[w.dn];
-        assert!(dn < 100 && dns.iter().filter(|d| **d < 100).all(|d| *d <= dn), "{dn}");
+        assert!(
+            dn < 100 && dns.iter().filter(|d| **d < 100).all(|d| *d <= dn),
+            "{dn}"
+        );
         apply(&mut ed, &w).unwrap();
         let b = ed.model.mep_runs(None).unwrap()[1];
         assert_eq!(ed.model.mep_run(b).unwrap().dn, Some(dn));
@@ -390,11 +447,32 @@ mod tests {
         for lang in [Lang::En, Lang::Ru] {
             let cat = Catalog::new(lang);
             for k in [
-                "fit.lead", "fit.size", "fit.length", "fit.transition", "fit.cap", "fit.at",
-                "fit.new_dn", "fit.diameter", "fit.width", "fit.height", "fit.insert",
-                "fit.start", "fit.end", "fit.which_end", "fit.capped", "fit.open", "fit.now",
-                "fit.uncap", "fit.add_cap", "fit.err.one", "fit.err.other", "mep.err.cut_ends",
-                "mep.err.cut_device", "mep.err.same_size", "mep.err.no_size", "mep.err.no_room",
+                "fit.lead",
+                "fit.size",
+                "fit.length",
+                "fit.transition",
+                "fit.cap",
+                "fit.at",
+                "fit.new_dn",
+                "fit.diameter",
+                "fit.width",
+                "fit.height",
+                "fit.insert",
+                "fit.start",
+                "fit.end",
+                "fit.which_end",
+                "fit.capped",
+                "fit.open",
+                "fit.now",
+                "fit.uncap",
+                "fit.add_cap",
+                "fit.err.one",
+                "fit.err.other",
+                "mep.err.cut_ends",
+                "mep.err.cut_device",
+                "mep.err.same_size",
+                "mep.err.no_size",
+                "mep.err.no_room",
             ] {
                 assert_ne!(cat.t(k), k, "{lang:?} {k}");
             }

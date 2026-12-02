@@ -40,22 +40,38 @@ fn g_suite_scripted_cases_run_and_their_targeted_oracles_pass() {
             }],
             vec![Script::Text("done".into())],
         ]);
-        let made = Made { provider, replay: None, rec: None };
+        let made = Made {
+            provider,
+            replay: None,
+            rec: None,
+        };
         let m = run_case(&case, &made, &opts(), None);
         assert!(m.ran(), "{id}: {}", m.note);
         total += 1;
         passed += usize::from(m.pass());
         oracles += m.oracles.iter().filter(|o| o.pass).count();
         let n = m.oracles.len();
-        eprintln!("G-suite {id}: {:?}, oracles {}/{n}", m.status, m.oracles.iter().filter(|o| o.pass).count());
+        eprintln!(
+            "G-suite {id}: {:?}, oracles {}/{n}",
+            m.status,
+            m.oracles.iter().filter(|o| o.pass).count()
+        );
         for o in m.oracles.iter().filter(|o| !o.pass) {
-            eprintln!("  fail {}: expected {}, measured {}", o.name, o.expected, o.measured);
+            eprintln!(
+                "  fail {}: expected {}, measured {}",
+                o.name, o.expected, o.measured
+            );
         }
         for want in *must {
             let o = m.oracles.iter().find(|o| o.name.contains(want));
-            targeted.push(format!("{id} {want}: {}", o.map_or("missing".into(), |o| format!("{} ({})", o.pass, o.measured))));
+            targeted.push(format!(
+                "{id} {want}: {}",
+                o.map_or("missing".into(), |o| format!("{} ({})", o.pass, o.measured))
+            ));
             assert!(o.is_some_and(|o| o.pass), "{id}: oracle `{want}` {o:?}");
         }
     }
-    eprintln!("G-suite scripted: {passed}/{total} cases pass, {oracles} oracles pass; {targeted:?}");
+    eprintln!(
+        "G-suite scripted: {passed}/{total} cases pass, {oracles} oracles pass; {targeted:?}"
+    );
 }

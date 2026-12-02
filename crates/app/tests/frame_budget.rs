@@ -100,14 +100,20 @@ fn run(k: usize) {
     let first = frame(&mut a, &ctx, &mut t, vec![]);
     assert!(first > 0, "the statement counter sees nothing");
     for i in 0..2 {
-        idle(&format!("empty selection, frame {}", i + 2), frame(&mut a, &ctx, &mut t, vec![]));
+        idle(
+            &format!("empty selection, frame {}", i + 2),
+            frame(&mut a, &ctx, &mut t, vec![]),
+        );
     }
 
     // a selected wall: the properties panel shows its rows
     a.ed.selection = vec![Sel::Wall(wall)];
     frame(&mut a, &ctx, &mut t, vec![]);
     for i in 0..2 {
-        idle(&format!("wall selected, frame {}", i + 2), frame(&mut a, &ctx, &mut t, vec![]));
+        idle(
+            &format!("wall selected, frame {}", i + 2),
+            frame(&mut a, &ctx, &mut t, vec![]),
+        );
     }
 
     // a hover over one spot: the first frame may look, the repeats must not
@@ -115,10 +121,17 @@ fn run(k: usize) {
     frame(&mut a, &ctx, &mut t, hover);
     frame(&mut a, &ctx, &mut t, vec![]);
     for i in 0..2 {
-        idle(&format!("hover, repeat {}", i + 1), frame(&mut a, &ctx, &mut t, vec![]));
+        idle(
+            &format!("hover, repeat {}", i + 1),
+            frame(&mut a, &ctx, &mut t, vec![]),
+        );
     }
 
-    assert_eq!(ddc_app::ui_is_ru(), ru, "the test must not flip the UI language");
+    assert_eq!(
+        ddc_app::ui_is_ru(),
+        ru,
+        "the test must not flip the UI language"
+    );
 }
 
 /// The options tab of the AI panel with a stored option, and a selected wall whose project
@@ -148,7 +161,10 @@ fn idle_frames_with_ai_options_and_locked_params() {
             value: Some(ddc_model::PVal::Text("EI30".into())),
         }])
         .unwrap();
-    assert_eq!(ed.model.set_param_lock(&[("wall", wall, "Fire")]).unwrap(), 1);
+    assert_eq!(
+        ed.model.set_param_lock(&[("wall", wall, "Fire")]).unwrap(),
+        1
+    );
     let (base_head, base_stamp) = ed.model.ai_option_head().unwrap();
     ed.model
         .ai_option_add(&ddc_model::OptionRec {
@@ -178,16 +194,31 @@ fn idle_frames_with_ai_options_and_locked_params() {
     let mut t = 0.0;
 
     frame(&mut a, &ctx, &mut t, vec![]);
-    assert!(frame(&mut a, &ctx, &mut t, vec![]) > 0, "the statement counter sees nothing");
+    assert!(
+        frame(&mut a, &ctx, &mut t, vec![]) > 0,
+        "the statement counter sees nothing"
+    );
     for i in 0..2 {
-        idle(&format!("options tab and locked value, frame {}", i + 2), frame(&mut a, &ctx, &mut t, vec![]));
+        idle(
+            &format!("options tab and locked value, frame {}", i + 2),
+            frame(&mut a, &ctx, &mut t, vec![]),
+        );
     }
     // a model change is seen: the next frame reads again
-    a.ed.model.clear_param_lock(&[("wall", wall, "Fire")]).unwrap();
-    assert!(frame(&mut a, &ctx, &mut t, vec![]) > 0, "an unlock must be read");
+    a.ed.model
+        .clear_param_lock(&[("wall", wall, "Fire")])
+        .unwrap();
+    assert!(
+        frame(&mut a, &ctx, &mut t, vec![]) > 0,
+        "an unlock must be read"
+    );
     idle("after the unlock", frame(&mut a, &ctx, &mut t, vec![]));
 
-    assert_eq!(ddc_app::ui_is_ru(), ru, "the test must not flip the UI language");
+    assert_eq!(
+        ddc_app::ui_is_ru(),
+        ru,
+        "the test must not flip the UI language"
+    );
 }
 
 #[test]

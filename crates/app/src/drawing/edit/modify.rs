@@ -56,8 +56,19 @@ impl ModifyUi {
     }
 
     /// The same cached takeoff, one row per layer (sorted by layer name).
-    pub(super) fn measure_rows_cached(&mut self, id: u64, gen: u64, u: &Underlay, pk: &Pick) -> &[LayerRow] {
-        let ids = [pk.lines.clone(), pk.arcs.clone(), pk.closed.clone(), pk.fills.clone()];
+    pub(super) fn measure_rows_cached(
+        &mut self,
+        id: u64,
+        gen: u64,
+        u: &Underlay,
+        pk: &Pick,
+    ) -> &[LayerRow] {
+        let ids = [
+            pk.lines.clone(),
+            pk.arcs.clone(),
+            pk.closed.clone(),
+            pk.fills.clone(),
+        ];
         let hit = matches!(&self.measured, Some((k0, g0, i0, _)) if *k0 == id && *g0 == gen && *i0 == ids);
         if !hit {
             self.measured = Some((id, gen, ids, pick_rows(u, pk)));
@@ -328,9 +339,7 @@ fn meet(a: &mut Geo, b: &mut Geo) -> Option<Geo> {
         (Geo::Line(p, q), Geo::Arc { c, r, .. }) | (Geo::Arc { c, r, .. }, Geo::Line(p, q)) => {
             cross_lc(p, q - p, c, r)
         }
-        (Geo::Arc { c: c1, r: r1, .. }, Geo::Arc { c: c2, r: r2, .. }) => {
-            cross_cc(c1, r1, c2, r2)
-        }
+        (Geo::Arc { c: c1, r: r1, .. }, Geo::Arc { c: c2, r: r2, .. }) => cross_cc(c1, r1, c2, r2),
     };
     let mid = (e + s) * 0.5;
     match x
@@ -477,7 +486,9 @@ fn curves(u: &Underlay, pk: &Pick) -> Result<Vec<Piece>, String> {
             continue;
         }
         seen_a.push(i);
-        let ok = [x.c.0, x.c.1, x.r, x.a0, x.a1].iter().all(|v| v.is_finite());
+        let ok = [x.c.0, x.c.1, x.r, x.a0, x.a1]
+            .iter()
+            .all(|v| v.is_finite());
         if !(ok && x.r > SAME && x.a1 > x.a0) {
             return Err(tr("dwg_edit.st.path_bad"));
         }
@@ -562,7 +573,10 @@ fn ring_covered(u: &Underlay, pk: &Pick, ps: &[Piece], r: usize) -> bool {
 /// there; with `strict`, three or more ends at one point are refused.
 fn chains(ps: &[Piece], tol: f64, strict: bool) -> Result<Vec<Chain>, String> {
     let n = ps.len();
-    let ends: Vec<V2> = ps.iter().flat_map(|p| [p.geo.start(), p.geo.end()]).collect();
+    let ends: Vec<V2> = ps
+        .iter()
+        .flat_map(|p| [p.geo.start(), p.geo.end()])
+        .collect();
     let near: Vec<Vec<usize>> = (0..2 * n)
         .map(|i| {
             if ps[i / 2].geo.full() {
@@ -666,7 +680,9 @@ fn ring_perimeter(p: &UPoly) -> f64 {
     }
     let n = p.pts.len();
     (0..n)
-        .map(|i| (v2(p.pts[(i + 1) % n].0, p.pts[(i + 1) % n].1) - v2(p.pts[i].0, p.pts[i].1)).len())
+        .map(|i| {
+            (v2(p.pts[(i + 1) % n].0, p.pts[(i + 1) % n].1) - v2(p.pts[i].0, p.pts[i].1)).len()
+        })
         .sum()
 }
 
@@ -787,26 +803,47 @@ pub(super) fn pick_rows(u: &Underlay, pk: &Pick) -> Vec<LayerRow> {
         m.n += 1;
         m.area += fill_area(f);
     }
-    by.into_iter().map(|(layer, m)| LayerRow { layer, m }).collect()
+    by.into_iter()
+        .map(|(layer, m)| LayerRow { layer, m })
+        .collect()
 }
 
 /// The takeoff as tab-separated text for a spreadsheet: header in the UI language with the
 /// unit of each column, one row per layer, then a total row. Numbers are plain (no unit, no
 /// group separator); the decimal separator follows the language.
-pub(super) fn takeoff_tsv(rows: &[LayerRow], ru: bool, units: crate::units::Units, area_dec: usize) -> String {
+pub(super) fn takeoff_tsv(
+    rows: &[LayerRow],
+    ru: bool,
+    units: crate::units::Units,
+    area_dec: usize,
+) -> String {
     use crate::units::Units;
     let (len_key, area_key) = match units {
         Units::Metric => ("dwg_table.unit.mm", "dwg_table.unit.m2"),
         Units::Imperial => ("dwg_table.unit.ft", "dwg_table.unit.ft2"),
     };
-    let (lu, au) = (crate::tr_lang(ru, len_key, &[]), crate::tr_lang(ru, area_key, &[]));
+    let (lu, au) = (
+        crate::tr_lang(ru, len_key, &[]),
+        crate::tr_lang(ru, area_key, &[]),
+    );
     let num = |v: f64, d: usize| {
         let s = crate::units::fmt_fixed(v, d);
-        if ru { s.replace('.', ",") } else { s }
+        if ru {
+            s.replace('.', ",")
+        } else {
+            s
+        }
     };
     let len_dec = if units == Units::Metric { 0 } else { 3 };
     let len = |m: f64| {
-        num(if units == Units::Metric { m * 1000.0 } else { m / crate::units::FOOT }, len_dec)
+        num(
+            if units == Units::Metric {
+                m * 1000.0
+            } else {
+                m / crate::units::FOOT
+            },
+            len_dec,
+        )
     };
     let area = |m2: f64| num(crate::units::area_in_units(m2, units), area_dec);
     let clean = |s: &str| s.replace(['\t', '\n', '\r'], " ");
@@ -818,7 +855,13 @@ pub(super) fn takeoff_tsv(rows: &[LayerRow], ru: bool, units: crate::units::Unit
         crate::tr_lang(ru, "dwg_table.col.area", &[("unit", &au)]),
     );
     for r in rows {
-        out.push_str(&format!("\n{}\t{}\t{}\t{}", clean(&r.layer), r.m.n, len(r.m.len), area(r.m.area)));
+        out.push_str(&format!(
+            "\n{}\t{}\t{}\t{}",
+            clean(&r.layer),
+            r.m.n,
+            len(r.m.len),
+            area(r.m.area)
+        ));
     }
     let t = rows_total(rows);
     out.push_str(&format!(
@@ -839,7 +882,15 @@ pub(super) fn measure_label(m: &Measure) -> String {
 fn measure_label_in(m: &Measure, ru: bool) -> String {
     let (n, len) = (m.n.to_string(), len_text(m.len));
     if m.area > 0.0 {
-        crate::tr_lang(ru, "dwg_modify.measure_area", &[("n", &n), ("len", &len), ("area", &crate::units::fmt_area(m.area))])
+        crate::tr_lang(
+            ru,
+            "dwg_modify.measure_area",
+            &[
+                ("n", &n),
+                ("len", &len),
+                ("area", &crate::units::fmt_area(m.area)),
+            ],
+        )
     } else {
         crate::tr_lang(ru, "dwg_modify.measure", &[("n", &n), ("len", &len)])
     }
@@ -855,7 +906,10 @@ impl Drawings {
             return Err(tr("dlg.dw.st.drawing_gone"));
         };
         let ps = curves(&d.u, &pk)?;
-        let dist = ps.iter().map(|p| p.geo.dist(through)).fold(f64::INFINITY, f64::min);
+        let dist = ps
+            .iter()
+            .map(|p| p.geo.dist(through))
+            .fold(f64::INFINITY, f64::min);
         if !(dist.is_finite() && dist > SAME) {
             return Err(tr("dwg_modify.st.on_line"));
         }
@@ -963,11 +1017,10 @@ impl Drawings {
                 }
                 continue;
             }
-            let was_poly = u.closed.iter().any(|c| {
-                ch.ps
-                    .iter()
-                    .all(|p| member(c, layer_of(u, p.src), &p.geo))
-            });
+            let was_poly = u
+                .closed
+                .iter()
+                .any(|c| ch.ps.iter().all(|p| member(c, layer_of(u, p.src), &p.geo)));
             if was_poly {
                 polys.push(UPoly {
                     layer,
@@ -1000,7 +1053,11 @@ impl Drawings {
     /// Join the picked lines and arcs, touching end to end within `tol` (m), into one closed
     /// polyline: line ends move onto the shared points, arcs stay as they are.
     pub fn join_pick(&mut self, tol: f64) -> Result<String, String> {
-        let tol = if tol.is_finite() && tol > 0.0 { tol } else { MEET };
+        let tol = if tol.is_finite() && tol > 0.0 {
+            tol
+        } else {
+            MEET
+        };
         let Some((k, pk)) = self.pick.clone() else {
             return Err(tr("dlg.dw.st.nothing_picked"));
         };
@@ -1031,8 +1088,7 @@ impl Drawings {
         if ps.iter().any(|p| p.geo.len() <= tol) {
             return Err(tr("dwg_modify.st.join_short"));
         }
-        if u
-            .closed
+        if u.closed
             .iter()
             .any(|c| ps.iter().any(|p| member(c, &layer, &p.geo)))
         {
@@ -1042,12 +1098,21 @@ impl Drawings {
         if cs.len() != 1 {
             return Err(tr("dwg_modify.st.join_split"));
         }
-        let Some(Chain { ps: mut seq, closed }) = cs.pop() else {
+        let Some(Chain {
+            ps: mut seq,
+            closed,
+        }) = cs.pop()
+        else {
             return Err(tr("dwg_modify.st.join_split"));
         };
         if !closed {
-            let gap = seq.last().map_or(0.0, |l| (l.geo.end() - seq[0].geo.start()).len());
-            return Err(crate::tr("dwg_modify.st.join_open", &[("gap", &len_text(gap))]));
+            let gap = seq
+                .last()
+                .map_or(0.0, |l| (l.geo.end() - seq[0].geo.start()).len());
+            return Err(crate::tr(
+                "dwg_modify.st.join_open",
+                &[("gap", &len_text(gap))],
+            ));
         }
         let m = seq.len();
         for i in 0..m {
@@ -1068,7 +1133,11 @@ impl Drawings {
             seq[i].geo = a;
             seq[j].geo = b;
         }
-        if seq.iter().zip(&ps_by_src(&ps, &seq)).any(|(p, was)| !p.geo.kept(was)) {
+        if seq
+            .iter()
+            .zip(&ps_by_src(&ps, &seq))
+            .any(|(p, was)| !p.geo.kept(was))
+        {
             return Err(tr("dwg_modify.st.join_short"));
         }
         let geos: Vec<Geo> = seq.iter().map(|p| p.geo).collect();
@@ -1174,7 +1243,10 @@ impl Drawings {
             .pick
             .as_ref()
             .map_or(0, |(_, p)| p.lines.len() + p.arcs.len());
-        let any = self.pick.as_ref().is_some_and(|(_, p)| !p.closed.is_empty() || !p.fills.is_empty());
+        let any = self
+            .pick
+            .as_ref()
+            .is_some_and(|(_, p)| !p.closed.is_empty() || !p.fills.is_empty());
         if n == 0 || self.edit.draw.is_some() {
             self.edit.modify.armed = false;
         }
@@ -1183,8 +1255,17 @@ impl Drawings {
                 let rows = self.edit.modify.measure_rows_cached(d.id, d.gen, &d.u, pk);
                 ui.horizontal(|ui| {
                     ui.label(measure_label(&rows_total(rows)));
-                    if ui.button(tr("dwg_table.copy")).on_hover_text(tr("dwg_table.copy_tip")).clicked() {
-                        let t = takeoff_tsv(rows, crate::ui_is_ru(), crate::units::active_units(), crate::units::precision().0);
+                    if ui
+                        .button(tr("dwg_table.copy"))
+                        .on_hover_text(tr("dwg_table.copy_tip"))
+                        .clicked()
+                    {
+                        let t = takeoff_tsv(
+                            rows,
+                            crate::ui_is_ru(),
+                            crate::units::active_units(),
+                            crate::units::precision().0,
+                        );
                         ui.ctx().copy_text(t);
                         status = Some(tr("dwg_table.copied"));
                     }
@@ -1248,10 +1329,7 @@ impl Drawings {
 fn ps_by_src(ps: &[Piece], seq: &[Piece]) -> Vec<Geo> {
     seq.iter()
         .map(|s| {
-            let mut g = ps
-                .iter()
-                .find(|p| p.src == s.src)
-                .map_or(s.geo, |p| p.geo);
+            let mut g = ps.iter().find(|p| p.src == s.src).map_or(s.geo, |p| p.geo);
             if s.flip {
                 g.rev();
             }
@@ -1277,7 +1355,15 @@ mod tests {
     fn setup(doc: &DxfDocument) -> (Editor, Drawings) {
         let ed = Editor::new_in_memory().unwrap();
         let mut ds = Drawings::default();
-        ds.add(doc, "m", None, ed.level, Some(1.0), Origin::AsIs, v2(0.0, 0.0));
+        ds.add(
+            doc,
+            "m",
+            None,
+            ed.level,
+            Some(1.0),
+            Origin::AsIs,
+            v2(0.0, 0.0),
+        );
         ds.sel = 0;
         (ed, ds)
     }
@@ -1364,7 +1450,10 @@ mod tests {
         let lv = ds.list[0].level;
         assert!(ds.offset_click(lv, v2(2.02, 3.01), 0.1));
         let l = ds.list[0].u.lines.last().unwrap().clone();
-        assert!(near(l.a, (0.0, 3.0)) && near(l.b, (4.0, 3.0)), "through the centre: {l:?}");
+        assert!(
+            near(l.a, (0.0, 3.0)) && near(l.b, (4.0, 3.0)),
+            "through the centre: {l:?}"
+        );
     }
 
     #[test]
@@ -1392,12 +1481,18 @@ mod tests {
         assert!(d.dirty);
         assert_eq!(d.u.lines.len(), lines0 + 1);
         let l = d.u.lines.last().unwrap().clone();
-        assert!(near(l.a, (0.0, 0.5)) && near(l.b, (4.0, 0.5)), "above: {l:?}");
+        assert!(
+            near(l.a, (0.0, 0.5)) && near(l.b, (4.0, 0.5)),
+            "above: {l:?}"
+        );
         assert_eq!((l.layer.as_str(), l.pen, l.dashed), ("Z", 0, false));
         // the other side, another distance
         ds.offset_pick(1.25, v2(3.0, -0.01)).unwrap();
         let l = ds.list[0].u.lines.last().unwrap().clone();
-        assert!(near(l.a, (0.0, -1.25)) && near(l.b, (4.0, -1.25)), "below: {l:?}");
+        assert!(
+            near(l.a, (0.0, -1.25)) && near(l.b, (4.0, -1.25)),
+            "below: {l:?}"
+        );
 
         // arc: a click outside grows the radius, inside shrinks it; angles stay
         pick(&mut ds, &[], &[ai]);
@@ -1439,8 +1534,11 @@ mod tests {
 
     fn box_ring(ds: &mut Drawings, n_edges: usize) {
         let s = ds.list[0].u.lines.len();
-        ds.add_path(&[v2(0.0, 0.0), v2(4.0, 0.0), v2(4.0, 4.0), v2(0.0, 4.0)], true)
-            .unwrap();
+        ds.add_path(
+            &[v2(0.0, 0.0), v2(4.0, 0.0), v2(4.0, 4.0), v2(0.0, 4.0)],
+            true,
+        )
+        .unwrap();
         let ring = ds.list[0].u.closed.len() - 1;
         ds.pick = Some((
             0,
@@ -1468,7 +1566,11 @@ mod tests {
         ds.offset_pick(0.5, v2(2.0, -1.0)).unwrap();
         sync(&mut ed, &mut ds);
         assert_eq!(ed.undo_len(), n0 + 1);
-        assert_eq!(ds.list[0].u.closed.len(), closed0 + 1, "the copy is a polyline too");
+        assert_eq!(
+            ds.list[0].u.closed.len(),
+            closed0 + 1,
+            "the copy is a polyline too"
+        );
     }
 
     #[test]
@@ -1479,7 +1581,10 @@ mod tests {
         pk.closed = vec![ds.list[0].u.closed.len() + 5];
         assert!(!ring_covered(&ds.list[0].u, &pk, &[], pk.closed[0]));
         ds.pick = Some((0, pk));
-        assert_eq!(ds.offset_pick(0.5, v2(2.0, -1.0)).unwrap_err(), tr("dlg.dw.st.drawing_gone"));
+        assert_eq!(
+            ds.offset_pick(0.5, v2(2.0, -1.0)).unwrap_err(),
+            tr("dlg.dw.st.drawing_gone")
+        );
     }
 
     #[test]
@@ -1575,7 +1680,10 @@ mod tests {
         pick(&mut ds, &[a, b], &[]);
         assert!(!ds.join_pick(0.01).unwrap_err().is_empty(), "open chain");
         pick(&mut ds, &[a, b, e], &[c]);
-        assert!(ds.join_pick(0.001).is_err(), "gaps wider than the tolerance");
+        assert!(
+            ds.join_pick(0.001).is_err(),
+            "gaps wider than the tolerance"
+        );
         sync(&mut ed, &mut ds);
         assert_eq!(ed.undo_len(), n0);
         assert!(!ds.list[0].dirty);
@@ -1605,7 +1713,10 @@ mod tests {
             })
             .unwrap();
         assert!(pl.closed() && pl.vertices.len() == 4);
-        assert!(pl.vertices.iter().any(|v| (v.bulge.abs() - 1.0).abs() < 1e-9));
+        assert!(pl
+            .vertices
+            .iter()
+            .any(|v| (v.bulge.abs() - 1.0).abs() < 1e-9));
         // joined again: refused, it is one polyline already
         assert!(ds.join_pick(0.01).is_err());
 
@@ -1633,7 +1744,12 @@ mod tests {
         doc.entities.push(Entity::LwPolyline(LwPolyline {
             common: layer("P"),
             flags: 1,
-            vertices: vec![v(0.0, 0.0, 0.0), v(4.0, 0.0, 0.0), v(4.0, 2.0, 1.0), v(0.0, 2.0, 0.0)],
+            vertices: vec![
+                v(0.0, 0.0, 0.0),
+                v(4.0, 0.0, 0.0),
+                v(4.0, 2.0, 1.0),
+                v(0.0, 2.0, 0.0),
+            ],
         }));
         let (mut ed, mut ds) = setup(&doc);
         let u0 = ds.list[0].u.clone();
@@ -1664,7 +1780,11 @@ mod tests {
         let d = &ds.list[0];
         assert!(d.dirty);
         assert!(d.u.closed.is_empty());
-        assert_eq!((&d.u.lines, &d.u.arcs), (&u0.lines, &u0.arcs), "pieces stay put");
+        assert_eq!(
+            (&d.u.lines, &d.u.arcs),
+            (&u0.lines, &u0.arcs),
+            "pieces stay put"
+        );
         // written as loose lines and an arc, read back the same with no outline
         let out = export(&ds);
         assert_eq!(polylines(&out), 0);
@@ -1719,7 +1839,10 @@ mod tests {
         let (_, pk) = ds.pick.clone().unwrap();
         let m = pick_measure(&ds.list[0].u, &pk);
         assert_eq!(m.n, 1, "ring and its edges are one object");
-        assert!((m.area - 16.0).abs() < EPS && (m.len - 16.0).abs() < EPS, "{m:?}");
+        assert!(
+            (m.area - 16.0).abs() < EPS && (m.len - 16.0).abs() < EPS,
+            "{m:?}"
+        );
         // one free line besides the ring still counts
         let l = line(&mut ds, (20.0, 0.0), (22.0, 0.0));
         let (k, mut pk) = ds.pick.clone().unwrap();
@@ -1751,7 +1874,13 @@ mod tests {
     fn measure_fill_area_with_hole() {
         let (_ed, mut ds) = empty();
         let f = fill(&mut ds, vec![sq(0.0, 0.0, 10.0), sq(2.0, 2.0, 3.0)]);
-        ds.pick = Some((0, Pick { fills: vec![f, f], ..Default::default() }));
+        ds.pick = Some((
+            0,
+            Pick {
+                fills: vec![f, f],
+                ..Default::default()
+            },
+        ));
         let (_, pk) = ds.pick.clone().unwrap();
         let m = pick_measure(&ds.list[0].u, &pk);
         assert_eq!(m.n, 1, "picked twice, counted once");
@@ -1762,7 +1891,10 @@ mod tests {
         let g = ds.list[0].gen;
         assert!((mu.measure_cached(ds.list[0].id, g, &ds.list[0].u, &pk).area - 91.0).abs() < EPS);
         let f2 = fill(&mut ds, vec![sq(20.0, 0.0, 2.0)]);
-        let pk2 = Pick { fills: vec![f, f2], ..Default::default() };
+        let pk2 = Pick {
+            fills: vec![f, f2],
+            ..Default::default()
+        };
         let m2 = mu.measure_cached(ds.list[0].id, g, &ds.list[0].u, &pk2);
         assert_eq!(m2.n, 2);
         assert!((m2.area - 95.0).abs() < EPS, "{m2:?}");
@@ -1776,7 +1908,10 @@ mod tests {
         assert!(pk.lines.is_empty() && pk.arcs.is_empty());
         let m = pick_measure(&ds.list[0].u, &pk);
         assert_eq!(m.n, 1);
-        assert!((m.area - 16.0).abs() < EPS && (m.len - 16.0).abs() < EPS, "{m:?}");
+        assert!(
+            (m.area - 16.0).abs() < EPS && (m.len - 16.0).abs() < EPS,
+            "{m:?}"
+        );
         let s = measure_label_in(&m, false);
         assert!(s.contains('1') && !s.contains('{'), "{s}");
     }
@@ -1804,12 +1939,29 @@ mod tests {
     fn measure_cache_not_reused_after_drawing_removed() {
         let (ed, mut ds) = empty();
         let a = line(&mut ds, (0.0, 0.0), (3.0, 4.0));
-        ds.add(&DxfDocument::default(), "n", None, ed.level, Some(1.0), Origin::AsIs, v2(0.0, 0.0));
+        ds.add(
+            &DxfDocument::default(),
+            "n",
+            None,
+            ed.level,
+            Some(1.0),
+            Origin::AsIs,
+            v2(0.0, 0.0),
+        );
         for b in [(0.0, 1.0), (6.0, 8.0)] {
-            ds.list[1].u.lines.push(ULine { layer: "Z".into(), a: (0.0, 0.0), b, dashed: false, pen: 0 });
+            ds.list[1].u.lines.push(ULine {
+                layer: "Z".into(),
+                a: (0.0, 0.0),
+                b,
+                dashed: false,
+                pen: 0,
+            });
         }
         // same line index in both drawings, same edit generation
-        let pk = Pick { lines: vec![a], ..Default::default() };
+        let pk = Pick {
+            lines: vec![a],
+            ..Default::default()
+        };
         let (id0, id1) = (ds.list[0].id, ds.list[1].id);
         assert_ne!(id0, id1);
         let mut mu = ModifyUi::default();
@@ -1838,7 +1990,10 @@ mod tests {
         let (_, pk2) = ds.pick.clone().unwrap();
         let mut mu = ModifyUi::default();
         let g = ds.list[0].gen;
-        assert_eq!(mu.measure_cached(ds.list[0].id, g, &ds.list[0].u, &pk1).n, 1);
+        assert_eq!(
+            mu.measure_cached(ds.list[0].id, g, &ds.list[0].u, &pk1).n,
+            1
+        );
         let m = mu.measure_cached(ds.list[0].id, g, &ds.list[0].u, &pk2);
         assert_eq!(m.n, 2);
         assert!((m.len - 7.0).abs() < EPS);
@@ -1854,19 +2009,34 @@ mod tests {
         ds.pick = Some((k, pk.clone()));
         let m = pick_measure(&ds.list[0].u, &pk);
         assert_eq!(m.n, 1);
-        assert!((m.area - 16.0).abs() < EPS && (m.len - 16.0).abs() < EPS, "{m:?}");
+        assert!(
+            (m.area - 16.0).abs() < EPS && (m.len - 16.0).abs() < EPS,
+            "{m:?}"
+        );
     }
 
     #[test]
     fn measure_label_both_languages() {
-        let m = Measure { n: 2, len: 6.0, area: 16.0 };
+        let m = Measure {
+            n: 2,
+            len: 6.0,
+            area: 16.0,
+        };
         let en = measure_label_in(&m, false);
         let ru = measure_label_in(&m, true);
         assert_ne!(en, ru);
         for s in [&en, &ru] {
             assert!(s.contains('2') && !s.contains('{'), "{s}");
         }
-        assert!(!measure_label_in(&Measure { n: 1, len: 1.0, area: 0.0 }, false).contains("{area}"));
+        assert!(!measure_label_in(
+            &Measure {
+                n: 1,
+                len: 1.0,
+                area: 0.0
+            },
+            false
+        )
+        .contains("{area}"));
     }
 
     fn on_layer(ds: &mut Drawings, line_ix: usize, layer: &str) {
@@ -1881,7 +2051,15 @@ mod tests {
         let c = arc(&mut ds, (10.0, 0.0), 2.0, 0.0, PI);
         on_layer(&mut ds, b, "Walls");
         let f = fill(&mut ds, vec![sq(0.0, 0.0, 2.0)]);
-        ds.pick = Some((0, Pick { lines: vec![a, b], arcs: vec![c], fills: vec![f], ..Default::default() }));
+        ds.pick = Some((
+            0,
+            Pick {
+                lines: vec![a, b],
+                arcs: vec![c],
+                fills: vec![f],
+                ..Default::default()
+            },
+        ));
         let (_, pk) = ds.pick.clone().unwrap();
         let rows = pick_rows(&ds.list[0].u, &pk);
         let names: Vec<&str> = rows.iter().map(|r| r.layer.as_str()).collect();
@@ -1893,12 +2071,22 @@ mod tests {
         // the cache serves the rows and its total equals pick_measure
         let mut mu = ModifyUi::default();
         let g = ds.list[0].gen;
-        assert_eq!(mu.measure_rows_cached(ds.list[0].id, g, &ds.list[0].u, &pk).to_vec(), rows);
-        assert_eq!(mu.measure_cached(ds.list[0].id, g, &ds.list[0].u, &pk), pick_measure(&ds.list[0].u, &pk));
+        assert_eq!(
+            mu.measure_rows_cached(ds.list[0].id, g, &ds.list[0].u, &pk)
+                .to_vec(),
+            rows
+        );
+        assert_eq!(
+            mu.measure_cached(ds.list[0].id, g, &ds.list[0].u, &pk),
+            pick_measure(&ds.list[0].u, &pk)
+        );
     }
 
     fn row(layer: &str, n: usize, len: f64, area: f64) -> LayerRow {
-        LayerRow { layer: layer.into(), m: Measure { n, len, area } }
+        LayerRow {
+            layer: layer.into(),
+            m: Measure { n, len, area },
+        }
     }
 
     #[test]
@@ -1930,7 +2118,10 @@ mod tests {
         let rows = [row("A\r\nB\tC", 1, 1.0, 0.0)];
         let tsv = takeoff_tsv(&rows, false, crate::units::Units::Metric, 2);
         assert!(!tsv.contains('\r'), "{tsv:?}");
-        assert!(tsv.lines().nth(1).unwrap().starts_with("A  B C\t"), "{tsv:?}");
+        assert!(
+            tsv.lines().nth(1).unwrap().starts_with("A  B C\t"),
+            "{tsv:?}"
+        );
     }
 
     #[test]
@@ -1942,7 +2133,11 @@ mod tests {
         let tsv = takeoff_tsv(&rows, false, crate::units::Units::Metric, 2);
         let last = tsv.lines().last().unwrap();
         assert_eq!(last, "Total\t1\t16000\t16.00", "{tsv}");
-        assert_eq!(tsv.lines().count(), 3, "one layer row plus header and total");
+        assert_eq!(
+            tsv.lines().count(),
+            3,
+            "one layer row plus header and total"
+        );
     }
 }
 

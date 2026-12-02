@@ -619,7 +619,8 @@ fn panel(ctx: &egui::Context, s: &ImportSummary, ru: bool) -> Option<Act> {
                         ),
                     );
                     for (k, n) in &s.native {
-                        let clickable = !matches!(k.as_str(), "grid" | "roof" | "stair" | "railing" | "ramp");
+                        let clickable =
+                            !matches!(k.as_str(), "grid" | "roof" | "stair" | "railing" | "ramp");
                         if row(ui, &th, &category_label(k), *n, ru, clickable) {
                             act = Some(Act::Pick(Pick::Native(k.clone())));
                         }
@@ -628,7 +629,10 @@ fn panel(ctx: &egui::Context, s: &ImportSummary, ru: bool) -> Option<Act> {
                     shell_kit::section_title(
                         ui,
                         &th,
-                        &tr("open_summary.sec.mesh", &[("n", grp(s.mesh_total(), ru).as_str())]),
+                        &tr(
+                            "open_summary.sec.mesh",
+                            &[("n", grp(s.mesh_total(), ru).as_str())],
+                        ),
                     );
                     if s.mesh_total() > 0 {
                         widgets::elided_label(
@@ -686,7 +690,10 @@ fn panel(ctx: &egui::Context, s: &ImportSummary, ru: bool) -> Option<Act> {
                     shell_kit::section_title(
                         ui,
                         &th,
-                        &tr("open_summary.sec.notes", &[("n", grp(s.notes_total, ru).as_str())]),
+                        &tr(
+                            "open_summary.sec.notes",
+                            &[("n", grp(s.notes_total, ru).as_str())],
+                        ),
                     );
                     for n in &s.notes {
                         widgets::elided_label(ui, n, th.font(Role::Caption), sem.text_secondary);

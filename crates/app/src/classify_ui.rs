@@ -70,7 +70,10 @@ pub fn targets(ed: &Editor, scope: Scope) -> Vec<Target> {
             continue;
         };
         if let Ok(Some(cat)) = ed.model.category_of(kind, id) {
-            let table = PARAM_CATEGORIES.iter().find(|c| c.0 == cat).map_or(kind, |c| c.1);
+            let table = PARAM_CATEGORIES
+                .iter()
+                .find(|c| c.0 == cat)
+                .map_or(kind, |c| c.1);
             picked.push((table, id, cat));
         }
     }
@@ -112,11 +115,17 @@ fn ids_of(ed: &Editor, table: &str) -> Vec<i64> {
 
 /// Codes of `system` on `ts`: (code, count) by count, then the count without a code.
 pub fn codes(ed: &Editor, system: &str, ts: &[Target]) -> (Vec<(String, usize)>, usize) {
-    let def = ed.model.param_by_name(&format!("{PREFIX}{}", system.trim())).ok().flatten();
+    let def = ed
+        .model
+        .param_by_name(&format!("{PREFIX}{}", system.trim()))
+        .ok()
+        .flatten();
     let mut by: BTreeMap<String, usize> = BTreeMap::new();
     let mut none = 0;
     for &(table, id, _) in ts {
-        let v = def.as_ref().and_then(|d| ed.model.param_value_of(d, table, id).ok().flatten());
+        let v = def
+            .as_ref()
+            .and_then(|d| ed.model.param_value_of(d, table, id).ok().flatten());
         match v.map(|v| v.text()).filter(|t| !t.trim().is_empty()) {
             Some(t) => *by.entry(t).or_default() += 1,
             None => none += 1,
@@ -166,7 +175,9 @@ pub fn assign(
     let n = ts.len();
     let write = code.is_some();
     // targets that are type rows need a type parameter, element targets a per-element one
-    let per_type = ts.iter().any(|t| ddc_model::PARAM_TYPE_OF.iter().any(|x| x.1 == t.0));
+    let per_type = ts
+        .iter()
+        .any(|t| ddc_model::PARAM_TYPE_OF.iter().any(|x| x.1 == t.0));
     ed.run_op(OpFn(Arc::new(move |m| {
         let id = match m.param_by_name(&name)? {
             Some(d) => {
@@ -176,8 +187,11 @@ pub fn assign(
                 if d.spec.per_type != per_type {
                     return Err(ddc_model::Error::Invalid("cls.err.scope_kind".into()));
                 }
-                let missing: Vec<String> =
-                    cats.iter().filter(|c| !d.spec.categories.contains(c)).cloned().collect();
+                let missing: Vec<String> = cats
+                    .iter()
+                    .filter(|c| !d.spec.categories.contains(c))
+                    .cloned()
+                    .collect();
                 if write && !missing.is_empty() {
                     let mut spec = d.spec.clone();
                     spec.categories.extend(missing);
@@ -195,7 +209,11 @@ pub fn assign(
                 categories: cats.clone(),
             })?,
         };
-        let bound = m.params()?.into_iter().find(|d| d.id == id).map(|d| d.spec.categories);
+        let bound = m
+            .params()?
+            .into_iter()
+            .find(|d| d.id == id)
+            .map(|d| d.spec.categories);
         let bound = bound.unwrap_or_default();
         let sets: Vec<ParamSet> = ts
             .iter()
@@ -238,7 +256,10 @@ pub fn summary(cat: &Catalog, ts: &[Target]) -> String {
 
 fn text_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, label: &str, salt: &str, buf: &mut String) {
     kit::labeled_row_id(ui, label, |ui, lid| {
-        TextField::new(buf).labelled_by(lid, label).id_salt(salt).show(ui, th);
+        TextField::new(buf)
+            .labelled_by(lid, label)
+            .id_salt(salt)
+            .show(ui, th);
     });
 }
 
@@ -247,7 +268,11 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) -> b
     let th = ddc_ui::theme::of(ui.ctx());
     ui.add(egui::Label::new(cat.t("cls.lead")).wrap());
     ui.add_space(space::XS);
-    let items = [cat.t("cls.scope.sel"), cat.t("cls.scope.cats"), cat.t("cls.scope.types")];
+    let items = [
+        cat.t("cls.scope.sel"),
+        cat.t("cls.scope.cats"),
+        cat.t("cls.scope.types"),
+    ];
     let items: Vec<&str> = items.iter().map(String::as_str).collect();
     let at = match w.scope {
         Scope::Selection => 0,
@@ -263,7 +288,9 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) -> b
     } else {
         let n = ts.len().to_string();
         let v = cat.tf("cls.count", &[("n", &n), ("what", &summary(cat, &ts))]);
-        kit::props(ui, "cls.elements", |ui| kit::kv(ui, &cat.t("cls.elements"), v));
+        kit::props(ui, "cls.elements", |ui| {
+            kit::kv(ui, &cat.t("cls.elements"), v)
+        });
     }
     ui.add_space(space::SM);
     text_row(ui, &th, &cat.t("cls.system"), "cls.system", &mut w.system);
@@ -302,7 +329,9 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) -> b
     kit::dialog_footer(ui, |ui| {
         go = kit::primary_action(ui, cat.t("cls.assign"), block.as_deref());
         clear = ui
-            .add_enabled_ui(!clear_block, |ui| kit::secondary_button(ui, cat.t("cls.clear")))
+            .add_enabled_ui(!clear_block, |ui| {
+                kit::secondary_button(ui, cat.t("cls.clear"))
+            })
             .inner
             .clicked();
         close = kit::cancel_button(ui, cat.t("dlg.close")).clicked();
@@ -310,7 +339,10 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) -> b
     if go || clear {
         let code = go.then_some(w.code.as_str());
         w.note = Some(match assign(ed, &w.system, code, &ts) {
-            Ok(n) if go => cat.tf("cls.done", &[("n", &n.to_string()), ("code", w.code.trim())]),
+            Ok(n) if go => cat.tf(
+                "cls.done",
+                &[("n", &n.to_string()), ("code", w.code.trim())],
+            ),
             Ok(_) => cat.t("cls.cleared"),
             Err(k) if k.starts_with("cls.") => cat.t(&k),
             Err(e) => cat.tf("cls.err.other", &[("e", &e)]),
@@ -347,10 +379,14 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         return;
     }
     let (mut open, mut close) = (true, false);
-    kit::Dialog::new("classify", a.sh.cat.t("cmd.data.classify"), kit::DialogSize::Form)
-        .open(&mut open)
-        .scroll_body()
-        .show(ctx, |ui| close = body(ui, &mut w, &mut a.ed, &a.sh.cat));
+    kit::Dialog::new(
+        "classify",
+        a.sh.cat.t("cmd.data.classify"),
+        kit::DialogSize::Form,
+    )
+    .open(&mut open)
+    .scroll_body()
+    .show(ctx, |ui| close = body(ui, &mut w, &mut a.ed, &a.sh.cat));
     w.open = open && !close;
     WIN.with(|s| *s.borrow_mut() = w);
 }
@@ -378,11 +414,20 @@ mod tests {
         ed.selection = vec![Sel::Wall(w0)];
         let ts = targets(&ed, Scope::Selection);
         assert_eq!(ts, vec![("wall", w0, "wall")]);
-        assert_eq!(assign(&mut ed, "Building", Some(" 21.10.20 "), &ts).unwrap(), 1);
+        assert_eq!(
+            assign(&mut ed, "Building", Some(" 21.10.20 "), &ts).unwrap(),
+            1
+        );
         assert_eq!(systems(&ed), vec!["Building".to_string()]);
-        assert_eq!(codes(&ed, "Building", &ts).0, vec![("21.10.20".to_string(), 1)]);
+        assert_eq!(
+            codes(&ed, "Building", &ts).0,
+            vec![("21.10.20".to_string(), 1)]
+        );
         ed.undo();
-        assert!(systems(&ed).is_empty(), "the parameter and the value go in one step");
+        assert!(
+            systems(&ed).is_empty(),
+            "the parameter and the value go in one step"
+        );
     }
 
     #[test]
@@ -393,7 +438,10 @@ mod tests {
         ed.selection = vec![Sel::Wall(ed.walls[0].id)];
         let all = targets(&ed, Scope::Categories);
         assert_eq!(all.len(), walls);
-        assert_eq!(assign(&mut ed, "Building", Some("21.10"), &all).unwrap(), walls);
+        assert_eq!(
+            assign(&mut ed, "Building", Some("21.10"), &all).unwrap(),
+            walls
+        );
         let (c, none) = codes(&ed, "Building", &all);
         assert_eq!((c, none), (vec![("21.10".to_string(), walls)], 0));
         let level = ed.level;
@@ -409,7 +457,11 @@ mod tests {
         ed.selection = vec![Sel::Room(room)];
         let ts = targets(&ed, Scope::Selection);
         assert_eq!(assign(&mut ed, "Building", Some("32.40"), &ts).unwrap(), 1);
-        let d = ed.model.param_by_name("Classification.Building").unwrap().unwrap();
+        let d = ed
+            .model
+            .param_by_name("Classification.Building")
+            .unwrap()
+            .unwrap();
         assert!(d.spec.categories.contains(&"room".to_string()));
         assert!(d.spec.categories.contains(&"wall".to_string()));
     }
@@ -423,18 +475,32 @@ mod tests {
         let ty = ed.model.type_ref("wall", w0).unwrap().unwrap();
         assert_eq!(ts, vec![(ty.kind.table(), ty.id, "wall")]);
         assert_eq!(assign(&mut ed, "Building", Some("21.10"), &ts).unwrap(), 1);
-        let d = ed.model.param_by_name("Classification.Building").unwrap().unwrap();
-        let on_type = ed.model.param_value_of(&d, ty.kind.table(), ty.id).unwrap().map(|v| v.text());
+        let d = ed
+            .model
+            .param_by_name("Classification.Building")
+            .unwrap()
+            .unwrap();
+        let on_type = ed
+            .model
+            .param_value_of(&d, ty.kind.table(), ty.id)
+            .unwrap()
+            .map(|v| v.text());
         assert_eq!(on_type.as_deref(), Some("21.10"));
         // the element reads the code of its type
-        let own = ed.model.param_value_of(&d, "wall", w0).unwrap().map(|v| v.text());
+        let own = ed
+            .model
+            .param_value_of(&d, "wall", w0)
+            .unwrap()
+            .map(|v| v.text());
         assert_eq!(own.as_deref(), Some("21.10"));
         ed.undo();
         assert!(systems(&ed).is_empty());
         // a system made for elements cannot take type codes, and the other way round
         let el = targets(&ed, Scope::Selection);
         assign(&mut ed, "Own", Some("1"), &el).unwrap();
-        assert!(assign(&mut ed, "Own", Some("2"), &ts).unwrap_err().contains("cls.err.scope_kind"));
+        assert!(assign(&mut ed, "Own", Some("2"), &ts)
+            .unwrap_err()
+            .contains("cls.err.scope_kind"));
     }
 
     #[test]
@@ -442,15 +508,31 @@ mod tests {
         let mut ed = room_editor();
         ed.selection = vec![Sel::Wall(ed.walls[0].id)];
         let ts = targets(&ed, Scope::Selection);
-        assert_eq!(assign(&mut ed, "S", None, &ts).unwrap(), 0, "nothing to clear yet");
+        assert_eq!(
+            assign(&mut ed, "S", None, &ts).unwrap(),
+            0,
+            "nothing to clear yet"
+        );
         assign(&mut ed, "S", Some("A1"), &ts).unwrap();
         assign(&mut ed, "S", None, &ts).unwrap();
         assert_eq!(codes(&ed, "S", &ts), (vec![], 1));
-        assert_eq!(assign(&mut ed, " ", Some("A"), &ts).unwrap_err(), "cls.err.no_system");
-        assert_eq!(assign(&mut ed, "S", Some(" "), &ts).unwrap_err(), "cls.err.no_code");
-        assert_eq!(assign(&mut ed, "S", Some("A"), &[]).unwrap_err(), "cls.err.nothing");
+        assert_eq!(
+            assign(&mut ed, " ", Some("A"), &ts).unwrap_err(),
+            "cls.err.no_system"
+        );
+        assert_eq!(
+            assign(&mut ed, "S", Some(" "), &ts).unwrap_err(),
+            "cls.err.no_code"
+        );
+        assert_eq!(
+            assign(&mut ed, "S", Some("A"), &[]).unwrap_err(),
+            "cls.err.nothing"
+        );
         let long = "x".repeat(SYSTEM_MAX + 1);
-        assert_eq!(assign(&mut ed, &long, Some("A"), &ts).unwrap_err(), "cls.err.long_system");
+        assert_eq!(
+            assign(&mut ed, &long, Some("A"), &ts).unwrap_err(),
+            "cls.err.long_system"
+        );
     }
 
     #[test]
@@ -478,11 +560,31 @@ mod tests {
         for lang in [Lang::En, Lang::Ru] {
             let cat = Catalog::new(lang);
             for k in [
-                "cls.lead", "cls.scope.sel", "cls.scope.cats", "cls.scope.types", "cls.empty", "cls.empty_hint",
-                "cls.elements", "cls.count", "cls.system", "cls.code", "cls.now", "cls.no_code",
-                "cls.assign", "cls.clear", "cls.done", "cls.cleared", "cls.err.nothing",
-                "cls.err.no_system", "cls.err.long_system", "cls.err.no_code", "cls.err.scope_kind",
-                "cls.err.not_text", "cls.err.other", "view_gfx.cat.wall", "dlg.close",
+                "cls.lead",
+                "cls.scope.sel",
+                "cls.scope.cats",
+                "cls.scope.types",
+                "cls.empty",
+                "cls.empty_hint",
+                "cls.elements",
+                "cls.count",
+                "cls.system",
+                "cls.code",
+                "cls.now",
+                "cls.no_code",
+                "cls.assign",
+                "cls.clear",
+                "cls.done",
+                "cls.cleared",
+                "cls.err.nothing",
+                "cls.err.no_system",
+                "cls.err.long_system",
+                "cls.err.no_code",
+                "cls.err.scope_kind",
+                "cls.err.not_text",
+                "cls.err.other",
+                "view_gfx.cat.wall",
+                "dlg.close",
             ] {
                 assert_ne!(cat.t(k), k, "{lang:?} {k}");
             }

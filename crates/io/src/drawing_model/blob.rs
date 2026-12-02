@@ -887,7 +887,9 @@ pub fn decode(blob: &[u8]) -> Result<Underlay, String> {
     }
     let v = r.u32()?;
     if v != FORMAT {
-        return Err(format!("drawing record format {v} is newer than this version"));
+        return Err(format!(
+            "drawing record format {v} is newer than this version"
+        ));
     }
     let n = r.len(4)?;
     for _ in 0..n {
@@ -951,7 +953,10 @@ mod tests {
         let (u, _) = Underlay::from_dxf_auto(&sample_plan(0));
         assert!(entity_count(&u) > 0);
         assert_eq!(decode(&encode(&u)).unwrap(), u);
-        assert_eq!(decode(&encode(&Underlay::default())).unwrap(), Underlay::default());
+        assert_eq!(
+            decode(&encode(&Underlay::default())).unwrap(),
+            Underlay::default()
+        );
     }
 
     #[test]

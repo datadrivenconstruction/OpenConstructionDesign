@@ -89,7 +89,10 @@ impl Editor {
         if db.is_autocommit() {
             (self.revision, db.total_changes())
         } else {
-            (u64::MAX, IN_TX.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+            (
+                u64::MAX,
+                IN_TX.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            )
         }
     }
 
@@ -104,7 +107,10 @@ impl Editor {
     pub(crate) fn fresh_revision(&mut self) {
         self.revision = self.revision.max(self.rev_top) + 1;
         self.rev_top = self.revision;
-        *self.levels_memo.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
+        *self
+            .levels_memo
+            .get_mut()
+            .unwrap_or_else(|e| e.into_inner()) = None;
     }
 
     /// Puts back a revision saved before a walk over the levels; the walk's numbers stay used.
@@ -140,7 +146,11 @@ impl Editor {
         if !ls.iter().any(|l| l.0 == self.level) {
             match ls.first() {
                 Some(l) => self.level = l.0,
-                None => self.level = self.model.add_level(&crate::tr("project_seed.seed_level", &[]), 0.0)?,
+                None => {
+                    self.level = self
+                        .model
+                        .add_level(&crate::tr("project_seed.seed_level", &[]), 0.0)?
+                }
             }
         }
         Ok(())
@@ -157,7 +167,10 @@ impl Editor {
         self.selection.clear();
         self.level = id;
         if let Err(e) = self.reload() {
-            self.say(Severity::Error, crate::tr("level.err_open", &[("e", &e.to_string())]));
+            self.say(
+                Severity::Error,
+                crate::tr("level.err_open", &[("e", &e.to_string())]),
+            );
         }
     }
 
@@ -284,7 +297,10 @@ impl Editor {
         self.push(Cmd::LevelEdit(id, name.into(), elevation));
         self.status = Some(match reload(self) {
             Ok(()) => crate::tr("level.edited", &[("name", name)]),
-            Err(e) => crate::tr("level.edited_stale", &[("name", name), ("e", &e.to_string())]),
+            Err(e) => crate::tr(
+                "level.edited_stale",
+                &[("name", name), ("e", &e.to_string())],
+            ),
         });
         Ok(())
     }
@@ -307,7 +323,11 @@ impl Editor {
                     self.selection.clear();
                 }
                 let stale = self.reload().err();
-                let sev = if stale.is_some() { Severity::Warning } else { Severity::Info };
+                let sev = if stale.is_some() {
+                    Severity::Warning
+                } else {
+                    Severity::Info
+                };
                 let done = if lost > 0 {
                     crate::tr("lv.level.deleted_attach", &[("n", &lost.to_string())])
                 } else {
@@ -327,19 +347,30 @@ impl Editor {
                 let ramps: Vec<String> = by
                     .iter()
                     .filter(|b| b.0 == "ramp")
-                    .map(|b| crate::tr("core_tools.browser.ramp", &[("id", b.1.to_string().as_str())]))
+                    .map(|b| {
+                        crate::tr(
+                            "core_tools.browser.ramp",
+                            &[("id", b.1.to_string().as_str())],
+                        )
+                    })
                     .collect();
                 // the confirm window carries the summary itself: a toast saying the same
                 // while it is open reads as a second, premature answer
                 crate::level_ask::open(self, id, by);
                 if !ramps.is_empty() {
                     let names = ramps.join(", ");
-                    self.say(Severity::Refusal, crate::tr("level.blocked", &[("names", names.as_str())]));
+                    self.say(
+                        Severity::Refusal,
+                        crate::tr("level.blocked", &[("names", names.as_str())]),
+                    );
                 }
                 false
             }
             Err(e) => {
-                self.say(Severity::Error, crate::tr("level.err_delete", &[("e", &e.to_string())]));
+                self.say(
+                    Severity::Error,
+                    crate::tr("level.err_delete", &[("e", &e.to_string())]),
+                );
                 false
             }
         }
@@ -578,7 +609,11 @@ mod tests {
             .unwrap();
         assert!(e.reload().is_err());
         assert!(e.delete_level(id), "the model delete committed");
-        assert_eq!(e.undo.len(), n + 2, "undo entry kept though the view refresh failed");
+        assert_eq!(
+            e.undo.len(),
+            n + 2,
+            "undo entry kept though the view refresh failed"
+        );
         assert_ne!(e.level, 0);
         let _ = first;
     }
@@ -599,7 +634,10 @@ mod tests {
             assert!(e.add_level("ZZ", 9.0).is_some());
         });
         assert!(stale.starts_with(&ok), "{stale}");
-        assert!(stale.contains(&crate::tr("edst.view_stale", &[("e", "")])), "{stale}");
+        assert!(
+            stale.contains(&crate::tr("edst.view_stale", &[("e", "")])),
+            "{stale}"
+        );
     }
 
     #[test]
@@ -614,7 +652,10 @@ mod tests {
             assert!(e.delete_level(id));
         });
         assert!(stale.starts_with(&ok), "{stale}");
-        assert!(stale.contains(&crate::tr("edst.view_stale", &[("e", "")])), "{stale}");
+        assert!(
+            stale.contains(&crate::tr("edst.view_stale", &[("e", "")])),
+            "{stale}"
+        );
     }
 
     #[test]
@@ -640,8 +681,14 @@ mod tests {
         assert_eq!(e.level, l1);
         assert!(e.levels().iter().any(|l| l.0 == e.level));
         e.undo();
-        assert!(e.levels().iter().any(|l| l.0 == e.level), "view level exists");
-        assert!(e.levels().iter().any(|l| l.1 == "L2"), "undo restores the level");
+        assert!(
+            e.levels().iter().any(|l| l.0 == e.level),
+            "view level exists"
+        );
+        assert!(
+            e.levels().iter().any(|l| l.1 == "L2"),
+            "undo restores the level"
+        );
         e.redo();
         assert_eq!(e.levels().len(), 1);
         assert!(e.levels().iter().any(|l| l.0 == e.level));
@@ -662,7 +709,10 @@ mod tests {
         let mut e = Editor::new_in_memory().unwrap();
         let l1 = e.level;
         let (n, z) = e.next_level_defaults();
-        assert_eq!((n.as_str(), z), (crate::app2_fx::fx("level_floor2").as_str(), 3.0));
+        assert_eq!(
+            (n.as_str(), z),
+            (crate::app2_fx::fx("level_floor2").as_str(), 3.0)
+        );
         let l2 = e.add_level(&n, z).unwrap();
         assert_eq!(e.level, l2);
         e.edit_level(l2, "Roof", 6.0);
@@ -779,22 +829,42 @@ mod tests {
     /// Expected texts come from the ru locale file, not from literals.
     #[test]
     fn level_status_ru_from_locale() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/data/i18n/ru/level.json");
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/data/i18n/ru/level.json");
         let v: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         for k in KEYS {
-            let want = v[k].as_str().unwrap_or_else(|| panic!("{k} missing in ru/level.json"));
+            let want = v[k]
+                .as_str()
+                .unwrap_or_else(|| panic!("{k} missing in ru/level.json"));
             let want = want.replace("{e}", "x").replace("{name}", "n");
-            assert_eq!(crate::tr_lang(true, k, &[("e", "x"), ("name", "n")]), want, "{k}");
+            assert_eq!(
+                crate::tr_lang(true, k, &[("e", "x"), ("name", "n")]),
+                want,
+                "{k}"
+            );
         }
     }
 
     fn seed_names(ru: bool) -> (String, Vec<String>) {
         let mut m = Model::open(":memory:").unwrap();
         let l = Editor::seed_model_in(&mut m, ru).unwrap();
-        let level = m.level_list().unwrap().into_iter().find(|x| x.0 == l).unwrap().1;
-        let mut st = m.sql().prepare("SELECT name FROM wall_type ORDER BY id").unwrap();
-        let types = st.query_map([], |r| r.get::<_, String>(0)).unwrap().map(Result::unwrap).collect();
+        let level = m
+            .level_list()
+            .unwrap()
+            .into_iter()
+            .find(|x| x.0 == l)
+            .unwrap()
+            .1;
+        let mut st = m
+            .sql()
+            .prepare("SELECT name FROM wall_type ORDER BY id")
+            .unwrap();
+        let types = st
+            .query_map([], |r| r.get::<_, String>(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
         (level, types)
     }
 
@@ -804,7 +874,10 @@ mod tests {
         assert_eq!(level, "Level 1");
         assert_eq!(types.len(), 3);
         for n in std::iter::once(&level).chain(&types) {
-            assert!(!n.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)), "{n}");
+            assert!(
+                !n.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)),
+                "{n}"
+            );
         }
     }
 
@@ -823,7 +896,13 @@ mod tests {
     #[test]
     fn seed_keys_in_both_catalogs() {
         let cyr = |s: &str| s.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c));
-        for k in ["seed_level", "seed_slab", "seed_wall_partition", "seed_wall_masonry", "seed_wall_exterior"] {
+        for k in [
+            "seed_level",
+            "seed_slab",
+            "seed_wall_partition",
+            "seed_wall_masonry",
+            "seed_wall_exterior",
+        ] {
             let key = format!("project_seed.{k}");
             for ru in [true, false] {
                 let v = crate::tr_lang(ru, &key, &[]);
@@ -839,7 +918,13 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let l = Editor::seed_model_in(&mut m, true).unwrap();
         let before = seed_names(true);
-        let name = m.level_list().unwrap().into_iter().find(|x| x.0 == l).unwrap().1;
+        let name = m
+            .level_list()
+            .unwrap()
+            .into_iter()
+            .find(|x| x.0 == l)
+            .unwrap()
+            .1;
         let ok = crate::editor::default_level(&m, l);
         assert_eq!(name, before.0);
         assert!(ok);

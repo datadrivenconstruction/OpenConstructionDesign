@@ -703,7 +703,10 @@ fn mcp_refusal_wire_shape() {
         .request("tools/call", json!({"name": "render_3d", "arguments": {}}))
         .unwrap()
         .json();
-    assert!(v.get("error").is_none(), "a refusal is a tool result, not a protocol error: {v}");
+    assert!(
+        v.get("error").is_none(),
+        "a refusal is a tool result, not a protocol error: {v}"
+    );
     let res = &v["result"];
     assert_eq!(res["isError"], true);
     let r = &res["structuredContent"]["refused"];
@@ -714,13 +717,19 @@ fn mcp_refusal_wire_shape() {
     }
     let text: J = serde_json::from_str(res["content"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(text["untrusted"], "data");
-    assert_eq!(&text["refused"], r, "the model reads the same refusal in the text");
+    assert_eq!(
+        &text["refused"], r,
+        "the model reads the same refusal in the text"
+    );
     // plain error text from an older handler still gets a typed refusal beside it
     let v = c
         .request("tools/call", json!({"name": "get_plan", "arguments": {}}))
         .unwrap()
         .json();
-    assert_eq!(v["result"]["structuredContent"]["refused"]["code"], "internal", "{v}");
+    assert_eq!(
+        v["result"]["structuredContent"]["refused"]["code"], "internal",
+        "{v}"
+    );
 }
 
 #[test]

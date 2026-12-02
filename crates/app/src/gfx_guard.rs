@@ -126,13 +126,21 @@ pub enum Why {
     /// One early death: the same rung once more before stepping.
     Repeat(u32),
     /// `STEP_AFTER` early deaths in a row on `from`: now on `to`.
-    Stepped { from: u32, to: u32 },
+    Stepped {
+        from: u32,
+        to: u32,
+    },
     /// Staying on the remembered rung.
     Kept(u32),
     /// The graphics card is tried again: new build or driver, or enough good starts.
-    Retry { from: u32, new_key: bool },
+    Retry {
+        from: u32,
+        new_key: bool,
+    },
     /// The try of the graphics card died: back on `to`.
-    RetryFailed { to: u32 },
+    RetryFailed {
+        to: u32,
+    },
 }
 
 impl Why {
@@ -146,7 +154,11 @@ impl Why {
             Why::Kept(r) => format!("remembered recovery rung {r}"),
             Why::Retry { from, new_key } => format!(
                 "trying the graphics card again from rung {from} ({})",
-                if *new_key { "new build or driver" } else { "enough good starts" }
+                if *new_key {
+                    "new build or driver"
+                } else {
+                    "enough good starts"
+                }
             ),
             Why::RetryFailed { to } => format!("the graphics card try ended early; rung {to}"),
         }
@@ -164,7 +176,10 @@ pub fn start_key() -> String {
         .map_or(0, |d| d.as_secs());
     let commit = option_env!("DDC_BUILD_COMMIT").unwrap_or("");
     let ver = env!("CARGO_PKG_VERSION");
-    format!("{ver}+{commit}+{exe}|{}", display_driver().unwrap_or_default())
+    format!(
+        "{ver}+{commit}+{exe}|{}",
+        display_driver().unwrap_or_default()
+    )
 }
 
 /// Display adapters and driver versions from the registry: no graphics call is made.
@@ -203,7 +218,9 @@ fn display_driver() -> Option<String> {
         };
         (r == 0).then(|| {
             let n = (len as usize / 2).min(buf.len());
-            String::from_utf16_lossy(&buf[..n]).trim_end_matches('\0').to_string()
+            String::from_utf16_lossy(&buf[..n])
+                .trim_end_matches('\0')
+                .to_string()
         })
     };
     let class = "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}";
@@ -253,7 +270,11 @@ impl Guard {
             crashed: false,
             lock: None,
             frames: 0,
-            why: if s.rung > 0 { Why::Kept(s.rung) } else { Why::Normal },
+            why: if s.rung > 0 {
+                Why::Kept(s.rung)
+            } else {
+                Why::Normal
+            },
             sticky: s,
             trial: false,
         };
@@ -433,7 +454,10 @@ pub fn fatal_gfx_message(
 ) -> (String, String) {
     let c = Catalog::new(lang);
     let log = log_text(&c, log);
-    let body = c.tf("gfx.fatal.body", &[("reason", reason), ("log", log.as_str())]);
+    let body = c.tf(
+        "gfx.fatal.body",
+        &[("reason", reason), ("log", log.as_str())],
+    );
     let choose = if can_safe {
         "gfx.fatal.choose_safe"
     } else {
@@ -582,7 +606,11 @@ pub fn unsaved_message(lang: Lang, reason: &str, f: &SnapFail) -> (String, Strin
         .as_ref()
         .map(|p| p.display().to_string())
         .unwrap_or_else(|| c.t("gfx.lost.no_copy"));
-    let args = [("reason", reason), ("why", f.why.as_str()), ("copy", copy.as_str())];
+    let args = [
+        ("reason", reason),
+        ("why", f.why.as_str()),
+        ("copy", copy.as_str()),
+    ];
     let body = c.tf("gfx.lost.unsaved_body", &args);
     (c.t("gfx.lost.unsaved_title"), body)
 }
@@ -624,7 +652,10 @@ pub fn handle_loss(
 pub fn loss_message(lang: Lang, log: Option<&Path>, reason: &str) -> (String, String) {
     let c = Catalog::new(lang);
     let log = log_text(&c, log);
-    let body = c.tf("gfx.lost.body", &[("reason", reason), ("log", log.as_str())]);
+    let body = c.tf(
+        "gfx.lost.body",
+        &[("reason", reason), ("log", log.as_str())],
+    );
     (c.t("gfx.lost.title"), body)
 }
 
@@ -684,11 +715,9 @@ pub fn acquire_lock(path: &Path) -> Result<ProjectLock, ddc_model::LockError> {
         let left = u.saturating_duration_since(web_time::Instant::now());
         (left.as_millis() / HANDOFF_STEP.as_millis()) as u32
     });
-    retry_lock(
-        || ProjectLock::acquire(path),
-        tries,
-        &mut |()| std::thread::sleep(HANDOFF_STEP),
-    )
+    retry_lock(|| ProjectLock::acquire(path), tries, &mut |()| {
+        std::thread::sleep(HANDOFF_STEP)
+    })
 }
 
 /// Tries once, then up to `tries` more times while the lock is busy, `wait` between tries.
@@ -749,7 +778,10 @@ mod tests {
         crash(g, &d, "0 0\n");
         // one early death: the same rung once more, nothing reported
         let g = Guard::begin(&d, 3);
-        assert_eq!((g.rung(), g.crashed(), g.why()), (0, false, &Why::Repeat(0)));
+        assert_eq!(
+            (g.rung(), g.crashed(), g.why()),
+            (0, false, &Why::Repeat(0))
+        );
         g.chosen(0);
         crash(g, &d, "0 0\n");
         let mut g = Guard::begin(&d, 3);
@@ -844,7 +876,16 @@ mod tests {
             while !g.frame() {}
         }
         let g = Guard::begin_with(&d, 3, "b17|drv2");
-        assert_eq!((g.rung(), g.why()), (0, &Why::Retry { from: 2, new_key: false }));
+        assert_eq!(
+            (g.rung(), g.why()),
+            (
+                0,
+                &Why::Retry {
+                    from: 2,
+                    new_key: false
+                }
+            )
+        );
         drop(g);
         let _ = fs::remove_dir_all(&d);
     }
@@ -1104,7 +1145,16 @@ mod tests {
         assert_eq!(end, LossEnd::Relaunched(1));
         assert_eq!(
             f.steps,
-            ["save", "ask", "save", "ask", "save", "rung 1", "release", "relaunch 1"]
+            [
+                "save",
+                "ask",
+                "save",
+                "ask",
+                "save",
+                "rung 1",
+                "release",
+                "relaunch 1"
+            ]
         );
         assert!(f.boxes[1].contains("still full"));
         let mut f = Fake {
@@ -1145,14 +1195,24 @@ mod tests {
         handle_loss(&ctx(0, 0, 0, true), "lost", Lang::En, None, &mut f);
         assert_eq!(f.opened, None);
         // the old file argument is replaced, flags and their values stay
-        let old = ["ddc.exe", "--layout", "plan", "C:/old/house.ddc", "--safe-graphics"];
+        let old = [
+            "ddc.exe",
+            "--layout",
+            "plan",
+            "C:/old/house.ddc",
+            "--safe-graphics",
+        ];
         let argv: Vec<String> = old.map(String::from).to_vec();
         let args = relaunch_args(&argv, Some(Path::new(SAVED_AS)));
         assert_eq!(args, ["--layout", "plan", "--safe-graphics", SAVED_AS]);
         let mut child = vec!["ddc.exe".to_string()];
         child.extend(args);
         let files = crate::shell::project_seam::file_args(&child);
-        assert_eq!(files, [PathBuf::from(SAVED_AS)], "the new process opens the saved file");
+        assert_eq!(
+            files,
+            [PathBuf::from(SAVED_AS)],
+            "the new process opens the saved file"
+        );
         assert_eq!(relaunch_args(&argv, None), &argv[1..]);
     }
 

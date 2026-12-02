@@ -39,7 +39,10 @@ pub fn clone_row_as_new(
         let range = wb.worksheet_range(&name).map_err(err)?;
         let mut grid: Vec<Vec<Data>> = range.rows().map(|r| r.to_vec()).collect();
         if name == sheet {
-            let head: Vec<String> = grid.first().map(|h| h.iter().map(|d| d.to_string()).collect()).unwrap_or_default();
+            let head: Vec<String> = grid
+                .first()
+                .map(|h| h.iter().map(|d| d.to_string()).collect())
+                .unwrap_or_default();
             let from = grid
                 .iter()
                 .skip(1)

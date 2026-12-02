@@ -47,7 +47,10 @@ fn euler(g: &Grid) -> i64 {
 fn no_duplicate_bars(g: &Grid) {
     let mut seen = HashSet::new();
     for b in &g.bars {
-        assert!(seen.insert((b.a.min(b.b), b.a.max(b.b))), "duplicate bar {b:?}");
+        assert!(
+            seen.insert((b.a.min(b.b), b.a.max(b.b))),
+            "duplicate bar {b:?}"
+        );
         assert!((g.nodes[b.a as usize].p - g.nodes[b.b as usize].p).len() > 1e-6);
     }
 }
@@ -77,7 +80,12 @@ fn quad_counts_topology_and_supports() {
     assert_eq!(edges, 2 * (nu + nv));
     let corners = generate(&h, Pattern::Quad, nu, nv, Supports::Corners).unwrap();
     assert_eq!(corners.nodes.iter().filter(|n| n.fixed).count(), 4);
-    assert_eq!(corners.to_lattice("CHS 168.3x8", "CHS 219.1x10").components(), 1);
+    assert_eq!(
+        corners
+            .to_lattice("CHS 168.3x8", "CHS 219.1x10")
+            .components(),
+        1
+    );
 }
 
 #[test]
@@ -93,7 +101,11 @@ fn braced_and_triangular_grids_are_triangulated() {
         no_duplicate_bars(&g);
         on_host(&g, &h);
         // every cell is closed by three bars
-        let set: HashSet<(u32, u32)> = g.bars.iter().map(|b| (b.a.min(b.b), b.a.max(b.b))).collect();
+        let set: HashSet<(u32, u32)> = g
+            .bars
+            .iter()
+            .map(|b| (b.a.min(b.b), b.a.max(b.b)))
+            .collect();
         for c in &g.cells {
             for k in 0..3 {
                 let (a, b) = (c[k], c[(k + 1) % 3]);
@@ -132,7 +144,9 @@ fn closed_diagrid_dome() {
             }
         }
     }
-    assert!(generate(&h, Pattern::Diagrid, 23, nv, Supports::Base).unwrap_err().contains("even"));
+    assert!(generate(&h, Pattern::Diagrid, 23, nv, Supports::Base)
+        .unwrap_err()
+        .contains("even"));
 }
 
 #[test]
@@ -146,7 +160,10 @@ fn open_diagrid_on_a_vault_is_one_piece() {
     // boundary nodes are the supported ones
     for n in &g.nodes {
         let (u, v) = n.uv;
-        let edge = u.abs() < 1e-12 || (u - PI).abs() < 1e-12 || v.abs() < 1e-12 || (v - 24.0).abs() < 1e-12;
+        let edge = u.abs() < 1e-12
+            || (u - PI).abs() < 1e-12
+            || v.abs() < 1e-12
+            || (v - 24.0).abs() < 1e-12;
         assert_eq!(n.fixed, edge);
     }
 }
@@ -176,7 +193,10 @@ fn node_frames_and_member_roll() {
     let (u, v) = g.nodes[i].uv;
     let (du, dv) = h.derivs(u, v);
     let (a, b) = (x.dot(du.normalized()).abs(), x.dot(dv.normalized()).abs());
-    assert!(a.min(b) < 1e-9 && (a.max(b) - 1.0).abs() < 1e-9, "bisector {a} {b}");
+    assert!(
+        a.min(b) < 1e-9 && (a.max(b) - 1.0).abs() < 1e-9,
+        "bisector {a} {b}"
+    );
     for k in 0..g.bars.len() {
         let b = g.bars[k];
         let e = (g.nodes[b.b as usize].p - g.nodes[b.a as usize].p).normalized();
@@ -253,7 +273,10 @@ fn lath_curves_follow_the_lines() {
     let lath = ang(pm - v0[2], v1[0] - pm);
     // the polyline kink at the node; a C1 curve turns about a quarter of it between the
     // quarter points on either side
-    let (pa, pb) = (g.nodes[g.bars[b0].a as usize].p, g.nodes[g.bars[b1].b as usize].p);
+    let (pa, pb) = (
+        g.nodes[g.bars[b0].a as usize].p,
+        g.nodes[g.bars[b1].b as usize].p,
+    );
     let kink = ang(pm - pa, pb - pm);
     assert!(kink > 0.1 && lath < 0.4 * kink, "lath {lath} kink {kink}");
 }
@@ -263,7 +286,11 @@ fn node_clash_check() {
     let h = dome();
     let g = generate(&h, Pattern::Diagrid, 24, 8, Supports::Base).unwrap();
     let r = vec![0.03; g.bars.len()];
-    assert!(g.clashes(0.4, &r, 0.01).is_empty(), "{:?}", g.clashes(0.4, &r, 0.01).first());
+    assert!(
+        g.clashes(0.4, &r, 0.01).is_empty(),
+        "{:?}",
+        g.clashes(0.4, &r, 0.01).first()
+    );
     // a node larger than the spacing near the crown
     let c = g.clashes(5.0, &r, 0.01);
     assert!(c.iter().any(|c| c.text.contains("closer than a node")));

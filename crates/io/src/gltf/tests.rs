@@ -339,7 +339,9 @@ fn gltf_text_embeds_the_same_buffer() {
     let g = parse(&write_glb(&sample()).unwrap()).unwrap();
     let text: Value = serde_json::from_str(&write_gltf(&sample()).unwrap()).unwrap();
     let uri = text["buffers"][0]["uri"].as_str().unwrap();
-    let b64 = uri.strip_prefix("data:application/octet-stream;base64,").unwrap();
+    let b64 = uri
+        .strip_prefix("data:application/octet-stream;base64,")
+        .unwrap();
     let bin = crate::bridge::sig::b64(b64).unwrap();
     let n = g.json["buffers"][0]["byteLength"].as_u64().unwrap() as usize;
     assert_eq!(bin.len(), n, "exactly the stated length");
@@ -348,7 +350,11 @@ fn gltf_text_embeds_the_same_buffer() {
     let mut same = text.clone();
     same["buffers"][0].as_object_mut().unwrap().remove("uri");
     assert_eq!(same, g.json);
-    validate(&Glb { json: same, bin: g.bin.clone() }).unwrap();
+    validate(&Glb {
+        json: same,
+        bin: g.bin.clone(),
+    })
+    .unwrap();
 }
 
 #[test]
@@ -366,14 +372,28 @@ fn file_is_written() {
 fn material_surface_values_are_written() {
     let mut s = Scene::new("m");
     let a = s.material_pbr("steel", [0.6, 0.6, 0.6, 1.0], 1.0, 0.3, None, Value::Null);
-    let b = s.material_pbr("glass", [0.8, 0.9, 0.9, 0.4], 0.0, 0.05, Some(1.5), Value::Null);
+    let b = s.material_pbr(
+        "glass",
+        [0.8, 0.9, 0.9, 0.4],
+        0.0,
+        0.05,
+        Some(1.5),
+        Value::Null,
+    );
     assert_ne!(a, b);
     let (p, t) = cube([0.0; 3], 1.0);
     s.add_part("a", a, &p, &t, Value::Null).unwrap();
     let g = parse(&write_glb(&s).unwrap()).unwrap();
     let m = &g.json["materials"];
     assert_eq!(m[0]["pbrMetallicRoughness"]["metallicFactor"], 1.0);
-    assert!((m[0]["pbrMetallicRoughness"]["roughnessFactor"].as_f64().unwrap() - 0.3).abs() < 1e-6);
+    assert!(
+        (m[0]["pbrMetallicRoughness"]["roughnessFactor"]
+            .as_f64()
+            .unwrap()
+            - 0.3)
+            .abs()
+            < 1e-6
+    );
     assert_eq!(m[1]["extensions"]["KHR_materials_ior"]["ior"], 1.5);
     assert_eq!(g.json["extensionsUsed"][0], "KHR_materials_ior");
 }

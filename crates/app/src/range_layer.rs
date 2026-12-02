@@ -13,8 +13,7 @@ use std::sync::Arc;
 
 use ddc_geom::V2;
 use ddc_model::drawq::{
-    screen_px, Band, DrawLook, HatchLib, HatchPattern, LinePattern, PenTable, ViewRange,
-    HALFTONE_K,
+    screen_px, Band, DrawLook, HatchLib, HatchPattern, LinePattern, PenTable, ViewRange, HALFTONE_K,
 };
 use ddc_model::ViewKey;
 use egui::{self, Color32, Pos2, Stroke};
@@ -56,8 +55,16 @@ pub enum Draw {
     Hide,
     /// Keep the ordinary look.
     Plain,
-    Pen { px: f32, half: bool },
-    Pattern { px: f32, half: bool, color: Option<u32>, pattern: LinePattern },
+    Pen {
+        px: f32,
+        half: bool,
+    },
+    Pattern {
+        px: f32,
+        half: bool,
+        color: Option<u32>,
+        pattern: LinePattern,
+    },
 }
 
 pub struct Ctx<'a> {
@@ -85,7 +92,8 @@ impl Ctx<'_> {
             return Draw::Hide;
         }
         let ov = self.look.styles.get(category);
-        let styled = ov.is_some() || self.custom_pens || matches!(band, Band::Overhead | Band::Beyond);
+        let styled =
+            ov.is_some() || self.custom_pens || matches!(band, Band::Overhead | Band::Beyond);
         if !styled {
             return Draw::Plain;
         }
@@ -152,9 +160,20 @@ thread_local! {
 
 /// Layer of a plan level at this zoom; None while nothing is customised. Call with the full
 /// editor lists, before `Vis::stash`, after the view graphics `base` are known.
-pub fn layer(ed: &Editor, level: i64, px_per_m: f64, base: &Arc<GfxLayer>) -> Option<Arc<RangeLayer>> {
+pub fn layer(
+    ed: &Editor,
+    level: i64,
+    px_per_m: f64,
+    base: &Arc<GfxLayer>,
+) -> Option<Arc<RangeLayer>> {
     let b = bucket(denom_of(px_per_m));
-    let key = (ed.revision, ed.model.change_head(), level, b, ed.view_thin_rev);
+    let key = (
+        ed.revision,
+        ed.model.change_head(),
+        level,
+        b,
+        ed.view_thin_rev,
+    );
     CACHE.with(|c| {
         let mut c = c.borrow_mut();
         if c.key != Some(key) {
@@ -219,7 +238,9 @@ fn build(ed: &Editor, level: i64, denom: u32, base: &Arc<GfxLayer>) -> Option<Ra
                 color,
                 pattern,
             } => {
-                let rings = sel.map(|s| crate::selection::outlines(ed, s)).unwrap_or_default();
+                let rings = sel
+                    .map(|s| crate::selection::outlines(ed, s))
+                    .unwrap_or_default();
                 match sel {
                     Some(s) if !rings.is_empty() => {
                         out.hide.insert(s);
@@ -247,10 +268,18 @@ fn build(ed: &Editor, level: i64, denom: u32, base: &Arc<GfxLayer>) -> Option<Ra
 /// Pieces of a pattern along a polyline in screen px. The pattern is in mm on paper, so the line
 /// is measured in mm and the pieces come back in px.
 pub fn stroke_screen(p: &LinePattern, pts: &[(f64, f64)], px_per_mm: f64) -> Vec<Vec<(f64, f64)>> {
-    let mm: Vec<(f64, f64)> = pts.iter().map(|q| (q.0 / px_per_mm, q.1 / px_per_mm)).collect();
+    let mm: Vec<(f64, f64)> = pts
+        .iter()
+        .map(|q| (q.0 / px_per_mm, q.1 / px_per_mm))
+        .collect();
     p.stroke(&mm, px_per_mm)
         .into_iter()
-        .map(|piece| piece.into_iter().map(|q| (q.0 * px_per_mm, q.1 * px_per_mm)).collect())
+        .map(|piece| {
+            piece
+                .into_iter()
+                .map(|q| (q.0 * px_per_mm, q.1 * px_per_mm))
+                .collect()
+        })
         .collect()
 }
 
@@ -340,7 +369,13 @@ mod tests {
     fn nothing_changes_for_a_plain_project() {
         let look = DrawLook::default();
         let c = cx(&look, false);
-        for b in [Band::Cut, Band::Seen, Band::Overhead, Band::Beyond, Band::Hidden] {
+        for b in [
+            Band::Cut,
+            Band::Seen,
+            Band::Overhead,
+            Band::Beyond,
+            Band::Hidden,
+        ] {
             assert_eq!(c.decide("wall", b), Draw::Plain, "{b:?}");
         }
     }
@@ -373,8 +408,14 @@ mod tests {
             },
         );
         let c = cx(&look, false);
-        assert!(matches!(c.decide("wall", Band::Hidden), Draw::Pen { half: true, .. }));
-        assert!(matches!(c.decide("wall", Band::Overhead), Draw::Pen { half: true, .. }));
+        assert!(matches!(
+            c.decide("wall", Band::Hidden),
+            Draw::Pen { half: true, .. }
+        ));
+        assert!(matches!(
+            c.decide("wall", Band::Overhead),
+            Draw::Pen { half: true, .. }
+        ));
     }
 
     #[test]
@@ -394,7 +435,10 @@ mod tests {
         let (Draw::Pen { px: a, .. }, Draw::Pattern { px: b, .. }) = (cut, seen) else {
             panic!("cut stays solid on screen, projection takes the pattern");
         };
-        assert!(a > b, "the heavy cut pen is wider than the hair projection pen");
+        assert!(
+            a > b,
+            "the heavy cut pen is wider than the hair projection pen"
+        );
     }
 
     #[test]
@@ -420,7 +464,13 @@ mod tests {
         });
         let mut c = cx(&look, false);
         c.thin = true;
-        assert_eq!(c.decide("col", Band::Cut), Draw::Pen { px: 1.0, half: false });
+        assert_eq!(
+            c.decide("col", Band::Cut),
+            Draw::Pen {
+                px: 1.0,
+                half: false
+            }
+        );
     }
 
     #[test]
@@ -443,6 +493,9 @@ mod tests {
         let len = (first[first.len() - 1].0 - first[0].0).abs() / PX_PER_MM;
         assert!((len - 3.0).abs() < 1e-6, "a 3 mm dash, got {len}");
         let solid = ddc_model::drawq::PatternLib::default().get_or_solid("solid");
-        assert_eq!(stroke_screen(&solid, &[(0.0, 0.0), (w, 0.0)], PX_PER_MM).len(), 1);
+        assert_eq!(
+            stroke_screen(&solid, &[(0.0, 0.0), (w, 0.0)], PX_PER_MM).len(),
+            1
+        );
     }
 }

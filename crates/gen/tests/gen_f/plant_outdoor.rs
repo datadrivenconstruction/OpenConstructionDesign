@@ -25,10 +25,19 @@ fn briefs() -> Vec<(String, J)> {
     out.push(("site step 1".into(), std::mem::take(&mut site)));
     let h03 = "Small chemical process plant outdoors: a jacketed reactor, two feed tanks, a distillation column with reboiler and condenser, pumps as duty/standby pairs, a couple of heat exchangers. A steel pipe rack about 4 m high carrying the process lines between the equipment, nozzles on every vessel, pipes sloped where they need to drain, supports every few metres, access platforms and caged ladders round the column and reactor, and a bund wall round the tank farm.";
     out.push(("h03 q10".into(), json!({"text": h03, "flow_m3h": 10})));
-    out.push(("h03 q10 indoor".into(), json!({"text": h03, "flow_m3h": 10, "outdoor": false})));
-    out.push(("boiler".into(), json!({"text": "Boiler house 2 MW with 3 boilers"})));
+    out.push((
+        "h03 q10 indoor".into(),
+        json!({"text": h03, "flow_m3h": 10, "outdoor": false}),
+    ));
+    out.push((
+        "boiler".into(),
+        json!({"text": "Boiler house 2 MW with 3 boilers"}),
+    ));
     out.push(("water".into(), json!({"text": "water treatment 20 l/s"})));
-    out.push(("line8".into(), json!({"kind": "process_line", "flow_m3h": 8})));
+    out.push((
+        "line8".into(),
+        json!({"kind": "process_line", "flow_m3h": 8}),
+    ));
     out
 }
 
@@ -45,7 +54,8 @@ fn build_network(p: &Plant) -> Result<ddc_model::MepNetwork, String> {
     for r in &p.kit.runs {
         let l = &p.lines[r.line];
         let pts = r.points.iter().map(|q| (q.x, q.y, q.z)).collect();
-        let mut spec = RunSpec::pipe(0, level, l.spec.material(), r.dn, pts).map_err(|e| e.to_string())?;
+        let mut spec =
+            RunSpec::pipe(0, level, l.spec.material(), r.dn, pts).map_err(|e| e.to_string())?;
         spec.section.insulation = l.insul;
         spec.slope = r.fall;
         build.runs.push((SysRef::New(r.line), spec));
@@ -60,7 +70,11 @@ fn the_site_brief_with_default_rules_builds_a_network() {
     b["rules"] = json!({});
     let p = design(&b);
     let n = build_network(&p).unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(n.open_ends.len(), p.report.nozzles, "a free end at each nozzle, none elsewhere");
+    assert_eq!(
+        n.open_ends.len(),
+        p.report.nozzles,
+        "a free end at each nozzle, none elsewhere"
+    );
 }
 
 #[test]
@@ -68,9 +82,18 @@ fn every_plant_brief_pipes_every_nozzle_with_no_issue() {
     for (name, b) in briefs() {
         let p = design(&b);
         let r = &p.report;
-        let what: Vec<String> = r.issues.iter().take(10).map(|i| format!("{}: {}", i.check, i.what)).collect();
+        let what: Vec<String> = r
+            .issues
+            .iter()
+            .take(10)
+            .map(|i| format!("{}: {}", i.check, i.what))
+            .collect();
         assert_eq!(r.connected, r.nozzles, "{name}: {what:?}");
-        assert!(r.issues.is_empty(), "{name}: {} issues {what:?}", r.issues.len());
+        assert!(
+            r.issues.is_empty(),
+            "{name}: {} issues {what:?}",
+            r.issues.len()
+        );
         let n = build_network(&p).unwrap_or_else(|e| panic!("{name}: {e}"));
         assert_eq!(n.open_ends.len(), r.nozzles, "{name}: free ends");
     }

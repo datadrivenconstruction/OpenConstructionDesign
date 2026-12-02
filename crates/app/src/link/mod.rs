@@ -11,13 +11,13 @@ pub mod diff;
 pub mod erp;
 pub mod foundation;
 pub mod gen;
-pub mod pick;
 #[cfg(feature = "link")]
 pub mod glb;
 #[cfg(feature = "link")]
 pub mod package;
 #[cfg(feature = "link")]
 pub mod panel;
+pub mod pick;
 #[cfg(feature = "link")]
 pub mod publish;
 pub mod qa;

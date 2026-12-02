@@ -13,7 +13,11 @@ pub fn element_header(ui: &mut egui::Ui, icon: &str, title: &str, subtitle: &str
     let mut p = header_parts(title, None, "", id);
     p.subtitle = subtitle.to_string();
     // a kind without its own icon gets the generic component glyph, never a placeholder box
-    let icon = if ddc_ui::icons::source(icon).is_some() { icon } else { "component" };
+    let icon = if ddc_ui::icons::source(icon).is_some() {
+        icon
+    } else {
+        "component"
+    };
     let ctx = ui.ctx().clone();
     with_icons(&ctx, |icons| header_card(ui, &th, icons, icon, &p));
 }

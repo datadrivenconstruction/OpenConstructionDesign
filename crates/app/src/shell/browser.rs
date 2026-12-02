@@ -51,11 +51,18 @@ type LibKey = (usize, (u64, u64), Option<web_time::SystemTime>);
 /// Entries of the library window, gathered again only when the model or the user folder changed.
 fn library_entries(ed: &Editor) -> std::rc::Rc<Vec<crate::complib::Entry>> {
     let dir = crate::complib::user_dir();
-    let stamp = dir
-        .as_deref()
-        .and_then(|d| std::fs::metadata(d).and_then(|m| ddc_model::wtime::modified(&m)).ok());
+    let stamp = dir.as_deref().and_then(|d| {
+        std::fs::metadata(d)
+            .and_then(|m| ddc_model::wtime::modified(&m))
+            .ok()
+    });
     let key = (&ed.model as *const Model as usize, ed.cache_key(), stamp);
-    if let Some(v) = with(|s| s.lib_memo.as_ref().filter(|m| m.0 == key).map(|m| m.1.clone())) {
+    if let Some(v) = with(|s| {
+        s.lib_memo
+            .as_ref()
+            .filter(|m| m.0 == key)
+            .map(|m| m.1.clone())
+    }) {
         return v;
     }
     let (all, bad) = crate::complib::gather(&ed.model, dir.as_deref());
@@ -165,13 +172,24 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     if let Some(mut lib) = with(|s| s.library.take()) {
         let entries = library_entries(&app.ed);
         let mut edit = None;
-        let keep = library_win::show(ctx, &app.sh.theme, &app.sh.cat, &entries, &mut lib, &mut edit);
+        let keep = library_win::show(
+            ctx,
+            &app.sh.theme,
+            &app.sh.cat,
+            &entries,
+            &mut lib,
+            &mut edit,
+        );
         if let Some((name, def)) = lib.load.take() {
             load_family_def(&mut app.ed, &name, def, &app.sh.cat);
         }
         if let Some(p) = lib.place.take() {
             crate::tools::component::arm_with(&mut app.ed, &p, app.sh.cat.lang);
-            app.ed.status = Some(app.sh.cat.tf("complib.armed", &[("name", p.label().as_str())]));
+            app.ed.status = Some(
+                app.sh
+                    .cat
+                    .tf("complib.armed", &[("name", p.label().as_str())]),
+            );
         }
         if std::mem::take(&mut lib.open_dir) {
             if let Some(d) = crate::complib::user_dir() {
@@ -209,7 +227,12 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
 
 /// "Load into project" from the library window: a family from its definition (built-in or from the
 /// user's folder) in a single operation.
-pub fn load_family_def(ed: &mut crate::editor::Editor, name: &str, def: std::sync::Arc<str>, c: &Catalog) -> bool {
+pub fn load_family_def(
+    ed: &mut crate::editor::Editor,
+    name: &str,
+    def: std::sync::Arc<str>,
+    c: &Catalog,
+) -> bool {
     let f = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
         m.load_family(&def).map(|_| ())
     }));
@@ -334,7 +357,12 @@ pub(crate) fn drafts_at(ed: &Editor) -> (Option<String>, Option<String>) {
     STATE.with(|s| {
         if let Ok(mut s) = s.try_borrow_mut() {
             let (ty, params) = (s.type_dlg.clone(), s.params.clone());
-            s.drafts_memo = Some(DraftsMemo { key, ty, params, answer: v.clone() });
+            s.drafts_memo = Some(DraftsMemo {
+                key,
+                ty,
+                params,
+                answer: v.clone(),
+            });
         }
     });
     v
@@ -447,7 +475,9 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
     let sys = |fam: Fam, q: &str| -> Option<Node> {
         let kids: Vec<Node> = type_dialog::types_of(m, fam)
             .into_iter()
-            .filter_map(|(id, n)| used(count(m, q, id)).map(|k| node(n, k, Act::Type(fam, id), vec![])))
+            .filter_map(|(id, n)| {
+                used(count(m, q, id)).map(|k| node(n, k, Act::Type(fam, id), vec![]))
+            })
             .collect();
         (!kids.is_empty()).then(|| node(fam.label(ru), "", Act::None, kids))
     };
@@ -478,10 +508,18 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
         })
         .collect();
     if !trusses.is_empty() {
-        out.push(node(c.t("type_dialog.warn.cat.truss"), "", Act::None, trusses));
+        out.push(node(
+            c.t("type_dialog.warn.cat.truss"),
+            "",
+            Act::None,
+            trusses,
+        ));
     }
     // wall openings by kind, then by size
-    for (kind, key) in [("door", "draw_quality.cat.door"), ("window", "draw_quality.cat.window")] {
+    for (kind, key) in [
+        ("door", "draw_quality.cat.door"),
+        ("window", "draw_quality.cat.window"),
+    ] {
         let Ok(mut st) = m.sql().prepare(
             "SELECT count(*), width, height FROM opening WHERE kind=?1 GROUP BY round(width,3), round(height,3) ORDER BY width, height",
         ) else {
@@ -502,14 +540,25 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
         };
         let kids: Vec<Node> = rows
             .into_iter()
-            .map(|(n, w, h)| node(format!("{} x {}", len(w), len(h)), n.to_string(), Act::None, vec![]))
+            .map(|(n, w, h)| {
+                node(
+                    format!("{} x {}", len(w), len(h)),
+                    n.to_string(),
+                    Act::None,
+                    vec![],
+                )
+            })
             .collect();
         if !kids.is_empty() {
             out.push(node(c.t(key), "", Act::None, kids));
         }
     }
     // parametric parts (script members, plates) by their IFC class, then by name
-    let known = ddc_model::SOLID_CATEGORIES.iter().map(|r| format!("'{}'", r.0)).collect::<Vec<_>>().join(",");
+    let known = ddc_model::SOLID_CATEGORIES
+        .iter()
+        .map(|r| format!("'{}'", r.0))
+        .collect::<Vec<_>>()
+        .join(",");
     let by_class = ddc_model::SOLID_CATEGORIES
         .iter()
         .map(|&(class, key)| (format!("ifc_class='{class}'"), key))
@@ -567,7 +616,9 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
 fn domain_group(kind: &str) -> &'static str {
     match kind {
         "supply_air" | "return_air" | "exhaust_air" => "browser.sys.air",
-        "cold_water" | "hot_water" | "heating" | "chilled_water" | "sprinkler" | "medical_gas" => "browser.sys.water",
+        "cold_water" | "hot_water" | "heating" | "chilled_water" | "sprinkler" | "medical_gas" => {
+            "browser.sys.water"
+        }
         "sanitary" => "browser.sys.sanitary",
         _ => "browser.sys.power",
     }
@@ -692,7 +743,10 @@ fn core_elements(ed: &Editor) -> Vec<Node> {
             ramps
                 .iter()
                 .map(|(id, _)| {
-                    let label = tr("core_tools.browser.ramp", &[("id", id.to_string().as_str())]);
+                    let label = tr(
+                        "core_tools.browser.ramp",
+                        &[("id", id.to_string().as_str())],
+                    );
                     let broken = matches!(m.ramp_problem(*id), Ok(Some(_)));
                     node(
                         label,
@@ -732,7 +786,10 @@ fn core_elements(ed: &Editor) -> Vec<Node> {
             shafts
                 .iter()
                 .map(|id| {
-                    let label = tr("shaft_tool.browser.shaft", &[("id", id.to_string().as_str())]);
+                    let label = tr(
+                        "shaft_tool.browser.shaft",
+                        &[("id", id.to_string().as_str())],
+                    );
                     node(label, "", core_act(ed, "shaft", *id), vec![])
                 })
                 .collect(),
@@ -906,7 +963,8 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
         .into_iter()
         .enumerate()
         .map(|(salt, (title, icon, nodes))| {
-            let title_hit = !q.trim().is_empty() && c.t(title).to_lowercase().contains(&q.trim().to_lowercase());
+            let title_hit = !q.trim().is_empty()
+                && c.t(title).to_lowercase().contains(&q.trim().to_lowercase());
             let nodes = if q.trim().is_empty() || title_hit {
                 nodes
             } else {
@@ -1077,11 +1135,7 @@ fn draw_rows(
     };
     let mut toggle = None;
     let window = row_window(area.top(), (clip.top(), clip.bottom()), g.shown.len());
-    let find = |key: u64| {
-        g.shown
-            .iter()
-            .position(|&i| g.rows[i as usize].key == key)
-    };
+    let find = |key: u64| g.shown.iter().position(|&i| g.rows[i as usize].key == key);
     if let Some(k) = nav.scroll_to.and_then(find) {
         // one row of room above: a pinned section header must not cover the row
         ui.scroll_to_rect(row_rect(k).expand2(egui::vec2(0.0, ROW_H)), None);
@@ -1167,7 +1221,13 @@ fn draw_rows(
                 egui::pos2(lead_x, r.center().y),
                 egui::Vec2::splat(px),
             );
-            icons.paint(ui, &ddc_ui::widgets::icon_name(g.icon, false), px as u32, ic, tc);
+            icons.paint(
+                ui,
+                &ddc_ui::widgets::icon_name(g.icon, false),
+                px as u32,
+                ic,
+                tc,
+            );
         }
         let sp = ddc_ui::theme::space::SM;
         let mut room = r.right() - x - TEXT_X - sp;
@@ -1220,8 +1280,14 @@ fn menu(r: &egui::Response, act: Act, c: &Catalog, th: &Theme, out: &mut Option<
     }
     r.context_menu(|ui| match act {
         Act::Type(..) | Act::Comp(..) => {
-            if item_icon(ui, th, Some("properties"), &c.t("browser.menu.edit_type"), ctx_menu::OPEN)
-                .clicked()
+            if item_icon(
+                ui,
+                th,
+                Some("properties"),
+                &c.t("browser.menu.edit_type"),
+                ctx_menu::OPEN,
+            )
+            .clicked()
             {
                 *out = Some(Do::Edit(act));
                 ui.close();
@@ -1254,23 +1320,41 @@ fn menu(r: &egui::Response, act: Act, c: &Catalog, th: &Theme, out: &mut Option<
             }
         }
         Act::System(_) => {
-            if item_icon(ui, th, Some("properties"), &c.t("browser.menu.system_props"), ctx_menu::OPEN)
-                .clicked()
+            if item_icon(
+                ui,
+                th,
+                Some("properties"),
+                &c.t("browser.menu.system_props"),
+                ctx_menu::OPEN,
+            )
+            .clicked()
             {
                 *out = Some(Do::Edit(act));
                 ui.close();
             }
         }
         Act::Select(..) => {
-            if item_icon(ui, th, Some("select"), &crate::tr("core_tools.browser.select", &[]), ctx_menu::OPEN)
-                .clicked()
+            if item_icon(
+                ui,
+                th,
+                Some("select"),
+                &crate::tr("core_tools.browser.select", &[]),
+                ctx_menu::OPEN,
+            )
+            .clicked()
             {
                 *out = Some(Do::Select(act));
                 ui.close();
             }
             ddc_ui::widgets::menu_divider(ui, th);
-            if item_icon(ui, th, Some("delete"), &crate::tr("core_tools.browser.delete", &[]), ctx_menu::DELETE)
-                .clicked()
+            if item_icon(
+                ui,
+                th,
+                Some("delete"),
+                &crate::tr("core_tools.browser.delete", &[]),
+                ctx_menu::DELETE,
+            )
+            .clicked()
             {
                 *out = Some(Do::Delete(act));
                 ui.close();
@@ -1334,7 +1418,14 @@ pub fn lane_c(
                 // the families of a new project: say so instead of hiding the section
                 if g.icon == "types" && !force {
                     let tip = c.t("browser.import_types");
-                    let s = super::browser_sec::section(ui, th, &g.title, &g.title, Some(0), Some(&tip));
+                    let s = super::browser_sec::section(
+                        ui,
+                        th,
+                        &g.title,
+                        &g.title,
+                        Some(0),
+                        Some(&tip),
+                    );
                     import |= s.add;
                     if s.open {
                         crate::ui_kit::empty_state_compact_lang(ui, c.lang == Lang::Ru, "families");
@@ -1345,10 +1436,12 @@ pub fn lane_c(
             any = true;
             let n = g.rows.iter().filter(|f| f.depth == 0).count();
             let tip = (g.icon == "types").then(|| c.t("browser.import_types"));
-            let sec = super::browser_sec::section(ui, th, &g.title, &g.title, Some(n), tip.as_deref());
+            let sec =
+                super::browser_sec::section(ui, th, &g.title, &g.title, Some(n), tip.as_deref());
             import |= sec.add;
             if sec.open {
-                let toggled = draw_rows(ui, th, icons, c, g, &open, force, &sel, &mut nav, &mut out);
+                let toggled =
+                    draw_rows(ui, th, icons, c, g, &open, force, &sel, &mut nav, &mut out);
                 if let Some(k) = toggled {
                     if !open.remove(&k) {
                         open.insert(k);
@@ -1444,7 +1537,12 @@ pub fn search(ui: &mut egui::Ui, c: &Catalog) -> ddc_ui::widgets::field::FieldOu
             .hint(&hint)
             .labelled_by(id.with("lbl"), &hint)
             .width(w)
-            .search("find", LEAD_CX - ddc_ui::theme::icon_size::SM / 2.0, TEXT_X, &tip)
+            .search(
+                "find",
+                LEAD_CX - ddc_ui::theme::icon_size::SM / 2.0,
+                TEXT_X,
+                &tip,
+            )
             .show(ui, &th)
     })
 }
@@ -1558,7 +1656,10 @@ pub(crate) fn seed_type_draft_for_test(ed: &Editor, name: &str) {
 /// The wall type names of the model, for checking a saved rename.
 #[cfg(test)]
 pub(crate) fn wall_type_names_for_test(m: &Model) -> Vec<String> {
-    type_dialog::types_of(m, Fam::Wall).into_iter().map(|t| t.1).collect()
+    type_dialog::types_of(m, Fam::Wall)
+        .into_iter()
+        .map(|t| t.1)
+        .collect()
 }
 
 /// Why the type dialog refused, as it shows it.
@@ -1578,7 +1679,8 @@ pub(crate) fn seed_params_draft_for_test(ed: &Editor) -> String {
         .and_then(|v| v.first().and_then(|(id, _)| m.family(*id).ok()))
         .unwrap_or_else(|| ddc_model::library().unwrap().into_iter().next().unwrap());
     let mut d = Draft::from_family(&f);
-    d.types.push(("Zz T".into(), vec![String::new(); d.rows.len()]));
+    d.types
+        .push(("Zz T".into(), vec![String::new(); d.rows.len()]));
     with(|s| s.params = Some(d));
     f.name
 }
@@ -1591,9 +1693,15 @@ mod tests {
     fn project_question_sees_saves_and_discards_the_type_dialog() {
         let mut e = Editor::new_in_memory().unwrap();
         let c = Catalog::new(Lang::En);
-        let stored = TypeDraft::first(&e.model, Fam::Wall, e.tool.units).stored_name().to_string();
+        let stored = TypeDraft::first(&e.model, Fam::Wall, e.tool.units)
+            .stored_name()
+            .to_string();
         seed_type_draft_for_test(&e, &stored);
-        assert_eq!(drafts(&e.model), (None, None), "an unedited dialog is no draft");
+        assert_eq!(
+            drafts(&e.model),
+            (None, None),
+            "an unedited dialog is no draft"
+        );
         seed_type_draft_for_test(&e, "Zz Type");
         assert_eq!(drafts(&e.model).0.as_deref(), Some(stored.as_str()));
         discard_drafts();
@@ -1620,21 +1728,31 @@ mod tests {
         assert!(drafts_at(&e).0.is_some());
         // a swap that fails keeps the old project, so its dialogs stay too
         let bad = Model::open(":memory:").unwrap();
-        bad.sql().execute_batch("DROP TABLE wall_type_layer;").unwrap();
+        bad.sql()
+            .execute_batch("DROP TABLE wall_type_layer;")
+            .unwrap();
         assert!(e.replace_model(bad).is_err());
         assert!(with(|s| s.type_dlg.is_some() && s.params.is_some()));
         let fresh = Editor::new_in_memory().unwrap().model;
         e.replace_model(fresh).unwrap();
-        assert!(with(|s| s.type_dlg.is_none() && s.params.is_none() && s.drafts_memo.is_none()));
+        assert!(with(|s| s.type_dlg.is_none()
+            && s.params.is_none()
+            && s.drafts_memo.is_none()));
         assert_eq!(drafts_at(&e), (None, None));
-        assert_eq!(crate::project_ui::drafts::count(&e), 0, "no stale draft after the swap");
+        assert_eq!(
+            crate::project_ui::drafts::count(&e),
+            0,
+            "no stale draft after the swap"
+        );
     }
 
     #[test]
     fn drafts_cache_follows_model_revision_and_draft_edits() {
         let mut e = Editor::new_in_memory().unwrap();
         let u = e.tool.units;
-        let stored = TypeDraft::first(&e.model, Fam::Wall, u).stored_name().to_string();
+        let stored = TypeDraft::first(&e.model, Fam::Wall, u)
+            .stored_name()
+            .to_string();
         seed_type_draft_for_test(&e, &stored);
         let queries = || DRAFT_QUERIES.with(|q| q.get());
         assert_eq!(drafts_at(&e), (None, None));
@@ -1658,7 +1776,11 @@ mod tests {
         let q = queries();
         assert_eq!(drafts_at(&e).0.as_deref(), Some(stored.as_str()));
         assert_eq!(queries(), q + 1, "the new revision is read once");
-        assert_eq!(crate::project_ui::drafts::count(&e), 1, "count asks the same cache");
+        assert_eq!(
+            crate::project_ui::drafts::count(&e),
+            1,
+            "count asks the same cache"
+        );
         assert_eq!(queries(), q + 1);
         discard_drafts();
         assert_eq!(crate::project_ui::drafts::count(&e), 0);
@@ -1674,7 +1796,9 @@ mod tests {
     #[test]
     fn drafts_cache_reads_anew_when_an_older_revision_is_put_back() {
         let mut e = Editor::new_in_memory().unwrap();
-        let stored = TypeDraft::first(&e.model, Fam::Wall, e.tool.units).stored_name().to_string();
+        let stored = TypeDraft::first(&e.model, Fam::Wall, e.tool.units)
+            .stored_name()
+            .to_string();
         seed_type_draft_for_test(&e, &stored);
         let rev = e.revision;
         assert_eq!(drafts_at(&e), (None, None));
@@ -1682,7 +1806,11 @@ mod tests {
         // a level walk puts the saved revision back: the model is not what was cached under it
         e.restore_revision(rev);
         assert_eq!(e.revision, rev);
-        assert_eq!(drafts_at(&e).0.as_deref(), Some(stored.as_str()), "changed draft -> dirty");
+        assert_eq!(
+            drafts_at(&e).0.as_deref(),
+            Some(stored.as_str()),
+            "changed draft -> dirty"
+        );
         assert_eq!(crate::project_ui::drafts::count(&e), 1);
         discard_drafts();
     }
@@ -1690,14 +1818,20 @@ mod tests {
     #[test]
     fn drafts_cache_follows_undo_back_to_an_older_revision() {
         let mut e = Editor::new_in_memory().unwrap();
-        let stored = TypeDraft::first(&e.model, Fam::Wall, e.tool.units).stored_name().to_string();
+        let stored = TypeDraft::first(&e.model, Fam::Wall, e.tool.units)
+            .stored_name()
+            .to_string();
         seed_type_draft_for_test(&e, &stored);
         let rev = e.revision;
         rename_stored(&mut e);
         assert_eq!(drafts_at(&e).0.as_deref(), Some(stored.as_str()));
         let renamed = e.revision;
         e.undo();
-        assert_eq!(drafts_at(&e), (None, None), "undo brings the stored type back");
+        assert_eq!(
+            drafts_at(&e),
+            (None, None),
+            "undo brings the stored type back"
+        );
         // the walk restoring the rename's revision must not bring its answer back either
         e.restore_revision(renamed);
         assert_eq!(drafts_at(&e), (None, None));
@@ -1709,11 +1843,14 @@ mod tests {
     #[test]
     fn drafts_cache_after_swap_model_never_answers_for_the_old_model() {
         let mut e = Editor::new_in_memory().unwrap();
-        let stored = TypeDraft::first(&e.model, Fam::Wall, e.tool.units).stored_name().to_string();
+        let stored = TypeDraft::first(&e.model, Fam::Wall, e.tool.units)
+            .stored_name()
+            .to_string();
         let rev = e.revision;
         seed_type_draft_for_test(&e, "Zz Type");
         assert_eq!(drafts_at(&e).0.as_deref(), Some(stored.as_str()));
-        e.replace_model(Editor::new_in_memory().unwrap().model).unwrap();
+        e.replace_model(Editor::new_in_memory().unwrap().model)
+            .unwrap();
         e.restore_revision(rev);
         assert_eq!(drafts_at(&e), (None, None), "the swap closed the dialog");
         assert_eq!(crate::project_ui::drafts::count(&e), 0);
@@ -1727,16 +1864,24 @@ mod tests {
         assert!(e.model.family_id(&f.name).unwrap().is_none());
         let edited = |f: &ddc_geom::component::Family| {
             let mut d = Draft::from_family(f);
-            d.types.push(("Zz T".into(), vec![String::new(); d.rows.len()]));
+            d.types
+                .push(("Zz T".into(), vec![String::new(); d.rows.len()]));
             d
         };
         with(|s| s.params = Some(Draft::from_family(&f)));
-        assert_eq!(drafts(&e.model), (None, None), "an unedited editor is no draft");
+        assert_eq!(
+            drafts(&e.model),
+            (None, None),
+            "an unedited editor is no draft"
+        );
         // a library family is not in the project: OK refuses, so Save all does too
         with(|s| s.params = Some(edited(&f)));
         assert_eq!(drafts(&e.model).1.as_deref(), Some(f.name.as_str()));
         assert!(!save_drafts(&mut e, &c));
-        assert!(with(|s| s.params.is_some()), "the editor stays open with its edits");
+        assert!(
+            with(|s| s.params.is_some()),
+            "the editor stays open with its edits"
+        );
         discard_drafts();
         assert_eq!(drafts(&e.model), (None, None));
         assert!(load_family(&mut e, &f.name, &c));
@@ -1868,7 +2013,13 @@ mod tests {
         ctx: &egui::Context,
         c: &Catalog,
         events: Vec<egui::Event>,
-    ) -> (egui::Rect, egui::Rect, Option<f32>, Option<egui::Rect>, Option<(f32, f32)>) {
+    ) -> (
+        egui::Rect,
+        egui::Rect,
+        Option<f32>,
+        Option<egui::Rect>,
+        Option<(f32, f32)>,
+    ) {
         let mut got = None;
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
@@ -1885,14 +2036,27 @@ mod tests {
                     egui::vec2(ui.available_width(), ROW_H),
                     egui::Sense::hover(),
                 );
-                let clear = ui.ctx().read_response(search_id().with("clear")).map(|r| r.rect);
+                let clear = ui
+                    .ctx()
+                    .read_response(search_id().with("clear"))
+                    .map(|r| r.rect);
                 got = Some((out.rect, row, clear));
             });
         });
         let (field, row, clear) = got.expect("drawn");
         let q = with(|s| s.query.clone());
-        let shown = if q.is_empty() { c.t("browser.search_hint") } else { q };
-        (field, row, text_left(&out.shapes, &shown), clear, text_right(&out.shapes, &shown))
+        let shown = if q.is_empty() {
+            c.t("browser.search_hint")
+        } else {
+            q
+        };
+        (
+            field,
+            row,
+            text_left(&out.shapes, &shown),
+            clear,
+            text_right(&out.shapes, &shown),
+        )
     }
 
     fn esc() -> egui::Event {
@@ -1916,8 +2080,16 @@ mod tests {
                 last = Some(search_pass(&ctx, &c, vec![]));
             }
             let (field, row, text, _, _) = last.unwrap();
-            assert_eq!(field.left(), row.left(), "{lang:?}: left edge on the row edge");
-            assert_eq!(field.right(), row.right(), "{lang:?}: right edge on the row edge");
+            assert_eq!(
+                field.left(),
+                row.left(),
+                "{lang:?}: left edge on the row edge"
+            );
+            assert_eq!(
+                field.right(),
+                row.right(),
+                "{lang:?}: right edge on the row edge"
+            );
             // the typed text starts where row labels start
             let x = text.expect("hint painted");
             assert!((x - (row.left() + TEXT_X)).abs() < 0.6, "{lang:?}: {x}");
@@ -1927,7 +2099,10 @@ mod tests {
             }
             let (_, row, text, _, _) = last.unwrap();
             let x = text.expect("text painted");
-            assert!((x - (row.left() + TEXT_X)).abs() < 0.6, "{lang:?} typed: {x}");
+            assert!(
+                (x - (row.left() + TEXT_X)).abs() < 0.6,
+                "{lang:?} typed: {x}"
+            );
             with(|s| s.query.clear());
         }
     }
@@ -1963,8 +2138,15 @@ mod tests {
         let (_, _, _, glyph, right) = long.unwrap();
         let g = glyph.expect("glyph with a long query");
         let (end, seen) = right.expect("long text painted");
-        assert!(end > g.left(), "the query {end} reaches past the glyph {g:?}");
-        assert!(seen <= g.left() + 1.5, "text seen up to {seen}, glyph from {}", g.left());
+        assert!(
+            end > g.left(),
+            "the query {end} reaches past the glyph {g:?}"
+        );
+        assert!(
+            seen <= g.left() + 1.5,
+            "text seen up to {seen}, glyph from {}",
+            g.left()
+        );
         with(|s| s.query.clear());
         let mut back = None;
         for _ in 0..3 {
@@ -1983,10 +2165,16 @@ mod tests {
             for _ in 0..3 {
                 search_pass(&ctx, &c, vec![]);
             }
-            assert!(ctx.memory(|m| m.has_focus(search_id())), "{lang:?}: focused");
+            assert!(
+                ctx.memory(|m| m.has_focus(search_id())),
+                "{lang:?}: focused"
+            );
             search_pass(&ctx, &c, vec![esc()]);
             assert!(with(|s| s.query.is_empty()), "{lang:?}: Esc clears");
-            assert!(ctx.memory(|m| m.has_focus(search_id())), "{lang:?}: focus kept");
+            assert!(
+                ctx.memory(|m| m.has_focus(search_id())),
+                "{lang:?}: focus kept"
+            );
         }
     }
 
@@ -2008,7 +2196,12 @@ mod tests {
 
     #[test]
     fn search_is_case_insensitive_in_any_script_and_matches_group_titles() {
-        let t = vec![node("Türen", "", Act::None, vec![leaf("Дверь ЕЛЬ"), leaf("Ｗall")])];
+        let t = vec![node(
+            "Türen",
+            "",
+            Act::None,
+            vec![leaf("Дверь ЕЛЬ"), leaf("Ｗall")],
+        )];
         assert_eq!(filter(&t, "TÜREN").len(), 1);
         assert_eq!(filter(&t, "дверь ель")[0].kids.len(), 1);
         let ed = Editor::new_in_memory().unwrap();
@@ -2018,7 +2211,9 @@ mod tests {
         let hit = build_groups(&ed, &c, &title.to_uppercase());
         let i = all.iter().position(|g| g.title == title).unwrap();
         assert_eq!(hit[i].rows.len(), all[i].rows.len());
-        assert!(hit.iter().enumerate().all(|(k, g)| k == i || g.rows.is_empty() || g.title.to_lowercase().contains(&title.to_lowercase())));
+        assert!(hit.iter().enumerate().all(|(k, g)| k == i
+            || g.rows.is_empty()
+            || g.title.to_lowercase().contains(&title.to_lowercase())));
     }
 
     #[test]
@@ -2028,7 +2223,9 @@ mod tests {
         assert_ne!(c.t("browser.import_types"), "browser.import_types");
         super::super::type_library::with(|o| *o = None);
         super::super::type_library::open_import();
-        assert!(super::super::type_library::with(|o| o.as_ref().is_some_and(|l| l.pick_import)));
+        assert!(super::super::type_library::with(|o| o
+            .as_ref()
+            .is_some_and(|l| l.pick_import)));
         super::super::type_library::with(|o| *o = None);
     }
 
@@ -2060,7 +2257,15 @@ mod tests {
     fn put_wall(ed: &mut Editor, wt: i64) {
         let level = ed.level;
         ed.model
-            .add_wall(&ddc_model::WallSpec { a: (0.0, 0.0), b: (4.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (4.0, 0.0),
+                level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: wt,
+                offset0: None,
+            })
             .unwrap();
     }
 
@@ -2071,7 +2276,12 @@ mod tests {
         let wt = type_dialog::types_of(&ed.model, Fam::Wall)[0].0;
         put_wall(&mut ed, wt);
         ed.model.load_library_family("Table").unwrap();
-        let r = vec![ddc_geom::v2(0.0, 0.0), ddc_geom::v2(0.1, 0.0), ddc_geom::v2(0.1, 0.1), ddc_geom::v2(0.0, 0.1)];
+        let r = vec![
+            ddc_geom::v2(0.0, 0.0),
+            ddc_geom::v2(0.1, 0.0),
+            ddc_geom::v2(0.1, 0.1),
+            ddc_geom::v2(0.0, 0.1),
+        ];
         for name in ["chord", "chord", "post"] {
             ed.model
                 .add_solid(&SolidSpec {
@@ -2079,9 +2289,16 @@ mod tests {
                     name: name.into(),
                     void: false,
                     material: "S355".into(),
-                    ifc: Some(SolidIfc { class: "IfcMember".into(), predefined: "MEMBER".into() }),
+                    ifc: Some(SolidIfc {
+                        class: "IfcMember".into(),
+                        predefined: "MEMBER".into(),
+                    }),
                     frame: SolidFrame::default(),
-                    form: SolidForm::Extrusion { profile: SolidSection::polygon(r.clone()), start: 0.0, end: 3.0 },
+                    form: SolidForm::Extrusion {
+                        profile: SolidSection::polygon(r.clone()),
+                        start: 0.0,
+                        end: 3.0,
+                    },
                 })
                 .unwrap();
         }
@@ -2096,8 +2313,15 @@ mod tests {
         let bare = Editor::new_in_memory().unwrap();
         assert_eq!(families(&bare.model, &c), vec![]);
         let f = families(&used_project().model, &c);
-        let mem = f.iter().find(|n| n.label == c.t("type_dialog.warn.cat.member")).expect("members family");
-        let kids: Vec<(&str, &str)> = mem.kids.iter().map(|n| (n.label.as_str(), n.right.as_str())).collect();
+        let mem = f
+            .iter()
+            .find(|n| n.label == c.t("type_dialog.warn.cat.member"))
+            .expect("members family");
+        let kids: Vec<(&str, &str)> = mem
+            .kids
+            .iter()
+            .map(|n| (n.label.as_str(), n.right.as_str()))
+            .collect();
         assert_eq!(kids, [("chord", "2"), ("post", "1")]);
     }
 
@@ -2106,7 +2330,12 @@ mod tests {
     fn classless_parts_list_as_other_solids() {
         use ddc_model::{SolidForm, SolidFrame, SolidSection, SolidSpec};
         let mut ed = Editor::new_in_memory().unwrap();
-        let r = vec![ddc_geom::v2(0.0, 0.0), ddc_geom::v2(0.1, 0.0), ddc_geom::v2(0.1, 0.1), ddc_geom::v2(0.0, 0.1)];
+        let r = vec![
+            ddc_geom::v2(0.0, 0.0),
+            ddc_geom::v2(0.1, 0.0),
+            ddc_geom::v2(0.1, 0.1),
+            ddc_geom::v2(0.0, 0.1),
+        ];
         ed.model
             .add_solid(&SolidSpec {
                 level: ed.level,
@@ -2115,13 +2344,23 @@ mod tests {
                 material: "steel".into(),
                 ifc: None,
                 frame: SolidFrame::default(),
-                form: SolidForm::Extrusion { profile: SolidSection::polygon(r), start: 0.0, end: 1.0 },
+                form: SolidForm::Extrusion {
+                    profile: SolidSection::polygon(r),
+                    start: 0.0,
+                    end: 1.0,
+                },
             })
             .unwrap();
         let c = Catalog::new(Lang::En);
         let f = families(&ed.model, &c);
-        let g = f.iter().find(|n| n.label == c.t("type_dialog.warn.cat.solid")).expect("other solids");
-        assert_eq!(g.kids.iter().map(|n| n.label.as_str()).collect::<Vec<_>>(), ["rivet"]);
+        let g = f
+            .iter()
+            .find(|n| n.label == c.t("type_dialog.warn.cat.solid"))
+            .expect("other solids");
+        assert_eq!(
+            g.kids.iter().map(|n| n.label.as_str()).collect::<Vec<_>>(),
+            ["rivet"]
+        );
     }
 
     #[test]
@@ -2129,8 +2368,17 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         let wt = type_dialog::types_of(&ed.model, Fam::Wall)[0].0;
         put_wall(&mut ed, wt);
-        let w: i64 = ed.model.sql().query_row("SELECT max(id) FROM wall", [], |r| r.get(0)).unwrap();
-        for (k, wd, h) in [("door", 0.9, 2.1), ("door", 0.9, 2.1), ("door", 1.0, 2.1), ("window", 1.2, 1.2)] {
+        let w: i64 = ed
+            .model
+            .sql()
+            .query_row("SELECT max(id) FROM wall", [], |r| r.get(0))
+            .unwrap();
+        for (k, wd, h) in [
+            ("door", 0.9, 2.1),
+            ("door", 0.9, 2.1),
+            ("door", 1.0, 2.1),
+            ("window", 1.2, 1.2),
+        ] {
             ed.model
                 .sql()
                 .execute(
@@ -2141,8 +2389,14 @@ mod tests {
         }
         let c = Catalog::new(Lang::En);
         let f = families(&ed.model, &c);
-        let d = f.iter().find(|n| n.label == c.t("draw_quality.cat.door")).expect("doors group");
-        assert_eq!(d.kids.iter().map(|n| n.right.as_str()).collect::<Vec<_>>(), ["2", "1"]);
+        let d = f
+            .iter()
+            .find(|n| n.label == c.t("draw_quality.cat.door"))
+            .expect("doors group");
+        assert_eq!(
+            d.kids.iter().map(|n| n.right.as_str()).collect::<Vec<_>>(),
+            ["2", "1"]
+        );
         assert!(f.iter().any(|n| n.label == c.t("draw_quality.cat.window")));
     }
 
@@ -2168,20 +2422,33 @@ mod tests {
             .unwrap();
         let c = Catalog::new(Lang::Ru);
         let f = families(&ed.model, &c);
-        assert!(!f.iter().any(|n| n.label == crate::app2_fx::fx("br_walls")), "no wall is placed: no wall family");
+        assert!(
+            !f.iter().any(|n| n.label == crate::app2_fx::fx("br_walls")),
+            "no wall is placed: no wall family"
+        );
         let wt = type_dialog::types_of(&ed.model, Fam::Wall)[0].0;
         put_wall(&mut ed, wt);
         let f = families(&ed.model, &c);
         assert_eq!(f[0].label, crate::app2_fx::fx("br_walls"));
         assert_eq!(f[0].kids.len(), 1, "only the type in use");
         assert_eq!(f[0].kids[0].right, "1");
-        let furn = f.iter().find(|n| n.label == crate::app2_fx::fx("br_furniture")).unwrap();
+        let furn = f
+            .iter()
+            .find(|n| n.label == crate::app2_fx::fx("br_furniture"))
+            .unwrap();
         assert_eq!(furn.kids[0].label, "Table");
-        assert_eq!(furn.kids[0].kids.len(), 4, "Table: three metric sizes and one imperial");
+        assert_eq!(
+            furn.kids[0].kids.len(),
+            4,
+            "Table: three metric sizes and one imperial"
+        );
         let s = systems(&ed.model, &c);
         assert_eq!(s[0].label, crate::app2_fx::fx("br_ventilation"));
         assert_eq!(s[0].kids[0].label, "S1");
-        assert_eq!(s[0].kids[0].kids[0].label, crate::app2_fx::fx("br_duct_d400"));
+        assert_eq!(
+            s[0].kids[0].kids[0].label,
+            crate::app2_fx::fx("br_duct_d400")
+        );
     }
 
     /// A category heading is the localised label, never the stored id (`air_terminal`, `door`).
@@ -2194,17 +2461,24 @@ mod tests {
                 ed.model.load_library_family(&f.name).unwrap();
             }
         }
-        assert!(seen.len() >= 5, "the library spans several categories: {seen:?}");
+        assert!(
+            seen.len() >= 5,
+            "the library spans several categories: {seen:?}"
+        );
         for lang in [Lang::En, Lang::Ru] {
             let c = Catalog::new(lang);
             // the system-family headings (walls, floors, ...) are what an empty project lists
             let bare = crate::editor::Editor::new_in_memory().unwrap();
-            let sys: Vec<String> = families(&bare.model, &c).into_iter().map(|n| n.label).collect();
+            let sys: Vec<String> = families(&bare.model, &c)
+                .into_iter()
+                .map(|n| n.label)
+                .collect();
             for n in families(&ed.model, &c) {
                 if sys.contains(&n.label) || n.kids.is_empty() {
                     continue;
                 }
-                let raw = n.label.contains('_') || n.label.chars().all(|ch| ch.is_ascii_lowercase());
+                let raw =
+                    n.label.contains('_') || n.label.chars().all(|ch| ch.is_ascii_lowercase());
                 assert!(!raw, "{lang:?}: heading {:?} is a raw category id", n.label);
             }
         }
@@ -2406,7 +2680,10 @@ mod tests {
         assert_eq!(nav(&rows, &open, 3, NavKey::Home), (0, None));
         assert_eq!(nav(&rows, &open, 1, NavKey::End), (4, None));
         let shown: Vec<u32> = vec![];
-        assert_eq!(tree_nav(&rows, &shown, &open, false, 0, NavKey::End), (0, None));
+        assert_eq!(
+            tree_nav(&rows, &shown, &open, false, 0, NavKey::End),
+            (0, None)
+        );
     }
 
     #[test]
@@ -2476,7 +2753,11 @@ mod tests {
             let nodes = families(&ed.model, &c);
             assert!(nodes.len() >= 3);
             for n in &nodes {
-                assert!(!n.kids.is_empty(), "{lang:?} {}: group without a child", n.label);
+                assert!(
+                    !n.kids.is_empty(),
+                    "{lang:?} {}: group without a child",
+                    n.label
+                );
             }
             let mut rows = vec![];
             flatten(nodes, 0, 7, &mut rows);
@@ -2494,7 +2775,10 @@ mod tests {
                 assert_eq!(p.label, c.t("browser.fam.empty"));
             }
             // one lead and label slot for branch and leaf at the same depth
-            assert_eq!(slots(0.0, 1), (slots(0.0, 0).0 + INDENT, slots(0.0, 0).1 + INDENT));
+            assert_eq!(
+                slots(0.0, 1),
+                (slots(0.0, 0).0 + INDENT, slots(0.0, 0).1 + INDENT)
+            );
         }
     }
 
@@ -2508,7 +2792,10 @@ mod tests {
             rows
         };
         let a = build();
-        let member = a.iter().position(|f| f.depth == 0 && f.span > 1).expect("a family with types");
+        let member = a
+            .iter()
+            .position(|f| f.depth == 0 && f.span > 1)
+            .expect("a family with types");
         let key = a[member].key;
         let mut open = HashSet::new();
         assert!(!visible(&a, &open, false).contains(&(member as u32 + 1)));
@@ -2532,7 +2819,11 @@ mod tests {
     fn type_menu_has_no_dead_rows() {
         let src = include_str!("browser.rs");
         let code = src.split("#[cfg(test)]").next().unwrap();
-        for dead in ["browser.menu.later", "browser.menu.create", "browser.menu.purge"] {
+        for dead in [
+            "browser.menu.later",
+            "browser.menu.create",
+            "browser.menu.purge",
+        ] {
             assert!(!code.contains(dead), "dead menu row {dead}");
         }
         assert!(!code.contains("add_enabled(false"));

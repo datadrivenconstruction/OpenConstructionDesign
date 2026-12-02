@@ -11,8 +11,8 @@ use crate::ui_kit::{cancel_button, DialogSize};
 use ddc_geom::v2;
 use ddc_io::bcf::{self, BcfVersion};
 use ddc_model::{
-    clip_box, ClipPlane, Orbit, Topic, TopicEdit, TopicElem, TopicRow, Viewpoint,
-    TOPIC_PRIORITIES, TOPIC_STATUSES,
+    clip_box, ClipPlane, Orbit, Topic, TopicEdit, TopicElem, TopicRow, Viewpoint, TOPIC_PRIORITIES,
+    TOPIC_STATUSES,
 };
 use ddc_render::glam::Vec3;
 use ddc_render::Aabb;
@@ -179,7 +179,11 @@ pub fn elements_of(app: &EditorApp, keys: &[(String, i64)]) -> Vec<TopicElem> {
     let mut out: Vec<TopicElem> = vec![];
     for (cat, id) in keys {
         let mapped = crate::ai::sets::table_of(cat);
-        let table = if mapped.is_empty() { cat.as_str() } else { mapped };
+        let table = if mapped.is_empty() {
+            cat.as_str()
+        } else {
+            mapped
+        };
         if app.ed.model.topic_elem_alive(table, *id)
             && !out.iter().any(|e| e.table == table && e.id == *id)
         {
@@ -203,7 +207,10 @@ fn begin(app: &mut EditorApp, st: &mut State, mut d: Draft) {
             st.dirty = true;
             st.sel = Some(id);
             st.edit = None;
-            let msg = app.sh.cat.tf("issues.issue.exists", &[("id", &id.to_string())]);
+            let msg = app
+                .sh
+                .cat
+                .tf("issues.issue.exists", &[("id", &id.to_string())]);
             app.sh.toasts.push(Level::Info, msg, None);
             return;
         }
@@ -241,7 +248,10 @@ pub fn save_draft(app: &mut EditorApp, t: &Topic) -> Result<i64, String> {
 
 fn notify_created(app: &mut EditorApp, title: &str) {
     let c = &app.sh.cat;
-    let (text, act) = (c.tf("issues.issue.created", &[("title", title)]), c.t("issues.issue.open"));
+    let (text, act) = (
+        c.tf("issues.issue.created", &[("title", title)]),
+        c.t("issues.issue.open"),
+    );
     app.sh.toasts.push_cmd(Level::Info, text, act, LIST_COMMAND);
 }
 
@@ -334,7 +344,11 @@ fn restore_camera(app: &mut EditorApp, screen_h: f32, v: &Viewpoint) -> bool {
         return true;
     }
     let c = &mut app.view.camera;
-    c.target = Vec3::new(o.target[0] as f32, o.target[1] as f32, (o.target[2] - z) as f32);
+    c.target = Vec3::new(
+        o.target[0] as f32,
+        o.target[1] as f32,
+        (o.target[2] - z) as f32,
+    );
     c.yaw = o.yaw as f32;
     c.pitch = (o.pitch as f32).clamp(-ddc_render::nav::PITCH_TOP, ddc_render::nav::PITCH_TOP);
     c.distance = (o.distance as f32).max(1e-3);
@@ -348,7 +362,10 @@ fn restore_camera(app: &mut EditorApp, screen_h: f32, v: &Viewpoint) -> bool {
     let (section, oblique) = section_of(v, z, app.scene.bounds);
     app.view.section_box = section;
     if oblique > 0 {
-        let text = app.sh.cat.tf("collab_diff.view.oblique", &[("n", &oblique.to_string())]);
+        let text = app
+            .sh
+            .cat
+            .tf("collab_diff.view.oblique", &[("n", &oblique.to_string())]);
         app.sh.toasts.push(Level::Warning, text, None);
     }
     true
@@ -417,7 +434,9 @@ fn capture(app: &EditorApp, ctx: &egui::Context, st: &mut State) {
         return;
     };
     if n == 0 {
-        ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(IssueShot)));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(
+            IssueShot,
+        )));
     }
     let got = take_shot(ctx);
     if got.is_some() || n >= SHOT_WAIT_FRAMES {
@@ -535,7 +554,10 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                 });
                 kit::caption(ui, th, &c.t("issues.new.view_note"));
                 crate::ui_kit::dialog_footer(ui, |ui| {
-                    if Button::primary(&c.t("issues.new.create")).show(ui, th).clicked() {
+                    if Button::primary(&c.t("issues.new.create"))
+                        .show(ui, th)
+                        .clicked()
+                    {
                         if form_title.trim().is_empty() {
                             *tried = true;
                         } else {
@@ -616,9 +638,13 @@ fn list_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
     {
         let c = &app.sh.cat;
         let th = &app.sh.theme;
-        kit::Dialog::new("issues.issues", &c.t("issues.issues.title"), DialogSize::Wide)
-            .open(&mut open)
-            .show(ctx, |ui| body(ui, c, th, st, &mut acts));
+        kit::Dialog::new(
+            "issues.issues",
+            &c.t("issues.issues.title"),
+            DialogSize::Wide,
+        )
+        .open(&mut open)
+        .show(ctx, |ui| body(ui, c, th, st, &mut acts));
     }
     if !open {
         st.open = false;
@@ -631,10 +657,18 @@ fn list_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
 fn body(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut Vec<Act>) {
     let total = st.rows.len();
     ui.horizontal_wrapped(|ui| {
-        if Button::primary(&c.t("issues.issues.new")).small().show(ui, th).clicked() {
+        if Button::primary(&c.t("issues.issues.new"))
+            .small()
+            .show(ui, th)
+            .clicked()
+        {
             acts.push(Act::New);
         }
-        if Button::secondary(&c.t("issues.issues.import")).small().show(ui, th).clicked() {
+        if Button::secondary(&c.t("issues.issues.import"))
+            .small()
+            .show(ui, th)
+            .clicked()
+        {
             acts.push(Act::Import);
         }
         for (v, key) in [
@@ -717,51 +751,64 @@ fn list(
     want: Option<&str>,
     acts: &mut Vec<Act>,
 ) {
-    egui::ScrollArea::vertical().id_salt("ag4-list").show(ui, |ui| {
-        let mut any = false;
-        for r in st.rows.iter().filter(|r| want.map_or(true, |w| r.status == w)) {
-            any = true;
-            let on = st.sel == Some(r.id);
-            kit::card(ui, th, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    widgets::badge(
-                        ui,
-                        th,
-                        &label_of(c, "status", &r.status),
-                        status_tone(&r.status),
-                    );
-                    if r.priority != "normal" {
+    egui::ScrollArea::vertical()
+        .id_salt("ag4-list")
+        .show(ui, |ui| {
+            let mut any = false;
+            for r in st
+                .rows
+                .iter()
+                .filter(|r| want.map_or(true, |w| r.status == w))
+            {
+                any = true;
+                let on = st.sel == Some(r.id);
+                kit::card(ui, th, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
                         widgets::badge(
                             ui,
                             th,
-                            &label_of(c, "priority", &r.priority),
-                            priority_tone(&r.priority),
+                            &label_of(c, "status", &r.status),
+                            status_tone(&r.status),
                         );
+                        if r.priority != "normal" {
+                            widgets::badge(
+                                ui,
+                                th,
+                                &label_of(c, "priority", &r.priority),
+                                priority_tone(&r.priority),
+                            );
+                        }
+                    });
+                    let role = if on { Role::BodyStrong } else { Role::Body };
+                    let color = if on {
+                        th.c("accent")
+                    } else {
+                        th.c("text.primary")
+                    };
+                    let title = ui.add(
+                        egui::Label::new(RichText::new(&r.title).font(th.font(role)).color(color))
+                            .wrap()
+                            .sense(egui::Sense::click()),
+                    );
+                    let mut meta = c.tf("issues.issues.meta", &[("n", &r.elements.to_string())]);
+                    if !r.assignee.is_empty() {
+                        meta = format!("{} \u{b7} {meta}", r.assignee);
+                    }
+                    kit::caption(ui, th, &meta);
+                    if title
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .clicked()
+                    {
+                        acts.push(Act::Pick(r.id));
                     }
                 });
-                let role = if on { Role::BodyStrong } else { Role::Body };
-                let color = if on { th.c("accent") } else { th.c("text.primary") };
-                let title = ui.add(
-                    egui::Label::new(RichText::new(&r.title).font(th.font(role)).color(color))
-                        .wrap()
-                        .sense(egui::Sense::click()),
-                );
-                let mut meta = c.tf("issues.issues.meta", &[("n", &r.elements.to_string())]);
-                if !r.assignee.is_empty() {
-                    meta = format!("{} \u{b7} {meta}", r.assignee);
-                }
-                kit::caption(ui, th, &meta);
-                if title.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                    acts.push(Act::Pick(r.id));
-                }
-            });
-            ui.add_space(space::XS);
-        }
-        if !any {
-            kit::caption(ui, th, &c.t("issues.issues.none_here"));
-        }
-    });
+                ui.add_space(space::XS);
+            }
+            if !any {
+                kit::caption(ui, th, &c.t("issues.issues.none_here"));
+            }
+        });
 }
 
 fn detail(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut Vec<Act>) {
@@ -769,145 +816,156 @@ fn detail(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut
         kit::caption(ui, th, &c.t("issues.detail.pick"));
         return;
     };
-    egui::ScrollArea::vertical().id_salt("ag4-detail").show(ui, |ui| {
-        let lt = c.t("issues.field.title");
-        let lr = heading(ui, th, &lt);
-        TextField::new(&mut e.title)
-            .id_salt("ag4-d-title")
-            .labelled_by(lr.id, &lt)
-            .width(ui.available_width())
-            .show(ui, th);
-        ui.add_space(space::SM);
-        heading(ui, th, &c.t("issues.field.status"));
-        let labels: Vec<String> = TOPIC_STATUSES
-            .iter()
-            .map(|s| label_of(c, "status", s))
-            .collect();
-        let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-        let cur = TOPIC_STATUSES
-            .iter()
-            .position(|s| *s == e.topic.status)
-            .unwrap_or(usize::MAX);
-        if let Some(i) = widgets::segmented(ui, th, &refs, cur) {
-            acts.push(Act::Status(TOPIC_STATUSES[i]));
-        }
-        ui.add_space(space::SM);
-        heading(ui, th, &c.t("issues.field.priority"));
-        let labels: Vec<String> = TOPIC_PRIORITIES
-            .iter()
-            .map(|s| label_of(c, "priority", s))
-            .collect();
-        let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-        let cur = TOPIC_PRIORITIES
-            .iter()
-            .position(|s| *s == e.topic.priority)
-            .unwrap_or(usize::MAX);
-        if let Some(i) = widgets::segmented(ui, th, &refs, cur) {
-            acts.push(Act::Priority(TOPIC_PRIORITIES[i]));
-        }
-        ui.add_space(space::SM);
-        let la = c.t("issues.field.assignee");
-        let lr = heading(ui, th, &la);
-        TextField::new(&mut e.assignee)
-            .id_salt("ag4-d-assignee")
-            .labelled_by(lr.id, &la)
-            .width(ui.available_width())
-            .show(ui, th);
-        ui.add_space(space::SM);
-        heading(ui, th, &c.t("issues.field.description"));
-        multiline(ui, &mut e.description, 4, "ag4-d-desc");
-        ui.add_space(space::XS);
-        if Button::secondary(&c.t("issues.detail.save"))
-            .small()
-            .enabled(e.changed() && !e.title.trim().is_empty())
-            .show(ui, th)
-            .clicked()
-        {
-            acts.push(Act::Save);
-        }
-        ui.add_space(space::SM);
-        let n = e.topic.elements.len();
-        let gone = e.topic.elements.iter().filter(|x| x.table.is_empty()).count();
-        let mut facts = c.tf("issues.detail.elements", &[("n", &n.to_string())]);
-        if gone > 0 {
-            facts.push_str(&c.tf("issues.detail.elements_gone", &[("n", &gone.to_string())]));
-        }
-        kit::caption(ui, th, &facts);
-        let mut line = vec![];
-        if !e.topic.source.is_empty() {
-            line.push(e.topic.source.clone());
-        }
-        line.push(c.t(if e.topic.viewpoint.is_some() {
-            "issues.detail.has_view"
-        } else {
-            "issues.detail.no_view"
-        }));
-        if e.topic.viewpoint.as_ref().is_some_and(|v| !v.clip.is_empty()) {
-            line.push(c.t("collab_diff.view.has_section"));
-        }
-        if e.topic.snapshot.is_some() {
-            line.push(c.t("issues.detail.has_snapshot"));
-        }
-        kit::caption(ui, th, &line.join(" \u{b7} "));
-        ui.horizontal_wrapped(|ui| {
-            if Button::primary(&c.t("issues.detail.goto"))
-                .small()
-                .enabled(n > 0 || e.topic.viewpoint.is_some())
-                .show(ui, th)
-                .clicked()
-            {
-                acts.push(Act::Goto);
+    egui::ScrollArea::vertical()
+        .id_salt("ag4-detail")
+        .show(ui, |ui| {
+            let lt = c.t("issues.field.title");
+            let lr = heading(ui, th, &lt);
+            TextField::new(&mut e.title)
+                .id_salt("ag4-d-title")
+                .labelled_by(lr.id, &lt)
+                .width(ui.available_width())
+                .show(ui, th);
+            ui.add_space(space::SM);
+            heading(ui, th, &c.t("issues.field.status"));
+            let labels: Vec<String> = TOPIC_STATUSES
+                .iter()
+                .map(|s| label_of(c, "status", s))
+                .collect();
+            let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+            let cur = TOPIC_STATUSES
+                .iter()
+                .position(|s| *s == e.topic.status)
+                .unwrap_or(usize::MAX);
+            if let Some(i) = widgets::segmented(ui, th, &refs, cur) {
+                acts.push(Act::Status(TOPIC_STATUSES[i]));
             }
-            if Button::secondary(&c.t("issues.detail.set_view"))
-                .small()
-                .show(ui, th)
-                .clicked()
-            {
-                acts.push(Act::SetView);
+            ui.add_space(space::SM);
+            heading(ui, th, &c.t("issues.field.priority"));
+            let labels: Vec<String> = TOPIC_PRIORITIES
+                .iter()
+                .map(|s| label_of(c, "priority", s))
+                .collect();
+            let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+            let cur = TOPIC_PRIORITIES
+                .iter()
+                .position(|s| *s == e.topic.priority)
+                .unwrap_or(usize::MAX);
+            if let Some(i) = widgets::segmented(ui, th, &refs, cur) {
+                acts.push(Act::Priority(TOPIC_PRIORITIES[i]));
             }
-            if Button::danger(&c.t("issues.detail.delete"))
+            ui.add_space(space::SM);
+            let la = c.t("issues.field.assignee");
+            let lr = heading(ui, th, &la);
+            TextField::new(&mut e.assignee)
+                .id_salt("ag4-d-assignee")
+                .labelled_by(lr.id, &la)
+                .width(ui.available_width())
+                .show(ui, th);
+            ui.add_space(space::SM);
+            heading(ui, th, &c.t("issues.field.description"));
+            multiline(ui, &mut e.description, 4, "ag4-d-desc");
+            ui.add_space(space::XS);
+            if Button::secondary(&c.t("issues.detail.save"))
                 .small()
+                .enabled(e.changed() && !e.title.trim().is_empty())
                 .show(ui, th)
                 .clicked()
             {
-                acts.push(Act::Delete);
+                acts.push(Act::Save);
+            }
+            ui.add_space(space::SM);
+            let n = e.topic.elements.len();
+            let gone = e
+                .topic
+                .elements
+                .iter()
+                .filter(|x| x.table.is_empty())
+                .count();
+            let mut facts = c.tf("issues.detail.elements", &[("n", &n.to_string())]);
+            if gone > 0 {
+                facts.push_str(&c.tf("issues.detail.elements_gone", &[("n", &gone.to_string())]));
+            }
+            kit::caption(ui, th, &facts);
+            let mut line = vec![];
+            if !e.topic.source.is_empty() {
+                line.push(e.topic.source.clone());
+            }
+            line.push(c.t(if e.topic.viewpoint.is_some() {
+                "issues.detail.has_view"
+            } else {
+                "issues.detail.no_view"
+            }));
+            if e.topic
+                .viewpoint
+                .as_ref()
+                .is_some_and(|v| !v.clip.is_empty())
+            {
+                line.push(c.t("collab_diff.view.has_section"));
+            }
+            if e.topic.snapshot.is_some() {
+                line.push(c.t("issues.detail.has_snapshot"));
+            }
+            kit::caption(ui, th, &line.join(" \u{b7} "));
+            ui.horizontal_wrapped(|ui| {
+                if Button::primary(&c.t("issues.detail.goto"))
+                    .small()
+                    .enabled(n > 0 || e.topic.viewpoint.is_some())
+                    .show(ui, th)
+                    .clicked()
+                {
+                    acts.push(Act::Goto);
+                }
+                if Button::secondary(&c.t("issues.detail.set_view"))
+                    .small()
+                    .show(ui, th)
+                    .clicked()
+                {
+                    acts.push(Act::SetView);
+                }
+                if Button::danger(&c.t("issues.detail.delete"))
+                    .small()
+                    .show(ui, th)
+                    .clicked()
+                {
+                    acts.push(Act::Delete);
+                }
+            });
+            ui.add_space(space::MD);
+            heading(ui, th, &c.t("issues.field.comments"));
+            if e.topic.comments.is_empty() {
+                kit::caption(ui, th, &c.t("issues.detail.no_comments"));
+            }
+            for cm in &e.topic.comments {
+                let when = bcf::iso(cm.ts).replace('T', " ");
+                let when = when.get(..16).unwrap_or(&when);
+                kit::caption(ui, th, &format!("{} \u{b7} {when}", cm.author));
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(&cm.text)
+                            .font(th.font(Role::Label))
+                            .color(th.c("text.primary")),
+                    )
+                    .wrap(),
+                );
+                ui.add_space(space::XS);
+            }
+            let lc = c.t("issues.detail.add_comment");
+            let lr = heading(ui, th, &lc);
+            TextField::new(&mut e.comment)
+                .id_salt("ag4-d-comment")
+                .labelled_by(lr.id, &lc)
+                .width(ui.available_width())
+                .show(ui, th);
+            if Button::secondary(&c.t("issues.detail.post"))
+                .small()
+                .enabled(!e.comment.trim().is_empty())
+                .show(ui, th)
+                .clicked()
+            {
+                acts.push(Act::Comment);
             }
         });
-        ui.add_space(space::MD);
-        heading(ui, th, &c.t("issues.field.comments"));
-        if e.topic.comments.is_empty() {
-            kit::caption(ui, th, &c.t("issues.detail.no_comments"));
-        }
-        for cm in &e.topic.comments {
-            let when = bcf::iso(cm.ts).replace('T', " ");
-            let when = when.get(..16).unwrap_or(&when);
-            kit::caption(ui, th, &format!("{} \u{b7} {when}", cm.author));
-            ui.add(
-                egui::Label::new(
-                    RichText::new(&cm.text)
-                        .font(th.font(Role::Label))
-                        .color(th.c("text.primary")),
-                )
-                .wrap(),
-            );
-            ui.add_space(space::XS);
-        }
-        let lc = c.t("issues.detail.add_comment");
-        let lr = heading(ui, th, &lc);
-        TextField::new(&mut e.comment)
-            .id_salt("ag4-d-comment")
-            .labelled_by(lr.id, &lc)
-            .width(ui.available_width())
-            .show(ui, th);
-        if Button::secondary(&c.t("issues.detail.post"))
-            .small()
-            .enabled(!e.comment.trim().is_empty())
-            .show(ui, th)
-            .clicked()
-        {
-            acts.push(Act::Comment);
-        }
-    });
 }
 
 fn warn(app: &mut EditorApp, text: String) {
@@ -1042,10 +1100,21 @@ fn refresh(app: &EditorApp, st: &mut State, id: i64) {
 // ---- BCF ----
 
 fn stem(app: &EditorApp) -> String {
-    let name = app.ed.model.project_info().map(|p| p.name).unwrap_or_default();
+    let name = app
+        .ed
+        .model
+        .project_info()
+        .map(|p| p.name)
+        .unwrap_or_default();
     let s: String = name
         .chars()
-        .map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '_' } else { c })
+        .map(|c| {
+            if c.is_control() || "<>:\"/\\|?*".contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
         .collect();
     let s = s.trim().trim_end_matches('.').trim();
     if s.is_empty() {
@@ -1089,7 +1158,8 @@ fn import(app: &mut EditorApp, st: &mut State) {
             }
             if r.unmatched.len() > UNMATCHED_SHOWN {
                 let rest = (r.unmatched.len() - UNMATCHED_SHOWN).to_string();
-                st.report.push(c.tf("issues.bcf.unmatched_more", &[("n", &rest)]));
+                st.report
+                    .push(c.tf("issues.bcf.unmatched_more", &[("n", &rest)]));
             }
             for w in r.warnings.iter().take(UNMATCHED_SHOWN) {
                 st.report.push(w.clone());
@@ -1211,7 +1281,14 @@ mod tests {
         let (got, oblique) = section_of(&v, 0.0, Some(model));
         assert_eq!(oblique, 1);
         assert_eq!(got, Some(bx([0.0, 0.0, -4.0], [5.0, 5.0, 2.0])));
-        assert_eq!(section_of(&v, 0.0, None).0, None, "an open side needs the model bounds");
-        assert_eq!(section_of(&Viewpoint::default(), 0.0, Some(model)), (None, 0));
+        assert_eq!(
+            section_of(&v, 0.0, None).0,
+            None,
+            "an open side needs the model bounds"
+        );
+        assert_eq!(
+            section_of(&Viewpoint::default(), 0.0, Some(model)),
+            (None, 0)
+        );
     }
 }

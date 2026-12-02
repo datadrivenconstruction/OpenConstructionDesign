@@ -39,7 +39,13 @@ fn one(f: impl FnOnce(&mut Input)) -> Input {
 }
 
 fn part(id: i64, bbox: [f64; 6], min_dim: f64) -> Part {
-    Part { key: key("solid", id), bbox, min_dim, mesh: None, ..Default::default() }
+    Part {
+        key: key("solid", id),
+        bbox,
+        min_dim,
+        mesh: None,
+        ..Default::default()
+    }
 }
 
 fn cube(x0: f64, x1: f64) -> Mesh {
@@ -55,10 +61,24 @@ fn cube(x0: f64, x1: f64) -> Mesh {
         p(x0, 1.0, 1.0),
     ];
     let t = [
-        [0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4],
-        [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7],
+        [0, 2, 1],
+        [0, 3, 2],
+        [4, 5, 6],
+        [4, 6, 7],
+        [0, 1, 5],
+        [0, 5, 4],
+        [1, 2, 6],
+        [1, 6, 5],
+        [2, 3, 7],
+        [2, 7, 6],
+        [3, 0, 4],
+        [3, 4, 7],
     ];
-    Mesh { positions, triangles: t.to_vec(), face_of: vec![0; 12] }
+    Mesh {
+        positions,
+        triangles: t.to_vec(),
+        face_of: vec![0; 12],
+    }
 }
 
 #[test]
@@ -112,7 +132,8 @@ fn bend_table_orders_methods_and_classes() {
 
 fn node(beam_end: [f64; 3], ecc: bool) -> Input {
     one(|i| {
-        i.members.push(member(1, &[[0.0, 0.0, 0.0], [0.0, 0.0, 3.0]]));
+        i.members
+            .push(member(1, &[[0.0, 0.0, 0.0], [0.0, 0.0, 3.0]]));
         let mut b = member(2, &[beam_end, [4.0, 0.0, 3.0]]);
         b.ecc = ecc;
         i.members.push(b);
@@ -152,12 +173,19 @@ fn a_hollow_section_is_as_large_as_its_outside_not_its_wall() {
     // a 50 mm square tube: a 4 mm wall is a rolled handrail section, a 1.5 mm wall is not
     let tube = |wall: f64| {
         let sq = |h: f64| Section::polygon(vec![v2(-h, -h), v2(h, -h), v2(h, h), v2(-h, h)]).outer;
-        Section { outer: sq(0.025), holes: vec![sq(0.025 - wall)] }
+        Section {
+            outer: sq(0.025),
+            holes: vec![sq(0.025 - wall)],
+        }
     };
     let tiny = |wall: f64| {
         let mut m = Model::open(":memory:").unwrap();
         let l = m.add_level("L1", 0.0).unwrap();
-        let form = Form::Extrusion { profile: tube(wall), start: 0.0, end: 1.1 };
+        let form = Form::Extrusion {
+            profile: tube(wall),
+            start: 0.0,
+            end: 1.1,
+        };
         m.add_solid(&solid(l, "S355", form)).unwrap();
         left_over(&m, &[K_TINY])
     };
@@ -171,7 +199,8 @@ fn slivers_between_boxes() {
     let mk = |gap: f64| {
         one(|i| {
             i.parts.push(part(1, [0.0, 0.0, 0.0, 1.0, 1.0, 1.0], 1.0));
-            i.parts.push(part(2, [1.0 + gap, 0.0, 0.0, 2.0, 1.0, 1.0], 1.0));
+            i.parts
+                .push(part(2, [1.0 + gap, 0.0, 0.0, 2.0, 1.0, 1.0], 1.0));
         })
     };
     assert_eq!(count(&mk(0.0), K_SLIVER), 0);
@@ -213,7 +242,15 @@ fn plate_thickness_against_the_thinnest_joined_element() {
 }
 
 fn bolt(d: f64, hole: Option<f64>, edge: Option<f64>, pitch: Option<f64>) -> Input {
-    one(|i| i.bolts.push(Bolt { key: key("solid", 5), d, hole, edge, pitch }))
+    one(|i| {
+        i.bolts.push(Bolt {
+            key: key("solid", 5),
+            d,
+            hole,
+            edge,
+            pitch,
+        })
+    })
 }
 
 #[test]
@@ -225,7 +262,10 @@ fn bolt_diameter_comes_from_the_series() {
 #[test]
 fn bolt_hole_is_the_diameter_plus_a_clearance() {
     assert_eq!(count(&bolt(0.020, Some(0.022), None, None), K_BOLT_HOLE), 0);
-    assert_eq!(count(&bolt(0.020, Some(0.0201), None, None), K_BOLT_HOLE), 1);
+    assert_eq!(
+        count(&bolt(0.020, Some(0.0201), None, None), K_BOLT_HOLE),
+        1
+    );
     assert_eq!(count(&bolt(0.020, Some(0.026), None, None), K_BOLT_HOLE), 1);
 }
 
@@ -243,7 +283,14 @@ fn bolt_edge_and_pitch_have_minimums() {
 fn rebar_cover_is_not_below_the_bar_or_the_floor() {
     let mk = |d: f64, cover: f64| {
         let k = key("rebar_set", 1);
-        one(|i| i.rebar.push(Rebar { key: k.clone(), d, cover: Some(cover), spacing: None }))
+        one(|i| {
+            i.rebar.push(Rebar {
+                key: k.clone(),
+                d,
+                cover: Some(cover),
+                spacing: None,
+            })
+        })
     };
     assert_eq!(count(&mk(0.016, 0.025), K_COVER), 0);
     assert_eq!(count(&mk(0.016, 0.010), K_COVER), 1);
@@ -254,7 +301,14 @@ fn rebar_cover_is_not_below_the_bar_or_the_floor() {
 fn stirrup_spacing_stays_within_limits() {
     let mk = |s: (f64, f64)| {
         let k = key("rebar_set", 1);
-        one(|i| i.rebar.push(Rebar { key: k.clone(), d: 0.008, cover: None, spacing: Some(s) }))
+        one(|i| {
+            i.rebar.push(Rebar {
+                key: k.clone(),
+                d: 0.008,
+                cover: None,
+                spacing: Some(s),
+            })
+        })
     };
     assert_eq!(count(&mk((0.15, 0.15)), K_STIRRUP), 0);
     assert_eq!(count(&mk((0.10, 0.30)), K_STIRRUP), 0);
@@ -265,7 +319,13 @@ fn stirrup_spacing_stays_within_limits() {
 #[test]
 fn stair_riser_and_tread_limits() {
     let mk = |riser: f64, tread: f64| {
-        one(|i| i.stairs.push(Stair { key: key("stair", 1), riser, tread }))
+        one(|i| {
+            i.stairs.push(Stair {
+                key: key("stair", 1),
+                riser,
+                tread,
+            })
+        })
     };
     assert_eq!(analyze(&mk(0.17, 0.28)).len(), 0);
     assert_eq!(count(&mk(0.25, 0.28), K_RISER), 1);
@@ -309,7 +369,12 @@ fn no_level_means_no_floating_verdict() {
 }
 
 fn body(id: i64, bbox: [f64; 6], volume: f64, area: f64, glass: bool) -> Part {
-    Part { volume, area, glass, ..part(id, bbox, 1.0) }
+    Part {
+        volume,
+        area,
+        glass,
+        ..part(id, bbox, 1.0)
+    }
 }
 
 #[test]
@@ -317,23 +382,42 @@ fn solid_glass_filled_blocks_and_unit_slips_are_flagged() {
     // 200 x 20 x 23 m of glass: the whole block is glass
     let i = one(|i| {
         let (v, a) = (92_000.0, 2.0 * (200.0 * 20.0 + 200.0 * 23.0 + 20.0 * 23.0));
-        i.parts.push(body(1, [0.0, 0.0, 0.0, 200.0, 20.0, 23.0], v, a, true));
+        i.parts
+            .push(body(1, [0.0, 0.0, 0.0, 200.0, 20.0, 23.0], v, a, true));
         // a 12 mm pane is fine
-        i.parts.push(body(2, [0.0, 0.0, 0.0, 3.0, 0.012, 2.0], 3.0 * 0.012 * 2.0, 2.0 * (6.0 + 0.036 + 0.024), true));
+        i.parts.push(body(
+            2,
+            [0.0, 0.0, 0.0, 3.0, 0.012, 2.0],
+            3.0 * 0.012 * 2.0,
+            2.0 * (6.0 + 0.036 + 0.024),
+            true,
+        ));
     });
     assert_eq!(count(&i, K_GLASS), 1);
     assert_eq!(count(&i, K_BULK), 0, "glass is reported once");
     // the same block in stone is a filled block
     let i = one(|i| {
         let (v, a) = (92_000.0, 2.0 * (200.0 * 20.0 + 200.0 * 23.0 + 20.0 * 23.0));
-        i.parts.push(body(1, [0.0, 0.0, 0.0, 200.0, 20.0, 23.0], v, a, false));
+        i.parts
+            .push(body(1, [0.0, 0.0, 0.0, 200.0, 20.0, 23.0], v, a, false));
     });
     assert_eq!(count(&i, K_BULK), 1);
     // a footing 3 x 3 x 1 m is not
-    let i = one(|i| i.parts.push(body(1, [0.0, 0.0, -1.0, 3.0, 3.0, 0.0], 9.0, 30.0, false)));
+    let i = one(|i| {
+        i.parts
+            .push(body(1, [0.0, 0.0, -1.0, 3.0, 3.0, 0.0], 9.0, 30.0, false))
+    });
     assert_eq!(count(&i, K_BULK) + count(&i, K_SIZE), 0);
     // millimetres taken as metres
-    let i = one(|i| i.parts.push(body(1, [0.0, 0.0, 0.0, 6000.0, 6000.0, 800.0], 2.9e10, 8e7, false)));
+    let i = one(|i| {
+        i.parts.push(body(
+            1,
+            [0.0, 0.0, 0.0, 6000.0, 6000.0, 800.0],
+            2.9e10,
+            8e7,
+            false,
+        ))
+    });
     assert_eq!(count(&i, K_SIZE), 1);
 }
 
@@ -341,12 +425,23 @@ fn solid_glass_filled_blocks_and_unit_slips_are_flagged() {
 fn a_body_far_outside_the_walls_is_flagged() {
     let wall = |x0: f64, y0: f64, x1: f64, y1: f64| [x0, y0, 0.0, x1, y1, 3.0];
     let i = one(|i| {
-        i.supports = vec![wall(0.0, 0.0, 10.0, 0.2), wall(0.0, 8.0, 10.0, 8.2), wall(0.0, 0.0, 0.2, 8.0), wall(9.8, 0.0, 10.0, 8.0)];
-        i.parts.push(body(1, [2.0, 2.0, 0.0, 4.0, 3.0, 1.0], 1.0, 1.0, false));
-        i.parts.push(body(2, [2.0, -4.0, 0.0, 6.0, -0.5, 0.2], 1.0, 1.0, false));
-        i.parts.push(body(3, [-0.5, 2.0, 0.0, 0.0, 3.0, 1.0], 1.0, 1.0, false));
+        i.supports = vec![
+            wall(0.0, 0.0, 10.0, 0.2),
+            wall(0.0, 8.0, 10.0, 8.2),
+            wall(0.0, 0.0, 0.2, 8.0),
+            wall(9.8, 0.0, 10.0, 8.0),
+        ];
+        i.parts
+            .push(body(1, [2.0, 2.0, 0.0, 4.0, 3.0, 1.0], 1.0, 1.0, false));
+        i.parts
+            .push(body(2, [2.0, -4.0, 0.0, 6.0, -0.5, 0.2], 1.0, 1.0, false));
+        i.parts
+            .push(body(3, [-0.5, 2.0, 0.0, 0.0, 3.0, 1.0], 1.0, 1.0, false));
     });
-    let n: Vec<_> = analyze(&i).into_iter().filter(|x| x.msg_key == K_OUTSIDE).collect();
+    let n: Vec<_> = analyze(&i)
+        .into_iter()
+        .filter(|x| x.msg_key == K_OUTSIDE)
+        .collect();
     assert_eq!(n.len(), 1);
     assert_eq!(n[0].keys[0].1, 2);
 }
@@ -382,10 +477,18 @@ fn i_section() -> Section {
     // 200 x 100 I with 8 mm flanges and a 5 mm web
     let (h, b, tf, tw) = (0.2, 0.1, 0.008, 0.005);
     let pts = [
-        (-b / 2.0, -h / 2.0), (b / 2.0, -h / 2.0), (b / 2.0, -h / 2.0 + tf),
-        (tw / 2.0, -h / 2.0 + tf), (tw / 2.0, h / 2.0 - tf), (b / 2.0, h / 2.0 - tf),
-        (b / 2.0, h / 2.0), (-b / 2.0, h / 2.0), (-b / 2.0, h / 2.0 - tf),
-        (-tw / 2.0, h / 2.0 - tf), (-tw / 2.0, -h / 2.0 + tf), (-b / 2.0, -h / 2.0 + tf),
+        (-b / 2.0, -h / 2.0),
+        (b / 2.0, -h / 2.0),
+        (b / 2.0, -h / 2.0 + tf),
+        (tw / 2.0, -h / 2.0 + tf),
+        (tw / 2.0, h / 2.0 - tf),
+        (b / 2.0, h / 2.0 - tf),
+        (b / 2.0, h / 2.0),
+        (-b / 2.0, h / 2.0),
+        (-b / 2.0, h / 2.0 - tf),
+        (-tw / 2.0, h / 2.0 - tf),
+        (-tw / 2.0, -h / 2.0 + tf),
+        (-b / 2.0, -h / 2.0 + tf),
     ];
     Section::polygon(pts.iter().map(|p| v2(p.0, p.1)).collect())
 }
@@ -414,7 +517,11 @@ fn arc_sweep() -> Form {
 }
 
 fn bent_count(m: &Model, k: &str) -> usize {
-    critique(m, &CheckScope::All).unwrap().iter().filter(|f| f.msg_key == k).count()
+    critique(m, &CheckScope::All)
+        .unwrap()
+        .iter()
+        .filter(|f| f.msg_key == k)
+        .count()
 }
 
 #[test]
@@ -424,10 +531,12 @@ fn a_swept_i_section_on_an_arc_is_a_bent_straight_profile_until_typed() {
     let id = m.add_solid(&solid(l, "S355", arc_sweep())).unwrap();
     assert_eq!(bent_count(&m, K_BENT), 1);
     // chord 6 m, bulge 0.4: radius 6 * 1.16 / 1.6 = 4.35 m, under the 5 m cold minimum
-    m.update_solid(id, &solid(l, "S355;bent=cold", arc_sweep())).unwrap();
+    m.update_solid(id, &solid(l, "S355;bent=cold", arc_sweep()))
+        .unwrap();
     assert_eq!(bent_count(&m, K_BENT), 0);
     assert_eq!(bent_count(&m, K_RADIUS), 1);
-    m.update_solid(id, &solid(l, "S355;bent=hot", arc_sweep())).unwrap();
+    m.update_solid(id, &solid(l, "S355;bent=hot", arc_sweep()))
+        .unwrap();
     assert_eq!(bent_count(&m, K_RADIUS), 0);
 }
 
@@ -435,7 +544,11 @@ fn a_swept_i_section_on_an_arc_is_a_bent_straight_profile_until_typed() {
 fn straight_extruded_members_with_met_axes_are_clean() {
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();
-    let ext = |z1: f64| Form::Extrusion { profile: i_section(), start: 0.0, end: z1 };
+    let ext = |z1: f64| Form::Extrusion {
+        profile: i_section(),
+        start: 0.0,
+        end: z1,
+    };
     m.add_solid(&solid(l, "S355", ext(3.0))).unwrap();
     let r = critique(&m, &CheckScope::All).unwrap();
     assert!(r.iter().all(|f| !KEYS[..3].contains(&f.msg_key)), "{r:?}");
@@ -462,7 +575,11 @@ fn a_revolved_ring_is_a_bent_member_with_its_radius() {
     assert_eq!(bent_count(&m, K_BENT), 1);
     m.update_solid(id, &ring("S355;bent=cold")).unwrap();
     assert_eq!(bent_count(&m, K_BENT), 0);
-    assert_eq!(bent_count(&m, K_RADIUS), 1, "a 200 mm I cold-bent needs 5 m");
+    assert_eq!(
+        bent_count(&m, K_RADIUS),
+        1,
+        "a 200 mm I cold-bent needs 5 m"
+    );
     m.update_solid(id, &ring("S355;bent=hot")).unwrap();
     assert_eq!(bent_count(&m, K_BENT) + bent_count(&m, K_RADIUS), 0);
 }
@@ -475,7 +592,10 @@ fn tags_do_not_change_the_material() {
     assert!(t.ecc);
     assert_eq!(t.bolt, Some(Some(0.020)));
     assert_eq!(t.hole, Some(0.022));
-    assert_eq!(super::realism_input::tags_of("concrete").1, Default::default());
+    assert_eq!(
+        super::realism_input::tags_of("concrete").1,
+        Default::default()
+    );
 }
 
 #[test]
@@ -488,14 +608,30 @@ fn an_empty_model_is_clean_and_the_rule_is_registered() {
 // ---- gate: gazebo and sphere fixtures ----
 
 fn column(m: &mut Model, l: i64, x: f64, y: f64) -> i64 {
-    let mut s = solid(l, "S355", Form::Extrusion { profile: i_section(), start: 0.0, end: 3.0 });
+    let mut s = solid(
+        l,
+        "S355",
+        Form::Extrusion {
+            profile: i_section(),
+            start: 0.0,
+            end: 3.0,
+        },
+    );
     s.frame.o = v3(x, y, 0.0);
     m.add_solid(&s).unwrap()
 }
 
 /// A beam along x at height 3 m, its axis starting at `x0`.
 fn beam(l: i64, x0: f64, y: f64, len: f64, mat: &str) -> SolidSpec {
-    let mut s = solid(l, mat, Form::Extrusion { profile: i_section(), start: 0.0, end: len });
+    let mut s = solid(
+        l,
+        mat,
+        Form::Extrusion {
+            profile: i_section(),
+            start: 0.0,
+            end: len,
+        },
+    );
     s.frame = Frame {
         o: v3(x0, y, 3.0),
         x: v3(0.0, 1.0, 0.0),
@@ -528,8 +664,10 @@ fn gazebo_has_no_bent_straight_profile_and_no_missed_node_after_correction() {
     assert!(first.iter().any(|f| f.starts_with(K_BENT)), "{first:?}");
     assert!(first.iter().any(|f| f.starts_with(K_AXIS)), "{first:?}");
     // the corrections the findings ask for
-    m.update_solid(rafter, &solid(l, "S355;bent=hot", arc_sweep())).unwrap();
-    m.update_solid(eave, &beam(l, 0.0, 0.0, 4.0, "S355")).unwrap();
+    m.update_solid(rafter, &solid(l, "S355;bent=hot", arc_sweep()))
+        .unwrap();
+    m.update_solid(eave, &beam(l, 0.0, 0.0, 4.0, "S355"))
+        .unwrap();
     assert_eq!(left_over(&m, &[K_BENT, K_AXIS]), Vec::<String>::new());
 }
 

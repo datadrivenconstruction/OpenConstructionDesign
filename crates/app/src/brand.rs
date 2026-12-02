@@ -39,7 +39,13 @@ fn straight_rgba(img: &egui::ColorImage) -> Vec<u8> {
         .iter()
         .flat_map(|p| {
             let a = p.a() as u32;
-            let un = |c: u8| if a == 0 { 0 } else { ((c as u32 * 255 + a / 2) / a).min(255) as u8 };
+            let un = |c: u8| {
+                if a == 0 {
+                    0
+                } else {
+                    ((c as u32 * 255 + a / 2) / a).min(255) as u8
+                }
+            };
             [un(p.r()), un(p.g()), un(p.b()), p.a()]
         })
         .collect()
@@ -49,7 +55,11 @@ fn straight_rgba(img: &egui::ColorImage) -> Vec<u8> {
 pub fn window_icon() -> egui::IconData {
     let px = 256;
     match ddc_ui::icons::rasterize_svg(APPICON, px) {
-        Ok(img) => egui::IconData { rgba: straight_rgba(&img), width: px, height: px },
+        Ok(img) => egui::IconData {
+            rgba: straight_rgba(&img),
+            width: px,
+            height: px,
+        },
         Err(_) => egui::IconData::default(),
     }
 }
@@ -60,7 +70,11 @@ fn texture(ctx: &egui::Context, m: Mark, dark: bool) -> Option<TextureHandle> {
         return Some(t);
     }
     let img = ddc_ui::icons::rasterize_svg(mark_svg(m, dark), 96).ok()?;
-    let t = ctx.load_texture(format!("brand-mark-{}-{dark}", m as u8), img, TextureOptions::LINEAR);
+    let t = ctx.load_texture(
+        format!("brand-mark-{}-{dark}", m as u8),
+        img,
+        TextureOptions::LINEAR,
+    );
     ctx.data_mut(|d| d.insert_temp(id, t.clone()));
     Some(t)
 }
@@ -83,9 +97,19 @@ pub fn family_block(ui: &mut egui::Ui, th: &Theme, c: &Catalog) {
     );
     ui.add_space(space::XS);
     let rows = [
-        (Mark::Erp, "OpenConstructionERP", "brand.family.erp", Some(URL_ERP)),
+        (
+            Mark::Erp,
+            "OpenConstructionERP",
+            "brand.family.erp",
+            Some(URL_ERP),
+        ),
         (Mark::Design, PRODUCT, "brand.family.design", None),
-        (Mark::Academy, "OpenConstructionAcademy", "brand.family.academy", Some(URL_ACADEMY)),
+        (
+            Mark::Academy,
+            "OpenConstructionAcademy",
+            "brand.family.academy",
+            Some(URL_ACADEMY),
+        ),
     ];
     for (m, name, key, url) in rows {
         ui.horizontal(|ui| {

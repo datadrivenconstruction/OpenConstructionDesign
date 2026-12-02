@@ -37,7 +37,11 @@ pub fn card(ui: &mut egui::Ui, ru: bool, synced_at: Option<SystemTime>) -> egui:
     let t = |k: &str| tr_lang(ru, k, &[]);
     let out = ddc_ui::widgets::card(ui, &th, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new(t("xlsx_idle.idle_title")).strong().color(prim));
+        ui.label(
+            RichText::new(t("xlsx_idle.idle_title"))
+                .strong()
+                .color(prim),
+        );
         ui.label(RichText::new(t("xlw.no_cell_changes_the_workbook_match")).color(sec));
         ui.add_space(space::SM);
         for (name, body) in [
@@ -64,7 +68,10 @@ mod tests {
     use std::time::Duration;
 
     fn themed() -> egui::Context {
-        let mut th = ddc_ui::Theme::new(ddc_ui::theme::Mode::Light, ddc_ui::theme::Density::Comfortable);
+        let mut th = ddc_ui::Theme::new(
+            ddc_ui::theme::Mode::Light,
+            ddc_ui::theme::Density::Comfortable,
+        );
         let cx = egui::Context::default();
         let _ = cx.run(Default::default(), |c| {
             th.apply(c);
@@ -73,7 +80,11 @@ mod tests {
     }
 
     /// Settled window rectangle of the idle dialog with the card, as the XLSX window builds it.
-    fn idle_window(cx: &egui::Context, ru: bool, at: Option<SystemTime>) -> (egui::Rect, egui::Rect) {
+    fn idle_window(
+        cx: &egui::Context,
+        ru: bool,
+        at: Option<SystemTime>,
+    ) -> (egui::Rect, egui::Rect) {
         let (mut win, mut card_rect) = (egui::Rect::NOTHING, egui::Rect::NOTHING);
         for _ in 0..4 {
             let _ = cx.run(Default::default(), |c| {
@@ -93,7 +104,13 @@ mod tests {
     #[test]
     fn card_only_without_anything_to_show() {
         assert!(is_idle(0, 0, 0, 0, 0));
-        for v in [[1, 0, 0, 0, 0], [0, 1, 0, 0, 0], [0, 0, 1, 0, 0], [0, 0, 0, 1, 0], [0, 0, 0, 0, 1]] {
+        for v in [
+            [1, 0, 0, 0, 0],
+            [0, 1, 0, 0, 0],
+            [0, 0, 1, 0, 0],
+            [0, 0, 0, 1, 0],
+            [0, 0, 0, 0, 1],
+        ] {
             assert!(!is_idle(v[0], v[1], v[2], v[3], v[4]), "{v:?}");
         }
         assert!(width(true) < width(false), "the empty state is compact");
@@ -105,7 +122,11 @@ mod tests {
         for ru in [false, true] {
             let (win, c) = idle_window(&cx, ru, None);
             assert!(c.height() > 0.0, "card painted ru={ru}");
-            assert!(win.height() < 320.0, "no tall empty area: {} ru={ru}", win.height());
+            assert!(
+                win.height() < 320.0,
+                "no tall empty area: {} ru={ru}",
+                win.height()
+            );
             assert!(win.height() < layout::DIALOG_WIDE_H * 0.6, "ru={ru}");
             assert!(win.height() >= c.height(), "ru={ru}");
         }
@@ -117,7 +138,10 @@ mod tests {
         let at = SystemTime::now() - Duration::from_secs(300);
         for ru in [false, true] {
             let s = last_sync_line(Some(at), ru).unwrap();
-            assert!(s.contains('5') && !s.contains('{') && !s.starts_with("xlsx_idle."), "{s}");
+            assert!(
+                s.contains('5') && !s.contains('{') && !s.starts_with("xlsx_idle."),
+                "{s}"
+            );
         }
         let cx = themed();
         let (_, with) = idle_window(&cx, false, Some(at));

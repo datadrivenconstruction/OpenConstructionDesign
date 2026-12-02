@@ -35,7 +35,9 @@ pub struct Group {
 pub fn mat(x: &Xf) -> [f32; 12] {
     let f = |v: V3| [v.x as f32, v.y as f32, v.z as f32];
     let (a, b, c, d) = (f(x.x), f(x.y), f(x.z), f(x.o));
-    [a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]]
+    [
+        a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2],
+    ]
 }
 
 /// Cross-section rings of a piece: (outer, hole), shifted so an angle's heel sits on the axis.
@@ -60,7 +62,11 @@ pub fn extrude(l: &Leaf, s: &Shape, m: &mut LodMesh) {
     let u = (l.b - l.a) * (1.0 / len);
     let mut y = l.up - u * l.up.dot(u);
     if y.len() < 1e-9 {
-        y = if u.z.abs() < 0.9 { crate::math::v3(0.0, 0.0, 1.0) } else { crate::math::v3(1.0, 0.0, 0.0) };
+        y = if u.z.abs() < 0.9 {
+            crate::math::v3(0.0, 0.0, 1.0)
+        } else {
+            crate::math::v3(1.0, 0.0, 0.0)
+        };
         y = y - u * y.dot(u);
     }
     let y = y.normalized();
@@ -94,7 +100,10 @@ pub fn extrude(l: &Leaf, s: &Shape, m: &mut LodMesh) {
             let (a0, a1) = (i, (i + 1) % no);
             let (c0, c1) = (no + (no - 1 - a0), no + (no - 1 - a1));
             for (k, flip) in [(0u32, true), (1, false)] {
-                for t in [[id(k, a0), id(k, a1), id(k, c1)], [id(k, a0), id(k, c1), id(k, c0)]] {
+                for t in [
+                    [id(k, a0), id(k, a1), id(k, c1)],
+                    [id(k, a0), id(k, c1), id(k, c0)],
+                ] {
                     m.triangles.push(if flip { [t[0], t[2], t[1]] } else { t });
                 }
             }
@@ -111,7 +120,10 @@ pub fn extrude(l: &Leaf, s: &Shape, m: &mut LodMesh) {
         let q = m.positions[i as usize];
         crate::math::v3(q[0] as f64, q[1] as f64, q[2] as f64) - l.a
     };
-    let vol: f64 = m.triangles[first_tri..].iter().map(|t| p(t[0]).dot(p(t[1]).cross(p(t[2])))).sum();
+    let vol: f64 = m.triangles[first_tri..]
+        .iter()
+        .map(|t| p(t[0]).dot(p(t[1]).cross(p(t[2]))))
+        .sum();
     if vol < 0.0 {
         for t in &mut m.triangles[first_tri..] {
             t.swap(1, 2);
@@ -152,7 +164,11 @@ pub fn groups(h: &Hier) -> (Vec<Group>, LodMesh) {
         if !chords.triangles.is_empty() && chords.triangles.len() < lods[0].0.triangles.len() {
             lods.push((chords, p.width as f32));
         }
-        out.push(Group { proto: i as u32, lods, xfs: std::mem::take(&mut xfs[i]) });
+        out.push(Group {
+            proto: i as u32,
+            lods,
+            xfs: std::mem::take(&mut xfs[i]),
+        });
     }
     (out, mesh_of(&h.leaves, &sh, |_| true))
 }

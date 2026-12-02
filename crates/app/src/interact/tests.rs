@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Rules of the interaction spine, one test each.
-use super::*;
 use super::sessions::select;
+use super::*;
 use crate::editor::Editor;
 use crate::tools::Rec;
 use crate::wall_tool::{Event, Mode};
@@ -31,7 +31,10 @@ fn click(x: f64, y: f64) -> Input {
 }
 
 fn drafting(tool: &'static str, step: &'static str) -> Scope {
-    Scope::Drafting { tool: ToolId(tool), step }
+    Scope::Drafting {
+        tool: ToolId(tool),
+        step,
+    }
 }
 
 /// Deterministic generator (xorshift64): the property test replays the same sequences.
@@ -86,7 +89,14 @@ fn random_input(r: &mut Rng) -> Input {
         6 => Input::Press(p, Btn::Left),
         7 => Input::Release(p, Btn::Left),
         8 => {
-            let k = [Key::Enter, Key::Backspace, Key::Tab, Key::Close, Key::Arc, Key::Escape];
+            let k = [
+                Key::Enter,
+                Key::Backspace,
+                Key::Tab,
+                Key::Close,
+                Key::Arc,
+                Key::Escape,
+            ];
             Input::Key(k[r.below(k.len() as u64) as usize], Mods::NONE)
         }
         9 => Input::Char(['1', '5', '.', ' ', 'x', '-'][r.below(6) as usize]),
@@ -129,7 +139,10 @@ fn slab(ed: &mut Editor) -> i64 {
     }
     ed.handle(Event::Key(Key::Enter));
     ed.set_mode(Mode::Select);
-    ed.model.sql().query_row("SELECT max(id) FROM slab", [], |r| r.get(0)).expect("a slab")
+    ed.model
+        .sql()
+        .query_row("SELECT max(id) FROM slab", [], |r| r.get(0))
+        .expect("a slab")
 }
 
 /// Start of a sequence: a legacy tool, a grip drag, a slab reshape or a held session.
@@ -139,7 +152,9 @@ fn start(ed: &mut Editor, r: &mut Rng, slab_id: i64) {
         16 | 17 => {
             // grab the first end of a wall: the grip drag of the legacy chain
             ed.set_mode(Mode::Select);
-            let Some(w) = ed.walls.first().map(|w| (w.id, w.a)) else { return };
+            let Some(w) = ed.walls.first().map(|w| (w.id, w.a)) else {
+                return;
+            };
             ed.selection = vec![crate::editor::Sel::Wall(w.0)];
             Interaction::update(ed, Input::Move(w.1.into()));
             Interaction::update(ed, Input::Press(w.1.into(), Btn::Left));
@@ -158,7 +173,8 @@ fn start(ed: &mut Editor, r: &mut Rng, slab_id: i64) {
                 Scope::Measuring,
                 Scope::Pointing,
             ];
-            ed.ix.begin(Box::new(Hold(held[r.below(held.len() as u64) as usize])));
+            ed.ix
+                .begin(Box::new(Hold(held[r.below(held.len() as u64) as usize])));
         }
     }
 }
@@ -182,13 +198,23 @@ fn two_esc_reach_idle_from_any_scope() {
         Interaction::update(&mut ed, esc());
         Interaction::update(&mut ed, esc());
         assert_eq!(*ed.ix.scope(), Scope::Idle, "sequence {n}");
-        assert_eq!(Scope::from_legacy(&ed), Scope::Idle, "sequence {n}: flags left on");
+        assert_eq!(
+            Scope::from_legacy(&ed),
+            Scope::Idle,
+            "sequence {n}: flags left on"
+        );
         assert!(!ed.is_busy(), "sequence {n}: editor still busy");
         assert_eq!(ed.ix.session_id(), None, "sequence {n}: session left on");
         // Esc never takes back what is committed; at most it finishes a chain
-        assert!(ed.undo_entries().1.len() >= depth, "sequence {n}: Esc undid a record");
+        assert!(
+            ed.undo_entries().1.len() >= depth,
+            "sequence {n}: Esc undid a record"
+        );
     }
-    let missing: Vec<_> = ScopeKind::ALL.iter().filter(|k| !seen.contains(k)).collect();
+    let missing: Vec<_> = ScopeKind::ALL
+        .iter()
+        .filter(|k| !seen.contains(k))
+        .collect();
     assert!(missing.is_empty(), "never reached: {missing:?}");
 }
 
@@ -216,7 +242,13 @@ fn legacy_reset_leaves_no_flag_and_writes_nothing() {
 fn pointer_motion_keeps_the_esc_run_and_a_click_breaks_it() {
     let mut ed = editor();
     ed.set_mode(Mode::Polyline);
-    for i in [click(0.0, 0.0), click(4.0, 0.0), esc(), Input::Move(v2(1.0, 1.0).into()), Input::Tick(5)] {
+    for i in [
+        click(0.0, 0.0),
+        click(4.0, 0.0),
+        esc(),
+        Input::Move(v2(1.0, 1.0).into()),
+        Input::Tick(5),
+    ] {
         Interaction::update(&mut ed, i);
     }
     assert_eq!(*ed.ix.scope(), drafting("arch.wall", "first"));
@@ -276,7 +308,9 @@ Pointing: hot=ffff snap,hover,hint";
 #[test]
 fn hot_set_and_overlays_are_functions_of_the_scope() {
     use crate::edit3d::pick::Cat;
-    let door = Scope::Placing { tool: ToolId("arch.door") };
+    let door = Scope::Placing {
+        tool: ToolId("arch.door"),
+    };
     assert!(HotSet::of(&door).has(Cat::Wall));
     assert!(!HotSet::of(&door).has(Cat::Room));
     assert!(HotSet::of(&Scope::Idle).has(Cat::Ext(0x1B10)));
@@ -294,15 +328,40 @@ fn legacy_scope_matches_flags() {
         (1, drafting("arch.wall", "first")),
         (2, drafting("arch.wall_room", "first")),
         (3, drafting("arch.curtain_wall", "first")),
-        (4, Scope::Placing { tool: ToolId("arch.door") }),
-        (5, Scope::Placing { tool: ToolId("arch.window") }),
+        (
+            4,
+            Scope::Placing {
+                tool: ToolId("arch.door"),
+            },
+        ),
+        (
+            5,
+            Scope::Placing {
+                tool: ToolId("arch.window"),
+            },
+        ),
         (6, drafting("arch.section", "first")),
         (7, drafting("site.toposolid", "first")),
-        (8, Scope::Placing { tool: ToolId("arch.column") }),
+        (
+            8,
+            Scope::Placing {
+                tool: ToolId("arch.column"),
+            },
+        ),
         (9, drafting("str.beam", "first")),
         (10, drafting(crate::mass_tools::Cmd::Extrude.id(), "first")),
-        (11, Scope::Placing { tool: ToolId("ann.text") }),
-        (12, Scope::Placing { tool: ToolId("ann.leader") }),
+        (
+            11,
+            Scope::Placing {
+                tool: ToolId("ann.text"),
+            },
+        ),
+        (
+            12,
+            Scope::Placing {
+                tool: ToolId("ann.leader"),
+            },
+        ),
         (13, drafting("arch.solid_extrusion", "first")),
         (14, drafting("sketch", "line")),
     ];
@@ -310,7 +369,11 @@ fn legacy_scope_matches_flags() {
         let mut ed = editor();
         arm(&mut ed, k);
         // a tool that owns its state (section) has no flag left: its session names the scope
-        let flags = if ed.ix.session_id().is_some() { *ed.ix.scope() } else { Scope::from_legacy(&ed) };
+        let flags = if ed.ix.session_id().is_some() {
+            *ed.ix.scope()
+        } else {
+            Scope::from_legacy(&ed)
+        };
         assert_eq!(flags, want, "arm {k}");
         // a busy editor is never idle, an idle scope is never busy
         assert_eq!(ed.is_busy(), want != Scope::Idle, "arm {k}");
@@ -382,7 +445,10 @@ const SOURCES: [(&str, &str); 23] = [
     ("parity.rs", include_str!("parity.rs")),
     ("hints.rs", include_str!("hints.rs")),
     ("sessions/mod.rs", include_str!("sessions/mod.rs")),
-    ("sessions/model_tool.rs", include_str!("sessions/model_tool.rs")),
+    (
+        "sessions/model_tool.rs",
+        include_str!("sessions/model_tool.rs"),
+    ),
     ("sessions/section.rs", include_str!("sessions/section.rs")),
     ("sessions/select.rs", include_str!("sessions/select.rs")),
     ("sessions/arch.rs", include_str!("sessions/arch.rs")),
@@ -412,7 +478,13 @@ fn interact_has_no_egui() {
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .filter(|n| n.ends_with(".rs"))
-            .map(|n| if sub.is_empty() { n } else { format!("{sub}/{n}") })
+            .map(|n| {
+                if sub.is_empty() {
+                    n
+                } else {
+                    format!("{sub}/{n}")
+                }
+            })
             .collect()
     };
     // the sessions live one level down: they are listed with their folder
@@ -492,7 +564,10 @@ fn input_round_trips_the_legacy_event() {
     for i in [
         Input::Click(p.into(), Btn::Right),
         Input::DblClick(p.into()),
-        Input::Mods(Mods { shift: true, ..Mods::NONE }),
+        Input::Mods(Mods {
+            shift: true,
+            ..Mods::NONE
+        }),
         Input::Tick(3),
     ] {
         assert_eq!(i.event(), None);
@@ -509,7 +584,12 @@ fn pointer_without_plan_point_is_skipped() {
     assert_eq!(Input::Click(p, Btn::Left).point(), None);
     assert_eq!(Input::Click(p, Btn::Left).event(), None);
     let before = *ed.ix.scope();
-    for i in [Input::Move(p), Input::Click(p, Btn::Left), Input::Move(p), Input::Click(p, Btn::Left)] {
+    for i in [
+        Input::Move(p),
+        Input::Click(p, Btn::Left),
+        Input::Move(p),
+        Input::Click(p, Btn::Left),
+    ] {
         Interaction::update(&mut ed, i);
     }
     assert_eq!(*ed.ix.scope(), before);
@@ -518,7 +598,13 @@ fn pointer_without_plan_point_is_skipped() {
 
 #[test]
 fn plan_adapter_pointer_drives_the_same_tool_as_a_plan_point() {
-    let ad = PlanAdapter { center: v2(0.0, 0.0), scale: 100.0, canvas: [0.0, 0.0], level: 0, z: 0.0 };
+    let ad = PlanAdapter {
+        center: v2(0.0, 0.0),
+        scale: 100.0,
+        canvas: [0.0, 0.0],
+        level: 0,
+        z: 0.0,
+    };
     let (mut a, mut b) = (editor(), editor());
     a.set_mode(Mode::Polyline);
     b.set_mode(Mode::Polyline);
@@ -561,8 +647,13 @@ impl ToolSession for TwoPoints {
     fn on_input(&mut self, i: &Input, cx: &Cx) -> Step {
         self.seen_ms = cx.now_ms;
         match (*i, i.point()) {
-            (Input::Click(_, Btn::Left), Some(p)) if self.pts.iter().any(|q| (*q - p).len() < 1e-9) => {
-                Step::Refuse(Refusal::new(RefusalCode::InvalidInput, "ix.refuse.same_point"))
+            (Input::Click(_, Btn::Left), Some(p))
+                if self.pts.iter().any(|q| (*q - p).len() < 1e-9) =>
+            {
+                Step::Refuse(Refusal::new(
+                    RefusalCode::InvalidInput,
+                    "ix.refuse.same_point",
+                ))
             }
             (Input::Click(_, Btn::Left), Some(p)) => {
                 self.pts.push(p);
@@ -582,17 +673,30 @@ impl ToolSession for TwoPoints {
         }
     }
     fn preview(&self, _cx: &Cx, out: &mut Preview) {
-        let pts = self.pts.iter().map(|p| ddc_geom::v3(p.x, p.y, 0.0)).collect();
-        out.0.push(Prim::Polyline { pts, closed: false, style: Style::Line });
+        let pts = self
+            .pts
+            .iter()
+            .map(|p| ddc_geom::v3(p.x, p.y, 0.0))
+            .collect();
+        out.0.push(Prim::Polyline {
+            pts,
+            closed: false,
+            style: Style::Line,
+        });
     }
     fn commit(&mut self, _cx: &Cx) -> Result<Rec, Refusal> {
         self.pts.clear();
-        Ok(Rec::new("test.two", |m| m.add_level("ix test", 9.0).map(|_| 1)))
+        Ok(Rec::new("test.two", |m| {
+            m.add_level("ix test", 9.0).map(|_| 1)
+        }))
     }
 }
 
 fn two() -> Box<TwoPoints> {
-    Box::new(TwoPoints { pts: vec![], seen_ms: 0 })
+    Box::new(TwoPoints {
+        pts: vec![],
+        seen_ms: 0,
+    })
 }
 
 #[test]
@@ -607,7 +711,10 @@ fn session_owns_input_and_commits_through_the_editor() {
     // the session took the click: the wall tool saw nothing
     assert!(ed.wall_idle() && ed.selection.is_empty());
     Interaction::update(&mut ed, click(0.0, 0.0));
-    assert_eq!(ed.status_sev.as_ref().unwrap().0, crate::status::Severity::Refusal);
+    assert_eq!(
+        ed.status_sev.as_ref().unwrap().0,
+        crate::status::Severity::Refusal
+    );
     Interaction::update(&mut ed, click(3.0, 0.0));
     assert_eq!(ed.levels().len(), levels + 1, "one record applied");
     assert!(ed.can_undo());
@@ -653,7 +760,11 @@ fn preview_and_hints_come_from_the_session() {
     s.on_input(&click(1.0, 2.0), &cx);
     let mut out = Preview::default();
     s.preview(&cx, &mut out);
-    let want = Prim::Polyline { pts: vec![ddc_geom::v3(1.0, 2.0, 0.0)], closed: false, style: Style::Line };
+    let want = Prim::Polyline {
+        pts: vec![ddc_geom::v3(1.0, 2.0, 0.0)],
+        closed: false,
+        style: Style::Line,
+    };
     assert_eq!(out.0, vec![want.clone()]);
     assert_eq!(s.hints()[0].chord, crate::interact::hints::Chord::Esc);
     // the running session's preview, read through the spine, is what every view draws
@@ -669,8 +780,9 @@ fn preview_and_hints_come_from_the_session() {
 fn update_overhead_per_event_under_2us() {
     const N: usize = 4_000;
     let bound = if cfg!(debug_assertions) { 30e-6 } else { 2e-6 };
-    let moves: Vec<Event> =
-        (0..N).map(|i| Event::Move(v2((i % 200) as f64 * 0.05, (i / 200) as f64 * 0.05))).collect();
+    let moves: Vec<Event> = (0..N)
+        .map(|i| Event::Move(v2((i % 200) as f64 * 0.05, (i / 200) as f64 * 0.05)))
+        .collect();
     let mut a = editor();
     a.set_mode(Mode::Polyline);
     let mut b = editor();
@@ -690,7 +802,12 @@ fn update_overhead_per_event_under_2us() {
         best = best.min((spine - bare) / N as f64);
     }
     eprintln!("spine overhead {:.3} us/event", best * 1e6);
-    assert!(best <= bound, "{:.3} us/event over {:.0} us", best * 1e6, bound * 1e6);
+    assert!(
+        best <= bound,
+        "{:.3} us/event over {:.0} us",
+        best * 1e6,
+        bound * 1e6
+    );
 }
 
 #[test]
@@ -698,12 +815,33 @@ fn two_views_one_session() {
     // first click in the plan, second in the 3D view: one wall, one record
     let mut ed = editor();
     assert!(script::arm(&mut ed, "WA"));
-    let plan = PlanAdapter { center: v2(0.0, 0.0), scale: 100.0, canvas: [1600.0, 1200.0], level: ed.level, z: ed.elevation };
-    let cam = ddc_render::OrbitCamera { distance: 40.0, ..Default::default() };
-    let v3d = View3dAdapter::new(&cam, [0.0, 0.0], [1600.0, 1200.0], ed.elevation, WorkPlane::level(ed.level, ed.elevation));
-    let a = plan.pointer_at(plan.project_at(ddc_geom::v3(0.0, 0.0, ed.elevation)).unwrap());
+    let plan = PlanAdapter {
+        center: v2(0.0, 0.0),
+        scale: 100.0,
+        canvas: [1600.0, 1200.0],
+        level: ed.level,
+        z: ed.elevation,
+    };
+    let cam = ddc_render::OrbitCamera {
+        distance: 40.0,
+        ..Default::default()
+    };
+    let v3d = View3dAdapter::new(
+        &cam,
+        [0.0, 0.0],
+        [1600.0, 1200.0],
+        ed.elevation,
+        WorkPlane::level(ed.level, ed.elevation),
+    );
+    let a = plan.pointer_at(
+        plan.project_at(ddc_geom::v3(0.0, 0.0, ed.elevation))
+            .unwrap(),
+    );
     ed.input(Input::Click(a, Btn::Left));
-    let b = v3d.pointer_at(v3d.project_at(ddc_geom::v3(6.0, 0.0, ed.elevation)).unwrap());
+    let b = v3d.pointer_at(
+        v3d.project_at(ddc_geom::v3(6.0, 0.0, ed.elevation))
+            .unwrap(),
+    );
     ed.input(Input::Move(b));
     // the draft is one preview every view draws
     assert!(!ed.preview_prims().0.is_empty());
@@ -711,7 +849,12 @@ fn two_views_one_session() {
     ed.input(Input::Key(Key::Escape, Mods::NONE));
     assert_eq!(ed.walls.len(), 1);
     let w = &ed.walls[0];
-    assert!((w.a - v2(0.0, 0.0)).len() < 1e-9 && (w.b - v2(6.0, 0.0)).len() < 1e-9, "{:?} {:?}", w.a, w.b);
+    assert!(
+        (w.a - v2(0.0, 0.0)).len() < 1e-9 && (w.b - v2(6.0, 0.0)).len() < 1e-9,
+        "{:?} {:?}",
+        w.a,
+        w.b
+    );
 }
 
 #[test]
@@ -756,7 +899,10 @@ fn undo_mid_opening_slide_ends_the_grip_session() {
 #[test]
 fn alt_mid_grip_drag_resnaps_without_a_move() {
     let mut ed = editor();
-    ed.commit_walls(vec![(v2(0.0, 0.0), v2(6.0, 0.0)), (v2(6.0, 3.0), v2(9.0, 3.0))]);
+    ed.commit_walls(vec![
+        (v2(0.0, 0.0), v2(6.0, 0.0)),
+        (v2(6.0, 3.0), v2(9.0, 3.0)),
+    ]);
     let id = ed.walls[0].id;
     ed.selection = vec![crate::editor::Sel::Wall(id)];
     ed.handle(Event::Move(v2(6.0, 0.0)));
@@ -766,7 +912,13 @@ fn alt_mid_grip_drag_resnaps_without_a_move() {
     ed.handle(Event::Move(near));
     let now = |ed: &Editor| ed.grip.active.as_ref().map(|a| a.now);
     let snapped = now(&ed);
-    Interaction::update(&mut ed, Input::Mods(Mods { alt: true, ..Mods::NONE }));
+    Interaction::update(
+        &mut ed,
+        Input::Mods(Mods {
+            alt: true,
+            ..Mods::NONE
+        }),
+    );
     assert!(ed.tool.no_snap);
     let free = now(&ed);
     assert_ne!(free, snapped, "Alt down re-snaps at once");
@@ -799,7 +951,10 @@ fn copy_is_one_record_per_copy() {
 #[test]
 fn arch_tools_have_no_legacy_branch() {
     for id in ["tools", "section", "opening"] {
-        assert!(select::HOOKS.iter().all(|s| s.id != id), "{id} is still in the old chain");
+        assert!(
+            select::HOOKS.iter().all(|s| s.id != id),
+            "{id} is still in the old chain"
+        );
     }
     let mut ed = editor();
     // wall: arming makes the session; the chain point and Esc stay its own
@@ -821,7 +976,12 @@ fn arch_tools_have_no_legacy_branch() {
     assert_eq!(ed.ix.session_id(), Some(ToolId("arch.door")));
     assert!(script::arm(&mut ed, "CL"));
     ed.handle(Event::Move(v2(2.5, 3.0)));
-    assert_eq!(ed.ix.session_id(), Some(ToolId("arch.column")), "{:?}", ed.ix.scope());
+    assert_eq!(
+        ed.ix.session_id(),
+        Some(ToolId("arch.column")),
+        "{:?}",
+        ed.ix.scope()
+    );
     // the second Esc leaves any of them with the old flags reset
     Interaction::update(&mut ed, esc());
     Interaction::update(&mut ed, esc());
@@ -857,7 +1017,9 @@ fn a_rest_is_timed_from_the_move() {
 fn nested_session_esc_returns_to_parent() {
     let mut ed = editor();
     let parent = drafting("test.hold", "hold");
-    let child = Scope::Reshaping { target: Target::Elem(crate::grips::Kind::Slab, 1) };
+    let child = Scope::Reshaping {
+        target: Target::Elem(crate::grips::Kind::Slab, 1),
+    };
     ed.ix.begin(Box::new(Hold(parent)));
     ed.ix.begin_child(Box::new(Hold(child)));
     assert_eq!(ed.ix.depth(), 2);
@@ -868,7 +1030,11 @@ fn nested_session_esc_returns_to_parent() {
     assert_eq!(ed.ix.depth(), 1);
     assert_eq!(*ed.ix.scope(), parent);
     Interaction::update(&mut ed, esc());
-    assert_eq!(*ed.ix.scope(), parent, "one Esc of the parent's own run does not leave it");
+    assert_eq!(
+        *ed.ix.scope(),
+        parent,
+        "one Esc of the parent's own run does not leave it"
+    );
     Interaction::update(&mut ed, esc());
     assert_eq!(*ed.ix.scope(), Scope::Idle);
     assert_eq!(ed.ix.depth(), 0);
@@ -889,20 +1055,29 @@ fn snap_notes_reach_the_wall_session() {
     // Shift+M comes as a character and reaches the wall tool through its session
     Interaction::update(&mut ed, Input::Char('M'));
     assert_eq!(ed.ix.session_id(), Some(ToolId("arch.wall")));
-    assert!(ed.tool.snap_state.over.is_some(), "M sets the midpoint override");
+    assert!(
+        ed.tool.snap_state.over.is_some(),
+        "M sets the midpoint override"
+    );
     // the clock reaches the tool's snap dwell: a rest on the end captures it
     Interaction::update(&mut ed, Input::Move(v2(6.0, 0.0).into()));
     Interaction::update(&mut ed, Input::Char('M'));
     Interaction::update(&mut ed, Input::Tick(0));
     Interaction::update(&mut ed, Input::Tick(400));
     assert_eq!(ed.ix.now_ms, 400);
-    assert!(ed.tool.snap_state.held.is_some(), "a 300 ms rest holds the snap");
+    assert!(
+        ed.tool.snap_state.held.is_some(),
+        "a 300 ms rest holds the snap"
+    );
 }
 
 #[test]
 fn special_has_no_legacy_branch() {
     for id in ["sketch", "shape", "roof_edge", "topo", "mass"] {
-        assert!(select::HOOKS.iter().all(|s| s.id != id), "{id} is still in the old chain");
+        assert!(
+            select::HOOKS.iter().all(|s| s.id != id),
+            "{id} is still in the old chain"
+        );
     }
     let mut ed = editor();
     let id = slab(&mut ed);
@@ -928,16 +1103,29 @@ fn special_has_no_legacy_branch() {
 #[test]
 fn scope_table_3d_snapshot() {
     use crate::edit3d::{Edit3d, Tool};
-    let rows: Vec<String> = [Tool::Select, Tool::Box, Tool::Measure, Tool::Face, Tool::Pick3, Tool::Mirror, Tool::Array]
-        .into_iter()
-        .map(|t| {
-            let mut e = Edit3d::default();
-            e.set_tool(t);
-            let s = e.scope();
-            let (_, h, o, sk) = &SCOPE_TABLE[s.kind() as usize];
-            format!("{t:?}: {:?} hot={:04x} {} skip={sk:?}", s.kind(), h.0, o.names().join(","))
-        })
-        .collect();
+    let rows: Vec<String> = [
+        Tool::Select,
+        Tool::Box,
+        Tool::Measure,
+        Tool::Face,
+        Tool::Pick3,
+        Tool::Mirror,
+        Tool::Array,
+    ]
+    .into_iter()
+    .map(|t| {
+        let mut e = Edit3d::default();
+        e.set_tool(t);
+        let s = e.scope();
+        let (_, h, o, sk) = &SCOPE_TABLE[s.kind() as usize];
+        format!(
+            "{t:?}: {:?} hot={:04x} {} skip={sk:?}",
+            s.kind(),
+            h.0,
+            o.names().join(",")
+        )
+    })
+    .collect();
     let want = "\
 Select: Idle hot=ffff grips,selection,hover skip=None
 Box: BoxSelect hot=ffff selection,box skip=None
@@ -949,9 +1137,15 @@ Array: Moving hot=0000 temp_dims,snap,preview,selection,hint skip=Selection";
     assert_eq!(rows.join("\n"), want);
     // drags: a grip leaves its element out of snapping, a gizmo move the selection
     use super::hotset::SnapSkip;
-    let grip = Scope::GripDrag { target: Target::Elem(crate::grips::Kind::Wall, 1), grip: 0 };
+    let grip = Scope::GripDrag {
+        target: Target::Elem(crate::grips::Kind::Wall, 1),
+        grip: 0,
+    };
     assert_eq!(SnapSkip::of(&grip), SnapSkip::Target);
-    assert_eq!(SnapSkip::of(&Scope::Moving { op: ModOp::Move }), SnapSkip::Selection);
+    assert_eq!(
+        SnapSkip::of(&Scope::Moving { op: ModOp::Move }),
+        SnapSkip::Selection
+    );
     assert_eq!(SnapSkip::of(&Scope::Idle), SnapSkip::None);
 }
 
@@ -982,11 +1176,18 @@ fn view_switch_keeps_measuring() {
 #[test]
 fn editor_handle_has_no_tool_branches() {
     let src = include_str!("../editor.rs");
-    let at = src.find("    pub fn handle(&mut self, e: Event) {").expect("Editor::handle");
+    let at = src
+        .find("    pub fn handle(&mut self, e: Event) {")
+        .expect("Editor::handle");
     let body = &src[at..at + src[at..].find("\n    }\n").expect("end of handle")];
     assert!(body.lines().count() <= 10, "handle grew:\n{body}");
-    for flag in ["mode", "opening", "stool", "sketch", "shape", "mass", "drag", "if ", "match "] {
-        assert!(!body.contains(flag), "Editor::handle branches on `{flag}`:\n{body}");
+    for flag in [
+        "mode", "opening", "stool", "sketch", "shape", "mass", "drag", "if ", "match ",
+    ] {
+        assert!(
+            !body.contains(flag),
+            "Editor::handle branches on `{flag}`:\n{body}"
+        );
     }
     // the old chain is gone: selection is the route with no session
     assert!(!include_str!("mod.rs").contains(&["pub mod ", "legacy"].concat()));
@@ -1040,13 +1241,18 @@ fn section_tool_owns_its_points() {
     assert!(ed.section_tool().is_some_and(|t| t.b.is_some()));
     // Esc steps back to the second point, the next one drops the line, the third ends the tool
     ed.handle(Event::Key(Key::Escape));
-    assert!(ed.section_tool().is_some_and(|t| t.a.is_some() && t.b.is_none()));
+    assert!(ed
+        .section_tool()
+        .is_some_and(|t| t.a.is_some() && t.b.is_none()));
     ed.handle(Event::Click(v2(0.0, 5.0)));
     let views = ed.views.len();
     ed.handle(Event::Move(v2(2.0, 2.0)));
     ed.handle(Event::Click(v2(2.0, 2.0)));
     assert_eq!(ed.views.len(), views + 1, "the third click adds the view");
-    assert!(ed.section_tool().is_some_and(|t| t.a.is_none()), "the tool chains");
+    assert!(
+        ed.section_tool().is_some_and(|t| t.a.is_none()),
+        "the tool chains"
+    );
     ed.set_mode(Mode::Polyline);
     assert!(ed.section_tool().is_none(), "another tool ends it");
 }
@@ -1061,7 +1267,10 @@ fn ribbon_wall_after_section_ends_the_section() {
     assert!(super::sessions::section::running(&ed));
     assert!(script::arm(&mut ed, "WA"));
     Interaction::refresh(&mut ed);
-    assert!(ed.section_tool().is_none(), "the wall command closes the section tool");
+    assert!(
+        ed.section_tool().is_none(),
+        "the wall command closes the section tool"
+    );
     assert_eq!(*ed.ix.scope(), drafting("arch.wall", "first"));
     ed.handle(Event::Click(v2(1.0, 0.0)));
     assert_eq!(ed.ix.session_id(), Some(ToolId("arch.wall")));
@@ -1074,9 +1283,17 @@ fn model_tool_owns_its_state() {
     let mut ed = editor();
     crate::tools::arm(&mut ed, crate::tools::Kind::Column, Lang::En);
     assert!(super::sessions::model_tool::running(&ed));
-    assert_eq!(*ed.ix.scope(), Scope::Placing { tool: ToolId("arch.column") });
+    assert_eq!(
+        *ed.ix.scope(),
+        Scope::Placing {
+            tool: ToolId("arch.column")
+        }
+    );
     ed.handle(Event::Click(v2(2.0, 3.0)));
-    assert!(ed.model_tool().is_some(), "a placing tool stays armed after a click");
+    assert!(
+        ed.model_tool().is_some(),
+        "a placing tool stays armed after a click"
+    );
     assert_eq!(ed.ix.session_id(), Some(ToolId("arch.column")));
     // the wall command replaces it; the second Esc leaves any tool with the mode reset
     ed.set_mode(Mode::Polyline);
@@ -1117,7 +1334,10 @@ fn wall_draft_is_apart_from_settings() {
     ed.handle(Event::Click(v2(0.0, 0.0)));
     ed.handle(Event::Move(v2(3.0, 0.1)));
     assert!(!ed.tool.last.refine && ed.tool.last.own == false);
-    assert!(crate::snap_refine::tool_hints(&ed.tool, ed.wall_draft()).is_empty(), "no wall hints for a beam");
+    assert!(
+        crate::snap_refine::tool_hints(&ed.tool, ed.wall_draft()).is_empty(),
+        "no wall hints for a beam"
+    );
 }
 
 /// Each session owns its chain; the snap engine takes the start point as a query.
@@ -1139,7 +1359,10 @@ fn sessions_own_their_chains() {
     t.track_chain(v2(5.0, 0.3), Chain::of(&[v2(1.0, 0.0)], 2.5, true));
     assert_eq!(t.last.from.map(|f| f.z), Some(2.5));
     assert_eq!(t.snapped(), v2(5.0, 0.0), "ortho from the query's point");
-    assert!(t.draft.points.is_empty(), "the query does not write the wall draft");
+    assert!(
+        t.draft.points.is_empty(),
+        "the query does not write the wall draft"
+    );
     ed.set_mode(Mode::Select);
     assert!(ed.chain().is_empty());
 }
@@ -1155,18 +1378,29 @@ fn solid_chain_keeps_the_arc_preview() {
     ed.handle(Event::Move(v2(4.0, 2.0)));
     let arc = ed.draft_arc();
     assert_eq!(arc.first().copied(), Some(v2(1.0, 1.0)), "{arc:?}");
-    assert!(ed.draft_preview().is_empty(), "the arc replaces the straight draft");
+    assert!(
+        ed.draft_preview().is_empty(),
+        "the arc replaces the straight draft"
+    );
 }
 
 /// 76b group 3: readers ask `tool_armed()`, not the wall tool's mode (one body to change).
 #[test]
 fn readers_ask_tool_armed() {
-    let banned = ["tool.mode != Mode::Sel", "tool.mode == Mode::Sel", "t.mode == Mode::Sel", "t.mode != Mode::Sel"]
-        .map(|s| format!("{s}ect"));
+    let banned = [
+        "tool.mode != Mode::Sel",
+        "tool.mode == Mode::Sel",
+        "t.mode == Mode::Sel",
+        "t.mode != Mode::Sel",
+    ]
+    .map(|s| format!("{s}ect"));
     for (f, src) in [
         ("editor.rs", include_str!("../editor.rs")),
         ("sessions/select.rs", include_str!("sessions/select.rs")),
-        ("sessions/model_tool.rs", include_str!("sessions/model_tool.rs")),
+        (
+            "sessions/model_tool.rs",
+            include_str!("sessions/model_tool.rs"),
+        ),
         ("sessions/grip.rs", include_str!("sessions/grip.rs")),
         ("sessions/arch.rs", include_str!("sessions/arch.rs")),
         ("script.rs", include_str!("script.rs")),
@@ -1187,7 +1421,8 @@ fn readers_ask_tool_armed() {
 #[test]
 fn views_ask_tool_armed() {
     let banned = ["tool.mode != ", "tool.mode == "].map(|s| format!("{s}Mode::Select"));
-    let long = ["tool.mode != ", "tool.mode == "].map(|s| format!("{s}crate::wall_tool::Mode::Select"));
+    let long =
+        ["tool.mode != ", "tool.mode == "].map(|s| format!("{s}crate::wall_tool::Mode::Select"));
     for (f, src) in [
         ("plan_view.rs", include_str!("../plan_view.rs")),
         ("drawing.rs", include_str!("../drawing.rs")),
@@ -1195,7 +1430,10 @@ fn views_ask_tool_armed() {
         ("drafting_view.rs", include_str!("../drafting_view.rs")),
         ("shell.rs", include_str!("../shell.rs")),
         ("shell/panels.rs", include_str!("../shell/panels.rs")),
-        ("shell/status_bar.rs", include_str!("../shell/status_bar.rs")),
+        (
+            "shell/status_bar.rs",
+            include_str!("../shell/status_bar.rs"),
+        ),
         ("ai/ui/chat.rs", include_str!("../ai/ui/chat.rs")),
     ] {
         for b in banned.iter().chain(&long) {
@@ -1221,7 +1459,13 @@ fn tools_ask_tool_armed() {
             assert!(!src.contains(b.as_str()), "{f} reads the mode: {b}");
         }
     }
-    assert_eq!(include_str!("../editor/busy.rs").matches(banned[0].as_str()).count(), 0, "the helper asks the tool");
+    assert_eq!(
+        include_str!("../editor/busy.rs")
+            .matches(banned[0].as_str())
+            .count(),
+        0,
+        "the helper asks the tool"
+    );
 }
 
 /// Behaviour of the migrated tools (c8d1bde87, 9f4e6c491): a wall to grab, the tool armed
@@ -1243,36 +1487,59 @@ fn behaviour_setup(ed: &mut Editor, arm_tool: impl FnOnce(&mut Editor)) -> (i64,
 /// the grips are there and the press grabs.
 fn grips_wait_for_the_tool(ed: &mut Editor, w: (i64, V2)) {
     ed.selection = vec![crate::editor::Sel::Wall(w.0)];
-    assert!(!crate::grips::visible(ed).is_empty(), "the selected wall has grips");
+    assert!(
+        !crate::grips::visible(ed).is_empty(),
+        "the selected wall has grips"
+    );
     if ed.tool_armed() {
         Interaction::update(ed, Input::Press(w.1.into(), Btn::Left));
-        assert!(!super::sessions::grip::running(ed), "an armed tool keeps the press");
+        assert!(
+            !super::sessions::grip::running(ed),
+            "an armed tool keeps the press"
+        );
         Interaction::update(ed, Input::Release(w.1.into(), Btn::Left));
     }
     ed.set_mode(Mode::Select);
     ed.selection = vec![crate::editor::Sel::Wall(w.0)];
     Interaction::update(ed, Input::Move(w.1.into()));
     Interaction::update(ed, Input::Press(w.1.into(), Btn::Left));
-    assert!(super::sessions::grip::running(ed), "unarmed, the press grabs the grip");
+    assert!(
+        super::sessions::grip::running(ed),
+        "unarmed, the press grabs the grip"
+    );
 }
 
 #[test]
 fn wall_tool_behaviour() {
     let mut ed = editor();
     let w = behaviour_setup(&mut ed, |ed| ed.set_mode(Mode::Polyline));
-    assert!(!ed.draft_preview().is_empty(), "the rubber segment while armed");
+    assert!(
+        !ed.draft_preview().is_empty(),
+        "the rubber segment while armed"
+    );
     ed.handle(Event::Key(Key::Escape));
-    assert!(ed.chain().is_empty() && ed.draft_preview().is_empty(), "Esc ends the chain");
+    assert!(
+        ed.chain().is_empty() && ed.draft_preview().is_empty(),
+        "Esc ends the chain"
+    );
     grips_wait_for_the_tool(&mut ed, w);
 }
 
 #[test]
 fn model_tool_behaviour() {
     let mut ed = editor();
-    let w = behaviour_setup(&mut ed, |ed| crate::tools::arm(ed, crate::tools::Kind::Beam, Lang::En));
+    let w = behaviour_setup(&mut ed, |ed| {
+        crate::tools::arm(ed, crate::tools::Kind::Beam, Lang::En)
+    });
     let a = ed.model_tool().expect("the beam is armed");
-    assert!(a.seen && a.pts.len() == 1 && (a.cur - v2(3.0, 0.0)).len() < 0.5, "its own preview");
-    assert!(ed.draft_preview().is_empty(), "no wall rubber over the beam's own");
+    assert!(
+        a.seen && a.pts.len() == 1 && (a.cur - v2(3.0, 0.0)).len() < 0.5,
+        "its own preview"
+    );
+    assert!(
+        ed.draft_preview().is_empty(),
+        "no wall rubber over the beam's own"
+    );
     ed.handle(Event::Key(Key::Escape));
     assert!(ed.chain().is_empty(), "Esc ends the chain");
     grips_wait_for_the_tool(&mut ed, w);
@@ -1291,7 +1558,10 @@ fn form_tool_behaviour() {
     assert!(!ed.draft_arc().is_empty(), "the form's arc draft");
     ed.tool.arc = false;
     ed.handle(Event::Key(Key::Escape));
-    assert!(ed.chain().is_empty() && ed.draft_preview().is_empty(), "Esc ends the chain");
+    assert!(
+        ed.chain().is_empty() && ed.draft_preview().is_empty(),
+        "Esc ends the chain"
+    );
     grips_wait_for_the_tool(&mut ed, w);
 }
 
@@ -1314,11 +1584,17 @@ fn section_tool_behaviour() {
     let w = behaviour_setup(&mut ed, |ed| ed.start_section());
     ed.handle(Event::Click(v2(0.0, 4.0)));
     ed.handle(Event::Move(v2(2.0, 2.0)));
-    assert!(ed.section_preview().is_some(), "the mark's draft while armed");
+    assert!(
+        ed.section_preview().is_some(),
+        "the mark's draft while armed"
+    );
     ed.handle(Event::Key(Key::Escape));
     ed.handle(Event::Key(Key::Escape));
     ed.handle(Event::Key(Key::Escape));
-    assert!(ed.section_tool().is_none(), "Esc steps back, then ends the tool");
+    assert!(
+        ed.section_tool().is_none(),
+        "Esc steps back, then ends the tool"
+    );
     grips_wait_for_the_tool(&mut ed, w);
 }
 
@@ -1329,14 +1605,24 @@ fn right_click_finishes_the_chain() {
     let mut ed = editor();
     ed.set_mode(Mode::Polyline);
     Interaction::update(&mut ed, Input::Click(v2(1.0, 1.0).into(), Btn::Right));
-    assert!(ed.chain().is_empty() && ed.walls.is_empty(), "no chain: nothing placed");
+    assert!(
+        ed.chain().is_empty() && ed.walls.is_empty(),
+        "no chain: nothing placed"
+    );
     ed.handle(Event::Click(v2(0.0, 0.0)));
     ed.handle(Event::Click(v2(4.0, 0.0)));
     ed.handle(Event::Click(v2(4.0, 3.0)));
     Interaction::update(&mut ed, Input::Click(v2(9.0, 9.0).into(), Btn::Right));
-    assert_eq!(ed.walls.len(), 2, "the right click adds no segment of its own");
+    assert_eq!(
+        ed.walls.len(),
+        2,
+        "the right click adds no segment of its own"
+    );
     assert!(ed.chain().is_empty(), "RMB finishes the chain");
-    assert!(ed.tool_armed(), "the tool stays for the next chain, as after Enter");
+    assert!(
+        ed.tool_armed(),
+        "the tool stays for the next chain, as after Enter"
+    );
 }
 
 /// RMB after two points finishes the chain at two points; the click adds no point of its own.
@@ -1347,7 +1633,11 @@ fn right_click_after_two_points_ends_the_chain() {
     ed.handle(Event::Click(v2(0.0, 0.0)));
     ed.handle(Event::Click(v2(4.0, 0.0)));
     Interaction::update(&mut ed, Input::Click(v2(9.0, 9.0).into(), Btn::Right));
-    assert_eq!(ed.walls.len(), 1, "two points make one segment; the right click adds none");
+    assert_eq!(
+        ed.walls.len(),
+        1,
+        "two points make one segment; the right click adds none"
+    );
     assert!(ed.chain().is_empty(), "RMB finishes the chain");
 }
 
@@ -1365,11 +1655,17 @@ fn readers_ask_wall_draft() {
         ("cmdline.rs", include_str!("../cmdline.rs")),
         ("plan_view.rs", include_str!("../plan_view.rs")),
         ("shell.rs", include_str!("../shell.rs")),
-        ("shell/status_bar.rs", include_str!("../shell/status_bar.rs")),
+        (
+            "shell/status_bar.rs",
+            include_str!("../shell/status_bar.rs"),
+        ),
         ("grips.rs", include_str!("../grips.rs")),
         ("editor.rs", include_str!("../editor.rs")),
         ("ai/mcp_bridge.rs", include_str!("../ai/mcp_bridge.rs")),
-        ("sessions/model_tool.rs", include_str!("sessions/model_tool.rs")),
+        (
+            "sessions/model_tool.rs",
+            include_str!("sessions/model_tool.rs"),
+        ),
         ("script.rs", include_str!("script.rs")),
     ] {
         assert!(!src.contains(banned.as_str()), "{f} reads tool.draft");
@@ -1387,7 +1683,10 @@ fn readers_ask_wall_draft() {
 fn bridges_begin_at_arm() {
     let mut ed = editor();
     ed.set_mode(Mode::Polyline);
-    assert!(sessions::arch::running(&ed), "the wall tool is its session from the arm");
+    assert!(
+        sessions::arch::running(&ed),
+        "the wall tool is its session from the arm"
+    );
     assert_eq!(ed.ix.session_id(), ed.ix.scope().tool());
     ed.set_mode(Mode::Select);
     assert!(ed.ix.session_id().is_none(), "disarm ends the bridge");
@@ -1438,7 +1737,11 @@ fn wall_session_carries_its_kind() {
     ed.set_mode(Mode::Polyline);
     assert_eq!(arch::wall_kind(&ed), Some(Mode::Polyline));
     ed.handle(Event::Click(v2(0.0, 0.0)));
-    assert_eq!(arch::wall_kind(&ed), Some(Mode::Polyline), "input keeps the kind");
+    assert_eq!(
+        arch::wall_kind(&ed),
+        Some(Mode::Polyline),
+        "input keeps the kind"
+    );
     ed.set_mode(Mode::Select);
     assert_eq!(arch::wall_kind(&ed), None);
     assert_eq!(ed.wall_mode(), Mode::Select);
@@ -1454,10 +1757,16 @@ fn session_chain_draws_without_the_wall_mode() {
     let a = v2(0.0, 0.0);
     t.track_chain(v2(4.0, 0.0), Chain::of(&[a], 0.0, false));
     assert_eq!(t.kind(), Mode::Polyline, "the chain says what is drawn");
-    assert!(!t.chain_preview(&[a]).is_empty(), "rubber segment with the wall unarmed");
+    assert!(
+        !t.chain_preview(&[a]).is_empty(),
+        "rubber segment with the wall unarmed"
+    );
     t.toggle_arc();
     t.track_chain(v2(4.0, 0.0), Chain::of(&[a], 0.0, false));
-    assert!(!t.arc_preview_of(&[a]).is_empty(), "arc preview with the wall unarmed");
+    assert!(
+        !t.arc_preview_of(&[a]).is_empty(),
+        "arc preview with the wall unarmed"
+    );
     t.reset();
     assert_eq!(t.kind(), Mode::Select);
 }
@@ -1467,24 +1776,42 @@ fn session_chain_draws_without_the_wall_mode() {
 #[test]
 fn tool_armed_is_the_session() {
     let mut ed = wall_editor();
-    assert!(ed.tool_armed() && sessions::arch::running(&ed), "opens with the wall session");
+    assert!(
+        ed.tool_armed() && sessions::arch::running(&ed),
+        "opens with the wall session"
+    );
     let arms: [(&str, fn(&mut Editor)); 3] = [
-        ("text", |ed| crate::annot_text::arm(ed, crate::annot_text::Kind::Text, Lang::En)),
-        ("solid", |ed| assert!(script::arm(ed, "arch.solid_extrusion"))),
-        ("column", |ed| crate::tools::arm(ed, crate::tools::Kind::Column, Lang::En)),
+        ("text", |ed| {
+            crate::annot_text::arm(ed, crate::annot_text::Kind::Text, Lang::En)
+        }),
+        ("solid", |ed| {
+            assert!(script::arm(ed, "arch.solid_extrusion"))
+        }),
+        ("column", |ed| {
+            crate::tools::arm(ed, crate::tools::Kind::Column, Lang::En)
+        }),
     ];
     for (what, arm) in arms {
         arm(&mut ed);
         assert_eq!(ed.tool.mode, Mode::Select, "{what}: the wall stays unarmed");
-        assert!(ed.ix.session_id().is_some(), "{what}: a session from the arm");
+        assert!(
+            ed.ix.session_id().is_some(),
+            "{what}: a session from the arm"
+        );
         assert!(ed.tool_armed(), "{what}: armed is the session");
         assert_eq!(ed.wall_mode(), Mode::Polyline, "{what}: draws a chain");
         ed.set_mode(Mode::Select);
-        assert!(!ed.tool_armed() && ed.ix.session_id().is_none(), "{what}: disarm ends it");
+        assert!(
+            !ed.tool_armed() && ed.ix.session_id().is_none(),
+            "{what}: disarm ends it"
+        );
     }
     // a session that does not draw is not an armed tool
     assert!(script::arm(&mut ed, "DR"));
-    assert!(ed.ix.session_id().is_some() && !ed.tool_armed(), "placing an opening");
+    assert!(
+        ed.ix.session_id().is_some() && !ed.tool_armed(),
+        "placing an opening"
+    );
 }
 
 /// 76b: the wall engine draws on the draft it is given (`*_in`).
@@ -1508,15 +1835,28 @@ fn wall_session_owns_the_draft() {
     let mut ed = wall_editor();
     ed.handle(Event::Click(v2(0.0, 0.0)));
     ed.handle(Event::Click(v2(4.0, 0.0)));
-    let s = ed.ix.get::<sessions::arch::ArchSession>().expect("the wall session");
-    assert_eq!(s.draft().map(|d| d.points.len()), Some(2), "the session holds the chain");
+    let s = ed
+        .ix
+        .get::<sessions::arch::ArchSession>()
+        .expect("the wall session");
+    assert_eq!(
+        s.draft().map(|d| d.points.len()),
+        Some(2),
+        "the session holds the chain"
+    );
     assert_eq!(ed.wall_draft().points.len(), 2);
     ed.set_mode(Mode::Rect);
     assert!(ed.wall_idle(), "a new mode starts a new draft");
     ed.handle(Event::Click(v2(0.0, 0.0)));
-    assert!(ed.wall_draft().rect_start.is_some(), "the corner is the session's");
+    assert!(
+        ed.wall_draft().rect_start.is_some(),
+        "the corner is the session's"
+    );
     ed.set_mode(Mode::Select);
-    assert!(ed.wall_idle() && ed.ix.session_id().is_none(), "the draft ends with the session");
+    assert!(
+        ed.wall_idle() && ed.ix.session_id().is_none(),
+        "the draft ends with the session"
+    );
 }
 
 #[test]
@@ -1526,7 +1866,12 @@ fn space_ends_the_chain_like_enter() {
     for (x, y) in [(60.0, 60.0), (64.0, 60.0), (64.0, 64.0)] {
         Interaction::update(&mut ed, click(x, y));
     }
-    let n = |ed: &Editor| -> i64 { ed.model.sql().query_row("SELECT count(*) FROM slab", [], |r| r.get(0)).unwrap() };
+    let n = |ed: &Editor| -> i64 {
+        ed.model
+            .sql()
+            .query_row("SELECT count(*) FROM slab", [], |r| r.get(0))
+            .unwrap()
+    };
     let before = n(&ed);
     Interaction::update(&mut ed, Input::Char(' '));
     assert_eq!(n(&ed), before + 1, "Space finished the slab");

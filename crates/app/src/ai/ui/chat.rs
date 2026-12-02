@@ -7,15 +7,16 @@ use super::kit::{self, space, Button};
 use super::logic::{self, ErrKind, PanelState, StateIn};
 use super::stream_status;
 use super::{
-    checks, compare, connect, consent, plan_card, proposal_card, retry, Action, Cx, Entry, Facts, PanelUi,
+    checks, compare, connect, consent, plan_card, proposal_card, retry, Action, Cx, Entry, Facts,
+    PanelUi,
 };
+use crate::ui_kit::KitScroll;
 use ddc_ai::Mode;
 use ddc_model::ElKey;
 use ddc_ui::icons::IconCache;
 use ddc_ui::theme::{icon_size, Role};
 use ddc_ui::widgets;
 use egui::{self, Frame, Key, KeyboardShortcut, Margin, Modifiers, RichText, TextEdit, Ui};
-use crate::ui_kit::KitScroll;
 
 const COMPOSER_ROWS: f32 = 6.0;
 const BUBBLE_SHARE: f32 = 0.85;
@@ -36,7 +37,12 @@ fn composer_margin() -> Margin {
 /// Thin top and bottom keep the depth chip above and the key hint below close to the field.
 fn surface_margin() -> Margin {
     let (x, top, bottom) = (space::MD as i8, space::XXS as i8, space::XS as i8);
-    Margin { left: x, right: x, top, bottom }
+    Margin {
+        left: x,
+        right: x,
+        top,
+        bottom,
+    }
 }
 
 /// Two body lines plus the field padding.
@@ -180,15 +186,25 @@ fn mode_chip(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
     let now = mode_of(st);
     let label = format!("{} \u{25be}", cat.t(logic::mode_key(now)));
-    let resp = Button::quiet(&label).small().tooltip(&cat.t("ai.mode.pick_tip"), "").show(ui, th);
+    let resp = Button::quiet(&label)
+        .small()
+        .tooltip(&cat.t("ai.mode.pick_tip"), "")
+        .show(ui, th);
     egui::Popup::menu(&resp)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
         .show(|ui| {
             ui.set_max_width(MODE_MENU_W.min(ui.ctx().screen_rect().width() - 2.0 * space::MD));
-            for (m, desc) in [(Mode::ReadOnly, "ai.mode.read_only.desc"), (Mode::Propose, "ai.mode.propose.desc")] {
+            for (m, desc) in [
+                (Mode::ReadOnly, "ai.mode.read_only.desc"),
+                (Mode::Propose, "ai.mode.propose.desc"),
+            ] {
                 let on = m == now;
                 let r = Frame::new()
-                    .fill(if on { th.c("bg.selected") } else { egui::Color32::TRANSPARENT })
+                    .fill(if on {
+                        th.c("bg.selected")
+                    } else {
+                        egui::Color32::TRANSPARENT
+                    })
                     .corner_radius(th.radius("md"))
                     .inner_margin(Margin::symmetric(space::SM as i8, space::XS as i8))
                     .show(ui, |ui| {
@@ -309,7 +325,12 @@ fn shortcuts(ui: &Ui, st: &mut PanelUi, cx: &Cx<'_>, f: &Facts, acts: &mut Vec<A
     }
     let exact = |m: Modifiers| ui.input(|i| i.modifiers.matches_exact(m));
     // the ghost draft on the canvas: Enter takes it as one undo step, Esc drops it
-    if f.can_apply && !f.busy && !st.starting && logic::draft_keys_on_canvas(at) && exact(Modifiers::NONE) {
+    if f.can_apply
+        && !f.busy
+        && !st.starting
+        && logic::draft_keys_on_canvas(at)
+        && exact(Modifiers::NONE)
+    {
         if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter)) {
             acts.push(Action::Apply);
             return;
@@ -339,8 +360,7 @@ fn shortcuts(ui: &Ui, st: &mut PanelUi, cx: &Cx<'_>, f: &Facts, acts: &mut Vec<A
 fn key_at(ui: &Ui, st: &PanelUi, cx: &Cx<'_>) -> logic::KeyAt {
     let ctx = ui.ctx();
     let ed = cx.ed;
-    let tool =
-        st.canvas_tool || ed.tool_armed() || !ed.wall_idle();
+    let tool = st.canvas_tool || ed.tool_armed() || !ed.wall_idle();
     logic::KeyAt {
         focus_in: kit::focus_inside(ui, ui.max_rect()),
         typing: ctx.wants_keyboard_input(),
@@ -374,7 +394,10 @@ fn body(
         return;
     }
     // the build and review tabs bring their own examples: the chat's greeting would crowd them
-    let own_examples = matches!(st.modes.cur, Some(super::modes::AiMode::Build | super::modes::AiMode::Review));
+    let own_examples = matches!(
+        st.modes.cur,
+        Some(super::modes::AiMode::Build | super::modes::AiMode::Review)
+    );
     if st.log.is_empty() && f.plan.is_none() && state == PanelState::Idle && !own_examples {
         suggestions(ui, st, cx, icons, acts);
     }
@@ -412,7 +435,10 @@ fn body(
         let seen = egui::Id::new("ddc.ai.plan_top_rev");
         if ui.data(|d| d.get_temp::<u64>(seen)) != Some(f.plan_rev) {
             ui.data_mut(|d| d.insert_temp(seen, f.plan_rev));
-            card_top = Some(egui::Rect::from_min_size(ui.cursor().min, egui::vec2(1.0, 1.0)));
+            card_top = Some(egui::Rect::from_min_size(
+                ui.cursor().min,
+                egui::vec2(1.0, 1.0),
+            ));
         }
         plan_card::card(ui, st, cx, p, f, acts, hot);
         st.card_rev[0] = Some(f.plan_rev);
@@ -435,7 +461,10 @@ fn body(
 /// After an applied draft, checking it; after an answer, its sources or a change; else nothing.
 pub(super) fn next_keys(last: Option<&Entry>, with_selection: bool) -> Vec<(&'static str, Mode)> {
     match last {
-        Some(Entry::Applied(_)) => vec![("ai.next.check_change", Mode::ReadOnly), ("ai.prompt.fix", Mode::Propose)],
+        Some(Entry::Applied(_)) => vec![
+            ("ai.next.check_change", Mode::ReadOnly),
+            ("ai.prompt.fix", Mode::Propose),
+        ],
         Some(Entry::Assistant(_)) => {
             let mut v = vec![("ai.next.sources", Mode::ReadOnly)];
             if with_selection {
@@ -463,14 +492,19 @@ fn follow_ups(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         ui.horizontal(|ui| {
             let r = Frame::new()
                 .fill(th.c("bg.sunken"))
-                .stroke(egui::Stroke::new(ddc_ui::sem::stroke::HAIRLINE, th.c("border.subtle")))
+                .stroke(egui::Stroke::new(
+                    ddc_ui::sem::stroke::HAIRLINE,
+                    th.c("border.subtle"),
+                ))
                 .corner_radius(th.radius("lg"))
                 // the card's corner radius needs a chip tall enough not to turn into a pill
                 .inner_margin(Margin::symmetric(space::MD as i8, space::SM as i8))
                 .show(ui, |ui| {
                     ui.add(
                         egui::Label::new(
-                            RichText::new(&text).font(th.font(Role::Label)).color(th.c("text.primary")),
+                            RichText::new(&text)
+                                .font(th.font(Role::Label))
+                                .color(th.c("text.primary")),
                         )
                         .selectable(false)
                         .wrap(),
@@ -496,7 +530,8 @@ fn follow_ups(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
 }
 
 /// Keys of the muted examples shown under the connect card.
-pub(super) const CONNECT_EXAMPLES: [&str; 3] = ["ai.suggest.count", "ai.suggest.check", "ai.prompt.fix"];
+pub(super) const CONNECT_EXAMPLES: [&str; 3] =
+    ["ai.suggest.count", "ai.suggest.check", "ai.prompt.fix"];
 /// What each example can already do without a connection: (button label key, command id).
 /// Never a dead end: the same question gets a manual answer now, the assistant's after connect.
 pub(super) const OFFLINE_ANSWERS: [(&str, &str); 3] = [
@@ -522,7 +557,11 @@ fn connect_card(ui: &mut Ui, cx: &Cx<'_>, under_draft: bool, acts: &mut Vec<Acti
         let known: f32 = ui.data(|d| d.get_temp(hid)).unwrap_or(0.0);
         // a scroll area gives infinite height: the visible clip is the room there is
         let room = ui.clip_rect().bottom() - ui.cursor().top();
-        let free = if room.is_finite() { (room - known).max(0.0) } else { 0.0 };
+        let free = if room.is_finite() {
+            (room - known).max(0.0)
+        } else {
+            0.0
+        };
         ui.add_space((free * 0.4).clamp(space::MD, CONNECT_TOP_MAX));
     }
     let y0 = ui.cursor().top();
@@ -613,13 +652,19 @@ fn prompt_row(
     // a quiet card that lifts on hover: the starters read as things to tap, not as text
     let fill = th.c(if r.hovered() { "bg.hover" } else { "bg.sunken" });
     let edge = egui::Stroke::new(1.0, th.c("border.subtle"));
-    ui.painter().rect(rect, th.radius("md"), fill, edge, egui::StrokeKind::Inside);
+    ui.painter()
+        .rect(rect, th.radius("md"), fill, edge, egui::StrokeKind::Inside);
     let at = egui::pos2(rect.left() + pad, rect.center().y - icon / 2.0);
-    let color = th.c(if r.hovered() { "text.primary" } else { "text.secondary" });
+    let color = th.c(if r.hovered() {
+        "text.primary"
+    } else {
+        "text.secondary"
+    });
     let spot = egui::Rect::from_min_size(at, egui::Vec2::splat(icon));
     icons.paint(ui, prompt_icon(key), icon as u32, spot, color);
     let text_y = rect.center().y - galley.size().y / 2.0;
-    ui.painter().galley(egui::pos2(at.x + icon + space::SM, text_y), galley, color);
+    ui.painter()
+        .galley(egui::pos2(at.x + icon + space::SM, text_y), galley, color);
     r.clicked()
 }
 
@@ -698,11 +743,21 @@ fn family_offers(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>) {
     for (name, _, _, _) in &st.family_offers {
         ui.horizontal_wrapped(|ui| {
             ui.label(cx.cat.tf("ai.fam_offer", &[("name", name)]));
-            if widgets::Button::secondary(&cx.cat.t("ai.fam_offer.open")).show(ui, cx.th).clicked() {
-                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("ddc.fam_offer"), (name.clone(), true)));
+            if widgets::Button::secondary(&cx.cat.t("ai.fam_offer.open"))
+                .show(ui, cx.th)
+                .clicked()
+            {
+                ui.ctx().data_mut(|d| {
+                    d.insert_temp(egui::Id::new("ddc.fam_offer"), (name.clone(), true))
+                });
             }
-            if widgets::Button::quiet(&cx.cat.t("ai.fam_offer.dismiss")).show(ui, cx.th).clicked() {
-                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("ddc.fam_offer"), (name.clone(), false)));
+            if widgets::Button::quiet(&cx.cat.t("ai.fam_offer.dismiss"))
+                .show(ui, cx.th)
+                .clicked()
+            {
+                ui.ctx().data_mut(|d| {
+                    d.insert_temp(egui::Id::new("ddc.fam_offer"), (name.clone(), false))
+                });
             }
         });
     }
@@ -724,9 +779,15 @@ fn errors(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         }
         (None, Some(what)) => {
             let lim = connect::limits_of(&cx.ed.model);
-            let out = st.profiles.get(st.profile).map_or(0, |p| p.max_output_tokens);
+            let out = st
+                .profiles
+                .get(st.profile)
+                .map_or(0, |p| p.max_output_tokens);
             let n = logic::turn_limit_value(what, &lim, out);
-            (ErrKind::TurnLimit, cat.tf(logic::turn_limit_key(what), &[("n", &n)]))
+            (
+                ErrKind::TurnLimit,
+                cat.tf(logic::turn_limit_key(what), &[("n", &n)]),
+            )
         }
         (None, None) => return,
     };
@@ -739,7 +800,12 @@ fn errors(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let shorten_fix = retry::fix_for(kind) == Some(retry::Fix::Shorten);
     let cont = cat.t("ai.limit.continue");
     let raise = cat.t("ai.limit.raise_continue");
-    let stopped = st.error.is_none().then_some(st.limit).flatten().filter(|w| logic::can_continue(w));
+    let stopped = st
+        .error
+        .is_none()
+        .then_some(st.limit)
+        .flatten()
+        .filter(|w| logic::can_continue(w));
     let mut labels: Vec<&str> = vec![];
     if let Some(w) = stopped {
         labels.push(cont.as_str());
@@ -759,7 +825,11 @@ fn errors(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     }
     ui.add_space(space::SM);
     let hit = kit::error_state(ui, th, &cat.t(logic::err_key(kind)), &detail, &labels);
-    let tech = st.error.as_ref().map(logic::error_detail).unwrap_or_default();
+    let tech = st
+        .error
+        .as_ref()
+        .map(logic::error_detail)
+        .unwrap_or_default();
     if !tech.is_empty() {
         egui::CollapsingHeader::new(
             RichText::new(cat.t("ai.err.details"))
@@ -769,10 +839,18 @@ fn errors(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         .id_salt("ddc.ai.err_details")
         .show(ui, |ui| {
             if let Some(code) = tech.status {
-                kit::caption(ui, th, &cat.tf("ai.err.http", &[("code", &code.to_string())]));
+                kit::caption(
+                    ui,
+                    th,
+                    &cat.tf("ai.err.http", &[("code", &code.to_string())]),
+                );
             }
             if let Some(n) = tech.retry_after_s {
-                kit::caption(ui, th, &cat.tf("ai.err.retry_after", &[("n", &n.to_string())]));
+                kit::caption(
+                    ui,
+                    th,
+                    &cat.tf("ai.err.retry_after", &[("n", &n.to_string())]),
+                );
             }
             if !tech.text.is_empty() {
                 ui.add(
@@ -886,7 +964,11 @@ fn log(
                     }
                     if let Some(p) = &opts.preset {
                         if !p.group.is_empty() {
-                            kit::caption(ui, th, &cat.tf("ai.export.group", &[("col", &p.group.join(", "))]));
+                            kit::caption(
+                                ui,
+                                th,
+                                &cat.tf("ai.export.group", &[("col", &p.group.join(", "))]),
+                            );
                         }
                     }
                     if let Some(p) = &opts.path {
@@ -1008,9 +1090,16 @@ fn log(
                             .color(th.c("text.secondary")),
                     );
                     ui.horizontal_wrapped(|ui| {
-                        let keys: Vec<_> = topic.elements.iter().map(|e| (e.table.clone(), e.id)).collect();
+                        let keys: Vec<_> = topic
+                            .elements
+                            .iter()
+                            .map(|e| (e.table.clone(), e.id))
+                            .collect();
                         if !keys.is_empty()
-                            && Button::secondary(&cat.t("ai.issue.show")).small().show(ui, th).clicked()
+                            && Button::secondary(&cat.t("ai.issue.show"))
+                                .small()
+                                .show(ui, th)
+                                .clicked()
                         {
                             acts.push(Action::ShowDraft(keys));
                         }
@@ -1068,14 +1157,23 @@ fn author(ui: &mut Ui, cx: &Cx<'_>, icons: &mut IconCache) {
 pub(super) fn bubble_radius(th: &ddc_ui::Theme) -> egui::CornerRadius {
     let r = th.radius("lg").round().clamp(0.0, 255.0) as u8;
     let corner = th.radius("sm").round().clamp(0.0, 255.0) as u8;
-    egui::CornerRadius { nw: r, ne: r, sw: r, se: corner }
+    egui::CornerRadius {
+        nw: r,
+        ne: r,
+        sw: r,
+        se: corner,
+    }
 }
 
 fn bubble(ui: &mut Ui, cx: &Cx<'_>, text: &str) {
     let th = cx.th;
     // right-to-left languages put the own bubble on the left and align its text to the right
     let rtl = ddc_ui::i18n::rtl();
-    let side = if rtl { egui::Align::Min } else { egui::Align::Max };
+    let side = if rtl {
+        egui::Align::Min
+    } else {
+        egui::Align::Max
+    };
     ui.with_layout(egui::Layout::top_down(side), |ui| {
         let max = ui.available_width() * BUBBLE_SHARE;
         Frame::new()
@@ -1091,7 +1189,9 @@ fn bubble(ui: &mut Ui, cx: &Cx<'_>, text: &str) {
                     let shaped = ddc_ui::rtl::contains_rtl(text).then(|| {
                         ddc_ui::rtl::display_wrapped(text, rtl, w, |t| {
                             ui.fonts(|f| {
-                                f.layout_no_wrap(t.to_owned(), font.clone(), th.c("text.primary")).size().x
+                                f.layout_no_wrap(t.to_owned(), font.clone(), th.c("text.primary"))
+                                    .size()
+                                    .x
                             })
                         })
                     });
@@ -1101,7 +1201,11 @@ fn bubble(ui: &mut Ui, cx: &Cx<'_>, text: &str) {
                             .color(th.c("text.primary")),
                     )
                     .selectable(true);
-                    ui.add(if shaped.is_some() { label.extend() } else { label.wrap() });
+                    ui.add(if shaped.is_some() {
+                        label.extend()
+                    } else {
+                        label.wrap()
+                    });
                 });
             });
     });
@@ -1150,7 +1254,14 @@ fn composer(
         super::depth_chip::show(ui, st, cx, acts);
     }
     let idle = st.consent.is_none() && !f.busy && !st.starting;
-    super::recall::keys(ui, id, &mut st.input, &mut st.recall, &st.log, focused && idle);
+    super::recall::keys(
+        ui,
+        id,
+        &mut st.input,
+        &mut st.recall,
+        &st.log,
+        focused && idle,
+    );
     let focused = ui.memory(|m| m.has_focus(id));
     // Enter sends and Shift+Enter breaks the line; `consume_key` alone would also take Shift+Enter
     let enter = focused
@@ -1166,7 +1277,11 @@ fn composer(
         "ai.composer.hint_read"
     });
     // one surface holds the field and its actions; the ring takes the accent while typing
-    let ring = if focused && !off { th.c("accent") } else { th.c("border.control") };
+    let ring = if focused && !off {
+        th.c("accent")
+    } else {
+        th.c("border.control")
+    };
     let surface = Frame::new()
         .fill(th.c("bg.input"))
         .stroke(egui::Stroke::new(ddc_ui::sem::stroke::CONTROL, ring))
@@ -1174,89 +1289,100 @@ fn composer(
         .inner_margin(surface_margin());
     let mut send = false;
     surface.show(ui, |ui| {
-    let field = egui::ScrollArea::vertical()
-        .id_salt("ddc.ai.composer_scroll")
-        .max_height(input_max_height(th))
-        .min_scrolled_height(input_min_height(th))
-        .kit_show(ui, |ui| {
-            ui.add(
-                TextEdit::multiline(&mut st.input)
-                    .id(id)
-                    .interactive(!off)
-                    .desired_rows(COMPOSER_MIN_ROWS)
-                    .desired_width(f32::INFINITY)
-                    .margin(composer_margin())
-                    .frame(false)
-                    .hint_text(RichText::new(hint).color(th.c("text.secondary")))
-                    .font(th.font(Role::Body))
-                    .return_key(Some(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter))),
-            );
-        });
-    // `inner_rect` is the room the area was offered; the field shrinks to its text inside it
-    #[cfg(test)]
-    super::kit::probe::set_field(egui::Rect::from_min_size(
-        field.inner_rect.min,
-        field.inner_rect.size().min(field.content_size),
-    ));
-    #[cfg(not(test))]
-    let _ = field;
-    if off {
-        return;
-    }
-    if focused && idle {
-        paste_attachments(ui, st, acts);
-    }
-    let context = budget::context_of(st);
-    let chips = budget::live_chips(st, cx);
-    let bud = budget::measure(&st.input, &chips, context);
-    let can_send = budget::can_send(&st.input, f.busy, bud.level);
-    let send_tip = if bud.level == budget::Level::Block {
-        budget::reason(cat, &bud)
-    } else {
-        cat.t("ai.composer.send_tip")
-    };
-    send = enter && can_send;
-    // the toolbar inside the surface: attach and reference on the left, Send (or Stop) on the right
-    ui.horizontal(|ui| {
-        if !f.busy && !st.starting {
-            if widgets::icon_button(ui, icons, th, "plus", false, &cat.t("ai.att.attach_tip")).clicked() {
-                acts.push(Action::AttachFiles);
-            }
-            if widgets::icon_button(ui, icons, th, "reference", false, &cat.t("ai.ref.attach_tip")).clicked() {
-                acts.push(Action::AttachReference);
-            }
-            mode_chip(ui, st, cx, acts);
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if f.busy || st.starting {
-            let label = cat.t("ai.common.stop");
-            if Button::secondary(&label)
-                .small()
-                .tooltip(&cat.t("cmd.ai.cancel"), logic::STOP_KEYS)
-                .show(ui, th)
-                .clicked()
-            {
-                acts.push(Action::Cancel);
-            }
+        let field = egui::ScrollArea::vertical()
+            .id_salt("ddc.ai.composer_scroll")
+            .max_height(input_max_height(th))
+            .min_scrolled_height(input_min_height(th))
+            .kit_show(ui, |ui| {
+                ui.add(
+                    TextEdit::multiline(&mut st.input)
+                        .id(id)
+                        .interactive(!off)
+                        .desired_rows(COMPOSER_MIN_ROWS)
+                        .desired_width(f32::INFINITY)
+                        .margin(composer_margin())
+                        .frame(false)
+                        .hint_text(RichText::new(hint).color(th.c("text.secondary")))
+                        .font(th.font(Role::Body))
+                        .return_key(Some(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter))),
+                );
+            });
+        // `inner_rect` is the room the area was offered; the field shrinks to its text inside it
+        #[cfg(test)]
+        super::kit::probe::set_field(egui::Rect::from_min_size(
+            field.inner_rect.min,
+            field.inner_rect.size().min(field.content_size),
+        ));
+        #[cfg(not(test))]
+        let _ = field;
+        if off {
             return;
         }
-        // Apply, or the consent choice, is the primary while it is shown: only one per surface
-        let label = cat.t("ai.common.send");
-        let b = if f.plan.is_some() || st.consent.is_some() {
-            Button::secondary(&label)
-        } else {
-            Button::primary(&label)
-        };
-        if b.small()
-            .enabled(can_send)
-            .tooltip(&send_tip, "Enter")
-            .show(ui, th)
-            .clicked()
-        {
-            send = true;
+        if focused && idle {
+            paste_attachments(ui, st, acts);
         }
+        let context = budget::context_of(st);
+        let chips = budget::live_chips(st, cx);
+        let bud = budget::measure(&st.input, &chips, context);
+        let can_send = budget::can_send(&st.input, f.busy, bud.level);
+        let send_tip = if bud.level == budget::Level::Block {
+            budget::reason(cat, &bud)
+        } else {
+            cat.t("ai.composer.send_tip")
+        };
+        send = enter && can_send;
+        // the toolbar inside the surface: attach and reference on the left, Send (or Stop) on the right
+        ui.horizontal(|ui| {
+            if !f.busy && !st.starting {
+                if widgets::icon_button(ui, icons, th, "plus", false, &cat.t("ai.att.attach_tip"))
+                    .clicked()
+                {
+                    acts.push(Action::AttachFiles);
+                }
+                if widgets::icon_button(
+                    ui,
+                    icons,
+                    th,
+                    "reference",
+                    false,
+                    &cat.t("ai.ref.attach_tip"),
+                )
+                .clicked()
+                {
+                    acts.push(Action::AttachReference);
+                }
+                mode_chip(ui, st, cx, acts);
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if f.busy || st.starting {
+                    let label = cat.t("ai.common.stop");
+                    if Button::secondary(&label)
+                        .small()
+                        .tooltip(&cat.t("cmd.ai.cancel"), logic::STOP_KEYS)
+                        .show(ui, th)
+                        .clicked()
+                    {
+                        acts.push(Action::Cancel);
+                    }
+                    return;
+                }
+                // Apply, or the consent choice, is the primary while it is shown: only one per surface
+                let label = cat.t("ai.common.send");
+                let b = if f.plan.is_some() || st.consent.is_some() {
+                    Button::secondary(&label)
+                } else {
+                    Button::primary(&label)
+                };
+                if b.small()
+                    .enabled(can_send)
+                    .tooltip(&send_tip, "Enter")
+                    .show(ui, th)
+                    .clicked()
+                {
+                    send = true;
+                }
+            });
         });
-    });
     });
     if off {
         return;
@@ -1338,11 +1464,15 @@ fn status_line(
     };
     let used = super::cost_view::usage_text(cat, detail, &st.usage, live);
     let diverges = used.as_ref().is_some_and(|u| u.diverges);
-    let usage_text = (detail != super::cost_view::Detail::Off).then(|| {
-        let line = used.map(|u| u.text).unwrap_or_default();
-        let est = (!f.busy).then(|| usual_turn(ui.ctx(), &cx.ed.model, cat)).flatten();
-        with_balance(cat, line, step, left, est)
-    }).filter(|t| !t.is_empty());
+    let usage_text = (detail != super::cost_view::Detail::Off)
+        .then(|| {
+            let line = used.map(|u| u.text).unwrap_or_default();
+            let est = (!f.busy)
+                .then(|| usual_turn(ui.ctx(), &cx.ed.model, cat))
+                .flatten();
+            with_balance(cat, line, step, left, est)
+        })
+        .filter(|t| !t.is_empty());
     let status_text = if f.busy && row.live() {
         let line = stream_status::row_text(&row, &|k, a| cat.tf(k, a));
         let made = stream_status::made_text(cat, &row.made);
@@ -1365,11 +1495,22 @@ fn status_line(
         buttons += width(&cat.t("cmd.ai.what_sent")) + BUTTON_PAD + gap;
     }
     if !st.journal.steps.is_empty() {
-        let label = cat.tf("ai.journal.open", &[("n", &st.journal.steps.len().to_string())]);
+        let label = cat.tf(
+            "ai.journal.open",
+            &[("n", &st.journal.steps.len().to_string())],
+        );
         buttons += width(&label) + BUTTON_PAD + gap;
     }
-    let stop_w = if row.stalled || row.local_busy { width(&cat.t("ai.stream.stop")) + BUTTON_PAD + gap } else { 0.0 };
-    let spinner_w = if f.busy { ui.spacing().interact_size.y + gap } else { 0.0 };
+    let stop_w = if row.stalled || row.local_busy {
+        width(&cat.t("ai.stream.stop")) + BUTTON_PAD + gap
+    } else {
+        0.0
+    };
+    let spinner_w = if f.busy {
+        ui.spacing().interact_size.y + gap
+    } else {
+        0.0
+    };
     let layout = status_layout(
         ui.available_width(),
         width(&status_text) + CARET_W,
@@ -1387,10 +1528,15 @@ fn status_line(
                 let calm = th.reduced_motion || ui.ctx().style().animation_time <= 0.0;
                 let t = ui.ctx().input(|i| i.time);
                 if !calm {
-                    ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+                    ui.ctx()
+                        .request_repaint_after(std::time::Duration::from_millis(250));
                 }
                 // the caret keeps its width when off so the line does not jitter
-                let c = if crate::ai::ghost::caret_visible(t, calm) { "\u{258c}" } else { "\u{2002}" };
+                let c = if crate::ai::ghost::caret_visible(t, calm) {
+                    "\u{258c}"
+                } else {
+                    "\u{2002}"
+                };
                 format!("{line} {c}")
             } else {
                 line
@@ -1442,7 +1588,17 @@ fn status_line(
         });
     });
     if let Some(line) = usage_text.as_deref().filter(|_| layout.stacked) {
-        let r = elided_caption(ui, th, line, ui.available_width(), if diverges { "warning" } else { "text.secondary" });
+        let r = elided_caption(
+            ui,
+            th,
+            line,
+            ui.available_width(),
+            if diverges {
+                "warning"
+            } else {
+                "text.secondary"
+            },
+        );
         if st.usage.cost.is_some() {
             r.on_hover_text(cat.t("ai.usage.cost_tip"));
         }
@@ -1467,8 +1623,15 @@ struct StatusLayout {
 fn status_layout(avail: f32, status_w: f32, usage_w: f32, fixed_w: f32, gap: f32) -> StatusLayout {
     let beside = status_w + usage_w + fixed_w + 2.0 * gap;
     let stacked = usage_w > 0.0 && beside > avail;
-    let taken = if stacked || usage_w == 0.0 { fixed_w } else { fixed_w + usage_w + gap };
-    StatusLayout { stacked, status_room: (avail - taken - gap).max(0.0) }
+    let taken = if stacked || usage_w == 0.0 {
+        fixed_w
+    } else {
+        fixed_w + usage_w + gap
+    };
+    StatusLayout {
+        stacked,
+        status_room: (avail - taken - gap).max(0.0),
+    }
 }
 
 /// The usage text; in the warning colour when the server's price and the estimate disagree.
@@ -1476,23 +1639,26 @@ fn usage_caption(ui: &mut Ui, th: &ddc_ui::Theme, line: &str, diverges: bool) ->
     if !diverges {
         return kit::caption(ui, th, line);
     }
-    ui.label(RichText::new(line).font(th.font(Role::Caption)).color(th.c("warning")))
+    ui.label(
+        RichText::new(line)
+            .font(th.font(Role::Caption))
+            .color(th.c("warning")),
+    )
 }
 
 /// A caption no wider than `room`, cut with an ellipsis; the whole text on hover when cut.
-fn elided_caption(ui: &mut Ui, th: &ddc_ui::Theme, text: &str, room: f32, color: &str) -> egui::Response {
+fn elided_caption(
+    ui: &mut Ui,
+    th: &ddc_ui::Theme,
+    text: &str,
+    room: f32,
+    color: &str,
+) -> egui::Response {
     let h = ui.spacing().interact_size.y;
     ui.allocate_ui_with_layout(
         egui::vec2(room.max(1.0), h),
         egui::Layout::left_to_right(egui::Align::Center),
-        |ui| {
-            widgets::elided_label(
-                ui,
-                text,
-                th.font(Role::Caption),
-                th.c(color),
-            )
-        },
+        |ui| widgets::elided_label(ui, text, th.font(Role::Caption), th.c(color)),
     )
     .inner
 }
@@ -1505,8 +1671,12 @@ fn step_feed(ui: &mut Ui, j: &ddc_ai::TaskJournal, cx: &Cx<'_>, acts: &mut Vec<A
         for (i, s) in j.steps.iter().enumerate() {
             let line = logic::step_line(cat, s);
             if top == Some(i) {
-                ui.label(RichText::new(line).font(th.font(Role::Caption)).color(th.c("warning")))
-                    .on_hover_text(cat.t("ai.cost.costliest"));
+                ui.label(
+                    RichText::new(line)
+                        .font(th.font(Role::Caption))
+                        .color(th.c("warning")),
+                )
+                .on_hover_text(cat.t("ai.cost.costliest"));
             } else {
                 kit::caption(ui, th, &line);
             }
@@ -1520,7 +1690,11 @@ fn step_feed(ui: &mut Ui, j: &ddc_ai::TaskJournal, cx: &Cx<'_>, acts: &mut Vec<A
             {
                 acts.push(Action::ExportJournal);
             }
-            if Button::quiet(&cat.t("ai.cost.export_project")).small().show(ui, th).clicked() {
+            if Button::quiet(&cat.t("ai.cost.export_project"))
+                .small()
+                .show(ui, th)
+                .clicked()
+            {
                 acts.push(Action::ExportTurns);
             }
         });
@@ -1579,7 +1753,9 @@ fn usual_turn(ctx: &egui::Context, m: &ddc_model::Model, cat: &ddc_ui::Catalog) 
     type Slot = (f64, Option<super::cost_view::PlanEstimate>);
     let id = egui::Id::new("ai_usual_turn");
     let now = ctx.input(|i| i.time);
-    let (at, est): Slot = ctx.data(|d| d.get_temp(id)).unwrap_or((f64::NEG_INFINITY, None));
+    let (at, est): Slot = ctx
+        .data(|d| d.get_temp(id))
+        .unwrap_or((f64::NEG_INFINITY, None));
     let est = if now - at < 5.0 {
         est
     } else {
@@ -1602,8 +1778,10 @@ pub(super) fn with_balance(
     let num = |v: f64| crate::units::fmt_num_lang(v, 2, cat.lang);
     let parts = [
         step.map(|s| cat.tf("ai.usage.step_max", &[("cost", &num(s))])),
-        left.and_then(|b| b.key).map(|v| cat.tf("ai.cost.key_left", &[("v", &num(v))])),
-        left.and_then(|b| b.account).map(|v| cat.tf("ai.cost.account_left", &[("v", &num(v))])),
+        left.and_then(|b| b.key)
+            .map(|v| cat.tf("ai.cost.key_left", &[("v", &num(v))])),
+        left.and_then(|b| b.account)
+            .map(|v| cat.tf("ai.cost.account_left", &[("v", &num(v))])),
         usual,
     ];
     std::iter::once(line)
@@ -1635,17 +1813,51 @@ mod tests {
     #[test]
     fn balance_follows_the_usage_line() {
         let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
-        for k in ["ai.cost.key_left", "ai.cost.account_left", "ai.usage.step_max"] {
+        for k in [
+            "ai.cost.key_left",
+            "ai.cost.account_left",
+            "ai.usage.step_max",
+        ] {
             assert_ne!(cat.t(k), k);
         }
-        let both = ddc_ai::gateway::Balance { account: Some(3.25), key: Some(1.5) };
-        let line = with_balance(&cat, usage_line(&cat, 1200, Some(0.5)), Some(0.75), Some(both), None);
-        assert!(line.contains("3.25") && line.contains("1.50") && line.contains("0.50") && line.contains("0.75"), "{line}");
+        let both = ddc_ai::gateway::Balance {
+            account: Some(3.25),
+            key: Some(1.5),
+        };
+        let line = with_balance(
+            &cat,
+            usage_line(&cat, 1200, Some(0.5)),
+            Some(0.75),
+            Some(both),
+            None,
+        );
+        assert!(
+            line.contains("3.25")
+                && line.contains("1.50")
+                && line.contains("0.50")
+                && line.contains("0.75"),
+            "{line}"
+        );
         let (k, a) = (line.find("1.50").unwrap(), line.find("3.25").unwrap());
         assert!(k < a, "key and account are two figures: {line}");
-        let only = ddc_ai::gateway::Balance { account: Some(1.0), key: None };
-        let before = with_balance(&cat, String::new(), Some(0.75), Some(only), Some("usual".into()));
-        assert!(before.contains("1.00") && !before.contains("1.50") && before.ends_with("usual") && !before.starts_with(" ·"), "{before}");
+        let only = ddc_ai::gateway::Balance {
+            account: Some(1.0),
+            key: None,
+        };
+        let before = with_balance(
+            &cat,
+            String::new(),
+            Some(0.75),
+            Some(only),
+            Some("usual".into()),
+        );
+        assert!(
+            before.contains("1.00")
+                && !before.contains("1.50")
+                && before.ends_with("usual")
+                && !before.starts_with(" ·"),
+            "{before}"
+        );
         assert_eq!(with_balance(&cat, String::new(), None, None, None), "");
     }
 
@@ -1676,7 +1888,11 @@ mod tests {
             for (k, w) in widths {
                 assert!(w > 0.0 && w <= avail, "{k} {lang:?}: {w} > {avail}");
             }
-            assert_ne!(cat.t("ai.composer.keys_hint"), "ai.composer.keys_hint", "{lang:?}");
+            assert_ne!(
+                cat.t("ai.composer.keys_hint"),
+                "ai.composer.keys_hint",
+                "{lang:?}"
+            );
         }
     }
 
@@ -1696,7 +1912,9 @@ mod tests {
                         let t = cat.t(k);
                         assert_ne!(t, k, "{k} in {lang:?}");
                         let w = ctx.fonts(|f| {
-                            f.layout_no_wrap(t, th.font(Role::Body), egui::Color32::WHITE).size().x
+                            f.layout_no_wrap(t, th.font(Role::Body), egui::Color32::WHITE)
+                                .size()
+                                .x
                         });
                         // Reference is an icon beside it; Stop never sits beside Send
                         if k == "ai.common.send" {
@@ -1705,7 +1923,10 @@ mod tests {
                     }
                 });
             }
-            assert!(total > 0.0 && total <= reserve, "{lang:?}: {total} > {reserve}");
+            assert!(
+                total > 0.0 && total <= reserve,
+                "{lang:?}: {total} > {reserve}"
+            );
         }
     }
 
@@ -1746,10 +1967,19 @@ mod tests {
         assert!(next_keys(None, false).is_empty());
         assert!(next_keys(Some(&Entry::User("q".into())), true).is_empty());
         let a = Entry::Assistant("a".into());
-        let plain: Vec<_> = next_keys(Some(&a), false).into_iter().map(|k| k.0).collect();
+        let plain: Vec<_> = next_keys(Some(&a), false)
+            .into_iter()
+            .map(|k| k.0)
+            .collect();
         assert_eq!(plain, ["ai.next.sources", "ai.next.propose"]);
-        assert_eq!(next_keys(Some(&a), true).len(), 3, "a selection adds the explain prompt");
-        assert!(next_keys(Some(&a), true).iter().any(|(_, m)| *m == Mode::Propose));
+        assert_eq!(
+            next_keys(Some(&a), true).len(),
+            3,
+            "a selection adds the explain prompt"
+        );
+        assert!(next_keys(Some(&a), true)
+            .iter()
+            .any(|(_, m)| *m == Mode::Propose));
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
             let cat = ddc_ui::Catalog::new(lang);
             for k in ["ai.next.sources", "ai.next.propose", "ai.next.check_change"] {

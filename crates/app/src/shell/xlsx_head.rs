@@ -144,7 +144,11 @@ pub fn age_of(secs: Option<u64>) -> Age {
 }
 
 pub fn header_state(i: &HeadIn) -> HeadState {
-    let age = if i.link == Link::Unlinked { Age::Never } else { age_of(i.age_secs) };
+    let age = if i.link == Link::Unlinked {
+        Age::Never
+    } else {
+        age_of(i.age_secs)
+    };
     HeadState {
         name: crate::ui_kit::file_name_of(i.path),
         full: i.path.to_string(),
@@ -217,7 +221,11 @@ pub struct FootIn {
 }
 
 fn act(kind: Kind, role: Role) -> Action {
-    Action { kind, role, on_enter: role == Role::Primary }
+    Action {
+        kind,
+        role,
+        on_enter: role == Role::Primary,
+    }
 }
 
 /// Exactly one primary action per state, then quiet ones; the primary goes first (far right).
@@ -225,7 +233,11 @@ pub fn footer_actions(i: &FootIn) -> Vec<Action> {
     let primary = if !i.exported {
         Kind::Export
     } else if i.synced {
-        if i.model_changed { Kind::Export } else { Kind::Sync }
+        if i.model_changed {
+            Kind::Export
+        } else {
+            Kind::Sync
+        }
     } else if i.to_review > 0 {
         Kind::Review
     } else if i.changes > 0 {
@@ -277,13 +289,21 @@ pub fn strip(ui: &mut egui::Ui, st: &HeadState, ru: bool) {
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if st.stale {
-                badge(ui, &crate::tr_lang(ru, "xlw.hd_stale", &[]), th.c("warning"));
+                badge(
+                    ui,
+                    &crate::tr_lang(ru, "xlw.hd_stale", &[]),
+                    th.c("warning"),
+                );
             }
             if st.link != Link::Unlinked {
                 ui.label(RichText::new(age_text(st.age, ru)).color(th.c("text.secondary")));
             }
             if let Some(k) = link_key(st.link) {
-                let col = if st.link == Link::Watched { th.c("success") } else { th.c("accent") };
+                let col = if st.link == Link::Watched {
+                    th.c("success")
+                } else {
+                    th.c("accent")
+                };
                 badge(ui, &crate::tr_lang(ru, k, &[]), col);
             }
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -292,7 +312,10 @@ pub fn strip(ui: &mut egui::Ui, st: &HeadState, ru: bool) {
         });
     });
     if st.read_only {
-        ui.label(RichText::new(crate::tr_lang(ru, "xlsx_readonly.read_only_head", &[])).color(th.c("text.secondary")));
+        ui.label(
+            RichText::new(crate::tr_lang(ru, "xlsx_readonly.read_only_head", &[]))
+                .color(th.c("text.secondary")),
+        );
     }
 }
 
@@ -302,14 +325,32 @@ mod tests {
     use ddc_ui::i18n::Lang;
 
     fn head(link: Link, age: Option<u64>, changed: bool) -> HeadState {
-        header_state(&HeadIn { path: "C:/books/Plan.xlsx", link, age_secs: age, model_changed: changed, read_only: false })
+        header_state(&HeadIn {
+            path: "C:/books/Plan.xlsx",
+            link,
+            age_secs: age,
+            model_changed: changed,
+            read_only: false,
+        })
     }
 
     #[test]
     fn header_read_only_row_only_for_read_only_books() {
-        let i = HeadIn { path: "C:/b/P.xlsx", link: Link::Linked, age_secs: None, model_changed: false, read_only: true };
+        let i = HeadIn {
+            path: "C:/b/P.xlsx",
+            link: Link::Linked,
+            age_secs: None,
+            model_changed: false,
+            read_only: true,
+        };
         assert!(header_state(&i).read_only);
-        assert!(!header_state(&HeadIn { read_only: false, ..i }).read_only);
+        assert!(
+            !header_state(&HeadIn {
+                read_only: false,
+                ..i
+            })
+            .read_only
+        );
         assert!(!head(Link::Linked, Some(5), false).read_only);
     }
 
@@ -334,9 +375,21 @@ mod tests {
     fn reveal_command_per_os() {
         let f = std::path::Path::new("C:/books/Plan-synced.xlsx");
         let (p, a) = reveal_command(f, "windows");
-        assert_eq!((p, a), ("explorer", vec!["/select,C:/books/Plan-synced.xlsx".to_string()]));
+        assert_eq!(
+            (p, a),
+            (
+                "explorer",
+                vec!["/select,C:/books/Plan-synced.xlsx".to_string()]
+            )
+        );
         let (p, a) = reveal_command(f, "macos");
-        assert_eq!((p, a), ("open", vec!["-R".to_string(), "C:/books/Plan-synced.xlsx".to_string()]));
+        assert_eq!(
+            (p, a),
+            (
+                "open",
+                vec!["-R".to_string(), "C:/books/Plan-synced.xlsx".to_string()]
+            )
+        );
         let (p, a) = reveal_command(f, "linux");
         assert_eq!((p, a), ("xdg-open", vec!["C:/books".to_string()]));
     }
@@ -368,7 +421,11 @@ mod tests {
 
     #[test]
     fn xs29_keys_exist_in_en_and_ru() {
-        for k in ["xlsx_readonly.read_only_head", "xlsx_readonly.show_in_folder", "xlsx_readonly.copy_exists"] {
+        for k in [
+            "xlsx_readonly.read_only_head",
+            "xlsx_readonly.show_in_folder",
+            "xlsx_readonly.copy_exists",
+        ] {
             let (en, ru) = (crate::tr_lang(false, k, &[]), crate::tr_lang(true, k, &[]));
             assert!(en != k && ru != k && en != ru, "{k}");
         }
@@ -384,8 +441,14 @@ mod tests {
 
     #[test]
     fn linked_and_watched_get_their_chip() {
-        assert_eq!(link_key(head(Link::Linked, Some(5), false).link), Some("xlw.hd_linked"));
-        assert_eq!(link_key(head(Link::Watched, Some(5), false).link), Some("xlw.hd_watched"));
+        assert_eq!(
+            link_key(head(Link::Linked, Some(5), false).link),
+            Some("xlw.hd_linked")
+        );
+        assert_eq!(
+            link_key(head(Link::Watched, Some(5), false).link),
+            Some("xlw.hd_watched")
+        );
     }
 
     #[test]
@@ -421,12 +484,39 @@ mod tests {
         let b = FootIn::default();
         vec![
             b,
-            FootIn { exported: true, synced: true, ..b },
-            FootIn { exported: true, synced: true, model_changed: true, ..b },
-            FootIn { exported: true, changes: 3, ..b },
-            FootIn { exported: true, changes: 3, to_review: 2, ..b },
-            FootIn { exported: true, changes: 0, ..b },
-            FootIn { exported: true, changes: 3, missing: 4, ..b },
+            FootIn {
+                exported: true,
+                synced: true,
+                ..b
+            },
+            FootIn {
+                exported: true,
+                synced: true,
+                model_changed: true,
+                ..b
+            },
+            FootIn {
+                exported: true,
+                changes: 3,
+                ..b
+            },
+            FootIn {
+                exported: true,
+                changes: 3,
+                to_review: 2,
+                ..b
+            },
+            FootIn {
+                exported: true,
+                changes: 0,
+                ..b
+            },
+            FootIn {
+                exported: true,
+                changes: 3,
+                missing: 4,
+                ..b
+            },
         ]
     }
 
@@ -434,7 +524,11 @@ mod tests {
     fn every_state_has_exactly_one_primary() {
         for s in states() {
             let a = footer_actions(&s);
-            assert_eq!(a.iter().filter(|x| x.role == Role::Primary).count(), 1, "{s:?}");
+            assert_eq!(
+                a.iter().filter(|x| x.role == Role::Primary).count(),
+                1,
+                "{s:?}"
+            );
         }
     }
 
@@ -443,16 +537,47 @@ mod tests {
         let b = FootIn::default();
         let p = |s: FootIn| footer_actions(&s)[0].kind;
         assert_eq!(p(b), Kind::Export);
-        assert_eq!(p(FootIn { exported: true, synced: true, model_changed: true, ..b }), Kind::Export);
-        assert_eq!(p(FootIn { exported: true, changes: 3, to_review: 1, ..b }), Kind::Review);
-        assert_eq!(p(FootIn { exported: true, changes: 3, ..b }), Kind::Apply(3));
+        assert_eq!(
+            p(FootIn {
+                exported: true,
+                synced: true,
+                model_changed: true,
+                ..b
+            }),
+            Kind::Export
+        );
+        assert_eq!(
+            p(FootIn {
+                exported: true,
+                changes: 3,
+                to_review: 1,
+                ..b
+            }),
+            Kind::Review
+        );
+        assert_eq!(
+            p(FootIn {
+                exported: true,
+                changes: 3,
+                ..b
+            }),
+            Kind::Apply(3)
+        );
     }
 
     #[test]
     fn destructive_is_quiet_never_primary_never_on_enter() {
-        let s = FootIn { exported: true, changes: 3, missing: 4, ..Default::default() };
+        let s = FootIn {
+            exported: true,
+            changes: 3,
+            missing: 4,
+            ..Default::default()
+        };
         let a = footer_actions(&s);
-        let d = a.iter().find(|x| x.kind == Kind::DeleteMissing).expect("offered");
+        let d = a
+            .iter()
+            .find(|x| x.kind == Kind::DeleteMissing)
+            .expect("offered");
         assert_eq!(d.role, Role::QuietDestructive);
         assert!(!d.on_enter);
         assert!(a.iter().all(|x| x.on_enter == (x.role == Role::Primary)));
@@ -461,17 +586,35 @@ mod tests {
 
     #[test]
     fn delete_missing_is_offered_only_for_an_open_diff_with_missing_rows() {
-        let b = FootIn { exported: true, ..Default::default() };
-        let has = |s: FootIn| footer_actions(&s).iter().any(|x| x.kind == Kind::DeleteMissing);
+        let b = FootIn {
+            exported: true,
+            ..Default::default()
+        };
+        let has = |s: FootIn| {
+            footer_actions(&s)
+                .iter()
+                .any(|x| x.kind == Kind::DeleteMissing)
+        };
         assert!(has(FootIn { missing: 2, ..b }));
         assert!(!has(FootIn { missing: 0, ..b }));
-        assert!(!has(FootIn { missing: 2, synced: true, ..b }));
-        assert!(!has(FootIn { missing: 2, exported: false, ..Default::default() }));
+        assert!(!has(FootIn {
+            missing: 2,
+            synced: true,
+            ..b
+        }));
+        assert!(!has(FootIn {
+            missing: 2,
+            exported: false,
+            ..Default::default()
+        }));
     }
 
     #[test]
     fn nothing_to_apply_falls_back_to_sync_as_the_single_primary() {
-        let a = footer_actions(&FootIn { exported: true, ..Default::default() });
+        let a = footer_actions(&FootIn {
+            exported: true,
+            ..Default::default()
+        });
         assert_eq!(a[0].kind, Kind::Sync);
         assert_eq!(a.iter().filter(|x| x.kind == Kind::Sync).count(), 1);
     }
@@ -481,7 +624,10 @@ mod tests {
         let p = std::path::Path::new("C:/b/Plan.xlsx");
         let now = web_time::SystemTime::now();
         let h = from_book(p, true, Some(now), true);
-        assert_eq!((h.link, h.age, h.stale), (Link::Watched, Age::JustNow, true));
+        assert_eq!(
+            (h.link, h.age, h.stale),
+            (Link::Watched, Age::JustNow, true)
+        );
         let old = now - std::time::Duration::from_secs(7200);
         assert_eq!(from_book(p, false, Some(old), false).age, Age::Hours(2));
         assert_eq!(from_book(p, false, None, true).age, Age::Never);
@@ -500,24 +646,45 @@ mod tests {
         assert_eq!(split_unit("3\u{a0}000 mm"), ("3\u{a0}000", "mm"));
         assert_eq!(split_unit("3\u{a0}200\u{a0}mm"), ("3\u{a0}200", "mm"));
         assert_eq!(split_unit("1 250,5 m\u{b2}"), ("1 250,5", "m\u{b2}"));
-        assert_eq!(split_unit("1 250,5 \u{43c}\u{b2}"), ("1 250,5", "\u{43c}\u{b2}"));
-        assert_eq!(split_unit("3\u{a0}000\u{a0}\u{43c}\u{43c}"), ("3\u{a0}000", "\u{43c}\u{43c}"));
+        assert_eq!(
+            split_unit("1 250,5 \u{43c}\u{b2}"),
+            ("1 250,5", "\u{43c}\u{b2}")
+        );
+        assert_eq!(
+            split_unit("3\u{a0}000\u{a0}\u{43c}\u{43c}"),
+            ("3\u{a0}000", "\u{43c}\u{43c}")
+        );
         assert_eq!(split_unit("-1 200,5 m3"), ("-1 200,5", "m3"));
         assert_eq!(split_unit("3000"), ("3000", ""));
         assert_eq!(split_unit("3 000"), ("3 000", ""), "no unit: one number");
         assert_eq!(split_unit("12 ft 6 in"), ("12 ft 6 in", ""));
         assert_eq!(split_unit("19'-8 1/4\""), ("19'-8 1/4\"", ""));
         assert_eq!(split_unit("Basic wall 200"), ("Basic wall 200", ""));
-        assert_eq!(split_unit("Level 1 m"), ("Level 1 m", ""), "text before a unit word");
+        assert_eq!(
+            split_unit("Level 1 m"),
+            ("Level 1 m", ""),
+            "text before a unit word"
+        );
         assert_eq!(split_unit("A 3 m"), ("A 3 m", ""));
     }
 
     #[test]
     fn keys_exist_in_en_and_ru() {
         let keys = [
-            "xlw.hd_never", "xlw.hd_now", "xlw.hd_min", "xlw.hd_hour", "xlw.hd_day",
-            "xlw.hd_linked", "xlw.hd_watched", "xlw.hd_stale", "xlw.ft_export", "xlw.ft_review",
-            "xlw.ft_apply", "xlw.ft_delete_missing", "xlw.synchronize", "xlw.close",
+            "xlw.hd_never",
+            "xlw.hd_now",
+            "xlw.hd_min",
+            "xlw.hd_hour",
+            "xlw.hd_day",
+            "xlw.hd_linked",
+            "xlw.hd_watched",
+            "xlw.hd_stale",
+            "xlw.ft_export",
+            "xlw.ft_review",
+            "xlw.ft_apply",
+            "xlw.ft_delete_missing",
+            "xlw.synchronize",
+            "xlw.close",
         ];
         for k in keys {
             let en = crate::tr_in(Lang::En, k, &[]);

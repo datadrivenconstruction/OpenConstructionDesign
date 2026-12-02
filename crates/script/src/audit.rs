@@ -11,7 +11,7 @@ use ddc_ops::Profile;
 use mlua::{Lua, Table, Value};
 
 use crate::stdlib::builder;
-use crate::values::{err, LResult, Shape, FormV, V3};
+use crate::values::{err, FormV, LResult, Shape, V3};
 
 /// Ends closer than this meet (the node rule of the critic).
 pub(crate) const TOL: f64 = 0.001;
@@ -139,7 +139,10 @@ pub(crate) fn geo_of_points(pts: &[V3], r: f64) -> Geo {
     for p in pts {
         grow(&mut b, *p, r);
     }
-    Geo { bbox: b, axis: None }
+    Geo {
+        bbox: b,
+        axis: None,
+    }
 }
 
 /// A catalogue member between two points: its axis takes part in the node checks.
@@ -166,7 +169,9 @@ pub(crate) fn geo_of(f: &FormV) -> Geo {
                 .then(|| (*o, o.add(z.scale(*len)), depth / 2.0));
             Geo { bbox: b, axis }
         }
-        Shape::Sweep { prof, path, scale, .. } => {
+        Shape::Sweep {
+            prof, path, scale, ..
+        } => {
             let e = extents(prof);
             let r = e.iter().fold(0.0f64, |m, v| m.max(v.abs()))
                 * std::f64::consts::SQRT_2
@@ -185,7 +190,9 @@ pub(crate) fn geo_of(f: &FormV) -> Geo {
                     let mid = a.add(d.scale(0.5));
                     let chord = (d.x * d.x + d.y * d.y).sqrt();
                     let s = bu * chord / 2.0;
-                    let nrm = V3::new(d.y, -d.x, 0.0).unit().unwrap_or(V3::new(0.0, 0.0, 0.0));
+                    let nrm = V3::new(d.y, -d.x, 0.0)
+                        .unit()
+                        .unwrap_or(V3::new(0.0, 0.0, 0.0));
                     grow(&mut b, mid.add(nrm.scale(s)), r);
                     grow(&mut b, mid.sub(nrm.scale(s)), r);
                 }
@@ -200,7 +207,10 @@ pub(crate) fn geo_of(f: &FormV) -> Geo {
                 grow(&mut b, at.add(V3::new(e[0], e[2], 0.0)), 0.0);
                 grow(&mut b, at.add(V3::new(e[1], e[3], 0.0)), 0.0);
             }
-            Geo { bbox: b, axis: None }
+            Geo {
+                bbox: b,
+                axis: None,
+            }
         }
     }
 }
@@ -209,7 +219,11 @@ pub(crate) fn geo_of(f: &FormV) -> Geo {
 pub(crate) fn dist_seg(p: V3, a: V3, b: V3) -> f64 {
     let d = b.sub(a);
     let l2 = d.dot(d);
-    let t = if l2 < 1e-18 { 0.0 } else { (p.sub(a).dot(d) / l2).clamp(0.0, 1.0) };
+    let t = if l2 < 1e-18 {
+        0.0
+    } else {
+        (p.sub(a).dot(d) / l2).clamp(0.0, 1.0)
+    };
     p.sub(a.add(d.scale(t))).len()
 }
 
@@ -232,7 +246,11 @@ fn seg_seg(p1: V3, q1: V3, p2: V3, q2: V3) -> (f64, f64, f64) {
         } else {
             let b = d1.dot(d2);
             let den = a * e - b * b;
-            let mut s0 = if den > 1e-18 { ((b * f - c * e) / den).clamp(0.0, 1.0) } else { 0.0 };
+            let mut s0 = if den > 1e-18 {
+                ((b * f - c * e) / den).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             let mut t0 = (b * s0 + f) / e;
             if t0 < 0.0 {
                 t0 = 0.0;
@@ -273,7 +291,10 @@ struct Grid {
 
 impl Grid {
     fn new(boxes: &[[f64; 6]], pad: f64) -> Grid {
-        let mut g = Grid { cells: HashMap::new(), wide: vec![] };
+        let mut g = Grid {
+            cells: HashMap::new(),
+            wide: vec![],
+        };
         for (i, b) in boxes.iter().enumerate() {
             let lo = (cell(b[0] - pad), cell(b[1] - pad), cell(b[2] - pad));
             let hi = (cell(b[3] + pad), cell(b[4] + pad), cell(b[5] + pad));
@@ -347,10 +368,17 @@ pub(crate) struct Report {
 
 /// The checks over every part created so far; `ground` is the z of the ground.
 pub(crate) fn check(geo: &[Geo], ground: f64) -> Report {
-    let mut r = Report { parts: geo.len(), ..Report::default() };
+    let mut r = Report {
+        parts: geo.len(),
+        ..Report::default()
+    };
     let mem: Vec<usize> = (0..geo.len()).filter(|&i| geo[i].axis.is_some()).collect();
     r.members = mem.len();
-    let ax = |i: usize| geo[i].axis.unwrap_or((V3::new(0.0, 0.0, 0.0), V3::new(0.0, 0.0, 0.0), 0.0));
+    let ax = |i: usize| {
+        geo[i]
+            .axis
+            .unwrap_or((V3::new(0.0, 0.0, 0.0), V3::new(0.0, 0.0, 0.0), 0.0))
+    };
     let boxes: Vec<[f64; 6]> = mem.iter().map(|&i| geo[i].bbox).collect();
     let grid = Grid::new(&boxes, 0.05);
     let mut near = vec![];
@@ -414,7 +442,14 @@ pub(crate) fn check(geo: &[Geo], ground: f64) -> Report {
         }
         // crossings and duplicates with later members
         let bb = geo[i].bbox;
-        let probe = [bb[0] - ri, bb[1] - ri, bb[2] - ri, bb[3] + ri, bb[4] + ri, bb[5] + ri];
+        let probe = [
+            bb[0] - ri,
+            bb[1] - ri,
+            bb[2] - ri,
+            bb[3] + ri,
+            bb[4] + ri,
+            bb[5] + ri,
+        ];
         grid.near(&probe, &mut near);
         for &mj in &near {
             if mj <= mi {
@@ -432,10 +467,17 @@ pub(crate) fn check(geo: &[Geo], ground: f64) -> Report {
             if dist >= 0.5 * (ri + rj) {
                 continue;
             }
-            let joint = [a, b].iter().any(|e| dist_seg(*e, c, d) <= ri.max(rj) + TOL)
-                || [c, d].iter().any(|e| dist_seg(*e, a, b) <= ri.max(rj) + TOL);
+            let joint = [a, b]
+                .iter()
+                .any(|e| dist_seg(*e, c, d) <= ri.max(rj) + TOL)
+                || [c, d]
+                    .iter()
+                    .any(|e| dist_seg(*e, a, b) <= ri.max(rj) + TOL);
             let (u, v) = (b.sub(a), d.sub(c));
-            let parallel = u.unit().zip(v.unit()).is_some_and(|(p, q)| p.dot(q).abs() > 0.9999);
+            let parallel = u
+                .unit()
+                .zip(v.unit())
+                .is_some_and(|(p, q)| p.dot(q).abs() > 0.9999);
             let overlap = parallel && {
                 let ul = u.len();
                 let p = u.scale(1.0 / ul);
@@ -500,7 +542,11 @@ pub(crate) fn audit(lua: &Lua, opts: Option<Table>) -> LResult<Table> {
                     ground = crate::units::parse_len(&s.to_str()?)
                         .map_err(|e| mlua::Error::RuntimeError(format!("audit: ground: {e}")))?
                 }
-                _ => return err(format!("audit: unknown option `{k}` (options: strict, ground)")),
+                _ => {
+                    return err(format!(
+                        "audit: unknown option `{k}` (options: strict, ground)"
+                    ))
+                }
             }
         }
     }
@@ -522,14 +568,31 @@ pub(crate) fn audit(lua: &Lua, opts: Option<Table>) -> LResult<Table> {
         problems.push(format!("{} misses {} by {} mm", key(*i), key(*j), mm(*g)));
     }
     for (i, j) in &rep.duplicates {
-        let (a, b) = geo[*i].axis.map_or((low(&geo[*i]), low(&geo[*i])), |x| (x.0, x.1));
-        problems.push(format!("{} duplicates {} from {} to {}", key(*i), key(*j), at(a), at(b)));
+        let (a, b) = geo[*i]
+            .axis
+            .map_or((low(&geo[*i]), low(&geo[*i])), |x| (x.0, x.1));
+        problems.push(format!(
+            "{} duplicates {} from {} to {}",
+            key(*i),
+            key(*j),
+            at(a),
+            at(b)
+        ));
     }
     for (i, j, p) in &rep.clashes {
-        problems.push(format!("{} crosses {} away from a node at {}", key(*i), key(*j), at(*p)));
+        problems.push(format!(
+            "{} crosses {} away from a node at {}",
+            key(*i),
+            key(*j),
+            at(*p)
+        ));
     }
     for (i, c) in &rep.floating {
-        problems.push(format!("{c} parts around {} (lowest at {}) do not reach the ground", key(*i), at(low(&geo[*i]))));
+        problems.push(format!(
+            "{c} parts around {} (lowest at {}) do not reach the ground",
+            key(*i),
+            at(low(&geo[*i]))
+        ));
     }
     let line = format!(
         "audit: {} parts, {} members, {} free ends, {} near misses, {} duplicates, {} clashes, {} floating groups",
@@ -551,10 +614,17 @@ pub(crate) fn audit(lua: &Lua, opts: Option<Table>) -> LResult<Table> {
             b.print(format!("audit: and {} more", problems.len() - SHOWN));
         }
     }
-    out.set("problems", lua.create_sequence_from(problems.iter().cloned())?)?;
+    out.set(
+        "problems",
+        lua.create_sequence_from(problems.iter().cloned())?,
+    )?;
     if strict && !problems.is_empty() {
         let more = problems.len().saturating_sub(SHOWN);
-        let mut msg = problems.into_iter().take(SHOWN).collect::<Vec<_>>().join("; ");
+        let mut msg = problems
+            .into_iter()
+            .take(SHOWN)
+            .collect::<Vec<_>>()
+            .join("; ");
         if more > 0 {
             msg.push_str(&format!("; and {more} more"));
         }

@@ -79,7 +79,9 @@ mod tests {
             .unwrap();
             m.sql().execute("UPDATE wall SET bx = 9e999", []).unwrap();
         }
-        let e = Model::open(s).err().expect("an infinite coordinate must refuse the file");
+        let e = Model::open(s)
+            .err()
+            .expect("an infinite coordinate must refuse the file");
         match e {
             Error::Corrupt(t) => assert!(t.contains("wall") && t.contains("row"), "{t}"),
             e => panic!("wrong error: {e}"),

@@ -163,12 +163,7 @@ const CALC_KINDS: [Kind; 6] = [
     Kind::Pct,
 ];
 
-fn tool_tip(
-    resp: egui::Response,
-    th: &Theme,
-    it: &ToolItem,
-    title: &str,
-) -> egui::Response {
+fn tool_tip(resp: egui::Response, th: &Theme, it: &ToolItem, title: &str) -> egui::Response {
     let desc = crate::tr(it.tip_key, &[]);
     let reason = match (it.enabled, it.reason_key) {
         (false, Some(k)) => crate::tr(k, &[]),
@@ -356,9 +351,7 @@ impl View {
             .map(|m| match m {
                 PhaseMode::All => crate::tr("sch.ui.phase_all", &[]),
                 PhaseMode::In(p) => crate::tr("sch.ui.phase_in", &[("name", &name(*p))]),
-                PhaseMode::Demolished(p) => {
-                    crate::tr("sch.ui.phase_demo", &[("name", &name(*p))])
-                }
+                PhaseMode::Demolished(p) => crate::tr("sch.ui.phase_demo", &[("name", &name(*p))]),
             })
             .collect();
         let names: Vec<&str> = labels.iter().map(String::as_str).collect();
@@ -414,8 +407,13 @@ impl View {
                 }
             }
             widgets::menu_divider(ui, th);
-            if widgets::checkbox(ui, th, &mut t.subtotals, &crate::tr("sch.ui.subtotals", &[]))
-                .changed()
+            if widgets::checkbox(
+                ui,
+                th,
+                &mut t.subtotals,
+                &crate::tr("sch.ui.subtotals", &[]),
+            )
+            .changed()
             {
                 regroup = true;
             }
@@ -475,8 +473,13 @@ impl View {
                     {
                         c.kind = CALC_KINDS[i];
                     }
-                    if widgets::glyph_button(ui, "delete", true, &crate::tr("sch.ui.delete_col", &[]))
-                        .clicked()
+                    if widgets::glyph_button(
+                        ui,
+                        "delete",
+                        true,
+                        &crate::tr("sch.ui.delete_col", &[]),
+                    )
+                    .clicked()
                     {
                         drop = Some(n);
                     }

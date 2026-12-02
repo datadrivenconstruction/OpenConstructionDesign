@@ -83,7 +83,8 @@ fn every_op_variant_has_valid_example() {
     }
     assert_eq!(ex["elements"].as_object().unwrap().len(), 15);
     for (kind, v) in ex["elements"].as_object().unwrap() {
-        let el: ddc_ops::NewEl = serde_json::from_value(v.clone()).unwrap_or_else(|e| panic!("{kind}: {e}"));
+        let el: ddc_ops::NewEl =
+            serde_json::from_value(v.clone()).unwrap_or_else(|e| panic!("{kind}: {e}"));
         assert_eq!(serde_json::to_value(&el).unwrap()["kind"], kind.as_str());
     }
 }
@@ -93,14 +94,18 @@ fn units_are_present_in_field_descriptions() {
     let doc = schema::document();
     for name in ["Len", "Angle", "P2", "P3", "V3", "Value"] {
         let def = &doc["definitions"][name];
-        let props = def["properties"].as_object().unwrap_or_else(|| panic!("{name}: no properties"));
+        let props = def["properties"]
+            .as_object()
+            .unwrap_or_else(|| panic!("{name}: no properties"));
         for (field, p) in props {
             let d = p["description"].as_str().unwrap_or("");
             assert!(!d.is_empty(), "{name}.{field}: no description");
         }
         let d = props["unit"]["description"].as_str().unwrap_or("");
         assert!(d.to_lowercase().contains("unit"), "{name}.unit: {d}");
-        let req = def["required"].as_array().unwrap_or_else(|| panic!("{name}: no required"));
+        let req = def["required"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{name}: no required"));
         assert!(req.iter().any(|r| r == "unit"), "{name}: unit not required");
     }
 }

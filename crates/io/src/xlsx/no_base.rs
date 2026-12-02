@@ -17,8 +17,17 @@ const CORE: [&str; 5] = [WALLS, OPENINGS, ROOMS, SLABS, CURTAINS];
 pub(crate) const SHEETS_ROW: &str = "sheets";
 
 /// Data sheets every export writes, listed in the Info `sheets` row.
-pub(crate) const WRITTEN: [&str; 9] =
-    [LEVELS, TYPES, LAYERS, SLAB_LAYERS, WALLS, OPENINGS, ROOMS, SLABS, CURTAINS];
+pub(crate) const WRITTEN: [&str; 9] = [
+    LEVELS,
+    TYPES,
+    LAYERS,
+    SLAB_LAYERS,
+    WALLS,
+    OPENINGS,
+    ROOMS,
+    SLABS,
+    CURTAINS,
+];
 
 /// The export that wrote this book (its Info sheet) wrote `sheet`. A book older than the
 /// `sheets` row tells by the rows it has: Curtains came before `revision`, SlabLayers after it.
@@ -76,7 +85,8 @@ pub(crate) fn intact(range: &Range<Data>) -> bool {
 
 /// Every element sheet of the book has its block: a baseline cut short counts as missing.
 pub(crate) fn covers(base: &Base, sheets: &[String]) -> bool {
-    CORE.iter().all(|&s| !sheets.iter().any(|n| n == s) || base.has_sheet(s))
+    CORE.iter()
+        .all(|&s| !sheets.iter().any(|n| n == s) || base.has_sheet(s))
 }
 
 #[cfg(test)]
@@ -96,7 +106,13 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
         let t = m
-            .add_wall_type("ext", &[LayerSpec { material: "brick".into(), thickness: 0.25 }])
+            .add_wall_type(
+                "ext",
+                &[LayerSpec {
+                    material: "brick".into(),
+                    thickness: 0.25,
+                }],
+            )
             .unwrap();
         let p = [(0., 0.), (5., 0.), (5., 4.), (0., 4.)];
         for i in 0..4 {
@@ -116,11 +132,16 @@ mod tests {
 
     fn ids(m: &Model) -> Vec<i64> {
         let mut st = m.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
-        st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+        st.query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
     }
 
     fn height(m: &Model, id: i64) -> f64 {
-        m.sql().query_row("SELECT height FROM wall WHERE id=?1", [id], |r| r.get(0)).unwrap()
+        m.sql()
+            .query_row("SELECT height FROM wall WHERE id=?1", [id], |r| r.get(0))
+            .unwrap()
     }
 
     /// Values-only copy of `src` (as another tool re-saves it): sheets `keep` refuses are dropped.
@@ -131,7 +152,12 @@ mod tests {
             if !keep(&name) {
                 continue;
             }
-            let mut g: Grid = wb.worksheet_range(&name).unwrap().rows().map(|r| r.to_vec()).collect();
+            let mut g: Grid = wb
+                .worksheet_range(&name)
+                .unwrap()
+                .rows()
+                .map(|r| r.to_vec())
+                .collect();
             f(&name, &mut g);
             let ws = out.add_worksheet();
             ws.set_name(&name).unwrap();
@@ -153,7 +179,16 @@ mod tests {
     }
 
     fn run(m: &mut Model, p: &Path, apply: bool, delete_missing: bool) -> Report {
-        import_xlsx_with(m, p, ImportOptions { apply, delete_missing, new_params: false }).unwrap()
+        import_xlsx_with(
+            m,
+            p,
+            ImportOptions {
+                apply,
+                delete_missing,
+                new_params: false,
+            },
+        )
+        .unwrap()
     }
 
     /// Grid row of the wall `id` on the Walls sheet.
@@ -181,7 +216,11 @@ mod tests {
         let p = exported(&m, "plain");
         let r = run(&mut m, &p, false, true);
         assert!(!r.no_base);
-        assert!(r.changes.is_empty() && r.deletions.is_empty(), "{:?}", r.changes);
+        assert!(
+            r.changes.is_empty() && r.deletions.is_empty(),
+            "{:?}",
+            r.changes
+        );
         // a value-only copy that keeps the sheet whole is still a book with a baseline
         let q = tmp("xs10_plain_copy");
         copy(&p, &q, |_| true, |_, _| {});
@@ -194,11 +233,16 @@ mod tests {
         let w = ids(&m)[0];
         let p = exported(&m, "drop_src");
         let q = tmp("xs10_drop_dst");
-        copy(&p, &q, |n| n != BASELINE, |n, g| {
-            if n == WALLS {
-                set_height(g, w, 3.5);
-            }
-        });
+        copy(
+            &p,
+            &q,
+            |n| n != BASELINE,
+            |n, g| {
+                if n == WALLS {
+                    set_height(g, w, 3.5);
+                }
+            },
+        );
         let r = run(&mut m, &q, false, false);
         assert!(r.no_base);
         assert_eq!(r.counts().changed, 1, "{:?}", r.changes);
@@ -212,10 +256,16 @@ mod tests {
         let p = exported(&m, "newer_src");
         let q = tmp("xs10_newer_dst");
         copy(&p, &q, |n| n != BASELINE, |_, _| {});
-        m.sql().execute("UPDATE wall SET height=2.0 WHERE id=?1", [w]).unwrap();
+        m.sql()
+            .execute("UPDATE wall SET height=2.0 WHERE id=?1", [w])
+            .unwrap();
         // with the baseline the model edit wins and nothing is offered
         let with = run(&mut m, &p, false, false);
-        assert!(!with.no_base && with.changes.is_empty() && with.model_newer > 0, "{:?}", with.changes);
+        assert!(
+            !with.no_base && with.changes.is_empty() && with.model_newer > 0,
+            "{:?}",
+            with.changes
+        );
         // without it the stale book value looks like a user edit: hence the warning and the confirm
         let without = run(&mut m, &q, false, false);
         assert!(without.no_base && without.conflicts.is_empty());
@@ -235,7 +285,11 @@ mod tests {
         };
         let with = tmp("xs10_del_with");
         copy(&p, &with, |_| true, &cut);
-        assert_eq!(run(&mut m, &with, false, true).counts().deleted, 1, "with a baseline the row is a deletion");
+        assert_eq!(
+            run(&mut m, &with, false, true).counts().deleted,
+            1,
+            "with a baseline the row is a deletion"
+        );
         let q = tmp("xs10_del_dst");
         copy(&p, &q, |n| n != BASELINE, &cut);
         let r = run(&mut m, &q, true, true);
@@ -252,13 +306,20 @@ mod tests {
         type Cut = fn(&mut Grid);
         let cases: [(&str, Cut); 5] = [
             ("cleared", |g| g.clear()),
-            ("no_headers", |g| g.retain(|r| r.first().map(|d| d.to_string()) != Some("#".into()))),
+            ("no_headers", |g| {
+                g.retain(|r| r.first().map(|d| d.to_string()) != Some("#".into()))
+            }),
             ("bad_key", |g| {
-                if let Some(r) = g.iter_mut().find(|r| r.first().map(|d| d.to_string()) == Some("#".into())) {
+                if let Some(r) = g
+                    .iter_mut()
+                    .find(|r| r.first().map(|d| d.to_string()) == Some("#".into()))
+                {
                     r[2] = Data::String("x".into());
                 }
             }),
-            ("junk_row", |g| g.insert(1, vec![Data::String("junk".into())])),
+            ("junk_row", |g| {
+                g.insert(1, vec![Data::String("junk".into())])
+            }),
             ("walls_block_cut", |g| {
                 let mut drop = false;
                 g.retain(|r| {
@@ -271,11 +332,16 @@ mod tests {
         ];
         for (tag, f) in cases {
             let q = tmp(&format!("xs10_dmg_{tag}"));
-            copy(&p, &q, |_| true, |n, g| {
-                if n == BASELINE {
-                    f(g);
-                }
-            });
+            copy(
+                &p,
+                &q,
+                |_| true,
+                |n, g| {
+                    if n == BASELINE {
+                        f(g);
+                    }
+                },
+            );
             let r = run(&mut m, &q, false, true);
             assert!(r.no_base, "{tag}");
             assert!(r.deletions.is_empty() && r.counts().deleted == 0, "{tag}");

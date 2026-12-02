@@ -120,7 +120,11 @@ pub fn color_at(i: usize) -> u32 {
     }
     // golden-angle hues past the base set, two lightness steps so neighbours differ
     let h = (i as f64 * 137.507_764) % 360.0;
-    let (s, v) = if i % 2 == 0 { (0.55, 0.82) } else { (0.45, 0.62) };
+    let (s, v) = if i % 2 == 0 {
+        (0.55, 0.82)
+    } else {
+        (0.45, 0.62)
+    };
     hsv(h, s, v)
 }
 
@@ -158,7 +162,11 @@ pub fn legend(by: &str, groups: BTreeMap<String, Vec<Key>>) -> Legend {
     }
     named.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then_with(|| a.0.cmp(&b.0)));
     let room = MAX_ROWS - usize::from(!empty.is_empty());
-    let keep = if named.len() > room { room - 1 } else { named.len() };
+    let keep = if named.len() > room {
+        room - 1
+    } else {
+        named.len()
+    };
     let rest = named.split_off(keep);
     let mut rows: Vec<LegendRow> = named
         .into_iter()
@@ -266,7 +274,9 @@ pub fn scope_total(all: &[Row], expr: Option<&Expr>, hits: &[Key]) -> usize {
     let n = if cats.is_empty() {
         all.len()
     } else {
-        all.iter().filter(|r| cats.iter().any(|c| cat_is(r, c))).count()
+        all.iter()
+            .filter(|r| cats.iter().any(|c| cat_is(r, c)))
+            .count()
     };
     n.max(hits.len())
 }
@@ -315,10 +325,12 @@ pub fn resolve_filter(ed: &Editor, filter: &str) -> Result<Hits, String> {
 fn refuse_new(t: &J) -> Result<(), String> {
     for r in t["refs"].as_array().into_iter().flatten() {
         let s = r.as_str().unwrap_or_default();
-        let drafted = ElRef::parse_many(s)
-            .is_ok_and(|v| v.iter().any(|r| matches!(r.id, IdOrNew::New(_))));
+        let drafted =
+            ElRef::parse_many(s).is_ok_and(|v| v.iter().any(|r| matches!(r.id, IdOrNew::New(_))));
         if drafted {
-            return Err(format!("{s} is a draft element: it is in the model only after Apply"));
+            return Err(format!(
+                "{s} is a draft element: it is in the model only after Apply"
+            ));
         }
     }
     Ok(())
@@ -334,7 +346,12 @@ fn hits(c: &mut Core, t: &J) -> Result<Hits, String> {
     let all = rows::rows(&c.ed);
     let what = match t["set"].as_str() {
         Some(s) => cut(s),
-        None => cut(&keys.iter().take(4).map(Key::text).collect::<Vec<_>>().join(", ")),
+        None => cut(&keys
+            .iter()
+            .take(4)
+            .map(Key::text)
+            .collect::<Vec<_>>()
+            .join(", ")),
     };
     Ok(Hits {
         of: scope_total(&all, None, &keys),
@@ -391,7 +408,8 @@ fn show_elements(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> 
 /// Elements like each target element, as «Select similar» finds them, without repeats.
 pub fn similar_keys(ed: &Editor, seeds: &[Key], project: bool, by_cat: bool) -> Vec<Key> {
     let all = rows::rows(ed);
-    let key: HashMap<crate::editor::Sel, Key> = all.iter().map(|r| (r.sel, rows::key_of(r))).collect();
+    let key: HashMap<crate::editor::Sel, Key> =
+        all.iter().map(|r| (r.sel, rows::key_of(r))).collect();
     let mut seen = HashSet::new();
     let mut out = vec![];
     for s in seeds.iter().filter_map(|k| rows::sel_of(*k)) {
@@ -444,7 +462,11 @@ fn isolate_elements(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Strin
             hide,
         }));
     }
-    let by = if hide { FoundBy::Hide } else { FoundBy::Isolate };
+    let by = if hide {
+        FoundBy::Hide
+    } else {
+        FoundBy::Isolate
+    };
     let mut o = answer(c, by, h, keys);
     o.put("mode", &json!(if hide { "hide" } else { "isolate" }));
     Ok(o.finish().into())
@@ -467,7 +489,10 @@ pub fn color_groups(
     let mut groups: BTreeMap<String, Vec<Key>> = BTreeMap::new();
     for r in rows::rows(ed).iter() {
         let k = rows::key_of(r);
-        if want.as_ref().is_some_and(|w| !w.contains(&(k.table(), k.id))) {
+        if want
+            .as_ref()
+            .is_some_and(|w| !w.contains(&(k.table(), k.id)))
+        {
             continue;
         }
         let v = value_of(r, by, &level, phases.as_ref());
@@ -477,7 +502,11 @@ pub fn color_groups(
 }
 
 fn color_by(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
-    let by = a["by"].as_str().map(str::trim).unwrap_or_default().to_string();
+    let by = a["by"]
+        .as_str()
+        .map(str::trim)
+        .unwrap_or_default()
+        .to_string();
     if by.is_empty() {
         return Err("by must name a property".to_string());
     }
@@ -547,7 +576,15 @@ pub(crate) mod tests {
         assert!(!same.contains(&win(odd)));
         let cat = similar_keys(&ed, &[win(ids[0])], true, true);
         assert_eq!(cat.len(), 7, "{cat:?}");
-        let walls = similar_keys(&ed, &[Key { cat: "wall", id: w0 }], false, false);
+        let walls = similar_keys(
+            &ed,
+            &[Key {
+                cat: "wall",
+                id: w0,
+            }],
+            false,
+            false,
+        );
         assert_eq!(walls.len(), 2);
     }
 
@@ -590,7 +627,9 @@ pub(crate) mod tests {
                 param: p,
                 kind: "opening".into(),
                 id: *id,
-                value: Some(PVal::Text(if i % 3 == 0 { "EI 60" } else { "EI 30" }.into())),
+                value: Some(PVal::Text(
+                    if i % 3 == 0 { "EI 60" } else { "EI 30" }.into(),
+                )),
             })
             .collect();
         ed.model.set_param_values(&sets).unwrap();
@@ -644,8 +683,11 @@ pub(crate) mod tests {
     fn legend_counts_order_and_colors() {
         let spec = [("EI 60", 3), ("", 2), ("EI 30", 5), ("EI 90", 3)];
         let lg = legend("fire_rating", groups(&spec));
-        let shown: Vec<(&str, Bucket, usize)> =
-            lg.rows.iter().map(|r| (r.value.as_str(), r.bucket, r.keys.len())).collect();
+        let shown: Vec<(&str, Bucket, usize)> = lg
+            .rows
+            .iter()
+            .map(|r| (r.value.as_str(), r.bucket, r.keys.len()))
+            .collect();
         assert_eq!(
             shown,
             vec![
@@ -658,12 +700,22 @@ pub(crate) mod tests {
         assert_eq!(lg.count(), 13);
         assert_eq!(lg.folded, 0);
         let colors: Vec<u32> = lg.rows.iter().map(|r| r.rgb).collect();
-        assert_eq!(colors, vec![color_at(0), color_at(1), color_at(2), EMPTY_RGB]);
+        assert_eq!(
+            colors,
+            vec![color_at(0), color_at(1), color_at(2), EMPTY_RGB]
+        );
         let again = [("EI 30", 5), ("EI 90", 3), ("EI 60", 3), ("", 2)];
-        assert_eq!(lg.rows.len(), legend("fire_rating", groups(&again)).rows.len());
+        assert_eq!(
+            lg.rows.len(),
+            legend("fire_rating", groups(&again)).rows.len()
+        );
         let counts = |l: &Legend| l.rows.iter().map(|r| r.keys.len()).collect::<Vec<_>>();
         assert_eq!(counts(&lg), counts(&legend("fire_rating", groups(&again))));
-        assert_eq!(lg, legend("fire_rating", groups(&spec)), "same input, same legend");
+        assert_eq!(
+            lg,
+            legend("fire_rating", groups(&spec)),
+            "same input, same legend"
+        );
     }
 
     #[test]
@@ -696,7 +748,10 @@ pub(crate) mod tests {
         assert_eq!(scope_total(&all, Some(&q("opening")), &[]), 3);
         assert_eq!(scope_total(&all, Some(&q("level=1")), &[]), 4);
         assert_eq!(scope_total(&all, None, &[k("door", 3)]), 1);
-        assert_eq!(main_level(&all, &[k("window", 1), k("window", 2), k("wall", 4)]), Some(1));
+        assert_eq!(
+            main_level(&all, &[k("window", 1), k("window", 2), k("wall", 4)]),
+            Some(1)
+        );
         assert_eq!(main_level(&all, &[]), None);
     }
 
@@ -725,7 +780,11 @@ pub(crate) mod tests {
             let env = query::Env::tool(&ed);
             let flt = query::Filter::new(&q.expr, &env);
             let all = rows::rows(&ed);
-            let want: Vec<Key> = all.iter().filter(|r| flt.test(r)).map(rows::key_of).collect();
+            let want: Vec<Key> = all
+                .iter()
+                .filter(|r| flt.test(r))
+                .map(rows::key_of)
+                .collect();
             assert_eq!(h.keys, want, "{f}");
         }
         let h = resolve_filter(&ed, "window fire_rating=empty").unwrap();
@@ -734,7 +793,10 @@ pub(crate) mod tests {
         assert_eq!(got, vec![ids[2], ids[7]]);
         assert_eq!(h.of, 12);
         assert_eq!(h.level, Some(ed.level));
-        assert!(resolve_filter(&ed, "window width=1,5").is_err(), "AI numbers stay strict");
+        assert!(
+            resolve_filter(&ed, "window width=1,5").is_err(),
+            "AI numbers stay strict"
+        );
     }
 
     #[test]
@@ -743,8 +805,12 @@ pub(crate) mod tests {
         let g = color_groups(&ed, "fire_rating", None).unwrap();
         let count = |v: &str| g.get(v).map_or(0, Vec::len);
         assert_eq!((count("EI 60"), count("EI 30"), count("")), (3, 5, 1 + 3));
-        let windows: Vec<Key> =
-            g.values().flatten().filter(|k| k.cat == "window").copied().collect();
+        let windows: Vec<Key> = g
+            .values()
+            .flatten()
+            .filter(|k| k.cat == "window")
+            .copied()
+            .collect();
         let only = color_groups(&ed, "fire_rating", Some(&windows)).unwrap();
         assert_eq!(only.values().map(Vec::len).sum::<usize>(), 9);
         let by_level = color_groups(&ed, "level", Some(&windows)).unwrap();

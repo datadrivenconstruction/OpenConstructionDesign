@@ -130,7 +130,9 @@ pub fn crs_code_valid(code: &str) -> bool {
         && !auth.is_empty()
         && auth.chars().all(|c| c.is_ascii_alphabetic())
         && !id.is_empty()
-        && id.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))
 }
 
 /// Suggested coordinate system for a latitude/longitude: WGS 84 / UTM of the site zone. A hint
@@ -145,7 +147,11 @@ pub fn suggest_utm(latitude: f64, longitude: f64) -> Option<(String, String)> {
         return None;
     }
     let zone = (((longitude + 180.0) / 6.0).floor() as i64 + 1).clamp(1, 60);
-    let (hemi, base) = if latitude >= 0.0 { ('N', 32600) } else { ('S', 32700) };
+    let (hemi, base) = if latitude >= 0.0 {
+        ('N', 32600)
+    } else {
+        ('S', 32700)
+    };
     Some((
         format!("EPSG:{}", base + zone),
         format!("WGS 84 / UTM zone {zone}{hemi}"),
@@ -466,9 +472,10 @@ pub(crate) fn lift_in(db: &Connection, id: i64, dz: f64) -> Result<(), Error> {
         "UPDATE topo_point SET z=z+?1 WHERE topo=?2",
         params![dz, id],
     )?;
-    let lines: String = db.query_row("SELECT breaklines FROM toposolid WHERE id=?1", [id], |r| {
-        r.get(0)
-    })?;
+    let lines: String =
+        db.query_row("SELECT breaklines FROM toposolid WHERE id=?1", [id], |r| {
+            r.get(0)
+        })?;
     let lines: Vec<Vec<(f64, f64, f64)>> = parse_lines(&lines)
         .into_iter()
         .map(|l| l.into_iter().map(|(x, y, z)| (x, y, z + dz)).collect())
@@ -1618,7 +1625,10 @@ mod tests {
         let mut m = Model::open(ps).unwrap();
         assert_eq!(m.schema_version().unwrap(), crate::schema::VERSION);
         let s = m.site().unwrap();
-        assert_eq!((s.name.as_str(), s.north_deg, s.base.0), ("Old plot", 15.0, 100.0));
+        assert_eq!(
+            (s.name.as_str(), s.north_deg, s.base.0),
+            ("Old plot", 15.0, 100.0)
+        );
         assert!(s.crs_code.is_empty() && s.crs_name.is_empty() && s.crs_vertical.is_empty());
         // the new fields write, read back and undo
         let set = SiteProps {
@@ -1632,7 +1642,12 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(m.site().unwrap(), s);
         drop(m);
-        for f in [String::new(), "-wal".into(), "-shm".into(), ".bak-v46".into()] {
+        for f in [
+            String::new(),
+            "-wal".into(),
+            "-shm".into(),
+            ".bak-v46".into(),
+        ] {
             let _ = std::fs::remove_file(format!("{ps}{f}"));
         }
     }
@@ -1642,7 +1657,14 @@ mod tests {
         for ok in ["", "EPSG:25832", "EPSG:5783", "ESRI:102100", "IGNF:LAMB93"] {
             assert!(crs_code_valid(ok), "{ok}");
         }
-        for bad in ["25832", "EPSG:", ":25832", "EP SG:1", "EPSG:12 34", "EPSG:1\u{43f}"] {
+        for bad in [
+            "25832",
+            "EPSG:",
+            ":25832",
+            "EP SG:1",
+            "EPSG:12 34",
+            "EPSG:1\u{43f}",
+        ] {
             assert!(!crs_code_valid(bad), "{bad}");
         }
         let mut m = model();
@@ -1753,7 +1775,10 @@ mod tests {
         }
         assert_eq!(m.topo_regions(id).unwrap()[0].ring[0], (11.0, -3.0));
         m.undo().unwrap();
-        assert_eq!((m.toposolid(id).unwrap(), m.topo_regions(id).unwrap()), before);
+        assert_eq!(
+            (m.toposolid(id).unwrap(), m.topo_regions(id).unwrap()),
+            before
+        );
 
         let copies = m
             .array_linear(&[Target::Topo(id)], 3, Spacing::Step((20.0, 0.0)))

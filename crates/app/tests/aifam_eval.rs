@@ -49,9 +49,12 @@ fn load() -> Vec<Task> {
         .map(|p| {
             let id = p.file_stem().unwrap().to_string_lossy().to_string();
             let src = std::fs::read_to_string(&p).unwrap();
-            let (mut brief, mut musts, mut category, mut refused) = (String::new(), vec![], String::new(), false);
+            let (mut brief, mut musts, mut category, mut refused) =
+                (String::new(), vec![], String::new(), false);
             for l in src.lines() {
-                let Some((k, v)) = l.split_once(" = ") else { continue };
+                let Some((k, v)) = l.split_once(" = ") else {
+                    continue;
+                };
                 match k {
                     "brief" => brief = v.trim_matches('"').to_string(),
                     "must" => musts.push(v.trim().to_string()),
@@ -71,13 +74,24 @@ fn load() -> Vec<Task> {
                     Err(_) => break,
                 }
             }
-            Task { id, brief, musts, attempts, category, refused }
+            Task {
+                id,
+                brief,
+                musts,
+                attempts,
+                category,
+                refused,
+            }
         })
         .collect()
 }
 
 fn built(f: &Family, extra: &str) -> Result<ddc_geom::component::Built, String> {
-    let mut tv = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
+    let mut tv = f
+        .types
+        .first()
+        .map(|t| t.values.clone())
+        .unwrap_or_default();
     let mut inst = vec![];
     if !extra.is_empty() {
         // a type parameter flexes through its type, an instance parameter on the instance
@@ -97,17 +111,33 @@ fn built(f: &Family, extra: &str) -> Result<ddc_geom::component::Built, String> 
 /// One `must` line against the parsed family; `Err` says what does not hold.
 fn check(f: &Family, must: &str) -> Result<(), String> {
     let w: Vec<&str> = must.split_whitespace().collect();
-    let num = |s: &str| s.parse::<f64>().map_err(|_| format!("bad number '{s}' in '{must}'"));
-    let want = |ok: bool, what: String| if ok { Ok(()) } else { Err(format!("{must}: {what}")) };
+    let num = |s: &str| {
+        s.parse::<f64>()
+            .map_err(|_| format!("bad number '{s}' in '{must}'"))
+    };
+    let want = |ok: bool, what: String| {
+        if ok {
+            Ok(())
+        } else {
+            Err(format!("{must}: {what}"))
+        }
+    };
     match w.as_slice() {
         ["param", n] => want(f.param(n).is_some(), "no such parameter".into()),
         ["ports", n] => {
             let n = num(n)? as usize;
-            want(f.connectors.len() == n, format!("has {}", f.connectors.len()))
+            want(
+                f.connectors.len() == n,
+                format!("has {}", f.connectors.len()),
+            )
         }
         ["port", d, n] => {
             let n = num(n)? as usize;
-            let have = f.connectors.iter().filter(|c| c.domain.name() == *d).count();
+            let have = f
+                .connectors
+                .iter()
+                .filter(|c| c.domain.name() == *d)
+                .count();
             want(have == n, format!("has {have}"))
         }
         ["nests", n] => {
@@ -118,7 +148,10 @@ fn check(f: &Family, must: &str) -> Result<(), String> {
             let n = num(n)? as usize;
             want(f.solids.len() >= n, format!("has {}", f.solids.len()))
         }
-        ["visible", body] => want(f.ext.visible.iter().any(|(b, _)| b == body), "no rule".into()),
+        ["visible", body] => want(
+            f.ext.visible.iter().any(|(b, _)| b == body),
+            "no rule".into(),
+        ),
         ["bbox", axis, mm] => {
             let b = built(f, "")?;
             let e = match *axis {
@@ -182,7 +215,16 @@ fn run(t: &Task) -> Outcome {
             }
         }
     }
-    Outcome { id: t.id.clone(), accepted: was_accepted, ok, first: ok && first, rounds, tokens, ms, why }
+    Outcome {
+        id: t.id.clone(),
+        accepted: was_accepted,
+        ok,
+        first: ok && first,
+        rounds,
+        tokens,
+        ms,
+        why,
+    }
 }
 
 #[test]
@@ -197,11 +239,26 @@ fn eval_corpus_parses() {
         // kept refused is read with the expected category only for this syntax check
         let last = t.attempts.last().unwrap();
         let text = if t.refused {
-            let e = Family::parse(last).expect_err(&format!("{}: recorded as refused, but it parses", t.id));
-            assert!(e.to_string().contains("category"), "{}: refused for another reason: {e}", t.id);
-            assert!(!t.category.is_empty(), "{}: a refused task names the expected category", t.id);
+            let e = Family::parse(last)
+                .expect_err(&format!("{}: recorded as refused, but it parses", t.id));
+            assert!(
+                e.to_string().contains("category"),
+                "{}: refused for another reason: {e}",
+                t.id
+            );
+            assert!(
+                !t.category.is_empty(),
+                "{}: a refused task names the expected category",
+                t.id
+            );
             last.lines()
-                .map(|l| if l.starts_with("category ") { format!("category {}", t.category) } else { l.to_string() })
+                .map(|l| {
+                    if l.starts_with("category ") {
+                        format!("category {}", t.category)
+                    } else {
+                        l.to_string()
+                    }
+                })
                 .collect::<Vec<_>>()
                 .join("\n")
         } else {
@@ -209,33 +266,54 @@ fn eval_corpus_parses() {
         };
         let f = Family::parse(&text).unwrap_or_else(|e| panic!("{}: {e}", t.id));
         for m in &t.musts {
-            assert!(!check(&f, m).is_err_and(|e| e.contains("unknown check") || e.contains("bad number")), "{}: {m}", t.id);
+            assert!(
+                !check(&f, m)
+                    .is_err_and(|e| e.contains("unknown check") || e.contains("bad number")),
+                "{}: {m}",
+                t.id
+            );
         }
     }
     // the hard briefs come first, the plain table and chair last
     let pos = |s: &str| tasks.iter().position(|t| t.id.contains(s)).unwrap();
     assert!(pos("lattice") < pos("storage_rack") && pos("pump_group") < pos("table"));
-    assert!(tasks.iter().take(5).all(|t| t.attempts.len() == 2), "hard ones are recorded with a refused first try");
+    assert!(
+        tasks.iter().take(5).all(|t| t.attempts.len() == 2),
+        "hard ones are recorded with a refused first try"
+    );
 }
 
 #[test]
 fn must_checks_are_semantic() {
-    let t = load().into_iter().find(|t| t.id.contains("ahu_complex")).unwrap();
+    let t = load()
+        .into_iter()
+        .find(|t| t.id.contains("ahu_complex"))
+        .unwrap();
     let good = t.attempts.last().unwrap().clone();
     let f = Family::parse(&good).unwrap();
     for m in &t.musts {
         check(&f, m).unwrap_or_else(|e| panic!("{e}"));
     }
     // renaming a body and adding a comment changes the text, not the meaning
-    let renamed = good.replace("extrude Casing", "# the box\nextrude Shell").replace("connector Power", "connector Mains");
+    let renamed = good
+        .replace("extrude Casing", "# the box\nextrude Shell")
+        .replace("connector Power", "connector Mains");
     let f2 = Family::parse(&renamed).unwrap();
     for m in &t.musts {
         check(&f2, m).unwrap_or_else(|e| panic!("{e}"));
     }
     // dropping a connection or shrinking the box does
-    let fewer = good.replace("connector Power conduit power at(-Length / 2, 0, Height / 2) dir(-1, 0, 0) size(32mm)\n", "");
+    let fewer = good.replace(
+        "connector Power conduit power at(-Length / 2, 0, Height / 2) dir(-1, 0, 0) size(32mm)\n",
+        "",
+    );
     assert!(check(&Family::parse(&fewer).unwrap(), "ports 6").is_err());
-    let small = good.replace("param Length length type 2400mm", "param Length length type 2000mm").replace("Length=2400mm", "Length=2000mm");
+    let small = good
+        .replace(
+            "param Length length type 2400mm",
+            "param Length length type 2000mm",
+        )
+        .replace("Length=2400mm", "Length=2000mm");
     assert!(check(&Family::parse(&small).unwrap(), "bbox x 2400").is_err());
 }
 
@@ -250,15 +328,26 @@ fn recorded_run_meets_the_bar() {
     let steps = out.iter().map(|o| o.rounds as f64).sum::<f64>() / n;
     let tokens = out.iter().map(|o| o.tokens as f64).sum::<f64>() / n;
     let ms = out.iter().map(|o| o.ms).sum::<u128>();
-    println!("{:<28} {:>3} {:>5} {:>6} {:>7} {:>6}", "task", "ok", "first", "rounds", "tokens", "ms");
+    println!(
+        "{:<28} {:>3} {:>5} {:>6} {:>7} {:>6}",
+        "task", "ok", "first", "rounds", "tokens", "ms"
+    );
     for o in &out {
-        println!("{:<28} {:>3} {:>5} {:>6} {:>7} {:>6} {}", o.id, o.ok, o.first, o.rounds, o.tokens, o.ms, o.why);
+        println!(
+            "{:<28} {:>3} {:>5} {:>6} {:>7} {:>6} {}",
+            o.id, o.ok, o.first, o.rounds, o.tokens, o.ms, o.why
+        );
     }
     println!("ok {ok:.0}%  first-time {first:.0}%  steps {steps:.2}  tokens {tokens:.0}  validate {ms} ms");
     // a recording kept refused counts against the ok share, must really be refused, and is not
     // listed as a regression
     for (t, o) in tasks.iter().zip(&out).filter(|(t, _)| t.refused) {
-        assert!(!o.accepted && !o.ok && o.rounds >= 1, "{}: recorded as refused, repair rounds {}", t.id, o.rounds);
+        assert!(
+            !o.accepted && !o.ok && o.rounds >= 1,
+            "{}: recorded as refused, repair rounds {}",
+            t.id,
+            o.rounds
+        );
     }
     let bad: Vec<String> = tasks
         .iter()
@@ -266,25 +355,42 @@ fn recorded_run_meets_the_bar() {
         .filter(|(t, o)| !t.refused && !o.ok)
         .map(|(_, o)| format!("{}: {}", o.id, o.why))
         .collect();
-    assert!(start.elapsed().as_secs() <= 60, "the recorded run takes {:?}", start.elapsed());
+    assert!(
+        start.elapsed().as_secs() <= 60,
+        "the recorded run takes {:?}",
+        start.elapsed()
+    );
 
     let ledger = root().join("../ledger.jsonl");
     let prev = std::fs::read_to_string(&ledger)
         .ok()
-        .and_then(|s| s.lines().rev().find_map(|l| serde_json::from_str::<serde_json::Value>(l).ok().filter(|v| v["kind"] == "family_recorded")))
+        .and_then(|s| {
+            s.lines().rev().find_map(|l| {
+                serde_json::from_str::<serde_json::Value>(l)
+                    .ok()
+                    .filter(|v| v["kind"] == "family_recorded")
+            })
+        })
         .and_then(|v| v["ok_pct"].as_f64());
     if std::env::var("AIFAM_EVAL_LEDGER").is_ok() {
         use std::io::Write;
         let row = json!({ "kind": "family_recorded", "model": "recorded", "tasks": out.len(),
             "ok_pct": ok, "first_pct": first, "avg_steps": steps, "avg_tokens": tokens, "validate_ms": ms });
-        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&ledger).unwrap();
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&ledger)
+            .unwrap();
         writeln!(f, "{row}").unwrap();
     }
     assert!(bad.is_empty(), "tasks not ok: {bad:?}");
     if let Some(p) = prev {
         assert!(ok >= p - 5.0, "ok share fell from {p:.0}% to {ok:.0}%");
     }
-    assert!(out.iter().take(5).all(|o| o.rounds >= 1), "hard tasks exercise the repair loop");
+    assert!(
+        out.iter().take(5).all(|o| o.rounds >= 1),
+        "hard tasks exercise the repair loop"
+    );
 }
 
 /// Live run of the same briefs against a real provider (manual: `check.ps1 aifam-eval -Live`).
@@ -294,9 +400,14 @@ fn recorded_run_meets_the_bar() {
 #[test]
 #[ignore = "needs a provider profile and a key"]
 fn live_family_tasks() {
-    use ddc_ai::{build_provider, AuthKind, EgressGuard, Limits, Mode, Profile, Protocol, Secret, ToolCalling};
+    use ddc_ai::{
+        build_provider, AuthKind, EgressGuard, Limits, Mode, Profile, Protocol, Secret, ToolCalling,
+    };
     use e2e_ai_common::{cfg, start, turn};
-    let (Ok(pf), Ok(out)) = (std::env::var("DDC_LIVE_PROFILE"), std::env::var("DDC_LIVE_OUT")) else {
+    let (Ok(pf), Ok(out)) = (
+        std::env::var("DDC_LIVE_PROFILE"),
+        std::env::var("DDC_LIVE_OUT"),
+    ) else {
         eprintln!("set DDC_LIVE_PROFILE and DDC_LIVE_OUT");
         return;
     };
@@ -306,16 +417,24 @@ fn live_family_tasks() {
         return;
     };
     let prices = live_score::Prices::of(&pf["prices"]);
-    let model = std::env::var("DDC_LIVE_MODEL").unwrap_or_else(|_| pf["model"].as_str().unwrap().to_string());
+    let model = std::env::var("DDC_LIVE_MODEL")
+        .unwrap_or_else(|_| pf["model"].as_str().unwrap().to_string());
     let base_url = pf["base_url"].as_str().unwrap().to_string();
-    let host = base_url.split("://").nth(1).and_then(|r| r.split('/').next()).unwrap_or("").to_string();
+    let host = base_url
+        .split("://")
+        .nth(1)
+        .and_then(|r| r.split('/').next())
+        .unwrap_or("")
+        .to_string();
     let profile = Profile {
         id: "live".into(),
         name: "live".into(),
         protocol: Protocol::ContentBlocks,
         base_url,
         model: model.clone(),
-        auth: AuthKind::Header { name: pf["auth_header"].as_str().unwrap().to_string() },
+        auth: AuthKind::Header {
+            name: pf["auth_header"].as_str().unwrap().to_string(),
+        },
         extra_headers: pf["headers"]
             .as_object()
             .into_iter()
@@ -331,7 +450,10 @@ fn live_family_tasks() {
         executor: None,
         reach: None,
     };
-    let guard = EgressGuard { local_only: false, consented_host: Some(host) };
+    let guard = EgressGuard {
+        local_only: false,
+        consented_host: Some(host),
+    };
     let provider = build_provider(&profile, Some(Secret::new(key)), guard).expect("provider");
     let only: Vec<String> = std::env::var("DDC_LIVE_ONLY")
         .map(|s| s.split(',').map(str::to_string).collect())
@@ -340,7 +462,13 @@ fn live_family_tasks() {
     let tasks: Vec<Task> = load()
         .into_iter()
         .enumerate()
-        .filter(|(i, t)| if only.is_empty() { all || *i < 5 } else { only.iter().any(|o| t.id.contains(o)) })
+        .filter(|(i, t)| {
+            if only.is_empty() {
+                all || *i < 5
+            } else {
+                only.iter().any(|o| t.id.contains(o))
+            }
+        })
         .map(|x| x.1)
         .collect();
     std::fs::create_dir_all(&out).unwrap();
@@ -350,25 +478,45 @@ fn live_family_tasks() {
         let mut c = cfg(ddc_ai::fake::ScriptedProvider::new(vec![]));
         c.provider = provider.clone();
         c.profile = profile.clone();
-        c.limits = Limits { max_steps: 24, max_tool_calls: 48, max_turn_tokens: 300_000, ..Limits::default() };
+        c.limits = Limits {
+            max_steps: 24,
+            max_tool_calls: 48,
+            max_turn_tokens: 300_000,
+            ..Limits::default()
+        };
         let mut s = start(&mut ed, c);
-        turn(&mut s, &mut ed, &format!("Write a family definition and offer it with family_draft. {}", t.brief), Mode::Propose);
+        turn(
+            &mut s,
+            &mut ed,
+            &format!(
+                "Write a family definition and offer it with family_draft. {}",
+                t.brief
+            ),
+            Mode::Propose,
+        );
         let drafts: Vec<(String, (u32, u64))> = s
             .drain_events()
             .into_iter()
             .filter_map(|e| match e {
-                ddc_app::ai::session::UiEvent::FamilyDraft { text, repair, .. } => Some((text, repair)),
+                ddc_app::ai::session::UiEvent::FamilyDraft { text, repair, .. } => {
+                    Some((text, repair))
+                }
                 _ => None,
             })
             .collect();
         let (ok, first, rounds, tokens) = match drafts.last() {
             Some((text, repair)) => {
-                let ok = Family::parse(text).map(|f| t.musts.iter().all(|m| check(&f, m).is_ok())).unwrap_or(false);
+                let ok = Family::parse(text)
+                    .map(|f| t.musts.iter().all(|m| check(&f, m).is_ok()))
+                    .unwrap_or(false);
                 (ok, ok && repair.0 == 0, repair.0, repair.1)
             }
             None => (false, false, 0, 0),
         };
-        eprintln!("{:<28} ok {ok} first {first} rounds {rounds} tokens {tokens}", t.id);
+        eprintln!(
+            "{:<28} ok {ok} first {first} rounds {rounds} tokens {tokens}",
+            t.id
+        );
         rows.push((t.id.clone(), ok, first, rounds, tokens));
     }
     let n = rows.len().max(1) as f64;
@@ -387,7 +535,11 @@ fn live_family_tasks() {
             .find(|v| v["kind"] == "family_live" && v["model"] == row["model"])
             .and_then(|v| v["ok_pct"].as_f64())
     });
-    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&ledger).unwrap();
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&ledger)
+        .unwrap();
     writeln!(f, "{row}").unwrap();
     if let Some(p) = prev {
         assert!(ok >= p - 5.0, "live ok share fell from {p:.0}% to {ok:.0}%");

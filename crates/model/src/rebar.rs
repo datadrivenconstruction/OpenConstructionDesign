@@ -1042,7 +1042,14 @@ fn raft_host(db: &Connection, id: i64) -> Result<Result<(i64, Frame, Geo), &'sta
         ey: v3(0.0, 1.0, 0.0),
         ez: Z,
     };
-    Ok(Ok((level, f, Geo::Plate { rings: vec![ring], t })))
+    Ok(Ok((
+        level,
+        f,
+        Geo::Plate {
+            rings: vec![ring],
+            t,
+        },
+    )))
 }
 
 fn footing_host(
@@ -2891,12 +2898,20 @@ mod tests {
         assert!(m.rebar_sets_of("raft", Some(rid)).unwrap().is_empty());
         let n: i64 = m
             .sql()
-            .query_row("SELECT count(*) FROM rebar_cover WHERE host_kind='raft'", [], |r| r.get(0))
+            .query_row(
+                "SELECT count(*) FROM rebar_cover WHERE host_kind='raft'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(n, 0);
         let n: i64 = m
             .sql()
-            .query_row("SELECT count(*) FROM rebar_set WHERE host_kind='beam'", [], |r| r.get(0))
+            .query_row(
+                "SELECT count(*) FROM rebar_set WHERE host_kind='beam'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(n, 1, "a set of another host kind stays");
         m.undo().unwrap();
@@ -2971,9 +2986,7 @@ mod tests {
             hooks: (Hook::None, Hook::None),
             leg: 0.0,
         };
-        let ids = m
-            .add_rebar_sets(&[set("beam", bid, t16.id, long)])
-            .unwrap();
+        let ids = m.add_rebar_sets(&[set("beam", bid, t16.id, long)]).unwrap();
         let plan = m.rebar_plan(l0, 1.2).unwrap();
         assert_eq!(plan.len(), 1);
         assert!(plan[0].lines.is_empty() && plan[0].dots.is_empty());
@@ -2984,7 +2997,10 @@ mod tests {
         assert_eq!((rows[0].host_kind, rows[0].host), ("beam", bid));
         let bars = m.rebar_bars(None).unwrap();
         close(rows[0].weight, bars.iter().map(|b| b.weight()).sum::<f64>());
-        close(rows[0].total_length, bars.iter().map(|b| b.length).sum::<f64>());
+        close(
+            rows[0].total_length,
+            bars.iter().map(|b| b.length).sum::<f64>(),
+        );
         assert!(m.rebar_set_schedule(Some(l0 + 1000)).unwrap().is_empty());
     }
 }

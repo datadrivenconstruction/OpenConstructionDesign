@@ -84,7 +84,9 @@ fn err(e: ddc_model::Error) -> String {
 }
 
 fn params(c: &mut Ctx, f: &Family) -> Probe {
-    let Cap::Yes(get) = f.params else { return Err("no parameter list".into()) };
+    let Cap::Yes(get) = f.params else {
+        return Err("no parameter list".into());
+    };
     let list = get(&c.ed.model, f.table, c.id).map_err(err)?;
     if list.is_empty() {
         return Err("empty parameter list".into());
@@ -104,18 +106,25 @@ fn params(c: &mut Ctx, f: &Family) -> Probe {
 }
 
 fn value_of(c: &Ctx, f: &Family, name: &str) -> Result<Option<String>, String> {
-    let Cap::Yes(get) = f.params else { return Err("no parameter list".into()) };
+    let Cap::Yes(get) = f.params else {
+        return Err("no parameter list".into());
+    };
     let list = get(&c.ed.model, f.table, c.id).map_err(err)?;
-    let r = list.iter().find(|r| r.name == name).ok_or_else(|| format!("{name} is not listed"))?;
+    let r = list
+        .iter()
+        .find(|r| r.name == name)
+        .ok_or_else(|| format!("{name} is not listed"))?;
     Ok(r.value.clone())
 }
 
 /// A panel value moved by its test step, else a project text parameter of the category.
 fn set_param(c: &mut Ctx, f: &Family) -> Probe {
-    let Cap::Yes(set) = f.set_param else { return Err("no parameter edit".into()) };
-    let native = rows()
-        .into_iter()
-        .find(|r| r.kind == f.table && r.delta != 0.0 && matches!(r.unit, Unit::Len | Unit::Pct | Unit::Count));
+    let Cap::Yes(set) = f.set_param else {
+        return Err("no parameter edit".into());
+    };
+    let native = rows().into_iter().find(|r| {
+        r.kind == f.table && r.delta != 0.0 && matches!(r.unit, Unit::Len | Unit::Pct | Unit::Count)
+    });
     let (name, text) = match native {
         Some(r) => {
             let cur = (r.get)(&c.ed.model, c.id).map_err(err)?;
@@ -142,7 +151,15 @@ fn set_param(c: &mut Ctx, f: &Family) -> Probe {
         }
     };
     let before = value_of(c, f, &name)?;
-    set(&mut c.ed.model, f.table, c.id, &name, &text, &TypeScope::All).map_err(err)?;
+    set(
+        &mut c.ed.model,
+        f.table,
+        c.id,
+        &name,
+        &text,
+        &TypeScope::All,
+    )
+    .map_err(err)?;
     let after = value_of(c, f, &name)?;
     if after.as_deref() != Some(text.as_str()) {
         return Err(format!("{name}: wrote {text}, reads {after:?}"));
@@ -161,8 +178,13 @@ fn set_type(c: &mut Ctx, f: &Family) -> Probe {
     };
     let m = &mut c.ed.model;
     let (t, id) = (f.table, c.id);
-    let orig = m.elem_type_ref(t, id).map_err(err)?.ok_or("the element has no type")?;
-    let copy = m.duplicate_type_and_reassign(t, id, "Probe copy").map_err(err)?;
+    let orig = m
+        .elem_type_ref(t, id)
+        .map_err(err)?
+        .ok_or("the element has no type")?;
+    let copy = m
+        .duplicate_type_and_reassign(t, id, "Probe copy")
+        .map_err(err)?;
     if m.elem_type_ref(t, id).map_err(err)? != Some(copy) {
         return Err("not moved to the new type".into());
     }
@@ -216,7 +238,10 @@ fn prep(probe: &str, c: &mut Ctx, f: &Family) -> Probe {
         }
         ("comp", "family_edit") => {
             let cat = ddc_geom::component::Category::Furniture;
-            c.id = m.family_capture("Probe parts", cat, &[("comp", c.id)]).map_err(err)?.1;
+            c.id = m
+                .family_capture("Probe parts", cat, &[("comp", c.id)])
+                .map_err(err)?
+                .1;
             Ok(())
         }
         _ => Ok(()),
@@ -271,7 +296,10 @@ fn elem_gaps_only_shrink() {
         .collect();
     let fixed: Vec<_> = listed.difference(&failing).collect();
     assert!(new.is_empty(), "new failures, fix them: {new:#?}");
-    assert!(fixed.is_empty(), "now passing, remove from ELEM_GAPS: {fixed:?}");
+    assert!(
+        fixed.is_empty(),
+        "now passing, remove from ELEM_GAPS: {fixed:?}"
+    );
 }
 
 /// `-- --ignored --nocapture print_elem_gaps` prints the measured literal.

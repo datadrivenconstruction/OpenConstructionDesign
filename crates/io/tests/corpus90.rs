@@ -22,8 +22,23 @@ use ed25519_dalek::{Signer, SigningKey};
 use serde_json::{json, Map, Value};
 
 const NATIVE: &[&str] = &[
-    "wall", "opening", "slab", "room", "room_sep", "curtain_wall", "comp", "col", "beam", "roof",
-    "stair", "railing", "ceiling", "shaft", "grid", "mep_run", "dim",
+    "wall",
+    "opening",
+    "slab",
+    "room",
+    "room_sep",
+    "curtain_wall",
+    "comp",
+    "col",
+    "beam",
+    "roof",
+    "stair",
+    "railing",
+    "ceiling",
+    "shaft",
+    "grid",
+    "mep_run",
+    "dim",
 ];
 const DRAWING: &[&str] = &["d_line", "d_polyline", "d_arc", "d_text", "d_insert"];
 
@@ -83,7 +98,11 @@ fn dump(m: &Model) -> BTreeMap<String, Vec<String>> {
 
 fn diff(a: &BTreeMap<String, Vec<String>>, b: &BTreeMap<String, Vec<String>>) -> Vec<String> {
     let mut d = vec![];
-    for k in a.keys().chain(b.keys()).collect::<std::collections::BTreeSet<_>>() {
+    for k in a
+        .keys()
+        .chain(b.keys())
+        .collect::<std::collections::BTreeSet<_>>()
+    {
         let (x, y) = (a.get(k), b.get(k));
         if x != y {
             let (nx, ny) = (x.map_or(0, Vec::len), y.map_or(0, Vec::len));
@@ -134,7 +153,8 @@ fn install_bridge(root: &Path) -> Result<(PathBuf, TrustStore), String> {
     let env = |k: &str| std::env::var(k).map_err(|_| format!("{k} not set"));
     let pkg = PathBuf::from(env("DDC_E2E_PACKAGE")?);
     let seed = hex(&std::fs::read_to_string(env("DDC_DEV_SEED_FILE")?).map_err(|e| e.to_string())?);
-    let idb = hex(&std::fs::read_to_string(env("DDC_DEV_KEY_ID_FILE")?).map_err(|e| e.to_string())?);
+    let idb =
+        hex(&std::fs::read_to_string(env("DDC_DEV_KEY_ID_FILE")?).map_err(|e| e.to_string())?);
     let sk = SigningKey::from_bytes(&seed.try_into().map_err(|_| "seed")?);
     let id: [u8; 8] = idb.try_into().map_err(|_| "key id")?;
     let _ = std::fs::remove_dir_all(root);
@@ -153,7 +173,10 @@ fn install_bridge(root: &Path) -> Result<(PathBuf, TrustStore), String> {
     pk.extend_from_slice(&id);
     pk.extend_from_slice(&sk.verifying_key().to_bytes());
     let keys = root.join("config").join("developer_keys.txt");
-    let line = format!("untrusted comment: developer key\n{}\n", sig::b64_encode(&pk));
+    let line = format!(
+        "untrusted comment: developer key\n{}\n",
+        sig::b64_encode(&pk)
+    );
     bridge::confirm_developer_key(&keys, &line).map_err(|e| format!("{e:?}"))?;
     let mut trust = TrustStore::official();
     trust.add_developer(bridge::load_developer_keys(&keys, Some(&bridges)));
@@ -176,12 +199,24 @@ fn guard<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
 }
 
 /// Imports `path` into `m`; returns (warnings, skipped map, extra report fields).
-fn import(m: &mut Model, path: &Path, root: &Path) -> Result<(Vec<String>, BTreeMap<String, usize>, Value), String> {
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+fn import(
+    m: &mut Model,
+    path: &Path,
+    root: &Path,
+) -> Result<(Vec<String>, BTreeMap<String, usize>, Value), String> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
     match ext.as_str() {
         "ifc" => {
             let r = ifc::import_ifc_file(m, path).map_err(|e| format!("{e:?}"))?;
-            Ok((vec![], r.skipped.clone(), json!({"schema": r.schema, "length_unit": r.length_unit})))
+            Ok((
+                vec![],
+                r.skipped.clone(),
+                json!({"schema": r.schema, "length_unit": r.length_unit}),
+            ))
         }
         "dxf" => {
             let doc = dxf::read_file(path).map_err(|e| format!("{e:?}"))?;
@@ -193,7 +228,11 @@ fn import(m: &mut Model, path: &Path, root: &Path) -> Result<(Vec<String>, BTree
             if r.skipped_inserts > 0 {
                 sk.insert("inserts".into(), r.skipped_inserts);
             }
-            Ok((vec![], sk, json!({"circles": r.circles, "attributes": r.attributes})))
+            Ok((
+                vec![],
+                sk,
+                json!({"circles": r.circles, "attributes": r.attributes}),
+            ))
         }
         "rvt" | "rfa" => {
             let (bridges, trust) = install_bridge(root)?;
@@ -201,7 +240,11 @@ fn import(m: &mut Model, path: &Path, root: &Path) -> Result<(Vec<String>, BTree
             let b = bridge::for_ext(&found, &ext).ok_or("bridge not trusted")?;
             let r = bridge::import_trusted(m, b, &trust, path, &RunOptions::default(), &mut |_| {})
                 .map_err(|e| e.to_string())?;
-            Ok((r.warnings.clone(), r.skipped.clone(), json!({"warning_count": r.warning_count, "meshes": r.meshes})))
+            Ok((
+                r.warnings.clone(),
+                r.skipped.clone(),
+                json!({"warning_count": r.warning_count, "meshes": r.meshes}),
+            ))
         }
         e => Err(format!("unsupported extension .{e}")),
     }
@@ -212,7 +255,11 @@ fn unrendered(m: &Model) -> Map<String, Value> {
     let mut out = Map::new();
     let mut in_plan = std::collections::HashSet::new();
     for lv in ids(m, "SELECT id FROM level") {
-        let spec = ddc_model::PlanViewSpec { level: lv, cut_height: 1.0, grids: vec![] };
+        let spec = ddc_model::PlanViewSpec {
+            level: lv,
+            cut_height: 1.0,
+            grids: vec![],
+        };
         if let Ok(v) = m.plan_view(&spec) {
             for p in &v.prims {
                 if let ddc_model::ViewPrim::Cut { wall, .. } = p {
@@ -223,9 +270,15 @@ fn unrendered(m: &Model) -> Map<String, Value> {
     }
     let walls = ids(m, "SELECT id FROM wall");
     let no3d: Vec<i64> = ids(m, "SELECT w.id FROM wall w WHERE NOT EXISTS (SELECT 1 FROM wall_qty q WHERE q.wall=w.id AND q.volume>0)");
-    let bad_w = walls.iter().filter(|w| !in_plan.contains(w) && no3d.contains(w)).count();
+    let bad_w = walls
+        .iter()
+        .filter(|w| !in_plan.contains(w) && no3d.contains(w))
+        .count();
     out.insert("wall".into(), json!(bad_w));
-    out.insert("wall_not_in_plan_1m".into(), json!(walls.iter().filter(|w| !in_plan.contains(w)).count()));
+    out.insert(
+        "wall_not_in_plan_1m".into(),
+        json!(walls.iter().filter(|w| !in_plan.contains(w)).count()),
+    );
     let mut bad_s = 0;
     for s in ids(m, "SELECT id FROM slab") {
         if !m.slab_mesh(s).map(|x| x.volume() > 0.0).unwrap_or(false) {
@@ -233,24 +286,43 @@ fn unrendered(m: &Model) -> Map<String, Value> {
         }
     }
     out.insert("slab".into(), json!(bad_s));
-    out.insert("mesh".into(), json!(count(m, "SELECT count(*) FROM mesh WHERE length(positions)=0 OR length(indices)=0")));
+    out.insert(
+        "mesh".into(),
+        json!(count(
+            m,
+            "SELECT count(*) FROM mesh WHERE length(positions)=0 OR length(indices)=0"
+        )),
+    );
     out.insert("room_zero_area".into(), json!(count(m, "SELECT count(*) FROM room r WHERE NOT EXISTS (SELECT 1 FROM room_qty q WHERE q.room=r.id AND q.area>0)")));
     out.insert("opening_orphan".into(), json!(count(m, "SELECT count(*) FROM opening o WHERE NOT EXISTS (SELECT 1 FROM wall w WHERE w.id=o.wall)")));
     out
 }
 
 fn step(log: &mut Map<String, Value>, name: &str, r: Result<(), String>) {
-    log.insert(name.into(), match r {
-        Ok(()) => json!("ok"),
-        Err(e) => json!(e.chars().take(200).collect::<String>()),
-    });
+    log.insert(
+        name.into(),
+        match r {
+            Ok(()) => json!("ok"),
+            Err(e) => json!(e.chars().take(200).collect::<String>()),
+        },
+    );
 }
 
 fn wall_row(m: &Model, id: i64) -> Option<(i64, i64, (f64, f64), (f64, f64), f64)> {
     m.sql()
-        .query_row("SELECT level, wtype, ax, ay, bx, by, height FROM wall WHERE id=?1", [id], |r| {
-            Ok((r.get(0)?, r.get(1)?, (r.get(2)?, r.get(3)?), (r.get(4)?, r.get(5)?), r.get(6)?))
-        })
+        .query_row(
+            "SELECT level, wtype, ax, ay, bx, by, height FROM wall WHERE id=?1",
+            [id],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    (r.get(2)?, r.get(3)?),
+                    (r.get(4)?, r.get(5)?),
+                    r.get(6)?,
+                ))
+            },
+        )
         .ok()
 }
 
@@ -259,13 +331,55 @@ fn edits(m: &mut Model) -> Map<String, Value> {
     let mut out = Map::new();
     let e = |r: Result<(), ddc_model::Error>| r.map_err(|e| e.to_string());
     let cats: Vec<(&str, Vec<Target>)> = vec![
-        ("wall", ids(m, "SELECT id FROM wall ORDER BY id LIMIT 2").into_iter().map(Target::Wall).collect()),
-        ("opening", ids(m, "SELECT id FROM opening ORDER BY id LIMIT 2").into_iter().map(Target::Opening).collect()),
-        ("slab", ids(m, "SELECT id FROM slab ORDER BY id LIMIT 2").into_iter().map(Target::Slab).collect()),
-        ("room", ids(m, "SELECT id FROM room ORDER BY id LIMIT 2").into_iter().map(Target::Room).collect()),
-        ("curtain_wall", ids(m, "SELECT id FROM curtain_wall ORDER BY id LIMIT 2").into_iter().map(Target::Curtain).collect()),
-        ("comp", ids(m, "SELECT id FROM comp ORDER BY id LIMIT 2").into_iter().map(Target::Component).collect()),
-        ("dim", ids(m, "SELECT id FROM dim ORDER BY id LIMIT 2").into_iter().map(Target::Dim).collect()),
+        (
+            "wall",
+            ids(m, "SELECT id FROM wall ORDER BY id LIMIT 2")
+                .into_iter()
+                .map(Target::Wall)
+                .collect(),
+        ),
+        (
+            "opening",
+            ids(m, "SELECT id FROM opening ORDER BY id LIMIT 2")
+                .into_iter()
+                .map(Target::Opening)
+                .collect(),
+        ),
+        (
+            "slab",
+            ids(m, "SELECT id FROM slab ORDER BY id LIMIT 2")
+                .into_iter()
+                .map(Target::Slab)
+                .collect(),
+        ),
+        (
+            "room",
+            ids(m, "SELECT id FROM room ORDER BY id LIMIT 2")
+                .into_iter()
+                .map(Target::Room)
+                .collect(),
+        ),
+        (
+            "curtain_wall",
+            ids(m, "SELECT id FROM curtain_wall ORDER BY id LIMIT 2")
+                .into_iter()
+                .map(Target::Curtain)
+                .collect(),
+        ),
+        (
+            "comp",
+            ids(m, "SELECT id FROM comp ORDER BY id LIMIT 2")
+                .into_iter()
+                .map(Target::Component)
+                .collect(),
+        ),
+        (
+            "dim",
+            ids(m, "SELECT id FROM dim ORDER BY id LIMIT 2")
+                .into_iter()
+                .map(Target::Dim)
+                .collect(),
+        ),
     ];
     for (cat, ts) in cats {
         if ts.is_empty() {
@@ -274,23 +388,60 @@ fn edits(m: &mut Model) -> Map<String, Value> {
         let mut log = Map::new();
         let one = &ts[..1];
         let c = (0.0, 0.0);
-        step(&mut log, "move", guard(|| e(m.move_elements(one, (0.5, 0.25)))));
-        step(&mut log, "rotate", guard(|| e(m.rotate_elements(one, c, std::f64::consts::FRAC_PI_6, false).map(|_| ()))));
-        step(&mut log, "copy", guard(|| e(m.copy_elements(&ts, &[(3.0, 0.0)]).map(|_| ()))));
+        step(
+            &mut log,
+            "move",
+            guard(|| e(m.move_elements(one, (0.5, 0.25)))),
+        );
+        step(
+            &mut log,
+            "rotate",
+            guard(|| {
+                e(
+                    m.rotate_elements(one, c, std::f64::consts::FRAC_PI_6, false)
+                        .map(|_| ()),
+                )
+            }),
+        );
+        step(
+            &mut log,
+            "copy",
+            guard(|| e(m.copy_elements(&ts, &[(3.0, 0.0)]).map(|_| ()))),
+        );
         match one[0] {
             Target::Wall(w) => {
                 let other = ids(m, &format!("SELECT id FROM wall_type WHERE id <> (SELECT wtype FROM wall WHERE id={w}) LIMIT 1"));
-                step(&mut log, "type", guard(|| match other.first() {
-                    Some(&t) => e(m.set_wall_type(w, t)),
-                    None => Err("no other wall type".into()),
-                }));
-                step(&mut log, "param", guard(|| {
-                    let (_, _, a, b, _) = wall_row(m, w).ok_or("wall gone")?;
-                    e(m.set_wall_axis(w, a, (b.0 + 0.1, b.1)))
-                }));
+                step(
+                    &mut log,
+                    "type",
+                    guard(|| match other.first() {
+                        Some(&t) => e(m.set_wall_type(w, t)),
+                        None => Err("no other wall type".into()),
+                    }),
+                );
+                step(
+                    &mut log,
+                    "param",
+                    guard(|| {
+                        let (_, _, a, b, _) = wall_row(m, w).ok_or("wall gone")?;
+                        e(m.set_wall_axis(w, a, (b.0 + 0.1, b.1)))
+                    }),
+                );
             }
             Target::Opening(o) => {
-                step(&mut log, "param", guard(|| e(m.set_opening_swing(o, Swing { side: true, hinge: true }))));
+                step(
+                    &mut log,
+                    "param",
+                    guard(|| {
+                        e(m.set_opening_swing(
+                            o,
+                            Swing {
+                                side: true,
+                                hinge: true,
+                            },
+                        ))
+                    }),
+                );
             }
             Target::Slab(s) => {
                 step(&mut log, "param", guard(|| e(m.set_slab_slope(s, None))));
@@ -314,8 +465,16 @@ fn edits(m: &mut Model) -> Map<String, Value> {
     let line = ids(m, "SELECT id FROM d_line LIMIT 1");
     if let Some(&l) = line.first() {
         let mut log = Map::new();
-        step(&mut log, "move", Err("no move/rotate/copy API for drawing entities".into()));
-        step(&mut log, "delete", guard(|| e(m.delete_entity(ddc_model::Entity::Line, l))));
+        step(
+            &mut log,
+            "move",
+            Err("no move/rotate/copy API for drawing entities".into()),
+        );
+        step(
+            &mut log,
+            "delete",
+            guard(|| e(m.delete_entity(ddc_model::Entity::Line, l))),
+        );
         out.insert("d_line".into(), Value::Object(log));
     }
     out
@@ -325,9 +484,14 @@ fn edits(m: &mut Model) -> Map<String, Value> {
 fn additions(m: &mut Model) -> Map<String, Value> {
     let mut log = Map::new();
     let e = |r: Result<i64, ddc_model::Error>| r.map(|_| ()).map_err(|e| e.to_string());
-    let w = ids(m, "SELECT id FROM wall ORDER BY (bx-ax)*(bx-ax)+(by-ay)*(by-ay) DESC LIMIT 1");
+    let w = ids(
+        m,
+        "SELECT id FROM wall ORDER BY (bx-ax)*(bx-ax)+(by-ay)*(by-ay) DESC LIMIT 1",
+    );
     let host = w.first().and_then(|&w| wall_row(m, w).map(|r| (w, r)));
-    let lv = ids(m, "SELECT id FROM level ORDER BY elevation LIMIT 1").first().copied();
+    let lv = ids(m, "SELECT id FROM level ORDER BY elevation LIMIT 1")
+        .first()
+        .copied();
     let Some(level) = host.map(|h| h.1 .0).or(lv) else {
         step(&mut log, "all", Err("no level in model".into()));
         return log;
@@ -338,7 +502,13 @@ fn additions(m: &mut Model) -> Map<String, Value> {
             let t = ids(m, "SELECT id FROM wall_type LIMIT 1").first().copied();
             let t = match t {
                 Some(t) => t,
-                None => match m.add_wall_type("Corpus 200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]) {
+                None => match m.add_wall_type(
+                    "Corpus 200",
+                    &[LayerSpec {
+                        material: "Concrete".into(),
+                        thickness: 0.2,
+                    }],
+                ) {
                     Ok(t) => t,
                     Err(er) => {
                         step(&mut log, "wall_type", Err(er.to_string()));
@@ -349,56 +519,146 @@ fn additions(m: &mut Model) -> Map<String, Value> {
             ((0.0, 0.0), (5.0, 0.0), 3.0, t, None)
         }
     };
-    log.insert("host".into(), json!(if wid.is_some() { "imported wall" } else { "none (fresh)" }));
+    log.insert(
+        "host".into(),
+        json!(if wid.is_some() {
+            "imported wall"
+        } else {
+            "none (fresh)"
+        }),
+    );
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let len = (dx * dx + dy * dy).sqrt().max(1e-9);
     let (nx, ny) = (-dy / len, dx / len);
     let h = if h > 0.5 { h } else { 3.0 };
-    step(&mut log, "wall", guard(|| e(m.add_wall(&WallSpec {
-        a: b, b: (b.0 + nx * 3.0, b.1 + ny * 3.0), level, base_offset: 0.0, height: h, wall_type: wt, offset0: None,
-    }))));
+    step(
+        &mut log,
+        "wall",
+        guard(|| {
+            e(m.add_wall(&WallSpec {
+                a: b,
+                b: (b.0 + nx * 3.0, b.1 + ny * 3.0),
+                level,
+                base_offset: 0.0,
+                height: h,
+                wall_type: wt,
+                offset0: None,
+            }))
+        }),
+    );
     if let Some(w) = wid {
-        step(&mut log, "door", guard(|| e(m.add_opening(w, &OpeningSpec {
-            along: (len / 2.0 - 0.45).max(0.05), width: 0.9_f64.min(len * 0.5), sill: 0.0, height: 2.1_f64.min(h * 0.9), kind: "door".into(),
-        }))));
-        step(&mut log, "dimension", guard(|| e(m.add_dim(&DimSpec {
-            level, kind: DimKind::Linear,
-            refs: vec![DimRef::WallEnd { wall: w, face: 0, end: 0 }, DimRef::WallEnd { wall: w, face: 0, end: 1 }],
-            dir: (0.0, 0.0), side: 1.0, offset: 1.0, tier: 0, auto: false,
-        }))));
+        step(
+            &mut log,
+            "door",
+            guard(|| {
+                e(m.add_opening(
+                    w,
+                    &OpeningSpec {
+                        along: (len / 2.0 - 0.45).max(0.05),
+                        width: 0.9_f64.min(len * 0.5),
+                        sill: 0.0,
+                        height: 2.1_f64.min(h * 0.9),
+                        kind: "door".into(),
+                    },
+                ))
+            }),
+        );
+        step(
+            &mut log,
+            "dimension",
+            guard(|| {
+                e(m.add_dim(&DimSpec {
+                    level,
+                    kind: DimKind::Linear,
+                    refs: vec![
+                        DimRef::WallEnd {
+                            wall: w,
+                            face: 0,
+                            end: 0,
+                        },
+                        DimRef::WallEnd {
+                            wall: w,
+                            face: 0,
+                            end: 1,
+                        },
+                    ],
+                    dir: (0.0, 0.0),
+                    side: 1.0,
+                    offset: 1.0,
+                    tier: 0,
+                    auto: false,
+                }))
+            }),
+        );
     }
     let st = ids(m, "SELECT id FROM slab_type LIMIT 1").first().copied();
     let st = match st {
         Some(s) => Ok(s),
-        None => m.add_slab_type("Corpus slab 200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).map_err(|e| e.to_string()),
+        None => m
+            .add_slab_type(
+                "Corpus slab 200",
+                &[LayerSpec {
+                    material: "Concrete".into(),
+                    thickness: 0.2,
+                }],
+            )
+            .map_err(|e| e.to_string()),
     };
     let (x0, x1) = (a.0.min(b.0) - 1.0, a.0.max(b.0) + 1.0);
     let (y0, y1) = (a.1.min(b.1) - 1.0, a.1.max(b.1) + 1.0);
-    step(&mut log, "slab", guard(|| {
-        let st = st.clone()?;
-        e(m.add_slab(&SlabSpec { level, slab_type: st, offset: 0.0, outer: vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1)], holes: vec![] }))
-    }));
-    step(&mut log, "room", guard(|| e(m.add_room(&RoomSpec {
-        level, name: "Corpus room".into(), number: "C1".into(),
-        point: ((a.0 + b.0) / 2.0 + nx * 0.5, (a.1 + b.1) / 2.0 + ny * 0.5), height: h,
-    }))));
+    step(
+        &mut log,
+        "slab",
+        guard(|| {
+            let st = st.clone()?;
+            e(m.add_slab(&SlabSpec {
+                level,
+                slab_type: st,
+                offset: 0.0,
+                outer: vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1)],
+                holes: vec![],
+            }))
+        }),
+    );
+    step(
+        &mut log,
+        "room",
+        guard(|| {
+            e(m.add_room(&RoomSpec {
+                level,
+                name: "Corpus room".into(),
+                number: "C1".into(),
+                point: ((a.0 + b.0) / 2.0 + nx * 0.5, (a.1 + b.1) / 2.0 + ny * 0.5),
+                height: h,
+            }))
+        }),
+    );
     log
 }
 
 fn run(path: &Path) -> Value {
     let mut rec = Map::new();
     rec.insert("file".into(), json!(path.to_string_lossy()));
-    rec.insert("size".into(), json!(std::fs::metadata(path).map(|m| m.len()).unwrap_or(0)));
+    rec.insert(
+        "size".into(),
+        json!(std::fs::metadata(path).map(|m| m.len()).unwrap_or(0)),
+    );
     let work = std::env::temp_dir().join(format!("ddc-corpus90-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&work);
     let mut m = Model::open(":memory:").unwrap();
     let t = Instant::now();
     let imp = guard(|| import(&mut m, path, &work.join("bridge")));
-    rec.insert("import_secs".into(), json!((t.elapsed().as_secs_f64() * 1000.0).round() / 1000.0));
+    rec.insert(
+        "import_secs".into(),
+        json!((t.elapsed().as_secs_f64() * 1000.0).round() / 1000.0),
+    );
     let (warnings, skipped, extra) = match imp {
         Ok(x) => x,
         Err(er) => {
-            rec.insert("import".into(), json!(er.chars().take(400).collect::<String>()));
+            rec.insert(
+                "import".into(),
+                json!(er.chars().take(400).collect::<String>()),
+            );
             return Value::Object(rec);
         }
     };
@@ -406,7 +666,9 @@ fn run(path: &Path) -> Value {
     rec.insert("report".into(), extra);
     let mut codes: BTreeMap<String, usize> = BTreeMap::new();
     for w in &warnings {
-        *codes.entry(w.split(':').next().unwrap_or(w).trim().to_string()).or_default() += 1;
+        *codes
+            .entry(w.split(':').next().unwrap_or(w).trim().to_string())
+            .or_default() += 1;
     }
     rec.insert("warnings".into(), json!(codes));
     rec.insert("skipped".into(), json!(skipped));
@@ -420,20 +682,44 @@ fn run(path: &Path) -> Value {
     rec.insert("mesh".into(), json!(mesh));
     rec.insert("drawing".into(), json!(drawing));
     rec.insert("skipped_total".into(), json!(skip));
-    rec.insert("native_pct".into(), json!(if total > 0 { (1000.0 * native as f64 / total as f64).round() / 10.0 } else { -1.0 }));
+    rec.insert(
+        "native_pct".into(),
+        json!(if total > 0 {
+            (1000.0 * native as f64 / total as f64).round() / 10.0
+        } else {
+            -1.0
+        }),
+    );
     let mut mesh_cat = BTreeMap::new();
-    if let Ok(mut st) = m.sql().prepare("SELECT category, count(*) FROM mesh GROUP BY category") {
-        for (k, n) in st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))).unwrap().flatten() {
+    if let Ok(mut st) = m
+        .sql()
+        .prepare("SELECT category, count(*) FROM mesh GROUP BY category")
+    {
+        for (k, n) in st
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))
+            .unwrap()
+            .flatten()
+        {
             mesh_cat.insert(k, n);
         }
     }
     rec.insert("mesh_categories".into(), json!(mesh_cat));
     rec.insert("counts".into(), json!(c));
-    rec.insert("unrendered".into(), match guard(|| Ok(unrendered(&m))) {
-        Ok(u) => Value::Object(u),
-        Err(er) => json!(er),
-    });
-    rec.insert("integrity_issues".into(), json!(guard(|| m.check_integrity().map(|v| v.len()).map_err(|e| e.to_string())).unwrap_or(usize::MAX)));
+    rec.insert(
+        "unrendered".into(),
+        match guard(|| Ok(unrendered(&m))) {
+            Ok(u) => Value::Object(u),
+            Err(er) => json!(er),
+        },
+    );
+    rec.insert(
+        "integrity_issues".into(),
+        json!(guard(|| m
+            .check_integrity()
+            .map(|v| v.len())
+            .map_err(|e| e.to_string()))
+        .unwrap_or(usize::MAX)),
+    );
 
     // edits, then undo everything back to the imported state
     let base = dump(&m);
@@ -463,13 +749,28 @@ fn run(path: &Path) -> Value {
         let r = Model::open(file.to_str().unwrap()).map_err(|e| e.to_string())?;
         Ok(diff(&before, &dump(&r)))
     });
-    rec.insert("save_reopen".into(), match sv {
-        Ok(d) => json!({"exact": d.is_empty(), "diff": d.iter().take(8).collect::<Vec<_>>()}),
-        Err(er) => json!({"error": er}),
-    });
+    rec.insert(
+        "save_reopen".into(),
+        match sv {
+            Ok(d) => json!({"exact": d.is_empty(), "diff": d.iter().take(8).collect::<Vec<_>>()}),
+            Err(er) => json!({"error": er}),
+        },
+    );
 
     // export IFC → re-import → counts stable
-    let key = ["wall", "opening", "slab", "room", "curtain_wall", "level", "comp", "col", "beam", "roof", "stair"];
+    let key = [
+        "wall",
+        "opening",
+        "slab",
+        "room",
+        "curtain_wall",
+        "level",
+        "comp",
+        "col",
+        "beam",
+        "roof",
+        "stair",
+    ];
     let ex = guard(|| {
         let t = Instant::now();
         let text = ifc::export_ifc(&m)?;
@@ -481,15 +782,23 @@ fn run(path: &Path) -> Value {
         let (a, b) = (counts(&m), counts(&r));
         let mut diffs = Map::new();
         for k in key {
-            let (x, y) = (a.get(k).copied().unwrap_or(0), b.get(k).copied().unwrap_or(0));
+            let (x, y) = (
+                a.get(k).copied().unwrap_or(0),
+                b.get(k).copied().unwrap_or(0),
+            );
             if x != y {
                 diffs.insert(k.into(), json!([x, y]));
             }
         }
         let lost_mesh = a.get("mesh").copied().unwrap_or(0);
-        Ok(json!({"bytes": text.len(), "secs": (secs * 1000.0).round() / 1000.0, "stable": diffs.is_empty(), "diff": diffs, "mesh_in_model": lost_mesh, "mesh_after": b.get("mesh").copied().unwrap_or(0)}))
+        Ok(
+            json!({"bytes": text.len(), "secs": (secs * 1000.0).round() / 1000.0, "stable": diffs.is_empty(), "diff": diffs, "mesh_in_model": lost_mesh, "mesh_after": b.get("mesh").copied().unwrap_or(0)}),
+        )
     });
-    rec.insert("ifc_roundtrip".into(), ex.unwrap_or_else(|er| json!({"error": er})));
+    rec.insert(
+        "ifc_roundtrip".into(),
+        ex.unwrap_or_else(|er| json!({"error": er})),
+    );
     let _ = std::fs::remove_dir_all(&work);
     Value::Object(rec)
 }

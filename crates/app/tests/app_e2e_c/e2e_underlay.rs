@@ -145,10 +145,7 @@ fn run_file(path: &Path) {
 #[test]
 #[ignore = "corpus"]
 fn e2e_underlay_corpus_dwg() {
-    heavy(
-        "DDC_E2E_DWG",
-        "",
-    );
+    heavy("DDC_E2E_DWG", "");
 }
 
 // CORPUS_90 lists no .dxf sample: DDC_E2E_DXF must be set to run this one

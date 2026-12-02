@@ -75,9 +75,15 @@ fn file_units_are_the_default() {
     );
     assert_eq!(h.unit, SurveyUnit::Ft);
     let c = dlg(xyz("# units: cm\n0 0 100\n2000 0 150\n"));
-    assert_eq!((c.unit, c.guess.source), (SurveyUnit::Cm, UnitSource::Header));
+    assert_eq!(
+        (c.unit, c.guess.source),
+        (SurveyUnit::Cm, UnitSource::Header)
+    );
     let d = dlg(dxf_point_mm(Some("4")));
-    assert_eq!((d.unit, d.guess.source), (SurveyUnit::Mm, UnitSource::Header));
+    assert_eq!(
+        (d.unit, d.guess.source),
+        (SurveyUnit::Mm, UnitSource::Header)
+    );
     let f = dlg(dxf_point_mm(Some("2")));
     assert_eq!(f.unit, SurveyUnit::Ft, "$INSUNITS beats the extent");
 }
@@ -85,11 +91,20 @@ fn file_units_are_the_default() {
 #[test]
 fn mm_survey_is_suggested_as_mm_never_silently() {
     let d = dlg(xyz(MM_SURVEY));
-    assert_eq!((d.unit, d.guess.source), (SurveyUnit::Mm, UnitSource::Extent));
+    assert_eq!(
+        (d.unit, d.guess.source),
+        (SurveyUnit::Mm, UnitSource::Extent)
+    );
     let m = dlg(xyz("x y z\n0 0 1\n20 0 1.5\n0 15 2\n"));
-    assert_eq!((m.unit, m.guess.source), (SurveyUnit::M, UnitSource::Extent));
+    assert_eq!(
+        (m.unit, m.guess.source),
+        (SurveyUnit::M, UnitSource::Extent)
+    );
     let x = dlg(dxf_point_mm(None));
-    assert_eq!((x.unit, x.guess.source), (SurveyUnit::Mm, UnitSource::Extent));
+    assert_eq!(
+        (x.unit, x.guess.source),
+        (SurveyUnit::Mm, UnitSource::Extent)
+    );
     // the source is always said
     assert_eq!(
         source_text(d.guess, Lang::En),
@@ -99,7 +114,10 @@ fn mm_survey_is_suggested_as_mm_never_silently() {
         unit: SurveyUnit::UsFt,
         source: UnitSource::Header,
     };
-    assert_eq!(source_text(h, Lang::En), "The file names its units: US survey ft");
+    assert_eq!(
+        source_text(h, Lang::En),
+        "The file names its units: US survey ft"
+    );
     assert_ne!(source_text(h, Lang::Ru), source_text(h, Lang::En));
 }
 
@@ -148,10 +166,19 @@ fn import_applies_the_unit_in_one_undo_step() {
     let p = e.model.topo_points(id).unwrap();
     let far = p.iter().map(|q| q.1 .0).fold(0.0, f64::max);
     let top = p.iter().map(|q| q.1 .2).fold(0.0, f64::max);
-    assert!((far - 20.0).abs() < 1e-9 && (top - 2.0).abs() < 1e-9, "{far} {top}");
-    assert!(e.model.site().unwrap().base.0 == 0.0, "a local survey is not shifted");
+    assert!(
+        (far - 20.0).abs() < 1e-9 && (top - 2.0).abs() < 1e-9,
+        "{far} {top}"
+    );
+    assert!(
+        e.model.site().unwrap().base.0 == 0.0,
+        "a local survey is not shifted"
+    );
     e.undo();
-    assert!(e.model.toposolids().unwrap().is_empty(), "one undo removes it");
+    assert!(
+        e.model.toposolids().unwrap().is_empty(),
+        "one undo removes it"
+    );
     assert!(!e.can_undo(), "the import was a single step");
 }
 
@@ -172,5 +199,8 @@ fn unit_strings_exist_in_both_languages() {
             assert_ne!(crate::tr_in(lang, k, &[]), *k, "{k} missing in {lang:?}");
         }
     }
-    assert_eq!(crate::tr_in(Lang::Ru, unit_key(SurveyUnit::Mm), &[]), "\u{43c}\u{43c}");
+    assert_eq!(
+        crate::tr_in(Lang::Ru, unit_key(SurveyUnit::Mm), &[]),
+        "\u{43c}\u{43c}"
+    );
 }

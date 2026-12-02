@@ -24,9 +24,13 @@ pub enum Protocol {
 pub enum AuthKind {
     None,
     Bearer,
-    Header { name: String },
+    Header {
+        name: String,
+    },
     /// The key goes as the query parameter `name`; the stored address never holds it.
-    Query { name: String },
+    Query {
+        name: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -171,7 +175,12 @@ pub fn free_id(existing: &[String]) -> String {
 /// The editor's settings folder (`<config>/ddc-editor`), shared by the window and the CLI.
 pub fn default_data_dir() -> Option<PathBuf> {
     let env = |k: &str| std::env::var_os(k);
-    data_dir_from(env("APPDATA"), env("XDG_CONFIG_HOME"), env("HOME"), env("USERPROFILE"))
+    data_dir_from(
+        env("APPDATA"),
+        env("XDG_CONFIG_HOME"),
+        env("HOME"),
+        env("USERPROFILE"),
+    )
 }
 
 /// `APPDATA`, else `XDG_CONFIG_HOME`, else `<home>/.config`. An empty or relative value is
@@ -183,9 +192,11 @@ pub fn data_dir_from(
     userprofile: Option<std::ffi::OsString>,
 ) -> Option<PathBuf> {
     let abs = |v: Option<std::ffi::OsString>| v.map(PathBuf::from).filter(|p| p.is_absolute());
-    let base = abs(appdata)
-        .or_else(|| abs(xdg))
-        .or_else(|| abs(home).or_else(|| abs(userprofile)).map(|h| h.join(".config")))?;
+    let base = abs(appdata).or_else(|| abs(xdg)).or_else(|| {
+        abs(home)
+            .or_else(|| abs(userprofile))
+            .map(|h| h.join(".config"))
+    })?;
     Some(base.join("ddc-editor"))
 }
 
@@ -312,13 +323,17 @@ pub fn url_origin(url: &str) -> String {
     match t.split_once("://") {
         Some((scheme, rest)) => {
             let authority = cut(rest);
-            let host = authority.rsplit_once('@').map_or(authority.as_str(), |(_, h)| h);
+            let host = authority
+                .rsplit_once('@')
+                .map_or(authority.as_str(), |(_, h)| h);
             format!("{scheme}://{host}")
         }
         // no scheme: `user:pass@host` still loses its userinfo
         None => {
             let authority = cut(t);
-            let host = authority.rsplit_once('@').map_or(authority.as_str(), |(_, h)| h);
+            let host = authority
+                .rsplit_once('@')
+                .map_or(authority.as_str(), |(_, h)| h);
             crate::secret::redact_url_secrets(host)
         }
     }
@@ -426,7 +441,10 @@ pub fn adopt_url_param(p: &mut Profile, param: Option<&str>, used: bool) {
 /// keys, so a profile with a credential-like header or an address carrying a key is
 /// refused instead of written.
 pub fn save_profiles(data_dir: &Path, profiles: &[Profile]) -> io::Result<()> {
-    if profiles.iter().any(|p| split_url_secret(&p.base_url).is_some()) {
+    if profiles
+        .iter()
+        .any(|p| split_url_secret(&p.base_url).is_some())
+    {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "the service address carries a key: put it in the key field instead",
@@ -539,13 +557,26 @@ mod tests {
             ("x-version".to_string(), "2023-06-01".to_string()),
             ("x-request-source".to_string(), "desktop-editor".to_string()),
             // an id under an id-like name, as dense as a key, is still an id
-            ("x-organization".to_string(), "org-Qz7fixtureR115aXk2Lp9W".to_string()),
-            ("x-project".to_string(), "fixture0r115a0project0id0not0a0key".to_string()),
+            (
+                "x-organization".to_string(),
+                "org-Qz7fixtureR115aXk2Lp9W".to_string(),
+            ),
+            (
+                "x-project".to_string(),
+                "fixture0r115a0project0id0not0a0key".to_string(),
+            ),
         ];
         save_profiles(&d, &[p.clone()]).unwrap();
-        assert_eq!(load_profiles(&d).unwrap(), vec![p], "a plain header is kept");
+        assert_eq!(
+            load_profiles(&d).unwrap(),
+            vec![p],
+            "a plain header is kept"
+        );
         for (name, value) in [("x-organization", FAKE_SK), ("x-project", FAKE_BEARER)] {
-            assert!(header_is_secret(name, value), "a key-shaped value under {name}");
+            assert!(
+                header_is_secret(name, value),
+                "a key-shaped value under {name}"
+            );
         }
     }
 
@@ -568,10 +599,18 @@ mod tests {
             std::fs::create_dir_all(d.join("_archive").join(stamp(s))).unwrap();
         }
         assert!(archive_damaged(&d).is_err());
-        assert_eq!(std::fs::read_to_string(profiles_path(&d)).unwrap(), text, "left as is");
+        assert_eq!(
+            std::fs::read_to_string(profiles_path(&d)).unwrap(),
+            text,
+            "left as is"
+        );
         for f in all_files(&d.join("_archive")) {
             let t = String::from_utf8_lossy(&std::fs::read(&f).unwrap()).to_string();
-            assert!(!t.contains(FAKE_SK), "{} holds the fixture key", f.display());
+            assert!(
+                !t.contains(FAKE_SK),
+                "{} holds the fixture key",
+                f.display()
+            );
         }
     }
 
@@ -617,14 +656,22 @@ mod tests {
         assert!(name.contains("may-hold-keys"), "{name}");
         assert!(!profiles_path(&d).exists(), "moved, not copied");
         let files = all_files(&d);
-        assert_eq!(files, vec![got.path.clone()], "only the archived copy is left");
+        assert_eq!(
+            files,
+            vec![got.path.clone()],
+            "only the archived copy is left"
+        );
         let bearer = FAKE_BEARER.trim_start_matches("Bearer ");
         for f in &files {
             let t = String::from_utf8_lossy(&std::fs::read(f).unwrap()).to_string();
             for fake in [HDR, ADDR, JWT, bearer, FAKE_SK] {
                 assert!(!t.contains(fake), "{} keeps a fixture key", f.display());
             }
-            for kept in ["Office server", "https://models.example.test/v1", "2023-06-01"] {
+            for kept in [
+                "Office server",
+                "https://models.example.test/v1",
+                "2023-06-01",
+            ] {
                 assert!(t.contains(kept), "{kept} is gone");
             }
         }
@@ -633,7 +680,10 @@ mod tests {
         let second = archive_damaged(&d).unwrap();
         assert_ne!(second.path, got.path);
         assert!(got.path.exists() && second.path.exists());
-        assert!(load_profiles(&d).unwrap().is_empty(), "the next start has an empty list");
+        assert!(
+            load_profiles(&d).unwrap().is_empty(),
+            "the next start has an empty list"
+        );
     }
 
     const FAKE: &str = "SECRETSECRET";
@@ -652,7 +702,9 @@ mod tests {
             assert_eq!(e.kind(), io::ErrorKind::InvalidInput, "{url}");
             assert!(e.to_string().contains("key field") && !e.to_string().contains(FAKE));
         }
-        assert!(!std::fs::read_to_string(profiles_path(&d)).unwrap_or_default().contains(FAKE));
+        assert!(!std::fs::read_to_string(profiles_path(&d))
+            .unwrap_or_default()
+            .contains(FAKE));
     }
 
     #[test]
@@ -685,14 +737,24 @@ mod tests {
 
     #[test]
     fn lifted_query_key_with_bearer_auth() {
-        for auth in [AuthKind::Bearer, AuthKind::Header { name: "x-api-key".into() }] {
+        for auth in [
+            AuthKind::Bearer,
+            AuthKind::Header {
+                name: "x-api-key".into(),
+            },
+        ] {
             let mut p = fake::profile();
             p.auth = auth;
             p.base_url = format!("https://h.test/v1?x=1&api_key={FAKE}");
             let k = lift_url_secret(&mut p).unwrap();
             assert_eq!(k.expose(), FAKE);
             assert_eq!(p.base_url, "https://h.test/v1?x=1");
-            assert_eq!(p.auth, AuthKind::Query { name: "api_key".into() });
+            assert_eq!(
+                p.auth,
+                AuthKind::Query {
+                    name: "api_key".into()
+                }
+            );
             assert!(!format!("{p:?}").contains(FAKE));
         }
         // a key from the user part of the address keeps the chosen key mode
@@ -745,7 +807,10 @@ mod data_dir_tests {
     #[test]
     fn linux_prefers_xdg_then_home_config() {
         let x = if cfg!(windows) { r"C:\x" } else { "/x" };
-        assert_eq!(data_dir_from(None, o(x), o(H), None), Some(PathBuf::from(x).join("ddc-editor")));
+        assert_eq!(
+            data_dir_from(None, o(x), o(H), None),
+            Some(PathBuf::from(x).join("ddc-editor"))
+        );
         assert_eq!(
             data_dir_from(None, None, o(H), None),
             Some(PathBuf::from(H).join(".config").join("ddc-editor"))

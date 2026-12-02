@@ -85,7 +85,10 @@ fn dump(m: &Model) -> Vec<(String, Vec<String>)> {
     for t in tables {
         let mut v = vec![];
         let mut q = db
-            .prepare(&format!("SELECT * FROM \"{t}\" ORDER BY {}", row_order(db, &t)))
+            .prepare(&format!(
+                "SELECT * FROM \"{t}\" ORDER BY {}",
+                row_order(db, &t)
+            ))
             .unwrap();
         let n = q.column_count();
         // the stamp of a journal row is a nonce: a replay writes another one
@@ -136,10 +139,7 @@ fn diff(a: &[(String, Vec<String>)], b: &[(String, Vec<String>)]) -> String {
     let mut s = String::new();
     for (x, y) in a.iter().zip(b) {
         if x != y {
-            s += &format!(
-                "\n[{}]\n  now: {:?}\n  want: {:?}",
-                x.0, x.1, y.1
-            );
+            s += &format!("\n[{}]\n  now: {:?}\n  want: {:?}", x.0, x.1, y.1);
         }
     }
     s
@@ -499,7 +499,10 @@ fn random_sequences_undo_and_redo_exactly() {
 }
 
 fn steps_env(default: usize) -> usize {
-    std::env::var("DDC_UNDO_STEPS").ok().and_then(|s| s.parse().ok()).unwrap_or(default)
+    std::env::var("DDC_UNDO_STEPS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(default)
 }
 
 /// R11: 500 random commands, every step hashed, a full undo back to the initial state through
@@ -507,8 +510,13 @@ fn steps_env(default: usize) -> usize {
 /// failure is reproducible; `DDC_UNDO_LONG` sets the seed count (default 3).
 #[test]
 fn five_hundred_commands_undo_to_the_start_and_redo_to_the_end() {
-    let n: u64 = std::env::var("DDC_UNDO_LONG").ok().and_then(|s| s.parse().ok()).unwrap_or(3);
-    let only: Option<u64> = std::env::var("DDC_UNDO_SEED").ok().and_then(|s| s.parse().ok());
+    let n: u64 = std::env::var("DDC_UNDO_LONG")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(3);
+    let only: Option<u64> = std::env::var("DDC_UNDO_SEED")
+        .ok()
+        .and_then(|s| s.parse().ok());
     let t = std::time::Instant::now();
     let mut applied = 0;
     for s in 0..n {
@@ -517,6 +525,12 @@ fn five_hundred_commands_undo_to_the_start_and_redo_to_the_end() {
         }
         applied += run_seq(1000 + s, steps_env(500));
     }
-    assert!(applied >= 100 * n as usize / 4, "too few of the random commands applied: {applied}");
-    eprintln!("UNDO500 seeds={n} applied_ops={applied} secs={:.1}", t.elapsed().as_secs_f64());
+    assert!(
+        applied >= 100 * n as usize / 4,
+        "too few of the random commands applied: {applied}"
+    );
+    eprintln!(
+        "UNDO500 seeds={n} applied_ops={applied} secs={:.1}",
+        t.elapsed().as_secs_f64()
+    );
 }

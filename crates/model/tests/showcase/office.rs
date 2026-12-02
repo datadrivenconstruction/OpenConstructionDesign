@@ -7,13 +7,15 @@
 //! and schedules.
 
 use ddc_model::{
-    CompHost, CompSpec, DimKind, DimRef, DimSpec, GridSpec, MepDomain, MepSection, MepShape,
-    Model, PVal, ParamSet, ParamSpec, ParamType, PipeMaterial, RailingHost, RailingSpec, RoofKind,
+    CompHost, CompSpec, DimKind, DimRef, DimSpec, GridSpec, MepDomain, MepSection, MepShape, Model,
+    PVal, ParamSet, ParamSpec, ParamType, PipeMaterial, RailingHost, RailingSpec, RoofKind,
     RoofSpec, RoomSpec, RunSpec, SchedulePlace, SectionSpec, SheetDef, SlabSpec, StairSpec,
     SystemKind, TagCat, ViewKind, ViewRef, ViewportDef, DEFAULT_CUT,
 };
 
-use super::{door, ensure_material, hole, lib_type, rect, ring, slab_type, wall, wall_type, window};
+use super::{
+    door, ensure_material, hole, lib_type, rect, ring, slab_type, wall, wall_type, window,
+};
 
 const W: f64 = 24.0;
 const D: f64 = 14.0;
@@ -29,11 +31,13 @@ pub fn build(m: &mut Model) {
         .collect();
     for (k, name) in ["A", "B", "C", "D", "E"].iter().enumerate() {
         let x = 6.0 * k as f64;
-        m.add_grid(&GridSpec::line(name, (x, -2.0), (x, D + 2.0))).unwrap();
+        m.add_grid(&GridSpec::line(name, (x, -2.0), (x, D + 2.0)))
+            .unwrap();
     }
     for (k, name) in ["1", "2", "3"].iter().enumerate() {
         let y = 7.0 * k as f64;
-        m.add_grid(&GridSpec::line(name, (-2.0, y), (W + 2.0, y))).unwrap();
+        m.add_grid(&GridSpec::line(name, (-2.0, y), (W + 2.0, y)))
+            .unwrap();
     }
 
     let ext = wall_type(
@@ -102,7 +106,12 @@ pub fn build(m: &mut Model) {
     ensure_material(m, "Steel");
     for k in 0..2 {
         let st = m
-            .add_stair(&StairSpec::straight(levels[k], levels[k + 1], (0.6, 6.4), 0.0))
+            .add_stair(&StairSpec::straight(
+                levels[k],
+                levels[k + 1],
+                (0.6, 6.4),
+                0.0,
+            ))
             .unwrap();
         m.add_stair_railings(
             st,
@@ -119,10 +128,15 @@ pub fn build(m: &mut Model) {
 
 /// Ring, corridor walls, partitions, doors, windows and rooms of one storey.
 fn storey(m: &mut Model, lv: i64, k: usize, (ext, int, part, core): (i64, i64, i64, i64)) {
-    let ring_ids = m.add_walls(&ring(lv, ext, &rect(0.0, 0.0, W, D), STOREY)).unwrap();
+    let ring_ids = m
+        .add_walls(&ring(lv, ext, &rect(0.0, 0.0, W, D), STOREY))
+        .unwrap();
     let corr: Vec<i64> = [CORR.0, CORR.1]
         .iter()
-        .map(|&y| m.add_wall(&wall(lv, int, (0.0, y), (W, y), STOREY)).unwrap())
+        .map(|&y| {
+            m.add_wall(&wall(lv, int, (0.0, y), (W, y), STOREY))
+                .unwrap()
+        })
         .collect();
     let mut parts = vec![];
     for x in [6.0, 12.0, 18.0] {
@@ -132,7 +146,8 @@ fn storey(m: &mut Model, lv: i64, k: usize, (ext, int, part, core): (i64, i64, i
     m.add_walls(&parts).unwrap();
     // a concrete core wall closes the stair end of the corridor on the upper storeys
     if k > 0 {
-        m.add_wall(&wall(lv, core, (6.0, CORR.0), (6.0, CORR.1), STOREY)).unwrap();
+        m.add_wall(&wall(lv, core, (6.0, CORR.0), (6.0, CORR.1), STOREY))
+            .unwrap();
     }
     // south (ring 0) and north (ring 2) facades: two windows per 6 m bay
     for &w in [ring_ids[0], ring_ids[2]].iter() {
@@ -146,11 +161,13 @@ fn storey(m: &mut Model, lv: i64, k: usize, (ext, int, part, core): (i64, i64, i
     if k == 0 {
         m.add_opening(ring_ids[1], &door(6.5, 1.0)).unwrap();
     } else {
-        m.add_opening(ring_ids[1], &window(6.4, 1.2, 0.9, 1.5)).unwrap();
+        m.add_opening(ring_ids[1], &window(6.4, 1.2, 0.9, 1.5))
+            .unwrap();
     }
     for &w in &corr {
         for bay in 0..4 {
-            m.add_opening(w, &door(6.0 * bay as f64 + 2.5, 0.9)).unwrap();
+            m.add_opening(w, &door(6.0 * bay as f64 + 2.5, 0.9))
+                .unwrap();
         }
     }
     let base = 100 * (k as i64 + 1);
@@ -166,7 +183,11 @@ fn storey(m: &mut Model, lv: i64, k: usize, (ext, int, part, core): (i64, i64, i
         for (j, y) in [3.0, 11.0].iter().enumerate() {
             rooms.push(RoomSpec {
                 level: lv,
-                name: if bay == 0 && j == 0 { "Meeting".into() } else { "Office".into() },
+                name: if bay == 0 && j == 0 {
+                    "Meeting".into()
+                } else {
+                    "Office".into()
+                },
                 number: format!("{}", base + 1 + 2 * bay as i64 + j as i64),
                 point: (x, *y),
                 height: STOREY - 0.3,
@@ -192,8 +213,13 @@ fn mep(m: &mut Model, levels: &[i64]) {
         ))
         .unwrap();
         let branch = MepSection::new(MepDomain::Duct, MepShape::Round { d: 0.2 });
-        m.add_mep_run(&RunSpec::new(sa, lv, branch, vec![(9.0, 7.0, z), (9.0, 4.0, z)]))
-            .unwrap();
+        m.add_mep_run(&RunSpec::new(
+            sa,
+            lv,
+            branch,
+            vec![(9.0, 7.0, z), (9.0, 4.0, z)],
+        ))
+        .unwrap();
     }
     let main = RunSpec::pipe(
         cw,
@@ -265,7 +291,10 @@ fn params(m: &mut Model, ext: i64) {
     }];
     let comps: Vec<i64> = {
         let mut st = m.sql().prepare("SELECT id FROM comp ORDER BY id").unwrap();
-        st.query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect()
+        st.query_map([], |r| r.get(0))
+            .unwrap()
+            .map(|x| x.unwrap())
+            .collect()
     };
     for (k, id) in comps.into_iter().enumerate() {
         sets.push(ParamSet {
@@ -292,8 +321,14 @@ fn annotations(m: &mut Model, levels: &[i64]) {
         level: l1,
         kind: DimKind::Linear,
         refs: vec![
-            DimRef::AxisEnd { wall: south, end: 0 },
-            DimRef::AxisEnd { wall: south, end: 1 },
+            DimRef::AxisEnd {
+                wall: south,
+                end: 0,
+            },
+            DimRef::AxisEnd {
+                wall: south,
+                end: 1,
+            },
         ],
         dir: (0.0, 0.0),
         side: -1.0,
@@ -313,7 +348,9 @@ fn annotations(m: &mut Model, levels: &[i64]) {
         })
         .unwrap();
 
-    let plans = m.add_sheet(&SheetDef::new("A-101", "Ground floor plan")).unwrap();
+    let plans = m
+        .add_sheet(&SheetDef::new("A-101", "Ground floor plan"))
+        .unwrap();
     m.add_viewport(&ViewportDef {
         sheet: plans,
         view: ViewRef::Plan {

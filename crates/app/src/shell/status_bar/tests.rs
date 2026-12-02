@@ -48,7 +48,10 @@ fn narrow_bar_drops_the_hint_before_any_label() {
     // wide: everything, the hint whole
     for w in [1920.0, 2560.0] {
         let x = f(w);
-        assert!(x.hint == 520.0 && x.coords && x.labels && x.compacted == 0, "{w}: {x:?}");
+        assert!(
+            x.hint == 520.0 && x.coords && x.labels && x.compacted == 0,
+            "{w}: {x:?}"
+        );
     }
     // 1280: the hint is cut, every label stays
     let x = f(1280.0);
@@ -60,7 +63,10 @@ fn narrow_bar_drops_the_hint_before_any_label() {
     let mut w = 2560.0;
     while w >= 300.0 {
         let x = f(w);
-        assert!(x.compacted == 0 || (x.hint == 0.0 && !x.coords), "w {w}: {x:?}");
+        assert!(
+            x.compacted == 0 || (x.hint == 0.0 && !x.coords),
+            "w {w}: {x:?}"
+        );
         w -= 8.0;
     }
     let tiny = f(300.0);
@@ -76,7 +82,10 @@ fn compaction_goes_right_to_left() {
         let f = fit(w, &n);
         assert!(f.compacted >= prev, "w {w}");
         let last = n.right.len() - 1;
-        assert!(f.label_at(0) || f.compacted == n.right.len(), "w {w}: first label lost early");
+        assert!(
+            f.label_at(0) || f.compacted == n.right.len(),
+            "w {w}: first label lost early"
+        );
         assert_eq!(f.label_at(last), f.compacted == 0);
         prev = f.compacted;
         w -= 8.0;
@@ -94,7 +103,10 @@ fn zones_never_overlap_and_keep_the_order() {
             assert!(f.used() <= w + 0.01, "w {w}: {f:?} uses {}", f.used());
             // what stays is always a prefix of the drop order
             assert!(f.hint == 0.0 || f.coords, "w {w}: hint without cursor");
-            assert!(f.compacted == 0 || !f.coords, "w {w}: label lost before the cursor");
+            assert!(
+                f.compacted == 0 || !f.coords,
+                "w {w}: label lost before the cursor"
+            );
             if let Some(p) = prev {
                 // a wider window never shows less
                 assert!(f.hint >= p.hint && f.coords >= p.coords && f.compacted <= p.compacted);
@@ -480,16 +492,32 @@ fn full_axes_toggle_runs_from_the_palette_and_not_from_a_key_press() {
     assert!(!a.prefs.full_axes && !a.ed.axes_pref, "off again");
     // the held key is bound for the list, but a press never toggles
     let none = egui::Modifiers::NONE;
-    assert_eq!(crate::quick::chord(&a, crate::plan_hud::FULL_AXES_KEY, none), None);
+    assert_eq!(
+        crate::quick::chord(&a, crate::plan_hud::FULL_AXES_KEY, none),
+        None
+    );
     crate::quick::rebuild_keys(&mut a);
-    assert_eq!(crate::quick::chord(&a, crate::plan_hud::FULL_AXES_KEY, none), None);
-    assert_eq!(a.quick.bind.chords_of(crate::plan_hud::FULL_AXES_CMD), ["F9"]);
+    assert_eq!(
+        crate::quick::chord(&a, crate::plan_hud::FULL_AXES_KEY, none),
+        None
+    );
+    assert_eq!(
+        a.quick.bind.chords_of(crate::plan_hud::FULL_AXES_CMD),
+        ["F9"]
+    );
     let ru_q = "\u{43f}\u{43e}\u{43b}\u{43d}\u{44b}\u{435}";
     for (lang, q) in [(Lang::En, "full axes"), (Lang::Ru, ru_q)] {
         let cat = Catalog::new(lang);
         let hit = ddc_ui::fuzzy::search(&a.sh.reg, &cat, q);
-        assert!(hit.iter().any(|c| c.id == crate::plan_hud::FULL_AXES_CMD), "{lang:?}");
-        for k in ["cmd.view.axes_full", "settings.axes_full_on", "status.axes_full.on"] {
+        assert!(
+            hit.iter().any(|c| c.id == crate::plan_hud::FULL_AXES_CMD),
+            "{lang:?}"
+        );
+        for k in [
+            "cmd.view.axes_full",
+            "settings.axes_full_on",
+            "status.axes_full.on",
+        ] {
             assert_ne!(cat.t(k), k, "{lang:?} {k}");
         }
         let tip = cat.tf("plan.hud.axes_tip", &[("key", "F9")]);
@@ -504,7 +532,10 @@ fn full_axes_shortcut_is_in_the_shortcut_list() {
     let bind = ddc_ui::keymap::Bindings::build(&a.sh.reg, &keys);
     let label = |id: &str| id.to_string();
     let rows = crate::quick::sheet::sheet_sections(&a.sh.reg, &bind, &label, "F9");
-    let hit = rows.iter().flat_map(|s| &s.rows).any(|r| r.id == "view.axes_full");
+    let hit = rows
+        .iter()
+        .flat_map(|s| &s.rows)
+        .any(|r| r.id == "view.axes_full");
     assert!(hit);
 }
 
@@ -572,14 +603,23 @@ fn level_returns_to_the_bar_while_a_tool_is_active() {
 #[test]
 fn level_stays_in_the_bar_when_the_layout_has_no_option_bar() {
     let mut a = app();
-    assert!(gather(&mut a, 0.0).opt_level, "the default layout shows the option bar");
+    assert!(
+        gather(&mut a, 0.0).opt_level,
+        "the default layout shows the option bar"
+    );
     let mut ws = a.workspace();
     ws.id = "r101.palette".into();
     ws.surface = ddc_ui::workspace::Surface::PaletteOnly;
     a.layouts.push(ws);
     a.layout = "r101.palette".into();
-    assert_eq!(a.workspace().surface, ddc_ui::workspace::Surface::PaletteOnly);
-    assert!(!gather(&mut a, 0.0).opt_level, "idle, yet no option bar to show the level");
+    assert_eq!(
+        a.workspace().surface,
+        ddc_ui::workspace::Surface::PaletteOnly
+    );
+    assert!(
+        !gather(&mut a, 0.0).opt_level,
+        "idle, yet no option bar to show the level"
+    );
 }
 
 /// Hint sits right after the left zone at every width, in both languages, with and without a
@@ -656,7 +696,10 @@ fn controls_that_do_not_fit_move_to_the_overflow_menu_from_the_left() {
         assert!(f.hidden >= prev, "w {w}: a wider bar hid more");
         assert!(f.hidden < m, "w {w}: the last control must stay");
         if f.hidden > 0 {
-            assert!(f.compacted == m && !f.coords && f.hint == 0.0, "w {w}: {f:?}");
+            assert!(
+                f.compacted == m && !f.coords && f.hint == 0.0,
+                "w {w}: {f:?}"
+            );
             // the button and what stays fit whenever anything fits at all
             let shown = n.right[f.hidden..].iter().map(|s| s.compact).sum::<f32>();
             assert!(f.right >= BTN + shown, "w {w}: {f:?}");
@@ -677,7 +720,10 @@ fn f3_toggles_both_views() {
     a.view3d = false;
     assert!(a.run("view.snap_toggle"));
     let on = a.sbar.snap;
-    assert_eq!(a.view.e3.snaps_off, !on, "F3 in the plan reaches the 3D flag");
+    assert_eq!(
+        a.view.e3.snaps_off, !on,
+        "F3 in the plan reaches the 3D flag"
+    );
     a.view3d = true;
     assert!(a.run("e3d.snap"));
     assert_eq!(a.sbar.snap, !on, "the 3D command flips the plan flag too");
@@ -692,7 +738,9 @@ fn profile_reaches_3d() {
     sync(&mut a);
     assert_eq!(a.view.e3.profile, crate::snap::SnapProfile::COLUMN);
     let m = a.view.e3.profile.mask3(a.view.e3.mask);
-    assert!(!m.has(crate::edit3d::snap::SnapKind::Edge) && m.has(crate::edit3d::snap::SnapKind::Vertex));
+    assert!(
+        !m.has(crate::edit3d::snap::SnapKind::Edge) && m.has(crate::edit3d::snap::SnapKind::Vertex)
+    );
     // F3 writes the editor's state and both views follow
     a.ed.tool.snap_state.off = false;
     assert!(a.run("view.snap_toggle"));
@@ -708,7 +756,11 @@ fn profile_and_z_follow_the_active_tool_and_plane() {
     a.view.e3.tool = crate::edit3d::Tool::Select;
     a.view.e3.plane = crate::edit3d::plane::WorkPlane::level(1, 3.0);
     sync(&mut a);
-    assert_eq!(a.view.e3.profile, crate::snap::SnapProfile::ALL, "the plan tool's profile stays out of 3D");
+    assert_eq!(
+        a.view.e3.profile,
+        crate::snap::SnapProfile::ALL,
+        "the plan tool's profile stays out of 3D"
+    );
     assert_eq!(a.ed.tool.snap_state.z, 3.0);
     a.view3d = false;
     a.ed.elevation = 4.5;
@@ -717,7 +769,10 @@ fn profile_and_z_follow_the_active_tool_and_plane() {
     a.view3d = true;
     a.view.e3.tool = crate::edit3d::Tool::Create(crate::edit3d::create::Kind::Column);
     sync(&mut a);
-    assert_eq!(a.view.e3.profile, crate::elem::by_table("col").map_or(crate::snap::SnapProfile::ALL, |f| f.snap));
+    assert_eq!(
+        a.view.e3.profile,
+        crate::elem::by_table("col").map_or(crate::snap::SnapProfile::ALL, |f| f.snap)
+    );
 }
 
 #[test]
@@ -730,5 +785,8 @@ fn an_instruction_the_cursor_would_cut_reads_whole_without_the_cursor() {
     // an instruction that fits beside the cursor keeps it
     assert_eq!(instruction_whole(1280.0, &n, Some(cut.hint - 1.0)), cut);
     // nothing to gain: the cursor stays
-    assert_eq!(instruction_whole(1920.0, &need(300.0), Some(200.0)), fit(1920.0, &need(300.0)));
+    assert_eq!(
+        instruction_whole(1920.0, &need(300.0), Some(200.0)),
+        fit(1920.0, &need(300.0))
+    );
 }

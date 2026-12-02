@@ -201,7 +201,15 @@ mod tests {
     fn merge_overlap_adjacent_and_empty_ranges() {
         // touching and overlapping ranges fold, empty and inverted ones drop
         assert_eq!(
-            merge_ranges(vec![(4, 6), (0, 2), (2, 3), (5, 9), (7, 7), (12, 11), (9, 10)]),
+            merge_ranges(vec![
+                (4, 6),
+                (0, 2),
+                (2, 3),
+                (5, 9),
+                (7, 7),
+                (12, 11),
+                (9, 10)
+            ]),
             vec![(0, 3), (4, 10)]
         );
         assert_eq!(merge_ranges(vec![(0, 10), (2, 3)]), vec![(0, 10)]);
@@ -281,7 +289,12 @@ mod tests {
             assert!(src.contains("is_selected(i.elem)"), "{name}");
             assert!(!src.contains("u.sel.x"), "{name}");
         }
-        assert_eq!(include_str!("mesh.wgsl").matches("is_selected(i.elem)").count(), 2);
+        assert_eq!(
+            include_str!("mesh.wgsl")
+                .matches("is_selected(i.elem)")
+                .count(),
+            2
+        );
     }
 
     #[test]

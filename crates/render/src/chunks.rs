@@ -464,12 +464,20 @@ pub const CARD_FACE: f32 = 0.35;
 /// Vertices of leaf cards: per-corner picture coordinates, a tone jitter and a depth tone in
 /// the tag bits (`scene::CARD`), normals bent outward from the crown's core.
 fn card_vertices(m: &SceneMesh, cards: &[([u32; 4], bool)], out: &mut Vec<Vertex>) {
-    use crate::scene::{CARD, CARD_AO_SHIFT, CARD_BITS, CARD_JITTER_SHIFT, CARD_NEEDLE, CARD_U, CARD_V};
+    use crate::scene::{
+        CARD, CARD_AO_SHIFT, CARD_BITS, CARD_JITTER_SHIFT, CARD_NEEDLE, CARD_U, CARD_V,
+    };
     let mut b = Aabb::EMPTY;
     m.positions.iter().for_each(|p| b.grow(Vec3::from(*p)));
-    let (mid, half) = ((b.min + b.max) * 0.5, ((b.max - b.min) * 0.5).max(Vec3::splat(1e-3)));
+    let (mid, half) = (
+        (b.min + b.max) * 0.5,
+        ((b.max - b.min) * 0.5).max(Vec3::splat(1e-3)),
+    );
     let r = half.min_element();
-    let (lo, hi) = (b.min + Vec3::splat(r), (b.max - Vec3::splat(r)).max(b.min + Vec3::splat(r)));
+    let (lo, hi) = (
+        b.min + Vec3::splat(r),
+        (b.max - Vec3::splat(r)).max(b.min + Vec3::splat(r)),
+    );
     let outward = |p: Vec3| (p - p.clamp(lo, hi)).normalize_or(Vec3::Z);
     let base = (m.tag & !CARD_BITS) | CARD;
     for (q, needle) in cards {
@@ -480,15 +488,24 @@ fn card_vertices(m: &SceneMesh, cards: &[([u32; 4], bool)], out: &mut Vec<Vertex
             face = -face;
         }
         let key = c.to_array().map(|x| (x * 64.0).round() as i32 as u32);
-        let h = key[0].wrapping_mul(0x9E37_79B1) ^ key[1].wrapping_mul(0x85EB_CA6B) ^ key[2].wrapping_mul(0xC2B2_AE35);
+        let h = key[0].wrapping_mul(0x9E37_79B1)
+            ^ key[1].wrapping_mul(0x85EB_CA6B)
+            ^ key[2].wrapping_mul(0xC2B2_AE35);
         let h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
         let jitter = (h >> 13) & 7;
         let depth = ((c - mid) / half).length();
         let ao = (((depth - 0.35) / 0.6 * 3.0).round().clamp(0.0, 3.0)) as u32;
-        let tag = base | jitter << CARD_JITTER_SHIFT | ao << CARD_AO_SHIFT | if *needle { CARD_NEEDLE } else { 0 };
+        let tag = base
+            | jitter << CARD_JITTER_SHIFT
+            | ao << CARD_AO_SHIFT
+            | if *needle { CARD_NEEDLE } else { 0 };
         let corner = [0, CARD_U, CARD_U | CARD_V, CARD_V];
         let n = p.map(|x| (outward(x) + face * CARD_FACE).normalize_or(face));
-        let tri: [usize; 6] = if *needle { [0, 1, 3, 1, 2, 3] } else { [0, 1, 2, 0, 2, 3] };
+        let tri: [usize; 6] = if *needle {
+            [0, 1, 3, 1, 2, 3]
+        } else {
+            [0, 1, 2, 0, 2, 3]
+        };
         for k in tri {
             out.push(Vertex {
                 pos: p[k].into(),
@@ -2253,7 +2270,13 @@ impl Chunks {
                         Some(l) => {
                             // nearest first: what the budget cannot hold at this level is drawn at a coarser one
                             let n = rows.len() as u64;
-                            let fit = perf::fit_level(&mut spend, l, p.box_level, |k| p.levels[k].triangles.len() as u64 * n, |k| p.gpu[k].is_some());
+                            let fit = perf::fit_level(
+                                &mut spend,
+                                l,
+                                p.box_level,
+                                |k| p.levels[k].triangles.len() as u64 * n,
+                                |k| p.gpu[k].is_some(),
+                            );
                             if fit != Some(l) {
                                 for k in l + 1..p.box_level {
                                     if p.gpu[k].is_none() && asked.insert((*proto, k)) {
@@ -2929,23 +2952,36 @@ mod tests {
         let quad = |o: f32| [[o, 0., 0.], [o + 1., 0., 0.], [o + 1., 0., 1.], [o, 0., 1.]];
         let mut positions = quad(0.0).to_vec();
         positions.extend(quad(2.0));
-        let m = SceneMesh { element: 1, tag, positions, triangles: vec![[0, 1, 2], [0, 2, 3], [4, 5, 7], [5, 6, 7]] };
+        let m = SceneMesh {
+            element: 1,
+            tag,
+            positions,
+            triangles: vec![[0, 1, 2], [0, 2, 3], [4, 5, 7], [5, 6, 7]],
+        };
         let cards = leaf_cards(&m).expect("two cards");
         assert_eq!(cards, vec![([0, 1, 2, 3], false), ([4, 5, 6, 7], true)]);
         let mut v = vec![];
         tri_vertices(&m, &mut v);
         assert_eq!(v.len(), 12);
         assert!(v.iter().all(|x| is_card(x.tag)));
-        assert!(v[..6].iter().all(|x| x.tag & CARD_NEEDLE == 0) && v[6..].iter().all(|x| x.tag & CARD_NEEDLE != 0));
+        assert!(
+            v[..6].iter().all(|x| x.tag & CARD_NEEDLE == 0)
+                && v[6..].iter().all(|x| x.tag & CARD_NEEDLE != 0)
+        );
         let uv = |x: &Vertex| (x.tag & CARD_U != 0, x.tag & CARD_V != 0);
         assert_eq!(uv(&v[0]), (false, false));
         assert_eq!(uv(&v[2]), (true, true));
         // shared corners are a solid: no card bits
-        let solid = SceneMesh { triangles: vec![[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]], ..m.clone() };
+        let solid = SceneMesh {
+            triangles: vec![[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]],
+            ..m.clone()
+        };
         assert!(leaf_cards(&solid).is_none());
         let mut v = vec![];
         tri_vertices(&solid, &mut v);
-        assert!(v.iter().all(|x| x.tag & CARD == 0 && crate::scene::is_foliage(x.tag)));
+        assert!(v
+            .iter()
+            .all(|x| x.tag & CARD == 0 && crate::scene::is_foliage(x.tag)));
     }
 
     #[test]
@@ -3001,10 +3037,16 @@ mod tests {
 
     #[test]
     fn parallel_group_layout_equals_sequential() {
-        let gs: Vec<Instanced> = (0..48).map(|k| group(k, 2_000 + k as usize * 50, 2.0)).collect();
+        let gs: Vec<Instanced> = (0..48)
+            .map(|k| group(k, 2_000 + k as usize * 50, 2.0))
+            .collect();
         let idx: Vec<usize> = (0..gs.len()).collect();
         let sig = |c: &GroupCache| {
-            let parts: Vec<_> = c.parts.iter().map(|p| (p.key, p.stamp, p.triangles)).collect();
+            let parts: Vec<_> = c
+                .parts
+                .iter()
+                .map(|p| (p.key, p.stamp, p.triangles))
+                .collect();
             (c.proto_key, parts, c.baked.len())
         };
         let t0 = web_time::Instant::now();
@@ -3102,7 +3144,10 @@ mod tests {
         let one = group(1, 1, 1.0);
         let many = group(2, 9, 1.0);
         assert!(is_rare(&one) && bakes(&one));
-        assert!(!bakes(&group(4, 1, 1.0).with_own()), "an own source keeps its chunks");
+        assert!(
+            !bakes(&group(4, 1, 1.0).with_own()),
+            "an own source keeps its chunks"
+        );
         assert!(!is_rare(&many), "enough placements earn their own chunks");
         assert!(
             !is_rare(&group(3, 1, 1.0).with_approx(0.1)),

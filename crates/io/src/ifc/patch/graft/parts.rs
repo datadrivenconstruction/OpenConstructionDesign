@@ -54,7 +54,10 @@ fn read_trees(
     while !next.is_empty() {
         passes += 1;
         if passes > MAX_DEPTH {
-            return Err(doubt(DOUBT_STRUCTURE, "part representation deeper than expected"));
+            return Err(doubt(
+                DOUBT_STRUCTURE,
+                "part representation deeper than expected",
+            ));
         }
         let got = probe(src, &next, ctl)?;
         let mut more = HashSet::new();
@@ -258,10 +261,16 @@ pub(super) fn edit_whole(
         }
         let now = o.current_args(r.id, &r.args);
         if !first_end_is(&now, file_id) {
-            return Err(doubt(DOUBT_SHARED, format!("{} {g} is a part of another", e.kind)));
+            return Err(doubt(
+                DOUBT_SHARED,
+                format!("{} {g} is a part of another", e.kind),
+            ));
         }
         if r.ty == NESTS {
-            return Err(doubt(DOUBT_NESTED, format!("{} {g} has nested parts", e.kind)));
+            return Err(doubt(
+                DOUBT_NESTED,
+                format!("{} {g} has nested parts", e.kind),
+            ));
         }
         if split_top(&now).len() < 6 {
             return Err(doubt(DOUBT_STRUCTURE, format!("relation #{}", r.id)));
@@ -403,7 +412,16 @@ pub(super) fn edit_whole(
         o.touched.push(pg.clone());
     }
     for (k, pg, n) in &fresh {
-        add_rels(tx, *k, *n, pg, (e.kind.as_str(), e.id), None, Some(ex_id), o)?;
+        add_rels(
+            tx,
+            *k,
+            *n,
+            pg,
+            (e.kind.as_str(), e.id),
+            None,
+            Some(ex_id),
+            o,
+        )?;
     }
     // a link of a new part that failed is kept on the whole: the next save tries it again
     if o.pending_links.iter().any(|(x, _)| x == g) && !o.retried.iter().any(|x| x == g) {
@@ -499,7 +517,10 @@ fn drop_parts(
             }
         }
         let Some(p) = tree.get(&r) else {
-            return Err(doubt(DOUBT_STRUCTURE, format!("part #{r} of {whole} not read")));
+            return Err(doubt(
+                DOUBT_STRUCTURE,
+                format!("part #{r} of {whole} not read"),
+            ));
         };
         if let Some(x) = p
             .referrers
@@ -638,9 +659,9 @@ pub(super) fn sync_set(
             continue;
         }
         let rel = ix.rels_of(file_id, DEFINES).find(|r| r.id == *rid);
-        let only = rel.is_some_and(|r| {
-            related(&split_top(&o.current_args(r.id, &r.args))) == [file_id]
-        }) && p.referrers.as_slice() == [*rid];
+        let only = rel
+            .is_some_and(|r| related(&split_top(&o.current_args(r.id, &r.args))) == [file_id])
+            && p.referrers.as_slice() == [*rid];
         if !only || mine.replace(*s).is_some() {
             return Err(doubt(
                 DOUBT_EDIT,

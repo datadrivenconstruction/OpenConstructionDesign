@@ -93,8 +93,20 @@ pub fn open_settings() -> Fix {
 
 /// Argument names a refusal may carry. Reading a refusal back from the wire keeps these only.
 pub const ARG_KEYS: [&str; 14] = [
-    "path", "tool", "replacement", "since", "mode", "n", "of", "cat", "name", "limit", "token",
-    "max", "items", "rows",
+    "path",
+    "tool",
+    "replacement",
+    "since",
+    "mode",
+    "n",
+    "of",
+    "cat",
+    "name",
+    "limit",
+    "token",
+    "max",
+    "items",
+    "rows",
 ];
 
 /// Labels of fixes.
@@ -130,7 +142,12 @@ pub fn try_text(r: &Refusal, lang: &str) -> String {
 }
 
 fn args_json(r: &Refusal) -> J {
-    J::Object(r.args.iter().map(|(k, v)| (k.to_string(), json!(v))).collect())
+    J::Object(
+        r.args
+            .iter()
+            .map(|(k, v)| (k.to_string(), json!(v)))
+            .collect(),
+    )
 }
 
 fn fix_json(f: &Fix) -> J {
@@ -146,7 +163,10 @@ pub fn to_json(r: &Refusal) -> J {
         o.insert("args".into(), args_json(r));
     }
     if !r.fixes.is_empty() {
-        o.insert("fixes".into(), J::Array(r.fixes.iter().map(fix_json).collect()));
+        o.insert(
+            "fixes".into(),
+            J::Array(r.fixes.iter().map(fix_json).collect()),
+        );
     }
     if let Some(d) = &r.detail {
         o.insert("detail".into(), json!(d));
@@ -167,7 +187,10 @@ pub fn to_wire(r: &Refusal, lang: &str) -> J {
         o.insert("fix".into(), fj);
     }
     if r.fixes.len() > 1 {
-        o.insert("fixes".into(), J::Array(r.fixes.iter().map(fix_json).collect()));
+        o.insert(
+            "fixes".into(),
+            J::Array(r.fixes.iter().map(fix_json).collect()),
+        );
     }
     if !r.args.is_empty() {
         o.insert("args".into(), args_json(r));
@@ -207,11 +230,20 @@ pub fn from_json(v: &J, known_command: &dyn Fn(&str) -> Option<&'static str>) ->
             .as_object()
             .map(|o| {
                 o.iter()
-                    .map(|(k, v)| (k.clone(), v.as_str().map_or_else(|| v.to_string(), str::to_string)))
+                    .map(|(k, v)| {
+                        (
+                            k.clone(),
+                            v.as_str().map_or_else(|| v.to_string(), str::to_string),
+                        )
+                    })
                     .collect()
             })
             .unwrap_or_default();
-        r.fixes.push(Fix { label_key, command, args });
+        r.fixes.push(Fix {
+            label_key,
+            command,
+            args,
+        });
     }
     r.detail = v["detail"].as_str().map(str::to_string);
     Some(r)
@@ -222,7 +254,10 @@ pub fn wire(r: &Refusal) -> String {
     format!("{WIRE_PREFIX}{}", to_json(r))
 }
 
-pub fn from_wire(text: &str, known_command: &dyn Fn(&str) -> Option<&'static str>) -> Option<Refusal> {
+pub fn from_wire(
+    text: &str,
+    known_command: &dyn Fn(&str) -> Option<&'static str>,
+) -> Option<Refusal> {
     let body = text.strip_prefix(WIRE_PREFIX)?;
     from_json(&serde_json::from_str(body).ok()?, known_command)
 }
@@ -243,7 +278,9 @@ fn has(l: &str) -> Option<&'static str> {
 /// locale itself, else its base language; unknown or empty: `en`.
 pub fn lang(tag: &str) -> &'static str {
     let loc = ddc_gen::project::names::locale(tag);
-    has(loc).or_else(|| has(loc.split('-').next().unwrap_or_default())).unwrap_or("en")
+    has(loc)
+        .or_else(|| has(loc.split('-').next().unwrap_or_default()))
+        .unwrap_or("en")
 }
 
 /// The first language of an `Accept-Language` header that refusals speak; otherwise `en`.
@@ -257,9 +294,15 @@ pub fn lang_of_header(h: &str) -> &'static str {
 fn bundle(lang_code: &str) -> Option<&'static Map<String, J>> {
     static B: OnceLock<Vec<Map<String, J>>> = OnceLock::new();
     let all = B.get_or_init(|| {
-        BUNDLES.iter().map(|(_, s)| serde_json::from_str::<Map<String, J>>(s).unwrap_or_default()).collect()
+        BUNDLES
+            .iter()
+            .map(|(_, s)| serde_json::from_str::<Map<String, J>>(s).unwrap_or_default())
+            .collect()
     });
-    BUNDLES.iter().position(|b| b.0 == lang_code).map(|at| &all[at])
+    BUNDLES
+        .iter()
+        .position(|b| b.0 == lang_code)
+        .map(|at| &all[at])
 }
 
 /// A refusal text in a session language, `{name}` filled from `args`; a key missing in that
@@ -325,14 +368,21 @@ mod tests {
         );
         for c in AI_CODES {
             assert_eq!(RefusalCode::parse(c.as_str()), Some(c));
-            assert!(RefusalCode::ALL.contains(&c), "{c:?} is in the product enum's list");
+            assert!(
+                RefusalCode::ALL.contains(&c),
+                "{c:?} is in the product enum's list"
+            );
             assert_eq!(msg_key(c), format!("refusal.{}", c.as_str()));
         }
     }
 
     #[test]
     fn every_code_reads_in_every_locale() {
-        assert!(langs().count() >= 40 && langs().next() == Some("en"), "{:?}", langs().collect::<Vec<_>>());
+        assert!(
+            langs().count() >= 40 && langs().next() == Some("en"),
+            "{:?}",
+            langs().collect::<Vec<_>>()
+        );
         for key in text_keys() {
             for l in langs() {
                 let s = bundle(l).and_then(|b| b.get(&key)).and_then(J::as_str);
@@ -341,9 +391,16 @@ mod tests {
                     assert!(s.is_none_or(|s| !s.trim().is_empty()), "{key} empty in {l}");
                     continue;
                 }
-                assert!(s.is_some_and(|s| !s.trim().is_empty()), "{key} missing in {l}");
+                assert!(
+                    s.is_some_and(|s| !s.trim().is_empty()),
+                    "{key} missing in {l}"
+                );
                 if l != "en" {
-                    assert_ne!(text("en", &key, &[]), text(l, &key, &[]), "{key}: {l} is not translated");
+                    assert_ne!(
+                        text("en", &key, &[]),
+                        text(l, &key, &[]),
+                        "{key}: {l} is not translated"
+                    );
                 }
             }
         }
@@ -354,16 +411,43 @@ mod tests {
 
     #[test]
     fn session_language_falls_back_to_en() {
-        assert_eq!((lang("de-AT"), lang("zh_CN"), lang("RU"), lang("fr"), lang("")), ("de", "zh", "ru", "fr", "en"));
-        assert_eq!((lang("es_MX"), lang("pt-BR"), lang("en-GB"), lang("nb"), lang("xx-YY")), ("es-MX", "pt-BR", "en", "no", "en"));
+        assert_eq!(
+            (
+                lang("de-AT"),
+                lang("zh_CN"),
+                lang("RU"),
+                lang("fr"),
+                lang("")
+            ),
+            ("de", "zh", "ru", "fr", "en")
+        );
+        assert_eq!(
+            (
+                lang("es_MX"),
+                lang("pt-BR"),
+                lang("en-GB"),
+                lang("nb"),
+                lang("xx-YY")
+            ),
+            ("es-MX", "pt-BR", "en", "no", "en")
+        );
         assert_eq!(lang_of_header("ja,en;q=0.8"), "ja");
         assert_eq!(lang_of_header("fr-FR, es;q=0.7"), "fr");
         assert_eq!(lang_of_header("en-US,ru;q=0.5"), "en");
-        assert_eq!(text("xx", "refusal.busy", &[]), text("en", "refusal.busy", &[]));
+        assert_eq!(
+            text("xx", "refusal.busy", &[]),
+            text("en", "refusal.busy", &[])
+        );
         // a key a regional variant leaves out reads in its base language
-        let gap = text_keys().into_iter().find(|k| bundle("es-MX").unwrap().get(k).is_none()).unwrap();
+        let gap = text_keys()
+            .into_iter()
+            .find(|k| bundle("es-MX").unwrap().get(k).is_none())
+            .unwrap();
         assert_eq!(text("es-MX", &gap, &[]), text("es", &gap, &[]));
-        assert_ne!(text("ar", "refusal.busy", &[]), text("en", "refusal.busy", &[]));
+        assert_ne!(
+            text("ar", "refusal.busy", &[]),
+            text("en", "refusal.busy", &[])
+        );
     }
 
     #[test]
@@ -378,17 +462,33 @@ mod tests {
         let w = to_wire(&r, "ru");
         assert_eq!(w["code"], "since_expired");
         assert_eq!(w["fix"]["command"], "run_checks");
-        assert!(w["try"].as_str().unwrap().chars().any(|c| ('\u{0430}'..='\u{044f}').contains(&c)), "{w}");
+        assert!(
+            w["try"]
+                .as_str()
+                .unwrap()
+                .chars()
+                .any(|c| ('\u{0430}'..='\u{044f}').contains(&c)),
+            "{w}"
+        );
         let back = from_json(&w, &known).unwrap();
-        assert_eq!((back.code, back.fixes.len(), back.arg_of("since")), (r.code, 2, Some("c:12")));
+        assert_eq!(
+            (back.code, back.fixes.len(), back.arg_of("since")),
+            (r.code, 2, Some("c:12"))
+        );
         // an unknown command never becomes a fix
         let none = |_: &str| None;
-        assert!(from_wire(&wire(&r), &none).unwrap().fixes.iter().all(|f| f.command == "ai.settings"));
+        assert!(from_wire(&wire(&r), &none)
+            .unwrap()
+            .fixes
+            .iter()
+            .all(|f| f.command == "ai.settings"));
     }
 
     #[test]
     fn args_fill_the_text() {
-        let r = of(RefusalCode::ToolRetired).arg("tool", "old_x").arg("replacement", "new_y");
+        let r = of(RefusalCode::ToolRetired)
+            .arg("tool", "old_x")
+            .arg("replacement", "new_y");
         let t = try_text(&r, "en");
         assert!(t.contains("new_y") && !t.contains('{'), "{t}");
         assert!(message(&r, "en").contains("old_x"));

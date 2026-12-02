@@ -52,7 +52,10 @@ pub fn parse(text: &str) -> Result<RivetCatalog, String> {
         }
         let c: Vec<&str> = l.split(',').map(str::trim).collect();
         // num-lint: bundled rivets.csv, invariant form
-        let num = |s: &str| s.parse::<f64>().map_err(|_| format!("rivets.csv:{}: bad number '{s}'", n + 1));
+        let num = |s: &str| {
+            s.parse::<f64>()
+                .map_err(|_| format!("rivets.csv:{}: bad number '{s}'", n + 1))
+        };
         if in_rules {
             if c.len() != 2 {
                 return Err(format!("rivets.csv:{}: key,value expected", n + 1));
@@ -63,10 +66,19 @@ pub fn parse(text: &str) -> Result<RivetCatalog, String> {
                 return Err(format!("rivets.csv:{}: 4 fields expected", n + 1));
             }
             let v: Vec<f64> = c.iter().map(|s| num(s)).collect::<Result<_, _>>()?;
-            sizes.push(RivetSize { d: v[0] / 1e3, d0: v[1] / 1e3, head_d: v[2] / 1e3, head_k: v[3] / 1e3 });
+            sizes.push(RivetSize {
+                d: v[0] / 1e3,
+                d0: v[1] / 1e3,
+                head_d: v[2] / 1e3,
+                head_k: v[3] / 1e3,
+            });
         }
     }
-    let g = |k: &str| kv.get(k).copied().ok_or(format!("rivets.csv: rule '{k}' missing"));
+    let g = |k: &str| {
+        kv.get(k)
+            .copied()
+            .ok_or(format!("rivets.csv: rule '{k}' missing"))
+    };
     let rules = RivetRules {
         p_min: g("p_min")?,
         e_min: g("e_min")?,
@@ -86,12 +98,18 @@ pub fn catalog() -> &'static RivetCatalog {
 
 impl RivetCatalog {
     pub fn size(&self, d: f64) -> Option<(usize, &RivetSize)> {
-        self.sizes.iter().enumerate().find(|(_, s)| (s.d - d).abs() < 1e-6)
+        self.sizes
+            .iter()
+            .enumerate()
+            .find(|(_, s)| (s.d - d).abs() < 1e-6)
     }
     /// Common sizing rule d = sqrt(50 t) - 2 (mm), rounded up to the series (t, d in m).
     pub fn for_ply(&self, t: f64) -> &RivetSize {
         let want = ((50.0 * t * 1e3).sqrt() - 2.0) / 1e3;
-        self.sizes.iter().find(|s| s.d >= want - 1e-9).unwrap_or(self.sizes.last().unwrap())
+        self.sizes
+            .iter()
+            .find(|s| s.d >= want - 1e-9)
+            .unwrap_or(self.sizes.last().unwrap())
     }
 }
 
@@ -181,7 +199,11 @@ impl RivetGroup {
         let c = catalog();
         let mut out = vec![];
         let Some((_, s)) = c.size(self.d) else {
-            out.push(RivetFinding { rule: RivetRule::Series, value: self.d, limit: 0.0 });
+            out.push(RivetFinding {
+                rule: RivetRule::Series,
+                value: self.d,
+                limit: 0.0,
+            });
             return out;
         };
         let ru = &c.rules;
@@ -192,16 +214,46 @@ impl RivetGroup {
         };
         let eps = 1e-9;
         if self.per_line > 1 {
-            need(RivetRule::PitchMin, self.pitch + eps >= ru.p_min * s.d0, self.pitch, ru.p_min * s.d0);
+            need(
+                RivetRule::PitchMin,
+                self.pitch + eps >= ru.p_min * s.d0,
+                self.pitch,
+                ru.p_min * s.d0,
+            );
             let pmax = (ru.p_max_t * self.t_min).min(ru.p_max_abs);
-            need(RivetRule::PitchMax, self.pitch <= pmax + eps, self.pitch, pmax);
+            need(
+                RivetRule::PitchMax,
+                self.pitch <= pmax + eps,
+                self.pitch,
+                pmax,
+            );
         }
         if self.lines > 1 {
-            need(RivetRule::GaugeMin, self.gauge + eps >= ru.p_min * s.d0, self.gauge, ru.p_min * s.d0);
+            need(
+                RivetRule::GaugeMin,
+                self.gauge + eps >= ru.p_min * s.d0,
+                self.gauge,
+                ru.p_min * s.d0,
+            );
         }
-        need(RivetRule::EndMin, self.end + eps >= ru.e_min * s.d0, self.end, ru.e_min * s.d0);
-        need(RivetRule::EdgeMin, self.edge + eps >= ru.e2_min * s.d0, self.edge, ru.e2_min * s.d0);
-        need(RivetRule::Grip, self.grip <= ru.grip_max_d * self.d + eps, self.grip, ru.grip_max_d * self.d);
+        need(
+            RivetRule::EndMin,
+            self.end + eps >= ru.e_min * s.d0,
+            self.end,
+            ru.e_min * s.d0,
+        );
+        need(
+            RivetRule::EdgeMin,
+            self.edge + eps >= ru.e2_min * s.d0,
+            self.edge,
+            ru.e2_min * s.d0,
+        );
+        need(
+            RivetRule::Grip,
+            self.grip <= ru.grip_max_d * self.d + eps,
+            self.grip,
+            ru.grip_max_d * self.d,
+        );
         out
     }
 
@@ -210,7 +262,10 @@ impl RivetGroup {
         let mut v = Vec::with_capacity(self.count());
         for j in 0..self.lines {
             for i in 0..self.per_line {
-                v.push((self.end + i as f64 * self.pitch, self.edge + j as f64 * self.gauge));
+                v.push((
+                    self.end + i as f64 * self.pitch,
+                    self.edge + j as f64 * self.gauge,
+                ));
             }
         }
         v
@@ -242,7 +297,12 @@ impl FastInst {
         origin + v3(self.p[0] as f64, self.p[1] as f64, self.p[2] as f64)
     }
     pub fn axis(&self) -> V3 {
-        v3(self.axis[0] as f64, self.axis[1] as f64, self.axis[2] as f64).normalized()
+        v3(
+            self.axis[0] as f64,
+            self.axis[1] as f64,
+            self.axis[2] as f64,
+        )
+        .normalized()
     }
 }
 
@@ -319,5 +379,9 @@ pub fn proto_mesh(s: &RivetSize, lod: u8) -> Mesh {
         }
     }
     let face_of = vec![0; tri.len()];
-    Mesh { positions: pos, triangles: tri, face_of }
+    Mesh {
+        positions: pos,
+        triangles: tri,
+        face_of,
+    }
 }

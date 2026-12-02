@@ -184,7 +184,9 @@ pub fn parse(argv: &[String]) -> Result<Option<FileArgs>, String> {
         return Ok(None);
     };
     if argv.iter().any(|s| s == "--press") {
-        return Err("--press is for the windowed --screenshot start; with --file use --export".into());
+        return Err(
+            "--press is for the windowed --screenshot start; with --file use --export".into(),
+        );
     }
     if argv.iter().any(|s| s == "--reveal-out") {
         return Err("--reveal-out plays a project opened with --open-project, not --file".into());
@@ -379,7 +381,10 @@ fn stored_underlays(dr: &mut Drawings, ed: &Editor) -> Result<Value, String> {
     let n = rows.len();
     let _notes = dr.load_rows(rows);
     if dr.list.len() != n {
-        return Err(format!("{} of {n} stored drawings could not be read", n - dr.list.len()));
+        return Err(format!(
+            "{} of {n} stored drawings could not be read",
+            n - dr.list.len()
+        ));
     }
     let names: Vec<&str> = dr.list.iter().map(|d| d.name.as_str()).collect();
     Ok(underlay_json(&dr.list, names.join(", ")))
@@ -452,9 +457,8 @@ fn save_and_reopen(ed: &mut Editor, dr: &mut Drawings, target: &Path) -> Result<
     open_ddc(&mut again, target)?;
     let reopen_ms = ms(t);
     let under_again = again.model.underlay_totals().map_err(|e| e.to_string())?;
-    let same = counts(&again.model) == before
-        && under_again == under
-        && under.0 >= dr.list.len() as i64;
+    let same =
+        counts(&again.model) == before && under_again == under && under.0 >= dr.list.len() as i64;
     Ok(json!({
         "path": target.display().to_string(), "ms": save_ms, "bytes": bytes,
         "reopen_ms": reopen_ms, "reopen_match": same,
@@ -518,13 +522,21 @@ fn import_book(
             first.sheet, first.row, first.column, first.reason
         ))
     } else {
-        match apply_preview_in(ed, &mut pv, ddc_io::xlsx::Units::Metric, crate::xl_text::Lang::En, "en") {
+        match apply_preview_in(
+            ed,
+            &mut pv,
+            ddc_io::xlsx::Units::Metric,
+            crate::xl_text::Lang::En,
+            "en",
+        ) {
             Ok(Applied::Done { reexported }) => {
                 v["applied"] = json!(true);
                 v["reexported"] = json!(reexported);
                 Ok(())
             }
-            Ok(Applied::Stale) => Err("--import-xlsx: the model changed while the book was read".into()),
+            Ok(Applied::Stale) => {
+                Err("--import-xlsx: the model changed while the book was read".into())
+            }
             Err(e) => Err(format!("--import-xlsx: {e}")),
         }
     };
@@ -546,12 +558,7 @@ fn title_of(ed: &Editor, input: &Path) -> String {
 }
 
 /// Writes one `--export` file; its report entry.
-fn export_one(
-    ed: &mut Editor,
-    dr: &Drawings,
-    a: &FileArgs,
-    out: &Path,
-) -> Result<Value, String> {
+fn export_one(ed: &mut Editor, dr: &Drawings, a: &FileArgs, out: &Path) -> Result<Value, String> {
     let t = Instant::now();
     let fmt = ext(out);
     if let Some(d) = out.parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -565,8 +572,14 @@ fn export_one(
                 .ifc_schema
                 .or_else(|| IfcSchema::of_file(&a.file))
                 .unwrap_or(IfcSchema::Ifc4x3);
-            let name = out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            let o = IfcOptions { schema, ..Default::default() };
+            let name = out
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let o = IfcOptions {
+                schema,
+                ..Default::default()
+            };
             let st = ddc_io::ifc::export_ifc_file_with(&ed.model, out, &name, None, &o)?;
             v["schema"] = json!(schema.header_name());
             st.warnings
@@ -575,7 +588,10 @@ fn export_one(
             let title = title_of(ed, &a.file);
             let x = crate::gltf_export::build(ed, &title)?;
             if x.gltf.nodes.is_empty() {
-                return Err(format!("--export {}: the model has nothing to show in 3D", out.display()));
+                return Err(format!(
+                    "--export {}: the model has nothing to show in 3D",
+                    out.display()
+                ));
             }
             if fmt == "glb" {
                 ddc_io::gltf::write_glb_file(&x.gltf, out)?;
@@ -588,9 +604,18 @@ fn export_one(
             x.issues
         }
         "pdf" => {
-            let ids: Vec<i64> = ed.model.sheets().map_err(|e| e.to_string())?.iter().map(|s| s.0).collect();
+            let ids: Vec<i64> = ed
+                .model
+                .sheets()
+                .map_err(|e| e.to_string())?
+                .iter()
+                .map(|s| s.0)
+                .collect();
             if ids.is_empty() {
-                return Err(format!("--export {}: the project has no sheets", out.display()));
+                return Err(format!(
+                    "--export {}: the project has no sheets",
+                    out.display()
+                ));
             }
             let p = crate::sheet_view::Print::new(None);
             let done = print_run(ed, &p, &ids, out);
@@ -631,7 +656,12 @@ fn export_one(
 }
 
 /// A sheet print without a window, run to its end.
-pub(crate) fn print_run(ed: &Editor, p: &crate::sheet_view::Print, ids: &[i64], target: &Path) -> crate::sheet_view::PrintDone {
+pub(crate) fn print_run(
+    ed: &Editor,
+    p: &crate::sheet_view::Print,
+    ids: &[i64],
+    target: &Path,
+) -> crate::sheet_view::PrintDone {
     let mut run = crate::sheet_view::PrintRun::start(ed, p, ids, target);
     while !run.step(ed) {
         std::thread::sleep(std::time::Duration::from_millis(1));
@@ -642,7 +672,13 @@ pub(crate) fn print_run(ed: &Editor, p: &crate::sheet_view::Print, ids: &[i64], 
 /// `--export-sheets`: a PDF per sheet into `dir`.
 fn export_sheets(ed: &Editor, dir: &Path) -> Result<Value, String> {
     let t = Instant::now();
-    let ids: Vec<i64> = ed.model.sheets().map_err(|e| e.to_string())?.iter().map(|s| s.0).collect();
+    let ids: Vec<i64> = ed
+        .model
+        .sheets()
+        .map_err(|e| e.to_string())?
+        .iter()
+        .map(|s| s.0)
+        .collect();
     if ids.is_empty() {
         return Err("--export-sheets: the project has no sheets".into());
     }
@@ -661,12 +697,16 @@ fn export_sheets(ed: &Editor, dir: &Path) -> Result<Value, String> {
         .filter(|n| n.to_ascii_lowercase().ends_with(".pdf"))
         .collect();
     files.sort();
-    Ok(json!({"dir": dir.display().to_string(), "ms": ms(t), "files": files, "report": done.report}))
+    Ok(
+        json!({"dir": dir.display().to_string(), "ms": ms(t), "files": files, "report": done.report}),
+    )
 }
 
 /// Shots the render step skipped (`render.skipped`) join the report's `skipped`.
 pub fn merge_skipped(rep: &mut serde_json::Map<String, Value>, render: &Value) {
-    let Some(more) = render.get("skipped").and_then(Value::as_array) else { return };
+    let Some(more) = render.get("skipped").and_then(Value::as_array) else {
+        return;
+    };
     let e = rep.entry("skipped").or_insert_with(|| Value::Array(vec![]));
     if let Some(v) = e.as_array_mut() {
         v.extend(more.iter().cloned());
@@ -711,7 +751,10 @@ fn execute(
     inputs.extend(a.import_xlsx.as_deref());
     for (flag, out) in &outs {
         if inputs.iter().any(|i| same_file(out, i)) {
-            return Err(format!("{flag} {} must not point at an input file", out.display()));
+            return Err(format!(
+                "{flag} {} must not point at an input file",
+                out.display()
+            ));
         }
     }
     for (i, p) in a.exports.iter().enumerate() {
@@ -731,7 +774,11 @@ fn execute(
         "rvt" => import_rvt(&mut ed, &a.file)?,
         "mesh" => {
             let (set, notes) = ddc_io::meshx::read_file(&a.file, None)?;
-            let name = a.file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let name = a
+                .file
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
             ddc_io::meshx::import_into(&mut ed.model, &set, &name, None)?;
             ed.reload().map_err(|x| x.to_string())?;
             rep.insert("import_notes".into(), json!(notes));
@@ -843,7 +890,11 @@ fn blank(a: &FileArgs) -> serde_json::Map<String, Value> {
 /// A command line `parse` refused: the failure report goes where `--report-json` points
 /// (stdout without one), so a script reads ok=false instead of nothing.
 pub fn report_parse_error(argv: &[String], err: &str) {
-    let at = |f: &str| argv.iter().position(|s| s == f).and_then(|i| argv.get(i + 1));
+    let at = |f: &str| {
+        argv.iter()
+            .position(|s| s == f)
+            .and_then(|i| argv.get(i + 1))
+    };
     let file = at("--file").cloned().unwrap_or_default();
     let v = json!({"schema": SCHEMA, "ok": false, "error": err, "file": file});
     let text = serde_json::to_string_pretty(&v).unwrap_or_default();
@@ -877,15 +928,17 @@ pub fn run(
 ) -> i32 {
     let mut rep = blank(a);
     // a panic anywhere in the pass still leaves a report with ok=false and the reason
-    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| execute(a, render, &mut rep)))
-        .unwrap_or_else(|p| {
-            let why = p
-                .downcast_ref::<String>()
-                .cloned()
-                .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
-                .unwrap_or_else(|| "unknown".into());
-            Err(format!("internal error: {why}"))
-        });
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        execute(a, render, &mut rep)
+    }))
+    .unwrap_or_else(|p| {
+        let why = p
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+            .unwrap_or_else(|| "unknown".into());
+        Err(format!("internal error: {why}"))
+    });
     rep.insert("peak_memory_bytes".into(), json!(peak_memory()));
     let code = match r {
         Ok(()) => {
@@ -908,7 +961,9 @@ mod tests {
 
     #[test]
     fn reveal_out_with_file_is_refused_not_ignored() {
-        let argv: Vec<String> = ["ddc-app", "--file", "a.ddc", "--reveal-out", "show.mp4"].map(String::from).to_vec();
+        let argv: Vec<String> = ["ddc-app", "--file", "a.ddc", "--reveal-out", "show.mp4"]
+            .map(String::from)
+            .to_vec();
         let e = parse(&argv).err().expect("refused");
         assert!(e.contains("--open-project"), "{e}");
     }
@@ -918,9 +973,20 @@ mod tests {
         use ddc_model::{LayerSpec, WallSpec};
         let mut m = Model::open(":memory:").unwrap();
         let l = m.add_level("L0", 0.0).unwrap();
-        let layer = LayerSpec { material: "masonry".into(), thickness: 0.2 };
+        let layer = LayerSpec {
+            material: "masonry".into(),
+            thickness: 0.2,
+        };
         let t = m.add_wall_type("W", &[layer]).unwrap();
-        let w = |a, b| WallSpec { a, b, level: l, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+        let w = |a, b| WallSpec {
+            a,
+            b,
+            level: l,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: t,
+            offset0: None,
+        };
         m.add_wall(&w((0.0, 0.0), (6.0, 0.0))).unwrap();
         m.add_wall(&w((6.0, 0.0), (6.0, 4.0))).unwrap();
         let dir = std::env::temp_dir().join(format!("ddc-hl-nosheets-{}", std::process::id()));
@@ -929,9 +995,17 @@ mod tests {
         std::fs::write(&ifc, ddc_io::ifc::export_ifc(&m).unwrap()).unwrap();
         let (pdf, csv, rep) = (dir.join("all.pdf"), dir.join("m.csv"), dir.join("rep.json"));
         let argv: Vec<String> = [
-            "ddc-app", "--file", ifc.to_str().unwrap(), "--export", pdf.to_str().unwrap(),
-            "--export-sheets", dir.join("sheets").to_str().unwrap(), "--export",
-            csv.to_str().unwrap(), "--report-json", rep.to_str().unwrap(),
+            "ddc-app",
+            "--file",
+            ifc.to_str().unwrap(),
+            "--export",
+            pdf.to_str().unwrap(),
+            "--export-sheets",
+            dir.join("sheets").to_str().unwrap(),
+            "--export",
+            csv.to_str().unwrap(),
+            "--report-json",
+            rep.to_str().unwrap(),
         ]
         .iter()
         .map(|s| s.to_string())
@@ -943,7 +1017,9 @@ mod tests {
         assert_eq!(v["ok"], json!(true), "{v}");
         let skipped = v["skipped"].as_array().unwrap();
         assert_eq!(skipped.len(), 2, "{v}");
-        assert!(skipped.iter().all(|s| s["why"] == json!("the project has no sheets")));
+        assert!(skipped
+            .iter()
+            .all(|s| s["why"] == json!("the project has no sheets")));
         assert!(!pdf.exists());
         // the steps after the skipped one still ran
         assert!(csv.is_file());

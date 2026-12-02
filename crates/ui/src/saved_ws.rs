@@ -66,25 +66,46 @@ pub fn custom_id(name: &str, all: &[Workspace]) -> String {
     if !taken(&base) {
         return base;
     }
-    (2..).map(|k| format!("{base}-{k}")).find(|id| !taken(id)).expect("free id")
+    (2..)
+        .map(|k| format!("{base}-{k}"))
+        .find(|id| !taken(id))
+        .expect("free id")
 }
 
 /// Saves `current` under `name`: a saved layout of the same name (any case) is overwritten
 /// in place, otherwise a new one is added. Returns the saved id.
-pub fn save_as(all: &mut Vec<Workspace>, current: &Workspace, name: &str) -> Result<String, NameError> {
+pub fn save_as(
+    all: &mut Vec<Workspace>,
+    current: &Workspace,
+    name: &str,
+) -> Result<String, NameError> {
     let name = clean(name)?;
     let same = |w: &Workspace| !is_preset(&w.id) && w.name.to_lowercase() == name.to_lowercase();
-    let base = if is_preset(&current.id) { Some(current.id.clone()) } else { current.base.clone() };
+    let base = if is_preset(&current.id) {
+        Some(current.id.clone())
+    } else {
+        current.base.clone()
+    };
     if let Some(w) = all.iter_mut().find(|w| same(w)) {
         let id = w.id.clone();
-        *w = Workspace { id: id.clone(), name, base, ..current.clone() };
+        *w = Workspace {
+            id: id.clone(),
+            name,
+            base,
+            ..current.clone()
+        };
         return Ok(id);
     }
     if saved(all).count() >= MAX_SAVED {
         return Err(NameError::Full);
     }
     let id = custom_id(&name, all);
-    all.push(Workspace { id: id.clone(), name, base, ..current.clone() });
+    all.push(Workspace {
+        id: id.clone(),
+        name,
+        base,
+        ..current.clone()
+    });
     Ok(id)
 }
 
@@ -138,10 +159,16 @@ mod tests {
         let id = save_as(&mut all, &cur, &format!("  {my}   {lay} ")).unwrap();
         assert_eq!(id, format!("custom:{my_lc}-{lay}"));
         let w = all.iter().find(|w| w.id == id).unwrap();
-        assert_eq!((w.name.as_str(), w.base.as_deref()), (format!("{my} {lay}").as_str(), Some("focus")));
+        assert_eq!(
+            (w.name.as_str(), w.base.as_deref()),
+            (format!("{my} {lay}").as_str(), Some("focus"))
+        );
         assert_eq!(w.status, cur.status);
         cur.status = !cur.status;
-        assert_eq!(save_as(&mut all, &cur, &format!("{my_lc} {lay}")).unwrap(), id);
+        assert_eq!(
+            save_as(&mut all, &cur, &format!("{my_lc} {lay}")).unwrap(),
+            id
+        );
         assert_eq!(saved(&all).count(), 1);
         assert_eq!(all.iter().find(|w| w.id == id).unwrap().status, cur.status);
         assert_eq!(all.len(), PRESET_IDS.len() + 1);
@@ -153,7 +180,10 @@ mod tests {
         let cur = preset("classic").unwrap();
         assert_eq!(save_as(&mut all, &cur, "   "), Err(NameError::Empty));
         assert_eq!(save_as(&mut all, &cur, "Focus"), Err(NameError::Preset));
-        assert_eq!(save_as(&mut all, &cur, &"x".repeat(MAX_NAME + 1)), Err(NameError::TooLong));
+        assert_eq!(
+            save_as(&mut all, &cur, &"x".repeat(MAX_NAME + 1)),
+            Err(NameError::TooLong)
+        );
         let a = save_as(&mut all, &cur, "A/B").unwrap();
         let b = save_as(&mut all, &cur, "a b").unwrap();
         assert_eq!((a.as_str(), b.as_str()), ("custom:a-b", "custom:a-b-2"));
@@ -162,7 +192,10 @@ mod tests {
             save_as(&mut all, &cur, &format!("n{k}")).unwrap();
         }
         assert_eq!(save_as(&mut all, &cur, "one more"), Err(NameError::Full));
-        assert!(save_as(&mut all, &cur, "n0").is_ok(), "overwrite is allowed when full");
+        assert!(
+            save_as(&mut all, &cur, "n0").is_ok(),
+            "overwrite is allowed when full"
+        );
     }
 
     #[test]

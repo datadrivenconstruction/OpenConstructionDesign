@@ -94,7 +94,12 @@ pub(super) fn of(t: &Topo, lay: &Lay, p: &Piping) -> Schedules {
     let mut lines = vec![];
     for (li, l) in t.lines.iter().enumerate() {
         let segs: Vec<_> = p.segs.iter().filter(|s| s.line == li).collect();
-        let fit = |k: &[FitKind]| p.fittings.iter().filter(|f| f.line == li && k.contains(&f.kind)).count();
+        let fit = |k: &[FitKind]| {
+            p.fittings
+                .iter()
+                .filter(|f| f.line == li && k.contains(&f.kind))
+                .count()
+        };
         lines.push(LineRow {
             number: l.number(),
             service: l.svc.name(),
@@ -115,18 +120,38 @@ pub(super) fn of(t: &Topo, lay: &Lay, p: &Piping) -> Schedules {
             tees: fit(&[FitKind::Tee]),
             reducers: fit(&[FitKind::Reducer, FitKind::EccReducer]),
             flanges: fit(&[FitKind::Flange]),
-            valves: p.items.iter().filter(|i| i.line == li && i.item.is_valve()).count(),
-            instruments: p.items.iter().filter(|i| i.line == li && i.item.is_instrument()).count(),
+            valves: p
+                .items
+                .iter()
+                .filter(|i| i.line == li && i.item.is_valve())
+                .count(),
+            instruments: p
+                .items
+                .iter()
+                .filter(|i| i.line == li && i.item.is_instrument())
+                .count(),
             supports: p.supports.iter().filter(|s| s.line == li).count(),
             legs: segs.iter().map(|s| leg(s.b - s.a)).collect(),
         });
     }
     let mut totals = Totals {
         pipe_m: p.segs.iter().map(|s| s.len()).sum(),
-        elbows: p.fittings.iter().filter(|f| f.kind == FitKind::Elbow).count(),
+        elbows: p
+            .fittings
+            .iter()
+            .filter(|f| f.kind == FitKind::Elbow)
+            .count(),
         tees: p.fittings.iter().filter(|f| f.kind == FitKind::Tee).count(),
-        reducers: p.fittings.iter().filter(|f| matches!(f.kind, FitKind::Reducer | FitKind::EccReducer)).count(),
-        flanges: p.fittings.iter().filter(|f| f.kind == FitKind::Flange).count(),
+        reducers: p
+            .fittings
+            .iter()
+            .filter(|f| matches!(f.kind, FitKind::Reducer | FitKind::EccReducer))
+            .count(),
+        flanges: p
+            .fittings
+            .iter()
+            .filter(|f| f.kind == FitKind::Flange)
+            .count(),
         valves: p.items.iter().filter(|i| i.item.is_valve()).count(),
         instruments: p.items.iter().filter(|i| i.item.is_instrument()).count(),
         supports: p.supports.len(),
@@ -152,25 +177,44 @@ pub(super) fn of(t: &Topo, lay: &Lay, p: &Piping) -> Schedules {
                "line": l.number(), "at": end_name(&t.eqs, i.end), "op_z": r2(i.op.z),
                "access": check::access_of(i, lay)})
     };
-    let valves = p.items.iter().filter(|i| i.item.is_valve()).map(item_row).collect();
-    let instruments = p.items.iter().filter(|i| i.item.is_instrument()).map(item_row).collect();
+    let valves = p
+        .items
+        .iter()
+        .filter(|i| i.item.is_valve())
+        .map(item_row)
+        .collect();
+    let instruments = p
+        .items
+        .iter()
+        .filter(|i| i.item.is_instrument())
+        .map(item_row)
+        .collect();
     let mut fc: BTreeMap<(FitKind, u32, u32), usize> = BTreeMap::new();
     for f in &p.fittings {
         *fc.entry((f.kind, f.dn, f.dn2)).or_default() += 1;
     }
-    let fittings = fc.into_iter().map(|((k, a, b), n)| json!({"kind": k.name(), "dn": a, "dn2": b, "count": n})).collect();
+    let fittings = fc
+        .into_iter()
+        .map(|((k, a, b), n)| json!({"kind": k.name(), "dn": a, "dn2": b, "count": n}))
+        .collect();
     let mut sc: BTreeMap<(SupportKind, u32), usize> = BTreeMap::new();
     for s in &p.supports {
         *sc.entry((s.kind, s.dn)).or_default() += 1;
     }
-    let supports = sc.into_iter().map(|((k, dn), n)| json!({"kind": k.name(), "dn": dn, "count": n})).collect();
+    let supports = sc
+        .into_iter()
+        .map(|((k, dn), n)| json!({"kind": k.name(), "dn": dn, "count": n}))
+        .collect();
     let mut st: BTreeMap<layout::SteelKind, (usize, f64)> = BTreeMap::new();
     for s in &lay.steel {
         let e = st.entry(s.kind).or_default();
         e.0 += 1;
         e.1 += s.len();
     }
-    let steel = st.into_iter().map(|(k, (n, m))| json!({"kind": k.name(), "count": n, "m": r2(m)})).collect();
+    let steel = st
+        .into_iter()
+        .map(|(k, (n, m))| json!({"kind": k.name(), "count": n, "m": r2(m)}))
+        .collect();
     totals.pipe_m = size::r2(totals.pipe_m);
     totals.steel_m = size::r2(totals.steel_m);
     Schedules {
@@ -199,7 +243,11 @@ impl LineRow {
 
 impl Totals {
     pub fn to_json(&self) -> J {
-        let by_dn: serde_json::Map<String, J> = self.by_dn.iter().map(|(k, v)| (k.to_string(), json!(r2(*v)))).collect();
+        let by_dn: serde_json::Map<String, J> = self
+            .by_dn
+            .iter()
+            .map(|(k, v)| (k.to_string(), json!(r2(*v))))
+            .collect();
         json!({"pipe_m": self.pipe_m, "elbows": self.elbows, "tees": self.tees, "reducers": self.reducers,
                "flanges": self.flanges, "valves": self.valves, "instruments": self.instruments,
                "supports": self.supports, "steel_m": self.steel_m, "pipe_m_by_dn": by_dn})

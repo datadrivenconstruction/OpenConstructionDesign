@@ -10,7 +10,21 @@ use crate::{ClashFix, Edit, ElKey, Error, Model};
 
 mod fix;
 mod fix_op;
+pub mod norm_kinds;
+pub mod norm_pack;
+#[cfg(test)]
+mod norm_pack_tests;
+mod norm_project;
+pub mod norms;
+#[cfg(test)]
+mod norms_tests;
+pub mod realism;
+mod realism_input;
+#[cfg(test)]
+mod realism_tests;
+mod rule_cases;
 mod rule_def;
+mod rule_din276;
 mod rule_dup;
 mod rule_model;
 mod rule_opening;
@@ -21,25 +35,11 @@ mod rule_req_tests;
 mod rule_room;
 #[cfg(test)]
 mod rule_tests;
-mod norm_project;
-pub mod norm_kinds;
-pub mod norm_pack;
-#[cfg(test)]
-mod norm_pack_tests;
-mod rule_cases;
-mod rule_din276;
 mod rule_value_src;
 mod util;
-pub mod realism;
-mod realism_input;
-#[cfg(test)]
-mod realism_tests;
-pub mod norms;
-#[cfg(test)]
-mod norms_tests;
 
-pub use norm_project::{NormLocale, NormProject, FIRE_CLASSES};
 pub use fix_op::{FixDryRun, FixEnvelope, FixOp, FixParamType, FixVal};
+pub use norm_project::{NormLocale, NormProject, FIRE_CLASSES};
 pub(crate) use rule_param::category_rows;
 pub use rule_req::{
     canon_cat, parse_requirement, requirement_findings, requirements_report, CatReport, ReqError,
@@ -222,7 +222,9 @@ impl CmpOp {
     }
 
     fn from_symbol(s: Option<&str>) -> Option<CmpOp> {
-        [CmpOp::Lt, CmpOp::Le, CmpOp::Gt, CmpOp::Ge].into_iter().find(|o| Some(o.symbol()) == s)
+        [CmpOp::Lt, CmpOp::Le, CmpOp::Gt, CmpOp::Ge]
+            .into_iter()
+            .find(|o| Some(o.symbol()) == s)
     }
 
     pub fn holds(self, a: f64, b: f64) -> bool {
@@ -248,10 +250,7 @@ pub enum Cond {
 impl Cond {
     pub fn param(&self) -> &str {
         match self {
-            Cond::Eq(p, _)
-            | Cond::In(p, _)
-            | Cond::NotIn(p, _)
-            | Cond::Cmp(p, ..) => p,
+            Cond::Eq(p, _) | Cond::In(p, _) | Cond::NotIn(p, _) | Cond::Cmp(p, ..) => p,
         }
     }
     /// None when the value is blank or not a number for a numeric condition.
@@ -498,7 +497,9 @@ fn check_from(v: &J) -> Result<RuleCheck, Error> {
         },
         Some("param_value") => Ok(RuleCheck::Value {
             param: req_str(v, "param")?,
-            required: v["required"].as_bool().map_or_else(|| bad("required"), Ok)?,
+            required: v["required"]
+                .as_bool()
+                .map_or_else(|| bad("required"), Ok)?,
             rule: ValueRule::from_json(&v["rule"])?,
             phase: opt_str(v, "phase")?,
         }),
@@ -523,7 +524,8 @@ fn cond_from(k: &J) -> Result<Cond, Error> {
         Ok(Cond::In(p, str_list(k, "in")?))
     } else if k["not_in"].is_array() {
         Ok(Cond::NotIn(p, str_list(k, "not_in")?))
-    } else if let (Some(op), Some(x)) = (CmpOp::from_symbol(k["op"].as_str()), k["value"].as_f64()) {
+    } else if let (Some(op), Some(x)) = (CmpOp::from_symbol(k["op"].as_str()), k["value"].as_f64())
+    {
         Ok(Cond::Cmp(p, op, x))
     } else {
         bad("condition")
@@ -540,7 +542,10 @@ fn case_from(v: &J) -> Result<Case, Error> {
     let Some(list) = v["if"].as_array() else {
         return bad("if");
     };
-    let conds = list.iter().map(cond_from).collect::<Result<Vec<_>, Error>>()?;
+    let conds = list
+        .iter()
+        .map(cond_from)
+        .collect::<Result<Vec<_>, Error>>()?;
     let (min, max) = (opt_f64(v, "min")?, opt_f64(v, "max")?);
     let undefined = v["undefined"].as_bool().unwrap_or(false);
     if min.is_none() && max.is_none() && !undefined {

@@ -143,7 +143,10 @@ impl Model {
                 "scope='element' AND key=?1",
                 std::slice::from_ref(&key),
             )?;
-            db.execute("DELETE FROM mesh_material WHERE scope='element' AND key=?1", [id.to_string()])?;
+            db.execute(
+                "DELETE FROM mesh_material WHERE scope='element' AND key=?1",
+                [id.to_string()],
+            )?;
             Ok((id, id, inv.delete("mesh", "id", id)))
         })
     }

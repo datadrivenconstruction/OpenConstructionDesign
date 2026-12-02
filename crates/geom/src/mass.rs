@@ -44,7 +44,10 @@ pub enum MassError {
     /// Vertex where blended edges meet cannot be blended.
     Corner(&'static str),
     /// Blend size the faces cannot hold; `max` is the largest that fits.
-    TooLarge { value: f64, max: f64 },
+    TooLarge {
+        value: f64,
+        max: f64,
+    },
     /// The operation removes this face entirely.
     FaceLost(u32),
 }

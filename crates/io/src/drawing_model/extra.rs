@@ -6,8 +6,8 @@
 
 use std::f64::consts::PI;
 
-use super::source::{UPoly, Underlay};
 use super::propose::{area_number, drawing_mark};
+use super::source::{UPoly, Underlay};
 use super::{hash_key, q, Memory, OpeningCand, RoomCand, WallCand};
 use crate::num_file::{numeric_like, parse_num, Mark, NumErr};
 
@@ -253,9 +253,30 @@ fn layer_tokens(s: &str) -> Vec<String> {
 }
 
 pub(crate) const WALL_WORDS: [&str; 3] = ["wall", "\u{441}\u{442}\u{435}\u{43d}", "mur"];
-const GRID_WORDS: [&str; 6] = ["axis", "grid", "\u{43e}\u{441}\u{44c}", "\u{43e}\u{441}\u{438}", "\u{441}\u{435}\u{442}\u{43a}", "axes"];
-const COLUMN_WORDS: [&str; 5] = ["colu", "\u{43a}\u{43e}\u{43b}\u{43e}\u{43d}", "col", "cols", "\u{43f}\u{438}\u{43b}\u{43e}\u{43d}"];
-const ROOM_WORDS: [&str; 7] = ["room", "area", "\u{43f}\u{43e}\u{43c}\u{435}\u{449}", "\u{43f}\u{43b}\u{43e}\u{449}\u{430}\u{434}", "\u{437}\u{43e}\u{43d}\u{430}", "space", "\u{44d}\u{43a}\u{441}\u{43f}\u{43b}"];
+const GRID_WORDS: [&str; 6] = [
+    "axis",
+    "grid",
+    "\u{43e}\u{441}\u{44c}",
+    "\u{43e}\u{441}\u{438}",
+    "\u{441}\u{435}\u{442}\u{43a}",
+    "axes",
+];
+const COLUMN_WORDS: [&str; 5] = [
+    "colu",
+    "\u{43a}\u{43e}\u{43b}\u{43e}\u{43d}",
+    "col",
+    "cols",
+    "\u{43f}\u{438}\u{43b}\u{43e}\u{43d}",
+];
+const ROOM_WORDS: [&str; 7] = [
+    "room",
+    "area",
+    "\u{43f}\u{43e}\u{43c}\u{435}\u{449}",
+    "\u{43f}\u{43b}\u{43e}\u{449}\u{430}\u{434}",
+    "\u{437}\u{43e}\u{43d}\u{430}",
+    "space",
+    "\u{44d}\u{43a}\u{441}\u{43f}\u{43b}",
+];
 
 fn dist(a: P, b: P) -> f64 {
     (a.0 - b.0).hypot(a.1 - b.1)
@@ -342,8 +363,9 @@ pub fn propose_grids(u: &Underlay, mem: &Memory) -> Vec<GridCand> {
         ));
     }
     const LETTERS: [&str; 22] = [
-        "\u{410}", "\u{411}", "\u{412}", "\u{413}", "\u{414}", "\u{415}", "\u{416}", "\u{418}", "\u{41a}", "\u{41b}", "\u{41c}", "\u{41d}", "\u{41f}", "\u{420}", "\u{421}", "\u{422}", "\u{423}", "\u{424}",
-        "\u{428}", "\u{42d}", "\u{42e}", "\u{42f}",
+        "\u{410}", "\u{411}", "\u{412}", "\u{413}", "\u{414}", "\u{415}", "\u{416}", "\u{418}",
+        "\u{41a}", "\u{41b}", "\u{41c}", "\u{41d}", "\u{41f}", "\u{420}", "\u{421}", "\u{422}",
+        "\u{423}", "\u{424}", "\u{428}", "\u{42d}", "\u{42e}", "\u{42f}",
     ];
     let mut vert: Vec<usize> = (0..out.len()).filter(|&k| out[k].1).collect();
     vert.sort_by(|&x, &y| out[x].0.a.0.total_cmp(&out[y].0.a.0));
@@ -728,7 +750,11 @@ pub fn openings_from_blocks_checked(
             .iter()
             .find(|(t, _)| {
                 let t = t.to_uppercase();
-                t == "W" || t == "B" || t == "\u{428}" || t.contains("WIDTH") || t.contains("\u{428}\u{418}\u{420}")
+                t == "W"
+                    || t == "B"
+                    || t == "\u{428}"
+                    || t.contains("WIDTH")
+                    || t.contains("\u{428}\u{418}\u{420}")
             })
             .map(|(_, v)| v.as_str());
         let attr_w = attr
@@ -838,7 +864,10 @@ mod tests {
     #[test]
     fn glob_and_rules_text() {
         assert!(glob("*door*", "M_Door_900"));
-        assert!(glob(crate::ru_fixtures::ru("dm_glob_pat"), crate::ru_fixtures::ru("dm_glob_name")));
+        assert!(glob(
+            crate::ru_fixtures::ru("dm_glob_pat"),
+            crate::ru_fixtures::ru("dm_glob_name")
+        ));
         assert!(!glob("win*", "door"));
         assert!(glob("*", ""));
         let mut r = BlockRules::default();
@@ -856,7 +885,9 @@ mod tests {
         let back = BlockRules::from_text(&r.to_text());
         assert_eq!(back, r);
         assert_eq!(
-            back.find(crate::ru_fixtures::ru("dm_rule_find")).unwrap().family,
+            back.find(crate::ru_fixtures::ru("dm_rule_find"))
+                .unwrap()
+                .family,
             crate::ru_fixtures::ru("dm_family")
         );
         assert_eq!(back.find("chair"), None);
@@ -876,7 +907,14 @@ mod tests {
 
     #[test]
     fn area_text_table() {
-        for t in ["1,5", "1,250 m2", "1,234.5 m2", "1.234,5", "1 250,5 m2", "12.5"] {
+        for t in [
+            "1,5",
+            "1,250 m2",
+            "1,234.5 m2",
+            "1.234,5",
+            "1 250,5 m2",
+            "12.5",
+        ] {
             assert!(area_like(t, None), "{t:?}");
         }
         for t in ["12", "101", "Office", "1,2,3", "Hall m2"] {

@@ -25,7 +25,9 @@ struct Pkg {
 }
 
 fn elems<'a, 'i>(n: roxmltree::Node<'a, 'i>, name: &str) -> Vec<roxmltree::Node<'a, 'i>> {
-    n.children().filter(|c| c.is_element() && c.tag_name().name() == name).collect()
+    n.children()
+        .filter(|c| c.is_element() && c.tag_name().name() == name)
+        .collect()
 }
 
 /// Reads a package and checks it against the rules of the 3MF core specification.
@@ -44,10 +46,17 @@ fn validate(bytes: &[u8]) -> Result<Pkg, String> {
     let t = roxmltree::Document::parse(&types).map_err(|e| format!("content types: {e}"))?;
     let defaults: HashMap<String, String> = elems(t.root_element(), "Default")
         .iter()
-        .filter_map(|d| Some((d.attribute("Extension")?.to_ascii_lowercase(), d.attribute("ContentType")?.to_string())))
+        .filter_map(|d| {
+            Some((
+                d.attribute("Extension")?.to_ascii_lowercase(),
+                d.attribute("ContentType")?.to_string(),
+            ))
+        })
         .collect();
-    if defaults.get("model").map(String::as_str) != Some("application/vnd.ms-package.3dmanufacturing-3dmodel+xml")
-        || defaults.get("rels").map(String::as_str) != Some("application/vnd.openxmlformats-package.relationships+xml")
+    if defaults.get("model").map(String::as_str)
+        != Some("application/vnd.ms-package.3dmanufacturing-3dmodel+xml")
+        || defaults.get("rels").map(String::as_str)
+            != Some("application/vnd.openxmlformats-package.relationships+xml")
     {
         return Err(format!("content types: {defaults:?}"));
     }
@@ -57,7 +66,9 @@ fn validate(bytes: &[u8]) -> Result<Pkg, String> {
         .into_iter()
         .find(|x| x.attribute("Type") == Some(REL_TYPE))
         .ok_or("no 3D model relationship")?;
-    if start.attribute("Target") != Some(&format!("/{MODEL_PATH}")) || start.attribute("Id").is_none() {
+    if start.attribute("Target") != Some(&format!("/{MODEL_PATH}"))
+        || start.attribute("Id").is_none()
+    {
         return Err("bad start part relationship".into());
     }
 
@@ -71,14 +82,19 @@ fn validate(bytes: &[u8]) -> Result<Pkg, String> {
         return Err(format!("unit '{unit}'"));
     }
     let res = elems(root, "resources");
-    let [res] = res.as_slice() else { return Err("one resources element".into()) };
+    let [res] = res.as_slice() else {
+        return Err("one resources element".into());
+    };
     let mut ids = HashSet::new();
     let mut colours = vec![];
     let mut mat_id = None;
     let mut objects = vec![];
     let mut object_ids = HashMap::new();
     for n in res.children().filter(|c| c.is_element()) {
-        let id: u32 = n.attribute("id").and_then(|s| s.parse().ok()).ok_or("resource without a numeric id")?;
+        let id: u32 = n
+            .attribute("id")
+            .and_then(|s| s.parse().ok())
+            .ok_or("resource without a numeric id")?;
         if id == 0 || !ids.insert(id) {
             return Err(format!("resource id {id} repeated or zero"));
         }
@@ -88,7 +104,10 @@ fn validate(bytes: &[u8]) -> Result<Pkg, String> {
                 for b in elems(n, "base") {
                     let c = b.attribute("displaycolor").ok_or("base without colour")?;
                     let hex = c.strip_prefix('#').ok_or("colour without #")?;
-                    if !(hex.len() == 6 || hex.len() == 8) || !hex.chars().all(|x| x.is_ascii_hexdigit()) || b.attribute("name").is_none() {
+                    if !(hex.len() == 6 || hex.len() == 8)
+                        || !hex.chars().all(|x| x.is_ascii_hexdigit())
+                        || b.attribute("name").is_none()
+                    {
                         return Err(format!("bad base material {c}"));
                     }
                     colours.push(c.to_string());
@@ -102,9 +121,14 @@ fn validate(bytes: &[u8]) -> Result<Pkg, String> {
                 let pindex = match n.attribute("pid") {
                     Some(pid) => {
                         if pid.parse::<u32>().ok() != mat_id {
-                            return Err(format!("object {id}: pid {pid} is no earlier material group"));
+                            return Err(format!(
+                                "object {id}: pid {pid} is no earlier material group"
+                            ));
                         }
-                        let k: usize = n.attribute("pindex").and_then(|s| s.parse().ok()).ok_or("pid without pindex")?;
+                        let k: usize = n
+                            .attribute("pindex")
+                            .and_then(|s| s.parse().ok())
+                            .ok_or("pid without pindex")?;
                         if k >= colours.len() {
                             return Err(format!("object {id}: pindex {k} out of range"));
                         }
@@ -113,20 +137,40 @@ fn validate(bytes: &[u8]) -> Result<Pkg, String> {
                     None => None,
                 };
                 let mesh = elems(n, "mesh");
-                let [mesh] = mesh.as_slice() else { return Err(format!("object {id}: one mesh")) };
+                let [mesh] = mesh.as_slice() else {
+                    return Err(format!("object {id}: one mesh"));
+                };
                 let mut pts = vec![];
-                for v in elems(elems(*mesh, "vertices").first().copied().ok_or("no vertices")?, "vertex") {
-                    let c = ["x", "y", "z"].map(|a| v.attribute(a).and_then(|s| s.parse::<f64>().ok()));
-                    let [Some(x), Some(y), Some(z)] = c else { return Err("vertex without coordinates".into()) };
+                for v in elems(
+                    elems(*mesh, "vertices")
+                        .first()
+                        .copied()
+                        .ok_or("no vertices")?,
+                    "vertex",
+                ) {
+                    let c =
+                        ["x", "y", "z"].map(|a| v.attribute(a).and_then(|s| s.parse::<f64>().ok()));
+                    let [Some(x), Some(y), Some(z)] = c else {
+                        return Err("vertex without coordinates".into());
+                    };
                     if ![x, y, z].iter().all(|f| f.is_finite()) {
                         return Err("non-finite vertex".into());
                     }
                     pts.push([x, y, z]);
                 }
                 let mut tri = vec![];
-                for t in elems(elems(*mesh, "triangles").first().copied().ok_or("no triangles")?, "triangle") {
-                    let v = ["v1", "v2", "v3"].map(|a| t.attribute(a).and_then(|s| s.parse::<usize>().ok()));
-                    let [Some(a), Some(b), Some(c)] = v else { return Err("triangle without indices".into()) };
+                for t in elems(
+                    elems(*mesh, "triangles")
+                        .first()
+                        .copied()
+                        .ok_or("no triangles")?,
+                    "triangle",
+                ) {
+                    let v = ["v1", "v2", "v3"]
+                        .map(|a| t.attribute(a).and_then(|s| s.parse::<usize>().ok()));
+                    let [Some(a), Some(b), Some(c)] = v else {
+                        return Err("triangle without indices".into());
+                    };
                     if a == b || b == c || a == c || [a, b, c].iter().any(|&i| i >= pts.len()) {
                         return Err(format!("bad triangle {a} {b} {c}"));
                     }
@@ -147,10 +191,15 @@ fn validate(bytes: &[u8]) -> Result<Pkg, String> {
         }
     }
     let build = elems(root, "build");
-    let [build] = build.as_slice() else { return Err("one build element".into()) };
+    let [build] = build.as_slice() else {
+        return Err("one build element".into());
+    };
     let mut items = 0;
     for it in elems(*build, "item") {
-        let id: u32 = it.attribute("objectid").and_then(|s| s.parse().ok()).ok_or("item without object")?;
+        let id: u32 = it
+            .attribute("objectid")
+            .and_then(|s| s.parse().ok())
+            .ok_or("item without object")?;
         match object_ids.get(&id) {
             Some(t) if t != "other" => items += 1,
             _ => return Err(format!("item refers to {id}")),
@@ -169,7 +218,9 @@ fn volume(o: &Obj) -> f64 {
         .iter()
         .map(|t| {
             let [a, b, c] = t.map(|i| o.pts[i]);
-            a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])
+            a[0] * (b[1] * c[2] - b[2] * c[1])
+                + a[1] * (b[2] * c[0] - b[0] * c[2])
+                + a[2] * (b[0] * c[1] - b[1] * c[0])
         })
         .sum::<f64>()
         / 6.0
@@ -202,7 +253,12 @@ fn set() -> MeshSet {
     assert!(ms.push(Part {
         key: "b".into(),
         name: "sheet".into(),
-        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]],
+        positions: vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0]
+        ],
         triangles: vec![[0, 1, 2], [0, 2, 3]],
         ..Default::default()
     }));
@@ -291,7 +347,13 @@ fn degenerate_and_non_manifold_counts() {
     let mut ms = MeshSet::default();
     ms.push(Part {
         name: "fan".into(),
-        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [2.0, 0.0, 0.0]],
+        positions: vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [2.0, 0.0, 0.0],
+        ],
         // three triangles share edge 0-1 in the same direction; one is a sliver of zero area
         triangles: vec![[0, 1, 2], [0, 1, 3], [1, 0, 3], [0, 1, 4]],
         ..Default::default()

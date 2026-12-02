@@ -6,8 +6,8 @@
 mod branding;
 
 use super::{licenses_win, looks_ui, EditorApp};
-use ddc_ui::theme::UiFont;
 use crate::units::Units;
+use ddc_ui::theme::UiFont;
 use ddc_ui::theme::{space, Role, SCALE_STEPS};
 const ICON_SM: f32 = ddc_ui::theme::icon_size::SM;
 use ddc_ui::widgets::{self, shell_kit};
@@ -92,7 +92,11 @@ fn ai_status(list: &[ddc_ai::profile::Profile], active: &str) -> Option<String> 
     if p.base_url.trim().is_empty() || p.model.trim().is_empty() {
         return None;
     }
-    let name = if p.name.trim().is_empty() { &p.model } else { &p.name };
+    let name = if p.name.trim().is_empty() {
+        &p.model
+    } else {
+        &p.name
+    };
     Some(name.trim().to_string())
 }
 
@@ -268,7 +272,10 @@ const XLSX: K = K("settings.spreadsheet", "settings.spreadsheet_desc");
 const AXES: K = K("settings.axes_full", "settings.axes_full_desc");
 const START: K = K("settings.start_screen", "settings.start_screen_desc");
 const RESET_PANELS: K = K("settings.reset_panels", "settings.reset_panels_desc");
-const SNAP: K = K("snap_refine.settings.snap_px", "snap_refine.settings.snap_px_desc");
+const SNAP: K = K(
+    "snap_refine.settings.snap_px",
+    "snap_refine.settings.snap_px_desc",
+);
 const LANG: K = K("settings.lang", "settings.lang_desc");
 const UNITS: K = K("settings.units", "settings.units_desc");
 const AREA_DEC: K = K("settings.area_decimals", "settings.area_decimals_desc");
@@ -291,7 +298,10 @@ const BUILD: K = K("about.build", "about.copy_desc");
 const LICENSES: K = K("about.licenses", "about.licenses_desc");
 const UPDATES: K = K("update_check.title", "update_check.desc");
 const ASSOC: K = K("open_file.assoc.title", "open_file.assoc.desc");
-const ASSOC_DEFAULT: K = K("open_file.assoc.default_models", "settings.assoc_default_desc");
+const ASSOC_DEFAULT: K = K(
+    "open_file.assoc.default_models",
+    "settings.assoc_default_desc",
+);
 const DATA_DIR: K = K("settings.data_dir", "settings.data_dir_desc");
 const LIB_OPEN: K = K("settings.lib_open", "settings.lib_open_desc");
 const LIB_DIR: K = K("settings.lib_dir", "settings.lib_dir_desc");
@@ -470,7 +480,14 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
             .iter()
             .position(|s| (s - p.text_size).abs() < 1e-3)
             .unwrap_or(1);
-        if drop_down(ui, th, "theme.text_size", &c.t(TEXT_SIZE.0), &mut sel, &items) {
+        if drop_down(
+            ui,
+            th,
+            "theme.text_size",
+            &c.t(TEXT_SIZE.0),
+            &mut sel,
+            &items,
+        ) {
             p.text_size = looks_ui::TEXT_SIZES[sel];
         }
     });
@@ -501,7 +518,14 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
             .map(|k| c.t(&format!("settings.density.{k}")))
             .collect();
         let mut sel = keys.iter().position(|k| *k == p.density).unwrap_or(0);
-        if drop_down(ui, th, "settings.density", &c.t(DENSITY.0), &mut sel, &names) {
+        if drop_down(
+            ui,
+            th,
+            "settings.density",
+            &c.t(DENSITY.0),
+            &mut sel,
+            &names,
+        ) {
             p.density = keys[sel].into();
         }
     });
@@ -519,7 +543,10 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
     row_k(ui, th, c, f, UI_MODE, |ui| {
         use super::ui_mode::UiMode;
         let names: Vec<String> = UiMode::ALL.iter().map(|m| c.t(&m.label_key())).collect();
-        let mut sel = UiMode::ALL.iter().position(|m| *m == UiMode::of(p)).unwrap_or(0);
+        let mut sel = UiMode::ALL
+            .iter()
+            .position(|m| *m == UiMode::of(p))
+            .unwrap_or(0);
         if drop_down(ui, th, "ui_mode", &c.t(UI_MODE.0), &mut sel, &names) {
             p.ui_mode = UiMode::ALL[sel].key().into();
         }
@@ -564,7 +591,12 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
         widgets::toggle_bare(ui, th, &mut p.full_axes, &c.t("settings.axes_full_on"));
     });
     row_k(ui, th, c, f, START, |ui| {
-        widgets::toggle_bare(ui, th, &mut p.start_screen, &c.t("settings.start_screen_on"));
+        widgets::toggle_bare(
+            ui,
+            th,
+            &mut p.start_screen,
+            &c.t("settings.start_screen_on"),
+        );
     });
     #[cfg(feature = "link")]
     row_k(ui, th, c, f, K("erp.settings", "erp.settings_desc"), |ui| {
@@ -633,7 +665,15 @@ fn interface(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec
             let mut sel = 0;
             let mut items = vec![c.t("theme.layout.pick")];
             items.extend(names.iter().cloned());
-            if drop_down(ui, th, "theme.layout.saved", &c.t(LAYOUT_SAVED.0), &mut sel, &items) && sel > 0 {
+            if drop_down(
+                ui,
+                th,
+                "theme.layout.saved",
+                &c.t(LAYOUT_SAVED.0),
+                &mut sel,
+                &items,
+            ) && sel > 0
+            {
                 out.push(Out::UseLayout(names[sel - 1].clone()));
             }
         });
@@ -747,13 +787,22 @@ fn units(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out
         }
     });
     row_k(ui, th, c, f, SMALL_AREA, |ui| {
-        widgets::toggle_bare(ui, th, &mut p.small_area_in2, &c.t("settings.small_area_on"));
+        widgets::toggle_bare(
+            ui,
+            th,
+            &mut p.small_area_in2,
+            &c.t("settings.small_area_on"),
+        );
     });
     row_k(ui, th, c, f, SAMPLE, |ui| {
         ui.label(
-            RichText::new(format!("{} · {}", crate::unit_text::area_ui(12.3456), crate::unit_text::vol_ui(1.23456)))
-                .font(th.font(Role::Numeric))
-                .color(th.c("text.primary")),
+            RichText::new(format!(
+                "{} · {}",
+                crate::unit_text::area_ui(12.3456),
+                crate::unit_text::vol_ui(1.23456)
+            ))
+            .font(th.font(Role::Numeric))
+            .color(th.c("text.primary")),
         );
     });
 }
@@ -766,9 +815,10 @@ fn autosave(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<
     row_k(ui, th, c, f, AUTOSAVE, |ui| {
         widgets::toggle_bare(ui, th, &mut p.autosave, &c.t("autosave.enable"));
     });
-    let mut host = |ui: &mut egui::Ui, keys: [&'static str; 2], add: &mut dyn FnMut(&mut egui::Ui)| {
-        row(ui, th, f, &c.t(keys[0]), &c.t(keys[1]), |ui| add(ui));
-    };
+    let mut host =
+        |ui: &mut egui::Ui, keys: [&'static str; 2], add: &mut dyn FnMut(&mut egui::Ui)| {
+            row(ui, th, f, &c.t(keys[0]), &c.t(keys[1]), |ui| add(ui));
+        };
     let r = crate::ui_kit::autosave_section(ui, th, c, p, on, &mut host);
     if r.browse {
         out.push(Out::PickFolder);
@@ -856,7 +906,11 @@ fn ai(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out>) 
         None => (c.t("settings.ai_not_connected"), "text.secondary"),
     };
     row_k(ui, th, c, f, AI, |ui| {
-        ui.label(RichText::new(text).font(th.font(Role::Body)).color(th.c(col)));
+        ui.label(
+            RichText::new(text)
+                .font(th.font(Role::Body))
+                .color(th.c(col)),
+        );
     });
     row_k(ui, th, c, f, AI_CONNECT, |ui| {
         if widgets::Button::secondary(&c.t("settings.ai_connect_btn"))
@@ -880,7 +934,10 @@ fn ai(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out>) 
 
 /// Catalog keys of a limit row: `ai_limits.<key>` and `ai_limits.<key>_desc` (the reason).
 fn limit_keys(l: &ddc_ai::limits::Limit) -> (String, String) {
-    (format!("ai_limits.{}", l.key), format!("ai_limits.{}_desc", l.key))
+    (
+        format!("ai_limits.{}", l.key),
+        format!("ai_limits.{}_desc", l.key),
+    )
 }
 
 /// One row per setting-tier assistant limit; a value equal to the default is not stored.
@@ -890,10 +947,16 @@ fn limit_rows(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form) {
     let c = &app.sh.cat;
     let p = &mut app.prefs;
     for l in limits::settings() {
-        let Tier::Setting { min, max } = l.tier else { continue };
+        let Tier::Setting { min, max } = l.tier else {
+            continue;
+        };
         let (label, desc) = limit_keys(l);
         let (label, desc) = (c.t(&label), c.t(&desc));
-        let tip = format!("{desc}\n{}", c.t("ai_limits.default").replace("{n}", &l.value.to_string()));
+        let tip = format!(
+            "{desc}\n{}",
+            c.t("ai_limits.default")
+                .replace("{n}", &l.value.to_string())
+        );
         let unit = match l.unit {
             Unit::Seconds => c.t("ai_limits.unit_s"),
             Unit::MiB => c.t("ai_limits.unit_mb"),
@@ -903,7 +966,9 @@ fn limit_rows(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form) {
             let mut v = p.ai_limits.get(l.key).copied().unwrap_or(l.value) as f64;
             let salt = format!("ddc.settings.ai_limit.{}", l.key);
             let range = (min as f64, max as f64);
-            let r = ui.scope(|ui| crate::ui_kit::int_field(ui, th, c, &salt, &label, &mut v, range, &unit));
+            let r = ui.scope(|ui| {
+                crate::ui_kit::int_field(ui, th, c, &salt, &label, &mut v, range, &unit)
+            });
             r.response.on_hover_text(tip);
             if r.inner {
                 let n = (v.round() as u64).clamp(min, max);
@@ -972,9 +1037,12 @@ fn about(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out
         }
         let (commit, date) = licenses_win::build_env();
         ui.label(
-            RichText::new(licenses_win::build_label(commit.as_deref(), date.as_deref()))
-                .font(th.font(Role::Numeric))
-                .color(th.c("text.secondary")),
+            RichText::new(licenses_win::build_label(
+                commit.as_deref(),
+                date.as_deref(),
+            ))
+            .font(th.font(Role::Numeric))
+            .color(th.c("text.secondary")),
         );
     });
     if licenses_win::has_licenses() {
@@ -1058,15 +1126,25 @@ fn library(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<O
     let th = &app.sh.theme;
     let c = &app.sh.cat;
     row_k(ui, th, c, f, LIB_OPEN, |ui| {
-        if widgets::Button::secondary(&c.t("complib.browse")).show(ui, th).clicked() {
+        if widgets::Button::secondary(&c.t("complib.browse"))
+            .show(ui, th)
+            .clicked()
+        {
             out.push(Out::Run("mgr.library"));
         }
     });
     if let Some(dir) = crate::complib::user_dir() {
-        let desc = format!("{}
-{}", c.t(LIB_DIR.1), dir.display());
+        let desc = format!(
+            "{}
+{}",
+            c.t(LIB_DIR.1),
+            dir.display()
+        );
         row(ui, th, f, &c.t(LIB_DIR.0), &desc, |ui| {
-            if widgets::Button::secondary(&c.t("complib.open_folder")).show(ui, th).clicked() {
+            if widgets::Button::secondary(&c.t("complib.open_folder"))
+                .show(ui, th)
+                .clicked()
+            {
                 // the folder may not exist yet: opening it creates it
                 let _ = std::fs::create_dir_all(&dir);
                 out.push(Out::Reveal(dir.clone()));
@@ -1516,7 +1594,10 @@ mod tests {
         let src = include_str!("settings_win.rs");
         let body = src.split("mod tests {").next().unwrap_or("");
         let mut n = 0;
-        for line in body.lines().filter(|l| l.starts_with("const ") && l.contains(": K = K(")) {
+        for line in body
+            .lines()
+            .filter(|l| l.starts_with("const ") && l.contains(": K = K("))
+        {
             n += 1;
             let args = line.split("K(").nth(1).unwrap_or("");
             let keys: Vec<&str> = args.split('"').skip(1).step_by(2).collect();
@@ -1549,7 +1630,13 @@ mod tests {
     fn page_code_uses_only_kit_widgets_and_tokens() {
         let src = include_str!("settings_win.rs");
         let body = src.split("mod tests {").next().unwrap_or("");
-        for raw in [".checkbox(", "ComboBox", "egui::Button", "ui.button(", "selectable_value"] {
+        for raw in [
+            ".checkbox(",
+            "ComboBox",
+            "egui::Button",
+            "ui.button(",
+            "selectable_value",
+        ] {
             assert!(!body.contains(raw), "raw widget {raw}");
         }
         for line in body.lines() {
@@ -1607,10 +1694,18 @@ mod tests {
         let list = vec![ready.clone(), blank.clone()];
         assert_eq!(ai_status(&list, "a").as_deref(), Some("Office"));
         assert_eq!(ai_status(&list, "b"), None, "no address: not connected");
-        assert_eq!(ai_status(&list, "gone").as_deref(), Some("Office"), "falls back to the first");
+        assert_eq!(
+            ai_status(&list, "gone").as_deref(),
+            Some("Office"),
+            "falls back to the first"
+        );
         let unnamed = profile("c", " ", "http://h", "m3");
         assert_eq!(ai_status(&[unnamed], "c").as_deref(), Some("m3"));
-        assert_eq!(ai_status(&[blank, ready], "gone"), None, "first is not ready");
+        assert_eq!(
+            ai_status(&[blank, ready], "gone"),
+            None,
+            "first is not ready"
+        );
     }
 
     #[test]
@@ -1618,7 +1713,10 @@ mod tests {
         assert_eq!(PAGES[usize::from(AI_PAGE)].0, "settings.page.ai");
         let src = include_str!("settings_win.rs");
         let body = src.split("mod tests {").next().unwrap_or("");
-        assert!(!body.contains("add_enabled_ui(false"), "no disabled placeholder field");
+        assert!(
+            !body.contains("add_enabled_ui(false"),
+            "no disabled placeholder field"
+        );
         // built at run time so the key scanners do not count the removed key as used
         let soon = ["settings", "ai_soon"].join(".");
         assert!(!body.contains(&soon));
@@ -1627,7 +1725,11 @@ mod tests {
             assert_eq!(cat.t(&soon), soon, "{lang:?}: key removed");
             for k in [AI, AI_CONNECT, AI_PANEL] {
                 let text = format!("{} {}", cat.t(k.0), cat.t(k.1)).to_lowercase();
-                for bad in ["soon", "later release", "\u{441}\u{43a}\u{43e}\u{440}\u{43e}"] {
+                for bad in [
+                    "soon",
+                    "later release",
+                    "\u{441}\u{43a}\u{43e}\u{440}\u{43e}",
+                ] {
                     assert!(!text.contains(bad), "{lang:?}: {text}");
                 }
             }
@@ -1655,28 +1757,48 @@ mod tests {
     #[test]
     fn window_keeps_the_workspace_size_or_ninety_percent() {
         let (w, h) = window_size(Vec2::new(1920.0, 1080.0));
-        assert_eq!((w, h), (980.0, 972.0), "a 1080 screen shows most of a long page");
+        assert_eq!(
+            (w, h),
+            (980.0, 972.0),
+            "a 1080 screen shows most of a long page"
+        );
         let (_, h) = window_size(Vec2::new(3840.0, 2160.0));
         assert_eq!(h, WINDOW_H_MAX);
         let (w, h) = window_size(Vec2::new(900.0, 600.0));
         assert_eq!((w, h), (810.0, 540.0));
-        assert_eq!(body_height(468.0, 100.0, 32.0), 336.0, "the head comes off the window");
+        assert_eq!(
+            body_height(468.0, 100.0, 32.0),
+            336.0,
+            "the head comes off the window"
+        );
         assert_eq!(nav_width(120.0), NAV_W, "never narrower than the floor");
         assert_eq!(nav_width(190.0), 230.0, "longest name plus 40");
     }
 
     #[test]
     fn branding_page_sits_before_about_at_its_index() {
-        assert_eq!(PAGES[usize::from(BRANDING_PAGE)].0, "settings.page.branding");
-        assert_eq!(PAGES[usize::from(BRANDING_PAGE) + 1].0, "settings.page.about");
+        assert_eq!(
+            PAGES[usize::from(BRANDING_PAGE)].0,
+            "settings.page.branding"
+        );
+        assert_eq!(
+            PAGES[usize::from(BRANDING_PAGE) + 1].0,
+            "settings.page.about"
+        );
     }
 
     #[test]
     fn settings_page_option_takes_an_index_or_a_name() {
         let a = |v: &[&str]| page_from_args(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
-        assert_eq!(a(&["app", "--settings-page", "library"]), Some(LIBRARY_PAGE));
+        assert_eq!(
+            a(&["app", "--settings-page", "library"]),
+            Some(LIBRARY_PAGE)
+        );
         assert_eq!(a(&["app", "--settings-page", "8"]), Some(LIBRARY_PAGE));
-        assert_eq!(a(&["app", "--settings-page", "About"]), Some(PAGES.len() as u8 - 1));
+        assert_eq!(
+            a(&["app", "--settings-page", "About"]),
+            Some(PAGES.len() as u8 - 1)
+        );
         assert_eq!(a(&["app", "--settings-page", "99"]), None);
         assert_eq!(a(&["app", "--settings-page", "nope"]), None);
         assert_eq!(a(&["app", "--settings-page"]), None);

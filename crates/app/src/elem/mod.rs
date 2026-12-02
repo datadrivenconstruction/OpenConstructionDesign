@@ -23,24 +23,24 @@ mod budget;
 #[cfg(test)]
 mod datum_tests;
 #[cfg(test)]
+mod delete_probe_tests;
+#[cfg(test)]
 mod delete_tests;
 #[cfg(test)]
-mod delete_probe_tests;
+mod lifecycle;
 #[cfg(test)]
 pub(crate) mod matrix;
 #[cfg(test)]
 mod matrix_elem;
-#[cfg(test)]
-mod lifecycle;
 pub mod sheets;
 
 pub mod curtain;
-pub mod mep;
-pub mod rebar;
 pub mod datum;
-pub mod roof;
 pub mod history;
 pub mod joints_ui;
+pub mod mep;
+pub mod rebar;
+pub mod roof;
 pub mod room_fam;
 pub mod struct_grips;
 pub mod struct_rows;
@@ -765,9 +765,8 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         return false;
     };
     let one = crate::tr(&format!("elem.{}.one", f.table), &[]);
-    let host = rebar::axis_host(f, id).map(|(kind, host)| {
-        format!("{} #{host}", crate::tr(&format!("rebar.host.{kind}"), &[]))
-    });
+    let host = rebar::axis_host(f, id)
+        .map(|(kind, host)| format!("{} #{host}", crate::tr(&format!("rebar.host.{kind}"), &[])));
     crate::ui_kit::element_header(ui, f.table, &one, host.as_deref().unwrap_or(""), id);
     crate::geom_props::show(ui, ed, f.table, id);
     if let Some(extra) = f.panel_extra {
@@ -819,7 +818,10 @@ fn delete_checked(ed: &mut Editor, confirmed: bool) -> bool {
     let items = match rebar::delete_items(ed, &rest) {
         Ok(v) => v,
         Err(why) => {
-            ed.status = Some(crate::tr("elem.not_deleted_what", &[("what", why.as_str())]));
+            ed.status = Some(crate::tr(
+                "elem.not_deleted_what",
+                &[("what", why.as_str())],
+            ));
             return true;
         }
     };

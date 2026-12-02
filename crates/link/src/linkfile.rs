@@ -31,11 +31,16 @@ impl ErpUrl {
             Some(i) => (&rest[..i], &rest[i..]),
             None => (rest, ""),
         };
-        if path.chars().any(|c| c == '?' || c == '#' || c == '@' || c.is_whitespace()) {
+        if path
+            .chars()
+            .any(|c| c == '?' || c == '#' || c == '@' || c.is_whitespace())
+        {
             return Err(bad("may not carry credentials, a query or a fragment"));
         }
         let (host, port) = if let Some(h) = authority.strip_prefix('[') {
-            let end = h.find(']').ok_or_else(|| bad("has an unclosed IPv6 address"))?;
+            let end = h
+                .find(']')
+                .ok_or_else(|| bad("has an unclosed IPv6 address"))?;
             let port = h[end + 1..].strip_prefix(':');
             if !h[end + 1..].is_empty() && port.is_none() {
                 return Err(bad("has text after the address"));
@@ -48,13 +53,21 @@ impl ErpUrl {
             }
         };
         if let Some(p) = port {
-            if p.is_empty() || p.len() > 5 || !p.bytes().all(|b| b.is_ascii_digit()) || p.parse::<u16>().is_err() {
+            if p.is_empty()
+                || p.len() > 5
+                || !p.bytes().all(|b| b.is_ascii_digit())
+                || p.parse::<u16>().is_err()
+            {
                 return Err(bad("has a bad port"));
             }
         }
         let loopback = host.eq_ignore_ascii_case("localhost") || host == "[::1]" || is_127(host);
         if https {
-            if host.is_empty() || !host.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-') {
+            if host.is_empty()
+                || !host
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+            {
                 return Err(bad("has a bad host"));
             }
         } else if !loopback {
@@ -72,7 +85,9 @@ fn is_127(h: &str) -> bool {
     let parts: Vec<&str> = h.split('.').collect();
     parts.len() == 4
         && parts[0] == "127"
-        && parts.iter().all(|p| (1..=3).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()))
+        && parts
+            .iter()
+            .all(|p| (1..=3).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -121,7 +136,9 @@ pub(crate) fn check_uuid(s: &str) -> Result<(), LinkError> {
     if ok {
         Ok(())
     } else {
-        Err(LinkError::BadLink(format!("'{s}' is not a lower-case UUID")))
+        Err(LinkError::BadLink(format!(
+            "'{s}' is not a lower-case UUID"
+        )))
     }
 }
 
@@ -129,25 +146,45 @@ impl LinkFile {
     pub fn parse(text: &str) -> Result<Self, LinkError> {
         // serde's message can quote the offending value: keep only its position
         let r: Raw = serde_json::from_str(text).map_err(|e| {
-            LinkError::BadLink(format!("not a ddc-link/1 document (line {}, column {})", e.line(), e.column()))
+            LinkError::BadLink(format!(
+                "not a ddc-link/1 document (line {}, column {})",
+                e.line(),
+                e.column()
+            ))
         })?;
         if r.schema != "ddc-link/1" {
-            return Err(LinkError::BadLink(format!("schema is '{}', this editor reads ddc-link/1", r.schema)));
+            return Err(LinkError::BadLink(format!(
+                "schema is '{}', this editor reads ddc-link/1",
+                r.schema
+            )));
         }
         let erp = ErpUrl::parse(&r.erp_url)?;
         check_uuid(&r.project_id)?;
         let c = r.code.expose();
-        if !(32..=128).contains(&c.len()) || !c.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
-            return Err(LinkError::BadLink("the code is not 32-128 url-safe characters".into()));
+        if !(32..=128).contains(&c.len())
+            || !c
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        {
+            return Err(LinkError::BadLink(
+                "the code is not 32-128 url-safe characters".into(),
+            ));
         }
         if let Some(rev) = &r.revision_id {
             check_uuid(rev)?;
         }
         if r.action == Action::Open && r.revision_id.is_none() {
-            return Err(LinkError::BadLink("action 'open' needs a revision_id".into()));
+            return Err(LinkError::BadLink(
+                "action 'open' needs a revision_id".into(),
+            ));
         }
-        if r.project_name.as_ref().is_some_and(|n| n.chars().count() > 200) {
-            return Err(LinkError::BadLink("project_name is over 200 characters".into()));
+        if r.project_name
+            .as_ref()
+            .is_some_and(|n| n.chars().count() > 200)
+        {
+            return Err(LinkError::BadLink(
+                "project_name is over 200 characters".into(),
+            ));
         }
         Ok(LinkFile {
             erp,
@@ -174,13 +211,22 @@ mod tests {
         assert_eq!(l.erp.authority, "127.0.0.1:8000");
         assert!(l.erp.loopback);
         assert_eq!(l.action, Action::Open);
-        assert_eq!(l.revision_id.as_deref(), Some("68143a44-27fb-47bb-aa7e-c1229f23a2dc"));
+        assert_eq!(
+            l.revision_id.as_deref(),
+            Some("68143a44-27fb-47bb-aa7e-c1229f23a2dc")
+        );
         assert_eq!(format!("{:?}", l.code), "***");
     }
 
     #[test]
     fn erp_url_rules() {
-        for ok in ["https://erp.example.org", "https://erp.example.org:8443/oe/", "http://localhost:5173", "http://127.0.0.1", "http://[::1]:8000"] {
+        for ok in [
+            "https://erp.example.org",
+            "https://erp.example.org:8443/oe/",
+            "http://localhost:5173",
+            "http://127.0.0.1",
+            "http://[::1]:8000",
+        ] {
             ErpUrl::parse(ok).unwrap_or_else(|e| panic!("{ok}: {e}"));
         }
         for bad in [
@@ -196,8 +242,16 @@ mod tests {
         ] {
             assert!(ErpUrl::parse(bad).is_err(), "{bad} must be refused");
         }
-        assert_eq!(ErpUrl::parse("https://ERP.Example.org:8443/x/").unwrap().authority, "erp.example.org:8443");
-        assert_eq!(ErpUrl::parse("https://erp.example.org/x/").unwrap().base, "https://erp.example.org/x");
+        assert_eq!(
+            ErpUrl::parse("https://ERP.Example.org:8443/x/")
+                .unwrap()
+                .authority,
+            "erp.example.org:8443"
+        );
+        assert_eq!(
+            ErpUrl::parse("https://erp.example.org/x/").unwrap().base,
+            "https://erp.example.org/x"
+        );
     }
 
     #[test]
@@ -210,20 +264,40 @@ mod tests {
         };
         assert!(LinkFile::parse(&with("schema", "ddc-link/2".into())).is_err());
         assert!(LinkFile::parse(&with("code", "short".into())).is_err());
-        assert!(LinkFile::parse(&with("code", "a/b+cdefghijklmnopqrstuvwxyz0123456789".into())).is_err());
-        assert!(LinkFile::parse(&with("project_id", "746402CB-14A8-430C-B3B9-9C6908FA75D7".into())).is_err());
+        assert!(LinkFile::parse(&with(
+            "code",
+            "a/b+cdefghijklmnopqrstuvwxyz0123456789".into()
+        ))
+        .is_err());
+        assert!(LinkFile::parse(&with(
+            "project_id",
+            "746402CB-14A8-430C-B3B9-9C6908FA75D7".into()
+        ))
+        .is_err());
         assert!(LinkFile::parse(&with("action", "delete".into())).is_err());
-        assert!(LinkFile::parse(&with("extra", 1.into())).is_err(), "additionalProperties false");
+        assert!(
+            LinkFile::parse(&with("extra", 1.into())).is_err(),
+            "additionalProperties false"
+        );
         let mut no_rev = v.clone();
         no_rev.as_object_mut().unwrap().remove("revision_id");
-        assert!(LinkFile::parse(&no_rev.to_string()).is_err(), "open needs revision_id");
+        assert!(
+            LinkFile::parse(&no_rev.to_string()).is_err(),
+            "open needs revision_id"
+        );
         no_rev["action"] = "new".into();
-        assert_eq!(LinkFile::parse(&no_rev.to_string()).unwrap().action, Action::New);
+        assert_eq!(
+            LinkFile::parse(&no_rev.to_string()).unwrap().action,
+            Action::New
+        );
     }
 
     #[test]
     fn parse_error_does_not_quote_the_code() {
-        let text = EXAMPLE.replace("\"open\"", "\"1nFlnKIs1m7gyR_tiXqflOszmc8d6c4CwYzlKK_GhO8\"");
+        let text = EXAMPLE.replace(
+            "\"open\"",
+            "\"1nFlnKIs1m7gyR_tiXqflOszmc8d6c4CwYzlKK_GhO8\"",
+        );
         let e = LinkFile::parse(&text).unwrap_err().to_string();
         assert!(!e.contains("1nFlnKIs1m7gyR"), "{e}");
     }

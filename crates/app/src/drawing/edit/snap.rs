@@ -60,7 +60,10 @@ impl Prim {
     /// Whether `p` is outside the primitive's box grown by `tol`.
     fn far(&self, p: V2, tol: f64) -> bool {
         let (lo, hi) = match *self {
-            Prim::Line(a, b) => (v2(a.x.min(b.x), a.y.min(b.y)), v2(a.x.max(b.x), a.y.max(b.y))),
+            Prim::Line(a, b) => (
+                v2(a.x.min(b.x), a.y.min(b.y)),
+                v2(a.x.max(b.x), a.y.max(b.y)),
+            ),
             Prim::Arc { c, r, .. } => (v2(c.x - r, c.y - r), v2(c.x + r, c.y + r)),
         };
         p.x < lo.x - tol || p.x > hi.x + tol || p.y < lo.y - tol || p.y > hi.y + tol
@@ -78,7 +81,9 @@ fn crossings(a: &Prim, b: &Prim) -> Vec<V2> {
             cross_cc(c1, r1, c2, r2)
         }
     };
-    raw.into_iter().filter(|x| a.holds(*x) && b.holds(*x)).collect()
+    raw.into_iter()
+        .filter(|x| a.holds(*x) && b.holds(*x))
+        .collect()
 }
 
 type Best = [Option<(f64, V2)>; 5];
@@ -156,18 +161,21 @@ impl Drawings {
     /// Shown lines and arcs of the drawings on `level`.
     pub(super) fn prims(&self, level: i64) -> impl Iterator<Item = Prim> + '_ {
         self.on_level(level).flat_map(|(_, d)| {
-            let lines = d
-                .u
-                .lines
-                .iter()
-                .filter(|l| d.shown(&l.layer))
-                .map(|l| Prim::Line(v2(l.a.0, l.a.1), v2(l.b.0, l.b.1)));
-            let arcs = d.u.arcs.iter().filter(|a| d.shown(&a.layer)).map(|a| Prim::Arc {
-                c: v2(a.c.0, a.c.1),
-                r: a.r,
-                a0: a.a0,
-                a1: a.a1,
-            });
+            let lines =
+                d.u.lines
+                    .iter()
+                    .filter(|l| d.shown(&l.layer))
+                    .map(|l| Prim::Line(v2(l.a.0, l.a.1), v2(l.b.0, l.b.1)));
+            let arcs =
+                d.u.arcs
+                    .iter()
+                    .filter(|a| d.shown(&a.layer))
+                    .map(|a| Prim::Arc {
+                        c: v2(a.c.0, a.c.1),
+                        r: a.r,
+                        a0: a.a0,
+                        a1: a.a1,
+                    });
             lines.chain(arcs)
         })
     }
@@ -193,7 +201,12 @@ mod tests {
     fn line_arc_intersection() {
         let ps = [
             ln(-5.0, 0.0, 5.0, 0.0),
-            Prim::Arc { c: v2(0.0, 0.0), r: 2.0, a0: -1.0, a1: 1.0 },
+            Prim::Arc {
+                c: v2(0.0, 0.0),
+                r: 2.0,
+                a0: -1.0,
+                a1: 1.0,
+            },
         ];
         let (q, k) = pick(ps.into_iter(), &[], v2(2.01, 0.02), 0.1);
         assert_eq!(k, SnapKind::Intersection);
@@ -202,7 +215,12 @@ mod tests {
 
     #[test]
     fn drawing_snap_arc_centre() {
-        let ps = [Prim::Arc { c: v2(1.0, 1.0), r: 3.0, a0: 0.0, a1: TAU }];
+        let ps = [Prim::Arc {
+            c: v2(1.0, 1.0),
+            r: 3.0,
+            a0: 0.0,
+            a1: TAU,
+        }];
         let (q, k) = pick(ps.into_iter(), &[], v2(1.03, 0.98), 0.1);
         assert_eq!(k, SnapKind::Center);
         assert!((q - v2(1.0, 1.0)).len() < 1e-12);
@@ -210,7 +228,12 @@ mod tests {
 
     #[test]
     fn arc_end_snap() {
-        let ps = [Prim::Arc { c: v2(0.0, 0.0), r: 2.0, a0: 0.0, a1: 1.0 }];
+        let ps = [Prim::Arc {
+            c: v2(0.0, 0.0),
+            r: 2.0,
+            a0: 0.0,
+            a1: 1.0,
+        }];
         let e = at(v2(0.0, 0.0), 2.0, 1.0);
         let (q, k) = pick(ps.into_iter(), &[], e + v2(0.02, 0.0), 0.1);
         assert_eq!(k, SnapKind::Endpoint);
@@ -252,8 +275,18 @@ mod tests {
     #[test]
     fn arc_arc_intersection() {
         let ps = [
-            Prim::Arc { c: v2(0.0, 0.0), r: 2.0, a0: 0.0, a1: TAU },
-            Prim::Arc { c: v2(2.0, 0.0), r: 2.0, a0: 0.0, a1: TAU },
+            Prim::Arc {
+                c: v2(0.0, 0.0),
+                r: 2.0,
+                a0: 0.0,
+                a1: TAU,
+            },
+            Prim::Arc {
+                c: v2(2.0, 0.0),
+                r: 2.0,
+                a0: 0.0,
+                a1: TAU,
+            },
         ];
         let x = v2(1.0, 3.0_f64.sqrt());
         let (q, k) = pick(ps.into_iter(), &[], x + v2(0.02, -0.01), 0.1);

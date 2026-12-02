@@ -119,7 +119,9 @@ impl NormLocale {
         }
         let word = |s: &str| s.chars().all(|c| c.is_alphanumeric() || "_-. ".contains(c));
         if !self.values()[1..].iter().all(|v| v.len() <= 64 && word(v)) {
-            return Err(Error::Invalid("region, climate zone and typology are short words".into()));
+            return Err(Error::Invalid(
+                "region, climate zone and typology are short words".into(),
+            ));
         }
         Ok(())
     }

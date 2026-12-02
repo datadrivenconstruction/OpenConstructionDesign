@@ -21,7 +21,12 @@ pub const RECIPES: &[(&str, &str)] = recipes!(
 
 /// The summary line of a recipe.
 pub fn summary(script: &str) -> &str {
-    script.lines().next().unwrap_or("").trim_start_matches("--").trim()
+    script
+        .lines()
+        .next()
+        .unwrap_or("")
+        .trim_start_matches("--")
+        .trim()
 }
 
 /// The script of a recipe by name.
@@ -121,6 +126,10 @@ mod tests {
             assert!(!summary(script).is_empty(), "{name}");
         }
         let p = params_of(recipe("arches_and_vaults").unwrap());
-        assert!(p.iter().any(|d| d.starts_with("param(\"length\"") && d.contains("max")), "{p:?}");
+        assert!(
+            p.iter()
+                .any(|d| d.starts_with("param(\"length\"") && d.contains("max")),
+            "{p:?}"
+        );
     }
 }

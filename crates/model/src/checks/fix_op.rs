@@ -304,7 +304,10 @@ impl FixEnvelope {
                 FixOp::ClashReroute { run, points } => {
                     let mut spec = m.mep_run(*run)?;
                     spec.points = points.iter().map(|p| (p[0], p[1], p[2])).collect();
-                    if clash.replace(ClashFix::Reroute { run: *run, spec }).is_some() {
+                    if clash
+                        .replace(ClashFix::Reroute { run: *run, spec })
+                        .is_some()
+                    {
                         return Err(two());
                     }
                 }
@@ -412,9 +415,9 @@ impl Model {
         let top = m.op_top()?;
         m.apply_check_fix(&fix)?;
         let regressions = m.integrity_regressions(&base)?;
-        let rows: i64 =
-            m.sql()
-                .query_row("SELECT count(*) FROM op WHERE seq>?1", [top], |r| r.get(0))?;
+        let rows: i64 = m
+            .sql()
+            .query_row("SELECT count(*) FROM op WHERE seq>?1", [top], |r| r.get(0))?;
         Ok(FixDryRun {
             rows: rows as usize,
             regressions,

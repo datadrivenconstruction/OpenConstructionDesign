@@ -41,14 +41,23 @@ fn sample(id: &str, params: J, seed: u64) -> SynthPlan {
     for (i, w) in l.walls.iter().enumerate() {
         if w.bulge == 0.0 {
             keep[i] = Some(walls.len());
-            walls.push(SynthWall { a: w.a, b: w.b, thickness: w.role.thickness() });
+            walls.push(SynthWall {
+                a: w.a,
+                b: w.b,
+                thickness: w.role.thickness(),
+            });
         }
     }
     let openings = l
         .openings
         .iter()
         .filter_map(|o| {
-            Some(SynthOpening { wall: keep[o.wall]?, along: o.along, width: o.width, door: o.door })
+            Some(SynthOpening {
+                wall: keep[o.wall]?,
+                along: o.along,
+                width: o.width,
+                door: o.door,
+            })
         })
         .collect();
     SynthPlan { walls, openings }
@@ -63,19 +72,33 @@ fn record(line: &J) {
         || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/ai_geometry.jsonl"),
         std::path::PathBuf::from,
     );
-    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .unwrap();
     writeln!(f, "{line}").unwrap();
 }
 
 fn ts() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 fn r4(x: f64) -> f64 {
     (x * 1e4).round() / 1e4
 }
 
-fn line(name: &str, render: &str, s: &Score, ms: u128, px_per_m: f64, walls: usize, truth: &SynthPlan) -> J {
+fn line(
+    name: &str,
+    render: &str,
+    s: &Score,
+    ms: u128,
+    px_per_m: f64,
+    walls: usize,
+    truth: &SynthPlan,
+) -> J {
     json!({
         "ts": ts(),
         "scenario": format!("plan_image:{name}:{render}"),
@@ -117,15 +140,33 @@ fn bench(name: &str, p: &SynthPlan) {
         let ms = t.elapsed().as_millis();
         // a known width fixes the scale to a pixel over the whole plan
         let tol = if known { TOL + 1.0 / k } else { TOL };
-        let s = score(p, shift, &r.proposals.walls, &r.proposals.openings, tol, 1.5 / k);
-        record(&line(name, render, &s, ms, r.px_per_m, r.proposals.walls.len(), p));
+        let s = score(
+            p,
+            shift,
+            &r.proposals.walls,
+            &r.proposals.openings,
+            tol,
+            1.5 / k,
+        );
+        record(&line(
+            name,
+            render,
+            &s,
+            ms,
+            r.px_per_m,
+            r.proposals.walls.len(),
+            p,
+        ));
         check(name, render, &s);
     }
     let (sheet, shift) = p.sheet(100.0, 20.0);
     let bytes = export_pdf(&[sheet]).unwrap();
     let t = Instant::now();
     let page = PdfFile::parse(&bytes).unwrap().page(0).unwrap();
-    let opt = ImportOptions { scale: Scale::Ratio(100.0), ..Default::default() };
+    let opt = ImportOptions {
+        scale: Scale::Ratio(100.0),
+        ..Default::default()
+    };
     let u = Underlay::from_pdf(&page, &opt).unwrap();
     let prop = propose(&u, &[], &vector_options(), &Memory::default());
     let ms = t.elapsed().as_millis();

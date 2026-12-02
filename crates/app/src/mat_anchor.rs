@@ -83,7 +83,9 @@ pub fn publish(ed: &crate::editor::Editor, slot_of: impl Fn(i64) -> Option<u32>)
             .collect();
         anchors(&ends, |i| {
             let w = &ed.walls[i];
-            texl.wall_textured(w.wall_type).then(|| slot_of(w.id)).flatten()
+            texl.wall_textured(w.wall_type)
+                .then(|| slot_of(w.id))
+                .flatten()
         })
     };
     anchor::publish(set);
@@ -141,7 +143,11 @@ mod tests {
         let f = frames(&[([1.0, 1.0], [1.0, 1.0]), ([0.0, 0.0], [1.0, 0.0])]);
         assert!(f[0].is_none() && f[1].is_some());
         // two walls that each claim the other as predecessor
-        let w = [([0.0, 0.0], [0.0, 0.0]), ([0.0, 0.0], [1.0, 0.0]), ([1.0, 0.0], [0.0, 0.0])];
+        let w = [
+            ([0.0, 0.0], [0.0, 0.0]),
+            ([0.0, 0.0], [1.0, 0.0]),
+            ([1.0, 0.0], [0.0, 0.0]),
+        ];
         assert_eq!(frames(&w).len(), 3);
     }
 

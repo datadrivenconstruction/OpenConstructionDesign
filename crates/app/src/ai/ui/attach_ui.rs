@@ -99,7 +99,11 @@ pub fn chip_text(cat: &ddc_ui::Catalog, a: &AttachData) -> String {
 
 /// Extensions a pasted path may have to be attached rather than typed.
 pub fn attachable(p: &Path) -> bool {
-    let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let ext = p
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
     ddc_io::attach::EXTENSIONS.contains(&ext.as_str()) && p.is_file()
 }
 
@@ -124,12 +128,17 @@ pub fn chips(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>)
             } else {
                 cat.t("ai.att.local_tip")
             };
-            let r = ui.add(egui::Button::new(RichText::new(text).font(th.font(Role::Caption))).small());
+            let r =
+                ui.add(egui::Button::new(RichText::new(text).font(th.font(Role::Caption))).small());
             if r.on_hover_text(tip).clicked() {
                 acts.push(Action::AttachPreview(Some(f.id)));
             }
             if ui
-                .add(egui::Button::new(RichText::new("\u{d7}").font(th.font(Role::Caption))).small().frame(false))
+                .add(
+                    egui::Button::new(RichText::new("\u{d7}").font(th.font(Role::Caption)))
+                        .small()
+                        .frame(false),
+                )
                 .on_hover_text(cat.t("ai.att.remove"))
                 .clicked()
             {
@@ -174,7 +183,9 @@ pub fn req_card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Actio
                         let w = (ui.available_width() - space::MD).max(60.0);
                         changed |= ui
                             .add(TextEdit::singleline(&mut rf.fact.value).desired_width(w))
-                            .on_hover_text(cat.tf("ai.att.req.source", &[("src", &rf.fact.src.show())]))
+                            .on_hover_text(
+                                cat.tf("ai.att.req.source", &[("src", &rf.fact.src.show())]),
+                            )
                             .changed();
                     });
                 }
@@ -198,7 +209,13 @@ pub fn req_card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Actio
 }
 
 /// The preview of one file: what was read, what the model may get, and where it goes.
-pub fn preview(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, host: &str, acts: &mut Vec<Action>) {
+pub fn preview(
+    ctx: &egui::Context,
+    st: &mut PanelUi,
+    cx: &Cx<'_>,
+    host: &str,
+    acts: &mut Vec<Action>,
+) {
     let Some(id) = st.attach.preview else { return };
     let Some(a) = st.attach.get(id).cloned() else {
         st.attach.preview = None;
@@ -215,20 +232,44 @@ pub fn preview(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, host: &str, a
             let what = if !a.shared {
                 cat.t("ai.att.sent.none")
             } else if image {
-                cat.tf("ai.att.sent.text_image", &[("n", &chars.to_string()), ("host", host)])
+                cat.tf(
+                    "ai.att.sent.text_image",
+                    &[("n", &chars.to_string()), ("host", host)],
+                )
             } else {
-                cat.tf("ai.att.sent.text", &[("n", &chars.to_string()), ("host", host)])
+                cat.tf(
+                    "ai.att.sent.text",
+                    &[("n", &chars.to_string()), ("host", host)],
+                )
             };
             kit::warn_note(ui, th, &what);
             if let Some(s) = &a.ex.scale {
-                kit::caption(ui, th, &cat.tf("ai.att.scale", &[("n", &format!("{}", s.ratio)), ("page", &(s.page + 1).to_string())]));
+                kit::caption(
+                    ui,
+                    th,
+                    &cat.tf(
+                        "ai.att.scale",
+                        &[
+                            ("n", &format!("{}", s.ratio)),
+                            ("page", &(s.page + 1).to_string()),
+                        ],
+                    ),
+                );
             }
             for n in &a.ex.notes {
                 kit::caption(ui, th, n);
             }
             ui.horizontal(|ui| {
-                let share = if a.shared { "ai.att.keep_local" } else { "ai.att.share" };
-                if Button::secondary(&cat.t(share)).small().show(ui, th).clicked() {
+                let share = if a.shared {
+                    "ai.att.keep_local"
+                } else {
+                    "ai.att.share"
+                };
+                if Button::secondary(&cat.t(share))
+                    .small()
+                    .show(ui, th)
+                    .clicked()
+                {
                     acts.push(Action::AttachShare(id));
                 }
                 if a.kind.is_drawing()
@@ -277,14 +318,20 @@ pub fn preview_text(a: &AttachData) -> String {
             }
         }
     }
-    let cut = s.char_indices().nth(PREVIEW_CHARS).map_or(s.len(), |(i, _)| i);
+    let cut = s
+        .char_indices()
+        .nth(PREVIEW_CHARS)
+        .map_or(s.len(), |(i, _)| i);
     s.truncate(cut);
     s.trim_end().to_string()
 }
 
 /// Files dropped over the chat: true when they were taken here and must not open as projects.
 pub fn take_drop(st: &mut PanelUi, pointer: Option<egui::Pos2>, files: &[PathBuf]) -> bool {
-    let over = st.open && pointer.zip(st.attach.rect).is_some_and(|(p, r)| r.contains(p));
+    let over = st.open
+        && pointer
+            .zip(st.attach.rect)
+            .is_some_and(|(p, r)| r.contains(p));
     if over && !files.is_empty() {
         st.attach.dropped.extend(files.iter().cloned());
     }
@@ -320,12 +367,20 @@ pub(crate) fn layout_probe(lang: ddc_ui::Lang) -> crate::layout_contract::Probe 
     let mut st = PanelUi::default();
     let id = st.attach.next_id();
     let body = b"Room;Area\nHall;20\nOffice;14\n".to_vec();
-    st.attach.add(attach::from_bytes("programme.csv", body, id).unwrap()).unwrap();
+    st.attach
+        .add(attach::from_bytes("programme.csv", body, id).unwrap())
+        .unwrap();
     st.attach.preview = Some(id);
     let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
     crate::layout_contract::probe("ddc.ai.att.preview", |ctx| {
         let _ = th.apply(ctx);
-        let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
+        let cx = Cx {
+            th: &th,
+            cat: &cat,
+            ed: &ed,
+            view3d: false,
+            palette_open: false,
+        };
         preview(ctx, &mut st, &cx, "localhost", &mut Vec::new());
     })
 }
@@ -336,7 +391,8 @@ mod tests {
 
     fn txt(name: &str, body: &str, st: &mut AttachState) -> u32 {
         let id = st.next_id();
-        st.add(attach::from_bytes(name, body.as_bytes().to_vec(), id).unwrap()).unwrap();
+        st.add(attach::from_bytes(name, body.as_bytes().to_vec(), id).unwrap())
+            .unwrap();
         id
     }
 
@@ -350,15 +406,43 @@ mod tests {
             assert!(t.starts_with("prog.csv \u{b7} 1 KB \u{b7} "), "{t}");
             assert!(t.ends_with('2') || t.contains(" 2"), "{t}");
             for k in [
-                "ai.att.attach", "ai.att.attach_tip", "ai.att.chip_tip", "ai.att.local_tip", "ai.att.remove",
-                "ai.att.rows", "ai.att.pages", "ai.att.req.title", "ai.att.req.confirmed", "ai.att.req.keep_tip",
-                "ai.att.req.source", "ai.att.req.confirm", "ai.att.req.confirm_tip", "ai.att.sent.none",
-                "ai.att.sent.text", "ai.att.sent.text_image", "ai.att.scale", "ai.att.keep_local", "ai.att.share",
-                "ai.att.underlay", "ai.att.underlay_tip", "ai.att.no_text", "ai.att.failed", "ai.att.added",
-                "ai.att.drop_hint", "ai.att.req.kind.site", "ai.att.req.kind.storeys", "ai.att.req.kind.room",
-                "ai.att.req.kind.total_area", "ai.att.req.kind.height", "ai.att.req.kind.constraint",
-                "ai.att.req.kind.norm", "ai.att.req.kind.scale", "ai.tool.attachments_list",
-                "ai.tool.attachments_read", "ai.tool.underlay_trace", "ai.tool.plan_from_image",
+                "ai.att.attach",
+                "ai.att.attach_tip",
+                "ai.att.chip_tip",
+                "ai.att.local_tip",
+                "ai.att.remove",
+                "ai.att.rows",
+                "ai.att.pages",
+                "ai.att.req.title",
+                "ai.att.req.confirmed",
+                "ai.att.req.keep_tip",
+                "ai.att.req.source",
+                "ai.att.req.confirm",
+                "ai.att.req.confirm_tip",
+                "ai.att.sent.none",
+                "ai.att.sent.text",
+                "ai.att.sent.text_image",
+                "ai.att.scale",
+                "ai.att.keep_local",
+                "ai.att.share",
+                "ai.att.underlay",
+                "ai.att.underlay_tip",
+                "ai.att.no_text",
+                "ai.att.failed",
+                "ai.att.added",
+                "ai.att.drop_hint",
+                "ai.att.req.kind.site",
+                "ai.att.req.kind.storeys",
+                "ai.att.req.kind.room",
+                "ai.att.req.kind.total_area",
+                "ai.att.req.kind.height",
+                "ai.att.req.kind.constraint",
+                "ai.att.req.kind.norm",
+                "ai.att.req.kind.scale",
+                "ai.tool.attachments_list",
+                "ai.tool.attachments_read",
+                "ai.tool.underlay_trace",
+                "ai.tool.plan_from_image",
             ] {
                 assert_ne!(cat.t(k), k, "{k} in {lang:?}");
             }
@@ -387,14 +471,19 @@ mod tests {
             txt(&format!("{i}.txt"), "x", &mut st);
         }
         let id = st.next_id();
-        assert!(st.add(attach::from_bytes("over.txt", b"x".to_vec(), id).unwrap()).is_err());
+        assert!(st
+            .add(attach::from_bytes("over.txt", b"x".to_vec(), id).unwrap())
+            .is_err());
     }
 
     #[test]
     fn a_drop_over_the_chat_attaches_and_elsewhere_opens() {
         let mut p = PanelUi::default();
         p.open = true;
-        p.attach.rect = Some(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(300.0, 600.0)));
+        p.attach.rect = Some(egui::Rect::from_min_size(
+            egui::pos2(0.0, 0.0),
+            egui::vec2(300.0, 600.0),
+        ));
         let f = vec![PathBuf::from("a.pdf")];
         assert!(!take_drop(&mut p, Some(egui::pos2(500.0, 10.0)), &f));
         assert!(p.attach.dropped.is_empty());
@@ -421,21 +510,35 @@ mod tests {
             let cat = ddc_ui::Catalog::new(lang);
             let ed = crate::editor::Editor::new_in_memory().unwrap();
             let mut p = PanelUi::default();
-            for (n, b) in [("brief.txt", crate::app2_fx::fx("attach_brief3")), ("programme.csv", "Room;Area\nHall;20\n".to_string())] {
+            for (n, b) in [
+                ("brief.txt", crate::app2_fx::fx("attach_brief3")),
+                ("programme.csv", "Room;Area\nHall;20\n".to_string()),
+            ] {
                 let id = p.attach.next_id();
-                p.attach.add(attach::from_bytes(n, b.as_bytes().to_vec(), id).unwrap()).unwrap();
+                p.attach
+                    .add(attach::from_bytes(n, b.as_bytes().to_vec(), id).unwrap())
+                    .unwrap();
             }
             let mut inner = egui::Rect::NOTHING;
             for _ in 0..2 {
                 let _ = ctx.run(egui::RawInput::default(), |ctx| {
                     th.apply(ctx);
-                    egui::SidePanel::left("t").exact_width(320.0).resizable(false).show(ctx, |ui| {
-                        let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
-                        let mut acts = vec![];
-                        chips(ui, &mut p, &cx, &mut acts);
-                        req_card(ui, &mut p, &cx, &mut acts);
-                        inner = ui.min_rect();
-                    });
+                    egui::SidePanel::left("t")
+                        .exact_width(320.0)
+                        .resizable(false)
+                        .show(ctx, |ui| {
+                            let cx = Cx {
+                                th: &th,
+                                cat: &cat,
+                                ed: &ed,
+                                view3d: false,
+                                palette_open: false,
+                            };
+                            let mut acts = vec![];
+                            chips(ui, &mut p, &cx, &mut acts);
+                            req_card(ui, &mut p, &cx, &mut acts);
+                            inner = ui.min_rect();
+                        });
                 });
             }
             assert!(inner.width() <= 320.0 + 0.5, "{lang:?}: {}", inner.width());

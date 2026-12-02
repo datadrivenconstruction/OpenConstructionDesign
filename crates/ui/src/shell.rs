@@ -374,7 +374,12 @@ mod tests {
         );
         assert!(sh.palette.open);
         // Palette: type, Enter picks the top match.
-        frame(&mut sh, &ctx, s, vec![Event::Text(crate::test_fx::fx("sh_typed").into())]);
+        frame(
+            &mut sh,
+            &ctx,
+            s,
+            vec![Event::Text(crate::test_fx::fx("sh_typed").into())],
+        );
         assert_eq!(sh.palette.query, crate::test_fx::fx("sh_typed"));
         frame(
             &mut sh,

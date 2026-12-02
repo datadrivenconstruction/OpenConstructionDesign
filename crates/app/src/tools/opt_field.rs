@@ -3,7 +3,10 @@
 //! Fields of the tool option bars on the design kit: length in project units, angle, percent,
 //! count, toggle, dropdown and a quiet button. Values stay in metres / degrees in the model; the
 //! parse, clamp and wrap rules are plain functions without UI state.
-use crate::units::{edit_length, edit_text_canonical, parse_signed_len, ui_decimal_mark, DecimalMark, InputError, Units};
+use crate::units::{
+    edit_length, edit_text_canonical, parse_signed_len, ui_decimal_mark, DecimalMark, InputError,
+    Units,
+};
 use ddc_ui::theme::{control, space, Role};
 use ddc_ui::widgets::{self, field::NumberFormat, field::TextField, Button};
 use ddc_ui::Theme;
@@ -60,7 +63,12 @@ pub fn from_display(text: &str, u: Units, range: (f64, f64)) -> Result<f64, Reje
 
 /// [`from_display`] in the locale of `mark` (shared rules of `units::parse_locale_number`):
 /// group separators, the decimal mark and a unit suffix are read; anything else is refused.
-pub fn from_display_mark(text: &str, u: Units, range: (f64, f64), mark: DecimalMark) -> Result<f64, Reject> {
+pub fn from_display_mark(
+    text: &str,
+    u: Units,
+    range: (f64, f64),
+    mark: DecimalMark,
+) -> Result<f64, Reject> {
     match parse_signed_edit(text, u, mark) {
         Ok(v) if v.is_finite() => Ok(v.clamp(range.0, range.1)),
         Ok(_) => Err(Reject::NotLength),
@@ -150,7 +158,9 @@ fn theme(ui: &egui::Ui) -> std::sync::Arc<Theme> {
 fn caption(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Response {
     let col = th.sem().text_secondary;
     let g = widgets::elide(ui, text, th.font(Role::Label), col, ui.available_width());
-    let line = ui.painter().layout_no_wrap("x".into(), th.font(Role::Body), col);
+    let line = ui
+        .painter()
+        .layout_no_wrap("x".into(), th.font(Role::Body), col);
     let off = |g: &egui::Galley| crate::ui_kit::x_mid(g) - g.size().y / 2.0;
     let dy = off(&line) - off(&g);
     let cut = g.elided;
@@ -359,7 +369,11 @@ mod tests {
         assert_eq!(display_with_unit(0.2, Metric, false), "200 mm");
         let ru = display_with_unit(0.2, Metric, true);
         assert!(ru.starts_with("200 "), "{ru}");
-        assert_ne!(ru, display_with_unit(0.2, Metric, false), "unit is translated");
+        assert_ne!(
+            ru,
+            display_with_unit(0.2, Metric, false),
+            "unit is translated"
+        );
         assert_eq!(unit_text(Imperial, false), "");
     }
 
@@ -369,7 +383,10 @@ mod tests {
             close(from_display(&to_display(m, Metric), Metric, R).unwrap(), m);
         }
         let m = 66.5 * INCH;
-        close(from_display(&to_display(m, Imperial), Imperial, R).unwrap(), m);
+        close(
+            from_display(&to_display(m, Imperial), Imperial, R).unwrap(),
+            m,
+        );
         close(
             from_display(&display_with_unit(0.2, Metric, true), Metric, R).unwrap(),
             0.2,
@@ -427,7 +444,11 @@ mod tests {
         close(ru("1e3").unwrap(), 1.0);
         for m in [EN, RU] {
             for s in ["", "abc", "1 5", "1,23,456", "--5"] {
-                assert_eq!(from_display_mark(s, Metric, w, m), Err(Reject::NotLength), "{s}");
+                assert_eq!(
+                    from_display_mark(s, Metric, w, m),
+                    Err(Reject::NotLength),
+                    "{s}"
+                );
             }
         }
         for ru in [false, true] {
@@ -445,8 +466,14 @@ mod tests {
                 close(from_display_mark(&shown, Metric, w, m).unwrap(), v);
             }
         }
-        assert_eq!(crate::units::edit_length_mark(1.2505, Metric, EN), "1,250.5");
-        assert_eq!(crate::units::edit_length_mark(1.2505, Metric, RU), "1\u{a0}250,5");
+        assert_eq!(
+            crate::units::edit_length_mark(1.2505, Metric, EN),
+            "1,250.5"
+        );
+        assert_eq!(
+            crate::units::edit_length_mark(1.2505, Metric, RU),
+            "1\u{a0}250,5"
+        );
     }
 
     #[test]
@@ -462,9 +489,15 @@ mod tests {
             let shown = to_display(m, Imperial);
             assert!(shown.starts_with('-'), "{shown}");
             let back = from_display(&shown, Imperial, R).unwrap();
-            assert!(back < 0.0 && (back - m).abs() <= INCH / 2.0, "{shown} -> {back}");
+            assert!(
+                back < 0.0 && (back - m).abs() <= INCH / 2.0,
+                "{shown} -> {back}"
+            );
         }
-        close(from_display("\u{2212}0'-6\"", Imperial, R).unwrap(), -6.0 * INCH);
+        close(
+            from_display("\u{2212}0'-6\"", Imperial, R).unwrap(),
+            -6.0 * INCH,
+        );
         assert!(from_display("--5", Metric, R).is_err());
         assert!(from_display("-", Metric, R).is_err());
     }

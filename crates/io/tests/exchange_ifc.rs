@@ -10,9 +10,9 @@ use std::process::Command;
 
 use ddc_io::ifc::{check_step, export_ifc_file, import_ifc};
 use ddc_model::{
-    BeamJoin, BeamSpec, CeilingSpec, ColumnSpec, CurtainSpec, GridLines, GridSpec, Just,
-    LayerSpec, MemberShape, Model, MullionSection, OpeningSpec, RailingHost, RailingSpec,
-    RampSpec, RoofKind, RoofSpec, RoomSpec, SlabSpec, StairSpec, WallSpec,
+    BeamJoin, BeamSpec, CeilingSpec, ColumnSpec, CurtainSpec, GridLines, GridSpec, Just, LayerSpec,
+    MemberShape, Model, MullionSection, OpeningSpec, RailingHost, RailingSpec, RampSpec, RoofKind,
+    RoofSpec, RoomSpec, SlabSpec, StairSpec, WallSpec,
 };
 use rusqlite::types::ValueRef;
 
@@ -53,8 +53,14 @@ const NOT_COVERED: &[(&str, &str)] = &[
     ("comp", "covered by tests/ifc_components.rs"),
     ("mep_run", "covered by tests/ifc_mep.rs"),
     ("zone", "covered by tests/ifc_ramp_zone.rs"),
-    ("mesh", "generic meshes, covered by the import tests in src/ifc/import/tests_any.rs"),
-    ("rebar_set", "covered by the export tests in src/ifc/export/rebar.rs"),
+    (
+        "mesh",
+        "generic meshes, covered by the import tests in src/ifc/import/tests_any.rs",
+    ),
+    (
+        "rebar_set",
+        "covered by the export tests in src/ifc/export/rebar.rs",
+    ),
     ("solid", "written as a proxy; no fixture here yet"),
     ("mass", "no fixture here yet"),
     ("toposolid", "no fixture here yet"),
@@ -276,8 +282,12 @@ fn b_grid(m: &mut Model, _: &Ids) {
 }
 
 fn b_ramp(m: &mut Model, i: &Ids) {
-    m.add_ramp(&RampSpec::new(i.l1, Some(i.l2), vec![(0.0, 0.0), (6.0, 0.0)]))
-        .unwrap();
+    m.add_ramp(&RampSpec::new(
+        i.l1,
+        Some(i.l2),
+        vec![(0.0, 0.0), (6.0, 0.0)],
+    ))
+    .unwrap();
 }
 
 fn b_stair(m: &mut Model, i: &Ids) {
@@ -656,9 +666,11 @@ fn check_family(f: &Family) {
             );
             for (label, sql) in f.probes {
                 let a = probe_rows(&m, sql).unwrap_or_else(|e| panic!("{name}/{label}: {e}"));
-                let b =
-                    probe_rows(&back, sql).unwrap_or_else(|e| panic!("{name}/{label}: {e}"));
-                assert!(!a.is_empty(), "{name}/{label}: the probe sees no source row");
+                let b = probe_rows(&back, sql).unwrap_or_else(|e| panic!("{name}/{label}: {e}"));
+                assert!(
+                    !a.is_empty(),
+                    "{name}/{label}: the probe sees no source row"
+                );
                 assert_eq!(
                     a, b,
                     "{name}/{label}: differs after the round trip\n source: {a:#?}\n   back: {b:#?}"
@@ -717,7 +729,10 @@ fn export_is_deterministic_for_the_same_model() {
     let (a, b) = (dir.join("a.ifc"), dir.join("b.ifc"));
     export_ifc_file(&m, &a, "x.ifc", None).unwrap();
     export_ifc_file(&m, &b, "x.ifc", None).unwrap();
-    let (ta, tb) = (fs::read_to_string(&a).unwrap(), fs::read_to_string(&b).unwrap());
+    let (ta, tb) = (
+        fs::read_to_string(&a).unwrap(),
+        fs::read_to_string(&b).unwrap(),
+    );
     // the header carries a timestamp; the data section must not change
     let data = |t: &str| t.split("DATA;").nth(1).unwrap_or("").to_string();
     assert_eq!(data(&ta), data(&tb), "two exports of one model differ");
@@ -747,8 +762,11 @@ fn stair_exports_parts_material_and_properties_and_its_railing_follows_it() {
     let st = m
         .add_stair(&StairSpec::straight(ids.l1, ids.l2, (0.0, 0.0), 0.0))
         .unwrap();
-    m.add_stair_railings(st, &RailingSpec::new(ids.l1, RailingHost::Stair { stair: st, side: 0 }))
-        .unwrap();
+    m.add_stair_railings(
+        st,
+        &RailingSpec::new(ids.l1, RailingHost::Stair { stair: st, side: 0 }),
+    )
+    .unwrap();
     let dir = scratch("stair_parts");
     let path = dir.join("out.ifc");
     export_ifc_file(&m, &path, "out.ifc", None).unwrap();

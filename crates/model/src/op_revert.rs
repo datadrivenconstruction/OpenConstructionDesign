@@ -47,7 +47,11 @@ fn unique_keys(db: &rusqlite::Connection, t: &str) -> Result<Vec<Vec<String>>, E
             .prepare("SELECT name FROM pragma_index_info(?1) ORDER BY seqno")?
             .query_map([n], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
-        out.extend(cols.into_iter().collect::<Option<Vec<_>>>().filter(|c| !c.is_empty()));
+        out.extend(
+            cols.into_iter()
+                .collect::<Option<Vec<_>>>()
+                .filter(|c| !c.is_empty()),
+        );
     }
     Ok(out)
 }
@@ -59,15 +63,22 @@ fn dropped_by(
     args: &[Value],
     keys: &mut HashMap<String, Vec<Vec<String>>>,
 ) -> Result<Vec<(String, i64)>, Error> {
-    let Some(rest) = sql.strip_prefix("INSERT OR REPLACE INTO ") else { return Ok(vec![]) };
-    let (Some(t), Some(open), Some(close)) = (table_word(rest), rest.find('('), rest.find(')')) else {
+    let Some(rest) = sql.strip_prefix("INSERT OR REPLACE INTO ") else {
+        return Ok(vec![]);
+    };
+    let (Some(t), Some(open), Some(close)) = (table_word(rest), rest.find('('), rest.find(')'))
+    else {
         return Ok(vec![]);
     };
     if open > close {
         return Ok(vec![]);
     }
     let cols: Vec<&str> = rest[open + 1..close].split(',').map(str::trim).collect();
-    let Some(Value::Integer(own)) = cols.iter().position(|c| *c == "rowid").and_then(|k| args.get(k)) else {
+    let Some(Value::Integer(own)) = cols
+        .iter()
+        .position(|c| *c == "rowid")
+        .and_then(|k| args.get(k))
+    else {
         return Ok(vec![]);
     };
     if !keys.contains_key(&t) {
@@ -75,12 +86,22 @@ fn dropped_by(
     }
     let mut out = vec![];
     for key in &keys[&t] {
-        let vals: Option<Vec<Value>> =
-            key.iter().map(|k| args.get(cols.iter().position(|c| c == k)?).cloned()).collect();
+        let vals: Option<Vec<Value>> = key
+            .iter()
+            .map(|k| args.get(cols.iter().position(|c| c == k)?).cloned())
+            .collect();
         let Some(mut vals) = vals else { continue };
-        let cond: Vec<String> = key.iter().enumerate().map(|(i, k)| format!("\"{k}\"=?{}", i + 1)).collect();
+        let cond: Vec<String> = key
+            .iter()
+            .enumerate()
+            .map(|(i, k)| format!("\"{k}\"=?{}", i + 1))
+            .collect();
         vals.push(Value::Integer(*own));
-        let sql = format!("SELECT rowid FROM {t} WHERE {} AND rowid<>?{}", cond.join(" AND "), vals.len());
+        let sql = format!(
+            "SELECT rowid FROM {t} WHERE {} AND rowid<>?{}",
+            cond.join(" AND "),
+            vals.len()
+        );
         let mut st = db.prepare_cached(&sql)?;
         let rows = st.query_map(rusqlite::params_from_iter(vals), |r| r.get::<_, i64>(0))?;
         for id in rows {
@@ -107,7 +128,9 @@ pub(crate) fn run_inv_alone(
     let mut marks: Vec<(String, i64)> = vec![];
     for s in &stmts {
         let sql = s[0].as_str().unwrap_or_default();
-        let args: Vec<Value> = s[1].as_array().map_or(vec![], |a| a.iter().map(from_json).collect());
+        let args: Vec<Value> = s[1]
+            .as_array()
+            .map_or(vec![], |a| a.iter().map(from_json).collect());
         // an insert the guard of `run_inv` refuses is not looked at
         if crate::sql_guard::is_row_edit(sql) {
             gone.extend(dropped_by(db, sql, &args, &mut keys)?);
@@ -116,13 +139,19 @@ pub(crate) fn run_inv_alone(
             named.extend(row_of(sql, &args));
             marks.extend(watermark_of(sql, &args));
         }
-        run_inv(db, &serde_json::Value::Array(vec![s.clone()]).to_string(), tracker)?;
+        run_inv(
+            db,
+            &serde_json::Value::Array(vec![s.clone()]).to_string(),
+            tracker,
+        )?;
     }
     for (t, id) in gone {
         let meant = named.contains(&(t.clone(), id)) || marks.iter().any(|m| m.0 == t && id > m.1);
         let sql = format!("SELECT EXISTS(SELECT 1 FROM {t} WHERE rowid=?1)");
         if !meant && !db.query_row(&sql, [id], |r| r.get::<_, bool>(0))? {
-            return Err(Error::Invalid(format!("revert refused: it would replace row {id} of {t}")));
+            return Err(Error::Invalid(format!(
+                "revert refused: it would replace row {id} of {t}"
+            )));
         }
     }
     let after = held_rows(db)?;
@@ -385,7 +414,9 @@ fn table_word(s: &str) -> Option<String> {
 
 /// `DELETE FROM t WHERE rowid>?1`: the batch watermark of table `t`.
 fn watermark_of(sql: &str, args: &[Value]) -> Option<(String, i64)> {
-    let t = sql.strip_prefix("DELETE FROM ")?.strip_suffix(" WHERE rowid>?1")?;
+    let t = sql
+        .strip_prefix("DELETE FROM ")?
+        .strip_suffix(" WHERE rowid>?1")?;
     match args.first() {
         Some(Value::Integer(m)) => Some((t.to_string(), *m)),
         _ => None,
@@ -448,7 +479,10 @@ mod tests {
         m.revert_op(seq_a).unwrap();
         assert!(!has_level(&m, a) && has_level(&m, b));
         m.undo().unwrap();
-        assert!(has_level(&m, a) && has_level(&m, b), "one undo brings it back");
+        assert!(
+            has_level(&m, a) && has_level(&m, b),
+            "one undo brings it back"
+        );
         m.undo().unwrap();
         m.undo().unwrap();
         assert!(
@@ -497,7 +531,18 @@ mod tests {
     /// A journal step whose undo writes the row back with the values it has now.
     fn lost(m: &Model, table: &str, id: i64) -> i64 {
         let inv = Inv::default().restore(m.sql(), table, "rowid", id).unwrap();
-        log(m.sql(), "test", 0, Meta { name: None, old: None, new: None }, &inv).unwrap();
+        log(
+            m.sql(),
+            "test",
+            0,
+            Meta {
+                name: None,
+                old: None,
+                new: None,
+            },
+            &inv,
+        )
+        .unwrap();
         m.last_op_seq().unwrap().unwrap()
     }
 
@@ -506,11 +551,15 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let a = m.add_level("A", 1.0).unwrap();
         let seq = lost(&m, "level", a);
-        m.sql().execute("UPDATE level SET elevation=2.0 WHERE id=?1", [a]).unwrap();
+        m.sql()
+            .execute("UPDATE level SET elevation=2.0 WHERE id=?1", [a])
+            .unwrap();
         m.add_level("B", 5.0).unwrap();
         m.pin(&[("level", a)]).unwrap();
         let at = |m: &Model| -> f64 {
-            m.sql().query_row("SELECT elevation FROM level WHERE id=?1", [a], |r| r.get(0)).unwrap()
+            m.sql()
+                .query_row("SELECT elevation FROM level WHERE id=?1", [a], |r| r.get(0))
+                .unwrap()
         };
         assert_eq!(m.revert_check(seq).unwrap(), RevertCheck::Unsafe);
         assert!(m.revert_op(seq).is_err());
@@ -534,8 +583,10 @@ mod tests {
                 .unwrap()
                 .collect::<Result<_, _>>()
                 .unwrap();
-            let vals: Vec<String> =
-                cols.iter().map(|c| if c == "x" { v.to_string() } else { "0".into() }).collect();
+            let vals: Vec<String> = cols
+                .iter()
+                .map(|c| if c == "x" { v.to_string() } else { "0".into() })
+                .collect();
             let sql = format!(
                 "INSERT OR REPLACE INTO slab_vertex(rowid,{}) VALUES (900,{})",
                 cols.join(","),
@@ -544,13 +595,19 @@ mod tests {
             m.sql().execute(&sql, []).unwrap();
         };
         let x = |m: &Model| -> f64 {
-            m.sql().query_row("SELECT x FROM slab_vertex WHERE rowid=900", [], |r| r.get(0)).unwrap()
+            m.sql()
+                .query_row("SELECT x FROM slab_vertex WHERE rowid=900", [], |r| {
+                    r.get(0)
+                })
+                .unwrap()
         };
         put(&m, 1);
         let seq = lost(&m, "slab_vertex", 900);
         put(&m, 2);
         m.add_level("B", 5.0).unwrap();
-        m.sql().execute("INSERT INTO el_pin(kind,ref) VALUES ('slab',0)", []).unwrap();
+        m.sql()
+            .execute("INSERT INTO el_pin(kind,ref) VALUES ('slab',0)", [])
+            .unwrap();
         assert_eq!(m.revert_check(seq).unwrap(), RevertCheck::Unsafe);
         assert!(m.revert_op(seq).is_err());
         assert_eq!(x(&m), 2.0, "the pin holds");
@@ -563,7 +620,9 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let a = m.add_level("A", 1.0).unwrap();
         let seq = lost(&m, "level", a);
-        m.sql().execute("UPDATE level SET name='old' WHERE id=?1", [a]).unwrap();
+        m.sql()
+            .execute("UPDATE level SET name='old' WHERE id=?1", [a])
+            .unwrap();
         let b = m.add_level("A", 5.0).unwrap();
         assert_ne!(m.revert_check(seq).unwrap(), RevertCheck::Ready);
         assert!(m.revert_op(seq).is_err());
@@ -592,10 +651,19 @@ mod tests {
         let mut got = m.op_element_ids(seq).unwrap();
         got.retain(|(t, _)| t == "level");
         got.sort();
-        assert_eq!(got, vec![("level".to_string(), a), ("level".to_string(), b)]);
+        assert_eq!(
+            got,
+            vec![("level".to_string(), a), ("level".to_string(), b)]
+        );
         assert_eq!(op_rows(&m), before, "the undo log is untouched");
-        assert!(has_level(&m, a) && has_level(&m, b), "the model is untouched");
-        assert!(m.op_element_ids(9_999).unwrap().is_empty(), "a gone step names nothing");
+        assert!(
+            has_level(&m, a) && has_level(&m, b),
+            "the model is untouched"
+        );
+        assert!(
+            m.op_element_ids(9_999).unwrap().is_empty(),
+            "a gone step names nothing"
+        );
     }
 
     #[test]
@@ -608,22 +676,27 @@ mod tests {
         assert!(got.contains(&("level".to_string(), a)), "{got:?}");
         assert!(got.iter().all(|(t, _)| !bookkeeping(t)), "{got:?}");
         assert_eq!(
-            row_of("UPDATE ai_audit SET op_undone=0 WHERE seq=?1", &[Value::Integer(1)]),
+            row_of(
+                "UPDATE ai_audit SET op_undone=0 WHERE seq=?1",
+                &[Value::Integer(1)]
+            ),
             None
         );
         assert!(bookkeeping("ai_audit") && bookkeeping("op") && !bookkeeping("level"));
         assert_eq!(
-            row_of("INSERT OR REPLACE INTO wall(rowid,id,a) VALUES (?1,?2,?3)", &[
-                Value::Integer(7),
-                Value::Integer(7),
-                Value::Null
-            ]),
+            row_of(
+                "INSERT OR REPLACE INTO wall(rowid,id,a) VALUES (?1,?2,?3)",
+                &[Value::Integer(7), Value::Integer(7), Value::Null]
+            ),
             Some(("wall".to_string(), 7))
         );
         assert_eq!(
             watermark_of("DELETE FROM wall WHERE rowid>?1", &[Value::Integer(4)]),
             Some(("wall".to_string(), 4))
         );
-        assert_eq!(row_of("DELETE FROM wall WHERE rowid>?1", &[Value::Integer(4)]), None);
+        assert_eq!(
+            row_of("DELETE FROM wall WHERE rowid>?1", &[Value::Integer(4)]),
+            None
+        );
     }
 }

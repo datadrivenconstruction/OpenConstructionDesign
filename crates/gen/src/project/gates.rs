@@ -93,7 +93,11 @@ fn asked_rooms(spec: &ProjectSpec, p: &GProject, k: usize) -> u32 {
     if spec.traits.flats && spec.periodic_at(k).is_none() {
         // a default mix the facade could not hold shed its largest flats while built
         let mut apts = spec.apartments.clone();
-        let shed = p.metrics.iter().find(|m| m.0 == "apartments_shed").map_or(0, |m| m.1 as u32);
+        let shed = p
+            .metrics
+            .iter()
+            .find(|m| m.0 == "apartments_shed")
+            .map_or(0, |m| m.1 as u32);
         for _ in 0..shed {
             super::build::shed_largest(&mut apts);
         }
@@ -165,7 +169,10 @@ fn check_stairs(p: &GProject, spec: &ProjectSpec, g: &mut Gates) {
             }
             let within = halls.any(|i| {
                 let (rlo, rhi) = bbox(&s.layout.rooms[i].polygon);
-                lo.0 >= rlo.0 - 1e-6 && lo.1 >= rlo.1 - 1e-6 && hi.0 <= rhi.0 + 1e-6 && hi.1 <= rhi.1 + 1e-6
+                lo.0 >= rlo.0 - 1e-6
+                    && lo.1 >= rlo.1 - 1e-6
+                    && hi.0 <= rhi.0 + 1e-6
+                    && hi.1 <= rhi.1 + 1e-6
             });
             if !within {
                 g.failures
@@ -192,7 +199,9 @@ fn room_fix(spec: &ProjectSpec, l: &GLayout, met: u32, want: u32) -> String {
     };
     let mut fix = format!("; fix with revise_project: lower {unit} so {met} rooms remain");
     if need <= super::limits::WIDTH.max {
-        fix.push_str(&format!(", or set footprint.width {need} m (built {width:.1} m)"));
+        fix.push_str(&format!(
+            ", or set footprint.width {need} m (built {width:.1} m)"
+        ));
     }
     let floors = (f64::from(spec.floors) * ratio).ceil() as u32;
     if floors <= spec.typology.max_floors() && !spec.traits.flats {
@@ -222,9 +231,17 @@ pub fn check_project(spec: &ProjectSpec, p: &GProject) -> Gates {
     if let Err(e) = super::lift::check(spec, p) {
         g.failures.push(format!("lift: {e}"));
     }
-    g.warnings.extend(p.lifts.issues.iter().map(|i| format!("lift: {i}")));
-    g.warnings.extend(p.fire.head_issues.iter().map(|i| format!("fire: {i}")));
-    let metric = |id: &str| p.metrics.iter().filter(|m| m.0 == id).map(|m| m.1).sum::<f64>();
+    g.warnings
+        .extend(p.lifts.issues.iter().map(|i| format!("lift: {i}")));
+    g.warnings
+        .extend(p.fire.head_issues.iter().map(|i| format!("fire: {i}")));
+    let metric = |id: &str| {
+        p.metrics
+            .iter()
+            .filter(|m| m.0 == id)
+            .map(|m| m.1)
+            .sum::<f64>()
+    };
     if metric("hvac_unserved") > 0.0 && metric("hvac_refused_stair_head") > 0.0 {
         g.warnings.push(format!(
             "hvac: no roof position for the air handling unit outside the stair heads and fire.stair_head.plant_clear ({} m); {} shaft position(s) refused for it",
@@ -286,7 +303,9 @@ pub fn check_project(spec: &ProjectSpec, p: &GProject) -> Gates {
                                 && m2.owner == meta.owner
                                 && open_area(l, &centers, r2, false) > 0.0
                                 && centers.iter().any(|(c, o)| {
-                                    o.door && on_outline(&r.polygon, *c) && on_outline(&r2.polygon, *c)
+                                    o.door
+                                        && on_outline(&r.polygon, *c)
+                                        && on_outline(&r2.polygon, *c)
                                 })
                         });
                     if borrowed {
@@ -300,7 +319,8 @@ pub fn check_project(spec: &ProjectSpec, p: &GProject) -> Gates {
                             meta.number
                         ));
                     } else {
-                        g.failures.push(format!("floor {fl}: room {} has no window", meta.number));
+                        g.failures
+                            .push(format!("floor {fl}: room {} has no window", meta.number));
                     }
                 } else if glazed < a * share - 1e-9 {
                     let mut line = format!(
@@ -327,9 +347,19 @@ pub fn check_project(spec: &ProjectSpec, p: &GProject) -> Gates {
             }
         }
         // a programme shared out between the wings asks each wing for its share
-        let shared = p.metrics.iter().find(|m| m.0 == "program_shared").filter(|_| !spec.traits.flats);
+        let shared = p
+            .metrics
+            .iter()
+            .find(|m| m.0 == "program_shared")
+            .filter(|_| !spec.traits.flats);
         let want = match shared {
-            Some(&(_, n)) => spec.storey_rooms(k).iter().map(|r| r.count.div_ceil(n as u32)).sum::<u32>() * p.copies,
+            Some(&(_, n)) => {
+                spec.storey_rooms(k)
+                    .iter()
+                    .map(|r| r.count.div_ceil(n as u32))
+                    .sum::<u32>()
+                    * p.copies
+            }
             None => asked_rooms(spec, p, k) * p.copies,
         };
         if met != want {

@@ -5,10 +5,10 @@
 //! and the tutorial can be closed and resumed from the same step.
 use crate::ui_kit as kit;
 use ddc_model::Model;
-use ddc_ui::{Catalog, Registry};
 use ddc_ui::theme::{control, layout, space, stroke, Role};
 use ddc_ui::widgets::{self, Button};
 use ddc_ui::Theme;
+use ddc_ui::{Catalog, Registry};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 /// Model counters that steps are checked against.
@@ -564,7 +564,11 @@ fn done_mark(ui: &mut egui::Ui, th: &Theme, done: bool, tip: &str) {
 }
 
 fn lesson_title(cat: &Catalog, i: usize) -> String {
-    format!("{}. {}", i + 1, cat.t(&format!("tut.{}.title", LESSONS[i].id)))
+    format!(
+        "{}. {}",
+        i + 1,
+        cat.t(&format!("tut.{}.title", LESSONS[i].id))
+    )
 }
 
 #[cfg(test)]
@@ -827,10 +831,8 @@ mod tests {
         let out = ctx.run(input, |ctx| {
             if ring {
                 if let Some(id) = t.current().and_then(|s| s.cmd) {
-                    let r = egui::Rect::from_min_size(
-                        egui::pos2(200.0, 60.0),
-                        egui::vec2(64.0, 56.0),
-                    );
+                    let r =
+                        egui::Rect::from_min_size(egui::pos2(200.0, 60.0), egui::vec2(64.0, 56.0));
                     let pass = ctx.cumulative_pass_nr();
                     ctx.data_mut(|d| d.insert_temp(egui::Id::new(("ribbon.rect", id)), (r, pass)));
                 }
@@ -963,7 +965,13 @@ mod tests {
         ] {
             assert!(!body.contains(raw), "{raw}");
         }
-        for kit in ["dropdown_marked(", "widgets::progress(", "Button::primary(", "Button::quiet(", "widgets::keycap("] {
+        for kit in [
+            "dropdown_marked(",
+            "widgets::progress(",
+            "Button::primary(",
+            "Button::quiet(",
+            "widgets::keycap(",
+        ] {
             assert!(body.contains(kit), "{kit}");
         }
     }

@@ -173,7 +173,8 @@ mod tests {
             let p = if part.contains("<v>#REF!</v>") {
                 part.replacen(" t=\"str\"", " t=\"e\"", 1)
             } else if part.contains("<v></v>") {
-                part.replacen("<v></v>", "", 1).replacen(" t=\"str\"", "", 1)
+                part.replacen("<v></v>", "", 1)
+                    .replacen(" t=\"str\"", "", 1)
             } else {
                 part.to_string()
             };
@@ -195,7 +196,8 @@ mod tests {
             if name.starts_with("xl/worksheets/sheet") {
                 buf = fix_cells(&String::from_utf8(buf).unwrap()).into_bytes();
             }
-            out.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            out.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
             out.write_all(&buf).unwrap();
         }
         out.finish().unwrap();
@@ -217,9 +219,12 @@ mod tests {
         for r in 1..4 {
             ws.write_number(r, 0, r as f64).unwrap();
         }
-        ws.write_formula(1, 1, Formula::new("=#REF!+1").set_result("#REF!")).unwrap();
-        ws.write_formula(2, 1, Formula::new("=A3*2").set_result("")).unwrap();
-        ws.write_formula(3, 1, Formula::new("=1+1").set_result("2")).unwrap();
+        ws.write_formula(1, 1, Formula::new("=#REF!+1").set_result("#REF!"))
+            .unwrap();
+        ws.write_formula(2, 1, Formula::new("=A3*2").set_result(""))
+            .unwrap();
+        ws.write_formula(3, 1, Formula::new("=1+1").set_result("2"))
+            .unwrap();
         wb.save(&raw).unwrap();
         let p = tmp(tag);
         drop_results(&raw, &p);
@@ -232,17 +237,34 @@ mod tests {
         let p = book("kinds");
         let got = read_first_of(&p, &[vec!["Walls".to_string()]], &|| false).unwrap();
         let s = got[0].as_ref().unwrap();
-        assert_eq!(s.grid[1][1], SheetCell::Error("#REF!".into()), "{:?}", s.grid);
-        assert_eq!(s.grid[2][1], SheetCell::Uncalc("=A3*2".into()), "{:?}", s.grid);
+        assert_eq!(
+            s.grid[1][1],
+            SheetCell::Error("#REF!".into()),
+            "{:?}",
+            s.grid
+        );
+        assert_eq!(
+            s.grid[2][1],
+            SheetCell::Uncalc("=A3*2".into()),
+            "{:?}",
+            s.grid
+        );
         assert_eq!(s.grid[3][1], SheetCell::Num(2.0), "{:?}", s.grid);
-        assert!(s.formulas.contains(&(3, 1)) && !s.formulas.contains(&(2, 1)), "{:?}", s.formulas);
+        assert!(
+            s.formulas.contains(&(3, 1)) && !s.formulas.contains(&(2, 1)),
+            "{:?}",
+            s.formulas
+        );
         let _ = std::fs::remove_file(&p);
     }
 
     #[test]
     fn missing_sheet_name_reads_no_other_sheet() {
         let p = book("missing");
-        let groups = vec![vec!["Doors".to_string(), "Fenster".to_string()], vec!["Other".into()]];
+        let groups = vec![
+            vec!["Doors".to_string(), "Fenster".to_string()],
+            vec!["Other".into()],
+        ];
         let got = read_first_of(&p, &groups, &|| false).unwrap();
         assert_eq!(got[0], None, "no foreign sheet stands in");
         assert_eq!(got[1].as_ref().map(|s| s.name.as_str()), Some("Other"));

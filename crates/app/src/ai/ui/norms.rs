@@ -11,11 +11,12 @@ use super::{Action, Cx, PanelUi};
 use crate::shell::EditorApp;
 use crate::units::{self, Units};
 use ddc_model::checks::norm_kinds::PackCtx;
+use ddc_model::checks::norm_pack::{country_for_locale, nearest_pack, NormPack, PackSet};
 use ddc_model::checks::norms::{
-    findings_json_for, pack_norm_rules, run_norms, run_pack_norms, text_key, STARTER_PACK_ID, NormFinding, NormRule,
+    findings_json_for, pack_norm_rules, run_norms, run_pack_norms, text_key, NormFinding, NormRule,
+    STARTER_PACK_ID,
 };
 use ddc_model::checks::{CheckScope, Severity};
-use ddc_model::checks::norm_pack::{country_for_locale, nearest_pack, NormPack, PackSet};
 use ddc_model::checks::{NormLocale, NormProject, FIRE_CLASSES};
 use ddc_model::{ElKey, Model};
 use ddc_ui::notify::Level;
@@ -86,7 +87,11 @@ impl Default for Norms {
             people_upper: None,
             height_text: String::new(),
             height_focus: false,
-            packs: PackSet::embedded().ids().iter().map(|s| s.to_string()).collect(),
+            packs: PackSet::embedded()
+                .ids()
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
             locale: NormLocale::default(),
             auto_pack: String::new(),
             chosen: None,
@@ -143,7 +148,8 @@ impl Norms {
             Some(p) => {
                 // the same context the AI check builds from the stored project
                 let ctx = PackCtx {
-                    typology: (!self.locale.typology.is_empty()).then(|| self.locale.typology.clone()),
+                    typology: (!self.locale.typology.is_empty())
+                        .then(|| self.locale.typology.clone()),
                     region: (!self.locale.region.is_empty()).then(|| self.locale.region.clone()),
                     ..PackCtx::default()
                 };
@@ -216,7 +222,10 @@ pub fn section(
     nm.people_upper = cx.ed.model.people_upper_floor().ok().flatten();
     nm.locale = cx.ed.model.norm_locale().unwrap_or_default();
     nm.auto_pack = auto_pack(cx.cat.lang.code());
-    let in_effect = cx.ed.model.effective_norm_pack(shipped_packs(), cx.cat.lang.code(), None);
+    let in_effect = cx
+        .ed
+        .model
+        .effective_norm_pack(shipped_packs(), cx.cat.lang.code(), None);
     nm.refresh_chosen(&in_effect.unwrap_or_else(|_| nm.auto_pack.clone()));
     if view(ui, nm, cx.th, cx.cat, units::active_units(), acts, hot) {
         nm.run(&cx.ed.model);
@@ -409,7 +418,10 @@ fn building(ui: &mut Ui, nm: &mut Norms, th: &Theme, cat: &Catalog, acts: &mut V
     if o.committed {
         // a height in metres: either decimal mark whatever the UI language, digits of any script
         let t = nm.height_text.trim();
-        match (t.is_empty(), ddc_ui::numparse::parse(t, ddc_ui::numparse::DecimalMark::Comma)) {
+        match (
+            t.is_empty(),
+            ddc_ui::numparse::parse(t, ddc_ui::numparse::DecimalMark::Comma),
+        ) {
             (true, _) => acts.push(Action::Norms(Do::Height(None))),
             (false, Ok(h)) if h.is_finite() && h >= 0.0 => {
                 acts.push(Action::Norms(Do::Height(Some(h))));
@@ -523,9 +535,12 @@ pub(crate) fn rule_title(cat: &Catalog, r: &NormRule) -> String {
         .chain()
         .take_while(|l| *l != Lang::En)
         .find_map(|l| {
-            r.title_in(l.code())
-                .map(str::to_string)
-                .or_else(|| cat.table(l).get(&key).and_then(|v| v.as_str()).map(str::to_string))
+            r.title_in(l.code()).map(str::to_string).or_else(|| {
+                cat.table(l)
+                    .get(&key)
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string)
+            })
         })
         .unwrap_or_else(|| r.title().to_string())
 }
@@ -614,12 +629,22 @@ pub fn write_xlsx(
     let missing = p.missing();
     let info = [
         ("pack".to_string(), p.id.clone()),
-        ("version".to_string(), p.meta["version"].as_str().unwrap_or("").to_string()),
+        (
+            "version".to_string(),
+            p.meta["version"].as_str().unwrap_or("").to_string(),
+        ),
         ("complete".to_string(), p.complete().to_string()),
         ("missing".to_string(), missing.len().to_string()),
         ("missing_keys".to_string(), missing.join(", ")),
     ];
-    ddc_io::requirements::save_table_with_info(path, &cat.t("norms.sheet"), &head, &rows, &cat.t("norms.sheet_pack"), &info)
+    ddc_io::requirements::save_table_with_info(
+        path,
+        &cat.t("norms.sheet"),
+        &head,
+        &rows,
+        &cat.t("norms.sheet_pack"),
+        &info,
+    )
 }
 
 impl ddc_io::requirements::ToCell for Cell {
@@ -634,7 +659,12 @@ impl ddc_io::requirements::ToCell for Cell {
 }
 
 /// Findings with the pack in use; a partial pack is labelled `complete: false` in the file.
-pub fn write_json(rules: &[NormRule], findings: &[NormFinding], pack: Option<&NormPack>, path: &Path) -> Result<(), String> {
+pub fn write_json(
+    rules: &[NormRule],
+    findings: &[NormFinding],
+    pack: Option<&NormPack>,
+    path: &Path,
+) -> Result<(), String> {
     std::fs::write(path, findings_json_for(rules, findings, pack)).map_err(|e| e.to_string())
 }
 
@@ -654,15 +684,29 @@ fn export(app: &mut EditorApp, nm: &Norms, d: Do) -> Result<bool, String> {
         return Ok(false);
     };
     match d {
-        Do::Xlsx => write_xlsx(&app.sh.cat, &nm.rules, &nm.findings, nm.chosen.as_ref(), &path)?,
-        Do::Json => write_json(&localized(&app.sh.cat, &nm.rules), &nm.findings, nm.chosen.as_ref(), &path)?,
+        Do::Xlsx => write_xlsx(
+            &app.sh.cat,
+            &nm.rules,
+            &nm.findings,
+            nm.chosen.as_ref(),
+            &path,
+        )?,
+        Do::Json => write_json(
+            &localized(&app.sh.cat, &nm.rules),
+            &nm.findings,
+            nm.chosen.as_ref(),
+            &path,
+        )?,
         _ => {}
     }
     Ok(true)
 }
 
 pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
-    if matches!(d, Do::AddFields | Do::Class(_) | Do::Height(_) | Do::Pack(_)) {
+    if matches!(
+        d,
+        Do::AddFields | Do::Class(_) | Do::Height(_) | Do::Pack(_)
+    ) {
         let packs = st.checks.norms.packs.clone();
         let add = move |m: &mut Model| match d {
             Do::Pack(i) => {
@@ -839,16 +883,28 @@ mod tests {
 
     #[test]
     fn rule_titles_come_from_the_locale_bundle_with_english_fallback() {
-        let (en, ru, fr) = (Catalog::new(Lang::En), Catalog::new(Lang::Ru), Catalog::new(Lang::Fr));
+        let (en, ru, fr) = (
+            Catalog::new(Lang::En),
+            Catalog::new(Lang::Ru),
+            Catalog::new(Lang::Fr),
+        );
         for id in shipped_packs().ids() {
             let p = shipped_packs().resolve(id).unwrap();
             for r in pack_norm_rules(&p) {
                 let key = text_key(r.id());
                 // the English bundle is the translation source: it must match the pack text
-                assert_eq!(en.table(Lang::En).get(&key).and_then(|v| v.as_str()), Some(r.title()), "{key}");
+                assert_eq!(
+                    en.table(Lang::En).get(&key).and_then(|v| v.as_str()),
+                    Some(r.title()),
+                    "{key}"
+                );
                 assert_eq!(rule_title(&en, &r), r.title());
                 assert_ne!(rule_title(&ru, &r), r.title(), "{key} has a translation");
-                let want = fr.table(Lang::Fr).get(&key).and_then(|v| v.as_str()).unwrap_or(r.title());
+                let want = fr
+                    .table(Lang::Fr)
+                    .get(&key)
+                    .and_then(|v| v.as_str())
+                    .unwrap_or(r.title());
                 assert_eq!(rule_title(&fr, &r), want);
             }
         }
@@ -913,7 +969,10 @@ mod tests {
         let text = std::fs::read_to_string(&j).unwrap();
         let v: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert_eq!(v["topics"].as_array().unwrap().len(), nm.findings.len());
-        assert_eq!((&v["pack"]["id"], &v["pack"]["complete"]), (&serde_json::json!("us"), &serde_json::json!(false)));
+        assert_eq!(
+            (&v["pack"]["id"], &v["pack"]["complete"]),
+            (&serde_json::json!("us"), &serde_json::json!(false))
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -923,14 +982,23 @@ mod tests {
         let mut nm = Norms::default();
         // the label follows the pack the project uses: the stored choice, else the UI language
         let mut m = Model::open(":memory:").unwrap();
-        assert!(m.set_norm_locale(&NormLocale { pack: "us".into(), ..NormLocale::default() }).unwrap());
+        assert!(m
+            .set_norm_locale(&NormLocale {
+                pack: "us".into(),
+                ..NormLocale::default()
+            })
+            .unwrap());
         nm.refresh_chosen(&m.effective_norm_pack(shipped_packs(), "ru", None).unwrap());
         let us = nm.chosen.as_ref().unwrap();
         assert_eq!(us.id, "us");
         let t = partial_note(&cat, us).expect("us is partial");
         assert!(t.contains("us") && t != "norms.pack_partial", "{t}");
         let de = shipped_packs().resolve("de").unwrap();
-        assert_eq!(partial_note(&cat, &de), None, "the complete pack has no label");
+        assert_eq!(
+            partial_note(&cat, &de),
+            None,
+            "the complete pack has no label"
+        );
         // a new choice resolves again
         nm.refresh_chosen("de");
         assert_eq!(nm.chosen.as_ref().map(|p| p.id.as_str()), Some("de"));
@@ -952,23 +1020,39 @@ mod tests {
         nm.refresh_chosen("us");
         nm.run(&m);
         let us = nm.chosen.clone().unwrap();
-        assert!(nm.findings.iter().any(|f| f.rule_id.starts_with("us.")), "{:?}", nm.findings);
+        assert!(
+            nm.findings.iter().any(|f| f.rule_id.starts_with("us.")),
+            "{:?}",
+            nm.findings
+        );
         for f in &nm.findings {
             let from = f.rule_id.split('.').next().unwrap_or("");
-            assert!(us.chain.iter().any(|c| c == from), "{} is a rule of the us chain", f.rule_id);
+            assert!(
+                us.chain.iter().any(|c| c == from),
+                "{} is a rule of the us chain",
+                f.rule_id
+            );
             assert_eq!(nm.rules[f.rule_index].id(), f.rule_id);
         }
         let dir = std::env::temp_dir().join(format!("ddc_chk_us_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (x, j) = (dir.join("f.xlsx"), dir.join("f.json"));
         write_json(&nm.rules, &nm.findings, nm.chosen.as_ref(), &j).unwrap();
-        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&j).unwrap()).unwrap();
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&j).unwrap()).unwrap();
         assert_eq!(v["pack"]["id"], "us");
-        assert!(v["topics"].as_array().unwrap().iter().any(|t| t["rule"]["id"].as_str().unwrap().starts_with("us.")));
+        assert!(v["topics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["rule"]["id"].as_str().unwrap().starts_with("us.")));
         let cat = Catalog::new(Lang::En);
         write_xlsx(&cat, &nm.rules, &nm.findings, nm.chosen.as_ref(), &x).unwrap();
         let mut wb: Xlsx<_> = open_workbook(&x).unwrap();
-        assert_eq!(wb.sheet_names(), [cat.t("norms.sheet"), cat.t("norms.sheet_pack")]);
+        assert_eq!(
+            wb.sheet_names(),
+            [cat.t("norms.sheet"), cat.t("norms.sheet_pack")]
+        );
         let info = wb.worksheet_range(&cat.t("norms.sheet_pack")).unwrap();
         let field = |k: &str| {
             info.rows()
@@ -1046,14 +1130,21 @@ mod tests {
         assert_eq!(
             nm.packs,
             [
-                "ae", "ae-du", "ar", "au", "br", "ca", "cn", "cz", "de", "es", "es-ct", "eu", "fr", "generic", "id", "in", "it",
-                "jp", "kr", "kz", "mx", "nl", "pl", "ru", "sa", "se", "tr", "ua", "uk", "us", "vn", "za"
+                "ae", "ae-du", "ar", "au", "br", "ca", "cn", "cz", "de", "es", "es-ct", "eu", "fr",
+                "generic", "id", "in", "it", "jp", "kr", "kz", "mx", "nl", "pl", "ru", "sa", "se",
+                "tr", "ua", "uk", "us", "vn", "za"
             ]
         );
         let mut m = Model::open(":memory:").unwrap();
-        let p = NormLocale { pack: "ru".into(), ..NormLocale::default() };
+        let p = NormLocale {
+            pack: "ru".into(),
+            ..NormLocale::default()
+        };
         assert!(m.set_norm_locale(&p).unwrap());
-        assert_eq!(m.effective_norm_pack(shipped_packs(), "en", None).unwrap(), "ru");
+        assert_eq!(
+            m.effective_norm_pack(shipped_packs(), "en", None).unwrap(),
+            "ru"
+        );
     }
 
     #[test]

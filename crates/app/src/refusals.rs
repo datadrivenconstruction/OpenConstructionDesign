@@ -24,7 +24,14 @@ fn mm(m: f64) -> f64 {
 }
 
 fn fix(label_key: &'static str, command: &'static str, args: &[(&str, String)]) -> Fix {
-    Fix { label_key, command, args: args.iter().map(|(k, v)| ((*k).to_string(), v.clone())).collect() }
+    Fix {
+        label_key,
+        command,
+        args: args
+            .iter()
+            .map(|(k, v)| ((*k).to_string(), v.clone()))
+            .collect(),
+    }
 }
 
 /// A door or window that cannot be placed. `wall` is the host under the cursor (for the fix that
@@ -38,13 +45,24 @@ pub fn place_refusal(e: &PlaceError, wall: Option<i64>) -> Refusal {
         PlaceError::Outside { len, from, to } if to - from > len + 1e-9 => {
             let w = to - from;
             let fit = ((mm(*len) * 0.85 / STEP_MM).floor() * STEP_MM).max(100.0);
-            let mut r = Refusal::new(RefusalCode::OpeningWiderThanWall, "ix.refuse.opening_wider_than_wall")
-                .arg("w", l(w))
-                .arg("len", l(*len))
-                .fix(fix("ix.fix.opening_width", "arch.door.set_width", &[("w", format!("{fit}"))]));
+            let mut r = Refusal::new(
+                RefusalCode::OpeningWiderThanWall,
+                "ix.refuse.opening_wider_than_wall",
+            )
+            .arg("w", l(w))
+            .arg("len", l(*len))
+            .fix(fix(
+                "ix.fix.opening_width",
+                "arch.door.set_width",
+                &[("w", format!("{fit}"))],
+            ));
             if let Some(id) = wall {
                 let want = ((mm(w) + 2.0 * JAMB_MM) / STEP_MM).ceil() * STEP_MM;
-                r = r.fix(fix("ix.fix.wall_extend", "wall.extend", &[("wall", id.to_string()), ("len", format!("{want}"))]));
+                r = r.fix(fix(
+                    "ix.fix.wall_extend",
+                    "wall.extend",
+                    &[("wall", id.to_string()), ("len", format!("{want}"))],
+                ));
             }
             r
         }
@@ -53,11 +71,14 @@ pub fn place_refusal(e: &PlaceError, wall: Option<i64>) -> Refusal {
                 .arg("wall", format!("{}…{}", l(0.0), l(*len)))
                 .arg("need", format!("{}…{}", l(*from), l(*to)))
         }
-        PlaceError::TooTall { top, height } => Refusal::new(RefusalCode::OpeningTooTall, "sketch_edit.pe_tall")
-            .arg("top", l(*top))
-            .arg("h", l(*height)),
+        PlaceError::TooTall { top, height } => {
+            Refusal::new(RefusalCode::OpeningTooTall, "sketch_edit.pe_tall")
+                .arg("top", l(*top))
+                .arg("h", l(*height))
+        }
         PlaceError::Overlap { other } => {
-            Refusal::new(RefusalCode::OpeningOverlap, "sketch_edit.pe_overlap").arg("other", other.to_string())
+            Refusal::new(RefusalCode::OpeningOverlap, "sketch_edit.pe_overlap")
+                .arg("other", other.to_string())
         }
         PlaceError::Hosts { opening, err } => {
             let mut r = place_refusal(err, None);
@@ -99,7 +120,8 @@ pub fn xform_not_allowed(why: &'static str, kinds: &str) -> Refusal {
 /// A model refusal because the edit breaks a constraint; other errors are not refusals.
 pub fn constraint_conflict(e: &ddc_model::Error) -> Option<Refusal> {
     matches!(e, ddc_model::Error::Conflict(_)).then(|| {
-        Refusal::new(RefusalCode::ConstraintConflict, "modify_ops.con.refused").arg("why", crate::constraints_ui::conflict_why(e))
+        Refusal::new(RefusalCode::ConstraintConflict, "modify_ops.con.refused")
+            .arg("why", crate::constraints_ui::conflict_why(e))
     })
 }
 
@@ -108,7 +130,10 @@ impl crate::opening_tool::OpeningTool {
     pub fn refusal(&self) -> Option<Refusal> {
         match &self.preview {
             None => Some(place_refusal(&PlaceError::NoWall, None)),
-            Some(pv) => pv.error.as_ref().map(|e| place_refusal(e, self.walls.get(pv.wall).map(|w| w.id))),
+            Some(pv) => pv
+                .error
+                .as_ref()
+                .map(|e| place_refusal(e, self.walls.get(pv.wall).map(|w| w.id))),
         }
     }
 }
@@ -134,7 +159,11 @@ impl RefusalText for Refusal {
 
 /// Label of a fix button.
 pub fn fix_label(f: &Fix, cat: &Catalog) -> String {
-    let args: Vec<(&str, &str)> = f.args.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    let args: Vec<(&str, &str)> = f
+        .args
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
     cat.tf(f.label_key, &args)
 }
 
@@ -145,11 +174,18 @@ pub fn fix_label(f: &Fix, cat: &Catalog) -> String {
 pub fn run_fix(app: &mut EditorApp, f: &Fix) -> bool {
     app.ed.ix.dismiss_offer();
     // num-lint: fix arguments are numbers this module wrote with format!, not user text
-    let arg = |k: &str| f.args.iter().find(|(key, _)| key == k).and_then(|(_, v)| v.parse::<f64>().ok());
+    let arg = |k: &str| {
+        f.args
+            .iter()
+            .find(|(key, _)| key == k)
+            .and_then(|(_, v)| v.parse::<f64>().ok())
+    };
     match f.command {
         "arch.door.set_width" => {
             let w = arg("w");
-            app.run_as(f.command, |app| w.is_some_and(|w| set_opening_width(&mut app.ed, w)))
+            app.run_as(f.command, |app| {
+                w.is_some_and(|w| set_opening_width(&mut app.ed, w))
+            })
         }
         "wall.extend" => {
             let (id, len) = (arg("wall"), arg("len"));
@@ -197,20 +233,56 @@ mod tests {
 
     fn table() -> Vec<(RefusalCode, Trigger)> {
         vec![
-            (RefusalCode::WallTooShort, Trigger::Script("refusal_wall_short.ixs")),
-            (RefusalCode::OpeningNoWall, Trigger::Script("refusal_opening_no_wall.ixs")),
-            (RefusalCode::OpeningOutside, Trigger::Script("refusal_opening_outside.ixs")),
-            (RefusalCode::OpeningWiderThanWall, Trigger::Script("refusal_opening_wider.ixs")),
-            (RefusalCode::OpeningTooTall, Trigger::Unit(|| {
-                place_refusal(&PlaceError::TooTall { top: 2.7, height: 2.5 }, None)
-            })),
-            (RefusalCode::OpeningOverlap, Trigger::Unit(|| place_refusal(&PlaceError::Overlap { other: 4 }, None))),
+            (
+                RefusalCode::WallTooShort,
+                Trigger::Script("refusal_wall_short.ixs"),
+            ),
+            (
+                RefusalCode::OpeningNoWall,
+                Trigger::Script("refusal_opening_no_wall.ixs"),
+            ),
+            (
+                RefusalCode::OpeningOutside,
+                Trigger::Script("refusal_opening_outside.ixs"),
+            ),
+            (
+                RefusalCode::OpeningWiderThanWall,
+                Trigger::Script("refusal_opening_wider.ixs"),
+            ),
+            (
+                RefusalCode::OpeningTooTall,
+                Trigger::Unit(|| {
+                    place_refusal(
+                        &PlaceError::TooTall {
+                            top: 2.7,
+                            height: 2.5,
+                        },
+                        None,
+                    )
+                }),
+            ),
+            (
+                RefusalCode::OpeningOverlap,
+                Trigger::Unit(|| place_refusal(&PlaceError::Overlap { other: 4 }, None)),
+            ),
             (RefusalCode::LevelNoneAbove, Trigger::Unit(level_none_above)),
-            (RefusalCode::ComponentNoLibrary, Trigger::Unit(component_no_library)),
-            (RefusalCode::XformNotAllowed, Trigger::Unit(|| xform_not_allowed("caps.refused", "walls"))),
-            (RefusalCode::ConstraintConflict, Trigger::Unit(|| {
-                constraint_conflict(&ddc_model::Error::Conflict("edit breaks constraints".into())).unwrap()
-            })),
+            (
+                RefusalCode::ComponentNoLibrary,
+                Trigger::Unit(component_no_library),
+            ),
+            (
+                RefusalCode::XformNotAllowed,
+                Trigger::Unit(|| xform_not_allowed("caps.refused", "walls")),
+            ),
+            (
+                RefusalCode::ConstraintConflict,
+                Trigger::Unit(|| {
+                    constraint_conflict(&ddc_model::Error::Conflict(
+                        "edit breaks constraints".into(),
+                    ))
+                    .unwrap()
+                }),
+            ),
         ]
     }
 
@@ -219,18 +291,37 @@ mod tests {
         match c {
             RefusalCode::WallTooShort => wall_too_short(),
             RefusalCode::OpeningNoWall => place_refusal(&PlaceError::NoWall, None),
-            RefusalCode::OpeningOutside => place_refusal(&PlaceError::Outside { len: 6.0, from: 5.5, to: 6.4 }, None),
-            RefusalCode::OpeningWiderThanWall => {
-                place_refusal(&PlaceError::Outside { len: 0.6, from: 0.0, to: 0.9 }, Some(1))
-            }
-            RefusalCode::OpeningTooTall => place_refusal(&PlaceError::TooTall { top: 2.7, height: 2.5 }, None),
+            RefusalCode::OpeningOutside => place_refusal(
+                &PlaceError::Outside {
+                    len: 6.0,
+                    from: 5.5,
+                    to: 6.4,
+                },
+                None,
+            ),
+            RefusalCode::OpeningWiderThanWall => place_refusal(
+                &PlaceError::Outside {
+                    len: 0.6,
+                    from: 0.0,
+                    to: 0.9,
+                },
+                Some(1),
+            ),
+            RefusalCode::OpeningTooTall => place_refusal(
+                &PlaceError::TooTall {
+                    top: 2.7,
+                    height: 2.5,
+                },
+                None,
+            ),
             RefusalCode::OpeningOverlap => place_refusal(&PlaceError::Overlap { other: 4 }, None),
             RefusalCode::LevelNoneAbove => level_none_above(),
             RefusalCode::ComponentNoLibrary => component_no_library(),
             RefusalCode::XformNotAllowed => xform_not_allowed("caps.refused", "walls"),
-            RefusalCode::ConstraintConflict => {
-                constraint_conflict(&ddc_model::Error::Conflict("edit breaks constraints".into())).unwrap()
-            }
+            RefusalCode::ConstraintConflict => constraint_conflict(&ddc_model::Error::Conflict(
+                "edit breaks constraints".into(),
+            ))
+            .unwrap(),
             c => panic!("{c:?} is not an interactive tool code"),
         }
     }
@@ -247,10 +338,17 @@ mod tests {
             match trig {
                 Trigger::Unit(f) => assert_eq!(f().code, code),
                 Trigger::Script(file) => {
-                    let src = std::fs::read_to_string(dir.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"));
-                    assert!(src.contains(&format!("refusal={}", code.as_str())), "{file} does not check {code:?}");
+                    let src = std::fs::read_to_string(dir.join(file))
+                        .unwrap_or_else(|e| panic!("{file}: {e}"));
+                    assert!(
+                        src.contains(&format!("refusal={}", code.as_str())),
+                        "{file} does not check {code:?}"
+                    );
                     let mut ed = Editor::new_in_memory().unwrap();
-                    let rep = run(&mut ed, &parse(&src).unwrap_or_else(|e| panic!("{file}: {e}")));
+                    let rep = run(
+                        &mut ed,
+                        &parse(&src).unwrap_or_else(|e| panic!("{file}: {e}")),
+                    );
                     assert!(rep.ok(), "{file}: {:?}", rep.failures);
                 }
             }
@@ -261,21 +359,50 @@ mod tests {
     fn fix_commands_run_with_their_arguments_outside_the_registry() {
         let mut app = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
         for c in FIX_COMMANDS {
-            assert!(!app.handlers.contains_key(*c), "{c} is a handler without arguments");
-            assert!(app.sh.reg.get(c).is_none(), "{c} is in the command registry");
+            assert!(
+                !app.handlers.contains_key(*c),
+                "{c} is a handler without arguments"
+            );
+            assert!(
+                app.sh.reg.get(c).is_none(),
+                "{c} is in the command registry"
+            );
         }
-        app.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(0.6, 0.0))]);
+        app.ed
+            .commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(0.6, 0.0))]);
         let w = app.ed.walls.last().expect("a wall").id;
         let fix = |args: &[(&str, &str)]| Fix {
             label_key: "ix.fix.wall_extend",
             command: "wall.extend",
-            args: args.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+            args: args
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
         };
-        assert!(!run_fix(&mut app, &fix(&[("wall", &w.to_string())])), "no length, no change");
-        assert!(run_fix(&mut app, &fix(&[("wall", &w.to_string()), ("len", "1100")])));
-        let len = app.ed.walls.iter().find(|x| x.id == w).map(|x| (x.b - x.a).len()).unwrap();
+        assert!(
+            !run_fix(&mut app, &fix(&[("wall", &w.to_string())])),
+            "no length, no change"
+        );
+        assert!(run_fix(
+            &mut app,
+            &fix(&[("wall", &w.to_string()), ("len", "1100")])
+        ));
+        let len = app
+            .ed
+            .walls
+            .iter()
+            .find(|x| x.id == w)
+            .map(|x| (x.b - x.a).len())
+            .unwrap();
         assert!((len - 1.1).abs() < 1e-6, "{len}");
-        let r = place_refusal(&PlaceError::Outside { len: 0.6, from: 0.0, to: 0.9 }, Some(3));
+        let r = place_refusal(
+            &PlaceError::Outside {
+                len: 0.6,
+                from: 0.0,
+                to: 0.9,
+            },
+            Some(3),
+        );
         assert_eq!(r.code, RefusalCode::OpeningWiderThanWall);
         assert_eq!(r.fixes.len(), 2);
         for f in &r.fixes {
@@ -296,7 +423,11 @@ mod tests {
                 let t = cat.t(r.msg_key);
                 assert!(t != r.msg_key && !t.is_empty(), "{} (ru={ru})", r.msg_key);
                 for f in &r.fixes {
-                    assert!(cat.t(f.label_key) != f.label_key, "{} (ru={ru})", f.label_key);
+                    assert!(
+                        cat.t(f.label_key) != f.label_key,
+                        "{} (ru={ru})",
+                        f.label_key
+                    );
                 }
             }
         }
@@ -304,11 +435,21 @@ mod tests {
 
     #[test]
     fn wider_than_wall_text_names_both_sizes() {
-        let r = place_refusal(&PlaceError::Outside { len: 0.6, from: 0.0, to: 0.9 }, Some(3));
+        let r = place_refusal(
+            &PlaceError::Outside {
+                len: 0.6,
+                from: 0.0,
+                to: 0.9,
+            },
+            Some(3),
+        );
         let cat = Catalog::new(ddc_ui::Lang::En);
         let t = r.text(&cat);
         assert!(t.contains("0.9") || t.contains("900"), "{t}");
         assert!(t.contains("0.6") || t.contains("600"), "{t}");
-        assert_eq!(fix_label(&r.fixes[0], &cat), cat.tf("ix.fix.opening_width", &[("w", "500")]));
+        assert_eq!(
+            fix_label(&r.fixes[0], &cat),
+            cat.tf("ix.fix.opening_width", &[("w", "500")])
+        );
     }
 }

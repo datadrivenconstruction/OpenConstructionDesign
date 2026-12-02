@@ -4,8 +4,8 @@
 //! run-wide copy budget, and rerun plans that never ask the model for the impossible.
 
 use ddc_ops::{Actor, Cat, GeoOp, Op, Ref};
-use ddc_script::{rerun_envelope, ErrorKind, GeoScript, Link, RunOpts, Sandbox, ScriptError};
 use ddc_script::ScriptRun;
+use ddc_script::{rerun_envelope, ErrorKind, GeoScript, Link, RunOpts, Sandbox, ScriptError};
 use serde_json::json;
 
 fn run_with(src: &str, params: serde_json::Value) -> Result<ScriptRun, ScriptError> {
@@ -31,8 +31,20 @@ fn boolean_turns_the_part_into_a_mass_and_keeps_the_tool() {
     .unwrap();
     let o = ops(&r);
     assert_eq!(o.len(), 2);
-    assert!(matches!(o[0], Op::Geometry(GeoOp::Mass { name: Some(n), .. }) if n == "a"), "{o:?}");
-    assert!(matches!(o[1], Op::Geometry(GeoOp::Boolean { keep_tool: true, .. })), "{o:?}");
+    assert!(
+        matches!(o[0], Op::Geometry(GeoOp::Mass { name: Some(n), .. }) if n == "a"),
+        "{o:?}"
+    );
+    assert!(
+        matches!(
+            o[1],
+            Op::Geometry(GeoOp::Boolean {
+                keep_tool: true,
+                ..
+            })
+        ),
+        "{o:?}"
+    );
     assert!(r.env.check().is_empty());
     // all three kinds, and a second boolean on the same mass
     for k in ["union", "intersect"] {
@@ -47,21 +59,23 @@ fn boolean_turns_the_part_into_a_mass_and_keeps_the_tool() {
 
 #[test]
 fn boolean_refuses_what_the_model_would_refuse_with_the_line() {
-    let e = run(
-        "local p = profile.rect(0.1, 0.1)\n\
+    let e = run("local p = profile.rect(0.1, 0.1)\n\
          local a = part('a', sweep({vec3(0,0,0), vec3(0,0,2)}, p))\n\
-         boolean('cut', a, extrude(p, vec3(0,0,0.5), vec3(0,0,1)))",
-    )
+         boolean('cut', a, extrude(p, vec3(0,0,0.5), vec3(0,0,1)))")
     .unwrap_err();
     assert_eq!((e.kind, e.line), (ErrorKind::Runtime, 3), "{e}");
-    assert!(e.message.starts_with("boolean:") && e.message.contains("extrusion"), "{e}");
-    let e = run(
-        "local p = profile.rect(0.1, 0.1)\n\
+    assert!(
+        e.message.starts_with("boolean:") && e.message.contains("extrusion"),
+        "{e}"
+    );
+    let e = run("local p = profile.rect(0.1, 0.1)\n\
          local a = part('a', extrude(p, vec3(0,0,0), vec3(0,0,2)))\n\
-         boolean('cut', a, sweep({vec3(0,0,0), vec3(0,0,1)}, p))",
-    )
+         boolean('cut', a, sweep({vec3(0,0,0), vec3(0,0,1)}, p))")
     .unwrap_err();
-    assert!(e.message.contains("second argument must be an extrusion"), "{e}");
+    assert!(
+        e.message.contains("second argument must be an extrusion"),
+        "{e}"
+    );
 }
 
 #[test]
@@ -77,9 +91,16 @@ fn param_bounds_of_a_unit_value_need_units() {
     // an angle too
     let a = |b: &str| format!("local t = param('t', '30 deg', {b})\n{}", &PAD[1..]);
     run(&a("{min = '10 deg', max = '80 deg'}")).unwrap();
-    assert!(run(&a("{max = 1.2}")).unwrap_err().message.contains("needs one too"));
+    assert!(run(&a("{max = 1.2}"))
+        .unwrap_err()
+        .message
+        .contains("needs one too"));
     // plain numbers keep plain bounds
-    run(&format!("local n = param('n', 4, {{min = 1, max = 9}})\n{}", &PAD[1..])).unwrap();
+    run(&format!(
+        "local n = param('n', 4, {{min = 1, max = 9}})\n{}",
+        &PAD[1..]
+    ))
+    .unwrap();
 }
 
 #[test]
@@ -95,7 +116,10 @@ fn pattern_copies_are_counted_over_the_whole_run() {
     Sandbox.run(&one, &o).unwrap();
     let many = format!("{head}for i = 1, 60 do {call}end\n{}", &PAD[1..]);
     let e = Sandbox.run(&many, &o).unwrap_err();
-    assert!(e.message.starts_with("pattern:") && e.message.contains("already"), "{e}");
+    assert!(
+        e.message.starts_with("pattern:") && e.message.contains("already"),
+        "{e}"
+    );
     assert!(e.message.contains("per run"), "{e}");
 }
 
@@ -103,13 +127,24 @@ fn links_for(r: &ScriptRun, cat: Cat) -> Vec<Link> {
     r.parts
         .iter()
         .enumerate()
-        .map(|(i, p)| Link { key: p.key.clone(), cat, id: 100 + i as i64 })
+        .map(|(i, p)| Link {
+            key: p.key.clone(),
+            cat,
+            id: 100 + i as i64,
+        })
         .collect()
 }
 
 fn plan(old: &ScriptRun, new: &ScriptRun, cat: Cat) -> Result<ddc_script::RerunPlan, String> {
     let actor = Actor::Script { name: "t".into() };
-    rerun_envelope(old, new, &links_for(old, cat), &Default::default(), actor, "t")
+    rerun_envelope(
+        old,
+        new,
+        &links_for(old, cat),
+        &Default::default(),
+        actor,
+        "t",
+    )
 }
 
 #[test]

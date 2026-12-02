@@ -57,7 +57,14 @@ impl Meta {
         r.findings
             .iter()
             .find(|f| f.severity == Severity::Error)
-            .map(|f| format!("{} (line {}): {}", f.code, f.lines.first().copied().unwrap_or(0), f.msg))
+            .map(|f| {
+                format!(
+                    "{} (line {}): {}",
+                    f.code,
+                    f.lines.first().copied().unwrap_or(0),
+                    f.msg
+                )
+            })
     }
 
     pub fn changes(&self, doc: &FamDoc) -> Vec<OpChange> {
@@ -89,7 +96,11 @@ impl Meta {
 }
 
 /// Opens the drafts as tabs; the family a draft edits is linked, so a load replaces it.
-pub fn open(st: &mut State, ed: &crate::editor::Editor, drafts: Vec<(String, String, Option<String>, (u32, u64))>) {
+pub fn open(
+    st: &mut State,
+    ed: &crate::editor::Editor,
+    drafts: Vec<(String, String, Option<String>, (u32, u64))>,
+) {
     for (_name, text, base_family, repair) in drafts {
         let fam = base_family.as_ref().and_then(|b| {
             ed.model
@@ -99,7 +110,9 @@ pub fn open(st: &mut State, ed: &crate::editor::Editor, drafts: Vec<(String, Str
                 .find(|f| &f.1 == b)
                 .map(|f| f.0)
         });
-        let base = fam.and_then(|id| ed.model.family_def(id).ok()).unwrap_or_default();
+        let base = fam
+            .and_then(|id| ed.model.family_def(id).ok())
+            .unwrap_or_default();
         let mut s = Session::new(FamDoc::new(text), fam);
         let mut meta = Meta::new(base);
         meta.repair = repair;
@@ -121,7 +134,11 @@ pub fn panel(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
         (r.clone(), w)
     };
     ui.horizontal(|ui| {
-        ui.label(RichText::new(cat.t("fe.ai.badge")).strong().color(th.c("accent")));
+        ui.label(
+            RichText::new(cat.t("fe.ai.badge"))
+                .strong()
+                .color(th.c("accent")),
+        );
         if waiting {
             ui.label(RichText::new(cat.t("fe.ai.checking")).color(th.c("text.secondary")));
         } else if report.ok && report.findings.is_empty() {
@@ -131,16 +148,31 @@ pub fn panel(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
             let (n, t) = (meta.repair.0.to_string(), meta.repair.1.to_string());
             ui.label(cat.tf("fe.ai.repair", &[("n", &n), ("tokens", &t)]));
         }
-        if ddc_ui::widgets::Button::secondary(&cat.t("fe.ai.check_values")).show(ui, th).clicked() {
+        if ddc_ui::widgets::Button::secondary(&cat.t("fe.ai.check_values"))
+            .show(ui, th)
+            .clicked()
+        {
             s.tab = Tab::Flex;
         }
     });
     for f in &report.findings {
-        let tag = if f.severity == Severity::Error { "!" } else { "~" };
+        let tag = if f.severity == Severity::Error {
+            "!"
+        } else {
+            "~"
+        };
         let at: Vec<String> = f.lines.iter().map(|l| l.to_string()).collect();
-        let head = format!("{tag} {}  {}", cat.t(&f.key()), cat.tf("fe.ai.lines", &[("n", &at.join(", "))]));
+        let head = format!(
+            "{tag} {}  {}",
+            cat.t(&f.key()),
+            cat.tf("fe.ai.lines", &[("n", &at.join(", "))])
+        );
         let on = meta.focus == f.lines;
-        let btn = if on { ddc_ui::widgets::Button::secondary(&head) } else { ddc_ui::widgets::Button::quiet(&head) };
+        let btn = if on {
+            ddc_ui::widgets::Button::secondary(&head)
+        } else {
+            ddc_ui::widgets::Button::quiet(&head)
+        };
         if btn.show(ui, th).on_hover_text(&f.msg).clicked() {
             meta.focus = f.lines.clone();
         }
@@ -153,7 +185,9 @@ pub fn panel(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
     }
     let changes = meta.changes(&s.doc);
     if !changes.is_empty() {
-        ui.label(RichText::new(cat.tf("fe.ai.changes", &[("n", &changes.len().to_string())])).strong());
+        ui.label(
+            RichText::new(cat.tf("fe.ai.changes", &[("n", &changes.len().to_string())])).strong(),
+        );
     }
     let mut reject = None;
     for (k, c) in changes.iter().enumerate() {
@@ -168,8 +202,14 @@ pub fn panel(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
             OpChange::Changed { .. } => th.c("warning"),
         };
         ui.horizontal(|ui| {
-            ui.label(RichText::new(cat.tf(key, &[("head", &st.head), ("name", &st.name)])).color(color));
-            if ddc_ui::widgets::Button::quiet(&cat.t("fe.ai.reject")).small().show(ui, th).clicked() {
+            ui.label(
+                RichText::new(cat.tf(key, &[("head", &st.head), ("name", &st.name)])).color(color),
+            );
+            if ddc_ui::widgets::Button::quiet(&cat.t("fe.ai.reject"))
+                .small()
+                .show(ui, th)
+                .clicked()
+            {
                 reject = Some(k);
             }
         });
@@ -218,7 +258,8 @@ mod tests {
         assert!(r.is_ok(), "{r:?}");
         assert_eq!(ed.model.journal_len().unwrap(), before + 1);
         // an edit of the loaded family is again exactly one step
-        let r = super::super::load_set::commit(&mut ed, vec![(OLD.replace("1200mm", "1400mm"), false)]);
+        let r =
+            super::super::load_set::commit(&mut ed, vec![(OLD.replace("1200mm", "1400mm"), false)]);
         assert!(r.is_ok(), "{r:?}");
         assert_eq!(ed.model.journal_len().unwrap(), before + 2);
     }

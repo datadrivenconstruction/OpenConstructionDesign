@@ -254,7 +254,9 @@ impl Host {
         }
         let turn = |a: f64, b: f64, what: &str| -> Result<(), String> {
             if !(b > a) || b - a > TAU + 1e-9 {
-                return Err(format!("{what} range must be increasing and at most a full turn"));
+                return Err(format!(
+                    "{what} range must be increasing and at most a full turn"
+                ));
             }
             Ok(())
         };
@@ -326,7 +328,9 @@ impl Host {
     /// One line of text: kind, origin, z axis, x axis, then the numbers of the kind.
     pub fn text(&self) -> String {
         let a = self.axes();
-        let mut v = vec![a.o.x, a.o.y, a.o.z, a.z.x, a.z.y, a.z.z, a.x.x, a.x.y, a.x.z];
+        let mut v = vec![
+            a.o.x, a.o.y, a.o.z, a.z.x, a.z.y, a.z.z, a.x.x, a.x.y, a.x.z,
+        ];
         v.extend(self.numbers());
         let nums: Vec<String> = v.iter().map(|x| format!("{x}")).collect();
         format!("{} {}", self.kind(), nums.join(" "))
@@ -339,7 +343,11 @@ impl Host {
         if v.len() < 9 {
             return None;
         }
-        let ax = Axes::new(v3(v[0], v[1], v[2]), v3(v[3], v[4], v[5]), v3(v[6], v[7], v[8]))?;
+        let ax = Axes::new(
+            v3(v[0], v[1], v[2]),
+            v3(v[3], v[4], v[5]),
+            v3(v[6], v[7], v[8]),
+        )?;
         let n = &v[9..];
         let h = match (kind, n.len()) {
             ("plane", 2) => Host::Plane {
@@ -394,7 +402,9 @@ impl Host {
     /// and polar angle from the springing ring.
     pub fn dome(center: V3, radius: f64, rise: f64, oculus: f64) -> Result<Host, String> {
         if !(radius > 1e-3 && rise > 1e-3 && rise <= radius + 1e-9) {
-            return Err("dome: radius and rise must be positive, the rise at most the radius".into());
+            return Err(
+                "dome: radius and rise must be positive, the rise at most the radius".into(),
+            );
         }
         let top = if oculus > 0.0 { oculus } else { radius / 10.0 };
         if !(top < radius) {
@@ -402,7 +412,10 @@ impl Host {
         }
         let big = (radius * radius + rise * rise) / (2.0 * rise);
         let h = Host::Sphere {
-            ax: Axes { o: v3(center.x, center.y, center.z + rise - big), ..Axes::world() },
+            ax: Axes {
+                o: v3(center.x, center.y, center.z + rise - big),
+                ..Axes::world()
+            },
             r: big,
             lon0: 0.0,
             lon1: TAU,
@@ -423,14 +436,22 @@ impl Host {
         }
         let half = span / 2.0;
         if !(half > 1e-3 && rise > 1e-3 && rise <= half + 1e-9) {
-            return Err("vault: span and rise must be positive, the rise at most half the span".into());
+            return Err(
+                "vault: span and rise must be positive, the rise at most half the span".into(),
+            );
         }
         let up = v3(0.0, 0.0, 1.0);
         let big = (half * half + rise * rise) / (2.0 * rise);
         let th = (half / big).clamp(-1.0, 1.0).asin();
         let ax = Axes::new(a + up * (rise - big), d, up.cross(d))
             .ok_or("vault: the axis must be level and of non-zero length")?;
-        let h = Host::Cylinder { ax, r: big, a0: FRAC_PI_2 - th, a1: FRAC_PI_2 + th, len };
+        let h = Host::Cylinder {
+            ax,
+            r: big,
+            a0: FRAC_PI_2 - th,
+            a1: FRAC_PI_2 + th,
+            len,
+        };
         h.check()?;
         Ok(h)
     }
@@ -467,7 +488,10 @@ impl Host {
         azimuth: f64,
     ) -> Result<Host, String> {
         if !(radius > 1e-3 && depth > 1e-3 && depth <= radius + 1e-9) {
-            return Err("paraboloid: radius and depth must be positive, the depth at most the radius".into());
+            return Err(
+                "paraboloid: radius and depth must be positive, the depth at most the radius"
+                    .into(),
+            );
         }
         let r0 = if hub > 0.0 { hub } else { radius / 10.0 };
         if !(r0 < radius) {
@@ -480,7 +504,12 @@ impl Host {
         let (sa, ca) = azimuth.sin_cos();
         let ax = Axes::new(vertex, v3(st * ca, st * sa, ct), v3(ct * ca, ct * sa, -st))
             .ok_or("paraboloid: the tilt and azimuth must be finite")?;
-        let h = Host::Paraboloid { ax, f: radius * radius / (4.0 * depth), r0, r1: radius };
+        let h = Host::Paraboloid {
+            ax,
+            f: radius * radius / (4.0 * depth),
+            r0,
+            r1: radius,
+        };
         h.check()?;
         Ok(h)
     }

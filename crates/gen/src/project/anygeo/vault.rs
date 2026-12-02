@@ -22,7 +22,11 @@ const MIN_CHORDS: usize = 4;
 /// along each.
 fn bbox(ring: &[P]) -> Option<(P, P, (f64, f64), (f64, f64))> {
     let n = ring.len();
-    let range = |d: P| ring.iter().map(|q| dot(*q, d)).fold((f64::MAX, f64::MIN), |r, x| (r.0.min(x), r.1.max(x)));
+    let range = |d: P| {
+        ring.iter()
+            .map(|q| dot(*q, d))
+            .fold((f64::MAX, f64::MIN), |r, x| (r.0.min(x), r.1.max(x)))
+    };
     let mut best: Option<(f64, P, P, (f64, f64), (f64, f64))> = None;
     for i in 0..n {
         let e = sub(ring[(i + 1) % n], ring[i]);
@@ -33,7 +37,11 @@ fn bbox(ring: &[P]) -> Option<(P, P, (f64, f64), (f64, f64))> {
         let (ru, rv) = (range(u), range(v));
         let area = (ru.1 - ru.0) * (rv.1 - rv.0);
         if best.as_ref().is_none_or(|b| area < b.0 - 1e-9) {
-            let (l, c, rl, rc) = if ru.1 - ru.0 >= rv.1 - rv.0 { (u, v, ru, rv) } else { (v, u, rv, ru) };
+            let (l, c, rl, rc) = if ru.1 - ru.0 >= rv.1 - rv.0 {
+                (u, v, ru, rv)
+            } else {
+                (v, u, rv, ru)
+            };
             best = Some((area, l, c, rl, rc));
         }
     }
@@ -46,7 +54,9 @@ fn chords(f: impl Fn(f64) -> P, t0: f64, t1: f64, big: f64) -> Vec<P> {
     let tol = rule("massing.arc_tolerance").min(big);
     let step = 2.0 * (1.0 - tol / big).clamp(-1.0, 1.0).acos();
     let n = (((t1 - t0).abs() / step.max(1e-9)).ceil() as usize).clamp(MIN_CHORDS, MAX_CHORDS);
-    (0..=n).map(|i| f(t0 + (t1 - t0) * i as f64 / n as f64)).collect()
+    (0..=n)
+        .map(|i| f(t0 + (t1 - t0) * i as f64 / n as f64))
+        .collect()
 }
 
 /// The vault's profile across a span: `(u, z)` from `(0, 0)` to `(span, 0)`.
@@ -65,7 +75,12 @@ pub(crate) fn profile(span: f64) -> Vec<P> {
             let r = (rise * rise + half * half) / (2.0 * rise);
             let a = (half / r).clamp(-1.0, 1.0).asin();
             let cz = rise - r;
-            chords(|t| (half + r * t.cos(), cz + r * t.sin()), PI / 2.0 + a, PI / 2.0 - a, r)
+            chords(
+                |t| (half + r * t.cos(), cz + r * t.sin()),
+                PI / 2.0 + a,
+                PI / 2.0 - a,
+                r,
+            )
         }
         _ => {
             let big = (half * half / rise).max(rise * rise / half);
@@ -81,7 +96,11 @@ pub(crate) fn profile(span: f64) -> Vec<P> {
 
 fn ring_area(r: &[P]) -> f64 {
     let n = r.len();
-    (0..n).map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1).sum::<f64>().abs() / 2.0
+    (0..n)
+        .map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1)
+        .sum::<f64>()
+        .abs()
+        / 2.0
 }
 
 /// The vault over one roof, or `None` when its outline fills too little of its box.
@@ -96,7 +115,12 @@ fn vault(r: &PRoof) -> Option<PVault> {
     let m = if dot(d, c) > 0.0 { rc.0 } else { -rc.1 };
     let a = (l.0 * rl.0 + d.0 * m, l.1 * rl.0 + d.1 * m);
     let b = (a.0 + d.0 * span, a.1 + d.1 * span);
-    Some(PVault { a, b, profile: profile(span), depth })
+    Some(PVault {
+        a,
+        b,
+        profile: profile(span),
+        depth,
+    })
 }
 
 /// Turns every roof of a barrel brief into a vault where the rules allow; returns how many

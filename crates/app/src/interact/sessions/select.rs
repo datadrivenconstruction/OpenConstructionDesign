@@ -36,13 +36,34 @@ fn select(ed: &mut Editor, e: Event) -> bool {
 
 /// The hooks in priority order.
 pub const HOOKS: [Hook; 7] = [
-    Hook { id: "clip", f: crate::clip_tools::handle },
-    Hook { id: "annot_text", f: crate::annot_text::handle },
-    Hook { id: "solid", f: crate::solid_tools::handle },
-    Hook { id: "grip", f: grip },
-    Hook { id: "view_grip", f: view_grip },
-    Hook { id: "drag", f: drag },
-    Hook { id: "select", f: select },
+    Hook {
+        id: "clip",
+        f: crate::clip_tools::handle,
+    },
+    Hook {
+        id: "annot_text",
+        f: crate::annot_text::handle,
+    },
+    Hook {
+        id: "solid",
+        f: crate::solid_tools::handle,
+    },
+    Hook {
+        id: "grip",
+        f: grip,
+    },
+    Hook {
+        id: "view_grip",
+        f: view_grip,
+    },
+    Hook {
+        id: "drag",
+        f: drag,
+    },
+    Hook {
+        id: "select",
+        f: select,
+    },
 ];
 
 /// Hooks before the grip press: what came before every tool group in the old order.
@@ -60,7 +81,10 @@ pub fn route(ed: &mut Editor, e: Event) -> &'static str {
 
 /// Run `e` through the hooks before the tool groups; true when one took it.
 pub fn pre_tools(ed: &mut Editor, e: Event) -> bool {
-    HOOKS.iter().take_while(|h| h.id != BEFORE_TOOLS).any(|h| (h.f)(ed, e))
+    HOOKS
+        .iter()
+        .take_while(|h| h.id != BEFORE_TOOLS)
+        .any(|h| (h.f)(ed, e))
 }
 
 /// Drop every tool state the editor flags keep: what the second Esc in a row guarantees.

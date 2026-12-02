@@ -204,7 +204,10 @@ mod tests {
 
     #[test]
     fn the_table_is_sorted_and_every_spec_parses() {
-        assert!(CLASSES.windows(2).all(|w| w[0].0 < w[1].0), "binary search needs order");
+        assert!(
+            CLASSES.windows(2).all(|w| w[0].0 < w[1].0),
+            "binary search needs order"
+        );
         for (name, cols) in CLASSES {
             for (i, c) in cols.iter().enumerate() {
                 if let Some(s) = c {
@@ -274,7 +277,10 @@ mod tests {
         let h = |s: &str| format!("ISO-10303-21;\nHEADER;\nFILE_SCHEMA (( '{s}' ));\nENDSEC;\n");
         assert_eq!(IfcSchema::of_header(&h("IFC2X3")), Some(IfcSchema::Ifc2x3));
         assert_eq!(IfcSchema::of_header(&h("IFC4")), Some(IfcSchema::Ifc4));
-        assert_eq!(IfcSchema::of_header(&h("IFC4X3_ADD2")), Some(IfcSchema::Ifc4x3));
+        assert_eq!(
+            IfcSchema::of_header(&h("IFC4X3_ADD2")),
+            Some(IfcSchema::Ifc4x3)
+        );
         assert_eq!(IfcSchema::of_header(&h("ifc4x1")), Some(IfcSchema::Ifc4));
         assert_eq!(IfcSchema::of_header("HEADER;ENDSEC;"), None);
         assert_eq!(IfcSchema::of_header(&h("CIS2")), None);

@@ -62,7 +62,13 @@ pub struct CostSuggestion {
 
 impl CostSuggestion {
     pub fn new(m: &CostMatch, qty: Option<f64>) -> Self {
-        CostSuggestion { code: m.item.code.clone(), name: m.item.name.clone(), unit: m.item.unit.clone(), by: m.by.as_str().into(), qty }
+        CostSuggestion {
+            code: m.item.code.clone(),
+            name: m.item.name.clone(),
+            unit: m.item.unit.clone(),
+            by: m.by.as_str().into(),
+            qty,
+        }
     }
 }
 
@@ -143,9 +149,13 @@ fn is_air(material: &str) -> bool {
 pub fn collect_layers(m: &mut Model) -> Result<Vec<ElementLayer>, String> {
     for c in CATS {
         if has_table(m, c.table) {
-            let ids: Vec<i64> = run(m, &format!("SELECT id FROM {} ORDER BY id", c.table))?.iter().filter_map(|r| i(&r[0])).collect();
+            let ids: Vec<i64> = run(m, &format!("SELECT id FROM {} ORDER BY id", c.table))?
+                .iter()
+                .filter_map(|r| i(&r[0]))
+                .collect();
             for id in ids {
-                m.ensure_element_key(c.table, id).map_err(|e| e.to_string())?;
+                m.ensure_element_key(c.table, id)
+                    .map_err(|e| e.to_string())?;
             }
         }
     }
@@ -206,11 +216,17 @@ pub fn collect_layers_ro(m: &Model) -> Result<Vec<ElementLayer>, String> {
                     .and_then(|x| x.spec.density)
                     .filter(|d| d.is_finite() && *d > 0.0)
             });
-            let key = all_keys.get(&(c.table.to_string(), id)).cloned().unwrap_or_else(|| format!("{}:{id}", c.table));
+            let key = all_keys
+                .get(&(c.table.to_string(), id))
+                .cloned()
+                .unwrap_or_else(|| format!("{}:{id}", c.table));
             let mass = rho.map(|d| volume * d);
-            let cost = CostTable::builtin()
-                .find(&[&material])
-                .map(|mt| CostSuggestion::new(&mt, quantity_for_unit(&mt.item.unit, Some(net), Some(volume), None, None, mass)));
+            let cost = CostTable::builtin().find(&[&material]).map(|mt| {
+                CostSuggestion::new(
+                    &mt,
+                    quantity_for_unit(&mt.item.unit, Some(net), Some(volume), None, None, mass),
+                )
+            });
             out.push((
                 (c.table.to_string(), id),
                 LayerRow {

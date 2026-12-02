@@ -317,7 +317,10 @@ pub(super) fn member_types(
                 if !material_row && cx.ed.model.material(&sys.column_material)?.id == 0 {
                     material_row = true;
                     let spec = ddc_model::material_defaults(&sys.column_material);
-                    let edit = Edit::Material { name: sys.column_material.clone(), spec };
+                    let edit = Edit::Material {
+                        name: sys.column_material.clone(),
+                        spec,
+                    };
                     push(cx, out, ModelStep::Edits(vec![edit]))?;
                 }
                 let elem = NewResolved::MemberType {
@@ -436,34 +439,78 @@ pub fn hall_slots(h: &HallOutfit) -> u32 {
 }
 
 /// The library family `name` in the model, loaded first when the model lacks it.
-fn library_family(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, name: &str) -> Result<i64, PlanError> {
+fn library_family(
+    cx: &mut CompileCx<'_>,
+    out: &mut Vec<ModelStep>,
+    name: &str,
+) -> Result<i64, PlanError> {
     if let Some(id) = cx.ed.model.family_id(name)? {
         return Ok(id);
     }
     let def = ddc_model::library_source(name)
         .ok_or_else(|| PlanError(format!("no library family {name}")))?;
-    push(cx, out, ModelStep::Family { def: def.to_string(), overwrite: false })?;
-    cx.ed.model.family_id(name)?.ok_or_else(|| PlanError(format!("family {name} was not loaded")))
+    push(
+        cx,
+        out,
+        ModelStep::Family {
+            def: def.to_string(),
+            overwrite: false,
+        },
+    )?;
+    cx.ed
+        .model
+        .family_id(name)?
+        .ok_or_else(|| PlanError(format!("family {name} was not loaded")))
 }
 
 /// The crane type of a span and capacity, found by name so a later run reuses it.
-fn crane_type(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, c: &HallCrane) -> Result<i64, PlanError> {
+fn crane_type(
+    cx: &mut CompileCx<'_>,
+    out: &mut Vec<ModelStep>,
+    c: &HallCrane,
+) -> Result<i64, PlanError> {
     let fam = library_family(cx, out, CRANE_FAMILY)?;
     let name = format!("{} t {:.2} m", c.capacity, c.span);
     let sql = "SELECT id FROM comp_type WHERE family=?1 AND name=?2";
-    match cx.ed.model.sql().query_row(sql, rusqlite::params![fam, name], |r| r.get::<_, i64>(0)) {
+    match cx
+        .ed
+        .model
+        .sql()
+        .query_row(sql, rusqlite::params![fam, name], |r| r.get::<_, i64>(0))
+    {
         Ok(id) => return Ok(id),
         Err(rusqlite::Error::QueryReturnedNoRows) => {}
         Err(e) => return Err(e.into()),
     }
-    let values = vec![("Span".to_string(), ParamValue::Num(c.span)), ("Capacity".to_string(), ParamValue::Num(c.capacity))];
-    new_type(cx, out, "comp_type", NewResolved::CompType { family: fam, name, values })
+    let values = vec![
+        ("Span".to_string(), ParamValue::Num(c.span)),
+        ("Capacity".to_string(), ParamValue::Num(c.capacity)),
+    ];
+    new_type(
+        cx,
+        out,
+        "comp_type",
+        NewResolved::CompType {
+            family: fam,
+            name,
+            values,
+        },
+    )
 }
 
 /// The level at `elevation`, added under a free name when the model has none there.
-fn level_at(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, elevation: f64) -> Result<i64, PlanError> {
+fn level_at(
+    cx: &mut CompileCx<'_>,
+    out: &mut Vec<ModelStep>,
+    elevation: f64,
+) -> Result<i64, PlanError> {
     let sql = "SELECT id FROM level WHERE abs(elevation - ?1) < 1e-6 ORDER BY id LIMIT 1";
-    match cx.ed.model.sql().query_row(sql, [elevation], |r| r.get::<_, i64>(0)) {
+    match cx
+        .ed
+        .model
+        .sql()
+        .query_row(sql, [elevation], |r| r.get::<_, i64>(0))
+    {
         Ok(id) => return Ok(id),
         Err(rusqlite::Error::QueryReturnedNoRows) => {}
         Err(e) => return Err(e.into()),
@@ -519,7 +566,15 @@ pub fn compile_hall(
     let mut cranes = Vec::with_capacity(h.cranes.len());
     for c in &h.cranes {
         let t = crane_type(cx, out, c)?;
-        cranes.push(NewElem::Comp { level, ctype: type_ref("comp_type", t), at: c.at, rotation: 0.0, host: None, scale: 1.0, min_clear: 0.0 });
+        cranes.push(NewElem::Comp {
+            level,
+            ctype: type_ref("comp_type", t),
+            at: c.at,
+            rotation: 0.0,
+            host: None,
+            scale: 1.0,
+            min_clear: 0.0,
+        });
     }
     if cranes.is_empty() {
         return Ok(());

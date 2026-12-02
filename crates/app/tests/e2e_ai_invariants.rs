@@ -300,7 +300,10 @@ fn a_live_edit_makes_the_plan_stale_and_it_is_replanned_in_the_background() {
             ),
         ],
     );
-    assert!(plan_of(&s).items.iter().all(|i| i.checked && i.conflict.is_none()));
+    assert!(plan_of(&s)
+        .items
+        .iter()
+        .all(|i| i.checked && i.conflict.is_none()));
 
     edit_live(&mut ed, 5.0);
     let after_edit = live_hash(&ed.model);
@@ -321,8 +324,17 @@ fn a_live_edit_makes_the_plan_stale_and_it_is_replanned_in_the_background() {
     assert_left_out(&plan.items[1], "wall");
     apply_and_check(&mut s, &mut ed);
     assert_eq!(count(&ed.model, "wall"), 2);
-    assert!(ed.model.params().unwrap().iter().any(|d| d.spec.name == "Rating"));
-    assert_eq!(count(&ed.model, "pparam_val"), 0, "no wall got a value the card left out");
+    assert!(ed
+        .model
+        .params()
+        .unwrap()
+        .iter()
+        .any(|d| d.spec.name == "Rating"));
+    assert_eq!(
+        count(&ed.model, "pparam_val"),
+        0,
+        "no wall got a value the card left out"
+    );
 }
 
 #[test]
@@ -337,7 +349,10 @@ fn a_named_element_deleted_meanwhile_becomes_a_conflict() {
     );
     assert!(s.can_apply());
     ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
-        m.apply_edits(&[Edit::Delete { table: "wall", id: wall }])
+        m.apply_edits(&[Edit::Delete {
+            table: "wall",
+            id: wall,
+        }])
     })))
     .unwrap();
     assert!(s.wait_idle(&mut ed, WAIT));
@@ -362,7 +377,10 @@ fn a_failed_item_is_left_out_with_its_reason_and_the_rest_applies() {
     let (mut s, _p) = run(&mut ed, vec![del(gone), del(kept)]);
     assert!(s.can_apply());
     ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
-        m.apply_edits(&[Edit::Delete { table: "wall", id: gone }])
+        m.apply_edits(&[Edit::Delete {
+            table: "wall",
+            id: gone,
+        }])
     })))
     .unwrap();
     assert!(s.wait_idle(&mut ed, WAIT));
@@ -534,7 +552,10 @@ fn snapshot_refusals_come_from_the_handler() {
     assert!(is_error, "{text}");
     let v: J = serde_json::from_str(&text).unwrap();
     assert_eq!(v["refused"]["code"], "snapshot_unavailable", "{text}");
-    assert_eq!(v["refused"]["detail"], "the view is not drawn yet", "{text}");
+    assert_eq!(
+        v["refused"]["detail"], "the view is not drawn yet",
+        "{text}"
+    );
 }
 
 #[test]
@@ -560,7 +581,11 @@ fn a_pose_snapshot_answers_with_the_pose_and_label_places() {
     assert_eq!(v["labels"]["items"][0]["ref"], json!(r));
     assert_eq!(v["labels"]["items"][0]["in_frame"], json!(true));
     assert_eq!(v["highlight"], json!([r]));
-    assert!(results[1].1 && results[1].0.contains("unknown_target"), "{}", results[1].0);
+    assert!(
+        results[1].1 && results[1].0.contains("unknown_target"),
+        "{}",
+        results[1].0
+    );
 }
 
 fn mcp_call(s: &mut UiSession, ed: &mut Editor, name: &str, args: J) -> ToolOutcome {
@@ -583,8 +608,17 @@ const AGENT: &str = "mcp:agent";
 /// One queued operation of the agent on its own card: the model and the chat's plan untouched.
 fn assert_queued(s: &mut UiSession, ed: &mut Editor, out: &ToolOutcome, before: u64) {
     assert!(!out.is_error, "{}", out.text);
-    assert_eq!(parsed(&out.text)["status"], json!("pending_user"), "{}", out.text);
-    assert_eq!(live_hash(&ed.model), before, "nothing without the person's Apply");
+    assert_eq!(
+        parsed(&out.text)["status"],
+        json!("pending_user"),
+        "{}",
+        out.text
+    );
+    assert_eq!(
+        live_hash(&ed.model),
+        before,
+        "nothing without the person's Apply"
+    );
     let top = ed.model.op_top().unwrap();
     assert!(s.wait_idle(ed, WAIT));
     assert_eq!(live_hash(&ed.model), before, "nothing arrives later either");
@@ -627,8 +661,17 @@ fn mcp_stdio_snapshot_without_window() {
         assert!(o.images[0].bytes.len() > 100);
         assert_eq!(parsed(&o.text)["pose"]["kind"], json!("compass"));
     }
-    let o = mcp_call(&mut s, &mut ed, "view_snapshot", json!({"pose": {"room": "9.99"}}));
-    assert!(o.is_error && o.text.contains("unknown_target"), "{}", o.text);
+    let o = mcp_call(
+        &mut s,
+        &mut ed,
+        "view_snapshot",
+        json!({"pose": {"room": "9.99"}}),
+    );
+    assert!(
+        o.is_error && o.text.contains("unknown_target"),
+        "{}",
+        o.text
+    );
 }
 
 /// Budgets of release builds on a machine with an adapter: 3D 1280x800 over 5000 walls
@@ -662,12 +705,19 @@ fn snapshot_time_budgets() {
     let Some(d3) = warm(&mut time, json!({"pose": {"iso": 45.0}, "max_px": 1280})) else {
         return;
     };
-    assert!(d3 <= Duration::from_millis(400), "3D 1280x800 over 5000 walls: {d3:?}");
+    assert!(
+        d3 <= Duration::from_millis(400),
+        "3D 1280x800 over 5000 walls: {d3:?}"
+    );
     let Some(dp) = warm(&mut time, json!({"pose": {"plan": level}, "max_px": 1280})) else {
         return;
     };
     assert!(dp <= Duration::from_millis(150), "plan: {dp:?}");
-    eprintln!("snapshot budgets: 3d_ms={} plan_ms={}", d3.as_millis(), dp.as_millis());
+    eprintln!(
+        "snapshot budgets: 3d_ms={} plan_ms={}",
+        d3.as_millis(),
+        dp.as_millis()
+    );
 }
 
 #[test]
@@ -705,24 +755,46 @@ fn an_agent_with_a_token_applies_one_undo_step_and_the_chat_plan_survives() {
 
     assert!(s.wait_idle(&mut ed, WAIT));
     let plan = plan_of(&s);
-    assert_eq!(plan.items.len(), 2, "the chat plan is replayed on the new base");
+    assert_eq!(
+        plan.items.len(),
+        2,
+        "the chat plan is replayed on the new base"
+    );
     assert!(plan.items[0].checked && plan.items[0].conflict.is_none());
     assert_left_out(&plan.items[1], "wall");
     apply_and_check(&mut s, &mut ed);
 
     ed.undo();
-    assert_eq!(live_hash(&ed.model), with_wall, "the agent's step is its own");
+    assert_eq!(
+        live_hash(&ed.model),
+        with_wall,
+        "the agent's step is its own"
+    );
     ed.undo();
     assert_eq!(live_hash(&ed.model), before);
     let audit = ed.model.audit_list(0, 100).unwrap();
     let applied: Vec<_> = audit.iter().filter(|e| e.2.event == "apply").collect();
     assert!(applied.iter().any(|e| e.2.op_seq == Some(seq)));
-    assert!(applied.iter().all(|e| e.2.actor == "user"), "only the person applies");
+    assert!(
+        applied.iter().all(|e| e.2.actor == "user"),
+        "only the person applies"
+    );
     let mark = "proposer=agent:agent; approver=user";
-    assert!(applied.iter().any(|e| e.2.op_seq == Some(seq) && e.2.text.as_deref().is_some_and(|t| t.contains(mark))), "{applied:?}");
+    assert!(
+        applied
+            .iter()
+            .any(|e| e.2.op_seq == Some(seq)
+                && e.2.text.as_deref().is_some_and(|t| t.contains(mark))),
+        "{applied:?}"
+    );
     let chat: Vec<_> = applied.iter().filter(|e| e.2.op_seq != Some(seq)).collect();
     assert!(
-        chat.iter().all(|e| !e.2.text.clone().unwrap_or_default().contains("proposer=agent")),
+        chat.iter().all(|e| !e
+            .2
+            .text
+            .clone()
+            .unwrap_or_default()
+            .contains("proposer=agent")),
         "the chat's step is not the agent's"
     );
 }
@@ -757,7 +829,10 @@ fn the_confirm_policy_leaves_the_batch_for_the_person() {
         json!({"title": "Delete", "target": {"filter": "wall"}}),
     );
     assert_queued(&mut s, &mut ed, &out, before);
-    assert!(s.plan().is_none(), "an agent's write is not the chat's plan");
+    assert!(
+        s.plan().is_none(),
+        "an agent's write is not the chat's plan"
+    );
     apply_agent_and_check(&mut s, &mut ed, AGENT);
 }
 
@@ -768,9 +843,18 @@ fn requiring_confirmation_takes_effect_for_the_very_next_batch() {
     let wall = json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 9], "b": [5, 9]}]});
     let start = live_hash(&ed.model);
     let out = mcp_call(&mut s, &mut ed, "create_elements", wall);
-    assert_eq!(parsed(&out.text)["status"], json!("pending_user"), "{}", out.text);
+    assert_eq!(
+        parsed(&out.text)["status"],
+        json!("pending_user"),
+        "{}",
+        out.text
+    );
     assert!(s.wait_idle(&mut ed, WAIT));
-    assert_eq!(live_hash(&ed.model), start, "an agent's write waits for the person's Apply");
+    assert_eq!(
+        live_hash(&ed.model),
+        start,
+        "an agent's write waits for the person's Apply"
+    );
     assert_eq!(agent_card(&mut s, &mut ed, "mcp:agent").ops.len(), 1);
     apply_agent_and_check(&mut s, &mut ed, "mcp:agent");
     assert_eq!(count(&ed.model, "wall"), 2);
@@ -795,7 +879,10 @@ fn requiring_confirmation_takes_effect_for_the_very_next_batch() {
     let card = agent_card(&mut s, &mut ed, "mcp:agent");
     assert_eq!(card.ops.len(), 1);
     assert_eq!(card.plan.items.len(), 1);
-    assert!(s.plan().is_none(), "an agent's write is not the chat's plan");
+    assert!(
+        s.plan().is_none(),
+        "an agent's write is not the chat's plan"
+    );
     apply_agent_and_check(&mut s, &mut ed, "mcp:agent");
     assert_eq!(count(&ed.model, "wall"), 0);
 }
@@ -812,7 +899,10 @@ fn a_deletion_waits_on_the_card_even_with_auto_apply() {
         json!({"title": "Delete", "target": {"filter": "wall"}}),
     );
     assert_queued(&mut s, &mut ed, &out, before);
-    assert!(s.plan().is_none(), "an agent's write is not the chat's plan");
+    assert!(
+        s.plan().is_none(),
+        "an agent's write is not the chat's plan"
+    );
     assert_eq!(count(&ed.model, "wall"), 1, "nothing deleted unseen");
     apply_agent_and_check(&mut s, &mut ed, AGENT);
     assert_eq!(count(&ed.model, "wall"), 0);
@@ -856,7 +946,10 @@ fn an_agent_told_busy_never_gets_a_late_apply() {
     assert_queued(&mut s, &mut ed, &out, before);
     assert!(!ed.can_undo());
     let audit = ed.model.audit_list(0, 100).unwrap();
-    assert!(!audit.iter().any(|e| e.2.event == "apply"), "nothing was applied");
+    assert!(
+        !audit.iter().any(|e| e.2.event == "apply"),
+        "nothing was applied"
+    );
 
     // an agent that stopped waiting: its call is refused and never reaches the draft
     let (tx, rx) = mpsc::channel();
@@ -865,10 +958,19 @@ fn an_agent_told_busy_never_gets_a_late_apply() {
     s.mcp(&ed, call);
     let out = rx.recv_timeout(WAIT).expect("an answer");
     assert!(out.is_error, "{}", out.text);
-    assert_eq!(parsed(&out.text)["status"], json!("refused"), "{}", out.text);
+    assert_eq!(
+        parsed(&out.text)["status"],
+        json!("refused"),
+        "{}",
+        out.text
+    );
     assert!(s.wait_idle(&mut ed, WAIT));
     assert_eq!(live_hash(&ed.model), before);
-    assert_eq!(agent_card(&mut s, &mut ed, AGENT).ops.len(), 1, "no late operation");
+    assert_eq!(
+        agent_card(&mut s, &mut ed, AGENT).ops.len(),
+        1,
+        "no late operation"
+    );
 
     // an agent told busy: nothing of that call arrives, not even after the group ends
     let begun = parsed(&mcp_call(&mut s, &mut ed, "changeset_begin", json!({})).text);
@@ -877,11 +979,24 @@ fn an_agent_told_busy_never_gets_a_late_apply() {
     let out = mcp_call(&mut s, &mut ed, "create_elements", wall);
     assert!(out.is_error, "{}", out.text);
     assert_eq!(parsed(&out.text)["status"], json!("busy"), "{}", out.text);
-    mcp_call(&mut s, &mut ed, "changeset_abort", json!({"changeset": group}));
+    mcp_call(
+        &mut s,
+        &mut ed,
+        "changeset_abort",
+        json!({"changeset": group}),
+    );
     assert!(s.wait_idle(&mut ed, WAIT));
-    assert_eq!(live_hash(&ed.model), before, "the agent heard busy: nothing may arrive later");
+    assert_eq!(
+        live_hash(&ed.model),
+        before,
+        "the agent heard busy: nothing may arrive later"
+    );
     assert_eq!(ed.model.op_top().unwrap(), top);
-    assert_eq!(agent_card(&mut s, &mut ed, AGENT).ops.len(), 1, "no late operation");
+    assert_eq!(
+        agent_card(&mut s, &mut ed, AGENT).ops.len(),
+        1,
+        "no late operation"
+    );
     let audit = ed.model.audit_list(0, 100).unwrap();
     assert!(audit
         .iter()
@@ -890,7 +1005,12 @@ fn an_agent_told_busy_never_gets_a_late_apply() {
     // the agent goes on: its next batch is the second of the draft
     let next = json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 18], "b": [5, 18]}]});
     let out = mcp_call(&mut s, &mut ed, "create_elements", next);
-    assert_eq!(parsed(&out.text)["status"], json!("pending_user"), "{}", out.text);
+    assert_eq!(
+        parsed(&out.text)["status"],
+        json!("pending_user"),
+        "{}",
+        out.text
+    );
     assert!(s.wait_idle(&mut ed, WAIT));
     assert_eq!(agent_card(&mut s, &mut ed, AGENT).ops.len(), 2);
 
@@ -936,8 +1056,15 @@ fn the_person_cannot_apply_while_an_agent_call_is_running() {
     assert_queued(&mut s, &mut ed, &out, before);
     assert_eq!(fingerprint(&plan_of(&s).diff), fingerprint(&chat.diff));
     apply_and_check(&mut s, &mut ed);
-    assert_eq!(count(&ed.model, "wall"), 1, "the chat's Apply takes no agent's write along");
-    assert!(s.agent_draft(AGENT).is_some(), "the agent's draft still waits");
+    assert_eq!(
+        count(&ed.model, "wall"),
+        1,
+        "the chat's Apply takes no agent's write along"
+    );
+    assert!(
+        s.agent_draft(AGENT).is_some(),
+        "the agent's draft still waits"
+    );
 }
 
 /// An agent's `ops_propose` card with one new wall, on the main model; returns its id.
@@ -953,7 +1080,10 @@ fn propose_wall(s: &mut UiSession, ed: &mut Editor) -> u32 {
     assert_eq!(reply["note"], json!(ddc_app::ai::session::AWAITING_APPLY));
     assert!(s.wait_idle(ed, WAIT));
     let id = reply["proposal"].as_u64().expect("a card id") as u32;
-    assert!(s.proposals().iter().any(|c| c.id == id), "the card reaches the UI");
+    assert!(
+        s.proposals().iter().any(|c| c.id == id),
+        "the card reaches the UI"
+    );
     id
 }
 
@@ -970,7 +1100,10 @@ fn proposal_state(s: &mut UiSession, ed: &mut Editor, id: u32) -> J {
 
 fn proposal_result(s: &mut UiSession, ed: &mut Editor, id: u32) -> Result<i64, AiError> {
     s.apply_proposal(id).expect("the card is waiting");
-    assert!(s.wait_idle(ed, WAIT), "the worker did not hand the card back");
+    assert!(
+        s.wait_idle(ed, WAIT),
+        "the worker did not hand the card back"
+    );
     s.drain_events()
         .into_iter()
         .find_map(|e| match e {
@@ -988,13 +1121,21 @@ fn proposal_apply_one_undo_step() {
     let mut s = start(&mut ed, cfg(ScriptedProvider::new(vec![])));
     let before = live_hash(&ed.model);
     let id = propose_wall(&mut s, &mut ed);
-    assert_eq!(live_hash(&ed.model), before, "a proposal alone writes nothing");
+    assert_eq!(
+        live_hash(&ed.model),
+        before,
+        "a proposal alone writes nothing"
+    );
     assert!(!ed.can_undo());
     let ops = count(&ed.model, "op");
 
     let seq = proposal_result(&mut s, &mut ed, id).expect("applied");
     assert_eq!(seq, ed.model.op_top().unwrap());
-    assert_eq!(count(&ed.model, "op"), ops + 1, "Apply must be one journal row");
+    assert_eq!(
+        count(&ed.model, "op"),
+        ops + 1,
+        "Apply must be one journal row"
+    );
     assert_eq!(count(&ed.model, "wall"), 2);
     assert_eq!(proposal_state(&mut s, &mut ed, id), json!("applied"));
     assert!(s.proposals().is_empty(), "an applied card leaves the panel");
@@ -1002,7 +1143,11 @@ fn proposal_apply_one_undo_step() {
 
     let applied = live_hash(&ed.model);
     ed.undo();
-    assert_eq!(live_hash(&ed.model), before, "one undo restores the exact state");
+    assert_eq!(
+        live_hash(&ed.model),
+        before,
+        "one undo restores the exact state"
+    );
     assert!(!ed.can_undo(), "Apply was exactly one undo step");
     ed.redo();
     assert_eq!(live_hash(&ed.model), applied);
@@ -1012,9 +1157,15 @@ fn proposal_apply_one_undo_step() {
 struct WriteThenFail;
 
 impl EnvelopeExec for WriteThenFail {
-    fn apply(&self, m: &mut Model, env: &ddc_ops::Envelope) -> Result<OpsReceipt, ddc_model::Error> {
+    fn apply(
+        &self,
+        m: &mut Model,
+        env: &ddc_ops::Envelope,
+    ) -> Result<OpsReceipt, ddc_model::Error> {
         let _ = m.apply_envelope(env);
-        Err(ddc_model::Error::Invalid("test: failed after writing".into()))
+        Err(ddc_model::Error::Invalid(
+            "test: failed after writing".into(),
+        ))
     }
 }
 
@@ -1074,12 +1225,19 @@ fn a_reject_after_the_run_is_answered_applied_never_rejected() {
     let until = Instant::now() + WAIT;
     while s.proposal_applying().is_some() {
         s.pump_core(&mut ed);
-        assert!(Instant::now() < until, "the worker did not hand the card back");
+        assert!(
+            Instant::now() < until,
+            "the worker did not hand the card back"
+        );
         std::thread::sleep(Duration::from_millis(1));
     }
     // no further pump: the settled card list has not been read
     s.reject_proposal(id);
-    assert_eq!(count(&ed.model, "wall"), 2, "the run wrote before the Reject");
+    assert_eq!(
+        count(&ed.model, "wall"),
+        2,
+        "the run wrote before the Reject"
+    );
     let after = live_hash(&ed.model);
     assert_eq!(proposal_state(&mut s, &mut ed, id), json!("applied"));
     assert_eq!(reject_answers(&mut s, id), [ProposalState::Approved]);
@@ -1097,9 +1255,17 @@ fn a_reject_after_apply_was_pressed_calls_the_apply_off() {
     let (before, ops) = (live_hash(&ed.model), count(&ed.model, "op"));
     s.apply_proposal(id).expect("the card is waiting");
     s.reject_proposal(id);
-    assert_eq!(s.proposals().len(), 1, "the card stays until the worker answers");
+    assert_eq!(
+        s.proposals().len(),
+        1,
+        "the card stays until the worker answers"
+    );
     assert!(s.wait_idle(&mut ed, WAIT));
-    assert_eq!(live_hash(&ed.model), before, "a rejected card writes nothing");
+    assert_eq!(
+        live_hash(&ed.model),
+        before,
+        "a rejected card writes nothing"
+    );
     assert_eq!(count(&ed.model, "op"), ops);
     assert!(!ed.can_undo());
     assert_eq!(proposal_state(&mut s, &mut ed, id), json!("rejected"));
@@ -1117,7 +1283,11 @@ fn a_reject_after_apply_was_pressed_calls_the_apply_off() {
 struct WriteThenBreakReload;
 
 impl EnvelopeExec for WriteThenBreakReload {
-    fn apply(&self, m: &mut Model, env: &ddc_ops::Envelope) -> Result<OpsReceipt, ddc_model::Error> {
+    fn apply(
+        &self,
+        m: &mut Model,
+        env: &ddc_ops::Envelope,
+    ) -> Result<OpsReceipt, ddc_model::Error> {
         let r = m
             .apply_envelope(env)
             .map_err(|e| ddc_model::Error::Invalid(e.to_string()))?;
@@ -1143,7 +1313,10 @@ fn reload_fail_after_write_never_journals_twice() {
     assert_eq!(seq, ed.model.op_top().unwrap());
     assert_eq!(count(&ed.model, "op"), ops + 1, "one journal entry");
     assert_eq!(ed.pushes, pushes + 1, "one undo step");
-    assert!(s.resync_due(), "the view must catch up before the next Apply");
+    assert!(
+        s.resync_due(),
+        "the view must catch up before the next Apply"
+    );
     assert_eq!(s.apply_proposal(id), Err(AiError::Busy));
 
     ed.model
@@ -1154,13 +1327,20 @@ fn reload_fail_after_write_never_journals_twice() {
     assert!(!s.resync_due(), "the reload succeeded on the next pump");
     assert_eq!(ed.walls.len(), 2, "the view shows the applied wall");
     assert_eq!(proposal_state(&mut s, &mut ed, id), json!("applied"));
-    assert!(s.apply_proposal(id).is_err(), "a second Apply never re-journals");
+    assert!(
+        s.apply_proposal(id).is_err(),
+        "a second Apply never re-journals"
+    );
     assert!(s.wait_idle(&mut ed, WAIT));
     assert_eq!(count(&ed.model, "op"), ops + 1, "still one journal entry");
     assert_eq!(count(&ed.model, "wall"), 2);
 
     ed.undo();
-    assert_eq!(live_hash(&ed.model), before, "one undo restores the exact state");
+    assert_eq!(
+        live_hash(&ed.model),
+        before,
+        "one undo restores the exact state"
+    );
     assert!(!ed.can_undo());
 }
 
@@ -1174,7 +1354,11 @@ fn a_proposal_is_refused_after_a_live_edit() {
     let before = live_hash(&ed.model);
 
     assert_eq!(proposal_result(&mut s, &mut ed, id), Err(AiError::Stale));
-    assert_eq!(live_hash(&ed.model), before, "the card no longer shows what Apply would do");
+    assert_eq!(
+        live_hash(&ed.model),
+        before,
+        "the card no longer shows what Apply would do"
+    );
     assert_eq!(proposal_state(&mut s, &mut ed, id), json!("stale"));
     assert!(s.apply_proposal(id).is_err());
 }
@@ -1211,7 +1395,10 @@ fn a_frozen_key_that_became_another_element_is_a_conflict() {
     assert!(s.can_apply());
 
     ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
-        m.apply_edits(&[Edit::Delete { table: "opening", id: top }])
+        m.apply_edits(&[Edit::Delete {
+            table: "opening",
+            id: top,
+        }])
     })))
     .unwrap();
     let spec = OpeningSpec {

@@ -49,23 +49,42 @@ pub struct Followed {
 /// `follow`, but the eye never enters the section box: inside it the cut hides what the camera
 /// should show, so the camera backs off along its view line until it is outside. If that takes
 /// more than `MAX_BACKOFF` steps the input pose is kept and `clear` is false (no silent stop).
-pub fn follow_clear(batch_box: &Aabb, cam: &OrbitCamera, aspect: f32, section: Option<&Aabb>) -> Followed {
+pub fn follow_clear(
+    batch_box: &Aabb,
+    cam: &OrbitCamera,
+    aspect: f32,
+    section: Option<&Aabb>,
+) -> Followed {
     let mut c = follow(batch_box, cam, aspect);
-    let Some(sb) = section.filter(|b| !b.is_empty()) else { return Followed { cam: c, clear: true } };
+    let Some(sb) = section.filter(|b| !b.is_empty()) else {
+        return Followed {
+            cam: c,
+            clear: true,
+        };
+    };
     let inside = |c: &OrbitCamera| {
         let e = c.eye();
         (0..3).all(|k| e[k] > sb.min[k] && e[k] < sb.max[k])
     };
     for _ in 0..MAX_BACKOFF {
         if !inside(&c) {
-            return Followed { cam: c, clear: true };
+            return Followed {
+                cam: c,
+                clear: true,
+            };
         }
         c.distance = c.distance * 1.1 + 0.1;
     }
     if inside(&c) {
-        Followed { cam: cam.clone(), clear: false }
+        Followed {
+            cam: cam.clone(),
+            clear: false,
+        }
     } else {
-        Followed { cam: c, clear: true }
+        Followed {
+            cam: c,
+            clear: true,
+        }
     }
 }
 
@@ -88,7 +107,11 @@ impl Timeline {
     /// Box of the batch active at the frame: union of the mesh boxes of elements on active tracks.
     pub fn active_box(&self, scene: &Scene, frame: u32) -> Aabb {
         let mut out = Aabb::EMPTY;
-        for t in self.tracks.iter().filter(|t| t.t0 <= frame && frame <= t.t1) {
+        for t in self
+            .tracks
+            .iter()
+            .filter(|t| t.t0 <= frame && frame <= t.t1)
+        {
             for (m, b) in scene.meshes.iter().zip(scene.boxes()) {
                 if (t.elements.0..t.elements.1).contains(&m.element) {
                     out.union(b);
@@ -153,7 +176,11 @@ fn srgb_to_lin(v: u8) -> f32 {
 fn accumulate(sum: &mut [f32], px: &[u8]) {
     let lut: Vec<f32> = (0..=255u8).map(srgb_to_lin).collect();
     for (i, (s, p)) in sum.iter_mut().zip(px).enumerate() {
-        *s += if i % 4 == 3 { *p as f32 / 255.0 } else { lut[*p as usize] };
+        *s += if i % 4 == 3 {
+            *p as f32 / 255.0
+        } else {
+            lut[*p as usize]
+        };
     }
 }
 
@@ -163,7 +190,11 @@ fn resolve(sum: &[f32], n: u32) -> Vec<u8> {
         .enumerate()
         .map(|(i, s)| {
             let v = (s * k).clamp(0.0, 1.0);
-            let e = if i % 4 == 3 || v <= 0.003_130_8 { v * if i % 4 == 3 { 1.0 } else { 12.92 } } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
+            let e = if i % 4 == 3 || v <= 0.003_130_8 {
+                v * if i % 4 == 3 { 1.0 } else { 12.92 }
+            } else {
+                1.055 * v.powf(1.0 / 2.4) - 0.055
+            };
             (e * 255.0 + 0.5) as u8
         })
         .collect()
@@ -216,7 +247,11 @@ pub fn render_timeline<'a>(
         let tex = |format, usage| {
             device.create_texture(&wgpu::TextureDescriptor {
                 label: None,
-                size: wgpu::Extent3d { width: size.0, height: size.1, depth_or_array_layers: 1 },
+                size: wgpu::Extent3d {
+                    width: size.0,
+                    height: size.1,
+                    depth_or_array_layers: 1,
+                },
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
@@ -229,8 +264,14 @@ pub fn render_timeline<'a>(
             wgpu::TextureFormat::Rgba8UnormSrgb,
             wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         );
-        let depth = tex(wgpu::TextureFormat::Depth32Float, wgpu::TextureUsages::RENDER_ATTACHMENT);
-        let views = (color.create_view(&Default::default()), depth.create_view(&Default::default()));
+        let depth = tex(
+            wgpu::TextureFormat::Depth32Float,
+            wgpu::TextureUsages::RENDER_ATTACHMENT,
+        );
+        let views = (
+            color.create_view(&Default::default()),
+            depth.create_view(&Default::default()),
+        );
         let mut renderer = Renderer::new(
             &device,
             Targets {
@@ -241,7 +282,18 @@ pub fn render_timeline<'a>(
             scene,
         );
         renderer.chunks.build_all(&device);
-        Ok(TimelineRender { device, queue, renderer, color, views, tl, cams, size, frame: 0, aa: 1 })
+        Ok(TimelineRender {
+            device,
+            queue,
+            renderer,
+            color,
+            views,
+            tl,
+            cams,
+            size,
+            frame: 0,
+            aa: 1,
+        })
     })
 }
 
@@ -269,7 +321,11 @@ impl TimelineRender<'_> {
             let px = self.shot(f, jitter_offset(i))?;
             accumulate(&mut sum, &px);
         }
-        Ok(Rgba8Image { w, h, px: resolve(&sum, self.aa) })
+        Ok(Rgba8Image {
+            w,
+            h,
+            px: resolve(&sum, self.aa),
+        })
     }
 
     fn shot(&mut self, f: u32, jit: (f32, f32)) -> Result<Vec<u8>, String> {
@@ -286,8 +342,11 @@ impl TimelineRender<'_> {
             mapped_at_creation: false,
         });
         let mut enc = self.device.create_command_encoder(&Default::default());
-        let u = FrameUniforms::new(&cam, w as f32 / h as f32, None).with_quality(Quality::High).with_jitter(jit.0, jit.1, (w, h));
-        self.renderer.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
+        let u = FrameUniforms::new(&cam, w as f32 / h as f32, None)
+            .with_quality(Quality::High)
+            .with_jitter(jit.0, jit.1, (w, h));
+        self.renderer
+            .prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
         {
             let c = crate::headless::CLEAR;
             let lin = |v: u8| {
@@ -304,13 +363,21 @@ impl TimelineRender<'_> {
                     view: &self.views.0,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color { r: lin(c[0]), g: lin(c[1]), b: lin(c[2]), a: 1.0 }),
+                        load: wgpu::LoadOp::Clear(wgpu::Color {
+                            r: lin(c[0]),
+                            g: lin(c[1]),
+                            b: lin(c[2]),
+                            a: 1.0,
+                        }),
                         store: wgpu::StoreOp::Store,
                     },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &self.views.1,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Discard,
+                    }),
                     stencil_ops: None,
                 }),
                 timestamp_writes: None,
@@ -327,13 +394,23 @@ impl TimelineRender<'_> {
             },
             wgpu::TexelCopyBufferInfo {
                 buffer: &buf,
-                layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: Some(h) },
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: Some(h),
+                },
             },
-            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
         );
         self.queue.submit([enc.finish()]);
         buf.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-        self.device.poll(wgpu::PollType::Wait).map_err(|e| format!("poll: {e}"))?;
+        self.device
+            .poll(wgpu::PollType::Wait)
+            .map_err(|e| format!("poll: {e}"))?;
         let mut px = Vec::with_capacity((w * h * 4) as usize);
         {
             let d = buf.slice(..).get_mapped_range();
@@ -368,12 +445,17 @@ pub(crate) fn gpu_skipped(why: &str) {
     static N: AtomicUsize = AtomicUsize::new(0);
     let n = N.fetch_add(1, Ordering::Relaxed) + 1;
     eprintln!("SKIP (no GPU, #{n}): {why}");
-    assert!(std::env::var_os("DDC_REQUIRE_GPU").is_none(), "GPU required but unavailable: {why}");
+    assert!(
+        std::env::var_os("DDC_REQUIRE_GPU").is_none(),
+        "GPU required but unavailable: {why}"
+    );
 }
 
 /// Frame hash for golden references (FNV-1a).
 pub fn image_hash(i: &Rgba8Image) -> u64 {
-    i.px.iter().fold(0xcbf29ce484222325, |h, &b| (h ^ b as u64).wrapping_mul(0x100000001b3))
+    i.px.iter().fold(0xcbf29ce484222325, |h, &b| {
+        (h ^ b as u64).wrapping_mul(0x100000001b3)
+    })
 }
 
 #[cfg(test)]
@@ -383,7 +465,10 @@ mod tests {
     use glam::Vec3;
 
     fn bx(a: [f32; 3], b: [f32; 3]) -> Aabb {
-        Aabb { min: Vec3::from(a), max: Vec3::from(b) }
+        Aabb {
+            min: Vec3::from(a),
+            max: Vec3::from(b),
+        }
     }
 
     #[test]
@@ -394,7 +479,9 @@ mod tests {
         for (i, a) in v.iter().enumerate() {
             assert!(v[i + 1..].iter().all(|b| a != b));
         }
-        let mean = v.iter().fold((0.0, 0.0), |m, p| (m.0 + p.0 / 16.0, m.1 + p.1 / 16.0));
+        let mean = v
+            .iter()
+            .fold((0.0, 0.0), |m, p| (m.0 + p.0 / 16.0, m.1 + p.1 / 16.0));
         assert!(mean.0.abs() < 0.1 && mean.1.abs() < 0.1, "{mean:?}");
     }
 
@@ -416,16 +503,26 @@ mod tests {
     fn follow_keeps_batch_in_frustum() {
         let aspect = 16.0 / 9.0;
         let b = bx([10.0, 4.0, 0.0], [16.0, 9.0, 3.0]);
-        let mut cam = OrbitCamera { target: Vec3::new(-30.0, 0.0, 0.0), distance: 5.0, ..Default::default() };
+        let mut cam = OrbitCamera {
+            target: Vec3::new(-30.0, 0.0, 0.0),
+            distance: 5.0,
+            ..Default::default()
+        };
         for _ in 0..80 {
             cam = follow(&b, &cam, aspect);
         }
         assert!(in_frustum(&b, &cam, aspect), "{cam:?}");
         // already in frame: the camera barely moves
         let again = follow(&b, &cam, aspect);
-        assert!((again.target - cam.target).length() < 0.05 && (again.distance - cam.distance).abs() < 0.05);
+        assert!(
+            (again.target - cam.target).length() < 0.05
+                && (again.distance - cam.distance).abs() < 0.05
+        );
         // no jerks: one step is shorter than the path to the target
-        let far = OrbitCamera { target: Vec3::new(-30.0, 0.0, 0.0), ..Default::default() };
+        let far = OrbitCamera {
+            target: Vec3::new(-30.0, 0.0, 0.0),
+            ..Default::default()
+        };
         let step = follow(&b, &far, aspect);
         let to_goal = (Vec3::new(13.0, 6.5, 1.5) - far.target).length();
         assert!((step.target - far.target).length() < to_goal * 0.5);
@@ -435,27 +532,47 @@ mod tests {
     fn follow_is_deterministic() {
         let b = bx([0.0; 3], [4.0, 4.0, 3.0]);
         let c = OrbitCamera::default();
-        assert_eq!(format!("{:?}", follow(&b, &c, 1.7)), format!("{:?}", follow(&b, &c, 1.7)));
-        assert_eq!(format!("{:?}", follow(&Aabb::EMPTY, &c, 1.7)), format!("{c:?}"));
+        assert_eq!(
+            format!("{:?}", follow(&b, &c, 1.7)),
+            format!("{:?}", follow(&b, &c, 1.7))
+        );
+        assert_eq!(
+            format!("{:?}", follow(&Aabb::EMPTY, &c, 1.7)),
+            format!("{c:?}")
+        );
     }
 
     #[test]
     fn reduced_motion_has_no_offsets() {
-        let tr = |effect| Track { elements: (0, 3), t0: 0, t1: 20, effect, ease: Ease::Linear };
+        let tr = |effect| Track {
+            elements: (0, 3),
+            t0: 0,
+            t1: 20,
+            effect,
+            ease: Ease::Linear,
+        };
         let tl = Timeline::new(
             30,
             vec![
                 tr(Effect::Appear { rise: 1.5 }),
                 tr(Effect::Vanish { sink: 1.5 }),
-                tr(Effect::Move { from: Vec3::new(2.0, 0.0, 0.0) }),
+                tr(Effect::Move {
+                    from: Vec3::new(2.0, 0.0, 0.0),
+                }),
             ],
         );
         assert!((0..=tl.len).any(|f| tl.sample(f).iter().any(|a| a.offset != [0.0; 3])));
         let r = tl.reduced();
         for f in 0..=r.len {
-            assert!(r.sample(f).iter().all(|a| a.offset == [0.0; 3]), "frame {f}");
+            assert!(
+                r.sample(f).iter().all(|a| a.offset == [0.0; 3]),
+                "frame {f}"
+            );
         }
-        assert!(r.sample(10).iter().any(|a| a.alpha < 1.0), "transparency is kept");
+        assert!(
+            r.sample(10).iter().any(|a| a.alpha < 1.0),
+            "transparency is kept"
+        );
     }
 
     #[cfg(feature = "gpu")]
@@ -464,7 +581,12 @@ mod tests {
         let quad = |element: u32, x: f32| SceneMesh {
             element,
             tag: 0,
-            positions: vec![[x - 1., -1., 0.], [x + 1., -1., 0.], [x + 1., 1., 0.], [x - 1., 1., 0.]],
+            positions: vec![
+                [x - 1., -1., 0.],
+                [x + 1., -1., 0.],
+                [x + 1., 1., 0.],
+                [x - 1., 1., 0.],
+            ],
             triangles: vec![[0, 1, 2], [0, 2, 3]],
         };
         Scene::new(vec![quad(1, -3.), quad(3, 0.), quad(5, 3.)])
@@ -472,12 +594,20 @@ mod tests {
 
     #[cfg(feature = "gpu")]
     fn export(tl: &Timeline) -> Option<Vec<Rgba8Image>> {
-        let mut cam = OrbitCamera { pitch: 1.5, ..Default::default() };
+        let mut cam = OrbitCamera {
+            pitch: 1.5,
+            ..Default::default()
+        };
         cam.fit(&bx([-4., -1., 0.], [4., 1., 0.]), 1.0);
         let cams = move |_f: u32| cam.clone();
         let r = match render_timeline(&quads(), tl, &cams, (64, 64)) {
             Ok(r) => r,
-            Err(e) => return { gpu_skipped(&e); None },
+            Err(e) => {
+                return {
+                    gpu_skipped(&e);
+                    None
+                }
+            }
         };
         Some(r.map(|i| i.unwrap()).collect())
     }
@@ -500,46 +630,78 @@ mod tests {
         let tl = appear_tl();
         let Some(f) = export(&tl) else { return };
         assert_eq!(f.len() as u32, tl.len);
-        assert!(f.iter().all(|i| (i.w, i.h, i.px.len()) == (64, 64, 64 * 64 * 4)));
+        assert!(f
+            .iter()
+            .all(|i| (i.w, i.h, i.px.len()) == (64, 64, 64 * 64 * 4)));
     }
 
     #[cfg(feature = "gpu")]
     #[test]
     fn export_frames_match_reference_hashes() {
         let tl = appear_tl();
-        let (Some(a), Some(b)) = (export(&tl), export(&tl)) else { return };
+        let (Some(a), Some(b)) = (export(&tl), export(&tl)) else {
+            return;
+        };
         let pick = [0, tl.len as usize / 2, tl.len as usize - 1];
         let h = |v: &Vec<Rgba8Image>| pick.map(|i| image_hash(&v[i]));
         assert_eq!(h(&a), h(&b), "the same input gives the same frames");
         let hs = h(&a);
-        assert!(hs[0] != hs[1] && hs[1] != hs[2], "the frames of the scale differ: {hs:?}");
+        assert!(
+            hs[0] != hs[1] && hs[1] != hs[2],
+            "the frames of the scale differ: {hs:?}"
+        );
     }
 
     #[test]
     fn follow_clear_keeps_the_eye_out_of_the_section_box() {
         let b = bx([0.0; 3], [4.0, 4.0, 3.0]);
-        let cam = OrbitCamera { target: Vec3::new(2.0, 2.0, 1.0), distance: 3.0, ..Default::default() };
+        let cam = OrbitCamera {
+            target: Vec3::new(2.0, 2.0, 1.0),
+            distance: 3.0,
+            ..Default::default()
+        };
         let plain = follow(&b, &cam, 1.6);
         let section = bx([-50.0; 3], [50.0; 3]);
         let f = follow_clear(&b, &cam, 1.6, Some(&section));
         let e = f.cam.eye();
-        assert!(f.clear && (0..3).any(|k| e[k] <= section.min[k] || e[k] >= section.max[k]), "{e:?}");
+        assert!(
+            f.clear && (0..3).any(|k| e[k] <= section.min[k] || e[k] >= section.max[k]),
+            "{e:?}"
+        );
         assert!(f.cam.distance > plain.distance, "the camera backed off");
         let free = follow_clear(&b, &cam, 1.6, None);
-        assert!(free.clear && free.cam.distance == plain.distance && free.cam.target == plain.target);
+        assert!(
+            free.clear && free.cam.distance == plain.distance && free.cam.target == plain.target
+        );
         // a box too big to leave: reported, input pose kept
         let huge = bx([-1e12; 3], [1e12; 3]);
         let stuck = follow_clear(&b, &cam, 1.6, Some(&huge));
-        assert!(!stuck.clear && stuck.cam.distance == cam.distance && stuck.cam.target == cam.target);
+        assert!(
+            !stuck.clear && stuck.cam.distance == cam.distance && stuck.cam.target == cam.target
+        );
     }
 
     #[test]
     fn instant_timeline_has_no_in_between_frames() {
-        let tr = |effect| Track { elements: (0, 3), t0: 6, t1: 26, effect, ease: Ease::Linear };
+        let tr = |effect| Track {
+            elements: (0, 3),
+            t0: 6,
+            t1: 26,
+            effect,
+            ease: Ease::Linear,
+        };
         let tl = Timeline::new(30, vec![tr(Effect::Appear { rise: 1.5 })]).instant();
-        assert!(tl.sample(5).iter().all(|a| a.alpha == 0.0), "before the start the element is absent");
+        assert!(
+            tl.sample(5).iter().all(|a| a.alpha == 0.0),
+            "before the start the element is absent"
+        );
         for f in 6..=tl.len.max(8) {
-            assert!(tl.sample(f).iter().all(|a| a.alpha == 1.0 && a.offset == [0.0; 3]), "frame {f}");
+            assert!(
+                tl.sample(f)
+                    .iter()
+                    .all(|a| a.alpha == 1.0 && a.offset == [0.0; 3]),
+                "frame {f}"
+            );
         }
     }
 
@@ -550,14 +712,23 @@ mod tests {
     #[ignore = "needs a GPU adapter"]
     fn render_frame_works_in_any_order() {
         let tl = appear_tl();
-        let Some(seq) = export(&tl) else { panic!("no GPU adapter: this test needs one") };
-        let mut cam = OrbitCamera { pitch: 1.5, ..Default::default() };
+        let Some(seq) = export(&tl) else {
+            panic!("no GPU adapter: this test needs one")
+        };
+        let mut cam = OrbitCamera {
+            pitch: 1.5,
+            ..Default::default()
+        };
         cam.fit(&bx([-4., -1., 0.], [4., 1., 0.]), 1.0);
         let cams = move |_f: u32| cam.clone();
         let mut r = render_timeline(&quads(), &tl, &cams, (64, 64)).unwrap();
         for f in [tl.len - 1, tl.len / 2, 0, tl.len / 2] {
             let img = r.render_frame(f).unwrap();
-            assert_eq!(image_hash(&img), image_hash(&seq[f as usize]), "frame {f} out of order");
+            assert_eq!(
+                image_hash(&img),
+                image_hash(&seq[f as usize]),
+                "frame {f} out of order"
+            );
         }
     }
 }

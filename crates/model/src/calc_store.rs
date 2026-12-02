@@ -279,7 +279,10 @@ pub fn check_src(src: &str) -> Result<(), Error> {
     if matches!(src, "manual" | "generated" | "import") || tagged("ai:") || tagged("mcp:") {
         Ok(())
     } else {
-        bad("src", "expected manual, generated, import, ai:<session> or mcp:<client>")
+        bad(
+            "src",
+            "expected manual, generated, import, ai:<session> or mcp:<client>",
+        )
     }
 }
 
@@ -318,7 +321,10 @@ fn typed_id(rest: &str, kinds: &[&str]) -> bool {
 fn mask(v: &J, ok: &str, field: &str) -> Result<String, Error> {
     match v.as_str() {
         Some(s) if s.len() == 6 && s.chars().all(|c| ok.contains(c)) => Ok(s.to_string()),
-        _ => bad(field, &format!("expected 6 letters of {ok} (ux uy uz rx ry rz)")),
+        _ => bad(
+            field,
+            &format!("expected 6 letters of {ok} (ux uy uz rx ry rz)"),
+        ),
     }
 }
 
@@ -352,7 +358,11 @@ pub fn check_override(db: &Connection, o: &AnOverride) -> Result<(), Error> {
     let v = &o.value;
     match (kind, f) {
         ('m', "ecc_start" | "ecc_end") => {
-            one_of(v.get("frame").and_then(J::as_str).unwrap_or(""), &["global", "local"], f)?;
+            one_of(
+                v.get("frame").and_then(J::as_str).unwrap_or(""),
+                &["global", "local"],
+                f,
+            )?;
             if len3(vec3(v.get("d"), f)?) > 10.0 {
                 return bad(f, "offset longer than 10 m");
             }
@@ -411,7 +421,10 @@ pub fn check_override(db: &Connection, o: &AnOverride) -> Result<(), Error> {
             }
         }
         ('n', "merge_with") => {
-            if !v.as_str().is_some_and(|k| key_kind(k) == Some('n') && k != o.target) {
+            if !v
+                .as_str()
+                .is_some_and(|k| key_kind(k) == Some('n') && k != o.target)
+            {
                 return bad(f, "expected another node key");
             }
         }
@@ -432,7 +445,14 @@ pub fn check_override(db: &Connection, o: &AnOverride) -> Result<(), Error> {
         }
         ('p', "role") => one_of(
             v.as_str().unwrap_or(""),
-            &["load_only", "line_support", "shell", "plate", "membrane", "excluded"],
+            &[
+                "load_only",
+                "line_support",
+                "shell",
+                "plate",
+                "membrane",
+                "excluded",
+            ],
             f,
         )?,
         ('p', "mesh") => {
@@ -461,8 +481,9 @@ pub fn check_override(db: &Connection, o: &AnOverride) -> Result<(), Error> {
 }
 
 fn check_dir(dir: &str) -> Result<(), Error> {
-    const AXES: [&str; 12] =
-        ["x", "y", "z", "-x", "-y", "-z", "lx", "ly", "lz", "-lx", "-ly", "-lz"];
+    const AXES: [&str; 12] = [
+        "x", "y", "z", "-x", "-y", "-z", "lx", "ly", "lz", "-lx", "-ly", "-lz",
+    ];
     if AXES.contains(&dir) {
         return Ok(());
     }
@@ -490,7 +511,8 @@ fn check_load_target(t: &str) -> Result<(), Error> {
     match serde_json::from_str::<J>(t) {
         Ok(J::Array(a))
             if !a.is_empty()
-                && a.iter().all(|k| k.as_str().and_then(key_kind).is_some_and(|c| c != 'g')) =>
+                && a.iter()
+                    .all(|k| k.as_str().and_then(key_kind).is_some_and(|c| c != 'g')) =>
         {
             Ok(())
         }
@@ -577,8 +599,11 @@ fn check_combo(db: &Connection, c: &LoadCombo, id: i64) -> Result<(), Error> {
 }
 
 fn exists(db: &Connection, table: &str, id: i64) -> Result<bool, Error> {
-    let n: i64 =
-        db.query_row(&format!("SELECT count(*) FROM {table} WHERE id=?1"), [id], |r| r.get(0))?;
+    let n: i64 = db.query_row(
+        &format!("SELECT count(*) FROM {table} WHERE id=?1"),
+        [id],
+        |r| r.get(0),
+    )?;
     Ok(n > 0)
 }
 
@@ -594,7 +619,11 @@ fn name_taken(db: &Connection, table: &str, name: &str, id: i64) -> Result<bool,
 /// A locked row is changed only by a manual edit; a missing row is an error.
 fn guard(db: &Connection, table: &str, id: i64, by: &str) -> Result<(), Error> {
     let locked: Option<i64> = db
-        .query_row(&format!("SELECT locked FROM {table} WHERE id=?1"), [id], |r| r.get(0))
+        .query_row(
+            &format!("SELECT locked FROM {table} WHERE id=?1"),
+            [id],
+            |r| r.get(0),
+        )
         .optional()?;
     match locked {
         None => bad("id", &format!("no {table} {id}")),
@@ -689,7 +718,8 @@ fn write_terms(db: &Connection, combo: i64, terms: &[(i64, f64)]) -> Result<(), 
 fn check_part(p: &str) -> Result<(), Error> {
     let ok = !p.is_empty()
         && p.len() <= 32
-        && p.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+        && p.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
     if ok {
         Ok(())
     } else {
@@ -704,7 +734,11 @@ fn archive_run(db: &Connection, dir: &Path, id: i64, created: i64) -> Result<Pat
     let row: Vec<Value> = db.query_row(
         &format!("SELECT {RUN_COLS} FROM calc_run WHERE id=?1"),
         [id],
-        |r| (0..9).map(|i| r.get::<_, Value>(i)).collect::<rusqlite::Result<Vec<_>>>(),
+        |r| {
+            (0..9)
+                .map(|i| r.get::<_, Value>(i))
+                .collect::<rusqlite::Result<Vec<_>>>()
+        },
     )?;
     let blobs: Vec<(String, Vec<u8>)> = {
         let mut st = db.prepare("SELECT part, data FROM calc_blob WHERE run=?1 ORDER BY part")?;
@@ -725,13 +759,17 @@ fn archive_run(db: &Connection, dir: &Path, id: i64, created: i64) -> Result<Pat
         )?;
     }
     tx.commit()?;
-    let n: i64 =
-        arch.query_row("SELECT count(*) FROM calc_blob WHERE run=?1", [id], |r| r.get(0))?;
-    let runs: i64 =
-        arch.query_row("SELECT count(*) FROM calc_run WHERE id=?1", [id], |r| r.get(0))?;
+    let n: i64 = arch.query_row("SELECT count(*) FROM calc_blob WHERE run=?1", [id], |r| {
+        r.get(0)
+    })?;
+    let runs: i64 = arch.query_row("SELECT count(*) FROM calc_run WHERE id=?1", [id], |r| {
+        r.get(0)
+    })?;
     drop(arch);
     if n != blobs.len() as i64 || runs != 1 {
-        return Err(Error::Invalid(format!("calc archive: run {id} copy is incomplete")));
+        return Err(Error::Invalid(format!(
+            "calc archive: run {id} copy is incomplete"
+        )));
     }
     let tx = db.unchecked_transaction()?;
     tx.execute("DELETE FROM calc_blob WHERE run=?1", [id])?;
@@ -744,9 +782,9 @@ impl Model {
     // ---- analytical overrides ----
 
     pub fn an_overrides(&self) -> Result<Vec<AnOverride>, Error> {
-        let mut st = self
-            .db
-            .prepare(&format!("SELECT {OVERRIDE_COLS} FROM an_override ORDER BY id"))?;
+        let mut st = self.db.prepare(&format!(
+            "SELECT {OVERRIDE_COLS} FROM an_override ORDER BY id"
+        ))?;
         let v = st.query_map([], read_override)?;
         Ok(v.collect::<Result<_, _>>()?)
     }
@@ -846,7 +884,9 @@ impl Model {
     // ---- load cases ----
 
     pub fn load_cases(&self) -> Result<Vec<LoadCase>, Error> {
-        let mut st = self.db.prepare(&format!("SELECT {CASE_COLS} FROM load_case ORDER BY id"))?;
+        let mut st = self
+            .db
+            .prepare(&format!("SELECT {CASE_COLS} FROM load_case ORDER BY id"))?;
         let v = st.query_map([], read_case)?;
         Ok(v.collect::<Result<_, _>>()?)
     }
@@ -1096,7 +1136,9 @@ impl Model {
     pub fn calc_setting(&self, key: &str) -> Result<Option<J>, Error> {
         let v: Option<String> = self
             .db
-            .query_row("SELECT value FROM calc_settings WHERE key=?1", [key], |r| r.get(0))
+            .query_row("SELECT value FROM calc_settings WHERE key=?1", [key], |r| {
+                r.get(0)
+            })
             .optional()?;
         Ok(v.as_deref().map(js))
     }
@@ -1105,7 +1147,9 @@ impl Model {
     pub fn set_calc_setting(&mut self, key: &str, value: Option<&J>) -> Result<(), Error> {
         let ok = !key.is_empty()
             && key.len() <= 64
-            && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
+            && key
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
         if !ok {
             return bad("key", "1 to 64 of A-Z, a-z, 0-9, _ and .");
         }
@@ -1161,7 +1205,10 @@ impl Model {
             return bad("material", "Poisson ratio from 0 to below 0.5");
         }
         if !m.alpha.is_none_or(|x| x.is_finite() && x.abs() < 1e-3) {
-            return bad("material", "thermal expansion must be finite and below 0.001 1/K");
+            return bad(
+                "material",
+                "thermal expansion must be finite and below 0.001 1/K",
+            );
         }
         let (name, m) = (name.to_string(), *m);
         self.op("material_mech", move |db| {
@@ -1241,7 +1288,11 @@ impl Model {
     pub fn calc_run(&self, id: i64) -> Result<Option<CalcRun>, Error> {
         Ok(self
             .db
-            .query_row(&format!("SELECT {RUN_COLS} FROM calc_run WHERE id=?1"), [id], read_run)
+            .query_row(
+                &format!("SELECT {RUN_COLS} FROM calc_run WHERE id=?1"),
+                [id],
+                read_run,
+            )
             .optional()?)
     }
 
@@ -1282,9 +1333,10 @@ impl Model {
 
     pub fn set_calc_run_status(&self, id: i64, status: &str) -> Result<(), Error> {
         one_of(status, &RUN_STATUSES, "status")?;
-        let n = self
-            .db
-            .execute("UPDATE calc_run SET status=?1 WHERE id=?2", params![status, id])?;
+        let n = self.db.execute(
+            "UPDATE calc_run SET status=?1 WHERE id=?2",
+            params![status, id],
+        )?;
         if n == 0 {
             return bad("id", &format!("no calc_run {id}"));
         }

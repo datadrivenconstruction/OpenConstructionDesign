@@ -68,7 +68,10 @@ fn status() -> Schema {
 fn envelope() -> Schema {
     obj(vec![(
         ENVELOPE_ARG,
-        desc("An ops envelope v1: {v, actor, title, why, groups:[{id, title, ops, depends_on}]}", map()),
+        desc(
+            "An ops envelope v1: {v, actor, title, why, groups:[{id, title, ops, depends_on}]}",
+            map(),
+        ),
     )])
 }
 
@@ -217,7 +220,11 @@ mod tests {
         assert_eq!(hints("discard_option"), (false, true));
         assert_eq!(hints(CHANGESET_COMMIT), (false, true));
         assert_eq!(hints(DRAFT_STATUS), (true, false));
-        assert_eq!(hints(DISCARD_DRAFT), (true, false), "the model is never touched");
+        assert_eq!(
+            hints(DISCARD_DRAFT),
+            (true, false),
+            "the model is never touched"
+        );
         for t in list_json().as_array().unwrap() {
             let name = t["name"].as_str().unwrap();
             let (read_only, destructive) = hints(name);
@@ -292,7 +299,10 @@ mod tests {
     fn no_tool_lets_the_agent_apply() {
         // apply_fix only drafts the fixes of findings, like every other write
         // request_apply only puts the draft before the person
-        for n in names().iter().filter(|n| !matches!(n.as_str(), "apply_fix" | REQUEST_APPLY)) {
+        for n in names()
+            .iter()
+            .filter(|n| !matches!(n.as_str(), "apply_fix" | REQUEST_APPLY))
+        {
             assert!(!n.contains("apply"), "{n}: only the person applies");
             assert!(!n.contains("commit_draft") && !n.contains("accept"), "{n}");
         }
@@ -302,8 +312,14 @@ mod tests {
     fn ops_tools_take_exactly_one_envelope_object() {
         for t in [OPS_DRY_RUN, OPS_PROPOSE] {
             assert!(validate(t, &json!({"envelope": {"v": 1}})).is_ok(), "{t}");
-            assert!(validate(t, &json!({})).is_err(), "{t}: envelope is required");
-            assert!(validate(t, &json!({"envelope": "x"})).is_err(), "{t}: object only");
+            assert!(
+                validate(t, &json!({})).is_err(),
+                "{t}: envelope is required"
+            );
+            assert!(
+                validate(t, &json!({"envelope": "x"})).is_err(),
+                "{t}: object only"
+            );
             assert!(
                 validate(t, &json!({"envelope": {}, "apply": true})).is_err(),
                 "{t}: no extra arguments"

@@ -12,10 +12,22 @@ use std::path::{Path, PathBuf};
 const RAW_WIDGETS: &[(&str, &str)] = &[
     ("ComboBox::", "ddc_ui::widgets::dropdown / dropdown_h"),
     ("DragValue::", "ddc_ui::widgets::NumberField"),
-    (".button(", "ddc_ui::widgets::Button::{primary,secondary,quiet}(..).show"),
-    (".small_button(", "ddc_ui::widgets::Button::quiet(..).small().show"),
-    (".selectable_label(", "ddc_ui::widgets::segmented or a kit menu_item"),
-    (".selectable_value(", "ddc_ui::widgets::segmented or dropdown"),
+    (
+        ".button(",
+        "ddc_ui::widgets::Button::{primary,secondary,quiet}(..).show",
+    ),
+    (
+        ".small_button(",
+        "ddc_ui::widgets::Button::quiet(..).small().show",
+    ),
+    (
+        ".selectable_label(",
+        "ddc_ui::widgets::segmented or a kit menu_item",
+    ),
+    (
+        ".selectable_value(",
+        "ddc_ui::widgets::segmented or dropdown",
+    ),
     (".checkbox(", "ddc_ui::widgets::checkbox"),
     (".radio(", "ddc_ui::widgets::segmented"),
     (".radio_value(", "ddc_ui::widgets::segmented"),
@@ -90,7 +102,9 @@ fn sources() -> Vec<(String, String)> {
                 .replace('\\', "/");
             (name, p)
         })
-        .filter(|(n, _)| n != "crates/app/src/ui_kit.rs" && !n.starts_with("crates/app/src/ui_kit/"))
+        .filter(|(n, _)| {
+            n != "crates/app/src/ui_kit.rs" && !n.starts_with("crates/app/src/ui_kit/")
+        })
         .map(|(name, p)| {
             let src = std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{name}: {e}"));
             (name, src)
@@ -164,7 +178,11 @@ fn raw_widgets_not_above_baseline() {
             (name, h)
         })
         .collect();
-    assert!(found.len() > 100, "source list is too short: {}", found.len());
+    assert!(
+        found.len() > 100,
+        "source list is too short: {}",
+        found.len()
+    );
     if std::env::var_os("DESIGN_LINT_BLESS").is_some() {
         bless(&found);
         return;
@@ -189,7 +207,10 @@ fn baseline_loads_and_names_real_files() {
     let root = crate_dir().join("../..");
     for (name, n) in &base {
         assert!(*n > 0, "{name}: zero entries are removed");
-        assert!(root.join(name).exists(), "baseline names a missing file: {name}");
+        assert!(
+            root.join(name).exists(),
+            "baseline names a missing file: {name}"
+        );
     }
     let b = parse_baseline("# note\n\ncrates/app/src/a.rs 2\n");
     assert_eq!(b.get("crates/app/src/a.rs"), Some(&2));
@@ -220,7 +241,8 @@ fn new_violation_is_detected_with_file_and_kit_name() {
 
 #[test]
 fn chained_calls_and_other_widgets_are_seen() {
-    let src = "ui\n    .button(\"a\");\nui.checkbox(&mut b, \"c\");\negui::DragValue::new(&mut v);\n\
+    let src =
+        "ui\n    .button(\"a\");\nui.checkbox(&mut b, \"c\");\negui::DragValue::new(&mut v);\n\
                ui.radio_value(&mut m, 1, \"x\");\nui.small_button(\"s\");\n";
     assert_eq!(scan(src).len(), 5);
     // kit calls are not raw: free fn checkbox, Button::show, menu_button

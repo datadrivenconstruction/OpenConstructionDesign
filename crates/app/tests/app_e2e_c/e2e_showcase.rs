@@ -20,11 +20,28 @@ const PREVIEW: ImportOptions = ImportOptions {
     new_params: false,
 };
 
-const CORE: &[&str] = &["level", "wall", "opening", "room", "slab", "comp", "curtain_wall"];
+const CORE: &[&str] = &[
+    "level",
+    "wall",
+    "opening",
+    "room",
+    "slab",
+    "comp",
+    "curtain_wall",
+];
 
 fn counts(m: &Model) -> Vec<(&'static str, i64)> {
     CORE.iter()
-        .map(|&t| (t, if showcase::has_table(m, t) { count(m, t) } else { 0 }))
+        .map(|&t| {
+            (
+                t,
+                if showcase::has_table(m, t) {
+                    count(m, t)
+                } else {
+                    0
+                },
+            )
+        })
         .collect()
 }
 
@@ -44,7 +61,10 @@ fn load(name: &str, m: Model) -> Result<Editor, String> {
     }
     let levels = ed.model.level_list().map_err(|e| e.to_string())?;
     if levelless && (levels.len() != 1 || levels[0].0 != ed.level || levels[0].2 != 0.0) {
-        return Err(format!("{name}: seed level {levels:?}, active {}", ed.level));
+        return Err(format!(
+            "{name}: seed level {levels:?}, active {}",
+            ed.level
+        ));
     }
     // the load is no edit: nothing to undo, and loading again writes nothing more
     if ed.can_undo() {
@@ -52,7 +72,10 @@ fn load(name: &str, m: Model) -> Result<Editor, String> {
     }
     ed.reload().map_err(|e| format!("reload: {e}"))?;
     if counts(&ed.model) != want {
-        return Err(format!("{name}: a second load changed {:?}", counts(&ed.model)));
+        return Err(format!(
+            "{name}: a second load changed {:?}",
+            counts(&ed.model)
+        ));
     }
     valid(&ed.model, "in the editor")?;
     Ok(ed)
@@ -89,7 +112,9 @@ fn wall_edit(ed: &mut Editor, name: &str) -> Result<(), String> {
         return Ok(());
     };
     let height = |m: &Model| -> f64 {
-        m.sql().query_row("SELECT height FROM wall WHERE id=?1", [id], |r| r.get(0)).unwrap()
+        m.sql()
+            .query_row("SELECT height FROM wall WHERE id=?1", [id], |r| r.get(0))
+            .unwrap()
     };
     let fams = families();
     let src = temp_file(&format!("{name}_walls.xlsx"));
@@ -100,7 +125,11 @@ fn wall_edit(ed: &mut Editor, name: &str) -> Result<(), String> {
         xlsx::patch_cell(&src, &dst, "Walls", id, "height [m]", h0 + 0.3)?;
         let rep = xlsx::import_xlsx_families(&mut ed.model, &dst, PREVIEW, &fams)?;
         if rep.changes.len() != 1 || !rep.rejected.is_empty() {
-            return Err(format!("preview: {} changes, {:?}", rep.changes.len(), rep.rejected));
+            return Err(format!(
+                "preview: {} changes, {:?}",
+                rep.changes.len(),
+                rep.rejected
+            ));
         }
         let before = dump(&ed.model, Keep::User);
         ed.apply_xlsx_props(rep.batch(), rep.props.clone(), "showcase")?;

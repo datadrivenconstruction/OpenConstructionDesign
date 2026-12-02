@@ -30,7 +30,15 @@ const VOID_HOSTS: [&str; 6] = ["wall", "slab", "roof", "col", "beam", "mass"];
 
 pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail> {
     match g {
-        GeoOp::Solid { slot, level, form, material, name, ifc, role } => {
+        GeoOp::Solid {
+            slot,
+            level,
+            form,
+            material,
+            name,
+            ifc,
+            role,
+        } => {
             let ifc = ifc
                 .as_ref()
                 .map(|c| crate::SolidIfc::new(&c.class, c.predefined.as_deref()))
@@ -38,11 +46,21 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
                 .map_err(|e| bad_value(e.to_string()))?;
             let meta = GeoMeta {
                 level: opt_level(m, run, level.as_ref())?,
-                name: name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "Solid".into()),
+                name: name
+                    .clone()
+                    .filter(|n| !n.trim().is_empty())
+                    .unwrap_or_else(|| "Solid".into()),
                 // a part without a material takes the one its name hints at, else the default
-                material: material.clone().filter(|m| !m.trim().is_empty()).unwrap_or_else(|| {
-                    crate::material_look::default_material("solid", name.as_deref().unwrap_or("")).into()
-                }),
+                material: material
+                    .clone()
+                    .filter(|m| !m.trim().is_empty())
+                    .unwrap_or_else(|| {
+                        crate::material_look::default_material(
+                            "solid",
+                            name.as_deref().unwrap_or(""),
+                        )
+                        .into()
+                    }),
                 void: false,
                 ifc,
             };
@@ -59,7 +77,12 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
             }
             Ok(())
         }
-        GeoOp::Mass { slot, level, form, name } => {
+        GeoOp::Mass {
+            slot,
+            level,
+            form,
+            name,
+        } => {
             let meta = GeoMeta {
                 level: opt_level(m, run, level.as_ref())?,
                 name: name.clone().unwrap_or_else(|| "Mass".into()),
@@ -71,7 +94,12 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
             made(run, *slot, built);
             Ok(())
         }
-        GeoOp::Boolean { kind, a, b, keep_tool } => boolean(m, run, *kind, a, b, *keep_tool),
+        GeoOp::Boolean {
+            kind,
+            a,
+            b,
+            keep_tool,
+        } => boolean(m, run, *kind, a, b, *keep_tool),
         GeoOp::Void { host, form } => void(m, run, host, form),
         GeoOp::Paint { target, material } => paint(m, run, target, material),
         GeoOp::Reshape { target, form } => reshape(m, run, target, form),
@@ -95,7 +123,9 @@ fn role_family(m: &mut Model, role: &str) -> Result<i64, Fail> {
     let word = c.next().is_some_and(|f| f.is_ascii_alphabetic())
         && c.all(|c| c.is_ascii_alphanumeric() || c == '_');
     if !word {
-        return Err(bad_value(format!("role `{role}` must start with a letter and use letters, digits or _")));
+        return Err(bad_value(format!(
+            "role `{role}` must start with a letter and use letters, digits or _"
+        )));
     }
     let name = role[..1].to_ascii_uppercase() + &role[1..];
     if let Some(id) = m.family_id(&name)? {
@@ -148,9 +178,20 @@ fn elevation(m: &Model, level: i64) -> Result<f64, Fail> {
 
 /// One element from a form: a solid, or a mass for `geometry.mass` extrusions. Sweeps and lofts
 /// go through `geo_req`, which picks solid or mass by the form; the receipt carries the real cat.
-fn build(m: &mut Model, run: &Run, meta: &GeoMeta, form: &Form, mass: bool) -> Result<GeoBuilt, Fail> {
+fn build(
+    m: &mut Model,
+    run: &Run,
+    meta: &GeoMeta,
+    form: &Form,
+    mass: bool,
+) -> Result<GeoBuilt, Fail> {
     match form {
-        Form::Extrude { profile, frame, start, end } => {
+        Form::Extrude {
+            profile,
+            frame,
+            start,
+            end,
+        } => {
             let level = need_level(meta.level, "an extrusion")?;
             if mass {
                 let mut spec = mass_spec(m, level, form, &meta.name, false)?;
@@ -174,9 +215,20 @@ fn build(m: &mut Model, run: &Run, meta: &GeoMeta, form: &Form, mass: bool) -> R
             gsolid::validate(&spec.form).map_err(|e| bad_value(format!("extrude: {e}")))?;
             Ok(GeoBuilt::Solid(m.add_solid(&spec)?))
         }
-        Form::Sweep { profile, path, twist, scale } => {
-            sweep(m, run, meta, profile, path, twist.map_or(0.0, |a| a.to_rad()), scale.unwrap_or(1.0))
-        }
+        Form::Sweep {
+            profile,
+            path,
+            twist,
+            scale,
+        } => sweep(
+            m,
+            run,
+            meta,
+            profile,
+            path,
+            twist.map_or(0.0, |a| a.to_rad()),
+            scale.unwrap_or(1.0),
+        ),
         Form::SweptBlend { a, b, path } if a == b => sweep(m, run, meta, a, path, 0.0, 1.0),
         Form::SweptBlend { .. } => Err(unsupported(
             "swept_blend between two different profiles is not lowered yet",
@@ -196,13 +248,20 @@ fn build(m: &mut Model, run: &Run, meta: &GeoMeta, form: &Form, mass: bool) -> R
                     ));
                 }
                 let o = s.frame.origin.to_m();
-                secs.push(LoftSection { profile: profile_req(&s.profile)?, at: [o[0], o[1], o[2] - elev] });
+                secs.push(LoftSection {
+                    profile: profile_req(&s.profile)?,
+                    at: [o[0], o[1], o[2] - elev],
+                });
             }
             let path = match path {
                 Some(p) => Some(path_req(m, run, p, meta.level)?),
                 None => None,
             };
-            let req = GeoReq::Loft(LoftReq { meta: meta.clone(), sections: secs, path });
+            let req = GeoReq::Loft(LoftReq {
+                meta: meta.clone(),
+                sections: secs,
+                path,
+            });
             Ok(m.apply_geo(&req)?)
         }
         Form::Revolve { .. } => Err(unsupported(
@@ -215,7 +274,16 @@ fn build(m: &mut Model, run: &Run, meta: &GeoMeta, form: &Form, mass: bool) -> R
 /// so references and recipe links keep pointing at it. Other kinds are refused by name.
 fn reshape(m: &mut Model, run: &mut Run, target: &Ref, form: &Form) -> Result<(), Fail> {
     let (cat, id) = resolve(m, run, target)?;
-    let (Cat::Solid, Form::Extrude { profile, frame, start, end }) = (cat, form) else {
+    let (
+        Cat::Solid,
+        Form::Extrude {
+            profile,
+            frame,
+            start,
+            end,
+        },
+    ) = (cat, form)
+    else {
         return Err(unsupported(format!(
             "geometry.reshape of {} to a {} is not lowered yet; delete it and create it again",
             target.label(),
@@ -224,12 +292,19 @@ fn reshape(m: &mut Model, run: &mut Run, target: &Ref, form: &Form) -> Result<()
     };
     let old = m.solid(id)?;
     if !matches!(old.form, gsolid::Form::Extrusion { .. }) {
-        return Err(unsupported(format!("{} is not an extrusion", target.label())));
+        return Err(unsupported(format!(
+            "{} is not an extrusion",
+            target.label()
+        )));
     }
     let elev = elevation(m, old.level)?;
     let spec = SolidSpec {
         frame: frame_of(frame, elev)?,
-        form: gsolid::Form::Extrusion { profile: section(profile)?, start: start.to_m(), end: end.to_m() },
+        form: gsolid::Form::Extrusion {
+            profile: section(profile)?,
+            start: start.to_m(),
+            end: end.to_m(),
+        },
         ..old
     };
     gsolid::validate(&spec.form).map_err(|e| bad_value(format!("reshape: {e}")))?;
@@ -282,11 +357,23 @@ fn named(kind: &str, ps: &[(&str, f64)]) -> ProfileSpec {
 }
 
 fn flanged(kind: &str, h: &Len, b: &Len, tw: &Len, tf: &Len) -> ProfileSpec {
-    named(kind, &[("height", h.to_m()), ("width", b.to_m()), ("web", tw.to_m()), ("flange", tf.to_m())])
+    named(
+        kind,
+        &[
+            ("height", h.to_m()),
+            ("width", b.to_m()),
+            ("web", tw.to_m()),
+            ("flange", tf.to_m()),
+        ],
+    )
 }
 
 fn points(pts: &[P2], bulges: Option<Vec<f64>>) -> PointList {
-    PointList { unit: "m".into(), pts: pts.iter().map(|p| p.to_m()).collect(), bulges }
+    PointList {
+        unit: "m".into(),
+        pts: pts.iter().map(|p| p.to_m()).collect(),
+        bulges,
+    }
 }
 
 /// Wire profile to a catalogue request; lengths are passed in metres.
@@ -296,21 +383,38 @@ fn profile_spec(p: &Profile) -> Result<ProfileSpec, Fail> {
         Profile::Circle { r } => named("circle", &[("diameter", 2.0 * r.to_m())]),
         Profile::Ring { r_out, r_in } => named(
             "ring",
-            &[("outer_diameter", 2.0 * r_out.to_m()), ("inner_diameter", 2.0 * r_in.to_m())],
+            &[
+                ("outer_diameter", 2.0 * r_out.to_m()),
+                ("inner_diameter", 2.0 * r_in.to_m()),
+            ],
         ),
         Profile::I { h, b, tw, tf } => flanged("i", h, b, tw, tf),
         Profile::H { h, b, tw, tf } => flanged("h", h, b, tw, tf),
         Profile::C { h, b, tw, tf } => flanged("c", h, b, tw, tf),
         Profile::T { h, b, tw, tf } => flanged("t", h, b, tw, tf),
-        Profile::L { h, b, t } => {
-            named("l", &[("height", h.to_m()), ("width", b.to_m()), ("thickness", t.to_m())])
-        }
+        Profile::L { h, b, t } => named(
+            "l",
+            &[
+                ("height", h.to_m()),
+                ("width", b.to_m()),
+                ("thickness", t.to_m()),
+            ],
+        ),
         Profile::Z { h, b, t } => flanged("z", h, b, t, t),
-        Profile::Tube { w, h, t } => {
-            named("rect_tube", &[("width", w.to_m()), ("height", h.to_m()), ("wall", t.to_m())])
-        }
+        Profile::Tube { w, h, t } => named(
+            "rect_tube",
+            &[
+                ("width", w.to_m()),
+                ("height", h.to_m()),
+                ("wall", t.to_m()),
+            ],
+        ),
         Profile::Polygon { pts } => ProfileSpec::Polygon(points(pts, None)),
-        Profile::Polyline { pts, bulges, closed } => {
+        Profile::Polyline {
+            pts,
+            bulges,
+            closed,
+        } => {
             if !closed {
                 return Err(bad_value("profile polyline must be closed"));
             }
@@ -322,7 +426,10 @@ fn profile_spec(p: &Profile) -> Result<ProfileSpec, Fail> {
             holes: holes.iter().map(|h| points(h, None)).collect(),
         },
         Profile::Stored { of } => {
-            return Err(unsupported(format!("stored profile {} is not resolved yet", of.label())))
+            return Err(unsupported(format!(
+                "stored profile {} is not resolved yet",
+                of.label()
+            )))
         }
     })
 }
@@ -357,7 +464,11 @@ fn frame_of(f: &Frame, elev: f64) -> Result<GFrame, Fail> {
     if (x[0] * z[0] + x[1] * z[1] + x[2] * z[2]).abs() > 1e-6 {
         return Err(bad_value("frame x and z are not perpendicular"));
     }
-    let y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+    let y = [
+        z[1] * x[2] - z[2] * x[1],
+        z[2] * x[0] - z[0] * x[2],
+        z[0] * x[1] - z[1] * x[0],
+    ];
     let o = f.origin.to_m();
     Ok(GFrame {
         o: v3(o[0], o[1], o[2] - elev),
@@ -369,10 +480,18 @@ fn frame_of(f: &Frame, elev: f64) -> Result<GFrame, Fail> {
 
 fn path_req(m: &Model, run: &Run, p: &Path, level: Option<i64>) -> Result<PathReq, Fail> {
     match p {
-        Path::Polyline { pts, bulges, closed } => {
+        Path::Polyline {
+            pts,
+            bulges,
+            closed,
+        } => {
             let elev = elevation(m, need_level(level, "a point path")?)?;
             Ok(PathReq::Points {
-                pts: pts.iter().map(|p| p.to_m()).map(|a| [a[0], a[1], a[2] - elev]).collect(),
+                pts: pts
+                    .iter()
+                    .map(|p| p.to_m())
+                    .map(|a| [a[0], a[1], a[2] - elev])
+                    .collect(),
                 bulges: bulges.clone(),
                 closed: *closed,
             })
@@ -385,14 +504,20 @@ fn path_req(m: &Model, run: &Run, p: &Path, level: Option<i64>) -> Result<PathRe
             let (cat, id) = resolve(m, run, host)?;
             match (cat, part) {
                 (Cat::Wall, None | Some("axis")) => Ok(PathReq::WallAxis { wall: id, z: 0.0 }),
-                (Cat::Slab, None | Some("boundary")) => {
-                    Ok(PathReq::SlabEdge { slab: id, ring: 0, z: 0.0 })
-                }
+                (Cat::Slab, None | Some("boundary")) => Ok(PathReq::SlabEdge {
+                    slab: id,
+                    ring: 0,
+                    z: 0.0,
+                }),
                 (Cat::Slab, Some(h)) if h.starts_with("hole:") => {
-                    let k: usize = h[5..]
-                        .parse()
-                        .map_err(|_| bad_ref(format!("{}: hole index is not a number", of.label())))?;
-                    Ok(PathReq::SlabEdge { slab: id, ring: k + 1, z: 0.0 })
+                    let k: usize = h[5..].parse().map_err(|_| {
+                        bad_ref(format!("{}: hole index is not a number", of.label()))
+                    })?;
+                    Ok(PathReq::SlabEdge {
+                        slab: id,
+                        ring: k + 1,
+                        z: 0.0,
+                    })
                 }
                 _ => Err(unsupported(format!(
                     "path {} is not lowered (wall axis, slab boundary or slab hole:k)",
@@ -407,12 +532,22 @@ fn path_req(m: &Model, run: &Run, p: &Path, level: Option<i64>) -> Result<PathRe
 
 /// Mass extrusion of a form; only vertical extrusions of a profile without holes map exactly.
 fn mass_spec(m: &Model, level: i64, form: &Form, name: &str, void: bool) -> Result<MassSpec, Fail> {
-    let Form::Extrude { profile, frame, start, end } = form else {
-        return Err(unsupported("tool and void forms other than extrude are not lowered yet"));
+    let Form::Extrude {
+        profile,
+        frame,
+        start,
+        end,
+    } = form
+    else {
+        return Err(unsupported(
+            "tool and void forms other than extrude are not lowered yet",
+        ));
     };
     let sec = section(profile)?;
     if !sec.holes.is_empty() {
-        return Err(unsupported("a mass extrusion needs a profile without holes"));
+        return Err(unsupported(
+            "a mass extrusion needs a profile without holes",
+        ));
     }
     let f = frame_of(frame, elevation(m, level)?)?;
     if !near([f.z.x, f.z.y, f.z.z], [0.0, 0.0, 1.0]) {
@@ -424,24 +559,45 @@ fn mass_spec(m: &Model, level: i64, form: &Form, name: &str, void: bool) -> Resu
     }
     let ring = gsolid::tess(&sec.outer, SAG)
         .iter()
-        .map(|p| (f.o.x + p.x * f.x.x + p.y * f.y.x, f.o.y + p.x * f.x.y + p.y * f.y.y))
+        .map(|p| {
+            (
+                f.o.x + p.x * f.x.x + p.y * f.y.x,
+                f.o.y + p.x * f.x.y + p.y * f.y.y,
+            )
+        })
         .collect();
     Ok(MassSpec {
         level,
         name: name.into(),
         void,
         inplace: true,
-        form: crate::Form::Extrude { ring, z0: f.o.z + start.to_m(), h, ids: vec![] },
+        form: crate::Form::Extrude {
+            ring,
+            z0: f.o.z + start.to_m(),
+            h,
+            ids: vec![],
+        },
     })
 }
 
 fn host_level(m: &Model, table: &str, id: i64) -> Result<i64, Fail> {
-    Ok(m.db.query_row(&format!("SELECT level FROM {table} WHERE id=?1"), [id], |r| r.get(0))?)
+    Ok(m.db.query_row(
+        &format!("SELECT level FROM {table} WHERE id=?1"),
+        [id],
+        |r| r.get(0),
+    )?)
 }
 
 /// Linked result `a op b`: a new mass; both operands stay and drive it. New rows without a slot
 /// (result, tool form) are listed in `changed`.
-fn boolean(m: &mut Model, run: &mut Run, kind: BoolKind, a: &Ref, b: &Tool, keep_tool: bool) -> Result<(), Fail> {
+fn boolean(
+    m: &mut Model,
+    run: &mut Run,
+    kind: BoolKind,
+    a: &Ref,
+    b: &Tool,
+    keep_tool: bool,
+) -> Result<(), Fail> {
     if !keep_tool {
         return Err(unsupported(
             "geometry.boolean: a linked boolean keeps both operands; set keep_tool to true",
@@ -465,7 +621,12 @@ fn boolean(m: &mut Model, run: &mut Run, kind: BoolKind, a: &Ref, b: &Tool, keep
         BoolKind::Intersect => BoolOp::Intersect,
     };
     let paint = uniform_paint(m, a_id)?;
-    let id = m.apply_boolean(&BoolRequest { op, a: a_id, b: b_id, name: None })?;
+    let id = m.apply_boolean(&BoolRequest {
+        op,
+        a: a_id,
+        b: b_id,
+        name: None,
+    })?;
     if let Some(mat) = paint {
         paint_all(m, id, &mat)?;
     }
@@ -478,7 +639,11 @@ fn boolean(m: &mut Model, run: &mut Run, kind: BoolKind, a: &Ref, b: &Tool, keep
 fn uniform_paint(m: &Model, id: i64) -> Result<Option<String>, Fail> {
     let faces = m.mass_faces(id)?;
     let first = faces.first().and_then(|f| f.material.clone());
-    Ok(first.filter(|mat| faces.iter().all(|f| f.material.as_deref() == Some(mat.as_str()))))
+    Ok(first.filter(|mat| {
+        faces
+            .iter()
+            .all(|f| f.material.as_deref() == Some(mat.as_str()))
+    }))
 }
 
 fn paint_all(m: &mut Model, id: i64, material: &str) -> Result<(), Fail> {
@@ -500,12 +665,22 @@ fn paint(m: &mut Model, run: &mut Run, target: &Ref, material: &str) -> Result<(
 
 fn void(m: &mut Model, run: &mut Run, host: &Ref, form: &Form) -> Result<(), Fail> {
     let (cat, id) = resolve(m, run, host)?;
-    let t = table(cat).filter(|t| VOID_HOSTS.contains(t)).ok_or_else(|| {
-        bad_ref(format!("{} cannot host a void (wall, slab, roof, column, beam, mass)", host.label()))
-    })?;
+    let t = table(cat)
+        .filter(|t| VOID_HOSTS.contains(t))
+        .ok_or_else(|| {
+            bad_ref(format!(
+                "{} cannot host a void (wall, slab, roof, column, beam, mass)",
+                host.label()
+            ))
+        })?;
     let level = host_level(m, t, id)?;
     let spec = mass_spec(m, level, form, "Void", true)?;
-    let req = VoidRequest { host: (t.into(), id), level, form: spec.form, name: "Void".into() };
+    let req = VoidRequest {
+        host: (t.into(), id),
+        level,
+        form: spec.form,
+        name: "Void".into(),
+    };
     let v = m.apply_void(&req)?;
     run.receipt.changed.push(Ref::id(cat, id));
     run.receipt.changed.push(Ref::id(Cat::Mass, v));
@@ -539,7 +714,12 @@ fn convert(m: &mut Model, run: &mut Run, target: &Ref, to: OpConvertTo) -> Resul
     let t = match cat {
         Cat::Mesh => "mesh",
         Cat::Solid => "solid",
-        _ => return Err(bad_ref(format!("{} is not a mesh or a solid", target.label()))),
+        _ => {
+            return Err(bad_ref(format!(
+                "{} is not a mesh or a solid",
+                target.label()
+            )))
+        }
     };
     let to = match to {
         OpConvertTo::Solid => ConvertTo::Solid,
@@ -555,6 +735,10 @@ fn convert(m: &mut Model, run: &mut Run, target: &Ref, to: OpConvertTo) -> Resul
     if !row_exists(&m.db, t, id)? {
         run.receipt.deleted.push(Ref::id(cat, id));
     }
-    run.receipt.loss.extend(rep.loss.iter().map(|l| format!("{}: {}", l.what, l.measure)));
+    run.receipt.loss.extend(
+        rep.loss
+            .iter()
+            .map(|l| format!("{}: {}", l.what, l.measure)),
+    );
     Ok(())
 }

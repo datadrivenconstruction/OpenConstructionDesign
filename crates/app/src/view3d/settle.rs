@@ -105,12 +105,19 @@ mod tests {
         let mut s = Settle::default();
         for i in 0..400 {
             let t = i as f64 * 0.03;
-            assert_eq!(s.next(t, false, 0, true, REFINE), Some(REFINE_STEP), "at {t}");
+            assert_eq!(
+                s.next(t, false, 0, true, REFINE),
+                Some(REFINE_STEP),
+                "at {t}"
+            );
         }
         let q = Wants {
             quality: true,
             refine: false,
         };
-        assert_eq!(Settle::default().next(0.0, false, 0, false, q), Some(QUALITY_STEP));
+        assert_eq!(
+            Settle::default().next(0.0, false, 0, false, q),
+            Some(QUALITY_STEP)
+        );
     }
 }

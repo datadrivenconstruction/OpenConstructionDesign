@@ -3,8 +3,8 @@
 //! Live clearance dimensions of a selected plan element: distance from each side of its box to
 //! the nearest wall face, plus a pure label placement cascade (rects in, positions out).
 
-use ddc_geom::{v2, V2};
 use crate::overlay::{self, Palette, Plate};
+use ddc_geom::{v2, V2};
 use egui::{Color32, Painter, Pos2, Rect, Vec2};
 
 /// Gap kept between a label and its neighbours, px.
@@ -95,17 +95,16 @@ pub fn place(reqs: &[Req], fixed: &[Rect]) -> Vec<Option<Pos2>> {
     let mut out = Vec::with_capacity(reqs.len());
     for q in reqs {
         let v = q.b - q.a;
-        let dir = if v.length() > 1e-3 { v.normalized() } else { Vec2::X };
+        let dir = if v.length() > 1e-3 {
+            v.normalized()
+        } else {
+            Vec2::X
+        };
         let n = Vec2::new(-dir.y, dir.x);
         let reach = (q.size.x * dir.x.abs() + q.size.y * dir.y.abs()) * 0.5 + GAP;
         let side = (q.size.x * n.x.abs() + q.size.y * n.y.abs()) * 0.5 + SIDE;
         let mid = q.a + v * 0.5;
-        let cands = [
-            mid,
-            q.b + dir * reach,
-            mid + n * side,
-            mid - n * side,
-        ];
+        let cands = [mid, q.b + dir * reach, mid + n * side, mid - n * side];
         let pick = cands
             .into_iter()
             .find(|&c| fits(Rect::from_center_size(c, q.size), &taken));
@@ -182,10 +181,7 @@ mod tests {
 
     #[test]
     fn nearest_wall_wins_and_missing_side_is_skipped() {
-        let w = [
-            (v2(3.0, -5.0), v2(3.0, 5.0)),
-            (v2(6.0, -5.0), v2(6.0, 5.0)),
-        ];
+        let w = [(v2(3.0, -5.0), v2(3.0, 5.0)), (v2(6.0, -5.0), v2(6.0, 5.0))];
         let c = clearances(v2(-1.0, -1.0), v2(1.0, 1.0), &w);
         assert_eq!(c.len(), 1);
         assert!((c[0].dist - 2.0).abs() < 1e-9);
@@ -194,7 +190,12 @@ mod tests {
     #[test]
     fn clearance_ends_on_the_wall_face_not_the_axis() {
         // a 0.2 m wall on the axis x = 3.1: its near face is x = 3.0
-        let wall = vec![vec![v2(3.0, -5.0), v2(3.2, -5.0), v2(3.2, 5.0), v2(3.0, 5.0)]];
+        let wall = vec![vec![
+            v2(3.0, -5.0),
+            v2(3.2, -5.0),
+            v2(3.2, 5.0),
+            v2(3.0, 5.0),
+        ]];
         let f = faces([&wall]);
         assert_eq!(f.len(), 4, "a closed ring: every edge");
         let c = clearances(v2(-1.0, -1.0), v2(1.0, 1.0), &f);

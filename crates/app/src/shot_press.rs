@@ -117,7 +117,9 @@ mod tests {
 
     #[test]
     fn press_frame_budget_enforced() {
-        let ok = parse(&v(&["--press", "a.b", "--press-frames", "20"])).unwrap().unwrap();
+        let ok = parse(&v(&["--press", "a.b", "--press-frames", "20"]))
+            .unwrap()
+            .unwrap();
         assert_eq!(ok.frames, 20);
         assert!(parse(&v(&["--press", "a.b", "--press-frames", "0"])).is_err());
         let over = (MAX_FRAMES + 1).to_string();
@@ -127,7 +129,10 @@ mod tests {
 
     #[test]
     fn press_runs_known_and_rejects_unknown() {
-        let p = Press { id: "file.import".into(), frames: 8 };
+        let p = Press {
+            id: "file.import".into(),
+            frames: 8,
+        };
         let mut seen = Vec::new();
         run(&p, &mut |id| {
             seen.push(id.to_string());
@@ -135,7 +140,10 @@ mod tests {
         })
         .unwrap();
         assert_eq!(seen, ["file.import"]);
-        let bad = Press { id: "no.such".into(), frames: 8 };
+        let bad = Press {
+            id: "no.such".into(),
+            frames: 8,
+        };
         let e = run(&bad, &mut |_| false).unwrap_err();
         assert!(e.contains("no.such"));
     }
@@ -144,7 +152,15 @@ mod tests {
     fn help_documents_video_and_frames() {
         let h = crate::headless_file::HELP;
         assert!(h.contains("Video and frames"));
-        for f in ["--open-project", "--reveal", "--reveal-out", "--reveal-fps", "--reveal-frame", "--ui-shot", "--view"] {
+        for f in [
+            "--open-project",
+            "--reveal",
+            "--reveal-out",
+            "--reveal-fps",
+            "--reveal-frame",
+            "--ui-shot",
+            "--view",
+        ] {
             assert!(h.contains(f), "{f}");
         }
         assert!(!h.contains('\u{2014}'));

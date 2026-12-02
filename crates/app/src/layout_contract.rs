@@ -117,7 +117,9 @@ fn opaque_fills(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<egui::Rect>
 /// Visual centre line of a galley's first row painted at `pos`: baseline less half the cap
 /// height (Inter and the CJK fallbacks: caps 0.75 of the ascent).
 pub(crate) fn text_mid(g: &egui::Galley, pos: egui::Pos2) -> f32 {
-    let Some(row) = g.rows.first() else { return pos.y };
+    let Some(row) = g.rows.first() else {
+        return pos.y;
+    };
     let Some(gl) = row.row.glyphs.iter().find(|x| !x.chr.is_whitespace()) else {
         return pos.y + row.pos.y + row.row.size.y / 2.0;
     };
@@ -273,7 +275,8 @@ pub(crate) fn pass_on(
         let m = ctx.style().spacing.window_margin;
         seen = Probe::default();
         seen.screen = Some(screen);
-        seen.user = ctx.data(|d| d.get_temp::<Vec<String>>(crate::ui_kit::user_text_id()))
+        seen.user = ctx
+            .data(|d| d.get_temp::<Vec<String>>(crate::ui_kit::user_text_id()))
             .unwrap_or_default();
         seen.scrolls = ctx
             .data(|d| d.get_temp::<Vec<egui::Rect>>(crate::ui_kit::scroll_viewport_id()))
@@ -297,17 +300,22 @@ pub(crate) fn pass_on(
                 .map(|r| r.id.value())
                 .collect()
         });
-        let layers: std::collections::HashMap<u64, (egui::LayerId, egui::Rect)> = ctx.viewport(|v| {
-            let w = &v.prev_pass.widgets;
-            let of = |l: egui::LayerId| w.get_layer(l).map(move |r| (r.id.value(), (l, r.interact_rect)));
-            w.layer_ids().flat_map(of).collect()
-        });
+        let layers: std::collections::HashMap<u64, (egui::LayerId, egui::Rect)> =
+            ctx.viewport(|v| {
+                let w = &v.prev_pass.widgets;
+                let of = |l: egui::LayerId| {
+                    w.get_layer(l)
+                        .map(move |r| (r.id.value(), (l, r.interact_rect)))
+                };
+                w.layer_ids().flat_map(of).collect()
+            });
         if let Some(update) = out.platform_output.accesskit_update {
             seen.dangling = dangling_labels(&update.nodes);
             for (node_id, node) in update.nodes {
                 if let (Some(b), accesskit::Role::Canvas) = (node.bounds(), node.role()) {
                     let (min, max) = ((b.x0 as f32, b.y0 as f32), (b.x1 as f32, b.y1 as f32));
-                    seen.canvas.push(egui::Rect::from_min_max(min.into(), max.into()));
+                    seen.canvas
+                        .push(egui::Rect::from_min_max(min.into(), max.into()));
                 }
                 let (Some(b), true) = (node.bounds(), is_control(node.role())) else {
                     continue;
@@ -319,9 +327,19 @@ pub(crate) fn pass_on(
                 if rect.width() < 1.0 || rect.height() < 1.0 {
                     continue;
                 }
-                let label = node.label().or_else(|| node.value()).unwrap_or("").to_string();
+                let label = node
+                    .label()
+                    .or_else(|| node.value())
+                    .unwrap_or("")
+                    .to_string();
                 let clipped_out = gone.contains(&node_id.0);
-                seen.controls.push(Control { role: node.role(), label, rect, id: node_id.0, clipped_out });
+                seen.controls.push(Control {
+                    role: node.role(),
+                    label,
+                    rect,
+                    id: node_id.0,
+                    clipped_out,
+                });
             }
         }
         // egui widens every clip by this margin; without it the clip is the viewport itself
@@ -333,12 +351,21 @@ pub(crate) fn pass_on(
             texts(&c.shape, &mut seen.elided);
             all_texts(&c.shape, &mut seen.text);
             spans(&c.shape, &mut seen.spans);
-            lines(&c.shape, (c.clip_rect.shrink(margin), c.clip_rect), &mut seen.lines);
+            lines(
+                &c.shape,
+                (c.clip_rect.shrink(margin), c.clip_rect),
+                &mut seen.lines,
+            );
             let mut f = vec![];
             opaque_fills(&c.shape, c.clip_rect, &mut f);
-            fills.extend(f.into_iter().filter(|r| r.is_positive()).map(|r| (before, r)));
+            fills.extend(
+                f.into_iter()
+                    .filter(|r| r.is_positive())
+                    .map(|r| (before, r)),
+            );
             seen.shapes.push(c.shape.clone());
-            seen.clips.push((c.shape.visual_bounding_rect(), c.clip_rect.shrink(margin)));
+            seen.clips
+                .push((c.shape.visual_bounding_rect(), c.clip_rect.shrink(margin)));
         }
         // the shapes come in paint order, layers included: a text under an opaque fill painted
         // later (a dialog over a panel) does not show and belongs to no row there
@@ -347,7 +374,11 @@ pub(crate) fn pass_on(
             l.top = ctx.layer_id_at(c);
             l.hidden = fills.iter().any(|(n, r)| *n > i && r.contains(c));
         }
-        seen.ctl_top = seen.controls.iter().map(|c| ctx.layer_id_at(c.rect.center())).collect();
+        seen.ctl_top = seen
+            .controls
+            .iter()
+            .map(|c| ctx.layer_id_at(c.rect.center()))
+            .collect();
         seen.covered = std::iter::zip(&seen.controls, &seen.ctl_top)
             .map(|(c, top)| {
                 layers.get(&c.id).is_some_and(|(own, shown)| {
@@ -393,7 +424,10 @@ fn has_scroll_viewport(p: &Probe) -> bool {
     });
     // rows can end exactly on the viewport edge, so the next row shows nothing: only a clip that
     // is a recorded scroll viewport may hide it; any other nested clip that cuts a row is a fault
-    part || p.controls.iter().any(|c| viewport_clip(p, c.rect).is_some_and(|k| is_scroll_clip(p, k)))
+    part || p
+        .controls
+        .iter()
+        .any(|c| viewport_clip(p, c.rect).is_some_and(|k| is_scroll_clip(p, k)))
 }
 
 /// `clip` is the content clip of a recorded scroll viewport: it lies within it vertically, ends
@@ -424,7 +458,9 @@ pub(crate) fn violations(p: &Probe, strict: bool) -> Vec<String> {
             bad.push(format!("{name} leaves the window sideways {win:?}"));
         }
         // a window as wide as its widest row holds that row and still ends past the screen
-        if p.screen.is_some_and(|s| r.left() < s.left() - EPS || r.right() > s.right() + EPS) {
+        if p.screen
+            .is_some_and(|s| r.left() < s.left() - EPS || r.right() > s.right() + EPS)
+        {
             bad.push(format!("{name} leaves the screen"));
         }
         // a control scrolled out of its body is not a fault; only what it shows must fit
@@ -499,15 +535,26 @@ fn v_overlap(a: egui::Rect, b: egui::Rect) -> f32 {
 pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
     use accesskit::Role;
     let mut bad = vec![];
-    let in_control =
-        |r: egui::Rect| p.controls.iter().any(|c| c.rect.expand(1.0).contains(r.center()));
+    let in_control = |r: egui::Rect| {
+        p.controls
+            .iter()
+            .any(|c| c.rect.expand(1.0).contains(r.center()))
+    };
     // a wrapped label is read by its first row
     let first = |l: &Line| {
-        let half = if l.rows == 1 { l.rect.height() / 2.0 } else { 6.0 };
+        let half = if l.rows == 1 {
+            l.rect.height() / 2.0
+        } else {
+            6.0
+        };
         egui::Rect::from_x_y_ranges(l.rect.x_range(), (l.mid - half)..=(l.mid + half))
     };
     // text a higher layer covers is nobody's label: the eye sees the cover there
-    let free: Vec<&Line> = p.lines.iter().filter(|l| !l.hidden && !in_control(l.rect)).collect();
+    let free: Vec<&Line> = p
+        .lines
+        .iter()
+        .filter(|l| !l.hidden && !in_control(l.rect))
+        .collect();
     for (i, c) in p.controls.iter().enumerate() {
         let r = c.rect;
         // only text shown on the control's own layer: a window under a dialog is hidden
@@ -524,7 +571,9 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
         if !(field || line_ctl) || r.height() > MAX_ROW_H || c.clipped_out {
             continue;
         }
-        let Some(clip) = control_clip(p, r) else { continue };
+        let Some(clip) = control_clip(p, r) else {
+            continue;
+        };
         if !r.intersects(clip) {
             continue;
         }
@@ -539,7 +588,9 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
             let dy = (o.mid - r.center().y).abs();
             if dy > 1.0 && !matches!(c.role, Role::CheckBox | Role::RadioButton) {
                 let (t, role) = (&o.text, c.role);
-                bad.push(format!("text {t:?} is {dy:.1} px off the middle of its {role:?}"));
+                bad.push(format!(
+                    "text {t:?} is {dy:.1} px off the middle of its {role:?}"
+                ));
             }
         }
         let beside =
@@ -551,7 +602,9 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
                 o.rect != r && v_overlap(o.rect, r) >= 0.5 && between
             });
             let txt = free.iter().any(|l| {
-                l.rect.left() >= a + 1.0 && l.rect.right() <= b - 1.0 && v_overlap(first(l), r) >= 0.5
+                l.rect.left() >= a + 1.0
+                    && l.rect.right() <= b - 1.0
+                    && v_overlap(first(l), r) >= 0.5
             });
             !(ctl || txt)
         };
@@ -574,7 +627,9 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
             let dy = (l.mid - line_y).abs();
             if dy > 1.0 {
                 let (t, role, name) = (&l.text, c.role, &c.label);
-                bad.push(format!("{what} {t:?} is {dy:.1} px off the line of {role:?} {name:?}"));
+                bad.push(format!(
+                    "{what} {t:?} is {dy:.1} px off the line of {role:?} {name:?}"
+                ));
             }
         }
     }
@@ -585,7 +640,10 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
             let field = matches!(f.role, Role::TextInput | Role::MultilineTextInput);
             field && f.rect.expand(1.0).contains(c)
         });
-        let drawn = p.canvas.iter().any(|v| v.intersects(l.rect) && l.view.contains_rect(v.shrink(1.0)));
+        let drawn = p
+            .canvas
+            .iter()
+            .any(|v| v.intersects(l.rect) && l.view.contains_rect(v.shrink(1.0)));
         // a wide table scrolls sideways: text cut at the side of its viewport scrolls into view
         // (the clip less egui's margin is what lines up with the viewport). egui clips a
         // sideways area only at its sides, the clip keeps its parent's top and bottom (a totals
@@ -637,7 +695,12 @@ pub(crate) fn dump(tag: &str, p: &Probe, bad: &[String]) -> String {
     let (mut ctl, rest): (Vec<_>, Vec<_>) = p.controls.iter().partition(|c| near(c.rect));
     ctl.extend(rest.into_iter().take(20));
     for c in ctl.into_iter().take(80) {
-        out.push(format!("DUMP {tag} ctl {:?} {:?} {:?}", c.role, cut(&c.label), c.rect));
+        out.push(format!(
+            "DUMP {tag} ctl {:?} {:?} {:?}",
+            c.role,
+            cut(&c.label),
+            c.rect
+        ));
     }
     let (mut lines, rest): (Vec<_>, Vec<_>) = p.lines.iter().partition(|l| near(l.rect));
     lines.extend(rest.into_iter().take(20));
@@ -687,7 +750,15 @@ fn project_parameters(ru: bool) {
     let p = probe("project_parameters", |ctx| {
         crate::params_ui::window(ctx, &mut ed, &mut toasts, ru)
     });
-    assert_contract(if ru { "project_parameters ru" } else { "project_parameters en" }, &p, false);
+    assert_contract(
+        if ru {
+            "project_parameters ru"
+        } else {
+            "project_parameters en"
+        },
+        &p,
+        false,
+    );
 }
 
 fn schedules_multi(ru: bool) {
@@ -702,8 +773,18 @@ fn schedules_multi(ru: bool) {
     };
     crate::schedule::multi::save(&mut ed, &[def]).unwrap();
     crate::schedule::multi_ui::open_window();
-    let p = probe("schedules_multi", |ctx| crate::schedule::multi_ui::window(ctx, &mut ed, ru));
-    assert_contract(if ru { "schedules_multi ru" } else { "schedules_multi en" }, &p, false);
+    let p = probe("schedules_multi", |ctx| {
+        crate::schedule::multi_ui::window(ctx, &mut ed, ru)
+    });
+    assert_contract(
+        if ru {
+            "schedules_multi ru"
+        } else {
+            "schedules_multi en"
+        },
+        &p,
+        false,
+    );
 }
 
 fn phases(ru: bool) {
@@ -728,22 +809,34 @@ fn links_list(lang: Lang, n: usize) {
     let mut app = app_in(lang);
     app.links.open = true;
     let dir = "C:/Projects/Very Long Customer Name/Building Complex/Structure/Revisions/2026";
-    let paths: Vec<String> = (0..n).map(|i| format!("{dir}/Tower_{i}_architecture.ifc")).collect();
+    let paths: Vec<String> = (0..n)
+        .map(|i| format!("{dir}/Tower_{i}_architecture.ifc"))
+        .collect();
     crate::links_ui::test_list(&mut app, &paths);
     let p = probe("links", |ctx| crate::links_ui::layout_frame(&mut app, ctx));
     let tag = format!("links {lang:?} n={n}");
     assert_contract(&tag, &p, false);
     let add = crate::tr_lang(ru, "links.add_pick", &[]);
     let adds: Vec<&Control> = p.controls.iter().filter(|c| c.label == add).collect();
-    assert_eq!(adds.len(), 1, "{tag}: one Add control, got {:?}", p.controls);
+    assert_eq!(
+        adds.len(),
+        1,
+        "{tag}: one Add control, got {:?}",
+        p.controls
+    );
     let win = p.inner.unwrap();
     let btn = adds[0].rect;
     if n == 0 {
         assert!(
-            p.controls.iter().all(|c| c.role != accesskit::Role::TextInput),
+            p.controls
+                .iter()
+                .all(|c| c.role != accesskit::Role::TextInput),
             "{tag}: no path field"
         );
-        assert!(win.bottom() - btn.bottom() <= 80.0, "{tag}: hole under the action");
+        assert!(
+            win.bottom() - btn.bottom() <= 80.0,
+            "{tag}: hole under the action"
+        );
     } else {
         // rows scrolled out of the list are below the footer by position only
         let lowest = p
@@ -752,9 +845,18 @@ fn links_list(lang: Lang, n: usize) {
             .filter_map(|c| shown_part(&p, c.rect))
             .map(|v| v.bottom())
             .fold(0.0, f32::max);
-        assert!((lowest - btn.bottom()).abs() < 1.0, "{tag}: Add is the footer");
-        assert!(win.bottom() - btn.bottom() <= 24.0, "{tag}: footer sits at the bottom");
-        assert!(btn.right() > win.right() - 24.0, "{tag}: Add is right-aligned");
+        assert!(
+            (lowest - btn.bottom()).abs() < 1.0,
+            "{tag}: Add is the footer"
+        );
+        assert!(
+            win.bottom() - btn.bottom() <= 24.0,
+            "{tag}: footer sits at the bottom"
+        );
+        assert!(
+            btn.right() > win.right() - 24.0,
+            "{tag}: Add is right-aligned"
+        );
     }
 }
 
@@ -775,11 +877,25 @@ fn links_lists_ru() {
 fn circuit_editor(lang: Lang) {
     let mut app = app_in(lang);
     crate::circuit_edit::open_for_layout(&mut app);
-    let p = probe("mep.circuits", |ctx| crate::circuit_edit::window(&mut app, ctx));
+    let p = probe("mep.circuits", |ctx| {
+        crate::circuit_edit::window(&mut app, ctx)
+    });
     assert_contract(&format!("circuit_edit {lang:?}"), &p, false);
     let cat = Catalog::new(lang);
-    for k in ["ce.f.cos", "ce.f.laying", "ce.f.ambient", "ce.f.grouped", "ce.f.breaker", "ce.f.cable", "ce.apply", "ce.autosize"] {
-        assert!(has_text(&p, &cat.t(k)), "circuit_edit {lang:?}: {k} not drawn");
+    for k in [
+        "ce.f.cos",
+        "ce.f.laying",
+        "ce.f.ambient",
+        "ce.f.grouped",
+        "ce.f.breaker",
+        "ce.f.cable",
+        "ce.apply",
+        "ce.autosize",
+    ] {
+        assert!(
+            has_text(&p, &cat.t(k)),
+            "circuit_edit {lang:?}: {k} not drawn"
+        );
     }
 }
 
@@ -793,13 +909,22 @@ fn sources(lang: Lang) {
 fn clashes(lang: Lang) {
     let mut app = app_in(lang);
     app.clash.open = true;
-    let p = probe("clash", |ctx| crate::shell::clash_win::layout_frame(&mut app, ctx));
+    let p = probe("clash", |ctx| {
+        crate::shell::clash_win::layout_frame(&mut app, ctx)
+    });
     assert_contract(&format!("clashes {lang:?}"), &p, false);
 }
 
 fn issues(lang: Lang, form: bool) {
     let mut app = app_in(lang);
-    let p = probe(if form { "ag4.issue_new" } else { "issues.issues" }, |ctx| crate::issues_ui::layout_frame(&mut app, ctx, form));
+    let p = probe(
+        if form {
+            "ag4.issue_new"
+        } else {
+            "issues.issues"
+        },
+        |ctx| crate::issues_ui::layout_frame(&mut app, ctx, form),
+    );
     assert_contract(&format!("issues {lang:?} form {form}"), &p, false);
 }
 
@@ -818,7 +943,11 @@ fn issues_form_en_ru() {
 fn xlsx_preview(lang: Lang) {
     use crate::shell::xlsx_win::XlsxPreview;
     let mut app = app_in(lang);
-    let path = std::env::temp_dir().join(format!("ddc_layout_xl_{}_{:?}.xlsx", std::process::id(), lang));
+    let path = std::env::temp_dir().join(format!(
+        "ddc_layout_xl_{}_{:?}.xlsx",
+        std::process::id(),
+        lang
+    ));
     ddc_io::xlsx::export_xlsx_units(&app.ed.model, &path, ddc_io::xlsx::Units::Metric).unwrap();
     let mut pv = XlsxPreview::load(&mut app.ed.model, &path, true).unwrap();
     // load() of a book equal to the model shows the linked card, not this window
@@ -835,7 +964,9 @@ fn xlsx_preview(lang: Lang) {
         });
     }
     app.xlsx = Some(pv);
-    let p = probe("xlsx_preview", |ctx| crate::shell::xlsx_win::layout_frame(&mut app, ctx));
+    let p = probe("xlsx_preview", |ctx| {
+        crate::shell::xlsx_win::layout_frame(&mut app, ctx)
+    });
     assert_contract(&format!("xlsx_preview {lang:?}"), &p, false);
 }
 
@@ -863,7 +994,10 @@ fn xlsx_preview_footer(lang: Lang) {
     }
     app.xlsx = Some(pv);
     let ru = lang == Lang::Ru;
-    let (cancel, deleted) = (crate::tr_str(ru, "xlw.cancel"), crate::tr_str(ru, "xlw.deleted"));
+    let (cancel, deleted) = (
+        crate::tr_str(ru, "xlw.cancel"),
+        crate::tr_str(ru, "xlw.deleted"),
+    );
     let id = egui::Id::new(("ddc.dialog", "xlsx_preview"));
     let (ctx, mut th) = driven_ctx();
     let mut frame = |c: &egui::Context| crate::shell::xlsx_win::layout_frame(&mut app, c);
@@ -873,11 +1007,19 @@ fn xlsx_preview_footer(lang: Lang) {
     }
     let tag = format!("xlsx_preview footer {lang:?}");
     let win = p.inner.unwrap_or_else(|| panic!("{tag}: window not drawn"));
-    let foot = named(&p, cancel).unwrap_or_else(|| panic!("{tag}: no {cancel:?}")).rect;
+    let foot = named(&p, cancel)
+        .unwrap_or_else(|| panic!("{tag}: no {cancel:?}"))
+        .rect;
     let under = win.bottom() - foot.bottom();
-    assert!(under <= 2.0 * th.d().row, "{tag}: {under} px empty under the buttons");
+    assert!(
+        under <= 2.0 * th.d().row,
+        "{tag}: {under} px empty under the buttons"
+    );
     assert!(under >= -EPS, "{tag}: the footer left the window");
-    assert!(!has_text(&p, deleted), "{tag}: a zero deleted chip beside not removed");
+    assert!(
+        !has_text(&p, deleted),
+        "{tag}: a zero deleted chip beside not removed"
+    );
 }
 
 /// The site properties window shows the coordinate system rows and a hint button that
@@ -889,7 +1031,9 @@ fn site_crs(lang: Lang) {
     s.latitude = 48.1;
     s.longitude = 11.6;
     app.ed.model.set_site(&s).unwrap();
-    let p = probe("topo_site", |ctx| crate::topo::window::window(&mut app, ctx));
+    let p = probe("topo_site", |ctx| {
+        crate::topo::window::window(&mut app, ctx)
+    });
     let tag = format!("site_crs {lang:?}");
     assert_contract(&tag, &p, false);
     assert!(
@@ -912,7 +1056,11 @@ macro_rules! en_ru {
     };
 }
 
-en_ru!(xlsx_preview_footer, xlsx_preview_footer_en, xlsx_preview_footer_ru);
+en_ru!(
+    xlsx_preview_footer,
+    xlsx_preview_footer_en,
+    xlsx_preview_footer_ru
+);
 en_ru!(circuit_editor, circuit_editor_en, circuit_editor_ru);
 
 en_ru!(site_crs, site_crs_en, site_crs_ru);
@@ -935,27 +1083,39 @@ fn props_phase_names(lang: Lang) {
     let id = egui::Id::new("s17.props");
     let (ctx, mut th) = driven_ctx();
     let mut frame = |c_: &egui::Context| {
-        egui::SidePanel::right(id).exact_width(300.0).show(c_, |ui| {
-            crate::ui_kit::props(ui, "s17.props.grid", |ui| {
-                crate::phase_ui::phase_rows(ui, &phases, Some(1), &mut c, &mut d, ru);
+        egui::SidePanel::right(id)
+            .exact_width(300.0)
+            .show(c_, |ui| {
+                crate::ui_kit::props(ui, "s17.props.grid", |ui| {
+                    crate::phase_ui::phase_rows(ui, &phases, Some(1), &mut c, &mut d, ru);
+                });
             });
-        });
     };
     let mut p = Probe::default();
     for _ in 0..FRAMES {
         p = pass_on(&ctx, &mut th, id, (1280.0, 800.0), vec![], &mut frame);
     }
     let tag = format!("props phase names {lang:?}");
-    assert!(has_text(&p, &long), "{tag}: {long:?} not drawn in {:?}", p.text);
+    assert!(
+        has_text(&p, &long),
+        "{tag}: {long:?} not drawn in {:?}",
+        p.text
+    );
     assert!(!p.elided.iter().any(|s| *s == long), "{tag}: {long:?} cut");
 }
 
-en_ru!(props_phase_names, props_phase_names_en, props_phase_names_ru);
+en_ru!(
+    props_phase_names,
+    props_phase_names_en,
+    props_phase_names_ru
+);
 
 fn family_editor(lang: Lang) {
     let mut app = app_in(lang);
     crate::family_editor::open_for_layout(&mut app);
-    let p = probe("family_editor", |ctx| crate::family_editor::windows(ctx, &mut app));
+    let p = probe("family_editor", |ctx| {
+        crate::family_editor::windows(ctx, &mut app)
+    });
     // tabs must read in full: any elided text is a fault here
     assert_contract(&format!("family_editor {lang:?}"), &p, true);
     family_tab_strip(lang, &p);
@@ -965,7 +1125,10 @@ fn family_editor(lang: Lang) {
 /// An empty parameter tab is a compact card and the form follows right under it.
 fn family_empty_tab(lang: Lang, p: &Probe) {
     let cat = Catalog::new(lang);
-    let key = format!("empty.{}.title", crate::empty_kind::Kind::FamilyParams.what());
+    let key = format!(
+        "empty.{}.title",
+        crate::empty_kind::Kind::FamilyParams.what()
+    );
     let titles = [false, true].map(|ru| crate::tr_lang(ru, &key, &[]));
     let tag = format!("family_editor {lang:?}");
     let top = p
@@ -981,7 +1144,11 @@ fn family_empty_tab(lang: Lang, p: &Probe) {
         .map(|(_, r)| r.top())
         .unwrap_or_else(|| panic!("{tag}: parameter form not drawn"));
     assert!(form > top, "{tag}: form above the card");
-    assert!(form - top <= 96.0, "{tag}: empty tab hole {} px", form - top);
+    assert!(
+        form - top <= 96.0,
+        "{tag}: empty tab hole {} px",
+        form - top
+    );
 }
 
 /// The section tabs sit in at most two kit-height rows at the top of the right column, and no
@@ -989,7 +1156,16 @@ fn family_empty_tab(lang: Lang, p: &Probe) {
 fn family_tab_strip(lang: Lang, p: &Probe) {
     let cat = Catalog::new(lang);
     let mut names: Vec<String> = vec![];
-    for k in ["params", "types", "constraints", "solids", "visibility", "nested", "flex", "text"] {
+    for k in [
+        "params",
+        "types",
+        "constraints",
+        "solids",
+        "visibility",
+        "nested",
+        "flex",
+        "text",
+    ] {
         names.push(cat.t(&format!("fe.tab.{k}")));
         names.push(cat.t(&format!("fe.tab.{k}.short")));
     }
@@ -1003,7 +1179,10 @@ fn family_tab_strip(lang: Lang, p: &Probe) {
     let tag = format!("family_editor {lang:?}");
     let want = ddc_ui::theme::control::TAB_H;
     let top = tabs.iter().map(|c| c.rect.top()).fold(f32::MAX, f32::min);
-    let bottom = tabs.iter().map(|c| c.rect.bottom()).fold(f32::MIN, f32::max);
+    let bottom = tabs
+        .iter()
+        .map(|c| c.rect.bottom())
+        .fold(f32::MIN, f32::max);
     for c in &tabs {
         let h = c.rect.height();
         assert!((h - want).abs() < 1.0, "{tag}: {:?} is {h} high", c.label);
@@ -1018,7 +1197,10 @@ fn family_tab_strip(lang: Lang, p: &Probe) {
         bottom - top
     );
     // top-aligned: the strip starts in the upper part of the window, not mid-panel
-    assert!(top < win.top() + win.height() * 0.5, "{tag}: tabs float at {top} in {win:?}");
+    assert!(
+        top < win.top() + win.height() * 0.5,
+        "{tag}: tabs float at {top} in {win:?}"
+    );
     // a row scrolled out of the tab body is cut by its viewport; only what it shows counts
     let low = p
         .controls
@@ -1026,7 +1208,10 @@ fn family_tab_strip(lang: Lang, p: &Probe) {
         .filter_map(|c| shown_part(&p, c.rect))
         .map(|v| v.bottom())
         .fold(f32::MIN, f32::max);
-    assert!(low <= win.bottom() + EPS, "{tag}: control ends at {low}, window {win:?}");
+    assert!(
+        low <= win.bottom() + EPS,
+        "{tag}: control ends at {low}, window {win:?}"
+    );
 }
 
 fn has_cyrillic(s: &str) -> bool {
@@ -1037,7 +1222,11 @@ fn has_cyrillic(s: &str) -> bool {
 /// would leak Cyrillic into an English dialog through data and not through the dialog's text.
 fn app_neutral(lang: Lang) -> EditorApp {
     let mut app = app_in(lang);
-    app.ed.model.sql().execute("UPDATE level SET name='Ground'", []).unwrap();
+    app.ed
+        .model
+        .sql()
+        .execute("UPDATE level SET name='Ground'", [])
+        .unwrap();
     // the rename above is fixture set-up, not an edit: the project starts saved-clean
     app.ed.project.mark_clean(&app.ed.model);
     app
@@ -1111,11 +1300,17 @@ fn level_question(lang: Lang) {
 fn history_revert_all(lang: Lang) {
     let mut app = app_neutral(lang);
     app.quick.hist_ask = Some(vec![1, 2, 3]);
-    let p = probe("history.revert_all", |ctx| crate::quick::hist_win::confirm_ui(&mut app, ctx));
+    let p = probe("history.revert_all", |ctx| {
+        crate::quick::hist_win::confirm_ui(&mut app, ctx)
+    });
     let tag = format!("history revert all {lang:?}");
     assert_contract(&tag, &p, true);
     assert_language(&tag, &p, lang);
-    assert_eq!(app.quick.hist_ask.as_ref().map(Vec::len), Some(3), "{tag}: drawing never answers");
+    assert_eq!(
+        app.quick.hist_ask.as_ref().map(Vec::len),
+        Some(3),
+        "{tag}: drawing never answers"
+    );
 }
 
 /// 30 steps, every fifth one made by the AI, the last three undone (redo rows).
@@ -1126,7 +1321,9 @@ fn history_list(lang: Lang) {
         _ => "Level",
     };
     for i in 0..30 {
-        app.ed.add_level(&format!("{word} {i}"), 3.0 * f64::from(i)).unwrap();
+        app.ed
+            .add_level(&format!("{word} {i}"), 3.0 * f64::from(i))
+            .unwrap();
         if i % 5 == 4 {
             let seq = app.ed.model.op_top().unwrap();
             let entry = ddc_model::AuditEntry {
@@ -1190,7 +1387,9 @@ fn shortcuts_ru() {
 
 fn fault_list(lang: Lang, n: usize) {
     let mut app = app_neutral(lang);
-    let p = probe("ri3.faults", |ctx| crate::shell::faults::layout_frame(&mut app, ctx, n));
+    let p = probe("ri3.faults", |ctx| {
+        crate::shell::faults::layout_frame(&mut app, ctx, n)
+    });
     let tag = format!("faults {n} {lang:?}");
     assert_contract(&tag, &p, false);
 }
@@ -1209,7 +1408,9 @@ fn fault_list_ru() {
 
 fn warning_list(lang: Lang, n: usize) {
     let mut app = app_neutral(lang);
-    let p = probe("warnings", |ctx| crate::shell::warn::layout_frame(&mut app, ctx, n));
+    let p = probe("warnings", |ctx| {
+        crate::shell::warn::layout_frame(&mut app, ctx, n)
+    });
     let tag = format!("warnings {n} {lang:?}");
     assert_contract(&tag, &p, false);
     if n > 0 {
@@ -1219,7 +1420,11 @@ fn warning_list(lang: Lang, n: usize) {
     // empty: only the cross, named alike in every language (c2f4aa13e dropped the disabled
     // export), so the title and the empty note carry the language
     let ru = p.lines.iter().any(|l| has_cyrillic(&l.text));
-    assert_eq!(ru, lang == Lang::Ru, "{tag}: dialog text is not in {lang:?}");
+    assert_eq!(
+        ru,
+        lang == Lang::Ru,
+        "{tag}: dialog text is not in {lang:?}"
+    );
 }
 
 #[test]
@@ -1236,7 +1441,9 @@ fn warning_list_ru() {
 
 fn autosave(lang: Lang) {
     let mut app = app_neutral(lang);
-    let p = probe("autosave", |ctx| crate::shell::recover_win::layout_frame(&mut app, ctx));
+    let p = probe("autosave", |ctx| {
+        crate::shell::recover_win::layout_frame(&mut app, ctx)
+    });
     let tag = format!("autosave {lang:?}");
     assert_contract(&tag, &p, false);
     assert_language(&tag, &p, lang);
@@ -1289,21 +1496,41 @@ fn fixture_editor() -> Editor {
     };
     let mut ed = Editor::new_in_memory().unwrap();
     let plan = ViewKey::Plan(ed.level);
-    ed.model.template_from_view("Plans", plan, &TemplateField::ALL).unwrap();
+    ed.model
+        .template_from_view("Plans", plan, &TemplateField::ALL)
+        .unwrap();
     for (name, cat) in [("Walls only", "wall"), ("Doors only", "door")] {
-        let rule = FilterRule { param: "category".into(), op: RuleOp::Eq, value: cat.into() };
-        let spec = ViewFilterSpec { name: name.into(), rules: vec![rule], ..Default::default() };
+        let rule = FilterRule {
+            param: "category".into(),
+            op: RuleOp::Eq,
+            value: cat.into(),
+        };
+        let spec = ViewFilterSpec {
+            name: name.into(),
+            rules: vec![rule],
+            ..Default::default()
+        };
         ed.model.add_view_filter(&spec).unwrap();
     }
-    let layer = LayerSpec { material: "Brick".into(), thickness: 0.2 };
+    let layer = LayerSpec {
+        material: "Brick".into(),
+        thickness: 0.2,
+    };
     ed.model.add_wall_type("Brick 200", &[layer]).unwrap();
     let shape = MemberShape::Rect { b: 0.4, h: 0.4 };
-    ed.model.add_member_type("Column 400", &shape, "Concrete").unwrap();
+    ed.model
+        .add_member_type("Column 400", &shape, "Concrete")
+        .unwrap();
     // a seeded type may already own the row; the probe needs a stored material, not a new one
     if ed.model.material("Concrete").unwrap().id == 0 {
-        ed.model.add_material(&ddc_model::material_defaults("Concrete")).unwrap();
+        ed.model
+            .add_material(&ddc_model::material_defaults("Concrete"))
+            .unwrap();
     }
-    for (name, ptype) in [("Fire rating", ParamType::Text), ("Cost", ParamType::Number)] {
+    for (name, ptype) in [
+        ("Fire rating", ParamType::Text),
+        ("Cost", ParamType::Number),
+    ] {
         let spec = ParamSpec {
             name: name.into(),
             ptype,
@@ -1315,14 +1542,23 @@ fn fixture_editor() -> Editor {
         };
         ed.model.add_param(&spec).unwrap();
     }
-    let paint = GfxOverride { line: Some(0x33_66_99), ..Default::default() };
-    ed.model.set_object_styles(&[("wall".to_string(), paint)]).unwrap();
+    let paint = GfxOverride {
+        line: Some(0x33_66_99),
+        ..Default::default()
+    };
+    ed.model
+        .set_object_styles(&[("wall".to_string(), paint)])
+        .unwrap();
     ed
 }
 
 /// Left edges (rounded) of the controls with `role`, in drawing order.
 fn lefts(p: &Probe, role: accesskit::Role) -> Vec<i32> {
-    p.controls.iter().filter(|c| c.role == role).map(|c| c.rect.left().round() as i32).collect()
+    p.controls
+        .iter()
+        .filter(|c| c.role == role)
+        .map(|c| c.rect.left().round() as i32)
+        .collect()
 }
 
 fn view_graphics_windows(lang: Lang) {
@@ -1346,7 +1582,10 @@ fn view3d_graphics(lang: Lang) {
     for role in [accesskit::Role::CheckBox, accesskit::Role::Slider] {
         let xs = lefts(&p, role);
         assert_eq!(xs.len(), crate::view3d::CATS.len(), "{tag}: {role:?} rows");
-        assert!(xs.iter().all(|x| *x == xs[0]), "{tag}: {role:?} columns differ {xs:?}");
+        assert!(
+            xs.iter().all(|x| *x == xs[0]),
+            "{tag}: {role:?} columns differ {xs:?}"
+        );
     }
 }
 
@@ -1361,7 +1600,10 @@ fn param_editor(lang: Lang) {
         if tab == 0 {
             let xs = lefts(&p, accesskit::Role::ComboBox);
             assert_eq!(xs.len(), 4, "{tag}: one kind dropdown per parameter");
-            assert!(xs.iter().all(|x| *x == xs[0]), "{tag}: kind column differs {xs:?}");
+            assert!(
+                xs.iter().all(|x| *x == xs[0]),
+                "{tag}: kind column differs {xs:?}"
+            );
         } else {
             // three type parameters in two type columns: every column has one x
             let mut cols = lefts(&p, accesskit::Role::TextInput);
@@ -1411,11 +1653,15 @@ fn history_revert_all_ru() {
 fn cmd1_windows(lang: Lang) {
     let mut app = app_neutral(lang);
     for i in 0..12 {
-        app.ed.add_level(&format!("Level {i}"), 3.0 * (i as f64 + 1.0)).unwrap();
+        app.ed
+            .add_level(&format!("Level {i}"), 3.0 * (i as f64 + 1.0))
+            .unwrap();
     }
     for q in ["", "Level 1", "zzz"] {
         crate::view_cmds::open_goto_for_layout(q);
-        let p = probe("view_cmds.goto", |ctx| crate::view_cmds::frame(&mut app, ctx));
+        let p = probe("view_cmds.goto", |ctx| {
+            crate::view_cmds::frame(&mut app, ctx)
+        });
         let tag = format!("go to view {q:?} {lang:?}");
         assert_contract(&tag, &p, false);
         assert_language(&tag, &p, lang);
@@ -1429,7 +1675,9 @@ fn cmd1_windows(lang: Lang) {
     };
     for q in ["", "walls", bad, "walls -> height=3200"] {
         crate::query_win::open_for_layout(q);
-        let p = probe("view_cmds.query", |ctx| crate::query_win::frame(&mut app, ctx));
+        let p = probe("view_cmds.query", |ctx| {
+            crate::query_win::frame(&mut app, ctx)
+        });
         let tag = format!("query {q:?} {lang:?}");
         assert_contract(&tag, &p, false);
         assert_language(&tag, &p, lang);
@@ -1443,7 +1691,9 @@ fn cmd1_windows(lang: Lang) {
             std::fs::write(dir.join("broken.json"), "{\"v\":2}").unwrap();
         }
         crate::scripts_win::open_for_layout(Some(dir), sel);
-        let p = probe("view_cmds.scripts", |ctx| crate::scripts_win::frame(&mut app, ctx));
+        let p = probe("view_cmds.scripts", |ctx| {
+            crate::scripts_win::frame(&mut app, ctx)
+        });
         let tag = format!("scripts {sel:?} {lang:?}");
         assert_contract(&tag, &p, false);
         assert_language(&tag, &p, lang);
@@ -1465,10 +1715,14 @@ fn cmd1_windows_ru() {
 fn find_replace(lang: Lang, replace_mode: bool, levels: usize) {
     let mut app = app_neutral(lang);
     for i in 0..levels {
-        app.ed.add_level(&format!("L{i}"), 3.0 * (i as f64 + 1.0)).unwrap();
+        app.ed
+            .add_level(&format!("L{i}"), 3.0 * (i as f64 + 1.0))
+            .unwrap();
     }
     crate::find_replace::open_for_layout(replace_mode, "Office", "Lab");
-    let p = probe("find_replace.find", |ctx| crate::find_replace::frame(&mut app, ctx));
+    let p = probe("find_replace.find", |ctx| {
+        crate::find_replace::frame(&mut app, ctx)
+    });
     crate::find_replace::open_for_layout(false, "", "");
     let tag = format!("find and replace replace={replace_mode} levels={levels} {lang:?}");
     assert_contract(&tag, &p, false);
@@ -1558,7 +1812,12 @@ fn wall_type_library(lang: Lang) {
         assert_contract(&tag, &p, false);
         assert_language(&tag, &p, lang);
     }
-    for case in [tl::Case::List, tl::Case::Import, tl::Case::Purge, tl::Case::Swap] {
+    for case in [
+        tl::Case::List,
+        tl::Case::Import,
+        tl::Case::Purge,
+        tl::Case::Swap,
+    ] {
         let p = tl::layout_probe(ru, case);
         let tag = format!("wall type library {case:?} {lang:?}");
         assert_contract(&tag, &p, false);
@@ -1587,13 +1846,26 @@ fn these_dialogs_do_not_read_the_global_language() {
         ("template_win", include_str!("view_gfx_ui/template_win.rs")),
         ("replace_type", include_str!("shell/replace_type.rs")),
         ("library_win", include_str!("shell/library_win.rs")),
-        ("wall_type_editor", include_str!("shell/wall_type_editor.rs")),
+        (
+            "wall_type_editor",
+            include_str!("shell/wall_type_editor.rs"),
+        ),
         ("type_library", include_str!("shell/type_library.rs")),
     ];
     for (name, src) in files {
         let code = &src[..src.find("#[cfg(test)]\nmod tests").unwrap()];
-        for global in ["ui_is_ru", "ui_lang_now", "crate::tr(", "tr_n(", "view_gfx_ui::t", "{run, t}"] {
-            assert!(!code.contains(global), "{name} reads the global language: {global}");
+        for global in [
+            "ui_is_ru",
+            "ui_lang_now",
+            "crate::tr(",
+            "tr_n(",
+            "view_gfx_ui::t",
+            "{run, t}",
+        ] {
+            assert!(
+                !code.contains(global),
+                "{name} reads the global language: {global}"
+            );
         }
     }
 }
@@ -1638,7 +1910,10 @@ fn ai_settings_query(lang: Lang) {
     for k in ["ai_safety.auth.query", "ai_safety.auth.query_name"] {
         assert!(p.text.iter().any(|t| *t == cat.t(k)), "{tag}: {k} shown");
     }
-    assert!(!p.text.iter().any(|t| t.contains("key=")), "{tag}: no key in the address");
+    assert!(
+        !p.text.iter().any(|t| t.contains("key=")),
+        "{tag}: no key in the address"
+    );
 }
 
 #[test]
@@ -1659,8 +1934,14 @@ fn ai_settings_held(lang: Lang) {
     assert_contract(&tag, &p, false);
     assert_language(&tag, &p, lang);
     let note = Catalog::new(lang).t("ai.settings.key_held");
-    assert!(p.text.iter().any(|t| *t == note), "{tag}: the note is shown");
-    assert!(!p.text.iter().any(|t| t.contains("SECRET")), "{tag}: no key in clear");
+    assert!(
+        p.text.iter().any(|t| *t == note),
+        "{tag}: the note is shown"
+    );
+    assert!(
+        !p.text.iter().any(|t| t.contains("SECRET")),
+        "{tag}: no key in clear"
+    );
 }
 
 #[test]
@@ -1675,7 +1956,11 @@ fn ai_settings_held_ru() {
 
 fn ai_panel(lang: Lang, connected: bool) {
     let p = crate::ai::ui::tests_states::layout_probe(lang, connected);
-    assert_contract(&format!("ai_panel {lang:?} connected={connected}"), &p, false);
+    assert_contract(
+        &format!("ai_panel {lang:?} connected={connected}"),
+        &p,
+        false,
+    );
 }
 
 /// Not connected: the message is said once, the one primary action is there, no dead composer.
@@ -1683,17 +1968,31 @@ fn ai_panel_not_connected_once(lang: Lang) {
     let p = crate::ai::ui::tests_states::layout_probe(lang, false);
     let cat = Catalog::new(lang);
     let said = |k: &str| p.text.iter().filter(|t| t.as_str() == cat.t(k)).count();
-    assert_eq!(said("ai.state.no_profile"), 1, "{lang:?}: not connected is said once");
-    assert_eq!(said("ai.composer.hint_off"), 0, "{lang:?}: no composer placeholder");
+    assert_eq!(
+        said("ai.state.no_profile"),
+        1,
+        "{lang:?}: not connected is said once"
+    );
+    assert_eq!(
+        said("ai.composer.hint_off"),
+        0,
+        "{lang:?}: no composer placeholder"
+    );
     let connect = cat.t("ai.state.no_profile.action");
     let n = p.controls.iter().filter(|c| c.label == connect).count();
     assert_eq!(n, 1, "{lang:?}: one connect action");
-    assert!(!p.controls.iter().any(is_text_field), "{lang:?}: an input while disconnected");
+    assert!(
+        !p.controls.iter().any(is_text_field),
+        "{lang:?}: an input while disconnected"
+    );
 }
 
 /// A one-line field or the composer, which takes several lines and says so to screen readers.
 fn is_text_field(c: &Control) -> bool {
-    matches!(c.role, accesskit::Role::TextInput | accesskit::Role::MultilineTextInput)
+    matches!(
+        c.role,
+        accesskit::Role::TextInput | accesskit::Role::MultilineTextInput
+    )
 }
 
 /// Not connected with an error: the error is said once above the one connect action.
@@ -1706,10 +2005,17 @@ fn ai_panel_not_connected_error(lang: Lang) {
     let said = p.text.iter().filter(|t| **t == title).count();
     assert_eq!(said, 1, "{tag}: the error is said once");
     let connect = cat.t("ai.state.no_profile.action");
-    assert_eq!(p.controls.iter().filter(|c| c.label == connect).count(), 1, "{tag}: connect");
+    assert_eq!(
+        p.controls.iter().filter(|c| c.label == connect).count(),
+        1,
+        "{tag}: connect"
+    );
     let top = |s: &str| p.spans.iter().find(|(t, _)| t == s).map(|(_, r)| r.top());
     let card = top(&cat.t("ai.state.no_profile")).expect("the connect card");
-    assert!(top(&title).expect("the error") < card, "{tag}: the error sits above the card");
+    assert!(
+        top(&title).expect("the error") < card,
+        "{tag}: the error sits above the card"
+    );
 }
 
 #[test]
@@ -1748,10 +2054,21 @@ fn ai_card_values(lang: Lang) {
     let tag = format!("ai_card_values {lang:?}");
     assert_contract(&tag, &p, false);
     let cat = Catalog::new(lang);
-    let fields = p.controls.iter().filter(|c| c.role == accesskit::Role::TextInput).count();
-    assert!(fields >= 3, "{tag}: the expanded wall's values are fields ({fields})");
+    let fields = p
+        .controls
+        .iter()
+        .filter(|c| c.role == accesskit::Role::TextInput)
+        .count();
+    assert!(
+        fields >= 3,
+        "{tag}: the expanded wall's values are fields ({fields})"
+    );
     let apply = cat.t("ai.plan.apply_updated");
-    assert_eq!(p.controls.iter().filter(|c| c.label == apply).count(), 1, "{tag}: Apply");
+    assert_eq!(
+        p.controls.iter().filter(|c| c.label == apply).count(),
+        1,
+        "{tag}: Apply"
+    );
 }
 
 #[test]
@@ -1774,7 +2091,11 @@ fn ai_card_value_choice(lang: Lang) {
     // "Keep {agent}" is matched by the text before the agent's value
     for key in ["ai.value.use_mine", "ai.value.keep_agent"] {
         let label = cat.tf(key, &[("mine", "7"), ("agent", "")]);
-        let n = p.controls.iter().filter(|c| c.label.starts_with(label.trim())).count();
+        let n = p
+            .controls
+            .iter()
+            .filter(|c| c.label.starts_with(label.trim()))
+            .count();
         assert_eq!(n, 1, "{tag}: {key} is one labelled control");
     }
 }
@@ -1806,21 +2127,34 @@ fn ai_access(lang: Lang, on: bool) {
     let close = ddc_ui::Catalog::new(lang).t("dlg.close");
     assert_footer(&tag, &p, &[close]);
     let token = crate::tr_in(lang, "mcp.set.new", &[]);
-    assert_eq!(p.controls.iter().any(|c| c.label == token), on, "{tag}: new token button");
+    assert_eq!(
+        p.controls.iter().any(|c| c.label == token),
+        on,
+        "{tag}: new token button"
+    );
     if on {
         // no switch for agent writes: one line says they wait for the person, inside the window
         let drafts = crate::tr_in(lang, "agent_draft.set.drafts", &[]);
         let inner = p.inner.expect("window drawn");
         let span = p.spans.iter().find(|(t, _)| *t == drafts);
         let (_, r) = span.unwrap_or_else(|| panic!("{tag}: drafts line cut or missing"));
-        assert!(r.max.x <= inner.max.x + EPS, "{tag}: drafts line past the window");
+        assert!(
+            r.max.x <= inner.max.x + EPS,
+            "{tag}: drafts line past the window"
+        );
         let stem = match lang {
             Lang::Ru => "\u{43f}\u{440}\u{438}\u{43c}\u{435}\u{43d}",
             _ => "apply",
         };
-        assert!(drafts.contains(stem), "{tag}: the line names the person's apply");
+        assert!(
+            drafts.contains(stem),
+            "{tag}: the line names the person's apply"
+        );
         let confirm = crate::tr_in(lang, "mcp.set.confirm", &[]);
-        assert!(!p.controls.iter().any(|c| c.label == confirm), "{tag}: no policy switch");
+        assert!(
+            !p.controls.iter().any(|c| c.label == confirm),
+            "{tag}: no policy switch"
+        );
     }
 }
 
@@ -1869,10 +2203,14 @@ fn ai_audit_ru() {
 fn licenses(lang: Lang) {
     let app = app_in(lang);
     crate::shell::licenses_win::open_window();
-    let p = probe("licenses", |ctx| crate::shell::licenses_win::frame(&app, ctx));
+    let p = probe("licenses", |ctx| {
+        crate::shell::licenses_win::frame(&app, ctx)
+    });
     assert_contract(&format!("licenses {lang:?}"), &p, false);
     assert!(
-        p.controls.iter().any(|c| c.role == accesskit::Role::TextInput),
+        p.controls
+            .iter()
+            .any(|c| c.role == accesskit::Role::TextInput),
         "the search field is a control of the window"
     );
 }
@@ -1901,7 +2239,9 @@ fn outline_cleanup(lang: Lang) {
         };
         let tag = format!("outline cleanup {host:?} {lang:?}");
         let mut got = None;
-        let pr = probe_id(modal_id("spike1.clean"), |ctx| got = got.or(modal(ctx, &p, ru)));
+        let pr = probe_id(modal_id("spike1.clean"), |ctx| {
+            got = got.or(modal(ctx, &p, ru))
+        });
         assert_contract(&tag, &pr, false);
         assert_language(&tag, &pr, lang);
         assert_eq!(got, None, "{tag}: drawing never answers");
@@ -1927,7 +2267,9 @@ fn legends(lang: Lang, filled: bool) {
         app.ed.model.add_legend("A", 100.0).unwrap();
     }
     crate::annot_text::h_legend(&mut app);
-    let p = probe("annot.legend", |ctx| crate::annot_text::window(ctx, &mut app.ed, lang));
+    let p = probe("annot.legend", |ctx| {
+        crate::annot_text::window(ctx, &mut app.ed, lang)
+    });
     assert_contract(&format!("legends {lang:?} filled={filled}"), &p, false);
 }
 
@@ -1967,7 +2309,11 @@ fn design_options_checks(lang: Lang) {
         let tag = format!("design options {lang:?} empty={empty} selected={selected}");
         assert_contract(&tag, &p, false);
         assert_language(&tag, &p, lang);
-        let unnamed: Vec<_> = p.controls.iter().filter(|c| c.label.trim().is_empty()).collect();
+        let unnamed: Vec<_> = p
+            .controls
+            .iter()
+            .filter(|c| c.label.trim().is_empty())
+            .collect();
         assert!(unnamed.is_empty(), "{tag}: unnamed controls {unnamed:?}");
         let cat = Catalog::new(lang);
         let count = |key: &str, name: &str| {
@@ -1980,18 +2326,28 @@ fn design_options_checks(lang: Lang) {
         if empty {
             continue;
         }
-        for key in ["options.show_plan", "options.show_3d", "options.primary_named"] {
+        for key in [
+            "options.show_plan",
+            "options.show_3d",
+            "options.primary_named",
+        ] {
             assert_eq!(count(key, "Option 1"), 1, "{tag}: {key} for Option 1");
         }
         let add_sel = cat.t("options.add_selection");
         let rows = p.controls.iter().filter(|c| c.label == add_sel).count();
         assert_eq!(rows, 3, "{tag}: one quiet Add selection per option");
         let more = cat.tf("options.more", &[("name", "Option 1")]);
-        assert!(p.controls.iter().any(|c| c.label == more), "{tag}: overflow button");
+        assert!(
+            p.controls.iter().any(|c| c.label == more),
+            "{tag}: overflow button"
+        );
         // accept and delete live in the overflow menu, not as row buttons
         for key in ["options.accept", "options.delete"] {
             let l = cat.t(key);
-            assert!(!p.controls.iter().any(|c| c.label == l), "{tag}: row button {key}");
+            assert!(
+                !p.controls.iter().any(|c| c.label == l),
+                "{tag}: row button {key}"
+            );
         }
     }
 }
@@ -2012,7 +2368,10 @@ fn norm_checks(lang: Lang) {
     use ddc_model::{LayerSpec, OpeningSpec, WallSpec};
     let mut m = ddc_model::Model::open(":memory:").unwrap();
     let level = m.add_level("L1", 0.0).unwrap();
-    let layer = [LayerSpec { material: "Brick".into(), thickness: 0.2 }];
+    let layer = [LayerSpec {
+        material: "Brick".into(),
+        thickness: 0.2,
+    }];
     let wt = m.add_wall_type("W200", &layer).unwrap();
     let spec = WallSpec {
         a: (0.0, 0.0),
@@ -2024,12 +2383,23 @@ fn norm_checks(lang: Lang) {
         offset0: None,
     };
     let wall = m.add_wall(&spec).unwrap();
-    let door = OpeningSpec { along: 2.0, width: 0.7, sill: 0.0, height: 2.1, kind: "door".into() };
+    let door = OpeningSpec {
+        along: 2.0,
+        width: 0.7,
+        sill: 0.0,
+        height: 2.1,
+        kind: "door".into(),
+    };
     let d = m.add_opening(wall, &door).unwrap();
-m.ensure_norm_params().unwrap();
+    m.ensure_norm_params().unwrap();
     let pid = m.param_by_name("EvacuationExit").unwrap().unwrap().id;
     let yes = Some(ddc_model::PVal::Bool(true));
-    let set = ddc_model::ParamSet { param: pid, kind: "opening".into(), id: d, value: yes };
+    let set = ddc_model::ParamSet {
+        param: pid,
+        kind: "opening".into(),
+        id: d,
+        value: yes,
+    };
     m.set_param_values(&[set]).unwrap();
     let cat = Catalog::new(lang);
     for (ran, missing) in [(false, false), (true, false), (false, true)] {
@@ -2039,7 +2409,10 @@ m.ensure_norm_params().unwrap();
             crate::ai::ui::norms::Norms::default()
         };
         if missing {
-            nm.missing = ddc_model::checks::norms::NORM_PARAMS.iter().map(|p| p.0).collect();
+            nm.missing = ddc_model::checks::norms::NORM_PARAMS
+                .iter()
+                .map(|p| p.0)
+                .collect();
         }
         let key = format!("t.norms.{ran}.{missing}");
         let mut th = Theme::new(Mode::Dark, Density::Compact);
@@ -2056,11 +2429,22 @@ m.ensure_norm_params().unwrap();
         let tag = format!("norm checks {lang:?} ran={ran} missing={missing}");
         assert_contract(&tag, &p, false);
         let run = cat.t(if ran { "norms.run_again" } else { "norms.run" });
-        assert!(p.controls.iter().any(|c| c.label == run), "{tag}: run button");
+        assert!(
+            p.controls.iter().any(|c| c.label == run),
+            "{tag}: run button"
+        );
         let export = cat.t("norms.export_xlsx");
-        assert_eq!(p.controls.iter().any(|c| c.label == export), ran, "{tag}: export button");
+        assert_eq!(
+            p.controls.iter().any(|c| c.label == export),
+            ran,
+            "{tag}: export button"
+        );
         let add = cat.t("norms.fields_add");
-        assert_eq!(p.controls.iter().any(|c| c.label == add), missing, "{tag}: add button");
+        assert_eq!(
+            p.controls.iter().any(|c| c.label == add),
+            missing,
+            "{tag}: add button"
+        );
     }
 }
 
@@ -2076,15 +2460,16 @@ fn norm_checks_ru() {
 
 #[test]
 fn probe_sees_a_control_cut_by_a_narrow_window() {
-    let p = probe("t.layout.narrow", |ctx| {
-        crate::ui_kit::Dialog::new("t.layout.narrow", "T", crate::ui_kit::DialogSize::Form)
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    ui.add_space(2000.0); // design-lint: data (overflow probe)
-                    let _ = ui.button("Save"); // design-lint: widget (probe fixture)
+    let p =
+        probe("t.layout.narrow", |ctx| {
+            crate::ui_kit::Dialog::new("t.layout.narrow", "T", crate::ui_kit::DialogSize::Form)
+                .show(ctx, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.add_space(2000.0); // design-lint: data (overflow probe)
+                        let _ = ui.button("Save"); // design-lint: widget (probe fixture)
+                    });
                 });
-            });
-    });
+        });
     assert!(
         !violations(&p, false).is_empty(),
         "a button far past the window edge was not reported"
@@ -2095,25 +2480,29 @@ fn probe_sees_a_control_cut_by_a_narrow_window() {
 #[test]
 fn probe_tells_a_cut_footer_from_a_scrolled_row() {
     let draw = |ctx: &egui::Context, key: &str, footer: bool| {
-        crate::ui_kit::Dialog::new(key, "T", crate::ui_kit::DialogSize::Tool).stable().show(
-            ctx,
-            |ui| {
+        crate::ui_kit::Dialog::new(key, "T", crate::ui_kit::DialogSize::Tool)
+            .stable()
+            .show(ctx, |ui| {
                 if footer {
                     ui.add_space(ui.available_height()); // design-lint: data (overflow probe)
                     let _ = ui.button("Save"); // design-lint: widget (probe fixture)
                     return;
                 }
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    for i in 0..200 {
-                        // design-lint: widget (probe fixture)
-                        let _ = ui.button(format!("Row {i}")); // design-lint: widget (probe)
-                    }
-                });
-            },
-        );
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        for i in 0..200 {
+                            // design-lint: widget (probe fixture)
+                            let _ = ui.button(format!("Row {i}")); // design-lint: widget (probe)
+                        }
+                    });
+            });
     };
     let cut = probe("t.layout.cut", |ctx| draw(ctx, "t.layout.cut", true));
-    assert!(!violations(&cut, false).is_empty(), "a footer below the window was not reported");
+    assert!(
+        !violations(&cut, false).is_empty(),
+        "a footer below the window was not reported"
+    );
     let rows = probe("t.layout.rows", |ctx| draw(ctx, "t.layout.rows", false));
     assert_contract("scrolled rows", &rows, false);
 }
@@ -2122,7 +2511,9 @@ fn probe_tells_a_cut_footer_from_a_scrolled_row() {
 /// Only a recorded scroll viewport may hide it; a plain nested clip is a cut row.
 #[test]
 fn nested_clip_hides_a_row_only_when_it_scrolls() {
-    let r = |x0: f32, y0: f32, x1: f32, y1: f32| egui::Rect::from_min_max((x0, y0).into(), (x1, y1).into());
+    let r = |x0: f32, y0: f32, x1: f32, y1: f32| {
+        egui::Rect::from_min_max((x0, y0).into(), (x1, y1).into())
+    };
     let (win, body) = (r(0.0, 0.0, 300.0, 200.0), r(0.0, 40.0, 300.0, 150.0));
     let (a, b) = (r(10.0, 100.0, 100.0, 150.0), r(10.0, 150.0, 100.0, 210.0));
     let ctl = |label: &str, rect, id| Control {
@@ -2139,10 +2530,20 @@ fn nested_clip_hides_a_row_only_when_it_scrolls() {
         clips: vec![(r(10.0, 4.0, 100.0, 20.0), win), (a, body), (b, body)],
         ..Probe::default()
     };
-    let cut = |p: &Probe| violations(p, false).iter().any(|v| v.contains("\"B\"") && v.contains("vertically"));
-    assert!(cut(&p), "a row hidden by a nested non-scroll clip was not reported");
+    let cut = |p: &Probe| {
+        violations(p, false)
+            .iter()
+            .any(|v| v.contains("\"B\"") && v.contains("vertically"))
+    };
+    assert!(
+        cut(&p),
+        "a row hidden by a nested non-scroll clip was not reported"
+    );
     p.scrolls = vec![body];
-    assert!(!cut(&p), "a row scrolled out of a recorded viewport was reported");
+    assert!(
+        !cut(&p),
+        "a row scrolled out of a recorded viewport was reported"
+    );
 }
 
 /// A number cut at the side of its clip is a fault, unless the clip is the side of a recorded
@@ -2150,7 +2551,9 @@ fn nested_clip_hides_a_row_only_when_it_scrolls() {
 /// on the side the viewport does not end on.
 #[test]
 fn number_cut_sideways_is_excused_only_by_a_sideways_scroll() {
-    let r = |x0: f32, y0: f32, x1: f32, y1: f32| egui::Rect::from_min_max((x0, y0).into(), (x1, y1).into());
+    let r = |x0: f32, y0: f32, x1: f32, y1: f32| {
+        egui::Rect::from_min_max((x0, y0).into(), (x1, y1).into())
+    };
     let view = r(100.0, 50.0, 400.0, 200.0);
     let line = |x0: f32, x1: f32| Line {
         text: "12.00".into(),
@@ -2162,21 +2565,40 @@ fn number_cut_sideways_is_excused_only_by_a_sideways_scroll() {
         top: None,
         hidden: false,
     };
-    let cut = |p: &Probe| row_faults(p, false).iter().any(|v| v.contains("cut sideways"));
-    let mut p = Probe { lines: vec![line(380.0, 420.0)], ..Probe::default() };
+    let cut = |p: &Probe| {
+        row_faults(p, false)
+            .iter()
+            .any(|v| v.contains("cut sideways"))
+    };
+    let mut p = Probe {
+        lines: vec![line(380.0, 420.0)],
+        ..Probe::default()
+    };
     assert!(cut(&p), "a number past the clip was not reported");
     p.scrolls = vec![view];
     assert!(cut(&p), "a vertical viewport excused a sideways cut");
     p.hscrolls = vec![r(100.0, 40.0, 400.0, 210.0)];
-    assert!(!cut(&p), "a number at the side of a wide table was reported");
+    assert!(
+        !cut(&p),
+        "a number at the side of a wide table was reported"
+    );
     p.hscrolls = vec![r(100.0, 40.0, 500.0, 210.0)];
     assert!(cut(&p), "a cut short of the viewport side was excused");
     // a row under the rows' own vertical scroll keeps the parent's clip top and bottom
     let tall = r(100.0, 0.0, 400.0, 300.0);
-    let low = |y: f32| Line { rect: r(380.0, y, 420.0, y + 16.0), clip: tall, view: tall, mid: y + 8.0, ..line(380.0, 420.0) };
+    let low = |y: f32| Line {
+        rect: r(380.0, y, 420.0, y + 16.0),
+        clip: tall,
+        view: tall,
+        mid: y + 8.0,
+        ..line(380.0, 420.0)
+    };
     p.hscrolls = vec![r(100.0, 40.0, 400.0, 210.0)];
     p.lines = vec![low(190.0)];
-    assert!(!cut(&p), "a totals row at the side of a wide table was reported");
+    assert!(
+        !cut(&p),
+        "a totals row at the side of a wide table was reported"
+    );
     p.lines = vec![low(250.0)];
     assert!(cut(&p), "a number below the wide table was excused");
 }
@@ -2267,7 +2689,11 @@ fn xlsx_footer_toggle(lang: Lang, no_base: bool) {
     use crate::shell::xlsx_win::XlsxPreview;
     let ru = lang == Lang::Ru;
     let mut app = app_in(lang);
-    let tag = format!("ddc_layout_xlf_{}_{:?}_{no_base}.xlsx", std::process::id(), lang);
+    let tag = format!(
+        "ddc_layout_xlf_{}_{:?}_{no_base}.xlsx",
+        std::process::id(),
+        lang
+    );
     let path = std::env::temp_dir().join(tag);
     ddc_io::xlsx::export_xlsx_units(&app.ed.model, &path, ddc_io::xlsx::Units::Metric).unwrap();
     let mut pv = XlsxPreview::load(&mut app.ed.model, &path, true).unwrap();
@@ -2282,10 +2708,15 @@ fn xlsx_footer_toggle(lang: Lang, no_base: bool) {
         old: String::new(),
         new: "1".into(),
     });
-    pv.report.removed.push(ddc_io::xlsx::Removed { sheet: "Walls".into(), id: 5 });
+    pv.report.removed.push(ddc_io::xlsx::Removed {
+        sheet: "Walls".into(),
+        id: 5,
+    });
     pv.report.no_base = no_base;
     app.xlsx = Some(pv);
-    let p = probe("xlsx_preview", |ctx| crate::shell::xlsx_win::layout_frame(&mut app, ctx));
+    let p = probe("xlsx_preview", |ctx| {
+        crate::shell::xlsx_win::layout_frame(&mut app, ctx)
+    });
     let label = crate::tr_str(ru, "xlsx_delete.delete_missing");
     let boxed = p
         .controls
@@ -2300,15 +2731,31 @@ fn xlsx_footer_toggle(lang: Lang, no_base: bool) {
         .expect("cancel button");
     let dy = (boxed.rect.center().y - cancel.rect.center().y).abs();
     assert!(dy <= 1.0, "{lang:?}: footer is one row, dy={dy}");
-    assert!(boxed.rect.right() <= cancel.rect.left(), "{lang:?}: checkbox left of the buttons");
+    assert!(
+        boxed.rect.right() <= cancel.rect.left(),
+        "{lang:?}: checkbox left of the buttons"
+    );
     let note = crate::tr_str(ru, "xlw.one_undo_step_ctrl_z");
     if let Some((_, r)) = p.spans.iter().find(|(t, _)| t == note) {
         let dn = (r.center().y - cancel.rect.center().y).abs();
-        assert!(dn <= 1.5, "{lang:?}: note on the buttons' centre line, dn={dn}");
-        assert!(r.left() >= boxed.rect.right() - EPS, "{lang:?}: note right of the checkbox");
-        assert!(r.right() <= cancel.rect.left() + EPS, "{lang:?}: note left of the buttons");
+        assert!(
+            dn <= 1.5,
+            "{lang:?}: note on the buttons' centre line, dn={dn}"
+        );
+        assert!(
+            r.left() >= boxed.rect.right() - EPS,
+            "{lang:?}: note right of the checkbox"
+        );
+        assert!(
+            r.right() <= cancel.rect.left() + EPS,
+            "{lang:?}: note left of the buttons"
+        );
     }
-    assert_contract(&format!("xlsx_footer_toggle {lang:?} no_base={no_base}"), &p, false);
+    assert_contract(
+        &format!("xlsx_footer_toggle {lang:?} no_base={no_base}"),
+        &p,
+        false,
+    );
 }
 
 #[test]
@@ -2327,7 +2774,11 @@ fn xlsx_footer_toggle_ru() {
 fn xlsx_preview_long(lang: Lang) {
     use crate::shell::xlsx_win::XlsxPreview;
     let mut app = app_in(lang);
-    let path = std::env::temp_dir().join(format!("ddc_layout_xl_long_{}_{:?}.xlsx", std::process::id(), lang));
+    let path = std::env::temp_dir().join(format!(
+        "ddc_layout_xl_long_{}_{:?}.xlsx",
+        std::process::id(),
+        lang
+    ));
     ddc_io::xlsx::export_xlsx_units(&app.ed.model, &path, ddc_io::xlsx::Units::Metric).unwrap();
     let mut pv = XlsxPreview::load(&mut app.ed.model, &path, true).unwrap();
     // load() of a book equal to the model shows the linked card, not this window
@@ -2352,7 +2803,9 @@ fn xlsx_preview_long(lang: Lang) {
         });
     }
     app.xlsx = Some(pv);
-    let p = probe("xlsx_preview", |ctx| crate::shell::xlsx_win::layout_frame(&mut app, ctx));
+    let p = probe("xlsx_preview", |ctx| {
+        crate::shell::xlsx_win::layout_frame(&mut app, ctx)
+    });
     assert_contract(&format!("xlsx_preview_long {lang:?}"), &p, false);
 }
 
@@ -2395,7 +2848,10 @@ fn xlsx_idle_then_changes(lang: Lang, screen: (f32, f32), saved: Option<[f32; 4]
     use crate::shell::xlsx_win::PREVIEW_WORK_GEOM;
     let tag = format!("{lang:?} {screen:?} saved={}", saved.is_some());
     let mut app = app_in(lang);
-    xl_preview(&mut app, &format!("idle_then_{lang:?}_{}_{}", screen.0, saved.is_some()));
+    xl_preview(
+        &mut app,
+        &format!("idle_then_{lang:?}_{}_{}", screen.0, saved.is_some()),
+    );
     crate::ui_kit::forget_geometry("xlsx_preview");
     crate::ui_kit::forget_geometry(PREVIEW_WORK_GEOM);
     if let Some(g) = saved {
@@ -2428,19 +2884,43 @@ fn xlsx_idle_then_changes(lang: Lang, screen: (f32, f32), saved: Option<[f32; 4]
     let work_geom = crate::ui_kit::saved_geometry(PREVIEW_WORK_GEOM);
     crate::ui_kit::forget_geometry("xlsx_preview");
     crate::ui_kit::forget_geometry(PREVIEW_WORK_GEOM);
-    assert!(work.height() > idle.height() + 100.0, "{tag}: {idle:?} -> {work:?}");
-    assert!(work.width() > idle.width() + 50.0, "{tag}: {idle:?} -> {work:?}");
-    assert!((work.min.x - idle.min.x).abs() < 1.0, "{tag}: left edge kept");
+    assert!(
+        work.height() > idle.height() + 100.0,
+        "{tag}: {idle:?} -> {work:?}"
+    );
+    assert!(
+        work.width() > idle.width() + 50.0,
+        "{tag}: {idle:?} -> {work:?}"
+    );
+    assert!(
+        (work.min.x - idle.min.x).abs() < 1.0,
+        "{tag}: left edge kept"
+    );
     let scr = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(screen.0, screen.1));
-    assert!(scr.expand(EPS).contains_rect(work), "{tag}: {work:?} leaves the screen");
+    assert!(
+        scr.expand(EPS).contains_rect(work),
+        "{tag}: {work:?} leaves the screen"
+    );
     if let Some(g) = saved {
-        assert!(work.width() > g[2] + 50.0, "{tag}: the idle size was reused: {work:?}");
-        assert!(work.height() > g[3] + 100.0, "{tag}: the idle size was reused: {work:?}");
-        assert!((idle.min.x - g[0]).abs() < 1.0, "{tag}: idle form ignores its saved spot");
+        assert!(
+            work.width() > g[2] + 50.0,
+            "{tag}: the idle size was reused: {work:?}"
+        );
+        assert!(
+            work.height() > g[3] + 100.0,
+            "{tag}: the idle size was reused: {work:?}"
+        );
+        assert!(
+            (idle.min.x - g[0]).abs() < 1.0,
+            "{tag}: idle form ignores its saved spot"
+        );
     }
     // opening never writes geometry; each class keeps only what its own drag stored
     assert_eq!(idle_geom, saved, "{tag}: idle geometry changed");
-    assert_eq!(work_geom, None, "{tag}: workspace geometry written without a drag");
+    assert_eq!(
+        work_geom, None,
+        "{tag}: workspace geometry written without a drag"
+    );
 }
 
 #[test]
@@ -2478,9 +2958,14 @@ fn xlsx_no_project_visible(lang: Lang) {
     let pv = app.xlsx.as_mut().unwrap();
     pv.report.changes.push(one_change());
     pv.report.no_project = true;
-    let p = probe("xlsx_preview", |ctx| crate::shell::xlsx_win::layout_frame(&mut app, ctx));
+    let p = probe("xlsx_preview", |ctx| {
+        crate::shell::xlsx_win::layout_frame(&mut app, ctx)
+    });
     let line = crate::tr_str(ru, "xlsx_project.no_project");
-    assert!(p.text.iter().any(|t| t.as_str() == line), "{lang:?}: no_project line missing");
+    assert!(
+        p.text.iter().any(|t| t.as_str() == line),
+        "{lang:?}: no_project line missing"
+    );
     assert_contract(&format!("xlsx_no_project {lang:?}"), &p, false);
 }
 
@@ -2508,7 +2993,9 @@ struct XlCase {
 fn xlsx_case(lang: Lang, screen: (f32, f32), case: &XlCase, tag: &str) -> Probe {
     let mut app = xlsx_app(lang, case, tag);
     let id = egui::Id::new(("ddc.dialog", "xlsx_preview"));
-    probe_on(id, screen, |ctx| crate::shell::xlsx_win::layout_frame(&mut app, ctx))
+    probe_on(id, screen, |ctx| {
+        crate::shell::xlsx_win::layout_frame(&mut app, ctx)
+    })
 }
 
 /// Name of the proposed column `i` of `case`.
@@ -2524,7 +3011,11 @@ fn xl_case_column(case: &XlCase, i: usize) -> String {
 fn xlsx_app(lang: Lang, case: &XlCase, tag: &str) -> EditorApp {
     use crate::shell::xlsx_win::XlsxPreview;
     let mut app = app_in(lang);
-    let file = format!("ddc_layout_xlw_{}_{:?}_{tag}.xlsx", std::process::id(), lang);
+    let file = format!(
+        "ddc_layout_xlw_{}_{:?}_{tag}.xlsx",
+        std::process::id(),
+        lang
+    );
     let path = std::env::temp_dir().join(file);
     ddc_io::xlsx::export_xlsx_units(&app.ed.model, &path, ddc_io::xlsx::Units::Metric).unwrap();
     let mut pv = XlsxPreview::load(&mut app.ed.model, &path, true).unwrap();
@@ -2577,7 +3068,11 @@ fn xlsx_app(lang: Lang, case: &XlCase, tag: &str) -> EditorApp {
             values: vec![],
             accept: false,
             // long cases: the last column's rows were all refused (disabled tick and its note)
-            refused: if case.long && i + 1 == case.proposals { vec![7, 12] } else { vec![] },
+            refused: if case.long && i + 1 == case.proposals {
+                vec![7, 12]
+            } else {
+                vec![]
+            },
         });
     }
     pv.report.no_base = case.no_base;
@@ -2601,7 +3096,10 @@ fn xlsx_rows(p: &Probe, n: usize) -> usize {
 }
 
 fn checkboxes(p: &Probe) -> usize {
-    p.controls.iter().filter(|c| c.role == accesskit::Role::CheckBox).count()
+    p.controls
+        .iter()
+        .filter(|c| c.role == accesskit::Role::CheckBox)
+        .count()
 }
 
 /// Workspace preview: the table keeps at least 12 rows at 1280x720 whatever is folded above it,
@@ -2610,10 +3108,28 @@ fn xlsx_workspace(lang: Lang) {
     let ru = lang == Lang::Ru;
     let cancel_label = crate::tr_str(ru, "xlw.cancel");
     let screen = (1280.0, 720.0);
-    let heavy = XlCase { changes: 30, no_base: true, proposals: 1, issues: 3, long: false };
-    let long = XlCase { long: true, ..heavy };
-    let quiet = XlCase { changes: 30, no_base: false, proposals: 1, issues: 0, long: false };
-    let bare = XlCase { proposals: 0, ..quiet };
+    let heavy = XlCase {
+        changes: 30,
+        no_base: true,
+        proposals: 1,
+        issues: 3,
+        long: false,
+    };
+    let long = XlCase {
+        long: true,
+        ..heavy
+    };
+    let quiet = XlCase {
+        changes: 30,
+        no_base: false,
+        proposals: 1,
+        issues: 0,
+        long: false,
+    };
+    let bare = XlCase {
+        proposals: 0,
+        ..quiet
+    };
     let word = if ru {
         "\u{41a} \u{41f}\u{420}\u{41e}\u{412}\u{415}\u{420}\u{41a}\u{415}"
     } else {
@@ -2624,8 +3140,14 @@ fn xlsx_workspace(lang: Lang) {
         let p = xlsx_case(lang, screen, case, name);
         assert_contract(&format!("xlsx_workspace {name} {lang:?}"), &p, false);
         let rows = xlsx_rows(&p, case.changes);
-        assert!(rows >= 12, "{lang:?} {name}: only {rows} table rows are visible");
-        assert!(p.text.iter().any(|t| t.contains(word)), "{lang:?} {name}: no disclosure");
+        assert!(
+            rows >= 12,
+            "{lang:?} {name}: only {rows} table rows are visible"
+        );
+        assert!(
+            p.text.iter().any(|t| t.contains(word)),
+            "{lang:?} {name}: no disclosure"
+        );
         let cancel = p
             .controls
             .iter()
@@ -2642,9 +3164,19 @@ fn xlsx_workspace(lang: Lang) {
     let q = xlsx_case(lang, screen, &quiet, "quiet");
     let b = xlsx_case(lang, screen, &bare, "bare");
     assert_contract(&format!("xlsx_workspace quiet {lang:?}"), &q, false);
-    assert!(xlsx_rows(&q, 30) >= 12, "{lang:?}: quiet preview shows too few rows");
-    assert_eq!(checkboxes(&q), checkboxes(&b), "{lang:?}: quiet disclosure must stay closed");
-    assert!(open_boxes > checkboxes(&q), "{lang:?}: blocking items must open the disclosure");
+    assert!(
+        xlsx_rows(&q, 30) >= 12,
+        "{lang:?}: quiet preview shows too few rows"
+    );
+    assert_eq!(
+        checkboxes(&q),
+        checkboxes(&b),
+        "{lang:?}: quiet disclosure must stay closed"
+    );
+    assert!(
+        open_boxes > checkboxes(&q),
+        "{lang:?}: blocking items must open the disclosure"
+    );
 }
 
 #[test]
@@ -2659,7 +3191,13 @@ fn xlsx_workspace_ru() {
 
 /// No changes at all: the compact empty card, no disclosure, nothing clipped.
 fn xlsx_workspace_none(lang: Lang) {
-    let none = XlCase { changes: 0, no_base: false, proposals: 0, issues: 0, long: false };
+    let none = XlCase {
+        changes: 0,
+        no_base: false,
+        proposals: 0,
+        issues: 0,
+        long: false,
+    };
     let p = xlsx_case(lang, SCREEN, &none, "none");
     assert_contract(&format!("xlsx_workspace none {lang:?}"), &p, false);
 }
@@ -2676,7 +3214,13 @@ fn xlsx_workspace_none_ru() {
 
 /// Narrow and short window: every control stays inside it, in both languages.
 fn xlsx_workspace_narrow(lang: Lang) {
-    let many = XlCase { changes: 30, no_base: true, proposals: 1, issues: 3, long: true };
+    let many = XlCase {
+        changes: 30,
+        no_base: true,
+        proposals: 1,
+        issues: 3,
+        long: true,
+    };
     let p = xlsx_case(lang, (640.0, 560.0), &many, "narrow");
     assert_contract(&format!("xlsx_workspace narrow {lang:?}"), &p, false);
 }
@@ -2694,7 +3238,13 @@ fn xlsx_workspace_narrow_ru() {
 /// A short table leaves its room to the open "to check" disclosure: the new-column heading under
 /// the no-comparison card is drawn whole, not cut by the disclosure's scroll edge.
 fn xlsx_short_table_check(lang: Lang) {
-    let short = XlCase { changes: 4, no_base: true, proposals: 1, issues: 0, long: false };
+    let short = XlCase {
+        changes: 4,
+        no_base: true,
+        proposals: 1,
+        issues: 0,
+        long: false,
+    };
     let p = xlsx_case(lang, (1600.0, 1000.0), &short, "short");
     let tag = format!("xlsx_workspace short {lang:?}");
     assert_contract(&tag, &p, false);
@@ -2707,7 +3257,10 @@ fn xlsx_short_table_check(lang: Lang) {
     let whole = p.clips.iter().any(|(b, clip)| {
         (b.center() - r.center()).length() < 4.0 && clip.contains_rect(r.shrink(1.0))
     });
-    assert!(whole, "{tag}: new-column heading {r:?} is cut by its scroll area");
+    assert!(
+        whole,
+        "{tag}: new-column heading {r:?} is cut by its scroll area"
+    );
 }
 
 #[test]
@@ -2739,12 +3292,23 @@ const XL_SCREENS: [(f32, f32); 2] = [(1024.0, 768.0), (1280.0, 720.0)];
 fn xlsx_check_room(lang: Lang) {
     for screen in XL_SCREENS {
         for long in [false, true] {
-            let case = XlCase { changes: 4, no_base: true, proposals: 1, issues: 0, long };
+            let case = XlCase {
+                changes: 4,
+                no_base: true,
+                proposals: 1,
+                issues: 0,
+                long,
+            };
             let tag = format!("xlsx_check_room {lang:?} {screen:?} long={long}");
             let p = xlsx_case(lang, screen, &case, &format!("room_{}_{long}", screen.0));
             assert_contract(&tag, &p, false);
             let shown = xl_tick_shown(&p, &case, 0);
-            assert_eq!(shown, Some(true), "{tag}: new-column tick hidden {:?}", p.controls);
+            assert_eq!(
+                shown,
+                Some(true),
+                "{tag}: new-column tick hidden {:?}",
+                p.controls
+            );
             assert!(xlsx_rows(&p, 4) == 4, "{tag}: a changed row is out of view");
         }
     }
@@ -2766,7 +3330,13 @@ fn xlsx_new_columns_chip(lang: Lang) {
     use crate::shell::xlsx_counts::{chip_label, Chip};
     let ru = lang == Lang::Ru;
     for screen in XL_SCREENS {
-        let case = XlCase { changes: 4, no_base: true, proposals: 14, issues: 2, long: true };
+        let case = XlCase {
+            changes: 4,
+            no_base: true,
+            proposals: 14,
+            issues: 2,
+            long: true,
+        };
         let tag = format!("xlsx_new_columns_chip {lang:?} {screen:?}");
         let mut app = xlsx_app(lang, &case, &format!("chip_{}", screen.0));
         let (ctx, mut th) = driven_ctx();
@@ -2791,7 +3361,14 @@ fn xlsx_new_columns_chip(lang: Lang) {
             pressed,
             modifiers: egui::Modifiers::NONE,
         };
-        pass_on(&ctx, &mut th, id, screen, vec![egui::Event::PointerMoved(at)], &mut frame);
+        pass_on(
+            &ctx,
+            &mut th,
+            id,
+            screen,
+            vec![egui::Event::PointerMoved(at)],
+            &mut frame,
+        );
         pass_on(&ctx, &mut th, id, screen, vec![button(true)], &mut frame);
         pass_on(&ctx, &mut th, id, screen, vec![button(false)], &mut frame);
         // the scroll is animated
@@ -2800,9 +3377,16 @@ fn xlsx_new_columns_chip(lang: Lang) {
         }
         drop(frame);
         assert_contract(&format!("{tag} after"), &seen, false);
-        assert_eq!(xl_tick_shown(&seen, &case, 0), Some(true), "{tag}: first tick not in view");
+        assert_eq!(
+            xl_tick_shown(&seen, &case, 0),
+            Some(true),
+            "{tag}: first tick not in view"
+        );
         let pv = app.xlsx.as_ref().expect("preview");
-        assert!(pv.report.proposals.iter().all(|p| !p.accept), "{tag}: a chip ticked a column");
+        assert!(
+            pv.report.proposals.iter().all(|p| !p.accept),
+            "{tag}: a chip ticked a column"
+        );
     }
 }
 
@@ -2826,23 +3410,47 @@ fn xlsx_check_cap_shares_the_height() {
     let keep5 = row * 5.0 + XXL * 3.0 + SM * 4.0;
     for free in [300.0, 500.0, 800.0] {
         let short = check_cap(free, row, 4);
-        assert!((short - (free - keep5).max(XXL * 2.0)).abs() < 0.5, "{free}: {short}");
-        assert!(short >= check_cap(free, row, 400), "{free}: a short table takes less room");
-        assert!(check_cap(free, row, 400) >= XXL * 2.0, "{free}: check area vanished");
+        assert!(
+            (short - (free - keep5).max(XXL * 2.0)).abs() < 0.5,
+            "{free}: {short}"
+        );
+        assert!(
+            short >= check_cap(free, row, 400),
+            "{free}: a short table takes less room"
+        );
+        assert!(
+            check_cap(free, row, 400) >= XXL * 2.0,
+            "{free}: check area vanished"
+        );
     }
-    assert!(check_cap(800.0, row, 400) >= row * 5.0, "a tall screen keeps 5 check lines");
-    assert!(check_cap(800.0, row, 400) <= XXL * 8.0, "a long table keeps its room");
+    assert!(
+        check_cap(800.0, row, 400) >= row * 5.0,
+        "a tall screen keeps 5 check lines"
+    );
+    assert!(
+        check_cap(800.0, row, 400) <= XXL * 8.0,
+        "a long table keeps its room"
+    );
 }
 
 /// A 400-row diff with long names at 1280x720: the table keeps 12 rows, nothing is clipped.
 #[test]
 fn xlsx_long_diff_keeps_table_rows() {
     for lang in [Lang::En, Lang::Ru] {
-        let case = XlCase { changes: 400, no_base: true, proposals: 3, issues: 1, long: true };
+        let case = XlCase {
+            changes: 400,
+            no_base: true,
+            proposals: 3,
+            issues: 1,
+            long: true,
+        };
         let p = xlsx_case(lang, (1280.0, 720.0), &case, "long_diff");
         assert_contract(&format!("xlsx_long_diff {lang:?}"), &p, false);
         let rows = xlsx_rows(&p, case.changes);
-        assert!(rows >= 12, "{lang:?}: only {rows} table rows with a 400-row diff");
+        assert!(
+            rows >= 12,
+            "{lang:?}: only {rows} table rows with a 400-row diff"
+        );
     }
 }
 
@@ -2851,7 +3459,11 @@ fn xlsx_kind_rows(lang: Lang, screen: (f32, f32), long: bool, tag: &str) -> Prob
     use crate::shell::xlsx_win::XlsxPreview;
     use ddc_io::xlsx::{Change, Conflict, Ignored, Rejection};
     let mut app = app_in(lang);
-    let file = format!("ddc_layout_xlk_{}_{:?}_{tag}.xlsx", std::process::id(), lang);
+    let file = format!(
+        "ddc_layout_xlk_{}_{:?}_{tag}.xlsx",
+        std::process::id(),
+        lang
+    );
     let path = std::env::temp_dir().join(file);
     ddc_io::xlsx::export_xlsx_units(&app.ed.model, &path, ddc_io::xlsx::Units::Metric).unwrap();
     let mut pv = XlsxPreview::load(&mut app.ed.model, &path, true).unwrap();
@@ -2873,9 +3485,13 @@ fn xlsx_kind_rows(lang: Lang, screen: (f32, f32), long: bool, tag: &str) -> Prob
         new: new.into(),
     };
     pv.report.changes.push(chg(2, 0, "id", "", "created", None));
-    pv.report.changes.push(chg(3, 0, "id", "", "deleted", Some(91)));
+    pv.report
+        .changes
+        .push(chg(3, 0, "id", "", "deleted", Some(91)));
     pv.report.changes.push(chg(4, 9, column, "", "", Some(92)));
-    pv.report.changes.push(chg(5, 9, column, "3000", "3200", Some(93)));
+    pv.report
+        .changes
+        .push(chg(5, 9, column, "3000", "3200", Some(93)));
     pv.report.rejected.push(Rejection {
         sheet: "(model)".into(),
         row: 0,
@@ -2908,7 +3524,9 @@ fn xlsx_kind_rows(lang: Lang, screen: (f32, f32), long: bool, tag: &str) -> Prob
     pv.synced = false;
     app.xlsx = Some(pv);
     let id = egui::Id::new(("ddc.dialog", "xlsx_preview"));
-    probe_on(id, screen, |ctx| crate::shell::xlsx_win::layout_frame(&mut app, ctx))
+    probe_on(id, screen, |ctx| {
+        crate::shell::xlsx_win::layout_frame(&mut app, ctx)
+    })
 }
 
 /// Created, changed, deleted, refused, conflicting and locked rows: nothing clipped in a normal
@@ -2931,8 +3549,16 @@ fn xlsx_kind_row_contract(lang: Lang) {
         assert!(!has("2:2"), "{tag}: a created row shows a cell address");
         let book = crate::tr_lang(ru, "xl_diff.book_row", &[("n", "2")]);
         assert!(has(&book), "{tag}: no book row {book:?} in {:?}", p.text);
-        assert!(has(crate::tr_str(ru, "xl_diff.empty")), "{tag}: an empty value is not named");
-        for key in ["xlw.deleted", "xlw.kind_refused", "xlw.kind_locked", "xlw.changed"] {
+        assert!(
+            has(crate::tr_str(ru, "xl_diff.empty")),
+            "{tag}: an empty value is not named"
+        );
+        for key in [
+            "xlw.deleted",
+            "xlw.kind_refused",
+            "xlw.kind_locked",
+            "xlw.changed",
+        ] {
             let word = crate::tr_str(ru, key);
             assert!(has(word), "{tag}: no kind label {word:?}");
         }
@@ -2954,10 +3580,17 @@ fn rebar_form(lang: Lang, hosts: &[(&str, &str)], tag: &str) {
     let mut app = app_in(lang);
     app.ed
         .model
-        .add_rebar_type("Reinforcing bar class B500 with a long descriptive name", 0.016, "B500", 0.064)
+        .add_rebar_type(
+            "Reinforcing bar class B500 with a long descriptive name",
+            0.016,
+            "B500",
+            0.064,
+        )
         .unwrap();
     for tab in 0..4 {
-        let p = probe("rebar.form", |ctx| crate::rebar_ui::layout_frame(&mut app, ctx, hosts, tab));
+        let p = probe("rebar.form", |ctx| {
+            crate::rebar_ui::layout_frame(&mut app, ctx, hosts, tab)
+        });
         assert_contract(&format!("rebar_form {tag} tab {tab} {lang:?}"), &p, false);
     }
 }
@@ -3010,10 +3643,18 @@ fn rebar_form_mixed_ru() {
 
 /// Project information (`which` "info"), purge with items ("purge") and the empty purge ("none").
 fn data_window(lang: Lang, which: &str) {
-    let key = if which == "info" { "data_export.info" } else { "data_export.purge" };
+    let key = if which == "info" {
+        "data_export.info"
+    } else {
+        "data_export.purge"
+    };
     let mut app = app_neutral(lang);
     crate::data_ui::open_for_layout(&mut app, which);
-    let win = if which == "info" { "ddc.f7.info" } else { "ddc.f7.purge" };
+    let win = if which == "info" {
+        "ddc.f7.info"
+    } else {
+        "ddc.f7.purge"
+    };
     let p = probe_id(egui::Id::new(win), |ctx| {
         crate::data_ui::frame(&mut app, ctx)
     });
@@ -3022,7 +3663,12 @@ fn data_window(lang: Lang, which: &str) {
     // item names are model data (seed names may follow the global language), not dialog text
     let chrome = Probe {
         inner: p.inner,
-        controls: p.controls.iter().filter(|c| c.role != accesskit::Role::CheckBox).cloned().collect(),
+        controls: p
+            .controls
+            .iter()
+            .filter(|c| c.role != accesskit::Role::CheckBox)
+            .cloned()
+            .collect(),
         elided: vec![],
         text: vec![],
         spans: vec![],
@@ -3040,21 +3686,41 @@ fn data_window(lang: Lang, which: &str) {
     };
     assert_language(&tag, &chrome, lang);
     // footer: the quiet way out is always there, named in the dialog's language
-    let out = ddc_ui::Catalog::new(lang).t(if which == "none" { "dlg.close" } else { "dlg.cancel" });
-    assert!(p.controls.iter().any(|c| c.label == out), "{tag}: no {out:?} button");
+    let out = ddc_ui::Catalog::new(lang).t(if which == "none" {
+        "dlg.close"
+    } else {
+        "dlg.cancel"
+    });
+    assert!(
+        p.controls.iter().any(|c| c.label == out),
+        "{tag}: no {out:?} button"
+    );
     if which == "info" {
-        let fields = p.controls.iter().filter(|c| c.role == accesskit::Role::TextInput).count();
+        let fields = p
+            .controls
+            .iter()
+            .filter(|c| c.role == accesskit::Role::TextInput)
+            .count();
         assert!(fields >= 10, "{tag}: {fields} fields");
         assert!(
-            p.controls.iter().filter(|c| c.role == accesskit::Role::TextInput).all(|c| !c.label.is_empty()),
+            p.controls
+                .iter()
+                .filter(|c| c.role == accesskit::Role::TextInput)
+                .all(|c| !c.label.is_empty()),
             "{tag}: a field without a name"
         );
     }
     if which == "purge" {
-        let boxes: Vec<&Control> =
-            p.controls.iter().filter(|c| c.role == accesskit::Role::CheckBox).collect();
+        let boxes: Vec<&Control> = p
+            .controls
+            .iter()
+            .filter(|c| c.role == accesskit::Role::CheckBox)
+            .collect();
         assert!(boxes.len() >= 2, "{tag}: {} checkboxes", boxes.len());
-        assert!(boxes.iter().all(|c| !c.label.is_empty()), "{tag}: an unnamed checkbox");
+        assert!(
+            boxes.iter().all(|c| !c.label.is_empty()),
+            "{tag}: an unnamed checkbox"
+        );
     }
 }
 
@@ -3073,17 +3739,25 @@ fn data_info_ru() {
 fn data_info_columns(lang: Lang) {
     let mut app = app_neutral(lang);
     crate::data_ui::open_for_layout(&mut app, "info");
-    let p = probe_id(egui::Id::new("ddc.f7.info"), |ctx| crate::data_ui::frame(&mut app, ctx));
+    let p = probe_id(egui::Id::new("ddc.f7.info"), |ctx| {
+        crate::data_ui::frame(&mut app, ctx)
+    });
     let fields: Vec<&Control> = p
         .controls
         .iter()
-        .filter(|c| matches!(c.role, accesskit::Role::TextInput | accesskit::Role::ComboBox))
+        .filter(|c| {
+            matches!(
+                c.role,
+                accesskit::Role::TextInput | accesskit::Role::ComboBox
+            )
+        })
         .collect();
     assert!(fields.len() >= 18, "{lang:?}: {} fields", fields.len());
     let first = fields[0].rect;
     for f in &fields {
         assert!(
-            (f.rect.left() - first.left()).abs() <= EPS && (f.rect.width() - first.width()).abs() <= EPS,
+            (f.rect.left() - first.left()).abs() <= EPS
+                && (f.rect.width() - first.width()).abs() <= EPS,
             "{lang:?}: {:?} at {:?}, the first field at {first:?}",
             f.label,
             f.rect
@@ -3099,11 +3773,18 @@ fn data_info_columns(lang: Lang) {
         .collect();
     labels.extend([cat.t("branding.title"), cat.t("data_export.info.doc_lang")]);
     for label in &labels {
-        let spans: Vec<egui::Rect> =
-            p.spans.iter().filter(|(t, _)| t == label).map(|(_, r)| *r).collect();
+        let spans: Vec<egui::Rect> = p
+            .spans
+            .iter()
+            .filter(|(t, _)| t == label)
+            .map(|(_, r)| *r)
+            .collect();
         assert!(!spans.is_empty(), "{lang:?}: label {label:?} not drawn");
         for r in spans {
-            assert!(r.right() <= first.left() - EPS, "{lang:?}: label {label:?} at {r:?} runs into the fields");
+            assert!(
+                r.right() <= first.left() - EPS,
+                "{lang:?}: label {label:?} at {r:?} runs into the fields"
+            );
         }
     }
 }
@@ -3137,16 +3818,28 @@ fn data_purge_empty_en() {
 fn mesh_export(lang: Lang, fmt: crate::mesh_io::Fmt) {
     let mut app = app_neutral(lang);
     crate::mesh_io::open_for_layout(&mut app, fmt);
-    let p = probe_id(egui::Id::new("ddc.mx"), |ctx| crate::data_ui::frame(&mut app, ctx));
+    let p = probe_id(egui::Id::new("ddc.mx"), |ctx| {
+        crate::data_ui::frame(&mut app, ctx)
+    });
     let tag = format!("mx {fmt:?} {lang:?}");
     assert_contract(&tag, &p, false);
     assert_language(&tag, &p, lang);
     let c = ddc_ui::Catalog::new(lang);
-    for k in ["mx.scope.all", "mx.units.m", "mx.units.mm", "mx.export", "dlg.cancel"] {
+    for k in [
+        "mx.scope.all",
+        "mx.units.m",
+        "mx.units.mm",
+        "mx.export",
+        "dlg.cancel",
+    ] {
         let l = c.t(k);
         assert!(p.controls.iter().any(|x| x.label == l), "{tag}: no {l:?}");
     }
-    let radios = p.controls.iter().filter(|x| x.role == accesskit::Role::RadioButton).count();
+    let radios = p
+        .controls
+        .iter()
+        .filter(|x| x.role == accesskit::Role::RadioButton)
+        .count();
     assert!(radios >= 4, "{tag}: {radios} radio buttons");
 }
 
@@ -3170,8 +3863,11 @@ fn mesh_export_step_en_and_3mf_ru() {
 fn search_window(tag: &str, p: &Probe, lang: Lang) {
     assert_contract(tag, p, false);
     assert_language(tag, p, lang);
-    let fields: Vec<&Control> =
-        p.controls.iter().filter(|c| c.role == accesskit::Role::TextInput).collect();
+    let fields: Vec<&Control> = p
+        .controls
+        .iter()
+        .filter(|c| c.role == accesskit::Role::TextInput)
+        .collect();
     assert!(!fields.is_empty(), "{tag}: no search field");
 }
 
@@ -3183,14 +3879,18 @@ fn help_window(lang: Lang, query: &str) {
     panel.open = true;
     panel.query = query.to_string();
     let mut acts = vec![];
-    let p = probe("help", |ctx| show(ctx, &mut panel, &lib, &app.sh.cat, &app.sh.reg, &mut acts));
+    let p = probe("help", |ctx| {
+        show(ctx, &mut panel, &lib, &app.sh.cat, &app.sh.reg, &mut acts)
+    });
     search_window(&format!("help {query:?} {lang:?}"), &p, lang);
 }
 
 fn help_news(lang: Lang) {
     let app = app_neutral(lang);
     let (mut open, mut acts) = (true, vec![]);
-    let p = probe("help_news", |ctx| crate::help::news(ctx, &mut open, lang, &app, &mut acts));
+    let p = probe("help_news", |ctx| {
+        crate::help::news(ctx, &mut open, lang, &app, &mut acts)
+    });
     let tag = format!("help news {lang:?}");
     assert_contract(&tag, &p, false);
     assert_language(&tag, &p, lang);
@@ -3215,7 +3915,10 @@ fn shortcut_sheet(lang: Lang, filter: &str) {
     let tag = format!("shortcut sheet {filter:?} {lang:?}");
     search_window(&tag, &p, lang);
     let close = Catalog::new(lang).t("sheet.close");
-    assert!(p.controls.iter().any(|c| c.label == close), "{tag}: no {close:?} button");
+    assert!(
+        p.controls.iter().any(|c| c.label == close),
+        "{tag}: no {close:?} button"
+    );
 }
 
 /// First-run layout chooser on the smallest supported screen.
@@ -3240,7 +3943,9 @@ fn first_run(lang: Lang) {
 /// Problem report with every optional part shown: one primary action (save), copy and cancel.
 fn report_form(lang: Lang) {
     let app = app_neutral(lang);
-    let p = probe("report", |ctx| crate::shell::report_win::layout_frame(&app, ctx));
+    let p = probe("report", |ctx| {
+        crate::shell::report_win::layout_frame(&app, ctx)
+    });
     let tag = format!("report {lang:?}");
     assert_contract(&tag, &p, false);
     assert_language(&tag, &p, lang);
@@ -3255,11 +3960,18 @@ fn report_form(lang: Lang) {
         .controls
         .iter()
         .filter(|x| {
-            matches!(x.role, accesskit::Role::TextInput | accesskit::Role::MultilineTextInput)
+            matches!(
+                x.role,
+                accesskit::Role::TextInput | accesskit::Role::MultilineTextInput
+            )
         })
         .count();
     assert!(fields >= 3, "{tag}: {fields} fields");
-    let boxes = p.controls.iter().filter(|x| x.role == accesskit::Role::CheckBox).count();
+    let boxes = p
+        .controls
+        .iter()
+        .filter(|x| x.role == accesskit::Role::CheckBox)
+        .count();
     assert!(boxes >= 3, "{tag}: {boxes} checkboxes");
 }
 
@@ -3398,11 +4110,23 @@ fn vv_window(lang: Lang) {
             };
             let id = app.ed.model.add_view_filter(&spec).unwrap();
             let over = Default::default();
-            let on = FilterUse { filter: id, enabled: true, visible: true, over };
-            app.ed.model.edit_view_gfx(plan, |g| g.filters.push(on)).unwrap();
+            let on = FilterUse {
+                filter: id,
+                enabled: true,
+                visible: true,
+                over,
+            };
+            app.ed
+                .model
+                .edit_view_gfx(plan, |g| g.filters.push(on))
+                .unwrap();
         }
         if linked {
-            let t = app.ed.model.template_from_view("Plans", plan, &TemplateField::ALL).unwrap();
+            let t = app
+                .ed
+                .model
+                .template_from_view("Plans", plan, &TemplateField::ALL)
+                .unwrap();
             app.ed.model.link_view_template(Some(t), &[plan]).unwrap();
         }
         crate::view_gfx_ui::open_vv_for_layout(filters);
@@ -3419,7 +4143,11 @@ fn vv_window(lang: Lang) {
         let empty = cat.t("view_template.no_filters");
         let empty_shown = p.text.iter().any(|t| *t == empty);
         assert_eq!(empty_shown, filters && !attached, "{tag}: empty note");
-        let unnamed: Vec<_> = p.controls.iter().filter(|c| c.label.trim().is_empty()).collect();
+        let unnamed: Vec<_> = p
+            .controls
+            .iter()
+            .filter(|c| c.label.trim().is_empty())
+            .collect();
         assert!(unnamed.is_empty(), "{tag}: unnamed controls {unnamed:?}");
     }
 }
@@ -3496,7 +4224,10 @@ fn button<'a>(p: &'a Probe, tag: &str, label: &str) -> &'a Control {
 fn assert_footer(tag: &str, p: &Probe, labels: &[String]) {
     let rects: Vec<egui::Rect> = labels.iter().map(|l| button(p, tag, l).rect).collect();
     for (w, l) in rects.windows(2).zip(labels.iter().skip(1)) {
-        assert!(w[1].max.x <= w[0].min.x + EPS, "{tag}: {l:?} is not left of its neighbour");
+        assert!(
+            w[1].max.x <= w[0].min.x + EPS,
+            "{tag}: {l:?} is not left of its neighbour"
+        );
     }
 }
 
@@ -3535,16 +4266,25 @@ fn delete_confirm(lang: Lang) {
     let ru = lang == Lang::Ru;
     let cat = Catalog::new(lang);
     let mut ed = delete_ask_editor();
-    let p = probe("del.confirm", |ctx| crate::editor::delete_deps::dialog_in(&mut ed, ctx, ru));
+    let p = probe("del.confirm", |ctx| {
+        crate::editor::delete_deps::dialog_in(&mut ed, ctx, ru)
+    });
     let tag = format!("del.confirm {lang:?}");
     assert_contract(&tag, &p, true);
     assert_language(&tag, &p, lang);
     assert_narrow(&tag, &p);
     let (all, no) = (cat.t("del.confirm.all"), cat.t("del.confirm.cancel"));
     assert_footer(&tag, &p, &[all, no]);
-    pressed(egui::Key::Enter, |ctx| crate::editor::delete_deps::dialog_in(&mut ed, ctx, ru));
-    assert!(ed.pending_delete.is_some(), "{tag}: Enter answered the question");
-    pressed(egui::Key::Escape, |ctx| crate::editor::delete_deps::dialog_in(&mut ed, ctx, ru));
+    pressed(egui::Key::Enter, |ctx| {
+        crate::editor::delete_deps::dialog_in(&mut ed, ctx, ru)
+    });
+    assert!(
+        ed.pending_delete.is_some(),
+        "{tag}: Enter answered the question"
+    );
+    pressed(egui::Key::Escape, |ctx| {
+        crate::editor::delete_deps::dialog_in(&mut ed, ctx, ru)
+    });
     assert!(ed.pending_delete.is_none(), "{tag}: Esc did not cancel");
     assert_eq!(ed.walls.len(), 1, "{tag}: the wall must stay");
 }
@@ -3576,7 +4316,11 @@ fn phase_delete(lang: Lang) {
         crate::phase_ui::layout_delete(ctx, &mut ed, ru, &mut ask)
     });
     assert!(ask.is_none(), "{tag}: Esc did not cancel");
-    assert_eq!(ed.model.phases().unwrap().len(), count, "{tag}: a phase was deleted");
+    assert_eq!(
+        ed.model.phases().unwrap().len(),
+        count,
+        "{tag}: a phase was deleted"
+    );
 }
 
 fn template_delete(lang: Lang, used: usize) {
@@ -3592,7 +4336,10 @@ fn template_delete(lang: Lang, used: usize) {
     assert_contract(&tag, &p, false);
     assert_language(&tag, &p, lang);
     assert_narrow(&tag, &p);
-    let (go, no) = (cat.t("view_template.delete.confirm"), cat.t("view_gfx.cancel"));
+    let (go, no) = (
+        cat.t("view_template.delete.confirm"),
+        cat.t("view_gfx.cancel"),
+    );
     assert_footer(&tag, &p, &[go, no]);
     let mut got = None;
     pressed(egui::Key::Enter, |ctx| got = got.or(ask(ctx)));
@@ -3622,15 +4369,21 @@ fn unsaved_ask(lang: Lang) {
     assert_language(&tag, &p, lang);
     assert_narrow(&tag, &p);
     // Save all (Enter) on the far right, then Cancel, and the danger Discard farthest from it
-    let (save, no, drop) =
-        (cat.t("drafts.btn.save_all"), cat.t("project.btn.cancel"), cat.t("project.btn.discard"));
+    let (save, no, drop) = (
+        cat.t("drafts.btn.save_all"),
+        cat.t("project.btn.cancel"),
+        cat.t("project.btn.discard"),
+    );
     assert_footer(&tag, &p, &[save, no, drop]);
     let mut open = true;
     pressed(egui::Key::Escape, |ctx| {
         open = crate::project_ui::layout_prompt(&mut app, ctx, &held)
     });
     assert!(!open, "{tag}: Esc did not cancel");
-    assert!(!crate::project_ui::layout_closes(&app), "{tag}: Esc closed the project");
+    assert!(
+        !crate::project_ui::layout_closes(&app),
+        "{tag}: Esc closed the project"
+    );
 }
 
 fn closing_note_probe(lang: Lang) {
@@ -3687,7 +4440,12 @@ fn save_failed(lang: Lang, kind: crate::io_kind::IoKind, raw: &str, retry: bool)
 fn save_failed_all(lang: Lang) {
     use crate::io_kind::IoKind;
     save_failed(lang, IoKind::Denied, "permission denied (os error 5)", true);
-    save_failed(lang, IoKind::Full, "no space left on the device (os error 112)", false);
+    save_failed(
+        lang,
+        IoKind::Full,
+        "no space left on the device (os error 112)",
+        false,
+    );
     let long = format!("{} (os error 5)", "C:/very_long_folder_name/".repeat(4));
     save_failed(lang, IoKind::Other, &long, true);
 }
@@ -3714,9 +4472,16 @@ fn damaged_file(lang: Lang, prev: bool, snaps: bool) {
     want.push(cat.t("project.damaged.close"));
     assert_footer(&tag, &p, &want);
     let show = cat.t("xlsx_readonly.show_in_folder");
-    assert!(p.controls.iter().any(|c| c.label == show), "{tag}: no Show in folder");
+    assert!(
+        p.controls.iter().any(|c| c.label == show),
+        "{tag}: no Show in folder"
+    );
     let open = cat.t("project.damaged.open_prev");
-    assert_eq!(p.controls.iter().any(|c| c.label == open), prev, "{tag}: Open previous copy");
+    assert_eq!(
+        p.controls.iter().any(|c| c.label == open),
+        prev,
+        "{tag}: Open previous copy"
+    );
     // Enter would open the copy, so only Esc is driven here
     let mut first = true;
     let mut shown = true;
@@ -3736,7 +4501,11 @@ fn damaged_all(lang: Lang) {
 
 fn blocking_error(lang: Lang, with_elements: bool) {
     let cat = Catalog::new(lang);
-    let elements = if with_elements { vec![crate::editor::Sel::Wall(1)] } else { vec![] };
+    let elements = if with_elements {
+        vec![crate::editor::Sel::Wall(1)]
+    } else {
+        vec![]
+    };
     let text = long_ru(2);
     let mut app = app_neutral(lang);
     app.block_error(text.clone(), elements.clone());
@@ -3746,18 +4515,27 @@ fn blocking_error(lang: Lang, with_elements: bool) {
     assert_language(&tag, &p, lang);
     assert_narrow(&tag, &p);
     // Undo (Enter) on the far right; the danger Delete is never the default
-    let (undo, del, show) =
-        (cat.t("warn.block.undo"), cat.t("warn.block.delete"), cat.t("warn.show"));
+    let (undo, del, show) = (
+        cat.t("warn.block.undo"),
+        cat.t("warn.block.delete"),
+        cat.t("warn.show"),
+    );
     assert_footer(&tag, &p, &[undo, del, show]);
     // Enter runs Undo at most; Esc leaves the error open: it demands a choice
     let mut app = app_neutral(lang);
     app.block_error(text.clone(), elements.clone());
     pressed(egui::Key::Enter, |ctx| app.blocking_window(ctx));
-    assert!(app.ed.selection.is_empty(), "{tag}: Enter deleted or selected the elements");
+    assert!(
+        app.ed.selection.is_empty(),
+        "{tag}: Enter deleted or selected the elements"
+    );
     let mut app = app_neutral(lang);
     app.block_error(text, elements);
     pressed(egui::Key::Escape, |ctx| app.blocking_window(ctx));
-    assert!(app.blocking.is_some(), "{tag}: Esc dismissed an error that needs a choice");
+    assert!(
+        app.blocking.is_some(),
+        "{tag}: Esc dismissed an error that needs a choice"
+    );
 }
 
 en_ru!(delete_confirm, delete_confirm_en, delete_confirm_ru);
@@ -3790,7 +4568,14 @@ fn project_overwrite(lang: Lang) {
     let tag = format!("family_overwrite.ow project {lang:?}");
     assert_contract(&tag, &p, false);
     assert_language(&tag, &p, lang);
-    assert_footer(&tag, &p, &[cat.t("family_overwrite.ow.back"), cat.t("family_overwrite.ow.replace")]);
+    assert_footer(
+        &tag,
+        &p,
+        &[
+            cat.t("family_overwrite.ow.back"),
+            cat.t("family_overwrite.ow.replace"),
+        ],
+    );
     let mut got = None;
     pressed(egui::Key::Enter, |ctx| got = got.or(ask(ctx)));
     assert_ne!(got, Some(true), "{tag}: Enter replaced the values");
@@ -3799,7 +4584,11 @@ fn project_overwrite(lang: Lang) {
     assert_eq!(got, Some(false), "{tag}: Esc did not go back");
 }
 
-en_ru!(project_overwrite, project_overwrite_en, project_overwrite_ru);
+en_ru!(
+    project_overwrite,
+    project_overwrite_en,
+    project_overwrite_ru
+);
 
 /// Default window sizes of the main screen; the Properties panel is about 300 points wide.
 const MAIN_SCREENS: [(f32, f32); 2] = [(1280.0, 720.0), (1600.0, 900.0)];
@@ -3825,7 +4614,9 @@ const SUMMARY_KEYS: [&str; 13] = [
 fn props_panel(screen: (f32, f32), w: f32, add: impl FnMut(&mut egui::Ui)) -> Probe {
     let mut add = add;
     probe_on(egui::Id::new("ux64h.props"), screen, |ctx| {
-        egui::SidePanel::right("ux64h.props").exact_width(w).show(ctx, |ui| add(ui));
+        egui::SidePanel::right("ux64h.props")
+            .exact_width(w)
+            .show(ctx, |ui| add(ui));
     })
 }
 
@@ -3843,7 +4634,10 @@ fn summary_keys(ru: bool) {
             assert!(p.elided.is_empty(), "{tag}: elided {:?}", p.elided);
             for k in SUMMARY_KEYS {
                 let t = crate::tr_lang(ru, k, &[]);
-                assert!(p.text.iter().any(|s| s == &t), "{tag}: {t:?} not on one line");
+                assert!(
+                    p.text.iter().any(|s| s == &t),
+                    "{tag}: {t:?} not on one line"
+                );
             }
         }
     }
@@ -3882,7 +4676,10 @@ fn phase_combo(ru: bool, cur: i64) {
             let tag = format!("phase combo ru={ru} cur={cur} {screen:?} panel {w}");
             assert!(p.elided.is_empty(), "{tag}: elided {:?}", p.elided);
             let shown = crate::phase_ui::label(&phases[cur as usize - 1], ru);
-            assert!(p.text.iter().any(|s| s == &shown), "{tag}: {shown:?} missing");
+            assert!(
+                p.text.iter().any(|s| s == &shown),
+                "{tag}: {shown:?} missing"
+            );
         }
     }
 }
@@ -3915,13 +4712,19 @@ fn status_hint(lang: Lang) {
                 .show(ctx, |ui| crate::shell::status_bar::show(&mut a, ui));
         });
         let tag = format!("status hint {lang:?} {screen:?}");
-        assert!(!p.text.iter().any(|s| s.trim() == "\u{2026}"), "{tag}: lone ellipsis");
+        assert!(
+            !p.text.iter().any(|s| s.trim() == "\u{2026}"),
+            "{tag}: lone ellipsis"
+        );
         for part in crate::shell::status_bar::parse_hint(&txt) {
             let s = match part {
                 crate::shell::status_bar::Part::Text(t) => t,
                 crate::shell::status_bar::Part::Key { desc, .. } => desc,
             };
-            assert!(!p.elided.iter().any(|e| e == &s), "{tag}: part {s:?} elided");
+            assert!(
+                !p.elided.iter().any(|e| e == &s),
+                "{tag}: part {s:?} elided"
+            );
         }
     }
 }
@@ -3962,7 +4765,11 @@ fn soft_chip(lang: Lang) {
         a.view.gfx.card_next = true;
         let next = a.sh.cat.t("gfx.chip.next");
         let p = draw(&mut a);
-        assert!(p.text.iter().any(|s| s == &next), "{tag}: after the click {:?}", p.text);
+        assert!(
+            p.text.iter().any(|s| s == &next),
+            "{tag}: after the click {:?}",
+            p.text
+        );
     }
 }
 
@@ -3979,7 +4786,10 @@ fn start_ai_card(lang: Lang) {
             let want = a.sh.cat.t(key);
             let span = p.spans.iter().find(|(s, _)| s == &want);
             let (_, r) = span.unwrap_or_else(|| panic!("{tag}: {key} not drawn: {:?}", p.text));
-            assert!(sr.contains_rect(*r), "{tag}: {key} outside the window {r:?}");
+            assert!(
+                sr.contains_rect(*r),
+                "{tag}: {key} outside the window {r:?}"
+            );
             assert!(!p.elided.iter().any(|e| e == &want), "{tag}: {key} elided");
         }
     }
@@ -4077,7 +4887,10 @@ fn ribbon_tabs(lang: Lang) {
             }
         }
     }
-    assert!(checked >= 20, "{lang:?}: only {checked} band buttons checked");
+    assert!(
+        checked >= 20,
+        "{lang:?}: only {checked} band buttons checked"
+    );
 }
 
 /// XLSX is the main workflow: the Data tab shows Sync with XLSX as a labelled button next to
@@ -4090,7 +4903,10 @@ fn data_tab_sync_button(lang: Lang) {
     let th = Theme::new(Mode::Dark, Density::Compact);
     let sync = reg.get("data.sync_xlsx").expect("sync");
     assert_eq!(sync.icon, "xlsx-sync");
-    assert_ne!(sync.icon, reg.get("data.src_delta").expect("src_delta").icon);
+    assert_ne!(
+        sync.icon,
+        reg.get("data.src_delta").expect("src_delta").icon
+    );
     let label = short_label(&cat, sync);
     for w in [1280.0_f32, 1440.0, 1920.0] {
         let mut rb = Ribbon::default();
@@ -4195,7 +5011,9 @@ fn ribbon_collapsed_menus(lang: Lang) {
                     .collect();
                 let want: Vec<String> = members
                     .iter()
-                    .flat_map(|c| std::iter::once(c.id.as_str()).chain(c.variants.iter().map(String::as_str)))
+                    .flat_map(|c| {
+                        std::iter::once(c.id.as_str()).chain(c.variants.iter().map(String::as_str))
+                    })
                     .filter_map(|id| reg.get(id))
                     .map(|c| cat.t(&c.label_key()))
                     .collect();
@@ -4203,10 +5021,15 @@ fn ribbon_collapsed_menus(lang: Lang) {
                 // a collapsed group is one button named by the group, its commands drawn nowhere
                 // else; a command named like its group (Source) is no head while the group is open
                 let named = |c: &Control, l: &String| {
-                    c.label == *l || c.label.starts_with(&format!("{l} (")) || c.label.starts_with(&format!("{l} - "))
+                    c.label == *l
+                        || c.label.starts_with(&format!("{l} ("))
+                        || c.label.starts_with(&format!("{l} - "))
                 };
                 let Some(head) = p.controls.iter().find(|c| {
-                    let shown = p.controls.iter().any(|o| o.rect != c.rect && want.iter().any(|l| named(o, l)));
+                    let shown = p
+                        .controls
+                        .iter()
+                        .any(|o| o.rect != c.rect && want.iter().any(|l| named(o, l)));
                     c.label == title && c.rect.top() >= k::TAB_H && want.len() >= 2 && !shown
                 }) else {
                     continue;
@@ -4225,16 +5048,30 @@ fn ribbon_collapsed_menus(lang: Lang) {
                     pressed: false,
                     modifiers: egui::Modifiers::NONE,
                 };
-                let _ = pass_on(&ctx, &mut dth, id, screen, vec![egui::Event::PointerMoved(at)], &mut frame);
+                let _ = pass_on(
+                    &ctx,
+                    &mut dth,
+                    id,
+                    screen,
+                    vec![egui::Event::PointerMoved(at)],
+                    &mut frame,
+                );
                 let _ = pass_on(&ctx, &mut dth, id, screen, vec![down], &mut frame);
                 let _ = pass_on(&ctx, &mut dth, id, screen, vec![up], &mut frame);
                 let open = pass_on(&ctx, &mut dth, id, screen, vec![], &mut frame);
                 // the menu opens under the collapsed button, which spans the band without the
                 // title strip: its rows start below the button, every ribbon control above it
                 let below = head.rect.bottom();
-                assert!(below <= band_end + EPS, "{tag}: group button {:?} below the band", head.rect);
-                let rows: Vec<&Control> =
-                    open.controls.iter().filter(|c| c.rect.top() >= below - EPS).collect();
+                assert!(
+                    below <= band_end + EPS,
+                    "{tag}: group button {:?} below the band",
+                    head.rect
+                );
+                let rows: Vec<&Control> = open
+                    .controls
+                    .iter()
+                    .filter(|c| c.rect.top() >= below - EPS)
+                    .collect();
                 for l in &want {
                     assert!(
                         // the row name is the label, then " (keys)" or " - reason" as its suffix
@@ -4248,7 +5085,11 @@ fn ribbon_collapsed_menus(lang: Lang) {
                     );
                 }
                 for r in &rows {
-                    assert!(!r.label.trim().is_empty(), "{tag}: unnamed menu row {:?}", r.rect);
+                    assert!(
+                        !r.label.trim().is_empty(),
+                        "{tag}: unnamed menu row {:?}",
+                        r.rect
+                    );
                     assert!(!r.label.starts_with("cmd."), "{tag}: raw key {:?}", r.label);
                     assert!(
                         r.rect.left() >= -EPS
@@ -4259,11 +5100,20 @@ fn ribbon_collapsed_menus(lang: Lang) {
                         r.rect
                     );
                 }
-                let _ = pass_on(&ctx, &mut dth, id, screen, vec![key(egui::Key::Escape)], &mut frame);
+                let _ = pass_on(
+                    &ctx,
+                    &mut dth,
+                    id,
+                    screen,
+                    vec![key(egui::Key::Escape)],
+                    &mut frame,
+                );
                 let shut = pass_on(&ctx, &mut dth, id, screen, vec![], &mut frame);
                 // the ribbon's own controls on the title strip were there before the menu opened
                 let before = |c: &Control| {
-                    p.controls.iter().any(|b| b.label == c.label && (b.rect.min - c.rect.min).length() <= EPS)
+                    p.controls
+                        .iter()
+                        .any(|b| b.label == c.label && (b.rect.min - c.rect.min).length() <= EPS)
                 };
                 let left: Vec<_> = shut
                     .controls
@@ -4271,12 +5121,19 @@ fn ribbon_collapsed_menus(lang: Lang) {
                     .filter(|c| c.rect.top() >= below - EPS && !before(c))
                     .map(|c| (&c.label, c.rect))
                     .collect();
-                assert!(left.is_empty(), "{tag}: Esc left the menu open: head {:?}, {left:?}", head.rect);
+                assert!(
+                    left.is_empty(),
+                    "{tag}: Esc left the menu open: head {:?}, {left:?}",
+                    head.rect
+                );
                 clicked += 1;
             }
         }
     }
-    assert!(clicked >= 3, "{lang:?}: only {clicked} collapsed groups opened");
+    assert!(
+        clicked >= 3,
+        "{lang:?}: only {clicked} collapsed groups opened"
+    );
 }
 
 #[test]
@@ -4305,14 +5162,22 @@ fn ai_shape(lang: Lang, shape: Shape) -> Probe {
 }
 
 fn span_top(p: &Probe, text: &str) -> Option<f32> {
-    p.spans.iter().filter(|(t, _)| t.contains(text)).map(|(_, r)| r.top()).reduce(f32::min)
+    p.spans
+        .iter()
+        .filter(|(t, _)| t.contains(text))
+        .map(|(_, r)| r.top())
+        .reduce(f32::min)
 }
 
 /// Panel open and idle: the starter rows are quiet rows grouped right above the composer.
 fn ai_open_prompts(lang: Lang) {
     let cat = Catalog::new(lang);
     for width in [280.0_f32, 360.0, 640.0] {
-        let shape = Shape { items: 0, log: false, size: egui::vec2(width, 900.0) };
+        let shape = Shape {
+            items: 0,
+            log: false,
+            size: egui::vec2(width, 900.0),
+        };
         let p = ai_shape(lang, shape);
         let input = p
             .controls
@@ -4327,7 +5192,10 @@ fn ai_open_prompts(lang: Lang) {
                 .iter()
                 .find(|c| c.label == label)
                 .unwrap_or_else(|| panic!("{lang:?} {width}: no row {key}"));
-            assert!(row.rect.top() > title, "{lang:?} {width}: row {key} above the title");
+            assert!(
+                row.rect.top() > title,
+                "{lang:?} {width}: row {key} above the title"
+            );
             assert!(
                 row.rect.bottom() <= input.rect.top() + EPS,
                 "{lang:?} {width}: row {key} overlaps the composer"
@@ -4343,7 +5211,11 @@ fn ai_open_prompts(lang: Lang) {
 /// Narrow window: the shortest usable panel keeps the composer and every row inside.
 fn ai_narrow(lang: Lang) {
     for items in [0usize, 3] {
-        let shape = Shape { items, log: false, size: egui::vec2(280.0, 420.0) };
+        let shape = Shape {
+            items,
+            log: false,
+            size: egui::vec2(280.0, 420.0),
+        };
         let p = ai_shape(lang, shape);
         assert!(
             p.controls.iter().any(is_text_field),
@@ -4354,7 +5226,11 @@ fn ai_narrow(lang: Lang) {
 
 /// A long conversation scrolls inside the panel; the composer stays pinned and visible.
 fn ai_long_conversation(lang: Lang) {
-    let shape = Shape { items: 0, log: true, size: egui::vec2(360.0, 700.0) };
+    let shape = Shape {
+        items: 0,
+        log: true,
+        size: egui::vec2(360.0, 700.0),
+    };
     let p = ai_shape(lang, shape);
     let win = p.inner.expect("window");
     let input = p
@@ -4362,7 +5238,10 @@ fn ai_long_conversation(lang: Lang) {
         .iter()
         .find(|c| is_text_field(c))
         .expect("composer");
-    assert!(input.rect.bottom() <= win.bottom() + EPS, "{lang:?}: composer pushed out");
+    assert!(
+        input.rect.bottom() <= win.bottom() + EPS,
+        "{lang:?}: composer pushed out"
+    );
 }
 
 /// The receipt of an apply that wrote a draft family: one "Make working" button, inside the panel.
@@ -4374,7 +5253,10 @@ fn ai_family_receipt(lang: Lang) {
     let found: Vec<_> = p.controls.iter().filter(|c| c.label == label).collect();
     assert_eq!(found.len(), 1, "{lang:?}: one Make working button");
     let win = p.inner.expect("window");
-    assert!(win.contains_rect(found[0].rect.shrink(EPS)), "{lang:?}: button outside the panel");
+    assert!(
+        win.contains_rect(found[0].rect.shrink(EPS)),
+        "{lang:?}: button outside the panel"
+    );
 }
 
 #[test]
@@ -4390,19 +5272,29 @@ fn ai_family_receipt_ru() {
 /// A draft of 200 changes: the counts line comes first, Apply stays inside the panel.
 fn ai_plan_card(lang: Lang) {
     let cat = Catalog::new(lang);
-    let shape = Shape { items: 200, log: false, size: egui::vec2(360.0, 900.0) };
+    let shape = Shape {
+        items: 200,
+        log: false,
+        size: egui::vec2(360.0, 900.0),
+    };
     let p = ai_shape(lang, shape);
     let win = p.inner.expect("window");
     let counts = span_top(&p, &cat.t("ai.plan.title")).expect("counts line");
     let first = span_top(&p, "Change 0 ").expect("first item");
-    assert!(counts < first, "{lang:?}: counts {counts} not above the first item {first}");
+    assert!(
+        counts < first,
+        "{lang:?}: counts {counts} not above the first item {first}"
+    );
     let apply = cat.plural("ai.items.apply", 200);
     let btn = p
         .controls
         .iter()
         .find(|c| c.label == apply)
         .unwrap_or_else(|| panic!("{lang:?}: no Apply {apply:?}"));
-    assert!(win.contains_rect(btn.rect.shrink(EPS)), "{lang:?}: Apply outside the panel");
+    assert!(
+        win.contains_rect(btn.rect.shrink(EPS)),
+        "{lang:?}: Apply outside the panel"
+    );
 }
 
 /// 1600 px, assistant open: Properties folds, the canvas keeps 960 px; closing restores it.
@@ -4416,17 +5308,33 @@ fn ai_dock_fold(lang: Lang) {
     prefs.ai_panel_w = 360.0;
     let mut fold = Fold::default();
     sync(&mut fold, &mut prefs, 1600.0, false);
-    assert!(prefs.props_open, "{lang:?}: closed panel changed Properties");
+    assert!(
+        prefs.props_open,
+        "{lang:?}: closed panel changed Properties"
+    );
     sync(&mut fold, &mut prefs, 1600.0, true);
-    assert!(!prefs.props_open, "{lang:?}: Properties stayed beside the assistant");
-    assert!(canvas_width(1600.0, &prefs, 360.0) >= CANVAS_MIN, "{lang:?}: canvas too narrow");
+    assert!(
+        !prefs.props_open,
+        "{lang:?}: Properties stayed beside the assistant"
+    );
+    assert!(
+        canvas_width(1600.0, &prefs, 360.0) >= CANVAS_MIN,
+        "{lang:?}: canvas too narrow"
+    );
     sync(&mut fold, &mut prefs, 1600.0, false);
-    assert!(prefs.props_open, "{lang:?}: Properties not restored on close");
+    assert!(
+        prefs.props_open,
+        "{lang:?}: Properties not restored on close"
+    );
 }
 
 en_ru!(ai_open_prompts, ai_open_prompts_en, ai_open_prompts_ru);
 en_ru!(ai_narrow, ai_narrow_en, ai_narrow_ru);
-en_ru!(ai_long_conversation, ai_long_conversation_en, ai_long_conversation_ru);
+en_ru!(
+    ai_long_conversation,
+    ai_long_conversation_en,
+    ai_long_conversation_ru
+);
 en_ru!(ai_plan_card, ai_plan_card_en, ai_plan_card_ru);
 en_ru!(ai_dock_fold, ai_dock_fold_en, ai_dock_fold_ru);
 
@@ -4442,7 +5350,9 @@ const BROW_FLUSH: f32 = 0.0;
 const BROWSER_SCREEN: (f32, f32) = (400.0, 3200.0);
 
 fn browser_probe(app: &mut EditorApp, width: f32) -> Probe {
-    probe_on(egui::Id::new("ddc-browser"), BROWSER_SCREEN, |ctx| app.browser_for_test(ctx, width))
+    probe_on(egui::Id::new("ddc-browser"), BROWSER_SCREEN, |ctx| {
+        app.browser_for_test(ctx, width)
+    })
 }
 
 fn rect_of(p: &Probe, text: &str) -> egui::Rect {
@@ -4455,8 +5365,12 @@ fn rect_of(p: &Probe, text: &str) -> egui::Rect {
 
 /// Rects of the painted texts that start with `prefix`, top to bottom.
 fn rects_starting(p: &Probe, prefix: &str) -> Vec<egui::Rect> {
-    let mut v: Vec<egui::Rect> =
-        p.spans.iter().filter(|(s, _)| s.starts_with(prefix)).map(|(_, r)| *r).collect();
+    let mut v: Vec<egui::Rect> = p
+        .spans
+        .iter()
+        .filter(|(s, _)| s.starts_with(prefix))
+        .map(|(_, r)| *r)
+        .collect();
     v.sort_by(|a, b| a.top().total_cmp(&b.top()));
     v
 }
@@ -4473,26 +5387,47 @@ fn browser_empty(lang: Lang, width: f32) {
     let heads = keys.map(|k| cat.t(k).to_uppercase());
     // no block for the empty section: only a header and one quiet add row
     let title = crate::tr_lang(ru, "empty.sheets.title", &[]);
-    assert!(!p.text.iter().any(|t| *t == title), "{tag}: the empty block is back");
+    assert!(
+        !p.text.iter().any(|t| *t == title),
+        "{tag}: the empty block is back"
+    );
     let dy = rect_of(&p, &add).center().y - rect_of(&p, &heads[2]).center().y;
-    assert!(dy > 0.0 && dy < BROW_H * 1.5, "{tag}: sheets section is {dy} high");
+    assert!(
+        dy > 0.0 && dy < BROW_H * 1.5,
+        "{tag}: sheets section is {dy} high"
+    );
     // one label x for headers and rows of every section
     let plan = format!("{} \u{b7} Ground", cat.t("browser.plan"));
-    let mut labels = vec![plan, "Ground".to_string(), cat.t("cmd.view.3d"), add, add_level];
+    let mut labels = vec![
+        plan,
+        "Ground".to_string(),
+        cat.t("cmd.view.3d"),
+        add,
+        add_level,
+    ];
     labels.extend(heads);
     let x0 = rect_of(&p, &labels[0]).left();
     for l in &labels {
         let x = rect_of(&p, l).left();
-        assert!((x - x0).abs() < EPS, "{tag}: {l:?} starts at {x}, rows at {x0}");
+        assert!(
+            (x - x0).abs() < EPS,
+            "{tag}: {l:?} starts at {x}, rows at {x0}"
+        );
     }
-    assert!(p.spans.iter().all(|(_, r)| r.right() <= width + EPS), "{tag}: text leaves the panel");
+    assert!(
+        p.spans.iter().all(|(_, r)| r.right() <= width + EPS),
+        "{tag}: text leaves the panel"
+    );
 }
 
 fn browser_many(lang: Lang, width: f32) {
     let mut app = app_neutral(lang);
     let long = "with an unusually long descriptive name that cannot fit the panel";
     for i in 1..=30 {
-        app.ed.model.add_level(&format!("Level {i:02} {long}"), f64::from(i) * 3.0).unwrap();
+        app.ed
+            .model
+            .add_level(&format!("Level {i:02} {long}"), f64::from(i) * 3.0)
+            .unwrap();
         let sheet = ddc_model::SheetDef::new(&format!("A-{i:03}"), &format!("Plan {long}"));
         app.ed.model.add_sheet(&sheet).unwrap();
     }
@@ -4500,19 +5435,37 @@ fn browser_many(lang: Lang, width: f32) {
     let tag = format!("browser many {lang:?} {width}");
     let levels = rects_starting(&p, "Level ");
     let sheets = rects_starting(&p, "A-");
-    assert!(levels.len() >= 20 && sheets.len() >= 20, "{tag}: rows missing");
+    assert!(
+        levels.len() >= 20 && sheets.len() >= 20,
+        "{tag}: rows missing"
+    );
     for rows in [&levels, &sheets] {
         for w in rows.windows(2) {
             let dy = w[1].center().y - w[0].center().y;
-            assert!((dy - BROW_H).abs() < EPS, "{tag}: rows {dy} apart, not {BROW_H}");
+            assert!(
+                (dy - BROW_H).abs() < EPS,
+                "{tag}: rows {dy} apart, not {BROW_H}"
+            );
         }
     }
-    assert!((levels[0].left() - sheets[0].left()).abs() < EPS, "{tag}: label x differs");
-    assert!(p.elided.iter().any(|e| e.starts_with("Level ")), "{tag}: long names are not cut");
-    assert!(p.spans.iter().all(|(_, r)| r.right() <= width + EPS), "{tag}: text leaves the panel");
+    assert!(
+        (levels[0].left() - sheets[0].left()).abs() < EPS,
+        "{tag}: label x differs"
+    );
+    assert!(
+        p.elided.iter().any(|e| e.starts_with("Level ")),
+        "{tag}: long names are not cut"
+    );
+    assert!(
+        p.spans.iter().all(|(_, r)| r.right() <= width + EPS),
+        "{tag}: text leaves the panel"
+    );
     // the counts sit on one right edge
     let (n_levels, n_sheets) = (rect_of(&p, "31"), rect_of(&p, "30"));
-    assert!((n_levels.right() - n_sheets.right()).abs() < EPS, "{tag}: counts not aligned");
+    assert!(
+        (n_levels.right() - n_sheets.right()).abs() < EPS,
+        "{tag}: counts not aligned"
+    );
 }
 
 #[test]
@@ -4544,26 +5497,30 @@ fn sticky(offset: f32) -> (Probe, f32) {
     let top = std::cell::Cell::new(0.0_f32);
     let mut icons = ddc_ui::icons::IconCache::default();
     let p = probe_on(egui::Id::new("ux65d.sticky"), (300.0, 400.0), |ctx| {
-        egui::SidePanel::left("ux65d.sticky").exact_width(240.0).show(ctx, |ui| {
-            egui::ScrollArea::vertical()
-                .vertical_scroll_offset(offset)
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = BROW_FLUSH;
-                    top.set(ui.clip_rect().top());
-                    let th = ddc_ui::theme::of(ui.ctx());
-                    for (k, name) in ["Alpha", "Beta", "Gamma"].iter().enumerate() {
-                        browser_sec::section(ui, &th, name, name, Some(30), None);
-                        for i in 0..30 {
-                            let label = format!("Item {k}-{i}");
-                            let s = egui::Sense::click();
-                            let icon = Some("level");
-                            browser_sec::row(ui, &th, &mut icons, icon, &label, "", false, 0, s);
+        egui::SidePanel::left("ux65d.sticky")
+            .exact_width(240.0)
+            .show(ctx, |ui| {
+                egui::ScrollArea::vertical()
+                    .vertical_scroll_offset(offset)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = BROW_FLUSH;
+                        top.set(ui.clip_rect().top());
+                        let th = ddc_ui::theme::of(ui.ctx());
+                        for (k, name) in ["Alpha", "Beta", "Gamma"].iter().enumerate() {
+                            browser_sec::section(ui, &th, name, name, Some(30), None);
+                            for i in 0..30 {
+                                let label = format!("Item {k}-{i}");
+                                let s = egui::Sense::click();
+                                let icon = Some("level");
+                                browser_sec::row(
+                                    ui, &th, &mut icons, icon, &label, "", false, 0, s,
+                                );
+                            }
                         }
-                    }
-                    browser_sec::end(ui, &th);
-                });
-        });
+                        browser_sec::end(ui, &th);
+                    });
+            });
     });
     (p, top.get())
 }
@@ -4572,8 +5529,14 @@ fn sticky(offset: f32) -> (Probe, f32) {
 fn section_header_stays_at_the_top_after_scrolling() {
     let (p, top) = sticky(400.0);
     let r = rect_of(&p, "ALPHA");
-    assert!(r.top() >= top - EPS && r.top() < top + BROW_H, "pinned header at {r:?}, top {top}");
-    assert!(!p.spans.iter().any(|(s, r)| s == "BETA" && r.top() < top + BROW_H));
+    assert!(
+        r.top() >= top - EPS && r.top() < top + BROW_H,
+        "pinned header at {r:?}, top {top}"
+    );
+    assert!(!p
+        .spans
+        .iter()
+        .any(|(s, r)| s == "BETA" && r.top() < top + BROW_H));
 }
 
 #[test]
@@ -4581,7 +5544,10 @@ fn next_header_pushes_the_pinned_one_out() {
     // at 750 the Alpha section has 2 pt left: its header is pushed above the top edge
     let (p, top) = sticky(750.0);
     let r = rect_of(&p, "ALPHA");
-    assert!(r.top() < top && r.top() > top - BROW_H, "pushed header at {r:?}, top {top}");
+    assert!(
+        r.top() < top && r.top() > top - BROW_H,
+        "pushed header at {r:?}, top {top}"
+    );
 }
 
 /// What a pinned-header scene did: Add seen, row clicked, fold state of the first section.
@@ -4612,41 +5578,46 @@ fn pin_scene(
     let id = egui::Id::new("r97f.pin");
     let mut frame = |ctx: &egui::Context| {
         rows.borrow_mut().clear();
-        egui::SidePanel::left("r97f.pin").exact_width(240.0).show(ctx, |ui| {
-            let mut sa = egui::ScrollArea::vertical().auto_shrink([false, false]);
-            if first.get() {
-                sa = sa.vertical_scroll_offset(400.0);
-            }
-            sa.show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = BROW_FLUSH;
-                top.set(ui.clip_rect().top());
-                let th = ddc_ui::theme::of(ui.ctx());
-                for (k, n) in [name, "Beta", "Gamma"].iter().enumerate() {
-                    let s = browser_sec::section(ui, &th, n, n, Some(30), Some("Add"));
-                    if k == 0 {
-                        add.set(add.get() | s.add);
-                        open.set(s.open);
-                    }
-                    for i in 0..30 {
-                        let label = format!("Item {k}-{i}");
-                        let sense = egui::Sense::click();
-                        let r = browser_sec::row(
-                            ui, &th, &mut icons, None, &label, "", false, 0, sense,
-                        );
+        egui::SidePanel::left("r97f.pin")
+            .exact_width(240.0)
+            .show(ctx, |ui| {
+                let mut sa = egui::ScrollArea::vertical().auto_shrink([false, false]);
+                if first.get() {
+                    sa = sa.vertical_scroll_offset(400.0);
+                }
+                sa.show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = BROW_FLUSH;
+                    top.set(ui.clip_rect().top());
+                    let th = ddc_ui::theme::of(ui.ctx());
+                    for (k, n) in [name, "Beta", "Gamma"].iter().enumerate() {
+                        let s = browser_sec::section(ui, &th, n, n, Some(30), Some("Add"));
                         if k == 0 {
-                            rows.borrow_mut().push((i, r.rect));
-                            if r.clicked() {
-                                row.set(Some(i));
-                            }
-                            if want.get() && Some(i) == target {
-                                ui.scroll_to_rect(r.rect.expand2(egui::vec2(0.0, BROW_H)), None);
+                            add.set(add.get() | s.add);
+                            open.set(s.open);
+                        }
+                        for i in 0..30 {
+                            let label = format!("Item {k}-{i}");
+                            let sense = egui::Sense::click();
+                            let r = browser_sec::row(
+                                ui, &th, &mut icons, None, &label, "", false, 0, sense,
+                            );
+                            if k == 0 {
+                                rows.borrow_mut().push((i, r.rect));
+                                if r.clicked() {
+                                    row.set(Some(i));
+                                }
+                                if want.get() && Some(i) == target {
+                                    ui.scroll_to_rect(
+                                        r.rect.expand2(egui::vec2(0.0, BROW_H)),
+                                        None,
+                                    );
+                                }
                             }
                         }
                     }
-                }
-                browser_sec::end(ui, &th);
+                    browser_sec::end(ui, &th);
+                });
             });
-        });
     };
     let mut seen = Probe::default();
     for _ in 0..FRAMES {
@@ -4679,7 +5650,13 @@ fn pin_scene(
         }
     }
     let rows = rows.borrow().clone();
-    PinRun { add: add.get(), row: row.get(), open: open.get(), top: top.get(), rows }
+    PinRun {
+        add: add.get(),
+        row: row.get(),
+        open: open.get(),
+        top: top.get(),
+        rows,
+    }
 }
 
 /// Header, the row scrolled under it, the row below it and Add, in en and ru.
@@ -4687,24 +5664,44 @@ fn pinned_header_clicks(name: &str) {
     let mid = |t: f32| egui::pos2(60.0, t + BROW_H / 2.0);
     // the strip is the header: it folds the section and no row gets the click
     let r = pin_scene(name, None, |_, t, _| Some(mid(t)));
-    assert_eq!(r.row, None, "{name}: row under the pinned header got the click");
-    assert!(!r.open && !r.add, "{name}: header click did not fold the section");
+    assert_eq!(
+        r.row, None,
+        "{name}: row under the pinned header got the click"
+    );
+    assert!(
+        !r.open && !r.add,
+        "{name}: header click did not fold the section"
+    );
     // the first row fully below the strip takes its own click
     let below = |t: f32, rows: &[(usize, egui::Rect)]| {
-        rows.iter().find(|(_, rc)| rc.top() >= t + BROW_H - EPS).copied()
+        rows.iter()
+            .find(|(_, rc)| rc.top() >= t + BROW_H - EPS)
+            .copied()
     };
-    let r = pin_scene(name, None, |_, t, rows| below(t, rows).map(|(_, rc)| rc.center()));
+    let r = pin_scene(name, None, |_, t, rows| {
+        below(t, rows).map(|(_, rc)| rc.center())
+    });
     let idle = pin_scene(name, None, |_, _, _| None);
     let want = below(idle.top, &idle.rows).map(|(i, _)| i);
-    assert!(want.is_some() && r.row == want, "{name}: row below the header: {:?}", r.row);
+    assert!(
+        want.is_some() && r.row == want,
+        "{name}: row below the header: {:?}",
+        r.row
+    );
     assert!(r.open && !r.add, "{name}: row click touched the header");
     // Add on the pinned header adds and leaves the fold alone
     let r = pin_scene(name, None, |p, t, _| {
         let c = rect_of(p, "30");
-        Some(egui::pos2(c.left() - ddc_ui::theme::space::XS - BROW_H / 2.0, t + BROW_H / 2.0))
+        Some(egui::pos2(
+            c.left() - ddc_ui::theme::space::XS - BROW_H / 2.0,
+            t + BROW_H / 2.0,
+        ))
     });
     assert!(r.add, "{name}: pinned Add did nothing");
-    assert!(r.open && r.row.is_none(), "{name}: pinned Add folded or hit a row");
+    assert!(
+        r.open && r.row.is_none(),
+        "{name}: pinned Add folded or hit a row"
+    );
 }
 
 #[test]
@@ -4722,7 +5719,10 @@ fn pinned_keyboard_room(name: &str) {
     let r = pin_scene(name, Some(5), |_, _, _| None);
     let (_, rc) = r.rows.iter().find(|(i, _)| *i == 5).unwrap();
     let top = r.top;
-    assert!(rc.top() >= top + BROW_H - EPS, "{name}: row 5 at {rc:?} under header, top {top}");
+    assert!(
+        rc.top() >= top + BROW_H - EPS,
+        "{name}: row 5 at {rc:?} under header, top {top}"
+    );
 }
 
 #[test]
@@ -4741,27 +5741,35 @@ fn kit_rows_share_one_height_and_label_x() {
     let mut rects = vec![];
     let p = probe_on(egui::Id::new("ux65d.rows"), (300.0, 400.0), |ctx| {
         rects.clear();
-        egui::SidePanel::left("ux65d.rows").exact_width(240.0).show(ctx, |ui| {
-            let th = ddc_ui::theme::of(ui.ctx());
-            ui.spacing_mut().item_spacing.y = BROW_FLUSH;
-            let s = egui::Sense::click();
-            let rows = [
-                (Some("level"), "With icon", "+3,000", false),
-                (None, "Without icon", "+3,000", false),
-                (Some("level"), "Selected", "", true),
-            ];
-            for (icon, label, right, on) in rows {
-                let r = browser_sec::row(ui, &th, &mut icons, icon, label, right, on, 0, s);
-                rects.push(r.rect);
-            }
-            assert!(!browser_sec::add_row(ui, &th, "+ Add", ""));
-        });
+        egui::SidePanel::left("ux65d.rows")
+            .exact_width(240.0)
+            .show(ctx, |ui| {
+                let th = ddc_ui::theme::of(ui.ctx());
+                ui.spacing_mut().item_spacing.y = BROW_FLUSH;
+                let s = egui::Sense::click();
+                let rows = [
+                    (Some("level"), "With icon", "+3,000", false),
+                    (None, "Without icon", "+3,000", false),
+                    (Some("level"), "Selected", "", true),
+                ];
+                for (icon, label, right, on) in rows {
+                    let r = browser_sec::row(ui, &th, &mut icons, icon, label, right, on, 0, s);
+                    rects.push(r.rect);
+                }
+                assert!(!browser_sec::add_row(ui, &th, "+ Add", ""));
+            });
     });
     let heights: Vec<f32> = rects[..3].iter().map(|r| r.height()).collect();
-    assert!(heights.iter().all(|h| (h - BROW_H).abs() < EPS), "heights {heights:?}");
+    assert!(
+        heights.iter().all(|h| (h - BROW_H).abs() < EPS),
+        "heights {heights:?}"
+    );
     let x = rect_of(&p, "With icon").left();
     for l in ["Without icon", "Selected", "+ Add"] {
-        assert!((rect_of(&p, l).left() - x).abs() < EPS, "{l:?} is off the label x");
+        assert!(
+            (rect_of(&p, l).left() - x).abs() < EPS,
+            "{l:?} is off the label x"
+        );
     }
 }
 
@@ -4818,15 +5826,20 @@ fn plan_canvas(ru: bool, mode: Mode, screen: (f32, f32), model: bool, select: bo
         }
         let tag = format!("plan ru={ru} {mode:?} {screen:?} model={model} select={select}");
         let canvas = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(screen.0, screen.1));
-        let name = crate::tr_lang(ru, "view_gfx.view.plan", &[("name", ed.level_name().as_str())]);
+        let name = crate::tr_lang(
+            ru,
+            "view_gfx.view.plan",
+            &[("name", ed.level_name().as_str())],
+        );
         let fit = crate::tr_lang(ru, "plan.hud.fit", &[]);
-        let denom = ed.model.anno_scale(ddc_model::AnnoView::Plan(ed.level)).unwrap_or(100.0);
+        let denom = ed
+            .model
+            .anno_scale(ddc_model::AnnoView::Plan(ed.level))
+            .unwrap_or(100.0);
         let ratio = hud::view_scale_text(denom, view.scale);
         let units = crate::units::Units::Metric;
-        let bar = crate::units::display_length(
-            crate::plan_view::scale_bar_len(view.scale, units),
-            units,
-        );
+        let bar =
+            crate::units::display_length(crate::plan_view::scale_bar_len(view.scale, units), units);
         let span = |s: &str| p.spans.iter().find(|(t, _)| t == s).map(|(_, r)| *r);
         let (fit_r, ratio_r) = (span(&fit), span(&ratio));
         let (fit_r, ratio_r) = (fit_r.expect("fit chip"), ratio_r.expect("scale chip"));
@@ -4834,16 +5847,32 @@ fn plan_canvas(ru: bool, mode: Mode, screen: (f32, f32), model: bool, select: bo
         for r in [fit_r, ratio_r, bar_r] {
             assert!(canvas.contains_rect(r), "{tag}: {r:?} leaves the canvas");
         }
-        assert!(!fit_r.intersects(bar_r) && !ratio_r.intersects(bar_r), "{tag}: covers the bar");
-        assert!((fit_r.center().y - ratio_r.center().y).abs() < 0.5, "{tag}: baseline");
+        assert!(
+            !fit_r.intersects(bar_r) && !ratio_r.intersects(bar_r),
+            "{tag}: covers the bar"
+        );
+        assert!(
+            (fit_r.center().y - ratio_r.center().y).abs() < 0.5,
+            "{tag}: baseline"
+        );
         if let Some(n) = span(&name) {
-            assert!(canvas.contains_rect(n) && !n.intersects(bar_r), "{tag}: view name {n:?}");
+            assert!(
+                canvas.contains_rect(n) && !n.intersects(bar_r),
+                "{tag}: view name {n:?}"
+            );
         } else {
-            assert!(screen.0 < 1000.0, "{tag}: view name {name:?} missing on a wide canvas");
+            assert!(
+                screen.0 < 1000.0,
+                "{tag}: view name {name:?} missing on a wide canvas"
+            );
         }
         let ctl = p.controls.iter().find(|c| c.label == fit);
         let ctl = ctl.unwrap_or_else(|| panic!("{tag}: fit chip is not a control"));
-        assert!(canvas.contains_rect(ctl.rect), "{tag}: fit control {:?}", ctl.rect);
+        assert!(
+            canvas.contains_rect(ctl.rect),
+            "{tag}: fit control {:?}",
+            ctl.rect
+        );
         assert!(p.elided.is_empty(), "{tag}: elided {:?}", p.elided);
         let mut lines = vec![];
         p.shapes.iter().for_each(|s| shape_lines(s, &mut lines));
@@ -4853,7 +5882,10 @@ fn plan_canvas(ru: bool, mode: Mode, screen: (f32, f32), model: bool, select: bo
             assert!(!segs.is_empty(), "{tag}: axis {i} not drawn");
             for (a, b, _) in segs {
                 let len = (*b - *a).length();
-                assert!(len <= hud::AXIS_ARM_PX + hud::AXIS_TAIL_PX + 0.5, "{tag}: axis {len}");
+                assert!(
+                    len <= hud::AXIS_ARM_PX + hud::AXIS_TAIL_PX + 0.5,
+                    "{tag}: axis {len}"
+                );
             }
         }
         // the Settings toggle: same canvas, axes now run across the sheet
@@ -4864,7 +5896,14 @@ fn plan_canvas(ru: bool, mode: Mode, screen: (f32, f32), model: bool, select: bo
                     .frame(egui::Frame::NONE)
                     .show(ctx, |ui| view.show(ui, &mut ed, &tok));
             };
-            p = pass_on(&ctx, &mut th, egui::Id::new("ux65i.plan"), screen, vec![], &mut frame);
+            p = pass_on(
+                &ctx,
+                &mut th,
+                egui::Id::new("ux65i.plan"),
+                screen,
+                vec![],
+                &mut frame,
+            );
         }
         let mut lines = vec![];
         p.shapes.iter().for_each(|s| shape_lines(s, &mut lines));
@@ -4876,7 +5915,10 @@ fn plan_canvas(ru: bool, mode: Mode, screen: (f32, f32), model: bool, select: bo
                 .map(|(a, b, _)| (*b - *a).length())
                 .fold(0.0_f32, f32::max);
             let side = if i == 0 { screen.0 } else { screen.1 };
-            assert!(longest > side * 0.9, "{tag}: full axis {i} is {longest} of {side}");
+            assert!(
+                longest > side * 0.9,
+                "{tag}: full axis {i} is {longest} of {side}"
+            );
         }
     });
 }
@@ -4940,7 +5982,11 @@ fn section_canvas(ru: bool, screen: (f32, f32), case: SecCase) {
         if matches!(case, SecCase::Elevation | SecCase::ElevationFar) {
             spec.kind = ddc_model::ViewKind::Elevation;
         }
-        let id = if matches!(case, SecCase::Lost) { 9999 } else { ed.add_view(&spec).unwrap() };
+        let id = if matches!(case, SecCase::Lost) {
+            9999
+        } else {
+            ed.add_view(&spec).unwrap()
+        };
         let want = sh::section_empty_kind(ed.draw_view(id).as_ref(), spec.kind);
         match case {
             SecCase::Section => assert_eq!(want, None),
@@ -4958,7 +6004,14 @@ fn section_canvas(ru: bool, screen: (f32, f32), case: SecCase) {
                     .frame(egui::Frame::NONE)
                     .show(ctx, |ui| view.show(ui, &mut ed, id, &tok, &vis, &mut None));
             };
-            p = pass_on(&ctx, &mut th, egui::Id::new("ux67f.sv"), screen, vec![], &mut frame);
+            p = pass_on(
+                &ctx,
+                &mut th,
+                egui::Id::new("ux67f.sv"),
+                screen,
+                vec![],
+                &mut frame,
+            );
         }
         let tag = format!("section ru={ru} {screen:?} {case:?}");
         let canvas = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(screen.0, screen.1));
@@ -4966,31 +6019,48 @@ fn section_canvas(ru: bool, screen: (f32, f32), case: SecCase) {
         let fit = crate::tr_lang(ru, "plan.hud.fit", &[]);
         let mut hud_boxes = vec![];
         if matches!(case, SecCase::Lost) {
-            assert!(span(&fit).is_none(), "{tag}: a lost view has nothing to fit");
+            assert!(
+                span(&fit).is_none(),
+                "{tag}: a lost view has nothing to fit"
+            );
         } else {
             let scale = if view.scale > 0.0 { view.scale } else { 50.0 };
             let units = ed.tool.units;
-            let bar = crate::units::display_length(
-                crate::plan_view::scale_bar_len(scale, units),
-                units,
-            );
+            let bar =
+                crate::units::display_length(crate::plan_view::scale_bar_len(scale, units), units);
             let fit_r = span(&fit).unwrap_or_else(|| panic!("{tag}: fit chip"));
             let ratio_r = span(&crate::plan_hud::scale_text(scale)).expect("scale chip");
             let bar_r = span(&bar).expect("scale bar label");
             for r in [fit_r, ratio_r, bar_r] {
                 assert!(canvas.contains_rect(r), "{tag}: {r:?} leaves the canvas");
             }
-            assert!(!fit_r.intersects(bar_r) && !ratio_r.intersects(bar_r), "{tag}: covers bar");
-            assert!((fit_r.center().y - ratio_r.center().y).abs() < 0.5, "{tag}: baseline");
+            assert!(
+                !fit_r.intersects(bar_r) && !ratio_r.intersects(bar_r),
+                "{tag}: covers bar"
+            );
+            assert!(
+                (fit_r.center().y - ratio_r.center().y).abs() < 0.5,
+                "{tag}: baseline"
+            );
             let name = crate::editor::sec::display_name(&spec);
             if let Some(n) = span(&name) {
-                assert!(canvas.contains_rect(n) && !n.intersects(bar_r), "{tag}: name {n:?}");
+                assert!(
+                    canvas.contains_rect(n) && !n.intersects(bar_r),
+                    "{tag}: name {n:?}"
+                );
             } else {
-                assert!(screen.0 < 1000.0, "{tag}: view name {name:?} missing on a wide canvas");
+                assert!(
+                    screen.0 < 1000.0,
+                    "{tag}: view name {name:?} missing on a wide canvas"
+                );
             }
             let ctl = p.controls.iter().find(|c| c.label == fit);
             let ctl = ctl.unwrap_or_else(|| panic!("{tag}: fit chip is not a control"));
-            assert!(canvas.contains_rect(ctl.rect), "{tag}: fit control {:?}", ctl.rect);
+            assert!(
+                canvas.contains_rect(ctl.rect),
+                "{tag}: fit control {:?}",
+                ctl.rect
+            );
             hud_boxes = vec![fit_r, ratio_r, bar_r];
         }
         for k in sh::SectionEmpty::ALL {
@@ -5004,9 +6074,16 @@ fn section_canvas(ru: bool, screen: (f32, f32), case: SecCase) {
             let btn = p.controls.iter().find(|c| c.label == action);
             let btn = btn.unwrap_or_else(|| panic!("{tag}: action {action:?} is not a control"));
             assert!(canvas.contains_rect(t_r), "{tag}: title {t_r:?}");
-            assert!(canvas.contains_rect(btn.rect), "{tag}: action {:?}", btn.rect);
+            assert!(
+                canvas.contains_rect(btn.rect),
+                "{tag}: action {:?}",
+                btn.rect
+            );
             for h in &hud_boxes {
-                assert!(!h.intersects(btn.rect) && !h.intersects(t_r), "{tag}: card on HUD");
+                assert!(
+                    !h.intersects(btn.rect) && !h.intersects(t_r),
+                    "{tag}: card on HUD"
+                );
             }
         }
         assert!(p.elided.is_empty(), "{tag}: elided {:?}", p.elided);
@@ -5053,7 +6130,9 @@ fn figure_strip(ru: bool) {
             let left = screen.0 - w;
             for (k, _) in &items {
                 let hit = p.spans.iter().find(|(t, _)| t == k);
-                let Some((_, r)) = hit else { panic!("{tag}: {k:?} missing") };
+                let Some((_, r)) = hit else {
+                    panic!("{tag}: {k:?} missing")
+                };
                 let inside = r.left() >= left - EPS && r.right() <= screen.0 + EPS;
                 assert!(inside, "{tag}: {k:?} {r:?}");
             }
@@ -5084,8 +6163,14 @@ fn element_header_cuts_a_long_name_and_keeps_the_id() {
             assert!(p.text.iter().any(|s| s == "#7"), "{tag}: id missing");
             let left = screen.0 - w;
             for (t, r) in &p.spans {
-                assert!(r.right() <= screen.0 + EPS, "{tag}: {t:.12} {r:?} past the right edge");
-                assert!(r.left() >= left - EPS, "{tag}: {t:.12} {r:?} past the left edge");
+                assert!(
+                    r.right() <= screen.0 + EPS,
+                    "{tag}: {t:.12} {r:?} past the right edge"
+                );
+                assert!(
+                    r.left() >= left - EPS,
+                    "{tag}: {t:.12} {r:?} past the left edge"
+                );
             }
         }
     }
@@ -5122,12 +6207,17 @@ fn title_case(lang: Lang, layout: &str, small: bool, long: bool, dirty: bool) ->
         // tests run in parallel and each holds a lock on its project: no two share a folder
         static CASES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = CASES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let tag = format!("{}-{n}-{lang:?}-{layout}-{small}-{dirty}", std::process::id());
+        let tag = format!(
+            "{}-{n}-{lang:?}-{layout}-{small}-{dirty}",
+            std::process::id()
+        );
         let d = std::env::temp_dir().join(format!("ddc-ux65g-{tag}"));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         name = format!("{}.ddc", "N".repeat(116));
-        app.ed.save_project_as(&d.join(&name)).expect("save the long-named project");
+        app.ed
+            .save_project_as(&d.join(&name))
+            .expect("save the long-named project");
         dir = Some(d);
     }
     if dirty {
@@ -5141,9 +6231,14 @@ fn title_case(lang: Lang, layout: &str, small: bool, long: bool, dirty: bool) ->
 fn title_pass(c: &mut TitleCase, ctx: &egui::Context, w: f32, ev: Vec<egui::Event>) -> Probe {
     let mut th = Theme::new(Mode::Dark, Density::Compact);
     let app = &mut c.app;
-    pass_on(ctx, &mut th, egui::Id::new("ux65g.title"), (w, 1080.0), ev, &mut |x| {
-        app.ui(x, None)
-    })
+    pass_on(
+        ctx,
+        &mut th,
+        egui::Id::new("ux65g.title"),
+        (w, 1080.0),
+        ev,
+        &mut |x| app.ui(x, None),
+    )
 }
 
 /// The last of a few settled frames at width `w`.
@@ -5155,7 +6250,10 @@ fn title_frame(c: &mut TitleCase, ctx: &egui::Context, w: f32) -> Probe {
 }
 
 fn title_controls(p: &Probe) -> Vec<&Control> {
-    p.controls.iter().filter(|c| c.rect.bottom() <= TITLE_H + EPS).collect()
+    p.controls
+        .iter()
+        .filter(|c| c.rect.bottom() <= TITLE_H + EPS)
+        .collect()
 }
 
 fn file_control<'a>(p: &'a Probe, name: &str) -> Option<&'a Control> {
@@ -5197,8 +6295,15 @@ fn title_bar_contract(lang: Lang) {
                     assert_eq!(file.role, accesskit::Role::Button, "{tag}");
                     assert!(file.rect.height() <= TITLE_H, "{tag}: {:?}", file.rect);
                     for b in &bar {
-                        assert!(!gone.contains(&b.label.as_str()), "{tag}: outlined {:?}", b.label);
-                        assert!(b.rect.left() >= -EPS && b.rect.right() <= w + EPS, "{tag}: {b:?}");
+                        assert!(
+                            !gone.contains(&b.label.as_str()),
+                            "{tag}: outlined {:?}",
+                            b.label
+                        );
+                        assert!(
+                            b.rect.left() >= -EPS && b.rect.right() <= w + EPS,
+                            "{tag}: {b:?}"
+                        );
                     }
                     for (i, a) in bar.iter().enumerate() {
                         for b in &bar[i + 1..] {
@@ -5220,13 +6325,22 @@ fn title_bar_contract(lang: Lang) {
                     let ws = c.app.workspace();
                     let name = c.app.layout_name(&ws);
                     let tip = c.app.sh.cat.tf("workspace.layout.tip", &[("name", &name)]);
-                    assert!(bar.iter().any(|b| b.label == tip), "{tag}: no layout button");
                     assert!(
-                        !p.spans.iter().any(|(t, r)| r.bottom() <= TITLE_H && *t == name),
+                        bar.iter().any(|b| b.label == tip),
+                        "{tag}: no layout button"
+                    );
+                    assert!(
+                        !p.spans
+                            .iter()
+                            .any(|(t, r)| r.bottom() <= TITLE_H && *t == name),
                         "{tag}: the layout name is printed in the bar"
                     );
                     // the untitled name speaks the language of the catalog
-                    assert_eq!(has_cyrillic(&file.label), lang == Lang::Ru && !long, "{tag}");
+                    assert_eq!(
+                        has_cyrillic(&file.label),
+                        lang == Lang::Ru && !long,
+                        "{tag}"
+                    );
                 }
             }
         }
@@ -5252,7 +6366,10 @@ fn title_unsaved(lang: Lang) {
         for (i, dirty) in [false, true].into_iter().enumerate() {
             let mut c = title_case(lang, "classic", false, long, dirty);
             let p = title_frame(&mut c, &ctx, 1920.0);
-            width[i] = file_control(&p, &c.name).expect("file control").rect.width();
+            width[i] = file_control(&p, &c.name)
+                .expect("file control")
+                .rect
+                .width();
         }
         assert!(width[1] > width[0] + 1.0, "{lang:?} long={long}: {width:?}");
     }
@@ -5276,21 +6393,36 @@ fn title_alt_f(lang: Lang) {
         ctx.enable_accesskit();
         let new = c.app.sh.cat.t("cmd.file.new");
         let before = title_frame(&mut c, &ctx, 1280.0);
-        assert!(!before.text.contains(&new), "{lang:?}: the menu is open before Alt+F");
+        assert!(
+            !before.text.contains(&new),
+            "{lang:?}: the menu is open before Alt+F"
+        );
         title_pass(&mut c, &ctx, 1280.0, alt_f());
         let open = title_frame(&mut c, &ctx, 1280.0);
         // the XLSX round trip, Sync included, is a labelled row of the open menu
         let xlsx = ["data.export_xlsx", "data.import_xlsx", "data.sync_xlsx"];
-        for id in ["file.new", "file.open", "file.save", "file.save_as"].into_iter().chain(xlsx) {
+        for id in ["file.new", "file.open", "file.save", "file.save_as"]
+            .into_iter()
+            .chain(xlsx)
+        {
             let label = c.app.sh.cat.t(&format!("cmd.{id}"));
-            assert!(open.text.contains(&label), "{lang:?} long={long}: {label:?} missing");
+            assert!(
+                open.text.contains(&label),
+                "{lang:?} long={long}: {label:?} missing"
+            );
         }
         // Save as / Export (.rvt, IFC, DXF, PDF) is a labelled submenu row of the open menu
         let export = c.app.sh.cat.t("fmenu.export");
-        assert!(open.text.contains(&export), "{lang:?} long={long}: {export:?} missing");
+        assert!(
+            open.text.contains(&export),
+            "{lang:?} long={long}: {export:?} missing"
+        );
         title_pass(&mut c, &ctx, 1280.0, alt_f());
         let shut = title_frame(&mut c, &ctx, 1280.0);
-        assert!(!shut.text.contains(&new), "{lang:?}: Alt+F did not close the menu");
+        assert!(
+            !shut.text.contains(&new),
+            "{lang:?}: Alt+F did not close the menu"
+        );
     }
 }
 
@@ -5309,7 +6441,12 @@ fn title_alt_f_opens_file_menu_ru() {
 #[test]
 fn data_commands_stay_reachable() {
     let reg = ddc_ui::Registry::builtin();
-    for id in ["data.export_xlsx", "data.import_xlsx", "data.sync_xlsx", "mgr.phases"] {
+    for id in [
+        "data.export_xlsx",
+        "data.import_xlsx",
+        "data.sync_xlsx",
+        "mgr.phases",
+    ] {
         assert!(reg.get(id).is_some(), "{id} is not a command");
     }
     let src = include_str!("shell/xlsx_win.rs");
@@ -5325,9 +6462,11 @@ const OPT_NARROW: (f32, f32) = (480.0, 720.0);
 
 fn draw_option_bar(ctx: &egui::Context, a: &mut EditorApp, fire: &mut Vec<String>) {
     let t = crate::shell::tokens(&a.sh.theme);
-    egui::TopBottomPanel::top(OPT_BAR).exact_height(OPT_BAR_H).show(ctx, |ui| {
-        ui.horizontal_centered(|ui| a.tool_bar(ui, &t, fire));
-    });
+    egui::TopBottomPanel::top(OPT_BAR)
+        .exact_height(OPT_BAR_H)
+        .show(ctx, |ui| {
+            ui.horizontal_centered(|ui| a.tool_bar(ui, &t, fire));
+        });
 }
 
 /// Four walls of a room, all selected, Select mode.
@@ -5340,7 +6479,11 @@ pub(crate) fn select_room_walls(a: &mut EditorApp) {
     a.ed.handle(Event::Move(v2(6.0, 4.0)));
     a.ed.handle(Event::Release(v2(6.0, 4.0)));
     a.ed.set_mode(Mode::Select);
-    a.ed.selection = a.ed.walls.iter().map(|w| crate::editor::Sel::Wall(w.id)).collect();
+    a.ed.selection =
+        a.ed.walls
+            .iter()
+            .map(|w| crate::editor::Sel::Wall(w.id))
+            .collect();
 }
 
 fn wall_tool_on(a: &mut EditorApp) {
@@ -5352,7 +6495,9 @@ fn option_bar(lang: Lang, screen: (f32, f32), setup: fn(&mut EditorApp)) -> (Pro
     let mut a = app_in(lang);
     setup(&mut a);
     let mut fire = vec![];
-    let p = probe_on(egui::Id::new(OPT_BAR), screen, |ctx| draw_option_bar(ctx, &mut a, &mut fire));
+    let p = probe_on(egui::Id::new(OPT_BAR), screen, |ctx| {
+        draw_option_bar(ctx, &mut a, &mut fire)
+    });
     (p, a)
 }
 
@@ -5376,14 +6521,24 @@ fn click_control(lang: Lang, setup: fn(&mut EditorApp), label: &str) -> (EditorA
     for _ in 0..FRAMES {
         seen = pass_on(&ctx, &mut th, id, OPT_WIDE, vec![], &mut frame);
     }
-    let at = named(&seen, label).unwrap_or_else(|| panic!("no control {label:?}")).rect.center();
+    let at = named(&seen, label)
+        .unwrap_or_else(|| panic!("no control {label:?}"))
+        .rect
+        .center();
     let button = |pressed| egui::Event::PointerButton {
         pos: at,
         button: egui::PointerButton::Primary,
         pressed,
         modifiers: egui::Modifiers::NONE,
     };
-    pass_on(&ctx, &mut th, id, OPT_WIDE, vec![egui::Event::PointerMoved(at)], &mut frame);
+    pass_on(
+        &ctx,
+        &mut th,
+        id,
+        OPT_WIDE,
+        vec![egui::Event::PointerMoved(at)],
+        &mut frame,
+    );
     pass_on(&ctx, &mut th, id, OPT_WIDE, vec![button(true)], &mut frame);
     pass_on(&ctx, &mut th, id, OPT_WIDE, vec![button(false)], &mut frame);
     (a, fire)
@@ -5395,10 +6550,24 @@ fn option_bar_idle(lang: Lang) {
     let (p, a) = option_bar(lang, OPT_WIDE, |_| {});
     let hint = a.sh.cat.t("sel_chip.opt.sel_hint");
     assert_ne!(hint, "sel_chip.opt.sel_hint", "hint text missing");
-    assert!(has_text(&p, &hint), "{lang:?}: hint missing in {:?}", p.text);
-    assert!(has_text(&p, &crate::tr_lang(ru, "opt.level", &[])), "{lang:?}: no level caption");
-    assert!(!has_text(&p, &a.sh.cat.t("sel_chip.opt.units")), "{lang:?}: units sit in Select mode");
-    assert!(p.controls.len() <= 2, "{lang:?}: tool icons in Select mode {:?}", p.controls);
+    assert!(
+        has_text(&p, &hint),
+        "{lang:?}: hint missing in {:?}",
+        p.text
+    );
+    assert!(
+        has_text(&p, &crate::tr_lang(ru, "opt.level", &[])),
+        "{lang:?}: no level caption"
+    );
+    assert!(
+        !has_text(&p, &a.sh.cat.t("sel_chip.opt.units")),
+        "{lang:?}: units sit in Select mode"
+    );
+    assert!(
+        p.controls.len() <= 2,
+        "{lang:?}: tool icons in Select mode {:?}",
+        p.controls
+    );
     assert!(p.elided.is_empty(), "{lang:?}: elided {:?}", p.elided);
 }
 
@@ -5408,15 +6577,35 @@ fn option_bar_selected(lang: Lang) {
     let ru = lang == Lang::Ru;
     let (p, a) = option_bar(lang, OPT_WIDE, select_room_walls);
     let chip = format!("{}: 4", crate::tr_lang(ru, "type_dialog.selcat.wall", &[]));
-    assert!(has_text(&p, &chip), "{lang:?}: chip {chip:?} missing in {:?}", p.text);
+    assert!(
+        has_text(&p, &chip),
+        "{lang:?}: chip {chip:?} missing in {:?}",
+        p.text
+    );
     let clear = a.sh.cat.t("props.multi.clear");
-    assert!(named(&p, &clear).is_some(), "{lang:?}: no clear button in {:?}", p.controls);
-    assert!(has_text(&p, &crate::tr_lang(ru, "opt.type", &[])), "{lang:?}: no type caption");
-    assert!(!has_text(&p, &a.sh.cat.t("sel_chip.opt.sel_hint")), "{lang:?}: hint with selection");
-    assert!(!has_text(&p, &a.sh.cat.t("sel_chip.opt.units")), "{lang:?}: units sit in Select mode");
+    assert!(
+        named(&p, &clear).is_some(),
+        "{lang:?}: no clear button in {:?}",
+        p.controls
+    );
+    assert!(
+        has_text(&p, &crate::tr_lang(ru, "opt.type", &[])),
+        "{lang:?}: no type caption"
+    );
+    assert!(
+        !has_text(&p, &a.sh.cat.t("sel_chip.opt.sel_hint")),
+        "{lang:?}: hint with selection"
+    );
+    assert!(
+        !has_text(&p, &a.sh.cat.t("sel_chip.opt.units")),
+        "{lang:?}: units sit in Select mode"
+    );
     assert!(p.elided.is_empty(), "{lang:?}: elided {:?}", p.elided);
     let (a, _) = click_control(lang, select_room_walls, &clear);
-    assert!(a.ed.selection.is_empty(), "{lang:?}: clear kept the selection");
+    assert!(
+        a.ed.selection.is_empty(),
+        "{lang:?}: clear kept the selection"
+    );
 }
 
 /// Wall tool: quiet tool name, then its options with a labelled units control; the tool icons of
@@ -5427,24 +6616,52 @@ fn option_bar_wall_tool(lang: Lang) {
     let cmd = a.sh.reg.get("arch.wall").expect("wall command");
     let name = a.sh.cat.t(&cmd.label_key());
     let short = name.split(" (").next().unwrap_or(&name).to_string();
-    assert!(has_text(&p, &short), "{lang:?}: tool name {short:?} missing in {:?}", p.text);
-    assert!(has_text(&p, &crate::tr_lang(ru, "opt.level", &[])), "{lang:?}: no level caption");
-    assert!(has_text(&p, &a.sh.cat.t("sel_chip.opt.units")), "{lang:?}: units control unlabelled");
-    let fields = p.controls.iter().filter(|c| c.role == accesskit::Role::TextInput).count();
-    assert!(fields >= 1, "{lang:?}: no wall option field in {:?}", p.controls);
-    assert!(!has_text(&p, &a.sh.cat.t("sel_chip.opt.sel_hint")), "{lang:?}: select hint in a tool");
+    assert!(
+        has_text(&p, &short),
+        "{lang:?}: tool name {short:?} missing in {:?}",
+        p.text
+    );
+    assert!(
+        has_text(&p, &crate::tr_lang(ru, "opt.level", &[])),
+        "{lang:?}: no level caption"
+    );
+    assert!(
+        has_text(&p, &a.sh.cat.t("sel_chip.opt.units")),
+        "{lang:?}: units control unlabelled"
+    );
+    let fields = p
+        .controls
+        .iter()
+        .filter(|c| c.role == accesskit::Role::TextInput)
+        .count();
+    assert!(
+        fields >= 1,
+        "{lang:?}: no wall option field in {:?}",
+        p.controls
+    );
+    assert!(
+        !has_text(&p, &a.sh.cat.t("sel_chip.opt.sel_hint")),
+        "{lang:?}: select hint in a tool"
+    );
     assert!(p.elided.is_empty(), "{lang:?}: elided {:?}", p.elided);
     // the unit toggle still works from the tool bar
     let ft = crate::tr_lang(ru, "type_dialog.units.ftin", &[]);
     let (a, _) = click_control(lang, wall_tool_on, &ft);
-    assert_eq!(a.ed.tool.units, crate::units::Units::Imperial, "{lang:?}: ft-in not applied");
+    assert_eq!(
+        a.ed.tool.units,
+        crate::units::Units::Imperial,
+        "{lang:?}: ft-in not applied"
+    );
 }
 
 /// A 480 point window: the bar keeps its height, the first controls stay on screen and
 /// nothing is painted above or below the bar.
 fn option_bar_narrow(lang: Lang) {
-    let cases: [(&str, fn(&mut EditorApp)); 3] =
-        [("idle", |_| {}), ("selected", select_room_walls), ("wall tool", wall_tool_on)];
+    let cases: [(&str, fn(&mut EditorApp)); 3] = [
+        ("idle", |_| {}),
+        ("selected", select_room_walls),
+        ("wall tool", wall_tool_on),
+    ];
     for (tag, setup) in cases {
         let (p, a) = option_bar(lang, OPT_NARROW, setup);
         let tag = format!("option bar narrow {lang:?} {tag}");
@@ -5452,20 +6669,40 @@ fn option_bar_narrow(lang: Lang) {
             let inside = r.top() >= -EPS && r.bottom() <= OPT_BAR_H + EPS;
             assert!(inside, "{tag}: {t:.16} {r:?} leaves the bar height");
         }
-        let first = p.controls.iter().map(|c| c.rect.left()).fold(f32::MAX, f32::min);
+        let first = p
+            .controls
+            .iter()
+            .map(|c| c.rect.left())
+            .fold(f32::MAX, f32::min);
         assert!(first < OPT_NARROW.0, "{tag}: no control starts on screen");
         if tag.ends_with("selected") {
             let clear = a.sh.cat.t("props.multi.clear");
             let c = named(&p, &clear).unwrap_or_else(|| panic!("{tag}: no clear button"));
-            assert!(c.rect.right() <= OPT_NARROW.0 + EPS, "{tag}: clear {:?}", c.rect);
+            assert!(
+                c.rect.right() <= OPT_NARROW.0 + EPS,
+                "{tag}: clear {:?}",
+                c.rect
+            );
         }
     }
 }
 
 en_ru!(option_bar_idle, option_bar_idle_en, option_bar_idle_ru);
-en_ru!(option_bar_selected, option_bar_selected_en, option_bar_selected_ru);
-en_ru!(option_bar_wall_tool, option_bar_wall_tool_en, option_bar_wall_tool_ru);
-en_ru!(option_bar_narrow, option_bar_narrow_en, option_bar_narrow_ru);
+en_ru!(
+    option_bar_selected,
+    option_bar_selected_en,
+    option_bar_selected_ru
+);
+en_ru!(
+    option_bar_wall_tool,
+    option_bar_wall_tool_en,
+    option_bar_wall_tool_ru
+);
+en_ru!(
+    option_bar_narrow,
+    option_bar_narrow_en,
+    option_bar_narrow_ru
+);
 
 /// Tab walks through the bar of a narrow window: the focused control is always inside the
 /// bar's visible width, the last one included.
@@ -5481,7 +6718,10 @@ fn option_bar_tab_scrolls(lang: Lang) {
         seen = pass_on(&ctx, &mut th, id, OPT_NARROW, vec![], &mut frame);
     }
     let off = |c: &Control| c.rect.right() > OPT_NARROW.0 + EPS;
-    assert!(seen.controls.iter().any(off), "{lang:?}: nothing overflows, test proves nothing");
+    assert!(
+        seen.controls.iter().any(off),
+        "{lang:?}: nothing overflows, test proves nothing"
+    );
     let tab = |pressed| egui::Event::Key {
         key: egui::Key::Tab,
         physical_key: Some(egui::Key::Tab),
@@ -5491,13 +6731,29 @@ fn option_bar_tab_scrolls(lang: Lang) {
     };
     let mut reached = vec![];
     for _ in 0..seen.controls.len() + 1 {
-        pass_on(&ctx, &mut th, id, OPT_NARROW, vec![tab(true), tab(false)], &mut frame);
+        pass_on(
+            &ctx,
+            &mut th,
+            id,
+            OPT_NARROW,
+            vec![tab(true), tab(false)],
+            &mut frame,
+        );
         for _ in 0..60 {
             seen = pass_on(&ctx, &mut th, id, OPT_NARROW, vec![], &mut frame);
         }
-        let Some(f) = ctx.memory(|m| m.focused()) else { continue };
-        let Some(c) = seen.controls.iter().find(|c| c.id == f.value()) else { continue };
-        assert!(c.rect.left() >= -EPS, "{lang:?}: {:?} left of the bar {:?}", c.label, c.rect);
+        let Some(f) = ctx.memory(|m| m.focused()) else {
+            continue;
+        };
+        let Some(c) = seen.controls.iter().find(|c| c.id == f.value()) else {
+            continue;
+        };
+        assert!(
+            c.rect.left() >= -EPS,
+            "{lang:?}: {:?} left of the bar {:?}",
+            c.label,
+            c.rect
+        );
         assert!(
             c.rect.right() <= OPT_NARROW.0 + EPS,
             "{lang:?}: focused {:?} past the right edge {:?}",
@@ -5506,10 +6762,18 @@ fn option_bar_tab_scrolls(lang: Lang) {
         );
         reached.push(c.id);
     }
-    assert!(reached.len() >= 2, "{lang:?}: Tab reached {} controls", reached.len());
+    assert!(
+        reached.len() >= 2,
+        "{lang:?}: Tab reached {} controls",
+        reached.len()
+    );
 }
 
-en_ru!(option_bar_tab_scrolls, option_bar_tab_scrolls_en, option_bar_tab_scrolls_ru);
+en_ru!(
+    option_bar_tab_scrolls,
+    option_bar_tab_scrolls_en,
+    option_bar_tab_scrolls_ru
+);
 
 /// The tool icons live on the ribbon and the toolbar only; the option bar never repeats them,
 /// and the units setting keeps its labelled page in Settings.
@@ -5519,12 +6783,27 @@ fn option_bar_repeats_no_tools_and_units_stay_reachable() {
     let start = src.find("fn tool_bar(").expect("tool_bar");
     let end = start + src[start..].find("fn props(").expect("props");
     let body = &src[start..end];
-    for id in ["arch.wall", "arch.wall_room", "arch.curtain_wall", "arch.door", "arch.window"] {
-        assert!(!body.contains(&format!("\"{id}\"")), "{id} repeated in the option bar");
+    for id in [
+        "arch.wall",
+        "arch.wall_room",
+        "arch.curtain_wall",
+        "arch.door",
+        "arch.window",
+    ] {
+        assert!(
+            !body.contains(&format!("\"{id}\"")),
+            "{id} repeated in the option bar"
+        );
     }
     // a narrow window reaches the cut-off controls through a visible bar, not only a wheel
-    assert!(!body.contains("AlwaysHidden"), "the option bar hides its scroll bar");
-    assert!(body.contains("!(select_on && active.is_none())"), "Select mode reads as a tool");
+    assert!(
+        !body.contains("AlwaysHidden"),
+        "the option bar hides its scroll bar"
+    );
+    assert!(
+        body.contains("!(select_on && active.is_none())"),
+        "Select mode reads as a tool"
+    );
     assert!(include_str!("shell/settings_win.rs").contains("\"settings.page.units\""));
     let mut a = app_in(Lang::En);
     a.ed.set_units(crate::units::Units::Imperial);
@@ -5546,7 +6825,9 @@ const QA_LONG: &str = "Fire resistance rating of the assembly including all fini
 fn looks_like_key(s: &str) -> bool {
     let s = s.trim();
     let word = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '.';
-    let ext = ["xlsx", "xls", "ddc", "ifc", "rvt", "dwg", "dxf", "csv", "json"];
+    let ext = [
+        "xlsx", "xls", "ddc", "ifc", "rvt", "dwg", "dxf", "csv", "json",
+    ];
     s.contains('.')
         && !s.starts_with('.')
         && !s.ends_with('.')
@@ -5557,10 +6838,23 @@ fn looks_like_key(s: &str) -> bool {
 
 #[test]
 fn qa_key_check_reads_keys_and_not_names() {
-    for key in ["xlw.exporting", "settings.page.units", "save.report.title", "xlsx_scope.title"] {
+    for key in [
+        "xlw.exporting",
+        "settings.page.units",
+        "save.report.title",
+        "xlsx_scope.title",
+    ] {
         assert!(looks_like_key(key), "{key}");
     }
-    for text in ["Walls", "book-2.xlsx", "3.5 m", "Tower.ddc", "C:/a/b.c", "Save as...", "a.b c"] {
+    for text in [
+        "Walls",
+        "book-2.xlsx",
+        "3.5 m",
+        "Tower.ddc",
+        "C:/a/b.c",
+        "Save as...",
+        "a.b c",
+    ] {
         assert!(!looks_like_key(text), "{text}");
     }
 }
@@ -5570,17 +6864,31 @@ fn assert_card(tag: &str, p: &Probe, lang: Lang, primary: Option<&str>, title: O
     assert_contract(tag, p, false);
     assert_language(tag, p, lang);
     let (win, screen) = (p.inner.expect("window"), p.screen.expect("screen"));
-    assert!(screen.expand(EPS).contains_rect(win), "{tag}: window {win:?} leaves {screen:?}");
+    assert!(
+        screen.expand(EPS).contains_rect(win),
+        "{tag}: window {win:?} leaves {screen:?}"
+    );
     if let Some(label) = primary {
         let c = named(p, label)
             .unwrap_or_else(|| panic!("{tag}: no primary {label:?} in {:?}", p.controls));
         let r = c.rect;
-        assert!(win.expand(EPS).contains_rect(r), "{tag}: {label:?} {r:?} not in {win:?}");
+        assert!(
+            win.expand(EPS).contains_rect(r),
+            "{tag}: {label:?} {r:?} not in {win:?}"
+        );
     }
     if let Some(t) = title {
-        assert!(p.text.iter().any(|x| x.contains(t)), "{tag}: no title {t:?} in {:?}", p.text);
+        assert!(
+            p.text.iter().any(|x| x.contains(t)),
+            "{tag}: no title {t:?} in {:?}",
+            p.text
+        );
     }
-    let unnamed: Vec<_> = p.controls.iter().filter(|c| c.label.trim().is_empty()).collect();
+    let unnamed: Vec<_> = p
+        .controls
+        .iter()
+        .filter(|c| c.label.trim().is_empty())
+        .collect();
     assert!(unnamed.is_empty(), "{tag}: unnamed controls {unnamed:?}");
     let raw: Vec<&String> = p.text.iter().filter(|t| looks_like_key(t)).collect();
     assert!(raw.is_empty(), "{tag}: raw keys {raw:?}");
@@ -5601,17 +6909,35 @@ fn qa_xlsx_progress(lang: Lang) {
     for (name, screen) in QA_SCREENS {
         let mut app = app_in(lang);
         app.xlsx_job = Some(XlsxJob::parked(path, 1));
-        let p = probe_on(dialog_id("xlsx_exporting"), screen, |ctx| layout_cards(&mut app, ctx));
+        let p = probe_on(dialog_id("xlsx_exporting"), screen, |ctx| {
+            layout_cards(&mut app, ctx)
+        });
         let tag = format!("xlw.exporting {name} {lang:?}");
-        assert_card(&tag, &p, lang, Some(t("xlw.cancel")), Some(t("xlw.exporting")));
+        assert_card(
+            &tag,
+            &p,
+            lang,
+            Some(t("xlw.cancel")),
+            Some(t("xlw.exporting")),
+        );
         let mut app = app_in(lang);
         app.xlsx_load = Some(XlsxLoad::parked(path));
-        let p = probe_on(dialog_id("xlsx_loading"), screen, |ctx| layout_cards(&mut app, ctx));
+        let p = probe_on(dialog_id("xlsx_loading"), screen, |ctx| {
+            layout_cards(&mut app, ctx)
+        });
         let tag = format!("xlw.loading {name} {lang:?}");
-        assert_card(&tag, &p, lang, Some(t("xlw.cancel")), Some(t("xlw.loading")));
+        assert_card(
+            &tag,
+            &p,
+            lang,
+            Some(t("xlw.cancel")),
+            Some(t("xlw.loading")),
+        );
         let mut app = app_in(lang);
         app.xlsx_offer = true;
-        let p = probe_on(dialog_id("xlsx_sync_offer"), screen, |ctx| layout_cards(&mut app, ctx));
+        let p = probe_on(dialog_id("xlsx_sync_offer"), screen, |ctx| {
+            layout_cards(&mut app, ctx)
+        });
         let tag = format!("xlw.sync_none_title {name} {lang:?}");
         let (primary, title) = (t("xlw.offer_export"), t("xlw.sync_none_title"));
         assert_card(&tag, &p, lang, Some(primary), Some(title));
@@ -5626,10 +6952,21 @@ fn qa_xlsx_scope(lang: Lang) {
     for (name, screen) in QA_SCREENS {
         for (case, error) in [("plain", None), ("refused", refused.clone())] {
             let mut app = app_in(lang);
-            app.xlsx_card = Some(ScopeCard { error, ..ScopeCard::default() });
-            let p = probe_on(dialog_id("xlsx_scope"), screen, |ctx| layout_cards(&mut app, ctx));
+            app.xlsx_card = Some(ScopeCard {
+                error,
+                ..ScopeCard::default()
+            });
+            let p = probe_on(dialog_id("xlsx_scope"), screen, |ctx| {
+                layout_cards(&mut app, ctx)
+            });
             let tag = format!("xl16.title {case} {name} {lang:?}");
-            assert_card(&tag, &p, lang, Some(t("xlsx_scope.export")), Some(t("xlsx_scope.title")));
+            assert_card(
+                &tag,
+                &p,
+                lang,
+                Some(t("xlsx_scope.export")),
+                Some(t("xlsx_scope.title")),
+            );
             assert_eq!(checkboxes(&p), 5, "{tag}: one box per category");
         }
     }
@@ -5659,7 +6996,11 @@ fn qa_xlsx_overwrite(lang: Lang) {
             let primary = crate::tr_lang(ru, "xlsx_exists.new_name", &[("name", &file)]);
             assert_card(&tag, &p, lang, Some(&primary), Some(t("xlsx_exists.title")));
             let replace = t("xlsx_exists.replace");
-            assert_eq!(named(&p, replace).is_some(), ours, "{tag}: Replace only for our book");
+            assert_eq!(
+                named(&p, replace).is_some(),
+                ours,
+                "{tag}: Replace only for our book"
+            );
         }
     }
 }
@@ -5670,7 +7011,9 @@ fn qa_xlsx_loss(lang: Lang) {
     let t = |k: &'static str| crate::tr_str(ru, k);
     for (name, screen) in QA_SCREENS {
         for n in [2, 20] {
-            let items = (0..n).map(|i| format!("Chart sheet {i}: {QA_LONG}")).collect();
+            let items = (0..n)
+                .map(|i| format!("Chart sheet {i}: {QA_LONG}"))
+                .collect();
             let mut app = app_in(lang);
             app.xlsx_loss = Some(LossCard {
                 path: std::path::PathBuf::from(QA_BOOK),
@@ -5678,13 +7021,24 @@ fn qa_xlsx_loss(lang: Lang) {
                 scope: None,
                 items,
             });
-            let p = probe_on(dialog_id("xlloss"), screen, |ctx| layout_cards(&mut app, ctx));
+            let p = probe_on(dialog_id("xlloss"), screen, |ctx| {
+                layout_cards(&mut app, ctx)
+            });
             let tag = format!("xlloss {n} items {name} {lang:?}");
-            assert_card(&tag, &p, lang, Some(t("xlloss.keep")), Some(t("xlloss.title")));
+            assert_card(
+                &tag,
+                &p,
+                lang,
+                Some(t("xlloss.keep")),
+                Some(t("xlloss.title")),
+            );
             // dropping parts of the old book is the danger action, apart from the safe one
             let (keep, go) = (t("xlloss.keep"), t("xlloss.export_anyway"));
             let (keep, go) = (button(&p, &tag, keep).rect, button(&p, &tag, go).rect);
-            assert!(go.max.x <= keep.min.x + EPS, "{tag}: Export anyway not left of Keep");
+            assert!(
+                go.max.x <= keep.min.x + EPS,
+                "{tag}: Export anyway not left of Keep"
+            );
         }
     }
 }
@@ -5703,17 +7057,26 @@ fn qa_xlsx_cell_notes(lang: Lang) {
                 row: 2 + i,
                 col: 9,
                 id: Some(i64::from(i) + 90),
-                kind: if i % 2 == 0 { ExportNoteKind::Clipped } else { ExportNoteKind::NonFinite },
+                kind: if i % 2 == 0 {
+                    ExportNoteKind::Clipped
+                } else {
+                    ExportNoteKind::NonFinite
+                },
             })
             .collect();
-        let p = probe_on(dialog_id("xlsx_cell_notes"), screen, |ctx| layout_cards(&mut app, ctx));
+        let p = probe_on(dialog_id("xlsx_cell_notes"), screen, |ctx| {
+            layout_cards(&mut app, ctx)
+        });
         let tag = format!("xlcell.title {name} {lang:?}");
         assert_card(&tag, &p, lang, Some(&close), Some(&title));
         // a long sheet name is cut in its column, it does not widen the window
         let cut = p.elided.iter().any(|t| t.starts_with(&QA_LONG[..12]));
         assert!(cut, "{tag}: long sheet names not cut: {:?}", p.elided);
         let w = p.inner.expect("window").width();
-        assert!(w <= screen.0 - 48.0 + EPS, "{tag}: window {w} wider than the screen allows");
+        assert!(
+            w <= screen.0 - 48.0 + EPS,
+            "{tag}: window {w} wider than the screen allows"
+        );
     }
 }
 
@@ -5728,8 +7091,17 @@ fn qa_xlsx_foreign(lang: Lang) {
         let id = egui::Id::new("xlsx_foreign_book");
         let p = probe_on(id, screen, |ctx| layout_frame(&mut app, ctx));
         let tag = format!("xs21.title {name} {lang:?}");
-        assert_card(&tag, &p, lang, Some(t("xlsx_project.export_new")), Some(t("xlsx_project.title")));
-        assert!(named(&p, t("xlsx_project.close")).is_some(), "{tag}: no way to close the card");
+        assert_card(
+            &tag,
+            &p,
+            lang,
+            Some(t("xlsx_project.export_new")),
+            Some(t("xlsx_project.title")),
+        );
+        assert!(
+            named(&p, t("xlsx_project.close")).is_some(),
+            "{tag}: no way to close the card"
+        );
     }
 }
 
@@ -5760,8 +7132,11 @@ fn qa_settings_ai(lang: Lang) {
     let screen = (1024.0, 640.0);
     let mut app = app_neutral(lang);
     let t = |k: &str| app.sh.cat.t(k);
-    let (connect, panel, none) =
-        (t("settings.ai_connect_btn"), t("settings.ai_open_panel"), t("settings.ai_not_connected"));
+    let (connect, panel, none) = (
+        t("settings.ai_connect_btn"),
+        t("settings.ai_open_panel"),
+        t("settings.ai_not_connected"),
+    );
     let id = modal_id("settings");
     let (ctx, mut th) = driven_ctx();
     let mut frame = |c: &egui::Context| layout_frame(&mut app, c, AI_PAGE, "");
@@ -5773,26 +7148,49 @@ fn qa_settings_ai(lang: Lang) {
     let win = p.inner.unwrap_or_else(|| panic!("{tag}: window not drawn"));
     for label in [&connect, &panel] {
         let c = named(&p, label).unwrap_or_else(|| panic!("{tag}: no {label:?}"));
-        assert!(win.contains_rect(c.rect.shrink(EPS)), "{tag}: {label:?} outside {win:?}");
+        assert!(
+            win.contains_rect(c.rect.shrink(EPS)),
+            "{tag}: {label:?} outside {win:?}"
+        );
     }
     drop(frame);
     // the data folder may hold a ready profile: then its name shows instead
     let want = app.chrome.settings.ai_name.clone().unwrap_or(none);
-    assert!(has_text(&p, &want), "{tag}: no connection state {want:?} in {:?}", p.text);
+    assert!(
+        has_text(&p, &want),
+        "{tag}: no connection state {want:?} in {:?}",
+        p.text
+    );
     let mut frame = |c: &egui::Context| layout_frame(&mut app, c, AI_PAGE, "");
     for s in &p.text {
         let low = s.to_lowercase();
-        assert!(!low.contains("later release") && !low.contains("soon"), "{tag}: {s}");
+        assert!(
+            !low.contains("later release") && !low.contains("soon"),
+            "{tag}: {s}"
+        );
     }
-    assert!(!p.elided.iter().any(|s| *s == connect || *s == panel), "{tag}: cut {:?}", p.elided);
-    let at = named(&p, &connect).map(|c| c.rect.center()).unwrap_or_default();
+    assert!(
+        !p.elided.iter().any(|s| *s == connect || *s == panel),
+        "{tag}: cut {:?}",
+        p.elided
+    );
+    let at = named(&p, &connect)
+        .map(|c| c.rect.center())
+        .unwrap_or_default();
     let button = |pressed| egui::Event::PointerButton {
         pos: at,
         button: egui::PointerButton::Primary,
         pressed,
         modifiers: egui::Modifiers::NONE,
     };
-    pass_on(&ctx, &mut th, id, screen, vec![egui::Event::PointerMoved(at)], &mut frame);
+    pass_on(
+        &ctx,
+        &mut th,
+        id,
+        screen,
+        vec![egui::Event::PointerMoved(at)],
+        &mut frame,
+    );
     pass_on(&ctx, &mut th, id, screen, vec![button(true)], &mut frame);
     pass_on(&ctx, &mut th, id, screen, vec![button(false)], &mut frame);
     drop(frame);
@@ -5809,10 +7207,16 @@ fn qa_settings_logo(lang: Lang) {
     for (name, screen) in QA_SCREENS {
         let mut app = app_neutral(lang);
         let px = (0..600 * 200).flat_map(|_| [20u8, 90, 160, 255]).collect();
-        let png = ddc_io::logo::Logo::from_rgba(600, 200, px).unwrap().to_png();
+        let png = ddc_io::logo::Logo::from_rgba(600, 200, px)
+            .unwrap()
+            .to_png();
         app.ed.model.set_project_logo(Some(&png)).unwrap();
         let t = |k: &str| app.sh.cat.t(k);
-        let (choose, remove, zone) = (t("branding.choose"), t("branding.remove"), t("branding.zone"));
+        let (choose, remove, zone) = (
+            t("branding.choose"),
+            t("branding.remove"),
+            t("branding.zone"),
+        );
         let title = t("settings.title");
         let hint = t("branding.hint");
         let p = probe_on(modal_id("settings"), screen, |ctx| {
@@ -5830,9 +7234,17 @@ fn qa_settings_logo(lang: Lang) {
             );
         }
         assert!(app.chrome.settings.logo.has_picture(), "{tag}: no preview");
-        assert!(p.text.iter().any(|s| s.contains("600 \u{d7} 200")), "{tag}: no size line");
+        assert!(
+            p.text.iter().any(|s| s.contains("600 \u{d7} 200")),
+            "{tag}: no size line"
+        );
         assert!(p.text.iter().any(|s| *s == hint), "{tag}: hint missing");
-        assert!(p.elided.iter().all(|e| *e != choose && *e != remove && *e != zone), "{tag}: cut");
+        assert!(
+            p.elided
+                .iter()
+                .all(|e| *e != choose && *e != remove && *e != zone),
+            "{tag}: cut"
+        );
     }
 }
 
@@ -5863,14 +7275,28 @@ fn settings_short_page_fits(lang: Lang) {
     assert!(empty <= 2.0 * row, "{tag}: {empty} px empty under the page");
     let text = p.spans.iter().find(|(s, _)| *s == hint).map(|(_, r)| *r);
     let text = text.unwrap_or_else(|| panic!("{tag}: no search hint in {:?}", p.text));
-    let field = p.controls.iter().map(|c| c.rect).find(|r| r.contains(text.center()));
+    let field = p
+        .controls
+        .iter()
+        .map(|c| c.rect)
+        .find(|r| r.contains(text.center()));
     let field = field.unwrap_or_else(|| panic!("{tag}: hint {text:?} in no field"));
     let pad = ddc_ui::theme::space::LG;
-    assert!(text.left() >= field.left() + pad - EPS, "{tag}: hint on the glyph");
-    assert!(field.contains_rect(text.shrink(EPS)), "{tag}: hint {text:?} out of {field:?}");
+    assert!(
+        text.left() >= field.left() + pad - EPS,
+        "{tag}: hint on the glyph"
+    );
+    assert!(
+        field.contains_rect(text.shrink(EPS)),
+        "{tag}: hint {text:?} out of {field:?}"
+    );
 }
 
-en_ru!(settings_short_page_fits, settings_short_page_fits_en, settings_short_page_fits_ru);
+en_ru!(
+    settings_short_page_fits,
+    settings_short_page_fits_en,
+    settings_short_page_fits_ru
+);
 
 /// Four walls and a door selected: two categories in the filter.
 fn qa_filter_app(lang: Lang) -> EditorApp {
@@ -5887,7 +7313,10 @@ fn qa_filter_app(lang: Lang) -> EditorApp {
     let id = a.ed.model.add_opening(wall, &door).unwrap();
     a.ed.reload().unwrap();
     let mut sel: Vec<crate::editor::Sel> =
-        a.ed.walls.iter().map(|w| crate::editor::Sel::Wall(w.id)).collect();
+        a.ed.walls
+            .iter()
+            .map(|w| crate::editor::Sel::Wall(w.id))
+            .collect();
     sel.push(crate::editor::Sel::Opening(id));
     a.ed.selection = sel;
     a.plan.b.labels = crate::modify_tools::Labels::from(&a.sh.cat);
@@ -5912,17 +7341,32 @@ fn qa_level(lang: Lang) {
     for (name, screen) in QA_SCREENS {
         for case in ["new", "edit", "bad"] {
             let mut a = app_neutral(lang);
-            a.ed.model.sql().execute("UPDATE level SET name = ?1", [long]).unwrap();
-            let edit = if case == "new" { None } else { Some(a.ed.level) };
+            a.ed.model
+                .sql()
+                .execute("UPDATE level SET name = ?1", [long])
+                .unwrap();
+            let edit = if case == "new" {
+                None
+            } else {
+                Some(a.ed.level)
+            };
             a.start_level_edit(edit);
             if case == "bad" {
                 a.level_edit.as_mut().unwrap().z = "not a number".into();
             }
             let p = probe_on(dialog_id("level"), screen, |ctx| a.layout_level(ctx, ru));
             let tag = format!("level {case} {name} {lang:?}");
-            let key = if case == "new" { "dlg.create" } else { "dlg.save" };
+            let key = if case == "new" {
+                "dlg.create"
+            } else {
+                "dlg.save"
+            };
             let primary = crate::tr_lang(ru, key, &[]);
-            let title_key = if case == "new" { "dlg.level.new" } else { "dlg.level.title" };
+            let title_key = if case == "new" {
+                "dlg.level.new"
+            } else {
+                "dlg.level.title"
+            };
             let title = crate::tr_lang(ru, title_key, &[]);
             assert_card(&tag, &p, lang, Some(&primary), Some(&title));
         }
@@ -5930,7 +7374,10 @@ fn qa_level(lang: Lang) {
 }
 
 fn qa_open_card(lang: Lang) {
-    use crate::open::{card, decide::{Ask, Door}};
+    use crate::open::{
+        card,
+        decide::{Ask, Door},
+    };
     let cat = Catalog::new(lang);
     for (name, screen) in QA_SCREENS {
         for (case, kind, primary) in [
@@ -5952,7 +7399,10 @@ fn qa_open_card(lang: Lang) {
             });
             let tag = format!("open.card {case} {name} {lang:?}");
             assert_card(&tag, &p, lang, Some(&primary), None);
-            assert!(named(&p, &cat.t("open_file.card.cancel")).is_some(), "{tag}: no Cancel");
+            assert!(
+                named(&p, &cat.t("open_file.card.cancel")).is_some(),
+                "{tag}: no Cancel"
+            );
         }
     }
 }
@@ -5979,7 +7429,9 @@ fn qa_save_report(lang: Lang) {
             bytes: 123_456,
             elements: 4000,
             proxies: 3,
-            by_kind: [("wall".to_string(), 120u64), ("slab".to_string(), 8)].into_iter().collect(),
+            by_kind: [("wall".to_string(), 120u64), ("slab".to_string(), 8)]
+                .into_iter()
+                .collect(),
             ids_kept: 100,
             ids_new: 20,
             ids_conflict: 2,
@@ -6023,7 +7475,9 @@ fn qa_recover(lang: Lang) {
                 snaps,
                 ..Recover::default()
             });
-            let p = probe_on(modal_id("recover"), screen, |ctx| layout_recover(&mut a, ctx));
+            let p = probe_on(modal_id("recover"), screen, |ctx| {
+                layout_recover(&mut a, ctx)
+            });
             let tag = format!("recover {n} snapshots {name} {lang:?}");
             let (restore, title) = (a.sh.cat.t("recover.restore"), a.sh.cat.t("recover.title"));
             assert_card(&tag, &p, lang, Some(&restore), Some(&title));
@@ -6033,12 +7487,24 @@ fn qa_recover(lang: Lang) {
 
 en_ru!(qa_xlsx_progress, qa_xlsx_progress_en, qa_xlsx_progress_ru);
 en_ru!(qa_xlsx_scope, qa_xlsx_scope_en, qa_xlsx_scope_ru);
-en_ru!(qa_xlsx_overwrite, qa_xlsx_overwrite_en, qa_xlsx_overwrite_ru);
+en_ru!(
+    qa_xlsx_overwrite,
+    qa_xlsx_overwrite_en,
+    qa_xlsx_overwrite_ru
+);
 en_ru!(qa_xlsx_loss, qa_xlsx_loss_en, qa_xlsx_loss_ru);
-en_ru!(qa_xlsx_cell_notes, qa_xlsx_cell_notes_en, qa_xlsx_cell_notes_ru);
+en_ru!(
+    qa_xlsx_cell_notes,
+    qa_xlsx_cell_notes_en,
+    qa_xlsx_cell_notes_ru
+);
 en_ru!(qa_xlsx_foreign, qa_xlsx_foreign_en, qa_xlsx_foreign_ru);
 en_ru!(qa_settings, qa_settings_en, qa_settings_ru);
-en_ru!(qa_selection_filter, qa_selection_filter_en, qa_selection_filter_ru);
+en_ru!(
+    qa_selection_filter,
+    qa_selection_filter_en,
+    qa_selection_filter_ru
+);
 en_ru!(qa_level, qa_level_en, qa_level_ru);
 en_ru!(qa_open_card, qa_open_card_en, qa_open_card_ru);
 en_ru!(qa_save_report, qa_save_report_en, qa_save_report_ru);
@@ -6087,7 +7553,10 @@ fn schedule_import(lang: Lang) {
         assert_contract(&tag, &p, false);
         assert_language(&tag, &p, lang);
         let apply = crate::tr("sched_import.apply", &[("n", "40")]);
-        assert!(p.controls.iter().any(|c| c.label == apply), "{tag}: Apply names the count");
+        assert!(
+            p.controls.iter().any(|c| c.label == apply),
+            "{tag}: Apply names the count"
+        );
     });
 }
 
@@ -6108,7 +7577,10 @@ fn schedule_reading(lang: Lang) {
         let mut ed = Editor::new_in_memory().unwrap();
         crate::schedule::test_room(&mut ed);
         let mut v = crate::schedule::ui::View::default();
-        v.set_table(crate::schedule::build(&ed, crate::schedule::Cat::Walls), ed.tool.units);
+        v.set_table(
+            crate::schedule::build(&ed, crate::schedule::Cat::Walls),
+            ed.tool.units,
+        );
         let path = std::env::temp_dir().join("ddc_layout_sch3_missing.xlsx");
         assert!(v.import_read(&ed, &path, ed.tool.units).is_none());
         let p = probe_id(egui::Id::new("sch3_reading"), |ctx| v.import_frame(ctx));
@@ -6116,7 +7588,10 @@ fn schedule_reading(lang: Lang) {
         assert_contract(&tag, &p, false);
         assert_language(&tag, &p, lang);
         let cancel = crate::tr("sched_import.cancel", &[]);
-        assert!(p.controls.iter().any(|c| c.label == cancel), "{tag}: Cancel is offered");
+        assert!(
+            p.controls.iter().any(|c| c.label == cancel),
+            "{tag}: Cancel is offered"
+        );
         v.cancel_read();
     });
 }
@@ -6139,9 +7614,14 @@ fn small_windows(lang: Lang) {
     crate::with_test_lang(ru, || {
         let mut ed = Editor::new_in_memory().unwrap();
         crate::grid_set_ui::open();
-        let p = probe("grid_set", |ctx| crate::grid_set_ui::window(ctx, &mut ed, ru));
+        let p = probe("grid_set", |ctx| {
+            crate::grid_set_ui::window(ctx, &mut ed, ru)
+        });
         probes.push(("grid set".into(), p));
-        probes.push(("attached file preview".into(), crate::ai::ui::attach_ui::layout_probe(lang)));
+        probes.push((
+            "attached file preview".into(),
+            crate::ai::ui::attach_ui::layout_probe(lang),
+        ));
         for (found, left) in [(0, false), (1, false), (3, false), (1, true)] {
             let p = crate::shell::xlsx_relink::layout_probe(ru, found, left);
             probes.push((format!("workbook card found={found} left={left}"), p));
@@ -6150,13 +7630,18 @@ fn small_windows(lang: Lang) {
         #[cfg(feature = "link")]
         {
             let mut app = app_neutral(lang);
-            probes.push(("link consent".into(), crate::link::panel::consent_layout_probe(&mut app)));
+            probes.push((
+                "link consent".into(),
+                crate::link::panel::consent_layout_probe(&mut app),
+            ));
         }
         let mut app = app_neutral(lang);
         app.open_onboarding(0);
         for step in 0..crate::shell::onboard::STEPS {
             app.chrome.onboard.step = step;
-            let p = probe_on(modal_id("onboard"), (1280.0, 720.0), |ctx| app.onboarding_window(ctx));
+            let p = probe_on(modal_id("onboard"), (1280.0, 720.0), |ctx| {
+                app.onboarding_window(ctx)
+            });
             probes.push((format!("wizard step {step}"), p));
         }
     });
@@ -6202,7 +7687,9 @@ fn multi_params(lang: Lang) {
     let varies = crate::tr_lang(ru, "type_dialog.panels.varies", &[]);
     for screen in MAIN_SCREENS {
         for w in PROPS_WIDTHS {
-            let p = props_panel(screen, w, |ui| crate::params_multi::show(ui, &mut ed, ru, &sels));
+            let p = props_panel(screen, w, |ui| {
+                crate::params_multi::show(ui, &mut ed, ru, &sels)
+            });
             let tag = format!("multi params {lang:?} {screen:?} panel {w}");
             assert!(p.elided.is_empty(), "{tag}: elided {:?}", p.elided);
             // section headers are drawn in capitals (Role::Section): compare without case
@@ -6211,11 +7698,22 @@ fn multi_params(lang: Lang) {
                 let shown = p.text.iter().any(|s| s.to_lowercase().contains(&t));
                 assert!(shown, "{tag}: {t:?} in {:?}", p.text);
             }
-            let fields = p.controls.iter().filter(|c| c.role == accesskit::Role::TextInput);
-            assert!(fields.count() >= 1, "{tag}: no value field in {:?}", p.controls);
+            let fields = p
+                .controls
+                .iter()
+                .filter(|c| c.role == accesskit::Role::TextInput);
+            assert!(
+                fields.count() >= 1,
+                "{tag}: no value field in {:?}",
+                p.controls
+            );
         }
     }
-    assert_eq!(ed.model.param_value(pid, "wall", ids[1]).unwrap(), None, "drawing writes nothing");
+    assert_eq!(
+        ed.model.param_value(pid, "wall", ids[1]).unwrap(),
+        None,
+        "drawing writes nothing"
+    );
 }
 
 en_ru!(multi_params, multi_params_en, multi_params_ru);
@@ -6228,8 +7726,18 @@ fn welcome_card(lang: Lang) {
     // paths as this system writes them: a backslash separates folders on one system only
     let sep = std::path::MAIN_SEPARATOR_STR;
     let long = [
-        "C:", "Users", "someone", "AppData", "Local", "Temp", "projects", "a-very-long-folder-name",
-        "another-long-folder", "deeper", "still-deeper", "Tower.ddc",
+        "C:",
+        "Users",
+        "someone",
+        "AppData",
+        "Local",
+        "Temp",
+        "projects",
+        "a-very-long-folder-name",
+        "another-long-folder",
+        "deeper",
+        "still-deeper",
+        "Tower.ddc",
     ]
     .join(sep);
     for screen in [(1024.0, 768.0), (1280.0, 800.0)] {
@@ -6245,7 +7753,9 @@ fn welcome_card(lang: Lang) {
             p = pass_on(&ctx, &mut th, id, screen, vec![], &mut frame);
         }
         let tag = format!("welcome {lang:?} {screen:?}");
-        let card = egui::AreaState::load(&ctx, id).expect("welcome drawn").rect();
+        let card = egui::AreaState::load(&ctx, id)
+            .expect("welcome drawn")
+            .rect();
         // the frame keeps a 24 px margin; text may not reach into it
         let content = card.shrink(24.0 - EPS);
         let out: Vec<_> = p
@@ -6254,12 +7764,27 @@ fn welcome_card(lang: Lang) {
             .filter(|(_, r)| r.left() < content.left() || r.right() > content.right())
             .map(|(t, r)| format!("{t:?} {r:?}"))
             .collect();
-        assert!(out.is_empty(), "{tag}: text leaves the card {content:?}: {out:?}");
+        assert!(
+            out.is_empty(),
+            "{tag}: text leaves the card {content:?}: {out:?}"
+        );
         assert!(p.elided.is_empty(), "{tag}: elided {:?}", p.elided);
-        assert!(p.text.iter().any(|t| t.contains("Tower.ddc")), "{tag}: recent name");
-        assert!(p.text.iter().any(|t| t.contains('\u{2026}')), "{tag}: path not cut");
-        assert!(p.text.iter().any(|t| t.contains(".xlsx")), "{tag}: .xlsx shown");
-        assert!(!p.text.iter().any(|t| t == "IC"), "{tag}: mnemonic as one keycap");
+        assert!(
+            p.text.iter().any(|t| t.contains("Tower.ddc")),
+            "{tag}: recent name"
+        );
+        assert!(
+            p.text.iter().any(|t| t.contains('\u{2026}')),
+            "{tag}: path not cut"
+        );
+        assert!(
+            p.text.iter().any(|t| t.contains(".xlsx")),
+            "{tag}: .xlsx shown"
+        );
+        assert!(
+            !p.text.iter().any(|t| t == "IC"),
+            "{tag}: mnemonic as one keycap"
+        );
     }
 }
 
@@ -6288,12 +7813,24 @@ fn welcome_card_esc_and_menu(lang: Lang) {
     for _ in 0..FRAMES {
         p = run(&mut app, false, vec![]);
     }
-    assert!(p.text.iter().any(|t| *t == lead), "{lang:?}: the card is drawn");
+    assert!(
+        p.text.iter().any(|t| *t == lead),
+        "{lang:?}: the card is drawn"
+    );
     let p = run(&mut app, true, vec![]);
-    assert!(!p.text.iter().any(|t| *t == lead), "{lang:?}: card under the open menu");
-    assert!(!app.welcome_closed, "{lang:?}: a menu only hides it for a while");
+    assert!(
+        !p.text.iter().any(|t| *t == lead),
+        "{lang:?}: card under the open menu"
+    );
+    assert!(
+        !app.welcome_closed,
+        "{lang:?}: a menu only hides it for a while"
+    );
     let p = run(&mut app, false, vec![]);
-    assert!(p.text.iter().any(|t| *t == lead), "{lang:?}: back after the menu");
+    assert!(
+        p.text.iter().any(|t| *t == lead),
+        "{lang:?}: back after the menu"
+    );
     let esc = egui::Event::Key {
         key: egui::Key::Escape,
         physical_key: Some(egui::Key::Escape),
@@ -6303,14 +7840,24 @@ fn welcome_card_esc_and_menu(lang: Lang) {
     };
     let p = run(&mut app, false, vec![esc]);
     assert!(app.welcome_closed, "{lang:?}: Esc dismisses the card");
-    assert!(!p.text.iter().any(|t| *t == lead), "{lang:?}: gone on the Esc frame");
+    assert!(
+        !p.text.iter().any(|t| *t == lead),
+        "{lang:?}: gone on the Esc frame"
+    );
     for open in [true, false] {
         let p = run(&mut app, open, vec![]);
-        assert!(!p.text.iter().any(|t| *t == lead), "{lang:?}: stays gone, menu {open}");
+        assert!(
+            !p.text.iter().any(|t| *t == lead),
+            "{lang:?}: stays gone, menu {open}"
+        );
     }
 }
 
-en_ru!(welcome_card_esc_and_menu, welcome_card_esc_and_menu_en, welcome_card_esc_and_menu_ru);
+en_ru!(
+    welcome_card_esc_and_menu,
+    welcome_card_esc_and_menu_en,
+    welcome_card_esc_and_menu_ru
+);
 
 /// Audit 11: the empty-canvas card steps back while a drawing tool is on or a window covers
 /// it (settings here), and comes back once both are gone; it is never closed for good.
@@ -6336,10 +7883,19 @@ fn welcome_card_waits_for_tools_and_windows(lang: Lang) {
     };
     assert!(run(&mut app, false), "{lang:?}: drawn on an empty plan");
     app.ed.set_mode(Mode::Rect);
-    assert!(!run(&mut app, false), "{lang:?}: shown with the room tool on");
+    assert!(
+        !run(&mut app, false),
+        "{lang:?}: shown with the room tool on"
+    );
     app.ed.set_mode(Mode::Polyline);
-    assert!(run(&mut app, false), "{lang:?}: back on the default wall tool");
-    assert!(!run(&mut app, true), "{lang:?}: shown under the settings window");
+    assert!(
+        run(&mut app, false),
+        "{lang:?}: back on the default wall tool"
+    );
+    assert!(
+        !run(&mut app, true),
+        "{lang:?}: shown under the settings window"
+    );
     assert!(run(&mut app, false), "{lang:?}: back after the window");
     assert!(!app.welcome_closed, "{lang:?}: only waits, never closed");
 }
@@ -6363,17 +7919,27 @@ fn welcome_card_dismissed_by_canvas_click(lang: Lang) {
     let at = egui::pos2(60.0, 740.0);
     run(
         &mut app,
-        vec![egui::Event::PointerMoved(at), egui::Event::PointerButton {
-            pos: at,
-            button: egui::PointerButton::Primary,
-            pressed: true,
-            modifiers: egui::Modifiers::NONE,
-        }],
+        vec![
+            egui::Event::PointerMoved(at),
+            egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ],
     );
-    assert!(app.welcome_closed, "{lang:?}: a canvas press dismisses the card");
+    assert!(
+        app.welcome_closed,
+        "{lang:?}: a canvas press dismisses the card"
+    );
 }
 
-en_ru!(welcome_card_dismissed_by_canvas_click, welcome_card_click_en, welcome_card_click_ru);
+en_ru!(
+    welcome_card_dismissed_by_canvas_click,
+    welcome_card_click_en,
+    welcome_card_click_ru
+);
 
 /// Desktop screen sizes at which the dialog anatomy is checked.
 const DESK_SCREENS: [(f32, f32); 3] = [(1280.0, 720.0), (1440.0, 900.0), (1920.0, 1080.0)];
@@ -6384,14 +7950,19 @@ fn start_screen_at_desktop_widths(lang: Lang) {
     for screen in DESK_SCREENS {
         let mut a = app_in(lang);
         a.open_start();
-        let p = probe_on(egui::Id::new("sheet_tools.start"), screen, |ctx| a.ui(ctx, None));
+        let p = probe_on(egui::Id::new("sheet_tools.start"), screen, |ctx| {
+            a.ui(ctx, None)
+        });
         let tag = format!("start {lang:?} {screen:?}");
         let sr = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(screen.0, screen.1));
         for key in ["start.new", "start.open", "sheet_tools.start.units"] {
             let want = a.sh.cat.t(key);
             let span = p.spans.iter().find(|(s, _)| s == &want);
             let (_, r) = span.unwrap_or_else(|| panic!("{tag}: {key} not drawn: {:?}", p.text));
-            assert!(sr.contains_rect(*r), "{tag}: {key} outside the window {r:?}");
+            assert!(
+                sr.contains_rect(*r),
+                "{tag}: {key} outside the window {r:?}"
+            );
         }
         assert!(p.elided.is_empty(), "{tag}: cut captions {:?}", p.elided);
     }
@@ -6411,31 +7982,60 @@ fn settings_anatomy_at_desktop_widths(lang: Lang) {
         let mut widths = vec![];
         for page in 0..PAGE_COUNT as u8 {
             let mut app = app_neutral(lang);
-            let (close, title) = (app.sh.cat.t("settings.close"), app.sh.cat.t("settings.title"));
+            let (close, title) = (
+                app.sh.cat.t("settings.close"),
+                app.sh.cat.t("settings.title"),
+            );
             let p = probe_on(modal_id("settings"), screen, |ctx| {
                 layout_frame(&mut app, ctx, page, "")
             });
             let tag = format!("settings anatomy page {page} {screen:?} {lang:?}");
             // the anatomy; the wording of each page is held by `qa_settings`
             assert_contract(&tag, &p, false);
-            let unnamed: Vec<_> = p.controls.iter().filter(|c| c.label.trim().is_empty()).collect();
+            let unnamed: Vec<_> = p
+                .controls
+                .iter()
+                .filter(|c| c.label.trim().is_empty())
+                .collect();
             assert!(unnamed.is_empty(), "{tag}: unnamed controls {unnamed:?}");
             let win = p.inner.expect("window");
             let screen_r = p.screen.expect("screen");
-            assert!(screen_r.expand(EPS).contains_rect(win), "{tag}: window leaves the screen");
-            assert!(win.expand(EPS).contains_rect(named(&p, &close).expect("close").rect));
+            assert!(
+                screen_r.expand(EPS).contains_rect(win),
+                "{tag}: window leaves the screen"
+            );
+            assert!(win
+                .expand(EPS)
+                .contains_rect(named(&p, &close).expect("close").rect));
             let x = named(&p, &close).expect("close").rect;
-            let t = p.spans.iter().find(|(s, _)| *s == title).expect("title span").1;
-            assert!(t.center().x < win.center().x, "{tag}: title not on the left {t:?}");
-            assert!(x.center().x > win.center().x, "{tag}: close not on the right {x:?}");
+            let t = p
+                .spans
+                .iter()
+                .find(|(s, _)| *s == title)
+                .expect("title span")
+                .1;
+            assert!(
+                t.center().x < win.center().x,
+                "{tag}: title not on the left {t:?}"
+            );
+            assert!(
+                x.center().x > win.center().x,
+                "{tag}: close not on the right {x:?}"
+            );
             assert!(p.elided.iter().all(|e| *e != title), "{tag}: title cut");
             widths.push(win.width());
         }
         let lo = widths.iter().copied().fold(f32::MAX, f32::min);
         let hi = widths.iter().copied().fold(0.0f32, f32::max);
-        assert!(hi - lo <= EPS, "settings {screen:?} {lang:?}: width follows the page {widths:?}");
+        assert!(
+            hi - lo <= EPS,
+            "settings {screen:?} {lang:?}: width follows the page {widths:?}"
+        );
         let cap = 980.0f32.min(screen.0 * 0.9);
-        assert!(hi <= cap + 32.0, "settings {screen:?} {lang:?}: {hi} wider than {cap}");
+        assert!(
+            hi <= cap + 32.0,
+            "settings {screen:?} {lang:?}: {hi} wider than {cap}"
+        );
     }
 }
 
@@ -6468,7 +8068,9 @@ fn recover_anatomy_at_desktop_widths(lang: Lang) {
             snaps,
             ..Recover::default()
         });
-        let p = probe_on(modal_id("recover"), screen, |ctx| layout_recover(&mut a, ctx));
+        let p = probe_on(modal_id("recover"), screen, |ctx| {
+            layout_recover(&mut a, ctx)
+        });
         let tag = format!("recover anatomy {screen:?} {lang:?}");
         let (restore, title) = (a.sh.cat.t("recover.restore"), a.sh.cat.t("recover.title"));
         assert_card(&tag, &p, lang, Some(&restore), Some(&title));
@@ -6481,11 +8083,22 @@ fn recover_anatomy_at_desktop_widths(lang: Lang) {
             .filter(|c| (c.rect.center().y - r.center().y).abs() < 4.0)
             .collect();
         let right = foot.iter().map(|c| c.rect.right()).fold(0.0f32, f32::max);
-        assert!((r.right() - right).abs() <= EPS, "{tag}: primary not last on the right {foot:?}");
+        assert!(
+            (r.right() - right).abs() <= EPS,
+            "{tag}: primary not last on the right {foot:?}"
+        );
         let archive = a.sh.cat.t("recover.archive_move");
-        let ar = named(&p, &archive).unwrap_or_else(|| panic!("{tag}: no {archive:?}")).rect;
-        assert!(ar.right() < win.center().x, "{tag}: destructive action not on the left {ar:?}");
-        assert!(ar.top() >= r.top() - EPS, "{tag}: destructive action above the footer");
+        let ar = named(&p, &archive)
+            .unwrap_or_else(|| panic!("{tag}: no {archive:?}"))
+            .rect;
+        assert!(
+            ar.right() < win.center().x,
+            "{tag}: destructive action not on the left {ar:?}"
+        );
+        assert!(
+            ar.top() >= r.top() - EPS,
+            "{tag}: destructive action above the footer"
+        );
     }
 }
 
@@ -6517,22 +8130,34 @@ fn ai_view_panel(lang: Lang) {
     let mut g: BTreeMap<String, Vec<Key>> = BTreeMap::new();
     for id in 0..30i64 {
         let v = ["EI 30", "EI 60", "EI 90", ""][(id % 4) as usize];
-        g.entry(v.to_string()).or_default().push(Key { cat: "window", id });
+        g.entry(v.to_string())
+            .or_default()
+            .push(Key { cat: "window", id });
     }
     let keys = Arc::new(g["EI 30"].clone());
     view_state::apply(&mut app, &ViewCmd::Isolate { keys, hide: true });
-    view_state::apply(&mut app, &ViewCmd::Color(Arc::new(view_tools::legend("fire_rating", g))));
+    view_state::apply(
+        &mut app,
+        &ViewCmd::Color(Arc::new(view_tools::legend("fire_rating", g))),
+    );
     let th = Theme::new(Mode::Dark, Density::Compact);
     let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SCREEN.0, SCREEN.1));
     let id = egui::Id::new(found::VIEW_PANEL_ID);
     let p = probe_id(id, |ctx| found::view_panel(ctx, &th, &app.sh.cat, area));
     let tag = format!("ai view panel {lang:?}");
     assert_contract(&tag, &p, true);
-    let rows = p.controls.iter().filter(|c| c.role == accesskit::Role::Button).count();
+    let rows = p
+        .controls
+        .iter()
+        .filter(|c| c.role == accesskit::Role::Button)
+        .count();
     assert!(rows >= 5, "{tag}: four legend rows and Reset view, {rows}");
     view_state::reset(&mut app);
     let p = probe_id(id, |ctx| found::view_panel(ctx, &th, &app.sh.cat, area));
-    assert!(p.controls.is_empty(), "{tag}: the panel goes with the assistant's view");
+    assert!(
+        p.controls.is_empty(),
+        "{tag}: the panel goes with the assistant's view"
+    );
 }
 
 en_ru!(ai_view_panel, ai_view_panel_en, ai_view_panel_ru);
@@ -6546,10 +8171,12 @@ fn value_src_props(lang: Lang) {
     let id = egui::Id::new("ag2.props");
     let (ctx, mut th) = driven_ctx();
     let mut frame = |c_: &egui::Context| {
-        egui::SidePanel::right(id).exact_width(300.0).show(c_, |ui| {
-            crate::value_src_ui::bulk_bar(ui, &mut ed, ru);
-            crate::params_ui::props(ui, &mut ed, ru);
-        });
+        egui::SidePanel::right(id)
+            .exact_width(300.0)
+            .show(c_, |ui| {
+                crate::value_src_ui::bulk_bar(ui, &mut ed, ru);
+                crate::params_ui::props(ui, &mut ed, ru);
+            });
     };
     let mut p = Probe::default();
     for _ in 0..FRAMES {
@@ -6562,10 +8189,20 @@ fn value_src_props(lang: Lang) {
         assert!(has_text(&p, s), "{tag}: {s:?} not drawn in {:?}", p.text);
         assert!(!p.elided.iter().any(|e| e == s), "{tag}: {s:?} cut");
     }
-    let b = p.controls.iter().find(|c| c.label == bulk).expect("the bulk button");
+    let b = p
+        .controls
+        .iter()
+        .find(|c| c.label == bulk)
+        .expect("the bulk button");
     let panel = ctx.screen_rect();
-    assert!(b.rect.right() <= panel.right() + EPS, "{tag}: the button leaves the screen");
-    assert!(b.rect.left() >= panel.right() - 300.0 - EPS, "{tag}: outside the panel");
+    assert!(
+        b.rect.right() <= panel.right() + EPS,
+        "{tag}: the button leaves the screen"
+    );
+    assert!(
+        b.rect.left() >= panel.right() - 300.0 - EPS,
+        "{tag}: outside the panel"
+    );
     let words = p.controls.iter().any(|c| has_cyrillic(&c.label));
     assert_eq!(words, ru, "{tag}: the controls speak the panel's language");
 }
@@ -6582,7 +8219,11 @@ fn ai_requirements(lang: Lang) {
     let cat = Catalog::new(lang);
     for key in ["req.offer.save", "req.load", "req.template"] {
         let label = cat.t(key);
-        assert_eq!(p.controls.iter().filter(|c| c.label == label).count(), 1, "{tag}: {key}");
+        assert_eq!(
+            p.controls.iter().filter(|c| c.label == label).count(),
+            1,
+            "{tag}: {key}"
+        );
     }
 }
 
@@ -6591,10 +8232,15 @@ en_ru!(ai_requirements, ai_requirements_en, ai_requirements_ru);
 /// Work plane window with a reference plane to pick: nothing clipped, labelled, one language.
 fn workplane_win(lang: Lang) {
     let mut app = app_neutral(lang);
-    app.ed.model.add_ref_plane("Axis K", (0.0, 0.0), (0.0, 5.0)).unwrap();
+    app.ed
+        .model
+        .add_ref_plane("Axis K", (0.0, 0.0), (0.0, 5.0))
+        .unwrap();
     app.ed.reload().unwrap();
     crate::edit3d::wp_win::open_for_layout(&mut app);
-    let p = probe("workplane", |ctx| crate::edit3d::wp_win::frame(&mut app, ctx));
+    let p = probe("workplane", |ctx| {
+        crate::edit3d::wp_win::frame(&mut app, ctx)
+    });
     let tag = format!("workplane {lang:?}");
     assert_contract(&tag, &p, false);
     assert_language(&tag, &p, lang);
@@ -6617,7 +8263,10 @@ fn classify_win(lang: Lang) {
     assert_contract(&tag, &p, false);
     assert_language(&tag, &p, lang);
     let assign = Catalog::new(lang).t("cls.assign");
-    assert!(p.controls.iter().any(|c| c.label == assign), "{tag}: no Assign button");
+    assert!(
+        p.controls.iter().any(|c| c.label == assign),
+        "{tag}: no Assign button"
+    );
 }
 
 en_ru!(classify_win, classify_win_en, classify_win_ru);
@@ -6681,14 +8330,18 @@ fn gen_rules_win(lang: Lang) {
         for tab in 0..4 {
             let mut app = app_neutral(lang);
             crate::gen_rules_ui::open_for_layout(Some(office.clone()), tab);
-            let p = probe_on(dialog_id("gen_rules"), screen, |ctx| crate::gen_rules_ui::frame(&mut app, ctx));
+            let p = probe_on(dialog_id("gen_rules"), screen, |ctx| {
+                crate::gen_rules_ui::frame(&mut app, ctx)
+            });
             let tag = format!("gen rules tab {tab} {screen:?} {lang:?}");
             assert_contract(&tag, &p, false);
             assert_language(&tag, &p, lang);
         }
         let mut app = app_neutral(lang);
         crate::gen_rules_ui::open_for_layout(None, 0);
-        let p = probe_on(dialog_id("gen_rules"), screen, |ctx| crate::gen_rules_ui::frame(&mut app, ctx));
+        let p = probe_on(dialog_id("gen_rules"), screen, |ctx| {
+            crate::gen_rules_ui::frame(&mut app, ctx)
+        });
         let tag = format!("gen rules empty {screen:?} {lang:?}");
         assert_contract(&tag, &p, false);
         assert_language(&tag, &p, lang);
@@ -6717,16 +8370,26 @@ fn drawing_set(lang: Lang) {
     let mut app = app_neutral(lang);
     one_room(&mut app);
     crate::sheet_view::with(|s| s.dset = Some(crate::sheet_view::DsetDialog::default()));
-    let p = probe("drawing_set", |ctx| crate::sheet_view::windows(ctx, &mut app));
+    let p = probe("drawing_set", |ctx| {
+        crate::sheet_view::windows(ctx, &mut app)
+    });
     crate::sheet_view::with(|s| s.dset = None);
     let tag = format!("drawing_set {lang:?}");
     assert_contract(&tag, &p, false);
     assert_language(&tag, &p, lang);
     let cat = Catalog::new(lang);
     let apply = cat.t("dset.dlg.apply");
-    assert_eq!(p.controls.iter().filter(|c| c.label == apply).count(), 1, "{tag}: apply");
+    assert_eq!(
+        p.controls.iter().filter(|c| c.label == apply).count(),
+        1,
+        "{tag}: apply"
+    );
     let first = format!("{}1", cat.t("dset.prefix"));
-    assert!(p.text.iter().any(|t| t.starts_with(&first)), "{tag}: sheet list {:?}", p.text);
+    assert!(
+        p.text.iter().any(|t| t.starts_with(&first)),
+        "{tag}: sheet list {:?}",
+        p.text
+    );
 }
 
 en_ru!(drawing_set, drawing_set_en, drawing_set_ru);
@@ -6751,8 +8414,16 @@ fn deliver_review(lang: Lang) {
         let tag = format!("deliver_review {lang:?} brief={}", !brief.is_empty());
         assert_contract(&tag, &p, false);
         assert_language(&tag, &p, lang);
-        let main = cat.t(if brief.is_empty() { "deliver.go" } else { "deliver.draft" });
-        assert_eq!(p.controls.iter().filter(|c| c.label == main).count(), 1, "{tag}: primary");
+        let main = cat.t(if brief.is_empty() {
+            "deliver.go"
+        } else {
+            "deliver.draft"
+        });
+        assert_eq!(
+            p.controls.iter().filter(|c| c.label == main).count(),
+            1,
+            "{tag}: primary"
+        );
         for key in ["deliver.pdf", "deliver.ifc"] {
             let l = cat.t(key);
             assert!(p.controls.iter().any(|c| c.label == l), "{tag}: {key}");
@@ -6794,10 +8465,22 @@ fn deliver_result(lang: Lang) {
     assert_language(&tag, &p, lang);
     let cat = Catalog::new(lang);
     let open = cat.t("deliver.open");
-    assert_eq!(p.controls.iter().filter(|c| c.label == open).count(), 2, "{tag}: Open per file");
+    assert_eq!(
+        p.controls.iter().filter(|c| c.label == open).count(),
+        2,
+        "{tag}: Open per file"
+    );
     let show = cat.t("deliver.show_folder");
-    assert_eq!(p.controls.iter().filter(|c| c.label == show).count(), 1, "{tag}: show");
-    assert!(p.text.iter().any(|t| t == &cat.t("deliver.done.title")), "{tag}: {:?}", p.text);
+    assert_eq!(
+        p.controls.iter().filter(|c| c.label == show).count(),
+        1,
+        "{tag}: show"
+    );
+    assert!(
+        p.text.iter().any(|t| t == &cat.t("deliver.done.title")),
+        "{tag}: {:?}",
+        p.text
+    );
 }
 
 en_ru!(deliver_result, deliver_result_en, deliver_result_ru);
@@ -6854,7 +8537,11 @@ fn app_form_rows(lang: Lang) {
             sh.app.ed.selection = walls[..n].iter().map(|i| Sel::Wall(*i)).collect();
             let p = sh.settle();
             let tag = format!("{lang:?} {}x{} walls={n}", size.0, size.1);
-            if !p.controls.iter().any(|c| c.role == accesskit::Role::TextInput) {
+            if !p
+                .controls
+                .iter()
+                .any(|c| c.role == accesskit::Role::TextInput)
+            {
                 fails.push(format!("{tag}: no field on screen"));
             }
             let bad = row_faults(&p, true);
@@ -6868,10 +8555,23 @@ fn app_form_rows(lang: Lang) {
         sh.pass(alt_f());
         let p = sh.settle();
         let tag = format!("{lang:?} {}x{} file menu", size.0, size.1);
-        fails.extend(menu_faults(&p, &sh.app.sh.cat, &sh.app.sh.theme).into_iter().map(|b| format!("{tag}: {b}")));
-        fails.extend(row_faults(&p, true).into_iter().map(|b| format!("{tag}: {b}")));
+        fails.extend(
+            menu_faults(&p, &sh.app.sh.cat, &sh.app.sh.theme)
+                .into_iter()
+                .map(|b| format!("{tag}: {b}")),
+        );
+        fails.extend(
+            row_faults(&p, true)
+                .into_iter()
+                .map(|b| format!("{tag}: {b}")),
+        );
     }
-    assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
+    assert!(
+        fails.is_empty(),
+        "{} faults:\n{}",
+        fails.len(),
+        fails.join("\n")
+    );
 }
 
 /// Menu width range of the design rules (UX audit), in points. The row height follows the
@@ -6882,16 +8582,33 @@ const MENU_WIDTH: (f32, f32) = (220.0, 320.0);
 /// size, a cut label, a shortcut that touches its label or leaves its row.
 fn menu_faults(p: &Probe, cat: &Catalog, th: &Theme) -> Vec<String> {
     let menu_row = ddc_ui::widgets::menu::row_h(th);
-    let ids = ["file.new", "file.open", "file.save", "file.save_as", "data.export_xlsx"];
+    let ids = [
+        "file.new",
+        "file.open",
+        "file.save",
+        "file.save_as",
+        "data.export_xlsx",
+    ];
     let labels: Vec<String> = ids.iter().map(|id| cat.t(&format!("cmd.{id}"))).collect();
-    let named: Vec<&Control> = p.controls.iter().filter(|c| labels.contains(&c.label)).collect();
+    let named: Vec<&Control> = p
+        .controls
+        .iter()
+        .filter(|c| labels.contains(&c.label))
+        .collect();
     // the menu's rows stand in one column; a ribbon button of the same name stands elsewhere
-    let col = |x: f32| named.iter().filter(|o| (o.rect.left() - x).abs() <= EPS).count();
+    let col = |x: f32| {
+        named
+            .iter()
+            .filter(|o| (o.rect.left() - x).abs() <= EPS)
+            .count()
+    };
     let Some(x) = named.iter().map(|c| c.rect.left()).max_by_key(|x| col(*x)) else {
         return vec![format!("menu rows 0 of {}", labels.len())];
     };
-    let rows: Vec<&Control> =
-        named.into_iter().filter(|c| (c.rect.left() - x).abs() <= EPS).collect();
+    let rows: Vec<&Control> = named
+        .into_iter()
+        .filter(|c| (c.rect.left() - x).abs() <= EPS)
+        .collect();
     let mut bad = vec![];
     if rows.len() < labels.len() {
         return vec![format!("menu rows {} of {}", rows.len(), labels.len())];
@@ -6907,23 +8624,33 @@ fn menu_faults(p: &Probe, cat: &Catalog, th: &Theme) -> Vec<String> {
         let (lo, hi) = MENU_WIDTH;
         if r.height() < menu_row - EPS || r.width() < lo - EPS || r.width() > hi + EPS {
             let (l, s) = (&c.label, r.size());
-            bad.push(format!("row {l:?} is {s:?}: not {menu_row} high, {lo}..{hi} wide"));
+            bad.push(format!(
+                "row {l:?} is {s:?}: not {menu_row} high, {lo}..{hi} wide"
+            ));
         }
         if p.elided.contains(&c.label) {
             bad.push(format!("row {:?} is elided", c.label));
         }
-        let inside: Vec<&Line> = p.lines.iter().filter(|l| r.contains(l.rect.center())).collect();
+        let inside: Vec<&Line> = p
+            .lines
+            .iter()
+            .filter(|l| r.contains(l.rect.center()))
+            .collect();
         let Some(label) = inside.iter().find(|l| l.text == c.label) else {
             bad.push(format!("row {:?} paints no label", c.label));
             continue;
         };
         let gap = ddc_ui::theme::space::SM;
         // text of the window under the menu shares the place, not the menu's clip
-        let keys = inside.iter().filter(|l| l.text != c.label && same_clip(l.clip, label.clip));
+        let keys = inside
+            .iter()
+            .filter(|l| l.text != c.label && same_clip(l.clip, label.clip));
         for k in keys {
             if k.rect.left() < label.rect.right() + gap || k.rect.right() > r.right() + EPS {
                 let (k, l) = (&k.text, &c.label);
-                bad.push(format!("key {k:?} of {l:?} touches its label or leaves the row"));
+                bad.push(format!(
+                    "key {k:?} of {l:?} touches its label or leaves the row"
+                ));
             }
         }
     }
@@ -6956,7 +8683,11 @@ fn app_text_rows(lang: Lang) {
         seen += 1;
         let bad = row_faults(p, false);
         // one dump per distinct fault, so a failure shows the rects behind it
-        let new: Vec<String> = bad.iter().filter(|b| told.insert((*b).clone())).cloned().collect();
+        let new: Vec<String> = bad
+            .iter()
+            .filter(|b| told.insert((*b).clone()))
+            .cloned()
+            .collect();
         if !new.is_empty() {
             eprintln!("{}", dump(tag, p, &new));
         }
@@ -6968,7 +8699,14 @@ fn app_text_rows(lang: Lang) {
         let p = sh.settle();
         check(&format!("settings page {page}"), &p);
     }
-    let ids: Vec<String> = sh.app.sh.reg.all().iter().map(|c| c.id.to_string()).collect();
+    let ids: Vec<String> = sh
+        .app
+        .sh
+        .reg
+        .all()
+        .iter()
+        .map(|c| c.id.to_string())
+        .collect();
     drop(sh);
     // these leave the app (browser, network); they draw nothing of their own
     let away = ["help.check_update", "help.reference"];
@@ -6984,7 +8722,11 @@ fn app_text_rows(lang: Lang) {
         vec![ev(true), ev(false)]
     };
     let mut sh = fresh();
-    for (n, id) in ids.iter().filter(|i| !away.contains(&i.as_str())).enumerate() {
+    for (n, id) in ids
+        .iter()
+        .filter(|i| !away.contains(&i.as_str()))
+        .enumerate()
+    {
         if n % 40 == 39 {
             sh = fresh();
         }
@@ -7003,7 +8745,12 @@ fn app_text_rows(lang: Lang) {
     assert!(seen > 100, "only {seen} surfaces drawn");
     fails.sort();
     fails.dedup();
-    assert!(fails.is_empty(), "{lang:?}: {} faults:\n{}", fails.len(), fails.join("\n"));
+    assert!(
+        fails.is_empty(),
+        "{lang:?}: {} faults:\n{}",
+        fails.len(),
+        fails.join("\n")
+    );
 }
 
 en_ru!(app_text_rows, app_text_rows_en, app_text_rows_ru);
@@ -7014,20 +8761,33 @@ fn type_layer_buttons_show(lang: Lang) {
     let mut sh = Shell::new(lang, (1440.0, 900.0));
     assert!(sh.app.run("mgr.types"));
     let p = sh.settle();
-    for key in ["rebar_list.move_up", "rebar_list.move_down", "type_layers.layer.insert", "type_layers.layer.delete"] {
+    for key in [
+        "rebar_list.move_up",
+        "rebar_list.move_down",
+        "type_layers.layer.insert",
+        "type_layers.layer.delete",
+    ] {
         let tip = sh.app.sh.cat.t(key);
         // a row that is the only one names its delete button by the reason it is off
         let last = sh.app.sh.cat.t("type_layers.layer.delete_last");
         let name = |t: &str| ddc_ui::widgets::split_tip(t).0.to_owned();
         let only = key.ends_with("delete").then(|| name(&last));
-        let named = |c: &&Control| c.label == name(&tip) || only.as_deref() == Some(c.label.as_str());
+        let named =
+            |c: &&Control| c.label == name(&tip) || only.as_deref() == Some(c.label.as_str());
         let own: Vec<&Control> = p.controls.iter().filter(named).collect();
         assert!(!own.is_empty(), "{lang:?}: no {key}");
-        assert!(own.iter().all(|c| !c.clipped_out), "{lang:?}: {key} lies outside the dialog: {own:?}");
+        assert!(
+            own.iter().all(|c| !c.clipped_out),
+            "{lang:?}: {key} lies outside the dialog: {own:?}"
+        );
     }
 }
 
-en_ru!(type_layer_buttons_show, type_layer_buttons_show_en, type_layer_buttons_show_ru);
+en_ru!(
+    type_layer_buttons_show,
+    type_layer_buttons_show_en,
+    type_layer_buttons_show_ru
+);
 
 /// The row probe itself: a label 6 px above its field's centre line is a fault, a centred one
 /// and a number on one line are not, a number broken over two lines is.
@@ -7049,7 +8809,9 @@ fn row_faults_catch_a_label_off_its_field_line() {
                     .margin(egui::Margin::ZERO)
                     .vertical_align(egui::Align::Center);
                 ui.put(field, edit);
-                let g = ui.painter().layout_no_wrap("Width".into(), font.clone(), ink);
+                let g = ui
+                    .painter()
+                    .layout_no_wrap("Width".into(), font.clone(), ink);
                 let y = field.center().y - g.size().y / 2.0 - shift;
                 ui.painter().galley(egui::pos2(top.x, y), g, ink);
                 let w = if wrap { 20.0 } else { f32::INFINITY };
@@ -7058,9 +8820,15 @@ fn row_faults_catch_a_label_off_its_field_line() {
             });
         });
         let faults = row_faults(&p, true);
-        let off = faults.iter().any(|f| f.starts_with("label") && f.contains("off the line"));
+        let off = faults
+            .iter()
+            .any(|f| f.starts_with("label") && f.contains("off the line"));
         let broken = faults.iter().any(|f| f.contains("breaks over"));
-        assert_eq!((off, broken), (shift > 0.0, wrap), "shift {shift}: {faults:?}");
+        assert_eq!(
+            (off, broken),
+            (shift > 0.0, wrap),
+            "shift {shift}: {faults:?}"
+        );
     }
 }
 
@@ -7074,13 +8842,16 @@ fn row_faults_skip_text_a_dialog_covers() {
         let filled = alpha == 255;
         let mut s = String::new();
         let p = probe("uipol1_cover_self_test", |ctx| {
-            let field = egui::Rect::from_min_size(egui::pos2(120.0, 120.0), egui::vec2(120.0, 24.0));
+            let field =
+                egui::Rect::from_min_size(egui::pos2(120.0, 120.0), egui::vec2(120.0, 24.0));
             let th = ddc_ui::theme::of(ctx);
             let (font, ink) = (th.font(ddc_ui::theme::Role::Body), th.c("text.primary"));
             // 3 px above the middle: off its line, still inside the field
             let at = |h: f32| egui::pos2(field.left() + 8.0, field.center().y - h / 2.0 - 3.0);
             egui::CentralPanel::default().show(ctx, |ui| {
-                let g = ui.painter().layout_no_wrap("Below".into(), font.clone(), ink);
+                let g = ui
+                    .painter()
+                    .layout_no_wrap("Below".into(), font.clone(), ink);
                 if !on_dialog {
                     ui.painter().galley(at(g.size().y), g, ink);
                 }
@@ -7100,18 +8871,32 @@ fn row_faults_skip_text_a_dialog_covers() {
                     }
                 })
                 .show(ctx, |ui| {
-                    let edit = egui::TextEdit::singleline(&mut s).desired_width(field.width()).frame(filled);
+                    let edit = egui::TextEdit::singleline(&mut s)
+                        .desired_width(field.width())
+                        .frame(filled);
                     ui.put(field, edit);
-                    let g = ui.painter().layout_no_wrap("Below".into(), font.clone(), ink);
+                    let g = ui
+                        .painter()
+                        .layout_no_wrap("Below".into(), font.clone(), ink);
                     if on_dialog {
                         ui.painter().galley(at(g.size().y), g, ink);
                     }
                 });
         });
-        assert!(p.lines.iter().any(|l| l.text == "Below"), "the text was not painted");
-        let off = row_faults(&p, true).iter().any(|f| f.contains("off the middle"));
+        assert!(
+            p.lines.iter().any(|l| l.text == "Below"),
+            "the text was not painted"
+        );
+        let off = row_faults(&p, true)
+            .iter()
+            .any(|f| f.contains("off the middle"));
         let want = on_dialog || !filled;
-        assert_eq!(off, want, "on the dialog {on_dialog}, fill alpha {alpha}: {:?}", row_faults(&p, true));
+        assert_eq!(
+            off,
+            want,
+            "on the dialog {on_dialog}, fill alpha {alpha}: {:?}",
+            row_faults(&p, true)
+        );
     }
 }
 
@@ -7135,8 +8920,16 @@ fn qa_load_window(lang: Lang) {
         detail: "job.kind.curtain_wall".into(),
         ..Default::default()
     };
-    let failed = End::Failed { stage: "job.stage.commit", message: QA_LONG.repeat(2) };
-    let done = End::Done { added: Some(12_480), total: 12_480, warnings: 3, log: true };
+    let failed = End::Failed {
+        stage: "job.stage.commit",
+        message: QA_LONG.repeat(2),
+    };
+    let done = End::Done {
+        added: Some(12_480),
+        total: 12_480,
+        warnings: 3,
+        log: true,
+    };
     let ends = [
         ("running", None, "job.cancel"),
         ("failed", Some(failed), "load.close"),
@@ -7150,7 +8943,13 @@ fn qa_load_window(lang: Lang) {
             let id = dialog_id(load_win::KEY);
             let p = probe_on(id, screen, |ctx| load_win::draw(&mut app, ctx));
             let tag = format!("load {case} {name} {lang:?}");
-            assert_card(&tag, &p, lang, Some(t(primary)), Some(t("job.title.import")));
+            assert_card(
+                &tag,
+                &p,
+                lang,
+                Some(t(primary)),
+                Some(t("job.title.import")),
+            );
         }
     }
 }
@@ -7180,9 +8979,18 @@ fn plan_tool_row(lang: Lang, cmd: &str, screen: (f32, f32)) -> (Probe, EditorApp
 fn plan_tool_row_wraps(lang: Lang) {
     let ru = lang == Lang::Ru;
     let narrow = (560.0, 700.0);
-    for cmd in ["mep.duct", "mep.pipe", "mep.terminal", "str.column", "str.slab"] {
+    for cmd in [
+        "mep.duct",
+        "mep.pipe",
+        "mep.terminal",
+        "str.column",
+        "str.slab",
+    ] {
         let (p, a) = plan_tool_row(lang, cmd, narrow);
-        assert!(!p.controls.is_empty(), "{lang:?} {cmd}: the row drew no control");
+        assert!(
+            !p.controls.is_empty(),
+            "{lang:?} {cmd}: the row drew no control"
+        );
         for c in &p.controls {
             assert!(
                 c.rect.left() >= -EPS && c.rect.right() <= narrow.0 + EPS,
@@ -7191,13 +8999,25 @@ fn plan_tool_row_wraps(lang: Lang) {
                 c.rect
             );
         }
-        assert!(!has_text(&p, &crate::tr_lang(ru, "opt.level", &[])), "{lang:?} {cmd}: level repeated");
-        let name = a.sh.cat.t(&format!("tool.{}", a.ed.model_tool().unwrap().kind.key()));
-        assert!(!has_text(&p, &name), "{lang:?} {cmd}: tool name {name:?} repeated");
+        assert!(
+            !has_text(&p, &crate::tr_lang(ru, "opt.level", &[])),
+            "{lang:?} {cmd}: level repeated"
+        );
+        let name =
+            a.sh.cat
+                .t(&format!("tool.{}", a.ed.model_tool().unwrap().kind.key()));
+        assert!(
+            !has_text(&p, &name),
+            "{lang:?} {cmd}: tool name {name:?} repeated"
+        );
     }
 }
 
-en_ru!(plan_tool_row_wraps, plan_tool_row_wraps_en, plan_tool_row_wraps_ru);
+en_ru!(
+    plan_tool_row_wraps,
+    plan_tool_row_wraps_en,
+    plan_tool_row_wraps_ru
+);
 
 /// View panes at 1280, 1440 and 1920 points, every layout and one pane maximized: the panes
 /// tile the view area, each header keeps its view list and its two buttons inside it, apart and
@@ -7214,7 +9034,10 @@ fn app_panes(lang: Lang) {
         sh.app.ed.add_compass();
         assert!(sh.app.run("view.panes"));
         let window = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size.0, size.1));
-        let cases = Layout::ALL.iter().map(|l| (*l, false)).chain([(Layout::Quad, true)]);
+        let cases = Layout::ALL
+            .iter()
+            .map(|l| (*l, false))
+            .chain([(Layout::Quad, true)]);
         for (l, max) in cases {
             sh.app.panes.set_layout(l);
             if max {
@@ -7270,7 +9093,12 @@ fn app_panes(lang: Lang) {
             }
         }
     }
-    assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
+    assert!(
+        fails.is_empty(),
+        "{} faults:\n{}",
+        fails.len(),
+        fails.join("\n")
+    );
 }
 
 en_ru!(app_panes, app_panes_en, app_panes_ru);
@@ -7281,7 +9109,9 @@ const SB_SALTS: [&str; 12] = [
     "more",
 ];
 /// Controls present in every state of the bar.
-const SB_ALWAYS: [&str; 8] = ["recent", "grid", "snap", "ortho", "style", "perf", "pick", "save"];
+const SB_ALWAYS: [&str; 8] = [
+    "recent", "grid", "snap", "ortho", "style", "perf", "pick", "save",
+];
 /// The controls that open a menu above the bar.
 const SB_MENUS: [&str; 7] = ["more", "level", "style", "perf", "pick", "msgs", "save"];
 
@@ -7309,7 +9139,11 @@ fn sb_click(at: egui::Pos2) -> [Vec<egui::Event>; 3] {
         pressed,
         modifiers: egui::Modifiers::NONE,
     };
-    [vec![egui::Event::PointerMoved(at)], vec![b(true)], vec![b(false)]]
+    [
+        vec![egui::Event::PointerMoved(at)],
+        vec![b(true)],
+        vec![b(false)],
+    ]
 }
 
 /// The status bar of the main window, every control clicked in turn: the bar keeps its height
@@ -7317,29 +9151,50 @@ fn sb_click(at: egui::Pos2) -> [Vec<egui::Event>; 3] {
 /// window, clear of the bar; a second click closes it and nothing jumps.
 fn status_bar_clicks(lang: Lang) {
     let h = crate::shell::status_bar::BAR_H;
-    for screen in [(1280.0, 720.0), (1920.0, 1080.0), (900.0, 600.0), (480.0, 600.0), (320.0, 600.0)] {
+    for screen in [
+        (1280.0, 720.0),
+        (1920.0, 1080.0),
+        (900.0, 600.0),
+        (480.0, 600.0),
+        (320.0, 600.0),
+    ] {
         let mut app = app_in(lang);
         let (ctx, mut th) = driven_ctx();
         let win = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(screen.0, screen.1));
         let mut run = |app: &mut EditorApp, ev: Vec<egui::Event>| {
-            pass_on(&ctx, &mut th, egui::Id::new("bt1.sb"), screen, ev, &mut |c| {
-                app.ui(c, None)
-            });
+            pass_on(
+                &ctx,
+                &mut th,
+                egui::Id::new("bt1.sb"),
+                screen,
+                ev,
+                &mut |c| app.ui(c, None),
+            );
         };
         for _ in 0..FRAMES {
             run(&mut app, vec![]);
         }
         let bar = sb_bar(&ctx);
         let tag = format!("status bar {lang:?} {screen:?}");
-        assert!((bar.height() - h).abs() <= EPS, "{tag}: height {} not {h}", bar.height());
-        assert!((bar.bottom() - win.bottom()).abs() <= EPS, "{tag}: bar off the bottom {bar:?}");
+        assert!(
+            (bar.height() - h).abs() <= EPS,
+            "{tag}: height {} not {h}",
+            bar.height()
+        );
+        assert!(
+            (bar.bottom() - win.bottom()).abs() <= EPS,
+            "{tag}: bar off the bottom {bar:?}"
+        );
         let rects = sb_rects(&ctx);
         // however narrow the window, every control stays reachable (labels fold to icons)
         // (a control that does not fit is a row of the "more" menu, checked below)
         let more = rects.iter().any(|x| x.0 == "more");
         if !more {
             for need in SB_ALWAYS {
-                assert!(rects.iter().any(|x| x.0 == need), "{tag}: {need} missing in {rects:?}");
+                assert!(
+                    rects.iter().any(|x| x.0 == need),
+                    "{tag}: {need} missing in {rects:?}"
+                );
             }
         }
         for (i, a) in rects.iter().enumerate() {
@@ -7348,8 +9203,14 @@ fn status_bar_clicks(lang: Lang) {
             }
         }
         for (s, r) in &rects {
-            assert!(bar.contains_rect(*r), "{tag}: {s} {r:?} leaves the bar {bar:?}");
-            assert!(r.height() >= 20.0 - EPS, "{tag}: {s} target {r:?} too small");
+            assert!(
+                bar.contains_rect(*r),
+                "{tag}: {s} {r:?} leaves the bar {bar:?}"
+            );
+            assert!(
+                r.height() >= 20.0 - EPS,
+                "{tag}: {s} target {r:?} too small"
+            );
         }
         for (salt, r) in rects.clone() {
             let rects = sb_rects(&ctx);
@@ -7360,9 +9221,7 @@ fn status_bar_clicks(lang: Lang) {
             for _ in 0..45 {
                 run(&mut app, vec![egui::Event::PointerMoved(r.center())]);
             }
-            let tip = ctx.memory(|m| {
-                m.layer_ids().any(|l| l.order == egui::Order::Tooltip)
-            });
+            let tip = ctx.memory(|m| m.layer_ids().any(|l| l.order == egui::Order::Tooltip));
             assert!(tip, "{salt} {lang:?} {screen:?}: no tooltip on hover");
             run(&mut app, vec![egui::Event::PointerMoved(win.center_top())]);
             for ev in sb_click(r.center()) {
@@ -7381,15 +9240,27 @@ fn status_bar_clicks(lang: Lang) {
                 .into_iter()
                 .filter_map(|l| {
                     let a = egui::AreaState::load(&ctx, l.id)?;
-                    a.rect().contains(r.center()).then(|| format!("{l:?} {:?}", a.rect()))
+                    a.rect()
+                        .contains(r.center())
+                        .then(|| format!("{l:?} {:?}", a.rect()))
                 })
                 .collect();
             let at = ctx.layer_id_at(r.center());
-            assert_eq!(open, menu && enabled, "{tag}: menu open state; top {at:?}, areas {over:?}");
+            assert_eq!(
+                open,
+                menu && enabled,
+                "{tag}: menu open state; top {at:?}, areas {over:?}"
+            );
             if open {
                 let pr = egui::AreaState::load(&ctx, pid).expect("menu area").rect();
-                assert!(win.contains_rect(pr), "{tag}: menu {pr:?} leaves the window");
-                assert!(pr.bottom() <= bar.top() + EPS, "{tag}: menu {pr:?} over the bar");
+                assert!(
+                    win.contains_rect(pr),
+                    "{tag}: menu {pr:?} leaves the window"
+                );
+                assert!(
+                    pr.bottom() <= bar.top() + EPS,
+                    "{tag}: menu {pr:?} over the bar"
+                );
             }
             // a chip that appears or goes (messages) reflows the right zone; the left may not move
             let same = sb_rects(&ctx).len() == rects.len();
@@ -7409,7 +9280,10 @@ fn status_bar_clicks(lang: Lang) {
                     run(&mut app, ev);
                 }
                 run(&mut app, vec![]);
-                assert!(!egui::Popup::is_id_open(&ctx, pid), "{tag}: second click keeps it");
+                assert!(
+                    !egui::Popup::is_id_open(&ctx, pid),
+                    "{tag}: second click keeps it"
+                );
                 assert_eq!(sb_bar(&ctx), bar, "{tag}: the bar moved on close");
             }
         }
@@ -7429,10 +9303,16 @@ fn sb_overflow(
     win: egui::Rect,
 ) {
     let on_bar: Vec<&str> = sb_rects(ctx).iter().map(|x| x.0).collect();
-    let hidden: Vec<&str> = SB_SALTS.into_iter().filter(|s| !on_bar.contains(s)).collect();
+    let hidden: Vec<&str> = SB_SALTS
+        .into_iter()
+        .filter(|s| !on_bar.contains(s))
+        .collect();
     // the pill of a running task is not a control of the list; the rest must all be rows
     for need in SB_ALWAYS {
-        assert!(on_bar.contains(&need) || hidden.contains(&need), "{tag}: {need} lost");
+        assert!(
+            on_bar.contains(&need) || hidden.contains(&need),
+            "{tag}: {need} lost"
+        );
     }
     let more = ctx.read_response(sb_id("more")).expect("more button").rect;
     for salt in hidden.iter().copied().filter(|s| *s != "more") {
@@ -7443,7 +9323,10 @@ fn sb_overflow(
         run(vec![]);
         let Some(row) = ctx.read_response(row_id) else {
             // level, warnings and messages exist only in some states of the bar
-            assert!(!SB_ALWAYS.contains(&salt), "{tag}: {salt} is not in the more menu");
+            assert!(
+                !SB_ALWAYS.contains(&salt),
+                "{tag}: {salt} is not in the more menu"
+            );
             // the menu is still open: the next click on "more" would close it
             run(vec![egui::Event::Key {
                 key: egui::Key::Escape,
@@ -7455,8 +9338,15 @@ fn sb_overflow(
             run(vec![]);
             continue;
         };
-        assert!(win.contains_rect(row.rect), "{tag}: row {salt} {:?} leaves the window", row.rect);
-        assert!(row.rect.bottom() <= bar.top() + EPS, "{tag}: row {salt} over the bar");
+        assert!(
+            win.contains_rect(row.rect),
+            "{tag}: row {salt} {:?} leaves the window",
+            row.rect
+        );
+        assert!(
+            row.rect.bottom() <= bar.top() + EPS,
+            "{tag}: row {salt} over the bar"
+        );
         let enabled = row.enabled();
         for ev in sb_click(row.rect.center()) {
             run(ev);
@@ -7466,11 +9356,21 @@ fn sb_overflow(
         }
         let pid = sb_id(salt).with("popup");
         let opens = SB_MENUS.contains(&salt) && enabled;
-        assert_eq!(egui::Popup::is_id_open(ctx, pid), opens, "{tag}: {salt} menu from the row");
+        assert_eq!(
+            egui::Popup::is_id_open(ctx, pid),
+            opens,
+            "{tag}: {salt} menu from the row"
+        );
         if opens {
             let area = egui::AreaState::load(ctx, pid).expect("menu area").rect();
-            assert!(win.contains_rect(area), "{tag}: {salt} menu {area:?} leaves the window");
-            assert!(area.bottom() <= bar.top() + EPS, "{tag}: {salt} menu over the bar");
+            assert!(
+                win.contains_rect(area),
+                "{tag}: {salt} menu {area:?} leaves the window"
+            );
+            assert!(
+                area.bottom() <= bar.top() + EPS,
+                "{tag}: {salt} menu over the bar"
+            );
         }
         run(vec![egui::Event::Key {
             key: egui::Key::Escape,
@@ -7480,11 +9380,18 @@ fn sb_overflow(
             modifiers: egui::Modifiers::NONE,
         }]);
         run(vec![]);
-        assert!(!egui::Popup::is_id_open(ctx, pid), "{tag}: {salt} menu stays after Escape");
+        assert!(
+            !egui::Popup::is_id_open(ctx, pid),
+            "{tag}: {salt} menu stays after Escape"
+        );
     }
 }
 
-en_ru!(status_bar_clicks, status_bar_clicks_en, status_bar_clicks_ru);
+en_ru!(
+    status_bar_clicks,
+    status_bar_clicks_en,
+    status_bar_clicks_ru
+);
 
 /// An English test app on a thread an earlier Russian frame left in Russian still names its
 /// wall types in English: a mixed-language panel measures other widths than either language.
@@ -7492,8 +9399,17 @@ en_ru!(status_bar_clicks, status_bar_clicks_en, status_bar_clicks_ru);
 fn app_in_seeds_names_in_its_own_language() {
     crate::set_ui_lang(Lang::Ru);
     let app = app_in(Lang::En);
-    let mut st = app.ed.model.sql().prepare("SELECT name FROM wall_type").unwrap();
-    let names: Vec<String> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    let mut st = app
+        .ed
+        .model
+        .sql()
+        .prepare("SELECT name FROM wall_type")
+        .unwrap();
+    let names: Vec<String> = st
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
     assert!(names.iter().any(|n| n == "Masonry 200"), "{names:?}");
     crate::set_ui_lang(Lang::En);
 }

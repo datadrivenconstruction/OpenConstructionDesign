@@ -6,13 +6,13 @@
 pub mod anchor;
 pub mod buflimit;
 pub mod camera;
+#[cfg(feature = "gpu")]
+mod chunk_build;
+pub mod chunks;
 pub mod city;
 #[cfg(feature = "gpu")]
 pub mod gfx_probe;
 pub mod graphics;
-#[cfg(feature = "gpu")]
-mod chunk_build;
-pub mod chunks;
 #[cfg(feature = "gpu")]
 pub mod headless;
 #[cfg(feature = "gpu")]
@@ -40,12 +40,13 @@ pub use graphics::{
 };
 pub use perf::{FrameStats, PerfConfig};
 pub use pick::Hit;
-pub use renderer::{FrameUniforms, Quality};
 #[cfg(feature = "gpu")]
 pub use renderer::{init_resolve_target, Renderer, Targets};
+pub use renderer::{FrameUniforms, Quality};
 pub use scene::{
-    is_card, is_foliage, is_translucent, tag_foliage, tag_rgb, Aabb, Scene, SceneMesh, Vertex, NO_SELECTION, TAG_DOOR,
-    TAG_FOLIAGE, TAG_GLASS, TAG_MULLION, TAG_PANEL, TAG_RGB, TAG_SLAB, TAG_TRANSLUCENT, TAG_WINDOW,
+    is_card, is_foliage, is_translucent, tag_foliage, tag_rgb, Aabb, Scene, SceneMesh, Vertex,
+    NO_SELECTION, TAG_DOOR, TAG_FOLIAGE, TAG_GLASS, TAG_MULLION, TAG_PANEL, TAG_RGB, TAG_SLAB,
+    TAG_TRANSLUCENT, TAG_WINDOW,
 };
 #[cfg(feature = "gpu")]
 pub use wgpu;

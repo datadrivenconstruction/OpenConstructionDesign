@@ -25,5 +25,7 @@ pub fn ru(key: &str) -> &'static str {
         }
         m
     });
-    map.get(key).copied().unwrap_or_else(|| panic!("missing ru fixture '{key}'"))
+    map.get(key)
+        .copied()
+        .unwrap_or_else(|| panic!("missing ru fixture '{key}'"))
 }

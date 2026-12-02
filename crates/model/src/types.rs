@@ -70,7 +70,6 @@ pub(crate) fn copy_type_data_inv(
         .sql("DELETE FROM prop WHERE kind=?1 AND ref=?2", args()))
 }
 
-
 fn bad<T>(m: &str) -> Result<T, Error> {
     Err(Error::Invalid(m.into()))
 }
@@ -113,7 +112,12 @@ pub(crate) fn write_slab_type(
     for (pos, l) in layers.iter().enumerate() {
         db.execute(
             "INSERT INTO slab_type_layer VALUES (?1,?2,?3,?4)",
-            params![id, pos as i64, crate::material_look::assign("slab", &l.material, ""), l.thickness],
+            params![
+                id,
+                pos as i64,
+                crate::material_look::assign("slab", &l.material, ""),
+                l.thickness
+            ],
         )?;
     }
     Ok(())
@@ -128,7 +132,11 @@ impl Model {
             _ => return bad("type assignment is not defined for this table"),
         };
         let known: i64 = self.db.query_row(
-            &format!("SELECT COUNT(*) FROM {} WHERE id=?1{}", tk.table(), tk.scope_sql()),
+            &format!(
+                "SELECT COUNT(*) FROM {} WHERE id=?1{}",
+                tk.table(),
+                tk.scope_sql()
+            ),
             [ty],
             |r| r.get(0),
         )?;
@@ -199,7 +207,12 @@ impl Model {
             for (pos, l) in layers.iter().enumerate() {
                 db.execute(
                     "INSERT INTO wall_type_layer VALUES (?1,?2,?3,?4)",
-                    params![id, pos as i64, crate::material_look::assign("wall", &l.material, ""), l.thickness],
+                    params![
+                        id,
+                        pos as i64,
+                        crate::material_look::assign("wall", &l.material, ""),
+                        l.thickness
+                    ],
                 )?;
             }
             Ok(((), id, inv))
@@ -404,7 +417,8 @@ impl TypeKind {
 
     /// Extra condition on the type table that keeps only types of this kind.
     fn scope_sql(self) -> String {
-        self.scope().map_or_else(String::new, |s| format!(" AND kind='{s}'"))
+        self.scope()
+            .map_or_else(String::new, |s| format!(" AND kind='{s}'"))
     }
 
     /// Journal kind of a type assignment; it starts with the table or element name so
@@ -428,7 +442,10 @@ impl TypeKind {
 
     /// Instance tables whose rows refer to this kind, with their type column.
     pub fn instance_tables(self) -> impl Iterator<Item = (&'static str, &'static str)> {
-        INSTANCE_TYPES.iter().filter(move |r| r.2 == self).map(|r| (r.0, r.1))
+        INSTANCE_TYPES
+            .iter()
+            .filter(move |r| r.2 == self)
+            .map(|r| (r.0, r.1))
     }
 }
 
@@ -471,8 +488,12 @@ fn rows_with(db: &Connection, table: &str, col: &str, id: i64) -> Result<Vec<i64
     if !crate::mesh_edit::has_table(db, table)? {
         return Ok(vec![]);
     }
-    let mut st = db.prepare(&format!("SELECT id FROM {table} WHERE {col}=?1 ORDER BY id"))?;
-    let v = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let mut st = db.prepare(&format!(
+        "SELECT id FROM {table} WHERE {col}=?1 ORDER BY id"
+    ))?;
+    let v = st
+        .query_map([id], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
     Ok(v)
 }
 
@@ -490,7 +511,11 @@ impl Model {
         // the column may be NULL (an element without a type)
         let v: Option<Option<i64>> = self
             .db
-            .query_row(&format!("SELECT {col} FROM {table} WHERE id=?1"), [id], |r| r.get(0))
+            .query_row(
+                &format!("SELECT {col} FROM {table} WHERE id=?1"),
+                [id],
+                |r| r.get(0),
+            )
             .optional()?;
         Ok(v.flatten().map(|t| TypeRef::new(kind, t)))
     }
@@ -512,17 +537,29 @@ impl Model {
             .collect::<Result<Vec<(i64, String, Option<i64>)>, _>>()?;
         Ok(rows
             .into_iter()
-            .map(|(id, name, family)| TypeInfo { r: TypeRef::new(kind, id), name, family })
+            .map(|(id, name, family)| TypeInfo {
+                r: TypeRef::new(kind, id),
+                name,
+                family,
+            })
             .collect())
     }
 
     /// Name and family of type `t`; `None` if there is no such type.
     pub fn type_info(&self, t: TypeRef) -> Result<Option<TypeInfo>, Error> {
-        let fam = if t.kind == TypeKind::Comp { "family" } else { "NULL" };
+        let fam = if t.kind == TypeKind::Comp {
+            "family"
+        } else {
+            "NULL"
+        };
         let row: Option<(String, Option<i64>)> = self
             .db
             .query_row(
-                &format!("SELECT name, {fam} FROM {} WHERE id=?1{}", t.kind.table(), t.kind.scope_sql()),
+                &format!(
+                    "SELECT name, {fam} FROM {} WHERE id=?1{}",
+                    t.kind.table(),
+                    t.kind.scope_sql()
+                ),
                 [t.id],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
@@ -534,7 +571,11 @@ impl Model {
     pub fn instances_of(&self, t: TypeRef) -> Result<Vec<(&'static str, i64)>, Error> {
         let mut out = vec![];
         for (table, col) in t.kind.instance_tables() {
-            out.extend(rows_with(&self.db, table, col, t.id)?.into_iter().map(|id| (table, id)));
+            out.extend(
+                rows_with(&self.db, table, col, t.id)?
+                    .into_iter()
+                    .map(|id| (table, id)),
+            );
         }
         Ok(out)
     }
@@ -569,7 +610,10 @@ impl Model {
         let table = t.kind.table();
         self.op(&format!("{table}_rename"), move |db| {
             let inv = Inv::default().restore(db, table, "id", t.id)?;
-            db.execute(&format!("UPDATE {table} SET name=?2 WHERE id=?1"), params![t.id, name])?;
+            db.execute(
+                &format!("UPDATE {table} SET name=?2 WHERE id=?1"),
+                params![t.id, name],
+            )?;
             Ok(((), t.id, inv))
         })
     }
@@ -589,16 +633,18 @@ impl Model {
             TypeKind::Wall => self.duplicate_wall_type(t.id, &name)?,
             TypeKind::Slab => self.duplicate_type(TypeTable::Slab, t.id, &name)?,
             TypeKind::Member => self.duplicate_type(TypeTable::Member, t.id, &name)?,
-            TypeKind::Stair | TypeKind::Railing | TypeKind::Curtain => self.op("elem_type_dup", |db| {
-                db.execute(
+            TypeKind::Stair | TypeKind::Railing | TypeKind::Curtain => {
+                self.op("elem_type_dup", |db| {
+                    db.execute(
                     "INSERT INTO elem_type(kind, name) SELECT kind, ?2 FROM elem_type WHERE id=?1",
                     params![t.id, name],
                 )?;
-                let new = db.last_insert_rowid();
-                let inv = Inv::default().delete("elem_type", "id", new);
-                let inv = copy_type_data_inv(db, "elem_type", t.id, new, inv)?;
-                Ok((new, new, inv))
-            })?,
+                    let new = db.last_insert_rowid();
+                    let inv = Inv::default().delete("elem_type", "id", new);
+                    let inv = copy_type_data_inv(db, "elem_type", t.id, new, inv)?;
+                    Ok((new, new, inv))
+                })?
+            }
             TypeKind::Comp => self.op("comp_type_dup", |db| {
                 db.execute(
                     "INSERT INTO comp_type(family, name, vals) \
@@ -616,7 +662,9 @@ impl Model {
 
     fn refuse_taken(&self, kind: TypeKind, family: Option<i64>, name: &str) -> Result<(), Error> {
         if self.types_of(kind, family)?.iter().any(|o| o.name == name) {
-            return Err(Error::Conflict(format!("a type named '{name}' already exists")));
+            return Err(Error::Conflict(format!(
+                "a type named '{name}' already exists"
+            )));
         }
         Ok(())
     }
@@ -624,7 +672,12 @@ impl Model {
     /// Gives rows `ids` of instance table `table` the type `t`: one operation, one undo step.
     /// The type kind must be the one the table refers to; a component takes only a type of
     /// its own family.
-    pub fn set_instances_type(&mut self, table: &str, ids: &[i64], t: TypeRef) -> Result<(), Error> {
+    pub fn set_instances_type(
+        &mut self,
+        table: &str,
+        ids: &[i64],
+        t: TypeRef,
+    ) -> Result<(), Error> {
         let kind = type_col(table)?.1;
         if kind != t.kind {
             return Err(Error::Invalid(format!(
@@ -659,9 +712,15 @@ mod tests {
     #[test]
     fn slab_type_set_and_undo() {
         let mut m = Model::open(":memory:").unwrap();
-        let id = m.add_slab_type("Slab-test", &ls(&[("Concrete", 0.2)])).unwrap();
-        m.set_slab_type(id, "Slab-test 2", &ls(&[("Screed", 0.05), ("Concrete", 0.25)]))
+        let id = m
+            .add_slab_type("Slab-test", &ls(&[("Concrete", 0.2)]))
             .unwrap();
+        m.set_slab_type(
+            id,
+            "Slab-test 2",
+            &ls(&[("Screed", 0.05), ("Concrete", 0.25)]),
+        )
+        .unwrap();
         let q = |m: &Model| -> (String, f64) {
             m.sql()
                 .query_row(
@@ -677,7 +736,9 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(q(&m).0, "Slab-test");
         assert!((q(&m).1 - 0.2).abs() < 1e-9);
-        assert!(m.set_slab_type(id, "x", &ls(&[("Concrete", -1.0)])).is_err());
+        assert!(m
+            .set_slab_type(id, "x", &ls(&[("Concrete", -1.0)]))
+            .is_err());
     }
 
     fn seed(m: &Model, kind: &str, id: i64) {
@@ -756,7 +817,9 @@ mod tests {
     #[test]
     fn duplicate_member_and_wall_type() {
         let mut m = Model::open(":memory:").unwrap();
-        let w = m.add_wall_type("Wall-test", &ls(&[("Brick", 0.25)])).unwrap();
+        let w = m
+            .add_wall_type("Wall-test", &ls(&[("Brick", 0.25)]))
+            .unwrap();
         m.add_wall_type("Wall-taken", &ls(&[("Brick", 0.1)]))
             .unwrap();
         assert!(m.duplicate_type(TypeTable::Wall, w, "Wall-taken").is_err());
@@ -778,9 +841,12 @@ mod tests {
         assert!(gone);
         let s = Shape::parse("rect 0.3 0.4").unwrap();
         let t = m.add_member_type("Member-test", &s, "Concrete").unwrap();
-        let t2 = m.duplicate_type(TypeTable::Member, t, "Member-copy").unwrap();
+        let t2 = m
+            .duplicate_type(TypeTable::Member, t, "Member-copy")
+            .unwrap();
         let s2 = Shape::parse("rect 0.4 0.4").unwrap();
-        m.set_member_type(t2, "Member-copy", &s2, "Concrete").unwrap();
+        m.set_member_type(t2, "Member-copy", &s2, "Concrete")
+            .unwrap();
         m.undo().unwrap();
         let sh: String = m
             .sql()
@@ -795,7 +861,11 @@ mod tests {
     fn facade_covers_every_parameter_type_link() {
         for (table, type_table, col) in crate::params::TYPE_OF {
             let r = INSTANCE_TYPES.iter().find(|r| r.0 == table);
-            assert_eq!(r.map(|r| (r.1, r.2.table())), Some((col, type_table)), "{table}");
+            assert_eq!(
+                r.map(|r| (r.1, r.2.table())),
+                Some((col, type_table)),
+                "{table}"
+            );
         }
     }
 

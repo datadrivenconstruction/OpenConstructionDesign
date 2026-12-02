@@ -36,8 +36,14 @@ fn a_box_below_ground_is_drawn_on_planned_levels_with_its_own_types() {
     let mut ed = Editor::new_in_memory().unwrap();
     let levels_before = count(&ed.model, "level");
     let script = vec![
-        tool("create_level", json!({"title": "Concourse", "name": "Concourse", "elevation": -9.0})),
-        tool("create_level", json!({"title": "Platform", "name": "Platform", "elevation": -16.0})),
+        tool(
+            "create_level",
+            json!({"title": "Concourse", "name": "Concourse", "elevation": -9.0}),
+        ),
+        tool(
+            "create_level",
+            json!({"title": "Platform", "name": "Platform", "elevation": -16.0}),
+        ),
         tool(
             "create_elements",
             json!({"title": "Station types", "cat": "wall_type", "items": [
@@ -51,7 +57,10 @@ fn a_box_below_ground_is_drawn_on_planned_levels_with_its_own_types() {
             ]}),
         ),
         // the type under its table word, as a model writes it after describe_category
-        tool("create_elements", box_walls("Platform", json!({"wall_type": "Diaphragm 800"}))),
+        tool(
+            "create_elements",
+            box_walls("Platform", json!({"wall_type": "Diaphragm 800"})),
+        ),
         tool(
             "create_elements",
             json!({"title": "Platform columns", "cat": "column", "items": [
@@ -82,9 +91,17 @@ fn a_box_below_ground_is_drawn_on_planned_levels_with_its_own_types() {
     assert_eq!(count(&ed.model, "level"), levels_before + 2);
     let dia = "SELECT count(*) FROM wall w JOIN wall_type t ON t.id = w.wtype \
                JOIN level l ON l.id = w.level WHERE t.name = 'Diaphragm 800' AND l.name = 'Platform'";
-    assert_eq!(scalar(&ed, dia), 4, "four diaphragm walls of the new type on the platform level");
+    assert_eq!(
+        scalar(&ed, dia),
+        4,
+        "four diaphragm walls of the new type on the platform level"
+    );
     let cols = "SELECT count(*) FROM col c JOIN member_type t ON t.id = c.mtype WHERE t.name = 'Column 800'";
-    assert_eq!(scalar(&ed, cols), 2, "both columns took the new member type");
+    assert_eq!(
+        scalar(&ed, cols),
+        2,
+        "both columns took the new member type"
+    );
     assert_eq!(count(&ed.model, "shaft"), 1);
     assert_eq!(count(&ed.model, "grid"), 1);
     let low = "SELECT CAST(min(elevation) * 10 AS INTEGER) FROM level";
@@ -95,15 +112,38 @@ fn a_box_below_ground_is_drawn_on_planned_levels_with_its_own_types() {
 fn wrong_create_items_are_refused_with_the_reason() {
     let mut ed = Editor::new_in_memory().unwrap();
     let cases = [
-        (json!({"title": "x", "cat": "shaft", "items": [{"ring": [[0, 0], [1, 0], [1, 1]]}]}), "top_level"),
-        (json!({"title": "x", "cat": "shaft", "items": [{"ring": [[0, 0], [1, 0]], "top_level": 1}]}), "three points"),
-        (json!({"title": "x", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0], "level": "Nowhere"}]}), "no level"),
-        (json!({"title": "x", "cat": "grid", "items": [{"name": "B", "a": [0, 0], "b": [0, 0]}]}), "must differ"),
-        (json!({"title": "x", "cat": "steel_conn", "items": [{"type": "nonsense", "members": []}]}), "unknown type"),
-        (json!({"title": "x", "cat": "wall_type", "items": [{"layers": []}]}), "needs a name"),
+        (
+            json!({"title": "x", "cat": "shaft", "items": [{"ring": [[0, 0], [1, 0], [1, 1]]}]}),
+            "top_level",
+        ),
+        (
+            json!({"title": "x", "cat": "shaft", "items": [{"ring": [[0, 0], [1, 0]], "top_level": 1}]}),
+            "three points",
+        ),
+        (
+            json!({"title": "x", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0], "level": "Nowhere"}]}),
+            "no level",
+        ),
+        (
+            json!({"title": "x", "cat": "grid", "items": [{"name": "B", "a": [0, 0], "b": [0, 0]}]}),
+            "must differ",
+        ),
+        (
+            json!({"title": "x", "cat": "steel_conn", "items": [{"type": "nonsense", "members": []}]}),
+            "unknown type",
+        ),
+        (
+            json!({"title": "x", "cat": "wall_type", "items": [{"layers": []}]}),
+            "needs a name",
+        ),
     ];
-    let (_s, provider) =
-        run(&mut ed, cases.iter().map(|c| tool("create_elements", c.0.clone())).collect());
+    let (_s, provider) = run(
+        &mut ed,
+        cases
+            .iter()
+            .map(|c| tool("create_elements", c.0.clone()))
+            .collect(),
+    );
     let res = tool_results(&provider);
     assert_eq!(res.len(), cases.len(), "{res:?}");
     for ((_, want), (text, err)) in cases.iter().zip(&res) {
@@ -139,9 +179,18 @@ fn a_types_call_adds_all_its_types_or_none_and_reads_the_offered_fields() {
     assert!(res[0].1, "{}", res[0].0);
     assert!(!res[1].1 && !res[2].1, "{res:?}");
     apply_and_check(&mut s, &mut ed);
-    assert_eq!(scalar(&ed, "SELECT count(*) FROM member_type WHERE name IN ('Kept out', 'Broken')"), 0);
+    assert_eq!(
+        scalar(
+            &ed,
+            "SELECT count(*) FROM member_type WHERE name IN ('Kept out', 'Broken')"
+        ),
+        0
+    );
     let base = "SELECT CAST(sum(l.thickness) * 1000 AS INTEGER) FROM slab_type_layer l \
                 JOIN slab_type t ON t.id = l.stype WHERE t.name = 'Base 1200'";
     assert_eq!(scalar(&ed, base), 1200);
-    assert_eq!(scalar(&ed, "SELECT count(*) FROM member_type WHERE name = 'Pier'"), 1);
+    assert_eq!(
+        scalar(&ed, "SELECT count(*) FROM member_type WHERE name = 'Pier'"),
+        1
+    );
 }

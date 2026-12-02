@@ -30,7 +30,11 @@ impl CheckRule for AiUnverified {
         let mut s = Sink::new(out, self.id());
         for (name, cells) in by_param {
             let n = cells.len();
-            let elements = cells.iter().take(SHOWN).map(|(t, id)| key(t, *id)).collect();
+            let elements = cells
+                .iter()
+                .take(SHOWN)
+                .map(|(t, id)| key(t, *id))
+                .collect();
             s.add(
                 Severity::Info,
                 elements,

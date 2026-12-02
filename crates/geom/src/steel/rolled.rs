@@ -34,10 +34,26 @@ pub const DENSITY: f64 = 7850.0;
 pub const ARC_SEGS: usize = 64;
 
 const TABLES: [(&str, &str, FileUnit); 4] = [
-    ("EN 10365", include_str!("../../data/steel/en_ipe_he_upn.csv"), FileUnit::Mm),
-    ("BS 4-1", include_str!("../../data/steel/uk_ub_uc.csv"), FileUnit::Mm),
-    ("GOST 57837", include_str!("../../data/steel/ru_gost57837.csv"), FileUnit::Mm),
-    ("ASTM A6", include_str!("../../data/steel/us_w.csv"), FileUnit::Inch),
+    (
+        "EN 10365",
+        include_str!("../../data/steel/en_ipe_he_upn.csv"),
+        FileUnit::Mm,
+    ),
+    (
+        "BS 4-1",
+        include_str!("../../data/steel/uk_ub_uc.csv"),
+        FileUnit::Mm,
+    ),
+    (
+        "GOST 57837",
+        include_str!("../../data/steel/ru_gost57837.csv"),
+        FileUnit::Mm,
+    ),
+    (
+        "ASTM A6",
+        include_str!("../../data/steel/us_w.csv"),
+        FileUnit::Inch,
+    ),
 ];
 
 /// Length unit of a table file.
@@ -112,7 +128,9 @@ pub struct RolledRow {
 
 impl RolledDims {
     pub fn check(&self) -> Result<(), String> {
-        let v = [self.h, self.b, self.tw, self.tf, self.r1, self.r2, self.slope];
+        let v = [
+            self.h, self.b, self.tw, self.tf, self.r1, self.r2, self.slope,
+        ];
         if v.iter().any(|x| !x.is_finite() || *x < 0.0) || self.h <= 0.0 || self.b <= 0.0 {
             return Err("dimensions must be finite and positive".into());
         }
@@ -209,7 +227,9 @@ pub fn i_closed_form(h: f64, b: f64, tw: f64, tf: f64, r: f64) -> IClosed {
         iy: 2.0 * (b * tf.powi(3) / 12.0 + b * tf * zf * zf)
             + tw * hw.powi(3) / 12.0
             + 4.0 * (zc * zc * af - 2.0 * zc * s + i0),
-        iz: 2.0 * tf * b.powi(3) / 12.0 + hw * tw.powi(3) / 12.0 + 4.0 * (yc * yc * af + 2.0 * yc * s + i0),
+        iz: 2.0 * tf * b.powi(3) / 12.0
+            + hw * tw.powi(3) / 12.0
+            + 4.0 * (yc * yc * af + 2.0 * yc * s + i0),
         wpl_y: 2.0 * (b * tf * zf + tw * hw * hw / 8.0 + 2.0 * (zc * af - s)),
         wpl_z: 2.0 * (tf * b * b / 4.0 + hw * tw * tw / 8.0 + 2.0 * (yc * af + s)),
     }
@@ -218,7 +238,8 @@ pub fn i_closed_form(h: f64, b: f64, tw: f64, tf: f64, r: f64) -> IClosed {
 /// Torsion constant of a rolled I: flanges and web as thin plates, the junction term
 /// 2 alpha D^4 for the fillets and the end correction -0.420 tf^4 (El Darwish, Johnston).
 pub fn i_torsion(h: f64, b: f64, tw: f64, tf: f64, r: f64) -> f64 {
-    let alpha = -0.042 + 0.2204 * tw / tf + 0.1355 * r / tf - 0.0865 * r * tw / (tf * tf)
+    let alpha = -0.042 + 0.2204 * tw / tf + 0.1355 * r / tf
+        - 0.0865 * r * tw / (tf * tf)
         - 0.0725 * tw * tw / (tf * tf);
     let d = ((tf + r).powi(2) + tw * (r + tw / 4.0)) / (2.0 * r + tf);
     2.0 / 3.0 * b * tf.powi(3) + (h - 2.0 * tf) * tw.powi(3) / 3.0 + 2.0 * alpha * d.powi(4)
@@ -234,9 +255,18 @@ pub fn outline(d: &RolledDims, segs: usize) -> Vec<V2> {
             let (b2, w, t) = (b / 2.0, tw / 2.0, d.tf);
             (
                 vec![
-                    v2(-b2, -h2), v2(b2, -h2), v2(b2, -h2 + t), v2(w, -h2 + t),
-                    v2(w, h2 - t), v2(b2, h2 - t), v2(b2, h2), v2(-b2, h2),
-                    v2(-b2, h2 - t), v2(-w, h2 - t), v2(-w, -h2 + t), v2(-b2, -h2 + t),
+                    v2(-b2, -h2),
+                    v2(b2, -h2),
+                    v2(b2, -h2 + t),
+                    v2(w, -h2 + t),
+                    v2(w, h2 - t),
+                    v2(b2, h2 - t),
+                    v2(b2, h2),
+                    v2(-b2, h2),
+                    v2(-b2, h2 - t),
+                    v2(-w, h2 - t),
+                    v2(-w, -h2 + t),
+                    v2(-b2, -h2 + t),
                 ],
                 vec![0.0, 0.0, 0.0, r1, r1, 0.0, 0.0, 0.0, 0.0, r1, r1, 0.0],
             )
@@ -245,8 +275,14 @@ pub fn outline(d: &RolledDims, segs: usize) -> Vec<V2> {
             let t = |y: f64| d.tf + d.slope * (b / 2.0 - y);
             (
                 vec![
-                    v2(0.0, -h2), v2(b, -h2), v2(b, -h2 + t(b)), v2(tw, -h2 + t(tw)),
-                    v2(tw, h2 - t(tw)), v2(b, h2 - t(b)), v2(b, h2), v2(0.0, h2),
+                    v2(0.0, -h2),
+                    v2(b, -h2),
+                    v2(b, -h2 + t(b)),
+                    v2(tw, -h2 + t(tw)),
+                    v2(tw, h2 - t(tw)),
+                    v2(b, h2 - t(b)),
+                    v2(b, h2),
+                    v2(0.0, h2),
                 ],
                 vec![0.0, 0.0, r2, r1, r1, r2, 0.0, 0.0],
             )
@@ -311,8 +347,18 @@ pub struct PolyProps {
 pub fn poly_props(p: &[V2]) -> PolyProps {
     let [a, sy, sz, iyy, izz] = moments(p);
     let (yc, zc) = (sy / a, sz / a);
-    let (cy, cz) = p.iter().fold((0.0f64, 0.0f64), |(m, n), q| (m.max((q.x - yc).abs()), n.max((q.y - zc).abs())));
-    PolyProps { area: a, yc, zc, iy: iyy - a * zc * zc, iz: izz - a * yc * yc, cy, cz }
+    let (cy, cz) = p.iter().fold((0.0f64, 0.0f64), |(m, n), q| {
+        (m.max((q.x - yc).abs()), n.max((q.y - zc).abs()))
+    });
+    PolyProps {
+        area: a,
+        yc,
+        zc,
+        iy: iyy - a * zc * zc,
+        iz: izz - a * yc * yc,
+        cy,
+        cz,
+    }
 }
 
 /// [A, integral y, integral z, integral z^2, integral y^2] about the origin.
@@ -365,7 +411,9 @@ fn plastic_about(p: &[V2], axis: usize, pna: Option<f64>) -> f64 {
         (m[0], m[1 + axis] - c * m[0])
     };
     let c = pna.unwrap_or_else(|| {
-        let (mut lo, mut hi) = p.iter().fold((f64::MAX, f64::MIN), |(l, h), v| (l.min(q(v)), h.max(q(v))));
+        let (mut lo, mut hi) = p
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(l, h), v| (l.min(q(v)), h.max(q(v))));
         for _ in 0..100 {
             let mid = 0.5 * (lo + hi);
             if first(mid).0 > total / 2.0 {
@@ -446,9 +494,14 @@ pub fn find(name: &str) -> Option<&'static RolledRow> {
     if key.is_empty() {
         return None;
     }
-    table().iter().find(|r| norm(&r.name) == key || (!r.alias.is_empty() && norm(&r.alias) == key))
+    table()
+        .iter()
+        .find(|r| norm(&r.name) == key || (!r.alias.is_empty() && norm(&r.alias) == key))
 }
 
 fn norm(s: &str) -> String {
-    s.chars().filter(|c| !c.is_whitespace()).flat_map(char::to_lowercase).collect()
+    s.chars()
+        .filter(|c| !c.is_whitespace())
+        .flat_map(char::to_lowercase)
+        .collect()
 }

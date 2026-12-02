@@ -102,10 +102,18 @@ fn sweep_along_wall_axis_volume_exact() {
     let w = one_wall(&mut m, l);
     let ops = m.journal_len().unwrap();
     let id = solid_id(
-        m.apply_geo(&sweep(None, rect_mm(300.0, 500.0), PathReq::WallAxis { wall: w, z: 3.0 }))
-            .unwrap(),
+        m.apply_geo(&sweep(
+            None,
+            rect_mm(300.0, 500.0),
+            PathReq::WallAxis { wall: w, z: 3.0 },
+        ))
+        .unwrap(),
     );
-    assert_eq!(m.journal_len().unwrap(), ops + 1, "one request, one undo step");
+    assert_eq!(
+        m.journal_len().unwrap(),
+        ops + 1,
+        "one request, one undo step"
+    );
     let q = m.solid_quantities(id).unwrap().unwrap();
     assert!(close(q.volume, 0.15 * 6.0, 1e-9), "{}", q.volume);
     assert!(close(q.bbox[2], 2.75, 1e-9) && close(q.bbox[5], 3.25, 1e-9));
@@ -120,8 +128,12 @@ fn path_ref_follows_wall_edit() {
     let l = m.add_level("L1", 0.0).unwrap();
     let w = one_wall(&mut m, l);
     let id = solid_id(
-        m.apply_geo(&sweep(None, rect_mm(300.0, 500.0), PathReq::WallAxis { wall: w, z: 3.0 }))
-            .unwrap(),
+        m.apply_geo(&sweep(
+            None,
+            rect_mm(300.0, 500.0),
+            PathReq::WallAxis { wall: w, z: 3.0 },
+        ))
+        .unwrap(),
     );
     m.set_wall_axis(w, (0.0, 0.0), (10.0, 0.0)).unwrap();
     let q = m.solid_quantities(id).unwrap().unwrap();
@@ -154,7 +166,10 @@ fn self_intersecting_sweep_refused_with_reason() {
     let r = sweep(Some(l), rect_mm(200.0, 200.0), path);
     match m.apply_geo(&r) {
         Err(Error::Degenerate(msg)) => {
-            assert!(msg.starts_with("sweep:") && msg.contains("crosses itself"), "{msg}")
+            assert!(
+                msg.starts_with("sweep:") && msg.contains("crosses itself"),
+                "{msg}"
+            )
         }
         other => panic!("expected a refusal, got {other:?}"),
     }
@@ -255,7 +270,10 @@ fn loft_mismatched_sections_handled_or_refused() {
     // 4 vertices against an arc ring: handled
     let two = GeoReq::Loft(LoftReq {
         meta: meta(Some(l)),
-        sections: vec![section(&sq, [0.0, 0.0, 0.0]), section(&circle, [0.0, 0.0, 3.0])],
+        sections: vec![
+            section(&sq, [0.0, 0.0, 0.0]),
+            section(&circle, [0.0, 0.0, 3.0]),
+        ],
         path: None,
     });
     let id = solid_id(m.apply_geo(&two).unwrap());
@@ -273,7 +291,11 @@ fn loft_mismatched_sections_handled_or_refused() {
         path: None,
     });
     let mid = mass_id(m.apply_geo(&three).unwrap());
-    assert!(m.mass_body(mid).unwrap().check_closed(Tol::default()).is_ok());
+    assert!(m
+        .mass_body(mid)
+        .unwrap()
+        .check_closed(Tol::default())
+        .is_ok());
     // section count the request cannot use: refused with the reason
     let one = GeoReq::Loft(LoftReq {
         meta: meta(Some(l)),
@@ -323,7 +345,11 @@ fn twist_and_scale_sweeps() {
         style: SweepStyle::default(),
     };
     let id = mass_id(m.apply_geo(&GeoReq::Sweep(r.clone())).unwrap());
-    assert!(m.mass_body(id).unwrap().check_closed(Tol::default()).is_ok());
+    assert!(m
+        .mass_body(id)
+        .unwrap()
+        .check_closed(Tol::default())
+        .is_ok());
     m.undo().unwrap();
     assert!(m.masses().unwrap().is_empty());
     // twist along a horizontal path: a smooth solid; twist keeps the area, so V = A * L
@@ -341,7 +367,15 @@ fn twist_and_scale_sweeps() {
 }
 
 fn hea300() -> ProfileReq {
-    named("i", &[("height", 290.0), ("width", 300.0), ("web", 8.5), ("flange", 14.0)])
+    named(
+        "i",
+        &[
+            ("height", 290.0),
+            ("width", 300.0),
+            ("web", 8.5),
+            ("flange", 14.0),
+        ],
+    )
 }
 
 fn smooth_of(m: &Model, id: i64) -> ddc_geom::frame3::Smooth {
@@ -380,7 +414,12 @@ fn curved_beam_on_an_arc_and_a_spline() {
     assert!(matches!(sm.segs[0], Seg::Arc { .. }));
     let len = 2.0 * 13.0 * (5.0f64 / 13.0).asin();
     let q = m.solid_quantities(id).unwrap().unwrap();
-    assert!(close(q.volume, a * len, 1e-9 * a * len), "{} vs {}", q.volume, a * len);
+    assert!(
+        close(q.volume, a * len, 1e-9 * a * len),
+        "{} vs {}",
+        q.volume,
+        a * len
+    );
     let mv = m.solid_mesh(id).unwrap().volume();
     assert!(close(mv, a * len, 1e-2 * a * len), "mesh {mv}");
     m.undo().unwrap();
@@ -442,7 +481,12 @@ fn spiral_handrail_stays_upright() {
     assert!(matches!(sm.frame, ddc_geom::frame3::FrameMode::Fixed(_)));
     let len = ((2.0 * PI * turns).powi(2) + rise * rise).sqrt();
     let q = m.solid_quantities(id).unwrap().unwrap();
-    assert!(close(q.volume, a * len, 1e-9 * a * len), "{} vs {}", q.volume, a * len);
+    assert!(
+        close(q.volume, a * len, 1e-9 * a * len),
+        "{} vs {}",
+        q.volume,
+        a * len
+    );
     // the mesh sweeps the faceted ring: each circle is two half arcs cut at the view sag
     let facets = |r: f64| {
         let n = 2.0 * (PI / ddc_geom::gsolid::step_for(r, ddc_geom::gsolid::VIEW_SAG)).ceil();
@@ -450,7 +494,12 @@ fn spiral_handrail_stays_upright() {
     };
     let af = facets(o / 2.0) - facets(o / 2.0 - t);
     let mesh = m.solid_mesh(id).unwrap();
-    assert!(close(mesh.volume(), af * len, 1e-2 * af * len), "mesh {} vs {}", mesh.volume(), af * len);
+    assert!(
+        close(mesh.volume(), af * len, 1e-2 * af * len),
+        "mesh {} vs {}",
+        mesh.volume(),
+        af * len
+    );
     // the top end sits where the helix ends
     let top = mesh.positions.iter().map(|p| p.z).fold(f64::MIN, f64::max);
     assert!(close(top, 0.9 + rise + o / 2.0, 0.02), "{top}");

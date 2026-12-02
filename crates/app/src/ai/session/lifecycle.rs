@@ -216,7 +216,10 @@ mod tests {
     }
 
     impl Hold {
-        fn until_stopped(&self, sink: &mut dyn FnMut(StreamEvent) -> Flow) -> Result<(), ProviderError> {
+        fn until_stopped(
+            &self,
+            sink: &mut dyn FnMut(StreamEvent) -> Flow,
+        ) -> Result<(), ProviderError> {
             let until = Instant::now() + WAIT;
             while Instant::now() < until {
                 if matches!(sink(StreamEvent::TextDelta(".".to_string())), Flow::Stop) {
@@ -228,7 +231,10 @@ mod tests {
         }
 
         /// Ignores every `Flow::Stop`: the late answer is the worker's to drop.
-        fn late_answer(&self, sink: &mut dyn FnMut(StreamEvent) -> Flow) -> Result<(), ProviderError> {
+        fn late_answer(
+            &self,
+            sink: &mut dyn FnMut(StreamEvent) -> Flow,
+        ) -> Result<(), ProviderError> {
             let _ = self.release.lock().unwrap().recv_timeout(WAIT);
             let id = "late".to_string();
             sink(StreamEvent::TextDelta("late".to_string()));
@@ -335,7 +341,8 @@ mod tests {
     }
 
     fn sweep_dir(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("ddc-life-{tag}-{}-{}", std::process::id(), next()));
+        let d =
+            std::env::temp_dir().join(format!("ddc-life-{tag}-{}-{}", std::process::id(), next()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
@@ -356,7 +363,11 @@ mod tests {
     #[test]
     fn the_end_of_a_session_reaches_the_scratch_model() {
         let mut ed = Editor::new_in_memory().unwrap();
-        let file = std::env::temp_dir().join(format!("ddc-life-stop-{}-{}.ddc", std::process::id(), next()));
+        let file = std::env::temp_dir().join(format!(
+            "ddc-life-stop-{}-{}.ddc",
+            std::process::id(),
+            next()
+        ));
         ed.save_project_as(&file).unwrap();
         let (to, rx) = mpsc::channel();
         let (tx, _from) = mpsc::channel();
@@ -375,9 +386,15 @@ mod tests {
             memory: false,
         };
         let (core, _conv) = super::super::open_core(init).unwrap();
-        assert!(!core.ed.model.stopped(), "a running session does not stop its model");
+        assert!(
+            !core.ed.model.stopped(),
+            "a running session does not stop its model"
+        );
         stop.cancel();
-        assert!(core.ed.model.stopped(), "the end of the session ends a long call in the model");
+        assert!(
+            core.ed.model.stopped(),
+            "the end of the session ends a long call in the model"
+        );
         drop((to, core));
         let _ = fs::remove_file(file);
     }
@@ -391,8 +408,14 @@ mod tests {
         turn_in_flight(&mut s, &mut ed, &probe);
         let t = Instant::now();
         drop(s);
-        assert!(t.elapsed() < JOIN_WAIT, "a cancelled call is joined, not waited out");
-        assert!(probe.left.try_recv().is_ok(), "drop returned before the call ended");
+        assert!(
+            t.elapsed() < JOIN_WAIT,
+            "a cancelled call is joined, not waited out"
+        );
+        assert!(
+            probe.left.try_recv().is_ok(),
+            "drop returned before the call ended"
+        );
         assert!(!dir.exists(), "the worker was joined: its copies are gone");
     }
 
@@ -414,8 +437,14 @@ mod tests {
         let t = Instant::now();
         drop(s);
         let took = t.elapsed();
-        assert!(took >= JOIN_WAIT - Duration::from_millis(100), "returned early: {took:?}");
-        assert!(took < JOIN_WAIT + Duration::from_secs(2), "the UI waited {took:?}");
+        assert!(
+            took >= JOIN_WAIT - Duration::from_millis(100),
+            "returned early: {took:?}"
+        );
+        assert!(
+            took < JOIN_WAIT + Duration::from_secs(2),
+            "the UI waited {took:?}"
+        );
         probe.release.send(()).unwrap();
         probe.left.recv_timeout(WAIT).expect("the call returns");
         eventually("the queued snapshot was left behind", || !snap.exists());
@@ -431,19 +460,33 @@ mod tests {
         turn_in_flight(&mut old, &mut ed1, &probe);
         old.pump_core(&mut ed1);
         old.events.clear();
-        assert!(!old.finish(Duration::from_millis(50)), "the call is still out");
+        assert!(
+            !old.finish(Duration::from_millis(50)),
+            "the call is still out"
+        );
 
         let mut ed2 = Editor::new_in_memory().unwrap();
         let fresh = ScriptedProvider::new(vec![vec![Script::Text("fresh".to_string())]]);
         let mut new = start(&mut ed2, fresh);
         probe.release.send(()).unwrap();
-        probe.left.recv_timeout(WAIT).expect("the late answer arrives");
+        probe
+            .left
+            .recv_timeout(WAIT)
+            .expect("the late answer arrives");
         assert!(old.finish(WAIT), "the worker ends once the call returns");
 
         old.pump_core(&mut ed1);
-        assert!(old.events.is_empty(), "{} late events landed", old.events.len());
+        assert!(
+            old.events.is_empty(),
+            "{} late events landed",
+            old.events.len()
+        );
         assert!(old.plan().is_none(), "a late draft landed");
-        assert_eq!(p.calls.load(Ordering::SeqCst), 1, "no request after the stop");
+        assert_eq!(
+            p.calls.load(Ordering::SeqCst),
+            1,
+            "no request after the stop"
+        );
         assert_eq!(
             (ed1.model.change_head(), ed1.model.op_top().unwrap()),
             before,
@@ -451,7 +494,8 @@ mod tests {
         );
 
         let v = view(&ed2);
-        new.send_turn(&ed2, "go".to_string(), v, Mode::Propose).unwrap();
+        new.send_turn(&ed2, "go".to_string(), v, Mode::Propose)
+            .unwrap();
         assert!(new.wait_idle(&mut ed2, WAIT));
         let texts: Vec<&str> = new
             .events
@@ -496,11 +540,21 @@ mod tests {
     #[test]
     fn live_snapshot_not_swept() {
         let d = sweep_dir("live");
-        let own = touch(&d, &snap_name(std::process::id(), 7), Duration::from_secs(2 * 3600));
+        let own = touch(
+            &d,
+            &snap_name(std::process::id(), 7),
+            Duration::from_secs(2 * 3600),
+        );
         let young = touch(&d, &snap_name(other_pid(), 8), Duration::from_secs(60));
         assert_eq!(sweep_stale_snapshots(&d, SNAP_STALE_AGE), 0);
-        assert!(own.exists(), "this process's snapshot may belong to a live session");
-        assert!(young.exists(), "a young snapshot may be on its way to a running editor");
+        assert!(
+            own.exists(),
+            "this process's snapshot may belong to a live session"
+        );
+        assert!(
+            young.exists(),
+            "a young snapshot may be on its way to a running editor"
+        );
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -511,7 +565,11 @@ mod tests {
         remove_snap(&other);
         assert!(other.exists());
         let snap = touch(&d, &snap_name(other_pid(), 9), Duration::ZERO);
-        let wal = touch(&d, &format!("{}-wal", snap_name(other_pid(), 9)), Duration::ZERO);
+        let wal = touch(
+            &d,
+            &format!("{}-wal", snap_name(other_pid(), 9)),
+            Duration::ZERO,
+        );
         remove_snap(&snap);
         assert!(!snap.exists() && !wal.exists());
         let _ = fs::remove_dir_all(&d);

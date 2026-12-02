@@ -28,17 +28,17 @@ pub mod numparse;
 pub mod px;
 pub mod rtl;
 mod rtl_table;
+pub mod saved_ws;
 pub mod sem;
-#[cfg(test)]
-mod test_fx;
 pub mod shell;
 pub mod shortcuts2;
+#[cfg(test)]
+mod test_fx;
 pub mod theme;
-pub mod typo;
 pub mod tips;
+pub mod typo;
 pub mod uxstate;
 pub mod widgets;
-pub mod saved_ws;
 pub mod workspace;
 pub mod z;
 

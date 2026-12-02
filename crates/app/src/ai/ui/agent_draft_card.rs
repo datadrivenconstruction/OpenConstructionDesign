@@ -60,7 +60,10 @@ fn op_row(
     let r = ui.horizontal(|ui| {
         let mut on = op.checked;
         let label = if op.title.is_empty() {
-            cat.tf("agent_draft.card.op", &[("n", op.item.to_string().as_str())])
+            cat.tf(
+                "agent_draft.card.op",
+                &[("n", op.item.to_string().as_str())],
+            )
         } else {
             op.title.clone()
         };
@@ -70,7 +73,11 @@ fn op_row(
                 list: vec![(op.item, on)],
             });
         }
-        kit::caption(ui, th, &cat.tf("agent_draft.card.elements", &[("n", n.as_str())]));
+        kit::caption(
+            ui,
+            th,
+            &cat.tf("agent_draft.card.elements", &[("n", n.as_str())]),
+        );
     });
     if r.response.hovered() {
         let keys = op_keys(d, op.item);
@@ -98,7 +105,14 @@ fn buttons(
     let mut asking = ui.ctx().data(|m| m.get_temp::<u32>(ask_id())) == Some(d.number);
     if asking {
         let n = d.ops.len() as u64;
-        let (a, go) = reject_confirm(ui, th, cat, n, &cat.t("agent_draft.card.discard.desc"), seen);
+        let (a, go) = reject_confirm(
+            ui,
+            th,
+            cat,
+            n,
+            &cat.t("agent_draft.card.discard.desc"),
+            seen,
+        );
         asking = a;
         if go {
             acts.push(Action::DiscardAgentDraft(d.actor.clone()));
@@ -224,7 +238,11 @@ fn one(
             .color(th.c("text.primary")),
         );
         let ops = d.ops.len().to_string();
-        kit::caption(ui, th, &cat.tf("agent_draft.card.ops", &[("n", ops.as_str())]));
+        kit::caption(
+            ui,
+            th,
+            &cat.tf("agent_draft.card.ops", &[("n", ops.as_str())]),
+        );
         ui.add_space(space::XS);
         for op in &d.ops {
             ui.push_id(("ag7.op", op.item), |ui| op_row(ui, cx, d, op, acts, hot));

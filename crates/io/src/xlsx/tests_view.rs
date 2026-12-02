@@ -20,7 +20,15 @@ fn model() -> (Model, [i64; 3]) {
     let mut m = Model::open(":memory:").unwrap();
     let l1 = m.add_level("L1", 0.0).unwrap();
     let l2 = m.add_level("L2", 3.0).unwrap();
-    let t = m.add_wall_type("ext", &[LayerSpec { material: "brick".into(), thickness: 0.25 }]).unwrap();
+    let t = m
+        .add_wall_type(
+            "ext",
+            &[LayerSpec {
+                material: "brick".into(),
+                thickness: 0.25,
+            }],
+        )
+        .unwrap();
     let mut ids = [0; 3];
     for (i, (x, lv)) in [(0.0, l1), (3.0, l2), (6.0, l1)].into_iter().enumerate() {
         ids[i] = add(&mut m, x, lv, t);
@@ -53,7 +61,9 @@ fn put(ws: &mut Worksheet, i: u32, j: u16, d: &Data) {
 }
 
 fn col_of(g: &Grid, head: &str) -> u16 {
-    g[0].iter().position(|d| units::norm(&d.to_string()) == head).unwrap() as u16
+    g[0].iter()
+        .position(|d| units::norm(&d.to_string()) == head)
+        .unwrap() as u16
 }
 
 fn id_of(row: &[Data]) -> i64 {
@@ -73,7 +83,12 @@ fn arranged(src: &Path, name: &str, info: bool, dress: impl Fn(&Grid, &mut Works
         if !info && n == INFO {
             continue;
         }
-        let mut grid: Grid = wb.worksheet_range(&n).unwrap().rows().map(|r| r.to_vec()).collect();
+        let mut grid: Grid = wb
+            .worksheet_range(&n)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect();
         if n == WALLS {
             let lv = col_of(&grid, "level") as usize;
             grid[1..].sort_by_key(|r| r[lv].to_string());
@@ -122,7 +137,12 @@ fn reexport(m: &Model, old: &Path, tag: &str) -> (PathBuf, Vec<String>) {
 }
 
 fn hidden_cols(v: &View) -> Vec<String> {
-    let mut h: Vec<String> = v.cols.iter().filter(|c| c.1.hidden).map(|c| c.0.clone()).collect();
+    let mut h: Vec<String> = v
+        .cols
+        .iter()
+        .filter(|c| c.1.hidden)
+        .map(|c| c.0.clone())
+        .collect();
     h.sort();
     h
 }
@@ -130,7 +150,9 @@ fn hidden_cols(v: &View) -> Vec<String> {
 /// Copy of `src` with `f` applied to the worksheet XML of Walls only.
 fn patch_walls(src: &Path, dst: &Path, f: impl Fn(&mut String)) {
     use std::io::{Read, Write};
-    let walls = super::loss::sheet_xmls(src, |n| n == WALLS).remove(WALLS).unwrap();
+    let walls = super::loss::sheet_xmls(src, |n| n == WALLS)
+        .remove(WALLS)
+        .unwrap();
     let mut z = zip::ZipArchive::new(std::fs::File::open(src).unwrap()).unwrap();
     let mut out = zip::ZipWriter::new(std::fs::File::create(dst).unwrap());
     let mut done = false;
@@ -145,7 +167,8 @@ fn patch_walls(src: &Path, dst: &Path, f: impl Fn(&mut String)) {
             buf = s.into_bytes();
             done = true;
         }
-        out.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+        out.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
         out.write_all(&buf).unwrap();
     }
     out.finish().unwrap();
@@ -161,7 +184,10 @@ fn placement_keeps_old_order_appends_new_drops_gone() {
     assert_eq!(p, vec![1, 0, 2, 3]);
     assert_eq!(placement(&[1, 2], &[Some(1), Some(2)]), None);
     // a row without a key goes after the known ones
-    assert_eq!(placement(&[2, 1], &[None, Some(1), Some(2)]).unwrap(), vec![2, 1, 0]);
+    assert_eq!(
+        placement(&[2, 1], &[None, Some(1), Some(2)]).unwrap(),
+        vec![2, 1, 0]
+    );
 }
 
 #[test]
@@ -193,7 +219,11 @@ fn reexport_keeps_order_hidden_rows_cols_and_widths() {
     // the reader sees the arrangement of the old book
     let ov = walls_view(&old);
     assert_eq!(ov.order, vec![w1, w3, w2]);
-    assert!(ov.hidden_rows.contains(&w3) && ov.hidden_rows.len() == 1, "{:?}", ov.hidden_rows);
+    assert!(
+        ov.hidden_rows.contains(&w3) && ov.hidden_rows.len() == 1,
+        "{:?}",
+        ov.hidden_rows
+    );
     assert_eq!(hidden_cols(&ov), vec!["height", "offset0"]);
     assert_eq!(ov.cols["base_offset"].width, Some(25.0));
 
@@ -232,7 +262,9 @@ fn new_element_goes_last_in_model_order() {
     let old = arranged(&p, "view_add_old", true, dress_user);
     let (lv, t): (i64, i64) = m
         .sql()
-        .query_row("SELECT level, wtype FROM wall WHERE id=?1", [w1], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_row("SELECT level, wtype FROM wall WHERE id=?1", [w1], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
         .unwrap();
     let w4 = add(&mut m, 9.0, lv, t);
     let w5 = add(&mut m, 12.0, lv, t);
@@ -269,7 +301,11 @@ fn filter_criterion_is_listed_as_loss() {
     let old = arranged(&p, "view_flt_old", true, |g, ws| {
         let last = g[0].len() as u16 - 1;
         ws.autofilter(0, 0, g.len() as u32 - 1, last).unwrap();
-        ws.filter_column(col_of(g, "level"), &FilterCondition::new().add_list_filter("L1")).unwrap();
+        ws.filter_column(
+            col_of(g, "level"),
+            &FilterCondition::new().add_list_filter("L1"),
+        )
+        .unwrap();
     });
     let (_, lost) = reexport(&m, &old, "view_flt_new");
     assert_eq!(lost, vec![format!("filter on sheet '{WALLS}'")]);
@@ -311,7 +347,9 @@ fn hidden_column_without_header_is_listed() {
 
 /// `<col>` elements of Walls with hidden set, as (min, max).
 fn hidden_spans(p: &Path) -> Vec<(u32, u32)> {
-    let xml = super::loss::sheet_xmls(p, |n| n == WALLS).remove(WALLS).unwrap();
+    let xml = super::loss::sheet_xmls(p, |n| n == WALLS)
+        .remove(WALLS)
+        .unwrap();
     let num = |t: &str, k: &str| super::loss::attr(t, k).unwrap().parse::<u32>().unwrap();
     super::loss::all_tags(&xml)
         .filter(|(n, t)| *n == "col" && super::loss::attr(t, "hidden") == Some("1"))
@@ -321,14 +359,19 @@ fn hidden_spans(p: &Path) -> Vec<(u32, u32)> {
 
 /// Hidden columns of Walls one by one (1-based), whatever `<col>` ranges hold them.
 fn hidden_set(p: &Path) -> Vec<u32> {
-    let mut v: Vec<u32> = hidden_spans(p).into_iter().flat_map(|(a, b)| a..=b).collect();
+    let mut v: Vec<u32> = hidden_spans(p)
+        .into_iter()
+        .flat_map(|(a, b)| a..=b)
+        .collect();
     v.sort_unstable();
     v
 }
 
 /// The `<cols>` element of Walls, byte for byte.
 fn cols_xml(p: &Path) -> String {
-    let xml = super::loss::sheet_xmls(p, |n| n == WALLS).remove(WALLS).unwrap();
+    let xml = super::loss::sheet_xmls(p, |n| n == WALLS)
+        .remove(WALLS)
+        .unwrap();
     let a = xml.find("<cols>").expect("cols");
     let b = xml.find("</cols>").expect("cols end");
     xml[a..b].to_string()
@@ -340,19 +383,27 @@ fn hidden_range_to_the_sheet_end_survives_two_reexports() {
     let p = tmp("view_tail_src");
     export_xlsx(&m, &p).unwrap();
     let old = arranged(&p, "view_tail_old", true, |g, ws| {
-        ws.set_column_range_hidden(g[0].len() as u16, 16_383).unwrap();
+        ws.set_column_range_hidden(g[0].len() as u16, 16_383)
+            .unwrap();
     });
     let tail = hidden_spans(&old);
     assert_eq!(tail.len(), 1);
     assert_eq!(tail[0].1, 16_384);
     let (new1, lost) = reexport(&m, &old, "view_tail_new1");
     assert!(lost.is_empty(), "{lost:?}");
-    assert_eq!(hidden_set(&new1), hidden_set(&old), "the tail is written again");
+    assert_eq!(
+        hidden_set(&new1),
+        hidden_set(&old),
+        "the tail is written again"
+    );
     let (new2, lost) = reexport(&m, &new1, "view_tail_new2");
     assert!(lost.is_empty(), "second re-export: {lost:?}");
     assert_eq!(hidden_set(&new2), hidden_set(&old));
     assert_eq!(walls_view(&new2).hidden_tail, Some(0));
-    assert!(hidden_cols(&walls_view(&new2)).is_empty(), "no model column is hidden");
+    assert!(
+        hidden_cols(&walls_view(&new2)).is_empty(),
+        "no model column is hidden"
+    );
 }
 
 #[test]
@@ -365,7 +416,11 @@ fn hidden_range_from_a_model_column_to_the_sheet_end_is_kept() {
         ws.set_column_range_hidden(c, 16_383).unwrap();
     });
     let heads = hidden_cols(&walls_view(&old));
-    assert_eq!(heads.len(), 2, "the last two model columns are hidden: {heads:?}");
+    assert_eq!(
+        heads.len(),
+        2,
+        "the last two model columns are hidden: {heads:?}"
+    );
     let all = hidden_set(&old);
     assert_eq!(all.last(), Some(&16_384));
     let (new1, lost) = reexport(&m, &old, "view_tail_part_new1");
@@ -374,7 +429,11 @@ fn hidden_range_from_a_model_column_to_the_sheet_end_is_kept() {
     let (new2, lost) = reexport(&m, &new1, "view_tail_part_new2");
     assert!(lost.is_empty(), "second re-export: {lost:?}");
     assert_eq!(hidden_cols(&walls_view(&new2)), heads);
-    assert_eq!(hidden_set(&new2), all, "from the model column to the sheet end, nothing else");
+    assert_eq!(
+        hidden_set(&new2),
+        all,
+        "from the model column to the sheet end, nothing else"
+    );
 }
 
 #[test]
@@ -409,7 +468,10 @@ fn hidden_unheaded_column_inside_the_table_is_still_listed_with_a_tail() {
         ws.set_column_range_hidden(n + 2, 16_383).unwrap();
     });
     let (_, lost) = reexport(&m, &old, "view_tail_lost_new");
-    assert!(lost.contains(&format!("hidden columns on sheet '{WALLS}'")), "{lost:?}");
+    assert!(
+        lost.contains(&format!("hidden columns on sheet '{WALLS}'")),
+        "{lost:?}"
+    );
 }
 
 #[test]
@@ -421,7 +483,10 @@ fn book_without_info_is_not_ours_and_order_is_the_model_one() {
     assert!(read_book(&old).is_empty());
     let new = tmp("view_foreign_new");
     export_xlsx_families_from(&m, &old, &new, Units::Metric, &[]).unwrap();
-    assert_eq!(reexport_losses(&old, &new, &[], 0).unwrap(), vec![super::loss::NOT_OURS.to_string()]);
+    assert_eq!(
+        reexport_losses(&old, &new, &[], 0).unwrap(),
+        vec![super::loss::NOT_OURS.to_string()]
+    );
     assert_eq!(walls_ids(&new), vec![w1, w2, w3]);
     assert!(walls_view(&new).hidden_rows.is_empty());
 }
@@ -439,14 +504,27 @@ fn first_export_is_unchanged() {
 
 #[test]
 fn view_loss_items_have_en_and_ru_texts() {
-    let cat = |src: &str| -> std::collections::BTreeMap<String, String> { serde_json::from_str(src).unwrap() };
+    let cat = |src: &str| -> std::collections::BTreeMap<String, String> {
+        serde_json::from_str(src).unwrap()
+    };
     let en = cat(include_str!("../../../ui/data/i18n/en/xl_filters.json"));
     let ru = cat(include_str!("../../../ui/data/i18n/ru/xl_filters.json"));
     assert_eq!(en.keys().collect::<Vec<_>>(), ru.keys().collect::<Vec<_>>());
-    let tpls = ["filter on sheet '{}'", "sort settings on sheet '{}'", "hidden rows on sheet '{}'", "hidden columns on sheet '{}'"];
+    let tpls = [
+        "filter on sheet '{}'",
+        "sort settings on sheet '{}'",
+        "hidden rows on sheet '{}'",
+        "hidden columns on sheet '{}'",
+    ];
     for t in tpls {
-        let (k, _) = en.iter().find(|e| e.1 == t).unwrap_or_else(|| panic!("no en text for {t}"));
-        assert!(ru[k].chars().any(|c| ('\u{400}'..='\u{4FF}').contains(&c)) && ru[k].contains("{}"), "{k}");
+        let (k, _) = en
+            .iter()
+            .find(|e| e.1 == t)
+            .unwrap_or_else(|| panic!("no en text for {t}"));
+        assert!(
+            ru[k].chars().any(|c| ('\u{400}'..='\u{4FF}').contains(&c)) && ru[k].contains("{}"),
+            "{k}"
+        );
     }
 }
 
@@ -459,5 +537,8 @@ fn import_of_rearranged_reexport_changes_nothing() {
     let (new, lost) = reexport(&m, &old, "view_imp_new");
     assert!(lost.is_empty(), "{lost:?}");
     let rep = import_xlsx(&mut m, &new).unwrap();
-    assert!(rep.applied && rep.changes.is_empty() && rep.rejected.is_empty(), "{rep:?}");
+    assert!(
+        rep.applied && rep.changes.is_empty() && rep.rejected.is_empty(),
+        "{rep:?}"
+    );
 }

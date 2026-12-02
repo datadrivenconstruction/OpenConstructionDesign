@@ -36,7 +36,11 @@ pub struct ScopeCard {
 
 impl Default for ScopeCard {
     fn default() -> Self {
-        Self { base: Base::Whole, cats: [true; 5], error: None }
+        Self {
+            base: Base::Whole,
+            cats: [true; 5],
+            error: None,
+        }
     }
 }
 
@@ -52,7 +56,13 @@ fn selected_of(ed: &Editor) -> Selected {
             _ => {}
         }
     }
-    for v in [&mut s.walls, &mut s.openings, &mut s.rooms, &mut s.slabs, &mut s.curtains] {
+    for v in [
+        &mut s.walls,
+        &mut s.openings,
+        &mut s.rooms,
+        &mut s.slabs,
+        &mut s.curtains,
+    ] {
         v.sort_unstable();
         v.dedup();
     }
@@ -60,7 +70,11 @@ fn selected_of(ed: &Editor) -> Selected {
 }
 
 fn is_empty(s: &Selected) -> bool {
-    s.walls.is_empty() && s.openings.is_empty() && s.rooms.is_empty() && s.slabs.is_empty() && s.curtains.is_empty()
+    s.walls.is_empty()
+        && s.openings.is_empty()
+        && s.rooms.is_empty()
+        && s.slabs.is_empty()
+        && s.curtains.is_empty()
 }
 
 /// The scope the card asks for; None = the whole model. Err = text for the card (nothing to export).
@@ -74,7 +88,9 @@ pub fn build(card: &ScopeCard, ed: &Editor, ru: bool) -> Result<Option<Scope>, S
             let name: String = ed
                 .model
                 .sql()
-                .query_row("SELECT name FROM level WHERE id=?1", [ed.level], |r| r.get(0))
+                .query_row("SELECT name FROM level WHERE id=?1", [ed.level], |r| {
+                    r.get(0)
+                })
                 .map_err(|_| t("xlsx_scope.no_level"))?;
             sc.level = Some(ed.level);
             parts.push(name);
@@ -88,12 +104,21 @@ pub fn build(card: &ScopeCard, ed: &Editor, ru: bool) -> Result<Option<Scope>, S
             parts.push(t("xlsx_scope.base_selection"));
         }
     }
-    let on: Vec<Cat> = CATS.iter().zip(card.cats).filter(|(_, on)| *on).map(|((c, _), _)| *c).collect();
+    let on: Vec<Cat> = CATS
+        .iter()
+        .zip(card.cats)
+        .filter(|(_, on)| *on)
+        .map(|((c, _), _)| *c)
+        .collect();
     if on.is_empty() {
         return Err(t("xlsx_scope.no_categories"));
     }
     if on.len() < CATS.len() {
-        let names: Vec<String> = CATS.iter().filter(|(c, _)| on.contains(c)).map(|(_, k)| t(k)).collect();
+        let names: Vec<String> = CATS
+            .iter()
+            .filter(|(c, _)| on.contains(c))
+            .map(|(_, k)| t(k))
+            .collect();
         parts.push(names.join("+"));
         sc.cats = Some(on);
     }
@@ -127,8 +152,14 @@ pub enum Guard {
 
 /// Free file name beside `path`: `book-2.xlsx`, `book-3.xlsx`...
 pub fn free_name(path: &Path) -> PathBuf {
-    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let ext = path.extension().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "xlsx".into());
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ext = path
+        .extension()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "xlsx".into());
     (2u32..)
         .map(|n| path.with_file_name(format!("{stem}-{n}.{ext}")))
         .find(|p| !p.exists())
@@ -139,9 +170,19 @@ pub fn free_name(path: &Path) -> PathBuf {
 pub fn archive_book(path: &Path) -> Result<PathBuf, String> {
     let dir = path.parent().ok_or("no folder")?.join("_archive");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let name = path.file_name().ok_or("no file name")?.to_string_lossy().into_owned();
-    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let ext = path.extension().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path
+        .file_name()
+        .ok_or("no file name")?
+        .to_string_lossy()
+        .into_owned();
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ext = path
+        .extension()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let mut dest = dir.join(&name);
     let mut n = 2u32;
     while dest.exists() {
@@ -165,10 +206,21 @@ pub fn guard(
         return Ok(Guard::Write);
     }
     let card = |pending, outside, ours| {
-        Guard::Ask(OverCard { path: path.to_path_buf(), scope: scope.cloned(), pending, outside, ours, name: free_name(path) })
+        Guard::Ask(OverCard {
+            path: path.to_path_buf(),
+            scope: scope.cloned(),
+            pending,
+            outside,
+            ours,
+            name: free_name(path),
+        })
     };
-    let uid: Option<i64> =
-        model.sql().query_row("SELECT value FROM meta WHERE key='project_uid'", [], |r| r.get(0)).ok();
+    let uid: Option<i64> = model
+        .sql()
+        .query_row("SELECT value FROM meta WHERE key='project_uid'", [], |r| {
+            r.get(0)
+        })
+        .ok();
     let info = match xlsx::book_info(path) {
         Ok(Some(i)) if uid.is_some() && i.project == uid => i,
         _ => return Ok(card(0, 0, false)),
@@ -195,7 +247,8 @@ pub fn guard(
 
 /// Preview header line naming the scope of the book; None for a whole-model book.
 pub fn preview_line(ru: bool, r: &xlsx::Report) -> Option<String> {
-    (!r.scope.is_empty()).then(|| crate::tr_lang(ru, "xlsx_scope.preview_scope", &[("scope", &r.scope)]))
+    (!r.scope.is_empty())
+        .then(|| crate::tr_lang(ru, "xlsx_scope.preview_scope", &[("scope", &r.scope)]))
 }
 
 /// Draws the card body; true when a base or category was changed.
@@ -232,7 +285,11 @@ mod tests {
 
     #[test]
     fn level_and_categories_are_named() {
-        let mut c = ScopeCard { base: Base::Level, cats: [false; 5], error: None };
+        let mut c = ScopeCard {
+            base: Base::Level,
+            cats: [false; 5],
+            error: None,
+        };
         c.cats[0] = true;
         c.cats[1] = true;
         let sc = build(&c, &ed(), false).unwrap().unwrap();
@@ -244,7 +301,10 @@ mod tests {
     #[test]
     fn selection_scope_takes_selected_ids_and_refuses_empty() {
         let mut e = ed();
-        let c = ScopeCard { base: Base::Selection, ..ScopeCard::default() };
+        let c = ScopeCard {
+            base: Base::Selection,
+            ..ScopeCard::default()
+        };
         assert!(build(&c, &e, false).is_err());
         e.selection = vec![Sel::Wall(3), Sel::Wall(1), Sel::Opening(2)];
         let sc = build(&c, &e, false).unwrap().unwrap();
@@ -254,14 +314,22 @@ mod tests {
 
     #[test]
     fn no_category_ticked_is_refused() {
-        let c = ScopeCard { cats: [false; 5], ..ScopeCard::default() };
+        let c = ScopeCard {
+            cats: [false; 5],
+            ..ScopeCard::default()
+        };
         assert!(build(&c, &ed(), false).is_err());
     }
 
     #[test]
     fn preview_line_names_scope() {
-        let r = xlsx::Report { scope: "Level 2, walls+doors".into(), ..Default::default() };
-        assert!(preview_line(false, &r).unwrap().contains("Level 2, walls+doors"));
+        let r = xlsx::Report {
+            scope: "Level 2, walls+doors".into(),
+            ..Default::default()
+        };
+        assert!(preview_line(false, &r)
+            .unwrap()
+            .contains("Level 2, walls+doors"));
         assert_eq!(preview_line(false, &xlsx::Report::default()), None);
     }
 }

@@ -46,7 +46,13 @@ fn judge(id: &str, shell: bool) {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
     let errors_before = 0;
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": museum_spec(shell)}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool(
+            "generate_project",
+            json!({"spec": museum_spec(shell)}),
+        )],
+    );
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let pv = plan_of(&s);
@@ -68,9 +74,19 @@ fn judge(id: &str, shell: bool) {
     let bad: Vec<String> = evaluate(&case, &cx)
         .into_iter()
         .filter(|o| !o.pass)
-        .map(|o| format!("{}: expected {}, measured {}", o.name, o.expected, o.measured))
+        .map(|o| {
+            format!(
+                "{}: expected {}, measured {}",
+                o.name, o.expected, o.measured
+            )
+        })
         .collect();
-    assert!(bad.is_empty(), "{id}: {} oracles failed:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{id}: {} oracles failed:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
 
 #[test]
@@ -82,14 +98,28 @@ fn h06_free_form_museum_meets_every_oracle() {
 fn h13_chinese_free_form_museum_meets_every_oracle() {
     // the Chinese brief itself: its words load the scripts group, and the feature words the
     // assistant takes from them choose the shell with no design.shell in the spec
-    let case = Case::load(&evals_dir().join("cases").join("H13_zh_museum_freeform.toml")).unwrap();
+    let case = Case::load(
+        &evals_dir()
+            .join("cases")
+            .join("H13_zh_museum_freeform.toml"),
+    )
+    .unwrap();
     let say = &case.turns[0].say;
-    assert!(["曲面", "波浪", "流线"].iter().all(|w| say.contains(w)), "{say}");
-    assert!(ddc_ai::toolset::intent_groups(say).contains("scripts"), "the zh brief loads no scripts group");
+    assert!(
+        ["曲面", "波浪", "流线"].iter().all(|w| say.contains(w)),
+        "{say}"
+    );
+    assert!(
+        ddc_ai::toolset::intent_groups(say).contains("scripts"),
+        "the zh brief loads no scripts group"
+    );
     let spec = museum_spec(false);
     assert!(spec["design"].is_null());
     let parsed = ddc_gen::project::parse_spec(&spec).unwrap_or_else(|e| panic!("{e}"));
-    assert!(parsed.design.shell, "the shell is not chosen from the feature words");
+    assert!(
+        parsed.design.shell,
+        "the shell is not chosen from the feature words"
+    );
     judge("H13_zh_museum_freeform", false);
 }
 
@@ -130,28 +160,56 @@ fn shell_uv(s: &ddc_geom::nurbs::Surface, p: (f64, f64)) -> Option<(f64, f64)> {
 fn h06_walls_under_the_free_form_shell_reach_its_underside() {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": museum_spec(true)}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("generate_project", json!({"spec": museum_spec(true)}))],
+    );
     assert!(tool_results(&provider).iter().all(|r| !r.1));
     apply_and_check(&mut s, &mut ed);
     drop(s);
     let m = &ed.model;
     let shells = m.shell_elems(None).unwrap();
     assert!(!shells.is_empty(), "the museum has no shell element");
-    let top_level: f64 = m.sql().query_row("SELECT max(l.elevation) FROM wall w JOIN level l ON l.id=w.level", [], |r| r.get(0)).unwrap();
+    let top_level: f64 = m
+        .sql()
+        .query_row(
+            "SELECT max(l.elevation) FROM wall w JOIN level l ON l.id=w.level",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
     let mut st = m
         .sql()
         .prepare("SELECT w.id, w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset FROM wall w JOIN level l ON l.id=w.level WHERE l.elevation >= ?1 - 1e-9 AND w.bulge = 0")
         .unwrap();
     type Row = (i64, (f64, f64), (f64, f64), f64);
     let walls: Vec<Row> = st
-        .query_map([top_level], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?), r.get(5)?)))
+        .query_map([top_level], |r| {
+            Ok((
+                r.get(0)?,
+                (r.get(1)?, r.get(2)?),
+                (r.get(3)?, r.get(4)?),
+                r.get(5)?,
+            ))
+        })
         .unwrap()
         .map(Result::unwrap)
         .collect();
     let mut checked = 0;
     for (id, shell) in &shells {
-        let elev: f64 = m.sql().query_row("SELECT elevation FROM level WHERE id=?1", [shell.level], |r| r.get(0)).unwrap();
-        let lo = shell.offsets().first().map_or(0.0, |o| o.0.min(o.1)).min(0.0);
+        let elev: f64 = m
+            .sql()
+            .query_row(
+                "SELECT elevation FROM level WHERE id=?1",
+                [shell.level],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let lo = shell
+            .offsets()
+            .first()
+            .map_or(0.0, |o| o.0.min(o.1))
+            .min(0.0);
         let under = |p: (f64, f64)| -> Option<f64> {
             let (u, v) = shell_uv(&shell.surface, p)?;
             let n = shell.surface.normal(u, v)?;
@@ -165,31 +223,57 @@ fn h06_walls_under_the_free_form_shell_reach_its_underside() {
             if seen * 10 < samples.len() * 7 {
                 continue;
             }
-            let top = m
-                .wall_top_profile(w)
-                .unwrap()
-                .unwrap_or_else(|| panic!("shell {id}: wall {w} stands under it and has no trimmed top"));
+            let top = m.wall_top_profile(w).unwrap().unwrap_or_else(|| {
+                panic!("shell {id}: wall {w} stands under it and has no trimmed top")
+            });
             let at = |u: f64| {
                 top.windows(2)
                     .find(|q| u >= q[0].0 - 1e-9 && u <= q[1].0 + 1e-9 && q[1].0 - q[0].0 > 1e-9)
-                    .map_or(top.last().unwrap().1, |q| q[0].1 + (q[1].1 - q[0].1) * (u - q[0].0) / (q[1].0 - q[0].0))
+                    .map_or(top.last().unwrap().1, |q| {
+                        q[0].1 + (q[1].1 - q[0].1) * (u - q[0].0) / (q[1].0 - q[0].0)
+                    })
             };
             for &u in &samples {
                 if let Some(z) = under(pt(u)) {
                     let wz = base + at(u);
-                    let near: Vec<f64> = [1e-3, -1e-3].iter().filter_map(|d| under(pt(u + d))).collect();
-                    let (lo_z, hi_z) = (near.iter().cloned().fold(z, f64::min), near.iter().cloned().fold(z, f64::max));
-                    assert!(wz <= hi_z + 5e-3, "wall {w} pokes through the shell at u={u:.2}: {wz} > {hi_z}");
-                    assert!(lo_z - wz <= 0.05, "wall {w} stops {} m short of the shell at u={u:.2}", lo_z - wz);
+                    let near: Vec<f64> = [1e-3, -1e-3]
+                        .iter()
+                        .filter_map(|d| under(pt(u + d)))
+                        .collect();
+                    let (lo_z, hi_z) = (
+                        near.iter().cloned().fold(z, f64::min),
+                        near.iter().cloned().fold(z, f64::max),
+                    );
+                    assert!(
+                        wz <= hi_z + 5e-3,
+                        "wall {w} pokes through the shell at u={u:.2}: {wz} > {hi_z}"
+                    );
+                    assert!(
+                        lo_z - wz <= 0.05,
+                        "wall {w} stops {} m short of the shell at u={u:.2}",
+                        lo_z - wz
+                    );
                 }
             }
             // opening heads stay under the trimmed top along their width
-            let mut os = m.sql().prepare("SELECT along, width, sill, height FROM opening WHERE wall=?1").unwrap();
-            let ops: Vec<(f64, f64, f64, f64)> =
-                os.query_map([w], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(Result::unwrap).collect();
+            let mut os = m
+                .sql()
+                .prepare("SELECT along, width, sill, height FROM opening WHERE wall=?1")
+                .unwrap();
+            let ops: Vec<(f64, f64, f64, f64)> = os
+                .query_map([w], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect();
             for (along, width, sill, h) in ops {
-                let lowest = (0..=10).map(|i| at(along + width * i as f64 / 10.0)).fold(f64::MAX, f64::min);
-                assert!(sill + h <= lowest + 1e-6, "wall {w}: opening head {} above the trimmed top {lowest}", sill + h);
+                let lowest = (0..=10)
+                    .map(|i| at(along + width * i as f64 / 10.0))
+                    .fold(f64::MAX, f64::min);
+                assert!(
+                    sill + h <= lowest + 1e-6,
+                    "wall {w}: opening head {} above the trimmed top {lowest}",
+                    sill + h
+                );
             }
             checked += 1;
         }

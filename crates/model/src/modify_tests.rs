@@ -620,8 +620,13 @@ fn scale_walls_keeps_thickness() {
     let (r0, a0) = (wall_row_of(&f, w), wall_row_of(&f, arc));
     let h0 = db_hash(&f.m);
     let out =
-        f.m.scale_elements(&[Target::Wall(w), Target::Wall(arc)], (1.0, 1.0), 2.0, false)
-            .unwrap();
+        f.m.scale_elements(
+            &[Target::Wall(w), Target::Wall(arc)],
+            (1.0, 1.0),
+            2.0,
+            false,
+        )
+        .unwrap();
     assert!(out.is_empty());
     assert_eq!(f.axis(w), ((1.0, 1.0), (9.0, 1.0)));
     assert_eq!(f.axis(arc), ((1.0, 5.0), (9.0, 5.0)));
@@ -693,7 +698,8 @@ fn scale_openings_follow_host() {
     f.m.undo().unwrap();
     assert_eq!(db_hash(&f.m), h0);
     // shrunk below the door: refused with the reason, nothing changes
-    let e = f.m.scale_elements(&[Target::Wall(w)], (0.0, 0.0), 0.15, false);
+    let e =
+        f.m.scale_elements(&[Target::Wall(w)], (0.0, 0.0), 0.15, false);
     assert_eq!(
         e.unwrap_err().to_string(),
         Error::Modify(ModifyError::OpeningOutside(d)).to_string()
@@ -774,16 +780,22 @@ fn scale_refuses_groups_and_pinned() {
     f.m.group_create("G", &[("wall", g)]).unwrap();
     f.m.pin(&[("wall", w)]).unwrap();
     let h0 = db_hash(&f.m);
-    let e = f.m.scale_elements(&[Target::Wall(g)], (0.0, 0.0), 2.0, false);
+    let e =
+        f.m.scale_elements(&[Target::Wall(g)], (0.0, 0.0), 2.0, false);
     assert!(e.unwrap_err().to_string().contains("ungroup"));
-    assert!(f.m.scale_elements(&[Target::Wall(w)], (0.0, 0.0), 2.0, false).is_err());
+    assert!(f
+        .m
+        .scale_elements(&[Target::Wall(w)], (0.0, 0.0), 2.0, false)
+        .is_err());
     // a mixed selection is refused whole
     let both = [Target::Wall(w), Target::Wall(g)];
     assert!(f.m.scale_elements(&both, (0.0, 0.0), 2.0, false).is_err());
     assert_eq!(db_hash(&f.m), h0);
     assert_eq!(f.axis(w), ((0.0, 0.0), (4.0, 0.0)));
     // a scaled copy of a group member is a free element
-    let out = f.m.scale_elements(&[Target::Wall(g)], (0.0, 0.0), 2.0, true).unwrap();
+    let out =
+        f.m.scale_elements(&[Target::Wall(g)], (0.0, 0.0), 2.0, true)
+            .unwrap();
     assert_eq!(out.len(), 1);
 }
 
@@ -793,13 +805,26 @@ fn scale_detail_line_points_keep_sizes() {
         pts: vec![(1.0, 1.0), (3.0, 2.0)],
         closed: false,
     };
-    let s = line.transformed(crate::AnnoXf::Scale { o: (1.0, 1.0), k: 2.0 });
-    let crate::AnnoShape::Line { pts, .. } = s else { panic!() };
+    let s = line.transformed(crate::AnnoXf::Scale {
+        o: (1.0, 1.0),
+        k: 2.0,
+    });
+    let crate::AnnoShape::Line { pts, .. } = s else {
+        panic!()
+    };
     closep(pts[0], (1.0, 1.0));
     closep(pts[1], (5.0, 3.0));
-    let bad = line.transformed(crate::AnnoXf::Scale { o: (0.0, 0.0), k: 0.0 });
-    let crate::AnnoShape::Line { pts, .. } = bad else { panic!() };
-    assert!(pts.iter().all(|p| p.0.is_nan()), "the shape check refuses it");
+    let bad = line.transformed(crate::AnnoXf::Scale {
+        o: (0.0, 0.0),
+        k: 0.0,
+    });
+    let crate::AnnoShape::Line { pts, .. } = bad else {
+        panic!()
+    };
+    assert!(
+        pts.iter().all(|p| p.0.is_nan()),
+        "the shape check refuses it"
+    );
 }
 
 #[test]
@@ -808,7 +833,8 @@ fn tr1_trim_keeps_clicked_side() {
     let r = f.wall((3.0, -1.0), (3.0, 5.0));
     let w = f.wall((0.0, 2.0), (6.0, 2.0));
     let d = f.door(w, 1.0);
-    f.m.trim_to_at(w, Reference::Wall(r), Some((1.0, 2.0))).unwrap();
+    f.m.trim_to_at(w, Reference::Wall(r), Some((1.0, 2.0)))
+        .unwrap();
     assert_eq!(f.axis(w), ((0.0, 2.0), (3.0, 2.0)));
     close(f.along(d).1, 1.0);
     f.m.undo().unwrap();
@@ -821,12 +847,17 @@ fn tr1_click_far_side_keeps_far_part() {
     let r = f.wall((3.0, -1.0), (3.0, 5.0));
     let w = f.wall((0.0, 2.0), (6.0, 2.0));
     // click nearer to end a than the boundary would move the near end: the far part must stay
-    f.m.trim_to_at(w, Reference::Wall(r), Some((5.0, 2.0))).unwrap();
+    f.m.trim_to_at(w, Reference::Wall(r), Some((5.0, 2.0)))
+        .unwrap();
     assert_eq!(f.axis(w), ((3.0, 2.0), (6.0, 2.0)));
     // click exactly on the boundary is refused and changes nothing
     let h = db_hash(&f.m);
-    let e = f.m.trim_to_at(w, Reference::Line((4.0, 0.0), (4.0, 1.0)), Some((4.0, 2.0)));
-    assert_eq!(e.unwrap_err().to_string(), ModifyError::OnBoundary.to_string());
+    let e =
+        f.m.trim_to_at(w, Reference::Line((4.0, 0.0), (4.0, 1.0)), Some((4.0, 2.0)));
+    assert_eq!(
+        e.unwrap_err().to_string(),
+        ModifyError::OnBoundary.to_string()
+    );
     assert_eq!(db_hash(&f.m), h);
 }
 
@@ -835,7 +866,8 @@ fn tr2_extend_to_boundary() {
     let mut f = fx();
     let r = f.wall((0.0, -1.0), (0.0, 5.0));
     let w = f.wall((1.0, 2.0), (6.0, 2.0));
-    f.m.trim_to_at(w, Reference::Wall(r), Some((1.5, 2.0))).unwrap();
+    f.m.trim_to_at(w, Reference::Wall(r), Some((1.5, 2.0)))
+        .unwrap();
     assert_eq!(f.axis(w), ((0.0, 2.0), (6.0, 2.0)));
 }
 
@@ -844,7 +876,8 @@ fn trim_corner_keeps_clicked_parts_when_crossing() {
     let mut f = fx();
     let a = f.wall((0.0, 2.0), (6.0, 2.0));
     let b = f.wall((3.0, 0.0), (3.0, 5.0));
-    f.m.trim_corner_at(a, b, Some((1.0, 2.0)), Some((3.0, 4.0))).unwrap();
+    f.m.trim_corner_at(a, b, Some((1.0, 2.0)), Some((3.0, 4.0)))
+        .unwrap();
     assert_eq!(f.axis(a), ((0.0, 2.0), (3.0, 2.0)));
     assert_eq!(f.axis(b), ((3.0, 2.0), (3.0, 5.0)));
     f.m.undo().unwrap();
@@ -857,7 +890,8 @@ fn trim_corner_extends_short_walls_unchanged() {
     let mut f = fx();
     let a = f.wall((0.0, 0.0), (2.0, 0.0));
     let b = f.wall((4.0, 1.0), (4.0, 3.0));
-    f.m.trim_corner_at(a, b, Some((1.0, 0.0)), Some((4.0, 2.0))).unwrap();
+    f.m.trim_corner_at(a, b, Some((1.0, 0.0)), Some((4.0, 2.0)))
+        .unwrap();
     assert_eq!(f.axis(a), ((0.0, 0.0), (4.0, 0.0)));
     assert_eq!(f.axis(b), ((4.0, 0.0), (4.0, 3.0)));
     let c = f.wall((0.0, 5.0), (2.0, 5.0));
@@ -874,7 +908,10 @@ fn trim_corner_click_on_corner_refused() {
     let b = f.wall((3.0, 0.0), (3.0, 5.0));
     let h = db_hash(&f.m);
     let e = f.m.trim_corner_at(a, b, Some((1.0, 2.0)), Some((3.0, 2.0)));
-    assert_eq!(e.unwrap_err().to_string(), ModifyError::OnBoundary.to_string());
+    assert_eq!(
+        e.unwrap_err().to_string(),
+        ModifyError::OnBoundary.to_string()
+    );
     assert_eq!(db_hash(&f.m), h);
 }
 
@@ -908,7 +945,11 @@ fn divide_wall_rejects_bad_counts_without_change() {
 
 fn level_of(f: &Fx, wall: i64) -> (i64, f64) {
     f.m.sql()
-        .query_row("SELECT level, base_offset FROM wall WHERE id=?1", [wall], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_row(
+            "SELECT level, base_offset FROM wall WHERE id=?1",
+            [wall],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
         .unwrap()
 }
 
@@ -920,17 +961,26 @@ fn a_copy_that_rises_lands_on_the_level_there_or_gains_the_offset_and_undoes() {
     let d = f.door(w, 2.0);
     let before = db_hash(&f.m);
     // one storey up: onto the level at 3 m, hosted door along
-    let made = f.m.copy_elements_z(&[Target::Wall(w)], &[(0.0, 0.0, 3.0)]).unwrap();
+    let made =
+        f.m.copy_elements_z(&[Target::Wall(w)], &[(0.0, 0.0, 3.0)])
+            .unwrap();
     let Some(Target::Wall(c)) = made.iter().copied().find(|t| matches!(t, Target::Wall(_))) else {
         panic!("{made:?}")
     };
     assert_eq!(level_of(&f, c), (up, 0.0));
     assert_eq!(level_of(&f, w), (f.lv, 0.0), "the original stays");
     assert_eq!(f.axis(c), f.axis(w));
-    assert_eq!(f.m.sql().query_row("SELECT count(*) FROM opening", [], |r| r.get::<_, i64>(0)).unwrap(), 2);
+    assert_eq!(
+        f.m.sql()
+            .query_row("SELECT count(*) FROM opening", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        2
+    );
     let _ = d;
     // no level at 1.5 m: the copy keeps its level and gains the offset
-    let made = f.m.copy_elements_z(&[Target::Wall(w)], &[(1.0, 0.0, 1.5)]).unwrap();
+    let made =
+        f.m.copy_elements_z(&[Target::Wall(w)], &[(1.0, 0.0, 1.5)])
+            .unwrap();
     let Some(Target::Wall(c2)) = made.iter().copied().find(|t| matches!(t, Target::Wall(_))) else {
         panic!("{made:?}")
     };
@@ -946,10 +996,14 @@ fn a_rising_copy_refuses_a_lone_door_and_lifts_by_offset_without_a_level() {
     let w = f.wall((0.0, 0.0), (5.0, 0.0));
     let d = f.door(w, 2.0);
     // a door without its wall would land on the same wall again
-    let e = f.m.copy_elements_z(&[Target::Opening(d)], &[(0.0, 0.0, 3.0)]).unwrap_err();
+    let e =
+        f.m.copy_elements_z(&[Target::Opening(d)], &[(0.0, 0.0, 3.0)])
+            .unwrap_err();
     assert!(e.to_string().contains("select the wall"), "{e}");
     // no level above: the wall gains its offsets
-    let made = f.m.copy_elements_z(&[Target::Wall(w)], &[(0.0, 2.0, 3.0)]).unwrap();
+    let made =
+        f.m.copy_elements_z(&[Target::Wall(w)], &[(0.0, 2.0, 3.0)])
+            .unwrap();
     let Some(Target::Wall(c)) = made.iter().copied().find(|t| matches!(t, Target::Wall(_))) else {
         panic!("{made:?}")
     };
@@ -966,9 +1020,8 @@ fn a_rising_copy_of_a_curtain_wall_lands_on_the_level_or_gains_the_offset_and_un
     let mut f = fx();
     let up = f.m.add_level("L2", 3.0).unwrap();
     let sec = crate::parse_section("r 0.05 0.1").unwrap();
-    let cw = f
-        .m
-        .add_curtain_wall(&CurtainSpec {
+    let cw =
+        f.m.add_curtain_wall(&CurtainSpec {
             level: f.lv,
             name: "CW".into(),
             a: (0.0, 0.0),
@@ -986,12 +1039,27 @@ fn a_rising_copy_of_a_curtain_wall_lands_on_the_level_or_gains_the_offset_and_un
         .unwrap();
     let before = db_hash(&f.m);
     // two offsets, only +3 has a level: one copy on L2, one on L1 raised by 6
-    let made = f.m.copy_elements_z(&[Target::Curtain(cw)], &[(0.0, 5.0, 3.0), (0.0, 6.0, 6.0)]).unwrap();
-    let ids: Vec<i64> = made.iter().filter_map(|t| if let Target::Curtain(i) = t { Some(*i) } else { None }).collect();
+    let made =
+        f.m.copy_elements_z(&[Target::Curtain(cw)], &[(0.0, 5.0, 3.0), (0.0, 6.0, 6.0)])
+            .unwrap();
+    let ids: Vec<i64> = made
+        .iter()
+        .filter_map(|t| {
+            if let Target::Curtain(i) = t {
+                Some(*i)
+            } else {
+                None
+            }
+        })
+        .collect();
     assert_eq!(ids.len(), 2);
     let row = |id| -> (i64, f64) {
         f.m.sql()
-            .query_row("SELECT level, base_offset FROM curtain_wall WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .query_row(
+                "SELECT level, base_offset FROM curtain_wall WHERE id=?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .unwrap()
     };
     assert_eq!(row(ids[0]), (up, 0.0));
@@ -1002,12 +1070,15 @@ fn a_rising_copy_of_a_curtain_wall_lands_on_the_level_or_gains_the_offset_and_un
 
 #[test]
 fn a_rising_copy_lifts_beams_runs_and_components() {
-    use crate::{BeamJoin, BeamSpec, CompSpec, Just, MemberShape, PipeMaterial, RunSpec, SystemKind};
+    use crate::{
+        BeamJoin, BeamSpec, CompSpec, Just, MemberShape, PipeMaterial, RunSpec, SystemKind,
+    };
     let mut f = fx();
-    let mt = f.m.add_member_type("B", &MemberShape::Rect { b: 0.2, h: 0.4 }, "Concrete").unwrap();
-    let beam = f
-        .m
-        .add_beam(&BeamSpec {
+    let mt =
+        f.m.add_member_type("B", &MemberShape::Rect { b: 0.2, h: 0.4 }, "Concrete")
+            .unwrap();
+    let beam =
+        f.m.add_beam(&BeamSpec {
             level: f.lv,
             member_type: mt,
             a: (0.0, 0.0, 3.0),
@@ -1023,18 +1094,34 @@ fn a_rising_copy_lifts_beams_runs_and_components() {
         })
         .unwrap();
     let sys = f.m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
-    let run = f
-        .m
-        .add_mep_run(&RunSpec::pipe(sys, f.lv, PipeMaterial::Copper, 15, vec![(0.0, 2.0, 1.0), (2.0, 2.0, 1.0)]).unwrap())
+    let run =
+        f.m.add_mep_run(
+            &RunSpec::pipe(
+                sys,
+                f.lv,
+                PipeMaterial::Copper,
+                15,
+                vec![(0.0, 2.0, 1.0), (2.0, 2.0, 1.0)],
+            )
+            .unwrap(),
+        )
         .unwrap();
     let family = f.m.load_library_family("Sink").unwrap();
     let ctype = f.m.comp_types(family).unwrap()[0].0;
-    let comp = f.m.add_component(&CompSpec::at(f.lv, ctype, 1.0, 3.0)).unwrap();
+    let comp =
+        f.m.add_component(&CompSpec::at(f.lv, ctype, 1.0, 3.0))
+            .unwrap();
     let z0 = one_f(&f, "SELECT z FROM comp WHERE id=?1", comp);
     let before = db_hash(&f.m);
-    let made = f
-        .m
-        .copy_elements_z(&[Target::Beam(beam), Target::MepRun(run), Target::Component(comp)], &[(0.0, 4.0, 2.5)])
+    let made =
+        f.m.copy_elements_z(
+            &[
+                Target::Beam(beam),
+                Target::MepRun(run),
+                Target::Component(comp),
+            ],
+            &[(0.0, 4.0, 2.5)],
+        )
         .unwrap();
     assert_eq!(made.len(), 3);
     for t in made {
@@ -1044,11 +1131,16 @@ fn a_rising_copy_lifts_beams_runs_and_components() {
                 assert_eq!(one_f(&f, "SELECT bz FROM beam WHERE id=?1", b), 5.5);
             }
             Target::MepRun(r) => {
-                let text: String = f.m.sql().query_row("SELECT points FROM mep_run WHERE id=?1", [r], |x| x.get(0)).unwrap();
+                let text: String =
+                    f.m.sql()
+                        .query_row("SELECT points FROM mep_run WHERE id=?1", [r], |x| x.get(0))
+                        .unwrap();
                 let pts = crate::mep::parse_points(&text).unwrap();
                 assert!(pts.iter().all(|p| (p.2 - 3.5).abs() < 1e-9), "{pts:?}");
             }
-            Target::Component(c) => assert!((one_f(&f, "SELECT z FROM comp WHERE id=?1", c) - z0 - 2.5).abs() < 1e-9),
+            Target::Component(c) => {
+                assert!((one_f(&f, "SELECT z FROM comp WHERE id=?1", c) - z0 - 2.5).abs() < 1e-9)
+            }
             other => panic!("{other:?}"),
         }
     }
@@ -1068,26 +1160,48 @@ fn mirror_keeps_openings_and_the_profile_of_a_profiled_wall() {
         };
         f.m.set_wall_profile(w, Some(&slope)).unwrap();
         let d = f.door(w, 1.0);
-        f.m.set_opening_swing(d, Swing { side: false, hinge: false }).unwrap();
-        let out = f.m.mirror_elements(&[Target::Wall(w)], (10.0, 0.0), (10.0, 1.0), copy).unwrap();
+        f.m.set_opening_swing(
+            d,
+            Swing {
+                side: false,
+                hinge: false,
+            },
+        )
+        .unwrap();
+        let out =
+            f.m.mirror_elements(&[Target::Wall(w)], (10.0, 0.0), (10.0, 1.0), copy)
+                .unwrap();
         let nw = if copy {
             let Target::Wall(nw) = out[0] else { panic!() };
             nw
         } else {
             w
         };
-        let n: i64 = f.m.sql()
-            .query_row("SELECT count(*) FROM opening WHERE wall=?1", [nw], |r| r.get(0))
-            .unwrap();
+        let n: i64 =
+            f.m.sql()
+                .query_row("SELECT count(*) FROM opening WHERE wall=?1", [nw], |r| {
+                    r.get(0)
+                })
+                .unwrap();
         assert_eq!(n, 1, "copy={copy}: the door stays on the mirrored wall");
-        let nd: i64 = f.m.sql()
-            .query_row("SELECT id FROM opening WHERE wall=?1", [nw], |r| r.get(0))
-            .unwrap();
-        assert!(f.m.opening_swing(nd).unwrap().hinge, "copy={copy}: hand follows the mirror");
+        let nd: i64 =
+            f.m.sql()
+                .query_row("SELECT id FROM opening WHERE wall=?1", [nw], |r| r.get(0))
+                .unwrap();
+        assert!(
+            f.m.opening_swing(nd).unwrap().hinge,
+            "copy={copy}: hand follows the mirror"
+        );
         // the tall end was at x=6; the mirror puts it at x=14
         let (a, b) = f.axis(nw);
-        let p = f.m.wall_profile(nw).unwrap().expect("profile survives the mirror");
-        let hi = p.outer.iter().fold((0.0, 0.0), |m, q| if q.1 > m.1 { *q } else { m });
+        let p =
+            f.m.wall_profile(nw)
+                .unwrap()
+                .expect("profile survives the mirror");
+        let hi = p
+            .outer
+            .iter()
+            .fold((0.0, 0.0), |m, q| if q.1 > m.1 { *q } else { m });
         let tall_x = if a.0 > b.0 { a.0 - hi.0 } else { a.0 + hi.0 };
         close(tall_x, 14.0);
     }
@@ -1103,9 +1217,13 @@ fn scale_scales_the_profile_of_a_profiled_wall() {
         holes: vec![],
     };
     f.m.set_wall_profile(w, Some(&p)).unwrap();
-    f.m.scale_elements(&[Target::Wall(w)], (0.0, 0.0), 2.0, false).unwrap();
+    f.m.scale_elements(&[Target::Wall(w)], (0.0, 0.0), 2.0, false)
+        .unwrap();
     let got = f.m.wall_profile(w).unwrap().expect("profile kept");
-    assert_eq!(got.outer, vec![(0.0, 0.0), (12.0, 0.0), (12.0, 4.0), (0.0, 3.0)]);
+    assert_eq!(
+        got.outer,
+        vec![(0.0, 0.0), (12.0, 0.0), (12.0, 4.0), (0.0, 3.0)]
+    );
 }
 
 #[test]
@@ -1115,24 +1233,34 @@ fn lone_opening_mirror_stays_hosted_and_turns_its_hand_or_side() {
     let d = f.door(w, 1.0);
     let flags = |f: &Fx| -> (i64, i64) {
         f.m.sql()
-            .query_row("SELECT swing_hinge, swing_side FROM opening WHERE id=?1", [d], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })
+            .query_row(
+                "SELECT swing_hinge, swing_side FROM opening WHERE id=?1",
+                [d],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .unwrap()
     };
     let (h0, s0) = flags(&f);
     // across the wall: the door slides to the mirrored place, the hinge side turns
-    f.m.mirror_elements(&[Target::Opening(d)], (5.0, -1.0), (5.0, 1.0), false).unwrap();
+    f.m.mirror_elements(&[Target::Opening(d)], (5.0, -1.0), (5.0, 1.0), false)
+        .unwrap();
     assert_eq!(f.along(d).0, w);
     close(f.along(d).1, 10.0 - 1.0 - 0.9);
     assert_eq!(flags(&f), (1 - h0, s0));
     // along the wall's own line: the place stays, the swing side turns
-    f.m.mirror_elements(&[Target::Opening(d)], (0.0, 0.0), (1.0, 0.0), false).unwrap();
+    f.m.mirror_elements(&[Target::Opening(d)], (0.0, 0.0), (1.0, 0.0), false)
+        .unwrap();
     close(f.along(d).1, 10.0 - 1.0 - 0.9);
     assert_eq!(flags(&f), (1 - h0, 1 - s0));
     // a line that takes it off the wall, or any turn, is refused and changes nothing
     let h = db_hash(&f.m);
-    assert!(f.m.mirror_elements(&[Target::Opening(d)], (0.0, 1.0), (1.0, 1.0), false).is_err());
-    assert!(f.m.rotate_elements(&[Target::Opening(d)], (0.0, 0.0), 1.0, false).is_err());
+    assert!(f
+        .m
+        .mirror_elements(&[Target::Opening(d)], (0.0, 1.0), (1.0, 1.0), false)
+        .is_err());
+    assert!(f
+        .m
+        .rotate_elements(&[Target::Opening(d)], (0.0, 0.0), 1.0, false)
+        .is_err());
     assert_eq!(db_hash(&f.m), h);
 }

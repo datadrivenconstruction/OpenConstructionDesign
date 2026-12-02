@@ -38,7 +38,11 @@ enum Kind {
 }
 
 fn wall_ids(ed: &Editor) -> Vec<i64> {
-    let mut st = ed.model.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
+    let mut st = ed
+        .model
+        .sql()
+        .prepare("SELECT id FROM wall ORDER BY id")
+        .unwrap();
     let ids = st.query_map([], |r| r.get(0)).unwrap();
     ids.map(Result::unwrap).collect()
 }
@@ -167,7 +171,11 @@ impl Fx {
         let expect: Vec<i64> = (0..CREATED as i64).map(|i| self.next + i).collect();
         let mut steps = vec![ModelStep::Walls { specs, expect }];
         // as the compiler writes it: walls delete through edits, not through a late step
-        let gone = self.gone.iter().map(|&id| Edit::Delete { table: "wall", id }).collect();
+        let gone = self
+            .gone
+            .iter()
+            .map(|&id| Edit::Delete { table: "wall", id })
+            .collect();
         steps.push(ModelStep::Edits(gone));
         let diff_row = |id: i64, kind: RowKind, item: u32| ElemDiff {
             key: ("wall".to_string(), id),
@@ -274,7 +282,10 @@ impl Fx {
     }
 
     fn gone_keys(&self) -> BTreeSet<ElKey> {
-        self.gone.iter().map(|&id| ("wall".to_string(), id)).collect()
+        self.gone
+            .iter()
+            .map(|&id| ("wall".to_string(), id))
+            .collect()
     }
 
     fn is_apply(&self, a: &Action) -> bool {
@@ -300,9 +311,7 @@ impl Fx {
                 let p = self.plan.clone().unwrap();
                 exec::apply(&mut self.ed, &p.compiled).map_err(|e| format!("{e:?}"))
             }
-            Kind::Proposal => {
-                apply_proposal(&mut self.ed, &mut self.cards, self.pid).map(|_| ())
-            }
+            Kind::Proposal => apply_proposal(&mut self.ed, &mut self.cards, self.pid).map(|_| ()),
         }
     }
 
@@ -311,7 +320,10 @@ impl Fx {
         match self.kind {
             Kind::Plan => self.plan = None,
             Kind::Proposal => {
-                assert!(self.cards.reject(self.pid), "a waiting card can be rejected");
+                assert!(
+                    self.cards.reject(self.pid),
+                    "a waiting card can be rejected"
+                );
             }
         }
     }
@@ -418,7 +430,9 @@ impl Drv {
             });
         });
         let mut texts = Vec::new();
-        out.shapes.iter().for_each(|c| collect(&c.shape, &mut texts));
+        out.shapes
+            .iter()
+            .for_each(|c| collect(&c.shape, &mut texts));
         Shot {
             texts,
             acts,
@@ -521,10 +535,17 @@ fn apply_is_the_one_primary_and_comes_before_reject() {
         let s = drv.settle(&fx.ed, &f);
         let cat = drv.cat();
         let at = format!("{kind:?} {lang:?}");
-        assert_eq!(s.btns.iter().filter(|b| b.primary).count(), 1, "{at}: one primary");
+        assert_eq!(
+            s.btns.iter().filter(|b| b.primary).count(),
+            1,
+            "{at}: one primary"
+        );
         let (a, r) = (apply_btn(&s), reject_btn(&s, &cat));
         assert!(a.enabled, "{at}: a fresh draft can be applied");
-        assert!(!r.primary && r.enabled, "{at}: Reject is the quiet, armed one");
+        assert!(
+            !r.primary && r.enabled,
+            "{at}: Reject is the quiet, armed one"
+        );
         let pos = |b: &probe::Seen| s.btns.iter().position(|x| x.label == b.label).unwrap();
         assert!(pos(a) < pos(r), "{at}: Apply is drawn first");
         assert!(a.right < r.right, "{at}: Apply stands left of Reject");
@@ -540,11 +561,20 @@ fn chip_counts_are_the_drafts_ops() {
         let at = format!("{kind:?} {lang:?}");
         let got: Vec<String> = chips(&s).into_iter().map(|c| c.0).collect();
         // created, then deleted; the zero Changed chip is not drawn
-        assert_eq!(got, [CREATED.to_string(), DELETED.to_string()], "{at}: {:?}", s.texts);
+        assert_eq!(
+            got,
+            [CREATED.to_string(), DELETED.to_string()],
+            "{at}: {:?}",
+            s.texts
+        );
         if kind == Kind::Proposal {
             let rows = proposal_draft::rows(&f.proposals[0].diff);
             let n = proposal_draft::counts(&rows);
-            assert_eq!((n.created, n.changed, n.deleted), (CREATED, 0, DELETED), "{at}");
+            assert_eq!(
+                (n.created, n.changed, n.deleted),
+                (CREATED, 0, DELETED),
+                "{at}"
+            );
         }
     });
 }
@@ -566,7 +596,11 @@ fn a_hovered_chip_lights_exactly_the_affected_live_elements() {
         };
         // Created: nothing exists yet, so no live element lights
         let o = drv.hover(&fx.ed, &f, c[0].1);
-        assert!(live(&o.hot).is_empty(), "{at}: created lights no live element: {:?}", o.hot);
+        assert!(
+            live(&o.hot).is_empty(),
+            "{at}: created lights no live element: {:?}",
+            o.hot
+        );
         // Deleted: exactly the ids the draft deletes
         let o = drv.hover(&fx.ed, &f, c[1].1);
         assert_eq!(live(&o.hot), fx.gone_keys(), "{at}: deleted chip");
@@ -577,12 +611,19 @@ fn a_hovered_chip_lights_exactly_the_affected_live_elements() {
         assert!(o.hot.is_none(), "{at}: no hover, no highlight");
         if kind == Kind::Proposal {
             let out: BTreeSet<ElKey> = fx.outline().into_iter().collect();
-            assert_eq!(out, fx.gone_keys(), "{at}: the views outline the affected ids");
+            assert_eq!(
+                out,
+                fx.gone_keys(),
+                "{at}: the views outline the affected ids"
+            );
         }
         // clicking a chip only asks to show; it writes nothing and decides nothing
         let before = snap(&fx.ed);
         let o = drv.click(&fx.ed, &f, c[1].1);
-        assert!(!o.acts.iter().any(|a| fx.is_apply(a) || fx.is_reject(a)), "{at}");
+        assert!(
+            !o.acts.iter().any(|a| fx.is_apply(a) || fx.is_reject(a)),
+            "{at}"
+        );
         same(&fx.ed, &before, &at);
     });
 }
@@ -600,9 +641,16 @@ fn the_model_keeps_its_revision_until_apply() {
         assert!(o.acts.is_empty(), "{at}: a frame decides nothing");
         let s = drv.settle(&fx.ed, &f);
         let o = drv.click(&fx.ed, &f, centre(apply_btn(&s)));
-        assert!(o.acts.iter().any(|a| fx.is_apply(a)), "{at}: one click on the primary asks to apply");
+        assert!(
+            o.acts.iter().any(|a| fx.is_apply(a)),
+            "{at}: one click on the primary asks to apply"
+        );
         assert!(!o.acts.iter().any(|a| fx.is_reject(a)), "{at}");
-        assert_eq!(o.acts.iter().filter(|a| fx.is_apply(a)).count(), 1, "{at}: once");
+        assert_eq!(
+            o.acts.iter().filter(|a| fx.is_apply(a)).count(),
+            1,
+            "{at}: once"
+        );
         same(&fx.ed, &before, &format!("{at}: the click only asks"));
     });
 }
@@ -616,14 +664,24 @@ fn reject_asks_then_leaves_model_and_outline_clean() {
         let cat = drv.cat();
         let s = drv.settle(&fx.ed, &f);
         let o = drv.click(&fx.ed, &f, centre(reject_btn(&s, &cat)));
-        assert!(!o.acts.iter().any(|a| fx.is_reject(a)), "{at}: the first click only asks");
+        assert!(
+            !o.acts.iter().any(|a| fx.is_reject(a)),
+            "{at}: the first click only asks"
+        );
         same(&fx.ed, &before, &format!("{at}: asking"));
         let s = drv.frame(&fx.ed, &f, vec![]);
         let ask = cat.plural("ai.plan.reject_ask", (DELETED + CREATED) as u64);
         assert!(drawn(&s, &ask), "{at}: the question {ask}: {:?}", s.texts);
-        assert!(drawn(&s, &cat.t("ai.plan.reject_keep")), "{at}: Keep is offered");
+        assert!(
+            drawn(&s, &cat.t("ai.plan.reject_keep")),
+            "{at}: Keep is offered"
+        );
         let o = drv.click(&fx.ed, &f, text_pos(&s, &cat.t("ai.plan.reject_confirm")));
-        assert_eq!(o.acts.iter().filter(|a| fx.is_reject(a)).count(), 1, "{at}: confirmed once");
+        assert_eq!(
+            o.acts.iter().filter(|a| fx.is_reject(a)).count(),
+            1,
+            "{at}: confirmed once"
+        );
         assert!(!o.acts.iter().any(|a| fx.is_apply(a)), "{at}");
         same(&fx.ed, &before, &format!("{at}: the confirmed Reject"));
         // the session drops the draft; the next frame has no card, no chip, no outline
@@ -673,11 +731,17 @@ fn not_connected_apply_works_and_only_it_writes() {
         let o = drv.click(&fx.ed, &f, centre(b));
         let n = o.acts.iter().filter(|a| matches!(a, Action::Apply)).count();
         assert_eq!(n, 1, "{lang:?}: Apply once");
-        assert!(!o.acts.iter().any(|a| matches!(a, Action::Reject)), "{lang:?}");
+        assert!(
+            !o.acts.iter().any(|a| matches!(a, Action::Reject)),
+            "{lang:?}"
+        );
         same(&fx.ed, &before, "the click only asks");
         fx.run_apply().unwrap_or_else(|e| panic!("{lang:?}: {e}"));
         assert_eq!(fx.ed.undo_len(), before.undo + 1, "{lang:?}: one undo step");
-        assert!(wall_ids(&fx.ed).iter().all(|w| !fx.gone.contains(w)), "{lang:?}: applied");
+        assert!(
+            wall_ids(&fx.ed).iter().all(|w| !fx.gone.contains(w)),
+            "{lang:?}: applied"
+        );
     }
 }
 
@@ -691,20 +755,37 @@ fn not_connected_reject_works_and_leaves_the_model_alone() {
         let f = fx.facts();
         let s = drv.settle(&fx.ed, &f);
         let o = drv.click(&fx.ed, &f, centre(reject_btn(&s, &cat)));
-        assert!(!o.acts.iter().any(|a| matches!(a, Action::Reject)), "{lang:?}: it asks first");
+        assert!(
+            !o.acts.iter().any(|a| matches!(a, Action::Reject)),
+            "{lang:?}: it asks first"
+        );
         // the bar under the dialog grows with the question: let it settle before aiming
         let s = drv.settle(&fx.ed, &f);
         let o = drv.click(&fx.ed, &f, text_pos(&s, &cat.t("ai.plan.reject_confirm")));
-        let n = o.acts.iter().filter(|a| matches!(a, Action::Reject)).count();
+        let n = o
+            .acts
+            .iter()
+            .filter(|a| matches!(a, Action::Reject))
+            .count();
         assert_eq!(n, 1, "{lang:?}: confirmed once");
-        assert!(!o.acts.iter().any(|a| matches!(a, Action::Apply)), "{lang:?}");
+        assert!(
+            !o.acts.iter().any(|a| matches!(a, Action::Apply)),
+            "{lang:?}"
+        );
         same(&fx.ed, &before, "the confirmed Reject");
         // the session dropped the draft: back to the connect card alone
         fx.run_reject();
         let f = fx.facts();
         let s = drv.settle(&fx.ed, &f);
-        assert!(s.btns.iter().all(|b| b.label != cat.t("ai.plan.reject")), "{lang:?}");
-        assert_eq!(apply_btn(&s).label, cat.t("ai.state.no_profile.action"), "{lang:?}");
+        assert!(
+            s.btns.iter().all(|b| b.label != cat.t("ai.plan.reject")),
+            "{lang:?}"
+        );
+        assert_eq!(
+            apply_btn(&s).label,
+            cat.t("ai.state.no_profile.action"),
+            "{lang:?}"
+        );
         same(&fx.ed, &before, "after Reject");
     }
 }
@@ -716,11 +797,26 @@ fn only_the_connect_card(s: &Shot, cat: &ddc_ui::Catalog, at: &str) {
     assert_eq!(primaries.len(), 1, "{at}: {primaries:?}");
     assert_eq!(primaries[0].label, connect, "{at}: the primary connects");
     assert!(primaries[0].enabled, "{at}: connect is enabled");
-    assert!(!drawn(s, &cat.t("ai.proposal.title")), "{at}: no proposal card: {:?}", s.texts);
-    assert!(s.btns.iter().all(|b| b.label != cat.t("ai.plan.reject")), "{at}: {:?}", s.btns);
-    assert!(s.btns.iter().all(|b| b.label != cat.t("ai.common.send")), "{at}: no Send");
+    assert!(
+        !drawn(s, &cat.t("ai.proposal.title")),
+        "{at}: no proposal card: {:?}",
+        s.texts
+    );
+    assert!(
+        s.btns.iter().all(|b| b.label != cat.t("ai.plan.reject")),
+        "{at}: {:?}",
+        s.btns
+    );
+    assert!(
+        s.btns.iter().all(|b| b.label != cat.t("ai.common.send")),
+        "{at}: no Send"
+    );
     assert!(chips(s).is_empty(), "{at}: no chips");
-    assert!(drawn(s, &cat.t(chat::CONNECT_EXAMPLES[0])), "{at}: the examples: {:?}", s.texts);
+    assert!(
+        drawn(s, &cat.t(chat::CONNECT_EXAMPLES[0])),
+        "{at}: the examples: {:?}",
+        s.texts
+    );
 }
 
 /// An agent's proposal with no connection and an empty log, the whole panel clicked for real:
@@ -736,17 +832,35 @@ fn not_connected_proposal_shows_its_card_and_only_apply_writes() {
         let s = drv.settle(&fx.ed, &f);
         assert!(s.acts.is_empty(), "{lang:?}: a frame without input acted");
         same(&fx.ed, &before, "drawing the proposal");
-        assert!(drawn(&s, &cat.t("ai.proposal.title")), "{lang:?}: the card: {:?}", s.texts);
+        assert!(
+            drawn(&s, &cat.t("ai.proposal.title")),
+            "{lang:?}: the card: {:?}",
+            s.texts
+        );
         let c = chips(&s);
         let nums: Vec<&str> = c.iter().map(|(n, _)| n.as_str()).collect();
-        assert_eq!(nums, [CREATED.to_string(), DELETED.to_string()], "{lang:?}: the counts");
+        assert_eq!(
+            nums,
+            [CREATED.to_string(), DELETED.to_string()],
+            "{lang:?}: the counts"
+        );
         let primaries: Vec<_> = s.btns.iter().filter(|b| b.primary).collect();
         assert_eq!(primaries.len(), 1, "{lang:?}: one primary {primaries:?}");
-        assert_eq!(primaries[0].label, cat.t("ai.items.apply_none"), "{lang:?}: Apply owns it");
+        assert_eq!(
+            primaries[0].label,
+            cat.t("ai.items.apply_none"),
+            "{lang:?}: Apply owns it"
+        );
         assert!(primaries[0].enabled, "{lang:?}: Apply is armed");
         assert!(reject_btn(&s, &cat).enabled, "{lang:?}: Reject is armed");
-        assert!(s.btns.iter().all(|b| b.label != cat.t("ai.common.send")), "{lang:?}: no Send");
-        assert!(!drawn(&s, &cat.t("ai.composer.hint_off")), "{lang:?}: no dead composer");
+        assert!(
+            s.btns.iter().all(|b| b.label != cat.t("ai.common.send")),
+            "{lang:?}: no Send"
+        );
+        assert!(
+            !drawn(&s, &cat.t("ai.composer.hint_off")),
+            "{lang:?}: no dead composer"
+        );
         // the chips still light the affected elements
         let o = drv.hover(&fx.ed, &f, c[1].1);
         let lit: BTreeSet<ElKey> = o.hot.expect("the chip is hovered").into_iter().collect();
@@ -759,18 +873,32 @@ fn not_connected_proposal_shows_its_card_and_only_apply_writes() {
         let b = b.unwrap_or_else(|| panic!("{lang:?}: no connect button: {:?}", s.btns));
         assert!(b.enabled && !b.primary, "{lang:?}: connect is quiet: {b:?}");
         let o = drv.click(&fx.ed, &f, centre(b));
-        let n = o.acts.iter().filter(|a| matches!(a, Action::OpenSettings)).count();
+        let n = o
+            .acts
+            .iter()
+            .filter(|a| matches!(a, Action::OpenSettings))
+            .count();
         assert_eq!(n, 1, "{lang:?}: connect once");
-        assert!(!o.acts.iter().any(|a| fx.is_apply(a) || fx.is_reject(a)), "{lang:?}");
+        assert!(
+            !o.acts.iter().any(|a| fx.is_apply(a) || fx.is_reject(a)),
+            "{lang:?}"
+        );
         same(&fx.ed, &before, "connecting");
         let s = drv.settle(&fx.ed, &f);
         let o = drv.click(&fx.ed, &f, centre(apply_btn(&s)));
-        assert_eq!(o.acts.iter().filter(|a| fx.is_apply(a)).count(), 1, "{lang:?}: Apply once");
+        assert_eq!(
+            o.acts.iter().filter(|a| fx.is_apply(a)).count(),
+            1,
+            "{lang:?}: Apply once"
+        );
         assert!(!o.acts.iter().any(|a| fx.is_reject(a)), "{lang:?}");
         same(&fx.ed, &before, "the click only asks");
         fx.run_apply().unwrap_or_else(|e| panic!("{lang:?}: {e}"));
         assert_eq!(fx.ed.undo_len(), before.undo + 1, "{lang:?}: one undo step");
-        assert!(wall_ids(&fx.ed).iter().all(|w| !fx.gone.contains(w)), "{lang:?}: applied");
+        assert!(
+            wall_ids(&fx.ed).iter().all(|w| !fx.gone.contains(w)),
+            "{lang:?}: applied"
+        );
     }
 }
 
@@ -784,19 +912,33 @@ fn not_connected_proposal_reject_asks_and_leaves_the_connect_card() {
         let f = fx.facts();
         let s = drv.settle(&fx.ed, &f);
         let o = drv.click(&fx.ed, &f, centre(reject_btn(&s, &cat)));
-        assert!(!o.acts.iter().any(|a| fx.is_reject(a)), "{lang:?}: it asks first");
+        assert!(
+            !o.acts.iter().any(|a| fx.is_reject(a)),
+            "{lang:?}: it asks first"
+        );
         let s = drv.settle(&fx.ed, &f);
         let ask = cat.plural("ai.plan.reject_ask", (DELETED + CREATED) as u64);
-        assert!(drawn(&s, &ask), "{lang:?}: the question {ask}: {:?}", s.texts);
+        assert!(
+            drawn(&s, &ask),
+            "{lang:?}: the question {ask}: {:?}",
+            s.texts
+        );
         let o = drv.click(&fx.ed, &f, text_pos(&s, &cat.t("ai.plan.reject_confirm")));
-        assert_eq!(o.acts.iter().filter(|a| fx.is_reject(a)).count(), 1, "{lang:?}: once");
+        assert_eq!(
+            o.acts.iter().filter(|a| fx.is_reject(a)).count(),
+            1,
+            "{lang:?}: once"
+        );
         assert!(!o.acts.iter().any(|a| fx.is_apply(a)), "{lang:?}");
         same(&fx.ed, &before, "the confirmed Reject");
         fx.run_reject();
         let f = fx.facts();
         let s = drv.settle(&fx.ed, &f);
         only_the_connect_card(&s, &cat, &format!("{lang:?}: after Reject"));
-        assert!(fx.outline().is_empty(), "{lang:?}: the views outline nothing");
+        assert!(
+            fx.outline().is_empty(),
+            "{lang:?}: the views outline nothing"
+        );
         same(&fx.ed, &before, "after Reject");
     }
 }
@@ -812,12 +954,19 @@ fn not_connected_stale_proposal_says_why_and_keeps_reject() {
         let moved = snap(&fx.ed);
         let f = fx.facts();
         let s = drv.settle(&fx.ed, &f);
-        assert!(drawn(&s, &cat.t("ai.proposal.stale")), "{lang:?}: the reason: {:?}", s.texts);
+        assert!(
+            drawn(&s, &cat.t("ai.proposal.stale")),
+            "{lang:?}: the reason: {:?}",
+            s.texts
+        );
         let a = apply_btn(&s);
         assert!(!a.enabled, "{lang:?}: Apply is greyed");
         assert!(reject_btn(&s, &cat).enabled, "{lang:?}: Reject stays armed");
         let o = drv.click(&fx.ed, &f, centre(a));
-        assert!(!o.acts.iter().any(|x| fx.is_apply(x)), "{lang:?}: a greyed Apply asks nothing");
+        assert!(
+            !o.acts.iter().any(|x| fx.is_apply(x)),
+            "{lang:?}: a greyed Apply asks nothing"
+        );
         same(&fx.ed, &moved, "the greyed Apply");
     }
 }
@@ -840,10 +989,18 @@ fn not_connected_plan_and_proposal_both_keep_their_actions() {
         };
         let s = drv.settle(&fx.ed, &f);
         assert!(s.acts.is_empty(), "{lang:?}: a frame without input acted");
-        assert!(drawn(&s, &cat.t("ai.proposal.title")), "{lang:?}: the card: {:?}", s.texts);
+        assert!(
+            drawn(&s, &cat.t("ai.proposal.title")),
+            "{lang:?}: the card: {:?}",
+            s.texts
+        );
         let armed = s.btns.iter().filter(|b| b.primary && b.enabled).count();
         assert_eq!(armed, 2, "{lang:?}: both Apply: {:?}", s.btns);
-        let rejects = s.btns.iter().filter(|b| b.label == cat.t("ai.plan.reject")).count();
+        let rejects = s
+            .btns
+            .iter()
+            .filter(|b| b.label == cat.t("ai.plan.reject"))
+            .count();
         assert_eq!(rejects, 2, "{lang:?}: both Reject: {:?}", s.btns);
         same(&fx.ed, &before, "drawing both");
     }
@@ -870,15 +1027,37 @@ fn apply_is_exactly_one_undo_step() {
         let at = format!("{kind:?} {lang:?}");
         fx.run_apply().unwrap_or_else(|e| panic!("{at}: {e}"));
         assert_eq!(fx.ed.undo_len(), before.undo + 1, "{at}: one undo step");
-        assert_ne!(fx.ed.model.change_head(), before.head, "{at}: the revision moved");
+        assert_ne!(
+            fx.ed.model.change_head(),
+            before.head,
+            "{at}: the revision moved"
+        );
         let now = wall_ids(&fx.ed);
-        assert!(fx.gone.iter().all(|g| !now.contains(g)), "{at}: the walls are gone");
-        assert!(now.contains(&fx.all[DELETED]), "{at}: the untouched wall stays");
-        assert_eq!(now.len(), fx.all.len() - DELETED + CREATED, "{at}: the new walls");
+        assert!(
+            fx.gone.iter().all(|g| !now.contains(g)),
+            "{at}: the walls are gone"
+        );
+        assert!(
+            now.contains(&fx.all[DELETED]),
+            "{at}: the untouched wall stays"
+        );
+        assert_eq!(
+            now.len(),
+            fx.all.len() - DELETED + CREATED,
+            "{at}: the new walls"
+        );
         assert!(fx.run_apply().is_err(), "{at}: a draft applies once");
-        assert_eq!(fx.ed.undo_len(), before.undo + 1, "{at}: the second Apply wrote nothing");
+        assert_eq!(
+            fx.ed.undo_len(),
+            before.undo + 1,
+            "{at}: the second Apply wrote nothing"
+        );
         fx.ed.undo();
-        assert_eq!(fx.ed.undo_len(), before.undo, "{at}: one Ctrl+Z takes it all back");
+        assert_eq!(
+            fx.ed.undo_len(),
+            before.undo,
+            "{at}: one Ctrl+Z takes it all back"
+        );
         assert_eq!(wall_ids(&fx.ed), before.walls, "{at}: the walls are back");
     });
 }
@@ -895,7 +1074,10 @@ fn a_stale_plan_greys_apply_even_if_the_facts_say_armed() {
         assert!(f.stale);
         f.can_apply = true;
         let s = drv.settle(&fx.ed, &f);
-        assert!(!apply_btn(&s).enabled, "{lang:?}: Apply is greyed while stale");
+        assert!(
+            !apply_btn(&s).enabled,
+            "{lang:?}: Apply is greyed while stale"
+        );
     }
 }
 
@@ -913,13 +1095,24 @@ fn a_moved_model_greys_plan_apply_with_the_stale_reason_before_the_session_notic
         f.stale = false;
         f.can_apply = true;
         let s = drv.settle(&fx.ed, &f);
-        assert!(drawn(&s, &cat.t("ai.plan.stale")), "{lang:?}: the reason is shown: {:?}", s.texts);
+        assert!(
+            drawn(&s, &cat.t("ai.plan.stale")),
+            "{lang:?}: the reason is shown: {:?}",
+            s.texts
+        );
         let a = apply_btn(&s);
         assert!(!a.enabled, "{lang:?}: Apply is greyed");
         let o = drv.click(&fx.ed, &f, centre(a));
-        assert!(!o.acts.iter().any(|x| fx.is_apply(x)), "{lang:?}: a greyed Apply asks for nothing");
+        assert!(
+            !o.acts.iter().any(|x| fx.is_apply(x)),
+            "{lang:?}: a greyed Apply asks for nothing"
+        );
         // the executor stays the second guard
-        assert_eq!(fx.run_apply(), Err(format!("{:?}", AiError::Stale)), "{lang:?}");
+        assert_eq!(
+            fx.run_apply(),
+            Err(format!("{:?}", AiError::Stale)),
+            "{lang:?}"
+        );
         same(&fx.ed, &moved, &format!("{lang:?}: refused Apply"));
         // Reject is untouched by the stale state
         let s = drv.settle(&fx.ed, &f);
@@ -932,7 +1125,10 @@ fn a_moved_model_greys_plan_apply_with_the_stale_reason_before_the_session_notic
             let s = drv.frame(&fx.ed, &f, vec![]);
             drv.click(&fx.ed, &f, text_pos(&s, &cat.t("ai.plan.reject_confirm")))
         };
-        assert!(o.acts.iter().any(|x| fx.is_reject(x)), "{lang:?}: a stale plan can be rejected");
+        assert!(
+            o.acts.iter().any(|x| fx.is_reject(x)),
+            "{lang:?}: a stale plan can be rejected"
+        );
         same(&fx.ed, &moved, &format!("{lang:?}: Reject while stale"));
     }
 }
@@ -951,7 +1147,10 @@ fn a_fresh_draft_is_armed_without_a_stale_reason() {
             assert!(!drawn(&s, &cat.t(key)), "{at}: no {key} note");
         }
         let o = drv.click(&fx.ed, &f, centre(apply_btn(&s)));
-        assert!(o.acts.iter().any(|x| fx.is_apply(x)), "{at}: an armed Apply asks for the run");
+        assert!(
+            o.acts.iter().any(|x| fx.is_apply(x)),
+            "{at}: an armed Apply asks for the run"
+        );
     });
 }
 
@@ -972,7 +1171,10 @@ fn a_stale_draft_cannot_apply() {
         let a = apply_btn(&s);
         assert!(!a.enabled, "{at}: Apply is greyed");
         let o = drv.click(&fx.ed, &f, centre(a));
-        assert!(!o.acts.iter().any(|x| fx.is_apply(x)), "{at}: a greyed Apply asks for nothing");
+        assert!(
+            !o.acts.iter().any(|x| fx.is_apply(x)),
+            "{at}: a greyed Apply asks for nothing"
+        );
         // the executor refuses on its own too, and writes nothing
         let err = fx.run_apply().expect_err("a stale draft is refused");
         if kind == Kind::Plan {
@@ -988,7 +1190,10 @@ fn a_stale_draft_cannot_apply() {
             let s = drv.frame(&fx.ed, &f, vec![]);
             drv.click(&fx.ed, &f, text_pos(&s, &cat.t("ai.plan.reject_confirm")))
         };
-        assert!(o.acts.iter().any(|x| fx.is_reject(x)), "{at}: a stale draft can be rejected");
+        assert!(
+            o.acts.iter().any(|x| fx.is_reject(x)),
+            "{at}: a stale draft can be rejected"
+        );
         same(&fx.ed, &moved, &format!("{at}: Reject while stale"));
     });
 }
@@ -996,14 +1201,28 @@ fn a_stale_draft_cannot_apply() {
 fn lab(c: egui::Color32) -> [f32; 3] {
     let lin = |v: u8| {
         let s = v as f32 / 255.0;
-        if s > 0.04045 { ((s + 0.055) / 1.055).powf(2.4) } else { s / 12.92 }
+        if s > 0.04045 {
+            ((s + 0.055) / 1.055).powf(2.4)
+        } else {
+            s / 12.92
+        }
     };
     let (r, g, b) = (lin(c.r()), lin(c.g()), lin(c.b()));
     let x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047;
     let y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     let z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
-    let t = |v: f32| if v > 0.008856 { v.cbrt() } else { 7.787 * v + 16.0 / 116.0 };
-    [116.0 * t(y) - 16.0, 500.0 * (t(x) - t(y)), 200.0 * (t(y) - t(z))]
+    let t = |v: f32| {
+        if v > 0.008856 {
+            v.cbrt()
+        } else {
+            7.787 * v + 16.0 / 116.0
+        }
+    };
+    [
+        116.0 * t(y) - 16.0,
+        500.0 * (t(x) - t(y)),
+        200.0 * (t(y) - t(z)),
+    ]
 }
 
 #[test]

@@ -65,7 +65,9 @@ pub fn demo(app: &mut EditorApp, id: &str) -> Result<(), String> {
         "A2" => {
             grids(app, &[0.0, 6.0, 12.0, 18.0], &[0.0, 6.0, 12.0]);
             arm(&mut app.ed, Kind::StructColumn, lang);
-            crate::interact::sessions::model_tool::with(&mut app.ed, |ed, a| super::column::at_grids(ed, a));
+            crate::interact::sessions::model_tool::with(&mut app.ed, |ed, a| {
+                super::column::at_grids(ed, a)
+            });
             frame(app, v2(9.0, 6.0), 38.0);
             app.ed.handle(Event::Move(v2(21.0, 9.1)));
         }
@@ -110,7 +112,9 @@ pub fn demo(app: &mut EditorApp, id: &str) -> Result<(), String> {
         "M1" => {
             rect_walls(app, v2(0.0, 0.0), v2(8.0, 5.0));
             frame(app, v2(4.0, 2.5), 70.0);
-            app.plan.b.start_measure(crate::edit3d::measure_saved::Mode::Clear, &mut app.ed);
+            app.plan
+                .b
+                .start_measure(crate::edit3d::measure_saved::Mode::Clear, &mut app.ed);
             if let Some(m) = &mut app.plan.b.ms {
                 m.click(&mut app.ed, v2(2.0, 0.1), 0.5);
                 m.click(&mut app.ed, v2(6.0, 4.9), 0.5);

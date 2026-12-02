@@ -7,10 +7,10 @@ pub mod bcf;
 pub mod bridge;
 pub mod cobie;
 pub mod compimport;
+pub mod contract;
 pub mod drawing_model;
 pub mod dwg;
 pub mod dxf;
-pub mod contract;
 #[cfg(feature = "link")]
 pub mod elements_parquet;
 pub mod exact;
@@ -18,7 +18,6 @@ pub mod fsutil;
 pub mod gltf;
 pub mod ifc;
 pub mod import_summary;
-pub mod words;
 pub mod job;
 pub mod logo;
 #[cfg(any(test, feature = "dxf-write"))]
@@ -30,17 +29,18 @@ pub mod pdf;
 pub mod plan_image;
 pub mod provenance;
 pub mod requirements;
+pub mod revision;
 #[doc(hidden)]
 pub mod ru_fixtures;
-pub mod revision;
 pub mod sheets;
 pub mod step;
 pub mod stl;
 pub mod svg;
-pub mod takeoff;
 pub mod table_csv;
+pub mod takeoff;
 pub mod threemf;
 pub mod topo;
+pub mod words;
 pub mod xlsx;
 
 use std::path::Path;

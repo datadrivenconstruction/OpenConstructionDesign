@@ -10,7 +10,9 @@ use super::create::Kind;
 use super::plane::WorkPlane;
 use super::Key3;
 use crate::editor::Editor;
-use crate::interact::{Btn, Feat, HostHit, Input, Interaction, Key, Mods, Pointer, Scope, ScopeKind, Target};
+use crate::interact::{
+    Btn, Feat, HostHit, Input, Interaction, Key, Mods, Pointer, Scope, ScopeKind, Target,
+};
 use ddc_geom::V3;
 use ddc_render::glam::Vec3;
 
@@ -35,7 +37,10 @@ pub fn on_level(wp: &WorkPlane) -> bool {
 /// 3D view's own bridge session: its pointer and keys come from the 3D view.
 pub fn live(ed: &Editor) -> bool {
     !crate::interact::sessions::view3d::running(ed)
-        && matches!(ed.ix.scope().kind(), ScopeKind::Drafting | ScopeKind::Placing | ScopeKind::Moving)
+        && matches!(
+            ed.ix.scope().kind(),
+            ScopeKind::Drafting | ScopeKind::Placing | ScopeKind::Moving
+        )
 }
 
 /// `live` and clicks are points of the tool; a modify session still collecting its selection
@@ -49,7 +54,9 @@ pub fn takes_pointer(ed: &Editor) -> bool {
 /// (`base_z`, model elevation), so a click above the level lands where the cursor is.
 pub fn plane_for(ed: &Editor, own: WorkPlane, base_z: Option<f64>) -> WorkPlane {
     if live(ed) {
-        let z = base_z.filter(|_| points(ed) > 0).map_or(0.0, |z| z - ed.elevation);
+        let z = base_z
+            .filter(|_| points(ed) > 0)
+            .map_or(0.0, |z| z - ed.elevation);
         WorkPlane::level(ed.level, z as f32)
     } else {
         own
@@ -59,11 +66,23 @@ pub fn plane_for(ed: &Editor, own: WorkPlane, base_z: Option<f64>) -> WorkPlane 
 /// What the running move, copy, rotate or draw-mirror session would do with its selection at
 /// the cursor, for the 3D ghost: the picked targets, the transform in scene coordinates (`z0` is
 /// the active level's elevation) and, for a move, the vector line with its length.
-pub fn ghost(ed: &Editor, z0: f64, base_z: Option<f64>) -> Option<(Vec<super::pick::Target>, super::xform::Xform, Option<(Vec3, Vec3, f32)>)> {
-    use crate::modify_tools::Op;
+pub fn ghost(
+    ed: &Editor,
+    z0: f64,
+    base_z: Option<f64>,
+) -> Option<(
+    Vec<super::pick::Target>,
+    super::xform::Xform,
+    Option<(Vec3, Vec3, f32)>,
+)> {
     use super::xform::Xform;
+    use crate::modify_tools::Op;
     let t = crate::interact::sessions::modify::tool(ed).filter(|t| !t.selecting)?;
-    let ts: Vec<_> = t.targets.iter().filter_map(|s| super::pick::Target::from_sel(*s)).collect();
+    let ts: Vec<_> = t
+        .targets
+        .iter()
+        .filter_map(|s| super::pick::Target::from_sel(*s))
+        .collect();
     let apply = t.xf(ed)?;
     let zs = (base_z.unwrap_or(z0) - z0) as f32;
     let at = |p: ddc_geom::V2| Vec3::new(p.x as f32, p.y as f32, zs);
@@ -72,13 +91,24 @@ pub fn ghost(ed: &Editor, z0: f64, base_z: Option<f64>) -> Option<(Vec<super::pi
         (Op::Move | Op::Copy, [p0]) => {
             let d = apply(o) - o;
             let (a, b) = (at(*p0), at(*p0 + d));
-            return Some((ts, Xform::Move(Vec3::new(d.x as f32, d.y as f32, 0.0)), Some((a, b, d.len() as f32))));
+            return Some((
+                ts,
+                Xform::Move(Vec3::new(d.x as f32, d.y as f32, 0.0)),
+                Some((a, b, d.len() as f32)),
+            ));
         }
         (Op::Rotate, [c, _]) => {
             let u = apply(*c + ddc_geom::v2(1.0, 0.0)) - apply(*c);
-            Xform::Rotate { pivot: at(*c), axis: Vec3::Z, angle: u.y.atan2(u.x) as f32 }
+            Xform::Rotate {
+                pivot: at(*c),
+                axis: Vec3::Z,
+                angle: u.y.atan2(u.x) as f32,
+            }
         }
-        (Op::MirrorDraw | Op::Mirror, [a]) => Xform::Mirror { a: at(*a), b: at(t.cursor) },
+        (Op::MirrorDraw | Op::Mirror, [a]) => Xform::Mirror {
+            a: at(*a),
+            b: at(t.cursor),
+        },
         _ => return None,
     };
     Some((ts, x, None))
@@ -87,7 +117,8 @@ pub fn ghost(ed: &Editor, z0: f64, base_z: Option<f64>) -> Option<(Vec<super::pi
 /// Points the person has clicked in the running modify session: the center a rotation starts
 /// with (the selection's own, or put under the cursor with Space) is not one of them.
 pub fn points(ed: &Editor) -> usize {
-    let own = |t: &crate::modify_tools::ModTool| usize::from(t.op == crate::modify_tools::Op::Rotate);
+    let own =
+        |t: &crate::modify_tools::ModTool| usize::from(t.op == crate::modify_tools::Op::Rotate);
     crate::interact::sessions::modify::tool(ed).map_or(0, |t| t.pts.len().saturating_sub(own(t)))
 }
 
@@ -110,7 +141,13 @@ pub fn on_face(mut p: Pointer, hit: Option<(V3, V3, Option<Target>)>) -> Pointer
         return p;
     }
     p.plane.origin = at;
-    p.host = host.map(|target| HostHit { target, feat: Feat::Face, p: at, n, axis: at });
+    p.host = host.map(|target| HostHit {
+        target,
+        feat: Feat::Face,
+        p: at,
+        n,
+        axis: at,
+    });
     p
 }
 

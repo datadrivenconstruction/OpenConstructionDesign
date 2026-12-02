@@ -124,27 +124,71 @@ pub(super) fn props_window(
                 let th = ddc_ui::theme::of(ui.ctx());
                 let th = &*th;
                 let bad_number = number_block(ed, ru, p.id, &p.def.number).is_some();
-                text_row(ui, th, tr(ru, "shv.number"), "sheet.props.number", &mut p.def.number, "", bad_number);
-                text_row(ui, th, tr(ru, "shv.name_2"), "sheet.props.name", &mut p.def.name, "", false);
+                text_row(
+                    ui,
+                    th,
+                    tr(ru, "shv.number"),
+                    "sheet.props.number",
+                    &mut p.def.number,
+                    "",
+                    bad_number,
+                );
+                text_row(
+                    ui,
+                    th,
+                    tr(ru, "shv.name_2"),
+                    "sheet.props.name",
+                    &mut p.def.name,
+                    "",
+                    false,
+                );
                 let mut at = PAPERS.iter().position(|s| *s == p.def.paper).unwrap_or(0);
                 let size = paper_note(&p.def.paper, p.def.landscape, ru);
-                if pick_row(ui, th, tr(ru, "shv.paper"), "sheet.paper", &mut at, &PAPERS, &size) {
+                if pick_row(
+                    ui,
+                    th,
+                    tr(ru, "shv.paper"),
+                    "sheet.paper",
+                    &mut at,
+                    &PAPERS,
+                    &size,
+                ) {
                     p.def.paper = PAPERS[at].to_string();
                 }
                 let orient = [tr(ru, "shv.landscape_2"), tr(ru, "shv.portrait_2")];
                 let mut at = usize::from(!p.def.landscape);
-                if pick_row(ui, th, tr(ru, "sheet_props.orientation"), "sheet.orient", &mut at, &orient, "") {
+                if pick_row(
+                    ui,
+                    th,
+                    tr(ru, "sheet_props.orientation"),
+                    "sheet.orient",
+                    &mut at,
+                    &orient,
+                    "",
+                ) {
                     p.def.landscape = at == 0;
                 }
                 let stds = ["ISO 7200", tr(ru, "shv.gost_r_21_101")];
                 let mut at = usize::from(p.def.standard == "gost");
-                if pick_row(ui, th, tr(ru, "shv.title_block"), "sheet.std", &mut at, &stds, "") {
+                if pick_row(
+                    ui,
+                    th,
+                    tr(ru, "shv.title_block"),
+                    "sheet.std",
+                    &mut at,
+                    &stds,
+                    "",
+                ) {
                     p.def.standard = if at == 1 { "gost" } else { "iso" }.to_string();
                 }
                 widgets::section(ui, th, tr(ru, "shv.title_block_fields"), |ui| {
                     for (k, label) in stamp_fields(&p.def.standard, ru) {
                         let v = p.def.fields.entry(k.to_string()).or_default();
-                        let hint = if AUTO.contains(&k) { tr(ru, "shv.auto") } else { "" };
+                        let hint = if AUTO.contains(&k) {
+                            tr(ru, "shv.auto")
+                        } else {
+                            ""
+                        };
                         text_row(ui, th, label, &format!("sheet.props.f.{k}"), v, hint, false);
                     }
                 });
@@ -225,7 +269,9 @@ pub(super) fn rev_cols(ru: bool) -> [Column<'static>; 4] {
     [
         Column::text(tr(ru, "shv.rev")).fill(0.9).sortable(false),
         Column::text(tr(ru, "shv.date")).fill(1.3).sortable(false),
-        Column::text(tr(ru, "shv.description")).fill(2.8).sortable(false),
+        Column::text(tr(ru, "shv.description"))
+            .fill(2.8)
+            .sortable(false),
         Column::text(tr(ru, "shv.by")).fill(1.4).sortable(false),
     ]
 }
@@ -270,10 +316,42 @@ fn revisions_block(ui: &mut egui::Ui, th: &Theme, ru: bool, p: &mut Props) {
     if let Some(i) = p.sel.filter(|i| *i < p.revs.len()) {
         ui.add_space(space::XS);
         let r = &mut p.revs[i];
-        text_row(ui, th, tr(ru, "shv.rev"), "sheet.props.r.mark", &mut r.mark, "", false);
-        text_row(ui, th, tr(ru, "shv.date"), "sheet.props.r.date", &mut r.date, "", false);
-        text_row(ui, th, tr(ru, "shv.description"), "sheet.props.r.desc", &mut r.description, "", false);
-        text_row(ui, th, tr(ru, "shv.by"), "sheet.props.r.by", &mut r.author, "", false);
+        text_row(
+            ui,
+            th,
+            tr(ru, "shv.rev"),
+            "sheet.props.r.mark",
+            &mut r.mark,
+            "",
+            false,
+        );
+        text_row(
+            ui,
+            th,
+            tr(ru, "shv.date"),
+            "sheet.props.r.date",
+            &mut r.date,
+            "",
+            false,
+        );
+        text_row(
+            ui,
+            th,
+            tr(ru, "shv.description"),
+            "sheet.props.r.desc",
+            &mut r.description,
+            "",
+            false,
+        );
+        text_row(
+            ui,
+            th,
+            tr(ru, "shv.by"),
+            "sheet.props.r.by",
+            &mut r.author,
+            "",
+            false,
+        );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let ctx = ui.ctx().clone();
             let tip = tr(ru, "sheet_props.rev.delete");
@@ -289,7 +367,10 @@ fn revisions_block(ui: &mut egui::Ui, th: &Theme, ru: bool, p: &mut Props) {
         p.revs.remove(i);
         p.sel = None;
     }
-    if widgets::Button::quiet(tr(ru, "shv.revision")).show(ui, th).clicked() {
+    if widgets::Button::quiet(tr(ru, "shv.revision"))
+        .show(ui, th)
+        .clicked()
+    {
         p.revs.push(Revision {
             mark: (p.revs.len() + 1).to_string(),
             ..Default::default()
@@ -299,12 +380,7 @@ fn revisions_block(ui: &mut egui::Ui, th: &Theme, ru: bool, p: &mut Props) {
 }
 
 /// Why OK is off for this number (empty, or used by another sheet), in the UI language.
-pub(super) fn number_block(
-    ed: &Editor,
-    ru: bool,
-    id: Option<i64>,
-    number: &str,
-) -> Option<String> {
+pub(super) fn number_block(ed: &Editor, ru: bool, id: Option<i64>, number: &str) -> Option<String> {
     let number = number.trim();
     if number.is_empty() {
         return Some(msg(ru, "sheets.err.no_number", &[]));

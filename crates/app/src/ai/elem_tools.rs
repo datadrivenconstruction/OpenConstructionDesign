@@ -16,16 +16,27 @@ use serde_json::{json, Value as J};
 
 /// `wall:12`, `door:5` or `n3` style references of any family: the family and the row id.
 pub(super) fn elem_of(c: &Core, a: &J) -> Result<(&'static Family, i64), String> {
-    let text = a["ref"].as_str().ok_or("ref must be text such as wall:12")?.trim();
-    let (word, n) = text.split_once(':').ok_or("ref must be table:id such as wall:12")?;
+    let text = a["ref"]
+        .as_str()
+        .ok_or("ref must be text such as wall:12")?
+        .trim();
+    let (word, n) = text
+        .split_once(':')
+        .ok_or("ref must be table:id such as wall:12")?;
     let word = word.trim();
     let f = by_table(word)
         .or_else(|| norm_cat(word).and_then(|c| by_table(table_of(c))))
         .ok_or_else(|| format!("unknown element kind: {}", fmt::text(word)))?;
     let n = n.trim();
     let id = match n.strip_prefix('n').map(str::parse::<u32>) {
-        Some(Ok(slot)) => *c.plan.slots.get(&slot).ok_or_else(|| format!("no new element n{slot}"))?,
-        _ => n.parse::<i64>().map_err(|_| format!("bad id: {}", fmt::text(n)))?,
+        Some(Ok(slot)) => *c
+            .plan
+            .slots
+            .get(&slot)
+            .ok_or_else(|| format!("no new element n{slot}"))?,
+        _ => n
+            .parse::<i64>()
+            .map_err(|_| format!("bad id: {}", fmt::text(n)))?,
     };
     Ok((f, id))
 }
@@ -70,10 +81,18 @@ pub fn elem_describe(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
     o.put("ref", &json!(format!("{}:{id}", f.table)));
     match f.set_type {
         Cap::Yes(_) => {
-            let types = m.elem_type_options(f.table, id).map_err(|e| e.to_string())?;
-            let names: Vec<J> = types.iter().map(|t| json!({ "id": t.r.id, "name": fmt::text(&t.name) })).collect();
+            let types = m
+                .elem_type_options(f.table, id)
+                .map_err(|e| e.to_string())?;
+            let names: Vec<J> = types
+                .iter()
+                .map(|t| json!({ "id": t.r.id, "name": fmt::text(&t.name) }))
+                .collect();
             o.put("types", &J::Array(names));
-            o.put("type_users", &json!(m.elem_type_users(f.table, id).map_err(|e| e.to_string())?));
+            o.put(
+                "type_users",
+                &json!(m.elem_type_users(f.table, id).map_err(|e| e.to_string())?),
+            );
         }
         Cap::No(_) => {
             o.put("types", &json!("this kind has no types"));
@@ -85,34 +104,56 @@ pub fn elem_describe(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
 }
 
 fn scope_of(a: &J) -> Result<TypeScope, String> {
-    let name = a["new_type_name"].as_str().map(str::trim).filter(|s| !s.is_empty());
+    let name = a["new_type_name"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
     match (a["scope"].as_str().unwrap_or("auto"), name) {
         ("auto", None) => Ok(TypeScope::Auto),
         ("all", None) => Ok(TypeScope::All),
         ("new_type", Some(n)) => Ok(TypeScope::NewType(n.to_string())),
         ("new_type", None) => Err("scope new_type needs new_type_name".into()),
         (_, Some(_)) => Err("new_type_name goes with scope new_type".into()),
-        (s, None) => Err(format!("scope must be auto, all or new_type, not {}", fmt::text(s))),
+        (s, None) => Err(format!(
+            "scope must be auto, all or new_type, not {}",
+            fmt::text(s)
+        )),
     }
 }
 
 pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let (f, id) = elem_of(c, a)?;
-    let name = a["name"].as_str().ok_or("name must be text")?.trim().to_string();
+    let name = a["name"]
+        .as_str()
+        .ok_or("name must be text")?
+        .trim()
+        .to_string();
     let value = a["value"].as_str().ok_or("value must be text")?.to_string();
     let scope = scope_of(a)?;
-    let Cap::Yes(_) = f.set_param else { return Err(format!("{} parameters cannot be set", f.table)) };
+    let Cap::Yes(_) = f.set_param else {
+        return Err(format!("{} parameters cannot be set", f.table));
+    };
     let rows = list(c, f, id)?;
-    let row = rows
-        .iter()
-        .find(|r| r.name == name)
-        .ok_or_else(|| format!("{}:{id} has no parameter {}; elem_describe lists them", f.table, fmt::text(&name)))?;
+    let row = rows.iter().find(|r| r.name == name).ok_or_else(|| {
+        format!(
+            "{}:{id} has no parameter {}; elem_describe lists them",
+            f.table,
+            fmt::text(&name)
+        )
+    })?;
     if !row.editable {
-        let why = if row.formula { "it is computed by a family formula" } else { "it is edited by the kind's own tools" };
+        let why = if row.formula {
+            "it is computed by a family formula"
+        } else {
+            "it is edited by the kind's own tools"
+        };
         return Err(format!("{} cannot be set: {why}", fmt::text(&name)));
     }
     if !row.instance && scope == TypeScope::Auto {
-        let users = c.ed.model.elem_type_users(f.table, id).map_err(|e| e.to_string())?;
+        let users =
+            c.ed.model
+                .elem_type_users(f.table, id)
+                .map_err(|e| e.to_string())?;
         if users > 1 {
             return Err(format!(
                 "{} is a type value shared by {users} elements: ask the person whether to change all \
@@ -121,7 +162,18 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             ));
         }
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemSet { table: f.table, id, name, value, scope }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::ElemSet {
+            table: f.table,
+            id,
+            name,
+            value,
+            scope,
+        }),
+    )
 }
 
 pub fn elem_set_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -129,19 +181,44 @@ pub fn elem_set_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     if let Cap::No(_) = f.set_type {
         return Err(format!("{} has no types", f.table));
     }
-    let new_name = a["new_type_name"].as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+    let new_name = a["new_type_name"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
     let to = match (a["type"].as_str().map(str::trim), &new_name) {
         (Some(_), Some(_)) => return Err("give type or new_type_name, not both".into()),
-        (None, None) => return Err("give type (name or id from elem_describe) or new_type_name".into()),
+        (None, None) => {
+            return Err("give type (name or id from elem_describe) or new_type_name".into())
+        }
         (None, Some(_)) => None,
         (Some(t), None) => {
-            let types = c.ed.model.elem_type_options(f.table, id).map_err(|e| e.to_string())?;
+            let types =
+                c.ed.model
+                    .elem_type_options(f.table, id)
+                    .map_err(|e| e.to_string())?;
             let hit = types
                 .iter()
                 .find(|x| x.name == t || t.parse::<i64>().ok() == Some(x.r.id))
-                .ok_or_else(|| format!("no type {} for {}:{id}; elem_describe lists them", fmt::text(t), f.table))?;
+                .ok_or_else(|| {
+                    format!(
+                        "no type {} for {}:{id}; elem_describe lists them",
+                        fmt::text(t),
+                        f.table
+                    )
+                })?;
             Some(hit.r.id)
         }
     };
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemType { table: f.table, id, to, new_name }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::ElemType {
+            table: f.table,
+            id,
+            to,
+            new_name,
+        }),
+    )
 }

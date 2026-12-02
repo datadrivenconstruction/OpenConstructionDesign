@@ -9,7 +9,7 @@
 //! written into the cell, never a panic.
 
 use super::{col, Col, Edit, Kind, Row, Table, Val};
-use ddc_geom::component::expr::{self, Code, Cx, Dialect, Dim, Fail, Q, NUMBER};
+use ddc_geom::component::expr::{self, Code, Cx, Dialect, Dim, Fail, NUMBER, Q};
 pub use ddc_geom::component::expr::{MAX_DEPTH, MAX_LEN};
 
 /// Aggregates take one column: `sum` and `avg` of the row's group, `total` of all rows.
@@ -40,10 +40,7 @@ pub fn parse(src: &str, cols: &[Col]) -> Result<Expr, String> {
         return Err(crate::tr("sch.f.empty", &[]));
     }
     let e = expr::parse_in(src, Dialect::Sheet).map_err(|e| parse_msg(&e))?;
-    let mut lo = Lower {
-        cols,
-        aggs: vec![],
-    };
+    let mut lo = Lower { cols, aggs: vec![] };
     let e = lo.go(&e)?;
     Ok(Expr { e, aggs: lo.aggs })
 }
@@ -136,8 +133,9 @@ fn cell(r: &Row, j: usize) -> Result<f64, String> {
     match r.vals.get(j) {
         Some(Val::N(x)) => Ok(*x),
         Some(Val::T(s)) if s.trim().is_empty() => Ok(0.0),
-        Some(Val::T(s)) => ddc_model::parse_stored(s)
-            .ok_or_else(|| crate::tr("sch.f.not_number", &[("s", s)])),
+        Some(Val::T(s)) => {
+            ddc_model::parse_stored(s).ok_or_else(|| crate::tr("sch.f.not_number", &[("s", s)]))
+        }
         None => Err(crate::tr("sch.f.no_value", &[])),
     }
 }
@@ -218,7 +216,11 @@ impl Expr {
         let env = |n: &str| -> Result<Q, Fail> {
             let (f, j) = split(n);
             let k = cols.get(j).map_or(Kind::Num, |c| c.kind);
-            let d = if f == Some("count") { NUMBER } else { col_dim(k) };
+            let d = if f == Some("count") {
+                NUMBER
+            } else {
+                col_dim(k)
+            };
             Ok(Q { v: 1.0, d })
         };
         let cx = Cx {
@@ -415,7 +417,10 @@ mod tests {
         assert!(errs[2].is_some() && errs[0].is_none());
         // interface language is a process global another test may switch: accept either
         let t = &tb.cols[5].title;
-        assert!(t == "\u{424}\u{43e}\u{440}\u{43c}\u{443}\u{43b}\u{430} 3" || t == "Formula 3", "{t}");
+        assert!(
+            t == "\u{424}\u{43e}\u{440}\u{43c}\u{443}\u{43b}\u{430} 3" || t == "Formula 3",
+            "{t}"
+        );
     }
 
     /// `msg` is the catalog text `key` in either interface language (the language is a process

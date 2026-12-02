@@ -37,7 +37,10 @@ fn read_back(p: &std::path::Path, tb: &Table) -> ReadSheet {
 fn col_of(s: &ReadSheet, tb: &Table, key: &str) -> usize {
     let k = tb.cols.iter().position(|c| c.key == key).unwrap();
     let h = header(&tb.cols[k], Units::Metric);
-    s.grid[0].iter().position(|c| matches!(c, SheetCell::Text(t) if *t == h)).unwrap()
+    s.grid[0]
+        .iter()
+        .position(|c| matches!(c, SheetCell::Text(t) if *t == h))
+        .unwrap()
 }
 
 fn text_col(s: &ReadSheet, tb: &Table) -> usize {
@@ -46,7 +49,10 @@ fn text_col(s: &ReadSheet, tb: &Table) -> usize {
 }
 
 fn row_of(s: &ReadSheet, id: i64) -> usize {
-    s.grid.iter().position(|r| r.first() == Some(&SheetCell::Num(id as f64))).unwrap()
+    s.grid
+        .iter()
+        .position(|r| r.first() == Some(&SheetCell::Num(id as f64)))
+        .unwrap()
 }
 
 /// Every value of every row, by element and column key (debug text: NaN equals NaN).
@@ -80,7 +86,10 @@ fn schedule_xlsx_error_cell_refused() {
     let got = (r.col, r.why.clone(), r.text.as_str());
     assert_eq!(got, (jt as u32 + 1, Why::FormulaError, "#REF!"));
     let line = r.line(&s.name);
-    assert!(line.contains(&cell_ref(&s.name, ra as u32 + 1, jt as u32 + 1)), "{line}");
+    assert!(
+        line.contains(&cell_ref(&s.name, ra as u32 + 1, jt as u32 + 1)),
+        "{line}"
+    );
     let o = apply(&mut e, &tb, &pl);
     assert_eq!(o.done, 0);
     assert_eq!(o.bad, 2, "error cells count as skipped");
@@ -99,10 +108,21 @@ fn schedule_xlsx_uncalculated_formula_not_a_clear() {
     s.grid[ra][jh] = SheetCell::Uncalc("=2+3".into());
     let pl = plan_sheet(&e, &tb, Units::Metric, &s, key_of(&p).as_ref()).unwrap();
     assert_eq!((pl.changed(), pl.errors), (0, 2), "{:?}", pl.refusals);
-    assert!(pl.refusals.iter().all(|r| r.why == Why::Uncalculated), "{:?}", pl.refusals);
-    assert!(pl.refusals.iter().any(|r| r.text == "=2+3"), "the formula is shown");
+    assert!(
+        pl.refusals.iter().all(|r| r.why == Why::Uncalculated),
+        "{:?}",
+        pl.refusals
+    );
+    assert!(
+        pl.refusals.iter().any(|r| r.text == "=2+3"),
+        "the formula is shown"
+    );
     apply(&mut e, &tb, &pl);
-    assert_eq!(values(&e), before, "a formula without a result is never a blank");
+    assert_eq!(
+        values(&e),
+        before,
+        "a formula without a result is never a blank"
+    );
     let _ = std::fs::remove_file(&p);
 }
 
@@ -119,7 +139,12 @@ fn formula_result_is_not_an_edit() {
     s.formulas.insert((ra, jh));
     let pl = plan_sheet(&e, &tb, Units::Metric, &s, key_of(&p).as_ref()).unwrap();
     assert_eq!((pl.changed(), pl.formulas), (0, 1), "{:?}", pl.refusals);
-    assert_eq!(pl.refusals.len(), 1, "an equal result is unchanged: {:?}", pl.refusals);
+    assert_eq!(
+        pl.refusals.len(),
+        1,
+        "an equal result is unchanged: {:?}",
+        pl.refusals
+    );
     assert_eq!(pl.refusals[0].why, Why::Formula);
     apply(&mut e, &tb, &pl);
     assert_eq!(values(&e), before);
@@ -135,8 +160,16 @@ fn error_in_the_id_column_names_no_element() {
     s.grid[ra][0] = SheetCell::Error("#REF!".into());
     s.grid[ra][jl] = SheetCell::Num(9000.0);
     let pl = plan_sheet(&e, &tb, Units::Metric, &s, key_of(&p).as_ref()).unwrap();
-    assert_eq!((pl.changed(), pl.errors, pl.unknown_ids), (0, 1, 0), "{:?}", pl.refusals);
-    assert_eq!((pl.refusals[0].col, pl.refusals[0].why.clone()), (1, Why::FormulaError));
+    assert_eq!(
+        (pl.changed(), pl.errors, pl.unknown_ids),
+        (0, 1, 0),
+        "{:?}",
+        pl.refusals
+    );
+    assert_eq!(
+        (pl.refusals[0].col, pl.refusals[0].why.clone()),
+        (1, Why::FormulaError)
+    );
     let _ = std::fs::remove_file(&p);
 }
 
@@ -149,17 +182,32 @@ fn error_refusal_text_en_ru() {
         text: "#REF!".into(),
         why: Why::FormulaError,
     };
-    let lines: Vec<String> =
-        [false, true].iter().map(|&ru| crate::with_test_lang(ru, || r.line("Walls"))).collect();
+    let lines: Vec<String> = [false, true]
+        .iter()
+        .map(|&ru| crate::with_test_lang(ru, || r.line("Walls")))
+        .collect();
     for (ru, line) in [false, true].iter().zip(&lines) {
-        assert!(line.contains("Walls!D7") && line.contains("#REF!"), "{line}");
-        assert!(line.contains(&crate::tr_lang(*ru, "sched_import.why_error", &[])), "{line}");
+        assert!(
+            line.contains("Walls!D7") && line.contains("#REF!"),
+            "{line}"
+        );
+        assert!(
+            line.contains(&crate::tr_lang(*ru, "sched_import.why_error", &[])),
+            "{line}"
+        );
     }
     assert_ne!(lines[0], lines[1]);
-    let u = Refusal { why: Why::Uncalculated, text: "=2+3".into(), ..r };
+    let u = Refusal {
+        why: Why::Uncalculated,
+        text: "=2+3".into(),
+        ..r
+    };
     for ru in [false, true] {
         let line = crate::with_test_lang(ru, || u.line("Walls"));
-        assert!(line.contains(&crate::tr_lang(ru, "sched_import.why_uncalc", &[])), "{line}");
+        assert!(
+            line.contains(&crate::tr_lang(ru, "sched_import.why_uncalc", &[])),
+            "{line}"
+        );
     }
 }
 
@@ -179,7 +227,10 @@ fn plan_lists_each_cell_before_and_after() {
     assert_eq!((c.row, c.col), (ra as u32 + 1, jl as u32 + 1));
     assert_eq!(c.element, tb.rows[0].id.to_string());
     let k = tb.cols.iter().position(|c| c.key == "len").unwrap();
-    assert_eq!(c.before, fmt(&tb.rows[0].vals[k], Kind::Len, Units::Metric).trim());
+    assert_eq!(
+        c.before,
+        fmt(&tb.rows[0].vals[k], Kind::Len, Units::Metric).trim()
+    );
     assert_eq!(c.after, "7000");
     assert_eq!(c.column, header(&tb.cols[k], Units::Metric));
     let line = c.line(&s.name);
@@ -200,7 +251,11 @@ fn schedule_import_counts_rows_without_id() {
     let at = s.grid.len() as u32;
     s.grid.push(vec![SheetCell::Empty; width]);
     let pl = plan_sheet(&e, &tb, Units::Metric, &s, key_of(&p).as_ref()).unwrap();
-    assert_eq!(pl.no_id_rows, vec![at], "only the typed row, not the totals or a blank row");
+    assert_eq!(
+        pl.no_id_rows,
+        vec![at],
+        "only the typed row, not the totals or a blank row"
+    );
     let line = pl.no_id_line().unwrap();
     assert!(line.contains(&at.to_string()), "{line}");
     assert_eq!(pl.changed(), 0);
@@ -212,23 +267,45 @@ fn totals_row_is_not_a_row_without_id() {
     let e = walls();
     let (tb, p, s) = exported(&e, "tot");
     // the export writes a totals line with a blank Id
-    let blank_id = s.grid.iter().skip(1).filter(|r| r.first().map_or(true, is_blank)).count();
+    let blank_id = s
+        .grid
+        .iter()
+        .skip(1)
+        .filter(|r| r.first().map_or(true, is_blank))
+        .count();
     assert!(blank_id >= 1, "{:?}", s.grid);
     let pl = plan_sheet(&e, &tb, Units::Metric, &s, key_of(&p).as_ref()).unwrap();
     assert!(pl.no_id_rows.is_empty(), "{:?}", pl.no_id_rows);
     assert!(pl.no_id_line().is_none());
     // also with the formulas gone (a book saved as values): the total label marks the line
-    let pl = plan_keyed(&e, &tb, Units::Metric, &s.name, &s.grid, key_of(&p).as_ref()).unwrap();
+    let pl = plan_keyed(
+        &e,
+        &tb,
+        Units::Metric,
+        &s.name,
+        &s.grid,
+        key_of(&p).as_ref(),
+    )
+    .unwrap();
     assert!(pl.no_id_rows.is_empty(), "{:?}", pl.no_id_rows);
     let _ = std::fs::remove_file(&p);
 }
 
 #[test]
 fn many_rows_without_id_are_capped_in_the_line() {
-    let pl = Plan { no_id_rows: (10..30).collect(), ..Plan::default() };
+    let pl = Plan {
+        no_id_rows: (10..30).collect(),
+        ..Plan::default()
+    };
     let line = pl.no_id_line().unwrap();
-    assert!(line.contains("10") && line.contains("17") && !line.contains("18"), "{line}");
-    assert!(line.contains(&crate::tr("sched_import.more", &[("n", "12")])), "{line}");
+    assert!(
+        line.contains("10") && line.contains("17") && !line.contains("18"),
+        "{line}"
+    );
+    assert!(
+        line.contains(&crate::tr("sched_import.more", &[("n", "12")])),
+        "{line}"
+    );
     assert!(line.contains("20"), "the count names all: {line}");
 }
 
@@ -239,7 +316,10 @@ fn resave(p: &std::path::Path, sheet: &str, grid: &[Vec<SheetCell>]) {
         other => TableCell::Text(shown(other)),
     };
     let headers: Vec<String> = grid[0].iter().map(shown).collect();
-    let rows: Vec<Vec<TableCell>> = grid[1..].iter().map(|r| r.iter().map(to).collect()).collect();
+    let rows: Vec<Vec<TableCell>> = grid[1..]
+        .iter()
+        .map(|r| r.iter().map(to).collect())
+        .collect();
     export_table(p, sheet, &headers, &[], &rows, None).unwrap();
 }
 
@@ -250,8 +330,17 @@ fn full_round_trip_loses_nothing() {
     let before = values(&e);
     // unchanged book: nothing to write, nothing refused, nothing unnamed
     let pl = plan_sheet(&e, &tb, Units::Metric, &s, key_of(&p).as_ref()).unwrap();
-    assert_eq!((pl.changed(), pl.errors, pl.formulas), (0, 0, 0), "{:?}", pl.refusals);
-    assert!(pl.refusals.is_empty() && pl.no_id_rows.is_empty(), "{:?}", pl.refusals);
+    assert_eq!(
+        (pl.changed(), pl.errors, pl.formulas),
+        (0, 0, 0),
+        "{:?}",
+        pl.refusals
+    );
+    assert!(
+        pl.refusals.is_empty() && pl.no_id_rows.is_empty(),
+        "{:?}",
+        pl.refusals
+    );
     assert_eq!(pl.rows, tb.rows.len());
     let rev = e.revision;
     apply(&mut e, &tb, &pl);

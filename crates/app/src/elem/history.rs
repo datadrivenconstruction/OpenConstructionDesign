@@ -10,7 +10,7 @@ use crate::editor::{Editor, OpFn, Sel};
 use crate::shell::EditorApp;
 use crate::units::display_length;
 use crate::{tr, ui_kit};
-use ddc_geom::component::expr::{Q, ANGLE, LENGTH};
+use ddc_geom::component::expr::{ANGLE, LENGTH, Q};
 use ddc_geom::component::Category;
 use ddc_geom::feature::{standard, FeatureOp, Kind as FKind, Kind0, NodeId, Status, Timeline};
 use ddc_model::feature_tl::{feature_args, modifier_kinds};
@@ -78,14 +78,20 @@ pub fn to_family(m: &mut Model, id: i64, name: &str) -> Result<(i64, usize), Err
         .family_timeline(fam)?
         .ok_or_else(|| Error::Invalid(format!("family {name} lost its timeline")))?;
     if back.params != t.params {
-        return Err(Error::Invalid(format!("family {name} does not carry the timeline parameters")));
+        return Err(Error::Invalid(format!(
+            "family {name} does not carry the timeline parameters"
+        )));
     }
     Ok((fam, back.params.len()))
 }
 
 /// Runs "Timeline to family" for mass `id` as one undo step and reports in the status bar.
 pub fn run_to_family(ed: &mut Editor, id: i64) {
-    let name = match ed.model.mass(id).and_then(|s| family_name(&ed.model, &s.name)) {
+    let name = match ed
+        .model
+        .mass(id)
+        .and_then(|s| family_name(&ed.model, &s.name))
+    {
         Ok(n) => n,
         Err(e) => {
             ed.status = Some(tr("mass_family.refused", &[("e", e.to_string().as_str())]));
@@ -102,7 +108,10 @@ pub fn run_to_family(ed: &mut Editor, id: i64) {
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => {
             let k = *n.lock().unwrap_or_else(|p| p.into_inner());
-            tr("mass_family.done", &[("name", name.as_str()), ("n", k.to_string().as_str())])
+            tr(
+                "mass_family.done",
+                &[("name", name.as_str()), ("n", k.to_string().as_str())],
+            )
         }
         Err(e) => tr("mass_family.refused", &[("e", e.to_string().as_str())]),
     });
@@ -211,7 +220,10 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
     let Some(t) = s.t else {
         if ui_kit::heading(ui, &tr("features.history", &[])) {
             ui.colored_label(ui_kit::weak(ui), tr("features.plain", &[]));
-            if ddc_ui::widgets::Button::secondary(&tr("features.convert", &[])).show(ui, &th).clicked() {
+            if ddc_ui::widgets::Button::secondary(&tr("features.convert", &[]))
+                .show(ui, &th)
+                .clicked()
+            {
                 commit(ed, id, TlEdit::Convert);
             }
         }
@@ -238,7 +250,12 @@ fn buf(ui: &egui::Ui, key: egui::Id, rev: u64, init: &str) -> String {
 }
 
 fn params(ui: &mut egui::Ui, ed: &Editor, id: i64, t: &Timeline, todo: &mut Option<TlEdit>) {
-    if !ui_kit::heading_keyed(ui, "features.params", &tr("features.params", &[]), Some(t.params.len())) {
+    if !ui_kit::heading_keyed(
+        ui,
+        "features.params",
+        &tr("features.params", &[]),
+        Some(t.params.len()),
+    ) {
         return;
     }
     let (u, rev) = (ed.tool.units, ed.revision);
@@ -309,8 +326,21 @@ fn arg_label(key: &str) -> String {
 }
 
 const KINDS: &[&str] = &[
-    "sketch", "extrude", "revolve", "sweep", "loft", "boolean", "move", "chamfer", "fillet",
-    "shell", "offset", "push_pull", "push_region", "blend", "draft",
+    "sketch",
+    "extrude",
+    "revolve",
+    "sweep",
+    "loft",
+    "boolean",
+    "move",
+    "chamfer",
+    "fillet",
+    "shell",
+    "offset",
+    "push_pull",
+    "push_region",
+    "blend",
+    "draft",
 ];
 
 fn kind_label(kind: &str) -> String {
@@ -329,7 +359,12 @@ fn features(
     state: &[(NodeId, Status)],
     todo: &mut Option<TlEdit>,
 ) {
-    if !ui_kit::heading_keyed(ui, "features.features", &tr("features.features", &[]), Some(t.nodes.len())) {
+    if !ui_kit::heading_keyed(
+        ui,
+        "features.features",
+        &tr("features.features", &[]),
+        Some(t.nodes.len()),
+    ) {
         return;
     }
     let rev = ed.revision;
@@ -346,79 +381,100 @@ fn features(
                 _ => ui_kit::weak(ui),
             };
             ui.colored_label(c, mark).on_hover_text(why);
-            egui::CollapsingHeader::new(format!("{}  \u{b7} {}", n.name, kind_label(n.kind.name())))
-                .id_salt(("param1.node", id, n.id))
-                .show(ui, |ui| {
-                    ui_kit::props(ui, &format!("param1.args.{id}.{}", n.id), |ui| {
-                        for (key, text, dim) in feature_args(&n.kind) {
-                            let bk = egui::Id::new(("features.arg", id, n.id, key.as_str()));
-                            let mut b = buf(ui, bk, rev, &text);
-                            let tip = match dim.as_str() {
-                                "length" => tr("features.tip.length", &[]),
-                                "angle" => tr("features.tip.angle", &[]),
-                                _ => tr("features.tip.number", &[]),
-                            };
-                            if let Some(v) = ui_kit::kv_edit(ui, &arg_label(&key), &mut b, "", &tip) {
-                                if v != text {
-                                    *todo = Some(TlEdit::Arg(n.id, key.clone(), v));
-                                }
+            egui::CollapsingHeader::new(format!(
+                "{}  \u{b7} {}",
+                n.name,
+                kind_label(n.kind.name())
+            ))
+            .id_salt(("param1.node", id, n.id))
+            .show(ui, |ui| {
+                ui_kit::props(ui, &format!("param1.args.{id}.{}", n.id), |ui| {
+                    for (key, text, dim) in feature_args(&n.kind) {
+                        let bk = egui::Id::new(("features.arg", id, n.id, key.as_str()));
+                        let mut b = buf(ui, bk, rev, &text);
+                        let tip = match dim.as_str() {
+                            "length" => tr("features.tip.length", &[]),
+                            "angle" => tr("features.tip.angle", &[]),
+                            _ => tr("features.tip.number", &[]),
+                        };
+                        if let Some(v) = ui_kit::kv_edit(ui, &arg_label(&key), &mut b, "", &tip) {
+                            if v != text {
+                                *todo = Some(TlEdit::Arg(n.id, key.clone(), v));
                             }
-                            ui.data_mut(|d| d.insert_temp(bk, (rev, b)));
                         }
-                    });
-                    ui.horizontal(|ui| {
-                        if ui
-                            .add_enabled(i > 0, egui::Button::new("\u{25b2}"))
-                            .on_hover_text(tr("features.up", &[]))
-                            .clicked()
-                        {
-                            *todo = Some(TlEdit::Move(n.id, i - 1));
-                        }
-                        if ui
-                            .add_enabled(i < last, egui::Button::new("\u{25bc}"))
-                            .on_hover_text(tr("features.down", &[]))
-                            .clicked()
-                        {
-                            *todo = Some(TlEdit::Move(n.id, i + 1));
-                        }
-                        let mut off = n.suppressed;
-                        if ddc_ui::widgets::checkbox(ui, &th, &mut off, &tr("features.suppress", &[])).changed() {
-                            *todo = Some(TlEdit::Suppress(n.id, off));
-                        }
-                        if ddc_ui::widgets::Button::secondary(&tr("features.roll_here", &[])).show(ui, &th).clicked() {
-                            *todo = Some(TlEdit::Marker(Some(n.id)));
-                        }
-                        if ddc_ui::widgets::Button::secondary(&tr("features.remove", &[])).show(ui, &th).clicked() {
-                            *todo = Some(TlEdit::Remove(n.id));
-                        }
-                    });
-                    if n.kind.class() != Kind0::Sketch {
-                        let add = ddc_ui::widgets::Button::quiet(&tr("mass_family.add_modifier", &[])).small().show(ui, &th);
-                        egui::Popup::menu(&add).show(|ui| {
-                            for (k, free) in modifier_menu() {
-                                let r = ddc_ui::widgets::menu_item_icon(
-                                    ui,
-                                    &th,
-                                    None,
-                                    &kind_label(k),
-                                    "",
-                                    ddc_ui::widgets::MenuTone::Normal,
-                                    free,
-                                );
-                                let r = if free { r } else { r.on_disabled_hover_text(tr("mass_family.needs_faces", &[])) };
-                                if r.clicked() {
-                                    *todo = Some(TlEdit::Modify(n.id, k.to_string()));
-                                    ui.close();
-                                }
-                            }
-                        });
+                        ui.data_mut(|d| d.insert_temp(bk, (rev, b)));
                     }
                 });
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(i > 0, egui::Button::new("\u{25b2}"))
+                        .on_hover_text(tr("features.up", &[]))
+                        .clicked()
+                    {
+                        *todo = Some(TlEdit::Move(n.id, i - 1));
+                    }
+                    if ui
+                        .add_enabled(i < last, egui::Button::new("\u{25bc}"))
+                        .on_hover_text(tr("features.down", &[]))
+                        .clicked()
+                    {
+                        *todo = Some(TlEdit::Move(n.id, i + 1));
+                    }
+                    let mut off = n.suppressed;
+                    if ddc_ui::widgets::checkbox(ui, &th, &mut off, &tr("features.suppress", &[]))
+                        .changed()
+                    {
+                        *todo = Some(TlEdit::Suppress(n.id, off));
+                    }
+                    if ddc_ui::widgets::Button::secondary(&tr("features.roll_here", &[]))
+                        .show(ui, &th)
+                        .clicked()
+                    {
+                        *todo = Some(TlEdit::Marker(Some(n.id)));
+                    }
+                    if ddc_ui::widgets::Button::secondary(&tr("features.remove", &[]))
+                        .show(ui, &th)
+                        .clicked()
+                    {
+                        *todo = Some(TlEdit::Remove(n.id));
+                    }
+                });
+                if n.kind.class() != Kind0::Sketch {
+                    let add = ddc_ui::widgets::Button::quiet(&tr("mass_family.add_modifier", &[]))
+                        .small()
+                        .show(ui, &th);
+                    egui::Popup::menu(&add).show(|ui| {
+                        for (k, free) in modifier_menu() {
+                            let r = ddc_ui::widgets::menu_item_icon(
+                                ui,
+                                &th,
+                                None,
+                                &kind_label(k),
+                                "",
+                                ddc_ui::widgets::MenuTone::Normal,
+                                free,
+                            );
+                            let r = if free {
+                                r
+                            } else {
+                                r.on_disabled_hover_text(tr("mass_family.needs_faces", &[]))
+                            };
+                            if r.clicked() {
+                                *todo = Some(TlEdit::Modify(n.id, k.to_string()));
+                                ui.close();
+                            }
+                        }
+                    });
+                }
+            });
         });
         if i + 1 == marker && marker < t.nodes.len() {
             ui.horizontal(|ui| {
                 ui.colored_label(ui.visuals().warn_fg_color, tr("features.marker", &[]));
-                if ddc_ui::widgets::Button::secondary(&tr("features.roll_end", &[])).show(ui, &th).clicked() {
+                if ddc_ui::widgets::Button::secondary(&tr("features.roll_end", &[]))
+                    .show(ui, &th)
+                    .clicked()
+                {
                     *todo = Some(TlEdit::Marker(None));
                 }
             });
@@ -429,8 +485,8 @@ fn features(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ddc_geom::feature::{Kind, PlaneKind, Shape};
     use crate::units::Units;
+    use ddc_geom::feature::{Kind, PlaneKind, Shape};
 
     fn s(x: &str) -> String {
         x.to_string()
@@ -443,22 +499,28 @@ mod tests {
         t.set_param("Depth", "1m").unwrap();
         t.set_param("Width", "2*Depth").unwrap();
         let sk = t
-            .add("", Kind::Sketch {
-                plane: PlaneKind::Xy,
-                offset: s("0"),
-                shape: Shape::Rect {
-                    cx: s("0"),
-                    cy: s("0"),
-                    w: s("Width"),
-                    h: s("Depth"),
+            .add(
+                "",
+                Kind::Sketch {
+                    plane: PlaneKind::Xy,
+                    offset: s("0"),
+                    shape: Shape::Rect {
+                        cx: s("0"),
+                        cy: s("0"),
+                        w: s("Width"),
+                        h: s("Depth"),
+                    },
                 },
-            })
+            )
             .unwrap();
-        t.add("", Kind::Extrude {
-            sketch: sk,
-            dist: s("3m"),
-            start: s("0"),
-        })
+        t.add(
+            "",
+            Kind::Extrude {
+                sketch: sk,
+                dist: s("3m"),
+                start: s("0"),
+            },
+        )
         .unwrap();
         let id = m.add_mass_timeline(l, "P", t).unwrap();
         (m, id)
@@ -485,10 +547,16 @@ mod tests {
         let (m, id) = model();
         let t = m.mass_timeline(id).unwrap().unwrap();
         let u = Units::Metric;
-        assert_eq!(param_check(&t, "Depth", "1.5m", u), Check::Ok(display_length(1.5, u)));
+        assert_eq!(
+            param_check(&t, "Depth", "1.5m", u),
+            Check::Ok(display_length(1.5, u))
+        );
         assert!(param_check(&t, "Depth", "Width", u).is_err());
         assert!(param_check(&t, "Depth", "2*", u).is_err());
-        assert_eq!(param_check(&t, "Width", "90deg", u), Check::Ok("90.00\u{b0}".into()));
+        assert_eq!(
+            param_check(&t, "Width", "90deg", u),
+            Check::Ok("90.00\u{b0}".into())
+        );
     }
 
     #[test]
@@ -523,13 +591,34 @@ mod tests {
         let n0 = app.ed.undo_len();
         assert!(app.run(TO_FAMILY));
         assert_eq!(app.ed.undo_len(), n0);
-        assert_eq!(app.ed.status.as_deref(), Some(tr("mass_family.no_mass", &[]).as_str()));
+        assert_eq!(
+            app.ed.status.as_deref(),
+            Some(tr("mass_family.no_mass", &[]).as_str())
+        );
         app.ed.selection = vec![Sel::Mass(id)];
         assert!(app.run(TO_FAMILY));
         assert_eq!(app.ed.undo_len(), n0 + 1);
-        let fam = app.ed.model.family_id("Block").unwrap().expect("family made");
-        assert_eq!(app.ed.model.family_timeline(fam).unwrap().unwrap().params.len(), 2);
-        assert!(app.ed.status.as_deref().is_some_and(|s| s.contains("Block")));
+        let fam = app
+            .ed
+            .model
+            .family_id("Block")
+            .unwrap()
+            .expect("family made");
+        assert_eq!(
+            app.ed
+                .model
+                .family_timeline(fam)
+                .unwrap()
+                .unwrap()
+                .params
+                .len(),
+            2
+        );
+        assert!(app
+            .ed
+            .status
+            .as_deref()
+            .is_some_and(|s| s.contains("Block")));
         app.ed.undo();
         assert_eq!(app.ed.model.family_id("Block").unwrap(), None);
     }
@@ -538,7 +627,11 @@ mod tests {
     fn command_has_registry_entry_and_strings_in_both_languages() {
         let reg = ddc_ui::Registry::builtin();
         let c = reg.get(TO_FAMILY).expect("registry entry");
-        assert!(!c.icon.is_empty() && ddc_ui::icons::source(&c.icon).is_some(), "icon {}", c.icon);
+        assert!(
+            !c.icon.is_empty() && ddc_ui::icons::source(&c.icon).is_some(),
+            "icon {}",
+            c.icon
+        );
         for lang in [ddc_ui::i18n::Lang::En, ddc_ui::i18n::Lang::Ru] {
             for k in [
                 "cmd.mass.timeline_family",

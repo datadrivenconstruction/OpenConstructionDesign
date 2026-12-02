@@ -8,18 +8,24 @@ use ddc_model::ParamType;
 
 /// By-key match reasons: (locale key, English template). The texts live in
 /// `crates/ui/data/i18n/<lang>/xlsx_confirm.json`, not in `xl.json`.
-pub const RI1_MANY: (&str, &str) =
-    ("xl.msg.key_match_many", "key matches {} elements; not matched, the row creates a new one");
+pub const RI1_MANY: (&str, &str) = (
+    "xl.msg.key_match_many",
+    "key matches {} elements; not matched, the row creates a new one",
+);
 pub const RI1_TAKEN: (&str, &str) = (
     "xl.msg.key_match_taken",
     "key matches an element used by another row; not matched, the row creates a new one",
 );
-pub const RI1_KEPT: (&str, &str) =
-    ("xl.msg.key_match_kept", "kept: match rejected, row creates a new element");
+pub const RI1_KEPT: (&str, &str) = (
+    "xl.msg.key_match_kept",
+    "kept: match rejected, row creates a new element",
+);
 /// Written by the app (`xlsx_win.rs` UNDECIDED); listed here for the locale check.
 #[cfg(test)]
-pub const RI1_UNDECIDED: (&str, &str) =
-    ("xl.msg.key_match_undecided", "rows matched by name wait for a decision");
+pub const RI1_UNDECIDED: (&str, &str) = (
+    "xl.msg.key_match_undecided",
+    "rows matched by name wait for a decision",
+);
 /// All by-key match reasons, for the locale check.
 #[cfg(test)]
 pub const RI1_REASONS: [(&str, &str); 4] = [RI1_MANY, RI1_TAKEN, RI1_KEPT, RI1_UNDECIDED];
@@ -39,10 +45,14 @@ pub const FORMULA_REASONS: [(&str, &str); 2] = [FORMULA_LEFT, FORMULAS_DROPPED];
 
 /// Rows repeating an element id (a copied row), see `dup.rs`: (locale key, English template).
 /// The texts live in `crates/ui/data/i18n/<lang>/xlsx_dup.json`.
-pub const DUP_SAME: (&str, &str) =
-    ("xl.msg.dup_same", "duplicate id {}: same values as row {}; row ignored");
-pub const DUP_UNCHANGED: (&str, &str) =
-    ("xl.msg.dup_unchanged", "duplicate id {}: unchanged copy of the exported row; row ignored");
+pub const DUP_SAME: (&str, &str) = (
+    "xl.msg.dup_same",
+    "duplicate id {}: same values as row {}; row ignored",
+);
+pub const DUP_UNCHANGED: (&str, &str) = (
+    "xl.msg.dup_unchanged",
+    "duplicate id {}: unchanged copy of the exported row; row ignored",
+);
 pub const DUP_CONFLICT: (&str, &str) = (
     "xl.msg.dup_conflict",
     "id {} is on rows {} with different values; nothing applied for this id",
@@ -52,7 +62,8 @@ pub const DUP_CONFLICT_KEEP: (&str, &str) = (
     "id {} is on rows {} with different values; nothing applied for this id \u{2014} keep one row",
 );
 #[cfg(test)]
-pub const DUP_REASONS: [(&str, &str); 4] = [DUP_SAME, DUP_UNCHANGED, DUP_CONFLICT, DUP_CONFLICT_KEEP];
+pub const DUP_REASONS: [(&str, &str); 4] =
+    [DUP_SAME, DUP_UNCHANGED, DUP_CONFLICT, DUP_CONFLICT_KEEP];
 
 /// Id and sheet rows of a repeated-id refusal that offers "create the copies as new elements".
 pub fn dup_conflict_rows(reason: &str) -> Option<(i64, Vec<u32>)> {
@@ -234,8 +245,14 @@ mod tests {
 
     #[test]
     fn renamed_caption_keeps_both_names() {
-        assert_eq!(column_label("level (read-only)", "level (read-only)"), "level (read-only)");
-        assert_eq!(column_label("Floor", "level (read-only)"), "Floor [level (read-only)]");
+        assert_eq!(
+            column_label("level (read-only)", "level (read-only)"),
+            "level (read-only)"
+        );
+        assert_eq!(
+            column_label("Floor", "level (read-only)"),
+            "Floor [level (read-only)]"
+        );
         assert_eq!(column_label(" ", "kind (read-only)"), "kind (read-only)");
     }
 }

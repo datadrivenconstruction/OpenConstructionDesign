@@ -39,7 +39,11 @@ const SS: usize = 3;
 
 impl Canvas {
     fn new(n: usize) -> Canvas {
-        Canvas { n, a: vec![0.0; n * n], t: vec![0.0; n * n] }
+        Canvas {
+            n,
+            a: vec![0.0; n * n],
+            t: vec![0.0; n * n],
+        }
     }
 
     /// Covers every texel of the box `lo..hi` (picture units) where `inside` gives a tone.
@@ -99,7 +103,10 @@ impl Canvas {
                 return None;
             }
             // ovate: widest a third of the way up, a drawn-out tip
-            let half = (std::f32::consts::PI * s.powf(0.75)).sin().max(0.0).powf(0.85);
+            let half = (std::f32::consts::PI * s.powf(0.75))
+                .sin()
+                .max(0.0)
+                .powf(0.85);
             if c.abs() > half {
                 return None;
             }
@@ -120,7 +127,12 @@ fn broadleaf(seed: u64) -> Canvas {
     let twig = |s: f32| [0.5 + bend * s * s, 0.02 + 0.8 * s];
     let steps = 6;
     for k in 0..steps {
-        c.stroke(twig(k as f32 / steps as f32), twig((k + 1) as f32 / steps as f32), 0.018 * (1.0 - 0.6 * k as f32 / steps as f32), 0.3);
+        c.stroke(
+            twig(k as f32 / steps as f32),
+            twig((k + 1) as f32 / steps as f32),
+            0.018 * (1.0 - 0.6 * k as f32 / steps as f32),
+            0.3,
+        );
     }
     let mut leaves: Vec<([f32; 2], [f32; 2], f32, f32, f32)> = vec![];
     let sprigs = 7;
@@ -131,7 +143,10 @@ fn broadleaf(seed: u64) -> Canvas {
         let ang = sgn * r.r(0.85, 1.4);
         let len = r.r(0.3, 0.42) * (1.0 - 0.4 * s);
         let d = [ang.sin(), ang.cos()];
-        let end = [(at[0] + d[0] * len).clamp(0.12, 0.88), (at[1] + d[1] * len).clamp(0.1, 0.9)];
+        let end = [
+            (at[0] + d[0] * len).clamp(0.12, 0.88),
+            (at[1] + d[1] * len).clamp(0.1, 0.9),
+        ];
         c.stroke(at, end, 0.01, 0.32);
         // leaves along the side twig, alternate, the last one at its end
         let n = 5;
@@ -139,7 +154,12 @@ fn broadleaf(seed: u64) -> Canvas {
             let t = (j as f32 + 1.0) / n as f32;
             let p = [at[0] + (end[0] - at[0]) * t, at[1] + (end[1] - at[1]) * t];
             let out = if j % 2 == 0 { 1.0 } else { -1.0 };
-            let a = (end[1] - at[1]).atan2(end[0] - at[0]) + if j + 1 == n { r.r(-0.2, 0.2) } else { out * r.r(0.6, 1.0) };
+            let a = (end[1] - at[1]).atan2(end[0] - at[0])
+                + if j + 1 == n {
+                    r.r(-0.2, 0.2)
+                } else {
+                    out * r.r(0.6, 1.0)
+                };
             let l = r.r(0.13, 0.18);
             leaves.push((p, [a.cos(), a.sin()], l, l * r.r(0.5, 0.64), r.r(0.62, 1.0)));
         }
@@ -154,10 +174,15 @@ fn broadleaf(seed: u64) -> Canvas {
     for (p, d, l, w, t) in leaves {
         // kept inside the card, so no leaf is cut by its edge
         let tip = [p[0] + d[0] * l, p[1] + d[1] * l];
-        let k = [(0.97 - p[0]) / (tip[0] - p[0]), (0.03 - p[0]) / (tip[0] - p[0]), (0.97 - p[1]) / (tip[1] - p[1]), (0.03 - p[1]) / (tip[1] - p[1])]
-            .into_iter()
-            .filter(|k| *k > 0.0)
-            .fold(1.0f32, f32::min);
+        let k = [
+            (0.97 - p[0]) / (tip[0] - p[0]),
+            (0.03 - p[0]) / (tip[0] - p[0]),
+            (0.97 - p[1]) / (tip[1] - p[1]),
+            (0.03 - p[1]) / (tip[1] - p[1]),
+        ]
+        .into_iter()
+        .filter(|k| *k > 0.0)
+        .fold(1.0f32, f32::min);
         c.leaf(p, d, l * k.clamp(0.4, 1.0), w * k.clamp(0.6, 1.0), t);
     }
     c
@@ -181,15 +206,28 @@ fn needles() -> Canvas {
                 let (ca, sa) = (a.cos(), a.sin());
                 let nd = [dx * ca - dy * sa, dx * sa + dy * ca];
                 let nl = len * r.r(0.75, 1.0) * (0.55 + 0.45 * (1.0 - s).sqrt().min(1.0)).max(0.5);
-                let end = [(at[0] + nd[0] * nl).clamp(0.02, 0.98), (at[1] + nd[1] * nl).clamp(0.02, 0.98)];
+                let end = [
+                    (at[0] + nd[0] * nl).clamp(0.02, 0.98),
+                    (at[1] + nd[1] * nl).clamp(0.02, 0.98),
+                ];
                 c.stroke(at, end, 0.011, r.r(0.6, 1.0));
             }
         }
     };
     shoot(&mut c, &mut r, [0.5, 0.02], [0.52, 0.95], 0.16);
-    for (s, sgn) in [(0.12f32, -1.0f32), (0.25, 1.0), (0.38, -1.0), (0.5, 1.0), (0.62, -1.0), (0.74, 1.0)] {
+    for (s, sgn) in [
+        (0.12f32, -1.0f32),
+        (0.25, 1.0),
+        (0.38, -1.0),
+        (0.5, 1.0),
+        (0.62, -1.0),
+        (0.74, 1.0),
+    ] {
         let p = [0.5 + 0.02 * s, 0.02 + 0.93 * s];
-        let q = [(p[0] + sgn * 0.3).clamp(0.12, 0.88), (p[1] + 0.22).min(0.92)];
+        let q = [
+            (p[0] + sgn * 0.3).clamp(0.12, 0.88),
+            (p[1] + 0.22).min(0.92),
+        ];
         shoot(&mut c, &mut r, p, q, 0.11);
     }
     c
@@ -197,7 +235,8 @@ fn needles() -> Canvas {
 
 /// Levels of one layer, full size first: [coverage, tone] per texel as bytes.
 fn levels(c: &Canvas) -> Vec<Vec<[u8; 2]>> {
-    let covered = |a: &[f32], k: f32| a.iter().filter(|x| **x * k >= 0.5).count() as f32 / a.len() as f32;
+    let covered =
+        |a: &[f32], k: f32| a.iter().filter(|x| **x * k >= 0.5).count() as f32 / a.len() as f32;
     let want = covered(&c.a, 1.0);
     let (mut a, mut t, mut n) = (c.a.clone(), c.t.clone(), c.n);
     let mut out = vec![];
@@ -213,7 +252,17 @@ fn levels(c: &Canvas) -> Vec<Vec<[u8; 2]>> {
             }
         }
         let k = if out.is_empty() { 1.0 } else { hi };
-        out.push(a.iter().zip(&t).map(|(a, t)| [((a * k).min(1.0) * 255.0).round() as u8, (t.clamp(0.0, 1.0) * 255.0).round() as u8]).collect());
+        out.push(
+            a.iter()
+                .zip(&t)
+                .map(|(a, t)| {
+                    [
+                        ((a * k).min(1.0) * 255.0).round() as u8,
+                        (t.clamp(0.0, 1.0) * 255.0).round() as u8,
+                    ]
+                })
+                .collect(),
+        );
         if n == 1 {
             return out;
         }
@@ -221,7 +270,12 @@ fn levels(c: &Canvas) -> Vec<Vec<[u8; 2]>> {
         let (mut a2, mut t2) = (vec![0.0; h * h], vec![0.0; h * h]);
         for y in 0..h {
             for x in 0..h {
-                let ks = [2 * y * n + 2 * x, 2 * y * n + 2 * x + 1, (2 * y + 1) * n + 2 * x, (2 * y + 1) * n + 2 * x + 1];
+                let ks = [
+                    2 * y * n + 2 * x,
+                    2 * y * n + 2 * x + 1,
+                    (2 * y + 1) * n + 2 * x,
+                    (2 * y + 1) * n + 2 * x + 1,
+                ];
                 let sa: f32 = ks.iter().map(|k| a[*k]).sum();
                 let st: f32 = ks.iter().map(|k| a[*k] * t[*k]).sum();
                 a2[y * h + x] = sa * 0.25;
@@ -235,7 +289,9 @@ fn levels(c: &Canvas) -> Vec<Vec<[u8; 2]>> {
 
 /// Every layer's levels, full size first.
 pub fn leaf_atlas() -> Vec<Vec<Vec<[u8; 2]>>> {
-    let mut out: Vec<_> = (0..NEEDLE_LAYER).map(|k| levels(&broadleaf(k as u64 + 1))).collect();
+    let mut out: Vec<_> = (0..NEEDLE_LAYER)
+        .map(|k| levels(&broadleaf(k as u64 + 1)))
+        .collect();
     out.push(levels(&needles()));
     out
 }
@@ -254,7 +310,11 @@ impl LeafGpu {
         let mips = LEAF_SIZE.ilog2() + 1;
         let tex = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("ddc-leaves"),
-            size: wgpu::Extent3d { width: LEAF_SIZE, height: LEAF_SIZE, depth_or_array_layers: LEAF_LAYERS },
+            size: wgpu::Extent3d {
+                width: LEAF_SIZE,
+                height: LEAF_SIZE,
+                depth_or_array_layers: LEAF_LAYERS,
+            },
             mip_level_count: mips,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -274,7 +334,12 @@ impl LeafGpu {
             anisotropy_clamp: 4,
             ..Default::default()
         });
-        Self { tex, view, sampler, uploaded: false }
+        Self {
+            tex,
+            view,
+            sampler,
+            uploaded: false,
+        }
     }
 
     /// Draws the pictures into the texture on the first frame.
@@ -290,12 +355,24 @@ impl LeafGpu {
                     wgpu::TexelCopyTextureInfo {
                         texture: &self.tex,
                         mip_level: mip as u32,
-                        origin: wgpu::Origin3d { x: 0, y: 0, z: layer as u32 },
+                        origin: wgpu::Origin3d {
+                            x: 0,
+                            y: 0,
+                            z: layer as u32,
+                        },
                         aspect: wgpu::TextureAspect::All,
                     },
                     bytemuck::cast_slice(px),
-                    wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(side * 2), rows_per_image: Some(side) },
-                    wgpu::Extent3d { width: side, height: side, depth_or_array_layers: 1 },
+                    wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(side * 2),
+                        rows_per_image: Some(side),
+                    },
+                    wgpu::Extent3d {
+                        width: side,
+                        height: side,
+                        depth_or_array_layers: 1,
+                    },
                 );
             }
         }
@@ -314,14 +391,25 @@ mod tests {
         assert_eq!(atlas.len(), LEAF_LAYERS as usize);
         for (k, lv) in atlas.iter().enumerate() {
             assert_eq!(lv.len() as u32, LEAF_SIZE.ilog2() + 1);
-            let share = |px: &[[u8; 2]]| px.iter().filter(|p| p[0] >= 128).count() as f32 / px.len() as f32;
+            let share =
+                |px: &[[u8; 2]]| px.iter().filter(|p| p[0] >= 128).count() as f32 / px.len() as f32;
             let full = share(&lv[0]);
             assert!(full > 0.25 && full < 0.75, "layer {k}: {full}");
             for (m, px) in lv.iter().enumerate().take(6) {
-                assert!((share(px) - full).abs() < 0.08, "layer {k} level {m}: {} against {full}", share(px));
+                assert!(
+                    (share(px) - full).abs() < 0.08,
+                    "layer {k} level {m}: {} against {full}",
+                    share(px)
+                );
             }
             let n = LEAF_SIZE as usize;
-            let rim = (0..n).filter(|i| lv[0][i * n][0] >= 128 || lv[0][i * n + n - 1][0] >= 128 || lv[0][n * (n - 1) + i][0] >= 128).count();
+            let rim = (0..n)
+                .filter(|i| {
+                    lv[0][i * n][0] >= 128
+                        || lv[0][i * n + n - 1][0] >= 128
+                        || lv[0][n * (n - 1) + i][0] >= 128
+                })
+                .count();
             assert!(rim < n / 20, "layer {k}: {rim} covered texels on the edge");
         }
     }

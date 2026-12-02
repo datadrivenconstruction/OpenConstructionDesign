@@ -75,7 +75,11 @@ impl Editor {
 
     /// Name of the step Ctrl+Z (`undo`) or Ctrl+Y would take, `None` when that stack is empty.
     pub fn next_label(&self, undo: bool) -> Option<String> {
-        let c = if undo { self.undo.last() } else { self.redo.last() };
+        let c = if undo {
+            self.undo.last()
+        } else {
+            self.redo.last()
+        };
         c.map(step_name)
     }
 
@@ -86,7 +90,9 @@ impl Editor {
             return false;
         }
         match self.undo.last() {
-            None | Some(Cmd::Underlay(_)) | Some(Cmd::SectionBox(..)) | Some(Cmd::Reach(..)) => false,
+            None | Some(Cmd::Underlay(_)) | Some(Cmd::SectionBox(..)) | Some(Cmd::Reach(..)) => {
+                false
+            }
             Some(Cmd::Ext(r)) => r.n > 0,
             Some(Cmd::Ops(_, n)) => *n > 0,
             Some(_) => true,
@@ -129,12 +135,20 @@ impl Editor {
     }
 
     fn step_entry(&mut self, id: u64, undo: bool) -> bool {
-        let top = if undo { self.top_entry() } else { self.redo_entry_top() };
+        let top = if undo {
+            self.top_entry()
+        } else {
+            self.redo_entry_top()
+        };
         let key = if self.drag.is_some() || self.drawing() {
             Some("undo.entry_busy")
         } else if top != Some(id) {
             let elsewhere = self.undo_ids.contains(&id) || self.redo_ids.contains(&id);
-            Some(if elsewhere { "undo.entry_later" } else { "undo.entry_gone" })
+            Some(if elsewhere {
+                "undo.entry_later"
+            } else {
+                "undo.entry_gone"
+            })
         } else {
             None
         };
@@ -308,7 +322,11 @@ mod tests {
         rect(&mut ed, 0.0);
         ed.undo();
         let name = crate::tr("hist.walls_add", &[]).to_lowercase();
-        assert!(ed.status.as_deref().unwrap().contains(&name), "{:?}", ed.status);
+        assert!(
+            ed.status.as_deref().unwrap().contains(&name),
+            "{:?}",
+            ed.status
+        );
         assert_eq!(ed.status_cmd, Some("edit.redo"));
         ed.redo();
         assert!(ed.status.as_deref().unwrap().contains(&name));

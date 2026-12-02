@@ -87,7 +87,11 @@ impl State {
     }
 
     fn active(&self, ed: &Editor) -> Option<Active> {
-        Some(Active::new(self.kind?.plan(), ed, self.lang.unwrap_or(Lang::En)))
+        Some(Active::new(
+            self.kind?.plan(),
+            ed,
+            self.lang.unwrap_or(Lang::En),
+        ))
     }
 
     /// Absolute elevation of the next point.
@@ -122,7 +126,12 @@ impl State {
 
     /// A click at `p` (its z is ignored for a free point). The first point on a network starts
     /// there at its elevation; a later one ends the run: `Some` is the run to write.
-    pub fn click(&mut self, ed: &Editor, p: (f64, f64, f64), hit: Option<MepHit>) -> Option<Option<MepHit>> {
+    pub fn click(
+        &mut self,
+        ed: &Editor,
+        p: (f64, f64, f64),
+        hit: Option<MepHit>,
+    ) -> Option<Option<MepHit>> {
         let z = self.elev(ed);
         if self.pts.is_empty() {
             let at = hit.as_ref().map_or((p.0, p.1, z), MepHit::at);
@@ -155,7 +164,11 @@ impl State {
     }
 
     /// Writes the chain as one run (one undo step) and clears it; `last` is the network it ends on.
-    pub fn commit(&mut self, ed: &mut Editor, last: Option<MepHit>) -> Result<i64, ddc_model::Error> {
+    pub fn commit(
+        &mut self,
+        ed: &mut Editor,
+        last: Option<MepHit>,
+    ) -> Result<i64, ddc_model::Error> {
         if self.pts.len() < 2 {
             return Err(ddc_model::Error::Invalid("e3d.err.mep_points".into()));
         }
@@ -238,7 +251,12 @@ impl Edit3d {
             let body = self.snap.filter(|s| s.kind != K::Plane).map(|s| s.p);
             let point = self
                 .snap
-                .filter(|s| !matches!(s.kind, K::Plane | K::Face | K::Surface | K::Edge | K::Curve | K::Iso))
+                .filter(|s| {
+                    !matches!(
+                        s.kind,
+                        K::Plane | K::Face | K::Surface | K::Edge | K::Curve | K::Iso
+                    )
+                })
                 .map(|s| s.p);
             let on = math::ray_plane(r, Vec3::new(0.0, 0.0, (z - z0) as f32), Vec3::Z).map(|h| h.1);
             probes.extend(body);
@@ -297,7 +315,10 @@ impl Edit3d {
         if let Some(end) = write {
             match self.mep.commit(ed, end) {
                 Ok(_) => {
-                    let what = super::tr(self.ru, &format!("cmd.{}", self.tool.command().unwrap_or("e3d")));
+                    let what = super::tr(
+                        self.ru,
+                        &format!("cmd.{}", self.tool.command().unwrap_or("e3d")),
+                    );
                     ed.status = Some(what);
                 }
                 Err(e) => {
@@ -313,9 +334,15 @@ impl Edit3d {
         // preview
         let mut line: Vec<Vec3> = self.mep.pts.iter().map(|&p| scene(p, z0)).collect();
         if let (Some(c), Some(l)) = (cur, self.mep.pts.last().copied()) {
-            let (a, b) = (scene(l, z0), scene((c.0, c.1, if ctrl { c.2 } else { l.2 }), z0));
+            let (a, b) = (
+                scene(l, z0),
+                scene((c.0, c.1, if ctrl { c.2 } else { l.2 }), z0),
+            );
             line.push(b);
-            let txt = self.typing.clone().map_or_else(|| fmt_len((b - a).length(), ed), |t| format!("{t}▏"));
+            let txt = self
+                .typing
+                .clone()
+                .map_or_else(|| fmt_len((b - a).length(), ed), |t| format!("{t}▏"));
             paint::dim(painter, cam, a, b, &txt, fg, bg);
             if !ctrl && (c.2 - l.2).abs() > 1e-6 {
                 line.push(scene(c, z0));
@@ -336,7 +363,14 @@ impl Edit3d {
                     paint::snap(painter, at, SnapKind::Vertex, &self.t(k), ov);
                     txt = format!("{} · {txt}", self.t(k));
                 }
-                paint::label(painter, at + Vec2::new(18.0, -30.0), &txt, fg, bg, hit.as_ref().map(|_| ov.snap));
+                paint::label(
+                    painter,
+                    at + Vec2::new(18.0, -30.0),
+                    &txt,
+                    fg,
+                    bg,
+                    hit.as_ref().map(|_| ov.snap),
+                );
             }
         }
     }
@@ -370,7 +404,10 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         let mut s = tool(&ed, Kind::Duct);
         let z = ed.elevation + s.z.unwrap();
-        assert!((s.z.unwrap() - 2.9).abs() < 1e-9, "the plan tool's default elevation");
+        assert!(
+            (s.z.unwrap() - 2.9).abs() < 1e-9,
+            "the plan tool's default elevation"
+        );
         assert!(s.click(&ed, (0.0, 0.0, 0.0), None).is_none());
         assert!(s.click(&ed, (4.0, 0.0, 99.0), None).is_none());
         // the riser fits its two elbows: 0.25 (easy way) + 0.4 (hard way, turning in the width)
@@ -378,7 +415,12 @@ mod tests {
         assert!(s.click(&ed, (4.0, 3.0, 0.0), None).is_none());
         assert_eq!(
             s.pts,
-            vec![(0.0, 0.0, z), (4.0, 0.0, z), (4.0, 0.0, z + 1.0), (4.0, 3.0, z + 1.0)]
+            vec![
+                (0.0, 0.0, z),
+                (4.0, 0.0, z),
+                (4.0, 0.0, z + 1.0),
+                (4.0, 3.0, z + 1.0)
+            ]
         );
         let before = ed.model.mep_runs(None).unwrap().len();
         let id = s.commit(&mut ed, None).unwrap();
@@ -389,7 +431,11 @@ mod tests {
         assert!(ed.model.mep_network(Some(run.system)).is_ok());
         assert_eq!(ed.model.mep_runs(None).unwrap().len(), before + 1);
         ed.undo();
-        assert_eq!(ed.model.mep_runs(None).unwrap().len(), before, "one undo step");
+        assert_eq!(
+            ed.model.mep_runs(None).unwrap().len(),
+            before,
+            "one undo step"
+        );
     }
 
     #[test]
@@ -408,9 +454,15 @@ mod tests {
         let mid = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0, (a.2 + b.2) / 2.0);
         let mut s = tool(&ed, Kind::Duct);
         let hit = s.hit(&ed, mid, 0.1, 0.3);
-        assert!(matches!(hit, Some(MepHit::RunMid { run, .. }) if run == ducts[0]), "{hit:?}");
+        assert!(
+            matches!(hit, Some(MepHit::RunMid { run, .. }) if run == ducts[0]),
+            "{hit:?}"
+        );
         s.click(&ed, mid, hit);
-        assert!((s.z.unwrap() + ed.elevation - mid.2).abs() < 1e-9, "the run's elevation");
+        assert!(
+            (s.z.unwrap() + ed.elevation - mid.2).abs() < 1e-9,
+            "the run's elevation"
+        );
         // across the main axis, away from it
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
         let n = dx.hypot(dy);
@@ -422,7 +474,10 @@ mod tests {
         let run = ed.model.mep_run(id).unwrap();
         assert_eq!(run.system, main.system, "the start run's system");
         assert_eq!(run.section, main.section, "the start run's section");
-        assert!((run.points.last().unwrap().2 - (mid.2 - 0.8)).abs() < 1e-6, "riser down");
+        assert!(
+            (run.points.last().unwrap().2 - (mid.2 - 0.8)).abs() < 1e-6,
+            "riser down"
+        );
         assert_eq!(ed.model.mep_runs(None).unwrap().len(), before + 1);
         assert!(ed.model.mep_network(Some(main.system)).is_ok());
         ed.undo();
@@ -450,8 +505,14 @@ mod tests {
             (a.0 - b.0).abs() + (a.1 - b.1).abs() + (a.2 - b.2).abs() < 1e-6
         };
         assert!(near(p[0], (5.0, 4.0, z + 1.0)), "{p:?}");
-        assert!(near(p[p.len() - 1], (5.0, 0.0, z)), "joined at the network's elevation: {p:?}");
-        assert!(near(p[p.len() - 2], (5.0, 0.0, z + 1.0)), "vertical joint: {p:?}");
+        assert!(
+            near(p[p.len() - 1], (5.0, 0.0, z)),
+            "joined at the network's elevation: {p:?}"
+        );
+        assert!(
+            near(p[p.len() - 2], (5.0, 0.0, z + 1.0)),
+            "vertical joint: {p:?}"
+        );
     }
 
     #[test]

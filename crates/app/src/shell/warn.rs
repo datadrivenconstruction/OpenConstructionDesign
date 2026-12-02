@@ -29,9 +29,7 @@ pub fn warning_text(w: &ElementWarning) -> String {
         .strip_prefix("overlaps wall ")
         .and_then(|r| r.split(':').next())
     {
-        Some(other) => {
-            crate::tr("type_dialog.warn.overlaps_wall", &[("other", other)])
-        }
+        Some(other) => crate::tr("type_dialog.warn.overlaps_wall", &[("other", other)]),
         None => w.message.clone(),
     }
 }
@@ -161,12 +159,24 @@ pub fn grouped(ws: &[ElementWarning]) -> Vec<(&'static str, Vec<&ElementWarning>
 
 /// .csv file of the warnings (type, table, id, text) through the shared writer, in the style of
 /// the interface language.
-pub fn warnings_csv(ws: &[ElementWarning], kind_name: impl Fn(&str) -> String, decimal_comma: bool) -> String {
+pub fn warnings_csv(
+    ws: &[ElementWarning],
+    kind_name: impl Fn(&str) -> String,
+    decimal_comma: bool,
+) -> String {
     let head = ["type", "table", "id", "message"].map(String::from);
-    let rows = ws
-        .iter()
-        .map(|w| [kind_name(warning_kind(w)), w.table.to_string(), w.id.to_string(), warning_text(w)]);
-    ddc_geom::csv::file(std::iter::once(head).chain(rows), ddc_geom::csv::Style::for_decimal_comma(decimal_comma))
+    let rows = ws.iter().map(|w| {
+        [
+            kind_name(warning_kind(w)),
+            w.table.to_string(),
+            w.id.to_string(),
+            warning_text(w),
+        ]
+    });
+    ddc_geom::csv::file(
+        std::iter::once(head).chain(rows),
+        ddc_geom::csv::Style::for_decimal_comma(decimal_comma),
+    )
 }
 
 /// Blocking model error: cannot be ignored.
@@ -364,7 +374,11 @@ impl EditorApp {
 
     fn export_warnings(&mut self) {
         let c = &self.sh.cat;
-        let csv = warnings_csv(&self.warnings.1, |k| c.t(&format!("warn.kind.{k}")), crate::units::decimal_comma(crate::ui_lang()));
+        let csv = warnings_csv(
+            &self.warnings.1,
+            |k| c.t(&format!("warn.kind.{k}")),
+            crate::units::decimal_comma(crate::ui_lang()),
+        );
         let Some(p) = crate::file_pick::Dlg::new()
             .set_file_name("warnings.csv")
             .add_filter("CSV", &["csv"])
@@ -417,7 +431,9 @@ impl EditorApp {
                     RichText::new(c.plural("warn.count", n as u64)).color(th.c("text.secondary")),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    export = ddc_ui::widgets::Button::secondary(&c.t("warn.export")).show(ui, th).clicked();
+                    export = ddc_ui::widgets::Button::secondary(&c.t("warn.export"))
+                        .show(ui, th)
+                        .clicked();
                 });
             });
             ui.separator();
@@ -441,7 +457,10 @@ impl EditorApp {
                                             ddc_ui::widgets::Button::quiet(&name)
                                         };
                                         let r = nb.show(ui, th);
-                                        if ddc_ui::widgets::Button::quiet(&c.t("warn.show")).small().show(ui, th).clicked()
+                                        if ddc_ui::widgets::Button::quiet(&c.t("warn.show"))
+                                            .small()
+                                            .show(ui, th)
+                                            .clicked()
                                             || r.clicked()
                                         {
                                             show = Some((w.table.to_string(), w.id));
@@ -482,11 +501,16 @@ impl EditorApp {
             ];
             let refs: Vec<&str> = items.iter().map(String::as_str).collect();
             let th = ddc_ui::theme::of(ui.ctx());
-            if let Some(i) = ddc_ui::widgets::segmented(ui, &th, &refs, usize::from(!self.totals_all)) {
+            if let Some(i) =
+                ddc_ui::widgets::segmented(ui, &th, &refs, usize::from(!self.totals_all))
+            {
                 self.totals_all = i == 0;
             }
         });
-        let cats = summary_rows(&self.level_totals, (!self.totals_all).then_some(self.ed.level));
+        let cats = summary_rows(
+            &self.level_totals,
+            (!self.totals_all).then_some(self.ed.level),
+        );
         if cats.is_empty() {
             // the panel above already offers the first wall: no second card and button here
             ui_kit::empty_state_compact_lang(ui, self.sh.cat.lang == ddc_ui::Lang::Ru, "totals");
@@ -497,16 +521,28 @@ impl EditorApp {
         let kw = ui_kit::shared_key_w(ui);
         if self.totals_all && self.level_totals.len() > 1 {
             ui_kit::props_at(ui, "tot.levels", kw, |ui| {
-                ui_kit::kv_num(ui, &crate::tr("type_dialog.warn.levels", &[]), self.level_totals.len().to_string());
+                ui_kit::kv_num(
+                    ui,
+                    &crate::tr("type_dialog.warn.levels", &[]),
+                    self.level_totals.len().to_string(),
+                );
             });
         }
         // one group per category the model holds: its count, then the sums it has
         for c in &cats {
             ui_kit::props_at(ui, &format!("tot.{}", c.key), kw, |ui| {
-                ui_kit::kv_num(ui, &crate::tr(&format!("type_dialog.warn.cat.{}", c.key), &[]), c.count.to_string());
+                ui_kit::kv_num(
+                    ui,
+                    &crate::tr(&format!("type_dialog.warn.cat.{}", c.key), &[]),
+                    c.count.to_string(),
+                );
                 let m = |k: &str| crate::tr(&format!("type_dialog.warn.m.{k}"), &[]);
                 if c.length > 0.0 {
-                    ui_kit::kv_num(ui, &m("length"), crate::unit_text::len_sum_ui_d(c.length, d));
+                    ui_kit::kv_num(
+                        ui,
+                        &m("length"),
+                        crate::unit_text::len_sum_ui_d(c.length, d),
+                    );
                 }
                 if c.area > 0.0 {
                     ui_kit::kv_num(ui, &m("area"), crate::unit_text::area_ui_d(c.area, d));
@@ -519,7 +555,14 @@ impl EditorApp {
                 }
             });
         }
-        if n > 0 && ui.link(crate::tr("type_dialog.warn.warnings_n", &[("n", n.to_string().as_str())])).clicked() {
+        if n > 0
+            && ui
+                .link(crate::tr(
+                    "type_dialog.warn.warnings_n",
+                    &[("n", n.to_string().as_str())],
+                ))
+                .clicked()
+        {
             self.warnings_open = true;
         }
     }
@@ -579,11 +622,16 @@ mod tests {
         assert_eq!(lines.len(), 4);
         assert_eq!(lines[0], "type;table;id;message");
         assert!(
-            lines[1].starts_with(&format!("Koverlap;wall;1;{}", crate::app2_fx::fx("warn_overlaps_wall"))),
+            lines[1].starts_with(&format!(
+                "Koverlap;wall;1;{}",
+                crate::app2_fx::fx("warn_overlaps_wall")
+            )),
             "{}",
             lines[1]
         );
-        assert!(warnings_csv(&[w(3, "say \"hi\"")], |k| k.into(), false).contains("\"say \"\"hi\"\"\""));
+        assert!(
+            warnings_csv(&[w(3, "say \"hi\"")], |k| k.into(), false).contains("\"say \"\"hi\"\"\"")
+        );
         let en = warnings_csv(&[w(4, "=cmd()")], |k| k.into(), false);
         assert!(en.starts_with("\u{FEFF}type,table,id,message\r\n"), "{en}");
         assert!(en.contains(",wall,4,'=cmd()\r\n"), "{en}");
@@ -598,7 +646,10 @@ mod tests {
         assert_eq!(first, a.ed.cache_key());
         a.ed.model.add_level("Behind", 9.0).unwrap();
         a.refresh_warnings();
-        assert_ne!(a.warnings.0, first, "a model swap or undo to an equal revision refreshes");
+        assert_ne!(
+            a.warnings.0, first,
+            "a model swap or undo to an equal revision refreshes"
+        );
     }
 
     /// A new project has nothing to sum: the panel shows its empty state, not rows of zeros. A
@@ -611,22 +662,37 @@ mod tests {
         a.refresh_warnings();
         assert!(!a.level_totals.is_empty());
         assert_eq!(summary_rows(&a.level_totals, None), vec![]);
-        let r = vec![ddc_geom::v2(0.0, 0.0), ddc_geom::v2(0.2, 0.0), ddc_geom::v2(0.2, 0.2), ddc_geom::v2(0.0, 0.2)];
+        let r = vec![
+            ddc_geom::v2(0.0, 0.0),
+            ddc_geom::v2(0.2, 0.0),
+            ddc_geom::v2(0.2, 0.2),
+            ddc_geom::v2(0.0, 0.2),
+        ];
         let s = SolidSpec {
             level: a.ed.level,
             name: "leg".into(),
             void: false,
             material: "S355".into(),
-            ifc: Some(SolidIfc { class: "IfcMember".into(), predefined: "MEMBER".into() }),
+            ifc: Some(SolidIfc {
+                class: "IfcMember".into(),
+                predefined: "MEMBER".into(),
+            }),
             frame: SolidFrame::default(),
-            form: SolidForm::Extrusion { profile: SolidSection::polygon(r), start: 0.0, end: 6.0 },
+            form: SolidForm::Extrusion {
+                profile: SolidSection::polygon(r),
+                start: 0.0,
+                end: 6.0,
+            },
         };
         a.ed.model.add_solid(&s).unwrap();
         a.warnings.0 = (u64::MAX, 0);
         a.refresh_warnings();
         let rows = summary_rows(&a.level_totals, Some(a.ed.level));
         assert_eq!(rows.iter().map(|c| c.key).collect::<Vec<_>>(), ["member"]);
-        assert!((rows[0].length - 6.0).abs() < 1e-9 && rows[0].mass > 0.0, "{rows:?}");
+        assert!(
+            (rows[0].length - 6.0).abs() < 1e-9 && rows[0].mass > 0.0,
+            "{rows:?}"
+        );
         for c in ddc_model::SUMMARY_CATEGORIES {
             let k = format!("type_dialog.warn.cat.{}", c.0);
             assert_ne!(crate::tr(&k, &[]), k, "no label for {}", c.0);
@@ -638,7 +704,10 @@ mod tests {
         let src = include_str!("warn.rs");
         let code = &src[..src.find("#[cfg(test)]").unwrap()];
         assert!(code.contains("ddc_geom::csv::file("));
-        assert!(!code.contains("replace('\"', \"\\\"\\\"\")"), "own quoting is back");
+        assert!(
+            !code.contains("replace('\"', \"\\\"\\\"\")"),
+            "own quoting is back"
+        );
     }
 }
 

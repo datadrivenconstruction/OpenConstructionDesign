@@ -4,7 +4,10 @@
 //! width factor, slant, and for multi-line text the attachment point, frame width, line spacing
 //! and the raw content with its formatting codes. Read from TEXT/MTEXT, written back by the export.
 // the write-back half lives only with the test-only DXF writer (`dxf-write`)
-#![cfg_attr(not(any(test, feature = "dxf-write")), allow(dead_code, unused_imports))]
+#![cfg_attr(
+    not(any(test, feature = "dxf-write")),
+    allow(dead_code, unused_imports)
+)]
 
 use crate::dxf::{mtext_plain, Common, Entity, MText, Pair, Text};
 
@@ -82,7 +85,9 @@ impl TextFmt {
             style: t.style.clone(),
             attach: t.attach.map_or(0, |a| a.clamp(0, 9) as u8),
             box_width: if w.is_finite() && w > 0.0 { w } else { 0.0 },
-            line_spacing: find(&t.common.extra, 44).filter(|v| *v > 0.0).unwrap_or(0.0),
+            line_spacing: find(&t.common.extra, 44)
+                .filter(|v| *v > 0.0)
+                .unwrap_or(0.0),
             raw: Some(t.text.clone()),
             ..Default::default()
         }
@@ -156,7 +161,11 @@ pub(super) fn entity(t: &UText, pl: &Placement, mut common: Common, text: String
             common,
             pos,
             height,
-            width: if f.box_width > 0.0 { pl.len(f.box_width) } else { 0.0 },
+            width: if f.box_width > 0.0 {
+                pl.len(f.box_width)
+            } else {
+                0.0
+            },
             text: mtext_content(t),
             rotation,
             style: f.style.clone(),
@@ -295,7 +304,10 @@ mod tests {
 
     #[test]
     fn edited_dwg_export_keeps_centered_text() {
-        let doc = doc_of(text(&[(72, "1"), (11, "1500"), (21, "2100"), (31, "0")], None));
+        let doc = doc_of(text(
+            &[(72, "1"), (11, "1500"), (21, "2100"), (31, "0")],
+            None,
+        ));
         let (u1, out, u2) = round(&doc);
         assert_eq!(u1.texts[0].fmt.halign, 1);
         let o = u1.texts[0].fmt.align_off.unwrap();
@@ -370,7 +382,11 @@ mod tests {
         assert_eq!(t.style.as_deref(), Some("Romans"));
         assert!((num(&t.common, 41) - 0.8).abs() < 1e-9);
         assert!((num(&t.common, 51) - 15.0).abs() < 1e-9);
-        let st = out.styles.iter().find(|s| s.name == "Romans").expect("style entry");
+        let st = out
+            .styles
+            .iter()
+            .find(|s| s.name == "Romans")
+            .expect("style entry");
         assert_eq!(st.font, "romans.shx");
         assert_eq!(norm(&u2.texts[0]), norm(&u1.texts[0]));
     }
@@ -386,7 +402,10 @@ mod tests {
 
     #[test]
     fn alignment_offset_follows_moves_and_placement() {
-        let doc = doc_of(text(&[(72, "1"), (11, "1500"), (21, "2000"), (31, "0")], None));
+        let doc = doc_of(text(
+            &[(72, "1"), (11, "1500"), (21, "2000"), (31, "0")],
+            None,
+        ));
         let mut u = Underlay::from_dxf(&doc, UNIT);
         u.texts[0].fmt.rotate(1.0, 0.0);
         let o = u.texts[0].fmt.align_off.unwrap();

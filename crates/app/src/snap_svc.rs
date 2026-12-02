@@ -22,8 +22,14 @@ pub struct Guides {
 }
 
 impl Guides {
-    pub const NONE: Guides = Guides { extension: false, parallel: false };
-    pub const ALL: Guides = Guides { extension: true, parallel: true };
+    pub const NONE: Guides = Guides {
+        extension: false,
+        parallel: false,
+    };
+    pub const ALL: Guides = Guides {
+        extension: true,
+        parallel: true,
+    };
 }
 
 const CELL: f64 = 4.0;
@@ -50,12 +56,40 @@ pub struct PlanCurve {
 }
 
 impl PlanCurve {
-    pub fn new(wall: Option<i64>, curve: Curve, kind: SnapKind, center: Option<V2>, faces: Vec<Curve>) -> Self {
-        let mut bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
-        for p in curve.ctrl().iter().chain(faces.iter().flat_map(|f| f.ctrl().iter())) {
-            bb = [bb[0].min(p.x), bb[1].min(p.y), bb[2].max(p.x), bb[3].max(p.y)];
+    pub fn new(
+        wall: Option<i64>,
+        curve: Curve,
+        kind: SnapKind,
+        center: Option<V2>,
+        faces: Vec<Curve>,
+    ) -> Self {
+        let mut bb = [
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ];
+        for p in curve
+            .ctrl()
+            .iter()
+            .chain(faces.iter().flat_map(|f| f.ctrl().iter()))
+        {
+            bb = [
+                bb[0].min(p.x),
+                bb[1].min(p.y),
+                bb[2].max(p.x),
+                bb[3].max(p.y),
+            ];
         }
-        PlanCurve { wall, curve, kind, center, arc: None, faces, bb }
+        PlanCurve {
+            wall,
+            curve,
+            kind,
+            center,
+            arc: None,
+            faces,
+            bb,
+        }
     }
 
     /// Exact axis of an arc wall and its faces at `half` on either side.
@@ -64,9 +98,21 @@ impl PlanCurve {
         let arc = |r: f64| {
             let c = v3(ax.center.x, ax.center.y, 0.0);
             // a clockwise arc runs with the angle in the mirrored frame
-            let (y, s) = if ax.sweep >= 0.0 { (1.0, 1.0) } else { (-1.0, -1.0) };
+            let (y, s) = if ax.sweep >= 0.0 {
+                (1.0, 1.0)
+            } else {
+                (-1.0, -1.0)
+            };
             let a0 = s * ax.start;
-            Curve::arc(c, v3(1.0, 0.0, 0.0), v3(0.0, y, 0.0), r, a0, a0 + ax.sweep.abs()).ok()
+            Curve::arc(
+                c,
+                v3(1.0, 0.0, 0.0),
+                v3(0.0, y, 0.0),
+                r,
+                a0,
+                a0 + ax.sweep.abs(),
+            )
+            .ok()
         };
         let axis = arc(ax.radius)?;
         let faces = [ax.radius + half, ax.radius - half]
@@ -80,7 +126,10 @@ impl PlanCurve {
     }
 
     fn near(&self, p: V2, r: f64) -> bool {
-        p.x >= self.bb[0] - r && p.y >= self.bb[1] - r && p.x <= self.bb[2] + r && p.y <= self.bb[3] + r
+        p.x >= self.bb[0] - r
+            && p.y >= self.bb[1] - r
+            && p.x <= self.bb[2] + r
+            && p.y <= self.bb[3] + r
     }
 
     /// Candidates of this curve within `r` of `cursor`.
@@ -120,7 +169,10 @@ impl PlanCurve {
             match &self.arc {
                 Some(ax) => {
                     let tol = ddc_geom::Tol::default();
-                    for q in ddc_geom::arc::tangent_points(ax.center, ax.radius, o).into_iter().flatten() {
+                    for q in ddc_geom::arc::tangent_points(ax.center, ax.radius, o)
+                        .into_iter()
+                        .flatten()
+                    {
                         if ax.contains(q, tol).is_some() {
                             push(v3(q.x, q.y, 0.0), SnapKind::Tangent);
                         }
@@ -266,7 +318,11 @@ impl Index {
             .filter(|l| (snap::closest_on_segment(cursor, l.0, l.1).0 - cursor).len() <= radius)
             .collect();
         let mut extra = snap::datum_candidates(&lines, cursor, radius);
-        for c in self.curves.iter().filter(|c| c.wall.is_none_or(|w| Some(w) != skip)) {
+        for c in self
+            .curves
+            .iter()
+            .filter(|c| c.wall.is_none_or(|w| Some(w) != skip))
+        {
             if c.near(cursor, radius) {
                 c.snaps(cursor, from, radius, &mut extra);
             }
@@ -275,7 +331,11 @@ impl Index {
             let reach: Vec<(V2, V2)> = self
                 .walls_around(cursor, snap::EXT_REACH)
                 .into_iter()
-                .filter(|(id, w)| Some(*id) != skip && (snap::closest_on_segment(cursor, w.a, w.b).0 - cursor).len() <= snap::EXT_REACH)
+                .filter(|(id, w)| {
+                    Some(*id) != skip
+                        && (snap::closest_on_segment(cursor, w.a, w.b).0 - cursor).len()
+                            <= snap::EXT_REACH
+                })
                 .map(|(_, w)| (w.a, w.b))
                 .collect();
             if guides.extension {
@@ -303,7 +363,10 @@ impl Index {
     ) -> Vec<SnapHit> {
         self.candidates_with(cursor, from, grid, radius, skip, plane, guides)
             .into_iter()
-            .map(|s| SnapHit { refs: self.refs_at(&s, skip), ..SnapHit::bare(s) })
+            .map(|s| SnapHit {
+                refs: self.refs_at(&s, skip),
+                ..SnapHit::bare(s)
+            })
             .collect()
     }
 
@@ -311,11 +374,20 @@ impl Index {
     pub fn refs_at(&self, s: &Snap, skip: Option<i64>) -> [Option<SnapRef>; 2] {
         if !matches!(
             s.kind,
-            SnapKind::Endpoint | SnapKind::Midpoint | SnapKind::WallAxis | SnapKind::WallFace | SnapKind::Perpendicular | SnapKind::Intersection
+            SnapKind::Endpoint
+                | SnapKind::Midpoint
+                | SnapKind::WallAxis
+                | SnapKind::WallFace
+                | SnapKind::Perpendicular
+                | SnapKind::Intersection
         ) {
             return [None, None];
         }
-        let near: Vec<(i64, SnapWall)> = self.walls_around(s.p, 1e-6).into_iter().filter(|(id, _)| Some(*id) != skip).collect();
+        let near: Vec<(i64, SnapWall)> = self
+            .walls_around(s.p, 1e-6)
+            .into_iter()
+            .filter(|(id, _)| Some(*id) != skip)
+            .collect();
         refs_for(s, &near)
     }
 
@@ -362,7 +434,10 @@ impl Service {
 
 impl Editor {
     fn snap_index(&self) -> Index {
-        let half = |w: &crate::editor::Wall| self.type_by_id(w.wall_type).map_or(0.0, |t| t.thickness() / 2.0);
+        let half = |w: &crate::editor::Wall| {
+            self.type_by_id(w.wall_type)
+                .map_or(0.0, |t| t.thickness() / 2.0)
+        };
         // an arc wall's chord is not on the wall: arcs snap as exact curves
         let mut curves: Vec<PlanCurve> = self
             .walls
@@ -388,7 +463,8 @@ impl Editor {
         for (_, s) in self.model.freeforms(Some(self.level)).unwrap_or_default() {
             for b in s.surface.boundary().map(|b| b.to_vec()).unwrap_or_default() {
                 let flat: Vec<ddc_geom::V3> = b.ctrl().iter().map(|p| v3(p.x, p.y, 0.0)).collect();
-                let Ok(c) = Curve::new(b.degree(), b.knots().to_vec(), flat, b.weights().to_vec()) else {
+                let Ok(c) = Curve::new(b.degree(), b.knots().to_vec(), flat, b.weights().to_vec())
+                else {
                     continue;
                 };
                 // an edge that projects to a point gives nothing to snap to
@@ -416,7 +492,11 @@ impl Editor {
 
     /// Walls a snap candidate lies on, from the cached index of the view level.
     pub fn snap_refs(&self, s: &Snap, skip: Option<i64>) -> [Option<SnapRef>; 2] {
-        self.snap_svc.with((self.level, self.revision), || self.snap_index(), |ix| ix.refs_at(s, skip))
+        self.snap_svc.with(
+            (self.level, self.revision),
+            || self.snap_index(),
+            |ix| ix.refs_at(s, skip),
+        )
     }
 
     /// Reference axes near `p` on the view level, from the cached index.
@@ -469,7 +549,14 @@ mod tests {
         let walls = (0..n)
             .map(|i| {
                 let (x, y) = ((i % 100) as f64 * 5.0, (i / 100) as f64 * 5.0);
-                (i, SnapWall { a: v2(x, y), b: v2(x + 4.0, y), half: 0.1 })
+                (
+                    i,
+                    SnapWall {
+                        a: v2(x, y),
+                        b: v2(x + 4.0, y),
+                        half: 0.1,
+                    },
+                )
             })
             .collect();
         Index::build(walls, vec![], vec![])
@@ -482,7 +569,13 @@ mod tests {
         let ix = grid_index(4);
         let h = ix.hits(v2(4.01, 0.0), None, 0.0, 0.15, None, None, Guides::NONE);
         assert_eq!(h[0].kind, SnapKind::Endpoint);
-        assert_eq!(h[0].refs[0], Some(SnapRef { target: Target::Wall(0), feat: Feat::End(1) }));
+        assert_eq!(
+            h[0].refs[0],
+            Some(SnapRef {
+                target: Target::Wall(0),
+                feat: Feat::End(1)
+            })
+        );
         assert_eq!(h.last().unwrap().refs, [None, None]);
         let skipped = ix.hits(v2(4.01, 0.0), None, 0.0, 0.15, Some(0), None, Guides::NONE);
         assert!(skipped.iter().all(|s| s.refs[0].is_none()));
@@ -496,9 +589,25 @@ mod tests {
         let ix = grid_index(1);
         for ppm in [10.0, 50.0, 400.0] {
             let r = radius_m(SNAP_PX_DEFAULT, ppm);
-            let inside = ix.hits(v2(4.0 + 0.9 * r, 0.0), None, 0.0, r, None, None, Guides::NONE);
+            let inside = ix.hits(
+                v2(4.0 + 0.9 * r, 0.0),
+                None,
+                0.0,
+                r,
+                None,
+                None,
+                Guides::NONE,
+            );
             assert_eq!(inside[0].kind, SnapKind::Endpoint, "ppm {ppm}");
-            let outside = ix.hits(v2(4.0 + 1.3 * r, 0.3 * r), None, 0.0, r, None, None, Guides::NONE);
+            let outside = ix.hits(
+                v2(4.0 + 1.3 * r, 0.3 * r),
+                None,
+                0.0,
+                r,
+                None,
+                None,
+                Guides::NONE,
+            );
             assert_ne!(outside[0].kind, SnapKind::Endpoint, "ppm {ppm}");
         }
     }
@@ -529,7 +638,13 @@ mod tests {
             let p = v2(100.0 + (i % 50) as f64 * 3.1, 80.0 + (i % 7) as f64);
             let mut l = ix.hits(p, Some(v2(90.0, 85.0)), 0.0, 0.12, None, None, Guides::ALL);
             let extra = snap::tracking_candidates(&acq, p, 0.12);
-            let mut bare: Vec<Snap> = l.iter().map(|h| Snap { p: h.xy(), kind: h.kind }).collect();
+            let mut bare: Vec<Snap> = l
+                .iter()
+                .map(|h| Snap {
+                    p: h.xy(),
+                    kind: h.kind,
+                })
+                .collect();
             snap::merge(&mut bare, extra, p);
             l.truncate(0);
             assert_eq!(bare.last().map(|s| s.kind), Some(SnapKind::Free));
@@ -543,8 +658,22 @@ mod tests {
     fn kinds_table() {
         use std::f64::consts::PI;
         let walls = vec![
-            (1, SnapWall { a: v2(0.0, 0.0), b: v2(4.0, 0.0), half: 0.1 }),
-            (2, SnapWall { a: v2(0.0, 10.0), b: v2(4.0, 13.0), half: 0.1 }),
+            (
+                1,
+                SnapWall {
+                    a: v2(0.0, 0.0),
+                    b: v2(4.0, 0.0),
+                    half: 0.1,
+                },
+            ),
+            (
+                2,
+                SnapWall {
+                    a: v2(0.0, 10.0),
+                    b: v2(4.0, 13.0),
+                    half: 0.1,
+                },
+            ),
         ];
         let lines = vec![
             // the axis reaches the reference plane at y = 8: datum crossings are within both segments
@@ -562,32 +691,205 @@ mod tests {
         let tan_at = on_arc(th);
         let tan_from = tan_at + v2(-th.sin(), th.cos()) * 3.0;
         let rows: Vec<(&str, SnapKind, V2, Option<V2>, f64, Option<(V2, V2)>, V2)> = vec![
-            ("endpoint e", SnapKind::Endpoint, v2(4.05, 0.03), None, 0.0, None, v2(4.0, 0.0)),
-            ("endpoint s", SnapKind::Endpoint, v2(-0.04, 0.0), None, 0.0, None, v2(0.0, 0.0)),
-            ("midpoint", SnapKind::Midpoint, v2(2.03, 0.02), None, 0.0, None, v2(2.0, 0.0)),
-            ("axis", SnapKind::WallAxis, v2(1.0, 0.04), None, 0.0, None, v2(1.0, 0.0)),
-            ("face left", SnapKind::WallFace, v2(1.0, 0.12), None, 0.0, None, v2(1.0, 0.1)),
-            ("face right", SnapKind::WallFace, v2(1.0, -0.12), None, 0.0, None, v2(1.0, -0.1)),
-            ("perpendicular", SnapKind::Perpendicular, v2(1.52, 0.03), Some(v2(1.5, 2.0)), 0.0, None, v2(1.5, 0.0)),
-            ("grid", SnapKind::Grid, v2(7.04, 3.03), None, 1.0, None, v2(7.0, 3.0)),
-            ("angle 45", SnapKind::Angle(45), v2(3.03, -1.98), Some(v2(0.0, -5.0)), 0.0, None, v2(3.025, -1.975)),
-            ("grid axis", SnapKind::GridAxis, v2(10.05, 3.0), None, 0.0, None, v2(10.0, 3.0)),
-            ("ref plane", SnapKind::RefPlane, v2(6.0, 8.05), None, 0.0, None, v2(6.0, 8.0)),
-            ("intersection", SnapKind::Intersection, v2(10.04, 7.95), None, 0.0, None, v2(10.0, 8.0)),
-            ("work plane", SnapKind::WorkPlane, v2(6.0, -3.04), None, 0.0, plane, v2(6.0, -3.0)),
-            ("arc axis", SnapKind::WallAxis, c + (on_arc(a) - c) * 1.015, None, 0.0, None, on_arc(a)),
-            ("arc centre", SnapKind::Center, v2(22.03, 0.02), None, 0.0, None, c),
-            ("arc third", SnapKind::Param, on_arc(PI + PI / 3.0) + v2(0.02, -0.01), None, 0.0, None, on_arc(PI + PI / 3.0)),
-            ("arc quadrant", SnapKind::Quadrant, v2(22.02, -2.03), None, 0.0, None, v2(22.0, -2.0)),
-            ("arc tangent", SnapKind::Tangent, tan_at + v2(0.02, 0.02), Some(tan_from), 0.0, None, tan_at),
-            ("extension", SnapKind::Extension, v2(6.5, 0.05), None, 0.0, None, v2(6.5, 0.0)),
-            ("extension start", SnapKind::Extension, v2(-3.0, -0.05), None, 0.0, None, v2(-3.0, 0.0)),
-            ("parallel", SnapKind::Parallel, v2(8.382, 13.824), Some(v2(6.0, 12.0)), 0.0, None, v2(6.0 + 3.0 * 0.8, 12.0 + 3.0 * 0.6)),
+            (
+                "endpoint e",
+                SnapKind::Endpoint,
+                v2(4.05, 0.03),
+                None,
+                0.0,
+                None,
+                v2(4.0, 0.0),
+            ),
+            (
+                "endpoint s",
+                SnapKind::Endpoint,
+                v2(-0.04, 0.0),
+                None,
+                0.0,
+                None,
+                v2(0.0, 0.0),
+            ),
+            (
+                "midpoint",
+                SnapKind::Midpoint,
+                v2(2.03, 0.02),
+                None,
+                0.0,
+                None,
+                v2(2.0, 0.0),
+            ),
+            (
+                "axis",
+                SnapKind::WallAxis,
+                v2(1.0, 0.04),
+                None,
+                0.0,
+                None,
+                v2(1.0, 0.0),
+            ),
+            (
+                "face left",
+                SnapKind::WallFace,
+                v2(1.0, 0.12),
+                None,
+                0.0,
+                None,
+                v2(1.0, 0.1),
+            ),
+            (
+                "face right",
+                SnapKind::WallFace,
+                v2(1.0, -0.12),
+                None,
+                0.0,
+                None,
+                v2(1.0, -0.1),
+            ),
+            (
+                "perpendicular",
+                SnapKind::Perpendicular,
+                v2(1.52, 0.03),
+                Some(v2(1.5, 2.0)),
+                0.0,
+                None,
+                v2(1.5, 0.0),
+            ),
+            (
+                "grid",
+                SnapKind::Grid,
+                v2(7.04, 3.03),
+                None,
+                1.0,
+                None,
+                v2(7.0, 3.0),
+            ),
+            (
+                "angle 45",
+                SnapKind::Angle(45),
+                v2(3.03, -1.98),
+                Some(v2(0.0, -5.0)),
+                0.0,
+                None,
+                v2(3.025, -1.975),
+            ),
+            (
+                "grid axis",
+                SnapKind::GridAxis,
+                v2(10.05, 3.0),
+                None,
+                0.0,
+                None,
+                v2(10.0, 3.0),
+            ),
+            (
+                "ref plane",
+                SnapKind::RefPlane,
+                v2(6.0, 8.05),
+                None,
+                0.0,
+                None,
+                v2(6.0, 8.0),
+            ),
+            (
+                "intersection",
+                SnapKind::Intersection,
+                v2(10.04, 7.95),
+                None,
+                0.0,
+                None,
+                v2(10.0, 8.0),
+            ),
+            (
+                "work plane",
+                SnapKind::WorkPlane,
+                v2(6.0, -3.04),
+                None,
+                0.0,
+                plane,
+                v2(6.0, -3.0),
+            ),
+            (
+                "arc axis",
+                SnapKind::WallAxis,
+                c + (on_arc(a) - c) * 1.015,
+                None,
+                0.0,
+                None,
+                on_arc(a),
+            ),
+            (
+                "arc centre",
+                SnapKind::Center,
+                v2(22.03, 0.02),
+                None,
+                0.0,
+                None,
+                c,
+            ),
+            (
+                "arc third",
+                SnapKind::Param,
+                on_arc(PI + PI / 3.0) + v2(0.02, -0.01),
+                None,
+                0.0,
+                None,
+                on_arc(PI + PI / 3.0),
+            ),
+            (
+                "arc quadrant",
+                SnapKind::Quadrant,
+                v2(22.02, -2.03),
+                None,
+                0.0,
+                None,
+                v2(22.0, -2.0),
+            ),
+            (
+                "arc tangent",
+                SnapKind::Tangent,
+                tan_at + v2(0.02, 0.02),
+                Some(tan_from),
+                0.0,
+                None,
+                tan_at,
+            ),
+            (
+                "extension",
+                SnapKind::Extension,
+                v2(6.5, 0.05),
+                None,
+                0.0,
+                None,
+                v2(6.5, 0.0),
+            ),
+            (
+                "extension start",
+                SnapKind::Extension,
+                v2(-3.0, -0.05),
+                None,
+                0.0,
+                None,
+                v2(-3.0, 0.0),
+            ),
+            (
+                "parallel",
+                SnapKind::Parallel,
+                v2(8.382, 13.824),
+                Some(v2(6.0, 12.0)),
+                0.0,
+                None,
+                v2(6.0 + 3.0 * 0.8, 12.0 + 3.0 * 0.6),
+            ),
         ];
         for (name, kind, cur, from, grid, plane, want) in rows {
             let l = ix.candidates_with(cur, from, grid, 0.15, None, plane, Guides::ALL);
-            let hit = l.iter().find(|s| s.kind == kind && (s.p - want).len() < 1e-9);
-            assert!(hit.is_some(), "{name}: want {kind:?} at {want:?}, got {l:?}");
+            let hit = l
+                .iter()
+                .find(|s| s.kind == kind && (s.p - want).len() < 1e-9);
+            assert!(
+                hit.is_some(),
+                "{name}: want {kind:?} at {want:?}, got {l:?}"
+            );
         }
     }
 
@@ -595,7 +897,13 @@ mod tests {
     fn half_circle_wall_offers_one_quadrant() {
         let c = PlanCurve::arc_wall(1, v2(0.0, 0.0), v2(4.0, 0.0), 1.0, 0.1).expect("arc");
         let ix = Index::build(vec![], vec![], vec![c]);
-        let q = |p: V2| ix.candidates(p, None, 0.0, 0.15, None, None).into_iter().any(|s| s.kind == SnapKind::Quadrant && (s.p - v2(2.0, p.y.signum() * 2.0)).len() < 1e-9);
+        let q = |p: V2| {
+            ix.candidates(p, None, 0.0, 0.15, None, None)
+                .into_iter()
+                .any(|s| {
+                    s.kind == SnapKind::Quadrant && (s.p - v2(2.0, p.y.signum() * 2.0)).len() < 1e-9
+                })
+        };
         // exactly one of the two apexes (2, +-2) lies on the half circle
         assert_ne!(q(v2(2.0, 2.01)), q(v2(2.0, -2.01)));
     }
@@ -604,9 +912,15 @@ mod tests {
     fn extension_of_a_wall_beyond_its_end() {
         let ix = grid_index(1);
         let none = ix.candidates(v2(6.0, 0.05), None, 0.0, 0.15, None, None);
-        assert!(none.iter().all(|s| s.kind != SnapKind::Extension), "off by default");
+        assert!(
+            none.iter().all(|s| s.kind != SnapKind::Extension),
+            "off by default"
+        );
         let s = ix.candidates_with(v2(6.0, 0.05), None, 0.0, 0.15, None, None, Guides::ALL);
-        let e = s.iter().find(|s| s.kind == SnapKind::Extension).expect("extension");
+        let e = s
+            .iter()
+            .find(|s| s.kind == SnapKind::Extension)
+            .expect("extension");
         assert_eq!(e.p, v2(6.0, 0.0));
     }
 
@@ -633,12 +947,18 @@ mod tests {
         let half = ed.type_by_id(ty).unwrap().thickness() / 2.0;
         // the middle of a half circle is its apex: the quadrant ranks with ends and wins the point
         let s = first(&ed.snap_list(v2(0.01, 5.02), None, 0.15, None));
-        assert!(s.kind == SnapKind::Quadrant && near(s.p, v2(0.0, 5.0)), "{s:?}");
+        assert!(
+            s.kind == SnapKind::Quadrant && near(s.p, v2(0.0, 5.0)),
+            "{s:?}"
+        );
         let third = v2(2.5, 2.5 * 3f64.sqrt());
         let s = first(&ed.snap_list(third + v2(0.02, -0.01), None, 0.15, None));
         assert!(s.kind == SnapKind::Param && near(s.p, third), "{s:?}");
         let s = first(&ed.snap_list(v2(0.02, 0.01), None, 0.15, None));
-        assert!(s.kind == SnapKind::Center && near(s.p, v2(0.0, 0.0)), "{s:?}");
+        assert!(
+            s.kind == SnapKind::Center && near(s.p, v2(0.0, 0.0)),
+            "{s:?}"
+        );
         // tangent from (13, 0): the touching point at (25/13, 60/13)
         let t = v2(25.0 / 13.0, 60.0 / 13.0);
         let s = first(&ed.snap_list(t + v2(0.03, 0.02), Some(v2(13.0, 0.0)), 0.15, None));
@@ -646,17 +966,31 @@ mod tests {
         // nearest on the axis and on a face lie on their exact circles
         let dir = v2(0.6, 0.8);
         let l = ed.snap_list(dir * 5.03, None, 0.15, None);
-        let ax = l.iter().find(|s| s.kind == SnapKind::WallAxis).expect("axis");
+        let ax = l
+            .iter()
+            .find(|s| s.kind == SnapKind::WallAxis)
+            .expect("axis");
         assert!((ax.p.len() - 5.0).abs() < 1e-9, "{ax:?}");
         let l = ed.snap_list(dir * (5.0 + half + 0.01), None, 0.15, None);
-        let f = l.iter().find(|s| s.kind == SnapKind::WallFace).expect("face");
+        let f = l
+            .iter()
+            .find(|s| s.kind == SnapKind::WallFace)
+            .expect("face");
         assert!((f.p.len() - 5.0 - half).abs() < 1e-9, "{f:?}");
         // the chord is not the wall
         let l = ed.snap_list(v2(3.0, 0.02), None, 0.15, None);
-        assert!(l.iter().all(|s| s.kind == SnapKind::Free || s.kind == SnapKind::Grid), "{l:?}");
+        assert!(
+            l.iter()
+                .all(|s| s.kind == SnapKind::Free || s.kind == SnapKind::Grid),
+            "{l:?}"
+        );
         // its own grip leaves it out
         let l = ed.snap_list(v2(0.01, 5.02), None, 0.15, Some(id));
-        assert!(l.iter().all(|s| s.kind == SnapKind::Free || s.kind == SnapKind::Grid), "{l:?}");
+        assert!(
+            l.iter()
+                .all(|s| s.kind == SnapKind::Free || s.kind == SnapKind::Grid),
+            "{l:?}"
+        );
     }
 
     #[test]
@@ -681,17 +1015,30 @@ mod tests {
             .unwrap();
         ed.reload().unwrap();
         let s = first(&ed.snap_list(v2(22.03, 20.02), None, 0.15, None));
-        assert!(s.kind == SnapKind::Midpoint && near(s.p, v2(22.0, 20.0)), "{s:?}");
+        assert!(
+            s.kind == SnapKind::Midpoint && near(s.p, v2(22.0, 20.0)),
+            "{s:?}"
+        );
         let s = first(&ed.snap_list(v2(20.02, 23.04), None, 0.15, None));
-        assert!(s.kind == SnapKind::Endpoint && near(s.p, v2(20.0, 23.0)), "{s:?}");
+        assert!(
+            s.kind == SnapKind::Endpoint && near(s.p, v2(20.0, 23.0)),
+            "{s:?}"
+        );
         let l = ed.snap_list(v2(24.05, 21.1), None, 0.15, None);
-        let n = l.iter().find(|s| s.kind == SnapKind::Nearest).expect("nearest");
+        let n = l
+            .iter()
+            .find(|s| s.kind == SnapKind::Nearest)
+            .expect("nearest");
         assert!(near(n.p, v2(24.0, 21.1)), "{n:?}");
         // perpendicular from a point left of the patch onto its far edge (off the edge's middle,
         // which outranks it on the same point)
         // (y = 22.5: the edge's thirds at 21 and 22 rank above it)
         let l = ed.snap_list(v2(24.04, 22.5), Some(v2(10.0, 22.5)), 0.15, None);
-        assert!(l.iter().any(|s| s.kind == SnapKind::Perpendicular && near(s.p, v2(24.0, 22.5))), "{l:?}");
+        assert!(
+            l.iter()
+                .any(|s| s.kind == SnapKind::Perpendicular && near(s.p, v2(24.0, 22.5))),
+            "{l:?}"
+        );
     }
 
     #[test]
@@ -718,12 +1065,19 @@ mod tests {
         walls(&mut ed, &[((20.0, 0.0), (25.0, 0.0))]);
         let near_l0 = v2(5.0, 0.0);
         let l = ed.snap_list(near_l0, None, 0.15, None);
-        assert!(l.iter().all(|s| s.kind == SnapKind::Free || s.kind == SnapKind::Grid));
+        assert!(l
+            .iter()
+            .all(|s| s.kind == SnapKind::Free || s.kind == SnapKind::Grid));
         ed.set_level(l0);
         let b = ed.snap_svc.builds.load(Ordering::Relaxed);
-        assert_eq!(first(&ed.snap_list(near_l0, None, 0.15, None)).kind, SnapKind::Endpoint);
+        assert_eq!(
+            first(&ed.snap_list(near_l0, None, 0.15, None)).kind,
+            SnapKind::Endpoint
+        );
         let l = ed.snap_list(v2(20.0, 0.0), None, 0.15, None);
-        assert!(l.iter().all(|s| s.kind == SnapKind::Free || s.kind == SnapKind::Grid));
+        assert!(l
+            .iter()
+            .all(|s| s.kind == SnapKind::Free || s.kind == SnapKind::Grid));
         ed.snap_list(near_l0, None, 0.15, None);
         // the same level and revision: no rebuild between queries
         assert_eq!(ed.snap_svc.builds.load(Ordering::Relaxed), b + 1);

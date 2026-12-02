@@ -397,8 +397,7 @@ fn span(freq: Freq) -> Option<u64> {
 
 /// (run an automatic check, run a manual check). The manual one ignores the frequency.
 pub fn decide(freq: Freq, last: u64, now: u64, started: bool, manual: bool) -> (bool, bool) {
-    let auto = !started
-        && span(freq).is_some_and(|s| last == 0 || now < last || now - last >= s);
+    let auto = !started && span(freq).is_some_and(|s| last == 0 || now < last || now - last >= s);
     (auto && !manual, manual)
 }
 
@@ -463,13 +462,20 @@ fn plain_md(line: &str) -> String {
         }
     }
     out.push_str(rest);
-    out.replace("**", "").replace(['`', '*'], "").trim().to_string()
+    out.replace("**", "")
+        .replace(['`', '*'], "")
+        .trim()
+        .to_string()
 }
 
 /// One plain line for the toast: the first bullet of the notes, else their first text line;
 /// a long line ends in an ellipsis.
 pub fn highlight(summary: &str) -> String {
-    let lines: Vec<&str> = summary.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let lines: Vec<&str> = summary
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
     let bullet = |l: &str| -> Option<String> {
         ["- ", "* ", "+ ", "\u{2022} "]
             .iter()
@@ -479,7 +485,12 @@ pub fn highlight(summary: &str) -> String {
     let line = lines
         .iter()
         .find_map(|l| bullet(l))
-        .or_else(|| lines.iter().find(|l| !l.starts_with('#')).map(|l| l.to_string()))
+        .or_else(|| {
+            lines
+                .iter()
+                .find(|l| !l.starts_with('#'))
+                .map(|l| l.to_string())
+        })
         .unwrap_or_default();
     let plain = plain_md(&line);
     if plain.chars().count() > HIGHLIGHT_MAX {
@@ -679,7 +690,11 @@ pub fn hairline_at(ppp: f32) -> f32 {
 
 /// Fill and text colour of the pill: accent on its subtle tint, the theme's hover and press
 /// overlays on top.
-pub fn pill_colors(th: &Theme, hover: f32, pressed: bool) -> (egui::Color32, egui::Color32, egui::Color32) {
+pub fn pill_colors(
+    th: &Theme,
+    hover: f32,
+    pressed: bool,
+) -> (egui::Color32, egui::Color32, egui::Color32) {
     let over = if pressed {
         th.pressed_fill()
     } else {
@@ -689,7 +704,8 @@ pub fn pill_colors(th: &Theme, hover: f32, pressed: bool) -> (egui::Color32, egu
     let fg = if pressed {
         th.c("accent.pressed")
     } else {
-        th.c("accent").lerp_to_gamma(th.c("accent.hover"), hover.clamp(0.0, 1.0))
+        th.c("accent")
+            .lerp_to_gamma(th.c("accent.hover"), hover.clamp(0.0, 1.0))
     };
     (th.c("accent.subtle"), over, fg)
 }
@@ -702,10 +718,15 @@ pub fn badge(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) -> bool {
         return false;
     };
     let text = cat.tf("update_check.badge", &[("v", v.as_str())]);
-    let g = ui
-        .painter()
-        .layout_no_wrap(text.clone(), th.font(Role::Label), egui::Color32::PLACEHOLDER);
-    let (r, resp) = ui.allocate_exact_size(egui::vec2(pill::width(g.size().x), pill::H), egui::Sense::click());
+    let g = ui.painter().layout_no_wrap(
+        text.clone(),
+        th.font(Role::Label),
+        egui::Color32::PLACEHOLDER,
+    );
+    let (r, resp) = ui.allocate_exact_size(
+        egui::vec2(pill::width(g.size().x), pill::H),
+        egui::Sense::click(),
+    );
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &text));
     // eases over the theme's 120 ms, which is zero with reduced motion
     let t = ui.ctx().animate_bool_with_time(
@@ -720,11 +741,21 @@ pub fn badge(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) -> bool {
     p.rect_filled(r, pill::RADIUS, over);
     // the dot leads the reading direction
     let (dot_c, text_x) = if ddc_ui::i18n::rtl() {
-        (r.right() - pill::PAD_START - pill::DOT / 2.0, r.right() - pill::TEXT_X - g.size().x)
+        (
+            r.right() - pill::PAD_START - pill::DOT / 2.0,
+            r.right() - pill::TEXT_X - g.size().x,
+        )
     } else {
-        (r.left() + pill::PAD_START + pill::DOT / 2.0, r.left() + pill::TEXT_X)
+        (
+            r.left() + pill::PAD_START + pill::DOT / 2.0,
+            r.left() + pill::TEXT_X,
+        )
     };
-    p.circle_filled(p.round_pos_to_pixels(egui::pos2(dot_c, r.center().y)), pill::DOT / 2.0, fg);
+    p.circle_filled(
+        p.round_pos_to_pixels(egui::pos2(dot_c, r.center().y)),
+        pill::DOT / 2.0,
+        fg,
+    );
     let at = p.round_pos_to_pixels(egui::pos2(text_x, r.center().y - g.size().y / 2.0));
     p.galley_with_override_text_color(at, g, fg);
     let clicked = resp
@@ -802,11 +833,36 @@ pub fn phase(busy: bool, result: Option<&Outcome>) -> Phase {
 /// Icon name, tone, title key, body key of a phase.
 pub fn update_view(p: Phase) -> (&'static str, Tone, &'static str, &'static str) {
     match p {
-        Phase::Idle => ("level-info", Tone::Neutral, "update_check.up.idle.title", "update_check.up.idle.body"),
-        Phase::Checking => ("level-info", Tone::Accent, "update_check.up.checking.title", "update_check.up.checking.body"),
-        Phase::Current => ("level-success", Tone::Success, "update_check.up.current.title", "update_check.up.current.body"),
-        Phase::Newer => ("level-info", Tone::Accent, "update_check.up.newer.title", "update_check.up.newer.body"),
-        Phase::Error => ("level-error", Tone::Danger, "update_check.up.error.title", "update_check.up.error.body"),
+        Phase::Idle => (
+            "level-info",
+            Tone::Neutral,
+            "update_check.up.idle.title",
+            "update_check.up.idle.body",
+        ),
+        Phase::Checking => (
+            "level-info",
+            Tone::Accent,
+            "update_check.up.checking.title",
+            "update_check.up.checking.body",
+        ),
+        Phase::Current => (
+            "level-success",
+            Tone::Success,
+            "update_check.up.current.title",
+            "update_check.up.current.body",
+        ),
+        Phase::Newer => (
+            "level-info",
+            Tone::Accent,
+            "update_check.up.newer.title",
+            "update_check.up.newer.body",
+        ),
+        Phase::Error => (
+            "level-error",
+            Tone::Danger,
+            "update_check.up.error.title",
+            "update_check.up.error.body",
+        ),
     }
 }
 
@@ -864,7 +920,8 @@ fn state_row(ui: &mut egui::Ui, th: &Theme, p: Phase, title: &str, body: &str) {
         if p == Phase::Checking {
             spinner(ui, th);
         } else {
-            let (r, _) = ui.allocate_exact_size(egui::Vec2::splat(icon_size::LG), egui::Sense::hover());
+            let (r, _) =
+                ui.allocate_exact_size(egui::Vec2::splat(icon_size::LG), egui::Sense::hover());
             let col = tone.foreground(th.sem());
             let ctx = ui.ctx().clone();
             with_icons(&ctx, |ic| ic.paint(ui, icon, icon_size::LG as u32, r, col));
@@ -1065,14 +1122,20 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                             ui,
                             |ui| {
                                 // tertiary: a quiet text button away from the primary
-                                skip_hit = Button::quiet(&c.t("update_check.skip")).show(ui, th).clicked();
+                                skip_hit = Button::quiet(&c.t("update_check.skip"))
+                                    .show(ui, th)
+                                    .clicked();
                             },
                             |ui| {
-                                let dl = c.tf("update_check.up.download", &[("v", r.version.as_str())]);
+                                let dl =
+                                    c.tf("update_check.up.download", &[("v", r.version.as_str())]);
                                 if Button::primary(&dl).show(ui, th).clicked() {
                                     act = Some(Act::Open(r.url.clone()));
                                 }
-                                if Button::secondary(&c.t("update_check.later")).show(ui, th).clicked() {
+                                if Button::secondary(&c.t("update_check.later"))
+                                    .show(ui, th)
+                                    .clicked()
+                                {
                                     act = Some(Act::Close);
                                 }
                             },
@@ -1092,7 +1155,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                                 }
                             }
                             if prim != Some(Primary::Close)
-                                && Button::secondary(&c.t("update_check.close")).show(ui, th).clicked()
+                                && Button::secondary(&c.t("update_check.close"))
+                                    .show(ui, th)
+                                    .clicked()
                             {
                                 act = Some(Act::Close);
                             }
@@ -1166,7 +1231,10 @@ fn news_dialog(app: &mut EditorApp, ctx: &egui::Context, r: &Release) {
                 notes_box(ui, th, &cx, "ri12.news.notes", &r.summary);
                 ui.add_space(space::SM);
                 kit::dialog_footer(ui, |ui| {
-                    if Button::primary(&c.t("update_check.news.done")).show(ui, th).clicked() {
+                    if Button::primary(&c.t("update_check.news.done"))
+                        .show(ui, th)
+                        .clicked()
+                    {
                         done = true;
                     }
                 });
@@ -1201,17 +1269,25 @@ pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
     let rel = demo_release();
     with(|st| {
         st.started = true;
-        st.settings = Some(Settings { seen: "9.0.0".into(), ..Settings::default() });
+        st.settings = Some(Settings {
+            seen: "9.0.0".into(),
+            ..Settings::default()
+        });
         st.release = Some(rel.clone());
         st.dialog = scene == "dialog";
-        st.result = Some(Outcome { status: Status::Newer(rel.clone()), unfit_below: Some("2.0.0".into()) });
+        st.result = Some(Outcome {
+            status: Status::Newer(rel.clone()),
+            unfit_below: Some("2.0.0".into()),
+        });
         st.news = (scene == "news").then(|| rel.clone());
     });
     if scene == "toast" {
         let c = &app.sh.cat;
         let title = c.tf("update_check.toast.title", &[("v", "9.0.0")]);
         let acts = toast_actions(c);
-        app.sh.toasts.push_choice(Level::Info, title, Some(highlight(&rel.summary)), acts);
+        app.sh
+            .toasts
+            .push_choice(Level::Info, title, Some(highlight(&rel.summary)), acts);
     }
     Ok(())
 }
@@ -1256,10 +1332,22 @@ mod tests {
         let o = evaluate("1.2.3", BASE, &body("1.2.3", "1.3.0"));
         assert_eq!(o.status, Status::Current);
         assert_eq!(o.unfit_below.as_deref(), Some("1.3.0"));
-        assert!(evaluate("1.2.3", BASE, &body("2.0.0", "1.3.0")).unfit_below.is_some());
-        assert!(evaluate("1.3.0", BASE, &body("2.0.0", "1.3.0")).unfit_below.is_none());
-        assert!(evaluate("1.2.3", BASE, r#"{"version":"1.2.3"}"#).unfit_below.is_none());
-        let n = notes(&evaluate("1.2.3", BASE, &body("1.2.3", "1.3.0")), "", false, "1.2.3", "");
+        assert!(evaluate("1.2.3", BASE, &body("2.0.0", "1.3.0"))
+            .unfit_below
+            .is_some());
+        assert!(evaluate("1.3.0", BASE, &body("2.0.0", "1.3.0"))
+            .unfit_below
+            .is_none());
+        assert!(evaluate("1.2.3", BASE, r#"{"version":"1.2.3"}"#)
+            .unfit_below
+            .is_none());
+        let n = notes(
+            &evaluate("1.2.3", BASE, &body("1.2.3", "1.3.0")),
+            "",
+            false,
+            "1.2.3",
+            "",
+        );
         assert!(matches!(n.as_slice(), [Note::Unfit { .. }]));
     }
 
@@ -1287,7 +1375,10 @@ mod tests {
         let Status::Newer(r) = evaluate("1.2.3", BASE, b).status else {
             panic!("expected newer");
         };
-        assert_eq!((r.version.as_str(), r.date.as_str()), ("1.3.0", "2026-11-01"));
+        assert_eq!(
+            (r.version.as_str(), r.date.as_str()),
+            ("1.3.0", "2026-11-01")
+        );
         assert_eq!(r.url, "https://updates.example.test/r/1.3.0");
         assert_eq!(evaluate("1.3.0", BASE, b).status, Status::Current);
         assert_eq!(evaluate("1.10.0", BASE, b).status, Status::Current);
@@ -1314,9 +1405,15 @@ mod tests {
         assert_eq!(decide(Freq::Never, 0, 100, false, true), (false, true));
         assert_eq!(decide(Freq::Startup, 50, 60, false, false), (true, false));
         assert_eq!(decide(Freq::Startup, 50, 60, true, false), (false, false));
-        assert_eq!(decide(Freq::Daily, 1000, 1000 + day - 1, false, false).0, false);
+        assert_eq!(
+            decide(Freq::Daily, 1000, 1000 + day - 1, false, false).0,
+            false
+        );
         assert_eq!(decide(Freq::Daily, 1000, 1000 + day, false, false).0, true);
-        assert_eq!(decide(Freq::Weekly, 1000, 1000 + 6 * day, false, false).0, false);
+        assert_eq!(
+            decide(Freq::Weekly, 1000, 1000 + 6 * day, false, false).0,
+            false
+        );
         assert_eq!(decide(Freq::Weekly, 0, 5, false, false).0, true);
         assert_eq!(decide(Freq::Daily, 9000, 10, false, false).0, true);
     }
@@ -1328,7 +1425,10 @@ mod tests {
         let down = unknown("offline");
         assert!(notes(&down, "", false, "1.2.3", "").is_empty());
         let new = evaluate("1.2.3", BASE, r#"{"version":"1.3.0"}"#);
-        assert_eq!(notes(&new, "", false, "1.2.3", ""), vec![Note::Newer("1.3.0".into())]);
+        assert_eq!(
+            notes(&new, "", false, "1.2.3", ""),
+            vec![Note::Newer("1.3.0".into())]
+        );
         assert!(notes(&new, "1.3.0", false, "1.2.3", "").is_empty());
     }
 
@@ -1343,10 +1443,16 @@ mod tests {
             ran: "1.2.3".into(),
         };
         assert_eq!(Settings::parse(&s.text()), s);
-        assert_eq!(Settings::parse("freq=hourly\nlast=x\njunk").freq, Freq::Never);
+        assert_eq!(
+            Settings::parse("freq=hourly\nlast=x\njunk").freq,
+            Freq::Never
+        );
         // a file written before skip/ran existed still loads
         let old = Settings::parse("freq=weekly\nlast=77\nseen=1.3.0\n");
-        assert_eq!((old.freq, old.last, old.seen.as_str()), (Freq::Weekly, 77, "1.3.0"));
+        assert_eq!(
+            (old.freq, old.last, old.seen.as_str()),
+            (Freq::Weekly, 77, "1.3.0")
+        );
         assert!(old.skip.is_empty() && old.ran.is_empty());
     }
 
@@ -1355,7 +1461,10 @@ mod tests {
         let new = evaluate("1.2.3", BASE, r#"{"version":"1.3.0"}"#);
         assert!(notes(&new, "", false, "1.2.3", "1.3.0").is_empty());
         let newer = evaluate("1.2.3", BASE, r#"{"version":"1.4.0"}"#);
-        assert_eq!(notes(&newer, "1.3.0", false, "1.2.3", "1.3.0"), vec![Note::Newer("1.4.0".into())]);
+        assert_eq!(
+            notes(&newer, "1.3.0", false, "1.2.3", "1.3.0"),
+            vec![Note::Newer("1.4.0".into())]
+        );
         assert_eq!(pending("1.3.0", "", "1.2.3").as_deref(), Some("1.3.0"));
         assert_eq!(pending("1.3.0", "1.3.0", "1.2.3"), None);
         assert_eq!(pending("1.3.0", "", "1.3.0"), None, "gone once updated");
@@ -1366,9 +1475,15 @@ mod tests {
     fn whats_new_only_after_an_upgrade_with_cached_notes() {
         assert!(!whats_new_due("", "1.3.0", Some("1.3.0")), "fresh install");
         assert!(whats_new_due("1.2.3", "1.3.0", Some("1.3.0")), "upgrade");
-        assert!(!whats_new_due("1.3.0", "1.3.0", Some("1.3.0")), "same version");
+        assert!(
+            !whats_new_due("1.3.0", "1.3.0", Some("1.3.0")),
+            "same version"
+        );
         assert!(!whats_new_due("1.2.3", "1.3.0", None), "no notes cached");
-        assert!(!whats_new_due("1.2.3", "1.3.0", Some("1.4.0")), "notes of another version");
+        assert!(
+            !whats_new_due("1.2.3", "1.3.0", Some("1.4.0")),
+            "notes of another version"
+        );
         assert!(!whats_new_due("1.4.0", "1.3.0", Some("1.3.0")), "downgrade");
     }
 
@@ -1381,7 +1496,10 @@ mod tests {
             url: format!("{}/r/1.3.0", ENDPOINT.trim_end_matches("/latest")),
         };
         assert_eq!(release_parse(&release_text(&r)), Some(r.clone()));
-        let bad = Release { url: "https://evil.test/x".into(), ..r };
+        let bad = Release {
+            url: "https://evil.test/x".into(),
+            ..r
+        };
         assert_eq!(release_parse(&release_text(&bad)).unwrap().url, "");
         assert_eq!(release_parse("{}"), None);
         assert_eq!(release_parse("junk"), None);
@@ -1389,7 +1507,10 @@ mod tests {
 
     #[test]
     fn toast_line_is_the_first_bullet_in_plain_text() {
-        assert_eq!(highlight("## 1.3\n- **AI** in [45 languages](https://x)\n- b"), "AI in 45 languages");
+        assert_eq!(
+            highlight("## 1.3\n- **AI** in [45 languages](https://x)\n- b"),
+            "AI in 45 languages"
+        );
         assert_eq!(highlight("Faster drawings.\n\n- later"), "later");
         assert_eq!(highlight("# Title\nFaster `drawings`."), "Faster drawings.");
         assert_eq!(highlight(""), "");
@@ -1404,10 +1525,21 @@ mod tests {
             assert_eq!(a.iter().filter(|a| a.primary).count(), 1);
             assert!(a[0].primary, "What's new leads");
             let acts: Vec<_> = a.iter().map(|a| toast_act(&a.command)).collect();
-            assert_eq!(acts, [Some(ToastAct::News), Some(ToastAct::Later), Some(ToastAct::Skip)]);
+            assert_eq!(
+                acts,
+                [
+                    Some(ToastAct::News),
+                    Some(ToastAct::Later),
+                    Some(ToastAct::Skip)
+                ]
+            );
             for x in &a {
                 assert!(x.command.starts_with(CMD_PREFIX));
-                assert!(!x.label.is_empty() && !x.label.starts_with("update_check"), "{}", x.label);
+                assert!(
+                    !x.label.is_empty() && !x.label.starts_with("update_check"),
+                    "{}",
+                    x.label
+                );
             }
         }
         assert_eq!(toast_act("update.other"), None);
@@ -1422,21 +1554,44 @@ mod tests {
     fn over(under: egui::Color32, top: egui::Color32) -> egui::Color32 {
         let k = 1.0 - top.a() as f32 / 255.0;
         let ch = |u: u8, t: u8| (t as f32 + u as f32 * k).round().min(255.0) as u8;
-        egui::Color32::from_rgb(ch(under.r(), top.r()), ch(under.g(), top.g()), ch(under.b(), top.b()))
+        egui::Color32::from_rgb(
+            ch(under.r(), top.r()),
+            ch(under.g(), top.g()),
+            ch(under.b(), top.b()),
+        )
     }
 
     #[test]
     fn pill_metrics_are_tokens_on_the_4pt_grid() {
         use ddc_ui::theme::{control, ribbon, space};
-        for v in [pill::H, pill::INSET_Y, pill::PAD_START, pill::DOT, pill::GAP, pill::TEXT_X, pill::PAD_END] {
+        for v in [
+            pill::H,
+            pill::INSET_Y,
+            pill::PAD_START,
+            pill::DOT,
+            pill::GAP,
+            pill::TEXT_X,
+            pill::PAD_END,
+        ] {
             assert!(on_grid(v), "{v} off the 4-pt grid");
         }
         assert_eq!(pill::H, control::HIT_MIN, "a full pointer target");
-        assert_eq!(pill::INSET_Y * 2.0 + pill::H, ribbon::TAB_H, "centred in the tab strip");
+        assert_eq!(
+            pill::INSET_Y * 2.0 + pill::H,
+            ribbon::TAB_H,
+            "centred in the tab strip"
+        );
         assert_eq!(pill::RADIUS * 2.0, pill::H, "fully round ends");
         assert_eq!(pill::TEXT_X, pill::PAD_START + pill::DOT + pill::GAP);
-        assert_eq!(pill::width(41.3), pill::TEXT_X + 42.0 + pill::PAD_END, "whole points");
-        assert!(pill::PAD_END > pill::PAD_START - space::XS, "text side not tighter than the dot side");
+        assert_eq!(
+            pill::width(41.3),
+            pill::TEXT_X + 42.0 + pill::PAD_END,
+            "whole points"
+        );
+        assert!(
+            pill::PAD_END > pill::PAD_START - space::XS,
+            "text side not tighter than the dot side"
+        );
         assert_eq!(NOTES_MAX_H % space::XS, 0.0);
     }
 
@@ -1483,10 +1638,16 @@ mod tests {
                 for scene in ["toast", "dialog", "news"] {
                     with(|st| {
                         st.started = true;
-                        st.settings = Some(Settings { seen: "9.0.0".into(), ..Settings::default() });
+                        st.settings = Some(Settings {
+                            seen: "9.0.0".into(),
+                            ..Settings::default()
+                        });
                         st.release = Some(rel.clone());
                         st.dialog = scene == "dialog";
-                        st.result = Some(Outcome { status: Status::Newer(rel.clone()), unfit_below: Some("2.0.0".into()) });
+                        st.result = Some(Outcome {
+                            status: Status::Newer(rel.clone()),
+                            unfit_below: Some("2.0.0".into()),
+                        });
                         st.news = (scene == "news").then(|| rel.clone());
                     });
                     let ed = crate::editor::Editor::new_in_memory().unwrap();
@@ -1496,7 +1657,12 @@ mod tests {
                         let c = &app.sh.cat;
                         let title = c.tf("update_check.toast.title", &[("v", "9.0.0")]);
                         let acts = toast_actions(c);
-                        app.sh.toasts.push_choice(Level::Info, title, Some(highlight(&rel.summary)), acts);
+                        app.sh.toasts.push_choice(
+                            Level::Info,
+                            title,
+                            Some(highlight(&rel.summary)),
+                            acts,
+                        );
                     }
                     let ctx = egui::Context::default();
                     let size = ((1200.0 * scale) as u32, (720.0 * scale) as u32);
@@ -1513,7 +1679,21 @@ mod tests {
                 }
             }
         }
-        with(|st| *st = State { settings: None, started: false, want_manual: false, job: None, job_manual: false, dialog: false, result: None, unfit_told: false, release: None, floor: None, news: None });
+        with(|st| {
+            *st = State {
+                settings: None,
+                started: false,
+                want_manual: false,
+                job: None,
+                job_manual: false,
+                dialog: false,
+                result: None,
+                unfit_told: false,
+                release: None,
+                floor: None,
+                news: None,
+            }
+        });
     }
 
     #[test]
@@ -1530,7 +1710,11 @@ mod tests {
                 let t = c.tf(k, &[("v", "9.9.9")]);
                 assert!(t.contains("9.9.9") && !t.contains('{'), "{k}: {t}");
             }
-            for k in ["update_check.later", "update_check.skip", "update_check.news.done"] {
+            for k in [
+                "update_check.later",
+                "update_check.skip",
+                "update_check.news.done",
+            ] {
                 assert_ne!(c.t(k), k);
             }
         }
@@ -1545,7 +1729,10 @@ mod tests {
     }
 
     fn cats() -> [Catalog; 2] {
-        [Catalog::new(ddc_ui::Lang::En), Catalog::new(ddc_ui::Lang::Ru)]
+        [
+            Catalog::new(ddc_ui::Lang::En),
+            Catalog::new(ddc_ui::Lang::Ru),
+        ]
     }
 
     #[test]
@@ -1606,7 +1793,12 @@ mod tests {
         assert_eq!(primary_for(Phase::Newer), Some(Primary::Open));
         assert_eq!(primary_for(Phase::Current), Some(Primary::Close));
         assert_eq!(primary_for(Phase::Idle), Some(Primary::Check));
-        for p in [Primary::Check, Primary::Retry, Primary::Open, Primary::Close] {
+        for p in [
+            Primary::Check,
+            Primary::Retry,
+            Primary::Open,
+            Primary::Close,
+        ] {
             for c in cats() {
                 let t = c.t(primary_key(p));
                 assert!(!t.is_empty() && t != primary_key(p), "{p:?}");

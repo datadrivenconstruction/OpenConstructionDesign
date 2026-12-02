@@ -91,7 +91,11 @@ fn an_edit_is_a_draft_and_apply_is_one_undo_step() {
     let v: J = serde_json::from_str(&results[1].0).unwrap();
     assert!(v["item"].as_u64().is_some_and(|n| n >= 1), "{v}");
     assert!(v["changes"]["changed"].as_u64().is_some(), "{v}");
-    assert_eq!(live_hash(&ed.model), before, "a draft never touches the model");
+    assert_eq!(
+        live_hash(&ed.model),
+        before,
+        "a draft never touches the model"
+    );
     apply_and_check(&mut s, &mut ed);
 }
 
@@ -101,24 +105,75 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("apply_fix", "e2e_ai_flow: Cap::Check"),
     ("define_rule", "e2e_ai_checks"),
     ("ops_propose", "e2e_ai_mcp"),
-    ("define_family", "e2e_ai_geometry: a_rural_toilet_is_defined_placed_and_applied"),
-    ("create_geometry", "e2e_ai_geometry: a_rural_toilet_is_defined_placed_and_applied"),
-    ("run_script", "e2e_ai_script: a_script_is_a_draft_and_its_rerun_touches_only_its_own"),
-    ("rerun_recipe", "e2e_ai_script: a_script_is_a_draft_and_its_rerun_touches_only_its_own"),
-    ("generate_project", "e2e_ai_project: a_nine_storey_section_is_drafted_applied"),
-    ("revise_project", "e2e_ai_project: a_revision_rebuilds_the_same_item_and_applies_once"),
-    ("generate_block", "e2e_ai_block: a_twelve_plot_block_is_drafted_and_applied_in_one_step"),
-    ("plan_station", "e2e_ai_station: a_deep_station_is_planned_on_new_levels_and_applied"),
-    ("design_plant", "e2e_ai_plant: a_boiler_house_is_applied_in_one_step_with_every_port_joined"),
-    ("underlay_trace", "e2e_ai_attach: walls_are_traced_from_a_dxf_underlay_and_applied"),
+    (
+        "define_family",
+        "e2e_ai_geometry: a_rural_toilet_is_defined_placed_and_applied",
+    ),
+    (
+        "create_geometry",
+        "e2e_ai_geometry: a_rural_toilet_is_defined_placed_and_applied",
+    ),
+    (
+        "run_script",
+        "e2e_ai_script: a_script_is_a_draft_and_its_rerun_touches_only_its_own",
+    ),
+    (
+        "rerun_recipe",
+        "e2e_ai_script: a_script_is_a_draft_and_its_rerun_touches_only_its_own",
+    ),
+    (
+        "generate_project",
+        "e2e_ai_project: a_nine_storey_section_is_drafted_applied",
+    ),
+    (
+        "revise_project",
+        "e2e_ai_project: a_revision_rebuilds_the_same_item_and_applies_once",
+    ),
+    (
+        "generate_block",
+        "e2e_ai_block: a_twelve_plot_block_is_drafted_and_applied_in_one_step",
+    ),
+    (
+        "plan_station",
+        "e2e_ai_station: a_deep_station_is_planned_on_new_levels_and_applied",
+    ),
+    (
+        "design_plant",
+        "e2e_ai_plant: a_boiler_house_is_applied_in_one_step_with_every_port_joined",
+    ),
+    (
+        "underlay_trace",
+        "e2e_ai_attach: walls_are_traced_from_a_dxf_underlay_and_applied",
+    ),
     ("plan_from_image", "e2e_ai_scenarios: house_from_plan_image"),
-    ("create_drawing_set", "e2e_ai_drawing_set: drawing_set_is_previewed_applied_and_regenerated_in_place"),
-    ("deliver_project", "e2e_ai_deliver: one_call_drafts_the_building_and_its_sheets_then_writes_the_files"),
-    ("set_rule", "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step"),
-    ("lock", "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step"),
-    ("unlock", "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step"),
-    ("regenerate", "e2e_ai_rules: a_change_a_storey_lock_forbids_is_reported_not_applied"),
-    ("connect_members", "e2e_ai_steel: every_gazebo_node_is_placed_in_one_request"),
+    (
+        "create_drawing_set",
+        "e2e_ai_drawing_set: drawing_set_is_previewed_applied_and_regenerated_in_place",
+    ),
+    (
+        "deliver_project",
+        "e2e_ai_deliver: one_call_drafts_the_building_and_its_sheets_then_writes_the_files",
+    ),
+    (
+        "set_rule",
+        "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step",
+    ),
+    (
+        "lock",
+        "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step",
+    ),
+    (
+        "unlock",
+        "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step",
+    ),
+    (
+        "regenerate",
+        "e2e_ai_rules: a_change_a_storey_lock_forbids_is_reported_not_applied",
+    ),
+    (
+        "connect_members",
+        "e2e_ai_steel: every_gazebo_node_is_placed_in_one_request",
+    ),
     ("flip_openings", "e2e_ai_levels: flips"),
     ("delete_level", "e2e_ai_levels: delete_level"),
     ("place_rooms", "e2e_ai_levels: place_rooms"),
@@ -201,7 +256,9 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
         )],
         "copy_types_from" => {
             let mut src = Editor::new_in_memory().unwrap();
-            src.model.add_wall_type("Imported W", &concrete(0.35)).unwrap();
+            src.model
+                .add_wall_type("Imported W", &concrete(0.35))
+                .unwrap();
             let path = e2e_common::temp_file("types_src.ddc");
             src.model.snapshot_to(&path).unwrap();
             vec![tool(
@@ -241,7 +298,11 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
             let other: i64 = ed
                 .model
                 .sql()
-                .query_row("SELECT id FROM mass WHERE id<>?1 ORDER BY id LIMIT 1", [panel], |r| r.get(0))
+                .query_row(
+                    "SELECT id FROM mass WHERE id<>?1 ORDER BY id LIMIT 1",
+                    [panel],
+                    |r| r.get(0),
+                )
                 .unwrap();
             vec![tool(
                 id,
@@ -310,19 +371,24 @@ fn every_edit_command_applies_as_one_undo_step() {
         .collect();
     let mut proved = Vec::new();
     for id in &edits {
-        if APPLY_ELSEWHERE.iter().any(|e| e.0 == *id)
-            || NOT_AN_UNDO_STEP.contains(id)
-        {
+        if APPLY_ELSEWHERE.iter().any(|e| e.0 == *id) || NOT_AN_UNDO_STEP.contains(id) {
             continue;
         }
         let (mut ed, panel) = fixture(id);
         let tools = scenario(id, &ed, panel);
-        assert!(!tools.is_empty(), "{id}: a new edit command needs a scenario here");
+        assert!(
+            !tools.is_empty(),
+            "{id}: a new edit command needs a scenario here"
+        );
         let before = live_hash(&ed.model);
         let (mut s, provider) = run(&mut ed, tools);
         let results = tool_results(&provider);
         assert!(results.iter().all(|r| !r.1), "{id}: {results:?}");
-        assert_eq!(live_hash(&ed.model), before, "{id}: a draft never touches the model");
+        assert_eq!(
+            live_hash(&ed.model),
+            before,
+            "{id}: a draft never touches the model"
+        );
         apply_and_check(&mut s, &mut ed);
         proved.push(*id);
     }
@@ -359,12 +425,20 @@ fn a_valid_edit_that_changes_nothing_is_an_error_not_an_empty_item() {
     assert_eq!(results.len(), 2, "{results:?}");
     assert!(!results[0].1, "{results:?}");
     assert!(results[1].1, "{results:?}");
-    assert_eq!(code_of(&results[1].0), ErrorCode::NoEffect, "{}", results[1].0);
+    assert_eq!(
+        code_of(&results[1].0),
+        ErrorCode::NoEffect,
+        "{}",
+        results[1].0
+    );
     let e = registry::error_of(&ToolOutcome::error(results[1].0.clone())).unwrap();
     assert_eq!(e.refs.len(), 2, "each left-out wall is named: {e:?}");
     assert!(e.refs.iter().all(|r| r.starts_with("wall:")), "{e:?}");
     let items = s.plan().map_or(0, |p| p.items.len());
-    assert_eq!(items, 1, "only the parameter became an item; no empty item stays");
+    assert_eq!(
+        items, 1,
+        "only the parameter became an item; no empty item stays"
+    );
     assert_eq!(live_hash(&ed.model), before);
 }
 
@@ -381,8 +455,16 @@ fn a_filter_that_matches_nothing_is_not_found() {
     );
     let results = tool_results(&provider);
     assert!(results[0].1, "{results:?}");
-    assert_eq!(code_of(&results[0].0), ErrorCode::NotFound, "{}", results[0].0);
-    assert!(s.plan().is_none_or(|p| p.items.is_empty()), "no empty item stays");
+    assert_eq!(
+        code_of(&results[0].0),
+        ErrorCode::NotFound,
+        "{}",
+        results[0].0
+    );
+    assert!(
+        s.plan().is_none_or(|p| p.items.is_empty()),
+        "no empty item stays"
+    );
     assert_eq!(live_hash(&ed.model), before);
 }
 
@@ -402,9 +484,17 @@ fn every_failure_reaching_the_model_is_coded() {
     assert_eq!(code_of(&results[0].0), ErrorCode::UnknownCommand);
     assert_eq!(code_of(&results[1].0), ErrorCode::InvalidArgs);
     let bad = registry::error_of(&ToolOutcome::error(results[1].0.clone())).unwrap();
-    assert!(bad.path.as_deref().is_some_and(|p| p.starts_with("args")), "{bad:?}");
+    assert!(
+        bad.path.as_deref().is_some_and(|p| p.starts_with("args")),
+        "{bad:?}"
+    );
     assert!(results[2].1, "{results:?}");
-    assert_eq!(code_of(&results[2].0), ErrorCode::NotFound, "{}", results[2].0);
+    assert_eq!(
+        code_of(&results[2].0),
+        ErrorCode::NotFound,
+        "{}",
+        results[2].0
+    );
     assert!(s.plan().is_none());
 }
 
@@ -448,7 +538,12 @@ fn air_route_sizes_by_friction_and_reports_the_critical_path() {
         .map(|id| ed.model.mep_run(id).unwrap())
         .collect();
     // 800 m3/h at 1 Pa/m: D315 main; every duct carries the 25 mm insulation
-    assert!(runs.iter().any(|r| matches!(r.section.shape,
-        ddc_model::MepShape::Round { d } if (d - 0.315).abs() < 1e-9)), "{runs:?}");
-    assert!(runs.iter().all(|r| (r.section.insulation - 0.025).abs() < 1e-12));
+    assert!(
+        runs.iter().any(|r| matches!(r.section.shape,
+        ddc_model::MepShape::Round { d } if (d - 0.315).abs() < 1e-9)),
+        "{runs:?}"
+    );
+    assert!(runs
+        .iter()
+        .all(|r| (r.section.insulation - 0.025).abs() < 1e-12));
 }

@@ -30,7 +30,9 @@ impl Run {
 
     fn frame(&mut self, a: &mut EditorApp, events: Vec<egui::Event>) -> Probe {
         let id = egui::Id::new("ddc.fold.probe");
-        pass_on(&self.ctx, &mut self.th, id, self.screen, events, &mut |c| a.ui(c, None))
+        pass_on(&self.ctx, &mut self.th, id, self.screen, events, &mut |c| {
+            a.ui(c, None)
+        })
     }
 
     fn settle(&mut self, a: &mut EditorApp) -> Probe {
@@ -94,7 +96,10 @@ fn assert_whole(tag: &str, a: &EditorApp, p: &Probe, screen: egui::Rect) {
             || r.top() < screen.top() - EPS
             || r.bottom() > screen.bottom() + EPS
         {
-            bad.push(format!("{:?} {:?} {r:?} leaves the window", c.role, c.label));
+            bad.push(format!(
+                "{:?} {:?} {r:?} leaves the window",
+                c.role, c.label
+            ));
         }
     }
     for e in &p.elided {
@@ -135,7 +140,9 @@ fn autos(a: &EditorApp, p: &Probe, sr: egui::Rect) -> (bool, bool) {
 }
 
 fn has_button(p: &Probe, label: &str) -> bool {
-    p.controls.iter().any(|c| c.role == Role::Button && c.label == label)
+    p.controls
+        .iter()
+        .any(|c| c.role == Role::Button && c.label == label)
 }
 
 /// A fresh app with the chrome all open.
@@ -257,7 +264,10 @@ fn each_surface_folds(lang: Lang) {
                         assert_eq!(RibbonMode::of(&a.prefs), RibbonMode::Tabs, "{tag}");
                     }
                     Surface::Clean => {
-                        assert!(has_button(&p, &c.t("layout_fold.clean.exit")), "{tag}: no way back");
+                        assert!(
+                            has_button(&p, &c.t("layout_fold.clean.exit")),
+                            "{tag}: no way back"
+                        );
                         let v = after;
                         let full = (v.left(), v.right(), v.bottom());
                         assert_eq!(full, (0.0, screen.0, screen.1), "{tag}: chrome left");
@@ -276,8 +286,14 @@ fn each_surface_folds(lang: Lang) {
                 };
                 assert_whole(&format!("{tag} back"), &a, &p, sr);
                 let back = canvas(&a);
-                assert!((back.min - before.min).length() < 1.0, "{tag}: {before:?} {back:?}");
-                assert!((back.max - before.max).length() < 1.0, "{tag}: {before:?} {back:?}");
+                assert!(
+                    (back.min - before.min).length() < 1.0,
+                    "{tag}: {before:?} {back:?}"
+                );
+                assert!(
+                    (back.max - before.max).length() < 1.0,
+                    "{tag}: {before:?} {back:?}"
+                );
             }
         }
     }
@@ -315,8 +331,10 @@ fn every_combination(lang: Lang) {
                 a.prefs.props_open = right;
                 a.prefs.fold.options_bar = options;
                 a.prefs.fold.status_bar = status;
-                let tag = format!("{lang:?} {screen:?} {ribbon:?} l={left} r={right} \
-                                   o={options} s={status}");
+                let tag = format!(
+                    "{lang:?} {screen:?} {ribbon:?} l={left} r={right} \
+                                   o={options} s={status}"
+                );
                 r.frame(&mut a, vec![]);
                 let p = r.frame(&mut a, vec![]);
                 assert_whole(&tag, &a, &p, sr);
@@ -331,27 +349,44 @@ fn every_combination(lang: Lang) {
                     assert!((v.left() - fold::RAIL_W).abs() <= 1.0, "{tag}: {v:?}");
                 }
                 if right_rail {
-                    assert!((v.right() - (screen.0 - fold::RAIL_W)).abs() <= 1.0, "{tag}");
+                    assert!(
+                        (v.right() - (screen.0 - fold::RAIL_W)).abs() <= 1.0,
+                        "{tag}"
+                    );
                 }
                 if !status {
                     assert!((v.bottom() - screen.1).abs() <= EPS, "{tag}: {v:?}");
                 }
                 let hidden = ribbon == RibbonMode::Hidden;
-                assert_eq!(has_button(&p, &c.t("layout_fold.ribbon.show")), hidden, "{tag}");
+                assert_eq!(
+                    has_button(&p, &c.t("layout_fold.ribbon.show")),
+                    hidden,
+                    "{tag}"
+                );
                 if bits == 0 {
                     tops.push(v.top());
                 }
             }
         }
-        assert!(tops.windows(2).all(|w| w[1] < w[0] - EPS), "{lang:?} {screen:?}: {tops:?}");
+        assert!(
+            tops.windows(2).all(|w| w[1] < w[0] - EPS),
+            "{lang:?} {screen:?}: {tops:?}"
+        );
         a.chrome.fold.clean = true;
         r.frame(&mut a, vec![]);
         let p = r.frame(&mut a, vec![]);
         let tag = format!("{lang:?} {screen:?} clean");
         assert_whole(&tag, &a, &p, sr);
         let v = canvas(&a);
-        assert_eq!((v.left(), v.right(), v.bottom()), (0.0, screen.0, screen.1), "{tag}");
-        assert!(rail(&p, &a.sh.cat.t("props.title"), false, sr).is_none(), "{tag}");
+        assert_eq!(
+            (v.left(), v.right(), v.bottom()),
+            (0.0, screen.0, screen.1),
+            "{tag}"
+        );
+        assert!(
+            rail(&p, &a.sh.cat.t("props.title"), false, sr).is_none(),
+            "{tag}"
+        );
         // Esc brings it back
         let p = r.frame(&mut a, key(Key::Escape, Modifiers::NONE));
         assert!(!a.chrome_clean(), "{tag}: Esc");
@@ -402,7 +437,12 @@ fn a_fold_keeps_the_plan_under_the_same_pixel() {
         let (m, s) = (a.plan.center, a.plan.scale);
         (c.x as f64 - m.x * s, c.y as f64 + m.y * s)
     };
-    for cmd in [fold::CMD_BROWSER, fold::CMD_PROPS, fold::CMD_RIBBON, fold::CMD_STATUS] {
+    for cmd in [
+        fold::CMD_BROWSER,
+        fold::CMD_PROPS,
+        fold::CMD_RIBBON,
+        fold::CMD_STATUS,
+    ] {
         let mut a = open_app(Lang::En);
         let mut r = Run::new(SCREENS[2]);
         r.settle(&mut a);
@@ -411,7 +451,10 @@ fn a_fold_keeps_the_plan_under_the_same_pixel() {
         r.settle(&mut a);
         let (v1, o1) = (canvas(&a), origin(&a));
         assert_ne!(v0, v1, "{cmd}: the canvas did not change");
-        assert!((o0.0 - o1.0).abs() < 1.0 && (o0.1 - o1.1).abs() < 1.0, "{cmd}: {o0:?} {o1:?}");
+        assert!(
+            (o0.0 - o1.0).abs() < 1.0 && (o0.1 - o1.1).abs() < 1.0,
+            "{cmd}: {o0:?} {o1:?}"
+        );
     }
 }
 
@@ -463,7 +506,12 @@ fn a_rail_opens_on_click_and_on_rest() {
 #[test]
 fn folds_survive_a_restart() {
     let mut a = open_app(Lang::En);
-    for c in [fold::CMD_RIBBON, fold::CMD_RIBBON, fold::CMD_OPTIONS, fold::CMD_STATUS] {
+    for c in [
+        fold::CMD_RIBBON,
+        fold::CMD_RIBBON,
+        fold::CMD_OPTIONS,
+        fold::CMD_STATUS,
+    ] {
         assert!(a.run(c));
     }
     assert!(a.run(fold::CMD_BROWSER));
@@ -496,7 +544,10 @@ fn ai_tab_folds(lang: Lang) {
             let plan = a.plan.drawn_rect();
             match f {
                 AiFold::Preview => {
-                    assert!(has_button(&p, &c.t("layout_fold.ai.preview")), "{tag}: rail");
+                    assert!(
+                        has_button(&p, &c.t("layout_fold.ai.preview")),
+                        "{tag}: rail"
+                    );
                 }
                 AiFold::Work => {
                     assert!(has_button(&p, &c.t("layout_fold.ai.work")), "{tag}: rail");
@@ -544,8 +595,10 @@ fn dialog_layer(cmd: &str) -> LayerId {
 /// itself (a peer floating window, stacked by focus) does not count.
 fn covering(ctx: &egui::Context, l: LayerId, r: egui::Rect) -> Vec<String> {
     let peers: Vec<egui::Id> = ctx.memory(|m| m.layer_ids().map(|x| x.id).collect());
-    let peers: Vec<egui::Id> =
-        peers.into_iter().filter(|id| *id != l.id && ddc_ui::z::is_window(ctx, *id)).collect();
+    let peers: Vec<egui::Id> = peers
+        .into_iter()
+        .filter(|id| *id != l.id && ddc_ui::z::is_window(ctx, *id))
+        .collect();
     ctx.memory(|m| {
         let seen = m.areas().visible_layer_ids();
         // paint order: everything after the dialog's layer is drawn over it
@@ -553,7 +606,11 @@ fn covering(ctx: &egui::Context, l: LayerId, r: egui::Rect) -> Vec<String> {
         above
             .into_iter()
             .filter(|x| seen.contains(x) && !peers.contains(&x.id))
-            .filter_map(|x| m.area_rect(x.id).filter(|a| a.intersects(r)).map(|a| (x, a)))
+            .filter_map(|x| {
+                m.area_rect(x.id)
+                    .filter(|a| a.intersects(r))
+                    .map(|a| (x, a))
+            })
             .map(|(x, a)| format!("{x:?} {a:?}"))
             .collect()
     })
@@ -566,7 +623,13 @@ fn covering(ctx: &egui::Context, l: LayerId, r: egui::Rect) -> Vec<String> {
 fn dialogs_on_top(lang: Lang) {
     use crate::ai::ui::modes::{self, AiMode};
     for screen in SCREENS {
-        for cmd in ["ai.settings", "ai.what_sent", "ai.audit", "ai.mcp_settings", "settings"] {
+        for cmd in [
+            "ai.settings",
+            "ai.what_sent",
+            "ai.audit",
+            "ai.mcp_settings",
+            "settings",
+        ] {
             let mut a = open_app(lang);
             a.sh.theme.reduced_motion = true;
             crate::modify_tools::tests::walls(&mut a.ed, &[((0.0, 0.0), (6.0, 0.0))]);
@@ -579,18 +642,27 @@ fn dialogs_on_top(lang: Lang) {
             r.frame(&mut a, vec![]);
             let tag = format!("{lang:?} {screen:?} {cmd}");
             let band = LayerId::new(Order::Foreground, egui::Id::new("ribbon.peek"));
-            assert!(r.ctx.memory(|m| m.areas().is_visible(&band)), "{tag}: the band is open");
+            assert!(
+                r.ctx.memory(|m| m.areas().is_visible(&band)),
+                "{tag}: the band is open"
+            );
             if cmd == "settings" {
                 a.open_settings(1);
             } else {
                 assert!(a.run(cmd), "{tag}: not a command");
             }
             let p = r.settle(&mut a);
-            assert!(!a.sh.ribbon.peek, "{tag}: the band stayed open under the dialog");
+            assert!(
+                !a.sh.ribbon.peek,
+                "{tag}: the band stayed open under the dialog"
+            );
             let l = dialog_layer(cmd);
             let dr = r.ctx.memory(|m| m.area_rect(l.id));
             let dr = dr.unwrap_or_else(|| panic!("{tag}: the dialog was not drawn"));
-            assert!(r.rect().expand(EPS).contains_rect(dr), "{tag}: {dr:?} leaves the window");
+            assert!(
+                r.rect().expand(EPS).contains_rect(dr),
+                "{tag}: {dr:?} leaves the window"
+            );
             let over = covering(&r.ctx, l, dr);
             assert!(over.is_empty(), "{tag}: covered by {over:?}");
             assert!(!p.controls.is_empty(), "{tag}");

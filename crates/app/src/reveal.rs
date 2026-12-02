@@ -12,8 +12,8 @@ use egui;
 
 use ddc_model::merge::{MergeCase, MergePlan};
 use ddc_model::{
-    reveal_build_order, shift_of, Date, DiffKind, ElKey, Model, PhaseIndex, WalkStep, ModelDiff, RevealChange as Change, RevealStep as Step,
-    RowKind, VersionDiff, PLAN_IGNORED,
+    reveal_build_order, shift_of, Date, DiffKind, ElKey, Model, ModelDiff, PhaseIndex,
+    RevealChange as Change, RevealStep as Step, RowKind, VersionDiff, WalkStep, PLAN_IGNORED,
 };
 use ddc_render::glam::Vec3;
 use ddc_render::reveal::{Ease, Effect, ElemAnim, ElemTint, Timeline, Track};
@@ -43,7 +43,9 @@ pub fn from_plan(d: &ModelDiff) -> Vec<Step> {
     let mut out: BTreeMap<ElKey, Step> = BTreeMap::new();
     let mut parts = vec![];
     for r in rows {
-        let Some(owner) = r.owner.clone() else { continue };
+        let Some(owner) = r.owner.clone() else {
+            continue;
+        };
         if owner.0 != r.table || owner.1 != r.rowid {
             parts.push(owner);
             continue;
@@ -85,7 +87,11 @@ pub fn from_elem_diffs(d: &[crate::ai::plan::ElemDiff]) -> Vec<Step> {
                     .iter()
                     .map(|c| (c.col.as_str(), c.before.as_deref(), c.after.as_deref()))
                     .collect();
-                Step { key: e.key.clone(), change: Change::Modified, from: shift_of(&cells) }
+                Step {
+                    key: e.key.clone(),
+                    change: Change::Modified,
+                    from: shift_of(&cells),
+                }
             }
         })
         .collect()
@@ -93,7 +99,9 @@ pub fn from_elem_diffs(d: &[crate::ai::plan::ElemDiff]) -> Vec<Step> {
 
 /// Steps that build exactly these elements one after another (a receipt's touched elements).
 pub fn steps_of_ids(ids: &[ElKey]) -> Vec<Step> {
-    ids.iter().map(|k| Step::new(k.clone(), Change::Added)).collect()
+    ids.iter()
+        .map(|k| Step::new(k.clone(), Change::Added))
+        .collect()
 }
 
 /// Request to show steps: the plan card and merge window buttons do not hold `EditorApp`, so they
@@ -112,7 +120,9 @@ pub fn request_groups(groups: Vec<(String, Vec<Step>)>, preview: bool) {
 /// The queued request, taken out (tests read what a button asked for).
 #[cfg(test)]
 pub fn take_request() -> Option<(Vec<Step>, bool)> {
-    REQUEST.with(|r| r.borrow_mut().take()).map(|(g, p)| (g.into_iter().flat_map(|(_, s)| s).collect(), p))
+    REQUEST
+        .with(|r| r.borrow_mut().take())
+        .map(|(g, p)| (g.into_iter().flat_map(|(_, s)| s).collect(), p))
 }
 
 thread_local! {
@@ -201,7 +211,11 @@ pub fn from_version(d: &VersionDiff) -> Vec<Step> {
                         .iter()
                         .map(|c| (c.field.as_str(), c.old.as_deref(), c.new.as_deref()))
                         .collect();
-                    Step { key, change: Change::Modified, from: shift_of(&cells) }
+                    Step {
+                        key,
+                        change: Change::Modified,
+                        from: shift_of(&cells),
+                    }
                 }
             }
         })
@@ -232,7 +246,13 @@ pub fn batches(steps: &[Step], m: &Model) -> Vec<Vec<Step>> {
 
 fn tracks_for(change: Change, from: Option<[f64; 3]>, run: (u32, u32), t0: u32) -> Vec<Track> {
     let t1 = t0 + BATCH_FRAMES;
-    let tr = |effect, ease| Track { elements: run, t0, t1, effect, ease };
+    let tr = |effect, ease| Track {
+        elements: run,
+        t0,
+        t1,
+        effect,
+        ease,
+    };
     match change {
         Change::Added => vec![
             tr(Effect::Appear { rise: RISE }, Ease::OutCubic),
@@ -270,7 +290,8 @@ pub fn timeline(batches: &[Vec<Step>], resolve: &dyn Fn(&ElKey) -> Option<(u32, 
         while k < runs.len() {
             let ((a, mut end), change, from) = runs[k];
             k += 1;
-            while k < runs.len() && runs[k].0 .0 == end && runs[k].1 == change && runs[k].2 == from {
+            while k < runs.len() && runs[k].0 .0 == end && runs[k].1 == change && runs[k].2 == from
+            {
                 end = runs[k].0 .1;
                 k += 1;
             }
@@ -306,13 +327,24 @@ pub struct Player {
 impl Player {
     /// Starts at the first frame and immediately plays forward.
     pub fn new(timeline: Timeline) -> Self {
-        Self { timeline: std::sync::Arc::new(timeline), pos: 0.0, dir: 1, last: None, rev: 1, shown: None, cache: None, labels: vec![], chapters: vec![] }
+        Self {
+            timeline: std::sync::Arc::new(timeline),
+            pos: 0.0,
+            dir: 1,
+            last: None,
+            rev: 1,
+            shown: None,
+            cache: None,
+            labels: vec![],
+            chapters: vec![],
+        }
     }
 
     /// Timeline and frame for the camera following the batch (`ddc_render::reveal_export::follow`);
     /// when paused, the camera is free.
     pub fn follow_data(&self) -> Option<(std::sync::Arc<Timeline>, u32)> {
-        self.playing().then(|| (self.timeline.clone(), self.frame()))
+        self.playing()
+            .then(|| (self.timeline.clone(), self.frame()))
     }
 
     pub fn with_labels(mut self, labels: Vec<String>) -> Self {
@@ -347,7 +379,9 @@ impl Player {
     /// Label of the batch playing on the current frame.
     pub fn caption(&self) -> Option<&str> {
         let i = (self.frame() / BATCH_STEP) as usize;
-        self.labels.get(i.min(self.labels.len().checked_sub(1)?)).map(String::as_str)
+        self.labels
+            .get(i.min(self.labels.len().checked_sub(1)?))
+            .map(String::as_str)
     }
 
     pub fn len(&self) -> u32 {
@@ -424,7 +458,9 @@ impl Player {
         if self.dir == 0 {
             return false;
         }
-        let dt = self.last.map_or(0.0, |t| now.duration_since(t).as_secs_f32());
+        let dt = self
+            .last
+            .map_or(0.0, |t| now.duration_since(t).as_secs_f32());
         self.last = Some(now);
         self.advance(dt.min(0.25))
     }
@@ -437,10 +473,16 @@ impl Player {
             self.rev += 1;
         }
         if self.cache.as_ref().is_none_or(|c| c.0 != f) {
-            let fr = Frame { anim: self.timeline.sample(f), tint: self.timeline.sample_tint(f) };
+            let fr = Frame {
+                anim: self.timeline.sample(f),
+                tint: self.timeline.sample_tint(f),
+            };
             self.cache = Some((f, std::sync::Arc::new(fr)));
         }
-        (self.rev, self.cache.as_ref().expect("cache just filled").1.clone())
+        (
+            self.rev,
+            self.cache.as_ref().expect("cache just filled").1.clone(),
+        )
     }
 }
 
@@ -463,7 +505,11 @@ fn scene_refs(a: &crate::shell::EditorApp) -> std::collections::HashMap<ElKey, c
 fn start(a: &mut crate::shell::EditorApp, b: &[Vec<Step>], labels: Vec<String>) -> bool {
     let refs = scene_refs(a);
     let map = pack_map(&a.scene);
-    let mut tl = timeline(b, &|k| refs.get(k).and_then(|s| a.ed.element_range(*s)).and_then(|r| packed_range(&map, r)));
+    let mut tl = timeline(b, &|k| {
+        refs.get(k)
+            .and_then(|s| a.ed.element_range(*s))
+            .and_then(|r| packed_range(&map, r))
+    });
     tl = apply_motion(tl, a, a.reveal_motion);
     let p = Player::new(tl).with_labels(labels);
     if p.is_empty() {
@@ -481,9 +527,14 @@ pub fn start_all(a: &mut crate::shell::EditorApp, order: Order, seek: Option<u32
     let ed = &a.ed;
     let key = |e: u32| editor_key(ed, e);
     let els = scene_elements(&a.scene, &key);
-    let low: std::collections::HashMap<ElKey, f32> = els.iter().map(|(k, _, z)| (k.clone(), *z)).collect();
-    let range: std::collections::HashMap<ElKey, (u32, u32)> = els.iter().map(|(k, r, _)| (k.clone(), *r)).collect();
-    let steps: Vec<Step> = els.iter().map(|(k, ..)| Step::new(k.clone(), Change::Added)).collect();
+    let low: std::collections::HashMap<ElKey, f32> =
+        els.iter().map(|(k, _, z)| (k.clone(), *z)).collect();
+    let range: std::collections::HashMap<ElKey, (u32, u32)> =
+        els.iter().map(|(k, r, _)| (k.clone(), *r)).collect();
+    let steps: Vec<Step> = els
+        .iter()
+        .map(|(k, ..)| Step::new(k.clone(), Change::Added))
+        .collect();
     let mut b = bands(batches(&steps, &ed.model), &|k| low.get(k).copied());
     if order == Order::Zones {
         let c = plan_centres(&a.scene, &key);
@@ -506,7 +557,9 @@ pub fn start_all(a: &mut crate::shell::EditorApp, order: Order, seek: Option<u32
 
 /// "Show by calendar": stages with dates (or equal intervals) as a construction sequence.
 pub fn start_calendar(a: &mut crate::shell::EditorApp) -> bool {
-    let Ok(idx) = a.ed.model.phase_index() else { return false };
+    let Ok(idx) = a.ed.model.phase_index() else {
+        return false;
+    };
     let m = &a.ed.model;
     let v = from_phases(&idx, &|p| m.phase_dates(p).ok().flatten());
     let (b, labels) = phase_batches(&v);
@@ -525,7 +578,9 @@ const MAX_STEPS: usize = 400;
 /// "Journal -> Play": a copy of the project file is walked in a thread; `controls` picks up the result.
 pub fn start_journal(a: &mut crate::shell::EditorApp) -> bool {
     use std::sync::atomic::{AtomicBool, Ordering};
-    let Some(src) = a.ed.project.work_path().map(std::path::Path::to_path_buf) else { return false };
+    let Some(src) = a.ed.project.work_path().map(std::path::Path::to_path_buf) else {
+        return false;
+    };
     let stride = (a.ed.model.journal_len().unwrap_or(0) / MAX_STEPS).max(1);
     let scratch = std::env::temp_dir().join(format!("ddc_journal_walk_{}.ddc", std::process::id()));
     let cancel = std::sync::Arc::new(AtomicBool::new(false));
@@ -535,9 +590,11 @@ pub fn start_journal(a: &mut crate::shell::EditorApp) -> bool {
     let _ = crate::jobs::spawn_guarded(
         "ddc-journal-walk",
         move || {
-            let r = Model::journal_walk(&src, &scratch, stride, &mut |_, _| !flag.load(Ordering::Relaxed))
-                .and_then(|w| w.with_cancel(flag.clone()).collect::<Result<Vec<_>, _>>())
-                .map_err(|e| e.to_string());
+            let r = Model::journal_walk(&src, &scratch, stride, &mut |_, _| {
+                !flag.load(Ordering::Relaxed)
+            })
+            .and_then(|w| w.with_cancel(flag.clone()).collect::<Result<Vec<_>, _>>())
+            .map_err(|e| e.to_string());
             let _ = tx.send(r);
         },
         move |msg| {
@@ -550,7 +607,9 @@ pub fn start_journal(a: &mut crate::shell::EditorApp) -> bool {
 
 /// Picks up the finished journal walk and starts the reveal.
 fn poll_journal(a: &mut crate::shell::EditorApp) {
-    let Some(job) = a.reveal_job.as_ref() else { return };
+    let Some(job) = a.reveal_job.as_ref() else {
+        return;
+    };
     let Ok(r) = job.rx.try_recv() else { return };
     a.reveal_job = None;
     if let Ok(walk) = r {
@@ -570,7 +629,11 @@ pub enum Motion {
 
 /// The explicit choice (`--reveal-motion`) beats the interface setting.
 pub fn motion_of(explicit: Option<Motion>, reduced_setting: bool) -> Motion {
-    explicit.unwrap_or(if reduced_setting { Motion::Reduced } else { Motion::Full })
+    explicit.unwrap_or(if reduced_setting {
+        Motion::Reduced
+    } else {
+        Motion::Full
+    })
 }
 
 /// `--reveal-motion` value: none given is `Ok(None)`; anything but the three names is an error.
@@ -588,7 +651,9 @@ pub fn parse_motion(v: &str) -> Result<Option<Motion>, String> {
         "full" => Ok(Some(Motion::Full)),
         "reduced" => Ok(Some(Motion::Reduced)),
         "off" => Ok(Some(Motion::Off)),
-        other => Err(format!("--reveal-motion {other}: expected full, reduced or off")),
+        other => Err(format!(
+            "--reveal-motion {other}: expected full, reduced or off"
+        )),
     }
 }
 
@@ -610,7 +675,11 @@ pub fn retime(tl: &Timeline, fps: u32) -> Timeline {
     let tracks = tl
         .tracks
         .iter()
-        .map(|t| Track { t0: (t.t0 as f32 * k).round() as u32, t1: (t.t1 as f32 * k).round() as u32, ..t.clone() })
+        .map(|t| Track {
+            t0: (t.t0 as f32 * k).round() as u32,
+            t1: (t.t1 as f32 * k).round() as u32,
+            ..t.clone()
+        })
         .collect();
     Timeline::new(fps, tracks)
 }
@@ -627,7 +696,12 @@ pub fn camera_path(
     let mut stuck = 0;
     let path = (0..tl.len.max(1))
         .map(|f| {
-            let n = ddc_render::reveal_export::follow_clear(&tl.active_box(scene, f), &c, aspect, section);
+            let n = ddc_render::reveal_export::follow_clear(
+                &tl.active_box(scene, f),
+                &c,
+                aspect,
+                section,
+            );
             stuck += usize::from(!n.clear);
             c = n.cam;
             c.clone()
@@ -647,18 +721,24 @@ pub enum CamMode {
 
 /// `--reveal-camera fixed|orbit|follow`: absent is `fixed`; a missing or unknown value is an error.
 pub fn camera_arg(argv: &[String]) -> Result<CamMode, String> {
-    let Some(i) = argv.iter().position(|s| s == "--reveal-camera") else { return Ok(CamMode::Fixed) };
+    let Some(i) = argv.iter().position(|s| s == "--reveal-camera") else {
+        return Ok(CamMode::Fixed);
+    };
     match argv.get(i + 1).map_or("<missing>", String::as_str) {
         "fixed" => Ok(CamMode::Fixed),
         "orbit" => Ok(CamMode::Orbit),
         "follow" => Ok(CamMode::Follow),
-        other => Err(format!("--reveal-camera {other}: expected fixed, orbit or follow")),
+        other => Err(format!(
+            "--reveal-camera {other}: expected fixed, orbit or follow"
+        )),
     }
 }
 
 /// `--reveal-aa N`: renders averaged per exported frame (1..=64); absent is 8, 1 turns it off.
 pub fn samples_arg(argv: &[String]) -> Result<u32, String> {
-    let Some(i) = argv.iter().position(|s| s == "--reveal-aa") else { return Ok(8) };
+    let Some(i) = argv.iter().position(|s| s == "--reveal-aa") else {
+        return Ok(8);
+    };
     match argv.get(i + 1).and_then(|v| v.parse::<u32>().ok()) {
         Some(n) if (1..=64).contains(&n) => Ok(n),
         _ => Err("--reveal-aa: expected a whole number from 1 to 64".into()),
@@ -695,10 +775,14 @@ pub fn camera_path_of(
 
 /// `--reveal-out` in the arguments: the run is windowless. A missing value is an error.
 pub fn wants_headless(argv: &[String]) -> Result<bool, String> {
-    let Some(i) = argv.iter().position(|s| s == "--reveal-out") else { return Ok(false) };
+    let Some(i) = argv.iter().position(|s| s == "--reveal-out") else {
+        return Ok(false);
+    };
     match argv.get(i + 1) {
         Some(v) if !v.starts_with("--") => Ok(true),
-        _ => Err("--reveal-out needs a folder for the frames or a video file such as show.mp4".into()),
+        _ => Err(
+            "--reveal-out needs a folder for the frames or a video file such as show.mp4".into(),
+        ),
     }
 }
 
@@ -714,10 +798,15 @@ pub fn is_video(p: &std::path::Path) -> bool {
 /// Arguments of the video encoder for the frames in `frames` (`frame_0000.png`...).
 pub fn video_args(frames: &std::path::Path, fps: u32, out: &std::path::Path) -> Vec<String> {
     let input = frames.join("frame_%04d.png").display().to_string();
-    let mut a: Vec<String> = ["-y", "-loglevel", "error", "-framerate"].map(String::from).to_vec();
+    let mut a: Vec<String> = ["-y", "-loglevel", "error", "-framerate"]
+        .map(String::from)
+        .to_vec();
     a.push(fps.to_string());
     a.extend(["-i".to_string(), input]);
-    if !out.extension().is_some_and(|e| e.eq_ignore_ascii_case("gif")) {
+    if !out
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("gif"))
+    {
         // the widest player support: 8-bit 4:2:0, which needs even frame sides (`even`)
         a.extend(["-pix_fmt", "yuv420p"].map(String::from));
     }
@@ -732,7 +821,13 @@ pub fn even(size: (u32, u32)) -> (u32, u32) {
 
 /// The encoder command line as text, for the error when no encoder is installed.
 pub fn video_recipe(frames: &std::path::Path, fps: u32, out: &std::path::Path) -> String {
-    let q = |s: &String| if s.contains(' ') { format!("\"{s}\"") } else { s.clone() };
+    let q = |s: &String| {
+        if s.contains(' ') {
+            format!("\"{s}\"")
+        } else {
+            s.clone()
+        }
+    };
     let args: Vec<String> = video_args(frames, fps, out).iter().map(q).collect();
     format!("ffmpeg {}", args.join(" "))
 }
@@ -740,12 +835,18 @@ pub fn video_recipe(frames: &std::path::Path, fps: u32, out: &std::path::Path) -
 /// Encodes the frames into `out` with an installed ffmpeg; without one the frames stay and the
 /// error gives the command to run.
 fn encode(frames: &std::path::Path, fps: u32, out: &std::path::Path) -> Result<(), String> {
-    match std::process::Command::new("ffmpeg").args(video_args(frames, fps, out)).status() {
+    match std::process::Command::new("ffmpeg")
+        .args(video_args(frames, fps, out))
+        .status()
+    {
         Ok(st) if st.success() => {
             let _ = std::fs::remove_dir_all(frames);
             Ok(())
         }
-        Ok(st) => Err(format!("the video encoder failed ({st}); the frames are in {}", frames.display())),
+        Ok(st) => Err(format!(
+            "the video encoder failed ({st}); the frames are in {}",
+            frames.display()
+        )),
         Err(_) => Err(format!(
             "no video encoder found; the frames are in {}. Install ffmpeg and run: {}",
             frames.display(),
@@ -766,7 +867,9 @@ pub fn scene_elements(
             continue;
         }
         let k = key_of(m.element).unwrap_or_else(|| ("scene".to_string(), i64::from(m.element)));
-        let e = by.entry(k).or_insert(((m.element, m.element + 1), f32::INFINITY));
+        let e = by
+            .entry(k)
+            .or_insert(((m.element, m.element + 1), f32::INFINITY));
         e.0 = (e.0 .0.min(m.element), e.0 .1.max(m.element + 1));
         e.1 = e.1.min(b.min.z);
     }
@@ -790,7 +893,10 @@ pub fn with_materials(ed: &crate::editor::Editor, scene: ddc_render::Scene) -> d
             let of = if (SOLID_BASE..SOLID_BASE + SOLID_SPAN).contains(&e) {
                 Some(("solid", i64::from(e - SOLID_BASE)))
             } else if (crate::mass_tools::MASS_BASE..crate::mass_tools::MASS_END).contains(&e) {
-                (*masses.entry(e).or_insert_with(|| crate::mass_tools::mass_of_element(&ed.model, e))).map(|id| ("mass", id))
+                (*masses
+                    .entry(e)
+                    .or_insert_with(|| crate::mass_tools::mass_of_element(&ed.model, e)))
+                .map(|id| ("mass", id))
             } else {
                 None
             };
@@ -811,7 +917,8 @@ pub fn with_materials(ed: &crate::editor::Editor, scene: ddc_render::Scene) -> d
 /// high ranges would fall outside and never move.
 pub fn packed(scene: &ddc_render::Scene) -> (ddc_render::Scene, BTreeMap<u32, u32>) {
     let map = pack_map(scene);
-    let mut meshes: Vec<ddc_render::SceneMesh> = scene.meshes.iter().map(|m| (**m).clone()).collect();
+    let mut meshes: Vec<ddc_render::SceneMesh> =
+        scene.meshes.iter().map(|m| (**m).clone()).collect();
     for m in &mut meshes {
         if let Some(n) = map.get(&m.element) {
             m.element = *n;
@@ -834,7 +941,10 @@ pub fn pack_map(scene: &ddc_render::Scene) -> BTreeMap<u32, u32> {
         .collect();
     ids.sort_unstable();
     ids.dedup();
-    ids.iter().enumerate().map(|(i, e)| (*e, i as u32 + 1)).collect()
+    ids.iter()
+        .enumerate()
+        .map(|(i, e)| (*e, i as u32 + 1))
+        .collect()
 }
 
 /// Meshes with their element numbers through `map` (numbers it does not know keep theirs).
@@ -884,11 +994,16 @@ pub const ZONE_GRID: usize = 3;
 
 /// `--reveal-order creation|zones`; absent is creation order.
 pub fn order_arg(argv: &[String]) -> Result<Order, String> {
-    let Some(i) = argv.iter().position(|s| s == "--reveal-order") else { return Ok(Order::Creation) };
+    let Some(i) = argv.iter().position(|s| s == "--reveal-order") else {
+        return Ok(Order::Creation);
+    };
     match argv.get(i + 1).map(String::as_str) {
         Some("creation") => Ok(Order::Creation),
         Some("zones") => Ok(Order::Zones),
-        other => Err(format!("--reveal-order {}: expected creation or zones", other.unwrap_or(""))),
+        other => Err(format!(
+            "--reveal-order {}: expected creation or zones",
+            other.unwrap_or("")
+        )),
     }
 }
 
@@ -910,36 +1025,61 @@ pub fn boot_arg(argv: &[String]) -> Result<Option<(Order, Option<u32>)>, String>
     }
     let seek = match has("--reveal-seek") {
         None => None,
-        Some(j) => Some(argv.get(j + 1).and_then(|v| v.parse::<u32>().ok()).ok_or("--reveal-seek needs a frame number")?),
+        Some(j) => Some(
+            argv.get(j + 1)
+                .and_then(|v| v.parse::<u32>().ok())
+                .ok_or("--reveal-seek needs a frame number")?,
+        ),
     };
     Ok(Some((order_arg(argv)?, seek)))
 }
 
 /// Plan centre of each element (the middle of the box of its meshes).
-pub fn plan_centres(scene: &ddc_render::Scene, key_of: &dyn Fn(u32) -> Option<ElKey>) -> std::collections::HashMap<ElKey, (f32, f32)> {
+pub fn plan_centres(
+    scene: &ddc_render::Scene,
+    key_of: &dyn Fn(u32) -> Option<ElKey>,
+) -> std::collections::HashMap<ElKey, (f32, f32)> {
     let mut by: std::collections::HashMap<ElKey, (f32, f32, f32, f32)> = Default::default();
     for (m, b) in scene.meshes.iter().zip(scene.boxes()) {
         if m.element >= crate::scene_ids::SERVICE_BASE || m.positions.is_empty() {
             continue;
         }
         let k = key_of(m.element).unwrap_or_else(|| ("scene".to_string(), i64::from(m.element)));
-        let e = by.entry(k).or_insert((f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY));
-        *e = (e.0.min(b.min.x), e.1.min(b.min.y), e.2.max(b.max.x), e.3.max(b.max.y));
+        let e = by.entry(k).or_insert((
+            f32::INFINITY,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+        ));
+        *e = (
+            e.0.min(b.min.x),
+            e.1.min(b.min.y),
+            e.2.max(b.max.x),
+            e.3.max(b.max.y),
+        );
     }
-    by.into_iter().map(|(k, b)| (k, ((b.0 + b.2) / 2.0, (b.1 + b.3) / 2.0))).collect()
+    by.into_iter()
+        .map(|(k, b)| (k, ((b.0 + b.2) / 2.0, (b.1 + b.3) / 2.0)))
+        .collect()
 }
 
 /// Each batch split by plan zone, zones in a serpentine sweep (row by row, every other row
 /// reversed) so the show crosses the plan once. Elements without a position join the first zone.
 pub fn zones(batches: Vec<Vec<Step>>, at: &dyn Fn(&ElKey) -> Option<(f32, f32)>) -> Vec<Vec<Step>> {
-    let pts: Vec<(f32, f32)> = batches.iter().flatten().filter_map(|s| at(&s.key)).collect();
+    let pts: Vec<(f32, f32)> = batches
+        .iter()
+        .flatten()
+        .filter_map(|s| at(&s.key))
+        .collect();
     if pts.is_empty() {
         return batches;
     }
     let lo = |g: fn(&(f32, f32)) -> f32| pts.iter().map(g).fold(f32::INFINITY, f32::min);
     let hi = |g: fn(&(f32, f32)) -> f32| pts.iter().map(g).fold(f32::NEG_INFINITY, f32::max);
     let (x0, x1, y0, y1) = (lo(|p| p.0), hi(|p| p.0), lo(|p| p.1), hi(|p| p.1));
-    let cell = |v: f32, lo: f32, hi: f32| (((v - lo) / (hi - lo).max(1e-3) * ZONE_GRID as f32) as usize).min(ZONE_GRID - 1);
+    let cell = |v: f32, lo: f32, hi: f32| {
+        (((v - lo) / (hi - lo).max(1e-3) * ZONE_GRID as f32) as usize).min(ZONE_GRID - 1)
+    };
     let zone_of = |k: &ElKey| -> usize {
         at(k).map_or(0, |(x, y)| {
             let (c, r) = (cell(x, x0, x1), cell(y, y0, y1));
@@ -963,7 +1103,11 @@ pub fn bands(batches: Vec<Vec<Step>>, low: &dyn Fn(&ElKey) -> Option<f32>) -> Ve
     let mut out = vec![];
     for b in batches {
         let z: Vec<f32> = b.iter().map(|s| low(&s.key).unwrap_or(0.0)).collect();
-        let (lo, hi) = z.iter().fold((f32::INFINITY, f32::NEG_INFINITY), |(a, c), v| (a.min(*v), c.max(*v)));
+        let (lo, hi) = z
+            .iter()
+            .fold((f32::INFINITY, f32::NEG_INFINITY), |(a, c), v| {
+                (a.min(*v), c.max(*v))
+            });
         if !(hi - lo > BAND_MIN) {
             out.push(b);
             continue;
@@ -990,7 +1134,11 @@ pub struct Span {
 
 impl Default for Span {
     fn default() -> Self {
-        Self { from: 0, to: None, step: 1 }
+        Self {
+            from: 0,
+            to: None,
+            step: 1,
+        }
     }
 }
 
@@ -1002,7 +1150,9 @@ impl Span {
         if self.from > to {
             return vec![];
         }
-        (self.from..=to).step_by(self.step.max(1) as usize).collect()
+        (self.from..=to)
+            .step_by(self.step.max(1) as usize)
+            .collect()
     }
 
     pub fn is_default(&self) -> bool {
@@ -1021,7 +1171,11 @@ impl Span {
                     .ok_or_else(|| format!("{flag}: expected a whole number of frames")),
             }
         };
-        let (from, to, step) = (num("--reveal-from")?, num("--reveal-to")?, num("--reveal-step")?);
+        let (from, to, step) = (
+            num("--reveal-from")?,
+            num("--reveal-to")?,
+            num("--reveal-step")?,
+        );
         if step == Some(0) {
             return Err("--reveal-step: expected 1 or more".into());
         }
@@ -1030,7 +1184,11 @@ impl Span {
                 return Err(format!("--reveal-from {f} is after --reveal-to {t}"));
             }
         }
-        Ok(Span { from: from.unwrap_or(0), to, step: step.unwrap_or(1) })
+        Ok(Span {
+            from: from.unwrap_or(0),
+            to,
+            step: step.unwrap_or(1),
+        })
     }
 }
 
@@ -1050,7 +1208,14 @@ pub fn export_frames(
     samples: u32,
 ) -> Result<Exported, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let (path, stuck) = camera_path_of(mode, scene, tl, cam, size.0 as f32 / size.1.max(1) as f32, section);
+    let (path, stuck) = camera_path_of(
+        mode,
+        scene,
+        tl,
+        cam,
+        size.0 as f32 / size.1.max(1) as f32,
+        section,
+    );
     let cams = |f: u32| path[(f as usize).min(path.len() - 1)].clone();
     let mut r = ddc_render::reveal_export::render_timeline(scene, tl, &cams, size)?;
     r.set_samples(samples);
@@ -1066,7 +1231,10 @@ pub fn export_frames(
         // one frame (shots): the last frame of the timeline is the finished scene
         let f = f.min(tl.len.saturating_sub(1));
         save(f, r.render_frame(f)?)?;
-        return Ok(Exported { frames: 1, stuck_frames: usize::from(stuck > 0 && path.get(f as usize).is_some()) });
+        return Ok(Exported {
+            frames: 1,
+            stuck_frames: usize::from(stuck > 0 && path.get(f as usize).is_some()),
+        });
     }
     if !span.is_default() {
         let picked = span.frames(tl.len);
@@ -1078,15 +1246,25 @@ pub fn export_frames(
             save(i as u32, r.render_frame(*f)?)?;
             n += 1;
         }
-        let stuck_frames = picked.iter().filter(|f| path.get(**f as usize).is_some()).count().min(stuck);
-        return Ok(Exported { frames: n, stuck_frames });
+        let stuck_frames = picked
+            .iter()
+            .filter(|f| path.get(**f as usize).is_some())
+            .count()
+            .min(stuck);
+        return Ok(Exported {
+            frames: n,
+            stuck_frames,
+        });
     }
     let mut n = 0;
     for (i, img) in r.enumerate() {
         save(i as u32, img?)?;
         n += 1;
     }
-    Ok(Exported { frames: n, stuck_frames: stuck })
+    Ok(Exported {
+        frames: n,
+        stuck_frames: stuck,
+    })
 }
 
 /// What an export wrote. `stuck_frames` > 0: the camera started inside the section box and
@@ -1124,11 +1302,16 @@ pub fn export_cli(
     let old: Vec<u32> = map.keys().copied().collect();
     let els = {
         let ed = &a.ed;
-        scene_elements(&scene, &|e| old.get((e as usize).checked_sub(1)?).and_then(|o| editor_key(ed, *o)))
+        scene_elements(&scene, &|e| {
+            old.get((e as usize).checked_sub(1)?)
+                .and_then(|o| editor_key(ed, *o))
+        })
     };
     crate::video_badge::fill_auto(&a.ed.model, els.len());
-    let range: std::collections::HashMap<ElKey, (u32, u32)> = els.iter().map(|(k, r, _)| (k.clone(), *r)).collect();
-    let low: std::collections::HashMap<ElKey, f32> = els.iter().map(|(k, _, z)| (k.clone(), *z)).collect();
+    let range: std::collections::HashMap<ElKey, (u32, u32)> =
+        els.iter().map(|(k, r, _)| (k.clone(), *r)).collect();
+    let low: std::collections::HashMap<ElKey, f32> =
+        els.iter().map(|(k, _, z)| (k.clone(), *z)).collect();
     let refs = scene_refs(a);
     let b: Vec<Vec<Step>> = match mode {
         "calendar" => {
@@ -1155,7 +1338,11 @@ pub fn export_cli(
         }
     };
     let resolve = |k: &ElKey| {
-        range.get(k).copied().or_else(|| refs.get(k).and_then(|s| a.ed.element_range(*s)).and_then(|r| packed_range(&map, r)))
+        range.get(k).copied().or_else(|| {
+            refs.get(k)
+                .and_then(|s| a.ed.element_range(*s))
+                .and_then(|r| packed_range(&map, r))
+        })
     };
     let mut tl = timeline(&b, &resolve);
     tl = apply_motion(tl, a, a.reveal_motion);
@@ -1171,12 +1358,37 @@ pub fn export_cli(
     }
     let section = a.view.section_box;
     if !video {
-        return export_frames(&scene, &tl, &cam, size, out, only, span, section.as_ref(), cam_mode, samples);
+        return export_frames(
+            &scene,
+            &tl,
+            &cam,
+            size,
+            out,
+            only,
+            span,
+            section.as_ref(),
+            cam_mode,
+            samples,
+        );
     }
-    let stem = out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem = out
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let frames = out.with_file_name(format!("{stem}.frames"));
     let _ = std::fs::remove_dir_all(&frames);
-    let n = export_frames(&scene, &tl, &cam, size, &frames, only, span, section.as_ref(), cam_mode, samples)?;
+    let n = export_frames(
+        &scene,
+        &tl,
+        &cam,
+        size,
+        &frames,
+        only,
+        span,
+        section.as_ref(),
+        cam_mode,
+        samples,
+    )?;
     encode(&frames, fps, out)?;
     Ok(n)
 }
@@ -1205,7 +1417,11 @@ pub fn controls(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
             [0.0, -24.0],
         )
         .id(egui::Id::new("ddc_reveal_job"))
-        .show(ctx, |ui| ddc_ui::widgets::Button::quiet(&cat.t("collab_diff.reveal.close")).show(ui, th).clicked())
+        .show(ctx, |ui| {
+            ddc_ui::widgets::Button::quiet(&cat.t("collab_diff.reveal.close"))
+                .show(ui, th)
+                .clicked()
+        })
         .and_then(|r| r.inner)
         .unwrap_or(false);
         if stop {
@@ -1221,69 +1437,84 @@ pub fn controls(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
     let (th, cat) = (&a.sh.theme, &a.sh.cat);
     let mut close = false;
     // the player row (buttons, frame slider, date) needs a tool width, not a HUD's
-    crate::ui_kit::Dialog::hud("reveal", cat.t("collab_diff.reveal.title"), egui::Align2::CENTER_BOTTOM, [0.0, -24.0])
-        .id(egui::Id::new("ddc_reveal"))
-        .size([ddc_ui::theme::layout::DIALOG_TOOL, 0.0])
-        .show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                use ddc_ui::widgets::Button;
-                if Button::quiet(&cat.t("collab_diff.reveal.back")).show(ui, th).clicked() {
-                    p.play_back();
-                }
-                let playing = p.playing();
-                let label = cat.t(if playing { "collab_diff.reveal.pause" } else { "collab_diff.reveal.play" });
-                if Button::quiet(&label).show(ui, th).clicked() {
-                    if playing {
-                        p.pause();
-                    } else if p.backwards() {
-                        p.play_back();
-                    } else {
-                        p.play();
-                    }
-                }
-                if Button::quiet("<").show(ui, th).clicked() {
-                    p.step(-1);
-                }
-                let mut f = p.frame();
-                let slider = ui.add(egui::Slider::new(&mut f, 0..=p.len()).show_value(false));
-                if slider.changed() {
-                    p.seek(f);
-                }
-                if Button::quiet(">").show(ui, th).clicked() {
-                    p.step(1);
-                }
-                let mut n = f64::from(p.frame());
-                let frame_label = cat.t("collab_diff.reveal.title");
-                let fmt = ddc_ui::widgets::NumberFormat::for_lang(cat.lang);
-                let out = ddc_ui::widgets::NumberField::new("reveal.frame", &mut n, fmt)
-                    .decimals(0)
-                    .step(1.0)
-                    .range(0.0, f64::from(p.len()))
-                    .width(56.0)
-                    .labelled_by(slider.id, &frame_label)
-                    .show(ui, th);
-                if out.committed || out.changed {
-                    p.seek(n.round().clamp(0.0, f64::from(p.len())) as u32);
-                }
-                ui.label(format!("/ {}", p.len()));
-                if p.chapters().len() > 1 {
-                    let names: Vec<&str> = p.chapters().iter().map(|c| c.0.as_str()).collect();
-                    let was = p.chapter().unwrap_or(0);
-                    let mut at = was;
-                    ui.label(cat.t("ai.step.jump"));
-                    ddc_ui::widgets::dropdown(ui, th, "ddc_reveal_steps", &mut at, &names, None)
-                        .on_hover_text(cat.t("ai.step.jump.tip"));
-                    if at != was {
-                        p.jump(at);
-                    }
-                } else if let Some(c) = p.caption() {
-                    ui.label(c);
-                }
-                if Button::quiet(&cat.t("collab_diff.reveal.close")).show(ui, th).clicked() {
-                    close = true;
-                }
+    crate::ui_kit::Dialog::hud(
+        "reveal",
+        cat.t("collab_diff.reveal.title"),
+        egui::Align2::CENTER_BOTTOM,
+        [0.0, -24.0],
+    )
+    .id(egui::Id::new("ddc_reveal"))
+    .size([ddc_ui::theme::layout::DIALOG_TOOL, 0.0])
+    .show(ctx, |ui| {
+        ui.horizontal(|ui| {
+            use ddc_ui::widgets::Button;
+            if Button::quiet(&cat.t("collab_diff.reveal.back"))
+                .show(ui, th)
+                .clicked()
+            {
+                p.play_back();
+            }
+            let playing = p.playing();
+            let label = cat.t(if playing {
+                "collab_diff.reveal.pause"
+            } else {
+                "collab_diff.reveal.play"
             });
+            if Button::quiet(&label).show(ui, th).clicked() {
+                if playing {
+                    p.pause();
+                } else if p.backwards() {
+                    p.play_back();
+                } else {
+                    p.play();
+                }
+            }
+            if Button::quiet("<").show(ui, th).clicked() {
+                p.step(-1);
+            }
+            let mut f = p.frame();
+            let slider = ui.add(egui::Slider::new(&mut f, 0..=p.len()).show_value(false));
+            if slider.changed() {
+                p.seek(f);
+            }
+            if Button::quiet(">").show(ui, th).clicked() {
+                p.step(1);
+            }
+            let mut n = f64::from(p.frame());
+            let frame_label = cat.t("collab_diff.reveal.title");
+            let fmt = ddc_ui::widgets::NumberFormat::for_lang(cat.lang);
+            let out = ddc_ui::widgets::NumberField::new("reveal.frame", &mut n, fmt)
+                .decimals(0)
+                .step(1.0)
+                .range(0.0, f64::from(p.len()))
+                .width(56.0)
+                .labelled_by(slider.id, &frame_label)
+                .show(ui, th);
+            if out.committed || out.changed {
+                p.seek(n.round().clamp(0.0, f64::from(p.len())) as u32);
+            }
+            ui.label(format!("/ {}", p.len()));
+            if p.chapters().len() > 1 {
+                let names: Vec<&str> = p.chapters().iter().map(|c| c.0.as_str()).collect();
+                let was = p.chapter().unwrap_or(0);
+                let mut at = was;
+                ui.label(cat.t("ai.step.jump"));
+                ddc_ui::widgets::dropdown(ui, th, "ddc_reveal_steps", &mut at, &names, None)
+                    .on_hover_text(cat.t("ai.step.jump.tip"));
+                if at != was {
+                    p.jump(at);
+                }
+            } else if let Some(c) = p.caption() {
+                ui.label(c);
+            }
+            if Button::quiet(&cat.t("collab_diff.reveal.close"))
+                .show(ui, th)
+                .clicked()
+            {
+                close = true;
+            }
         });
+    });
     if close {
         a.reveal = None;
         set_pack(a, None);
@@ -1294,13 +1525,22 @@ pub fn controls(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
 /// demolition stage. What is created in the first stage stands from the start and is not part of the reveal. If not all
 /// stages have dates, all stages get equal intervals (`EVEN_DAYS`) from the earliest known date.
 /// The result is in ascending date order; the `Vec` of steps is ordered by element.
-pub fn from_phases(idx: &PhaseIndex, dates: &dyn Fn(i64) -> Option<(Date, Date)>) -> Vec<(Date, Vec<Step>)> {
-    let known: Vec<Option<Date>> = idx.phases.iter().map(|p| dates(p.id).map(|d| d.0)).collect();
+pub fn from_phases(
+    idx: &PhaseIndex,
+    dates: &dyn Fn(i64) -> Option<(Date, Date)>,
+) -> Vec<(Date, Vec<Step>)> {
+    let known: Vec<Option<Date>> = idx
+        .phases
+        .iter()
+        .map(|p| dates(p.id).map(|d| d.0))
+        .collect();
     let at: Vec<Date> = if known.iter().all(Option::is_some) {
         known.into_iter().flatten().collect()
     } else {
         let base = known.iter().flatten().min().map_or(0, |d| d.days());
-        (0..idx.phases.len()).map(|i| Date::from_days(base + i as i64 * EVEN_DAYS)).collect()
+        (0..idx.phases.len())
+            .map(|i| Date::from_days(base + i as i64 * EVEN_DAYS))
+            .collect()
     };
     let date_of = |phase: i64| idx.pos(phase).map(|i| at[i]);
     let mut by: BTreeMap<Date, Vec<Step>> = BTreeMap::new();
@@ -1308,11 +1548,15 @@ pub fn from_phases(idx: &PhaseIndex, dates: &dyn Fn(i64) -> Option<(Date, Date)>
         let key: ElKey = (kind.to_string(), id);
         if idx.pos(e.created).is_some_and(|i| i > 0) {
             if let Some(d) = date_of(e.created) {
-                by.entry(d).or_default().push(Step::new(key.clone(), Change::Added));
+                by.entry(d)
+                    .or_default()
+                    .push(Step::new(key.clone(), Change::Added));
             }
         }
         if let Some(d) = e.demolished.and_then(date_of) {
-            by.entry(d).or_default().push(Step::new(key, Change::Removed));
+            by.entry(d)
+                .or_default()
+                .push(Step::new(key, Change::Removed));
         }
     }
     by.into_iter().collect()
@@ -1364,7 +1608,13 @@ mod tests {
         (t.to_string(), id)
     }
 
-    fn row(table: &str, rowid: i64, kind: RowKind, owner: Option<ElKey>, cells: &[(&str, &str, &str)]) -> ddc_model::RowDiff {
+    fn row(
+        table: &str,
+        rowid: i64,
+        kind: RowKind,
+        owner: Option<ElKey>,
+        cells: &[(&str, &str, &str)],
+    ) -> ddc_model::RowDiff {
         ddc_model::RowDiff {
             table: table.to_string(),
             rowid,
@@ -1381,7 +1631,12 @@ mod tests {
         }
     }
 
-    fn own(table: &str, id: i64, kind: RowKind, cells: &[(&str, &str, &str)]) -> ddc_model::RowDiff {
+    fn own(
+        table: &str,
+        id: i64,
+        kind: RowKind,
+        cells: &[(&str, &str, &str)],
+    ) -> ddc_model::RowDiff {
         row(table, id, kind, Some(key(table, id)), cells)
     }
 
@@ -1392,21 +1647,48 @@ mod tests {
                 own("wall", 1, RowKind::Created, &[]),
                 // a part of an added wall and cache tables produce no steps
                 row("wall_qty", 9, RowKind::Created, Some(key("wall", 1)), &[]),
-                row("mesh_proto", 3, RowKind::Created, Some(key("mesh_proto", 3)), &[]),
-                row("mesh_geo", 3, RowKind::Changed, Some(key("mesh_geo", 3)), &[]),
-                row("comp_thumb", 2, RowKind::Deleted, Some(key("comp_thumb", 2)), &[]),
+                row(
+                    "mesh_proto",
+                    3,
+                    RowKind::Created,
+                    Some(key("mesh_proto", 3)),
+                    &[],
+                ),
+                row(
+                    "mesh_geo",
+                    3,
+                    RowKind::Changed,
+                    Some(key("mesh_geo", 3)),
+                    &[],
+                ),
+                row(
+                    "comp_thumb",
+                    2,
+                    RowKind::Deleted,
+                    Some(key("comp_thumb", 2)),
+                    &[],
+                ),
                 // edit side effect
                 own("clash_item", 4, RowKind::Deleted, &[]),
                 own("col", 5, RowKind::Deleted, &[]),
                 own("slab", 6, RowKind::Changed, &[("stype", "1", "2")]),
                 // an edit of only a part is a change of the host
-                row("slab_vertex", 1, RowKind::Changed, Some(key("slab", 7)), &[("x", "0", "1")]),
+                row(
+                    "slab_vertex",
+                    1,
+                    RowKind::Changed,
+                    Some(key("slab", 7)),
+                    &[("x", "0", "1")],
+                ),
                 row("meta", 1, RowKind::Changed, None, &[]),
             ],
             truncated: false,
         };
         let s = from_plan(&d);
-        let got: Vec<(String, i64, Change)> = s.iter().map(|s| (s.key.0.clone(), s.key.1, s.change)).collect();
+        let got: Vec<(String, i64, Change)> = s
+            .iter()
+            .map(|s| (s.key.0.clone(), s.key.1, s.change))
+            .collect();
         assert_eq!(
             got,
             vec![
@@ -1422,7 +1704,12 @@ mod tests {
     #[test]
     fn modified_moved_wall_becomes_move() {
         let moved = ModelDiff {
-            rows: vec![own("wall", 3, RowKind::Changed, &[("ax", "0", "2"), ("bx", "5", "7")])],
+            rows: vec![own(
+                "wall",
+                3,
+                RowKind::Changed,
+                &[("ax", "0", "2"), ("bx", "5", "7")],
+            )],
             truncated: false,
         };
         let s = from_plan(&moved);
@@ -1435,7 +1722,12 @@ mod tests {
             .collect();
         assert_eq!(mv.len(), 1);
         assert_eq!(mv[0].elements, (13, 14));
-        assert_eq!(mv[0].effect, Effect::Move { from: Vec3::new(-2.0, 0.0, 0.0) });
+        assert_eq!(
+            mv[0].effect,
+            Effect::Move {
+                from: Vec3::new(-2.0, 0.0, 0.0)
+            }
+        );
         // a stretched wall and a wall with another edit are not a move
         let stretched = ModelDiff {
             rows: vec![own("wall", 3, RowKind::Changed, &[("bx", "5", "7")])],
@@ -1444,8 +1736,19 @@ mod tests {
         assert_eq!(from_plan(&stretched)[0].from, None);
         let also_part = ModelDiff {
             rows: vec![
-                own("wall", 3, RowKind::Changed, &[("ax", "0", "2"), ("bx", "5", "7")]),
-                row("wall_qty", 1, RowKind::Changed, Some(key("wall", 3)), &[("area", "1", "2")]),
+                own(
+                    "wall",
+                    3,
+                    RowKind::Changed,
+                    &[("ax", "0", "2"), ("bx", "5", "7")],
+                ),
+                row(
+                    "wall_qty",
+                    1,
+                    RowKind::Changed,
+                    Some(key("wall", 3)),
+                    &[("area", "1", "2")],
+                ),
             ],
             truncated: false,
         };
@@ -1503,7 +1806,12 @@ mod tests {
 
     #[test]
     fn merge_preview_steps_match_conflict_list() {
-        let c = |table: &str, id, case| MergeConflict { table: table.into(), id, case, fields: vec![] };
+        let c = |table: &str, id, case| MergeConflict {
+            table: table.into(),
+            id,
+            case,
+            fields: vec![],
+        };
         let p = MergePlan {
             conflicts: vec![
                 c("wall", 1, MergeCase::EditEdit),
@@ -1515,7 +1823,12 @@ mod tests {
         };
         let s = from_merge(&p);
         assert_eq!(s.len(), p.conflicts.len());
-        let want = [Change::Modified, Change::Removed, Change::Added, Change::Added];
+        let want = [
+            Change::Modified,
+            Change::Removed,
+            Change::Added,
+            Change::Added,
+        ];
         for ((st, cf), w) in s.iter().zip(&p.conflicts).zip(want) {
             assert_eq!((st.key.clone(), st.change), ((cf.table.clone(), cf.id), w));
         }
@@ -1524,8 +1837,13 @@ mod tests {
 
     #[test]
     fn timeline_runs_merge_and_follow_batch_order() {
-        let steps: Vec<Step> = (1..=4).map(|i| Step::new(key("wall", i), Change::Added)).collect();
-        let more = vec![Step::new(key("roof", 1), Change::Added), Step::new(key("col", 1), Change::Removed)];
+        let steps: Vec<Step> = (1..=4)
+            .map(|i| Step::new(key("wall", i), Change::Added))
+            .collect();
+        let more = vec![
+            Step::new(key("roof", 1), Change::Added),
+            Step::new(key("col", 1), Change::Removed),
+        ];
         let m = Model::open(":memory:").unwrap();
         let mut all = steps;
         all.extend(more);
@@ -1545,7 +1863,11 @@ mod tests {
         assert_eq!(walls.len(), 1);
         assert_eq!(walls[0].elements, (101, 105));
         assert_eq!(walls[0].t0, BATCH_STEP);
-        let roof = tl.tracks.iter().find(|t| t.elements == (201, 202) && matches!(t.effect, Effect::Appear { .. })).unwrap();
+        let roof = tl
+            .tracks
+            .iter()
+            .find(|t| t.elements == (201, 202) && matches!(t.effect, Effect::Appear { .. }))
+            .unwrap();
         assert_eq!(roof.t0, 2 * BATCH_STEP);
         assert_eq!(tl.len, 2 * BATCH_STEP + BATCH_FRAMES);
         // an element with no scene number is skipped
@@ -1553,7 +1875,9 @@ mod tests {
     }
 
     fn small_timeline() -> Timeline {
-        timeline(&[vec![Step::new(key("wall", 1), Change::Added)]], &|_| Some((1, 2)))
+        timeline(&[vec![Step::new(key("wall", 1), Change::Added)]], &|_| {
+            Some((1, 2))
+        })
     }
 
     #[test]
@@ -1605,9 +1929,23 @@ mod tests {
     fn plan_of_2000_rows_makes_a_timeline_within_the_budget() {
         let kinds = ["wall", "col", "slab", "beam", "comp"];
         let rows: Vec<_> = (0..2000i64)
-            .map(|i| own(kinds[i as usize % 5], i / 5 + 1, if i % 7 == 0 { RowKind::Deleted } else { RowKind::Created }, &[]))
+            .map(|i| {
+                own(
+                    kinds[i as usize % 5],
+                    i / 5 + 1,
+                    if i % 7 == 0 {
+                        RowKind::Deleted
+                    } else {
+                        RowKind::Created
+                    },
+                    &[],
+                )
+            })
             .collect();
-        let d = ModelDiff { rows, truncated: false };
+        let d = ModelDiff {
+            rows,
+            truncated: false,
+        };
         let m = Model::open(":memory:").unwrap();
         let t = web_time::Instant::now();
         let steps = from_plan(&d);
@@ -1631,34 +1969,64 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let ph: Vec<i64> = m.phases().unwrap().iter().map(|p| p.id).collect();
         let lv = m.add_level("L0", 0.0).unwrap();
-        let wt = m.add_wall_type("w", &[LayerSpec { material: "m".into(), thickness: 0.2 }]).unwrap();
+        let wt = m
+            .add_wall_type(
+                "w",
+                &[LayerSpec {
+                    material: "m".into(),
+                    thickness: 0.2,
+                }],
+            )
+            .unwrap();
         let mk = |m: &mut Model, x: f64| {
-            m.add_wall(&WallSpec { a: (x, 0.0), b: (x, 4.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
-                .unwrap()
+            m.add_wall(&WallSpec {
+                a: (x, 0.0),
+                b: (x, 4.0),
+                level: lv,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: wt,
+                offset0: None,
+            })
+            .unwrap()
         };
         let (old, new) = (mk(&mut m, 0.0), mk(&mut m, 5.0));
-        m.set_element_phases(&[("wall", old)], Some(ph[0]), Some(Some(ph[1]))).unwrap();
-        m.set_element_phases(&[("wall", new)], Some(ph[2]), None).unwrap();
+        m.set_element_phases(&[("wall", old)], Some(ph[0]), Some(Some(ph[1])))
+            .unwrap();
+        m.set_element_phases(&[("wall", new)], Some(ph[2]), None)
+            .unwrap();
         (m, [ph[0], ph[1], ph[2]], [old, new])
     }
 
     #[test]
     fn demolished_vanishes_on_demolition_date() {
         let (mut m, ph, [old, new]) = phased_model();
-        m.set_phase_dates(ph[0], Some((d(2024, 1, 1), d(2024, 12, 31)))).unwrap();
-        m.set_phase_dates(ph[1], Some((d(2025, 3, 1), d(2025, 3, 20)))).unwrap();
-        m.set_phase_dates(ph[2], Some((d(2025, 4, 1), d(2025, 9, 1)))).unwrap();
+        m.set_phase_dates(ph[0], Some((d(2024, 1, 1), d(2024, 12, 31))))
+            .unwrap();
+        m.set_phase_dates(ph[1], Some((d(2025, 3, 1), d(2025, 3, 20))))
+            .unwrap();
+        m.set_phase_dates(ph[2], Some((d(2025, 4, 1), d(2025, 9, 1))))
+            .unwrap();
         let idx = m.phase_index().unwrap();
         let got = from_phases(&idx, &|p| m.phase_dates(p).unwrap());
         assert_eq!(
             got,
             vec![
-                (d(2025, 3, 1), vec![Step::new(key("wall", old), Change::Removed)]),
-                (d(2025, 4, 1), vec![Step::new(key("wall", new), Change::Added)]),
+                (
+                    d(2025, 3, 1),
+                    vec![Step::new(key("wall", old), Change::Removed)]
+                ),
+                (
+                    d(2025, 4, 1),
+                    vec![Step::new(key("wall", new), Change::Added)]
+                ),
             ]
         );
         let (b, labels) = phase_batches(&got);
-        assert_eq!((b.len(), labels), (2, vec!["2025-03-01".to_string(), "2025-04-01".to_string()]));
+        assert_eq!(
+            (b.len(), labels),
+            (2, vec!["2025-03-01".to_string(), "2025-04-01".to_string()])
+        );
     }
 
     #[test]
@@ -1669,9 +2037,15 @@ mod tests {
         assert_eq!(got.len(), 2);
         assert_eq!(got[0].1, vec![Step::new(key("wall", old), Change::Removed)]);
         assert_eq!(got[1].1, vec![Step::new(key("wall", new), Change::Added)]);
-        assert_eq!(got[1].0.days() - got[0].0.days(), EVEN_DAYS, "neighbouring phases are an equal step apart");
+        assert_eq!(
+            got[1].0.days() - got[0].0.days(),
+            EVEN_DAYS,
+            "neighbouring phases are an equal step apart"
+        );
         // partially given dates are not mixed with equal ones: the same order and step
-        let part = from_phases(&idx, &|p| (p == idx.phases[0].id).then(|| (d(2025, 1, 1), d(2025, 1, 2))));
+        let part = from_phases(&idx, &|p| {
+            (p == idx.phases[0].id).then(|| (d(2025, 1, 1), d(2025, 1, 2)))
+        });
         assert_eq!(part[0].0, Date::from_days(d(2025, 1, 1).days() + EVEN_DAYS));
     }
 
@@ -1687,19 +2061,36 @@ mod tests {
         ];
         let (b, labels, chapters) = grouped_batches(&groups, &order);
         assert_eq!(b.len(), 3);
-        assert_eq!(labels, vec!["Step 1: Create walls", "Step 1: Create walls", "Step 3: Create columns"]);
+        assert_eq!(
+            labels,
+            vec![
+                "Step 1: Create walls",
+                "Step 1: Create walls",
+                "Step 3: Create columns"
+            ]
+        );
         // a step that left nothing has no chapter; the next one starts after the first's batches
-        let want = vec![("Step 1: Create walls".to_string(), 0), ("Step 3: Create columns".to_string(), 2 * BATCH_STEP)];
+        let want = vec![
+            ("Step 1: Create walls".to_string(), 0),
+            ("Step 3: Create columns".to_string(), 2 * BATCH_STEP),
+        ];
         assert_eq!(chapters, want);
         let tl = timeline(&b, &|k| Some((k.1 as u32, k.1 as u32 + 1)));
         let mut p = Player::new(tl).with_labels(labels).with_chapters(chapters);
-        assert_eq!((p.chapter(), p.caption()), (Some(0), Some("Step 1: Create walls")));
+        assert_eq!(
+            (p.chapter(), p.caption()),
+            (Some(0), Some("Step 1: Create walls"))
+        );
         p.jump(1);
         assert!(p.playing());
         assert_eq!((p.frame(), p.chapter()), (2 * BATCH_STEP, Some(1)));
         assert_eq!(p.caption(), Some("Step 3: Create columns"));
         p.jump(9);
-        assert_eq!(p.chapter(), Some(1), "a step that is not there changes nothing");
+        assert_eq!(
+            p.chapter(),
+            Some(1),
+            "a step that is not there changes nothing"
+        );
         // a plain request keeps the old show: no labels, no chapters
         let (b, labels, chapters) = grouped_batches(&[(String::new(), vec![s(1)])], &order);
         assert_eq!((b.len(), labels.len(), chapters.len()), (1, 0, 0));
@@ -1708,12 +2099,32 @@ mod tests {
     #[test]
     fn plan_card_diffs_become_steps() {
         use crate::ai::plan::ElemDiff;
-        let e = |id: i64, kind: RowKind| ElemDiff { key: key("wall", id), kind, item: None, level: None, label: String::new(), cells: vec![] };
-        let got = from_elem_diffs(&[e(1, RowKind::Created), e(2, RowKind::Deleted), e(3, RowKind::Changed)]);
+        let e = |id: i64, kind: RowKind| ElemDiff {
+            key: key("wall", id),
+            kind,
+            item: None,
+            level: None,
+            label: String::new(),
+            cells: vec![],
+        };
+        let got = from_elem_diffs(&[
+            e(1, RowKind::Created),
+            e(2, RowKind::Deleted),
+            e(3, RowKind::Changed),
+        ]);
         let ch: Vec<_> = got.iter().map(|s| (s.key.1, s.change)).collect();
-        assert_eq!(ch, vec![(1, Change::Added), (2, Change::Removed), (3, Change::Modified)]);
+        assert_eq!(
+            ch,
+            vec![
+                (1, Change::Added),
+                (2, Change::Removed),
+                (3, Change::Modified)
+            ]
+        );
         request(got, true);
-        assert!(REQUEST.with(|r| r.borrow_mut().take()).is_some_and(|(g, p)| g.len() == 1 && g[0].0.is_empty() && g[0].1.len() == 3 && p));
+        assert!(REQUEST
+            .with(|r| r.borrow_mut().take())
+            .is_some_and(|(g, p)| g.len() == 1 && g[0].0.is_empty() && g[0].1.len() == 3 && p));
     }
 
     #[test]
@@ -1729,9 +2140,17 @@ mod tests {
     fn motion_flag_is_validated_in_the_arguments() {
         let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(motion_arg(&v(&["ddc"])), Ok(None));
-        assert_eq!(motion_arg(&v(&["ddc", "--reveal-motion", "off"])), Ok(Some(Motion::Off)));
-        assert!(motion_arg(&v(&["ddc", "--reveal-motion", "x"])).unwrap_err().contains("full, reduced or off"));
-        assert!(motion_arg(&v(&["ddc", "--reveal-motion"])).is_err(), "a missing value is an error");
+        assert_eq!(
+            motion_arg(&v(&["ddc", "--reveal-motion", "off"])),
+            Ok(Some(Motion::Off))
+        );
+        assert!(motion_arg(&v(&["ddc", "--reveal-motion", "x"]))
+            .unwrap_err()
+            .contains("full, reduced or off"));
+        assert!(
+            motion_arg(&v(&["ddc", "--reveal-motion"])).is_err(),
+            "a missing value is an error"
+        );
     }
 
     #[test]
@@ -1739,19 +2158,32 @@ mod tests {
         use std::path::Path;
         let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(camera_arg(&v(&["ddc"])), Ok(CamMode::Fixed));
-        assert_eq!(camera_arg(&v(&["ddc", "--reveal-camera", "orbit"])), Ok(CamMode::Orbit));
+        assert_eq!(
+            camera_arg(&v(&["ddc", "--reveal-camera", "orbit"])),
+            Ok(CamMode::Orbit)
+        );
         assert!(camera_arg(&v(&["ddc", "--reveal-camera"])).is_err());
         assert_eq!(samples_arg(&v(&["ddc"])), Ok(8));
         assert_eq!(samples_arg(&v(&["ddc", "--reveal-aa", "1"])), Ok(1));
         assert!(samples_arg(&v(&["ddc", "--reveal-aa", "0"])).is_err());
         assert!(samples_arg(&v(&["ddc", "--reveal-aa"])).is_err());
-        assert_eq!(wants_headless(&v(&["ddc", "--open-project", "a.ddc"])), Ok(false));
-        assert_eq!(wants_headless(&v(&["ddc", "--reveal-out", "show.mp4"])), Ok(true));
+        assert_eq!(
+            wants_headless(&v(&["ddc", "--open-project", "a.ddc"])),
+            Ok(false)
+        );
+        assert_eq!(
+            wants_headless(&v(&["ddc", "--reveal-out", "show.mp4"])),
+            Ok(true)
+        );
         assert!(wants_headless(&v(&["ddc", "--reveal-out", "--reveal", "all"])).is_err());
         assert!(is_video(Path::new("a/show.MP4")) && !is_video(Path::new("a/frames")));
         let a = video_args(Path::new("f"), 24, Path::new("o.mp4"));
-        assert!(a.windows(2).any(|w| w == ["-framerate", "24"]) && a.contains(&"yuv420p".to_string()));
-        assert!(!video_args(Path::new("f"), 24, Path::new("o.gif")).contains(&"yuv420p".to_string()));
+        assert!(
+            a.windows(2).any(|w| w == ["-framerate", "24"]) && a.contains(&"yuv420p".to_string())
+        );
+        assert!(
+            !video_args(Path::new("f"), 24, Path::new("o.gif")).contains(&"yuv420p".to_string())
+        );
         assert_eq!(even((1281, 721)), (1280, 720));
         assert!(video_recipe(Path::new("my frames"), 30, Path::new("o.mp4")).starts_with("ffmpeg "));
     }
@@ -1763,7 +2195,12 @@ mod tests {
             positions: vec![[0.0, 0.0, z], [1.0, 0.0, z], [0.0, 1.0, z + 3.0]],
             triangles: vec![[0, 1, 2]],
         };
-        ddc_render::Scene::new(vec![m(7, 40.0), m(5, 0.0), m(6, 20.0), m(crate::scene_ids::SERVICE_BASE, 0.0)])
+        ddc_render::Scene::new(vec![
+            m(7, 40.0),
+            m(5, 0.0),
+            m(6, 20.0),
+            m(crate::scene_ids::SERVICE_BASE, 0.0),
+        ])
     }
 
     /// Script-made solids (no model selection) still reveal, bottom to top in bands.
@@ -1774,7 +2211,8 @@ mod tests {
         assert_eq!(els.len(), 3, "service meshes are not part of the show");
         assert_eq!(els[1].0, ("solid".to_string(), 1));
         assert_eq!(els[0].0, ("scene".to_string(), 5));
-        let low: std::collections::HashMap<_, _> = els.iter().map(|(k, _, z)| (k.clone(), *z)).collect();
+        let low: std::collections::HashMap<_, _> =
+            els.iter().map(|(k, _, z)| (k.clone(), *z)).collect();
         // one batch as given, top first: the bands put it in height order
         let batch = vec![els[2].0.clone(), els[1].0.clone(), els[0].0.clone()]
             .into_iter()
@@ -1799,13 +2237,24 @@ mod tests {
             triangles: vec![[0, 1, 2]],
         };
         let base = crate::solid_tools::SOLID_BASE;
-        let sc = ddc_render::Scene::new(vec![m(base + 7), m(5), m(base + 3), m(crate::scene_ids::SERVICE_BASE)]);
+        let sc = ddc_render::Scene::new(vec![
+            m(base + 7),
+            m(5),
+            m(base + 3),
+            m(crate::scene_ids::SERVICE_BASE),
+        ]);
         let (p, map) = packed(&sc);
         let mut got: Vec<u32> = p.meshes.iter().map(|m| m.element).collect();
         got.truncate(3);
         assert_eq!(got, vec![3, 1, 2]);
-        assert!(got.iter().all(|e| (*e as usize) < ddc_render::reveal::MAX_ELEMS));
-        assert_eq!(p.meshes[3].element, crate::scene_ids::SERVICE_BASE, "service meshes keep theirs");
+        assert!(got
+            .iter()
+            .all(|e| (*e as usize) < ddc_render::reveal::MAX_ELEMS));
+        assert_eq!(
+            p.meshes[3].element,
+            crate::scene_ids::SERVICE_BASE,
+            "service meshes keep theirs"
+        );
         assert_eq!(packed_range(&map, (base, base + 8)), Some((2, 4)));
         assert_eq!(packed_range(&map, (100, 200)), None);
     }
@@ -1815,14 +2264,25 @@ mod tests {
         let sc = two_levels_scene();
         let mut cam = ddc_render::OrbitCamera::default();
         cam.fit(&sc.bounds.unwrap(), 1.6);
-        let tl = Timeline { fps: 30, tracks: vec![], len: 40 };
+        let tl = Timeline {
+            fps: 30,
+            tracks: vec![],
+            len: 40,
+        };
         let (fixed, _) = camera_path_of(CamMode::Fixed, &sc, &tl, &cam, 1.6, None);
         assert_eq!(fixed.len(), 40);
-        assert!(fixed.iter().all(|c| c.target == cam.target && c.distance == cam.distance));
+        assert!(fixed
+            .iter()
+            .all(|c| c.target == cam.target && c.distance == cam.distance));
         let (orbit, _) = camera_path_of(CamMode::Orbit, &sc, &tl, &cam, 1.6, None);
-        assert!(orbit.iter().all(|c| c.target == cam.target && c.distance == cam.distance));
+        assert!(orbit
+            .iter()
+            .all(|c| c.target == cam.target && c.distance == cam.distance));
         let turn = orbit[39].yaw - orbit[0].yaw;
-        assert!((turn - std::f32::consts::TAU * 39.0 / 40.0).abs() < 1e-4, "{turn}");
+        assert!(
+            (turn - std::f32::consts::TAU * 39.0 / 40.0).abs() < 1e-4,
+            "{turn}"
+        );
     }
 
     #[test]
@@ -1836,7 +2296,10 @@ mod tests {
         assert_eq!(parse_motion("reduced"), Ok(Some(Motion::Reduced)));
         assert_eq!(parse_motion("full"), Ok(Some(Motion::Full)));
         let e = parse_motion("fast").unwrap_err();
-        assert!(e.contains("fast") && e.contains("full") && e.contains("reduced") && e.contains("off"), "{e}");
+        assert!(
+            e.contains("fast") && e.contains("full") && e.contains("reduced") && e.contains("off"),
+            "{e}"
+        );
     }
 
     #[test]
@@ -1846,32 +2309,78 @@ mod tests {
         let at = |k: &ElKey| Some(((k.1 % 10) as f32 * 10.0, (k.1 / 10) as f32 * 10.0));
         let batch: Vec<Step> = [22, 0, 11, 2, 21, 10, 1, 20, 12].map(step).to_vec();
         let out = zones(vec![batch], &at);
-        let ids: Vec<Vec<i64>> = out.iter().map(|b| b.iter().map(|s| s.key.1).collect()).collect();
+        let ids: Vec<Vec<i64>> = out
+            .iter()
+            .map(|b| b.iter().map(|s| s.key.1).collect())
+            .collect();
         // row 0 left to right, row 1 right to left, row 2 left to right
-        assert_eq!(ids, vec![vec![0], vec![1], vec![2], vec![12], vec![11], vec![10], vec![20], vec![21], vec![22]]);
+        assert_eq!(
+            ids,
+            vec![
+                vec![0],
+                vec![1],
+                vec![2],
+                vec![12],
+                vec![11],
+                vec![10],
+                vec![20],
+                vec![21],
+                vec![22]
+            ]
+        );
         // a batch in one zone is not split; elements without a position stay with the first zone
         let one = vec![vec![step(1), step(1)]];
         assert_eq!(zones(one.clone(), &at).len(), 1);
         assert_eq!(zones(one.clone(), &|_| None), one);
-        let mixed = zones(vec![vec![step(22), step(99), step(0)]], &|k| (k.1 != 99).then(|| at(k)).flatten());
-        assert_eq!(mixed[0].iter().map(|s| s.key.1).collect::<Vec<_>>(), vec![99, 0]);
+        let mixed = zones(vec![vec![step(22), step(99), step(0)]], &|k| {
+            (k.1 != 99).then(|| at(k)).flatten()
+        });
+        assert_eq!(
+            mixed[0].iter().map(|s| s.key.1).collect::<Vec<_>>(),
+            vec![99, 0]
+        );
     }
 
     #[test]
     fn order_and_window_boot_arguments() {
         let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(order_arg(&v(&[])).unwrap(), Order::Creation);
-        assert_eq!(order_arg(&v(&["--reveal-order", "zones"])).unwrap(), Order::Zones);
+        assert_eq!(
+            order_arg(&v(&["--reveal-order", "zones"])).unwrap(),
+            Order::Zones
+        );
         assert!(order_arg(&v(&["--reveal-order", "x"])).is_err());
         assert!(order_arg(&v(&["--reveal-order"])).is_err());
         assert_eq!(boot_arg(&v(&[])).unwrap(), None);
-        assert_eq!(boot_arg(&v(&["--reveal", "all"])).unwrap(), Some((Order::Creation, None)));
         assert_eq!(
-            boot_arg(&v(&["--reveal", "all", "--reveal-seek", "40", "--reveal-order", "zones"])).unwrap(),
+            boot_arg(&v(&["--reveal", "all"])).unwrap(),
+            Some((Order::Creation, None))
+        );
+        assert_eq!(
+            boot_arg(&v(&[
+                "--reveal",
+                "all",
+                "--reveal-seek",
+                "40",
+                "--reveal-order",
+                "zones"
+            ]))
+            .unwrap(),
             Some((Order::Zones, Some(40)))
         );
         // a headless export is not a window show; a seek alone or without a frame is a usage error
-        assert_eq!(boot_arg(&v(&["--reveal", "all", "--reveal-out", "d", "--reveal-seek", "3"])).unwrap(), None);
+        assert_eq!(
+            boot_arg(&v(&[
+                "--reveal",
+                "all",
+                "--reveal-out",
+                "d",
+                "--reveal-seek",
+                "3"
+            ]))
+            .unwrap(),
+            None
+        );
         assert!(boot_arg(&v(&["--reveal-seek", "3"])).is_err());
         assert!(boot_arg(&v(&["--reveal", "all", "--reveal-seek"])).is_err());
         assert!(boot_arg(&v(&["--reveal", "all", "--reveal-seek", "x"])).is_err());
@@ -1896,7 +2405,15 @@ mod tests {
     fn frame_span_steps_and_rejects_bad_ranges() {
         let a = |v: &[&str]| Span::from_argv(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
         assert!(a(&[]).unwrap().is_default());
-        let sp = a(&["--reveal-from", "10", "--reveal-to", "25", "--reveal-step", "5"]).unwrap();
+        let sp = a(&[
+            "--reveal-from",
+            "10",
+            "--reveal-to",
+            "25",
+            "--reveal-step",
+            "5",
+        ])
+        .unwrap();
         assert_eq!(sp.frames(100), vec![10, 15, 20, 25]);
         assert_eq!(sp.frames(18), vec![10, 15], "clipped to the last frame");
         assert!(sp.frames(5).is_empty());
@@ -1907,7 +2424,10 @@ mod tests {
 
     #[test]
     fn a_big_journal_entry_plays_in_creation_order_in_many_batches() {
-        let steps: Vec<Step> = (1..=500).rev().map(|i| Step::new(key("solid", i), Change::Added)).collect();
+        let steps: Vec<Step> = (1..=500)
+            .rev()
+            .map(|i| Step::new(key("solid", i), Change::Added))
+            .collect();
         let w = WalkStep {
             seq: 6,
             kind: "wall_ai_plan".into(),

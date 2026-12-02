@@ -150,7 +150,11 @@ pub fn route_live(ed: &mut Editor, e: Event) -> bool {
 pub fn adopt(ed: &mut Editor) {
     if ed.ix.session_id().is_none() {
         if let Some((k, scope)) = live(ed) {
-            ed.ix.begin(Box::new(ArchSession { k, scope, draft: WallDraft::default() }));
+            ed.ix.begin(Box::new(ArchSession {
+                k,
+                scope,
+                draft: WallDraft::default(),
+            }));
         }
     }
 }

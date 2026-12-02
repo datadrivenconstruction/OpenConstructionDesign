@@ -278,7 +278,13 @@ fn main() {
             let _ = std::io::stdin().lock().read_line(&mut line);
             // cancel line, or stdin closed before End; the crash fault must not lose the race
             let done = DONE.load(Ordering::SeqCst);
-            std::process::exit(if done && crash_end { 4 } else if done { 0 } else { 130 });
+            std::process::exit(if done && crash_end {
+                4
+            } else if done {
+                0
+            } else {
+                130
+            });
         });
     }
     let out = std::io::stdout().lock();

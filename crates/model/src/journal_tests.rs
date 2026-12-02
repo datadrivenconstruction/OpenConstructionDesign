@@ -33,7 +33,9 @@ fn small_env(actor: Actor) -> Envelope {
 
 fn src_type(m: &Model, seq: i64) -> String {
     m.sql()
-        .query_row("SELECT typeof(src) FROM op WHERE seq=?1", [seq], |r| r.get(0))
+        .query_row("SELECT typeof(src) FROM op WHERE seq=?1", [seq], |r| {
+            r.get(0)
+        })
         .unwrap()
 }
 
@@ -109,14 +111,20 @@ fn actor_recorded_per_entry() {
     let script = Actor::Script {
         name: "renumber.ops.json".into(),
     };
-    m.atomic_with("level_script", &Provenance::by(script.clone(), "Renumber"), |m| {
-        m.add_level("L2", 3.0)?;
-        m.add_level("L3", 6.0)
-    })
+    m.atomic_with(
+        "level_script",
+        &Provenance::by(script.clone(), "Renumber"),
+        |m| {
+            m.add_level("L2", 3.0)?;
+            m.add_level("L3", 6.0)
+        },
+    )
     .unwrap();
-    m.atomic_with("level_xlsx", &Provenance::by(Actor::Xlsx, "XLSX import"), |m| {
-        m.add_level("L4", 9.0)
-    })
+    m.atomic_with(
+        "level_xlsx",
+        &Provenance::by(Actor::Xlsx, "XLSX import"),
+        |m| m.add_level("L4", 9.0),
+    )
     .unwrap();
     // a plain user atomic over several ops merges into one user entry
     m.atomic("props_multi", |m| {
@@ -147,7 +155,11 @@ fn user_edit_row_has_user_actor_and_no_envelope() {
         .sql()
         .query_row("SELECT actor FROM op WHERE seq=?1", [j.seq], |r| r.get(0))
         .unwrap();
-    assert_eq!(raw, actor_json(&Actor::User).unwrap(), "USER matches the wire form");
+    assert_eq!(
+        raw,
+        actor_json(&Actor::User).unwrap(),
+        "USER matches the wire form"
+    );
 }
 
 #[test]
@@ -161,7 +173,10 @@ fn old_file_migrates_and_opens() {
         assert_eq!(m.schema_version().unwrap(), VERSION);
         let old = &m.journal(1).unwrap()[0];
         assert_eq!(old.kind, "level_add");
-        assert_eq!(old.actor, None, "pre-40 rows stay unknown, not claimed as user");
+        assert_eq!(
+            old.actor, None,
+            "pre-40 rows stay unknown, not claimed as user"
+        );
         assert!(!old.has_src);
         // new rows on the migrated file carry provenance
         let env = small_env(Actor::Agent {

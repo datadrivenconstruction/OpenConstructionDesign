@@ -20,7 +20,10 @@ pub fn family_text(name: &str, category: Category, tl: &Timeline) -> Result<Stri
     let _ = writeln!(s, "host {}", Hosting::None.name());
     for p in &tl.params {
         if ident(&p.name) != p.name {
-            return Err(format!("parameter name {} cannot name a family parameter", p.name));
+            return Err(format!(
+                "parameter name {} cannot name a family parameter",
+                p.name
+            ));
         }
         let q = vals[&p.name];
         let kind = match q.d {
@@ -45,7 +48,11 @@ pub fn family_text(name: &str, category: Category, tl: &Timeline) -> Result<Stri
     let _ = writeln!(s, "type \"Default\"");
     let _ = writeln!(s, "feature Body data({})", json::to_data(tl));
     let f = Family::parse(&s).map_err(|e| format!("generated family does not parse: {e}"))?;
-    let ty = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
+    let ty = f
+        .types
+        .first()
+        .map(|t| t.values.clone())
+        .unwrap_or_default();
     let r = f.resolve(&ty, &[]).map_err(|e| e.to_string())?;
     f.build(&r, super::Lod::Fine).map_err(|e| e.to_string())?;
     Ok(s)

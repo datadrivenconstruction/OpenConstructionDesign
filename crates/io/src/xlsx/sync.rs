@@ -94,7 +94,11 @@ impl Watch {
 
     /// The stamp of a changed book once it stopped changing: a file still being saved (size or
     /// time moving) is waited for, so the book is read once. Unchanged file: nothing.
-    pub fn settled(&mut self, now: Instant, stamp: impl FnOnce(&Path) -> Option<Stamp>) -> Option<Stamp> {
+    pub fn settled(
+        &mut self,
+        now: Instant,
+        stamp: impl FnOnce(&Path) -> Option<Stamp>,
+    ) -> Option<Stamp> {
         if self.step.is_some_and(|t| now < t) {
             return None;
         }

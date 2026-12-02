@@ -64,7 +64,10 @@ fn load(st: &mut St, ed: &Editor, material: &str) {
     st.slot = row.as_ref().map(|r| r.tex.clone());
     st.scale = st.slot.as_ref().map_or(1.0, |s| s.scale_m);
     st.rot = st.slot.as_ref().map_or(0.0, |s| s.rotation_deg);
-    st.embed = matches!(st.slot.as_ref().map(|s| &s.source), Some(TextureSource::Embedded));
+    st.embed = matches!(
+        st.slot.as_ref().map(|s| &s.source),
+        Some(TextureSource::Embedded)
+    );
     if let Some(TextureSource::File(p)) = st.slot.as_ref().map(|s| &s.source) {
         st.path = p.clone();
     }
@@ -100,10 +103,8 @@ fn thumb(
     if !thumbs.contains_key(key) {
         let layer = TexLayer::builtin(key, None, 0.0)?;
         let rgba = texture::swatch(&layer, THUMB_PX, 1.0);
-        let img = egui::ColorImage::from_rgba_unmultiplied(
-            [THUMB_PX as usize, THUMB_PX as usize],
-            &rgba,
-        );
+        let img =
+            egui::ColorImage::from_rgba_unmultiplied([THUMB_PX as usize, THUMB_PX as usize], &rgba);
         thumbs.insert(
             key.to_string(),
             ctx.load_texture(format!("t1.tex.{key}"), img, egui::TextureOptions::LINEAR),
@@ -123,7 +124,8 @@ fn preview(ctx: &egui::Context, st: &mut St) -> Option<egui::TextureId> {
             [PREVIEW_PX as usize, PREVIEW_PX as usize],
             &rgba,
         );
-        st.preview = Some(ctx.load_texture("mat_texture.tex.preview", img, egui::TextureOptions::LINEAR));
+        st.preview =
+            Some(ctx.load_texture("mat_texture.tex.preview", img, egui::TextureOptions::LINEAR));
     }
     st.preview.as_ref().map(|h| h.id())
 }
@@ -166,15 +168,36 @@ fn apply_act(ed: &mut Editor, material: &str, act: Act) -> bool {
 
 /// Tile size (a length in project units, metres in the model) and rotation in degrees, as
 /// kit fields in the shared label column. True once per commit; typing and bad text commit nothing.
-fn numbers(ui: &mut egui::Ui, salt: &str, scale: &mut f64, rot: &mut f64, u: Units, loc: Loc) -> bool {
+fn numbers(
+    ui: &mut egui::Ui,
+    salt: &str,
+    scale: &mut f64,
+    rot: &mut f64,
+    u: Units,
+    loc: Loc,
+) -> bool {
     let th = ddc_ui::theme::of(ui.ctx());
-    let (sl, rl) = (crate::tr_lang(loc.ru, "mat_texture.tex.scale", &[]), crate::tr_lang(loc.ru, "mat_texture.tex.rotation", &[]));
+    let (sl, rl) = (
+        crate::tr_lang(loc.ru, "mat_texture.tex.scale", &[]),
+        crate::tr_lang(loc.ru, "mat_texture.tex.rotation", &[]),
+    );
     let mut done = false;
     kit::labeled_row_id(ui, &sl, |ui, lid| {
         let id = egui::Id::new(("ux56e.tex.scale", salt));
         let w = ddc_ui::theme::layout::PROP_VALUE;
         done |= kit::fixed_cell(ui, w, |ui| {
-            kit::len_field(ui, &th, id, scale, u, TEXTURE_SCALE_MIN, TEXTURE_SCALE_MAX, loc.ru, lid, &sl)
+            kit::len_field(
+                ui,
+                &th,
+                id,
+                scale,
+                u,
+                TEXTURE_SCALE_MIN,
+                TEXTURE_SCALE_MAX,
+                loc.ru,
+                lid,
+                &sl,
+            )
         });
         // feet and inches carry their marks in the text; metric shows mm after it
         if matches!(u, Units::Metric) {
@@ -184,7 +207,17 @@ fn numbers(ui: &mut egui::Ui, salt: &str, scale: &mut f64, rot: &mut f64, u: Uni
     ui.add_space(space::XS);
     kit::labeled_row_id(ui, &rl, |ui, lid| {
         let key = ("ux56e.tex.rot", salt);
-        done |= number_field(ui, key, rot, 1, 1.0, (0.0, 360.0), "\u{b0}", loc, (lid, &rl));
+        done |= number_field(
+            ui,
+            key,
+            rot,
+            1,
+            1.0,
+            (0.0, 360.0),
+            "\u{b0}",
+            loc,
+            (lid, &rl),
+        );
     });
     done
 }
@@ -215,7 +248,9 @@ fn body(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
         let none = current.is_none();
         // already plain colour: the button is the current state, so it is off
         let r = ui
-            .add_enabled_ui(!none, |ui| kit::secondary_button(ui, t("mat_texture.tex.none")))
+            .add_enabled_ui(!none, |ui| {
+                kit::secondary_button(ui, t("mat_texture.tex.none"))
+            })
             .inner
             .on_hover_text(t("mat_texture.tex.none_tip"))
             .on_disabled_hover_text(t("mat_texture.tex.none_tip"));
@@ -227,8 +262,8 @@ fn body(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
                 continue;
             };
             let on = matches!(&current, Some(TextureSource::Builtin(k)) if k == key);
-            let btn = egui::ImageButton::new(egui::Image::new((id, egui::vec2(side, side))))
-                .selected(on);
+            let btn =
+                egui::ImageButton::new(egui::Image::new((id, egui::vec2(side, side)))).selected(on);
             if ui
                 .add(btn)
                 .on_hover_text(t(&format!("mat_texture.tex.{key}")))
@@ -236,7 +271,10 @@ fn body(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
                 && !on
             {
                 let (tile, _) = texture::builtin_info(key).unwrap_or((1.0, 0.5));
-                act = Some(Act::Set(MaterialTexture::builtin(key, f64::from(tile)), None));
+                act = Some(Act::Set(
+                    MaterialTexture::builtin(key, f64::from(tile)),
+                    None,
+                ));
             }
         }
     });
@@ -289,7 +327,8 @@ fn body(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
     });
     ui.add_space(space::XS);
     ui.horizontal(|ui| {
-        checkbox(ui, &th, &mut st.embed, &t("mat_texture.tex.embed")).on_hover_text(t("mat_texture.tex.embed_tip"));
+        checkbox(ui, &th, &mut st.embed, &t("mat_texture.tex.embed"))
+            .on_hover_text(t("mat_texture.tex.embed_tip"));
         let can = !st.path.trim().is_empty();
         let use_l = t("mat_texture.tex.use_image");
         if ui
@@ -325,7 +364,6 @@ mod tests {
         ctx
     }
 
-
     fn key_ev(key: egui::Key) -> Vec<egui::Event> {
         [true, false]
             .into_iter()
@@ -360,12 +398,22 @@ mod tests {
 
     impl Fields {
         fn new(u: Units, ru: bool) -> Self {
-            Self { ctx: font_ctx(), scale: 1.0, rot: 10.0, u, loc: Loc::of(ru), done: false }
+            Self {
+                ctx: font_ctx(),
+                scale: 1.0,
+                rot: 10.0,
+                u,
+                loc: Loc::of(ru),
+                done: false,
+            }
         }
 
         fn frame(&mut self, events: Vec<egui::Event>) -> usize {
             let input = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0))),
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 600.0),
+                )),
                 events,
                 ..Default::default()
             };
@@ -398,7 +446,11 @@ mod tests {
         assert_eq!(f.scale, 1.0, "typing alone commits nothing");
         f.frame(key_ev(egui::Key::Enter));
         f.frame(vec![]);
-        assert!((f.scale - 2.0 * crate::units::FOOT).abs() < 1e-9, "{}", f.scale);
+        assert!(
+            (f.scale - 2.0 * crate::units::FOOT).abs() < 1e-9,
+            "{}",
+            f.scale
+        );
     }
 
     #[test]
@@ -466,13 +518,22 @@ mod tests {
         assert!(apply_act(&mut ed, "brick", Act::Set(tex, None)));
         let _ = draw(&ctx, &mut ed);
         ST.with(|s| s.borrow_mut().scale = 9.0);
-        assert_eq!(draw(&ctx, &mut ed).0, 9.0, "no reload without a model change");
+        assert_eq!(
+            draw(&ctx, &mut ed).0,
+            9.0,
+            "no reload without a model change"
+        );
         ST.with(|s| *s.borrow_mut() = St::default());
     }
 
     #[test]
     fn fields_render_in_both_languages_and_unit_systems() {
-        for (u, ru) in [(Units::Metric, false), (Units::Metric, true), (Units::Imperial, false), (Units::Imperial, true)] {
+        for (u, ru) in [
+            (Units::Metric, false),
+            (Units::Metric, true),
+            (Units::Imperial, false),
+            (Units::Imperial, true),
+        ] {
             let mut f = Fields::new(u, ru);
             let mut shapes = 0;
             for _ in 0..3 {
@@ -487,21 +548,39 @@ mod tests {
     fn texture_section_uses_kit_widgets_only() {
         let src = include_str!("mat_texture_ui.rs");
         let body = &src[..src.find("#[cfg(test)]").unwrap()];
-        for raw in ["DragValue", "egui::Grid", "ui.button(", "selectable_label", "selectable_value", "TextEdit", "ui.checkbox(", ".suffix("] {
+        for raw in [
+            "DragValue",
+            "egui::Grid",
+            "ui.button(",
+            "selectable_label",
+            "selectable_value",
+            "TextEdit",
+            "ui.checkbox(",
+            ".suffix(",
+        ] {
             assert!(!body.contains(raw), "raw widget left: {raw}");
         }
-        assert!(body.contains("len_field(") && body.contains("number_field(") && body.contains("TextField::new("));
+        assert!(
+            body.contains("len_field(")
+                && body.contains("number_field(")
+                && body.contains("TextField::new(")
+        );
     }
 
     #[test]
     fn locale_json_is_paired_and_utf8() {
         let en = include_str!("../../../ui/data/i18n/en/texture_hint.json");
         let ru = include_str!("../../../ui/data/i18n/ru/texture_hint.json");
-        let (en, ru): (serde_json::Value, serde_json::Value) =
-            (serde_json::from_str(en).unwrap(), serde_json::from_str(ru).unwrap());
-        let keys = |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+        let (en, ru): (serde_json::Value, serde_json::Value) = (
+            serde_json::from_str(en).unwrap(),
+            serde_json::from_str(ru).unwrap(),
+        );
+        let keys =
+            |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
         assert_eq!(keys(&en), keys(&ru));
-        assert!(crate::tr_lang(true, "texture_hint.tex.hint", &[]).chars().any(|c| !c.is_ascii()));
+        assert!(crate::tr_lang(true, "texture_hint.tex.hint", &[])
+            .chars()
+            .any(|c| !c.is_ascii()));
         assert!(crate::tr_lang(false, "texture_hint.tex.hint", &[]).is_ascii());
     }
 }

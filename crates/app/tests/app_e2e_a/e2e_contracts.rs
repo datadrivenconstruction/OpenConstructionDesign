@@ -208,7 +208,12 @@ fn fixture() -> Fx {
     ed.reload().unwrap();
     let mut app = EditorApp::new(ed, None, "test".into());
     app.ed.set_mode(Mode::Select);
-    Fx { app, walls, door, curtain }
+    Fx {
+        app,
+        walls,
+        door,
+        curtain,
+    }
 }
 
 /// Fixture element for a selection category; `None` when the fixture has none.
@@ -378,7 +383,10 @@ fn exercise(c: &Check, k: &Keys) -> (Vec<String>, Vec<String>) {
     }
     let unchanged = |what: &str, bad: &mut Vec<String>| {
         if changed {
-            bad.push(format!("{n}: {what} changed the model{}", ec::diff(&after, &before)));
+            bad.push(format!(
+                "{n}: {what} changed the model{}",
+                ec::diff(&after, &before)
+            ));
         }
         if stepped {
             bad.push(format!("{n}: {what} pushed an undo step"));
@@ -406,7 +414,10 @@ fn exercise(c: &Check, k: &Keys) -> (Vec<String>, Vec<String>) {
     }
     match active {
         Active::Tool if !tool => bad.push(format!("{n}: no tool active after the command")),
-        Active::Once if tool => bad.push(format!("{n}: a tool stays active ({:?})", fx.app.active_command())),
+        Active::Once if tool => bad.push(format!(
+            "{n}: a tool stays active ({:?})",
+            fx.app.active_command()
+        )),
         _ => {}
     }
     let one = match undo {
@@ -433,7 +444,10 @@ fn exercise(c: &Check, k: &Keys) -> (Vec<String>, Vec<String>) {
         fx.app.ed.undo();
         let back = data(&fx.app.ed.model);
         if ec::hash_of(&back) != ec::hash_of(&before) {
-            bad.push(format!("{n}: undo does not restore{}", ec::diff(&back, &before)));
+            bad.push(format!(
+                "{n}: undo does not restore{}",
+                ec::diff(&back, &before)
+            ));
         }
         if fx.app.ed.can_undo() {
             bad.push(format!("{n}: more than one undo step"));
@@ -441,7 +455,10 @@ fn exercise(c: &Check, k: &Keys) -> (Vec<String>, Vec<String>) {
         fx.app.ed.redo();
         let again = data(&fx.app.ed.model);
         if ec::hash_of(&again) != ec::hash_of(&after) {
-            bad.push(format!("{n}: redo does not reproduce{}", ec::diff(&again, &after)));
+            bad.push(format!(
+                "{n}: redo does not reproduce{}",
+                ec::diff(&again, &after)
+            ));
         }
         if let Ok(iss) = fx.app.ed.model.check_integrity() {
             if !iss.is_empty() {
@@ -504,8 +521,14 @@ fn menu_paths(fx: &mut Fx) -> Vec<(String, String)> {
     ];
     for (name, sel) in cases {
         fx.app.ed.selection = sel.into_iter().collect();
-        let items =
-            ddc_app::quick::menu::items(&fx.app.ed, &fx.app.sh.reg, Some("arch.wall"), true, 1, &|_| true);
+        let items = ddc_app::quick::menu::items(
+            &fx.app.ed,
+            &fx.app.sh.reg,
+            Some("arch.wall"),
+            true,
+            1,
+            &|_| true,
+        );
         for id in items {
             if id != ddc_app::quick::menu::SEP {
                 out.push((format!("menu ({name})"), id));
@@ -528,7 +551,10 @@ fn every_palette_command_has_contract() {
             bad.push(format!("line {}: second row for {}", r.line, r.id));
         }
         if reg.get(&r.id).is_none() {
-            bad.push(format!("line {}: {} is not a registry command", r.line, r.id));
+            bad.push(format!(
+                "line {}: {} is not a registry command",
+                r.line, r.id
+            ));
         }
     }
     let mut need: Vec<(String, String)> = vec![];
@@ -557,7 +583,11 @@ fn every_palette_command_has_contract() {
     let mut missing = BTreeSet::new();
     for (path, id) in &need {
         if !by_id.contains_key(id.as_str()) {
-            let h = if handled(&fx.app, id) { "handler" } else { "no handler" };
+            let h = if handled(&fx.app, id) {
+                "handler"
+            } else {
+                "no handler"
+            };
             missing.insert(format!("{path}: {id} has no contract row ({h})"));
         }
     }
@@ -583,7 +613,10 @@ fn every_palette_command_has_contract() {
         }
         let any = c.context.iter().any(|k| k == "*");
         if let Some(s) = r.sel.iter().find(|s| !any && !c.context.contains(s)) {
-            bad.push(format!("line {}: {} sel '{s}' not in its context", r.line, c.id));
+            bad.push(format!(
+                "line {}: {} sel '{s}' not in its context",
+                r.line, c.id
+            ));
         }
     }
     let n = |e: Exec| rs.iter().filter(|r| r.exec == e).count();
@@ -596,9 +629,17 @@ fn every_palette_command_has_contract() {
         need.len()
     );
     let todo = n(Exec::Todo);
-    assert!(todo <= TODO_MAX, "{todo} todo rows, ceiling TODO_MAX = {TODO_MAX}");
+    assert!(
+        todo <= TODO_MAX,
+        "{todo} todo rows, ceiling TODO_MAX = {TODO_MAX}"
+    );
     assert_eq!(todo, TODO_MAX, "{todo} todo rows: lower TODO_MAX to match");
-    assert!(bad.is_empty(), "{} problems:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} problems:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
 
 #[test]
@@ -614,7 +655,10 @@ fn contract_rows_parse_and_generate_named_checks() {
     assert_eq!(rs[1].line, 3);
     let names = |r: &Row, h| -> Vec<String> { checks(r, h).into_iter().map(|c| c.name).collect() };
     assert_eq!(names(&rs[0], true), ["contract[a.x]/run"]);
-    assert_eq!(names(&rs[1], true), ["contract[b.y]/empty", "contract[b.y]/sel:wall"]);
+    assert_eq!(
+        names(&rs[1], true),
+        ["contract[b.y]/empty", "contract[b.y]/sel:wall"]
+    );
     assert!(names(&rs[2], true).is_empty());
     assert_eq!(names(&rs[2], false), ["contract[c.z]/unavailable"]);
     assert!(names(&rs[3], false).is_empty(), "skip never runs");
@@ -645,8 +689,13 @@ fn contract_refusals_change_nothing() {
 fn no_raw_key_on_screen() {
     let k = keys(&probe());
     assert_eq!(raw_keys("cmd.arch.wall", &k), ["cmd.arch.wall"]);
-    assert_eq!(raw_keys("\"cmd.no_such\" is not available yet.", &k), ["cmd.no_such"]);
-    assert!(raw_keys("Wall 3.5 m long, e.g. here", &k).iter().all(|t| t != "3.5"));
+    assert_eq!(
+        raw_keys("\"cmd.no_such\" is not available yet.", &k),
+        ["cmd.no_such"]
+    );
+    assert!(raw_keys("Wall 3.5 m long, e.g. here", &k)
+        .iter()
+        .all(|t| t != "3.5"));
     let rep = report();
     assert!(
         rep.raw.is_empty(),
@@ -720,7 +769,11 @@ fn step(ed: &mut Editor, rng: &mut Rng, ctx: &str) -> bool {
     let before = ec::dump(&ed.model);
     let ok = ed.run_op(f).is_ok();
     if !ok {
-        ec::assert_same(&ec::dump(&ed.model), &before, &format!("{ctx}: rejected op"));
+        ec::assert_same(
+            &ec::dump(&ed.model),
+            &before,
+            &format!("{ctx}: rejected op"),
+        );
     }
     ec::assert_clean(&ed.model, ctx);
     ok
@@ -761,17 +814,29 @@ fn random_ops_save_reopen_identical() {
         for _ in 0..k {
             ed.redo();
         }
-        ec::assert_same(&data(&ed.model), &want, &format!("{ctx}: undo all + redo all"));
+        ec::assert_same(
+            &data(&ed.model),
+            &want,
+            &format!("{ctx}: undo all + redo all"),
+        );
         ec::assert_clean(&ed.model, &ctx);
         // save → reopen, twice, and the editor takes the reopened model
         let r1 = reopen(&ed.model, &format!("ri6_{seed}_a.ddc"));
         ec::assert_same(&data(&r1), &want, &format!("{ctx}: reopened"));
-        assert_eq!(ec::journal_len(&r1), ec::journal_len(&ed.model), "{ctx}: journal");
+        assert_eq!(
+            ec::journal_len(&r1),
+            ec::journal_len(&ed.model),
+            "{ctx}: journal"
+        );
         ec::assert_clean(&r1, &format!("{ctx}: reopened"));
         let r2 = reopen(&r1, &format!("ri6_{seed}_b.ddc"));
         ec::assert_same(&data(&r2), &want, &format!("{ctx}: reopened twice"));
         let mut ed2 = Editor::new_in_memory().unwrap();
         ed2.replace_model(r2).unwrap();
-        ec::assert_same(&data(&ed2.model), &want, &format!("{ctx}: editor on reopened"));
+        ec::assert_same(
+            &data(&ed2.model),
+            &want,
+            &format!("{ctx}: editor on reopened"),
+        );
     }
 }

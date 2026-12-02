@@ -14,9 +14,7 @@ use ddc_app::collab::WinProbe;
 use ddc_app::editor::{Editor, OpFn};
 use ddc_model::merge::{prepare_merge, MergeCase, MergeError, MergeReport};
 use ddc_model::source::Pick;
-use ddc_model::{
-    prepare_compare, DiffKind, LayerSpec, Model, VersionDiff, WallSpec,
-};
+use ddc_model::{prepare_compare, DiffKind, LayerSpec, Model, VersionDiff, WallSpec};
 use e2e_common as ec;
 
 struct Base {
@@ -91,7 +89,10 @@ fn merge_colleague_file_one_undo_step_and_compare() {
     // add first, then delete: a freed max id would be reused and pair as an edit
     let added = theirs.add_wall(&wall(60.0, b.level, b.thin)).unwrap();
     theirs.delete_wall(w2).unwrap();
-    assert!(b.walls.iter().all(|&w| w != added), "the added id differs from every old id");
+    assert!(
+        b.walls.iter().all(|&w| w != added),
+        "the added id differs from every old id"
+    );
     drop(theirs);
 
     let mut ed = Editor::new_in_memory().unwrap();
@@ -104,8 +105,14 @@ fn merge_colleague_file_one_undo_step_and_compare() {
     let v = ed.model.compare_version(&copy).unwrap();
     let both = find(&v, w0, DiffKind::Differs).expect("conflicting wall differs");
     assert!(both.fields.iter().any(|f| f == "bx"), "{:?}", both.fields);
-    assert!(find(&v, w1, DiffKind::Differs).is_some(), "own type change differs");
-    assert!(find(&v, w2, DiffKind::HereOnly).is_some(), "deleted there, alive here");
+    assert!(
+        find(&v, w1, DiffKind::Differs).is_some(),
+        "own type change differs"
+    );
+    assert!(
+        find(&v, w2, DiffKind::HereOnly).is_some(),
+        "deleted there, alive here"
+    );
     let there = find(&v, added, DiffKind::ThereOnly).expect("their new wall");
     assert_eq!(there.spot.unwrap().min, [0.0, 60.0]);
     assert!(v.total >= 4);
@@ -117,10 +124,17 @@ fn merge_colleague_file_one_undo_step_and_compare() {
     let line = ed.model.merge_lineage().unwrap();
     let p = prepare_merge(&line, &theirs_path, &ec::temp_file("work")).unwrap();
     let plan = ed.model.merge_preview(&p).unwrap();
-    assert_eq!(ed.model.content_hash().unwrap(), before, "preview writes nothing");
+    assert_eq!(
+        ed.model.content_hash().unwrap(),
+        before,
+        "preview writes nothing"
+    );
     assert_eq!(plan.conflicts.len(), 1, "{:?}", plan.conflicts);
     let c = &plan.conflicts[0];
-    assert_eq!((c.table.as_str(), c.id, c.case), ("wall", w0, MergeCase::EditEdit));
+    assert_eq!(
+        (c.table.as_str(), c.id, c.case),
+        ("wall", w0, MergeCase::EditEdit)
+    );
     assert!(c.fields.iter().any(|f| f.field == "bx"));
     assert_eq!((plan.added, plan.deleted), (1, 1));
 
@@ -138,7 +152,11 @@ fn merge_colleague_file_one_undo_step_and_compare() {
     let rep = out.lock().unwrap().take().unwrap();
     assert_eq!(rep.took_theirs, 1);
     assert_eq!(rep.kept_mine, 0);
-    assert_eq!(bx(&ed.model, w0), Some(7.0), "colleague's side wins the conflict");
+    assert_eq!(
+        bx(&ed.model, w0),
+        Some(7.0),
+        "colleague's side wins the conflict"
+    );
     assert_eq!(bx(&ed.model, w2), None, "their deletion arrives");
     let n_walls: i64 = ec::count(&ed.model, "wall");
     assert_eq!(n_walls, 3, "two old walls and their new one");
@@ -149,20 +167,37 @@ fn merge_colleague_file_one_undo_step_and_compare() {
 
     // compare again: the resolved wall and the deletion no longer differ, own work still does
     let v2 = ed.model.compare_version(&copy).unwrap();
-    assert!(find(&v2, w0, DiffKind::Differs).is_none(), "{:?}", v2.elements);
+    assert!(
+        find(&v2, w0, DiffKind::Differs).is_none(),
+        "{:?}",
+        v2.elements
+    );
     assert!(find(&v2, w2, DiffKind::HereOnly).is_none());
-    assert!(find(&v2, w1, DiffKind::Differs).is_some(), "own type change stays");
+    assert!(
+        find(&v2, w1, DiffKind::Differs).is_some(),
+        "own type change stays"
+    );
 
     // one undo step restores the exact model, redo reproduces the merge
     assert!(ed.can_undo());
     ed.undo();
     assert!(!ed.can_undo(), "the merge is one undo step");
     let back = ec::dump_except(&ed.model, &["op", "clash_item"]);
-    assert_eq!(ec::hash_of(&back), ec::hash_of(&before_rows), "{}", ec::diff(&back, &before_rows));
+    assert_eq!(
+        ec::hash_of(&back),
+        ec::hash_of(&before_rows),
+        "{}",
+        ec::diff(&back, &before_rows)
+    );
     assert_eq!(ed.model.content_hash().unwrap(), before);
     ed.redo();
     let again = ec::dump_except(&ed.model, &["op", "clash_item"]);
-    assert_eq!(ec::hash_of(&again), ec::hash_of(&after), "{}", ec::diff(&again, &after));
+    assert_eq!(
+        ec::hash_of(&again),
+        ec::hash_of(&after),
+        "{}",
+        ec::diff(&again, &after)
+    );
     assert_eq!(ed.model.content_hash().unwrap(), after_hash);
     ec::assert_clean(&ed.model, "after redo");
 }
@@ -200,11 +235,14 @@ fn unrelated_project_is_refused_and_a_stale_preview_too() {
     assert!(matches!(res, Err(MergeError::NoCommonBase)), "{res:?}");
 
     // the model edited after the preview: the apply is refused and nothing is written
-    theirs.set_wall_axis(b.walls[0], (0.0, 0.0), (7.0, 0.0)).unwrap();
+    theirs
+        .set_wall_axis(b.walls[0], (0.0, 0.0), (7.0, 0.0))
+        .unwrap();
     drop(theirs);
     let p = prepare_merge(&line, &theirs_path, &ec::temp_file("work")).unwrap();
     let plan = mine.merge_preview(&p).unwrap();
-    mine.set_wall_axis(b.walls[1], (0.0, 20.0), (6.0, 20.0)).unwrap();
+    mine.set_wall_axis(b.walls[1], (0.0, 20.0), (6.0, 20.0))
+        .unwrap();
     let h = mine.content_hash().unwrap();
     assert!(mine.merge_apply(&p, &plan, &[]).is_err());
     assert_eq!(mine.content_hash().unwrap(), h);
@@ -230,8 +268,11 @@ fn pump(
 #[test]
 fn merge_and_compare_commands_open_windows_with_the_chosen_file() {
     let (mut mine, mut theirs, b, _mine_path, theirs_path) = two_files();
-    mine.set_wall_axis(b.walls[0], (0.0, 0.0), (6.0, 0.0)).unwrap();
-    theirs.set_wall_axis(b.walls[0], (0.0, 0.0), (7.0, 0.0)).unwrap();
+    mine.set_wall_axis(b.walls[0], (0.0, 0.0), (6.0, 0.0))
+        .unwrap();
+    theirs
+        .set_wall_axis(b.walls[0], (0.0, 0.0), (7.0, 0.0))
+        .unwrap();
     theirs.set_wall_type(b.walls[1], b.thick).unwrap();
     drop(theirs);
     let mut ed = Editor::new_in_memory().unwrap();
@@ -270,6 +311,8 @@ fn merge_and_compare_commands_open_windows_with_the_chosen_file() {
     // a cancelled picker opens nothing new
     ddc_app::file_pick::script_picks(vec![]);
     assert!(a.run("data.merge_file"));
-    let _ = ctx.run(egui::RawInput::default(), |c| ddc_app::collab::frame(&mut a, c));
+    let _ = ctx.run(egui::RawInput::default(), |c| {
+        ddc_app::collab::frame(&mut a, c)
+    });
     ddc_app::file_pick::clear_script();
 }

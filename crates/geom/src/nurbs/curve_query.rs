@@ -20,7 +20,10 @@ fn roots(f: &dyn Fn(f64) -> f64, ts: &[f64]) -> Vec<f64> {
     let mut out: Vec<f64> = vec![];
     let span = ts.last().copied().unwrap_or(0.0) - ts.first().copied().unwrap_or(0.0);
     let mut push = |t: f64| {
-        if out.last().is_none_or(|&l| (t - l).abs() > 1e-12 * span.max(1.0)) {
+        if out
+            .last()
+            .is_none_or(|&l| (t - l).abs() > 1e-12 * span.max(1.0))
+        {
             out.push(t);
         }
     };
@@ -98,12 +101,18 @@ impl Curve {
     pub fn plane_normal(&self, tol: f64) -> Option<V3> {
         let c = self.ctrl();
         let o = c[0];
-        let far = c.iter().copied().max_by(|a, b| (*a - o).len().total_cmp(&(*b - o).len()))?;
+        let far = c
+            .iter()
+            .copied()
+            .max_by(|a, b| (*a - o).len().total_cmp(&(*b - o).len()))?;
         let e = far - o;
         if !(e.len() > tol) {
             return None;
         }
-        let side = c.iter().copied().max_by(|a, b| e.cross(*a - o).len().total_cmp(&e.cross(*b - o).len()))?;
+        let side = c
+            .iter()
+            .copied()
+            .max_by(|a, b| e.cross(*a - o).len().total_cmp(&e.cross(*b - o).len()))?;
         let n = e.cross(side - o);
         if !(n.len() > tol * e.len()) {
             return None;
@@ -126,7 +135,10 @@ impl Curve {
             (d[0] - p).cross(d[1]).dot(n)
         };
         // a point on the curve is not a tangent point from outside
-        roots(&f, &self.sample()).into_iter().filter(|&t| (self.point(t) - p).len() > tol).collect()
+        roots(&f, &self.sample())
+            .into_iter()
+            .filter(|&t| (self.point(t) - p).len() > tol)
+            .collect()
     }
 
     /// Arc length from the domain start to `t` (Gauss-Legendre, 8 parts per knot span).
@@ -140,9 +152,15 @@ impl Curve {
                 break;
             }
             for k in 0..8 {
-                let (x0, x1) = (lo + (hi - lo) * k as f64 / 8.0, lo + (hi - lo) * (k + 1) as f64 / 8.0);
+                let (x0, x1) = (
+                    lo + (hi - lo) * k as f64 / 8.0,
+                    lo + (hi - lo) * (k + 1) as f64 / 8.0,
+                );
                 let (h, c) = (0.5 * (x1 - x0), 0.5 * (x1 + x0));
-                s += GL.iter().map(|&(x, wg)| wg * h * self.derivs(c + h * x, 1)[1].len()).sum::<f64>();
+                s += GL
+                    .iter()
+                    .map(|&(x, wg)| wg * h * self.derivs(c + h * x, 1)[1].len())
+                    .sum::<f64>();
             }
         }
         s
@@ -171,7 +189,11 @@ impl Curve {
             }
             let sp = self.derivs(t, 1)[1].len();
             let nt = t - g / sp;
-            t = if sp > 0.0 && nt > a && nt < b { nt } else { 0.5 * (a + b) };
+            t = if sp > 0.0 && nt > a && nt < b {
+                nt
+            } else {
+                0.5 * (a + b)
+            };
         }
         t
     }

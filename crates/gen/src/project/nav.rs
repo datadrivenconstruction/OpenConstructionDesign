@@ -88,7 +88,9 @@ pub fn check(spec: &ProjectSpec, p: &GProject) -> Vec<Finding> {
 /// Stair flights against the country's least width and highest riser; only a norm sets
 /// these limits, so without a pack there is nothing to check.
 fn stairs(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
-    let norm = |id: &str| (spec.rules.source(id) == Some(super::rules::Layer::Norm)).then(|| spec.rules.get(id));
+    let norm = |id: &str| {
+        (spec.rules.source(id) == Some(super::rules::Layer::Norm)).then(|| spec.rules.get(id))
+    };
     let width_rule = super::spec::stair_width_rule(spec.typology);
     let (width, riser) = (norm(width_rule), norm("core.max_riser"));
     let (mut narrow, mut steep): (Option<(usize, f64)>, Option<(usize, f64)>) = (None, None);
@@ -97,18 +99,34 @@ fn stairs(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
             if width.is_some_and(|w| s.width < w - 1e-9) && narrow.is_none_or(|n| s.width < n.1) {
                 narrow = Some((k, s.width));
             }
-            if riser.is_some_and(|r| s.max_riser > r + 1e-9) && steep.is_none_or(|n| s.max_riser > n.1) {
+            if riser.is_some_and(|r| s.max_riser > r + 1e-9)
+                && steep.is_none_or(|n| s.max_riser > n.1)
+            {
                 steep = Some((k, s.max_riser));
             }
         }
     }
     if let (Some((k, w)), Some(min)) = (narrow, width) {
         let msg = format!("a stair flight is {w:.2} m wide, less than {min} m");
-        out.push(finding(spec, width_rule, Some(k), (min - w) / min, msg, None));
+        out.push(finding(
+            spec,
+            width_rule,
+            Some(k),
+            (min - w) / min,
+            msg,
+            None,
+        ));
     }
     if let (Some((k, r)), Some(max)) = (steep, riser) {
         let msg = format!("stair risers up to {r:.3} m, more than {max} m");
-        out.push(finding(spec, "core.max_riser", Some(k), (r - max) / max, msg, None));
+        out.push(finding(
+            spec,
+            "core.max_riser",
+            Some(k),
+            (r - max) / max,
+            msg,
+            None,
+        ));
     }
 }
 
@@ -119,7 +137,11 @@ pub fn fixes(found: &[Finding]) -> Vec<RuleFix> {
 
 /// `weight * excess` summed over the findings of soft rules.
 pub fn penalty(found: &[Finding]) -> f64 {
-    found.iter().filter(|f| !f.hard).map(|f| f.weight * f.excess).sum()
+    found
+        .iter()
+        .filter(|f| !f.hard)
+        .map(|f| f.weight * f.excess)
+        .sum()
 }
 
 pub(super) fn dist(a: P, b: P) -> f64 {
@@ -201,7 +223,9 @@ pub(super) fn doors(st: &PStorey) -> Vec<Door> {
                 at,
                 width: o.width,
                 exterior: l.walls[o.wall].role == WallRole::Exterior,
-                rooms: (0..l.rooms.len()).filter(|&i| on_outline(&l.rooms[i].polygon, at)).collect(),
+                rooms: (0..l.rooms.len())
+                    .filter(|&i| on_outline(&l.rooms[i].polygon, at))
+                    .collect(),
             })
         })
         .collect()
@@ -226,7 +250,10 @@ pub(super) fn exits(st: &PStorey, doors: &[Door], k: usize) -> Vec<bool> {
 /// Shortest way from every door to an exit, through any room but a lift.
 pub(super) fn to_exit(st: &PStorey, doors: &[Door], exit: &[bool]) -> Vec<f64> {
     let n = doors.len();
-    let mut d: Vec<f64> = exit.iter().map(|&e| if e { 0.0 } else { f64::INFINITY }).collect();
+    let mut d: Vec<f64> = exit
+        .iter()
+        .map(|&e| if e { 0.0 } else { f64::INFINITY })
+        .collect();
     let mut done = vec![false; n];
     while let Some(u) = (0..n)
         .filter(|&i| !done[i] && d[i].is_finite())
@@ -292,7 +319,8 @@ pub fn exit_distances(st: &PStorey, k: usize) -> Vec<Option<f64>> {
 /// The farthest room from an exit on each storey, against `egress.max_travel`.
 fn egress(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
     let limit = spec.rules.get("egress.max_travel");
-    let (mut worst, mut first, mut floors): (Option<(f64, String)>, Option<usize>, usize) = (None, None, 0);
+    let (mut worst, mut first, mut floors): (Option<(f64, String)>, Option<usize>, usize) =
+        (None, None, 0);
     for (k, st) in p.storeys.iter().enumerate() {
         let mut far: Option<(f64, &str)> = None;
         for (t, m) in exit_distances(st, k).into_iter().zip(&st.rooms) {
@@ -345,7 +373,11 @@ fn daylight(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
                 if !centre(l, o).is_some_and(|c| on_outline(&g.polygon, c)) {
                     continue;
                 }
-                let depth = g.polygon.iter().map(|&v| line_dist(v, w.a, w.b)).fold(0.0, f64::max);
+                let depth = g
+                    .polygon
+                    .iter()
+                    .map(|&v| line_dist(v, w.a, w.b))
+                    .fold(0.0, f64::max);
                 let lim = ratio * (o.sill + o.height);
                 if lim > 0.0 && best.is_none_or(|b| depth / lim < b.0 / b.1) {
                     best = Some((depth, lim));
@@ -369,7 +401,12 @@ fn daylight(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
         None
     } else {
         // rooms as deep as the band: a band no deeper than the limit
-        RuleFix::keyed("depth.band", json!(dm_floor(lim)), "fix_daylight_depth", vec![])
+        RuleFix::keyed(
+            "depth.band",
+            json!(dm_floor(lim)),
+            "fix_daylight_depth",
+            vec![],
+        )
         .ok()
     };
     out.push(finding(
@@ -441,7 +478,9 @@ fn access(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
             door = Some((min_w, few, k));
         }
     }
-    let widen = |to: f64, key: &'static str| RuleFix::keyed("corridor.width", json!(dm_ceil(to)), key, vec![]).ok();
+    let widen = |to: f64, key: &'static str| {
+        RuleFix::keyed("corridor.width", json!(dm_ceil(to)), key, vec![]).ok()
+    };
     if let Some((w, room, k)) = narrow {
         out.push(finding(
             spec,
@@ -467,7 +506,11 @@ fn access(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
     }
     if let Some((w, n, k)) = door {
         // the door rule that made the narrowest door
-        let id = if (w - spec.rules.get("room.door_wet")).abs() < 1e-9 { "room.door_wet" } else { "room.door" };
+        let id = if (w - spec.rules.get("room.door_wet")).abs() < 1e-9 {
+            "room.door_wet"
+        } else {
+            "room.door"
+        };
         out.push(finding(
             spec,
             "access.door_width",

@@ -159,12 +159,21 @@ pub fn template(key: &str) -> Option<&'static str> {
 
 /// Every English reason table of the generators: projects, data centres, plants, stations.
 pub fn tables() -> [&'static [(&'static str, &'static str)]; 4] {
-    [EN, super::dc::why::EN, crate::plant::why::EN, crate::station::why::EN]
+    [
+        EN,
+        super::dc::why::EN,
+        crate::plant::why::EN,
+        crate::station::why::EN,
+    ]
 }
 
 /// The English template of a reason of any generator.
 pub fn any_template(key: &str) -> Option<&'static str> {
-    tables().into_iter().flatten().find(|(k, _)| *k == key).map(|(_, t)| *t)
+    tables()
+        .into_iter()
+        .flatten()
+        .find(|(k, _)| *k == key)
+        .map(|(_, t)| *t)
 }
 
 /// `{name}` slots replaced by their values.
@@ -192,7 +201,10 @@ mod tests {
             assert!(seen.insert(*k), "{k} is a reason of two generators");
             assert_eq!(any_template(k), Some(*t), "{k}");
         }
-        assert_eq!(any_template("dc_battery"), crate::project::dc::why::template("dc_battery"));
+        assert_eq!(
+            any_template("dc_battery"),
+            crate::project::dc::why::template("dc_battery")
+        );
         assert_eq!(any_template("no_such_reason"), None);
     }
 
@@ -201,9 +213,15 @@ mod tests {
         let mut seen = std::collections::BTreeSet::new();
         for (k, t) in EN {
             assert!(seen.insert(*k), "duplicate {k}");
-            assert!(k.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'), "{k}");
+            assert!(
+                k.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'),
+                "{k}"
+            );
             assert_eq!(t.matches('{').count(), t.matches('}').count(), "{k}");
         }
-        assert_eq!(effect("doors", &vec![("n", "2".into()), ("w", "0.9".into())]), "2 doors 0.9 m wide");
+        assert_eq!(
+            effect("doors", &vec![("n", "2".into()), ("w", "0.9".into())]),
+            "2 doors 0.9 m wide"
+        );
     }
 }

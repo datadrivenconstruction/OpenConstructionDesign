@@ -87,8 +87,12 @@ fn lock_one_undo() {
 #[test]
 fn match_properties_keeps_locked_value() {
     let (mut m, w1, w2, fire, mark) = model();
-    m.apply_edits(&[set("Fire", w1, "EI90"), set("Mark", w1, "A"), set("Fire", w2, "EI15")])
-        .unwrap();
+    m.apply_edits(&[
+        set("Fire", w1, "EI90"),
+        set("Mark", w1, "A"),
+        set("Fire", w2, "EI15"),
+    ])
+    .unwrap();
     m.set_param_lock(&[("wall", w2, "Fire")]).unwrap();
     m.match_properties(("wall", w1), &[("wall", w2)]).unwrap();
     assert_eq!(m.param_value(fire, "wall", w2).unwrap(), text("EI15"));
@@ -104,7 +108,11 @@ fn unlock_on_a_model_without_locks_is_refused() {
 #[test]
 fn split_locked_takes_out_only_the_locked_value() {
     let (mut m, w1, w2, _, _) = model();
-    let batch = vec![set("Fire", w1, "EI60"), set("Mark", w1, "A"), set("Fire", w2, "EI30")];
+    let batch = vec![
+        set("Fire", w1, "EI60"),
+        set("Mark", w1, "A"),
+        set("Fire", w2, "EI30"),
+    ];
     // no lock yet: everything stays
     let (keep, skipped) = m.split_locked(&batch).unwrap();
     assert_eq!((keep.len(), skipped.len()), (3, 0));
@@ -186,7 +194,8 @@ fn locked(m: &Model) -> Vec<(String, i64, String)> {
 fn rename_param_keeps_lock() {
     let (mut m, w1, w2, fire, _) = model();
     m.apply_edits(&[set("Fire", w1, "EI90")]).unwrap();
-    m.set_param_lock(&[("wall", w1, "Fire"), ("wall", w2, "Fire")]).unwrap();
+    m.set_param_lock(&[("wall", w1, "Fire"), ("wall", w2, "Fire")])
+        .unwrap();
     m.edit_param(fire, &spec("Rating")).unwrap();
     assert!(!m.param_locked("wall", w1, "Fire").unwrap());
     assert!(m.param_locked("wall", w1, "Rating").unwrap());
@@ -204,9 +213,13 @@ fn rename_param_keeps_lock() {
 #[test]
 fn delete_param_drops_its_locks() {
     let (mut m, w1, _, fire, _) = model();
-    m.set_param_lock(&[("wall", w1, "Fire"), ("wall", w1, "Mark")]).unwrap();
+    m.set_param_lock(&[("wall", w1, "Fire"), ("wall", w1, "Mark")])
+        .unwrap();
     m.delete_param(fire).unwrap();
-    assert_eq!(locked(&m), vec![("wall".to_string(), w1, "Mark".to_string())]);
+    assert_eq!(
+        locked(&m),
+        vec![("wall".to_string(), w1, "Mark".to_string())]
+    );
     // a parameter created later under the same name starts unlocked
     m.add_param(&spec("Fire")).unwrap();
     assert!(!m.param_locked("wall", w1, "Fire").unwrap());
@@ -219,9 +232,13 @@ fn delete_param_drops_its_locks() {
 #[test]
 fn deleted_element_lock_pruned_undo_restores() {
     let (mut m, w1, w2, _, _) = model();
-    m.set_param_lock(&[("wall", w1, "Fire"), ("wall", w2, "Fire")]).unwrap();
+    m.set_param_lock(&[("wall", w1, "Fire"), ("wall", w2, "Fire")])
+        .unwrap();
     m.delete_wall(w2).unwrap();
-    assert_eq!(locked(&m), vec![("wall".to_string(), w1, "Fire".to_string())]);
+    assert_eq!(
+        locked(&m),
+        vec![("wall".to_string(), w1, "Fire".to_string())]
+    );
     m.undo().unwrap();
     assert!(m.param_locked("wall", w2, "Fire").unwrap());
     assert_eq!(locked(&m).len(), 2);
@@ -232,7 +249,13 @@ fn reused_rowid_not_locked() {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
     let t = m
-        .add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }])
+        .add_wall_type(
+            "w",
+            &[LayerSpec {
+                material: "brick".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let spec_at = |y: f64| WallSpec {
         a: (0.0, y),
@@ -284,9 +307,12 @@ fn schema_has_param_lock_step() {
     }
     let m = Model::open(p).unwrap();
     assert_eq!(has(&m), 1, "the step adds the table to an older file");
-    let v: i64 = m
-        .db
-        .query_row("SELECT value FROM meta WHERE key='schema_version'", [], |r| r.get(0))
+    let v: i64 =
+        m.db.query_row(
+            "SELECT value FROM meta WHERE key='schema_version'",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     assert_eq!(v, crate::schema::VERSION);
     drop(m);

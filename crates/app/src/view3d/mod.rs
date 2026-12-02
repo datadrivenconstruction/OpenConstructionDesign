@@ -22,10 +22,10 @@ mod tests;
 
 use crate::editor::Sel;
 use crate::shell::EditorApp;
+use crate::RenderState;
 use ddc_render::glam::Vec3;
 use ddc_render::nav::{self, Pose, Transition, TRANSITION_S};
 use ddc_render::{Aabb, Move, OrbitCamera, Quality, VisualStyle};
-use crate::RenderState;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// 3D categories for visibility/transparency rules and temporary hiding.
@@ -771,7 +771,9 @@ fn selection_box(a: &EditorApp) -> Option<Aabb> {
             all.union(&b);
         }
     }
-    (!all.is_empty()).then_some(all).or_else(|| a.view.e3.sel_aabb())
+    (!all.is_empty())
+        .then_some(all)
+        .or_else(|| a.view.e3.sel_aabb())
 }
 fn h_zoom_sel(a: &mut EditorApp) {
     let Some(b) = selection_box(a) else {
@@ -792,7 +794,9 @@ fn h_zoom_sel(a: &mut EditorApp) {
             })
             .collect();
     }
-    a.view.nav.fit_tight_animated(&mut a.view.camera, &pts, aspect);
+    a.view
+        .nav
+        .fit_tight_animated(&mut a.view.camera, &pts, aspect);
     a.view3d = true;
 }
 fn h_box_fit(a: &mut EditorApp) {

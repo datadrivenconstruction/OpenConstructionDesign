@@ -81,9 +81,15 @@ pub enum Refusal {
     /// The selected element was neither created nor changed by the option.
     NotInOption(ElKey),
     /// `item` needs `needs`, which is not picked, and pulling dependencies is off.
-    NeedsLeftOut { item: u32, needs: u32 },
+    NeedsLeftOut {
+        item: u32,
+        needs: u32,
+    },
     /// `item` works on a frozen selection set the option session no longer has.
-    SetGone { item: u32, set: u32 },
+    SetGone {
+        item: u32,
+        set: u32,
+    },
     /// Another plan is on the card, or the worker is busy: nothing is replaced unasked.
     Busy,
     Model(String),
@@ -286,7 +292,12 @@ fn picked_items(
     pick: &Pick,
 ) -> Result<BTreeSet<u32>, Refusal> {
     match pick {
-        Pick::Whole => Ok(st.items.iter().filter(|i| i.checked).map(|i| i.id).collect()),
+        Pick::Whole => Ok(st
+            .items
+            .iter()
+            .filter(|i| i.checked)
+            .map(|i| i.id)
+            .collect()),
         Pick::Items(ids) => {
             if let Some(bad) = ids.iter().find(|i| !by_id.contains_key(*i)) {
                 return Err(Refusal::UnknownItem(*bad));
@@ -394,7 +405,10 @@ pub fn after_replay(card: &mut MergeCard, st: &PlanState) {
         if !card.kept.contains(&src) || (it.checked && it.conflict.is_none()) {
             continue;
         }
-        let why = it.conflict.clone().unwrap_or_else(|| "unticked".to_string());
+        let why = it
+            .conflict
+            .clone()
+            .unwrap_or_else(|| "unticked".to_string());
         card.kept.retain(|k| *k != src);
         card.left_out.push((src, Reason::Conflict(why)));
     }
@@ -403,15 +417,14 @@ pub fn after_replay(card: &mut MergeCard, st: &PlanState) {
 
 /// One line for the audit and the option history: stable codes, option item numbers.
 pub fn summary(card: &MergeCard) -> String {
-    let list = |v: &[u32]| {
-        v.iter()
-            .map(u32::to_string)
-            .collect::<Vec<_>>()
-            .join(",")
-    };
+    let list = |v: &[u32]| v.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
     let mut s = format!("option {}: kept {}", card.option, list(&card.kept[..]));
     if !card.pulled.is_empty() {
-        let p: Vec<String> = card.pulled.iter().map(|(a, b)| format!("{a}<-{b}")).collect();
+        let p: Vec<String> = card
+            .pulled
+            .iter()
+            .map(|(a, b)| format!("{a}<-{b}"))
+            .collect();
         s += &format!("; pulled {}", p.join(","));
     }
     for (id, why) in &card.left_out {

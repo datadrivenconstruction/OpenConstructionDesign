@@ -19,7 +19,11 @@ fn closest_and_perpendiculars_on_a_circle_are_exact() {
     let p = v3(7.0, 0.0, 2.0);
     let (_, q) = c.closest(p);
     assert!(near(q, v3(3.0, 0.0, 2.0)), "{q:?}");
-    let feet: Vec<V3> = c.perpendicular_feet(p).into_iter().map(|t| c.point(t)).collect();
+    let feet: Vec<V3> = c
+        .perpendicular_feet(p)
+        .into_iter()
+        .map(|t| c.point(t))
+        .collect();
     assert!(feet.iter().any(|q| near(*q, v3(3.0, 0.0, 2.0))));
     assert!(feet.iter().any(|q| near(*q, v3(-3.0, 0.0, 2.0))));
     // off-plane point: the foot is the projection direction scaled to the radius
@@ -53,8 +57,19 @@ fn arc_length_and_fractions() {
     // a third of the circle by arc length is 120 degrees from the start
     let q = c.point(c.at_fraction(1.0 / 3.0));
     let a = 2.0 * PI / 3.0;
-    assert!((q - v3(2.0 * a.cos(), 2.0 * a.sin(), 2.0)).len() < 1e-9, "{q:?}");
-    let arc = Curve::arc(v3(0.0, 0.0, 0.0), v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0), 1.0, 0.0, PI / 2.0).unwrap();
+    assert!(
+        (q - v3(2.0 * a.cos(), 2.0 * a.sin(), 2.0)).len() < 1e-9,
+        "{q:?}"
+    );
+    let arc = Curve::arc(
+        v3(0.0, 0.0, 0.0),
+        v3(1.0, 0.0, 0.0),
+        v3(0.0, 1.0, 0.0),
+        1.0,
+        0.0,
+        PI / 2.0,
+    )
+    .unwrap();
     let m = arc.point(arc.at_fraction(0.5));
     let h = 0.5f64.sqrt();
     assert!((m - v3(h, h, 0.0)).len() < 1e-9, "{m:?}");

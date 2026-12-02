@@ -79,7 +79,10 @@ fn draft(fx: &Fx, mut steps: Vec<ModelStep>) -> (CompiledPlan, Vec<ElemDiff>, Tr
         fill(&mut scratch.model, s).unwrap();
     }
     let touched = scratch.model.changes_since(h);
-    let (raw, scan) = scratch.model.diff_scan(&fx.base, &touched, 0, LIMIT).unwrap();
+    let (raw, scan) = scratch
+        .model
+        .diff_scan(&fx.base, &touched, 0, LIMIT)
+        .unwrap();
     let reused: HashSet<ElKey> = steps.iter().flat_map(created_keys).collect();
     let card = split_reused(group_diff(&raw), &reused);
     let plan = CompiledPlan {
@@ -161,16 +164,30 @@ fn diverged_entries(ed: &Editor) -> Vec<AuditEntry> {
 #[test]
 fn honest_apply_passes_and_is_one_undo_step() {
     let mut fx = fixture("honest", 2);
-    let (p, card, tr) = draft(&fx, vec![new_walls(&fx, &[20.0, 30.0]), set_height(&fx, 0, 5.0)]);
+    let (p, card, tr) = draft(
+        &fx,
+        vec![new_walls(&fx, &[20.0, 30.0]), set_height(&fx, 0, 5.0)],
+    );
     assert!(!card.is_empty(), "the card shows the draft");
     let s0 = state(&fx.live);
     let next = next_wall(&fx.live);
-    let r = apply_verified(&mut fx.live, &p, None, &shown(&fx.base,&card, tr), &audit(), false);
+    let r = apply_verified(
+        &mut fx.live,
+        &p,
+        None,
+        &shown(&fx.base, &card, tr),
+        &audit(),
+        false,
+    );
     assert_eq!(r, Ok(None));
     assert!((height(&fx.live, fx.walls[0]) - 5.0).abs() < 1e-9);
     assert_eq!(next_wall(&fx.live), next + 2, "both new walls are in");
     let s1 = state(&fx.live);
-    assert_eq!((s1.1, s1.2), (s0.1 + 1, s0.2 + 1), "one journal entry, one undo step");
+    assert_eq!(
+        (s1.1, s1.2),
+        (s0.1 + 1, s0.2 + 1),
+        "one journal entry, one undo step"
+    );
     assert!(diverged_entries(&fx.live).is_empty());
     fx.live.undo();
     assert_eq!(state(&fx.live), s0, "Undo takes the whole Apply back");
@@ -184,13 +201,26 @@ fn a_divergent_apply_is_taken_back_with_an_audit_entry() {
     let (wrong, _, _) = draft(&fx, vec![set_height(&fx, 0, 6.0)]);
     let s0 = state(&fx.live);
     let top = fx.live.model.op_top().unwrap();
-    let r = apply_verified(&mut fx.live, &wrong, None, &shown(&fx.base,&card, tr), &audit(), false);
+    let r = apply_verified(
+        &mut fx.live,
+        &wrong,
+        None,
+        &shown(&fx.base, &card, tr),
+        &audit(),
+        false,
+    );
     let msg = match r {
         Err(AiError::Diverged(m)) => m,
         other => panic!("not taken back: {other:?}"),
     };
-    assert!(msg.contains(&format!("wall {}", fx.walls[0])), "names the element: {msg}");
-    assert!(!msg.contains("apply_verify."), "a message, not a key: {msg}");
+    assert!(
+        msg.contains(&format!("wall {}", fx.walls[0])),
+        "names the element: {msg}"
+    );
+    assert!(
+        !msg.contains("apply_verify."),
+        "a message, not a key: {msg}"
+    );
     assert_eq!(state(&fx.live), s0, "model, journal and undo as before");
     assert_eq!(fx.live.model.op_top().unwrap(), top);
     assert!(!fx.live.can_redo(), "the step is not offered again by Redo");
@@ -198,7 +228,11 @@ fn a_divergent_apply_is_taken_back_with_an_audit_entry() {
     let e = diverged_entries(&fx.live);
     assert_eq!(e.len(), 1, "one audit entry");
     assert_eq!(e[0].op_seq, None);
-    assert!(e[0].text.as_deref().unwrap_or("").contains("wall"), "{:?}", e[0].text);
+    assert!(
+        e[0].text.as_deref().unwrap_or("").contains("wall"),
+        "{:?}",
+        e[0].text
+    );
 }
 
 #[test]
@@ -208,7 +242,14 @@ fn an_extra_element_the_card_does_not_show_is_taken_back() {
     let (wrong, _, _) = draft(&fx, vec![new_walls(&fx, &[20.0, 30.0])]);
     let s0 = state(&fx.live);
     let next = next_wall(&fx.live);
-    let r = apply_verified(&mut fx.live, &wrong, None, &shown(&fx.base,&card, tr), &audit(), false);
+    let r = apply_verified(
+        &mut fx.live,
+        &wrong,
+        None,
+        &shown(&fx.base, &card, tr),
+        &audit(),
+        false,
+    );
     assert!(matches!(r, Err(AiError::Diverged(_))), "{r:?}");
     assert_eq!(state(&fx.live), s0);
     assert_eq!(next_wall(&fx.live), next, "no wall stays behind");
@@ -251,16 +292,34 @@ fn merged_options_are_checked_like_any_draft() {
     resync(&fx);
     let (p, card, tr) = draft(&fx, vec![new_walls(&fx, &[20.0]), set_height(&fx, 1, 4.0)]);
     let note = Some("A with the taller back wall of B".to_string());
-    let r = apply_verified(&mut fx.live, &p, Some((a, note.clone())), &shown(&fx.base,&card, tr), &audit(), false);
+    let r = apply_verified(
+        &mut fx.live,
+        &p,
+        Some((a, note.clone())),
+        &shown(&fx.base, &card, tr),
+        &audit(),
+        false,
+    );
     assert_eq!(r, Ok(None));
     assert_eq!(opt_status(&fx.live, a), (OptionStatus::Merged, note));
     resync(&fx);
     let (p2, card2, tr2) = draft(&fx, vec![set_height(&fx, 0, 4.5)]);
-    let r = apply_verified(&mut fx.live, &p2, Some((b, None)), &shown(&fx.base,&card2, tr2), &audit(), false);
+    let r = apply_verified(
+        &mut fx.live,
+        &p2,
+        Some((b, None)),
+        &shown(&fx.base, &card2, tr2),
+        &audit(),
+        false,
+    );
     assert_eq!(r, Ok(None));
     assert_eq!(opt_status(&fx.live, b).0, OptionStatus::Merged);
     fx.live.undo();
-    assert_eq!(opt_status(&fx.live, b).0, OptionStatus::Draft, "undo reverts the second mark only");
+    assert_eq!(
+        opt_status(&fx.live, b).0,
+        OptionStatus::Draft,
+        "undo reverts the second mark only"
+    );
     assert_eq!(opt_status(&fx.live, a).0, OptionStatus::Merged);
 }
 
@@ -272,10 +331,21 @@ fn a_divergent_merge_leaves_the_option_unmerged() {
     let (_, card, tr) = draft(&fx, vec![new_walls(&fx, &[20.0])]);
     let (wrong, _, _) = draft(&fx, vec![new_walls(&fx, &[25.0])]);
     let s0 = state(&fx.live);
-    let r = apply_verified(&mut fx.live, &wrong, Some((a, Some("x".into()))), &shown(&fx.base,&card, tr), &audit(), false);
+    let r = apply_verified(
+        &mut fx.live,
+        &wrong,
+        Some((a, Some("x".into()))),
+        &shown(&fx.base, &card, tr),
+        &audit(),
+        false,
+    );
     assert!(matches!(r, Err(AiError::Diverged(_))), "{r:?}");
     assert_eq!(state(&fx.live), s0);
-    assert_eq!(opt_status(&fx.live, a), (OptionStatus::Draft, None), "the mark went back with the step");
+    assert_eq!(
+        opt_status(&fx.live, a),
+        (OptionStatus::Draft, None),
+        "the mark went back with the step"
+    );
 }
 
 /// The person edits the model after the draft was frozen: Apply refuses before writing (the
@@ -284,10 +354,20 @@ fn a_divergent_merge_leaves_the_option_unmerged() {
 fn an_edit_after_the_draft_refuses_apply() {
     let mut fx = fixture("stale", 1);
     let (p, card, tr) = draft(&fx, vec![set_height(&fx, 0, 5.0)]);
-    fx.live.model.add_walls(&[spec(&fx.live, 40.0, 3.0)]).unwrap();
+    fx.live
+        .model
+        .add_walls(&[spec(&fx.live, 40.0, 3.0)])
+        .unwrap();
     fx.live.reload().unwrap();
     let s0 = state(&fx.live);
-    let r = apply_verified(&mut fx.live, &p, None, &shown(&fx.base,&card, tr), &audit(), false);
+    let r = apply_verified(
+        &mut fx.live,
+        &p,
+        None,
+        &shown(&fx.base, &card, tr),
+        &audit(),
+        false,
+    );
     assert_eq!(r, Err(AiError::Stale));
     assert_eq!(state(&fx.live), s0, "nothing written");
     assert!((height(&fx.live, fx.walls[0]) - 3.0).abs() < 1e-9);
@@ -297,13 +377,26 @@ fn an_edit_after_the_draft_refuses_apply() {
     let next = next_wall(&fx.live);
     let w = spec(&fx.live, 40.0, 3.0);
     fx.live
-        .run_op(crate::editor::OpFn(Arc::new(move |m: &mut Model| m.add_walls(std::slice::from_ref(&w)).map(|_| ()))))
+        .run_op(crate::editor::OpFn(Arc::new(move |m: &mut Model| {
+            m.add_walls(std::slice::from_ref(&w)).map(|_| ())
+        })))
         .unwrap();
     fx.live.undo();
     assert_eq!(next_wall(&fx.live), next, "the edit is undone");
     let s0 = state(&fx.live);
-    let r = apply_verified(&mut fx.live, &p, None, &shown(&fx.base,&card, tr), &audit(), false);
-    assert_eq!(r, Err(AiError::Stale), "an edit and its undo still refuse: never applied blindly");
+    let r = apply_verified(
+        &mut fx.live,
+        &p,
+        None,
+        &shown(&fx.base, &card, tr),
+        &audit(),
+        false,
+    );
+    assert_eq!(
+        r,
+        Err(AiError::Stale),
+        "an edit and its undo still refuse: never applied blindly"
+    );
     assert_eq!(state(&fx.live), s0);
     assert!(diverged_entries(&fx.live).is_empty());
 }
@@ -353,7 +446,9 @@ fn a_type_param_via_an_element_shows_the_type_and_applies() {
         .live
         .model
         .sql()
-        .query_row("SELECT wtype FROM wall WHERE id=?1", [fx.walls[0]], |r| r.get(0))
+        .query_row("SELECT wtype FROM wall WHERE id=?1", [fx.walls[0]], |r| {
+            r.get(0)
+        })
         .unwrap();
     let step = ModelStep::Edits(vec![Edit::ParamValue {
         param: "Acoustic class".into(),
@@ -363,17 +458,49 @@ fn a_type_param_via_an_element_shows_the_type_and_applies() {
     }]);
     let (p, mut card, tr) = draft(&fx, vec![step]);
     let key: ElKey = ("wall_type".into(), wt);
-    assert!(card.iter().any(|e| e.key == key), "the type row is on the card: {card:?}");
-    assert!(!card.iter().any(|e| e.key.0 == "wall"), "no wall row changes");
-    assert_eq!(type_users(&fx.live.model, &key), Some(3), "every wall of the type");
-    assert_eq!(type_users(&fx.live.model, &("wall".into(), fx.walls[0])), None);
+    assert!(
+        card.iter().any(|e| e.key == key),
+        "the type row is on the card: {card:?}"
+    );
+    assert!(
+        !card.iter().any(|e| e.key.0 == "wall"),
+        "no wall row changes"
+    );
+    assert_eq!(
+        type_users(&fx.live.model, &key),
+        Some(3),
+        "every wall of the type"
+    );
+    assert_eq!(
+        type_users(&fx.live.model, &("wall".into(), fx.walls[0])),
+        None
+    );
     attribute(&mut card, &PlanState::default(), &fx.live);
     let row = card.iter().find(|e| e.key == key).unwrap();
-    assert_eq!(Some(row.label.clone()), type_row_label(&fx.live.model, &key), "the label counts the walls");
-    let r = apply_verified(&mut fx.live, &p, None, &shown(&fx.base,&card, tr), &audit(), false);
+    assert_eq!(
+        Some(row.label.clone()),
+        type_row_label(&fx.live.model, &key),
+        "the label counts the walls"
+    );
+    let r = apply_verified(
+        &mut fx.live,
+        &p,
+        None,
+        &shown(&fx.base, &card, tr),
+        &audit(),
+        false,
+    );
     assert_eq!(r, Ok(None));
-    let d = fx.live.model.param_by_name("Acoustic class").unwrap().unwrap();
-    assert_eq!(fx.live.model.param_value_of(&d, "wall_type", wt).unwrap(), Some(PVal::Text("B".into())));
+    let d = fx
+        .live
+        .model
+        .param_by_name("Acoustic class")
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        fx.live.model.param_value_of(&d, "wall_type", wt).unwrap(),
+        Some(PVal::Text("B".into()))
+    );
 }
 
 fn row(key: (&str, i64), kind: RowKind, col: &str, after: &str) -> ElemDiff {
@@ -397,20 +524,35 @@ fn first_difference_names_what_differs() {
     assert_eq!(first_difference(&a, &a), None);
     assert_eq!(
         first_difference(&a, &[]),
-        Some(Divergence::Missing { key: ("wall".into(), 1), kind: RowKind::Changed })
+        Some(Divergence::Missing {
+            key: ("wall".into(), 1),
+            kind: RowKind::Changed
+        })
     );
-    let extra = vec![a[0].clone(), row(("wall", 2), RowKind::Created, "height", "3")];
+    let extra = vec![
+        a[0].clone(),
+        row(("wall", 2), RowKind::Created, "height", "3"),
+    ];
     assert_eq!(
         first_difference(&a, &extra),
-        Some(Divergence::Extra { key: ("wall".into(), 2), kind: RowKind::Created })
+        Some(Divergence::Extra {
+            key: ("wall".into(), 2),
+            kind: RowKind::Created
+        })
     );
     let other = vec![row(("wall", 1), RowKind::Changed, "height", "6")];
     assert_eq!(
         first_difference(&a, &other),
-        Some(Divergence::Value { key: ("wall".into(), 1), col: "height".into() })
+        Some(Divergence::Value {
+            key: ("wall".into(), 1),
+            col: "height".into()
+        })
     );
     let gone = vec![row(("wall", 1), RowKind::Deleted, "height", "5")];
-    assert!(matches!(first_difference(&a, &gone), Some(Divergence::Kind { .. })));
+    assert!(matches!(
+        first_difference(&a, &gone),
+        Some(Divergence::Kind { .. })
+    ));
 }
 
 const KEYS: &[&str] = &[
@@ -440,9 +582,15 @@ fn messages_exist_in_en_and_ru() {
         assert!(!ru.is_empty() && ru != *k, "{k} ru");
         assert_ne!(en, ru, "{k}: ru falls back to en");
     }
-    let d = Divergence::Value { key: ("wall".into(), 7), col: "height".into() };
+    let d = Divergence::Value {
+        key: ("wall".into(), 7),
+        col: "height".into(),
+    };
     let (en, ru) = (d.text(false), d.text(true));
-    assert!(en.contains("wall 7") && ru.contains("wall 7"), "{en} / {ru}");
+    assert!(
+        en.contains("wall 7") && ru.contains("wall 7"),
+        "{en} / {ru}"
+    );
     assert_ne!(en, ru);
     assert_eq!(
         crate::ai::ui::logic::classify(&AiError::Diverged(en)),
@@ -463,10 +611,19 @@ fn a_change_past_the_cards_page_is_caught() {
     let touched = scratch.model.changes_since(fx.live.model.change_head());
     let (raw, scan) = scratch.model.diff_scan(&fx.base, &touched, 0, 1).unwrap();
     drop(scratch);
-    assert!(raw.truncated && raw.rows.len() == 1 && scan.total >= 3, "{scan:?}");
+    assert!(
+        raw.truncated && raw.rows.len() == 1 && scan.total >= 3,
+        "{scan:?}"
+    );
     let card = group_diff(&raw);
     let (wrong, _, _) = draft(&fx, vec![new_walls(&fx, &[20.0, 30.0, 45.0])]);
-    let sh = Shown { base: &fx.base, diff: &card, truncated: true, limit: 1, scan };
+    let sh = Shown {
+        base: &fx.base,
+        diff: &card,
+        truncated: true,
+        limit: 1,
+        scan,
+    };
     let s0 = state(&fx.live);
     let r = apply_verified(&mut fx.live, &wrong, None, &sh, &audit(), false);
     assert!(matches!(r, Err(AiError::Diverged(_))), "{r:?}");
@@ -486,7 +643,11 @@ fn huge(total: usize) {
     use crate::ai::validate::{plan_issues, IssueLevel, PlanSize};
     let mut fx = fixture("huge", 1);
     let shape = ddc_model::MemberShape::Rect { b: 0.2, h: 0.2 };
-    let mt = fx.live.model.add_member_type("huge-C200", &shape, "Concrete").unwrap();
+    let mt = fx
+        .live
+        .model
+        .add_member_type("huge-C200", &shape, "Concrete")
+        .unwrap();
     fx.live.reload().unwrap();
     resync(&fx);
     let level = fx.live.level;
@@ -501,26 +662,59 @@ fn huge(total: usize) {
         rotation: 0.0,
         top_at: None,
     };
-    let steps = vec![ModelStep::Columns { specs: (0..total).map(col).collect(), expect: vec![] }];
+    let steps = vec![ModelStep::Columns {
+        specs: (0..total).map(col).collect(),
+        expect: vec![],
+    }];
     let (p, card, tr) = draft(&fx, steps);
-    assert!(tr.0 && card.len() <= LIMIT, "the card holds one page: {}", card.len());
+    assert!(
+        tr.0 && card.len() <= LIMIT,
+        "the card holds one page: {}",
+        card.len()
+    );
     assert!(tr.1.total >= total, "every row is counted: {:?}", tr.1);
-    let size = PlanSize { touched: total, deleted: 0, created: total };
+    let size = PlanSize {
+        touched: total,
+        deleted: 0,
+        created: total,
+    };
     let gate = plan_issues(&[], size, crate::ai::validate::Target::Main, false);
-    assert!(gate.iter().all(|i| i.level != IssueLevel::Block), "{gate:?}");
+    assert!(
+        gate.iter().all(|i| i.level != IssueLevel::Block),
+        "{gate:?}"
+    );
     let top = fx.live.model.op_top().unwrap();
     let heard = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
     let h = heard.clone();
     let r = crate::ai::exec::with_progress(Box::new(move |x| h.borrow_mut().push(x)), || {
-        apply_verified(&mut fx.live, &p, None, &shown(&fx.base, &card, tr), &audit(), false)
+        apply_verified(
+            &mut fx.live,
+            &p,
+            None,
+            &shown(&fx.base, &card, tr),
+            &audit(),
+            false,
+        )
     });
     assert_eq!(r, Ok(None));
-    let n: i64 = fx.live.model.sql().query_row("SELECT count(*) FROM col", [], |r| r.get(0)).unwrap();
+    let n: i64 = fx
+        .live
+        .model
+        .sql()
+        .query_row("SELECT count(*) FROM col", [], |r| r.get(0))
+        .unwrap();
     assert_eq!(n as usize, total, "the model holds every body of the plan");
     assert_eq!(fx.live.model.op_top().unwrap(), top + 1, "one undo step");
     let parts = heard.borrow();
-    assert!(parts.len() >= total / crate::ai::exec::APPLY_PART, "one step reports in parts: {}", parts.len());
-    assert!(parts.windows(2).all(|w| w[0].rows <= w[1].rows), "{parts:?}");
+    assert!(
+        parts.len() >= total / crate::ai::exec::APPLY_PART,
+        "one step reports in parts: {}",
+        parts.len()
+    );
+    assert!(
+        parts.windows(2).all(|w| w[0].rows <= w[1].rows),
+        "{parts:?}"
+    );
     assert!(parts.iter().all(|x| x.steps == 1 && x.step == 1));
     let last = parts[parts.len() - 1];
     assert!(last.last && last.rows >= total, "{last:?}");
@@ -535,7 +729,11 @@ fn an_apply_on_a_worker_reports_its_parts_while_it_writes() {
     let total = 2 * APPLY_PART + 1;
     let mut fx = fixture("worker", 1);
     let shape = ddc_model::MemberShape::Rect { b: 0.2, h: 0.2 };
-    let mt = fx.live.model.add_member_type("worker-C200", &shape, "Concrete").unwrap();
+    let mt = fx
+        .live
+        .model
+        .add_member_type("worker-C200", &shape, "Concrete")
+        .unwrap();
     fx.live.reload().unwrap();
     resync(&fx);
     let level = fx.live.level;
@@ -550,15 +748,28 @@ fn an_apply_on_a_worker_reports_its_parts_while_it_writes() {
         rotation: 0.0,
         top_at: None,
     };
-    let steps = vec![ModelStep::Columns { specs: (0..total).map(col).collect(), expect: vec![] }];
+    let steps = vec![ModelStep::Columns {
+        specs: (0..total).map(col).collect(),
+        expect: vec![],
+    }];
     let (p, card, tr) = draft(&fx, steps);
     let top = fx.live.model.op_top().unwrap();
     let base = fx.base.clone();
-    let verify: Check<'static> = Box::new(move |m: &Model, since: u64| {
-        check(m, &shown(&base, &card, tr), since)
-    });
-    let (pending, w) = begin(&mut fx.live, &p, None, None, &fx.base.clone(), verify, &audit(), false).unwrap();
-    let mut job = crate::ai::apply_job::spawn(&mut fx.live, w).unwrap_or_else(|_| panic!("no worker"));
+    let verify: Check<'static> =
+        Box::new(move |m: &Model, since: u64| check(m, &shown(&base, &card, tr), since));
+    let (pending, w) = begin(
+        &mut fx.live,
+        &p,
+        None,
+        None,
+        &fx.base.clone(),
+        verify,
+        &audit(),
+        false,
+    )
+    .unwrap();
+    let mut job =
+        crate::ai::apply_job::spawn(&mut fx.live, w).unwrap_or_else(|_| panic!("no worker"));
     let mut heard_running = 0;
     let (w, done) = loop {
         if let Some(x) = job.poll(&mut fx.live) {
@@ -568,11 +779,23 @@ fn an_apply_on_a_worker_reports_its_parts_while_it_writes() {
         heard_running = job.parts.iter().filter(|x| !x.last).count();
         std::thread::sleep(std::time::Duration::from_millis(2));
     };
-    assert!(heard_running >= 2, "parts heard while the Apply wrote: {heard_running} of {:?}", job.parts);
+    assert!(
+        heard_running >= 2,
+        "parts heard while the Apply wrote: {heard_running} of {:?}",
+        job.parts
+    );
     let r = finish(&mut fx.live, pending, &w, done, &p, &audit(), false);
     assert_eq!(r, Ok(None));
-    let n: i64 = fx.live.model.sql().query_row("SELECT count(*) FROM col", [], |r| r.get(0)).unwrap();
-    assert_eq!(n as usize, total, "the model came back with every body of the plan");
+    let n: i64 = fx
+        .live
+        .model
+        .sql()
+        .query_row("SELECT count(*) FROM col", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(
+        n as usize, total,
+        "the model came back with every body of the plan"
+    );
     assert_eq!(fx.live.model.op_top().unwrap(), top + 1, "one undo step");
     let last = job.parts[job.parts.len() - 1];
     assert!(last.last && last.rows >= total, "{last:?}");
@@ -585,7 +808,10 @@ fn finish_job(fx: &mut Fx, mut job: crate::ai::apply_job::Handle) -> (Write<'sta
         if let Some(x) = job.poll(&mut fx.live) {
             return x;
         }
-        assert!(t.elapsed().as_secs() < 120, "the model was never handed back");
+        assert!(
+            t.elapsed().as_secs() < 120,
+            "the model was never handed back"
+        );
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
 }
@@ -608,7 +834,17 @@ fn stopped_worker(stop: Stop) {
         assert!(stop != Stop::CheckPanics, "injected");
         check(m, &shown(&base, &card, tr), since)
     });
-    let (pending, mut w) = begin(&mut fx.live, &p, None, None, &fx.base.clone(), verify, &audit(), false).unwrap();
+    let (pending, mut w) = begin(
+        &mut fx.live,
+        &p,
+        None,
+        None,
+        &fx.base.clone(),
+        verify,
+        &audit(),
+        false,
+    )
+    .unwrap();
     // the plan's own write runs first, so the rows are there when it stops
     let op = w.op.clone();
     if matches!(stop, Stop::Refused | Stop::Panics) {
@@ -635,7 +871,14 @@ fn stopped_worker(stop: Stop) {
     // the model that came back is whole: the same Apply goes through
     if stop != Stop::CheckPanics {
         let (p, card, tr) = draft(&fx, vec![new_walls(&fx, &[100.0, 110.0])]);
-        let r = apply_verified(&mut fx.live, &p, None, &shown(&fx.base, &card, tr), &audit(), false);
+        let r = apply_verified(
+            &mut fx.live,
+            &p,
+            None,
+            &shown(&fx.base, &card, tr),
+            &audit(),
+            false,
+        );
         assert_eq!(r, Ok(None), "{stop:?}");
     }
 }

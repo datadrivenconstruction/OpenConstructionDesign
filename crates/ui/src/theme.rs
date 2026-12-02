@@ -169,7 +169,9 @@ fn system_faces() -> Option<&'static [&'static [u8]; 3]> {
     F.get_or_init(|| {
         let dir = std::path::PathBuf::from(std::env::var_os("WINDIR")?).join("Fonts");
         let read = |n: &str| -> Option<&'static [u8]> {
-            Some(Box::leak(std::fs::read(dir.join(n)).ok()?.into_boxed_slice()))
+            Some(Box::leak(
+                std::fs::read(dir.join(n)).ok()?.into_boxed_slice(),
+            ))
         };
         // the system face has no medium cut: labels take its semibold
         let (r, sb) = (read("segoeui.ttf")?, read("seguisb.ttf")?);
@@ -210,7 +212,8 @@ pub fn font_definitions_for_lang(face: UiFont, lang: crate::i18n::Lang) -> egui:
         );
         fd.families.insert(family(name), vec![name.to_owned()]);
     }
-    fd.families.insert(FontFamily::Monospace, vec![W_REGULAR.to_owned()]);
+    fd.families
+        .insert(FontFamily::Monospace, vec![W_REGULAR.to_owned()]);
     crate::i18n_fonts::add_to(&mut fd, lang);
     fd
 }
@@ -434,7 +437,11 @@ impl Theme {
     }
     /// Colours over the embedded palettes (light, dark): a look and its accent. Unknown names
     /// and bad values are ignored, so a patch can never blank a colour. No-op when unchanged.
-    pub fn set_palette(&mut self, light: &BTreeMap<String, String>, dark: &BTreeMap<String, String>) {
+    pub fn set_palette(
+        &mut self,
+        light: &BTreeMap<String, String>,
+        dark: &BTreeMap<String, String>,
+    ) {
         if let Some(k) = &self.palette_key {
             if k.0 == *light && k.1 == *dark {
                 return;
@@ -518,7 +525,11 @@ impl Theme {
     }
 
     fn elevation_of(&self, level: u8) -> &serde_json::Value {
-        let m = if self.mode == Mode::Dark { "dark" } else { "light" };
+        let m = if self.mode == Mode::Dark {
+            "dark"
+        } else {
+            "light"
+        };
         &self.tokens.elevation[m][level.to_string()]
     }
     /// Elevation level 1–3 of the current theme (`elevation.light|dark`) → drop shadow.
@@ -841,8 +852,15 @@ mod tests {
             assert_eq!(c.fract(), 0.0, "ribbon.{name} must be whole points");
         }
         assert_eq!(n("motion_ms") / 1000.0, k::MOTION_S);
-        assert_eq!(k::ROWS as f32 * k::ROW_H, k::BAND_H, "three rows fill the band");
-        assert!(k::LABEL_TOP + 2.0 * k::LINE_H <= k::BAND_H, "two label lines fit");
+        assert_eq!(
+            k::ROWS as f32 * k::ROW_H,
+            k::BAND_H,
+            "three rows fill the band"
+        );
+        assert!(
+            k::LABEL_TOP + 2.0 * k::LINE_H <= k::BAND_H,
+            "two label lines fit"
+        );
         for c in r["states"].as_object().unwrap().values() {
             let t = Tokens::embedded().unwrap();
             for mode in [Mode::Light, Mode::Dark] {
@@ -871,7 +889,10 @@ mod tests {
         for lvl in 1..=3 {
             assert!(th.shadow(lvl).blur > 0, "elevation {lvl}");
         }
-        assert!(parse_hex("#12345").is_none() && parse_hex(&format!("#{}", crate::test_fx::fx("bad_hex"))).is_none());
+        assert!(
+            parse_hex("#12345").is_none()
+                && parse_hex(&format!("#{}", crate::test_fx::fx("bad_hex"))).is_none()
+        );
     }
 
     /// Pairs and thresholds from VISUAL_LANGUAGE "Contrast", recomputed from tokens.
@@ -918,11 +939,20 @@ mod tests {
         // disabled text is flat text.disabled on every control surface, never faded again
         for mode in [Mode::Light, Mode::Dark] {
             for bg in ["bg.panel", "bg.elevated", "bg.input", "bg.sunken"] {
-                let r = contrast(t.color(mode, "text.disabled").unwrap(), t.color(mode, bg).unwrap());
+                let r = contrast(
+                    t.color(mode, "text.disabled").unwrap(),
+                    t.color(mode, bg).unwrap(),
+                );
                 assert!(r >= 3.0, "{mode:?} text.disabled on {bg}: {r:.2} < 3");
             }
         }
-        assert_eq!(Theme::new(Mode::Light, Density::Compact).style().visuals.disabled_alpha, 1.0);
+        assert_eq!(
+            Theme::new(Mode::Light, Density::Compact)
+                .style()
+                .visuals
+                .disabled_alpha,
+            1.0
+        );
         // Spot-check against the documented table (two decimals).
         let r = contrast(
             t.color(Mode::Light, "text.primary").unwrap(),

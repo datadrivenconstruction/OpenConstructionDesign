@@ -98,7 +98,13 @@ fn app_with(pick: Pick, lang: Lang) -> EditorApp {
     let sel = match pick {
         Pick::Wall => Sel::Wall(wall),
         Pick::Door => {
-            let spec = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+            let spec = OpeningSpec {
+                along: 1.0,
+                width: 0.9,
+                sill: 0.0,
+                height: 2.1,
+                kind: "door".into(),
+            };
             Sel::Opening(ed.model.add_opening(wall, &spec).unwrap())
         }
         Pick::Level => {
@@ -155,11 +161,17 @@ fn app_with(pick: Pick, lang: Lang) -> EditorApp {
             crate::editor::structx::sel("stair", id).unwrap()
         }
         Pick::Imported | Pick::LongName => {
-            let cat = if matches!(pick, Pick::LongName) { LONG } else { "furniture" };
-            let pos: Vec<u8> = [0.0f64, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
-                .iter()
-                .flat_map(|v| v.to_le_bytes())
-                .collect();
+            let cat = if matches!(pick, Pick::LongName) {
+                LONG
+            } else {
+                "furniture"
+            };
+            let pos: Vec<u8> = [
+                0.0f64, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0,
+            ]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
             let idx: Vec<u8> = [0u32, 2, 1, 0, 1, 3, 1, 2, 3, 0, 3, 2]
                 .iter()
                 .flat_map(|v| v.to_le_bytes())
@@ -198,7 +210,10 @@ fn draw(pick: Pick, lang: Lang, width: f32) -> Drawn {
     };
     for _ in 0..FRAMES {
         let raw = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SCREEN.0, SCREEN.1))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(SCREEN.0, SCREEN.1),
+            )),
             ..egui::RawInput::default()
         };
         let mut got = 0.0;
@@ -213,8 +228,13 @@ fn draw(pick: Pick, lang: Lang, width: f32) -> Drawn {
                     .show(ui, |ui| app.props(ui, &t));
             });
         });
-        out.panel = egui::Rect::from_min_max(egui::pos2(SCREEN.0 - got, 0.0), egui::pos2(SCREEN.0, SCREEN.1));
-        out.keys = ctx.data(|d| d.get_temp::<Vec<KeyRow>>(ui_kit::key_log_id())).unwrap_or_default();
+        out.panel = egui::Rect::from_min_max(
+            egui::pos2(SCREEN.0 - got, 0.0),
+            egui::pos2(SCREEN.0, SCREEN.1),
+        );
+        out.keys = ctx
+            .data(|d| d.get_temp::<Vec<KeyRow>>(ui_kit::key_log_id()))
+            .unwrap_or_default();
         out.widgets.clear();
         out.texts.clear();
         for c in &run.shapes {
@@ -232,7 +252,11 @@ fn draw(pick: Pick, lang: Lang, width: f32) -> Drawn {
                 if rect.width() < 1.0 || rect.height() < 1.0 {
                     continue;
                 }
-                let label = node.label().or_else(|| node.value()).unwrap_or("").to_string();
+                let label = node
+                    .label()
+                    .or_else(|| node.value())
+                    .unwrap_or("")
+                    .to_string();
                 out.widgets.push((node.role(), label, rect));
             }
         }
@@ -253,7 +277,11 @@ fn row_widgets(d: &Drawn) -> Vec<(String, egui::Rect)> {
         (r.center().y - kr.center().y).abs() < 10.0 && r.left() >= kr.right() - EPS
     };
     for (k, kr, _, _) in &d.keys {
-        let probe = d.probes.iter().find(|(pk, r)| pk == k && near(r, kr)).map(|(_, r)| *r);
+        let probe = d
+            .probes
+            .iter()
+            .find(|(pk, r)| pk == k && near(r, kr))
+            .map(|(_, r)| *r);
         let best = probe.or_else(|| {
             d.widgets
                 .iter()
@@ -271,7 +299,11 @@ fn row_widgets(d: &Drawn) -> Vec<(String, egui::Rect)> {
 fn column_violations(d: &Drawn) -> Vec<String> {
     let mut bad = vec![];
     if (d.panel.width() - d.asked.max(ui_kit::PROPS_MIN_W)).abs() > 1.0 {
-        bad.push(format!("panel is {} wide, asked {}", d.panel.width(), d.asked));
+        bad.push(format!(
+            "panel is {} wide, asked {}",
+            d.panel.width(),
+            d.asked
+        ));
     }
     let rows = row_widgets(d);
     if rows.is_empty() {
@@ -281,17 +313,28 @@ fn column_violations(d: &Drawn) -> Vec<String> {
         for (k, r) in &rows {
             // `kv_widget_w` grows a list left into the free part of its own key cell so a long
             // name stays whole: allowed only while it keeps clear of that key's text
-            let key_end = d.keys.iter().find(|(kk, ..)| kk == k).map(|(_, kr, ..)| kr.right());
+            let key_end = d
+                .keys
+                .iter()
+                .find(|(kk, ..)| kk == k)
+                .map(|(_, kr, ..)| kr.right());
             let grown = r.left() < first.left()
                 && key_end.is_some_and(|e| r.left() >= e + ddc_ui::theme::layout::PROP_GAP - EPS);
             if (r.left() - first.left()).abs() > EPS && !grown {
-                bad.push(format!("{k:?} value starts at x {} (first row {})", r.left(), first.left()));
+                bad.push(format!(
+                    "{k:?} value starts at x {} (first row {})",
+                    r.left(),
+                    first.left()
+                ));
             }
         }
     }
     for (role, label, r) in &d.widgets {
         if r.left() < d.panel.left() - EPS || r.right() > d.panel.right() + EPS {
-            bad.push(format!("{role:?} {label:?} {r:?} leaves the panel {:?}", d.panel));
+            bad.push(format!(
+                "{role:?} {label:?} {r:?} leaves the panel {:?}",
+                d.panel
+            ));
         }
     }
     bad
@@ -408,7 +451,14 @@ cases! {
 /// Every kind, both languages and widths: one value x for all groups of the panel.
 #[test]
 fn every_group_shares_one_value_column() {
-    let picks = [Pick::Wall, Pick::Door, Pick::Level, Pick::Stair, Pick::Room, Pick::Imported];
+    let picks = [
+        Pick::Wall,
+        Pick::Door,
+        Pick::Level,
+        Pick::Stair,
+        Pick::Room,
+        Pick::Imported,
+    ];
     for pick in picks {
         for lang in LANGS {
             for w in WIDTHS {
@@ -427,7 +477,10 @@ fn ru_min_keys_end_left_of_the_value_column() {
     let rows = row_widgets(&d);
     let x = rows.first().map(|(_, r)| r.left()).unwrap_or(0.0);
     for (k, kr, _, _) in &d.keys {
-        assert!(kr.right() <= x + EPS, "{k:?} {kr:?} overlaps the value column at {x}");
+        assert!(
+            kr.right() <= x + EPS,
+            "{k:?} {kr:?} overlaps the value column at {x}"
+        );
     }
 }
 
@@ -472,7 +525,10 @@ fn a_selection_hides_the_model_totals() {
             for w in WIDTHS {
                 let d = draw_in(pick, lang, w);
                 let model = crate::tr_lang(lang == Lang::Ru, "props.model", &[]);
-                assert!(!has_text(&d, &model), "{lang:?} {w}: Model heading under a selection");
+                assert!(
+                    !has_text(&d, &model),
+                    "{lang:?} {w}: Model heading under a selection"
+                );
             }
         }
     }
@@ -496,7 +552,10 @@ fn every_kind_paints_the_header_once() {
             let ids = d
                 .texts
                 .iter()
-                .filter(|(t, _)| t.strip_prefix('#').is_some_and(|n| n.parse::<i64>().is_ok()))
+                .filter(|(t, _)| {
+                    t.strip_prefix('#')
+                        .is_some_and(|n| n.parse::<i64>().is_ok())
+                })
                 .count();
             assert_eq!(ids, 1, "{lang:?}: {ids} header ids");
         }
@@ -511,12 +570,23 @@ fn stair_figures_sit_above_the_first_field() {
             let d = draw_in(Pick::Stair, lang, w);
             let ru = lang == Lang::Ru;
             let cap = crate::tr_lang(ru, "stair.risers", &[]);
-            let strip = d.texts.iter().find(|(t, _)| t.trim() == cap).map(|(_, r)| r.top());
-            let field = d.widgets.iter().map(|(_, _, r)| r.top()).min_by(f32::total_cmp);
+            let strip = d
+                .texts
+                .iter()
+                .find(|(t, _)| t.trim() == cap)
+                .map(|(_, r)| r.top());
+            let field = d
+                .widgets
+                .iter()
+                .map(|(_, _, r)| r.top())
+                .min_by(f32::total_cmp);
             let (Some(strip), Some(field)) = (strip, field) else {
                 panic!("{lang:?} {w}: figures {strip:?}, first field {field:?}");
             };
-            assert!(strip < field, "{lang:?} {w}: figures at {strip}, first field at {field}");
+            assert!(
+                strip < field,
+                "{lang:?} {w}: figures at {strip}, first field at {field}"
+            );
         }
     }
 }
@@ -535,18 +605,35 @@ fn wall_opening_room_figures_sit_above_the_first_field() {
             for w in WIDTHS {
                 let d = draw_in(pick, lang, w);
                 let cap = crate::tr_lang(lang == Lang::Ru, key, &[]);
-                let strip = d.texts.iter().find(|(t, _)| t.trim() == cap).map(|(_, r)| r.top());
-                let field = d.widgets.iter().map(|(_, _, r)| r.top()).min_by(f32::total_cmp);
+                let strip = d
+                    .texts
+                    .iter()
+                    .find(|(t, _)| t.trim() == cap)
+                    .map(|(_, r)| r.top());
+                let field = d
+                    .widgets
+                    .iter()
+                    .map(|(_, _, r)| r.top())
+                    .min_by(f32::total_cmp);
                 let head = d
                     .texts
                     .iter()
-                    .find(|(t, _)| t.strip_prefix('#').is_some_and(|n| n.parse::<i64>().is_ok()))
+                    .find(|(t, _)| {
+                        t.strip_prefix('#')
+                            .is_some_and(|n| n.parse::<i64>().is_ok())
+                    })
                     .map(|(_, r)| r.top());
                 let (Some(strip), Some(field), Some(head)) = (strip, field, head) else {
                     panic!("{lang:?} {w} {key}: figures {strip:?}, field {field:?}, head {head:?}");
                 };
-                assert!(head < strip, "{lang:?} {w} {key}: strip {strip} above header {head}");
-                assert!(strip < field, "{lang:?} {w} {key}: strip {strip}, first field {field}");
+                assert!(
+                    head < strip,
+                    "{lang:?} {w} {key}: strip {strip} above header {head}"
+                );
+                assert!(
+                    strip < field,
+                    "{lang:?} {w} {key}: strip {strip}, first field {field}"
+                );
             }
         }
     }
@@ -559,10 +646,17 @@ fn a_long_name_stays_inside_the_panel() {
         for w in WIDTHS {
             let d = draw_in(Pick::LongName, lang, w);
             let long: Vec<_> = d.texts.iter().filter(|(t, _)| t.contains("WWWW")).collect();
-            assert!(!long.is_empty(), "{lang:?} {w}: the long name was not drawn");
+            assert!(
+                !long.is_empty(),
+                "{lang:?} {w}: the long name was not drawn"
+            );
             for (t, r) in long {
                 let ok = r.left() >= d.panel.left() - EPS && r.right() <= d.panel.right() + EPS;
-                assert!(ok, "{lang:?} {w}: {t:.20} at {r:?} leaves the panel {:?}", d.panel);
+                assert!(
+                    ok,
+                    "{lang:?} {w}: {t:.20} at {r:?} leaves the panel {:?}",
+                    d.panel
+                );
             }
         }
     }

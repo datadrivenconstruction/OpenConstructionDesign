@@ -119,7 +119,10 @@ mod tests {
         let all = m.mep_fittings(None).unwrap();
         assert_eq!(all.len(), 1);
         let f = &all[0];
-        assert_eq!((f.kind.clone(), f.runs.clone(), f.level), (FittingKind::Elbow, vec![r], l));
+        assert_eq!(
+            (f.kind.clone(), f.runs.clone(), f.level),
+            (FittingKind::Elbow, vec![r], l)
+        );
         assert_eq!(m.mep_fittings(Some(l)).unwrap(), all);
         assert!(m.mep_fittings(Some(l + 99)).unwrap().is_empty());
         assert_eq!(m.mep_fitting(f.key).unwrap().as_ref(), Some(f));

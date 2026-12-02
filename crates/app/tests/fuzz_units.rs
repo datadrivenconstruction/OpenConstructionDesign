@@ -6,7 +6,9 @@
 mod mutate;
 
 use ddc_app::expr_field::{eval_angle, Binding, Scope};
-use ddc_app::units::{parse_length, parse_length_in, parse_typed, parse_typed_in, DecimalMark, Units};
+use ddc_app::units::{
+    parse_length, parse_length_in, parse_typed, parse_typed_in, DecimalMark, Units,
+};
 use mutate::{mutate, run_target, Counting};
 
 #[global_allocator]

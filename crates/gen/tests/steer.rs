@@ -55,13 +55,18 @@ fn an_edit_searches_only_the_zones_it_changed() {
     let (edit, (s, p)) = searched(&b);
     let _ = score(&s, &p);
     let ms = t.elapsed().as_secs_f64() * 1000.0;
-    assert_eq!(format!("{p:?}"), format!("{want:?}"), "the steered build differs from a cold one");
+    assert_eq!(
+        format!("{p:?}"),
+        format!("{want:?}"),
+        "the steered build differs from a cold one"
+    );
     // only the ground floor changed
     assert_eq!(edit, 1, "searched {edit} zones, a cold build {cold}");
     assert!(ms <= limit_ms(), "{ms:.0} ms");
 
     // an apartment section rebuilt as it was searches nothing, its apartments included
-    let sec = json!({"typology": "apartment_section", "floors": 3, "rules": {"layout.strategy": "free"}});
+    let sec =
+        json!({"typology": "apartment_section", "floors": 3, "rules": {"layout.strategy": "free"}});
     let _ = built(&sec);
     let t = Instant::now();
     let (again, _) = searched(&sec);

@@ -235,7 +235,11 @@ fn when_sql(m: &Model, cat: &Cat, key: &str, want: &str) -> Result<String, Error
     let list = if accepted.is_empty() {
         quoted(&w)
     } else {
-        accepted.iter().map(|a| quoted(a)).collect::<Vec<_>>().join(",")
+        accepted
+            .iter()
+            .map(|a| quoted(a))
+            .collect::<Vec<_>>()
+            .join(",")
     };
     Ok(format!(
         " AND t.id IN (SELECT id FROM ({inner}) WHERE lower(trim(CAST(val AS TEXT))) IN ({list}))"
@@ -832,7 +836,10 @@ fn run_unique(
             t.to_lowercase()
         }
     };
-    let area_sql = format!("SELECT id, val FROM ({})", values_sql(cat, &r.scope, w, &src, param));
+    let area_sql = format!(
+        "SELECT id, val FROM ({})",
+        values_sql(cat, &r.scope, w, &src, param)
+    );
     let in_area: std::collections::HashSet<i64> =
         violators(m, &area_sql)?.into_iter().map(|x| x.0).collect();
     let mut rows: Vec<(String, i64, String)> = violators(m, &sql)?

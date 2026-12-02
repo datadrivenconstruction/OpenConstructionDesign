@@ -14,8 +14,8 @@ use egui::{self, Color32, Painter, Pos2, Stroke};
 use super::history::Step;
 use super::{Drawing, Drawings, LayerState};
 
-mod grips;
 mod add;
+mod grips;
 mod modify;
 mod snap;
 
@@ -167,11 +167,36 @@ impl Drawing {
 /// Layers of the picked primitives, in pick order.
 fn pick_layers<'a>(u: &'a Underlay, pk: &Pick) -> Vec<&'a str> {
     let mut v: Vec<&str> = vec![];
-    v.extend(pk.lines.iter().filter_map(|&i| u.lines.get(i)).map(|x| x.layer.as_str()));
-    v.extend(pk.arcs.iter().filter_map(|&i| u.arcs.get(i)).map(|x| x.layer.as_str()));
-    v.extend(pk.texts.iter().filter_map(|&i| u.texts.get(i)).map(|x| x.layer.as_str()));
-    v.extend(pk.closed.iter().filter_map(|&i| u.closed.get(i)).map(|x| x.layer.as_str()));
-    v.extend(pk.fills.iter().filter_map(|&i| u.fills.get(i)).map(|x| x.layer.as_str()));
+    v.extend(
+        pk.lines
+            .iter()
+            .filter_map(|&i| u.lines.get(i))
+            .map(|x| x.layer.as_str()),
+    );
+    v.extend(
+        pk.arcs
+            .iter()
+            .filter_map(|&i| u.arcs.get(i))
+            .map(|x| x.layer.as_str()),
+    );
+    v.extend(
+        pk.texts
+            .iter()
+            .filter_map(|&i| u.texts.get(i))
+            .map(|x| x.layer.as_str()),
+    );
+    v.extend(
+        pk.closed
+            .iter()
+            .filter_map(|&i| u.closed.get(i))
+            .map(|x| x.layer.as_str()),
+    );
+    v.extend(
+        pk.fills
+            .iter()
+            .filter_map(|&i| u.fills.get(i))
+            .map(|x| x.layer.as_str()),
+    );
     v
 }
 
@@ -210,7 +235,10 @@ fn layer_pen(u: &mut Underlay, layer: &str) -> (u32, bool) {
     for l in u.lines.iter().filter(|l| l.layer == layer) {
         *n.entry((l.pen, l.dashed)).or_default() += 1;
     }
-    if let Some((k, _)) = n.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0))) {
+    if let Some((k, _)) = n
+        .into_iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
+    {
         return k;
     }
     let def = u.layers.iter().find(|l| l.name == layer);
@@ -291,7 +319,10 @@ impl Drawings {
         if name.is_empty() {
             return Err(tr("dwg_edit.st.layer_empty"));
         }
-        if name.chars().any(|c| c.is_control() || BAD_CHARS.contains(c)) {
+        if name
+            .chars()
+            .any(|c| c.is_control() || BAD_CHARS.contains(c))
+        {
             return Err(crate::tr("dwg_edit.st.layer_bad", &[("chars", BAD_CHARS)]));
         }
         let Some((k, pk)) = self.pick.clone() else {
@@ -305,12 +336,11 @@ impl Drawings {
             return Err(tr("dlg.dw.st.nothing_picked"));
         };
         let key = name.to_uppercase();
-        let existing = d
-            .u
-            .layers
-            .iter()
-            .find(|l| l.name.to_uppercase() == key)
-            .map(|l| l.name.clone());
+        let existing =
+            d.u.layers
+                .iter()
+                .find(|l| l.name.to_uppercase() == key)
+                .map(|l| l.name.clone());
         let target = existing.clone().unwrap_or_else(|| name.to_string());
         if layers.iter().all(|l| *l == target) {
             return Err(crate::tr("dwg_edit.st.layer_same", &[("layer", &target)]));
@@ -347,10 +377,7 @@ impl Drawings {
         } else {
             "dwg_edit.st.layer_created"
         };
-        Ok(crate::tr(
-            key,
-            &[("n", &n.to_string()), ("layer", &target)],
-        ))
+        Ok(crate::tr(key, &[("n", &n.to_string()), ("layer", &target)]))
     }
 
     /// Add a line or polyline (`closed`: back to the first point) to the selected drawing on its
@@ -446,7 +473,11 @@ impl Drawings {
         ) {
             // the click gives the direction, the typed length the distance
             let d = q - last;
-            let u = if d.len() > 1e-12 { d * (1.0 / d.len()) } else { v2(1.0, 0.0) };
+            let u = if d.len() > 1e-12 {
+                d * (1.0 / d.len())
+            } else {
+                v2(1.0, 0.0)
+            };
             q = last + u * len;
         }
         if let Some(v) = self.edit.draw.as_mut() {
@@ -459,7 +490,12 @@ impl Drawings {
     /// Write the clicked points as one line or polyline; the draw mode stays on for the next.
     /// Refused points stay for the user to continue.
     pub fn draw_finish(&mut self, closed: bool) -> Result<String, String> {
-        let pts = self.edit.draw.as_mut().map(std::mem::take).unwrap_or_default();
+        let pts = self
+            .edit
+            .draw
+            .as_mut()
+            .map(std::mem::take)
+            .unwrap_or_default();
         let r = self.add_path(&pts, closed);
         if r.is_err() {
             if let Some(v) = self.edit.draw.as_mut() {
@@ -606,16 +642,25 @@ impl Drawings {
             ui.horizontal(|ui| {
                 ui.label(crate::tr("dwg_edit.draw_points", &[("n", &n.to_string())]));
                 ui.add_enabled_ui(n >= 2, |ui| {
-                    if ddc_ui::widgets::Button::primary(&tr("dwg_edit.finish")).show(ui, &th).clicked() {
+                    if ddc_ui::widgets::Button::primary(&tr("dwg_edit.finish"))
+                        .show(ui, &th)
+                        .clicked()
+                    {
                         status = Some(self.draw_finish(false).unwrap_or_else(|e| e));
                     }
                 });
                 ui.add_enabled_ui(n >= 3, |ui| {
-                    if ddc_ui::widgets::Button::secondary(&tr("dwg_edit.close")).show(ui, &th).clicked() {
+                    if ddc_ui::widgets::Button::secondary(&tr("dwg_edit.close"))
+                        .show(ui, &th)
+                        .clicked()
+                    {
                         status = Some(self.draw_finish(true).unwrap_or_else(|e| e));
                     }
                 });
-                if ddc_ui::widgets::Button::quiet(&tr("dwg_edit.cancel")).show(ui, &th).clicked() {
+                if ddc_ui::widgets::Button::quiet(&tr("dwg_edit.cancel"))
+                    .show(ui, &th)
+                    .clicked()
+                {
                     if let Some(v) = self.edit.draw.as_mut() {
                         v.clear();
                     }
@@ -639,7 +684,10 @@ mod tests {
         let mut ds = Drawings::default();
         let doc = dm::fixture::sample_plan(0);
         ds.add(&doc, "p", None, ed.level, None, Origin::AsIs, v2(0.0, 0.0));
-        assert!((ds.list[0].unit - 0.001).abs() < 1e-12, "the fixture is in millimetres");
+        assert!(
+            (ds.list[0].unit - 0.001).abs() < 1e-12,
+            "the fixture is in millimetres"
+        );
         (ed, ds)
     }
 
@@ -789,7 +837,10 @@ mod tests {
         let walls0 = ds.list[0].layer("A-WALL").unwrap().count;
         assert!(ds.move_pick_to_layer("  ").is_err());
         assert!(ds.move_pick_to_layer("A/B").is_err());
-        assert!(ds.move_pick_to_layer("a-wall").is_err(), "already there, any case");
+        assert!(
+            ds.move_pick_to_layer("a-wall").is_err(),
+            "already there, any case"
+        );
         sync(&mut ed, &mut ds);
         assert_eq!(ed.undo_len(), n0);
         assert!(!ds.list[0].dirty);
@@ -817,7 +868,10 @@ mod tests {
         let doc = export(&ds);
         let lw = |n: &str| doc.layers.iter().find(|l| l.name == n).unwrap().clone();
         let (src, new) = (lw("A-WALL"), lw("A-WALL-NEW"));
-        assert_eq!((new.color, &new.linetype, &new.extra), (src.color, &src.linetype, &src.extra));
+        assert_eq!(
+            (new.color, &new.linetype, &new.extra),
+            (src.color, &src.linetype, &src.extra)
+        );
         let f = |q: (f64, f64)| (q.0 * 1000.0, q.1 * 1000.0);
         assert!(has_line(&doc, "A-WALL-NEW", f(a), f(b)));
         assert!(!has_line(&doc, "A-WALL", f(a), f(b)));
@@ -842,7 +896,9 @@ mod tests {
         assert!(ds.add_path(&[v2(1.0, 1.0)], false).is_err());
         assert!(ds.add_path(&[v2(1.0, 1.0), v2(1.0, 1.0)], false).is_err());
         assert!(ds.add_path(&[v2(0.0, 0.0), v2(1.0, 0.0)], true).is_err());
-        assert!(ds.add_path(&[v2(f64::NAN, 0.0), v2(1.0, 0.0)], false).is_err());
+        assert!(ds
+            .add_path(&[v2(f64::NAN, 0.0), v2(1.0, 0.0)], false)
+            .is_err());
         sync(&mut ed, &mut ds);
         assert_eq!(ed.undo_len(), n0);
         assert!(!ds.list[0].dirty);
@@ -892,16 +948,29 @@ mod tests {
         let (mut ed, mut ds) = setup();
         let level = ed.level;
         let l = ds.list[0].u.lines[wall_line(&ds)].clone();
-        assert!(!ds.draw_click(level, v2(0.0, 0.0), 0.05), "off unless the draw mode is on");
+        assert!(
+            !ds.draw_click(level, v2(0.0, 0.0), 0.05),
+            "off unless the draw mode is on"
+        );
         ds.edit.draw = Some(vec![]);
-        assert!(!ds.draw_click(level + 1000, v2(0.0, 0.0), 0.05), "other level");
+        assert!(
+            !ds.draw_click(level + 1000, v2(0.0, 0.0), 0.05),
+            "other level"
+        );
         let end = v2(l.a.0, l.a.1);
         assert!(ds.draw_click(level, end + v2(0.003, -0.002), 0.05));
         let got = ds.edit.draw.as_ref().unwrap()[0];
-        assert!((got - end).len() < 1e-12, "snapped to the line end: {got:?}");
+        assert!(
+            (got - end).len() < 1e-12,
+            "snapped to the line end: {got:?}"
+        );
         let free = v2(50.0, 50.0);
         assert!(ds.draw_click(level, free, 0.05));
-        assert_eq!(ds.edit.draw.as_ref().unwrap()[1], free, "nothing near: as clicked");
+        assert_eq!(
+            ds.edit.draw.as_ref().unwrap()[1],
+            free,
+            "nothing near: as clicked"
+        );
         // a click near a point of the line being drawn snaps onto it
         assert_eq!(ds.snap_point(level, free + v2(0.01, 0.0), 0.05).0, free);
         let n0 = ed.undo_len();
@@ -910,7 +979,11 @@ mod tests {
         sync(&mut ed, &mut ds);
         assert_eq!(ed.undo_len(), n0 + 1);
         assert_eq!(ds.list[0].u.lines.len(), lines0 + 1);
-        assert_eq!(ds.edit.draw.as_deref(), Some(&[][..]), "mode stays on, points cleared");
+        assert_eq!(
+            ds.edit.draw.as_deref(),
+            Some(&[][..]),
+            "mode stays on, points cleared"
+        );
         // too few points: refused, the point stays
         assert!(ds.draw_click(level, free, 0.05));
         assert!(ds.draw_finish(false).is_err());
@@ -977,14 +1050,20 @@ mod tests {
             at(&ds),
             ("Hall".into(), "A-ANNO-TEXT".into(), "A-WALL".into())
         );
-        assert!(ds.list[0].layer("NOTES").is_none(), "the new layer leaves with undo");
+        assert!(
+            ds.list[0].layer("NOTES").is_none(),
+            "the new layer leaves with undo"
+        );
         assert_eq!(ds.list[0].u.layers, layers0);
         undo(&mut ed, &mut ds);
         assert_eq!(
             at(&ds),
             ("102".into(), "A-ANNO-TEXT".into(), "A-WALL".into())
         );
-        assert_eq!(ds.list[0].layers, states0, "layer list and counts as opened");
+        assert_eq!(
+            ds.list[0].layers, states0,
+            "layer list and counts as opened"
+        );
 
         redo(&mut ed, &mut ds);
         redo(&mut ed, &mut ds);
@@ -1146,6 +1225,9 @@ mod tests {
         // settings of layers that stayed are untouched
         undo(&mut ed, &mut ds);
         redo(&mut ed, &mut ds);
-        assert_eq!(ds.list[0].layer("A-WALL-NEW").unwrap().color, Some([1, 2, 3]));
+        assert_eq!(
+            ds.list[0].layer("A-WALL-NEW").unwrap().color,
+            Some([1, 2, 3])
+        );
     }
 }

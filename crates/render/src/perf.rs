@@ -650,7 +650,10 @@ pub fn pick_level(errors: &[f32], px_per_m: f32, tol_px: f32) -> usize {
 /// The level a placement of `px` pixels is drawn at: the first whose least size it reaches, the
 /// last when it reaches none.
 pub fn screen_level(least: &[f32], px: f32) -> usize {
-    least.iter().position(|&l| px >= l).unwrap_or(least.len().saturating_sub(1))
+    least
+        .iter()
+        .position(|&l| px >= l)
+        .unwrap_or(least.len().saturating_sub(1))
 }
 
 /// Pixels per metre at the box point nearest the eye: a long chunk next to the camera must not
@@ -727,7 +730,9 @@ pub fn fit_level(
     tris: impl Fn(usize) -> u64,
     has: impl Fn(usize) -> bool,
 ) -> Option<usize> {
-    (from..last).filter(|&k| has(k)).find(|&k| spend.take(1, tris(k)))
+    (from..last)
+        .filter(|&k| has(k))
+        .find(|&k| spend.take(1, tris(k)))
 }
 
 /// The exact prototype level — an approximation coarser than the tolerance (`Instanced::approx`).
@@ -843,7 +848,10 @@ mod tests {
         let least = [120.0, 50.0, 20.0, 0.0];
         let at = |px| screen_level(&least, px);
         assert_eq!((at(f32::INFINITY), at(300.0), at(120.0)), (0, 0, 0));
-        assert_eq!((at(119.0), at(50.0), at(49.0), at(20.0), at(19.0), at(0.5)), (1, 1, 2, 2, 3, 3));
+        assert_eq!(
+            (at(119.0), at(50.0), at(49.0), at(20.0), at(19.0), at(0.5)),
+            (1, 1, 2, 2, 3, 3)
+        );
         // a ladder of two levels still ends on its last
         assert_eq!(screen_level(&[30.0, 0.0], 1.0), 1);
         assert_eq!(screen_level(&[], 1.0), 0);
@@ -863,7 +871,10 @@ mod tests {
             })
             .collect();
         let all_fine: u64 = trees.iter().map(|t| tris(t.1, 0)).sum();
-        assert!(all_fine > c.big_tris, "{all_fine}: all fine must overflow, or the test proves nothing");
+        assert!(
+            all_fine > c.big_tris,
+            "{all_fine}: all fine must overflow, or the test proves nothing"
+        );
         trees.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut spend = Spend::new(u64::MAX, c.big_tris);
         let mut levels = vec![];
@@ -874,11 +885,23 @@ mod tests {
             levels.push(l.unwrap_or(3));
         }
         let boxes = levels.iter().filter(|&&l| l == 3).count();
-        assert!(boxes * 3 <= levels.len(), "{boxes} of {} trees fell to boxes", levels.len());
-        assert!(spend.tris <= c.big_tris, "{} tris over the {} budget", spend.tris, c.big_tris);
+        assert!(
+            boxes * 3 <= levels.len(),
+            "{boxes} of {} trees fell to boxes",
+            levels.len()
+        );
+        assert!(
+            spend.tris <= c.big_tris,
+            "{} tris over the {} budget",
+            spend.tris,
+            c.big_tris
+        );
         let near = levels.iter().take_while(|&&l| l == 0).count();
         assert!(near >= 300, "only {near} near trees stay fine");
-        assert!(levels[..100].iter().all(|&l| l == 0), "the nearest hundred must be fine");
+        assert!(
+            levels[..100].iter().all(|&l| l == 0),
+            "the nearest hundred must be fine"
+        );
         assert!(levels[999] > 0, "the farthest must have fallen");
     }
 

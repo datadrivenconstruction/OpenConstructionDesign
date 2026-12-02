@@ -93,12 +93,19 @@ fn read_back(m: &Model, ids: &[i64], t: &str, tol: f64) {
         let got = plan
             .meshes
             .iter()
-            .min_by(|a, b| (volume(a) - want).abs().total_cmp(&(volume(b) - want).abs()))
+            .min_by(|a, b| {
+                (volume(a) - want)
+                    .abs()
+                    .total_cmp(&(volume(b) - want).abs())
+            })
             .unwrap();
         let v = volume(got);
         assert!((v - want).abs() < 0.01 * want, "solid {id}: {v} vs {want}");
         let (glo, ghi) = pbox(got);
-        assert!((glo - lo).len() < tol && (ghi - hi).len() < tol, "solid {id}: bbox");
+        assert!(
+            (glo - lo).len() < tol && (ghi - hi).len() < tol,
+            "solid {id}: bbox"
+        );
     }
 }
 
@@ -159,9 +166,17 @@ fn blend_model() -> (Model, Vec<i64>) {
 fn similar_blends_are_tapered_extrusions_and_read_back() {
     let (m, ids) = blend_model();
     let (t, w) = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap();
-    assert_eq!(count(&t, "IFCEXTRUDEDAREASOLIDTAPERED"), 2, "square and circle pairs");
+    assert_eq!(
+        count(&t, "IFCEXTRUDEDAREASOLIDTAPERED"),
+        2,
+        "square and circle pairs"
+    );
     assert_eq!(count(&t, "IFCDERIVEDPROFILEDEF"), 2);
-    assert_eq!(count(&t, "IFCREVOLVEDAREASOLID"), 1, "the revolve with a start angle");
+    assert_eq!(
+        count(&t, "IFCREVOLVEDAREASOLID"),
+        1,
+        "the revolve with a start angle"
+    );
     let tess = |t: &str| count(t, "IFCTRIANGULATEDFACESET") + count(t, "IFCPOLYGONALFACESET");
     assert_eq!(tess(&t), 1, "square to circle");
     assert!(t.contains("'AdvancedSweptSolid'"));
@@ -183,7 +198,8 @@ fn tessellated_option_and_ifc2x3_flatten_with_a_note() {
     let tess = count(&t, "IFCTRIANGULATEDFACESET") + count(&t, "IFCPOLYGONALFACESET");
     assert_eq!(tess, 3);
     assert!(
-        w.iter().any(|x| x.starts_with("2 typed solids written as triangles: exact")),
+        w.iter()
+            .any(|x| x.starts_with("2 typed solids written as triangles: exact")),
         "{w:?}"
     );
     assert!(validate_ifc(t.as_bytes()).is_clean());
@@ -191,7 +207,10 @@ fn tessellated_option_and_ifc2x3_flatten_with_a_note() {
     let (t2, w2) = export_ifc_with(&m, &opts(IfcSchema::Ifc2x3)).unwrap();
     assert!(!t2.contains("TAPERED") && !t2.contains("IFCTRIANGULATEDFACESET"));
     assert!(t2.contains("IFCFACETEDBREP"));
-    assert!(w2.iter().any(|x| x.contains("IFC2X3 has no exact form")), "{w2:?}");
+    assert!(
+        w2.iter().any(|x| x.contains("IFC2X3 has no exact form")),
+        "{w2:?}"
+    );
     let rep = validate_ifc(t2.as_bytes());
     assert!(rep.is_clean(), "{:?}", rep.errors);
     // the option does not leak into the next export
@@ -213,7 +232,11 @@ fn validator_rejects_a_taper_without_derived_end_and_a_short_face() {
     let broken = line.replace(&format!(",{last});"), &format!(",{first});"));
     let bad = t.replacen(line, &broken, 1);
     let rep = validate_ifc(bad.as_bytes());
-    assert!(rep.errors.iter().any(|e| e.rule == "taper-profiles"), "{:?}", rep.errors);
+    assert!(
+        rep.errors.iter().any(|e| e.rule == "taper-profiles"),
+        "{:?}",
+        rep.errors
+    );
 
     let mut mm = Model::open(":memory:").unwrap();
     let l = mm.add_level("L1", 0.0).unwrap();
@@ -230,7 +253,11 @@ fn validator_rejects_a_taper_without_derived_end_and_a_short_face() {
     let (head, _) = face.split_once("((").unwrap();
     let bad = t.replacen(face, &format!("{head}((1,2));"), 1);
     let rep = validate_ifc(bad.as_bytes());
-    assert!(rep.errors.iter().any(|e| e.rule == "face-index"), "{:?}", rep.errors);
+    assert!(
+        rep.errors.iter().any(|e| e.rule == "face-index"),
+        "{:?}",
+        rep.errors
+    );
 }
 
 fn mass(m: &mut Model, l: i64) -> i64 {
@@ -260,8 +287,15 @@ fn mass_forms_are_opt_in_proxies_with_polygonal_bodies() {
     };
     let (t, _) = export_ifc_with(&m, &on).unwrap();
     assert_eq!(count(&t, "IFCPOLYGONALFACESET"), 1);
-    assert_eq!(count(&t, "IFCINDEXEDPOLYGONALFACE"), 6, "one face per box side");
-    assert!(t.contains("'Tower',$,'cuboid'"), "ObjectType is the form kind");
+    assert_eq!(
+        count(&t, "IFCINDEXEDPOLYGONALFACE"),
+        6,
+        "one face per box side"
+    );
+    assert!(
+        t.contains("'Tower',$,'cuboid'"),
+        "ObjectType is the form kind"
+    );
     assert!(t.contains("'DDC_MassForm'"));
     let rep = validate_ifc(t.as_bytes());
     assert!(rep.is_clean(), "{:?}", rep.errors);
@@ -327,7 +361,9 @@ fn planar_merge_finds_sides_and_holes() {
     assert_eq!(faces.len(), 6);
     assert!(faces.iter().all(|(o, h)| o.len() == 48 && h.is_empty()));
     // a flat 3 x 3 grid without its middle cell: one face with one hole
-    let p: Vec<V3> = (0..16).map(|k| v3((k % 4) as f64, (k / 4) as f64, 0.0)).collect();
+    let p: Vec<V3> = (0..16)
+        .map(|k| v3((k % 4) as f64, (k / 4) as f64, 0.0))
+        .collect();
     let mut t = vec![];
     for i in 0..3u32 {
         for j in 0..3u32 {
@@ -343,7 +379,12 @@ fn planar_merge_finds_sides_and_holes() {
     assert_eq!(f.len(), 1);
     assert_eq!((f[0].0.len(), f[0].1.len(), f[0].1[0].len()), (12, 1, 4));
     // a bent strip stays two faces
-    let q = vec![v3(0.0, 0.0, 0.0), v3(1.0, 0.0, 0.0), v3(1.0, 1.0, 0.1), v3(0.0, 1.0, 0.0)];
+    let q = vec![
+        v3(0.0, 0.0, 0.0),
+        v3(1.0, 0.0, 0.0),
+        v3(1.0, 1.0, 0.1),
+        v3(0.0, 1.0, 0.0),
+    ];
     assert_eq!(merge_planar(&q, &[[0, 1, 2], [0, 2, 3]]).len(), 2);
 }
 
@@ -358,7 +399,11 @@ fn large_imported_mesh_is_a_polygonal_face_set() {
         .flat_map(|p| [p.x, p.y, p.z])
         .flat_map(f64::to_le_bytes)
         .collect();
-    let ib: Vec<u8> = tris.iter().flatten().flat_map(|i| i.to_le_bytes()).collect();
+    let ib: Vec<u8> = tris
+        .iter()
+        .flatten()
+        .flat_map(|i| i.to_le_bytes())
+        .collect();
     m.sql()
         .execute(
             "INSERT INTO mesh(level,category,name,positions,indices) VALUES (?1,'Generic','grid',?2,?3)",

@@ -121,7 +121,12 @@ fn preview_mode(look: &Look, now: Mode) -> Mode {
 }
 
 /// Cards of the presets, as many per row as fit. Returns the id clicked.
-pub fn gallery(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, current: &str) -> Option<String> {
+pub fn gallery(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    cat: &ddc_ui::Catalog,
+    current: &str,
+) -> Option<String> {
     gallery_sized(ui, th, cat, current, 120.0, 58.0)
 }
 
@@ -150,12 +155,26 @@ pub fn gallery_sized(
                 let (r, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
                 let resp = resp.on_hover_text(cat.t(&l.desc_key()));
                 resp.widget_info(|| {
-                    egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, l.id == current, &name)
+                    egui::WidgetInfo::selected(
+                        egui::WidgetType::RadioButton,
+                        true,
+                        l.id == current,
+                        &name,
+                    )
                 });
                 if resp.clicked() {
                     picked = Some(l.id.clone());
                 }
-                card(ui, th, l, r, preview_h, &name, l.id == current, resp.hovered());
+                card(
+                    ui,
+                    th,
+                    l,
+                    r,
+                    preview_h,
+                    &name,
+                    l.id == current,
+                    resp.hovered(),
+                );
             }
         });
         ui.add_space(gap);
@@ -164,7 +183,16 @@ pub fn gallery_sized(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn card(ui: &egui::Ui, th: &Theme, l: &Look, r: Rect, preview_h: f32, name: &str, on: bool, hover: bool) {
+fn card(
+    ui: &egui::Ui,
+    th: &Theme,
+    l: &Look,
+    r: Rect,
+    preview_h: f32,
+    name: &str,
+    on: bool,
+    hover: bool,
+) {
     let p = looks::patches_cached(l, None);
     let mode = preview_mode(l, th.mode);
     let base = looks::base_tokens();
@@ -180,7 +208,12 @@ fn card(ui: &egui::Ui, th: &Theme, l: &Look, r: Rect, preview_h: f32, name: &str
     let rad = th.radius("md");
     let prev = Rect::from_min_size(r.min, Vec2::new(r.width(), preview_h));
     miniature(&painter, prev, rad, l.radius_scale, &col);
-    painter.rect_stroke(prev, rad, Stroke::new(1.0, col("border.subtle")), StrokeKind::Inside);
+    painter.rect_stroke(
+        prev,
+        rad,
+        Stroke::new(1.0, col("border.subtle")),
+        StrokeKind::Inside,
+    );
     let ring = if on {
         Stroke::new(2.0, th.c("accent"))
     } else if hover {
@@ -220,7 +253,10 @@ pub(crate) fn miniature(
         egui::pos2(inner.min.x + inner.width() * 0.3, inner.max.y),
     );
     painter.rect_filled(side, 2.0 * k * u, col("bg.panel"));
-    for (i, c) in ["text.primary", "text.secondary", "text.secondary"].iter().enumerate() {
+    for (i, c) in ["text.primary", "text.secondary", "text.secondary"]
+        .iter()
+        .enumerate()
+    {
         let y = side.min.y + (5.0 + i as f32 * 7.0) * u;
         let lw = side.width() * if i == 0 { 0.7 } else { 0.5 };
         let bar = Rect::from_min_size(
@@ -239,7 +275,12 @@ pub(crate) fn miniature(
 }
 
 /// Accent swatches; returns the chosen colour (None in the outer option: the look's own).
-pub fn swatches(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, cur: &str) -> Option<Option<Color32>> {
+pub fn swatches(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    cat: &ddc_ui::Catalog,
+    cur: &str,
+) -> Option<Option<Color32>> {
     let d = 20.0;
     let mut out = None;
     let cur = parse_hex(cur);
@@ -248,13 +289,23 @@ pub fn swatches(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, cur: &str)
         let label = cat.t(&format!("theme.accent.{name}"));
         let resp = resp.on_hover_text(&label);
         let on = cur == Some(c);
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, on, &label));
+        resp.widget_info(|| {
+            egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, on, &label)
+        });
         let p = ui.painter();
         p.circle_filled(r.center(), d / 2.0 - 2.0, c);
         if on {
-            p.circle_stroke(r.center(), d / 2.0 - 0.5, Stroke::new(1.5, th.c("text.primary")));
+            p.circle_stroke(
+                r.center(),
+                d / 2.0 - 0.5,
+                Stroke::new(1.5, th.c("text.primary")),
+            );
         } else if resp.hovered() {
-            p.circle_stroke(r.center(), d / 2.0 - 0.5, Stroke::new(1.0, th.c("border.strong")));
+            p.circle_stroke(
+                r.center(),
+                d / 2.0 - 0.5,
+                Stroke::new(1.0, th.c("border.strong")),
+            );
         }
         if resp.clicked() {
             out = Some(Some(c));
@@ -291,7 +342,11 @@ fn text_step(app: &mut EditorApp, up: bool) {
         .iter()
         .position(|s| (s - cur).abs() < 1e-3)
         .unwrap_or(1);
-    let j = if up { (i + 1).min(TEXT_SIZES.len() - 1) } else { i.saturating_sub(1) };
+    let j = if up {
+        (i + 1).min(TEXT_SIZES.len() - 1)
+    } else {
+        i.saturating_sub(1)
+    };
     app.set_pref(|p| p.text_size = TEXT_SIZES[j]);
 }
 
@@ -357,7 +412,11 @@ mod tests {
             assert!(COMMANDS.contains(&format!("ui.icons.{s}").as_str()), "{s}");
         }
         for l in looks::presets() {
-            assert!(COMMANDS.contains(&format!("ui.look.{}", l.id).as_str()), "{}", l.id);
+            assert!(
+                COMMANDS.contains(&format!("ui.look.{}", l.id).as_str()),
+                "{}",
+                l.id
+            );
         }
         for n in ACCENT_NAMES {
             assert!(COMMANDS.contains(&format!("ui.accent.{n}").as_str()), "{n}");

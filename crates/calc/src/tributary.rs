@@ -28,7 +28,11 @@ pub struct PieceLoad {
 impl PieceLoad {
     /// Total area carried (integral of d plus the point areas).
     pub fn area(&self) -> f64 {
-        let t: f64 = self.trap.iter().map(|t| 0.5 * (t.1 + t.3) * (t.2 - t.0)).sum();
+        let t: f64 = self
+            .trap
+            .iter()
+            .map(|t| 0.5 * (t.1 + t.3) * (t.2 - t.0))
+            .sum();
         t + self.point.iter().map(|p| p.1).sum::<f64>()
     }
 }
@@ -73,7 +77,10 @@ pub fn centroid(r: &[P2]) -> P2 {
 pub fn is_convex(r: &[P2]) -> bool {
     let n = r.len();
     let s = signed_area(r).signum();
-    let scale = r.iter().map(|p| p[0].abs().max(p[1].abs())).fold(1.0, f64::max);
+    let scale = r
+        .iter()
+        .map(|p| p[0].abs().max(p[1].abs()))
+        .fold(1.0, f64::max);
     (0..n).all(|i| {
         let (p, q, w) = (r[i], r[(i + 1) % n], r[(i + 2) % n]);
         let (u, v) = (sub(q, p), sub(w, q));
@@ -96,7 +103,11 @@ fn frames(ps: &[Piece]) -> Vec<Fr> {
         .map(|p| {
             let d = sub(p.b, p.a);
             let len = dot(d, d).sqrt();
-            let t = if len > 0.0 { [d[0] / len, d[1] / len] } else { [1.0, 0.0] };
+            let t = if len > 0.0 {
+                [d[0] / len, d[1] / len]
+            } else {
+                [1.0, 0.0]
+            };
             let n = if ccw { [-t[1], t[0]] } else { [t[1], -t[0]] };
             Fr { o: p.a, t, n, len }
         })
@@ -203,7 +214,11 @@ pub fn one_way(ps: &[Piece], deg: f64) -> Vec<PieceLoad> {
                 };
                 let share = if ps[k].supported { 0.5 } else { 1.0 };
                 // the exit piece is fixed on the interval: its own line gives the length
-                let g = fs.iter().find(|x| x.2 == k).copied().unwrap_or((0.0, 0.0, k));
+                let g = fs
+                    .iter()
+                    .find(|x| x.2 == k)
+                    .copied()
+                    .unwrap_or((0.0, 0.0, k));
                 let l = |x: f64| (g.0 + g.1 * x).max(0.0) * share * ci.abs();
                 out.trap.push((w[0], l(w[0]), w[1], l(w[1])));
             }
@@ -258,7 +273,13 @@ pub fn holes(ps: &[Piece], loads: &mut [PieceLoad], hs: &[Vec<P2>], one: Option<
     let fr = frames(ps);
     let mut lost = 0.0;
     let fns: Vec<Vec<(f64, f64, usize)>> = (0..ps.len())
-        .map(|i| if ps[i].supported { two_way_fns(&fr, ps, i) } else { vec![] })
+        .map(|i| {
+            if ps[i].supported {
+                two_way_fns(&fr, ps, i)
+            } else {
+                vec![]
+            }
+        })
         .collect();
     for h in hs {
         for (p, w) in cells(h, 32) {

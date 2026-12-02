@@ -195,10 +195,7 @@ impl CityView {
             }
             let stand_in = crate::chunks::box_mesh(
                 &if bounds.is_empty() {
-                    Aabb {
-                        min: off,
-                        max: off,
-                    }
+                    Aabb { min: off, max: off }
                 } else {
                     bounds
                 },
@@ -224,7 +221,9 @@ impl CityView {
             base = base.saturating_add(end).saturating_add(1);
         }
         let specs = Arc::new(specs);
-        let pool = (cfg.workers > 0).then(|| Pool::new(cfg.workers, specs.clone())).flatten();
+        let pool = (cfg.workers > 0)
+            .then(|| Pool::new(cfg.workers, specs.clone()))
+            .flatten();
         Self {
             cfg,
             anchor,
@@ -509,10 +508,7 @@ impl CityView {
                 Piece::Level(p, u, k) => {
                     self.cooked(p).units[u as usize].levels[k as usize].triangles
                 }
-                Piece::Full(p, u) => self
-                    .full
-                    .get(&unit_key(p, u))
-                    .map_or(0, |f| f.triangles),
+                Piece::Full(p, u) => self.full.get(&unit_key(p, u)).map_or(0, |f| f.triangles),
             })
             .sum()
     }

@@ -56,7 +56,9 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
     let mut levels: HashMap<i64, String> = HashMap::new();
     if table_exists(m, "level") {
         let mut st = m.sql().prepare("SELECT id, name FROM level").map_err(e)?;
-        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
+        let rows = st
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(e)?;
         for r in rows {
             let (id, n) = r.map_err(e)?;
             levels.insert(id, n);
@@ -69,7 +71,9 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
             .prepare("SELECT kind, ref, guid FROM ext_ref ORDER BY source, guid")
             .map_err(e)?;
         let rows = st
-            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get(2)?)))
+            .query_map([], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get(2)?))
+            })
             .map_err(e)?;
         for r in rows {
             let (k, id, g) = r.map_err(e)?;
@@ -89,7 +93,11 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
             let Some(v) = text(r.get_ref(3).map_err(e)?) else {
                 continue;
             };
-            let head = if unit.is_empty() { key } else { format!("{key} [{unit}]") };
+            let head = if unit.is_empty() {
+                key
+            } else {
+                format!("{key} [{unit}]")
+            };
             props.entry((kind, id)).or_default().push((head, v));
         }
     }
@@ -101,7 +109,9 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
             .prepare("SELECT solid, volume, net_volume, area FROM solid_qty WHERE error IS NULL")
             .map_err(e)?;
         let rows = st
-            .query_map([], |r| Ok((r.get::<_, i64>(0)?, [r.get(1)?, r.get(2)?, r.get(3)?])))
+            .query_map([], |r| {
+                Ok((r.get::<_, i64>(0)?, [r.get(1)?, r.get(2)?, r.get(3)?]))
+            })
             .map_err(e)?;
         for r in rows {
             let (id, q) = r.map_err(e)?;
@@ -155,7 +165,11 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
             }
             if *table == "solid" {
                 if let Some(q) = qty.get(&row.id) {
-                    for (n, v) in [("volume_m3", q[0]), ("net_volume_m3", q[1]), ("area_m2", q[2])] {
+                    for (n, v) in [
+                        ("volume_m3", q[0]),
+                        ("net_volume_m3", q[1]),
+                        ("area_m2", q[2]),
+                    ] {
                         if !cols.iter().any(|c| c == n) {
                             cols.push(n.to_string());
                         }
@@ -239,16 +253,22 @@ mod tests {
     fn csv_has_columns_properties_guid_and_level() {
         let m = Model::open(":memory:").unwrap();
         let db = m.sql();
-        db.execute("INSERT INTO level(id, name, elevation) VALUES (7, 'L1', 0.0)", [])
-            .unwrap();
+        db.execute(
+            "INSERT INTO level(id, name, elevation) VALUES (7, 'L1', 0.0)",
+            [],
+        )
+        .unwrap();
         db.execute(
             "INSERT INTO mesh(id, level, category, name, positions, indices) \
              VALUES (3, 7, 'Footing', 'F, 1', x'00', x'00')",
             [],
         )
         .unwrap();
-        db.execute("INSERT INTO ext_ref VALUES ('ifc','0abcdefghijklmnopqrstu','mesh',3)", [])
-            .unwrap();
+        db.execute(
+            "INSERT INTO ext_ref VALUES ('ifc','0abcdefghijklmnopqrstu','mesh',3)",
+            [],
+        )
+        .unwrap();
         for (k, v, u) in [("Pset.Load", "12.5", "kN"), ("name", "dup", "")] {
             db.execute(
                 "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('mesh',3,?1,?2,?3)",
@@ -259,15 +279,30 @@ mod tests {
         let csv = csv_full(&m).unwrap();
         let head = cells(csv.lines().next().unwrap());
         assert_eq!(&head[..4], &FIXED);
-        let at = |n: &str| head.iter().position(|h| h == n).unwrap_or_else(|| panic!("{n}: {head:?}"));
+        let at = |n: &str| {
+            head.iter()
+                .position(|h| h == n)
+                .unwrap_or_else(|| panic!("{n}: {head:?}"))
+        };
         let row = cells(csv.lines().find(|l| l.starts_with("mesh,3,")).unwrap());
         assert_eq!(row.len(), head.len(), "{row:?}");
         assert_eq!(&row[..4], &["mesh", "3", "L1", "0abcdefghijklmnopqrstu"]);
-        assert_eq!(row[at("mesh.category")], "Footing", "a column named like a fixed one");
+        assert_eq!(
+            row[at("mesh.category")],
+            "Footing",
+            "a column named like a fixed one"
+        );
         assert_eq!(row[at("name")], "F, 1");
         assert_eq!(row[at("Pset.Load [kN]")], "12.5");
-        assert_eq!(row[at("prop:name")], "dup", "a property named like a column");
-        assert!(!head.iter().any(|h| h == "positions"), "blobs stay out: {head:?}");
+        assert_eq!(
+            row[at("prop:name")],
+            "dup",
+            "a property named like a column"
+        );
+        assert!(
+            !head.iter().any(|h| h == "positions"),
+            "blobs stay out: {head:?}"
+        );
         let lvl = cells(csv.lines().find(|l| l.starts_with("level,7,")).unwrap());
         assert_eq!(&lvl[..3], &["level", "7", "L1"]);
         assert_eq!(lvl.len(), head.len());
@@ -287,7 +322,12 @@ mod tests {
             material: "Concrete".into(),
             frame: Frame::default(),
             form: Form::Extrusion {
-                profile: Section::polygon(vec![v2(0.0, 0.0), v2(2.0, 0.0), v2(2.0, 3.0), v2(0.0, 3.0)]),
+                profile: Section::polygon(vec![
+                    v2(0.0, 0.0),
+                    v2(2.0, 0.0),
+                    v2(2.0, 3.0),
+                    v2(0.0, 3.0),
+                ]),
                 start: 0.0,
                 end: 4.0,
             },
@@ -296,7 +336,11 @@ mod tests {
         m.add_solid(&spec).unwrap();
         let csv = csv_full(&m).unwrap();
         let head = cells(csv.lines().next().unwrap());
-        let at = |n: &str| head.iter().position(|h| h == n).unwrap_or_else(|| panic!("{n}: {head:?}"));
+        let at = |n: &str| {
+            head.iter()
+                .position(|h| h == n)
+                .unwrap_or_else(|| panic!("{n}: {head:?}"))
+        };
         let row = cells(csv.lines().find(|l| l.starts_with("solid,")).unwrap());
         let vol: f64 = row[at("volume_m3")].parse().unwrap();
         assert!((vol - 24.0).abs() < 1e-6, "{vol}");

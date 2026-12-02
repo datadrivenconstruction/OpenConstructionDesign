@@ -19,10 +19,14 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     let rows = ed.ix.hint_rows(ed);
     let vals = ed.ix.value_rows(ed);
     let refusal = ed.ix.refusal_text().or_else(|| {
-        offer.as_ref().map(|r| crate::refusals::RefusalText::text(r, &app.sh.cat))
+        offer
+            .as_ref()
+            .map(|r| crate::refusals::RefusalText::text(r, &app.sh.cat))
     });
-    let labels: Vec<String> =
-        offer.as_ref().map(|o| o.fixes.iter().map(|f| fix_label(f, &app.sh.cat)).collect()).unwrap_or_default();
+    let labels: Vec<String> = offer
+        .as_ref()
+        .map(|o| o.fixes.iter().map(|f| fix_label(f, &app.sh.cat)).collect())
+        .unwrap_or_default();
     let mut chosen = None;
     egui::Area::new(egui::Id::new("ix_hint_card"))
         .order(egui::Order::Foreground)
@@ -33,7 +37,10 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                 if let Some(o) = &offer {
                     ui.horizontal_wrapped(|ui| {
                         for (f, l) in o.fixes.iter().zip(&labels) {
-                            if ddc_ui::widgets::Button::secondary(l).show(ui, &app.sh.theme).clicked() {
+                            if ddc_ui::widgets::Button::secondary(l)
+                                .show(ui, &app.sh.theme)
+                                .clicked()
+                            {
                                 chosen = Some(f.clone());
                             }
                         }

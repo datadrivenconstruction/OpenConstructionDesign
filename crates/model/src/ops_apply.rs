@@ -42,9 +42,9 @@ pub struct Receipt {
     pub journal_seq: i64,
 }
 
+use ddc_ops::Code;
 /// Why nothing was applied: the one rejection of the ops crate (stable code, path, refs).
 pub use ddc_ops::Rejection;
-use ddc_ops::Code;
 
 /// Ops lowered between two looks at the stop probe: a stop is seen within a few milliseconds.
 const STOP_EVERY: usize = 16;
@@ -215,7 +215,9 @@ impl Model {
     /// outside a transaction, where a failing op would leave earlier ops on disk.
     pub fn lower_envelope_in_atomic(&mut self, env: &Envelope) -> Result<Receipt, Rejection> {
         if self.db.is_autocommit() {
-            return Err(Rejection::new(Code::Internal).got("lower_envelope_in_atomic: no open transaction"));
+            return Err(
+                Rejection::new(Code::Internal).got("lower_envelope_in_atomic: no open transaction")
+            );
         }
         let snapped = snap_input(env);
         let env = &*snapped;
@@ -237,14 +239,18 @@ impl Model {
     /// accepted mark and the AI provenance) around `lower_envelope_in_atomic`; one undo step.
     pub fn ai_option_apply_ops(&mut self, id: i64) -> Result<Receipt, OptionApplyError> {
         let model = |e: Error| OptionApplyError::Model(e.to_string());
-        let rec = self.ai_option_get(id).map_err(model)?.ok_or(OptionApplyError::Missing)?;
+        let rec = self
+            .ai_option_get(id)
+            .map_err(model)?
+            .ok_or(OptionApplyError::Missing)?;
         if rec.status != OptionStatus::Draft {
             return Err(OptionApplyError::NotDraft(rec.status));
         }
         if self.ai_option_head().map_err(model)? != (rec.base_head, rec.base_stamp) {
             return Err(OptionApplyError::Stale);
         }
-        self.option_lowered(|m, lower| m.ai_option_apply(id, lower)).map(|(r, ())| r)
+        self.option_lowered(|m, lower| m.ai_option_apply(id, lower))
+            .map(|(r, ())| r)
     }
 
     /// [`Model::ai_option_apply_ops`] of a recipe not in this model yet: every gate runs before
@@ -261,7 +267,8 @@ impl Model {
         if self.ai_option_head().map_err(model)? != (rec.base_head, rec.base_stamp) {
             return Err(OptionApplyError::Stale);
         }
-        Envelope::from_json(&rec.envelope).map_err(|e| OptionApplyError::Envelope(e.to_string()))?;
+        Envelope::from_json(&rec.envelope)
+            .map_err(|e| OptionApplyError::Envelope(e.to_string()))?;
         self.option_lowered(|m, lower| m.ai_option_apply_new(rec, lower))
     }
 
@@ -303,7 +310,9 @@ impl Model {
             }
             (Err(_), Some(Err(e))) => Err(e),
             (Err(e), _) => Err(model(e)),
-            (Ok(_), _) => Err(OptionApplyError::Model("option apply gave no receipt".into())),
+            (Ok(_), _) => Err(OptionApplyError::Model(
+                "option apply gave no receipt".into(),
+            )),
         }
     }
 
@@ -372,7 +381,11 @@ fn lower(m: &mut Model, run: &mut Run, op: &Op) -> Result<(), Fail> {
         Op::Grid(g) => grid(m, run, g),
         Op::Material(mo) => material(m, mo),
         Op::Geometry(g) => ops_geo::lower(m, run, g),
-        Op::Pattern { source, pattern, out } => ops_pattern::pattern(m, run, source, pattern, *out),
+        Op::Pattern {
+            source,
+            pattern,
+            out,
+        } => ops_pattern::pattern(m, run, source, pattern, *out),
         Op::Family(f) => ops_pattern::family(m, run, f),
         Op::Type(t) => set::type_op(m, run, t),
         other => Err(unsupported(format!(
@@ -455,7 +468,9 @@ fn same_cat(a: Cat, b: Cat) -> bool {
 
 fn row_exists(db: &Connection, table: &str, id: i64) -> Result<bool, Fail> {
     let hit: Option<i64> = db
-        .query_row(&format!("SELECT 1 FROM {table} WHERE id=?1"), [id], |r| r.get(0))
+        .query_row(&format!("SELECT 1 FROM {table} WHERE id=?1"), [id], |r| {
+            r.get(0)
+        })
         .optional()?;
     Ok(hit.is_some())
 }
@@ -463,8 +478,9 @@ fn row_exists(db: &Connection, table: &str, id: i64) -> Result<bool, Fail> {
 fn resolve(m: &Model, run: &Run, r: &Ref) -> Result<(Cat, i64), Fail> {
     match r {
         Ref::Id { cat, id } => {
-            let t = table(*cat)
-                .ok_or_else(|| unsupported(format!("refs to `{}` are not resolved yet", cat.key())))?;
+            let t = table(*cat).ok_or_else(|| {
+                unsupported(format!("refs to `{}` are not resolved yet", cat.key()))
+            })?;
             if !row_exists(&m.db, t, *id)? {
                 return Err(bad_ref(format!("{} does not exist", r.label())));
             }
@@ -478,14 +494,18 @@ fn resolve(m: &Model, run: &Run, r: &Ref) -> Result<(Cat, i64), Fail> {
         Ref::Name { cat, name } => {
             let t = named_table(*cat)
                 .ok_or_else(|| unsupported(format!("`{}` is not looked up by name", cat.key())))?;
-            let mut st = m.db.prepare(&format!("SELECT id FROM {t} WHERE name=?1 LIMIT 2"))?;
+            let mut st =
+                m.db.prepare(&format!("SELECT id FROM {t} WHERE name=?1 LIMIT 2"))?;
             let ids: Vec<i64> = st
                 .query_map([name], |row| row.get(0))?
                 .collect::<Result<_, _>>()?;
             match ids.as_slice() {
                 [id] => Ok((*cat, *id)),
                 [] => Err(bad_ref(format!("no {} named \"{name}\"", cat.key()))),
-                _ => Err(bad_ref(format!("several {} rows named \"{name}\"", cat.key()))),
+                _ => Err(bad_ref(format!(
+                    "several {} rows named \"{name}\"",
+                    cat.key()
+                ))),
             }
         }
         Ref::Set { name } => Err(unsupported(format!(
@@ -518,7 +538,9 @@ fn targets(m: &Model, run: &Run, t: &Targets) -> Result<Vec<(Cat, i64)>, Fail> {
         Targets::Set { name } => Err(unsupported(format!(
             "selection set `{name}` is not resolved by the executor yet"
         ))),
-        Targets::Filter { .. } => Err(unsupported("filter targets are not resolved by the executor yet")),
+        Targets::Filter { .. } => Err(unsupported(
+            "filter targets are not resolved by the executor yet",
+        )),
     }
 }
 
@@ -653,8 +675,9 @@ fn no_fields<'a>(fields: impl IntoIterator<Item = &'a Field>) -> Result<(), Fail
 /// Create-time wall fields: `bulge`, a plain number (0 = straight axis), and the lean
 /// (`lean` angle, `top_scale` plain number), set right after the wall is made.
 fn wall_create_bulge(m: &Model, fields: &[Field]) -> Result<(f64, Option<crate::Lean>), Fail> {
-    let (shape, rest): (Vec<&Field>, Vec<&Field>) =
-        fields.iter().partition(|f| f.name == "lean" || f.name == "top_scale");
+    let (shape, rest): (Vec<&Field>, Vec<&Field>) = fields
+        .iter()
+        .partition(|f| f.name == "lean" || f.name == "top_scale");
     let lean = set::lean_fields(m, None, &shape)?;
     let (bulge, rest): (Vec<&Field>, Vec<&Field>) =
         rest.into_iter().partition(|f| f.name == "bulge");
@@ -676,40 +699,68 @@ fn wall_bulge_of(bulge: &[&Field]) -> Result<f64, Fail> {
 fn text_of(f: &Field) -> Result<String, Fail> {
     match (f.value.v.as_str(), f.value.unit) {
         (Some(s), None) if !s.trim().is_empty() => Ok(s.to_owned()),
-        _ => Err(bad_value(format!("`{}` needs non-empty text without a unit", f.name))),
+        _ => Err(bad_value(format!(
+            "`{}` needs non-empty text without a unit",
+            f.name
+        ))),
     }
 }
 
 fn length_of(f: &Field) -> Result<f64, Fail> {
     match (f.value.unit, f.value.si()) {
         (Some(u), Some(v)) if u.dim() == Dim::Length && v.is_finite() => Ok(v),
-        _ => Err(bad_value(format!("`{}` needs a length with a unit", f.name))),
+        _ => Err(bad_value(format!(
+            "`{}` needs a length with a unit",
+            f.name
+        ))),
     }
 }
 
 fn level_row(m: &Model, id: i64) -> Result<(String, f64), Fail> {
-    Ok(m.db.query_row("SELECT name, elevation FROM level WHERE id=?1", [id], |r| {
-        Ok((r.get(0)?, r.get(1)?))
-    })?)
+    Ok(m.db
+        .query_row("SELECT name, elevation FROM level WHERE id=?1", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })?)
 }
 
 // ---- ops ----
 
 fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail> {
     match el {
-        NewEl::Wall { level, a, b, height, top, ty, fields } => {
+        NewEl::Wall {
+            level,
+            a,
+            b,
+            height,
+            top,
+            ty,
+            fields,
+        } => {
             if top.is_some() {
-                return Err(unsupported("wall `top` level is not lowered yet; give `height` only"));
+                return Err(unsupported(
+                    "wall `top` level is not lowered yet; give `height` only",
+                ));
             }
             if ops_spline::is_spline(fields) {
-                return ops_spline::create(m, run, slot, level, (a, b), height, ty.as_ref(), fields);
+                return ops_spline::create(
+                    m,
+                    run,
+                    slot,
+                    level,
+                    (a, b),
+                    height,
+                    ty.as_ref(),
+                    fields,
+                );
             }
             let (bulge, lean) = wall_create_bulge(m, fields)?;
             let lv = resolve_as(m, run, level, Cat::Level)?;
             let (_, elev) = level_row(m, lv)?;
             let (pa, pb) = (at_point(a)?, at_point(b)?);
             if (pa[2] - pb[2]).abs() > EPS {
-                return Err(bad_value("wall ends have different z; sloped bases are not supported"));
+                return Err(bad_value(
+                    "wall ends have different z; sloped bases are not supported",
+                ));
             }
             let wall_type = match ty {
                 Some(t) => resolve_as(m, run, t, Cat::WallType)?,
@@ -725,14 +776,24 @@ fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
                 wall_type,
                 offset0: None,
             };
-            let id = if bulge != 0.0 { m.add_arc_wall(&spec, bulge)? } else { m.add_wall(&spec)? };
+            let id = if bulge != 0.0 {
+                m.add_arc_wall(&spec, bulge)?
+            } else {
+                m.add_wall(&spec)?
+            };
             if let Some(l) = lean {
                 m.set_wall_lean(id, l)?;
             }
             run.made(slot, Cat::Wall, id);
             Ok(())
         }
-        NewEl::Opening { host, at, w, h, sill } => {
+        NewEl::Opening {
+            host,
+            at,
+            w,
+            h,
+            sill,
+        } => {
             let wall = resolve_as(m, run, host, Cat::Wall)?;
             let width = w.to_m();
             let along = along_host(m, run, wall, at, width, sill.to_m())?;
@@ -759,15 +820,33 @@ fn default_wall_type(db: &Connection) -> Result<i64, Fail> {
 
 /// Start of the opening along its wall. The wire `along` places the opening centre (a place
 /// is a point), measured from the named end; the model stores the start. `z` is 0 or the sill.
-fn along_host(m: &Model, run: &Run, wall: i64, at: &Place, width: f64, sill: f64) -> Result<f64, Fail> {
+fn along_host(
+    m: &Model,
+    run: &Run,
+    wall: i64,
+    at: &Place,
+    width: f64,
+    sill: f64,
+) -> Result<f64, Fail> {
     match at {
-        Place::OnHost { host, along, from_end, side: _, z } => {
+        Place::OnHost {
+            host,
+            along,
+            from_end,
+            side: _,
+            z,
+        } => {
             if resolve_as(m, run, host, Cat::Wall)? != wall {
-                return Err(bad_ref(format!("placement host {} is not the opening host", host.label())));
+                return Err(bad_ref(format!(
+                    "placement host {} is not the opening host",
+                    host.label()
+                )));
             }
             let z = z.to_m();
             if z.abs() > EPS && (z - sill).abs() > EPS {
-                return Err(bad_value("opening height comes from `sill`; `z` must be 0 or the sill"));
+                return Err(bad_value(
+                    "opening height comes from `sill`; `z` must be 0 or the sill",
+                ));
             }
             let c = along.to_m();
             let centre = match from_end {
@@ -829,7 +908,9 @@ fn set_type(m: &mut Model, run: &mut Run, t: &Targets, to: &Ref) -> Result<(), F
     if !beams.is_empty() {
         m.set_elements_type("beam", &beams, ty)?;
     }
-    run.receipt.changed.extend(all.into_iter().map(|(c, id)| Ref::id(c, id)));
+    run.receipt
+        .changed
+        .extend(all.into_iter().map(|(c, id)| Ref::id(c, id)));
     Ok(())
 }
 
@@ -862,8 +943,11 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
     let (plain, splines) = ops_spline::split_walls(m, &walls)?;
     // openings first: deleting a wall takes its openings with it
     for &id in &openings {
-        let host: i64 = m.db.query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get(0))?;
-        let gone = walls.contains(&host) || m.spline_of_wall(host)?.is_some_and(|s| splines.contains(&s));
+        let host: i64 =
+            m.db.query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get(0))?;
+        let gone = walls.contains(&host)
+            || m.spline_of_wall(host)?
+                .is_some_and(|s| splines.contains(&s));
         if !gone {
             m.delete_opening(id)?;
         }
@@ -903,20 +987,36 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
         let kept = m.shells_on(id)?;
         m.delete_freeform(id)?;
         if !kept.is_empty() {
-            run.receipt.loss.push(format!("freeform {id}: {} roofs and slabs kept as orphans", kept.len()));
+            run.receipt.loss.push(format!(
+                "freeform {id}: {} roofs and slabs kept as orphans",
+                kept.len()
+            ));
         }
     }
-    run.receipt.deleted.extend(all.into_iter().map(|(c, id)| Ref::id(c, id)));
-    run.receipt.deleted.extend(hosted.into_iter().map(|id| Ref::id(Cat::PanelSystem, id)));
+    run.receipt
+        .deleted
+        .extend(all.into_iter().map(|(c, id)| Ref::id(c, id)));
+    run.receipt
+        .deleted
+        .extend(hosted.into_iter().map(|id| Ref::id(Cat::PanelSystem, id)));
     Ok(())
 }
 
-fn transform(m: &mut Model, run: &mut Run, t: &Targets, xf: &Xform, copy: bool) -> Result<(), Fail> {
+fn transform(
+    m: &mut Model,
+    run: &mut Run,
+    t: &Targets,
+    xf: &Xform,
+    copy: bool,
+) -> Result<(), Fail> {
     let refs = targets(m, run, t)?;
     let mut ts = Vec::with_capacity(refs.len());
     for &(cat, id) in &refs {
         ts.push(target_of(cat, id).ok_or_else(|| {
-            unsupported(format!("{} cannot be transformed", Ref::id(cat, id).label()))
+            unsupported(format!(
+                "{} cannot be transformed",
+                Ref::id(cat, id).label()
+            ))
         })?);
     }
     ops_spline::whole(m, &mut ts)?;
@@ -940,9 +1040,15 @@ fn transform(m: &mut Model, run: &mut Run, t: &Targets, xf: &Xform, copy: bool) 
                 vec![]
             }
         }
-        Xform::Rotate { center, axis, angle } => {
+        Xform::Rotate {
+            center,
+            axis,
+            angle,
+        } => {
             if axis.x.abs() > EPS || axis.y.abs() > EPS || axis.z.abs() <= EPS {
-                return Err(unsupported("rotation about a non-vertical axis is not lowered yet"));
+                return Err(unsupported(
+                    "rotation about a non-vertical axis is not lowered yet",
+                ));
             }
             let c = center.to_m();
             let a = angle.to_rad() * axis.z.signum();
@@ -956,14 +1062,20 @@ fn transform(m: &mut Model, run: &mut Run, t: &Targets, xf: &Xform, copy: bool) 
     if copy {
         run.receipt.copied.extend(out.into_iter().map(ref_of));
     } else {
-        run.receipt.changed.extend(refs.into_iter().map(|(c, id)| Ref::id(c, id)));
+        run.receipt
+            .changed
+            .extend(refs.into_iter().map(|(c, id)| Ref::id(c, id)));
     }
     Ok(())
 }
 
 fn level(m: &mut Model, run: &mut Run, l: &LevelOp) -> Result<(), Fail> {
     match l {
-        LevelOp::Create { slot, name, elevation } => {
+        LevelOp::Create {
+            slot,
+            name,
+            elevation,
+        } => {
             if name.trim().is_empty() {
                 return Err(bad_value("level needs a name"));
             }
@@ -987,17 +1099,35 @@ fn level(m: &mut Model, run: &mut Run, l: &LevelOp) -> Result<(), Fail> {
 }
 
 fn material(m: &mut Model, mo: &MaterialOp) -> Result<(), Fail> {
-    let MaterialOp::SetSurface { name, roughness, metallic, opacity, ior } = mo;
+    let MaterialOp::SetSurface {
+        name,
+        roughness,
+        metallic,
+        opacity,
+        ior,
+    } = mo;
     if name.trim().is_empty() {
         return Err(bad_value("material needs a name"));
     }
-    let s = crate::MaterialSurface { roughness: *roughness, metallic: *metallic, opacity: *opacity, ior: *ior };
-    m.set_material_surface(name, &s).map_err(|e| bad_value(e.to_string()))
+    let s = crate::MaterialSurface {
+        roughness: *roughness,
+        metallic: *metallic,
+        opacity: *opacity,
+        ior: *ior,
+    };
+    m.set_material_surface(name, &s)
+        .map_err(|e| bad_value(e.to_string()))
 }
 
 fn grid(m: &mut Model, run: &mut Run, g: &GridOp) -> Result<(), Fail> {
     match g {
-        GridOp::Create { slot, name, a, b, bulge } => {
+        GridOp::Create {
+            slot,
+            name,
+            a,
+            b,
+            bulge,
+        } => {
             let (pa, pb) = (a.to_m(), b.to_m());
             let mut s = GridSpec::line(name, (pa[0], pa[1]), (pb[0], pb[1]));
             s.bulge = *bulge;
@@ -1022,22 +1152,22 @@ fn grid(m: &mut Model, run: &mut Run, g: &GridOp) -> Result<(), Fail> {
     Ok(())
 }
 
-#[path = "ops_set.rs"]
-mod set;
-#[path = "ops_geo.rs"]
-mod ops_geo;
+#[path = "ops_create.rs"]
+mod ops_create;
 #[path = "ops_freeform.rs"]
 mod ops_freeform;
+#[path = "ops_geo.rs"]
+mod ops_geo;
 #[path = "ops_lattice.rs"]
 mod ops_lattice;
 #[path = "ops_member.rs"]
 mod ops_member;
 #[path = "ops_pattern.rs"]
 mod ops_pattern;
-#[path = "ops_create.rs"]
-mod ops_create;
 #[path = "ops_spline.rs"]
 mod ops_spline;
+#[path = "ops_set.rs"]
+mod set;
 #[cfg(test)]
 #[path = "ops_spline_tests.rs"]
 mod spline_tests;

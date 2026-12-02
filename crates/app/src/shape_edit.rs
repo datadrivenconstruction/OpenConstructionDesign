@@ -528,7 +528,11 @@ fn elev_char(c: char, input: &str) -> bool {
 pub fn elev_refused(e: &InputError, t: &str, mark: DecimalMark) -> String {
     let ru = mark == DecimalMark::Comma;
     // one value only: the pair-separator hint of the tool bar does not apply here
-    crate::tr_lang(ru, "host_shape.shape.bad_elev", &[("t", t), ("why", e.text(ru).as_str())])
+    crate::tr_lang(
+        ru,
+        "host_shape.shape.bad_elev",
+        &[("t", t), ("why", e.text(ru).as_str())],
+    )
 }
 
 /// Elevation box text in the project units: a prompt, or the typed text with the unit a bare
@@ -537,13 +541,21 @@ pub fn elev_label(input: &str, u: crate::units::Units, ru: bool) -> String {
     let imperial = u == crate::units::Units::Imperial;
     let t = input.trim();
     if t.is_empty() {
-        let k = if imperial { "host_shape.shape.elev_prompt_in" } else { "host_shape.shape.elev_prompt" };
+        let k = if imperial {
+            "host_shape.shape.elev_prompt_in"
+        } else {
+            "host_shape.shape.elev_prompt"
+        };
         return crate::tr_lang(ru, k, &[]);
     }
     if t.ends_with(|c: char| c.is_alphabetic() || c == '\'' || c == '"') {
         return t.to_string();
     }
-    let k = if imperial { "host_shape.shape.elev_in" } else { "host_shape.shape.elev_mm" };
+    let k = if imperial {
+        "host_shape.shape.elev_in"
+    } else {
+        "host_shape.shape.elev_mm"
+    };
     crate::tr_lang(ru, k, &[("v", t)])
 }
 
@@ -611,7 +623,12 @@ mod tests {
     const RU: DecimalMark = DecimalMark::Comma;
 
     fn square() -> Vec<Vec<V2>> {
-        vec![vec![v2(0.0, 0.0), v2(10.0, 0.0), v2(10.0, 10.0), v2(0.0, 10.0)]]
+        vec![vec![
+            v2(0.0, 0.0),
+            v2(10.0, 0.0),
+            v2(10.0, 10.0),
+            v2(0.0, 10.0),
+        ]]
     }
 
     /// Types `text` into a fresh editor with an explicit language and units, then Enter.
@@ -672,12 +689,19 @@ mod tests {
         ];
         for (t, u, m) in cases {
             let s = typed(t, u, m);
-            assert!(near(s.dz, -0.05), "{t:?} {m:?}: elevation changed to {}", s.dz);
+            assert!(
+                near(s.dz, -0.05),
+                "{t:?} {m:?}: elevation changed to {}",
+                s.dz
+            );
             assert!(near(s.shape.points[0].1, 0.0), "{t:?}: grip changed");
             assert_eq!(s.input, t, "{t:?}: refused text stays for correction");
             let why = s.error.unwrap_or_default();
             let raw = |k: &str| why.contains(&[k, "."].concat());
-            assert!(!why.is_empty() && !raw("host_shape") && !raw("pair_input"), "{why}");
+            assert!(
+                !why.is_empty() && !raw("host_shape") && !raw("pair_input"),
+                "{why}"
+            );
             assert!(why.contains(t), "{t:?}: the hint names the text: {why}");
         }
         // the hint speaks the language of the mark, whatever the UI language is
@@ -685,7 +709,10 @@ mod tests {
         let ru = elev_refused(&InputError::CommaDecimal, "1,5", RU);
         assert_ne!(en, ru);
         assert!(en.is_ascii(), "{en}");
-        assert!(ru.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)), "{ru}");
+        assert!(
+            ru.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)),
+            "{ru}"
+        );
     }
 
     #[test]
@@ -693,7 +720,10 @@ mod tests {
         for ru in [false, true] {
             let mm = elev_label("150", Units::Metric, ru);
             let inch = elev_label("150", Units::Imperial, ru);
-            assert!(mm.starts_with("150") && mm != "150" && mm != inch, "{mm} / {inch}");
+            assert!(
+                mm.starts_with("150") && mm != "150" && mm != inch,
+                "{mm} / {inch}"
+            );
             assert_eq!(elev_label("1'-6\"", Units::Imperial, ru), "1'-6\"");
             assert_eq!(elev_label("300 mm", Units::Imperial, ru), "300 mm");
             let pm = elev_label("", Units::Metric, ru);
@@ -704,7 +734,10 @@ mod tests {
                 assert!(!raw("host_shape"), "raw key: {s}");
             }
         }
-        assert_ne!(elev_label("", Units::Imperial, false), elev_label("", Units::Imperial, true));
+        assert_ne!(
+            elev_label("", Units::Imperial, false),
+            elev_label("", Units::Imperial, true)
+        );
     }
 
     #[test]

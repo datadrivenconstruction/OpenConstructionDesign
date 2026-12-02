@@ -116,9 +116,20 @@ fn parse_layers(s: &str) -> Result<Vec<LayerState>, String> {
 fn item_sig(d: &Drawing) -> u64 {
     let mut h = DefaultHasher::new();
     (&d.name, &d.path, d.level, d.visible, d.halftone).hash(&mut h);
-    [d.unit, d.offset.x, d.offset.y, d.rot].map(f64::to_bits).hash(&mut h);
+    [d.unit, d.offset.x, d.offset.y, d.rot]
+        .map(f64::to_bits)
+        .hash(&mut h);
     for l in &d.layers {
-        (&l.name, l.visible, l.frozen, l.file_color, l.color, l.halftone, l.count).hash(&mut h);
+        (
+            &l.name,
+            l.visible,
+            l.frozen,
+            l.file_color,
+            l.color,
+            l.halftone,
+            l.count,
+        )
+            .hash(&mut h);
     }
     (d.gen, blob::entity_count(&d.u)).hash(&mut h);
     h.finish()
@@ -321,7 +332,9 @@ impl Drawings {
         // the stored bytes stand for the unchanged geometry: no encoding to rewrite it
         let version = self.version;
         for (id, n, geom) in bytes {
-            self.store.blobs.insert(id, ((0, n, version), Arc::new(geom)));
+            self.store
+                .blobs
+                .insert(id, ((0, n, version), Arc::new(geom)));
         }
         notes
     }
@@ -337,7 +350,10 @@ impl Drawings {
             Err(e) => {
                 // the table cannot be read: unbound, so no save can overwrite it
                 eprintln!("drawing store: table not read: {e}");
-                return (ds, vec![(Level::Error, crate::tr("dlg.dw.store.unreadable", &[]))]);
+                return (
+                    ds,
+                    vec![(Level::Error, crate::tr("dlg.dw.store.unreadable", &[]))],
+                );
             }
         };
         ds.store.bound = Some(id);
@@ -496,7 +512,9 @@ fn rows_hash(rows: &[UnderlayRow]) -> u64 {
     rows.len().hash(&mut h);
     for r in rows {
         (&r.name, &r.source, &r.source_hash, r.level).hash(&mut h);
-        [r.unit, r.offset.0, r.offset.1, r.rot].map(f64::to_bits).hash(&mut h);
+        [r.unit, r.offset.0, r.offset.1, r.rot]
+            .map(f64::to_bits)
+            .hash(&mut h);
         (r.visible, r.halftone, &r.layers, r.entities, &r.geom).hash(&mut h);
     }
     h.finish()
@@ -510,7 +528,15 @@ mod tests {
 
     fn placed() -> Drawings {
         let mut ds = Drawings::default();
-        ds.add(&sample_plan(0), "d1", None, 1, None, super::super::Origin::AsIs, v2(2.0, 3.0));
+        ds.add(
+            &sample_plan(0),
+            "d1",
+            None,
+            1,
+            None,
+            super::super::Origin::AsIs,
+            v2(2.0, 3.0),
+        );
         ds
     }
 
@@ -527,8 +553,14 @@ mod tests {
         let (a, b) = (&ds.list[0], &back.list[0]);
         assert_eq!(a.u, b.u);
         assert_eq!(a.layers, b.layers);
-        assert_eq!((a.offset, a.rot, a.unit, a.level), (b.offset, b.rot, b.unit, b.level));
-        assert_eq!((a.visible, a.halftone, &a.name), (b.visible, b.halftone, &b.name));
+        assert_eq!(
+            (a.offset, a.rot, a.unit, a.level),
+            (b.offset, b.rot, b.unit, b.level)
+        );
+        assert_eq!(
+            (a.visible, a.halftone, &a.name),
+            (b.visible, b.halftone, &b.name)
+        );
         assert_eq!(a.bbox(), b.bbox());
         assert!(!b.shown(&b.layers[0].name));
     }
@@ -556,7 +588,10 @@ mod tests {
         for l in [Lang::En, Lang::Ru] {
             let say = in_lang(l);
             let raw = |s: &str| {
-                !s.contains('{') && !s.contains("dlg.dw.") && !s.contains("sqlite") && !s.contains("primitives")
+                !s.contains('{')
+                    && !s.contains("dlg.dw.")
+                    && !s.contains("sqlite")
+                    && !s.contains("primitives")
             };
             for w in [Why::Read, Why::Write] {
                 let m = not_saved_msg(&say, w);
@@ -589,11 +624,17 @@ mod tests {
         let mut ds = placed();
         let h0 = m.change_head();
         assert!(ds.persist(&mut m).unwrap());
-        assert!(m.underlays_written_since(h0), "written as its own change kind");
+        assert!(
+            m.underlays_written_since(h0),
+            "written as its own change kind"
+        );
         assert!(m.changes_since(h0).is_empty(), "not an element change");
         let head = m.change_head();
         ds.touch();
-        assert!(!ds.persist(&mut m).unwrap(), "same content after a version move");
+        assert!(
+            !ds.persist(&mut m).unwrap(),
+            "same content after a version move"
+        );
         assert_eq!(m.change_head(), head);
         assert!(!m.underlays_written_since(head));
     }
@@ -607,7 +648,10 @@ mod tests {
         ds.list[0].layers[0].visible = !ds.list[0].layers[0].visible;
         assert!(ds.persist(&mut m).unwrap());
         assert!(m.underlays_written_since(head));
-        assert_eq!(m.underlays().unwrap()[0].layers, layers_json(&ds.list[0].layers));
+        assert_eq!(
+            m.underlays().unwrap()[0].layers,
+            layers_json(&ds.list[0].layers)
+        );
     }
 
     /// A geometry edit that forgot to move the generation is still written: the list
@@ -648,7 +692,10 @@ mod tests {
         assert_eq!(ds.unsaved_count(), 1);
         ds.list[0].gen = g;
         assert_eq!(ds.watch(), (true, false), "same content as the file");
-        assert!(!ds.persist(&mut m).unwrap(), "same content is not rewritten");
+        assert!(
+            !ds.persist(&mut m).unwrap(),
+            "same content is not rewritten"
+        );
     }
 
     #[test]
@@ -656,7 +703,15 @@ mod tests {
         let m = Model::open(":memory:").unwrap();
         let (mut ds, _) = Drawings::for_model(&m, 1, BlockRules::default());
         assert_eq!(ds.unsaved_count(), 0);
-        ds.add(&sample_plan(0), "d1", None, 1, None, super::super::Origin::AsIs, v2(0.0, 0.0));
+        ds.add(
+            &sample_plan(0),
+            "d1",
+            None,
+            1,
+            None,
+            super::super::Origin::AsIs,
+            v2(0.0, 0.0),
+        );
         assert_eq!(ds.unsaved_count(), 1, "placed, not in the file");
         ds.mark_saved_now();
         assert_eq!(ds.unsaved_count(), 0);

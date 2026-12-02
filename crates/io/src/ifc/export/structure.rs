@@ -42,7 +42,13 @@ fn swept_body(c: &mut Ctx, g: &Geo, ms: &[&Mesh], elev: f64, axis: &FootAxis) ->
                     let sense = if ax.sweep > 0.0 { ".T." } else { ".F." };
                     c.s.add(
                         "IFCTRIMMEDCURVE",
-                        &[r(circle), list(&[p0]), list(&[p1]), s(sense), s(".CARTESIAN.")],
+                        &[
+                            r(circle),
+                            list(&[p0]),
+                            list(&[p1]),
+                            s(sense),
+                            s(".CARTESIAN."),
+                        ],
                     )
                 }
                 _ => {
@@ -66,7 +72,12 @@ fn tess(c: &mut Ctx, g: &Geo, ms: &[&Mesh], elev: f64) -> u32 {
     let sets: Vec<u32> = ms.iter().map(|m| faceset(c, m, elev)).collect();
     c.s.add(
         "IFCSHAPEREPRESENTATION",
-        &[r(g.body_ctx), text("Body"), text("Tessellation"), list(&sets)],
+        &[
+            r(g.body_ctx),
+            text("Body"),
+            text("Tessellation"),
+            list(&sets),
+        ],
     )
 }
 
@@ -172,7 +183,10 @@ pub(super) fn load(model: &Model) -> Result<Bodies, String> {
         if p.mesh.triangles.is_empty() {
             continue;
         }
-        if p.kind == "strip_footing" && !b.axes.contains_key(&p.id) && !b.spline_of.contains_key(&p.id) {
+        if p.kind == "strip_footing"
+            && !b.axes.contains_key(&p.id)
+            && !b.spline_of.contains_key(&p.id)
+        {
             match model.strip_footing_axis(p.id).map_err(|e| e.to_string())? {
                 StripAxis::Arc { a, b: e, bulge } => {
                     b.axes.insert(p.id, FootAxis::Arc(a, e, bulge));
@@ -286,7 +300,11 @@ pub(super) fn export(
     // footings under the pieces of one spline wall: one IfcFooting along the spline
     let mut by_spline: BTreeMap<i64, Vec<&StructBody>> = BTreeMap::new();
     for p in parts {
-        match bodies.spline_of.get(&p.id).filter(|_| p.kind == "strip_footing") {
+        match bodies
+            .spline_of
+            .get(&p.id)
+            .filter(|_| p.kind == "strip_footing")
+        {
             Some(&sid) => by_spline.entry(sid).or_default().push(p),
             None => by_el.entry((p.kind, p.id)).or_default().push(p),
         }
@@ -393,7 +411,9 @@ pub(super) fn export(
         }
     }
     for (sid, ps) in by_spline {
-        let Some(fa) = bodies.spline_axes.get(&sid) else { continue };
+        let Some(fa) = bodies.spline_axes.get(&sid) else {
+            continue;
+        };
         let key = format!("g6/strip_footing_spline/{sid}");
         let ms: Vec<&Mesh> = ps.iter().map(|p| &p.mesh).collect();
         let pds = swept_body(c, g, &ms, elev, fa);
@@ -417,7 +437,16 @@ pub(super) fn export(
             ("GrossVolume", 2, vol),
             ("NetVolume", 2, vol),
         ];
-        qset(c, g, &mut kg, &key, "Qto_FootingBaseQuantities", e, &q, weight);
+        qset(
+            c,
+            g,
+            &mut kg,
+            &key,
+            "Qto_FootingBaseQuantities",
+            e,
+            &q,
+            weight,
+        );
         mats.entry(ps[0].material.clone()).or_default().push(e);
         elems.push(e);
     }
@@ -698,8 +727,16 @@ mod tests {
         // arc band: a trimmed circle; spline band: one footing along the spline, not per piece
         assert_eq!(count(&t, "IFCFOOTING"), 2);
         assert!(t.contains("'Spline strip footing"));
-        assert_eq!(count(&t, "IFCTRIMMEDCURVE"), 1, "only the arc footing's axis");
-        assert_eq!(count(&t, "IFCBSPLINECURVEWITHKNOTS"), 2, "spline wall and its footing");
+        assert_eq!(
+            count(&t, "IFCTRIMMEDCURVE"),
+            1,
+            "only the arc footing's axis"
+        );
+        assert_eq!(
+            count(&t, "IFCBSPLINECURVEWITHKNOTS"),
+            2,
+            "spline wall and its footing"
+        );
         // the spline footing's quantities are the sum of its pieces
         let vol: f64 = ids
             .iter()
@@ -727,8 +764,16 @@ mod tests {
             .filter(|&&i| m.strip_footing(i).unwrap().bulge != 0.0)
             .count();
         assert!(arcs > 0);
-        assert_eq!(count(&t, "IFCTRIMMEDCURVE"), 1 + arcs, "every arc piece on its own arc");
-        assert_eq!(count(&t, "IFCBSPLINECURVEWITHKNOTS"), 1, "only the spline wall");
+        assert_eq!(
+            count(&t, "IFCTRIMMEDCURVE"),
+            1 + arcs,
+            "every arc piece on its own arc"
+        );
+        assert_eq!(
+            count(&t, "IFCBSPLINECURVEWITHKNOTS"),
+            1,
+            "only the spline wall"
+        );
     }
 
     #[test]
@@ -766,7 +811,14 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
         let t = m
-            .add_member_type("CHS", &Shape::Pipe { d: 0.0889, t: 0.005 }, "S355")
+            .add_member_type(
+                "CHS",
+                &Shape::Pipe {
+                    d: 0.0889,
+                    t: 0.005,
+                },
+                "S355",
+            )
             .unwrap();
         let host = Host::Plane {
             ax: Axes::world(),
@@ -800,7 +852,10 @@ mod tests {
             .lines()
             .find(|l| l.contains("=IFCELEMENTASSEMBLY("))
             .unwrap();
-        assert!(asm.contains("'DIAGRID'") && asm.contains(".USERDEFINED."), "{asm}");
+        assert!(
+            asm.contains("'DIAGRID'") && asm.contains(".USERDEFINED."),
+            "{asm}"
+        );
         let id = &asm[..asm.find('=').unwrap()];
         assert_eq!(aggregated(&txt, id), bars + nodes);
         let node = first_args(&txt, "IFCDISCRETEACCESSORY");
@@ -824,7 +879,12 @@ mod tests {
         use ddc_ops::{Actor, Envelope, GeoOp, Group, LatticeHost, LatticeKind, Len, Op, Ref, P3};
         let mut m = Model::open(":memory:").unwrap();
         m.add_level("L1", 0.0).unwrap();
-        let mut env = Envelope::new(Actor::Agent { name: "test".into() }, "grid");
+        let mut env = Envelope::new(
+            Actor::Agent {
+                name: "test".into(),
+            },
+            "grid",
+        );
         let op = GeoOp::Gridshell {
             slot: 0,
             level: Some(Ref::name(ddc_ops::Cat::Level, "L1")),
@@ -843,7 +903,13 @@ mod tests {
             edge: Some("CHS 168.3x8".into()),
             node: Some(Len::mm(200.0)),
         };
-        env.groups.push(Group { id: 1, title: "g".into(), ops: vec![Op::Geometry(op)], depends_on: vec![], why: String::new() });
+        env.groups.push(Group {
+            id: 1,
+            title: "g".into(),
+            ops: vec![Op::Geometry(op)],
+            depends_on: vec![],
+            why: String::new(),
+        });
         m.apply_envelope(&env).unwrap();
         let id = m.gridshells(None).unwrap()[0];
         let bars = m.gridshell_bars(id).unwrap().len();

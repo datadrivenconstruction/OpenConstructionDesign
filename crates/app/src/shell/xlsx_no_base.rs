@@ -37,14 +37,29 @@ pub(super) fn unconfirmed(pv: &XlsxPreview) -> bool {
 /// The warning card; it carries the confirmation only while there is something to write.
 pub(super) fn issue_card(r: &Report) -> IssueCard {
     let n = r.changes.len() + r.props.len();
-    let mut detail = vec![Msg { key: "xlsx_no_base.detail", args: vec![] }];
+    let mut detail = vec![Msg {
+        key: "xlsx_no_base.detail",
+        args: vec![],
+    }];
     let action = if needs_confirm(r) {
-        detail.push(Msg { key: "xlsx_no_base.confirm", args: vec![("n", n.to_string())] });
+        detail.push(Msg {
+            key: "xlsx_no_base.confirm",
+            args: vec![("n", n.to_string())],
+        });
         IssueAction::ConfirmNoBase
     } else {
         IssueAction::None
     };
-    IssueCard { kind: IssueKind::NoBaseline, count: n, title: Msg { key: "xlsx_no_base.title", args: vec![] }, detail, action }
+    IssueCard {
+        kind: IssueKind::NoBaseline,
+        count: n,
+        title: Msg {
+            key: "xlsx_no_base.title",
+            args: vec![],
+        },
+        detail,
+        action,
+    }
 }
 
 /// Paints the card with its tick (nothing for a book with a baseline); never applies.
@@ -90,7 +105,9 @@ pub(super) fn missing_off(ui: &mut egui::Ui, ru: bool) -> egui::Response {
     let label = crate::tr_str(ru, "xlsx_delete.delete_missing");
     let mut off = false;
     let r = ui
-        .add_enabled_ui(false, |ui| ddc_ui::widgets::checkbox(ui, &th, &mut off, label))
+        .add_enabled_ui(false, |ui| {
+            ddc_ui::widgets::checkbox(ui, &th, &mut off, label)
+        })
         .inner;
     r.on_disabled_hover_text(crate::tr_str(ru, "xlsx_delete.no_base_reason"))
 }
@@ -116,7 +133,13 @@ mod tests {
         let lv = ed.level;
         let t = ed
             .model
-            .add_wall_type("ext", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.25 }])
+            .add_wall_type(
+                "ext",
+                &[ddc_model::LayerSpec {
+                    material: "brick".into(),
+                    thickness: 0.25,
+                }],
+            )
             .unwrap();
         let p = [(0., 0.), (6., 0.), (6., 4.), (0., 4.)];
         for k in 0..4 {
@@ -143,12 +166,22 @@ mod tests {
     }
 
     fn walls(ed: &Editor) -> i64 {
-        ed.model.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
+        ed.model
+            .sql()
+            .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+            .unwrap()
     }
 
     fn heights(ed: &Editor) -> Vec<f64> {
-        let mut st = ed.model.sql().prepare("SELECT height FROM wall ORDER BY id").unwrap();
-        st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+        let mut st = ed
+            .model
+            .sql()
+            .prepare("SELECT height FROM wall ORDER BY id")
+            .unwrap();
+        st.query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
     }
 
     /// Values-only copy of `src` as another program saves it: no baseline sheet, the first
@@ -161,9 +194,17 @@ mod tests {
             if name == "Baseline" {
                 continue;
             }
-            let mut g: Vec<Vec<Data>> = wb.worksheet_range(&name).unwrap().rows().map(|r| r.to_vec()).collect();
+            let mut g: Vec<Vec<Data>> = wb
+                .worksheet_range(&name)
+                .unwrap()
+                .rows()
+                .map(|r| r.to_vec())
+                .collect();
             if name == "Walls" {
-                let c = g[0].iter().position(|d| d.to_string() == "height [m]").unwrap();
+                let c = g[0]
+                    .iter()
+                    .position(|d| d.to_string() == "height [m]")
+                    .unwrap();
                 g[1][c] = Data::Float(h);
                 let keep = g.len() - cut;
                 g.truncate(keep);
@@ -211,7 +252,9 @@ mod tests {
         xlsx::export_xlsx(&ed.model, &p).unwrap();
         let pv = XlsxPreview::load(&mut ed.model, &p, false).unwrap();
         assert!(!pv.report.no_base);
-        assert!(issue_cards(&pv.report, false).iter().all(|c| c.kind != IssueKind::NoBaseline));
+        assert!(issue_cards(&pv.report, false)
+            .iter()
+            .all(|c| c.kind != IssueKind::NoBaseline));
         assert!(!unconfirmed(&pv));
         // the control: the same export re-saved without its baseline sheet is flagged
         let (_, nb) = no_base_preview("with_nb", false, 0);
@@ -224,7 +267,11 @@ mod tests {
         assert!(pv.report.no_base);
         assert_eq!(pv.report.counts().changed, 1, "{:?}", pv.report.changes);
         let cards = issue_cards(&pv.report, pv.delete_missing);
-        assert_eq!(cards[0].kind, IssueKind::NoBaseline, "the warning comes first");
+        assert_eq!(
+            cards[0].kind,
+            IssueKind::NoBaseline,
+            "the warning comes first"
+        );
         assert_eq!(cards[0].action, IssueAction::ConfirmNoBase);
         assert!(unconfirmed(&pv));
         let (h0, ops) = (hash(&ed), ed.model.op_top().ok());
@@ -235,7 +282,10 @@ mod tests {
         assert_eq!(pv.report.counts().changed, 1, "the preview stays whole");
         confirm(&mut pv);
         assert!(!unconfirmed(&pv));
-        assert!(matches!(apply_preview(&mut ed, &mut pv, xlsx::Units::Metric, Lang::En), Ok(Applied::Done { .. })));
+        assert!(matches!(
+            apply_preview(&mut ed, &mut pv, xlsx::Units::Metric, Lang::En),
+            Ok(Applied::Done { .. })
+        ));
         assert_ne!(hash(&ed), h0);
         assert!((heights(&ed)[0] - 3.5).abs() < 1e-9);
         // one undo step takes it back
@@ -270,13 +320,23 @@ mod tests {
         assert!(pv.report.deletions.is_empty());
         let n = walls(&ed);
         confirm(&mut pv);
-        assert!(matches!(apply_preview(&mut ed, &mut pv, xlsx::Units::Metric, Lang::En), Ok(Applied::Done { .. })));
-        assert_eq!(walls(&ed), n, "rows missing from the book stay in the model");
+        assert!(matches!(
+            apply_preview(&mut ed, &mut pv, xlsx::Units::Metric, Lang::En),
+            Ok(Applied::Done { .. })
+        ));
+        assert_eq!(
+            walls(&ed),
+            n,
+            "rows missing from the book stay in the model"
+        );
     }
 
     #[test]
     fn unchanged_book_without_baseline_warns_but_asks_nothing() {
-        let mut r = Report { no_base: true, ..Default::default() };
+        let mut r = Report {
+            no_base: true,
+            ..Default::default()
+        };
         assert!(!needs_confirm(&r));
         let c = issue_card(&r);
         assert_eq!((c.action, c.detail.len()), (IssueAction::None, 1));
@@ -291,10 +351,17 @@ mod tests {
         for ru in [false, true] {
             for m in std::iter::once(&c.title).chain(c.detail.iter()) {
                 let t = m.text(ru);
-                assert!(!t.is_empty() && !t.contains('{') && t != m.key, "{} ru={ru}: {t}", m.key);
+                assert!(
+                    !t.is_empty() && !t.contains('{') && t != m.key,
+                    "{} ru={ru}: {t}",
+                    m.key
+                );
             }
             let t = crate::tr_lang(ru, "xlsx_no_base.confirm_first", &[]);
-            assert!(!t.is_empty() && t != "xlsx_no_base.confirm_first", "ru={ru}");
+            assert!(
+                !t.is_empty() && t != "xlsx_no_base.confirm_first",
+                "ru={ru}"
+            );
         }
         assert_ne!(c.title.text(true), c.title.text(false));
     }
@@ -302,7 +369,10 @@ mod tests {
     #[test]
     fn card_paints_headless_and_the_tick_binds_to_the_report() {
         let (_, mut pv) = no_base_preview("paint", false, 0);
-        let mut th = ddc_ui::Theme::new(ddc_ui::theme::Mode::Light, ddc_ui::theme::Density::Comfortable);
+        let mut th = ddc_ui::Theme::new(
+            ddc_ui::theme::Mode::Light,
+            ddc_ui::theme::Density::Comfortable,
+        );
         let cx = egui::Context::default();
         let _ = cx.run(Default::default(), |c| {
             th.apply(c);
@@ -315,7 +385,10 @@ mod tests {
         let _ = cx.run(Default::default(), |c| {
             egui::CentralPanel::default().show(c, |ui| card(ui, &mut pv, true));
         });
-        assert!(!unconfirmed(&pv), "a painted tick stays for the same report");
+        assert!(
+            !unconfirmed(&pv),
+            "a painted tick stays for the same report"
+        );
     }
 
     #[test]
@@ -326,19 +399,33 @@ mod tests {
         pv.reload(&mut ed.model);
         pv.rev = ed.content_snap();
         assert!(pv.report.no_base && pv.delete_missing);
-        assert!(pv.report.removed_count() > 0, "the model has elements without a row");
-        assert!(!effective_delete(&pv), "no baseline: deletion is never in effect");
+        assert!(
+            pv.report.removed_count() > 0,
+            "the model has elements without a row"
+        );
+        assert!(
+            !effective_delete(&pv),
+            "no baseline: deletion is never in effect"
+        );
         assert_eq!(pv.report.counts().deleted, 0);
         assert!(pv.report.deletions.is_empty() && !deletes_without_base(&pv.report));
         let dm = effective_delete(&pv);
-        assert!(issue_cards(&pv.report, dm).iter().all(|c| c.action != IssueAction::ConfirmMass));
+        assert!(issue_cards(&pv.report, dm)
+            .iter()
+            .all(|c| c.action != IssueAction::ConfirmMass));
         assert!(!crate::shell::xlsx_gate::plain_tick(&pv.report, dm));
         assert_eq!(crate::shell::xlsx_gate::ticks(&pv.report, dm), 0);
         let n = walls(&ed);
         confirm(&mut pv);
-        assert!(matches!(apply_preview(&mut ed, &mut pv, xlsx::Units::Metric, Lang::En), Ok(Applied::Done { .. })));
+        assert!(matches!(
+            apply_preview(&mut ed, &mut pv, xlsx::Units::Metric, Lang::En),
+            Ok(Applied::Done { .. })
+        ));
         assert_eq!(walls(&ed), n, "nothing is deleted");
-        assert!((heights(&ed)[0] - 3.5).abs() < 1e-9, "the other changes still apply");
+        assert!(
+            (heights(&ed)[0] - 3.5).abs() < 1e-9,
+            "the other changes still apply"
+        );
     }
 
     /// Context with the named font weights bound: a bare one panics on kit text.
@@ -358,9 +445,17 @@ mod tests {
     }
 
     /// One frame of `missing_off`; the response's (enabled, clicked, rect) and painted texts.
-    fn off_frame(ctx: &egui::Context, r: &Report, ru: bool, events: Vec<egui::Event>) -> (Option<(bool, bool, egui::Rect)>, Vec<String>) {
+    fn off_frame(
+        ctx: &egui::Context,
+        r: &Report,
+        ru: bool,
+        events: Vec<egui::Event>,
+    ) -> (Option<(bool, bool, egui::Rect)>, Vec<String>) {
         let mut got = None;
-        let raw = egui::RawInput { events, ..Default::default() };
+        let raw = egui::RawInput {
+            events,
+            ..Default::default()
+        };
         let out = ctx.run(raw, |cx| {
             egui::CentralPanel::default().show(cx, |ui| {
                 got = off_shown(r)
@@ -375,9 +470,19 @@ mod tests {
 
     #[test]
     fn delete_missing_is_disabled_with_a_reason_headless_en_ru() {
-        let gone = vec![xlsx::Removed { sheet: "Walls".into(), id: 3 }];
-        let nb = Report { no_base: true, removed: gone.clone(), ..Default::default() };
-        let base = Report { removed: gone, ..Default::default() };
+        let gone = vec![xlsx::Removed {
+            sheet: "Walls".into(),
+            id: 3,
+        }];
+        let nb = Report {
+            no_base: true,
+            removed: gone.clone(),
+            ..Default::default()
+        };
+        let base = Report {
+            removed: gone,
+            ..Default::default()
+        };
         for ru in [false, true] {
             let ctx = font_ctx();
             let (got, t) = off_frame(&ctx, &nb, ru, vec![]);
@@ -393,16 +498,28 @@ mod tests {
                 pressed,
                 modifiers: Default::default(),
             };
-            let (got, _) = off_frame(&ctx, &nb, ru, vec![egui::Event::PointerMoved(at), press(true)]);
+            let (got, _) = off_frame(
+                &ctx,
+                &nb,
+                ru,
+                vec![egui::Event::PointerMoved(at), press(true)],
+            );
             assert_eq!(got.map(|g| g.1), Some(false));
             let (got, _) = off_frame(&ctx, &nb, ru, vec![press(false)]);
             assert_eq!(got.map(|g| (g.0, g.1)), Some((false, false)), "ru={ru}");
             // a book with a baseline keeps its own toggle; an unchanged one shows nothing
             assert!(off_frame(&ctx, &base, ru, vec![]).0.is_none());
-            let empty = Report { no_base: true, ..Default::default() };
+            let empty = Report {
+                no_base: true,
+                ..Default::default()
+            };
             assert!(off_frame(&ctx, &empty, ru, vec![]).0.is_none());
         }
-        for key in ["xlsx_delete.delete_missing", "xlsx_delete.not_removed", "xlsx_delete.no_base_reason"] {
+        for key in [
+            "xlsx_delete.delete_missing",
+            "xlsx_delete.not_removed",
+            "xlsx_delete.no_base_reason",
+        ] {
             let (en, ru) = (crate::tr_str(false, key), crate::tr_str(true, key));
             assert!(en != key && ru != key && en != ru, "{key}");
         }
@@ -447,7 +564,10 @@ mod tests {
         xlsx::export_xlsx(&ed.model, &src).unwrap();
         // since the export one wall went and one came: 4 exported, 3 of them are left
         let q = |s: &str| -> i64 { ed.model.sql().query_row(s, [], |r| r.get(0)).unwrap() };
-        let (first, t) = (q("SELECT MIN(id) FROM wall"), q("SELECT MIN(wtype) FROM wall"));
+        let (first, t) = (
+            q("SELECT MIN(id) FROM wall"),
+            q("SELECT MIN(wtype) FROM wall"),
+        );
         ed.model.delete_wall(first).unwrap();
         let spec = ddc_model::WallSpec {
             a: (0., 9.),
@@ -469,14 +589,24 @@ mod tests {
         });
         let pv = XlsxPreview::load(&mut ed.model, &p, true).unwrap();
         assert!(!pv.report.no_base, "{:?}", pv.report);
-        let want = [xlsx::SheetIssue::new("Walls", xlsx::SheetIssueKind::Empty, 3)];
+        let want = [xlsx::SheetIssue::new(
+            "Walls",
+            xlsx::SheetIssueKind::Empty,
+            3,
+        )];
         assert_eq!(pv.report.sheet_issues, want);
         assert!(pv.report.removed.is_empty() && pv.report.counts().deleted == 0);
         let cards = issue_cards(&pv.report, true);
-        let c = cards.iter().find(|c| c.kind == IssueKind::EmptySheets).expect("an empty sheet");
+        let c = cards
+            .iter()
+            .find(|c| c.kind == IssueKind::EmptySheets)
+            .expect("an empty sheet");
         for ru in [false, true] {
             let t = c.detail[0].text(ru);
-            assert!(t.contains("Walls") && t.contains('3') && !t.contains('4'), "ru={ru}: {t}");
+            assert!(
+                t.contains("Walls") && t.contains('3') && !t.contains('4'),
+                "ru={ru}: {t}"
+            );
         }
         assert_eq!(walls(&ed), 4);
     }
@@ -514,7 +644,10 @@ mod tests {
         let p = d.join("book.xlsx");
         rewritten(&src, &p, |name, g| {
             if name == "Info" {
-                g.retain(|r| !r.first().is_some_and(|k| cut.contains(&k.to_string().as_str())));
+                g.retain(|r| {
+                    !r.first()
+                        .is_some_and(|k| cut.contains(&k.to_string().as_str()))
+                });
             }
             name != "Baseline" && name != "Curtain walls"
         });
@@ -526,9 +659,15 @@ mod tests {
     #[test]
     fn a_book_older_than_the_curtain_sheet_does_not_miss_it() {
         let cards = without_curtains("old97", &["sheets", "revision"]);
-        assert!(cards.iter().all(|c| c.kind != IssueKind::MissingSheets), "{cards:?}");
+        assert!(
+            cards.iter().all(|c| c.kind != IssueKind::MissingSheets),
+            "{cards:?}"
+        );
         for ru in [false, true] {
-            for m in cards.iter().flat_map(|c| std::iter::once(&c.title).chain(&c.detail)) {
+            for m in cards
+                .iter()
+                .flat_map(|c| std::iter::once(&c.title).chain(&c.detail))
+            {
                 assert!(!m.text(ru).contains("Curtain"), "ru={ru}: {}", m.text(ru));
             }
         }
@@ -539,7 +678,10 @@ mod tests {
         // a current book lists its sheets; an older one with a revision row came after curtains
         for (tag, cut) in [("cur97", &[][..]), ("rev97", &["sheets"][..])] {
             let cards = without_curtains(tag, cut);
-            let c = cards.iter().find(|c| c.kind == IssueKind::MissingSheets).expect(tag);
+            let c = cards
+                .iter()
+                .find(|c| c.kind == IssueKind::MissingSheets)
+                .expect(tag);
             assert_eq!(c.count, 1, "{tag}");
             for ru in [false, true] {
                 let t = c.detail[0].text(ru);

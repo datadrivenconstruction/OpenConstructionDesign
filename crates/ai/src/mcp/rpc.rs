@@ -301,12 +301,20 @@ fn busy(lang: &str) -> ToolOutcome {
 fn agent_lang(head: &Head, params: &J) -> &'static str {
     match params["_meta"]["lang"].as_str() {
         Some(tag) => crate::refusal::lang(tag),
-        None => head.get("accept-language").map_or("en", crate::refusal::lang_of_header),
+        None => head
+            .get("accept-language")
+            .map_or("en", crate::refusal::lang_of_header),
     }
 }
 
 /// A client that stops waiting takes the call back; once the worker holds it, its answer counts.
-fn run_tool(shared: &Shared, client: String, name: String, args: J, lang: &'static str) -> ToolOutcome {
+fn run_tool(
+    shared: &Shared,
+    client: String,
+    name: String,
+    args: J,
+    lang: &'static str,
+) -> ToolOutcome {
     let (tx, rx) = mpsc::channel();
     let gate = CallGate::new(shared.revoked_flag());
     if shared
@@ -362,7 +370,14 @@ pub(crate) fn outcome_result(out: ToolOutcome) -> Map<String, J> {
     body
 }
 
-fn call_tool(shared: &Shared, id: &J, era: Era, client: String, params: &J, lang: &'static str) -> Resp {
+fn call_tool(
+    shared: &Shared,
+    id: &J,
+    era: Era,
+    client: String,
+    params: &J,
+    lang: &'static str,
+) -> Resp {
     let Some(name) = params["name"].as_str() else {
         return err(
             if era == Era::Modern { 400 } else { 200 },
@@ -456,7 +471,9 @@ pub(crate) fn dispatch(shared: &Shared, head: &Head, body: &[u8]) -> Resp {
                     shared.note_client(&client);
                     list_tools(id, era)
                 }
-                "tools/call" => call_tool(shared, id, era, client, params, agent_lang(head, params)),
+                "tools/call" => {
+                    call_tool(shared, id, era, client, params, agent_lang(head, params))
+                }
                 "resources/list" => {
                     shared.note_client(&client);
                     list_resources(id, era)
@@ -488,7 +505,9 @@ pub(crate) fn dispatch(shared: &Shared, head: &Head, body: &[u8]) -> Resp {
                     shared.note_client(&client);
                     list_tools(id, era)
                 }
-                "tools/call" => call_tool(shared, id, era, client, params, agent_lang(head, params)),
+                "tools/call" => {
+                    call_tool(shared, id, era, client, params, agent_lang(head, params))
+                }
                 "resources/list" => {
                     shared.note_client(&client);
                     list_resources(id, era)

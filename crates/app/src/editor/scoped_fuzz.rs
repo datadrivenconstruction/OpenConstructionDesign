@@ -56,7 +56,9 @@ fn fixture(cut: bool) -> Fix {
         ]
     };
     let t1 = ed.model.add_wall_type("F thin", &layers(0.1, 0.1)).unwrap();
-    ed.model.add_wall_type("F thick", &layers(0.3, 0.2)).unwrap();
+    ed.model
+        .add_wall_type("F thick", &layers(0.3, 0.2))
+        .unwrap();
     ed.model.add_wall_type("F mid", &layers(0.15, 0.1)).unwrap();
     let other = ed.model.add_level("L2", 3.0).unwrap();
     let mut ids = vec![];
@@ -137,8 +139,10 @@ fn fixture(cut: bool) -> Fix {
     ed.reload().unwrap();
     // the first op after a load regenerates everything (and keys the level cache)
     let w = ids[2];
-    ed.run_op(OpFn(Arc::new(move |m: &mut Model| set(m, w, |s| s.height = 3.0))))
-        .unwrap();
+    ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+        set(m, w, |s| s.height = 3.0)
+    })))
+    .unwrap();
     Fix { ed, ids, spare }
 }
 
@@ -203,9 +207,11 @@ pub(super) fn scene_fp(sc: &ddc_render::Scene, targets: &[impl std::fmt::Debug])
         .collect();
     for i in &sc.instanced {
         let p = hash(&i.proto);
-        out.extend(i.inst.iter().map(|q| {
-            format!("{} {p:016x} {:?}", element_key(q.element, targets), q.m)
-        }));
+        out.extend(
+            i.inst
+                .iter()
+                .map(|q| format!("{} {p:016x} {:?}", element_key(q.element, targets), q.m)),
+        );
     }
     out.sort();
     out
@@ -302,7 +308,11 @@ fn drive_with(
             continue;
         }
         scoped += hits() - h;
-        check_with(ed, &format!("seed {seed} step {step} kind {kind} wall {id}"), scene);
+        check_with(
+            ed,
+            &format!("seed {seed} step {step} kind {kind} wall {id}"),
+            scene,
+        );
     }
     (scoped, refused)
 }
@@ -362,7 +372,11 @@ fn scoped_hits_counted() {
             set(m, id, |s| s.height = v)
         })))
         .unwrap();
-        assert_eq!(hits(), h + 1, "height edit of wall {id} is one scoped reload");
+        assert_eq!(
+            hits(),
+            h + 1,
+            "height edit of wall {id} is one scoped reload"
+        );
         let h = hits();
         f.ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
             set(m, id, |s| s.a = (s.a.0 + 0.5, s.a.1))

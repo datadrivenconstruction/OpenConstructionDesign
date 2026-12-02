@@ -69,7 +69,9 @@ fn round_trip(f: &Form, fr: &Frame, schema: Schema, units: Units) {
     assert_eq!(back.parts[0].rgb, Some([200, 40, 30]));
     let q = gsolid::quantities(f).unwrap().volume;
     let m = recognize(b);
-    let v = m.volume().unwrap_or_else(|| panic!("not recognised: {m:?}"));
+    let v = m
+        .volume()
+        .unwrap_or_else(|| panic!("not recognised: {m:?}"));
     assert!((v - q).abs() <= 1e-3 * q, "exact {v} vs {q}");
     let (ms, _) = read_bytes(text.as_bytes(), "rt", None).unwrap();
     let mv = mesh_volume(&ms);
@@ -150,7 +152,10 @@ fn assembly_keeps_names_placements_and_colours() {
                     ..Ax3::WORLD
                 },
                 part: None,
-                children: vec![Node::leaf("slab B", rot, 0), Node::leaf("spindle", Ax3::WORLD, 1)],
+                children: vec![
+                    Node::leaf("slab B", rot, 0),
+                    Node::leaf("spindle", Ax3::WORLD, 1),
+                ],
             },
         ],
     };
@@ -197,10 +202,15 @@ fn nurbs_sheet_round_trip() {
     assert!(text.contains("RATIONAL_B_SPLINE_SURFACE"));
     assert!(text.contains("SHELL_BASED_SURFACE_MODEL"));
     let (back, _) = read_exact(text.as_bytes()).unwrap();
-    let Mapped::Sheets(got) = recognize(&back.parts[0].body) else { panic!("not sheets") };
+    let Mapped::Sheets(got) = recognize(&back.parts[0].body) else {
+        panic!("not sheets")
+    };
     assert_eq!(got.len(), 1);
     let g = &got[0];
-    assert_eq!((g.nu(), g.nv(), g.deg_u(), g.deg_v()), (s.nu(), s.nv(), s.deg_u(), s.deg_v()));
+    assert_eq!(
+        (g.nu(), g.nv(), g.deg_u(), g.deg_v()),
+        (s.nu(), s.nv(), s.deg_u(), s.deg_v())
+    );
     for (a, b) in g.ctrl().iter().zip(s.ctrl()) {
         assert!((*a - *b).len() < 1e-9);
     }
@@ -241,7 +251,12 @@ fn sweep_round_trips() {
 
 #[test]
 fn blend_round_trip() {
-    swept_round_trip(&square_to_circle(), &tilted(), Schema::Ap214, Units::Millimetre);
+    swept_round_trip(
+        &square_to_circle(),
+        &tilted(),
+        Schema::Ap214,
+        Units::Millimetre,
+    );
 }
 
 #[test]

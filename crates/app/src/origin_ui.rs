@@ -27,7 +27,9 @@ pub fn read(ed: &Editor, kind: &str, id: i64) -> Origin {
         let edited = m.recipe_held(rid).is_ok_and(|h| h.edited.contains(&key));
         Some((r.name, key, edited))
     });
-    let srcs = m.value_srcs_of(&[(kind.to_string(), id)]).unwrap_or_default();
+    let srcs = m
+        .value_srcs_of(&[(kind.to_string(), id)])
+        .unwrap_or_default();
     let ai: Vec<_> = srcs.iter().filter(|(_, s)| s.kind.by_ai()).collect();
     Origin {
         recipe,
@@ -45,7 +47,9 @@ pub fn made_line(o: &Origin, ru: bool) -> String {
     }
     let Some(made) = &o.made else {
         return match &o.import {
-            Some((src, _)) if !src.is_empty() => crate::tr_lang(ru, "origin.import_file", &[("file", src)]),
+            Some((src, _)) if !src.is_empty() => {
+                crate::tr_lang(ru, "origin.import_file", &[("file", src)])
+            }
             Some(_) => t("origin.import"),
             None => t("origin.unknown"),
         };
@@ -62,12 +66,18 @@ pub fn made_line(o: &Origin, ru: bool) -> String {
 }
 
 pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
-    let Some((kind, id)) = ed.selection.first().and_then(|s| crate::phase_ui::sel_ref(*s)) else {
+    let Some((kind, id)) = ed
+        .selection
+        .first()
+        .and_then(|s| crate::phase_ui::sel_ref(*s))
+    else {
         return;
     };
     let rk = ed.cache_key();
     let ck = egui::Id::new(("ddc.props.origin", kind, id));
-    let hit = ui.data(|d| d.get_temp::<((u64, u64), Origin)>(ck)).filter(|c| c.0 == rk);
+    let hit = ui
+        .data(|d| d.get_temp::<((u64, u64), Origin)>(ck))
+        .filter(|c| c.0 == rk);
     let o = match hit {
         Some(c) => c.1,
         None => {
@@ -88,13 +98,21 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     crate::ui_kit::props(ui, "sel.origin", |ui| {
         crate::ui_kit::kv(ui, crate::tr_str(ru, "origin.made_by"), made.clone());
         if let Some(m) = &o.made {
-            let what = m.ai_text.as_deref().or(m.title.as_deref()).unwrap_or_default();
+            let what = m
+                .ai_text
+                .as_deref()
+                .or(m.title.as_deref())
+                .unwrap_or_default();
             let first = what.lines().next().unwrap_or_default().trim();
             if !first.is_empty() {
                 crate::ui_kit::kv(ui, crate::tr_str(ru, "origin.request"), first.to_string());
             }
             if let Some(at) = m.ai_at {
-                crate::ui_kit::kv(ui, crate::tr_str(ru, "origin.at"), crate::source_ui::date(at));
+                crate::ui_kit::kv(
+                    ui,
+                    crate::tr_str(ru, "origin.at"),
+                    crate::source_ui::date(at),
+                );
             }
         }
         if let Some((_, guid)) = &o.import {
@@ -113,7 +131,11 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     if n > 0 {
         let (sn, so) = (n.to_string(), open.to_string());
         let msg = crate::tr_lang(ru, "origin.ai_values", &[("n", &sn), ("open", &so)]);
-        let color = if open > 0 { th.c("warning") } else { crate::ui_kit::weak(ui) };
+        let color = if open > 0 {
+            th.c("warning")
+        } else {
+            crate::ui_kit::weak(ui)
+        };
         ui.label(th.rich(Role::Caption, &msg).color(color));
     }
 }
@@ -145,7 +167,10 @@ mod tests {
 
     #[test]
     fn each_actor_has_its_own_line_in_both_languages() {
-        let ai = Actor::Ai { session: "s".into(), model: "m1".into() };
+        let ai = Actor::Ai {
+            session: "s".into(),
+            model: "m1".into(),
+        };
         for ru in [false, true] {
             let lines: Vec<String> = [Some(ai.clone()), Some(Actor::User), Some(Actor::Xlsx), None]
                 .into_iter()

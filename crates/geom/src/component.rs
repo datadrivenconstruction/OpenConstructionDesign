@@ -40,6 +40,8 @@ pub mod define;
 #[cfg(test)]
 mod define_tests;
 pub mod doc;
+#[cfg(test)]
+mod doc_diff_tests;
 pub mod expr;
 pub mod ext;
 #[cfg(test)]
@@ -58,8 +60,6 @@ pub mod rig;
 mod tests;
 pub mod thumb;
 pub mod validate;
-#[cfg(test)]
-mod doc_diff_tests;
 #[cfg(test)]
 mod validate_tests;
 
@@ -307,15 +307,35 @@ pub enum Profile {
 }
 
 /// Solid statements; `Family::parse` routes exactly these to `solid`.
-pub(crate) const SOLID_HEADS: &[&str] =
-    &["extrude", "revolve", "sweep", "blend", "mesh", "feature", "plant"];
+pub(crate) const SOLID_HEADS: &[&str] = &[
+    "extrude", "revolve", "sweep", "blend", "mesh", "feature", "plant",
+];
 
 /// Core statement heads `Family::parse` accepts (besides `ext::STMTS`); any other head is
 /// rejected before the match, so this list and the parser cannot diverge.
 pub(crate) const HEADS: &[&str] = &[
-    "family", "category", "host", "ifc", "param", "ref", "type", "symbol", "limit", "ddcf",
-    "version", "uid", "kind", "status", "connector", "extrude", "revolve", "sweep", "blend", "mesh",
-    "feature", "plant",
+    "family",
+    "category",
+    "host",
+    "ifc",
+    "param",
+    "ref",
+    "type",
+    "symbol",
+    "limit",
+    "ddcf",
+    "version",
+    "uid",
+    "kind",
+    "status",
+    "connector",
+    "extrude",
+    "revolve",
+    "sweep",
+    "blend",
+    "mesh",
+    "feature",
+    "plant",
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -961,7 +981,9 @@ impl Family {
                     f.draft = match rest {
                         "draft" => true,
                         "released" => false,
-                        o => return Err(pe(format!("status must be draft or released, not '{o}'"))),
+                        o => {
+                            return Err(pe(format!("status must be draft or released, not '{o}'")))
+                        }
                     }
                 }
                 "connector" => {
@@ -1371,7 +1393,13 @@ impl Solid {
             }
             Shape::Mesh { scale, .. } => scale.iter().flatten().collect(),
             Shape::Feature { .. } => vec![],
-            Shape::Plant { form, dims, leaf, seed, .. } => {
+            Shape::Plant {
+                form,
+                dims,
+                leaf,
+                seed,
+                ..
+            } => {
                 let mut v: Vec<&Expr> = dims.iter().collect();
                 v.extend([form, leaf, seed]);
                 v
@@ -1523,7 +1551,10 @@ impl PlantClauses {
     fn set(&mut self, w: &str, a: &str) -> Result<(), String> {
         match w {
             "part" => {
-                self.organ = Some(plant::Organ::from_name(a).ok_or("part() is wood, foliage, shade, light or streak")?)
+                self.organ = Some(
+                    plant::Organ::from_name(a)
+                        .ok_or("part() is wood, foliage, shade, light or streak")?,
+                )
             }
             "form" => {
                 self.form = Some(match plant::Form::from_name(a) {

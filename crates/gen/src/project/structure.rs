@@ -21,7 +21,10 @@ pub struct TypeDef {
 impl TypeDef {
     /// Layers of a type of this thickness, m.
     pub fn layers_at(&self, thickness: f64) -> Vec<(String, f64)> {
-        self.layers.iter().map(|(m, s)| (m.clone(), s * thickness)).collect()
+        self.layers
+            .iter()
+            .map(|(m, s)| (m.clone(), s * thickness))
+            .collect()
     }
 }
 
@@ -37,7 +40,12 @@ pub struct System {
     pub column_material: String,
 }
 
-pub const ROLES: [WallRole; 4] = [WallRole::Exterior, WallRole::Party, WallRole::Corridor, WallRole::Partition];
+pub const ROLES: [WallRole; 4] = [
+    WallRole::Exterior,
+    WallRole::Party,
+    WallRole::Corridor,
+    WallRole::Partition,
+];
 const ROLE_KEYS: [&str; 4] = ["exterior", "party", "corridor", "partition"];
 
 impl System {
@@ -52,14 +60,23 @@ impl System {
 }
 
 fn type_def(v: &J, at: &str) -> TypeDef {
-    let name = v["name"].as_str().unwrap_or_else(|| panic!("structure.json {at}.name")).to_string();
+    let name = v["name"]
+        .as_str()
+        .unwrap_or_else(|| panic!("structure.json {at}.name"))
+        .to_string();
     let layers: Vec<(String, f64)> = v["layers"]
         .as_array()
         .unwrap_or_else(|| panic!("structure.json {at}.layers"))
         .iter()
         .map(|l| {
-            let m = l[0].as_str().unwrap_or_else(|| panic!("structure.json {at} layer material"));
-            (m.to_string(), l[1].as_f64().unwrap_or_else(|| panic!("structure.json {at} layer share")))
+            let m = l[0]
+                .as_str()
+                .unwrap_or_else(|| panic!("structure.json {at} layer material"));
+            (
+                m.to_string(),
+                l[1].as_f64()
+                    .unwrap_or_else(|| panic!("structure.json {at} layer share")),
+            )
         })
         .collect();
     TypeDef { name, layers }
@@ -79,8 +96,14 @@ fn systems() -> &'static [System] {
                     walls: ROLE_KEYS.map(|k| type_def(&s["walls"][k], &format!("{id}.walls.{k}"))),
                     floor: type_def(&s["floor"], &format!("{id}.floor")),
                     roof: type_def(&s["roof"], &format!("{id}.roof")),
-                    column_prefix: s["column"]["prefix"].as_str().expect("structure.json column.prefix").to_string(),
-                    column_material: s["column"]["material"].as_str().expect("structure.json column.material").to_string(),
+                    column_prefix: s["column"]["prefix"]
+                        .as_str()
+                        .expect("structure.json column.prefix")
+                        .to_string(),
+                    column_material: s["column"]["material"]
+                        .as_str()
+                        .expect("structure.json column.material")
+                        .to_string(),
                 }
             })
             .collect()
@@ -100,16 +123,26 @@ mod tests {
     fn every_system_is_in_the_data_with_whole_layers() {
         for s in Structure::ALL {
             let sys = system(s);
-            assert_eq!(sys.id, Structure::NAMES[Structure::ALL.iter().position(|x| *x == s).unwrap()]);
+            assert_eq!(
+                sys.id,
+                Structure::NAMES[Structure::ALL.iter().position(|x| *x == s).unwrap()]
+            );
             for t in sys.walls.iter().chain([&sys.floor, &sys.roof]) {
                 let sum: f64 = t.layers.iter().map(|l| l.1).sum();
-                assert!((sum - 1.0).abs() < 1e-9 && t.layers.iter().all(|l| l.1 > 0.0), "{}: {sum}", t.name);
+                assert!(
+                    (sum - 1.0).abs() < 1e-9 && t.layers.iter().all(|l| l.1 > 0.0),
+                    "{}: {sum}",
+                    t.name
+                );
             }
         }
         // concrete keeps the names projects were built with, so revising them finds their types
         let c = system(Structure::Concrete);
         assert_eq!(c.wall(WallRole::Exterior).name, "Gen Exterior 300");
-        assert_eq!((c.floor.name.as_str(), c.roof.name.as_str()), ("Gen Floor 200", "Gen Roof 250"));
+        assert_eq!(
+            (c.floor.name.as_str(), c.roof.name.as_str()),
+            ("Gen Floor 200", "Gen Roof 250")
+        );
     }
 
     #[test]
@@ -125,13 +158,24 @@ mod tests {
     fn timber_builds_clt_and_glulam_round_a_concrete_core() {
         let t = system(Structure::Timber);
         let has = |d: &TypeDef, w: &str| d.layers.iter().any(|l| l.0.to_lowercase().contains(w));
-        assert!(has(t.wall(WallRole::Exterior), "timber") && has(t.wall(WallRole::Party), "timber"));
+        assert!(
+            has(t.wall(WallRole::Exterior), "timber") && has(t.wall(WallRole::Party), "timber")
+        );
         assert!(has(&t.floor, "timber") && has(&t.roof, "timber"));
         assert!(t.column_material.to_lowercase().contains("glulam"));
-        assert!(has(t.wall(WallRole::Corridor), "concrete"), "the core spine stays concrete");
+        assert!(
+            has(t.wall(WallRole::Corridor), "concrete"),
+            "the core spine stays concrete"
+        );
         let names: Vec<&str> = t.walls.iter().map(|w| w.name.as_str()).collect();
         let concrete = system(Structure::Concrete);
-        assert!(concrete.walls.iter().all(|w| !names.contains(&w.name.as_str())), "own type names");
+        assert!(
+            concrete
+                .walls
+                .iter()
+                .all(|w| !names.contains(&w.name.as_str())),
+            "own type names"
+        );
         let at = t.wall(WallRole::Exterior).layers_at(0.3);
         assert!((at.iter().map(|l| l.1).sum::<f64>() - 0.3).abs() < 1e-9);
     }

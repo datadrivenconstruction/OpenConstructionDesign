@@ -90,7 +90,13 @@ pub fn layer_name(s: &str) -> String {
     let t: String = s
         .trim()
         .chars()
-        .map(|c| if "<>/\\\":;?*|=,`".contains(c) || c.is_control() { '_' } else { c })
+        .map(|c| {
+            if "<>/\\\":;?*|=,`".contains(c) || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
         .collect();
     if t.is_empty() {
         "Generic".into()
@@ -146,7 +152,8 @@ pub fn build(set: &MeshSet, o: &DxfOptions) -> Result<(DxfDocument, DxfStats), S
         Units::Metre => 6,
         Units::Millimetre => 4,
     };
-    doc.header.push(header("$INSUNITS", 70, insunits.to_string()));
+    doc.header
+        .push(header("$INSUNITS", 70, insunits.to_string()));
     doc.header.push(header("$MEASUREMENT", 70, "1"));
     let mut stats = DxfStats::default();
     let mut layers: BTreeMap<String, Option<i32>> = BTreeMap::new();
@@ -211,12 +218,21 @@ pub fn build(set: &MeshSet, o: &DxfOptions) -> Result<(DxfDocument, DxfStats), S
                 }
             }
         }
-        view(&mut doc, &mut layers, &mut stats, &format!("Plan {}", pc.name), segs);
+        view(
+            &mut doc,
+            &mut layers,
+            &mut stats,
+            &format!("Plan {}", pc.name),
+            segs,
+        );
     }
     for sc in &o.sections {
         let l = (sc.dir[0] * sc.dir[0] + sc.dir[1] * sc.dir[1]).sqrt();
         if !(l > 0.0 && l.is_finite()) {
-            return Err(format!("section `{}`: the direction has no length", sc.name));
+            return Err(format!(
+                "section `{}`: the direction has no length",
+                sc.name
+            ));
         }
         let u = [sc.dir[0] / l, sc.dir[1] / l];
         // the cut plane holds `u` and Z; its normal is `u` turned a quarter left
@@ -228,7 +244,8 @@ pub fn build(set: &MeshSet, o: &DxfOptions) -> Result<(DxfDocument, DxfStats), S
                 let c = t.map(|i| p.positions[i as usize]);
                 let d = c.map(|v| (v[0] - sc.origin[0]) * n[0] + (v[1] - sc.origin[1]) * n[1]);
                 if let Some((a, b)) = cut_tri(d, c) {
-                    let along = |v: [f64; 3]| (v[0] - sc.origin[0]) * u[0] + (v[1] - sc.origin[1]) * u[1];
+                    let along =
+                        |v: [f64; 3]| (v[0] - sc.origin[0]) * u[0] + (v[1] - sc.origin[1]) * u[1];
                     segs.push((layer.clone(), colour(p), [along(a), a[2]], [along(b), b[2]]));
                 }
             }
@@ -302,8 +319,15 @@ mod tests {
         let mut s = two_cubes();
         s.parts[1].category = "wall".into();
         let o = DxfOptions {
-            plans: vec![PlanCut { name: "L1".into(), z: 1.5 }],
-            sections: vec![SectionCut { name: "S".into(), origin: [0.0, 0.5], dir: [1.0, 0.0] }],
+            plans: vec![PlanCut {
+                name: "L1".into(),
+                z: 1.5,
+            }],
+            sections: vec![SectionCut {
+                name: "S".into(),
+                origin: [0.0, 0.5],
+                dir: [1.0, 0.0],
+            }],
             faces: true,
             units: Units::Millimetre,
         };
@@ -325,15 +349,19 @@ mod tests {
         for want in ["box", "wall", "3D-box", "3D-wall", "VIEW-TITLES"] {
             assert!(names.contains(&want), "{want} missing in {names:?}");
         }
-        let lines = back.entities.iter().filter(|e| matches!(e, Entity::Line(_))).count();
+        let lines = back
+            .entities
+            .iter()
+            .filter(|e| matches!(e, Entity::Line(_)))
+            .count();
         assert_eq!(lines, st.lines);
         let len = |layer: &str| -> f64 {
             back.entities
                 .iter()
                 .filter_map(|e| match e {
-                    Entity::Line(l) if l.common.layer == layer => {
-                        Some(((l.end[0] - l.start[0]).powi(2) + (l.end[1] - l.start[1]).powi(2)).sqrt())
-                    }
+                    Entity::Line(l) if l.common.layer == layer => Some(
+                        ((l.end[0] - l.start[0]).powi(2) + (l.end[1] - l.start[1]).powi(2)).sqrt(),
+                    ),
                     _ => None,
                 })
                 .sum()
@@ -347,7 +375,10 @@ mod tests {
     fn plan_outline_of_a_cube_is_its_perimeter() {
         let s = two_cubes();
         let o = DxfOptions {
-            plans: vec![PlanCut { name: "low".into(), z: 0.5 }],
+            plans: vec![PlanCut {
+                name: "low".into(),
+                z: 0.5,
+            }],
             sections: vec![],
             faces: false,
             units: Units::Metre,
@@ -358,7 +389,9 @@ mod tests {
             .entities
             .iter()
             .filter_map(|e| match e {
-                Entity::Line(l) => Some(((l.end[0] - l.start[0]).powi(2) + (l.end[1] - l.start[1]).powi(2)).sqrt()),
+                Entity::Line(l) => {
+                    Some(((l.end[0] - l.start[0]).powi(2) + (l.end[1] - l.start[1]).powi(2)).sqrt())
+                }
                 _ => None,
             })
             .sum();
@@ -371,7 +404,11 @@ mod tests {
         let p = [[0.0, 0.0, 0.0], [1.0, 0.0, 1.0], [1.0, 0.0, -1.0]];
         let (a, b) = cut_tri([0.0, 1.0, -1.0], p).unwrap();
         assert_eq!((a, b), ([1.0, 0.0, 0.0], [0.0, 0.0, 0.0]));
-        let e = build(&MeshSet::default(), &DxfOptions::standard(&MeshSet::default(), &[], Units::Metre)).unwrap_err();
+        let e = build(
+            &MeshSet::default(),
+            &DxfOptions::standard(&MeshSet::default(), &[], Units::Metre),
+        )
+        .unwrap_err();
         assert!(e.contains("nothing to export"), "{e}");
         assert_eq!(layer_name("a/b:c"), "a_b_c");
     }

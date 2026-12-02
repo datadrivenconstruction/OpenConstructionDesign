@@ -43,8 +43,11 @@ pub fn defs() -> &'static [KindDef] {
             .iter()
             .map(|k| KindDef {
                 id: text(&k["id"]),
-                base: RoomKind::parse(k["base"].as_str().unwrap_or_default()).expect("room_kinds.json base kind"),
-                aliases: k["aliases"].as_array().map_or(vec![], |a| a.iter().map(|x| text(x).to_lowercase()).collect()),
+                base: RoomKind::parse(k["base"].as_str().unwrap_or_default())
+                    .expect("room_kinds.json base kind"),
+                aliases: k["aliases"].as_array().map_or(vec![], |a| {
+                    a.iter().map(|x| text(x).to_lowercase()).collect()
+                }),
                 name: super::names::Text::src(&text(&k["name"]["en"]), "kind"),
                 min_area_rule: k["min_area_rule"].as_str().map(str::to_string),
                 ground_only: k["ground_only"].as_bool().unwrap_or(false),
@@ -132,7 +135,8 @@ pub fn of_name(name: &str) -> Option<RoomKind> {
             }
         }
     }
-    best.map(|b| b.1).or_else(|| joined.split(' ').find_map(word_kind))
+    best.map(|b| b.1)
+        .or_else(|| joined.split(' ').find_map(word_kind))
 }
 
 /// Every word a brief may use, for the hints of a wrong one.
@@ -150,26 +154,55 @@ pub fn words() -> Vec<&'static str> {
 
 /// Problems of the data kinds a brief asked, against the final rule values. `multi_storey`:
 /// the building has upper floors that the `rooms` list repeats on.
-pub fn check(asked: &[Asked], rules: &RuleSet, multi_storey: bool, notes: &mut Vec<String>) -> Vec<(String, String)> {
+pub fn check(
+    asked: &[Asked],
+    rules: &RuleSet,
+    multi_storey: bool,
+    notes: &mut Vec<String>,
+) -> Vec<(String, String)> {
     let mut bad = vec![];
     for a in asked {
         let d = a.def;
         if a.apartment && !d.in_apartment {
-            bad.push((format!("{}.kind", a.path), format!("a {} is a room of the building, not of an apartment", d.id)));
+            bad.push((
+                format!("{}.kind", a.path),
+                format!("a {} is a room of the building, not of an apartment", d.id),
+            ));
             continue;
         }
         if let Some(r) = &d.min_area_rule {
             let least = rules.get(r);
             if a.area < least - f64::EPSILON {
-                bad.push((format!("{}.area", a.path), format!("a {} is at least {least} m2 ({r}); {} m2 asked", d.id, a.area)));
+                bad.push((
+                    format!("{}.area", a.path),
+                    format!(
+                        "a {} is at least {least} m2 ({r}); {} m2 asked",
+                        d.id, a.area
+                    ),
+                ));
             }
         }
         if d.ground_only && multi_storey && a.path.starts_with("rooms[") {
-            bad.push((format!("{}.kind", a.path), format!("a {} belongs on the ground floor: put it in ground_rooms", d.id)));
+            bad.push((
+                format!("{}.kind", a.path),
+                format!(
+                    "a {} belongs on the ground floor: put it in ground_rooms",
+                    d.id
+                ),
+            ));
         }
         if d.id != d.base.key() {
-            let tail = d.note.as_deref().map(|n| format!("; {n}")).unwrap_or_default();
-            notes.push(format!("{}: '{}' is built as a {}{tail}", a.path, d.id, d.base.key()));
+            let tail = d
+                .note
+                .as_deref()
+                .map(|n| format!("; {n}"))
+                .unwrap_or_default();
+            notes.push(format!(
+                "{}: '{}' is built as a {}{tail}",
+                a.path,
+                d.id,
+                d.base.key()
+            ));
         }
     }
     bad

@@ -56,7 +56,15 @@ fn sheet_and_title_block_words_follow_the_document_language() {
     let g = sheet(&mut ed, "gost");
     // no setting: the interface language; Russian GOST sheets keep their words
     let ru = in_lang(&mut ed, None, true, |ed| words(ed, g));
-    for w in ["Изменения", "Изм.", "Кол.уч.", "№ док.", "Н.контр.", "Стадия", "Листов"] {
+    for w in [
+        "Изменения",
+        "Изм.",
+        "Кол.уч.",
+        "№ док.",
+        "Н.контр.",
+        "Стадия",
+        "Листов",
+    ] {
         assert!(has(&ru, w), "{w}: {ru:?}");
     }
     let en = in_lang(&mut ed, None, false, |ed| words(ed, g));
@@ -78,7 +86,10 @@ fn iso_title_block_keeps_its_words_for_russian_and_reads_any_language() {
     let mut ed = editor();
     let s = sheet(&mut ed, "iso");
     let ru = in_lang(&mut ed, None, true, |ed| words(ed, s));
-    assert!(has(&ru, "Responsible dept.") && has(&ru, "Изменения"), "{ru:?}");
+    assert!(
+        has(&ru, "Responsible dept.") && has(&ru, "Изменения"),
+        "{ru:?}"
+    );
     let en = in_lang(&mut ed, None, false, |ed| words(ed, s));
     assert!(has(&en, "Responsible dept.") && has(&en, "Revisions"));
     let de = in_lang(&mut ed, Some("de"), false, |ed| words(ed, s));
@@ -94,15 +105,25 @@ fn sheet_schedules_follow_the_document_language() {
         (Some("de"), false, "Türen", "Breite, mm"),
         (Some("ja"), true, "ドア", "幅, mm"),
     ] {
-        let t = in_lang(&mut ed, code, ui_ru, |ed| schedule_table(ed, "doors").unwrap());
+        let t = in_lang(&mut ed, code, ui_ru, |ed| {
+            schedule_table(ed, "doors").unwrap()
+        });
         assert_eq!(t.title, title, "{code:?}");
-        assert!(t.header.iter().any(|h| h == width), "{code:?}: {:?}", t.header);
+        assert!(
+            t.header.iter().any(|h| h == width),
+            "{code:?}: {:?}",
+            t.header
+        );
     }
 }
 
 #[test]
 fn drawing_set_tags_follow_the_document_language() {
-    for (code, ui_ru, want) in [(None, false, "D1"), (None, true, "Д1"), (Some("de"), false, "T1")] {
+    for (code, ui_ru, want) in [
+        (None, false, "D1"),
+        (None, true, "Д1"),
+        (Some("de"), false, "T1"),
+    ] {
         let mut ed = Editor::new_in_memory().unwrap();
         build_unmarked_into(&mut ed.model, 1).unwrap();
         ed.reload().unwrap();

@@ -77,14 +77,20 @@ pub(crate) fn info_draft(m: &Model) -> bool {
 /// `info_draft` asked every frame: the stored values are read once per `Editor::cache_key`.
 pub(crate) fn info_draft_at(m: &Model, key: (u64, u64)) -> bool {
     INFO.with(|s| {
-        let Ok(mut s) = s.try_borrow_mut() else { return false };
-        let Some(draft) = s.as_mut() else { return false };
+        let Ok(mut s) = s.try_borrow_mut() else {
+            return false;
+        };
+        let Some(draft) = s.as_mut() else {
+            return false;
+        };
         if draft.seen.as_ref().map(|x| x.0) != Some(key) {
             let info = m.project_info().unwrap_or_default().trimmed();
             let lang = m.document_lang().unwrap_or_default();
             draft.seen = Some((key, info, m.site().unwrap_or_default(), lang));
         }
-        let Some((_, info, site, lang)) = draft.seen.as_ref() else { return false };
+        let Some((_, info, site, lang)) = draft.seen.as_ref() else {
+            return false;
+        };
         draft.info.trimmed() != *info || draft.site != *site || draft.doc_lang != *lang
     })
 }
@@ -337,80 +343,105 @@ fn info_window(a: &mut EditorApp, ctx: &egui::Context) {
     let mut open_logo = false;
     let key = a.ed.cache_key();
     if buf.logo.map(|x| x.0) != Some(key) {
-        let size = a.ed.model.project_logo().ok().flatten().and_then(|b| ddc_model::png_size(&b));
+        let size =
+            a.ed.model
+                .project_logo()
+                .ok()
+                .flatten()
+                .and_then(|b| ddc_model::png_size(&b));
         buf.logo = Some((key, size));
     }
     let logo_size = buf.logo.and_then(|x| x.1);
-    ui_kit::Dialog::new("data_export.info", cat.t("data_export.info.title"), ui_kit::DialogSize::Form)
-        .id(egui::Id::new("ddc.f7.info"))
-        .open(&mut open)
-        .show(ctx, |ui| {
-            // one label column, one field column and one unit column for both sections
-            let keys = buf.info.fields().map(|f| f.0);
-            let names: Vec<String> =
-                keys.iter().map(|k| cat.t(&format!("data_export.info.{k}"))).collect();
-            let site_names: Vec<String> =
-                SITE_KEYS.iter().map(|k| cat.t(&format!("data_export.info.{k}"))).collect();
-            let (logo, lang) = (cat.t("branding.title"), cat.t("data_export.info.doc_lang"));
-            let deg = cat.t("data_export.unit.deg");
-            let len_unit = site_len_unit(u, ru);
-            let labels: Vec<&str> = names
-                .iter()
-                .chain(&site_names)
-                .map(String::as_str)
-                .chain([logo.as_str(), lang.as_str()])
-                .collect();
-            let form = Form::new(ui, th, &labels, &[deg.as_str(), len_unit]);
-            ui_kit::section_title(ui, cat.t("data_export.info.project"));
-            for (k, name) in keys.into_iter().zip(&names) {
-                let Some(s) = buf.info.slot(k) else { continue };
-                form.row(ui, th, name, |ui, lid, w| {
-                    widgets::TextField::new(s)
-                        .id_salt(("data_export.info", k))
-                        .width(w)
-                        .labelled_by(lid, name)
-                        .show(ui, th);
-                });
-            }
-            let status = match logo_size {
-                Some((w, h)) => {
-                    cat.tf("branding.info.have", &[("w", &w.to_string()), ("h", &h.to_string())])
-                }
-                None => cat.t("branding.info.none"),
-            };
-            form.row(ui, th, &logo, |ui, _, w| {
-                ui.allocate_ui(egui::vec2(w, th.d().control), |ui| {
-                    widgets::elided_label(ui, &status, th.font(Role::Body), th.sem().text_primary)
-                });
+    ui_kit::Dialog::new(
+        "data_export.info",
+        cat.t("data_export.info.title"),
+        ui_kit::DialogSize::Form,
+    )
+    .id(egui::Id::new("ddc.f7.info"))
+    .open(&mut open)
+    .show(ctx, |ui| {
+        // one label column, one field column and one unit column for both sections
+        let keys = buf.info.fields().map(|f| f.0);
+        let names: Vec<String> = keys
+            .iter()
+            .map(|k| cat.t(&format!("data_export.info.{k}")))
+            .collect();
+        let site_names: Vec<String> = SITE_KEYS
+            .iter()
+            .map(|k| cat.t(&format!("data_export.info.{k}")))
+            .collect();
+        let (logo, lang) = (cat.t("branding.title"), cat.t("data_export.info.doc_lang"));
+        let deg = cat.t("data_export.unit.deg");
+        let len_unit = site_len_unit(u, ru);
+        let labels: Vec<&str> = names
+            .iter()
+            .chain(&site_names)
+            .map(String::as_str)
+            .chain([logo.as_str(), lang.as_str()])
+            .collect();
+        let form = Form::new(ui, th, &labels, &[deg.as_str(), len_unit]);
+        ui_kit::section_title(ui, cat.t("data_export.info.project"));
+        for (k, name) in keys.into_iter().zip(&names) {
+            let Some(s) = buf.info.slot(k) else { continue };
+            form.row(ui, th, name, |ui, lid, w| {
+                widgets::TextField::new(s)
+                    .id_salt(("data_export.info", k))
+                    .width(w)
+                    .labelled_by(lid, name)
+                    .show(ui, th);
             });
-            form.row(ui, th, "", |ui, _, _| {
-                if widgets::Button::secondary(&cat.t("branding.info.open")).show(ui, th).clicked() {
-                    open_logo = true;
-                }
-            });
-            doc_lang_row(ui, th, cat, &form, &mut buf.doc_lang);
-            ui.separator();
-            ui_kit::section_title(ui, cat.t("data_export.info.site"));
-            for ((k, v, plain, limit), name) in site_rows(&mut buf.site).into_iter().zip(&site_names) {
-                // typed values stay in the buffer (metres): Apply writes them in one step
-                let (kind, unit) = match plain {
-                    Some((step, decimals)) => (ui_kit::NumKind::Plain { decimals, step }, deg.as_str()),
-                    None => (ui_kit::NumKind::Len(u), len_unit),
-                };
-                let salt = egui::Id::new(("f7.site", k));
-                ui_kit::form_num(ui, th, &form, salt, name, v, kind, -limit, limit, unit, ru);
-            }
-            ui_kit::dialog_footer(ui, |ui| {
-                apply = ui_kit::primary_action(ui, cat.t("data_export.info.apply"), None);
-                cancel = ui_kit::cancel_button(ui, cat.t("dlg.cancel")).clicked();
+        }
+        let status = match logo_size {
+            Some((w, h)) => cat.tf(
+                "branding.info.have",
+                &[("w", &w.to_string()), ("h", &h.to_string())],
+            ),
+            None => cat.t("branding.info.none"),
+        };
+        form.row(ui, th, &logo, |ui, _, w| {
+            ui.allocate_ui(egui::vec2(w, th.d().control), |ui| {
+                widgets::elided_label(ui, &status, th.font(Role::Body), th.sem().text_primary)
             });
         });
+        form.row(ui, th, "", |ui, _, _| {
+            if widgets::Button::secondary(&cat.t("branding.info.open"))
+                .show(ui, th)
+                .clicked()
+            {
+                open_logo = true;
+            }
+        });
+        doc_lang_row(ui, th, cat, &form, &mut buf.doc_lang);
+        ui.separator();
+        ui_kit::section_title(ui, cat.t("data_export.info.site"));
+        for ((k, v, plain, limit), name) in site_rows(&mut buf.site).into_iter().zip(&site_names) {
+            // typed values stay in the buffer (metres): Apply writes them in one step
+            let (kind, unit) = match plain {
+                Some((step, decimals)) => (ui_kit::NumKind::Plain { decimals, step }, deg.as_str()),
+                None => (ui_kit::NumKind::Len(u), len_unit),
+            };
+            let salt = egui::Id::new(("f7.site", k));
+            ui_kit::form_num(ui, th, &form, salt, name, v, kind, -limit, limit, unit, ru);
+        }
+        ui_kit::dialog_footer(ui, |ui| {
+            apply = ui_kit::primary_action(ui, cat.t("data_export.info.apply"), None);
+            cancel = ui_kit::cancel_button(ui, cat.t("dlg.cancel")).clicked();
+        });
+    });
     with_info(|s| *s = Some(buf));
     let answer = if asking {
         let title = cat.t("data_export.info.title");
         let body = cat.t("project_info.info.unsaved_body");
         let apply_label = cat.t("data_export.info.apply");
-        unsaved::ask(ctx, ru, "f7.info.unsaved", &title, &body, &apply_label, asked_before)
+        unsaved::ask(
+            ctx,
+            ru,
+            "f7.info.unsaved",
+            &title,
+            &body,
+            &apply_label,
+            asked_before,
+        )
     } else {
         None
     };
@@ -479,16 +510,34 @@ fn save_info(a: &mut EditorApp, b: &InfoBuf) -> bool {
 }
 
 /// Document language: "as the interface" plus every locale in its own name.
-fn doc_lang_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog, form: &Form, v: &mut Option<String>) {
+fn doc_lang_row(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    cat: &ddc_ui::Catalog,
+    form: &Form,
+    v: &mut Option<String>,
+) {
     let name = cat.t("data_export.info.doc_lang");
     form.row(ui, th, &name, |ui, _, w| {
         let mut names = vec![cat.t("data_export.info.doc_lang_ui")];
         names.extend(Lang::ALL.iter().map(|l| l.native_name().to_string()));
         let items: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut sel = v
-            .as_deref()
-            .map_or(0, |c| Lang::ALL.iter().position(|l| *l == Lang::from_code(c)).map_or(0, |i| i + 1));
-        if widgets::dropdown(ui, th, "data_export.info.doc_lang", &mut sel, &items, Some(w)).changed() {
+        let mut sel = v.as_deref().map_or(0, |c| {
+            Lang::ALL
+                .iter()
+                .position(|l| *l == Lang::from_code(c))
+                .map_or(0, |i| i + 1)
+        });
+        if widgets::dropdown(
+            ui,
+            th,
+            "data_export.info.doc_lang",
+            &mut sel,
+            &items,
+            Some(w),
+        )
+        .changed()
+        {
             *v = sel.checked_sub(1).map(|i| Lang::ALL[i].code().to_string());
         }
     });
@@ -551,8 +600,11 @@ fn planned_cached(
     model: &Model,
     items: &[(PurgeItem, bool)],
 ) -> usize {
-    let ticks: Vec<(&'static str, i64)> =
-        items.iter().filter(|i| i.1).map(|i| (i.0.table, i.0.id)).collect();
+    let ticks: Vec<(&'static str, i64)> = items
+        .iter()
+        .filter(|i| i.1)
+        .map(|i| (i.0.table, i.0.id))
+        .collect();
     let key = (model_key, ticks);
     if let Some(m) = memo.as_ref().filter(|m| m.key == key) {
         return m.n;
@@ -571,68 +623,81 @@ fn purge_window(a: &mut EditorApp, ctx: &egui::Context) {
     let memo = &mut a.data.plan;
     let control = th.d().control;
     let (mut open, mut run, mut cancel) = (true, false, false);
-    ui_kit::Dialog::new("data_export.purge", cat.t("data_export.purge.title"), ui_kit::DialogSize::Tool)
-        .id(egui::Id::new("ddc.f7.purge"))
-        .open(&mut open)
-        .show(ctx, |ui| {
-            if items.is_empty() {
-                ui_kit::empty_note(ui, cat.t("data_export.purge.none"), None);
-                ui_kit::dialog_footer(ui, |ui| {
-                    cancel = ui_kit::cancel_button(ui, cat.t("dlg.close")).clicked();
-                });
-                return;
-            }
-            let quiet = |t: String| {
-                egui::RichText::new(t)
-                    .font(th.font(Role::Caption))
-                    .color(th.sem().text_secondary)
-            };
-            ui.label(quiet(cat.t("data_export.purge.hint")));
-            ui.horizontal(|ui| {
-                if widgets::Button::quiet(&cat.t("data_export.purge.all")).show(ui, th).clicked() {
-                    items.iter_mut().for_each(|i| i.1 = true);
-                }
-                if widgets::Button::quiet(&cat.t("data_export.purge.clear")).show(ui, th).clicked() {
-                    items.iter_mut().for_each(|i| i.1 = false);
-                }
-            });
-            ui.separator();
-            egui::ScrollArea::vertical()
-                .max_height(control * LIST_HEIGHT)
-                .show(ui, |ui| {
-                    let mut last = "";
-                    let mut changed = None;
-                    for (item, on) in items.iter_mut() {
-                        if item.table != last {
-                            last = item.table;
-                            ui_kit::section_title(ui, cat.t(&format!("data_export.purge.kind.{}", item.table)));
-                        }
-                        let was = *on;
-                        // named by the item, so a screen reader reads the name and the state
-                        let shown = crate::fam_label::purge_item(cat.lang, item.table, &item.name);
-                        widgets::checkbox(ui, th, on, &shown).on_hover_text(&shown);
-                        if *on != was {
-                            changed = Some((item.clone(), *on));
-                        }
-                    }
-                    if let Some((item, on)) = changed {
-                        link_ticks(items, &item, on);
-                    }
-                });
-            let ticked = items.iter().filter(|i| i.1).count();
-            let n = planned_cached(memo, model_key, model, items);
-            if n < ticked {
-                let kept = (ticked - n).to_string();
-                ui.label(quiet(cat.tf("data_export.purge.kept", &[("n", &kept)])));
-            }
-            ui.label(quiet(cat.t("cmd_buttons.purge.undo")));
-            // destructive: distinct danger button, never on Enter
+    ui_kit::Dialog::new(
+        "data_export.purge",
+        cat.t("data_export.purge.title"),
+        ui_kit::DialogSize::Tool,
+    )
+    .id(egui::Id::new("ddc.f7.purge"))
+    .open(&mut open)
+    .show(ctx, |ui| {
+        if items.is_empty() {
+            ui_kit::empty_note(ui, cat.t("data_export.purge.none"), None);
             ui_kit::dialog_footer(ui, |ui| {
-                let label = cat.tf("data_export.purge.run", &[("n", &n.to_string())]);
-                run = ui_kit::confirm_danger_button(ui, label, n > 0).clicked();
-                cancel = ui_kit::cancel_button(ui, cat.t("dlg.cancel")).clicked();
+                cancel = ui_kit::cancel_button(ui, cat.t("dlg.close")).clicked();
             });
+            return;
+        }
+        let quiet = |t: String| {
+            egui::RichText::new(t)
+                .font(th.font(Role::Caption))
+                .color(th.sem().text_secondary)
+        };
+        ui.label(quiet(cat.t("data_export.purge.hint")));
+        ui.horizontal(|ui| {
+            if widgets::Button::quiet(&cat.t("data_export.purge.all"))
+                .show(ui, th)
+                .clicked()
+            {
+                items.iter_mut().for_each(|i| i.1 = true);
+            }
+            if widgets::Button::quiet(&cat.t("data_export.purge.clear"))
+                .show(ui, th)
+                .clicked()
+            {
+                items.iter_mut().for_each(|i| i.1 = false);
+            }
         });
+        ui.separator();
+        egui::ScrollArea::vertical()
+            .max_height(control * LIST_HEIGHT)
+            .show(ui, |ui| {
+                let mut last = "";
+                let mut changed = None;
+                for (item, on) in items.iter_mut() {
+                    if item.table != last {
+                        last = item.table;
+                        ui_kit::section_title(
+                            ui,
+                            cat.t(&format!("data_export.purge.kind.{}", item.table)),
+                        );
+                    }
+                    let was = *on;
+                    // named by the item, so a screen reader reads the name and the state
+                    let shown = crate::fam_label::purge_item(cat.lang, item.table, &item.name);
+                    widgets::checkbox(ui, th, on, &shown).on_hover_text(&shown);
+                    if *on != was {
+                        changed = Some((item.clone(), *on));
+                    }
+                }
+                if let Some((item, on)) = changed {
+                    link_ticks(items, &item, on);
+                }
+            });
+        let ticked = items.iter().filter(|i| i.1).count();
+        let n = planned_cached(memo, model_key, model, items);
+        if n < ticked {
+            let kept = (ticked - n).to_string();
+            ui.label(quiet(cat.tf("data_export.purge.kept", &[("n", &kept)])));
+        }
+        ui.label(quiet(cat.t("cmd_buttons.purge.undo")));
+        // destructive: distinct danger button, never on Enter
+        ui_kit::dialog_footer(ui, |ui| {
+            let label = cat.tf("data_export.purge.run", &[("n", &n.to_string())]);
+            run = ui_kit::confirm_danger_button(ui, label, n > 0).clicked();
+            cancel = ui_kit::cancel_button(ui, cat.t("dlg.cancel")).clicked();
+        });
+    });
     if run {
         let chosen: Vec<PurgeItem> = a
             .data
@@ -845,7 +910,10 @@ mod tests {
         assert_eq!(site_len_unit(Units::Imperial, false), "");
         assert_eq!(site_len_unit(Units::Imperial, true), "");
         for ru in [false, true] {
-            assert_eq!(site_len_unit(Units::Metric, ru), crate::tr_str(ru, "unit_fmt.unit.mm"));
+            assert_eq!(
+                site_len_unit(Units::Metric, ru),
+                crate::tr_str(ru, "unit_fmt.unit.mm")
+            );
         }
     }
 
@@ -888,7 +956,10 @@ mod tests {
             let mark = DecimalMark::for_ru(ru);
             let shown = ui_kit::len_text(2.0, u, mark);
             let step = ui_kit::len_step(bad, &shown, 2.0, u, -SITE_LIMIT, SITE_LIMIT, mark);
-            assert!(matches!(step, ui_kit::LenStep::Refuse(_)), "{bad} {u:?} {ru}");
+            assert!(
+                matches!(step, ui_kit::LenStep::Refuse(_)),
+                "{bad} {u:?} {ru}"
+            );
         }
         // the buffer keeps the old metres, so Apply writes nothing
         let mut a = app();
@@ -919,7 +990,9 @@ mod tests {
         let steps = a.ed.undo_len();
         typed_name(&mut a, "Haus");
         settle_info(&mut a, false, true, None);
-        let flags = peek("the window stays while asking", |b| (b.asking, b.asked_before));
+        let flags = peek("the window stays while asking", |b| {
+            (b.asking, b.asked_before)
+        });
         assert_eq!(flags, (true, false));
         settle_info(&mut a, false, false, None);
         assert!(peek("still asking", |b| b.asked_before));
@@ -938,7 +1011,9 @@ mod tests {
         with_info(|s| s.as_mut().unwrap().site.base.2 = 3.048);
         settle_info(&mut a, false, true, None);
         settle_info(&mut a, false, false, Some(Choice::Cancel));
-        let (asking, name) = peek("Cancel keeps the window", |b| (b.asking, b.info.name.clone()));
+        let (asking, name) = peek("Cancel keeps the window", |b| {
+            (b.asking, b.info.name.clone())
+        });
         assert!(!asking);
         assert_eq!(name, "Haus");
         assert_eq!(a.ed.undo_len(), steps);
@@ -978,7 +1053,10 @@ mod tests {
             for k in [None, None, Some(egui::Key::Escape)] {
                 draw(&mut a, &ctx, k);
             }
-            assert!(with_info(|s| s.as_ref().is_some_and(|b| b.asking)), "{lang:?} asks");
+            assert!(
+                with_info(|s| s.as_ref().is_some_and(|b| b.asking)),
+                "{lang:?} asks"
+            );
             for k in [None, Some(egui::Key::Escape)] {
                 draw(&mut a, &ctx, k);
             }
@@ -1001,12 +1079,17 @@ mod tests {
         assert_eq!(drafts_held(&a), 1);
         // a swap that fails keeps the old project, so the window stays too
         let bad = Model::open(":memory:").unwrap();
-        bad.sql().execute_batch("DROP TABLE wall_type_layer;").unwrap();
+        bad.sql()
+            .execute_batch("DROP TABLE wall_type_layer;")
+            .unwrap();
         assert!(a.ed.replace_model(bad).is_err());
         assert!(info_open());
         let fresh = crate::editor::Editor::new_in_memory().unwrap().model;
         a.ed.replace_model(fresh).unwrap();
-        assert!(!info_open(), "typed values of the old project do not carry over");
+        assert!(
+            !info_open(),
+            "typed values of the old project do not carry over"
+        );
         assert_eq!(drafts_held(&a), 0);
     }
 
@@ -1037,7 +1120,10 @@ mod tests {
     #[test]
     fn close_question_strings_exist_in_both_languages() {
         let key = "project_info.info.unsaved_body";
-        let (en, ru) = (crate::tr_lang(false, key, &[]), crate::tr_lang(true, key, &[]));
+        let (en, ru) = (
+            crate::tr_lang(false, key, &[]),
+            crate::tr_lang(true, key, &[]),
+        );
         assert!(en != key && ru != key && en != ru);
     }
 
@@ -1081,38 +1167,67 @@ mod tests {
     fn info_and_purge_windows_use_the_kit() {
         let src = include_str!("data_ui.rs");
         let from = src.find("fn info_window(").unwrap();
-        let to = src.find("/// All chosen items in one model operation").unwrap();
+        let to = src
+            .find("/// All chosen items in one model operation")
+            .unwrap();
         let win = &src[from..to];
         let unnamed = format!("{0}{0})", '"');
-        for raw in ["egui::Grid", "TextEdit", "ui.heading", "ui.button", "ui.strong", "ui.checkbox"] {
+        for raw in [
+            "egui::Grid",
+            "TextEdit",
+            "ui.heading",
+            "ui.button",
+            "ui.strong",
+            "ui.checkbox",
+        ] {
             assert!(!win.contains(raw), "raw {raw} in the info or purge window");
         }
         assert!(!win.contains(&unnamed), "a checkbox without a name");
-        for kit in ["section_title", "TextField::new", "labelled_by", "cancel_button", "empty_note"] {
-            assert!(win.contains(kit), "{kit} missing in the info or purge window");
+        for kit in [
+            "section_title",
+            "TextField::new",
+            "labelled_by",
+            "cancel_button",
+            "empty_note",
+        ] {
+            assert!(
+                win.contains(kit),
+                "{kit} missing in the info or purge window"
+            );
         }
     }
 
     #[test]
     fn purge_count_is_the_plan_not_the_ticks() {
         let mut a = app();
-        let fam = a.ed.model.load_family(ddc_model::library_sources()[0]).unwrap();
-        let mut items: Vec<(PurgeItem, bool)> = a
-            .ed
-            .model
-            .purge_candidates()
-            .unwrap()
-            .into_iter()
-            .filter(|i| i.table == "comp_family" && i.id == fam)
-            .map(|i| (i, true))
-            .collect();
+        let fam =
+            a.ed.model
+                .load_family(ddc_model::library_sources()[0])
+                .unwrap();
+        let mut items: Vec<(PurgeItem, bool)> =
+            a.ed.model
+                .purge_candidates()
+                .unwrap()
+                .into_iter()
+                .filter(|i| i.table == "comp_family" && i.id == fam)
+                .map(|i| (i, true))
+                .collect();
         assert_eq!(items.len(), 1);
         // the family alone keeps all its types: ticked, but nothing goes
         assert_eq!(planned(&a.ed.model, &items), 0);
         // every candidate ticked: the count is the plan of those candidates
-        items = a.ed.model.purge_candidates().unwrap().into_iter().map(|i| (i, true)).collect();
+        items =
+            a.ed.model
+                .purge_candidates()
+                .unwrap()
+                .into_iter()
+                .map(|i| (i, true))
+                .collect();
         let all: Vec<PurgeItem> = items.iter().map(|i| i.0.clone()).collect();
-        assert_eq!(planned(&a.ed.model, &items), a.ed.model.purge_plan(&all).unwrap().len());
+        assert_eq!(
+            planned(&a.ed.model, &items),
+            a.ed.model.purge_plan(&all).unwrap().len()
+        );
         // one type of the family unticked while the family stays ticked
         if let Some(t) = items
             .iter_mut()
@@ -1196,12 +1311,20 @@ mod tests {
             for _ in 0..3 {
                 draw(&mut a, &ctx, None);
             }
-            assert_eq!(PLAN_QUERIES.with(|c| c.get()), 2, "{lang:?} after a tick change");
+            assert_eq!(
+                PLAN_QUERIES.with(|c| c.get()),
+                2,
+                "{lang:?} after a tick change"
+            );
             // a model change is a new key too
             a.ed.add_level("Roof", 9.0).unwrap();
             draw(&mut a, &ctx, None);
             draw(&mut a, &ctx, None);
-            assert_eq!(PLAN_QUERIES.with(|c| c.get()), 3, "{lang:?} after a model change");
+            assert_eq!(
+                PLAN_QUERIES.with(|c| c.get()),
+                3,
+                "{lang:?} after a model change"
+            );
         }
     }
 
@@ -1210,7 +1333,10 @@ mod tests {
         let src = include_str!("data_ui.rs");
         let marker = ["#[cfg(", "test)]\nmod tests"].concat();
         let code = src.split(marker.as_str()).next().unwrap();
-        assert!(!code.contains(".weak().small()"), "theme role instead of weak().small()");
+        assert!(
+            !code.contains(".weak().small()"),
+            "theme role instead of weak().small()"
+        );
     }
 
     #[test]

@@ -11,12 +11,13 @@ use ddc_geom::component::{Category, Family, Hosting, Value};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::components::{
-    check_instances, checked, family_in, family_into, insert, type_into, type_of, CompHost, CompSpec,
+    check_instances, checked, family_in, family_into, insert, type_into, type_of, CompHost,
+    CompSpec,
 };
 use crate::ops::Inv;
 use crate::walls::{OpeningSpec, Swing};
-use ddc_geom::v2;
 use crate::{Error, Model};
+use ddc_geom::v2;
 
 pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     db.execute_batch(
@@ -35,13 +36,24 @@ fn fits(db: &Connection, wall: i64, o: &OpeningSpec) -> Result<i64, Error> {
         .query_row(
             "SELECT level, ax, ay, bx, by, bulge, height FROM wall WHERE id=?1",
             [wall],
-            |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?), r.get(5)?, r.get(6)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    (r.get(1)?, r.get(2)?),
+                    (r.get(3)?, r.get(4)?),
+                    r.get(5)?,
+                    r.get(6)?,
+                ))
+            },
         )
         .optional()?
         .ok_or_else(|| Error::Invalid(format!("no wall {wall}")))?;
     let len = ddc_geom::arc::axis_length(v2(a.0, a.1), v2(b.0, b.1), bulge);
     if o.along < -1e-9 || o.along + o.width > len + 1e-9 {
-        return invalid(format!("{} {:.3} m wide does not fit wall {wall} (length {len:.3} m)", o.kind, o.width));
+        return invalid(format!(
+            "{} {:.3} m wide does not fit wall {wall} (length {len:.3} m)",
+            o.kind, o.width
+        ));
     }
     if o.sill + o.height > h + 1e-9 {
         return invalid(format!("{} is taller than wall {wall}", o.kind));
@@ -80,11 +92,21 @@ type Sizes = (i64, &'static str, f64, f64, Option<f64>);
 /// (family id, kind, width, height, sill) of a door/window type.
 fn type_sizes(db: &Connection, ctype: i64) -> Result<Sizes, Error> {
     let (fid, f, vals) = type_of(db, ctype)?;
-    let kind = kind_of(&f)
-        .ok_or_else(|| Error::Invalid(format!("{} is not a wall-hosted door or window family", f.name)))?;
-    let r = f.resolve(&vals, &[]).map_err(|e| Error::Invalid(e.to_string()))?;
-    let w = r.num("Width").ok_or_else(|| Error::Invalid("type has no Width".into()))?;
-    let h = r.num("Height").ok_or_else(|| Error::Invalid("type has no Height".into()))?;
+    let kind = kind_of(&f).ok_or_else(|| {
+        Error::Invalid(format!(
+            "{} is not a wall-hosted door or window family",
+            f.name
+        ))
+    })?;
+    let r = f
+        .resolve(&vals, &[])
+        .map_err(|e| Error::Invalid(e.to_string()))?;
+    let w = r
+        .num("Width")
+        .ok_or_else(|| Error::Invalid("type has no Width".into()))?;
+    let h = r
+        .num("Height")
+        .ok_or_else(|| Error::Invalid("type has no Height".into()))?;
     let sill = f.param("Sill").and(r.num("Sill"));
     Ok((fid, kind, w, h, sill))
 }
@@ -105,15 +127,27 @@ fn fill_family(db: &Connection, kind: &str, like: Option<i64>) -> Result<i64, Er
             }
         }
     }
-    let def = if kind == "door" { door(DoorKind::Single) } else { window(WindowKind::Fixed) };
+    let def = if kind == "door" {
+        door(DoorKind::Single)
+    } else {
+        window(WindowKind::Fixed)
+    };
     family_into(db, &def)
 }
 
 /// The type of `family` with these sizes: `base` first, then any other type whose sizes match;
 /// else a new one from `base`'s values (or the family's first type) with the sizes set.
-fn sized_type(db: &Connection, family: i64, base: Option<i64>, w: f64, h: f64, sill: f64) -> Result<i64, Error> {
+fn sized_type(
+    db: &Connection,
+    family: i64,
+    base: Option<i64>,
+    w: f64,
+    h: f64,
+    sill: f64,
+) -> Result<i64, Error> {
     let ids: Vec<i64> = {
-        let mut st = db.prepare("SELECT id FROM comp_type WHERE family=?1 ORDER BY id=?2 DESC, id")?;
+        let mut st =
+            db.prepare("SELECT id FROM comp_type WHERE family=?1 ORDER BY id=?2 DESC, id")?;
         let it = st.query_map(params![family, base.unwrap_or(-1)], |r| r.get(0))?;
         it.collect::<Result<_, _>>()?
     };
@@ -143,16 +177,25 @@ fn sized_type(db: &Connection, family: i64, base: Option<i64>, w: f64, h: f64, s
     if typed_sill {
         set("Sill", sill);
     }
-    f.resolve(&vals, &[]).map_err(|e| Error::Invalid(e.to_string()))?;
+    f.resolve(&vals, &[])
+        .map_err(|e| Error::Invalid(e.to_string()))?;
     let name = format!("{:.0} x {:.0}", w * 1000.0, h * 1000.0);
-    let name = if typed_sill && sill > 0.0 { format!("{name} / {:.0}", sill * 1000.0) } else { name };
+    let name = if typed_sill && sill > 0.0 {
+        format!("{name} / {:.0}", sill * 1000.0)
+    } else {
+        name
+    };
     type_into(db, family, &name, &f.assignments_text(&vals))
 }
 
 /// Highest rowids of the family and type tables: undo drops what an operation added above them.
 fn marks(db: &Connection) -> Result<(i64, i64), Error> {
     let max = |t: &str| -> Result<i64, Error> {
-        Ok(db.query_row(&format!("SELECT COALESCE(MAX(rowid),0) FROM {t}"), [], |r| r.get(0))?)
+        Ok(db.query_row(
+            &format!("SELECT COALESCE(MAX(rowid),0) FROM {t}"),
+            [],
+            |r| r.get(0),
+        )?)
     };
     Ok((max("comp_family")?, max("comp_type")?))
 }
@@ -176,11 +219,23 @@ fn insert_filled(
     db.execute(
         "INSERT INTO opening(wall,along,width,sill,height,kind,swing_side,swing_hinge) \
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
-        params![wall, o.along, o.width, o.sill, o.height, o.kind, swing.side, swing.hinge],
+        params![
+            wall,
+            o.along,
+            o.width,
+            o.sill,
+            o.height,
+            o.kind,
+            swing.side,
+            swing.hinge
+        ],
     )?;
     let oid = db.last_insert_rowid();
     let cid = insert(db, spec, level, vals)?;
-    db.execute("INSERT INTO opening_comp(opening, comp) VALUES (?1,?2)", params![oid, cid])?;
+    db.execute(
+        "INSERT INTO opening_comp(opening, comp) VALUES (?1,?2)",
+        params![oid, cid],
+    )?;
     Ok((oid, cid))
 }
 
@@ -240,7 +295,16 @@ impl Model {
             .into_iter()
             .filter_map(|(id, family, name, family_name)| {
                 let (_, k, width, height, sill) = type_sizes(&self.db, id).ok()?;
-                (k == kind).then_some(OpeningTypeRow { id, family, family_name, name, kind: k, width, height, sill })
+                (k == kind).then_some(OpeningTypeRow {
+                    id,
+                    family,
+                    family_name,
+                    name,
+                    kind: k,
+                    width,
+                    height,
+                    sill,
+                })
             })
             .collect())
     }
@@ -335,7 +399,10 @@ impl Model {
     /// opening follows the type's sizes, keeping its centre. One operation.
     pub fn set_opening_component_type(&mut self, opening: i64, ctype: i64) -> Result<(), Error> {
         let comp = self.opening_component(opening)?;
-        if self.type_info(crate::TypeRef::new(crate::TypeKind::Comp, ctype))?.is_none() {
+        if self
+            .type_info(crate::TypeRef::new(crate::TypeKind::Comp, ctype))?
+            .is_none()
+        {
             return Err(Error::Invalid(format!("no component type {ctype}")));
         }
         let (kind, w, h, sill) = sizes(self, ctype)?;
@@ -428,9 +495,11 @@ impl Model {
         let n = rows.len();
         self.op("wall_opening_comp_migrate", |db| {
             let max = |t: &str| -> Result<i64, Error> {
-                Ok(db.query_row(&format!("SELECT COALESCE(MAX(rowid),0) FROM {t}"), [], |r| {
-                    r.get(0)
-                })?)
+                Ok(db.query_row(
+                    &format!("SELECT COALESCE(MAX(rowid),0) FROM {t}"),
+                    [],
+                    |r| r.get(0),
+                )?)
             };
             let (f0, t0, c0) = (max("comp_family")?, max("comp_type")?, max("comp")?);
             let doors = family_into(db, &door(DoorKind::Single))?;
@@ -518,7 +587,9 @@ mod tests {
         let (mut m, w) = model();
         let f = m.load_family(&window(WindowKind::Casement)).unwrap();
         let t = m.comp_type_id(f, "1200 x 1400").unwrap().unwrap();
-        let (o, c) = m.add_opening_component(w, t, 3.0, Swing::default()).unwrap();
+        let (o, c) = m
+            .add_opening_component(w, t, 3.0, Swing::default())
+            .unwrap();
         let (along, width, sill, height, kind) = opening(&m, o);
         assert_eq!(kind, "window");
         assert!((along - 2.4).abs() < 1e-12 && (width - 1.2).abs() < 1e-12);
@@ -537,38 +608,83 @@ mod tests {
         assert!((opening(&m, o).1 - 1.2).abs() < 1e-12);
         m.undo().unwrap();
         assert_eq!(m.opening_component(o).unwrap(), None);
-        assert_eq!(m.sql().query_row("SELECT count(*) FROM opening", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        assert_eq!(
+            m.sql()
+                .query_row("SELECT count(*) FROM opening", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
         // not a door/window family
         let lib = m.load_library_family("Table").unwrap();
         let tt = m.comp_types(lib).unwrap()[0].0;
-        assert!(m.add_opening_component(w, tt, 3.0, Swing::default()).is_err());
+        assert!(m
+            .add_opening_component(w, tt, 3.0, Swing::default())
+            .is_err());
         // outside the wall: nothing written
-        assert!(m.add_opening_component(w, t, 7.9, Swing::default()).is_err());
+        assert!(m
+            .add_opening_component(w, t, 7.9, Swing::default())
+            .is_err());
         assert_eq!(m.components(None).unwrap().len(), 0);
     }
 
     #[test]
     fn typed_opening_keeps_its_fill_through_size_edits_and_undo() {
         let (mut m, w) = model();
-        let spec = |along: f64, width: f64| OpeningSpec { along, width, sill: 0.0, height: 2.1, kind: "door".into() };
-        let (o, c) = m.add_opening_typed(w, &spec(1.0, 0.9), Swing::default(), None).unwrap();
+        let spec = |along: f64, width: f64| OpeningSpec {
+            along,
+            width,
+            sill: 0.0,
+            height: 2.1,
+            kind: "door".into(),
+        };
+        let (o, c) = m
+            .add_opening_typed(w, &spec(1.0, 0.9), Swing::default(), None)
+            .unwrap();
         let t0 = m.opening_type(o).unwrap().unwrap();
-        assert_eq!(m.comp_types(m.families().unwrap()[0].0).unwrap().len(), 3, "the family's own 900 type");
-        m.update_opening_with(o, &spec(2.0, 1.05), Swing::default()).unwrap();
+        assert_eq!(
+            m.comp_types(m.families().unwrap()[0].0).unwrap().len(),
+            3,
+            "the family's own 900 type"
+        );
+        m.update_opening_with(o, &spec(2.0, 1.05), Swing::default())
+            .unwrap();
         let s = m.component(c).unwrap();
-        assert!((s.at.0 - 2.525).abs() < 1e-9, "the fill moves with the centre");
+        assert!(
+            (s.at.0 - 2.525).abs() < 1e-9,
+            "the fill moves with the centre"
+        );
         let q = m.component_quantities(c).unwrap();
-        assert!((q.bbox[1].0 - q.bbox[0].0 - 1.05).abs() < 1e-9, "{:?}", q.bbox);
+        assert!(
+            (q.bbox[1].0 - q.bbox[0].0 - 1.05).abs() < 1e-9,
+            "{:?}",
+            q.bbox
+        );
         assert_ne!(s.ctype, t0);
         m.undo().unwrap();
         assert_eq!(m.component(c).unwrap().ctype, t0);
-        assert_eq!(m.comp_types(m.families().unwrap()[0].0).unwrap().len(), 3, "the sized type goes with undo");
-        m.update_opening_with(o, &OpeningSpec { kind: "void".into(), ..spec(1.0, 0.9) }, Swing::default()).unwrap();
+        assert_eq!(
+            m.comp_types(m.families().unwrap()[0].0).unwrap().len(),
+            3,
+            "the sized type goes with undo"
+        );
+        m.update_opening_with(
+            o,
+            &OpeningSpec {
+                kind: "void".into(),
+                ..spec(1.0, 0.9)
+            },
+            Swing::default(),
+        )
+        .unwrap();
         assert_eq!(m.opening_component(o).unwrap(), None, "a void has no fill");
         m.undo().unwrap();
         assert_eq!(m.opening_component(o).unwrap(), Some(c));
         m.undo().unwrap();
-        assert_eq!(m.families().unwrap().len(), 0, "the generated family goes with the placement");
+        assert_eq!(
+            m.families().unwrap().len(),
+            0,
+            "the generated family goes with the placement"
+        );
     }
 
     #[test]
@@ -582,8 +698,12 @@ mod tests {
             kind: k.into(),
         };
         let d = m.add_opening(w, &spec("door", 0.5, 0.9, 0.0, 2.1)).unwrap();
-        let w1 = m.add_opening(w, &spec("window", 2.0, 1.2, 0.9, 1.4)).unwrap();
-        let w2 = m.add_opening(w, &spec("window", 4.0, 1.2, 0.9, 1.4)).unwrap();
+        let w1 = m
+            .add_opening(w, &spec("window", 2.0, 1.2, 0.9, 1.4))
+            .unwrap();
+        let w2 = m
+            .add_opening(w, &spec("window", 4.0, 1.2, 0.9, 1.4))
+            .unwrap();
         let v = m.add_opening(w, &spec("void", 6.0, 1.0, 0.0, 2.0)).unwrap();
         assert_eq!(m.migrate_openings_to_components().unwrap(), 3);
         assert_eq!(m.migrate_openings_to_components().unwrap(), 0, "idempotent");
@@ -592,10 +712,18 @@ mod tests {
             m.opening_component(w1).unwrap().unwrap(),
             m.opening_component(w2).unwrap().unwrap(),
         );
-        assert_eq!(m.component(c1).unwrap().ctype, m.component(c2).unwrap().ctype, "one type");
+        assert_eq!(
+            m.component(c1).unwrap().ctype,
+            m.component(c2).unwrap().ctype,
+            "one type"
+        );
         let cd = m.opening_component(d).unwrap().unwrap();
         let q = m.component_quantities(cd).unwrap();
-        assert!((q.bbox[1].0 - q.bbox[0].0 - 0.9).abs() < 1e-9, "{:?}", q.bbox);
+        assert!(
+            (q.bbox[1].0 - q.bbox[0].0 - 0.9).abs() < 1e-9,
+            "{:?}",
+            q.bbox
+        );
         assert!((q.bbox[1].2 - 2.1).abs() < 1e-9);
         m.undo().unwrap();
         assert_eq!(m.components(None).unwrap().len(), 0);

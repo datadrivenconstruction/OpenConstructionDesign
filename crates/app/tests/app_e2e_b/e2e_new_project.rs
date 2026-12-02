@@ -80,7 +80,9 @@ fn e2e_new_project_to_pdf() {
 
     // levels and grids
     assert_eq!(count(&ed.model, "level"), 1);
-    s!("level 2", |m| m.add_level(&fx("np_floor2"), 3.0).map(|_| ()));
+    s!("level 2", |m| m
+        .add_level(&fx("np_floor2"), 3.0)
+        .map(|_| ()));
     assert_eq!(count(&ed.model, "level"), 2);
     for (name, a, b) in [
         ("A", (0.0, -1.0), (0.0, 7.0)),
@@ -136,10 +138,10 @@ fn e2e_new_project_to_pdf() {
     // slab and roof (each with its own type)
     let types0 = count(&ed.model, "slab_type");
     s!("slab type", |m| m
-        .add_slab_type(&fx("np_slab200"),&[layer("concrete", 0.2)])
+        .add_slab_type(&fx("np_slab200"), &[layer("concrete", 0.2)])
         .map(|_| ()));
     s!("roof type", |m| m
-        .add_slab_type(&fx("np_roof200"),&[layer("tile", 0.2)])
+        .add_slab_type(&fx("np_roof200"), &[layer("tile", 0.2)])
         .map(|_| ()));
     assert_eq!(count(&ed.model, "slab_type"), types0 + 2);
     let st = ids(&ed.model, "slab_type");

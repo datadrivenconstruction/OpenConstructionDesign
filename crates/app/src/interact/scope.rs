@@ -29,15 +29,27 @@ pub enum Scope {
     #[default]
     Idle,
     /// A tool collects points; `step` is the hint key (`hint.<tool>.<step>`).
-    Drafting { tool: ToolId, step: &'static str },
+    Drafting {
+        tool: ToolId,
+        step: &'static str,
+    },
     /// A tool waits for one click that places or picks.
-    Placing { tool: ToolId },
+    Placing {
+        tool: ToolId,
+    },
     /// The selection moves under a modify operation.
-    Moving { op: ModOp },
+    Moving {
+        op: ModOp,
+    },
     /// A grip is dragged or its temporary dimension is typed; `grip` is `grip_code` of the role.
-    GripDrag { target: Target, grip: u32 },
+    GripDrag {
+        target: Target,
+        grip: u32,
+    },
     /// The shape of one element is edited point by point.
-    Reshaping { target: Target },
+    Reshaping {
+        target: Target,
+    },
     BoxSelect,
     Painting,
     Measuring,
@@ -109,10 +121,15 @@ impl Scope {
             return Scope::Placing { tool: ToolId(c) };
         }
         if let Some(m) = &ed.sketch {
-            return Scope::Drafting { tool: ToolId("sketch"), step: m.draw.key() };
+            return Scope::Drafting {
+                tool: ToolId("sketch"),
+                step: m.draw.key(),
+            };
         }
         if let Some(s) = &ed.shape {
-            return Scope::Reshaping { target: Target::Elem(GripKind::Slab, s.slab) };
+            return Scope::Reshaping {
+                target: Target::Elem(GripKind::Slab, s.slab),
+            };
         }
         if let Some(c) = crate::roof_edge_tools::armed_command(ed) {
             return Scope::Placing { tool: ToolId(c) };
@@ -124,10 +141,16 @@ impl Scope {
             return Scope::Placing { tool: ToolId(c) };
         }
         if crate::annot_text::busy() {
-            return Scope::Drafting { tool: ToolId("ann.text"), step: "type" };
+            return Scope::Drafting {
+                tool: ToolId("ann.text"),
+                step: "type",
+            };
         }
         if let Some(t) = ed.topo.tool {
-            return Scope::Drafting { tool: ToolId(t.command()), step: ed.topo.step() };
+            return Scope::Drafting {
+                tool: ToolId(t.command()),
+                step: ed.topo.step(),
+            };
         }
         if crate::solid_tools::dragging() {
             return Scope::Moving { op: ModOp::Move };
@@ -136,7 +159,10 @@ impl Scope {
             return draft(c, !first);
         }
         if let Some(t) = &ed.mass {
-            return Scope::Drafting { tool: ToolId(t.cmd.id()), step: t.step() };
+            return Scope::Drafting {
+                tool: ToolId(t.cmd.id()),
+                step: t.step(),
+            };
         }
         if ed.opening_mode {
             use crate::opening_tool::Kind;
@@ -157,10 +183,16 @@ impl Scope {
                 };
             }
             if let (Some(_), Some((k, id, r))) = (&ed.grip.typing, &ed.grip.last) {
-                return Scope::GripDrag { target: Target::Elem(*k, *id), grip: grip_code(r) };
+                return Scope::GripDrag {
+                    target: Target::Elem(*k, *id),
+                    grip: grip_code(r),
+                };
             }
             if let Some(v) = &ed.vdrag {
-                return Scope::GripDrag { target: Target::View(v.id), grip: v.grip as u32 };
+                return Scope::GripDrag {
+                    target: Target::View(v.id),
+                    grip: v.grip as u32,
+                };
             }
             if let Some(d) = &ed.drag {
                 return Scope::GripDrag {

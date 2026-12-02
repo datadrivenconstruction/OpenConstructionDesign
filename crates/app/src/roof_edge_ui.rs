@@ -165,7 +165,10 @@ impl Num {
     pub fn reason_lang(&self, ru: bool, r: Reject, u: Units) -> String {
         let max = match (r, self.max) {
             (Reject::Max, Some(m)) if self.kind == NumKind::Pct => {
-                format!("{} %", crate::units::fmt_num_lang(m * 100.0, 1, crate::units::lang_of(ru)))
+                format!(
+                    "{} %",
+                    crate::units::fmt_num_lang(m * 100.0, 1, crate::units::lang_of(ru))
+                )
             }
             (Reject::Max, Some(m)) => format!("{} {}", edit_length(m, u), unit_label(u)),
             _ => String::new(),
@@ -381,7 +384,11 @@ impl Form {
     fn title(&self) -> String {
         match self.goal {
             Goal::Create(c) => {
-                format!("{} — {}", t(&format!("cmd.{}", c.id())), t("roof_edge.dlg.params"))
+                format!(
+                    "{} — {}",
+                    t(&format!("cmd.{}", c.id())),
+                    t("roof_edge.dlg.params")
+                )
             }
             Goal::Edit(e) => format!("{} — {}", elem_label(e, ""), t("roof_edge.dlg.props")),
         }
@@ -902,8 +909,14 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, mut f: Form) -> Option<
                     names.insert(0, p.clone());
                 }
                 let cur = names.iter().position(|x| x == p).unwrap_or(0);
-                if let Some(i) = pick_row(ui, &th, &t("roof_edge.f.profile"), "g7.form.profile", &names, cur)
-                {
+                if let Some(i) = pick_row(
+                    ui,
+                    &th,
+                    &t("roof_edge.f.profile"),
+                    "g7.form.profile",
+                    &names,
+                    cur,
+                ) {
                     *p = names[i].clone();
                 }
             }
@@ -955,7 +968,10 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, mut f: Form) -> Option<
             }
             if let Goal::Edit(Elem::Taper(id)) = f.goal {
                 ui.add_space(space::SM);
-                if Button::secondary(&t("roof_edge.add_drains")).show(ui, &th).clicked() {
+                if Button::secondary(&t("roof_edge.add_drains"))
+                    .show(ui, &th)
+                    .clicked()
+                {
                     drains = Some(id);
                 }
             }
@@ -1033,7 +1049,11 @@ fn list_window(
             ui.add_space(space::SM);
         }
         if items.is_empty() {
-            kit::empty_note(ui, t("roof_edge.list.empty"), Some(&t("roof_edge.list.empty_hint")));
+            kit::empty_note(
+                ui,
+                t("roof_edge.list.empty"),
+                Some(&t("roof_edge.list.empty_hint")),
+            );
         }
         let btn_w = th.d().control + 4.0;
         egui::ScrollArea::vertical()
@@ -1113,7 +1133,14 @@ fn profile_window(
             .iter()
             .position(|x| x == pe.name.trim())
             .unwrap_or(usize::MAX);
-        if let Some(i) = pick_row(ui, &th, &t("roof_edge.pe.load"), "roof_edge.pe.load", &lib_names, cur) {
+        if let Some(i) = pick_row(
+            ui,
+            &th,
+            &t("roof_edge.pe.load"),
+            "roof_edge.pe.load",
+            &lib_names,
+            cur,
+        ) {
             load = Some(i);
         }
         let name_label = t("roof_edge.pe.name");
@@ -1131,7 +1158,14 @@ fn profile_window(
             .iter()
             .position(|k| *k == pe.kind)
             .unwrap_or(0);
-        if let Some(i) = pick_row(ui, &th, &t("roof_edge.pe.kind"), "roof_edge.pe.kind", &kind_names, kind_cur) {
+        if let Some(i) = pick_row(
+            ui,
+            &th,
+            &t("roof_edge.pe.kind"),
+            "roof_edge.pe.kind",
+            &kind_names,
+            kind_cur,
+        ) {
             pe.kind = SweepKind::ALL[i];
         }
         ui.add_space(space::SM);
@@ -1210,12 +1244,20 @@ fn profile_window(
         }
         kit::dialog_footer(ui, |ui| {
             let why = t(msg);
-            if kit::primary_action_table(ui, t("roof_edge.pe.save"), (!valid).then_some(why.as_str())) {
+            if kit::primary_action_table(
+                ui,
+                t("roof_edge.pe.save"),
+                (!valid).then_some(why.as_str()),
+            ) {
                 save = true;
             }
-            if kit::danger_button(ui, t("roof_edge.delete"), state == ProfileDel::Ok && !pe.armed)
-                .on_disabled_hover_text(del_reason.as_str())
-                .clicked()
+            if kit::danger_button(
+                ui,
+                t("roof_edge.delete"),
+                state == ProfileDel::Ok && !pe.armed,
+            )
+            .on_disabled_hover_text(del_reason.as_str())
+            .clicked()
             {
                 del = Some(DelAct::Ask);
             }
@@ -1353,7 +1395,11 @@ mod tests {
         pe.apply(RowOp::Remove(1), M);
         assert!(same(&pe.profile(M).unwrap(), &r));
         pe.apply(RowOp::Up(1), M);
-        assert_eq!(pe.check(M), ("roof_edge.pe.invalid", false), "bow-tie after swap");
+        assert_eq!(
+            pe.check(M),
+            ("roof_edge.pe.invalid", false),
+            "bow-tie after swap"
+        );
         pe.apply(RowOp::Up(1), M);
         assert!(same(&pe.profile(M).unwrap(), &r));
         pe.rows[0][2] = "1".into();
@@ -1384,7 +1430,8 @@ mod tests {
             .unwrap()
             .iter()
             .any(|l| l.0 == "my_band" && !l.3));
-        assert!(tools::run(&mut ed, "roof_edge.deleted", |m| m.delete_sweep_profile("my_band")));
+        assert!(tools::run(&mut ed, "roof_edge.deleted", |m| m
+            .delete_sweep_profile("my_band")));
         assert!(!ed
             .model
             .sweep_profiles()
@@ -1514,13 +1561,23 @@ mod tests {
         assert_eq!(at(&pct, "45").check(M), Err(Reject::Max));
         assert_eq!(at(&pct, "0").check(M), Err(Reject::Positive));
         let imp = Num::new(F_W, NumKind::Len, 0.3048, Units::Imperial);
-        assert!(imp.parse(Units::Imperial).is_some_and(|v| (v - 0.3048).abs() < 1e-6));
-        for r in [Reject::Number, Reject::Positive, Reject::NonNeg, Reject::Max] {
+        assert!(imp
+            .parse(Units::Imperial)
+            .is_some_and(|v| (v - 0.3048).abs() < 1e-6));
+        for r in [
+            Reject::Number,
+            Reject::Positive,
+            Reject::NonNeg,
+            Reject::Max,
+        ] {
             let en = pct.reason_lang(false, r, M);
             let ru = pct.reason_lang(true, r, M);
             assert!(!en.is_empty() && !ru.is_empty() && en != ru, "{r:?}");
             assert_ne!(en, r.key(), "{r:?} has an English text");
-            assert!(!en.contains('{') && !ru.contains('{'), "{r:?} placeholders filled");
+            assert!(
+                !en.contains('{') && !ru.contains('{'),
+                "{r:?} placeholders filled"
+            );
         }
         assert!(pct.reason_lang(false, Reject::Max, M).contains("40"));
         assert!(pct.reason_lang(true, Reject::Max, M).contains("40"));
@@ -1551,16 +1608,26 @@ mod tests {
         let so = ed.model.soffits(roof).unwrap()[0];
         let (e, other) = (Elem::Soffit(so), Elem::Soffit(so + 1000));
         let mut pending = None;
-        assert!(!list_step(&mut ed, &mut pending, ListAct::Confirm(e)), "no ask first");
+        assert!(
+            !list_step(&mut ed, &mut pending, ListAct::Confirm(e)),
+            "no ask first"
+        );
         assert_eq!(ed.model.soffits(roof).unwrap(), vec![so]);
         assert!(!list_step(&mut ed, &mut pending, ListAct::Ask(e)));
         assert_eq!(pending, Some(e));
-        assert_eq!(ed.model.soffits(roof).unwrap(), vec![so], "asking deletes nothing");
+        assert_eq!(
+            ed.model.soffits(roof).unwrap(),
+            vec![so],
+            "asking deletes nothing"
+        );
         assert!(!list_step(&mut ed, &mut pending, ListAct::Cancel));
         assert_eq!(pending, None);
         assert!(!list_step(&mut ed, &mut pending, ListAct::Confirm(e)));
         list_step(&mut ed, &mut pending, ListAct::Ask(e));
-        assert!(!list_step(&mut ed, &mut pending, ListAct::Confirm(other)), "another element");
+        assert!(
+            !list_step(&mut ed, &mut pending, ListAct::Confirm(other)),
+            "another element"
+        );
         assert_eq!(ed.model.soffits(roof).unwrap(), vec![so]);
         list_step(&mut ed, &mut pending, ListAct::Ask(e));
         ed.undo_offer = None;
@@ -1570,7 +1637,11 @@ mod tests {
         assert!(ed.undo_offer.is_some(), "the toast carries Undo");
         assert_eq!(ed.undo_offer, ed.top_entry(), "for the delete just written");
         ed.undo();
-        assert_eq!(ed.model.soffits(roof).unwrap(), vec![so], "one undo step brings it back");
+        assert_eq!(
+            ed.model.soffits(roof).unwrap(),
+            vec![so],
+            "one undo step brings it back"
+        );
     }
 
     #[test]
@@ -1610,7 +1681,12 @@ mod tests {
         let mut armed = false;
         assert!(!profile_step(&mut ed, "my_fascia", &mut armed, DelAct::Ask));
         assert!(!armed, "refused: nothing to confirm");
-        assert!(!profile_step(&mut ed, "my_fascia", &mut armed, DelAct::Confirm));
+        assert!(!profile_step(
+            &mut ed,
+            "my_fascia",
+            &mut armed,
+            DelAct::Confirm
+        ));
         assert!(has(&ed));
         // the dialog text says how many
         let c = Catalog::new(Lang::En);
@@ -1619,7 +1695,10 @@ mod tests {
         let sw = ed.model.sweeps(Some(ed.level)).unwrap()[0];
         assert!(tools::delete_elems(&mut ed, &[Elem::Sweep(sw)]));
         assert_eq!(profile_state(&ed.model, "my_fascia"), ProfileDel::Ok);
-        assert!(!profile_step(&mut ed, "my_fascia", &mut armed, DelAct::Confirm), "no ask first");
+        assert!(
+            !profile_step(&mut ed, "my_fascia", &mut armed, DelAct::Confirm),
+            "no ask first"
+        );
         assert!(has(&ed));
         profile_step(&mut ed, "my_fascia", &mut armed, DelAct::Ask);
         assert!(armed);
@@ -1627,7 +1706,12 @@ mod tests {
         assert!(!armed && has(&ed));
         profile_step(&mut ed, "my_fascia", &mut armed, DelAct::Ask);
         ed.undo_offer = None;
-        assert!(profile_step(&mut ed, "my_fascia", &mut armed, DelAct::Confirm));
+        assert!(profile_step(
+            &mut ed,
+            "my_fascia",
+            &mut armed,
+            DelAct::Confirm
+        ));
         assert!(!has(&ed) && !armed);
         assert!(ed.undo_offer.is_some() && ed.undo_offer == ed.top_entry());
         ed.undo();
@@ -1656,9 +1740,18 @@ mod tests {
         let mut armed = false;
         profile_step(&mut ed, "fascia_200", &mut armed, DelAct::Ask);
         assert!(armed);
-        assert!(profile_step(&mut ed, "fascia_200", &mut armed, DelAct::Confirm));
+        assert!(profile_step(
+            &mut ed,
+            "fascia_200",
+            &mut armed,
+            DelAct::Confirm
+        ));
         assert_eq!(profile_state(&ed.model, "fascia_200"), ProfileDel::NotSaved);
-        assert_eq!(profile_usage(&ed.model, "fascia_200"), 1, "the sweep keeps its profile name");
+        assert_eq!(
+            profile_usage(&ed.model, "fascia_200"),
+            1,
+            "the sweep keeps its profile name"
+        );
     }
 
     #[test]
@@ -1666,7 +1759,10 @@ mod tests {
         let src = include_str!("roof_edge_ui.rs");
         let body = src.split("#[cfg(test)]").next().unwrap();
         assert!(body.contains("icon_button_danger"));
-        assert!(!body.contains("icon_btn(ui, &th, \"delete\""), "delete must be danger-tinted");
+        assert!(
+            !body.contains("icon_btn(ui, &th, \"delete\""),
+            "delete must be danger-tinted"
+        );
     }
 
     #[test]

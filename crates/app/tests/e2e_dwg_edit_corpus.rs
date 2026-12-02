@@ -213,7 +213,10 @@ fn edit(doc: &DxfDocument, name: &str) -> Sess {
             .unwrap_or_else(|e| panic!("{name}: move to layer: {e}"));
         step(&mut s, "layer");
         for &i in &mv_ix {
-            assert_eq!(s.ds.list[0].u.lines[i].layer, NEW_LAYER, "{name}: on the new layer");
+            assert_eq!(
+                s.ds.list[0].u.lines[i].layer, NEW_LAYER,
+                "{name}: on the new layer"
+            );
         }
     } else {
         eprintln!("{name}: no movable lines");
@@ -258,7 +261,11 @@ fn edit(doc: &DxfDocument, name: &str) -> Sess {
         ));
         s.ds.delete_pick();
         step(&mut s, "delete");
-        assert_eq!(s.ds.list[0].u.lines.len(), n - del_ix.len(), "{name}: deleted");
+        assert_eq!(
+            s.ds.list[0].u.lines.len(),
+            n - del_ix.len(),
+            "{name}: deleted"
+        );
     } else {
         eprintln!("{name}: no lines to delete");
     }
@@ -270,7 +277,10 @@ fn edit(doc: &DxfDocument, name: &str) -> Sess {
 fn check_export(s: &Sess, name: &str) {
     let (rep1, e1) = export_reread(&s.ed, &s.ds, "tst24_edited");
     eprintln!("{name}: edited write report {rep1:?}");
-    assert_eq!(rep1.skipped, s.rep0.skipped, "{name}: no new skipped primitives");
+    assert_eq!(
+        rep1.skipped, s.rep0.skipped,
+        "{name}: no new skipped primitives"
+    );
     let e0 = &s.e0;
 
     // counts per kind and layer: the baseline with the edits applied, nothing else changes
@@ -293,22 +303,30 @@ fn check_export(s: &Sess, name: &str) {
 
     // moved lines: on the new layer at the shifted spot, gone from the old spot
     for (_, a, b) in &s.mv {
-        let (a2, b2) = ((a.0 + SHIFT.0, a.1 + SHIFT.1), (b.0 + SHIFT.0, b.1 + SHIFT.1));
-        assert!(seg_count(&e1, NEW_LAYER, a2, b2) >= 1, "{name}: moved line {a2:?} {b2:?}");
+        let (a2, b2) = (
+            (a.0 + SHIFT.0, a.1 + SHIFT.1),
+            (b.0 + SHIFT.0, b.1 + SHIFT.1),
+        );
+        assert!(
+            seg_count(&e1, NEW_LAYER, a2, b2) >= 1,
+            "{name}: moved line {a2:?} {b2:?}"
+        );
     }
     let mut keys: Vec<&(String, P, P)> = vec![];
     for k in s.mv.iter().chain(s.del.iter()) {
-        if !keys.iter().any(|q| q.0 == k.0 && same_seg(q.1, q.2, k.1, k.2)) {
+        if !keys
+            .iter()
+            .any(|q| q.0 == k.0 && same_seg(q.1, q.2, k.1, k.2))
+        {
             keys.push(k);
         }
     }
     for (layer, a, b) in keys {
-        let gone = s
-            .mv
-            .iter()
-            .chain(s.del.iter())
-            .filter(|q| q.0 == *layer && same_seg(q.1, q.2, *a, *b))
-            .count();
+        let gone =
+            s.mv.iter()
+                .chain(s.del.iter())
+                .filter(|q| q.0 == *layer && same_seg(q.1, q.2, *a, *b))
+                .count();
         assert_eq!(
             seg_count(&e1, layer, *a, *b) + gone,
             seg_count(e0, layer, *a, *b),
@@ -320,14 +338,23 @@ fn check_export(s: &Sess, name: &str) {
     if let Some((old, layer, pos)) = &s.text {
         let count = |u: &Underlay, t: &str| u.texts.iter().filter(|x| x.text == t).count();
         assert_eq!(count(&e1, NEW_TEXT), 1, "{name}: new text value");
-        assert_eq!(count(&e1, old) + 1, count(e0, old), "{name}: old text value gone once");
+        assert_eq!(
+            count(&e1, old) + 1,
+            count(e0, old),
+            "{name}: old text value gone once"
+        );
         let t = e1.texts.iter().find(|x| x.text == NEW_TEXT).unwrap();
         assert_eq!(&t.layer, layer, "{name}: text keeps its layer");
         assert!(near(t.pos, *pos), "{name}: text keeps its position");
     }
 
     // layer table: the baseline plus the new layer
-    let names = |u: &Underlay| u.layers.iter().map(|l| l.name.clone()).collect::<BTreeSet<_>>();
+    let names = |u: &Underlay| {
+        u.layers
+            .iter()
+            .map(|l| l.name.clone())
+            .collect::<BTreeSet<_>>()
+    };
     let mut want_names = names(e0);
     if !s.mv.is_empty() {
         want_names.insert(NEW_LAYER.to_string());
@@ -357,7 +384,11 @@ fn check_export(s: &Sess, name: &str) {
 fn check_undo(s: &mut Sess, name: &str) {
     let n = s.snaps.len();
     let end = s.ds.list[0].u.clone();
-    assert_eq!(s.ed.undo_len(), s.base_undo + n, "{name}: edits on the stack");
+    assert_eq!(
+        s.ed.undo_len(),
+        s.base_undo + n,
+        "{name}: edits on the stack"
+    );
     for j in 0..n {
         s.ed.undo();
         s.ds.sync_undo(&mut s.ed);
@@ -372,12 +403,20 @@ fn check_undo(s: &mut Sess, name: &str) {
     assert_eq!(d.offset, v2(0.0, 0.0), "{name}: placement back");
     assert!(!d.dirty, "{name}: undone drawing is not edited");
     assert_eq!(s.ed.undo_len(), s.base_undo, "{name}: stack back");
-    e2e_common::assert_same(&e2e_common::dump(&s.ed.model), &s.start, "model after undo all");
+    e2e_common::assert_same(
+        &e2e_common::dump(&s.ed.model),
+        &s.start,
+        "model after undo all",
+    );
     for j in 0..n {
         s.ed.redo();
         s.ds.sync_undo(&mut s.ed);
         let want = if j + 1 < n { &s.snaps[j + 1] } else { &end };
-        assert!(s.ds.list[0].u == *want, "{name}: redo {} returns the edited state", j + 1);
+        assert!(
+            s.ds.list[0].u == *want,
+            "{name}: redo {} returns the edited state",
+            j + 1
+        );
     }
     assert!(s.ds.list[0].dirty, "{name}: redone drawing is edited");
 }
@@ -400,7 +439,10 @@ fn sample_through_file() -> DxfDocument {
 fn dwg_edit_export_reread_synthetic() {
     let doc = sample_through_file();
     let s = edit(&doc, "sample_plan");
-    assert!(!s.mv.is_empty() && !s.del.is_empty() && s.text.is_some(), "all four edits ran");
+    assert!(
+        !s.mv.is_empty() && !s.del.is_empty() && s.text.is_some(),
+        "all four edits ran"
+    );
     assert_eq!(s.snaps.len(), 4);
     check_export(&s, "sample_plan");
 }

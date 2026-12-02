@@ -186,7 +186,14 @@ fn family_strokes(
 }
 
 /// Calls `emit` for the drawn parts of `u0..u1`. The dash cycle is anchored at `anchor`.
-fn dash_run(u0: f64, u1: f64, anchor: f64, dashes: &[f64], period: f64, mut emit: impl FnMut(f64, f64)) {
+fn dash_run(
+    u0: f64,
+    u1: f64,
+    anchor: f64,
+    dashes: &[f64],
+    period: f64,
+    mut emit: impl FnMut(f64, f64),
+) {
     let mut pos = anchor + ((u0 - anchor) / period).floor() * period;
     let mut guard = 0usize;
     while pos < u1 && guard < MAX_SEGMENTS {
@@ -225,16 +232,17 @@ pub fn builtin() -> Vec<HatchPattern> {
         pat("horizontal", vec![fam(0.0, 3.0, &[])]),
         pat("vertical", vec![fam(90.0, 3.0, &[])]),
         pat("cross", vec![fam(0.0, 3.0, &[]), fam(90.0, 3.0, &[])]),
-        pat("cross_diagonal", vec![fam(45.0, 3.0, &[]), fam(135.0, 3.0, &[])]),
+        pat(
+            "cross_diagonal",
+            vec![fam(45.0, 3.0, &[]), fam(135.0, 3.0, &[])],
+        ),
         pat("dashed_diagonal", vec![fam(45.0, 3.0, &[2.0, 1.0])]),
         pat(
             "dots",
-            vec![
-                HatchFamily {
-                    shift: 1.5,
-                    ..fam(0.0, 3.0, &[0.1, 2.9])
-                },
-            ],
+            vec![HatchFamily {
+                shift: 1.5,
+                ..fam(0.0, 3.0, &[0.1, 2.9])
+            }],
         ),
         pat(
             "brick",
@@ -320,7 +328,9 @@ mod tests {
     }
 
     fn total_len(v: &[(P, P)]) -> f64 {
-        v.iter().map(|s| (s.1 .0 - s.0 .0).hypot(s.1 .1 - s.0 .1)).sum()
+        v.iter()
+            .map(|s| (s.1 .0 - s.0 .0).hypot(s.1 .1 - s.0 .1))
+            .sum()
     }
 
     #[test]
@@ -408,7 +418,11 @@ mod tests {
             v
         };
         assert_eq!(row(1.0), vec![0.5, 1.5], "row 1 is shifted by half a dash");
-        assert_eq!(row(2.0), vec![0.0, 1.0], "row 2 is shifted by a full dash cycle");
+        assert_eq!(
+            row(2.0),
+            vec![0.0, 1.0],
+            "row 2 is shifted by a full dash cycle"
+        );
     }
 
     #[test]
@@ -434,9 +448,15 @@ mod tests {
     fn bad_numbers_are_invalid() {
         let mut p = lib("diagonal");
         p.families[0].spacing = 0.0;
-        assert_eq!(p.strokes(&[square(0.0, 0.0, 1.0)], 100.0), Err(HatchError::Invalid));
+        assert_eq!(
+            p.strokes(&[square(0.0, 0.0, 1.0)], 100.0),
+            Err(HatchError::Invalid)
+        );
         let q = lib("diagonal");
-        assert_eq!(q.strokes(&[square(0.0, 0.0, 1.0)], 0.0), Err(HatchError::Invalid));
+        assert_eq!(
+            q.strokes(&[square(0.0, 0.0, 1.0)], 0.0),
+            Err(HatchError::Invalid)
+        );
         assert_eq!(q.strokes(&[], 100.0), Ok(vec![]));
         let mut n = lib("dashed_diagonal");
         n.families[0].dashes = vec![-1.0, 1.0];

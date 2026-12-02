@@ -134,11 +134,7 @@ pub(super) fn edge_widget(
         egui::pos2(x, hdr.center().y),
         Vec2::new(SLOP * 2.0, hdr.height()),
     );
-    let r = ui.interact(
-        zone,
-        ui.id().with(("hdr_edge", j)),
-        Sense::click_and_drag(),
-    );
+    let r = ui.interact(zone, ui.id().with(("hdr_edge", j)), Sense::click_and_drag());
     if r.hovered() || r.dragged() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeColumn);
         ui.painter()

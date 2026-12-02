@@ -9,7 +9,12 @@ fn close(a: f64, b: f64, rel: f64) -> bool {
 macro_rules! near {
     ($a:expr, $b:expr, $rel:expr) => {{
         let (a, b) = ($a, $b);
-        assert!(close(a, b, $rel), "{} = {a}, expected {b} (rel {})", stringify!($a), $rel);
+        assert!(
+            close(a, b, $rel),
+            "{} = {a}, expected {b} (rel {})",
+            stringify!($a),
+            $rel
+        );
     }};
 }
 
@@ -56,7 +61,9 @@ fn ngon(r: f64, n: usize) -> Vec<V2> {
 
 fn rot(r: &[V2], a: f64) -> Vec<V2> {
     let (c, s) = (a.cos(), a.sin());
-    r.iter().map(|p| v2(c * p.x - s * p.y, s * p.x + c * p.y)).collect()
+    r.iter()
+        .map(|p| v2(c * p.x - s * p.y, s * p.x + c * p.y))
+        .collect()
 }
 
 const I300: Shape = Shape::I {
@@ -88,10 +95,18 @@ fn rectangle_closed_forms() {
     assert!(p.centroid.len() < 1e-15 && p.shear_center.len() < 1e-15);
     // tabulated Saint-Venant factors: square 0.1406 a^4, h/b = 2: 0.2287 h b^3
     near!(rect_torsion(0.2, 0.2) / 0.2f64.powi(4), 0.140_577, 1e-4);
-    near!(rect_torsion(0.1, 0.2) / (0.2 * 0.1f64.powi(3)), 0.228_682, 1e-4);
+    near!(
+        rect_torsion(0.1, 0.2) / (0.2 * 0.1f64.powi(3)),
+        0.228_682,
+        1e-4
+    );
     near!(rect_torsion(0.2, 0.1), rect_torsion(0.1, 0.2), 1e-15);
     // thin strip tends to b t^3 / 3 (1 - 0.630 t / b)
-    near!(rect_torsion(1.0, 0.01), 0.01f64.powi(3) / 3.0 * (1.0 - 0.630 * 0.01), 1e-4);
+    near!(
+        rect_torsion(1.0, 0.01),
+        0.01f64.powi(3) / 3.0 * (1.0 - 0.630 * 0.01),
+        1e-4
+    );
 }
 
 #[test]
@@ -168,7 +183,11 @@ fn channel_centroid_and_shear_center() {
     let (y, z) = (b / 2.0, h / 2.0);
     let s = Shape::Channel { h, b, tw, tf };
     let p = of_shape(&s);
-    let c = rects(&[(-y, -z, y, -z + tf), (-y, z - tf, y, z), (-y, -z + tf, -y + tw, z - tf)]);
+    let c = rects(&[
+        (-y, -z, y, -z + tf),
+        (-y, z - tf, y, z),
+        (-y, -z + tf, -y + tw, z - tf),
+    ]);
     near!(p.area, c.0, 1e-12);
     near!(p.centroid.x, c.1, 1e-9);
     assert!(p.centroid.y.abs() < 1e-12);
@@ -181,7 +200,11 @@ fn channel_centroid_and_shear_center() {
     // shear centre lies outside the web, away from the flanges
     assert!(p.shear_center.x < -y);
     let g = grid(&s);
-    assert!((g.shear_center.x - p.shear_center.x).abs() < 0.01 * b, "{:?}", g.shear_center);
+    assert!(
+        (g.shear_center.x - p.shear_center.x).abs() < 0.01 * b,
+        "{:?}",
+        g.shear_center
+    );
     assert!(g.shear_center.y.abs() < 1e-6);
     near!(g.j, p.j, 0.05);
 }
@@ -225,11 +248,22 @@ fn angle_principal_axes_and_shear_center() {
     near!(p.alpha, PI / 4.0, 1e-9);
     near!(p.i1, c.3 - c.5, 1e-9);
     near!(p.i2, c.3 + c.5, 1e-9);
-    assert_eq!((p.shear_center.x, p.shear_center.y), (-y + t / 2.0, -z + t / 2.0));
+    assert_eq!(
+        (p.shear_center.x, p.shear_center.y),
+        (-y + t / 2.0, -z + t / 2.0)
+    );
     let g = grid(&s);
-    assert!((g.shear_center - p.shear_center).len() < 0.05 * b, "{:?}", g.shear_center);
+    assert!(
+        (g.shear_center - p.shear_center).len() < 0.05 * b,
+        "{:?}",
+        g.shear_center
+    );
     near!(g.j, p.j, 0.05);
-    let un = of_shape(&Shape::Angle { h: 0.15, b: 0.1, t: 0.012 });
+    let un = of_shape(&Shape::Angle {
+        h: 0.15,
+        b: 0.1,
+        t: 0.012,
+    });
     assert!(un.alpha > 0.0 && un.alpha < PI / 4.0);
 }
 
@@ -237,11 +271,41 @@ fn angle_principal_axes_and_shear_center() {
 fn polygon_method_matches_parametric_shapes() {
     let shapes = [
         (Shape::Rect { b: 0.3, h: 0.5 }, 0.01),
-        (Shape::Tube { h: 0.3, b: 0.2, t: 0.01 }, 0.03),
+        (
+            Shape::Tube {
+                h: 0.3,
+                b: 0.2,
+                t: 0.01,
+            },
+            0.03,
+        ),
         (I300, 0.05),
-        (Shape::Channel { h: 0.3, b: 0.1, tw: 0.0071, tf: 0.011 }, 0.05),
-        (Shape::Tee { h: 0.2, b: 0.2, tw: 0.02, tf: 0.02 }, 0.05),
-        (Shape::Angle { h: 0.15, b: 0.1, t: 0.012 }, 0.05),
+        (
+            Shape::Channel {
+                h: 0.3,
+                b: 0.1,
+                tw: 0.0071,
+                tf: 0.011,
+            },
+            0.05,
+        ),
+        (
+            Shape::Tee {
+                h: 0.2,
+                b: 0.2,
+                tw: 0.02,
+                tf: 0.02,
+            },
+            0.05,
+        ),
+        (
+            Shape::Angle {
+                h: 0.15,
+                b: 0.1,
+                t: 0.012,
+            },
+            0.05,
+        ),
     ];
     for (s, jtol) in &shapes {
         let (p, g) = (of_shape(s), grid(s));
@@ -310,7 +374,11 @@ fn principal_axes_are_rotation_invariant() {
         near!(p.j, p0.j, 0.055);
     }
     // angle: principal values keep, the axis turns with the section
-    let (o, _) = rings(&Shape::Angle { h: 0.15, b: 0.1, t: 0.012 });
+    let (o, _) = rings(&Shape::Angle {
+        h: 0.15,
+        b: 0.1,
+        t: 0.012,
+    });
     let a0 = polygon_with(&o, &[], 30, 3.0);
     let a1 = polygon_with(&rot(&o, 0.3), &[], 30, 3.0);
     near!(a1.i1, a0.i1, 1e-9);
@@ -324,7 +392,12 @@ fn principal_axes_are_rotation_invariant() {
     let j = polygon_with(&rot(&r, 0.5236), &[], 60, 6.0).j;
     near!(j, rect_torsion(0.3, 0.5), 0.03);
     // a quarter turn maps the grid onto itself: shear centre turns exactly
-    let (c, _) = rings(&Shape::Channel { h: 0.3, b: 0.1, tw: 0.0071, tf: 0.011 });
+    let (c, _) = rings(&Shape::Channel {
+        h: 0.3,
+        b: 0.1,
+        tw: 0.0071,
+        tf: 0.011,
+    });
     let g0 = polygon_with(&c, &[], 40, 4.0);
     let g1 = polygon_with(&rot(&c, PI / 2.0), &[], 40, 4.0);
     assert!((g1.shear_center - v2(-g0.shear_center.y, g0.shear_center.x)).len() < 1e-6);
@@ -335,7 +408,9 @@ fn principal_axes_are_rotation_invariant() {
 #[test]
 fn units_scale_by_powers_of_length() {
     let k: f64 = 1000.0; // m -> mm
-    let Shape::I { h, b, tw, tf } = I300 else { unreachable!() };
+    let Shape::I { h, b, tw, tf } = I300 else {
+        unreachable!()
+    };
     let m = of_shape(&I300);
     let mm = of_shape(&Shape::I {
         h: h * k,
@@ -351,9 +426,16 @@ fn units_scale_by_powers_of_length() {
     near!(mm.wpl_z, m.wpl_z * k.powi(3), 1e-9);
     near!(mm.ry, m.ry * k, 1e-12);
     // the grid scales with the section, so the numerical J scales exactly too
-    let (o, _) = rings(&Shape::Angle { h: 0.15, b: 0.1, t: 0.012 });
+    let (o, _) = rings(&Shape::Angle {
+        h: 0.15,
+        b: 0.1,
+        t: 0.012,
+    });
     let so: Vec<V2> = o.iter().map(|p| v2(p.x * k, p.y * k)).collect();
-    let (g, gs) = (polygon_with(&o, &[], 30, 3.0), polygon_with(&so, &[], 30, 3.0));
+    let (g, gs) = (
+        polygon_with(&o, &[], 30, 3.0),
+        polygon_with(&so, &[], 30, 3.0),
+    );
     near!(gs.j, g.j * k.powi(4), 1e-6);
     near!(gs.shear_center.x, g.shear_center.x * k, 1e-6);
 }
@@ -363,7 +445,10 @@ fn orientation_and_degenerate_input() {
     let (o, _) = rings(&I300);
     let mut cw = o.clone();
     cw.reverse();
-    let (a, b) = (polygon_with(&o, &[], 30, 3.0), polygon_with(&cw, &[], 30, 3.0));
+    let (a, b) = (
+        polygon_with(&o, &[], 30, 3.0),
+        polygon_with(&cw, &[], 30, 3.0),
+    );
     near!(b.area, a.area, 1e-12);
     near!(b.wpl_y, a.wpl_y, 1e-12);
     near!(b.j, a.j, 1e-9);
@@ -372,7 +457,12 @@ fn orientation_and_degenerate_input() {
     let flat = polygon(&[v2(0.0, 0.0), v2(1.0, 0.0), v2(2.0, 0.0)], &[]);
     assert_eq!(flat.area, 0.0);
     // a free polygon goes through the numerical method
-    let p = of_shape(&Shape::Poly(vec![(0.0, 0.0), (0.2, 0.0), (0.2, 0.4), (0.0, 0.4)]));
+    let p = of_shape(&Shape::Poly(vec![
+        (0.0, 0.0),
+        (0.2, 0.0),
+        (0.2, 0.4),
+        (0.0, 0.4),
+    ]));
     assert_eq!(p.torsion, TorsionMethod::Grid);
     near!(p.j, rect_torsion(0.2, 0.4), 0.01);
     assert!(p.centroid.len() < 1e-12);

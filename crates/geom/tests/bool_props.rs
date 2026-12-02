@@ -402,7 +402,11 @@ fn mesh_route_never_returns_an_open_or_wrong_body() {
             .iter()
             .map(|&op| {
                 let (out, _, _) = mesh_first_boolean(&a, &b, op, TOL);
-                assert!(out.is_empty() || out.check_closed(TOL).is_ok(), "case {n} {}", op.name());
+                assert!(
+                    out.is_empty() || out.check_closed(TOL).is_ok(),
+                    "case {n} {}",
+                    op.name()
+                );
                 volume_of(&out)
             })
             .collect();
@@ -450,4 +454,3 @@ fn mesh_path_rotated_pair_open_result() {
         );
     }
 }
-

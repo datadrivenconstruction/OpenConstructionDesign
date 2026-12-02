@@ -50,7 +50,12 @@ impl SceneProvider for Freeforms {
                 // a patch that does not tessellate stays out of the scene, the model keeps it
                 let fm = ed.model.freeform_mesh(id).ok()?;
                 let mut q = Part::new(Target::new(Cat::Ext(CAT), id), ddc_render::TAG_PANEL);
-                q.pos = fm.mesh.positions.iter().map(|p| g(*p) - Vec3::new(0.0, 0.0, z0)).collect();
+                q.pos = fm
+                    .mesh
+                    .positions
+                    .iter()
+                    .map(|p| g(*p) - Vec3::new(0.0, 0.0, z0))
+                    .collect();
                 q.tris = fm.mesh.triangles.clone();
                 Some(q)
             })
@@ -141,7 +146,11 @@ impl Provider for FreeformGrips {
                 ..gr.clone()
             });
         }
-        shift.then(|| Grip3 { axis: Axis3::Line(n), anchor: gr.pos, ..gr.clone() })
+        shift.then(|| Grip3 {
+            axis: Axis3::Line(n),
+            anchor: gr.pos,
+            ..gr.clone()
+        })
     }
 
     /// The control polygon row and column through the moved point; for a weight drag the
@@ -155,14 +164,23 @@ impl Provider for FreeformGrips {
         let (i, j, weight) = decode(code);
         if weight {
             let w = gr.value(to) as f64;
-            let sw = s.surface.with_weight(i, j, w).map_err(|_| Error::Invalid(format!("weight {w}")))?;
+            let sw = s
+                .surface
+                .with_weight(i, j, w)
+                .map_err(|_| Error::Invalid(format!("weight {w}")))?;
             let (gu, gv) = (sw.greville_u(), sw.greville_v());
             let iso = |c: Result<ddc_geom::nurbs::Curve, _>| -> Vec<Vec3> {
                 let Ok(c) = c else { return vec![] };
                 let (a, b) = c.domain();
-                (0..=32).map(|k| g(c.point(a + (b - a) * k as f64 / 32.0) + v3(0.0, 0.0, dz))).collect()
+                (0..=32)
+                    .map(|k| g(c.point(a + (b - a) * k as f64 / 32.0) + v3(0.0, 0.0, dz)))
+                    .collect()
             };
-            return Ok(vec![iso(sw.iso_u(gu[i])), iso(sw.iso_v(gv[j])), vec![gr.pos, to]]);
+            return Ok(vec![
+                iso(sw.iso_u(gu[i])),
+                iso(sw.iso_v(gv[j])),
+                vec![gr.pos, to],
+            ]);
         }
         let (nu, nv) = (s.surface.nu(), s.surface.nv());
         let at = |a: usize, b: usize| {
@@ -172,7 +190,10 @@ impl Provider for FreeformGrips {
                 g(s.surface.ctrl()[a * nv + b] + v3(0.0, 0.0, dz))
             }
         };
-        Ok(vec![(0..nv).map(|b| at(i, b)).collect(), (0..nu).map(|a| at(a, j)).collect()])
+        Ok(vec![
+            (0..nv).map(|b| at(i, b)).collect(),
+            (0..nu).map(|a| at(a, j)).collect(),
+        ])
     }
 }
 
@@ -194,7 +215,11 @@ impl ExactProvider for FreeformShapes {
                 let dz = level_dz(&ed.model, s.level, ed.elevation).ok()?;
                 let sf = s.surface.translated(v3(0.0, 0.0, dz));
                 let curves = sf.boundary().map(|b| b.to_vec()).unwrap_or_default();
-                Some(Shape3::new(Target::new(Cat::Ext(CAT), id), curves, Some(sf)))
+                Some(Shape3::new(
+                    Target::new(Cat::Ext(CAT), id),
+                    curves,
+                    Some(sf),
+                ))
             })
             .collect()
     }

@@ -22,7 +22,13 @@ fn model() -> (Model, i64, i64) {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
     let t = m
-        .add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }])
+        .add_wall_type(
+            "w",
+            &[LayerSpec {
+                material: "brick".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let w = m
         .add_wall(&WallSpec {
@@ -67,8 +73,15 @@ fn drop_user_param_keeps_builtin_field_lock() {
 fn rename_param_moves_its_own_lock_undo_restores() {
     let (mut m, w, p) = model();
     m.add_param(&spec("Fire")).unwrap();
-    m.set_param_lock(&[("wall", w, "height"), ("wall", w, "Fire")]).unwrap();
-    let f = m.params().unwrap().into_iter().find(|d| d.spec.name == "Fire").unwrap().id;
+    m.set_param_lock(&[("wall", w, "height"), ("wall", w, "Fire")])
+        .unwrap();
+    let f = m
+        .params()
+        .unwrap()
+        .into_iter()
+        .find(|d| d.spec.name == "Fire")
+        .unwrap()
+        .id;
     m.edit_param(f, &spec("Rating")).unwrap();
     let mut now = m.param_locks().unwrap();
     now.sort();
@@ -108,7 +121,9 @@ fn prune_locks_one_query_per_table() {
     let (undo, stmts) = prune_tables(&db).unwrap();
     assert_eq!(stmts, 2, "16 locks, 2 tables: one statement each");
     // ids 3 and 4 of both tables are gone, two names each
-    let left: i64 = db.query_row("SELECT count(*) FROM param_lock", [], |r| r.get(0)).unwrap();
+    let left: i64 = db
+        .query_row("SELECT count(*) FROM param_lock", [], |r| r.get(0))
+        .unwrap();
     assert_eq!(left, 8);
     drop(undo);
 }
@@ -118,7 +133,11 @@ fn prune_drops_lock_of_deleted_row_only() {
     let db = raw();
     let (undo, _) = prune_tables(&db).unwrap();
     let live: i64 = db
-        .query_row("SELECT count(*) FROM param_lock WHERE tbl='a' AND id IN (1,2)", [], |r| r.get(0))
+        .query_row(
+            "SELECT count(*) FROM param_lock WHERE tbl='a' AND id IN (1,2)",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     assert_eq!(live, 4);
     drop(undo);
@@ -127,9 +146,13 @@ fn prune_drops_lock_of_deleted_row_only() {
 #[test]
 fn prune_through_the_model_undo_restores_only_the_deleted_row() {
     let (mut m, w, _) = model();
-    m.set_param_lock(&[("wall", w, "height"), ("level", 1, "name")]).unwrap();
+    m.set_param_lock(&[("wall", w, "height"), ("level", 1, "name")])
+        .unwrap();
     m.delete_wall(w).unwrap();
-    assert_eq!(m.param_locks().unwrap(), vec![("level".to_string(), 1, "name".to_string())]);
+    assert_eq!(
+        m.param_locks().unwrap(),
+        vec![("level".to_string(), 1, "name".to_string())]
+    );
     m.undo().unwrap();
     assert_eq!(m.param_locks().unwrap().len(), 2);
 }

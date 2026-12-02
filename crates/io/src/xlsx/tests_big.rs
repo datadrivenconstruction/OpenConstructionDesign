@@ -43,7 +43,9 @@ fn wall_h(m: &Model, id: i64) -> f64 {
 }
 
 fn walls(m: &Model) -> i64 {
-    m.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn dry() -> ImportOptions {
@@ -101,10 +103,16 @@ fn import_cancel_leaves_model_unchanged() {
     let c = n.clone();
     // lets the first sheet start, stops at the second
     let hook: Hook = Arc::new(move |_| c.fetch_add(1, Ordering::Relaxed) < 1);
-    let o = ImportOptions { apply: true, ..dry() };
+    let o = ImportOptions {
+        apply: true,
+        ..dry()
+    };
     let r = import_xlsx_hooked(&mut m, &p, o, Some(hook));
     assert_eq!(r.err(), Some(crate::job::CANCELLED.to_string()));
-    assert!((wall_h(&m, 1) - 3.0).abs() < 1e-12, "cancelled import changed the model");
+    assert!(
+        (wall_h(&m, 1) - 3.0).abs() < 1e-12,
+        "cancelled import changed the model"
+    );
     assert_eq!(walls(&m), 2);
     // the hook does not leak into the next import
     let rep = import_xlsx(&mut m, &p).unwrap();
@@ -121,7 +129,10 @@ fn import_progress_per_sheet_and_every_2000_rows() {
     import_xlsx_hooked(&mut m, &small, dry(), Some(counting(&few))).unwrap();
     let few = few.lock().unwrap().clone();
     assert!(few.len() >= 3, "one call per sheet, got {few:?}");
-    assert!(few.windows(2).all(|w| w[0] <= w[1]), "progress goes back: {few:?}");
+    assert!(
+        few.windows(2).all(|w| w[0] <= w[1]),
+        "progress goes back: {few:?}"
+    );
     assert!(few.iter().all(|f| (0.0..1.0).contains(f)));
 
     let big = book_with(&m, "big_prog_5k", 5000);
@@ -130,7 +141,10 @@ fn import_progress_per_sheet_and_every_2000_rows() {
     let many = many.lock().unwrap().clone();
     // 5002 Walls rows: asked at rows 2000 and 4000 besides the sheet starts
     assert_eq!(many.len(), few.len() + 2, "{many:?}");
-    assert!(many.windows(2).all(|w| w[0] <= w[1]), "progress goes back: {many:?}");
+    assert!(
+        many.windows(2).all(|w| w[0] <= w[1]),
+        "progress goes back: {many:?}"
+    );
 }
 
 fn read_budget(rows: usize, budget: Duration) {
@@ -139,10 +153,16 @@ fn read_budget(rows: usize, budget: Duration) {
     let t = Instant::now();
     let rep = import_xlsx_with(&mut m, &p, dry()).unwrap();
     let took = t.elapsed();
-    assert!(took < budget, "{rows} rows read in {took:?}, budget {budget:?}");
+    assert!(
+        took < budget,
+        "{rows} rows read in {took:?}, budget {budget:?}"
+    );
     assert!(!rep.applied);
     assert_eq!(walls(&m), 2, "a dry run changed the model");
-    assert!(rep.counts().added > 0 || !rep.edits.is_empty(), "new rows not read");
+    assert!(
+        rep.counts().added > 0 || !rep.edits.is_empty(),
+        "new rows not read"
+    );
 }
 
 #[test]

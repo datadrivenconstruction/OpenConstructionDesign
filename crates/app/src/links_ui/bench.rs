@@ -182,8 +182,10 @@ pub fn run(n: usize, e: usize, size: (u32, u32)) -> Result<(), String> {
             offset0: None,
         };
         let t = Instant::now();
-        ed.run_op(crate::editor::OpFn(Arc::new(move |m| m.add_wall(&w).map(|_| ()))))
-            .map_err(|e| e.to_string())?;
+        ed.run_op(crate::editor::OpFn(Arc::new(move |m| {
+            m.add_wall(&w).map(|_| ())
+        })))
+        .map_err(|e| e.to_string())?;
         let (host, _) = crate::edit3d::scene3d::compose_with(&mut ed, &mut sc3);
         let ta = Instant::now();
         let sc = super::attach(&st, &ed, host);

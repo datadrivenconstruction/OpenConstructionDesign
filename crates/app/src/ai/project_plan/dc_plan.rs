@@ -31,8 +31,18 @@ fn comp_type(
         None => {
             let def = ddc_model::library_source(family)
                 .ok_or_else(|| PlanError(format!("no library family {family}")))?;
-            push(cx, out, ModelStep::Family { def: def.to_string(), overwrite: false })?;
-            cx.ed.model.family_id(family)?.ok_or_else(|| PlanError(format!("family {family} was not loaded")))?
+            push(
+                cx,
+                out,
+                ModelStep::Family {
+                    def: def.to_string(),
+                    overwrite: false,
+                },
+            )?;
+            cx.ed
+                .model
+                .family_id(family)?
+                .ok_or_else(|| PlanError(format!("family {family} was not loaded")))?
         }
     };
     let sql = "SELECT id FROM comp_type WHERE family=?1 AND name=?2";
@@ -55,10 +65,16 @@ pub(super) fn sync(
     levels: &[i64],
 ) -> Result<(), PlanError> {
     use ddc_model::{MepBuild, MepDomain, MepSection, MepShape, RunSpec, SysRef};
-    if dc.units.len() > slots::DC_UNITS_MAX as usize || dc.runs.len() > slots::DC_RUNS_MAX as usize {
+    if dc.units.len() > slots::DC_UNITS_MAX as usize || dc.runs.len() > slots::DC_RUNS_MAX as usize
+    {
         return Err("the data centre is larger than its slot blocks".into());
     }
-    let level_of = |k: usize| levels.get(k).copied().ok_or_else(|| PlanError(format!("the data centre names storey {k}")));
+    let level_of = |k: usize| {
+        levels
+            .get(k)
+            .copied()
+            .ok_or_else(|| PlanError(format!("the data centre names storey {k}")))
+    };
     let mut known = BTreeMap::new();
     let mut wants = vec![];
     for (i, u) in dc.units.iter().enumerate() {
@@ -83,15 +99,27 @@ pub(super) fn sync(
     let sys = |n: Net| SysRef::New(Net::ALL.iter().position(|x| *x == n).unwrap_or(0));
     let mut links = vec![];
     for l in &dc.links {
-        let Some(c) = cx.slots.get(&(sy.slot0 + slots::DC_UNITS + l.unit as u32)).copied() else { continue };
+        let Some(c) = cx
+            .slots
+            .get(&(sy.slot0 + slots::DC_UNITS + l.unit as u32))
+            .copied()
+        else {
+            continue;
+        };
         links.push((c, l.connector.clone(), sys(l.net)));
     }
     let intent = fnv(&format!("{:?}|{links:?}", dc.runs));
     let range = slots::DC_RUNS..slots::DC_RUNS + slots::DC_RUNS_MAX;
-    let prev: Vec<(u32, Rec)> = sy.prev.recs.range(range).map(|(r, x)| (*r, x.clone())).collect();
+    let prev: Vec<(u32, Rec)> = sy
+        .prev
+        .recs
+        .range(range)
+        .map(|(r, x)| (*r, x.clone()))
+        .collect();
     let mut kept = prev.len() == dc.runs.len() && !prev.is_empty();
     for (_, r) in &prev {
-        kept &= r.intent == intent && row_hash(&cx.ed.model, &r.table, r.id)?.is_some_and(|now| now == r.row);
+        kept &= r.intent == intent
+            && row_hash(&cx.ed.model, &r.table, r.id)?.is_some_and(|now| now == r.row);
     }
     if kept {
         sy.recs.extend(prev);
@@ -105,18 +133,38 @@ pub(super) fn sync(
         let mut rs = if r.dn > 0 {
             RunSpec::pipe(0, level, ddc_geom::mep::PipeMaterial::Steel, r.dn, pts)?
         } else {
-            let sec = MepSection::new(MepDomain::CableTray, MepShape::Rect { w: r.tray.0, h: r.tray.1 });
+            let sec = MepSection::new(
+                MepDomain::CableTray,
+                MepShape::Rect {
+                    w: r.tray.0,
+                    h: r.tray.1,
+                },
+            );
             RunSpec::new(0, level, sec, pts)
         };
         rs.caps = r.caps;
         runs.push((sys(r.net), rs));
     }
     let build = MepBuild {
-        systems: Net::ALL.iter().map(|n| (n.name(spec.lang), n.kind())).collect(),
+        systems: Net::ALL
+            .iter()
+            .map(|n| (n.name(spec.lang), n.kind()))
+            .collect(),
         runs,
         links,
         ..MepBuild::default()
     };
     let at = slots::DC_RUNS..slots::DC_RUNS + slots::DC_RUNS_MAX;
-    net::sync(cx, out, sy, net::Net { at, circuits: 0..0, build, what: "data centre", whole: Some(intent) })
+    net::sync(
+        cx,
+        out,
+        sy,
+        net::Net {
+            at,
+            circuits: 0..0,
+            build,
+            what: "data centre",
+            whole: Some(intent),
+        },
+    )
 }

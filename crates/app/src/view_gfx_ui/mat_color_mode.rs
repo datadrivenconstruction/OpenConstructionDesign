@@ -30,7 +30,9 @@ pub fn material_groups(ed: &Editor) -> BTreeMap<String, Vec<Key>> {
         if e.material.trim().is_empty() {
             continue;
         }
-        let slot = main.entry((e.table, e.id)).or_insert_with(|| (e.material.clone(), -1.0, -1.0));
+        let slot = main
+            .entry((e.table, e.id))
+            .or_insert_with(|| (e.material.clone(), -1.0, -1.0));
         let better = (e.volume, e.area) > (slot.1, slot.2)
             || ((e.volume, e.area) == (slot.1, slot.2) && e.material < slot.0);
         if better {
@@ -40,7 +42,10 @@ pub fn material_groups(ed: &Editor) -> BTreeMap<String, Vec<Key>> {
     let mut groups: BTreeMap<String, Vec<Key>> = BTreeMap::new();
     for r in rows::rows(ed).iter() {
         let k = rows::key_of(r);
-        let name = main.get(&(k.table(), k.id)).map(|m| m.0.clone()).unwrap_or_default();
+        let name = main
+            .get(&(k.table(), k.id))
+            .map(|m| m.0.clone())
+            .unwrap_or_default();
         groups.entry(name).or_default().push(k);
     }
     groups
@@ -103,7 +108,12 @@ fn set(app: &mut crate::shell::EditorApp, want: bool) {
         .filter_map(|m| m.spec.color.map(|c| (m.spec.name, c)))
         .collect();
     let by = super::t("view_gfx.mat.color_mode_by");
-    let lg = material_legend(material_groups(&app.ed), &colors, &super::materials_win::label, &by);
+    let lg = material_legend(
+        material_groups(&app.ed),
+        &colors,
+        &super::materials_win::label,
+        &by,
+    );
     BY.with(|b| *b.borrow_mut() = by);
     apply(app, &ViewCmd::Color(Arc::new(lg)));
 }
@@ -126,13 +136,26 @@ mod tests {
         let mut colors = HashMap::new();
         colors.insert("Concrete C30/37".to_string(), 0x123456u32);
         let lg = material_legend(g, &colors, &|n: &str| format!("<{n}>"), "material");
-        let row = |v: &str| lg.rows.iter().find(|r| r.value == v).unwrap_or_else(|| panic!("{v}"));
-        let steel = ddc_model::material_look::resolve("steel S355", None).unwrap().rgb;
+        let row = |v: &str| {
+            lg.rows
+                .iter()
+                .find(|r| r.value == v)
+                .unwrap_or_else(|| panic!("{v}"))
+        };
+        let steel = ddc_model::material_look::resolve("steel S355", None)
+            .unwrap()
+            .rgb;
         assert_eq!(row("<steel S355>").rgb, steel);
         assert_eq!(row("<Concrete C30/37>").rgb, 0x123456, "a row colour wins");
         // no class and no colour: the palette colour stays and the name is still shown
-        assert_eq!(lg.rows.iter().filter(|r| r.bucket == Bucket::Value).count(), 3);
-        assert_eq!(lg.rows.iter().filter(|r| r.bucket == Bucket::Empty).count(), 1);
+        assert_eq!(
+            lg.rows.iter().filter(|r| r.bucket == Bucket::Value).count(),
+            3
+        );
+        assert_eq!(
+            lg.rows.iter().filter(|r| r.bucket == Bucket::Empty).count(),
+            1
+        );
         assert_eq!(lg.count(), 5);
     }
 
@@ -154,6 +177,10 @@ mod tests {
         let g = material_groups(&ed);
         let walls: usize = g.values().flatten().filter(|k| k.cat == "wall").count();
         assert_eq!(walls, 1, "each element is in exactly one group");
-        assert!(g.keys().any(|n| !n.is_empty()), "the wall has a material: {:?}", g.keys().collect::<Vec<_>>());
+        assert!(
+            g.keys().any(|n| !n.is_empty()),
+            "the wall has a material: {:?}",
+            g.keys().collect::<Vec<_>>()
+        );
     }
 }

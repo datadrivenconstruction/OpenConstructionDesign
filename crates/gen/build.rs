@@ -36,7 +36,12 @@ fn main() {
     println!("cargo:rerun-if-changed={words}");
     let mut files: Vec<(String, String)> = vec![];
     let dir = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join(words);
-    for d in fs::read_dir(dir).into_iter().flatten().flatten().filter(|e| e.path().is_dir()) {
+    for d in fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_dir())
+    {
         let loc = d.file_name().to_string_lossy().into_owned();
         for f in fs::read_dir(d.path()).into_iter().flatten().flatten() {
             if let Some(stem) = f.file_name().to_string_lossy().strip_suffix(".json") {
@@ -54,5 +59,9 @@ fn main() {
         ));
     }
     out.push_str("];\n");
-    fs::write(Path::new(&env::var("OUT_DIR").unwrap()).join("gen_names.rs"), out).unwrap();
+    fs::write(
+        Path::new(&env::var("OUT_DIR").unwrap()).join("gen_names.rs"),
+        out,
+    )
+    .unwrap();
 }

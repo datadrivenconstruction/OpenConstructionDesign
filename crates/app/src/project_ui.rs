@@ -19,12 +19,12 @@ use crate::project::{save_thumb, thumb_lines, with_project_ext, Opened, SaveMark
 use crate::shell::recover_win::{release_held, settle_recovery, Recover};
 use crate::shell::EditorApp;
 
+mod damaged;
 pub mod drafts;
 #[cfg(test)]
 mod drafts_contract;
 #[cfg(test)]
 mod drafts_overwrite_tests;
-mod damaged;
 mod save_fail;
 pub use save_fail::{cause_text, save_fail_view, FailView};
 use save_fail::{Again, SaveFail};
@@ -233,8 +233,15 @@ fn h_save_copy(a: &mut EditorApp) {
         save_failed(a, &e, Again::Copy);
         return;
     }
-    let keep = crate::file_pick::confirm_yes_no(a.sh.cat.t("ai.copy.title"), a.sh.cat.t("ai.copy.journal"));
-    match a.ed.model.save_shared_copy(&target, keep, &mut |_, _| Ok(())) {
+    let keep = crate::file_pick::confirm_yes_no(
+        a.sh.cat.t("ai.copy.title"),
+        a.sh.cat.t("ai.copy.journal"),
+    );
+    match a
+        .ed
+        .model
+        .save_shared_copy(&target, keep, &mut |_, _| Ok(()))
+    {
         Ok(()) => {
             let name = file_name(&target);
             a.ed.status = Some(a.sh.cat.tf("ai.copy.done", &[("name", name.as_str())]));
@@ -304,7 +311,14 @@ pub fn request_sample(a: &mut EditorApp) {
 pub fn request_restore(a: &mut EditorApp, r: Recover, snap: PathBuf) {
     let (project, unbound) = (r.project.clone(), r.damaged);
     a.project_ui.parked = Some(r);
-    guard(a, Pending::Restore { snap, project, unbound });
+    guard(
+        a,
+        Pending::Restore {
+            snap,
+            project,
+            unbound,
+        },
+    );
 }
 
 /// Working copies whose snapshot failed are kept: the user has to know where.
@@ -371,7 +385,9 @@ pub(crate) fn tell_settings_failure(a: &mut EditorApp) {
     };
     let ru = a.sh.cat.lang == ddc_ui::Lang::Ru;
     let why = cause_text(&a.sh.cat, &e).unwrap_or_else(|| crate::ui_err::humanize(&e, ru));
-    let msg = a.sh.cat.tf("project.prefs_not_saved", &[("why", why.as_str())]);
+    let msg =
+        a.sh.cat
+            .tf("project.prefs_not_saved", &[("why", why.as_str())]);
     a.sh.toasts.push(Level::Warning, msg, None);
 }
 
@@ -505,9 +521,11 @@ fn proceed(a: &mut EditorApp, p: Pending) {
         Pending::Open(path) => start_open(a, path, false),
         Pending::Close => a.project_ui.close_now = true,
         Pending::Sample => crate::help::load_sample(a),
-        Pending::Restore { snap, project, unbound } => {
-            do_restore(a, &snap, project.as_deref(), unbound)
-        }
+        Pending::Restore {
+            snap,
+            project,
+            unbound,
+        } => do_restore(a, &snap, project.as_deref(), unbound),
         Pending::Adopt => {
             if let Some(o) = a.project_ui.opened.take() {
                 finish_open(a, o);
@@ -533,7 +551,11 @@ fn do_restore(a: &mut EditorApp, snap: &Path, project: Option<&Path>, unbound: b
         Ok(()) => {
             after_swap(a);
             a.welcome_closed = true;
-            let key = if unbound { "project.recovered_toast" } else { "recover.restored" };
+            let key = if unbound {
+                "project.recovered_toast"
+            } else {
+                "recover.restored"
+            };
             let msg = a.sh.cat.t(key);
             a.sh.toasts.push(Level::Success, msg, None);
             if let Some(r) = a.project_ui.parked.take() {
@@ -550,7 +572,12 @@ fn do_restore(a: &mut EditorApp, snap: &Path, project: Option<&Path>, unbound: b
                 r.diff = Some(Err(e));
                 a.recover = Some(r);
             } else {
-                plain(a, "project.open_failed.title", "project.open_failed.body", &e);
+                plain(
+                    a,
+                    "project.open_failed.title",
+                    "project.open_failed.body",
+                    &e,
+                );
             }
         }
     }
@@ -564,7 +591,12 @@ fn do_new(a: &mut EditorApp) {
         }
         Err(e) => {
             let detail = e.to_string();
-            plain(a, "project.open_failed.title", "project.open_failed.body", &detail);
+            plain(
+                a,
+                "project.open_failed.title",
+                "project.open_failed.body",
+                &detail,
+            );
         }
     }
 }
@@ -624,7 +656,12 @@ fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
         Ok(w) => w,
         Err(e) => {
             let detail = e.to_string();
-            plain(a, "project.open_failed.title", "project.open_failed.body", &detail);
+            plain(
+                a,
+                "project.open_failed.title",
+                "project.open_failed.body",
+                &detail,
+            );
             return;
         }
     };
@@ -696,21 +733,37 @@ pub(crate) fn pick_save_path(a: &EditorApp) -> Option<PathBuf> {
 /// `<name> (recovered).<ext>` beside it, never the damaged file's own name.
 fn save_as_seed(a: &EditorApp) -> (String, Option<PathBuf>) {
     if let Some(bad) = a.ed.project.recovered_from() {
-        let dir = bad.parent().filter(|d| !d.as_os_str().is_empty()).map(Path::to_path_buf);
+        let dir = bad
+            .parent()
+            .filter(|d| !d.as_os_str().is_empty())
+            .map(Path::to_path_buf);
         return (recovered_name(&a.sh.cat, bad), dir);
     }
-    let name =
-        a.ed.project_name()
-            .unwrap_or_else(|| format!("{}.{}", a.sh.cat.t("project.untitled"), ddc_model::PROJECT_EXT));
-    (name, a.ed.project.path().and_then(Path::parent).map(Path::to_path_buf))
+    let name = a.ed.project_name().unwrap_or_else(|| {
+        format!(
+            "{}.{}",
+            a.sh.cat.t("project.untitled"),
+            ddc_model::PROJECT_EXT
+        )
+    });
+    (
+        name,
+        a.ed.project
+            .path()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf),
+    )
 }
 
 /// `<stem> (recovered).<ext>`, numbered when that name is taken next to `bad`.
 fn recovered_name(c: &ddc_ui::Catalog, bad: &Path) -> String {
-    let stem = bad.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
-    let ext = bad
-        .extension()
-        .map_or_else(|| ddc_model::PROJECT_EXT.to_string(), |e| e.to_string_lossy().into_owned());
+    let stem = bad
+        .file_stem()
+        .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+    let ext = bad.extension().map_or_else(
+        || ddc_model::PROJECT_EXT.to_string(),
+        |e| e.to_string_lossy().into_owned(),
+    );
     let base = c.tf("project.recovered_name", &[("name", stem.as_str())]);
     let dir = bad.parent().unwrap_or(Path::new(""));
     let mut name = format!("{base}.{ext}");
@@ -871,7 +924,12 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
     let recovered = o.recovered_from.is_some();
     if let Err(e) = a.ed.adopt(o) {
         let detail = e.to_string();
-        plain(a, "project.open_failed.title", "project.open_failed.body", &detail);
+        plain(
+            a,
+            "project.open_failed.title",
+            "project.open_failed.body",
+            &detail,
+        );
         return;
     }
     after_swap(a);
@@ -890,7 +948,8 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
         let msg = match &backup {
             Some(b) => {
                 let name = file_name(b);
-                a.sh.cat.tf("project.upgraded", &[("backup", name.as_str())])
+                a.sh.cat
+                    .tf("project.upgraded", &[("backup", name.as_str())])
             }
             None => a.sh.cat.t("project.upgraded_ro"),
         };
@@ -924,12 +983,20 @@ fn open_failed(a: &mut EditorApp, e: ProjectError, j: &OpenJob) {
         }
         ProjectError::NotProject(_) => {
             let c = &a.sh.cat;
-            let (title, body) = (c.t("project.not_project.title"), c.t("project.not_project.body"));
+            let (title, body) = (
+                c.t("project.not_project.title"),
+                c.t("project.not_project.body"),
+            );
             a.project_ui.notice = Some(Notice::Plain { title, body });
         }
         other => {
             let detail = other.to_string();
-            plain(a, "project.open_failed.title", "project.open_failed.body", &detail);
+            plain(
+                a,
+                "project.open_failed.title",
+                "project.open_failed.body",
+                &detail,
+            );
         }
     }
 }
@@ -1114,7 +1181,11 @@ pub(crate) fn layout_save_fail(
 ) -> bool {
     if let Some(kind) = kind {
         let again = save_fail::Again::Save(None);
-        let f = SaveFail { kind, raw: raw.to_string(), again };
+        let f = SaveFail {
+            kind,
+            raw: raw.to_string(),
+            again,
+        };
         a.project_ui.notice = Some(Notice::SaveFailed(f));
     }
     if let Some(Notice::SaveFailed(f)) = a.project_ui.notice.take() {
@@ -1173,7 +1244,10 @@ fn prompt_with(a: &mut EditorApp, ctx: &egui::Context, p: Pending, held: Vec<Str
             prompt_body(c, u, &held),
         )
     } else {
-        (c.t("workbook_changes.wb.title"), c.t("workbook_changes.wb.body"))
+        (
+            c.t("workbook_changes.wb.title"),
+            c.t("workbook_changes.wb.body"),
+        )
     };
     let mut act = None;
     // Enter runs the primary through the kit footer; Discard is a click-only danger button
@@ -1182,7 +1256,8 @@ fn prompt_with(a: &mut EditorApp, ctx: &egui::Context, p: Pending, held: Vec<Str
         if n > 0 {
             ui.horizontal(|ui| {
                 ui.label(c.tf("workbook_changes.wb.line", &[("n", n.to_string().as_str())]));
-                if crate::ui_kit::secondary_button(ui, c.t("workbook_changes.wb.review")).clicked() {
+                if crate::ui_kit::secondary_button(ui, c.t("workbook_changes.wb.review")).clicked()
+                {
                     act = Some(Act::Review);
                 }
             });
@@ -1289,7 +1364,10 @@ fn prompt_body(c: &ddc_ui::Catalog, u: Unsaved, held: &[String]) -> String {
         lines.extend(held.iter().map(|h| format!("\u{2022} {h}")));
     }
     if u.agent > 0 {
-        lines.push(c.tf("agent_draft.unsaved.agent", &[("n", u.agent.to_string().as_str())]));
+        lines.push(c.tf(
+            "agent_draft.unsaved.agent",
+            &[("n", u.agent.to_string().as_str())],
+        ));
     }
     lines.join("\n")
 }
@@ -1325,7 +1403,9 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
                     keep = false;
                 }
                 if let Some(pid) = crate::open::window::holder(path) {
-                    if crate::ui_kit::secondary_button(ui, c.t("open_guard.switch_window")).clicked() {
+                    if crate::ui_kit::secondary_button(ui, c.t("open_guard.switch_window"))
+                        .clicked()
+                    {
                         switch = Some(pid);
                     }
                 }
@@ -1372,7 +1452,11 @@ pub fn header_parts(name: Option<String>, untitled: &str, dirty: bool) -> (Strin
 }
 
 pub fn header_label(a: &EditorApp) -> (String, bool) {
-    header_parts(a.ed.project_name(), &a.sh.cat.t("project.untitled"), a.ed.is_dirty())
+    header_parts(
+        a.ed.project_name(),
+        &a.sh.cat.t("project.untitled"),
+        a.ed.is_dirty(),
+    )
 }
 
 /// `name* [tag] — OpenConstructionDesign`.
@@ -1389,7 +1473,8 @@ fn current_title(a: &EditorApp) -> String {
     let tag = if p.read_only() {
         Some(a.sh.cat.t("project.read_only_tag"))
     } else {
-        p.recovered_from().map(|_| a.sh.cat.t("project.recovered_tag"))
+        p.recovered_from()
+            .map(|_| a.sh.cat.t("project.recovered_tag"))
     };
     format_title(&project_label(a), unsaved(a).project(), tag.as_deref())
 }
@@ -1665,7 +1750,11 @@ mod ux57a_tests {
     /// difference a reader sees: "Save copy as IFC" was listed twice once).
     #[test]
     fn file_menu_lists_each_command_once() {
-        let a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "t".into());
+        let a = EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            "t".into(),
+        );
         let m = menu_items(&a);
         let ids: Vec<_> = m.rows.iter().map(|r| r.0).collect();
         assert_eq!(ids, FILE_IDS);
@@ -1674,7 +1763,10 @@ mod ux57a_tests {
             let mut seen: Vec<String> = Vec::new();
             for id in FILE_IDS {
                 let l = c.t_in(lang, &format!("cmd.{id}"));
-                let l = l.trim_end_matches('\u{2026}').trim_end_matches("...").to_string();
+                let l = l
+                    .trim_end_matches('\u{2026}')
+                    .trim_end_matches("...")
+                    .to_string();
                 assert!(!seen.contains(&l), "{lang:?}: {l} twice");
                 seen.push(l);
             }
@@ -1685,7 +1777,11 @@ mod ux57a_tests {
     /// command with a handler, labelled in both languages.
     #[test]
     fn file_menu_has_save_as_export() {
-        let a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "t".into());
+        let a = EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            "t".into(),
+        );
         let m = menu_items(&a);
         let ids: Vec<_> = m.export.iter().map(|r| r.0).collect();
         assert_eq!(
@@ -1707,7 +1803,11 @@ mod ux57a_tests {
         let body = closure_body(SELF_SRC, "pub fn file_menu(");
         assert!(body.contains("&m.export_label") && body.contains("in &m.export"));
         let reg = ddc_ui::Registry::builtin();
-        for id in ["file.save_native_new", "file.save_source", "data.export_dxf"] {
+        for id in [
+            "file.save_native_new",
+            "file.save_source",
+            "data.export_dxf",
+        ] {
             assert!(reg.get(id).is_none(), "{id} is not in the public build");
         }
         for lang in [Lang::En, Lang::Ru] {
@@ -1749,15 +1849,23 @@ mod ux57a_tests {
         let ids = ["data.export_xlsx", "data.import_xlsx", "data.sync_xlsx"];
         let start = PANELS.find("const XLSX_ROWS").expect("XLSX_ROWS");
         let rows = &PANELS[start..start + PANELS[start..].find("];").unwrap()];
-        let at = |s: &str| rows.find(s).unwrap_or_else(|| panic!("{s} not in XLSX_ROWS"));
+        let at = |s: &str| {
+            rows.find(s)
+                .unwrap_or_else(|| panic!("{s} not in XLSX_ROWS"))
+        };
         assert!(at(ids[0]) < at(ids[1]) && at(ids[1]) < at(ids[2]));
         let file = closure_body(PANELS, FILE_POPUP);
-        let loop_at = file.find("in &xlsx").expect("the File menu draws the XLSX rows");
+        let loop_at = file
+            .find("in &xlsx")
+            .expect("the File menu draws the XLSX rows");
         assert!(file.find("file_menu(").unwrap() < loop_at);
         assert!(loop_at < file.find("\"file.import\".into()").unwrap());
         assert!(file.contains("fire.push((*id).into())"));
         let reg = ddc_ui::Registry::builtin();
-        assert!(reg.get(ids[2]).expect("sync").on("R"), "sync has no ribbon button");
+        assert!(
+            reg.get(ids[2]).expect("sync").on("R"),
+            "sync has no ribbon button"
+        );
         // each row carries its description as a tooltip (the old Sync tip was lost once)
         assert!(file.contains("rich_tooltip(resp, &th, &r.0, desc"));
         for id in ids {
@@ -1802,7 +1910,10 @@ mod ux57a_tests {
             }
             let (total, h, sp, _) = got;
             let n = (m.rows.len() + 2) as f32;
-            assert!((total - (n * h + n * sp)).abs() < 0.6, "{lang:?} {total} {h} {sp}");
+            assert!(
+                (total - (n * h + n * sp)).abs() < 0.6,
+                "{lang:?} {total} {h} {sp}"
+            );
         }
     }
 
@@ -1815,14 +1926,19 @@ mod ux57a_tests {
             got.clear();
             let _ = ctx.run(Default::default(), |c| {
                 egui::CentralPanel::default().show(c, |ui| {
-                    for (i, icon) in [Some("open"), None, Some("no-such-icon")].into_iter().enumerate() {
+                    for (i, icon) in [Some("open"), None, Some("no-such-icon")]
+                        .into_iter()
+                        .enumerate()
+                    {
                         let pair = (format!("Row {i}"), "Ctrl+K".to_string());
                         got.push(kit_row(ui, &th, icon, &pair).rect);
                     }
                 });
             });
         }
-        assert!(got.iter().all(|r| r.height() == got[0].height() && r.left() == got[0].left()));
+        assert!(got
+            .iter()
+            .all(|r| r.height() == got[0].height() && r.left() == got[0].left()));
     }
 }
 
@@ -1837,7 +1953,11 @@ mod tests {
     fn prompt_discard_only_from_the_danger_button() {
         use crate::unsaved::Choice;
         for main in [Act::Save, Act::Review] {
-            assert_eq!(act_of(main, Choice::Apply), main, "the primary button and Enter");
+            assert_eq!(
+                act_of(main, Choice::Apply),
+                main,
+                "the primary button and Enter"
+            );
             assert_ne!(act_of(main, Choice::Apply), Act::Discard);
             assert_eq!(act_of(main, Choice::Cancel), Act::Cancel);
             assert_eq!(act_of(main, Choice::Discard), Act::Discard);
@@ -1876,12 +1996,16 @@ mod tests {
             }
             let (label, keys) = menu_row(&a, "file.import", "menu.import");
             assert!(!label.is_empty() && label != "menu.import", "{label}");
-            assert!(keys.contains("Ctrl") && keys.ends_with('I'), "{built}: {keys}");
+            assert!(
+                keys.contains("Ctrl") && keys.ends_with('I'),
+                "{built}: {keys}"
+            );
             let (_, keys) = menu_row(&a, "mgr.settings", "menu.settings");
             assert!(keys.starts_with("Ctrl+"), "{built}: {keys}");
             let rows = menu_items(&a).rows;
             assert!(
-                rows.iter().any(|(id, _, k)| *id == "file.save" && !k.is_empty()),
+                rows.iter()
+                    .any(|(id, _, k)| *id == "file.save" && !k.is_empty()),
                 "{built}: {rows:?}"
             );
         }
@@ -2003,7 +2127,11 @@ mod tests {
         std::fs::write(&blocker, b"x").unwrap();
         a.prefs.path = Some(blocker.join("prefs.txt"));
         let warnings = |a: &EditorApp| {
-            a.sh.toasts.live.iter().filter(|t| t.level == Level::Warning).count()
+            a.sh.toasts
+                .live
+                .iter()
+                .filter(|t| t.level == Level::Warning)
+                .count()
         };
         let before = warnings(&a);
         for _ in 0..3 {
@@ -2033,8 +2161,14 @@ mod tests {
         a.autosave.note_side_edit();
         wait_for_job(&mut a);
         assert!(a.ed.is_dirty(), "the file lacks the second level");
-        assert!(a.autosave.dirty(a.ed.revision), "the snapshot still owes it");
-        assert!(a.autosave.changes(a.ed.revision) >= 2, "model and drawing edit");
+        assert!(
+            a.autosave.dirty(a.ed.revision),
+            "the snapshot still owes it"
+        );
+        assert!(
+            a.autosave.changes(a.ed.revision) >= 2,
+            "model and drawing edit"
+        );
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -2047,7 +2181,10 @@ mod tests {
         std::fs::write(&bad, b"not a database").unwrap();
         let bak = d.join(crate::save::job::BACKUP_DIR);
         std::fs::create_dir_all(&bak).unwrap();
-        Editor::new_in_memory().unwrap().save_project_as(&bak.join("bad.ddc.prev")).unwrap();
+        Editor::new_in_memory()
+            .unwrap()
+            .save_project_as(&bak.join("bad.ddc.prev"))
+            .unwrap();
         start_open(&mut a, bad.clone(), false);
         add_level(&mut a, "typed meanwhile", 9.0);
         wait_for_job(&mut a);
@@ -2057,7 +2194,11 @@ mod tests {
         assert!(dm.since.is_some());
         damaged::run(&mut a, damaged::Act::OpenPrev, dm);
         wait_for_job(&mut a);
-        assert_eq!(a.project_ui.prompt, Some(Pending::Adopt), "asked, not replaced");
+        assert_eq!(
+            a.project_ui.prompt,
+            Some(Pending::Adopt),
+            "asked, not replaced"
+        );
         assert!(has_level(&a, "typed meanwhile"));
         assert_eq!(std::fs::read(&bad).unwrap(), b"not a database");
         a.project_ui.prompt = None;
@@ -2072,7 +2213,10 @@ mod tests {
         let bak = d.join(crate::save::job::BACKUP_DIR);
         std::fs::create_dir_all(&bak).unwrap();
         let prev = bak.join("bad.ddc.prev");
-        Editor::new_in_memory().unwrap().save_project_as(&prev).unwrap();
+        Editor::new_in_memory()
+            .unwrap()
+            .save_project_as(&prev)
+            .unwrap();
         let auto = a.prefs.autosave_folder().unwrap();
         let family = auto.join(crate::shell::recover_win::autosave_name(Some(&bad)));
         let snap = a.ed.model.autosave_as(&family, 3).unwrap();
@@ -2102,7 +2246,10 @@ mod tests {
         if let Some(p) = a.project_ui.prompt.take() {
             proceed(&mut a, p);
         }
-        assert!(a.ed.project.path().is_none(), "not bound to the damaged file");
+        assert!(
+            a.ed.project.path().is_none(),
+            "not bound to the damaged file"
+        );
         assert_eq!(a.ed.project.recovered_from(), Some(bad.as_path()));
         assert!(a.ed.is_dirty());
         assert_eq!(bound_target(&a), None, "a plain Save asks for a name");
@@ -2116,18 +2263,28 @@ mod tests {
                 [src],
             )
             .unwrap();
-        assert_eq!(crate::open::first_save_target(&a), None, "no silent name for the copy");
+        assert_eq!(
+            crate::open::first_save_target(&a),
+            None,
+            "no silent name for the copy"
+        );
         for lang in [Lang::En, Lang::Ru] {
             a.sh.cat = Catalog::new(lang);
             let (name, dir) = save_as_seed(&a);
             let base = a.sh.cat.tf("project.recovered_name", &[("name", "bad")]);
             assert_eq!(name, format!("{base}.ddc"), "{lang:?}");
-            assert!(name != "bad.ddc" && !name.contains("{name}"), "{lang:?}: {name}");
+            assert!(
+                name != "bad.ddc" && !name.contains("{name}"),
+                "{lang:?}: {name}"
+            );
             assert_eq!(dir.as_deref(), Some(d.as_path()), "the same folder");
             let tag = a.sh.cat.t("project.recovered_tag");
             assert_ne!(tag, "project.recovered_tag");
             assert!(current_title(&a).contains(&format!("[{tag}]")), "{lang:?}");
-            assert_ne!(a.sh.cat.t("project.recovered_toast"), "project.recovered_toast");
+            assert_ne!(
+                a.sh.cat.t("project.recovered_toast"),
+                "project.recovered_toast"
+            );
         }
         let en = Catalog::new(Lang::En).t("project.recovered_tag");
         assert_ne!(en, Catalog::new(Lang::Ru).t("project.recovered_tag"));
@@ -2136,15 +2293,26 @@ mod tests {
         let target = dir.unwrap().join(name);
         assert!(start_save(&mut a, Some(target.clone())));
         wait_for_job(&mut a);
-        assert_eq!(a.ed.project.path(), Some(target.as_path()), "bound to the new file");
+        assert_eq!(
+            a.ed.project.path(),
+            Some(target.as_path()),
+            "bound to the new file"
+        );
         assert!(a.ed.project.recovered_from().is_none());
         assert!(!current_title(&a).contains(&en));
         add_level(&mut a, "after", 3.0);
-        assert!(start_save(&mut a, None), "the next Save goes to the new file");
+        assert!(
+            start_save(&mut a, None),
+            "the next Save goes to the new file"
+        );
         wait_for_job(&mut a);
         assert!(!a.ed.is_dirty());
         assert_eq!(file_state(&bad), bad0, "the damaged file is untouched");
-        assert_eq!(file_state(&prev), prev0, "the .prev is neither written nor rotated");
+        assert_eq!(
+            file_state(&prev),
+            prev0,
+            "the .prev is neither written nor rotated"
+        );
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -2161,7 +2329,11 @@ mod tests {
         assert!(a.ed.project.path().is_none() && !a.ed.project.read_only());
         assert_eq!(a.ed.project.recovered_from(), Some(bad.as_path()));
         assert_eq!(bound_target(&a), None);
-        assert_eq!(save_as_seed(&a).1.as_deref(), Some(d.as_path()), "not `_ddc_backup`");
+        assert_eq!(
+            save_as_seed(&a).1.as_deref(),
+            Some(d.as_path()),
+            "not `_ddc_backup`"
+        );
         assert!(a.ed.save_project().is_err());
         assert_eq!(file_state(&prev), prev0);
         assert_eq!(std::fs::read(&bad).unwrap(), b"not a database");
@@ -2394,14 +2566,23 @@ mod tests {
 
     #[test]
     fn header_shows_file_name_or_untitled_and_dirty_flag() {
-        assert_eq!(header_parts(Some("a.ddc".into()), "New", true), ("a.ddc".into(), true));
+        assert_eq!(
+            header_parts(Some("a.ddc".into()), "New", true),
+            ("a.ddc".into(), true)
+        );
         assert_eq!(header_parts(None, "New", false), ("New".into(), false));
     }
 
     #[test]
     fn title_shows_name_flag_and_tag() {
-        assert_eq!(format_title("a.ddc", false, None), "a.ddc — OpenConstructionDesign");
-        assert_eq!(format_title("a.ddc", true, None), "a.ddc* — OpenConstructionDesign");
+        assert_eq!(
+            format_title("a.ddc", false, None),
+            "a.ddc — OpenConstructionDesign"
+        );
+        assert_eq!(
+            format_title("a.ddc", true, None),
+            "a.ddc* — OpenConstructionDesign"
+        );
         assert_eq!(
             format_title("a.ddc", true, Some("read-only")),
             "a.ddc* [read-only] — OpenConstructionDesign"
@@ -2484,7 +2665,10 @@ mod tests {
         assert_eq!(workbook_pending(&a), 0);
         pending_book(&mut a, &d, true);
         assert_eq!(workbook_pending(&a), 0, "a synced preview holds nothing");
-        assert!(!close_is_cancelled(&mut a), "a synced preview never blocks close");
+        assert!(
+            !close_is_cancelled(&mut a),
+            "a synced preview never blocks close"
+        );
         assert!(a.project_ui.prompt.is_none());
         guard(&mut a, Pending::New);
         assert!(a.project_ui.prompt.is_none(), "nothing to lose: no prompt");
@@ -2530,7 +2714,7 @@ mod tests {
         assert!(a.xlsx.is_none());
         assert_eq!(workbook_pending(&a), 0);
         let _ = std::fs::remove_dir_all(d);
-}
+    }
 
     /// One placed drawing, stored as the project file holds it (as after a save), then edited
     /// when `edit`; the model's elements stay untouched.
@@ -2593,7 +2777,11 @@ mod tests {
         with_drawing(&mut a, true);
         request_new(&mut a);
         assert_eq!(a.project_ui.prompt, Some(Pending::New));
-        assert_eq!(a.plan.drawings.edited(), 1, "nothing dropped before the answer");
+        assert_eq!(
+            a.plan.drawings.edited(),
+            1,
+            "nothing dropped before the answer"
+        );
         answer_cancel(&mut a);
         let other = d.join("other.ddc");
         request_open(&mut a, other.clone());
@@ -2605,7 +2793,10 @@ mod tests {
         if let Some(p) = a.project_ui.open_request.take() {
             request_open(&mut a, p);
         }
-        assert_eq!(a.project_ui.prompt, Some(Pending::Open(d.join("recent.ddc"))));
+        assert_eq!(
+            a.project_ui.prompt,
+            Some(Pending::Open(d.join("recent.ddc")))
+        );
         answer_cancel(&mut a);
         request_sample(&mut a);
         assert_eq!(a.project_ui.prompt, Some(Pending::Sample));
@@ -2620,7 +2811,10 @@ mod tests {
         assert!(!close_requested(&mut a));
         assert!(a.project_ui.prompt.is_none());
         request_new(&mut a);
-        assert!(a.project_ui.prompt.is_none(), "nothing to lose: runs at once");
+        assert!(
+            a.project_ui.prompt.is_none(),
+            "nothing to lose: runs at once"
+        );
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -2721,7 +2915,11 @@ mod tests {
         assert!(!bad.exists());
         assert_eq!(a.ed.project.path(), None, "not bound to the failed file");
         assert!(has_level(&a, "mine"));
-        let want = Unsaved { model: true, drawings: 1, ..Default::default() };
+        let want = Unsaved {
+            model: true,
+            drawings: 1,
+            ..Default::default()
+        };
         assert_eq!(unsaved(&a), want);
         assert_eq!(a.plan.drawings.list.len(), 1);
         let _ = std::fs::remove_dir_all(d);
@@ -2733,7 +2931,10 @@ mod tests {
         with_drawing(&mut a, false);
         request_new(&mut a);
         assert!(a.project_ui.prompt.is_none());
-        assert!(a.plan.drawings.list.is_empty(), "no drawing bound to the old levels");
+        assert!(
+            a.plan.drawings.list.is_empty(),
+            "no drawing bound to the old levels"
+        );
         assert_eq!(a.plan.drawings.edited(), 0);
         let _ = std::fs::remove_dir_all(d);
     }
@@ -2762,7 +2963,10 @@ mod tests {
         assert!(!a.ed.is_model_dirty());
         assert!(current_title(&a).contains('*'), "{}", current_title(&a));
         mark_drawings_exported(&mut a);
-        assert!(current_title(&a).contains('*'), "an export is not the project save");
+        assert!(
+            current_title(&a).contains('*'),
+            "an export is not the project save"
+        );
         drawings_saved(&mut a);
         assert!(!current_title(&a).contains('*'));
         let _ = std::fs::remove_dir_all(d);
@@ -2792,15 +2996,24 @@ mod tests {
             },
             &[],
         );
-        assert!(both.starts_with(&c.t("project_unsaved.unsaved.model")), "{both}");
+        assert!(
+            both.starts_with(&c.t("project_unsaved.unsaved.model")),
+            "{both}"
+        );
         let agent = Unsaved {
             agent: 3,
             ..Default::default()
         };
-        assert!(agent.any(), "an external agent's draft is work a close loses");
+        assert!(
+            agent.any(),
+            "an external agent's draft is work a close loses"
+        );
         assert!(!agent.project(), "it is not in the project file");
         let line = c.tf("agent_draft.unsaved.agent", &[("n", "3")]);
-        assert!(prompt_body(&c, agent, &[]).contains(&line), "named in the question");
+        assert!(
+            prompt_body(&c, agent, &[]).contains(&line),
+            "named in the question"
+        );
         assert!(both.contains('1'), "{both}");
         for lang in [Lang::Ru, Lang::En] {
             let c = Catalog::new(lang);
@@ -2952,10 +3165,17 @@ mod tests {
             ));
             s.open = true;
         });
-        assert_eq!(unsaved(&a), Unsaved::default(), "a clean family tab is no draft");
+        assert_eq!(
+            unsaved(&a),
+            Unsaved::default(),
+            "a clean family tab is no draft"
+        );
         assert!(!close_requested(&mut a));
         request_new(&mut a);
-        assert!(a.project_ui.prompt.is_none(), "nothing to lose: runs at once");
+        assert!(
+            a.project_ui.prompt.is_none(),
+            "nothing to lose: runs at once"
+        );
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -2984,7 +3204,10 @@ mod tests {
                 ..Default::default()
             };
             let both = prompt_body(&c, model, &held);
-            assert!(both.starts_with(&c.t("project_unsaved.unsaved.model")), "{both}");
+            assert!(
+                both.starts_with(&c.t("project_unsaved.unsaved.model")),
+                "{both}"
+            );
             for k in [
                 "drafts.drafts.head",
                 "drafts.draft.styles",
@@ -2995,7 +3218,10 @@ mod tests {
             }
             for k in ["drafts.draft.family", "drafts.draft.line"] {
                 let s = c.tf(k, &[("name", "N1")]);
-                assert!(s.contains("N1") && !s.contains("{name}"), "{lang:?} {k}: {s}");
+                assert!(
+                    s.contains("N1") && !s.contains("{name}"),
+                    "{lang:?} {k}: {s}"
+                );
             }
         }
         drafts::discard_all();
@@ -3038,14 +3264,25 @@ mod tests {
             assert_eq!(filter, "Zz F");
             let held = drafts::labels(&c, &a.ed.model);
             assert_eq!(held.len(), 6, "{lang:?}");
-            for (h, name) in [(&held[0], view), (&held[1], filter), (&held[4], ty), (&held[5], fam)] {
+            for (h, name) in [
+                (&held[0], view),
+                (&held[1], filter),
+                (&held[4], ty),
+                (&held[5], fam),
+            ] {
                 assert!(h.contains(name.as_str()), "{lang:?}: {h} lacks {name}");
             }
             assert_eq!(held[2], c.t("drafts.draft.object_styles"));
-            assert!(held.iter().all(|h| !h.is_empty() && !h.contains("{name}")), "{held:?}");
+            assert!(
+                held.iter().all(|h| !h.is_empty() && !h.contains("{name}")),
+                "{held:?}"
+            );
             let body = prompt_body(&c, unsaved(&a), &held);
             assert!(held.iter().all(|h| body.contains(h.as_str())), "{body}");
-            assert_eq!(drafts::label(&c, &drafts::Draft::Filter(String::new())), c.t("drafts.draft.filter_new"));
+            assert_eq!(
+                drafts::label(&c, &drafts::Draft::Filter(String::new())),
+                c.t("drafts.draft.filter_new")
+            );
             for k in ["drafts.draft.filter_new", "drafts.draft.object_styles"] {
                 assert_ne!(c.t(k), k, "{lang:?} {k}");
             }
@@ -3057,11 +3294,17 @@ mod tests {
                 "drafts.draft.params",
             ] {
                 let s = c.tf(k, &[("name", "N1")]);
-                assert!(s.contains("N1") && !s.contains("{name}") && s != k, "{lang:?} {k}: {s}");
+                assert!(
+                    s.contains("N1") && !s.contains("{name}") && s != k,
+                    "{lang:?} {k}: {s}"
+                );
             }
         }
         let (en, ru) = (Catalog::new(Lang::En), Catalog::new(Lang::Ru));
-        assert_ne!(en.t("drafts.draft.object_styles"), ru.t("drafts.draft.object_styles"));
+        assert_ne!(
+            en.t("drafts.draft.object_styles"),
+            ru.t("drafts.draft.object_styles")
+        );
         drafts::discard_all();
         let _ = std::fs::remove_dir_all(d);
     }
@@ -3089,9 +3332,21 @@ mod tests {
         assert!(u.model, "the project save now writes them");
         let m = &a.ed.model;
         assert_ne!(m.view_gfx(v).unwrap().effective.detail, detail);
-        assert!(m.view_filters().unwrap().iter().any(|f| f.spec.name == "Zz F"));
-        assert!(m.object_styles().unwrap().values().any(|o| o.line == Some(0x12_34_56)));
-        assert!(m.materials().unwrap().iter().any(|x| x.spec.note == "Zz note"));
+        assert!(m
+            .view_filters()
+            .unwrap()
+            .iter()
+            .any(|f| f.spec.name == "Zz F"));
+        assert!(m
+            .object_styles()
+            .unwrap()
+            .values()
+            .any(|o| o.line == Some(0x12_34_56)));
+        assert!(m
+            .materials()
+            .unwrap()
+            .iter()
+            .any(|x| x.spec.note == "Zz note"));
         let types = crate::shell::panels::browser::wall_type_names_for_test(m);
         assert!(types.iter().any(|t| t == "Zz Type"), "{types:?}");
         let fid = m.family_id(&fam).unwrap().unwrap();
@@ -3110,9 +3365,18 @@ mod tests {
         assert!(!a.project_ui.close_now, "nothing closed");
         assert!(a.project_ui.prompt.is_none());
         let left = drafts::list(&a.ed.model, false);
-        assert!(matches!(left.as_slice(), [drafts::Draft::Type(_)]), "{left:?}");
-        assert!(crate::shell::panels::browser::type_error_for_test().is_some(), "the dialog says why");
-        assert!(unsaved(&a).model, "the view draft went into the model, not lost");
+        assert!(
+            matches!(left.as_slice(), [drafts::Draft::Type(_)]),
+            "{left:?}"
+        );
+        assert!(
+            crate::shell::panels::browser::type_error_for_test().is_some(),
+            "the dialog says why"
+        );
+        assert!(
+            unsaved(&a).model,
+            "the view draft went into the model, not lost"
+        );
         drafts::discard_all();
         let _ = std::fs::remove_dir_all(d);
     }
@@ -3123,7 +3387,11 @@ mod tests {
         drafts::discard_all();
         crate::data_ui::open_for_layout(&mut a, "info");
         assert!(crate::data_ui::info_open());
-        assert_eq!(unsaved(&a), Unsaved::default(), "no typed values, nothing to ask");
+        assert_eq!(
+            unsaved(&a),
+            Unsaved::default(),
+            "no typed values, nothing to ask"
+        );
         assert!(drafts::list(&a.ed.model, false).is_empty());
         assert!(!close_requested(&mut a));
         assert!(a.project_ui.prompt.is_none());
@@ -3138,8 +3406,14 @@ mod tests {
         crate::data_ui::seed_draft_for_test(&a.ed);
         let u = unsaved(&a);
         assert_eq!((u.model, u.drawings, u.drafts), (false, 0, 1));
-        assert!(!current_title(&a).contains('*'), "a draft is not in the project file");
-        assert_eq!(drafts::list(&a.ed.model, false), [drafts::Draft::ProjectInfo]);
+        assert!(
+            !current_title(&a).contains('*'),
+            "a draft is not in the project file"
+        );
+        assert_eq!(
+            drafts::list(&a.ed.model, false),
+            [drafts::Draft::ProjectInfo]
+        );
         let (en, ru) = (Catalog::new(Lang::En), Catalog::new(Lang::Ru));
         for c in [&en, &ru] {
             let held = drafts::labels(c, &a.ed.model);
@@ -3164,7 +3438,10 @@ mod tests {
         assert!(!crate::data_ui::info_open());
         assert_eq!(drafts::count(&a.ed), 0);
         assert_eq!(a.ed.undo_len(), steps);
-        assert_ne!(a.ed.model.project_info().unwrap_or_default().name, "Zz Info");
+        assert_ne!(
+            a.ed.model.project_info().unwrap_or_default().name,
+            "Zz Info"
+        );
         drafts::discard_all();
         let _ = std::fs::remove_dir_all(d);
     }

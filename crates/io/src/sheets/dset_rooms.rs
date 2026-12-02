@@ -147,10 +147,7 @@ mod tests {
         let s = typical_rooms(&refs).unwrap();
         let shown: Vec<&str> = s.marks.values().map(String::as_str).collect();
         assert_eq!(shown, [".01", ".02"]);
-        assert_eq!(
-            s.sample,
-            Some((".01".into(), "201".into(), "1201".into()))
-        );
+        assert_eq!(s.sample, Some((".01".into(), "201".into(), "1201".into())));
     }
 
     #[test]

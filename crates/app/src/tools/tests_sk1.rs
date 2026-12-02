@@ -79,7 +79,11 @@ const KINDS: [Kind; 5] = [
 fn undo_removes(e: &mut Editor, kind: Kind) {
     e.set_mode(Mode::Select);
     e.undo();
-    assert_eq!(count(e, table(kind)), 0, "{kind:?}: one undo step removes it");
+    assert_eq!(
+        count(e, table(kind)),
+        0,
+        "{kind:?}: one undo step removes it"
+    );
 }
 
 #[test]
@@ -92,7 +96,10 @@ fn rect_floor_one_undo() {
     assert_eq!(count(&e, "slab"), 1);
     assert_eq!(pts(&e), 0);
     let (a, p) = area_perim(&ring_of(&e, Kind::Floor).unwrap());
-    assert!((a - 24.0).abs() < 1e-6 && (p - 20.0).abs() < 1e-6, "{a} {p}");
+    assert!(
+        (a - 24.0).abs() < 1e-6 && (p - 20.0).abs() < 1e-6,
+        "{a} {p}"
+    );
     undo_removes(&mut e, Kind::Floor);
 }
 
@@ -122,7 +129,10 @@ fn circle_every_kind() {
             assert!(r.len() >= 12, "{k:?}");
             let (a, p) = area_perim(&r);
             assert!((a - PI * 4.0).abs() / (PI * 4.0) < 1e-2, "{k:?} area {a}");
-            assert!((p - 4.0 * PI).abs() / (4.0 * PI) < 1e-2, "{k:?} perimeter {p}");
+            assert!(
+                (p - 4.0 * PI).abs() / (4.0 * PI) < 1e-2,
+                "{k:?} perimeter {p}"
+            );
         }
         undo_removes(&mut e, k);
     }

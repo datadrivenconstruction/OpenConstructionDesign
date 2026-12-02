@@ -27,9 +27,16 @@ fn entries(prefix: &'static str) -> impl Iterator<Item = (&'static String, &'sta
 /// An OS error for a file another program holds or may not touch (sharing violation, access denied).
 pub fn is_locked(text: &str) -> bool {
     let low = text.to_lowercase();
-    ["(os error 32)", "(os error 33)", "(os error 5)", "used by another process", "access is denied", "permission denied"]
-        .iter()
-        .any(|k| low.contains(k))
+    [
+        "(os error 32)",
+        "(os error 33)",
+        "(os error 5)",
+        "used by another process",
+        "access is denied",
+        "permission denied",
+    ]
+    .iter()
+    .any(|k| low.contains(k))
 }
 
 /// Report text in the UI language; text not from a known template is returned as is.
@@ -86,12 +93,20 @@ pub fn sheet_name(sheet: &str, lang: Lang) -> String {
 /// One-line description of the project parameter a new column would create.
 pub fn describe(p: &Proposal, lang: Lang) -> String {
     let (c, ul) = (cat(), lang);
-    let cats: Vec<String> = p.category_keys().into_iter().map(|k| c.t_in(ul, k)).collect();
+    let cats: Vec<String> = p
+        .category_keys()
+        .into_iter()
+        .map(|k| c.t_in(ul, k))
+        .collect();
     let mut ty = c.t_in(ul, p.type_key());
     if !p.spec.unit.is_empty() {
         ty = format!("{ty}, {}", p.spec.unit);
     }
-    let key = if p.spec.per_type { "xl.param.type" } else { "xl.param.project" };
+    let key = if p.spec.per_type {
+        "xl.param.type"
+    } else {
+        "xl.param.project"
+    };
     c.t_in(ul, key)
         .replace("{ty}", &ty)
         .replace("{cats}", &cats.join(&c.t_in(ul, "xl.and")))
@@ -104,7 +119,8 @@ mod tests {
 
     /// Expected Russian text, kept in a data file.
     fn ru(key: &str) -> String {
-        let m: serde_json::Value = serde_json::from_str(include_str!("../tests/data/xl_text_ru.json")).unwrap();
+        let m: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/data/xl_text_ru.json")).unwrap();
         m[key].as_str().unwrap().to_string()
     }
 
@@ -112,20 +128,24 @@ mod tests {
     fn misplaced_param_column_renders_in_russian() {
         let en = "parameter 'Fire' is a type parameter; edit it on the types sheet, not applied";
         let ru = tr(en, Lang::Ru);
-        assert!(ru.contains("Fire") && ru != en && !ru.contains("types sheet"), "{ru}");
-        let en = "parameter 'Mark' is an instance parameter; edit it on the elements sheet, not applied";
+        assert!(
+            ru.contains("Fire") && ru != en && !ru.contains("types sheet"),
+            "{ru}"
+        );
+        let en =
+            "parameter 'Mark' is an instance parameter; edit it on the elements sheet, not applied";
         let ru = tr(en, Lang::Ru);
-        assert!(ru.contains("Mark") && ru != en && !ru.contains("elements sheet"), "{ru}");
+        assert!(
+            ru.contains("Mark") && ru != en && !ru.contains("elements sheet"),
+            "{ru}"
+        );
     }
 
     #[test]
     fn loss_refusal_renders_item_by_item() {
         use ddc_io::xlsx::{LOSS_PREFIX, LOSS_SEP};
         let e = format!("{LOSS_PREFIX}charts on sheet 'Notes'{LOSS_SEP}3 cells of column 'Cost' on sheet 'Walls'");
-        assert_eq!(
-            tr(&e, Lang::Ru),
-            ru("loss")
-        );
+        assert_eq!(tr(&e, Lang::Ru), ru("loss"));
         assert_eq!(tr(&e, Lang::En), e);
     }
 
@@ -135,9 +155,21 @@ mod tests {
         let left = "formula in a model column: its result is not applied, the model value stays; type a value to change it";
         assert_eq!(tr(item, Lang::En), item);
         assert_eq!(tr(left, Lang::En), left);
-        let ru = cat().t_in(ddc_ui::i18n::Lang::Ru, "xl.msg.x_formulas_in_column_x_on_sheet_x_replaced_by_values");
-        assert_eq!(tr(item, Lang::Ru), fill_template(&ru, &["2", "height [m]", "Walls"]));
-        assert_eq!(tr(left, Lang::Ru), cat().t_in(ddc_ui::i18n::Lang::Ru, "xl.msg.formula_in_a_model_column_not_applied"));
+        let ru = cat().t_in(
+            ddc_ui::i18n::Lang::Ru,
+            "xl.msg.x_formulas_in_column_x_on_sheet_x_replaced_by_values",
+        );
+        assert_eq!(
+            tr(item, Lang::Ru),
+            fill_template(&ru, &["2", "height [m]", "Walls"])
+        );
+        assert_eq!(
+            tr(left, Lang::Ru),
+            cat().t_in(
+                ddc_ui::i18n::Lang::Ru,
+                "xl.msg.formula_in_a_model_column_not_applied"
+            )
+        );
         assert_ne!(tr(left, Lang::Ru), left);
     }
 
@@ -148,18 +180,15 @@ mod tests {
             tr("invalid: no such element wall 5", Lang::Ru),
             ru("no_element")
         );
+        assert_eq!(tr("duplicate wall type name 'A'", Lang::Ru), ru("dup_type"));
         assert_eq!(
-            tr("duplicate wall type name 'A'", Lang::Ru),
-            ru("dup_type")
-        );
-        assert_eq!(
-            tr("not a number or length: 'x' (e.g. 3.5, 3500 mm, 10'-6\")", Lang::Ru),
+            tr(
+                "not a number or length: 'x' (e.g. 3.5, 3500 mm, 10'-6\")",
+                Lang::Ru
+            ),
             ru("not_number")
         );
-        assert_eq!(
-            tr("unknown phase 'Missing'", Lang::Ru),
-            ru("phase")
-        );
+        assert_eq!(tr("unknown phase 'Missing'", Lang::Ru), ru("phase"));
         assert_eq!(
             tr("read-only sheet; not applied", Lang::Ru),
             ru("read_only")
@@ -190,7 +219,8 @@ mod tests {
         ];
         for (en, ru) in cases {
             assert_eq!(tr(en, Lang::En), en);
-            assert_eq!(tr(en, Lang::Ru), ru);        }
+            assert_eq!(tr(en, Lang::Ru), ru);
+        }
     }
 
     #[test]
@@ -213,11 +243,18 @@ mod tests {
         let c = cat();
         for t in ddc_model::ParamType::ALL {
             let k = ddc_io::xlsx::ptype_key(t);
-            assert_ne!(c.t_in(ddc_ui::i18n::Lang::Ru, k), c.t_in(ddc_ui::i18n::Lang::En, k));
+            assert_ne!(
+                c.t_in(ddc_ui::i18n::Lang::Ru, k),
+                c.t_in(ddc_ui::i18n::Lang::En, k)
+            );
         }
         for (cn, _) in ddc_model::PARAM_CATEGORIES {
             let k = ddc_io::xlsx::category_key(cn);
-            assert_ne!(c.t_in(ddc_ui::i18n::Lang::Ru, k), c.t_in(ddc_ui::i18n::Lang::En, k), "{cn}");
+            assert_ne!(
+                c.t_in(ddc_ui::i18n::Lang::Ru, k),
+                c.t_in(ddc_ui::i18n::Lang::En, k),
+                "{cn}"
+            );
         }
     }
 

@@ -70,8 +70,11 @@ pub fn parse(text: &str) -> Option<Geom> {
 }
 
 pub fn format(g: &Geom) -> String {
-    format!("{} {} {} {}
-", g.pos.0, g.pos.1, g.size.0, g.size.1)
+    format!(
+        "{} {} {} {}
+",
+        g.pos.0, g.pos.1, g.size.0, g.size.1
+    )
 }
 
 fn file() -> Option<PathBuf> {

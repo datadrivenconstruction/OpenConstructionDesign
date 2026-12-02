@@ -46,7 +46,9 @@ impl Chord {
         if let Some(k) = self.label_key() {
             return crate::tr(k, &[]);
         }
-        let Chord::Key(k, m) = self else { return String::new() };
+        let Chord::Key(k, m) = self else {
+            return String::new();
+        };
         let name = match k {
             Key::Enter => crate::tr("ix.chord.enter", &[]),
             Key::Escape => crate::tr("ix.chord.esc", &[]),
@@ -75,7 +77,11 @@ pub struct Hint {
 
 impl Hint {
     pub const fn new(chord: Chord, action_key: &'static str) -> Self {
-        Self { chord, action_key, when: None }
+        Self {
+            chord,
+            action_key,
+            when: None,
+        }
     }
 
     pub const fn when(mut self, f: fn(&Cx) -> bool) -> Self {
@@ -117,7 +123,11 @@ const DRAFT: &[Hint] = &[
     Hint::new(Chord::Enter, "ix.hint.finish"),
     ESC_CANCEL,
 ];
-const PLACE: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.place"), Hint::new(Chord::Tab, "ix.hint.variant"), ESC_EXIT];
+const PLACE: &[Hint] = &[
+    Hint::new(Chord::Click, "ix.hint.place"),
+    Hint::new(Chord::Tab, "ix.hint.variant"),
+    ESC_EXIT,
+];
 const IDLE: &[Hint] = &[
     Hint::new(Chord::Click, "ix.hint.select"),
     Hint::new(Chord::Drag, "ix.hint.box_select"),
@@ -152,14 +162,34 @@ struct Row {
     hints: &'static [Hint],
 }
 
-const fn row(kind: ScopeKind, tool: Option<&'static str>, step: Option<&'static str>, hints: &'static [Hint]) -> Row {
-    Row { kind, tool, step, hints }
+const fn row(
+    kind: ScopeKind,
+    tool: Option<&'static str>,
+    step: Option<&'static str>,
+    hints: &'static [Hint],
+) -> Row {
+    Row {
+        kind,
+        tool,
+        step,
+        hints,
+    }
 }
 
 /// The one table. Rows are ordered specific first: tool and step, then the kind's general row.
 static TABLE: &[Row] = &[
-    row(ScopeKind::Drafting, Some("arch.wall"), Some("first"), WALL_FIRST),
-    row(ScopeKind::Drafting, Some("arch.wall"), Some("next"), WALL_NEXT),
+    row(
+        ScopeKind::Drafting,
+        Some("arch.wall"),
+        Some("first"),
+        WALL_FIRST,
+    ),
+    row(
+        ScopeKind::Drafting,
+        Some("arch.wall"),
+        Some("next"),
+        WALL_NEXT,
+    ),
     row(ScopeKind::Idle, None, None, IDLE),
     row(ScopeKind::Drafting, None, None, DRAFT),
     row(ScopeKind::Placing, None, None, PLACE),
@@ -180,14 +210,26 @@ pub fn for_scope(s: &Scope) -> &'static [Hint] {
         _ => (None, None),
     };
     let k = s.kind();
-    let hit = |r: &&Row| r.kind == k && (r.tool.is_none() || r.tool == tool) && (r.step.is_none() || r.step == step);
+    let hit = |r: &&Row| {
+        r.kind == k && (r.tool.is_none() || r.tool == tool) && (r.step.is_none() || r.step == step)
+    };
     TABLE.iter().find(hit).map_or(&[], |r| r.hints)
 }
 
 /// Every action, chord and value key the table can show (the translation test reads it).
 pub fn all_keys() -> Vec<&'static str> {
-    let mut v: Vec<&'static str> = TABLE.iter().flat_map(|r| r.hints.iter().map(|h| h.action_key)).collect();
-    v.extend(["ix.help.title", "ix.now", "ix.val.snap", "ix.val.units", "ix.units.metric", "ix.units.imperial"]);
+    let mut v: Vec<&'static str> = TABLE
+        .iter()
+        .flat_map(|r| r.hints.iter().map(|h| h.action_key))
+        .collect();
+    v.extend([
+        "ix.help.title",
+        "ix.now",
+        "ix.val.snap",
+        "ix.val.units",
+        "ix.units.metric",
+        "ix.units.imperial",
+    ]);
     for c in [
         Chord::Click,
         Chord::DblClick,
@@ -208,26 +250,38 @@ pub fn all_keys() -> Vec<&'static str> {
 /// Values the old tools show: the snap under the cursor and the units of typed numbers.
 fn legacy_values(ed: &Editor, s: &Scope) -> Vec<HintValue> {
     let mut v = vec![];
-    if matches!(s, Scope::Drafting { .. } | Scope::Placing { .. } | Scope::Moving { .. }) {
+    if matches!(
+        s,
+        Scope::Drafting { .. } | Scope::Placing { .. } | Scope::Moving { .. }
+    ) {
         if let Some(sn) = ed.tool.snaps.get(ed.tool.snap_idx) {
             let dbg = format!("{:?}", sn.kind);
             let base = dbg.split('(').next().unwrap_or("").to_lowercase();
             let key = format!("ix.snap.{base}");
             let t = crate::tr(&key, &[]);
-            v.push(HintValue { label_key: "ix.val.snap", value: if t == key { base } else { t } });
+            v.push(HintValue {
+                label_key: "ix.val.snap",
+                value: if t == key { base } else { t },
+            });
         }
         let u = match ed.tool.units {
             crate::units::Units::Metric => "ix.units.metric",
             crate::units::Units::Imperial => "ix.units.imperial",
         };
-        v.push(HintValue { label_key: "ix.val.units", value: crate::tr(u, &[]) });
+        v.push(HintValue {
+            label_key: "ix.val.units",
+            value: crate::tr(u, &[]),
+        });
     }
     v
 }
 
 impl Interaction {
     fn cx<'a>(&self, ed: &'a Editor) -> Cx<'a> {
-        Cx { ed, now_ms: self.now_ms }
+        Cx {
+            ed,
+            now_ms: self.now_ms,
+        }
     }
 
     /// Hints of the current step: the session's own, else the table through the scope.
@@ -252,14 +306,20 @@ impl Interaction {
     pub fn hint_rows(&self, ed: &Editor) -> Vec<HintRow> {
         self.hints(ed)
             .iter()
-            .map(|h| HintRow { chord_label: h.chord.label(), text: crate::tr(h.action_key, &[]) })
+            .map(|h| HintRow {
+                chord_label: h.chord.label(),
+                text: crate::tr(h.action_key, &[]),
+            })
             .collect()
     }
 
     pub fn value_rows(&self, ed: &Editor) -> Vec<ValueRow> {
         self.hint_values(ed)
             .into_iter()
-            .map(|v| ValueRow { label: crate::tr(v.label_key, &[]), value: v.value })
+            .map(|v| ValueRow {
+                label: crate::tr(v.label_key, &[]),
+                value: v.value,
+            })
             .collect()
     }
 
@@ -313,23 +373,35 @@ impl Interaction {
 pub fn help_topic(ed: &Editor) -> Option<ddc_ui::help::Topic> {
     let tool = ed.ix.scope().tool()?.0;
     let rows = ed.ix.hint_rows(ed);
-    let mut md = format!("# {}
+    let mut md = format!(
+        "# {}
 @tags keys, tool
 
 ## keys
-", crate::tr("ix.help.title", &[("tool", tool)]));
+",
+        crate::tr("ix.help.title", &[("tool", tool)])
+    );
     for r in &rows {
-        md.push_str(&format!("- `{}` - {}
-", r.chord_label.replace('`', ""), r.text));
+        md.push_str(&format!(
+            "- `{}` - {}
+",
+            r.chord_label.replace('`', ""),
+            r.text
+        ));
     }
     let vals = ed.ix.value_rows(ed);
     if !vals.is_empty() {
-        md.push_str("
+        md.push_str(
+            "
 ## tips
-");
+",
+        );
         for v in &vals {
-            md.push_str(&format!("- {}: {}
-", v.label, v.value));
+            md.push_str(&format!(
+                "- {}: {}
+",
+                v.label, v.value
+            ));
         }
     }
     ddc_ui::help::parse(&format!("help.tool.{tool}"), &md).ok()
@@ -364,7 +436,12 @@ mod tests {
             .unwrap()
             .map(|e| e.unwrap().path())
             .filter(|p| p.extension().is_some_and(|x| x == "ixs"))
-            .map(|p| (p.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(p).unwrap()))
+            .map(|p| {
+                (
+                    p.file_name().unwrap().to_string_lossy().into_owned(),
+                    std::fs::read_to_string(p).unwrap(),
+                )
+            })
             .collect();
         v.sort();
         v
@@ -374,7 +451,9 @@ mod tests {
     fn every_kind_has_a_general_row() {
         for k in ScopeKind::ALL {
             assert!(
-                TABLE.iter().any(|r| r.kind == k && r.tool.is_none() && r.step.is_none()),
+                TABLE
+                    .iter()
+                    .any(|r| r.kind == k && r.tool.is_none() && r.step.is_none()),
                 "no general hints for {k:?}"
             );
         }
@@ -395,7 +474,8 @@ mod tests {
                 assert!(!h.is_empty(), "{name}: {s:?} has no hints");
                 if s != Scope::Idle {
                     assert!(
-                        h.iter().any(|x| matches!(x.chord, Chord::Esc | Chord::Enter)),
+                        h.iter()
+                            .any(|x| matches!(x.chord, Chord::Esc | Chord::Enter)),
                         "{name}: {s:?} has no way out"
                     );
                 }
@@ -417,22 +497,47 @@ mod tests {
 
     #[test]
     fn wall_card_matches_the_scenario() {
-        let s = Scope::Drafting { tool: super::super::ToolId("arch.wall"), step: "next" };
+        let s = Scope::Drafting {
+            tool: super::super::ToolId("arch.wall"),
+            step: "next",
+        };
         let keys: Vec<_> = for_scope(&s).iter().map(|h| h.action_key).collect();
         assert_eq!(
             keys,
-            ["ix.hint.next_point", "ix.hint.length", "ix.hint.arc", "ix.hint.close", "ix.hint.cancel_point"]
+            [
+                "ix.hint.next_point",
+                "ix.hint.length",
+                "ix.hint.arc",
+                "ix.hint.close",
+                "ix.hint.cancel_point"
+            ]
         );
         assert_eq!(Chord::Key(Key::Close, Mods::NONE).label(), "C");
-        assert_eq!(Chord::Key(Key::Arc, Mods { ctrl: true, ..Mods::NONE }).label(), "Ctrl+A");
+        assert_eq!(
+            Chord::Key(
+                Key::Arc,
+                Mods {
+                    ctrl: true,
+                    ..Mods::NONE
+                }
+            )
+            .label(),
+            "Ctrl+A"
+        );
     }
 
     #[test]
     fn help_topic_and_palette_rows_follow_the_table() {
         let mut ed = Editor::new_as_app().unwrap();
         assert!(help_topic(&ed).is_none() && palette_rows(&ed).is_empty());
-        let rep = run(&mut ed, &parse("tool(WA) → scope=Drafting
-").unwrap());
+        let rep = run(
+            &mut ed,
+            &parse(
+                "tool(WA) → scope=Drafting
+",
+            )
+            .unwrap(),
+        );
         assert!(rep.ok(), "{:?}", rep.failures);
         let t = help_topic(&ed).expect("topic");
         assert_eq!(t.id, "help.tool.arch.wall");

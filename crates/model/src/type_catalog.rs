@@ -27,13 +27,22 @@ impl Model {
         let mut out = vec![];
         for t in self.types_of(kind, None)? {
             let family = match t.family {
-                Some(f) => self
-                    .db
-                    .query_row("SELECT name FROM comp_family WHERE id=?1", [f], |r| r.get(0))?,
+                Some(f) => {
+                    self.db
+                        .query_row("SELECT name FROM comp_family WHERE id=?1", [f], |r| {
+                            r.get(0)
+                        })?
+                }
                 None => String::new(),
             };
             let uses = self.type_use_count(t.r)?;
-            out.push(TypeEntry { kind, id: t.r.id, name: t.name, family, uses });
+            out.push(TypeEntry {
+                kind,
+                id: t.r.id,
+                name: t.name,
+                family,
+                uses,
+            });
         }
         out.sort_by(|a, b| (&a.family, &a.name, a.id).cmp(&(&b.family, &b.name, b.id)));
         Ok(out)
@@ -43,11 +52,17 @@ impl Model {
     /// of the section material for a member; empty for component, stair, railing and curtain wall types.
     pub fn type_swatch(&self, kind: TypeKind, id: i64) -> Result<Vec<(String, f64)>, Error> {
         let sql = match kind {
-            TypeKind::Wall => "SELECT material, thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos",
-            TypeKind::Slab => "SELECT material, thickness FROM slab_type_layer WHERE stype=?1 ORDER BY pos",
+            TypeKind::Wall => {
+                "SELECT material, thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos"
+            }
+            TypeKind::Slab => {
+                "SELECT material, thickness FROM slab_type_layer WHERE stype=?1 ORDER BY pos"
+            }
             TypeKind::Member => "SELECT material, 1.0 FROM member_type WHERE id=?1",
             // stair, railing and curtain wall types carry no material of their own yet
-            TypeKind::Comp | TypeKind::Stair | TypeKind::Railing | TypeKind::Curtain => return Ok(vec![]),
+            TypeKind::Comp | TypeKind::Stair | TypeKind::Railing | TypeKind::Curtain => {
+                return Ok(vec![])
+            }
         };
         let mut st = self.db.prepare(sql)?;
         let rows = st
@@ -92,7 +107,10 @@ mod tests {
     use crate::{LayerSpec, WallSpec};
 
     fn ls() -> Vec<LayerSpec> {
-        vec![LayerSpec { material: "Concrete".into(), thickness: 0.2 }]
+        vec![LayerSpec {
+            material: "Concrete".into(),
+            thickness: 0.2,
+        }]
     }
 
     #[test]
@@ -114,15 +132,30 @@ mod tests {
             })
             .unwrap();
         }
-        assert_eq!(m.type_use_count(TypeRef::new(TypeKind::Wall, a)).unwrap(), 3);
+        assert_eq!(
+            m.type_use_count(TypeRef::new(TypeKind::Wall, a)).unwrap(),
+            3
+        );
         let before = m.journal_len().unwrap();
         assert_eq!(m.replace_type(TypeKind::Wall, a, b).unwrap(), 3);
         assert_eq!(m.journal_len().unwrap(), before + 1, "one journal step");
-        assert_eq!(m.type_use_count(TypeRef::new(TypeKind::Wall, a)).unwrap(), 0);
-        assert_eq!(m.type_use_count(TypeRef::new(TypeKind::Wall, b)).unwrap(), 3);
+        assert_eq!(
+            m.type_use_count(TypeRef::new(TypeKind::Wall, a)).unwrap(),
+            0
+        );
+        assert_eq!(
+            m.type_use_count(TypeRef::new(TypeKind::Wall, b)).unwrap(),
+            3
+        );
         m.undo().unwrap();
-        assert_eq!(m.type_use_count(TypeRef::new(TypeKind::Wall, a)).unwrap(), 3);
-        assert_eq!(m.type_use_count(TypeRef::new(TypeKind::Wall, b)).unwrap(), 0);
+        assert_eq!(
+            m.type_use_count(TypeRef::new(TypeKind::Wall, a)).unwrap(),
+            3
+        );
+        assert_eq!(
+            m.type_use_count(TypeRef::new(TypeKind::Wall, b)).unwrap(),
+            0
+        );
         assert!(m.replace_type(TypeKind::Wall, a, a).is_err());
     }
 
@@ -150,7 +183,10 @@ mod tests {
             .into_iter()
             .map(|t| (t.name, t.uses))
             .collect();
-        assert!(uses.contains(&("A".into(), 2)) && uses.contains(&("B".into(), 1)), "{uses:?}");
+        assert!(
+            uses.contains(&("A".into(), 2)) && uses.contains(&("B".into(), 1)),
+            "{uses:?}"
+        );
     }
 
     #[test]
@@ -168,13 +204,23 @@ mod tests {
         let ct = m.types_of(TypeKind::Comp, Some(chair)).unwrap()[0].r.id;
         let before = m.component_quantities(ids[0]).unwrap().bbox;
         assert_eq!(m.replace_type(TypeKind::Comp, a, b).unwrap(), 2);
-        assert_ne!(m.component_quantities(ids[0]).unwrap().bbox, before, "derived values follow");
+        assert_ne!(
+            m.component_quantities(ids[0]).unwrap().bbox,
+            before,
+            "derived values follow"
+        );
         let e = m.type_catalog(TypeKind::Comp).unwrap();
         assert_eq!(e.iter().find(|t| t.id == b).unwrap().uses, 2);
         assert!(!e.iter().find(|t| t.id == b).unwrap().family.is_empty());
-        assert!(m.replace_type(TypeKind::Comp, b, ct).is_err(), "other family refused");
+        assert!(
+            m.replace_type(TypeKind::Comp, b, ct).is_err(),
+            "other family refused"
+        );
         m.undo().unwrap();
-        assert_eq!(m.type_use_count(TypeRef::new(TypeKind::Comp, a)).unwrap(), 2);
+        assert_eq!(
+            m.type_use_count(TypeRef::new(TypeKind::Comp, a)).unwrap(),
+            2
+        );
     }
 
     #[test]
@@ -215,9 +261,19 @@ mod tests {
         .unwrap();
         let before = m.journal_len().unwrap();
         assert_eq!(m.replace_type(TypeKind::Member, a, b).unwrap(), 2);
-        assert_eq!(m.journal_len().unwrap(), before + 1, "one journal step for every table");
+        assert_eq!(
+            m.journal_len().unwrap(),
+            before + 1,
+            "one journal step for every table"
+        );
         m.undo().unwrap();
-        assert_eq!(m.type_use_count(TypeRef::new(TypeKind::Member, a)).unwrap(), 2);
-        assert_eq!(m.type_use_count(TypeRef::new(TypeKind::Member, b)).unwrap(), 0);
+        assert_eq!(
+            m.type_use_count(TypeRef::new(TypeKind::Member, a)).unwrap(),
+            2
+        );
+        assert_eq!(
+            m.type_use_count(TypeRef::new(TypeKind::Member, b)).unwrap(),
+            0
+        );
     }
 }

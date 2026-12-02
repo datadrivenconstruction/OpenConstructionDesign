@@ -14,7 +14,9 @@ use super::equip::{self, Equip, Kind, Medium, Port};
 use super::geo::{dist, dot, grow, len, overlap, seg_box, soffit, turn, unit, Beam, Bx, Solid, P3};
 use crate::WallRole;
 use ddc_geom::mep::duct_sizing::{dynamic, friction_rect, friction_round};
-use ddc_geom::mep::fittings::{contraction_zeta, elbow_zeta, expansion_zeta, tee_converging, tee_diverging};
+use ddc_geom::mep::fittings::{
+    contraction_zeta, elbow_zeta, expansion_zeta, tee_converging, tee_diverging,
+};
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
@@ -77,12 +79,19 @@ impl Run {
     }
     /// Half width and half height of the insulated section.
     pub fn half(&self) -> (f64, f64) {
-        let (w, h) = if self.size.1 > 0.0 { self.size } else { (self.size.0, self.size.0) };
+        let (w, h) = if self.size.1 > 0.0 {
+            self.size
+        } else {
+            (self.size.0, self.size.0)
+        };
         (w / 2.0 + self.insulation, h / 2.0 + self.insulation)
     }
     pub fn boxes(&self) -> Vec<Bx> {
         let (hw, hh) = self.half();
-        self.points.windows(2).map(|w| seg_box(w[0], w[1], hw, hh)).collect()
+        self.points
+            .windows(2)
+            .map(|w| seg_box(w[0], w[1], hw, hh))
+            .collect()
     }
 }
 
@@ -236,11 +245,22 @@ pub fn analyse(p: &GProject, vav: bool, beams: &[Beam], solids: &[Solid]) -> Air
     }
     let roof = p.roof.elevation;
     let nets = 1 + h.nets.len();
-    for (sys, net) in [AirSys::Supply, AirSys::Extract].into_iter().flat_map(|s| (0..nets).map(move |n| (s, n))) {
+    for (sys, net) in [AirSys::Supply, AirSys::Extract]
+        .into_iter()
+        .flat_map(|s| (0..nets).map(move |n| (s, n)))
+    {
         // the unit of a network is the one its plant links name
-        let unit = h.links.iter().find(|l| l.storey == n && usize::from(l.net) == net).map_or(net, |l| l.fixture);
-        let Some(unit_fx) = h.plant.get(unit) else { continue };
-        let ids: Vec<usize> = (0..h.ducts.len()).filter(|&i| h.ducts[i].sys == sys && usize::from(h.ducts[i].net) == net).collect();
+        let unit = h
+            .links
+            .iter()
+            .find(|l| l.storey == n && usize::from(l.net) == net)
+            .map_or(net, |l| l.fixture);
+        let Some(unit_fx) = h.plant.get(unit) else {
+            continue;
+        };
+        let ids: Vec<usize> = (0..h.ducts.len())
+            .filter(|&i| h.ducts[i].sys == sys && usize::from(h.ducts[i].net) == net)
+            .collect();
         if ids.is_empty() {
             continue;
         }
@@ -248,11 +268,18 @@ pub fn analyse(p: &GProject, vav: bool, beams: &[Beam], solids: &[Solid]) -> Air
         for &i in &ids {
             let d = &h.ducts[i];
             ends.entry(key(d.points[0])).or_default().push((i, 0));
-            ends.entry(key(*d.points.last().expect("a run has points"))).or_default().push((i, 1));
+            ends.entry(key(*d.points.last().expect("a run has points")))
+                .or_default()
+                .push((i, 1));
         }
-        let port = if sys == AirSys::Supply { "Supply" } else { "Return" };
+        let port = if sys == AirSys::Supply {
+            "Supply"
+        } else {
+            "Return"
+        };
         let Some((_, q)) = air_ports(unit_fx).into_iter().find(|c| c.0 == port) else {
-            air.faults.push(format!("{sys:?}: the unit has no {port} port"));
+            air.faults
+                .push(format!("{sys:?}: the unit has no {port} port"));
             continue;
         };
         let root = (q.0, q.1, roof + q.2);
@@ -306,32 +333,69 @@ pub fn analyse(p: &GProject, vav: bool, beams: &[Beam], solids: &[Solid]) -> Air
         }
         for &i in &ids {
             if !seen.contains_key(&i) {
-                air.faults.push(format!("{sys:?}: duct {i} is not reached from the unit"));
+                air.faults
+                    .push(format!("{sys:?}: duct {i} is not reached from the unit"));
             }
         }
         // terminals by their links
-        for l in h.links.iter().filter(|l| l.sys == sys && usize::from(l.net) == net && l.storey < n) {
+        for l in h
+            .links
+            .iter()
+            .filter(|l| l.sys == sys && usize::from(l.net) == net && l.storey < n)
+        {
             let st = &p.storeys[l.storey];
             let f = &st.layout.fixtures[l.fixture];
-            let Some((_, q)) = air_ports(f).into_iter().find(|c| c.0 == l.connector) else { continue };
+            let Some((_, q)) = air_ports(f).into_iter().find(|c| c.0 == l.connector) else {
+                continue;
+            };
             let at = (q.0, q.1, st.elevation + q.2);
-            let run = air.runs.iter().position(|r| r.sys == sys && usize::from(r.net) == net && r.children.is_empty() && dist(*r.points.last().expect("points"), at) < 5e-3);
-            let room = st.layout.rooms.iter().position(|r| super::geo::inside(f.at, &r.polygon));
-            let dp = if sys == AirSys::Supply { rule("mep.hvac.dp_diffuser") } else { rule("mep.hvac.dp_grille") };
+            let run = air.runs.iter().position(|r| {
+                r.sys == sys
+                    && usize::from(r.net) == net
+                    && r.children.is_empty()
+                    && dist(*r.points.last().expect("points"), at) < 5e-3
+            });
+            let room = st
+                .layout
+                .rooms
+                .iter()
+                .position(|r| super::geo::inside(f.at, &r.polygon));
+            let dp = if sys == AirSys::Supply {
+                rule("mep.hvac.dp_diffuser")
+            } else {
+                rule("mep.hvac.dp_grille")
+            };
             let ti = air.terms.len();
             let flow = run.map_or(0.0, |r| air.runs[r].flow);
             if let Some(r) = run {
                 air.runs[r].term = Some(ti);
             } else {
-                air.faults.push(format!("{sys:?}: {} {} on storey {} is not connected", f.family, f.ty, l.storey));
+                air.faults.push(format!(
+                    "{sys:?}: {} {} on storey {} is not connected",
+                    f.family, f.ty, l.storey
+                ));
             }
-            air.terms.push(Term { sys, storey: l.storey, fixture: l.fixture, room, at, flow, run, dp, vav: None, path: 0.0 });
+            air.terms.push(Term {
+                sys,
+                storey: l.storey,
+                fixture: l.fixture,
+                room,
+                at,
+                flow,
+                run,
+                dp,
+                vav: None,
+                path: 0.0,
+            });
         }
     }
     // classes, velocities, friction, insulation
     let counts = leaf_counts(&air.runs);
     for (i, r) in air.runs.iter_mut().enumerate() {
-        let vertical = r.points.windows(2).all(|w| (w[0].0 - w[1].0).abs() < 1e-6 && (w[0].1 - w[1].1).abs() < 1e-6);
+        let vertical = r
+            .points
+            .windows(2)
+            .all(|w| (w[0].0 - w[1].0).abs() < 1e-6 && (w[0].1 - w[1].1).abs() < 1e-6);
         r.class = if r.storey >= n {
             Class::Plant
         } else if vertical {
@@ -354,16 +418,31 @@ pub fn analyse(p: &GProject, vav: bool, beams: &[Beam], solids: &[Solid]) -> Air
             (AirSys::Supply, false) => rule("mep.hvac.ins_supply"),
             (AirSys::Extract, false) => rule("mep.hvac.ins_extract"),
         };
-        let perim = if r.size.1 > 0.0 { 2.0 * (r.size.0 + r.size.1) } else { PI * r.size.0 };
+        let perim = if r.size.1 > 0.0 {
+            2.0 * (r.size.0 + r.size.1)
+        } else {
+            PI * r.size.0
+        };
         let outer = if r.size.1 > 0.0 {
             2.0 * (r.size.0 + r.size.1 + 4.0 * r.insulation)
         } else {
             PI * (r.size.0 + 2.0 * r.insulation)
         };
         r.sheet = perim * r.len;
-        r.ins_area = if r.insulation > 0.0 { outer * r.len } else { 0.0 };
+        r.ins_area = if r.insulation > 0.0 {
+            outer * r.len
+        } else {
+            0.0
+        };
         if r.v > r.v_max + 1e-9 {
-            air.faults.push(format!("{:?} {} run {}: {:.2} m/s over the {:.1} m/s cap", r.sys, r.class.name(), r.duct, r.v, r.v_max));
+            air.faults.push(format!(
+                "{:?} {} run {}: {:.2} m/s over the {:.1} m/s cap",
+                r.sys,
+                r.class.name(),
+                r.duct,
+                r.v,
+                r.v_max
+            ));
         }
     }
     lower_under_beams(p, &mut air, beams);
@@ -403,7 +482,11 @@ fn lower_under_beams(p: &GProject, air: &mut Air, beams: &[Beam]) {
     }
     let clear = rule("mep.hvac.beam_clear");
     for (k, low) in air.lowered.iter_mut().enumerate() {
-        for r in air.runs.iter().filter(|r| r.storey == k && r.class != Class::Riser) {
+        for r in air
+            .runs
+            .iter()
+            .filter(|r| r.storey == k && r.class != Class::Riser)
+        {
             for b in r.boxes() {
                 for beam in beams {
                     let bb = grow(&beam.bbox(), clear);
@@ -414,7 +497,8 @@ fn lower_under_beams(p: &GProject, air: &mut Air, beams: &[Beam]) {
             }
         }
     }
-    let band = |z: f64| (0..n).find(|&k| z >= p.storeys[k].elevation - 1e-6 && z <= soffit(p, k) + 1e-6);
+    let band =
+        |z: f64| (0..n).find(|&k| z >= p.storeys[k].elevation - 1e-6 && z <= soffit(p, k) + 1e-6);
     let terms: Vec<P3> = air.terms.iter().map(|t| t.at).collect();
     for r in air.runs.iter_mut().filter(|r| r.storey < n) {
         for q in r.points.iter_mut() {
@@ -430,7 +514,11 @@ fn lower_under_beams(p: &GProject, air: &mut Air, beams: &[Beam]) {
     }
     // a drop must keep room for its elbow above the terminal neck
     let gap = rule("services.hvac.drop_gap");
-    for r in air.runs.iter().filter(|r| r.term.is_some() && r.storey < n && air.lowered[r.storey] > 0.0) {
+    for r in air
+        .runs
+        .iter()
+        .filter(|r| r.term.is_some() && r.storey < n && air.lowered[r.storey] > 0.0)
+    {
         let m = r.points.len();
         if m < 2 {
             continue;
@@ -463,7 +551,10 @@ fn fittings(air: &mut Air) {
         let pd = dynamic(r.v);
         let mut loss = 0.0;
         for k in 1..r.points.len().saturating_sub(1) {
-            let (d1, d2) = (unit(r.points[k - 1], r.points[k]), unit(r.points[k], r.points[k + 1]));
+            let (d1, d2) = (
+                unit(r.points[k - 1], r.points[k]),
+                unit(r.points[k], r.points[k + 1]),
+            );
             let angle = turn(d1, d2);
             if angle < 1e-3 {
                 continue;
@@ -497,16 +588,26 @@ fn fittings(air: &mut Air) {
         let m = pr.points.len();
         let dp_dir = unit(pr.points[m - 2], pr.points[m - 1]);
         let at = pr.points[m - 1];
-        let dirs: HashMap<usize, P3> = kids.iter().map(|&c| (c, unit(air.runs[c].points[0], air.runs[c].points[1]))).collect();
+        let dirs: HashMap<usize, P3> = kids
+            .iter()
+            .map(|&c| (c, unit(air.runs[c].points[0], air.runs[c].points[1])))
+            .collect();
         let start = |c: usize| dirs[&c];
-        let straight = kids.iter().copied().find(|&c| dot(dp_dir, start(c)) > 1.0 - 1e-6);
+        let straight = kids
+            .iter()
+            .copied()
+            .find(|&c| dot(dp_dir, start(c)) > 1.0 - 1e-6);
         let supply = pr.sys == AirSys::Supply;
         let (vc, ac, qc) = (pr.v, pr.area(), pr.flow);
         if kids.len() == 1 {
             let c = kids[0];
             let cr = &air.runs[c];
             let (z, dp, kind) = if straight.is_some() {
-                let (a1, a2, v1, v2) = if supply { (ac, cr.area(), vc, cr.v) } else { (cr.area(), ac, cr.v, vc) };
+                let (a1, a2, v1, v2) = if supply {
+                    (ac, cr.area(), vc, cr.v)
+                } else {
+                    (cr.area(), ac, cr.v, vc)
+                };
                 if (pr.size.0 - cr.size.0).abs() + (pr.size.1 - cr.size.1).abs() < 1e-9 {
                     continue;
                 }
@@ -537,7 +638,11 @@ fn fittings(air: &mut Air) {
             air.runs[c].fittings += dp;
             continue;
         }
-        let branch_q: f64 = kids.iter().filter(|&&c| Some(c) != straight).map(|&c| air.runs[c].flow).sum();
+        let branch_q: f64 = kids
+            .iter()
+            .filter(|&&c| Some(c) != straight)
+            .map(|&c| air.runs[c].flow)
+            .sum();
         let mut worst = (0.0, 0.0, kids[0]);
         for &c in &kids {
             let cr = &air.runs[c];
@@ -561,8 +666,15 @@ fn fittings(air: &mut Air) {
                 worst = (z, dp, c);
             }
         }
-        let all_leaves = kids.iter().filter(|&&c| Some(c) != straight).all(|&c| air.runs[c].class == Class::Branch);
-        let kind = if straight.is_some() && all_leaves { FitKind::Takeoff } else { FitKind::Tee };
+        let all_leaves = kids
+            .iter()
+            .filter(|&&c| Some(c) != straight)
+            .all(|&c| air.runs[c].class == Class::Branch);
+        let kind = if straight.is_some() && all_leaves {
+            FitKind::Takeoff
+        } else {
+            FitKind::Tee
+        };
         out.push(Fitting {
             kind,
             sys: pr.sys,
@@ -588,7 +700,10 @@ fn flows_balance(air: &mut Air) {
         }
         let sum: f64 = r.children.iter().map(|&c| air.runs[c].flow).sum();
         if (sum - r.flow).abs() > 1.0 {
-            let msg = format!("{:?} run {}: carries {:.0} m3/h, its branches {:.0}", r.sys, r.duct, r.flow, sum);
+            let msg = format!(
+                "{:?} run {}: carries {:.0} m3/h, its branches {:.0}",
+                r.sys, r.duct, r.flow, sum
+            );
             air.faults.push(msg);
         }
     }
@@ -598,20 +713,34 @@ fn flows_balance(air: &mut Air) {
 /// it and room after it, clear of the structure, other ducts, walls and the slab.
 fn place_boxes(p: &GProject, air: &mut Air, solids: &[Solid]) {
     let sizes = equip::vav_sizes();
-    let (straight, after, step) = (rule("mep.hvac.vav_straight"), rule("mep.hvac.vav_out"), rule("mep.hvac.vav_step"));
+    let (straight, after, step) = (
+        rule("mep.hvac.vav_straight"),
+        rule("mep.hvac.vav_out"),
+        rule("mep.hvac.vav_step"),
+    );
     let gap = rule("services.gap");
-    let duct_boxes: Vec<(usize, Bx)> =
-        air.runs.iter().enumerate().flat_map(|(i, r)| r.boxes().into_iter().map(move |b| (i, b))).collect();
+    let duct_boxes: Vec<(usize, Bx)> = air
+        .runs
+        .iter()
+        .enumerate()
+        .flat_map(|(i, r)| r.boxes().into_iter().map(move |b| (i, b)))
+        .collect();
     for t in 0..air.terms.len() {
         let term = &air.terms[t];
-        let (Some(ri), AirSys::Supply) = (term.run, term.sys) else { continue };
+        let (Some(ri), AirSys::Supply) = (term.run, term.sys) else {
+            continue;
+        };
         let r = &air.runs[ri];
         let s = equip::pick(&sizes, term.flow);
         let k = r.storey;
         let st = &p.storeys[k];
         let top = soffit(p, k) - gap;
         let ceil = super::geo::ceiling(p, k);
-        let hh = if r.size.1 > 0.0 { r.size.1 / 2.0 } else { r.size.0 / 2.0 };
+        let hh = if r.size.1 > 0.0 {
+            r.size.1 / 2.0
+        } else {
+            r.size.0 / 2.0
+        };
         let mut placed = None;
         'seg: for w in r.points.windows(2) {
             let (a, b) = (w[0], w[1]);
@@ -634,14 +763,34 @@ fn place_boxes(p: &GProject, air: &mut Air, solids: &[Solid]) {
                 let free = bx[5] <= top
                     && bx[2] >= ceil
                     && !solids.iter().any(|o| overlap(&bx, &o.b, gap))
-                    && !duct_boxes.iter().any(|(j, db)| *j != ri && overlap(&bx, db, gap))
-                    && !st.layout.walls.iter().any(|wl| crosses_wall(&bx, wl.a, wl.b, wl.role));
+                    && !duct_boxes
+                        .iter()
+                        .any(|(j, db)| *j != ri && overlap(&bx, db, gap))
+                    && !st
+                        .layout
+                        .walls
+                        .iter()
+                        .any(|wl| crosses_wall(&bx, wl.a, wl.b, wl.role));
                 if free {
                     e.room = term.room;
                     let half = s.l / 2.0;
                     e.ports = vec![
-                        Port { name: "Inlet", medium: Medium::SupplyAir, at: e.local(-half, 0.0, c.2 - base), dir: e.dir(-1.0, 0.0, 0.0), size: s.d, flow: term.flow },
-                        Port { name: "Outlet", medium: Medium::SupplyAir, at: e.local(half, 0.0, c.2 - base), dir: e.dir(1.0, 0.0, 0.0), size: s.d, flow: term.flow },
+                        Port {
+                            name: "Inlet",
+                            medium: Medium::SupplyAir,
+                            at: e.local(-half, 0.0, c.2 - base),
+                            dir: e.dir(-1.0, 0.0, 0.0),
+                            size: s.d,
+                            flow: term.flow,
+                        },
+                        Port {
+                            name: "Outlet",
+                            medium: Medium::SupplyAir,
+                            at: e.local(half, 0.0, c.2 - base),
+                            dir: e.dir(1.0, 0.0, 0.0),
+                            size: s.d,
+                            flow: term.flow,
+                        },
                     ];
                     e.duty = vec![
                         ("flow_m3h", term.flow),
@@ -661,7 +810,10 @@ fn place_boxes(p: &GProject, air: &mut Air, solids: &[Solid]) {
                 air.terms[t].dp += rule("mep.hvac.dp_vav");
                 air.boxes.push(e);
             }
-            None => air.faults.push(format!("no room for the VAV box of the terminal at ({:.2}, {:.2}) on storey {k}", term.at.0, term.at.1)),
+            None => air.faults.push(format!(
+                "no room for the VAV box of the terminal at ({:.2}, {:.2}) on storey {k}",
+                term.at.0, term.at.1
+            )),
         }
     }
 }
@@ -691,10 +843,22 @@ fn dampers(p: &GProject, air: &mut Air) {
         if r.storey >= n || r.class == Class::Riser {
             continue;
         }
-        let from_riser = r.parent.is_some_and(|q| air.runs[q].class == Class::Riser || air.runs[q].class == Class::Plant);
-        let (w, h) = if r.size.1 > 0.0 { r.size } else { (r.size.0, r.size.0) };
+        let from_riser = r.parent.is_some_and(|q| {
+            air.runs[q].class == Class::Riser || air.runs[q].class == Class::Plant
+        });
+        let (w, h) = if r.size.1 > 0.0 {
+            r.size
+        } else {
+            (r.size.0, r.size.0)
+        };
         let make = |kind: Kind, at: P3, d: P3| {
-            let mut e = Equip::new(kind, r.storey, (at.0, at.1, at.2 - h / 2.0), d.1.atan2(d.0), (dl, w, h));
+            let mut e = Equip::new(
+                kind,
+                r.storey,
+                (at.0, at.1, at.2 - h / 2.0),
+                d.1.atan2(d.0),
+                (dl, w, h),
+            );
             e.duty = vec![("flow_m3h", r.flow)];
             e.net = r.net;
             e
@@ -707,27 +871,57 @@ fn dampers(p: &GProject, air: &mut Air) {
         };
         if from_riser {
             // the shaft the run starts in; a run that starts on its face closes it there
-            let shafts: Vec<&[(f64, f64)]> = p.storeys[r.storey].layout.shafts.iter().filter(|s| s.kind == crate::ShaftKind::Duct).map(|s| s.ring.as_slice()).collect();
+            let shafts: Vec<&[(f64, f64)]> = p.storeys[r.storey]
+                .layout
+                .shafts
+                .iter()
+                .filter(|s| s.kind == crate::ShaftKind::Duct)
+                .map(|s| s.ring.as_slice())
+                .collect();
             let a = (r.points[0].0, r.points[0].1);
             let d = unit(r.points[0], r.points[1]);
-            let at = shafts.iter().find(|s| super::geo::inside(a, s)).and_then(|s| leave_ring(&r.points, s)).or_else(|| {
-                let face = shafts.iter().any(|s| (0..s.len()).any(|i| seg_dist2(a, s[i], s[(i + 1) % s.len()]) <= dl));
-                face.then(|| (r.points[0].0 + d.0 * dl / 2.0, r.points[0].1 + d.1 * dl / 2.0, r.points[0].2 + d.2 * dl / 2.0))
-            });
+            let at = shafts
+                .iter()
+                .find(|s| super::geo::inside(a, s))
+                .and_then(|s| leave_ring(&r.points, s))
+                .or_else(|| {
+                    let face = shafts.iter().any(|s| {
+                        (0..s.len()).any(|i| seg_dist2(a, s[i], s[(i + 1) % s.len()]) <= dl)
+                    });
+                    face.then(|| {
+                        (
+                            r.points[0].0 + d.0 * dl / 2.0,
+                            r.points[0].1 + d.1 * dl / 2.0,
+                            r.points[0].2 + d.2 * dl / 2.0,
+                        )
+                    })
+                });
             if let Some(at) = at {
                 air.dampers.push(fire(at, d, rule("mep.hvac.shaft_ei")));
             }
         }
         let rated = rule("mep.hvac.fire_damper_min");
-        let walls = p.storeys[r.storey].layout.walls.iter().filter(|w| w.fire.is_some_and(|f| f.minutes as f64 >= rated));
+        let walls = p.storeys[r.storey]
+            .layout
+            .walls
+            .iter()
+            .filter(|w| w.fire.is_some_and(|f| f.minutes as f64 >= rated));
         for wl in walls {
             for w in r.points.windows(2) {
                 for at in wall_cross(w[0], w[1], wl.a, wl.b, wl.bulge) {
                     // a duct above the wall top (the soffit of its storey) or below its floor passes over
-                    if !in_wall_height(at.2, p.storeys[r.storey].elevation, super::geo::soffit(p, r.storey)) {
+                    if !in_wall_height(
+                        at.2,
+                        p.storeys[r.storey].elevation,
+                        super::geo::soffit(p, r.storey),
+                    ) {
                         continue;
                     }
-                    let near = air.dampers.iter().any(|q| q.storey == r.storey && q.kind == Kind::FireDamper && dist(q.at, at) < 2.0 * dl);
+                    let near = air.dampers.iter().any(|q| {
+                        q.storey == r.storey
+                            && q.kind == Kind::FireDamper
+                            && dist(q.at, at) < 2.0 * dl
+                    });
                     if !near {
                         let minutes = wl.fire.map_or(rated, |f| f.minutes as f64);
                         air.dampers.push(fire(at, unit(w[0], w[1]), minutes));
@@ -743,7 +937,11 @@ fn dampers(p: &GProject, air: &mut Air) {
             let leg = tee_leg_at(air, r.storey, a);
             let u = rule("mep.hvac.damper_off").max(leg + dl).min(l / 2.0);
             let d = unit(a, b);
-            air.dampers.push(make(Kind::VolumeDamper, (a.0 + d.0 * u, a.1 + d.1 * u, a.2), d));
+            air.dampers.push(make(
+                Kind::VolumeDamper,
+                (a.0 + d.0 * u, a.1 + d.1 * u, a.2),
+                d,
+            ));
         }
     }
     for (i, d) in air.dampers.iter_mut().enumerate() {
@@ -768,17 +966,27 @@ fn overflow(p: &GProject, air: &mut Air) {
     let mut by: std::collections::BTreeMap<(usize, usize), f64> = Default::default();
     for t in &air.terms {
         if let Some(r) = t.room {
-            *by.entry((t.storey, r)).or_default() += if t.sys == AirSys::Supply { t.flow } else { -t.flow };
+            *by.entry((t.storey, r)).or_default() += if t.sys == AirSys::Supply {
+                t.flow
+            } else {
+                -t.flow
+            };
         }
     }
-    let (per, cut, reach) = (rule("mep.hvac.overflow_cm2"), rule("mep.hvac.door_undercut"), rule("mep.hvac.door_reach"));
+    let (per, cut, reach) = (
+        rule("mep.hvac.overflow_cm2"),
+        rule("mep.hvac.door_undercut"),
+        rule("mep.hvac.door_reach"),
+    );
     for ((k, room), q) in by {
         if q.abs() <= 1.0 {
             continue;
         }
         let l = &p.storeys[k].layout;
         let ring = &l.rooms[room].polygon;
-        let on = |c: (f64, f64)| (0..ring.len()).any(|i| seg_dist2(c, ring[i], ring[(i + 1) % ring.len()]) <= reach);
+        let on = |c: (f64, f64)| {
+            (0..ring.len()).any(|i| seg_dist2(c, ring[i], ring[(i + 1) % ring.len()]) <= reach)
+        };
         let door = l
             .openings
             .iter()
@@ -789,14 +997,25 @@ fn overflow(p: &GProject, air: &mut Air) {
         let need = per * q.abs();
         let gap = door.map_or(0.0, |i| l.openings[i].width * cut * 1e4);
         let grille = gap < need;
-        air.overflow.push(Overflow { storey: k, room, flow: q, door, grille, area_cm2: if grille { need } else { gap } });
+        air.overflow.push(Overflow {
+            storey: k,
+            room,
+            flow: q,
+            door,
+            grille,
+            area_cm2: if grille { need } else { gap },
+        });
     }
 }
 
 fn seg_dist2(c: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
     let d = (b.0 - a.0, b.1 - a.1);
     let l2 = d.0 * d.0 + d.1 * d.1;
-    let t = if l2 < 1e-12 { 0.0 } else { (((c.0 - a.0) * d.0 + (c.1 - a.1) * d.1) / l2).clamp(0.0, 1.0) };
+    let t = if l2 < 1e-12 {
+        0.0
+    } else {
+        (((c.0 - a.0) * d.0 + (c.1 - a.1) * d.1) / l2).clamp(0.0, 1.0)
+    };
     (c.0 - a.0 - d.0 * t).hypot(c.1 - a.1 - d.1 * t)
 }
 
@@ -805,19 +1024,46 @@ fn seg_dist2(c: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
 fn silencer(r: &Run, out: &mut Vec<Equip>) {
     let sl = rule("mep.hvac.silencer_len");
     let pad = rule("mep.hvac.silencer_pad");
-    let (w, h) = if r.size.1 > 0.0 { r.size } else { (r.size.0, r.size.0) };
+    let (w, h) = if r.size.1 > 0.0 {
+        r.size
+    } else {
+        (r.size.0, r.size.0)
+    };
     let keep = rule("mep.hvac.silencer_keep") * w.max(h);
     // the first straight with room for it and its calm lengths, else the longest one, centred
-    let segs: Vec<_> = r.points.windows(2).map(|s| (s[0], s[1], dist(s[0], s[1]))).collect();
-    let pick = segs.iter().find(|s| s.2 >= sl + 2.0 * keep).map(|s| (s.0, s.1, keep + sl / 2.0, sl));
-    let pick = pick.or_else(|| segs.iter().max_by(|a, b| a.2.total_cmp(&b.2)).filter(|s| s.2 > 1e-6).map(|s| (s.0, s.1, s.2 / 2.0, sl.min(s.2))));
+    let segs: Vec<_> = r
+        .points
+        .windows(2)
+        .map(|s| (s[0], s[1], dist(s[0], s[1])))
+        .collect();
+    let pick = segs
+        .iter()
+        .find(|s| s.2 >= sl + 2.0 * keep)
+        .map(|s| (s.0, s.1, keep + sl / 2.0, sl));
+    let pick = pick.or_else(|| {
+        segs.iter()
+            .max_by(|a, b| a.2.total_cmp(&b.2))
+            .filter(|s| s.2 > 1e-6)
+            .map(|s| (s.0, s.1, s.2 / 2.0, sl.min(s.2)))
+    });
     let Some((a, b, u, sl)) = pick else { return };
     let d = unit(a, b);
     let c = (a.0 + d.0 * u, a.1 + d.1 * u, a.2 + d.2 * u);
     // a vertical run holds it upright: its length along z
-    let (rot, size, base) = if d.2.abs() > 0.5 { (0.0, (w + 2.0 * pad, h + 2.0 * pad, sl), c.2 - sl / 2.0) } else { (d.1.atan2(d.0), (sl, w + 2.0 * pad, h + 2.0 * pad), c.2 - h / 2.0 - pad) };
+    let (rot, size, base) = if d.2.abs() > 0.5 {
+        (0.0, (w + 2.0 * pad, h + 2.0 * pad, sl), c.2 - sl / 2.0)
+    } else {
+        (
+            d.1.atan2(d.0),
+            (sl, w + 2.0 * pad, h + 2.0 * pad),
+            c.2 - h / 2.0 - pad,
+        )
+    };
     let mut e = Equip::new(Kind::Silencer, r.storey, (c.0, c.1, base), rot, size);
-    e.duty = vec![("flow_m3h", r.flow), ("dp_pa", rule("mep.hvac.dp_duct_silencer"))];
+    e.duty = vec![
+        ("flow_m3h", r.flow),
+        ("dp_pa", rule("mep.hvac.dp_duct_silencer")),
+    ];
     e.net = r.net;
     out.push(e);
 }
@@ -832,7 +1078,8 @@ fn seg_cross(a: P3, b: P3, c: (f64, f64), d: (f64, f64)) -> Option<P3> {
     let qp = (c.0 - a.0, c.1 - a.1);
     let u = (qp.0 * s.1 - qp.1 * s.0) / den;
     let v = (qp.0 * r.1 - qp.1 * r.0) / den;
-    ((0.0..=1.0).contains(&u) && (0.0..=1.0).contains(&v)).then(|| (a.0 + r.0 * u, a.1 + r.1 * u, a.2 + (b.2 - a.2) * u))
+    ((0.0..=1.0).contains(&u) && (0.0..=1.0).contains(&v))
+        .then(|| (a.0 + r.0 * u, a.1 + r.1 * u, a.2 + (b.2 - a.2) * u))
 }
 
 /// Whether height `z` lies within a wall that stands from `floor` to `top`.
@@ -854,23 +1101,34 @@ fn wall_cross(a: P3, b: P3, c: (f64, f64), d: (f64, f64), bulge: f64) -> Vec<P3>
     let o = (m.0 + left.0 * off, m.1 + left.1 * off);
     let rad = (chord / 2.0 / half.sin()).abs();
     let (r, f) = ((b.0 - a.0, b.1 - a.1), (a.0 - o.0, a.1 - o.1));
-    let (qa, qb, qc) = (r.0 * r.0 + r.1 * r.1, 2.0 * (f.0 * r.0 + f.1 * r.1), f.0 * f.0 + f.1 * f.1 - rad * rad);
+    let (qa, qb, qc) = (
+        r.0 * r.0 + r.1 * r.1,
+        2.0 * (f.0 * r.0 + f.1 * r.1),
+        f.0 * f.0 + f.1 * f.1 - rad * rad,
+    );
     let disc = qb * qb - 4.0 * qa * qc;
     if qa < 1e-12 || disc < 0.0 {
         return vec![];
     }
     let phi0 = (c.1 - o.1).atan2(c.0 - o.0);
-    [(-qb - disc.sqrt()) / (2.0 * qa), (-qb + disc.sqrt()) / (2.0 * qa)]
-        .into_iter()
-        .filter(|u| (0.0..=1.0).contains(u))
-        .filter(|u| {
-            let q = (a.0 + r.0 * u, a.1 + r.1 * u);
-            let da = (q.1 - o.1).atan2(q.0 - o.0) - phi0;
-            let along = if sweep > 0.0 { da.rem_euclid(std::f64::consts::TAU) } else { (-da).rem_euclid(std::f64::consts::TAU) };
-            along <= sweep.abs() + 1e-9
-        })
-        .map(|u| (a.0 + r.0 * u, a.1 + r.1 * u, a.2 + (b.2 - a.2) * u))
-        .collect()
+    [
+        (-qb - disc.sqrt()) / (2.0 * qa),
+        (-qb + disc.sqrt()) / (2.0 * qa),
+    ]
+    .into_iter()
+    .filter(|u| (0.0..=1.0).contains(u))
+    .filter(|u| {
+        let q = (a.0 + r.0 * u, a.1 + r.1 * u);
+        let da = (q.1 - o.1).atan2(q.0 - o.0) - phi0;
+        let along = if sweep > 0.0 {
+            da.rem_euclid(std::f64::consts::TAU)
+        } else {
+            (-da).rem_euclid(std::f64::consts::TAU)
+        };
+        along <= sweep.abs() + 1e-9
+    })
+    .map(|u| (a.0 + r.0 * u, a.1 + r.1 * u, a.2 + (b.2 - a.2) * u))
+    .collect()
 }
 
 /// Where a run first passes out of a plan ring.
@@ -880,7 +1138,10 @@ fn leave_ring(pts: &[P3], ring: &[(f64, f64)]) -> Option<P3> {
     }
     for w in pts.windows(2) {
         let (a, b) = (w[0], w[1]);
-        let (ia, ib) = (super::geo::inside((a.0, a.1), ring), super::geo::inside((b.0, b.1), ring));
+        let (ia, ib) = (
+            super::geo::inside((a.0, a.1), ring),
+            super::geo::inside((b.0, b.1), ring),
+        );
         if ia && !ib {
             // bisect to the ring edge
             let (mut lo, mut hi) = (0.0, 1.0);
@@ -893,7 +1154,11 @@ fn leave_ring(pts: &[P3], ring: &[(f64, f64)]) -> Option<P3> {
                     hi = m;
                 }
             }
-            return Some((a.0 + (b.0 - a.0) * hi, a.1 + (b.1 - a.1) * hi, a.2 + (b.2 - a.2) * hi));
+            return Some((
+                a.0 + (b.0 - a.0) * hi,
+                a.1 + (b.1 - a.1) * hi,
+                a.2 + (b.2 - a.2) * hi,
+            ));
         }
     }
     None
@@ -914,7 +1179,11 @@ fn paths(air: &mut Air) {
         air.terms[t].path = sum;
         let s = sys_index(air.terms[t].sys);
         if sum > air.critical[s].dp {
-            air.critical[s] = Crit { dp: sum, term: Some(t), runs };
+            air.critical[s] = Crit {
+                dp: sum,
+                term: Some(t),
+                runs,
+            };
         }
     }
 }
@@ -926,9 +1195,18 @@ mod damper_tests {
     #[test]
     fn a_run_crossing_a_wall_axis_is_found_where_it_crosses() {
         let at = seg_cross((0.0, 0.0, 3.0), (4.0, 0.0, 3.0), (2.0, -1.0), (2.0, 1.0)).unwrap();
-        assert!((at.0 - 2.0).abs() < 1e-9 && at.1.abs() < 1e-9 && (at.2 - 3.0).abs() < 1e-9, "{at:?}");
-        assert!(seg_cross((0.0, 0.0, 3.0), (1.0, 0.0, 3.0), (2.0, -1.0), (2.0, 1.0)).is_none(), "stops short");
-        assert!(seg_cross((0.0, 0.0, 3.0), (4.0, 0.0, 3.0), (0.0, 1.0), (4.0, 1.0)).is_none(), "parallel");
+        assert!(
+            (at.0 - 2.0).abs() < 1e-9 && at.1.abs() < 1e-9 && (at.2 - 3.0).abs() < 1e-9,
+            "{at:?}"
+        );
+        assert!(
+            seg_cross((0.0, 0.0, 3.0), (1.0, 0.0, 3.0), (2.0, -1.0), (2.0, 1.0)).is_none(),
+            "stops short"
+        );
+        assert!(
+            seg_cross((0.0, 0.0, 3.0), (4.0, 0.0, 3.0), (0.0, 1.0), (4.0, 1.0)).is_none(),
+            "parallel"
+        );
     }
 
     #[test]
@@ -943,16 +1221,46 @@ mod damper_tests {
         // chord from (-2, 0) to (2, 0), counter-clockwise sweep of 90 degrees: the arc bulges
         // below the chord by bulge * half the chord
         let bulge = (std::f64::consts::FRAC_PI_2 / 4.0).tan();
-        let on_chord = wall_cross((0.0, 1.0, 3.0), (0.0, -3.0, 3.0), (-2.0, 0.0), (2.0, 0.0), 0.0);
+        let on_chord = wall_cross(
+            (0.0, 1.0, 3.0),
+            (0.0, -3.0, 3.0),
+            (-2.0, 0.0),
+            (2.0, 0.0),
+            0.0,
+        );
         assert!((on_chord[0].1).abs() < 1e-9);
-        let arc = wall_cross((0.0, 1.0, 3.0), (0.0, -3.0, 3.0), (-2.0, 0.0), (2.0, 0.0), bulge);
+        let arc = wall_cross(
+            (0.0, 1.0, 3.0),
+            (0.0, -3.0, 3.0),
+            (-2.0, 0.0),
+            (2.0, 0.0),
+            bulge,
+        );
         assert_eq!(arc.len(), 1, "{arc:?}");
         let sag = 2.0 * (std::f64::consts::FRAC_PI_2 / 4.0).tan();
-        assert!((arc[0].1 + sag).abs() < 1e-6, "crosses at the arc's apex y = {}, got {}", -sag, arc[0].1);
+        assert!(
+            (arc[0].1 + sag).abs() < 1e-6,
+            "crosses at the arc's apex y = {}, got {}",
+            -sag,
+            arc[0].1
+        );
         // a run that passes the chord's line outside the arc's span does not meet the arc
-        assert!(wall_cross((5.0, 1.0, 3.0), (5.0, -3.0, 3.0), (-2.0, 0.0), (2.0, 0.0), bulge).is_empty());
+        assert!(wall_cross(
+            (5.0, 1.0, 3.0),
+            (5.0, -3.0, 3.0),
+            (-2.0, 0.0),
+            (2.0, 0.0),
+            bulge
+        )
+        .is_empty());
         // the mirror bulge puts the arc above the chord
-        let up = wall_cross((0.0, 3.0, 3.0), (0.0, -1.0, 3.0), (-2.0, 0.0), (2.0, 0.0), -bulge);
+        let up = wall_cross(
+            (0.0, 3.0, 3.0),
+            (0.0, -1.0, 3.0),
+            (-2.0, 0.0),
+            (2.0, 0.0),
+            -bulge,
+        );
         assert!((up[0].1 - sag).abs() < 1e-6, "{up:?}");
     }
 }

@@ -366,15 +366,26 @@ mod tests {
         m.undo().unwrap();
         assert_eq!((point(&m, a), point(&m, b)), (pa, pb));
 
-        m.rotate_elements(&[Target::Zone(id)], (0.0, 0.0), std::f64::consts::FRAC_PI_2, false)
-            .unwrap();
+        m.rotate_elements(
+            &[Target::Zone(id)],
+            (0.0, 0.0),
+            std::f64::consts::FRAC_PI_2,
+            false,
+        )
+        .unwrap();
         let q = point(&m, a);
-        assert!((q.0 + pa.1).abs() < 1e-9 && (q.1 - pa.0).abs() < 1e-9, "{q:?}");
+        assert!(
+            (q.0 + pa.1).abs() < 1e-9 && (q.1 - pa.0).abs() < 1e-9,
+            "{q:?}"
+        );
         m.undo().unwrap();
         m.mirror_elements(&[Target::Zone(id)], (-1.0, 0.0), (-1.0, 1.0), false)
             .unwrap();
         let q = point(&m, b);
-        assert!((q.0 - (-2.0 - pb.0)).abs() < 1e-9 && (q.1 - pb.1).abs() < 1e-9, "{q:?}");
+        assert!(
+            (q.0 - (-2.0 - pb.0)).abs() < 1e-9 && (q.1 - pb.1).abs() < 1e-9,
+            "{q:?}"
+        );
         m.undo().unwrap();
         // the group stays whole and valid
         assert_eq!(m.zone(id).unwrap(), zone("Z1", &[a, b]));
@@ -394,7 +405,11 @@ mod tests {
         let copy = m.zone(n).unwrap();
         assert_eq!((copy.name.as_str(), copy.rooms.len()), ("Z1", 2));
         assert!(copy.rooms.iter().all(|r| *r != a && *r != b));
-        assert_eq!(m.zone(id).unwrap(), zone("Z1", &[a, b]), "the original is untouched");
+        assert_eq!(
+            m.zone(id).unwrap(),
+            zone("Z1", &[a, b]),
+            "the original is untouched"
+        );
         assert_eq!(point(&m, copy.rooms[0]).1, point(&m, a).1 + 10.0);
         assert!(m.check_integrity().unwrap().is_empty());
         m.undo().unwrap();

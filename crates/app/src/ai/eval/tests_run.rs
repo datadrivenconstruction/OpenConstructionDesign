@@ -6,7 +6,7 @@ use super::case::Case;
 use super::metrics::{ledger_line, CaseMetrics, RunInfo, Status};
 use super::replay;
 use super::run::{replay_profile, run_all, run_case, Made, Opts, ProviderFactory, ReplayFactory};
-use ddc_ai::fake::{ReplayProvider, RecordingProvider, Script, ScriptedProvider};
+use ddc_ai::fake::{RecordingProvider, ReplayProvider, Script, ScriptedProvider};
 use serde_json::json;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -53,7 +53,11 @@ fn strip(mut m: CaseMetrics) -> CaseMetrics {
 
 fn record(c: &Case, root: &std::path::Path) -> CaseMetrics {
     let rec = RecordingProvider::new(scripted());
-    let made = Made { provider: rec.clone(), replay: None, rec: Some(rec.clone()) };
+    let made = Made {
+        provider: rec.clone(),
+        replay: None,
+        rec: Some(rec.clone()),
+    };
     let m = run_case(c, &made, &opts(0.0), None);
     replay::save(root, &c.id, &rec.recording()).unwrap();
     m
@@ -61,7 +65,11 @@ fn record(c: &Case, root: &std::path::Path) -> CaseMetrics {
 
 fn replayed(c: &Case, root: &std::path::Path) -> CaseMetrics {
     let rp = ReplayProvider::new(replay::load(root, &c.id).unwrap());
-    let made = Made { provider: rp.clone(), replay: Some(rp), rec: None };
+    let made = Made {
+        provider: rp.clone(),
+        replay: Some(rp),
+        rec: None,
+    };
     run_case(c, &made, &opts(0.0), None)
 }
 
@@ -78,7 +86,13 @@ fn replay_is_deterministic() {
     assert_eq!(strip(a.clone()), strip(b.clone()));
     // what the replay measures is what the live run measured
     assert_eq!(strip(a.clone()), strip(recorded));
-    let info = RunInfo { commit: "x".into(), provider: "replay".into(), model: "replay".into(), tier: "hard".into(), wall_s: 1.0 };
+    let info = RunInfo {
+        commit: "x".into(),
+        provider: "replay".into(),
+        model: "replay".into(),
+        tier: "hard".into(),
+        wall_s: 1.0,
+    };
     let (mut la, mut lb) = (ledger_line(&info, &[a]), ledger_line(&info, &[b]));
     for l in [&mut la, &mut lb] {
         let o = l.as_object_mut().unwrap();
@@ -106,9 +120,30 @@ fn ledger_line_schema() {
     record(&c, &root);
     let ok = replayed(&c, &root);
     let missing = CaseMetrics::not_run("later", "budget spent");
-    let info = RunInfo { commit: "abc".into(), provider: "replay".into(), model: "m".into(), tier: "hard".into(), wall_s: 2.5 };
+    let info = RunInfo {
+        commit: "abc".into(),
+        provider: "replay".into(),
+        model: "m".into(),
+        tier: "hard".into(),
+        wall_s: 2.5,
+    };
     let l = ledger_line(&info, &[ok, missing]);
-    for k in ["ts", "commit", "provider", "model", "tier", "cases", "pass_rate", "oracle_rate", "steps_p50", "tokens", "usd", "refusals", "wall_s", "per_case"] {
+    for k in [
+        "ts",
+        "commit",
+        "provider",
+        "model",
+        "tier",
+        "cases",
+        "pass_rate",
+        "oracle_rate",
+        "steps_p50",
+        "tokens",
+        "usd",
+        "refusals",
+        "wall_s",
+        "per_case",
+    ] {
         assert!(l.get(k).is_some(), "ledger line has no {k}");
     }
     assert_eq!(l["cases"], json!(1));
@@ -119,7 +154,10 @@ fn ledger_line_schema() {
     assert!(l["tokens"]["in"].as_u64().unwrap() > 0 && l["tokens"]["out"].as_u64().unwrap() > 0);
     let per = l["per_case"].as_array().unwrap();
     assert_eq!(per.len(), 2);
-    assert_eq!(per[0], json!({"id": "schema", "status": "pass", "pass": true, "failed_oracles": []}));
+    assert_eq!(
+        per[0],
+        json!({"id": "schema", "status": "pass", "pass": true, "failed_oracles": []})
+    );
     assert_eq!(per[1]["status"], json!("not_run"));
     assert!(!l.to_string().contains("DDC_AI_KEY"));
 }
@@ -128,7 +166,11 @@ struct Fresh;
 
 impl ProviderFactory for Fresh {
     fn make(&self, _: &Case) -> Result<Made, String> {
-        Ok(Made { provider: scripted(), replay: None, rec: None })
+        Ok(Made {
+            provider: scripted(),
+            replay: None,
+            rec: None,
+        })
     }
 }
 
@@ -146,7 +188,13 @@ fn budget_stops_cleanly() {
         assert_eq!(later.note, "budget spent");
         assert!(later.oracles.is_empty());
     }
-    let info = RunInfo { commit: "c".into(), provider: "live".into(), model: "m".into(), tier: "hard".into(), wall_s: 0.0 };
+    let info = RunInfo {
+        commit: "c".into(),
+        provider: "live".into(),
+        model: "m".into(),
+        tier: "hard".into(),
+        wall_s: 0.0,
+    };
     let l = ledger_line(&info, &m);
     assert_eq!(l["cases"], json!(1));
     assert_eq!(l["not_run"], json!(2));
@@ -163,7 +211,12 @@ fn missing_recording_is_not_run() {
 
 #[test]
 fn parallel_jobs_give_the_same_results() {
-    let cases = [case("p1", "a"), case("p2", "b"), case("p3", "c"), case("p4", "d")];
+    let cases = [
+        case("p1", "a"),
+        case("p2", "b"),
+        case("p3", "c"),
+        case("p4", "d"),
+    ];
     let seq = run_all(&cases, &Fresh, &opts(0.0), 1, None, None);
     let par = run_all(&cases, &Fresh, &opts(0.0), 3, None, None);
     let ids: Vec<_> = par.iter().map(|m| m.id.as_str()).collect();
@@ -181,7 +234,16 @@ fn query_and_qty_see_what_the_plan_built() {
          [[oracle.qty]]\nkey = \"walls\"\nvalue = 1.0\ntol = 0.0\n",
     )
     .unwrap();
-    let m = run_case(&c, &Made { provider: scripted(), replay: None, rec: None }, &opts(0.0), None);
+    let m = run_case(
+        &c,
+        &Made {
+            provider: scripted(),
+            replay: None,
+            rec: None,
+        },
+        &opts(0.0),
+        None,
+    );
     assert_eq!(m.status, Status::Pass, "{m:?}");
     assert!(m.oracles.iter().all(|o| o.pass), "{:?}", m.oracles);
 }
@@ -200,8 +262,14 @@ fn mass_deletion_is_held_back_but_a_large_plan_is_not() {
     let del = block("ai.issue.delete_large", &["900", "50"]);
     let mass = block("ai.issue.mass_delete", &["900", "1000"]);
     assert_eq!(super::run::held_back([&big].into_iter()), None);
-    assert_eq!(super::run::held_back([&big, &del].into_iter()).as_deref(), Some("blocked: ai.issue.delete_large (900 of 50)"));
-    assert_eq!(super::run::held_back([&mass].into_iter()).as_deref(), Some("blocked: ai.issue.mass_delete (900 of 1000)"));
+    assert_eq!(
+        super::run::held_back([&big, &del].into_iter()).as_deref(),
+        Some("blocked: ai.issue.delete_large (900 of 50)")
+    );
+    assert_eq!(
+        super::run::held_back([&mass].into_iter()).as_deref(),
+        Some("blocked: ai.issue.mass_delete (900 of 1000)")
+    );
     let mut warn = del.clone();
     warn.level = IssueLevel::Warn;
     assert_eq!(super::run::held_back([&warn].into_iter()), None);
@@ -227,7 +295,16 @@ fn hospital_brief_builds_air_water_and_power_through_the_tool() {
         }],
         vec![Script::Text("fertig".into())],
     ]);
-    let m = run_case(&c, &Made { provider, replay: None, rec: None }, &opts(0.0), None);
+    let m = run_case(
+        &c,
+        &Made {
+            provider,
+            replay: None,
+            rec: None,
+        },
+        &opts(0.0),
+        None,
+    );
     assert_eq!(m.status, Status::Pass, "{m:?}");
     assert!(m.oracles.iter().all(|o| o.pass), "{:?}", m.oracles);
 }

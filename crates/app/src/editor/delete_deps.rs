@@ -107,13 +107,21 @@ fn rows<T>(
     f: impl Fn(&rusqlite::Row) -> rusqlite::Result<T>,
 ) -> Option<Vec<T>> {
     let mut st = db.prepare(sql).ok()?;
-    let v = st.query_map([], |r| f(r)).ok()?.collect::<Result<_, _>>().ok()?;
+    let v = st
+        .query_map([], |r| f(r))
+        .ok()?
+        .collect::<Result<_, _>>()
+        .ok()?;
     Some(v)
 }
 
 fn level_of(db: &Connection, table: &str, id: i64) -> Option<i64> {
-    db.query_row(&format!("SELECT level FROM {table} WHERE id=?1"), [id], |r| r.get(0))
-        .ok()
+    db.query_row(
+        &format!("SELECT level FROM {table} WHERE id=?1"),
+        [id],
+        |r| r.get(0),
+    )
+    .ok()
 }
 
 /// Does one stored dimension reference ("W 5 0 1", "O 7 0 0", "G 2 5") use a deleted element?
@@ -152,7 +160,11 @@ pub fn collect(db: &Connection, items: &[Item], level: i64) -> Deps {
             csv(&walls)
         );
         let found = rows(db, &sql, |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, i64>(2)?,
+            ))
         });
         for (id, kind, l) in d.known(found) {
             if openings.contains(&id) {
@@ -236,7 +248,10 @@ pub fn collect(db: &Connection, items: &[Item], level: i64) -> Deps {
     let stairs = ids(items, "stair");
     if !stairs.is_empty() {
         let railings = ids(items, "railing");
-        let sql = format!("SELECT id, level FROM railing WHERE stair IN ({})", csv(&stairs));
+        let sql = format!(
+            "SELECT id, level FROM railing WHERE stair IN ({})",
+            csv(&stairs)
+        );
         let found = rows(db, &sql, |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)));
         for (id, l) in d.known(found) {
             if !railings.contains(&id) {
@@ -245,7 +260,11 @@ pub fn collect(db: &Connection, items: &[Item], level: i64) -> Deps {
         }
     }
     let annots = rows(db, "SELECT level, kind, refs FROM dim", |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+        Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+        ))
     });
     for (l, kind, refs) in d.known(annots) {
         let other = l != level;
@@ -342,7 +361,10 @@ impl Editor {
             return false;
         };
         if p.revision != self.revision {
-            self.say(crate::status::Severity::Info, crate::tr("del.cancelled", &[]));
+            self.say(
+                crate::status::Severity::Info,
+                crate::tr("del.cancelled", &[]),
+            );
             return false;
         }
         self.selection = p.sel;
@@ -355,7 +377,10 @@ impl Editor {
     /// The user chose "Cancel": nothing was changed.
     pub fn cancel_delete(&mut self) {
         if self.pending_delete.take().is_some() {
-            self.say(crate::status::Severity::Info, crate::tr("del.cancelled", &[]));
+            self.say(
+                crate::status::Severity::Info,
+                crate::tr("del.cancelled", &[]),
+            );
         }
     }
 }
@@ -486,7 +511,10 @@ mod tests {
     }
 
     fn tables(e: &Editor) -> Vec<Vec<String>> {
-        ["wall", "opening", "dim"].iter().map(|t| dump(e, t)).collect()
+        ["wall", "opening", "dim"]
+            .iter()
+            .map(|t| dump(e, t))
+            .collect()
     }
 
     #[test]
@@ -511,8 +539,16 @@ mod tests {
                 level,
                 kind: DimKind::Linear,
                 refs: vec![
-                    DimRef::WallEnd { wall: w, face: 0, end: 0 },
-                    DimRef::WallEnd { wall: w, face: 0, end: 1 },
+                    DimRef::WallEnd {
+                        wall: w,
+                        face: 0,
+                        end: 0,
+                    },
+                    DimRef::WallEnd {
+                        wall: w,
+                        face: 0,
+                        end: 1,
+                    },
                 ],
                 dir: (0.0, 0.0),
                 side: 1.0,
@@ -564,7 +600,10 @@ mod tests {
         e.delete_selection();
         e.selection = vec![Sel::Wall(other)];
         assert!(e.confirm_delete());
-        assert!(e.walls.iter().any(|x| x.id == other), "a later selection is not deleted");
+        assert!(
+            e.walls.iter().any(|x| x.id == other),
+            "a later selection is not deleted"
+        );
         assert!(!e.walls.iter().any(|x| x.id == w));
         e.undo();
         e.selection = vec![Sel::Wall(w)];
@@ -584,8 +623,16 @@ mod tests {
                 level: upper,
                 kind: DimKind::Linear,
                 refs: vec![
-                    DimRef::WallEnd { wall: w, face: 0, end: 0 },
-                    DimRef::WallEnd { wall: w, face: 0, end: 1 },
+                    DimRef::WallEnd {
+                        wall: w,
+                        face: 0,
+                        end: 0,
+                    },
+                    DimRef::WallEnd {
+                        wall: w,
+                        face: 0,
+                        end: 1,
+                    },
                 ],
                 dir: (0.0, 0.0),
                 side: 1.0,
@@ -701,7 +748,10 @@ mod tests {
         let d = collect_exact_with(&e.model, &items, level, &|_| None, &ok);
         assert!(d.unknown);
         assert_eq!(d.total(), 0);
-        assert!(d.needs_confirm(), "an uncounted joist set must not delete silently");
+        assert!(
+            d.needs_confirm(),
+            "an uncounted joist set must not delete silently"
+        );
     }
 
     #[test]

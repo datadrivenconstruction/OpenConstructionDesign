@@ -145,7 +145,10 @@ impl ShellElemSpec {
             ShellSide::Reverse => -t,
             ShellSide::Center => -0.5 * t,
         };
-        nurbs::layer_offsets(&self.layers.iter().map(|l| l.thickness).collect::<Vec<_>>(), start)
+        nurbs::layer_offsets(
+            &self.layers.iter().map(|l| l.thickness).collect::<Vec<_>>(),
+            start,
+        )
     }
 
     /// Host trim plus the openings projected vertically onto the surface (uv straight
@@ -176,11 +179,15 @@ impl ShellElemSpec {
                 (p[0] - q[0]).abs() > 0.5 || (p[1] - q[1]).abs() > 0.5
             });
             if jump {
-                return bad(format!("shell: opening {} crosses the seam of the surface; split it in two", k + 1));
+                return bad(format!(
+                    "shell: opening {} crosses the seam of the surface; split it in two",
+                    k + 1
+                ));
             }
             t.holes.push(ring);
         }
-        t.validate().map_err(|e| Error::Invalid(format!("shell trim: {e}")))?;
+        t.validate()
+            .map_err(|e| Error::Invalid(format!("shell trim: {e}")))?;
         Ok(t)
     }
 }
@@ -198,12 +205,20 @@ fn nums(v: &Value) -> Result<Vec<f64>, Error> {
     v.as_array()
         .ok_or_else(|| Error::Invalid("shell: expected an array".into()))?
         .iter()
-        .map(|x| x.as_f64().filter(|f| f.is_finite()).ok_or_else(|| Error::Invalid("shell: bad number".into())))
+        .map(|x| {
+            x.as_f64()
+                .filter(|f| f.is_finite())
+                .ok_or_else(|| Error::Invalid("shell: bad number".into()))
+        })
         .collect()
 }
 
 fn surface_of(v: &Value) -> Result<Surface, Error> {
-    let n = |k: &str| v[k].as_u64().map(|x| x as usize).ok_or_else(|| Error::Invalid(format!("shell: {k}")));
+    let n = |k: &str| {
+        v[k].as_u64()
+            .map(|x| x as usize)
+            .ok_or_else(|| Error::Invalid(format!("shell: {k}")))
+    };
     let net = v["net"]
         .as_array()
         .ok_or_else(|| Error::Invalid("shell: net".into()))?
@@ -213,8 +228,17 @@ fn surface_of(v: &Value) -> Result<Surface, Error> {
             _ => bad("shell: a control point has three coordinates"),
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Surface::new(n("du")?, n("dv")?, nums(&v["ku"])?, nums(&v["kv"])?, n("nu")?, n("nv")?, net, nums(&v["w"])?)
-        .map_err(nerr)
+    Surface::new(
+        n("du")?,
+        n("dv")?,
+        nums(&v["ku"])?,
+        nums(&v["kv"])?,
+        n("nu")?,
+        n("nv")?,
+        net,
+        nums(&v["w"])?,
+    )
+    .map_err(nerr)
 }
 
 fn layers_json(ls: &[ShellLayer]) -> Value {
@@ -233,7 +257,9 @@ fn layers_of(v: &Value) -> Result<Vec<ShellLayer>, Error> {
             Ok(ShellLayer {
                 name: l["name"].as_str().unwrap_or_default().to_owned(),
                 material: l["material"].as_str().unwrap_or_default().to_owned(),
-                thickness: l["t"].as_f64().ok_or_else(|| Error::Invalid("shell: layer thickness".into()))?,
+                thickness: l["t"]
+                    .as_f64()
+                    .ok_or_else(|| Error::Invalid("shell: layer thickness".into()))?,
             })
         })
         .collect()
@@ -265,23 +291,41 @@ pub(crate) fn check(db: &Connection, s: &ShellElemSpec) -> Result<(), Error> {
         .optional()?
         .ok_or_else(|| Error::Invalid(format!("no level {}", s.level)))?;
     if let (Some(h), false) = (s.host, s.orphan) {
-        crate::freeform::read(db, h).map_err(|_| Error::Invalid(format!("shell: no freeform host {h}")))?;
+        crate::freeform::read(db, h)
+            .map_err(|_| Error::Invalid(format!("shell: no freeform host {h}")))?;
     }
-    if s.name.len() > 200 || s.layers.iter().any(|l| l.name.len() > 200 || l.material.len() > 200) {
+    if s.name.len() > 200
+        || s.layers
+            .iter()
+            .any(|l| l.name.len() > 200 || l.material.len() > 200)
+    {
         return bad("shell: name or material too long");
     }
     if s.layers.is_empty() || s.layers.len() > MAX_LAYERS {
         return bad(format!("shell: 1 to {MAX_LAYERS} layers"));
     }
-    if let Some(l) = s.layers.iter().find(|l| !(l.thickness.is_finite() && l.thickness > 0.0 && l.thickness <= MAX_LAYER)) {
-        return bad(format!("shell: layer {:?} thickness {} m is outside (0, {MAX_LAYER}]", l.name, l.thickness));
+    if let Some(l) = s
+        .layers
+        .iter()
+        .find(|l| !(l.thickness.is_finite() && l.thickness > 0.0 && l.thickness <= MAX_LAYER))
+    {
+        return bad(format!(
+            "shell: layer {:?} thickness {} m is outside (0, {MAX_LAYER}]",
+            l.name, l.thickness
+        ));
     }
     let sf = &s.surface;
     if sf.nu() * sf.nv() > MAX_NET {
-        return bad(format!("shell: control net {}x{} is over {MAX_NET} points", sf.nu(), sf.nv()));
+        return bad(format!(
+            "shell: control net {}x{} is over {MAX_NET} points",
+            sf.nu(),
+            sf.nv()
+        ));
     }
     if s.openings.len() > MAX_OPENINGS || s.openings.iter().any(|o| o.len() < 3 || o.len() > 256) {
-        return bad(format!("shell: up to {MAX_OPENINGS} openings of 3 to 256 corners"));
+        return bad(format!(
+            "shell: up to {MAX_OPENINGS} openings of 3 to 256 corners"
+        ));
     }
     let offs = s.offsets();
     let (a, b) = (offs[0].0, offs[offs.len() - 1].1);
@@ -388,25 +432,40 @@ pub(crate) fn sync_host(db: &Connection, host: i64, inv: Inv) -> Result<Inv, Err
         });
         match next {
             Some(n) if check(db, &n).is_ok() => write(db, &n, Some(id))?,
-            _ => write(db, &ShellElemSpec { orphan: true, ..old }, Some(id))?,
+            _ => write(
+                db,
+                &ShellElemSpec {
+                    orphan: true,
+                    ..old
+                },
+                Some(id),
+            )?,
         };
     }
     Ok(inv)
 }
 
 fn elev(db: &Connection, level: i64) -> Result<f64, Error> {
-    db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))
-        .optional()?
-        .ok_or_else(|| Error::Invalid(format!("no level {level}")))
+    db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| {
+        r.get(0)
+    })
+    .optional()?
+    .ok_or_else(|| Error::Invalid(format!("no level {level}")))
 }
 
 /// Closed layer meshes in world coordinates (`z0`: level elevation).
 pub fn mesh_of(s: &ShellElemSpec, z0: f64) -> Result<ShellMesh, Error> {
     let trim = s.full_trim()?;
     let sm = nurbs::tessellate_trimmed(&s.surface, &trim, &TESS).map_err(nerr)?;
-    let mut loss = vec![format!("exact surface replaced by triangles: {:.4} m max deviation", sm.max_dev)];
+    let mut loss = vec![format!(
+        "exact surface replaced by triangles: {:.4} m max deviation",
+        sm.max_dev
+    )];
     if !s.openings.is_empty() {
-        loss.push(format!("openings: {} cut as plan projections on the surface", s.openings.len()));
+        loss.push(format!(
+            "openings: {} cut as plan projections on the surface",
+            s.openings.len()
+        ));
     }
     let mut layers = vec![];
     for (a, b) in s.offsets() {
@@ -416,7 +475,11 @@ pub fn mesh_of(s: &ShellElemSpec, z0: f64) -> Result<ShellMesh, Error> {
         }
         layers.push(m);
     }
-    Ok(ShellMesh { layers, max_dev: sm.max_dev, loss })
+    Ok(ShellMesh {
+        layers,
+        max_dev: sm.max_dev,
+        loss,
+    })
 }
 
 pub fn qty_of(s: &ShellElemSpec, z0: f64) -> Result<ShellQty, Error> {
@@ -426,7 +489,10 @@ pub fn qty_of(s: &ShellElemSpec, z0: f64) -> Result<ShellQty, Error> {
     let area = if exact {
         s.surface.area(VOL_SUB)
     } else {
-        nurbs::tessellate_trimmed(&s.surface, &trim, &TESS).map_err(nerr)?.mesh.area()
+        nurbs::tessellate_trimmed(&s.surface, &trim, &TESS)
+            .map_err(nerr)?
+            .mesh
+            .area()
     };
     let layers: Vec<LayerQty> = s
         .layers
@@ -437,12 +503,30 @@ pub fn qty_of(s: &ShellElemSpec, z0: f64) -> Result<ShellQty, Error> {
             name: l.name.clone(),
             material: l.material.clone(),
             thickness: l.thickness,
-            volume: if exact { s.surface.offset_volume(a, b, VOL_SUB).abs() } else { m.volume().abs() },
+            volume: if exact {
+                s.surface.offset_volume(a, b, VOL_SUB).abs()
+            } else {
+                m.volume().abs()
+            },
         })
         .collect();
-    let mut bb = [f64::INFINITY, f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    let mut bb = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
     for p in sm.layers.iter().flat_map(|m| &m.positions) {
-        bb = [bb[0].min(p.x), bb[1].min(p.y), bb[2].min(p.z), bb[3].max(p.x), bb[4].max(p.y), bb[5].max(p.z)];
+        bb = [
+            bb[0].min(p.x),
+            bb[1].min(p.y),
+            bb[2].min(p.z),
+            bb[3].max(p.x),
+            bb[4].max(p.y),
+            bb[5].max(p.z),
+        ];
     }
     Ok(ShellQty {
         area,
@@ -515,9 +599,16 @@ impl Model {
 
     /// Elements of a level (or all); unreadable rows are skipped.
     pub fn shell_elems(&self, level: Option<i64>) -> Result<Vec<(i64, ShellElemSpec)>, Error> {
-        let mut st = self.db.prepare("SELECT id FROM shell_elem WHERE (?1 IS NULL OR level=?1) ORDER BY id")?;
-        let ids: Vec<i64> = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
-        Ok(ids.into_iter().filter_map(|id| read(&self.db, id).ok().map(|s| (id, s))).collect())
+        let mut st = self
+            .db
+            .prepare("SELECT id FROM shell_elem WHERE (?1 IS NULL OR level=?1) ORDER BY id")?;
+        let ids: Vec<i64> = st
+            .query_map([level], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(ids
+            .into_iter()
+            .filter_map(|id| read(&self.db, id).ok().map(|s| (id, s)))
+            .collect())
     }
 
     /// Elements that follow freeform `host`.

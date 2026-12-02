@@ -942,7 +942,14 @@ pub(crate) fn apply(
         let q = b.m.quantities();
         // overlapping slabs or columns deduct the same stretch twice: never more than the member has
         let cut = b.cut.min(q.volume.max(0.0));
-        ins.execute(params![b.kind, b.id, q.length, q.volume - cut, q.surface, cut])?;
+        ins.execute(params![
+            b.kind,
+            b.id,
+            q.length,
+            q.volume - cut,
+            q.surface,
+            cut
+        ])?;
     }
     Ok(())
 }
@@ -1002,7 +1009,13 @@ pub fn standard_member_type() -> (&'static str, Shape, &'static str) {
 
 /// Floor type of a model that has none: name, layers.
 pub fn standard_slab_type() -> (&'static str, Vec<crate::LayerSpec>) {
-    ("200", vec![crate::LayerSpec { material: "concrete".into(), thickness: 0.2 }])
+    (
+        "200",
+        vec![crate::LayerSpec {
+            material: "concrete".into(),
+            thickness: 0.2,
+        }],
+    )
 }
 
 impl Model {
@@ -1037,7 +1050,9 @@ impl Model {
     /// Bar type used when none is named: the first of the model, else the standard one, made
     /// here (`true`).
     pub fn default_member_type(&mut self) -> Result<(i64, bool), Error> {
-        let first: Option<i64> = self.db.query_row("SELECT min(id) FROM member_type", [], |r| r.get(0))?;
+        let first: Option<i64> = self
+            .db
+            .query_row("SELECT min(id) FROM member_type", [], |r| r.get(0))?;
         match first {
             Some(id) => Ok((id, false)),
             None => {
@@ -1049,7 +1064,9 @@ impl Model {
 
     /// Floor, roof and ceiling type used when none is named, as [`Model::default_member_type`].
     pub fn default_slab_type(&mut self) -> Result<(i64, bool), Error> {
-        let first: Option<i64> = self.db.query_row("SELECT min(id) FROM slab_type", [], |r| r.get(0))?;
+        let first: Option<i64> = self
+            .db
+            .query_row("SELECT min(id) FROM slab_type", [], |r| r.get(0))?;
         match first {
             Some(id) => Ok((id, false)),
             None => {

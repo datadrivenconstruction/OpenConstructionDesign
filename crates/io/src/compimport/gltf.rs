@@ -54,9 +54,21 @@ fn local(n: &Value) -> M4 {
     let t = nums(&n["translation"]);
     let r = nums(&n["rotation"]);
     let s = nums(&n["scale"]);
-    let (tx, ty, tz) = if t.len() == 3 { (t[0], t[1], t[2]) } else { (0., 0., 0.) };
-    let (x, y, z, w) = if r.len() == 4 { (r[0], r[1], r[2], r[3]) } else { (0., 0., 0., 1.) };
-    let (sx, sy, sz) = if s.len() == 3 { (s[0], s[1], s[2]) } else { (1., 1., 1.) };
+    let (tx, ty, tz) = if t.len() == 3 {
+        (t[0], t[1], t[2])
+    } else {
+        (0., 0., 0.)
+    };
+    let (x, y, z, w) = if r.len() == 4 {
+        (r[0], r[1], r[2], r[3])
+    } else {
+        (0., 0., 0., 1.)
+    };
+    let (sx, sy, sz) = if s.len() == 3 {
+        (s[0], s[1], s[2])
+    } else {
+        (1., 1., 1.)
+    };
     [
         (1. - 2. * (y * y + z * z)) * sx,
         (2. * (x * y + z * w)) * sx,
@@ -87,7 +99,8 @@ impl Doc {
         if acc.get("sparse").is_some() {
             return Err("sparse accessors are not supported".into());
         }
-        let bv = &self.j["bufferViews"][acc["bufferView"].as_u64().ok_or("accessor without data")? as usize];
+        let bv = &self.j["bufferViews"]
+            [acc["bufferView"].as_u64().ok_or("accessor without data")? as usize];
         let buf = self
             .bufs
             .get(bv["buffer"].as_u64().unwrap_or(0) as usize)
@@ -114,7 +127,9 @@ impl Doc {
         for k in 0..n {
             let at = off + k * stride;
             let f = |j: usize| -> Result<f64, String> {
-                let s = b.get(at + 4 * j..at + 4 * j + 4).ok_or("accessor outside its view")?;
+                let s = b
+                    .get(at + 4 * j..at + 4 * j + 4)
+                    .ok_or("accessor outside its view")?;
                 Ok(f32::from_le_bytes([s[0], s[1], s[2], s[3]]) as f64)
             };
             out.push([f(0)?, f(1)?, f(2)?]);
@@ -172,7 +187,12 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Source, String> {
         let at = 20 + jl;
         let bin = if bytes.len() >= at + 8 {
             let bl = u(at)? as usize;
-            Some(bytes.get(at + 8..at + 8 + bl).ok_or("truncated .glb")?.to_vec())
+            Some(
+                bytes
+                    .get(at + 8..at + 8 + bl)
+                    .ok_or("truncated .glb")?
+                    .to_vec(),
+            )
         } else {
             None
         };
@@ -182,7 +202,13 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Source, String> {
     };
     let j: Value = serde_json::from_slice(json).map_err(|e| format!("glTF JSON: {e}"))?;
     let mut bufs = vec![];
-    for (k, b) in j["buffers"].as_array().cloned().unwrap_or_default().iter().enumerate() {
+    for (k, b) in j["buffers"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .enumerate()
+    {
         match b["uri"].as_str() {
             Some(u) => bufs.push(load_uri(u, dir)?),
             None if k == 0 => bufs.push(bin.clone().ok_or("buffer without data")?),
@@ -196,10 +222,18 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Source, String> {
     let scene = j["scene"].as_u64().unwrap_or(0) as usize;
     let mut stack: Vec<(usize, M4, usize)> = j["scenes"][scene]["nodes"]
         .as_array()
-        .map(|a| a.iter().filter_map(|n| n.as_u64()).map(|n| (n as usize, ID, 0)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|n| n.as_u64())
+                .map(|n| (n as usize, ID, 0))
+                .collect()
+        })
         .unwrap_or_default();
     if out.name.is_empty() {
-        out.name = j["scenes"][scene]["name"].as_str().unwrap_or("").to_string();
+        out.name = j["scenes"][scene]["name"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
     }
     let mut skipped = 0usize;
     while let Some((n, parent, depth)) = stack.pop() {
@@ -213,8 +247,14 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Source, String> {
                 stack.push((c as usize, m, depth + 1));
             }
         }
-        let Some(mi) = node["mesh"].as_u64() else { continue };
-        for prim in j["meshes"][mi as usize]["primitives"].as_array().into_iter().flatten() {
+        let Some(mi) = node["mesh"].as_u64() else {
+            continue;
+        };
+        for prim in j["meshes"][mi as usize]["primitives"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
             let mode = prim["mode"].as_u64().unwrap_or(4);
             let Some(pa) = prim["attributes"]["POSITION"].as_u64() else {
                 skipped += 1;
@@ -243,7 +283,9 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Source, String> {
                         }
                     })
                     .collect(),
-                6 => (2..idx.len()).map(|k| [idx[0], idx[k - 1], idx[k]]).collect(),
+                6 => (2..idx.len())
+                    .map(|k| [idx[0], idx[k - 1], idx[k]])
+                    .collect(),
                 _ => {
                     skipped += 1;
                     continue;
@@ -266,7 +308,8 @@ pub fn read(bytes: &[u8], dir: Option<&Path>) -> Result<Source, String> {
         }
     }
     if skipped > 0 {
-        out.warnings.push(format!("{skipped} primitives without triangles skipped"));
+        out.warnings
+            .push(format!("{skipped} primitives without triangles skipped"));
     }
     out.parts = c.parts();
     Ok(out)

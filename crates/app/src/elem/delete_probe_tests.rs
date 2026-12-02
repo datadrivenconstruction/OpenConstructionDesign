@@ -202,7 +202,10 @@ fn delete_status_names_dependents() {
         if s.is_empty() {
             return Err("empty status".into());
         }
-        let hosted = matches!(f.table, "wall" | "slab" | "col" | "beam" | "iso_footing" | "raft");
+        let hosted = matches!(
+            f.table,
+            "wall" | "slab" | "col" | "beam" | "iso_footing" | "raft"
+        );
         if hosted && deps.total() == 0 {
             return Err("the scan found no dependents for a host with rebar".into());
         }
@@ -226,7 +229,10 @@ fn delete_one_undo_restores_hash() {
         let steps = w.ed.undo_len();
         delete_it(f, w)?;
         if w.ed.undo_len() != steps + 1 {
-            return Err(format!("{} undo steps, expected one", w.ed.undo_len() as i64 - steps as i64));
+            return Err(format!(
+                "{} undo steps, expected one",
+                w.ed.undo_len() as i64 - steps as i64
+            ));
         }
         if table_hash(&w.ed) == before {
             return Err("the delete changed nothing".into());

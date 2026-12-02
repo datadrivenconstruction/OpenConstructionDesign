@@ -66,7 +66,11 @@ fn stair_and_railing_are_clicked_in_plan() {
     let mid = ring.iter().fold(v2(0.0, 0.0), |a, p| a + *p * (1.0 / n));
     ed.selection.clear();
     ed.handle(Event::Click(mid));
-    assert!(ed.selection.contains(&sel("stair", stair)), "{:?}", ed.selection);
+    assert!(
+        ed.selection.contains(&sel("stair", stair)),
+        "{:?}",
+        ed.selection
+    );
 
     ed.selection.clear();
     ed.handle(Event::Click(v2(22.0, 0.0)));
@@ -76,7 +80,10 @@ fn stair_and_railing_are_clicked_in_plan() {
 #[test]
 fn selection_maps_between_plan_and_3d() {
     let (ed, stair, _, sketch) = scene();
-    for (cat, kind, id) in [(Cat::Stair, "stair", stair), (Cat::Railing, "railing", sketch)] {
+    for (cat, kind, id) in [
+        (Cat::Stair, "stair", stair),
+        (Cat::Railing, "railing", sketch),
+    ] {
         let t = Pick3d::new(cat, id);
         assert_eq!(t.sel(), Some(sel(kind, id)));
         assert_eq!(Pick3d::from_sel(sel(kind, id)), Some(t));
@@ -107,7 +114,11 @@ fn delete_with_a_wall_is_one_undo_step() {
     let (stair, railing, wall) = (fx.ids["stair"], fx.ids["railing"], fx.ids["wall"]);
     let ed = &mut fx.ed;
     let before = (count(ed, "stair"), count(ed, "railing"), count(ed, "wall"));
-    ed.selection = vec![sel("stair", stair), sel("railing", railing), Sel::Wall(wall)];
+    ed.selection = vec![
+        sel("stair", stair),
+        sel("railing", railing),
+        Sel::Wall(wall),
+    ];
     ed.delete_selection();
     assert_eq!(
         (count(ed, "stair"), count(ed, "railing"), count(ed, "wall")),
@@ -154,15 +165,30 @@ fn riser_tread_and_shape_are_edited_after_creation() {
     assert_eq!(ed.model.stair(stair).unwrap().tread, None);
 
     let shape = row("stair", "geom.stair_shape");
-    assert!(matches!(ed.model.stair(stair).unwrap().shape, StairShape::Straight));
+    assert!(matches!(
+        ed.model.stair(stair).unwrap().shape,
+        StairShape::Straight
+    ));
     set(&mut ed, &shape, stair, 1.0);
-    assert!(matches!(ed.model.stair(stair).unwrap().shape, StairShape::L { left: true, .. }));
+    assert!(matches!(
+        ed.model.stair(stair).unwrap().shape,
+        StairShape::L { left: true, .. }
+    ));
     set(&mut ed, &row("stair", "geom.stair_turn"), stair, 1.0);
-    assert!(matches!(ed.model.stair(stair).unwrap().shape, StairShape::L { left: false, .. }));
+    assert!(matches!(
+        ed.model.stair(stair).unwrap().shape,
+        StairShape::L { left: false, .. }
+    ));
     set(&mut ed, &shape, stair, 2.0);
-    assert!(matches!(ed.model.stair(stair).unwrap().shape, StairShape::U { left: false, .. }));
+    assert!(matches!(
+        ed.model.stair(stair).unwrap().shape,
+        StairShape::U { left: false, .. }
+    ));
     set(&mut ed, &shape, stair, 0.0);
-    assert!(matches!(ed.model.stair(stair).unwrap().shape, StairShape::Straight));
+    assert!(matches!(
+        ed.model.stair(stair).unwrap().shape,
+        StairShape::Straight
+    ));
     // a straight stair has no turn to show
     assert!((row("stair", "geom.stair_turn").get)(&ed.model, stair).is_err());
 }
@@ -221,7 +247,9 @@ fn typed_tread_is_one_undo_step_and_refused_text_writes_nothing() {
     let before = ed.model.stair(stair).unwrap().tread;
     let r = row("stair", "geom.tread");
     // English: "1,5" is refused, so there is no value to commit
-    assert!(crate::ui_kit::len_commit("28,5", Units::Metric, 0.0, 10.0, DecimalMark::Point).is_err());
+    assert!(
+        crate::ui_kit::len_commit("28,5", Units::Metric, 0.0, 10.0, DecimalMark::Point).is_err()
+    );
     assert_eq!(ed.model.stair(stair).unwrap().tread, before);
     // "280" mm commits once; a single undo restores the stored tread
     let v = crate::ui_kit::len_commit("280", Units::Metric, 0.0, 10.0, DecimalMark::Point).unwrap();

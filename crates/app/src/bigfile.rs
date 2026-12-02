@@ -296,7 +296,8 @@ pub(crate) const STAGES_IFC: &[&str] = &["job.stage.read", "job.stage.plan", "jo
 pub(crate) const STAGES_DXF: &[&str] = &["job.stage.read", "job.stage.parse"];
 const STAGES_RVT: &[&str] = &["job.stage.bridge", "job.stage.commit"];
 const STAGES_MESHES: &[&str] = &["job.stage.meshes"];
-pub(crate) const STAGES_MESH_FILE: &[&str] = &["job.stage.read", "job.stage.parse", "job.stage.plan"];
+pub(crate) const STAGES_MESH_FILE: &[&str] =
+    &["job.stage.read", "job.stage.parse", "job.stage.plan"];
 
 impl Running {
     fn view(&self, file: Option<String>) -> JobView {
@@ -363,7 +364,9 @@ impl BigFile {
 
     /// The running job reads a file into the model (all but the mesh cache build).
     pub fn loading(&self) -> bool {
-        self.job.as_ref().is_some_and(|j| !matches!(j, Running::Meshes(_)))
+        self.job
+            .as_ref()
+            .is_some_and(|j| !matches!(j, Running::Meshes(_)))
     }
 
     /// The running load job as the loading window shows it.
@@ -398,7 +401,11 @@ impl BigFile {
 pub fn first_level(m: &Model) -> Option<i64> {
     let mesh = |l: i64| {
         m.sql()
-            .query_row("SELECT EXISTS(SELECT 1 FROM mesh WHERE level=?1)", [l], |r| r.get(0))
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM mesh WHERE level=?1)",
+                [l],
+                |r| r.get(0),
+            )
             .unwrap_or(false)
     };
     let mut v = m.level_list().ok()?;
@@ -833,7 +840,9 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
                     let redo = a.sh.cat.t("job.redo_reimport");
                     let r = a.ed.add_staged_warn(st, redo);
                     a.ed.status = Some(match &r {
-                        Ok((rep, warn)) => keep_warning(warn.clone(), crate::import::summary(&a.ed.model, rep)),
+                        Ok((rep, warn)) => {
+                            keep_warning(warn.clone(), crate::import::summary(&a.ed.model, rep))
+                        }
                         Err(e) => crate::tr("import_queue.import_failed", &[("e", e.as_str())]),
                     });
                     r.map(|(rep, _)| rep)
@@ -852,14 +861,18 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
             let file = file.clone();
             let read = once(poll!(j));
             let redo = a.sh.cat.t("job.redo_reimport");
-            let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let name = file
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
             let stats: Arc<std::sync::Mutex<Option<(ddc_io::meshx::ImportStats, Vec<String>)>>> =
                 Arc::new(std::sync::Mutex::new(None));
             let out = stats.clone();
             let src = name.clone();
             let op = OpFn(Arc::new(move |m: &mut Model| {
                 let r = take(&read, &redo)?;
-                let st = ddc_io::meshx::import_into(m, &r.0, &src, None).map_err(ddc_model::Error::Invalid)?;
+                let st = ddc_io::meshx::import_into(m, &r.0, &src, None)
+                    .map_err(ddc_model::Error::Invalid)?;
                 if let Ok(mut g) = out.lock() {
                     *g = Some((st, r.1.clone()));
                 }
@@ -940,7 +953,9 @@ mod tests {
         let d = std::env::temp_dir().join(format!("ddc-cs-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         assert!(can_stage(&d.join("m.ddc").to_string_lossy()));
-        assert!(!can_stage(&d.join("no_such_dir").join("m.ddc").to_string_lossy()));
+        assert!(!can_stage(
+            &d.join("no_such_dir").join("m.ddc").to_string_lossy()
+        ));
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -1135,14 +1150,32 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let base = m.add_level("Basement", -3.0).unwrap();
         let ground = m.add_level("Level 1", 0.0).unwrap();
-        let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
+        let layer = [ddc_model::LayerSpec {
+            material: "c".into(),
+            thickness: 0.2,
+        }];
         let wall_type = m.add_wall_type("W", &layer).unwrap();
         let (a, b) = ((0.0, 0.0), (5.0, 0.0));
-        let w = ddc_model::WallSpec { a, b, level: base, base_offset: 0.0, height: 2.7, wall_type, offset0: None };
+        let w = ddc_model::WallSpec {
+            a,
+            b,
+            level: base,
+            base_offset: 0.0,
+            height: 2.7,
+            wall_type,
+            offset0: None,
+        };
         m.add_wall(&w).unwrap();
         let st = m.add_slab_type("S", &layer).unwrap();
         let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
-        m.add_slab(&ddc_model::SlabSpec { level: ground, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        m.add_slab(&ddc_model::SlabSpec {
+            level: ground,
+            slab_type: st,
+            offset: 0.0,
+            outer,
+            holes: vec![],
+        })
+        .unwrap();
         assert_eq!(first_level(&m), Some(ground));
         assert_eq!(open_level(&m), Some(ground));
     }
@@ -1172,10 +1205,16 @@ mod tests {
         r.renamed_blocks = 4;
         let (text, warn) = dxf_summary(&r, "Done", &echo);
         assert!(warn);
-        assert!(text.contains("job.dxf.cyclic[1]") && text.contains("job.dxf.renamed[4]"), "{text}");
+        assert!(
+            text.contains("job.dxf.cyclic[1]") && text.contains("job.dxf.renamed[4]"),
+            "{text}"
+        );
         let mut only = ddc_io::dxf::ImportReport::default();
         only.renamed_blocks = 1;
-        assert!(!dxf_summary(&only, "Done", &echo).1, "renaming alone is not a warning");
+        assert!(
+            !dxf_summary(&only, "Done", &echo).1,
+            "renaming alone is not a warning"
+        );
     }
 
     #[test]

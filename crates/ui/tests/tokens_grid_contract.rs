@@ -57,12 +57,30 @@ fn tokens_grid_contract() {
     assert_eq!(v["space"]["named"]["40"], 40);
     for (d, base) in [("compact", 20), ("comfortable", 24)] {
         let c = &v["size"]["control"][d];
-        let got: Vec<i64> = ["xs", "sm", "md", "lg"].iter().map(|k| c[k].as_i64().unwrap()).collect();
-        assert_eq!(got, [base, base + 4, base + 8, base + 12], "size.control.{d}");
+        let got: Vec<i64> = ["xs", "sm", "md", "lg"]
+            .iter()
+            .map(|k| c[k].as_i64().unwrap())
+            .collect();
+        assert_eq!(
+            got,
+            [base, base + 4, base + 8, base + 12],
+            "size.control.{d}"
+        );
     }
-    assert_eq!((ribbon::ROW_H, ribbon::GROUP_GAP, ribbon::TITLE_H), (24.0, 8.0, 20.0));
+    assert_eq!(
+        (ribbon::ROW_H, ribbon::GROUP_GAP, ribbon::TITLE_H),
+        (24.0, 8.0, 20.0)
+    );
     assert_eq!(ribbon::BAND_H, ribbon::ROWS as f32 * ribbon::ROW_H);
-    assert_eq!(v["font"]["family"]["ui"].as_str().unwrap().split(' ').take(2).collect::<Vec<_>>(), ["DDC", "Sans"]);
+    assert_eq!(
+        v["font"]["family"]["ui"]
+            .as_str()
+            .unwrap()
+            .split(' ')
+            .take(2)
+            .collect::<Vec<_>>(),
+        ["DDC", "Sans"]
+    );
     assert_eq!(ddc_ui::theme::W_REGULAR, "DDC Sans");
 }
 
@@ -73,12 +91,20 @@ fn elevation_per_theme() {
     for lvl in 1..=3u8 {
         let (l, d) = (light.shadow(lvl), dark.shadow(lvl));
         assert!(l.blur > 0 && d.blur > 0, "level {lvl}");
-        assert!(d.color.a() >= 2 * l.color.a() - 1, "dark shadow {lvl} is not doubled");
-        assert!(light.elevation_outline(lvl).is_none(), "light {lvl} has no outline");
+        assert!(
+            d.color.a() >= 2 * l.color.a() - 1,
+            "dark shadow {lvl} is not doubled"
+        );
+        assert!(
+            light.elevation_outline(lvl).is_none(),
+            "light {lvl} has no outline"
+        );
     }
     assert!(dark.elevation_outline(1).is_none());
     for lvl in 2..=3u8 {
-        let o = dark.elevation_outline(lvl).expect("dark levels 2-3 carry an outline");
+        let o = dark
+            .elevation_outline(lvl)
+            .expect("dark levels 2-3 carry an outline");
         assert_eq!((o.width, o.color), (1.0, dark.c("border.overlay")));
     }
 }
@@ -86,8 +112,14 @@ fn elevation_per_theme() {
 #[test]
 fn focus_ring_geometry() {
     let v: Value = serde_json::from_str(TOKENS_JSON).unwrap();
-    assert_eq!(v["focus"]["ring"]["width"].as_f64().unwrap() as f32, focus::WIDTH);
-    assert_eq!(v["focus"]["ring"]["offset"].as_f64().unwrap() as f32, focus::OFFSET);
+    assert_eq!(
+        v["focus"]["ring"]["width"].as_f64().unwrap() as f32,
+        focus::WIDTH
+    );
+    assert_eq!(
+        v["focus"]["ring"]["offset"].as_f64().unwrap() as f32,
+        focus::OFFSET
+    );
     assert_eq!(v["focus"]["visible_only"], "keyboard");
     let c = egui::Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(64.0, 28.0));
     let (r, cr) = focus::ring(c, 8.0);

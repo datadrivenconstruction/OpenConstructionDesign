@@ -94,7 +94,14 @@ pub struct Item<'a> {
     pub label_of: Option<u32>,
 }
 
-fn base<'a>(kind: Kind, sheet: &'a str, row: u32, col: u32, id: Option<i64>, column: &'a str) -> Item<'a> {
+fn base<'a>(
+    kind: Kind,
+    sheet: &'a str,
+    row: u32,
+    col: u32,
+    id: Option<i64>,
+    column: &'a str,
+) -> Item<'a> {
     Item {
         kind,
         sheet,
@@ -113,7 +120,11 @@ fn item(rep: &Report, s: Src) -> Item<'_> {
     match s {
         Src::Rej(i) => {
             let r = &rep.rejected[i as usize];
-            let kind = if r.blocks() { Kind::Refused } else { Kind::Skipped };
+            let kind = if r.blocks() {
+                Kind::Refused
+            } else {
+                Kind::Skipped
+            };
             Item {
                 reason: &r.reason,
                 ..base(kind, &r.sheet, r.row, r.col, None, &r.column)
@@ -411,7 +422,8 @@ impl DiffState {
             .map(|c| (c.sheet.as_str(), c.row, c.col))
             .collect();
         self.srcs.clear();
-        self.srcs.extend((0..rep.rejected.len() as u32).map(Src::Rej));
+        self.srcs
+            .extend((0..rep.rejected.len() as u32).map(Src::Rej));
         self.srcs.extend(
             (0..rep.changes.len() as u32)
                 .filter(|i| {
@@ -420,9 +432,12 @@ impl DiffState {
                 })
                 .map(Src::Chg),
         );
-        self.srcs.extend((0..rep.conflicts.len() as u32).map(Src::Con));
-        self.srcs.extend((0..rep.warnings.len() as u32).map(Src::Wrn));
-        self.srcs.extend((0..rep.ignored.len() as u32).map(Src::Ign));
+        self.srcs
+            .extend((0..rep.conflicts.len() as u32).map(Src::Con));
+        self.srcs
+            .extend((0..rep.warnings.len() as u32).map(Src::Wrn));
+        self.srcs
+            .extend((0..rep.ignored.len() as u32).map(Src::Ign));
         self.counts = [0; N_KINDS];
         let mut names: HashSet<&str> = HashSet::new();
         for s in &self.srcs {
@@ -579,7 +594,15 @@ impl DiffState {
         let it = self.at(cx.rep, row);
         let lang = cx.lang;
         let t = |k: &'static str| crate::tr_str(lang == Lang::Ru, k);
-        let val = |v: &str| shown_in(it.sheet, it.column, v, lang == Lang::Ru, crate::units::active_units());
+        let val = |v: &str| {
+            shown_in(
+                it.sheet,
+                it.column,
+                v,
+                lang == Lang::Ru,
+                crate::units::active_units(),
+            )
+        };
         let empty = |c: Cell, v: &str| {
             if v.trim().is_empty() {
                 Cell::muted(t("xl_diff.empty"))
@@ -615,7 +638,12 @@ impl DiffState {
                 Some(i) => Cell::text(self.label(cx, i)).with_span(1),
                 None if it.column.is_empty() => Cell::text(xl_text::sheet_name(it.sheet, lang)),
                 None => {
-                    let head = column_head(it.sheet, it.column, lang == Lang::Ru, crate::units::active_units());
+                    let head = column_head(
+                        it.sheet,
+                        it.column,
+                        lang == Lang::Ru,
+                        crate::units::active_units(),
+                    );
                     match self.reach(cx, &it, row) {
                         Some(r) => Cell::text(format!("{head} \u{b7} {r}")).with_tip(it.column),
                         None => Cell::text(head).with_tip(it.column),
@@ -632,7 +660,9 @@ impl DiffState {
             _ => match it.kind {
                 Kind::Added => Cell::text(t("xlw.create")),
                 Kind::Deleted => Cell::text(t("xlw.delete")),
-                Kind::Refused | Kind::Skipped | Kind::Warning => Cell::text(xl_text::tr(it.reason, lang)),
+                Kind::Refused | Kind::Skipped | Kind::Warning => {
+                    Cell::text(xl_text::tr(it.reason, lang))
+                }
                 Kind::Locked | Kind::Ignored => {
                     let why = xl_text::tr(it.reason, lang);
                     if it.now.is_empty() {
@@ -643,8 +673,16 @@ impl DiffState {
                 }
                 Kind::Conflict => {
                     let c = &cx.rep.conflicts[self.conflict_index(row)];
-                    let key = if c.take_book { "xlw.kind_book_taken" } else { "xlw.kind_book_value" };
-                    Cell::text(crate::tr_lang(lang == Lang::Ru, key, &[("book", &val(it.now))]))
+                    let key = if c.take_book {
+                        "xlw.kind_book_taken"
+                    } else {
+                        "xlw.kind_book_value"
+                    };
+                    Cell::text(crate::tr_lang(
+                        lang == Lang::Ru,
+                        key,
+                        &[("book", &val(it.now))],
+                    ))
                 }
                 Kind::Changed => {
                     let len = super::xlsx_win::is_length(it.sheet, it.column);
@@ -674,7 +712,9 @@ impl DiffState {
         }
         match item(rep, self.srcs[v as usize]).kind {
             Kind::Refused => RowState::Error,
-            Kind::Skipped | Kind::Conflict | Kind::Warning | Kind::Locked | Kind::Ignored => RowState::Warning,
+            Kind::Skipped | Kind::Conflict | Kind::Warning | Kind::Locked | Kind::Ignored => {
+                RowState::Warning
+            }
             _ => RowState::Normal,
         }
     }
@@ -805,7 +845,11 @@ impl DiffState {
         let above = ui.cursor().top() - top0 + ddc_ui::widgets::table::header_h(th.d().row);
         // the room measured under the footer last frame beats the caller's estimate either way:
         // a short tail leaves no band under the buttons, a tall one does not push them out
-        let room = if self.fill_h > 0.0 { self.fill_h } else { max_height - above };
+        let room = if self.fill_h > 0.0 {
+            self.fill_h
+        } else {
+            max_height - above
+        };
         let res = Table::new("xl-diff-table", &cols, self.view.len())
             .max_height((room - strip).max(space::XXL))
             .min_height(self.fill_h - strip)
@@ -839,10 +883,15 @@ impl DiffState {
             out.show = self.pick(cx.rep, r);
         }
         crate::ai::preview::set_row_hot(ui.ctx(), self.hot_key(cx.rep));
-        let element = self.row_of_selected().and_then(|r| self.element_of_row(cx.rep, r));
+        let element = self
+            .row_of_selected()
+            .and_then(|r| self.element_of_row(cx.rep, r));
         if element.is_some() {
             let tip = t("xlw.show_in_model");
-            let go = Button::quiet(t("xl_diff.show")).small().show(ui, th).on_hover_text(tip);
+            let go = Button::quiet(t("xl_diff.show"))
+                .small()
+                .show(ui, th)
+                .on_hover_text(tip);
             if go.clicked() {
                 out.show = element;
                 out.zoom = true;
@@ -850,11 +899,21 @@ impl DiffState {
         }
         if let Some(i) = self.selected_conflict() {
             let c = &cx.rep.conflicts[i];
-            let book = shown_in(&c.sheet, &c.column, &c.book, ru, crate::units::active_units());
+            let book = shown_in(
+                &c.sheet,
+                &c.column,
+                &c.book,
+                ru,
+                crate::units::active_units(),
+            );
             let key = (c.sheet.clone(), c.row, c.col);
             let take = crate::tr_lang(ru, "xlw.take_book", &[("book", &book)]);
             ui.horizontal(|ui| {
-                if ui.selectable_label(!c.take_book, t("xlw.keep_model")).clicked() && c.take_book {
+                if ui
+                    .selectable_label(!c.take_book, t("xlw.keep_model"))
+                    .clicked()
+                    && c.take_book
+                {
                     out.flips.push((key.clone(), false));
                 }
                 if ui.selectable_label(c.take_book, take).clicked() && !c.take_book {
@@ -863,9 +922,21 @@ impl DiffState {
             });
         }
         if let Some((sheet, id, rows)) = self.selected_dup(cx.rep) {
-            let list = rows.iter().map(u32::to_string).collect::<Vec<_>>().join(", ");
-            let tip = crate::tr_lang(ru, "xlsx_dup.dup_new_tip", &[("rows", &list), ("id", &id.to_string())]);
-            if ui.button(t("xlsx_dup.dup_new")).on_hover_text(tip).clicked() {
+            let list = rows
+                .iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(", ");
+            let tip = crate::tr_lang(
+                ru,
+                "xlsx_dup.dup_new_tip",
+                &[("rows", &list), ("id", &id.to_string())],
+            );
+            if ui
+                .button(t("xlsx_dup.dup_new"))
+                .on_hover_text(tip)
+                .clicked()
+            {
                 out.dup_new = rows.into_iter().map(|r| (sheet.clone(), r)).collect();
             }
         }
@@ -901,7 +972,11 @@ pub(super) fn column_head(sheet: &str, column: &str, ru: bool, u: crate::units::
     };
     let key = format!("xlc.{}", name.to_lowercase().replace(' ', "_"));
     let cap = crate::tr_lang(ru, &key, &[]);
-    let cap = if cap.is_empty() || cap == key { name.to_string() } else { cap };
+    let cap = if cap.is_empty() || cap == key {
+        name.to_string()
+    } else {
+        cap
+    };
     let unit = if super::xlsx_win::is_length(sheet, column) {
         match u {
             crate::units::Units::Metric => crate::tr_str(ru, "unit_fmt.unit.mm"),
@@ -919,7 +994,13 @@ pub(super) fn column_head(sheet: &str, column: &str, ru: bool, u: crate::units::
 
 /// `xlsx_win::shown_value` with the unit word in the table's language and the units the header
 /// names, so a value never spells its unit differently from the column header.
-pub(super) fn shown_in(sheet: &str, column: &str, v: &str, ru: bool, u: crate::units::Units) -> String {
+pub(super) fn shown_in(
+    sheet: &str,
+    column: &str,
+    v: &str,
+    ru: bool,
+    u: crate::units::Units,
+) -> String {
     if !super::xlsx_win::is_length(sheet, column) {
         return v.to_string();
     }
@@ -934,7 +1015,11 @@ pub(super) fn shown_in(sheet: &str, column: &str, v: &str, ru: bool, u: crate::u
 pub(super) fn value_cell(shown: String, is_length: bool, muted: bool) -> Cell {
     let (n, u) = super::xlsx_head::split_unit(&shown);
     if !is_length || u.is_empty() {
-        return if muted { Cell::muted(shown) } else { Cell::text(shown) };
+        return if muted {
+            Cell::muted(shown)
+        } else {
+            Cell::text(shown)
+        };
     }
     let mut c = Cell::num(n, u);
     c.muted = muted;
@@ -945,10 +1030,24 @@ pub(super) fn value_cell(shown: String, is_length: bool, muted: bool) -> Cell {
 /// rest of the current one; true when it fits a row whole, so its texts need not wrap.
 pub(super) fn chip_fits(ui: &mut egui::Ui, n: usize, label: &str, icon: bool) -> bool {
     let font = egui::TextStyle::Body.resolve(ui.style());
-    let w = |t: String| ui.painter().layout_no_wrap(t, font.clone(), Color32::PLACEHOLDER).size().x.ceil();
+    let w = |t: String| {
+        ui.painter()
+            .layout_no_wrap(t, font.clone(), Color32::PLACEHOLDER)
+            .size()
+            .x
+            .ceil()
+    };
     let gap = ui.spacing().item_spacing.x;
-    let badge = if icon { ddc_ui::theme::icon_size::SM + gap } else { 0.0 };
-    let need = 2.0 * (space::MD + stroke::HAIRLINE) + badge + w(n.to_string()) + gap + w(label.to_string());
+    let badge = if icon {
+        ddc_ui::theme::icon_size::SM + gap
+    } else {
+        0.0
+    };
+    let need = 2.0 * (space::MD + stroke::HAIRLINE)
+        + badge
+        + w(n.to_string())
+        + gap
+        + w(label.to_string());
     let row = ui.max_rect().width();
     if need > ui.available_size_before_wrap().x && need <= row {
         ui.end_row();
@@ -968,12 +1067,23 @@ fn chip(
 ) -> (bool, egui::Rect) {
     let (col, kind) = tone;
     let on = on && n > 0;
-    let fill = if on { col.gamma_multiply(0.12) } else { Color32::TRANSPARENT };
-    let line = Stroke::new(stroke::HAIRLINE, col.gamma_multiply(if on { 0.6 } else { 0.3 }));
+    let fill = if on {
+        col.gamma_multiply(0.12)
+    } else {
+        Color32::TRANSPARENT
+    };
+    let line = Stroke::new(
+        stroke::HAIRLINE,
+        col.gamma_multiply(if on { 0.6 } else { 0.3 }),
+    );
     let whole = chip_fits(ui, n, label, kind.is_some());
     let text = |t: RichText| {
         let l = egui::Label::new(t).selectable(false);
-        if whole { l.extend() } else { l }
+        if whole {
+            l.extend()
+        } else {
+            l
+        }
     };
     let r = egui::Frame::new()
         .fill(fill)
@@ -1081,7 +1191,10 @@ mod tests {
         events: Vec<egui::Event>,
     ) -> Vec<String> {
         let ru = cx.lang == Lang::Ru;
-        let raw = egui::RawInput { events, ..Default::default() };
+        let raw = egui::RawInput {
+            events,
+            ..Default::default()
+        };
         let out = ctx.run(raw, |c| {
             egui::CentralPanel::default().show(c, |ui| {
                 s.ensure(cx);
@@ -1092,7 +1205,9 @@ mod tests {
             });
         });
         let mut texts = vec![];
-        out.shapes.iter().for_each(|cs| shape_texts(&cs.shape, &mut texts));
+        out.shapes
+            .iter()
+            .for_each(|cs| shape_texts(&cs.shape, &mut texts));
         texts
     }
 
@@ -1124,7 +1239,10 @@ mod tests {
         assert_eq!(kinds.len(), uniq.len(), "each kind appears once");
         // a bad cell value skips its row; only `Rejection::blocks` items are Refused
         assert!(plan.contains(&(Kind::Skipped, 1)) && plan.contains(&(Kind::Ignored, 1)));
-        assert!(plan[3..].iter().all(|p| p.1 > 0), "other kinds only with entries");
+        assert!(
+            plan[3..].iter().all(|p| p.1 > 0),
+            "other kinds only with entries"
+        );
     }
 
     #[test]
@@ -1135,7 +1253,10 @@ mod tests {
             let ru = lang == Lang::Ru;
             let ctx_ui = font_ctx();
             let th = themed(&ctx_ui);
-            let cx = Ctx { lang, ..ctx(&r, &ed) };
+            let cx = Ctx {
+                lang,
+                ..ctx(&r, &ed)
+            };
             let mut s = DiffState::default();
             let mut texts = vec![];
             for _ in 0..3 {
@@ -1149,7 +1270,11 @@ mod tests {
             assert_eq!(s.chip_rects.len(), s.chip_plan().len());
             let before = s.shown();
             assert_eq!(before, s.total());
-            let (_, rect) = *s.chip_rects.iter().find(|(k, _)| *k == Kind::Changed).unwrap();
+            let (_, rect) = *s
+                .chip_rects
+                .iter()
+                .find(|(k, _)| *k == Kind::Changed)
+                .unwrap();
             let at = rect.center();
             let btn = |pressed| egui::Event::PointerButton {
                 pos: at,
@@ -1157,10 +1282,19 @@ mod tests {
                 pressed,
                 modifiers: Default::default(),
             };
-            for ev in [vec![egui::Event::PointerMoved(at)], vec![btn(true)], vec![btn(false)], vec![]] {
+            for ev in [
+                vec![egui::Event::PointerMoved(at)],
+                vec![btn(true)],
+                vec![btn(false)],
+                vec![],
+            ] {
                 let _ = frame(&ctx_ui, &th, &mut s, &cx, true, ev);
             }
-            assert_eq!(s.shown(), before - s.count(Kind::Changed), "{lang:?}: changed rows hidden");
+            assert_eq!(
+                s.shown(),
+                before - s.count(Kind::Changed),
+                "{lang:?}: changed rows hidden"
+            );
             assert!(s.count(Kind::Changed) > 0);
             // the counts never follow the filter
             assert_eq!(s.count(Kind::Changed) + s.shown(), before);
@@ -1179,7 +1313,11 @@ mod tests {
         for _ in 0..3 {
             let _ = frame(&ctx_ui, &th, &mut s, &cx, true, vec![]);
         }
-        let (_, rect) = *s.chip_rects.iter().find(|(k, _)| *k == Kind::Deleted).unwrap();
+        let (_, rect) = *s
+            .chip_rects
+            .iter()
+            .find(|(k, _)| *k == Kind::Deleted)
+            .unwrap();
         let at = rect.center();
         let btn = |pressed| egui::Event::PointerButton {
             pos: at,
@@ -1188,17 +1326,28 @@ mod tests {
             modifiers: Default::default(),
         };
         let total = s.shown();
-        for ev in [vec![egui::Event::PointerMoved(at)], vec![btn(true)], vec![btn(false)], vec![]] {
+        for ev in [
+            vec![egui::Event::PointerMoved(at)],
+            vec![btn(true)],
+            vec![btn(false)],
+            vec![],
+        ] {
             let _ = frame(&ctx_ui, &th, &mut s, &cx, true, ev);
         }
         assert_eq!(s.shown(), total);
-        assert!(s.kinds[Kind::Deleted as usize], "the disabled chip stays on");
+        assert!(
+            s.kinds[Kind::Deleted as usize],
+            "the disabled chip stays on"
+        );
     }
 
     #[test]
     fn length_cells_split_into_number_and_muted_unit() {
         let c = value_cell("2800\u{a0}mm".into(), true, false);
-        assert_eq!((c.text.as_str(), c.unit.as_str(), c.muted), ("2800", "mm", false));
+        assert_eq!(
+            (c.text.as_str(), c.unit.as_str(), c.muted),
+            ("2800", "mm", false)
+        );
         let w = value_cell("2700\u{a0}mm".into(), true, true);
         assert!(w.muted && w.unit == "mm");
     }
@@ -1211,26 +1360,48 @@ mod tests {
             let height = crate::tr_lang(ru, "xlc.height", &[]);
             let mm = crate::tr_str(ru, "unit_fmt.unit.mm");
             // a length of the format is shown in project units, and its header says so
-            assert_eq!(column_head("Walls", "height [m]", ru, Units::Metric), format!("{height} [{mm}]"));
+            assert_eq!(
+                column_head("Walls", "height [m]", ru, Units::Metric),
+                format!("{height} [{mm}]")
+            );
             let base = crate::tr_lang(ru, "xlc.base_offset", &[]);
-            assert_eq!(column_head("Walls", "base_offset [m]", ru, Units::Metric), format!("{base} [{mm}]"));
+            assert_eq!(
+                column_head("Walls", "base_offset [m]", ru, Units::Metric),
+                format!("{base} [{mm}]")
+            );
             let ft = column_head("Walls", "height [m]", ru, Units::Imperial);
-            assert_eq!(ft, format!("{height} [{}]", crate::tr_str(ru, "xlsx_delete.unit_ft_in")));
+            assert_eq!(
+                ft,
+                format!("{height} [{}]", crate::tr_str(ru, "xlsx_delete.unit_ft_in"))
+            );
             assert!(!ft.contains("[m]"));
             // values left as the book writes them keep the book unit
             let off = crate::tr_lang(ru, "xlc.offset", &[]);
-            assert_eq!(column_head("Quantities", "offset [m]", ru, Units::Metric), format!("{off} [m]"));
+            assert_eq!(
+                column_head("Quantities", "offset [m]", ru, Units::Metric),
+                format!("{off} [m]")
+            );
             let area = crate::tr_lang(ru, "xlc.area", &[]);
-            assert_eq!(column_head("Rooms", "area [m2]", ru, Units::Metric), format!("{area} [m2]"));
+            assert_eq!(
+                column_head("Rooms", "area [m2]", ru, Units::Metric),
+                format!("{area} [m2]")
+            );
             // a column without a caption keeps its own name
-            assert_eq!(column_head("Walls", "fire_rating", ru, Units::Metric), "fire_rating");
+            assert_eq!(
+                column_head("Walls", "fire_rating", ru, Units::Metric),
+                "fire_rating"
+            );
         }
         assert_eq!(crate::tr_str(false, "xlsx_delete.unit_ft_in"), "ft-in");
-        assert_ne!(crate::tr_str(true, "xlsx_delete.unit_ft_in"), "xlsx_delete.unit_ft_in");
+        assert_ne!(
+            crate::tr_str(true, "xlsx_delete.unit_ft_in"),
+            "xlsx_delete.unit_ft_in"
+        );
         // the header unit is the unit of the value beside it
         let v = crate::units::display_length_lang(3.2, Units::Metric, ddc_ui::i18n::Lang::En);
         let (_, unit) = super::super::xlsx_head::split_unit(&v);
-        assert!(column_head("Walls", "height [m]", false, Units::Metric).ends_with(&format!("[{unit}]")));
+        assert!(column_head("Walls", "height [m]", false, Units::Metric)
+            .ends_with(&format!("[{unit}]")));
         // the table cell carries the raw book header as its tooltip
         let mut r = Report::default();
         r.changes.push(change(1, "Walls", "height [m]", "3.2"));
@@ -1257,7 +1428,11 @@ mod tests {
             ("3 000 mm", "3 000", "mm"),
             ("3\u{a0}000 mm", "3\u{a0}000", "mm"),
             ("1 200\u{a0}mm", "1 200", "mm"),
-            ("3\u{a0}000\u{a0}\u{43c}\u{43c}", "3\u{a0}000", "\u{43c}\u{43c}"),
+            (
+                "3\u{a0}000\u{a0}\u{43c}\u{43c}",
+                "3\u{a0}000",
+                "\u{43c}\u{43c}",
+            ),
             ("1 250,5 m\u{b2}", "1 250,5", "m\u{b2}"),
         ] {
             let c = value_cell(shown.into(), true, false);
@@ -1265,7 +1440,10 @@ mod tests {
         }
         for whole in ["7", "3000", "12 ft 6 in", "10'-6 1/2\""] {
             let c = value_cell(whole.into(), true, true);
-            assert_eq!((c.text.as_str(), c.unit.as_str(), c.muted), (whole, "", true));
+            assert_eq!(
+                (c.text.as_str(), c.unit.as_str(), c.muted),
+                (whole, "", true)
+            );
         }
     }
 
@@ -1274,21 +1452,38 @@ mod tests {
         use crate::units::Units;
         for ru in [false, true] {
             // metric: "3 200 mm" under "Height [mm]", in either language
-            let c = value_cell(shown_in("Walls", "height [m]", "3.2", ru, Units::Metric), true, false);
+            let c = value_cell(
+                shown_in("Walls", "height [m]", "3.2", ru, Units::Metric),
+                true,
+                false,
+            );
             let digits: String = c.text.chars().filter(|ch| ch.is_ascii_digit()).collect();
             assert_eq!(digits, "3200", "{ru}: {}", c.text);
             assert_eq!(c.unit, crate::tr_str(ru, "unit_fmt.unit.mm"));
             let head = column_head("Walls", "height [m]", ru, Units::Metric);
-            assert!(head.ends_with(&format!("[{}]", c.unit)), "{head} vs {}", c.unit);
+            assert!(
+                head.ends_with(&format!("[{}]", c.unit)),
+                "{head} vs {}",
+                c.unit
+            );
             // imperial: feet-inches values under a feet-inches header, never "[m]" or "[mm]"
             let v = shown_in("Walls", "base_offset [m]", "3.2004", ru, Units::Imperial);
             assert!(v.contains('\'') && v.ends_with('"'), "{v}");
             let c = value_cell(v.clone(), true, false);
             assert_eq!((c.text.as_str(), c.unit.as_str()), (v.as_str(), ""));
             let head = column_head("Walls", "base_offset [m]", ru, Units::Imperial);
-            assert!(head.ends_with(&format!("[{}]", crate::tr_str(ru, "xlsx_delete.unit_ft_in"))), "{head}");
+            assert!(
+                head.ends_with(&format!(
+                    "[{}]",
+                    crate::tr_str(ru, "xlsx_delete.unit_ft_in")
+                )),
+                "{head}"
+            );
             // values the book keeps as written keep the book unit on both sides
-            assert_eq!(shown_in("Rooms", "area [m2]", "12.5", ru, Units::Metric), "12.5");
+            assert_eq!(
+                shown_in("Rooms", "area [m2]", "12.5", ru, Units::Metric),
+                "12.5"
+            );
         }
     }
 
@@ -1306,7 +1501,10 @@ mod tests {
         });
         for lang in [Lang::En, Lang::Ru] {
             let ru = lang == Lang::Ru;
-            let cx = Ctx { lang, ..ctx(&r, &ed) };
+            let cx = Ctx {
+                lang,
+                ..ctx(&r, &ed)
+            };
             let mut s = DiffState::default();
             for _ in 0..2 {
                 let _ = ui_ctx.run(Default::default(), |c| {
@@ -1321,7 +1519,11 @@ mod tests {
                 let c = s.cell_text(&cx, 0, col);
                 let want = crate::units::display_length_lang(metres, u, crate::units::lang_of(ru));
                 let (num, unit) = super::super::xlsx_head::split_unit(&want);
-                assert_eq!((c.text.as_str(), c.unit.as_str()), (num, unit), "{lang:?} col {col}");
+                assert_eq!(
+                    (c.text.as_str(), c.unit.as_str()),
+                    (num, unit),
+                    "{lang:?} col {col}"
+                );
                 if !unit.is_empty() {
                     assert!(head.ends_with(&format!("[{unit}]")), "{head} vs {unit}");
                 }
@@ -1343,7 +1545,10 @@ mod tests {
         let ed = Editor::new_in_memory().unwrap();
         for lang in [Lang::En, Lang::Ru] {
             let ru = lang == Lang::Ru;
-            let cx = Ctx { lang, ..ctx(&r, &ed) };
+            let cx = Ctx {
+                lang,
+                ..ctx(&r, &ed)
+            };
             let (ui_ctx, mut th) = lc::driven_ctx();
             let show_th = Theme::new(Mode::Dark, Density::Compact);
             let mut s = DiffState::default();
@@ -1354,12 +1559,19 @@ mod tests {
                         s.show(ui, &show_th, &cx, 400.0);
                     });
                 };
-                p = lc::pass(&ui_ctx, &mut th, egui::Id::new("xl_diff_geo"), vec![], &mut f);
+                p = lc::pass(
+                    &ui_ctx,
+                    &mut th,
+                    egui::Id::new("xl_diff_geo"),
+                    vec![],
+                    &mut f,
+                );
             }
             let u = crate::units::active_units();
             let span = |t: &str| {
                 let hit = p.spans.iter().find(|(s, _)| s == t);
-                hit.unwrap_or_else(|| panic!("{lang:?}: {t:?} not painted in {:?}", p.text)).1
+                hit.unwrap_or_else(|| panic!("{lang:?}: {t:?} not painted in {:?}", p.text))
+                    .1
             };
             let mut unit_left = vec![];
             for metres in [3.0, 3.2] {
@@ -1375,11 +1587,17 @@ mod tests {
                     .min_by(|a, b| a.left().total_cmp(&b.left()))
                     .unwrap_or_else(|| panic!("{lang:?}: unit {unit:?} not painted"));
                 let gap = un.left() - n.right();
-                assert!(gap >= -0.5 && gap <= space::XS + 1.0, "{lang:?} {num}: gap {gap}");
+                assert!(
+                    gap >= -0.5 && gap <= space::XS + 1.0,
+                    "{lang:?} {num}: gap {gap}"
+                );
                 unit_left.push(un.left());
             }
             let create = span(crate::tr_str(ru, "xlw.create"));
-            assert!(create.right() < unit_left[1], "{lang:?}: text value stays left of units");
+            assert!(
+                create.right() < unit_left[1],
+                "{lang:?}: text value stays left of units"
+            );
         }
     }
 
@@ -1394,7 +1612,10 @@ mod tests {
         r.changes.push(add);
         let ed = Editor::new_in_memory().unwrap();
         for lang in [Lang::En, Lang::Ru] {
-            let cx = Ctx { lang, ..ctx(&r, &ed) };
+            let cx = Ctx {
+                lang,
+                ..ctx(&r, &ed)
+            };
             let (ui_ctx, mut th) = (font_ctx(), Theme::new(Mode::Light, Density::Comfortable));
             let mut s = DiffState::default();
             for _ in 0..2 {
@@ -1405,8 +1626,9 @@ mod tests {
                     });
                 });
             }
-            let kinds: Vec<_> =
-                (0..2).map(|row| (s.cell_text(&cx, row, 5), s.cell_text(&cx, row, 6))).collect();
+            let kinds: Vec<_> = (0..2)
+                .map(|row| (s.cell_text(&cx, row, 5), s.cell_text(&cx, row, 6)))
+                .collect();
             let mut seen_len = false;
             let mut seen_text = false;
             for (was, now) in kinds {
@@ -1459,7 +1681,10 @@ mod tests {
         assert_eq!(s.count(Kind::Ignored), 1);
         let changed = r.changes.iter().filter(|c| c.kind() == "changed").count();
         assert_eq!(s.count(Kind::Changed), changed);
-        assert_eq!(Kind::ALL.iter().map(|k| s.count(*k)).sum::<usize>(), s.total());
+        assert_eq!(
+            Kind::ALL.iter().map(|k| s.count(*k)).sum::<usize>(),
+            s.total()
+        );
         // filters narrow the view, never the counts
         s.set_kind(Kind::Changed, false);
         s.set_kind(Kind::Ignored, false);
@@ -1484,7 +1709,8 @@ mod tests {
     fn locked_and_pinned_cells_have_their_own_kind() {
         let mut r = report(10);
         r.ignored.push(ignored("wall 4 is pinned: skipped"));
-        r.ignored.push(ignored("value of 'Mark' is locked: skipped"));
+        r.ignored
+            .push(ignored("value of 'Mark' is locked: skipped"));
         let ed = Editor::new_in_memory().unwrap();
         let cx = ctx(&r, &ed);
         let mut s = DiffState::default();
@@ -1528,7 +1754,9 @@ mod tests {
             s.set_sort(Some(Sort { col: 1, desc }));
             s.ensure(&cx);
             let sheets: Vec<&str> = (0..s.shown()).map(|i| s.at(&r, i).sheet).collect();
-            assert!(sheets.windows(2).all(|w| if desc { w[0] >= w[1] } else { w[0] <= w[1] }));
+            assert!(sheets
+                .windows(2)
+                .all(|w| if desc { w[0] >= w[1] } else { w[0] <= w[1] }));
             // equal sheets keep the report order
             let mut last = (String::new(), -1i64);
             for i in 0..s.shown() {
@@ -1584,7 +1812,10 @@ mod tests {
             column: String::new(),
             reason: "required column missing: id".into(),
         });
-        r.ignored.push(Ignored { id: Some(5), ..ignored("wall 5 is pinned: skipped") });
+        r.ignored.push(Ignored {
+            id: Some(5),
+            ..ignored("wall 5 is pinned: skipped")
+        });
         let mut blank = change(6, "Walls", "height [m]", "");
         blank.old = String::new();
         r.changes.push(blank);
@@ -1606,12 +1837,20 @@ mod tests {
         let _ = c.run(Default::default(), |c| {
             crate::ai::preview::set_row_hot(c, s.hot_key(&r));
         });
-        assert!(crate::ai::preview::lit(&c).contains(&key), "the picked row is in the hot set");
+        assert!(
+            crate::ai::preview::lit(&c).contains(&key),
+            "the picked row is in the hot set"
+        );
         for _ in 0..4 {
             let _ = c.run(Default::default(), |_| {});
         }
-        assert!(crate::ai::preview::lit(&c).is_empty(), "the outline lapses with the window");
-        let made = (0..s.view.len()).find(|v| s.at(&r, *v).kind == Kind::Added).unwrap();
+        assert!(
+            crate::ai::preview::lit(&c).is_empty(),
+            "the outline lapses with the window"
+        );
+        let made = (0..s.view.len())
+            .find(|v| s.at(&r, *v).kind == Kind::Added)
+            .unwrap();
         s.pick(&r, made);
         assert_eq!(s.hot_key(&r), None, "a created row names no element");
         assert_eq!(s.element_of_row(&r, made), None);
@@ -1625,7 +1864,10 @@ mod tests {
         let th = themed(&ui_ctx);
         for lang in [Lang::En, Lang::Ru] {
             let ru = lang == Lang::Ru;
-            let cx = Ctx { lang, ..ctx(&r, &ed) };
+            let cx = Ctx {
+                lang,
+                ..ctx(&r, &ed)
+            };
             let mut s = DiffState::default();
             s.ensure(&cx);
             s.set_tones(&th);
@@ -1634,21 +1876,42 @@ mod tests {
                 let kind = s.at(&r, row).kind;
                 seen.insert(kind as usize);
                 let c = s.cell_text(&cx, row, 0);
-                assert_eq!(c.text, crate::tr_str(ru, kind.key()), "{lang:?} {kind:?} name");
-                assert!(!c.text.is_empty() && c.tip == c.text, "{lang:?} {kind:?} name");
+                assert_eq!(
+                    c.text,
+                    crate::tr_str(ru, kind.key()),
+                    "{lang:?} {kind:?} name"
+                );
+                assert!(
+                    !c.text.is_empty() && c.tip == c.text,
+                    "{lang:?} {kind:?} name"
+                );
                 assert_eq!(c.icon, kind_icon(kind));
                 assert_eq!(c.icon.is_some(), kind != Kind::Ignored, "{kind:?} icon");
                 assert!(c.lead && c.icon_tone.is_some(), "{kind:?} tone");
                 let edged = matches!(kind, Kind::Refused | Kind::Conflict);
-                assert_eq!(c.edge.is_some(), edged, "{kind:?}: left tint only if blocked");
+                assert_eq!(
+                    c.edge.is_some(),
+                    edged,
+                    "{kind:?}: left tint only if blocked"
+                );
                 if let Some(n) = c.icon {
                     assert!(ddc_ui::icons::source(n).is_some(), "{n} is a known icon");
                 }
             }
-            for k in [Kind::Refused, Kind::Skipped, Kind::Conflict, Kind::Changed, Kind::Added, Kind::Deleted] {
+            for k in [
+                Kind::Refused,
+                Kind::Skipped,
+                Kind::Conflict,
+                Kind::Changed,
+                Kind::Added,
+                Kind::Deleted,
+            ] {
                 assert!(seen.contains(&(k as usize)), "{k:?} row present");
             }
-            assert!(seen.contains(&(Kind::Locked as usize)), "locked row present");
+            assert!(
+                seen.contains(&(Kind::Locked as usize)),
+                "locked row present"
+            );
         }
     }
 
@@ -1658,7 +1921,10 @@ mod tests {
         let ed = Editor::new_in_memory().unwrap();
         for lang in [Lang::En, Lang::Ru] {
             let ru = lang == Lang::Ru;
-            let cx = Ctx { lang, ..ctx(&r, &ed) };
+            let cx = Ctx {
+                lang,
+                ..ctx(&r, &ed)
+            };
             let mut s = DiffState::default();
             s.ensure(&cx);
             for row in 0..s.view.len() {
@@ -1669,7 +1935,11 @@ mod tests {
                         let n = it.row.to_string();
                         let book = crate::tr_lang(ru, "xl_diff.book_row", &[("n", &n)]);
                         assert_eq!((label.span, addr.text.as_str()), (1, book.as_str()));
-                        let act = if it.kind == Kind::Added { "xlw.create" } else { "xlw.delete" };
+                        let act = if it.kind == Kind::Added {
+                            "xlw.create"
+                        } else {
+                            "xlw.delete"
+                        };
                         assert_eq!(s.cell_text(&cx, row, 6).text, crate::tr_str(ru, act));
                     }
                     Kind::Changed if it.now.is_empty() => {
@@ -1690,7 +1960,10 @@ mod tests {
         let ui_ctx = font_ctx();
         let th = themed(&ui_ctx);
         for lang in [Lang::En, Lang::Ru] {
-            let cx = Ctx { lang, ..ctx(&r, &ed) };
+            let cx = Ctx {
+                lang,
+                ..ctx(&r, &ed)
+            };
             let mut s = DiffState::default();
             for _ in 0..3 {
                 let raw = egui::RawInput {
@@ -1706,7 +1979,10 @@ mod tests {
                     });
                 });
             }
-            assert!(s.built >= s.view.len() - 1, "{lang:?}: rows are built in a narrow window");
+            assert!(
+                s.built >= s.view.len() - 1,
+                "{lang:?}: rows are built in a narrow window"
+            );
         }
     }
 
@@ -1761,16 +2037,25 @@ mod tests {
         let mut s = DiffState::default();
         let cx = ctx(&r, &ed);
         s.ensure(&cx);
-        let row = (0..s.shown()).find(|i| s.at(&r, *i).label_of.is_some()).unwrap();
+        let row = (0..s.shown())
+            .find(|i| s.at(&r, *i).label_of.is_some())
+            .unwrap();
         for _ in 0..30 {
             let _ = s.cell_text(&cx, row, 4);
         }
         assert_eq!(s.label_runs(), 1, "frames reuse the cache");
-        let cx2 = Ctx { gen: 1, ..ctx(&r, &ed) };
+        let cx2 = Ctx {
+            gen: 1,
+            ..ctx(&r, &ed)
+        };
         s.ensure(&cx2);
         let _ = s.cell_text(&cx2, row, 4);
         assert_eq!(s.label_runs(), 2, "a new report looks up again");
-        let cx3 = Ctx { gen: 1, rev: (cx2.rev.0 + 1, cx2.rev.1), ..ctx(&r, &ed) };
+        let cx3 = Ctx {
+            gen: 1,
+            rev: (cx2.rev.0 + 1, cx2.rev.1),
+            ..ctx(&r, &ed)
+        };
         s.ensure(&cx3);
         let _ = s.cell_text(&cx3, row, 4);
         assert_eq!(s.label_runs(), 3, "a model edit looks up again");
@@ -1783,7 +2068,9 @@ mod tests {
         let mut s = DiffState::default();
         let cx = ctx(&r, &ed);
         s.ensure(&cx);
-        let row = (0..s.shown()).find(|i| s.at(&r, *i).label_of.is_some()).unwrap();
+        let row = (0..s.shown())
+            .find(|i| s.at(&r, *i).label_of.is_some())
+            .unwrap();
         let _ = s.cell_text(&cx, row, 4);
         assert_eq!(s.label_runs(), 1);
         let rev = ed.revision;
@@ -1820,7 +2107,11 @@ mod tests {
         assert_eq!(s.total(), 100_002);
         assert!(s.built > 0 && s.built < 7 * 60, "built {} cells", s.built);
         assert!(s.label_runs() < 60, "labels only for visible rows");
-        assert!(started.elapsed().as_secs() < 10, "first frames of 100k rows: {:?}", started.elapsed());
+        assert!(
+            started.elapsed().as_secs() < 10,
+            "first frames of 100k rows: {:?}",
+            started.elapsed()
+        );
         // filter and sort on the large report
         s.set_kind(Kind::Changed, false);
         s.set_sort(Some(Sort { col: 3, desc: true }));

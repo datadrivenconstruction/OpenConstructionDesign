@@ -170,18 +170,37 @@ fn mixed_scripts_survive_pdf_text_extraction() {
         let pdf = export_pdf(&[text_sheet(text)]).unwrap();
         let st = streams(&pdf);
         let utf = |d: &Vec<u8>| String::from_utf8_lossy(d).into_owned();
-        let cmap = st.iter().map(utf).find(|s| s.contains("beginbfchar")).unwrap();
+        let cmap = st
+            .iter()
+            .map(utf)
+            .find(|s| s.contains("beginbfchar"))
+            .unwrap();
         let content = st.iter().map(utf).find(|s| s.contains(" Tj")).unwrap();
         let mut map = std::collections::HashMap::new();
         for l in cmap.lines() {
             if let Some((a, b)) = l.strip_prefix('<').and_then(|l| l.split_once("> <")) {
-                map.insert(hex16(a)[0], String::from_utf16(&hex16(b.trim_end_matches('>'))).unwrap());
+                map.insert(
+                    hex16(a)[0],
+                    String::from_utf16(&hex16(b.trim_end_matches('>'))).unwrap(),
+                );
             }
         }
-        let hexs = content.split_once("Tm <").unwrap().1.split_once("> Tj").unwrap().0;
-        let got: String = hex16(hexs).iter().map(|c| map.get(c).map_or("\u{fffd}", |s| s.as_str())).collect();
+        let hexs = content
+            .split_once("Tm <")
+            .unwrap()
+            .1
+            .split_once("> Tj")
+            .unwrap()
+            .0;
+        let got: String = hex16(hexs)
+            .iter()
+            .map(|c| map.get(c).map_or("\u{fffd}", |s| s.as_str()))
+            .collect();
         assert_eq!(got, text);
-        assert!(!hex16(hexs).contains(&0), "a character without a glyph: {text}");
+        assert!(
+            !hex16(hexs).contains(&0),
+            "a character without a glyph: {text}"
+        );
     }
 }
 
@@ -292,7 +311,10 @@ fn image_is_an_xobject_and_transparency_becomes_a_soft_mask() {
     assert!(has(&pdf, "/Im0 Do"), "the page draws the image");
     let opaque = export_pdf(&[logo_sheet(255, 1)]).unwrap();
     assert!(find(&opaque, b"/Subtype /Image").is_some());
-    assert!(find(&opaque, b"/SMask").is_none(), "opaque image needs no mask");
+    assert!(
+        find(&opaque, b"/SMask").is_none(),
+        "opaque image needs no mask"
+    );
 }
 
 #[test]
@@ -305,7 +327,13 @@ fn one_image_used_twice_is_stored_once() {
     book.add_page(&logo_sheet(128, 2)).unwrap();
     let bytes = book.finish().unwrap();
     // one image and its mask, shared by both pages
-    assert_eq!(bytes.windows(15).filter(|w| *w == b"/Subtype /Image").count(), 2);
+    assert_eq!(
+        bytes
+            .windows(15)
+            .filter(|w| *w == b"/Subtype /Image")
+            .count(),
+        2
+    );
     assert!(find(&bytes, b"/XObject << /Im0").is_some());
 }
 

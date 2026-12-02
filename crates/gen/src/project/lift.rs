@@ -63,13 +63,15 @@ fn leak(s: String) -> &'static str {
 }
 
 fn num(v: &J, what: &str) -> f64 {
-    v.as_f64().unwrap_or_else(|| panic!("lift_rules.json: {what} is not a number"))
+    v.as_f64()
+        .unwrap_or_else(|| panic!("lift_rules.json: {what} is not a number"))
 }
 
 fn table() -> &'static Table {
     static T: OnceLock<Table> = OnceLock::new();
     T.get_or_init(|| {
-        let j: J = serde_json::from_str(include_str!("../../data/lift_rules.json")).expect("lift_rules.json");
+        let j: J = serde_json::from_str(include_str!("../../data/lift_rules.json"))
+            .expect("lift_rules.json");
         let bands: Vec<Band> = j["bands"]
             .as_array()
             .expect("bands")
@@ -83,7 +85,11 @@ fn table() -> &'static Table {
                     upto: num(&b["upto_speed"], "upto_speed"),
                     pit: num(&b["pit"], "pit"),
                     head: num(&b["head"], "head"),
-                    machine: (num(&m[0], "machine"), num(&m[1], "machine"), num(&m[2], "machine")),
+                    machine: (
+                        num(&m[0], "machine"),
+                        num(&m[1], "machine"),
+                        num(&m[2], "machine"),
+                    ),
                 }
             })
             .collect();
@@ -97,8 +103,14 @@ fn table() -> &'static Table {
                 Class {
                     car_ty: leak(format!("{id} kg")),
                     door_ty: leak(format!("{}", (door * 1000.0).round() as i64)),
-                    pit_ty: bands.iter().map(|b| leak(format!("{id} kg {}", b.id))).collect(),
-                    over_ty: bands.iter().map(|b| leak(format!("{id} kg {}", b.id))).collect(),
+                    pit_ty: bands
+                        .iter()
+                        .map(|b| leak(format!("{id} kg {}", b.id)))
+                        .collect(),
+                    over_ty: bands
+                        .iter()
+                        .map(|b| leak(format!("{id} kg {}", b.id)))
+                        .collect(),
                     load: id.parse().expect("class id is the rated load in kg"),
                     persons: c["persons"].as_u64().expect("persons") as u32,
                     car: (num(&c["car"][0], "car"), num(&c["car"][1], "car")),
@@ -108,15 +120,30 @@ fn table() -> &'static Table {
             })
             .collect();
         let g = |k: &str| num(&j["layout"][k], k);
-        let gap = Gap { car: g("car_gap"), edge: g("edge_probe"), step: g("lobby_step"), reach: g("lobby_reach"),machine: g("machine_gap"), hang: g("machine_hang") };
-        Table { gap, clear: (num(&j["clear_w"], "clear_w"), num(&j["clear_d"], "clear_d")), classes, bands }
+        let gap = Gap {
+            car: g("car_gap"),
+            edge: g("edge_probe"),
+            step: g("lobby_step"),
+            reach: g("lobby_reach"),
+            machine: g("machine_gap"),
+            hang: g("machine_hang"),
+        };
+        Table {
+            gap,
+            clear: (num(&j["clear_w"], "clear_w"), num(&j["clear_d"], "clear_d")),
+            classes,
+            bands,
+        }
     })
 }
 
 /// The smallest class that carries `persons`; the largest when none does.
 pub fn class_for(persons: u32) -> &'static Class {
     let t = table();
-    t.classes.iter().find(|c| c.persons >= persons).unwrap_or_else(|| t.classes.last().expect("classes"))
+    t.classes
+        .iter()
+        .find(|c| c.persons >= persons)
+        .unwrap_or_else(|| t.classes.last().expect("classes"))
 }
 
 /// Whether `persons` is more than the largest car of the catalogue carries.
@@ -139,7 +166,11 @@ pub fn bank_class(height: f64) -> &'static Class {
     }
     let t = table();
     let load = rule("fire.fighting_lift_load");
-    let fire = t.classes.iter().find(|c| c.load + 1e-9 >= load).unwrap_or_else(|| t.classes.last().expect("classes"));
+    let fire = t
+        .classes
+        .iter()
+        .find(|c| c.load + 1e-9 >= load)
+        .unwrap_or_else(|| t.classes.last().expect("classes"));
     if fire.persons > base.persons {
         fire
     } else {
@@ -150,7 +181,10 @@ pub fn bank_class(height: f64) -> &'static Class {
 /// The band of a rated speed, m/s.
 pub fn band_for(speed: f64) -> &'static Band {
     let t = table();
-    t.bands.iter().find(|b| speed <= b.upto + 1e-9).unwrap_or_else(|| t.bands.last().expect("bands"))
+    t.bands
+        .iter()
+        .find(|b| speed <= b.upto + 1e-9)
+        .unwrap_or_else(|| t.bands.last().expect("bands"))
 }
 
 /// Width and depth the car needs in its shaft: the car and its guide and door clearances.
@@ -172,7 +206,14 @@ pub struct Summary {
 pub fn summary(height: f64) -> Summary {
     let c = bank_class(height);
     let b = band_for(rule("core.lift_speed"));
-    Summary { class: &c.id, persons: c.persons, car: c.car, envelope: envelope(c), pit: b.pit, head: b.head }
+    Summary {
+        class: &c.id,
+        persons: c.persons,
+        car: c.car,
+        envelope: envelope(c),
+        pit: b.pit,
+        head: b.head,
+    }
 }
 
 /// A shaft read for its door: centre, the unit direction its door faces, and its extents
@@ -196,7 +237,10 @@ fn geom(rooms: &[crate::GRoom], bank: &[Vec<P2>], ring: &[P2], env: P2) -> Optio
     }
     let gap = &table().gap;
     let k = ring.len() as f64;
-    let c = (ring.iter().map(|q| q.0).sum::<f64>() / k, ring.iter().map(|q| q.1).sum::<f64>() / k);
+    let c = (
+        ring.iter().map(|q| q.0).sum::<f64>() / k,
+        ring.iter().map(|q| q.1).sum::<f64>() / k,
+    );
     let room = rooms.iter().find(|r| inside(&r.polygon, c));
     let mut best: Option<(bool, i32, P2)> = None;
     for i in 0..ring.len() {
@@ -215,7 +259,10 @@ fn geom(rooms: &[crate::GRoom], bank: &[Vec<P2>], ring: &[P2], env: P2) -> Optio
         let free = room.map_or(0, |r| {
             (1..=(gap.reach / gap.step).round() as i32)
                 .take_while(|s| {
-                    let q = (mid.0 + n.0 * gap.step * f64::from(*s), mid.1 + n.1 * gap.step * f64::from(*s));
+                    let q = (
+                        mid.0 + n.0 * gap.step * f64::from(*s),
+                        mid.1 + n.1 * gap.step * f64::from(*s),
+                    );
                     inside(&r.polygon, q) && !bank.iter().any(|o| inside(o, q))
                 })
                 .count() as i32
@@ -238,7 +285,12 @@ fn geom_of(ring: &[P2], c: P2, n: P2) -> Geom {
         let v: Vec<f64> = ring.iter().map(|q| q.0 * d.0 + q.1 * d.1).collect();
         v.iter().cloned().fold(f64::MIN, f64::max) - v.iter().cloned().fold(f64::MAX, f64::min)
     };
-    Geom { c, n, along: ext(n), across: ext(u) }
+    Geom {
+        c,
+        n,
+        along: ext(n),
+        across: ext(u),
+    }
 }
 
 /// Turn of a family whose local +y is the door side, for a door facing `n`.
@@ -254,7 +306,12 @@ fn fits(g: &Geom, env: P2) -> bool {
 /// The first `cars` lift shafts of one storey, in layout order: the core bank is built before
 /// any other lift shaft (a split level's), and service shafts are of another kind.
 fn bank(l: &crate::GLayout, cars: usize) -> Vec<Vec<P2>> {
-    l.shafts.iter().filter(|s| s.kind == crate::ShaftKind::Lift).take(cars).map(|s| s.ring.clone()).collect()
+    l.shafts
+        .iter()
+        .filter(|s| s.kind == crate::ShaftKind::Lift)
+        .take(cars)
+        .map(|s| s.ring.clone())
+        .collect()
 }
 
 /// The lift shafts of the ground storey.
@@ -294,17 +351,35 @@ fn check_ruled(spec: &super::ProjectSpec, p: &GProject) -> Result<(), String> {
     for (k, s) in p.basements.iter().chain(&p.storeys).enumerate() {
         let n = bank(&s.layout, cars).len();
         if n != cars {
-            return Err(format!("storey {k} has {n} lift shafts, the bank has {cars}"));
+            return Err(format!(
+                "storey {k} has {n} lift shafts, the bank has {cars}"
+            ));
         }
     }
     Ok(())
 }
 
 /// Adds one fixture; false when the storey's fixture slots are full.
-fn put(l: &mut crate::GLayout, family: &'static str, ty: &'static str, at: P2, rotation: f64, z: f64) -> bool {
+fn put(
+    l: &mut crate::GLayout,
+    family: &'static str,
+    ty: &'static str,
+    at: P2,
+    rotation: f64,
+    z: f64,
+) -> bool {
     let room = l.fixtures.len() < slots::FIXTURES_MAX as usize;
     if room {
-        l.fixtures.push(GFixture { scale: 1.0, min_clear: 0.0, family, ty, at, rotation, wall: None, z });
+        l.fixtures.push(GFixture {
+            scale: 1.0,
+            min_clear: 0.0,
+            family,
+            ty,
+            at,
+            rotation,
+            wall: None,
+            z,
+        });
     }
     room
 }
@@ -336,7 +411,14 @@ fn dress(l: &mut crate::GLayout, gs: &[Option<Geom>], kit: &Kit, part: Part) -> 
         full |= !put(l, "Lift Landing Door", cls.door_ty, face, rot, 0.0);
         if part.car {
             let back = cls.car.1 / 2.0 + t.gap.car;
-            full |= !put(l, "Lift Car", cls.car_ty, (face.0 - g.n.0 * back, face.1 - g.n.1 * back), rot, 0.0);
+            full |= !put(
+                l,
+                "Lift Car",
+                cls.car_ty,
+                (face.0 - g.n.0 * back, face.1 - g.n.1 * back),
+                rot,
+                0.0,
+            );
         }
         if part.pit {
             full |= !put(l, "Lift Pit", pit, g.c, rot, -band.pit);
@@ -345,7 +427,14 @@ fn dress(l: &mut crate::GLayout, gs: &[Option<Geom>], kit: &Kit, part: Part) -> 
             full |= !put(l, "Lift Overrun", head, g.c, rot, 0.0);
             let (_, md, mh) = band.machine;
             let back = (envelope(cls).1 / 2.0 - md / 2.0 - t.gap.machine).max(0.0);
-            full |= !put(l, "Lift Machine", band.machine_ty, (g.c.0 - g.n.0 * back, g.c.1 - g.n.1 * back), rot, band.head - mh - t.gap.hang);
+            full |= !put(
+                l,
+                "Lift Machine",
+                band.machine_ty,
+                (g.c.0 - g.n.0 * back, g.c.1 - g.n.1 * back),
+                rot,
+                band.head - mh - t.gap.hang,
+            );
         }
     }
     full
@@ -370,19 +459,32 @@ pub(super) fn furnish(spec: &super::ProjectSpec, p: &mut GProject) {
     }
     let cls = bank_class(height);
     let speed = rule("core.lift_speed");
-    let bi = t.bands.iter().position(|b| speed <= b.upto + 1e-9).unwrap_or(t.bands.len() - 1);
-    let kit = Kit { cls, band: &t.bands[bi], bi };
+    let bi = t
+        .bands
+        .iter()
+        .position(|b| speed <= b.upto + 1e-9)
+        .unwrap_or(t.bands.len() - 1);
+    let kit = Kit {
+        cls,
+        band: &t.bands[bi],
+        bi,
+    };
     let env = envelope(cls);
     let n0 = bank(&p.storeys[0].layout, cars).len();
     if n0 != cars {
-        issues.push(format!("the bank has {cars} cars, the ground storey {n0} lift shafts"));
+        issues.push(format!(
+            "the bank has {cars} cars, the ground storey {n0} lift shafts"
+        ));
     }
     let mut gs = geoms(p, env);
     for (i, g) in gs.iter_mut().enumerate() {
         match g {
             None => issues.push(format!("lift shaft {i} has no outline for its door")),
             Some(x) if !fits(x, env) => {
-                issues.push(format!("the lift car needs {:.2} x {:.2} m, shaft {i} gives {:.2} x {:.2} m", env.0, env.1, x.across, x.along));
+                issues.push(format!(
+                    "the lift car needs {:.2} x {:.2} m, shaft {i} gives {:.2} x {:.2} m",
+                    env.0, env.1, x.across, x.along
+                ));
                 *g = None;
             }
             Some(_) => {}
@@ -392,18 +494,42 @@ pub(super) fn furnish(spec: &super::ProjectSpec, p: &mut GProject) {
     let top = p.storeys.len() - 1;
     let mut full = false;
     for (k, b) in p.basements.iter_mut().enumerate() {
-        full |= dress(&mut b.layout, &gs, &kit, Part { car: false, pit: k + 1 == nb, head: false });
+        full |= dress(
+            &mut b.layout,
+            &gs,
+            &kit,
+            Part {
+                car: false,
+                pit: k + 1 == nb,
+                head: false,
+            },
+        );
     }
     for (k, s) in p.storeys.iter_mut().enumerate() {
-        full |= dress(&mut s.layout, &gs, &kit, Part { car: k == 0, pit: k == 0 && nb == 0, head: k == top });
+        full |= dress(
+            &mut s.layout,
+            &gs,
+            &kit,
+            Part {
+                car: k == 0,
+                pit: k == 0 && nb == 0,
+                head: k == top,
+            },
+        );
     }
     if full {
-        issues.push("the fixture slots of a storey ran out: some lift doors or cars are missing".to_string());
+        issues.push(
+            "the fixture slots of a storey ran out: some lift doors or cars are missing"
+                .to_string(),
+        );
     }
     if height >= rule("fire.fighting_lift_height") {
         p.lifts.fighting = 1;
         if cars < 2 {
-            issues.push("the only lift is also the firefighting lift: it has no shaft of its own".to_string());
+            issues.push(
+                "the only lift is also the firefighting lift: it has no shaft of its own"
+                    .to_string(),
+            );
         }
     }
     p.lifts.issues.extend(issues);

@@ -6,9 +6,7 @@
 
 use std::cell::RefCell;
 
-use ddc_model::drawq::{
-    HatchFamily, HatchLib, HatchPattern, LinePattern, PatternLib, Seg,
-};
+use ddc_model::drawq::{HatchFamily, HatchLib, HatchPattern, LinePattern, PatternLib, Seg};
 use ddc_ui::theme::{control, radius, space, stroke, Role};
 use ddc_ui::widgets::{self, Button, RowState};
 use ddc_ui::Theme;
@@ -193,7 +191,10 @@ pub fn parse_dashes(s: &str) -> Option<Vec<f64>> {
 }
 
 pub fn format_dashes(d: &[f64]) -> String {
-    d.iter().map(|v| format!("{v}")).collect::<Vec<_>>().join(" ")
+    d.iter()
+        .map(|v| format!("{v}"))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 impl FamilyDraft {
@@ -350,7 +351,10 @@ pub fn is_dirty() -> bool {
 
 /// True while the "switch with unsaved edits" question is open.
 pub fn asking() -> bool {
-    STATE.with(|s| s.try_borrow().is_ok_and(|s| s.pending.is_some() && dirty(&s)))
+    STATE.with(|s| {
+        s.try_borrow()
+            .is_ok_and(|s| s.pending.is_some() && dirty(&s))
+    })
 }
 
 /// Drops the selection and its draft (the user chose Discard on closing).
@@ -362,7 +366,12 @@ pub fn discard() {
 #[cfg(test)]
 pub(crate) fn seed_hatch_draft_for_test(name: &str) {
     let mut st = State::default();
-    load_pick(&mut st, Pick::NewHatch, &PatternLib::default(), &HatchLib::default());
+    load_pick(
+        &mut st,
+        Pick::NewHatch,
+        &PatternLib::default(),
+        &HatchLib::default(),
+    );
     st.hat.name = name.into();
     STATE.with(|s| *s.borrow_mut() = st);
 }
@@ -379,10 +388,13 @@ fn entry_name(ru: bool, st: &State) -> String {
         Pick::None => "",
     };
     if n.is_empty() {
-        t(ru, match st.pick {
-            Pick::Hatch(_) | Pick::NewHatch => "draw_quality.lib.new_hatch",
-            _ => "draw_quality.lib.new_pattern",
-        })
+        t(
+            ru,
+            match st.pick {
+                Pick::Hatch(_) | Pick::NewHatch => "draw_quality.lib.new_hatch",
+                _ => "draw_quality.lib.new_pattern",
+            },
+        )
     } else {
         pattern_label(ru, n)
     }
@@ -433,10 +445,12 @@ fn save_pattern(ed: &mut Editor, st: &mut State, pats: &mut PatternLib) -> bool 
     }
     let mut lib = pats.clone();
     let p = st.pat.build();
-    if lib.set(p.clone()) && run(ed, {
-        let lib = lib.clone();
-        move |m| m.set_drawq_patterns(&lib)
-    }) {
+    if lib.set(p.clone())
+        && run(ed, {
+            let lib = lib.clone();
+            move |m| m.set_drawq_patterns(&lib)
+        })
+    {
         *pats = lib;
         st.clean_pat = st.pat.clone();
         st.base_pat = st.pat.clone();
@@ -449,10 +463,12 @@ fn save_pattern(ed: &mut Editor, st: &mut State, pats: &mut PatternLib) -> bool 
 fn save_hatch(ed: &mut Editor, st: &mut State, hats: &mut HatchLib) -> bool {
     let Ok(p) = st.hat.build() else { return false };
     let mut lib = hats.clone();
-    if lib.set(p.clone()) && run(ed, {
-        let lib = lib.clone();
-        move |m| m.set_drawq_hatches(&lib)
-    }) {
+    if lib.set(p.clone())
+        && run(ed, {
+            let lib = lib.clone();
+            move |m| m.set_drawq_hatches(&lib)
+        })
+    {
         *hats = lib;
         st.clean_hat = st.hat.clone();
         st.base_hat = st.hat.clone();
@@ -568,7 +584,13 @@ fn text_field(
         .show(ui, cx.th);
 }
 
-fn button(ui: &mut egui::Ui, th: &Theme, label: &str, icon: Option<&str>, full: bool) -> egui::Response {
+fn button(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    label: &str,
+    icon: Option<&str>,
+    full: bool,
+) -> egui::Response {
     let b = Button::secondary(label);
     let b = if full { b.full_width() } else { b };
     match icon {
@@ -630,12 +652,23 @@ fn list_row(
         Pos2::new(rect.left() + space::SM, rect.top()),
         Pos2::new(right.max(rect.left() + space::SM), rect.bottom()),
     );
-    let cut = widgets::text::paint_in(ui, text_rect, label, th.font(Role::Body), text_c, egui::Align::Min);
+    let cut = widgets::text::paint_in(
+        ui,
+        text_rect,
+        label,
+        th.font(Role::Body),
+        text_c,
+        egui::Align::Min,
+    );
     resp.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, label)
     });
     if custom {
-        resp.on_hover_text(crate::tr_lang(ru, "draw_quality.custom.tip", &[("name", label)]))
+        resp.on_hover_text(crate::tr_lang(
+            ru,
+            "draw_quality.custom.tip",
+            &[("name", label)],
+        ))
     } else if cut {
         resp.on_hover_text(label)
     } else {
@@ -654,7 +687,13 @@ fn pattern_label(ru: bool, name: &str) -> String {
 }
 
 /// The two libraries side by side with the form of the selected entry.
-pub fn show(ui: &mut egui::Ui, ed: &mut Editor, pats: &mut PatternLib, hats: &mut HatchLib, ru: bool) {
+pub fn show(
+    ui: &mut egui::Ui,
+    ed: &mut Editor,
+    pats: &mut PatternLib,
+    hats: &mut HatchLib,
+    ru: bool,
+) {
     let mut st = STATE.with(|s| std::mem::take(&mut *s.borrow_mut()));
     let th = ddc_ui::theme::of(ui.ctx());
     ui.horizontal_top(|ui| {
@@ -673,7 +712,11 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, pats: &mut PatternLib, hats: &mu
             gen: st.gen,
         };
         ui.vertical(|ui| match st.pick.clone() {
-            Pick::None => kit::empty_note(ui, t(ru, "draw_quality.lib.pick"), Some(t(ru, "draw_quality.lib.pick.hint").as_str())),
+            Pick::None => kit::empty_note(
+                ui,
+                t(ru, "draw_quality.lib.pick"),
+                Some(t(ru, "draw_quality.lib.pick.hint").as_str()),
+            ),
             Pick::Pattern(_) | Pick::NewPattern => pattern_form(ui, &cx, ed, &mut st, pats),
             Pick::Hatch(_) | Pick::NewHatch => hatch_form(ui, &cx, ed, &mut st, hats),
         });
@@ -715,7 +758,15 @@ fn list(
             want = Some(Pick::Pattern(name));
         }
     }
-    if button(ui, th, &t(ru, "draw_quality.lib.new_pattern"), Some("plus"), true).clicked() {
+    if button(
+        ui,
+        th,
+        &t(ru, "draw_quality.lib.new_pattern"),
+        Some("plus"),
+        true,
+    )
+    .clicked()
+    {
         want = Some(Pick::NewPattern);
     }
     ui.add_space(space::MD);
@@ -727,7 +778,15 @@ fn list(
             want = Some(Pick::Hatch(name));
         }
     }
-    if button(ui, th, &t(ru, "draw_quality.lib.new_hatch"), Some("plus"), true).clicked() {
+    if button(
+        ui,
+        th,
+        &t(ru, "draw_quality.lib.new_hatch"),
+        Some("plus"),
+        true,
+    )
+    .clicked()
+    {
         want = Some(Pick::NewHatch);
     }
     ui.add_space(space::SM);
@@ -744,7 +803,13 @@ fn list(
 
 // ---- pattern form ----
 
-fn pattern_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, pats: &mut PatternLib) {
+fn pattern_form(
+    ui: &mut egui::Ui,
+    cx: &Cx,
+    ed: &mut Editor,
+    st: &mut State,
+    pats: &mut PatternLib,
+) {
     let existing = match &st.pick {
         Pick::Pattern(n) => Some(n.clone()),
         _ => None,
@@ -772,16 +837,44 @@ fn pattern_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, pat
         for (i, s) in st.pat.segs.iter_mut().enumerate() {
             ui.horizontal(|ui| {
                 let mut sel = SegKind::ALL.iter().position(|k| *k == s.kind).unwrap_or(0);
-                if widgets::dropdown(ui, th, (cx.gen, "seg", i), &mut sel, &kind_refs, Some(96.0)).changed() {
+                if widgets::dropdown(ui, th, (cx.gen, "seg", i), &mut sel, &kind_refs, Some(96.0))
+                    .changed()
+                {
                     s.kind = SegKind::ALL[sel];
                 }
                 if s.kind.has_len() {
-                    let spec = Spec { decimals: 1, step: 0.1, lo: 0.1, hi: 500.0 };
-                    num(ui, cx, ("len", i), &t("draw_quality.lib.lengths"), &mut s.len, spec, &mm);
+                    let spec = Spec {
+                        decimals: 1,
+                        step: 0.1,
+                        lo: 0.1,
+                        hi: 500.0,
+                    };
+                    num(
+                        ui,
+                        cx,
+                        ("len", i),
+                        &t("draw_quality.lib.lengths"),
+                        &mut s.len,
+                        spec,
+                        &mm,
+                    );
                 }
                 if s.kind.has_amp() {
-                    let spec = Spec { decimals: 2, step: 0.05, lo: 0.0, hi: 50.0 };
-                    num(ui, cx, ("amp", i), &t("draw_quality.lib.amp"), &mut s.amp, spec, &mm);
+                    let spec = Spec {
+                        decimals: 2,
+                        step: 0.05,
+                        lo: 0.0,
+                        hi: 50.0,
+                    };
+                    num(
+                        ui,
+                        cx,
+                        ("amp", i),
+                        &t("draw_quality.lib.amp"),
+                        &mut s.amp,
+                        spec,
+                        &mm,
+                    );
                 }
                 if widgets::close_button(ui, &t("draw_quality.lib.remove")).clicked() {
                     drop = Some(i);
@@ -791,7 +884,9 @@ fn pattern_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, pat
         if let Some(i) = drop {
             st.pat.segs.remove(i);
         }
-        if st.pat.segs.len() < 64 && button(ui, th, &t("draw_quality.lib.add_seg"), Some("plus"), false).clicked() {
+        if st.pat.segs.len() < 64
+            && button(ui, th, &t("draw_quality.lib.add_seg"), Some("plus"), false).clicked()
+        {
             st.pat.segs.push(SegDraft::from_seg(Seg::Dash(3.0)));
         }
     });
@@ -812,7 +907,11 @@ fn pattern_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, pat
     ui.horizontal(|ui| {
         if locked {
             if button(ui, th, &t("draw_quality.lib.copy"), None, false).clicked() {
-                st.pat.name = format!("{} {}", pattern_label(ru, &st.pat.name), t("draw_quality.lib.copy_suffix"));
+                st.pat.name = format!(
+                    "{} {}",
+                    pattern_label(ru, &st.pat.name),
+                    t("draw_quality.lib.copy_suffix")
+                );
                 st.clean_pat = PatternDraft {
                     name: "\u{0}".into(),
                     ..st.pat.clone()
@@ -831,7 +930,11 @@ fn pattern_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, pat
         }
         if let Some(n) = existing.as_ref().filter(|_| is_user) {
             let builtin = PatternLib::default().get(n).is_some();
-            let label = t(if builtin { "draw_quality.lib.restore" } else { "draw_quality.lib.delete" });
+            let label = t(if builtin {
+                "draw_quality.lib.restore"
+            } else {
+                "draw_quality.lib.delete"
+            });
             if kit::danger_button(ui, label, true).clicked() {
                 let mut lib = pats.clone();
                 lib.remove(n);
@@ -867,29 +970,65 @@ fn hatch_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, hats:
             text_field(ui, cx, "hname", &name_label, &mut st.hat.name, "", NAME_W);
         });
         widgets::prop_row(ui, th, &t("draw_quality.lib.lengths"), |ui| {
-            let items = [t("draw_quality.lib.on_paper"), t("draw_quality.lib.on_model")];
+            let items = [
+                t("draw_quality.lib.on_paper"),
+                t("draw_quality.lib.on_model"),
+            ];
             let refs = [items[0].as_str(), items[1].as_str()];
             if let Some(i) = widgets::segmented(ui, th, &refs, usize::from(st.hat.model)) {
                 st.hat.model = i == 1;
             }
         });
-        let unit = t(if st.hat.model { "draw_quality.unit.m" } else { "draw_quality.unit.mm" });
+        let unit = t(if st.hat.model {
+            "draw_quality.unit.m"
+        } else {
+            "draw_quality.unit.mm"
+        });
         let deg = "\u{b0}";
         let mut drop: Option<usize> = None;
         for (i, f) in st.hat.fams.iter_mut().enumerate() {
             widgets::card(ui, th, |ui| {
-                let spec = |decimals, step, lo, hi| Spec { decimals, step, lo, hi };
+                let spec = |decimals, step, lo, hi| Spec {
+                    decimals,
+                    step,
+                    lo,
+                    hi,
+                };
                 let angle = t("draw_quality.lib.angle");
                 widgets::prop_row(ui, th, &angle, |ui| {
-                    num(ui, cx, ("angle", i), &angle, &mut f.angle, spec(1, 1.0, -360.0, 360.0), deg);
+                    num(
+                        ui,
+                        cx,
+                        ("angle", i),
+                        &angle,
+                        &mut f.angle,
+                        spec(1, 1.0, -360.0, 360.0),
+                        deg,
+                    );
                 });
                 let spacing = t("draw_quality.lib.spacing");
                 widgets::prop_row(ui, th, &spacing, |ui| {
-                    num(ui, cx, ("spacing", i), &spacing, &mut f.spacing, spec(2, 0.1, 0.05, 1000.0), &unit);
+                    num(
+                        ui,
+                        cx,
+                        ("spacing", i),
+                        &spacing,
+                        &mut f.spacing,
+                        spec(2, 0.1, 0.05, 1000.0),
+                        &unit,
+                    );
                 });
                 let shift = t("draw_quality.lib.shift");
                 widgets::prop_row(ui, th, &shift, |ui| {
-                    num(ui, cx, ("shift", i), &shift, &mut f.shift, spec(2, 0.1, -1000.0, 1000.0), &unit);
+                    num(
+                        ui,
+                        cx,
+                        ("shift", i),
+                        &shift,
+                        &mut f.shift,
+                        spec(2, 0.1, -1000.0, 1000.0),
+                        &unit,
+                    );
                 });
                 let origin = t("draw_quality.lib.origin");
                 widgets::prop_row(ui, th, &origin, |ui| {
@@ -900,7 +1039,15 @@ fn hatch_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, hats:
                 });
                 let dashes = t("draw_quality.lib.dashes");
                 widgets::prop_row(ui, th, &dashes, |ui| {
-                    text_field(ui, cx, ("dashes", i), &dashes, &mut f.dashes, &t("draw_quality.lib.dashes.hint"), NAME_W);
+                    text_field(
+                        ui,
+                        cx,
+                        ("dashes", i),
+                        &dashes,
+                        &mut f.dashes,
+                        &t("draw_quality.lib.dashes.hint"),
+                        NAME_W,
+                    );
                 });
                 if button(ui, th, &t("draw_quality.lib.remove"), None, false).clicked() {
                     drop = Some(i);
@@ -910,7 +1057,16 @@ fn hatch_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, hats:
         if let Some(i) = drop {
             st.hat.fams.remove(i);
         }
-        if st.hat.fams.len() < 8 && button(ui, th, &t("draw_quality.lib.add_family"), Some("plus"), false).clicked() {
+        if st.hat.fams.len() < 8
+            && button(
+                ui,
+                th,
+                &t("draw_quality.lib.add_family"),
+                Some("plus"),
+                false,
+            )
+            .clicked()
+        {
             st.hat.fams.push(FamilyDraft {
                 angle: 135.0,
                 origin: (0.0, 0.0),
@@ -934,7 +1090,11 @@ fn hatch_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, hats:
     ui.horizontal(|ui| {
         if locked {
             if button(ui, th, &t("draw_quality.lib.copy"), None, false).clicked() {
-                st.hat.name = format!("{} {}", pattern_label(ru, &st.hat.name), t("draw_quality.lib.copy_suffix"));
+                st.hat.name = format!(
+                    "{} {}",
+                    pattern_label(ru, &st.hat.name),
+                    t("draw_quality.lib.copy_suffix")
+                );
                 st.clean_hat = HatchDraft {
                     name: "\u{0}".into(),
                     ..st.hat.clone()
@@ -953,7 +1113,11 @@ fn hatch_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, hats:
         }
         if let Some(n) = existing.as_ref().filter(|_| is_user) {
             let builtin = HatchLib::default().get(n).is_some();
-            let label = t(if builtin { "draw_quality.lib.restore" } else { "draw_quality.lib.delete" });
+            let label = t(if builtin {
+                "draw_quality.lib.restore"
+            } else {
+                "draw_quality.lib.delete"
+            });
             if kit::danger_button(ui, label, true).clicked() {
                 let mut lib = hats.clone();
                 lib.remove(n);
@@ -1016,7 +1180,8 @@ pub(crate) fn preview_hatch(ui: &mut egui::Ui, ru: bool, h: &HatchPattern) {
         return;
     };
     let k = rect.width() / side as f32;
-    let to = |p: (f64, f64)| Pos2::new(rect.left() + p.0 as f32 * k, rect.bottom() - p.1 as f32 * k);
+    let to =
+        |p: (f64, f64)| Pos2::new(rect.left() + p.0 as f32 * k, rect.bottom() - p.1 as f32 * k);
     for s in segs {
         painter.line_segment([to(s.0), to(s.1)], Stroke::new(1.0, text));
     }
@@ -1099,7 +1264,10 @@ mod tests {
         assert_eq!(parse_dashes("2 x"), None);
         assert_eq!(parse_dashes("inf"), None);
         assert_eq!(format_dashes(&[2.5, 1.0]), "2.5 1");
-        assert_eq!(parse_dashes(&format_dashes(&[0.1, 2.9])), Some(vec![0.1, 2.9]));
+        assert_eq!(
+            parse_dashes(&format_dashes(&[0.1, 2.9])),
+            Some(vec![0.1, 2.9])
+        );
     }
 
     #[test]
@@ -1235,12 +1403,22 @@ mod tests {
         let mut st = opened(Pick::Pattern("mine".into()), &pats, &hats);
         st.pat.segs[0].len = 9.0;
         st.pending = Some(Pick::Pattern("dash".into()));
-        let out = resolve(&mut st, &mut ed, &mut pats, &mut hats, Some(Choice::Discard));
+        let out = resolve(
+            &mut st,
+            &mut ed,
+            &mut pats,
+            &mut hats,
+            Some(Choice::Discard),
+        );
         assert_eq!(out, Outcome::Moved);
         assert_eq!(st.pick, Pick::Pattern("dash".into()));
         assert_eq!(st.pat, PatternDraft::from_pattern(&pat("dash")));
         assert!(!dirty(&st));
-        assert_eq!(pats.get("mine").unwrap().segs[0], Seg::Dash(4.0), "library untouched");
+        assert_eq!(
+            pats.get("mine").unwrap().segs[0],
+            Seg::Dash(4.0),
+            "library untouched"
+        );
     }
 
     #[test]
@@ -1326,7 +1504,10 @@ mod tests {
             "type_layers.unsaved.discard",
             "type_dialog.typedial.cancel",
         ] {
-            let (en, ru) = (crate::tr_lang(false, key, &[]), crate::tr_lang(true, key, &[]));
+            let (en, ru) = (
+                crate::tr_lang(false, key, &[]),
+                crate::tr_lang(true, key, &[]),
+            );
             assert_ne!(en, key, "{key} missing in en");
             assert_ne!(ru, key, "{key} missing in ru");
             if key.starts_with("draw_quality.") {

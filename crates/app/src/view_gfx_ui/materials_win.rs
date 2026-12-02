@@ -21,14 +21,22 @@ const SWATCH_HATCH: f32 = 4.0;
 /// (`steel`) or class name (`Steel`, `Clay Roof Tile`). The name is the row's unique key, so a
 /// user's "Glass" is the library row; anything else (`steel 2`, `STEEL`) keeps its text.
 fn builtin_key(name: &str) -> Option<String> {
-    let class = ddc_model::material_look::LOOKS.iter().find(|l| l.name == name).map(|l| l.key);
-    let id = ddc_model::BUILTIN_MATERIALS.iter().copied().find(|b| *b == name);
+    let class = ddc_model::material_look::LOOKS
+        .iter()
+        .find(|l| l.name == name)
+        .map(|l| l.key);
+    let id = ddc_model::BUILTIN_MATERIALS
+        .iter()
+        .copied()
+        .find(|b| *b == name);
     class.or(id).map(|k| format!("mat.{k}"))
 }
 
 /// Label of a built-in material; a custom name is shown as is.
 pub(super) fn label(name: &str) -> String {
-    let Some(key) = builtin_key(name) else { return name.to_owned() };
+    let Some(key) = builtin_key(name) else {
+        return name.to_owned();
+    };
     let s = t(&key);
     if s == key {
         name.to_owned()
@@ -39,7 +47,9 @@ pub(super) fn label(name: &str) -> String {
 
 fn list_label(name: &str, all: &[&Material]) -> String {
     let l = label(name);
-    let same = |m: &&Material| m.spec.name != name && label(&m.spec.name).to_lowercase() == l.to_lowercase();
+    let same = |m: &&Material| {
+        m.spec.name != name && label(&m.spec.name).to_lowercase() == l.to_lowercase()
+    };
     if l != name && all.iter().any(same) {
         format!("{l} ({name})")
     } else {
@@ -276,16 +286,23 @@ impl Draft {
             .find(|m| m.spec.name == self.orig)
             .is_none_or(|m| {
                 let b = Draft::of(m);
-                (&b.name, b.color, &b.hatch, &b.density, &b.conductivity, &b.specific_heat, &b.note)
-                    != (
-                        &self.name,
-                        self.color,
-                        &self.hatch,
-                        &self.density,
-                        &self.conductivity,
-                        &self.specific_heat,
-                        &self.note,
-                    )
+                (
+                    &b.name,
+                    b.color,
+                    &b.hatch,
+                    &b.density,
+                    &b.conductivity,
+                    &b.specific_heat,
+                    &b.note,
+                ) != (
+                    &self.name,
+                    self.color,
+                    &self.hatch,
+                    &self.density,
+                    &self.conductivity,
+                    &self.specific_heat,
+                    &self.note,
+                )
             })
     }
 }
@@ -338,7 +355,11 @@ fn sync(st: &mut Win, ed: &Editor) {
         }
         return;
     }
-    let stored = |l: &[Material]| l.iter().find(|m| m.spec.name == orig).map(|m| m.spec.clone());
+    let stored = |l: &[Material]| {
+        l.iter()
+            .find(|m| m.spec.name == orig)
+            .map(|m| m.spec.clone())
+    };
     if stored(&old) != stored(&st.list) {
         d.conflict = true;
         d.pending = None;
@@ -372,7 +393,12 @@ fn paint_swatch(ui: &egui::Ui, rect: egui::Rect, name: &str, color: Option<u32>,
     match super::mat_swatch::look_picture(ui.ctx(), name, color) {
         Some((id, true)) => {
             let side = rect.width().min(rect.height());
-            ui.painter().image(id, egui::Rect::from_center_size(rect.center(), egui::vec2(side, side)), uv, egui::Color32::WHITE); // design-lint: data
+            ui.painter().image(
+                id,
+                egui::Rect::from_center_size(rect.center(), egui::vec2(side, side)),
+                uv,
+                egui::Color32::WHITE,
+            ); // design-lint: data
             round = true;
         }
         Some((id, false)) => {
@@ -385,7 +411,10 @@ fn paint_swatch(ui: &egui::Ui, rect: egui::Rect, name: &str, color: Option<u32>,
     }
     if hatch != "none" {
         let side = (rect.height() * 0.5).floor().min(24.0);
-        let badge = egui::Rect::from_min_size(rect.right_bottom() - egui::vec2(side, side), egui::vec2(side, side));
+        let badge = egui::Rect::from_min_size(
+            rect.right_bottom() - egui::vec2(side, side),
+            egui::vec2(side, side),
+        );
         ui.painter().rect_filled(badge, 0.0, v.extreme_bg_color);
         let ring = vec![
             badge.left_top(),
@@ -393,9 +422,19 @@ fn paint_swatch(ui: &egui::Ui, rect: egui::Rect, name: &str, color: Option<u32>,
             badge.right_bottom(),
             badge.left_bottom(),
         ];
-        paint_hatch(ui.painter(), &[ring], hatch, SWATCH_HATCH, Stroke::new(1.0, v.text_color()));
-        ui.painter()
-            .rect_stroke(badge, 0.0, Stroke::new(1.0, v.weak_text_color()), egui::StrokeKind::Inside);
+        paint_hatch(
+            ui.painter(),
+            &[ring],
+            hatch,
+            SWATCH_HATCH,
+            Stroke::new(1.0, v.text_color()),
+        );
+        ui.painter().rect_stroke(
+            badge,
+            0.0,
+            Stroke::new(1.0, v.weak_text_color()),
+            egui::StrokeKind::Inside,
+        );
     }
     if !round {
         ui.painter()
@@ -525,7 +564,15 @@ fn list_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
             }
             for m in &visible {
                 let on = cur.as_deref() == Some(m.spec.name.as_str());
-                let r = list_row(ui, &th, on, &list_label(&m.spec.name, &visible), &m.spec.name, m.spec.color, &m.spec.hatch);
+                let r = list_row(
+                    ui,
+                    &th,
+                    on,
+                    &list_label(&m.spec.name, &visible),
+                    &m.spec.name,
+                    m.spec.color,
+                    &m.spec.hatch,
+                );
                 row_focus |= r.has_focus();
                 if reveal.as_deref() == Some(m.spec.name.as_str()) {
                     r.scroll_to_me(None);
@@ -599,13 +646,43 @@ fn surface_rows(ui: &mut egui::Ui, ed: &mut Editor, name: &str) {
     let nf = widgets::NumberFormat::for_lang(crate::ui_lang());
     let cur = ed.model.material_surface(name).unwrap_or_default();
     let class = ed.model.material_look(name).ok().flatten();
-    let (cr, cm) = class.map_or((0.85, 0.0), |r| (f64::from(r.roughness), f64::from(r.metallic)));
+    let (cr, cm) = class.map_or((0.85, 0.0), |r| {
+        (f64::from(r.roughness), f64::from(r.metallic))
+    });
     let mut s = cur;
     let rows: [(&str, &mut Option<f64>, f64, (f64, f64), f64, usize); 4] = [
-        ("view_gfx.mat.roughness", &mut s.roughness, cr, (0.0, 1.0), 0.05, 2),
-        ("view_gfx.mat.metallic", &mut s.metallic, cm, (0.0, 1.0), 0.05, 2),
-        ("view_gfx.mat.opacity", &mut s.opacity, 1.0, (0.0, 1.0), 0.05, 2),
-        ("view_gfx.mat.ior", &mut s.ior, 1.5, (ddc_model::IOR_MIN, ddc_model::IOR_MAX), 0.05, 2),
+        (
+            "view_gfx.mat.roughness",
+            &mut s.roughness,
+            cr,
+            (0.0, 1.0),
+            0.05,
+            2,
+        ),
+        (
+            "view_gfx.mat.metallic",
+            &mut s.metallic,
+            cm,
+            (0.0, 1.0),
+            0.05,
+            2,
+        ),
+        (
+            "view_gfx.mat.opacity",
+            &mut s.opacity,
+            1.0,
+            (0.0, 1.0),
+            0.05,
+            2,
+        ),
+        (
+            "view_gfx.mat.ior",
+            &mut s.ior,
+            1.5,
+            (ddc_model::IOR_MIN, ddc_model::IOR_MAX),
+            0.05,
+            2,
+        ),
     ];
     ui_kit::props(ui, "view_gfx.mat.surface", |ui| {
         for (key, slot, dflt, range, step, dec) in rows {
@@ -617,7 +694,8 @@ fn surface_rows(ui: &mut egui::Ui, ed: &mut Editor, name: &str) {
             });
         }
     });
-    if !cur.is_default() && ui_kit::secondary_button(ui, t("view_gfx.mat.surface_reset")).clicked() {
+    if !cur.is_default() && ui_kit::secondary_button(ui, t("view_gfx.mat.surface_reset")).clicked()
+    {
         s = ddc_model::MaterialSurface::default();
     }
     if s != cur {
@@ -658,13 +736,20 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
             if total == 0 {
                 ui_kit::elided_weak(ui, &t("view_gfx.mat.unused"));
             } else {
-                ui_kit::elided_weak(ui, &crate::tr("view_gfx.mat.used", &[("n", &total.to_string())]));
+                ui_kit::elided_weak(
+                    ui,
+                    &crate::tr("view_gfx.mat.used", &[("n", &total.to_string())]),
+                );
             }
         });
     });
     ui.add_space(space::SM);
     // the project hatch library: any entry can be a material hatch
-    let lib_names = ed.model.drawq_hatches().map(|l| l.names()).unwrap_or_default();
+    let lib_names = ed
+        .model
+        .drawq_hatches()
+        .map(|l| l.names())
+        .unwrap_or_default();
     let opts = hatch_options(&d.hatch, &lib_names);
     let mut hatch_at = opts.iter().position(|o| o.0 == d.hatch).unwrap_or(0);
     let shown: Vec<&str> = opts.iter().map(|o| o.1.as_str()).collect();
@@ -677,11 +762,22 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
                 ui.weak(t("view_gfx.mat.color_theme"));
             }
         });
-        let pick = ui_kit::kv_dropdown(ui, &t("view_gfx.mat.hatch"), "ux48e.mat.hatch", &mut hatch_at, &shown);
+        let pick = ui_kit::kv_dropdown(
+            ui,
+            &t("view_gfx.mat.hatch"),
+            "ux48e.mat.hatch",
+            &mut hatch_at,
+            &shown,
+        );
         if pick.changed() {
             d.hatch = opts[hatch_at].0.clone();
         }
-        num_row(ui, "view_gfx.mat.density", "view_gfx.unit.density", &mut d.density);
+        num_row(
+            ui,
+            "view_gfx.mat.density",
+            "view_gfx.unit.density",
+            &mut d.density,
+        );
         num_row(
             ui,
             "view_gfx.mat.conductivity",
@@ -726,7 +822,13 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
             .position(|m| m.spec.name == *replace_to)
             .map_or(0, |i| i + 1);
         ui_kit::props(ui, "materials.mat.replace", |ui| {
-            let pick = ui_kit::kv_dropdown(ui, &t("materials.mat.replace_with"), "ux48e.mat.replace_to", &mut at, &items);
+            let pick = ui_kit::kv_dropdown(
+                ui,
+                &t("materials.mat.replace_with"),
+                "ux48e.mat.replace_to",
+                &mut at,
+                &items,
+            );
             if pick.changed() {
                 *replace_to = at
                     .checked_sub(1)
@@ -770,7 +872,10 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
                         delete = ui_kit::danger_button(ui, t("view_gfx.delete"), true).clicked();
                     }
                     Pending::Replace(to) => {
-                        if Button::secondary(&t("view_gfx.mat.replace")).show(ui, &th).clicked() {
+                        if Button::secondary(&t("view_gfx.mat.replace"))
+                            .show(ui, &th)
+                            .clicked()
+                        {
                             replace = Some(to.clone());
                         }
                     }
@@ -821,25 +926,29 @@ pub(super) fn window(ctx: &egui::Context, ed: &mut Editor) {
     if st.open {
         let mut open = true;
         let mut answer = None;
-        crate::ui_kit::Dialog::new("view.materials", t("view_gfx.mat.title"), crate::ui_kit::DialogSize::Wide)
-            .open(&mut open)
-            .show(ctx, |ui| {
-                let th = ddc_ui::theme::of(ui.ctx());
-                let mut by_mat = super::mat_color_mode::on();
-                if widgets::toggle(ui, &th, &mut by_mat, &t("view_gfx.mat.color_mode")).changed() {
-                    super::mat_color_mode::request(by_mat);
-                }
-                ui.add_space(space::XS);
-                ui.horizontal_top(|ui| {
-                    let w = ui.available_width() * 0.42;
-                    ui.vertical(|ui| {
-                        ui.set_width(w);
-                        list_ui(ui, ed, &mut st);
-                    });
-                    ui.separator();
-                    ui.vertical(|ui| answer = details_ui(ui, ed, &mut st));
+        crate::ui_kit::Dialog::new(
+            "view.materials",
+            t("view_gfx.mat.title"),
+            crate::ui_kit::DialogSize::Wide,
+        )
+        .open(&mut open)
+        .show(ctx, |ui| {
+            let th = ddc_ui::theme::of(ui.ctx());
+            let mut by_mat = super::mat_color_mode::on();
+            if widgets::toggle(ui, &th, &mut by_mat, &t("view_gfx.mat.color_mode")).changed() {
+                super::mat_color_mode::request(by_mat);
+            }
+            ui.add_space(space::XS);
+            ui.horizontal_top(|ui| {
+                let w = ui.available_width() * 0.42;
+                ui.vertical(|ui| {
+                    ui.set_width(w);
+                    list_ui(ui, ed, &mut st);
                 });
+                ui.separator();
+                ui.vertical(|ui| answer = details_ui(ui, ed, &mut st));
             });
+        });
         match answer {
             Some(Answer::Keep) => keep_mine(&mut st),
             Some(Answer::Reload) => reload_card(&mut st, ed),
@@ -901,7 +1010,13 @@ pub(super) fn open_for_layout(ed: &Editor) {
         st.open = true;
         st.list = ed.model.materials().unwrap_or_default();
         st.rev = Some(ed.cache_key());
-        let first = st.list.first().expect("a project material").spec.name.clone();
+        let first = st
+            .list
+            .first()
+            .expect("a project material")
+            .spec
+            .name
+            .clone();
         select(&mut st, ed, &first);
     });
 }
@@ -913,7 +1028,13 @@ pub(crate) fn seed_draft_for_test(ed: &Editor) {
         let mut st = w.borrow_mut();
         st.list = ed.model.materials().unwrap_or_default();
         st.rev = Some(ed.cache_key());
-        let name = st.list.first().expect("a project material").spec.name.clone();
+        let name = st
+            .list
+            .first()
+            .expect("a project material")
+            .spec
+            .name
+            .clone();
         select(&mut st, ed, &name);
         st.draft.as_mut().unwrap().note = "Zz note".into();
     });
@@ -929,15 +1050,30 @@ mod tests {
             out
         };
         assert_ne!(ru("Steel"), "Steel", "a library class is translated");
-        assert_ne!(ru("Clay Roof Tile"), "Clay Roof Tile", "a class with a long name is translated");
-        assert_ne!(ru("Timber"), "Timber", "a class without an older key is translated");
-        assert_eq!(ru("Steel beams (HEA 200)"), "Steel beams (HEA 200)", "an own name stays");
+        assert_ne!(
+            ru("Clay Roof Tile"),
+            "Clay Roof Tile",
+            "a class with a long name is translated"
+        );
+        assert_ne!(
+            ru("Timber"),
+            "Timber",
+            "a class without an older key is translated"
+        );
+        assert_eq!(
+            ru("Steel beams (HEA 200)"),
+            "Steel beams (HEA 200)",
+            "an own name stays"
+        );
         assert_eq!(ru("My cladding"), "My cladding");
         for own in ["Glass 2", "STEEL", "steel 2", "Steel "] {
             assert_eq!(ru(own), own, "{own} is not a library name");
         }
         // the stored name is what the editor and the list key use; only the shown text changes
-        let m = Material { id: 1, spec: ddc_model::material_defaults("Steel") };
+        let m = Material {
+            id: 1,
+            spec: ddc_model::material_defaults("Steel"),
+        };
         assert_eq!(Draft::of(&m).orig, "Steel");
     }
 
@@ -952,7 +1088,10 @@ mod tests {
 
     #[test]
     fn rows_that_read_alike_show_the_stored_name() {
-        let row = |n: &str| Material { id: 0, spec: ddc_model::material_defaults(n) };
+        let row = |n: &str| Material {
+            id: 0,
+            spec: ddc_model::material_defaults(n),
+        };
         let (a, b, c) = (row("concrete"), row("Concrete"), row("brick"));
         let all = [&a, &b, &c];
         crate::with_test_lang(false, || {
@@ -1116,7 +1255,9 @@ mod tests {
             thickness: 0.1,
         };
         ed.model.add_wall_type("Zz W", &[layer.clone()]).unwrap();
-        ed.model.add_wall_type("Zz W2", &[layer.clone(), layer]).unwrap();
+        ed.model
+            .add_wall_type("Zz W2", &[layer.clone(), layer])
+            .unwrap();
         select(&mut st, &ed, "Zz Old");
         let before = usage_total(&st.usage);
         assert_eq!(before, 3);
@@ -1129,8 +1270,16 @@ mod tests {
         ed.undo();
         assert!(has(&ed, "Zz Old"));
         assert!(!has(&ed, "Zz New"));
-        assert_eq!(usage_total(&ed.model.material_usage("Zz Old").unwrap()), before);
-        assert_eq!(ed.model.material_usage("Zz New").map_or(0, |u| usage_total(&u)), 0);
+        assert_eq!(
+            usage_total(&ed.model.material_usage("Zz Old").unwrap()),
+            before
+        );
+        assert_eq!(
+            ed.model
+                .material_usage("Zz New")
+                .map_or(0, |u| usage_total(&u)),
+            0
+        );
     }
 
     #[test]
@@ -1200,7 +1349,11 @@ mod tests {
         assert!(!save_drafts(&mut ed));
         assert!(WIN.with(|w| {
             let st = w.borrow();
-            st.open && st.draft.as_ref().is_some_and(|d| d.error.is_some() && d.note == "Zz note")
+            st.open
+                && st
+                    .draft
+                    .as_ref()
+                    .is_some_and(|d| d.error.is_some() && d.note == "Zz note")
         }));
         assert_eq!(draft_name().as_deref(), Some("Zz Card"));
         edit(|d| d.name = "Zz Card".into());
@@ -1208,7 +1361,9 @@ mod tests {
         assert_eq!(draft_name(), None);
         let note = |ed: &Editor| {
             let all = ed.model.materials().unwrap();
-            all.iter().find(|m| m.spec.name == "Zz Card").map(|m| m.spec.note.clone())
+            all.iter()
+                .find(|m| m.spec.name == "Zz Card")
+                .map(|m| m.spec.note.clone())
         };
         assert_eq!(note(&ed).as_deref(), Some("Zz note"));
         ed.undo();
@@ -1229,9 +1384,15 @@ mod tests {
         assert_ne!(ed.revision, rev, "the other window's add is a model change");
         sync(&mut st, &ed);
         assert_eq!(st.rev, Some(ed.cache_key()));
-        assert!(st.list.iter().any(|m| m.spec.name == "Zz Other"), "the list follows the model");
+        assert!(
+            st.list.iter().any(|m| m.spec.name == "Zz Other"),
+            "the list follows the model"
+        );
         let d = card(&st);
-        assert_eq!(d.note, "Zz note", "edits survive a change to another material");
+        assert_eq!(
+            d.note, "Zz note",
+            "edits survive a change to another material"
+        );
         assert!(!d.conflict);
         assert!(d.changed(&st.list), "still a draft for the close question");
     }
@@ -1250,7 +1411,10 @@ mod tests {
         ed.undo();
         sync(&mut st, &ed);
         let d = card(&st);
-        assert!(!d.conflict, "an unedited card just shows the stored material");
+        assert!(
+            !d.conflict,
+            "an unedited card just shows the stored material"
+        );
         assert_eq!(d.color, color_of_named(&ed, "Zz Clean"));
     }
 
@@ -1277,12 +1441,19 @@ mod tests {
         assert_eq!(d.note, "Zz note", "nothing is dropped silently");
         assert_eq!(d.color, Some(0x11_22_33));
         WIN.with(|w| *w.borrow_mut() = st);
-        assert_eq!(draft_name().as_deref(), Some("Zz Mat"), "the close question still asks");
+        assert_eq!(
+            draft_name().as_deref(),
+            Some("Zz Mat"),
+            "the close question still asks"
+        );
         // the window draws the conflict note and its buttons
         WIN.with(|w| w.borrow_mut().open = true);
         let ctx = ddc_ui::theme::headless_ctx();
         let _ = ctx.run(egui::RawInput::default(), |c| window(c, &mut ed));
-        assert!(WIN.with(|w| card(&w.borrow()).conflict), "drawing does not answer it");
+        assert!(
+            WIN.with(|w| card(&w.borrow()).conflict),
+            "drawing does not answer it"
+        );
         WIN.with(|w| *w.borrow_mut() = Win::default());
     }
 
@@ -1325,14 +1496,21 @@ mod tests {
         sync(&mut st, &ed);
         assert!(card(&st).conflict, "the material went away under the edits");
         reload_card(&mut st, &ed);
-        assert!(st.draft.is_none(), "Reload of a removed material closes the card");
+        assert!(
+            st.draft.is_none(),
+            "Reload of a removed material closes the card"
+        );
     }
 
     #[test]
     fn conflict_strings_exist_in_both_languages() {
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
             let c = ddc_ui::Catalog::new(lang);
-            for k in ["materials.mat.conflict", "materials.mat.keep", "materials.mat.reload"] {
+            for k in [
+                "materials.mat.conflict",
+                "materials.mat.keep",
+                "materials.mat.reload",
+            ] {
                 assert_ne!(c.t(k), k, "missing {k}");
             }
         }
@@ -1341,7 +1519,10 @@ mod tests {
     /// The note stored for `name`.
     fn note_of(ed: &Editor, name: &str) -> String {
         let all = ed.model.materials().unwrap();
-        all.iter().find(|m| m.spec.name == name).map(|m| m.spec.note.clone()).unwrap_or_default()
+        all.iter()
+            .find(|m| m.spec.name == name)
+            .map(|m| m.spec.note.clone())
+            .unwrap_or_default()
     }
 
     #[test]
@@ -1350,10 +1531,19 @@ mod tests {
         let st = conflicted(&mut ed);
         WIN.with(|w| *w.borrow_mut() = st);
         let rev = ed.revision;
-        assert!(!save_drafts(&mut ed), "Save from the close question stops on the conflict");
+        assert!(
+            !save_drafts(&mut ed),
+            "Save from the close question stops on the conflict"
+        );
         assert_eq!(ed.revision, rev);
-        assert!(note_of(&ed, "Zz Mat").is_empty(), "nothing written over the change");
-        assert!(WIN.with(|w| w.borrow().open && card(&w.borrow()).conflict), "shown first");
+        assert!(
+            note_of(&ed, "Zz Mat").is_empty(),
+            "nothing written over the change"
+        );
+        assert!(
+            WIN.with(|w| w.borrow().open && card(&w.borrow()).conflict),
+            "shown first"
+        );
         assert_eq!(draft_name().as_deref(), Some("Zz Mat"), "edits kept");
         // Keep my edits answers it: Save then writes the card
         WIN.with(|w| keep_mine(&mut w.borrow_mut()));
@@ -1396,7 +1586,10 @@ mod tests {
         let _ = ctx.run(egui::RawInput::default(), |c| window(c, &mut ed));
         WIN.with(|w| {
             let st = w.borrow();
-            assert!(st.list.iter().any(|m| m.spec.name == "Zz Other"), "keyed on cache_key");
+            assert!(
+                st.list.iter().any(|m| m.spec.name == "Zz Other"),
+                "keyed on cache_key"
+            );
             assert_eq!(card(&st).note, "Zz note");
         });
         WIN.with(|w| *w.borrow_mut() = Win::default());
@@ -1406,7 +1599,10 @@ mod tests {
     fn hatch_options_keep_library_and_unknown_values() {
         let lib = vec!["Zz Lib".to_string()];
         let o = hatch_options(MATERIAL_HATCHES[0], &lib);
-        assert_eq!(o.len(), MATERIAL_HATCHES.len() + ddc_model::material_hatch::EXTRA_HATCHES.len() + 1);
+        assert_eq!(
+            o.len(),
+            MATERIAL_HATCHES.len() + ddc_model::material_hatch::EXTRA_HATCHES.len() + 1
+        );
         assert!(o.iter().any(|x| x.0 == format!("{LIB_HATCH_PREFIX}Zz Lib")));
         let o = hatch_options("lib:gone", &lib);
         assert_eq!(o.last().unwrap().0, "lib:gone");

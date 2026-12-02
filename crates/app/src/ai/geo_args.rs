@@ -13,9 +13,7 @@ use std::sync::OnceLock;
 
 fn schema() -> &'static J {
     static S: OnceLock<J> = OnceLock::new();
-    S.get_or_init(|| {
-        serde_json::to_value(schemars::schema_for!(GeoOp)).unwrap_or(J::Null)
-    })
+    S.get_or_init(|| serde_json::to_value(schemars::schema_for!(GeoOp)).unwrap_or(J::Null))
 }
 
 fn resolve<'a>(root: &'a J, s: &'a J) -> (&'a J, Option<&'a str>) {
@@ -62,7 +60,11 @@ fn enum_values(root: &J, s: &J) -> Vec<String> {
 fn tag_of<'a>(variant: &'a J) -> Option<(&'a str, &'a str)> {
     props(variant)?.iter().find_map(|(k, p)| {
         let e = p.get("enum")?.as_array()?;
-        if e.len() == 1 { Some((k.as_str(), e[0].as_str()?)) } else { None }
+        if e.len() == 1 {
+            Some((k.as_str(), e[0].as_str()?))
+        } else {
+            None
+        }
     })
 }
 
@@ -111,7 +113,10 @@ fn quantity(s: &str) -> Option<(f64, String)> {
 
 fn number(v: &J) -> Option<f64> {
     // num-lint: a model's argument text; either decimal mark is read
-    v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().replace(',', ".").parse().ok()))
+    v.as_f64().or_else(|| {
+        v.as_str()
+            .and_then(|s| s.trim().replace(',', ".").parse().ok())
+    })
 }
 
 /// A length component as (metres-or-unit value, unit) from a number, a quantity string or
@@ -153,9 +158,14 @@ fn unify(parts: &[(f64, Option<String>)], default: Option<&str>) -> Option<(Vec<
 
 /// `"0,0,3"`, `"0 0 3 m"`, `"(0; 0; 3) mm"` -> numbers and an optional unit.
 fn list_of(s: &str) -> Option<(Vec<f64>, Option<String>)> {
-    let t = s.trim().trim_matches(|c| c == '(' || c == ')' || c == '[' || c == ']');
+    let t = s
+        .trim()
+        .trim_matches(|c| c == '(' || c == ')' || c == '[' || c == ']');
     let (nums, unit) = match t.find(|c: char| c.is_alphabetic()) {
-        Some(i) => (t[..i].trim().trim_end_matches(|c| c == ')' || c == ']'), Some(unit_alias(&t[i..]))),
+        Some(i) => (
+            t[..i].trim().trim_end_matches(|c| c == ')' || c == ']'),
+            Some(unit_alias(&t[i..])),
+        ),
         None => (t, None),
     };
     let sep = if nums.contains(';') {
@@ -194,8 +204,10 @@ fn point(v: &J, names: &[&str], default: Option<&str>) -> Option<J> {
             n.into_iter().map(|x| (x, u.clone())).collect()
         }
         J::Object(o) => {
-            let mut p: Vec<(f64, Option<String>)> =
-                names.iter().map(|k| component(o.get(*k)?)).collect::<Option<_>>()?;
+            let mut p: Vec<(f64, Option<String>)> = names
+                .iter()
+                .map(|k| component(o.get(*k)?))
+                .collect::<Option<_>>()?;
             if let Some(u) = o.get("unit").and_then(|u| u.as_str()) {
                 let u = unit_alias(u);
                 for c in &mut p {
@@ -227,7 +239,10 @@ fn dir(v: &J) -> Option<J> {
             "-z" => vec![0.0, 0.0, -1.0],
             _ => list_of(s)?.0,
         },
-        J::Object(o) => ["x", "y", "z"].iter().map(|k| number(o.get(*k)?)).collect::<Option<_>>()?,
+        J::Object(o) => ["x", "y", "z"]
+            .iter()
+            .map(|k| number(o.get(*k)?))
+            .collect::<Option<_>>()?,
         _ => return None,
     };
     (n.len() == 3).then(|| json!({"x": n[0], "y": n[1], "z": n[2]}))
@@ -237,9 +252,14 @@ fn measure(v: &J, units: &[String], default: Option<&str>) -> Option<J> {
     let (x, u) = component(v)?;
     let unit = match u {
         Some(u) => u,
-        None => default.filter(|d| units.iter().any(|x| x == d))?.to_string(),
+        None => default
+            .filter(|d| units.iter().any(|x| x == d))?
+            .to_string(),
     };
-    units.iter().any(|x| *x == unit).then(|| json!({"v": x, "unit": unit}))
+    units
+        .iter()
+        .any(|x| *x == unit)
+        .then(|| json!({"v": x, "unit": unit}))
 }
 
 fn has(s: &J, keys: &[&str]) -> bool {
@@ -250,7 +270,9 @@ fn walk(v: &mut J, s: &J, root: &J, default: Option<&str>) {
     let (s, name) = resolve(root, s);
     if let Some(any) = s.get("anyOf").and_then(|a| a.as_array()) {
         // Option<T>: the non-null branch.
-        let mut live = any.iter().filter(|b| b.get("type").and_then(|t| t.as_str()) != Some("null"));
+        let mut live = any
+            .iter()
+            .filter(|b| b.get("type").and_then(|t| t.as_str()) != Some("null"));
         if let (Some(b), None) = (live.next(), live.next()) {
             if !v.is_null() {
                 walk(v, b, root, default);
@@ -263,7 +285,9 @@ fn walk(v: &mut J, s: &J, root: &J, default: Option<&str>) {
         return;
     }
     if has(s, &["v", "unit"]) {
-        let units = props(s).map(|p| enum_values(root, &p["unit"])).unwrap_or_default();
+        let units = props(s)
+            .map(|p| enum_values(root, &p["unit"]))
+            .unwrap_or_default();
         if let Some(m) = measure(v, &units, default) {
             *v = m;
         }
@@ -293,7 +317,10 @@ fn walk(v: &mut J, s: &J, root: &J, default: Option<&str>) {
         }
     } else if let Some(x) = v.as_str().map(str::to_string) {
         let vals = enum_values(root, s);
-        if let Some(m) = vals.iter().find(|e| e.eq_ignore_ascii_case(x.trim()) && **e != x) {
+        if let Some(m) = vals
+            .iter()
+            .find(|e| e.eq_ignore_ascii_case(x.trim()) && **e != x)
+        {
             *v = json!(m);
         }
     }
@@ -311,7 +338,10 @@ fn pick_variant(v: &mut J, s: &J, name: Option<&str>, root: &J, default: Option<
     let tags: Vec<(&J, (&str, &str))> = vs.iter().filter_map(|x| Some((*x, tag_of(x)?))).collect();
     let chosen = match tags.first().map(|t| t.1 .0) {
         Some(key) => match o.get(key).and_then(|t| t.as_str()) {
-            Some(t) => tags.iter().find(|(_, (_, val))| val.eq_ignore_ascii_case(t)).map(|t| (t.0, key, t.1 .1)),
+            Some(t) => tags
+                .iter()
+                .find(|(_, (_, val))| val.eq_ignore_ascii_case(t))
+                .map(|t| (t.0, key, t.1 .1)),
             None => {
                 // No tag: the one variant that holds every key given and every required key.
                 let fits: Vec<_> = tags
@@ -320,7 +350,11 @@ fn pick_variant(v: &mut J, s: &J, name: Option<&str>, root: &J, default: Option<
                         let p = props(x);
                         let req = x.get("required").and_then(|r| r.as_array());
                         o.keys().all(|k| p.is_some_and(|p| p.contains_key(k)))
-                            && req.into_iter().flatten().filter_map(|r| r.as_str()).all(|r| r == *tk || o.contains_key(r))
+                            && req
+                                .into_iter()
+                                .flatten()
+                                .filter_map(|r| r.as_str())
+                                .all(|r| r == *tk || o.contains_key(r))
                     })
                     .collect();
                 (fits.len() == 1).then(|| (fits[0].0, key, fits[0].1 .1))
@@ -328,7 +362,9 @@ fn pick_variant(v: &mut J, s: &J, name: Option<&str>, root: &J, default: Option<
         },
         None => None,
     };
-    let Some((variant, key, val)) = chosen else { return };
+    let Some((variant, key, val)) = chosen else {
+        return;
+    };
     if let Some(o) = v.as_object_mut() {
         o.insert(key.to_string(), json!(val));
         if let Some(p) = props(variant) {
@@ -404,7 +440,8 @@ mod tests {
         normalize(&mut o);
         assert_eq!(o["thickness"], 300);
         assert_eq!(o["target"]["by"], "id");
-        let mut o = json!({"action": "thicken", "target": "wall:5", "thickness": 300, "unit": "mm"});
+        let mut o =
+            json!({"action": "thicken", "target": "wall:5", "thickness": 300, "unit": "mm"});
         normalize(&mut o);
         assert_eq!(o["thickness"], json!({"v": 300.0, "unit": "mm"}));
         assert!(o.get("unit").is_none());
@@ -419,12 +456,18 @@ mod tests {
         let ops = super::super::geo_tools::geo_ops(0, &[op]).expect("natural args parse");
         assert_eq!(ops.len(), 1);
         // geo_args leaves a bare number alone; create_geometry then reads it as metres (geo_shape)
-        let form = |r: J| json!({"action": "solid", "name": "brace", "form": {
-            "profile": {"shape": "circle", "r": r}, "start": 0, "end": 4}});
-        let bare = super::super::geo_tools::geo_ops(0, &[form(json!(0.05))]).expect("bare = metres");
+        let form = |r: J| {
+            json!({"action": "solid", "name": "brace", "form": {
+            "profile": {"shape": "circle", "r": r}, "start": 0, "end": 4}})
+        };
+        let bare =
+            super::super::geo_tools::geo_ops(0, &[form(json!(0.05))]).expect("bare = metres");
         let unit = super::super::geo_tools::geo_ops(0, &[form(json!("0.05 m"))]).unwrap();
         assert_eq!(format!("{bare:?}"), format!("{unit:?}"));
         let bad = json!({"action": "solid", "form": {"profile": {"shape": "circle", "r": 50}}});
-        assert!(super::super::geo_tools::geo_ops(0, &[bad]).is_err(), "no end: refused");
+        assert!(
+            super::super::geo_tools::geo_ops(0, &[bad]).is_err(),
+            "no end: refused"
+        );
     }
 }

@@ -5,7 +5,9 @@
 //! (`sizes_typical`).
 
 use super::case::{GeomO, QtyO, QueryO, ReceiptO};
-use super::oracle::{in_range, no_capability, num, range_text, result, EvalCx, Oracle, OracleResult};
+use super::oracle::{
+    in_range, no_capability, num, range_text, result, EvalCx, Oracle, OracleResult,
+};
 
 pub struct Query(pub QueryO);
 
@@ -19,7 +21,12 @@ impl Oracle for Query {
         match crate::query::parse(&self.0.q) {
             Ok(q) => {
                 let n = crate::query::eval(cx.ed, &q).len();
-                result(&self.name(), exp, format!("{n} element(s)"), in_range(n as f64, self.0.min, self.0.max))
+                result(
+                    &self.name(),
+                    exp,
+                    format!("{n} element(s)"),
+                    in_range(n as f64, self.0.min, self.0.max),
+                )
             }
             Err(e) => no_capability(&self.name(), exp, &format!("query does not parse: {e}")),
         }
@@ -62,22 +69,43 @@ impl Oracle for Qty {
         let tol = self.0.tol.unwrap_or(0.1);
         let exp = format!("{} within {:.0} %", self.0.value, tol * 100.0);
         if self.0.level.is_some() {
-            return no_capability(&self.name(), exp, "per-level totals are not read by this oracle");
+            return no_capability(
+                &self.name(),
+                exp,
+                "per-level totals are not read by this oracle",
+            );
         }
         let t = match cx.ed.model.model_totals() {
             Ok(t) => t,
             Err(e) => return no_capability(&self.name(), exp, &format!("takeoff failed: {e:?}")),
         };
         match total(&t, &self.0.key) {
-            Some(x) => result(&self.name(), exp, format!("{x:.2}"), within(x, self.0.value, tol)),
-            None => no_capability(&self.name(), exp, &format!("unknown takeoff key {}", self.0.key)),
+            Some(x) => result(
+                &self.name(),
+                exp,
+                format!("{x:.2}"),
+                within(x, self.0.value, tol),
+            ),
+            None => no_capability(
+                &self.name(),
+                exp,
+                &format!("unknown takeoff key {}", self.0.key),
+            ),
         }
     }
 }
 
 /// Network check issues that are about sizes, flows and slopes: guidance, not errors.
 pub fn sizing_key(key: &str) -> bool {
-    ["undersized", "overflow", "overload", "port_size", "slope_low"].iter().any(|k| key.contains(k))
+    [
+        "undersized",
+        "overflow",
+        "overload",
+        "port_size",
+        "slope_low",
+    ]
+    .iter()
+    .any(|k| key.contains(k))
 }
 
 pub fn build_geom(g: &GeomO) -> Option<Box<dyn Oracle>> {
@@ -98,11 +126,16 @@ impl Oracle for Sizes {
     }
 
     fn check(&self, cx: &EvalCx) -> OracleResult {
-        let (share_max, err_max) = (num(&self.0.p, "share_max").unwrap_or(0.25), num(&self.0.p, "errors_max").unwrap_or(0.0));
+        let (share_max, err_max) = (
+            num(&self.0.p, "share_max").unwrap_or(0.25),
+            num(&self.0.p, "errors_max").unwrap_or(0.0),
+        );
         let exp = format!("sizing notes <= {share_max} of runs, errors <= {err_max}");
         let systems = match cx.ed.model.mep_check_all() {
             Ok(s) => s,
-            Err(e) => return no_capability(&self.name(), exp, &format!("network check failed: {e:?}")),
+            Err(e) => {
+                return no_capability(&self.name(), exp, &format!("network check failed: {e:?}"))
+            }
         };
         let runs: usize = systems.iter().map(|s| s.runs.len()).sum();
         let (mut notes, mut errors) = (0usize, 0usize);
@@ -114,11 +147,22 @@ impl Oracle for Sizes {
             }
         }
         if runs == 0 {
-            return result(&self.name(), exp, format!("no runs in {} system(s)", systems.len()), false);
+            return result(
+                &self.name(),
+                exp,
+                format!("no runs in {} system(s)", systems.len()),
+                false,
+            );
         }
         let share = notes as f64 / runs as f64;
-        let shown = format!("{notes} sizing note(s) over {runs} run(s) ({share:.3}), {errors} error(s)");
-        result(&self.name(), exp, shown, share <= share_max + 1e-9 && errors as f64 <= err_max)
+        let shown =
+            format!("{notes} sizing note(s) over {runs} run(s) ({share:.3}), {errors} error(s)");
+        result(
+            &self.name(),
+            exp,
+            shown,
+            share <= share_max + 1e-9 && errors as f64 <= err_max,
+        )
     }
 }
 
@@ -132,7 +176,11 @@ impl Oracle for Receipts {
     fn check(&self, cx: &EvalCx) -> OracleResult {
         let exp = range_text(self.0.min, self.0.max);
         if cx.receipts.is_empty() {
-            return no_capability(&self.name(), exp, "no plan was applied, so there is no receipt");
+            return no_capability(
+                &self.name(),
+                exp,
+                "no plan was applied, so there is no receipt",
+            );
         }
         let f = self.0.field.as_str();
         let v: f64 = match f {
@@ -142,13 +190,24 @@ impl Oracle for Receipts {
             "blocked" => cx.receipts.iter().filter(|r| r.blocked.is_some()).count() as f64,
             _ => {
                 if let Some(c) = f.strip_prefix("ifc:") {
-                    cx.receipts.iter().flat_map(|r| r.ifc.iter()).filter(|(k, _)| k == c).map(|(_, n)| *n as f64).sum()
+                    cx.receipts
+                        .iter()
+                        .flat_map(|r| r.ifc.iter())
+                        .filter(|(k, _)| k == c)
+                        .map(|(_, n)| *n as f64)
+                        .sum()
                 } else if let Some(k) = f.strip_prefix("qty:") {
                     // `qty:key` sums every level; `qty:key@3` only the deltas of level 3
                     let (key, lv) = match k.split_once('@') {
                         Some((key, l)) => match l.parse::<i64>() {
                             Ok(l) => (key, Some(l)),
-                            Err(_) => return no_capability(&self.name(), exp, &format!("bad level in {f}")),
+                            Err(_) => {
+                                return no_capability(
+                                    &self.name(),
+                                    exp,
+                                    &format!("bad level in {f}"),
+                                )
+                            }
                         },
                         None => (k, None),
                     };
@@ -163,7 +222,12 @@ impl Oracle for Receipts {
                 }
             }
         };
-        result(&self.name(), exp, format!("{v:.2} over {} receipt(s)", cx.receipts.len()), in_range(v, self.0.min, self.0.max))
+        result(
+            &self.name(),
+            exp,
+            format!("{v:.2} over {} receipt(s)", cx.receipts.len()),
+            in_range(v, self.0.min, self.0.max),
+        )
     }
 }
 
@@ -201,10 +265,13 @@ fn strip_comments(text: &str) -> String {
 pub fn step_problem(text: &str) -> Result<usize, String> {
     let text = strip_comments(text);
     let start = text.find("DATA;").ok_or("no DATA section")? + 5;
-    let end = text[start..].find("ENDSEC;").map_or(text.len(), |e| start + e);
+    let end = text[start..]
+        .find("ENDSEC;")
+        .map_or(text.len(), |e| start + e);
     let (mut line, mut depth) = (1 + text[..start].matches('\n').count(), 0i32);
     let (mut in_str, mut prev, mut open_at) = (false, ' ', line);
-    let (mut defs, mut refs): (std::collections::HashSet<String>, Vec<(String, usize)>) = (Default::default(), vec![]);
+    let (mut defs, mut refs): (std::collections::HashSet<String>, Vec<(String, usize)>) =
+        (Default::default(), vec![]);
     let (mut at_start, mut entities) = (true, 0usize);
     let body: Vec<char> = text[start..end].chars().collect();
     let mut i = 0;
@@ -256,7 +323,9 @@ pub fn step_problem(text: &str) -> Result<usize, String> {
                     return Err(format!("line {line}: unexpected ')'"));
                 }
             }
-            ',' if prev == ',' || prev == '(' => return Err(format!("line {line}: unexpected ','")),
+            ',' if prev == ',' || prev == '(' => {
+                return Err(format!("line {line}: unexpected ','"))
+            }
             ';' => {
                 if depth != 0 {
                     return Err(format!("line {open_at}: statement ends inside a list"));
@@ -294,10 +363,19 @@ impl Oracle for IfcWellformed {
     fn check(&self, cx: &EvalCx) -> OracleResult {
         let exp = "the exported STEP reads back".to_string();
         let Some(t) = cx.ifc else {
-            return no_capability(&self.name(), exp, "the case has no [oracle.ifc], so nothing was exported");
+            return no_capability(
+                &self.name(),
+                exp,
+                "the case has no [oracle.ifc], so nothing was exported",
+            );
         };
         match step_problem(t) {
-            Ok(n) => result(&self.name(), exp, format!("{n} statements, none malformed"), n > 0),
+            Ok(n) => result(
+                &self.name(),
+                exp,
+                format!("{n} statements, none malformed"),
+                n > 0,
+            ),
             Err(e) => result(&self.name(), exp, e, false),
         }
     }

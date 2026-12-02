@@ -309,9 +309,15 @@ fn fixture(ed: &mut Editor) -> Result<Fx, String> {
         m.add_stair(&StairSpec::straight(l1, l2, (10.0, 0.0), 3.0))
             .map(drop),
     );
-    note("railing", m.add_railing(&railing_spec(&mut r, &fx)).map(drop));
+    note(
+        "railing",
+        m.add_railing(&railing_spec(&mut r, &fx)).map(drop),
+    );
     note("mass", m.add_mass(&mass_spec(&mut r, &fx)).map(drop));
-    note("curtain", m.add_curtain_wall(&cw_spec(&mut r, &fx)).map(drop));
+    note(
+        "curtain",
+        m.add_curtain_wall(&cw_spec(&mut r, &fx)).map(drop),
+    );
     note("grid", m.add_grid(&grid_spec(&mut r)).map(drop));
     if let Some(run) = mep_run(&mut r, m, &fx) {
         note("mep run", m.add_mep_run(&run).map(drop));
@@ -1088,7 +1094,11 @@ fn quantity_problems(m: &Model) -> Vec<String> {
                     |r| r.get(0),
                 )
                 .unwrap_or(0);
-            let chords = if arcs > 0 { q.perimeter * ddc_geom::arc::CHORD_SAG } else { 0.0 };
+            let chords = if arcs > 0 {
+                q.perimeter * ddc_geom::arc::CHORD_SAG
+            } else {
+                0.0
+            };
             let ok = q.area.is_finite()
                 && q.perimeter.is_finite()
                 && q.volume.is_finite()
@@ -1141,7 +1151,11 @@ fn openings_above_top(m: &Model) -> std::collections::BTreeSet<i64> {
         return Default::default();
     };
     let rows = st.query_map([], |r| {
-        Ok((r.get::<_, i64>(0)?, [r.get::<_, f64>(1)?, r.get(2)?, r.get(3)?, r.get(4)?], r.get::<_, String>(5)?))
+        Ok((
+            r.get::<_, i64>(0)?,
+            [r.get::<_, f64>(1)?, r.get(2)?, r.get(3)?, r.get(4)?],
+            r.get::<_, String>(5)?,
+        ))
     });
     let mut out = std::collections::BTreeSet::new();
     for (id, [along, width, sill, height], text) in rows.into_iter().flatten().flatten() {
@@ -1157,12 +1171,23 @@ fn openings_above_top(m: &Model) -> std::collections::BTreeSet<i64> {
 
 /// Integrity issues as `(table, id, problem)` that fail the oracle: any issue except an opening
 /// above the top that `above` names, and every opening of `above` the report misses.
-fn integrity_problems(iss: &[(String, i64, String)], above: &std::collections::BTreeSet<i64>) -> Vec<String> {
-    let flagged = |(t, id, p): &(String, i64, String)| t == "opening" && p.starts_with(ABOVE_TOP) && above.contains(id);
-    let mut out: Vec<String> = iss.iter().filter(|i| !flagged(i)).map(|i| format!("{i:?}")).collect();
+fn integrity_problems(
+    iss: &[(String, i64, String)],
+    above: &std::collections::BTreeSet<i64>,
+) -> Vec<String> {
+    let flagged = |(t, id, p): &(String, i64, String)| {
+        t == "opening" && p.starts_with(ABOVE_TOP) && above.contains(id)
+    };
+    let mut out: Vec<String> = iss
+        .iter()
+        .filter(|i| !flagged(i))
+        .map(|i| format!("{i:?}"))
+        .collect();
     for id in above {
         if !iss.iter().any(|i| flagged(i) && i.1 == *id) {
-            out.push(format!("opening {id} is above its wall top but not reported"));
+            out.push(format!(
+                "opening {id} is above its wall top but not reported"
+            ));
         }
     }
     out
@@ -1349,10 +1374,17 @@ impl Sess {
     fn history_matches(&self) -> Result<(), String> {
         let (u, r) = (self.pos > 0, self.pos + 1 < self.states.len());
         if self.ed.can_undo() != u {
-            return Err(format!("can_undo is {} but {} steps are done", !u, self.pos));
+            return Err(format!(
+                "can_undo is {} but {} steps are done",
+                !u, self.pos
+            ));
         }
         if self.ed.can_redo() != r {
-            return Err(format!("can_redo is {} but {} steps are undone", !r, self.states.len() - 1 - self.pos));
+            return Err(format!(
+                "can_redo is {} but {} steps are undone",
+                !r,
+                self.states.len() - 1 - self.pos
+            ));
         }
         Ok(())
     }
@@ -1388,7 +1420,11 @@ impl Sess {
             .map_err(|e| format!("snapshot_to: {e}"))?;
         let r = Model::open(p.to_str().ok_or("temp path is not UTF-8")?)
             .map_err(|e| format!("reopen: {e}"))?;
-        same(&without_added_materials(ec::dump_data(&r), &data), &data, "save then reopen")?;
+        same(
+            &without_added_materials(ec::dump_data(&r), &data),
+            &data,
+            "save then reopen",
+        )?;
         if ec::journal_len(&r) != jlen {
             return Err(format!(
                 "reopen: journal has {} entries, was {jlen}",
@@ -1489,7 +1525,11 @@ impl Sess {
         if a != b {
             return Err("IFC export is not deterministic".into());
         }
-        same(&snap(&self.ed.model), &before, "IFC export changed the model")
+        same(
+            &snap(&self.ed.model),
+            &before,
+            "IFC export changed the model",
+        )
     }
 
     fn finish(&mut self) -> Result<(), String> {
@@ -1639,11 +1679,29 @@ fn env_num(name: &str, default: u64) -> u64 {
 #[test]
 fn an_unreported_opening_above_the_top_fails_the_oracle() {
     let above: std::collections::BTreeSet<i64> = [7].into();
-    let flag = |id: i64| ("opening".to_string(), id, format!("{ABOVE_TOP} (2.100 > 0.062): only the part under the top is cut"));
+    let flag = |id: i64| {
+        (
+            "opening".to_string(),
+            id,
+            format!("{ABOVE_TOP} (2.100 > 0.062): only the part under the top is cut"),
+        )
+    };
     assert!(integrity_problems(&[flag(7)], &above).is_empty());
-    assert_eq!(integrity_problems(&[], &above).len(), 1, "unreported opening passed");
-    assert_eq!(integrity_problems(&[flag(8)], &above).len(), 2, "a wrong opening reported");
-    assert_eq!(integrity_problems(&[flag(7)], &Default::default()).len(), 1, "a false report passed");
+    assert_eq!(
+        integrity_problems(&[], &above).len(),
+        1,
+        "unreported opening passed"
+    );
+    assert_eq!(
+        integrity_problems(&[flag(8)], &above).len(),
+        2,
+        "a wrong opening reported"
+    );
+    assert_eq!(
+        integrity_problems(&[flag(7)], &Default::default()).len(),
+        1,
+        "a false report passed"
+    );
     let other = ("wall".to_string(), 3, "zero length".to_string());
     assert_eq!(integrity_problems(&[flag(7), other], &above).len(), 1);
 }
@@ -1737,5 +1795,9 @@ fn e2e_property_night() {
             );
         }
     }
-    assert!(failure.is_none(), "{}", failure.map(|f| f.1).unwrap_or_default());
+    assert!(
+        failure.is_none(),
+        "{}",
+        failure.map(|f| f.1).unwrap_or_default()
+    );
 }

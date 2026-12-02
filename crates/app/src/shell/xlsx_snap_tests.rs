@@ -11,7 +11,7 @@ use super::super::xlsx_job::{ApplyTail, Outcome};
 use super::super::xlsx_load::XlsxLoad;
 use super::{
     apply_begin, apply_finish, apply_preview, check_slot, collapsed_reason, demo_book, Applied,
-    XlsxPreview, Reloaded,
+    Reloaded, XlsxPreview,
 };
 use crate::editor::{Editor, OpFn};
 use crate::xl_text::Lang;
@@ -21,7 +21,13 @@ fn editor() -> Editor {
     let lv = ed.level;
     let t = ed
         .model
-        .add_wall_type("ext", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.25 }])
+        .add_wall_type(
+            "ext",
+            &[ddc_model::LayerSpec {
+                material: "brick".into(),
+                thickness: 0.25,
+            }],
+        )
         .unwrap();
     let p = [(0., 0.), (6., 0.), (6., 4.), (0., 4.)];
     for k in 0..4 {
@@ -53,7 +59,11 @@ fn edited_book(ed: &Editor, d: &Path) -> PathBuf {
     let fams = crate::elem::sheets::families();
     xlsx::export_xlsx_families(&ed.model, &src, xlsx::Units::Metric, &fams).unwrap();
     let dst = d.join("edited.xlsx");
-    let first = ed.model.sql().query_row("SELECT min(id) FROM wall", [], |r| r.get(0)).unwrap();
+    let first = ed
+        .model
+        .sql()
+        .query_row("SELECT min(id) FROM wall", [], |r| r.get(0))
+        .unwrap();
     xlsx::patch_cell(&src, &dst, "Walls", first, "height [m]", 4.0).unwrap();
     dst
 }
@@ -66,13 +76,22 @@ fn preview(ed: &mut Editor, book: &Path) -> XlsxPreview {
 }
 
 fn heights(ed: &Editor) -> Vec<f64> {
-    let mut st = ed.model.sql().prepare("SELECT height FROM wall ORDER BY id").unwrap();
-    st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    let mut st = ed
+        .model
+        .sql()
+        .prepare("SELECT height FROM wall ORDER BY id")
+        .unwrap();
+    st.query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
 }
 
 fn add_level(ed: &mut Editor, name: &'static str) {
-    ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| m.add_level(name, 6.0).map(|_| ()))))
-        .unwrap();
+    ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| {
+        m.add_level(name, 6.0).map(|_| ())
+    })))
+    .unwrap();
 }
 
 fn apply(ed: &mut Editor, pv: &mut XlsxPreview) -> Result<Applied, String> {
@@ -83,10 +102,18 @@ fn apply(ed: &mut Editor, pv: &mut XlsxPreview) -> Result<Applied, String> {
 fn stale_then_done(ed: &mut Editor, pv: &mut XlsxPreview) {
     let before = heights(ed);
     let top = ed.model.op_top().unwrap();
-    assert_eq!(apply(ed, pv), Ok(Applied::Stale), "the report came from another model state");
+    assert_eq!(
+        apply(ed, pv),
+        Ok(Applied::Stale),
+        "the report came from another model state"
+    );
     assert_eq!(heights(ed), before);
     assert_eq!(ed.model.op_top().unwrap(), top);
-    assert_eq!(pv.rev, ed.content_snap(), "read again: the next Apply passes");
+    assert_eq!(
+        pv.rev,
+        ed.content_snap(),
+        "read again: the next Apply passes"
+    );
     assert!(matches!(apply(ed, pv), Ok(Applied::Done { .. })));
     assert!((heights(ed)[0] - 4.0).abs() < 1e-9);
 }
@@ -109,10 +136,16 @@ fn reload_and_settings_do_not_make_a_preview_stale() {
     let mut pv = preview(&mut ed, &book);
     let rev = ed.revision;
     ed.reload().unwrap();
-    assert!(ed.revision > rev, "the view reloaded, the content did not move");
+    assert!(
+        ed.revision > rev,
+        "the view reloaded, the content did not move"
+    );
     ed.model
         .sql()
-        .execute("INSERT OR REPLACE INTO meta(key,value) VALUES('pref:r93d','1')", [])
+        .execute(
+            "INSERT OR REPLACE INTO meta(key,value) VALUES('pref:r93d','1')",
+            [],
+        )
         .unwrap();
     assert_eq!(pv.rev, ed.content_snap());
     assert!(matches!(apply(&mut ed, &mut pv), Ok(Applied::Done { .. })));
@@ -173,7 +206,11 @@ fn meta_only_step_undone_back_to_the_preview_applies() {
     save_filter(&mut ed);
     assert_ne!(pv.rev, ed.content_snap());
     ed.undo();
-    assert_eq!(ed.model.saved_filters().unwrap(), filters, "the settings came back too");
+    assert_eq!(
+        ed.model.saved_filters().unwrap(),
+        filters,
+        "the settings came back too"
+    );
     assert_eq!(pv.rev, ed.content_snap(), "the same state, the same mark");
     assert!(matches!(apply(&mut ed, &mut pv), Ok(Applied::Done { .. })));
     assert!((heights(&ed)[0] - 4.0).abs() < 1e-9);
@@ -213,7 +250,10 @@ fn meta_only_step_undone_and_redone_to_the_preview_is_stale() {
     let mut pv = preview(&mut ed, &book);
     ed.undo();
     ed.redo();
-    assert_eq!(ed.model.saved_filters().unwrap(), Some(vec![FILTER.to_string()]));
+    assert_eq!(
+        ed.model.saved_filters().unwrap(),
+        Some(vec![FILTER.to_string()])
+    );
     stale_then_done(&mut ed, &mut pv);
 }
 
@@ -252,7 +292,11 @@ fn failed_read_never_lets_the_old_report_through() {
     assert_eq!(heights(&ed), before);
     assert_eq!(ed.model.op_top().unwrap(), top);
     std::fs::write(&book, good).unwrap();
-    assert_eq!(apply(&mut ed, &mut pv), Ok(Applied::Stale), "the book is read first");
+    assert_eq!(
+        apply(&mut ed, &mut pv),
+        Ok(Applied::Stale),
+        "the book is read first"
+    );
     assert!(pv.error.is_none());
     assert_eq!(pv.rev, ed.content_snap());
     assert!(matches!(apply(&mut ed, &mut pv), Ok(Applied::Done { .. })));
@@ -265,7 +309,11 @@ fn blocking_items_open_the_disclosure_for_each_report() {
     let (a, b) = (Path::new("a.xlsx"), Path::new("b.xlsx"));
     let (quiet, closed) = check_slot(a, 1, false);
     assert!(!closed);
-    assert_eq!(quiet, check_slot(b, 2, false).0, "one choice for quiet items");
+    assert_eq!(
+        quiet,
+        check_slot(b, 2, false).0,
+        "one choice for quiet items"
+    );
     let (block, open) = check_slot(a, 1, true);
     assert!(open);
     assert_ne!(block, quiet);
@@ -276,9 +324,21 @@ fn blocking_items_open_the_disclosure_for_each_report() {
 #[test]
 fn closed_disclosure_still_names_what_blocks_apply() {
     assert_eq!(collapsed_reason(true, false, Some("why")), Some("why"));
-    assert_eq!(collapsed_reason(true, true, Some("why")), None, "the items are on screen");
-    assert_eq!(collapsed_reason(false, false, Some("why")), None, "the footer says it");
-    assert_eq!(collapsed_reason(true, false, None), None, "ticked: nothing blocks");
+    assert_eq!(
+        collapsed_reason(true, true, Some("why")),
+        None,
+        "the items are on screen"
+    );
+    assert_eq!(
+        collapsed_reason(false, false, Some("why")),
+        None,
+        "the footer says it"
+    );
+    assert_eq!(
+        collapsed_reason(true, false, None),
+        None,
+        "ticked: nothing blocks"
+    );
 }
 
 #[test]
@@ -348,12 +408,17 @@ fn re_export_finishing_after_the_model_changed_stays_stale() {
     let mut ed = editor();
     let book = edited_book(&ed, &d);
     let mut pv = preview(&mut ed, &book);
-    let opts = apply_begin(&mut ed, &mut pv, Lang::En).unwrap().expect("not stale");
+    let opts = apply_begin(&mut ed, &mut pv, Lang::En)
+        .unwrap()
+        .expect("not stale");
     let tail = opts.apply.clone().unwrap();
     let started = ed.content_snap();
     add_level(&mut ed, "During the job");
     apply_finish(started, &mut ed.model, &mut pv, &tail, &Outcome::Done);
-    assert_eq!(pv.rev, started, "no false fresh: the next Apply reads again");
+    assert_eq!(
+        pv.rev, started,
+        "no false fresh: the next Apply reads again"
+    );
     assert_ne!(pv.rev, ed.content_snap());
 }
 
@@ -367,7 +432,9 @@ fn own_bookkeeping_after_the_re_export_is_not_stale() {
     let mut pv = XlsxPreview::load(&mut ed.model, &book, false).unwrap();
     pv.rev = ed.content_snap();
     crate::shell::xlsx_no_base::confirm(&mut pv);
-    let opts = apply_begin(&mut ed, &mut pv, Lang::En).unwrap().expect("not stale");
+    let opts = apply_begin(&mut ed, &mut pv, Lang::En)
+        .unwrap()
+        .expect("not stale");
     let tail: ApplyTail = opts.apply.clone().unwrap();
     assert!(tail.created > 0);
     let started = ed.content_snap();

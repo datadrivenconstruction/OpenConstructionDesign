@@ -3,9 +3,7 @@
 //! Long tasks: status bar pill and the stage window. Under 0.3 s nothing shows, then the status
 //! bar with cancel; after 10 s, or on a click, the window with stages, remaining time, cancel.
 use super::EditorApp;
-use crate::jobs::{
-    calm_visible, stage_index, CalmIn, Ended, JobEnd, JobView, CALM_SHOW_AFTER,
-};
+use crate::jobs::{calm_visible, stage_index, CalmIn, Ended, JobEnd, JobView, CALM_SHOW_AFTER};
 use ddc_ui::theme::{layout, Role};
 use ddc_ui::widgets::{shell_kit, Button};
 use ddc_ui::{Catalog, Theme};
@@ -305,8 +303,10 @@ fn end_pill(
     let (r, resp) = ui.allocate_exact_size(g.size(), Sense::hover());
     ui.painter().galley(r.min, g, col);
     let tip = match &end.reason {
-        Some(why) => format!("{text}
-{why}"),
+        Some(why) => format!(
+            "{text}
+{why}"
+        ),
         None => text,
     };
     resp.on_hover_text(tip);
@@ -346,7 +346,12 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     let th = &app.sh.theme;
     let c = &app.sh.cat;
     let screen = ctx.screen_rect();
-    let canvas = app.chrome.tasks.canvas.filter(|r| r.is_positive()).unwrap_or(screen);
+    let canvas = app
+        .chrome
+        .tasks
+        .canvas
+        .filter(|r| r.is_positive())
+        .unwrap_or(screen);
     let room = canvas.width() - 2.0 * ddc_ui::theme::space::MD;
     let shown = crate::ui_kit::Dialog::hud(
         "ddc_task",
@@ -595,7 +600,10 @@ mod tests {
         assert!(c.step(1.0, Some(job(0.3, false)), None, false).is_some());
         // ends 0.1 s after the first shown frame: the done state stays to 0.6 s
         let d = c.step(1.1, None, None, false).expect("held state");
-        assert_eq!(d.fraction, 0.4, "no false 100 %: the outcome is unknown here");
+        assert_eq!(
+            d.fraction, 0.4,
+            "no false 100 %: the outcome is unknown here"
+        );
         assert!(!d.cancellable);
         assert_eq!(d.stage, "a");
         assert!(c.step(1.5, None, None, false).is_some());
@@ -654,7 +662,9 @@ mod tests {
         assert_eq!(e.retry, Some("file.save"));
         assert!(!v.cancellable && v.fraction < 1.0);
         // it outlasts the done hold, so Retry can be reached
-        assert!(c.step(3.0, None, None, false).is_some_and(|v| v.end.is_some()));
+        assert!(c
+            .step(3.0, None, None, false)
+            .is_some_and(|v| v.end.is_some()));
         assert!(c.step(10.0, None, None, false).is_none());
     }
 
@@ -686,7 +696,9 @@ mod tests {
     fn done_job_keeps_hold() {
         let mut c = Calm::default();
         assert!(c.step(1.0, Some(job(0.5, false)), None, false).is_some());
-        let v = c.step(1.7, None, Some(JobEnd::done()), false).expect("held");
+        let v = c
+            .step(1.7, None, Some(JobEnd::done()), false)
+            .expect("held");
         assert!(v.end.is_none(), "a finish carries no failure state");
         assert!(c.step(2.0, None, None, false).is_some());
         assert!(c.step(2.2, None, None, false).is_none());
@@ -700,10 +712,14 @@ mod tests {
             .step(1.1, None, Some(fail("e", Ended::Failed)), false)
             .is_some_and(|v| v.end.is_some()));
         // the retry runs: a live picture with no failed state
-        let v = c.step(2.0, Some(job(0.0, false)), None, false).expect("live");
+        let v = c
+            .step(2.0, Some(job(0.0, false)), None, false)
+            .expect("live");
         assert!(v.end.is_none() && v.cancellable);
         // and it finishes normally, with the usual short hold
-        let v = c.step(2.5, None, Some(JobEnd::done()), false).expect("held");
+        let v = c
+            .step(2.5, None, Some(JobEnd::done()), false)
+            .expect("held");
         assert!(v.end.is_none());
         assert!(c.step(5.0, None, None, false).is_none());
     }
@@ -748,7 +764,10 @@ mod tests {
         v.counts = (40, 100);
         v.eta = Some(75.0);
         let en = Catalog::new(ddc_ui::Lang::En);
-        assert_eq!(run_info(&en, &v), "Reading elements · 40 of 100 · about 2 min left");
+        assert_eq!(
+            run_info(&en, &v),
+            "Reading elements · 40 of 100 · about 2 min left"
+        );
         let ru = Catalog::new(ddc_ui::Lang::Ru);
         let line = run_info(&ru, &v);
         // "40 of 100", "~2 min" in the UI language
@@ -765,8 +784,7 @@ mod tests {
     #[test]
     fn task_card_sits_inside_the_canvas_above_its_bottom_row() {
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1440.0, 900.0));
-        let canvas =
-            egui::Rect::from_min_max(egui::pos2(236.0, 232.0), egui::pos2(1140.0, 872.0));
+        let canvas = egui::Rect::from_min_max(egui::pos2(236.0, 232.0), egui::pos2(1140.0, 872.0));
         let off = card_offset(screen, canvas);
         let card_br = screen.right_bottom() + off;
         assert!(canvas.contains(card_br), "{card_br:?} outside {canvas:?}");

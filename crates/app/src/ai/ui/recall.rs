@@ -89,7 +89,13 @@ impl Recall {
     /// The new input text when the key moves through the history, else None (the key belongs
     /// to the text field). Recall starts only from an empty input; an edited recalled prompt
     /// is the person's own text again.
-    pub fn step(&mut self, prompts: &[String], input: &str, dir: Dir, caret: Caret) -> Option<String> {
+    pub fn step(
+        &mut self,
+        prompts: &[String],
+        input: &str,
+        dir: Dir,
+        caret: Caret,
+    ) -> Option<String> {
         if self.at.is_some() && input != self.shown {
             self.reset();
         }
@@ -156,8 +162,9 @@ fn set_input(ui: &Ui, id: Id, input: &mut String, text: String) {
     *input = text;
     let ctx = ui.ctx();
     let mut s = egui::text_edit::TextEditState::load(ctx, id).unwrap_or_default();
-    s.cursor
-        .set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(n))));
+    s.cursor.set_char_range(Some(egui::text::CCursorRange::one(
+        egui::text::CCursor::new(n),
+    )));
     s.store(ctx, id);
 }
 
@@ -233,7 +240,11 @@ pub fn actions(ui: &mut Ui, cx: &Cx<'_>, text: &str, at: usize, busy: bool, bubb
             if !(hot || copied) {
                 ui.set_invisible();
             }
-            let label = cat.t(if copied { "ai.chat.copied" } else { "ai.chat.copy" });
+            let label = cat.t(if copied {
+                "ai.chat.copied"
+            } else {
+                "ai.chat.copy"
+            });
             if Button::quiet(&label).small().show(ui, th).clicked() {
                 ctx.copy_text(copy_text(text));
                 ctx.data_mut(|d| d.insert_temp(id.with("copied"), now));
@@ -290,13 +301,21 @@ mod tests {
     fn down_walks_forward_and_returns_to_the_draft() {
         let p = list(&["a", "b"]);
         let mut r = Recall::default();
-        assert_eq!(r.step(&p, "", Dir::Newer, ANY), None, "nothing to go forward to");
+        assert_eq!(
+            r.step(&p, "", Dir::Newer, ANY),
+            None,
+            "nothing to go forward to"
+        );
         r.step(&p, "", Dir::Older, ANY);
         r.step(&p, "b", Dir::Older, ANY);
         assert_eq!(r.step(&p, "a", Dir::Newer, ANY).as_deref(), Some("b"));
         assert_eq!(r.step(&p, "b", Dir::Newer, ANY).as_deref(), Some(""));
         assert!(!r.active());
-        assert_eq!(r.step(&p, "", Dir::Newer, ANY), None, "stops at the newest end");
+        assert_eq!(
+            r.step(&p, "", Dir::Newer, ANY),
+            None,
+            "stops at the newest end"
+        );
     }
 
     #[test]
@@ -306,7 +325,10 @@ mod tests {
         r.shown = "a".into();
         r.draft = "half typed".into();
         let p = list(&["a"]);
-        assert_eq!(r.step(&p, "a", Dir::Newer, ANY).as_deref(), Some("half typed"));
+        assert_eq!(
+            r.step(&p, "a", Dir::Newer, ANY).as_deref(),
+            Some("half typed")
+        );
         let mut r2 = Recall::default();
         r2.step(&p, "", Dir::Older, ANY);
         assert_eq!(r2.restore("a").as_deref(), Some(""));
@@ -335,10 +357,34 @@ mod tests {
     #[test]
     fn multi_line_caret_rule() {
         let text = "one\ntwo\nthree";
-        assert_eq!(caret_of(text, 0), Caret { first_line: true, last_line: false });
-        assert_eq!(caret_of(text, 3), Caret { first_line: true, last_line: false });
-        assert_eq!(caret_of(text, 5), Caret { first_line: false, last_line: false });
-        assert_eq!(caret_of(text, 13), Caret { first_line: false, last_line: true });
+        assert_eq!(
+            caret_of(text, 0),
+            Caret {
+                first_line: true,
+                last_line: false
+            }
+        );
+        assert_eq!(
+            caret_of(text, 3),
+            Caret {
+                first_line: true,
+                last_line: false
+            }
+        );
+        assert_eq!(
+            caret_of(text, 5),
+            Caret {
+                first_line: false,
+                last_line: false
+            }
+        );
+        assert_eq!(
+            caret_of(text, 13),
+            Caret {
+                first_line: false,
+                last_line: true
+            }
+        );
         assert_eq!(caret_of("", 0), ANY);
         // a recalled two-line prompt: Up inside it moves the caret, not the history
         let p = list(&["old", "l1\nl2"]);
@@ -346,9 +392,15 @@ mod tests {
         assert_eq!(r.step(&p, "", Dir::Older, ANY).as_deref(), Some("l1\nl2"));
         let end = caret_of("l1\nl2", 5);
         assert_eq!(r.step(&p, "l1\nl2", Dir::Older, end), None);
-        assert_eq!(r.step(&p, "l1\nl2", Dir::Newer, caret_of("l1\nl2", 1)), None);
+        assert_eq!(
+            r.step(&p, "l1\nl2", Dir::Newer, caret_of("l1\nl2", 1)),
+            None
+        );
         let top = caret_of("l1\nl2", 1);
-        assert_eq!(r.step(&p, "l1\nl2", Dir::Older, top).as_deref(), Some("old"));
+        assert_eq!(
+            r.step(&p, "l1\nl2", Dir::Older, top).as_deref(),
+            Some("old")
+        );
     }
 
     #[test]

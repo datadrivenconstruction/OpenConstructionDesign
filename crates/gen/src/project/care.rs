@@ -53,7 +53,8 @@ pub fn air(kind: RoomKind, tags: RoomTags, area: f64, clear: f64) -> Option<(f64
             (s, s * rule("services.hvac.isolation_extract_ratio"))
         }
         Care::Ward => {
-            let q = (rule("services.hvac.rate_ward") * area).max(rule("services.hvac.ach_ward") * vol);
+            let q =
+                (rule("services.hvac.rate_ward") * area).max(rule("services.hvac.ach_ward") * vol);
             (q, q)
         }
     })

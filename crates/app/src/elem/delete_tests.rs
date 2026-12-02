@@ -18,7 +18,11 @@ fn footing(e: &mut Editor) -> i64 {
             at: (1.0, 1.0),
             rotation: 0.0,
             round: false,
-            steps: vec![FootingStep { w: 1.2, l: 1.2, h: 0.5 }],
+            steps: vec![FootingStep {
+                w: 1.2,
+                l: 1.2,
+                h: 0.5,
+            }],
             top_offset: 0.0,
             material: "Concrete".to_string(),
         })
@@ -80,7 +84,10 @@ fn delete_footing_reports_rebar_sets() {
     e.selection = vec![structx::sel("footing", f).unwrap()];
     let steps = e.undo_len();
     e.delete_selection();
-    assert!(e.pending_delete.is_none(), "three dependents on the level go quietly");
+    assert!(
+        e.pending_delete.is_none(),
+        "three dependents on the level go quietly"
+    );
     assert_eq!(count(&e, "iso_footing"), 0);
     assert_eq!(count(&e, "rebar_set") + count(&e, "rebar_cover"), 0);
     let s = e.status.clone().unwrap();
@@ -113,13 +120,23 @@ fn undo_restores_all_dependents() {
     let mut e = Editor::new_in_memory().unwrap();
     let r = raft(&mut e);
     rebar(&e, "raft", r, QUIET_MAX);
-    let before = (count(&e, "raft"), count(&e, "raft_vertex"), count(&e, "rebar_set"), count(&e, "rebar_cover"));
+    let before = (
+        count(&e, "raft"),
+        count(&e, "raft_vertex"),
+        count(&e, "rebar_set"),
+        count(&e, "rebar_cover"),
+    );
     e.selection = vec![structx::sel("raft", r).unwrap()];
     e.delete_selection();
     assert!(e.confirm_delete());
     assert_eq!(count(&e, "rebar_set") + count(&e, "rebar_cover"), 0);
     e.undo();
-    let after = (count(&e, "raft"), count(&e, "raft_vertex"), count(&e, "rebar_set"), count(&e, "rebar_cover"));
+    let after = (
+        count(&e, "raft"),
+        count(&e, "raft_vertex"),
+        count(&e, "rebar_set"),
+        count(&e, "rebar_cover"),
+    );
     assert_eq!(after, before);
 }
 

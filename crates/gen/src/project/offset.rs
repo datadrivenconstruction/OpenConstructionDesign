@@ -56,7 +56,12 @@ fn sausages(r: &Region, d: f64) -> Vec<Vec<V2>> {
                 let mn = norm((i + 1) % n);
                 let k = d / (1.0 + dot(m, mn));
                 let mi = v2(b.0 + (m.0 + mn.0) * k, b.1 + (m.1 + mn.1) * k);
-                out.push(vec![v2(b.0, b.1), q(b, 1.0), mi, v2(b.0 + mn.0 * d, b.1 + mn.1 * d)]);
+                out.push(vec![
+                    v2(b.0, b.1),
+                    q(b, 1.0),
+                    mi,
+                    v2(b.0 + mn.0 * d, b.1 + mn.1 * d),
+                ]);
             }
         }
     }
@@ -91,7 +96,16 @@ pub fn inset(r: &Region, d: f64) -> Vec<Region> {
 /// positive or the outline has no area.
 pub fn outset_ring(ring: &[P], d: f64) -> Vec<P> {
     match clean(ring, true) {
-        Some(outer) if d > 0.0 => outset(&Region { outer, holes: vec![] }, d).outer,
+        Some(outer) if d > 0.0 => {
+            outset(
+                &Region {
+                    outer,
+                    holes: vec![],
+                },
+                d,
+            )
+            .outer
+        }
         _ => ring.to_vec(),
     }
 }
@@ -103,21 +117,34 @@ pub fn outset(r: &Region, d: f64) -> Region {
     let mut hole = r.outer.clone();
     hole.reverse();
     let around = Region {
-        outer: vec![(x0 - m, y0 - m), (x1 + m, y0 - m), (x1 + m, y1 + m), (x0 - m, y1 + m)],
+        outer: vec![
+            (x0 - m, y0 - m),
+            (x1 + m, y0 - m),
+            (x1 + m, y1 + m),
+            (x0 - m, y1 + m),
+        ],
         holes: vec![hole],
     };
     let grown = inset(&around, d)
         .into_iter()
         .flat_map(|p| p.holes)
         .max_by(|a, b| signed_area(a).abs().total_cmp(&signed_area(b).abs()));
-    let outer = grown.and_then(|h| clean(&h, true)).unwrap_or_else(|| r.outer.clone());
+    let outer = grown
+        .and_then(|h| clean(&h, true))
+        .unwrap_or_else(|| r.outer.clone());
     let holes = r
         .holes
         .iter()
         .flat_map(|h| {
             let mut c = h.clone();
             c.reverse();
-            inset(&Region { outer: c, holes: vec![] }, d)
+            inset(
+                &Region {
+                    outer: c,
+                    holes: vec![],
+                },
+                d,
+            )
         })
         .filter_map(|p| clean(&p.outer, false))
         .collect();
@@ -139,7 +166,10 @@ pub struct EdgeBand {
 
 impl EdgeBand {
     pub fn at(&self, s: f64, h: f64) -> P {
-        (self.a.0 + self.u.0 * s + self.n.0 * h, self.a.1 + self.u.1 * s + self.n.1 * h)
+        (
+            self.a.0 + self.u.0 * s + self.n.0 * h,
+            self.a.1 + self.u.1 * s + self.n.1 * h,
+        )
     }
 
     pub fn local(&self, p: P) -> (f64, f64) {
@@ -176,17 +206,19 @@ impl EdgeBand {
         let hi = self.at(self.len + 1e3, h1 - 1e-7);
         let ring = vec![to_v(&self.face)];
         let span = 2e3 + self.len;
-        let deep: Vec<(f64, f64)> = ddc_geom::poly::inside_intervals(v2(lo.0, lo.1), v2(hi.0, hi.1), &ring)
-            .into_iter()
-            .map(|(t0, t1)| (t0 * span - 1e3, t1 * span - 1e3))
-            .collect();
+        let deep: Vec<(f64, f64)> =
+            ddc_geom::poly::inside_intervals(v2(lo.0, lo.1), v2(hi.0, hi.1), &ring)
+                .into_iter()
+                .map(|(t0, t1)| (t0 * span - 1e3, t1 * span - 1e3))
+                .collect();
         // and at the facade side too, for a band that starts below the facade
         let lo = self.at(-1e3, h0 + 1e-7);
         let hi = self.at(self.len + 1e3, h0 + 1e-7);
-        let near: Vec<(f64, f64)> = ddc_geom::poly::inside_intervals(v2(lo.0, lo.1), v2(hi.0, hi.1), &ring)
-            .into_iter()
-            .map(|(t0, t1)| (t0 * span - 1e3, t1 * span - 1e3))
-            .collect();
+        let near: Vec<(f64, f64)> =
+            ddc_geom::poly::inside_intervals(v2(lo.0, lo.1), v2(hi.0, hi.1), &ring)
+                .into_iter()
+                .map(|(t0, t1)| (t0 * span - 1e3, t1 * span - 1e3))
+                .collect();
         let mut out = vec![];
         for d in &deep {
             for f in &near {
@@ -229,7 +261,11 @@ impl RingBand {
             let take = room.min(t1 - t);
             // the first and last piece of each edge keeps its skeleton corner
             let s0 = if s <= 1e-12 { -1e4 } else { s };
-            let s1 = if s + take >= e.len - 1e-12 { e.len + 1e4 } else { s + take };
+            let s1 = if s + take >= e.len - 1e-12 {
+                e.len + 1e4
+            } else {
+                s + take
+            };
             a += e.area(h0, h1, s0, s1);
             t += take.max(1e-9);
         }
@@ -254,7 +290,9 @@ fn skeleton_faces(ring: &[P]) -> Result<Vec<Vec<P>>, String> {
         overhang: 0.0,
         mansard: None,
     };
-    let roof = fp.build().map_err(|e| format!("the plate's skeleton failed: {e:?}"))?;
+    let roof = fp
+        .build()
+        .map_err(|e| format!("the plate's skeleton failed: {e:?}"))?;
     let n = ring.len();
     let mut faces: Vec<Vec<P>> = vec![vec![]; n];
     for f in &roof.faces {
@@ -263,8 +301,14 @@ fn skeleton_faces(ring: &[P]) -> Result<Vec<Vec<P>>, String> {
         }
         let pts: Vec<P> = f.pts.iter().map(|p| (p.x, p.y)).collect();
         // the face's own edge: the ring edge both of whose ends are on it at height zero
-        let on = |q: P| f.pts.iter().any(|p| p.z.abs() < 1e-6 && (p.x - q.0).hypot(p.y - q.1) < 1e-6);
-        let i = (0..n).find(|&i| on(ring[i]) && on(ring[(i + 1) % n])).unwrap_or(f.edge);
+        let on = |q: P| {
+            f.pts
+                .iter()
+                .any(|p| p.z.abs() < 1e-6 && (p.x - q.0).hypot(p.y - q.1) < 1e-6)
+        };
+        let i = (0..n)
+            .find(|&i| on(ring[i]) && on(ring[(i + 1) % n]))
+            .unwrap_or(f.edge);
         if i < n && faces[i].is_empty() {
             faces[i] = pts;
         } else if i < n {
@@ -286,14 +330,20 @@ fn hole_faces(ring: &[P], depth: f64) -> Vec<Vec<P>> {
         let k = depth / (1.0 + dot(m0, m1));
         (ring[i].0 + (m0.0 + m1.0) * k, ring[i].1 + (m0.1 + m1.1) * k)
     };
-    (0..n).map(|i| vec![ring[i], ring[(i + 1) % n], miter((i + 1) % n), miter(i)]).collect()
+    (0..n)
+        .map(|i| vec![ring[i], ring[(i + 1) % n], miter((i + 1) % n), miter(i)])
+        .collect()
 }
 
 /// The facade bands of a region: the outer ring and every courtyard.
 pub fn bands(r: &Region, depth: f64) -> Result<Vec<RingBand>, String> {
     let mut out = vec![];
     for (k, ring) in rings(r).enumerate() {
-        let faces = if k == 0 { skeleton_faces(ring)? } else { hole_faces(ring, depth) };
+        let faces = if k == 0 {
+            skeleton_faces(ring)?
+        } else {
+            hole_faces(ring, depth)
+        };
         let n = ring.len();
         let mut edges = vec![];
         let mut start = vec![];
@@ -353,20 +403,37 @@ mod tests {
         let r = inset(&rect(20.0, 10.0), 2.0);
         assert_eq!(r.len(), 1);
         assert!((region_area(&r[0]) - 16.0 * 6.0).abs() < 1e-9);
-        assert!(inset(&rect(20.0, 10.0), 5.0).is_empty(), "the bar closes at half its depth");
+        assert!(
+            inset(&rect(20.0, 10.0), 5.0).is_empty(),
+            "the bar closes at half its depth"
+        );
     }
 
     #[test]
     fn inset_of_a_concave_l_keeps_a_square_inner_corner() {
         let l = Region {
-            outer: vec![(0.0, 0.0), (20.0, 0.0), (20.0, 8.0), (8.0, 8.0), (8.0, 20.0), (0.0, 20.0)],
+            outer: vec![
+                (0.0, 0.0),
+                (20.0, 0.0),
+                (20.0, 8.0),
+                (8.0, 8.0),
+                (8.0, 20.0),
+                (0.0, 20.0),
+            ],
             holes: vec![],
         };
         let r = inset(&l, 2.0);
         assert_eq!(r.len(), 1);
         // two 4 x 16 arms sharing a 4 x 4 corner
-        assert!((region_area(&r[0]) - (16.0 * 4.0 * 2.0 - 16.0)).abs() < 1e-9, "{}", region_area(&r[0]));
-        assert!(r[0].outer.iter().any(|p| (p.0 - 6.0).abs() < 1e-9 && (p.1 - 6.0).abs() < 1e-9));
+        assert!(
+            (region_area(&r[0]) - (16.0 * 4.0 * 2.0 - 16.0)).abs() < 1e-9,
+            "{}",
+            region_area(&r[0])
+        );
+        assert!(r[0]
+            .outer
+            .iter()
+            .any(|p| (p.0 - 6.0).abs() < 1e-9 && (p.1 - 6.0).abs() < 1e-9));
     }
 
     #[test]
@@ -417,7 +484,14 @@ mod tests {
         let shapes = [
             rect(30.0, 14.0),
             Region {
-                outer: vec![(0.0, 0.0), (30.0, 0.0), (30.0, 14.0), (14.0, 14.0), (14.0, 30.0), (0.0, 30.0)],
+                outer: vec![
+                    (0.0, 0.0),
+                    (30.0, 0.0),
+                    (30.0, 14.0),
+                    (14.0, 14.0),
+                    (14.0, 30.0),
+                    (0.0, 30.0),
+                ],
                 holes: vec![],
             },
             Region {
@@ -431,7 +505,10 @@ mod tests {
             let rb = &b[0];
             let total = rb.area(0.0, d, 0.0, rb.perimeter);
             let core: f64 = inset(r, d).iter().map(region_area).sum();
-            assert!((total + core - region_area(r)).abs() < 1e-6, "shape {k}: {total} + {core}");
+            assert!(
+                (total + core - region_area(r)).abs() < 1e-6,
+                "shape {k}: {total} + {core}"
+            );
             // splitting the loop anywhere keeps the sum
             let t = rb.perimeter * 0.37;
             let parts = rb.area(0.0, d, 0.0, t) + rb.area(0.0, d, t, rb.perimeter);
@@ -439,10 +516,16 @@ mod tests {
             // the long edge of the bar is clean in its middle
             if k == 0 {
                 let f = rb.edges[0].full(0.0, d);
-                assert!(f.len() == 1 && (f[0].0 - 5.0).abs() < 1e-6 && (f[0].1 - 25.0).abs() < 1e-6, "{f:?}");
+                assert!(
+                    f.len() == 1 && (f[0].0 - 5.0).abs() < 1e-6 && (f[0].1 - 25.0).abs() < 1e-6,
+                    "{f:?}"
+                );
                 // the 14 m end is a hip: its face peaks at 7 m, so it is 5 m deep only on 5..9
                 let g = rb.edges[1].full(0.0, d);
-                assert!(g.len() == 1 && (g[0].0 - 5.0).abs() < 1e-6 && (g[0].1 - 9.0).abs() < 1e-6, "{g:?}");
+                assert!(
+                    g.len() == 1 && (g[0].0 - 5.0).abs() < 1e-6 && (g[0].1 - 9.0).abs() < 1e-6,
+                    "{g:?}"
+                );
             }
         }
     }

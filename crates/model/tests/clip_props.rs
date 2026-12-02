@@ -85,7 +85,10 @@ fn dump(m: &Model) -> Vec<(String, Vec<String>)> {
     for t in tables {
         let mut v = vec![];
         let mut q = db
-            .prepare(&format!("SELECT * FROM \"{t}\" ORDER BY {}", row_order(db, &t)))
+            .prepare(&format!(
+                "SELECT * FROM \"{t}\" ORDER BY {}",
+                row_order(db, &t)
+            ))
             .unwrap();
         let n = q.column_count();
         let mut rows = q.query([]).unwrap();
@@ -1185,9 +1188,15 @@ fn clipboard_text_starts_with_a_readable_line_and_still_parses() {
     assert!(matches!(Clip::parse(&text).unwrap(), ClipText::Clip(_)));
     assert!(Clip::from_text(&text).is_some());
     let big = clip.marker_for("7-1");
-    assert_eq!(Clip::parse(&big).unwrap(), ClipText::Marker("7-1".to_string()));
+    assert_eq!(
+        Clip::parse(&big).unwrap(),
+        ClipText::Marker("7-1".to_string())
+    );
     let chat = Clip::chat_text(&text).unwrap();
-    assert!(chat.contains("1 wall") && chat.contains(&format!("wall:{w}")), "{chat}");
+    assert!(
+        chat.contains("1 wall") && chat.contains(&format!("wall:{w}")),
+        "{chat}"
+    );
     assert!(!chat.contains("DDC-CLIP") && !chat.contains('{'));
     assert_eq!(Clip::chat_text("plain text"), None);
 }
@@ -1460,9 +1469,18 @@ fn a_batch_keeps_going_without_the_pinned_rows() {
     let o = m.add_opening(hosts_pin, &door(1.0)).unwrap();
     m.pin(&[("wall", pinned), ("opening", o)]).unwrap();
     let edits = [
-        Edit::Delete { table: "wall", id: pinned },
-        Edit::Delete { table: "wall", id: hosts_pin },
-        Edit::Delete { table: "wall", id: free },
+        Edit::Delete {
+            table: "wall",
+            id: pinned,
+        },
+        Edit::Delete {
+            table: "wall",
+            id: hosts_pin,
+        },
+        Edit::Delete {
+            table: "wall",
+            id: free,
+        },
     ];
     let (keep, skipped) = m.split_pinned(&edits).unwrap();
     assert_eq!(keep.len(), 1);
@@ -1535,8 +1553,12 @@ fn cherry(note: &str) -> ddc_model::MaterialSpec {
 fn mesh_source() -> (Model, i64, Clip) {
     let (mut m, b) = base();
     let mesh = push_mesh(&mut m, b.l1);
-    m.set_mesh_material(ddc_model::MeshScope::Element, &[mesh.to_string()], Some("Cherry"))
-        .unwrap();
+    m.set_mesh_material(
+        ddc_model::MeshScope::Element,
+        &[mesh.to_string()],
+        Some("Cherry"),
+    )
+    .unwrap();
     m.set_material("Cherry", &cherry("grain")).unwrap();
     let mut png = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
     png.extend_from_slice(&[1, 2, 3, 4]);
@@ -1545,7 +1567,8 @@ fn mesh_source() -> (Model, i64, Clip) {
         scale_m: 0.5,
         rotation_deg: 0.0,
     };
-    m.set_material_texture("Cherry", Some((tex, Some(png)))).unwrap();
+    m.set_material_texture("Cherry", Some((tex, Some(png))))
+        .unwrap();
     let clip = Clip::from_text(&m.clip_copy(&[("mesh", mesh)]).unwrap().to_text()).unwrap();
     (m, mesh, clip)
 }
@@ -1573,7 +1596,10 @@ fn paste_to_other_project_keeps_material_props() {
     let rep = other.clip_paste(&clip, &here(ob.l1)).unwrap();
     assert_eq!(rep.materials_created, vec!["Cherry".to_string()]);
     assert!(rep.materials_differ.is_empty());
-    assert_eq!(material_row(&other, "Cherry").unwrap().spec, cherry("grain"));
+    assert_eq!(
+        material_row(&other, "Cherry").unwrap().spec,
+        cherry("grain")
+    );
     assert_eq!(count(&other, "material_image"), 1);
     assert!(other.material_texture_image("Cherry").unwrap().is_some());
     let new = rep.created.iter().find(|c| c.0 == "mesh").unwrap().1;
@@ -1624,7 +1650,10 @@ fn same_project_paste_unchanged() {
         .unwrap();
     let rep = src.clip_paste(&clip, &here(l)).unwrap();
     assert!(rep.materials_created.is_empty() && rep.materials_differ.is_empty());
-    assert_eq!(before, (count(&src, "material"), count(&src, "material_image")));
+    assert_eq!(
+        before,
+        (count(&src, "material"), count(&src, "material_image"))
+    );
     clean(&src);
 }
 
@@ -1634,10 +1663,20 @@ fn clip_images_stay_within_the_clipboard_budget() {
     let mut meshes = vec![];
     for (i, &name) in ["Oak", "Ash", "Elm"].iter().enumerate() {
         let mesh = push_mesh(&mut m, b.l1);
-        m.set_mesh_material(ddc_model::MeshScope::Element, &[mesh.to_string()], Some(name))
-            .unwrap();
-        m.set_material(name, &ddc_model::MaterialSpec { name: name.into(), ..cherry("") })
-            .unwrap();
+        m.set_mesh_material(
+            ddc_model::MeshScope::Element,
+            &[mesh.to_string()],
+            Some(name),
+        )
+        .unwrap();
+        m.set_material(
+            name,
+            &ddc_model::MaterialSpec {
+                name: name.into(),
+                ..cherry("")
+            },
+        )
+        .unwrap();
         // 3 MB each and distinct: three of them are over the 8 MB budget
         let mut png = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, i as u8];
         png.resize(3 * 1024 * 1024, i as u8 + 1);
@@ -1646,7 +1685,8 @@ fn clip_images_stay_within_the_clipboard_budget() {
             scale_m: 0.5,
             rotation_deg: 0.0,
         };
-        m.set_material_texture(name, Some((tex, Some(png)))).unwrap();
+        m.set_material_texture(name, Some((tex, Some(png))))
+            .unwrap();
         meshes.push(("mesh", mesh));
     }
     let clip = m.clip_copy(&meshes).unwrap();
@@ -1681,7 +1721,10 @@ fn a_deleted_element_is_not_copied() {
     };
     let (gone, kept) = (roof(&mut m, 0.0), roof(&mut m, 20.0));
     m.delete_roof(gone).unwrap();
-    assert!(m.clip_copy(&[("roof", gone)]).is_err(), "a copy of a deleted roof");
+    assert!(
+        m.clip_copy(&[("roof", gone)]).is_err(),
+        "a copy of a deleted roof"
+    );
     let clip = m.clip_copy(&[("roof", gone), ("roof", kept)]).unwrap();
     assert_eq!(clip.roots, vec![("roof".to_string(), kept)]);
 }
@@ -1713,14 +1756,19 @@ fn lin(rot: f64, mirror: bool, v: (f64, f64)) -> (f64, f64) {
 }
 
 fn near3(a: (f64, f64), b: (f64, f64), what: &str) {
-    assert!((a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6, "{what}: {a:?} vs {b:?}");
+    assert!(
+        (a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6,
+        "{what}: {a:?} vs {b:?}"
+    );
 }
 
 fn turn_of(m: &Model, inst: i64) -> (f64, bool) {
     m.sql()
-        .query_row("SELECT rot,mirror<>0 FROM group_inst WHERE id=?1", [inst], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })
+        .query_row(
+            "SELECT rot,mirror<>0 FROM group_inst WHERE id=?1",
+            [inst],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
         .unwrap()
 }
 
@@ -1729,7 +1777,9 @@ fn group_rotated_instance_follows_definition_edit() {
     let (mut m, b) = base();
     let (g, first) = flat(&mut m, &b);
     let rot = 0.6;
-    let second = m.group_place_turned(g, b.l1, 0.0, 30.0, rot, false).unwrap();
+    let second = m
+        .group_place_turned(g, b.l1, 0.0, 30.0, rot, false)
+        .unwrap();
     clean(&m);
     assert_eq!(turn_of(&m, second), (rot, false));
     // the placed instance is the definition turned about its anchor
@@ -1737,7 +1787,11 @@ fn group_rotated_instance_follows_definition_edit() {
     let len = |w: [f64; 4]| (w[2] - w[0]).hypot(w[3] - w[1]);
     assert!((len(w1) - len(w2)).abs() < 1e-9);
     let d1 = (w1[2] - w1[0], w1[3] - w1[1]);
-    near3((w2[2] - w2[0], w2[3] - w2[1]), lin(rot, false, d1), "wall direction");
+    near3(
+        (w2[2] - w2[0], w2[3] - w2[1]),
+        lin(rot, false, d1),
+        "wall direction",
+    );
     // edit the first instance: a column moves
     let (before1, before2) = (col_xy(&m, first, 1), col_xy(&m, second, 1));
     let walls2 = wall_ab(&m, second);
@@ -1752,7 +1806,11 @@ fn group_rotated_instance_follows_definition_edit() {
     let now1 = col_xy(&m, first, 1);
     near3(now1, (before1.0 + 1.0, before1.1 + 2.0), "edited instance");
     let v = lin(rot, false, (1.0, 2.0));
-    near3(col_xy(&m, second, 1), (before2.0 + v.0, before2.1 + v.1), "rotated instance follows");
+    near3(
+        col_xy(&m, second, 1),
+        (before2.0 + v.0, before2.1 + v.1),
+        "rotated instance follows",
+    );
     let w = wall_ab(&m, second);
     for i in 0..4 {
         assert!((w[i] - walls2[i]).abs() < 1e-6, "untouched wall stays");
@@ -1768,9 +1826,17 @@ fn group_rotated_instance_follows_definition_edit() {
     m.move_elements(&[Target::Column(c2)], (0.0, 3.0)).unwrap();
     m.group_finish_edit(second, &[], &[]).unwrap();
     clean(&m);
-    near3(col_xy(&m, second, 0), (p2.0, p2.1 + 3.0), "edited rotated instance");
+    near3(
+        col_xy(&m, second, 0),
+        (p2.0, p2.1 + 3.0),
+        "edited rotated instance",
+    );
     let back = lin(-rot, false, (0.0, 3.0));
-    near3(col_xy(&m, first, 0), (p1.0 + back.0, p1.1 + back.1), "straight instance follows");
+    near3(
+        col_xy(&m, first, 0),
+        (p1.0 + back.0, p1.1 + back.1),
+        "straight instance follows",
+    );
     // undo restores everything in one step
     let h = content_hash(&m);
     m.group_finish_edit(first, &[], &[]).unwrap();
@@ -1783,7 +1849,9 @@ fn group_mirrored_instance_follows_definition_edit() {
     let (mut m, b) = base();
     let (g, first) = flat(&mut m, &b);
     let rot = -0.4;
-    let mir = m.group_place_turned(g, b.l1, 20.0, 30.0, rot, true).unwrap();
+    let mir = m
+        .group_place_turned(g, b.l1, 20.0, 30.0, rot, true)
+        .unwrap();
     let plain = m.group_place(g, b.l1, 40.0, 30.0).unwrap();
     clean(&m);
     assert_eq!(turn_of(&m, mir), (rot, true));
@@ -1798,11 +1866,22 @@ fn group_mirrored_instance_follows_definition_edit() {
     m.group_finish_edit(first, &[], &[]).unwrap();
     clean(&m);
     let v = lin(rot, true, (1.5, -2.0));
-    near3(col_xy(&m, mir, 1), (before_m.0 + v.0, before_m.1 + v.1), "mirrored instance follows");
-    near3(col_xy(&m, plain, 1), (before_p.0 + 1.5, before_p.1 - 2.0), "plain instance follows");
+    near3(
+        col_xy(&m, mir, 1),
+        (before_m.0 + v.0, before_m.1 + v.1),
+        "mirrored instance follows",
+    );
+    near3(
+        col_xy(&m, plain, 1),
+        (before_p.0 + 1.5, before_p.1 - 2.0),
+        "plain instance follows",
+    );
     let w = wall_ab(&m, mir);
     for i in 0..4 {
-        assert!((w[i] - wall_mirrored[i]).abs() < 1e-6, "untouched wall stays");
+        assert!(
+            (w[i] - wall_mirrored[i]).abs() < 1e-6,
+            "untouched wall stays"
+        );
     }
     assert_eq!(turn_of(&m, mir), (rot, true));
 }
@@ -1824,9 +1903,11 @@ fn rotating_or_mirroring_a_whole_instance_keeps_it_in_the_group() {
             .collect()
     };
     let center = (3.0, 31.0);
-    m.rotate_elements(&all(&m, second), center, 0.5, false).unwrap();
+    m.rotate_elements(&all(&m, second), center, 0.5, false)
+        .unwrap();
     assert!((turn_of(&m, second).0 - 0.5).abs() < 1e-9);
-    m.mirror_elements(&all(&m, second), (5.0, 0.0), (5.0, 1.0), false).unwrap();
+    m.mirror_elements(&all(&m, second), (5.0, 0.0), (5.0, 1.0), false)
+        .unwrap();
     let (rot, mirror) = turn_of(&m, second);
     assert!(mirror);
     // the recorded turn reproduces the elements: an edit of the straight instance lands turned
@@ -1840,10 +1921,16 @@ fn rotating_or_mirroring_a_whole_instance_keeps_it_in_the_group() {
     m.group_finish_edit(first, &[], &[]).unwrap();
     clean(&m);
     let v = lin(rot, mirror, (1.0, 0.0));
-    near3(col_xy(&m, second, 1), (before.0 + v.0, before.1 + v.1), "turned by hand, still follows");
+    near3(
+        col_xy(&m, second, 1),
+        (before.0 + v.0, before.1 + v.1),
+        "turned by hand, still follows",
+    );
     // a member alone is still refused
     let w = member(&m, second, "wall")[0];
-    assert!(m.rotate_elements(&[Target::Wall(w)], center, 0.3, false).is_err());
+    assert!(m
+        .rotate_elements(&[Target::Wall(w)], center, 0.3, false)
+        .is_err());
 }
 
 #[test]
@@ -1854,7 +1941,11 @@ fn pasted_turned_instance_stays_turned_and_follows() {
     let items: Vec<(String, i64)> = m.group_members(second).unwrap();
     let refs: Vec<(&str, i64)> = items.iter().map(|x| (x.0.as_str(), x.1)).collect();
     let clip = m.clip_copy(&refs).unwrap();
-    let o = PasteOpts { dx: 10.0, dy: 0.0, level: PlaceLevel::Same };
+    let o = PasteOpts {
+        dx: 10.0,
+        dy: 0.0,
+        level: PlaceLevel::Same,
+    };
     m.clip_paste(&clip, &o).unwrap();
     clean(&m);
     let insts = m.group_instances(g).unwrap();
@@ -1871,7 +1962,11 @@ fn pasted_turned_instance_stays_turned_and_follows() {
     m.group_finish_edit(first, &[], &[]).unwrap();
     clean(&m);
     let v = lin(0.7, true, (0.0, 1.0));
-    near3(col_xy(&m, pasted, 1), (before.0 + v.0, before.1 + v.1), "pasted follows");
+    near3(
+        col_xy(&m, pasted, 1),
+        (before.0 + v.0, before.1 + v.1),
+        "pasted follows",
+    );
 }
 
 #[test]
@@ -1897,10 +1992,15 @@ fn group_instance_takes_parameters_and_loses_them_with_the_instance() {
         id,
         value: Some(PVal::Text(v.into())),
     };
-    m.set_param_values(&[set(first, "A1"), set(second, "A2")]).unwrap();
+    m.set_param_values(&[set(first, "A1"), set(second, "A2")])
+        .unwrap();
     // a member element is not a group: the parameter is refused there
     let w = member(&m, first, "wall")[0];
-    let on_wall = ParamSet { kind: "wall".into(), id: w, ..set(first, "x") };
+    let on_wall = ParamSet {
+        kind: "wall".into(),
+        id: w,
+        ..set(first, "x")
+    };
     assert!(m.set_param_values(&[on_wall]).is_err());
     // values stay with their instance across a definition edit
     let c = member(&m, first, "col")[0];

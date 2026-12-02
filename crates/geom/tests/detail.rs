@@ -62,16 +62,32 @@ fn doors_are_detailed_closed_and_within_budget_at_every_level() {
             let d = door::build(&t, &place(w, 2.1), lod);
             sound(&d, &format!("{name} {lod:?}"));
             let budget = DOOR_BUDGET.at(lod) * t.leaves.max(1) as usize;
-            assert!(d.triangles() <= budget, "{name} {lod:?}: {} > {budget}", d.triangles());
+            assert!(
+                d.triangles() <= budget,
+                "{name} {lod:?}: {} > {budget}",
+                d.triangles()
+            );
             assert!(d.triangles() > last, "{name}: {lod:?} adds no detail");
             last = d.triangles();
             let (lo, hi) = d.bounds().unwrap();
-            assert!(lo.z > -1e-9 && hi.z < 2.1 + 0.08, "{name} {lod:?}: z {lo:?} {hi:?}");
-            assert!(lo.x > -0.08 && hi.x < w + 0.08, "{name} {lod:?}: x {lo:?} {hi:?}");
+            assert!(
+                lo.z > -1e-9 && hi.z < 2.1 + 0.08,
+                "{name} {lod:?}: z {lo:?} {hi:?}"
+            );
+            assert!(
+                lo.x > -0.08 && hi.x < w + 0.08,
+                "{name} {lod:?}: x {lo:?} {hi:?}"
+            );
         }
         let fine = door::build(&t, &place(w, 2.1), Lod::Fine);
-        assert!(fine.parts.iter().any(|p| p.0 == Mat::Metal), "{name}: no hardware");
-        assert!(fine.parts.iter().any(|p| p.0 == Mat::Stone), "{name}: no threshold");
+        assert!(
+            fine.parts.iter().any(|p| p.0 == Mat::Metal),
+            "{name}: no hardware"
+        );
+        assert!(
+            fine.parts.iter().any(|p| p.0 == Mat::Stone),
+            "{name}: no threshold"
+        );
     }
 }
 
@@ -84,7 +100,11 @@ fn glazed_entrance_doors_have_glass_and_panelled_doors_recessed_fields() {
     assert!(!room.parts.iter().any(|p| p.0 == Mat::Glass));
     // a recessed field is thinner than the leaf: some leaf vertices lie inside its faces
     let leaf = &room.parts.iter().find(|p| p.0 == Mat::Leaf).unwrap().1;
-    let ys: Vec<f64> = leaf.positions.iter().map(|p| (p.y * 1e4).round() / 1e4).collect();
+    let ys: Vec<f64> = leaf
+        .positions
+        .iter()
+        .map(|p| (p.y * 1e4).round() / 1e4)
+        .collect();
     let mut u = ys.clone();
     u.sort_by(f64::total_cmp);
     u.dedup();
@@ -106,7 +126,10 @@ fn flips_mirror_the_leaf_and_keep_shells_outward() {
         let m = &d.parts.iter().find(|q| q.0 == Mat::Leaf).unwrap().1;
         m.positions.iter().map(|q| q.y).sum::<f64>() / m.positions.len() as f64
     };
-    assert!(leaf_y(&a) > 0.0 && leaf_y(&b) < 0.0, "the leaf moves to the other face");
+    assert!(
+        leaf_y(&a) > 0.0 && leaf_y(&b) < 0.0,
+        "the leaf moves to the other face"
+    );
 }
 
 #[test]
@@ -121,10 +144,19 @@ fn windows_have_frames_fields_sills_and_stay_in_budget() {
             let d = window::build(&t, &place(w, h), lod, &r);
             sound(&d, &format!("window {w}x{h} {lod:?}"));
             let budget = WINDOW_BUDGET.at(lod) * fields.len();
-            assert!(d.triangles() <= budget, "window {w}x{h} {lod:?}: {} > {budget}", d.triangles());
+            assert!(
+                d.triangles() <= budget,
+                "window {w}x{h} {lod:?}: {} > {budget}",
+                d.triangles()
+            );
             assert!(d.triangles() > last);
             last = d.triangles();
-            let glass = d.parts.iter().filter(|p| p.0 == Mat::Glass).map(|p| p.1.face_of.last().map_or(0, |f| *f + 1)).sum::<u32>();
+            let glass = d
+                .parts
+                .iter()
+                .filter(|p| p.0 == Mat::Glass)
+                .map(|p| p.1.face_of.last().map_or(0, |f| *f + 1))
+                .sum::<u32>();
             assert_eq!(glass as usize, fields.len(), "one pane per field");
             assert!(d.parts.iter().any(|p| p.0 == Mat::Stone), "outside sill");
         }
@@ -138,7 +170,9 @@ fn windows_have_frames_fields_sills_and_stay_in_budget() {
     // opening sashes only where the layout says
     let mut fixed = t;
     fixed.sashes = SashLayout::AllFixed;
-    assert!(window::fields(&fixed, 2.4, 1.5, &r).iter().all(|f| !f.opens));
+    assert!(window::fields(&fixed, 2.4, 1.5, &r)
+        .iter()
+        .all(|f| !f.opens));
     let wide = window::fields(&t, 2.7, 1.5, &r);
     assert_eq!(wide.iter().filter(|f| f.opens).count(), 2);
 }
@@ -153,7 +187,13 @@ fn door_plan_shows_each_leaf_open_with_its_swing_arc() {
             p.swing_flip = sf;
             p.hinge_flip = hf;
             let s = door_symbol(&t, &p);
-            let arcs: Vec<_> = s.iter().filter_map(|g| match g { PlanPrim::Arc { c, r, a0, a1 } => Some((*c, *r, *a0, *a1)), _ => None }).collect();
+            let arcs: Vec<_> = s
+                .iter()
+                .filter_map(|g| match g {
+                    PlanPrim::Arc { c, r, a0, a1 } => Some((*c, *r, *a0, *a1)),
+                    _ => None,
+                })
+                .collect();
             let lines = s.iter().filter(|g| matches!(g, PlanPrim::Line(..))).count();
             assert_eq!(arcs.len(), leaves, "{w} {sf} {hf}");
             assert_eq!(lines, leaves);
@@ -200,8 +240,16 @@ fn railing(path: Vec<ddc_geom::V3>) -> Railing {
 
 #[test]
 fn railings_are_round_bars_not_blocks_and_stay_in_budget_per_metre() {
-    let flat = railing(vec![v3(0.0, 0.0, 0.0), v3(4.0, 0.0, 0.0), v3(4.0, 3.0, 0.0)]);
-    let stair = railing(vec![v3(0.0, 0.0, 0.17), v3(3.0, 0.0, 1.87), v3(4.0, 0.0, 1.87)]);
+    let flat = railing(vec![
+        v3(0.0, 0.0, 0.0),
+        v3(4.0, 0.0, 0.0),
+        v3(4.0, 3.0, 0.0),
+    ]);
+    let stair = railing(vec![
+        v3(0.0, 0.0, 0.17),
+        v3(3.0, 0.0, 1.87),
+        v3(4.0, 0.0, 1.87),
+    ]);
     for rl in [flat, stair] {
         let lay = rl.layout();
         let mut last = 0.0;
@@ -209,7 +257,10 @@ fn railings_are_round_bars_not_blocks_and_stay_in_budget_per_metre() {
             let d = rail::build(&rl, lod);
             sound(&d, &format!("railing {lod:?}"));
             let pm = rail::per_metre(&d, &rl);
-            assert!(pm <= RAIL_BUDGET.at(lod) as f64, "{lod:?}: {pm:.0} per metre");
+            assert!(
+                pm <= RAIL_BUDGET.at(lod) as f64,
+                "{lod:?}: {pm:.0} per metre"
+            );
             assert!(pm > last);
             last = pm;
         }
@@ -227,8 +278,17 @@ fn railings_are_round_bars_not_blocks_and_stay_in_budget_per_metre() {
 fn member_sections_keep_their_shape_and_volume() {
     let len = 3.0;
     let cases = [
-        Shape::I { h: 0.3, b: 0.15, tw: 0.007, tf: 0.011 },
-        Shape::Tube { h: 0.2, b: 0.1, t: 0.008 },
+        Shape::I {
+            h: 0.3,
+            b: 0.15,
+            tw: 0.007,
+            tf: 0.011,
+        },
+        Shape::Tube {
+            h: 0.2,
+            b: 0.1,
+            t: 0.008,
+        },
         Shape::Pipe { d: 0.168, t: 0.008 },
         Shape::Circle { d: 0.4 },
         Shape::Rect { b: 0.3, h: 0.5 },
@@ -236,18 +296,37 @@ fn member_sections_keep_their_shape_and_volume() {
     for s in &cases {
         for lod in LODS {
             let mut m = Mesh::default();
-            section::bar(&mut m, s, v3(0.0, 0.0, 0.0), v3(0.0, 0.0, len), v3(1.0, 0.0, 0.0), lod);
+            section::bar(
+                &mut m,
+                s,
+                v3(0.0, 0.0, 0.0),
+                v3(0.0, 0.0, len),
+                v3(1.0, 0.0, 0.0),
+                lod,
+            );
             assert!(m.is_watertight() && m.volume() > 0.0, "{s:?} {lod:?}");
             let round = matches!(s, Shape::Circle { .. } | Shape::Pipe { .. });
             let tol = if round { 0.12 } else { 1e-6 };
             let exact = s.area() * len;
-            let hollow_coarse = lod == Lod::Coarse && matches!(s, Shape::Tube { .. } | Shape::Pipe { .. });
+            let hollow_coarse =
+                lod == Lod::Coarse && matches!(s, Shape::Tube { .. } | Shape::Pipe { .. });
             if !hollow_coarse {
-                assert!((m.volume() / exact - 1.0).abs() < tol, "{s:?} {lod:?}: {} vs {exact}", m.volume());
+                assert!(
+                    (m.volume() / exact - 1.0).abs() < tol,
+                    "{s:?} {lod:?}: {} vs {exact}",
+                    m.volume()
+                );
             }
         }
         let mut m = Mesh::default();
-        section::bar(&mut m, s, v3(0.0, 0.0, 0.0), v3(len, 0.0, 0.0), v3(0.0, 0.0, 1.0), Lod::Medium);
+        section::bar(
+            &mut m,
+            s,
+            v3(0.0, 0.0, 0.0),
+            v3(len, 0.0, 0.0),
+            v3(0.0, 0.0, 1.0),
+            Lod::Medium,
+        );
         if !matches!(s, Shape::Rect { .. }) {
             assert!(m.positions.len() > 8, "{s:?} drawn as a block");
         }
@@ -267,7 +346,11 @@ fn every_tread_gets_a_nosing_past_its_riser() {
         landing: 1.2,
         thickness: 0.15,
         stringer: None,
-        shape: StairShape::U { left: false, first: None, gap: 0.1 },
+        shape: StairShape::U {
+            left: false,
+            first: None,
+            gap: 0.1,
+        },
     };
     let s = def.layout().unwrap();
     let r = DetailRules::default();
@@ -285,13 +368,38 @@ fn roof_edges_have_copings_gutters_and_spaced_downpipes() {
     let r = DetailRules::default();
     for lod in LODS {
         let mut d = Detail::default();
-        roof::coping(&mut d, v2(0.0, 0.0), v2(10.0, 0.0), 9.6, 0.3, r.coping_overhang, v2(0.0, 1.0), lod);
-        roof::gutter(&mut d, v3(0.0, -0.4, 6.0), v3(10.0, -0.4, 6.0), v2(0.0, -1.0), lod);
-        roof::downpipe(&mut d, v3(5.0, -0.46, 6.0), v2(5.0, -0.15), v2(0.0, -1.0), 0.0, lod);
+        roof::coping(
+            &mut d,
+            v2(0.0, 0.0),
+            v2(10.0, 0.0),
+            9.6,
+            0.3,
+            r.coping_overhang,
+            v2(0.0, 1.0),
+            lod,
+        );
+        roof::gutter(
+            &mut d,
+            v3(0.0, -0.4, 6.0),
+            v3(10.0, -0.4, 6.0),
+            v2(0.0, -1.0),
+            lod,
+        );
+        roof::downpipe(
+            &mut d,
+            v3(5.0, -0.46, 6.0),
+            v2(5.0, -0.15),
+            v2(0.0, -1.0),
+            0.0,
+            lod,
+        );
         roof::rain_head(&mut d, v2(2.0, -0.15), v2(0.0, -1.0), 9.3, lod);
         sound(&d, &format!("roof edge {lod:?}"));
         let (lo, hi) = d.bounds().unwrap();
-        assert!(lo.z < 0.3 && hi.z > 9.6, "the downpipe reaches the ground: {lo:?} {hi:?}");
+        assert!(
+            lo.z < 0.3 && hi.z > 9.6,
+            "the downpipe reaches the ground: {lo:?} {hi:?}"
+        );
     }
     // 46 m of eaves, a downpipe per 20 m: three, inside the edges
     let edges = [
@@ -302,7 +410,9 @@ fn roof_edges_have_copings_gutters_and_spaced_downpipes() {
     ];
     let at = roof::spread(&edges, r.downpipe_spacing);
     assert_eq!(at.len(), 3);
-    assert!(at.iter().all(|(p, _)| p.x >= -1e-9 && p.x <= 15.0 + 1e-9 && p.y >= -1e-9 && p.y <= 8.0 + 1e-9));
+    assert!(at
+        .iter()
+        .all(|(p, _)| p.x >= -1e-9 && p.x <= 15.0 + 1e-9 && p.y >= -1e-9 && p.y <= 8.0 + 1e-9));
 }
 
 #[test]
@@ -325,7 +435,10 @@ fn detail_rules_are_rules_of_the_rule_set_with_the_same_defaults() {
     let r = DetailRules::from_lookup(|id| (id == "detail.window.pane").then_some(0.6));
     let t = WindowType::standard(&r);
     assert_eq!(window::fields(&t, 2.52, 1.4, &r).len(), 4);
-    assert_eq!(window::fields(&t, 2.52, 1.4, &DetailRules::default()).len(), 3);
+    assert_eq!(
+        window::fields(&t, 2.52, 1.4, &DetailRules::default()).len(),
+        3
+    );
 }
 
 #[test]
@@ -335,7 +448,9 @@ fn a_hundred_storey_windows_cost_one_build() {
     let t = OpeningType::Window(WindowType::standard(&r));
     let p = place(1.4, 1.5);
     let t0 = std::time::Instant::now();
-    let protos: Vec<Arc<Detail>> = (0..100).map(|_| cache::opening(&t, &p, Lod::Fine, &r)).collect();
+    let protos: Vec<Arc<Detail>> = (0..100)
+        .map(|_| cache::opening(&t, &p, Lod::Fine, &r))
+        .collect();
     let ms = t0.elapsed().as_secs_f64() * 1e3;
     assert!(protos.windows(2).all(|w| Arc::ptr_eq(&w[0], &w[1])));
     assert!(ms < 50.0, "{ms:.1} ms for 100 placements");
@@ -355,14 +470,19 @@ fn no_library_family_is_a_lone_block_at_any_level_of_detail() {
         if f.name == "Generic Box" {
             continue;
         }
-        let mut types: Vec<Vec<(String, ddc_geom::component::Value)>> = f.types.iter().map(|t| t.values.clone()).collect();
+        let mut types: Vec<Vec<(String, ddc_geom::component::Value)>> =
+            f.types.iter().map(|t| t.values.clone()).collect();
         if types.is_empty() {
             types.push(vec![]);
         }
         for tv in &types {
-            let r = f.resolve(tv, &[]).unwrap_or_else(|e| panic!("{}: {e}", f.name));
+            let r = f
+                .resolve(tv, &[])
+                .unwrap_or_else(|e| panic!("{}: {e}", f.name));
             for lod in LODS {
-                let b = f.build(&r, lod).unwrap_or_else(|e| panic!("{} {lod:?}: {e}", f.name));
+                let b = f
+                    .build(&r, lod)
+                    .unwrap_or_else(|e| panic!("{} {lod:?}: {e}", f.name));
                 let v = b.mesh.positions.len();
                 assert!(v > 8, "{} {lod:?}: a block of {v} vertices", f.name);
             }

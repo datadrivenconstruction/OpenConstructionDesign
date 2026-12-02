@@ -43,7 +43,12 @@ pub struct Line {
 
 impl Family {
     pub fn new(count: usize, spacing: f64, start: &str) -> Family {
-        Family { count, spacing: vec![spacing], start: start.into(), skew: 0.0 }
+        Family {
+            count,
+            spacing: vec![spacing],
+            start: start.into(),
+            skew: 0.0,
+        }
     }
 }
 
@@ -77,7 +82,9 @@ fn names(f: &Family) -> Result<Vec<String>, String> {
         )
     })?;
     let lower = s.chars().all(|c| c.is_lowercase());
-    Ok((0..f.count).map(|i| letters(first + i, cyr, lower)).collect())
+    Ok((0..f.count)
+        .map(|i| letters(first + i, cyr, lower))
+        .collect())
 }
 
 fn positions(f: &Family) -> Result<Vec<f64>, String> {
@@ -138,7 +145,10 @@ pub fn lines(s: &GridSet) -> Result<Vec<Line>, String> {
     let th = s.angle.to_radians();
     let (u, v) = ((th.cos(), th.sin()), (-th.sin(), th.cos()));
     let world = |lx: f64, ly: f64| {
-        (s.origin.0 + lx * u.0 + ly * v.0, s.origin.1 + lx * u.1 + ly * v.1)
+        (
+            s.origin.0 + lx * u.0 + ly * v.0,
+            s.origin.1 + lx * u.1 + ly * v.1,
+        )
     };
     let mut out = Vec::with_capacity(xs.len() + ys.len());
     // x lines run along the frame's y: through (x, middle of the y extent)
@@ -170,7 +180,13 @@ mod tests {
     use super::*;
 
     fn set(x: Family, y: Family) -> GridSet {
-        GridSet { origin: (0.0, 0.0), angle: 0.0, overhang: 1.0, x, y }
+        GridSet {
+            origin: (0.0, 0.0),
+            angle: 0.0,
+            overhang: 1.0,
+            x,
+            y,
+        }
     }
 
     fn near(p: (f64, f64), q: (f64, f64)) -> bool {
@@ -183,9 +199,17 @@ mod tests {
         let n: Vec<&str> = l.iter().map(|x| x.name.as_str()).collect();
         assert_eq!(n, ["1", "2", "3", "A", "B"]);
         // line 2 stands at x = 6 and runs from y = -1 to y = 5
-        assert!(near(l[1].a, (6.0, -1.0)) && near(l[1].b, (6.0, 5.0)), "{:?}", l[1]);
+        assert!(
+            near(l[1].a, (6.0, -1.0)) && near(l[1].b, (6.0, 5.0)),
+            "{:?}",
+            l[1]
+        );
         // line B stands at y = 4 and runs from x = -1 to x = 13
-        assert!(near(l[4].a, (-1.0, 4.0)) && near(l[4].b, (13.0, 4.0)), "{:?}", l[4]);
+        assert!(
+            near(l[4].a, (-1.0, 4.0)) && near(l[4].b, (13.0, 4.0)),
+            "{:?}",
+            l[4]
+        );
     }
 
     #[test]
@@ -196,8 +220,16 @@ mod tests {
         s.overhang = 0.0;
         let l = lines(&s).unwrap();
         // the frame's x axis points along the plan's y: line 2 is 5 m above the origin
-        assert!(near(l[0].a, (10.0, 20.0)) && near(l[0].b, (4.0, 20.0)), "{:?}", l[0]);
-        assert!((l[1].a.1 - 25.0).abs() < 1e-9 && (l[1].b.1 - 25.0).abs() < 1e-9, "{:?}", l[1]);
+        assert!(
+            near(l[0].a, (10.0, 20.0)) && near(l[0].b, (4.0, 20.0)),
+            "{:?}",
+            l[0]
+        );
+        assert!(
+            (l[1].a.1 - 25.0).abs() < 1e-9 && (l[1].b.1 - 25.0).abs() < 1e-9,
+            "{:?}",
+            l[1]
+        );
         assert!((l[0].a.1 - 20.0).abs() < 1e-9);
         // both lines are as long as the default span, and parallel
         let len = |x: &Line| ((x.b.0 - x.a.0).hypot(x.b.1 - x.a.1));
@@ -220,7 +252,10 @@ mod tests {
     fn labels_run_past_z_and_keep_their_case() {
         assert_eq!(names(&Family::new(3, 1.0, "Y")).unwrap(), ["Y", "Z", "AA"]);
         assert_eq!(names(&Family::new(2, 1.0, "zz")).unwrap(), ["zz", "aaa"]);
-        assert_eq!(names(&Family::new(3, 1.0, "10")).unwrap(), ["10", "11", "12"]);
+        assert_eq!(
+            names(&Family::new(3, 1.0, "10")).unwrap(),
+            ["10", "11", "12"]
+        );
         assert!(names(&Family::new(2, 1.0, "A1")).is_err());
         assert!(names(&Family::new(2, 1.0, "")).is_err());
         // the shared series: no I or O, doubled past the end, Cyrillic as well
@@ -228,7 +263,10 @@ mod tests {
         assert!(names(&Family::new(2, 1.0, "AB")).is_err());
         assert_eq!(names(&Family::new(2, 1.0, "H")).unwrap(), ["H", "J"]);
         let (ya, a) = ("\u{42f}", "\u{410}");
-        assert_eq!(names(&Family::new(2, 1.0, ya)).unwrap(), [ya.to_string(), format!("{a}{a}")]);
+        assert_eq!(
+            names(&Family::new(2, 1.0, ya)).unwrap(),
+            [ya.to_string(), format!("{a}{a}")]
+        );
         assert_eq!(letters(47, false, false), "ZZ");
         assert_eq!(letters(48, false, false), "AAA");
     }
@@ -239,7 +277,10 @@ mod tests {
         x.skew = 45.0;
         let l = lines(&set(x, Family::new(2, 4.0, "A"))).unwrap();
         let d = (l[0].b.0 - l[0].a.0, l[0].b.1 - l[0].a.1);
-        assert!((d.0.abs() - d.1.abs()).abs() < 1e-9 && d.0 < 0.0 && d.1 > 0.0, "{d:?}");
+        assert!(
+            (d.0.abs() - d.1.abs()).abs() < 1e-9 && d.0 < 0.0 && d.1 > 0.0,
+            "{d:?}"
+        );
         let e = lines(&set(Family::new(2, 5.0, "1"), Family::new(2, 5.0, "2"))).unwrap_err();
         assert!(e.contains("twice"), "{e}");
     }
@@ -250,7 +291,11 @@ mod tests {
         assert!(lines(&set(Family::new(0, 1.0, "1"), Family::new(0, 1.0, "A"))).is_err());
         assert!(lines(&set(Family::new(101, 1.0, "1"), Family::new(1, 1.0, "A"))).is_err());
         assert!(lines(&set(Family::new(2, 0.0, "1"), Family::new(1, 1.0, "A"))).is_err());
-        assert!(lines(&set(Family::new(2, f64::NAN, "1"), Family::new(1, 1.0, "A"))).is_err());
+        assert!(lines(&set(
+            Family::new(2, f64::NAN, "1"),
+            Family::new(1, 1.0, "A")
+        ))
+        .is_err());
         let mut s = set(ok.clone(), Family::new(1, 1.0, "A"));
         s.angle = f64::INFINITY;
         assert!(lines(&s).is_err());

@@ -47,7 +47,9 @@ impl std::fmt::Display for ArcError {
             Self::Straight => f.write_str("the arc is a straight line"),
             Self::TooLarge => f.write_str("the arc is nearly a full circle"),
             Self::CrossesCenter { layer } => write!(f, "layer {layer} reaches the arc centre"),
-            Self::NoCircle => f.write_str("no circle fits: the points are collinear or the radius is below half the chord"),
+            Self::NoCircle => f.write_str(
+                "no circle fits: the points are collinear or the radius is below half the chord",
+            ),
         }
     }
 }
@@ -1410,7 +1412,9 @@ mod tests {
         let up = ArcAxis::new(v2(4.0, 0.0), v2(0.0, 0.0), 1.0, tol).unwrap();
         let q = quadrants(&up);
         assert_eq!(q.len(), 3, "{q:?}");
-        assert!(q.iter().all(|p| ((*p - up.center).len() - up.radius).abs() < 1e-9));
+        assert!(q
+            .iter()
+            .all(|p| ((*p - up.center).len() - up.radius).abs() < 1e-9));
         let cw = ArcAxis::new(v2(0.0, 0.0), v2(4.0, 0.0), 1.0, tol).unwrap();
         assert_eq!(quadrants(&cw).len(), 3);
         assert_ne!(

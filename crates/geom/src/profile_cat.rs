@@ -102,17 +102,61 @@ pub struct KindInfo {
 const FLANGED: &[&str] = &["height", "width", "web", "flange"];
 
 pub const KINDS: &[KindInfo] = &[
-    KindInfo { name: "rect", params: &["width", "height"], doc: "Rectangle centred on the origin" },
-    KindInfo { name: "circle", params: &["diameter"], doc: "Solid circle" },
-    KindInfo { name: "ring", params: &["outer_diameter", "inner_diameter"], doc: "Annulus" },
-    KindInfo { name: "tube", params: &["outer_diameter", "wall"], doc: "Round tube" },
-    KindInfo { name: "rect_tube", params: &["width", "height", "wall"], doc: "Rectangular hollow section" },
-    KindInfo { name: "i", params: FLANGED, doc: "Symmetric I section, web vertical" },
-    KindInfo { name: "h", params: FLANGED, doc: "Symmetric H section, web horizontal" },
-    KindInfo { name: "c", params: FLANGED, doc: "Channel open towards +x" },
-    KindInfo { name: "t", params: FLANGED, doc: "T section, flange on top" },
-    KindInfo { name: "l", params: &["height", "width", "thickness"], doc: "Angle, legs along the -x and -y box edges" },
-    KindInfo { name: "z", params: FLANGED, doc: "Z section; width is the flange length from the web face" },
+    KindInfo {
+        name: "rect",
+        params: &["width", "height"],
+        doc: "Rectangle centred on the origin",
+    },
+    KindInfo {
+        name: "circle",
+        params: &["diameter"],
+        doc: "Solid circle",
+    },
+    KindInfo {
+        name: "ring",
+        params: &["outer_diameter", "inner_diameter"],
+        doc: "Annulus",
+    },
+    KindInfo {
+        name: "tube",
+        params: &["outer_diameter", "wall"],
+        doc: "Round tube",
+    },
+    KindInfo {
+        name: "rect_tube",
+        params: &["width", "height", "wall"],
+        doc: "Rectangular hollow section",
+    },
+    KindInfo {
+        name: "i",
+        params: FLANGED,
+        doc: "Symmetric I section, web vertical",
+    },
+    KindInfo {
+        name: "h",
+        params: FLANGED,
+        doc: "Symmetric H section, web horizontal",
+    },
+    KindInfo {
+        name: "c",
+        params: FLANGED,
+        doc: "Channel open towards +x",
+    },
+    KindInfo {
+        name: "t",
+        params: FLANGED,
+        doc: "T section, flange on top",
+    },
+    KindInfo {
+        name: "l",
+        params: &["height", "width", "thickness"],
+        doc: "Angle, legs along the -x and -y box edges",
+    },
+    KindInfo {
+        name: "z",
+        params: FLANGED,
+        doc: "Z section; width is the flange length from the web face",
+    },
 ];
 
 /// Point list for free-form kinds: one unit for all coordinates.
@@ -204,7 +248,11 @@ pub fn build_named(kind: &str, params: &[(String, Quantity)]) -> Result<Section,
         if !info.params.contains(&n.as_str()) {
             return err(
                 n,
-                format!("not a parameter of '{}' (expected {})", info.name, info.params.join(", ")),
+                format!(
+                    "not a parameter of '{}' (expected {})",
+                    info.name,
+                    info.params.join(", ")
+                ),
             );
         }
     }
@@ -281,24 +329,55 @@ pub fn build_named(kind: &str, params: &[(String, Quantity)]) -> Result<Section,
             let pts = match name {
                 "i" | "h" => {
                     let p = vec![
-                        v2(-x, -y), v2(x, -y), v2(x, -y + tf), v2(w2, -y + tf),
-                        v2(w2, y - tf), v2(x, y - tf), v2(x, y), v2(-x, y),
-                        v2(-x, y - tf), v2(-w2, y - tf), v2(-w2, -y + tf), v2(-x, -y + tf),
+                        v2(-x, -y),
+                        v2(x, -y),
+                        v2(x, -y + tf),
+                        v2(w2, -y + tf),
+                        v2(w2, y - tf),
+                        v2(x, y - tf),
+                        v2(x, y),
+                        v2(-x, y),
+                        v2(-x, y - tf),
+                        v2(-w2, y - tf),
+                        v2(-w2, -y + tf),
+                        v2(-x, -y + tf),
                     ];
-                    if name == "h" { rotate90(p) } else { p }
+                    if name == "h" {
+                        rotate90(p)
+                    } else {
+                        p
+                    }
                 }
                 "c" => vec![
-                    v2(-x, -y), v2(x, -y), v2(x, -y + tf), v2(-x + tw, -y + tf),
-                    v2(-x + tw, y - tf), v2(x, y - tf), v2(x, y), v2(-x, y),
+                    v2(-x, -y),
+                    v2(x, -y),
+                    v2(x, -y + tf),
+                    v2(-x + tw, -y + tf),
+                    v2(-x + tw, y - tf),
+                    v2(x, y - tf),
+                    v2(x, y),
+                    v2(-x, y),
                 ],
                 "t" => vec![
-                    v2(-w2, -y), v2(w2, -y), v2(w2, y - tf), v2(x, y - tf),
-                    v2(x, y), v2(-x, y), v2(-x, y - tf), v2(-w2, y - tf),
+                    v2(-w2, -y),
+                    v2(w2, -y),
+                    v2(w2, y - tf),
+                    v2(x, y - tf),
+                    v2(x, y),
+                    v2(-x, y),
+                    v2(-x, y - tf),
+                    v2(-w2, y - tf),
                 ],
                 // z: `b` is the flange length measured from the web face.
                 _ => vec![
-                    v2(w2 - b, -y), v2(w2, -y), v2(w2, y - tf), v2(b - w2, y - tf),
-                    v2(b - w2, y), v2(-w2, y), v2(-w2, -y + tf), v2(w2 - b, -y + tf),
+                    v2(w2 - b, -y),
+                    v2(w2, -y),
+                    v2(w2, y - tf),
+                    v2(b - w2, y - tf),
+                    v2(b - w2, y),
+                    v2(-w2, y),
+                    v2(-w2, -y + tf),
+                    v2(w2 - b, -y + tf),
                 ],
             };
             Ok(Section::polygon(pts))
@@ -380,7 +459,10 @@ fn build_rings(name: &str, outer: &PointList, holes: &[PointList]) -> Result<Sec
         };
         return err(&field, format!("invalid outline: {e}"));
     }
-    Ok(Section { outer: o, holes: hs })
+    Ok(Section {
+        outer: o,
+        holes: hs,
+    })
 }
 
 /// Net area of a section: outer minus holes (hole rings are clockwise, so they subtract).
@@ -442,23 +524,56 @@ mod tests {
     }
 
     fn i_params() -> Params {
-        q(&[("height", 300.0, "mm"), ("width", 150.0, "mm"), ("web", 7.1, "mm"), ("flange", 10.7, "mm")])
+        q(&[
+            ("height", 300.0, "mm"),
+            ("width", 150.0, "mm"),
+            ("web", 7.1, "mm"),
+            ("flange", 10.7, "mm"),
+        ])
     }
 
     fn all_cases() -> Vec<(&'static str, Params)> {
-        let hw = [("height", 0.3, "m"), ("width", 0.15, "m"), ("web", 8.0, "mm"), ("flange", 12.0, "mm")];
+        let hw = [
+            ("height", 0.3, "m"),
+            ("width", 0.15, "m"),
+            ("web", 8.0, "mm"),
+            ("flange", 12.0, "mm"),
+        ];
         vec![
             ("rect", q(&[("width", 200.0, "mm"), ("height", 0.5, "m")])),
             ("circle", q(&[("diameter", 12.0, "in")])),
-            ("ring", q(&[("outer_diameter", 300.0, "mm"), ("inner_diameter", 100.0, "mm")])),
-            ("tube", q(&[("outer_diameter", 114.3, "mm"), ("wall", 4.0, "mm")])),
-            ("rect_tube", q(&[("width", 100.0, "mm"), ("height", 60.0, "mm"), ("wall", 5.0, "mm")])),
+            (
+                "ring",
+                q(&[
+                    ("outer_diameter", 300.0, "mm"),
+                    ("inner_diameter", 100.0, "mm"),
+                ]),
+            ),
+            (
+                "tube",
+                q(&[("outer_diameter", 114.3, "mm"), ("wall", 4.0, "mm")]),
+            ),
+            (
+                "rect_tube",
+                q(&[
+                    ("width", 100.0, "mm"),
+                    ("height", 60.0, "mm"),
+                    ("wall", 5.0, "mm"),
+                ]),
+            ),
             ("i", i_params()),
             ("h", q(&hw)),
             ("c", q(&hw)),
             ("t", q(&hw)),
             ("z", q(&hw)),
-            ("l", q(&[("height", 100.0, "mm"), ("width", 75.0, "mm"), ("thickness", 8.0, "mm")])),
+            (
+                "l",
+                q(&[
+                    ("height", 100.0, "mm"),
+                    ("width", 75.0, "mm"),
+                    ("thickness", 8.0, "mm"),
+                ]),
+            ),
         ]
     }
 
@@ -504,8 +619,16 @@ mod tests {
         }
         // a user hole given counter-clockwise is flipped
         let sq = |a: f64| vec![[-a, -a], [a, -a], [a, a], [-a, a]];
-        let pl = |pts| PointList { unit: "mm".into(), pts, bulges: None };
-        let s = build(&ProfileSpec::Rings { outer: pl(sq(100.0)), holes: vec![pl(sq(20.0))] }).unwrap();
+        let pl = |pts| PointList {
+            unit: "mm".into(),
+            pts,
+            bulges: None,
+        };
+        let s = build(&ProfileSpec::Rings {
+            outer: pl(sq(100.0)),
+            holes: vec![pl(sq(20.0))],
+        })
+        .unwrap();
         assert!(s.outer.area() > 0.0 && s.holes[0].area() < 0.0);
         assert!(rel(section_area(&s), 0.2 * 0.2 - 0.04 * 0.04) < 1e-9);
     }
@@ -515,29 +638,78 @@ mod tests {
         let e = build_named("rect", &q(&[("width", 200.0, ""), ("height", 1.0, "m")])).unwrap_err();
         assert_eq!(e.field, "width");
         assert!(e.reason.contains("unit"));
-        let e = build_named("rect", &q(&[("width", 200.0, "yd"), ("height", 1.0, "m")])).unwrap_err();
+        let e =
+            build_named("rect", &q(&[("width", 200.0, "yd"), ("height", 1.0, "m")])).unwrap_err();
         assert!(e.field == "width" && e.reason.contains("yd"));
         let e = build_named("rect", &q(&[("width", -1.0, "m"), ("height", 1.0, "m")])).unwrap_err();
         assert_eq!(e.field, "width");
-        let e = build_named("rect", &q(&[("width", f64::NAN, "m"), ("height", 1.0, "m")])).unwrap_err();
+        let e = build_named(
+            "rect",
+            &q(&[("width", f64::NAN, "m"), ("height", 1.0, "m")]),
+        )
+        .unwrap_err();
         assert_eq!(e.field, "width");
         let e = build_named("rect", &q(&[("width", 1.0, "m")])).unwrap_err();
         assert_eq!(e.field, "height");
-        let e = build_named("rect", &q(&[("width", 1.0, "m"), ("height", 1.0, "m"), ("depth", 1.0, "m")])).unwrap_err();
+        let e = build_named(
+            "rect",
+            &q(&[
+                ("width", 1.0, "m"),
+                ("height", 1.0, "m"),
+                ("depth", 1.0, "m"),
+            ]),
+        )
+        .unwrap_err();
         assert_eq!(e.field, "depth");
-        let e = build_named("rect", &q(&[("width", 1.0, "m"), ("width", 2.0, "m"), ("height", 1.0, "m")])).unwrap_err();
+        let e = build_named(
+            "rect",
+            &q(&[
+                ("width", 1.0, "m"),
+                ("width", 2.0, "m"),
+                ("height", 1.0, "m"),
+            ]),
+        )
+        .unwrap_err();
         assert!(e.field == "width" && e.reason.contains("more than once"));
         assert_eq!(build_named("blob", &[]).unwrap_err().field, "kind");
         // geometric consistency
-        let e = build_named("i", &q(&[("height", 20.0, "mm"), ("width", 50.0, "mm"), ("web", 5.0, "mm"), ("flange", 10.0, "mm")])).unwrap_err();
+        let e = build_named(
+            "i",
+            &q(&[
+                ("height", 20.0, "mm"),
+                ("width", 50.0, "mm"),
+                ("web", 5.0, "mm"),
+                ("flange", 10.0, "mm"),
+            ]),
+        )
+        .unwrap_err();
         assert_eq!(e.field, "flange");
-        let e = build_named("ring", &q(&[("outer_diameter", 10.0, "mm"), ("inner_diameter", 10.0, "mm")])).unwrap_err();
+        let e = build_named(
+            "ring",
+            &q(&[
+                ("outer_diameter", 10.0, "mm"),
+                ("inner_diameter", 10.0, "mm"),
+            ]),
+        )
+        .unwrap_err();
         assert_eq!(e.field, "inner_diameter");
-        let e = build_named("l", &q(&[("height", 50.0, "mm"), ("width", 50.0, "mm"), ("thickness", 50.0, "mm")])).unwrap_err();
+        let e = build_named(
+            "l",
+            &q(&[
+                ("height", 50.0, "mm"),
+                ("width", 50.0, "mm"),
+                ("thickness", 50.0, "mm"),
+            ]),
+        )
+        .unwrap_err();
         assert_eq!(e.field, "thickness");
         // units are converted
         let a = build_named("rect", &q(&[("width", 1000.0, "mm"), ("height", 1.0, "m")])).unwrap();
-        let b = build_named("rect", &q(&[("width", 100.0, "cm"), ("height", 39.37007874015748, "in")])).unwrap();
+        let b = build_named(
+            "rect",
+            &q(&[("width", 100.0, "cm"), ("height", 39.37007874015748, "in")]),
+        )
+        .unwrap();
         assert!(rel(section_area(&a), 1.0) < 1e-12 && rel(section_area(&b), 1.0) < 1e-9);
         let ft = build_named("rect", &q(&[("width", 1.0, "ft"), ("height", 1.0, "ft")])).unwrap();
         assert!(rel(section_area(&ft), 0.3048 * 0.3048) < 1e-12);
@@ -545,20 +717,40 @@ mod tests {
 
     #[test]
     fn polygon_refusals_name_the_field() {
-        let pl = |pts: Vec<[f64; 2]>, u: &str| PointList { unit: u.into(), pts, bulges: None };
+        let pl = |pts: Vec<[f64; 2]>, u: &str| PointList {
+            unit: u.into(),
+            pts,
+            bulges: None,
+        };
         let e = build(&ProfileSpec::Polygon(pl(vec![[0.0, 0.0], [1.0, 0.0]], "m"))).unwrap_err();
         assert_eq!(e.field, "points");
         let bow = vec![[0.0, 0.0], [1.0, 1.0], [1.0, 0.0], [0.0, 1.0]];
-        assert_eq!(build(&ProfileSpec::Polygon(pl(bow, "m"))).unwrap_err().field, "points");
+        assert_eq!(
+            build(&ProfileSpec::Polygon(pl(bow, "m")))
+                .unwrap_err()
+                .field,
+            "points"
+        );
         let tri = vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
         let e = build(&ProfileSpec::Polygon(pl(tri.clone(), ""))).unwrap_err();
         assert!(e.reason.contains("unit"));
         let sq = vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
         let far = vec![[5.0, 5.0], [6.0, 5.0], [6.0, 6.0], [5.0, 6.0]];
-        let e = build(&ProfileSpec::Rings { outer: pl(sq, "m"), holes: vec![pl(far, "m")] }).unwrap_err();
+        let e = build(&ProfileSpec::Rings {
+            outer: pl(sq, "m"),
+            holes: vec![pl(far, "m")],
+        })
+        .unwrap_err();
         assert_eq!(e.field, "holes[0]");
-        let bad = PointList { unit: "m".into(), pts: tri, bulges: Some(vec![0.0]) };
-        assert_eq!(build(&ProfileSpec::Polygon(bad)).unwrap_err().field, "points");
+        let bad = PointList {
+            unit: "m".into(),
+            pts: tri,
+            bulges: Some(vec![0.0]),
+        };
+        assert_eq!(
+            build(&ProfileSpec::Polygon(bad)).unwrap_err().field,
+            "points"
+        );
     }
 
     #[test]

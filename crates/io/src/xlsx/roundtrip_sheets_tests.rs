@@ -76,7 +76,13 @@ const fn t(
     col: &'static str,
     k: K,
 ) -> T {
-    T { sheet, header, table, col, k }
+    T {
+        sheet,
+        header,
+        table,
+        col,
+        k,
+    }
 }
 
 const LEVEL_NAMES: &[&str] = &["L1", "L2"];
@@ -90,15 +96,39 @@ const ROOM_T: &[T] = &[
     t(ROOMS, "height [m]", "room", "height", K::Num(2500, 4000)),
 ];
 const SLAB_T: &[T] = &[
-    t(SLABS, "level", "slab", "(SELECT name FROM level WHERE level.id=slab.level)", K::Pick(LEVEL_NAMES)),
-    t(SLABS, "type", "slab", "(SELECT name FROM slab_type WHERE slab_type.id=slab.stype)", K::Pick(SLAB_TYPES)),
+    t(
+        SLABS,
+        "level",
+        "slab",
+        "(SELECT name FROM level WHERE level.id=slab.level)",
+        K::Pick(LEVEL_NAMES),
+    ),
+    t(
+        SLABS,
+        "type",
+        "slab",
+        "(SELECT name FROM slab_type WHERE slab_type.id=slab.stype)",
+        K::Pick(SLAB_TYPES),
+    ),
     t(SLABS, "offset [m]", "slab", "\"offset\"", K::Num(-300, 300)),
     t(SLABS, "outline [m] (x y; x y; ...)", "slab", "", K::Ring),
 ];
 const CURTAIN_T: &[T] = &[
-    t(CURTAINS, "level", "curtain_wall", "(SELECT name FROM level WHERE level.id=curtain_wall.level)", K::Pick(LEVEL_NAMES)),
+    t(
+        CURTAINS,
+        "level",
+        "curtain_wall",
+        "(SELECT name FROM level WHERE level.id=curtain_wall.level)",
+        K::Pick(LEVEL_NAMES),
+    ),
     t(CURTAINS, "name", "curtain_wall", "name", K::Text("cw")),
-    t(CURTAINS, "base_offset [m]", "curtain_wall", "base_offset", K::Num(-500, 500)),
+    t(
+        CURTAINS,
+        "base_offset [m]",
+        "curtain_wall",
+        "base_offset",
+        K::Num(-500, 500),
+    ),
     t(CURTAINS, PHASE_CREATED, "curtain_wall", "", K::Phase),
 ];
 
@@ -109,9 +139,21 @@ struct Case {
     ro: &'static str,
 }
 
-const ROOMS_CASE: Case = Case { sheet: ROOMS, targets: ROOM_T, ro: "area [m2] (read-only)" };
-const SLABS_CASE: Case = Case { sheet: SLABS, targets: SLAB_T, ro: "plan area [m2] (read-only)" };
-const CURTAIN_CASE: Case = Case { sheet: CURTAINS, targets: CURTAIN_T, ro: "area [m2] (read-only)" };
+const ROOMS_CASE: Case = Case {
+    sheet: ROOMS,
+    targets: ROOM_T,
+    ro: "area [m2] (read-only)",
+};
+const SLABS_CASE: Case = Case {
+    sheet: SLABS,
+    targets: SLAB_T,
+    ro: "plan area [m2] (read-only)",
+};
+const CURTAIN_CASE: Case = Case {
+    sheet: CURTAINS,
+    targets: CURTAIN_T,
+    ro: "area [m2] (read-only)",
+};
 
 #[derive(Clone, Debug)]
 enum Want {
@@ -134,7 +176,10 @@ fn fixture() -> Model {
     let mut m = Model::open(":memory:").unwrap();
     let l1 = m.add_level("L1", 0.0).unwrap();
     let l2 = m.add_level("L2", 3.2).unwrap();
-    let layer = |n: &str, t: f64| LayerSpec { material: n.into(), thickness: t };
+    let layer = |n: &str, t: f64| LayerSpec {
+        material: n.into(),
+        thickness: t,
+    };
     let ext = m.add_wall_type("ext", &[layer("brick", 0.2)]).unwrap();
     let p = [(0., 0.), (5., 0.), (5., 4.), (0., 4.), (0., 0.)];
     for i in 0..4 {
@@ -149,7 +194,13 @@ fn fixture() -> Model {
         };
         m.add_wall(&w).unwrap();
     }
-    let door = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    let door = OpeningSpec {
+        along: 1.0,
+        width: 0.9,
+        sill: 0.0,
+        height: 2.1,
+        kind: "door".into(),
+    };
     m.add_opening(1, &door).unwrap();
     // one room inside the closed wall loop, one in the open
     let room = |name: &str, number: &str, point: (f64, f64), height: f64| RoomSpec {
@@ -200,9 +251,14 @@ fn fixture() -> Model {
 }
 
 fn captions() -> HashMap<String, String> {
-    [("height", "Vysota"), ("level", "Uroven"), ("type", "Tip"), ("name", "Imya")]
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .into()
+    [
+        ("height", "Vysota"),
+        ("level", "Uroven"),
+        ("type", "Tip"),
+        ("name", "Imya"),
+    ]
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .into()
 }
 
 fn export_loc(m: &Model, from: &Path, to: &Path, ru: bool) {
@@ -220,14 +276,22 @@ fn read_book(path: &Path) -> Book {
     wb.sheet_names()
         .into_iter()
         .map(|n| {
-            let g: Grid = wb.worksheet_range(&n).unwrap().rows().map(|r| r.to_vec()).collect();
+            let g: Grid = wb
+                .worksheet_range(&n)
+                .unwrap()
+                .rows()
+                .map(|r| r.to_vec())
+                .collect();
             (n, g)
         })
         .collect()
 }
 
 fn sheet<'a>(b: &'a Book, name: &str) -> &'a Grid {
-    &b.iter().find(|(n, _)| n == name).unwrap_or_else(|| panic!("sheet {name}")).1
+    &b.iter()
+        .find(|(n, _)| n == name)
+        .unwrap_or_else(|| panic!("sheet {name}"))
+        .1
 }
 
 fn pos(plain: &Book, sh: &str, header: &str) -> usize {
@@ -266,17 +330,23 @@ fn bad(ctx: &str, sh: &str, row: usize, col: usize, msg: &str) -> ! {
 
 /// Corner set of a ring in micrometres: independent of start point and winding.
 fn key(pts: impl Iterator<Item = (f64, f64)>) -> Key {
-    let mut k: Key = pts.map(|(x, y)| ((x * 1e6).round() as i64, (y * 1e6).round() as i64)).collect();
+    let mut k: Key = pts
+        .map(|(x, y)| ((x * 1e6).round() as i64, (y * 1e6).round() as i64))
+        .collect();
     k.sort_unstable();
     k.dedup();
     k
 }
 
 fn ring_key(text: &str) -> Key {
-    key(text.split(';').map(str::trim).filter(|p| !p.is_empty()).map(|p| {
-        let v: Vec<f64> = p.split_whitespace().map(|x| x.parse().unwrap()).collect();
-        (v[0], v[1])
-    }))
+    key(text
+        .split(';')
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .map(|p| {
+            let v: Vec<f64> = p.split_whitespace().map(|x| x.parse().unwrap()).collect();
+            (v[0], v[1])
+        }))
 }
 
 fn make_plans(
@@ -337,12 +407,14 @@ fn make_plans(
                         (Data::String(s.clone()), Want::T(s))
                     }
                     K::Pick(opts) => {
-                        let rest: Vec<&str> = opts.iter().copied().filter(|o| *o != otext).collect();
+                        let rest: Vec<&str> =
+                            opts.iter().copied().filter(|o| *o != otext).collect();
                         let s = rest[rng.below(rest.len() as u64) as usize].to_string();
                         (Data::String(s.clone()), Want::T(s))
                     }
                     K::Phase => {
-                        let rest: Vec<&String> = phases.iter().filter(|p| p.as_str() != otext).collect();
+                        let rest: Vec<&String> =
+                            phases.iter().filter(|p| p.as_str() != otext).collect();
                         let s = rest[rng.below(rest.len() as u64) as usize].clone();
                         (Data::String(s.clone()), Want::T(s))
                     }
@@ -362,7 +434,14 @@ fn make_plans(
                     K::Num(..) | K::Near(_) => unreachable!(),
                 }
             };
-            plans.push(Plan { sheet: t.sheet, i, j, data, want, target: Some(ti) });
+            plans.push(Plan {
+                sheet: t.sheet,
+                i,
+                j,
+                data,
+                want,
+                target: Some(ti),
+            });
         }
     }
     let mut ro = vec![];
@@ -387,7 +466,10 @@ fn make_plans(
 }
 
 fn cells(plans: &[Plan]) -> Cells {
-    plans.iter().map(|p| (p.sheet.to_string(), p.i + 1, p.j + 1)).collect()
+    plans
+        .iter()
+        .map(|p| (p.sheet.to_string(), p.i + 1, p.j + 1))
+        .collect()
 }
 
 fn same_cells(ctx: &str, what: &str, want: &Cells, got: &Cells, n_got: usize) {
@@ -395,10 +477,22 @@ fn same_cells(ctx: &str, what: &str, want: &Cells, got: &Cells, n_got: usize) {
         bad(ctx, s, *r, *c, &format!("{what}: edited cell missing"));
     }
     if let Some((s, r, c)) = got.difference(want).next() {
-        bad(ctx, s, *r, *c, &format!("{what}: cell listed but not edited"));
+        bad(
+            ctx,
+            s,
+            *r,
+            *c,
+            &format!("{what}: cell listed but not edited"),
+        );
     }
     if n_got != want.len() {
-        bad(ctx, "-", 0, 0, &format!("{what}: {n_got} entries for {} cells", want.len()));
+        bad(
+            ctx,
+            "-",
+            0,
+            0,
+            &format!("{what}: {n_got} entries for {} cells", want.len()),
+        );
     }
 }
 
@@ -407,7 +501,10 @@ fn model_value(m: &Model, t: &T, g0: &Grid, plain: &Book, i: usize) -> Want {
     match t.k {
         K::Phase => {
             let idx = m.phase_index().unwrap();
-            Want::T(idx.name(m.element_phase(t.table, id).unwrap().created).to_string())
+            Want::T(
+                idx.name(m.element_phase(t.table, id).unwrap().created)
+                    .to_string(),
+            )
         }
         K::Ring => {
             let mut st = m
@@ -423,7 +520,11 @@ fn model_value(m: &Model, t: &T, g0: &Grid, plain: &Book, i: usize) -> Want {
         }
         K::Text(_) | K::Pick(_) => {
             let sql = format!("SELECT {} FROM {} WHERE id={id}", t.col, t.table);
-            Want::T(m.sql().query_row(&sql, [], |r| r.get::<_, String>(0)).unwrap())
+            Want::T(
+                m.sql()
+                    .query_row(&sql, [], |r| r.get::<_, String>(0))
+                    .unwrap(),
+            )
         }
         K::Num(..) | K::Near(_) => {
             let sql = format!("SELECT {} FROM {} WHERE id={id}", t.col, t.table);
@@ -442,15 +543,24 @@ fn want_eq(a: &Want, b: &Want) -> bool {
 }
 
 fn op_count(m: &Model) -> i64 {
-    m.sql().query_row("SELECT count(*) FROM op", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT count(*) FROM op", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn preview() -> ImportOptions {
-    ImportOptions { apply: false, delete_missing: false, new_params: false }
+    ImportOptions {
+        apply: false,
+        delete_missing: false,
+        new_params: false,
+    }
 }
 
 fn change_cells(rep: &Report) -> Cells {
-    rep.changes.iter().map(|c| (c.sheet.clone(), c.row as usize, c.col as usize)).collect()
+    rep.changes
+        .iter()
+        .map(|c| (c.sheet.clone(), c.row as usize, c.col as usize))
+        .collect()
 }
 
 fn assert_noop(ctx: &str, rep: &Report) {
@@ -460,7 +570,13 @@ fn assert_noop(ctx: &str, rep: &Report) {
         && rep.conflicts.is_empty()
         && rep.edits.is_empty())
     {
-        bad(ctx, "-", 0, 0, &format!("unchanged book is not a no-op: {rep:?}"));
+        bad(
+            ctx,
+            "-",
+            0,
+            0,
+            &format!("unchanged book is not a no-op: {rep:?}"),
+        );
     }
 }
 
@@ -480,17 +596,31 @@ fn run(case: &Case, seed: u64, ru: bool) {
     let book = read_book(&p);
     let n = case.sheet;
     if sheet(&book, n)[0].len() != sheet(&plain, n)[0].len() {
-        bad(&ctx, n, 1, 0, "column count differs between the plain and the localized book");
+        bad(
+            &ctx,
+            n,
+            1,
+            0,
+            "column count differs between the plain and the localized book",
+        );
     }
-    let phases: Vec<String> =
-        m.phase_index().unwrap().phases.iter().map(|p| p.name.clone()).collect();
+    let phases: Vec<String> = m
+        .phase_index()
+        .unwrap()
+        .phases
+        .iter()
+        .map(|p| p.name.clone())
+        .collect();
 
     let ops = op_count(&m);
     let rep = import_xlsx_with(&mut m, &p, preview()).unwrap();
     assert_noop(&ctx, &rep);
 
     let (plans, ro) = make_plans(&mut rng, ru, case, &book, &plain, &phases);
-    assert!(!plans.is_empty() && !ro.is_empty(), "{ctx}: no edits planned");
+    assert!(
+        !plans.is_empty() && !ro.is_empty(),
+        "{ctx}: no edits planned"
+    );
     edit(&p, &q, |sh, g: &mut Grid| {
         for pl in plans.iter().chain(&ro).filter(|pl| pl.sheet == sh) {
             g[pl.i][pl.j] = pl.data.clone();
@@ -500,32 +630,74 @@ fn run(case: &Case, seed: u64, ru: bool) {
     // preview: exactly the edited cells, nothing applied
     let rep = import_xlsx_with(&mut m, &q, preview()).unwrap();
     if let Some(x) = rep.rejected.first() {
-        bad(&ctx, &x.sheet, x.row as usize, x.col as usize, &format!("rejected: {}", x.reason));
+        bad(
+            &ctx,
+            &x.sheet,
+            x.row as usize,
+            x.col as usize,
+            &format!("rejected: {}", x.reason),
+        );
     }
     if let Some(x) = rep.conflicts.first() {
-        bad(&ctx, &x.sheet, x.row as usize, x.col as usize, "unexpected conflict");
+        bad(
+            &ctx,
+            &x.sheet,
+            x.row as usize,
+            x.col as usize,
+            "unexpected conflict",
+        );
     }
-    same_cells(&ctx, "preview", &cells(&plans), &change_cells(&rep), rep.changes.len());
+    same_cells(
+        &ctx,
+        "preview",
+        &cells(&plans),
+        &change_cells(&rep),
+        rep.changes.len(),
+    );
     let refused: Cells = rep
         .ignored
         .iter()
         .map(|c| (c.sheet.clone(), c.row as usize, c.col as usize))
         .collect();
-    same_cells(&ctx, "read-only refusals", &cells(&ro), &refused, rep.ignored.len());
+    same_cells(
+        &ctx,
+        "read-only refusals",
+        &cells(&ro),
+        &refused,
+        rep.ignored.len(),
+    );
     if let Some(x) = rep.ignored.iter().find(|x| !x.reason.contains("read-only")) {
-        bad(&ctx, &x.sheet, x.row as usize, x.col as usize, &format!("reason: {}", x.reason));
+        bad(
+            &ctx,
+            &x.sheet,
+            x.row as usize,
+            x.col as usize,
+            &format!("reason: {}", x.reason),
+        );
     }
     assert_eq!(ops, op_count(&m), "{ctx}: preview changed the model");
 
     // apply: model equals the book
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(rep.applied && rep.rejected.is_empty(), "{ctx}: {rep:?}");
-    same_cells(&ctx, "apply", &cells(&plans), &change_cells(&rep), rep.changes.len());
+    same_cells(
+        &ctx,
+        "apply",
+        &cells(&plans),
+        &change_cells(&rep),
+        rep.changes.len(),
+    );
     for pl in &plans {
         let tg = &case.targets[pl.target.unwrap()];
         let have = model_value(&m, tg, sheet(&book, tg.sheet), &plain, pl.i);
         if !want_eq(&have, &pl.want) {
-            bad(&ctx, pl.sheet, pl.i + 1, pl.j + 1, &format!("model {have:?}, book {:?}", pl.want));
+            bad(
+                &ctx,
+                pl.sheet,
+                pl.i + 1,
+                pl.j + 1,
+                &format!("model {have:?}, book {:?}", pl.want),
+            );
         }
     }
 
@@ -535,7 +707,13 @@ fn run(case: &Case, seed: u64, ru: bool) {
     let again = read_book(&r);
     let (g0, ga) = (sheet(&book, n), sheet(&again, n));
     if g0.len() != ga.len() {
-        bad(&ctx, n, 0, 0, &format!("row count {} -> {}", g0.len(), ga.len()));
+        bad(
+            &ctx,
+            n,
+            0,
+            0,
+            &format!("row count {} -> {}", g0.len(), ga.len()),
+        );
     }
     for (j, h) in sheet(&plain, n)[0].iter().enumerate() {
         let h = h.to_string();
@@ -544,7 +722,9 @@ fn run(case: &Case, seed: u64, ru: bool) {
             continue;
         }
         for i in 1..g0.len() {
-            let over = plans.iter().find(|pl| pl.sheet == n && pl.i == i && pl.j == j);
+            let over = plans
+                .iter()
+                .find(|pl| pl.sheet == n && pl.i == i && pl.j == j);
             let moved = plans
                 .iter()
                 .any(|pl| pl.sheet == n && pl.i == i && matches!(pl.want, Want::P(_)));
@@ -554,7 +734,13 @@ fn run(case: &Case, seed: u64, ru: bool) {
             let have = ga[i].get(j).cloned().unwrap_or(Data::Empty);
             if let Some(Want::P(k)) = over.map(|pl| &pl.want) {
                 if ring_key(&have.to_string()) != *k {
-                    bad(&ctx, n, i + 1, j + 1, &format!("re-export outline '{have}'"));
+                    bad(
+                        &ctx,
+                        n,
+                        i + 1,
+                        j + 1,
+                        &format!("re-export outline '{have}'"),
+                    );
                 }
                 continue;
             }
@@ -564,7 +750,13 @@ fn run(case: &Case, seed: u64, ru: bool) {
                 _ => g0[i].get(j).cloned().unwrap_or(Data::Empty),
             };
             if !cell_eq(&want, &have) {
-                bad(&ctx, n, i + 1, j + 1, &format!("re-export '{have}', expected '{want}'"));
+                bad(
+                    &ctx,
+                    n,
+                    i + 1,
+                    j + 1,
+                    &format!("re-export '{have}', expected '{want}'"),
+                );
             }
         }
     }
@@ -572,7 +764,13 @@ fn run(case: &Case, seed: u64, ru: bool) {
     // the re-exported book is a fixed point
     let rep = import_xlsx_with(&mut m, &r, preview()).unwrap();
     if let Some(x) = rep.changes.first() {
-        bad(&ctx, &x.sheet, x.row as usize, x.col as usize, "re-exported book lists a change");
+        bad(
+            &ctx,
+            &x.sheet,
+            x.row as usize,
+            x.col as usize,
+            "re-exported book lists a change",
+        );
     }
     assert!(
         rep.rejected.is_empty() && rep.ignored.is_empty() && rep.conflicts.is_empty(),
@@ -622,6 +820,10 @@ fn three_sheets_unchanged_zero_edits() {
         let rep = import_xlsx(&mut m, &p).unwrap();
         assert!(rep.applied, "ru={ru}: {rep:?}");
         assert_noop(&format!("apply ru={ru}"), &rep);
-        assert_eq!(ops, op_count(&m), "ru={ru}: unchanged book added operations");
+        assert_eq!(
+            ops,
+            op_count(&m),
+            "ru={ru}: unchanged book added operations"
+        );
     }
 }

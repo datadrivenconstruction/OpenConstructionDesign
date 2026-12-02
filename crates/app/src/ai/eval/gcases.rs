@@ -3,7 +3,9 @@
 //! The scripted builds of the G cases. Each one takes its numbers from the case brief (storeys,
 //! spans, rises, spacings) and creates the model's own elements with the helpers of `gbuild`.
 
-use super::gbuild::{arc, chain_members, column, loop_members, member, mm, plate, rect, Build, Steps};
+use super::gbuild::{
+    arc, chain_members, column, loop_members, member, mm, plate, rect, Build, Steps,
+};
 use serde_json::{json, Value as J};
 use std::f64::consts::{PI, TAU};
 
@@ -14,7 +16,10 @@ fn lerp(a: [f64; 2], b: [f64; 2], t: f64) -> [f64; 2] {
 /// `per_side` points along every edge of a closed ring, each edge from its start.
 fn along_ring(ring: &[[f64; 2]], per_side: usize) -> Vec<[f64; 2]> {
     let n = ring.len();
-    (0..n).flat_map(|i| (0..per_side).map(move |k| (i, k))).map(|(i, k)| lerp(ring[i], ring[(i + 1) % n], k as f64 / per_side as f64)).collect()
+    (0..n)
+        .flat_map(|i| (0..per_side).map(move |k| (i, k)))
+        .map(|(i, k)| lerp(ring[i], ring[(i + 1) % n], k as f64 / per_side as f64))
+        .collect()
 }
 
 fn ring_json(r: &[[f64; 2]]) -> J {
@@ -48,7 +53,10 @@ pub fn twisted_tower() -> Steps {
     // a column line leans from its foot on one plate to its place on the next
     let cols = (0..FLOORS)
         .flat_map(|i| {
-            let (foot, head) = (along_ring(&outer(i), COLUMNS_PER_SIDE), along_ring(&outer(i + 1), COLUMNS_PER_SIDE));
+            let (foot, head) = (
+                along_ring(&outer(i), COLUMNS_PER_SIDE),
+                along_ring(&outer(i + 1), COLUMNS_PER_SIDE),
+            );
             let n = name(i);
             foot.into_iter().zip(head).map(move |(f, h)| {
                 let mut c = column(&n, f, STOREY);
@@ -61,7 +69,8 @@ pub fn twisted_tower() -> Steps {
     let walls = (0..FLOORS)
         .flat_map(|i| {
             let (r, n) = (core(i), name(i));
-            (0..4).map(move |k| json!({"level": n, "a": r[k], "b": r[(k + 1) % 4], "height": STOREY}))
+            (0..4)
+                .map(move |k| json!({"level": n, "a": r[k], "b": r[(k + 1) % 4], "height": STOREY}))
         })
         .collect();
     b.elements("Core walls", "wall", walls);
@@ -86,15 +95,25 @@ pub fn fin_block() -> Steps {
     const DEPTH: (f64, f64) = (0.2, 0.9);
     const BAY: f64 = 6.0;
     let mut b = Build::new();
-    b.storeys(STOREYS, 0.0, STOREY).level("Roof", STOREYS as f64 * STOREY);
+    b.storeys(STOREYS, 0.0, STOREY)
+        .level("Roof", STOREYS as f64 * STOREY);
     let name = |i: usize| format!("L{}", i + 1);
     let plan = rect([LEN / 2.0, WID / 2.0], LEN, WID, 0.0);
-    let slabs = (0..STOREYS).map(|i| json!({"level": name(i), "outer": ring_json(&plan)})).chain([json!({"level": "Roof", "outer": ring_json(&plan)})]).collect();
+    let slabs = (0..STOREYS)
+        .map(|i| json!({"level": name(i), "outer": ring_json(&plan)}))
+        .chain([json!({"level": "Roof", "outer": ring_json(&plan)})])
+        .collect();
     b.elements("Floors", "floor", slabs);
     let (nx, ny) = ((LEN / BAY) as usize, (WID / (BAY * 1.5)) as usize);
     let cols = (0..STOREYS)
         .flat_map(|i| (0..=nx).flat_map(move |x| (0..=ny).map(move |y| (i, x, y))))
-        .map(|(i, x, y)| column(&name(i), [x as f64 * LEN / nx as f64, y as f64 * WID / ny as f64], STOREY))
+        .map(|(i, x, y)| {
+            column(
+                &name(i),
+                [x as f64 * LEN / nx as f64, y as f64 * WID / ny as f64],
+                STOREY,
+            )
+        })
         .collect();
     b.elements("Columns", "column", cols);
     let glass = (0..STOREYS)
@@ -130,7 +149,8 @@ pub fn stepped_pyramid() -> Steps {
     const BASE: f64 = 60.0;
     const SETBACK: f64 = 4.0;
     let mut b = Build::new();
-    b.storeys(TERRACES, 0.0, RISE).level("Summit", TERRACES as f64 * RISE);
+    b.storeys(TERRACES, 0.0, RISE)
+        .level("Summit", TERRACES as f64 * RISE);
     let name = |i: usize| format!("L{}", i + 1);
     let side = |i: usize| BASE - 2.0 * SETBACK * i as f64;
     let slabs = (0..TERRACES).map(|i| json!({"level": name(i), "outer": ring_json(&rect([0.0, 0.0], side(i), side(i), 0.0))})).collect();
@@ -146,9 +166,15 @@ pub fn stepped_pyramid() -> Steps {
     // the temple: four walls and a roof on the top platform
     let top = side(TERRACES - 1);
     let hall = rect([0.0, 0.0], top / 2.0, top / 2.0, 0.0);
-    let walls = (0..4).map(|k| json!({"level": "Summit", "a": hall[k], "b": hall[(k + 1) % 4], "height": 3.5})).collect();
+    let walls = (0..4)
+        .map(|k| json!({"level": "Summit", "a": hall[k], "b": hall[(k + 1) % 4], "height": 3.5}))
+        .collect();
     b.elements("Temple walls", "wall", walls);
-    b.elements("Temple roof", "roof", vec![json!({"level": "Summit", "ring": ring_json(&hall), "offset": 3.5})]);
+    b.elements(
+        "Temple roof",
+        "roof",
+        vec![json!({"level": "Summit", "ring": ring_json(&hall), "offset": 3.5})],
+    );
     b.steps()
 }
 
@@ -170,10 +196,20 @@ pub fn car_park() -> Steps {
     b.elements("Decks", "floor", slabs);
     let n = (PLAN / GRID) as i32;
     let spots: Vec<[f64; 2]> = (0..n)
-        .flat_map(|x| (0..n).map(move |y| [(x as f64 + 0.5 - n as f64 / 2.0) * GRID, (y as f64 + 0.5 - n as f64 / 2.0) * GRID]))
+        .flat_map(|x| {
+            (0..n).map(move |y| {
+                [
+                    (x as f64 + 0.5 - n as f64 / 2.0) * GRID,
+                    (y as f64 + 0.5 - n as f64 / 2.0) * GRID,
+                ]
+            })
+        })
         .filter(|p| p[0].hypot(p[1]) > R_OUT + 2.0)
         .collect();
-    let cols = (0..LEVELS).flat_map(|i| spots.iter().map(move |p| (i, *p))).map(|(i, p)| column(&name(i), p, STOREY)).collect();
+    let cols = (0..LEVELS)
+        .flat_map(|i| spots.iter().map(move |p| (i, *p)))
+        .map(|(i, p)| column(&name(i), p, STOREY))
+        .collect();
     b.elements("Columns", "column", cols);
     // each ramp is a strip between two radii that climbs the whole height at 5 %
     let rise = (LEVELS - 1) as f64 * STOREY;
@@ -187,7 +223,10 @@ pub fn car_park() -> Steps {
                 let t = i as f64 / rows as f64;
                 let a = a0 + turns * TAU * t * if up { 1.0 } else { -1.0 };
                 let z = if up { rise * t } else { rise * (1.0 - t) };
-                json!([[mm(R_IN * a.cos()), mm(R_IN * a.sin()), mm(z)], [mm(R_OUT * a.cos()), mm(R_OUT * a.sin()), mm(z)]])
+                json!([
+                    [mm(R_IN * a.cos()), mm(R_IN * a.sin()), mm(z)],
+                    [mm(R_OUT * a.cos()), mm(R_OUT * a.sin()), mm(z)]
+                ])
             })
             .collect();
         b.geometry_set(
@@ -218,7 +257,10 @@ pub fn gridshell_canopy() -> Steps {
         vec![json!({"action": "gridshell", "unit": "m", "level": lv("Site"), "host": {"shape": "dome", "center": [0.0, 0.0, SPRING], "radius": RADIUS, "rise": HIGH - SPRING},
                     "kind": "diagrid", "count_u": cu, "count_v": cv, "member": "CHS 88.9x5", "edge": "CHS 114.3x6"})],
     );
-    let cols = arc([0.0, 0.0], RADIUS, RADIUS, 0.0, TAU, COLUMNS, true).iter().map(|p| column("Site", *p, SPRING)).collect();
+    let cols = arc([0.0, 0.0], RADIUS, RADIUS, 0.0, TAU, COLUMNS, true)
+        .iter()
+        .map(|p| column("Site", *p, SPRING))
+        .collect();
     b.elements("Columns", "column", cols);
     b.steps()
 }
@@ -237,7 +279,12 @@ pub fn hypar_roof() -> Steps {
     let net: Vec<J> = (0..GRID)
         .map(|i| {
             let x = -h + SIZE * i as f64 / (GRID - 1) as f64;
-            json!((0..GRID).map(|j| { let y = -h + SIZE * j as f64 / (GRID - 1) as f64; p3(x, y, z(x, y)) }).collect::<Vec<_>>())
+            json!((0..GRID)
+                .map(|j| {
+                    let y = -h + SIZE * j as f64 / (GRID - 1) as f64;
+                    p3(x, y, z(x, y))
+                })
+                .collect::<Vec<_>>())
         })
         .collect();
     b.geometry_set(
@@ -246,9 +293,15 @@ pub fn hypar_roof() -> Steps {
         vec![json!({"action": "freeform", "unit": "m", "level": lv("Site"), "name": "Hypar shell", "surface": {"by": "points", "rows": net, "degree_u": 2, "degree_v": 2}, "thickness": 0.08})],
     );
     let corners = [[-h, -h], [h, -h], [h, h], [-h, h]];
-    let tops: Vec<[f64; 3]> = corners.iter().map(|c| p3(c[0], c[1], z(c[0], c[1]))).collect();
+    let tops: Vec<[f64; 3]> = corners
+        .iter()
+        .map(|c| p3(c[0], c[1], z(c[0], c[1])))
+        .collect();
     b.geometry("Edge beams", "Site", loop_members(&tops, "IPE 300", "beam"));
-    let cols = corners.iter().map(|c| column("Site", *c, z(c[0], c[1]))).collect();
+    let cols = corners
+        .iter()
+        .map(|c| column("Site", *c, z(c[0], c[1])))
+        .collect();
     b.elements("Corner columns", "column", cols);
     b.steps()
 }
@@ -262,15 +315,28 @@ pub fn tensile_sail() -> Steps {
     const GRID: usize = 7;
     let mut b = Build::new();
     b.level("Site", 0.0);
-    let tops = [(0.0, 0.0, POST), (SIZE, 0.0, MAST), (SIZE, SIZE, POST), (0.0, SIZE, MAST)];
+    let tops = [
+        (0.0, 0.0, POST),
+        (SIZE, 0.0, MAST),
+        (SIZE, SIZE, POST),
+        (0.0, SIZE, MAST),
+    ];
     let z = |x: f64, y: f64| {
         let (u, v) = (x / SIZE, y / SIZE);
-        tops[0].2 * (1.0 - u) * (1.0 - v) + tops[1].2 * u * (1.0 - v) + tops[2].2 * u * v + tops[3].2 * (1.0 - u) * v
+        tops[0].2 * (1.0 - u) * (1.0 - v)
+            + tops[1].2 * u * (1.0 - v)
+            + tops[2].2 * u * v
+            + tops[3].2 * (1.0 - u) * v
     };
     let net: Vec<J> = (0..GRID)
         .map(|i| {
             let x = SIZE * i as f64 / (GRID - 1) as f64;
-            json!((0..GRID).map(|j| { let y = SIZE * j as f64 / (GRID - 1) as f64; p3(x, y, z(x, y)) }).collect::<Vec<_>>())
+            json!((0..GRID)
+                .map(|j| {
+                    let y = SIZE * j as f64 / (GRID - 1) as f64;
+                    p3(x, y, z(x, y))
+                })
+                .collect::<Vec<_>>())
         })
         .collect();
     b.geometry_set(
@@ -279,8 +345,15 @@ pub fn tensile_sail() -> Steps {
         vec![json!({"action": "freeform", "unit": "m", "level": lv("Site"), "name": "Membrane", "surface": {"by": "points", "rows": net, "degree_u": 2, "degree_v": 2}, "thickness": 0.002})],
     );
     let pts: Vec<[f64; 3]> = tops.iter().map(|t| p3(t.0, t.1, t.2)).collect();
-    b.geometry("Edge cables", "Site", loop_members(&pts, "CHS 48.3x4", "brace"));
-    let cols = tops.iter().map(|t| column("Site", [t.0, t.1], t.2)).collect();
+    b.geometry(
+        "Edge cables",
+        "Site",
+        loop_members(&pts, "CHS 48.3x4", "brace"),
+    );
+    let cols = tops
+        .iter()
+        .map(|t| column("Site", [t.0, t.1], t.2))
+        .collect();
     b.elements("Masts and posts", "column", cols);
     b.steps()
 }
@@ -290,19 +363,50 @@ pub fn tensile_sail() -> Steps {
 fn geodesic(freq: usize) -> Vec<([f64; 3], [f64; 3])> {
     let t = (1.0 + 5f64.sqrt()) / 2.0;
     let v: Vec<[f64; 3]> = [
-        [-1.0, t, 0.0], [1.0, t, 0.0], [-1.0, -t, 0.0], [1.0, -t, 0.0], [0.0, -1.0, t], [0.0, 1.0, t],
-        [0.0, -1.0, -t], [0.0, 1.0, -t], [t, 0.0, -1.0], [t, 0.0, 1.0], [-t, 0.0, -1.0], [-t, 0.0, 1.0],
+        [-1.0, t, 0.0],
+        [1.0, t, 0.0],
+        [-1.0, -t, 0.0],
+        [1.0, -t, 0.0],
+        [0.0, -1.0, t],
+        [0.0, 1.0, t],
+        [0.0, -1.0, -t],
+        [0.0, 1.0, -t],
+        [t, 0.0, -1.0],
+        [t, 0.0, 1.0],
+        [-t, 0.0, -1.0],
+        [-t, 0.0, 1.0],
     ]
     .to_vec();
     let faces = [
-        [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-        [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+        [0, 11, 5],
+        [0, 5, 1],
+        [0, 1, 7],
+        [0, 7, 10],
+        [0, 10, 11],
+        [1, 5, 9],
+        [5, 11, 4],
+        [11, 10, 2],
+        [10, 7, 6],
+        [7, 1, 8],
+        [3, 9, 4],
+        [3, 4, 2],
+        [3, 2, 6],
+        [3, 6, 8],
+        [3, 8, 9],
+        [4, 9, 5],
+        [2, 4, 11],
+        [6, 2, 10],
+        [8, 6, 7],
+        [9, 8, 1],
     ];
     let mut nodes: Vec<[f64; 3]> = vec![];
     let mut at = |p: [f64; 3]| -> usize {
         let n = p[0].hypot(p[1]).hypot(p[2]);
         let q = [p[0] / n, p[1] / n, p[2] / n];
-        match nodes.iter().position(|o| (o[0] - q[0]).abs() + (o[1] - q[1]).abs() + (o[2] - q[2]).abs() < 1e-9) {
+        match nodes
+            .iter()
+            .position(|o| (o[0] - q[0]).abs() + (o[1] - q[1]).abs() + (o[2] - q[2]).abs() < 1e-9)
+        {
             Some(i) => i,
             None => {
                 nodes.push(q);
@@ -315,7 +419,11 @@ fn geodesic(freq: usize) -> Vec<([f64; 3], [f64; 3])> {
         let (a, b, c) = (v[f[0]], v[f[1]], v[f[2]]);
         let pt = |i: usize, j: usize| {
             let (u, w) = (i as f64 / freq as f64, j as f64 / freq as f64);
-            [a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * w, a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * w, a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * w]
+            [
+                a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * w,
+                a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * w,
+                a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * w,
+            ]
         };
         for i in 0..=freq {
             for j in 0..=(freq - i) {
@@ -330,7 +438,10 @@ fn geodesic(freq: usize) -> Vec<([f64; 3], [f64; 3])> {
             }
         }
     }
-    edges.into_iter().map(|(i, j)| (nodes[i], nodes[j])).collect()
+    edges
+        .into_iter()
+        .map(|(i, j)| (nodes[i], nodes[j]))
+        .collect()
 }
 
 /// G23: a geodesic sphere of 30 m diameter, frequency 4, struts between nodes, standing on the
@@ -341,7 +452,10 @@ pub fn geodesic_sphere() -> Steps {
     let mut b = Build::new();
     b.level("Site", 0.0);
     let at = |p: [f64; 3]| p3(p[0] * RADIUS, p[1] * RADIUS, RADIUS + p[2] * RADIUS);
-    let struts = geodesic(FREQUENCY).into_iter().map(|(a, c)| member(at(a), at(c), "CHS 114.3x6", "brace")).collect();
+    let struts = geodesic(FREQUENCY)
+        .into_iter()
+        .map(|(a, c)| member(at(a), at(c), "CHS 114.3x6", "brace"))
+        .collect();
     b.geometry("Geodesic struts", "Site", struts);
     b.steps()
 }
@@ -360,18 +474,41 @@ pub fn moebius_pavilion() -> Steps {
         let r = LOOP / 2.0 + s * (th / 2.0).cos();
         p3(r * th.cos(), r * th.sin(), MID + s * (th / 2.0).sin())
     };
-    let net: Vec<J> = (0..=ribs).map(|i| json!([band(i as f64 / ribs as f64, 0.0), band(i as f64 / ribs as f64, 0.5), band(i as f64 / ribs as f64, 1.0)])).collect();
+    let net: Vec<J> = (0..=ribs)
+        .map(|i| {
+            json!([
+                band(i as f64 / ribs as f64, 0.0),
+                band(i as f64 / ribs as f64, 0.5),
+                band(i as f64 / ribs as f64, 1.0)
+            ])
+        })
+        .collect();
     b.geometry_set(
         "Ribbon surface",
         "Site",
         vec![json!({"action": "freeform", "unit": "m", "level": lv("Site"), "name": "Ribbon", "surface": {"by": "points", "rows": net, "degree_u": 3, "degree_v": 1}, "thickness": 0.01})],
     );
     // a steel rib across the ribbon at every step, joined by an edge member along each side
-    let across: Vec<J> = (0..ribs).map(|i| member(band(i as f64 / ribs as f64, 0.0), band(i as f64 / ribs as f64, 1.0), "SHS 100x100x6", "beam")).collect();
+    let across: Vec<J> = (0..ribs)
+        .map(|i| {
+            member(
+                band(i as f64 / ribs as f64, 0.0),
+                band(i as f64 / ribs as f64, 1.0),
+                "SHS 100x100x6",
+                "beam",
+            )
+        })
+        .collect();
     b.geometry("Ribs", "Site", across);
     for v in [0.0, 1.0] {
-        let edge: Vec<[f64; 3]> = (0..=ribs).map(|i| band(i as f64 / ribs as f64, v)).collect();
-        b.geometry("Ribbon edge", "Site", chain_members(&edge, "SHS 100x100x6", "beam"));
+        let edge: Vec<[f64; 3]> = (0..=ribs)
+            .map(|i| band(i as f64 / ribs as f64, v))
+            .collect();
+        b.geometry(
+            "Ribbon edge",
+            "Site",
+            chain_members(&edge, "SHS 100x100x6", "beam"),
+        );
     }
     b.steps()
 }
@@ -390,23 +527,43 @@ pub fn arch_bridge() -> Steps {
     let rib = |t: f64| DECK + 4.0 * RISE * t * (1.0 - t);
     let mut ops = vec![];
     for side in [-WIDTH / 2.0, WIDTH / 2.0] {
-        let arch: Vec<[f64; 3]> = (0..=SEGMENTS).map(|i| { let t = i as f64 / SEGMENTS as f64; p3(SPAN * t, side, rib(t)) }).collect();
+        let arch: Vec<[f64; 3]> = (0..=SEGMENTS)
+            .map(|i| {
+                let t = i as f64 / SEGMENTS as f64;
+                p3(SPAN * t, side, rib(t))
+            })
+            .collect();
         ops.extend(chain_members(&arch, "CHS 323.9x12.5", "beam"));
         for i in 1..=HANGERS {
             let t = i as f64 / (HANGERS + 1) as f64;
-            ops.push(member(p3(SPAN * t, side, rib(t)), p3(SPAN * t, side, DECK), "CHS 114.3x6", "brace"));
+            ops.push(member(
+                p3(SPAN * t, side, rib(t)),
+                p3(SPAN * t, side, DECK),
+                "CHS 114.3x6",
+                "brace",
+            ));
         }
-        let girder: Vec<[f64; 3]> = (0..=HANGERS + 1).map(|i| p3(SPAN * i as f64 / (HANGERS + 1) as f64, side, DECK)).collect();
+        let girder: Vec<[f64; 3]> = (0..=HANGERS + 1)
+            .map(|i| p3(SPAN * i as f64 / (HANGERS + 1) as f64, side, DECK))
+            .collect();
         ops.extend(chain_members(&girder, "IPE 500", "beam"));
     }
     for i in 0..=HANGERS + 1 {
         let x = SPAN * i as f64 / (HANGERS + 1) as f64;
-        ops.push(member(p3(x, -WIDTH / 2.0, DECK), p3(x, WIDTH / 2.0, DECK), "IPE 400", "beam"));
+        ops.push(member(
+            p3(x, -WIDTH / 2.0, DECK),
+            p3(x, WIDTH / 2.0, DECK),
+            "IPE 400",
+            "beam",
+        ));
     }
     b.geometry("Arches, hangers and deck beams", "Site", ops);
     let deck = rect([SPAN / 2.0, 0.0], SPAN, WIDTH, 0.0);
     b.geometry_set("Deck", "Site", vec![plate(&deck, DECK, 0.25, &[])]);
-    let abut = [0.0, SPAN].iter().flat_map(|x| [-WIDTH / 2.0, WIDTH / 2.0].map(|y| column("Site", [*x, y], DECK))).collect();
+    let abut = [0.0, SPAN]
+        .iter()
+        .flat_map(|x| [-WIDTH / 2.0, WIDTH / 2.0].map(|y| column("Site", [*x, y], DECK)))
+        .collect();
     b.elements("Abutment supports", "column", abut);
     b.steps()
 }
@@ -424,7 +581,10 @@ pub fn vaulted_hall() -> Steps {
     b.level("Site", 0.0);
     let bay = LEN / BAYS as f64;
     let xs: Vec<f64> = (0..=BAYS).map(|i| i as f64 * bay).collect();
-    let cols = xs.iter().flat_map(|x| [-SPAN / 2.0, SPAN / 2.0].map(|y| column("Site", [*x, y], SPRING))).collect();
+    let cols = xs
+        .iter()
+        .flat_map(|x| [-SPAN / 2.0, SPAN / 2.0].map(|y| column("Site", [*x, y], SPRING)))
+        .collect();
     b.elements("Piers", "column", cols);
     // pointed arch: two arcs of radius r meeting at the crown, centres on the spring line
     let rise = NAVE - SPRING;
@@ -451,7 +611,11 @@ pub fn vaulted_hall() -> Steps {
             let rib: Vec<[f64; 3]> = (0..=SEG)
                 .map(|k| {
                     let t = k as f64 / SEG as f64;
-                    p3(w[0] + (w[1] - w[0]) * t, y0 + (y1 - y0) * t, SPRING + rise * (PI * t).sin())
+                    p3(
+                        w[0] + (w[1] - w[0]) * t,
+                        y0 + (y1 - y0) * t,
+                        SPRING + rise * (PI * t).sin(),
+                    )
                 })
                 .collect();
             ops.extend(chain_members(&rib, "IPE 200", "beam"));
@@ -485,7 +649,9 @@ pub fn voronoi_screen() -> Steps {
     // one site per cell of a jittered grid; every opening is a rectangle inside its cell's reach
     let mut seed = 7u64;
     let mut rnd = || {
-        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (seed >> 33) as f64 / (1u64 << 31) as f64 - 0.5
     };
     let (cw, ch) = (LEN / CELLS.0 as f64, HIGH / CELLS.1 as f64);
@@ -498,11 +664,19 @@ pub fn voronoi_screen() -> Steps {
         .collect();
     let mut wins = vec![];
     for (i, s) in sites.iter().enumerate() {
-        let near = sites.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, t)| (s[0] - t[0]).hypot(s[1] - t[1])).fold(f64::MAX, f64::min);
+        let near = sites
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| *j != i)
+            .map(|(_, t)| (s[0] - t[0]).hypot(s[1] - t[1]))
+            .fold(f64::MAX, f64::min);
         let half = 0.35 * near / 2f64.sqrt();
         let p = ((s[0] / panel) as usize).min(PANELS - 1);
         let local = s[0] - p as f64 * panel;
-        let (hw, hh) = (half.min(local - 0.05).min(panel - local - 0.05), half.min(s[1] - 0.05).min(HIGH - s[1] - 0.05));
+        let (hw, hh) = (
+            half.min(local - 0.05).min(panel - local - 0.05),
+            half.min(s[1] - 0.05).min(HIGH - s[1] - 0.05),
+        );
         if hw < 0.03 || hh < 0.03 {
             continue;
         }
@@ -512,8 +686,18 @@ pub fn voronoi_screen() -> Steps {
     let mut frame = vec![];
     for i in 0..PANELS {
         let (x0, x1) = (i as f64 * panel, (i + 1) as f64 * panel);
-        frame.push(member(p3(x0, 0.0, HIGH), p3(x1, 0.0, HIGH), "SHS 100x100x6", "beam"));
-        frame.push(member(p3(x0, 0.0, 0.0), p3(x1, 0.0, 0.0), "SHS 100x100x6", "beam"));
+        frame.push(member(
+            p3(x0, 0.0, HIGH),
+            p3(x1, 0.0, HIGH),
+            "SHS 100x100x6",
+            "beam",
+        ));
+        frame.push(member(
+            p3(x0, 0.0, 0.0),
+            p3(x1, 0.0, 0.0),
+            "SHS 100x100x6",
+            "beam",
+        ));
     }
     b.geometry("Frame", "Site", frame);
     let posts = [0.0, LEN].map(|x| column("Site", [x, 0.0], HIGH)).to_vec();
@@ -547,7 +731,10 @@ pub fn stadium_bowl() -> Steps {
             z += 2.0;
         }
         for _ in 0..ROWS {
-            let (a0, a1) = (PITCH.0 / 2.0 + MARGIN + k * DEPTH, PITCH.0 / 2.0 + MARGIN + (k + 1.0) * DEPTH);
+            let (a0, a1) = (
+                PITCH.0 / 2.0 + MARGIN + k * DEPTH,
+                PITCH.0 / 2.0 + MARGIN + (k + 1.0) * DEPTH,
+            );
             let q = PITCH.1 / PITCH.0;
             let outer = arc([0.0, 0.0], a1, a1 * q, 0.0, TAU, 64, true);
             let inner = arc([0.0, 0.0], a0, a0 * q, 0.0, TAU, 64, true);
@@ -571,10 +758,36 @@ pub fn stadium_bowl() -> Steps {
     b.elements("Entrance stairs", "stair", entrances);
     let (ra, rb) = (rim + 4.0, (rim + 4.0) * PITCH.1 / PITCH.0);
     let feet = arc([0.0, 0.0], ra, rb, 0.0, TAU, MASTS, true);
-    b.elements("Roof masts", "column", feet.iter().map(|p| column("Site", *p, MAST)).collect());
+    b.elements(
+        "Roof masts",
+        "column",
+        feet.iter().map(|p| column("Site", *p, MAST)).collect(),
+    );
     let mut ops = vec![];
-    let inner: Vec<[f64; 3]> = arc([0.0, 0.0], ra - OVERHANG, rb - OVERHANG * rb / ra, 0.0, TAU, MASTS, true).iter().map(|p| p3(p[0], p[1], MAST - 3.0)).collect();
-    let back: Vec<[f64; 3]> = arc([0.0, 0.0], ra + 14.0, rb + 14.0 * rb / ra, 0.0, TAU, MASTS, true).iter().map(|p| p3(p[0], p[1], 0.0)).collect();
+    let inner: Vec<[f64; 3]> = arc(
+        [0.0, 0.0],
+        ra - OVERHANG,
+        rb - OVERHANG * rb / ra,
+        0.0,
+        TAU,
+        MASTS,
+        true,
+    )
+    .iter()
+    .map(|p| p3(p[0], p[1], MAST - 3.0))
+    .collect();
+    let back: Vec<[f64; 3]> = arc(
+        [0.0, 0.0],
+        ra + 14.0,
+        rb + 14.0 * rb / ra,
+        0.0,
+        TAU,
+        MASTS,
+        true,
+    )
+    .iter()
+    .map(|p| p3(p[0], p[1], 0.0))
+    .collect();
     for i in 0..MASTS {
         let top = p3(feet[i][0], feet[i][1], MAST);
         ops.push(member(top, inner[i], "IPE 500", "beam"));
@@ -594,7 +807,9 @@ pub fn amphitheatre() -> Steps {
     const STAIRS: usize = 3;
     let mut b = Build::new();
     let depth = (RADIUS - 10.0) / ROWS as f64;
-    b.level("Site", 0.0).level("Rim", ROWS as f64 * RISER).level("Stage roof", 6.0);
+    b.level("Site", 0.0)
+        .level("Rim", ROWS as f64 * RISER)
+        .level("Stage roof", 6.0);
     let rows = (0..ROWS)
         .map(|i| {
             let (r0, r1) = (10.0 + i as f64 * depth, 10.0 + (i + 1) as f64 * depth);
@@ -612,8 +827,20 @@ pub fn amphitheatre() -> Steps {
         .collect();
     b.elements("Radial stairs", "stair", stairs);
     let stage = rect([0.0, -5.0], 12.0, 6.0, 0.0);
-    b.elements("Stage", "floor", vec![json!({"level": "Site", "outer": ring_json(&stage)})]);
-    b.elements("Stage columns", "column", stage.iter().map(|p| column("Site", *p, 6.0)).collect());
-    b.elements("Stage roof", "roof", vec![json!({"level": "Stage roof", "ring": ring_json(&stage)})]);
+    b.elements(
+        "Stage",
+        "floor",
+        vec![json!({"level": "Site", "outer": ring_json(&stage)})],
+    );
+    b.elements(
+        "Stage columns",
+        "column",
+        stage.iter().map(|p| column("Site", *p, 6.0)).collect(),
+    );
+    b.elements(
+        "Stage roof",
+        "roof",
+        vec![json!({"level": "Stage roof", "ring": ring_json(&stage)})],
+    );
     b.steps()
 }

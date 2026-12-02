@@ -83,14 +83,20 @@ fn outside_fix(m: &Model, r: &Row) -> Fix {
 /// How far the opening sticks out of its wall, m: along the axis, below the foot or above the top.
 fn overshoot(m: &Model, r: &Row) -> f64 {
     let len = m.wall_length(r.wall).unwrap_or(f64::INFINITY);
-    let top: f64 = m
-        .db
-        .query_row("SELECT height FROM wall WHERE id=?1", [r.wall], |x| x.get(0))
+    let top: f64 =
+        m.db.query_row("SELECT height FROM wall WHERE id=?1", [r.wall], |x| {
+            x.get(0)
+        })
         .unwrap_or(f64::INFINITY);
     let s = &r.spec;
-    [-s.along, s.along + s.width - len, -s.sill, s.sill + s.height - top]
-        .into_iter()
-        .fold(0.0, f64::max)
+    [
+        -s.along,
+        s.along + s.width - len,
+        -s.sill,
+        s.sill + s.height - top,
+    ]
+    .into_iter()
+    .fold(0.0, f64::max)
 }
 
 impl CheckRule for OutsideWall {

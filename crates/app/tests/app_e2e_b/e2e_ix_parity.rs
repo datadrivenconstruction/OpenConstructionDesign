@@ -9,7 +9,9 @@ use ddc_app::interact::ViewKind;
 const PLAN: ViewKind = ViewKind::Plan { level: 0 };
 
 fn script(name: &str) -> ddc_app::interact::script::Script {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ix").join(name);
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/ix")
+        .join(name);
     let src = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     parse(&src).unwrap_or_else(|e| panic!("{name}:{e}"))
 }
@@ -41,7 +43,8 @@ fn linear_families_plan_eq_3d() {
 #[test]
 fn a_script_can_name_its_view() {
     // the same wall drawn through a 3D view named in the script
-    let s = parse("view(3d) tool(WA) click(0,0) click(6,0) key(Escape) → walls=1 journal=+1").unwrap();
+    let s =
+        parse("view(3d) tool(WA) click(0,0) click(6,0) key(Escape) → walls=1 journal=+1").unwrap();
     let mut ed = ddc_app::editor::Editor::new_in_memory().unwrap();
     let r = ddc_app::interact::script::run(&mut ed, &s);
     assert!(r.ok(), "{:?}", r.failures);
@@ -77,7 +80,13 @@ fn all_scripts_all_views() {
             bad.push(format!("{n}: {d}"));
         }
     }
-    assert!(bad.is_empty(), "{} of {}:\n{}", bad.len(), names.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} of {}:\n{}",
+        bad.len(),
+        names.len(),
+        bad.join("\n")
+    );
 }
 
 #[test]

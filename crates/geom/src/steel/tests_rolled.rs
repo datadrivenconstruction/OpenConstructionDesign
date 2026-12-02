@@ -3,7 +3,9 @@
 //! Rolled section properties: closed forms by hand, cross-checks between the two derivations,
 //! a few well-known published values, and integrity of every table row.
 
-use super::rolled::{self, i_closed_form, outline, plastic_modulus, poly_props, RolledDims, RolledKind};
+use super::rolled::{
+    self, i_closed_form, outline, plastic_modulus, poly_props, RolledDims, RolledKind,
+};
 use super::sections;
 use crate::math::v2;
 use crate::member::{catalog, Shape};
@@ -14,13 +16,27 @@ fn rel(a: f64, b: f64) -> f64 {
 
 fn i_dims(h: f64, b: f64, tw: f64, tf: f64, r: f64) -> RolledDims {
     let m = 1e-3;
-    RolledDims { kind: RolledKind::I, h: h * m, b: b * m, tw: tw * m, tf: tf * m, r1: r * m, r2: 0.0, slope: 0.0 }
+    RolledDims {
+        kind: RolledKind::I,
+        h: h * m,
+        b: b * m,
+        tw: tw * m,
+        tf: tf * m,
+        r1: r * m,
+        r2: 0.0,
+        slope: 0.0,
+    }
 }
 
 #[test]
 fn rectangle_polygon_matches_closed_form() {
     let (b, h) = (0.2, 0.5);
-    let r = [v2(-b / 2.0, -h / 2.0), v2(b / 2.0, -h / 2.0), v2(b / 2.0, h / 2.0), v2(-b / 2.0, h / 2.0)];
+    let r = [
+        v2(-b / 2.0, -h / 2.0),
+        v2(b / 2.0, -h / 2.0),
+        v2(b / 2.0, h / 2.0),
+        v2(-b / 2.0, h / 2.0),
+    ];
     let g = poly_props(&r);
     assert!(rel(g.area, b * h) < 1e-12);
     assert!(rel(g.iy, b * h.powi(3) / 12.0) < 1e-12);
@@ -54,7 +70,11 @@ fn sharp_i_matches_hand_calculation() {
 
 #[test]
 fn filleted_i_closed_form_agrees_with_polygon() {
-    for d in [i_dims(300.0, 150.0, 7.1, 10.7, 15.0), i_dims(1008.0, 302.0, 21.0, 40.0, 30.0), i_dims(127.0, 76.0, 4.0, 7.6, 7.6)] {
+    for d in [
+        i_dims(300.0, 150.0, 7.1, 10.7, 15.0),
+        i_dims(1008.0, 302.0, 21.0, 40.0, 30.0),
+        i_dims(127.0, 76.0, 4.0, 7.6, 7.6),
+    ] {
         let c = i_closed_form(d.h, d.b, d.tw, d.tf, d.r1);
         let g = poly_props(&outline(&d, 256));
         assert!(rel(g.area, c.area) < 1e-5, "A {} {}", g.area, c.area);
@@ -63,12 +83,29 @@ fn filleted_i_closed_form_agrees_with_polygon() {
         assert!(g.yc.abs() < 1e-12 && g.zc.abs() < 1e-12);
         // the channel route (clipping and bisection for the plastic modulus) on the I outline
         let o = outline(&d, 256);
-        assert!(rel(plastic_modulus(&o, 1), c.wpl_y) < 1e-5, "Wpl,y {}", c.wpl_y);
-        assert!(rel(plastic_modulus(&o, 0), c.wpl_z) < 1e-5, "Wpl,z {}", c.wpl_z);
+        assert!(
+            rel(plastic_modulus(&o, 1), c.wpl_y) < 1e-5,
+            "Wpl,y {}",
+            c.wpl_y
+        );
+        assert!(
+            rel(plastic_modulus(&o, 0), c.wpl_z) < 1e-5,
+            "Wpl,z {}",
+            c.wpl_z
+        );
     }
     // sharp-cornered channel: the polygon route against plates by hand
     let m = 1e-3;
-    let ch = RolledDims { kind: RolledKind::Channel, h: 0.2, b: 0.075, tw: 8.5 * m, tf: 11.5 * m, r1: 0.0, r2: 0.0, slope: 0.0 };
+    let ch = RolledDims {
+        kind: RolledKind::Channel,
+        h: 0.2,
+        b: 0.075,
+        tw: 8.5 * m,
+        tf: 11.5 * m,
+        r1: 0.0,
+        r2: 0.0,
+        slope: 0.0,
+    };
     let p = rolled::props(&ch);
     let a = 2.0 * 0.075 * ch.tf + (0.2 - 2.0 * ch.tf) * ch.tw;
     assert!(rel(p.area, a) < 1e-10, "A {}", p.area);
@@ -101,7 +138,11 @@ fn published_values_within_tolerance() {
     // UPN 200: A 32.2, Iy 1910, Iz 148, Wel,y 191, Wel,z 27.0, Wpl,y 228, e 2.01 cm, It 11.9
     let p = get("UPN 200");
     assert!(rel(p.area, cm(32.2, 2)) < 0.005 && rel(p.iy, cm(1910.0, 4)) < 0.005);
-    assert!(rel(p.iz, cm(148.0, 4)) < 0.01 && rel(p.ey, cm(2.01, 1)) < 0.01, "ey {}", p.ey);
+    assert!(
+        rel(p.iz, cm(148.0, 4)) < 0.01 && rel(p.ey, cm(2.01, 1)) < 0.01,
+        "ey {}",
+        p.ey
+    );
     assert!(rel(p.wel_y, cm(191.0, 3)) < 0.005 && rel(p.wel_z, cm(27.0, 3)) < 0.01);
     assert!(rel(p.wpl_y, cm(228.0, 3)) < 0.005, "Wpl,y {}", p.wpl_y);
     assert!(p.wpl_z > p.wel_z && p.wpl_z < 2.5 * p.wel_z);
@@ -129,21 +170,42 @@ fn every_row_is_consistent() {
     for r in t {
         assert!(names.insert(r.name.to_lowercase()), "duplicate {}", r.name);
         if !r.alias.is_empty() {
-            assert!(names.insert(r.alias.to_lowercase()), "duplicate alias {}", r.alias);
+            assert!(
+                names.insert(r.alias.to_lowercase()),
+                "duplicate alias {}",
+                r.alias
+            );
         }
         let p = r.props;
         assert!(p.area > 0.0 && p.iy > p.iz && p.iz > 0.0, "{}", r.name);
-        assert!(p.wpl_y > p.wel_y && p.wpl_z > p.wel_z && p.it > 0.0 && p.iw > 0.0, "{}", r.name);
+        assert!(
+            p.wpl_y > p.wel_y && p.wpl_z > p.wel_z && p.it > 0.0 && p.iw > 0.0,
+            "{}",
+            r.name
+        );
         // I: fillets add area to the plates; channel: taper and toe radii take a little back
         let plates = sections::area(&r.shape);
         match r.dims.kind {
-            RolledKind::I => assert!(p.area > plates && p.area < r.dims.h * r.dims.b, "{}", r.name),
+            RolledKind::I => assert!(
+                p.area > plates && p.area < r.dims.h * r.dims.b,
+                "{}",
+                r.name
+            ),
             RolledKind::Channel => assert!(rel(p.area, plates) < 0.03, "{}", r.name),
         }
         // the designation carries the mass per length: kg/m (BS 4-1), lb/ft (ASTM A6)
         let nominal = match r.standard {
-            "BS 4-1" => r.name.rsplit('x').next().and_then(|m| m.parse::<f64>().ok()),
-            "ASTM A6" => r.name.rsplit('x').next().and_then(|m| m.parse::<f64>().ok()).map(|m| m * 1.488_164),
+            "BS 4-1" => r
+                .name
+                .rsplit('x')
+                .next()
+                .and_then(|m| m.parse::<f64>().ok()),
+            "ASTM A6" => r
+                .name
+                .rsplit('x')
+                .next()
+                .and_then(|m| m.parse::<f64>().ok())
+                .map(|m| m * 1.488_164),
             _ => None,
         };
         if let Some(m) = nominal {
@@ -158,18 +220,34 @@ fn every_row_is_consistent() {
 #[test]
 fn rolled_sections_reach_the_catalogues() {
     assert!(matches!(sections::find("HEM 300"), Some(Shape::I { .. })));
-    assert!(matches!(sections::find("UB 305x165x40"), Some(Shape::I { .. })));
-    assert!(matches!(sections::find("UPN 400"), Some(Shape::Channel { .. })));
+    assert!(matches!(
+        sections::find("UB 305x165x40"),
+        Some(Shape::I { .. })
+    ));
+    assert!(matches!(
+        sections::find("UPN 400"),
+        Some(Shape::Channel { .. })
+    ));
     let cyr = sections::find("20\u{411}1");
     assert!(cyr.is_some() && cyr == sections::find("20b1"));
     // names already in the section table keep their old shape
-    assert_eq!(sections::find("IPE 300"), Some(rolled::find("IPE 300").unwrap().shape.clone()));
+    assert_eq!(
+        sections::find("IPE 300"),
+        Some(rolled::find("IPE 300").unwrap().shape.clone())
+    );
     let cat = catalog();
     let mut seen = std::collections::HashSet::new();
     for (n, _) in &cat {
         assert!(seen.insert(*n), "duplicate catalogue entry {n}");
     }
-    for n in ["HEM 300", "W14x90", "UC 203x203x46", "30\u{41a}1", "IPE 300", "Pipe 6 STD"] {
+    for n in [
+        "HEM 300",
+        "W14x90",
+        "UC 203x203x46",
+        "30\u{41a}1",
+        "IPE 300",
+        "Pipe 6 STD",
+    ] {
         assert!(seen.contains(n), "{n} missing from the catalogue");
     }
     let w = cat.iter().find(|c| c.0 == "W12x26").unwrap();

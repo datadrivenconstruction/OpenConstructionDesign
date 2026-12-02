@@ -83,23 +83,40 @@ pub const VERIFY_VALUE: (&str, &str) = (
     "xl.msg.base_value",
     "read-back check failed, the old workbook is kept: {} ({}) expected '{}', read '{}'",
 );
-pub const VERIFY_MISSING: (&str, &str) =
-    ("xl.msg.base_missing", "read-back check failed, the old workbook is kept: sheet {} has no row for id {}");
-pub const VERIFY_EXTRA: (&str, &str) =
-    ("xl.msg.base_extra", "read-back check failed, the old workbook is kept: row {} is not in the model");
-pub const VERIFY_REFUSED: (&str, &str) =
-    ("xl.msg.base_refused", "read-back check failed, the old workbook is kept: {} ({}) was refused: {}");
+pub const VERIFY_MISSING: (&str, &str) = (
+    "xl.msg.base_missing",
+    "read-back check failed, the old workbook is kept: sheet {} has no row for id {}",
+);
+pub const VERIFY_EXTRA: (&str, &str) = (
+    "xl.msg.base_extra",
+    "read-back check failed, the old workbook is kept: row {} is not in the model",
+);
+pub const VERIFY_REFUSED: (&str, &str) = (
+    "xl.msg.base_refused",
+    "read-back check failed, the old workbook is kept: {} ({}) was refused: {}",
+);
 pub const VERIFY_SHEET: (&str, &str) = (
     "xl.msg.base_sheet",
     "read-back check failed, the old workbook is kept: sheet {} is missing, empty or unreadable",
 );
-pub const VERIFY_NEWER: (&str, &str) =
-    ("xl.msg.base_newer", "read-back check failed, the old workbook is kept: {} cells do not hold the model value");
-pub const VERIFY_UNREADABLE: (&str, &str) =
-    ("xl.msg.base_unreadable", "read-back check failed, the old workbook is kept: the new workbook cannot be read ({})");
+pub const VERIFY_NEWER: (&str, &str) = (
+    "xl.msg.base_newer",
+    "read-back check failed, the old workbook is kept: {} cells do not hold the model value",
+);
+pub const VERIFY_UNREADABLE: (&str, &str) = (
+    "xl.msg.base_unreadable",
+    "read-back check failed, the old workbook is kept: the new workbook cannot be read ({})",
+);
 
-pub const VERIFY_TEMPLATES: [(&str, &str); 7] =
-    [VERIFY_VALUE, VERIFY_MISSING, VERIFY_EXTRA, VERIFY_REFUSED, VERIFY_SHEET, VERIFY_NEWER, VERIFY_UNREADABLE];
+pub const VERIFY_TEMPLATES: [(&str, &str); 7] = [
+    VERIFY_VALUE,
+    VERIFY_MISSING,
+    VERIFY_EXTRA,
+    VERIFY_REFUSED,
+    VERIFY_SHEET,
+    VERIFY_NEWER,
+    VERIFY_UNREADABLE,
+];
 
 /// Longest value a message shows, in characters.
 const SHOWN: usize = 60;
@@ -133,10 +150,18 @@ impl Mismatch {
                 fill(VERIFY_VALUE.1, &[&at, &self.column, &e, &r])
             }
             MismatchKind::MissingRow => {
-                let id = self.id.map_or_else(|| self.expected.clone(), |i| i.to_string());
-                fill(VERIFY_MISSING.1, &[&super::cell_ref(&self.sheet, 0, 0), &id])
+                let id = self
+                    .id
+                    .map_or_else(|| self.expected.clone(), |i| i.to_string());
+                fill(
+                    VERIFY_MISSING.1,
+                    &[&super::cell_ref(&self.sheet, 0, 0), &id],
+                )
             }
-            MismatchKind::ExtraRow => fill(VERIFY_EXTRA.1, &[&super::cell_ref(&self.sheet, self.row, 0)]),
+            MismatchKind::ExtraRow => fill(
+                VERIFY_EXTRA.1,
+                &[&super::cell_ref(&self.sheet, self.row, 0)],
+            ),
             MismatchKind::Refused => {
                 let (r, _) = shown_pair(&self.read, "");
                 fill(VERIFY_REFUSED.1, &[&at, &self.column, &r])
@@ -177,7 +202,10 @@ impl Tolerated {
     pub fn new(kept: &[KeptCell], notes: &[ExportNote]) -> Tolerated {
         Tolerated {
             rows: kept.iter().map(|k| (k.sheet.clone(), k.id)).collect(),
-            cells: notes.iter().map(|n| (n.sheet.clone(), n.row, n.col)).collect(),
+            cells: notes
+                .iter()
+                .map(|n| (n.sheet.clone(), n.row, n.col))
+                .collect(),
         }
     }
 
@@ -217,7 +245,16 @@ pub fn mismatches(rep: &Report, tol: &Tolerated) -> Vec<Mismatch> {
         if read_only_reason(&r.reason) || tol.cell(&r.sheet, r.row, r.col) {
             continue;
         }
-        cells.push(mk(MismatchKind::Refused, &r.sheet, r.row, r.col, &r.column, None, "", &r.reason));
+        cells.push(mk(
+            MismatchKind::Refused,
+            &r.sheet,
+            r.row,
+            r.col,
+            &r.column,
+            None,
+            "",
+            &r.reason,
+        ));
     }
     for c in &rep.changes {
         if tol.row(&c.sheet, c.id) || tol.cell(&c.sheet, c.row, c.col) {
@@ -229,20 +266,49 @@ pub fn mismatches(rep: &Report, tol: &Tolerated) -> Vec<Mismatch> {
             _ => MismatchKind::Value,
         };
         let read = if c.new == MISSING { "" } else { c.new.as_str() };
-        cells.push(mk(kind, &c.sheet, c.row, c.col, &c.column, c.id, &c.old, read));
+        cells.push(mk(
+            kind, &c.sheet, c.row, c.col, &c.column, c.id, &c.old, read,
+        ));
     }
     for c in &rep.conflicts {
         if tol.row(&c.sheet, c.id) || tol.cell(&c.sheet, c.row, c.col) {
             continue;
         }
-        cells.push(mk(MismatchKind::Value, &c.sheet, c.row, c.col, &c.column, c.id, &c.model, &c.book));
+        cells.push(mk(
+            MismatchKind::Value,
+            &c.sheet,
+            c.row,
+            c.col,
+            &c.column,
+            c.id,
+            &c.model,
+            &c.book,
+        ));
     }
     for m in &rep.matches {
-        cells.push(mk(MismatchKind::ExtraRow, &m.sheet, m.row, 0, "id", Some(m.id), "", &m.key));
+        cells.push(mk(
+            MismatchKind::ExtraRow,
+            &m.sheet,
+            m.row,
+            0,
+            "id",
+            Some(m.id),
+            "",
+            &m.key,
+        ));
     }
     for i in &rep.ignored {
         if extra_row_reason(&i.reason) && !tol.row(&i.sheet, i.id) {
-            cells.push(mk(MismatchKind::ExtraRow, &i.sheet, i.row, 0, "id", i.id, "", &i.reason));
+            cells.push(mk(
+                MismatchKind::ExtraRow,
+                &i.sheet,
+                i.row,
+                0,
+                "id",
+                i.id,
+                "",
+                &i.reason,
+            ));
         }
     }
     // the first cell of the book: sheets in the order the read met them, then row and column
@@ -252,12 +318,26 @@ pub fn mismatches(rep: &Report, tol: &Tolerated) -> Vec<Mismatch> {
         }
         v
     });
-    let at = |m: &Mismatch| order.iter().position(|s| *s == m.sheet).unwrap_or(usize::MAX);
+    let at = |m: &Mismatch| {
+        order
+            .iter()
+            .position(|s| *s == m.sheet)
+            .unwrap_or(usize::MAX)
+    };
     cells.sort_by_key(|m| (at(m), m.row == 0, m.row, m.col));
     out.extend(cells);
     for r in &rep.removed {
         if !tol.row(&r.sheet, Some(r.id)) {
-            out.push(mk(MismatchKind::MissingRow, &r.sheet, 0, 0, "id", Some(r.id), &r.id.to_string(), ""));
+            out.push(mk(
+                MismatchKind::MissingRow,
+                &r.sheet,
+                0,
+                0,
+                "id",
+                Some(r.id),
+                &r.id.to_string(),
+                "",
+            ));
         }
     }
     out

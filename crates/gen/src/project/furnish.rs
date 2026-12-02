@@ -54,7 +54,10 @@ impl Side {
 
     pub fn at(&self, s: f64, d: f64) -> (f64, f64) {
         let n = self.n();
-        (self.o.0 + self.t.0 * s + n.0 * d, self.o.1 + self.t.1 * s + n.1 * d)
+        (
+            self.o.0 + self.t.0 * s + n.0 * d,
+            self.o.1 + self.t.1 * s + n.1 * d,
+        )
     }
 
     pub fn band(&self, s0: f64, s1: f64, d0: f64, d1: f64) -> R {
@@ -99,7 +102,12 @@ impl<'a> Geo<'a> {
         let half = |horiz: bool, line: f64, a: f64, b: f64| {
             let mid = (a + b) / 2.0;
             wall_at(l, horiz, line, mid, mid)
-                .map(|k| (l.walls[k].role.thickness() / 2.0, l.walls[k].role == WallRole::Exterior))
+                .map(|k| {
+                    (
+                        l.walls[k].role.thickness() / 2.0,
+                        l.walls[k].role == WallRole::Exterior,
+                    )
+                })
                 .unwrap_or((0.0, false))
         };
         let (ts, es) = half(true, y0, x0, x1);
@@ -107,23 +115,43 @@ impl<'a> Geo<'a> {
         let (tn, en) = half(true, y1, x0, x1);
         let (tw, ew) = half(false, x0, y0, y1);
         let clear = [x0 + tw, y0 + ts, x1 - te, y1 - tn];
-        let (w, d) = ((clear[2] - clear[0]).max(0.0), (clear[3] - clear[1]).max(0.0));
-        let side = |o, t, len, horiz, line, ext| Side { o, t, len, horiz, line, ext };
+        let (w, d) = (
+            (clear[2] - clear[0]).max(0.0),
+            (clear[3] - clear[1]).max(0.0),
+        );
+        let side = |o, t, len, horiz, line, ext| Side {
+            o,
+            t,
+            len,
+            horiz,
+            line,
+            ext,
+        };
         let sides = [
             side((clear[0], clear[1]), (1.0, 0.0), w, true, y0, es),
             side((clear[2], clear[1]), (0.0, 1.0), d, false, x1, ee),
             side((clear[2], clear[3]), (-1.0, 0.0), w, true, y1, en),
             side((clear[0], clear[3]), (0.0, -1.0), d, false, x0, ew),
         ];
-        let mut g = Geo { l, clear, sides, windows: vec![], doors: vec![], columns: vec![], wet: [0, 1, 2, 3] };
+        let mut g = Geo {
+            l,
+            clear,
+            sides,
+            windows: vec![],
+            doors: vec![],
+            columns: vec![],
+            wet: [0, 1, 2, 3],
+        };
         // a small wet room's door opens outwards: only the frame strip stays free inside
         let area = (x1 - x0) * (y1 - y0);
-        let outwards = matches!(me.kind, RoomKind::Wc | RoomKind::Bath) && area < rules.outward_below;
+        let outwards =
+            matches!(me.kind, RoomKind::Wc | RoomKind::Bath) && area < rules.outward_below;
         g.openings(if outwards { Some(0.3) } else { None }, rules.door_gap);
         g.doors.extend(me.keep.iter().copied());
         for c in &l.columns {
             let (hx, hy) = (c.section.0 / 2.0 + STEP, c.section.1 / 2.0 + STEP);
-            g.columns.push([c.at.0 - hx, c.at.1 - hy, c.at.0 + hx, c.at.1 + hy]);
+            g.columns
+                .push([c.at.0 - hx, c.at.1 - hy, c.at.0 + hx, c.at.1 + hy]);
         }
         g.wet = g.wet_order(me, rooms);
         g
@@ -175,7 +203,10 @@ impl<'a> Geo<'a> {
             };
             let mut s = sd.len * 0.1;
             if rooms.iter().any(|r| {
-                !std::ptr::eq(r, me) && wet_kind(r.kind) && on_line(&r.rect, 1e-6) && overlap(along(sd.horiz, &r.rect)) > 0.3
+                !std::ptr::eq(r, me)
+                    && wet_kind(r.kind)
+                    && on_line(&r.rect, 1e-6)
+                    && overlap(along(sd.horiz, &r.rect)) > 0.3
             }) {
                 s += 4.0;
             }
@@ -218,12 +249,17 @@ impl<'a> Geo<'a> {
     }
 
     fn windowed(&self, k: usize, s0: f64, s1: f64) -> bool {
-        self.windows.iter().any(|&(j, a, b)| j == k && a < s1 - EPS && s0 < b - EPS)
+        self.windows
+            .iter()
+            .any(|&(j, a, b)| j == k && a < s1 - EPS && s0 < b - EPS)
     }
 
     /// The strip before each window that tall pieces keep off (as the audit reads it).
     fn before_windows(&self) -> Vec<R> {
-        self.windows.iter().map(|&(k, a, b)| self.sides[k].band(a, b, 0.0, 1.0)).collect()
+        self.windows
+            .iter()
+            .map(|&(k, a, b)| self.sides[k].band(a, b, 0.0, 1.0))
+            .collect()
     }
 
     /// Sides longest first, those with windows last when `dark` asks for walls without.
@@ -232,7 +268,8 @@ impl<'a> Geo<'a> {
         ks.sort_by(|&a, &b| {
             let wa = dark && self.windows.iter().any(|w| w.0 == a);
             let wb = dark && self.windows.iter().any(|w| w.0 == b);
-            wa.cmp(&wb).then(self.sides[b].len.total_cmp(&self.sides[a].len))
+            wa.cmp(&wb)
+                .then(self.sides[b].len.total_cmp(&self.sides[a].len))
         });
         ks
     }
@@ -247,7 +284,11 @@ fn wall_at(l: &GLayout, horiz: bool, line: f64, a: f64, b: f64) -> Option<usize>
         } else {
             (w.a.0 - line).abs() < EPS && (w.b.0 - line).abs() < EPS
         };
-        let (p, q) = if horiz { (w.a.0, w.b.0) } else { (w.a.1, w.b.1) };
+        let (p, q) = if horiz {
+            (w.a.0, w.b.0)
+        } else {
+            (w.a.1, w.b.1)
+        };
         on && p.min(q) <= lo + EPS && p.max(q) >= hi - EPS
     })
 }
@@ -364,7 +405,12 @@ impl Cx<'_, '_> {
 
     fn free_floor(&self, r: &R, own: &[(R, bool)]) -> bool {
         inside(r, &self.g.clear)
-            && !self.st.taken.iter().chain(&self.g.columns).any(|t| hit(t, r))
+            && !self
+                .st
+                .taken
+                .iter()
+                .chain(&self.g.columns)
+                .any(|t| hit(t, r))
             && !own.iter().any(|(b, raised)| !raised && hit(b, r))
     }
 
@@ -392,7 +438,15 @@ impl Cx<'_, '_> {
     }
 
     /// Set `set` against side `k` from `u0` along it and `v0` into the room, if it fits.
-    fn plan(&self, k: usize, u0: f64, v0: f64, set: &Set, mirror: bool, front: f64) -> Option<Plan> {
+    fn plan(
+        &self,
+        k: usize,
+        u0: f64,
+        v0: f64,
+        set: &Set,
+        mirror: bool,
+        front: f64,
+    ) -> Option<Plan> {
         let g = self.g;
         let sd = g.sides[k];
         if u0 < -EPS || u0 + set.w > sd.len + EPS {
@@ -400,12 +454,25 @@ impl Cx<'_, '_> {
         }
         let zone = sd.band(u0, u0 + set.w, v0, v0 + set.d);
         let blocked = |r: &R| {
-            self.st.taken.iter().chain(&self.st.raised).chain(&self.st.keep).chain(&g.doors).chain(&g.columns).any(|t| hit(t, r))
+            self.st
+                .taken
+                .iter()
+                .chain(&self.st.raised)
+                .chain(&self.st.keep)
+                .chain(&g.doors)
+                .chain(&g.columns)
+                .any(|t| hit(t, r))
         };
         if !inside(&zone, &g.clear) || blocked(&zone) {
             return self.no(1, None);
         }
-        let mut plan = Plan { bodies: vec![], keeps: vec![zone], fx: vec![], side: k, fall: None };
+        let mut plan = Plan {
+            bodies: vec![],
+            keeps: vec![zone],
+            fx: vec![],
+            side: k,
+            fall: None,
+        };
         if front > 0.0 {
             let fr = sd.band(u0, u0 + set.w, v0 + set.d, v0 + set.d + front);
             if !self.free_floor(&fr, &[]) {
@@ -437,7 +504,16 @@ impl Cx<'_, '_> {
             } else {
                 None
             };
-            let f = GFixture { scale: 1.0, min_clear: 0.0, family: it.fam, ty: it.ty, at, rotation, wall, z: 0.0 };
+            let f = GFixture {
+                scale: 1.0,
+                min_clear: 0.0,
+                family: it.fam,
+                ty: it.ty,
+                at,
+                rotation,
+                wall,
+                z: 0.0,
+            };
             if it.on.is_empty() {
                 plan.bodies.push((body, it.raised));
             }
@@ -448,26 +524,42 @@ impl Cx<'_, '_> {
         for (f, item) in &plan.fx {
             let it = &self.rules.items[*item];
             let pl = Placed::of(it, f);
-            let others: Vec<(R, bool)> = plan.bodies.iter().copied().filter(|(b, _)| !hit(b, &pl.body)).collect();
+            let others: Vec<(R, bool)> = plan
+                .bodies
+                .iter()
+                .copied()
+                .filter(|(b, _)| !hit(b, &pl.body))
+                .collect();
             if let Some(fb) = pl.front_band(it) {
                 if !self.free_floor(&fb, &others) {
                     return self.no(6, Some(*item));
                 }
                 plan.keeps.push(fb);
             }
-            let free: Vec<R> = pl.side_bands(it).into_iter().filter(|b| self.free_floor(b, &others)).collect();
+            let free: Vec<R> = pl
+                .side_bands(it)
+                .into_iter()
+                .filter(|b| self.free_floor(b, &others))
+                .collect();
             if free.len() < it.side.2 as usize {
                 return self.no(7, Some(*item));
             }
             plan.keeps.extend(free);
         }
         if set.fall {
-            let drain = plan.fx.iter().find(|(_, i)| self.rules.items[*i].drain.is_some() && self.rules.items[*i].org == Org::Centre);
+            let drain = plan.fx.iter().find(|(_, i)| {
+                self.rules.items[*i].drain.is_some() && self.rules.items[*i].org == Org::Centre
+            });
             if let Some((f, _)) = drain {
-                let far = [(zone[0], zone[1]), (zone[2], zone[1]), (zone[2], zone[3]), (zone[0], zone[3])]
-                    .iter()
-                    .map(|c| (c.0 - f.at.0).hypot(c.1 - f.at.1))
-                    .fold(0.0, f64::max);
+                let far = [
+                    (zone[0], zone[1]),
+                    (zone[2], zone[1]),
+                    (zone[2], zone[3]),
+                    (zone[0], zone[3]),
+                ]
+                .iter()
+                .map(|c| (c.0 - f.at.0).hypot(c.1 - f.at.1))
+                .fold(0.0, f64::max);
                 plan.fall = Some(far * self.rules.drainage.floor_fall);
             }
         }
@@ -494,7 +586,12 @@ impl Cx<'_, '_> {
 
     /// Branches past their rules once plan `p` stands too, from the stack that serves them best.
     fn over_with(&self, p: &Plan) -> usize {
-        let fx = self.st.out.iter().zip(self.st.items.iter().map(|x| x.0)).chain(p.fx.iter().map(|(f, i)| (f, *i)));
+        let fx = self
+            .st
+            .out
+            .iter()
+            .zip(self.st.items.iter().map(|x| x.0))
+            .chain(p.fx.iter().map(|(f, i)| (f, *i)));
         stack_for(self.rules, self.g, &drained_of(self.rules, fx)).map_or(0, |s| s.1)
     }
 
@@ -503,7 +600,12 @@ impl Cx<'_, '_> {
     /// within the drain rules; with none, the spot that leaves the fewest past them.
     fn put(&mut self, what: &[usize], sides: &[usize], centred: bool) -> bool {
         let rules = self.rules;
-        let drained = |si: usize| rules.sets[si].parts.iter().any(|p| rules.items[p.item].drain.is_some());
+        let drained = |si: usize| {
+            rules.sets[si]
+                .parts
+                .iter()
+                .any(|p| rules.items[p.item].drain.is_some())
+        };
         let mut fallback: Option<(Plan, usize)> = None;
         for &si in what {
             let set = &self.rules.sets[si];
@@ -563,7 +665,17 @@ impl Cx<'_, '_> {
         let area = self.g.area();
         let name = |r: &Rules, set: usize| r.items[r.sets[set].key()].id.clone();
         match s {
-            Step::Place { what, sides, centred, count, need, once, min_area, typologies, when } => {
+            Step::Place {
+                what,
+                sides,
+                centred,
+                count,
+                need,
+                once,
+                min_area,
+                typologies,
+                when,
+            } => {
                 let here = *when && (typologies.is_empty() || typologies.contains(&self.typology));
                 if area + EPS < *min_area || what.is_empty() || !here {
                     return vec![];
@@ -575,7 +687,9 @@ impl Cx<'_, '_> {
                 }
                 let target = match count {
                     Count::N(n) => *n as usize,
-                    Count::Per { item, ratio, min } => ((self.count(*item) as f64 * ratio).ceil() as usize).max(*min as usize),
+                    Count::Per { item, ratio, min } => {
+                        ((self.count(*item) as f64 * ratio).ceil() as usize).max(*min as usize)
+                    }
                 };
                 let ks = self.sides(sides);
                 let mut placed = 0;
@@ -589,7 +703,10 @@ impl Cx<'_, '_> {
                 }
                 if placed < *need as usize {
                     let why = self.take_refusals();
-                    return vec![format!("{}: {placed} of {need} (spots refused: {why})", name(self.rules, what[0]))];
+                    return vec![format!(
+                        "{}: {placed} of {need} (spots refused: {why})",
+                        name(self.rules, what[0])
+                    )];
                 }
                 vec![]
             }
@@ -614,12 +731,24 @@ impl Cx<'_, '_> {
                     None => vec![],
                 }
             }
-            Step::Grid { set, module, start, max, rows, sides, need, min_area, occupancy } => {
+            Step::Grid {
+                set,
+                module,
+                start,
+                max,
+                rows,
+                sides,
+                need,
+                min_area,
+                occupancy,
+            } => {
                 if area + EPS < *min_area {
                     return vec![];
                 }
                 let max = match occupancy {
-                    Some((a, n)) => (*max).min(((area + EPS) / (a * f64::from((*n).max(1)))).floor() as u32).max(*need),
+                    Some((a, n)) => (*max)
+                        .min(((area + EPS) / (a * f64::from((*n).max(1)))).floor() as u32)
+                        .max(*need),
                     None => *max,
                 };
                 let max = &max;
@@ -628,17 +757,28 @@ impl Cx<'_, '_> {
                 self.refused.take();
                 // the named sides first; a room none of them holds a set on tries its others
                 let mut ks = self.sides(sides);
-                ks.extend(self.g.order(false).into_iter().filter(|k| !ks.contains(k)).collect::<Vec<_>>());
+                ks.extend(
+                    self.g
+                        .order(false)
+                        .into_iter()
+                        .filter(|k| !ks.contains(k))
+                        .collect::<Vec<_>>(),
+                );
                 for k in ks {
                     let sd = self.g.sides[k];
                     let depth = self.g.depth(k);
                     // the module's spare room lies between sets: the last column and row need
                     // only the set itself
-                    let cols = if sd.len + EPS < st.w { 0 } else { ((sd.len - st.w + EPS) / module.0).floor() as usize + 1 };
+                    let cols = if sd.len + EPS < st.w {
+                        0
+                    } else {
+                        ((sd.len - st.w + EPS) / module.0).floor() as usize + 1
+                    };
                     let nrows = if depth + EPS < start + st.d {
                         0
                     } else {
-                        (((depth - start - st.d + EPS) / module.1).floor() as usize + 1).min(*rows as usize)
+                        (((depth - start - st.d + EPS) / module.1).floor() as usize + 1)
+                            .min(*rows as usize)
                     };
                     let span = cols.saturating_sub(1) as f64 * module.0 + st.w;
                     let s0 = (sd.len - span) / 2.0 - (module.0 - st.w) / 2.0;
@@ -661,14 +801,28 @@ impl Cx<'_, '_> {
                 }
                 if placed < *need as usize {
                     let why = self.take_refusals();
-                    return vec![format!("{}: {placed} of {need} on the grid (spots refused: {why})", name(self.rules, *set))];
+                    return vec![format!(
+                        "{}: {placed} of {need} on the grid (spots refused: {why})",
+                        name(self.rules, *set)
+                    )];
                 }
                 vec![]
             }
-            Step::Attach { item, to, beside, gap, max, need } => {
+            Step::Attach {
+                item,
+                to,
+                beside,
+                gap,
+                max,
+                need,
+            } => {
                 let (hosts, got) = self.attach(*item, to, *beside, *gap, *max as usize);
                 if *need > 0 && got < hosts.min(*max as usize) {
-                    return vec![format!("{}: {got} of {}", self.rules.items[*item].id, hosts.min(*max as usize))];
+                    return vec![format!(
+                        "{}: {got} of {}",
+                        self.rules.items[*item].id,
+                        hosts.min(*max as usize)
+                    )];
                 }
                 vec![]
             }
@@ -690,7 +844,8 @@ impl Cx<'_, '_> {
                         if b - a + EPS < set.w {
                             continue;
                         }
-                        if let Some(p) = self.plan(k, mid - set.w / 2.0, 0.0, set, false, set.front) {
+                        if let Some(p) = self.plan(k, mid - set.w / 2.0, 0.0, set, false, set.front)
+                        {
                             self.commit(p);
                             break;
                         }
@@ -708,7 +863,12 @@ impl Cx<'_, '_> {
                 }
                 vec![]
             }
-            Step::Bays { set, stall, aisle, need } => {
+            Step::Bays {
+                set,
+                stall,
+                aisle,
+                need,
+            } => {
                 let n = self.bays(&self.rules.sets[*set], *stall, *aisle);
                 if n < *need as usize {
                     return vec![format!("{}: {n} of {need} bays", name(self.rules, *set))];
@@ -721,7 +881,14 @@ impl Cx<'_, '_> {
     /// `item` on or beside each placed piece of the `to` items, against the same wall and
     /// looking the same way, at most `max`: (hosts, how many got one). A piece on its host takes
     /// no space of its own; one beside it keeps off every body, door swing and column.
-    fn attach(&mut self, item: usize, to: &[usize], beside: bool, gap: f64, max: usize) -> (usize, usize) {
+    fn attach(
+        &mut self,
+        item: usize,
+        to: &[usize],
+        beside: bool,
+        gap: f64,
+        max: usize,
+    ) -> (usize, usize) {
         let rules = self.rules;
         let it = &rules.items[item];
         let hosts: Vec<(R, (f64, f64), usize)> = self
@@ -743,7 +910,11 @@ impl Cx<'_, '_> {
             }
             // the host's back edge is on the wall; the piece reaches `it.d` from it
             let along_x = fr.1.abs() > 0.5;
-            let (h0, h1) = if along_x { (hb[0], hb[2]) } else { (hb[1], hb[3]) };
+            let (h0, h1) = if along_x {
+                (hb[0], hb[2])
+            } else {
+                (hb[1], hb[3])
+            };
             let strip = |s0: f64, s1: f64| -> R {
                 match (along_x, fr.0 + fr.1 > 0.0) {
                     (true, true) => [s0, hb[1], s1, hb[1] + it.d],
@@ -754,7 +925,10 @@ impl Cx<'_, '_> {
             };
             let mid = (h0 + h1) / 2.0;
             let spots: Vec<R> = if beside {
-                vec![strip(h1 + gap, h1 + gap + it.w), strip(h0 - gap - it.w, h0 - gap)]
+                vec![
+                    strip(h1 + gap, h1 + gap + it.w),
+                    strip(h0 - gap - it.w, h0 - gap),
+                ]
             } else if it.w <= h1 - h0 + EPS {
                 vec![strip(mid - it.w / 2.0, mid + it.w / 2.0)]
             } else {
@@ -763,9 +937,18 @@ impl Cx<'_, '_> {
             for body in spots {
                 let g = self.g;
                 let clash = |r: &R| {
-                    self.st.taken.iter().chain(&self.st.raised).chain(&g.doors).chain(&g.columns).any(|t| hit(t, r))
+                    self.st
+                        .taken
+                        .iter()
+                        .chain(&self.st.raised)
+                        .chain(&g.doors)
+                        .chain(&g.columns)
+                        .any(|t| hit(t, r))
                 };
-                if !inside(&body, &g.clear) || (beside && clash(&body)) || (it.tall && windows.iter().any(|w| hit(w, &body))) {
+                if !inside(&body, &g.clear)
+                    || (beside && clash(&body))
+                    || (it.tall && windows.iter().any(|w| hit(w, &body)))
+                {
                     continue;
                 }
                 let (at, rotation) = fixture_at(it, body, fr);
@@ -777,7 +960,16 @@ impl Cx<'_, '_> {
                 } else {
                     None
                 };
-                self.st.out.push(GFixture { scale: 1.0, min_clear: 0.0, family: it.fam, ty: it.ty, at, rotation, wall, z: 0.0 });
+                self.st.out.push(GFixture {
+                    scale: 1.0,
+                    min_clear: 0.0,
+                    family: it.fam,
+                    ty: it.ty,
+                    at,
+                    rotation,
+                    wall,
+                    z: 0.0,
+                });
                 self.st.items.push((item, k));
                 if beside {
                     if it.raised {
@@ -804,8 +996,17 @@ impl Cx<'_, '_> {
             let mut x = c[0] + r;
             while x <= c[2] - r + EPS {
                 let p = (x, y);
-                let clear = !self.st.taken.iter().chain(&self.g.columns).any(|t| rect_dist(t, p) < r - EPS)
-                    && !self.st.turning.iter().any(|(q, e)| (q.0 - x).hypot(q.1 - y) < r + e / 2.0 - EPS);
+                let clear = !self
+                    .st
+                    .taken
+                    .iter()
+                    .chain(&self.g.columns)
+                    .any(|t| rect_dist(t, p) < r - EPS)
+                    && !self
+                        .st
+                        .turning
+                        .iter()
+                        .any(|(q, e)| (q.0 - x).hypot(q.1 - y) < r + e / 2.0 - EPS);
                 let dist = (x - mid.0).hypot(y - mid.1);
                 if clear && best.is_none_or(|b| dist < b.0 - EPS) {
                     best = Some((dist, p));
@@ -861,7 +1062,10 @@ impl Cx<'_, '_> {
     /// module, the work triangle met where the rule asks for it.
     fn run(&mut self, run: &Run, sel: &Sides) -> bool {
         let sides = self.sides(sel);
-        let need_tri = run.triangle.as_ref().is_some_and(|t| self.g.area() + EPS >= t.from_area);
+        let need_tri = run
+            .triangle
+            .as_ref()
+            .is_some_and(|t| self.g.area() + EPS >= t.from_area);
         let mut seqs: Vec<Vec<Slot>> = vec![];
         for s in &run.seqs {
             seqs.push(s.clone());
@@ -873,17 +1077,27 @@ impl Cx<'_, '_> {
         }
         let max_drop = seqs
             .iter()
-            .map(|s| s.iter().filter(|x| matches!(x, Slot::Module { optional: true, .. })).count())
+            .map(|s| {
+                s.iter()
+                    .filter(|x| matches!(x, Slot::Module { optional: true, .. }))
+                    .count()
+            })
             .max()
             .unwrap_or(0);
         let save = self.st.clone();
         let mut fallback: Option<State> = None;
         for drop in 0..=max_drop {
             for seq in &seqs {
-                let opts: Vec<usize> = (0..seq.len()).filter(|&i| matches!(seq[i], Slot::Module { optional: true, .. })).collect();
+                let opts: Vec<usize> = (0..seq.len())
+                    .filter(|&i| matches!(seq[i], Slot::Module { optional: true, .. }))
+                    .collect();
                 for gone in subsets(&opts, drop) {
-                    let slots: Vec<Slot> =
-                        seq.iter().enumerate().filter(|(i, _)| !gone.contains(i)).map(|(_, s)| s.clone()).collect();
+                    let slots: Vec<Slot> = seq
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, _)| !gone.contains(i))
+                        .map(|(_, s)| s.clone())
+                        .collect();
                     for &k in &sides {
                         for turn in [false, true] {
                             if turn && !run.turn {
@@ -927,7 +1141,13 @@ impl Cx<'_, '_> {
         let sd = self.g.sides[k];
         let strip = sd.band(0.0, sd.len, 0.0, depth);
         let mut out = vec![0.0];
-        for r in self.g.doors.iter().chain(&self.st.taken).chain(&self.g.columns) {
+        for r in self
+            .g
+            .doors
+            .iter()
+            .chain(&self.st.taken)
+            .chain(&self.g.columns)
+        {
             if hit(r, &strip) {
                 let (a, b) = (sd.s_of((r[0], r[1])), sd.s_of((r[2], r[3])));
                 let e = (a.max(b) / STEP).ceil() * STEP;
@@ -942,7 +1162,16 @@ impl Cx<'_, '_> {
     /// Lays `slots[i..]` from path position `p`. `Some(true)`: done with the triangle met (or not
     /// asked); `Some(false)`: laid out but the triangle missed, the layout left in `st`.
     #[allow(clippy::too_many_arguments)]
-    fn dfs(&mut self, run: &Run, lay: &Lay, slots: &[Slot], i: usize, p: f64, on_b: bool, need_tri: bool) -> Option<bool> {
+    fn dfs(
+        &mut self,
+        run: &Run,
+        lay: &Lay,
+        slots: &[Slot],
+        i: usize,
+        p: f64,
+        on_b: bool,
+        need_tri: bool,
+    ) -> Option<bool> {
         if i == slots.len() {
             return self.finish(run, lay, p, on_b, need_tri);
         }
@@ -1058,10 +1287,16 @@ impl Cx<'_, '_> {
             return Some(true);
         };
         let centre = |item: usize| {
-            self.st.out.iter().zip(&self.st.items).rev().find(|(_, x)| x.0 == item).map(|(f, x)| {
-                let b = Placed::of(&self.rules.items[x.0], f).body;
-                ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0)
-            })
+            self.st
+                .out
+                .iter()
+                .zip(&self.st.items)
+                .rev()
+                .find(|(_, x)| x.0 == item)
+                .map(|(f, x)| {
+                    let b = Placed::of(&self.rules.items[x.0], f).body;
+                    ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0)
+                })
         };
         let pts: Vec<(f64, f64)> = t.items.iter().filter_map(|&i| centre(i)).collect();
         if pts.len() < 3 {
@@ -1077,7 +1312,9 @@ impl Cx<'_, '_> {
 
 pub(crate) fn triangle_ok(legs: &[f64; 3], leg: (f64, f64), sum: (f64, f64)) -> bool {
     let s: f64 = legs.iter().sum();
-    legs.iter().all(|l| *l + EPS >= leg.0 && *l <= leg.1 + EPS) && s + EPS >= sum.0 && s <= sum.1 + EPS
+    legs.iter().all(|l| *l + EPS >= leg.0 && *l <= leg.1 + EPS)
+        && s + EPS >= sum.0
+        && s <= sum.1 + EPS
 }
 
 /// Index sets of `n` elements out of `from`, in order.
@@ -1112,7 +1349,15 @@ impl Lay {
         let len = g.sides[k].len;
         let la = if turn { len - depth } else { len } - s0;
         let lb = if turn { g.sides[k1].len - depth } else { 0.0 };
-        Lay { k, k1, s0, depth, turn, la, lb }
+        Lay {
+            k,
+            k1,
+            s0,
+            depth,
+            turn,
+            la,
+            lb,
+        }
     }
 
     fn map(&self, p: f64, w: f64) -> Option<(usize, f64)> {
@@ -1153,7 +1398,13 @@ pub(crate) fn furnish(
             tags: rooms[i].tags,
         }
     };
-    let prio = |i: usize| rules.rooms.iter().find(|x| x.matches(&facts(i))).map_or(i64::MAX, |x| x.priority);
+    let prio = |i: usize| {
+        rules
+            .rooms
+            .iter()
+            .find(|x| x.matches(&facts(i)))
+            .map_or(i64::MAX, |x| x.priority)
+    };
     let mut order: Vec<usize> = (0..rooms.len()).collect();
     order.sort_by_key(|&i| (prio(i), i));
     let mut per_room: Vec<Vec<GFixture>> = vec![vec![]; rooms.len()];
@@ -1177,7 +1428,14 @@ pub(crate) fn furnish(
                 triangle: None,
                 dwell: dwell.clone(),
             };
-            let mut cx = Cx { g, rules, st, dwelling: dwelling_of(rooms[i].owner, one_household), typology, refused: Default::default() };
+            let mut cx = Cx {
+                g,
+                rules,
+                st,
+                dwelling: dwelling_of(rooms[i].owner, one_household),
+                typology,
+                refused: Default::default(),
+            };
             let unmet = cx.steps(&rule.steps);
             let better = best.as_ref().is_none_or(|b| unmet.len() < b.0.len());
             let done = unmet.is_empty();
@@ -1192,7 +1450,12 @@ pub(crate) fn furnish(
             continue;
         };
         dwell.clone_from(&st.dwell);
-        let mut fit = RoomFit { room: i, rule, issues: unmet, ..Default::default() };
+        let mut fit = RoomFit {
+            room: i,
+            rule,
+            issues: unmet,
+            ..Default::default()
+        };
         drains(rules, g, &st, &mut fit);
         per_room[i] = st.out;
         fits.push(fit);
@@ -1202,33 +1465,57 @@ pub(crate) fn furnish(
 }
 
 /// Drained pieces among `fx` (fixture, item): id, longest branch, body centre.
-fn drained_of<'r, 'f>(rules: &'r Rules, fx: impl Iterator<Item = (&'f GFixture, usize)>) -> Vec<(&'r str, f64, (f64, f64))> {
+fn drained_of<'r, 'f>(
+    rules: &'r Rules,
+    fx: impl Iterator<Item = (&'f GFixture, usize)>,
+) -> Vec<(&'r str, f64, (f64, f64))> {
     fx.filter_map(|(f, i)| {
         let it = &rules.items[i];
         let d = it.drain?;
         let b = Placed::of(it, f).body;
-        Some((it.id.as_str(), d.max_run, ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0)))
+        Some((
+            it.id.as_str(),
+            d.max_run,
+            ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0),
+        ))
     })
     .collect()
 }
 
 /// The stack of the drained `pieces`: the room corner or wet-side spot with the fewest branches past
 /// the drain rules (length or drop), then the shortest longest branch; with that count.
-fn stack_for(rules: &Rules, g: &Geo<'_>, pieces: &[(&str, f64, (f64, f64))]) -> Option<((f64, f64), usize)> {
+fn stack_for(
+    rules: &Rules,
+    g: &Geo<'_>,
+    pieces: &[(&str, f64, (f64, f64))],
+) -> Option<((f64, f64), usize)> {
     let dr = rules.drainage;
     // the room's corners, and along its wet side, where a stack in the wall chase may stand
     let mut corners: Vec<(f64, f64)> = vec![];
     let wet = g.sides[g.wet[0]];
-    let along = (1..(wet.len / STACK_STEP).ceil() as usize).map(|i| wet.at(i as f64 * STACK_STEP, 0.0));
-    for p in g.wet.iter().flat_map(|&k| [g.sides[k].at(0.0, 0.0), g.sides[k].at(g.sides[k].len, 0.0)]).chain(along) {
-        if !corners.iter().any(|q| (q.0 - p.0).abs() < EPS && (q.1 - p.1).abs() < EPS) {
+    let along =
+        (1..(wet.len / STACK_STEP).ceil() as usize).map(|i| wet.at(i as f64 * STACK_STEP, 0.0));
+    for p in g
+        .wet
+        .iter()
+        .flat_map(|&k| [g.sides[k].at(0.0, 0.0), g.sides[k].at(g.sides[k].len, 0.0)])
+        .chain(along)
+    {
+        if !corners
+            .iter()
+            .any(|q| (q.0 - p.0).abs() < EPS && (q.1 - p.1).abs() < EPS)
+        {
             corners.push(p);
         }
     }
-    let run = |p: &(&str, f64, (f64, f64)), s: (f64, f64)| (p.2 .0 - s.0).abs() + (p.2 .1 - s.1).abs();
+    let run =
+        |p: &(&str, f64, (f64, f64)), s: (f64, f64)| (p.2 .0 - s.0).abs() + (p.2 .1 - s.1).abs();
     let mut best: Option<((f64, f64), usize, f64)> = None;
     for s in corners {
-        let over = pieces.iter().filter(|p| run(p, s) > p.1 + EPS || run(p, s) * dr.fall > dr.max_drop + EPS).count();
+        let over = pieces
+            .iter()
+            .filter(|p| run(p, s) > p.1 + EPS || run(p, s) * dr.fall > dr.max_drop + EPS)
+            .count();
         let worst = pieces.iter().map(|p| run(p, s)).fold(0.0, f64::max);
         if best.is_none_or(|b| over < b.1 || (over == b.1 && worst < b.2 - EPS)) {
             best = Some((s, over, worst));
@@ -1245,7 +1532,10 @@ fn drains(rules: &Rules, g: &Geo<'_>, st: &State, fit: &mut RoomFit) {
     for f in &st.falls {
         fit.falls.push(*f);
         if *f > dr.max_floor_drop + EPS {
-            fit.issues.push(format!("floor fall drop {f:.3} m over {:.3} m", dr.max_floor_drop));
+            fit.issues.push(format!(
+                "floor fall drop {f:.3} m over {:.3} m",
+                dr.max_floor_drop
+            ));
         }
     }
     fit.turning = st.turning.clone();
@@ -1261,10 +1551,14 @@ fn drains(rules: &Rules, g: &Geo<'_>, st: &State, fit: &mut RoomFit) {
         let run = (at.0 - s.0).abs() + (at.1 - s.1).abs();
         let drop = run * dr.fall;
         if run > max_run + EPS {
-            fit.issues.push(format!("{id}: branch {run:.2} m over {max_run} m"));
+            fit.issues
+                .push(format!("{id}: branch {run:.2} m over {max_run} m"));
         }
         if drop > dr.max_drop + EPS {
-            fit.issues.push(format!("{id}: branch drop {drop:.3} m over {} m", dr.max_drop));
+            fit.issues.push(format!(
+                "{id}: branch drop {drop:.3} m over {} m",
+                dr.max_drop
+            ));
         }
         fit.drains.push((id.to_string(), run, drop));
     }

@@ -140,7 +140,10 @@ pub enum Edit {
     },
     /// Names the element created by the nearest earlier `New*` edit of `kind` in this batch
     /// after its workbook row: the id it returns is what `ParamValueNew` finds by `row`.
-    Mark { kind: String, row: u32 },
+    Mark {
+        kind: String,
+        row: u32,
+    },
     /// Parameter value of the element made for workbook row `row` of `kind` (see `Mark`): a
     /// new row has no id yet.
     ParamValueNew {
@@ -267,7 +270,9 @@ fn park_renamed(
         inv = snap(db, inv, seen, table, "id", id)?;
         // char(1) never appears in a typed name, so the parked name cannot collide
         let sql = match table {
-            "level" => "UPDATE level SET name = char(1) || 'rename-' || id WHERE id=?1 AND name<>?2",
+            "level" => {
+                "UPDATE level SET name = char(1) || 'rename-' || id WHERE id=?1 AND name<>?2"
+            }
             "slab_type" => {
                 "UPDATE slab_type SET name = char(1) || 'rename-' || id WHERE id=?1 AND name<>?2"
             }
@@ -776,16 +781,24 @@ mod rename_tests {
     }
 
     fn lv(id: i64, name: &str) -> Edit {
-        Edit::Level { id, name: name.into(), elevation: 0.0 }
+        Edit::Level {
+            id,
+            name: name.into(),
+            elevation: 0.0,
+        }
     }
 
     #[test]
     fn level_swap_and_cycle_apply_and_undo() {
         let mut m = Model::open(":memory:").unwrap();
-        let ids: Vec<i64> = ["A", "B", "C"].iter().map(|n| m.add_level(n, 0.0).unwrap()).collect();
+        let ids: Vec<i64> = ["A", "B", "C"]
+            .iter()
+            .map(|n| m.add_level(n, 0.0).unwrap())
+            .collect();
         m.apply_edits(&[lv(ids[0], "B"), lv(ids[1], "A")]).unwrap();
         assert_eq!(names(&m, &ids), ["B", "A", "C"]);
-        m.apply_edits(&[lv(ids[0], "C"), lv(ids[1], "B"), lv(ids[2], "A")]).unwrap();
+        m.apply_edits(&[lv(ids[0], "C"), lv(ids[1], "B"), lv(ids[2], "A")])
+            .unwrap();
         assert_eq!(names(&m, &ids), ["C", "B", "A"]);
         m.undo().unwrap();
         assert_eq!(names(&m, &ids), ["B", "A", "C"]);
@@ -797,7 +810,13 @@ mod rename_tests {
     fn freed_name_can_be_taken_by_a_new_level() {
         let mut m = Model::open(":memory:").unwrap();
         let a = m.add_level("A", 0.0).unwrap();
-        let e = [Edit::NewLevel { name: "A".into(), elevation: 3.0 }, lv(a, "Z")];
+        let e = [
+            Edit::NewLevel {
+                name: "A".into(),
+                elevation: 3.0,
+            },
+            lv(a, "Z"),
+        ];
         m.apply_edits(&e).unwrap();
         assert_eq!(names(&m, &[a]), ["Z"]);
     }
@@ -811,11 +830,27 @@ mod rename_tests {
         assert_eq!(err, "invalid: level name 'B' is already used");
         assert_eq!(names(&m, &[a, b]), ["A", "B"]);
         let t = m
-            .add_wall_type("T1", &[LayerSpec { material: "m".into(), thickness: 0.2 }])
+            .add_wall_type(
+                "T1",
+                &[LayerSpec {
+                    material: "m".into(),
+                    thickness: 0.2,
+                }],
+            )
             .unwrap();
-        m.add_wall_type("T2", &[LayerSpec { material: "m".into(), thickness: 0.2 }]).unwrap();
+        m.add_wall_type(
+            "T2",
+            &[LayerSpec {
+                material: "m".into(),
+                thickness: 0.2,
+            }],
+        )
+        .unwrap();
         let err = m
-            .apply_edits(&[Edit::WallType { id: t, name: "T2".into() }])
+            .apply_edits(&[Edit::WallType {
+                id: t,
+                name: "T2".into(),
+            }])
             .unwrap_err()
             .to_string();
         assert_eq!(err, "invalid: wall type name 'T2' is already used");

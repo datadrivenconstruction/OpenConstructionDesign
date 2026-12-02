@@ -46,7 +46,11 @@ fn fixture(storeys: &[St]) -> String {
             b + 3
         )
         .unwrap();
-        let parent = if pz.is_some() { place.clone() } else { "$".into() };
+        let parent = if pz.is_some() {
+            place.clone()
+        } else {
+            "$".into()
+        };
         write!(
             s,
             "#{}=IFCCARTESIANPOINT((0.,{},{wz:?}));\n#{}=IFCAXIS2PLACEMENT3D(#{},$,$);\n#{}=IFCLOCALPLACEMENT({parent},#{});\n#{}=IFCWALL('00000000000000000W{i:04}',$,'W{i}',$,$,#{},#40,$,$);\n",
@@ -96,10 +100,8 @@ fn has_storey_warning(p: &Plan) -> bool {
 
 #[test]
 fn storey_placement_only() {
-    let p = plan_bytes(
-        fixture(&[(Some(0.0), None, 0.0), (Some(3000.0), None, 0.0)]).as_bytes(),
-    )
-    .unwrap();
+    let p = plan_bytes(fixture(&[(Some(0.0), None, 0.0), (Some(3000.0), None, 0.0)]).as_bytes())
+        .unwrap();
     assert!(near(&levels(&p), &[0.0, 3.0]), "{:?}", levels(&p));
     assert!(near(&wall_z(&p), &[0.0, 3.0]));
     assert!(!has_storey_warning(&p));
@@ -107,10 +109,8 @@ fn storey_placement_only() {
 
 #[test]
 fn storey_elevation_only() {
-    let p = plan_bytes(
-        fixture(&[(None, Some(0.0), 0.0), (None, Some(3000.0), 3000.0)]).as_bytes(),
-    )
-    .unwrap();
+    let p = plan_bytes(fixture(&[(None, Some(0.0), 0.0), (None, Some(3000.0), 3000.0)]).as_bytes())
+        .unwrap();
     assert!(near(&levels(&p), &[0.0, 3.0]), "{:?}", levels(&p));
     assert!(near(&wall_z(&p), &[0.0, 3.0]));
     assert!(!has_storey_warning(&p));

@@ -33,11 +33,17 @@ pub struct Loc {
 
 impl Loc {
     pub fn ui() -> Self {
-        Self { ru: crate::ui_is_ru(), mark: units::ui_decimal_mark() }
+        Self {
+            ru: crate::ui_is_ru(),
+            mark: units::ui_decimal_mark(),
+        }
     }
 
     pub fn of(ru: bool) -> Self {
-        Self { ru, mark: units::DecimalMark::for_ru(ru) }
+        Self {
+            ru,
+            mark: units::DecimalMark::for_ru(ru),
+        }
     }
 }
 
@@ -59,7 +65,9 @@ pub fn parse_elevation_lang(s: &str, u: Units, mark: units::DecimalMark) -> Opti
         }
     }
     let t = units::edit_text_canonical(&t, mark).ok()?;
-    units::parse_signed_unbounded(&t, u).ok().filter(|z| z.is_finite())
+    units::parse_signed_unbounded(&t, u)
+        .ok()
+        .filter(|z| z.is_finite())
 }
 
 /// Elevation as the dialog field shows it.
@@ -76,7 +84,11 @@ pub fn unit_text(u: Units, ru: bool) -> String {
 }
 
 pub fn elevation_label(u: Units, ru: bool) -> String {
-    crate::tr_lang(ru, "dlg.level.elevation", &[("u", unit_text(u, ru).as_str())])
+    crate::tr_lang(
+        ru,
+        "dlg.level.elevation",
+        &[("u", unit_text(u, ru).as_str())],
+    )
 }
 
 /// "Not a number" hint with an example in project units (a bare metric number is mm).
@@ -114,7 +126,9 @@ pub fn warning_text(w: &LevelWarn, z: f64, u: Units, ru: bool) -> String {
 impl LevelEdit {
     /// Apply in one undo step. On refusal the typed text is kept and `err` is set.
     pub fn commit(&mut self, ed: &mut Editor, u: Units, loc: Loc) -> bool {
-        let old = self.id.and_then(|id| ed.levels().into_iter().find(|l| l.0 == id));
+        let old = self
+            .id
+            .and_then(|id| ed.levels().into_iter().find(|l| l.0 == id));
         // an untouched field keeps the exact stored value (the field shows rounded text)
         let z = match &old {
             Some(l) if format_elevation(l.2, u) == self.z.trim() => Some(l.2),
@@ -202,7 +216,15 @@ pub fn level_form(
         } else {
             None
         };
-        let label = crate::tr_lang(ru, if st.id.is_some() { "dlg.save" } else { "dlg.create" }, &[]);
+        let label = crate::tr_lang(
+            ru,
+            if st.id.is_some() {
+                "dlg.save"
+            } else {
+                "dlg.create"
+            },
+            &[],
+        );
         out.done = kit::primary_action(ui, label, why.as_deref());
         out.cancel = kit::cancel_button(ui, crate::tr_lang(ru, "dlg.cancel", &[])).clicked();
     });
@@ -220,7 +242,12 @@ impl EditorApp {
             None => self.ed.next_level_defaults(),
         };
         let z = format_elevation(z, self.ed.tool.units);
-        self.level_edit = Some(LevelEdit { id, name, z, err: None });
+        self.level_edit = Some(LevelEdit {
+            id,
+            name,
+            z,
+            err: None,
+        });
     }
 
     pub(super) fn level_window(&mut self, ctx: &egui::Context) {
@@ -239,14 +266,23 @@ impl EditorApp {
         };
         let u = self.ed.tool.units;
         let mut open = true;
-        let title = crate::tr_lang(loc.ru, if st.id.is_some() { "dlg.level.title" } else { "dlg.level.new" }, &[]);
+        let title = crate::tr_lang(
+            loc.ru,
+            if st.id.is_some() {
+                "dlg.level.title"
+            } else {
+                "dlg.level.new"
+            },
+            &[],
+        );
         let levels = self.ed.levels();
         let mut out = FormOut::default();
         kit::Dialog::new("level", title, kit::DialogSize::Confirm)
             .open(&mut open)
             .show(ctx, |ui| out = level_form(ui, &mut st, u, loc, &levels));
         // Esc closes the dialog also from inside a field: it is the form's only way out by key
-        let esc = open && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        let esc =
+            open && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         let (done, cancel) = (out.done, out.cancel || esc);
         if done {
             if st.commit(&mut self.ed, u, loc) {
@@ -269,7 +305,12 @@ mod tests {
     use units::DecimalMark;
 
     fn dlg(id: Option<i64>, name: &str, z: &str) -> LevelEdit {
-        LevelEdit { id, name: name.into(), z: z.into(), err: None }
+        LevelEdit {
+            id,
+            name: name.into(),
+            z: z.into(),
+            err: None,
+        }
     }
 
     #[test]
@@ -283,7 +324,11 @@ mod tests {
             let neg = parse_elevation_lang("-3'", Units::Imperial, mark).unwrap();
             assert!((neg + 3.0 * units::FOOT).abs() < 1e-9);
             assert!(parse_elevation_lang("abc", Units::Imperial, mark).is_none());
-            for z in [want, 10.0 * units::FOOT + 6.5 * units::INCH, -2.0 * units::FOOT] {
+            for z in [
+                want,
+                10.0 * units::FOOT + 6.5 * units::INCH,
+                -2.0 * units::FOOT,
+            ] {
                 let t = format_elevation(z, Units::Imperial);
                 let back = parse_elevation_lang(&t, Units::Imperial, mark).unwrap_or(f64::NAN);
                 assert!((back - z).abs() < 1e-9, "{t}: {back}");
@@ -306,20 +351,41 @@ mod tests {
 
     #[test]
     fn metric_groups_follow_the_ui_language() {
-        assert_eq!(parse_elevation_lang("1,000", Units::Metric, DecimalMark::Point), Some(1.0));
-        assert_eq!(parse_elevation_lang("1 000", Units::Metric, DecimalMark::Comma), Some(1.0));
-        assert_eq!(parse_elevation_lang("3,5 m", Units::Metric, DecimalMark::Comma), Some(3.5));
-        assert_eq!(parse_elevation_lang("3.5 m", Units::Metric, DecimalMark::Point), Some(3.5));
+        assert_eq!(
+            parse_elevation_lang("1,000", Units::Metric, DecimalMark::Point),
+            Some(1.0)
+        );
+        assert_eq!(
+            parse_elevation_lang("1 000", Units::Metric, DecimalMark::Comma),
+            Some(1.0)
+        );
+        assert_eq!(
+            parse_elevation_lang("3,5 m", Units::Metric, DecimalMark::Comma),
+            Some(3.5)
+        );
+        assert_eq!(
+            parse_elevation_lang("3.5 m", Units::Metric, DecimalMark::Point),
+            Some(3.5)
+        );
         let t = format_elevation(3.2, Units::Metric);
-        assert_eq!(parse_elevation_lang(&t, Units::Metric, DecimalMark::Point), Some(3.2));
-        assert_eq!(parse_elevation_lang(&t, Units::Metric, DecimalMark::Comma), Some(3.2));
+        assert_eq!(
+            parse_elevation_lang(&t, Units::Metric, DecimalMark::Point),
+            Some(3.2)
+        );
+        assert_eq!(
+            parse_elevation_lang(&t, Units::Metric, DecimalMark::Comma),
+            Some(3.2)
+        );
     }
 
     #[test]
     fn bad_elevation_example_is_in_project_units() {
         for ru in [false, true] {
             let m = elevation_bad(Units::Metric, ru);
-            assert!(m.contains("3000") && !m.contains("3.000") && !m.contains("3,000"), "{m}");
+            assert!(
+                m.contains("3000") && !m.contains("3.000") && !m.contains("3,000"),
+                "{m}"
+            );
             let i = elevation_bad(Units::Imperial, ru);
             assert!(i.contains("10'"), "{i}");
         }
@@ -331,8 +397,14 @@ mod tests {
         assert_eq!(parse_elevation_in("3000", Units::Metric), Some(3.0));
         assert_eq!(parse_elevation_in("+3000", Units::Metric), Some(3.0));
         let ru = DecimalMark::Comma;
-        assert_eq!(parse_elevation_lang("-1 200", Units::Metric, ru), Some(-1.2));
-        assert_eq!(parse_elevation_lang("\u{b1}0", Units::Metric, ru), Some(0.0));
+        assert_eq!(
+            parse_elevation_lang("-1 200", Units::Metric, ru),
+            Some(-1.2)
+        );
+        assert_eq!(
+            parse_elevation_lang("\u{b1}0", Units::Metric, ru),
+            Some(0.0)
+        );
         assert_eq!(parse_elevation_lang("3,5 m", Units::Metric, ru), Some(3.5));
         assert_eq!(parse_elevation_lang("abc", Units::Metric, ru), None);
         assert_eq!(format_elevation(3.0, Units::Metric), "3000");
@@ -416,7 +488,10 @@ mod tests {
         events: Vec<egui::Event>,
     ) -> (FormOut, usize) {
         let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1280.0, 720.0),
+            )),
             events,
             ..Default::default()
         };
@@ -490,7 +565,13 @@ mod tests {
     fn form_uses_kit_widgets_only() {
         let src = include_str!("level_win.rs");
         let body = &src[..src.find("#[cfg(test)]").unwrap()];
-        for raw in ["TextEdit::singleline", "desired_width(200.0)", "[12.0, 8.0]", "egui::Grid", "DragValue"] {
+        for raw in [
+            "TextEdit::singleline",
+            "desired_width(200.0)",
+            "[12.0, 8.0]",
+            "egui::Grid",
+            "DragValue",
+        ] {
             assert!(!body.contains(raw), "raw widget left: {raw}");
         }
         assert!(body.contains("TextField::new(") && body.contains("labeled_row_id("));
@@ -500,10 +581,16 @@ mod tests {
     fn locale_json_is_paired() {
         let en = include_str!("../../../ui/data/i18n/en/level_props.json");
         let ru = include_str!("../../../ui/data/i18n/ru/level_props.json");
-        let (en, ru): (serde_json::Value, serde_json::Value) =
-            (serde_json::from_str(en).unwrap(), serde_json::from_str(ru).unwrap());
-        let keys = |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+        let (en, ru): (serde_json::Value, serde_json::Value) = (
+            serde_json::from_str(en).unwrap(),
+            serde_json::from_str(ru).unwrap(),
+        );
+        let keys =
+            |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
         assert_eq!(keys(&en), keys(&ru));
-        assert_eq!(crate::tr_lang(false, "level_props.level.elevation", &[]), "Elevation");
+        assert_eq!(
+            crate::tr_lang(false, "level_props.level.elevation", &[]),
+            "Elevation"
+        );
     }
 }

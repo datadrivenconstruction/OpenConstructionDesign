@@ -29,7 +29,9 @@ fn walls(ed: &mut Editor, n: usize) {
 }
 
 fn count(m: &Model) -> i64 {
-    m.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+        .unwrap()
 }
 
 /// Apply as the panel does: journal head before, the row after.
@@ -60,7 +62,10 @@ fn mark_lifecycle_pending_answered_applied() {
     marks.sync(&ed);
     assert_eq!(marks.get(id).unwrap().state, MarkState::Applied);
     marks.failed(7, RefusalCode::Internal, "provider down");
-    assert_eq!(marks.get(id).unwrap().state, MarkState::Failed(RefusalCode::Internal, "provider down".into()));
+    assert_eq!(
+        marks.get(id).unwrap().state,
+        MarkState::Failed(RefusalCode::Internal, "provider down".into())
+    );
 }
 
 #[test]
@@ -139,7 +144,10 @@ fn marks_project_to_screen_point() {
     // zoom about the same centre moves the bubble with the model
     let plan2 = plan_at((3.0, 2.0), 40.0);
     let p2 = |a: [f64; 3]| Some(plan2.screen_at(rect, ddc_geom::math::v2(a[0], a[1])));
-    assert_eq!(layout(&marks, false, 0, rect, &p2), vec![(on, pos2(340.0, 160.0))]);
+    assert_eq!(
+        layout(&marks, false, 0, rect, &p2),
+        vec![(on, pos2(340.0, 160.0))]
+    );
     // behind the camera: no bubble
     assert!(layout(&marks, true, 0, rect, &|_| None).is_empty());
 }
@@ -232,7 +240,9 @@ fn mark_keeps_pose_and_overlay_can_be_suppressed() {
                 }
             });
         });
-        out.shapes.iter().any(|s| matches!(s.shape, egui::epaint::Shape::Circle(_)))
+        out.shapes
+            .iter()
+            .any(|s| matches!(s.shape, egui::epaint::Shape::Circle(_)))
     };
     assert!(painted(false));
     assert!(!painted(true));
@@ -273,10 +283,14 @@ fn hash(img: &ImageData) -> u64 {
 #[test]
 fn from_orbit_inverts_orbit() {
     for (yaw, pitch, dist) in [(0.5, 0.25, 9.0), (-2.0, 0.9, 30.0), (3.0, -0.3, 4.0)] {
-        let r = crate::ai::pose::from_orbit((800, 500), [1.0, 2.0, 3.0], yaw, pitch, dist, [0.0; 6]);
+        let r =
+            crate::ai::pose::from_orbit((800, 500), [1.0, 2.0, 3.0], yaw, pitch, dist, [0.0; 6]);
         let (t, y, p, d) = r.orbit();
         assert_eq!(t, [1.0, 2.0, 3.0]);
-        assert!((y - yaw).abs() < 1e-9 && (p - pitch).abs() < 1e-9 && (d - dist).abs() < 1e-9, "{yaw} {pitch}");
+        assert!(
+            (y - yaw).abs() < 1e-9 && (p - pitch).abs() < 1e-9 && (d - dist).abs() < 1e-9,
+            "{yaw} {pitch}"
+        );
     }
 }
 
@@ -285,7 +299,10 @@ fn failed_codes_follow_the_error() {
     use crate::ai::AiError;
     assert_eq!(code_of(&AiError::Busy), RefusalCode::Busy);
     assert_eq!(code_of(&AiError::Stale), RefusalCode::PlanStale);
-    assert_eq!(code_of(&AiError::Provider("x".into())), RefusalCode::Internal);
+    assert_eq!(
+        code_of(&AiError::Provider("x".into())),
+        RefusalCode::Internal
+    );
 }
 
 #[test]
@@ -313,7 +330,11 @@ fn before_render_matches_pre_apply() {
         let after = settled(|| picture(&ed, &v, pose, size).unwrap());
         assert_ne!(hash(&pre), hash(&after), "{kind:?}: the apply must show");
         let before = settled(|| marks.before_picture(&ed, id, size).unwrap());
-        assert_eq!(hash(&before), hash(&pre), "{kind:?}: as it was = before the apply");
+        assert_eq!(
+            hash(&before),
+            hash(&pre),
+            "{kind:?}: as it was = before the apply"
+        );
         assert_eq!(count(&ed.model), 7);
     }
 }

@@ -208,5 +208,9 @@ fn e2e_registry_every_command_dispatches() {
         .filter(|c| !handled(&a, &c.id))
         .map(|c| c.id.clone())
         .collect();
-    assert!(bad.is_empty(), "{} ids without a handler: {bad:?}", bad.len());
+    assert!(
+        bad.is_empty(),
+        "{} ids without a handler: {bad:?}",
+        bad.len()
+    );
 }

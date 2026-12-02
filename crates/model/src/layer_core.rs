@@ -16,9 +16,13 @@ pub(crate) fn insulation_lambda(db: &Connection) -> f64 {
 }
 
 fn conductivity(db: &Connection, material: &str) -> Option<f64> {
-    db.query_row("SELECT conductivity FROM material WHERE name=?1", [material], |r| r.get(0))
-        .ok()
-        .flatten()
+    db.query_row(
+        "SELECT conductivity FROM material WHERE name=?1",
+        [material],
+        |r| r.get(0),
+    )
+    .ok()
+    .flatten()
 }
 
 /// Index of the thickest non-insulating layer (the topmost on ties); None if there are no layers.
@@ -45,16 +49,24 @@ pub(crate) fn wall_core(db: &Connection, wtype: i64) -> Result<Vec<bool>, Error>
     if flags.iter().any(|f| f.1) {
         return Ok(flags.iter().map(|f| f.1).collect());
     }
-    let mut st = db.prepare_cached("SELECT material, thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos")?;
-    let layers: Vec<(String, f64)> = st.query_map([wtype], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    let mut st = db.prepare_cached(
+        "SELECT material, thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos",
+    )?;
+    let layers: Vec<(String, f64)> = st
+        .query_map([wtype], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
     let core = core_index(db, &layers);
     Ok((0..layers.len()).map(|i| Some(i) == core).collect())
 }
 
 /// Roof thickness from the top down to the underside of the structural layer, inclusive (layers top to bottom).
 pub(crate) fn roof_structure_depth(db: &Connection, stype: i64) -> Result<f64, Error> {
-    let mut st = db.prepare_cached("SELECT material, thickness FROM slab_type_layer WHERE stype=?1 ORDER BY pos")?;
-    let layers: Vec<(String, f64)> = st.query_map([stype], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    let mut st = db.prepare_cached(
+        "SELECT material, thickness FROM slab_type_layer WHERE stype=?1 ORDER BY pos",
+    )?;
+    let layers: Vec<(String, f64)> = st
+        .query_map([stype], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
     Ok(match core_index(db, &layers) {
         Some(i) => layers[..=i].iter().map(|l| l.1).sum(),
         None => 0.0,

@@ -36,7 +36,14 @@ f -5 -8 -4 -1
 
 #[test]
 fn obj_reads_materials_units_and_axes() {
-    let s = obj::read(OBJ, Axes { unit: 0.01, y_up: true }).unwrap();
+    let s = obj::read(
+        OBJ,
+        Axes {
+            unit: 0.01,
+            y_up: true,
+        },
+    )
+    .unwrap();
     assert_eq!(s.name, "Crate");
     let names: Vec<&str> = s.parts.iter().map(|p| p.material.as_str()).collect();
     assert_eq!(names, ["Wood", "Metal"]);
@@ -77,7 +84,8 @@ fn gltf_round_trips_through_the_own_writer() {
         [3, 0, 4],
         [3, 4, 7],
     ];
-    sc.add_part("box", m, &p, &t, crate::gltf::Value::Null).unwrap();
+    sc.add_part("box", m, &p, &t, crate::gltf::Value::Null)
+        .unwrap();
     let glb = crate::gltf::write_glb(&sc).unwrap();
     let s = gltf::read(&glb, None).unwrap();
     assert_eq!(s.parts.len(), 1);
@@ -111,9 +119,17 @@ fn step_box(w: f64, d: f64, h: f64) -> String {
     ];
     let pts: Vec<u32> = c
         .iter()
-        .map(|p| add(&mut s, format!("CARTESIAN_POINT('',({:?},{:?},{:?}))", p[0], p[1], p[2])))
+        .map(|p| {
+            add(
+                &mut s,
+                format!("CARTESIAN_POINT('',({:?},{:?},{:?}))", p[0], p[1], p[2]),
+            )
+        })
         .collect();
-    let vx: Vec<u32> = pts.iter().map(|p| add(&mut s, format!("VERTEX_POINT('',#{p})"))).collect();
+    let vx: Vec<u32> = pts
+        .iter()
+        .map(|p| add(&mut s, format!("VERTEX_POINT('',#{p})")))
+        .collect();
     let quads = [
         [0, 3, 2, 1],
         [4, 5, 6, 7],
@@ -128,22 +144,43 @@ fn step_box(w: f64, d: f64, h: f64) -> String {
         let mut oe = vec![];
         for k in 0..4 {
             let (a, b) = (q[k], q[(k + 1) % 4]);
-            let (key, fwd) = if a < b { ((a, b), true) } else { ((b, a), false) };
+            let (key, fwd) = if a < b {
+                ((a, b), true)
+            } else {
+                ((b, a), false)
+            };
             let e = match edges.iter().find(|x| x.0 == key) {
                 Some(x) => x.1,
                 None => {
                     let (p, r) = (c[key.0], c[key.1]);
                     let dv = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
                     let l = (dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]).sqrt();
-                    let dir = add(&mut s, format!("DIRECTION('',({:?},{:?},{:?}))", dv[0] / l, dv[1] / l, dv[2] / l));
+                    let dir = add(
+                        &mut s,
+                        format!(
+                            "DIRECTION('',({:?},{:?},{:?}))",
+                            dv[0] / l,
+                            dv[1] / l,
+                            dv[2] / l
+                        ),
+                    );
                     let vec = add(&mut s, format!("VECTOR('',#{dir},{l:?})"));
                     let line = add(&mut s, format!("LINE('',#{},#{vec})", pts[key.0]));
-                    let e = add(&mut s, format!("EDGE_CURVE('',#{},#{},#{line},.T.)", vx[key.0], vx[key.1]));
+                    let e = add(
+                        &mut s,
+                        format!("EDGE_CURVE('',#{},#{},#{line},.T.)", vx[key.0], vx[key.1]),
+                    );
                     edges.push((key, e));
                     e
                 }
             };
-            oe.push(add(&mut s, format!("ORIENTED_EDGE('',*,*,#{e},{})", if fwd { ".T." } else { ".F." })));
+            oe.push(add(
+                &mut s,
+                format!(
+                    "ORIENTED_EDGE('',*,*,#{e},{})",
+                    if fwd { ".T." } else { ".F." }
+                ),
+            ));
         }
         let l: Vec<String> = oe.iter().map(|e| format!("#{e}")).collect();
         let lp = add(&mut s, format!("EDGE_LOOP('',({}))", l.join(",")));
@@ -151,10 +188,25 @@ fn step_box(w: f64, d: f64, h: f64) -> String {
         let (a, b, cc) = (c[q[0]], c[q[1]], c[q[2]]);
         let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         let v = [cc[0] - a[0], cc[1] - a[1], cc[2] - a[2]];
-        let nn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        let nn = [
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        ];
         let l = (nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]).sqrt();
-        let nd = add(&mut s, format!("DIRECTION('',({:?},{:?},{:?}))", nn[0] / l, nn[1] / l, nn[2] / l));
-        let ax = add(&mut s, format!("AXIS2_PLACEMENT_3D('',#{},#{nd},$)", pts[q[0]]));
+        let nd = add(
+            &mut s,
+            format!(
+                "DIRECTION('',({:?},{:?},{:?}))",
+                nn[0] / l,
+                nn[1] / l,
+                nn[2] / l
+            ),
+        );
+        let ax = add(
+            &mut s,
+            format!("AXIS2_PLACEMENT_3D('',#{},#{nd},$)", pts[q[0]]),
+        );
         let pl = add(&mut s, format!("PLANE('',#{ax})"));
         faces.push(add(&mut s, format!("ADVANCED_FACE('',(#{fb}),#{pl},.T.)")));
     }
@@ -187,7 +239,14 @@ fn read_path_picks_the_reader_by_extension() {
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join("garden_crate.obj");
     std::fs::write(&p, OBJ).unwrap();
-    let s = read_path(&p, Axes { unit: 0.01, y_up: true }).unwrap();
+    let s = read_path(
+        &p,
+        Axes {
+            unit: 0.01,
+            y_up: true,
+        },
+    )
+    .unwrap();
     assert_eq!(s.name, "Crate");
     let q = dir.join("x.txt");
     std::fs::write(&q, "x").unwrap();

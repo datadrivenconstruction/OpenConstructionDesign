@@ -51,7 +51,8 @@ fn link(m: &Model, guid: &str, wall: i64) {
 fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
     let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
     for (n, b) in entries {
-        w.start_file(*n, zip::write::SimpleFileOptions::default()).unwrap();
+        w.start_file(*n, zip::write::SimpleFileOptions::default())
+            .unwrap();
         w.write_all(b).unwrap();
     }
     w.finish().unwrap().into_inner()
@@ -70,7 +71,8 @@ fn full_topic(wall: i64) -> Topic {
     t.priority = "high".into();
     t.assignee = "Anna Petrova".into();
     t.author = "Bob".into();
-    t.description = "Line one\nLine two <tag> & more\n\u{43f}\u{440}\u{438}\u{432}\u{435}\u{442}".into();
+    t.description =
+        "Line one\nLine two <tag> & more\n\u{43f}\u{440}\u{438}\u{432}\u{435}\u{442}".into();
     t.created = 1_760_000_000;
     t.modified = 1_760_003_600;
     t.elements = vec![
@@ -148,8 +150,11 @@ fn same_fields(a: &Topic, b: &Topic) {
     assert_eq!(a.snapshot, b.snapshot);
     assert_eq!(a.comments, b.comments);
     assert_eq!(a.bcf, b.bcf);
-    let g =|t: &Topic| -> Vec<(Option<String>, bool)> {
-        t.elements.iter().map(|e| (e.guid.clone(), e.matched())).collect()
+    let g = |t: &Topic| -> Vec<(Option<String>, bool)> {
+        t.elements
+            .iter()
+            .map(|e| (e.guid.clone(), e.matched()))
+            .collect()
     };
     assert_eq!(g(a), g(b));
 }
@@ -175,7 +180,9 @@ fn export_then_import_keeps_every_field_in_both_versions() {
         assert_eq!(rep.unmatched[0].reference, "3vB$Unmatched0000000000");
 
         let mut before = a.topic_get(ida).unwrap();
-        let after = b.topic_get(b.topic_by_guid(&t.guid).unwrap().unwrap()).unwrap();
+        let after = b
+            .topic_get(b.topic_by_guid(&t.guid).unwrap().unwrap())
+            .unwrap();
         if v == BcfVersion::V21 {
             // the 2.1 camera schema has no aspect ratio: another project reads none
             before.viewpoint.as_mut().unwrap().aspect = 0.0;
@@ -194,8 +201,15 @@ fn importing_the_same_file_twice_updates_instead_of_duplicating() {
     let r = import_bytes(&a, &bytes).unwrap();
     assert_eq!((r.created, r.updated), (0, 1));
     assert_eq!(a.topic_list(None).unwrap().len(), 1);
-    let id = a.topic_by_guid("0f8fad5b-d9cb-469f-a165-70867728950e").unwrap().unwrap();
-    assert_eq!(a.topic_get(id).unwrap().comments.len(), 2, "comments are not doubled");
+    let id = a
+        .topic_by_guid("0f8fad5b-d9cb-469f-a165-70867728950e")
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        a.topic_get(id).unwrap().comments.len(),
+        2,
+        "comments are not doubled"
+    );
 }
 
 #[test]
@@ -209,7 +223,10 @@ fn elements_without_a_guid_match_by_table_and_id_in_the_same_project() {
     let rep = import_bytes(&a, &bytes).unwrap();
     assert_eq!((rep.elements_matched, rep.unmatched.len()), (1, 0));
     let got = a.topic_get(a.topic_list(None).unwrap()[0].id).unwrap();
-    assert_eq!((got.elements[0].table.as_str(), got.elements[0].id), ("wall", w[1]));
+    assert_eq!(
+        (got.elements[0].table.as_str(), got.elements[0].id),
+        ("wall", w[1])
+    );
 
     // another project ignores the local reference and reports it
     let (b, _) = model(2);
@@ -229,7 +246,11 @@ fn a_local_reference_to_a_deleted_element_is_reported() {
     let rep = import_bytes(&a, &bytes).unwrap();
     assert_eq!(rep.unmatched.len(), 1);
     assert_eq!(rep.unmatched[0].reference, "wall:9999");
-    assert!(a.topic_get(a.topic_list(None).unwrap()[0].id).unwrap().elements.is_empty());
+    assert!(a
+        .topic_get(a.topic_list(None).unwrap()[0].id)
+        .unwrap()
+        .elements
+        .is_empty());
 }
 
 #[test]
@@ -239,7 +260,9 @@ fn an_issue_without_camera_or_elements_writes_no_viewpoint() {
     let bytes = export_bytes(&a, None, BcfVersion::V21).unwrap();
     let files = read_zip(&bytes).unwrap();
     assert!(files.keys().any(|k| k.ends_with("markup.bcf")));
-    assert!(!files.keys().any(|k| k.ends_with(".bcfv") || k.ends_with(".png")));
+    assert!(!files
+        .keys()
+        .any(|k| k.ends_with(".bcfv") || k.ends_with(".png")));
     let (b, _) = model(1);
     assert_eq!(import_bytes(&b, &bytes).unwrap().created, 1);
 }
@@ -309,14 +332,23 @@ fn a_foreign_file_with_namespaces_and_other_vocabulary_is_read() {
     let snap = png();
     let z = zip_of(&[
         ("bcf.version", b"<Version VersionId=\"2.1\"/>"),
-        ("aaaaaaaa-0000-4000-8000-000000000001/markup.bcf", markup.as_bytes()),
-        ("aaaaaaaa-0000-4000-8000-000000000001/vp.bcfv", vp.as_bytes()),
+        (
+            "aaaaaaaa-0000-4000-8000-000000000001/markup.bcf",
+            markup.as_bytes(),
+        ),
+        (
+            "aaaaaaaa-0000-4000-8000-000000000001/vp.bcfv",
+            vp.as_bytes(),
+        ),
         ("aaaaaaaa-0000-4000-8000-000000000001/s.png", &snap),
     ]);
     let (m, w) = model(1);
     link(&m, GUID, w[0]);
     let rep = import_bytes(&m, &z).unwrap();
-    assert_eq!((rep.created, rep.elements_matched, rep.unmatched.len()), (1, 1, 1));
+    assert_eq!(
+        (rep.created, rep.elements_matched, rep.unmatched.len()),
+        (1, 1, 1)
+    );
     let t = m.topic_get(m.topic_list(None).unwrap()[0].id).unwrap();
     assert_eq!(t.status, "open");
     assert_eq!(t.priority, "normal");
@@ -348,19 +380,37 @@ fn foreign_document_references_and_words_are_kept_and_written_back() {
     let (m, _) = model(1);
     let rep = import_bytes(&m, &z).unwrap();
     assert_eq!(rep.created, 1);
-    assert!(rep.warnings.iter().any(|w| w.contains("next week")), "{:?}", rep.warnings);
-    assert_eq!(rep.warnings.iter().filter(|w| w.contains("missing")).count(), 2, "{:?}", rep.warnings);
+    assert!(
+        rep.warnings.iter().any(|w| w.contains("next week")),
+        "{:?}",
+        rep.warnings
+    );
+    assert_eq!(
+        rep.warnings
+            .iter()
+            .filter(|w| w.contains("missing"))
+            .count(),
+        2,
+        "{:?}",
+        rep.warnings
+    );
     let id = m.topic_list(None).unwrap()[0].id;
     let t = m.topic_get(id).unwrap();
     let b = &t.bcf;
     assert_eq!(b.topic_type, "", "the default type is not stored");
-    assert_eq!((b.status_word.as_str(), b.priority_word.as_str()), ("Active", ""));
+    assert_eq!(
+        (b.status_word.as_str(), b.priority_word.as_str()),
+        ("Active", "")
+    );
     assert_eq!(b.labels, vec!["A".to_string(), "B".to_string()]);
     assert_eq!((b.due.as_str(), b.stage.as_str()), ("", "Tender"));
     assert_eq!(b.links, vec!["https://x.org/1".to_string()]);
     assert_eq!(b.docs.len(), 2);
     let f = b.docs[0].file.as_ref().unwrap();
-    assert_eq!((f.name.as_str(), f.data.as_slice()), ("a.pdf", &b"%PDF-a"[..]));
+    assert_eq!(
+        (f.name.as_str(), f.data.as_slice()),
+        ("a.pdf", &b"%PDF-a"[..])
+    );
     assert_eq!(b.docs[0].description, "in the file");
     assert_eq!(b.docs[1].url, "https://x.org/b.pdf");
 
@@ -371,7 +421,10 @@ fn foreign_document_references_and_words_are_kept_and_written_back() {
         schema::check_zip(v, &files).unwrap_or_else(|e| panic!("{v:?}: {e}"));
         let markup = files.keys().find(|k| k.ends_with("markup.bcf")).unwrap();
         let text = std::str::from_utf8(&files[markup]).unwrap();
-        assert!(text.contains("TopicStatus=\"Active\""), "{v:?}: the file's word goes back");
+        assert!(
+            text.contains("TopicStatus=\"Active\""),
+            "{v:?}: the file's word goes back"
+        );
         let (n, _) = model(1);
         import_bytes(&n, &bytes).unwrap();
         let back = n.topic_get(n.topic_list(None).unwrap()[0].id).unwrap();
@@ -384,7 +437,9 @@ fn foreign_document_references_and_words_are_kept_and_written_back() {
     let bytes = export_bytes(&m, None, BcfVersion::V30).unwrap();
     let files = read_zip(&bytes).unwrap();
     let markup = files.keys().find(|k| k.ends_with("markup.bcf")).unwrap();
-    assert!(std::str::from_utf8(&files[markup]).unwrap().contains("TopicStatus=\"Closed\""));
+    assert!(std::str::from_utf8(&files[markup])
+        .unwrap()
+        .contains("TopicStatus=\"Closed\""));
 }
 
 #[test]
@@ -403,7 +458,10 @@ fn malformed_input_is_an_error_not_a_panic() {
         zip_of(&[("bcf.version", b"<Version")]),
         zip_of(&[
             ("bcf.version", b"<Version VersionId=\"2.1\"/>"),
-            ("a/markup.bcf", b"<Markup><Topic Guid=\"g\"><Title>t</Topic>"),
+            (
+                "a/markup.bcf",
+                b"<Markup><Topic Guid=\"g\"><Title>t</Topic>",
+            ),
         ]),
         zip_of(&[
             ("bcf.version", b"<Version VersionId=\"2.1\"/>"),
@@ -421,7 +479,10 @@ fn malformed_input_is_an_error_not_a_panic() {
 fn a_topic_without_a_title_is_skipped_with_a_warning() {
     let z = zip_of(&[
         ("bcf.version", b"<Version VersionId=\"2.1\"/>"),
-        ("a/markup.bcf", b"<Markup><Topic Guid=\"g\"></Topic></Markup>"),
+        (
+            "a/markup.bcf",
+            b"<Markup><Topic Guid=\"g\"></Topic></Markup>",
+        ),
     ]);
     let (m, _) = model(1);
     let r = import_bytes(&m, &z).unwrap();
@@ -516,7 +577,14 @@ fn times_convert_both_ways() {
         parse_iso("2026-11-08T17:30:00Z")
     );
     assert_eq!(parse_iso("2026-11-08"), parse_iso("2026-11-08T00:00:00Z"));
-    for bad in ["", "x", "2026-13-01", "2026-11-08T25:00:00Z", "2026-11-08T10:00:00+", "2026-11"] {
+    for bad in [
+        "",
+        "x",
+        "2026-13-01",
+        "2026-11-08T25:00:00Z",
+        "2026-11-08T10:00:00+",
+        "2026-11",
+    ] {
         assert_eq!(parse_iso(bad), None, "{bad}");
     }
 }
@@ -582,7 +650,10 @@ fn rich_project() -> (Model, Vec<i64>) {
     let mut v = Viewpoint::from_orbit(&orbit(false, 75.0));
     v.aspect = 1.4;
     v.clip = ClipPlane::of_box([0.0, 0.0, 0.0], [5.0, 5.0, 3.0]);
-    v.clip.push(ClipPlane { at: [1.0, 2.0, 0.0], dir: [0.6, 0.8, 0.0] });
+    v.clip.push(ClipPlane {
+        at: [1.0, 2.0, 0.0],
+        dir: [0.6, 0.8, 0.0],
+    });
     wide.viewpoint = Some(v);
     wide.elements = vec![TopicElem::external("not-an-ifc-guid#7")];
     ids.push(a.topic_add(&wide).unwrap());
@@ -604,7 +675,11 @@ fn every_exported_file_follows_the_schema() {
             BcfVersion::V21 => "documents/f0000000-0000-4000-8000-000000000003/note.txt",
             BcfVersion::V30 => "documents/f0000000-0000-4000-8000-000000000003",
         };
-        assert_eq!(files.get(doc).map(Vec::as_slice), Some(&b"bytes\0and more"[..]), "{v:?}");
+        assert_eq!(
+            files.get(doc).map(Vec::as_slice),
+            Some(&b"bytes\0and more"[..]),
+            "{v:?}"
+        );
     }
 }
 
@@ -623,22 +698,49 @@ fn the_schema_check_catches_what_it_should() {
         )
     };
     assert!(check(v21, File::Visinfo, &cam("", "50")).is_ok());
-    assert!(check(v21, File::Visinfo, &cam("", "70")).is_err(), "2.1 field of view range");
-    assert!(check(v30, File::Visinfo, &cam("", "70")).is_err(), "3.0 needs AspectRatio");
-    assert!(check(v30, File::Visinfo, &cam("<AspectRatio>1.5</AspectRatio>", "70")).is_ok());
-    assert!(check(v30, File::Visinfo, &cam("<AspectRatio>0</AspectRatio>", "70")).is_err());
+    assert!(
+        check(v21, File::Visinfo, &cam("", "70")).is_err(),
+        "2.1 field of view range"
+    );
+    assert!(
+        check(v30, File::Visinfo, &cam("", "70")).is_err(),
+        "3.0 needs AspectRatio"
+    );
+    assert!(check(
+        v30,
+        File::Visinfo,
+        &cam("<AspectRatio>1.5</AspectRatio>", "70")
+    )
+    .is_ok());
+    assert!(check(
+        v30,
+        File::Visinfo,
+        &cam("<AspectRatio>0</AspectRatio>", "70")
+    )
+    .is_err());
     let no_cam = "<VisualizationInfo Guid=\"0f8fad5b-d9cb-469f-a165-70867728950e\"/>";
     assert!(check(v21, File::Visinfo, no_cam).is_ok());
-    assert!(check(v30, File::Visinfo, no_cam).is_err(), "3.0 needs a camera");
+    assert!(
+        check(v30, File::Visinfo, no_cam).is_err(),
+        "3.0 needs a camera"
+    );
     let comp = |c: &str| {
         format!(
             "<VisualizationInfo Guid=\"0f8fad5b-d9cb-469f-a165-70867728950e\"><Components>\
              <Selection>{c}</Selection><Visibility/></Components></VisualizationInfo>"
         )
     };
-    assert!(check(v21, File::Visinfo, &comp(&format!("<Component IfcGuid=\"{GUID}\"/>"))).is_ok());
+    assert!(check(
+        v21,
+        File::Visinfo,
+        &comp(&format!("<Component IfcGuid=\"{GUID}\"/>"))
+    )
+    .is_ok());
     let attr = "<Component OriginatingSystem=\"x\" AuthoringToolId=\"wall:1\"/>";
-    assert!(check(v21, File::Visinfo, &comp(attr)).is_err(), "ids are elements, not attributes");
+    assert!(
+        check(v21, File::Visinfo, &comp(attr)).is_err(),
+        "ids are elements, not attributes"
+    );
     assert!(check(v21, File::Visinfo, &comp("<Component IfcGuid=\"short\"/>")).is_err());
     let markup = |guid: &str, order: &str| {
         format!(
@@ -653,11 +755,20 @@ fn the_schema_check_catches_what_it_should() {
     let lower = "0f8fad5b-d9cb-469f-a165-70867728950e";
     let upper = "0F8FAD5B-D9CB-469F-A165-70867728950E";
     assert!(check(v30, File::Markup, &markup(lower, good)).is_ok());
-    assert!(check(v30, File::Markup, &markup(lower, swapped)).is_err(), "order");
-    assert!(check(v30, File::Markup, &markup(upper, good)).is_err(), "3.0 guids are lower case");
+    assert!(
+        check(v30, File::Markup, &markup(lower, swapped)).is_err(),
+        "order"
+    );
+    assert!(
+        check(v30, File::Markup, &markup(upper, good)).is_err(),
+        "3.0 guids are lower case"
+    );
     assert!(check(v21, File::Markup, &markup(upper, good)).is_ok());
     let blank = good.replace("<CreationAuthor>a<", "<CreationAuthor> <");
-    assert!(check(v30, File::Markup, &markup(lower, &blank)).is_err(), "3.0 non-blank");
+    assert!(
+        check(v30, File::Markup, &markup(lower, &blank)).is_err(),
+        "3.0 non-blank"
+    );
     let bad_date = good.replace("03:04:05Z", "3:04");
     assert!(check(v21, File::Markup, &markup(lower, &bad_date)).is_err());
     assert!(check(v30, File::Version, "<Version VersionId=\"3.0\"/>").is_ok());
@@ -667,7 +778,10 @@ fn the_schema_check_catches_what_it_should() {
         "<Version VersionId=\"3.0\"><DetailedVersion>3.0</DetailedVersion></Version>"
     )
     .is_err());
-    assert!(check(v21, File::Version, "<Version/>").is_err(), "VersionId is required");
+    assert!(
+        check(v21, File::Version, "<Version/>").is_err(),
+        "VersionId is required"
+    );
 }
 
 /// Export then import into the same project gives back every issue exactly, the editor's own
@@ -733,7 +847,11 @@ fn the_restored_camera_is_the_saved_one() {
             // another project: the same picture
             let (b, _) = model(1);
             import_bytes(&b, &bytes).unwrap();
-            let got = b.topic_get(b.topic_list(None).unwrap()[0].id).unwrap().viewpoint.unwrap();
+            let got = b
+                .topic_get(b.topic_list(None).unwrap()[0].id)
+                .unwrap()
+                .viewpoint
+                .unwrap();
             let back = got.to_orbit(o.distance).unwrap();
             assert!(Viewpoint::from_orbit(&back).same_camera(&Viewpoint::from_orbit(&o), 1e-9));
         }
@@ -753,7 +871,10 @@ fn a_wide_lens_keeps_the_frame_at_the_pivot_in_21() {
         v.eye[1] + v.dir[1] * o.distance,
         v.eye[2] + v.dir[2] * o.distance,
     ];
-    let d2 = (0..3).map(|i| (pivot[i] - f.eye[i]).powi(2)).sum::<f64>().sqrt();
+    let d2 = (0..3)
+        .map(|i| (pivot[i] - f.eye[i]).powi(2))
+        .sum::<f64>()
+        .sqrt();
     let h1 = o.distance * (80f64.to_radians() / 2.0).tan();
     let h2 = d2 * (60f64.to_radians() / 2.0).tan();
     assert!((h1 - h2).abs() < 1e-9, "{h1} {h2}");
@@ -772,9 +893,17 @@ fn a_view_with_a_section_box_and_no_aspect() {
     let bytes = export_bytes(&a, None, BcfVersion::V30).unwrap();
     let (b, _) = model(1);
     import_bytes(&b, &bytes).unwrap();
-    let got = b.topic_get(b.topic_list(None).unwrap()[0].id).unwrap().viewpoint.unwrap();
+    let got = b
+        .topic_get(b.topic_list(None).unwrap()[0].id)
+        .unwrap()
+        .viewpoint
+        .unwrap();
     assert_eq!(got.clip, v.clip);
     let bx = ddc_model::clip_box(&got.clip).unwrap();
     assert_eq!((bx.min, bx.max), ([0.0, -1.0, 0.5], [4.0, 3.0, 2.5]));
-    assert_eq!(got.aspect, write::DEFAULT_ASPECT, "3.0 needs one: the default is written");
+    assert_eq!(
+        got.aspect,
+        write::DEFAULT_ASPECT,
+        "3.0 needs one: the default is written"
+    );
 }

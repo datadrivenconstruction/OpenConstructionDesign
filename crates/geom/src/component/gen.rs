@@ -32,16 +32,42 @@ pub enum StairKind {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Steel {
     /// Height, flange width, web, flange.
-    I { h: f64, b: f64, tw: f64, tf: f64 },
-    H { h: f64, b: f64, tw: f64, tf: f64 },
+    I {
+        h: f64,
+        b: f64,
+        tw: f64,
+        tf: f64,
+    },
+    H {
+        h: f64,
+        b: f64,
+        tw: f64,
+        tf: f64,
+    },
     /// Channel: height, flange width, web, flange.
-    C { h: f64, b: f64, tw: f64, tf: f64 },
+    C {
+        h: f64,
+        b: f64,
+        tw: f64,
+        tf: f64,
+    },
     /// Angle: leg heights and thickness.
-    L { h: f64, b: f64, t: f64 },
+    L {
+        h: f64,
+        b: f64,
+        t: f64,
+    },
     /// Rectangular hollow section.
-    Rhs { h: f64, b: f64, t: f64 },
+    Rhs {
+        h: f64,
+        b: f64,
+        t: f64,
+    },
     /// Circular hollow section: outside diameter, wall.
-    Chs { d: f64, t: f64 },
+    Chs {
+        d: f64,
+        t: f64,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,10 +131,16 @@ pub fn door(kind: DoorKind) -> String {
         DoorKind::Sliding => ("Door Sliding", 1.8),
     };
     let mut s = String::new();
-    head(&mut s, name, "door", "wall", match kind {
-        DoorKind::Sliding => "IfcDoor SLIDING_TO_LEFT",
-        _ => "IfcDoor DOOR",
-    });
+    head(
+        &mut s,
+        name,
+        "door",
+        "wall",
+        match kind {
+            DoorKind::Sliding => "IfcDoor SLIDING_TO_LEFT",
+            _ => "IfcDoor DOOR",
+        },
+    );
     let _ = writeln!(s, "param Width length type {}", mm(w));
     s.push_str(
         "param Height length type 2100mm\n\
@@ -124,15 +156,18 @@ pub fn door(kind: DoorKind) -> String {
          limit Height 1500mm 4000mm\n",
     );
     let leaves = if kind == DoorKind::Single { 1 } else { 2 };
-    let _ = writeln!(s, "param LeafW length type = (Width - 2 * FrameW) / {leaves}");
+    let _ = writeln!(
+        s,
+        "param LeafW length type = (Width - 2 * FrameW) / {leaves}"
+    );
     match kind {
         DoorKind::Single => s.push_str(
             "type \"800 x 2100\" Width=800mm\ntype \"900 x 2100\" Width=900mm\n\
              type \"1000 x 2100\" Width=1000mm\n",
         ),
-        DoorKind::Double => s.push_str(
-            "type \"1400 x 2100\" Width=1400mm\ntype \"1600 x 2100\" Width=1600mm\n",
-        ),
+        DoorKind::Double => {
+            s.push_str("type \"1400 x 2100\" Width=1400mm\ntype \"1600 x 2100\" Width=1600mm\n")
+        }
         DoorKind::Sliding => s.push_str(
             "type \"1600 x 2100\" Width=1600mm\ntype \"2400 x 2200\" Width=2400mm, Height=2200mm\n",
         ),
@@ -211,8 +246,16 @@ pub fn window(kind: WindowKind) -> String {
     } else {
         "FrameW"
     };
-    let _ = writeln!(s, "param CellW length type = (Width - 2 * {inset} - {} * BarW) / {cols}", cols - 1);
-    let _ = writeln!(s, "param CellH length type = (Height - 2 * {inset} - {} * BarW) / {rows}", rows - 1);
+    let _ = writeln!(
+        s,
+        "param CellW length type = (Width - 2 * {inset} - {} * BarW) / {cols}",
+        cols - 1
+    );
+    let _ = writeln!(
+        s,
+        "param CellH length type = (Height - 2 * {inset} - {} * BarW) / {rows}",
+        rows - 1
+    );
     for i in 0..cols {
         let x0 = format!("Left + {inset} + {i} * (CellW + BarW)");
         if i > 0 {
@@ -259,7 +302,11 @@ pub fn stair(kind: StairKind, risers: u32) -> String {
         } else {
             format!("max(0mm, {k} * Riser - Waist)")
         };
-        let _ = writeln!(s, "extrude {name} rect({rect}) z({lo}, {} * Riser) {m}", k + 1);
+        let _ = writeln!(
+            s,
+            "extrude {name} rect({rect}) z({lo}, {} * Riser) {m}",
+            k + 1
+        );
     };
     let f1 = flights[0];
     // flight 1 runs along +y from y = 0, x across [-Width/2, Width/2]
@@ -288,7 +335,10 @@ pub fn stair(kind: StairKind, risers: u32) -> String {
                 step(
                     &mut s,
                     format!("Step{j}"),
-                    format!("Width / 2 + {k} * Going, {ly}, Width / 2 + {} * Going, {ly} + Width", k + 1),
+                    format!(
+                        "Width / 2 + {k} * Going, {ly}, Width / 2 + {} * Going, {ly} + Width",
+                        k + 1
+                    ),
                     j,
                 );
             }
@@ -302,7 +352,10 @@ pub fn stair(kind: StairKind, risers: u32) -> String {
                 step(
                     &mut s,
                     format!("Step{j}"),
-                    format!("Width / 2 + Gap, {ly} - {} * Going, 1.5 * Width + Gap, {ly} - {k} * Going", k + 1),
+                    format!(
+                        "Width / 2 + Gap, {ly} - {} * Going, 1.5 * Width + Gap, {ly} - {k} * Going",
+                        k + 1
+                    ),
                     j,
                 );
             }
@@ -348,15 +401,24 @@ pub fn steel(sec: Steel) -> String {
             let _ = writeln!(s, "extrude Section poly(0, 0, B, 0, B, Tf, Tw, Tf, Tw, H - Tf, B, H - Tf, B, H, 0, H) {ex}");
         }
         Steel::L { .. } => {
-            let _ = writeln!(s, "extrude Section poly(0, 0, B, 0, B, T, T, T, T, H, 0, H) {ex}");
+            let _ = writeln!(
+                s,
+                "extrude Section poly(0, 0, B, 0, B, T, T, T, T, H, 0, H) {ex}"
+            );
         }
         Steel::Rhs { .. } => {
             let _ = writeln!(s, "extrude Section rect(-B / 2, 0, B / 2, H) {ex}");
-            let _ = writeln!(s, "extrude Hollow rect(-B / 2 + T, T, B / 2 - T, H - T) dir(x) z(0, Length) void");
+            let _ = writeln!(
+                s,
+                "extrude Hollow rect(-B / 2 + T, T, B / 2 - T, H - T) dir(x) z(0, Length) void"
+            );
         }
         Steel::Chs { .. } => {
             let _ = writeln!(s, "extrude Section circle(0, D / 2, D / 2) {ex}");
-            let _ = writeln!(s, "extrude Hollow circle(0, D / 2, D / 2 - T) dir(x) z(0, Length) void");
+            let _ = writeln!(
+                s,
+                "extrude Hollow circle(0, D / 2, D / 2 - T) dir(x) z(0, Length) void"
+            );
         }
     }
     s
@@ -375,7 +437,10 @@ fn bend_path(segs: u32) -> String {
 
 pub fn fitting(kind: Fitting) -> String {
     let mut s = String::new();
-    let pipe = matches!(kind, Fitting::PipeElbow | Fitting::PipeTee | Fitting::PipeReducer);
+    let pipe = matches!(
+        kind,
+        Fitting::PipeElbow | Fitting::PipeTee | Fitting::PipeReducer
+    );
     let name = match kind {
         Fitting::PipeElbow => "Pipe Elbow",
         Fitting::PipeTee => "Pipe Tee",
@@ -390,10 +455,22 @@ pub fn fitting(kind: Fitting) -> String {
         _ => "TRANSITION",
     };
     if pipe {
-        head(&mut s, name, "pipe_fitting", "none", &format!("IfcPipeFitting {pre}"));
+        head(
+            &mut s,
+            name,
+            "pipe_fitting",
+            "none",
+            &format!("IfcPipeFitting {pre}"),
+        );
         s.push_str("param Mat material type \"Steel\"\n");
     } else {
-        head(&mut s, name, "duct_fitting", "none", &format!("IfcDuctFitting {pre}"));
+        head(
+            &mut s,
+            name,
+            "duct_fitting",
+            "none",
+            &format!("IfcDuctFitting {pre}"),
+        );
         s.push_str("param Mat material type \"Galvanised Steel\"\n");
     }
     match kind {
@@ -402,7 +479,11 @@ pub fn fitting(kind: Fitting) -> String {
                 "param D length type 50mm\nparam R length type = 1.5 * D\n\
                  type \"DN50\" D=60.3mm\ntype \"DN100\" D=114.3mm\n",
             );
-            let _ = writeln!(s, "sweep Body circle(0, 0, D / 2) path({}) mat(Mat)", bend_path(8));
+            let _ = writeln!(
+                s,
+                "sweep Body circle(0, 0, D / 2) path({}) mat(Mat)",
+                bend_path(8)
+            );
             s.push_str(
                 "connector A pipe at(0, 0, 0) dir(-1, 0, 0) size(D)\n\
                  connector B pipe at(R, R, 0) dir(0, 1, 0) size(D)\n",
@@ -436,7 +517,11 @@ pub fn fitting(kind: Fitting) -> String {
                 "param W length type 400mm\nparam H length type 300mm\nparam R length type = W\n\
                  type \"400 x 300\" W=400mm, H=300mm\n",
             );
-            let _ = writeln!(s, "sweep Body rect(-W / 2, -H / 2, W / 2, H / 2) path({}) mat(Mat)", bend_path(8));
+            let _ = writeln!(
+                s,
+                "sweep Body rect(-W / 2, -H / 2, W / 2, H / 2) path({}) mat(Mat)",
+                bend_path(8)
+            );
             s.push_str(
                 "connector A duct at(0, 0, 0) dir(-1, 0, 0) size(W)\n\
                  connector B duct at(R, R, 0) dir(0, 1, 0) size(W)\n",
@@ -481,12 +566,38 @@ pub fn catalog() -> Vec<String> {
         stair(StairKind::Straight, 17),
         stair(StairKind::L, 18),
         stair(StairKind::U, 18),
-        steel(Steel::I { h: 0.3, b: 0.15, tw: 0.0071, tf: 0.0107 }),
-        steel(Steel::H { h: 0.2, b: 0.2, tw: 0.009, tf: 0.015 }),
-        steel(Steel::C { h: 0.2, b: 0.075, tw: 0.0085, tf: 0.0115 }),
-        steel(Steel::L { h: 0.1, b: 0.1, t: 0.01 }),
-        steel(Steel::Rhs { h: 0.2, b: 0.1, t: 0.008 }),
-        steel(Steel::Chs { d: 0.1683, t: 0.008 }),
+        steel(Steel::I {
+            h: 0.3,
+            b: 0.15,
+            tw: 0.0071,
+            tf: 0.0107,
+        }),
+        steel(Steel::H {
+            h: 0.2,
+            b: 0.2,
+            tw: 0.009,
+            tf: 0.015,
+        }),
+        steel(Steel::C {
+            h: 0.2,
+            b: 0.075,
+            tw: 0.0085,
+            tf: 0.0115,
+        }),
+        steel(Steel::L {
+            h: 0.1,
+            b: 0.1,
+            t: 0.01,
+        }),
+        steel(Steel::Rhs {
+            h: 0.2,
+            b: 0.1,
+            t: 0.008,
+        }),
+        steel(Steel::Chs {
+            d: 0.1683,
+            t: 0.008,
+        }),
     ];
     for f in [
         Fitting::PipeElbow,

@@ -218,7 +218,11 @@ pub fn sections(text: &str) -> Sections {
 /// `14:03 · api.example.com · model-x · 18.4 KB`; an empty model is left out.
 pub fn header_text(cat: &Catalog, e: &SentEntry) -> String {
     let local = logic::fmt_local(e.at);
-    let time = local.split_whitespace().nth(1).unwrap_or(local.as_str()).to_string();
+    let time = local
+        .split_whitespace()
+        .nth(1)
+        .unwrap_or(local.as_str())
+        .to_string();
     let mut parts = vec![time, e.host.clone()];
     if !e.model.is_empty() {
         parts.push(e.model.clone());
@@ -300,9 +304,7 @@ impl SentLog {
         self.serial += 1;
         self.bytes += k.bytes();
         self.items.push_back(k);
-        while self.items.len() > max_n.max(1)
-            || (self.bytes > max_bytes && self.items.len() > 1)
-        {
+        while self.items.len() > max_n.max(1) || (self.bytes > max_bytes && self.items.len() > 1) {
             if let Some(old) = self.items.pop_front() {
                 self.bytes -= old.bytes();
             }
@@ -401,7 +403,11 @@ fn body(ui: &mut Ui, th: &Theme, cat: &Catalog, k: &Kept) {
         if let Some(s) = k.summary {
             kit::caption(ui, th, &summary_text(cat, s));
         }
-        if Button::quiet(&cat.t("ai_sent.copy")).small().show(ui, th).clicked() {
+        if Button::quiet(&cat.t("ai_sent.copy"))
+            .small()
+            .show(ui, th)
+            .clicked()
+        {
             ui.ctx().copy_text(k.e.text.clone());
         }
     });
@@ -446,7 +452,10 @@ mod tests {
         let mut e = entry(&"x".repeat(999));
         let cat = Catalog::new(ddc_ui::Lang::En);
         let h = header_text(&cat, &e);
-        assert!(h.ends_with(" \u{b7} api.example.com \u{b7} m1 \u{b7} 999 B"), "{h}");
+        assert!(
+            h.ends_with(" \u{b7} api.example.com \u{b7} m1 \u{b7} 999 B"),
+            "{h}"
+        );
         assert_eq!(h.split(" \u{b7} ").next().unwrap().len(), "00:00".len());
         e.text = "x".repeat(18_842);
         assert!(header_text(&cat, &e).ends_with(" \u{b7} 18.4 KB"));
@@ -485,7 +494,8 @@ mod tests {
         assert!(!s.project.contains("input_schema"));
         let ins = s.instructions.unwrap();
         assert!(ins.contains("You are an assistant.") && ins.contains("input_schema"));
-        let chat = r#"{"messages":[{"role":"system","content":"rules"},{"role":"user","content":"hi"}]}"#;
+        let chat =
+            r#"{"messages":[{"role":"system","content":"rules"},{"role":"user","content":"hi"}]}"#;
         let s = sections(chat);
         assert!(!s.project.contains("rules") && s.instructions.unwrap().contains("rules"));
         let s = sections(r#"{"messages":[]}"#);
@@ -557,7 +567,10 @@ mod tests {
         assert_eq!(fields.len(), 4, "{fields:?}");
         for f in fields {
             let l = f.to_ascii_lowercase();
-            assert!(!l.contains("key") && !l.contains("secret") && !l.contains("header"), "{f}");
+            assert!(
+                !l.contains("key") && !l.contains("secret") && !l.contains("header"),
+                "{f}"
+            );
         }
     }
 

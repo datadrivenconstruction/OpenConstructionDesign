@@ -10,22 +10,21 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use ddc_model::{
-    DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport, GridAxis, Model, PlanView,
-    SectionSpec, SheetDef, ViewKind, ViewPrim, ViewRef, ViewportDef, COMPASS, DEFAULT_CUT,
-    DSET_LEVELS, DSET_SET, MarkPrefix,
+    DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport, GridAxis, MarkPrefix, Model,
+    PlanView, SectionSpec, SheetDef, ViewKind, ViewPrim, ViewRef, ViewportDef, COMPASS,
+    DEFAULT_CUT, DSET_LEVELS, DSET_SET,
 };
 
-use super::output::stamp_from_project;
 use super::dset_rooms::{room_note, room_numbers, show_rooms, typical_rooms, Numbers};
 use super::dset_tags::settle_tags;
+use super::output::stamp_from_project;
 use super::set::{
-    area_unit, extent_with_labels, plan_annotations, title_rect, view_drawing, view_title, Ctx, PlanMarks,
-    PAD,
+    area_unit, extent_with_labels, plan_annotations, title_rect, view_drawing, view_title, Ctx,
+    PlanMarks, PAD,
 };
 use super::table::{continued_title, Layout, Table};
 use super::{
-    compose_styled, data, num, paper_size, Mark, Pen, SheetDrawing, SheetError, SheetSpec,
-    Viewport,
+    compose_styled, data, num, paper_size, Mark, Pen, SheetDrawing, SheetError, SheetSpec, Viewport,
 };
 
 /// Model schedules a set carries, in sheet order.
@@ -770,7 +769,12 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         ctx,
     )?);
     let mut project = m.project_fields().map_err(me)?;
-    project.extend(opt.stamp.iter().filter(|(_, v)| !v.trim().is_empty()).map(|(k, v)| (k.clone(), v.trim().to_string())));
+    project.extend(
+        opt.stamp
+            .iter()
+            .filter(|(_, v)| !v.trim().is_empty())
+            .map(|(k, v)| (k.clone(), v.trim().to_string())),
+    );
     let fields = stamp_from_project(&opt.standard, &project);
     let def = |number: String, name: String| SheetDef {
         number,
@@ -780,11 +784,19 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         standard: opt.standard.clone(),
         fields: fields.clone(),
     };
-    let sheets = number_sheets(view_sheets, &schedule_tables(opt, m, ctx)?, &reg, text, &def);
+    let sheets = number_sheets(
+        view_sheets,
+        &schedule_tables(opt, m, ctx)?,
+        &reg,
+        text,
+        &def,
+    );
     let mut tags = vec![];
     for (i, _) in &plan_items {
         let (sc, std) = (fit.plan_scale, &opt.standard);
-        tags.extend(settle_tags(&i.draw, sc, std, ctx, &i.title, &i.shows, &i.marks)?);
+        tags.extend(settle_tags(
+            &i.draw, sc, std, ctx, &i.title, &i.shows, &i.marks,
+        )?);
     }
     Ok(Planned {
         plan: DsetPlan {
@@ -1234,7 +1246,13 @@ fn plan_signature(d: &PlanView) -> u64 {
                     discriminant(side).hash(h);
                     (chain, pt(*a), pt(*b), mm(*value)).hash(h);
                 }
-                ViewPrim::Measure { a, b, value, reason, .. } => {
+                ViewPrim::Measure {
+                    a,
+                    b,
+                    value,
+                    reason,
+                    ..
+                } => {
                     (pt(*a), pt(*b), value.map(mm), reason).hash(h);
                 }
                 ViewPrim::Tag { tag } => {

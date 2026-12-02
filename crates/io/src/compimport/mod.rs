@@ -72,7 +72,9 @@ impl Collect {
         self.mats
             .into_iter()
             .filter_map(|(material, p, t)| {
-                MeshBody::new(p, t).ok().map(|body| MeshPart { material, body })
+                MeshBody::new(p, t)
+                    .ok()
+                    .map(|body| MeshPart { material, body })
             })
             .collect()
     }
@@ -109,8 +111,12 @@ pub fn read_path(path: &Path, axes: Axes) -> Result<Source, String> {
         pos.extend_from_slice(&p.body.pos);
         tris.extend(p.body.tris.iter().map(|t| t.map(|i| i + base)));
     }
-    if !MeshBody::new(pos, tris).map(|b| b.welded().closed()).unwrap_or(false) {
-        s.warnings.push("the meshes are not closed together: the volume is 0".into());
+    if !MeshBody::new(pos, tris)
+        .map(|b| b.welded().closed())
+        .unwrap_or(false)
+    {
+        s.warnings
+            .push("the meshes are not closed together: the volume is 0".into());
     }
     Ok(s)
 }

@@ -83,11 +83,17 @@ pub struct ElemTint {
 
 impl ElemAnim {
     /// The element as in the static scene.
-    pub const REST: ElemAnim = ElemAnim { offset: [0.0; 3], alpha: 1.0 };
+    pub const REST: ElemAnim = ElemAnim {
+        offset: [0.0; 3],
+        alpha: 1.0,
+    };
 }
 
 impl ElemTint {
-    pub const NONE: ElemTint = ElemTint { rgb: [0.0; 3], k: 0.0 };
+    pub const NONE: ElemTint = ElemTint {
+        rgb: [0.0; 3],
+        k: 0.0,
+    };
 }
 
 fn srgb_linear(c: u8) -> f32 {
@@ -127,7 +133,11 @@ impl Timeline {
     fn progress(t: &Track, frame: u32) -> f32 {
         if t.t1 <= t.t0 {
             // zero length: instantaneous at the start
-            if frame >= t.t0 { 1.0 } else { 0.0 }
+            if frame >= t.t0 {
+                1.0
+            } else {
+                0.0
+            }
         } else if frame >= t.t1 {
             1.0
         } else if frame <= t.t0 {
@@ -183,13 +193,19 @@ impl Timeline {
         let n = self.element_count().min(MAX_ELEMS);
         let mut out = vec![ElemTint::NONE; n];
         for t in &self.tracks {
-            let Effect::Tint { rgb } = t.effect else { continue };
+            let Effect::Tint { rgb } = t.effect else {
+                continue;
+            };
             let k = 1.0 - Self::progress(t, frame);
             if k <= 0.0 {
                 continue;
             }
             let v = ElemTint {
-                rgb: [srgb_linear(rgb[0]), srgb_linear(rgb[1]), srgb_linear(rgb[2])],
+                rgb: [
+                    srgb_linear(rgb[0]),
+                    srgb_linear(rgb[1]),
+                    srgb_linear(rgb[2]),
+                ],
                 k,
             };
             let a = (t.elements.0 as usize).min(n);
@@ -295,7 +311,12 @@ pub struct AnimGpu {
 impl AnimGpu {
     pub fn new(device: &wgpu::Device) -> Self {
         let (tex, view) = Self::texture(device, 1);
-        Self { tex, view, rows: 1, state: AnimState::default() }
+        Self {
+            tex,
+            view,
+            rows: 1,
+            state: AnimState::default(),
+        }
     }
 
     /// Allocated texture rows.
@@ -306,7 +327,11 @@ impl AnimGpu {
     fn texture(device: &wgpu::Device, rows: u32) -> (wgpu::Texture, wgpu::TextureView) {
         let tex = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("ddc-reveal"),
-            size: wgpu::Extent3d { width: ROW, height: rows, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d {
+                width: ROW,
+                height: rows,
+                depth_or_array_layers: 1,
+            },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -320,7 +345,9 @@ impl AnimGpu {
 
     /// Uploads a new frame; `true` if the texture was recreated (bind groups must be rebuilt).
     pub fn sync(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> bool {
-        let Some(data) = self.state.pending.take() else { return false };
+        let Some(data) = self.state.pending.take() else {
+            return false;
+        };
         let rows = (data.len() / (ROW as usize * 4)) as u32;
         let grown = rows > self.rows;
         if grown {
@@ -340,7 +367,11 @@ impl AnimGpu {
                 bytes_per_row: Some(ROW * TEXEL_BYTES),
                 rows_per_image: Some(rows),
             },
-            wgpu::Extent3d { width: ROW, height: rows, depth_or_array_layers: 1 },
+            wgpu::Extent3d {
+                width: ROW,
+                height: rows,
+                depth_or_array_layers: 1,
+            },
         );
         grown
     }
@@ -356,7 +387,13 @@ mod tests {
     use super::*;
 
     fn track(a: u32, b: u32, t0: u32, t1: u32, effect: Effect, ease: Ease) -> Track {
-        Track { elements: (a, b), t0, t1, effect, ease }
+        Track {
+            elements: (a, b),
+            t0,
+            t1,
+            effect,
+            ease,
+        }
     }
 
     /// Foundations, columns, slabs, walls, roof — 300 elements in batches of 20 frames.
@@ -364,10 +401,33 @@ mod tests {
         let mut tr = vec![];
         for k in 0..15u32 {
             let t0 = k * 10;
-            tr.push(track(k * 20, k * 20 + 20, t0, t0 + 20, Effect::Appear { rise: 2.0 }, Ease::OutCubic));
+            tr.push(track(
+                k * 20,
+                k * 20 + 20,
+                t0,
+                t0 + 20,
+                Effect::Appear { rise: 2.0 },
+                Ease::OutCubic,
+            ));
         }
-        tr.push(track(0, 20, 0, 40, Effect::Tint { rgb: [40, 200, 80] }, Ease::Linear));
-        tr.push(track(100, 110, 30, 60, Effect::Move { from: Vec3::new(1.5, 0.0, 0.0) }, Ease::Linear));
+        tr.push(track(
+            0,
+            20,
+            0,
+            40,
+            Effect::Tint { rgb: [40, 200, 80] },
+            Ease::Linear,
+        ));
+        tr.push(track(
+            100,
+            110,
+            30,
+            60,
+            Effect::Move {
+                from: Vec3::new(1.5, 0.0, 0.0),
+            },
+            Ease::Linear,
+        ));
         Timeline::new(30, tr)
     }
 
@@ -406,10 +466,23 @@ mod tests {
     fn appear_rises_and_fades_in_and_rests_after_the_end() {
         let tl = Timeline::new(
             30,
-            vec![track(0, 1, 10, 20, Effect::Appear { rise: 3.0 }, Ease::Linear)],
+            vec![track(
+                0,
+                1,
+                10,
+                20,
+                Effect::Appear { rise: 3.0 },
+                Ease::Linear,
+            )],
         );
         let at = |f| tl.sample(f)[0];
-        assert_eq!(at(0), ElemAnim { offset: [0.0, 0.0, -3.0], alpha: 0.0 });
+        assert_eq!(
+            at(0),
+            ElemAnim {
+                offset: [0.0, 0.0, -3.0],
+                alpha: 0.0
+            }
+        );
         assert_eq!(at(10), at(0));
         let mid = at(15);
         assert!((mid.alpha - 0.5).abs() < 1e-6 && (mid.offset[2] + 1.5).abs() < 1e-6);
@@ -423,7 +496,16 @@ mod tests {
             30,
             vec![
                 track(0, 1, 0, 10, Effect::Vanish { sink: 2.0 }, Ease::Linear),
-                track(1, 2, 0, 10, Effect::Move { from: Vec3::new(4.0, 0.0, 1.0) }, Ease::Linear),
+                track(
+                    1,
+                    2,
+                    0,
+                    10,
+                    Effect::Move {
+                        from: Vec3::new(4.0, 0.0, 1.0),
+                    },
+                    Ease::Linear,
+                ),
                 track(2, 3, 0, 10, Effect::Tint { rgb: [255, 0, 0] }, Ease::Linear),
             ],
         );
@@ -431,7 +513,13 @@ mod tests {
         assert_eq!(s0[0], ElemAnim::REST);
         assert_eq!(s0[1].offset, [4.0, 0.0, 1.0]);
         let s10 = tl.sample(10);
-        assert_eq!(s10[0], ElemAnim { offset: [0.0, 0.0, -2.0], alpha: 0.0 });
+        assert_eq!(
+            s10[0],
+            ElemAnim {
+                offset: [0.0, 0.0, -2.0],
+                alpha: 0.0
+            }
+        );
         assert_eq!(s10[1], ElemAnim::REST);
         assert_eq!(s10[2], ElemAnim::REST);
         let t0 = tl.sample_tint(0);
@@ -447,7 +535,16 @@ mod tests {
             30,
             vec![
                 track(0, 1, 0, 10, Effect::Appear { rise: 2.0 }, Ease::Linear),
-                track(0, 1, 0, 10, Effect::Move { from: Vec3::new(2.0, 0.0, 0.0) }, Ease::Linear),
+                track(
+                    0,
+                    1,
+                    0,
+                    10,
+                    Effect::Move {
+                        from: Vec3::new(2.0, 0.0, 0.0),
+                    },
+                    Ease::Linear,
+                ),
             ],
         );
         let e = tl.sample(5)[0];
@@ -459,8 +556,15 @@ mod tests {
     fn reverse_mirrors_forward() {
         let tl = build_300();
         for f in [0, 1, 17, 60, 100, tl.len, tl.len + 50] {
-            assert_eq!(tl.sample_reverse(f), tl.sample(tl.len.saturating_sub(f)), "frame {f}");
-            assert_eq!(tl.sample_tint_reverse(f), tl.sample_tint(tl.len.saturating_sub(f)));
+            assert_eq!(
+                tl.sample_reverse(f),
+                tl.sample(tl.len.saturating_sub(f)),
+                "frame {f}"
+            );
+            assert_eq!(
+                tl.sample_tint_reverse(f),
+                tl.sample_tint(tl.len.saturating_sub(f))
+            );
         }
         // reverse playback starts from the static scene and ends empty: everything revealed fades out
         assert!(tl.sample_reverse(0).iter().all(|e| *e == ElemAnim::REST));
@@ -489,10 +593,16 @@ mod tests {
     #[test]
     fn pack_two_texels_per_element() {
         let a = [
-            ElemAnim { offset: [1.0, 2.0, 3.0], alpha: 0.5 },
+            ElemAnim {
+                offset: [1.0, 2.0, 3.0],
+                alpha: 0.5,
+            },
             ElemAnim::REST,
         ];
-        let t = [ElemTint { rgb: [0.1, 0.2, 0.3], k: 0.75 }];
+        let t = [ElemTint {
+            rgb: [0.1, 0.2, 0.3],
+            k: 0.75,
+        }];
         let p = pack(&a, &t);
         assert_eq!(p.len(), ROW as usize * 4);
         assert_eq!(&p[..8], &[1.0, 2.0, 3.0, 0.5, 0.1, 0.2, 0.3, 0.75]);
@@ -513,7 +623,11 @@ mod tests {
         g.set(Some((&a[..], &[][..])));
         let t1 = g.tag();
         g.set(Some((&a[..], &[][..])));
-        assert_ne!(t1, g.tag(), "every frame of the reveal redraws the resting state");
+        assert_ne!(
+            t1,
+            g.tag(),
+            "every frame of the reveal redraws the resting state"
+        );
         assert_eq!(tag_count(g.tag()), 3);
         g.set(None);
         assert_eq!((g.tag(), g.count()), (0, 0));
@@ -527,7 +641,16 @@ mod tests {
     fn sample_100k_elements_fits_the_budget() {
         // 100,000 elements in 50 tracks: some running, some finished, some not yet started
         let tracks: Vec<Track> = (0..50u32)
-            .map(|k| track(k * 2000, k * 2000 + 2000, k * 4, k * 4 + 40, Effect::Appear { rise: 1.0 }, Ease::OutCubic))
+            .map(|k| {
+                track(
+                    k * 2000,
+                    k * 2000 + 2000,
+                    k * 4,
+                    k * 4 + 40,
+                    Effect::Appear { rise: 1.0 },
+                    Ease::OutCubic,
+                )
+            })
             .collect();
         let tl = Timeline::new(30, tracks);
         assert_eq!(tl.element_count(), 100_000);
@@ -556,7 +679,10 @@ mod tests {
         let m = include_str!("mesh.wgsl");
         assert!(m.contains("anim_off(e)"));
         assert!(!m.contains("face_dropped(i.tag, i.clip.xy)"));
-        assert_eq!(m.matches("face_dropped(i.tag, i.clip.xy, i.elem)").count(), 2);
+        assert_eq!(
+            m.matches("face_dropped(i.tag, i.clip.xy, i.elem)").count(),
+            2
+        );
         assert!(include_str!("realistic.wgsl").contains("face_dropped(i.tag, i.clip.xy, i.elem)"));
     }
 }

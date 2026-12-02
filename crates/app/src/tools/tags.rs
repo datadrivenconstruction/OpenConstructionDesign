@@ -157,7 +157,10 @@ impl TagEdit {
             },
             _ => return None,
         };
-        Some(crate::tr(key, &[("mark", self.mark.trim()), ("n", &n.to_string())]))
+        Some(crate::tr(
+            key,
+            &[("mark", self.mark.trim()), ("n", &n.to_string())],
+        ))
     }
 
     pub fn changed(&self) -> bool {
@@ -171,7 +174,9 @@ impl TagEdit {
         }
         let (host, mark) = (self.host, self.mark.clone());
         let name = self.is_room().then(|| self.name.clone());
-        let f = OpFn(Arc::new(move |m| m.set_tag_text(host, &mark, name.as_deref())));
+        let f = OpFn(Arc::new(move |m| {
+            m.set_tag_text(host, &mark, name.as_deref())
+        }));
         match ed.run_op(f) {
             Ok(()) => AnnOut::Done(crate::tr("tags.done", &[])),
             Err(e) if e.to_string().contains("element is pinned") => {
@@ -418,7 +423,9 @@ impl AnnTool {
                 let f = OpFn(Arc::new(move |m| m.tag_element(lv, h, leader).map(|_| ())));
                 match ed.run_op(f) {
                     Ok(()) => AnnOut::Done(crate::tr("sketch_edit.tag_ok", &[])),
-                    Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_fail", &[("e", &e.to_string())])),
+                    Err(e) => {
+                        AnnOut::Error(crate::tr("sketch_edit.tag_fail", &[("e", &e.to_string())]))
+                    }
                 }
             }
             AnnMode::Number => {
@@ -445,7 +452,9 @@ impl AnnTool {
                             &[("s", &s), ("next", &self.next)],
                         ))
                     }
-                    Err(e) => AnnOut::Error(crate::tr("sketch_edit.num_fail", &[("e", &e.to_string())])),
+                    Err(e) => {
+                        AnnOut::Error(crate::tr("sketch_edit.num_fail", &[("e", &e.to_string())]))
+                    }
                 }
             }
         }
@@ -545,8 +554,14 @@ impl TagAllDlg {
         }
         let f = OpFn(Arc::new(move |m| m.tag_all(lv, &cats, leader).map(|_| ())));
         match ed.run_op(f) {
-            Ok(()) => AnnOut::Done(crate::tr("sketch_edit.tag_all_ok", &[("n", &n.to_string())])),
-            Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.to_string())])),
+            Ok(()) => AnnOut::Done(crate::tr(
+                "sketch_edit.tag_all_ok",
+                &[("n", &n.to_string())],
+            )),
+            Err(e) => AnnOut::Error(crate::tr(
+                "sketch_edit.tag_all_fail",
+                &[("e", &e.to_string())],
+            )),
         }
     }
 }
@@ -583,7 +598,10 @@ pub fn dim_auto(ed: &mut Editor) -> AnnOut {
             let after = ed.model.dims(lv).map_or(0, |d| d.len());
             AnnOut::Done(crate::tr(
                 "sketch_edit.dims_ok",
-                &[("after", &after.to_string()), ("before", &before.to_string())],
+                &[
+                    ("after", &after.to_string()),
+                    ("before", &before.to_string()),
+                ],
             ))
         }
         Err(e) => AnnOut::Error(crate::tr("sketch_edit.dims_fail", &[("e", &e.to_string())])),
@@ -600,7 +618,10 @@ mod tests {
         for scale in [2.0_f32, 10.0, 30.0, 200.0] {
             let to_s = move |p: V2| egui::pos2(p.x as f32 * scale, -p.y as f32 * scale);
             let px = tag_px(&to_s);
-            assert!(px >= ddc_ui::theme::type_size::CAPTION && px <= 16.0, "{scale}: {px}");
+            assert!(
+                px >= ddc_ui::theme::type_size::CAPTION && px <= 16.0,
+                "{scale}: {px}"
+            );
         }
     }
 
@@ -829,10 +850,18 @@ mod tests {
         let n = ed.undo_len();
         lane.finish_tag_edit(&mut ed, true);
         assert_eq!(ed.undo_len(), n + 1);
-        let t = ed.tags.iter().find(|t| t.spec.host == TagHost::Room(rid)).unwrap();
+        let t = ed
+            .tags
+            .iter()
+            .find(|t| t.spec.host == TagHost::Room(rid))
+            .unwrap();
         assert_eq!(tag_lines(t)[0], "205 Hall");
         ed.undo();
-        let t = ed.tags.iter().find(|t| t.spec.host == TagHost::Room(rid)).unwrap();
+        let t = ed
+            .tags
+            .iter()
+            .find(|t| t.spec.host == TagHost::Room(rid))
+            .unwrap();
         assert_eq!(tag_lines(t)[0], "1 Old");
     }
 
@@ -842,7 +871,9 @@ mod tests {
         let (s, d) = room(&mut ed);
         let lv = ed.level;
         ed.model.tag_element(lv, TagHost::Wall(s), false).unwrap();
-        ed.model.tag_element(lv, TagHost::Opening(d), false).unwrap();
+        ed.model
+            .tag_element(lv, TagHost::Opening(d), false)
+            .unwrap();
         ed.reload().unwrap();
         let wall_tag = tag_of(&ed, TagHost::Wall(s));
         assert!(TagEdit::begin(&ed, wall_tag).is_err());

@@ -163,7 +163,9 @@ fn update_equals_full_build_after_edit() {
     let s0 = mep3d::scene(&mut ed);
     let b0 = Bodies::build_with(&ed, &s0, &[]);
     let moved = ids[2];
-    op(&mut ed, move |m| m.set_wall_axis(moved, (12.0, 4.0), (15.0, 4.0)));
+    op(&mut ed, move |m| {
+        m.set_wall_axis(moved, (12.0, 4.0), (15.0, 4.0))
+    });
     let s1 = mep3d::scene(&mut ed);
     let up = Bodies::update(Some(b0), &ed, &s1, &[]);
     let full = Bodies::build_with(&ed, &s1, &[]);
@@ -216,7 +218,9 @@ fn update_after_one_wall_edit_touches_one_body() {
     let moved = ids[2];
     let before = b0.list[b0.of(Target::new(Cat::Wall, moved)).unwrap()].aabb;
     assert!(before.max.y < 3.0);
-    op(&mut ed, move |m| m.set_wall_axis(moved, (12.0, 4.0), (15.0, 4.0)));
+    op(&mut ed, move |m| {
+        m.set_wall_axis(moved, (12.0, 4.0), (15.0, 4.0))
+    });
     let s1 = mep3d::scene(&mut ed);
     let up = Bodies::update(Some(b0), &ed, &s1, &[]);
     let full = Bodies::build_with(&ed, &s1, &[]);

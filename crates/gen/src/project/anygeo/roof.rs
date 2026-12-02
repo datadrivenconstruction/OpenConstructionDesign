@@ -11,8 +11,15 @@ use ddc_geom::v2;
 /// Whether the roof closes over its ring; a vault, whether its profile draws.
 pub(crate) fn closes(r: &PRoof) -> bool {
     if let Some(v) = &r.vault {
-        let e = Extrusion { a: v2(v.a.0, v.a.1), b: v2(v.b.0, v.b.1), profile: v.profile.clone(), depth: v.depth };
-        return e.build(r.elevation).is_ok_and(|roof| !roof.faces.is_empty());
+        let e = Extrusion {
+            a: v2(v.a.0, v.a.1),
+            b: v2(v.b.0, v.b.1),
+            profile: v.profile.clone(),
+            depth: v.depth,
+        };
+        return e
+            .build(r.elevation)
+            .is_ok_and(|roof| !roof.faces.is_empty());
     }
     let ring: Vec<_> = r.ring.iter().map(|p| v2(p.0, p.1)).collect();
     if let Some((a, b)) = r.eave {
@@ -20,10 +27,19 @@ pub(crate) fn closes(r: &PRoof) -> bool {
         let len = (b.0 - a.0).hypot(b.1 - a.1);
         let up = v2(a.0 - (b.1 - a.1) / len, a.1 + (b.0 - a.0) / len);
         return ddc_geom::slope::Plane::arrow(v2(a.0, a.1), up, r.slope.to_radians().tan())
-            .is_some_and(|pl| ring.len() >= 3 && !ddc_geom::shape_edit::arrow_roof(&ring, &pl, r.elevation).faces.is_empty());
+            .is_some_and(|pl| {
+                ring.len() >= 3
+                    && !ddc_geom::shape_edit::arrow_roof(&ring, &pl, r.elevation)
+                        .faces
+                        .is_empty()
+            });
     }
     let n = r.ring.len();
-    let slopes = if r.edges.len() == n { r.edges.clone() } else { vec![Some(r.slope); n] };
+    let slopes = if r.edges.len() == n {
+        r.edges.clone()
+    } else {
+        vec![Some(r.slope); n]
+    };
     let f = Footprint {
         ring,
         slopes,
@@ -36,5 +52,8 @@ pub(crate) fn closes(r: &PRoof) -> bool {
 
 /// How many roofs of the project close: all of them on a sound project.
 pub(crate) fn skeleton_ok(p: &GProject) -> usize {
-    std::iter::once(&p.roof).chain(&p.extra_roofs).filter(|r| closes(r)).count()
+    std::iter::once(&p.roof)
+        .chain(&p.extra_roofs)
+        .filter(|r| closes(r))
+        .count()
 }

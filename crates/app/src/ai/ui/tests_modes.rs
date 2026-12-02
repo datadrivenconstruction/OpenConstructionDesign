@@ -41,7 +41,13 @@ impl Shell {
         let ctx = font_ctx();
         ctx.enable_accesskit();
         let th = Theme::new(ddc_ui::Mode::Dark, Density::Compact);
-        let mut s = Self { app: app_in(lang), ctx, th, size, on_modal: false };
+        let mut s = Self {
+            app: app_in(lang),
+            ctx,
+            th,
+            size,
+            on_modal: false,
+        };
         s.pass(vec![]);
         with(|st| {
             st.profiles.clear();
@@ -70,7 +76,9 @@ impl Shell {
                 id = w;
             }
         }
-        pass_on(&self.ctx, &mut self.th, id, self.size, events, &mut |x| app.ui(x, None))
+        pass_on(&self.ctx, &mut self.th, id, self.size, events, &mut |x| {
+            app.ui(x, None)
+        })
     }
 
     pub(crate) fn settle(&mut self) -> Probe {
@@ -117,7 +125,10 @@ pub(crate) fn connect() {
 pub(crate) fn draft(app: &mut EditorApp) {
     let spec = serde_json::json!({"spec": {"typology": "house", "floors": 2}});
     let turns = vec![
-        vec![Script::Tool { name: "generate_project".to_string(), args: spec }],
+        vec![Script::Tool {
+            name: "generate_project".to_string(),
+            args: spec,
+        }],
         vec![Script::Text(REPLY.to_string())],
     ];
     let cfg = SessionCfg {
@@ -141,8 +152,13 @@ pub(crate) fn draft(app: &mut EditorApp) {
     };
     let mut s = UiSession::start(&app.ed, cfg, view.clone()).unwrap();
     assert!(s.wait_idle(&mut app.ed, WAIT), "the session did not open");
-    s.send_turn(&app.ed, "A two-storey house".to_string(), view, ddc_ai::Mode::Propose)
-        .unwrap();
+    s.send_turn(
+        &app.ed,
+        "A two-storey house".to_string(),
+        view,
+        ddc_ai::Mode::Propose,
+    )
+    .unwrap();
     assert!(s.wait_idle(&mut app.ed, WAIT), "the turn did not finish");
     if !s.can_apply() {
         // say why: the tool's refusal, or the checks that hold Apply
@@ -150,7 +166,13 @@ pub(crate) fn draft(app: &mut EditorApp) {
             .drain_events()
             .into_iter()
             .filter_map(|e| match e {
-                crate::ai::UiEvent::Tool { name, ok, err, code, .. } => Some(format!("{name} ok={ok:?} {code:?} {err:?}")),
+                crate::ai::UiEvent::Tool {
+                    name,
+                    ok,
+                    err,
+                    code,
+                    ..
+                } => Some(format!("{name} ok={ok:?} {code:?} {err:?}")),
                 crate::ai::UiEvent::Failed(e) => Some(format!("failed {e:?}")),
                 _ => None,
             })
@@ -163,7 +185,10 @@ pub(crate) fn draft(app: &mut EditorApp) {
                 .map(|i| format!("{} {:?}", i.text_key, i.args))
                 .collect()
         });
-        panic!("the scripted turn left no draft: stale={} tools={tools:?} blocks={blocks:?}", s.is_stale());
+        panic!(
+            "the scripted turn left no draft: stale={} tools={tools:?} blocks={blocks:?}",
+            s.is_stale()
+        );
     }
     with_session(|x| *x = Some(s));
 }
@@ -203,7 +228,10 @@ fn every_ai_tab_has_its_own_icon_from_the_set() {
     ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     let names: Vec<&str> = AiMode::ALL.iter().map(|m| m.icon()).collect();
     for n in &names {
-        assert!(ddc_ui::icons::names().contains(n), "{n}: not in the icon set");
+        assert!(
+            ddc_ui::icons::names().contains(n),
+            "{n}: not in the icon set"
+        );
     }
     let px: Vec<Vec<egui::Color32>> = names
         .iter()
@@ -239,7 +267,8 @@ fn every_ai_tab_has_its_own_icon_from_the_set() {
                 }
                 _ => None,
             });
-            let icon = icon.unwrap_or_else(|| panic!("{lang:?} {m:?}: no icon beside the tab name"));
+            let icon =
+                icon.unwrap_or_else(|| panic!("{lang:?} {m:?}: no icon beside the tab name"));
             assert!(!seen.contains(&icon), "{lang:?} {m:?}: shares an icon");
             seen.push(icon);
         }
@@ -262,7 +291,10 @@ fn tabs_open_from_the_bar_commands_and_leave_for_a_view() {
     let cat = Catalog::new(Lang::En);
     let p = sh.settle();
     for m in AiMode::ALL {
-        assert!(has_text(&p, &cat.t(m.label_key())), "{m:?}: no tab in the bar");
+        assert!(
+            has_text(&p, &cat.t(m.label_key())),
+            "{m:?}: no tab in the bar"
+        );
     }
     // a click on the tab in the bar: the view-tab bar is the lowest bar of the window top, under
     // the ribbon, whose tabs may carry the same word
@@ -280,7 +312,10 @@ fn tabs_open_from_the_bar_commands_and_leave_for_a_view() {
         assert!(sh.app.run(m.command()), "{m:?}: command not registered");
         sh.settle();
         assert_eq!(modes::current(), Some(m));
-        assert!(!with(|st| st.docked()), "{m:?}: the quick panel doubles the tab");
+        assert!(
+            !with(|st| st.docked()),
+            "{m:?}: the quick panel doubles the tab"
+        );
     }
     // Ctrl+J in a tab stays in it; the quick panel command goes back to the model
     sh.app.run("ai.ask");
@@ -288,7 +323,10 @@ fn tabs_open_from_the_bar_commands_and_leave_for_a_view() {
     sh.app.run("ai.panel");
     sh.settle();
     assert_eq!(modes::current(), None);
-    assert!(with(|st| st.docked()), "ai.panel from a tab opens the quick panel");
+    assert!(
+        with(|st| st.docked()),
+        "ai.panel from a tab opens the quick panel"
+    );
     // another view opening under the tab leaves it
     sh.app.run(AiMode::Chat.command());
     sh.settle();
@@ -335,9 +373,16 @@ fn ai_modes_are_one_segment_apart_from_the_view_tabs() {
         let others = p.controls.iter().filter(|c| {
             !names.contains(&c.label) && track.contains(c.rect.center()) && c.rect.width() > 4.0
         });
-        assert_eq!(others.count(), 0, "{lang:?}: another control inside the mode track");
+        assert_eq!(
+            others.count(),
+            0,
+            "{lang:?}: another control inside the mode track"
+        );
         for w in modes.windows(2) {
-            assert!(w[1].left() - w[0].right() <= 2.0, "{lang:?}: modes are not one segment");
+            assert!(
+                w[1].left() - w[0].right() <= 2.0,
+                "{lang:?}: modes are not one segment"
+            );
         }
     }
 }
@@ -356,16 +401,31 @@ fn one_setup_card_for_the_whole_panel() {
             let connect = cat.t("ai_modes.setup.connect");
             let n = p.controls.iter().filter(|c| c.label == connect).count();
             assert_eq!(n, 1, "{lang:?} {m:?}: {n} connect buttons");
-            assert!(has_text(&p, &cat.t("cmd.ai.panel")), "{lang:?} {m:?}: no panel name");
+            assert!(
+                has_text(&p, &cat.t("cmd.ai.panel")),
+                "{lang:?} {m:?}: no panel name"
+            );
             assert!(!has_text(&p, &cat.t(m.title_key())) || m == AiMode::Chat);
             let keys = ["title", "lead", "1", "2", "3", "privacy"];
             let card: Vec<String> = keys.map(|k| cat.t(&format!("ai_modes.setup.{k}"))).into();
             for line in &card {
-                assert!(has_text(&p, line), "{lang:?} {m:?}: the card lacks {line:?}");
+                assert!(
+                    has_text(&p, line),
+                    "{lang:?} {m:?}: the card lacks {line:?}"
+                );
             }
-            cards.push(p.text.iter().filter(|t| card.contains(t)).cloned().collect::<Vec<_>>());
+            cards.push(
+                p.text
+                    .iter()
+                    .filter(|t| card.contains(t))
+                    .cloned()
+                    .collect::<Vec<_>>(),
+            );
         }
-        assert!(cards.windows(2).all(|w| w[0] == w[1]), "{lang:?}: the card differs by mode");
+        assert!(
+            cards.windows(2).all(|w| w[0] == w[1]),
+            "{lang:?}: the card differs by mode"
+        );
     }
 }
 
@@ -385,7 +445,11 @@ fn one_conversation_for_every_tab_and_the_quick_panel() {
     sh.app.run("ai.panel");
     let p = sh.settle();
     assert!(log(&p), "quick panel: not the same conversation");
-    assert_eq!(with(|st| st.log.len()), n, "switching added or lost entries");
+    assert_eq!(
+        with(|st| st.log.len()),
+        n,
+        "switching added or lost entries"
+    );
 }
 
 #[test]
@@ -405,14 +469,21 @@ fn apply_and_undo_from_each_tab_is_one_step() {
             .rect
             .center();
         let p = sh.click(apply);
-        assert!(walls(&sh.app) > before, "{m:?}: Apply did not write the draft");
+        assert!(
+            walls(&sh.app) > before,
+            "{m:?}: Apply did not write the draft"
+        );
         assert_eq!(modes::current(), Some(m), "{m:?}: Apply left the tab");
         if m == AiMode::Build {
             let next = cat.t("ai_modes.build.drawings.title");
             assert!(has_text(&p, &next), "build: no drawings step after Apply");
         }
         sh.app.ed.undo();
-        assert_eq!(walls(&sh.app), before, "{m:?}: one undo did not take it back");
+        assert_eq!(
+            walls(&sh.app),
+            before,
+            "{m:?}: one undo did not take it back"
+        );
     }
 }
 
@@ -420,7 +491,12 @@ fn apply_and_undo_from_each_tab_is_one_step() {
 fn the_build_form_reaches_the_generator_within_its_limits() {
     ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     let max = ddc_gen::project::slots::MAX_STOREYS;
-    let mut f = modes::BuildForm { kind: 1, floors: max + 99, floor_h: 1.0, outputs: [true; 2] };
+    let mut f = modes::BuildForm {
+        kind: 1,
+        floors: max + 99,
+        floor_h: 1.0,
+        outputs: [true; 2],
+    };
     let line = f.spec_line();
     assert!(line.contains("typology=apartment_section"), "{line}");
     assert!(line.contains(&format!("floors={max}")), "{line}");
@@ -448,10 +524,16 @@ fn build_form_fields_share_one_column() {
     let p = sh.settle();
     let input = |key: &str| {
         let name = cat.t(key);
-        let c = p.controls.iter().find(|c| c.role == Role::TextInput && c.label == name);
+        let c = p
+            .controls
+            .iter()
+            .find(|c| c.role == Role::TextInput && c.label == name);
         c.unwrap_or_else(|| panic!("no field {name:?}")).rect
     };
-    let (floors, floor_h) = (input("ai_modes.build.floors"), input("ai_modes.build.floor_h"));
+    let (floors, floor_h) = (
+        input("ai_modes.build.floors"),
+        input("ai_modes.build.floor_h"),
+    );
     let kind = p
         .controls
         .iter()
@@ -460,21 +542,41 @@ fn build_form_fields_share_one_column() {
         .expect("no type list above the storeys")
         .rect;
     for r in [kind, floor_h] {
-        assert!((r.left() - floors.left()).abs() <= 0.5, "{r:?} vs {floors:?}");
-        assert!((r.width() - floors.width()).abs() <= 0.5, "{r:?} vs {floors:?}");
+        assert!(
+            (r.left() - floors.left()).abs() <= 0.5,
+            "{r:?} vs {floors:?}"
+        );
+        assert!(
+            (r.width() - floors.width()).abs() <= 0.5,
+            "{r:?} vs {floors:?}"
+        );
     }
     // a text on the row of `field`: its label or its unit
     let on_row = |t: &str, field: egui::Rect| {
-        let hit = p.spans.iter().find(|(s, r)| s == t && (r.center().y - field.center().y).abs() < 2.0);
-        hit.unwrap_or_else(|| panic!("no {t:?} on the row of {field:?}")).1
+        let hit = p
+            .spans
+            .iter()
+            .find(|(s, r)| s == t && (r.center().y - field.center().y).abs() < 2.0);
+        hit.unwrap_or_else(|| panic!("no {t:?} on the row of {field:?}"))
+            .1
     };
-    let rows = [("ai_modes.build.kind", kind), ("ai_modes.build.floors", floors), ("ai_modes.build.floor_h", floor_h)];
+    let rows = [
+        ("ai_modes.build.kind", kind),
+        ("ai_modes.build.floors", floors),
+        ("ai_modes.build.floor_h", floor_h),
+    ];
     for (key, field) in rows {
         let r = on_row(&cat.t(key), field);
-        assert!(r.right() <= floors.left(), "label {key} at {r:?} runs into the fields");
+        assert!(
+            r.right() <= floors.left(),
+            "label {key} at {r:?} runs into the fields"
+        );
     }
     let u = on_row(&cat.t("ai_modes.unit.m"), floor_h);
-    assert!(u.left() >= floor_h.right(), "unit {u:?} inside the field {floor_h:?}");
+    assert!(
+        u.left() >= floor_h.right(),
+        "unit {u:?} inside the field {floor_h:?}"
+    );
 }
 
 #[test]
@@ -525,17 +627,30 @@ fn apply_opens_a_card_that_is_not_on_screen_and_writes_nothing() {
             draft(&mut sh.app);
             hide(&mut sh.app);
             sh.settle();
-            assert!(!super::card_on_screen(), "way {w} hidden {h}: the fixture shows the card");
+            assert!(
+                !super::card_on_screen(),
+                "way {w} hidden {h}: the fixture shows the card"
+            );
             let before = sh.app.ed.model.op_top().unwrap();
             apply(&mut sh.app);
             // twice before a frame is drawn: still not seen
             apply(&mut sh.app);
-            assert_eq!(sh.app.ed.model.op_top().unwrap(), before, "way {w} hidden {h}: an unseen card was applied");
+            assert_eq!(
+                sh.app.ed.model.op_top().unwrap(),
+                before,
+                "way {w} hidden {h}: an unseen card was applied"
+            );
             sh.settle();
-            assert!(super::card_on_screen(), "way {w} hidden {h}: the card did not open");
+            assert!(
+                super::card_on_screen(),
+                "way {w} hidden {h}: the card did not open"
+            );
             assert_eq!(walls(&sh.app), 0, "way {w} hidden {h}");
             apply(&mut sh.app);
-            assert!(walls(&sh.app) > 0, "way {w} hidden {h}: the card on screen was not applied");
+            assert!(
+                walls(&sh.app) > 0,
+                "way {w} hidden {h}: the card on screen was not applied"
+            );
         }
     }
 }
@@ -578,7 +693,13 @@ pub(crate) fn tab_in(lang: Lang, m: AiMode, state: State) -> Shell {
 pub(crate) fn contract(lang: Lang) {
     ddc_ai::toolset::set_generator_tools(true); // the Build tab is on offer
     let cat = Catalog::new(lang);
-    let states = [State::Setup, State::Idle, State::Draft, State::Applied, State::Checked];
+    let states = [
+        State::Setup,
+        State::Idle,
+        State::Draft,
+        State::Applied,
+        State::Checked,
+    ];
     let mut fails: Vec<String> = vec![];
     for m in AiMode::ALL {
         for state in states {
@@ -603,11 +724,18 @@ pub(crate) fn contract(lang: Lang) {
                     }
                 };
                 // before a connection the panel, not the mode, asks for a model
-                let title = if state == State::Setup { "cmd.ai.panel" } else { m.title_key() };
+                let title = if state == State::Setup {
+                    "cmd.ai.panel"
+                } else {
+                    m.title_key()
+                };
                 want(has_text(&p, &cat.t(title)), "title");
                 match state {
                     State::Setup => {
-                        want(control(&p, &cat.t("ai_modes.setup.connect")).is_some(), "connect");
+                        want(
+                            control(&p, &cat.t("ai_modes.setup.connect")).is_some(),
+                            "connect",
+                        );
                     }
                     State::Draft => want(control(&p, &apply_label(&cat)).is_some(), "Apply"),
                     State::Applied if m == AiMode::Build => {
@@ -626,5 +754,10 @@ pub(crate) fn contract(lang: Lang) {
             }
         }
     }
-    assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
+    assert!(
+        fails.is_empty(),
+        "{} faults:\n{}",
+        fails.len(),
+        fails.join("\n")
+    );
 }

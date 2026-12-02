@@ -44,7 +44,10 @@ impl AmpTable {
         let row = self
             .rows
             .iter()
-            .find(|r| r.first().is_some_and(|s| s.is_some_and(|s| (s - section).abs() < 1e-9)))
+            .find(|r| {
+                r.first()
+                    .is_some_and(|s| s.is_some_and(|s| (s - section).abs() < 1e-9))
+            })
             .ok_or_else(|| {
                 let n = self.note.as_deref().unwrap_or("");
                 format!("{}: no row for {section} mm2. {n}", self.id)
@@ -155,7 +158,9 @@ impl Conductor {
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
-        [Conductor::Cu, Conductor::Al].into_iter().find(|c| c.name() == s)
+        [Conductor::Cu, Conductor::Al]
+            .into_iter()
+            .find(|c| c.name() == s)
     }
 }
 
@@ -177,7 +182,9 @@ impl Standard {
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
-        [Standard::Pue, Standard::Iec].into_iter().find(|c| c.name() == s)
+        [Standard::Pue, Standard::Iec]
+            .into_iter()
+            .find(|c| c.name() == s)
     }
 }
 
@@ -271,7 +278,10 @@ impl CableRules {
 
     /// Power factor of a load type.
     pub fn cos_phi_of(&self, load_type: &str) -> Option<f64> {
-        self.load_types.iter().find(|t| t.id == load_type).map(|t| t.cos_phi)
+        self.load_types
+            .iter()
+            .find(|t| t.id == load_type)
+            .map(|t| t.cos_phi)
     }
 
     /// Default power factor of a kind (through its default load type).
@@ -311,12 +321,18 @@ impl CableRules {
         section: f64,
         poles: u32,
     ) -> Result<f64, String> {
-        let l = self.laying(laying).ok_or_else(|| format!("unknown laying method {laying}"))?;
+        let l = self
+            .laying(laying)
+            .ok_or_else(|| format!("unknown laying method {laying}"))?;
         let find = |f: &dyn Fn(&AmpTable) -> bool| self.ampacity.iter().find(|t| f(t));
         match std {
             Standard::Pue => {
                 let key = if poles == 3 { "3" } else { "1" };
-                let col = l.pue.columns.get(key).ok_or_else(|| format!("{laying}: no PUE column"))?;
+                let col = l
+                    .pue
+                    .columns
+                    .get(key)
+                    .ok_or_else(|| format!("{laying}: no PUE column"))?;
                 let t = find(&|t| {
                     t.standard == "pue"
                         && t.material == m.name()
@@ -334,7 +350,12 @@ impl CableRules {
                 let t = find(&|t| {
                     t.standard == "iec" && t.material == m.name() && t.loaded == Some(loaded)
                 })
-                .ok_or_else(|| format!("no IEC table for {} with {loaded} loaded conductors", m.name()))?;
+                .ok_or_else(|| {
+                    format!(
+                        "no IEC table for {} with {loaded} loaded conductors",
+                        m.name()
+                    )
+                })?;
                 t.get(section, col)
             }
         }
@@ -342,7 +363,11 @@ impl CableRules {
 
     /// Ambient temperature factor from the next hotter table row (None above the table).
     pub fn temp_factor(&self, c: f64) -> Option<f64> {
-        self.derating.temp_factors.iter().find(|t| t.0 + 1e-9 >= c).map(|t| t.1)
+        self.derating
+            .temp_factors
+            .iter()
+            .find(|t| t.0 + 1e-9 >= c)
+            .map(|t| t.1)
     }
 
     /// Grouping factor from the next larger table row, the last one beyond the table.
@@ -374,7 +399,14 @@ impl CableRules {
     /// Voltage drop, V, for `amp_m` = sum of current x length over the cable parts, A*m:
     /// k * amp_m * (R cos + X sin), k 2 for one pole and sqrt 3 for three,
     /// R = rho / section, X = x0 of the section.
-    pub fn volt_drop(&self, m: Conductor, poles: u32, section: f64, cos_phi: f64, amp_m: f64) -> f64 {
+    pub fn volt_drop(
+        &self,
+        m: Conductor,
+        poles: u32,
+        section: f64,
+        cos_phi: f64,
+        amp_m: f64,
+    ) -> f64 {
         let k = if poles == 3 { 3f64.sqrt() } else { 2.0 };
         let sin = (1.0 - cos_phi * cos_phi).max(0.0).sqrt();
         let r = self.rho(m) / section;
@@ -390,8 +422,13 @@ impl CableRules {
 
     fn drop_pct(&self, i: &CableInput, current: f64) -> f64 {
         i.measured_drop.unwrap_or_else(|| {
-            self.volt_drop(i.material, i.poles, i.section, i.cos_phi, current * i.length)
-                / i.voltage
+            self.volt_drop(
+                i.material,
+                i.poles,
+                i.section,
+                i.cos_phi,
+                current * i.length,
+            ) / i.voltage
                 * 100.0
         })
     }
@@ -404,7 +441,13 @@ impl CableRules {
         let drop = self.drop_pct(i, cur);
         let max_drop = self.drop_limit(i.max_drop.unwrap_or(kr.max_drop_pct), i.length);
         let std = self.breakers.iter().any(|b| (b - i.breaker).abs() < 1e-9);
-        let f = |rule, ok, value, limit| RuleFinding { rule, ok, value, limit, note: None };
+        let f = |rule, ok, value, limit| RuleFinding {
+            rule,
+            ok,
+            value,
+            limit,
+            note: None,
+        };
         let brk2 = match &amp {
             Ok(a) => f("EL-BRK-02", i.breaker <= a + 1e-9, i.breaker, *a),
             Err(why) => RuleFinding {
@@ -416,7 +459,12 @@ impl CableRules {
             f("EL-BRK-01", cur <= i.breaker + 1e-9, cur, i.breaker),
             brk2,
             f("EL-BRK-03", std, i.breaker, i.breaker),
-            f("EL-CAB-01", i.section + 1e-9 >= kr.min_section, i.section, kr.min_section),
+            f(
+                "EL-CAB-01",
+                i.section + 1e-9 >= kr.min_section,
+                i.section,
+                kr.min_section,
+            ),
             f("EL-DRP-01", drop <= max_drop + 1e-9, drop, max_drop),
         ]
     }
@@ -432,11 +480,19 @@ impl CableRules {
             if s + 1e-9 < kr.min_section {
                 continue;
             }
-            let c = CableInput { section: s, measured_drop: None, ..i.clone() };
+            let c = CableInput {
+                section: s,
+                measured_drop: None,
+                ..i.clone()
+            };
             let Ok(amp) = self.derated(&c) else { continue };
             let drop = self.drop_pct(&c, cur);
             if breaker <= amp + 1e-9 && drop <= max_drop + 1e-9 {
-                return Some(Sized { breaker, section: s, drop_pct: drop });
+                return Some(Sized {
+                    breaker,
+                    section: s,
+                    drop_pct: drop,
+                });
             }
         }
         None
@@ -480,7 +536,9 @@ impl Model {
         let mut out = vec![];
         for (comp, route) in self.circuit_device_lengths(c)? {
             let Some(route) = route else { continue };
-            let Some(length) = rules.cable_length(laying, route) else { continue };
+            let Some(length) = rules.cable_length(laying, route) else {
+                continue;
+            };
             out.push(CableRow {
                 circuit: c.spec.number,
                 name: c.spec.name.clone(),
@@ -556,11 +614,29 @@ mod tests {
         let r = CableRules::shared();
         assert!(r.ampacity.len() >= 8);
         for t in &r.ampacity {
-            assert!(t.source.doc.len() > 10 && t.source.url.starts_with("https://"), "{}", t.id);
-            assert!(["high", "medium", "low"].contains(&t.confidence.as_str()), "{}", t.id);
-            assert!(t.rows.iter().all(|row| row.len() == t.columns.len() + 1), "{}", t.id);
+            assert!(
+                t.source.doc.len() > 10 && t.source.url.starts_with("https://"),
+                "{}",
+                t.id
+            );
+            assert!(
+                ["high", "medium", "low"].contains(&t.confidence.as_str()),
+                "{}",
+                t.id
+            );
+            assert!(
+                t.rows.iter().all(|row| row.len() == t.columns.len() + 1),
+                "{}",
+                t.id
+            );
             // every section of a row is a section the rules know
-            assert!(t.rows.iter().all(|row| r.sections.contains(&row[0].unwrap())), "{}", t.id);
+            assert!(
+                t.rows
+                    .iter()
+                    .all(|row| r.sections.contains(&row[0].unwrap())),
+                "{}",
+                t.id
+            );
         }
         assert_eq!(r.laying.len(), 4);
     }
@@ -577,7 +653,9 @@ mod tests {
         // 1.3.5 aluminium wires (no 1.5 mm2 row)
         assert_eq!(amp(Pue, Al, "clipped", 16.0, 1), Ok(75.0));
         assert_eq!(amp(Pue, Al, "conduit_wall", 2.5, 3), Ok(19.0));
-        assert!(amp(Pue, Al, "clipped", 1.5, 1).unwrap_err().contains("no row"));
+        assert!(amp(Pue, Al, "clipped", 1.5, 1)
+            .unwrap_err()
+            .contains("no row"));
         // 1.3.6 copper cables: air 2 and 3 cores, ground 2 and 3 cores
         assert_eq!(amp(Pue, Cu, "tray", 2.5, 1), Ok(27.0));
         assert_eq!(amp(Pue, Cu, "tray", 2.5, 3), Ok(25.0));
@@ -607,10 +685,15 @@ mod tests {
         assert_eq!(amp(Iec, Al, "conduit_wall", 16.0, 1), Ok(60.0));
         assert_eq!(amp(Iec, Al, "clipped", 120.0, 1), Ok(226.0));
         let why = amp(Iec, Al, "clipped", 6.0, 1).unwrap_err();
-        assert!(why.contains("iec_b52_2_al") && why.contains("not confirmed"), "{why}");
+        assert!(
+            why.contains("iec_b52_2_al") && why.contains("not confirmed"),
+            "{why}"
+        );
         // no confirmed column for a tray or the ground
         assert!(amp(Iec, Cu, "tray", 2.5, 1).unwrap_err().contains("tray"));
-        assert!(amp(Iec, Cu, "ground", 2.5, 1).unwrap_err().contains("ground"));
+        assert!(amp(Iec, Cu, "ground", 2.5, 1)
+            .unwrap_err()
+            .contains("ground"));
     }
 
     #[test]
@@ -638,7 +721,13 @@ mod tests {
         assert_eq!(r.cos_phi(CircuitKind::Power), 0.85);
         assert_eq!(r.cos_phi(CircuitKind::Lighting), 0.92);
         // 3 % to lighting, 4 % to the rest
-        assert_eq!((r.max_drop(CircuitKind::Lighting), r.max_drop(CircuitKind::Power)), (3.0, 4.0));
+        assert_eq!(
+            (
+                r.max_drop(CircuitKind::Lighting),
+                r.max_drop(CircuitKind::Power)
+            ),
+            (3.0, 4.0)
+        );
         // over 100 m: +0.005 % per metre, at most +0.5 %
         assert_eq!(r.drop_limit(4.0, 80.0), 4.0);
         assert_eq!(r.drop_limit(4.0, 100.0), 4.0);
@@ -667,19 +756,31 @@ mod tests {
         // Al, 16 mm2, cos 1: R = 0.036/16 = 0.00225, three poles: 1.73205 * 10 A * 50 m * 0.00225
         let v = r.volt_drop(Conductor::Al, 3, 16.0, 1.0, 10.0 * 50.0);
         assert!((v - 1.9486).abs() < 1e-3, "{v}");
-        assert_eq!((r.rho(Conductor::Cu), r.rho(Conductor::Al)), (0.0225, 0.036));
+        assert_eq!(
+            (r.rho(Conductor::Cu), r.rho(Conductor::Al)),
+            (0.0225, 0.036)
+        );
     }
 
     #[test]
     fn derating_by_temperature_and_grouping() {
         let r = CableRules::builtin();
         // clipped 2.5 mm2 = 30 A; 40 C 0.87, four circuits 0.65: 30 * 0.87 * 0.65 = 16.965 A
-        let i = CableInput { ambient_c: 40.0, grouped: 4, ..input() };
+        let i = CableInput {
+            ambient_c: 40.0,
+            grouped: 4,
+            ..input()
+        };
         assert!((r.derated(&i).unwrap() - 16.965).abs() < 1e-9);
         assert!(r.check(&i).iter().all(|x| x.ok));
         // six circuits 0.57: 30 * 0.87 * 0.57 = 14.877 A, the 16 A breaker no longer fits
         let j = CableInput { grouped: 6, ..i };
-        let bad: Vec<_> = r.check(&j).iter().filter(|x| !x.ok).map(|x| x.rule).collect();
+        let bad: Vec<_> = r
+            .check(&j)
+            .iter()
+            .filter(|x| !x.ok)
+            .map(|x| x.rule)
+            .collect();
         assert_eq!(bad, ["EL-BRK-02"]);
         assert_eq!(r.group_factor(10), 0.45);
         assert!(r.temp_factor(70.0).is_none());
@@ -689,14 +790,28 @@ mod tests {
     #[test]
     fn a_missing_table_value_fails_the_rule_with_the_reason() {
         let r = CableRules::builtin();
-        let i = CableInput { standard: Standard::Iec, laying: "tray".into(), ..input() };
+        let i = CableInput {
+            standard: Standard::Iec,
+            laying: "tray".into(),
+            ..input()
+        };
         let f = r.check(&i);
         let b = f.iter().find(|x| x.rule == "EL-BRK-02").unwrap();
         assert!(!b.ok && b.note.as_deref().unwrap().contains("tray"));
         // aluminium 2.5 mm2 on the 2-loaded IEC table is refused, on PUE it is fine
-        let al = CableInput { material: Conductor::Al, standard: Standard::Iec, ..input() };
+        let al = CableInput {
+            material: Conductor::Al,
+            standard: Standard::Iec,
+            ..input()
+        };
         assert!(r.derated(&al).is_err());
-        assert_eq!(r.derated(&CableInput { standard: Standard::Pue, ..al }), Ok(24.0));
+        assert_eq!(
+            r.derated(&CableInput {
+                standard: Standard::Pue,
+                ..al
+            }),
+            Ok(24.0)
+        );
     }
 
     #[test]
@@ -704,7 +819,16 @@ mod tests {
         let r = CableRules::builtin();
         let f = r.check(&input());
         let ids: Vec<_> = f.iter().map(|x| x.rule).collect();
-        assert_eq!(ids, ["EL-BRK-01", "EL-BRK-02", "EL-BRK-03", "EL-CAB-01", "EL-DRP-01"]);
+        assert_eq!(
+            ids,
+            [
+                "EL-BRK-01",
+                "EL-BRK-02",
+                "EL-BRK-03",
+                "EL-CAB-01",
+                "EL-DRP-01"
+            ]
+        );
         assert!(f.iter().all(|x| x.ok), "{f:?}");
     }
 
@@ -717,23 +841,63 @@ mod tests {
             assert_eq!(failed, [id], "{id}");
         };
         // 4000 W: 4000 / (230 * 0.9) = 19.3 A above 16 A
-        bad(CableInput { load: 4000.0, ..input() }, "EL-BRK-01");
+        bad(
+            CableInput {
+                load: 4000.0,
+                ..input()
+            },
+            "EL-BRK-01",
+        );
         // 32 A breaker on 2.5 mm2 in a pipe: PUE 27 A
-        bad(CableInput { breaker: 32.0, laying: "conduit_wall".into(), ..input() }, "EL-BRK-02");
-        bad(CableInput { breaker: 15.0, ..input() }, "EL-BRK-03");
-        bad(CableInput { section: 1.5, breaker: 10.0, load: 1000.0, ..input() }, "EL-CAB-01");
+        bad(
+            CableInput {
+                breaker: 32.0,
+                laying: "conduit_wall".into(),
+                ..input()
+            },
+            "EL-BRK-02",
+        );
+        bad(
+            CableInput {
+                breaker: 15.0,
+                ..input()
+            },
+            "EL-BRK-03",
+        );
+        bad(
+            CableInput {
+                section: 1.5,
+                breaker: 10.0,
+                load: 1000.0,
+                ..input()
+            },
+            "EL-CAB-01",
+        );
         // 100 m: 2 * 11.111 A * 100 m * 0.0081436 = 18.10 V = 7.87 % above 4 %
-        bad(CableInput { length: 100.0, ..input() }, "EL-DRP-01");
+        bad(
+            CableInput {
+                length: 100.0,
+                ..input()
+            },
+            "EL-DRP-01",
+        );
     }
 
     #[test]
     fn measured_drop_replaces_the_estimate() {
         let r = CableRules::builtin();
-        let f = r.check(&CableInput { measured_drop: Some(9.0), ..input() });
+        let f = r.check(&CableInput {
+            measured_drop: Some(9.0),
+            ..input()
+        });
         let d = f.iter().find(|x| x.rule == "EL-DRP-01").unwrap();
         assert!(!d.ok && (d.value - 9.0).abs() < 1e-12 && (d.limit - 4.0).abs() < 1e-12);
         // a 150 m run may drop 4.25 %
-        let f = r.check(&CableInput { measured_drop: Some(4.2), length: 150.0, ..input() });
+        let f = r.check(&CableInput {
+            measured_drop: Some(4.2),
+            length: 150.0,
+            ..input()
+        });
         assert!(f.iter().find(|x| x.rule == "EL-DRP-01").unwrap().ok);
     }
 
@@ -744,16 +908,26 @@ mod tests {
         // 11.11 A takes the 13 A breaker; 2.5 mm2 drops 1.57 %
         assert_eq!((a.breaker, a.section), (13.0, 2.5));
         assert_eq!(r.size(&input()), Some(a));
-        let long = CableInput { length: 100.0, ..input() };
+        let long = CableInput {
+            length: 100.0,
+            ..input()
+        };
         let b = r.size(&long).unwrap();
         // limit 4 % = 9.2 V; 4 mm2: 2 * 11.111 * 100 * (0.005625 * 0.9 + 0.0000436) = 11.35 V;
         // 6 mm2: 2 * 11.111 * 100 * (0.00375 * 0.9 + 0.0000436) = 7.597 V = 3.30 %
         assert_eq!(b.section, 6.0);
         assert!((b.drop_pct - 3.303).abs() < 0.01, "{}", b.drop_pct);
         // the sized circuit passes its own check
-        let ok = CableInput { breaker: b.breaker, section: b.section, ..long };
+        let ok = CableInput {
+            breaker: b.breaker,
+            section: b.section,
+            ..long
+        };
         assert!(r.check(&ok).iter().all(|x| x.ok));
-        let huge = CableInput { length: 5000.0, ..input() };
+        let huge = CableInput {
+            length: 5000.0,
+            ..input()
+        };
         assert_eq!(r.size(&huge), None);
     }
 

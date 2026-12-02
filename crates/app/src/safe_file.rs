@@ -23,7 +23,10 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
         f.write_all(data)?;
         f.sync_all()?;
     }
-    if std::fs::metadata(path).map(|m| m.len() > 0).unwrap_or(false) {
+    if std::fs::metadata(path)
+        .map(|m| m.len() > 0)
+        .unwrap_or(false)
+    {
         let _ = std::fs::copy(path, with_suffix(path, "bak"));
     }
     if let Err(e) = ddc_io::fsutil::rename_durably(&tmp, path) {
@@ -150,7 +153,10 @@ mod tests {
         write_atomic(&p, b"a=1\n").unwrap();
         write_atomic(&p, b"a=2\n").unwrap();
         assert_eq!(std::fs::read_to_string(&p).unwrap(), "a=2\n");
-        assert_eq!(std::fs::read_to_string(with_suffix(&p, "bak")).unwrap(), "a=1\n");
+        assert_eq!(
+            std::fs::read_to_string(with_suffix(&p, "bak")).unwrap(),
+            "a=1\n"
+        );
         assert!(!with_suffix(&p, "tmp").exists());
     }
 
@@ -215,10 +221,16 @@ mod tests {
     fn write_creates_missing_folder() {
         let d = dir("mk").join("a").join("b");
         let p = d.join("p.txt");
-        write_atomic_mkdir(&p, b"a=1
-").unwrap();
-        assert_eq!(std::fs::read_to_string(&p).unwrap(), "a=1
-");
+        write_atomic_mkdir(
+            &p, b"a=1
+",
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&p).unwrap(),
+            "a=1
+"
+        );
     }
 
     #[test]
@@ -236,7 +248,13 @@ mod tests {
         read_checked(&p, &ok);
         std::fs::write(&p, "y").unwrap();
         read_checked(&p, &ok);
-        assert_eq!(std::fs::read_to_string(with_suffix(&p, "broken")).unwrap(), "x");
-        assert_eq!(std::fs::read_to_string(with_suffix(&p, "broken1")).unwrap(), "y");
+        assert_eq!(
+            std::fs::read_to_string(with_suffix(&p, "broken")).unwrap(),
+            "x"
+        );
+        assert_eq!(
+            std::fs::read_to_string(with_suffix(&p, "broken1")).unwrap(),
+            "y"
+        );
     }
 }

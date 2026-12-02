@@ -76,13 +76,29 @@ fn tri_box_separates_and_touches() {
     let h = Vec3::splat(0.5);
     let t = |a: [f32; 3], b: [f32; 3], d: [f32; 3]| [a.into(), b.into(), d.into()];
     // through the centre
-    assert!(tri_box(c, h, t([-2.0, -2.0, 0.0], [2.0, -2.0, 0.0], [0.0, 2.0, 0.0])));
+    assert!(tri_box(
+        c,
+        h,
+        t([-2.0, -2.0, 0.0], [2.0, -2.0, 0.0], [0.0, 2.0, 0.0])
+    ));
     // a plane above the box
-    assert!(!tri_box(c, h, t([-2.0, -2.0, 0.6], [2.0, -2.0, 0.6], [0.0, 2.0, 0.6])));
+    assert!(!tri_box(
+        c,
+        h,
+        t([-2.0, -2.0, 0.6], [2.0, -2.0, 0.6], [0.0, 2.0, 0.6])
+    ));
     // the bounding boxes overlap at the corner, the triangle does not: an edge axis separates
-    assert!(!tri_box(c, h, t([1.3, 0.4, 0.0], [0.4, 1.3, 0.0], [1.3, 1.3, 0.0])));
+    assert!(!tri_box(
+        c,
+        h,
+        t([1.3, 0.4, 0.0], [0.4, 1.3, 0.0], [1.3, 1.3, 0.0])
+    ));
     // touching a face counts
-    assert!(tri_box(c, h, t([0.5, -1.0, -1.0], [0.5, 1.0, -1.0], [0.5, 0.0, 1.0])));
+    assert!(tri_box(
+        c,
+        h,
+        t([0.5, -1.0, -1.0], [0.5, 1.0, -1.0], [0.5, 0.0, 1.0])
+    ));
 }
 
 #[test]
@@ -121,16 +137,26 @@ fn enclosed_interior_is_filled_and_open_courtyard_stays_open() {
     closed.push(cube(Vec3::ZERO, Vec3::new(w, d, t), 1));
     closed.push(cube(Vec3::new(0.0, 0.0, h - t), Vec3::new(w, d, h), 1));
     let proxy = |list: &[(Arc<SceneMesh>, Aabb)]| {
-        let src = Source { meshes: list, groups: &[] };
+        let src = Source {
+            meshes: list,
+            groups: &[],
+        };
         let mut g = Grid::new(&src.bounds(), 1.0);
         for (m, _) in list {
             g.mark_mesh(m, &Mat4::IDENTITY, Label { element: 1, tag: 1 });
         }
         g.proxy(0.0)
     };
-    assert_eq!(proxy(&closed).triangles, 12, "a closed shell becomes one block");
+    assert_eq!(
+        proxy(&closed).triangles,
+        12,
+        "a closed shell becomes one block"
+    );
     let open = proxy(&walls);
-    assert!(open.triangles > 12, "the courtyard open to the sky keeps its inner faces");
+    assert!(
+        open.triangles > 12,
+        "the courtyard open to the sky keeps its inner faces"
+    );
 }
 
 #[test]
@@ -146,7 +172,10 @@ fn proxy_surface_stays_within_its_error() {
         let size = Vec3::new(0.1 + r() * 6.0, 0.1 + r() * 6.0, 0.1 + r() * 20.0);
         list.push(cube(min, min + size, e));
     }
-    let src = Source { meshes: &list, groups: &[] };
+    let src = Source {
+        meshes: &list,
+        groups: &[],
+    };
     let chain = unit_chain(&src, &label(1));
     assert!(!chain.is_empty());
     for p in &chain {
@@ -157,7 +186,11 @@ fn proxy_surface_stays_within_its_error() {
                     .iter()
                     .map(|(_, b)| (v.clamp(b.min, b.max) - v).length())
                     .fold(f32::INFINITY, f32::min);
-                assert!(d <= p.error + 1e-3, "vertex {v} is {d} m off, error {}", p.error);
+                assert!(
+                    d <= p.error + 1e-3,
+                    "vertex {v} is {d} m off, error {}",
+                    p.error
+                );
             }
         }
     }
@@ -206,7 +239,10 @@ fn generator_is_deterministic_and_plans_match_loads() {
             ids.sort_unstable();
             let want: Vec<u32> = unit.elements.clone().collect();
             assert_eq!(ids, want, "unit elements are exactly its range");
-            let src = Source { meshes: &placed.meshes, groups: &placed.groups };
+            let src = Source {
+                meshes: &placed.meshes,
+                groups: &placed.groups,
+            };
             assert_eq!(src.bounds(), unit.bounds);
             assert_eq!(content_bytes(&placed.meshes, &placed.groups), placed.bytes);
         }
@@ -246,9 +282,16 @@ fn prototypes_are_shared_across_projects() {
 fn tower_proxy_is_far_cheaper_than_the_tower() {
     let p = tower_project(20);
     let placed = place(p.load(0), Vec3::ZERO, 0, 0);
-    let src = Source { meshes: &placed.meshes, groups: &placed.groups };
+    let src = Source {
+        meshes: &placed.meshes,
+        groups: &placed.groups,
+    };
     let chain = unit_chain(&src, &label(1));
-    assert!(placed.triangles > 30_000, "{} source triangles", placed.triangles);
+    assert!(
+        placed.triangles > 30_000,
+        "{} source triangles",
+        placed.triangles
+    );
     assert!(
         chain[0].triangles * 10 < placed.triangles,
         "finest proxy {} vs {} triangles",
@@ -311,10 +354,13 @@ fn covered(v: &CityView) -> Vec<(u32, u32)> {
 
 #[test]
 fn cut_covers_every_unit_once_from_any_camera() {
-    let mut v = view_of(city_projects(&CitySpec::with_blocks(4)), CityConfig {
-        jobs_per_update: 64,
-        ..CityConfig::default()
-    });
+    let mut v = view_of(
+        city_projects(&CitySpec::with_blocks(4)),
+        CityConfig {
+            jobs_per_update: 64,
+            ..CityConfig::default()
+        },
+    );
     let b = v.bounds().expect("bounds");
     let first = v.update(cam_at(&b, 1.0).0, cam_at(&b, 1.0).1, PX, None);
     assert!(first.is_some(), "first update gives a scene");
@@ -327,17 +373,26 @@ fn cut_covers_every_unit_once_from_any_camera() {
         all.dedup();
         assert_eq!(all.len(), n, "a unit drawn twice at k = {k}");
         assert_eq!(n, v.stats().units, "a unit missing at k = {k}");
-        assert!(v.update(vp, eye, PX, None).is_none(), "same camera, same cut");
+        assert!(
+            v.update(vp, eye, PX, None).is_none(),
+            "same camera, same cut"
+        );
     }
-    assert!(v.cut().iter().any(|p| matches!(p, Piece::Full(..))), "close view loads units");
+    assert!(
+        v.cut().iter().any(|p| matches!(p, Piece::Full(..))),
+        "close view loads units"
+    );
 }
 
 #[test]
 fn far_view_draws_few_triangles_and_close_view_streams() {
-    let mut v = view_of(city_projects(&CitySpec::with_blocks(4)), CityConfig {
-        jobs_per_update: 64,
-        ..CityConfig::default()
-    });
+    let mut v = view_of(
+        city_projects(&CitySpec::with_blocks(4)),
+        CityConfig {
+            jobs_per_update: 64,
+            ..CityConfig::default()
+        },
+    );
     let b = v.bounds().expect("bounds");
     let (vp, eye) = cam_at(&b, 3.0);
     settle(&mut v, vp, eye);
@@ -349,7 +404,11 @@ fn far_view_draws_few_triangles_and_close_view_streams() {
         .filter_map(|m| m.cooked.as_ref())
         .map(|c| c.source_triangles)
         .sum();
-    assert!(far.triangles * 5 < total, "far view {} of {total} triangles", far.triangles);
+    assert!(
+        far.triangles * 5 < total,
+        "far view {} of {total} triangles",
+        far.triangles
+    );
 }
 
 #[test]
@@ -357,11 +416,14 @@ fn memory_budget_holds_on_a_dive() {
     let ps = city_projects(&CitySpec::with_blocks(4));
     let all: u64 = totals(&ps).3;
     let budget = all / 6;
-    let mut v = view_of(ps, CityConfig {
-        budget,
-        jobs_per_update: 64,
-        ..CityConfig::default()
-    });
+    let mut v = view_of(
+        ps,
+        CityConfig {
+            budget,
+            jobs_per_update: 64,
+            ..CityConfig::default()
+        },
+    );
     let b = v.bounds().expect("bounds");
     let mut held = 0;
     let mut full = 0;
@@ -371,7 +433,11 @@ fn memory_budget_holds_on_a_dive() {
         for _ in 0..3 {
             v.update(vp, eye, PX, None);
             let s = v.stats();
-            assert!(s.full_bytes <= budget, "{} over budget {budget}", s.full_bytes);
+            assert!(
+                s.full_bytes <= budget,
+                "{} over budget {budget}",
+                s.full_bytes
+            );
             held = held.max(s.held);
             full = full.max(s.full_units);
         }
@@ -381,7 +447,10 @@ fn memory_budget_holds_on_a_dive() {
     settle(&mut v, vp, eye);
     let s = v.stats();
     assert!(s.full_bytes <= budget);
-    assert!(s.held > 0 || held > 0, "a small budget holds units back: {s:?}");
+    assert!(
+        s.held > 0 || held > 0,
+        "a small budget holds units back: {s:?}"
+    );
     // a larger budget lets them in
     v.set_budget(all * 2);
     settle(&mut v, vp, eye);
@@ -390,10 +459,13 @@ fn memory_budget_holds_on_a_dive() {
 
 #[test]
 fn camera_facing_away_refines_nothing() {
-    let mut v = view_of(city_projects(&CitySpec::with_blocks(4)), CityConfig {
-        jobs_per_update: 64,
-        ..CityConfig::default()
-    });
+    let mut v = view_of(
+        city_projects(&CitySpec::with_blocks(4)),
+        CityConfig {
+            jobs_per_update: 64,
+            ..CityConfig::default()
+        },
+    );
     let b = v.bounds().expect("bounds");
     let c = (b.min + b.max) * 0.5;
     let eye = Vec3::new(c.x, b.min.y - 5.0, 2.0);
@@ -403,7 +475,10 @@ fn camera_facing_away_refines_nothing() {
     let s = v.stats();
     assert_eq!(s.full_units, 0);
     assert!(s.culled > 0);
-    assert!(v.cut().iter().all(|p| matches!(p, Piece::Node(..))), "only closed roots");
+    assert!(
+        v.cut().iter().all(|p| matches!(p, Piece::Node(..))),
+        "only closed roots"
+    );
 }
 
 #[test]
@@ -420,7 +495,12 @@ fn occluded_projects_are_not_refined() {
     for _ in 0..50 {
         w.update(vp, eye, PX, Some(&wall));
     }
-    assert_eq!(w.cut().len(), 1, "behind a wall only the root proxy stays: {:?}", w.cut());
+    assert_eq!(
+        w.cut().len(),
+        1,
+        "behind a wall only the root proxy stays: {:?}",
+        w.cut()
+    );
     assert!(w.stats().occluded > 0);
 }
 
@@ -438,7 +518,10 @@ fn ids_are_global_and_map_back_to_projects() {
         }
         assert!(v.members[p].end >= v.members[p].base + ends[p] - 1);
         if p > 0 {
-            assert!(v.members[p].base > v.members[p - 1].end, "ranges never overlap");
+            assert!(
+                v.members[p].base > v.members[p - 1].end,
+                "ranges never overlap"
+            );
         }
     }
 }
@@ -455,7 +538,10 @@ fn far_origins_place_exactly() {
 
 #[test]
 fn hidden_project_leaves_the_cut_in_one_update() {
-    let mut v = view_of(city_projects(&CitySpec::with_blocks(4)), CityConfig::default());
+    let mut v = view_of(
+        city_projects(&CitySpec::with_blocks(4)),
+        CityConfig::default(),
+    );
     let b = v.bounds().expect("bounds");
     let (vp, eye) = cam_at(&b, 1.0);
     settle(&mut v, vp, eye);
@@ -469,16 +555,23 @@ fn hidden_project_leaves_the_cut_in_one_update() {
 
 #[test]
 fn worker_threads_cook_and_load() {
-    let mut v = view_of(city_projects(&CitySpec::with_blocks(4)), CityConfig {
-        workers: 2,
-        ..CityConfig::default()
-    });
+    let mut v = view_of(
+        city_projects(&CitySpec::with_blocks(4)),
+        CityConfig {
+            workers: 2,
+            ..CityConfig::default()
+        },
+    );
     let b = v.bounds().expect("bounds");
     let (vp, eye) = cam_at(&b, 0.05);
     let t = std::time::Instant::now();
     while !v.settled() || v.stats().cooked < v.project_count() {
         v.update(vp, eye, PX, None);
-        assert!(t.elapsed().as_secs() < 300, "workers stalled: {:?}", v.stats());
+        assert!(
+            t.elapsed().as_secs() < 300,
+            "workers stalled: {:?}",
+            v.stats()
+        );
         std::thread::yield_now();
     }
     assert!(v.stats().full_units > 0);
@@ -489,7 +582,10 @@ fn worker_threads_cook_and_load() {
 #[test]
 fn units_without_geometry_never_break_the_tree() {
     let empty = CityProject::from_buildings([0.0; 3], vec![], Arc::new(Protos::new()));
-    let mut v = view_of(vec![Arc::new(empty), Arc::new(tower_project(3))], CityConfig::default());
+    let mut v = view_of(
+        vec![Arc::new(empty), Arc::new(tower_project(3))],
+        CityConfig::default(),
+    );
     let b = v.bounds().expect("bounds");
     let (vp, eye) = cam_at(&b, 0.5);
     settle(&mut v, vp, eye);
@@ -508,7 +604,9 @@ fn each_proxy_level_holds_the_tolerance_at_its_switch() {
         let c = cook(p.as_ref(), Vec3::ZERO, 0, 1);
         for (i, u) in c.units.iter().enumerate() {
             let extent = (u.bounds.max - u.bounds.min).max_element();
-            let Some(fine) = u.levels.first() else { continue };
+            let Some(fine) = u.levels.first() else {
+                continue;
+            };
             // pixels per metre at which the unit spans FULL_PX
             let ppm = FULL_PX / extent;
             assert!(
@@ -519,7 +617,10 @@ fn each_proxy_level_holds_the_tolerance_at_its_switch() {
             );
             for w in u.levels.windows(2) {
                 let at = TOL_PX / w[1].error;
-                assert!(at <= TOL_PX / w[0].error, "unit {i}: a coarser level switches in closer");
+                assert!(
+                    at <= TOL_PX / w[0].error,
+                    "unit {i}: a coarser level switches in closer"
+                );
             }
             units += 1;
         }

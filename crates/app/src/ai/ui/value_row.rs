@@ -122,9 +122,10 @@ fn label_text(cat: &Catalog, e: &Editable, many: bool) -> String {
         Label::Name(n) => n.clone(),
     };
     match &e.field {
-        Field::Create { index, .. } if many => {
-            cat.tf("ai.value.elem", &[("n", &(index + 1).to_string()), ("what", &what)])
-        }
+        Field::Create { index, .. } if many => cat.tf(
+            "ai.value.elem",
+            &[("n", &(index + 1).to_string()), ("what", &what)],
+        ),
         _ => what,
     }
 }
@@ -151,7 +152,11 @@ pub fn values(
         .skip(value_edit::SHOWN)
         .any(|e| st.values.held(it.id, &e.field).is_some());
     let open = st.expanded.contains(&it.id) || held_past;
-    let n = if open { all.len() } else { all.len().min(value_edit::SHOWN) };
+    let n = if open {
+        all.len()
+    } else {
+        all.len().min(value_edit::SHOWN)
+    };
     let many = matches!(&it.op, PlanOp::Create { items, .. } if items.len() > 1);
     for e in &all[..n] {
         one(ui, st, cx, it, e, many, (units, mark), acts);

@@ -87,7 +87,10 @@ pub fn value_of(spec: &ProjectSpec, id: &str) -> (Option<f64>, &'static str) {
     let rs = &spec.rules;
     let typology = rules::def(id).is_some_and(|d| d.default.is_none());
     match rs.resolve(id) {
-        Some((x, Layer::Builtin)) => (spec_value(spec, id).or(Some(x)), if typology { "typology" } else { "builtin" }),
+        Some((x, Layer::Builtin)) => (
+            spec_value(spec, id).or(Some(x)),
+            if typology { "typology" } else { "builtin" },
+        ),
         Some((x, l)) => (Some(x), l.name()),
         None => (spec_value(spec, id), "typology"),
     }
@@ -126,11 +129,20 @@ pub fn rows(brief: &J, spec: &ProjectSpec, sc: Option<&Score>) -> Vec<RuleRow> {
 }
 
 /// Rows of one group, matching words of the id, or changed above the built-in set.
-pub fn filter<'a>(rows: &'a [RuleRow], group: Option<&str>, q: &str, changed: bool) -> Vec<&'a RuleRow> {
+pub fn filter<'a>(
+    rows: &'a [RuleRow],
+    group: Option<&str>,
+    q: &str,
+    changed: bool,
+) -> Vec<&'a RuleRow> {
     let words: Vec<String> = q.split_whitespace().map(str::to_lowercase).collect();
     rows.iter()
         .filter(|r| group.is_none_or(|g| r.def.group == g))
-        .filter(|r| words.iter().all(|w| r.def.id.to_lowercase().contains(w.as_str())))
+        .filter(|r| {
+            words
+                .iter()
+                .all(|w| r.def.id.to_lowercase().contains(w.as_str()))
+        })
         .filter(|r| !changed || !matches!(r.source, "builtin" | "typology"))
         .collect()
 }
@@ -146,7 +158,11 @@ pub fn build(brief: &J) -> Result<Built, String> {
     let spec = parse_spec(brief).map_err(|e| e.to_string())?;
     let project = ddc_gen::project::build_project(&spec).map_err(|e| e.to_string())?;
     let score = score(&spec, &project);
-    Ok(Built { spec, project, score })
+    Ok(Built {
+        spec,
+        project,
+        score,
+    })
 }
 
 // ---- changes: each returns the next brief ----
@@ -268,7 +284,9 @@ pub fn remove_locks(brief: &J, targets: &[J], all: bool) -> Result<(J, Vec<Strin
             drop.push(lock_target(t)?.0);
         }
     }
-    let (gone, kept): (Vec<Lock>, Vec<Lock>) = have.into_iter().partition(|l| all || drop.contains(&l.target));
+    let (gone, kept): (Vec<Lock>, Vec<Lock>) = have
+        .into_iter()
+        .partition(|l| all || drop.contains(&l.target));
     if gone.is_empty() {
         return Err("no such lock on this project".into());
     }
@@ -328,13 +346,21 @@ pub fn slot_targets(rel: u32, basements: u32) -> Vec<String> {
     // a storey's columns past its own block stand in the overflow block after the services
     let more = (slots::COLUMNS_MORE..slots::RAILINGS).contains(&rel);
     let located = if more {
-        Some(((rel - slots::COLUMNS_MORE) / slots::COLUMNS_MORE_PER_STOREY, slots::COLUMNS))
+        Some((
+            (rel - slots::COLUMNS_MORE) / slots::COLUMNS_MORE_PER_STOREY,
+            slots::COLUMNS,
+        ))
     } else {
         slots::locate(rel)
     };
     let Some((block, at)) = located else {
         // the roof block's slots, and everything past the storeys
-        return vec![if rel / slots::PER_STOREY == slots::LOW_STOREYS { "massing" } else { "rooms" }.into()];
+        return vec![if rel / slots::PER_STOREY == slots::LOW_STOREYS {
+            "massing"
+        } else {
+            "rooms"
+        }
+        .into()];
     };
     let storey = match slots::floor_of(block, basements as usize) {
         Some(slots::Floor::Storey(k)) => format!("storey:{k}"),
@@ -381,7 +407,11 @@ pub fn element_refs(m: &Model, cat: &str, id: i64) -> Result<(String, J, Vec<Str
         .map_err(|e| e.to_string())?
         .ok_or(format!("{cat}:{id} was not built by a generated project"))?;
     let stored = super::project_plan::stored(m).map_err(|e| e.to_string())?;
-    let brief = stored.into_iter().find(|s| s.0 == pid).map(|s| s.1["input"].clone()).unwrap_or(J::Null);
+    let brief = stored
+        .into_iter()
+        .find(|s| s.0 == pid)
+        .map(|s| s.1["input"].clone())
+        .unwrap_or(J::Null);
     let basements = parse_spec(&brief).map(|s| s.basements).unwrap_or(0);
     Ok((pid, brief, slot_targets(rel, basements)))
 }
@@ -424,7 +454,10 @@ pub fn vary_cfg(brief: &J, n: usize, seed: u64, vary: &[String]) -> Result<VaryC
     let fixed = if vary.is_empty() {
         vec![]
     } else {
-        VARY.iter().filter(|r| !vary.iter().any(|v| v == *r)).map(|r| r.to_string()).collect()
+        VARY.iter()
+            .filter(|r| !vary.iter().any(|v| v == *r))
+            .map(|r| r.to_string())
+            .collect()
     };
     Ok(VaryCfg {
         n: n.clamp(1, max_variants()),
@@ -460,7 +493,11 @@ mod tests {
         let e = set_rules(&brief(), &json!({"no.such": 1})).unwrap_err();
         assert!(e[0].contains("no such rule"), "{e:?}");
         // all or none: one good entry does not slip through beside a bad one
-        let e = set_rules(&brief(), &json!({"massing.floor_height": 3.3, "grid.span": -1})).unwrap_err();
+        let e = set_rules(
+            &brief(),
+            &json!({"massing.floor_height": 3.3, "grid.span": -1}),
+        )
+        .unwrap_err();
         assert_eq!(e.len(), 1, "{e:?}");
         let ok = set_rules(&brief(), &json!({"massing.floor_height": 3.3})).unwrap();
         assert_eq!(ok["rules"]["massing.floor_height"], json!(3.3));
@@ -472,7 +509,11 @@ mod tests {
         let b = set_rules(&a, &json!({"goal.compact": {"weight": 5}})).unwrap();
         let c = set_rules(&b, &json!({"goal.compact": 6})).unwrap();
         assert_eq!(c["rules"]["goal.compact"], json!({"weight": 5, "value": 6}));
-        let d = set_rules(&c, &json!({"massing.floor_height": null, "goal.compact": null})).unwrap();
+        let d = set_rules(
+            &c,
+            &json!({"massing.floor_height": null, "goal.compact": null}),
+        )
+        .unwrap();
         assert!(d.get("rules").is_none(), "{d}");
     }
 
@@ -480,7 +521,12 @@ mod tests {
     fn a_lock_round_trips_and_blocks_its_rule() {
         let v = brief();
         let b = build(&v).unwrap();
-        let (locked, labels) = add_locks(&v, &b, &[json!({"rule": "grid.span"}), json!({"storey": 0})]).unwrap();
+        let (locked, labels) = add_locks(
+            &v,
+            &b,
+            &[json!({"rule": "grid.span"}), json!({"storey": 0})],
+        )
+        .unwrap();
         assert_eq!(labels.len(), 2);
         assert_eq!(locked_rules(&locked), vec!["grid.span".to_string()]);
         let e = set_rules(&locked, &json!({"grid.span": 7.2})).unwrap_err();
@@ -505,7 +551,10 @@ mod tests {
         let (out, report) = around_locks(&locked, &next).unwrap();
         let st = locks::of_brief(&out).unwrap();
         let ob = build(&out).unwrap();
-        assert!(st.iter().all(|l| l.holds(&out, &ob.spec, &ob.project)), "{report}");
+        assert!(
+            st.iter().all(|l| l.holds(&out, &ob.spec, &ob.project)),
+            "{report}"
+        );
         let applied = report["applied"].as_array().unwrap().len();
         let refused = report["refused"].as_array().unwrap().len();
         assert!(applied + refused >= 1, "{report}");
@@ -527,7 +576,9 @@ mod tests {
         let b = build(&v).unwrap();
         let rs = rows(&v, &b.spec, Some(&b.score));
         assert_eq!(rs.len(), rules::defs().len());
-        assert!(rs.iter().all(|r| r.value.is_some() || r.source == "typology"));
+        assert!(rs
+            .iter()
+            .all(|r| r.value.is_some() || r.source == "typology"));
         let g = filter(&rs, Some("goal"), "", false);
         assert!(!g.is_empty() && g.iter().all(|r| r.tier.is_some()));
         let set = set_rules(&v, &json!({"massing.floor_height": 3.3})).unwrap();
@@ -541,30 +592,56 @@ mod tests {
     #[test]
     fn slots_name_the_parts_that_shaped_them() {
         assert_eq!(slot_targets(slots::ROOMS + 3, 0), vec!["rooms", "storey:0"]);
-        assert_eq!(slot_targets(2 * slots::PER_STOREY + slots::STAIRS, 0), vec!["core", "storey:2"]);
-        assert_eq!(slot_targets(slots::block_base(slots::basement_block(0)), 1)[1], "basement");
+        assert_eq!(
+            slot_targets(2 * slots::PER_STOREY + slots::STAIRS, 0),
+            vec!["core", "storey:2"]
+        );
+        assert_eq!(
+            slot_targets(slots::block_base(slots::basement_block(0)), 1)[1],
+            "basement"
+        );
         // a storey over the basements' blocks lives in a top tall block and keeps its name
         let up = slots::storey_block(39, 1);
-        assert_eq!(slot_targets(slots::block_base(up) + slots::ROOMS, 1), vec!["rooms", "storey:39"]);
+        assert_eq!(
+            slot_targets(slots::block_base(up) + slots::ROOMS, 1),
+            vec!["rooms", "storey:39"]
+        );
         assert_eq!(slot_targets(slots::FIXTURES + 5, 0), vec!["rooms"]);
         // a column past the storey's own block names its storey's grid
         let own = slots::PER_STOREY - slots::COLUMNS;
-        assert_eq!(slot_targets(slots::column(3, own + 2), 0), vec!["grid", "storey:3"]);
-        assert_eq!(slot_targets(slots::column(3, 2), 0), vec!["grid", "storey:3"]);
+        assert_eq!(
+            slot_targets(slots::column(3, own + 2), 0),
+            vec!["grid", "storey:3"]
+        );
+        assert_eq!(
+            slot_targets(slots::column(3, 2), 0),
+            vec!["grid", "storey:3"]
+        );
     }
 
     #[test]
     fn applying_a_rule_fix_resolves_the_conflict() {
         let mut fixed = 0;
-        for (g, x) in [("goal.circulation", 0.05), ("goal.efficiency", 0.98), ("goal.daylight", 0.5)] {
+        for (g, x) in [
+            ("goal.circulation", 0.05),
+            ("goal.efficiency", 0.98),
+            ("goal.daylight", 0.5),
+        ] {
             let b = json!({"typology": "office", "floors": 2,
                            "rules": {g: {"value": x, "hard": true}, "room.door": 1.0}});
             let k = conflicts(&b, None).unwrap_or_else(|| panic!("{g}: should not build"));
             for f in &k.fixes {
                 let fj = fix_json(f);
                 let next = set_rules(&b, &fj["set_rule"]).unwrap();
-                assert!(conflicts(&next, None).is_none(), "{g}: {fj} leaves a conflict");
-                assert_eq!(next["rules"][g]["hard"], json!(true), "the fix keeps the goal hard");
+                assert!(
+                    conflicts(&next, None).is_none(),
+                    "{g}: {fj} leaves a conflict"
+                );
+                assert_eq!(
+                    next["rules"][g]["hard"],
+                    json!(true),
+                    "the fix keeps the goal hard"
+                );
                 fixed += 1;
             }
         }
@@ -572,7 +649,8 @@ mod tests {
         // a change tested before it is proposed: the brief itself builds, the change does not
         let ok = json!({"typology": "office", "floors": 2});
         assert!(conflicts(&ok, None).is_none());
-        let what_if = json!({"rules": {"goal.efficiency": {"value": 0.98, "hard": true}, "room.door": 1.0}});
+        let what_if =
+            json!({"rules": {"goal.efficiency": {"value": 0.98, "hard": true}, "room.door": 1.0}});
         assert!(conflicts(&ok, Some(&what_if)).is_some());
     }
 

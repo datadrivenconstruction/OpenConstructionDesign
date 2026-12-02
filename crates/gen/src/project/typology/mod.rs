@@ -9,9 +9,9 @@
 //! every decision is explained by [`why`]. A model lies in a preset file (`data/typologies/`),
 //! in a project property or in the user library, so a user opens, changes and saves it.
 
+use super::names::Text;
 use super::program::{Access, Floor, Light, Program, Space};
 use super::rules::{self, RuleSet};
-use super::names::Text;
 use super::RoomKind;
 use serde_json::{json, Map, Value as J};
 
@@ -36,7 +36,10 @@ pub enum Num {
 impl Num {
     fn parse(v: &J, at: &str, errs: &mut Vec<String>) -> Option<Num> {
         let n = match v {
-            J::Number(n) => n.as_f64().filter(|x| x.is_finite() && *x >= 0.0).map(Num::Lit),
+            J::Number(n) => n
+                .as_f64()
+                .filter(|x| x.is_finite() && *x >= 0.0)
+                .map(Num::Lit),
             J::Object(o) => o
                 .get("rule")
                 .and_then(J::as_str)
@@ -45,7 +48,9 @@ impl Num {
             _ => None,
         };
         if n.is_none() {
-            errs.push(format!("{at}: a number >= 0, or {{rule: <id of a rule with a default>}}"));
+            errs.push(format!(
+                "{at}: a number >= 0, or {{rule: <id of a rule with a default>}}"
+            ));
         }
         n
     }
@@ -85,11 +90,17 @@ pub enum Pressure {
 }
 
 impl Pressure {
-    const ALL: [(&'static str, Pressure); 3] =
-        [("neutral", Pressure::Neutral), ("positive", Pressure::Positive), ("negative", Pressure::Negative)];
+    const ALL: [(&'static str, Pressure); 3] = [
+        ("neutral", Pressure::Neutral),
+        ("positive", Pressure::Positive),
+        ("negative", Pressure::Negative),
+    ];
 
     pub fn name(self) -> &'static str {
-        Self::ALL.iter().find(|x| x.1 == self).map_or("neutral", |x| x.0)
+        Self::ALL
+            .iter()
+            .find(|x| x.1 == self)
+            .map_or("neutral", |x| x.0)
     }
 }
 
@@ -122,7 +133,16 @@ impl Demand {
             }
             return d;
         };
-        let known = ["ach", "supply_m3h_m2", "pressure", "cooling_w_m2", "power_w_m2", "backup_power", "water_l_day", "media"];
+        let known = [
+            "ach",
+            "supply_m3h_m2",
+            "pressure",
+            "cooling_w_m2",
+            "power_w_m2",
+            "backup_power",
+            "water_l_day",
+            "media",
+        ];
         for k in o.keys().filter(|k| !known.contains(&k.as_str())) {
             errs.push(format!("{at}.{k}: unknown field; use {}", known.join(", ")));
         }
@@ -154,7 +174,10 @@ impl Demand {
             }
         };
         if let Some(a) = v["media"].as_array() {
-            d.media = a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect();
+            d.media = a
+                .iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect();
         } else if !v["media"].is_null() {
             errs.push(format!("{at}.media: a list of names"));
         }
@@ -202,12 +225,15 @@ pub enum Level {
 impl Level {
     fn parse(v: &J) -> Option<Level> {
         match v {
-            J::String(s) if s.starts_with("below:") => {
-                s["below:".len()..].parse::<u32>().ok().filter(|n| *n >= 1).map(Level::Below)
-            }
-            J::Number(n) if n.as_i64().is_some_and(|x| x < 0) => {
-                n.as_i64().and_then(|x| u32::try_from(-x).ok()).map(Level::Below)
-            }
+            J::String(s) if s.starts_with("below:") => s["below:".len()..]
+                .parse::<u32>()
+                .ok()
+                .filter(|n| *n >= 1)
+                .map(Level::Below),
+            J::Number(n) if n.as_i64().is_some_and(|x| x < 0) => n
+                .as_i64()
+                .and_then(|x| u32::try_from(-x).ok())
+                .map(Level::Below),
             x => Floor::parse(x).map(Level::Up),
         }
     }
@@ -298,7 +324,11 @@ impl TSpace {
     /// The count: the rule's value under `rs` when the space follows one.
     pub fn count_in(&self, rs: Option<&RuleSet>) -> u32 {
         match (&self.count_num, rs) {
-            (Some(n), Some(rs)) => n.get(rs).round().clamp(0.0, f64::from(super::limits::MAX_ROOM_COUNT)) as u32,
+            (Some(n), Some(rs)) => {
+                n.get(rs)
+                    .round()
+                    .clamp(0.0, f64::from(super::limits::MAX_ROOM_COUNT)) as u32
+            }
             _ => self.count,
         }
     }
@@ -385,28 +415,48 @@ pub struct PlantLine {
 pub enum Qty {
     /// `from` is one of [`QTY_SOURCES`]; `cooling_water_m3h` is the water flow that carries
     /// the cooling load at the rule `typology.plant.delta_t`.
-    Of { from: String, share: f64 },
+    Of {
+        from: String,
+        share: f64,
+    },
     Fixed(f64),
 }
 
-pub const QTY_SOURCES: [&str; 6] = ["cooling_kw", "power_kw", "backup_kw", "air_m3h", "water_m3h", "cooling_water_m3h"];
+pub const QTY_SOURCES: [&str; 6] = [
+    "cooling_kw",
+    "power_kw",
+    "backup_kw",
+    "air_m3h",
+    "water_m3h",
+    "cooling_water_m3h",
+];
 
 impl Qty {
     fn parse(v: &J, at: &str, errs: &mut Vec<String>) -> Option<Qty> {
         match v {
             J::Null => None,
-            J::Number(n) => n.as_f64().filter(|x| *x > 0.0 && x.is_finite()).map(Qty::Fixed).or_else(|| {
-                errs.push(format!("{at}: a positive number"));
-                None
-            }),
+            J::Number(n) => n
+                .as_f64()
+                .filter(|x| *x > 0.0 && x.is_finite())
+                .map(Qty::Fixed)
+                .or_else(|| {
+                    errs.push(format!("{at}: a positive number"));
+                    None
+                }),
             J::Object(_) => {
                 let from = v["from"].as_str().unwrap_or_default();
                 let share = v["share"].as_f64().unwrap_or(1.0);
                 if !QTY_SOURCES.contains(&from) || !(share > 0.0 && share <= 10.0) {
-                    errs.push(format!("{at}: {{from: one of {}, share: 0..10}}", QTY_SOURCES.join(", ")));
+                    errs.push(format!(
+                        "{at}: {{from: one of {}, share: 0..10}}",
+                        QTY_SOURCES.join(", ")
+                    ));
                     return None;
                 }
-                Some(Qty::Of { from: from.to_string(), share })
+                Some(Qty::Of {
+                    from: from.to_string(),
+                    share,
+                })
             }
             _ => {
                 errs.push(format!("{at}: a number or {{from, share}}"));
@@ -457,14 +507,18 @@ fn weights(v: &J, at: &str, errs: &mut Vec<String>) -> Vec<(String, f64)> {
             for (j, x) in a.iter().enumerate() {
                 let w = match x {
                     J::String(s) => Some((s.clone(), 1.0)),
-                    J::Object(m) => m
-                        .get("ref")
-                        .and_then(J::as_str)
-                        .map(|s| (s.to_string(), m.get("weight").and_then(J::as_f64).unwrap_or(1.0))),
+                    J::Object(m) => m.get("ref").and_then(J::as_str).map(|s| {
+                        (
+                            s.to_string(),
+                            m.get("weight").and_then(J::as_f64).unwrap_or(1.0),
+                        )
+                    }),
                     _ => None,
                 };
                 match w {
-                    Some((s, w)) if w.is_finite() && (0.0..=rules::MAX_WEIGHT).contains(&w) => out.push((s, w)),
+                    Some((s, w)) if w.is_finite() && (0.0..=rules::MAX_WEIGHT).contains(&w) => {
+                        out.push((s, w))
+                    }
                     _ => errs.push(format!("{at}[{j}]: a class, or {{ref, weight}}")),
                 }
             }
@@ -475,7 +529,11 @@ fn weights(v: &J, at: &str, errs: &mut Vec<String>) -> Vec<(String, f64)> {
 }
 
 fn weights_json(w: &[(String, f64)]) -> J {
-    J::Array(w.iter().map(|(r, x)| json!({ "ref": r, "weight": x })).collect())
+    J::Array(
+        w.iter()
+            .map(|(r, x)| json!({ "ref": r, "weight": x }))
+            .collect(),
+    )
 }
 
 fn parse_space(i: usize, r: &J, errs: &mut Vec<String>) -> Option<TSpace> {
@@ -485,8 +543,23 @@ fn parse_space(i: usize, r: &J, errs: &mut Vec<String>) -> Option<TSpace> {
         return None;
     };
     let known = [
-        "class", "kind", "name", "area", "count", "level", "light", "height_min", "access", "adjacent_to", "zone", "demand",
-        "occupancy_m2", "live_load_kpa", "tags", "periodic", "beds",
+        "class",
+        "kind",
+        "name",
+        "area",
+        "count",
+        "level",
+        "light",
+        "height_min",
+        "access",
+        "adjacent_to",
+        "zone",
+        "demand",
+        "occupancy_m2",
+        "live_load_kpa",
+        "tags",
+        "periodic",
+        "beds",
     ];
     for k in o.keys().filter(|k| !known.contains(&k.as_str())) {
         errs.push(format!("{at}.{k}: unknown field; use {}", known.join(", ")));
@@ -498,21 +571,31 @@ fn parse_space(i: usize, r: &J, errs: &mut Vec<String>) -> Option<TSpace> {
             for t in a {
                 match t.as_str().and_then(super::RoomTags::parse) {
                     Some(x) => tags = tags.with(x),
-                    None => errs.push(format!("{at}.tags: one of {}", super::RoomTags::IDS.join(", "))),
+                    None => errs.push(format!(
+                        "{at}.tags: one of {}",
+                        super::RoomTags::IDS.join(", ")
+                    )),
                 }
             }
         }
         _ => errs.push(format!("{at}.tags: a list")),
     }
     let n0 = errs.len();
-    let class = r["class"].as_str().filter(|c| !c.is_empty() && c.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_'));
+    let class = r["class"].as_str().filter(|c| {
+        !c.is_empty()
+            && c.chars()
+                .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_')
+    });
     if class.is_none() {
         errs.push(format!("{at}.class: lowercase letters, digits and _"));
     }
     let k = r["kind"].as_str().unwrap_or_default();
     let kind = RoomKind::parse(k).filter(|k| *k != RoomKind::Hall);
     if kind.is_none() {
-        errs.push(format!("{at}.kind: the layout kind, one of {}", RoomKind::ASKED.join(", ")));
+        errs.push(format!(
+            "{at}.kind: the layout kind, one of {}",
+            RoomKind::ASKED.join(", ")
+        ));
     }
     let name = text(&r["name"], &format!("{at}.name"), errs).map(|n| match kind {
         Some(k) => n.of_kind(k),
@@ -522,12 +605,18 @@ fn parse_space(i: usize, r: &J, errs: &mut Vec<String>) -> Option<TSpace> {
     let area = match &r["area"] {
         J::Number(n) => n.as_f64().map(|a| (a, a)),
         J::Array(a) if a.len() == 2 => a[0].as_f64().zip(a[1].as_f64()),
-        J::Object(m) => m.get("min").and_then(J::as_f64).zip(m.get("max").and_then(J::as_f64)),
+        J::Object(m) => m
+            .get("min")
+            .and_then(J::as_f64)
+            .zip(m.get("max").and_then(J::as_f64)),
         _ => None,
     }
     .filter(|a| a.0 <= a.1 && lim.contains(a.0) && lim.contains(a.1));
     if area.is_none() {
-        errs.push(format!("{at}.area: m2 in {}, a number or {{min, max}}", lim.range()));
+        errs.push(format!(
+            "{at}.area: m2 in {}, a number or {{min, max}}",
+            lim.range()
+        ));
     }
     let mut count_num = None;
     let count = match &r["count"] {
@@ -538,33 +627,59 @@ fn parse_space(i: usize, r: &J, errs: &mut Vec<String>) -> Option<TSpace> {
                 Num::Lit(x) => *x,
             };
             count_num = Some(n);
-            d.round().clamp(0.0, f64::from(super::limits::MAX_ROOM_COUNT)) as u32
+            d.round()
+                .clamp(0.0, f64::from(super::limits::MAX_ROOM_COUNT)) as u32
         }),
-        c => c.as_u64().filter(|c| *c <= u64::from(super::limits::MAX_ROOM_COUNT)).map(|c| c as u32),
+        c => c
+            .as_u64()
+            .filter(|c| *c <= u64::from(super::limits::MAX_ROOM_COUNT))
+            .map(|c| c as u32),
     };
     if count.is_none() {
-        errs.push(format!("{at}.count: a whole number 0..{}", super::limits::MAX_ROOM_COUNT));
+        errs.push(format!(
+            "{at}.count: a whole number 0..{}",
+            super::limits::MAX_ROOM_COUNT
+        ));
     }
     let level = match &r["level"] {
         J::Null => Some(Level::Up(Floor::Typical)),
         v => Level::parse(v),
     };
     if level.is_none() {
-        errs.push(format!("{at}.level: ground, typical, any, single, a storey number, or below:<n>"));
+        errs.push(format!(
+            "{at}.level: ground, typical, any, single, a storey number, or below:<n>"
+        ));
     }
     let light = match &r["light"] {
-        J::Null => kind.map(|k| if k.habitable() { Light::Window } else { Light::None }),
+        J::Null => kind.map(|k| {
+            if k.habitable() {
+                Light::Window
+            } else {
+                Light::None
+            }
+        }),
         J::String(s) if s == "none" => Some(Light::None),
         J::String(s) if s == "window" => Some(Light::Window),
-        J::Object(m) => m.get("daylight_share").and_then(J::as_f64).filter(|x| (0.0..=1.0).contains(x)).map(Light::Share),
+        J::Object(m) => m
+            .get("daylight_share")
+            .and_then(J::as_f64)
+            .filter(|x| (0.0..=1.0).contains(x))
+            .map(Light::Share),
         _ => None,
     };
     if light.is_none() {
-        errs.push(format!("{at}.light: none, window or {{daylight_share: 0..1}}"));
+        errs.push(format!(
+            "{at}.light: none, window or {{daylight_share: 0..1}}"
+        ));
     }
     let height_min = r["height_min"].as_f64();
-    if !r["height_min"].is_null() && !height_min.is_some_and(|h| super::limits::FLOOR_HEIGHT.contains(h)) {
-        errs.push(format!("{at}.height_min: m in {}", super::limits::FLOOR_HEIGHT.range()));
+    if !r["height_min"].is_null()
+        && !height_min.is_some_and(|h| super::limits::FLOOR_HEIGHT.contains(h))
+    {
+        errs.push(format!(
+            "{at}.height_min: m in {}",
+            super::limits::FLOOR_HEIGHT.range()
+        ));
     }
     let access = match r["access"].as_str() {
         None if r["access"].is_null() => Some(Access::Public),
@@ -601,7 +716,9 @@ fn parse_space(i: usize, r: &J, errs: &mut Vec<String>) -> Option<TSpace> {
         tags,
         count_num,
         periodic: r["periodic"].as_str().map(str::to_string),
-        beds: r["beds"].as_u64().map_or(0, |b| b.min(u64::from(u8::MAX)) as u32),
+        beds: r["beds"]
+            .as_u64()
+            .map_or(0, |b| b.min(u64::from(u8::MAX)) as u32),
     })
 }
 
@@ -612,7 +729,18 @@ impl Model {
         let Some(o) = v.as_object() else {
             return Err(vec!["model: an object".into()]);
         };
-        let known = ["title", "spaces", "zones", "egress", "structure", "below", "plant", "spare", "periodic", "units"];
+        let known = [
+            "title",
+            "spaces",
+            "zones",
+            "egress",
+            "structure",
+            "below",
+            "plant",
+            "spare",
+            "periodic",
+            "units",
+        ];
         for k in o.keys().filter(|k| !known.contains(&k.as_str())) {
             errs.push(format!("{k}: unknown field; use {}", known.join(", ")));
         }
@@ -620,7 +748,11 @@ impl Model {
         if list.is_empty() || list.len() > MAX_SPACES {
             errs.push(format!("spaces: 1..{MAX_SPACES} lines"));
         }
-        let spaces: Vec<TSpace> = list.iter().enumerate().filter_map(|(i, r)| parse_space(i, r, &mut errs)).collect();
+        let spaces: Vec<TSpace> = list
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| parse_space(i, r, &mut errs))
+            .collect();
         let mut zones = vec![];
         match &v["zones"] {
             J::Null => {}
@@ -632,9 +764,14 @@ impl Model {
                         errs.push(format!("{at}.id: a handle"));
                     }
                     let name = text(&z["name"], &format!("{at}.name"), &mut errs);
-                    let adjacent_to = weights(&z["adjacent_to"], &format!("{at}.adjacent_to"), &mut errs);
+                    let adjacent_to =
+                        weights(&z["adjacent_to"], &format!("{at}.adjacent_to"), &mut errs);
                     if let (Some(id), Some(name)) = (id, name) {
-                        zones.push(Zone { id: id.to_string(), name, adjacent_to });
+                        zones.push(Zone {
+                            id: id.to_string(),
+                            name,
+                            adjacent_to,
+                        });
                     }
                 }
             }
@@ -649,26 +786,46 @@ impl Model {
             if exits_min.is_none() {
                 errs.push("egress.exits_min: 1..8".into());
             }
-            Egress { exits_min: exits_min.unwrap_or(1) }
+            Egress {
+                exits_min: exits_min.unwrap_or(1),
+            }
         };
-        let structure = Structure { live_load_kpa: Num::opt(&v["structure"]["live_load_kpa"], "structure.live_load_kpa", &mut errs) };
+        let structure = Structure {
+            live_load_kpa: Num::opt(
+                &v["structure"]["live_load_kpa"],
+                "structure.live_load_kpa",
+                &mut errs,
+            ),
+        };
         let below = match &v["below"] {
             J::Null => None,
             b => {
                 let mut levels = vec![];
-                for (i, l) in b["levels"].as_array().cloned().unwrap_or_default().iter().enumerate() {
+                for (i, l) in b["levels"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+                    .iter()
+                    .enumerate()
+                {
                     let at = format!("below.levels[{i}]");
                     let name = text(&l["name"], &format!("{at}.name"), &mut errs);
                     let fill = l["fill"].as_str().filter(|s| !s.is_empty());
                     if fill.is_none() {
-                        errs.push(format!("{at}.fill: the class of the space that takes the rest of the level"));
+                        errs.push(format!(
+                            "{at}.fill: the class of the space that takes the rest of the level"
+                        ));
                     }
                     let corridor = match &l["corridor"] {
                         J::Null => None,
                         c => text(c, &format!("{at}.corridor"), &mut errs),
                     };
                     if let (Some(name), Some(fill)) = (name, fill) {
-                        levels.push(BelowLevel { name, fill: fill.to_string(), corridor });
+                        levels.push(BelowLevel {
+                            name,
+                            fill: fill.to_string(),
+                            corridor,
+                        });
                     }
                 }
                 let max = super::limits::max_basements() as usize;
@@ -679,53 +836,109 @@ impl Model {
                 if height.is_some_and(|h| !(2.5..=12.0).contains(&h)) {
                     errs.push("below.height: 2.5..12 m".to_string());
                 }
-                Some(Below { levels, retaining: b["retaining"].as_bool().unwrap_or(true), height })
+                Some(Below {
+                    levels,
+                    retaining: b["retaining"].as_bool().unwrap_or(true),
+                    height,
+                })
             }
         };
         let mut plant = vec![];
-        for (i, pl) in v["plant"].as_array().cloned().unwrap_or_default().iter().enumerate() {
+        for (i, pl) in v["plant"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .enumerate()
+        {
             let at = format!("plant[{i}]");
-            let kind = pl["kind"].as_str().filter(|k| ["boiler_house", "pumping_station", "water_treatment", "process_line"].contains(k));
+            let kind = pl["kind"].as_str().filter(|k| {
+                [
+                    "boiler_house",
+                    "pumping_station",
+                    "water_treatment",
+                    "process_line",
+                ]
+                .contains(k)
+            });
             if kind.is_none() {
-                errs.push(format!("{at}.kind: boiler_house, pumping_station, water_treatment or process_line"));
+                errs.push(format!(
+                    "{at}.kind: boiler_house, pumping_station, water_treatment or process_line"
+                ));
             }
             let duty_kw = Qty::parse(&pl["duty_kw"], &format!("{at}.duty_kw"), &mut errs);
             let flow_m3h = Qty::parse(&pl["flow_m3h"], &format!("{at}.flow_m3h"), &mut errs);
             let units = pl["units"].as_u64().map(|n| n as u32);
             if let Some(kind) = kind {
-                plant.push(PlantLine { kind: kind.to_string(), duty_kw, flow_m3h, head_m: pl["head_m"].as_f64(), units });
+                plant.push(PlantLine {
+                    kind: kind.to_string(),
+                    duty_kw,
+                    flow_m3h,
+                    head_m: pl["head_m"].as_f64(),
+                    units,
+                });
             }
         }
         let spare = match &v["spare"] {
             J::Null => None,
             sp => {
-                let kind = sp["kind"].as_str().and_then(RoomKind::parse).filter(|k| *k != RoomKind::Hall);
-                let grow = sp["grow_share"].as_f64().filter(|x| (0.0..=1.0).contains(x));
+                let kind = sp["kind"]
+                    .as_str()
+                    .and_then(RoomKind::parse)
+                    .filter(|k| *k != RoomKind::Hall);
+                let grow = sp["grow_share"]
+                    .as_f64()
+                    .filter(|x| (0.0..=1.0).contains(x));
                 let name = text(&sp["name"], "spare.name", &mut errs);
                 if kind.is_none() || grow.is_none() {
                     errs.push("spare: {grow_share: 0..1, kind: a room kind, name}".into());
                 }
                 match (kind, grow, name) {
-                    (Some(kind), Some(grow_share), Some(name)) => Some(super::programme::Spare { grow_share, kind, name }),
+                    (Some(kind), Some(grow_share), Some(name)) => Some(super::programme::Spare {
+                        grow_share,
+                        kind,
+                        name,
+                    }),
                     _ => None,
                 }
             }
         };
         let mut units = vec![];
-        for (i, x) in v["units"].as_array().cloned().unwrap_or_default().iter().enumerate() {
+        for (i, x) in v["units"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .enumerate()
+        {
             let at = format!("units[{i}]");
             let name = text(&x["name"], &format!("{at}.name"), &mut errs);
             let count = Num::parse(&x["count"], &format!("{at}.count"), &mut errs);
             let mut rooms = vec![];
-            for (j, r) in x["rooms"].as_array().cloned().unwrap_or_default().iter().enumerate() {
+            for (j, r) in x["rooms"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .iter()
+                .enumerate()
+            {
                 let at = format!("{at}.rooms[{j}]");
                 let kind = r["kind"].as_str().and_then(RoomKind::parse);
                 let area = Num::parse(&r["area"], &format!("{at}.area"), &mut errs);
                 let n = r["count"].as_u64().unwrap_or(1) as u32;
-                let name = if r["name"].is_null() { None } else { text(&r["name"], &format!("{at}.name"), &mut errs) };
+                let name = if r["name"].is_null() {
+                    None
+                } else {
+                    text(&r["name"], &format!("{at}.name"), &mut errs)
+                };
                 let name = name.zip(kind).map(|(n, k)| n.of_kind(k));
                 match (kind, area) {
-                    (Some(kind), Some(area)) if n >= 1 => rooms.push(UnitRoom { kind, area, count: n, name }),
+                    (Some(kind), Some(area)) if n >= 1 => rooms.push(UnitRoom {
+                        kind,
+                        area,
+                        count: n,
+                        name,
+                    }),
                     _ => errs.push(format!("{at}: {{kind, area, count >= 1, name?}}")),
                 }
             }
@@ -737,16 +950,34 @@ impl Model {
             }
         }
         let mut periodic = vec![];
-        for (i, x) in v["periodic"].as_array().cloned().unwrap_or_default().iter().enumerate() {
+        for (i, x) in v["periodic"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .enumerate()
+        {
             let at = format!("periodic[{i}]");
             let id = x["id"].as_str().filter(|s| !s.is_empty());
-            let at_k: Vec<usize> = x["at"].as_array().map(|a| a.iter().filter_map(|n| n.as_u64().map(|n| n as usize)).collect()).unwrap_or_default();
+            let at_k: Vec<usize> = x["at"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|n| n.as_u64().map(|n| n as usize))
+                        .collect()
+                })
+                .unwrap_or_default();
             let every = Num::parse(&x["every"], &format!("{at}.every"), &mut errs);
             if id.is_none() {
                 errs.push(format!("{at}.id: the handle spaces name in `periodic`"));
             }
             if let (Some(id), Some(every)) = (id, every) {
-                periodic.push(Periodic { id: id.to_string(), every, at: at_k, replaces: x["replaces"].as_bool().unwrap_or(false) });
+                periodic.push(Periodic {
+                    id: id.to_string(),
+                    every,
+                    at: at_k,
+                    replaces: x["replaces"].as_bool().unwrap_or(false),
+                });
             }
         }
         let title = match &v["title"] {
@@ -782,7 +1013,10 @@ impl Model {
                 errs.push(format!("spaces[{i}].class: '{}' twice", s.class));
             }
             if self.spaces[..i].iter().any(|o| o.name.en == s.name.en) {
-                errs.push(format!("spaces[{i}].name: '{}' twice; the demands find a room by its name", s.name.en));
+                errs.push(format!(
+                    "spaces[{i}].name: '{}' twice; the demands find a room by its name",
+                    s.name.en
+                ));
             }
             if let Some(z) = &s.zone {
                 if !self.zones.iter().any(|x| &x.id == z) {
@@ -790,9 +1024,12 @@ impl Model {
                 }
             }
             for (r, _) in &s.adjacent_to {
-                let kind_word = RoomKind::parse(r).is_some() || r == "corridor" || r == "stair" || r == "lift";
+                let kind_word =
+                    RoomKind::parse(r).is_some() || r == "corridor" || r == "stair" || r == "lift";
                 if !kind_word && !self.spaces.iter().any(|o| &o.class == r) {
-                    errs.push(format!("spaces[{i}].adjacent_to: '{r}' is neither a class nor a kind"));
+                    errs.push(format!(
+                        "spaces[{i}].adjacent_to: '{r}' is neither a class nor a kind"
+                    ));
                 }
             }
             if let Some(p) = &s.periodic {
@@ -801,11 +1038,19 @@ impl Model {
                 }
             }
             if matches!(s.level, Level::Below(_)) && self.below.is_none() {
-                errs.push(format!("spaces[{i}].level: below ground, but the model has no `below`"));
+                errs.push(format!(
+                    "spaces[{i}].level: below ground, but the model has no `below`"
+                ));
             }
             if let Level::Below(n) = s.level {
-                if self.below.as_ref().is_some_and(|b| n as usize > b.levels.len()) {
-                    errs.push(format!("spaces[{i}].level: below:{n}, but the model has fewer levels below"));
+                if self
+                    .below
+                    .as_ref()
+                    .is_some_and(|b| n as usize > b.levels.len())
+                {
+                    errs.push(format!(
+                        "spaces[{i}].level: below:{n}, but the model has fewer levels below"
+                    ));
                 }
             }
         }
@@ -846,7 +1091,11 @@ impl Model {
                 o.insert("class".into(), json!(s.class));
                 o.insert("kind".into(), json!(s.kind.key()));
                 o.insert("name".into(), Text::to_json(&s.name));
-                let area = if s.area.0 == s.area.1 { json!(s.area.0) } else { json!({"min": s.area.0, "max": s.area.1}) };
+                let area = if s.area.0 == s.area.1 {
+                    json!(s.area.0)
+                } else {
+                    json!({"min": s.area.0, "max": s.area.1})
+                };
                 o.insert("area".into(), area);
                 match &s.count_num {
                     Some(n) => o.insert("count".into(), n.to_json()),
@@ -885,7 +1134,11 @@ impl Model {
                     o.insert("live_load_kpa".into(), n.to_json());
                 }
                 if !s.tags.is_empty() {
-                    let ids: Vec<&str> = super::RoomTags::IDS.iter().copied().filter(|i| super::RoomTags::parse(i).is_some_and(|t| s.tags.meets(t))).collect();
+                    let ids: Vec<&str> = super::RoomTags::IDS
+                        .iter()
+                        .copied()
+                        .filter(|i| super::RoomTags::parse(i).is_some_and(|t| s.tags.meets(t)))
+                        .collect();
                     o.insert("tags".into(), json!(ids));
                 }
                 J::Object(o)
@@ -902,10 +1155,7 @@ impl Model {
         }
         o.insert("spaces".into(), J::Array(spaces));
         o.insert("zones".into(), J::Array(zones));
-        o.insert(
-            "egress".into(),
-            json!({"exits_min": self.egress.exits_min}),
-        );
+        o.insert("egress".into(), json!({"exits_min": self.egress.exits_min}));
         if let Some(n) = &self.structure.live_load_kpa {
             o.insert("structure".into(), json!({ "live_load_kpa": n.to_json() }));
         }
@@ -958,7 +1208,8 @@ impl Model {
                 .periodic
                 .iter()
                 .map(|p| {
-                    let mut j = json!({"id": p.id, "every": p.every.to_json(), "replaces": p.replaces});
+                    let mut j =
+                        json!({"id": p.id, "every": p.every.to_json(), "replaces": p.replaces});
                     if !p.at.is_empty() {
                         j["at"] = json!(p.at);
                     }
@@ -999,7 +1250,9 @@ impl Model {
 
     /// The space of a room by the layout kind and the name the plan gave it, in any language.
     pub fn of(&self, kind: RoomKind, name: &str) -> Option<&TSpace> {
-        self.spaces.iter().find(|s| s.kind == kind && s.name.names(name))
+        self.spaces
+            .iter()
+            .find(|s| s.kind == kind && s.name.names(name))
     }
 
     /// The names translated under the model's id (zones under `<id>.zone`), set once it is known.
@@ -1011,7 +1264,10 @@ impl Model {
         self.zones.iter_mut().for_each(|x| sc(&mut x.name, &z));
         for u in &mut self.units {
             sc(&mut u.name, id);
-            u.rooms.iter_mut().filter_map(|r| r.name.as_mut()).for_each(|n| sc(n, id));
+            u.rooms
+                .iter_mut()
+                .filter_map(|r| r.name.as_mut())
+                .for_each(|n| sc(n, id));
         }
         if let Some(b) = &mut self.below {
             for l in &mut b.levels {
@@ -1036,12 +1292,23 @@ impl Model {
     /// storeys' spaces are left out, they go on their own storeys.
     pub fn program_with(&self, rs: Option<&RuleSet>) -> Program {
         let mut spaces = vec![];
-        for s in self.spaces.iter().filter(|s| matches!(s.level, Level::Up(_)) && s.periodic.is_none()) {
+        for s in self
+            .spaces
+            .iter()
+            .filter(|s| matches!(s.level, Level::Up(_)) && s.periodic.is_none())
+        {
             let Level::Up(floor) = s.level else { continue };
             let mut adjacent_to = s.adjacent_to.clone();
-            let zone = s.zone.as_ref().and_then(|z| self.zones.iter().find(|x| &x.id == z));
+            let zone = s
+                .zone
+                .as_ref()
+                .and_then(|z| self.zones.iter().find(|x| &x.id == z));
             for (other, w) in zone.iter().flat_map(|z| z.adjacent_to.iter()) {
-                for t in self.spaces.iter().filter(|t| t.zone.as_ref() == Some(other) && t.class != s.class) {
+                for t in self
+                    .spaces
+                    .iter()
+                    .filter(|t| t.zone.as_ref() == Some(other) && t.class != s.class)
+                {
                     if !adjacent_to.iter().any(|a| a.0 == t.class) {
                         adjacent_to.push((t.class.clone(), *w));
                     }
@@ -1083,10 +1350,10 @@ impl Model {
                         .iter()
                         .flat_map(|r| {
                             let one = super::RoomReq {
-                                name: r
-                                    .name
-                                    .as_ref()
-                                    .map_or_else(|| super::names::kind_name(r.kind, lang).to_string(), |n| n.get(lang)),
+                                name: r.name.as_ref().map_or_else(
+                                    || super::names::kind_name(r.kind, lang).to_string(),
+                                    |n| n.get(lang),
+                                ),
                                 kind: r.kind,
                                 area: r.area.get(rs),
                                 count: 1,
@@ -1118,7 +1385,13 @@ impl Model {
     pub fn ground_clear(&self) -> Option<f64> {
         self.spaces
             .iter()
-            .filter(|s| s.periodic.is_none() && matches!(s.level, Level::Up(Floor::Ground) | Level::Up(Floor::Level(0))))
+            .filter(|s| {
+                s.periodic.is_none()
+                    && matches!(
+                        s.level,
+                        Level::Up(Floor::Ground) | Level::Up(Floor::Level(0))
+                    )
+            })
             .filter_map(|s| s.height_min)
             .reduce(f64::max)
     }
@@ -1126,17 +1399,36 @@ impl Model {
     /// How many storeys of a building the space repeats on.
     pub fn storeys_of(&self, s: &TSpace, floors: u32, basements: u32, rs: &RuleSet) -> u32 {
         match &s.periodic {
-            Some(id) => (0..floors as usize).filter(|k| self.is_periodic(id, *k, floors, rs)).count() as u32,
+            Some(id) => (0..floors as usize)
+                .filter(|k| self.is_periodic(id, *k, floors, rs))
+                .count() as u32,
             None => s.level.storeys(floors, basements),
         }
     }
 
     /// The rooms of storey `k` when it is a periodic one: the typical rooms `typical` plus the
     /// periodic spaces, or the periodic spaces alone when the storey replaces them.
-    pub fn periodic_rooms(&self, k: usize, floors: u32, lang: &str, rs: &RuleSet, typical: &[super::RoomReq]) -> Option<Vec<super::RoomReq>> {
-        let p = self.periodic.iter().find(|p| self.is_periodic(&p.id, k, floors, rs))?;
+    pub fn periodic_rooms(
+        &self,
+        k: usize,
+        floors: u32,
+        lang: &str,
+        rs: &RuleSet,
+        typical: &[super::RoomReq],
+    ) -> Option<Vec<super::RoomReq>> {
+        let p = self
+            .periodic
+            .iter()
+            .find(|p| self.is_periodic(&p.id, k, floors, rs))?;
         let mut out: Vec<super::RoomReq> = if p.replaces { vec![] } else { typical.to_vec() };
-        out.extend(self.spaces.iter().filter(|s| s.periodic.as_deref() == Some(p.id.as_str()) && s.count_in(Some(rs)) > 0).map(|s| s.req(lang, rs)));
+        out.extend(
+            self.spaces
+                .iter()
+                .filter(|s| {
+                    s.periodic.as_deref() == Some(p.id.as_str()) && s.count_in(Some(rs)) > 0
+                })
+                .map(|s| s.req(lang, rs)),
+        );
         Some(out)
     }
 
@@ -1145,13 +1437,25 @@ impl Model {
         self.spaces
             .iter()
             .filter(|s| !s.tags.is_empty())
-            .flat_map(|s| [(s.kind, s.name.en.clone(), s.tags), (s.kind, s.name.get(lang), s.tags)])
+            .flat_map(|s| {
+                [
+                    (s.kind, s.name.en.clone(), s.tags),
+                    (s.kind, s.name.get(lang), s.tags),
+                ]
+            })
             .collect()
     }
 
     /// Supply and extract air of a room this model describes, m3/h; `None` for a room it
     /// states no air for, which the generic rates serve.
-    pub fn air(&self, kind: RoomKind, name: &str, area: f64, clear: f64, rs: &RuleSet) -> Option<(f64, f64)> {
+    pub fn air(
+        &self,
+        kind: RoomKind,
+        name: &str,
+        area: f64,
+        clear: f64,
+        rs: &RuleSet,
+    ) -> Option<(f64, f64)> {
         let d = &self.of(kind, name)?.demand;
         if d.ach.is_none() && d.supply_m3h_m2.is_none() {
             return None;
@@ -1161,8 +1465,18 @@ impl Model {
 
     /// The loads of the whole building: every space, its rooms repeated on the storeys it
     /// belongs on.
-    pub fn schedule(&self, floors: u32, basements: u32, clear: f64, lang: &str, rs: &RuleSet) -> Schedule {
-        let (cool_k, power_k) = (rs.get("typology.cooling.scale"), rs.get("typology.power.scale"));
+    pub fn schedule(
+        &self,
+        floors: u32,
+        basements: u32,
+        clear: f64,
+        lang: &str,
+        rs: &RuleSet,
+    ) -> Schedule {
+        let (cool_k, power_k) = (
+            rs.get("typology.cooling.scale"),
+            rs.get("typology.power.scale"),
+        );
         let rows = self
             .spaces
             .iter()
@@ -1174,9 +1488,14 @@ impl Model {
                 let area = s.target_area() * f64::from(rooms);
                 let one = air_of(&s.demand, s.target_area(), clear, rs);
                 let n = f64::from(rooms);
-                let per_m2 = |x: &Option<Num>, k: f64| x.as_ref().map_or(0.0, |x| x.get(rs) * k * area / 1000.0);
+                let per_m2 = |x: &Option<Num>, k: f64| {
+                    x.as_ref().map_or(0.0, |x| x.get(rs) * k * area / 1000.0)
+                };
                 let power_kw = per_m2(&s.demand.power_w_m2, power_k);
-                let ppl = s.occupancy_m2.as_ref().map_or(0.0, |o| (area / o.get(rs).max(f64::EPSILON)).floor());
+                let ppl = s
+                    .occupancy_m2
+                    .as_ref()
+                    .map_or(0.0, |o| (area / o.get(rs).max(f64::EPSILON)).floor());
                 Some(Row {
                     class: s.class.clone(),
                     name: s.display(lang).to_string(),
@@ -1187,10 +1506,18 @@ impl Model {
                     cooling_kw: per_m2(&s.demand.cooling_w_m2, cool_k),
                     power_kw,
                     backup_kw: if s.demand.backup_power { power_kw } else { 0.0 },
-                    water_m3d: s.demand.water_l_day.as_ref().map_or(0.0, |w| w.get(rs) * n / 1000.0),
+                    water_m3d: s
+                        .demand
+                        .water_l_day
+                        .as_ref()
+                        .map_or(0.0, |w| w.get(rs) * n / 1000.0),
                     persons: ppl,
                     beds: f64::from(s.beds) * n,
-                    live_load_kpa: s.live_load_kpa.as_ref().or(self.structure.live_load_kpa.as_ref()).map_or(0.0, |x| x.get(rs)),
+                    live_load_kpa: s
+                        .live_load_kpa
+                        .as_ref()
+                        .or(self.structure.live_load_kpa.as_ref())
+                        .map_or(0.0, |x| x.get(rs)),
                     below: matches!(s.level, Level::Below(_)),
                 })
             })
@@ -1202,13 +1529,22 @@ impl Model {
     /// ground, that this model describes, with its real plan area.
     pub fn schedule_built(&self, p: &super::GProject, spec: &super::ProjectSpec) -> Schedule {
         let rs = &spec.rules;
-        let (cool_k, power_k) = (rs.get("typology.cooling.scale"), rs.get("typology.power.scale"));
+        let (cool_k, power_k) = (
+            rs.get("typology.cooling.scale"),
+            rs.get("typology.power.scale"),
+        );
         let mut rows: Vec<Row> = vec![];
-        let tiers = p.storeys.iter().map(|s| (s, false)).chain(p.basements.iter().map(|s| (s, true)));
+        let tiers = p
+            .storeys
+            .iter()
+            .map(|s| (s, false))
+            .chain(p.basements.iter().map(|s| (s, true)));
         for (st, below) in tiers {
             let clear = st.height - rs.get("services.slab");
             for (pr, gr) in st.rooms.iter().zip(&st.layout.rooms) {
-                let Some(s) = self.of(pr.kind, &gr.name) else { continue };
+                let Some(s) = self.of(pr.kind, &gr.name) else {
+                    continue;
+                };
                 let area = poly_area(&gr.polygon);
                 // a care class (operating, isolation, clinical ward) takes the norm of its tags
                 let (qs, qe) = if s.demand.ach.is_none() && s.demand.supply_m3h_m2.is_none() {
@@ -1216,27 +1552,36 @@ impl Model {
                 } else {
                     air_of(&s.demand, area, clear, rs)
                 };
-                let per_m2 = |x: &Option<Num>, k: f64| x.as_ref().map_or(0.0, |x| x.get(rs) * k * area / 1000.0);
+                let per_m2 = |x: &Option<Num>, k: f64| {
+                    x.as_ref().map_or(0.0, |x| x.get(rs) * k * area / 1000.0)
+                };
                 let power_kw = per_m2(&s.demand.power_w_m2, power_k);
-                let at = rows.iter().position(|r| r.class == s.class && r.below == below).unwrap_or_else(|| {
-                    rows.push(Row {
-                        class: s.class.clone(),
-                        name: s.display(spec.lang).to_string(),
-                        rooms: 0,
-                        area: 0.0,
-                        supply_m3h: 0.0,
-                        extract_m3h: 0.0,
-                        cooling_kw: 0.0,
-                        power_kw: 0.0,
-                        backup_kw: 0.0,
-                        water_m3d: 0.0,
-                        persons: 0.0,
-                        beds: 0.0,
-                        live_load_kpa: s.live_load_kpa.as_ref().or(self.structure.live_load_kpa.as_ref()).map_or(0.0, |x| x.get(rs)),
-                        below,
+                let at = rows
+                    .iter()
+                    .position(|r| r.class == s.class && r.below == below)
+                    .unwrap_or_else(|| {
+                        rows.push(Row {
+                            class: s.class.clone(),
+                            name: s.display(spec.lang).to_string(),
+                            rooms: 0,
+                            area: 0.0,
+                            supply_m3h: 0.0,
+                            extract_m3h: 0.0,
+                            cooling_kw: 0.0,
+                            power_kw: 0.0,
+                            backup_kw: 0.0,
+                            water_m3d: 0.0,
+                            persons: 0.0,
+                            beds: 0.0,
+                            live_load_kpa: s
+                                .live_load_kpa
+                                .as_ref()
+                                .or(self.structure.live_load_kpa.as_ref())
+                                .map_or(0.0, |x| x.get(rs)),
+                            below,
+                        });
+                        rows.len() - 1
                     });
-                    rows.len() - 1
-                });
                 let r = &mut rows[at];
                 r.rooms += 1;
                 r.area += area;
@@ -1247,9 +1592,16 @@ impl Model {
                 if s.demand.backup_power {
                     r.backup_kw += power_kw;
                 }
-                r.water_m3d += s.demand.water_l_day.as_ref().map_or(0.0, |w| w.get(rs) / 1000.0);
+                r.water_m3d += s
+                    .demand
+                    .water_l_day
+                    .as_ref()
+                    .map_or(0.0, |w| w.get(rs) / 1000.0);
                 r.beds += f64::from(s.beds);
-                r.persons += s.occupancy_m2.as_ref().map_or(0.0, |o| (area / o.get(rs).max(f64::EPSILON)).floor());
+                r.persons += s
+                    .occupancy_m2
+                    .as_ref()
+                    .map_or(0.0, |o| (area / o.get(rs).max(f64::EPSILON)).floor());
             }
         }
         Schedule { rows }
@@ -1269,7 +1621,9 @@ impl Model {
                     "power_kw" => t.power_kw,
                     "backup_kw" => t.backup_kw,
                     "air_m3h" => t.supply_m3h,
-                    "cooling_water_m3h" => t.cooling_kw / (heat_per_m3k * rs.get("typology.plant.delta_t")),
+                    "cooling_water_m3h" => {
+                        t.cooling_kw / (heat_per_m3k * rs.get("typology.plant.delta_t"))
+                    }
                     _ => t.water_m3d / 24.0,
                 };
                 (base * share * 10.0).round() / 10.0
@@ -1410,7 +1764,11 @@ pub fn schedule_of(spec: &super::ProjectSpec, p: &super::GProject) -> Option<Sch
 
 fn poly_area(poly: &[(f64, f64)]) -> f64 {
     let n = poly.len();
-    (0..n).map(|i| poly[i].0 * poly[(i + 1) % n].1 - poly[(i + 1) % n].0 * poly[i].1).sum::<f64>().abs() / 2.0
+    (0..n)
+        .map(|i| poly[i].0 * poly[(i + 1) % n].1 - poly[(i + 1) % n].0 * poly[i].1)
+        .sum::<f64>()
+        .abs()
+        / 2.0
 }
 
 /// Adds the loads of the model to the project metrics.
@@ -1435,13 +1793,19 @@ pub(super) fn apply(spec: &super::ProjectSpec, p: &mut super::GProject) {
         ("typ_water_m3d", t.water_m3d),
         ("typ_persons", t.persons),
         ("typ_live_load_kpa", t.live_load_kpa),
-        ("typ_levels_below", m.below.as_ref().map_or(0.0, |b| b.levels.len() as f64)),
+        (
+            "typ_levels_below",
+            m.below.as_ref().map_or(0.0, |b| b.levels.len() as f64),
+        ),
         ("typ_retaining_walls", retaining as f64),
     ]);
     if t.beds > 0.0 {
         p.metrics.push(("typ_beds", t.beds));
     }
     if m.below.as_ref().is_some_and(|b| b.retaining) {
-        p.metrics.push(("typ_retaining_t", spec.rules.get("underground.retaining_thickness")));
+        p.metrics.push((
+            "typ_retaining_t",
+            spec.rules.get("underground.retaining_thickness"),
+        ));
     }
 }

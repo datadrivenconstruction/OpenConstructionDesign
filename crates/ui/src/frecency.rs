@@ -243,7 +243,13 @@ pub fn search<'a>(reg: &'a Registry, cat: &Catalog, query: &str) -> Vec<&'a Comm
 
 /// Arguments the query gives to command `id` (empty if it is not matched).
 pub fn args_for(reg: &Registry, cat: &Catalog, query: &str, id: &str) -> Args {
-    args_for_mark(reg, cat, query, id, crate::numparse::DecimalMark::for_lang(cat.lang))
+    args_for_mark(
+        reg,
+        cat,
+        query,
+        id,
+        crate::numparse::DecimalMark::for_lang(cat.lang),
+    )
 }
 
 /// [`args_for`] with numbers read in the UI decimal mark `mark`.

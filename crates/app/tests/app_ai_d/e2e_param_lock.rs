@@ -17,9 +17,7 @@ use ddc_app::save::patch::Patch;
 use ddc_app::save::SourceRef;
 use ddc_io::ifc::{check_step, export_ifc, import_ifc_path};
 use ddc_io::xlsx::{self, ImportOptions, Report, TableCell as C};
-use ddc_model::{
-    Edit, Error, LayerSpec, Model, PVal, ParamSet, ParamSpec, ParamType, WallSpec,
-};
+use ddc_model::{Edit, Error, LayerSpec, Model, PVal, ParamSet, ParamSpec, ParamType, WallSpec};
 use e2e_ai_common::{add_door, add_wall, live_hash, tool, tool_results};
 use e2e_common::{assert_clean, assert_same, dump_data, journal_len, temp_file};
 use serde_json::json;
@@ -120,16 +118,38 @@ fn fx() -> Fx {
     ed.reload().unwrap();
     lock_rows(&mut ed, &[("wall", a), ("wall", b), ("opening", d1)]);
     assert_clean(&ed.model, "fixture");
-    Fx { ed, a, b, c, d1, d2 }
+    Fx {
+        ed,
+        a,
+        b,
+        c,
+        d1,
+        d2,
+    }
 }
 
 /// Everything locked still holds its seed value.
 fn assert_seed_kept(f: &Fx, ctx: &str) {
     let m = &f.ed.model;
-    for (kind, id, tag) in [("wall", f.a, "A"), ("wall", f.b, "B"), ("opening", f.d1, "D1")] {
-        assert_eq!(val(m, MARK, kind, id), format!("M{tag}"), "{ctx}: {kind} {id}");
-        assert_eq!(val(m, FIRE, kind, id), format!("F-M{tag}"), "{ctx}: {kind} {id}");
-        assert!(is_locked(&f.ed, kind, id, MARK) && is_locked(&f.ed, kind, id, FIRE), "{ctx}");
+    for (kind, id, tag) in [
+        ("wall", f.a, "A"),
+        ("wall", f.b, "B"),
+        ("opening", f.d1, "D1"),
+    ] {
+        assert_eq!(
+            val(m, MARK, kind, id),
+            format!("M{tag}"),
+            "{ctx}: {kind} {id}"
+        );
+        assert_eq!(
+            val(m, FIRE, kind, id),
+            format!("F-M{tag}"),
+            "{ctx}: {kind} {id}"
+        );
+        assert!(
+            is_locked(&f.ed, kind, id, MARK) && is_locked(&f.ed, kind, id, FIRE),
+            "{ctx}"
+        );
     }
 }
 
@@ -246,9 +266,16 @@ fn xlsx_apply_skips_locked_cells() {
         .sql()
         .query_row("SELECT height FROM wall WHERE id=?1", [a], |r| r.get(0))
         .unwrap();
-    assert!((h - 3.4).abs() < 1e-9, "only the parameter is locked, not the wall: {h}");
+    assert!(
+        (h - 3.4).abs() < 1e-9,
+        "only the parameter is locked, not the wall: {h}"
+    );
     f.ed.undo();
-    assert_same(&dump_data(&f.ed.model), &state0, "one undo reverts the walls book");
+    assert_same(
+        &dump_data(&f.ed.model),
+        &state0,
+        "one undo reverts the walls book",
+    );
 
     // Openings: the same for a door
     let state1 = dump_data(&f.ed.model);
@@ -287,7 +314,11 @@ fn xlsx_apply_skips_locked_cells() {
     assert_eq!(val(&f.ed.model, MARK, "opening", d2), format!("X{d2}"));
     assert_eq!(val(&f.ed.model, FIRE, "opening", d2), format!("Y{d2}"));
     f.ed.undo();
-    assert_same(&dump_data(&f.ed.model), &state1, "one undo reverts the doors book");
+    assert_same(
+        &dump_data(&f.ed.model),
+        &state1,
+        "one undo reverts the doors book",
+    );
 }
 
 // ---- bulk edit and Match Properties ----
@@ -312,7 +343,8 @@ fn bulk_and_match_keep_locked() {
 
     // bulk edit over locked and free walls: the locked values stay, the free wall is written
     let before = dump_data(&f.ed.model);
-    f.ed.apply_xlsx(mark_edits(&[a, b, c], "BULK"), "bulk").unwrap();
+    f.ed.apply_xlsx(mark_edits(&[a, b, c], "BULK"), "bulk")
+        .unwrap();
     assert_seed_kept(&f, "bulk");
     assert_eq!(val(&f.ed.model, MARK, "wall", c), "BULK");
     assert_eq!(val(&f.ed.model, FIRE, "wall", c), "BULK");
@@ -321,7 +353,8 @@ fn bulk_and_match_keep_locked() {
 
     // a batch of locked values only is not an undo step
     let j = journal_len(&f.ed.model);
-    f.ed.apply_xlsx(mark_edits(&[a, b], "BULK"), "bulk").unwrap();
+    f.ed.apply_xlsx(mark_edits(&[a, b], "BULK"), "bulk")
+        .unwrap();
     assert_eq!(journal_len(&f.ed.model), j);
     assert_same(&dump_data(&f.ed.model), &before, "only locked values");
 
@@ -512,7 +545,8 @@ fn ifc_save_keeps_locked_value() {
     lock_rows(&mut ed, &[("wall", w0)]);
 
     // edits on top: a locked value in a bulk batch, and a real change the file must carry
-    ed.apply_xlsx(mark_edits(&[w0, w1], "LOST"), "bulk").unwrap();
+    ed.apply_xlsx(mark_edits(&[w0, w1], "LOST"), "bulk")
+        .unwrap();
     let (_, n) = ddc_app::query::run_text(&mut ed, "walls -> height=height*1.1").unwrap();
     assert_eq!(n, 4);
     assert_eq!(val(&ed.model, MARK, "wall", w0), "KEEP");
@@ -531,7 +565,10 @@ fn ifc_save_keeps_locked_value() {
         is_ifc: true,
     };
     let target = ddc_app::save::default_target(None, Some(&sref.path)).unwrap();
-    assert!(target.to_string_lossy().ends_with("-edited.ifc"), "{target:?}");
+    assert!(
+        target.to_string_lossy().ends_with("-edited.ifc"),
+        "{target:?}"
+    );
 
     let snapshot = temp_file("lock_snapshot.ddc");
     ed.model
@@ -551,7 +588,11 @@ fn ifc_save_keeps_locked_value() {
     // the file is there, valid, carries the height edit; the source is as it was
     let text = std::fs::read_to_string(&target).unwrap();
     check_step(&text).unwrap();
-    assert_eq!(std::fs::read(&src).unwrap(), src_bytes, "the source is not replaced");
+    assert_eq!(
+        std::fs::read(&src).unwrap(),
+        src_bytes,
+        "the source is not replaced"
+    );
     let mut back = Model::open(":memory:").unwrap();
     import_ifc_path(&mut back, &target).unwrap();
     assert_eq!(tall_walls(&back), 4);
@@ -583,8 +624,14 @@ fn delete_undo_restores_lock() {
         .query_row("SELECT count(*) FROM wall WHERE id=?1", [a], |r| r.get(0))
         .unwrap();
     assert_eq!(gone, 0, "the wall is deleted");
-    assert!(!m.param_locked("wall", a, MARK).unwrap(), "no lock outlives its wall");
-    assert!(!m.param_locked("opening", d1, FIRE).unwrap(), "nor the lock of its door");
+    assert!(
+        !m.param_locked("wall", a, MARK).unwrap(),
+        "no lock outlives its wall"
+    );
+    assert!(
+        !m.param_locked("opening", d1, FIRE).unwrap(),
+        "nor the lock of its door"
+    );
 
     f.ed.undo();
     assert_same(&dump_data(&f.ed.model), &before, "undo of delete");
@@ -592,11 +639,7 @@ fn delete_undo_restores_lock() {
     assert!(is_locked(&f.ed, "opening", d1, MARK) && is_locked(&f.ed, "opening", d1, FIRE));
     assert_seed_kept(&f, "delete and undo");
     // and it still refuses a write
-    assert!(f
-        .ed
-        .model
-        .apply_edits(&mark_edits(&[a], "NEW"))
-        .is_err());
+    assert!(f.ed.model.apply_edits(&mark_edits(&[a], "NEW")).is_err());
 }
 
 // ---- the assistant ----

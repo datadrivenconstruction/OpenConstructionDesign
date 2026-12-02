@@ -27,8 +27,16 @@ pub enum Form {
 }
 
 impl Form {
-    pub const NAMES: [&'static str; 8] =
-        ["round", "oval", "conical", "columnar", "weeping", "palm", "vase", "spreading"];
+    pub const NAMES: [&'static str; 8] = [
+        "round",
+        "oval",
+        "conical",
+        "columnar",
+        "weeping",
+        "palm",
+        "vase",
+        "spreading",
+    ];
 
     pub fn from_code(c: f64) -> Option<Form> {
         Some(match c.round() as i64 {
@@ -45,7 +53,10 @@ impl Form {
     }
 
     pub fn code(self) -> f64 {
-        Form::NAMES.iter().position(|n| *n == self.name()).unwrap_or(0) as f64
+        Form::NAMES
+            .iter()
+            .position(|n| *n == self.name())
+            .unwrap_or(0) as f64
     }
 
     pub fn name(self) -> &'static str {
@@ -181,12 +192,20 @@ impl Soup {
     fn append(&mut self, o: Soup) {
         let base = self.pos.len() as u32;
         self.pos.extend(o.pos);
-        self.tris.extend(o.tris.into_iter().map(|t| [t[0] + base, t[1] + base, t[2] + base]));
+        self.tris.extend(
+            o.tris
+                .into_iter()
+                .map(|t| [t[0] + base, t[1] + base, t[2] + base]),
+        );
     }
     fn volume(&self) -> f64 {
         let mut s = 0.0;
         for t in &self.tris {
-            let (a, b, c) = (self.pos[t[0] as usize], self.pos[t[1] as usize], self.pos[t[2] as usize]);
+            let (a, b, c) = (
+                self.pos[t[0] as usize],
+                self.pos[t[1] as usize],
+                self.pos[t[2] as usize],
+            );
             s += a.dot(b.cross(c));
         }
         (s / 6.0).abs()
@@ -211,14 +230,22 @@ fn tube(m: &mut Soup, path: &[V3], rad: &[f64], sides: usize, close_base: bool) 
         }
     };
     let d0 = dir(0);
-    let refv = if d0.z.abs() > 0.9 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 0.0, 1.0) };
+    let refv = if d0.z.abs() > 0.9 {
+        v3(1.0, 0.0, 0.0)
+    } else {
+        v3(0.0, 0.0, 1.0)
+    };
     let mut u = d0.cross(refv).normalized();
     let mut rings: Vec<Vec<u32>> = Vec::with_capacity(n);
     for i in 0..n {
         let d = dir(i);
         let q = u - d * u.dot(d);
         let l = q.len();
-        u = if l < 1e-9 { d.cross(refv).normalized() } else { q * (1.0 / l) };
+        u = if l < 1e-9 {
+            d.cross(refv).normalized()
+        } else {
+            q * (1.0 / l)
+        };
         let w = d.cross(u);
         let mut ring = Vec::with_capacity(sides);
         for j in 0..sides {
@@ -269,13 +296,21 @@ fn rich(s: &Spec) -> bool {
 
 /// A leaf patch: a flat triangular bipyramid (6 triangles, closed) lying on `n`.
 fn leaf_patch(m: &mut Soup, c: V3, n: V3, sz: f64, roll: f64) {
-    let refv = if n.z.abs() > 0.9 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 0.0, 1.0) };
+    let refv = if n.z.abs() > 0.9 {
+        v3(1.0, 0.0, 0.0)
+    } else {
+        v3(0.0, 0.0, 1.0)
+    };
     let u0 = n.cross(refv).normalized();
     let w0 = n.cross(u0);
     let u = u0 * roll.cos() + w0 * roll.sin();
     let w = n.cross(u);
     let th = sz * 0.16;
-    let ring = [m.v(c + u * sz), m.v(c - u * (sz * 0.5) + w * (sz * 0.65)), m.v(c - u * (sz * 0.5) - w * (sz * 0.65))];
+    let ring = [
+        m.v(c + u * sz),
+        m.v(c - u * (sz * 0.5) + w * (sz * 0.65)),
+        m.v(c - u * (sz * 0.5) - w * (sz * 0.65)),
+    ];
     let (top, bot) = (m.v(c + n * th), m.v(c - n * (th * 0.7)));
     for i in 0..3 {
         let j = (i + 1) % 3;
@@ -286,7 +321,14 @@ fn leaf_patch(m: &mut Soup, c: V3, n: V3, sz: f64, roll: f64) {
 
 /// Does the ray from `o` along `d` hit the ellipsoid lobe `l`?
 fn ray_hits(l: &Lobe, o: V3, d: V3) -> bool {
-    let (p, q) = (v3((o.x - l.c.x) / l.rx, (o.y - l.c.y) / l.rx, (o.z - l.c.z) / l.rz), v3(d.x / l.rx, d.y / l.rx, d.z / l.rz));
+    let (p, q) = (
+        v3(
+            (o.x - l.c.x) / l.rx,
+            (o.y - l.c.y) / l.rx,
+            (o.z - l.c.z) / l.rz,
+        ),
+        v3(d.x / l.rx, d.y / l.rx, d.z / l.rz),
+    );
     let (a, b, c) = (q.dot(q), p.dot(q), p.dot(p) - 1.0);
     let disc = b * b - a * c;
     disc > 0.0 && (-b + disc.sqrt()) / a > 0.0
@@ -296,7 +338,11 @@ fn ray_hits(l: &Lobe, o: V3, d: V3) -> bool {
 /// normal that no other lobe blocks, and less on the underside of the crown. This is the
 /// ambient occlusion of the leaf mass, kept as the tone of the patch (shade, leaf, light).
 fn exposure(lobes: &[Lobe], skip: usize, p: V3, n: V3) -> f64 {
-    let refv = if n.z.abs() > 0.9 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 0.0, 1.0) };
+    let refv = if n.z.abs() > 0.9 {
+        v3(1.0, 0.0, 0.0)
+    } else {
+        v3(0.0, 0.0, 1.0)
+    };
     let u = n.cross(refv).normalized();
     let w = n.cross(u);
     let mut open = 0.0;
@@ -306,7 +352,11 @@ fn exposure(lobes: &[Lobe], skip: usize, p: V3, n: V3) -> f64 {
         let tilt: f64 = if k % 2 == 0 { 0.5 } else { 0.9 };
         let d = (n * tilt.cos() + (u * a.cos() + w * a.sin()) * tilt.sin()).normalized();
         let o = p + n * 0.05;
-        if !lobes.iter().enumerate().any(|(q, l)| q != skip && ray_hits(l, o, d)) {
+        if !lobes
+            .iter()
+            .enumerate()
+            .any(|(q, l)| q != skip && ray_hits(l, o, d))
+        {
             open += 1.0;
         }
     }
@@ -318,7 +368,11 @@ fn exposure(lobes: &[Lobe], skip: usize, p: V3, n: V3) -> f64 {
 /// three tones by exposure: [shade, leaf, light].
 fn patches(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
     let mut out = [Soup::default(), Soup::default(), Soup::default()];
-    let per = if lod == Lod::Fine { PATCHES_FINE } else { PATCHES_MEDIUM };
+    let per = if lod == Lod::Fine {
+        PATCHES_FINE
+    } else {
+        PATCHES_MEDIUM
+    };
     let mut r = Rng::new(s.seed, 5);
     for (j, l) in lobes.iter().enumerate() {
         let off = r.r(0.0, TAU);
@@ -338,7 +392,11 @@ fn patches(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
             let tilt = (r.f() - 0.5, r.f() - 0.5, r.f() - 0.5);
             let p = l.c + v3(d.x * l.rx * k, d.y * l.rx * k, d.z * l.rz * k);
             let buried = lobes.iter().enumerate().any(|(q, o)| {
-                q != j && ((p.x - o.c.x) / o.rx).powi(2) + ((p.y - o.c.y) / o.rx).powi(2) + ((p.z - o.c.z) / o.rz).powi(2) < 0.7
+                q != j
+                    && ((p.x - o.c.x) / o.rx).powi(2)
+                        + ((p.y - o.c.y) / o.rx).powi(2)
+                        + ((p.z - o.c.z) / o.rz).powi(2)
+                        < 0.7
             });
             if buried {
                 continue;
@@ -346,7 +404,13 @@ fn patches(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
             made += 1;
             let n = v3(d.x / l.rx, d.y / l.rx, d.z / l.rz).normalized();
             let ao = exposure(lobes, j, p, n);
-            let tier = if ao < PATCH_SHADE { 0 } else if ao > PATCH_LIGHT && n.z > 0.15 { 2 } else { 1 };
+            let tier = if ao < PATCH_SHADE {
+                0
+            } else if ao > PATCH_LIGHT && n.z > 0.15 {
+                2
+            } else {
+                1
+            };
             let n = (n + v3(tilt.0, tilt.1, tilt.2) * 0.9).normalized();
             leaf_patch(&mut out[tier], p, n, sz, roll);
         }
@@ -360,7 +424,11 @@ const PATCH_LIGHT: f64 = 0.88;
 /// The patch tones of a tree at a level: empty for shrubs, conifers, palms, bare crowns and the
 /// coarse level.
 fn patch_tones(s: &Spec, lk: &Look, lod: Lod) -> [Soup; 3] {
-    if !rich(s) || lod == Lod::Coarse || s.leaf < 0.05 || matches!(s.form, Form::Conical | Form::Palm) {
+    if !rich(s)
+        || lod == Lod::Coarse
+        || s.leaf < 0.05
+        || matches!(s.form, Form::Conical | Form::Palm)
+    {
         return Default::default();
     }
     let cl = clusters(s, lk);
@@ -400,7 +468,10 @@ fn card(m: &mut Soup, p: V3, n: V3, up: V3, h: f64, hu: f64, needle: bool) {
 /// under the tree's top and inside its crown.
 fn fit(s: &Spec, p: V3, h: f64) -> V3 {
     let e = h * 1.42;
-    let z = p.z.clamp((e + 0.05).min(s.height * 0.5), (s.height - e).max(s.height * 0.5));
+    let z = p.z.clamp(
+        (e + 0.05).min(s.height * 0.5),
+        (s.height - e).max(s.height * 0.5),
+    );
     let rr = (s.crown * 0.55 - e).max(0.1);
     let q = v2(p.x, p.y);
     let k = if q.len() > rr { rr / q.len() } else { 1.0 };
@@ -409,7 +480,11 @@ fn fit(s: &Spec, p: V3, h: f64) -> V3 {
 
 /// A unit vector off `n` by up to `k` radians in a random direction.
 fn tilt(r: &mut Rng, n: V3, k: f64) -> V3 {
-    let refv = if n.z.abs() > 0.9 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 0.0, 1.0) };
+    let refv = if n.z.abs() > 0.9 {
+        v3(1.0, 0.0, 0.0)
+    } else {
+        v3(0.0, 0.0, 1.0)
+    };
     let u = n.cross(refv).normalized();
     let w = n.cross(u);
     let (a, t) = (r.r(0.0, TAU), k * r.f().sqrt());
@@ -418,7 +493,10 @@ fn tilt(r: &mut Rng, n: V3, k: f64) -> V3 {
 
 /// How deep `p` is in the lobe: 0 at the centre, 1 on the surface.
 fn lobe_depth(l: &Lobe, p: V3) -> f64 {
-    (((p.x - l.c.x) / l.rx).powi(2) + ((p.y - l.c.y) / l.rx).powi(2) + ((p.z - l.c.z) / l.rz).powi(2)).sqrt()
+    (((p.x - l.c.x) / l.rx).powi(2)
+        + ((p.y - l.c.y) / l.rx).powi(2)
+        + ((p.z - l.c.z) / l.rz).powi(2))
+    .sqrt()
 }
 
 /// Leaf cards of a broadleaf crown, [shade, leaf, light] by how open each twig end is (the
@@ -427,11 +505,16 @@ fn lobe_depth(l: &Lobe, p: V3) -> f64 {
 /// crown is clusters of leaves with sky and limbs between them.
 fn leaf_cards(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
     let mut out = [Soup::default(), Soup::default(), Soup::default()];
-    let (twigs, size) = if lod == Lod::Fine { (TWIGS_FINE, CARD_FINE) } else { (TWIGS_MEDIUM, CARD_MEDIUM) };
+    let (twigs, size) = if lod == Lod::Fine {
+        (TWIGS_FINE, CARD_FINE)
+    } else {
+        (TWIGS_MEDIUM, CARD_MEDIUM)
+    };
     let mut r = Rng::new(s.seed, 14);
     // twig ends first: the tones split them by rank of openness, so every crown has its share of each
     let mut ends: Vec<(Soup, f64)> = vec![];
-    let heart = lobes.iter().fold(V3::default(), |a, l| a + l.c) * (1.0 / lobes.len().max(1) as f64);
+    let heart =
+        lobes.iter().fold(V3::default(), |a, l| a + l.c) * (1.0 / lobes.len().max(1) as f64);
     for (j, l) in lobes.iter().enumerate() {
         let off = r.r(0.0, TAU);
         let (gap_a, gap_z) = (r.r(0.0, TAU), r.r(0.0, TAU));
@@ -445,20 +528,29 @@ fn leaf_cards(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
             let tip = l.c + v3(d.x * l.rx * k, d.y * l.rx * k, d.z * l.rz * k);
             let (base_k, roll, hk) = (r.r(0.35, 0.55), r.r(-0.7, 0.7), r.r(0.8, 1.2));
             // under the skin of another lobe: seen only through the gaps, so fewer of them
-            let cover = lobes.iter().enumerate().filter(|(q, _)| *q != j).map(|(_, o)| lobe_depth(o, tip)).fold(f64::MAX, f64::min);
+            let cover = lobes
+                .iter()
+                .enumerate()
+                .filter(|(q, _)| *q != j)
+                .map(|(_, o)| lobe_depth(o, tip))
+                .fold(f64::MAX, f64::min);
             if cover < 0.5 || (cover < 0.85 && i % 4 != 0) {
                 continue;
             }
             // the side of a lobe turned to the trunk is mostly bare, and every lobe has a gap
             // where the sky and the limbs show
-            if (d.dot(away) < -0.3 && i % 3 != 0) || (3.0 * a + gap_a).sin() * (2.5 * zc + gap_z).cos() > 0.55 {
+            if (d.dot(away) < -0.3 && i % 3 != 0)
+                || (3.0 * a + gap_a).sin() * (2.5 * zc + gap_z).cos() > 0.55
+            {
                 continue;
             }
             let n = v3(d.x / l.rx, d.y / l.rx, d.z / l.rz).normalized();
             // open to the sky, out of other lobes, and high: the lower crown sits in its own shade
             let rise = ((tip.z - s.clear) / (s.height - s.clear).max(1e-6)).clamp(0.0, 1.0);
             let out = (v2(tip.x - heart.x, tip.y - heart.y).len() / (s.crown / 2.0)).min(1.0);
-            let open = exposure(lobes, j, tip, n) * if cover < 0.85 { 0.5 } else { 1.0 } * (0.75 + 0.25 * n.z);
+            let open = exposure(lobes, j, tip, n)
+                * if cover < 0.85 { 0.5 } else { 1.0 }
+                * (0.75 + 0.25 * n.z);
             let ao = 0.5 * open + 0.3 * rise + 0.2 * out;
             let mut twig = Soup::default();
             let m = &mut twig;
@@ -482,7 +574,14 @@ fn leaf_cards(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
     let n = ends.len() as f64;
     for (k, (m, _)) in ends.into_iter().enumerate() {
         let q = k as f64 / n;
-        out[if q < CARD_SHADE { 0 } else if q >= CARD_LIGHT { 2 } else { 1 }].append(m);
+        out[if q < CARD_SHADE {
+            0
+        } else if q >= CARD_LIGHT {
+            2
+        } else {
+            1
+        }]
+        .append(m);
     }
     out
 }
@@ -511,7 +610,13 @@ fn needle_cards(s: &Spec, lk: &Look, lod: Lod) -> [Soup; 3] {
             let ax = (path[k] - path[k - 1]).normalized();
             let u = k as f64 / (n - 1) as f64;
             let outer = v2(path[k].x - lk.lean.x, path[k].y - lk.lean.y).len() / rr.max(1e-6);
-            let tier = if u < 0.5 && outer < 0.45 { 0 } else if t > 0.45 && u > 0.6 { 2 } else { 1 };
+            let tier = if u < 0.5 && outer < 0.45 {
+                0
+            } else if t > 0.45 && u > 0.6 {
+                2
+            } else {
+                1
+            };
             let m = &mut out[tier];
             let hu = (len / (n - 1) as f64 * 0.75).max(0.12);
             let h = (len * r.r(0.16, 0.22) * (1.1 - 0.4 * u)).max(0.1);
@@ -519,12 +624,28 @@ fn needle_cards(s: &Spec, lk: &Look, lod: Lod) -> [Soup; 3] {
             let flat = tilt(&mut r, (v3(0.0, 0.0, 1.0) - ax * ax.z).normalized(), 0.35);
             card(m, p, flat, ax, h, hu, true);
             let side = ax.cross(flat).normalized();
-            card(m, p - flat * (h * 0.15), (side + flat * 0.3).normalized(), ax, h * 0.75, hu, true);
+            card(
+                m,
+                p - flat * (h * 0.15),
+                (side + flat * 0.3).normalized(),
+                ax,
+                h * 0.75,
+                hu,
+                true,
+            );
             if lod == Lod::Fine && u > 0.3 {
                 // a second spray off the bough, turned about it
                 let f2 = tilt(&mut r, (flat + side * 0.8).normalized(), 0.3);
                 card(m, p + side * (h * 0.4), f2, ax, h * 0.8, hu * 0.9, true);
-                card(m, p - side * (h * 0.4), tilt(&mut r, (flat - side * 0.8).normalized(), 0.3), ax, h * 0.8, hu * 0.9, true);
+                card(
+                    m,
+                    p - side * (h * 0.4),
+                    tilt(&mut r, (flat - side * 0.8).normalized(), 0.3),
+                    ax,
+                    h * 0.8,
+                    hu * 0.9,
+                    true,
+                );
             }
         }
     }
@@ -552,7 +673,19 @@ struct Env {
 /// (Weber-Penn: a few per limb, turned about it by the golden angle, shorter and thinner each
 /// level). Fine goes one level deeper than medium. Every path point goes to `joints`, every
 /// free end to `tips`.
-fn limb(m: &mut Soup, joints: &mut Vec<V3>, tips: &mut Vec<V3>, r: &mut Rng, env: &Env, lod: Lod, level: u32, p0: V3, end: V3, r0: f64, droop: f64) {
+fn limb(
+    m: &mut Soup,
+    joints: &mut Vec<V3>,
+    tips: &mut Vec<V3>,
+    r: &mut Rng,
+    env: &Env,
+    lod: Lod,
+    level: u32,
+    p0: V3,
+    end: V3,
+    r0: f64,
+    droop: f64,
+) {
     let fine = lod == Lod::Fine;
     let (segs, sides) = match (level, fine) {
         (0, true) => (6, 8),
@@ -570,7 +703,11 @@ fn limb(m: &mut Soup, joints: &mut Vec<V3>, tips: &mut Vec<V3>, r: &mut Rng, env
     let dir = d * (1.0 / len);
     let side = {
         let q = dir.cross(v3(0.0, 0.0, 1.0));
-        if q.len() < 1e-6 { v3(1.0, 0.0, 0.0) } else { q.normalized() }
+        if q.len() < 1e-6 {
+            v3(1.0, 0.0, 0.0)
+        } else {
+            q.normalized()
+        }
     };
     let bow = r.r(-0.12, 0.12) * len;
     let lift = (0.10 - 0.03 * level as f64) * len;
@@ -599,7 +736,11 @@ fn limb(m: &mut Soup, joints: &mut Vec<V3>, tips: &mut Vec<V3>, r: &mut Rng, env
         let i = ((u * segs as f64).round() as usize).clamp(1, segs - 1);
         let t = (path[i + 1] - path[i - 1]).normalized();
         let b1 = t.cross(v3(0.0, 0.0, 1.0)).normalized();
-        let b1 = if b1.len() < 0.5 { v3(1.0, 0.0, 0.0) } else { b1 };
+        let b1 = if b1.len() < 0.5 {
+            v3(1.0, 0.0, 0.0)
+        } else {
+            b1
+        };
         let b2 = t.cross(b1);
         let az = k as f64 * 2.399_963 + r.r(0.0, 1.5);
         let ang = r.r(0.75, 1.1);
@@ -617,7 +758,19 @@ fn limb(m: &mut Soup, joints: &mut Vec<V3>, tips: &mut Vec<V3>, r: &mut Rng, env
             e = path[i] + cd * cl;
         }
         e.z = e.z.max(env.floor);
-        limb(m, joints, tips, r, env, lod, level + 1, path[i], e, rad[i] * 0.55, 0.1);
+        limb(
+            m,
+            joints,
+            tips,
+            r,
+            env,
+            lod,
+            level + 1,
+            path[i],
+            e,
+            rad[i] * 0.55,
+            0.1,
+        );
     }
 }
 
@@ -630,7 +783,11 @@ fn boughs(m: &mut Soup, s: &Spec, lk: &Look, lod: Lod) {
 
 /// The boughs of a conifer: height share in the crown, path and radii.
 fn bough_paths(s: &Spec, lk: &Look, lod: Lod) -> Vec<(f64, Vec<V3>, Vec<f64>)> {
-    let (whorls, per, segs) = if lod == Lod::Fine { (18, 11, 4) } else { (10, 7, 3) };
+    let (whorls, per, segs) = if lod == Lod::Fine {
+        (18, 11, 4)
+    } else {
+        (10, 7, 3)
+    };
     let mut r = Rng::new(s.seed, 12);
     let (z0, z1, rr) = (s.clear, s.height, s.crown / 2.0);
     let depth = z1 - z0;
@@ -650,7 +807,11 @@ fn bough_paths(s: &Spec, lk: &Look, lod: Lod) -> Vec<(f64, Vec<V3>, Vec<f64>)> {
             let (mut path, mut rd) = (vec![], vec![]);
             for k in 0..=segs {
                 let u = k as f64 / segs as f64;
-                path.push(v3(cx + len * u * a.cos(), cy + len * u * a.sin(), zb + len * (0.12 * u - sag * u * u)));
+                path.push(v3(
+                    cx + len * u * a.cos(),
+                    cy + len * u * a.sin(),
+                    zb + len * (0.12 * u - sag * u * u),
+                ));
                 rd.push((w * (0.2 + 0.8 * (PI * u).sin())).max(0.02));
             }
             out.push((t, path, rd));
@@ -702,7 +863,10 @@ const ICO_F: [[u32; 3]; 20] = [
 
 /// A bumpy ellipsoid: icosahedron (`sub` = 0) or its once subdivided form (`sub` = 1).
 fn blob(m: &mut Soup, c: V3, rx: f64, rz: f64, sub: u32, seed: u64, bump: f64) {
-    let mut dirs: Vec<V3> = ICO.iter().map(|p| v3(p[0], p[1], p[2]).normalized()).collect();
+    let mut dirs: Vec<V3> = ICO
+        .iter()
+        .map(|p| v3(p[0], p[1], p[2]).normalized())
+        .collect();
     let mut faces: Vec<[u32; 3]> = ICO_F.to_vec();
     for _ in 0..sub {
         let mut mid: HashMap<(u32, u32), u32> = HashMap::new();
@@ -731,7 +895,11 @@ fn blob(m: &mut Soup, c: V3, rx: f64, rz: f64, sub: u32, seed: u64, bump: f64) {
         m.v(c + v3(d.x * rx * k, d.y * rx * k, d.z * rz * k));
     }
     for f in &faces {
-        let (a, b, cc) = (m.pos[(base + f[0]) as usize], m.pos[(base + f[1]) as usize], m.pos[(base + f[2]) as usize]);
+        let (a, b, cc) = (
+            m.pos[(base + f[0]) as usize],
+            m.pos[(base + f[1]) as usize],
+            m.pos[(base + f[2]) as usize],
+        );
         let n = (b - a).cross(cc - a);
         let mid = (a + b + cc) * (1.0 / 3.0) - c;
         if n.dot(mid) >= 0.0 {
@@ -822,13 +990,19 @@ fn clusters(s: &Spec, lk: &Look) -> Vec<Cl> {
         let t = 0.08 + 0.84 * (k as f64 * 0.618_033_988_7 + off_t).fract();
         let th = off_a + k as f64 * 2.399_963;
         let env = prof(s.form, t) * rr * lk.modul(th);
-        let cr = (base * r.r(0.85, 1.15) * (0.9 + 0.1 * lk.modul(th))).min(0.62 * rr).max(0.12 * s.crown);
+        let cr = (base * r.r(0.85, 1.15) * (0.9 + 0.1 * lk.modul(th)))
+            .min(0.62 * rr)
+            .max(0.12 * s.crown);
         let rho = (env - cr * 0.7).max(0.0) * r.r(0.55, 1.0);
         let rz = cr * z_factor(s.form);
         let mut z = z0 + t * depth;
         // the bumps swell a cluster by up to a fifth: keep it inside the tree's height
         z = z.max(z0 + 0.3 * rz).max(0.2 + 1.3 * rz).min(z1 - 1.4 * rz);
-        out.push(Cl { c: v3(lk.lean.x + rho * th.cos(), lk.lean.y + rho * th.sin(), z), rx: cr, rz });
+        out.push(Cl {
+            c: v3(lk.lean.x + rho * th.cos(), lk.lean.y + rho * th.sin(), z),
+            rx: cr,
+            rz,
+        });
     }
     if s.form == Form::Weeping {
         // curtains of hanging growth round the crown
@@ -839,7 +1013,15 @@ fn clusters(s: &Spec, lk: &Look) -> Vec<Cl> {
             let rho = rr * 0.82 * lk.modul(th) * r.r(0.85, 1.0);
             let rz = len * r.r(0.45, 0.55);
             let z = (z0 + rz).max(z1 - depth * 0.45 - rz * 0.2);
-            out.push(Cl { c: v3(lk.lean.x + rho * th.cos(), lk.lean.y + rho * th.sin(), z.min(z1 - 1.4 * rz)), rx: rr * 0.2, rz });
+            out.push(Cl {
+                c: v3(
+                    lk.lean.x + rho * th.cos(),
+                    lk.lean.y + rho * th.sin(),
+                    z.min(z1 - 1.4 * rz),
+                ),
+                rx: rr * 0.2,
+                rz,
+            });
         }
     }
     out
@@ -864,11 +1046,22 @@ fn reach(discs: &[(f64, f64, f64)], floor: f64, th: f64) -> f64 {
 /// of the leaf mass. The radius of every shape follows the crown's own reach, so the symbol is
 /// as large as the (scaled) crown; a palm has no crown discs along its fronds, so it takes the
 /// crown radius itself. Above the coarse level a dot marks the trunk of a broadleaf or conifer.
-fn symbol(form: Form, discs: &[(f64, f64, f64)], floor: f64, crown_r: f64, seed: u64, lod: Lod) -> Vec<(V2, V2)> {
+fn symbol(
+    form: Form,
+    discs: &[(f64, f64, f64)],
+    floor: f64,
+    crown_r: f64,
+    seed: u64,
+    lod: Lod,
+) -> Vec<(V2, V2)> {
     let mut r = Rng::new(seed, 11);
     let off = r.r(0.0, TAU);
     let at = |th: f64, len: f64| v2(th.cos() * len, th.sin() * len);
-    let close = |pts: &[V2]| -> Vec<(V2, V2)> { (0..pts.len()).map(|k| (pts[k], pts[(k + 1) % pts.len()])).collect() };
+    let close = |pts: &[V2]| -> Vec<(V2, V2)> {
+        (0..pts.len())
+            .map(|k| (pts[k], pts[(k + 1) % pts.len()]))
+            .collect()
+    };
     match form {
         Form::Conical | Form::Columnar => {
             let k = match lod {
@@ -920,14 +1113,21 @@ fn symbol(form: Form, discs: &[(f64, f64, f64)], floor: f64, crown_r: f64, seed:
             };
             let n = lobes * seg;
             // every lobe its own reach and depth: a crown drawn by hand, not a cog wheel
-            let lobe: Vec<(f64, f64)> = (0..lobes).map(|_| (r.r(LOBE_REACH.0, LOBE_REACH.1), r.r(LOBE_DIP.0, LOBE_DIP.1))).collect();
+            let lobe: Vec<(f64, f64)> = (0..lobes)
+                .map(|_| (r.r(LOBE_REACH.0, LOBE_REACH.1), r.r(LOBE_DIP.0, LOBE_DIP.1)))
+                .collect();
             let pts: Vec<V2> = (0..n)
                 .map(|j| {
                     let th = off + TAU * j as f64 / n as f64;
                     let t = (j % seg) as f64 / seg as f64;
                     let (amp, dip) = lobe[j / seg];
                     // a lobe is a bump: full radius at its middle, pinched at the joints
-                    at(th, reach(discs, floor, th) * amp * (1.0 - dip + dip * (PI * (t + 0.5 / seg as f64)).sin()))
+                    at(
+                        th,
+                        reach(discs, floor, th)
+                            * amp
+                            * (1.0 - dip + dip * (PI * (t + 0.5 / seg as f64)).sin()),
+                    )
                 })
                 .collect();
             let mut out = close(&pts);
@@ -936,7 +1136,9 @@ fn symbol(form: Form, discs: &[(f64, f64, f64)], floor: f64, crown_r: f64, seed:
                 // the inner edge of the leaf mass on every other lobe, as a pen breaks it
                 for i in (0..lobes).step_by(2) {
                     let k = i * seg;
-                    out.extend((k..k + seg - 1).map(|j| (pts[j] * INNER_EDGE, pts[j + 1] * INNER_EDGE)));
+                    out.extend(
+                        (k..k + seg - 1).map(|j| (pts[j] * INNER_EDGE, pts[j + 1] * INNER_EDGE)),
+                    );
                 }
                 out.extend(trunk_dot(floor));
             }
@@ -968,10 +1170,12 @@ fn spokes(discs: &[(f64, f64, f64)], floor: f64, seed: u64, lod: Lod) -> Vec<(V2
                 let d = v2(a.cos(), a.sin());
                 let mut l = len * r.r(0.3, 0.45);
                 // a twig stays inside the crown outline along its whole length
-                let inside = |l: f64| [0.5, 1.0].iter().all(|t| {
-                    let e = at + d * (l * t);
-                    e.len() <= 0.92 * reach(discs, floor, e.y.atan2(e.x))
-                });
+                let inside = |l: f64| {
+                    [0.5, 1.0].iter().all(|t| {
+                        let e = at + d * (l * t);
+                        e.len() <= 0.92 * reach(discs, floor, e.y.atan2(e.x))
+                    })
+                };
                 for _ in 0..6 {
                     if inside(l) {
                         break;
@@ -998,14 +1202,24 @@ const INNER_EDGE: f64 = 0.8;
 /// A dot inside the trunk circle: a small hexagon and its three diameters, drawn as lines.
 fn trunk_dot(floor: f64) -> Vec<(V2, V2)> {
     let d = 0.55 * floor;
-    let p = |k: usize| v2(d * (TAU * k as f64 / 6.0).cos(), d * (TAU * k as f64 / 6.0).sin());
+    let p = |k: usize| {
+        v2(
+            d * (TAU * k as f64 / 6.0).cos(),
+            d * (TAU * k as f64 / 6.0).sin(),
+        )
+    };
     let mut out: Vec<(V2, V2)> = (0..6).map(|k| (p(k), p((k + 1) % 6))).collect();
     out.extend((0..3).map(|k| (p(k), p(k + 3))));
     out
 }
 
 fn circle_lines(r: f64, n: usize) -> Vec<(V2, V2)> {
-    let p = |k: usize| v2(r * (TAU * k as f64 / n as f64).cos(), r * (TAU * k as f64 / n as f64).sin());
+    let p = |k: usize| {
+        v2(
+            r * (TAU * k as f64 / n as f64).cos(),
+            r * (TAU * k as f64 / n as f64).sin(),
+        )
+    };
     (0..n).map(|k| (p(k), p((k + 1) % n))).collect()
 }
 
@@ -1107,7 +1321,11 @@ impl Trunk {
     fn at(&self, f: f64) -> V3 {
         let w = (f * 5.0 + self.ph).sin() * self.wob * f.min(1.0);
         let k = f.powf(1.7);
-        v3(self.lean.x * k + w, self.lean.y * k - w * 0.6, f * self.height)
+        v3(
+            self.lean.x * k + w,
+            self.lean.y * k - w * 0.6,
+            f * self.height,
+        )
     }
     fn r(&self, f: f64) -> f64 {
         let flare = 1.0 + 0.25 * (1.0 - (f * 8.0).min(1.0));
@@ -1146,7 +1364,13 @@ fn trunk_of(s: &Spec, lk: &Look) -> (Trunk, f64, Rng) {
         height: top_z,
         r0: s.trunk / 2.0,
         lean: if palm { lk.lean * 1.8 } else { lk.lean },
-        taper: if conic { 0.92 } else if palm { 0.25 } else { 0.5 },
+        taper: if conic {
+            0.92
+        } else if palm {
+            0.25
+        } else {
+            0.5
+        },
         wob: if palm { 0.0 } else { s.trunk * 0.25 * r.f() },
         ph: r.r(0.0, TAU),
     };
@@ -1162,7 +1386,11 @@ fn streak(s: &Spec, lk: &Look, lod: Lod) -> Soup {
         Lod::Fine => 5,
     };
     let (tr, top_z, _) = trunk_of(s, lk);
-    let up = if s.form == Form::Palm { 0.95 } else { (s.clear / top_z).clamp(0.25, 0.95) };
+    let up = if s.form == Form::Palm {
+        0.95
+    } else {
+        (s.clear / top_z).clamp(0.25, 0.95)
+    };
     let mut r = Rng::new(s.seed, 3);
     for i in 0..n {
         let az = (i as f64 + 0.4 * r.f()) * TAU / n as f64;
@@ -1189,14 +1417,35 @@ fn light(s: &Spec, lk: &Look, lod: Lod) -> Soup {
         return m;
     }
     let cl = clusters(s, lk);
-    let (top, out) = (s.clear + LIT_TOP * (s.height - s.clear), LIT_OUT * s.crown / 2.0);
+    let (top, out) = (
+        s.clear + LIT_TOP * (s.height - s.clear),
+        LIT_OUT * s.crown / 2.0,
+    );
     for (k, c) in cl.iter().enumerate() {
-        if (k as f64) >= cl.len() as f64 * s.leaf.max(0.3) + 1.0 || (c.c.z < top && c.c.x.hypot(c.c.y) < out) {
+        if (k as f64) >= cl.len() as f64 * s.leaf.max(0.3) + 1.0
+            || (c.c.z < top && c.c.x.hypot(c.c.y) < out)
+        {
             continue;
         }
         match lod {
-            Lod::Fine => blob(&mut m, c.c, c.rx * LIT_GROW, c.rz * LIT_GROW, 1, lk.bump ^ k as u64, 0.16),
-            _ if k % 2 == 0 => blob(&mut m, c.c, c.rx * 1.25 * LIT_GROW, c.rz * 1.2 * LIT_GROW, 0, lk.bump ^ k as u64, 0.12),
+            Lod::Fine => blob(
+                &mut m,
+                c.c,
+                c.rx * LIT_GROW,
+                c.rz * LIT_GROW,
+                1,
+                lk.bump ^ k as u64,
+                0.16,
+            ),
+            _ if k % 2 == 0 => blob(
+                &mut m,
+                c.c,
+                c.rx * 1.25 * LIT_GROW,
+                c.rz * 1.2 * LIT_GROW,
+                0,
+                lk.bump ^ k as u64,
+                0.12,
+            ),
             _ => {}
         }
     }
@@ -1277,14 +1526,32 @@ fn wood_tips(s: &Spec, lk: &Look, lod: Lod) -> (Soup, Vec<V3>) {
             let dh = (c.x - tr.at(0.5).x).hypot(c.y - tr.at(0.5).y);
             let fb = ((c.z - 0.35 * dh) / top_z).clamp(fs, fe);
             let (p0, rb) = (tr.at(fb), tr.r(fb) * 0.6);
-            limb(&mut m, &mut joints, &mut tips, &mut r, &env, lod, 0, p0, c, rb, 0.0);
+            limb(
+                &mut m,
+                &mut joints,
+                &mut tips,
+                &mut r,
+                &env,
+                lod,
+                0,
+                p0,
+                c,
+                rb,
+                0.0,
+            );
             tips.push(c);
         }
         for (_, l) in lobes.iter().enumerate().filter(|(i, _)| !mains.contains(i)) {
-            let from = joints.iter().copied().min_by(|a, b| (*a - l.c).len().total_cmp(&(*b - l.c).len())).unwrap_or(l.c);
+            let from = joints
+                .iter()
+                .copied()
+                .min_by(|a, b| (*a - l.c).len().total_cmp(&(*b - l.c).len()))
+                .unwrap_or(l.c);
             let rb = tr.r(fe) * 0.25;
             let mut sink = vec![];
-            limb(&mut m, &mut sink, &mut tips, &mut r, &env, lod, 2, from, l.c, rb, 0.0);
+            limb(
+                &mut m, &mut sink, &mut tips, &mut r, &env, lod, 2, from, l.c, rb, 0.0,
+            );
             tips.push(l.c);
         }
         return (m, tips);
@@ -1306,7 +1573,11 @@ fn wood_tips(s: &Spec, lk: &Look, lod: Lod) -> (Soup, Vec<V3>) {
             tips.push(c);
         }
         for (_, l) in lobes.iter().enumerate().filter(|(i, _)| !mains.contains(i)) {
-            let from = joints.iter().copied().min_by(|a, b| (*a - l.c).len().total_cmp(&(*b - l.c).len())).unwrap_or(l.c);
+            let from = joints
+                .iter()
+                .copied()
+                .min_by(|a, b| (*a - l.c).len().total_cmp(&(*b - l.c).len()))
+                .unwrap_or(l.c);
             let mid = from + (l.c - from) * 0.5 + v3(0.0, 0.0, 0.05 * (l.c - from).len());
             let rb = tr.r(fe) * 0.25;
             branch(&mut m, &[from, mid, l.c], &[rb, rb * 0.6, rb * 0.25], 4);
@@ -1323,7 +1594,11 @@ fn wood_tips(s: &Spec, lk: &Look, lod: Lod) -> (Soup, Vec<V3>) {
         let reach = (rr * prof(s.form, t).max(0.3) * lk.modul(az) * r.r(0.7, 0.95)).max(0.2);
         let rise = (reach * rise_a.tan()).min((s.height - p0.z) * 0.9);
         let d = (az.cos(), az.sin());
-        let droop = if s.form == Form::Weeping { rise * 1.6 } else { 0.0 };
+        let droop = if s.form == Form::Weeping {
+            rise * 1.6
+        } else {
+            0.0
+        };
         let pts = [
             p0,
             p0 + v3(d.0 * reach * 0.5, d.1 * reach * 0.5, rise * 0.55),
@@ -1331,7 +1606,19 @@ fn wood_tips(s: &Spec, lk: &Look, lod: Lod) -> (Soup, Vec<V3>) {
         ];
         if big {
             let mut sink = vec![];
-            limb(&mut m, &mut sink, &mut tips, &mut r, &env, lod, 0, pts[0], pts[2], rb, droop / reach.max(0.1));
+            limb(
+                &mut m,
+                &mut sink,
+                &mut tips,
+                &mut r,
+                &env,
+                lod,
+                0,
+                pts[0],
+                pts[2],
+                rb,
+                droop / reach.max(0.1),
+            );
             continue;
         }
         branch(&mut m, &pts, &[rb, rb * 0.55, rb * 0.2], bsides);
@@ -1368,7 +1655,11 @@ struct Lobe {
 const SOLID: f64 = 0.65;
 
 fn solid(l: &Lobe) -> Ell {
-    Ell { c: l.c, rx: l.rx * SOLID, rz: l.rz * SOLID }
+    Ell {
+        c: l.c,
+        rx: l.rx * SOLID,
+        rz: l.rz * SOLID,
+    }
 }
 
 /// The core (coarse level only) and the lobes drawn at `lod`; none for a bare, conifer or palm
@@ -1379,18 +1670,34 @@ fn lobes_of(s: &Spec, lk: &Look, lod: Lod, cl: &[Cl]) -> (Option<Lobe>, Vec<Lobe
         return (None, vec![]);
     }
     // fewer leaves, fewer clusters: every k-th of the spread order stays
-    let keep = |k: usize, step: usize| k % step == 0 && (k as f64) < cl.len() as f64 * s.leaf.max(0.3) + 1.0;
+    let keep = |k: usize, step: usize| {
+        k % step == 0 && (k as f64) < cl.len() as f64 * s.leaf.max(0.3) + 1.0
+    };
     let mut out = vec![];
     match lod {
         Lod::Fine => {
             for (k, c) in cl.iter().enumerate().filter(|(k, _)| keep(*k, 1)) {
-                out.push(Lobe { c: c.c, rx: c.rx, rz: c.rz, sub: 1, amp: 0.16, k });
+                out.push(Lobe {
+                    c: c.c,
+                    rx: c.rx,
+                    rz: c.rz,
+                    sub: 1,
+                    amp: 0.16,
+                    k,
+                });
             }
             (None, out)
         }
         Lod::Medium => {
             for (k, c) in cl.iter().enumerate().filter(|(k, _)| keep(*k, 2)) {
-                out.push(Lobe { c: c.c, rx: c.rx * 1.25, rz: c.rz * 1.2, sub: 0, amp: 0.12, k });
+                out.push(Lobe {
+                    c: c.c,
+                    rx: c.rx * 1.25,
+                    rz: c.rz * 1.2,
+                    sub: 0,
+                    amp: 0.12,
+                    k,
+                });
             }
             (None, out)
         }
@@ -1410,7 +1717,14 @@ fn lobes_of(s: &Spec, lk: &Look, lod: Lod, cl: &[Cl]) -> (Option<Lobe>, Vec<Lobe
                 k: 0,
             };
             for (k, c) in cl.iter().take(lumps).enumerate() {
-                let mut l = Lobe { c: c.c, rx: c.rx * 1.2, rz: c.rz * 1.2, sub: 0, amp: 0.1, k };
+                let mut l = Lobe {
+                    c: c.c,
+                    rx: c.rx * 1.2,
+                    rz: c.rz * 1.2,
+                    sub: 0,
+                    amp: 0.1,
+                    k,
+                };
                 for step in 0..=20 {
                     l.c = core.c + (c.c - core.c) * (1.0 - step as f64 * 0.05);
                     if solid(&core).meets(&solid(&l)) {
@@ -1434,7 +1748,10 @@ pub struct Ell {
 
 impl Ell {
     pub fn contains(&self, p: V3) -> bool {
-        ((p.x - self.c.x) / self.rx).powi(2) + ((p.y - self.c.y) / self.rx).powi(2) + ((p.z - self.c.z) / self.rz).powi(2) <= 1.0
+        ((p.x - self.c.x) / self.rx).powi(2)
+            + ((p.y - self.c.y) / self.rx).powi(2)
+            + ((p.z - self.c.z) / self.rz).powi(2)
+            <= 1.0
     }
 
     /// Some point of the line between the centres is inside both.
@@ -1458,8 +1775,16 @@ pub fn anatomy(s: &Spec, lod: Lod) -> Anatomy {
     let lk = Look::of(s);
     let cl = clusters(s, &lk);
     let (core, lobes) = lobes_of(s, &lk, lod, &cl);
-    let tips = if lod == Lod::Coarse { vec![] } else { wood_tips(s, &lk, lod).1 };
-    Anatomy { core: core.as_ref().map(solid), lobes: lobes.iter().map(solid).collect(), tips }
+    let tips = if lod == Lod::Coarse {
+        vec![]
+    } else {
+        wood_tips(s, &lk, lod).1
+    };
+    Anatomy {
+        core: core.as_ref().map(solid),
+        lobes: lobes.iter().map(solid).collect(),
+        tips,
+    }
 }
 
 fn foliage(s: &Spec, lk: &Look, lod: Lod) -> (Soup, Vec<(f64, f64, f64)>) {
@@ -1512,7 +1837,11 @@ fn shade(s: &Spec, lk: &Look, lod: Lod) -> Soup {
         for p in &mut core.pos {
             let f = p.z / s.height;
             let (ax, ay) = (lk.lean.x * f, lk.lean.y * f);
-            *p = v3(ax + (p.x - ax) * CONIFER_CORE, ay + (p.y - ay) * CONIFER_CORE, p.z);
+            *p = v3(
+                ax + (p.x - ax) * CONIFER_CORE,
+                ay + (p.y - ay) * CONIFER_CORE,
+                p.z,
+            );
         }
         return core;
     }
@@ -1527,7 +1856,15 @@ fn shade(s: &Spec, lk: &Look, lod: Lod) -> Soup {
     let (z0, z1, rr) = (s.clear, s.height, s.crown / 2.0);
     let core = 0.45 * rr * prof(s.form, 0.5).max(0.35) * s.leaf.max(0.5);
     let sub = if lod == Lod::Fine { 1 } else { 0 };
-    blob(&mut m, v3(lk.lean.x, lk.lean.y, 0.5 * (z0 + z1)), core, 0.4 * (z1 - z0), sub, lk.bump, 0.1);
+    blob(
+        &mut m,
+        v3(lk.lean.x, lk.lean.y, 0.5 * (z0 + z1)),
+        core,
+        0.4 * (z1 - z0),
+        sub,
+        lk.bump,
+        0.1,
+    );
     let [dark, _, _] = patch_tones(s, lk, lod);
     m.append(dark);
     m
@@ -1547,8 +1884,14 @@ pub fn impostor(s: &Spec) -> (Grown, Grown) {
     let mut wood = Soup::default();
     let mut crown = Soup::default();
     let (tr, top_z, _) = trunk_of(s, &lk);
-    let up = if s.form == Form::Palm { 1.0 } else { (s.clear / top_z).clamp(0.2, 1.0) };
-    let (path, rad): (Vec<V3>, Vec<f64>) = (0..3).map(|i| (tr.at(up * i as f64 / 2.0), tr.r(up * i as f64 / 2.0))).unzip();
+    let up = if s.form == Form::Palm {
+        1.0
+    } else {
+        (s.clear / top_z).clamp(0.2, 1.0)
+    };
+    let (path, rad): (Vec<V3>, Vec<f64>) = (0..3)
+        .map(|i| (tr.at(up * i as f64 / 2.0), tr.r(up * i as f64 / 2.0)))
+        .unzip();
     tube(&mut wood, &path, &rad, 4, true);
     if s.leaf >= 0.05 {
         let (z0, z1, rr) = (s.clear, s.height, s.crown / 2.0);
@@ -1566,7 +1909,11 @@ pub fn impostor(s: &Spec) -> (Grown, Grown) {
             let mut ring = vec![];
             for k in 0..=bands {
                 let t = k as f64 / bands as f64;
-                let z = if s.form == Form::Palm { z1 - 0.12 * s.crown * (1.0 - t) } else { z0 + t * depth };
+                let z = if s.form == Form::Palm {
+                    z1 - 0.12 * s.crown * (1.0 - t)
+                } else {
+                    z0 + t * depth
+                };
                 let (wl, wr) = (w(t, th + PI), w(t, th));
                 ring.push((
                     crown.v(v3(lk.lean.x - c * wl, lk.lean.y - sn * wl, z)),
@@ -1580,7 +1927,11 @@ pub fn impostor(s: &Spec) -> (Grown, Grown) {
             }
         }
         // the disc at the crown's widest
-        let zm = if s.form == Form::Palm { z1 - 0.06 * s.crown } else { z0 + 0.5 * depth };
+        let zm = if s.form == Form::Palm {
+            z1 - 0.06 * s.crown
+        } else {
+            z0 + 0.5 * depth
+        };
         let ctr = crown.v(v3(lk.lean.x, lk.lean.y, zm));
         let n = 8;
         let rim: Vec<u32> = (0..n)
@@ -1594,7 +1945,12 @@ pub fn impostor(s: &Spec) -> (Grown, Grown) {
             crown.t(ctr, rim[k], rim[(k + 1) % n]);
         }
     }
-    let g = |m: Soup| Grown { volume: 0.0, pos: m.pos, tris: m.tris, plan: vec![] };
+    let g = |m: Soup| Grown {
+        volume: 0.0,
+        pos: m.pos,
+        tris: m.tris,
+        plan: vec![],
+    };
     (g(wood), g(crown))
 }
 
@@ -1606,23 +1962,46 @@ pub fn grow(s: &Spec, organ: Organ, lod: Lod) -> Grown {
             let m = wood(s, &lk, lod);
             let volume = m.volume();
             let ring = if lod == Lod::Coarse { 8 } else { 12 };
-            Grown { pos: m.pos, tris: m.tris, volume, plan: circle_lines(s.trunk / 2.0, ring) }
+            Grown {
+                pos: m.pos,
+                tris: m.tris,
+                volume,
+                plan: circle_lines(s.trunk / 2.0, ring),
+            }
         }
         Organ::Light => {
             let m = light(s, &lk, lod);
-            Grown { pos: m.pos, tris: m.tris, volume: 0.0, plan: vec![] }
+            Grown {
+                pos: m.pos,
+                tris: m.tris,
+                volume: 0.0,
+                plan: vec![],
+            }
         }
         Organ::Streak => {
             let m = streak(s, &lk, lod);
-            Grown { pos: m.pos, tris: m.tris, volume: 0.0, plan: vec![] }
+            Grown {
+                pos: m.pos,
+                tris: m.tris,
+                volume: 0.0,
+                plan: vec![],
+            }
         }
         Organ::Shade => {
             let m = shade(s, &lk, lod);
-            Grown { pos: m.pos, tris: m.tris, volume: 0.0, plan: vec![] }
+            Grown {
+                pos: m.pos,
+                tris: m.tris,
+                volume: 0.0,
+                plan: vec![],
+            }
         }
         Organ::Foliage => {
             // the outline shows the crown also when the tree is bare
-            let full = Spec { leaf: s.leaf.max(0.3), ..*s };
+            let full = Spec {
+                leaf: s.leaf.max(0.3),
+                ..*s
+            };
             let (_, discs) = foliage(&full, &lk, lod);
             let plan = symbol(s.form, &discs, s.trunk / 2.0, s.crown / 2.0, s.seed, lod);
             let (m, _) = foliage(s, &lk, lod);
@@ -1633,7 +2012,12 @@ pub fn grow(s: &Spec, organ: Organ, lod: Lod) -> Grown {
             } else {
                 env_volume(s)
             };
-            Grown { pos: m.pos, tris: m.tris, volume, plan }
+            Grown {
+                pos: m.pos,
+                tris: m.tris,
+                volume,
+                plan,
+            }
         }
     }
 }

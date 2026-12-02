@@ -967,13 +967,20 @@ fn outer_cycle(
     let start = (0..nodes.len())
         .filter(|v| edges.iter().any(|e| e.0 == *v || e.1 == *v))
         .min_by(|a, b| {
-            nodes[*a].x.total_cmp(&nodes[*b].x).then(nodes[*a].y.total_cmp(&nodes[*b].y))
+            nodes[*a]
+                .x
+                .total_cmp(&nodes[*b].x)
+                .then(nodes[*a].y.total_cmp(&nodes[*b].y))
         })
         .expect("edges exist");
     // clockwise angle from direction `r` to `d`, in (0, 2π]
     let cw = |r: V2, d: V2| {
         let a = -r.cross(d).atan2(r.dot(d));
-        if a <= 1e-12 { a + std::f64::consts::TAU } else { a }
+        if a <= 1e-12 {
+            a + std::f64::consts::TAU
+        } else {
+            a
+        }
     };
     let next = |at: usize, r: V2, skip: Option<usize>| {
         (0..edges.len())

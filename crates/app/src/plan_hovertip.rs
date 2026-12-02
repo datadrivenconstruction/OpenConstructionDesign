@@ -38,10 +38,7 @@ impl HoverTip {
 
     /// The tip may show: still long enough and nothing else owns the pointer.
     pub fn visible(&self, now: f64, busy: Busy) -> bool {
-        !busy.dragging
-            && !busy.tool_active
-            && !busy.cycle_label
-            && self.remaining(now) == Some(0.0)
+        !busy.dragging && !busy.tool_active && !busy.cycle_label && self.remaining(now) == Some(0.0)
     }
 }
 
@@ -157,25 +154,41 @@ mod tests {
 
     #[test]
     fn hidden_while_dragging() {
-        let b = Busy { dragging: true, ..Default::default() };
+        let b = Busy {
+            dragging: true,
+            ..Default::default()
+        };
         assert!(!still(1.0).visible(1.0, b));
     }
 
     #[test]
     fn hidden_with_tool_active() {
-        let b = Busy { tool_active: true, ..Default::default() };
+        let b = Busy {
+            tool_active: true,
+            ..Default::default()
+        };
         assert!(!still(1.0).visible(1.0, b));
     }
 
     #[test]
     fn hidden_when_cycle_label_active() {
-        let b = Busy { cycle_label: true, ..Default::default() };
+        let b = Busy {
+            cycle_label: true,
+            ..Default::default()
+        };
         assert!(!still(1.0).visible(1.0, b));
     }
 
     #[test]
     fn wall_shows_length() {
-        let s = tip_text("Walls", "Basic", Measure::Length(4.0), "L1", Units::Metric, false);
+        let s = tip_text(
+            "Walls",
+            "Basic",
+            Measure::Length(4.0),
+            "L1",
+            Units::Metric,
+            false,
+        );
         assert!(s.contains(&format_length(4.0, Units::Metric)), "{s}");
         assert!(s.contains("Basic") && s.contains("L1"), "{s}");
     }

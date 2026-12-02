@@ -137,12 +137,7 @@ pub fn set_item(items: &[PlanItem], id: u32, on: bool) -> Vec<(u32, bool)> {
 }
 
 /// The same for every item of the cursor item's kind group, dependencies included.
-pub fn set_group(
-    items: &[PlanItem],
-    diff: &[ElemDiff],
-    id: u32,
-    on: bool,
-) -> Vec<(u32, bool)> {
+pub fn set_group(items: &[PlanItem], diff: &[ElemDiff], id: u32, on: bool) -> Vec<(u32, bool)> {
     let kind = primary_kind(diff, id);
     let group: Vec<u32> = items
         .iter()
@@ -164,7 +159,12 @@ pub fn set_group(
 }
 
 /// Turns an action into check marks and a new cursor. `Leave` changes nothing.
-pub fn outcome(act: ReviewAct, items: &[PlanItem], diff: &[ElemDiff], cursor: Option<u32>) -> Outcome {
+pub fn outcome(
+    act: ReviewAct,
+    items: &[PlanItem],
+    diff: &[ElemDiff],
+    cursor: Option<u32>,
+) -> Outcome {
     let mut o = Outcome {
         cursor,
         ..Outcome::default()
@@ -323,7 +323,10 @@ mod tests {
             ..ctx()
         };
         assert_eq!(review_key(Key::Space, Modifiers::NONE, &c), None);
-        assert_eq!(review_key(Key::A, Modifiers::NONE, &c), Some(ReviewAct::Accept));
+        assert_eq!(
+            review_key(Key::A, Modifiers::NONE, &c),
+            Some(ReviewAct::Accept)
+        );
     }
 
     #[test]
@@ -380,9 +383,16 @@ mod tests {
         let d = vec![];
         let o = outcome(ReviewAct::Accept, &items, &d, Some(2));
         assert_eq!(o.check, vec![(2, true)]);
-        assert!(outcome(ReviewAct::Accept, &items, &d, Some(1)).check.is_empty());
-        assert_eq!(outcome(ReviewAct::Reject, &items, &d, Some(1)).check, vec![(1, false)]);
-        assert!(outcome(ReviewAct::Reject, &items, &d, Some(2)).check.is_empty());
+        assert!(outcome(ReviewAct::Accept, &items, &d, Some(1))
+            .check
+            .is_empty());
+        assert_eq!(
+            outcome(ReviewAct::Reject, &items, &d, Some(1)).check,
+            vec![(1, false)]
+        );
+        assert!(outcome(ReviewAct::Reject, &items, &d, Some(2))
+            .check
+            .is_empty());
         // no cursor yet: the first row
         assert_eq!(outcome(ReviewAct::Reject, &items, &d, None).cursor, Some(1));
     }
@@ -396,11 +406,7 @@ mod tests {
 
     #[test]
     fn group_verdict_covers_the_kind_of_the_cursor_row() {
-        let items = vec![
-            item(1, true, &[]),
-            item(2, true, &[]),
-            item(3, true, &[]),
-        ];
+        let items = vec![item(1, true, &[]), item(2, true, &[]), item(3, true, &[])];
         let diff = vec![
             diff(1, RowKind::Deleted),
             diff(2, RowKind::Created),
@@ -428,9 +434,21 @@ mod tests {
     #[test]
     fn the_cursor_wraps_both_ways() {
         let items = vec![item(1, true, &[]), item(2, true, &[]), item(3, true, &[])];
-        assert_eq!(outcome(ReviewAct::Move(1), &items, &[], None).cursor, Some(1));
-        assert_eq!(outcome(ReviewAct::Move(1), &items, &[], Some(3)).cursor, Some(1));
-        assert_eq!(outcome(ReviewAct::Move(-1), &items, &[], Some(1)).cursor, Some(3));
-        assert_eq!(outcome(ReviewAct::Move(-1), &items, &[], None).cursor, Some(3));
+        assert_eq!(
+            outcome(ReviewAct::Move(1), &items, &[], None).cursor,
+            Some(1)
+        );
+        assert_eq!(
+            outcome(ReviewAct::Move(1), &items, &[], Some(3)).cursor,
+            Some(1)
+        );
+        assert_eq!(
+            outcome(ReviewAct::Move(-1), &items, &[], Some(1)).cursor,
+            Some(3)
+        );
+        assert_eq!(
+            outcome(ReviewAct::Move(-1), &items, &[], None).cursor,
+            Some(3)
+        );
     }
 }

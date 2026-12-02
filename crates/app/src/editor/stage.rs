@@ -257,7 +257,10 @@ mod tests {
             assert!(s.contains("{t}") && s.contains("{n}"), "{lang:?}: {s}");
         }
         let s = undo_status("done".into(), &[("ad5_extra".into(), 2)]);
-        assert!(s.starts_with("done · ") && s.contains("ad5_extra") && s.contains('2'), "{s}");
+        assert!(
+            s.starts_with("done · ") && s.contains("ad5_extra") && s.contains('2'),
+            "{s}"
+        );
         assert_eq!(undo_status("done".into(), &[]), "done");
     }
 
@@ -355,7 +358,8 @@ mod tests {
             [l],
         )
         .map_err(e)?;
-        db.execute("DELETE FROM wall WHERE level=?1", [l]).map_err(e)?;
+        db.execute("DELETE FROM wall WHERE level=?1", [l])
+            .map_err(e)?;
         m.add_walls(&[ddc_model::WallSpec {
             a: (0.0, 0.0),
             b: (0.0, 6.0),
@@ -378,10 +382,16 @@ mod tests {
         let lid: i64 = e
             .model
             .sql()
-            .query_row("SELECT ref FROM ext_ref WHERE guid='L-ad1'", [], |r| r.get(0))
+            .query_row("SELECT ref FROM ext_ref WHERE guid='L-ad1'", [], |r| {
+                r.get(0)
+            })
             .unwrap();
         let walls = |e: &Editor| -> Vec<i64> {
-            let mut st = e.model.sql().prepare("SELECT id FROM wall WHERE level=?1").unwrap();
+            let mut st = e
+                .model
+                .sql()
+                .prepare("SELECT id FROM wall WHERE level=?1")
+                .unwrap();
             let v: Vec<i64> = st
                 .query_map([lid], |r| r.get(0))
                 .unwrap()
@@ -406,7 +416,10 @@ mod tests {
             )
             .unwrap();
         assert_eq!(elev, 7.5, "the change to an existing level came along");
-        assert_eq!(refs, 1, "the replaced ext_ref row did not stay beside the new one");
+        assert_eq!(
+            refs, 1,
+            "the replaced ext_ref row did not stay beside the new one"
+        );
         let w1 = walls(&e);
         assert_eq!(w1.len(), 1, "the old wall went, the new one came");
         // the new wall may reuse the freed id: tell them apart by geometry
@@ -417,7 +430,11 @@ mod tests {
             .unwrap();
         assert_eq!(by, 6.0, "the wall is the one the re-Add brought");
         e.undo();
-        assert_eq!(state(&e.model), first, "one undo restores the first Add exactly");
+        assert_eq!(
+            state(&e.model),
+            first,
+            "one undo restores the first Add exactly"
+        );
     }
 
     #[test]
@@ -450,7 +467,10 @@ mod tests {
         let st = stage(&path, e.model.change_head(), bring).unwrap();
         e.model
             .sql()
-            .execute("UPDATE level SET elevation=elevation+1 WHERE id=?1", [e.level])
+            .execute(
+                "UPDATE level SET elevation=elevation+1 WHERE id=?1",
+                [e.level],
+            )
             .unwrap();
         let err = e
             .model
@@ -462,7 +482,10 @@ mod tests {
         ));
         let ru = stage_text(true, &err);
         assert!(!ru.is_ascii(), "{ru}");
-        assert_eq!(ru, crate::tr_lang(true, "stage_err.stage.model_changed", &[]));
+        assert_eq!(
+            ru,
+            crate::tr_lang(true, "stage_err.stage.model_changed", &[])
+        );
         assert!(!ru.contains("Add refused"), "{ru}");
         let en = stage_text(false, &err);
         assert!(en.contains("model changed"), "{en}");
@@ -492,7 +515,9 @@ mod tests {
         let n: i64 = e
             .model
             .sql()
-            .query_row("SELECT count(*) FROM ext_ref WHERE guid='L-ad1'", [], |r| r.get(0))
+            .query_row("SELECT count(*) FROM ext_ref WHERE guid='L-ad1'", [], |r| {
+                r.get(0)
+            })
             .unwrap();
         assert_eq!(n, 1, "the Add went through");
     }
@@ -518,7 +543,10 @@ mod tests {
         let st = stage(&path, e.model.change_head(), bring).unwrap();
         e.model
             .sql()
-            .execute("UPDATE level SET elevation=elevation+1 WHERE id=?1", [e.level])
+            .execute(
+                "UPDATE level SET elevation=elevation+1 WHERE id=?1",
+                [e.level],
+            )
             .unwrap();
         assert!(e.add_staged(st, "redo".into()).is_err());
     }

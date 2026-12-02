@@ -26,8 +26,18 @@ const TOL: f64 = 1e-9;
 /// Millimetres in a metre: sizes key a type to the millimetre.
 const MM: f64 = 1000.0;
 /// Functions an opening serves; a catalogue type lists those it fits.
-pub const FUNCTIONS: [&str; 10] =
-    ["room", "wet", "unit", "stair", "shaft", "lift", "compartment", "exit", "exterior", "window"];
+pub const FUNCTIONS: [&str; 10] = [
+    "room",
+    "wet",
+    "unit",
+    "stair",
+    "shaft",
+    "lift",
+    "compartment",
+    "exit",
+    "exterior",
+    "window",
+];
 
 /// One type of the catalogue.
 #[derive(Clone, Debug, PartialEq)]
@@ -47,7 +57,9 @@ pub struct CatType {
 }
 
 fn operation(s: &str) -> Option<&'static str> {
-    ["swing", "sliding", "casement", "fixed"].into_iter().find(|o| *o == s)
+    ["swing", "sliding", "casement", "fixed"]
+        .into_iter()
+        .find(|o| *o == s)
 }
 
 fn parse(text: &str) -> Result<Vec<CatType>, String> {
@@ -60,13 +72,22 @@ fn parse(text: &str) -> Result<Vec<CatType>, String> {
     for t in list {
         let id = t["id"].as_str().ok_or("a type without id")?.to_string();
         let num = |k: &str| t[k].as_f64().ok_or(format!("{id}: no {k}"));
-        let txt = |k: &str| t[k].as_str().map(str::to_string).ok_or(format!("{id}: no {k}"));
+        let txt = |k: &str| {
+            t[k].as_str()
+                .map(str::to_string)
+                .ok_or(format!("{id}: no {k}"))
+        };
         let door = match txt("kind")?.as_str() {
             "door" => true,
             "window" => false,
             _ => return Err(format!("{id}: kind must be door or window")),
         };
-        let uses: Vec<String> = t["uses"].as_array().into_iter().flatten().filter_map(|u| u.as_str().map(str::to_string)).collect();
+        let uses: Vec<String> = t["uses"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|u| u.as_str().map(str::to_string))
+            .collect();
         if uses.is_empty() || uses.iter().any(|u| !FUNCTIONS.contains(&u.as_str())) {
             return Err(format!("{id}: uses must name functions of {FUNCTIONS:?}"));
         }
@@ -191,11 +212,19 @@ fn owner(st: &PStorey, r: Option<usize>) -> Option<PRole> {
 }
 
 fn circulation(k: Option<RoomKind>) -> bool {
-    matches!(k, Some(RoomKind::Corridor | RoomKind::Hall | RoomKind::Lobby))
+    matches!(
+        k,
+        Some(RoomKind::Corridor | RoomKind::Hall | RoomKind::Lobby)
+    )
 }
 
 /// What an opening does: the function the rules key on.
-fn function_of(st: &PStorey, o: &GOpening, sd: (Option<usize>, Option<usize>), ground: bool) -> &'static str {
+fn function_of(
+    st: &PStorey,
+    o: &GOpening,
+    sd: (Option<usize>, Option<usize>),
+    ground: bool,
+) -> &'static str {
     let l = &st.layout;
     let role = l.walls.get(o.wall).map(|w| w.role);
     if !o.door {
@@ -217,7 +246,8 @@ fn function_of(st: &PStorey, o: &GOpening, sd: (Option<usize>, Option<usize>), g
     }
     match (owner(st, sd.0), owner(st, sd.1)) {
         (Some(PRole::Apartment(a)), Some(PRole::Apartment(b))) if a != b => return "compartment",
-        (Some(PRole::Apartment(_)), Some(PRole::Public)) | (Some(PRole::Public), Some(PRole::Apartment(_))) => {
+        (Some(PRole::Apartment(_)), Some(PRole::Public))
+        | (Some(PRole::Public), Some(PRole::Apartment(_))) => {
             return "unit";
         }
         _ => {}
@@ -249,14 +279,19 @@ fn decide(cfg: &Cfg, st: &PStorey, ground: bool, i: usize) -> Draft {
     let o = &l.openings[i];
     let sd = sides(l, o);
     let function = function_of(st, o, sd, ground);
-    let exterior = l.walls.get(o.wall).is_some_and(|w| w.role == WallRole::Exterior);
+    let exterior = l
+        .walls
+        .get(o.wall)
+        .is_some_and(|w| w.role == WallRole::Exterior);
     let mut rules: Vec<&'static str> = vec!["opening.leaf_loss"];
     let (wall_fire, fire_rule) = cfg.fire_of(function);
     if let Some(r) = fire_rule.filter(|_| wall_fire > 0) {
         rules.push(r);
     }
     // accessible route: entrances, flat doors, lifts and the doors of public rooms
-    let apartment = [owner(st, sd.0), owner(st, sd.1)].iter().any(|r| matches!(r, Some(PRole::Apartment(_))));
+    let apartment = [owner(st, sd.0), owner(st, sd.1)]
+        .iter()
+        .any(|r| matches!(r, Some(PRole::Apartment(_))));
     let accessible = o.door
         && match function {
             "exit" | "unit" | "lift" => true,
@@ -264,16 +299,28 @@ fn decide(cfg: &Cfg, st: &PStorey, ground: bool, i: usize) -> Draft {
             _ => false,
         };
     let access_need = if accessible { cfg.clear_access } else { 0.0 };
-    let exit_need = if matches!(function, "exit" | "stair") { cfg.clear_exit } else { 0.0 };
+    let exit_need = if matches!(function, "exit" | "stair") {
+        cfg.clear_exit
+    } else {
+        0.0
+    };
     let need_clear = access_need.max(exit_need);
     if need_clear > 0.0 {
-        rules.push(if exit_need >= access_need { "opening.clear_exit" } else { "opening.clear_access" });
+        rules.push(if exit_need >= access_need {
+            "opening.clear_exit"
+        } else {
+            "opening.clear_access"
+        });
     }
     // default: into the room that is served, never into a corridor or hall
     let weight = |r: Option<usize>| -> (u8, u8, f64) {
         match r.and_then(|r| st.rooms.get(r).map(|m| (r, m.kind))) {
             None => (2, 0, 0.0),
-            Some((r, k)) => (0, u8::from(circulation(Some(k))), super::nav::area(&l.rooms[r].polygon)),
+            Some((r, k)) => (
+                0,
+                u8::from(circulation(Some(k))),
+                super::nav::area(&l.rooms[r].polygon),
+            ),
         }
     };
     let (wl, wr) = (weight(sd.0), weight(sd.1));
@@ -303,10 +350,13 @@ fn decide(cfg: &Cfg, st: &PStorey, ground: bool, i: usize) -> Draft {
                 let served = if circulation(kl) { sd.1 } else { sd.0 };
                 let route = if circulation(kl) { sd.0 } else { sd.1 };
                 let public = matches!(owner(st, served), Some(PRole::Public));
-                let big = served.is_some_and(|r| super::nav::area(&l.rooms[r].polygon) >= cfg.out_area - TOL);
+                let big = served
+                    .is_some_and(|r| super::nav::area(&l.rooms[r].polygon) >= cfg.out_area - TOL);
                 if public && big && circulation(kind(st, route)) && !circulation(kind(st, served)) {
-                    let corridor_room = route.filter(|&r| kind(st, Some(r)) == Some(RoomKind::Corridor));
-                    let left_free = corridor_room.map(|r| super::nav::strip_width(&l.rooms[r].polygon) - o.width);
+                    let corridor_room =
+                        route.filter(|&r| kind(st, Some(r)) == Some(RoomKind::Corridor));
+                    let left_free = corridor_room
+                        .map(|r| super::nav::strip_width(&l.rooms[r].polygon) - o.width);
                     if left_free.is_some_and(|f| f < cfg.corridor_clear - TOL) {
                         rules.push("opening.corridor_clear");
                     } else {
@@ -319,7 +369,16 @@ fn decide(cfg: &Cfg, st: &PStorey, ground: bool, i: usize) -> Draft {
             _ => {}
         }
     }
-    Draft { function, wall_fire, need_clear, accessible, exterior, into, exit, rules }
+    Draft {
+        function,
+        wall_fire,
+        need_clear,
+        accessible,
+        exterior,
+        into,
+        exit,
+        rules,
+    }
 }
 
 /// A width of `want` about the centre of opening `i` where the wall and its neighbours leave
@@ -361,7 +420,9 @@ struct Need {
 /// the need gives way one step at a time: sound, then thermal, then fire, then the width.
 fn choose(door: bool, function: &str, width: f64, need: &Need) -> usize {
     let cat = catalogue();
-    let uses: Vec<usize> = (0..cat.len()).filter(|&i| cat[i].door == door && cat[i].uses.iter().any(|u| u == function)).collect();
+    let uses: Vec<usize> = (0..cat.len())
+        .filter(|&i| cat[i].door == door && cat[i].uses.iter().any(|u| u == function))
+        .collect();
     let fits = |c: &CatType| width >= c.min_w - TOL && width <= c.max_w + TOL;
     let fire_ok = |c: &CatType| c.fire >= need.fire;
     let rw_ok = |c: &CatType| c.rw >= need.rw;
@@ -375,13 +436,21 @@ fn choose(door: bool, function: &str, width: f64, need: &Need) -> usize {
             return i;
         }
     }
-    let by_fire = uses.iter().copied().filter(|&i| fits(&cat[i])).max_by_key(|&i| cat[i].fire);
+    let by_fire = uses
+        .iter()
+        .copied()
+        .filter(|&i| fits(&cat[i]))
+        .max_by_key(|&i| cat[i].fire);
     let near = |i: &usize| {
         let c = &cat[*i];
         ((c.min_w - width).max(width - c.max_w)).max(0.0)
     };
     by_fire
-        .or_else(|| uses.iter().copied().min_by(|a, b| near(a).total_cmp(&near(b))))
+        .or_else(|| {
+            uses.iter()
+                .copied()
+                .min_by(|a, b| near(a).total_cmp(&near(b)))
+        })
         .or_else(|| (0..cat.len()).find(|&i| cat[i].door == door))
         .unwrap_or(0)
 }
@@ -399,7 +468,11 @@ fn type_storey(cfg: &Cfg, st: &mut PStorey, ground: bool) {
                 widened = true;
             }
         }
-        let wall_len = st.layout.walls.get(st.layout.openings[i].wall).map_or(0.0, |w| w.length());
+        let wall_len = st
+            .layout
+            .walls
+            .get(st.layout.openings[i].wall)
+            .map_or(0.0, |w| w.length());
         let mut rules = d.rules;
         let o = &mut st.layout.openings[i];
         let ext = d.exterior || matches!(d.function, "exit" | "exterior");
@@ -413,7 +486,11 @@ fn type_storey(cfg: &Cfg, st: &mut PStorey, ground: bool) {
             u: ext.then_some(cfg.u_max),
         };
         if need.rw > 0 {
-            rules.push(if d.function == "unit" { "opening.rw_unit" } else { "opening.rw_exterior" });
+            rules.push(if d.function == "unit" {
+                "opening.rw_unit"
+            } else {
+                "opening.rw_exterior"
+            });
         }
         if need.u.is_some() {
             rules.push("opening.u_max");
@@ -422,7 +499,17 @@ fn type_storey(cfg: &Cfg, st: &mut PStorey, ground: bool) {
         // the leaf hangs at the end of the opening nearer the wall end, so it folds flat
         let hinge = o.along > wall_len - o.along - o.width;
         let sliding = c.operation != "swing" && c.operation != "casement";
-        let swing = if sliding { GSwing { side: d.into, hinge: false } } else { GSwing { side: d.into, hinge } };
+        let swing = if sliding {
+            GSwing {
+                side: d.into,
+                hinge: false,
+            }
+        } else {
+            GSwing {
+                side: d.into,
+                hinge,
+            }
+        };
         o.ty = Some(GOpeningType {
             catalogue: c.id.clone(),
             name: c.name.clone(),
@@ -452,7 +539,10 @@ fn key(catalogue: usize, o: &GOpening) -> (usize, i64, i64, i64) {
 }
 
 fn cat_index(id: &str) -> usize {
-    catalogue().iter().position(|c| c.id == id).unwrap_or(usize::MAX)
+    catalogue()
+        .iter()
+        .position(|c| c.id == id)
+        .unwrap_or(usize::MAX)
 }
 
 /// Marks: `D01`, `W01`, ... one per distinct type in catalogue order and size, so the same
@@ -561,18 +651,29 @@ pub fn schedule(p: &GProject) -> Vec<SchedRow> {
 }
 
 /// The reasons of the typing as `(rule, value, key, args)` for the explanation list.
-pub(super) fn whys(spec: &ProjectSpec, p: &GProject) -> Vec<(&'static str, f64, &'static str, Args)> {
+pub(super) fn whys(
+    spec: &ProjectSpec,
+    p: &GProject,
+) -> Vec<(&'static str, f64, &'static str, Args)> {
     let rs = &spec.rules;
-    let all: Vec<(&GOpening, &GOpeningType)> =
-        p.blocks().flat_map(|(_, st)| st.layout.openings.iter()).filter_map(|o| o.ty.as_ref().map(|t| (o, t))).collect();
+    let all: Vec<(&GOpening, &GOpeningType)> = p
+        .blocks()
+        .flat_map(|(_, st)| st.layout.openings.iter())
+        .filter_map(|o| o.ty.as_ref().map(|t| (o, t)))
+        .collect();
     if all.is_empty() {
         return vec![];
     }
     let has = |t: &GOpeningType, r: &str| t.rules.iter().any(|x| *x == r);
-    let count = |f: &dyn Fn(&GOpening, &GOpeningType) -> bool| all.iter().filter(|(o, t)| f(o, t)).count();
+    let count =
+        |f: &dyn Fn(&GOpening, &GOpeningType) -> bool| all.iter().filter(|(o, t)| f(o, t)).count();
     let mut out: Vec<(&'static str, f64, &'static str, Args)> = vec![];
     let marks = |door: bool| -> Vec<&str> {
-        let mut m: Vec<&str> = all.iter().filter(|(o, _)| o.door == door).map(|(_, t)| t.mark.as_str()).collect();
+        let mut m: Vec<&str> = all
+            .iter()
+            .filter(|(o, _)| o.door == door)
+            .map(|(_, t)| t.mark.as_str())
+            .collect();
         m.sort_unstable();
         m.dedup();
         m
@@ -597,56 +698,108 @@ pub(super) fn whys(spec: &ProjectSpec, p: &GProject) -> Vec<(&'static str, f64, 
     if exits > 0 {
         let outward = count(&|o, t| o.door && t.function == "exit" && t.exit);
         let stair = count(&|o, t| o.door && t.function == "stair" && t.exit);
-        out.push(("opening.egress_swing", rs.get("opening.egress_swing"), "open_swing_exit", vec![
-            ("n", s(exits)),
-            ("out", s(outward)),
-            ("stair", s(stair)),
-        ]));
+        out.push((
+            "opening.egress_swing",
+            rs.get("opening.egress_swing"),
+            "open_swing_exit",
+            vec![("n", s(exits)), ("out", s(outward)), ("stair", s(stair))],
+        ));
     }
     let route = count(&|_, t| has(t, "opening.out_swing_area"));
     if route > 0 {
         let area = rs.get("opening.out_swing_area");
-        out.push(("opening.out_swing_area", area, "open_swing_route", vec![("n", s(route)), ("area", s(area))]));
+        out.push((
+            "opening.out_swing_area",
+            area,
+            "open_swing_route",
+            vec![("n", s(route)), ("area", s(area))],
+        ));
     }
     let kept = count(&|_, t| has(t, "opening.corridor_clear"));
     if kept > 0 {
         let clear = rs.get("opening.corridor_clear");
-        out.push(("opening.corridor_clear", clear, "open_swing_room", vec![("n", s(kept)), ("clear", s(clear))]));
+        out.push((
+            "opening.corridor_clear",
+            clear,
+            "open_swing_room",
+            vec![("n", s(kept)), ("clear", s(clear))],
+        ));
     }
     for (rule, key, function) in [
         ("opening.fire_stair", "open_fire_stair", "stair"),
         ("opening.fire_unit", "open_fire_unit", "unit"),
         ("opening.fire_shaft", "open_fire_shaft", "shaft"),
-        ("opening.fire_compartment", "open_fire_compartment", "compartment"),
+        (
+            "opening.fire_compartment",
+            "open_fire_compartment",
+            "compartment",
+        ),
     ] {
-        let n = count(&|o, t| o.door && has(t, rule) && (t.function == function || (function == "shaft" && t.function == "lift")));
+        let n = count(&|o, t| {
+            o.door
+                && has(t, rule)
+                && (t.function == function || (function == "shaft" && t.function == "lift"))
+        });
         if n > 0 {
-            out.push((rule, rs.get(rule), key, vec![("n", s(n)), ("min", s(rs.get(rule)))]));
+            out.push((
+                rule,
+                rs.get(rule),
+                key,
+                vec![("n", s(n)), ("min", s(rs.get(rule)))],
+            ));
         }
     }
-    for (rule, key) in [("opening.clear_access", "open_clear_access"), ("opening.clear_exit", "open_clear_exit")] {
+    for (rule, key) in [
+        ("opening.clear_access", "open_clear_access"),
+        ("opening.clear_exit", "open_clear_exit"),
+    ] {
         let n = count(&|_, t| has(t, rule));
         if n > 0 {
             let v = rs.get(rule);
             let widened = count(&|_, t| has(t, rule) && t.widened);
             let short = count(&|_, t| has(t, rule) && t.clear < v - TOL);
-            out.push((rule, v, key, vec![("n", s(n)), ("clear", s(v)), ("widened", s(widened)), ("short", s(short))]));
+            out.push((
+                rule,
+                v,
+                key,
+                vec![
+                    ("n", s(n)),
+                    ("clear", s(v)),
+                    ("widened", s(widened)),
+                    ("short", s(short)),
+                ],
+            ));
         }
     }
     let unit = count(&|_, t| has(t, "opening.rw_unit"));
     if unit > 0 {
         let rw = rs.get("opening.rw_unit");
-        out.push(("opening.rw_unit", rw, "open_rw_unit", vec![("n", s(unit)), ("rw", s(rw))]));
+        out.push((
+            "opening.rw_unit",
+            rw,
+            "open_rw_unit",
+            vec![("n", s(unit)), ("rw", s(rw))],
+        ));
     }
     let ext = count(&|_, t| has(t, "opening.rw_exterior"));
     if ext > 0 {
         let rw = rs.get("opening.rw_exterior");
-        out.push(("opening.rw_exterior", rw, "open_rw_exterior", vec![("n", s(ext)), ("rw", s(rw))]));
+        out.push((
+            "opening.rw_exterior",
+            rw,
+            "open_rw_exterior",
+            vec![("n", s(ext)), ("rw", s(rw))],
+        ));
     }
     let thermal = count(&|_, t| has(t, "opening.u_max"));
     if thermal > 0 {
         let u = rs.get("opening.u_max");
-        out.push(("opening.u_max", u, "open_u", vec![("n", s(thermal)), ("u", s(u))]));
+        out.push((
+            "opening.u_max",
+            u,
+            "open_u",
+            vec![("n", s(thermal)), ("u", s(u))],
+        ));
     }
     out
 }
@@ -661,13 +814,21 @@ mod tests {
         assert!(c.len() >= 20);
         for f in FUNCTIONS {
             let door = f != "window";
-            assert!(c.iter().any(|t| t.door == door && t.uses.iter().any(|u| u == f)), "{f}");
+            assert!(
+                c.iter()
+                    .any(|t| t.door == door && t.uses.iter().any(|u| u == f)),
+                "{f}"
+            );
         }
     }
 
     #[test]
     fn a_fire_need_picks_the_plainest_type_that_meets_it() {
-        let need = |fire| Need { fire, rw: 0, u: None };
+        let need = |fire| Need {
+            fire,
+            rw: 0,
+            u: None,
+        };
         let id = |w, n: &Need| catalogue()[choose(true, "stair", w, n)].id.clone();
         assert_eq!(id(0.9, &need(0)), "door.int.1");
         assert_eq!(id(0.9, &need(30)), "door.ei30.1");
@@ -677,9 +838,23 @@ mod tests {
 
     #[test]
     fn a_thermal_need_picks_the_triple_glazed_type() {
-        let std = Need { fire: 0, rw: 28, u: Some(1.6) };
-        let strict = Need { fire: 0, rw: 28, u: Some(1.0) };
-        assert_eq!(catalogue()[choose(false, "window", 1.5, &std)].id, "win.cas.2");
-        assert_eq!(catalogue()[choose(false, "window", 1.5, &strict)].id, "win.cas.2.hp");
+        let std = Need {
+            fire: 0,
+            rw: 28,
+            u: Some(1.6),
+        };
+        let strict = Need {
+            fire: 0,
+            rw: 28,
+            u: Some(1.0),
+        };
+        assert_eq!(
+            catalogue()[choose(false, "window", 1.5, &std)].id,
+            "win.cas.2"
+        );
+        assert_eq!(
+            catalogue()[choose(false, "window", 1.5, &strict)].id,
+            "win.cas.2.hp"
+        );
     }
 }

@@ -26,27 +26,27 @@ thread_local! {
     static CUT_QUERIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+#[cfg(test)]
+mod addcommit;
 pub mod bodies;
 pub mod busy;
 pub mod cw;
 pub mod delete;
 pub mod delete_deps;
 pub mod hist;
-pub mod opening_fill;
+#[cfg(test)]
+mod import_steps;
 pub mod levels;
+pub mod opening_fill;
 pub mod ops_run;
 pub mod pick_index;
 mod preview_prims;
 pub mod sched_ops;
+pub(crate) mod scoped;
+mod scoped_more;
 pub mod sec;
 pub mod stage;
 pub mod structx;
-#[cfg(test)]
-mod addcommit;
-pub(crate) mod scoped;
-mod scoped_more;
-#[cfg(test)]
-mod import_steps;
 pub use cw::{CurtainDefaults, CurtainItem, SlabItem};
 pub use levels::RoomItem;
 
@@ -216,7 +216,10 @@ pub fn op_write(m: &mut Model, f: &OpFn) -> OpWritten {
     // the follow problems are kept per thread: only this op's are reported
     ddc_model::take_follow_problems();
     let wrote = m.step(|m| (f.0)(m)).map(|((), w)| w);
-    OpWritten { wrote, follow: ddc_model::take_follow_problems() }
+    OpWritten {
+        wrote,
+        follow: ddc_model::take_follow_problems(),
+    }
 }
 
 /// A replayable model operation for [`Editor::run_op`].
@@ -421,7 +424,10 @@ impl Editor {
     }
 
     /// Seed with names in `lang`.
-    pub(crate) fn seed_model_lang(m: &mut Model, lang: ddc_ui::i18n::Lang) -> Result<i64, ddc_model::Error> {
+    pub(crate) fn seed_model_lang(
+        m: &mut Model,
+        lang: ddc_ui::i18n::Lang,
+    ) -> Result<i64, ddc_model::Error> {
         let n = |k: &str| crate::tr_in(lang, k, &[]);
         let level = m.add_level(&n("project_seed.seed_level"), 0.0)?;
         let defs: [(String, &[(&str, f64)]); 3] = [
@@ -464,7 +470,10 @@ impl Editor {
     }
 
     /// Editor on an empty model `m`, its default names in `lang`.
-    pub(crate) fn seeded_lang(mut m: Model, lang: ddc_ui::i18n::Lang) -> Result<Self, ddc_model::Error> {
+    pub(crate) fn seeded_lang(
+        mut m: Model,
+        lang: ddc_ui::i18n::Lang,
+    ) -> Result<Self, ddc_model::Error> {
         let level = Self::seed_model_lang(&mut m, lang)?;
         let mut e = Self {
             model: m,
@@ -827,7 +836,10 @@ impl Editor {
                     Some(d) if d.id == o.id => d.along,
                     _ => o.along,
                 };
-                Some((o.id, symbol(&h, along, o.width, o.kind, o.flip, &self.detail)))
+                Some((
+                    o.id,
+                    symbol(&h, along, o.width, o.kind, o.flip, &self.detail),
+                ))
             })
             .collect()
     }
@@ -896,10 +908,22 @@ impl Editor {
                 };
                 match self.apply_add_opening(&spec) {
                     Ok(id) => {
-                        self.say(crate::status::Severity::Info, crate::tr("edit_status.ed.opening_placed", &[("id", id.to_string().as_str())]));
+                        self.say(
+                            crate::status::Severity::Info,
+                            crate::tr(
+                                "edit_status.ed.opening_placed",
+                                &[("id", id.to_string().as_str())],
+                            ),
+                        );
                         self.push(Cmd::AddOpening(spec, id));
                     }
-                    Err(e) => self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.opening_not_placed", &[("e", e.to_string().as_str())])),
+                    Err(e) => self.say(
+                        crate::status::Severity::Refusal,
+                        crate::tr(
+                            "edit_status.ed.opening_not_placed",
+                            &[("e", e.to_string().as_str())],
+                        ),
+                    ),
                 }
             }
         }
@@ -927,7 +951,11 @@ impl Editor {
     fn apply_add_opening(&mut self, s: &OpSpec) -> Result<i64, ddc_model::Error> {
         let id = match s.ty.kind {
             // doors and windows are typed fills; redo replays the choice, not a type id it made
-            Kind::Door | Kind::Window => self.model.add_opening_typed(s.wall, &s.model(), s.swing(), s.ty.like)?.0,
+            Kind::Door | Kind::Window => {
+                self.model
+                    .add_opening_typed(s.wall, &s.model(), s.swing(), s.ty.like)?
+                    .0
+            }
             Kind::Void => self.model.add_opening_with(s.wall, &s.model(), s.swing())?,
         };
         self.reload()?;
@@ -962,8 +990,12 @@ impl Editor {
 
     /// Ok carries the view-refresh error text of a committed update, if any.
     fn update_opening_op(&mut self, id: i64, after: OpSpec) -> Result<Option<String>, String> {
-        let o = *self.opening(id).ok_or_else(|| crate::tr("edst.no_opening", &[]))?;
-        let h = self.host_of(o.wall).ok_or_else(|| crate::tr("edst.no_opening_wall", &[]))?;
+        let o = *self
+            .opening(id)
+            .ok_or_else(|| crate::tr("edst.no_opening", &[]))?;
+        let h = self
+            .host_of(o.wall)
+            .ok_or_else(|| crate::tr("edst.no_opening_wall", &[]))?;
         validate(&h, &self.openings, Some(id), after.along, &after.ty)
             .map_err(|e| e.to_string())?;
         let before = self.spec_of(&o);
@@ -980,7 +1012,9 @@ impl Editor {
     /// Door/window type change (properties panel, `mod.change_type`): the opening takes the
     /// type's sizes about its centre and the wall cut follows; one undoable operation.
     pub fn set_opening_type(&mut self, id: i64, ctype: i64) -> Result<(), String> {
-        let o = *self.opening(id).ok_or_else(|| crate::tr("edst.no_opening", &[]))?;
+        let o = *self
+            .opening(id)
+            .ok_or_else(|| crate::tr("edst.no_opening", &[]))?;
         if self.model.opening_type(id).map_err(|e| e.to_string())? == Some(ctype) {
             return Ok(());
         }
@@ -991,7 +1025,9 @@ impl Editor {
             .into_iter()
             .find(|r| r.id == ctype)
             .ok_or_else(|| crate::tr("fam_type.not_kind", &[]))?;
-        let h = self.host_of(o.wall).ok_or_else(|| crate::tr("edst.no_opening_wall", &[]))?;
+        let h = self
+            .host_of(o.wall)
+            .ok_or_else(|| crate::tr("edst.no_opening_wall", &[]))?;
         let centre = o.along + o.width / 2.0;
         let ty = OpeningType {
             kind: o.kind,
@@ -1000,8 +1036,11 @@ impl Editor {
             sill: row.sill.unwrap_or(0.0),
             like: Some(ctype),
         };
-        validate(&h, &self.openings, Some(id), centre - row.width / 2.0, &ty).map_err(|e| e.to_string())?;
-        self.model.set_opening_component_type(id, ctype).map_err(|e| e.to_string())?;
+        validate(&h, &self.openings, Some(id), centre - row.width / 2.0, &ty)
+            .map_err(|e| e.to_string())?;
+        self.model
+            .set_opening_component_type(id, ctype)
+            .map_err(|e| e.to_string())?;
         self.push(Cmd::OpeningType(id, ctype));
         if let Err(e) = self.reload() {
             self.say(Severity::Warning, e.to_string());
@@ -1020,11 +1059,21 @@ impl Editor {
         after.ty.sill = sill;
         match self.update_opening_op(id, after) {
             Ok(st) => {
-                let sev = if st.is_some() { Severity::Warning } else { Severity::Info };
-                let msg = stale_join(crate::tr("edst.opening_changed", &[("id", &id.to_string())]), st.as_deref());
+                let sev = if st.is_some() {
+                    Severity::Warning
+                } else {
+                    Severity::Info
+                };
+                let msg = stale_join(
+                    crate::tr("edst.opening_changed", &[("id", &id.to_string())]),
+                    st.as_deref(),
+                );
                 self.say(sev, msg);
             }
-            Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.to_string())])),
+            Err(e) => self.say(
+                Severity::Refusal,
+                crate::tr("edst.not_changed", &[("e", &e.to_string())]),
+            ),
         }
     }
 
@@ -1043,7 +1092,13 @@ impl Editor {
         let before = match self.wall_specs(&[id]) {
             Ok(mut v) => v.remove(0),
             Err(e) => {
-                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.not_changed", &[("e", e.to_string().as_str())]));
+                self.say(
+                    crate::status::Severity::Error,
+                    crate::tr(
+                        "edit_status.ed.not_changed",
+                        &[("e", e.to_string().as_str())],
+                    ),
+                );
                 return;
             }
         };
@@ -1051,8 +1106,15 @@ impl Editor {
         if let Some(l) = len {
             let d = w.b - w.a;
             let cur = d.len();
-            if w.bulge != 0.0 || (w.top.is_some() && !self.model.wall_top_auto(id)) || cur <= 0.0 || !(l > 0.01) {
-                self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.not_changed_len", &[]));
+            if w.bulge != 0.0
+                || (w.top.is_some() && !self.model.wall_top_auto(id))
+                || cur <= 0.0
+                || !(l > 0.01)
+            {
+                self.say(
+                    crate::status::Severity::Refusal,
+                    crate::tr("edit_status.ed.not_changed_len", &[]),
+                );
                 return;
             }
             let b = w.a + d * (l / cur);
@@ -1065,7 +1127,10 @@ impl Editor {
         }
         if let Some(h) = height {
             if !(h > 0.0) {
-                self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.not_changed_height", &[]));
+                self.say(
+                    crate::status::Severity::Refusal,
+                    crate::tr("edit_status.ed.not_changed_height", &[]),
+                );
                 return;
             }
             after.height = h;
@@ -1079,12 +1144,21 @@ impl Editor {
                 let m = if top_reset {
                     crate::tr("geom.top_reset", &[])
                 } else {
-                    crate::tr("edit_status.ed.wall_changed", &[("id", id.to_string().as_str())])
+                    crate::tr(
+                        "edit_status.ed.wall_changed",
+                        &[("id", id.to_string().as_str())],
+                    )
                 };
                 self.say(crate::status::Severity::Info, m);
                 self.push(Cmd::EditWall(id, before, after));
             }
-            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.not_changed", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(
+                crate::status::Severity::Error,
+                crate::tr(
+                    "edit_status.ed.not_changed",
+                    &[("e", e.to_string().as_str())],
+                ),
+            ),
         }
     }
 
@@ -1119,11 +1193,21 @@ impl Editor {
         };
         match self.update_opening_op(id, after) {
             Ok(st) => {
-                let sev = if st.is_some() { Severity::Warning } else { Severity::Info };
-                let msg = stale_join(crate::tr("edst.opening_changed", &[("id", &id.to_string())]), st.as_deref());
+                let sev = if st.is_some() {
+                    Severity::Warning
+                } else {
+                    Severity::Info
+                };
+                let msg = stale_join(
+                    crate::tr("edst.opening_changed", &[("id", &id.to_string())]),
+                    st.as_deref(),
+                );
                 self.say(sev, msg);
             }
-            Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.to_string())])),
+            Err(e) => self.say(
+                Severity::Refusal,
+                crate::tr("edst.not_changed", &[("e", &e.to_string())]),
+            ),
         }
     }
 
@@ -1165,7 +1249,10 @@ impl Editor {
             }
             Event::Key(Key::Escape) if self.drag.is_some() => {
                 self.drag = None;
-                self.say(crate::status::Severity::Info, crate::tr("edit_status.ed.move_cancelled", &[]));
+                self.say(
+                    crate::status::Severity::Info,
+                    crate::tr("edit_status.ed.move_cancelled", &[]),
+                );
                 true
             }
             Event::Release(p) if self.drag.is_some() => {
@@ -1179,7 +1266,10 @@ impl Editor {
                     return true;
                 }
                 if let Some(e) = d.error {
-                    self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.not_moved", &[("e", e.to_string().as_str())]));
+                    self.say(
+                        crate::status::Severity::Refusal,
+                        crate::tr("edit_status.ed.not_moved", &[("e", e.to_string().as_str())]),
+                    );
                 } else if (d.along - d.from).abs() > 1e-12 {
                     if let Some(o) = self.opening(d.id).copied() {
                         let after = OpSpec {
@@ -1188,11 +1278,21 @@ impl Editor {
                         };
                         match self.update_opening_op(d.id, after) {
                             Ok(st) => {
-                                let sev = if st.is_some() { Severity::Warning } else { Severity::Info };
-                                let msg = stale_join(crate::tr("edst.opening_moved", &[("id", &d.id.to_string())]), st.as_deref());
+                                let sev = if st.is_some() {
+                                    Severity::Warning
+                                } else {
+                                    Severity::Info
+                                };
+                                let msg = stale_join(
+                                    crate::tr("edst.opening_moved", &[("id", &d.id.to_string())]),
+                                    st.as_deref(),
+                                );
                                 self.say(sev, msg);
                             }
-                            Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_moved", &[("e", &e.to_string())])),
+                            Err(e) => self.say(
+                                Severity::Refusal,
+                                crate::tr("edst.not_moved", &[("e", &e.to_string())]),
+                            ),
                         }
                     }
                 }
@@ -1429,7 +1529,9 @@ impl Editor {
         }
         match self.tool.handle_in(self.ix.draft_mut(), e) {
             Outcome::Nothing => {}
-            Outcome::Error(m) if m == "wall too short" => self.refuse(crate::refusals::wall_too_short()),
+            Outcome::Error(m) if m == "wall too short" => {
+                self.refuse(crate::refusals::wall_too_short())
+            }
             Outcome::Error(m) => self.status = Some(m),
             Outcome::Pick(p) => self.pick(p),
             Outcome::Arc { a, b, bulge } if self.tool.curtain => {
@@ -1453,7 +1555,10 @@ impl Editor {
     /// `Cmd::Add` only when the envelope is refused, with the reason in the status.
     pub fn commit_walls(&mut self, segs: Vec<(V2, V2)>) {
         let Some(t) = self.current_type() else {
-            self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.no_wall_type", &[]));
+            self.say(
+                crate::status::Severity::Refusal,
+                crate::tr("edit_status.ed.no_wall_type", &[]),
+            );
             return;
         };
         let (level, height, wall_type) = (self.level, self.height, t.id);
@@ -1468,8 +1573,7 @@ impl Editor {
                 }
                 // the step is recorded and only the reload failed: a fallback would add twice
                 Err(e) if self.undo.len() > steps => {
-                    self.status =
-                        Some(crate::tr("edst.walls_not_built", &[("e", &e.to_string())]));
+                    self.status = Some(crate::tr("edst.walls_not_built", &[("e", &e.to_string())]));
                     return;
                 }
                 Err(e) => refused = Some(e.to_string()),
@@ -1502,7 +1606,13 @@ impl Editor {
                 }
                 self.push(Cmd::Add(g, ids));
             }
-            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.walls_not_built", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(
+                crate::status::Severity::Error,
+                crate::tr(
+                    "edit_status.ed.walls_not_built",
+                    &[("e", e.to_string().as_str())],
+                ),
+            ),
         }
     }
 
@@ -1538,7 +1648,11 @@ impl Editor {
         let cw = f(self.cw_pick(p).filter(|c| !matches!(c.0, Sel::Slab(_))))
             .or_else(|| f(self.struct_pick(p)))
             .or_else(|| f(self.mass_pick(p).map(|id| far(Sel::Mass(id)))))
-            .or_else(|| f(self.body_pick(p, false).map(|(k, id)| far(Sel::Body(k, id)))))
+            .or_else(|| {
+                f(self
+                    .body_pick(p, false)
+                    .map(|(k, id)| far(Sel::Body(k, id))))
+            })
             .or_else(|| f(self.hosted_pick(p)))
             .or_else(|| f(self.room_pick(p).map(|id| far(Sel::Room(id)))))
             .or_else(|| {
@@ -1612,7 +1726,10 @@ impl Editor {
 
     pub fn undo(&mut self) {
         if crate::ai::apply_job::away() {
-            self.say(crate::status::Severity::Refusal, crate::tr("ai.apply.busy", &[]));
+            self.say(
+                crate::status::Severity::Refusal,
+                crate::tr("ai.apply.busy", &[]),
+            );
             return;
         }
         self.undo_kept.clear();
@@ -1625,9 +1742,7 @@ impl Editor {
             crate::interact::sessions::grip::stop(self);
             return;
         }
-        if crate::solid_tools::undo_draft(self)
-            || crate::annot_text::undo_draft(self)
-        {
+        if crate::solid_tools::undo_draft(self) || crate::annot_text::undo_draft(self) {
             return;
         }
         if self.drawing() {
@@ -1638,7 +1753,10 @@ impl Editor {
             return;
         }
         let Some((entry, c)) = self.pop_undo() else {
-            self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.nothing_undo", &[]));
+            self.say(
+                crate::status::Severity::Refusal,
+                crate::tr("edit_status.ed.nothing_undo", &[]),
+            );
             return;
         };
         if let Cmd::Underlay(s) = &c {
@@ -1666,7 +1784,13 @@ impl Editor {
                     self.put_redo(entry, c);
                 }
                 Err(e) => {
-                    self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.undo_failed", &[("e", e.to_string().as_str())]));
+                    self.say(
+                        crate::status::Severity::Error,
+                        crate::tr(
+                            "edit_status.ed.undo_failed",
+                            &[("e", e.to_string().as_str())],
+                        ),
+                    );
                     self.put_undo(entry, c);
                 }
             }
@@ -1689,7 +1813,10 @@ impl Editor {
         {
             Ok(()) => {
                 let done = hist::done_text(false, &hist::step_name(&c));
-                self.say(crate::status::Severity::Info, stage::undo_status(done, &kept));
+                self.say(
+                    crate::status::Severity::Info,
+                    stage::undo_status(done, &kept),
+                );
                 self.status_cmd = Some("edit.redo");
                 self.status_entry = Some(entry);
                 self.undo_kept = kept;
@@ -1698,7 +1825,13 @@ impl Editor {
                 crate::annot_text::on_model_reset();
             }
             Err(e) => {
-                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.undo_failed", &[("e", e.to_string().as_str())]));
+                self.say(
+                    crate::status::Severity::Error,
+                    crate::tr(
+                        "edit_status.ed.undo_failed",
+                        &[("e", e.to_string().as_str())],
+                    ),
+                );
                 self.put_undo(entry, c);
             }
         }
@@ -1706,14 +1839,20 @@ impl Editor {
 
     pub fn redo(&mut self) {
         if crate::ai::apply_job::away() {
-            self.say(crate::status::Severity::Refusal, crate::tr("ai.apply.busy", &[]));
+            self.say(
+                crate::status::Severity::Refusal,
+                crate::tr("ai.apply.busy", &[]),
+            );
             return;
         }
         self.grip.last = None;
         self.grip.burst = None;
         crate::roof_edge_tools::reset();
         let Some((entry, c)) = self.pop_redo() else {
-            self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.nothing_redo", &[]));
+            self.say(
+                crate::status::Severity::Refusal,
+                crate::tr("edit_status.ed.nothing_redo", &[]),
+            );
             return;
         };
         let mut reload_failed = None;
@@ -1827,7 +1966,13 @@ impl Editor {
                 self.put_undo(entry, done);
             }
             Err(e) => {
-                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.redo_failed", &[("e", e.to_string().as_str())]));
+                self.say(
+                    crate::status::Severity::Error,
+                    crate::tr(
+                        "edit_status.ed.redo_failed",
+                        &[("e", e.to_string().as_str())],
+                    ),
+                );
                 self.put_redo(entry, c);
             }
         }
@@ -1855,7 +2000,12 @@ impl Editor {
     }
 
     /// The rest of [`Editor::run_op`] once `f` is written ([`op_write`]), wherever that ran.
-    pub fn op_done(&mut self, before: OpBefore, f: OpFn, w: OpWritten) -> Result<(), ddc_model::Error> {
+    pub fn op_done(
+        &mut self,
+        before: OpBefore,
+        f: OpFn,
+        w: OpWritten,
+    ) -> Result<(), ddc_model::Error> {
         let OpBefore { h, dups } = before;
         let wrote = w.wrote?;
         let _after = ddc_model::perf::span("editor.run_op.reload");
@@ -1908,17 +2058,16 @@ impl Editor {
     }
 
     /// Edit batch from an XLSX workbook (after the preview): one model operation, one undo.
-    pub fn apply_xlsx(
-        &mut self,
-        edits: Vec<ddc_model::Edit>,
-        summary: &str,
-    ) -> Result<(), String> {
+    pub fn apply_xlsx(&mut self, edits: Vec<ddc_model::Edit>, summary: &str) -> Result<(), String> {
         // a pinned element does not move from a book edit: skipped, and said so
         let (edits, pinned) = self.model.split_pinned(&edits).map_err(|e| e.to_string())?;
         // a locked parameter value is kept: the edit is dropped and counted
         let (edits, locked) = self.model.split_locked(&edits).map_err(|e| e.to_string())?;
         if edits.is_empty() {
-            self.say(crate::status::Severity::Info, crate::tr("edit_status.ed.no_changes", &[]));
+            self.say(
+                crate::status::Severity::Info,
+                crate::tr("edit_status.ed.no_changes", &[]),
+            );
             self.note_pinned(pinned.len());
             self.note_locked(locked.len());
             return Ok(());
@@ -1936,13 +2085,22 @@ impl Editor {
             Ok(()) => {
                 self.say(
                     Severity::Info,
-                    crate::tr("edst.spreadsheet_imported", &[("summary", &summary.to_string())]),
+                    crate::tr(
+                        "edst.spreadsheet_imported",
+                        &[("summary", &summary.to_string())],
+                    ),
                 );
                 self.note_pinned(pinned.len());
                 crate::room_watch::note(&mut self.status, &self.model, &dups);
                 self.note_locked(locked.len());
             }
-            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.spreadsheet_failed", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(
+                crate::status::Severity::Error,
+                crate::tr(
+                    "edit_status.ed.spreadsheet_failed",
+                    &[("e", e.to_string().as_str())],
+                ),
+            ),
         }
         r
     }
@@ -2025,7 +2183,11 @@ impl Editor {
         if n > 0 {
             let t = crate::tr("locked_values.kept", &[("n", &n.to_string())]);
             let s = self.status.take().unwrap_or_default();
-            self.status = Some(if s.is_empty() { t } else { format!("{s} · {t}") });
+            self.status = Some(if s.is_empty() {
+                t
+            } else {
+                format!("{s} · {t}")
+            });
         }
     }
 
@@ -2341,7 +2503,10 @@ impl Editor {
             None
         };
         for e in &cut.skipped {
-            issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.to_string().as_str())]));
+            issues.push(crate::tr(
+                "edit_status.diag.cutter",
+                &[("e", e.to_string().as_str())],
+            ));
         }
         let mesh = |element: u32, tag: u32, m: &ddc_geom::mesh::Mesh| SceneMesh {
             element,
@@ -2394,7 +2559,13 @@ impl Editor {
                 (Some(w), true) => match arc_bodies(s, bulges[i], &w.rings[i], &ops[i], tol) {
                     Ok(b) => Some(b),
                     Err(e) => {
-                        issues.push(crate::tr("edit_status.diag.arc", &[("id", self.walls[i].id.to_string().as_str()), ("e", e.to_string().as_str())]));
+                        issues.push(crate::tr(
+                            "edit_status.diag.arc",
+                            &[
+                                ("id", self.walls[i].id.to_string().as_str()),
+                                ("e", e.to_string().as_str()),
+                            ],
+                        ));
                         None
                     }
                 },
@@ -2423,8 +2594,17 @@ impl Editor {
                 .flatten();
             let base = self.walls[i].base.as_ref().filter(|_| bulges[i] == 0.0);
             // the wall core under a roof reaches the bottom of its bearing layer, the finish reaches the roof bottom
-            let core_top = self.model.wall_top_core(self.walls[i].id).ok().flatten().filter(|_| bulges[i] == 0.0);
-            let core = if core_top.is_some() { self.model.wall_core_layers(wt).unwrap_or_default() } else { vec![] };
+            let core_top = self
+                .model
+                .wall_top_core(self.walls[i].id)
+                .ok()
+                .flatten()
+                .filter(|_| bulges[i] == 0.0);
+            let core = if core_top.is_some() {
+                self.model.wall_core_layers(wt).unwrap_or_default()
+            } else {
+                vec![]
+            };
             let shaped = |m: &ddc_geom::mesh::Mesh, l: usize| {
                 let mut m = m.clone();
                 let t = match (&core_top, core.get(l)) {
@@ -2450,7 +2630,13 @@ impl Editor {
                     .map(|c| c.translated(ddc_geom::math::v3(0.0, 0.0, -self.elevation)))
                     .collect(),
                 Err(e) => {
-                    issues.push(crate::tr("edit_status.diag.cut", &[("id", wid.to_string().as_str()), ("e", e.to_string().as_str())]));
+                    issues.push(crate::tr(
+                        "edit_status.diag.cut",
+                        &[
+                            ("id", wid.to_string().as_str()),
+                            ("e", e.to_string().as_str()),
+                        ],
+                    ));
                     vec![]
                 }
             };
@@ -2464,7 +2650,10 @@ impl Editor {
                 }
                 let out = body.to_mesh();
                 if out.triangles.is_empty() {
-                    issues.push(crate::tr("edit_status.diag.cut_empty", &[("id", wid.to_string().as_str())]));
+                    issues.push(crate::tr(
+                        "edit_status.diag.cut_empty",
+                        &[("id", wid.to_string().as_str())],
+                    ));
                     m
                 } else {
                     out
@@ -2475,7 +2664,9 @@ impl Editor {
                     (Some(w), true) => {
                         let top = top_arcs.as_ref().map(|t| &t.rings[i][..]);
                         let b = &w.rings[i];
-                        ddc_geom::wall_lean::ring_meshes(s, bulges[i], &leans[i], b, top, &ops[i], tol)
+                        ddc_geom::wall_lean::ring_meshes(
+                            s, bulges[i], &leans[i], b, top, &ops[i], tol,
+                        )
                     }
                     _ => {
                         let top = top_fps.get(i).filter(|t| !t.is_empty()).map(|t| &t[..]);
@@ -2520,7 +2711,10 @@ impl Editor {
             match b {
                 Ok(b) => meshes.push(mesh(crate::scene_ids::EDITOR_MISC, 3, &b.mesh)),
                 Err(e) => {
-                    issues.push(crate::tr("edit_status.diag.filler", &[("e", e.to_string().as_str())]));
+                    issues.push(crate::tr(
+                        "edit_status.diag.filler",
+                        &[("e", e.to_string().as_str())],
+                    ));
                     if let Ok(p) = ddc_geom::Profile::new(f.ring.clone(), vec![], tol) {
                         if let Ok(m) = ddc_geom::Solid::extrude(&p, f.zt - f.zb, tol).triangulate()
                         {
@@ -2772,15 +2966,29 @@ mod tests {
     fn new_in_memory_in_names_follow_the_given_language() {
         use ddc_ui::i18n::Lang;
         let wall_types = |e: &Editor| -> Vec<String> {
-            let mut st = e.model.sql().prepare("SELECT name FROM wall_type ORDER BY id").unwrap();
-            st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+            let mut st = e
+                .model
+                .sql()
+                .prepare("SELECT name FROM wall_type ORDER BY id")
+                .unwrap();
+            st.query_map([], |r| r.get(0))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect()
         };
         let ru = Editor::new_in_memory_in(Lang::Ru).unwrap();
         let en = Editor::new_in_memory_in(Lang::En).unwrap();
         let ru_again = Editor::new_in_memory_in(Lang::Ru).unwrap();
         for (e, l) in [(&en, Lang::En), (&ru, Lang::Ru), (&ru_again, Lang::Ru)] {
-            assert!(wall_types(e).contains(&crate::tr_in(l, "project_seed.seed_wall_masonry", &[])), "{l:?}: {:?}", wall_types(e));
-            assert_eq!(e.model.level_list().unwrap()[0].1, crate::tr_in(l, "project_seed.seed_level", &[]));
+            assert!(
+                wall_types(e).contains(&crate::tr_in(l, "project_seed.seed_wall_masonry", &[])),
+                "{l:?}: {:?}",
+                wall_types(e)
+            );
+            assert_eq!(
+                e.model.level_list().unwrap()[0].1,
+                crate::tr_in(l, "project_seed.seed_level", &[])
+            );
         }
     }
 
@@ -2816,7 +3024,13 @@ mod tests {
         e.level = m.level_list().unwrap()[0].0;
         e.model = m;
         e.reload().unwrap();
-        let after: Vec<String> = e.model.level_list().unwrap().into_iter().map(|l| l.1).collect();
+        let after: Vec<String> = e
+            .model
+            .level_list()
+            .unwrap()
+            .into_iter()
+            .map(|l| l.1)
+            .collect();
         assert_eq!(after, before);
     }
 
@@ -2909,7 +3123,10 @@ mod tests {
         assert!(import_with_failing_reload(&mut e).is_ok(), "not an Err");
         let s = e.status.clone().unwrap();
         assert!(s.contains("injected"), "{s}");
-        assert!(!s.contains(&crate::tr("edst.import_failed", &[("e", "injected")])), "{s}");
+        assert!(
+            !s.contains(&crate::tr("edst.import_failed", &[("e", "injected")])),
+            "{s}"
+        );
     }
 
     fn count_rows(e: &Editor, sql: &str) -> i64 {
@@ -2941,7 +3158,11 @@ mod tests {
         }));
         assert!(r.is_err());
         assert_eq!(level_rows(&e), n, "rows of a refused op stay");
-        assert_eq!(e.model.op_top().unwrap(), top, "journal of a refused op stays");
+        assert_eq!(
+            e.model.op_top().unwrap(),
+            top,
+            "journal of a refused op stays"
+        );
         // a committed atomic inside a refused op goes as well
         let r = e.run_op(op_fn(|m| {
             m.atomic("level_plan", |m| m.add_level("C", 9.0).map(|_| ()))?;
@@ -3025,14 +3246,26 @@ mod tests {
         std::fs::write(&p, b"x").unwrap();
         e.apply_import(&p, import_frames_one_wall()).unwrap();
         assert_eq!(count_rows(&e, walls), w + 1);
-        assert_eq!(level_rows(&e), n, "imported level in, empty default level out");
+        assert_eq!(
+            level_rows(&e),
+            n,
+            "imported level in, empty default level out"
+        );
         assert_ne!(e.level, old, "the imported level is active");
         assert_eq!(e.undo.len(), u + 1, "one user action, one undo step");
-        assert_eq!(e.model.op_top().unwrap(), top + 1, "import and level removal: one record");
+        assert_eq!(
+            e.model.op_top().unwrap(),
+            top + 1,
+            "import and level removal: one record"
+        );
         e.undo();
         assert_eq!(count_rows(&e, walls), w);
         let back = format!("SELECT count(*) FROM level WHERE id={old}");
-        assert_eq!(count_rows(&e, &back), 1, "one undo brings the default level back");
+        assert_eq!(
+            count_rows(&e, &back),
+            1,
+            "one undo brings the default level back"
+        );
         e.redo();
         assert_eq!(count_rows(&e, walls), w + 1);
         assert_eq!(e.undo.len(), u + 1);
@@ -3062,8 +3295,15 @@ mod tests {
         assert_eq!(level_rows(&e), n + 1, "imported level in, nothing else out");
         assert_eq!(count_rows(&e, walls), w + 1, "the import itself is kept");
         assert_eq!(e.undo.len(), u + 1, "still one undo step");
-        assert_eq!(e.model.op_top().unwrap(), top + 1, "the refused removal leaves no record");
-        e.model.sql().execute_batch("DROP TRIGGER ro2_keep").unwrap();
+        assert_eq!(
+            e.model.op_top().unwrap(),
+            top + 1,
+            "the refused removal leaves no record"
+        );
+        e.model
+            .sql()
+            .execute_batch("DROP TRIGGER ro2_keep")
+            .unwrap();
         e.undo();
         assert_eq!(level_rows(&e), n);
         assert_eq!(count_rows(&e, walls), w);
@@ -3091,11 +3331,20 @@ mod tests {
         break_views(&mut e);
         e.redo();
         let s = e.status.clone().unwrap();
-        assert!(!s.contains(&crate::tr("edst.redo_failed", &[("e", "")])), "{s}");
+        assert!(
+            !s.contains(&crate::tr("edst.redo_failed", &[("e", "")])),
+            "{s}"
+        );
         let done = hist::done_text(true, &hist::step_name(e.undo.last().unwrap()));
         assert!(s.starts_with(&done), "{s}");
-        assert!(s.contains(&crate::tr("edst.view_stale", &[("e", "")])), "{s}");
-        assert!(matches!(e.undo.last(), Some(Cmd::Import(..))), "kept on the undo stack");
+        assert!(
+            s.contains(&crate::tr("edst.view_stale", &[("e", "")])),
+            "{s}"
+        );
+        assert!(
+            matches!(e.undo.last(), Some(Cmd::Import(..))),
+            "kept on the undo stack"
+        );
         assert!(e.redo.is_empty(), "not parked for a second import");
         e.model.sql().execute_batch("DELETE FROM view_def").unwrap();
         e.reload().unwrap();
@@ -3131,7 +3380,10 @@ mod tests {
         let s = e.status.clone().unwrap();
         let done = crate::tr("edst.opening_changed", &[("id", &id.to_string())]);
         assert!(s.starts_with(&done), "{s}");
-        assert!(s.contains(&crate::tr("edst.view_stale", &[("e", "")])), "{s}");
+        assert!(
+            s.contains(&crate::tr("edst.view_stale", &[("e", "")])),
+            "{s}"
+        );
         assert!(matches!(e.undo.last(), Some(Cmd::UpdateOpening(..))));
     }
 
@@ -3242,12 +3494,18 @@ mod tests {
     fn undo_while_drawing_drops_draft_and_empty_history_is_message() {
         let mut e = Editor::new_in_memory().unwrap();
         e.undo();
-        assert_eq!(e.status.as_deref(), Some(crate::tr("edit_status.ed.nothing_undo", &[]).as_str()));
+        assert_eq!(
+            e.status.as_deref(),
+            Some(crate::tr("edit_status.ed.nothing_undo", &[]).as_str())
+        );
         e.handle(Event::Click(v2(0.0, 0.0)));
         e.undo();
         assert!(!e.drawing());
         e.redo();
-        assert_eq!(e.status.as_deref(), Some(crate::tr("edit_status.ed.nothing_redo", &[]).as_str()));
+        assert_eq!(
+            e.status.as_deref(),
+            Some(crate::tr("edit_status.ed.nothing_redo", &[]).as_str())
+        );
     }
 
     fn specs_at(e: &Editor, level: i64) -> Vec<(i64, i64, f64, f64, f64, f64)> {
@@ -3376,7 +3634,11 @@ mod tests {
         let d = e.openings[0];
         close(d.width, 1.6);
         close(d.along, 3.0 - 0.8);
-        assert_eq!(e.model.opening_type(d.id).unwrap(), Some(dd.id), "the picked type, not a copy");
+        assert_eq!(
+            e.model.opening_type(d.id).unwrap(),
+            Some(dd.id),
+            "the picked type, not a copy"
+        );
         close(south(&e).volume, vs - 1.6 * 2.1 * 0.2);
         let ww = opening_row(&e, "window", "Window Casement", "1800 x 1500");
         e.start_opening(OpeningType::window());
@@ -3410,7 +3672,11 @@ mod tests {
         e.start_opening(OpeningType::door());
         e.handle(Event::Click(v2(3.0, 0.03)));
         let id = e.openings[0].id;
-        let first = e.model.opening_type(id).unwrap().expect("a placed door is a typed component");
+        let first = e
+            .model
+            .opening_type(id)
+            .unwrap()
+            .expect("a placed door is a typed component");
         close(south(&e).volume, vs - 0.9 * 2.1 * 0.2);
         e.model.load_family(&door(DoorKind::Sliding)).unwrap();
         e.reload().unwrap();
@@ -3441,7 +3707,13 @@ mod tests {
         // a size edit keeps the fill on the opening: its type follows the size in the same family
         e.set_opening_dims(id, 1.0, 2.1, 0.0);
         let t = e.model.opening_type(id).unwrap().unwrap();
-        let row = e.model.opening_types("door").unwrap().into_iter().find(|r| r.id == t).unwrap();
+        let row = e
+            .model
+            .opening_types("door")
+            .unwrap()
+            .into_iter()
+            .find(|r| r.id == t)
+            .unwrap();
         close(row.width, 1.0);
         assert_eq!(row.family_name, "Door Single");
         e.undo();
@@ -3457,7 +3729,13 @@ mod tests {
         for (i, t) in [0.2, 0.45].into_iter().enumerate() {
             let wt = e
                 .model
-                .add_wall_type(&format!("T{i}"), &[ddc_model::LayerSpec { material: "Brick".into(), thickness: t }])
+                .add_wall_type(
+                    &format!("T{i}"),
+                    &[ddc_model::LayerSpec {
+                        material: "Brick".into(),
+                        thickness: t,
+                    }],
+                )
                 .unwrap();
             let y = 5.0 * i as f64;
             walls.push((
@@ -3484,10 +3762,17 @@ mod tests {
             e.start_opening(OpeningType::window());
             e.pick_opening_type(&ww);
             e.handle(Event::Click(v2(3.0, y + 0.01)));
-            let o = *e.openings.iter().find(|o| o.wall == wall).unwrap_or_else(|| panic!("{:?}", e.status));
+            let o = *e
+                .openings
+                .iter()
+                .find(|o| o.wall == wall)
+                .unwrap_or_else(|| panic!("{:?}", e.status));
             assert_eq!(e.model.opening_type(o.id).unwrap(), Some(ww.id));
             let comp = e.model.opening_component(o.id).unwrap().unwrap();
-            assert_eq!(e.model.component(comp).unwrap().host, ddc_model::CompHost::Wall(wall));
+            assert_eq!(
+                e.model.component(comp).unwrap().host,
+                ddc_model::CompHost::Wall(wall)
+            );
             let v1 = e.walls.iter().find(|w| w.id == wall).unwrap().volume;
             close(v0 - v1, 1.2 * 1.4 * t);
         }
@@ -3514,7 +3799,10 @@ mod tests {
         e.start_opening(OpeningType::door());
         e.handle(Event::Click(v2(2.45, 0.0)));
         assert!(
-            e.status.as_deref().unwrap().contains(&crate::app2_fx::fx("ed_overlaps")),
+            e.status
+                .as_deref()
+                .unwrap()
+                .contains(&crate::app2_fx::fx("ed_overlaps")),
             "{:?}",
             e.status
         );
@@ -3525,7 +3813,10 @@ mod tests {
         e.start_opening(tall);
         e.handle(Event::Click(v2(1.0, 4.0)));
         assert!(
-            e.status.as_deref().unwrap().contains(&crate::app2_fx::fx("ed_above_wall")),
+            e.status
+                .as_deref()
+                .unwrap()
+                .contains(&crate::app2_fx::fx("ed_above_wall")),
             "{:?}",
             e.status
         );
@@ -3533,7 +3824,10 @@ mod tests {
         e.handle(Event::Move(v2(1.0, 4.0)));
         typed(&mut e, "5500");
         assert!(
-            e.status.as_deref().unwrap().contains(&crate::app2_fx::fx("ed_outside")),
+            e.status
+                .as_deref()
+                .unwrap()
+                .contains(&crate::app2_fx::fx("ed_outside")),
             "{:?}",
             e.status
         );
@@ -3648,7 +3942,11 @@ mod tests {
         e.set_opening_dims(door, 1.0, 2.1, 0.0);
         close(south(&e).volume, vs + 0.378 - 0.42);
         e.set_opening_dims(door, 1.0, 3.2, 0.0);
-        assert!(e.status.as_deref().unwrap().starts_with(crate::tr("edit_status.ed.not_changed", &[("e", "")]).trim_end()));
+        assert!(e
+            .status
+            .as_deref()
+            .unwrap()
+            .starts_with(crate::tr("edit_status.ed.not_changed", &[("e", "")]).trim_end()));
         e.undo();
         close(south(&e).volume, vs);
         e.redo();
@@ -4006,7 +4304,10 @@ pub(crate) fn import_check_note(m: &ddc_model::Model) -> Option<String> {
         "sketch_hints.import_warn",
         &[
             ("n", &iss.len().to_string()),
-            ("first", &format!("{} {}: {}", first.table, first.id, first.problem)),
+            (
+                "first",
+                &format!("{} {}: {}", first.table, first.id, first.problem),
+            ),
         ],
     ))
 }

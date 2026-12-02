@@ -40,7 +40,10 @@ fn editor() -> Editor {
 
 fn script(args: J) -> Arc<ScriptedProvider> {
     ScriptedProvider::new(vec![
-        vec![Script::Tool { name: "load_family".into(), args }],
+        vec![Script::Tool {
+            name: "load_family".into(),
+            args,
+        }],
         vec![Script::Text("done".into())],
     ])
 }
@@ -76,12 +79,19 @@ fn session(ed: &mut Editor, p: Arc<ScriptedProvider>) -> UiSession {
 fn turn(s: &mut UiSession, ed: &mut Editor) -> Vec<String> {
     let mut failed = vec![];
     let view = plain_view(ed);
-    drive_turn(s, ed, "make a shelving unit family and place it".into(), view, WAIT, &mut |e| {
-        if let crate::ai::session::UiEvent::Failed(f) = e {
-            failed.push(f.to_string());
-        }
-        true
-    })
+    drive_turn(
+        s,
+        ed,
+        "make a shelving unit family and place it".into(),
+        view,
+        WAIT,
+        &mut |e| {
+            if let crate::ai::session::UiEvent::Failed(f) = e {
+                failed.push(f.to_string());
+            }
+            true
+        },
+    )
     .unwrap();
     failed
 }
@@ -101,20 +111,29 @@ fn family_draft_previews_in_model() {
     assert!(comps(&ed).is_empty());
     let plan = s.plan().expect("a plan card").clone();
     assert_eq!(plan.items.len(), 1, "{:?}", plan.items);
-    assert!(matches!(plan.items[0].op, crate::ai::plan::PlanOp::PlaceFamily(_)));
+    assert!(matches!(
+        plan.items[0].op,
+        crate::ai::plan::PlanOp::PlaceFamily(_)
+    ));
     let (key, bx) = plan
         .preview
         .boxes
         .iter()
         .find(|(k, _)| k.0 == "comp")
         .expect("the instance is a draft in the model");
-    assert_eq!(plan.preview.kinds.get(key), Some(&ddc_model::RowKind::Created));
+    assert_eq!(
+        plan.preview.kinds.get(key),
+        Some(&ddc_model::RowKind::Created)
+    );
     // the 1600 type turned 90 degrees at (4, 2): 0.4 m along x, 1.6 m along y, 1.8 m high
     let size = bx.max - bx.min;
     assert!((size.x - 0.4).abs() < 0.02, "{size:?}");
     assert!((size.y - 1.6).abs() < 0.02, "{size:?}");
     assert!((size.z - 1.8).abs() < 0.02, "{size:?}");
-    assert!((bx.min.x - 3.6).abs() < 0.02 && (bx.min.y - 2.0).abs() < 0.02, "{bx:?}");
+    assert!(
+        (bx.min.x - 3.6).abs() < 0.02 && (bx.min.y - 2.0).abs() < 0.02,
+        "{bx:?}"
+    );
 }
 
 #[test]
@@ -136,7 +155,11 @@ fn a_family_from_a_phrase_places_in_one_undo_step() {
     };
     let r = headless::run(&mut ed, &req);
     assert!(r.failed.is_none() && r.applied.is_some(), "{r:?}");
-    let fam = ed.model.family_id("Shelving").unwrap().expect("the family is loaded");
+    let fam = ed
+        .model
+        .family_id("Shelving")
+        .unwrap()
+        .expect("the family is loaded");
     let def = ed.model.family_def(fam).unwrap();
     let f = ddc_geom::component::Family::parse(&def).unwrap();
     let params: Vec<&str> = f.params.iter().map(|p| p.name.as_str()).collect();
@@ -162,17 +185,27 @@ fn results(s: &mut UiSession, ed: &mut Editor, p: &ScriptedProvider) -> Vec<(Str
         .iter()
         .flat_map(|m| m.parts.iter())
         .filter_map(|x| match x {
-            ddc_ai::Part::ToolResult { content, images, is_error, .. } => {
-                Some((content.clone(), *is_error, images.len()))
-            }
+            ddc_ai::Part::ToolResult {
+                content,
+                images,
+                is_error,
+                ..
+            } => Some((content.clone(), *is_error, images.len())),
             _ => None,
         })
         .collect()
 }
 
 fn calls(list: Vec<(&str, J)>) -> Arc<ScriptedProvider> {
-    let mut v: Vec<Vec<Script>> =
-        list.into_iter().map(|(n, args)| vec![Script::Tool { name: n.into(), args }]).collect();
+    let mut v: Vec<Vec<Script>> = list
+        .into_iter()
+        .map(|(n, args)| {
+            vec![Script::Tool {
+                name: n.into(),
+                args,
+            }]
+        })
+        .collect();
     v.push(vec![Script::Text("done".into())]);
     ScriptedProvider::new(v)
 }
@@ -184,16 +217,25 @@ fn refusal(ed: &mut Editor, def: &str) -> String {
     let r = results(&mut s, ed, &p);
     assert_eq!(r.len(), 1, "{r:?}");
     assert!(r[0].1, "not refused: {}", r[0].0);
-    assert!(s.plan().is_none_or(|p| p.items.is_empty()), "nothing is planned");
+    assert!(
+        s.plan().is_none_or(|p| p.items.is_empty()),
+        "nothing is planned"
+    );
     assert!(comps(ed).is_empty());
     r[0].0.clone()
 }
 
 #[test]
 fn a_body_without_a_material_is_refused_with_its_name_and_reason() {
-    let grey = SHELVING.replace("z(Height - Board, Height) mat(Wood)", "z(Height - Board, Height)");
+    let grey = SHELVING.replace(
+        "z(Height - Board, Height) mat(Wood)",
+        "z(Height - Board, Height)",
+    );
     let said = refusal(&mut editor(), &grey);
-    assert!(said.contains("bodies without a material look: Top (no material);"), "{said}");
+    assert!(
+        said.contains("bodies without a material look: Top (no material);"),
+        "{said}"
+    );
     assert!(said.contains("list_materials"), "{said}");
 }
 
@@ -204,22 +246,37 @@ fn a_project_material_without_a_look_is_refused_in_every_category() {
     let mut row = ed.model.material("Zorblax").unwrap().spec;
     (row.name, row.color) = ("Zorblax".into(), None);
     ed.model.add_material(&row).unwrap();
-    assert!(crate::ai::materials::names(&ed.model).iter().any(|n| n == "Zorblax"));
+    assert!(crate::ai::materials::names(&ed.model)
+        .iter()
+        .any(|n| n == "Zorblax"));
     assert!(ed.model.material_look("Zorblax").unwrap().is_none());
     for cat in [
-        "furniture", "generic", "casework", "plumbing", "lighting", "equipment", "air_terminal", "electrical",
+        "furniture",
+        "generic",
+        "casework",
+        "plumbing",
+        "lighting",
+        "equipment",
+        "air_terminal",
+        "electrical",
     ] {
-        let def = SHELVING.replace("Oak", "Zorblax").replace("category furniture", &format!("category {cat}"));
+        let def = SHELVING
+            .replace("Oak", "Zorblax")
+            .replace("category furniture", &format!("category {cat}"));
         let said = refusal(&mut ed, &def);
         for part in ["SideL", "SideR", "Bottom", "Top"] {
-            assert!(said.contains(&format!("{part} (material Zorblax has no look)")), "{cat}: {said}");
+            assert!(
+                said.contains(&format!("{part} (material Zorblax has no look)")),
+                "{cat}: {said}"
+            );
         }
     }
 }
 
 #[test]
 fn a_body_seen_only_in_fine_detail_needs_a_look_too() {
-    let def = format!("{SHELVING}extrude Knob rect(0, 0, Board, Board) z(0, Board) show(fine, 3d)\n");
+    let def =
+        format!("{SHELVING}extrude Knob rect(0, 0, Board, Board) z(0, Board) show(fine, 3d)\n");
     let said = refusal(&mut editor(), &def);
     assert!(said.contains("Knob (no material)"), "{said}");
 }
@@ -231,14 +288,20 @@ fn a_taken_name_gets_a_hint_that_works_with_this_tool() {
     ed.reload().unwrap();
     let said = refusal(&mut ed, SHELVING);
     assert!(!said.contains("base_family"), "{said}");
-    assert!(said.contains("give the family line of def another name"), "{said}");
+    assert!(
+        said.contains("give the family line of def another name"),
+        "{said}"
+    );
     // both ways the hint names lead to a planned instance
     let renamed = SHELVING.replace("family Shelving", "family Shelving2");
     let fam = ed.model.family_id("Shelving").unwrap().unwrap();
     let ty = ed.model.comp_types(fam).unwrap()[0].0;
     let there = json!({"title": "One more", "cat": "comp",
         "items": [{"type": format!("comp_type:{ty}"), "at": [9, 9, 0]}]});
-    for call in [("load_family", place_args(&renamed, None)), ("create_elements", there)] {
+    for call in [
+        ("load_family", place_args(&renamed, None)),
+        ("create_elements", there),
+    ] {
         let p = calls(vec![call]);
         let mut s = session(&mut ed, p.clone());
         let r = results(&mut s, &mut ed, &p);
@@ -258,7 +321,11 @@ fn a_second_item_does_not_replace_the_family_of_the_first() {
     let mut s = session(&mut ed, p.clone());
     let r = results(&mut s, &mut ed, &p);
     assert!(!r[0].1 && r[1].1, "{r:?}");
-    assert!(r[1].0.contains("already in the project or in this plan"), "{}", r[1].0);
+    assert!(
+        r[1].0.contains("already in the project or in this plan"),
+        "{}",
+        r[1].0
+    );
     assert_eq!(s.plan().unwrap().items.len(), 1);
 }
 
@@ -291,8 +358,14 @@ fn compiling_the_item_never_replaces_a_loaded_family() {
         declared: Default::default(),
         skips: vec![],
     };
-    let e = compile_one(&mut cx, &op).map(|_| ()).expect_err("the name is taken");
-    assert!(e.0.contains("is already loaded: use another family name"), "{}", e.0);
+    let e = compile_one(&mut cx, &op)
+        .map(|_| ())
+        .expect_err("the name is taken");
+    assert!(
+        e.0.contains("is already loaded: use another family name"),
+        "{}",
+        e.0
+    );
     assert_eq!(ed.model.family_def(fam).unwrap(), before);
     assert!(comps(&ed).is_empty());
 }
@@ -341,9 +414,15 @@ fn an_attached_photo_reaches_the_model_and_its_answer_becomes_the_draft() {
         .iter()
         .flat_map(|m| m.parts.iter())
         .any(|x| matches!(x, ddc_ai::Part::ToolResult { images, .. } if images.len() == 1));
-    assert!(seen, "the request that asks for the family carries the picture");
+    assert!(
+        seen,
+        "the request that asks for the family carries the picture"
+    );
     let plan = s.plan().expect("a plan card");
-    assert!(matches!(plan.items[0].op, crate::ai::plan::PlanOp::PlaceFamily(_)));
+    assert!(matches!(
+        plan.items[0].op,
+        crate::ai::plan::PlanOp::PlaceFamily(_)
+    ));
     assert!(plan.preview.boxes.keys().any(|k| k.0 == "comp"));
     assert_eq!(ed.model.family_id("Shelving").unwrap(), None);
 }

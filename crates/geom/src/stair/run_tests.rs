@@ -31,7 +31,11 @@ fn check_bodies(s: &RunStair, q: &RunQty, rel: f64) {
         assert!(m.is_watertight());
         v += m.volume();
     }
-    assert!((v - q.volume).abs() <= rel * q.volume, "mesh {v} vs exact {}", q.volume);
+    assert!(
+        (v - q.volume).abs() <= rel * q.volume,
+        "mesh {v} vs exact {}",
+        q.volume
+    );
 }
 
 #[test]
@@ -112,7 +116,10 @@ fn corner_is_wound_with_balanced_steps() {
     let k = g
         .iter()
         .enumerate()
-        .fold((0, f64::INFINITY), |b, (i, x)| if *x < b.1 { (i, *x) } else { b })
+        .fold(
+            (0, f64::INFINITY),
+            |b, (i, x)| if *x < b.1 { (i, *x) } else { b },
+        )
         .0;
     assert!(g[..=k].windows(2).all(|w| w[1] <= w[0] + 1e-12));
     assert!(g[k..].windows(2).all(|w| w[1] >= w[0] - 1e-12));
@@ -147,7 +154,9 @@ fn spiral_headroom_is_measured_one_turn_up() {
     assert_eq!(s.risers, 34);
     let q = s.quantities();
     let step = 8.0 / 33.0;
-    let dmin = (2..33).find(|&d| (d + 1) as f64 * step > 2.0 * PI + 1e-9).unwrap();
+    let dmin = (2..33)
+        .find(|&d| (d + 1) as f64 * step > 2.0 * PI + 1e-9)
+        .unwrap();
     let want = s.riser * (dmin - 1) as f64 - 0.15;
     let h = q.headroom.unwrap();
     assert!((h - want).abs() < 1e-12, "{h} vs {want}");

@@ -98,7 +98,9 @@ fn find(p: &mut [usize], mut i: usize) -> usize {
 pub(super) fn merge_planar(pos: &[V3], tris: &[[u32; 3]]) -> Vec<PFace> {
     let size = pos
         .iter()
-        .fold(0.0f64, |m, p| m.max(p.x.abs()).max(p.y.abs()).max(p.z.abs()))
+        .fold(0.0f64, |m, p| {
+            m.max(p.x.abs()).max(p.y.abs()).max(p.z.abs())
+        })
         .max(1.0);
     let normal = |t: &[u32; 3]| {
         let [a, b, c] = t.map(|i| pos[i as usize]);
@@ -191,7 +193,10 @@ fn loops(pos: &[V3], tris: &[[u32; 3]], g: &[usize], n: V3) -> Option<PFace> {
         }
         let mut a = V3::default();
         for i in 0..ring.len() {
-            let (p, q) = (pos[ring[i] as usize], pos[ring[(i + 1) % ring.len()] as usize]);
+            let (p, q) = (
+                pos[ring[i] as usize],
+                pos[ring[(i + 1) % ring.len()] as usize],
+            );
             a = a + p.cross(q);
         }
         rings.push((ring, a.dot(n) * 0.5));
@@ -292,9 +297,17 @@ pub(super) fn masses(
         let fs = polygonal(c, pts, &faces, true);
         let rep = c.s.add(
             "IFCSHAPEREPRESENTATION",
-            &[r(g.body_ctx), text("Body"), text("Tessellation"), list(&[fs])],
+            &[
+                r(g.body_ctx),
+                text("Body"),
+                text("Tessellation"),
+                list(&[fs]),
+            ],
         );
-        let pds = c.s.add("IFCPRODUCTDEFINITIONSHAPE", &[s(NONE), s(NONE), list(&[rep])]);
+        let pds = c.s.add(
+            "IFCPRODUCTDEFINITIONSHAPE",
+            &[s(NONE), s(NONE), list(&[rep])],
+        );
         let o = c.point3(0.0, 0.0, 0.0);
         let ax = c.axis3(o, None);
         let pl = c.placement(Some(g.storey_pl), ax);
@@ -319,10 +332,23 @@ pub(super) fn masses(
         ];
         let props: Vec<u32> = fields
             .into_iter()
-            .map(|(n, v)| c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), v, s(NONE)]))
+            .map(|(n, v)| {
+                c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), v, s(NONE)])
+            })
             .collect();
-        let set = c.rooted("IFCPROPERTYSET", "mass-pset", id, "DDC_MassForm", &[list(&props)]);
-        c.rel("IFCRELDEFINESBYPROPERTIES", "mass-pset-rel", id, &[list(&[ent]), r(set)]);
+        let set = c.rooted(
+            "IFCPROPERTYSET",
+            "mass-pset",
+            id,
+            "DDC_MassForm",
+            &[list(&props)],
+        );
+        c.rel(
+            "IFCRELDEFINESBYPROPERTIES",
+            "mass-pset-rel",
+            id,
+            &[list(&[ent]), r(set)],
+        );
         let area: f64 = body.polys.iter().map(|p| p.area()).sum();
         qto(
             c,
@@ -331,7 +357,10 @@ pub(super) fn masses(
             id,
             "BaseQuantities",
             ent,
-            &[("GrossVolume", 2, body.volume()), ("GrossSurfaceArea", 1, area)],
+            &[
+                ("GrossVolume", 2, body.volume()),
+                ("GrossSurfaceArea", 1, area),
+            ],
         );
     }
     Ok(())

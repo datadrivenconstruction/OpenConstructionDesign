@@ -58,12 +58,20 @@ fn shown(a: &mut EditorApp) -> HashSet<u32> {
 fn min_xy(a: &mut EditorApp, w: i64) -> (f32, f32) {
     shown(a);
     let e = a.ed.element_of(Sel::Wall(w)).expect("element of the wall");
-    let ps = a.scene.meshes.iter().filter(|m| m.element == e).flat_map(|m| m.positions.iter());
+    let ps = a
+        .scene
+        .meshes
+        .iter()
+        .filter(|m| m.element == e)
+        .flat_map(|m| m.positions.iter());
     ps.fold((f32::MAX, f32::MAX), |(x, y), p| (x.min(p[0]), y.min(p[1])))
 }
 
 fn walls(a: &EditorApp) -> Vec<(i64, [f64; 4])> {
-    a.ed.walls.iter().map(|w| (w.id, [w.a.x, w.a.y, w.b.x, w.b.y])).collect()
+    a.ed.walls
+        .iter()
+        .map(|w| (w.id, [w.a.x, w.a.y, w.b.x, w.b.y]))
+        .collect()
 }
 
 fn key(a: &mut EditorApp, key: egui::Key) {
@@ -93,32 +101,53 @@ enum Op {
 
 #[test]
 fn ai_created_elements_edit_in_3d_and_undo() {
-    for op in [Op::Delete, Op::Move, Op::Rotate, Op::Copy, Op::Hide, Op::Isolate] {
+    for op in [
+        Op::Delete,
+        Op::Move,
+        Op::Rotate,
+        Op::Copy,
+        Op::Hide,
+        Op::Isolate,
+    ] {
         let (mut a, w0, w1) = ai_app();
         let e0 = a.ed.element_of(Sel::Wall(w0)).unwrap();
         let e1 = a.ed.element_of(Sel::Wall(w1)).unwrap();
         let scene0 = shown(&mut a);
-        assert!(scene0.contains(&e0) && scene0.contains(&e1), "{op:?}: both walls in 3D");
+        assert!(
+            scene0.contains(&e0) && scene0.contains(&e1),
+            "{op:?}: both walls in 3D"
+        );
         let model0 = walls(&a);
         let at0 = min_xy(&mut a, w0);
 
         // select: the 3D pick sets the editor selection
-        a.view.e3.set_sel(&mut a.ed, vec![Target::new(Cat::Wall, w0)]);
+        a.view
+            .e3
+            .set_sel(&mut a.ed, vec![Target::new(Cat::Wall, w0)]);
         assert_eq!(a.ed.selection, vec![Sel::Wall(w0)], "{op:?}");
 
         let model_edit = match op {
             Op::Delete => {
                 key(&mut a, egui::Key::Delete);
-                assert!(!a.ed.walls.iter().any(|w| w.id == w0), "{op:?}: {:?}", a.ed.status);
+                assert!(
+                    !a.ed.walls.iter().any(|w| w.id == w0),
+                    "{op:?}: {:?}",
+                    a.ed.status
+                );
                 assert!(!shown(&mut a).contains(&e0), "{op:?}: 3D still shows it");
                 true
             }
             Op::Move => {
-                a.view.e3.commit_xform(&mut a.ed, Xform::Move(Vec3::X * 2.0), false);
+                a.view
+                    .e3
+                    .commit_xform(&mut a.ed, Xform::Move(Vec3::X * 2.0), false);
                 let w = a.ed.walls.iter().find(|w| w.id == w0).unwrap();
                 assert!((w.a.x - 2.0).abs() < 1e-6, "{op:?}: {:?}", a.ed.status);
                 let at = min_xy(&mut a, w0);
-                assert!((at.0 - at0.0 - 2.0).abs() < 1e-3, "{op:?}: 3D {at0:?} -> {at:?}");
+                assert!(
+                    (at.0 - at0.0 - 2.0).abs() < 1e-3,
+                    "{op:?}: 3D {at0:?} -> {at:?}"
+                );
                 true
             }
             Op::Rotate => {
@@ -129,15 +158,25 @@ fn ai_created_elements_edit_in_3d_and_undo() {
                 };
                 a.view.e3.commit_xform(&mut a.ed, x, false);
                 let w = a.ed.walls.iter().find(|w| w.id == w0).unwrap();
-                assert!(w.b.x.abs() < 1e-4 && (w.b.y - 5.0).abs() < 1e-4, "{op:?}: {:?}", w.b);
+                assert!(
+                    w.b.x.abs() < 1e-4 && (w.b.y - 5.0).abs() < 1e-4,
+                    "{op:?}: {:?}",
+                    w.b
+                );
                 let at = min_xy(&mut a, w0);
                 assert!(at.0 < at0.0 - 0.01, "{op:?}: 3D {at0:?} -> {at:?}");
                 true
             }
             Op::Copy => {
-                a.view.e3.commit_xform(&mut a.ed, Xform::Move(Vec3::Y * 8.0), true);
+                a.view
+                    .e3
+                    .commit_xform(&mut a.ed, Xform::Move(Vec3::Y * 8.0), true);
                 assert_eq!(a.ed.walls.len(), 3, "{op:?}: {:?}", a.ed.status);
-                assert_eq!(shown(&mut a).len(), scene0.len() + 1, "{op:?}: the copy in 3D");
+                assert_eq!(
+                    shown(&mut a).len(),
+                    scene0.len() + 1,
+                    "{op:?}: the copy in 3D"
+                );
                 true
             }
             Op::Hide => {
@@ -163,7 +202,10 @@ fn ai_created_elements_edit_in_3d_and_undo() {
         assert_eq!(walls(&a), model0, "{op:?}: undo restores the model");
         let e0 = a.ed.element_of(Sel::Wall(w0)).unwrap();
         let s = shown(&mut a);
-        assert!(s.contains(&e0) && s.contains(&e1) && s.len() == scene0.len(), "{op:?}: 3D restored");
+        assert!(
+            s.contains(&e0) && s.contains(&e1) && s.len() == scene0.len(),
+            "{op:?}: 3D restored"
+        );
         assert_eq!(min_xy(&mut a, w0), at0, "{op:?}: 3D geometry restored");
     }
 }

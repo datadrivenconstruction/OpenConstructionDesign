@@ -21,7 +21,9 @@ fn model() -> Model {
 }
 
 fn level_count(m: &Model) -> i64 {
-    m.sql().query_row("SELECT COUNT(*) FROM level", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT COUNT(*) FROM level", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn name_col(g: &Grid) -> usize {
@@ -39,7 +41,10 @@ fn numeric_level_names_roundtrip_with_zero_changes() {
     let mut m = model();
     let p = export(&m, "fp_names");
     let rep = import_xlsx(&mut m, &p).unwrap();
-    assert!(rep.applied && rep.changes.is_empty() && rep.rejected.is_empty(), "{rep:?}");
+    assert!(
+        rep.applied && rep.changes.is_empty() && rep.rejected.is_empty(),
+        "{rep:?}"
+    );
     assert_eq!(level_count(&m), 4);
 }
 
@@ -59,7 +64,10 @@ fn numeric_level_name_pairs_record() {
         }
     });
     let rep = import_xlsx(&mut m, &q).unwrap();
-    assert!(rep.applied && rep.changes.is_empty() && rep.rejected.is_empty(), "{rep:?}");
+    assert!(
+        rep.applied && rep.changes.is_empty() && rep.rejected.is_empty(),
+        "{rep:?}"
+    );
     assert_eq!(level_count(&m), 2);
 }
 
@@ -79,10 +87,16 @@ fn numeric_level_second_apply_creates_nothing() {
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(rep.applied && rep.changes.len() == 1, "{rep:?}");
     assert_eq!(level_count(&m), 2);
-    let id: i64 = m.sql().query_row("SELECT id FROM level WHERE name='3'", [], |r| r.get(0)).unwrap();
+    let id: i64 = m
+        .sql()
+        .query_row("SELECT id FROM level WHERE name='3'", [], |r| r.get(0))
+        .unwrap();
     let mut take = Take::default();
     for ((sheet, row), fp) in &rep.fingerprints {
-        take.made.entry((sheet.clone(), fp.clone())).or_default().push((*row, id));
+        take.made
+            .entry((sheet.clone(), fp.clone()))
+            .or_default()
+            .push((*row, id));
     }
     assert!(!take.made.is_empty());
     let rep = baseline::with_take(&take, || import_xlsx(&mut m, &q)).unwrap();
@@ -92,10 +106,16 @@ fn numeric_level_second_apply_creates_nothing() {
 
 #[test]
 fn numeric_name_fingerprint_matches_text_name() {
-    assert_eq!(baseline::cell_text(&Data::Float(3.0)), baseline::cell_text(&Data::String(" 3 ".into())));
+    assert_eq!(
+        baseline::cell_text(&Data::Float(3.0)),
+        baseline::cell_text(&Data::String(" 3 ".into()))
+    );
     assert_eq!(baseline::cell_text(&Data::Int(3)), "3");
     assert_eq!(baseline::cell_text(&Data::Float(2.5)), "2.5");
-    assert_eq!(level_fp("3"), fingerprint(&[("name", baseline::cell_text(&Data::Float(3.0)))]));
+    assert_eq!(
+        level_fp("3"),
+        fingerprint(&[("name", baseline::cell_text(&Data::Float(3.0)))])
+    );
 }
 
 #[test]
@@ -111,7 +131,12 @@ fn real_rename_of_numeric_level_still_applies() {
     });
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(rep.applied && rep.changes.len() == 1, "{rep:?}");
-    let n: String = m.sql().query_row("SELECT name FROM level ORDER BY id LIMIT 1", [], |r| r.get(0)).unwrap();
+    let n: String = m
+        .sql()
+        .query_row("SELECT name FROM level ORDER BY id LIMIT 1", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
     assert_eq!(n, "Ground");
 }
 
@@ -119,7 +144,8 @@ fn real_rename_of_numeric_level_still_applies() {
 fn claimed_cleared_per_pass() {
     let mut take = Take::default();
     take.claimed.insert((LEVELS.to_string(), "x".into(), 1));
-    take.made.insert((LEVELS.to_string(), "x".into()), vec![(1, 7)]);
+    take.made
+        .insert((LEVELS.to_string(), "x".into()), vec![(1, 7)]);
     let a = baseline::with_take(&take, || baseline::made(LEVELS, 1, "x", "x"));
     let b = baseline::with_take(&take, || baseline::made(LEVELS, 1, "x", "x"));
     assert_eq!((a, b), (Some(7), Some(7)));
@@ -141,7 +167,9 @@ fn numeric_new_level_book(m: &mut Model, name: &str) -> std::path::PathBuf {
 }
 
 fn level_id(m: &Model, name: &str) -> i64 {
-    m.sql().query_row("SELECT id FROM level WHERE name=?1", [name], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT id FROM level WHERE name=?1", [name], |r| r.get(0))
+        .unwrap()
 }
 
 #[test]
@@ -155,11 +183,17 @@ fn legacy_fp_differs_only_for_numeric_text_keys() {
         assert_eq!(fp_text(k, &s, false), fp_text(k, &s, true));
     }
     for k in ["ax", "py", "along"] {
-        assert_eq!(fp_text(k, &Data::Float(3.0), false), fp_text(k, &Data::Float(3.0), true));
+        assert_eq!(
+            fp_text(k, &Data::Float(3.0), false),
+            fp_text(k, &Data::Float(3.0), true)
+        );
     }
     let legacy = fingerprint(&[("name", fp_text("name", &Data::Float(3.0), true))]);
     assert_ne!(legacy, level_fp("3"));
-    assert_eq!(fingerprint(&[("name", fp_text("name", &Data::String("L1".into()), true))]), level_fp("L1"));
+    assert_eq!(
+        fingerprint(&[("name", fp_text("name", &Data::String("L1".into()), true))]),
+        level_fp("L1")
+    );
 }
 
 #[test]
@@ -172,7 +206,8 @@ fn reapply_old_record_numeric_name_no_duplicate() {
     // the record as an older Apply stored it: the name hashed as "3.0000"
     let legacy = fingerprint(&[("name", "3.0000".to_string())]);
     let mut take = Take::default();
-    take.made.insert((LEVELS.to_string(), legacy.clone()), vec![(2, id)]);
+    take.made
+        .insert((LEVELS.to_string(), legacy.clone()), vec![(2, id)]);
     let rep = baseline::with_take(&take, || import_xlsx(&mut m, &q)).unwrap();
     assert_eq!(level_count(&m), 2, "{rep:?}");
     assert!(rep.changes.is_empty(), "{:?}", rep.changes);
@@ -193,10 +228,12 @@ fn new_record_matches_current_fp() {
     let fps: Vec<&String> = rep.fingerprints.values().collect();
     assert_eq!(fps, vec![&level_fp("3")]);
     let mut take = Take::default();
-    take.made.insert((LEVELS.to_string(), level_fp("3")), vec![(2, id)]);
+    take.made
+        .insert((LEVELS.to_string(), level_fp("3")), vec![(2, id)]);
     // a legacy record of another row stays unclaimed: the current key wins first
     let legacy = fingerprint(&[("name", "3.0000".to_string())]);
-    take.made.insert((LEVELS.to_string(), legacy.clone()), vec![(2, 99)]);
+    take.made
+        .insert((LEVELS.to_string(), legacy.clone()), vec![(2, 99)]);
     let got = baseline::with_take(&take, || baseline::made(LEVELS, 2, &level_fp("3"), &legacy));
     assert_eq!(got, Some(id));
     let rep = baseline::with_take(&take, || import_xlsx(&mut m, &q)).unwrap();
@@ -216,7 +253,10 @@ fn record_with_old_numeric_fingerprint_still_matches() {
     let mut take = Take::default();
     for (sheet, row) in rep.fingerprints.keys() {
         // another row number too: the record must pair by its fingerprint, not by the row
-        take.made.entry((sheet.clone(), old.clone())).or_default().push((*row + 5, id));
+        take.made
+            .entry((sheet.clone(), old.clone()))
+            .or_default()
+            .push((*row + 5, id));
     }
     assert!(!take.made.is_empty());
     let fp = level_fp("3");

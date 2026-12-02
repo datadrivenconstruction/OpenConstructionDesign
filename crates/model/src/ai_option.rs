@@ -159,7 +159,8 @@ const COLS: &str = "id, set_name, name, base_head, base_stamp, envelope, seed, p
     AND coalesce(op.stamp, 0)=g.stamp WHERE g.option_id=ai_option.id) THEN 'merged' \
     ELSE 'draft' END";
 // a recipe store without a journal (session `recipes.db`): a recorded Apply reads as accepted
-const STORE_COLS: &str = "id, set_name, name, base_head, base_stamp, envelope, seed, params, generator, \
+const STORE_COLS: &str =
+    "id, set_name, name, base_head, base_stamp, envelope, seed, params, generator, \
     metrics, coalesce((SELECT g.note FROM ai_option_merge g WHERE g.option_id=ai_option.id \
     AND g.note IS NOT NULL ORDER BY g.seq DESC LIMIT 1), note), why, \
     CASE WHEN status='rejected' THEN 'rejected' \
@@ -381,9 +382,10 @@ impl Model {
 
     /// Computed metrics (JSON) of a recipe; metrics are a cache, not part of the recipe.
     pub fn ai_option_set_metrics(&self, id: i64, metrics: &str) -> Result<(), Error> {
-        let n = self
-            .db
-            .execute("UPDATE ai_option SET metrics=?2 WHERE id=?1", params![id, metrics])?;
+        let n = self.db.execute(
+            "UPDATE ai_option SET metrics=?2 WHERE id=?1",
+            params![id, metrics],
+        )?;
         if n == 0 {
             return Err(Error::Invalid(format!("no option recipe {id}")));
         }
@@ -478,7 +480,9 @@ impl Model {
             return Err(Error::Invalid(format!("option is {}", rec.status.as_str())));
         }
         if self.ai_option_head()? != (rec.base_head, rec.base_stamp) {
-            return Err(Error::Invalid("option is stale: the model changed after its base".into()));
+            return Err(Error::Invalid(
+                "option is stale: the model changed after its base".into(),
+            ));
         }
         let rp = Replay {
             envelope: &rec.envelope,
@@ -508,16 +512,18 @@ impl Model {
 /// A recipe in the op language also records who made it and why on the journal entry; the
 /// actor is the AI that generated the option, so it lists as an AI batch.
 fn option_prov(rec: &OptionRec, id: i64) -> Option<crate::journal::Provenance> {
-    ddc_ops::Envelope::from_json(&rec.envelope).ok().map(|mut e| {
-        e.actor = ddc_ops::Actor::Ai {
-            session: format!("option:{id}"),
-            model: rec.generator.clone().unwrap_or_default(),
-        };
-        if e.why.is_none() {
-            e.why = rec.why.clone();
-        }
-        crate::journal::Provenance::of(&e)
-    })
+    ddc_ops::Envelope::from_json(&rec.envelope)
+        .ok()
+        .map(|mut e| {
+            e.actor = ddc_ops::Actor::Ai {
+                session: format!("option:{id}"),
+                model: rec.generator.clone().unwrap_or_default(),
+            };
+            if e.why.is_none() {
+                e.why = rec.why.clone();
+            }
+            crate::journal::Provenance::of(&e)
+        })
 }
 
 fn accept_rec(db: &Connection, id: i64, (seq, stamp): (i64, i64)) -> Result<(), Error> {
@@ -566,7 +572,11 @@ pub(crate) fn added_elements(diff: &ModelDiff) -> Option<Vec<ElKey>> {
             return None;
         }
     }
-    if new.is_empty() || new.iter().any(|(t, _)| matches!(t.as_str(), "level" | "grid")) {
+    if new.is_empty()
+        || new
+            .iter()
+            .any(|(t, _)| matches!(t.as_str(), "level" | "grid"))
+    {
         return None;
     }
     let mut v: Vec<ElKey> = new.into_iter().collect();

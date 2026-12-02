@@ -34,7 +34,13 @@ fn token(s: &str) -> String {
     let t: String = s
         .trim()
         .chars()
-        .map(|c| if c.is_whitespace() || c.is_control() { '_' } else { c })
+        .map(|c| {
+            if c.is_whitespace() || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
         .collect();
     if t.is_empty() {
         "_".into()
@@ -66,7 +72,10 @@ pub fn write(set: &MeshSet, mtl_name: &str, o: ObjOptions) -> Result<(String, St
         mats.push((NO_MATERIAL, [0.8, 0.8, 0.8, 1.0]));
     }
     for (n, [r, g, b, a]) in mats {
-        let _ = writeln!(mtl, "newmtl {n}\nKa 0 0 0\nKd {r:.6} {g:.6} {b:.6}\nKs 0 0 0\nd {a:.6}\nillum 1\n");
+        let _ = writeln!(
+            mtl,
+            "newmtl {n}\nKa 0 0 0\nKd {r:.6} {g:.6} {b:.6}\nKs 0 0 0\nd {a:.6}\nillum 1\n"
+        );
     }
     let mut base = 1usize;
     // one object per element: a name shared by several parts is made unique with the part key,
@@ -77,10 +86,17 @@ pub fn write(set: &MeshSet, mtl_name: &str, o: ObjOptions) -> Result<(String, St
     }
     for p in &set.parts {
         let nm = token(&p.name);
-        let nm = if seen[&nm] > 1 { format!("{nm}_{}", token(&p.key).replace(':', "_")) } else { nm };
+        let nm = if seen[&nm] > 1 {
+            format!("{nm}_{}", token(&p.key).replace(':', "_"))
+        } else {
+            nm
+        };
         let _ = writeln!(obj, "o {nm}");
         let _ = writeln!(obj, "g {}", token(&p.key));
-        let n = p.material.and_then(|m| names.get(m)).map_or(NO_MATERIAL, String::as_str);
+        let n = p
+            .material
+            .and_then(|m| names.get(m))
+            .map_or(NO_MATERIAL, String::as_str);
         let _ = writeln!(obj, "usemtl {n}");
         for v in &p.positions {
             let [x, y, z] = v.map(|c| c * k);
@@ -117,7 +133,10 @@ pub fn parse_mtl(text: &str) -> Vec<(String, [f32; 4])> {
     for line in text.lines() {
         let mut it = line.split_whitespace();
         // num-lint: OBJ file numbers, invariant form by the file format
-        let num = |s: Option<&str>| s.and_then(|x| x.parse::<f32>().ok()).filter(|x| x.is_finite());
+        let num = |s: Option<&str>| {
+            s.and_then(|x| x.parse::<f32>().ok())
+                .filter(|x| x.is_finite())
+        };
         match it.next() {
             Some("newmtl") => out.push((it.collect::<Vec<_>>().join(" "), [0.8, 0.8, 0.8, 1.0])),
             Some("Kd") => {
@@ -180,7 +199,11 @@ impl Reader<'_> {
         };
         self.part = Some(Part {
             key,
-            name: if self.object.is_empty() { self.group.clone() } else { self.object.clone() },
+            name: if self.object.is_empty() {
+                self.group.clone()
+            } else {
+                self.object.clone()
+            },
             category: GENERIC.into(),
             material: self.material,
             ..Default::default()
@@ -265,11 +288,15 @@ pub fn read_str(
         let mut it = line.split_whitespace();
         match it.next() {
             Some("v") => {
-                let v: Vec<f64> = it.take(3).map(str::parse).collect::<Result<_, _>>().map_err(|_| {
-                    format!("{name}: line {ln}: bad vertex `{line}`")
-                })?;
+                let v: Vec<f64> = it
+                    .take(3)
+                    .map(str::parse)
+                    .collect::<Result<_, _>>()
+                    .map_err(|_| format!("{name}: line {ln}: bad vertex `{line}`"))?;
                 if v.len() != 3 || v.iter().any(|x| !x.is_finite()) {
-                    return Err(format!("{name}: line {ln}: a vertex needs three finite numbers"));
+                    return Err(format!(
+                        "{name}: line {ln}: a vertex needs three finite numbers"
+                    ));
                 }
                 r.verts.push([v[0], v[1], v[2]]);
             }
@@ -328,7 +355,9 @@ pub fn read_str(
     }
     r.flush();
     if skipped_lines > 0 {
-        warns.push(format!("{skipped_lines} line(s) with unsupported statements skipped"));
+        warns.push(format!(
+            "{skipped_lines} line(s) with unsupported statements skipped"
+        ));
     }
     if r.set.parts.is_empty() {
         return Err(format!("{name}: the file has no faces"));
@@ -336,7 +365,11 @@ pub fn read_str(
     Ok((r.set, warns))
 }
 
-pub fn read_file(path: &Path, o: ObjOptions, progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>), String> {
+pub fn read_file(
+    path: &Path,
+    o: ObjOptions,
+    progress: Option<&Progress>,
+) -> Result<(MeshSet, Vec<String>), String> {
     if let Some(p) = progress {
         p.phase("job.stage.read", 0.0, 0.1);
     }
@@ -345,10 +378,15 @@ pub fn read_file(path: &Path, o: ObjOptions, progress: Option<&Progress>) -> Res
     let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut mtl = |f: &str| -> Option<String> {
         let p = Path::new(f);
-        if p.is_absolute() || p.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        if p.is_absolute()
+            || p.components()
+                .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
             return None;
         }
-        std::fs::read(dir.join(p)).ok().map(|b| String::from_utf8_lossy(&b).into_owned())
+        std::fs::read(dir.join(p))
+            .ok()
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
     };
     read_str(&text, &path.display().to_string(), o, &mut mtl, progress)
 }
@@ -362,10 +400,23 @@ mod tests {
         let s = two_cubes();
         let (obj, mtl) = write(&s, "two.mtl", o).unwrap();
         assert!(obj.contains("g wall:1") && obj.contains("usemtl red"));
-        let (back, w) = read_str(&obj, "two.obj", o, &mut |f| (f == "two.mtl").then(|| mtl.clone()), None).unwrap();
+        let (back, w) = read_str(
+            &obj,
+            "two.obj",
+            o,
+            &mut |f| (f == "two.mtl").then(|| mtl.clone()),
+            None,
+        )
+        .unwrap();
         assert!(w.is_empty(), "{w:?}");
         assert_eq!(back.triangle_count(), s.triangle_count());
-        assert_eq!(back.parts.iter().map(|p| p.key.as_str()).collect::<Vec<_>>(), ["wall:1", "mesh:2"]);
+        assert_eq!(
+            back.parts
+                .iter()
+                .map(|p| p.key.as_str())
+                .collect::<Vec<_>>(),
+            ["wall:1", "mesh:2"]
+        );
         let (a, b) = (back.bbox().unwrap(), s.bbox().unwrap());
         for k in 0..3 {
             assert!((a.0[k] - b.0[k]).abs() < 1e-9 && (a.1[k] - b.1[k]).abs() < 1e-9);
@@ -379,7 +430,10 @@ mod tests {
     #[test]
     fn round_trip_keeps_groups_materials_and_box() {
         round(ObjOptions::default());
-        round(ObjOptions { units: Units::Millimetre, y_up: false });
+        round(ObjOptions {
+            units: Units::Millimetre,
+            y_up: false,
+        });
     }
 
     #[test]
@@ -392,7 +446,17 @@ mod tests {
     #[test]
     fn quads_negative_indices_and_slashes() {
         let t = "o box\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nf -4/1 -3/1 -2/1 -1/1\nf 1//1 2//1 3//1\n";
-        let (s, _) = read_str(t, "q.obj", ObjOptions { units: Units::Metre, y_up: false }, &mut |_| None, None).unwrap();
+        let (s, _) = read_str(
+            t,
+            "q.obj",
+            ObjOptions {
+                units: Units::Metre,
+                y_up: false,
+            },
+            &mut |_| None,
+            None,
+        )
+        .unwrap();
         assert_eq!(s.triangle_count(), 3);
         assert_eq!(s.parts[0].name, "box");
         assert_eq!(s.parts[0].positions.len(), 4);
@@ -400,13 +464,41 @@ mod tests {
 
     #[test]
     fn errors_name_the_line() {
-        let e = read_str("v 0 0 0\nf 1 2 3\n", "e.obj", ObjOptions::default(), &mut |_| None, None).unwrap_err();
+        let e = read_str(
+            "v 0 0 0\nf 1 2 3\n",
+            "e.obj",
+            ObjOptions::default(),
+            &mut |_| None,
+            None,
+        )
+        .unwrap_err();
         assert!(e.contains("line 2") && e.contains("outside"), "{e}");
-        let e = read_str("v 0 x 0\n", "e.obj", ObjOptions::default(), &mut |_| None, None).unwrap_err();
+        let e = read_str(
+            "v 0 x 0\n",
+            "e.obj",
+            ObjOptions::default(),
+            &mut |_| None,
+            None,
+        )
+        .unwrap_err();
         assert!(e.contains("line 1"), "{e}");
-        let e = read_str("# empty\n", "e.obj", ObjOptions::default(), &mut |_| None, None).unwrap_err();
+        let e = read_str(
+            "# empty\n",
+            "e.obj",
+            ObjOptions::default(),
+            &mut |_| None,
+            None,
+        )
+        .unwrap_err();
         assert!(e.contains("no faces"), "{e}");
-        let (_, w) = read_str("mtllib gone.mtl\nusemtl x\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n", "w.obj", ObjOptions::default(), &mut |_| None, None).unwrap();
+        let (_, w) = read_str(
+            "mtllib gone.mtl\nusemtl x\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
+            "w.obj",
+            ObjOptions::default(),
+            &mut |_| None,
+            None,
+        )
+        .unwrap();
         assert_eq!(w.len(), 2, "{w:?}");
     }
 }

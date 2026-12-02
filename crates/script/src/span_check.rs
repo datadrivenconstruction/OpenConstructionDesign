@@ -13,7 +13,9 @@ use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 use web_time::Instant;
 
-use ddc_fem::{solve, Combo, Frame, Load, LoadCase, Material, Member, Options, Restraint, Section, Support};
+use ddc_fem::{
+    solve, Combo, Frame, Load, LoadCase, Material, Member, Options, Restraint, Section, Support,
+};
 
 use crate::values::V3;
 
@@ -50,8 +52,12 @@ pub(crate) struct Rule {
 pub(crate) fn rules() -> &'static [Rule] {
     static R: std::sync::OnceLock<Vec<Rule>> = std::sync::OnceLock::new();
     R.get_or_init(|| {
-        let v: serde_json::Value = serde_json::from_str(include_str!("../../gen/data/rules.json")).expect("rules.json");
-        let num = |d: &serde_json::Value, k: &str| d[k].as_f64().unwrap_or_else(|| panic!("rules.json: {d} has no {k}"));
+        let v: serde_json::Value =
+            serde_json::from_str(include_str!("../../gen/data/rules.json")).expect("rules.json");
+        let num = |d: &serde_json::Value, k: &str| {
+            d[k].as_f64()
+                .unwrap_or_else(|| panic!("rules.json: {d} has no {k}"))
+        };
         v["rules"]
             .as_array()
             .expect("rules.json: rules")
@@ -86,19 +92,28 @@ impl Rules {
             return Err(format!("`{id}` is not a rule (rules: {})", all.join(", ")));
         };
         if !(v.is_finite() && v >= r.lo && v <= r.hi) {
-            return Err(format!("rule `{id}` = {v} is outside its range {} to {} {}", r.lo, r.hi, r.unit));
+            return Err(format!(
+                "rule `{id}` = {v} is outside its range {} to {} {}",
+                r.lo, r.hi, r.unit
+            ));
         }
         self.0.insert(r.id.clone(), v);
         Ok(())
     }
 
     pub fn get(&self, id: &str) -> f64 {
-        self.0.get(id).copied().unwrap_or_else(|| rules().iter().find(|r| r.id == id).map_or(0.0, |r| r.value))
+        self.0
+            .get(id)
+            .copied()
+            .unwrap_or_else(|| rules().iter().find(|r| r.id == id).map_or(0.0, |r| r.value))
     }
 }
 
 pub(crate) fn why_of(id: &str) -> &'static str {
-    rules().iter().find(|r| r.id == id).map_or("", |r| r.why.as_str())
+    rules()
+        .iter()
+        .find(|r| r.id == id)
+        .map_or("", |r| r.why.as_str())
 }
 
 // ---- sections ----
@@ -129,13 +144,31 @@ fn chs(d_mm: f64, t_mm: f64) -> Sec {
     let di = d - 2.0 * t;
     let a = PI / 4.0 * (d * d - di * di);
     let i = PI / 64.0 * (d.powi(4) - di.powi(4));
-    Sec { text: format!("CHS {d_mm}x{t_mm}"), a, iy: i, iz: i, j: 2.0 * i, wy: i / (d / 2.0), wz: i / (d / 2.0), h: d }
+    Sec {
+        text: format!("CHS {d_mm}x{t_mm}"),
+        a,
+        iy: i,
+        iz: i,
+        j: 2.0 * i,
+        wy: i / (d / 2.0),
+        wz: i / (d / 2.0),
+        h: d,
+    }
 }
 
 fn round(d_mm: f64) -> Sec {
     let d = d_mm / 1e3;
     let i = PI / 64.0 * d.powi(4);
-    Sec { text: format!("round {d_mm}"), a: PI / 4.0 * d * d, iy: i, iz: i, j: 2.0 * i, wy: i / (d / 2.0), wz: i / (d / 2.0), h: d }
+    Sec {
+        text: format!("round {d_mm}"),
+        a: PI / 4.0 * d * d,
+        iy: i,
+        iz: i,
+        j: 2.0 * i,
+        wy: i / (d / 2.0),
+        wz: i / (d / 2.0),
+        h: d,
+    }
 }
 
 /// Welded I section `h` x `b` with the web and flange of the `I hxb` profile text.
@@ -160,22 +193,42 @@ fn beam(h_mm: f64, b_mm: f64) -> Sec {
 pub(crate) fn ladder(l: Ladder) -> Vec<Sec> {
     match l {
         Ladder::Chs => [
-            (60.3, 3.0), (76.1, 3.0), (88.9, 4.0), (114.3, 4.0), (139.7, 5.0), (168.3, 6.0), (193.7, 6.0),
-            (219.1, 8.0), (244.5, 8.0), (273.0, 10.0), (323.9, 10.0), (355.6, 12.0), (406.4, 12.0),
-            (457.0, 14.0), (508.0, 16.0), (559.0, 18.0), (610.0, 20.0), (711.0, 22.0), (813.0, 25.0),
-            (914.0, 28.0), (1016.0, 32.0), (1219.0, 36.0),
+            (60.3, 3.0),
+            (76.1, 3.0),
+            (88.9, 4.0),
+            (114.3, 4.0),
+            (139.7, 5.0),
+            (168.3, 6.0),
+            (193.7, 6.0),
+            (219.1, 8.0),
+            (244.5, 8.0),
+            (273.0, 10.0),
+            (323.9, 10.0),
+            (355.6, 12.0),
+            (406.4, 12.0),
+            (457.0, 14.0),
+            (508.0, 16.0),
+            (559.0, 18.0),
+            (610.0, 20.0),
+            (711.0, 22.0),
+            (813.0, 25.0),
+            (914.0, 28.0),
+            (1016.0, 32.0),
+            (1219.0, 36.0),
         ]
         .iter()
         .map(|&(d, t)| chs(d, t))
         .collect(),
         Ladder::Round => [
-            20.0, 24.0, 30.0, 36.0, 42.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 120.0, 140.0, 160.0, 180.0, 200.0, 250.0,
+            20.0, 24.0, 30.0, 36.0, 42.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 120.0, 140.0, 160.0,
+            180.0, 200.0, 250.0,
         ]
         .iter()
         .map(|&d| round(d))
         .collect(),
         Ladder::Beam => [
-            300.0, 400.0, 500.0, 600.0, 700.0, 800.0, 1000.0, 1200.0, 1500.0, 1800.0, 2200.0, 2600.0, 3000.0,
+            300.0, 400.0, 500.0, 600.0, 700.0, 800.0, 1000.0, 1200.0, 1500.0, 1800.0, 2200.0,
+            2600.0, 3000.0,
         ]
         .iter()
         .map(|&h| beam(h, (h / 2.0).clamp(200.0, 600.0)))
@@ -274,7 +327,11 @@ pub(crate) fn joint(n: f64, r: &Rules) -> Joint {
     let class = cat.class("8.8").map_or(("8.8", 800e6), |c| ("8.8", c.fub));
     let fb = |b: &ddc_geom::steel::catalog::BoltSize| 0.6 * class.1 * b.area / 1.25;
     let need = |b: &ddc_geom::steel::catalog::BoltSize| ((n / fb(b)).ceil() as usize).max(2);
-    let b = cat.bolts.iter().find(|b| need(b) <= 6).unwrap_or(&cat.bolts[cat.bolts.len() - 1]);
+    let b = cat
+        .bolts
+        .iter()
+        .find(|b| need(b) <= 6)
+        .unwrap_or(&cat.bolts[cat.bolts.len() - 1]);
     let k = need(b);
     let fy = r.get("fy") * 1e6;
     let mut w = 4.0 * b.hole;
@@ -283,7 +340,16 @@ pub(crate) fn joint(n: f64, r: &Rules) -> Joint {
         w += 0.02;
         t = cat.plate_t((n / (fy * (w - b.hole))).max(0.010));
     }
-    Joint { bolts: k, bolt: b.name(), d: b.d, pitch: 3.0 * b.hole, class: class.0.into(), t, w, l: (k - 1) as f64 * 3.0 * b.hole + 4.0 * b.hole }
+    Joint {
+        bolts: k,
+        bolt: b.name(),
+        d: b.d,
+        pitch: 3.0 * b.hole,
+        class: class.0.into(),
+        t,
+        w,
+        l: (k - 1) as f64 * 3.0 * b.hole + 4.0 * b.hole,
+    }
 }
 
 /// Ratio of load effect to resistance of one member. `ef` are the end forces in local axes
@@ -313,7 +379,10 @@ fn utilisation(s: &Sec, len: f64, ef: &[[f64; 6]; 2], tension_only: bool, r: &Ru
 /// with a transverse force `h` (N) at the top of a cantilever of height `len`.
 pub(crate) fn size_column(l: Ladder, n: f64, h: f64, len: f64, r: &Rules) -> usize {
     let lad = ladder(l);
-    let ef = [[n, 0.0, 0.0, 0.0, h * len, 0.0], [-n, 0.0, 0.0, 0.0, 0.0, 0.0]];
+    let ef = [
+        [n, 0.0, 0.0, 0.0, h * len, 0.0],
+        [-n, 0.0, 0.0, 0.0, 0.0, 0.0],
+    ];
     // pinned base cantilever: eff_len doubles
     let mut rr = Rules(r.0.clone());
     let _ = rr.set("eff_len", (2.0 * r.get("eff_len")).min(2.0));
@@ -327,7 +396,11 @@ pub(crate) fn size_column(l: Ladder, n: f64, h: f64, len: f64, r: &Rules) -> usi
 type Key = (i64, i64, i64);
 
 fn key(p: V3) -> Key {
-    ((p.x * 1e4).round() as i64, (p.y * 1e4).round() as i64, (p.z * 1e4).round() as i64)
+    (
+        (p.x * 1e4).round() as i64,
+        (p.y * 1e4).round() as i64,
+        (p.z * 1e4).round() as i64,
+    )
 }
 
 /// A group of members sharing one section, picked from a ladder.
@@ -352,7 +425,14 @@ impl Group {
             Ladder::Round => 0.3,
             Ladder::Beam => 0.35,
         };
-        Group { name, ladder, idx: ((n - 1) as f64 * start).round() as usize, fixed: false, tension, custom: None }
+        Group {
+            name,
+            ladder,
+            idx: ((n - 1) as f64 * start).round() as usize,
+            fixed: false,
+            tension,
+            custom: None,
+        }
     }
 }
 
@@ -424,7 +504,9 @@ impl Lat {
             deg[m.b] += 1;
         }
         let held: HashSet<usize> = self.sup.iter().map(|s| s.0).collect();
-        (0..self.nodes.len()).filter(|n| deg[*n] == 1 && !held.contains(n)).count()
+        (0..self.nodes.len())
+            .filter(|n| deg[*n] == 1 && !held.contains(n))
+            .count()
     }
 
     /// Members of group `g`.
@@ -479,21 +561,43 @@ pub(crate) struct Design {
 }
 
 fn frame(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], r: &Rules) -> Frame {
-    let mut cases = vec![LoadCase::default(), LoadCase::default(), LoadCase::default()];
+    let mut cases = vec![
+        LoadCase::default(),
+        LoadCase::default(),
+        LoadCase::default(),
+    ];
     cases[0].name = "permanent".into();
     cases[1].name = "imposed".into();
     cases[2].name = "wind".into();
-    cases[0].loads.push(Load::SelfWeight { dir: [0.0, 0.0, -1.0], g: GRAV });
+    cases[0].loads.push(Load::SelfWeight {
+        dir: [0.0, 0.0, -1.0],
+        g: GRAV,
+    });
     for (c, ls) in lat.loads.iter().enumerate() {
         for (n, f) in ls {
-            cases[c].loads.push(Load::Node { node: *n, f: [f[0], f[1], f[2], 0.0, 0.0, 0.0] });
+            cases[c].loads.push(Load::Node {
+                node: *n,
+                f: [f[0], f[1], f[2], 0.0, 0.0, 0.0],
+            });
         }
     }
-    let (gd, gl, gw, psi) = (r.get("gamma_dead"), r.get("gamma_live"), r.get("gamma_wind"), r.get("psi"));
-    let combo = |name: &str, f: &[(usize, f64)]| Combo { name: name.into(), factors: f.to_vec() };
+    let (gd, gl, gw, psi) = (
+        r.get("gamma_dead"),
+        r.get("gamma_live"),
+        r.get("gamma_wind"),
+        r.get("psi"),
+    );
+    let combo = |name: &str, f: &[(usize, f64)]| Combo {
+        name: name.into(),
+        factors: f.to_vec(),
+    };
     Frame {
         nodes: lat.nodes.iter().map(|p| [p.x, p.y, p.z]).collect(),
-        materials: vec![Material { e: E, g: G, density: DENSITY }],
+        materials: vec![Material {
+            e: E,
+            g: G,
+            density: DENSITY,
+        }],
         sections: groups
             .iter()
             .enumerate()
@@ -518,7 +622,16 @@ fn frame(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], r: &Rules) -> Frame {
             .sup
             .iter()
             .map(|(n, f)| {
-                Support::new(*n, std::array::from_fn(|i| if f[i] { Restraint::Fixed } else { Restraint::Free }))
+                Support::new(
+                    *n,
+                    std::array::from_fn(|i| {
+                        if f[i] {
+                            Restraint::Fixed
+                        } else {
+                            Restraint::Free
+                        }
+                    }),
+                )
             })
             .collect(),
         cases,
@@ -548,9 +661,23 @@ thread_local! {
     static SLOW_SOLVE: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
 }
 
-fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rules, work: &mut f64) -> Result<Result_, String> {
+fn analyse(
+    lat: &Lat,
+    groups: &[Group],
+    lads: &[Vec<Sec>],
+    crit: &Crit,
+    r: &Rules,
+    work: &mut f64,
+) -> Result<Result_, String> {
     let fr = frame(lat, groups, lads, r);
-    let sol = solve(&fr, &Options { stations: 2, ..Options::default() }).map_err(|e| e.to_string())?;
+    let sol = solve(
+        &fr,
+        &Options {
+            stations: 2,
+            ..Options::default()
+        },
+    )
+    .map_err(|e| e.to_string())?;
     #[cfg(test)]
     SLOW_SOLVE.with(|d| std::thread::sleep(std::time::Duration::from_secs_f64(d.get())));
     *work += sol.work;
@@ -567,7 +694,11 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
             nmax[m.g] = nmax[m.g].max(ef[0][0].abs().max(ef[1][0].abs()));
         }
     }
-    let pick = if crit.total { &sol.combos[4] } else { &sol.combos[0] };
+    let pick = if crit.total {
+        &sol.combos[4]
+    } else {
+        &sol.combos[0]
+    };
     let mut defl = 0.0f64;
     let mut dead = 0.0f64;
     for p in &crit.nodes {
@@ -576,7 +707,11 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
             dead = dead.max(-sol.cases[0].disp[n][2]);
         }
     }
-    let f1 = if dead > 1e-9 { 0.18 * (GRAV / dead).sqrt() } else { f64::INFINITY };
+    let f1 = if dead > 1e-9 {
+        0.18 * (GRAV / dead).sqrt()
+    } else {
+        f64::INFINITY
+    };
     let mut react: Vec<(usize, [f64; 3])> = vec![];
     for c in 1..=3 {
         for (n, f) in &sol.combos[c].reactions {
@@ -591,7 +726,13 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
             }
         }
     }
-    Ok(Result_ { util, nmax, defl, f1, react })
+    Ok(Result_ {
+        util,
+        nmax,
+        defl,
+        f1,
+        react,
+    })
 }
 
 fn used(lat: &Lat, g: usize) -> bool {
@@ -600,7 +741,11 @@ fn used(lat: &Lat, g: usize) -> bool {
 
 /// Total member length of group `g`, m.
 fn len_of(lat: &Lat, g: usize) -> f64 {
-    lat.mems.iter().filter(|m| m.g == g).map(|m| lat.nodes[m.a].sub(lat.nodes[m.b]).len()).sum()
+    lat.mems
+        .iter()
+        .filter(|m| m.g == g)
+        .map(|m| lat.nodes[m.a].sub(lat.nodes[m.b]).len())
+        .sum()
 }
 
 const CUT_NOTE: &str = "sizing stopped at its work budget; the sections reached are kept";
@@ -617,7 +762,13 @@ fn over(d: &mut Design, budget: f64) -> bool {
 }
 
 /// Sizes the groups of `lat` (their `idx` is set) and checks the criteria.
-pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, budget: f64) -> Design {
+pub(crate) fn design(
+    lat: &Lat,
+    groups: &mut [Group],
+    crit: &Crit,
+    r: &Rules,
+    budget: f64,
+) -> Design {
     let lads: Vec<Vec<Sec>> = groups
         .iter()
         .map(|g| match &g.custom {
@@ -631,7 +782,10 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
         }
     }
     let umax = r.get("util_max");
-    let mut d = Design { limit: crit.limit, ..Design::default() };
+    let mut d = Design {
+        limit: crit.limit,
+        ..Design::default()
+    };
     d.members = lat.members();
     d.free_ends = lat.free_ends();
     d.per_group = (0..groups.len()).map(|g| lat.count_of(g)).collect();
@@ -681,8 +835,15 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
             } else {
                 continue;
             };
-            let n = lads[g].iter().position(|c| c.a >= want).unwrap_or(lads[g].len() - 1);
-            let n = if u > umax { n.max(gr.idx + 1).min(lads[g].len() - 1) } else { n.min(gr.idx) };
+            let n = lads[g]
+                .iter()
+                .position(|c| c.a >= want)
+                .unwrap_or(lads[g].len() - 1);
+            let n = if u > umax {
+                n.max(gr.idx + 1).min(lads[g].len() - 1)
+            } else {
+                n.min(gr.idx)
+            };
             if n != gr.idx {
                 gr.idx = n;
                 changed = true;
@@ -726,14 +887,26 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
         }
         // stiffen the group whose next rung closes most of the shortfall per tonne added: a
         // truss may gain more from its web than from its chords
-        let short = |y: &Result_| if y.defl > crit.limit { y.defl / crit.limit } else { crit.f_min / y.f1.max(1e-9) };
+        let short = |y: &Result_| {
+            if y.defl > crit.limit {
+                y.defl / crit.limit
+            } else {
+                crit.f_min / y.f1.max(1e-9)
+            }
+        };
         let s0 = short(&x);
         let mut best: Option<(usize, f64)> = None;
         for g in 0..groups.len() {
-            if groups[g].fixed || !used(lat, g) || groups[g].idx + 1 >= lads[g].len() || over(&mut d, budget) {
+            if groups[g].fixed
+                || !used(lat, g)
+                || groups[g].idx + 1 >= lads[g].len()
+                || over(&mut d, budget)
+            {
                 continue;
             }
-            let dm = (lads[g][groups[g].idx + 1].a - lads[g][groups[g].idx].a) * len_of(lat, g) * DENSITY;
+            let dm = (lads[g][groups[g].idx + 1].a - lads[g][groups[g].idx].a)
+                * len_of(lat, g)
+                * DENSITY;
             groups[g].idx += 1;
             let tried = analyse(lat, groups, &lads, crit, r, &mut d.work);
             groups[g].idx -= 1;
@@ -752,7 +925,11 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
             moved = true;
         } else {
             for &g in &crit.stiff {
-                if g < groups.len() && !groups[g].fixed && used(lat, g) && groups[g].idx + 1 < lads[g].len() {
+                if g < groups.len()
+                    && !groups[g].fixed
+                    && used(lat, g)
+                    && groups[g].idx + 1 < lads[g].len()
+                {
                     groups[g].idx += 1;
                     moved = true;
                 }
@@ -768,7 +945,11 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
     // than a stricter one that never needed them. A rung taken early for stiffness can be
     // spare once later rungs land elsewhere: back off to a fixed point, not a few rounds.
     if let Some(mut cur) = last.take() {
-        let f_ref = if crit.f_min > 0.0 && cur.f1 >= crit.f_min { crit.f_min } else { cur.f1 };
+        let f_ref = if crit.f_min > 0.0 && cur.f1 >= crit.f_min {
+            crit.f_min
+        } else {
+            cur.f1
+        };
         for _ in 0..lads.iter().map(Vec::len).max().unwrap_or(0) {
             let mut trimmed = false;
             for g in 0..groups.len() {
@@ -782,7 +963,9 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
                 let kept = match analyse(lat, groups, &lads, crit, r, &mut d.work) {
                     Ok(x) => {
                         d.solves += 1;
-                        let ok = x.util.iter().all(|u| *u <= umax + 1e-9) && x.defl <= crit.limit && x.f1 >= f_ref - 1e-9;
+                        let ok = x.util.iter().all(|u| *u <= umax + 1e-9)
+                            && x.defl <= crit.limit
+                            && x.f1 >= f_ref - 1e-9;
                         ok.then_some(x)
                     }
                     Err(_) => None,
@@ -802,12 +985,21 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
         }
         last = Some(cur);
     }
-    let x = last.unwrap_or_else(|| Result_ { util: vec![0.0; groups.len()], nmax: vec![0.0; groups.len()], defl: 0.0, f1: 0.0, react: vec![] });
+    let x = last.unwrap_or_else(|| Result_ {
+        util: vec![0.0; groups.len()],
+        nmax: vec![0.0; groups.len()],
+        defl: 0.0,
+        f1: 0.0,
+        react: vec![],
+    });
     d.util_max = x.util.iter().cloned().fold(0.0, f64::max);
     d.ok = d.util_max <= umax + 1e-9 && x.defl <= crit.limit && d.unchecked.is_empty();
     d.vib_ok = crit.f_min <= 0.0 || x.f1 >= crit.f_min;
     if d.util_max > umax + 1e-9 {
-        d.notes.push(format!("strength: largest ratio {:.2} stays over the {umax} rule at the largest section", d.util_max));
+        d.notes.push(format!(
+            "strength: largest ratio {:.2} stays over the {umax} rule at the largest section",
+            d.util_max
+        ));
     }
     if x.defl > crit.limit {
         d.notes.push("stiffness: the deflection limit is not met at the largest sections; add depth or a support".into());
@@ -865,10 +1057,21 @@ mod tests {
         let mut gs = vec![Group::new("beam", Ladder::Beam, false)];
         gs[0].fixed = true;
         let s = ladder(Ladder::Beam)[gs[0].idx].clone();
-        let crit = Crit { nodes: vec![V3::new(l, 0.0, 0.0)], limit: 1.0, total: false, stiff: vec![], f_min: 0.0 };
+        let crit = Crit {
+            nodes: vec![V3::new(l, 0.0, 0.0)],
+            limit: 1.0,
+            total: false,
+            stiff: vec![],
+            f_min: 0.0,
+        };
         let d = design(&lat, &mut gs, &crit, &Rules::new(), BUDGET);
         assert!(d.failed.is_none(), "{:?}", d.failed);
-        assert!(rel(d.defl, p * l.powi(3) / (3.0 * E * s.iy)) < 1e-6, "{} vs {}", d.defl, p * l.powi(3) / (3.0 * E * s.iy));
+        assert!(
+            rel(d.defl, p * l.powi(3) / (3.0 * E * s.iy)) < 1e-6,
+            "{} vs {}",
+            d.defl,
+            p * l.powi(3) / (3.0 * E * s.iy)
+        );
     }
 
     /// A hanger in tension carries factored load over its area; the ratio is the same
@@ -887,7 +1090,13 @@ mod tests {
         gs[0].fixed = true;
         let s = ladder(Ladder::Round)[gs[0].idx].clone();
         let r = Rules::new();
-        let crit = Crit { nodes: vec![bot], limit: 1.0, total: false, stiff: vec![], f_min: 0.0 };
+        let crit = Crit {
+            nodes: vec![bot],
+            limit: 1.0,
+            total: false,
+            stiff: vec![],
+            f_min: 0.0,
+        };
         let d = design(&lat, &mut gs, &crit, &r, BUDGET);
         assert!(d.failed.is_none(), "{:?}", d.failed);
         let w = s.a * l * DENSITY * GRAV;
@@ -908,15 +1117,29 @@ mod tests {
             let mut r = Rules::new();
             r.set("util_max", util).unwrap();
             let mut gs = vec![Group::new("strut", Ladder::Chs, false)];
-            let crit = Crit { nodes: vec![b], limit: 1.0, total: false, stiff: vec![], f_min: 0.0 };
+            let crit = Crit {
+                nodes: vec![b],
+                limit: 1.0,
+                total: false,
+                stiff: vec![],
+                f_min: 0.0,
+            };
             let d = design(&lat, &mut gs, &crit, &r, BUDGET);
             (d, gs[0].idx)
         };
         let (d1, i1) = build(0.95);
         let (d2, i2) = build(0.5);
-        assert!(d1.failed.is_none() && d1.ok && d1.util_max <= 0.95 + 1e-9, "{d1:?}");
+        assert!(
+            d1.failed.is_none() && d1.ok && d1.util_max <= 0.95 + 1e-9,
+            "{d1:?}"
+        );
         assert!(d2.ok && d2.util_max <= 0.5 + 1e-9, "{d2:?}");
-        assert!(i2 > i1 && d2.mass > d1.mass, "{i1} {i2} {} {}", d1.mass, d2.mass);
+        assert!(
+            i2 > i1 && d2.mass > d1.mass,
+            "{i1} {i2} {} {}",
+            d1.mass,
+            d2.mass
+        );
     }
 
     /// The sizing gives the same sections whatever the machine is doing: its budget counts solver
@@ -943,17 +1166,49 @@ mod tests {
         }
         let mid = at(n / 2, n / 2);
         lat.load(1, mid, [0.0, 0.0, -400e3]);
-        let crit = Crit { nodes: vec![mid], limit: 0.02, total: false, stiff: vec![0, 1], f_min: 0.0 };
-        let size = |budget: f64| {
-            let mut gs = vec![Group::new("x", Ladder::Beam, false), Group::new("y", Ladder::Beam, false)];
-            let d = design(&lat, &mut gs, &crit, &Rules::new(), budget);
-            (d.solves, d.work.to_bits(), gs.iter().map(|g| g.idx).collect::<Vec<_>>(), d.notes.clone())
+        let crit = Crit {
+            nodes: vec![mid],
+            limit: 0.02,
+            total: false,
+            stiff: vec![0, 1],
+            f_min: 0.0,
         };
-        let full = design(&lat, &mut vec![Group::new("x", Ladder::Beam, false), Group::new("y", Ladder::Beam, false)], &crit, &Rules::new(), 1e6);
-        assert!(full.solves >= 6, "{} solves: the frame must need several", full.solves);
+        let size = |budget: f64| {
+            let mut gs = vec![
+                Group::new("x", Ladder::Beam, false),
+                Group::new("y", Ladder::Beam, false),
+            ];
+            let d = design(&lat, &mut gs, &crit, &Rules::new(), budget);
+            (
+                d.solves,
+                d.work.to_bits(),
+                gs.iter().map(|g| g.idx).collect::<Vec<_>>(),
+                d.notes.clone(),
+            )
+        };
+        let full = design(
+            &lat,
+            &mut vec![
+                Group::new("x", Ladder::Beam, false),
+                Group::new("y", Ladder::Beam, false),
+            ],
+            &crit,
+            &Rules::new(),
+            1e6,
+        );
+        assert!(
+            full.solves >= 6,
+            "{} solves: the frame must need several",
+            full.solves
+        );
         let budget = full.work * 0.5 / WORK_PER_S;
         let idle = size(budget);
-        assert!(idle.0 < full.solves && idle.0 >= 2, "the budget must cut the run: {} of {}", idle.0, full.solves);
+        assert!(
+            idle.0 < full.solves && idle.0 >= 2,
+            "the budget must cut the run: {} of {}",
+            idle.0,
+            full.solves
+        );
         SLOW_SOLVE.with(|d| d.set(budget.clamp(0.001, 0.2)));
         let slow = size(budget);
         SLOW_SOLVE.with(|d| d.set(0.0));
@@ -965,7 +1220,10 @@ mod tests {
     #[test]
     fn long_span_recipes_do_not_change_when_every_solve_is_slow() {
         use crate::{GeoScript, RunOpts, Sandbox};
-        let o = RunOpts::new(ddc_ops::Ref::name(ddc_ops::Cat::Level, "Level 1"), serde_json::json!({}));
+        let o = RunOpts::new(
+            ddc_ops::Ref::name(ddc_ops::Cat::Level, "Level 1"),
+            serde_json::json!({}),
+        );
         for (name, delay) in [("stadium_roof", 2.0), ("hangar_space_frame", 3.0)] {
             let src = scenes::scene(name).unwrap();
             let fast = Sandbox.run(src, &o).unwrap();
@@ -998,9 +1256,18 @@ mod tests {
         }
         let mid = at(n / 2, n / 2);
         lat.load(1, mid, [0.0, 0.0, -400e3]);
-        let crit = Crit { nodes: vec![mid], limit: 0.02, total: false, stiff: vec![0, 1], f_min: 0.0 };
+        let crit = Crit {
+            nodes: vec![mid],
+            limit: 0.02,
+            total: false,
+            stiff: vec![0, 1],
+            f_min: 0.0,
+        };
         let size = |budget: f64| {
-            let mut gs = vec![Group::new("x", Ladder::Beam, false), Group::new("y", Ladder::Beam, false)];
+            let mut gs = vec![
+                Group::new("x", Ladder::Beam, false),
+                Group::new("y", Ladder::Beam, false),
+            ];
             let d = design(&lat, &mut gs, &crit, &Rules::new(), budget);
             (d, gs.iter().map(|g| g.idx).collect::<Vec<_>>())
         };
@@ -1010,7 +1277,13 @@ mod tests {
             let (d, idx) = size(full.work * f64::from(k) / 40.0 / WORK_PER_S);
             if d.solves < full.solves || idx != full_idx {
                 cuts += 1;
-                assert!(d.notes.iter().any(|n| n.contains("work budget")), "{k}/40: {} of {} solves, no note: {:?}", d.solves, full.solves, d.notes);
+                assert!(
+                    d.notes.iter().any(|n| n.contains("work budget")),
+                    "{k}/40: {} of {} solves, no note: {:?}",
+                    d.solves,
+                    full.solves,
+                    d.notes
+                );
             }
         }
         assert!(cuts >= 10, "the budgets must cut the run often: {cuts}");
@@ -1020,10 +1293,17 @@ mod tests {
     fn rules_refuse_unknown_names_and_values_out_of_range() {
         let mut r = Rules::new();
         assert!(r.set("nonsense", 1.0).unwrap_err().contains("not a rule"));
-        assert!(r.set("util_max", 2.0).unwrap_err().contains("outside its range"));
+        assert!(r
+            .set("util_max", 2.0)
+            .unwrap_err()
+            .contains("outside its range"));
         assert!(r.set("fy", 460.0).is_ok() && r.get("fy") == 460.0);
         for rule in rules() {
-            assert!(rule.value >= rule.lo && rule.value <= rule.hi, "{}", rule.id);
+            assert!(
+                rule.value >= rule.lo && rule.value <= rule.hi,
+                "{}",
+                rule.id
+            );
             assert!(rule.why.len() > 20, "{} needs a reason", rule.id);
         }
         assert_eq!(rules().len(), 21);

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Toast stack, bottom-right above the status bar; never takes focus.
+use super::{Button, Variant};
 use crate::notify::{Level, Toasts};
 use crate::theme::{control, icon_size, layout, space, Role};
 use crate::{Catalog, Theme};
-use super::{Button, Variant};
 use egui::{Align2, Rect, Sense, Vec2};
 
 const CARD_W: f32 = layout::TOAST_W;
@@ -134,11 +134,8 @@ pub fn show(
         ctx.data_mut(|d| d.insert_temp(enter_id, true));
         ctx.animate_value_with_time(enter_id, 0.0, 0.0);
     }
-    let enter = ctx.animate_value_with_time(
-        enter_id,
-        1.0,
-        if th.reduced_motion { 0.0 } else { ENTER_S },
-    );
+    let enter =
+        ctx.animate_value_with_time(enter_id, 1.0, if th.reduced_motion { 0.0 } else { ENTER_S });
     let slide = slide_offset(enter, th.reduced_motion);
     let area = egui::Area::new(egui::Id::new("ddc.toasts"))
         .anchor(
@@ -170,9 +167,12 @@ pub fn show(
                         ui.spacing_mut().item_spacing = Vec2::new(space::SM, space::XS);
                         ui.horizontal_top(|ui| {
                             // the level is told by the icon shape, the colour only backs it up
-                            let (mark, mark_resp) = ui
-                                .allocate_exact_size(Vec2::new(ICON_W, control::BADGE_H), Sense::hover());
-                            let ic = Rect::from_center_size(mark.center(), Vec2::splat(icon_size::SM));
+                            let (mark, mark_resp) = ui.allocate_exact_size(
+                                Vec2::new(ICON_W, control::BADGE_H),
+                                Sense::hover(),
+                            );
+                            let ic =
+                                Rect::from_center_size(mark.center(), Vec2::splat(icon_size::SM));
                             let ctx = ui.ctx().clone();
                             super::with_icons(&ctx, |icons| {
                                 icons.paint(ui, toast_icon(t.level), icon_size::SM as u32, ic, col)
@@ -186,20 +186,37 @@ pub fn show(
                                 ui.set_width(CARD_W - ICON_W - CLOSE_W - space::LG);
                                 ui.vertical(|ui| {
                                     // a choice toast leads with a title, its line explains it
-                                    let role = if t.actions.is_empty() { Role::Body } else { Role::BodyStrong };
+                                    let role = if t.actions.is_empty() {
+                                        Role::Body
+                                    } else {
+                                        Role::BodyStrong
+                                    };
                                     // a long error is cut to a few rows; the full text is on hover and on Copy
-                                    super::text::wrapped_label(ui, &text, th.font(role), th.c("text.primary"), TEXT_ROWS);
-                                    if let Some(d) = t.details.as_deref().filter(|d| !d.is_empty()) {
-                                        super::text::wrapped_label(ui, d, th.font(Role::Caption), th.c("text.secondary"), DETAIL_ROWS);
+                                    super::text::wrapped_label(
+                                        ui,
+                                        &text,
+                                        th.font(role),
+                                        th.c("text.primary"),
+                                        TEXT_ROWS,
+                                    );
+                                    if let Some(d) = t.details.as_deref().filter(|d| !d.is_empty())
+                                    {
+                                        super::text::wrapped_label(
+                                            ui,
+                                            d,
+                                            th.font(Role::Caption),
+                                            th.c("text.secondary"),
+                                            DETAIL_ROWS,
+                                        );
                                     }
                                 });
                             });
                             let (cr, _) =
                                 ui.allocate_exact_size(Vec2::splat(CLOSE_W), Sense::hover());
-                            let resp =
-                                ui.interact(cr, close_id(i), Sense::click());
+                            let resp = ui.interact(cr, close_id(i), Sense::click());
                             let fg = super::paint_state(ui, th, cr, &resp, false);
-                            let ic = Rect::from_center_size(cr.center(), Vec2::splat(icon_size::SM));
+                            let ic =
+                                Rect::from_center_size(cr.center(), Vec2::splat(icon_size::SM));
                             let ctx = ui.ctx().clone();
                             super::with_icons(&ctx, |icons| {
                                 icons.paint(ui, "close", icon_size::SM as u32, ic, fg)
@@ -226,8 +243,9 @@ pub fn show(
                                 if copyable {
                                     let label = cat.t("toast.copy");
                                     let b = Button::new(&label, Variant::Quiet).show(ui, th);
-                                    ui.ctx()
-                                        .data_mut(|d| d.insert_temp(button_rect_id(i, "copy"), b.rect));
+                                    ui.ctx().data_mut(|d| {
+                                        d.insert_temp(button_rect_id(i, "copy"), b.rect)
+                                    });
                                     if b.clicked() {
                                         ui.ctx().copy_text(t.copy_text());
                                     }
@@ -239,7 +257,11 @@ pub fn show(
                             ui.horizontal_wrapped(|ui| {
                                 ui.add_space(ICON_W + space::SM);
                                 for a in &t.actions {
-                                    let v = if a.primary { Variant::Primary } else { Variant::Quiet };
+                                    let v = if a.primary {
+                                        Variant::Primary
+                                    } else {
+                                        Variant::Quiet
+                                    };
                                     let b = Button::new(&a.label, v).small().show(ui, th);
                                     ui.ctx().data_mut(|d| {
                                         d.insert_temp(button_rect_id(i, &a.command), b.rect)
@@ -349,7 +371,10 @@ mod tests {
         assert!(r.rect.width() >= control::HIT_MIN && r.rect.height() >= control::HIT_MIN);
         assert!(r.sense.is_focusable());
         let ids: std::collections::HashSet<_> = seen.iter().flatten().collect();
-        assert!(ids.len() >= 2, "tab reaches the close target and the action: {seen:?}");
+        assert!(
+            ids.len() >= 2,
+            "tab reaches the close target and the action: {seen:?}"
+        );
     }
 
     #[test]
@@ -386,7 +411,8 @@ mod tests {
         frames(&ctx, &mut q);
         let one = stack_height_in(&ctx, 1, false);
         let mut q2 = Toasts::default();
-        let long = "A long message that needs several lines to fit inside one toast card ".repeat(3);
+        let long =
+            "A long message that needs several lines to fit inside one toast card ".repeat(3);
         q2.push(crate::notify::Level::Info, long, Some("Undo".into()));
         let ctx2 = crate::theme::headless_ctx();
         frames(&ctx2, &mut q2);
@@ -416,8 +442,14 @@ mod tests {
         for l in LEVELS {
             let n = toast_icon(l);
             assert!(crate::icons::source(n).is_some(), "{n}");
-            assert!(crate::icons::source(&format!("{n}.fill")).is_some(), "{n}.fill");
-            assert!(crate::icons::rasterize(n, icon_size::SM as u32).is_ok(), "{n}");
+            assert!(
+                crate::icons::source(&format!("{n}.fill")).is_some(),
+                "{n}.fill"
+            );
+            assert!(
+                crate::icons::rasterize(n, icon_size::SM as u32).is_ok(),
+                "{n}"
+            );
         }
         let cat = Catalog::new(crate::Lang::En);
         let ru = Catalog::new(crate::Lang::Ru);
@@ -450,12 +482,19 @@ mod tests {
     }
 
     /// Runs frames, then a click at `p`; returns (command of a clicked action, copied text).
-    fn click(ctx: &egui::Context, q: &mut Toasts, p: egui::Pos2) -> (Option<String>, Option<String>) {
+    fn click(
+        ctx: &egui::Context,
+        q: &mut Toasts,
+        p: egui::Pos2,
+    ) -> (Option<String>, Option<String>) {
         let (th, cat) = (
             Theme::new(crate::Mode::Light, crate::Density::Compact),
             Catalog::new(crate::Lang::En),
         );
-        let screen = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1280.0, 720.0)));
+        let screen = Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            Vec2::new(1280.0, 720.0),
+        ));
         let btn = |pressed| Event::PointerButton {
             pos: p,
             button: egui::PointerButton::Primary,
@@ -491,9 +530,11 @@ mod tests {
     fn a_huge_error_is_a_card_of_a_few_rows_and_copies_whole() {
         let ctx = crate::theme::headless_ctx();
         let mut q = Toasts::default();
-        let long = "Import failed: unexpected token in a very long line of the source file ".repeat(60);
+        let long =
+            "Import failed: unexpected token in a very long line of the source file ".repeat(60);
         let det = "row 3: bad unit
-".repeat(80);
+"
+        .repeat(80);
         q.push_details(Level::Error, long.clone(), det.clone());
         frames(&ctx, &mut q);
         let h = stack_height_in(&ctx, 1, false);
@@ -502,11 +543,19 @@ mod tests {
         let ctx2 = crate::theme::headless_ctx();
         frames(&ctx2, &mut q2);
         let short = stack_height_in(&ctx2, 1, false);
-        assert!(h < short + 160.0, "card of {h} px for a huge error, short one {short}");
+        assert!(
+            h < short + 160.0,
+            "card of {h} px for a huge error, short one {short}"
+        );
         let r = rect_of(&ctx, 0, "copy").expect("Copy");
         let (_, copied) = click(&ctx, &mut q, r.center());
-        assert_eq!(copied.unwrap(), format!("{long}
-{det}"));
+        assert_eq!(
+            copied.unwrap(),
+            format!(
+                "{long}
+{det}"
+            )
+        );
     }
 
     #[test]
@@ -532,7 +581,11 @@ mod tests {
         let r = rect_of(&ctx, 0, "action").expect("action drawn");
         let (act, copied) = click(&ctx, &mut q, r.center());
         assert_eq!(act.as_deref(), Some("edit.undo"));
-        assert_eq!(q.fired_entry, Some(7), "the host learns which entry to step");
+        assert_eq!(
+            q.fired_entry,
+            Some(7),
+            "the host learns which entry to step"
+        );
         assert!(q.live.is_empty(), "a clicked step toast is spent");
         assert_eq!(copied, None);
 
@@ -561,7 +614,12 @@ mod tests {
         for (k, want) in ["x.news", "x.later", "x.skip"].into_iter().enumerate() {
             let ctx = crate::theme::headless_ctx();
             let mut q = Toasts::default();
-            q.push_choice(Level::Info, "Version 2 is available", Some("Faster".into()), acts());
+            q.push_choice(
+                Level::Info,
+                "Version 2 is available",
+                Some("Faster".into()),
+                acts(),
+            );
             frames(&ctx, &mut q);
             let rects: Vec<_> = ["x.news", "x.later", "x.skip"]
                 .iter()
@@ -604,7 +662,10 @@ mod tests {
             Theme::new(crate::Mode::Light, crate::Density::Compact),
             Catalog::new(crate::Lang::En),
         );
-        let screen = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1280.0, 720.0)));
+        let screen = Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            Vec2::new(1280.0, 720.0),
+        ));
         let esc = Event::Key {
             key: Key::Escape,
             physical_key: None,
@@ -632,7 +693,10 @@ mod tests {
             Catalog::new(crate::Lang::En),
         );
         let input = RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1280.0, 720.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                Vec2::new(1280.0, 720.0),
+            )),
             time: Some(time),
             ..Default::default()
         };
@@ -668,12 +732,19 @@ mod tests {
         idle_at(&ctx, &mut q, end);
         let idle = end + 0.05;
         let d = idle_at(&ctx, &mut q, idle).as_secs_f64();
-        assert!(d > 3.0 && d <= crate::notify::LIFE + EXPIRY_SLACK, "wake at expiry: {d}");
+        assert!(
+            d > 3.0 && d <= crate::notify::LIFE + EXPIRY_SLACK,
+            "wake at expiry: {d}"
+        );
         // the asked wake comes: the toast is gone and nothing more is asked
         let d = idle_at(&ctx, &mut q, idle + d);
         assert!(q.live.is_empty(), "expired on the planned frame");
         idle_at(&ctx, &mut q, 4.5);
-        assert_eq!(idle_at(&ctx, &mut q, 4.6), std::time::Duration::MAX, "after {d:?}");
+        assert_eq!(
+            idle_at(&ctx, &mut q, 4.6),
+            std::time::Duration::MAX,
+            "after {d:?}"
+        );
     }
 
     #[test]

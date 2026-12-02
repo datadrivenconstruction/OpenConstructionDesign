@@ -164,10 +164,29 @@ impl<'a> IconButton<'a> {
                     resp.hovered(),
                     ui.style().animation_time,
                 );
-                let rest = if self.selected { s.bg_selected } else { Color32::TRANSPARENT };
-                let hov = if self.selected { s.bg_selected_hover } else { s.bg_hover };
-                let ink = if self.selected { s.accent } else { s.text_secondary };
-                (rest.lerp_to_gamma(hov, t), if resp.hovered() && !self.selected { s.text_primary } else { ink })
+                let rest = if self.selected {
+                    s.bg_selected
+                } else {
+                    Color32::TRANSPARENT
+                };
+                let hov = if self.selected {
+                    s.bg_selected_hover
+                } else {
+                    s.bg_hover
+                };
+                let ink = if self.selected {
+                    s.accent
+                } else {
+                    s.text_secondary
+                };
+                (
+                    rest.lerp_to_gamma(hov, t),
+                    if resp.hovered() && !self.selected {
+                        s.text_primary
+                    } else {
+                        ink
+                    },
+                )
             };
             ui.painter().rect_filled(rect, th.control_radius(), fill);
             let g = icon_button_glyph(self.size);
@@ -268,7 +287,9 @@ impl<'a> Button<'a> {
     fn text_w(&self, ui: &Ui, th: &Theme) -> (f32, f32) {
         let font = th.font(Role::Label);
         let ink = th.sem().text_primary;
-        let galley = ui.painter().layout_no_wrap(crate::rtl::display(self.label).into_owned(), font, ink);
+        let galley =
+            ui.painter()
+                .layout_no_wrap(crate::rtl::display(self.label).into_owned(), font, ink);
         // whole pixels: no fractional edges, no width jump from rounding at paint time
         (galley.size().x.ceil(), pad_x(self.size))
     }
@@ -282,7 +303,11 @@ impl<'a> Button<'a> {
     /// a fresh row and cannot move its parent on, so the parent breaks the row first.
     pub fn break_row(&self, ui: &mut Ui, th: &Theme, icon: bool) {
         // measured as paint measures it, or a row keeps a button that then runs past its end
-        let want = if icon { self.icon_width(ui, th) } else { self.width(ui, th) };
+        let want = if icon {
+            self.icon_width(ui, th)
+        } else {
+            self.width(ui, th)
+        };
         self.break_row_for(ui, want);
     }
 
@@ -337,7 +362,9 @@ impl<'a> Button<'a> {
                     wrap,
                 )
             });
-        let h = lines.as_ref().map_or(h, |g| h.max(g.size().y + 2.0 * space::SM));
+        let h = lines
+            .as_ref()
+            .map_or(h, |g| h.max(g.size().y + 2.0 * space::SM));
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
         let enabled = ui.is_enabled();
         resp.widget_info(|| {
@@ -376,7 +403,10 @@ impl<'a> Button<'a> {
         ui.painter()
             .rect(rect, corner, c.fill, line, StrokeKind::Inside);
         if let Some(g) = lines {
-            let at = egui::pos2(rect.left() + pad + icon_w, rect.center().y - g.size().y / 2.0);
+            let at = egui::pos2(
+                rect.left() + pad + icon_w,
+                rect.center().y - g.size().y / 2.0,
+            );
             if let Some((cache, name)) = icon {
                 let ic = Rect::from_min_size(
                     egui::pos2(rect.left() + pad, rect.center().y - icon_size::SM / 2.0),
@@ -440,7 +470,10 @@ mod tests {
                 .collect();
             assert_eq!(hs, want);
             assert!(hs.windows(2).all(|w| w[0] < w[1]), "{hs:?}");
-            assert!(hs.iter().all(|h| h % 4.0 == 0.0), "on the 4 px grid: {hs:?}");
+            assert!(
+                hs.iter().all(|h| h % 4.0 == 0.0),
+                "on the 4 px grid: {hs:?}"
+            );
         }
         assert_eq!(pad_x(ControlSize::Small), 8.0);
         assert_eq!(pad_x(ControlSize::Medium), 12.0);
@@ -530,8 +563,14 @@ mod tests {
     #[test]
     fn danger_never_default_colours_differ_from_primary() {
         let s = sem(false);
-        assert!(colors(s, Variant::Danger, Visual::Rest).fill != colors(s, Variant::Primary, Visual::Rest).fill);
-        assert_eq!(colors(s, Variant::DangerText, Visual::Rest).fill, Color32::TRANSPARENT);
+        assert!(
+            colors(s, Variant::Danger, Visual::Rest).fill
+                != colors(s, Variant::Primary, Visual::Rest).fill
+        );
+        assert_eq!(
+            colors(s, Variant::DangerText, Visual::Rest).fill,
+            Color32::TRANSPARENT
+        );
     }
 
     /// An icon button paints exactly `icon_width` wide, and `break_row` (the caller drawing it
@@ -559,7 +598,9 @@ mod tests {
                             b.break_row(ui, &th, true);
                             let b = Button::secondary("Go to view").small();
                             got = ui
-                                .add_enabled_ui(false, |ui| b.show_icon(ui, &th, &mut icons, "view"))
+                                .add_enabled_ui(false, |ui| {
+                                    b.show_icon(ui, &th, &mut icons, "view")
+                                })
                                 .inner
                                 .rect;
                         });
@@ -567,7 +608,14 @@ mod tests {
                 });
             });
         }
-        assert!((got.width() - want).abs() < 0.01, "painted {} measured {want}", got.width());
-        assert!(got.right() <= edge + 0.01, "button {got:?} runs past the row end {edge}");
+        assert!(
+            (got.width() - want).abs() < 0.01,
+            "painted {} measured {want}",
+            got.width()
+        );
+        assert!(
+            got.right() <= edge + 0.01,
+            "button {got:?} runs past the row end {edge}"
+        );
     }
 }

@@ -15,14 +15,21 @@ const A: f64 = 5e-3;
 fn frame(nodes: Vec<[f64; 3]>) -> Frame {
     Frame {
         nodes,
-        materials: vec![Material { e: E, g: G, density: 7850.0 }],
+        materials: vec![Material {
+            e: E,
+            g: G,
+            density: 7850.0,
+        }],
         sections: vec![Section::new(A, IY, IZ, J)],
         ..Frame::default()
     }
 }
 
 fn case(name: &str, loads: Vec<Load>) -> LoadCase {
-    LoadCase { name: name.into(), loads }
+    LoadCase {
+        name: name.into(),
+        loads,
+    }
 }
 
 fn run(fr: &Frame) -> Solution {
@@ -32,12 +39,19 @@ fn run(fr: &Frame) -> Solution {
 #[track_caller]
 fn close(got: f64, want: f64, tol: f64) {
     let err = (got - want).abs();
-    assert!(err <= tol * want.abs().max(1e-300), "got {got}, want {want}, rel {}", err / want);
+    assert!(
+        err <= tol * want.abs().max(1e-300),
+        "got {got}, want {want}, rel {}",
+        err / want
+    );
 }
 
 #[track_caller]
 fn tiny(got: f64, scale: f64) {
-    assert!(got.abs() <= 1e-9 * scale, "got {got}, expected ~0 at scale {scale}");
+    assert!(
+        got.abs() <= 1e-9 * scale,
+        "got {got}, expected ~0 at scale {scale}"
+    );
 }
 
 fn down(w: f64) -> [f64; 3] {
@@ -45,7 +59,10 @@ fn down(w: f64) -> [f64; 3] {
 }
 
 fn two_udl(q: f64) -> Vec<Load> {
-    vec![Load::udl(0, down(q), Axes::Global), Load::udl(1, down(q), Axes::Global)]
+    vec![
+        Load::udl(0, down(q), Axes::Global),
+        Load::udl(1, down(q), Axes::Global),
+    ]
 }
 
 fn cantilever(l: f64) -> Frame {
@@ -61,7 +78,8 @@ fn work_counts_every_phase_and_never_the_clock() {
     let a = run(&one).work;
     assert_eq!(a, run(&one).work, "the count is the same on every run");
     let mut more = cantilever(3.0);
-    more.cases.push(case("b", vec![Load::udl(0, down(1.0), Axes::Global)]));
+    more.cases
+        .push(case("b", vec![Load::udl(0, down(1.0), Axes::Global)]));
     assert!(run(&more).work > a, "a second load case costs more");
     let mut two = frame(vec![[0.0, 0.0, 0.0], [3.0, 0.0, 0.0], [6.0, 0.0, 0.0]]);
     two.members = vec![one.members[0].clone(), one.members[0].clone()];
@@ -92,7 +110,12 @@ fn simply_supported_udl() {
         for (x, f) in dg.x.iter().zip(&dg.f) {
             let gx = 3.0 * mi as f64 + x;
             let m = q * gx * (l - gx) / 2.0;
-            assert!((f[4] + m).abs() <= 1e-9 * q * l * l, "My at {gx}: {} vs {}", f[4], -m);
+            assert!(
+                (f[4] + m).abs() <= 1e-9 * q * l * l,
+                "My at {gx}: {} vs {}",
+                f[4],
+                -m
+            );
             assert!((f[2] - (-q * (l / 2.0 - gx))).abs() <= 1e-9 * q * l);
         }
     }
@@ -107,9 +130,25 @@ fn simply_supported_triangular_and_point_load() {
     let (l, q, p, a) = (6.0, 12e3, 5e3, 2.0);
     let mut fr = frame(vec![[0.0; 3], [l, 0.0, 0.0]]);
     fr.members.push(Member::new(0, 1, 0, 0));
-    fr.supports = vec![Support::new(0, [X, X, X, X, O, O]), Support::new(1, [O, X, X, O, O, O])];
-    let tri = Load::Dist { member: 0, a: 0.0, b: l, w1: [0.0; 3], w2: down(q), axes: Axes::Local };
-    let pt = Load::Point { member: 0, a, f: down(p), m: [0.0; 3], axes: Axes::Global };
+    fr.supports = vec![
+        Support::new(0, [X, X, X, X, O, O]),
+        Support::new(1, [O, X, X, O, O, O]),
+    ];
+    let tri = Load::Dist {
+        member: 0,
+        a: 0.0,
+        b: l,
+        w1: [0.0; 3],
+        w2: down(q),
+        axes: Axes::Local,
+    };
+    let pt = Load::Point {
+        member: 0,
+        a,
+        f: down(p),
+        m: [0.0; 3],
+        axes: Axes::Global,
+    };
     fr.cases = vec![case("tri", vec![tri]), case("pt", vec![pt])];
     let s = run(&fr);
     let r = &s.cases[0];
@@ -121,7 +160,10 @@ fn simply_supported_triangular_and_point_load() {
     }
     let r = &s.cases[1];
     let dg = &r.diagrams[0];
-    let k = dg.x.iter().position(|&x| x == a).expect("station at the point load");
+    let k =
+        dg.x.iter()
+            .position(|&x| x == a)
+            .expect("station at the point load");
     close(dg.f[k][4], -p * a * (l - a) / l, 1e-10);
     // Station at the load reports the right-hand value; the shear jumps by P there.
     close(dg.f[k][2], p * a / l, 1e-10);
@@ -133,9 +175,27 @@ fn cantilever_tip_load_moment_and_lateral() {
     let (l, p, m) = (4.0, 2e3, 3e3);
     let mut fr = cantilever(l);
     fr.cases = vec![
-        case("p", vec![Load::Node { node: 1, f: [0.0, 0.0, -p, 0.0, 0.0, 0.0] }]),
-        case("m", vec![Load::Node { node: 1, f: [0.0, 0.0, 0.0, 0.0, m, 0.0] }]),
-        case("py", vec![Load::Node { node: 1, f: [0.0, p, 0.0, 0.0, 0.0, 0.0] }]),
+        case(
+            "p",
+            vec![Load::Node {
+                node: 1,
+                f: [0.0, 0.0, -p, 0.0, 0.0, 0.0],
+            }],
+        ),
+        case(
+            "m",
+            vec![Load::Node {
+                node: 1,
+                f: [0.0, 0.0, 0.0, 0.0, m, 0.0],
+            }],
+        ),
+        case(
+            "py",
+            vec![Load::Node {
+                node: 1,
+                f: [0.0, p, 0.0, 0.0, 0.0, 0.0],
+            }],
+        ),
     ];
     let s = run(&fr);
     let (c0, c1, c2) = (&s.cases[0], &s.cases[1], &s.cases[2]);
@@ -157,13 +217,26 @@ fn cantilever_timoshenko_adds_shear_deflection() {
     let (l, p, av) = (2.0, 1e4, 3e-3);
     let mut fr = cantilever(l);
     fr.sections[0].avz = Some(av);
-    fr.cases.push(case("p", vec![Load::Node { node: 1, f: [0.0, 0.0, -p, 0.0, 0.0, 0.0] }]));
-    let opt = Options { shear: true, ..Options::default() };
+    fr.cases.push(case(
+        "p",
+        vec![Load::Node {
+            node: 1,
+            f: [0.0, 0.0, -p, 0.0, 0.0, 0.0],
+        }],
+    ));
+    let opt = Options {
+        shear: true,
+        ..Options::default()
+    };
     let s = solve(&fr, &opt).unwrap();
     let want = -(p * l.powi(3) / (3.0 * E * IY) + p * l / (G * av));
     close(s.cases[0].disp[1][2], want, 1e-10);
     // Off by default: Euler-Bernoulli.
-    close(run(&fr).cases[0].disp[1][2], -p * l.powi(3) / (3.0 * E * IY), 1e-10);
+    close(
+        run(&fr).cases[0].disp[1][2],
+        -p * l.powi(3) / (3.0 * E * IY),
+        1e-10,
+    );
 }
 
 #[test]
@@ -173,11 +246,19 @@ fn fixed_fixed_udl() {
     let mut fr = frame(vec![[0.0; 3], [l, 0.0, 0.0]]);
     fr.members.push(Member::new(0, 1, 0, 0));
     fr.supports = vec![Support::fixed(0), Support::fixed(1)];
-    fr.cases.push(case("q", vec![Load::udl(0, down(q), Axes::Global)]));
+    fr.cases
+        .push(case("q", vec![Load::udl(0, down(q), Axes::Global)]));
     for shear in [false, true] {
         let mut f2 = fr.clone();
         f2.sections[0].avz = Some(2e-3);
-        let s = solve(&f2, &Options { shear, ..Options::default() }).unwrap();
+        let s = solve(
+            &f2,
+            &Options {
+                shear,
+                ..Options::default()
+            },
+        )
+        .unwrap();
         assert_eq!(s.equations, 0);
         let r = &s.cases[0];
         close(r.end_forces[0][0][4], -q * l * l / 12.0, 1e-10);
@@ -200,7 +281,13 @@ fn axial_bar_and_axial_line_load() {
     let (l, p, q) = (3.0, 1e5, 2e4);
     let mut fr = cantilever(l);
     fr.cases = vec![
-        case("p", vec![Load::Node { node: 1, f: [p, 0.0, 0.0, 0.0, 0.0, 0.0] }]),
+        case(
+            "p",
+            vec![Load::Node {
+                node: 1,
+                f: [p, 0.0, 0.0, 0.0, 0.0, 0.0],
+            }],
+        ),
         case("q", vec![Load::udl(0, [q, 0.0, 0.0], Axes::Local)]),
     ];
     let s = run(&fr);
@@ -217,7 +304,13 @@ fn axial_bar_and_axial_line_load() {
 fn torsion() {
     let (l, t) = (2.5, 700.0);
     let mut fr = cantilever(l);
-    fr.cases.push(case("t", vec![Load::Node { node: 1, f: [0.0, 0.0, 0.0, t, 0.0, 0.0] }]));
+    fr.cases.push(case(
+        "t",
+        vec![Load::Node {
+            node: 1,
+            f: [0.0, 0.0, 0.0, t, 0.0, 0.0],
+        }],
+    ));
     let r = &run(&fr).cases[0];
     close(r.disp[1][3], t * l / (G * J), 1e-12);
     for f in &r.diagrams[0].f {
@@ -238,9 +331,19 @@ fn portal_frame_textbook() {
     let (h, hl) = (4.0, 1e4);
     let mut fr = frame(vec![[0.0; 3], [0.0, 0.0, h], [h, 0.0, h], [h, 0.0, 0.0]]);
     fr.sections[0] = Section::new(100.0, 1e-4, 1e-4, 1e-4);
-    fr.members = vec![Member::new(0, 1, 0, 0), Member::new(1, 2, 0, 0), Member::new(3, 2, 0, 0)];
+    fr.members = vec![
+        Member::new(0, 1, 0, 0),
+        Member::new(1, 2, 0, 0),
+        Member::new(3, 2, 0, 0),
+    ];
     fr.supports = vec![Support::fixed(0), Support::fixed(3)];
-    fr.cases.push(case("H", vec![Load::Node { node: 1, f: [hl, 0.0, 0.0, 0.0, 0.0, 0.0] }]));
+    fr.cases.push(case(
+        "H",
+        vec![Load::Node {
+            node: 1,
+            f: [hl, 0.0, 0.0, 0.0, 0.0, 0.0],
+        }],
+    ));
     let r = &run(&fr).cases[0];
     let ei = E * 1e-4;
     close(r.disp[1][0], hl * h.powi(3) / (16.8 * ei), 1e-6);
@@ -261,7 +364,13 @@ fn pinned_end_has_zero_moment() {
     let mut fr = frame(vec![[0.0; 3], [l, 0.0, 0.0], [2.0 * l, 0.0, 0.0]]);
     fr.members = vec![Member::new(0, 1, 0, 0).pin_end(1), Member::new(1, 2, 0, 0)];
     fr.supports = vec![Support::fixed(0), Support::fixed(2)];
-    fr.cases.push(case("p", vec![Load::Node { node: 1, f: [0.0, 0.0, -p, 0.0, 0.0, 0.0] }]));
+    fr.cases.push(case(
+        "p",
+        vec![Load::Node {
+            node: 1,
+            f: [0.0, 0.0, -p, 0.0, 0.0, 0.0],
+        }],
+    ));
     let r = &run(&fr).cases[0];
     // Two propped members in parallel, each 3EI/L^3.
     close(r.disp[1][2], -p * l.powi(3) / (6.0 * E * IY), 1e-10);
@@ -279,10 +388,20 @@ fn rigid_offsets() {
     let (a, l, c, p) = (0.5, 3.0, 0.4, 1e3);
     let mut fr = cantilever(a + l + c);
     fr.members[0].offset = [[a, 0.0, 0.0], [-c, 0.0, 0.0]];
-    fr.cases.push(case("p", vec![Load::Node { node: 1, f: [0.0, 0.0, -p, 0.0, 0.0, 0.0] }]));
+    fr.cases.push(case(
+        "p",
+        vec![Load::Node {
+            node: 1,
+            f: [0.0, 0.0, -p, 0.0, 0.0, 0.0],
+        }],
+    ));
     let r = &run(&fr).cases[0];
     let ei = E * IY;
-    close(r.disp[1][2], -(p * l.powi(3) / 3.0 + p * c * l * l + p * c * c * l) / ei, 1e-10);
+    close(
+        r.disp[1][2],
+        -(p * l.powi(3) / 3.0 + p * c * l * l + p * c * c * l) / ei,
+        1e-10,
+    );
     close(r.disp[1][4], (p * l * l / 2.0 + p * c * l) / ei, 1e-10);
     close(r.reactions[0].1[4], -p * (a + l + c), 1e-10);
     // Flexible length L, end moment P c at the flexible end j.
@@ -295,8 +414,15 @@ fn spring_support() {
     let (l, p) = (3.0f64, 6e3);
     let k = 3.0 * E * IY / l.powi(3);
     let mut fr = cantilever(l);
-    fr.supports.push(Support::new(1, [O, O, Restraint::Spring(k), O, O, O]));
-    fr.cases.push(case("p", vec![Load::Node { node: 1, f: [0.0, 0.0, -p, 0.0, 0.0, 0.0] }]));
+    fr.supports
+        .push(Support::new(1, [O, O, Restraint::Spring(k), O, O, O]));
+    fr.cases.push(case(
+        "p",
+        vec![Load::Node {
+            node: 1,
+            f: [0.0, 0.0, -p, 0.0, 0.0, 0.0],
+        }],
+    ));
     let r = &run(&fr).cases[0];
     close(r.disp[1][2], -p / (2.0 * k), 1e-10);
     close(r.reactions[1].1[2], p / 2.0, 1e-10);
@@ -319,8 +445,16 @@ fn space_frame() -> Frame {
         [3.0, 2.0, h + 1.5],
     ]);
     let col = Section::new(8e-3, 2e-4, 6e-5, 3e-6);
-    fr.sections.push(Section { avy: Some(2e-3), avz: Some(3e-3), ..col });
-    fr.materials.push(Material { e: 30e9, g: 12.5e9, density: 2500.0 });
+    fr.sections.push(Section {
+        avy: Some(2e-3),
+        avz: Some(3e-3),
+        ..col
+    });
+    fr.materials.push(Material {
+        e: 30e9,
+        g: 12.5e9,
+        density: 2500.0,
+    });
     for c in 0..4 {
         let mut m = Member::new(c, c + 4, 1, 1);
         m.orient = Orient::Roll(0.3 * c as f64);
@@ -336,16 +470,43 @@ fn space_frame() -> Frame {
         m.orient = Orient::Vector([0.3, 1.0, 0.2]);
         fr.members.push(m);
     }
-    fr.members.push(Member::new(0, 6, 0, 0).pin_end(0).pin_end(1));
-    fr.supports = vec![Support::fixed(0), Support::fixed(1), Support::pinned(2), Support::fixed(3)];
-    fr.supports.push(Support::new(2, [O, O, O, Restraint::Spring(5e6), O, Restraint::Spring(1e6)]));
+    fr.members
+        .push(Member::new(0, 6, 0, 0).pin_end(0).pin_end(1));
+    fr.supports = vec![
+        Support::fixed(0),
+        Support::fixed(1),
+        Support::pinned(2),
+        Support::fixed(3),
+    ];
+    fr.supports.push(Support::new(
+        2,
+        [O, O, O, Restraint::Spring(5e6), O, Restraint::Spring(1e6)],
+    ));
     let (lo, gl) = (Axes::Local, Axes::Global);
     let w6 = [50.0, -400.0, 900.0];
     let mixed = vec![
-        Load::Node { node: 8, f: [1e3, -2e3, -5e3, 300.0, -200.0, 100.0] },
-        Load::Node { node: 5, f: [4e3, 0.0, 0.0, 0.0, 0.0, 0.0] },
-        Load::Point { member: 4, a: 2.0, f: [0.0, 500.0, -3e3], m: [0.0, 100.0, 50.0], axes: lo },
-        Load::Point { member: 9, a: 1.0, f: [200.0, 0.0, -800.0], m: [0.0; 3], axes: gl },
+        Load::Node {
+            node: 8,
+            f: [1e3, -2e3, -5e3, 300.0, -200.0, 100.0],
+        },
+        Load::Node {
+            node: 5,
+            f: [4e3, 0.0, 0.0, 0.0, 0.0, 0.0],
+        },
+        Load::Point {
+            member: 4,
+            a: 2.0,
+            f: [0.0, 500.0, -3e3],
+            m: [0.0, 100.0, 50.0],
+            axes: lo,
+        },
+        Load::Point {
+            member: 9,
+            a: 1.0,
+            f: [200.0, 0.0, -800.0],
+            m: [0.0; 3],
+            axes: gl,
+        },
         Load::Dist {
             member: 5,
             a: 0.5,
@@ -354,19 +515,42 @@ fn space_frame() -> Frame {
             w2: [100.0, 300.0, -6e3],
             axes: gl,
         },
-        Load::Dist { member: 6, a: 1.0, b: f64::INFINITY, w1: w6, w2: w6, axes: lo },
+        Load::Dist {
+            member: 6,
+            a: 1.0,
+            b: f64::INFINITY,
+            w1: w6,
+            w2: w6,
+            axes: lo,
+        },
     ];
     let wind = [0.0, 1.5e3, 0.0];
     fr.cases = vec![
         case("mixed", mixed),
-        case("sw", vec![Load::SelfWeight { dir: [0.0, 0.0, -1.0], g: 9.81 }]),
+        case(
+            "sw",
+            vec![Load::SelfWeight {
+                dir: [0.0, 0.0, -1.0],
+                g: 9.81,
+            }],
+        ),
         case("wind", vec![Load::udl(1, wind, gl), Load::udl(0, wind, gl)]),
     ];
     fr.combos = vec![
-        Combo { name: "ULS".into(), factors: vec![(0, 1.35), (1, 1.35), (2, 1.5)] },
-        Combo { name: "SLS".into(), factors: vec![(0, 1.0), (1, 1.0), (2, 0.6)] },
+        Combo {
+            name: "ULS".into(),
+            factors: vec![(0, 1.35), (1, 1.35), (2, 1.5)],
+        },
+        Combo {
+            name: "SLS".into(),
+            factors: vec![(0, 1.0), (1, 1.0), (2, 0.6)],
+        },
     ];
-    fr.envelopes = vec![Envelope { name: "env".into(), cases: vec![0, 1, 2], combos: vec![0, 1] }];
+    fr.envelopes = vec![Envelope {
+        name: "env".into(),
+        cases: vec![0, 1, 2],
+        combos: vec![0, 1],
+    }];
     fr
 }
 
@@ -375,7 +559,12 @@ fn space_frame_equilibrium() {
     let fr = space_frame();
     let s = run(&fr);
     for r in s.cases.iter().chain(&s.combos) {
-        assert!(r.equilibrium.relative < 1e-9, "{}: {:?}", r.name, r.equilibrium);
+        assert!(
+            r.equilibrium.relative < 1e-9,
+            "{}: {:?}",
+            r.name,
+            r.equilibrium
+        );
         let scale = r.equilibrium.load[..3].iter().map(|v| v.abs()).sum::<f64>() * 10.0;
         for (dg, ef) in r.diagrams.iter().zip(&r.end_forces) {
             for k in 0..6 {
@@ -400,7 +589,11 @@ fn member_weight(fr: &Frame, i: usize) -> f64 {
     let m = &fr.members[i];
     let p = |n: usize, e: usize| {
         let c = fr.nodes[n];
-        [c[0] + m.offset[e][0], c[1] + m.offset[e][1], c[2] + m.offset[e][2]]
+        [
+            c[0] + m.offset[e][0],
+            c[1] + m.offset[e][1],
+            c[2] + m.offset[e][2],
+        ]
     };
     let (a, b) = (p(m.i, 0), p(m.j, 1));
     let l = ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
@@ -413,20 +606,31 @@ fn mechanism_is_reported() {
     let mut fr = frame(vec![[0.0; 3], [4.0, 0.0, 0.0]]);
     fr.members.push(Member::new(0, 1, 0, 0));
     fr.supports = vec![Support::pinned(0), Support::new(1, [O, X, X, O, O, O])];
-    fr.cases.push(case("p", vec![Load::udl(0, down(1e3), Axes::Global)]));
+    fr.cases
+        .push(case("p", vec![Load::udl(0, down(1e3), Axes::Global)]));
     let err = solve(&fr, &Options::default()).unwrap_err();
     assert!(matches!(err, FemError::Mechanism { dof: 3, .. }), "{err:?}");
-    assert!(err.to_string().ends_with("is unrestrained in rotation about X"), "{err}");
+    assert!(
+        err.to_string()
+            .ends_with("is unrestrained in rotation about X"),
+        "{err}"
+    );
     // A node with no member and no support.
     let mut fr = cantilever(2.0);
     fr.nodes.push([9.0, 9.0, 9.0]);
     let err = solve(&fr, &Options::default()).unwrap_err();
     assert_eq!(err, FemError::Mechanism { node: 2, dof: 0 });
-    assert_eq!(err.to_string(), "node 2 is unrestrained in translation along X");
+    assert_eq!(
+        err.to_string(),
+        "node 2 is unrestrained in translation along X"
+    );
     // Bad input is an error, not NaN.
     let mut fr = cantilever(2.0);
     fr.sections[0].iy = 0.0;
-    assert!(matches!(solve(&fr, &Options::default()), Err(FemError::Input(_))));
+    assert!(matches!(
+        solve(&fr, &Options::default()),
+        Err(FemError::Input(_))
+    ));
 }
 
 #[test]
@@ -436,11 +640,31 @@ fn combination_is_linear_and_envelope_bounds() {
     for (ci, f) in [(0usize, 1.35), (1, 1.35), (2, 1.5)] {
         for ld in &fr.cases[ci].loads {
             scaled.push(match ld.clone() {
-                Load::Node { node, f: v } => Load::Node { node, f: v.map(|x| x * f) },
-                Load::Point { member, a, f: v, m, axes } => {
-                    Load::Point { member, a, f: v.map(|x| x * f), m: m.map(|x| x * f), axes }
-                }
-                Load::Dist { member, a, b, w1, w2, axes } => Load::Dist {
+                Load::Node { node, f: v } => Load::Node {
+                    node,
+                    f: v.map(|x| x * f),
+                },
+                Load::Point {
+                    member,
+                    a,
+                    f: v,
+                    m,
+                    axes,
+                } => Load::Point {
+                    member,
+                    a,
+                    f: v.map(|x| x * f),
+                    m: m.map(|x| x * f),
+                    axes,
+                },
+                Load::Dist {
+                    member,
+                    a,
+                    b,
+                    w1,
+                    w2,
+                    axes,
+                } => Load::Dist {
                     member,
                     a,
                     b,
@@ -482,7 +706,13 @@ fn combination_is_linear_and_envelope_bounds() {
                 assert!(hi[k] >= v[k] && lo[k] <= v[k]);
             }
         }
-        for ((hi, lo), v) in env.max.diagrams.iter().zip(&env.min.diagrams).zip(&item.diagrams) {
+        for ((hi, lo), v) in env
+            .max
+            .diagrams
+            .iter()
+            .zip(&env.min.diagrams)
+            .zip(&item.diagrams)
+        {
             for ((h, l), x) in hi.f.iter().zip(&lo.f).zip(&v.f) {
                 for k in 0..6 {
                     assert!(h[k] >= x[k] && l[k] <= x[k]);
@@ -533,7 +763,13 @@ fn rcm_orders_a_scrambled_chain() {
 fn skyline_solves_spd_system() {
     // [4 1 0; 1 3 1; 0 1 2] x = [1 2 3]
     let mut s = crate::skyline::Skyline::new(vec![0, 0, 1]);
-    for (i, j, v) in [(0, 0, 4.0), (1, 0, 1.0), (1, 1, 3.0), (2, 1, 1.0), (2, 2, 2.0)] {
+    for (i, j, v) in [
+        (0, 0, 4.0),
+        (1, 0, 1.0),
+        (1, 1, 3.0),
+        (2, 1, 1.0),
+        (2, 2, 2.0),
+    ] {
         s.add(i, j, v);
     }
     s.factor(1e-12).unwrap();
@@ -571,8 +807,17 @@ fn perf_10k_member_grid() {
     for c in [0, n - 1, n * (n - 1), n * n - 1] {
         fr.supports.push(Support::fixed(c));
     }
-    fr.cases.push(case("sw", vec![Load::SelfWeight { dir: [0.0, 0.0, -1.0], g: 9.81 }]));
-    let mid = Load::Node { node: n * n / 2, f: [0.0, 0.0, -1e4, 0.0, 0.0, 0.0] };
+    fr.cases.push(case(
+        "sw",
+        vec![Load::SelfWeight {
+            dir: [0.0, 0.0, -1.0],
+            g: 9.81,
+        }],
+    ));
+    let mid = Load::Node {
+        node: n * n / 2,
+        f: [0.0, 0.0, -1e4, 0.0, 0.0, 0.0],
+    };
     fr.cases.push(case("p", vec![mid]));
     let t = std::time::Instant::now();
     let s = run(&fr);

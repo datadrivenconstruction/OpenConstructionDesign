@@ -63,7 +63,8 @@ fn trial_never_mutates_model() {
     assert_eq!(t.trial.runs, 1);
     let g = t.trial.ghost(ed.model.serial(), 2).expect("ghost").to_vec();
     assert!(
-        g.iter().any(|s| s.len() == 2 && near(s[0], v2(1.0, 2.0)) && near(s[1], v2(5.0, 2.0))),
+        g.iter()
+            .any(|s| s.len() == 2 && near(s[0], v2(1.0, 2.0)) && near(s[1], v2(5.0, 2.0))),
         "{g:?}"
     );
     // the model, the journal and the loaded plan are as before
@@ -71,7 +72,10 @@ fn trial_never_mutates_model() {
     assert_eq!(ed.undo_len(), steps);
     assert!(near(ends(&ed, id).0, v2(0.0, 0.0)));
     ed.reload().unwrap();
-    assert!(near(ends(&ed, id).0, v2(0.0, 0.0)), "the file row is unchanged");
+    assert!(
+        near(ends(&ed, id).0, v2(0.0, 0.0)),
+        "the file row is unchanged"
+    );
     // Esc leaves nothing behind
     assert_eq!(t.escape(), Out::Nothing);
     t.pulse(&mut ed, 0.4, 3);
@@ -107,7 +111,10 @@ fn trial_debounced_and_cancelled_by_new_input() {
     assert!(!t.pulse(&mut m, 0, Some(&a2), 0.4, 3));
     assert!((t.wait(0.4).unwrap() - 0.05).abs() < 1e-9);
     assert!(t.pulse(&mut m, 0, Some(&a2), 0.46, 4));
-    assert!(!t.pulse(&mut m, 0, Some(&a2), 0.6, 5), "one trial per input");
+    assert!(
+        !t.pulse(&mut m, 0, Some(&a2), 0.6, 5),
+        "one trial per input"
+    );
     assert_eq!(t.wait(0.6), None);
     assert_eq!(
         (c1.load(Ordering::SeqCst), c2.load(Ordering::SeqCst), t.runs),
@@ -139,7 +146,10 @@ fn refusal_blocks_enter_with_field_reason() {
     let (field, why) = t.trial.refusal(doc).expect("refused before commit");
     assert_eq!(field, Field::Distance);
     let want = refusal_text(field, why);
-    assert!(t.trial.ghost(doc, 2).is_none(), "a refused edit has no ghost");
+    assert!(
+        t.trial.ghost(doc, 2).is_none(),
+        "a refused edit has no ghost"
+    );
     let (head, steps, n) = (ed.model.change_head(), ed.undo_len(), ed.walls.len());
     assert_eq!(t.click(&mut ed, at), Out::Error(want));
     assert_eq!(ed.model.change_head(), head);
@@ -181,7 +191,10 @@ fn trial_over_budget_turns_ghost_off() {
     a1.size = 5;
     let mut t = Trial::default();
     t.pulse(&mut m, 0, Some(&a1), 0.0, 1);
-    assert!(t.pulse(&mut m, 0, Some(&a1), 0.3, 2), "the slow trial itself runs");
+    assert!(
+        t.pulse(&mut m, 0, Some(&a1), 0.3, 2),
+        "the slow trial itself runs"
+    );
     assert_eq!(c1.load(Ordering::SeqCst), 1);
     assert!(t.is_off());
     assert!(t.off_hint().is_some());
@@ -217,7 +230,11 @@ fn ghost_off_commit_still_refuses() {
     let (field, why) = t.trial.refusal(doc).expect("refusal kept");
     let want = refusal_text(field, why);
     let (head, steps, n) = (ed.model.change_head(), ed.undo_len(), ed.walls.len());
-    assert_eq!(t.click(&mut ed, at), Out::Error(want), "refused exactly as before");
+    assert_eq!(
+        t.click(&mut ed, at),
+        Out::Error(want),
+        "refused exactly as before"
+    );
     assert_eq!(ed.model.change_head(), head);
     assert_eq!((ed.undo_len(), ed.walls.len()), (steps, n));
     // new input, no trial: the commit itself still refuses and changes nothing
@@ -254,7 +271,10 @@ fn budget_resets_on_new_tool() {
     t2.pulse(&mut ed, 2.3, 6);
     assert_eq!(t2.trial.runs, 1);
     assert!(!t2.trial.is_off());
-    assert!(t2.trial.ghost(ed.model.serial(), 6).is_some_and(|g| !g.is_empty()));
+    assert!(t2
+        .trial
+        .ghost(ed.model.serial(), 6)
+        .is_some_and(|g| !g.is_empty()));
     assert!(t2.trial.off_hint().is_none());
 }
 
@@ -302,6 +322,9 @@ fn trial_cost_10k_walls() {
     let t0 = std::time::Instant::now();
     let v = run(&mut ed.model, lv, &a);
     let ms = t0.elapsed().as_secs_f64() * 1e3;
-    println!("trial_cost_10k_walls: {ms:.1} ms (budget {:.0} ms)", BUDGET * 1e3);
+    println!(
+        "trial_cost_10k_walls: {ms:.1} ms (budget {:.0} ms)",
+        BUDGET * 1e3
+    );
     assert!(matches!(v, Verdict::Ghost(_)));
 }

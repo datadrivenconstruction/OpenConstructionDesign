@@ -22,8 +22,8 @@ use crate::editor::{Editor, OpFn, Sel};
 use crate::range_ui::Loc;
 use crate::shell::EditorApp;
 use crate::snap::SnapWall;
-use crate::units::{active_units, DecimalMark, Units};
 use crate::ui_kit::Tokens;
+use crate::units::{active_units, DecimalMark, Units};
 
 pub mod bench;
 pub mod cache;
@@ -582,7 +582,18 @@ fn offset_fields(
             let mut v = [draft.dx, draft.dy, draft.dz][k];
             let name = format!("{off} {axis}");
             let done = kit::fixed_cell(ui, ddc_ui::theme::layout::PROP_VALUE, |ui| {
-                kit::len_field(ui, th, salt, &mut v, units, -OFFSET_LIM, OFFSET_LIM, loc.ru, lid, &name)
+                kit::len_field(
+                    ui,
+                    th,
+                    salt,
+                    &mut v,
+                    units,
+                    -OFFSET_LIM,
+                    OFFSET_LIM,
+                    loc.ru,
+                    lid,
+                    &name,
+                )
             });
             if done {
                 match k {
@@ -601,7 +612,17 @@ fn offset_fields(
         let label = crate::tr_lang(loc.ru, "links.rot", &[]);
         let lid = ui.label(&label).id;
         let mut deg = draft.rot.to_degrees();
-        if crate::range_ui::number_field(ui, ("ux57e.rot", id), &mut deg, 2, 1.0, (-ROT_LIM, ROT_LIM), "\u{b0}", loc, (lid, &label)) {
+        if crate::range_ui::number_field(
+            ui,
+            ("ux57e.rot", id),
+            &mut deg,
+            2,
+            1.0,
+            (-ROT_LIM, ROT_LIM),
+            "\u{b0}",
+            loc,
+            (lid, &label),
+        ) {
             draft.rot = deg.to_radians();
         }
         refused |= ddc_ui::widgets::NumberField::refused(ui, ("ux57e.rot", id), loc.format());
@@ -692,7 +713,11 @@ fn intro(
     if !list_empty {
         return false;
     }
-    let (title, hint, label) = (tl("links.empty"), tl("links.empty_hint"), tl("links.add_pick"));
+    let (title, hint, label) = (
+        tl("links.empty"),
+        tl("links.empty_hint"),
+        tl("links.add_pick"),
+    );
     ddc_ui::widgets::empty_state(ui, th, Some((icons, "link")), &title, &hint, Some(&label))
 }
 
@@ -712,7 +737,12 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
             let th = ddc_ui::theme::of(ctx);
             let (mut add_empty, mut add_foot) = (false, false);
             let mut body = |ui: &mut egui::Ui| {
-                let State { refused, icons, list, .. } = &mut *st;
+                let State {
+                    refused,
+                    icons,
+                    list,
+                    ..
+                } = &mut *st;
                 add_empty = intro(ui, &th, refused, icons, ru, list.is_empty());
                 if let Some((d, n)) = st.progress() {
                     let label = format!("{} {d} / {n}", t("links.loading_all"));

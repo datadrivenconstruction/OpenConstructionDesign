@@ -11,7 +11,12 @@ use std::f64::consts::{FRAC_PI_2, PI};
 pub enum PlanPrim {
     Line(V2, V2),
     /// Arc about `c` of radius `r` from angle `a0` counter-clockwise to `a1` (radians).
-    Arc { c: V2, r: f64, a0: f64, a1: f64 },
+    Arc {
+        c: V2,
+        r: f64,
+        a0: f64,
+        a1: f64,
+    },
 }
 
 pub fn door_symbol(t: &DoorType, p: &Placement) -> Vec<PlanPrim> {
@@ -31,7 +36,11 @@ pub fn door_symbol(t: &DoorType, p: &Placement) -> Vec<PlanPrim> {
             for (hx, lw, hi) in leaves {
                 let c = v2(hx, half);
                 out.push(PlanPrim::Line(c, c + v2(0.0, lw)));
-                let (a0, a1) = if hi { (FRAC_PI_2, PI) } else { (0.0, FRAC_PI_2) };
+                let (a0, a1) = if hi {
+                    (FRAC_PI_2, PI)
+                } else {
+                    (0.0, FRAC_PI_2)
+                };
                 out.push(PlanPrim::Arc { c, r: lw, a0, a1 });
             }
         }
@@ -42,7 +51,10 @@ pub fn door_symbol(t: &DoorType, p: &Placement) -> Vec<PlanPrim> {
             out.push(PlanPrim::Line(v2(m, -y), v2(x1, -y)));
             // travel arrows
             out.push(PlanPrim::Line(v2(m - 0.1, y + 0.08), v2(m + 0.1, y + 0.08)));
-            out.push(PlanPrim::Line(v2(m + 0.1, -y - 0.08), v2(m - 0.1, -y - 0.08)));
+            out.push(PlanPrim::Line(
+                v2(m + 0.1, -y - 0.08),
+                v2(m - 0.1, -y - 0.08),
+            ));
         }
     }
     let mx = |q: V2| if p.hinge_flip { v2(w - q.x, q.y) } else { q };
@@ -59,7 +71,12 @@ pub fn door_symbol(t: &DoorType, p: &Placement) -> Vec<PlanPrim> {
                 if p.swing_flip {
                     (a0, a1) = (-a1, -a0);
                 }
-                PlanPrim::Arc { c: my(mx(c)), r, a0, a1 }
+                PlanPrim::Arc {
+                    c: my(mx(c)),
+                    r,
+                    a0,
+                    a1,
+                }
             }
         })
         .collect()

@@ -93,7 +93,15 @@ impl Use {
     }
 
     pub fn is_wall(self) -> bool {
-        matches!(self, Use::ExteriorWall | Use::RetainingWall | Use::PartyWall | Use::CoreWall | Use::Partition | Use::WetPartition)
+        matches!(
+            self,
+            Use::ExteriorWall
+                | Use::RetainingWall
+                | Use::PartyWall
+                | Use::CoreWall
+                | Use::Partition
+                | Use::WetPartition
+        )
     }
 
     /// The surface resistances its U-value takes; `None`: no thermal rule.
@@ -139,7 +147,16 @@ impl Use {
 
     /// Carries load, so it is held to the project's fire rating.
     pub fn bearing(self) -> bool {
-        matches!(self, Use::ExteriorWall | Use::RetainingWall | Use::PartyWall | Use::CoreWall | Use::IntermediateSlab | Use::GroundSlab | Use::FlatRoof)
+        matches!(
+            self,
+            Use::ExteriorWall
+                | Use::RetainingWall
+                | Use::PartyWall
+                | Use::CoreWall
+                | Use::IntermediateSlab
+                | Use::GroundSlab
+                | Use::FlatRoof
+        )
     }
 }
 
@@ -206,11 +223,15 @@ struct Catalogue {
 }
 
 fn num(v: &J, k: &str, at: &str) -> Result<f64, String> {
-    v[k].as_f64().filter(|x| x.is_finite()).ok_or(format!("{at}: {k} must be a number"))
+    v[k].as_f64()
+        .filter(|x| x.is_finite())
+        .ok_or(format!("{at}: {k} must be a number"))
 }
 
 fn text(v: &J, k: &str, at: &str) -> Result<String, String> {
-    v[k].as_str().map(str::to_string).ok_or(format!("{at}: {k} must be text"))
+    v[k].as_str()
+        .map(str::to_string)
+        .ok_or(format!("{at}: {k} must be text"))
 }
 
 fn parse(src: &str) -> Result<Catalogue, String> {
@@ -218,9 +239,14 @@ fn parse(src: &str) -> Result<Catalogue, String> {
     if v["schema"] != SCHEMA {
         return Err(format!("schema must be {SCHEMA}"));
     }
-    let classes = rules::def(CLASS_RULE).map(|d| d.options.clone()).unwrap_or_default();
+    let classes = rules::def(CLASS_RULE)
+        .map(|d| d.options.clone())
+        .unwrap_or_default();
     let mut materials: Vec<Material> = vec![];
-    for m in v["materials"].as_array().ok_or("materials must be a list")? {
+    for m in v["materials"]
+        .as_array()
+        .ok_or("materials must be a list")?
+    {
         let id = text(m, "id", "material")?;
         let at = format!("material {id}");
         let mat = Material {
@@ -235,58 +261,113 @@ fn parse(src: &str) -> Result<Catalogue, String> {
             return Err(format!("{at}: lambda and density must be positive"));
         }
         if !classes.contains(&mat.fire) {
-            return Err(format!("{at}: fire class {} is not one of {classes:?}", mat.fire));
+            return Err(format!(
+                "{at}: fire class {} is not one of {classes:?}",
+                mat.fire
+            ));
         }
-        if materials.iter().any(|x| x.id == mat.id || x.name == mat.name) {
+        if materials
+            .iter()
+            .any(|x| x.id == mat.id || x.name == mat.name)
+        {
             return Err(format!("{at}: twice"));
         }
         materials.push(mat);
     }
     let mut defs: Vec<Def> = vec![];
-    for a in v["assemblies"].as_array().ok_or("assemblies must be a list")? {
+    for a in v["assemblies"]
+        .as_array()
+        .ok_or("assemblies must be a list")?
+    {
         let id = text(a, "id", "assembly")?;
         let at = format!("assembly {id}");
         let use_ = Use::parse(&text(a, "use", &at)?).ok_or(format!("{at}: unknown use"))?;
         let mut layers = vec![];
-        for l in a["layers"].as_array().ok_or(format!("{at}: layers must be a list"))? {
+        for l in a["layers"]
+            .as_array()
+            .ok_or(format!("{at}: layers must be a list"))?
+        {
             let mid = text(l, "material", &at)?;
-            let material = materials.iter().position(|m| m.id == mid).ok_or(format!("{at}: no material {mid}"))?;
-            let sizes: Vec<f64> = l["sizes"].as_array().into_iter().flatten().filter_map(J::as_f64).collect();
-            let mm = if sizes.is_empty() { num(l, "mm", &at)? } else { 0.0 };
-            if sizes.windows(2).any(|w| w[1] <= w[0]) || sizes.iter().chain([&mm]).any(|x| *x < 0.0) {
+            let material = materials
+                .iter()
+                .position(|m| m.id == mid)
+                .ok_or(format!("{at}: no material {mid}"))?;
+            let sizes: Vec<f64> = l["sizes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(J::as_f64)
+                .collect();
+            let mm = if sizes.is_empty() {
+                num(l, "mm", &at)?
+            } else {
+                0.0
+            };
+            if sizes.windows(2).any(|w| w[1] <= w[0]) || sizes.iter().chain([&mm]).any(|x| *x < 0.0)
+            {
                 return Err(format!("{at}: sizes must rise and thicknesses be positive"));
             }
             if sizes.is_empty() && mm <= 0.0 {
                 return Err(format!("{at}: a layer without thickness"));
             }
-            layers.push(DefLayer { material, mm, sizes });
+            layers.push(DefLayer {
+                material,
+                mm,
+                sizes,
+            });
         }
         if layers.iter().filter(|l| !l.sizes.is_empty()).count() > 1 || layers.is_empty() {
-            return Err(format!("{at}: one sized layer at most, and at least one layer"));
+            return Err(format!(
+                "{at}: one sized layer at most, and at least one layer"
+            ));
         }
-        let fire_minutes = a["fire_minutes"].as_u64().ok_or(format!("{at}: fire_minutes"))? as u32;
+        let fire_minutes = a["fire_minutes"]
+            .as_u64()
+            .ok_or(format!("{at}: fire_minutes"))? as u32;
         let mut structures = vec![];
-        for n in a["structure"].as_array().map_or(vec![J::from("concrete")], |x| x.clone()) {
+        for n in a["structure"]
+            .as_array()
+            .map_or(vec![J::from("concrete")], |x| x.clone())
+        {
             let n = n.as_str().unwrap_or_default();
-            let k = Structure::NAMES.iter().position(|x| *x == n).ok_or(format!("{at}: unknown structure {n}"))?;
+            let k = Structure::NAMES
+                .iter()
+                .position(|x| *x == n)
+                .ok_or(format!("{at}: unknown structure {n}"))?;
             structures.push(Structure::ALL[k]);
         }
-        defs.push(Def { id, name: text(a, "name", &at)?, use_, structures, fire_minutes, layers });
+        defs.push(Def {
+            id,
+            name: text(a, "name", &at)?,
+            use_,
+            structures,
+            fire_minutes,
+            layers,
+        });
     }
     for u in Use::ALL {
-        if !defs.iter().any(|d| d.use_ == u && d.structures.contains(&Structure::Concrete)) {
+        if !defs
+            .iter()
+            .any(|d| d.use_ == u && d.structures.contains(&Structure::Concrete))
+        {
             return Err(format!("no build-up for {}", u.key()));
         }
     }
     let ph = &v["physics"];
     let surface = |k: &str| -> Result<Surface, String> {
         let s = &ph["surface"][k];
-        Ok(Surface { rsi: num(s, "rsi", k)?, rse: num(s, "rse", k)? })
+        Ok(Surface {
+            rsi: num(s, "rsi", k)?,
+            rse: num(s, "rse", k)?,
+        })
     };
     let fb = &ph["fire_board"];
     let bid = text(fb, "material", "fire_board")?;
     let board = Board {
-        material: materials.iter().position(|m| m.id == bid).ok_or(format!("fire_board: no material {bid}"))?,
+        material: materials
+            .iter()
+            .position(|m| m.id == bid)
+            .ok_or(format!("fire_board: no material {bid}"))?,
         mm: num(fb, "mm", "fire_board")?,
         minutes: num(fb, "minutes", "fire_board")? as u32,
         max: num(fb, "max", "fire_board")? as usize,
@@ -319,7 +400,12 @@ pub fn materials() -> &'static [Material] {
 
 /// Ids of the catalogue's build-ups of one use, in file order.
 pub fn catalogue_ids(u: Use) -> Vec<&'static str> {
-    catalogue().defs.iter().filter(|d| d.use_ == u).map(|d| d.id.as_str()).collect()
+    catalogue()
+        .defs
+        .iter()
+        .filter(|d| d.use_ == u)
+        .map(|d| d.id.as_str())
+        .collect()
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -373,7 +459,12 @@ impl Assembly {
 
     /// Thickness of the insulation layers, m.
     pub fn insulation(&self) -> f64 {
-        self.layers.iter().filter(|l| l.material.function == "insulation").map(|l| l.mm).sum::<f64>() / MM
+        self.layers
+            .iter()
+            .filter(|l| l.material.function == "insulation")
+            .map(|l| l.mm)
+            .sum::<f64>()
+            / MM
     }
 
     /// The type name a model gives it: the build-up's name and its total in millimetres.
@@ -391,23 +482,38 @@ impl Assembly {
 }
 
 fn class_index(class: &str) -> usize {
-    let opts = rules::def(CLASS_RULE).map(|d| d.options.as_slice()).unwrap_or_default();
+    let opts = rules::def(CLASS_RULE)
+        .map(|d| d.options.as_slice())
+        .unwrap_or_default();
     opts.iter().position(|o| o == class).unwrap_or(opts.len())
 }
 
 /// The build-up `d` with its sized layer at `size` mm, measured against the limits.
-fn build(c: &Catalogue, d: &Def, size: Option<f64>, boards: usize, get: &dyn Fn(&str) -> f64) -> Assembly {
+fn build(
+    c: &Catalogue,
+    d: &Def,
+    size: Option<f64>,
+    boards: usize,
+    get: &dyn Fn(&str) -> f64,
+) -> Assembly {
     let mut layers: Vec<Layer> = d
         .layers
         .iter()
         .map(|l| Layer {
             material: c.materials[l.material].clone(),
-            mm: if l.sizes.is_empty() { l.mm } else { size.unwrap_or(l.mm) },
+            mm: if l.sizes.is_empty() {
+                l.mm
+            } else {
+                size.unwrap_or(l.mm)
+            },
         })
         .collect();
     // fire boards go on the inside face: last for a wall listed outside first
     for _ in 0..boards {
-        layers.push(Layer { material: c.materials[c.board.material].clone(), mm: c.board.mm });
+        layers.push(Layer {
+            material: c.materials[c.board.material].clone(),
+            mm: c.board.mm,
+        });
     }
     let fire_minutes = d.fire_minutes + boards as u32 * c.board.minutes;
     let u = d.use_.surface().map(|s| {
@@ -416,41 +522,70 @@ fn build(c: &Catalogue, d: &Def, size: Option<f64>, boards: usize, get: &dyn Fn(
             "roof" => &c.roof,
             _ => &c.ground,
         };
-        let r: f64 = layers.iter().map(|l| l.thickness() / l.material.lambda).sum();
+        let r: f64 = layers
+            .iter()
+            .map(|l| l.thickness() / l.material.lambda)
+            .sum();
         1.0 / (s.rsi + r + s.rse)
     });
-    let mass: f64 = layers.iter().map(|l| l.thickness() * l.material.density).sum();
+    let mass: f64 = layers
+        .iter()
+        .map(|l| l.thickness() * l.material.density)
+        .sum();
     let rw = d.use_.rw_rule().map(|_| c.mass_a * mass.log10() + c.mass_b);
-    let insulation_class =
-        layers.iter().filter(|l| l.material.function == "insulation").map(|l| class_index(&l.material.fire)).max();
+    let insulation_class = layers
+        .iter()
+        .filter(|l| l.material.function == "insulation")
+        .map(|l| class_index(&l.material.fire))
+        .max();
     let mut misses = vec![];
     if let (Some(rule), Some(u)) = (d.use_.u_rule(), u) {
         let limit = get(rule);
         if u > limit + 1e-9 {
-            misses.push(Miss { rule, value: u, limit });
+            misses.push(Miss {
+                rule,
+                value: u,
+                limit,
+            });
         }
     }
     if let (Some(rule), Some(rw)) = (d.use_.rw_rule(), rw) {
         let limit = get(rule);
         if rw < limit - 1e-9 {
-            misses.push(Miss { rule, value: rw, limit });
+            misses.push(Miss {
+                rule,
+                value: rw,
+                limit,
+            });
         }
     }
     if let Some(rule) = d.use_.min_rule() {
         let (t, limit) = (layers.iter().map(|l| l.mm).sum::<f64>() / MM, get(rule));
         if t < limit - 1e-9 {
-            misses.push(Miss { rule, value: t, limit });
+            misses.push(Miss {
+                rule,
+                value: t,
+                limit,
+            });
         }
     }
     if d.use_.class_ruled() {
         let worst = get(CLASS_RULE);
         if let Some(k) = insulation_class.filter(|k| *k as f64 > worst) {
-            misses.push(Miss { rule: CLASS_RULE, value: k as f64, limit: worst });
+            misses.push(Miss {
+                rule: CLASS_RULE,
+                value: k as f64,
+                limit: worst,
+            });
         }
     }
     Assembly {
         id: d.id.clone(),
-        name: if boards > 0 { format!("{} EI{fire_minutes}", d.name) } else { d.name.clone() },
+        name: if boards > 0 {
+            format!("{} EI{fire_minutes}", d.name)
+        } else {
+            d.name.clone()
+        },
         use_: d.use_,
         layers,
         fire_minutes,
@@ -488,18 +623,36 @@ fn rated(u: Use, sys: Structure, want: u32, get: &dyn Fn(&str) -> f64) -> Assemb
 /// system with no build-up of its own for the use takes the concrete one.
 fn pick_with(u: Use, sys: Structure, boards: usize, get: &dyn Fn(&str) -> f64) -> Assembly {
     let c = catalogue();
-    let sys = if c.defs.iter().any(|d| d.use_ == u && d.structures.contains(&sys)) { sys } else { Structure::Concrete };
+    let sys = if c
+        .defs
+        .iter()
+        .any(|d| d.use_ == u && d.structures.contains(&sys))
+    {
+        sys
+    } else {
+        Structure::Concrete
+    };
     let mut best: Option<Assembly> = None;
     let mut fallback: Option<Assembly> = None;
-    for d in c.defs.iter().filter(|d| d.use_ == u && d.structures.contains(&sys)) {
+    for d in c
+        .defs
+        .iter()
+        .filter(|d| d.use_ == u && d.structures.contains(&sys))
+    {
         let sizes: Vec<Option<f64>> = match d.layers.iter().find(|l| !l.sizes.is_empty()) {
             Some(l) => l.sizes.iter().copied().map(Some).collect(),
             None => vec![None],
         };
-        let met = sizes.iter().map(|s| build(c, d, *s, boards, get)).find(|a| a.misses.is_empty());
+        let met = sizes
+            .iter()
+            .map(|s| build(c, d, *s, boards, get))
+            .find(|a| a.misses.is_empty());
         match met {
             Some(a) => {
-                if best.as_ref().is_none_or(|b| a.thickness() < b.thickness() - 1e-9) {
+                if best
+                    .as_ref()
+                    .is_none_or(|b| a.thickness() < b.thickness() - 1e-9)
+                {
                     best = Some(a);
                 }
             }
@@ -516,7 +669,8 @@ fn pick_with(u: Use, sys: Structure, boards: usize, get: &dyn Fn(&str) -> f64) -
             }
         }
     }
-    best.or(fallback).unwrap_or_else(|| panic!("assemblies.json: no build-up for {}", u.key()))
+    best.or(fallback)
+        .unwrap_or_else(|| panic!("assemblies.json: no build-up for {}", u.key()))
 }
 
 /// The build-up of `u` under a project's rule set.
@@ -539,7 +693,12 @@ pub fn rated_in(rs: &RuleSet, u: Use, sys: Structure, want: u32) -> Assembly {
 /// The build-up a project holds for `u`: its system's, and a bearing one rated to the project's
 /// fire rating.
 pub fn chosen(spec: &ProjectSpec, u: Use) -> Assembly {
-    rated_in(&spec.rules, u, spec.design.structure, if u.bearing() { project_rating(spec) } else { 0 })
+    rated_in(
+        &spec.rules,
+        u,
+        spec.design.structure,
+        if u.bearing() { project_rating(spec) } else { 0 },
+    )
 }
 
 /// Minutes of the project's fire rating, 0 when it names none.
@@ -581,10 +740,27 @@ fn thickness_in_force(u: Use) -> f64 {
         static SEEN: std::cell::RefCell<std::collections::HashMap<Key, f64>> = Default::default();
     }
     let bits = |r: Option<&str>| r.map_or(0, |id| rules::rule(id).to_bits());
-    let class = if u.class_ruled() { Some(CLASS_RULE) } else { None };
+    let class = if u.class_ruled() {
+        Some(CLASS_RULE)
+    } else {
+        None
+    };
     let (system, want) = in_force_project();
-    let sys = Structure::ALL.iter().position(|s| *s == system).unwrap_or(0);
-    let key = (u, sys, if u.bearing() { want } else { 0 }, [bits(u.u_rule()), bits(u.rw_rule()), bits(class), bits(u.min_rule())]);
+    let sys = Structure::ALL
+        .iter()
+        .position(|s| *s == system)
+        .unwrap_or(0);
+    let key = (
+        u,
+        sys,
+        if u.bearing() { want } else { 0 },
+        [
+            bits(u.u_rule()),
+            bits(u.rw_rule()),
+            bits(class),
+            bits(u.min_rule()),
+        ],
+    );
     if let Some(t) = SEEN.with(|s| s.borrow().get(&key).copied()) {
         return t;
     }
@@ -666,13 +842,19 @@ fn bounds_wet(s: &PStorey, k: usize) -> bool {
     if w.bulge != 0.0 {
         return false;
     }
-    l.rooms.iter().zip(&s.rooms).filter(|(_, m)| super::stack::is_wet(m.kind)).any(|(r, _)| {
-        let n = r.polygon.len();
-        (0..n).any(|i| {
-            let (a, b) = (r.polygon[i], r.polygon[(i + 1) % n]);
-            w.dist(a) < ON_AXIS && w.dist(b) < ON_AXIS && (w.along(a) - w.along(b)).abs() > ON_AXIS
+    l.rooms
+        .iter()
+        .zip(&s.rooms)
+        .filter(|(_, m)| super::stack::is_wet(m.kind))
+        .any(|(r, _)| {
+            let n = r.polygon.len();
+            (0..n).any(|i| {
+                let (a, b) = (r.polygon[i], r.polygon[(i + 1) % n]);
+                w.dist(a) < ON_AXIS
+                    && w.dist(b) < ON_AXIS
+                    && (w.along(a) - w.along(b)).abs() > ON_AXIS
+            })
         })
-    })
 }
 
 /// The build-up of every wall of a storey, in wall order.
@@ -685,7 +867,11 @@ pub fn wall_uses(s: &PStorey) -> Vec<WallUse> {
                 Use::Partition if bounds_wet(s, k) => Use::WetPartition,
                 u => u,
             };
-            WallUse { use_, reversed: matches!(role, WallRole::Exterior | WallRole::Retaining) && outside_left(l, k) }
+            WallUse {
+                use_,
+                reversed: matches!(role, WallRole::Exterior | WallRole::Retaining)
+                    && outside_left(l, k),
+            }
         })
         .collect()
 }
@@ -740,7 +926,9 @@ pub fn check(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
         for m in &a.misses {
             let (excess, msg) = match m.rule {
                 CLASS_RULE => {
-                    let opts = rules::def(CLASS_RULE).map(|d| d.options.clone()).unwrap_or_default();
+                    let opts = rules::def(CLASS_RULE)
+                        .map(|d| d.options.clone())
+                        .unwrap_or_default();
                     let name = |k: f64| opts.get(k as usize).cloned().unwrap_or_default();
                     let msg = format!(
                         "{} {}: insulation class {} is worse than {}",
@@ -752,23 +940,54 @@ pub fn check(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
                     (m.value - m.limit, msg)
                 }
                 r if Some(r) == u.min_rule() => {
-                    let msg = format!("{} {}: {} m thick, the rule asks {} m", u.key(), a.id, round2(m.value), m.limit);
+                    let msg = format!(
+                        "{} {}: {} m thick, the rule asks {} m",
+                        u.key(),
+                        a.id,
+                        round2(m.value),
+                        m.limit
+                    );
                     ((m.limit - m.value) / m.limit, msg)
                 }
                 r if Some(r) == u.u_rule() => {
-                    let msg = format!("{} {}: U {} W/m2K over {}", u.key(), a.id, round2(m.value), m.limit);
+                    let msg = format!(
+                        "{} {}: U {} W/m2K over {}",
+                        u.key(),
+                        a.id,
+                        round2(m.value),
+                        m.limit
+                    );
                     ((m.value - m.limit) / m.limit, msg)
                 }
                 _ => {
-                    let msg = format!("{} {}: Rw {} dB under {}", u.key(), a.id, round1(m.value), m.limit);
+                    let msg = format!(
+                        "{} {}: Rw {} dB under {}",
+                        u.key(),
+                        a.id,
+                        round1(m.value),
+                        m.limit
+                    );
                     ((m.limit - m.value) / m.limit, msg)
                 }
             };
             out.push(finding(spec, m.rule, None, excess, msg, None));
         }
         if let Some(w) = want.filter(|w| u.bearing() && a.fire_minutes < *w) {
-            let msg = format!("{} {}: rated {} min, the project asks {}", u.key(), a.id, a.fire_minutes, spec.fire_rating);
-            out.push(finding(spec, FIRE_RATING, None, f64::from(w - a.fire_minutes) / f64::from(w), msg, None));
+            let msg = format!(
+                "{} {}: rated {} min, the project asks {}",
+                u.key(),
+                a.id,
+                a.fire_minutes,
+                spec.fire_rating
+            );
+            out.push(finding(
+                spec,
+                FIRE_RATING,
+                None,
+                f64::from(w - a.fire_minutes) / f64::from(w),
+                msg,
+                None,
+            ));
         }
     }
 }
@@ -787,9 +1006,26 @@ fn rated_walls(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
             }
             let a = rated_in(&spec.rules, uses[k].use_, spec.design.structure, f.minutes);
             if a.fire_minutes < f.minutes {
-                let rule = if stair { "fire.stair_rating" } else { "fire.wall_rating" };
-                let msg = format!("{} {}: layers reach {} min, the rule asks {} min", uses[k].use_.key(), a.id, a.fire_minutes, f.minutes);
-                out.push(finding(spec, rule, None, f64::from(f.minutes - a.fire_minutes) / f64::from(f.minutes), msg, None));
+                let rule = if stair {
+                    "fire.stair_rating"
+                } else {
+                    "fire.wall_rating"
+                };
+                let msg = format!(
+                    "{} {}: layers reach {} min, the rule asks {} min",
+                    uses[k].use_.key(),
+                    a.id,
+                    a.fire_minutes,
+                    f.minutes
+                );
+                out.push(finding(
+                    spec,
+                    rule,
+                    None,
+                    f64::from(f.minutes - a.fire_minutes) / f64::from(f.minutes),
+                    msg,
+                    None,
+                ));
             }
         }
     }
@@ -808,12 +1044,36 @@ pub fn whys(spec: &ProjectSpec, p: &GProject) -> Vec<(&'static str, f64, &'stati
                 _ => "asm_roof",
             };
             let lim = spec.rules.get(rule);
-            out.push((rule, lim, key, vec![t.clone(), ("ins", round2(a.insulation())), ("u", round2(x)), ("lim", lim.to_string())]));
+            out.push((
+                rule,
+                lim,
+                key,
+                vec![
+                    t.clone(),
+                    ("ins", round2(a.insulation())),
+                    ("u", round2(x)),
+                    ("lim", lim.to_string()),
+                ],
+            ));
         }
         if let (Some(rule), Some(x)) = (u.rw_rule(), a.rw) {
-            let key = if matches!(u, Use::PartyWall | Use::CoreWall) { "asm_party" } else { "asm_floor" };
+            let key = if matches!(u, Use::PartyWall | Use::CoreWall) {
+                "asm_party"
+            } else {
+                "asm_floor"
+            };
             let lim = spec.rules.get(rule);
-            out.push((rule, lim, key, vec![t, ("m", round1(a.mass)), ("rw", round1(x)), ("lim", lim.to_string())]));
+            out.push((
+                rule,
+                lim,
+                key,
+                vec![
+                    t,
+                    ("m", round1(a.mass)),
+                    ("rw", round1(x)),
+                    ("lim", lim.to_string()),
+                ],
+            ));
         }
     }
     out

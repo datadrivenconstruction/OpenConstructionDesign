@@ -99,7 +99,12 @@ fn set_refs(ed: &Editor, sets: Option<&Sets>, name: &str) -> Result<Vec<Ref>, Re
     let Some(s) = parse_set(name).and_then(|n| sets.get(n)) else {
         return Err(Rejection::new(Code::NotFound).got(format!("no frozen set named \"{name}\"")));
     };
-    let gone: Vec<String> = s.keys.iter().filter(|k| !key_exists(ed, k)).map(|k| k.text()).collect();
+    let gone: Vec<String> = s
+        .keys
+        .iter()
+        .filter(|k| !key_exists(ed, k))
+        .map(|k| k.text())
+        .collect();
     if !gone.is_empty() {
         return Err(Rejection::new(Code::NotFound).got(format!(
             "set \"{name}\": {} no longer exist{} in the model",
@@ -141,7 +146,10 @@ pub(crate) fn key_refs(keys: &[Key], cat: Option<Cat>) -> Result<Vec<Ref>, Strin
             out.insert((c, k.id));
         }
     }
-    Ok(out.into_iter().map(|(cat, id)| Ref::Id { cat, id }).collect())
+    Ok(out
+        .into_iter()
+        .map(|(cat, id)| Ref::Id { cat, id })
+        .collect())
 }
 
 #[cfg(test)]

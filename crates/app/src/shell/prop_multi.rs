@@ -138,10 +138,19 @@ pub fn header_text(c: &Catalog, total: usize, ncats: usize, single: &str) -> (St
 }
 
 pub fn narrowed_text(c: &Catalog, label: &str, n: usize) -> String {
-    c.tf("props.multi.narrowed", &[("name", label), ("n", &n.to_string())])
+    c.tf(
+        "props.multi.narrowed",
+        &[("name", label), ("n", &n.to_string())],
+    )
 }
 
-fn chip_button(ui: &mut egui::Ui, th: &Theme, c: &Catalog, chip: &Chip, on: bool) -> egui::Response {
+fn chip_button(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    c: &Catalog,
+    chip: &Chip,
+    on: bool,
+) -> egui::Response {
     let s = th.sem();
     let h = th.control_h(ControlSize::Small);
     let pad = space::SM;
@@ -208,7 +217,13 @@ pub fn header(
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(egui::Vec2::splat(icon_size::MD), egui::Sense::hover());
         ddc_ui::widgets::with_icons(ui.ctx(), |icons| {
-            icons.paint(ui, "layers", icon_size::MD as u32, r, th.c("text.secondary"));
+            icons.paint(
+                ui,
+                "layers",
+                icon_size::MD as u32,
+                r,
+                th.c("text.secondary"),
+            );
         });
         ui.vertical(|ui| {
             ui.label(
@@ -225,7 +240,8 @@ pub fn header(
             }
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ddc_ui::widgets::glyph_button(ui, "close", true, &c.t("props.multi.clear")).clicked() {
+            if ddc_ui::widgets::glyph_button(ui, "close", true, &c.t("props.multi.clear")).clicked()
+            {
                 act = Some(Act::Clear);
             }
         });
@@ -237,7 +253,11 @@ pub fn header(
             ui.spacing_mut().item_spacing = egui::vec2(space::XS, space::XS);
             for ch in chips {
                 if chip_button(ui, th, c, ch, ch.cat == active_cat).clicked() {
-                    act = Some(if ctrl { Act::Narrow(ch.cat) } else { Act::View(ch.cat) });
+                    act = Some(if ctrl {
+                        Act::Narrow(ch.cat)
+                    } else {
+                        Act::View(ch.cat)
+                    });
                 }
             }
         });
@@ -304,7 +324,11 @@ mod tests {
         let sel = mixed();
         assert_eq!(active(&sel, None, Lang::En), "wall");
         assert_eq!(active(&sel, Some("room"), Lang::En), "room");
-        assert_eq!(active(&sel, Some("beam"), Lang::En), "wall", "absent request falls back");
+        assert_eq!(
+            active(&sel, Some("beam"), Lang::En),
+            "wall",
+            "absent request falls back"
+        );
         assert_eq!(active(&[], None, Lang::En), "");
     }
 
@@ -366,7 +390,10 @@ mod tests {
     fn common_text_in_both_languages() {
         for lang in [Lang::En, Lang::Ru] {
             let c = Catalog::new(lang);
-            assert_eq!(common_text(&c, &Common::Same("2.80 m".to_string())), "2.80 m");
+            assert_eq!(
+                common_text(&c, &Common::Same("2.80 m".to_string())),
+                "2.80 m"
+            );
             assert_eq!(common_text::<String>(&c, &Common::Empty), "\u{2014}");
             for n in [2usize, 3, 5, 11, 21] {
                 let t = common_text::<String>(&c, &Common::Varies(n));
@@ -381,13 +408,23 @@ mod tests {
         for lang in [Lang::En, Lang::Ru] {
             let c = Catalog::new(lang);
             let (title, sub) = header_text(&c, 7, 3, "");
-            assert!(title.contains('7') && !title.starts_with("props.multi"), "{title}");
-            assert!(sub.contains('3') && !sub.starts_with("props.multi"), "{sub}");
+            assert!(
+                title.contains('7') && !title.starts_with("props.multi"),
+                "{title}"
+            );
+            assert!(
+                sub.contains('3') && !sub.starts_with("props.multi"),
+                "{sub}"
+            );
             let (_, one) = header_text(&c, 4, 1, "Walls");
             assert_eq!(one, "Walls");
             let t = narrowed_text(&c, "Walls", 3);
             assert!(t.contains("Walls") && t.contains('3'), "{t}");
-            for k in ["props.multi.clear", "props.multi.undo", "props.multi.chip_tip"] {
+            for k in [
+                "props.multi.clear",
+                "props.multi.undo",
+                "props.multi.chip_tip",
+            ] {
                 assert_ne!(c.t_in(lang, k), k, "{k}");
             }
         }
@@ -400,9 +437,28 @@ mod tests {
     #[test]
     fn every_chip_icon_exists() {
         for cat in [
-            "wall", "opening", "curtain", "floor", "room", "ceiling", "column", "beam", "stair",
-            "railing", "shaft", "ramp", "room_sep", "zone", "grid", "ref_plane", "mep", "anno",
-            "imported", "mass", "comp", "structure",
+            "wall",
+            "opening",
+            "curtain",
+            "floor",
+            "room",
+            "ceiling",
+            "column",
+            "beam",
+            "stair",
+            "railing",
+            "shaft",
+            "ramp",
+            "room_sep",
+            "zone",
+            "grid",
+            "ref_plane",
+            "mep",
+            "anno",
+            "imported",
+            "mass",
+            "comp",
+            "structure",
         ] {
             assert!(ddc_ui::icons::source(chip_icon(cat)).is_some(), "{cat}");
         }

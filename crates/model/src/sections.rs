@@ -256,9 +256,7 @@ impl Model {
     ) -> Result<Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>, Error> {
         let ids: Vec<i64> = {
             let mut st = self.db.prepare("SELECT id FROM stair ORDER BY id")?;
-            let v = st
-                .query_map([], |r| r.get(0))?
-                .collect::<Result<_, _>>()?;
+            let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
             v
         };
         let mut out = vec![];
@@ -363,7 +361,12 @@ impl Model {
             })
         })?;
         if let Some(e) = ext {
-            bb = [bb[0].min(e[0]), bb[1].min(e[1]), bb[2].max(e[2]), bb[3].max(e[3])];
+            bb = [
+                bb[0].min(e[0]),
+                bb[1].min(e[1]),
+                bb[2].max(e[2]),
+                bb[3].max(e[3]),
+            ];
         }
         Ok(bb[0].is_finite().then_some(bb))
     }
@@ -381,7 +384,10 @@ impl Model {
         pre: ViewBodies,
         occ: &ddc_geom::section::Occluders,
     ) -> Result<(), Error> {
-        let ViewBodies { parts: cut_parts, structural } = pre;
+        let ViewBodies {
+            parts: cut_parts,
+            structural,
+        } = pre;
         let mut bodies: Vec<(&'static str, i64, String, ddc_geom::csg::Body)> = vec![];
         for (table, id, parts) in cut_parts {
             let id = &id;
@@ -524,12 +530,19 @@ impl Model {
         // faces of every body hide the edges of the others (the prisms bring their own)
         let mut tris: Vec<[ddc_geom::V3; 3]> = vec![];
         let mut add = |m: &ddc_geom::mesh::Mesh| {
-            tris.extend(m.triangles.iter().map(|t| t.map(|i| m.positions[i as usize])))
+            tris.extend(
+                m.triangles
+                    .iter()
+                    .map(|t| t.map(|i| m.positions[i as usize])),
+            )
         };
         stored.iter().for_each(|(_, m)| add(m));
         stairs.iter().chain(&plants).for_each(|b| add(&b.3));
         vb.structural.iter().for_each(|b| add(&b.2));
-        vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| add(&b.to_mesh()));
+        vb.parts
+            .iter()
+            .flat_map(|p| &p.2)
+            .for_each(|(_, b)| add(&b.to_mesh()));
         let fr = Frame {
             o: a,
             u,
@@ -1307,10 +1320,19 @@ pub(crate) mod tests;
 
 /// An arc wall with a top profile (u is the length along the axis): the outline is split into sectors between radial
 /// lines, with a planar top along the chord in each sector. A sector is at most 10° wide and does not cross a profile break.
-fn arc_sectors(ax: &ddc_geom::arc::ArcAxis, top: &[(f64, f64)], ring: &[V2], base: f64) -> Vec<(Vec<V2>, Zfn)> {
+fn arc_sectors(
+    ax: &ddc_geom::arc::ArcAxis,
+    top: &[(f64, f64)],
+    ring: &[V2],
+    base: f64,
+) -> Vec<(Vec<V2>, Zfn)> {
     let len = ax.length();
     let mut us = vec![0.0, len];
-    us.extend(top.iter().map(|p| p.0).filter(|u| *u > 1e-9 && *u < len - 1e-9));
+    us.extend(
+        top.iter()
+            .map(|p| p.0)
+            .filter(|u| *u > 1e-9 && *u < len - 1e-9),
+    );
     us.sort_by(f64::total_cmp);
     us.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
     let step = (10f64.to_radians() * ax.radius).max(1e-3);
@@ -1318,7 +1340,10 @@ fn arc_sectors(ax: &ddc_geom::arc::ArcAxis, top: &[(f64, f64)], ring: &[V2], bas
     for w in us.windows(2) {
         let n = ((w[1] - w[0]) / step).ceil().max(1.0) as usize;
         for k in 0..n {
-            cuts.push((w[0] + (w[1] - w[0]) * k as f64 / n as f64, w[0] + (w[1] - w[0]) * (k + 1) as f64 / n as f64));
+            cuts.push((
+                w[0] + (w[1] - w[0]) * k as f64 / n as f64,
+                w[0] + (w[1] - w[0]) * (k + 1) as f64 / n as f64,
+            ));
         }
     }
     let half = |pts: Vec<(f64, f64)>, s: f64, fwd: bool| -> Vec<(f64, f64)> {
@@ -1344,8 +1369,17 @@ fn arc_sectors(ax: &ddc_geom::arc::ArcAxis, top: &[(f64, f64)], ring: &[V2], bas
             continue;
         }
         let eps = 1e-7;
-        let (h0, h1) = (ddc_geom::top::height_at(top, s0 + eps), ddc_geom::top::height_at(top, s1 - eps));
-        let z = Zfn { o: p0, z: base, grad: v2(0.0, 0.0), dir: (p1 - p0) * (1.0 / c), prof: vec![(0.0, h0), (c, h1)] };
+        let (h0, h1) = (
+            ddc_geom::top::height_at(top, s0 + eps),
+            ddc_geom::top::height_at(top, s1 - eps),
+        );
+        let z = Zfn {
+            o: p0,
+            z: base,
+            grad: v2(0.0, 0.0),
+            dir: (p1 - p0) * (1.0 / c),
+            prof: vec![(0.0, h0), (c, h1)],
+        };
         out.push((pts.into_iter().map(|p| v2(p.0, p.1)).collect(), z));
     }
     out

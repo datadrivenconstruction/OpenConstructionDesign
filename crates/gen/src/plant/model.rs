@@ -113,7 +113,9 @@ pub fn system_kind(s: Svc) -> SystemKind {
     match s {
         Svc::Hws | Svc::Hwr | Svc::Ng => SystemKind::Heating,
         Svc::Dr => SystemKind::Sanitary,
-        Svc::Mw | Svc::Rw | Svc::Tw | Svc::Bw | Svc::Ch | Svc::Pr | Svc::Cws | Svc::Cwr => SystemKind::ColdWater,
+        Svc::Mw | Svc::Rw | Svc::Tw | Svc::Bw | Svc::Ch | Svc::Pr | Svc::Cws | Svc::Cwr => {
+            SystemKind::ColdWater
+        }
     }
 }
 
@@ -171,12 +173,28 @@ fn along(f: &mut F, base: &str, a: V3, axis: V3, len: f64, r: f64, mat: &str) {
 }
 
 /// A stack piece's family: a reducer (`item` None) from `dn_a` to `dn_b`, or an item of `dn_b`.
-fn piece_family(item: Option<ItemKind>, dn_a: u32, dn_b: u32, spec: Spec, pn: u32, o: Orient, len: f64) -> KitFamily {
+fn piece_family(
+    item: Option<ItemKind>,
+    dn_a: u32,
+    dn_b: u32,
+    spec: Spec,
+    pn: u32,
+    o: Orient,
+    len: f64,
+) -> KitFamily {
     let code = item.map_or("RED", |k| k.code());
     // the name says what it is, so a search finds valves and flanged joints by their words
     let what = item.map_or("reducer".to_string(), |k| k.name().replace(' ', "_"));
-    let flanged = if item.is_some_and(|k| k.flanges() >= 1) { "_flanged" } else { "" };
-    let name = format!("Plant_{what}{flanged}_{code}_{}_DN{dn_a}x{dn_b}_PN{pn}_{}", spec.code(), o.code());
+    let flanged = if item.is_some_and(|k| k.flanges() >= 1) {
+        "_flanged"
+    } else {
+        ""
+    };
+    let name = format!(
+        "Plant_{what}{flanged}_{code}_{}_DN{dn_a}x{dn_b}_PN{pn}_{}",
+        spec.code(),
+        o.code()
+    );
     let ifc = item.map_or("IfcPipeFitting TRANSITION", |k| k.ifc());
     let mut f = F::named(&name, "equipment", ifc);
     let mat = spec.mat();
@@ -190,7 +208,15 @@ fn piece_family(item: Option<ItemKind>, dn_a: u32, dn_b: u32, spec: Spec, pn: u3
         None => {
             // stepped halves: the line keeps one axis through a concentric body
             along(&mut f, "Big", zero, ax, len / 2.0, oa / 2.0, mat);
-            along(&mut f, "Small", ax * (len / 2.0), ax, len / 2.0, ob / 2.0, mat);
+            along(
+                &mut f,
+                "Small",
+                ax * (len / 2.0),
+                ax,
+                len / 2.0,
+                ob / 2.0,
+                mat,
+            );
         }
         Some(k) if len > 1e-9 => {
             let flanged = k.flanges();
@@ -201,14 +227,34 @@ fn piece_family(item: Option<ItemKind>, dn_a: u32, dn_b: u32, spec: Spec, pn: u3
             if flanged >= 2 {
                 along(&mut f, "Flange", ax * (len - ft), ax, ft, fl / 2.0, mat);
             }
-            let inner = if flanged >= 2 { len - 2.0 * ft } else { len - ft };
+            let inner = if flanged >= 2 {
+                len - 2.0 * ft
+            } else {
+                len - ft
+            };
             let start = if flanged >= 1 { ax * ft } else { zero };
-            along(&mut f, "Body", start, ax, inner.max(len * 0.2), if flanged == 0 { fl / 2.0 } else { body_r }, mat);
+            along(
+                &mut f,
+                "Body",
+                start,
+                ax,
+                inner.max(len * 0.2),
+                if flanged == 0 { fl / 2.0 } else { body_r },
+                mat,
+            );
             let mid = ax * (len / 2.0);
             if k.operated() {
                 let stem = k.stem(fl);
                 along(&mut f, "Stem", mid, up, stem, ob / 8.0, "Steel");
-                along(&mut f, "Handwheel", mid + up * stem, up, ft, stem / 3.0, "Steel");
+                along(
+                    &mut f,
+                    "Handwheel",
+                    mid + up * stem,
+                    up,
+                    ft,
+                    stem / 3.0,
+                    "Steel",
+                );
             } else if k == ItemKind::Psv {
                 along(&mut f, "Outlet", mid, up, fl, ob / 2.0, mat);
             }
@@ -224,7 +270,11 @@ fn piece_family(item: Option<ItemKind>, dn_a: u32, dn_b: u32, spec: Spec, pn: u3
         f.connector("A", "pipe", zero, ax * -1.0, oa);
         f.connector("B", "pipe", ax * len, ax, ob);
     }
-    KitFamily { name, text: with_type(f.s), own: false }
+    KitFamily {
+        name,
+        text: with_type(f.s),
+        own: false,
+    }
 }
 
 pub(super) fn with_type(mut s: String) -> String {
@@ -233,7 +283,11 @@ pub(super) fn with_type(mut s: String) -> String {
 }
 
 /// The stack on each nozzle as placed pieces, and where each nozzle's pipe starts.
-fn stacks(t: &Topo, kit: &mut Kit, fams: &mut BTreeMap<String, KitFamily>) -> BTreeMap<End, (V3, V3, f64)> {
+fn stacks(
+    t: &Topo,
+    kit: &mut Kit,
+    fams: &mut BTreeMap<String, KitFamily>,
+) -> BTreeMap<End, (V3, V3, f64)> {
     let mut starts = BTreeMap::new();
     for (li, l) in t.lines.iter().enumerate() {
         for e in l.all_ends() {
@@ -246,7 +300,11 @@ fn stacks(t: &Topo, kit: &mut Kit, fams: &mut BTreeMap<String, KitFamily>) -> BT
             for (k, s) in pieces.iter().enumerate() {
                 let dn_a = if s.item.is_none() { n.dn } else { s.dn };
                 let fam = piece_family(s.item, dn_a, s.dn, l.spec, l.pn, o, s.len);
-                let ports = if s.len > 1e-9 { vec![("A".to_string(), li), ("B".to_string(), li)] } else { vec![] };
+                let ports = if s.len > 1e-9 {
+                    vec![("A".to_string(), li), ("B".to_string(), li)]
+                } else {
+                    vec![]
+                };
                 kit.comps.push(KitComp {
                     key: format!("stack:{}:{}:{k}", eq.tag, n.name),
                     family: fam.name.clone(),
@@ -269,7 +327,11 @@ fn straight(pts: Vec<V3>) -> Vec<V3> {
     for p in pts {
         if let [.., a, b] = out.as_slice() {
             let (u, w) = (*b - *a, p - *b);
-            let cross = v3(u.y * w.z - u.z * w.y, u.z * w.x - u.x * w.z, u.x * w.y - u.y * w.x);
+            let cross = v3(
+                u.y * w.z - u.z * w.y,
+                u.z * w.x - u.x * w.z,
+                u.x * w.y - u.y * w.x,
+            );
             if cross.len() < 1e-9 * u.len().max(1.0) * w.len().max(1.0) && u.dot(w) > 0.0 {
                 out.pop();
             }
@@ -308,18 +370,33 @@ fn cut(r: KitRun, out: &mut Vec<KitRun>) {
     for w in r.points.windows(2) {
         let (a, b) = (w[0], w[1]);
         let n = (((b - a).len() / max) - 1e-9).ceil().max(1.0) as usize;
-        let at = |k: usize| if k == n { b } else { a + (b - a) * (k as f64 / n as f64) };
+        let at = |k: usize| {
+            if k == n {
+                b
+            } else {
+                a + (b - a) * (k as f64 / n as f64)
+            }
+        };
         for k in 0..n {
             let points = vec![at(k), at(k + 1)];
             let fall = if whole > 0.0 { fall_pct(&points) } else { 0.0 };
-            out.push(KitRun { line: r.line, dn: r.dn, points, fall });
+            out.push(KitRun {
+                line: r.line,
+                dn: r.dn,
+                points,
+                fall,
+            });
         }
     }
 }
 
 /// The pipes of each line as runs: stubs cut back to their stacks, then chained through every
 /// point two pieces of one size share.
-fn runs(t: &Topo, p: &Piping, starts: &BTreeMap<End, (V3, V3, f64)>) -> Result<Vec<KitRun>, String> {
+fn runs(
+    t: &Topo,
+    p: &Piping,
+    starts: &BTreeMap<End, (V3, V3, f64)>,
+) -> Result<Vec<KitRun>, String> {
     let mut out = vec![];
     for li in 0..t.lines.len() {
         let mut segs: Vec<(V3, V3, u32)> = vec![];
@@ -333,10 +410,21 @@ fn runs(t: &Topo, p: &Piping, starts: &BTreeMap<End, (V3, V3, f64)>) -> Result<V
                 } else if (b - fa).len() < NODE {
                     b = cut;
                 } else {
-                    return Err(format!("the stub of {} does not start at its nozzle", t.lines[li].number()));
+                    return Err(format!(
+                        "the stub of {} does not start at its nozzle",
+                        t.lines[li].number()
+                    ));
                 }
-                if (b - a).dot(if (s.a - fa).len() < NODE { fd } else { fd * -1.0 }) < -NODE {
-                    return Err(format!("the stack on line {} is longer than its stub", t.lines[li].number()));
+                if (b - a).dot(if (s.a - fa).len() < NODE {
+                    fd
+                } else {
+                    fd * -1.0
+                }) < -NODE
+                {
+                    return Err(format!(
+                        "the stack on line {} is longer than its stub",
+                        t.lines[li].number()
+                    ));
                 }
             }
             if (b - a).len() > NODE {
@@ -356,7 +444,11 @@ fn runs(t: &Topo, p: &Piping, starts: &BTreeMap<End, (V3, V3, f64)>) -> Result<V
         let walk = |from: (i64, i64, i64), first: usize, used: &mut Vec<bool>| {
             let mut pts = vec![];
             let (mut node, mut i) = (from, first);
-            let start = if key(segs[i].0) == node { segs[i].0 } else { segs[i].1 };
+            let start = if key(segs[i].0) == node {
+                segs[i].0
+            } else {
+                segs[i].1
+            };
             pts.push(start);
             loop {
                 used[i] = true;
@@ -372,7 +464,12 @@ fn runs(t: &Topo, p: &Piping, starts: &BTreeMap<End, (V3, V3, f64)>) -> Result<V
                     None => break,
                 }
             }
-            KitRun { line: li, dn: segs[first].2, points: straight(pts), fall: 0.0 }
+            KitRun {
+                line: li,
+                dn: segs[first].2,
+                points: straight(pts),
+                fall: 0.0,
+            }
         };
         let ends: Vec<(i64, i64, i64)> = at.keys().copied().filter(|k| !through(k)).collect();
         for n in ends {
@@ -431,13 +528,24 @@ fn steel(lay: &Lay, kit: &mut Kit, fams: &mut BTreeMap<String, KitFamily>) {
             }
             let key = format!("{tag}:{n}");
             match s.kind {
-                SteelKind::Post => kit.cols.push(KitMember { key: format!("col:{key}"), a: s.a, b: s.b }),
-                SteelKind::Beam => kit.beams.push(KitMember { key: format!("beam:{key}"), a: s.a, b: s.b }),
+                SteelKind::Post => kit.cols.push(KitMember {
+                    key: format!("col:{key}"),
+                    a: s.a,
+                    b: s.b,
+                }),
+                SteelKind::Beam => kit.beams.push(KitMember {
+                    key: format!("beam:{key}"),
+                    a: s.a,
+                    b: s.b,
+                }),
                 _ => {}
             }
         }
         let mut parts: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-        for &i in members.iter().filter(|&&i| (lay.steel[i].b - lay.steel[i].a).len() > NODE) {
+        for &i in members
+            .iter()
+            .filter(|&&i| (lay.steel[i].b - lay.steel[i].a).len() > NODE)
+        {
             if let Some(part) = steel_part(lay.steel[i].kind, plat.is_some()) {
                 parts.entry(part).or_default().push(i);
             }
@@ -449,10 +557,24 @@ fn steel(lay: &Lay, kit: &mut Kit, fams: &mut BTreeMap<String, KitFamily>) {
             let name = format!("{part}_{tag}");
             let mut f = F::named(&name, "generic", "IfcMember NOTDEFINED");
             if let (Some(p), "platform_deck") = (plat, part) {
-                f.block("Deck", v3(p.lo.x, p.lo.y, p.deck - 2.0 * STEEL_R), v3(p.hi.x, p.hi.y, p.deck), "Steel", false);
+                f.block(
+                    "Deck",
+                    v3(p.lo.x, p.lo.y, p.deck - 2.0 * STEEL_R),
+                    v3(p.hi.x, p.hi.y, p.deck),
+                    "Steel",
+                    false,
+                );
             }
-            let treads: Vec<V3> = ids.iter().map(|&i| &lay.steel[i]).filter(|s| s.kind == SteelKind::Tread).map(|s| (s.a + s.b) * 0.5).collect();
-            let going = treads.windows(2).map(|w| v3(w[1].x - w[0].x, w[1].y - w[0].y, 0.0).len()).fold(f64::INFINITY, f64::min);
+            let treads: Vec<V3> = ids
+                .iter()
+                .map(|&i| &lay.steel[i])
+                .filter(|s| s.kind == SteelKind::Tread)
+                .map(|s| (s.a + s.b) * 0.5)
+                .collect();
+            let going = treads
+                .windows(2)
+                .map(|w| v3(w[1].x - w[0].x, w[1].y - w[0].y, 0.0).len())
+                .fold(f64::INFINITY, f64::min);
             for &i in &ids {
                 let s = &lay.steel[i];
                 match s.kind {
@@ -460,19 +582,47 @@ fn steel(lay: &Lay, kit: &mut Kit, fams: &mut BTreeMap<String, KitFamily>) {
                         let deck = plat.map_or(s.a.z.min(s.b.z), |p| p.deck);
                         let t = STEEL_R * PLATE;
                         let n = v3(-(s.b - s.a).y, (s.b - s.a).x, 0.0).normalized() * t;
-                        f.block("Toe", v3(s.a.x, s.a.y, deck) - n, v3(s.b.x, s.b.y, s.a.z) + n, "Steel", false);
+                        f.block(
+                            "Toe",
+                            v3(s.a.x, s.a.y, deck) - n,
+                            v3(s.b.x, s.b.y, s.a.z) + n,
+                            "Steel",
+                            false,
+                        );
                     }
                     SteelKind::Tread if going.is_finite() => {
                         let u = s.b - s.a;
                         let n = v3(-u.y, u.x, 0.0).normalized() * (going / 2.0);
-                        f.block("Tread", s.a - n - v3(0.0, 0.0, 2.0 * STEEL_R), s.b + n, "Steel", false);
+                        f.block(
+                            "Tread",
+                            s.a - n - v3(0.0, 0.0, 2.0 * STEEL_R),
+                            s.b + n,
+                            "Steel",
+                            false,
+                        );
                     }
-                    k if (s.b - s.a).len() > NODE => f.bar(k.name().replace(' ', "_").as_str(), s.a, s.b, STEEL_R, "Steel"),
+                    k if (s.b - s.a).len() > NODE => f.bar(
+                        k.name().replace(' ', "_").as_str(),
+                        s.a,
+                        s.b,
+                        STEEL_R,
+                        "Steel",
+                    ),
                     _ => {}
                 }
             }
-            let fam = KitFamily { name: name.clone(), text: with_type(f.s), own: true };
-            kit.comps.push(KitComp { key: format!("steel:{part}:{of}"), family: name.clone(), at: v3(0.0, 0.0, 0.0), rotation: 0.0, ports: vec![] });
+            let fam = KitFamily {
+                name: name.clone(),
+                text: with_type(f.s),
+                own: true,
+            };
+            kit.comps.push(KitComp {
+                key: format!("steel:{part}:{of}"),
+                family: name.clone(),
+                at: v3(0.0, 0.0, 0.0),
+                rotation: 0.0,
+                ports: vec![],
+            });
             fams.insert(name, fam);
         }
     }
@@ -496,14 +646,35 @@ fn supports(p: &Piping, kit: &mut Kit, fams: &mut BTreeMap<String, KitFamily>) {
             ("Y", v3(0.0, 1.0, 0.0))
         };
         let band = STEEL_R * PLATE;
-        let name = format!("Plant_Support_{}_E{}_{ax}", s.kind.name().replace(' ', "_"), (s.env * 1000.0).round() as i64);
+        let name = format!(
+            "Plant_Support_{}_E{}_{ax}",
+            s.kind.name().replace(' ', "_"),
+            (s.env * 1000.0).round() as i64
+        );
         let fam = fams.entry(name.clone()).or_insert_with(|| {
             let mut f = F::named(&name, "generic", "IfcPipeFitting NOTDEFINED");
             let a = axis * -STEEL_R;
-            f.cyl("Band", a, a + axis * (2.0 * STEEL_R), s.env + band, "Steel", false);
-            KitFamily { name: name.clone(), text: with_type(f.s), own: false }
+            f.cyl(
+                "Band",
+                a,
+                a + axis * (2.0 * STEEL_R),
+                s.env + band,
+                "Steel",
+                false,
+            );
+            KitFamily {
+                name: name.clone(),
+                text: with_type(f.s),
+                own: false,
+            }
         });
-        kit.comps.push(KitComp { key: format!("support:{i}"), family: fam.name.clone(), at: s.at, rotation: 0.0, ports: vec![] });
+        kit.comps.push(KitComp {
+            key: format!("support:{i}"),
+            family: fam.name.clone(),
+            at: s.at,
+            rotation: 0.0,
+            ports: vec![],
+        });
     }
 }
 
@@ -513,7 +684,11 @@ pub(super) fn of(t: &Topo, lay: &Lay, p: &Piping) -> Result<Kit, String> {
     let mut fams: BTreeMap<String, KitFamily> = BTreeMap::new();
     for e in &t.eqs {
         let name = e.family_name();
-        let mut ports: Vec<(String, usize)> = e.nozzles.iter().map(|n| (n.name.to_string(), n.line)).collect();
+        let mut ports: Vec<(String, usize)> = e
+            .nozzles
+            .iter()
+            .map(|n| (n.name.to_string(), n.line))
+            .collect();
         if let Some(k) = lay.flues.iter().position(|f| f.tag == e.tag) {
             ports.push(("FLUE".into(), t.lines.len() + k));
         }
@@ -524,27 +699,65 @@ pub(super) fn of(t: &Topo, lay: &Lay, p: &Piping) -> Result<Kit, String> {
             rotation: f64::from(e.rot % 4) * PI / 2.0,
             ports,
         });
-        fams.insert(name.clone(), KitFamily { name, text: with_type(e.family.clone()), own: true });
+        fams.insert(
+            name.clone(),
+            KitFamily {
+                name,
+                text: with_type(e.family.clone()),
+                own: true,
+            },
+        );
     }
     let starts = stacks(t, &mut kit, &mut fams);
     kit.runs = runs(t, p, &starts)?;
     supports(p, &mut kit, &mut fams);
     steel(lay, &mut kit, &mut fams);
     if let Some(b) = &lay.bund {
-        let c = [v3(b.lo.x, b.lo.y, 0.0), v3(b.hi.x, b.lo.y, 0.0), v3(b.hi.x, b.hi.y, 0.0), v3(b.lo.x, b.hi.y, 0.0)];
+        let c = [
+            v3(b.lo.x, b.lo.y, 0.0),
+            v3(b.hi.x, b.lo.y, 0.0),
+            v3(b.hi.x, b.hi.y, 0.0),
+            v3(b.lo.x, b.hi.y, 0.0),
+        ];
         for k in 0..4 {
-            kit.walls.push(KitWall { key: format!("wall:bund:{k}"), a: c[k], b: c[(k + 1) % 4], height: b.h });
+            kit.walls.push(KitWall {
+                key: format!("wall:bund:{k}"),
+                a: c[k],
+                b: c[(k + 1) % 4],
+                height: b.h,
+            });
         }
     }
     for (k, fl) in lay.flues.iter().enumerate() {
         let name = format!("Flue_{}", fl.tag.replace('-', "_"));
         let mut f = F::named(&name, "generic", "IfcChimney NOTDEFINED");
-        f.cyl("Flue", fl.at, v3(fl.at.x, fl.at.y, fl.top), fl.d / 2.0, "Steel", false);
+        f.cyl(
+            "Flue",
+            fl.at,
+            v3(fl.at.x, fl.at.y, fl.top),
+            fl.d / 2.0,
+            "Steel",
+            false,
+        );
         f.connector("BASE", "duct", fl.at, v3(0.0, 0.0, -1.0), fl.d);
-        kit.extra_systems.push((format!("FG {}", fl.tag), SystemKind::ExhaustAir));
+        kit.extra_systems
+            .push((format!("FG {}", fl.tag), SystemKind::ExhaustAir));
         let ports = vec![("BASE".to_string(), t.lines.len() + k)];
-        kit.comps.push(KitComp { key: format!("flue:{}", fl.tag), family: name.clone(), at: v3(0.0, 0.0, 0.0), rotation: 0.0, ports });
-        fams.insert(name.clone(), KitFamily { name, text: with_type(f.s), own: true });
+        kit.comps.push(KitComp {
+            key: format!("flue:{}", fl.tag),
+            family: name.clone(),
+            at: v3(0.0, 0.0, 0.0),
+            rotation: 0.0,
+            ports,
+        });
+        fams.insert(
+            name.clone(),
+            KitFamily {
+                name,
+                text: with_type(f.s),
+                own: true,
+            },
+        );
     }
     kit.families = fams.into_values().collect();
     Ok(kit)

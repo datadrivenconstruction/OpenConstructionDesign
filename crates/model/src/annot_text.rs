@@ -1307,12 +1307,7 @@ pub(crate) fn text_notes(db: &Connection) -> Result<Vec<(i64, AnnoView, TextNote
 
 /// Generic edit tools (`Model::move_elements` and the rest): `m` is a turn or a reflection about
 /// the origin, `t` the shift after it. The caller snapshots the row for undo.
-pub(crate) fn transform_row(
-    db: &Connection,
-    id: i64,
-    m: [[f64; 2]; 2],
-    t: P,
-) -> Result<(), Error> {
+pub(crate) fn transform_row(db: &Connection, id: i64, m: [[f64; 2]; 2], t: P) -> Result<(), Error> {
     let shape = read_shape(db, id)?;
     let det = m[0][0] * m[1][1] - m[0][1] * m[1][0];
     let ang = m[1][0].atan2(m[0][0]);
@@ -1323,7 +1318,10 @@ pub(crate) fn transform_row(
             b: (h.cos(), h.sin()),
         })
     } else if ang.abs() > 1e-12 {
-        shape.transformed(AnnoXf::Rotate { o: (0.0, 0.0), a: ang })
+        shape.transformed(AnnoXf::Rotate {
+            o: (0.0, 0.0),
+            a: ang,
+        })
     } else {
         shape
     };

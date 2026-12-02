@@ -30,7 +30,8 @@ fn num(path: &[&str]) -> f64 {
     for k in path {
         v = &v[*k];
     }
-    v.as_f64().unwrap_or_else(|| panic!("data/landscape.json: {path:?} is not a number"))
+    v.as_f64()
+        .unwrap_or_else(|| panic!("data/landscape.json: {path:?} is not a number"))
 }
 
 /// Fixture slots of the ground storey kept for the trees and what follows the planting.
@@ -43,11 +44,14 @@ fn text(path: &[&str]) -> &'static str {
     for k in path {
         v = &v[*k];
     }
-    v.as_str().unwrap_or_else(|| panic!("data/landscape.json: {path:?} is not a text"))
+    v.as_str()
+        .unwrap_or_else(|| panic!("data/landscape.json: {path:?} is not a text"))
 }
 
 fn option(id: &str) -> String {
-    def(id).and_then(|d| d.options.get(rule(id).round() as usize).cloned()).unwrap_or_default()
+    def(id)
+        .and_then(|d| d.options.get(rule(id).round() as usize).cloned())
+        .unwrap_or_default()
 }
 
 /// The rules of the landscape, read once per build.
@@ -69,13 +73,19 @@ pub struct Cfg {
 
 impl Cfg {
     pub fn read() -> Cfg {
-        let side = ["south", "east", "north", "west"].iter().position(|s| *s == option("site.street_side")).unwrap_or(0);
+        let side = ["south", "east", "north", "west"]
+            .iter()
+            .position(|s| *s == option("site.street_side"))
+            .unwrap_or(0);
         let hedge = data()["hedge"]["types"][option("site.hedge")].as_str();
         let rows = option("site.tree_rows");
         let hedge_edge = match option("site.hedge_edge").as_str() {
             "all" | "" => None,
             "street" => Some(0),
-            w => ["south", "east", "north", "west"].iter().position(|s| *s == w).map(|i| (i + 4 - side) % 4),
+            w => ["south", "east", "north", "west"]
+                .iter()
+                .position(|s| *s == w)
+                .map(|i| (i + 4 - side) % 4),
         };
         Cfg {
             on: rule("site.landscape") > 0.5,
@@ -86,7 +96,10 @@ impl Cfg {
             path_rows: ((rule("site.path_width") / num(&["path", "tile"])).round() as usize).max(1),
             setback: rule("site.tree_setback"),
             path_clear: rule("site.tree_path_clear"),
-            rows: (matches!(rows.as_str(), "street" | "both"), matches!(rows.as_str(), "path" | "both")),
+            rows: (
+                matches!(rows.as_str(), "street" | "both"),
+                matches!(rows.as_str(), "path" | "both"),
+            ),
             row_gap: rule("site.row_spacing"),
             bed: rule("site.bed_width"),
         }
@@ -121,9 +134,15 @@ fn dist(a: P, b: P) -> f64 {
 }
 
 fn bbox(r: &[P]) -> (P, P) {
-    r.iter().fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(lo, hi), p| {
-        ((lo.0.min(p.0), lo.1.min(p.1)), (hi.0.max(p.0), hi.1.max(p.1)))
-    })
+    r.iter().fold(
+        ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)),
+        |(lo, hi), p| {
+            (
+                (lo.0.min(p.0), lo.1.min(p.1)),
+                (hi.0.max(p.0), hi.1.max(p.1)),
+            )
+        },
+    )
 }
 
 /// Distance from `p` to the outline of the ground slab, its holes included.
@@ -174,19 +193,31 @@ impl Land {
     pub fn tree_ok(&self, l: &GLayout, p: P) -> bool {
         to_outline(l, p) >= self.setback
             && !built_on(l, p)
-            && self.paths.iter().all(|t| dist(*t, p) >= self.path_tile / 2.0 + self.path_clear)
+            && self
+                .paths
+                .iter()
+                .all(|t| dist(*t, p) >= self.path_tile / 2.0 + self.path_clear)
     }
 
     /// Shrubs under the crowns of free-standing `trees` (place, crown radius): on a share of the
     /// trees one to a few at the crown's edge, clear of every trunk in `all`, the building, the
     /// paths and the other shrubs, inside the hedge.
-    pub fn under(&self, l: &GLayout, trees: &[(P, f64)], all: &[(P, f64)], seed: u64) -> Vec<GFixture> {
+    pub fn under(
+        &self,
+        l: &GLayout,
+        trees: &[(P, f64)],
+        all: &[(P, f64)],
+        seed: u64,
+    ) -> Vec<GFixture> {
         let types = list(&["under", "types"]);
         // the beds rule switches every shrub
         if types.is_empty() || self.plot.is_empty() || self.beds.is_empty() {
             return vec![];
         }
-        let (share, most) = (num(&["under", "share"]), (num(&["under", "most"]) as usize).max(1));
+        let (share, most) = (
+            num(&["under", "share"]),
+            (num(&["under", "most"]) as usize).max(1),
+        );
         let limit = num(&["caps", "under"]).min(self.room as f64) as usize;
         let mut taken: Vec<P> = self.shrubs.iter().chain(&self.edge).map(|s| s.0).collect();
         let mut out = vec![];
@@ -206,7 +237,10 @@ impl Land {
                 let ok = all.iter().all(|(q, _)| dist(*q, p) >= UNDER_TRUNK)
                     && !built_on(l, p)
                     && to_outline(l, p) >= self.inner
-                    && self.paths.iter().all(|q| dist(*q, p) >= self.path_tile / 2.0 + SHRUB_PATH)
+                    && self
+                        .paths
+                        .iter()
+                        .all(|q| dist(*q, p) >= self.path_tile / 2.0 + SHRUB_PATH)
                     && taken.iter().all(|q| dist(*q, p) >= SHRUB_GAP)
                     && inside_by(&self.plot, p, PLOT_INSET);
                 if ok && out.len() < limit {
@@ -219,21 +253,54 @@ impl Land {
     }
 
     pub fn fixtures(&self) -> Vec<GFixture> {
-        let on = |family, ty, at, rotation| GFixture { scale: 1.0, min_clear: 0.0, family, ty, at, rotation, wall: None, z: 0.0 };
+        let on = |family, ty, at, rotation| GFixture {
+            scale: 1.0,
+            min_clear: 0.0,
+            family,
+            ty,
+            at,
+            rotation,
+            wall: None,
+            z: 0.0,
+        };
         let mut out = vec![];
-        let (path, bed, lawn) = (text(&["path", "type"]), text(&["bed", "type"]), text(&["lawn", "type"]));
+        let (path, bed, lawn) = (
+            text(&["path", "type"]),
+            text(&["bed", "type"]),
+            text(&["lawn", "type"]),
+        );
         out.extend(self.paths.iter().map(|p| on("Paving Slab", path, *p, 0.0)));
         // sizes are seeded by the place, so a site keeps its plants: lengths of a hedge differ a little
         // (clipped), shrubs as much as trees do
         let jitter = rule("site.tree_size_jitter");
         let sized = |f: GFixture, k: usize, j: f64| {
-            let seed = [f.at.0, f.at.1].iter().fold(0x5EEDu64, |a, v| a.rotate_left(21) ^ (v * 1000.0).round() as i64 as u64);
-            GFixture { scale: super::trees::scale(seed, k, j), ..f }
+            let seed = [f.at.0, f.at.1].iter().fold(0x5EEDu64, |a, v| {
+                a.rotate_left(21) ^ (v * 1000.0).round() as i64 as u64
+            });
+            GFixture {
+                scale: super::trees::scale(seed, k, j),
+                ..f
+            }
         };
-        out.extend(self.hedge.iter().enumerate().map(|(k, (p, a, ty))| sized(on("Hedge", ty, *p, *a), k, jitter * 0.25)));
+        out.extend(
+            self.hedge
+                .iter()
+                .enumerate()
+                .map(|(k, (p, a, ty))| sized(on("Hedge", ty, *p, *a), k, jitter * 0.25)),
+        );
         out.extend(self.beds.iter().map(|p| on("Lawn", bed, *p, 0.0)));
-        out.extend(self.shrubs.iter().enumerate().map(|(k, (p, ty))| shrub(*p, ty, k)));
-        out.extend(self.edge.iter().enumerate().map(|(k, (p, ty))| shrub(*p, ty, 500 + k)));
+        out.extend(
+            self.shrubs
+                .iter()
+                .enumerate()
+                .map(|(k, (p, ty))| shrub(*p, ty, k)),
+        );
+        out.extend(
+            self.edge
+                .iter()
+                .enumerate()
+                .map(|(k, (p, ty))| shrub(*p, ty, 500 + k)),
+        );
         out.extend(self.lawn.iter().map(|p| on("Lawn", lawn, *p, 0.0)));
         out
     }
@@ -242,10 +309,22 @@ impl Land {
 /// A shrub of type `ty` at `p`, the `k`th of its kind: any turn (the lumps of its crown are not
 /// round) and a size seeded by the place, as much as the trees differ.
 fn shrub(p: P, ty: &'static str, k: usize) -> GFixture {
-    let turn = super::trees::scale(0xB05C, k + (p.0 * 7.0 + p.1 * 13.0).abs() as usize, 1.0) * std::f64::consts::PI;
-    let seed = [p.0, p.1].iter().fold(0x5EEDu64, |a, v| a.rotate_left(21) ^ (v * 1000.0).round() as i64 as u64);
+    let turn = super::trees::scale(0xB05C, k + (p.0 * 7.0 + p.1 * 13.0).abs() as usize, 1.0)
+        * std::f64::consts::PI;
+    let seed = [p.0, p.1].iter().fold(0x5EEDu64, |a, v| {
+        a.rotate_left(21) ^ (v * 1000.0).round() as i64 as u64
+    });
     let scale = super::trees::scale(seed, k, rule("site.tree_size_jitter"));
-    GFixture { scale, min_clear: 0.0, family: "Shrub", ty, at: p, rotation: turn, wall: None, z: 0.0 }
+    GFixture {
+        scale,
+        min_clear: 0.0,
+        family: "Shrub",
+        ty,
+        at: p,
+        rotation: turn,
+        wall: None,
+        z: 0.0,
+    }
 }
 
 /// Least distance of two shrubs, m.
@@ -262,7 +341,8 @@ fn list(path: &[&str]) -> Vec<&'static str> {
     for k in path {
         v = &v[*k];
     }
-    v.as_array().map_or(vec![], |a| a.iter().filter_map(|x| x.as_str()).collect())
+    v.as_array()
+        .map_or(vec![], |a| a.iter().filter_map(|x| x.as_str()).collect())
 }
 
 /// The tree ring offset with and without the landscape.
@@ -313,9 +393,19 @@ pub fn lay(
 
     // ring of the paths just outside the beds, boundary of the plot beyond the tree ring
     let w = band + clear + cfg.bed + pad;
-    let margin = (band + cfg.margin).max(if trees > 0 { land.tree_off + TREE_APRON } else { w + 2.0 * pad });
-    let (plo, phi) = ((llo.0 - margin, llo.1 - margin), (lhi.0 + margin, lhi.1 + margin));
-    land.plot = [plo, (phi.0, plo.1), phi, (plo.0, phi.1)].iter().map(|q| back(*q)).collect();
+    let margin = (band + cfg.margin).max(if trees > 0 {
+        land.tree_off + TREE_APRON
+    } else {
+        w + 2.0 * pad
+    });
+    let (plo, phi) = (
+        (llo.0 - margin, llo.1 - margin),
+        (lhi.0 + margin, lhi.1 + margin),
+    );
+    land.plot = [plo, (phi.0, plo.1), phi, (plo.0, phi.1)]
+        .iter()
+        .map(|q| back(*q))
+        .collect();
     let (rlo, rhi) = ((llo.0 - w, llo.1 - w), (lhi.0 + w, lhi.1 + w));
     let (rw, rh) = (rhi.0 - rlo.0, rhi.1 - rlo.1);
     let per = 2.0 * (rw + rh);
@@ -372,7 +462,12 @@ pub fn lay(
             guard += 1;
         }
         let e = (p.0.clamp(rlo.0, rhi.0), p.1.clamp(rlo.1, rhi.1));
-        let e = if (e.0 - rlo.0).min(rhi.0 - e.0).min(e.1 - rlo.1).min(rhi.1 - e.1) < 1e-6 {
+        let e = if (e.0 - rlo.0)
+            .min(rhi.0 - e.0)
+            .min(e.1 - rlo.1)
+            .min(rhi.1 - e.1)
+            < 1e-6
+        {
             e
         } else {
             spans.push((start, centres.len(), None));
@@ -383,7 +478,11 @@ pub fn lay(
         let te = ring_t(e);
         let way = |ts: f64| {
             let fwd_len = (ts - te).rem_euclid(per);
-            if fwd_len <= per / 2.0 { (fwd_len, 1.0) } else { (per - fwd_len, -1.0) }
+            if fwd_len <= per / 2.0 {
+                (fwd_len, 1.0)
+            } else {
+                (per - fwd_len, -1.0)
+            }
         };
         // a door joins the nearest way to the street already laid when that is nearer than
         // its own: one leg serves every door round that stretch of the ring
@@ -400,7 +499,11 @@ pub fn lay(
             let t = te + sign * len * i as f64 / steps as f64;
             let (a, b) = (ring_pt(t - sign * 0.01), ring_pt(t));
             let v = sub(b, a);
-            let axis = if v.0.abs() >= v.1.abs() { (v.0.signum(), 0.0) } else { (0.0, v.1.signum()) };
+            let axis = if v.0.abs() >= v.1.abs() {
+                (v.0.signum(), 0.0)
+            } else {
+                (0.0, v.1.signum())
+            };
             centres.push((ring_pt(t), axis));
         }
         if let Some((k, _)) = joined {
@@ -440,7 +543,11 @@ pub fn lay(
         let (paths, kept) = keep_walks(&groups, limit, |g: &[usize], have: &[P]| {
             let mut t: Vec<P> = vec![];
             for &i in g {
-                let more = tiles(rows, (spans[i].0, spans[i].1), &have.iter().chain(&t).copied().collect::<Vec<_>>());
+                let more = tiles(
+                    rows,
+                    (spans[i].0, spans[i].1),
+                    &have.iter().chain(&t).copied().collect::<Vec<_>>(),
+                );
                 t.extend(more);
             }
             t
@@ -448,7 +555,11 @@ pub fn lay(
         land.paths = paths;
         if kept.len() == groups.len() || rows == 1 {
             land.walks_cut = kept.len() < groups.len();
-            let mut keep: Vec<usize> = kept.iter().flat_map(|&g| &groups[g]).filter_map(|&i| spans[i].2).collect();
+            let mut keep: Vec<usize> = kept
+                .iter()
+                .flat_map(|&g| &groups[g])
+                .filter_map(|&i| spans[i].2)
+                .collect();
             keep.sort_unstable();
             keep.dedup();
             legs = keep.into_iter().map(|k| legs[k]).collect();
@@ -458,13 +569,22 @@ pub fn lay(
     }
     let mut room = room - land.paths.len();
     let paths = land.paths.clone();
-    let near_path = |p: P, reach: f64| paths.iter().any(|t| (t.0 - p.0).abs() < reach && (t.1 - p.1).abs() < reach);
+    let near_path = |p: P, reach: f64| {
+        paths
+            .iter()
+            .any(|t| (t.0 - p.0).abs() < reach && (t.1 - p.1).abs() < reach)
+    };
 
     // hedge along the boundary, with a gate where a path leaves the plot
     if let Some(ty) = cfg.hedge {
         let len = num(&["hedge", "length"]);
         let (a, b) = ((plo.0 + edge, plo.1 + edge), (phi.0 - edge, phi.1 - edge));
-        let sides = [(a, (b.0, a.1), 0.0), ((b.0, a.1), b, 90.0), (b, (a.0, b.1), 180.0), ((a.0, b.1), a, 270.0_f64)];
+        let sides = [
+            (a, (b.0, a.1), 0.0),
+            ((b.0, a.1), b, 90.0),
+            (b, (a.0, b.1), 180.0),
+            ((a.0, b.1), a, 270.0_f64),
+        ];
         let mut hedge = vec![];
         for (si, (s, e, deg)) in sides.into_iter().enumerate() {
             if cfg.hedge_edge.is_some_and(|only| only != si) {
@@ -475,9 +595,16 @@ pub fn lay(
             let step = l_side / n;
             let u = ((e.0 - s.0) / l_side, (e.1 - s.1) / l_side);
             for i in 0..n as usize {
-                let q = (s.0 + u.0 * step * (i as f64 + 0.5), s.1 + u.1 * step * (i as f64 + 0.5));
+                let q = (
+                    s.0 + u.0 * step * (i as f64 + 0.5),
+                    s.1 + u.1 * step * (i as f64 + 0.5),
+                );
                 let at = back(q);
-                if !land.paths.iter().any(|t| dist(*t, at) < step / 2.0 + pad / 2.0) {
+                if !land
+                    .paths
+                    .iter()
+                    .any(|t| dist(*t, at) < step / 2.0 + pad / 2.0)
+                {
                     hedge.push((at, (deg + angle).to_radians(), ty));
                 }
             }
@@ -504,25 +631,54 @@ pub fn lay(
     // a drift left open now and then, each shrub off the centre of its cell
     if cfg.bed > 0.0 {
         let shrubs = list(&["shrubs"]);
-        let (drift, dense, open) = (num(&["bed", "drift"]), num(&["bed", "shrub_density"]), num(&["bed", "open_drifts"]));
-        let pick = |d: i64| (super::trees::unit(0xD21F7, d as u64) * shrubs.len() as f64) as usize % shrubs.len().max(1);
-        let kind = |d: i64| if pick(d) == pick(d - 1) { (pick(d) + 1) % shrubs.len().max(1) } else { pick(d) };
-        let reach = band + pad + (cfg.bed + clear) .div_euclid(pad).mul_add(pad, 2.0 * pad);
-        let (nx, ny) = (((hi.0 - lo.0 + 2.0 * reach) / pad) as i64, ((hi.1 - lo.1 + 2.0 * reach) / pad) as i64);
+        let (drift, dense, open) = (
+            num(&["bed", "drift"]),
+            num(&["bed", "shrub_density"]),
+            num(&["bed", "open_drifts"]),
+        );
+        let pick = |d: i64| {
+            (super::trees::unit(0xD21F7, d as u64) * shrubs.len() as f64) as usize
+                % shrubs.len().max(1)
+        };
+        let kind = |d: i64| {
+            if pick(d) == pick(d - 1) {
+                (pick(d) + 1) % shrubs.len().max(1)
+            } else {
+                pick(d)
+            }
+        };
+        let reach = band + pad + (cfg.bed + clear).div_euclid(pad).mul_add(pad, 2.0 * pad);
+        let (nx, ny) = (
+            ((hi.0 - lo.0 + 2.0 * reach) / pad) as i64,
+            ((hi.1 - lo.1 + 2.0 * reach) / pad) as i64,
+        );
         let (mut beds, mut sh) = (vec![], vec![]);
         for i in 0..=nx {
             for j in 0..=ny {
-                let p = (lo.0 - reach + pad * (i as f64 + 0.5), lo.1 - reach + pad * (j as f64 + 0.5));
+                let p = (
+                    lo.0 - reach + pad * (i as f64 + 0.5),
+                    lo.1 - reach + pad * (j as f64 + 0.5),
+                );
                 let d = to_outline(l, p);
-                if built_on(l, p) || d <= band + clear + 1e-9 || d > band + clear + cfg.bed + 1e-9 || near_path(p, pad) {
+                if built_on(l, p)
+                    || d <= band + clear + 1e-9
+                    || d > band + clear + cfg.bed + 1e-9
+                    || near_path(p, pad)
+                {
                     continue;
                 }
                 beds.push(p);
                 let d = (along(fwd(p)) / drift).floor() as i64;
                 let u = |k: u64| super::trees::unit(0xBED5 ^ (i as u64) << 20 ^ (j as u64), k);
-                if !shrubs.is_empty() && super::trees::unit(0x0BE7, d as u64) >= open && u(0) < dense {
+                if !shrubs.is_empty()
+                    && super::trees::unit(0x0BE7, d as u64) >= open
+                    && u(0) < dense
+                {
                     let s = 0.25 * pad;
-                    sh.push(((p.0 + s * (2.0 * u(1) - 1.0), p.1 + s * (2.0 * u(2) - 1.0)), shrubs[kind(d)]));
+                    sh.push((
+                        (p.0 + s * (2.0 * u(1) - 1.0), p.1 + s * (2.0 * u(2) - 1.0)),
+                        shrubs[kind(d)],
+                    ));
                 }
             }
         }
@@ -537,13 +693,26 @@ pub fn lay(
     let tile = num(&["lawn", "tile"]);
     let half = tile / 2.0;
     let free = band + clear + cfg.bed + (half + pad / 2.0) * std::f64::consts::SQRT_2;
-    let (nx, ny) = (((phi.0 - plo.0) / tile) as i64, ((phi.1 - plo.1) / tile) as i64);
+    let (nx, ny) = (
+        ((phi.0 - plo.0) / tile) as i64,
+        ((phi.1 - plo.1) / tile) as i64,
+    );
     let mut lawn = vec![];
     for i in 0..nx {
         for j in 0..ny {
-            let q = (plo.0 + tile * (i as f64 + 0.5), plo.1 + tile * (j as f64 + 0.5));
-            let (inner_lo, inner_hi) = ((plo.0 + edge + 0.5, plo.1 + edge + 0.5), (phi.0 - edge - 0.5, phi.1 - edge - 0.5));
-            if q.0 - half < inner_lo.0 || q.1 - half < inner_lo.1 || q.0 + half > inner_hi.0 || q.1 + half > inner_hi.1 {
+            let q = (
+                plo.0 + tile * (i as f64 + 0.5),
+                plo.1 + tile * (j as f64 + 0.5),
+            );
+            let (inner_lo, inner_hi) = (
+                (plo.0 + edge + 0.5, plo.1 + edge + 0.5),
+                (phi.0 - edge - 0.5, phi.1 - edge - 0.5),
+            );
+            if q.0 - half < inner_lo.0
+                || q.1 - half < inner_lo.1
+                || q.0 + half > inner_hi.0
+                || q.1 + half > inner_hi.1
+            {
                 continue;
             }
             let w = back(q);
@@ -567,7 +736,10 @@ pub fn lay(
         let start = (plo.0 + phi.0) / 2.0 - (n - 1) as f64 * cfg.row_gap / 2.0;
         for i in 0..n {
             let x = start + i as f64 * cfg.row_gap;
-            if legs.iter().all(|g| (g - x).abs() >= reach + cfg.path_rows as f64 * pad / 2.0) {
+            if legs
+                .iter()
+                .all(|g| (g - x).abs() >= reach + cfg.path_rows as f64 * pad / 2.0)
+            {
                 rows.push(back((x, y)));
             }
         }
@@ -592,12 +764,19 @@ pub fn lay(
         rows.extend(land.lanes.iter().copied());
     }
     rows.truncate(cap("row"));
-    land.rows = rows.into_iter().filter(|p| land.tree_ok(l, *p) && inside_plot(&land.plot, *p)).collect();
+    land.rows = rows
+        .into_iter()
+        .filter(|p| land.tree_ok(l, *p) && inside_plot(&land.plot, *p))
+        .collect();
 
     // shrubs lining both sides of each path to the street, in drifts of one species
     let kinds = list(&["edge", "types"]);
     if cfg.bed > 0.0 && !kinds.is_empty() {
-        let (step, gap, run) = (num(&["edge", "step"]), num(&["edge", "offset"]), num(&["edge", "drift"]) as usize);
+        let (step, gap, run) = (
+            num(&["edge", "step"]),
+            num(&["edge", "offset"]),
+            num(&["edge", "drift"]) as usize,
+        );
         let side = pad * cfg.path_rows as f64 / 2.0 + gap;
         let mut edge = vec![];
         let mut seen: Vec<f64> = vec![];
@@ -638,13 +817,16 @@ pub fn lay(
 
 /// `p` inside the plot and at least `inset` m from its boundary.
 fn inside_by(plot: &[P], p: P, inset: f64) -> bool {
-    inside(plot, p) && (0..plot.len()).all(|i| dist_to_seg(p, plot[i], plot[(i + 1) % plot.len()]) >= inset)
+    inside(plot, p)
+        && (0..plot.len()).all(|i| dist_to_seg(p, plot[i], plot[(i + 1) % plot.len()]) >= inset)
 }
 
 fn text_angle(k: u8) -> f64 {
     let v = &data()["street_angles"];
     let name = ["south", "east", "north", "west"][k as usize];
-    v[name].as_f64().unwrap_or_else(|| panic!("data/landscape.json: street_angles.{name}"))
+    v[name]
+        .as_f64()
+        .unwrap_or_else(|| panic!("data/landscape.json: street_angles.{name}"))
 }
 
 fn inside_plot(plot: &[P], p: P) -> bool {
@@ -673,7 +855,11 @@ fn walk_groups(spans: &[(usize, usize, Option<usize>)]) -> Vec<Vec<usize>> {
 
 /// Tiles of the groups that fit in `limit`, taken whole in order, and the groups kept.
 /// `tiles`: the new tiles of a group given those already laid.
-fn keep_walks(groups: &[Vec<usize>], limit: usize, mut tiles: impl FnMut(&[usize], &[P]) -> Vec<P>) -> (Vec<P>, Vec<usize>) {
+fn keep_walks(
+    groups: &[Vec<usize>],
+    limit: usize,
+    mut tiles: impl FnMut(&[usize], &[P]) -> Vec<P>,
+) -> (Vec<P>, Vec<usize>) {
     let mut paths: Vec<P> = vec![];
     let mut kept = vec![];
     for (g, members) in groups.iter().enumerate() {
@@ -697,7 +883,9 @@ mod tests {
         let groups = walk_groups(&spans);
         assert_eq!(groups, vec![vec![1], vec![0, 2]]);
         let fake = |g: &[usize], _: &[P]| -> Vec<P> {
-            g.iter().flat_map(|&i| (spans[i].0..spans[i].1).map(|k| (k as f64, 0.0))).collect()
+            g.iter()
+                .flat_map(|&i| (spans[i].0..spans[i].1).map(|k| (k as f64, 0.0)))
+                .collect()
         };
         let (paths, kept) = keep_walks(&groups, 6, fake);
         assert_eq!(kept, vec![0]);

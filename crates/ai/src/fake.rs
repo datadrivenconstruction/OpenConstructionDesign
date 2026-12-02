@@ -194,10 +194,16 @@ pub fn request_fingerprint(req: &ChatRequest<'_>) -> u64 {
 fn without_nonce(t: &str) -> String {
     let mut out = String::with_capacity(t.len());
     let mut rest = t;
-    while let Some((at, len)) = ["[context ", "[/context "].iter().filter_map(|m| rest.find(m).map(|i| (i, m.len()))).min() {
+    while let Some((at, len)) = ["[context ", "[/context "]
+        .iter()
+        .filter_map(|m| rest.find(m).map(|i| (i, m.len())))
+        .min()
+    {
         out.push_str(&rest[..at + len]);
         rest = &rest[at + len..];
-        let hex = rest.find(|c: char| !c.is_ascii_hexdigit()).unwrap_or(rest.len());
+        let hex = rest
+            .find(|c: char| !c.is_ascii_hexdigit())
+            .unwrap_or(rest.len());
         if rest[hex..].starts_with(']') {
             rest = &rest[hex..];
         }
@@ -248,7 +254,8 @@ impl Recording {
         let mut steps = vec![];
         for (i, s) in j["steps"].as_array().ok_or("no steps")?.iter().enumerate() {
             let fp = s["fp"].as_str().ok_or(format!("step {i}: no fp"))?;
-            let fingerprint = u64::from_str_radix(fp, 16).map_err(|e| format!("step {i}: fp: {e}"))?;
+            let fingerprint =
+                u64::from_str_radix(fp, 16).map_err(|e| format!("step {i}: fp: {e}"))?;
             let u: Vec<u64> = s["usage"]
                 .as_array()
                 .map(|a| a.iter().filter_map(J::as_u64).collect())
@@ -262,16 +269,26 @@ impl Recording {
                 charged_micros: None,
             };
             let mut script = vec![];
-            for x in s["script"].as_array().ok_or(format!("step {i}: no script"))? {
+            for x in s["script"]
+                .as_array()
+                .ok_or(format!("step {i}: no script"))?
+            {
                 if let Some(t) = x["text"].as_str() {
                     script.push(Script::Text(t.to_string()));
                 } else if let Some(n) = x["tool"].as_str() {
-                    script.push(Script::Tool { name: n.to_string(), args: x["args"].clone() });
+                    script.push(Script::Tool {
+                        name: n.to_string(),
+                        args: x["args"].clone(),
+                    });
                 } else {
                     return Err(format!("step {i}: unknown script item"));
                 }
             }
-            steps.push(Step { fingerprint, usage, script });
+            steps.push(Step {
+                fingerprint,
+                usage,
+                script,
+            });
         }
         Ok(Recording { steps })
     }
@@ -285,11 +302,16 @@ pub struct RecordingProvider {
 
 impl RecordingProvider {
     pub fn new(inner: Arc<dyn Provider>) -> Arc<Self> {
-        Arc::new(RecordingProvider { inner, steps: Mutex::new(Vec::new()) })
+        Arc::new(RecordingProvider {
+            inner,
+            steps: Mutex::new(Vec::new()),
+        })
     }
 
     pub fn recording(&self) -> Recording {
-        Recording { steps: self.steps.lock().unwrap().clone() }
+        Recording {
+            steps: self.steps.lock().unwrap().clone(),
+        }
     }
 }
 
@@ -311,7 +333,10 @@ impl Provider for RecordingProvider {
                     _ => script.push(Script::Text(t.clone())),
                 },
                 StreamEvent::ToolStart { id, name } => {
-                    script.push(Script::Tool { name: name.clone(), args: J::Null });
+                    script.push(Script::Tool {
+                        name: name.clone(),
+                        args: J::Null,
+                    });
                     calls.push((id.clone(), script.len() - 1, String::new()));
                 }
                 StreamEvent::ToolArgsDelta { id, json } => {
@@ -328,14 +353,19 @@ impl Provider for RecordingProvider {
             let parsed = if text.trim().is_empty() {
                 json!({})
             } else {
-                serde_json::from_str(&text)
-                    .map_err(|e| ProviderError::Protocol(format!("recorded arguments are not JSON: {e}")))?
+                serde_json::from_str(&text).map_err(|e| {
+                    ProviderError::Protocol(format!("recorded arguments are not JSON: {e}"))
+                })?
             };
             if let Script::Tool { args, .. } = &mut script[at] {
                 *args = parsed;
             }
         }
-        self.steps.lock().unwrap().push(Step { fingerprint, usage, script });
+        self.steps.lock().unwrap().push(Step {
+            fingerprint,
+            usage,
+            script,
+        });
         Ok(())
     }
 
@@ -400,8 +430,20 @@ impl Provider for ReplayProvider {
                 Script::Tool { name, args } => {
                     called = true;
                     let id = format!("rp_{n}_{i}");
-                    send(sink, StreamEvent::ToolStart { id: id.clone(), name })?;
-                    send(sink, StreamEvent::ToolArgsDelta { id: id.clone(), json: args.to_string() })?;
+                    send(
+                        sink,
+                        StreamEvent::ToolStart {
+                            id: id.clone(),
+                            name,
+                        },
+                    )?;
+                    send(
+                        sink,
+                        StreamEvent::ToolArgsDelta {
+                            id: id.clone(),
+                            json: args.to_string(),
+                        },
+                    )?;
                     send(sink, StreamEvent::ToolEnd { id })?;
                 }
                 Script::Err(e) => return Err(e),
@@ -410,7 +452,11 @@ impl Provider for ReplayProvider {
         send(sink, StreamEvent::Usage(step.usage))?;
         send(
             sink,
-            StreamEvent::Finish(if called { FinishReason::ToolCalls } else { FinishReason::Stop }),
+            StreamEvent::Finish(if called {
+                FinishReason::ToolCalls
+            } else {
+                FinishReason::Stop
+            }),
         )
     }
 
@@ -485,13 +531,28 @@ mod tests {
     fn the_fingerprint_ignores_the_context_nonce_but_not_the_words() {
         let fp = |t: &str| {
             let msgs = vec![Message::text(Role::User, t)];
-            let req = ChatRequest { model: "m", messages: &msgs, tools: &[], max_output_tokens: 3, temperature: None };
+            let req = ChatRequest {
+                model: "m",
+                messages: &msgs,
+                tools: &[],
+                max_output_tokens: 3,
+                temperature: None,
+            };
             request_fingerprint(&req)
         };
         let note = |n: &str, w: &str| format!("[context {n}]\nselected=0\n[/context {n}]\n{w}");
-        assert_eq!(fp(&note("0123456789abcdef", "a wall")), fp(&note("fedcba9876543210", "a wall")));
-        assert_ne!(fp(&note("0123456789abcdef", "a wall")), fp(&note("0123456789abcdef", "two walls")));
-        assert_eq!(without_nonce("[context 9f]x[/context 9f] [context of]"), "[context ]x[/context ] [context of]");
+        assert_eq!(
+            fp(&note("0123456789abcdef", "a wall")),
+            fp(&note("fedcba9876543210", "a wall"))
+        );
+        assert_ne!(
+            fp(&note("0123456789abcdef", "a wall")),
+            fp(&note("0123456789abcdef", "two walls"))
+        );
+        assert_eq!(
+            without_nonce("[context 9f]x[/context 9f] [context of]"),
+            "[context ]x[/context ] [context of]"
+        );
     }
 
     #[test]
@@ -563,7 +624,9 @@ mod tests {
     /// corrected one becomes a draft. The host is the contract only: no model, no journal.
     #[test]
     fn fake_provider_draft_roundtrip() {
-        use crate::convo::{CallCx, CancelToken, Conversation, Limits, Mode, ToolHost, ToolOutcome, TurnEnd};
+        use crate::convo::{
+            CallCx, CancelToken, Conversation, Limits, Mode, ToolHost, ToolOutcome, TurnEnd,
+        };
         use crate::family_draft::draft;
         use crate::provider::Part;
 
@@ -580,7 +643,9 @@ mod tests {
                 match draft(args, &|_| None) {
                     Ok(d) => {
                         self.drafts.push(d.name.clone());
-                        ToolOutcome::ok(json!({ "draft_id": d.name, "report": d.report }).to_string())
+                        ToolOutcome::ok(
+                            json!({ "draft_id": d.name, "report": d.report }).to_string(),
+                        )
                     }
                     Err(r) => crate::registry::CmdError::from_text(&r.wire()).outcome(),
                 }
@@ -593,7 +658,9 @@ param D length type 900mm
 param H length type 1200mm
 extrude Body rect(0, 0, W, D) z(0, H)
 ";
-        let bad = good.replace("rect(0, 0, W, D)", "rect(0, 0, W, Depth)").replace("param H ", "param H2 ");
+        let bad = good
+            .replace("rect(0, 0, W, D)", "rect(0, 0, W, Depth)")
+            .replace("param H ", "param H2 ");
         let tool = |text: &str| Script::Tool {
             name: "family_draft".into(),
             args: json!({ "text": text }),
@@ -607,16 +674,27 @@ extrude Body rect(0, 0, W, D) z(0, H)
         // the word "family" offers family_draft only through the subject hint (off by default)
         c.set_intent_hint(true);
         let mut host = Host::default();
-        let end = c.run_turn("make an air handling unit family".into(), String::new(), Mode::Propose, &mut host, &mut |_| {});
+        let end = c.run_turn(
+            "make an air handling unit family".into(),
+            String::new(),
+            Mode::Propose,
+            &mut host,
+            &mut |_| {},
+        );
         assert_eq!(end, Ok(TurnEnd::Answered));
-        assert!(p.requests()[0].tools.iter().any(|t| t.name == "family_draft"));
+        assert!(p.requests()[0]
+            .tools
+            .iter()
+            .any(|t| t.name == "family_draft"));
         assert_eq!(host.drafts, ["AHU"]);
         let results: Vec<(String, bool)> = c
             .messages()
             .iter()
             .flat_map(|m| m.parts.iter())
             .filter_map(|x| match x {
-                Part::ToolResult { content, is_error, .. } => Some((content.clone(), *is_error)),
+                Part::ToolResult {
+                    content, is_error, ..
+                } => Some((content.clone(), *is_error)),
                 _ => None,
             })
             .collect();
@@ -624,7 +702,11 @@ extrude Body rect(0, 0, W, D) z(0, H)
         let (code, detail) = refusal_of(&results[0].0).expect("a typed refusal");
         assert!(results[0].1 && code == "draft_invalid", "{}", results[0].0);
         assert_eq!(detail["findings"][0]["code"], "unknown_ref");
-        assert!(!results[1].1 && results[1].0.contains("\"draft_id\":\"AHU\""), "{}", results[1].0);
+        assert!(
+            !results[1].1 && results[1].0.contains("\"draft_id\":\"AHU\""),
+            "{}",
+            results[1].0
+        );
     }
 
     const PUMP: &str = "family Pump
@@ -642,7 +724,12 @@ extrude Frame rect(L, -300mm, R, 300mm) z(0, 100mm)
         drafted: Vec<String>,
     }
     impl crate::convo::ToolHost for RepairHost {
-        fn call(&mut self, name: &str, args: &J, _cx: &crate::convo::CallCx<'_>) -> crate::convo::ToolOutcome {
+        fn call(
+            &mut self,
+            name: &str,
+            args: &J,
+            _cx: &crate::convo::CallCx<'_>,
+        ) -> crate::convo::ToolOutcome {
             assert_eq!(name, "family_draft");
             match self.repair.draft(args, &|_| None) {
                 Ok(d) => {
@@ -663,19 +750,35 @@ extrude Frame rect(L, -300mm, R, 300mm) z(0, 100mm)
         use crate::provider::Part;
         let mut turns: Vec<Vec<Script>> = texts
             .iter()
-            .map(|t| vec![Script::Tool { name: "family_draft".into(), args: json!({ "text": t }) }])
+            .map(|t| {
+                vec![Script::Tool {
+                    name: "family_draft".into(),
+                    args: json!({ "text": t }),
+                }]
+            })
             .collect();
         turns.push(vec![Script::Text("done".into())]);
         let p = ScriptedProvider::new(turns);
         let mut c = Conversation::new(p, profile(), Limits::default(), CancelToken::new());
-        let mut host = RepairHost { repair: crate::family_repair::RepairState::new(policy), drafted: vec![] };
-        let _ = c.run_turn("a pump family".into(), String::new(), Mode::Propose, &mut host, &mut |_| {});
+        let mut host = RepairHost {
+            repair: crate::family_repair::RepairState::new(policy),
+            drafted: vec![],
+        };
+        let _ = c.run_turn(
+            "a pump family".into(),
+            String::new(),
+            Mode::Propose,
+            &mut host,
+            &mut |_| {},
+        );
         let replies = c
             .messages()
             .iter()
             .flat_map(|m| m.parts.iter())
             .filter_map(|x| match x {
-                Part::ToolResult { content, is_error, .. } => Some((content.clone(), *is_error)),
+                Part::ToolResult {
+                    content, is_error, ..
+                } => Some((content.clone(), *is_error)),
                 _ => None,
             })
             .collect();
@@ -684,8 +787,11 @@ extrude Frame rect(L, -300mm, R, 300mm) z(0, 100mm)
 
     #[test]
     fn repair_fixes_conflict_in_two_rounds() {
-        let conflict = PUMP.replace("dim W L R", "dim W L R
-dim 500mm L C");
+        let conflict = PUMP.replace(
+            "dim W L R",
+            "dim W L R
+dim 500mm L C",
+        );
         let unknown = PUMP.replace("z(0, 100mm)", "z(0, Nope)");
         let (host, r) = repair_run(&[conflict, unknown, PUMP.to_string()], Default::default());
         assert_eq!(host.drafted, ["Pump"]);
@@ -693,14 +799,22 @@ dim 500mm L C");
         let (c0, d0) = refusal_of(&r[0].0).expect("a typed refusal");
         assert!(r[0].1 && c0 == "draft_invalid", "{}", r[0].0);
         assert_eq!(d0["findings"][0]["code"], "sketch_conflict");
-        assert!(d0["findings"][0]["excerpt"].as_array().is_some_and(|e| !e.is_empty()), "{d0}");
+        assert!(
+            d0["findings"][0]["excerpt"]
+                .as_array()
+                .is_some_and(|e| !e.is_empty()),
+            "{d0}"
+        );
         let (c1, d1) = refusal_of(&r[1].0).expect("a typed refusal");
         assert!(r[1].1 && c1 == "draft_invalid", "{}", r[1].0);
         assert_eq!(d1["findings"][0]["code"], "unknown_ref");
         assert_eq!(d1["repair"]["round"], 2);
         assert!(!r[2].1);
         // the reply carries lines around the finding, not the whole text again
-        assert!(!d0.to_string().contains("family Pump\nparam W"), "the whole text is not sent again");
+        assert!(
+            !d0.to_string().contains("family Pump\nparam W"),
+            "the whole text is not sent again"
+        );
     }
 
     #[test]
@@ -710,30 +824,55 @@ dim 500mm L C");
         assert!(host.drafted.is_empty());
         assert_eq!(refusal_of(&r[0].0).unwrap().0, "draft_invalid");
         let (c, d) = refusal_of(&r[1].0).expect("a typed refusal");
-        assert_eq!((c.as_str(), &d["repair_stopped"]), ("repair_stopped", &json!("same_findings")), "{}", r[1].0);
-        assert!(d["ask_the_person"].as_array().is_some_and(|a| !a.is_empty()), "{d}");
+        assert_eq!(
+            (c.as_str(), &d["repair_stopped"]),
+            ("repair_stopped", &json!("same_findings")),
+            "{}",
+            r[1].0
+        );
+        assert!(
+            d["ask_the_person"]
+                .as_array()
+                .is_some_and(|a| !a.is_empty()),
+            "{d}"
+        );
     }
 
     #[test]
     fn repair_stops_after_the_rounds() {
         let a = PUMP.replace("z(0, 100mm)", "z(0, Nope)");
         // the check stops at the first error: b fails in parsing, on another line than a
-        let b = PUMP.replace("z(0, 100mm)", "z(0, Nada)").replace("eq L C R", "eqq L C R");
+        let b = PUMP
+            .replace("z(0, 100mm)", "z(0, Nada)")
+            .replace("eq L C R", "eqq L C R");
         let c3 = PUMP.replace("rect(L,", "rect(Q,");
         let (_, r) = repair_run(&[a, b, c3], Default::default());
         assert_eq!(refusal_of(&r[0].0).unwrap().0, "draft_invalid");
         assert_eq!(refusal_of(&r[1].0).unwrap().0, "draft_invalid");
         let (c, d) = refusal_of(&r[2].0).expect("a typed refusal");
-        assert_eq!((c.as_str(), &d["repair_stopped"]), ("repair_stopped", &json!("rounds")), "{}", r[2].0);
+        assert_eq!(
+            (c.as_str(), &d["repair_stopped"]),
+            ("repair_stopped", &json!("rounds")),
+            "{}",
+            r[2].0
+        );
     }
 
     #[test]
     fn repair_respects_token_budget() {
-        let policy = crate::family_repair::RepairPolicy { max_tokens: 10, ..Default::default() };
+        let policy = crate::family_repair::RepairPolicy {
+            max_tokens: 10,
+            ..Default::default()
+        };
         let a = PUMP.replace("z(0, 100mm)", "z(0, Nope)");
         let (_, r) = repair_run(&[a], policy);
         let (c, d) = refusal_of(&r[0].0).expect("a typed refusal");
-        assert_eq!((c.as_str(), &d["repair_stopped"]), ("repair_stopped", &json!("token_budget")), "{}", r[0].0);
+        assert_eq!(
+            (c.as_str(), &d["repair_stopped"]),
+            ("repair_stopped", &json!("token_budget")),
+            "{}",
+            r[0].0
+        );
     }
 
     /// Every statement of the reference is one the parser knows (the reference is the parser's
@@ -741,7 +880,10 @@ dim 500mm L C");
     #[test]
     fn dsl_reference_matches_parser() {
         let md = crate::family_repair::DSL_REFERENCE;
-        for src in [include_str!("../../geom/src/component.rs"), include_str!("../../geom/src/component/ext.rs")] {
+        for src in [
+            include_str!("../../geom/src/component.rs"),
+            include_str!("../../geom/src/component/ext.rs"),
+        ] {
             for l in src.lines().take_while(|l| l.starts_with("//!")) {
                 let l = l.trim_start_matches("//!").trim_start_matches(' ');
                 assert!(md.contains(l), "the reference lacks: {l}");
@@ -764,9 +906,11 @@ dim 500mm L C");
             if h == "end" || h == "..." || h == "begin" {
                 continue;
             }
-            let e = ddc_geom::component::Family::parse(&format!("family X
+            let e = ddc_geom::component::Family::parse(&format!(
+                "family X
 {h} x
-"));
+"
+            ));
             let msg = e.err().map(|e| e.to_string()).unwrap_or_default();
             assert!(!msg.contains("unknown statement"), "{h}: {msg}");
         }

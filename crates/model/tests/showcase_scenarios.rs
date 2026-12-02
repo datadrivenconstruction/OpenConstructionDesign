@@ -8,8 +8,8 @@ mod showcase;
 
 use ddc_model::Model;
 use showcase::{
-    build, build_raw, count, dump, each, fresh, huge_level_n, remove_db, same, temp_file,
-    undo_all, valid, Keep, PROJECTS,
+    build, build_raw, count, dump, each, fresh, huge_level_n, remove_db, same, temp_file, undo_all,
+    valid, Keep, PROJECTS,
 };
 
 /// Saves `m`, reopens the file and checks content, model check and the bytes of a second save.
@@ -24,11 +24,18 @@ fn save_reopen(m: &Model, name: &str) -> Result<(), String> {
         same(&dump(&back, Keep::All), &dump(m, Keep::All), "reopened")?;
         valid(&back, "reopened")?;
         let cookie = |b: &[u8]| i64::from(u32::from_be_bytes([b[40], b[41], b[42], b[43]]));
-        let now: i64 = back.sql().query_row("PRAGMA schema_version", [], |r| r.get(0)).unwrap();
+        let now: i64 = back
+            .sql()
+            .query_row("PRAGMA schema_version", [], |r| r.get(0))
+            .unwrap();
         if now != cookie(&a) {
-            return Err(format!("opening changed the schema: cookie {} -> {now}", cookie(&a)));
+            return Err(format!(
+                "opening changed the schema: cookie {} -> {now}",
+                cookie(&a)
+            ));
         }
-        back.snapshot_to(&f2).map_err(|e| format!("save again: {e}"))?;
+        back.snapshot_to(&f2)
+            .map_err(|e| format!("save again: {e}"))?;
         drop(back);
         let mut b = std::fs::read(&f2).unwrap();
         // every save (VACUUM INTO) writes its source's schema cookie + 1, so a reopened file
@@ -37,8 +44,16 @@ fn save_reopen(m: &Model, name: &str) -> Result<(), String> {
             b[40..44].copy_from_slice(&a[40..44]);
         }
         if a != b {
-            let at = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
-            return Err(format!("saves differ: {} vs {} bytes, first at {at}", a.len(), b.len()));
+            let at = a
+                .iter()
+                .zip(&b)
+                .position(|(x, y)| x != y)
+                .unwrap_or(a.len().min(b.len()));
+            return Err(format!(
+                "saves differ: {} vs {} bytes, first at {at}",
+                a.len(),
+                b.len()
+            ));
         }
         Ok(())
     })();
@@ -55,7 +70,13 @@ fn every_project_passes_the_model_check() {
 
 #[test]
 fn every_project_builds_the_same_twice() {
-    each(|p, m| same(&dump(&build(p.name), Keep::All), &dump(&m, Keep::All), "second build"));
+    each(|p, m| {
+        same(
+            &dump(&build(p.name), Keep::All),
+            &dump(&m, Keep::All),
+            "second build",
+        )
+    });
 }
 
 #[test]
@@ -81,10 +102,23 @@ fn projects_hold_what_they_promise() {
     let office = build("office");
     assert_eq!(count(&office, "level"), 3);
     for t in [
-        "grid", "stair", "railing", "roof", "sheet", "viewport", "sheet_schedule", "comp",
-        "mep_run", "mep_system", "dim",
+        "grid",
+        "stair",
+        "railing",
+        "roof",
+        "sheet",
+        "viewport",
+        "sheet_schedule",
+        "comp",
+        "mep_run",
+        "mep_system",
+        "dim",
     ] {
-        let n = if showcase::has_table(&office, t) { count(&office, t) } else { 0 };
+        let n = if showcase::has_table(&office, t) {
+            count(&office, t)
+        } else {
+            0
+        };
         assert!(n > 0, "office has no {t}");
     }
     assert!(count(&office, "room") >= 27);
@@ -95,9 +129,11 @@ fn projects_hold_what_they_promise() {
     assert!(count(&res, "curtain_wall") >= 2);
     let cyr: i64 = res
         .sql()
-        .query_row("SELECT count(*) FROM room WHERE name GLOB '*[\u{430}-\u{44f}]*'", [], |r| {
-            r.get(0)
-        })
+        .query_row(
+            "SELECT count(*) FROM room WHERE name GLOB '*[\u{430}-\u{44f}]*'",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     assert!(cyr >= 8, "Cyrillic room names: {cyr}");
     let longest: i64 = res
@@ -169,7 +205,10 @@ fn reopen_adds_no_rows_to_a_project_without_material_rows() {
         if showcase::unmaterialized(&m).is_empty() {
             orphan_one_material(&m);
         }
-        assert!(!showcase::unmaterialized(&m).is_empty(), "{name} lacks no material row");
+        assert!(
+            !showcase::unmaterialized(&m).is_empty(),
+            "{name} lacks no material row"
+        );
         save_reopen(&m, name).unwrap();
     }
 }

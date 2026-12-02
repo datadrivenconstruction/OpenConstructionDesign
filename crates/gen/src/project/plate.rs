@@ -8,14 +8,20 @@
 //! neighbouring rooms share exact vertices and every room edge lies on a wall.
 
 use super::arrange::{Arrangement, P};
-use super::build::{bank_room, bank_rows, facing_depth, fit_stair, lift_inset, lift_row_full, lift_shaft, stair_band, stair_def};
+use super::build::{
+    bank_room, bank_rows, facing_depth, fit_stair, lift_inset, lift_row_full, lift_shaft,
+    stair_band, stair_def,
+};
 use super::footprint::{self, Region};
 use super::nav::area;
 use super::offset::{self, RingBand};
 use super::place::{self, Cap, Fixed, Side};
 use super::rules::rule;
 use super::tile::{mm, res_win, WinSize};
-use super::{names, slots, GProject, PRole, PRoof, PRoom, PStorey, Pin, ProjectSpec, RoofKind, RoomKind, RoomReq, Typology};
+use super::{
+    names, slots, GProject, PRole, PRoof, PRoom, PStorey, Pin, ProjectSpec, RoofKind, RoomKind,
+    RoomReq, Typology,
+};
 use crate::layout::DOOR_H;
 use crate::{GLayout, GOpening, GRoom, GShaft, GStair, GWall, GenError, WallRole};
 use ddc_geom::{v2, V2};
@@ -91,7 +97,10 @@ fn to_p(r: &[V2]) -> Vec<P> {
     r.iter().map(|p| (p.x, p.y)).collect()
 }
 fn rings(r: &Region) -> Vec<Vec<V2>> {
-    std::iter::once(&r.outer).chain(&r.holes).map(|x| to_v(x)).collect()
+    std::iter::once(&r.outer)
+        .chain(&r.holes)
+        .map(|x| to_v(x))
+        .collect()
 }
 
 /// A local frame: `x` along `u`, `y` along `n`, `n` to the left of `u`.
@@ -107,14 +116,22 @@ impl Frame {
     }
     fn at(&self, x: f64, y: f64) -> P {
         let n = self.n();
-        (self.o.0 + self.u.0 * x + n.0 * y, self.o.1 + self.u.1 * x + n.1 * y)
+        (
+            self.o.0 + self.u.0 * x + n.0 * y,
+            self.o.1 + self.u.1 * x + n.1 * y,
+        )
     }
     fn local(&self, p: P) -> (f64, f64) {
         let d = sub(p, self.o);
         (dot(d, self.u), dot(d, self.n()))
     }
     fn rect(&self, x0: f64, x1: f64, y0: f64, y1: f64) -> Vec<P> {
-        vec![self.at(x0, y0), self.at(x1, y0), self.at(x1, y1), self.at(x0, y1)]
+        vec![
+            self.at(x0, y0),
+            self.at(x1, y0),
+            self.at(x1, y1),
+            self.at(x0, y1),
+        ]
     }
 }
 
@@ -178,7 +195,14 @@ fn core_at(spec: &ProjectSpec, f: Frame, d: f64, pair: bool) -> Result<Core, Gen
     let shafts = places
         .iter()
         .map(|&(i, far)| {
-            let (x, y) = (x0 + pitch * f64::from(i), if far { d - lift_inset() - sy } else { lift_inset() });
+            let (x, y) = (
+                x0 + pitch * f64::from(i),
+                if far {
+                    d - lift_inset() - sy
+                } else {
+                    lift_inset()
+                },
+            );
             f.rect(x, x + sx, y, y + sy)
         })
         .collect();
@@ -196,7 +220,20 @@ fn core_at(spec: &ProjectSpec, f: Frame, d: f64, pair: bool) -> Result<Core, Gen
         (s2, h2)
     });
     let w = cells.last().map_or(sw, |c| c.1);
-    Ok(Core { f, w, d, cells, stair, hole, stair2, shafts, band: None, seat: vec![], sag: 0.0, end: None })
+    Ok(Core {
+        f,
+        w,
+        d,
+        cells,
+        stair,
+        hole,
+        stair2,
+        shafts,
+        band: None,
+        seat: vec![],
+        sag: 0.0,
+        end: None,
+    })
 }
 
 /// Whether the core of a plate of `plate_area` m2 takes a separated pair of stairs, by
@@ -215,7 +252,10 @@ fn core_pair(spec: &ProjectSpec, plate_area: f64) -> bool {
     };
     // small and low plates keep their one stair; a building of `fire.tall_storeys` storeys or more
     // with two exits' worth of people on a floor takes the pair
-    mode == 2 || super::fire::high_rise(spec) || (f64::from(spec.floors) >= rule("fire.tall_storeys") && plate_area / per_person > rule("egress.single_exit_people"))
+    mode == 2
+        || super::fire::high_rise(spec)
+        || (f64::from(spec.floors) >= rule("fire.tall_storeys")
+            && plate_area / per_person > rule("egress.single_exit_people"))
 }
 
 fn in_any(rs: &[Region], p: P) -> bool {
@@ -225,7 +265,9 @@ fn in_any(rs: &[Region], p: P) -> bool {
 /// Whether the `w` x `d` rectangle of `f` lies inside one piece of `zs`.
 fn fits(f: &Frame, w: f64, d: f64, zs: &[Region]) -> bool {
     let c = f.at(w / 2.0, d / 2.0);
-    let Some(z) = zs.iter().find(|z| offset::contains(z, c)) else { return false };
+    let Some(z) = zs.iter().find(|z| offset::contains(z, c)) else {
+        return false;
+    };
     let steps = |l: f64| ((l / 0.5).ceil() as usize).max(1);
     let (nw, nd) = (steps(w), steps(d));
     for i in 0..=nw {
@@ -240,10 +282,13 @@ fn fits(f: &Frame, w: f64, d: f64, zs: &[Region]) -> bool {
             return false;
         }
     }
-    std::iter::once(&z.outer).chain(&z.holes).flatten().all(|&q| {
-        let (x, y) = f.local(q);
-        !(x > 1e-6 && x < w - 1e-6 && y > 1e-6 && y < d - 1e-6)
-    })
+    std::iter::once(&z.outer)
+        .chain(&z.holes)
+        .flatten()
+        .all(|&q| {
+            let (x, y) = f.local(q);
+            !(x > 1e-6 && x < w - 1e-6 && y > 1e-6 && y < d - 1e-6)
+        })
 }
 
 /// The core in the interior of every floor, as near the middle of the ground plate as it
@@ -279,16 +324,29 @@ fn central(base: &Region, zs: &[Vec<Region>], w: f64, d: f64, target: P) -> Opti
         .collect();
     edges.sort_by(|a, b| b.0.total_cmp(&a.0));
     let mut dirs: Vec<f64> = vec![];
-    for a in edges.iter().map(|e| e.1).chain([0.0, std::f64::consts::FRAC_PI_2]) {
+    for a in edges
+        .iter()
+        .map(|e| e.1)
+        .chain([0.0, std::f64::consts::FRAC_PI_2])
+    {
         let a = a.rem_euclid(std::f64::consts::PI);
-        if dirs.len() < 6 && dirs.iter().all(|b| ((a - b).abs() - std::f64::consts::PI).abs() > 0.02 && (a - b).abs() > 0.02) {
+        if dirs.len() < 6
+            && dirs.iter().all(|b| {
+                ((a - b).abs() - std::f64::consts::PI).abs() > 0.02 && (a - b).abs() > 0.02
+            })
+        {
             dirs.push(a);
         }
     }
     let ((x0, y0), (x1, y1)) = z0
         .iter()
         .map(|z| footprint::bbox(&z.outer))
-        .reduce(|a, b| ((a.0 .0.min(b.0 .0), a.0 .1.min(b.0 .1)), (a.1 .0.max(b.1 .0), a.1 .1.max(b.1 .1))))?;
+        .reduce(|a, b| {
+            (
+                (a.0 .0.min(b.0 .0), a.0 .1.min(b.0 .1)),
+                (a.1 .0.max(b.1 .0), a.1 .1.max(b.1 .1)),
+            )
+        })?;
     let step = ((x1 - x0).hypot(y1 - y0) / 60.0).max(0.25);
     let mut best: Option<(f64, Frame)> = None;
     for &a in &dirs {
@@ -302,7 +360,10 @@ fn central(base: &Region, zs: &[Vec<Region>], w: f64, d: f64, target: P) -> Opti
                 let score = dist(c, target);
                 if best.as_ref().is_none_or(|b| score < b.0 - 1e-9) {
                     let f = Frame {
-                        o: (c.0 - u.0 * w / 2.0 - nn.0 * d / 2.0, c.1 - u.1 * w / 2.0 - nn.1 * d / 2.0),
+                        o: (
+                            c.0 - u.0 * w / 2.0 - nn.0 * d / 2.0,
+                            c.1 - u.1 * w / 2.0 - nn.1 * d / 2.0,
+                        ),
                         u,
                     };
                     if zs.iter().all(|z| fits(&f, w, d, z)) {
@@ -328,7 +389,10 @@ fn central(base: &Region, zs: &[Vec<Region>], w: f64, d: f64, target: P) -> Opti
             })
             .fold(0.0, f64::max)
     };
-    let back = Frame { o: f.at(w, d), u: (-f.u.0, -f.u.1) };
+    let back = Frame {
+        o: f.at(w, d),
+        u: (-f.u.0, -f.u.1),
+    };
     Some(if reach(&back) < reach(&f) { back } else { f })
 }
 
@@ -338,9 +402,19 @@ fn central(base: &Region, zs: &[Vec<Region>], w: f64, d: f64, target: P) -> Opti
 /// stretch it takes runs between cut positions round the rectangle. The flattest chord wins,
 /// then the one with the most cut room on both sides: on a straight facade, the middle of the
 /// longest side. `Ok(None)` when no chord holds the core.
-fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, pair: bool) -> Result<Option<Core>, GenError> {
+fn band_seat(
+    spec: &ProjectSpec,
+    base: &Region,
+    rb: &RingBand,
+    lp: &Lp,
+    d: f64,
+    pair: bool,
+) -> Result<Option<Core>, GenError> {
     let per = rb.perimeter;
-    let f0 = Frame { o: (0.0, 0.0), u: (1.0, 0.0) };
+    let f0 = Frame {
+        o: (0.0, 0.0),
+        u: (1.0, 0.0),
+    };
     let w0 = core_at(spec, f0, d, pair)?.w;
     let mut widths: Vec<(i64, Option<f64>)> = vec![];
     let mut width = |de: f64| {
@@ -398,10 +472,19 @@ fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, 
         Some(sag)
     };
     let spans = &lp.spans[0];
-    let span_of = |t: f64| spans.iter().copied().find(|(a, b)| t.rem_euclid(per) >= a - 1e-9 && t.rem_euclid(per) <= b + 1e-9);
+    let span_of = |t: f64| {
+        spans
+            .iter()
+            .copied()
+            .find(|(a, b)| t.rem_euclid(per) >= a - 1e-9 && t.rem_euclid(per) <= b + 1e-9)
+    };
     let ring0 = std::slice::from_ref(rb);
     let inner = offset::inset(base, d);
-    let mut starts: Vec<f64> = spans.iter().filter(|(a, b)| b - a >= w0).map(|(a, b)| (a + b - w0) / 2.0).collect();
+    let mut starts: Vec<f64> = spans
+        .iter()
+        .filter(|(a, b)| b - a >= w0)
+        .map(|(a, b)| (a + b - w0) / 2.0)
+        .collect();
     let n = (per / 0.25).ceil() as usize;
     starts.extend((0..n).map(|i| per * i as f64 / n as f64));
     let mut best: Option<((i64, f64), Core)> = None;
@@ -413,9 +496,16 @@ fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, 
             let Some(t1) = chord_end(t0, w) else { break };
             let (a, b) = (at(t0), at(t1));
             let l = dist(a, b).max(1e-9);
-            let f = Frame { o: a, u: ((b.0 - a.0) / l, (b.1 - a.1) / l) };
+            let f = Frame {
+                o: a,
+                u: ((b.0 - a.0) / l, (b.1 - a.1) / l),
+            };
             let Some(sag) = sag_of(t0, t1, &f) else { break };
-            let de = if sag <= 1e-9 { d } else { ((d - sag) * 1000.0).floor() / 1000.0 };
+            let de = if sag <= 1e-9 {
+                d
+            } else {
+                ((d - sag) * 1000.0).floor() / 1000.0
+            };
             let Some(wd) = width(de) else { break };
             if wd <= w + 1e-9 {
                 seat = Some((f, sag, de));
@@ -432,11 +522,15 @@ fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, 
         // every stair and lift cell opens on the corridor: the plate past its front, half a
         // corridor beyond the band, is the corridor's side of the inset and not another band
         // (a chord by a re-entrant corner faces the other wing's rooms)
-        let opens = core.cells.iter().filter(|c| matches!(c.2, RoomKind::Stair | RoomKind::Lift)).all(|c| {
-            let x = (c.0 + c.1) / 2.0;
-            let p = f.at(x, de + sag + spec.corridor / 2.0);
-            in_any(&inner, p)
-        });
+        let opens = core
+            .cells
+            .iter()
+            .filter(|c| matches!(c.2, RoomKind::Stair | RoomKind::Lift))
+            .all(|c| {
+                let x = (c.0 + c.1) / 2.0;
+                let p = f.at(x, de + sag + spec.corridor / 2.0);
+                in_any(&inner, p)
+            });
         if !opens {
             continue;
         }
@@ -458,7 +552,9 @@ fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, 
         }
         let mut ok = true;
         for &(p, front) in &pts {
-            let Some((_, t)) = station(ring0, p).filter(|_| offset::contains(base, p) && !(front && in_any(&inner, p))) else {
+            let Some((_, t)) = station(ring0, p)
+                .filter(|_| offset::contains(base, p) && !(front && in_any(&inner, p)))
+            else {
                 ok = false;
                 break;
             };
@@ -473,21 +569,36 @@ fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, 
         if !ok || ts1 - ts0 > core.w + 2.0 * d {
             continue;
         }
-        let (Some(s0), Some(s1)) = (lp.prev_ok(Strip::Full, ts0, &[]), lp.next_ok(Strip::Full, ts1, &[])) else { continue };
-        let (Some(a0), Some(a1)) = (span_of(s0), span_of(s1)) else { continue };
+        let (Some(s0), Some(s1)) = (
+            lp.prev_ok(Strip::Full, ts0, &[]),
+            lp.next_ok(Strip::Full, ts1, &[]),
+        ) else {
+            continue;
+        };
+        let (Some(a0), Some(a1)) = (span_of(s0), span_of(s1)) else {
+            continue;
+        };
         if ts0 - s0 > d || s1 - ts1 > d {
             continue;
         }
         let room = (s0.rem_euclid(per) - a0.0).min(a1.1 - s1.rem_euclid(per));
-        if best.as_ref().is_some_and(|b| key_sag == b.0 .0 && room < b.0 .1) {
+        if best
+            .as_ref()
+            .is_some_and(|b| key_sag == b.0 .0 && room < b.0 .1)
+        {
             continue;
         }
         // where each inner cell wall meets the band, as a loop position
         let mut seat = vec![s0];
         for cl in &core.cells[1..] {
             let p = f.at(cl.0, de / 2.0);
-            let t = station(ring0, p).map_or(t0 + cl.0, |(_, t)| t + per * ((tc - t) / per).round());
-            seat.push(if (t - (t0 + cl.0)).abs() < 1e-6 { t0 + cl.0 } else { t.clamp(s0, s1) });
+            let t =
+                station(ring0, p).map_or(t0 + cl.0, |(_, t)| t + per * ((tc - t) / per).round());
+            seat.push(if (t - (t0 + cl.0)).abs() < 1e-6 {
+                t0 + cl.0
+            } else {
+                t.clamp(s0, s1)
+            });
         }
         seat.push(s1);
         core.band = Some((s0, s1));
@@ -561,11 +672,19 @@ impl<'a> Lp<'a> {
                 let pieces = &all[i];
                 let last = pieces.len().saturating_sub(1);
                 for (j, &(a, b)) in pieces.iter().enumerate() {
-                    let base = if tight < 2 && corr && b - a >= 2.0 * run + MIN_ROOM_W { run } else { MARGIN };
+                    let base = if tight < 2 && corr && b - a >= 2.0 * run + MIN_ROOM_W {
+                        run
+                    } else {
+                        MARGIN
+                    };
                     // a facet too short to keep the run past its corner keeps the margin only
                     let holds = tight == 0 && b - a >= CORNER_RUN + base;
                     let m = |at: usize, on: bool, after: bool| {
-                        if on && holds && corner(at) && run_after(at) == after { base.max(CORNER_RUN) } else { base }
+                        if on && holds && corner(at) && run_after(at) == after {
+                            base.max(CORNER_RUN)
+                        } else {
+                            base
+                        }
                     };
                     let (a, b) = (a + m(i, j == 0, true), b - m((i + 1) % n, j == last, false));
                     if b >= a {
@@ -575,7 +694,12 @@ impl<'a> Lp<'a> {
             }
             v
         });
-        Lp { rb, spans, depth, cuts: vec![] }
+        Lp {
+            rb,
+            spans,
+            depth,
+            cuts: vec![],
+        }
     }
 
     fn p(&self) -> f64 {
@@ -709,7 +833,13 @@ enum Item {
 }
 
 fn public(kind: RoomKind, name: String, asked: Option<f64>) -> Unit {
-    Unit { kind, name, owner: PRole::Public, asked, grown: false }
+    Unit {
+        kind,
+        name,
+        owner: PRole::Public,
+        asked,
+        grown: false,
+    }
 }
 
 /// Lays the program of floor `k` along the facade loops.
@@ -726,7 +856,14 @@ impl Planner<'_> {
     }
 
     /// Fills `cur..end` of a loop with spare rooms, or grows the last room when it is short.
-    fn close(&mut self, lp: &mut Lp, ring: usize, cur: f64, end: f64, last: Option<usize>) -> Result<(), GenError> {
+    fn close(
+        &mut self,
+        lp: &mut Lp,
+        ring: usize,
+        cur: f64,
+        end: f64,
+        last: Option<usize>,
+    ) -> Result<(), GenError> {
         let left = end - cur;
         if left < 1e-6 {
             return Ok(());
@@ -735,7 +872,12 @@ impl Planner<'_> {
             if let Some(i) = last {
                 // every stretch that ended at the last cut now runs to the loop end
                 let edge = self.plan.zones[i].t1;
-                for z in self.plan.zones.iter_mut().filter(|z| z.ring == ring && (z.t1 - edge).abs() < 1e-9) {
+                for z in self
+                    .plan
+                    .zones
+                    .iter_mut()
+                    .filter(|z| z.ring == ring && (z.t1 - edge).abs() < 1e-9)
+                {
                     z.t1 = end;
                     if let Some(u) = self.plan.units.get_mut(z.room) {
                         u.grown = true;
@@ -762,7 +904,13 @@ impl Planner<'_> {
                 }
             };
             let r = self.plan.add(self.spare_unit());
-            self.plan.zones.push(Zone { room: r, ring, t0: a, t1: b, strip: Strip::Full });
+            self.plan.zones.push(Zone {
+                room: r,
+                ring,
+                t0: a,
+                t1: b,
+                strip: Strip::Full,
+            });
             lp.cuts.push(b);
             a = b;
         }
@@ -770,29 +918,57 @@ impl Planner<'_> {
     }
 
     /// One full-depth room of `area` (or `width` when the builder sizes it) from `cur`.
-    fn full(&mut self, lp: &mut Lp, ring: usize, cur: f64, end: f64, u: Unit, width: Option<f64>) -> Option<(f64, usize)> {
+    fn full(
+        &mut self,
+        lp: &mut Lp,
+        ring: usize,
+        cur: f64,
+        end: f64,
+        u: Unit,
+        width: Option<f64>,
+    ) -> Option<(f64, usize)> {
         let (t1, grown) = match (width, u.asked) {
             (Some(w), _) => (lp.next_ok(Strip::Full, cur + w, &[])?, false),
             (None, Some(a)) => {
                 let t = lp.solve(Strip::Full, cur, a, end)?;
                 let t = t.max(cur + MIN_ROOM_W);
                 let ok = lp.next_ok(Strip::Full, t, &[])?;
-                (ok, ok > t + 1e-6 || lp.area(Strip::Full, cur, ok) > a * 1.0001)
+                (
+                    ok,
+                    ok > t + 1e-6 || lp.area(Strip::Full, cur, ok) > a * 1.0001,
+                )
             }
             (None, None) => return None,
         };
         if t1 > end + 1e-9 {
             return None;
         }
-        let r = self.plan.add(Unit { grown: u.grown || grown, ..u });
-        self.plan.zones.push(Zone { room: r, ring, t0: cur, t1, strip: Strip::Full });
+        let r = self.plan.add(Unit {
+            grown: u.grown || grown,
+            ..u
+        });
+        self.plan.zones.push(Zone {
+            room: r,
+            ring,
+            t0: cur,
+            t1,
+            strip: Strip::Full,
+        });
         lp.cuts.push(t1);
         Some((t1, self.plan.zones.len() - 1))
     }
 
     /// Small rooms tucked behind the front of a host room, the host reaching the corridor
     /// past them.
-    fn hosted(&mut self, lp: &mut Lp, ring: usize, cur: f64, end: f64, tucks: &[Unit], host: Unit) -> Option<(f64, usize)> {
+    fn hosted(
+        &mut self,
+        lp: &mut Lp,
+        ring: usize,
+        cur: f64,
+        end: f64,
+        tucks: &[Unit],
+        host: Unit,
+    ) -> Option<(f64, usize)> {
         let a_host = host.asked?;
         let mut more = vec![];
         let mut x = cur;
@@ -818,20 +994,51 @@ impl Planner<'_> {
             return None;
         }
         let grown = lp.area(Strip::Full, x, t1) + front > a_host * 1.0001;
-        let h = self.plan.add(Unit { grown: host.grown || grown, ..host });
-        self.plan.zones.push(Zone { room: h, ring, t0: cur, t1: x, strip: Strip::Front });
+        let h = self.plan.add(Unit {
+            grown: host.grown || grown,
+            ..host
+        });
+        self.plan.zones.push(Zone {
+            room: h,
+            ring,
+            t0: cur,
+            t1: x,
+            strip: Strip::Front,
+        });
         for (t, (a, b, g)) in tucks.iter().zip(placed) {
-            let r = self.plan.add(Unit { grown: t.grown || g, ..t.clone() });
-            self.plan.zones.push(Zone { room: r, ring, t0: a, t1: b, strip: Strip::Back });
+            let r = self.plan.add(Unit {
+                grown: t.grown || g,
+                ..t.clone()
+            });
+            self.plan.zones.push(Zone {
+                room: r,
+                ring,
+                t0: a,
+                t1: b,
+                strip: Strip::Back,
+            });
         }
-        self.plan.zones.push(Zone { room: h, ring, t0: x, t1, strip: Strip::Full });
+        self.plan.zones.push(Zone {
+            room: h,
+            ring,
+            t0: x,
+            t1,
+            strip: Strip::Full,
+        });
         lp.cuts.extend(more);
         lp.cuts.push(t1);
         Some((t1, self.plan.zones.len() - 1))
     }
 
     /// An apartment from `cur`: facade rooms in front, hall and wet rooms behind them.
-    fn flat(&mut self, lp: &mut Lp, ring: usize, cur: f64, end: f64, a: &super::ApartmentReq) -> Option<(f64, usize)> {
+    fn flat(
+        &mut self,
+        lp: &mut Lp,
+        ring: usize,
+        cur: f64,
+        end: f64,
+        a: &super::ApartmentReq,
+    ) -> Option<(f64, usize)> {
         let lang = self.spec.lang;
         let mut front: Vec<&RoomReq> = vec![];
         let mut back: Vec<&RoomReq> = vec![];
@@ -871,8 +1078,16 @@ impl Planner<'_> {
         for (i, r) in order.iter().enumerate() {
             let last = i + 1 == order.len();
             let e = lp.solve(Strip::Front, x, r.area, end)?.max(x + MIN_ROOM_W);
-            let ok = if last { lp.next_ok(Strip::Full, e, &cuts)? } else { lp.next_ok(Strip::Front, e, &cuts)? };
-            fronts.push((x, ok, ok > e + 1e-6 || lp.area(Strip::Front, x, ok) > r.area * 1.0001));
+            let ok = if last {
+                lp.next_ok(Strip::Full, e, &cuts)?
+            } else {
+                lp.next_ok(Strip::Front, e, &cuts)?
+            };
+            fronts.push((
+                x,
+                ok,
+                ok > e + 1e-6 || lp.area(Strip::Front, x, ok) > r.area * 1.0001,
+            ));
             cuts.push(ok);
             x = ok;
         }
@@ -892,19 +1107,48 @@ impl Planner<'_> {
                     let owner = PRole::Apartment(*self.next_apt);
                     let mut last_zone = 0;
                     for (r, (t0, t1, g)) in order.iter().zip(&fronts) {
-                        let id = self.plan.add(Unit { kind: r.kind, name: r.name.clone(), owner, asked: Some(r.area), grown: *g });
+                        let id = self.plan.add(Unit {
+                            kind: r.kind,
+                            name: r.name.clone(),
+                            owner,
+                            asked: Some(r.area),
+                            grown: *g,
+                        });
                         let strip = Strip::Front;
-                        self.plan.zones.push(Zone { room: id, ring, t0: *t0, t1: *t1, strip });
+                        self.plan.zones.push(Zone {
+                            room: id,
+                            ring,
+                            t0: *t0,
+                            t1: *t1,
+                            strip,
+                        });
                     }
                     for (kind, name, asked, t0, t1, g) in b {
-                        let id = self.plan.add(Unit { kind, name: if kind == RoomKind::Hall { hall_name.clone() } else { name }, owner, asked, grown: g });
-                        self.plan.zones.push(Zone { room: id, ring, t0, t1, strip: Strip::Back });
+                        let id = self.plan.add(Unit {
+                            kind,
+                            name: if kind == RoomKind::Hall {
+                                hall_name.clone()
+                            } else {
+                                name
+                            },
+                            owner,
+                            asked,
+                            grown: g,
+                        });
+                        self.plan.zones.push(Zone {
+                            room: id,
+                            ring,
+                            t0,
+                            t1,
+                            strip: Strip::Back,
+                        });
                         if (t1 - stop).abs() < 1e-9 {
                             last_zone = self.plan.zones.len() - 1;
                         }
                     }
                     lp.cuts.extend(fronts.iter().map(|f| f.1));
-                    lp.cuts.extend(self_cuts_back(&self.plan.zones, ring, cur, stop));
+                    lp.cuts
+                        .extend(self_cuts_back(&self.plan.zones, ring, cur, stop));
                     lp.cuts.sort_by(f64::total_cmp);
                     lp.cuts.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
                     return Some((stop, last_zone));
@@ -943,16 +1187,32 @@ impl Planner<'_> {
         if let Some(r) = first {
             let e = lp.solve(Strip::Back, cur, r.area, stop)?.max(cur + 1.25);
             let ok = lp.next_ok(Strip::Back, e, &cuts)?;
-            out.push((r.kind, r.name.clone(), Some(r.area), cur, ok, lp.area(Strip::Back, cur, ok) > r.area * 1.0001));
+            out.push((
+                r.kind,
+                r.name.clone(),
+                Some(r.area),
+                cur,
+                ok,
+                lp.area(Strip::Back, cur, ok) > r.area * 1.0001,
+            ));
             cuts.push(ok);
             h0 = ok;
         }
         let mut h1 = stop;
         let mut tail = None;
         if let Some(r) = second {
-            let s = lp.solve_back(Strip::Back, stop, r.area, h0)?.min(stop - 1.25);
+            let s = lp
+                .solve_back(Strip::Back, stop, r.area, h0)?
+                .min(stop - 1.25);
             let ok = lp.prev_ok(Strip::Back, s, &cuts)?;
-            tail = Some((r.kind, r.name.clone(), Some(r.area), ok, stop, lp.area(Strip::Back, ok, stop) > r.area * 1.0001));
+            tail = Some((
+                r.kind,
+                r.name.clone(),
+                Some(r.area),
+                ok,
+                stop,
+                lp.area(Strip::Back, ok, stop) > r.area * 1.0001,
+            ));
             h1 = ok;
         }
         if h1 - h0 < 1.5 {
@@ -974,7 +1234,15 @@ impl Planner<'_> {
     /// at an inner corner starts past it); the stretch it skips becomes spare rooms, or the
     /// last room grows over it, as at the loop end.
     #[allow(clippy::too_many_arguments)]
-    fn skip_to(&mut self, lp: &mut Lp, ring: usize, cur: f64, end: f64, last: Option<usize>, item: &Item) -> Option<(f64, usize)> {
+    fn skip_to(
+        &mut self,
+        lp: &mut Lp,
+        ring: usize,
+        cur: f64,
+        end: f64,
+        last: Option<usize>,
+        item: &Item,
+    ) -> Option<(f64, usize)> {
         let lang = self.spec.lang;
         let mut s = cur;
         for _ in 0..200 {
@@ -987,10 +1255,21 @@ impl Planner<'_> {
             }
             let placed = match item {
                 Item::Entrance => {
-                    let u = public(RoomKind::Lobby, names::kind_name(RoomKind::Lobby, lang).to_string(), None);
+                    let u = public(
+                        RoomKind::Lobby,
+                        names::kind_name(RoomKind::Lobby, lang).to_string(),
+                        None,
+                    );
                     self.full(lp, ring, s, end, u, Some(ENTRANCE_W))
                 }
-                Item::Room(r) => self.full(lp, ring, s, end, public(r.kind, r.name.clone(), Some(r.area)), None),
+                Item::Room(r) => self.full(
+                    lp,
+                    ring,
+                    s,
+                    end,
+                    public(r.kind, r.name.clone(), Some(r.area)),
+                    None,
+                ),
                 Item::Flat(a) => self.flat(lp, ring, s, end, a),
             };
             if let Some(p) = placed {
@@ -1008,14 +1287,21 @@ impl Planner<'_> {
 fn self_cuts_back(zones: &[Zone], ring: usize, cur: f64, stop: f64) -> Vec<f64> {
     zones
         .iter()
-        .filter(|z| z.ring == ring && z.strip == Strip::Back && z.t0 >= cur - 1e-9 && z.t1 <= stop + 1e-9)
+        .filter(|z| {
+            z.ring == ring && z.strip == Strip::Back && z.t0 >= cur - 1e-9 && z.t1 <= stop + 1e-9
+        })
         .flat_map(|z| [z.t0, z.t1])
         .collect()
 }
 
 /// Loop start of a ring: the first full-depth cut on its longest edge.
 fn loop_start(lp: &Lp) -> Option<f64> {
-    let (i, _) = lp.rb.edges.iter().enumerate().max_by(|a, b| a.1.len.total_cmp(&b.1.len))?;
+    let (i, _) = lp
+        .rb
+        .edges
+        .iter()
+        .enumerate()
+        .max_by(|a, b| a.1.len.total_cmp(&b.1.len))?;
     lp.next_span(Strip::Full, lp.rb.start[i])
 }
 
@@ -1024,11 +1310,15 @@ fn loop_start(lp: &Lp) -> Option<f64> {
 /// queue that leaves the least area over its own takes the zone instead; the rest keep order.
 fn corner_fill(lp: &Lp, queue: &mut std::collections::VecDeque<Item>, cur: f64, end: f64) {
     let fit = |r: &RoomReq| -> Option<(f64, f64)> {
-        let t = lp.solve(Strip::Full, cur, r.area, end)?.max(cur + MIN_ROOM_W);
+        let t = lp
+            .solve(Strip::Full, cur, r.area, end)?
+            .max(cur + MIN_ROOM_W);
         let ok = lp.next_ok(Strip::Full, t, &[])?;
         (ok <= end + 1e-9).then(|| (ok - t, lp.area(Strip::Full, cur, ok) - r.area))
     };
-    let Some(Item::Room(r0)) = queue.front() else { return };
+    let Some(Item::Room(r0)) = queue.front() else {
+        return;
+    };
     let Some((jump, w0)) = fit(r0) else { return };
     if jump < MIN_ROOM_W {
         return;
@@ -1066,7 +1356,11 @@ fn plan_floor_with(
     if k == 0 {
         items.push(Item::Entrance);
     }
-    let periodic = if spec.traits.flats { spec.periodic_at(k) } else { None };
+    let periodic = if spec.traits.flats {
+        spec.periodic_at(k)
+    } else {
+        None
+    };
     if spec.traits.flats && periodic.is_none() {
         for a in &spec.apartments {
             for _ in 0..a.count {
@@ -1076,7 +1370,10 @@ fn plan_floor_with(
     } else {
         for r in periodic.unwrap_or_else(|| spec.storey_rooms(k)) {
             for _ in 0..r.count {
-                items.push(Item::Room(RoomReq { count: 1, ..r.clone() }));
+                items.push(Item::Room(RoomReq {
+                    count: 1,
+                    ..r.clone()
+                }));
             }
         }
     }
@@ -1085,8 +1382,15 @@ fn plan_floor_with(
     if !rooms.is_empty() {
         rooms.rotate_left(turn % rooms.len());
     }
-    let mut pl = Planner { spec, plan: FloorPlan::default(), next_apt };
-    let mut lps: Vec<Lp> = rbs.iter().map(|rb| Lp::with_runs(rb, d, df, tight)).collect();
+    let mut pl = Planner {
+        spec,
+        plan: FloorPlan::default(),
+        next_apt,
+    };
+    let mut lps: Vec<Lp> = rbs
+        .iter()
+        .map(|rb| Lp::with_runs(rb, d, df, tight))
+        .collect();
     let mut queue: std::collections::VecDeque<Item> = items.into();
     let es = core.and_then(|c| c.end.as_ref());
     let rings = lps.len();
@@ -1094,23 +1398,47 @@ fn plan_floor_with(
         let (start, end) = match (ring, core.and_then(|c| c.band.map(|b| (c, b)))) {
             (0, Some((c, (t0, t1)))) => {
                 for (i, &(x0, x1, kind)) in c.cells.iter().enumerate() {
-                    let (a, b) = c.seat.get(i).zip(c.seat.get(i + 1)).map_or((t0 + x0, t0 + x1), |(a, b)| (*a, *b));
-                    let r = pl.plan.add(public(kind, names::kind_name(kind, lang).to_string(), None));
-                    pl.plan.zones.push(Zone { room: r, ring: 0, t0: a, t1: b, strip: Strip::Full });
+                    let (a, b) = c
+                        .seat
+                        .get(i)
+                        .zip(c.seat.get(i + 1))
+                        .map_or((t0 + x0, t0 + x1), |(a, b)| (*a, *b));
+                    let r =
+                        pl.plan
+                            .add(public(kind, names::kind_name(kind, lang).to_string(), None));
+                    pl.plan.zones.push(Zone {
+                        room: r,
+                        ring: 0,
+                        t0: a,
+                        t1: b,
+                        strip: Strip::Full,
+                    });
                     lp.cuts.extend([a, b]);
                 }
                 (t1, t0 + lp.p())
             }
             (0, None) if es.is_some() => {
                 let e = es.unwrap();
-                let r = pl.plan.add(public(RoomKind::Stair, names::kind_name(RoomKind::Stair, lang).to_string(), None));
-                pl.plan.zones.push(Zone { room: r, ring: 0, t0: e.t0, t1: e.t1, strip: Strip::Full });
+                let r = pl.plan.add(public(
+                    RoomKind::Stair,
+                    names::kind_name(RoomKind::Stair, lang).to_string(),
+                    None,
+                ));
+                pl.plan.zones.push(Zone {
+                    room: r,
+                    ring: 0,
+                    t0: e.t0,
+                    t1: e.t1,
+                    strip: Strip::Full,
+                });
                 lp.cuts.extend([e.t0, e.t1]);
                 (e.t1, e.t0 + lp.p())
             }
             _ => {
                 let s = loop_start(lp).ok_or_else(|| {
-                    infeasible("the plate has no straight facade long enough for a room: enlarge it")
+                    infeasible(
+                        "the plate has no straight facade long enough for a room: enlarge it",
+                    )
                 })?;
                 lp.cuts.extend([s, s + lp.p()]);
                 (s, s + lp.p())
@@ -1126,12 +1454,18 @@ fn plan_floor_with(
             let Some(item) = queue.front() else { break };
             let placed = match item {
                 Item::Entrance => {
-                    let u = public(RoomKind::Lobby, names::kind_name(RoomKind::Lobby, lang).to_string(), None);
+                    let u = public(
+                        RoomKind::Lobby,
+                        names::kind_name(RoomKind::Lobby, lang).to_string(),
+                        None,
+                    );
                     pl.full(lp, ring, cur, end, u, Some(ENTRANCE_W))
                 }
                 Item::Room(r) => {
                     let u = public(r.kind, r.name.clone(), Some(r.area));
-                    let narrow = lp.solve(Strip::Full, cur, r.area, end).is_some_and(|t| t - cur < MIN_ROOM_W);
+                    let narrow = lp
+                        .solve(Strip::Full, cur, r.area, end)
+                        .is_some_and(|t| t - cur < MIN_ROOM_W);
                     if narrow && df >= 2.5 && d - df >= 1.2 {
                         tucks.push(u);
                         queue.pop_front();
@@ -1176,9 +1510,9 @@ fn plan_floor_with(
             };
             // on the last loop a stuck item would fail the floor: it takes the facade further on
             let placed = match placed {
-                None if tucks.is_empty() && ring + 1 == rings => {
-                    queue.front().and_then(|it| pl.skip_to(lp, ring, cur, end, last, it))
-                }
+                None if tucks.is_empty() && ring + 1 == rings => queue
+                    .front()
+                    .and_then(|it| pl.skip_to(lp, ring, cur, end, last, it)),
                 p => p,
             };
             match placed {
@@ -1193,7 +1527,10 @@ fn plan_floor_with(
         // small rooms left at the end of the program take full bays
         for s in std::mem::take(&mut tucks) {
             let (e, z) = pl.full(lp, ring, cur, end, s, None).ok_or_else(|| {
-                infeasible(format!("floor {}: the facade is too short for the program", k + 1))
+                infeasible(format!(
+                    "floor {}: the facade is too short for the program",
+                    k + 1
+                ))
             })?;
             cur = e;
             last = Some(z);
@@ -1207,7 +1544,12 @@ fn plan_floor_with(
             Item::Room(r) => format!("{} of {:.1} m2", r.name, r.area),
             Item::Flat(a) => format!("apartment {} of {} rooms", a.name, a.rooms.len()),
         };
-        let used: f64 = pl.plan.zones.iter().map(|z| lps[z.ring].area(z.strip, z.t0, z.t1)).sum();
+        let used: f64 = pl
+            .plan
+            .zones
+            .iter()
+            .map(|z| lps[z.ring].area(z.strip, z.t0, z.t1))
+            .sum();
         let bands: f64 = lps.iter().map(|lp| lp.area(Strip::Full, 0.0, lp.p())).sum();
         let left = queue.len();
         let facade: f64 = rbs.iter().map(|r| r.perimeter).sum();
@@ -1269,12 +1611,18 @@ impl Floor<'_> {
         if let Some((c, first)) = self.core.filter(|(c, _)| c.band.is_none()) {
             let (x, y) = c.f.local(p);
             if x > 0.0 && x < c.w && y > 0.0 && y < c.d {
-                let i = c.cells.iter().position(|cl| x < cl.1).unwrap_or(c.cells.len() - 1);
+                let i = c
+                    .cells
+                    .iter()
+                    .position(|cl| x < cl.1)
+                    .unwrap_or(c.cells.len() - 1);
                 return Some(Lab::Room(first + i));
             }
         }
         if !in_any(&self.id, p) {
-            let Some((ring, t)) = station(self.rbs, p) else { return Some(Lab::Lost) };
+            let Some((ring, t)) = station(self.rbs, p) else {
+                return Some(Lab::Lost);
+            };
             let back = in_any(&self.ifront, p);
             let per = self.rbs[ring].perimeter;
             let z = self.plan.zones.iter().find(|z| {
@@ -1290,13 +1638,20 @@ impl Floor<'_> {
             let room = |z: &Zone| match self.seat {
                 Some(c) if z.room < c.cells.len() => {
                     let x = c.f.local(p).0;
-                    c.cells.iter().position(|cl| x < cl.1).unwrap_or(c.cells.len() - 1)
+                    c.cells
+                        .iter()
+                        .position(|cl| x < cl.1)
+                        .unwrap_or(c.cells.len() - 1)
                 }
                 _ => z.room,
             };
             return Some(z.map_or(Lab::Lost, |z| Lab::Room(room(z))));
         }
-        if let Some((_, r)) = self.stores.iter().find(|(ring, _)| crate::check::inside(ring, p)) {
+        if let Some((_, r)) = self
+            .stores
+            .iter()
+            .find(|(ring, _)| crate::check::inside(ring, p))
+        {
             return Some(Lab::Room(*r));
         }
         let mut bits = 0u32;
@@ -1313,7 +1668,10 @@ impl Floor<'_> {
 /// at most `CHORD_SAG`, through `fixed` points on its rings: a room between two cuts then has
 /// one straight wall to the corridor, long enough for its door.
 fn chorded(r: &Region, fixed: &[P]) -> Region {
-    Region { outer: chord_ring(&r.outer, fixed), holes: r.holes.iter().map(|h| chord_ring(h, fixed)).collect() }
+    Region {
+        outer: chord_ring(&r.outer, fixed),
+        holes: r.holes.iter().map(|h| chord_ring(h, fixed)).collect(),
+    }
 }
 
 fn chord_ring(r0: &[P], fixed: &[P]) -> Vec<P> {
@@ -1356,20 +1714,27 @@ fn chord_ring(r0: &[P], fixed: &[P]) -> Vec<P> {
     if keep.len() < 2 {
         // a smooth loop: anchor it at a vertex and the one farthest from it
         let k0 = keep.first().copied().unwrap_or(0);
-        let far = (0..n).max_by(|&a, &b| dist(r[k0], r[a]).total_cmp(&dist(r[k0], r[b]))).unwrap_or((k0 + n / 2) % n);
+        let far = (0..n)
+            .max_by(|&a, &b| dist(r[k0], r[a]).total_cmp(&dist(r[k0], r[b])))
+            .unwrap_or((k0 + n / 2) % n);
         keep = vec![k0.min(far), k0.max(far)];
     }
     let mut out = vec![];
     for (j, &a) in keep.iter().enumerate() {
         let b = keep[(j + 1) % keep.len()];
-        let run: Vec<P> = (0..=(b + n - a - 1) % n + 1).map(|k| r[(a + k) % n]).collect();
+        let run: Vec<P> = (0..=(b + n - a - 1) % n + 1)
+            .map(|k| r[(a + k) % n])
+            .collect();
         let mut part = vec![run[0]];
         douglas(&run, &mut part);
         part.pop();
         out.extend(part);
     }
     let out = drop_stubs(out);
-    if out.len() < 3 || (footprint::signed_area(&out).abs() - footprint::signed_area(&r).abs()).abs() > 0.05 * footprint::signed_area(&r).abs() {
+    if out.len() < 3
+        || (footprint::signed_area(&out).abs() - footprint::signed_area(&r).abs()).abs()
+            > 0.05 * footprint::signed_area(&r).abs()
+    {
         return r0.to_vec();
     }
     out
@@ -1447,7 +1812,9 @@ fn cut_short(ar: &Arrangement, labels: &[Option<Lab>]) -> bool {
     let mut runs: std::collections::BTreeMap<usize, (f64, f64)> = Default::default();
     for c in chains(ar, labels) {
         let r = match c.l {
-            (Some(Lab::Room(i)), Some(Lab::Corr(_))) | (Some(Lab::Corr(_)), Some(Lab::Room(i))) => i,
+            (Some(Lab::Room(i)), Some(Lab::Corr(_))) | (Some(Lab::Corr(_)), Some(Lab::Room(i))) => {
+                i
+            }
             _ => continue,
         };
         let e = runs.entry(r).or_insert((0.0, 0.0));
@@ -1459,10 +1826,13 @@ fn cut_short(ar: &Arrangement, labels: &[Option<Lab>]) -> bool {
 
 /// Every corridor piece is one simple polygon.
 fn corridors_simple(ar: &Arrangement, labels: &[Option<Lab>]) -> bool {
-    let mut corrs: Vec<u32> = labels.iter().filter_map(|l| match l {
-        Some(Lab::Corr(b)) => Some(*b),
-        _ => None,
-    }).collect();
+    let mut corrs: Vec<u32> = labels
+        .iter()
+        .filter_map(|l| match l {
+            Some(Lab::Corr(b)) => Some(*b),
+            _ => None,
+        })
+        .collect();
     corrs.sort_unstable();
     corrs.dedup();
     corrs.iter().all(|&b| {
@@ -1549,7 +1919,11 @@ fn chains(ar: &Arrangement, labels: &[Option<Lab>]) -> Vec<Chain> {
                 if at[vx].len() != 2 {
                     break;
                 }
-                let f = if at[vx][0] == cur { at[vx][1] } else { at[vx][0] };
+                let f = if at[vx][0] == cur {
+                    at[vx][1]
+                } else {
+                    at[vx][0]
+                };
                 if done[f] || !same(cur, f) || cross(dir(cur), dir(f)).abs() > 1e-9 {
                     break;
                 }
@@ -1560,18 +1934,30 @@ fn chains(ar: &Arrangement, labels: &[Option<Lab>]) -> Vec<Chain> {
             }
             ends[side] = vx;
         }
-        out.push(Chain { a: ar.v[ends[0]], b: ar.v[ends[1]], l: key(e) });
+        out.push(Chain {
+            a: ar.v[ends[0]],
+            b: ar.v[ends[1]],
+            l: key(e),
+        });
     }
     out
 }
 
 fn wall_of(walls: &[GWall], a: P, b: P) -> Option<usize> {
-    walls
-        .iter()
-        .position(|w| crate::check::dist_to_seg(a, w.a, w.b) < 1e-6 && crate::check::dist_to_seg(b, w.a, w.b) < 1e-6)
+    walls.iter().position(|w| {
+        crate::check::dist_to_seg(a, w.a, w.b) < 1e-6
+            && crate::check::dist_to_seg(b, w.a, w.b) < 1e-6
+    })
 }
 
-fn put(l: &mut GLayout, c: &Chain, center: f64, width: f64, door: bool, win: WinSize) -> Option<()> {
+fn put(
+    l: &mut GLayout,
+    c: &Chain,
+    center: f64,
+    width: f64,
+    door: bool,
+    win: WinSize,
+) -> Option<()> {
     let wi = wall_of(&l.walls, c.a, c.b)?;
     let w = &l.walls[wi];
     let t = center / c.len();
@@ -1584,7 +1970,11 @@ fn put(l: &mut GLayout, c: &Chain, center: f64, width: f64, door: bool, win: Win
         if room >= c0 {
             let to = along.clamp(c0, room);
             // the shift must not run onto a neighbour on the same wall
-            let free = l.openings.iter().filter(|o| o.wall == wi).all(|o| to + width + 0.1 <= o.along || o.along + o.width + 0.1 <= to);
+            let free = l
+                .openings
+                .iter()
+                .filter(|o| o.wall == wi)
+                .all(|o| to + width + 0.1 <= o.along || o.along + o.width + 0.1 <= to);
             if free {
                 along = to;
             }
@@ -1604,8 +1994,20 @@ fn put(l: &mut GLayout, c: &Chain, center: f64, width: f64, door: bool, win: Win
     // stretch of the wall (the wall may run on past other rooms), or drop it
     let (ta, tb) = (dist(w.a, c.a), dist(w.a, c.b));
     along = free_slot(l, wi, along, width, (ta.min(tb), ta.max(tb)))?;
-    let (height, sill) = if door { (DOOR_H, 0.0) } else { (win.h, win.sill) };
-    l.openings.push(GOpening { wall: wi, along, door, width, height, sill, ty: None });
+    let (height, sill) = if door {
+        (DOOR_H, 0.0)
+    } else {
+        (win.h, win.sill)
+    };
+    l.openings.push(GOpening {
+        wall: wi,
+        along,
+        door,
+        width,
+        height,
+        sill,
+        ty: None,
+    });
     Some(())
 }
 
@@ -1613,12 +2015,29 @@ fn put(l: &mut GLayout, c: &Chain, center: f64, width: f64, door: bool, win: Win
 /// (positions along the wall) and keeps the end margin and the gap to every opening there.
 fn free_slot(l: &GLayout, wi: usize, along: f64, width: f64, span: (f64, f64)) -> Option<f64> {
     use crate::check::{OPEN_END, OPEN_GAP};
-    let (lo, hi) = (span.0.max(0.0) + OPEN_END, span.1.min(l.walls[wi].length()) - OPEN_END - width);
-    let near: Vec<(f64, f64)> = l.openings.iter().filter(|o| o.wall == wi).map(|o| (o.along, o.along + o.width)).collect();
-    let ok = |t: f64| t >= lo - 1e-9 && t <= hi + 1e-9 && near.iter().all(|&(a, b)| t + width + OPEN_GAP <= a + 1e-9 || b + OPEN_GAP <= t + 1e-9);
+    let (lo, hi) = (
+        span.0.max(0.0) + OPEN_END,
+        span.1.min(l.walls[wi].length()) - OPEN_END - width,
+    );
+    let near: Vec<(f64, f64)> = l
+        .openings
+        .iter()
+        .filter(|o| o.wall == wi)
+        .map(|o| (o.along, o.along + o.width))
+        .collect();
+    let ok = |t: f64| {
+        t >= lo - 1e-9
+            && t <= hi + 1e-9
+            && near
+                .iter()
+                .all(|&(a, b)| t + width + OPEN_GAP <= a + 1e-9 || b + OPEN_GAP <= t + 1e-9)
+    };
     [along, along.clamp(lo, hi.max(lo))]
         .into_iter()
-        .chain(near.iter().flat_map(|&(a, b)| [b + OPEN_GAP, a - OPEN_GAP - width]))
+        .chain(
+            near.iter()
+                .flat_map(|&(a, b)| [b + OPEN_GAP, a - OPEN_GAP - width]),
+        )
         .filter(|&t| ok(t))
         .min_by(|a, b| (a - along).abs().total_cmp(&(b - along).abs()))
 }
@@ -1634,8 +2053,15 @@ fn door(
     front: &dyn Fn(&Chain) -> bool,
 ) -> bool {
     let fit = |c: &&Chain| c.len() >= 0.8 + 2.0 * DOOR_CLEAR;
-    let mut ok: Vec<&Chain> = cs.iter().filter(|c| ys.iter().any(|&y| c.has(x, y))).collect();
-    ok.sort_by(|a, b| (front(b) && fit(b)).cmp(&(front(a) && fit(a))).then(b.len().total_cmp(&a.len())));
+    let mut ok: Vec<&Chain> = cs
+        .iter()
+        .filter(|c| ys.iter().any(|&y| c.has(x, y)))
+        .collect();
+    ok.sort_by(|a, b| {
+        (front(b) && fit(b))
+            .cmp(&(front(a) && fit(a)))
+            .then(b.len().total_cmp(&a.len()))
+    });
     // the best run may be full of openings already, or not one wall: the next run hosts it
     let mut tried = false;
     for c in ok {
@@ -1646,7 +2072,14 @@ fn door(
         let placed = if c.len() >= width + 2.0 * DOOR_CLEAR {
             put(l, c, c.len() / 2.0, width, true, win)
         } else if c.len() >= 0.8 + 2.0 * DOOR_CLEAR {
-            put(l, c, c.len() / 2.0, c.len() - 2.0 * DOOR_CLEAR - 0.05, true, win)
+            put(
+                l,
+                c,
+                c.len() / 2.0,
+                c.len() - 2.0 * DOOR_CLEAR - 0.05,
+                true,
+                win,
+            )
         } else {
             None
         };
@@ -1668,7 +2101,11 @@ fn windows(l: &mut GLayout, cs: &[Chain], x: Lab, area: f64, win: WinSize) -> bo
             break;
         }
         let len = c.len();
-        let mut ww = if len < win.w + 2.0 * WIN_CLEAR { 0.9 } else { win.w };
+        let mut ww = if len < win.w + 2.0 * WIN_CLEAR {
+            0.9
+        } else {
+            win.w
+        };
         let fit = ((len - 2.0 * WIN_CLEAR + WIN_GAP) / (ww + WIN_GAP)).floor() as i64;
         if fit < 1 {
             continue;
@@ -1678,7 +2115,10 @@ fn windows(l: &mut GLayout, cs: &[Chain], x: Lab, area: f64, win: WinSize) -> bo
         if k < need {
             let room = (len - 2.0 * WIN_CLEAR - (k - 1) as f64 * WIN_GAP) / k as f64;
             let wide = ((want - glazed) / (k as f64 * win.h) / 0.05).ceil() * 0.05;
-            ww = wide.min((room / 0.05).floor() * 0.05).min(MAX_WIN_W).max(ww);
+            ww = wide
+                .min((room / 0.05).floor() * 0.05)
+                .min(MAX_WIN_W)
+                .max(ww);
         }
         // a window the wall cannot take (a mitre, a door already there) leaves the others: the
         // next run makes up the glazing
@@ -1693,7 +2133,11 @@ fn windows(l: &mut GLayout, cs: &[Chain], x: Lab, area: f64, win: WinSize) -> bo
         return true;
     }
     // facets of a curve too short for a standard window: one narrow window on the longest
-    let Some(c) = cs.iter().filter(|c| c.has(Some(x), None)).max_by(|a, b| a.len().total_cmp(&b.len())) else {
+    let Some(c) = cs
+        .iter()
+        .filter(|c| c.has(Some(x), None))
+        .max_by(|a, b| a.len().total_cmp(&b.len()))
+    else {
         return false;
     };
     let ww = ((c.len() - 2.0 * NARROW_CLEAR).min(0.9) / 0.05).floor() * 0.05;
@@ -1704,7 +2148,9 @@ fn windows(l: &mut GLayout, cs: &[Chain], x: Lab, area: f64, win: WinSize) -> bo
 fn label_point(ring: &[P], probes: &[P]) -> P {
     let clear = |p: P| {
         let n = ring.len();
-        (0..n).map(|i| crate::check::dist_to_seg(p, ring[i], ring[(i + 1) % n])).fold(f64::MAX, f64::min)
+        (0..n)
+            .map(|i| crate::check::dist_to_seg(p, ring[i], ring[(i + 1) % n]))
+            .fold(f64::MAX, f64::min)
     };
     let c = footprint::centroid(ring);
     std::iter::once(c)
@@ -1720,7 +2166,13 @@ fn halves(r: &Region, o: P, dir: P) -> Vec<Region> {
     let big = 4.0 * ((x1 - x0).hypot(y1 - y0) + 10.0);
     let nn = (-dir.1, dir.0);
     let side = |s: f64| {
-        let f = Frame { o: (o.0 - dir.0 * big + nn.0 * s.min(0.0) * big, o.1 - dir.1 * big + nn.1 * s.min(0.0) * big), u: dir };
+        let f = Frame {
+            o: (
+                o.0 - dir.0 * big + nn.0 * s.min(0.0) * big,
+                o.1 - dir.1 * big + nn.1 * s.min(0.0) * big,
+            ),
+            u: dir,
+        };
         to_v(&f.rect(0.0, 2.0 * big, 0.0, big))
     };
     let mut out = vec![];
@@ -1728,7 +2180,10 @@ fn halves(r: &Region, o: P, dir: P) -> Vec<Region> {
         if let Some(ps) = ddc_geom::poly::subtract(&rings(r), &[side(s)]) {
             for (outer, holes) in ps {
                 if let Some(outer) = footprint::clean(&to_p(&outer), true) {
-                    let holes = holes.iter().filter_map(|h| footprint::clean(&to_p(h), false)).collect();
+                    let holes = holes
+                        .iter()
+                        .filter_map(|h| footprint::clean(&to_p(h), false))
+                        .collect();
                     out.push(Region { outer, holes });
                 }
             }
@@ -1752,7 +2207,14 @@ fn opened(r: &Region, w: f64) -> Vec<Region> {
         .filter_map(|z| {
             let o = offset::outset(z, w);
             let o = footprint::clean(&o.outer, true)?;
-            Some(Region { outer: if o.iter().all(|&q| near(q)) { o } else { r.outer.clone() }, holes: vec![] })
+            Some(Region {
+                outer: if o.iter().all(|&q| near(q)) {
+                    o
+                } else {
+                    r.outer.clone()
+                },
+                holes: vec![],
+            })
         })
         .collect()
 }
@@ -1761,7 +2223,12 @@ fn opened(r: &Region, w: f64) -> Vec<Region> {
 fn union_outer(a: &[P], b: &[P]) -> Vec<P> {
     let ((x0, y0), (x1, y1)) = footprint::bbox(&a.iter().chain(b).copied().collect::<Vec<_>>());
     let m = 10.0 + (x1 - x0).max(y1 - y0);
-    let big = vec![v2(x0 - m, y0 - m), v2(x1 + m, y0 - m), v2(x1 + m, y1 + m), v2(x0 - m, y1 + m)];
+    let big = vec![
+        v2(x0 - m, y0 - m),
+        v2(x1 + m, y0 - m),
+        v2(x1 + m, y1 + m),
+        v2(x0 - m, y1 + m),
+    ];
     ddc_geom::poly::subtract(&[big], &[to_v(a), to_v(b)])
         .into_iter()
         .flatten()
@@ -1780,14 +2247,21 @@ fn win_of(t: Typology) -> WinSize {
 }
 
 fn role(a: Option<Lab>, b: Option<Lab>, units: &[Unit]) -> Option<WallRole> {
-    let (Some(a), Some(b)) = (a, b) else { return Some(WallRole::Exterior) };
+    let (Some(a), Some(b)) = (a, b) else {
+        return Some(WallRole::Exterior);
+    };
     let unit = |l: Lab| match l {
         Lab::Room(i) => units.get(i),
         _ => None,
     };
     let core = |l: Lab| match l {
         Lab::Corr(_) | Lab::Lost => true,
-        Lab::Room(_) => unit(l).is_some_and(|u| matches!(u.kind, RoomKind::Stair | RoomKind::Lift | RoomKind::Corridor)),
+        Lab::Room(_) => unit(l).is_some_and(|u| {
+            matches!(
+                u.kind,
+                RoomKind::Stair | RoomKind::Lift | RoomKind::Corridor
+            )
+        }),
     };
     if core(a) || core(b) {
         return Some(WallRole::Corridor);
@@ -1826,7 +2300,11 @@ fn plate_band(spec: &ProjectSpec, regions: &[Region]) -> Result<f64, GenError> {
         return Ok(d0);
     }
     // a band shallower than the stair's never takes the core: narrowing stops there
-    let lo = if spec.has_stair() { lo.max(stair_band(spec)? as f64 / 1000.0) } else { lo };
+    let lo = if spec.has_stair() {
+        lo.max(stair_band(spec)? as f64 / 1000.0)
+    } else {
+        lo
+    };
     let mut d = ((d0 - NARROW_STEP) * 100.0).round() / 100.0;
     while d >= lo - 1e-9 {
         if holds(d) {
@@ -1843,7 +2321,13 @@ fn plate_band(spec: &ProjectSpec, regions: &[Region]) -> Result<f64, GenError> {
 
 /// A storey with door and corner runs kept at every cut; a program too long for that facade
 /// takes the cuts at the bare margin before the storey is refused.
-fn storey(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &mut u32) -> Result<PStorey, GenError> {
+fn storey(
+    sh: &Shared,
+    k: usize,
+    region: &Region,
+    slab: Vec<P>,
+    next_apt: &mut u32,
+) -> Result<PStorey, GenError> {
     let first = *next_apt;
     let mut r = storey_with(sh, k, region, slab.clone(), next_apt, 0, 0);
     for tight in 1..=2 {
@@ -1854,7 +2338,12 @@ fn storey(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &mut u
     if !TURNS.with(Cell::get) || sh.spec.traits.flats {
         return r;
     }
-    let n = sh.spec.storey_rooms(k).iter().map(|r| r.count as usize).sum::<usize>();
+    let n = sh
+        .spec
+        .storey_rooms(k)
+        .iter()
+        .map(|r| r.count as usize)
+        .sum::<usize>();
     for (turn, tight) in (1..n).flat_map(|turn| (0..=2).map(move |tight| (turn, tight))) {
         let Err(e) = r else { break };
         *next_apt = first;
@@ -1880,7 +2369,15 @@ pub(super) fn turning<T>(f: impl FnOnce() -> T) -> T {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &mut u32, tight: u8, turn: usize) -> Result<PStorey, GenError> {
+fn storey_with(
+    sh: &Shared,
+    k: usize,
+    region: &Region,
+    slab: Vec<P>,
+    next_apt: &mut u32,
+    tight: u8,
+    turn: usize,
+) -> Result<PStorey, GenError> {
     let spec = sh.spec;
     let (d, df, c) = (sh.d, sh.df, spec.corridor);
     let fl = k + 1;
@@ -1900,7 +2397,11 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
     let core_first = plan.units.len();
     if let Some(c) = central {
         for &(_, _, kind) in &c.cells {
-            plan.add(public(kind, names::kind_name(kind, spec.lang).to_string(), None));
+            plan.add(public(
+                kind,
+                names::kind_name(kind, spec.lang).to_string(),
+                None,
+            ));
         }
     }
     // store rooms in the dark interior, reached from the corridor round them
@@ -1908,27 +2409,44 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
     for z in offset::inset(region, d + c) {
         let mut cuts = vec![];
         if let Some(c) = central {
-            let reach = 4.0 * (footprint::bbox(&region.outer).1 .0 - footprint::bbox(&region.outer).0 .0).abs() + 100.0;
+            let reach = 4.0
+                * (footprint::bbox(&region.outer).1 .0 - footprint::bbox(&region.outer).0 .0).abs()
+                + 100.0;
             cuts.push(to_v(&c.f.rect(0.0, c.w, 0.0, c.d)));
             cuts.push(to_v(&c.f.rect(0.0, c.w, c.d - 1e-9, c.d + reach)));
         }
         let ps = if cuts.is_empty() {
-            vec![(to_v(&z.outer), z.holes.iter().map(|h| to_v(h)).collect::<Vec<_>>())]
+            vec![(
+                to_v(&z.outer),
+                z.holes.iter().map(|h| to_v(h)).collect::<Vec<_>>(),
+            )]
         } else {
             ddc_geom::poly::subtract(&rings(&z), &cuts).unwrap_or_default()
         };
         for (outer, holes) in ps {
-            let Some(outer) = footprint::clean(&to_p(&outer), true) else { continue };
+            let Some(outer) = footprint::clean(&to_p(&outer), true) else {
+                continue;
+            };
             if !holes.is_empty() {
                 continue;
             }
             // slivers thinner than a store, left where the core nearly meets the corridor line,
             // stay corridor instead of making walls a few centimetres long
-            for r in opened(&Region { outer, holes: vec![] }, STORE_W / 2.0) {
+            for r in opened(
+                &Region {
+                    outer,
+                    holes: vec![],
+                },
+                STORE_W / 2.0,
+            ) {
                 if footprint::region_area(&r) < STORE_AREA {
                     continue;
                 }
-                let u = plan.add(public(RoomKind::Storage, names::kind_name(RoomKind::Storage, spec.lang).to_string(), None));
+                let u = plan.add(public(
+                    RoomKind::Storage,
+                    names::kind_name(RoomKind::Storage, spec.lang).to_string(),
+                    None,
+                ));
                 stores.push((chord_ring(&r.outer, &[]), u));
             }
         }
@@ -1943,7 +2461,9 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
         let per = rbs[z.ring].perimeter;
         for t in [z.t0, z.t1] {
             let t = t.rem_euclid(per);
-            match cuts.iter_mut().find(|c| c.0 == z.ring && ((c.1 - t).abs() < 1e-9 || (per - (c.1 - t).abs()) < 1e-9)) {
+            match cuts.iter_mut().find(|c| {
+                c.0 == z.ring && ((c.1 - t).abs() < 1e-9 || (per - (c.1 - t).abs()) < 1e-9)
+            }) {
                 Some(c) => {
                     c.2 = c.2.min(h0);
                     c.3 = c.3.max(h1);
@@ -1974,7 +2494,10 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
         }
     }
     let ifront = if plan.zones.iter().any(|z| z.strip != Strip::Full) {
-        offset::inset(region, df).iter().map(|z| chorded(z, &at_depth(df))).collect()
+        offset::inset(region, df)
+            .iter()
+            .map(|z| chorded(z, &at_depth(df)))
+            .collect()
     } else {
         vec![]
     };
@@ -2010,7 +2533,12 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
     }
     let ((bx0, by0), (bx1, by1)) = footprint::bbox(&region.outer);
     let reach = (bx1 - bx0).hypot(by1 - by0) + 10.0;
-    let line = |o: P, dir: P| ((o.0 - dir.0 * reach, o.1 - dir.1 * reach), (o.0 + dir.0 * reach, o.1 + dir.1 * reach));
+    let line = |o: P, dir: P| {
+        (
+            (o.0 - dir.0 * reach, o.1 - dir.1 * reach),
+            (o.0 + dir.0 * reach, o.1 + dir.1 * reach),
+        )
+    };
     // the first splits tie every closed loop of lines to the rest: through the core and
     // through every courtyard
     let mut splits = vec![];
@@ -2022,7 +2550,12 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
         asked.push((mid, vec![c.f.u, c.f.n()]));
     }
     for hole in &region.holes {
-        splits.push(split_line(footprint::centroid(hole), &sh.dirs, &segs, reach));
+        splits.push(split_line(
+            footprint::centroid(hole),
+            &sh.dirs,
+            &segs,
+            reach,
+        ));
         asked.push((footprint::centroid(hole), sh.dirs.clone()));
     }
     let labs = |splits: &[(P, P)]| {
@@ -2032,25 +2565,45 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
         }
         let ar = Arrangement::new(&all);
         let seat = core.filter(|c| c.band.is_some());
-        let fl = Floor { region, id: id.clone(), ifront: ifront.clone(), rbs: &rbs, plan: &plan, core: central.map(|c| (c, core_first)), seat, stores: stores.clone(), splits: splits.to_vec() };
+        let fl = Floor {
+            region,
+            id: id.clone(),
+            ifront: ifront.clone(),
+            rbs: &rbs,
+            plan: &plan,
+            core: central.map(|c| (c, core_first)),
+            seat,
+            stores: stores.clone(),
+            splits: splits.to_vec(),
+        };
         let labels = ar.label(|p| fl.cls(p));
         (ar, labels)
     };
     let (mut ar, mut labels) = labs(&splits);
     // a corridor round an island is split until every corridor room is a simple polygon
     for _ in 0..6 {
-        let mut corrs: Vec<u32> = labels.iter().filter_map(|l| match l {
-            Some(Lab::Corr(b)) => Some(*b),
-            _ => None,
-        }).collect();
+        let mut corrs: Vec<u32> = labels
+            .iter()
+            .filter_map(|l| match l {
+                Some(Lab::Corr(b)) => Some(*b),
+                _ => None,
+            })
+            .collect();
         corrs.sort_unstable();
         corrs.dedup();
-        let island = corrs.iter().find_map(|&b| ar.region(&labels, Lab::Corr(b)).1.into_iter().next());
+        let island = corrs
+            .iter()
+            .find_map(|&b| ar.region(&labels, Lab::Corr(b)).1.into_iter().next());
         let Some(hole) = island else { break };
         if splits.len() >= 30 {
             break;
         }
-        splits.push(split_line(footprint::centroid(&hole), &sh.dirs, &segs, reach));
+        splits.push(split_line(
+            footprint::centroid(&hole),
+            &sh.dirs,
+            &segs,
+            reach,
+        ));
         asked.push((footprint::centroid(&hole), sh.dirs.clone()));
         (ar, labels) = labs(&splits);
     }
@@ -2090,14 +2643,22 @@ fn finish(
     let h = spec.storey_height(k);
     let fl = k + 1;
     if labels.contains(&Some(Lab::Lost)) {
-        return Err(infeasible(format!("floor {fl}: a piece of the facade band belongs to no room")));
+        return Err(infeasible(format!(
+            "floor {fl}: a piece of the facade band belongs to no room"
+        )));
     }
     // rooms: the program in order, then the corridors
-    let mut l = GLayout { height: h, ..GLayout::default() };
+    let mut l = GLayout {
+        height: h,
+        ..GLayout::default()
+    };
     let mut rooms: Vec<PRoom> = vec![];
     let mut labs_of: Vec<Lab> = vec![];
     let probes_of = |lab: Lab| -> Vec<P> {
-        (0..ar.faces.len()).filter(|&f| labels[f] == Some(lab)).map(|f| ar.probe(f)).collect()
+        (0..ar.faces.len())
+            .filter(|&f| labels[f] == Some(lab))
+            .map(|f| ar.probe(f))
+            .collect()
     };
     let mut public_no = 0;
     let mut per_apt: std::collections::BTreeMap<u32, u32> = Default::default();
@@ -2130,28 +2691,58 @@ fn finish(
             PRole::Apartment(a) => Some(a),
             PRole::Public => None,
         };
-        l.rooms.push(GRoom { name: u.name.clone(), apartment, point: label_point(&ring, &probes_of(Lab::Room(i))), polygon: ring });
-        rooms.push(PRoom { kind: u.kind, number: number(u.owner), owner: u.owner, asked: u.asked, grown: u.grown });
+        l.rooms.push(GRoom {
+            name: u.name.clone(),
+            apartment,
+            point: label_point(&ring, &probes_of(Lab::Room(i))),
+            polygon: ring,
+        });
+        rooms.push(PRoom {
+            kind: u.kind,
+            number: number(u.owner),
+            owner: u.owner,
+            asked: u.asked,
+            grown: u.grown,
+        });
         labs_of.push(Lab::Room(i));
     }
-    let mut corrs: Vec<u32> = labels.iter().filter_map(|l| match l {
-        Some(Lab::Corr(b)) => Some(*b),
-        _ => None,
-    }).collect();
+    let mut corrs: Vec<u32> = labels
+        .iter()
+        .filter_map(|l| match l {
+            Some(Lab::Corr(b)) => Some(*b),
+            _ => None,
+        })
+        .collect();
     corrs.sort_unstable();
     corrs.dedup();
     let corr_name = names::kind_name(RoomKind::Corridor, spec.lang).to_string();
     for &b in &corrs {
         let (outs, holes) = ar.region(&labels, Lab::Corr(b));
         if !holes.is_empty() {
-            return Err(infeasible(format!("floor {fl}: the corridor rings an island it cannot split")));
+            return Err(infeasible(format!(
+                "floor {fl}: the corridor rings an island it cannot split"
+            )));
         }
         if outs.len() != 1 {
-            return Err(infeasible(format!("floor {fl}: a corridor came out in {} pieces", outs.len())));
+            return Err(infeasible(format!(
+                "floor {fl}: a corridor came out in {} pieces",
+                outs.len()
+            )));
         }
         let ring = outs[0].clone();
-        l.rooms.push(GRoom { name: corr_name.clone(), apartment: None, point: label_point(&ring, &probes_of(Lab::Corr(b))), polygon: ring });
-        rooms.push(PRoom { kind: RoomKind::Corridor, number: number(PRole::Public), owner: PRole::Public, asked: None, grown: false });
+        l.rooms.push(GRoom {
+            name: corr_name.clone(),
+            apartment: None,
+            point: label_point(&ring, &probes_of(Lab::Corr(b))),
+            polygon: ring,
+        });
+        rooms.push(PRoom {
+            kind: RoomKind::Corridor,
+            number: number(PRole::Public),
+            owner: PRole::Public,
+            asked: None,
+            grown: false,
+        });
         labs_of.push(Lab::Corr(b));
     }
     // walls
@@ -2161,11 +2752,19 @@ fn finish(
     // doors and windows
     let cs = chains(&ar, &labels);
     let corr_labs: Vec<Option<Lab>> = corrs.iter().map(|&b| Some(Lab::Corr(b))).collect();
-    let hall_of = |a: u32| units.iter().position(|u| u.owner == PRole::Apartment(a) && u.kind == RoomKind::Hall);
+    let hall_of = |a: u32| {
+        units
+            .iter()
+            .position(|u| u.owner == PRole::Apartment(a) && u.kind == RoomKind::Hall)
+    };
     let win = sh.win;
     // the entrance: every lobby the builder added, else the first lobby the brief asked for
     let lobby = |u: &Unit| u.kind == RoomKind::Lobby;
-    let asked_entrance = if units.iter().any(|u| lobby(u) && u.asked.is_none()) { None } else { units.iter().position(lobby) };
+    let asked_entrance = if units.iter().any(|u| lobby(u) && u.asked.is_none()) {
+        None
+    } else {
+        units.iter().position(lobby)
+    };
     for (i, u) in units.iter().enumerate() {
         let me = Some(Lab::Room(i));
         let width = door_width(u.kind);
@@ -2182,7 +2781,8 @@ fn finish(
             Some(c) if matches!(u.kind, RoomKind::Stair | RoomKind::Lift) => {
                 let on = |q: P| {
                     let y = c.f.local(q).1;
-                    (y - c.d).abs() < 1e-6 || (c.band.is_some() && y > c.d && y <= c.d + c.sag + 2e-3)
+                    (y - c.d).abs() < 1e-6
+                        || (c.band.is_some() && y > c.d && y <= c.d + c.sag + 2e-3)
                 };
                 on(ch.a) && on(ch.b)
             }
@@ -2190,20 +2790,44 @@ fn finish(
         };
         // a public room cut off from the corridor opens onto the lobby or hall beside it, one
         // that itself reaches the corridor or, on the ground floor, the street
-        let reaches = |j: usize| cs.iter().any(|c| corr_labs.iter().any(|&y| c.has(Some(Lab::Room(j)), y)) || (k == 0 && c.has(Some(Lab::Room(j)), None)));
-        let via: Vec<Option<Lab>> = if u.owner == PRole::Public && !matches!(u.kind, RoomKind::Stair | RoomKind::Lift) {
-            units.iter().enumerate().filter(|(j, v)| *j != i && v.owner == PRole::Public && v.kind.circulation() && reaches(*j)).map(|(j, _)| Some(Lab::Room(j))).collect()
-        } else {
-            vec![]
+        let reaches = |j: usize| {
+            cs.iter().any(|c| {
+                corr_labs.iter().any(|&y| c.has(Some(Lab::Room(j)), y))
+                    || (k == 0 && c.has(Some(Lab::Room(j)), None))
+            })
         };
-        if !door(&mut l, &cs, me, &to, width, win, &front) && (via.is_empty() || !door(&mut l, &cs, me, &via, width, win, &front)) {
+        let via: Vec<Option<Lab>> =
+            if u.owner == PRole::Public && !matches!(u.kind, RoomKind::Stair | RoomKind::Lift) {
+                units
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, v)| {
+                        *j != i && v.owner == PRole::Public && v.kind.circulation() && reaches(*j)
+                    })
+                    .map(|(j, _)| Some(Lab::Room(j)))
+                    .collect()
+            } else {
+                vec![]
+            };
+        if !door(&mut l, &cs, me, &to, width, win, &front)
+            && (via.is_empty() || !door(&mut l, &cs, me, &via, width, win, &front))
+        {
             // the why names the runs the room shares with its way out against what a door takes
             let runs: Vec<String> = cs
                 .iter()
                 .filter(|c| to.iter().chain(&via).any(|&y| c.has(me, y)))
                 .map(|c| {
-                    let walled = if wall_of(&l.walls, c.a, c.b).is_some() { "" } else { " unwalled" };
-                    format!("{:.2}{}{}", c.len(), walled, if front(c) { "" } else { " off-front" })
+                    let walled = if wall_of(&l.walls, c.a, c.b).is_some() {
+                        ""
+                    } else {
+                        " unwalled"
+                    };
+                    format!(
+                        "{:.2}{}{}",
+                        c.len(),
+                        walled,
+                        if front(c) { "" } else { " off-front" }
+                    )
                 })
                 .collect();
             return Err(infeasible(format!(
@@ -2214,31 +2838,61 @@ fn finish(
                 0.8 + 2.0 * DOOR_CLEAR
             )));
         }
-        if k == 0 && u.kind == RoomKind::Lobby && u.asked.is_none() && !door(&mut l, &cs, me, &[None], 1.2, win, &|_| true) {
-            return Err(infeasible(format!("floor {fl}: the entrance has no facade for its door")));
+        if k == 0
+            && u.kind == RoomKind::Lobby
+            && u.asked.is_none()
+            && !door(&mut l, &cs, me, &[None], 1.2, win, &|_| true)
+        {
+            return Err(infeasible(format!(
+                "floor {fl}: the entrance has no facade for its door"
+            )));
         }
         // an asked lobby standing in for the entrance takes its outer door where it has a facade
         if k == 0 && asked_entrance == Some(i) {
             door(&mut l, &cs, me, &[None], 1.2, win, &|_| true);
         }
         // a stair on the facade opens outside on the ground floor: its own way out, not the lobby's
-        if k == 0 && u.kind == RoomKind::Stair && cs.iter().any(|c| c.has(me, None)) && !door(&mut l, &cs, me, &[None], 1.2, win, &|_| true) {
-            return Err(infeasible(format!("floor {fl}: stair {} on the facade has no wall long enough for its outside door", u.name)));
+        if k == 0
+            && u.kind == RoomKind::Stair
+            && cs.iter().any(|c| c.has(me, None))
+            && !door(&mut l, &cs, me, &[None], 1.2, win, &|_| true)
+        {
+            return Err(infeasible(format!(
+                "floor {fl}: stair {} on the facade has no wall long enough for its outside door",
+                u.name
+            )));
         }
         if u.kind.habitable() {
             let ri = labs_of.iter().position(|x| *x == Lab::Room(i)).unwrap_or(0);
             let area = footprint::signed_area(&l.rooms[ri].polygon).abs();
             if !windows(&mut l, &cs, Lab::Room(i), area, win) {
-                return Err(infeasible(format!("floor {fl}: habitable room {} has no facade for a window", u.name)));
+                return Err(infeasible(format!(
+                    "floor {fl}: habitable room {} has no facade for a window",
+                    u.name
+                )));
             }
         }
     }
     // corridor pieces open into each other
     for (i, &a) in corrs.iter().enumerate() {
         for &b in &corrs[i + 1..] {
-            let touch = cs.iter().any(|ch| ch.has(Some(Lab::Corr(a)), Some(Lab::Corr(b))));
-            if touch && !door(&mut l, &cs, Some(Lab::Corr(a)), &[Some(Lab::Corr(b))], 1.2, win, &|_| true) {
-                return Err(infeasible(format!("floor {fl}: two corridor parts share no wall long enough for a door")));
+            let touch = cs
+                .iter()
+                .any(|ch| ch.has(Some(Lab::Corr(a)), Some(Lab::Corr(b))));
+            if touch
+                && !door(
+                    &mut l,
+                    &cs,
+                    Some(Lab::Corr(a)),
+                    &[Some(Lab::Corr(b))],
+                    1.2,
+                    win,
+                    &|_| true,
+                )
+            {
+                return Err(infeasible(format!(
+                    "floor {fl}: two corridor parts share no wall long enough for a door"
+                )));
             }
         }
     }
@@ -2257,13 +2911,17 @@ fn finish(
         }
         if k + 1 < n || super::fire::stairs_to_roof(spec) {
             // each storey's stairs rise its own height
-            let own = |s: &crate::GStair| crate::GStair { height: h, ..s.clone() };
+            let own = |s: &crate::GStair| crate::GStair {
+                height: h,
+                ..s.clone()
+            };
             l.stairs.push(own(&c.stair));
             l.stairs.extend(c.stair2.iter().map(|s| own(&s.0)));
             l.stairs.extend(c.end.iter().map(|e| own(&e.stair)));
         }
         for s in &c.shafts {
-            l.shafts.push(GShaft::new(s.clone(), crate::ShaftKind::Lift));
+            l.shafts
+                .push(GShaft::new(s.clone(), crate::ShaftKind::Lift));
         }
     }
     let caps = [
@@ -2273,7 +2931,9 @@ fn finish(
     ];
     for (have, cap, what) in caps {
         if have > cap as usize {
-            return Err(infeasible(format!("{have} {what} on floor {fl}; at most {cap}: split the building")));
+            return Err(infeasible(format!(
+                "{have} {what} on floor {fl}; at most {cap}: split the building"
+            )));
         }
     }
     crate::check::validate_layout(&l).map_err(|e| infeasible(format!("floor {fl}: {e}")))?;
@@ -2296,7 +2956,9 @@ fn roofs(spec: &ProjectSpec, top: &Region, dirs: &[P]) -> Vec<PRoof> {
     let mut work = vec![top.clone()];
     let mut lines: Vec<(P, P)> = vec![];
     for _ in 0..32 {
-        let Some(i) = work.iter().position(|r| !r.holes.is_empty()) else { break };
+        let Some(i) = work.iter().position(|r| !r.holes.is_empty()) else {
+            break;
+        };
         let r = work.remove(i);
         let c = footprint::centroid(&r.holes[0]);
         let dir = dirs.first().copied().unwrap_or((1.0, 0.0));
@@ -2304,7 +2966,11 @@ fn roofs(spec: &ProjectSpec, top: &Region, dirs: &[P]) -> Vec<PRoof> {
         work.extend(halves(&r, c, dir));
     }
     let pitched = spec.roof == RoofKind::Pitched;
-    let slope = if pitched { spec.roof_slope } else { super::FLAT_FALL_DEG };
+    let slope = if pitched {
+        spec.roof_slope
+    } else {
+        super::FLAT_FALL_DEG
+    };
     work.into_iter()
         .filter(|r| r.holes.is_empty())
         .map(|r| {
@@ -2312,7 +2978,9 @@ fn roofs(spec: &ProjectSpec, top: &Region, dirs: &[P]) -> Vec<PRoof> {
             let n = ring.len();
             let on_split = |i: usize| {
                 let (a, b) = (ring[i], ring[(i + 1) % n]);
-                lines.iter().any(|(o, dir)| cross(*dir, sub(a, *o)).abs() < 1e-6 && cross(*dir, sub(b, *o)).abs() < 1e-6)
+                lines.iter().any(|(o, dir)| {
+                    cross(*dir, sub(a, *o)).abs() < 1e-6 && cross(*dir, sub(b, *o)).abs() < 1e-6
+                })
             };
             let mut edges = match (pitched, spec.roof_form) {
                 (true, Some(form)) => footprint::edge_slopes(&ring, form, slope),
@@ -2331,7 +2999,11 @@ fn roofs(spec: &ProjectSpec, top: &Region, dirs: &[P]) -> Vec<PRoof> {
                 elevation: spec.building_height(),
                 ring,
                 slope,
-                overhang: if pitched { rule("massing.roof_overhang") } else { 0.0 },
+                overhang: if pitched {
+                    rule("massing.roof_overhang")
+                } else {
+                    0.0
+                },
                 edges,
                 vault: None,
                 lift: 0.0,
@@ -2343,9 +3015,15 @@ fn roofs(spec: &ProjectSpec, top: &Region, dirs: &[P]) -> Vec<PRoof> {
 
 /// Builds every storey of a plate brief and its roof, at the origin of the brief's plan.
 pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
-    let plate = spec.plate.as_ref().ok_or_else(|| infeasible("no footprint polygon"))?;
+    let plate = spec
+        .plate
+        .as_ref()
+        .ok_or_else(|| infeasible("no footprint polygon"))?;
     let n = spec.floors as usize;
-    let regions: Vec<Region> = (0..n).map(|k| plate.at(k)).collect::<Result<_, _>>().map_err(infeasible)?;
+    let regions: Vec<Region> = (0..n)
+        .map(|k| plate.at(k))
+        .collect::<Result<_, _>>()
+        .map_err(infeasible)?;
     let d = plate_band(spec, &regions)?;
     let c = spec.corridor;
     let df = if spec.traits.flats {
@@ -2374,22 +3052,42 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
     let dirs = vec![u0, (-u0.1, u0.0)];
     let core = if spec.has_stair() {
         let pair = core_pair(spec, area(&base.outer));
-        let f0 = Frame { o: (0.0, 0.0), u: (1.0, 0.0) };
+        let f0 = Frame {
+            o: (0.0, 0.0),
+            u: (1.0, 0.0),
+        };
         let ((bx0, by0), (bx1, by1)) = footprint::bbox(&base.outer);
         let diag = (bx1 - bx0).hypot(by1 - by0);
         // a pair in one core stands one core width apart: too close for the exit separation, so
         // the second stair goes to the plate perimeter and the core moves to the far side
         let mut end: Option<End> = None;
-        if pair && plate.uniform() && core_at(spec, f0, d, false)?.w < rule("egress.exit_separation") * diag {
+        if pair
+            && plate.uniform()
+            && core_at(spec, f0, d, false)?.w < rule("egress.exit_separation") * diag
+        {
             let rbs = offset::bands(base, d).map_err(infeasible)?;
             let lp = Lp::new(&rbs[0], d, df);
             let sw0 = end_stair(spec, f0, d)?.0;
-            if let Some(span) = lp.spans[0].iter().copied().filter(|(a, b)| b - a >= sw0).max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0))) {
+            if let Some(span) = lp.spans[0]
+                .iter()
+                .copied()
+                .filter(|(a, b)| b - a >= sw0)
+                .max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0)))
+            {
                 let (e, s) = rbs[0].locate(span.0);
                 let eb = &rbs[0].edges[e];
-                let f = Frame { o: eb.at(s, 0.0), u: eb.u };
+                let f = Frame {
+                    o: eb.at(s, 0.0),
+                    u: eb.u,
+                };
                 let (sw, stair, hole) = end_stair(spec, f, d)?;
-                end = Some(End { t0: span.0, t1: span.0 + sw, door: f.at(sw / 2.0, d), stair, hole });
+                end = Some(End {
+                    t0: span.0,
+                    t1: span.0 + sw,
+                    door: f.at(sw / 2.0, d),
+                    stair,
+                    hole,
+                });
             }
         }
         let pair_in = pair && end.is_none();
@@ -2406,7 +3104,11 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
         let zs: Vec<Vec<Region>> = regions.iter().map(|r| offset::inset(r, d + c)).collect();
         // a bank past one row's cars asks the interior core for the depth of two facing rows
         // and their lobby; one deep row where the interior has no room for it
-        let facing = if lift_row_full(spec) { facing_depth(spec) as f64 / 1000.0 } else { 0.0 };
+        let facing = if lift_row_full(spec) {
+            facing_depth(spec) as f64 / 1000.0
+        } else {
+            0.0
+        };
         let mut placed = None;
         for dc in [facing, d].into_iter().filter(|&x| x >= d) {
             let probe = core_at(spec, f0, dc, pair_in)?;
@@ -2444,13 +3146,20 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
                     probe.w,
                     probe.d,
                     probe.w.max(probe.d) + 2.0 * (d + c)
-                )))
+                )));
             }
         }
     } else {
         None
     };
-    let sh = Shared { spec, core: core.as_ref(), d, df, win: win_of(spec.typology), dirs: dirs.clone() };
+    let sh = Shared {
+        spec,
+        core: core.as_ref(),
+        d,
+        df,
+        win: win_of(spec.typology),
+        dirs: dirs.clone(),
+    };
     let mut next_apt = 0;
     let mut storeys = Vec::with_capacity(n);
     for (k, r) in regions.iter().enumerate() {
@@ -2511,7 +3220,13 @@ const MAX_GROW: usize = 40;
 pub(super) fn free_refusal(spec: &ProjectSpec) -> Option<&'static str> {
     // a pinned room of an apartment comes with its apartment's zone (see `Pins::flats`)
     let loose = spec.pins.as_ref().is_some_and(|p| {
-        p.rooms.iter().any(|r| r.owner != PRole::Public && !p.flats.iter().any(|z| z.storey == r.storey && z.owner == r.owner))
+        p.rooms.iter().any(|r| {
+            r.owner != PRole::Public
+                && !p
+                    .flats
+                    .iter()
+                    .any(|z| z.storey == r.storey && z.owner == r.owner)
+        })
     });
     if loose && has_flats(spec) {
         Some("a pinned apartment room has no pinned apartment zone: pin the room again")
@@ -2555,13 +3270,32 @@ fn flat_kinds(spec: &ProjectSpec, full: f64, ds: f64, c: f64) -> Result<Vec<Flat
     let module = rule("layout.module");
     let mut out = vec![];
     for a in &spec.apartments {
-        let rooms: Vec<(RoomKind, String, f64)> =
-            a.rooms.iter().flat_map(|r| (0..r.count).map(move |_| (r.kind, r.name.clone(), r.area))).collect();
-        let fr: Vec<place::FlatRoom> = rooms.iter().map(|r| place::FlatRoom { area: r.2, inner: r.0.inner() }).collect();
-        let w = place::flat_width(&fr, ds, MIN_ROOM_W, module)
-            .ok_or_else(|| infeasible(format!("free placement: apartment {} does not fit {ds:.1} m behind the corridor", a.name)))?;
+        let rooms: Vec<(RoomKind, String, f64)> = a
+            .rooms
+            .iter()
+            .flat_map(|r| (0..r.count).map(move |_| (r.kind, r.name.clone(), r.area)))
+            .collect();
+        let fr: Vec<place::FlatRoom> = rooms
+            .iter()
+            .map(|r| place::FlatRoom {
+                area: r.2,
+                inner: r.0.inner(),
+            })
+            .collect();
+        let w = place::flat_width(&fr, ds, MIN_ROOM_W, module).ok_or_else(|| {
+            infeasible(format!(
+                "free placement: apartment {} does not fit {ds:.1} m behind the corridor",
+                a.name
+            ))
+        })?;
         let cap = place::flat_cap(&fr, full, (ds, ds + c), MIN_ROOM_W, module);
-        out.push(FlatKind { rooms, fr, w, cap, count: a.count });
+        out.push(FlatKind {
+            rooms,
+            fr,
+            w,
+            cap,
+            count: a.count,
+        });
     }
     Ok(out)
 }
@@ -2581,7 +3315,12 @@ struct FreeFloor {
 
 /// Where an outline `b` stands on the free plan, fixed into `fixed` or `caps`: its `y` span.
 /// `None`: it closes no end and fills no side.
-fn stand(g: &FreeGeo, b: (P, P), fixed: &mut Vec<Fixed>, caps: &mut [Option<Cap>; 2]) -> Option<(f64, f64)> {
+fn stand(
+    g: &FreeGeo,
+    b: (P, P),
+    fixed: &mut Vec<Fixed>,
+    caps: &mut [Option<Cap>; 2],
+) -> Option<(f64, f64)> {
     let ((x0, y0), (x1, y1)) = b;
     let near = |p: f64, q: f64| (p - q).abs() < PIN_TOL;
     if near(y0, 0.0) && near(y1, g.full) {
@@ -2594,10 +3333,18 @@ fn stand(g: &FreeGeo, b: (P, P), fixed: &mut Vec<Fixed>, caps: &mut [Option<Cap>
         }
         Some((0.0, g.full))
     } else if near(y0, 0.0) && near(y1, g.ds) {
-        fixed.push(Fixed { side: Side::South, x0, x1 });
+        fixed.push(Fixed {
+            side: Side::South,
+            x0,
+            x1,
+        });
         Some((0.0, g.ds))
     } else if near(y0, g.ds + g.c) && near(y1, g.full) {
-        fixed.push(Fixed { side: Side::North, x0, x1 });
+        fixed.push(Fixed {
+            side: Side::North,
+            x0,
+            x1,
+        });
         Some((g.ds + g.c, g.full))
     } else {
         None
@@ -2617,9 +3364,16 @@ fn match_rooms(kind: &FlatKind, pins: &[Pin]) -> Option<Vec<(usize, usize)>> {
         let hit = (0..kind.rooms.len())
             .filter(|&i| {
                 let (kd, _, asked) = &kind.rooms[i];
-                !out.iter().any(|x| x.1 == i) && *kd == p.kind && a >= asked * (1.0 - AREA_MATCH) && a <= asked * (1.0 + AREA_MATCH) + grow
+                !out.iter().any(|x| x.1 == i)
+                    && *kd == p.kind
+                    && a >= asked * (1.0 - AREA_MATCH)
+                    && a <= asked * (1.0 + AREA_MATCH) + grow
             })
-            .min_by(|&i, &j| (a - kind.rooms[i].2).abs().total_cmp(&(a - kind.rooms[j].2).abs()));
+            .min_by(|&i, &j| {
+                (a - kind.rooms[i].2)
+                    .abs()
+                    .total_cmp(&(a - kind.rooms[j].2).abs())
+            });
         match hit {
             Some(i) => out.push((j, i)),
             None if p.kind == RoomKind::Storage => {}
@@ -2629,7 +3383,15 @@ fn match_rooms(kind: &FlatKind, pins: &[Pin]) -> Option<Vec<(usize, usize)>> {
     Some(out)
 }
 
-fn free_floor(spec: &ProjectSpec, k: usize, g: &FreeGeo, core: Option<&Core>, kinds: &[FlatKind], apt0: u32, budget: (usize, usize)) -> Result<FreeFloor, GenError> {
+fn free_floor(
+    spec: &ProjectSpec,
+    k: usize,
+    g: &FreeGeo,
+    core: Option<&Core>,
+    kinds: &[FlatKind],
+    apt0: u32,
+    budget: (usize, usize),
+) -> Result<FreeFloor, GenError> {
     let lang = spec.lang;
     let fl = k + 1;
     let mut units: Vec<Unit> = vec![];
@@ -2645,25 +3407,59 @@ fn free_floor(spec: &ProjectSpec, k: usize, g: &FreeGeo, core: Option<&Core>, ki
         // a lobby the brief asks for, wide enough for the entrance on either side, is the
         // entrance: a second one would only add circulation
         let side = g.ds.min(g.full - g.ds - g.c);
-        let lobby = spec.storey_rooms(k).iter().any(|r| r.kind == RoomKind::Lobby && r.area / side >= ENTRANCE_W);
+        let lobby = spec
+            .storey_rooms(k)
+            .iter()
+            .any(|r| r.kind == RoomKind::Lobby && r.area / side >= ENTRANCE_W);
         if k == 0 && !lobby {
-            units.push(public(RoomKind::Lobby, names::kind_name(RoomKind::Lobby, lang).to_string(), None));
+            units.push(public(
+                RoomKind::Lobby,
+                names::kind_name(RoomKind::Lobby, lang).to_string(),
+                None,
+            ));
             asks.push((0, Some(ENTRANCE_W)));
         }
     } else {
         // the entrance stands beside the core on every storey, so the storeys above lay out
         // the same and their wet rooms stack: a service room over the entrance
-        let x0 = if core.is_some() { g.core_x + core.map_or(0.0, |c| c.w) } else { g.core_x };
-        let kind = if k == 0 { RoomKind::Lobby } else { RoomKind::Technical };
+        let x0 = if core.is_some() {
+            g.core_x + core.map_or(0.0, |c| c.w)
+        } else {
+            g.core_x
+        };
+        let kind = if k == 0 {
+            RoomKind::Lobby
+        } else {
+            RoomKind::Technical
+        };
         units.push(public(kind, names::kind_name(kind, lang).to_string(), None));
-        fixed.push(Fixed { side: Side::South, x0, x1: x0 + ENTRANCE_W });
-        pinned.push((vec![(x0, 0.0), (x0 + ENTRANCE_W, 0.0), (x0 + ENTRANCE_W, g.ds), (x0, g.ds)], 0));
+        fixed.push(Fixed {
+            side: Side::South,
+            x0,
+            x1: x0 + ENTRANCE_W,
+        });
+        pinned.push((
+            vec![
+                (x0, 0.0),
+                (x0 + ENTRANCE_W, 0.0),
+                (x0 + ENTRANCE_W, g.ds),
+                (x0, g.ds),
+            ],
+            0,
+        ));
         // pinned apartments first: each zone stands fixed as an obstacle, keeps its number and
         // takes the place of one apartment of its type; the rest are laid out around them
         let mut skip = vec![0u32; kinds.len()];
         let mut taken: Vec<u32> = vec![];
-        for z in spec.pins.iter().flat_map(|p| &p.flats).filter(|z| z.storey == k) {
-            let PRole::Apartment(a) = z.owner else { continue };
+        for z in spec
+            .pins
+            .iter()
+            .flat_map(|p| &p.flats)
+            .filter(|z| z.storey == k)
+        {
+            let PRole::Apartment(a) = z.owner else {
+                continue;
+            };
             let rooms: Vec<Pin> = spec
                 .pins
                 .iter()
@@ -2681,8 +3477,20 @@ fn free_floor(spec: &ProjectSpec, k: usize, g: &FreeGeo, core: Option<&Core>, ki
                 infeasible(format!("floor {fl}: pinned apartment {a} does not stand on a side of the free plan: unpin it or keep the footprint"))
             })?;
             let hall = names::kind_name(RoomKind::Hall, lang).to_string();
-            units.push(Unit { kind: RoomKind::Hall, name: hall, owner: z.owner, asked: None, grown: false });
-            let zone = place::Rect { x0: b.0 .0, y0: ya, x1: b.1 .0, y1: yb, part: place::Part::Corridor };
+            units.push(Unit {
+                kind: RoomKind::Hall,
+                name: hall,
+                owner: z.owner,
+                asked: None,
+                grown: false,
+            });
+            let zone = place::Rect {
+                x0: b.0 .0,
+                y0: ya,
+                x1: b.1 .0,
+                y1: yb,
+                part: place::Part::Corridor,
+            };
             held.push((units.len() - 1, t, zone, rooms));
         }
         let mut n = apt0;
@@ -2694,7 +3502,13 @@ fn free_floor(spec: &ProjectSpec, k: usize, g: &FreeGeo, core: Option<&Core>, ki
                 }
                 let owner = PRole::Apartment(n);
                 let hall = names::kind_name(RoomKind::Hall, lang).to_string();
-                units.push(Unit { kind: RoomKind::Hall, name: hall, owner, asked: None, grown: false });
+                units.push(Unit {
+                    kind: RoomKind::Hall,
+                    name: hall,
+                    owner,
+                    asked: None,
+                    grown: false,
+                });
                 let u = units.len() - 1;
                 flats.push((u, t));
                 items.push(place::Item {
@@ -2717,8 +3531,18 @@ fn free_floor(spec: &ProjectSpec, k: usize, g: &FreeGeo, core: Option<&Core>, ki
             asks.push((units.len() - 1, None));
         }
     }
-    let zoned = |p: &Pin| spec.pins.iter().flat_map(|x| &x.flats).any(|z| z.storey == p.storey && z.owner == p.owner);
-    for pin in spec.pins.iter().flat_map(|p| &p.rooms).filter(|p| p.storey == k && !(!kinds.is_empty() && zoned(p))) {
+    let zoned = |p: &Pin| {
+        spec.pins
+            .iter()
+            .flat_map(|x| &x.flats)
+            .any(|z| z.storey == p.storey && z.owner == p.owner)
+    };
+    for pin in spec
+        .pins
+        .iter()
+        .flat_map(|p| &p.rooms)
+        .filter(|p| p.storey == k && !(!kinds.is_empty() && zoned(p)))
+    {
         let a = footprint::signed_area(&pin.polygon).abs();
         let off = || {
             infeasible(format!(
@@ -2733,7 +3557,11 @@ fn free_floor(spec: &ProjectSpec, k: usize, g: &FreeGeo, core: Option<&Core>, ki
         let (ya, yb) = stand(g, ((x0, y0), (x1, y1)), &mut fixed, &mut caps).ok_or_else(off)?;
         // the program room it stands for: the same kind at the asked area
         let hit = asks.iter().position(|&(u, w)| {
-            w.is_none() && units[u].kind == pin.kind && units[u].asked.is_some_and(|x| (x - a).abs() <= AREA_MATCH * x)
+            w.is_none()
+                && units[u].kind == pin.kind
+                && units[u]
+                    .asked
+                    .is_some_and(|x| (x - a).abs() <= AREA_MATCH * x)
         });
         let u = match hit {
             Some(j) => asks.remove(j).0,
@@ -2751,13 +3579,21 @@ fn free_floor(spec: &ProjectSpec, k: usize, g: &FreeGeo, core: Option<&Core>, ki
         for &(_, _, kind) in &c.cells {
             units.push(public(kind, names::kind_name(kind, lang).to_string(), None));
         }
-        fixed.push(Fixed { side: Side::South, x0: g.core_x, x1: g.core_x + c.w });
+        fixed.push(Fixed {
+            side: Side::South,
+            x0: g.core_x,
+            x1: g.core_x + c.w,
+        });
     }
     items.extend(asks.iter().map(|&(u, w)| place::Item {
         width: w,
         grows: w.is_none(),
         circ: units[u].kind.circulation(),
-        ..place::Item::room(u, units[u].asked.unwrap_or(w.unwrap_or(0.0) * g.ds), units[u].kind.inner())
+        ..place::Item::room(
+            u,
+            units[u].asked.unwrap_or(w.unwrap_or(0.0) * g.ds),
+            units[u].kind.inner(),
+        )
     }));
     let prob = place::Problem {
         w: g.w,
@@ -2773,7 +3609,14 @@ fn free_floor(spec: &ProjectSpec, k: usize, g: &FreeGeo, core: Option<&Core>, ki
         costs: place::Costs::ruled(),
         ms: rule("layout.search_ms"),
     };
-    Ok(FreeFloor { units, prob, pinned, core_first, flats, held })
+    Ok(FreeFloor {
+        units,
+        prob,
+        pinned,
+        core_first,
+        flats,
+        held,
+    })
 }
 
 /// The frame of an apartment zone: local `x` along its corridor edge, local `y` back from it.
@@ -2808,7 +3651,15 @@ impl Zf {
 }
 
 /// Lowers a solved free floor through the same arrangement as the band storeys.
-fn free_storey(sh: &Shared, k: usize, g: &FreeGeo, region: &Region, f: FreeFloor, core: Option<&Core>, kinds: &[FlatKind]) -> Result<PStorey, GenError> {
+fn free_storey(
+    sh: &Shared,
+    k: usize,
+    g: &FreeGeo,
+    region: &Region,
+    f: FreeFloor,
+    core: Option<&Core>,
+    kinds: &[FlatKind],
+) -> Result<PStorey, GenError> {
     let spec = sh.spec;
     let plan = place::solve(&f.prob).ok_or_else(|| {
         infeasible(format!(
@@ -2826,7 +3677,11 @@ fn free_storey(sh: &Shared, k: usize, g: &FreeGeo, region: &Region, f: FreeFloor
     for &store in &shape.spares {
         let s = &spec.spare;
         units.push(if store {
-            public(RoomKind::Storage, names::kind_name(RoomKind::Storage, spec.lang).to_string(), None)
+            public(
+                RoomKind::Storage,
+                names::kind_name(RoomKind::Storage, spec.lang).to_string(),
+                None,
+            )
         } else {
             public(s.kind, s.name.get(spec.lang), None)
         });
@@ -2841,7 +3696,11 @@ fn free_storey(sh: &Shared, k: usize, g: &FreeGeo, region: &Region, f: FreeFloor
     let mut zones: Vec<(place::Rect, usize, usize, &[Pin])> = vec![];
     for r in &shape.rects {
         let flat = match r.part {
-            place::Part::Item(i) => f.flats.iter().find(|x| x.0 == f.prob.items[i].unit).copied(),
+            place::Part::Item(i) => f
+                .flats
+                .iter()
+                .find(|x| x.0 == f.prob.items[i].unit)
+                .copied(),
             _ => None,
         };
         match flat {
@@ -2849,14 +3708,22 @@ fn free_storey(sh: &Shared, k: usize, g: &FreeGeo, region: &Region, f: FreeFloor
             None => rects.push((*r, lab(r.part))),
         }
     }
-    zones.extend(f.held.iter().map(|(hall, t, r, pins)| (*r, *hall, *t, pins.as_slice())));
+    zones.extend(
+        f.held
+            .iter()
+            .map(|(hall, t, r, pins)| (*r, *hall, *t, pins.as_slice())),
+    );
     for (r, hall, t, pins) in zones {
         let kind = &kinds[t];
         let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
         let (ds, c) = (g.ds, g.c);
         // local x along the corridor edge, local y back from it
         let (w, depth, door, zf) = if near(r.y0, 0.0) && near(r.y1, g.full) {
-            let zf = if near(r.x0, 0.0) { Zf::West(r.x1) } else { Zf::East(r.x0) };
+            let zf = if near(r.x0, 0.0) {
+                Zf::West(r.x1)
+            } else {
+                Zf::East(r.x0)
+            };
             (g.full, r.x1 - r.x0, Some((ds, ds + c)), zf)
         } else if near(r.y1, ds) {
             (r.x1 - r.x0, ds, None, Zf::South(r.x0, ds))
@@ -2864,7 +3731,13 @@ fn free_storey(sh: &Shared, k: usize, g: &FreeGeo, region: &Region, f: FreeFloor
             (r.x1 - r.x0, r.y1 - r.y0, None, Zf::North(r.x0, ds + c))
         };
         let to = |lx: f64, ly: f64| zf.to(lx, ly);
-        let fail = || infeasible(format!("floor {}: apartment {} finds no layout in its {w:.1} x {depth:.1} m zone", k + 1, units[hall].name));
+        let fail = || {
+            infeasible(format!(
+                "floor {}: apartment {} finds no layout in its {w:.1} x {depth:.1} m zone",
+                k + 1,
+                units[hall].name
+            ))
+        };
         // pinned rooms in the zone's frame, as the rooms of the type they stand for
         let pairs = match_rooms(kind, pins).ok_or_else(fail)?;
         let hold: Vec<(usize, place::Rect)> = pairs
@@ -2872,37 +3745,92 @@ fn free_storey(sh: &Shared, k: usize, g: &FreeGeo, region: &Region, f: FreeFloor
             .map(|&(j, i)| {
                 let (a, b) = footprint::bbox(&pins[j].polygon);
                 let (a, b) = (zf.from(a), zf.from(b));
-                (i, place::Rect { x0: a.0.min(b.0), y0: a.1.min(b.1), x1: a.0.max(b.0), y1: a.1.max(b.1), part: place::Part::Item(i) })
+                (
+                    i,
+                    place::Rect {
+                        x0: a.0.min(b.0),
+                        y0: a.1.min(b.1),
+                        x1: a.0.max(b.0),
+                        y1: a.1.max(b.1),
+                        part: place::Part::Item(i),
+                    },
+                )
             })
             .collect();
         let fl = if !hold.is_empty() && hold.len() == kind.rooms.len() {
             // every room pinned: they and the pinned stores stay, the rest of the zone is the hall
             let mut v: Vec<place::Rect> = hold.iter().map(|h| h.1).collect();
-            let stores: Vec<&Pin> = pins.iter().enumerate().filter(|(j, _)| !pairs.iter().any(|x| x.0 == *j)).map(|x| x.1).collect();
+            let stores: Vec<&Pin> = pins
+                .iter()
+                .enumerate()
+                .filter(|(j, _)| !pairs.iter().any(|x| x.0 == *j))
+                .map(|x| x.1)
+                .collect();
             for (j, s) in stores.iter().enumerate() {
                 let (a, b) = footprint::bbox(&s.polygon);
                 let (a, b) = (zf.from(a), zf.from(b));
-                v.push(place::Rect { x0: a.0.min(b.0), y0: a.1.min(b.1), x1: a.0.max(b.0), y1: a.1.max(b.1), part: place::Part::Spare(j) });
+                v.push(place::Rect {
+                    x0: a.0.min(b.0),
+                    y0: a.1.min(b.1),
+                    x1: a.0.max(b.0),
+                    y1: a.1.max(b.1),
+                    part: place::Part::Spare(j),
+                });
             }
-            v.push(place::Rect { x0: 0.0, y0: 0.0, x1: w, y1: depth, part: place::Part::Corridor });
-            place::Flat { rects: v, stores: stores.len(), grown: vec![], cost: 0.0 }
+            v.push(place::Rect {
+                x0: 0.0,
+                y0: 0.0,
+                x1: w,
+                y1: depth,
+                part: place::Part::Corridor,
+            });
+            place::Flat {
+                rects: v,
+                stores: stores.len(),
+                grown: vec![],
+                cost: 0.0,
+            }
         } else {
             place::interior_around(&kind.fr, w, depth, door, MIN_ROOM_W, &hold).ok_or_else(fail)?
         };
         let owner = units[hall].owner;
         let room0 = units.len();
         for (i, (kd, name, area)) in kind.rooms.iter().enumerate() {
-            let name = pairs.iter().find(|x| x.1 == i).map_or_else(|| name.clone(), |x| pins[x.0].name.clone());
-            let pin_grown = pairs.iter().any(|x| x.1 == i && footprint::signed_area(&pins[x.0].polygon).abs() > area * (1.0 + AREA_MATCH));
-            units.push(Unit { kind: *kd, name, owner, asked: Some(*area), grown: pin_grown || fl.grown.contains(&i) });
+            let name = pairs
+                .iter()
+                .find(|x| x.1 == i)
+                .map_or_else(|| name.clone(), |x| pins[x.0].name.clone());
+            let pin_grown = pairs.iter().any(|x| {
+                x.1 == i
+                    && footprint::signed_area(&pins[x.0].polygon).abs() > area * (1.0 + AREA_MATCH)
+            });
+            units.push(Unit {
+                kind: *kd,
+                name,
+                owner,
+                asked: Some(*area),
+                grown: pin_grown || fl.grown.contains(&i),
+            });
         }
         let store0 = units.len();
         for _ in 0..fl.stores {
-            units.push(Unit { kind: RoomKind::Storage, name: names::kind_name(RoomKind::Storage, spec.lang).to_string(), owner, asked: None, grown: false });
+            units.push(Unit {
+                kind: RoomKind::Storage,
+                name: names::kind_name(RoomKind::Storage, spec.lang).to_string(),
+                owner,
+                asked: None,
+                grown: false,
+            });
         }
         for s in &fl.rects {
             let (a, b) = (to(s.x0, s.y0), to(s.x1, s.y1));
-            let at = place::Rect { x0: a.0.min(b.0), y0: a.1.min(b.1), x1: a.0.max(b.0), y1: a.1.max(b.1), part: s.part };
+            let at = place::Rect {
+                x0: a.0.min(b.0),
+                y0: a.1.min(b.1),
+                x1: a.0.max(b.0),
+                y1: a.1.max(b.1),
+                part: s.part,
+            };
             let l = match s.part {
                 place::Part::Item(i) => Lab::Room(room0 + i),
                 place::Part::Spare(j) => Lab::Room(store0 + j),
@@ -2936,13 +3864,31 @@ fn free_storey(sh: &Shared, k: usize, g: &FreeGeo, region: &Region, f: FreeFloor
         if let Some(c) = core {
             let (x, y) = c.f.local(p);
             if x > 0.0 && x < c.w && y > 0.0 && y < c.d {
-                let i = c.cells.iter().position(|cl| x < cl.1).unwrap_or(c.cells.len() - 1);
+                let i = c
+                    .cells
+                    .iter()
+                    .position(|cl| x < cl.1)
+                    .unwrap_or(c.cells.len() - 1);
                 return Some(Lab::Room(f.core_first + i));
             }
         }
-        Some(rects.iter().find(|r| r.0.holds(p)).map_or(Lab::Lost, |r| r.1))
+        Some(
+            rects
+                .iter()
+                .find(|r| r.0.holds(p))
+                .map_or(Lab::Lost, |r| r.1),
+        )
     });
-    finish(sh, k, region, region.outer.clone(), &units, core, &ar, &labels)
+    finish(
+        sh,
+        k,
+        region,
+        region.outer.clone(),
+        &units,
+        core,
+        &ar,
+        &labels,
+    )
 }
 
 /// Builds a bar brief by free placement (see `place`): the footprint keeps the band depth and
@@ -2964,9 +3910,14 @@ pub(super) fn build_free(spec: &ProjectSpec) -> Result<GProject, GenError> {
         _ => match (free_as(spec, false), free_as(spec, true)) {
             (Ok(a), Ok(b)) => {
                 // basements are added after the storeys: the gates see the storeys alone
-                let s = ProjectSpec { basements: 0, ..spec.clone() };
+                let s = ProjectSpec {
+                    basements: 0,
+                    ..spec.clone()
+                };
                 let ok = |p: &GProject| super::check_project(&s, p).passed();
-                let better = super::score::score(spec, &b).compare(&super::score::score(spec, &a)).is_lt();
+                let better = super::score::score(spec, &b)
+                    .compare(&super::score::score(spec, &a))
+                    .is_lt();
                 Ok(if ok(&b) && (!ok(&a) || better) { b } else { a })
             }
             (Ok(a), Err(_)) => Ok(a),
@@ -2993,7 +3944,11 @@ fn free_as(spec: &ProjectSpec, gallery: bool) -> Result<GProject, GenError> {
         _ => 2.0 * spec.band_depth + c,
     };
     let sun = flats && rule("light.sun_side") == SUN_SOUTH;
-    let kinds = if flats { flat_kinds(spec, full, ds, c)? } else { vec![] };
+    let kinds = if flats {
+        flat_kinds(spec, full, ds, c)?
+    } else {
+        vec![]
+    };
     let per_floor: u32 = kinds.iter().map(|f| f.count).sum();
     if !gallery && full - ds - c < MIN_ROOM_W {
         return Err(infeasible(format!(
@@ -3002,7 +3957,16 @@ fn free_as(spec: &ProjectSpec, gallery: bool) -> Result<GProject, GenError> {
     }
     let place_core = |x: f64| -> Result<Option<Core>, GenError> {
         if spec.has_stair() {
-            core_at(spec, Frame { o: (x, 0.0), u: (1.0, 0.0) }, ds, false).map(Some)
+            core_at(
+                spec,
+                Frame {
+                    o: (x, 0.0),
+                    u: (1.0, 0.0),
+                },
+                ds,
+                false,
+            )
+            .map(Some)
         } else {
             Ok(None)
         }
@@ -3010,12 +3974,23 @@ fn free_as(spec: &ProjectSpec, gallery: bool) -> Result<GProject, GenError> {
     let cw = place_core(0.0)?.map_or(0.0, |c| c.w);
     let module = rule("layout.module");
     let snap = |x: f64| (x / module - 1e-9).ceil() * module;
-    let budget = (rule("layout.search_nodes") as usize, rule("layout.lns_rounds") as usize);
+    let budget = (
+        rule("layout.search_nodes") as usize,
+        rule("layout.lns_rounds") as usize,
+    );
     let probe = ((budget.0 / PROBE_SHARE).max(1), 0);
     let n = spec.floors as usize;
     let geo = |w: f64| {
         let mid = (((w - cw) / 2.0 / module).round() * module).clamp(0.0, (w - cw).max(0.0));
-        FreeGeo { w, full, ds, c, core_x: pins.and_then(|p| p.core_x).unwrap_or(mid), gallery, sun }
+        FreeGeo {
+            w,
+            full,
+            ds,
+            c,
+            core_x: pins.and_then(|p| p.core_x).unwrap_or(mid),
+            gallery,
+            sun,
+        }
     };
     let fits = |w: f64| -> Result<bool, GenError> {
         let g = geo(w);
@@ -3037,10 +4012,20 @@ fn free_as(spec: &ProjectSpec, gallery: bool) -> Result<GProject, GenError> {
     let w = match pins.map(|p| p.width).or(spec.width) {
         Some(w) => w,
         None => {
-            let flats_area: f64 = kinds.iter().map(|f| f64::from(f.count) * f.w * ds).sum::<f64>()
+            let flats_area: f64 = kinds
+                .iter()
+                .map(|f| f64::from(f.count) * f.w * ds)
+                .sum::<f64>()
                 + if flats { ENTRANCE_W * ds } else { 0.0 };
             let need = (0..n)
-                .map(|k| spec.storey_rooms(k).iter().map(|r| r.area * f64::from(r.count)).sum::<f64>() + cw * ds + flats_area)
+                .map(|k| {
+                    spec.storey_rooms(k)
+                        .iter()
+                        .map(|r| r.area * f64::from(r.count))
+                        .sum::<f64>()
+                        + cw * ds
+                        + flats_area
+                })
                 .fold(0.0, f64::max);
             // nothing shorter holds the program even without a corridor
             let mut bad = snap(need / full).max(snap(MIN_ROOM_W));
@@ -3057,7 +4042,9 @@ fn free_as(spec: &ProjectSpec, gallery: bool) -> Result<GProject, GenError> {
                     bad = good;
                     steps += 1;
                     if steps > MAX_GROW {
-                        return Err(infeasible("free placement: no footprint length holds the program"));
+                        return Err(infeasible(
+                            "free placement: no footprint length holds the program",
+                        ));
                     }
                 }
                 // the shortest that holds, between the last that did not and the first that did
@@ -3077,14 +4064,36 @@ fn free_as(spec: &ProjectSpec, gallery: bool) -> Result<GProject, GenError> {
     };
     let g = geo(w);
     let core = place_core(g.core_x)?;
-    let region = Region { outer: vec![(0.0, 0.0), (w, 0.0), (w, full), (0.0, full)], holes: vec![] };
-    let sh = Shared { spec, core: core.as_ref(), d: ds, df: ds, win: win_of(spec.typology), dirs: vec![(1.0, 0.0), (0.0, 1.0)] };
+    let region = Region {
+        outer: vec![(0.0, 0.0), (w, 0.0), (w, full), (0.0, full)],
+        holes: vec![],
+    };
+    let sh = Shared {
+        spec,
+        core: core.as_ref(),
+        d: ds,
+        df: ds,
+        win: win_of(spec.typology),
+        dirs: vec![(1.0, 0.0), (0.0, 1.0)],
+    };
     let mut storeys = Vec::with_capacity(n);
     for k in 0..n {
         // a periodic storey (a refuge floor) lays out its own rooms, not flats
         let none: &[FlatKind] = &[];
-        let kk: &[FlatKind] = if spec.periodic_at(k).is_some() { none } else { &kinds };
-        let f = free_floor(spec, k, &g, core.as_ref(), kk, spec.flat_floors_before(k) * per_floor, budget)?;
+        let kk: &[FlatKind] = if spec.periodic_at(k).is_some() {
+            none
+        } else {
+            &kinds
+        };
+        let f = free_floor(
+            spec,
+            k,
+            &g,
+            core.as_ref(),
+            kk,
+            spec.flat_floors_before(k) * per_floor,
+            budget,
+        )?;
         storeys.push(free_storey(&sh, k, &g, &region, f, core.as_ref(), kk)?);
     }
     let apartments = spec.flat_floors_before(n) * per_floor;
@@ -3126,8 +4135,22 @@ fn free_as(spec: &ProjectSpec, gallery: bool) -> Result<GProject, GenError> {
 mod tests {
     #[test]
     fn a_pinned_room_matches_up_to_the_growth_the_planner_gives_and_no_further() {
-        let kind = FlatKind { rooms: vec![(RoomKind::Bath, "Bath".into(), 4.0)], fr: vec![], w: 0.0, cap: None, count: 1 };
-        let pin = |w: f64, d: f64| vec![Pin { storey: 0, kind: RoomKind::Bath, name: "Bath".into(), owner: PRole::Apartment(1), polygon: crate::layout::rect(0.0, 0.0, w, d) }];
+        let kind = FlatKind {
+            rooms: vec![(RoomKind::Bath, "Bath".into(), 4.0)],
+            fr: vec![],
+            w: 0.0,
+            cap: None,
+            count: 1,
+        };
+        let pin = |w: f64, d: f64| {
+            vec![Pin {
+                storey: 0,
+                kind: RoomKind::Bath,
+                name: "Bath".into(),
+                owner: PRole::Apartment(1),
+                polygon: crate::layout::rect(0.0, 0.0, w, d),
+            }]
+        };
         // grown to fill its band (4.66 m2, as the free planner lays it): still the bath asked
         assert!(match_rooms(&kind, &pin(2.0, 2.33)).is_some());
         // five times the asked area is another room, not a grown one
@@ -3141,18 +4164,37 @@ mod tests {
 
     fn wall_with_one(len: f64) -> GLayout {
         let mut l = GLayout::default();
-        l.walls.push(GWall { a: (0.0, 0.0), b: (len, 0.0), role: WallRole::Exterior, bulge: 0.0, fire: None });
-        l.openings.push(GOpening { wall: 0, along: 0.15, door: false, width: 0.9, height: 1.5, sill: 0.9, ty: None });
+        l.walls.push(GWall {
+            a: (0.0, 0.0),
+            b: (len, 0.0),
+            role: WallRole::Exterior,
+            bulge: 0.0,
+            fire: None,
+        });
+        l.openings.push(GOpening {
+            wall: 0,
+            along: 0.15,
+            door: false,
+            width: 0.9,
+            height: 1.5,
+            sill: 0.9,
+            ty: None,
+        });
         l
     }
 
     /// An opening clamped onto its neighbour moves past it with the gap, or is dropped.
     #[test]
     fn an_opening_clamped_onto_a_neighbour_moves_off_it_or_is_dropped() {
-        let at = |len: f64, along: f64| free_slot(&wall_with_one(len), 0, along, 0.9, (0.0, len)).unwrap();
+        let at = |len: f64, along: f64| {
+            free_slot(&wall_with_one(len), 0, along, 0.9, (0.0, len)).unwrap()
+        };
         assert!((at(3.0, 0.5) - 1.15).abs() < 1e-9);
         assert!((at(3.0, 1.6) - 1.6).abs() < 1e-9);
-        assert_eq!(free_slot(&wall_with_one(2.0), 0, 0.95, 0.9, (0.0, 2.0)), None);
+        assert_eq!(
+            free_slot(&wall_with_one(2.0), 0, 0.95, 0.9, (0.0, 2.0)),
+            None
+        );
     }
 
     /// A wall running past several rooms: a room's opening stays on that room's stretch of it.
@@ -3161,7 +4203,11 @@ mod tests {
         let l = wall_with_one(12.0);
         let t = free_slot(&l, 0, 0.5, 0.9, (4.0, 6.0)).unwrap();
         assert!(t >= 4.15 - 1e-9 && t + 0.9 <= 5.85 + 1e-9, "{t}");
-        assert_eq!(free_slot(&l, 0, 5.0, 0.9, (4.0, 5.0)), None, "a stretch too short for it");
+        assert_eq!(
+            free_slot(&l, 0, 5.0, 0.9, (4.0, 5.0)),
+            None,
+            "a stretch too short for it"
+        );
     }
 
     /// A thin plate's corners take the rooms that fill them best: the 60 x 18 m hospital wing,
@@ -3175,8 +4221,18 @@ mod tests {
             let s = super::super::parse_spec(&v).unwrap_or_else(|e| panic!("{v}: {e}"));
             let p = super::super::build_project(&s).unwrap_or_else(|e| panic!("{v}: {e}"));
             for (k, st) in p.storeys.iter().enumerate() {
-                let mut want: Vec<String> = s.storey_rooms(k).iter().flat_map(|r| std::iter::repeat_n(r.name.clone(), r.count as usize)).collect();
-                let mut got: Vec<String> = st.rooms.iter().zip(&st.layout.rooms).filter(|(r, _)| r.asked.is_some()).map(|(_, g)| g.name.clone()).collect();
+                let mut want: Vec<String> = s
+                    .storey_rooms(k)
+                    .iter()
+                    .flat_map(|r| std::iter::repeat_n(r.name.clone(), r.count as usize))
+                    .collect();
+                let mut got: Vec<String> = st
+                    .rooms
+                    .iter()
+                    .zip(&st.layout.rooms)
+                    .filter(|(r, _)| r.asked.is_some())
+                    .map(|(_, g)| g.name.clone())
+                    .collect();
                 want.sort();
                 got.sort();
                 assert_eq!(got, want, "{v}: storey {k}");
@@ -3197,11 +4253,18 @@ mod tests {
                 let v = serde_json::json!({"typology": "office", "floors": 2, "footprint": fp});
                 let s = super::super::parse_spec(&v).unwrap_or_else(|e| panic!("{v}: {e}"));
                 if let Err(e) = super::super::build_project(&s) {
-                    panic!("{v} (bands {} m, corridor {} m): {e}", s.band_depth, s.corridor);
+                    panic!(
+                        "{v} (bands {} m, corridor {} m): {e}",
+                        s.band_depth, s.corridor
+                    );
                 }
                 if s.plate.is_some() && s.hall_depth.is_none() {
                     let regions = [s.plate.as_ref().unwrap().at(0).unwrap()];
-                    assert_eq!(plate_band(&s, &regions).unwrap(), s.band_depth, "{v}: bands kept at the exact fit");
+                    assert_eq!(
+                        plate_band(&s, &regions).unwrap(),
+                        s.band_depth,
+                        "{v}: bands kept at the exact fit"
+                    );
                 }
             }
         }

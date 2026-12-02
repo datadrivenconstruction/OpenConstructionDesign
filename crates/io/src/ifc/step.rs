@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! STEP physical file writer: sequential ids (deterministic), value formatting, GlobalIds, self-check.
 
-use std::fmt::Write as _;
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 use std::io::BufRead;
 use std::path::Path;
 use std::sync::Arc;

@@ -5,7 +5,10 @@
 //! untouched, is written as an INSERT of its definition (scale, rotation, array, ATTRIBs) moved
 //! with the underlay; one with an edited, moved or deleted primitive is written as primitives.
 // the write-back half lives only with the test-only DXF writer (`dxf-write`)
-#![cfg_attr(not(any(test, feature = "dxf-write")), allow(dead_code, unused_imports))]
+#![cfg_attr(
+    not(any(test, feature = "dxf-write")),
+    allow(dead_code, unused_imports)
+)]
 
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::{PI, TAU};
@@ -143,8 +146,7 @@ pub(super) fn capture(doc: &DxfDocument, unit: f64) -> UBlocks {
         let Entity::Insert(i) = e else {
             continue;
         };
-        let numeric =
-            i.pos.iter().chain(&i.scale).all(|v| v.is_finite()) && i.rotation.is_finite();
+        let numeric = i.pos.iter().chain(&i.scale).all(|v| v.is_finite()) && i.rotation.is_finite();
         if in_paper(e) || !numeric || space(&i.block) || !names.contains(&upper(&i.block)) {
             continue;
         }
@@ -214,7 +216,11 @@ fn placed(r: &URef, pl: &Placement) -> Option<Insert> {
     if !(now.0.is_finite() && now.1.is_finite() && d.is_finite()) {
         return None;
     }
-    let sg = if plan_flip(&r.insert.common)? { -1.0 } else { 1.0 };
+    let sg = if plan_flip(&r.insert.common)? {
+        -1.0
+    } else {
+        1.0
+    };
     let (s, c) = d.sin_cos();
     let f = |q: P| {
         let (x, y) = (q.0 - r.base0.0, q.1 - r.base0.1);
@@ -472,9 +478,14 @@ fn ring_key(p: &UPoly) -> Option<P> {
 fn same_poly(x: &UPoly, y: &UPoly) -> bool {
     match (x.circle, y.circle) {
         (Some(a), Some(b)) => {
-            same_len(a, b) && ring_key(x).zip(ring_key(y)).is_some_and(|(p, q)| same(p, q))
+            same_len(a, b)
+                && ring_key(x)
+                    .zip(ring_key(y))
+                    .is_some_and(|(p, q)| same(p, q))
         }
-        (None, None) => x.pts.len() == y.pts.len() && x.pts.iter().zip(&y.pts).all(|(p, q)| same(*p, *q)),
+        (None, None) => {
+            x.pts.len() == y.pts.len() && x.pts.iter().zip(&y.pts).all(|(p, q)| same(*p, *q))
+        }
         _ => false,
     }
 }
@@ -483,9 +494,10 @@ fn same_fill(x: &UFill, y: &UFill) -> bool {
     x.solid == y.solid
         && x.pattern == y.pattern
         && x.loops.len() == y.loops.len()
-        && x.loops.iter().zip(&y.loops).all(|(a, b)| {
-            a.len() == b.len() && a.iter().zip(b).all(|(p, q)| same(*p, *q))
-        })
+        && x.loops
+            .iter()
+            .zip(&y.loops)
+            .all(|(a, b)| a.len() == b.len() && a.iter().zip(b).all(|(p, q)| same(*p, *q)))
 }
 
 #[derive(Default)]
@@ -677,7 +689,10 @@ fn taken(blocks: &[Block], map: &HashMap<String, String>, n: &str) -> bool {
 fn fresh_name(name: &str, taken: impl Fn(&str) -> bool) -> String {
     let stem = match name.strip_prefix('*') {
         Some(rest) => {
-            let letters: String = rest.chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+            let letters: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphabetic())
+                .collect();
             format!("*{letters}")
         }
         None => format!("{name}_"),
@@ -891,12 +906,30 @@ mod tests {
         let mut tagged = ins("TAG", (2500.0, 4000.0), 10.0, [1.0, 1.0, 1.0], "A-TAG");
         tagged.attribs = vec![
             attrib("NO", "101", (2517.4, 3901.5), 0, vec![]),
-            attrib("NAME", "B\u{fc}ro 2", (2400.0, 4100.0), 0, vec![Pair::new(50, "15.0")]),
+            attrib(
+                "NAME",
+                "B\u{fc}ro 2",
+                (2400.0, 4100.0),
+                0,
+                vec![Pair::new(50, "15.0")],
+            ),
             attrib("HIDDEN", "x", (2500.0, 3700.0), 1, vec![]),
         ];
         d.entities = vec![
-            Entity::Insert(ins("OUTER", (1000.0, 2000.0), 30.0, [2.0, 2.0, 1.0], "A-EQPM")),
-            Entity::Insert(ins("OUTER", (5000.0, 2000.0), 0.0, [-1.0, 1.0, 1.0], "A-EQPM")),
+            Entity::Insert(ins(
+                "OUTER",
+                (1000.0, 2000.0),
+                30.0,
+                [2.0, 2.0, 1.0],
+                "A-EQPM",
+            )),
+            Entity::Insert(ins(
+                "OUTER",
+                (5000.0, 2000.0),
+                0.0,
+                [-1.0, 1.0, 1.0],
+                "A-EQPM",
+            )),
             Entity::Insert(flipped),
             Entity::Insert(array),
             Entity::Insert(tagged),
@@ -934,7 +967,11 @@ mod tests {
 
     /// Every primitive of `a` has its own match in `b`, and the counts agree.
     fn same_geometry(a: &Underlay, b: &Underlay) {
-        assert_eq!(counts(a)[..5], counts(b)[..5], "lines, arcs, texts, closed, fills");
+        assert_eq!(
+            counts(a)[..5],
+            counts(b)[..5],
+            "lines, arcs, texts, closed, fills"
+        );
         let mut used = HashSet::new();
         for x in &a.lines {
             let k = (0..b.lines.len()).find(|&k| {
@@ -964,7 +1001,11 @@ mod tests {
     }
 
     fn names(u: &Underlay) -> Vec<(String, Vec<(String, String)>)> {
-        let mut v: Vec<_> = u.inserts.iter().map(|i| (i.name.clone(), i.attribs.clone())).collect();
+        let mut v: Vec<_> = u
+            .inserts
+            .iter()
+            .map(|i| (i.name.clone(), i.attribs.clone()))
+            .collect();
         v.sort();
         v
     }
@@ -1026,7 +1067,11 @@ mod tests {
         let (out, rep) = to_dxf(&placed, &pl);
         assert_eq!((rep.blocks, rep.blocks_exploded), (TOP, 0));
         let src: Vec<&Insert> = top_inserts(&doc);
-        assert_eq!(top_inserts(&out), src, "placement only: INSERTs exactly as in the file");
+        assert_eq!(
+            top_inserts(&out),
+            src,
+            "placement only: INSERTs exactly as in the file"
+        );
     }
 
     #[test]
@@ -1050,12 +1095,21 @@ mod tests {
         for (a, b) in src.iter().zip(&got) {
             assert_eq!(a.block, b.block);
             assert_eq!(a.scale, b.scale, "{}: scale kept", a.block);
-            assert_eq!(a.common.extra, b.common.extra, "{}: extrusion and array kept", a.block);
+            assert_eq!(
+                a.common.extra, b.common.extra,
+                "{}: extrusion and array kept",
+                a.block
+            );
             let flip = plan_flip(&a.common) == Some(true);
             let t: f64 = if flip { -turn } else { turn };
             let want = a.rotation + t.to_degrees();
             let d = (b.rotation - want).rem_euclid(360.0);
-            assert!(d.min(360.0 - d) < 1e-9, "{}: {} vs {want}", a.block, b.rotation);
+            assert!(
+                d.min(360.0 - d) < 1e-9,
+                "{}: {} vs {want}",
+                a.block,
+                b.rotation
+            );
         }
         // read back and placed, the file gives what the user sees
         let mut u2 = Underlay::from_dxf(&doc2, UNIT);
@@ -1083,21 +1137,33 @@ mod tests {
         let (out, _) = to_dxf(&u, &pl);
         let doc2 = back(&out);
         let src = top_inserts(&doc)[4];
-        let got = top_inserts(&doc2).into_iter().find(|i| i.block == "TAG").unwrap();
+        let got = top_inserts(&doc2)
+            .into_iter()
+            .find(|i| i.block == "TAG")
+            .unwrap();
         let tv = |i: &Insert| -> Vec<(String, String, i32)> {
-            i.attribs.iter().map(|a| (a.tag.clone(), a.value.clone(), a.flags)).collect()
+            i.attribs
+                .iter()
+                .map(|a| (a.tag.clone(), a.value.clone(), a.flags))
+                .collect()
         };
         assert_eq!(tv(got), tv(src), "tags, values and invisible flag");
         let rot = num(&got.attribs[1].common.extra, 50).unwrap();
         let d = (rot - 15.0 - 0.3f64.to_degrees()).rem_euclid(360.0);
-        assert!(d.min(360.0 - d) < 1e-9, "attribute turned with its block: {rot}");
+        assert!(
+            d.min(360.0 - d) < 1e-9,
+            "attribute turned with its block: {rot}"
+        );
         // values on re-import; visible ones drawn where the user sees them
         let mut u2 = Underlay::from_dxf(&doc2, UNIT);
         assert_eq!(names(&u2), at_file);
         u2.transform((0.0, 0.0), pl.rot, pl.offset);
         same_geometry(&u, &u2);
         assert!(u2.texts.iter().any(|t| t.text == "B\u{fc}ro 2"));
-        assert!(!u2.texts.iter().any(|t| t.text == "x"), "invisible stays invisible");
+        assert!(
+            !u2.texts.iter().any(|t| t.text == "x"),
+            "invisible stays invisible"
+        );
     }
 
     #[test]
@@ -1122,7 +1188,10 @@ mod tests {
         let u2 = Underlay::from_dxf(&back(&out), UNIT);
         assert_eq!(u2.inserts.len(), u1.inserts.len() - 1);
         same_geometry(&u, &u2);
-        assert!(u2.texts.iter().any(|t| t.text == "101"), "attribute kept as text");
+        assert!(
+            u2.texts.iter().any(|t| t.text == "101"),
+            "attribute kept as text"
+        );
         // a moved primitive: likewise, at its new place
         let mut u = u1.clone();
         let k = tag_line(&u);

@@ -639,7 +639,11 @@ mod tests {
         assert_eq!(p.flush(&mut ed).unwrap(), 1);
         assert_eq!(ed.undo_len(), steps + 1);
         ed.undo();
-        assert_eq!(ed.model.wall_sweeps(w).unwrap().len(), 1, "delete undone in one step");
+        assert_eq!(
+            ed.model.wall_sweeps(w).unwrap().len(),
+            1,
+            "delete undone in one step"
+        );
     }
 
     #[test]

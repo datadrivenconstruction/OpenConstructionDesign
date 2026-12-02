@@ -64,10 +64,7 @@ pub enum Gate {
         why: &'static str,
     },
     /// Nothing in the selection can take the transform.
-    Refused {
-        kinds: Vec<Sel>,
-        why: &'static str,
-    },
+    Refused { kinds: Vec<Sel>, why: &'static str },
 }
 
 /// `handled` is the tool's own answer for a kind: a family row that says No while the tool does
@@ -95,7 +92,10 @@ pub fn gate(items: &[Sel], op: XfOp, handled: impl Fn(Sel) -> bool) -> Gate {
 /// Status text of a refusal: what was selected and why it stays as it is.
 pub fn refusal(why: &str, kinds: &str) -> String {
     let reason = crate::tr(why, &[]);
-    crate::tr("caps.refused", &[("kinds", kinds), ("reason", reason.as_str())])
+    crate::tr(
+        "caps.refused",
+        &[("kinds", kinds), ("reason", reason.as_str())],
+    )
 }
 
 /// Tooltip of a disabled command, None while the selection can take it.
@@ -161,13 +161,13 @@ mod tests {
         let (head, steps) = (ed.model.change_head(), ed.undo_len());
         let mut lane = Lane::default();
         lane.start(Op::Rotate, &mut ed);
-        assert!(!crate::interact::sessions::modify::running(&ed), "no tool waits for a click");
+        assert!(
+            !crate::interact::sessions::modify::running(&ed),
+            "no tool waits for a click"
+        );
         assert_eq!(ed.status_severity(), Some(Severity::Refusal));
         let kinds = super::super::panel_rule::kinds(&ed, &[stair()]);
-        assert_eq!(
-            ed.status,
-            Some(refusal(super::super::REBAR_HOST, &kinds))
-        );
+        assert_eq!(ed.status, Some(refusal(super::super::REBAR_HOST, &kinds)));
         assert_eq!((ed.model.change_head(), ed.undo_len()), (head, steps));
     }
 
@@ -182,7 +182,10 @@ mod tests {
         let t = crate::interact::sessions::modify::tool(&ed);
         assert_eq!(t.map(|t| t.targets.clone()), Some(vec![w]));
         assert_eq!(ed.status_severity(), Some(Severity::Warning));
-        let name = crate::tr(&format!("selcat.{}", crate::selection::category(&ed, stair())), &[]);
+        let name = crate::tr(
+            &format!("selcat.{}", crate::selection::category(&ed, stair())),
+            &[],
+        );
         assert!(ed.status.unwrap().contains(&name));
     }
 

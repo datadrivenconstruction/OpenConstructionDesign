@@ -17,8 +17,8 @@ use ddc_geom::mep::route3d::{
 use ddc_geom::mep::{Domain, PipeMaterial, Section, Shape, SystemKind};
 
 use super::build::{MepBuild, SysRef};
-use super::duct_sizing;
 use super::circuit::{CircuitDevice, CircuitKind, CircuitSpec};
+use super::duct_sizing;
 use super::riser_join::{join_riser, stack_of, Join, Stack};
 use super::{arc_len, arc_points, invalid, read_run, RunSpec, WorldPort};
 use crate::{Error, Model, OpeningSpec};
@@ -186,8 +186,16 @@ impl RouteMetrics {
         self.elbows += o.elbows;
         self.tees += o.tees;
         self.clashes += o.clashes;
-        self.z_min = if first { o.z_min } else { self.z_min.min(o.z_min) };
-        self.z_max = if first { o.z_max } else { self.z_max.max(o.z_max) };
+        self.z_min = if first {
+            o.z_min
+        } else {
+            self.z_min.min(o.z_min)
+        };
+        self.z_max = if first {
+            o.z_max
+        } else {
+            self.z_max.max(o.z_max)
+        };
         self.min_slope = match (self.min_slope, o.min_slope) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
@@ -274,7 +282,9 @@ fn half(s: &Section) -> f64 {
 
 fn material_of(kind: SystemKind) -> PipeMaterial {
     match kind {
-        SystemKind::ColdWater | SystemKind::HotWater | SystemKind::MedicalGas => PipeMaterial::Copper,
+        SystemKind::ColdWater | SystemKind::HotWater | SystemKind::MedicalGas => {
+            PipeMaterial::Copper
+        }
         SystemKind::Sanitary => PipeMaterial::Pvc,
         _ => PipeMaterial::Steel,
     }
@@ -337,9 +347,10 @@ fn duct_friction(sec: &Section, q: f64) -> (f64, f64) {
             duct_sizing::friction_round(q, d),
             duct_sizing::velocity(q, std::f64::consts::PI * d * d / 4.0),
         ),
-        Shape::Rect { w, h } | Shape::Oval { w, h } => {
-            (duct_sizing::friction_rect(q, w, h), duct_sizing::velocity(q, w * h))
-        }
+        Shape::Rect { w, h } | Shape::Oval { w, h } => (
+            duct_sizing::friction_rect(q, w, h),
+            duct_sizing::velocity(q, w * h),
+        ),
     }
 }
 
@@ -373,7 +384,11 @@ fn critical(
             if at + 1e-9 < s || u.cross(v).len() < 1e-6 {
                 continue;
             }
-            let k = cuts.iter().rposition(|c| *c <= at + 1e-9).unwrap_or(0).min(loads.len() - 1);
+            let k = cuts
+                .iter()
+                .rposition(|c| *c <= at + 1e-9)
+                .unwrap_or(0)
+                .min(loads.len() - 1);
             let sec = size_for(req, loads[k])?.0;
             let vel = duct_friction(&sec, loads[k].flow).1;
             sum += duct_sizing::ZETA_ELBOW * duct_sizing::dynamic(vel);
@@ -426,14 +441,18 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
                         let q = (DRAIN_K * l.flow.sqrt()).max(l.peak);
                         drain_capacity(d, req.slope.max(0.5)) >= q
                     } else {
-                        std::f64::consts::PI * d * d / 4.0 * route_table().water_velocity_m_s * 1000.0 >= l.flow
+                        std::f64::consts::PI * d * d / 4.0
+                            * route_table().water_velocity_m_s
+                            * 1000.0
+                            >= l.flow
                     };
                     ok && x.dn as f64 >= min_dn
                 }
             });
-            let x = pick.or(sizes.last()).copied().ok_or_else(|| {
-                Error::Invalid(format!("no sizes in {} catalog", m.name()))
-            })?;
+            let x = pick
+                .or(sizes.last())
+                .copied()
+                .ok_or_else(|| Error::Invalid(format!("no sizes in {} catalog", m.name())))?;
             let mut sec = Section::new(Domain::Pipe, Shape::Round { d: x.od });
             sec.wall = x.wall;
             Ok((sec, Some(m), Some(x.dn)))
@@ -450,7 +469,10 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
                         (hi - lo - 2.0 * (GAP + req.insulation)).clamp(0.1, 0.4)
                     });
                     let (w, h) = duct_sizing::pick_rect(l.flow, f, req.v_max, h_max, 0.1);
-                    Shape::Rect { w: w.max(l.port), h }
+                    Shape::Rect {
+                        w: w.max(l.port),
+                        h,
+                    }
                 }
                 (false, None, None) => {
                     let d = ROUND_DUCT_MM
@@ -462,9 +484,9 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
                 }
                 (true, size, _) => {
                     let h = 0.2f64.max(l.port.min(0.4));
-                    let w = size.map(|s| s / 1000.0).unwrap_or_else(|| {
-                        ((area / h / 0.05).ceil() * 0.05).max(0.1).max(l.port)
-                    });
+                    let w = size
+                        .map(|s| s / 1000.0)
+                        .unwrap_or_else(|| ((area / h / 0.05).ceil() * 0.05).max(0.1).max(l.port));
                     Shape::Rect { w, h }
                 }
             };
@@ -481,7 +503,11 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
                     .find(|(n, _)| *n == 0 || l.count <= *n)
                     .map_or(0.05, |x| x.1 / 1000.0)
             });
-            Ok((Section::new(Domain::Conduit, Shape::Round { d: d.max(l.port) }), None, None))
+            Ok((
+                Section::new(Domain::Conduit, Shape::Round { d: d.max(l.port) }),
+                None,
+                None,
+            ))
         }
     }
 }
@@ -658,8 +684,16 @@ impl Model {
             let ring: Vec<V2> = outer.iter().map(|p| v2(p.0, p.1)).collect();
             let bb = |r: &[V2]| {
                 r.iter().fold(
-                    (v2(f64::INFINITY, f64::INFINITY), v2(f64::NEG_INFINITY, f64::NEG_INFINITY)),
-                    |(a, b), p| (v2(a.x.min(p.x), a.y.min(p.y)), v2(b.x.max(p.x), b.y.max(p.y))),
+                    (
+                        v2(f64::INFINITY, f64::INFINITY),
+                        v2(f64::NEG_INFINITY, f64::NEG_INFINITY),
+                    ),
+                    |(a, b), p| {
+                        (
+                            v2(a.x.min(p.x), a.y.min(p.y)),
+                            v2(b.x.max(p.x), b.y.max(p.y)),
+                        )
+                    },
                 )
             };
             let (l, h) = bb(&ring);
@@ -689,8 +723,11 @@ impl Model {
             self.level_list()?.into_iter().map(|l| (l.0, l.2)).collect();
         levels.sort_by(|a, b| a.1.total_cmp(&b.1));
         let zs: Vec<f64> = levels.iter().map(|l| l.1).collect();
-        let names: HashMap<i64, String> =
-            self.mep_systems()?.into_iter().map(|s| (s.id, s.name)).collect();
+        let names: HashMap<i64, String> = self
+            .mep_systems()?
+            .into_iter()
+            .map(|s| (s.id, s.name))
+            .collect();
         let (mut others, mut stacks) = (vec![], vec![]);
         for id in self.mep_runs(None)? {
             let s = read_run(&self.db, id)?;
@@ -701,7 +738,10 @@ impl Model {
                     b: w[1],
                     clearance: r,
                 });
-                if let Some(st) = names.get(&s.system).and_then(|n| stack_of(n, w[0], w[1], &zs)) {
+                if let Some(st) = names
+                    .get(&s.system)
+                    .and_then(|n| stack_of(n, w[0], w[1], &zs))
+                {
                     stacks.push(st);
                 }
             }
@@ -752,7 +792,10 @@ impl Model {
         let site = self.read_site()?;
         (0..VARIANTS)
             .map(|v| {
-                let req = NetReq { variant: v, ..req.clone() };
+                let req = NetReq {
+                    variant: v,
+                    ..req.clone()
+                };
                 self.plan_site(std::slice::from_ref(&req), site.clone())
             })
             .collect()
@@ -772,7 +815,12 @@ impl Model {
                 if let Ok((_, loads)) = self.terminals(&site, req) {
                     let total = loads.iter().fold(Load::default(), |a, l| a.plus(*l));
                     if let Ok(trunk) = size_for(req, total) {
-                        site.reserved.push((req.name.clone(), req.level, v2(*x, *y), half(&trunk.0)));
+                        site.reserved.push((
+                            req.name.clone(),
+                            req.level,
+                            v2(*x, *y),
+                            half(&trunk.0),
+                        ));
                     }
                 }
             }
@@ -791,16 +839,12 @@ impl Model {
     fn terminals(&self, site: &Site, req: &NetReq) -> Result<(Vec<Terminal>, Vec<Load>), Error> {
         let (mut targets, mut loads) = (vec![], vec![]);
         for (comp, conn) in &req.to {
-            let p = site
-                .ports
-                .get(&(*comp, conn.clone()))
-                .ok_or_else(|| {
-                    Error::Invalid(format!("component {comp} has no connector {conn}"))
-                })?;
-            if !req.kind.domains().contains(&p.domain) && !(super::manual::same_net(
-                p.domain,
-                domain_of(req.kind),
-            )) {
+            let p = site.ports.get(&(*comp, conn.clone())).ok_or_else(|| {
+                Error::Invalid(format!("component {comp} has no connector {conn}"))
+            })?;
+            if !req.kind.domains().contains(&p.domain)
+                && !(super::manual::same_net(p.domain, domain_of(req.kind)))
+            {
                 return invalid(format!("mep.err.wrong_system {comp} {conn}"));
             }
             let d = pv(p.dir);
@@ -910,10 +954,9 @@ impl Model {
             }
         };
         // the farthest target along the axes: what the fall has to climb at most
-        let reach = targets
-            .iter()
-            .map(|t| t.at)
-            .fold(0.0f64, |a, p| a.max((p.x - src.x).abs() + (p.y - src.y).abs()));
+        let reach = targets.iter().map(|t| t.at).fold(0.0f64, |a, p| {
+            a.max((p.x - src.x).abs() + (p.y - src.y).abs())
+        });
         let mut layer = if gravity {
             top - req.slope / 100.0 * reach.min(40.0) * 1.1
         } else {
@@ -961,27 +1004,27 @@ impl Model {
                         (lowest - 0.4, top)
                     };
                     let near = table.riser_join_m;
-                    let (at, moved) = free_riser_spot(
-                        v2(*x, *y),
-                        &|p| {
-                            let j = join_riser(&site.stacks, &req.name, p, near, (z0, z1), layer);
-                            let Join::New { a, b, below, above } = j else { return true };
-                            let free = match (below, above) {
-                                (Some(j0), Some(j1)) => {
-                                    let m = v3(a.x, a.y, (a.z + b.z) / 2.0);
-                                    base_others.clear(a, m, clearance, Some(j0))
-                                        && base_others.clear(m, b, clearance, Some(j1))
-                                }
-                                (j0, j1) => base_others.clear(a, b, clearance, j0.or(j1)),
-                            };
-                            free && !ix.obstacles.iter().any(|o| {
-                                o.pass == Pass::Block
-                                    && b.z > o.z0 - clearance
-                                    && a.z < o.z1 + clearance
-                                    && route3d::seg_ring_dist(&o.ring, v2(a.x, a.y), v2(a.x, a.y)) < clearance - 1e-6
-                            })
-                        },
-                    );
+                    let (at, moved) = free_riser_spot(v2(*x, *y), &|p| {
+                        let j = join_riser(&site.stacks, &req.name, p, near, (z0, z1), layer);
+                        let Join::New { a, b, below, above } = j else {
+                            return true;
+                        };
+                        let free = match (below, above) {
+                            (Some(j0), Some(j1)) => {
+                                let m = v3(a.x, a.y, (a.z + b.z) / 2.0);
+                                base_others.clear(a, m, clearance, Some(j0))
+                                    && base_others.clear(m, b, clearance, Some(j1))
+                            }
+                            (j0, j1) => base_others.clear(a, b, clearance, j0.or(j1)),
+                        };
+                        free && !ix.obstacles.iter().any(|o| {
+                            o.pass == Pass::Block
+                                && b.z > o.z0 - clearance
+                                && a.z < o.z1 + clearance
+                                && route3d::seg_ring_dist(&o.ring, v2(a.x, a.y), v2(a.x, a.y))
+                                    < clearance - 1e-6
+                        })
+                    });
                     shifted = moved;
                     match join_riser(&site.stacks, &req.name, at, near, (z0, z1), layer) {
                         Join::Through(a, b) => (Source::Lines(vec![(a, b)]), None, (None, None)),
@@ -1004,7 +1047,10 @@ impl Model {
             rules.ends = end_runs.clone();
             rules.axes = site.axes.clone();
             rules.max_states = table.max_states;
-            let v = table.variants.get(req.variant).unwrap_or(&table.variants[0]);
+            let v = table
+                .variants
+                .get(req.variant)
+                .unwrap_or(&table.variants[0]);
             rules.bend_cost = v.bend_cost;
             rules.axis_gain = v.axis_gain.unwrap_or(rules.axis_gain);
             rules.wall_cost = v.wall_cost.unwrap_or(rules.wall_cost);
@@ -1392,9 +1438,11 @@ impl MepBuild {
             r => r,
         };
         let at = self.runs.len();
-        self.standing.extend(o.standing.into_iter().map(|(i, id)| (i + at, id)));
+        self.standing
+            .extend(o.standing.into_iter().map(|(i, id)| (i + at, id)));
         self.systems.extend(o.systems);
-        self.runs.extend(o.runs.into_iter().map(|(r, s)| (map(r), s)));
+        self.runs
+            .extend(o.runs.into_iter().map(|(r, s)| (map(r), s)));
         self.links
             .extend(o.links.into_iter().map(|(c, k, r)| (c, k, map(r))));
         self.sleeves.extend(o.sleeves);
@@ -1457,7 +1505,12 @@ fn finish(site: &Site, out: &mut Planned) {
                 let (a, b) = (v[i].1, v[j].1);
                 let meet = a[0] <= b[1] && b[0] <= a[1] && a[2] <= b[3] && b[2] <= a[3];
                 if v[i].0 == v[j].0 && meet {
-                    v[i].1 = [a[0].min(b[0]), a[1].max(b[1]), a[2].min(b[2]), a[3].max(b[3])];
+                    v[i].1 = [
+                        a[0].min(b[0]),
+                        a[1].max(b[1]),
+                        a[2].min(b[2]),
+                        a[3].max(b[3]),
+                    ];
                     v.remove(j);
                     done = false;
                     break 'o;

@@ -29,8 +29,8 @@ pub use bands::{ElemBand, Extent};
 pub use hatch::{HatchError, HatchFamily, HatchLib, HatchPattern};
 pub use pattern::{LinePattern, PatternLib, Seg};
 pub use pens::{
-    default_style, halftone, resolve, screen_px, LineStyle, Pen, PenTable, ResolvedLine,
-    StyleMap, StyleOverride, MAX_MM, MIN_MM,
+    default_style, halftone, resolve, screen_px, LineStyle, Pen, PenTable, ResolvedLine, StyleMap,
+    StyleOverride, MAX_MM, MIN_MM,
 };
 pub use range::{Band, Plane, ViewRange};
 pub(crate) use unify::migrate_legacy_range;
@@ -62,7 +62,8 @@ impl DrawLook {
     }
 }
 
-const DDL: &str = "CREATE TABLE IF NOT EXISTS drawq_style(key TEXT PRIMARY KEY, spec TEXT NOT NULL)";
+const DDL: &str =
+    "CREATE TABLE IF NOT EXISTS drawq_style(key TEXT PRIMARY KEY, spec TEXT NOT NULL)";
 const PENS: &str = "pens";
 const PATTERNS: &str = "patterns";
 const HATCHES: &str = "hatches";
@@ -138,8 +139,12 @@ impl Model {
             return Err(Error::Invalid(format!("level {level} not found")));
         };
         let els = || lv.iter().map(|l| l.1);
-        let above = els().filter(|e| *e > el + cut + 1e-6).fold(f64::INFINITY, f64::min);
-        let below = els().filter(|e| *e < el - 1e-6).fold(f64::NEG_INFINITY, f64::max);
+        let above = els()
+            .filter(|e| *e > el + cut + 1e-6)
+            .fold(f64::INFINITY, f64::min);
+        let below = els()
+            .filter(|e| *e < el - 1e-6)
+            .fold(f64::NEG_INFINITY, f64::max);
         let top = if above.is_finite() {
             above - el
         } else if below.is_finite() {
@@ -163,7 +168,9 @@ impl Model {
         r.check()?;
         let n: i64 = self
             .db
-            .query_row("SELECT count(*) FROM level WHERE id=?1", [level], |x| x.get(0))?;
+            .query_row("SELECT count(*) FROM level WHERE id=?1", [level], |x| {
+                x.get(0)
+            })?;
         if n == 0 {
             return Err(Error::Invalid(format!("level {level} not found")));
         }
@@ -234,9 +241,10 @@ impl Model {
             .map(|((_, id), _)| *id)
             .collect();
         if !over.is_empty() {
-            let elev: f64 = db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |x| {
-                x.get(0)
-            })?;
+            let elev: f64 =
+                db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |x| {
+                    x.get(0)
+                })?;
             let (walls, joined) = crate::views::load_walls(db, level, elev, Tol::default())?;
             for (i, w) in walls.iter().enumerate() {
                 if !over.contains(&w.id) {
@@ -276,7 +284,10 @@ impl Model {
     }
 
     pub fn drawq_patterns(&self) -> Result<PatternLib, Error> {
-        Ok(get(&self.db, PATTERNS)?.map_or_else(PatternLib::default, |j| PatternLib::from_json(&j)))
+        Ok(
+            get(&self.db, PATTERNS)?
+                .map_or_else(PatternLib::default, |j| PatternLib::from_json(&j)),
+        )
     }
 
     pub fn set_drawq_patterns(&mut self, l: &PatternLib) -> Result<(), Error> {
@@ -460,13 +471,7 @@ mod tests {
     #[test]
     fn plan_bands_by_range() {
         // cut 1.2; walls: through the cut, overhead, seen, beyond, hidden
-        let (mut m, lv, ids) = walls(&[
-            (0.0, 3.0),
-            (2.0, 0.5),
-            (0.0, 1.0),
-            (0.0, 0.4),
-            (0.0, 0.1),
-        ]);
+        let (mut m, lv, ids) = walls(&[(0.0, 3.0), (2.0, 0.5), (0.0, 1.0), (0.0, 0.4), (0.0, 0.1)]);
         m.set_plan_range(
             lv,
             ViewRange {
@@ -478,7 +483,11 @@ mod tests {
         )
         .unwrap();
         let v = m.plan_view_ranged(lv, vec![]).unwrap();
-        assert_eq!(classes(&v, ids[0]), vec![], "cut walls come as sections, not edges");
+        assert_eq!(
+            classes(&v, ids[0]),
+            vec![],
+            "cut walls come as sections, not edges"
+        );
         assert_eq!(classes(&v, ids[1]), vec![LineClass::Overhead]);
         assert_eq!(classes(&v, ids[2]), vec![LineClass::Projection]);
         assert_eq!(classes(&v, ids[3]), vec![LineClass::Beyond]);
@@ -541,7 +550,11 @@ mod tests {
         assert_eq!(m.drawq_hatches().unwrap(), hl);
         m.undo().unwrap();
         assert_eq!(m.drawq_hatches().unwrap(), HatchLib::default());
-        assert_eq!(m.drawq_patterns().unwrap(), pl, "undo touched only the last step");
+        assert_eq!(
+            m.drawq_patterns().unwrap(),
+            pl,
+            "undo touched only the last step"
+        );
     }
 
     #[test]
@@ -560,7 +573,10 @@ mod tests {
         assert!(m.set_view_style(v, "nonsense", Some(ov)).is_err());
         m.set_view_style(v, "wall", Some(StyleOverride::default()))
             .unwrap();
-        assert!(m.view_styles(v).unwrap().is_empty(), "empty override clears");
+        assert!(
+            m.view_styles(v).unwrap().is_empty(),
+            "empty override clears"
+        );
         m.undo().unwrap();
         assert!(m.view_styles(v).unwrap().contains_key("wall"));
     }
@@ -590,7 +606,10 @@ mod tests {
         let look = m.drawq_look(v).unwrap();
         assert!(!look.is_default());
         assert!(look.line("wall", Band::Cut, 100).halftone);
-        assert!(!look.line("slab", Band::Cut, 100).halftone, "other categories keep their look");
+        assert!(
+            !look.line("slab", Band::Cut, 100).halftone,
+            "other categories keep their look"
+        );
         m.undo().unwrap();
         assert!(m.drawq_look(v).unwrap().is_default());
     }
@@ -602,6 +621,8 @@ mod tests {
         m.set_plan_range(lv, ViewRange::default()).unwrap();
         let v = m.plan_view_ranged(lv, vec![]).unwrap();
         assert!(classes(&v, ids[1]).is_empty());
-        assert!(!classes(&v, ids[0]).is_empty() || v.count(|p| matches!(p, ViewPrim::Cut { .. })) > 0);
+        assert!(
+            !classes(&v, ids[0]).is_empty() || v.count(|p| matches!(p, ViewPrim::Cut { .. })) > 0
+        );
     }
 }

@@ -43,7 +43,11 @@ pub fn refused_sheets(r: &Report, alias: &HashMap<String, String>) -> Vec<String
 }
 
 pub fn refused_text(sheets: &[String], ru: bool) -> String {
-    let list = sheets.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(", ");
+    let list = sheets
+        .iter()
+        .map(|s| format!("'{s}'"))
+        .collect::<Vec<_>>()
+        .join(", ");
     crate::tr_lang(ru, "xlsx_alias_ids.refused", &[("sheets", &list)])
 }
 
@@ -72,10 +76,17 @@ pub fn cells(
         if !xlsx::ID_SHEETS.contains(&sheet.as_str()) {
             continue;
         }
-        let id = rec.get(&(sheet.clone(), fp.clone())).and_then(|v| v.iter().find(|h| h.0 == *row)).map(|h| h.1);
+        let id = rec
+            .get(&(sheet.clone(), fp.clone()))
+            .and_then(|v| v.iter().find(|h| h.0 == *row))
+            .map(|h| h.1);
         match id {
             Some(id) if id > 0 => {
-                out.push(IdCell { sheet: sheet.clone(), row: *row, id });
+                out.push(IdCell {
+                    sheet: sheet.clone(),
+                    row: *row,
+                    id,
+                });
                 paired.push((sheet.clone(), *row, fp.clone()));
             }
             _ => unpaired += 1,
@@ -83,7 +94,11 @@ pub fn cells(
     }
     for (sheet, row, id) in matched {
         if !out.iter().any(|c| c.sheet == *sheet && c.row == *row) {
-            out.push(IdCell { sheet: sheet.clone(), row: *row, id: *id });
+            out.push(IdCell {
+                sheet: sheet.clone(),
+                row: *row,
+                id: *id,
+            });
         }
     }
     (out, paired, unpaired)
@@ -105,7 +120,12 @@ impl Drop for PartGuard {
 }
 
 /// Writes `cells` into `book` in place; `read` is the version of the book the Apply came from.
-pub fn write_in_place(book: &Path, read: Option<Stamp>, alias: &HashMap<String, String>, cells: &[IdCell]) -> Wrote {
+pub fn write_in_place(
+    book: &Path,
+    read: Option<Stamp>,
+    alias: &HashMap<String, String>,
+    cells: &[IdCell],
+) -> Wrote {
     if cells.is_empty() {
         return Wrote::Nothing;
     }
@@ -130,7 +150,10 @@ pub fn write_in_place(book: &Path, read: Option<Stamp>, alias: &HashMap<String, 
         return Wrote::Open;
     }
     match ddc_io::fsutil::commit_part(part, book) {
-        Ok(()) => Wrote::Done { n, stamp: Stamp::of(book) },
+        Ok(()) => Wrote::Done {
+            n,
+            stamp: Stamp::of(book),
+        },
         Err(e) => {
             let t = super::xlsx_owner::failed(&e);
             if t == super::xlsx_owner::OPEN_ELSEWHERE {
@@ -147,12 +170,28 @@ pub fn status(w: &Wrote, unpaired: usize, wanted: usize, ru: bool) -> Option<Str
     let mut parts = Vec::new();
     match w {
         Wrote::Nothing => {}
-        Wrote::Done { n, .. } => parts.push(crate::tr_lang(ru, "xlsx_alias_ids.ids_written", &[("n", &n.to_string())])),
-        Wrote::Open => parts.push(crate::tr_lang(ru, "xlsx_alias_ids.ids_open", &[("n", &wanted.to_string())])),
-        Wrote::Failed(_) => parts.push(crate::tr_lang(ru, "xlsx_alias_ids.ids_failed", &[("n", &wanted.to_string())])),
+        Wrote::Done { n, .. } => parts.push(crate::tr_lang(
+            ru,
+            "xlsx_alias_ids.ids_written",
+            &[("n", &n.to_string())],
+        )),
+        Wrote::Open => parts.push(crate::tr_lang(
+            ru,
+            "xlsx_alias_ids.ids_open",
+            &[("n", &wanted.to_string())],
+        )),
+        Wrote::Failed(_) => parts.push(crate::tr_lang(
+            ru,
+            "xlsx_alias_ids.ids_failed",
+            &[("n", &wanted.to_string())],
+        )),
     }
     if unpaired > 0 {
-        parts.push(crate::tr_lang(ru, "xlsx_alias_ids.unpaired", &[("n", &unpaired.to_string())]));
+        parts.push(crate::tr_lang(
+            ru,
+            "xlsx_alias_ids.unpaired",
+            &[("n", &unpaired.to_string())],
+        ));
     }
     (!parts.is_empty()).then(|| parts.join(" "))
 }
@@ -179,7 +218,11 @@ pub fn after_apply(
         Wrote::Nothing => (unpaired == 0, None),
         Wrote::Open | Wrote::Failed(_) => (false, None),
     };
-    AfterApply { in_sync, stamp, text }
+    AfterApply {
+        in_sync,
+        stamp,
+        text,
+    }
 }
 
 /// What the Apply step takes from the write of the ids.
@@ -211,11 +254,25 @@ mod tests {
         let lv = ed.level;
         let t = ed
             .model
-            .add_wall_type("ext", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.25 }])
+            .add_wall_type(
+                "ext",
+                &[ddc_model::LayerSpec {
+                    material: "brick".into(),
+                    thickness: 0.25,
+                }],
+            )
             .unwrap();
         for (a, b) in [((0., 0.), (6., 0.)), ((6., 0.), (6., 4.))] {
             ed.model
-                .add_wall(&ddc_model::WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None })
+                .add_wall(&ddc_model::WallSpec {
+                    a,
+                    b,
+                    level: lv,
+                    base_offset: 0.0,
+                    height: 3.0,
+                    wall_type: t,
+                    offset0: None,
+                })
                 .unwrap();
         }
         ed.reload().unwrap();
@@ -234,7 +291,12 @@ mod tests {
         wb.sheet_names()
             .into_iter()
             .map(|n| {
-                let g: Grid = wb.worksheet_range(&n).unwrap().rows().map(|r| r.to_vec()).collect();
+                let g: Grid = wb
+                    .worksheet_range(&n)
+                    .unwrap()
+                    .rows()
+                    .map(|r| r.to_vec())
+                    .collect();
                 (n, g)
             })
             .collect()
@@ -284,7 +346,10 @@ mod tests {
                         extra[c] = Data::Float(20.0 + c as f64);
                     }
                     // a read-only column of the copied row would not match the new wall
-                    if let Some(c) = g[0].iter().position(|d| d.to_string().starts_with("length")) {
+                    if let Some(c) = g[0]
+                        .iter()
+                        .position(|d| d.to_string().starts_with("length"))
+                    {
                         extra[c] = Data::Empty;
                     }
                     g.push(extra);
@@ -307,22 +372,39 @@ mod tests {
     }
 
     fn walls(ed: &Editor) -> i64 {
-        ed.model.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
+        ed.model
+            .sql()
+            .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+            .unwrap()
     }
 
     fn newest(ed: &Editor) -> i64 {
-        ed.model.sql().query_row("SELECT max(id) FROM wall", [], |r| r.get(0)).unwrap()
+        ed.model
+            .sql()
+            .query_row("SELECT max(id) FROM wall", [], |r| r.get(0))
+            .unwrap()
     }
 
     fn first_height(ed: &Editor) -> f64 {
-        ed.model.sql().query_row("SELECT height FROM wall ORDER BY id LIMIT 1", [], |r| r.get(0)).unwrap()
+        ed.model
+            .sql()
+            .query_row("SELECT height FROM wall ORDER BY id LIMIT 1", [], |r| {
+                r.get(0)
+            })
+            .unwrap()
     }
 
     /// Apply as the window does it, with the tail the re-export would get.
     fn apply(ed: &mut Editor, pv: &mut XlsxPreview) -> super::super::xlsx_job::ApplyTail {
         let opts = apply_begin(ed, pv, Lang::En).unwrap().unwrap();
         let tail = opts.apply.clone().unwrap();
-        apply_finish(ed.content_snap(), &mut ed.model, pv, &tail, &Outcome::Cancelled);
+        apply_finish(
+            ed.content_snap(),
+            &mut ed.model,
+            pv,
+            &tail,
+            &Outcome::Cancelled,
+        );
         tail
     }
 
@@ -342,13 +424,24 @@ mod tests {
         let tail = apply(&mut ed, &mut pv);
         assert!(tail.skip && tail.ids_in_place, "{tail:?}");
         assert_eq!(walls(&ed), n + 1);
-        assert_eq!(first_height(&ed), 4.0, "the edit of an existing row applied");
+        assert_eq!(
+            first_height(&ed),
+            4.0,
+            "the edit of an existing row applied"
+        );
         assert!(pv.synced);
         let id = newest(&ed);
-        assert!(matches!(id_cell(&p, 3), Data::Float(x) if x == id as f64), "{:?}", id_cell(&p, 3));
+        assert!(
+            matches!(id_cell(&p, 3), Data::Float(x) if x == id as f64),
+            "{:?}",
+            id_cell(&p, 3)
+        );
         // same sheets, no fresh known sheet beside the renamed one, the rest as the user saved it
         let after = grids(&p);
-        assert_eq!(before.iter().map(|s| &s.0).collect::<Vec<_>>(), after.iter().map(|s| &s.0).collect::<Vec<_>>());
+        assert_eq!(
+            before.iter().map(|s| &s.0).collect::<Vec<_>>(),
+            after.iter().map(|s| &s.0).collect::<Vec<_>>()
+        );
         for ((name, a), (_, b)) in before.iter().zip(&after) {
             if name == MINE {
                 assert_eq!(a[..3], b[..3]);
@@ -362,7 +455,10 @@ mod tests {
         // the baseline knows the element now, so deleting its row later deletes it
         let info = xlsx::book_info(&p).unwrap().unwrap();
         assert!(info.ids.walls.contains(&id), "{:?}", info.ids.walls);
-        assert!(crate::shell::xlsx_links::load(&ed.model, &p).is_empty(), "the row has its id now");
+        assert!(
+            crate::shell::xlsx_links::load(&ed.model, &p).is_empty(),
+            "the row has its id now"
+        );
         // the next Sync of the same book: the row is the element, nothing is created again
         pv.reload(&mut ed.model);
         assert_eq!(pv.report.counts().added, 0, "{:?}", pv.report.changes);
@@ -380,11 +476,21 @@ mod tests {
         let mut pv = preview(&mut ed, &p);
         assert_eq!(pv.report.counts().added, 0);
         let tail = apply(&mut ed, &mut pv);
-        assert!(tail.skip && tail.ids_in_place, "no re-export, and the book needs nothing");
+        assert!(
+            tail.skip && tail.ids_in_place,
+            "no re-export, and the book needs nothing"
+        );
         assert!(pv.synced);
         assert_eq!(first_height(&ed), 4.0);
-        assert_eq!(std::fs::read(&p).unwrap(), bytes, "nothing to write: the book is not touched");
-        assert!(!grids(&p).iter().any(|s| s.0 == "Walls"), "no stale duplicate sheet");
+        assert_eq!(
+            std::fs::read(&p).unwrap(),
+            bytes,
+            "nothing to write: the book is not touched"
+        );
+        assert!(
+            !grids(&p).iter().any(|s| s.0 == "Walls"),
+            "no stale duplicate sheet"
+        );
     }
 
     #[test]
@@ -395,14 +501,22 @@ mod tests {
         let owner = super::super::xlsx_owner::owner_file(&p);
         std::fs::write(&owner, b"owner").unwrap();
         let alias = HashMap::from([("Walls".to_string(), MINE.to_string())]);
-        let cells = [IdCell { sheet: "Walls".into(), row: 4, id: 99 }];
+        let cells = [IdCell {
+            sheet: "Walls".into(),
+            row: 4,
+            id: 99,
+        }];
         let w = write_in_place(&p, Stamp::of(&p), &alias, &cells);
         assert_eq!(w, Wrote::Open);
         assert_eq!(std::fs::read(&p).unwrap(), bytes);
         assert!(!part_of(&p).exists());
         let line = status(&w, 0, 1, false).unwrap();
         assert!(line.contains("open in another program"), "{line}");
-        assert_ne!(status(&w, 0, 1, true), status(&w, 0, 1, false), "both languages have the line");
+        assert_ne!(
+            status(&w, 0, 1, true),
+            status(&w, 0, 1, false),
+            "both languages have the line"
+        );
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
 
@@ -414,9 +528,17 @@ mod tests {
         let p = user_book(&ed, "lock", true);
         let bytes = std::fs::read(&p).unwrap();
         let alias = HashMap::from([("Walls".to_string(), MINE.to_string())]);
-        let cells = [IdCell { sheet: "Walls".into(), row: 4, id: 99 }];
+        let cells = [IdCell {
+            sheet: "Walls".into(),
+            row: 4,
+            id: 99,
+        }];
         let stamp = Stamp::of(&p);
-        let hold = std::fs::OpenOptions::new().read(true).share_mode(0).open(&p).unwrap();
+        let hold = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&p)
+            .unwrap();
         assert_eq!(write_in_place(&p, stamp, &alias, &cells), Wrote::Open);
         drop(hold);
         assert_eq!(std::fs::read(&p).unwrap(), bytes);
@@ -429,14 +551,28 @@ mod tests {
         let bytes = std::fs::read(&p).unwrap();
         let alias = HashMap::from([("Walls".to_string(), MINE.to_string())]);
         // book row 2 already holds the id of the first wall
-        let cells = [IdCell { sheet: "Walls".into(), row: 2, id: 99 }];
-        assert!(matches!(write_in_place(&p, Stamp::of(&p), &alias, &cells), Wrote::Failed(_)));
+        let cells = [IdCell {
+            sheet: "Walls".into(),
+            row: 2,
+            id: 99,
+        }];
+        assert!(matches!(
+            write_in_place(&p, Stamp::of(&p), &alias, &cells),
+            Wrote::Failed(_)
+        ));
         assert_eq!(std::fs::read(&p).unwrap(), bytes);
         assert!(!part_of(&p).exists());
         // a stale part of an earlier crash is replaced and gone after a good write
         std::fs::write(part_of(&p), b"stale").unwrap();
-        let cells = [IdCell { sheet: "Walls".into(), row: 4, id: 99 }];
-        assert!(matches!(write_in_place(&p, Stamp::of(&p), &alias, &cells), Wrote::Done { n: 1, .. }));
+        let cells = [IdCell {
+            sheet: "Walls".into(),
+            row: 4,
+            id: 99,
+        }];
+        assert!(matches!(
+            write_in_place(&p, Stamp::of(&p), &alias, &cells),
+            Wrote::Done { n: 1, .. }
+        ));
         assert!(!part_of(&p).exists());
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
@@ -446,12 +582,19 @@ mod tests {
         let ed = editor();
         let p = user_book(&ed, "saved", true);
         let alias = HashMap::from([("Walls".to_string(), MINE.to_string())]);
-        let cells = [IdCell { sheet: "Walls".into(), row: 4, id: 99 }];
+        let cells = [IdCell {
+            sheet: "Walls".into(),
+            row: 4,
+            id: 99,
+        }];
         let old = Stamp::of(&p);
         let mut bytes = std::fs::read(&p).unwrap();
         bytes.extend_from_slice(b"  ");
         std::fs::write(&p, &bytes).unwrap();
-        assert!(matches!(write_in_place(&p, old, &alias, &cells), Wrote::Failed(_)));
+        assert!(matches!(
+            write_in_place(&p, old, &alias, &cells),
+            Wrote::Failed(_)
+        ));
         assert_eq!(std::fs::read(&p).unwrap(), bytes);
     }
 
@@ -466,12 +609,20 @@ mod tests {
         let id = newest(&ed);
         ed.undo();
         assert_eq!(walls(&ed), n);
-        assert_eq!(first_height(&ed), 3.0, "the edit is undone with the new row");
+        assert_eq!(
+            first_height(&ed),
+            3.0,
+            "the edit is undone with the new row"
+        );
         // the row now names an element that is gone: it is listed, never created silently
         pv.reload(&mut ed.model);
         assert_eq!(pv.report.counts().added, 0, "{:?}", pv.report.changes);
         let gone = format!("{id} no longer exists");
-        assert!(pv.report.ignored.iter().any(|i| i.reason.contains(&gone)), "{:?}", pv.report.ignored);
+        assert!(
+            pv.report.ignored.iter().any(|i| i.reason.contains(&gone)),
+            "{:?}",
+            pv.report.ignored
+        );
         ed.redo();
         assert_eq!(walls(&ed), n + 1);
     }
@@ -490,7 +641,10 @@ mod tests {
         });
         assert_eq!(r.changes[0].kind(), "added");
         let alias = HashMap::from([("Walls".to_string(), MINE.to_string())]);
-        assert!(refused_sheets(&r, &HashMap::new()).is_empty(), "no alias: the re-export gives ids");
+        assert!(
+            refused_sheets(&r, &HashMap::new()).is_empty(),
+            "no alias: the re-export gives ids"
+        );
         assert_eq!(refused_sheets(&r, &alias), vec!["Columns".to_string()]);
         let en = refused_text(&refused_sheets(&r, &alias), false);
         assert!(en.contains("'Columns'"), "{en}");

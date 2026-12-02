@@ -80,7 +80,12 @@ fn four_terminals_size_the_main_for_their_sum() {
     let p = m.mep_plan_net(&req(l, ahu, &d)).unwrap();
     assert!(p.metrics.failed.is_empty(), "{:?}", p.metrics.failed);
     assert_eq!(p.metrics.clashes, 0);
-    let ds: Vec<f64> = p.build.runs.iter().map(|(_, r)| round_d(&r.section)).collect();
+    let ds: Vec<f64> = p
+        .build
+        .runs
+        .iter()
+        .map(|(_, r)| round_d(&r.section))
+        .collect();
     // 800 m3/h at 1 Pa/m: D250 gives 1.065 Pa/m, so D315 (0.341); one terminal: D160 (0.752)
     let max = ds.iter().cloned().fold(0.0, f64::max);
     assert!((max - 0.315).abs() < 1e-9, "{ds:?}");
@@ -114,9 +119,16 @@ fn terminal_branches_take_the_neck_size_and_reduce_at_the_main() {
         .into_iter()
         .map(|id| (id, read_run(m.sql(), id).unwrap()))
         .collect();
-    let main = runs.iter().map(|(_, r)| round_d(&r.section)).fold(0.0, f64::max);
+    let main = runs
+        .iter()
+        .map(|(_, r)| round_d(&r.section))
+        .fold(0.0, f64::max);
     assert!((main - 0.315).abs() < 1e-9, "{main}");
-    let size = |id: i64| runs.iter().find(|x| x.0 == id).map_or(0.0, |x| round_d(&x.1.section));
+    let size = |id: i64| {
+        runs.iter()
+            .find(|x| x.0 == id)
+            .map_or(0.0, |x| round_d(&x.1.section))
+    };
     let net = m.mep_network(Some(sa)).unwrap();
     for c in &d {
         let ports = m.component_ports(Some(*c)).unwrap();
@@ -129,7 +141,11 @@ fn terminal_branches_take_the_neck_size_and_reduce_at_the_main() {
                 (q[0] - at).len() < 1e-6 || (q[q.len() - 1] - at).len() < 1e-6
             })
             .expect("a run at the port");
-        assert!((round_d(&run.section) - port.size).abs() < 1e-9, "{:?}", run.section);
+        assert!(
+            (round_d(&run.section) - port.size).abs() < 1e-9,
+            "{:?}",
+            run.section
+        );
         let q = run.pts();
         let (a, b) = if (q[0] - at).len() < 1e-6 {
             (q[0], q[1])
@@ -138,8 +154,10 @@ fn terminal_branches_take_the_neck_size_and_reduce_at_the_main() {
         };
         assert!(b.z > a.z + 1e-6 && (b.x - a.x).abs() < 1e-6 && (b.y - a.y).abs() < 1e-6);
         let reduced = net.fittings.iter().any(|f| {
-            matches!(f.kind, FittingKind::Tee | FittingKind::Cross | FittingKind::Transition)
-                && f.runs.contains(id)
+            matches!(
+                f.kind,
+                FittingKind::Tee | FittingKind::Cross | FittingKind::Transition
+            ) && f.runs.contains(id)
                 && f.runs.iter().any(|r| size(*r) > port.size + 1e-9)
         });
         assert!(reduced, "no reduction from the main at the branch of {c}");

@@ -23,7 +23,9 @@ fn circle(pts: &[P]) -> Option<(P, f64, f64)> {
     }
     // centred for conditioning
     let n = pts.len() as f64;
-    let (mx, my) = pts.iter().fold((0.0, 0.0), |a, p| (a.0 + p.0 / n, a.1 + p.1 / n));
+    let (mx, my) = pts
+        .iter()
+        .fold((0.0, 0.0), |a, p| (a.0 + p.0 / n, a.1 + p.1 / n));
     let (mut suu, mut svv, mut suv, mut suuu, mut svvv, mut suvv, mut svuu) =
         (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     for p in pts {
@@ -48,7 +50,12 @@ fn circle(pts: &[P]) -> Option<(P, f64, f64)> {
     if !r.is_finite() {
         return None;
     }
-    let rms = (pts.iter().map(|p| ((p.0 - c.0).hypot(p.1 - c.1) - r).powi(2)).sum::<f64>() / n).sqrt();
+    let rms = (pts
+        .iter()
+        .map(|p| ((p.0 - c.0).hypot(p.1 - c.1) - r).powi(2))
+        .sum::<f64>()
+        / n)
+        .sqrt();
     Some((c, r, rms))
 }
 
@@ -85,7 +92,10 @@ pub(crate) fn arcs(w: usize, h: usize, skel: &[bool], r_px: (f64, f64)) -> Vec<P
         if comp.len() < min_pts {
             continue;
         }
-        let mut pts: Vec<P> = comp.iter().map(|&i| ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5)).collect();
+        let mut pts: Vec<P> = comp
+            .iter()
+            .map(|&i| ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5))
+            .collect();
         let Some(mut fit) = circle(&pts) else {
             continue;
         };
@@ -102,12 +112,15 @@ pub(crate) fn arcs(w: usize, h: usize, skel: &[bool], r_px: (f64, f64)) -> Vec<P
         if rms > 0.8 || r < r_px.0 || r > r_px.1 || (pts.len() as f64) < 0.5 * r {
             continue;
         }
-        let mid = pts.iter().fold((0.0, 0.0), |a, p| (a.0 + p.0 - c.0, a.1 + p.1 - c.1));
+        let mid = pts
+            .iter()
+            .fold((0.0, 0.0), |a, p| (a.0 + p.0 - c.0, a.1 + p.1 - c.1));
         let am = mid.1.atan2(mid.0);
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
         for p in &pts {
             let a = (p.1 - c.1).atan2(p.0 - c.0) - am;
-            let a = (a + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
+            let a =
+                (a + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
             lo = lo.min(a);
             hi = hi.max(a);
         }
@@ -115,7 +128,12 @@ pub(crate) fn arcs(w: usize, h: usize, skel: &[bool], r_px: (f64, f64)) -> Vec<P
         if !(55f64.to_radians()..=125f64.to_radians()).contains(&sweep) {
             continue;
         }
-        out.push(PxArc { c, r, a0: am + lo, a1: am + hi });
+        out.push(PxArc {
+            c,
+            r,
+            a0: am + lo,
+            a1: am + hi,
+        });
     }
     out
 }

@@ -3,8 +3,6 @@
 //! Read tools. They see only the scratch copy, and every reply goes through `fmt::Out`.
 
 use super::card;
-use ddc_ai::refusal::{self, RefusalCode};
-use ddc_ai::registry::{CmdError, ErrorCode};
 use super::fmt::{self, Out, Reply};
 use super::plan::{self, ElRef, IdOrNew};
 use super::rows::{self, element_materials};
@@ -13,6 +11,8 @@ use super::sets::{norm_cat, parse_cursor, parse_set, table_of, Key};
 use super::tools_write::target_of;
 use crate::query::{self, Row};
 use ddc_ai::catalog;
+use ddc_ai::refusal::{self, RefusalCode};
+use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 use ddc_gen::ParamKind;
 use ddc_model::checks::{CheckScope, Finding, Fix, Severity};
@@ -56,7 +56,10 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     (catalog::RENDER_3D, render_3d),
     (catalog::RENDER_SHEET, render_sheet),
     ("get_element", get_element),
-    (ddc_ai::catalog::ELEM_DESCRIBE, super::elem_tools::elem_describe),
+    (
+        ddc_ai::catalog::ELEM_DESCRIBE,
+        super::elem_tools::elem_describe,
+    ),
     ("quantities", quantities),
     ("schedule", schedule),
     ("export_schedule", export_schedule),
@@ -79,7 +82,10 @@ fn find_missing(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let param = str_arg(a, "param")?;
     let cat = norm_cat(w).ok_or_else(|| format!("unknown category: {}", fmt::text(w)))?;
     let pcat = super::tools_write::param_cat_word(cat);
-    let m = c.ed.model.find_missing(&pcat, param).map_err(|e| e.to_string())?;
+    let m =
+        c.ed.model
+            .find_missing(&pcat, param)
+            .map_err(|e| e.to_string())?;
     let keys: Vec<Key> = m.ids.iter().map(|id| Key { cat, id: *id }).collect();
     let refs: Vec<J> = keys.iter().take(PAGE).map(|k| json!(k.text())).collect();
     let n = keys.len();
@@ -191,7 +197,12 @@ fn get_context(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     }
     o.put(
         "selection",
-        &J::from(sel.iter().take(SELECTION_SHOWN).map(Key::text).collect::<Vec<_>>()),
+        &J::from(
+            sel.iter()
+                .take(SELECTION_SHOWN)
+                .map(Key::text)
+                .collect::<Vec<_>>(),
+        ),
     );
     if let Some(b) = c.view.bounds {
         o.put("bounds", &json!({
@@ -337,10 +348,18 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
 fn type_fields(table: &str) -> J {
     let how = "create_type adds one (cat, name, fields); replace_type retypes a target; list_types lists them";
     match table {
-        "wall_type" => json!({"create": ["name", "fields: layers"], "edit": ["edit_wall_type: add, remove or resize a layer", "copy_types_from another project"], "how": how, "read": "get_element wall_type:N lists the layers"}),
-        "slab_type" => json!({"create": ["name", "fields: thickness and material (one layer), or layers"], "edit": ["parameters"], "how": how, "used_by": "floor, roof, ceiling"}),
-        "member_type" => json!({"create": ["name", "fields: shape such as rect 0.3 0.3 (or section), material"], "edit": ["parameters"], "how": how, "used_by": "column, beam"}),
-        _ => json!({"create": ["name", "family"], "edit": ["parameters"], "how": how, "used_by": "comp, door, window"}),
+        "wall_type" => {
+            json!({"create": ["name", "fields: layers"], "edit": ["edit_wall_type: add, remove or resize a layer", "copy_types_from another project"], "how": how, "read": "get_element wall_type:N lists the layers"})
+        }
+        "slab_type" => {
+            json!({"create": ["name", "fields: thickness and material (one layer), or layers"], "edit": ["parameters"], "how": how, "used_by": "floor, roof, ceiling"})
+        }
+        "member_type" => {
+            json!({"create": ["name", "fields: shape such as rect 0.3 0.3 (or section), material"], "edit": ["parameters"], "how": how, "used_by": "column, beam"})
+        }
+        _ => {
+            json!({"create": ["name", "family"], "edit": ["parameters"], "how": how, "used_by": "comp, door, window"})
+        }
     }
 }
 
@@ -547,7 +566,12 @@ fn render_plan(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let req = rq::parse_plan(a, &c.ed.levels())?;
     let r = render_off::plan(&c.ed, c.view.units, &req)?;
     let (images, facts) = vv::deliver(acc, r.out.image.clone())?;
-    audit_render(c, "render_plan", images.first().unwrap_or(&r.out.image), images.is_empty());
+    audit_render(
+        c,
+        "render_plan",
+        images.first().unwrap_or(&r.out.image),
+        images.is_empty(),
+    );
     let mut o = out(c);
     o.put("view", &facts);
     o.put("model", &vv::model_facts(c));
@@ -555,7 +579,10 @@ fn render_plan(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     o.put("width", &json!(r.out.image.width));
     o.put("height", &json!(r.out.image.height));
     o.put("scale", &rq::scale_json(&r.size));
-    o.put("region_m", &json!(r.region.map(|x| (x * 100.0).round() / 100.0)));
+    o.put(
+        "region_m",
+        &json!(r.region.map(|x| (x * 100.0).round() / 100.0)),
+    );
     o.put("legend_scope", &json!("walls crossing the region"));
     o.put("legend", &rq::legend_json(&r.out.legend, r.out.cut));
     Ok(Done {
@@ -567,18 +594,22 @@ fn render_plan(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 fn render_sheet(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     use super::{render_off, render_req as rq, verify_view as vv};
     let acc = vv::access(c)?;
-    let sheets: Vec<(i64, String, String)> = c
-        .ed
-        .model
-        .sheets()
-        .map_err(|e| e.to_string())?
-        .into_iter()
-        .map(|(id, d)| (id, d.number, d.name))
-        .collect();
+    let sheets: Vec<(i64, String, String)> =
+        c.ed.model
+            .sheets()
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .map(|(id, d)| (id, d.number, d.name))
+            .collect();
     let req = rq::parse_sheet(a, &sheets)?;
     let img = render_off::sheet(&c.ed, c.view.units, &req)?;
     let (images, facts) = vv::deliver(acc, img.clone())?;
-    audit_render(c, "render_sheet", images.first().unwrap_or(&img), images.is_empty());
+    audit_render(
+        c,
+        "render_sheet",
+        images.first().unwrap_or(&img),
+        images.is_empty(),
+    );
     let named = sheets.iter().find(|s| s.0 == req.sheet);
     let mut o = out(c);
     o.put("view", &facts);
@@ -597,7 +628,12 @@ fn render_3d(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let req = rq::parse_3d(a)?;
     let r = render_off::view3d(&c.ed, c.view.units, &req)?;
     let (images, facts) = vv::deliver(acc, r.out.image.clone())?;
-    audit_render(c, "render_3d", images.first().unwrap_or(&r.out.image), images.is_empty());
+    audit_render(
+        c,
+        "render_3d",
+        images.first().unwrap_or(&r.out.image),
+        images.is_empty(),
+    );
     let mut o = out(c);
     o.put("view", &facts);
     o.put("model", &vv::model_facts(c));
@@ -643,7 +679,10 @@ fn raw_card(c: &mut Core, text: &str, cat: &str, table: &str, id: i64) -> Result
         })
         .flatten();
     let Some(cols) = found else {
-        return Err(CmdError::wire(ErrorCode::NotFound, format!("no element {text}")));
+        return Err(CmdError::wire(
+            ErrorCode::NotFound,
+            format!("no element {text}"),
+        ));
     };
     let mut o = out(c);
     o.put("ref", &json!(format!("{cat}:{id}")));
@@ -905,9 +944,7 @@ fn model_summary(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> 
             let label = format!("{} {}", r.mark, r.name).trim().to_string();
             rooms.push((rows::key_of(r).text(), label, area));
         } else if !r.ty.is_empty() {
-            *types
-                .entry((r.cat.to_string(), r.ty.clone()))
-                .or_default() += 1;
+            *types.entry((r.cat.to_string(), r.ty.clone())).or_default() += 1;
         }
     }
     let inp = card::SummaryIn {
@@ -1080,15 +1117,16 @@ pub(super) fn unplaced_rooms_hint(c: &Core, cat: &str) -> Option<J> {
         return None;
     }
     let base = crate::tr("tool.room.name", &[]);
-    let per: Vec<J> = c
-        .ed
-        .levels()
-        .into_iter()
-        .filter_map(|l| {
-            let (specs, _) = crate::tools::room::plan_all(&c.ed.model, l.0, c.ed.height, "", &base).ok()?;
-            (!specs.is_empty()).then(|| json!({"level": l.1, "level_id": l.0, "regions": specs.len()}))
-        })
-        .collect();
+    let per: Vec<J> =
+        c.ed.levels()
+            .into_iter()
+            .filter_map(|l| {
+                let (specs, _) =
+                    crate::tools::room::plan_all(&c.ed.model, l.0, c.ed.height, "", &base).ok()?;
+                (!specs.is_empty())
+                    .then(|| json!({"level": l.1, "level_id": l.0, "regions": specs.len()}))
+            })
+            .collect();
     (!per.is_empty()).then(|| {
         json!({"closed_wall_regions": per,
             "next": "no room is placed there: propose place_rooms for each level (the person confirms), then read the schedule again"})
@@ -1174,7 +1212,9 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let columns = str_list(&a["columns"]);
     let cat = a["cat"].as_str().unwrap_or_default().to_string();
     let path = super::sched_tool::export_path(a)?;
-    let laid_out = ["group_by", "sort", "filters", "subtotals"].iter().any(|k| !a[*k].is_null());
+    let laid_out = ["group_by", "sort", "filters", "subtotals"]
+        .iter()
+        .any(|k| !a[*k].is_null());
     let mut group = a["group"].as_str().map(str::to_string);
     let mut opts = super::sched_tool::ExportOpts {
         preset: None,
@@ -1290,7 +1330,10 @@ fn rules_over(
 fn mark_checkpoint(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let name = fmt::text(a["name"].as_str().unwrap_or_default());
     if name.trim().is_empty() || name.starts_with("c:") {
-        return Err(CmdError::wire(ErrorCode::InvalidArgs, "args.name is a name, not empty and not c:<number>"));
+        return Err(CmdError::wire(
+            ErrorCode::InvalidArgs,
+            "args.name is a name, not empty and not c:<number>",
+        ));
     }
     let (found, _, failed, _) = rules_over(c, &[], &CheckScope::All, cx)?;
     let head = c.ed.model.change_head();
@@ -1313,7 +1356,10 @@ fn checks_summary(scope: &CheckScope, ran: &[&str], found: &[Finding]) -> String
         CheckScope::Level(l) => format!("level {l}"),
         _ => "the whole model".to_string(),
     };
-    let pass = ran.iter().filter(|r| !found.iter().any(|f| f.rule == **r)).count();
+    let pass = ran
+        .iter()
+        .filter(|r| !found.iter().any(|f| f.rule == **r))
+        .count();
     let n = |s: Severity| found.iter().filter(|f| f.severity == s).count();
     format!(
         "checked {what} against rules [{}]: {pass} pass, {} findings ({} error, {} warning, {} info)",
@@ -1330,10 +1376,17 @@ fn checks_summary(scope: &CheckScope, ran: &[&str], found: &[Finding]) -> String
 fn finding_cite(f: &Finding, defs: &[ddc_model::checks::RuleDef], cat: &ddc_ui::Catalog) -> J {
     let args: Vec<String> = f.args.iter().map(|x| x.1.clone()).collect();
     let text = super::ui::logic::fill(&cat.t(f.msg_key), &args);
-    let els: Vec<String> = f.elements.iter().take(20).map(|e| format!("{}#{}", e.0, e.1)).collect();
+    let els: Vec<String> = f
+        .elements
+        .iter()
+        .take(20)
+        .map(|e| format!("{}#{}", e.0, e.1))
+        .collect();
     let def = defs.iter().find(|d| d.id == f.rule);
     let title = def.map(|d| d.title.as_str()).unwrap_or_default();
-    let clause = def.and_then(|d| d.source_text.as_deref()).unwrap_or_default();
+    let clause = def
+        .and_then(|d| d.source_text.as_deref())
+        .unwrap_or_default();
     let mut cite = format!("{}: {text}", f.rule);
     if !els.is_empty() {
         cite = format!("{cite} [{}]", els.join(", "));
@@ -1369,9 +1422,14 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             resolved.sort();
             found.retain(|f| !base.contains_key(&super::checkpoints::fingerprint(f)));
         }
-        baseline = Some(if sn.baseline.is_some() { "ledger" } else { "scope_only" });
+        baseline = Some(if sn.baseline.is_some() {
+            "ledger"
+        } else {
+            "scope_only"
+        });
     } else if ids.is_empty() && scope == CheckScope::All {
-        c.checkpoints.record(head, super::checkpoints::print_of(&found));
+        c.checkpoints
+            .record(head, super::checkpoints::print_of(&found));
     }
     let defs = c.ed.model.project_rules().map_err(|e| e.to_string())?;
     let company: Vec<String> = defs.iter().map(|r| r.id.clone()).collect();
@@ -1432,8 +1490,8 @@ const REQ_LIMIT: u64 = ddc_ai::limits::REQ_LIST.n();
 /// The stored requirements on the tool's scope, narrowed to `cat` when given.
 fn req_report(c: &Core, a: &J) -> Result<ddc_model::checks::ReqReport, String> {
     let scope = scope_of(c, &a["scope"])?;
-    let mut rep = ddc_model::checks::requirements_report(&c.ed.model, &scope)
-        .map_err(|e| e.to_string())?;
+    let mut rep =
+        ddc_model::checks::requirements_report(&c.ed.model, &scope).map_err(|e| e.to_string())?;
     if let Some(w) = a["cat"].as_str() {
         let want = ddc_model::checks::canon_cat(w)
             .ok_or_else(|| format!("unknown category: {}", fmt::text(w)))?;
@@ -1460,12 +1518,21 @@ fn req_line(l: &ddc_model::checks::ReqLine) -> J {
 }
 
 fn no_requirements(c: &Core) -> Result<Option<Done>, String> {
-    if !c.ed.model.requirements().map_err(|e| e.to_string())?.is_empty() {
+    if !c
+        .ed
+        .model
+        .requirements()
+        .map_err(|e| e.to_string())?
+        .is_empty()
+    {
         return Ok(None);
     }
     let mut o = out(c);
     o.put("status", &json!("no_requirements"));
-    o.put("hint", &json!("Load a requirements workbook first (load_requirements)."));
+    o.put(
+        "hint",
+        &json!("Load a requirements workbook first (load_requirements)."),
+    );
     Ok(Some(o.finish().into()))
 }
 
@@ -1481,14 +1548,17 @@ fn check_requirements(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
         .flat_map(|x| x.lines.iter().map(|l| l.rule_id.as_str()))
         .collect();
     let arg = |f: &Finding, k: &str| {
-        f.args.iter().find(|x| x.0 == k).map(|x| x.1.clone()).unwrap_or_default()
+        f.args
+            .iter()
+            .find(|x| x.0 == k)
+            .map(|x| x.1.clone())
+            .unwrap_or_default()
     };
-    let mut found: Vec<Finding> =
-        ddc_model::checks::requirement_findings(&c.ed.model, &scope)
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .filter(|f| ids.contains(&arg(f, "rule").as_str()))
-            .collect();
+    let mut found: Vec<Finding> = ddc_model::checks::requirement_findings(&c.ed.model, &scope)
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .filter(|f| ids.contains(&arg(f, "rule").as_str()))
+        .collect();
     let total = found.len();
     found.truncate(MAX_FINDINGS);
     let mut list = Vec::with_capacity(found.len());
@@ -1519,7 +1589,10 @@ fn check_requirements(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
         .collect();
     let (fixable, manual) = rep.fixable_split();
     let mut o = out(c);
-    o.put("compliant", &json!(format!("{} of {}", rep.compliant(), rep.total())));
+    o.put(
+        "compliant",
+        &json!(format!("{} of {}", rep.compliant(), rep.total())),
+    );
     o.put("categories", &json!(cats));
     o.put("fixable", &json!(fixable));
     o.put("manual", &json!(manual));
@@ -1575,10 +1648,16 @@ fn requirements_report(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
     }
     let mut o = out(c);
     o.put("requirements", &json!(rep.requirements()));
-    o.put("compliant", &json!(format!("{} of {}", rep.compliant(), rep.total())));
+    o.put(
+        "compliant",
+        &json!(format!("{} of {}", rep.compliant(), rep.total())),
+    );
     o.put("categories", &json!(cats));
     if export {
-        o.put("export", &json!("offered: the person chooses the file; the saved model is used"));
+        o.put(
+            "export",
+            &json!("offered: the person chooses the file; the saved model is used"),
+        );
     }
     o.put("basis", &json!(REQ_BASIS));
     Ok(o.finish().into())
@@ -1708,7 +1787,9 @@ fn script_recipes(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String>
     let mut o = out(c);
     match a.get("name").and_then(J::as_str) {
         // a tool recipe (the lattice tower is a generator, not a script) answers under its name
-        Some(name) if recipes::recipe(name).is_none() && ddc_ai::toolset::recipe(name).is_some() => {
+        Some(name)
+            if recipes::recipe(name).is_none() && ddc_ai::toolset::recipe(name).is_some() =>
+        {
             o.put("name", &json!(name));
             o.put_own("recipe", &json!(ddc_ai::toolset::recipe(name)));
             o.put("next", &json!("not a script: follow this recipe"));
@@ -1742,13 +1823,12 @@ fn script_recipes(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String>
 
 fn describe_generator(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let id = str_arg(a, "id")?;
-    let g = *c
-        .gens
-        .iter()
-        .find(|g| g.id() == id)
-        .ok_or_else(|| {
-            CmdError::wire(ErrorCode::NotFound, format!("no generator {}", fmt::text(id)))
-        })?;
+    let g = *c.gens.iter().find(|g| g.id() == id).ok_or_else(|| {
+        CmdError::wire(
+            ErrorCode::NotFound,
+            format!("no generator {}", fmt::text(id)),
+        )
+    })?;
     let params: Vec<J> = g
         .params()
         .iter()
@@ -1809,7 +1889,11 @@ fn list_options(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 fn list_issues(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let status = a["status"].as_str();
     let limit = a["limit"].as_u64().map_or(20, |n| n.clamp(1, 100) as usize);
-    let total = c.ed.model.topic_list(None).map_err(|e| e.to_string())?.len();
+    let total =
+        c.ed.model
+            .topic_list(None)
+            .map_err(|e| e.to_string())?
+            .len();
     let rows = c.ed.model.topic_list(status).map_err(|e| e.to_string())?;
     let shown: Vec<J> = rows
         .iter()
@@ -1905,11 +1989,17 @@ mod cite_tests {
         let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
         let c = finding_cite(&f, &[], &cat);
         let cite = c["cite"].as_str().unwrap();
-        assert!(cite.starts_with("realism: ") && cite.ends_with("[wall#7]"), "{cite}");
+        assert!(
+            cite.starts_with("realism: ") && cite.ends_with("[wall#7]"),
+            "{cite}"
+        );
         assert!(cite.contains("solid:4") && !cite.contains('{'), "{cite}");
         assert_eq!(c["title"], json!(""));
         let s = checks_summary(&CheckScope::All, &["realism", "integrity"], &[f]);
-        assert!(s.contains("1 pass, 1 findings (0 error, 1 warning, 0 info)"), "{s}");
+        assert!(
+            s.contains("1 pass, 1 findings (0 error, 1 warning, 0 info)"),
+            "{s}"
+        );
     }
 
     #[test]
@@ -1919,27 +2009,52 @@ mod cite_tests {
             title: "Door width".into(),
             source_text: Some("SP 59 p.5.1.2".into()),
             severity: Severity::Error,
-            scope: ddc_model::checks::RuleScope { cats: vec![], levels: None, type_name: None, when: None },
-            check: ddc_model::checks::RuleCheck::ParamPresent { param: "width".into() },
+            scope: ddc_model::checks::RuleScope {
+                cats: vec![],
+                levels: None,
+                type_name: None,
+                when: None,
+            },
+            check: ddc_model::checks::RuleCheck::ParamPresent {
+                param: "width".into(),
+            },
         };
-        let f = finding("company.door_width", Severity::Error, vec![("opening".to_string(), 3)]);
+        let f = finding(
+            "company.door_width",
+            Severity::Error,
+            vec![("opening".to_string(), 3)],
+        );
         let c = finding_cite(&f, &[def], &ddc_ui::Catalog::new(ddc_ui::Lang::En));
-        assert_eq!((c["title"].as_str(), c["clause"].as_str()), (Some("Door width"), Some("SP 59 p.5.1.2")));
+        assert_eq!(
+            (c["title"].as_str(), c["clause"].as_str()),
+            (Some("Door width"), Some("SP 59 p.5.1.2"))
+        );
     }
 
     #[test]
     fn an_element_scope_counts_its_elements() {
         let scope = CheckScope::Elements(vec![("door".to_string(), 1), ("door".to_string(), 2)]);
-        assert!(checks_summary(&scope, &["r"], &[]).starts_with("checked 2 elements against rules [r]: 1 pass"));
+        assert!(checks_summary(&scope, &["r"], &[])
+            .starts_with("checked 2 elements against rules [r]: 1 pass"));
     }
 
     #[test]
     fn info_findings_count_as_findings_and_the_rule_does_not_pass() {
         let f = finding("r", Severity::Info, vec![]);
         let s = checks_summary(&CheckScope::Level(2), &["r"], &[f]);
-        assert!(s.contains("level 2") && s.contains("0 pass, 1 findings (0 error, 0 warning, 1 info)"), "{s}");
-        let c = finding_cite(&finding("r", Severity::Info, vec![]), &[], &ddc_ui::Catalog::new(ddc_ui::Lang::En));
-        assert!(!c["cite"].as_str().unwrap().contains('['), "no elements, no brackets");
+        assert!(
+            s.contains("level 2") && s.contains("0 pass, 1 findings (0 error, 0 warning, 1 info)"),
+            "{s}"
+        );
+        let c = finding_cite(
+            &finding("r", Severity::Info, vec![]),
+            &[],
+            &ddc_ui::Catalog::new(ddc_ui::Lang::En),
+        );
+        assert!(
+            !c["cite"].as_str().unwrap().contains('['),
+            "no elements, no brackets"
+        );
     }
 }
 
@@ -1951,20 +2066,37 @@ mod sheet_tests {
 
     fn has_word(line: &str, w: &str) -> bool {
         let edge = |c: Option<char>| c.is_none_or(|c| !(c.is_alphanumeric() || c == '_'));
-        line.match_indices(w).any(|(i, _)| edge(line[..i].chars().next_back()) && edge(line[i + w.len()..].chars().next()))
+        line.match_indices(w).any(|(i, _)| {
+            edge(line[..i].chars().next_back()) && edge(line[i + w.len()..].chars().next())
+        })
     }
 
     /// The prompt's sheet spares a `describe_category` call per category (a third of the calls
     /// of a live run went on learning the API): it names every create field the tool would.
     #[test]
     fn the_prompt_sheet_names_every_create_field_of_its_categories() {
-        let at = SYSTEM.find("## Fields of frequent categories").expect("no field sheet in the system prompt");
+        let at = SYSTEM
+            .find("## Fields of frequent categories")
+            .expect("no field sheet in the system prompt");
         let sheet = &SYSTEM[at..SYSTEM[at..].find("\n## ").map_or(SYSTEM.len(), |e| at + e)];
-        for cat in ["wall", "floor", "door", "window", "room", "column", "beam", "ceiling", "roof"] {
-            let line = sheet.lines().find(|l| l.starts_with("- ") && l.contains(&format!("`{cat}`"))).unwrap_or_else(|| panic!("no line for {cat}"));
+        for cat in [
+            "wall", "floor", "door", "window", "room", "column", "beam", "ceiling", "roof",
+        ] {
+            let line = sheet
+                .lines()
+                .find(|l| l.starts_with("- ") && l.contains(&format!("`{cat}`")))
+                .unwrap_or_else(|| panic!("no line for {cat}"));
             for f in category_fields(cat).unwrap()["create"].as_array().unwrap() {
-                let word = f.as_str().unwrap().split(|c: char| c.is_whitespace() || c == ':' || c == '(').next().unwrap();
-                assert!(has_word(line, word), "{cat}: the sheet lacks {word}: {line}");
+                let word = f
+                    .as_str()
+                    .unwrap()
+                    .split(|c: char| c.is_whitespace() || c == ':' || c == '(')
+                    .next()
+                    .unwrap();
+                assert!(
+                    has_word(line, word),
+                    "{cat}: the sheet lacks {word}: {line}"
+                );
             }
         }
         assert!(catalog::find("describe_category").is_some());

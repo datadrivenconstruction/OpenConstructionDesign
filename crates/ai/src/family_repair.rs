@@ -9,9 +9,9 @@ use crate::convo::estimate_text_tokens;
 use crate::family_draft::{draft, Drafted, Refusal};
 use crate::refusal;
 use ddc_model::refusal::RefusalCode;
+use serde_json::{json, Value as J};
 use std::collections::HashMap;
 use web_time::{Duration, Instant};
-use serde_json::{json, Value as J};
 
 /// The family DSL reference for the model: the docstrings of the parser, verbatim.
 pub const DSL_REFERENCE: &str = include_str!("../data/family_dsl.md");
@@ -137,8 +137,10 @@ impl RepairState {
         let same = self.last.as_ref() == Some(&sig);
         self.last = Some(sig);
         let body = excerpts(text, report);
-        self.tokens += estimate_text_tokens(text) + estimate_text_tokens(&J::Array(body.clone()).to_string());
-        let progress = json!({ "round": self.rounds, "of": self.policy.max_rounds, "tokens": self.tokens });
+        self.tokens +=
+            estimate_text_tokens(text) + estimate_text_tokens(&J::Array(body.clone()).to_string());
+        let progress =
+            json!({ "round": self.rounds, "of": self.policy.max_rounds, "tokens": self.tokens });
         let why = if self.policy.stop_on_same_findings && same {
             Some("same_findings")
         } else if self.rounds >= self.policy.max_rounds {
@@ -186,8 +188,12 @@ impl RepairState {
             Err(Refusal::DraftInvalid(report)) => {
                 let text = args["text"].as_str().unwrap_or_default();
                 Err(match self.refused(text, &report) {
-                    Step::Fix(m) => refusal::wire(&refusal::of(RefusalCode::DraftInvalid).detail(m.to_string())),
-                    Step::Stop(m) => refusal::wire(&refusal::of(RefusalCode::RepairStopped).detail(m.to_string())),
+                    Step::Fix(m) => {
+                        refusal::wire(&refusal::of(RefusalCode::DraftInvalid).detail(m.to_string()))
+                    }
+                    Step::Stop(m) => refusal::wire(
+                        &refusal::of(RefusalCode::RepairStopped).detail(m.to_string()),
+                    ),
                 })
             }
             Err(other) => Err(other.wire()),
@@ -230,17 +236,30 @@ mod book_tests {
     fn actors_do_not_share_and_idle_resets() {
         let t0 = Instant::now();
         let mut b = RepairBook::default();
-        let rep = json!({ "findings": [{ "code": "unknown_ref", "severity": "error", "lines": [2] }] });
-        b.state("agent_a", t0).refused("x
+        let rep =
+            json!({ "findings": [{ "code": "unknown_ref", "severity": "error", "lines": [2] }] });
+        b.state("agent_a", t0).refused(
+            "x
 y
-", &rep);
+", &rep,
+        );
         assert_eq!(b.state("agent_a", t0).rounds, 1);
-        assert_eq!(b.state("agent_b", t0).rounds, 0, "another actor starts fresh");
+        assert_eq!(
+            b.state("agent_b", t0).rounds,
+            0,
+            "another actor starts fresh"
+        );
         let later = t0 + IDLE + Duration::from_secs(1);
-        assert_eq!(b.state("agent_a", later).rounds, 0, "an idle streak does not block a new request");
-        b.state("agent_a", later).refused("x
+        assert_eq!(
+            b.state("agent_a", later).rounds,
+            0,
+            "an idle streak does not block a new request"
+        );
+        b.state("agent_a", later).refused(
+            "x
 y
-", &rep);
+", &rep,
+        );
         b.reset_all();
         assert_eq!(b.state("agent_a", later).rounds, 0);
     }

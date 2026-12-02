@@ -9,7 +9,7 @@ use ddc_geom::component::{Kind, Value};
 use rusqlite::types::Value as Sql;
 
 use crate::components::CompSpec;
-use crate::params::{parse_value, type_of, ParamType, ParamSet, TYPE_OF};
+use crate::params::{parse_value, type_of, ParamSet, ParamType, TYPE_OF};
 use crate::types::{type_column, TypeInfo, TypeKind, TypeRef};
 use crate::{Error, InPlace, Lod, Model};
 
@@ -69,7 +69,9 @@ fn exists(m: &Model, table: &str, id: i64) -> Result<bool, Error> {
         return Ok(false);
     }
     Ok(m.db
-        .query_row(&format!("SELECT 1 FROM {table} WHERE id=?1"), [id], |_| Ok(()))
+        .query_row(&format!("SELECT 1 FROM {table} WHERE id=?1"), [id], |_| {
+            Ok(())
+        })
         .map(|_| true)
         .or_else(|e| match e {
             rusqlite::Error::QueryReturnedNoRows => Ok(false),
@@ -146,7 +148,9 @@ impl Model {
     fn comp_family_id(&self, ctype: i64) -> Result<i64, Error> {
         Ok(self
             .db
-            .query_row("SELECT family FROM comp_type WHERE id=?1", [ctype], |r| r.get(0))?)
+            .query_row("SELECT family FROM comp_type WHERE id=?1", [ctype], |r| {
+                r.get(0)
+            })?)
     }
 
     /// The type reference of an element, openings through their fill component.
@@ -230,7 +234,11 @@ impl Model {
         let mut out = vec![];
         for d in self.params_for(cat)? {
             let (kind, unit) = project_kind(d.spec.ptype);
-            let unit = if unit.is_empty() { d.spec.unit.clone() } else { unit.into() };
+            let unit = if unit.is_empty() {
+                d.spec.unit.clone()
+            } else {
+                unit.into()
+            };
             out.push(ParamRow {
                 name: d.spec.name.clone(),
                 kind,
@@ -257,9 +265,11 @@ impl Model {
             if c == "id" || Some(c.as_str()) == skip {
                 continue;
             }
-            let v: Sql = self
-                .db
-                .query_row(&format!("SELECT \"{c}\" FROM {table} WHERE id=?1"), [id], |r| r.get(0))?;
+            let v: Sql = self.db.query_row(
+                &format!("SELECT \"{c}\" FROM {table} WHERE id=?1"),
+                [id],
+                |r| r.get(0),
+            )?;
             let (kind, value) = match v {
                 Sql::Null => (decl_kind(&decl), None),
                 Sql::Integer(i) => ("int", Some(i.to_string())),
@@ -286,11 +296,16 @@ impl Model {
     pub fn elem_type_options(&self, table: &str, id: i64) -> Result<Vec<TypeInfo>, Error> {
         if table == "opening" {
             let kind: String =
-                self.db.query_row("SELECT kind FROM opening WHERE id=?1", [id], |r| r.get(0))?;
+                self.db
+                    .query_row("SELECT kind FROM opening WHERE id=?1", [id], |r| r.get(0))?;
             let rows = self.opening_types(&kind)?;
             return Ok(rows
                 .into_iter()
-                .map(|r| TypeInfo { r: TypeRef::new(TypeKind::Comp, r.id), name: r.name, family: Some(r.family) })
+                .map(|r| TypeInfo {
+                    r: TypeRef::new(TypeKind::Comp, r.id),
+                    name: r.name,
+                    family: Some(r.family),
+                })
                 .collect());
         }
         let Some(kind) = TypeKind::of_instances(table) else {
@@ -327,7 +342,12 @@ impl Model {
 
     /// "Only this one as a new type": copies the element's type under `name` and moves the
     /// element to the copy, as one undo step. The copy's reference.
-    pub fn duplicate_type_and_reassign(&mut self, table: &str, id: i64, name: &str) -> Result<TypeRef, Error> {
+    pub fn duplicate_type_and_reassign(
+        &mut self,
+        table: &str,
+        id: i64,
+        name: &str,
+    ) -> Result<TypeRef, Error> {
         self.one_step(|m| m.split_type(table, id, name))
     }
 
@@ -355,10 +375,19 @@ impl Model {
 
     /// Sets parameter `name` of element `id` from text in SI units. `scope` says which elements a
     /// type value reaches. A computed or column value is refused with the reason.
-    pub fn elem_set(&mut self, table: &str, id: i64, name: &str, value: &str, scope: &Scope) -> Result<(), Error> {
+    pub fn elem_set(
+        &mut self,
+        table: &str,
+        id: i64,
+        name: &str,
+        value: &str,
+        scope: &Scope,
+    ) -> Result<(), Error> {
         let rows = self.elem_params(table, id)?;
         let Some(row) = rows.iter().find(|r| r.name == name) else {
-            return Err(Error::Invalid(format!("{table} {id} has no parameter '{name}'")));
+            return Err(Error::Invalid(format!(
+                "{table} {id} has no parameter '{name}'"
+            )));
         };
         match row.origin {
             Origin::Type => {
@@ -370,12 +399,18 @@ impl Model {
                     .ok_or_else(|| Error::Invalid(format!("no type '{v}' for {table} {id}")))?;
                 self.elem_set_type(table, id, t.r.id)
             }
-            Origin::Column | Origin::Native => unsupported(table, "set", &format!("'{name}' is edited by the {table} tools")),
+            Origin::Column | Origin::Native => unsupported(
+                table,
+                "set",
+                &format!("'{name}' is edited by the {table} tools"),
+            ),
             Origin::Family if row.formula => Err(Error::Invalid(format!(
                 "'{name}' is computed by a family formula; change the parameters it reads"
             ))),
             Origin::Family => {
-                let comp = self.family_comp(table, id)?.expect("family row has a component");
+                let comp = self
+                    .family_comp(table, id)?
+                    .expect("family row has a component");
                 let spec = self.component(comp)?;
                 let f = self.family(self.comp_family_id(spec.ctype)?)?;
                 let p = f.param(name).expect("row of the family");
@@ -401,9 +436,18 @@ impl Model {
                     .into_iter()
                     .find(|d| d.id == pid)
                     .ok_or_else(|| Error::Invalid(format!("no parameter {pid}")))?;
-                let pv = if value.trim().is_empty() { None } else { Some(parse_value(d.spec.ptype, value)?) };
+                let pv = if value.trim().is_empty() {
+                    None
+                } else {
+                    Some(parse_value(d.spec.ptype, value)?)
+                };
                 if !d.spec.per_type {
-                    return self.set_param_values(&[ParamSet { param: pid, kind: table.into(), id, value: pv }]);
+                    return self.set_param_values(&[ParamSet {
+                        param: pid,
+                        kind: table.into(),
+                        id,
+                        value: pv,
+                    }]);
                 }
                 let table_s = table.to_string();
                 self.scoped(table, id, scope, move |m, ty| {
@@ -412,7 +456,12 @@ impl Model {
                         None => type_of(&m.db, &table_s, id)?
                             .ok_or_else(|| Error::Invalid(format!("{table_s} {id} has no type")))?,
                     };
-                    m.set_param_values(&[ParamSet { param: pid, kind: tk.into(), id: tid, value: pv }])
+                    m.set_param_values(&[ParamSet {
+                        param: pid,
+                        kind: tk.into(),
+                        id: tid,
+                        value: pv,
+                    }])
                 })
             }
         }

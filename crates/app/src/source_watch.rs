@@ -329,7 +329,10 @@ pub(crate) fn actions(item: &Item) -> Vec<(&'static str, Tone)> {
             ("src.watch.compare", Tone::Neutral),
             ("src.watch.ignore", Tone::Neutral),
         ],
-        Item::Missing => vec![("src.watch.locate", Tone::Accent), ("src.watch.dismiss", Tone::Neutral)],
+        Item::Missing => vec![
+            ("src.watch.locate", Tone::Accent),
+            ("src.watch.dismiss", Tone::Neutral),
+        ],
     }
 }
 
@@ -339,7 +342,9 @@ fn act_for(key: &str, source: &str, item: &Item) -> Option<Act> {
     match (key, item) {
         ("src.watch.update", _) => Some(Act::Update(s)),
         ("src.watch.compare", _) => Some(Act::Compare(s)),
-        ("src.watch.ignore", Item::Changed { stamp, .. }) => Some(Act::Ignore(s, stamp.hash.clone())),
+        ("src.watch.ignore", Item::Changed { stamp, .. }) => {
+            Some(Act::Ignore(s, stamp.hash.clone()))
+        }
         ("src.watch.locate", _) => Some(Act::Locate(s)),
         ("src.watch.dismiss", _) => Some(Act::Dismiss(s)),
         _ => None,
@@ -378,7 +383,9 @@ fn strip_ui(
     use ddc_ui::theme::{layout, space};
     use ddc_ui::widgets::Button;
     let th = ddc_ui::theme::of(ctx);
-    let width = layout::DIALOG_WIDE.min(ctx.screen_rect().width() - 2.0 * space::LG).max(240.0);
+    let width = layout::DIALOG_WIDE
+        .min(ctx.screen_rect().width() - 2.0 * space::LG)
+        .max(240.0);
     let list = actions(item);
     let mut act = None;
     egui::Area::new(egui::Id::new("src_watch_strip"))
@@ -410,10 +417,17 @@ fn strip_ui(
                             egui::Layout::left_to_right(egui::Align::Center),
                             |ui| {
                                 ui.set_max_width(label_w);
-                                widgets::elided_label(ui, &text, th.font(Role::Body), th.sem().text_primary);
+                                widgets::elided_label(
+                                    ui,
+                                    &text,
+                                    th.font(Role::Body),
+                                    th.sem().text_primary,
+                                );
                             },
                         );
-                        if closable && widgets::close_button(ui, &cat.t("src.watch.dismiss")).clicked() {
+                        if closable
+                            && widgets::close_button(ui, &cat.t("src.watch.dismiss")).clicked()
+                        {
                             act = act_for("src.watch.dismiss", source, item);
                         }
                     });
@@ -433,8 +447,11 @@ fn strip_ui(
                     });
                     if more > 0 {
                         ui.label(
-                            th.rich(Role::Caption, &cat.tf("src.watch.more", &[("n", &more.to_string())]))
-                                .color(th.sem().text_secondary),
+                            th.rich(
+                                Role::Caption,
+                                &cat.tf("src.watch.more", &[("n", &more.to_string())]),
+                            )
+                            .color(th.sem().text_secondary),
                         );
                     }
                 });
@@ -466,8 +483,21 @@ fn strip(a: &mut EditorApp, ctx: &egui::Context) {
     let bar = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(BAR_ID)));
     let top = strip_anchor(a.chrome.fold.canvas, bar);
     // centred over the view area, so the navigation cube in its corner stays clear
-    let cx = a.chrome.fold.canvas.map_or_else(|| ctx.screen_rect().center().x, |c| c.center().x);
-    let act = strip_ui(ctx, &a.sh.cat, &source, &name, &item, more, busy, egui::pos2(cx, top));
+    let cx = a
+        .chrome
+        .fold
+        .canvas
+        .map_or_else(|| ctx.screen_rect().center().x, |c| c.center().x);
+    let act = strip_ui(
+        ctx,
+        &a.sh.cat,
+        &source,
+        &name,
+        &item,
+        more,
+        busy,
+        egui::pos2(cx, top),
+    );
     match act {
         Some(Act::Update(s)) => update(a, &s),
         Some(Act::Compare(s)) => {
@@ -784,8 +814,13 @@ END-ISO-10303-21;";
         let gone = check_one(&src, None, None, &|| false).expect("the file is gone");
         assert!(matches!(gone, Out::Missing { .. }));
         assert!(!worth_telling(&gone, &empty));
-        let other = Out::Missing { source: "ifc:A".into() };
-        assert!(worth_telling(&other, &empty), "a source elements came from is still reported");
+        let other = Out::Missing {
+            source: "ifc:A".into(),
+        };
+        assert!(
+            worth_telling(&other, &empty),
+            "a source elements came from is still reported"
+        );
     }
 
     #[test]
@@ -796,12 +831,22 @@ END-ISO-10303-21;";
     }
 
     fn changed() -> Item {
-        Item::Changed { path: PathBuf::from("a.ifc"), stamp: FileStamp { hash: "h1".into(), ..Default::default() } }
+        Item::Changed {
+            path: PathBuf::from("a.ifc"),
+            stamp: FileStamp {
+                hash: "h1".into(),
+                ..Default::default()
+            },
+        }
     }
 
     #[test]
     fn the_strip_is_not_drawn_into_a_capture() {
-        let mut app = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, String::new());
+        let mut app = EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            String::new(),
+        );
         app.src.watch.items.insert("ifc:A".into(), Item::Missing);
         let drawn = |app: &mut EditorApp| {
             let ctx = egui::Context::default();
@@ -820,24 +865,43 @@ END-ISO-10303-21;";
     fn strip_has_one_primary_per_state() {
         for item in [changed(), Item::Missing] {
             let list = actions(&item);
-            assert_eq!(list.iter().filter(|(_, t)| *t == Tone::Accent).count(), 1, "{list:?}");
+            assert_eq!(
+                list.iter().filter(|(_, t)| *t == Tone::Accent).count(),
+                1,
+                "{list:?}"
+            );
         }
         assert_eq!(actions(&changed())[0], ("src.watch.update", Tone::Accent));
-        assert_eq!(actions(&Item::Missing)[0], ("src.watch.locate", Tone::Accent));
+        assert_eq!(
+            actions(&Item::Missing)[0],
+            ("src.watch.locate", Tone::Accent)
+        );
     }
 
     #[test]
     fn strip_buttons_dispatch_the_same_actions() {
         let it = changed();
-        assert_eq!(act_for("src.watch.update", "ifc:A", &it), Some(Act::Update("ifc:A".into())));
-        assert_eq!(act_for("src.watch.compare", "ifc:A", &it), Some(Act::Compare("ifc:A".into())));
+        assert_eq!(
+            act_for("src.watch.update", "ifc:A", &it),
+            Some(Act::Update("ifc:A".into()))
+        );
+        assert_eq!(
+            act_for("src.watch.compare", "ifc:A", &it),
+            Some(Act::Compare("ifc:A".into()))
+        );
         assert_eq!(
             act_for("src.watch.ignore", "ifc:A", &it),
             Some(Act::Ignore("ifc:A".into(), "h1".into()))
         );
         let gone = Item::Missing;
-        assert_eq!(act_for("src.watch.locate", "ifc:A", &gone), Some(Act::Locate("ifc:A".into())));
-        assert_eq!(act_for("src.watch.dismiss", "ifc:A", &gone), Some(Act::Dismiss("ifc:A".into())));
+        assert_eq!(
+            act_for("src.watch.locate", "ifc:A", &gone),
+            Some(Act::Locate("ifc:A".into()))
+        );
+        assert_eq!(
+            act_for("src.watch.dismiss", "ifc:A", &gone),
+            Some(Act::Dismiss("ifc:A".into()))
+        );
         assert_eq!(act_for("src.watch.ignore", "ifc:A", &gone), None);
         for item in [changed(), Item::Missing] {
             for (key, _) in actions(&item) {
@@ -873,13 +937,30 @@ END-ISO-10303-21;";
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 800.0));
         let canvas_cx = 450.0; // the view area leaves the right-hand panel out
         for _ in 0..2 {
-            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
             let _ = ctx.run(input, |c| {
-                strip_ui(c, &cat, "ifc:A", "a.ifc", &Item::Missing, 0, false, egui::pos2(canvas_cx, 200.0));
+                strip_ui(
+                    c,
+                    &cat,
+                    "ifc:A",
+                    "a.ifc",
+                    &Item::Missing,
+                    0,
+                    false,
+                    egui::pos2(canvas_cx, 200.0),
+                );
             });
         }
-        let r = ctx.memory(|m| m.area_rect(egui::Id::new("src_watch_strip"))).expect("strip shown");
-        assert!((r.center().x - canvas_cx).abs() < 1.0, "centred on the view area, not the window");
+        let r = ctx
+            .memory(|m| m.area_rect(egui::Id::new("src_watch_strip")))
+            .expect("strip shown");
+        assert!(
+            (r.center().x - canvas_cx).abs() < 1.0,
+            "centred on the view area, not the window"
+        );
     }
 
     #[test]
@@ -889,14 +970,32 @@ END-ISO-10303-21;";
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
             let cat = ddc_ui::Catalog::new(lang);
             for w in [1280.0_f32, 640.0] {
-                for (item, more, busy) in [(changed(), 0, false), (changed(), 3, true), (Item::Missing, 2, false)] {
+                for (item, more, busy) in [
+                    (changed(), 0, false),
+                    (changed(), 3, true),
+                    (Item::Missing, 2, false),
+                ] {
                     for _ in 0..2 {
                         let input = egui::RawInput {
-                            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, 800.0))),
+                            screen_rect: Some(egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                egui::vec2(w, 800.0),
+                            )),
                             ..Default::default()
                         };
                         let mut out = Some(Act::Dismiss("x".into()));
-                        let _ = ctx.run(input, |c| out = strip_ui(c, &cat, "ifc:A", long, &item, more, busy, egui::pos2(w / 2.0, strip_top())));
+                        let _ = ctx.run(input, |c| {
+                            out = strip_ui(
+                                c,
+                                &cat,
+                                "ifc:A",
+                                long,
+                                &item,
+                                more,
+                                busy,
+                                egui::pos2(w / 2.0, strip_top()),
+                            )
+                        });
                         assert_eq!(out, None, "no action without the user");
                     }
                     let r = ctx
@@ -913,7 +1012,14 @@ END-ISO-10303-21;";
     fn strip_uses_no_raw_widgets() {
         let src = include_str!("source_watch.rs");
         let prod = src.split("#[cfg(test)]\nmod tests").next().unwrap();
-        for raw in ["ui.button(", "egui::Button::new", "ui.add_enabled(", "ui.small_button(", "Frame::popup", "ui.weak("] {
+        for raw in [
+            "ui.button(",
+            "egui::Button::new",
+            "ui.add_enabled(",
+            "ui.small_button(",
+            "Frame::popup",
+            "ui.weak(",
+        ] {
             assert!(!prod.contains(raw), "raw widget {raw} in the source strip");
         }
     }

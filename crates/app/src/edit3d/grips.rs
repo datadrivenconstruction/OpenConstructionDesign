@@ -273,7 +273,13 @@ fn axis_at(w: &WallSpec, bulge: f64, u: f64) -> Option<(V2, V2)> {
 /// surface, moving along the wall's left normal there; the anchor is the same point on the
 /// vertical wall. A top profile keeps the wall vertical (the model refuses a lean there).
 /// Returns (position, direction, anchor) in scene coordinates (`zb`: wall base).
-fn lean_grip(m: &Model, id: i64, w: &WallSpec, zb: f64, profiled: bool) -> Result<Option<(Vec3, Vec3, Vec3)>, Error> {
+fn lean_grip(
+    m: &Model,
+    id: i64,
+    w: &WallSpec,
+    zb: f64,
+    profiled: bool,
+) -> Result<Option<(Vec3, Vec3, Vec3)>, Error> {
     if profiled || !(w.height > 0.0) {
         return Ok(None);
     }
@@ -811,7 +817,10 @@ impl Provider for Builtin {
             Role3::Lean => {
                 let w = wall_spec(m, id)?;
                 let cur = m.wall_lean(id)?;
-                m.set_wall_lean(id, ddc_model::Lean::new(lean_of(v, w.height), cur.top_scale))
+                m.set_wall_lean(
+                    id,
+                    ddc_model::Lean::new(lean_of(v, w.height), cur.top_scale),
+                )
             }
             Role3::Ext(_) => Err(bad("e3d.err.unsupported")),
         }

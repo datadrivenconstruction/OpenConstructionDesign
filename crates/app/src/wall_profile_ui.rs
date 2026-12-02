@@ -48,11 +48,18 @@ thread_local! {
 
 /// The editor for wall `id`: its stored outline, else its rectangle.
 pub fn win_for(ed: &Editor, id: i64) -> Result<Win, String> {
-    let w = ed.walls.iter().find(|w| w.id == id).ok_or("wprof.err.no_wall")?;
+    let w = ed
+        .walls
+        .iter()
+        .find(|w| w.id == id)
+        .ok_or("wprof.err.no_wall")?;
     let len = ed.model.wall_length(id).map_err(|e| e.to_string())?;
     let stored = ed.model.wall_profile(id).map_err(|e| e.to_string())?;
     let had = stored.is_some();
-    let pts = stored.map_or_else(|| ElevationProfile::rectangle(len, w.height).outer, |p| p.outer);
+    let pts = stored.map_or_else(
+        || ElevationProfile::rectangle(len, w.height).outer,
+        |p| p.outer,
+    );
     Ok(Win {
         open: true,
         wall: id,
@@ -77,7 +84,13 @@ pub enum Preset {
 pub fn preset(p: Preset, len: f64, h: f64, rise: f64) -> Vec<(f64, f64)> {
     match p {
         Preset::Rect => ElevationProfile::rectangle(len, h).outer,
-        Preset::Gable => vec![(0.0, 0.0), (len, 0.0), (len, h), (len / 2.0, h + rise), (0.0, h)],
+        Preset::Gable => vec![
+            (0.0, 0.0),
+            (len, 0.0),
+            (len, h),
+            (len / 2.0, h + rise),
+            (0.0, h),
+        ],
         Preset::Slope => vec![(0.0, 0.0), (len, 0.0), (len, h + rise), (0.0, h)],
     }
 }
@@ -90,7 +103,10 @@ pub fn problem(pts: &[(f64, f64)], len: f64) -> Option<&'static str> {
     if pts.iter().any(|p| p.0 < -1e-9 || p.0 > len + 1e-9) {
         return Some("wprof.err.outside");
     }
-    let p = ElevationProfile { outer: pts.to_vec(), holes: vec![] };
+    let p = ElevationProfile {
+        outer: pts.to_vec(),
+        holes: vec![],
+    };
     match p.validate() {
         Ok(()) if p.area() > 1e-6 => None,
         Ok(()) | Err(SketchIssue::Empty) | Err(SketchIssue::Degenerate { .. }) => {
@@ -102,9 +118,14 @@ pub fn problem(pts: &[(f64, f64)], len: f64) -> Option<&'static str> {
 
 /// Writes the outline of `w` (None removes it) as one undo step.
 pub fn write(ed: &mut Editor, wall: i64, pts: Option<Vec<(f64, f64)>>) -> Result<(), String> {
-    let p = pts.map(|outer| ElevationProfile { outer, holes: vec![] });
-    ed.run_op(OpFn(Arc::new(move |m| m.set_wall_profile(wall, p.as_ref()))))
-        .map_err(|e| e.to_string())
+    let p = pts.map(|outer| ElevationProfile {
+        outer,
+        holes: vec![],
+    });
+    ed.run_op(OpFn(Arc::new(move |m| {
+        m.set_wall_profile(wall, p.as_ref())
+    })))
+    .map_err(|e| e.to_string())
 }
 
 /// Inserts a point in the middle of the edge after point `k`.
@@ -142,8 +163,16 @@ fn preview(ui: &mut egui::Ui, w: &mut Win) {
     let p = ui.painter_at(r);
     let sem = th.sem();
     p.rect_filled(r, th.radius("md"), sem.bg_sunken);
-    let base = [to((0.0, 0.0)), to((w.len, 0.0)), to((w.len, w.height)), to((0.0, w.height))];
-    p.add(egui::Shape::closed_line(base.to_vec(), Stroke::new(1.0, sem.border_strong)));
+    let base = [
+        to((0.0, 0.0)),
+        to((w.len, 0.0)),
+        to((w.len, w.height)),
+        to((0.0, w.height)),
+    ];
+    p.add(egui::Shape::closed_line(
+        base.to_vec(),
+        Stroke::new(1.0, sem.border_strong),
+    ));
     let poly: Vec<Pos2> = w.pts.iter().map(|q| to(*q)).collect();
     let bad = problem(&w.pts, w.len).is_some();
     let line = if bad { sem.danger } else { sem.accent };
@@ -153,13 +182,26 @@ fn preview(ui: &mut egui::Ui, w: &mut Win) {
         let mesh = fan(&poly, fill);
         p.add(egui::Shape::mesh(mesh));
     }
-    p.add(egui::Shape::closed_line(poly.clone(), Stroke::new(2.0, line)));
+    p.add(egui::Shape::closed_line(
+        poly.clone(),
+        Stroke::new(2.0, line),
+    ));
     for (k, q) in poly.iter().enumerate() {
         let on = w.drag == Some(k);
-        p.circle_filled(*q, if on { 5.0 } else { 4.0 }, if on { sem.accent } else { line });
+        p.circle_filled(
+            *q,
+            if on { 5.0 } else { 4.0 },
+            if on { sem.accent } else { line },
+        );
         let f = th.font(ddc_ui::theme::Role::Caption);
         let at = *q + Vec2::new(6.0, -6.0);
-        p.text(at, egui::Align2::LEFT_BOTTOM, (k + 1).to_string(), f, sem.text_secondary);
+        p.text(
+            at,
+            egui::Align2::LEFT_BOTTOM,
+            (k + 1).to_string(),
+            f,
+            sem.text_secondary,
+        );
     }
     if resp.drag_started() {
         if let Some(at) = resp.interact_pointer_pos() {
@@ -192,8 +234,10 @@ fn preview(ui: &mut egui::Ui, w: &mut Win) {
 /// Triangle fan of a simple polygon for its fill; a concave outline is cut into ears.
 pub fn fan(poly: &[Pos2], c: Color32) -> egui::Mesh {
     let mut m = egui::Mesh::default();
-    let pts: Vec<ddc_geom::V2> =
-        poly.iter().map(|p| ddc_geom::v2(f64::from(p.x), f64::from(p.y))).collect();
+    let pts: Vec<ddc_geom::V2> = poly
+        .iter()
+        .map(|p| ddc_geom::v2(f64::from(p.x), f64::from(p.y)))
+        .collect();
     for p in poly {
         m.colored_vertex(*p, c);
     }
@@ -228,7 +272,10 @@ fn point_rows(ui: &mut egui::Ui, w: &mut Win, ed: &Editor, cat: &Catalog) {
                 let off = n <= 3;
                 let tip = cat.t("wprof.remove_pt");
                 let x = ui.add_enabled_ui(!off, |ui| {
-                    Button::quiet("\u{d7}").small().tooltip(&tip, "").show(ui, &th)
+                    Button::quiet("\u{d7}")
+                        .small()
+                        .tooltip(&tip, "")
+                        .show(ui, &th)
                 });
                 if x.inner.clicked() {
                     drop = Some(k);
@@ -264,7 +311,18 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) -> b
     let rise = cat.t("wprof.rise");
     kit::labeled_row_id(ui, &rise, |ui, lid| {
         let id = egui::Id::new("wprof.rise");
-        kit::len_field(ui, &th, id, &mut w.rise, units, -100.0, 100.0, ru, lid, &rise);
+        kit::len_field(
+            ui,
+            &th,
+            id,
+            &mut w.rise,
+            units,
+            -100.0,
+            100.0,
+            ru,
+            lid,
+            &rise,
+        );
     });
     ui.add_space(space::XS);
     kit::section_title(ui, cat.t("wprof.points"));
@@ -287,7 +345,10 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) -> b
     match bad {
         Some(k) => kit::warn_note(ui, cat.t(k)),
         None => {
-            let p = ElevationProfile { outer: w.pts.clone(), holes: vec![] };
+            let p = ElevationProfile {
+                outer: w.pts.clone(),
+                holes: vec![],
+            };
             let a = crate::unit_text::area(p.area(), ru, units);
             kit::props(ui, "wprof.area", |ui| kit::kv(ui, &cat.t("wprof.area"), a));
         }
@@ -317,12 +378,17 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) -> b
 }
 
 fn run(a: &mut EditorApp) {
-    let walls: Vec<i64> = a
-        .ed
-        .selection
-        .iter()
-        .filter_map(|s| if let Sel::Wall(id) = s { Some(*id) } else { None })
-        .collect();
+    let walls: Vec<i64> =
+        a.ed.selection
+            .iter()
+            .filter_map(|s| {
+                if let Sel::Wall(id) = s {
+                    Some(*id)
+                } else {
+                    None
+                }
+            })
+            .collect();
     let [id] = walls[..] else {
         a.ed.say(Severity::Refusal, a.sh.cat.t("wprof.err.one"));
         return;
@@ -353,10 +419,14 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         return;
     }
     let (mut open, mut close) = (true, false);
-    kit::Dialog::new("wall_profile", a.sh.cat.t("cmd.ctx.wall.profile"), kit::DialogSize::Form)
-        .open(&mut open)
-        .scroll_body()
-        .show(ctx, |ui| close = body(ui, &mut w, &mut a.ed, &a.sh.cat));
+    kit::Dialog::new(
+        "wall_profile",
+        a.sh.cat.t("cmd.ctx.wall.profile"),
+        kit::DialogSize::Form,
+    )
+    .open(&mut open)
+    .scroll_body()
+    .show(ctx, |ui| close = body(ui, &mut w, &mut a.ed, &a.sh.cat));
     w.open = open && !close;
     WIN.with(|s| *s.borrow_mut() = w);
 }
@@ -387,7 +457,14 @@ mod tests {
         assert_eq!(problem(&g, w.len), None);
         write(&mut ed, id, Some(g.clone())).unwrap();
         assert_eq!(ed.model.wall_profile(id).unwrap().unwrap().outer, g);
-        let top = ed.walls.iter().find(|x| x.id == id).unwrap().top.clone().unwrap();
+        let top = ed
+            .walls
+            .iter()
+            .find(|x| x.id == id)
+            .unwrap()
+            .top
+            .clone()
+            .unwrap();
         let peak = top.iter().map(|p| p.1).fold(0.0, f64::max);
         assert!((peak - (w.height + 1.5)).abs() < 1e-6, "{top:?}");
         assert!(win_for(&ed, id).unwrap().had);
@@ -403,12 +480,33 @@ mod tests {
         use ddc_model::{OpeningSpec, Swing};
         let (mut ed, id) = editor();
         let spec = |along: f64, sill: f64, h: f64, kind: &str| OpeningSpec {
-            along, width: 0.9, sill, height: h, kind: kind.into(),
+            along,
+            width: 0.9,
+            sill,
+            height: h,
+            kind: kind.into(),
         };
-        let d = ed.model.add_opening_with(id, &spec(1.0, 0.0, 2.1, "door"), Swing { side: true, hinge: true }).unwrap();
-        let wn = ed.model.add_opening(id, &spec(3.0, 0.9, 1.2, "window")).unwrap();
+        let d = ed
+            .model
+            .add_opening_with(
+                id,
+                &spec(1.0, 0.0, 2.1, "door"),
+                Swing {
+                    side: true,
+                    hinge: true,
+                },
+            )
+            .unwrap();
+        let wn = ed
+            .model
+            .add_opening(id, &spec(3.0, 0.9, 1.2, "window"))
+            .unwrap();
         ed.reload().unwrap();
-        let before: Vec<_> = ed.openings.iter().map(|o| (o.id, o.wall, o.along, o.flip)).collect();
+        let before: Vec<_> = ed
+            .openings
+            .iter()
+            .map(|o| (o.id, o.wall, o.along, o.flip))
+            .collect();
         assert_eq!(before.len(), 2);
         let w = win_for(&ed, id).unwrap();
         for pts in [
@@ -418,9 +516,19 @@ mod tests {
         ] {
             write(&mut ed, id, Some(pts)).unwrap();
             ed.reload().unwrap();
-            let after: Vec<_> = ed.openings.iter().map(|o| (o.id, o.wall, o.along, o.flip)).collect();
+            let after: Vec<_> = ed
+                .openings
+                .iter()
+                .map(|o| (o.id, o.wall, o.along, o.flip))
+                .collect();
             assert_eq!(after, before);
-            assert_eq!(ed.model.opening_swing(d).unwrap(), Swing { side: true, hinge: true });
+            assert_eq!(
+                ed.model.opening_swing(d).unwrap(),
+                Swing {
+                    side: true,
+                    hinge: true
+                }
+            );
             assert!(ed.model.opening_swing(wn).is_ok());
         }
         write(&mut ed, id, None).unwrap();
@@ -431,7 +539,10 @@ mod tests {
     #[test]
     fn bad_outlines_name_their_problem() {
         let len = 4.0;
-        assert_eq!(problem(&[(0.0, 0.0), (4.0, 0.0)], len), Some("wprof.err.few"));
+        assert_eq!(
+            problem(&[(0.0, 0.0), (4.0, 0.0)], len),
+            Some("wprof.err.few")
+        );
         let out = vec![(0.0, 0.0), (5.0, 0.0), (5.0, 3.0), (0.0, 3.0)];
         assert_eq!(problem(&out, len), Some("wprof.err.outside"));
         let bow = vec![(0.0, 0.0), (4.0, 3.0), (4.0, 0.0), (0.0, 3.0)];
@@ -458,7 +569,13 @@ mod tests {
         crate::layout_contract::select_room_walls(&mut a);
         a.ed.selection.clear();
         assert!(a.run("ctx.wall.profile"));
-        assert!(a.ed.status.clone().unwrap_or_default().to_lowercase().contains("one wall"));
+        assert!(a
+            .ed
+            .status
+            .clone()
+            .unwrap_or_default()
+            .to_lowercase()
+            .contains("one wall"));
         let id = a.ed.walls[0].id;
         a.ed.selection = vec![Sel::Wall(id)];
         a.run("ctx.wall.profile");
@@ -471,11 +588,27 @@ mod tests {
         for lang in [Lang::En, Lang::Ru] {
             let cat = Catalog::new(lang);
             for k in [
-                "wprof.lead", "wprof.rect", "wprof.gable", "wprof.slope", "wprof.rise",
-                "wprof.points", "wprof.along", "wprof.height", "wprof.remove_pt", "wprof.add_pt",
-                "wprof.area", "wprof.apply", "wprof.remove", "wprof.none", "wprof.err.one",
-                "wprof.err.no_wall", "wprof.err.number", "wprof.err.outside", "wprof.err.few",
-                "wprof.err.cross", "wprof.err.model",
+                "wprof.lead",
+                "wprof.rect",
+                "wprof.gable",
+                "wprof.slope",
+                "wprof.rise",
+                "wprof.points",
+                "wprof.along",
+                "wprof.height",
+                "wprof.remove_pt",
+                "wprof.add_pt",
+                "wprof.area",
+                "wprof.apply",
+                "wprof.remove",
+                "wprof.none",
+                "wprof.err.one",
+                "wprof.err.no_wall",
+                "wprof.err.number",
+                "wprof.err.outside",
+                "wprof.err.few",
+                "wprof.err.cross",
+                "wprof.err.model",
             ] {
                 assert_ne!(cat.t(k), k, "{lang:?} {k}");
             }

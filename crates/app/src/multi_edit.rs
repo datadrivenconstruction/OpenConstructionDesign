@@ -61,16 +61,22 @@ pub fn apply(
     };
     if c.changed > 0 {
         if let Err(e) = ed.apply_xlsx(edits, "") {
-            ed.say(Severity::Error, crate::tr("type_dialog.status.not_changed", &[("e", &e)]));
+            ed.say(
+                Severity::Error,
+                crate::tr("type_dialog.status.not_changed", &[("e", &e)]),
+            );
             return Err(e);
         }
     }
     let units = ed.tool.units;
     let why_of = |wall: bool| {
-        refused.iter().find(|(_, e)| is_wall(e) == wall).map(|(id, e)| {
-            let t = e.text(crate::ui_is_ru(), units);
-            crate::tr("lnp.why_at", &[("id", &id.to_string()), ("e", &t)])
-        })
+        refused
+            .iter()
+            .find(|(_, e)| is_wall(e) == wall)
+            .map(|(id, e)| {
+                let t = e.text(crate::ui_is_ru(), units);
+                crate::tr("lnp.why_at", &[("id", &id.to_string()), ("e", &t)])
+            })
     };
     let (why, why_walls) = (why_of(false), why_of(true));
     let (sev, msg) = counts_text_with(&c, done_key, why.as_deref(), why_walls.as_deref());
@@ -93,17 +99,26 @@ pub fn counts_text_with(
     let mut parts = vec![crate::tr(done_key, &[("n", &c.changed.to_string())])];
     if c.refused > 0 {
         let n = c.refused.to_string();
-        parts.push(crate::tr("lnp.openings_refused", &[("n", &n), ("why", why.unwrap_or(""))]));
+        parts.push(crate::tr(
+            "lnp.openings_refused",
+            &[("n", &n), ("why", why.unwrap_or(""))],
+        ));
     }
     if c.refused_walls > 0 {
         let (n, why) = (c.refused_walls.to_string(), why_walls.unwrap_or(""));
         parts.push(crate::tr("xlval.walls_refused", &[("n", &n), ("why", why)]));
     }
     if c.pinned > 0 {
-        parts.push(crate::tr("edst.spreadsheet_pinned", &[("n", &c.pinned.to_string())]));
+        parts.push(crate::tr(
+            "edst.spreadsheet_pinned",
+            &[("n", &c.pinned.to_string())],
+        ));
     }
     if c.locked > 0 {
-        parts.push(crate::tr("locked_values.kept", &[("n", &c.locked.to_string())]));
+        parts.push(crate::tr(
+            "locked_values.kept",
+            &[("n", &c.locked.to_string())],
+        ));
     }
     let sev = if c.changed == 0 {
         Severity::Refusal
@@ -133,7 +148,12 @@ mod tests {
         ed.handle(Event::Release(v2(6.0, 4.0)));
         ed.set_mode(Mode::Select);
         let len = |ed: &Editor, id: i64| ed.host_of(id).map_or(0.0, |h| h.len());
-        let w = ed.walls.iter().map(|w| w.id).find(|&id| len(&ed, id) > 5.5).unwrap();
+        let w = ed
+            .walls
+            .iter()
+            .map(|w| w.id)
+            .find(|&id| len(&ed, id) > 5.5)
+            .unwrap();
         assert!(len(&ed, w) < 6.5, "the long wall is about 6 m");
         for along in [1.0, 3.0] {
             ed.model
@@ -164,17 +184,30 @@ mod tests {
         let (mut ed, _, ids) = room_with_doors();
         let d0 = ed.undo_len();
         for bad in [0.0, -0.005, f64::NAN] {
-            assert!(!edit_openings(&mut ed, &ids, [Some(bad), None, None]), "{bad}");
+            assert!(
+                !edit_openings(&mut ed, &ids, [Some(bad), None, None]),
+                "{bad}"
+            );
             assert_eq!(widths(&ed), vec![0.9, 0.9], "{bad} reached the model");
-            assert_eq!(ed.undo_len(), d0, "{bad}: a refused batch left an undo step");
+            assert_eq!(
+                ed.undo_len(),
+                d0,
+                "{bad}: a refused batch left an undo step"
+            );
             assert_eq!(ed.status_severity(), Some(Severity::Refusal));
             let st = ed.status.clone().unwrap_or_default();
-            let c = Counts { refused: 2, ..Counts::default() };
+            let c = Counts {
+                refused: 2,
+                ..Counts::default()
+            };
             let why = crate::tr(
                 "lnp.why_at",
                 &[
                     ("id", &ids[0].to_string()),
-                    ("e", &PlaceError::NonPositive.text(crate::ui_is_ru(), ed.tool.units)),
+                    (
+                        "e",
+                        &PlaceError::NonPositive.text(crate::ui_is_ru(), ed.tool.units),
+                    ),
                 ],
             );
             let want = counts_text(&c, "type_dialog.status.openings_changed", Some(&why)).1;
@@ -189,7 +222,10 @@ mod tests {
         assert!(edit_openings(&mut ed, &ids, [Some(1.0), None, None]));
         assert_eq!(widths(&ed), vec![1.0, 1.0]);
         // mixed sills stay: only the edited field is written
-        assert!(ed.openings.iter().all(|o| (o.height - 2.1).abs() < 1e-9 && o.sill == 0.0));
+        assert!(ed
+            .openings
+            .iter()
+            .all(|o| (o.height - 2.1).abs() < 1e-9 && o.sill == 0.0));
         assert_eq!(ed.undo_len(), d0 + 1);
         assert_eq!(ed.status_severity(), Some(Severity::Info));
         let want = crate::tr("type_dialog.status.openings_changed", &[("n", "2")]);
@@ -206,7 +242,13 @@ mod tests {
         assert_eq!(widths(&ed), vec![0.9, 2.1]);
         assert_eq!(ed.status_severity(), Some(Severity::Warning));
         let st = ed.status.clone().unwrap_or_default();
-        assert!(st.starts_with(&crate::tr("type_dialog.status.openings_changed", &[("n", "1")])), "{st}");
+        assert!(
+            st.starts_with(&crate::tr(
+                "type_dialog.status.openings_changed",
+                &[("n", "1")]
+            )),
+            "{st}"
+        );
         assert!(st.contains(&format!("#{}", ids[0])), "{st}");
         ed.undo();
         assert_eq!(widths(&ed), vec![0.9, 0.9]);
@@ -226,9 +268,15 @@ mod tests {
         assert_eq!(ed.undo_len(), d0);
         assert_eq!(ed.status_severity(), Some(Severity::Refusal));
         // a fitting paste goes through, mixed values replaced as pasted
-        let ok = crate::quick::Clip::Opening { kind: ed.openings[0].kind, dims: [0.8, 2.0, 0.1] };
+        let ok = crate::quick::Clip::Opening {
+            kind: ed.openings[0].kind,
+            dims: [0.8, 2.0, 0.1],
+        };
         assert!(crate::quick::paste_params(&mut ed, &ok));
-        assert!(ed.openings.iter().all(|o| o.width == 0.8 && o.height == 2.0 && o.sill == 0.1));
+        assert!(ed
+            .openings
+            .iter()
+            .all(|o| o.width == 0.8 && o.height == 2.0 && o.sill == 0.1));
         assert_eq!(ed.undo_len(), d0 + 1);
     }
 
@@ -250,14 +298,24 @@ mod tests {
         assert_eq!(ed.undo_len(), d0, "an all-pinned set leaves no undo step");
         assert_eq!(ed.can_undo(), before);
         assert_eq!(ed.status_severity(), Some(Severity::Refusal));
-        let c = Counts { pinned: 1, ..Counts::default() };
+        let c = Counts {
+            pinned: 1,
+            ..Counts::default()
+        };
         let want = counts_text(&c, "type_dialog.status.walls_changed", None).1;
         assert_eq!(ed.status.as_deref(), Some(want.as_str()));
-        assert!(want.contains(&crate::tr("edst.spreadsheet_pinned", &[("n", "1")])), "{want}");
+        assert!(
+            want.contains(&crate::tr("edst.spreadsheet_pinned", &[("n", "1")])),
+            "{want}"
+        );
         // the other walls still change, the pinned one is counted
         let ids: Vec<i64> = ed.walls.iter().map(|w| w.id).collect();
         assert!(edit_walls(&mut ed, &ids, None, Some(2.5)));
-        let c = Counts { changed: 3, pinned: 1, ..Counts::default() };
+        let c = Counts {
+            changed: 3,
+            pinned: 1,
+            ..Counts::default()
+        };
         let want = counts_text(&c, "type_dialog.status.walls_changed", None).1;
         assert_eq!(ed.status.as_deref(), Some(want.as_str()));
         assert_eq!(ed.undo_len(), d0 + 1);
@@ -268,11 +326,17 @@ mod tests {
         let (mut ed, _, ids) = room_with_doors();
         ed.selection = ids.iter().map(|i| Sel::Opening(*i)).collect();
         let h = crate::quick::hud::build(&ed).unwrap();
-        let (hud, u) = (crate::quick::hud::Target::Opening(0), crate::units::Units::Metric);
+        let (hud, u) = (
+            crate::quick::hud::Target::Opening(0),
+            crate::units::Units::Metric,
+        );
         let d0 = ed.undo_len();
         assert!(!crate::quick::hud::commit(&mut ed, &h, hud, "0", u));
         assert_eq!(widths(&ed), vec![0.9, 0.9]);
-        assert!(ed.openings.iter().all(|o| (o.height - 2.1).abs() < 1e-9 && o.sill == 0.0));
+        assert!(ed
+            .openings
+            .iter()
+            .all(|o| (o.height - 2.1).abs() < 1e-9 && o.sill == 0.0));
         assert_eq!(ed.undo_len(), d0);
         assert_eq!(ed.status_severity(), Some(Severity::Refusal));
         assert!(crate::quick::hud::commit(&mut ed, &h, hud, "1000", u));
@@ -298,16 +362,25 @@ mod tests {
         };
         let op = |w: &str| PlanOp::Assign {
             target: Targets::Refs(
-                ids.iter().map(|i| ElRef::parse(&format!("door:{i}")).unwrap()).collect(),
+                ids.iter()
+                    .map(|i| ElRef::parse(&format!("door:{i}")).unwrap())
+                    .collect(),
             ),
-            set: vec![Assign { key: "width".into(), val: Val::Lit(w.into()) }],
+            set: vec![Assign {
+                key: "width".into(),
+                val: Val::Lit(w.into()),
+            }],
         };
         let Err(crate::ai::plan::PlanError(err)) = compile_one(&mut cx, &op("7000")) else {
             panic!("a 7 m door on a 6 m wall compiled");
         };
         assert!(err.contains("cannot take this size"), "{err}");
         assert!(err.contains(&ids[0].to_string()), "{err}");
-        assert_eq!(widths(cx.ed), vec![0.9, 0.9], "a refused item leaves the draft as it was");
+        assert_eq!(
+            widths(cx.ed),
+            vec![0.9, 0.9],
+            "a refused item leaves the draft as it was"
+        );
         // compile runs the item on the AI scratch copy: an accepted size is drafted there
         assert!(compile_one(&mut cx, &op("1000")).is_ok());
         assert_eq!(widths(&ed), vec![1.0, 1.0]);
@@ -331,9 +404,14 @@ mod tests {
         };
         let op = |v: Val| PlanOp::Assign {
             target: Targets::Refs(
-                ids.iter().map(|i| ElRef::parse(&format!("door:{i}")).unwrap()).collect(),
+                ids.iter()
+                    .map(|i| ElRef::parse(&format!("door:{i}")).unwrap())
+                    .collect(),
             ),
-            set: vec![Assign { key: "width".into(), val: v }],
+            set: vec![Assign {
+                key: "width".into(),
+                val: v,
+            }],
         };
         // each item is drafted on the scratch copy; every case starts from the 0.9 m doors
         let top = cx.ed.model.op_top().unwrap();

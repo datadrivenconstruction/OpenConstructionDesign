@@ -9,11 +9,14 @@ use ddc_geom::math::{v3, V3};
 
 use std::f64::consts::FRAC_PI_2;
 
-use super::why::{n2, s, Whys};
-use super::{columns, count_rule, dn_for, flow_of, footprint, pipe, plan_box, port_world, svc_box, tray, types, DcRoom, DcUnit, GDc, HallFact, Kind, Lib, Net, EPS};
 use super::super::rules::rule;
 use super::super::svc::Side;
 use super::super::GProject;
+use super::why::{n2, s, Whys};
+use super::{
+    columns, count_rule, dn_for, flow_of, footprint, pipe, plan_box, port_world, svc_box, tray,
+    types, DcRoom, DcUnit, GDc, HallFact, Kind, Lib, Net, EPS,
+};
 
 /// A run end the plant joins: its point, the run and which end.
 #[derive(Clone, Copy, Debug)]
@@ -84,14 +87,34 @@ fn facing(f: (f64, f64)) -> f64 {
 fn plan_hall(p: &GProject, h: &DcRoom, rack: &Lib, crahs: &[Lib], cd: f64) -> Plan {
     let c = h.room.clear;
     let cols = columns(p, h.storey);
-    let (cold, hot, end) = (rule("dc.cold_aisle"), rule("dc.hot_aisle"), rule("dc.row_end"));
-    let (row_max, cross, gap) = (count_rule("dc.row_max").max(1), rule("dc.cross_aisle"), rule("dc.unit_gap"));
+    let (cold, hot, end) = (
+        rule("dc.cold_aisle"),
+        rule("dc.hot_aisle"),
+        rule("dc.row_end"),
+    );
+    let (row_max, cross, gap) = (
+        count_rule("dc.row_max").max(1),
+        rule("dc.cross_aisle"),
+        rule("dc.unit_gap"),
+    );
     let ue = cd + rule("dc.crah_clear");
     let (rw, rd) = (rack.w(), rack.d());
     let mut best: Option<(bool, usize, Plan)> = None;
     for along_x in [true, false] {
-        let (ua, ub, va, vb) = if along_x { (c[0], c[2], c[1], c[3]) } else { (c[1], c[3], c[0], c[2]) };
-        let mut plan = Plan { along_x, ua, ub, va, vb, slots: vec![], cool: 0 };
+        let (ua, ub, va, vb) = if along_x {
+            (c[0], c[2], c[1], c[3])
+        } else {
+            (c[1], c[3], c[0], c[2])
+        };
+        let mut plan = Plan {
+            along_x,
+            ua,
+            ub,
+            va,
+            vb,
+            slots: vec![],
+            cool: 0,
+        };
         let mut us = vec![];
         let mut x = ua + ue;
         while x + rw <= ub - ue + EPS {
@@ -110,7 +133,12 @@ fn plan_hall(p: &GProject, h: &DcRoom, rack: &Lib, crahs: &[Lib], cd: f64) -> Pl
                     let f = plan.xy(0.0, front);
                     let fp = footprint(rack, at, facing(f), gap);
                     if cols.iter().all(|k| !svc_box::hit(&fp, k)) {
-                        plan.slots.push(Slot { u, v: axis, front, row });
+                        plan.slots.push(Slot {
+                            u,
+                            v: axis,
+                            front,
+                            row,
+                        });
                     }
                 }
                 row += 1;
@@ -131,7 +159,15 @@ fn plan_hall(p: &GProject, h: &DcRoom, rack: &Lib, crahs: &[Lib], cd: f64) -> Pl
             best = Some((ok, seat, plan));
         }
     }
-    best.map(|b| b.2).unwrap_or(Plan { along_x: true, ua: c[0], ub: c[2], va: c[1], vb: c[3], slots: vec![], cool: 0 })
+    best.map(|b| b.2).unwrap_or(Plan {
+        along_x: true,
+        ua: c[0],
+        ub: c[2],
+        va: c[1],
+        vb: c[3],
+        slots: vec![],
+        cool: 0,
+    })
 }
 
 /// `asked` racks shared over the halls by what each holds; 0 fills them.
@@ -150,22 +186,42 @@ fn share(asked: usize, caps: &[usize]) -> Vec<usize> {
     out
 }
 
-pub(crate) fn lay_halls(p: &GProject, halls: &[DcRoom], dc: &mut GDc, w: &mut Whys) -> Vec<LaidHall> {
-    let (Some(rack), crahs) = (types(Kind::Rack).into_iter().next(), types(Kind::Crah)) else { return vec![] };
+pub(crate) fn lay_halls(
+    p: &GProject,
+    halls: &[DcRoom],
+    dc: &mut GDc,
+    w: &mut Whys,
+) -> Vec<LaidHall> {
+    let (Some(rack), crahs) = (types(Kind::Rack).into_iter().next(), types(Kind::Crah)) else {
+        return vec![];
+    };
     if crahs.is_empty() {
         return vec![];
     }
     let cd = crahs.iter().map(|c| c.d()).fold(0.0, f64::max);
-    let plans: Vec<Plan> = halls.iter().map(|h| plan_hall(p, h, &rack, &crahs, cd)).collect();
+    let plans: Vec<Plan> = halls
+        .iter()
+        .map(|h| plan_hall(p, h, &rack, &crahs, cd))
+        .collect();
     // a hall holds the racks it seats and its unit walls cool
     let caps: Vec<usize> = plans.iter().map(|q| q.slots.len().min(q.cool)).collect();
     let asked = count_rule("dc.racks");
     let want = share(asked, &caps);
     let fit: usize = caps.iter().sum();
     if asked > fit {
-        w.add("dc", "dc.racks", "dc_racks_short", vec![("asked", s(asked)), ("n", s(fit))]);
+        w.add(
+            "dc",
+            "dc.racks",
+            "dc_racks_short",
+            vec![("asked", s(asked)), ("n", s(fit))],
+        );
     }
-    w.add("dc", "dc.raised_floor", "dc_raised", vec![("h", n2(rule("dc.raised_floor")))]);
+    w.add(
+        "dc",
+        "dc.raised_floor",
+        "dc_raised",
+        vec![("h", n2(rule("dc.raised_floor")))],
+    );
     let mut out = vec![];
     for ((h, plan), n) in halls.iter().zip(&plans).zip(want) {
         out.push(lay_hall(p, h, plan, n, &rack, &crahs, cd, dc, w));
@@ -175,7 +231,12 @@ pub(crate) fn lay_halls(p: &GProject, halls: &[DcRoom], dc: &mut GDc, w: &mut Wh
         "dc",
         "dc.tray_gap",
         "dc_trays",
-        vec![("n", s(trays)), ("w", n2(rule("dc.tray_w"))), ("h", n2(rule("dc.tray_h"))), ("gap", n2(rule("dc.tray_gap")))],
+        vec![
+            ("n", s(trays)),
+            ("w", n2(rule("dc.tray_w"))),
+            ("h", n2(rule("dc.tray_h"))),
+            ("gap", n2(rule("dc.tray_gap"))),
+        ],
     );
     out
 }
@@ -184,19 +245,31 @@ pub(crate) fn lay_halls(p: &GProject, halls: &[DcRoom], dc: &mut GDc, w: &mut Wh
 /// take: the rows' span less the row ends.
 fn unit_walls<'a>(h: &'a DcRoom, plan: &Plan) -> [(&'a Side, (f64, f64)); 2] {
     let sides = &h.room.sides;
-    let walls: [&Side; 2] = if plan.along_x { [&sides[3], &sides[1]] } else { [&sides[0], &sides[2]] };
+    let walls: [&Side; 2] = if plan.along_x {
+        [&sides[3], &sides[1]]
+    } else {
+        [&sides[0], &sides[2]]
+    };
     let end = rule("dc.row_end");
     // the side's s runs along v whatever u the point has
     walls.map(|side| {
-        let (a, b) = (side.s_of(plan.xy(plan.ua, plan.va + end)), side.s_of(plan.xy(plan.ua, plan.vb - end)));
+        let (a, b) = (
+            side.s_of(plan.xy(plan.ua, plan.va + end)),
+            side.s_of(plan.xy(plan.ua, plan.vb - end)),
+        );
         (side, (a.min(b), a.max(b)))
     })
 }
 
 /// Most units of `l` set evenly along `side` within `r`.
 fn wall_max(side: &Side, l: &Lib, r: (f64, f64), cols: &[svc_box::R]) -> usize {
-    let top = ((r.1 - r.0) / (l.w() + rule("dc.unit_gap") - EPS)).floor().max(0.0) as usize;
-    (1..=top).rev().find(|&k| place_even(side, k, l, r.0, r.1, cols).is_some()).unwrap_or(0)
+    let top = ((r.1 - r.0) / (l.w() + rule("dc.unit_gap") - EPS))
+        .floor()
+        .max(0.0) as usize;
+    (1..=top)
+        .rev()
+        .find(|&k| place_even(side, k, l, r.0, r.1, cols).is_some())
+        .unwrap_or(0)
 }
 
 /// Racks the cooling units that fit on the hall's unit walls carry with the spares kept, the
@@ -209,7 +282,10 @@ fn cooled(h: &DcRoom, plan: &Plan, crahs: &[Lib], cols: &[svc_box::R]) -> usize 
         .iter()
         .filter(|l| l.cap > 0.0)
         .map(|l| {
-            let fit: usize = walls.iter().map(|(side, r)| wall_max(side, l, *r, cols)).sum();
+            let fit: usize = walls
+                .iter()
+                .map(|(side, r)| wall_max(side, l, *r, cols))
+                .sum();
             (fit.saturating_sub(spare) as f64 * l.cap / per + EPS).floor() as usize
         })
         .max()
@@ -218,7 +294,14 @@ fn cooled(h: &DcRoom, plan: &Plan, crahs: &[Lib], cols: &[svc_box::R]) -> usize 
 
 /// Even spacing of `n` units with their backs on `side` between `s_lo` and `s_hi`, each
 /// moved within its share to clear doors and columns; `None` when one does not fit.
-fn place_even(side: &Side, n: usize, l: &Lib, s_lo: f64, s_hi: f64, cols: &[svc_box::R]) -> Option<Vec<f64>> {
+fn place_even(
+    side: &Side,
+    n: usize,
+    l: &Lib,
+    s_lo: f64,
+    s_hi: f64,
+    cols: &[svc_box::R],
+) -> Option<Vec<f64>> {
     let gap = rule("dc.unit_gap");
     if n == 0 {
         return Some(vec![]);
@@ -231,7 +314,8 @@ fn place_even(side: &Side, n: usize, l: &Lib, s_lo: f64, s_hi: f64, cols: &[svc_
     let lim = (pitch - l.w()) / 2.0;
     let ok = |x: f64| {
         let fp = footprint(l, side.at(x, l.hi.y), side.back_rot(), gap);
-        side.free(x - l.w() / 2.0, x + l.w() / 2.0, gap, 0.0, l.h()) && cols.iter().all(|k| !svc_box::hit(&fp, k))
+        side.free(x - l.w() / 2.0, x + l.w() / 2.0, gap, 0.0, l.h())
+            && cols.iter().all(|k| !svc_box::hit(&fp, k))
     };
     let mut out = vec![];
     for i in 0..n {
@@ -254,15 +338,36 @@ fn place_even(side: &Side, n: usize, l: &Lib, s_lo: f64, s_hi: f64, cols: &[svc_
 
 /// Pieces of the axis line `a..b` (along u at a fixed v, or along v) clear of the columns
 /// grown by `r`: each piece and whether its start and end were cut.
-fn clear_pieces(a: (f64, f64), b: (f64, f64), r: f64, cols: &[svc_box::R]) -> Vec<((f64, f64), (f64, f64), bool, bool)> {
+fn clear_pieces(
+    a: (f64, f64),
+    b: (f64, f64),
+    r: f64,
+    cols: &[svc_box::R],
+) -> Vec<((f64, f64), (f64, f64), bool, bool)> {
     let horiz = (a.1 - b.1).abs() < EPS;
     let (t0, t1) = if horiz { (a.0, b.0) } else { (a.1, b.1) };
-    let (lo, hi, rev) = if t0 <= t1 { (t0, t1, false) } else { (t1, t0, true) };
+    let (lo, hi, rev) = if t0 <= t1 {
+        (t0, t1, false)
+    } else {
+        (t1, t0, true)
+    };
     let line = if horiz { a.1 } else { a.0 };
     let mut cuts: Vec<(f64, f64)> = cols
         .iter()
-        .filter(|k| if horiz { k[1] - r < line && line < k[3] + r } else { k[0] - r < line && line < k[2] + r })
-        .map(|k| if horiz { (k[0] - r, k[2] + r) } else { (k[1] - r, k[3] + r) })
+        .filter(|k| {
+            if horiz {
+                k[1] - r < line && line < k[3] + r
+            } else {
+                k[0] - r < line && line < k[2] + r
+            }
+        })
+        .map(|k| {
+            if horiz {
+                (k[0] - r, k[2] + r)
+            } else {
+                (k[1] - r, k[3] + r)
+            }
+        })
         .filter(|c| c.1 > lo && c.0 < hi)
         .collect();
     cuts.sort_by(|x, y| x.0.total_cmp(&y.0));
@@ -279,21 +384,43 @@ fn clear_pieces(a: (f64, f64), b: (f64, f64), r: f64, cols: &[svc_box::R]) -> Ve
         out.push((x, hi, cut_start, false));
     }
     let pt = |t: f64| if horiz { (t, line) } else { (line, t) };
-    let mut v: Vec<_> = out.into_iter().map(|(x0, x1, c0, c1)| (pt(x0), pt(x1), c0, c1)).collect();
+    let mut v: Vec<_> = out
+        .into_iter()
+        .map(|(x0, x1, c0, c1)| (pt(x0), pt(x1), c0, c1))
+        .collect();
     if rev {
-        v = v.into_iter().rev().map(|(p, q, c0, c1)| (q, p, c1, c0)).collect();
+        v = v
+            .into_iter()
+            .rev()
+            .map(|(p, q, c0, c1)| (q, p, c1, c0))
+            .collect();
     }
     v
 }
 
 /// The axis line `a..b` clears every column grown by `r`.
 fn clear(a: (f64, f64), b: (f64, f64), r: f64, cols: &[svc_box::R]) -> bool {
-    let bx = [a.0.min(b.0) - r, a.1.min(b.1) - r, a.0.max(b.0) + r, a.1.max(b.1) + r];
+    let bx = [
+        a.0.min(b.0) - r,
+        a.1.min(b.1) - r,
+        a.0.max(b.0) + r,
+        a.1.max(b.1) + r,
+    ];
     cols.iter().all(|k| !svc_box::hit(&bx, k))
 }
 
 #[allow(clippy::too_many_arguments)]
-fn lay_hall(p: &GProject, h: &DcRoom, plan: &Plan, n: usize, rack: &Lib, crahs: &[Lib], cd: f64, dc: &mut GDc, w: &mut Whys) -> LaidHall {
+fn lay_hall(
+    p: &GProject,
+    h: &DcRoom,
+    plan: &Plan,
+    n: usize,
+    rack: &Lib,
+    crahs: &[Lib],
+    cd: f64,
+    dc: &mut GDc,
+    w: &mut Whys,
+) -> LaidHall {
     let st = &p.storeys[h.storey];
     let elev = st.elevation;
     let cols = columns(p, h.storey);
@@ -302,7 +429,16 @@ fn lay_hall(p: &GProject, h: &DcRoom, plan: &Plan, n: usize, rack: &Lib, crahs: 
     for sl in &taken {
         let at = plan.xy(sl.u, sl.v);
         let rot = facing(plan.xy(0.0, sl.front));
-        dc.units.push(DcUnit { kind: Kind::Rack, family: rack.family.clone(), ty: rack.ty.clone(), storey: h.storey, at, z: raised, rot, path: 0 });
+        dc.units.push(DcUnit {
+            kind: Kind::Rack,
+            family: rack.family.clone(),
+            ty: rack.ty.clone(),
+            storey: h.storey,
+            at,
+            z: raised,
+            rot,
+            path: 0,
+        });
     }
     let mut rows: Vec<usize> = taken.iter().map(|x| x.row).collect();
     rows.dedup();
@@ -311,9 +447,19 @@ fn lay_hall(p: &GProject, h: &DcRoom, plan: &Plan, n: usize, rack: &Lib, crahs: 
     let name = h.name.clone();
     let (span, throw) = (n2(plan.span()), n2(rule("dc.crah_throw")));
     if plan.span() / 2.0 <= rule("dc.crah_throw") + EPS {
-        w.add(&name, "dc.crah_throw", "dc_orient", vec![("hall", name.clone()), ("span", span), ("throw", throw)]);
+        w.add(
+            &name,
+            "dc.crah_throw",
+            "dc_orient",
+            vec![("hall", name.clone()), ("span", span), ("throw", throw)],
+        );
     } else {
-        w.add(&name, "dc.crah_throw", "dc_throw_over", vec![("hall", name.clone()), ("span", span), ("throw", throw)]);
+        w.add(
+            &name,
+            "dc.crah_throw",
+            "dc_throw_over",
+            vec![("hall", name.clone()), ("span", span), ("throw", throw)],
+        );
     }
     w.add(
         &name,
@@ -327,9 +473,23 @@ fn lay_hall(p: &GProject, h: &DcRoom, plan: &Plan, n: usize, rack: &Lib, crahs: 
             ("hot", n2(rule("dc.hot_aisle"))),
         ],
     );
-    let mut laid = LaidHall { storey: h.storey, name: name.clone(), it_kw, heat_kw: heat, chw: [[None; 2]; 2], feed: [None; 2] };
+    let mut laid = LaidHall {
+        storey: h.storey,
+        name: name.clone(),
+        it_kw,
+        heat_kw: heat,
+        chw: [[None; 2]; 2],
+        feed: [None; 2],
+    };
     if taken.is_empty() {
-        dc.halls.push(HallFact { name, storey: h.storey, racks: 0, rows: 0, it_kw, crah: 0 });
+        dc.halls.push(HallFact {
+            name,
+            storey: h.storey,
+            racks: 0,
+            rows: 0,
+            it_kw,
+            crah: 0,
+        });
         return laid;
     }
     // cooling units: walls at u = ua (path A) and u = ub (path B)
@@ -341,19 +501,27 @@ fn lay_hall(p: &GProject, h: &DcRoom, plan: &Plan, n: usize, rack: &Lib, crahs: 
     let need_of = |l: &Lib| (heat / l.cap - EPS).ceil().max(0.0) as usize + spare;
     cands.sort_by(|a, b| {
         let (na, nb) = (need_of(a), need_of(b));
-        (na as f64 * a.cap).total_cmp(&(nb as f64 * b.cap)).then(na.cmp(&nb))
+        (na as f64 * a.cap)
+            .total_cmp(&(nb as f64 * b.cap))
+            .then(na.cmp(&nb))
     });
     let mut chosen: Option<(&Lib, [Vec<f64>; 2])> = None;
     for l in &cands {
         let total = need_of(l);
         let (r1, r2) = (uw[0].1, uw[1].1);
-        let (k1, k2) = (wall_max(walls[0], l, r1, &cols), wall_max(walls[1], l, r2, &cols));
+        let (k1, k2) = (
+            wall_max(walls[0], l, r1, &cols),
+            wall_max(walls[1], l, r2, &cols),
+        );
         if k1 + k2 < total {
             continue;
         }
         // half on each wall, the rest on the wall with room for it
         let n1 = total.div_ceil(2).min(k1).max(total.saturating_sub(k2));
-        if let (Some(a), Some(b)) = (place_even(walls[0], n1, l, r1.0, r1.1, &cols), place_even(walls[1], total - n1, l, r2.0, r2.1, &cols)) {
+        if let (Some(a), Some(b)) = (
+            place_even(walls[0], n1, l, r1.0, r1.1, &cols),
+            place_even(walls[1], total - n1, l, r2.0, r2.1, &cols),
+        ) {
             chosen = Some((l, [a, b]));
             break;
         }
@@ -362,7 +530,9 @@ fn lay_hall(p: &GProject, h: &DcRoom, plan: &Plan, n: usize, rack: &Lib, crahs: 
         Some(c) => c,
         None => {
             // the largest unit, as many as each wall takes
-            let Some(l) = cands.iter().max_by(|a, b| a.cap.total_cmp(&b.cap)).copied() else { return laid };
+            let Some(l) = cands.iter().max_by(|a, b| a.cap.total_cmp(&b.cap)).copied() else {
+                return laid;
+            };
             let total = need_of(l);
             let mut got: [Vec<f64>; 2] = [vec![], vec![]];
             for (i, (side, r)) in uw.iter().enumerate() {
@@ -386,21 +556,43 @@ fn lay_hall(p: &GProject, h: &DcRoom, plan: &Plan, n: usize, rack: &Lib, crahs: 
         }
     };
     let ncrah = at_s[0].len() + at_s[1].len();
-    w.red.push(("crah", need_of(crah).saturating_sub(spare), ncrah));
+    w.red
+        .push(("crah", need_of(crah).saturating_sub(spare), ncrah));
     w.add(
         &name,
         "dc.crah_spare",
         "dc_crah",
-        vec![("hall", name.clone()), ("n", s(ncrah)), ("kw", n2(crah.cap)), ("heat", n2(heat)), ("spare", s(spare))],
+        vec![
+            ("hall", name.clone()),
+            ("n", s(ncrah)),
+            ("kw", n2(crah.cap)),
+            ("heat", n2(heat)),
+            ("spare", s(spare)),
+        ],
     );
     let ports = super::data()["ports"].clone();
-    let (sup, ret) = (ports["supply"].as_str().unwrap_or(""), ports["return"].as_str().unwrap_or(""));
+    let (sup, ret) = (
+        ports["supply"].as_str().unwrap_or(""),
+        ports["return"].as_str().unwrap_or(""),
+    );
     let (pitch, off) = (rule("dc.pipe_pitch"), rule("dc.pipe_off"));
     let (hdn, hv) = dn_for(flow_of(heat));
     let port_mm = crah.port(sup).map_or(0.0, |x| x.3);
     let bdn = branch_dn(flow_of(crah.cap), port_mm);
-    w.add(&name, "dc.chw_v", "dc_dn_hall", vec![("hall", name.clone()), ("dn", s(hdn)), ("flow", n2(flow_of(heat) * 1000.0)), ("v", n2(hv))]);
-    let hod = ddc_geom::mep::PipeMaterial::Steel.by_dn(hdn).map_or(0.0, |x| x.od);
+    w.add(
+        &name,
+        "dc.chw_v",
+        "dc_dn_hall",
+        vec![
+            ("hall", name.clone()),
+            ("dn", s(hdn)),
+            ("flow", n2(flow_of(heat) * 1000.0)),
+            ("v", n2(hv)),
+        ],
+    );
+    let hod = ddc_geom::mep::PipeMaterial::Steel
+        .by_dn(hdn)
+        .map_or(0.0, |x| x.od);
     let hr = hod / 2.0 + rule("dc.unit_gap");
     let (va0, vb0) = (plan.va + end / 2.0, plan.vb - end / 2.0);
     // header lines: supply at d, return one pitch farther; moved off the columns
@@ -426,19 +618,36 @@ fn lay_hall(p: &GProject, h: &DcRoom, plan: &Plan, n: usize, rack: &Lib, crahs: 
         }
         let mut d = crah.d() + off;
         while d < crah.d() + rule("dc.crah_clear")
-            && !(clear(plan.xy(u_at(wall, d), va0), plan.xy(u_at(wall, d), vb0), hr, &cols)
-                && clear(plan.xy(u_at(wall, d + pitch), va0), plan.xy(u_at(wall, d + pitch), vb0), hr, &cols))
+            && !(clear(
+                plan.xy(u_at(wall, d), va0),
+                plan.xy(u_at(wall, d), vb0),
+                hr,
+                &cols,
+            ) && clear(
+                plan.xy(u_at(wall, d + pitch), va0),
+                plan.xy(u_at(wall, d + pitch), vb0),
+                hr,
+                &cols,
+            ))
         {
             d += pitch;
         }
-        for (k, (pname, net, line_d)) in [(sup, Net::ChwSupply, d), (ret, Net::ChwReturn, d + pitch)].into_iter().enumerate() {
+        for (k, (pname, net, line_d)) in
+            [(sup, Net::ChwSupply, d), (ret, Net::ChwReturn, d + pitch)]
+                .into_iter()
+                .enumerate()
+        {
             let uh = u_at(wall, line_d);
             let mut tees: Vec<(f64, usize, V3)> = vec![];
             for &ui in &units {
-                let Some((pw, _)) = port_world(&dc.units[ui], crah, pname, elev) else { continue };
+                let Some((pw, _)) = port_world(&dc.units[ui], crah, pname, elev) else {
+                    continue;
+                };
                 tees.push((plan.v_of(pw), ui, pw));
             }
-            let Some(z) = tees.first().map(|t| t.2.z) else { continue };
+            let Some(z) = tees.first().map(|t| t.2.z) else {
+                continue;
+            };
             if k == 0 {
                 zs.0 = z;
             } else {
@@ -450,7 +659,11 @@ fn lay_hall(p: &GProject, h: &DcRoom, plan: &Plan, n: usize, rack: &Lib, crahs: 
             };
             for &(v, ui, pw) in &tees {
                 dc.runs.push(pipe(net, h.storey, bdn, &[pw, at(v)]));
-                dc.links.push(super::DcLink { unit: ui, connector: pname.to_string(), net });
+                dc.links.push(super::DcLink {
+                    unit: ui,
+                    connector: pname.to_string(),
+                    net,
+                });
             }
             let mut vs: Vec<f64> = tees.iter().map(|t| t.0).collect();
             vs.push(va0);
@@ -459,9 +672,14 @@ fn lay_hall(p: &GProject, h: &DcRoom, plan: &Plan, n: usize, rack: &Lib, crahs: 
             vs.dedup_by(|a, b| (*a - *b).abs() < EPS);
             let first = dc.runs.len();
             for pair in vs.windows(2) {
-                dc.runs.push(pipe(net, h.storey, hdn, &[at(pair[0]), at(pair[1])]));
+                dc.runs
+                    .push(pipe(net, h.storey, hdn, &[at(pair[0]), at(pair[1])]));
             }
-            laid.chw[wall][k] = Some(Tap { at: at(va0), run: first, start: true });
+            laid.chw[wall][k] = Some(Tap {
+                at: at(va0),
+                run: first,
+                start: true,
+            });
             last[wall][k] = Some(dc.runs.len() - 1);
             let e = ends[k].get_or_insert([(0.0, 0.0); 2]);
             e[wall] = plan.xy(uh, vb0);
@@ -473,7 +691,12 @@ fn lay_hall(p: &GProject, h: &DcRoom, plan: &Plan, n: usize, rack: &Lib, crahs: 
         match ends[k] {
             Some(e) if both && clear(e[0], e[1], hr, &cols) => {
                 let z = if k == 0 { zs.0 } else { zs.1 };
-                dc.runs.push(pipe(net, h.storey, hdn, &[v3(e[0].0, e[0].1, z), v3(e[1].0, e[1].1, z)]));
+                dc.runs.push(pipe(
+                    net,
+                    h.storey,
+                    hdn,
+                    &[v3(e[0].0, e[0].1, z), v3(e[1].0, e[1].1, z)],
+                ));
             }
             _ => {
                 for i in last.iter().filter_map(|x| x[k]) {
@@ -484,7 +707,14 @@ fn lay_hall(p: &GProject, h: &DcRoom, plan: &Plan, n: usize, rack: &Lib, crahs: 
     }
     lay_trays(plan, h.storey, elev, &taken, rack, cd, &cols, dc, &mut laid);
     lay_ends(plan, h.storey, elev, &taken, rack, &cols, dc, w, &name);
-    dc.halls.push(HallFact { name, storey: h.storey, racks: taken.len(), rows: rows.len(), it_kw, crah: ncrah });
+    dc.halls.push(HallFact {
+        name,
+        storey: h.storey,
+        racks: taken.len(),
+        rows: rows.len(),
+        it_kw,
+        crah: ncrah,
+    });
     laid
 }
 
@@ -492,16 +722,35 @@ fn lay_hall(p: &GProject, h: &DcRoom, plan: &Plan, n: usize, rack: &Lib, crahs: 
 pub(crate) fn branch_dn(flow: f64, port: f64) -> u32 {
     let (dn, _) = dn_for(flow);
     let sizes = ddc_geom::mep::PipeMaterial::Steel.sizes();
-    let min = sizes.iter().map(|x| x.dn).find(|d| f64::from(*d) >= port * 1000.0 - EPS).unwrap_or(dn);
+    let min = sizes
+        .iter()
+        .map(|x| x.dn)
+        .find(|d| f64::from(*d) >= port * 1000.0 - EPS)
+        .unwrap_or(dn);
     dn.max(min)
 }
 
 /// Two trays over each row, A on the side of wall A and fed from its trunk there, B likewise;
 /// the trays stop short of the columns with caps.
 #[allow(clippy::too_many_arguments)]
-fn lay_trays(plan: &Plan, storey: usize, elev: f64, taken: &[Slot], rack: &Lib, cd: f64, cols: &[svc_box::R], dc: &mut GDc, laid: &mut LaidHall) {
-    let (tw, pitch, gap) = (rule("dc.tray_w"), rule("dc.pipe_pitch"), rule("dc.unit_gap"));
-    let z = elev + rule("dc.raised_floor") + rack.h() + rule("dc.tray_gap") + rule("dc.tray_h") / 2.0;
+fn lay_trays(
+    plan: &Plan,
+    storey: usize,
+    elev: f64,
+    taken: &[Slot],
+    rack: &Lib,
+    cd: f64,
+    cols: &[svc_box::R],
+    dc: &mut GDc,
+    laid: &mut LaidHall,
+) {
+    let (tw, pitch, gap) = (
+        rule("dc.tray_w"),
+        rule("dc.pipe_pitch"),
+        rule("dc.unit_gap"),
+    );
+    let z =
+        elev + rule("dc.raised_floor") + rack.h() + rule("dc.tray_gap") + rule("dc.tray_h") / 2.0;
     let r = tw / 2.0 + gap;
     let mut rows: Vec<(f64, f64, f64)> = vec![];
     for sl in taken {
@@ -517,11 +766,19 @@ fn lay_trays(plan: &Plan, storey: usize, elev: f64, taken: &[Slot], rack: &Lib, 
     for (path, net) in [(0usize, Net::PowerA), (1, Net::PowerB)] {
         let side = if path == 0 { -1.0 } else { 1.0 };
         let base = cd + rule("dc.crah_clear") / 2.0;
-        let mut ut = if path == 0 { plan.ua + base } else { plan.ub - base };
+        let mut ut = if path == 0 {
+            plan.ua + base
+        } else {
+            plan.ub - base
+        };
         let vs: Vec<f64> = rows.iter().map(|x| x.0 + side * pitch / 2.0).collect();
-        let (v0, v1) = vs.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, &v| (a.0.min(v), a.1.max(v)));
+        let (v0, v1) = vs.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, &v| {
+            (a.0.min(v), a.1.max(v))
+        });
         let mut moved = 0.0;
-        while !clear(plan.xy(ut, v0), plan.xy(ut, v1), r, cols) && moved < rule("dc.crah_clear") / 2.0 {
+        while !clear(plan.xy(ut, v0), plan.xy(ut, v1), r, cols)
+            && moved < rule("dc.crah_clear") / 2.0
+        {
             ut += if path == 0 { -tw } else { tw };
             moved += tw;
         }
@@ -530,10 +787,18 @@ fn lay_trays(plan: &Plan, storey: usize, elev: f64, taken: &[Slot], rack: &Lib, 
             v3(q.0, q.1, z)
         };
         for (row, &v) in rows.iter().zip(&vs) {
-            let far = if path == 0 { row.2 + half } else { row.1 - half };
+            let far = if path == 0 {
+                row.2 + half
+            } else {
+                row.1 - half
+            };
             for (a, b, c0, c1) in clear_pieces(plan.xy(ut, v), plan.xy(far, v), r, cols) {
-                let caps = (c0, c1 || (b.0 - plan.xy(far, v).0).abs() + (b.1 - plan.xy(far, v).1).abs() < EPS);
-                dc.runs.push(tray(net, storey, &[v3(a.0, a.1, z), v3(b.0, b.1, z)], caps));
+                let caps = (
+                    c0,
+                    c1 || (b.0 - plan.xy(far, v).0).abs() + (b.1 - plan.xy(far, v).1).abs() < EPS,
+                );
+                dc.runs
+                    .push(tray(net, storey, &[v3(a.0, a.1, z), v3(b.0, b.1, z)], caps));
             }
         }
         let mut sorted = vs.clone();
@@ -542,18 +807,33 @@ fn lay_trays(plan: &Plan, storey: usize, elev: f64, taken: &[Slot], rack: &Lib, 
         let first = dc.runs.len();
         for pair in sorted.windows(2) {
             let last = (pair[1] - sorted[sorted.len() - 1]).abs() < EPS;
-            dc.runs.push(tray(net, storey, &[at(ut, pair[0]), at(ut, pair[1])], (false, last)));
+            dc.runs.push(tray(
+                net,
+                storey,
+                &[at(ut, pair[0]), at(ut, pair[1])],
+                (false, last),
+            ));
         }
         if sorted.len() > 1 {
-            laid.feed[path] = Some(Tap { at: at(ut, sorted[0]), run: first, start: true });
+            laid.feed[path] = Some(Tap {
+                at: at(ut, sorted[0]),
+                run: first,
+                start: true,
+            });
         } else if let Some(&v) = sorted.first() {
             // one row: its tray is the trunk
-            let i = dc.runs.iter().rposition(|x| x.net == net && x.storey == storey && {
-                let p0 = x.points[0];
-                (p0.0 - at(ut, v).x).abs() + (p0.1 - at(ut, v).y).abs() < EPS
+            let i = dc.runs.iter().rposition(|x| {
+                x.net == net && x.storey == storey && {
+                    let p0 = x.points[0];
+                    (p0.0 - at(ut, v).x).abs() + (p0.1 - at(ut, v).y).abs() < EPS
+                }
             });
             if let Some(i) = i {
-                laid.feed[path] = Some(Tap { at: at(ut, v), run: i, start: true });
+                laid.feed[path] = Some(Tap {
+                    at: at(ut, v),
+                    run: i,
+                    start: true,
+                });
             }
         }
     }
@@ -570,16 +850,33 @@ fn runs_pass(dc: &GDc, storey: usize, b: &svc_box::R, z0: f64, z1: f64) -> bool 
             (0..=n).any(|i| {
                 let f = i as f64 / n as f64;
                 let q = (w[0].0 + dx * f, w[0].1 + dy * f, w[0].2 + dz * f);
-                q.0 > b[0] - m && q.0 < b[2] + m && q.1 > b[1] - m && q.1 < b[3] + m && q.2 > z0 - m && q.2 < z1 + m
+                q.0 > b[0] - m
+                    && q.0 < b[2] + m
+                    && q.1 > b[1] - m
+                    && q.1 < b[3] + m
+                    && q.2 > z0 - m
+                    && q.2 < z1 + m
             })
         })
     })
 }
 
 /// The box is free of the columns, the units already placed and every run.
-fn free_box(dc: &GDc, storey: usize, b: &svc_box::R, z0: f64, z1: f64, cols: &[svc_box::R]) -> bool {
+fn free_box(
+    dc: &GDc,
+    storey: usize,
+    b: &svc_box::R,
+    z0: f64,
+    z1: f64,
+    cols: &[svc_box::R],
+) -> bool {
     cols.iter().all(|k| !svc_box::hit(b, k))
-        && dc.units.iter().filter(|u| u.storey == storey).filter_map(plan_box).all(|o| !svc_box::hit(b, &o))
+        && dc
+            .units
+            .iter()
+            .filter(|u| u.storey == storey)
+            .filter_map(plan_box)
+            .all(|o| !svc_box::hit(b, &o))
         && !runs_pass(dc, storey, b, z0, z1)
 }
 
@@ -587,7 +884,17 @@ fn free_box(dc: &GDc, storey: usize, b: &svc_box::R, z0: f64, z1: f64, cols: &[s
 /// with each row at its ends, A at the first end and B at the last. A spot that meets a column,
 /// a unit or a run is left out.
 #[allow(clippy::too_many_arguments)]
-fn lay_ends(plan: &Plan, storey: usize, elev: f64, taken: &[Slot], rack: &Lib, cols: &[svc_box::R], dc: &mut GDc, w: &mut Whys, name: &str) {
+fn lay_ends(
+    plan: &Plan,
+    storey: usize,
+    elev: f64,
+    taken: &[Slot],
+    rack: &Lib,
+    cols: &[svc_box::R],
+    dc: &mut GDc,
+    w: &mut Whys,
+    name: &str,
+) {
     let z = elev + rule("dc.raised_floor");
     let half = rack.w() / 2.0;
     // per row: v, first and last u, the side its fronts face
@@ -610,15 +917,32 @@ fn lay_ends(plan: &Plan, storey: usize, elev: f64, taken: &[Slot], rack: &Lib, c
         if let Some(door) = types_d.first() {
             let last_row = rows.iter().map(|x| x.0).max().unwrap_or(0);
             for k in 0..=last_row / 2 {
-                let (Some(a), Some(b)) = (rows.iter().find(|x| x.0 == 2 * k), rows.iter().find(|x| x.0 == 2 * k + 1)) else { continue };
+                let (Some(a), Some(b)) = (
+                    rows.iter().find(|x| x.0 == 2 * k),
+                    rows.iter().find(|x| x.0 == 2 * k + 1),
+                ) else {
+                    continue;
+                };
                 let v = (a.1 + b.1) / 2.0;
-                let (lo, hi) = (a.2.min(b.2) - half - door.d() / 2.0, a.3.max(b.3) + half + door.d() / 2.0);
+                let (lo, hi) = (
+                    a.2.min(b.2) - half - door.d() / 2.0,
+                    a.3.max(b.3) + half + door.d() / 2.0,
+                );
                 for u in [lo, hi] {
                     let at = plan.xy(u, v);
                     let rot = if plan.along_x { FRAC_PI_2 } else { 0.0 };
                     let fp = footprint(door, at, rot, 0.0);
                     if free_box(dc, storey, &fp, z, z + door.h(), cols) {
-                        dc.units.push(DcUnit { kind: Kind::Door, family: door.family.clone(), ty: door.ty.clone(), storey, at, z: rule("dc.raised_floor"), rot, path: 0 });
+                        dc.units.push(DcUnit {
+                            kind: Kind::Door,
+                            family: door.family.clone(),
+                            ty: door.ty.clone(),
+                            storey,
+                            at,
+                            z: rule("dc.raised_floor"),
+                            rot,
+                            path: 0,
+                        });
                         doors += 1;
                     }
                 }
@@ -627,35 +951,71 @@ fn lay_ends(plan: &Plan, storey: usize, elev: f64, taken: &[Slot], rack: &Lib, c
     }
     if doors > 0 {
         let wd = types_d.first().map_or(0.0, |l| l.w());
-        w.add(name, "dc.contain", "dc_contain", vec![("hall", name.to_string()), ("n", s(doors)), ("w", n2(wd))]);
+        w.add(
+            name,
+            "dc.contain",
+            "dc_contain",
+            vec![("hall", name.to_string()), ("n", s(doors)), ("w", n2(wd))],
+        );
     }
     let ends = count_rule("dc.pdu_ends").min(count_rule("dc.ups_paths").max(1));
     let mut pdus = 0;
     if let Some(pdu) = types(Kind::Pdu).first() {
         for &(_, v, first, last, front) in &rows {
-            for (path, at_first) in [(0usize, true), (1, false)].into_iter().filter(|x| x.0 < ends) {
-                let u = if at_first { first - half - pdu.w() / 2.0 } else { last + half + pdu.w() / 2.0 };
+            for (path, at_first) in [(0usize, true), (1, false)]
+                .into_iter()
+                .filter(|x| x.0 < ends)
+            {
+                let u = if at_first {
+                    first - half - pdu.w() / 2.0
+                } else {
+                    last + half + pdu.w() / 2.0
+                };
                 let at = plan.xy(u, v);
                 let rot = facing(plan.xy(0.0, front));
                 let fp = footprint(pdu, at, rot, 0.0);
                 if free_box(dc, storey, &fp, z, z + pdu.h(), cols) {
-                    dc.units.push(DcUnit { kind: Kind::Pdu, family: pdu.family.clone(), ty: pdu.ty.clone(), storey, at, z: rule("dc.raised_floor"), rot, path: path as u8 + 1 });
+                    dc.units.push(DcUnit {
+                        kind: Kind::Pdu,
+                        family: pdu.family.clone(),
+                        ty: pdu.ty.clone(),
+                        storey,
+                        at,
+                        z: rule("dc.raised_floor"),
+                        rot,
+                        path: path as u8 + 1,
+                    });
                     pdus += 1;
                 }
             }
         }
     }
     if pdus > 0 {
-        w.add(name, "dc.pdu_ends", "dc_pdus", vec![("hall", name.to_string()), ("n", s(pdus)), ("rows", s(rows.len()))]);
+        w.add(
+            name,
+            "dc.pdu_ends",
+            "dc_pdus",
+            vec![
+                ("hall", name.to_string()),
+                ("n", s(pdus)),
+                ("rows", s(rows.len())),
+            ],
+        );
     }
 }
 
 /// Racks a clear rectangle takes by the rules, columns ignored, for each row direction:
 /// all racks and those in one row.
 pub(crate) fn capacity(w: f64, d: f64) -> [(usize, usize); 2] {
-    let (Some(rack), crahs) = (types(Kind::Rack).into_iter().next(), types(Kind::Crah)) else { return [(0, 0); 2] };
+    let (Some(rack), crahs) = (types(Kind::Rack).into_iter().next(), types(Kind::Crah)) else {
+        return [(0, 0); 2];
+    };
     let cd = crahs.iter().map(|c| c.d()).fold(0.0, f64::max);
-    let (cold, hot, end) = (rule("dc.cold_aisle"), rule("dc.hot_aisle"), rule("dc.row_end"));
+    let (cold, hot, end) = (
+        rule("dc.cold_aisle"),
+        rule("dc.hot_aisle"),
+        rule("dc.row_end"),
+    );
     let (row_max, cross) = (count_rule("dc.row_max").max(1), rule("dc.cross_aisle"));
     let ue = cd + rule("dc.crah_clear");
     let one = |along: f64, across: f64| {
@@ -711,17 +1071,28 @@ mod tests {
                     "footprint": {"width": 72.0}, "rooms": [room] })
         };
         let office = json!({"name": "Open office", "kind": "office", "area": 300.0});
-        let refused = |v: &J| parse_spec(v).err().is_some_and(|e| e.0.iter().any(|i| i.path == "band_depth"));
-        assert!(refused(&brief(12.5, office.clone())), "an office band past 12 m is refused");
+        let refused = |v: &J| {
+            parse_spec(v)
+                .err()
+                .is_some_and(|e| e.0.iter().any(|i| i.path == "band_depth"))
+        };
+        assert!(
+            refused(&brief(12.5, office.clone())),
+            "an office band past 12 m is refused"
+        );
         assert!(refused(&brief(24.0, office.clone())));
         assert!(parse_spec(&brief(12.0, office)).is_ok());
         let named = json!({"name": "Data hall", "kind": "technical", "area": 600.0});
-        let tagged = json!({"name": "Hall A", "kind": "technical", "area": 600.0, "tags": ["data_hall"]});
+        let tagged =
+            json!({"name": "Hall A", "kind": "technical", "area": 600.0, "tags": ["data_hall"]});
         for room in [named.clone(), tagged] {
             let s = parse_spec(&brief(24.0, room)).unwrap_or_else(|e| panic!("{e}"));
             assert_eq!(s.band_depth, 24.0);
         }
-        assert!(refused(&brief(31.0, named)), "dc.hall_band caps the hall band at 30 m");
+        assert!(
+            refused(&brief(31.0, named)),
+            "dc.hall_band caps the hall band at 30 m"
+        );
     }
 
     #[test]
@@ -733,7 +1104,8 @@ mod tests {
             // columns and the cooling units take rows' ends: never more than the rules' capacity
             // (up to one row over), at most one row pair under it
             assert!(
-                caps.iter().any(|k| got <= k.0 + k.1 && got + 2 * k.1 >= k.0),
+                caps.iter()
+                    .any(|k| got <= k.0 + k.1 && got + 2 * k.1 >= k.0),
                 "{area} m2: {got} racks, rules say {caps:?}"
             );
         }
@@ -743,13 +1115,18 @@ mod tests {
     fn the_cooling_units_cover_the_it_load() {
         for area in [300.0, 720.0] {
             let (d, _) = hall_of(area, 0);
-            let heat = d.count(Kind::Rack) as f64 * rule("dc.rack_kw") * (1.0 + rule("dc.cooling_margin"));
+            let heat =
+                d.count(Kind::Rack) as f64 * rule("dc.rack_kw") * (1.0 + rule("dc.cooling_margin"));
             let all = types(Kind::Crah);
             let cap: f64 = d
                 .units
                 .iter()
                 .filter(|u| u.kind == Kind::Crah)
-                .map(|u| all.iter().find(|l| l.family == u.family && l.ty == u.ty).map_or(0.0, |l| l.cap))
+                .map(|u| {
+                    all.iter()
+                        .find(|l| l.family == u.family && l.ty == u.ty)
+                        .map_or(0.0, |l| l.cap)
+                })
                 .sum();
             assert!(cap >= heat, "{area} m2: cooling {cap} kW for {heat} kW");
         }
@@ -770,6 +1147,10 @@ mod tests {
         let (doors, pdus) = (d.count(Kind::Door), d.count(Kind::Pdu));
         assert!(doors >= 2 && doors <= rows, "{doors} doors for {rows} rows");
         assert!(pdus > 0 && pdus <= rows * 2, "{pdus} PDUs for {rows} rows");
-        assert!(d.units.iter().filter(|u| u.kind == Kind::Pdu).all(|u| u.path == 1 || u.path == 2));
+        assert!(d
+            .units
+            .iter()
+            .filter(|u| u.kind == Kind::Pdu)
+            .all(|u| u.path == 1 || u.path == 2));
     }
 }

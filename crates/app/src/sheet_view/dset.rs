@@ -85,8 +85,15 @@ pub fn plan_drawing_set(ed: &Editor, o: &DsetOptions, ru: bool) -> Result<io::Pl
 }
 
 /// Same, words in any UI language.
-pub fn plan_drawing_set_in(ed: &Editor, o: &DsetOptions, lang: Lang) -> Result<io::Planned, String> {
-    with_ctx_in(ed, lang, None, None, None, |ctx| io::plan_drawing_set(&ed.model, o, ctx)).map_err(|e| e.0)
+pub fn plan_drawing_set_in(
+    ed: &Editor,
+    o: &DsetOptions,
+    lang: Lang,
+) -> Result<io::Planned, String> {
+    with_ctx_in(ed, lang, None, None, None, |ctx| {
+        io::plan_drawing_set(&ed.model, o, ctx)
+    })
+    .map_err(|e| e.0)
 }
 
 /// Doors and windows the set will mark by type: those without a mark on the levels it tags.
@@ -102,7 +109,11 @@ pub fn mark_prefix(lang: Lang) -> ddc_model::MarkPrefix {
 
 /// Tags, plans and writes the set in one undo step; the sheet ids in order. Sheet words and
 /// tags in the project's document language (else `ui`); a refusal in the interface language `ui`.
-pub fn build_drawing_set(ed: &mut Editor, o: DsetOptions, ui: impl AsLang) -> Result<Vec<i64>, String> {
+pub fn build_drawing_set(
+    ed: &mut Editor,
+    o: DsetOptions,
+    ui: impl AsLang,
+) -> Result<Vec<i64>, String> {
     let ui = ui.lang();
     let ru = ui == Lang::Ru;
     let tables = set_tables(ed);
@@ -139,7 +150,11 @@ fn preview(
     ui: Lang,
 ) -> Result<(String, Vec<(String, String)>), String> {
     let ru = ui == Lang::Ru;
-    let p = plan_drawing_set_in(ed, &d.options(), crate::doc_lang::doc_lang_in(&ed.model, ui))?;
+    let p = plan_drawing_set_in(
+        ed,
+        &d.options(),
+        crate::doc_lang::doc_lang_in(&ed.model, ui),
+    )?;
     let rows: Vec<(String, String)> = p
         .plan
         .sheets
@@ -161,8 +176,11 @@ fn preview(
     let marks = marks_to_assign(ed)?;
     if marks > 0 {
         let n = marks.to_string();
-        line = format!("{line}
-{}", msg(ru, "dset.marks_assigned", &[("n", &n)]));
+        line = format!(
+            "{line}
+{}",
+            msg(ru, "dset.marks_assigned", &[("n", &n)])
+        );
     }
     for w in &p.warnings {
         line = format!("{line}\n{w}");
@@ -245,7 +263,12 @@ fn options_ui(ui: &mut egui::Ui, ru: bool, d: &mut DsetDialog) {
     let rows = [
         ("dset.dlg.scale", "dset.scale", &mut d.scale, refs(&scales)),
         ("dset.dlg.paper", "dset.paper", &mut d.paper, refs(&papers)),
-        ("dset.dlg.standard", "dset.standard", &mut d.standard, refs(&stds)),
+        (
+            "dset.dlg.standard",
+            "dset.standard",
+            &mut d.standard,
+            refs(&stds),
+        ),
     ];
     for (label, salt, at, items) in rows {
         changed |= pick_row(ui, &th, &msg(ru, label, &[]), salt, at, &items, "");

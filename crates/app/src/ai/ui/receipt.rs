@@ -86,7 +86,8 @@ impl Receipt {
         if n == 0 {
             return None;
         }
-        let mut cats: Vec<(String, usize)> = by.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+        let mut cats: Vec<(String, usize)> =
+            by.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
         cats.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         Some(Receipt {
             op_seq,
@@ -127,8 +128,16 @@ impl Receipt {
 
     /// The stored chat row text.
     pub fn to_row(&self) -> String {
-        let cats: Vec<_> = self.cats.iter().map(|(k, n)| serde_json::json!([k, n])).collect();
-        let ids: Vec<_> = self.ids.iter().map(|(k, id)| serde_json::json!([k, id])).collect();
+        let cats: Vec<_> = self
+            .cats
+            .iter()
+            .map(|(k, n)| serde_json::json!([k, n]))
+            .collect();
+        let ids: Vec<_> = self
+            .ids
+            .iter()
+            .map(|(k, id)| serde_json::json!([k, id]))
+            .collect();
         serde_json::json!({
             "v": 1, "seq": self.op_seq, "stamp": self.stamp, "n": self.n,
             "cats": cats, "ids": ids, "undone": self.undone, "drafts": self.drafts,
@@ -161,7 +170,11 @@ impl Receipt {
             drafts: v
                 .get("drafts")
                 .and_then(|d| d.as_array())
-                .map(|d| d.iter().filter_map(|n| n.as_str().map(str::to_string)).collect())
+                .map(|d| {
+                    d.iter()
+                        .filter_map(|n| n.as_str().map(str::to_string))
+                        .collect()
+                })
                 .unwrap_or_default(),
         })
     }
@@ -253,7 +266,9 @@ pub fn rollback_or_pins(
     let mut taken = 0;
     let depth = app.ed.undo_len();
     let reached = loop {
-        let Some(top) = undo_head(&app.ed) else { break false };
+        let Some(top) = undo_head(&app.ed) else {
+            break false;
+        };
         // the journal grows upward: a lower top means the apply is no longer on the stack
         if top.0 < op_seq || taken >= depth {
             break false;
@@ -322,22 +337,25 @@ pub fn card(
             .id_salt(("ddc.ai.receipt", r.op_seq))
             .default_open(false)
             .show(ui, |ui| {
-                egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
-                    for k in &r.ids {
-                        let text = format!("{} #{}", super::ctx_chips::cat_name(cat, &k.0), k.1);
-                        let row = ui.add(
-                            egui::Label::new(
-                                RichText::new(text)
-                                    .font(th.font(Role::Label))
-                                    .color(th.c("text.primary")),
-                            )
-                            .sense(egui::Sense::hover()),
-                        );
-                        if row.hovered() {
-                            *hot = Some(vec![k.clone()]);
+                egui::ScrollArea::vertical()
+                    .max_height(160.0)
+                    .show(ui, |ui| {
+                        for k in &r.ids {
+                            let text =
+                                format!("{} #{}", super::ctx_chips::cat_name(cat, &k.0), k.1);
+                            let row = ui.add(
+                                egui::Label::new(
+                                    RichText::new(text)
+                                        .font(th.font(Role::Label))
+                                        .color(th.c("text.primary")),
+                                )
+                                .sense(egui::Sense::hover()),
+                            );
+                            if row.hovered() {
+                                *hot = Some(vec![k.clone()]);
+                            }
                         }
-                    }
-                });
+                    });
             });
         }
         ui.add_space(space::XS);
@@ -371,11 +389,23 @@ pub fn card(
             // a later edit on top: the exact undo is off, the rollback takes its place
             let gate = r.gate(top);
             let (label, tip, act) = match gate {
-                Gate::Ready => ("ai.receipt.undo", cat.t("ai.receipt.undo.tip"), Action::UndoApplied(r.op_seq)),
-                Gate::Undone => ("ai.receipt.undone", String::new(), Action::UndoApplied(r.op_seq)),
+                Gate::Ready => (
+                    "ai.receipt.undo",
+                    cat.t("ai.receipt.undo.tip"),
+                    Action::UndoApplied(r.op_seq),
+                ),
+                Gate::Undone => (
+                    "ai.receipt.undone",
+                    String::new(),
+                    Action::UndoApplied(r.op_seq),
+                ),
                 Gate::Later => (
                     "ai.receipt.rollback",
-                    format!("{}. {}", cat.t("ai.receipt.later"), cat.t("ai.receipt.rollback.tip")),
+                    format!(
+                        "{}. {}",
+                        cat.t("ai.receipt.later"),
+                        cat.t("ai.receipt.rollback.tip")
+                    ),
                     Action::RollbackApplied(r.op_seq),
                 ),
             };
@@ -433,8 +463,10 @@ mod tests {
     }
 
     fn edit(a: &mut EditorApp, name: &'static str) -> i64 {
-        a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.add_level(name, 3.0).map(|_| ()))))
-            .unwrap();
+        a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+            m.add_level(name, 3.0).map(|_| ())
+        })))
+        .unwrap();
         a.ed.model.last_op_seq().unwrap().unwrap()
     }
 
@@ -474,7 +506,10 @@ mod tests {
         d.push(row("wall", 99, RowKind::Changed, None));
         let r = Receipt::summarize(5, &d, &[1]).unwrap();
         assert_eq!(r.n, 15);
-        assert!(Receipt::summarize(5, &[row("wall_type", 1, RowKind::Created, Some(1))], &[1]).is_none());
+        assert!(
+            Receipt::summarize(5, &[row("wall_type", 1, RowKind::Created, Some(1))], &[1])
+                .is_none()
+        );
     }
 
     #[test]
@@ -502,7 +537,10 @@ mod tests {
     #[test]
     fn play_build_queues_a_build_of_exactly_the_touched_elements() {
         let _ = crate::reveal::take_request();
-        assert!(!play_build(&[("roof".to_string(), 5)]), "nothing selectable, nothing to play");
+        assert!(
+            !play_build(&[("roof".to_string(), 5)]),
+            "nothing selectable, nothing to play"
+        );
         assert!(crate::reveal::take_request().is_none());
         let ids = vec![("wall".to_string(), 3), ("opening".to_string(), 4)];
         assert!(play_build(&ids));
@@ -516,9 +554,19 @@ mod tests {
     #[test]
     fn play_build_is_off_after_apply_unless_the_project_says_so() {
         let a = app();
-        assert!(!super::super::connect::policy_flag(&a.ed.model, super::super::connect::PLAY_BUILD_KEY, false));
-        a.ed.model.set_ai_policy(super::super::connect::PLAY_BUILD_KEY, "1").unwrap();
-        assert!(super::super::connect::policy_flag(&a.ed.model, super::super::connect::PLAY_BUILD_KEY, false));
+        assert!(!super::super::connect::policy_flag(
+            &a.ed.model,
+            super::super::connect::PLAY_BUILD_KEY,
+            false
+        ));
+        a.ed.model
+            .set_ai_policy(super::super::connect::PLAY_BUILD_KEY, "1")
+            .unwrap();
+        assert!(super::super::connect::policy_flag(
+            &a.ed.model,
+            super::super::connect::PLAY_BUILD_KEY,
+            false
+        ));
     }
 
     #[test]
@@ -532,7 +580,11 @@ mod tests {
         let mut a = app();
         a.ed.selection = vec![Sel::Wall(99)];
         assert!(!show(&mut a, &[("roof".to_string(), 5)]));
-        assert_eq!(a.ed.selection, vec![Sel::Wall(99)], "nothing to select keeps the selection");
+        assert_eq!(
+            a.ed.selection,
+            vec![Sel::Wall(99)],
+            "nothing to select keeps the selection"
+        );
     }
 
     #[test]
@@ -565,10 +617,27 @@ mod tests {
         assert!(show(&mut a, &added));
         let to = a.view.nav.anim.as_ref().expect("a zoom animation").to;
         let mid = (whole.min + whole.max) * 0.5;
-        assert!((to.target.x - 310.0).abs() < 8.0 && (to.target.y - 300.0).abs() < 8.0, "{:?}", to.target);
-        assert!((to.target - mid).length() > 100.0, "camera is not on the whole model: {:?}", to.target);
-        let whole_d = a.view.camera.fit_pose(&whole, 1.8, to.yaw, to.pitch).distance;
-        assert!(to.distance < whole_d * 0.3, "{} vs {}", to.distance, whole_d);
+        assert!(
+            (to.target.x - 310.0).abs() < 8.0 && (to.target.y - 300.0).abs() < 8.0,
+            "{:?}",
+            to.target
+        );
+        assert!(
+            (to.target - mid).length() > 100.0,
+            "camera is not on the whole model: {:?}",
+            to.target
+        );
+        let whole_d = a
+            .view
+            .camera
+            .fit_pose(&whole, 1.8, to.yaw, to.pitch)
+            .distance;
+        assert!(
+            to.distance < whole_d * 0.3,
+            "{} vs {}",
+            to.distance,
+            whole_d
+        );
     }
 
     #[test]
@@ -580,7 +649,11 @@ mod tests {
         let mut log = vec![Entry::Applied(receipt_of(&a, seq))];
         assert_eq!(latest(&log), Some(seq));
         assert!(undo(&mut a, &mut log, seq));
-        assert_eq!(a.ed.model.last_op_seq().unwrap(), Some(earlier), "the earlier edit stays");
+        assert_eq!(
+            a.ed.model.last_op_seq().unwrap(),
+            Some(earlier),
+            "the earlier edit stays"
+        );
         assert!(matches!(&log[0], Entry::Applied(r) if r.undone));
         assert_eq!(latest(&log), None);
         assert!(!undo(&mut a, &mut log, seq), "a second press does nothing");
@@ -606,7 +679,9 @@ mod tests {
 
     fn receipt_of(a: &EditorApp, seq: i64) -> Receipt {
         let head = a.ed.model.ai_option_head().unwrap();
-        let r = Receipt::summarize(seq, &sample(), &[1]).unwrap().of_head(head);
+        let r = Receipt::summarize(seq, &sample(), &[1])
+            .unwrap()
+            .of_head(head);
         assert_ne!(r.stamp, 0, "the journal row carries a stamp");
         r
     }
@@ -622,7 +697,10 @@ mod tests {
         let other = edit(&mut a, "unrelated");
         assert_eq!(other, seq, "the undo log reuses the number");
         let head = a.ed.model.change_head();
-        assert!(!undo(&mut a, &mut log, seq), "the person's edit is not undone");
+        assert!(
+            !undo(&mut a, &mut log, seq),
+            "the person's edit is not undone"
+        );
         assert_eq!(a.ed.model.change_head(), head);
         assert_eq!(a.ed.model.last_op_seq().unwrap(), Some(other));
         assert!(matches!(&log[0], Entry::Applied(r) if r.gate(undo_head(&a.ed)) == Gate::Later));
@@ -649,7 +727,9 @@ mod tests {
 
     #[test]
     fn row_round_trip_and_bad_rows() {
-        let mut r = Receipt::summarize(5, &sample(), &[1]).unwrap().of_head((5, 41));
+        let mut r = Receipt::summarize(5, &sample(), &[1])
+            .unwrap()
+            .of_head((5, 41));
         assert_eq!(r.stamp, 41);
         r.undone = true;
         assert_eq!(Receipt::from_row(&r.to_row()), Some(r));
@@ -671,7 +751,11 @@ mod tests {
         edit(&mut a, "later 1");
         edit(&mut a, "later 2");
         assert_eq!(rollback(&mut a, &mut log, seq), Some(3));
-        assert_eq!(a.ed.model.last_op_seq().unwrap(), Some(before), "the model as before the apply");
+        assert_eq!(
+            a.ed.model.last_op_seq().unwrap(),
+            Some(before),
+            "the model as before the apply"
+        );
         assert!(matches!(&log[0], Entry::Applied(r) if r.undone));
         assert_eq!(a.ed.redo_len(), 3, "Ctrl+Y brings each step back");
     }
@@ -680,17 +764,33 @@ mod tests {
     fn rollback_keeps_a_pin_set_after_the_apply_and_names_it() {
         let mut a = app();
         let seq = edit(&mut a, "applied");
-        let lv: i64 = a.ed.model.sql().query_row("SELECT max(id) FROM level", [], |r| r.get(0)).unwrap();
+        let lv: i64 =
+            a.ed.model
+                .sql()
+                .query_row("SELECT max(id) FROM level", [], |r| r.get(0))
+                .unwrap();
         let mut log = vec![Entry::Applied(receipt_of(&a, seq))];
         edit(&mut a, "later");
-        a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.pin(&[("level", lv)]).map(|_| ())))).unwrap();
+        a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+            m.pin(&[("level", lv)]).map(|_| ())
+        })))
+        .unwrap();
         let pin = ("level".to_string(), lv);
         let (top, steps) = (a.ed.model.last_op_seq().unwrap(), a.ed.undo_len());
-        assert_eq!(rollback_or_pins(&mut a, &mut log, seq), Err(vec![pin.clone()]));
+        assert_eq!(
+            rollback_or_pins(&mut a, &mut log, seq),
+            Err(vec![pin.clone()])
+        );
         assert_eq!(a.ed.model.pinned().unwrap(), vec![pin]);
-        assert_eq!((a.ed.model.last_op_seq().unwrap(), a.ed.undo_len()), (top, steps));
+        assert_eq!(
+            (a.ed.model.last_op_seq().unwrap(), a.ed.undo_len()),
+            (top, steps)
+        );
         assert!(matches!(&log[0], Entry::Applied(r) if !r.undone));
-        a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.unpin(&[("level", lv)]).map(|_| ())))).unwrap();
+        a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+            m.unpin(&[("level", lv)]).map(|_| ())
+        })))
+        .unwrap();
         assert_eq!(rollback(&mut a, &mut log, seq), Some(4));
     }
 
@@ -698,8 +798,15 @@ mod tests {
     fn rollback_keeps_a_pin_set_before_the_apply() {
         let mut a = app();
         edit(&mut a, "before");
-        let lv: i64 = a.ed.model.sql().query_row("SELECT max(id) FROM level", [], |r| r.get(0)).unwrap();
-        a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.pin(&[("level", lv)]).map(|_| ())))).unwrap();
+        let lv: i64 =
+            a.ed.model
+                .sql()
+                .query_row("SELECT max(id) FROM level", [], |r| r.get(0))
+                .unwrap();
+        a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+            m.pin(&[("level", lv)]).map(|_| ())
+        })))
+        .unwrap();
         let seq = edit(&mut a, "applied");
         let mut log = vec![Entry::Applied(receipt_of(&a, seq))];
         assert_eq!(rollback(&mut a, &mut log, seq), Some(1));
@@ -749,7 +856,11 @@ mod tests {
         let top = a.ed.model.last_op_seq().unwrap();
         let undo_len = a.ed.undo_len();
         assert_eq!(rollback(&mut a, &mut log, seq), None);
-        assert_eq!(a.ed.model.last_op_seq().unwrap(), top, "the steps taken came back");
+        assert_eq!(
+            a.ed.model.last_op_seq().unwrap(),
+            top,
+            "the steps taken came back"
+        );
         assert_eq!(a.ed.redo_len(), 0);
         assert_eq!(a.ed.undo_len(), undo_len);
         assert!(matches!(&log[0], Entry::Applied(r) if !r.undone));

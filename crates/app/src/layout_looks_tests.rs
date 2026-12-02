@@ -39,7 +39,10 @@ fn overlaps(p: &Probe) -> Vec<String> {
             let nested = x.rect.expand(EPS).contains_rect(y.rect)
                 || y.rect.expand(EPS).contains_rect(x.rect);
             if s.width() > 1.0 && s.height() > 1.0 && !nested {
-                bad.push(format!("{:?} {:?} × {:?} {:?}", x.label, x.rect, y.label, y.rect));
+                bad.push(format!(
+                    "{:?} {:?} × {:?} {:?}",
+                    x.label, x.rect, y.label, y.rect
+                ));
             }
         }
     }
@@ -52,7 +55,10 @@ fn whole(p: &Probe, size: (f32, f32)) -> Vec<String> {
     let mut bad = vec![];
     for c in &p.controls {
         if !sr.expand(EPS).contains_rect(c.rect) {
-            bad.push(format!("{:?} {:?} {:?} leaves the window", c.role, c.label, c.rect));
+            bad.push(format!(
+                "{:?} {:?} {:?} leaves the window",
+                c.role, c.label, c.rect
+            ));
         }
     }
     for e in &p.elided {
@@ -70,10 +76,17 @@ fn modal_part(mut p: Probe, blank: &Probe) -> Probe {
     // what touches the window counts, so a control leaking out of it is still caught
     let near = p.inner.map(|w| w.expand(24.0));
     let touches = |r: egui::Rect| near.is_none_or(|w| w.intersects(r));
-    p.controls.retain(|c| touches(c.rect) && !blank.controls.iter().any(|b| b.id == c.id));
+    p.controls
+        .retain(|c| touches(c.rect) && !blank.controls.iter().any(|b| b.id == c.id));
     p.spans.retain(|s| touches(s.1));
     p.clips.retain(|c| touches(c.0));
-    p.lines.retain(|l| touches(l.rect) && !blank.lines.iter().any(|b| b.text == l.text && b.rect == l.rect));
+    p.lines.retain(|l| {
+        touches(l.rect)
+            && !blank
+                .lines
+                .iter()
+                .any(|b| b.text == l.text && b.rect == l.rect)
+    });
     p.elided.retain(|e| !blank.elided.contains(e));
     p.spans.retain(|s| !blank.spans.contains(s));
     p.clips.retain(|c| !blank.clips.contains(c));
@@ -109,7 +122,12 @@ fn par_looks(f: impl Fn(&'static looks::Look) -> Vec<String> + Sync) -> Vec<Stri
             out.lock().unwrap()[i] = v;
         };
         let hs: Vec<_> = (0..workers)
-            .map(|_| std::thread::Builder::new().stack_size(STACK).spawn_scoped(s, work).unwrap())
+            .map(|_| {
+                std::thread::Builder::new()
+                    .stack_size(STACK)
+                    .spawn_scoped(s, work)
+                    .unwrap()
+            })
             .collect();
         for h in hs {
             if let Err(e) = h.join() {
@@ -153,7 +171,11 @@ fn app_in_every_look(lang: Lang) {
             assert_eq!(ribbon, l.ribbon_look(), "{tag}");
             if l.theme != "system" {
                 let dark = l.theme == "dark";
-                let want = if dark { ddc_ui::Mode::Dark } else { ddc_ui::Mode::Light };
+                let want = if dark {
+                    ddc_ui::Mode::Dark
+                } else {
+                    ddc_ui::Mode::Light
+                };
                 assert_eq!(t.mode, want, "{tag}");
             }
         }
@@ -189,15 +211,25 @@ fn wizard_steps(lang: Lang) {
                 report(&tag, faults(&p, size), &mut all);
                 let cat = &sh.app.sh.cat;
                 let named = |label: &str| p.controls.iter().any(|c| c.label == label);
-                let next = if step + 1 == STEPS { "onb.start" } else { "onb.next" };
+                let next = if step + 1 == STEPS {
+                    "onb.start"
+                } else {
+                    "onb.next"
+                };
                 for k in [next, "onb.skip"] {
                     if !named(&cat.t(k)) {
                         all.push(format!("{tag}: no {k}"));
                     }
                 }
                 let want: Vec<String> = match step {
-                    0 => Focus::ALL.iter().map(|f| cat.t(&format!("onb.focus.{}", f.key()))).collect(),
-                    1 => looks::presets().iter().map(|k| cat.t(&k.name_key())).collect(),
+                    0 => Focus::ALL
+                        .iter()
+                        .map(|f| cat.t(&format!("onb.focus.{}", f.key())))
+                        .collect(),
+                    1 => looks::presets()
+                        .iter()
+                        .map(|k| cat.t(&k.name_key()))
+                        .collect(),
                     2 => ddc_ui::icons::sets()
                         .iter()
                         .map(|s| cat.t(&format!("theme.icons.{}", s.id)))
@@ -347,23 +379,37 @@ fn each_focus_builds_its_workspace() {
         assert_eq!(a.prefs.browser_open, want.browser_open, "{tag}: browser");
         assert_eq!(a.prefs.props_open, want.props_open, "{tag}: properties");
         assert_eq!(a.prefs.table_height, want.table_height, "{tag}: table");
-        assert_eq!(a.prefs.ai_panel_open, want.ai_panel_open, "{tag}: assistant");
-        assert_eq!(a.prefs.mode_layouts.modes.get(&f.mode()), Some(&want), "{tag}: mode layout");
+        assert_eq!(
+            a.prefs.ai_panel_open, want.ai_panel_open,
+            "{tag}: assistant"
+        );
+        assert_eq!(
+            a.prefs.mode_layouts.modes.get(&f.mode()),
+            Some(&want),
+            "{tag}: mode layout"
+        );
         let order = onboard::tab_order(&[f]);
         assert_eq!(a.sh.ribbon.tab_order, order, "{tag}");
         // the ribbon strip draws the focus's tabs first
         let tabs: Vec<String> = a.sh.reg.tabs();
-        let names: Vec<String> =
-            ddc_ui::widgets::ribbon::ordered_tabs(tabs, &order)
-                .iter()
-                .map(|t| a.sh.cat.t(&format!("tab.{t}")))
-                .collect();
+        let names: Vec<String> = ddc_ui::widgets::ribbon::ordered_tabs(tabs, &order)
+            .iter()
+            .map(|t| a.sh.cat.t(&format!("tab.{t}")))
+            .collect();
         // the probe lists controls in no layout order: read the strip left to right
-        let mut strip: Vec<_> = p.controls.iter().filter(|c| names.contains(&c.label)).collect();
+        let mut strip: Vec<_> = p
+            .controls
+            .iter()
+            .filter(|c| names.contains(&c.label))
+            .collect();
         strip.sort_by(|a, b| a.rect.min.x.total_cmp(&b.rect.min.x));
         let drawn: Vec<&str> = strip.iter().map(|c| c.label.as_str()).collect();
         if !order.is_empty() {
-            assert_eq!(drawn.first().copied(), Some(names[0].as_str()), "{tag}: {drawn:?}");
+            assert_eq!(
+                drawn.first().copied(),
+                Some(names[0].as_str()),
+                "{tag}: {drawn:?}"
+            );
         }
         match f {
             Focus::Model => {
@@ -382,7 +428,11 @@ fn each_focus_builds_its_workspace() {
                 assert!(crate::ai::ui::modes::current().is_some(), "{tag}: AI tab");
             }
         }
-        assert_eq!(a.chrome.work_mode, Some(crate::shell::mode_layout::current(a)), "{tag}");
+        assert_eq!(
+            a.chrome.work_mode,
+            Some(crate::shell::mode_layout::current(a)),
+            "{tag}"
+        );
         crate::ai::ui::modes::leave();
     }
     // two focuses: both modes get their panels, the primary's tabs lead
@@ -402,7 +452,13 @@ fn temp_prefs(name: &str) -> std::path::PathBuf {
 }
 
 fn key(k: egui::Key, modifiers: egui::Modifiers) -> Vec<egui::Event> {
-    let ev = |pressed| egui::Event::Key { key: k, physical_key: Some(k), pressed, repeat: false, modifiers };
+    let ev = |pressed| egui::Event::Key {
+        key: k,
+        physical_key: Some(k),
+        pressed,
+        repeat: false,
+        modifiers,
+    };
     vec![ev(true), ev(false)]
 }
 
@@ -415,7 +471,11 @@ fn wizard_enter_confirms_only_on_the_last_step() {
     sh.settle();
     sh.app.chrome.onboard.step = onboard::STEP_MENU;
     sh.app.open_onboarding(onboard::STEP_FOCUS);
-    assert_eq!(sh.app.chrome.onboard.step, onboard::STEP_FOCUS, "a visit starts on step 1");
+    assert_eq!(
+        sh.app.chrome.onboard.step,
+        onboard::STEP_FOCUS,
+        "a visit starts on step 1"
+    );
     for step in 0..STEPS - 1 {
         sh.app.chrome.onboard.step = step;
         sh.settle();
@@ -423,17 +483,29 @@ fn wizard_enter_confirms_only_on_the_last_step() {
             sh.pass(key(egui::Key::Enter, egui::Modifiers::NONE));
             sh.settle();
         }
-        assert!(sh.app.chrome.onboard.open, "Enter on step {step} closed the wizard");
-        assert_eq!(sh.app.chrome.onboard.step, step, "Enter walked past step {step}");
+        assert!(
+            sh.app.chrome.onboard.open,
+            "Enter on step {step} closed the wizard"
+        );
+        assert_eq!(
+            sh.app.chrome.onboard.step, step,
+            "Enter walked past step {step}"
+        );
     }
     // Enter in the frame the last step first shows is still stray
     sh.app.chrome.onboard.step = onboard::STEP_SUMMARY;
     sh.pass(key(egui::Key::Enter, egui::Modifiers::NONE));
     sh.settle();
-    assert!(sh.app.chrome.onboard.open, "Enter on the frame the last step appears");
+    assert!(
+        sh.app.chrome.onboard.open,
+        "Enter on the frame the last step appears"
+    );
     sh.pass(key(egui::Key::Enter, egui::Modifiers::NONE));
     sh.settle();
-    assert!(!sh.app.chrome.onboard.open, "Enter on the last step confirms");
+    assert!(
+        !sh.app.chrome.onboard.open,
+        "Enter on the last step confirms"
+    );
     crate::ai::ui::modes::leave();
 }
 
@@ -491,7 +563,11 @@ fn wizard_first_start_skip_rerun_and_finish() {
     assert_eq!(back.look, "night");
     assert_eq!(back.icon_set, "filled");
     // the finished focus carries the ribbon chosen after it
-    let ai = back.mode_layouts.modes.get(&WorkMode::Ai).expect("ai layout");
+    let ai = back
+        .mode_layouts
+        .modes
+        .get(&WorkMode::Ai)
+        .expect("ai layout");
     assert_eq!(ai.ribbon, crate::shell::fold::RibbonMode::Tabs);
     assert!(ai.ai_panel_open);
     crate::ai::ui::modes::leave();
@@ -523,7 +599,10 @@ fn settings_persist_across_restart() {
         table_height: 310.0,
         ..Layout::default()
     };
-    a.prefs.mode_layouts.modes.insert(WorkMode::Data, lay.clone());
+    a.prefs
+        .mode_layouts
+        .modes
+        .insert(WorkMode::Data, lay.clone());
     let data: serde_json::Value =
         serde_json::from_str(include_str!("../data/layout_looks_tests.json")).unwrap();
     let name = data["mode_layout_name_non_latin"].as_str().unwrap();
@@ -537,10 +616,19 @@ fn settings_persist_across_restart() {
     assert_eq!(back.icon_set, "duotone_all");
     assert_eq!(back.density, "comfortable");
     assert_eq!(back.theme, "dark");
-    assert_eq!(crate::shell::looks_ui::ribbon_now(&back), looks::RibbonLook::Tabs);
+    assert_eq!(
+        crate::shell::looks_ui::ribbon_now(&back),
+        looks::RibbonLook::Tabs
+    );
     assert_eq!(back.mode_layouts.modes.get(&WorkMode::Data), Some(&lay));
     assert_eq!(back.mode_layouts.saved.len(), 1);
-    assert_eq!(Prefs { path: None, ..back }, Prefs { path: None, ..before });
+    assert_eq!(
+        Prefs { path: None, ..back },
+        Prefs {
+            path: None,
+            ..before
+        }
+    );
     let _ = std::fs::remove_file(&path);
 }
 
@@ -559,7 +647,13 @@ fn layout_per_mode_saves_and_restores() {
     sh.settle();
     let a = &sh.app;
     assert_eq!(a.chrome.work_mode, Some(WorkMode::Data));
-    let model = a.prefs.mode_layouts.modes.get(&WorkMode::Model).cloned().expect("model kept");
+    let model = a
+        .prefs
+        .mode_layouts
+        .modes
+        .get(&WorkMode::Model)
+        .cloned()
+        .expect("model kept");
     assert!(!model.browser_open);
     assert_eq!(model.props_width, 420.0);
     sh.app.prefs.browser_open = true;
@@ -572,7 +666,13 @@ fn layout_per_mode_saves_and_restores() {
     assert_eq!(a.chrome.work_mode, Some(WorkMode::Model));
     assert!(!a.prefs.browser_open && a.prefs.props_open);
     assert_eq!(a.prefs.props_width, 420.0);
-    let data = a.prefs.mode_layouts.modes.get(&WorkMode::Data).cloned().expect("data kept");
+    let data = a
+        .prefs
+        .mode_layouts
+        .modes
+        .get(&WorkMode::Data)
+        .cloned()
+        .expect("data kept");
     assert!(data.browser_open && !data.props_open);
     assert_eq!(data.table_height, 260.0);
     sh.app.sh.ribbon.tab = "data".into();
@@ -582,7 +682,12 @@ fn layout_per_mode_saves_and_restores() {
     // reset forgets the current mode's layout and puts the default panels back
     sh.app.mode_layout_reset();
     sh.settle();
-    assert!(!sh.app.prefs.mode_layouts.modes.contains_key(&WorkMode::Data));
+    assert!(!sh
+        .app
+        .prefs
+        .mode_layouts
+        .modes
+        .contains_key(&WorkMode::Data));
     assert!(sh.app.prefs.browser_open && sh.app.prefs.props_open);
     // a saved layout goes onto the current mode
     sh.app.prefs.browser_open = false;

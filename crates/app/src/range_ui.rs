@@ -12,10 +12,10 @@ use egui::{self, Align2, Color32, Pos2, Rect, Sense, Stroke, Vec2};
 
 use crate::editor::Editor;
 use crate::shell::EditorApp;
-use crate::units::{active_units, DecimalMark, Units};
 use crate::ui_kit as kit;
-use ddc_ui::widgets::{Button, Cell, Column, NumberField, NumberFormat, RowState, Table};
+use crate::units::{active_units, DecimalMark, Units};
 use crate::view_gfx_ui::run;
+use ddc_ui::widgets::{Button, Cell, Column, NumberField, NumberFormat, RowState, Table};
 
 /// Catalog text in the window's own language.
 fn t(ru: bool, key: &str) -> String {
@@ -47,7 +47,10 @@ pub(crate) struct Loc {
 
 impl Loc {
     pub(crate) fn of(ru: bool) -> Self {
-        Self { ru, mark: DecimalMark::for_ru(ru) }
+        Self {
+            ru,
+            mark: DecimalMark::for_ru(ru),
+        }
     }
 
     pub(crate) fn format(self) -> NumberFormat {
@@ -163,11 +166,23 @@ fn closing(ctx: &egui::Context, ed: &mut Editor, st: &mut Win, level: i64, ru: b
     let choice: Option<Choice> = if libs || styles {
         // (key of the question text, name of the edited entry, key of the Apply label)
         let (body_key, entry, apply) = if libs && !styles {
-            ("draw_quality.unsaved.lib_body", crate::range_libs::dirty_name(ru), "draw_quality.lib.save")
+            (
+                "draw_quality.unsaved.lib_body",
+                crate::range_libs::dirty_name(ru),
+                "draw_quality.lib.save",
+            )
         } else if styles && !libs {
-            ("draw_quality.unsaved.styles_body", crate::tr_lang(ru, "draw_quality.styles.name", &[]), "draw_quality.apply")
+            (
+                "draw_quality.unsaved.styles_body",
+                crate::tr_lang(ru, "draw_quality.styles.name", &[]),
+                "draw_quality.apply",
+            )
         } else {
-            ("draw_quality.unsaved.both_body", crate::range_libs::dirty_name(ru), "draw_quality.apply")
+            (
+                "draw_quality.unsaved.both_body",
+                crate::range_libs::dirty_name(ru),
+                "draw_quality.apply",
+            )
         };
         crate::unsaved::ask(
             ctx,
@@ -453,10 +468,7 @@ fn reload(st: &mut Win, ed: &Editor, level: i64) {
     st.grab = None;
     st.bars = elem_bars(ed, level);
     let levels = ed.model.level_list().unwrap_or_default();
-    let here = levels
-        .iter()
-        .find(|l| l.0 == level)
-        .map_or(0.0, |l| l.2);
+    let here = levels.iter().find(|l| l.0 == level).map_or(0.0, |l| l.2);
     st.levels = levels
         .into_iter()
         .filter(|l| l.0 != level)
@@ -508,39 +520,45 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     let units = active_units();
     let mut open = true;
     let ed = &mut a.ed;
-    kit::Dialog::new("r3.drawq", t(ru, "draw_quality.title"), kit::DialogSize::Tool)
-        .size(WIN_SIZE)
-        .open(&mut open)
-        .scroll_body()
-        .show(ctx, |ui| {
-            tab_bar(ui, &mut st.tab, &tab_names(&|k| t(ru, k)));
-            ui.separator();
-            match st.tab {
-                Tab::Range => range_tab(ui, ed, &mut st, &cols, units, level, ru),
-                Tab::Pens => pens_tab(ui, ed, &mut st, ru),
-                Tab::Styles => {
-                    let (pens, pats) = (st.pens_saved.clone(), st.patterns.clone());
-                    let own = st.styles.level_or(level);
-                    if own != level {
-                        let name = ed
-                            .model
-                            .level_list()
-                            .unwrap_or_default()
-                            .into_iter()
-                            .find(|l| l.0 == own)
-                            .map_or_else(|| own.to_string(), |l| l.1);
-                        kit::warn_note(
-                            ui,
-                            crate::tr_lang(ru, "draw_quality.styles.other_level", &[("level", name.as_str())]),
-                        );
-                    }
-                    crate::range_styles::show(ui, ed, &mut st.styles, &pens, &pats, own, ru);
+    kit::Dialog::new(
+        "r3.drawq",
+        t(ru, "draw_quality.title"),
+        kit::DialogSize::Tool,
+    )
+    .size(WIN_SIZE)
+    .open(&mut open)
+    .scroll_body()
+    .show(ctx, |ui| {
+        tab_bar(ui, &mut st.tab, &tab_names(&|k| t(ru, k)));
+        ui.separator();
+        match st.tab {
+            Tab::Range => range_tab(ui, ed, &mut st, &cols, units, level, ru),
+            Tab::Pens => pens_tab(ui, ed, &mut st, ru),
+            Tab::Styles => {
+                let (pens, pats) = (st.pens_saved.clone(), st.patterns.clone());
+                let own = st.styles.level_or(level);
+                if own != level {
+                    let name = ed
+                        .model
+                        .level_list()
+                        .unwrap_or_default()
+                        .into_iter()
+                        .find(|l| l.0 == own)
+                        .map_or_else(|| own.to_string(), |l| l.1);
+                    kit::warn_note(
+                        ui,
+                        crate::tr_lang(
+                            ru,
+                            "draw_quality.styles.other_level",
+                            &[("level", name.as_str())],
+                        ),
+                    );
                 }
-                Tab::Lines => {
-                    crate::range_libs::show(ui, ed, &mut st.patterns, &mut st.hatches, ru)
-                }
+                crate::range_styles::show(ui, ed, &mut st.styles, &pens, &pats, own, ru);
             }
-        });
+            Tab::Lines => crate::range_libs::show(ui, ed, &mut st.patterns, &mut st.hatches, ru),
+        }
+    });
     // X or Esc: close only once unsaved library or style edits are answered
     if !open {
         st.close_req = true;
@@ -588,7 +606,9 @@ fn plane_fields(ui: &mut egui::Ui, st: &mut Win, units: Units, loc: Loc) {
         let done = kit::labeled_row_id(ui, &name, |ui, lid| {
             let salt = egui::Id::new(("ux56e.plane", pl.key()));
             let done = kit::fixed_cell(ui, ddc_ui::theme::layout::PROP_VALUE, |ui| {
-                kit::len_field(ui, &th, salt, &mut v, units, PLANE_LO, PLANE_HI, loc.ru, lid, &name)
+                kit::len_field(
+                    ui, &th, salt, &mut v, units, PLANE_LO, PLANE_HI, loc.ru, lid, &name,
+                )
             });
             // feet and inches carry their marks in the text; metric shows mm after it
             let unit = match units {
@@ -665,7 +685,9 @@ fn range_buttons(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win, level: i64, r
             apply_range(ed, st, level);
         }
         let revert = ui
-            .add_enabled_ui(!same, |ui| kit::secondary_button(ui, t(ru, "draw_quality.revert")))
+            .add_enabled_ui(!same, |ui| {
+                kit::secondary_button(ui, t(ru, "draw_quality.revert"))
+            })
             .inner;
         if revert.clicked() {
             st.draft = st.saved;
@@ -834,7 +856,10 @@ fn pen_title(name: &str, ru: bool) -> String {
 
 /// Weight of a pen at a scale, mm; None where the pen has no such column.
 fn pen_mm(pen: &ddc_model::drawq::Pen, denom: u32) -> Option<f64> {
-    pen.columns.iter().find(|c| c.0 == denom).map(|c| f64::from(c.1))
+    pen.columns
+        .iter()
+        .find(|c| c.0 == denom)
+        .map(|c| f64::from(c.1))
 }
 
 /// The pens as a table: names left, weights right-aligned with the mm unit muted. A click
@@ -844,7 +869,10 @@ fn pens_table(ui: &mut egui::Ui, st: &mut Win, denoms: &[u32], loc: Loc) {
     let head: Vec<String> = denoms.iter().map(|d| format!("1:{d}")).collect();
     let pen_l = crate::tr_lang(loc.ru, "draw_quality.pen", &[]);
     let mut cols = vec![Column::text(&pen_l).sortable(false)];
-    cols.extend(head.iter().map(|h| Column::number(h, PEN_COL_W).sortable(false)));
+    cols.extend(
+        head.iter()
+            .map(|h| Column::number(h, PEN_COL_W).sortable(false)),
+    );
     let unit = crate::tr_str(loc.ru, "unit_fmt.unit.mm");
     let sel = st.pen_sel.min(st.pens.pens.len().saturating_sub(1));
     let pens = &st.pens.pens;
@@ -853,7 +881,13 @@ fn pens_table(ui: &mut egui::Ui, st: &mut Win, denoms: &[u32], loc: Loc) {
         ui,
         &th,
         &mut sort,
-        |r| if r == sel { RowState::Selected } else { RowState::Normal },
+        |r| {
+            if r == sel {
+                RowState::Selected
+            } else {
+                RowState::Normal
+            }
+        },
         |r, c| {
             let Some(pen) = pens.get(r) else {
                 return Cell::muted("");
@@ -862,7 +896,10 @@ fn pens_table(ui: &mut egui::Ui, st: &mut Win, denoms: &[u32], loc: Loc) {
                 return Cell::text(pen_title(&pen.name, loc.ru));
             }
             match pen_mm(pen, denoms[c - 1]) {
-                Some(w) => Cell::num(ddc_ui::widgets::field::format_number(w, 2, loc.format()), unit),
+                Some(w) => Cell::num(
+                    ddc_ui::widgets::field::format_number(w, 2, loc.format()),
+                    unit,
+                ),
                 None => Cell::muted("-"),
             }
         },
@@ -928,8 +965,14 @@ mod tests {
         assert_eq!(close_step(true, false, None), Switch::Ask);
         assert_eq!(close_step(false, true, None), Switch::Ask);
         assert_eq!(close_step(true, true, Some(Choice::Cancel)), Switch::Stay);
-        assert_eq!(close_step(true, false, Some(Choice::Discard)), Switch::DiscardThenGo);
-        assert_eq!(close_step(false, true, Some(Choice::Apply)), Switch::ApplyThenGo);
+        assert_eq!(
+            close_step(true, false, Some(Choice::Discard)),
+            Switch::DiscardThenGo
+        );
+        assert_eq!(
+            close_step(false, true, Some(Choice::Apply)),
+            Switch::ApplyThenGo
+        );
     }
 
     fn sc() -> Scale {
@@ -980,13 +1023,22 @@ mod tests {
             y_top: 0.0,
             y_bottom: 500.0,
         };
-        assert_eq!(nearest_plane(&r, &s, s.y(r.cut) + 2.0, REACH), Some(Plane::Cut));
-        assert_eq!(nearest_plane(&r, &s, s.y(r.top) - 3.0, REACH), Some(Plane::Top));
+        assert_eq!(
+            nearest_plane(&r, &s, s.y(r.cut) + 2.0, REACH),
+            Some(Plane::Cut)
+        );
+        assert_eq!(
+            nearest_plane(&r, &s, s.y(r.top) - 3.0, REACH),
+            Some(Plane::Top)
+        );
         assert_eq!(nearest_plane(&r, &s, s.y(0.6), 1.0), None);
         let mut d = r;
         d = d.with_plane(Plane::Bottom, snap(s.z(s.y(2.0))));
         assert!(d.check().is_ok());
-        assert_eq!(d.cut, 2.0, "dragging the bottom above the cut pushes the cut");
+        assert_eq!(
+            d.cut, 2.0,
+            "dragging the bottom above the cut pushes the cut"
+        );
     }
 
     #[test]
@@ -997,7 +1049,11 @@ mod tests {
         assert_eq!(o, Some(s.top));
         assert_eq!(stored(s, o).to_plan(), ddc_model::ViewRange::default());
         let cut = s.with_plane(Plane::Cut, 0.5);
-        assert_eq!(stored(cut, o).to_plan().top, None, "moving the cut keeps the top open");
+        assert_eq!(
+            stored(cut, o).to_plan().top,
+            None,
+            "moving the cut keeps the top open"
+        );
         let top = s.with_plane(Plane::Top, 2.5);
         assert_eq!(stored(top, o).to_plan().top, Some(2.5));
         // a finite top is shown as it is
@@ -1036,7 +1092,13 @@ mod tests {
     #[test]
     fn probe_counts_every_bar_once() {
         let r = ViewRange::default();
-        let bars = [(0.0, 3.0), (2.0, 2.5), (0.0, 1.0), (-0.3, -0.1), (-3.0, -2.0)];
+        let bars = [
+            (0.0, 3.0),
+            (2.0, 2.5),
+            (0.0, 1.0),
+            (-0.3, -0.1),
+            (-3.0, -2.0),
+        ];
         let n = band_counts(&r, &bars);
         assert_eq!(n, [1, 1, 1, 1, 1]);
         assert_eq!(n.iter().sum::<usize>(), bars.len());
@@ -1065,7 +1127,11 @@ mod tests {
         v
     }
 
-    fn frame(ctx: &egui::Context, events: Vec<egui::Event>, add: &mut dyn FnMut(&mut egui::Ui)) -> usize {
+    fn frame(
+        ctx: &egui::Context,
+        events: Vec<egui::Event>,
+        add: &mut dyn FnMut(&mut egui::Ui),
+    ) -> usize {
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(900.0, 600.0))),
             events,
@@ -1077,13 +1143,28 @@ mod tests {
         full.shapes.len()
     }
 
-    fn pen_frame(ctx: &egui::Context, w: &mut f64, loc: Loc, events: Vec<egui::Event>) -> (bool, egui::Id) {
+    fn pen_frame(
+        ctx: &egui::Context,
+        w: &mut f64,
+        loc: Loc,
+        events: Vec<egui::Event>,
+    ) -> (bool, egui::Id) {
         let mut out = (false, egui::Id::NULL);
         frame(ctx, events, &mut |ui| {
             let lid = ui.label("1:50").id;
             out.1 = ui.id().with(egui::Id::new(("t.ux56e.pen", 1)));
             let range = (f64::from(MIN_MM), f64::from(MAX_MM));
-            out.0 = number_field(ui, ("t.ux56e.pen", 1), w, 2, 0.01, range, "mm", loc, (lid, "pen"));
+            out.0 = number_field(
+                ui,
+                ("t.ux56e.pen", 1),
+                w,
+                2,
+                0.01,
+                range,
+                "mm",
+                loc,
+                (lid, "pen"),
+            );
         });
         out
     }
@@ -1134,10 +1215,19 @@ mod tests {
         let (done, _) = pen_frame(&ctx, &mut w, loc, key_ev(egui::Key::Enter));
         pen_frame(&ctx, &mut w, loc, vec![]);
         assert!(!done && w == 0.18, "{w}");
-        assert!(ctx.memory(|m| m.has_focus(id)), "the error stays in the field");
+        assert!(
+            ctx.memory(|m| m.has_focus(id)),
+            "the error stays in the field"
+        );
     }
 
-    fn plane_frame(ctx: &egui::Context, st: &mut Win, u: Units, loc: Loc, events: Vec<egui::Event>) -> usize {
+    fn plane_frame(
+        ctx: &egui::Context,
+        st: &mut Win,
+        u: Units,
+        loc: Loc,
+        events: Vec<egui::Event>,
+    ) -> usize {
         frame(ctx, events, &mut |ui| plane_fields(ui, st, u, loc))
     }
 
@@ -1150,12 +1240,19 @@ mod tests {
         // Tab reaches the first field (the top plane)
         plane_frame(&ctx, &mut st, u, loc, key_ev(egui::Key::Tab));
         plane_frame(&ctx, &mut st, u, loc, vec![]);
-        assert!(ctx.memory(|m| m.focused()).is_some(), "Tab focuses a plane field");
+        assert!(
+            ctx.memory(|m| m.focused()).is_some(),
+            "Tab focuses a plane field"
+        );
         plane_frame(&ctx, &mut st, u, loc, typed("12'"));
         assert_eq!(st.draft.top, 3.0, "typing alone commits nothing");
         plane_frame(&ctx, &mut st, u, loc, key_ev(egui::Key::Enter));
         plane_frame(&ctx, &mut st, u, loc, vec![]);
-        assert!((st.draft.top - 12.0 * crate::units::FOOT).abs() < 1e-9, "{}", st.draft.top);
+        assert!(
+            (st.draft.top - 12.0 * crate::units::FOOT).abs() < 1e-9,
+            "{}",
+            st.draft.top
+        );
     }
 
     #[test]
@@ -1194,10 +1291,18 @@ mod tests {
 
     #[test]
     fn plane_and_pen_widgets_render_in_both_languages() {
-        for (ru, u) in [(false, Units::Metric), (true, Units::Metric), (false, Units::Imperial), (true, Units::Imperial)] {
+        for (ru, u) in [
+            (false, Units::Metric),
+            (true, Units::Metric),
+            (false, Units::Imperial),
+            (true, Units::Imperial),
+        ] {
             let ctx = font_ctx();
             let loc = Loc::of(ru);
-            let mut st = Win { pens: PenTable::default(), ..Default::default() };
+            let mut st = Win {
+                pens: PenTable::default(),
+                ..Default::default()
+            };
             let denoms: Vec<u32> = vec![50, 100, 200];
             let mut shapes = 0;
             for _ in 0..3 {
@@ -1222,7 +1327,9 @@ mod tests {
     fn tab_bar_renders_en_ru_and_keeps_state() {
         for ru in [false, true] {
             let ctx = font_ctx();
-            ctx.set_style(ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact).style());
+            ctx.set_style(
+                ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact).style(),
+            );
             let mut tab = Tab::Pens;
             let mut shapes = 0;
             for _ in 0..3 {
@@ -1231,7 +1338,12 @@ mod tests {
             assert!(shapes > 0, "{ru}");
             assert!(tab == Tab::Pens, "idle frames keep the tab");
             let names = tab_names(&|k| crate::tr_lang(ru, k, &[]));
-            assert!(names.iter().all(|n| !n.is_empty() && !n.starts_with("draw_quality.")), "{names:?}");
+            assert!(
+                names
+                    .iter()
+                    .all(|n| !n.is_empty() && !n.starts_with("draw_quality.")),
+                "{names:?}"
+            );
         }
     }
 
@@ -1269,8 +1381,10 @@ mod tests {
 
     #[test]
     fn tab_labels_exist_in_both_locales() {
-        let en: serde_json::Value = serde_json::from_str(include_str!("../../ui/data/i18n/en/draw_quality.json")).unwrap();
-        let ru: serde_json::Value = serde_json::from_str(include_str!("../../ui/data/i18n/ru/draw_quality.json")).unwrap();
+        let en: serde_json::Value =
+            serde_json::from_str(include_str!("../../ui/data/i18n/en/draw_quality.json")).unwrap();
+        let ru: serde_json::Value =
+            serde_json::from_str(include_str!("../../ui/data/i18n/ru/draw_quality.json")).unwrap();
         for (_, k) in TABS {
             assert!(en.get(k).is_some() && ru.get(k).is_some(), "{k}");
         }
@@ -1281,19 +1395,34 @@ mod tests {
         let src = include_str!("range_ui.rs");
         // test-only helpers sit among the code: the scan ends at the test module
         let body = &src[..src.find("#[cfg(test)]\nmod tests").unwrap()];
-        for raw in ["DragValue", "egui::Grid", "ui.button(", ".suffix(", ".speed(", "selectable_label", "selectable_value"] {
+        for raw in [
+            "DragValue",
+            "egui::Grid",
+            "ui.button(",
+            ".suffix(",
+            ".speed(",
+            "selectable_label",
+            "selectable_value",
+        ] {
             assert!(!body.contains(raw), "raw widget left: {raw}");
         }
-        assert!(body.contains("Table::new(") && body.contains("NumberField::new(") && body.contains("len_field("));
+        assert!(
+            body.contains("Table::new(")
+                && body.contains("NumberField::new(")
+                && body.contains("len_field(")
+        );
     }
 
     #[test]
     fn locale_json_is_paired_and_utf8() {
         let en = include_str!("../../ui/data/i18n/en/texture_hint.json");
         let ru = include_str!("../../ui/data/i18n/ru/texture_hint.json");
-        let (en, ru): (serde_json::Value, serde_json::Value) =
-            (serde_json::from_str(en).unwrap(), serde_json::from_str(ru).unwrap());
-        let keys = |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+        let (en, ru): (serde_json::Value, serde_json::Value) = (
+            serde_json::from_str(en).unwrap(),
+            serde_json::from_str(ru).unwrap(),
+        );
+        let keys =
+            |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
         assert_eq!(keys(&en), keys(&ru));
         assert!(!keys(&en).is_empty());
     }

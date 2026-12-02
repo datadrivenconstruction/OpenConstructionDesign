@@ -1660,7 +1660,11 @@ pub(crate) fn anchor_face(
 }
 
 /// The kind of the operation that made a face now (what a new anchor records).
-pub(crate) fn anchor_face_op(db: &Connection, mass: i64, tag: u32) -> Result<Option<String>, Error> {
+pub(crate) fn anchor_face_op(
+    db: &Connection,
+    mass: i64,
+    tag: u32,
+) -> Result<Option<String>, Error> {
     if !crate::measure::row_exists(db, "mass", mass)? {
         return Ok(None);
     }
@@ -3646,11 +3650,23 @@ mod tests {
             .unwrap();
         let c = out
             .iter()
-            .find_map(|t| if let Target::Mass(c) = t { Some(*c) } else { None })
+            .find_map(|t| {
+                if let Target::Mass(c) = t {
+                    Some(*c)
+                } else {
+                    None
+                }
+            })
             .unwrap();
         let nw = out
             .iter()
-            .find_map(|t| if let Target::Wall(c) = t { Some(*c) } else { None })
+            .find_map(|t| {
+                if let Target::Wall(c) = t {
+                    Some(*c)
+                } else {
+                    None
+                }
+            })
             .unwrap();
         let hosts = m.mass_hosts(c).unwrap();
         assert!(hosts.iter().any(|h| h.kind == "wall" && h.id == nw));
@@ -3704,10 +3720,21 @@ mod tests {
 /// Top of an arc wall by profile (u is the length along the axis): the solid per sector up to 15 deg, in each
 /// sector the plan wedge is intersected with a flat "elevator" along the chord; the extreme wedges extend
 /// a meter past the ends so as not to trim the skewed joint ends.
-fn arc_trim(body: &Body, ax: &ddc_geom::arc::ArcAxis, t: &[(f64, f64)], z0: f64, hmax: f64, w: f64) -> Body {
+fn arc_trim(
+    body: &Body,
+    ax: &ddc_geom::arc::ArcAxis,
+    t: &[(f64, f64)],
+    z0: f64,
+    hmax: f64,
+    w: f64,
+) -> Body {
     let len = ax.length();
     let mut us = vec![0.0, len];
-    us.extend(t.iter().map(|p| p.0).filter(|u| *u > 1e-9 && *u < len - 1e-9));
+    us.extend(
+        t.iter()
+            .map(|p| p.0)
+            .filter(|u| *u > 1e-9 && *u < len - 1e-9),
+    );
     us.sort_by(f64::total_cmp);
     us.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
     let step = (15f64.to_radians() * ax.radius).max(1e-3);
@@ -3749,7 +3776,10 @@ fn arc_trim(body: &Body, ax: &ddc_geom::arc::ArcAxis, t: &[(f64, f64)], z0: f64,
             at(-w, z0 + h0),
         ];
         let keep = gm::prism(&ring, v3(ne.x, ne.y, 0.0) * (2.0 * w));
-        let (sa, sb) = (if k == 0 { s0 - 1.0 } else { s0 }, if k == last { s1 + 1.0 } else { s1 });
+        let (sa, sb) = (
+            if k == 0 { s0 - 1.0 } else { s0 },
+            if k == last { s1 + 1.0 } else { s1 },
+        );
         let d = |s: f64| {
             let q = ax.angle_at(s);
             v2(q.cos(), q.sin())

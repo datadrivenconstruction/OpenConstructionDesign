@@ -5,8 +5,10 @@
 //! are traits, so the app plugs in its viewport and a model while tests use plain code.
 
 use super::block::Built;
-use super::{build_project, check_project, merge_patch, parse_spec, Design, FacadeSystem, GProject, Massing};
 use super::why::{fixes_of, spec_patch, RuleFix};
+use super::{
+    build_project, check_project, merge_patch, parse_spec, Design, FacadeSystem, GProject, Massing,
+};
 use serde_json::{json, Value as J};
 
 /// One rendered view of a built project.
@@ -89,7 +91,10 @@ impl LoopCfg {
     /// The rounds the brief's rules allow (`layout.refine_rounds`, 0 = no critique).
     pub fn of(spec: &J) -> Result<LoopCfg, String> {
         let s = parse_spec(spec).map_err(|e| e.to_string())?;
-        Ok(LoopCfg { max_rounds: s.rules.get(ROUNDS_RULE).round() as u32, ..LoopCfg::default() })
+        Ok(LoopCfg {
+            max_rounds: s.rules.get(ROUNDS_RULE).round() as u32,
+            ..LoopCfg::default()
+        })
     }
 }
 
@@ -114,10 +119,22 @@ pub struct Refined {
 
 /// The criteria a critic scores, in the words the model reads.
 pub const RUBRIC: [(&str, &str); 5] = [
-    ("massing", "volume reads as intentional: wings, steps or a podium where the program allows"),
-    ("facade", "a clear facade system with rhythm; no blank or random walls"),
-    ("entrance", "the entrance is legible: canopy, paving to the door"),
-    ("site", "the building sits in a site: paving, trees, terraces"),
+    (
+        "massing",
+        "volume reads as intentional: wings, steps or a podium where the program allows",
+    ),
+    (
+        "facade",
+        "a clear facade system with rhythm; no blank or random walls",
+    ),
+    (
+        "entrance",
+        "the entrance is legible: canopy, paving to the door",
+    ),
+    (
+        "site",
+        "the building sits in a site: paving, trees, terraces",
+    ),
     ("brief", "the program and storeys match the brief"),
 ];
 
@@ -172,7 +189,11 @@ pub fn parse_reply(text: &str) -> Result<Critique, String> {
 /// What the critic is told besides the pictures: counts, sizes and the gate advice.
 pub fn facts(p: &GProject) -> J {
     let fixtures: usize = p.storeys.iter().map(|s| s.layout.fixtures.len()).sum();
-    let metrics: serde_json::Map<String, J> = p.metrics.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
+    let metrics: serde_json::Map<String, J> = p
+        .metrics
+        .iter()
+        .map(|(k, v)| (k.to_string(), json!(v)))
+        .collect();
     json!({
         "storeys": p.storeys.len(),
         "footprint": [p.footprint.0, p.footprint.1],
@@ -189,12 +210,21 @@ fn build(spec: &J) -> Result<Built, String> {
     if !g.passed() {
         return Err(g.failures.join("; "));
     }
-    Ok(Built { spec: s, project: p, gates: g })
+    Ok(Built {
+        spec: s,
+        project: p,
+        gates: g,
+    })
 }
 
 /// Runs the loop from `spec`; the first build must succeed, later failures end the loop with
 /// the best round kept.
-pub fn refine(spec: J, r: &mut dyn Renderer, c: &mut dyn Critic, cfg: LoopCfg) -> Result<Refined, String> {
+pub fn refine(
+    spec: J,
+    r: &mut dyn Renderer,
+    c: &mut dyn Critic,
+    cfg: LoopCfg,
+) -> Result<Refined, String> {
     if !r.draws() && !c.reads_build() {
         return refine_unbuilt(spec, c, cfg);
     }
@@ -312,21 +342,35 @@ pub struct RuleCritic;
 
 impl Critic for RuleCritic {
     fn critique(&mut self, spec: &J, _facts: &J, _shots: &[Snapshot]) -> Result<Critique, String> {
-        let d = parse_spec(spec).map(|s| s.design).unwrap_or_else(|_| Design::default());
+        let d = parse_spec(spec)
+            .map(|s| s.design)
+            .unwrap_or_else(|_| Design::default());
         let has = |k: &str| !spec["design"][k].is_null();
         let mut fixes = vec![];
         // a field the person set, in the design or as a rule, is theirs: never overridden
         let mut fix = |rule: &str, value: J, key: &'static str| {
-            let alias = super::rules::def(rule).and_then(|d| d.alias.clone()).unwrap_or_default();
+            let alias = super::rules::def(rule)
+                .and_then(|d| d.alias.clone())
+                .unwrap_or_default();
             let field = alias.strip_prefix("design.").unwrap_or("");
-            if (field.is_empty() || spec["design"][field].is_null()) && spec["rules"][rule].is_null() {
+            if (field.is_empty() || spec["design"][field].is_null())
+                && spec["rules"][rule].is_null()
+            {
                 fixes.extend(RuleFix::keyed(rule, value, key, vec![]));
             }
         };
         let mut scores = vec![];
-        let massing = if d.massing != Massing::Bar || d.setback > 0.0 || d.cantilever > 0.0 { 9.0 } else { 6.0 };
+        let massing = if d.massing != Massing::Bar || d.setback > 0.0 || d.cantilever > 0.0 {
+            9.0
+        } else {
+            6.0
+        };
         scores.push(("massing".to_string(), massing));
-        let facade = if d.facade == FacadeSystem::Punched { 5.0 } else { 9.0 };
+        let facade = if d.facade == FacadeSystem::Punched {
+            5.0
+        } else {
+            9.0
+        };
         if facade < 8.0 {
             fix("facade.system", json!("fins"), "fix_facade_rhythm");
         }
@@ -336,7 +380,11 @@ impl Critic for RuleCritic {
             fix("site.canopy", json!(true), "fix_canopy");
         }
         scores.push(("entrance".to_string(), entrance));
-        let site = if d.trees > 0 && d.paving > 0.0 { 9.0 } else { 5.0 };
+        let site = if d.trees > 0 && d.paving > 0.0 {
+            9.0
+        } else {
+            5.0
+        };
         // trees the brief does not name came only from the default of an asked design, not the person
         if !has("trees") && (d.trees == 0 || d.trees == Design::asked().trees) {
             fix("site.trees", json!(6), "fix_bare_site");

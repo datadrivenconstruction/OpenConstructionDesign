@@ -323,16 +323,29 @@ fn the_lattice_tower_follows_the_brief_height_footprint_and_platforms() {
     let g = by_id("steel_frame");
     let p = json!({"kind": "lattice_tower_300", "panel": 4.0, "tower_height": 200.0, "base_width": 80.0,
                    "platform_1": 40.0, "platform_2": 80.0, "platform_3": 180.0});
-    let Ok(GenOut::Steel { frame, .. }) = g.build(&p, 1) else { panic!("tower refused") };
+    let Ok(GenOut::Steel { frame, .. }) = g.build(&p, 1) else {
+        panic!("tower refused")
+    };
     let top = frame.nodes.iter().map(|n| n.z).fold(f64::MIN, f64::max);
     assert!((top - 200.0).abs() < 1e-6, "top {top}");
-    let foot = frame.nodes.iter().filter(|n| n.z.abs() < 1e-9).map(|n| n.x.abs().max(n.y.abs())).fold(0.0, f64::max);
+    let foot = frame
+        .nodes
+        .iter()
+        .filter(|n| n.z.abs() < 1e-9)
+        .map(|n| n.x.abs().max(n.y.abs()))
+        .fold(0.0, f64::max);
     assert!((foot - 40.0).abs() < 1e-6, "half footprint {foot}");
     for z in [40.0, 80.0, 180.0] {
-        assert!(frame.nodes.iter().any(|n| (n.z - z).abs() < 1e-6), "no platform at {z}");
+        assert!(
+            frame.nodes.iter().any(|n| (n.z - z).abs() < 1e-6),
+            "no platform at {z}"
+        );
     }
     let bad = json!({"kind": "lattice_tower_300", "tower_height": 200.0, "platform_3": 250.0});
-    assert!(g.build(&bad, 1).is_err(), "a platform above the top is refused");
+    assert!(
+        g.build(&bad, 1).is_err(),
+        "a platform above the top is refused"
+    );
 }
 
 #[test]
@@ -341,10 +354,22 @@ fn power_line_counts_only_its_own_strings() {
     use ddc_geom::steel::tower::TowerParams;
     let rs = crate::project::rules::RuleSet::new();
     let mut f = Frame::new();
-    f.insulators = vec![InsulatorString { at: (0.0, 0.0), z: 10.0, length: 1.0 }; 5];
+    f.insulators = vec![
+        InsulatorString {
+            at: (0.0, 0.0),
+            z: 10.0,
+            length: 1.0
+        };
+        5
+    ];
     let m = steel::power_line(&mut f, &TowerParams::default(), &rs).unwrap();
     let n = m.iter().find(|x| x.0 == "insulator_strings").unwrap().1;
-    assert_eq!(n as usize, f.insulators.len() - 5, "{n} of {}", f.insulators.len());
+    assert_eq!(
+        n as usize,
+        f.insulators.len() - 5,
+        "{n} of {}",
+        f.insulators.len()
+    );
     assert!(n > 0.0);
 }
 
@@ -360,28 +385,55 @@ fn a_bare_lattice_ignores_platforms_and_names_the_failing_param() {
     };
     // platforms above the top are no fault of a tower without platforms
     assert!(pylon(json!({"platform_2": 400.0, "platform_3": 390.0})).is_ok());
-    let tp = ddc_geom::steel::tower::TowerParams { loads: None, ..Default::default() };
+    let tp = ddc_geom::steel::tower::TowerParams {
+        loads: None,
+        ..Default::default()
+    };
     assert_eq!(tp.shaft_fault(), None, "a bare lattice needs no loads");
-    let loads = ddc_geom::steel::tower_size::Loads { f_allow_mpa: 0.0, ..Default::default() };
-    let tp = ddc_geom::steel::tower::TowerParams { loads: Some(loads), ..Default::default() };
+    let loads = ddc_geom::steel::tower_size::Loads {
+        f_allow_mpa: 0.0,
+        ..Default::default()
+    };
+    let tp = ddc_geom::steel::tower::TowerParams {
+        loads: Some(loads),
+        ..Default::default()
+    };
     assert_eq!(tp.shaft_fault().map(|f| f.0), Some("loads"));
     // a bad load rule is the rules' fault, not the height's
-    let e = pylon(json!({"rules": {"steel.check.f_allow": 0.0}})).unwrap_err().to_string();
-    assert!(e.contains("parameter rules") && !e.contains("tower_height"), "{e}");
-    let tp = ddc_geom::steel::tower::TowerParams { panel_leg: 0.1, ..Default::default() };
+    let e = pylon(json!({"rules": {"steel.check.f_allow": 0.0}}))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        e.contains("parameter rules") && !e.contains("tower_height"),
+        "{e}"
+    );
+    let tp = ddc_geom::steel::tower::TowerParams {
+        panel_leg: 0.1,
+        ..Default::default()
+    };
     assert_eq!(tp.shaft_fault().map(|f| f.0), Some("panel"));
 }
 
 #[test]
 fn tower_sizing_defaults_are_the_rule_defaults() {
     use ddc_geom::steel::tower_size::Loads;
-    assert_eq!(steel::loads(&crate::project::rules::RuleSet::new()), Loads::default());
+    assert_eq!(
+        steel::loads(&crate::project::rules::RuleSet::new()),
+        Loads::default()
+    );
     // the brief's rule overrides reach the sizing: a stronger wind gives a larger sway
     let g = by_id("steel_frame");
     let sway = |q: f64| {
-        let p = json!({"kind": "lattice_tower_300", "panel": 4.0, "rules": {"steel.check.wind_q": q}});
-        let Ok(GenOut::Steel { metrics, .. }) = g.build(&p, 1) else { panic!("tower refused") };
-        metrics.iter().find(|m| m.0 == "sway_top_mm").expect("sway metric").1
+        let p =
+            json!({"kind": "lattice_tower_300", "panel": 4.0, "rules": {"steel.check.wind_q": q}});
+        let Ok(GenOut::Steel { metrics, .. }) = g.build(&p, 1) else {
+            panic!("tower refused")
+        };
+        metrics
+            .iter()
+            .find(|m| m.0 == "sway_top_mm")
+            .expect("sway metric")
+            .1
     };
     assert!(sway(3000.0) > sway(1000.0));
 }

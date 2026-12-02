@@ -17,7 +17,7 @@ use serde_json::Value as J;
 
 use crate::adapter::{to_global, CalcInput, CaseLoads, Seg};
 use crate::tributary::{self as tr, Piece, PieceLoad, P2};
-use crate::{add3, dot3, mul3, norm3, push_resultant, sub3, unit3, Issue, Resolver, P3, G};
+use crate::{add3, dot3, mul3, norm3, push_resultant, sub3, unit3, Issue, Resolver, G, P3};
 
 struct Ex {
     loads: Vec<FLoad>,
@@ -37,8 +37,19 @@ impl Ex {
     fn point(&mut self, inp: &CalcInput, si: usize, a: f64, f: P3, axes: Axes) {
         let s = &inp.segs[si];
         let g = to_global(s, f, axes);
-        push_resultant(&mut self.info.applied, add3(s.start, mul3(s.x, a)), g, [0.0; 3]);
-        self.loads.push(FLoad::Point { member: si, a, f, m: [0.0; 3], axes });
+        push_resultant(
+            &mut self.info.applied,
+            add3(s.start, mul3(s.x, a)),
+            g,
+            [0.0; 3],
+        );
+        self.loads.push(FLoad::Point {
+            member: si,
+            a,
+            f,
+            m: [0.0; 3],
+            axes,
+        });
     }
 
     /// Linear line load on segment `si` from `a` to `b` (flexible distances).
@@ -55,7 +66,14 @@ impl Ex {
             let p = add3(s.start, mul3(s.x, a + t * h));
             push_resultant(&mut self.info.applied, p, mul3(w, wt * h), [0.0; 3]);
         }
-        self.loads.push(FLoad::Dist { member: si, a, b, w1, w2, axes });
+        self.loads.push(FLoad::Dist {
+            member: si,
+            a,
+            b,
+            w1,
+            w2,
+            axes,
+        });
     }
 }
 
@@ -75,7 +93,13 @@ fn axis(c: &str) -> Option<P3> {
 /// frame `local` makes a global letter or vector local.
 pub fn direction(dir: &str, frame: &str) -> Option<(P3, Axes)> {
     let local = frame == "local";
-    let ax = |l: bool| if l || local { Axes::Local } else { Axes::Global };
+    let ax = |l: bool| {
+        if l || local {
+            Axes::Local
+        } else {
+            Axes::Global
+        }
+    };
     if let Some(v) = axis(dir) {
         return Some((v, ax(false)));
     }
@@ -150,7 +174,11 @@ pub(crate) fn expand_case(
 ) -> (Vec<FLoad>, CaseLoads, Vec<Issue>) {
     let mut ex = Ex {
         loads: vec![],
-        info: CaseLoads { case_id: case.id, name: case.name.clone(), ..CaseLoads::default() },
+        info: CaseLoads {
+            case_id: case.id,
+            name: case.name.clone(),
+            ..CaseLoads::default()
+        },
         issues: vec![],
     };
     if case.self_weight {
@@ -161,7 +189,11 @@ pub(crate) fn expand_case(
     }
     ex.info.count = ex.loads.len();
     if ex.loads.is_empty() && ex.info.walls.iter().all(|x| *x == 0.0) {
-        ex.issues.push(Issue::warn("zero_load_case", format!("lc:{}", case.id), case.name.clone()));
+        ex.issues.push(Issue::warn(
+            "zero_load_case",
+            format!("lc:{}", case.id),
+            case.name.clone(),
+        ));
     }
     (ex.loads, ex.info, ex.issues)
 }
@@ -176,7 +208,8 @@ fn self_weight(a: &Analytical, inp: &CalcInput, pden: &[f64], ex: &mut Ex) {
             if !warned.contains(&s.member) {
                 warned.push(s.member);
                 let key = a.members[s.member].key.clone();
-                ex.issues.push(Issue::warn("no_density", key, "self-weight skipped"));
+                ex.issues
+                    .push(Issue::warn("no_density", key, "self-weight skipped"));
             }
             continue;
         }
@@ -190,17 +223,32 @@ fn self_weight(a: &Analytical, inp: &CalcInput, pden: &[f64], ex: &mut Ex) {
         }
         let rho = pden.get(j).copied().unwrap_or(0.0);
         if rho <= 0.0 || p.thickness <= 0.0 {
-            ex.issues.push(Issue::warn("no_density", p.key.clone(), "self-weight skipped"));
+            ex.issues.push(Issue::warn(
+                "no_density",
+                p.key.clone(),
+                "self-weight skipped",
+            ));
             continue;
         }
-        area(a, inp, j, [0.0, 0.0, -rho * p.thickness * G], &p.key.clone(), ex);
+        area(
+            a,
+            inp,
+            j,
+            [0.0, 0.0, -rho * p.thickness * G],
+            &p.key.clone(),
+            ex,
+        );
     }
 }
 
 fn one(a: &Analytical, inp: &CalcInput, l: &Load, resolver: Option<Resolver>, ex: &mut Ex) {
     let key = format!("l:{}", l.id);
     if l.kind == "temp" {
-        ex.issues.push(Issue::warn("temp_later", key, "temperature loads come in P4"));
+        ex.issues.push(Issue::warn(
+            "temp_later",
+            key,
+            "temperature loads come in P4",
+        ));
         return;
     }
     let Some((dir, axes)) = direction(&l.dir, &l.frame) else {
@@ -220,13 +268,17 @@ fn one(a: &Analytical, inp: &CalcInput, l: &Load, resolver: Option<Resolver>, ex
                     continue;
                 };
                 if axes == Axes::Local {
-                    ex.issues.push(Issue::warn("bad_dir", key.clone(), "local axes on a node"));
+                    ex.issues
+                        .push(Issue::warn("bad_dir", key.clone(), "local axes on a node"));
                     continue;
                 }
                 let f = mul3(dir, num(&l.value, "f").unwrap_or(0.0));
                 ex.intend(f);
                 push_resultant(&mut ex.info.applied, inp.frame.nodes[n], f, [0.0; 3]);
-                ex.loads.push(FLoad::Node { node: n, f: [f[0], f[1], f[2], 0.0, 0.0, 0.0] });
+                ex.loads.push(FLoad::Node {
+                    node: n,
+                    f: [f[0], f[1], f[2], 0.0, 0.0, 0.0],
+                });
             }
             ("point", Some("m")) => {
                 let segs = inp.segs_of(a, &mk);
@@ -247,11 +299,13 @@ fn one(a: &Analytical, inp: &CalcInput, l: &Load, resolver: Option<Resolver>, ex
                 };
                 let p = &a.panels[j];
                 if axes == Axes::Local || p.kind != "slab" {
-                    ex.issues.push(Issue::warn("bad_target", key.clone(), "area loads: slabs"));
+                    ex.issues
+                        .push(Issue::warn("bad_target", key.clone(), "area loads: slabs"));
                     continue;
                 }
                 if matches!(p.role, "excluded" | "line_support") {
-                    ex.issues.push(Issue::warn("panel_excluded", key.clone(), t));
+                    ex.issues
+                        .push(Issue::warn("panel_excluded", key.clone(), t));
                     continue;
                 }
                 let v = mul3(dir, num(&l.value, "p").unwrap_or(0.0));
@@ -267,7 +321,8 @@ fn line(a: &Analytical, inp: &CalcInput, l: &Load, mk: &str, dir: P3, axes: Axes
     let key = format!("l:{}", l.id);
     let segs = inp.segs_of(a, mk);
     if segs.is_empty() {
-        ex.issues.push(Issue::warn("bad_target", key, mk.to_string()));
+        ex.issues
+            .push(Issue::warn("bad_target", key, mk.to_string()));
         return;
     }
     let total: f64 = segs.iter().map(|&s| inp.segs[s].len).sum();
@@ -276,7 +331,8 @@ fn line(a: &Analytical, inp: &CalcInput, l: &Load, mk: &str, dir: P3, axes: Axes
     let x1 = num(&l.value, "x1").unwrap_or(0.0).max(0.0);
     let x2 = num(&l.value, "x2").unwrap_or(total).min(total);
     if x2 - x1 <= 1e-12 {
-        ex.issues.push(Issue::warn("bad_value", key, "empty load range"));
+        ex.issues
+            .push(Issue::warn("bad_value", key, "empty load range"));
         return;
     }
     let q = |x: f64| q1 + (q2 - q1) * (x - x1) / (x2 - x1);
@@ -326,13 +382,20 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
         [q.x, q.y, q.z]
     };
     let ring: Vec<P2> = (0..n).map(|k| [pos(k)[0], pos(k)[1]]).collect();
-    let holes: Vec<Vec<P2>> =
-        p.holes.iter().map(|h| h.iter().map(|q| [q.x, q.y]).collect()).collect();
+    let holes: Vec<Vec<P2>> = p
+        .holes
+        .iter()
+        .map(|h| h.iter().map(|q| [q.x, q.y]).collect())
+        .collect();
     let open: f64 = holes.iter().map(|h| tr::signed_area(h).abs()).sum();
     let net = tr::signed_area(&ring).abs() - open;
     ex.intend(mul3(v, net));
     if !tr::is_convex(&ring) {
-        ex.issues.push(Issue::warn("area_nonconvex", key.to_string(), p.key.clone()));
+        ex.issues.push(Issue::warn(
+            "area_nonconvex",
+            key.to_string(),
+            p.key.clone(),
+        ));
     }
     let mut rests = vec![];
     let mut pieces = vec![];
@@ -353,9 +416,10 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
             }
         }
         let (na, nb) = (p.nodes[k], p.nodes[(k + 1) % n]);
-        let wall = a.panels.iter().any(|w| {
-            w.role == "line_support" && w.nodes.contains(&na) && w.nodes.contains(&nb)
-        });
+        let wall = a
+            .panels
+            .iter()
+            .any(|w| w.role == "line_support" && w.nodes.contains(&na) && w.nodes.contains(&nb));
         let rest = if !cover.is_empty() {
             Rest::Members(cover)
         } else if wall {
@@ -364,7 +428,11 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
             Rest::None
         };
         let supported = !matches!(rest, Rest::None);
-        pieces.push(Piece { a: ring[k], b: ring[(k + 1) % n], supported });
+        pieces.push(Piece {
+            a: ring[k],
+            b: ring[(k + 1) % n],
+            supported,
+        });
         rests.push((rest, pa, t, len));
     }
     let one = p.span.filter(|s| s.0 == 1).map(|s| s.1);
@@ -388,7 +456,8 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
     }
     if lost.abs() > 1e-9 * net.abs().max(1e-12) {
         let note = format!("{lost:.6} m2 of {net:.6} m2 reaches no support");
-        ex.issues.push(Issue::warn("area_load_lost", key.to_string(), note));
+        ex.issues
+            .push(Issue::warn("area_load_lost", key.to_string(), note));
     }
 }
 
@@ -437,16 +506,32 @@ fn to_members(
             }
             carried += 0.5 * (e1 + e2) * (c1 - c0);
             let k = 1.0 / m;
-            ex.dist(inp, si, a1, a2, mul3(v, e1 * k), mul3(v, e2 * k), Axes::Global);
+            ex.dist(
+                inp,
+                si,
+                a1,
+                a2,
+                mul3(v, e1 * k),
+                mul3(v, e2 * k),
+                Axes::Global,
+            );
         }
         for &(x, ar) in &l.point {
             // a point on a shared node goes to the first covering segment only
-            let first = cover.iter().find(|c| x >= c.1.min(c.2) - 1e-9 && x <= c.1.max(c.2) + 1e-9);
+            let first = cover
+                .iter()
+                .find(|c| x >= c.1.min(c.2) - 1e-9 && x <= c.1.max(c.2) + 1e-9);
             if first.map(|c| c.0) != Some(si) {
                 continue;
             }
             carried += ar;
-            ex.point(inp, si, at(x.clamp(lo, hi)).clamp(0.0, s.flex), mul3(v, ar), Axes::Global);
+            ex.point(
+                inp,
+                si,
+                at(x.clamp(lo, hi)).clamp(0.0, s.flex),
+                mul3(v, ar),
+                Axes::Global,
+            );
         }
     }
     carried

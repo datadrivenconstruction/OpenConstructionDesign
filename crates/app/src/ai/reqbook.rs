@@ -7,9 +7,7 @@
 use ddc_io::requirements::{
     read_requirements, BookError, RCell, ReadBook, ReportSheet, RowError, TemplateText, Vocab,
 };
-use ddc_model::checks::{
-    CatReport, ReqField, ReqLine, ReqReport, RuleDef, ValueRule, REQ_CATS,
-};
+use ddc_model::checks::{CatReport, ReqField, ReqLine, ReqReport, RuleDef, ValueRule, REQ_CATS};
 use ddc_model::{ElKey, Model};
 use ddc_ui::{Catalog, Lang};
 use std::path::Path;
@@ -28,7 +26,10 @@ pub enum Refusal {
 }
 
 fn words(s: &str) -> impl Iterator<Item = String> + '_ {
-    s.split(',').map(str::trim).filter(|w| !w.is_empty()).map(str::to_lowercase)
+    s.split(',')
+        .map(str::trim)
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
 }
 
 /// Captions and cell words of both languages: a book filled in either one reads.
@@ -45,7 +46,8 @@ pub fn vocab(cat: &Catalog) -> Vocab {
     // en and ru come first, so their words win a clash
     for &lang in Lang::ALL {
         for f in ReqField::ALL {
-            v.headers.push((f, cat.t_in(lang, &format!("req.col.{}", f.key()))));
+            v.headers
+                .push((f, cat.t_in(lang, &format!("req.col.{}", f.key()))));
         }
         for &c in REQ_CATS {
             add(&mut v.words, cat.t_in(lang, &format!("req.cat.{c}")), c);
@@ -53,7 +55,11 @@ pub fn vocab(cat: &Catalog) -> Vocab {
         }
         for k in KINDS {
             add(&mut v.words, cat.t_in(lang, &format!("req.kind.{k}")), k);
-            add(&mut v.words, cat.t_in(lang, &format!("req.syn.kind.{k}")), k);
+            add(
+                &mut v.words,
+                cat.t_in(lang, &format!("req.syn.kind.{k}")),
+                k,
+            );
         }
         for (yn, to) in [("yes", "yes"), ("no", "no")] {
             add(&mut v.words, cat.t_in(lang, &format!("req.yn.{yn}")), to);
@@ -92,9 +98,15 @@ pub fn template_text(cat: &Catalog) -> TemplateText {
         headers,
         example,
         help,
-        kinds: KINDS.iter().map(|k| cat.t(&format!("req.kind.{k}"))).collect(),
+        kinds: KINDS
+            .iter()
+            .map(|k| cat.t(&format!("req.kind.{k}")))
+            .collect(),
         yes_no: vec![cat.t("req.yn.yes"), cat.t("req.yn.no")],
-        cats: REQ_CATS.iter().map(|c| cat.t(&format!("req.cat.{c}"))).collect(),
+        cats: REQ_CATS
+            .iter()
+            .map(|c| cat.t(&format!("req.cat.{c}")))
+            .collect(),
     }
 }
 
@@ -140,7 +152,10 @@ pub fn error_text(cat: &Catalog, e: &RowError) -> String {
     let at = if e.col.is_empty() {
         cat.tf("req.err.at_row", &[("sheet", &e.sheet), ("row", &row)])
     } else {
-        cat.tf("req.err.at", &[("sheet", &e.sheet), ("row", &row), ("col", &e.col)])
+        cat.tf(
+            "req.err.at",
+            &[("sheet", &e.sheet), ("row", &row), ("col", &e.col)],
+        )
     };
     let field = cat.t(&format!("req.col.{}", e.field.key()));
     let why = cat.tf(e.code, &[("value", &e.arg), ("field", &field)]);
@@ -248,7 +263,9 @@ pub fn report_sheets(cat: &Catalog, rep: &ReqReport) -> Vec<ReportSheet> {
     let h = |keys: &[&str]| -> Vec<String> {
         keys.iter().map(|k| cat.t(&format!("req.x.{k}"))).collect()
     };
-    let line_cols = ["element", "param", "rule", "required", "value", "problem", "fix", "source"];
+    let line_cols = [
+        "element", "param", "rule", "required", "value", "problem", "fix", "source",
+    ];
     let mut sum = ReportSheet {
         name: cat.t("req.x.summary"),
         note: Some(cat.t("req.basis")),
@@ -278,11 +295,23 @@ pub fn report_sheets(cat: &Catalog, rep: &ReqReport) -> Vec<ReportSheet> {
         };
         for l in &c.lines {
             let rule = rule_text(cat, &l.rule);
-            let required = cat.t(if l.required { "req.yn.yes" } else { "req.yn.no" });
+            let required = cat.t(if l.required {
+                "req.yn.yes"
+            } else {
+                "req.yn.no"
+            });
             let source = l.origin.clone().unwrap_or_default();
             for x in &l.hits {
-                let problem = cat.t(if x.missing { "req.x.missing" } else { "req.x.invalid" });
-                let fix = cat.t(if x.fixable { "req.x.auto" } else { "req.x.manual" });
+                let problem = cat.t(if x.missing {
+                    "req.x.missing"
+                } else {
+                    "req.x.invalid"
+                });
+                let fix = cat.t(if x.fixable {
+                    "req.x.auto"
+                } else {
+                    "req.x.manual"
+                });
                 s.rows.push(vec![
                     txt(el_ref(&x.el)),
                     txt(&l.param),

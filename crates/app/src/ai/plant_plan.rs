@@ -46,11 +46,21 @@ struct Rec {
 
 impl Rec {
     fn to_json(&self) -> J {
-        json!([self.table, self.id, format!("{:016x}", self.intent), format!("{:016x}", self.row)])
+        json!([
+            self.table,
+            self.id,
+            format!("{:016x}", self.intent),
+            format!("{:016x}", self.row)
+        ])
     }
     fn of(v: &J) -> Option<Rec> {
         let h = |i: usize| u64::from_str_radix(v[i].as_str()?, 16).ok();
-        Some(Rec { table: v[0].as_str()?.to_string(), id: v[1].as_i64()?, intent: h(2)?, row: h(3)? })
+        Some(Rec {
+            table: v[0].as_str()?.to_string(),
+            id: v[1].as_i64()?,
+            intent: h(2)?,
+            row: h(3)?,
+        })
     }
 }
 
@@ -69,14 +79,22 @@ fn pid_number(pid: &str) -> u64 {
 
 /// Plants stored in the model, oldest first: id and `{input, level, comps, runs}`.
 pub fn stored(m: &Model) -> Result<Vec<(String, J)>, PlanError> {
-    let sql = "SELECT key, CAST(value AS TEXT) FROM prop WHERE kind=?1 AND ref=0 AND key LIKE '%|spec'";
+    let sql =
+        "SELECT key, CAST(value AS TEXT) FROM prop WHERE kind=?1 AND ref=0 AND key LIKE '%|spec'";
     let mut st = m.sql().prepare(sql)?;
     let rows = st
-        .query_map([RECIPE], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))?
+        .query_map([RECIPE], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+        })?
         .collect::<Result<Vec<_>, _>>()?;
     let mut out: Vec<(String, J)> = rows
         .into_iter()
-        .filter_map(|(k, v)| Some((k.strip_suffix("|spec")?.to_string(), serde_json::from_str(&v?).ok()?)))
+        .filter_map(|(k, v)| {
+            Some((
+                k.strip_suffix("|spec")?.to_string(),
+                serde_json::from_str(&v?).ok()?,
+            ))
+        })
         .collect();
     out.sort_by_key(|p| pid_number(&p.0));
     Ok(out)
@@ -84,7 +102,12 @@ pub fn stored(m: &Model) -> Result<Vec<(String, J)>, PlanError> {
 
 /// A plant id not stored and not in `drafted`.
 pub fn next_pid(m: &Model, drafted: &[String]) -> Result<String, PlanError> {
-    let top = stored(m)?.iter().map(|p| pid_number(&p.0)).chain(drafted.iter().map(|p| pid_number(p))).max().unwrap_or(0);
+    let top = stored(m)?
+        .iter()
+        .map(|p| pid_number(&p.0))
+        .chain(drafted.iter().map(|p| pid_number(p)))
+        .max()
+        .unwrap_or(0);
     Ok(format!("K{}", top + 1))
 }
 
@@ -94,14 +117,30 @@ fn load(m: &Model, pid: &str) -> Result<Stored, PlanError> {
     };
     let comps = head["comps"]
         .as_object()
-        .map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), Rec::of(v)?))).collect())
+        .map(|o| {
+            o.iter()
+                .filter_map(|(k, v)| Some((k.clone(), Rec::of(v)?)))
+                .collect()
+        })
         .unwrap_or_default();
-    let runs = head["runs"].as_array().map(|a| a.iter().filter_map(Rec::of).collect()).unwrap_or_default();
+    let runs = head["runs"]
+        .as_array()
+        .map(|a| a.iter().filter_map(Rec::of).collect())
+        .unwrap_or_default();
     let frame = head["frame"]
         .as_object()
-        .map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), Rec::of(v)?))).collect())
+        .map(|o| {
+            o.iter()
+                .filter_map(|(k, v)| Some((k.clone(), Rec::of(v)?)))
+                .collect()
+        })
         .unwrap_or_default();
-    Ok(Stored { head, comps, runs, frame })
+    Ok(Stored {
+        head,
+        comps,
+        runs,
+        frame,
+    })
 }
 
 /// The plant a brief designs.
@@ -110,7 +149,11 @@ pub fn design(input: &J) -> Result<Plant, String> {
 }
 
 fn skip(cx: &mut CompileCx<'_>, table: &str, id: i64, why: &str) {
-    cx.skips.push(Skip { cat: table.to_string(), id, why: why.to_string() });
+    cx.skips.push(Skip {
+        cat: table.to_string(),
+        id,
+        why: why.to_string(),
+    });
 }
 
 /// A family of this plant is named after the plant; shared families keep their own name.
@@ -123,7 +166,12 @@ fn family_name(pid: &str, f: &KitFamily) -> String {
 }
 
 /// Every family loaded (again only when its text changed) and its type id by kit name.
-fn families(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, pid: &str, kit: &Kit) -> Result<BTreeMap<String, i64>, PlanError> {
+fn families(
+    cx: &mut CompileCx<'_>,
+    out: &mut Vec<ModelStep>,
+    pid: &str,
+    kit: &Kit,
+) -> Result<BTreeMap<String, i64>, PlanError> {
     let mut types = BTreeMap::new();
     for f in &kit.families {
         let name = family_name(pid, f);
@@ -134,12 +182,25 @@ fn families(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, pid: &str, kit: &K
             .ed
             .model
             .sql()
-            .query_row("SELECT def FROM comp_family WHERE name=?1", [&name], |r| r.get(0))
+            .query_row("SELECT def FROM comp_family WHERE name=?1", [&name], |r| {
+                r.get(0)
+            })
             .ok();
         if have.as_deref() != Some(def.as_str()) {
-            push(cx, out, ModelStep::Family { def, overwrite: true })?;
+            push(
+                cx,
+                out,
+                ModelStep::Family {
+                    def,
+                    overwrite: true,
+                },
+            )?;
         }
-        let fam = cx.ed.model.family_id(&name)?.ok_or_else(|| PlanError(format!("family {name} was not loaded")))?;
+        let fam = cx
+            .ed
+            .model
+            .family_id(&name)?
+            .ok_or_else(|| PlanError(format!("family {name} was not loaded")))?;
         let sql = "SELECT id FROM comp_type WHERE family=?1 AND name=?2";
         let id: i64 = cx
             .ed
@@ -173,36 +234,77 @@ fn sync_comps(
     fresh: &mut BTreeSet<String>,
 ) -> Result<(), PlanError> {
     let asked: BTreeSet<&str> = kit.comps.iter().map(|c| c.key.as_str()).collect();
-    for (k, r) in prev.comps.iter().filter(|(k, _)| !asked.contains(k.as_str())) {
+    for (k, r) in prev
+        .comps
+        .iter()
+        .filter(|(k, _)| !asked.contains(k.as_str()))
+    {
         match row_hash(&cx.ed.model, &r.table, r.id)? {
             None => {}
             Some(now) if now != r.row => {
-                skip(cx, &r.table, r.id, "changed by hand after Apply: kept although the plant no longer has it");
+                skip(
+                    cx,
+                    &r.table,
+                    r.id,
+                    "changed by hand after Apply: kept although the plant no longer has it",
+                );
                 recs.insert(k.clone(), r.clone());
             }
             Some(_) => {
-                push(cx, out, ModelStep::Delete { table: "comp", id: r.id })?;
+                push(
+                    cx,
+                    out,
+                    ModelStep::Delete {
+                        table: "comp",
+                        id: r.id,
+                    },
+                )?;
                 cx.declared.insert((r.table.clone(), r.id));
             }
         }
     }
     let mut run: Vec<(u32, String, NewElem, u64)> = vec![];
-    let flush = |cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, run: &mut Vec<(u32, String, NewElem, u64)>, recs: &mut BTreeMap<String, Rec>, fresh: &mut BTreeSet<String>| -> Result<(), PlanError> {
-        let Some(first) = run.first() else { return Ok(()) };
+    let flush = |cx: &mut CompileCx<'_>,
+                 out: &mut Vec<ModelStep>,
+                 run: &mut Vec<(u32, String, NewElem, u64)>,
+                 recs: &mut BTreeMap<String, Rec>,
+                 fresh: &mut BTreeSet<String>|
+     -> Result<(), PlanError> {
+        let Some(first) = run.first() else {
+            return Ok(());
+        };
         let elems: Vec<NewElem> = run.iter().map(|w| w.2.clone()).collect();
         compile_create(cx, op.slot0 + first.0, &elems, out)?;
         for (rel, key, _, intent) in run.drain(..) {
             let id = cx.slots.get(&(op.slot0 + rel)).copied().unwrap_or(0);
-            recs.insert(key.clone(), Rec { table: "comp".into(), id, intent, row: 0 });
+            recs.insert(
+                key.clone(),
+                Rec {
+                    table: "comp".into(),
+                    id,
+                    intent,
+                    row: 0,
+                },
+            );
             fresh.insert(key);
         }
         Ok(())
     };
     for (i, c) in kit.comps.iter().enumerate() {
         let rel = i as u32;
-        let ctype = *types.get(&c.family).ok_or_else(|| PlanError(format!("{}: no family {}", c.key, c.family)))?;
+        let ctype = *types
+            .get(&c.family)
+            .ok_or_else(|| PlanError(format!("{}: no family {}", c.key, c.family)))?;
         let at = (c.at.x, c.at.y, c.at.z);
-        let elem = NewElem::Comp { level: op.level, ctype: type_ref("comp_type", ctype), at, rotation: c.rotation, host: None, scale: 1.0, min_clear: 0.0 };
+        let elem = NewElem::Comp {
+            level: op.level,
+            ctype: type_ref("comp_type", ctype),
+            at,
+            rotation: c.rotation,
+            host: None,
+            scale: 1.0,
+            min_clear: 0.0,
+        };
         let intent = ddc_model::fnv1a(format!("{elem:?}").as_bytes());
         let prev_rec = prev.comps.get(&c.key).cloned();
         let joins = run.last().is_some_and(|l| l.0 + 1 == rel);
@@ -214,22 +316,47 @@ fn sync_comps(
             continue;
         };
         let Some(now) = row_hash(&cx.ed.model, &r.table, r.id)? else {
-            skip(cx, &r.table, r.id, "deleted by hand after Apply: the new design does not bring it back");
+            skip(
+                cx,
+                &r.table,
+                r.id,
+                "deleted by hand after Apply: the new design does not bring it back",
+            );
             recs.insert(c.key.clone(), r);
             continue;
         };
         cx.slots.insert(op.slot0 + rel, r.id);
         if now != r.row {
             if intent != r.intent {
-                skip(cx, &r.table, r.id, "changed by hand after Apply: kept as it is, the new design would change it");
+                skip(
+                    cx,
+                    &r.table,
+                    r.id,
+                    "changed by hand after Apply: kept as it is, the new design would change it",
+                );
             }
             recs.insert(c.key.clone(), r);
         } else if intent == r.intent {
             recs.insert(c.key.clone(), r);
         } else {
-            push(cx, out, ModelStep::Comp { id: r.id, spec: comp_spec(op.level, ctype, at, c.rotation) })?;
+            push(
+                cx,
+                out,
+                ModelStep::Comp {
+                    id: r.id,
+                    spec: comp_spec(op.level, ctype, at, c.rotation),
+                },
+            )?;
             cx.declared.insert(("comp".to_string(), r.id));
-            recs.insert(c.key.clone(), Rec { table: "comp".into(), id: r.id, intent, row: 0 });
+            recs.insert(
+                c.key.clone(),
+                Rec {
+                    table: "comp".into(),
+                    id: r.id,
+                    intent,
+                    row: 0,
+                },
+            );
             fresh.insert(c.key.clone());
         }
     }
@@ -255,16 +382,27 @@ const STEEL: &str = "Steel";
 /// The member type the plant's steel is drawn with, created with its material row when the
 /// model has none: the section is the one the plant's clash checks assume.
 fn steel_type(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>) -> Result<ElRef, PlanError> {
-    let found = cx.ed.model.sql().query_row("SELECT id FROM member_type WHERE name=?1", [STEEL_TYPE], |r| r.get::<_, i64>(0));
+    let found = cx.ed.model.sql().query_row(
+        "SELECT id FROM member_type WHERE name=?1",
+        [STEEL_TYPE],
+        |r| r.get::<_, i64>(0),
+    );
     let id = match found {
         Ok(id) => id,
         Err(rusqlite::Error::QueryReturnedNoRows) => {
             if cx.ed.model.material(STEEL)?.id == 0 {
-                let edit = Edit::Material { name: STEEL.to_string(), spec: ddc_model::material_defaults(STEEL) };
+                let edit = Edit::Material {
+                    name: STEEL.to_string(),
+                    spec: ddc_model::material_defaults(STEEL),
+                };
                 push(cx, out, ModelStep::Edits(vec![edit]))?;
             }
             let side = 2.0 * plant::STEEL_R;
-            let elem = NewResolved::MemberType { name: STEEL_TYPE.to_string(), shape: MemberShape::Rect { b: side, h: side }, material: STEEL.to_string() };
+            let elem = NewResolved::MemberType {
+                name: STEEL_TYPE.to_string(),
+                shape: MemberShape::Rect { b: side, h: side },
+                material: STEEL.to_string(),
+            };
             new_type(cx, out, "member_type", elem)?
         }
         Err(e) => return Err(e.into()),
@@ -284,7 +422,11 @@ fn sync_frame(
     fresh: &mut BTreeSet<String>,
 ) -> Result<(), PlanError> {
     let mut want: Vec<(String, &'static str, NewElem)> = vec![];
-    let mtype = if kit.cols.is_empty() && kit.beams.is_empty() { None } else { Some(steel_type(cx, out)?) };
+    let mtype = if kit.cols.is_empty() && kit.beams.is_empty() {
+        None
+    } else {
+        Some(steel_type(cx, out)?)
+    };
     for c in &kit.cols {
         let elem = NewElem::Column {
             level: op.level,
@@ -300,7 +442,12 @@ fn sync_frame(
         want.push((c.key.clone(), "col", elem));
     }
     for b in &kit.beams {
-        let elem = NewElem::Beam { level: op.level, mtype: mtype.clone(), a: (b.a.x, b.a.y, b.a.z), b: (b.b.x, b.b.y, b.b.z) };
+        let elem = NewElem::Beam {
+            level: op.level,
+            mtype: mtype.clone(),
+            a: (b.a.x, b.a.y, b.a.z),
+            b: (b.b.x, b.b.y, b.b.z),
+        };
         want.push((b.key.clone(), "beam", elem));
     }
     for w in &kit.walls {
@@ -316,28 +463,63 @@ fn sync_frame(
         want.push((w.key.clone(), "wall", elem));
     }
     let base = kit.comps.len() as u32;
-    let asked: BTreeSet<&str> = want.iter().map(|w| w.0.as_str()).chain(kit.footings.iter().map(|f| f.key.as_str())).collect();
-    for (k, r) in prev.frame.iter().filter(|(k, _)| !asked.contains(k.as_str())) {
+    let asked: BTreeSet<&str> = want
+        .iter()
+        .map(|w| w.0.as_str())
+        .chain(kit.footings.iter().map(|f| f.key.as_str()))
+        .collect();
+    for (k, r) in prev
+        .frame
+        .iter()
+        .filter(|(k, _)| !asked.contains(k.as_str()))
+    {
         match row_hash(&cx.ed.model, &r.table, r.id)? {
             None => {}
             Some(now) if now != r.row => {
-                skip(cx, &r.table, r.id, "changed by hand after Apply: kept although the plant no longer has it");
+                skip(
+                    cx,
+                    &r.table,
+                    r.id,
+                    "changed by hand after Apply: kept although the plant no longer has it",
+                );
                 recs.insert(k.clone(), r.clone());
             }
             Some(_) => {
-                push(cx, out, ModelStep::Delete { table: frame_table(&r.table), id: r.id })?;
+                push(
+                    cx,
+                    out,
+                    ModelStep::Delete {
+                        table: frame_table(&r.table),
+                        id: r.id,
+                    },
+                )?;
                 cx.declared.insert((r.table.clone(), r.id));
             }
         }
     }
     let mut run: Frame = vec![];
-    let flush = |cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, run: &mut Frame, recs: &mut BTreeMap<String, Rec>, fresh: &mut BTreeSet<String>| -> Result<(), PlanError> {
-        let Some(first) = run.first() else { return Ok(()) };
+    let flush = |cx: &mut CompileCx<'_>,
+                 out: &mut Vec<ModelStep>,
+                 run: &mut Frame,
+                 recs: &mut BTreeMap<String, Rec>,
+                 fresh: &mut BTreeSet<String>|
+     -> Result<(), PlanError> {
+        let Some(first) = run.first() else {
+            return Ok(());
+        };
         let elems: Vec<NewElem> = run.iter().map(|w| w.3.clone()).collect();
         compile_create(cx, op.slot0 + first.0, &elems, out)?;
         for (rel, key, table, _, intent) in run.drain(..) {
             let id = cx.slots.get(&(op.slot0 + rel)).copied().unwrap_or(0);
-            recs.insert(key.clone(), Rec { table: table.into(), id, intent, row: 0 });
+            recs.insert(
+                key.clone(),
+                Rec {
+                    table: table.into(),
+                    id,
+                    intent,
+                    row: 0,
+                },
+            );
             fresh.insert(key);
         }
         Ok(())
@@ -350,7 +532,12 @@ fn sync_frame(
         if let Some(r) = prev.frame.get(&key).cloned() {
             match row_hash(&cx.ed.model, &r.table, r.id)? {
                 None => {
-                    skip(cx, &r.table, r.id, "deleted by hand after Apply: the new design does not bring it back");
+                    skip(
+                        cx,
+                        &r.table,
+                        r.id,
+                        "deleted by hand after Apply: the new design does not bring it back",
+                    );
                     keep = Some(r);
                 }
                 Some(now) if now != r.row => {
@@ -361,7 +548,14 @@ fn sync_frame(
                 }
                 Some(_) if intent == r.intent => keep = Some(r),
                 Some(_) => {
-                    push(cx, out, ModelStep::Delete { table: frame_table(&r.table), id: r.id })?;
+                    push(
+                        cx,
+                        out,
+                        ModelStep::Delete {
+                            table: frame_table(&r.table),
+                            id: r.id,
+                        },
+                    )?;
                     cx.declared.insert((r.table.clone(), r.id));
                 }
             }
@@ -407,7 +601,12 @@ fn sync_footings(
         let intent = ddc_model::fnv1a(format!("{spec:?}").as_bytes());
         if let Some(r) = prev.frame.get(&f.key).cloned() {
             match row_hash(&cx.ed.model, &r.table, r.id)? {
-                None => skip(cx, &r.table, r.id, "deleted by hand after Apply: the new design does not bring it back"),
+                None => skip(
+                    cx,
+                    &r.table,
+                    r.id,
+                    "deleted by hand after Apply: the new design does not bring it back",
+                ),
                 Some(now) if now != r.row => {
                     if intent != r.intent {
                         skip(cx, &r.table, r.id, "changed by hand after Apply: kept as it is, the new design would change it");
@@ -415,9 +614,24 @@ fn sync_footings(
                 }
                 Some(_) if intent == r.intent => {}
                 Some(_) => {
-                    push(cx, out, ModelStep::Update { id: r.id, elem: Box::new(NewResolved::StripFooting(spec)) })?;
+                    push(
+                        cx,
+                        out,
+                        ModelStep::Update {
+                            id: r.id,
+                            elem: Box::new(NewResolved::StripFooting(spec)),
+                        },
+                    )?;
                     cx.declared.insert((r.table.clone(), r.id));
-                    frame.insert(f.key.clone(), Rec { table: r.table.clone(), id: r.id, intent, row: 0 });
+                    frame.insert(
+                        f.key.clone(),
+                        Rec {
+                            table: r.table.clone(),
+                            id: r.id,
+                            intent,
+                            row: 0,
+                        },
+                    );
                     fresh.insert(f.key.clone());
                     continue;
                 }
@@ -425,9 +639,26 @@ fn sync_footings(
             frame.insert(f.key.clone(), r);
             continue;
         }
-        let ids = push(cx, out, ModelStep::Add { elem: Box::new(NewResolved::StripFooting(spec)), expect: 0 })?;
-        let id = *ids.first().ok_or_else(|| PlanError(format!("{}: the footing was not built", f.key)))?;
-        frame.insert(f.key.clone(), Rec { table: "strip_footing".into(), id, intent, row: 0 });
+        let ids = push(
+            cx,
+            out,
+            ModelStep::Add {
+                elem: Box::new(NewResolved::StripFooting(spec)),
+                expect: 0,
+            },
+        )?;
+        let id = *ids
+            .first()
+            .ok_or_else(|| PlanError(format!("{}: the footing was not built", f.key)))?;
+        frame.insert(
+            f.key.clone(),
+            Rec {
+                table: "strip_footing".into(),
+                id,
+                intent,
+                row: 0,
+            },
+        );
         fresh.insert(f.key.clone());
     }
     Ok(())
@@ -466,15 +697,20 @@ fn sync_pipes(
         build.runs.push((SysRef::New(r.line), spec));
     }
     for (i, c) in p.kit.comps.iter().enumerate() {
-        let Some(&id) = cx.slots.get(&(op.slot0 + i as u32)) else { continue };
+        let Some(&id) = cx.slots.get(&(op.slot0 + i as u32)) else {
+            continue;
+        };
         for (name, line) in &c.ports {
             build.links.push((id, name.clone(), SysRef::New(*line)));
         }
     }
-    let intent = ddc_model::fnv1a(format!("{:?}|{:?}|{:?}", build.systems, build.runs, build.links).as_bytes());
+    let intent = ddc_model::fnv1a(
+        format!("{:?}|{:?}|{:?}", build.systems, build.runs, build.links).as_bytes(),
+    );
     let mut kept = !prev.runs.is_empty() && prev.runs.len() == build.runs.len();
     for r in &prev.runs {
-        kept &= r.intent == intent && row_hash(&cx.ed.model, &r.table, r.id)?.is_some_and(|now| now == r.row);
+        kept &= r.intent == intent
+            && row_hash(&cx.ed.model, &r.table, r.id)?.is_some_and(|now| now == r.row);
     }
     if kept {
         return Ok(prev.runs.clone());
@@ -484,11 +720,23 @@ fn sync_pipes(
         match row_hash(&cx.ed.model, &r.table, r.id)? {
             None => {}
             Some(now) if now != r.row => {
-                skip(cx, &r.table, r.id, "changed by hand after Apply: kept although the new design rebuilds the pipes");
+                skip(
+                    cx,
+                    &r.table,
+                    r.id,
+                    "changed by hand after Apply: kept although the new design rebuilds the pipes",
+                );
                 recs.push(r.clone());
             }
             Some(_) => {
-                push(cx, out, ModelStep::Delete { table: "mep_run", id: r.id })?;
+                push(
+                    cx,
+                    out,
+                    ModelStep::Delete {
+                        table: "mep_run",
+                        id: r.id,
+                    },
+                )?;
                 cx.declared.insert((r.table.clone(), r.id));
             }
         }
@@ -499,7 +747,14 @@ fn sync_pipes(
     // the links read the placed connectors: settle the quantities the item holds back
     cx.ed.model.settle_derived()?;
     cx.ed.model.hold_derived();
-    push(cx, out, ModelStep::Mep { build: Box::new(build), expect: vec![] })?;
+    push(
+        cx,
+        out,
+        ModelStep::Mep {
+            build: Box::new(build),
+            expect: vec![],
+        },
+    )?;
     let Some(ModelStep::Mep { expect, .. }) = out.last() else {
         return Err("the pipe network was not built".into());
     };
@@ -509,25 +764,49 @@ fn sync_pipes(
     }
     for (_, id) in expect.iter().filter(|k| k.0 == "mep_run") {
         let row = row_hash(&cx.ed.model, "mep_run", *id)?.unwrap_or(0);
-        recs.push(Rec { table: "mep_run".into(), id: *id, intent, row });
+        recs.push(Rec {
+            table: "mep_run".into(),
+            id: *id,
+            intent,
+            row,
+        });
     }
     Ok(recs)
 }
 
 fn prop(key: &str, value: Option<Value>) -> PropSet {
-    PropSet { kind: RECIPE.to_string(), id: 0, key: key.to_string(), value: value.map(|v| (v, String::new())) }
+    PropSet {
+        kind: RECIPE.to_string(),
+        id: 0,
+        key: key.to_string(),
+        value: value.map(|v| (v, String::new())),
+    }
 }
 
 /// Families, the placed elements, the pipes, then the stored record of every element.
-pub fn compile(cx: &mut CompileCx<'_>, op: &PlantOp, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
+pub fn compile(
+    cx: &mut CompileCx<'_>,
+    op: &PlantOp,
+    out: &mut Vec<ModelStep>,
+) -> Result<(), PlanError> {
     let p = design(&op.input).map_err(PlanError)?;
-    let placed = p.kit.comps.len() + p.kit.cols.len() + p.kit.beams.len() + p.kit.walls.len() + p.kit.footings.len();
+    let placed = p.kit.comps.len()
+        + p.kit.cols.len()
+        + p.kit.beams.len()
+        + p.kit.walls.len()
+        + p.kit.footings.len();
     if placed > SLOTS as usize {
-        return Err(PlanError(format!("the plant places {placed} elements, at most {SLOTS} in one item")));
+        return Err(PlanError(format!(
+            "the plant places {placed} elements, at most {SLOTS} in one item"
+        )));
     }
     let prev = load(&cx.ed.model, &op.pid)?;
     // a plant moved to another level is built there anew; the old one is left to the person
-    let prev = if prev.head["level"].as_i64().is_some_and(|l| l != op.level) { Stored::default() } else { prev };
+    let prev = if prev.head["level"].as_i64().is_some_and(|l| l != op.level) {
+        Stored::default()
+    } else {
+        prev
+    };
     let types = families(cx, out, &op.pid, &p.kit)?;
     let mut recs = BTreeMap::new();
     let mut fresh = BTreeSet::new();
@@ -550,7 +829,14 @@ pub fn compile(cx: &mut CompileCx<'_>, op: &PlantOp, out: &mut Vec<ModelStep>) -
         "frame": frame.iter().map(|(k, r)| (k.clone(), r.to_json())).collect::<serde_json::Map<String, J>>(),
     });
     if head != prev.head {
-        push(cx, out, ModelStep::Props(vec![prop(&format!("{}|spec", op.pid), Some(Value::Text(head.to_string())))]))?;
+        push(
+            cx,
+            out,
+            ModelStep::Props(vec![prop(
+                &format!("{}|spec", op.pid),
+                Some(Value::Text(head.to_string())),
+            )]),
+        )?;
     }
     Ok(())
 }

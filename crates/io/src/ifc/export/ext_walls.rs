@@ -70,7 +70,11 @@ pub fn explicit(model: &Model, wall: i64) -> Option<bool> {
 pub(super) type WallGeom = (i64, V2, V2, f64, f64, f64);
 
 /// Final flag per wall id: explicit value, else computed.
-pub(super) fn resolve(model: &Model, regions: &[Region], walls: &[WallGeom]) -> BTreeMap<i64, bool> {
+pub(super) fn resolve(
+    model: &Model,
+    regions: &[Region],
+    walls: &[WallGeom],
+) -> BTreeMap<i64, bool> {
     walls
         .iter()
         .map(|(id, a, b, bulge, o0, total)| {
@@ -222,7 +226,10 @@ mod tests {
             .filter(|l| l.contains("IFCRELSPACEBOUNDARY"))
             .collect();
         assert_eq!(b.len(), 4);
-        assert!(b.iter().all(|l| l.contains(",.PHYSICAL.,.EXTERNAL.)")), "{b:?}");
+        assert!(
+            b.iter().all(|l| l.contains(",.PHYSICAL.,.EXTERNAL.)")),
+            "{b:?}"
+        );
     }
 
     #[test]
@@ -268,7 +275,11 @@ mod tests {
                 |x| x.get(0),
             )
             .unwrap();
-        assert_eq!(super::explicit(&d, part), None, "own computed value stays computed");
+        assert_eq!(
+            super::explicit(&d, part),
+            None,
+            "own computed value stays computed"
+        );
         // the partition moved out of the box: now a free-standing, external wall
         d.set_wall_axis(part, (10.0, 0.0), (10.0, 4.0)).unwrap();
         let f = flags_of(&export_ifc(&d).unwrap());
@@ -355,8 +366,13 @@ mod tests {
     fn single_pset_wallcommon_per_wall() {
         let (mut m, ids) = box_model();
         let fire = Value::Text("EI60".into());
-        m.set_prop("wall", ids[1], "Pset_WallCommon.FireRating", Some((fire, "")))
-            .unwrap();
+        m.set_prop(
+            "wall",
+            ids[1],
+            "Pset_WallCommon.FireRating",
+            Some((fire, "")),
+        )
+        .unwrap();
         m.set_prop("wall", ids[1], super::KEY, Some((Value::Integer(0), "")))
             .unwrap();
         let t = export_ifc(&m).unwrap();

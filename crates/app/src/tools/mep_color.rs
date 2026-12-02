@@ -113,7 +113,14 @@ pub(crate) fn missing_label(ru: bool, id: i64) -> String {
 pub(crate) fn with_missing(rows: &[SysRow], sel: Option<i64>, label: &str) -> Vec<SysRow> {
     let mut out = rows.to_vec();
     if let Some(id) = sel.filter(|id| !rows.iter().any(|r| r.id == Some(*id))) {
-        out.insert(0, SysRow { id: Some(id), label: label.to_owned(), mark: Mark::Missing });
+        out.insert(
+            0,
+            SysRow {
+                id: Some(id),
+                label: label.to_owned(),
+                mark: Mark::Missing,
+            },
+        );
     }
     out
 }
@@ -138,10 +145,18 @@ pub(crate) struct SysRow {
 }
 
 /// Picker rows: the first row (new system or none) and then the systems in id order.
-pub(crate) fn system_items(systems: &[ddc_model::MepSystem], first: &str, mark: Mark) -> Vec<SysRow> {
+pub(crate) fn system_items(
+    systems: &[ddc_model::MepSystem],
+    first: &str,
+    mark: Mark,
+) -> Vec<SysRow> {
     let mut sorted: Vec<&ddc_model::MepSystem> = systems.iter().collect();
     sorted.sort_by_key(|s| s.id);
-    let mut rows = vec![SysRow { id: None, label: first.to_owned(), mark }];
+    let mut rows = vec![SysRow {
+        id: None,
+        label: first.to_owned(),
+        mark,
+    }];
     rows.extend(sorted.into_iter().map(|s| SysRow {
         id: Some(s.id),
         label: s.name.clone(),
@@ -163,21 +178,36 @@ fn paint_mark(ui: &mut egui::Ui, th: &ddc_ui::Theme, mark: Mark, paper: Color32)
     let (r, _) = ui.allocate_exact_size(vec2(SWATCH_PX, SWATCH_PX), Sense::hover());
     if mark == Mark::Missing {
         let st = Stroke::new(1.5, th.sem().warning);
-        ui.painter().rect_stroke(r.shrink(0.75), th.radius("pill").min(SWATCH_PX / 2.0), st, StrokeKind::Inside);
-        let (a, b) = (r.center() - vec2(0.0, SWATCH_PX / 4.0), r.center() + vec2(0.0, SWATCH_PX / 8.0));
+        ui.painter().rect_stroke(
+            r.shrink(0.75),
+            th.radius("pill").min(SWATCH_PX / 2.0),
+            st,
+            StrokeKind::Inside,
+        );
+        let (a, b) = (
+            r.center() - vec2(0.0, SWATCH_PX / 4.0),
+            r.center() + vec2(0.0, SWATCH_PX / 8.0),
+        );
         ui.painter().line_segment([a, b], st);
         return;
     }
     match swatch_color(mark, paper) {
         Some(c) => {
-            ui.painter().rect_filled(r, th.radius("pill").min(SWATCH_PX / 2.0), c);
+            ui.painter()
+                .rect_filled(r, th.radius("pill").min(SWATCH_PX / 2.0), c);
         }
         None => {
             let st = Stroke::new(1.5, th.sem().text_secondary);
-            let (a, b) = (r.center() - vec2(SWATCH_PX / 2.0, 0.0), r.center() + vec2(SWATCH_PX / 2.0, 0.0));
+            let (a, b) = (
+                r.center() - vec2(SWATCH_PX / 2.0, 0.0),
+                r.center() + vec2(SWATCH_PX / 2.0, 0.0),
+            );
             ui.painter().line_segment([a, b], st);
             if mark == Mark::Plus {
-                let (c, d) = (r.center() - vec2(0.0, SWATCH_PX / 2.0), r.center() + vec2(0.0, SWATCH_PX / 2.0));
+                let (c, d) = (
+                    r.center() - vec2(0.0, SWATCH_PX / 2.0),
+                    r.center() + vec2(0.0, SWATCH_PX / 2.0),
+                );
                 ui.painter().line_segment([c, d], st);
             }
         }
@@ -194,7 +224,15 @@ pub(crate) fn system_dropdown(
     rows: &[SysRow],
     paper: Color32,
 ) -> bool {
-    system_dropdown_w(ui, th, id_salt, sel, rows, paper, ddc_ui::theme::control::DROPDOWN_W + SWATCH_PX + ddc_ui::theme::space::XS)
+    system_dropdown_w(
+        ui,
+        th,
+        id_salt,
+        sel,
+        rows,
+        paper,
+        ddc_ui::theme::control::DROPDOWN_W + SWATCH_PX + ddc_ui::theme::space::XS,
+    )
 }
 
 /// `system_dropdown` whose swatch and control together take `total` points (a property column).
@@ -207,7 +245,9 @@ pub(crate) fn system_dropdown_w(
     paper: Color32,
     total: f32,
 ) -> bool {
-    let missing = sel.map(|id| missing_label(crate::ui_lang_now(), id)).unwrap_or_default();
+    let missing = sel
+        .map(|id| missing_label(crate::ui_lang_now(), id))
+        .unwrap_or_default();
     system_dropdown_in(ui, th, id_salt, sel, rows, paper, total, &missing)
 }
 
@@ -267,13 +307,24 @@ mod tests {
             kind,
             color: kind.color(),
         };
-        let list = [sys(9, "C", SystemKind::ALL[0]), sys(2, "A", SystemKind::ALL[1]), sys(5, "B", SystemKind::ALL[0])];
+        let list = [
+            sys(9, "C", SystemKind::ALL[0]),
+            sys(2, "A", SystemKind::ALL[1]),
+            sys(5, "B", SystemKind::ALL[0]),
+        ];
         let rows = system_items(&list, "first", Mark::Plus);
         let ids: Vec<Option<i64>> = rows.iter().map(|r| r.id).collect();
         assert_eq!(ids, vec![None, Some(2), Some(5), Some(9)]);
-        assert_eq!((rows[0].label.as_str(), rows[0].mark), ("first", Mark::Plus));
+        assert_eq!(
+            (rows[0].label.as_str(), rows[0].mark),
+            ("first", Mark::Plus)
+        );
         assert_eq!(rows[1].mark, Mark::Color(SystemKind::ALL[1].color()));
-        assert_eq!(system_items(&list, "first", Mark::Plus), rows, "stable order");
+        assert_eq!(
+            system_items(&list, "first", Mark::Plus),
+            rows,
+            "stable order"
+        );
     }
 
     #[test]
@@ -281,9 +332,15 @@ mod tests {
         let light = Color32::from_rgb(0xFB, 0xFB, 0xFA);
         let dark = Color32::from_rgb(0x14, 0x16, 0x19);
         let navy = [20, 20, 120];
-        assert_eq!(swatch_color(Mark::Color(navy), light), Some(Color32::from_rgb(20, 20, 120)));
+        assert_eq!(
+            swatch_color(Mark::Color(navy), light),
+            Some(Color32::from_rgb(20, 20, 120))
+        );
         let on_dark = swatch_color(Mark::Color(navy), dark).unwrap();
-        assert!(contrast(on_dark, dark) >= MIN_CONTRAST, "a dark system stays visible");
+        assert!(
+            contrast(on_dark, dark) >= MIN_CONTRAST,
+            "a dark system stays visible"
+        );
         assert_ne!(on_dark, Color32::from_rgb(20, 20, 120));
         assert_ne!(
             swatch_color(Mark::Color([200, 30, 30]), light),
@@ -324,39 +381,75 @@ mod tests {
     fn a_stale_id_gets_a_missing_row_and_picking_none_clears_it() {
         let rows = with_missing(&two_systems(), Some(404), "gone");
         assert_eq!(rows.len(), 4);
-        assert_eq!((rows[0].id, rows[0].label.as_str(), rows[0].mark), (Some(404), "gone", Mark::Missing));
-        assert_eq!(rows.iter().position(|r| r.id == Some(404)), Some(0), "the stale row is selected");
+        assert_eq!(
+            (rows[0].id, rows[0].label.as_str(), rows[0].mark),
+            (Some(404), "gone", Mark::Missing)
+        );
+        assert_eq!(
+            rows.iter().position(|r| r.id == Some(404)),
+            Some(0),
+            "the stale row is selected"
+        );
         let mut sel = Some(404);
-        assert!(apply_pick(&mut sel, &rows, 1, true), "none from a stale id is a change");
+        assert!(
+            apply_pick(&mut sel, &rows, 1, true),
+            "none from a stale id is a change"
+        );
         assert_eq!(sel, None);
         let mut sel = Some(404);
-        assert!(!apply_pick(&mut sel, &rows, 0, true), "the missing row itself is no change");
+        assert!(
+            !apply_pick(&mut sel, &rows, 0, true),
+            "the missing row itself is no change"
+        );
         assert_eq!(sel, Some(404));
         let mut sel = Some(404);
         assert!(apply_pick(&mut sel, &rows, 3, true));
-        assert_eq!(sel, Some(5), "another system can be picked from the stale row");
+        assert_eq!(
+            sel,
+            Some(5),
+            "another system can be picked from the stale row"
+        );
     }
 
     #[test]
     fn valid_ids_and_none_stay_untouched() {
         let base = two_systems();
-        assert_eq!(with_missing(&base, Some(5), "gone"), base, "a valid id adds no row");
+        assert_eq!(
+            with_missing(&base, Some(5), "gone"),
+            base,
+            "a valid id adds no row"
+        );
         assert_eq!(with_missing(&base, None, "gone"), base, "none adds no row");
         let mut sel = Some(5);
-        assert!(!apply_pick(&mut sel, &base, 2, false), "re-render without a click");
-        assert!(!apply_pick(&mut sel, &base, 2, true), "same id is no change");
+        assert!(
+            !apply_pick(&mut sel, &base, 2, false),
+            "re-render without a click"
+        );
+        assert!(
+            !apply_pick(&mut sel, &base, 2, true),
+            "same id is no change"
+        );
         assert_eq!(sel, Some(5));
         let mut sel = None;
-        assert!(!apply_pick(&mut sel, &base, 0, true), "none row stays a no-op for none");
+        assert!(
+            !apply_pick(&mut sel, &base, 0, true),
+            "none row stays a no-op for none"
+        );
         assert_eq!(sel, None);
-        assert!(!apply_pick(&mut sel, &base, 9, true), "an index past the rows writes nothing");
+        assert!(
+            !apply_pick(&mut sel, &base, 9, true),
+            "an index past the rows writes nothing"
+        );
     }
 
     #[test]
     fn missing_row_renders_headless_in_both_languages() {
         for ru in [false, true] {
             let label = missing_label(ru, 404);
-            assert!(label.contains("#404") && !label.contains(MISSING_KEY), "ru={ru}: {label}");
+            assert!(
+                label.contains("#404") && !label.contains(MISSING_KEY),
+                "ru={ru}: {label}"
+            );
             for (mode, _) in MODES {
                 let th = ddc_ui::Theme::new(mode, ddc_ui::Density::Compact);
                 let ctx = egui::Context::default();
@@ -366,18 +459,29 @@ mod tests {
                     egui::CentralPanel::default().show(c, |ui| {
                         let paper = th.c("canvas.paper");
                         let rows = two_systems();
-                        changed[0] = system_dropdown_in(ui, &th, "s", &mut sel, &rows, paper, 160.0, &label);
-                        changed[1] = system_dropdown_in(ui, &th, "v", &mut valid, &rows, paper, 160.0, &label);
+                        changed[0] =
+                            system_dropdown_in(ui, &th, "s", &mut sel, &rows, paper, 160.0, &label);
+                        changed[1] = system_dropdown_in(
+                            ui, &th, "v", &mut valid, &rows, paper, 160.0, &label,
+                        );
                     });
                 });
                 assert_eq!(changed, [false; 2], "ru={ru} {mode:?}");
-                assert_eq!((sel, valid), (Some(404), Some(2)), "ru={ru} {mode:?}: no write without a click");
+                assert_eq!(
+                    (sel, valid),
+                    (Some(404), Some(2)),
+                    "ru={ru} {mode:?}: no write without a click"
+                );
             }
         }
-        assert_ne!(missing_label(false, 1), missing_label(true, 1), "both catalogs carry the key");
+        assert_ne!(
+            missing_label(false, 1),
+            missing_label(true, 1),
+            "both catalogs carry the key"
+        );
     }
 
-    const MODES:[(Mode, bool); 2] = [(Mode::Light, false), (Mode::Dark, true)];
+    const MODES: [(Mode, bool); 2] = [(Mode::Light, false), (Mode::Dark, true)];
     /// Smallest CIE76 distance between two system colours, and to a selection or diff colour.
     const MIN_DE: f64 = 15.0;
 
@@ -405,7 +509,11 @@ mod tests {
                 7.787 * t + 16.0 / 116.0
             }
         };
-        [116.0 * f(y) - 16.0, 500.0 * (f(x) - f(y)), 200.0 * (f(y) - f(z))]
+        [
+            116.0 * f(y) - 16.0,
+            500.0 * (f(x) - f(y)),
+            200.0 * (f(y) - f(z)),
+        ]
     }
 
     fn de(a: Color32, b: Color32) -> f64 {
@@ -436,7 +544,9 @@ mod tests {
         for (mode, _) in MODES {
             for k in SystemKind::ALL {
                 let name = token_name(k);
-                let c = t.color(mode, &name).unwrap_or_else(|e| panic!("{mode:?} {e}"));
+                let c = t
+                    .color(mode, &name)
+                    .unwrap_or_else(|e| panic!("{mode:?} {e}"));
                 assert_eq!(c.a(), 255, "{mode:?} {name} is translucent");
             }
         }
@@ -483,7 +593,12 @@ mod tests {
             for (i, a) in SystemKind::ALL.iter().enumerate() {
                 for b in &SystemKind::ALL[i + 1..] {
                     let d = de(kind_color(*a, dark), kind_color(*b, dark));
-                    assert!(d >= MIN_DE, "{mode:?} {} vs {}: dE {d:.1}", a.name(), b.name());
+                    assert!(
+                        d >= MIN_DE,
+                        "{mode:?} {} vs {}: dE {d:.1}",
+                        a.name(),
+                        b.name()
+                    );
                 }
             }
         }
@@ -531,8 +646,18 @@ mod tests {
             let th = ddc_ui::Theme::new(mode, ddc_ui::Density::Compact);
             let t = crate::ui_kit::from_theme(&th);
             for k in SystemKind::ALL {
-                assert_eq!(plan(k.color(), &t), kind_color(k, dark), "{mode:?} {}", k.name());
-                assert_eq!(kind_color(k, dark), th.c(&token_name(k)), "{mode:?} {}", k.name());
+                assert_eq!(
+                    plan(k.color(), &t),
+                    kind_color(k, dark),
+                    "{mode:?} {}",
+                    k.name()
+                );
+                assert_eq!(
+                    kind_color(k, dark),
+                    th.c(&token_name(k)),
+                    "{mode:?} {}",
+                    k.name()
+                );
             }
         }
     }
@@ -554,14 +679,23 @@ mod tests {
         }
         let light = Color32::from_rgb(0xFB, 0xFB, 0xFA);
         let dark = Color32::from_rgb(0x14, 0x16, 0x19);
-        assert_eq!(readable_on([20, 20, 120], light), Color32::from_rgb(20, 20, 120));
-        assert_eq!(readable_on([240, 240, 120], dark), Color32::from_rgb(240, 240, 120));
+        assert_eq!(
+            readable_on([20, 20, 120], light),
+            Color32::from_rgb(20, 20, 120)
+        );
+        assert_eq!(
+            readable_on([240, 240, 120], dark),
+            Color32::from_rgb(240, 240, 120)
+        );
     }
 
     #[test]
     fn plan_sites_hold_no_literal_system_colour() {
         let src = include_str!("ui.rs");
-        assert!(!src.contains("Color32::from_rgb(rgb["), "literal rgb at a plan site");
+        assert!(
+            !src.contains("Color32::from_rgb(rgb["),
+            "literal rgb at a plan site"
+        );
         assert!(src.contains("mep_color::plan("));
     }
 }

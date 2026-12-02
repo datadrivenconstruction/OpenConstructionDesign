@@ -301,7 +301,9 @@ pub fn splitter_double_click(ctx: &egui::Context, x: f32, ys: egui::Rangef) -> b
     hit.is_some_and(|p| {
         (p.x - x).abs() <= SPLIT_GRAB
             && ys.contains(p.y)
-            && ctx.layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background)
+            && ctx
+                .layer_id_at(p)
+                .is_none_or(|l| l.order == egui::Order::Background)
     })
 }
 
@@ -355,7 +357,11 @@ pub fn rail(
     if hot {
         p.rect_filled(rect.shrink(2.0), th.radius("md"), th.hover_fill());
     }
-    let ink = if hot { th.c("text.primary") } else { th.c("text.secondary") };
+    let ink = if hot {
+        th.c("text.primary")
+    } else {
+        th.c("text.secondary")
+    };
     let d = th.d();
     let ic_at = pos2(rect.center().x, rect.top() + 12.0 + d.icon / 2.0);
     let ic = Rect::from_center_size(ic_at, vec2(d.icon, d.icon));
@@ -426,7 +432,10 @@ impl EditorApp {
     /// The hidden ribbon's handle: a button the panel's width; a click or a rest shows the
     /// ribbon over the canvas.
     pub(super) fn ribbon_handle(&mut self, ui: &mut egui::Ui) {
-        let rect = ui.max_rect().expand2(vec2(6.0, 0.0)).intersect(ui.ctx().screen_rect());
+        let rect = ui
+            .max_rect()
+            .expand2(vec2(6.0, 0.0))
+            .intersect(ui.ctx().screen_rect());
         self.chrome.fold.handle = Some(rect);
         let tip = self.sh.cat.t("layout_fold.ribbon.show");
         let keys = self.fold_keys(CMD_RIBBON);
@@ -442,7 +451,11 @@ impl EditorApp {
         }
         let p = ui.painter_at(rect);
         let hot = resp.hovered() || resp.has_focus();
-        let ink = if hot { th.c("accent") } else { th.c("border.subtle") };
+        let ink = if hot {
+            th.c("accent")
+        } else {
+            th.c("border.subtle")
+        };
         let grip = Rect::from_center_size(rect.center(), vec2(48.0, 3.0));
         p.rect_filled(grip, 1.5, ink);
         if progress > 0.0 {
@@ -503,13 +516,12 @@ impl EditorApp {
         let menu = egui::Popup::is_any_open(ctx);
         let away = ctx.input(|i| {
             i.pointer.any_pressed()
-                && i
-                    .pointer
+                && i.pointer
                     .interact_pos()
                     .is_some_and(|p| !r.contains(p) && !at.contains(p))
         });
-        let esc = !menu
-            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        let esc =
+            !menu && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         let ran = shown.inner.is_some();
         if let Some(id) = shown.inner {
             fire.push(id);
@@ -612,7 +624,11 @@ fn h_clean(app: &mut EditorApp) {
 fn ai_fold(app: &mut EditorApp, side: AiFold) {
     let woke = app.wake();
     let f = &mut app.prefs.fold.ai;
-    *f = if woke && *f == side { *f } else { f.toggle(side) };
+    *f = if woke && *f == side {
+        *f
+    } else {
+        f.toggle(side)
+    };
     app.prefs.save();
 }
 
@@ -649,7 +665,10 @@ mod tests {
             assert_eq!(RibbonMode::of(&back), m, "saved and read back");
             seen.push(m);
         }
-        assert_eq!(seen, [RibbonMode::Tabs, RibbonMode::Hidden, RibbonMode::Full]);
+        assert_eq!(
+            seen,
+            [RibbonMode::Tabs, RibbonMode::Hidden, RibbonMode::Full]
+        );
     }
 
     #[test]
@@ -677,7 +696,10 @@ mod tests {
                 };
                 let back = Prefs::parse(&p.text());
                 assert_eq!(back.fold, p.fold);
-                assert_eq!((back.browser_open, back.props_open), (p.browser_open, p.props_open));
+                assert_eq!(
+                    (back.browser_open, back.props_open),
+                    (p.browser_open, p.props_open)
+                );
             }
         }
         let mut f = FoldPrefs::default();

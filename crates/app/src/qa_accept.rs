@@ -229,7 +229,15 @@ struct DrawStats {
 /// Writes the drawing part of the record: entities, dropped_by_kind, proposals accepted/total.
 fn put_drawing_stats(rec: &mut Rec, st: &DrawStats) {
     rec.set("drawing_entities", st.entities);
-    rec.set("dropped_by_kind", rows_json(&st.dropped.iter().map(|(k, v)| (k.clone(), *v)).collect::<Vec<_>>()));
+    rec.set(
+        "dropped_by_kind",
+        rows_json(
+            &st.dropped
+                .iter()
+                .map(|(k, v)| (k.clone(), *v))
+                .collect::<Vec<_>>(),
+        ),
+    );
     rec.set("dropped_total", st.dropped.values().sum::<usize>());
     rec.set("proposals_total", st.proposals_total);
     rec.set("proposals_accepted", st.proposals_accepted);
@@ -245,13 +253,8 @@ fn build_drawing(path: &Path) -> Result<(Built, DrawStats), String> {
     let shared: Mutex<Option<PathBuf>> = Mutex::new(None);
     let (work, mut model, seeded) = build::fresh(&shared)?;
     let rep = ddc_io::dxf::import_into(&mut model, &doc).map_err(|e| e.to_string())?;
-    let entities = rep.lines
-        + rep.polylines
-        + rep.arcs
-        + rep.circles
-        + rep.texts
-        + rep.inserts
-        + rep.hatches;
+    let entities =
+        rep.lines + rep.polylines + rep.arcs + rep.circles + rep.texts + rep.inserts + rep.hatches;
     let level = build::tidy(&mut model, seeded).ok_or("no level after import")?;
     let (u, _unit) = Underlay::from_dxf_auto(&doc);
     let types = wall_types(&model).unwrap_or_default();
@@ -479,7 +482,13 @@ fn inner(file: &Path, out: &Path, rec: &mut Rec) {
         None => native + mesh,
     };
     rec.set("total", total);
-    let share = |n: usize| if total > 0 { n as f64 / total as f64 } else { 0.0 };
+    let share = |n: usize| {
+        if total > 0 {
+            n as f64 / total as f64
+        } else {
+            0.0
+        }
+    };
     rec.set("native_share", share(native));
     rec.set(
         "share_basis",
@@ -525,7 +534,10 @@ fn inner(file: &Path, out: &Path, rec: &mut Rec) {
     let post = fingerprint(&ed.model);
     let touched = diff(&pre, &post);
     if touched.is_empty() {
-        rec.verdict("EDIT_FAIL", "table fingerprints did not change after the edit");
+        rec.verdict(
+            "EDIT_FAIL",
+            "table fingerprints did not change after the edit",
+        );
         return;
     }
     rec.set("edit_tables_changed", touched);
@@ -570,11 +582,17 @@ fn inner(file: &Path, out: &Path, rec: &mut Rec) {
     rec.set("reopen_tables_differ", differs.clone());
     rec.set("edit_survived", survived);
     if !differs.is_empty() {
-        rec.verdict("REOPEN_DIFF", &format!("tables differ: {}", differs.join(",")));
+        rec.verdict(
+            "REOPEN_DIFF",
+            &format!("tables differ: {}", differs.join(",")),
+        );
         return;
     }
     if !survived {
-        rec.verdict("REOPEN_DIFF", "edited element did not keep its edited geometry");
+        rec.verdict(
+            "REOPEN_DIFF",
+            "edited element did not keep its edited geometry",
+        );
         return;
     }
     rec.set("editable", true);
@@ -620,15 +638,23 @@ mod tests {
         assert_eq!(back["dropped_by_kind"]["spline"], 3);
         assert_eq!(back["dropped_by_kind"]["proxy"], 1);
         assert_eq!(back["dropped_total"], 4);
-        assert_eq!((back["proposals_accepted"].as_u64(), back["proposals_total"].as_u64()), (Some(4), Some(5)));
+        assert_eq!(
+            (
+                back["proposals_accepted"].as_u64(),
+                back["proposals_total"].as_u64()
+            ),
+            (Some(4), Some(5))
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn row_sig_sees_a_changed_cell() {
         let db = Connection::open_in_memory().unwrap();
-        db.execute_batch("CREATE TABLE wall(id INTEGER PRIMARY KEY, ax REAL); INSERT INTO wall VALUES(1, 0.5);")
-            .unwrap();
+        db.execute_batch(
+            "CREATE TABLE wall(id INTEGER PRIMARY KEY, ax REAL); INSERT INTO wall VALUES(1, 0.5);",
+        )
+        .unwrap();
         let a = row_sig(&db, "wall", 1);
         db.execute_batch("UPDATE wall SET ax = 0.51").unwrap();
         assert_ne!(a, row_sig(&db, "wall", 1));

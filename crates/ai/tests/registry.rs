@@ -8,8 +8,8 @@
 
 use ddc_ai::catalog::{self, Tier};
 use ddc_ai::mcp::tools as mcp_tools;
-use ddc_ai::registry::{self, Answer, Caller, CmdError, Effect, ErrorCode, Kind, Surface};
 use ddc_ai::refusal::{self, RefusalCode, AI_CODES};
+use ddc_ai::registry::{self, Answer, Caller, CmdError, Effect, ErrorCode, Kind, Surface};
 use ddc_ai::{CallCx, CancelToken, Mode, ToolHost, ToolOutcome};
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, HashSet};
@@ -48,9 +48,14 @@ fn unbumped(saved: &J, now: &J) -> Vec<String> {
     for c in now["commands"].as_array().into_iter().flatten() {
         let id = c["id"].as_str().unwrap_or_default();
         let Some(o) = old.get(id) else { continue };
-        let (was, is) = (o["version"].as_u64().unwrap_or(0), c["version"].as_u64().unwrap_or(0));
-        let changed: Vec<&str> =
-            ["input", "result"].into_iter().filter(|f| contract(&o[*f]) != contract(&c[*f])).collect();
+        let (was, is) = (
+            o["version"].as_u64().unwrap_or(0),
+            c["version"].as_u64().unwrap_or(0),
+        );
+        let changed: Vec<&str> = ["input", "result"]
+            .into_iter()
+            .filter(|f| contract(&o[*f]) != contract(&c[*f]))
+            .collect();
         if is < was || (!changed.is_empty() && is == was) {
             bad.push(format!("{id}: v{was} -> v{is}, changed: {changed:?}"));
         }
@@ -71,12 +76,30 @@ fn a_changed_contract_needs_a_higher_version() {
         }] })
     };
     let saved = doc(1, 2, "Offsets in metres");
-    assert_eq!(unbumped(&saved, &doc(1, 3, "Offsets in metres")).len(), 1, "widened at v1");
-    assert_eq!(unbumped(&saved, &doc(1, 2, "Offsets, m")), Vec::<String>::new(), "text only");
-    assert_eq!(unbumped(&saved, &doc(2, 3, "Offsets in metres")), Vec::<String>::new(), "bumped");
-    assert_eq!(unbumped(&doc(2, 3, "x"), &doc(1, 3, "x")).len(), 1, "version went down");
+    assert_eq!(
+        unbumped(&saved, &doc(1, 3, "Offsets in metres")).len(),
+        1,
+        "widened at v1"
+    );
+    assert_eq!(
+        unbumped(&saved, &doc(1, 2, "Offsets, m")),
+        Vec::<String>::new(),
+        "text only"
+    );
+    assert_eq!(
+        unbumped(&saved, &doc(2, 3, "Offsets in metres")),
+        Vec::<String>::new(),
+        "bumped"
+    );
+    assert_eq!(
+        unbumped(&doc(2, 3, "x"), &doc(1, 3, "x")).len(),
+        1,
+        "version went down"
+    );
     let mut renamed = doc(1, 2, "Offsets in metres");
-    let p = renamed["commands"][0]["input"]["properties"].as_object_mut().unwrap();
+    let p = renamed["commands"][0]["input"]["properties"]
+        .as_object_mut()
+        .unwrap();
     let v = p.remove("offsets").unwrap();
     p.insert("points".into(), v);
     assert_eq!(unbumped(&saved, &renamed).len(), 1, "renamed field at v1");
@@ -90,7 +113,10 @@ fn the_schema_matches_its_snapshot() {
     if let Ok(text) = std::fs::read_to_string(&path) {
         let saved: J = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{SNAPSHOT}: {e}"));
         let bad = unbumped(&saved, &export);
-        assert!(bad.is_empty(), "contract changed without a version bump (raise it in catalog.rs): {bad:#?}");
+        assert!(
+            bad.is_empty(),
+            "contract changed without a version bump (raise it in catalog.rs): {bad:#?}"
+        );
     }
     if std::env::var_os("DDC_BLESS_SCHEMA").is_some() {
         std::fs::write(&path, &now).unwrap();
@@ -110,11 +136,16 @@ fn every_tool_is_one_registered_command() {
     let ids: Vec<&str> = registry::commands().iter().map(|c| c.id()).collect();
     let unique: HashSet<&str> = ids.iter().copied().collect();
     assert_eq!(unique.len(), ids.len(), "ids are unique");
-    assert_eq!(ids.len(), catalog::catalog().len() + mcp_tools::only_here().len());
+    assert_eq!(
+        ids.len(),
+        catalog::catalog().len() + mcp_tools::only_here().len()
+    );
     for c in registry::commands() {
         assert!(c.version >= 1, "{}", c.id());
         assert!(
-            c.id().bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'),
+            c.id()
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'),
             "{}: ids are snake case",
             c.id()
         );
@@ -128,31 +159,60 @@ fn every_tool_is_one_registered_command() {
             assert!(matches!(c.kind, Kind::Edit | Kind::Session), "{}", c.id());
         }
         if matches!(c.kind, Kind::Query | Kind::View) {
-            assert_eq!(s.effect, Effect::Nothing, "{}: a query or view changes nothing", c.id());
+            assert_eq!(
+                s.effect,
+                Effect::Nothing,
+                "{}: a query or view changes nothing",
+                c.id()
+            );
         }
         if c.kind == Kind::Edit {
             assert!(!s.read_only(), "{}: an edit is never read-only", c.id());
         }
         if s.answer == Answer::PlanItem {
-            assert_eq!(c.kind, Kind::Edit, "{}: only an edit adds a plan item", c.id());
+            assert_eq!(
+                c.kind,
+                Kind::Edit,
+                "{}: only an edit adds a plan item",
+                c.id()
+            );
         }
         if s.access == catalog::Access::Read {
-            assert!(s.read_only(), "{}: the reading tier changes nothing", c.id());
+            assert!(
+                s.read_only(),
+                "{}: the reading tier changes nothing",
+                c.id()
+            );
         }
         assert!(c.input_schema()["type"] == "object", "{}", c.id());
-        assert!(c.result_schema()["oneOf"].as_array().is_some_and(|a| a.len() == 2));
+        assert!(c.result_schema()["oneOf"]
+            .as_array()
+            .is_some_and(|a| a.len() == 2));
     }
     for id in ["query_elements", "get_element", "schedule", "list_params"] {
-        assert_eq!(registry::find(id).map(|c| c.kind), Some(Kind::Query), "{id}");
+        assert_eq!(
+            registry::find(id).map(|c| c.kind),
+            Some(Kind::Query),
+            "{id}"
+        );
     }
-    for id in ["update_elements", "create_elements", "delete_elements", "replace_type"] {
+    for id in [
+        "update_elements",
+        "create_elements",
+        "delete_elements",
+        "replace_type",
+    ] {
         assert_eq!(registry::find(id).map(|c| c.kind), Some(Kind::Edit), "{id}");
     }
     let commit = registry::find(mcp_tools::CHANGESET_COMMIT).unwrap();
     assert!(commit.spec.destructive(), "a commit may carry a deletion");
     let item = |id| registry::find(id).map(|c| c.spec.answer);
     assert_eq!(item("create_grids"), Some(Answer::PlanItem));
-    assert_eq!(item("apply_fix"), Some(Answer::Data), "one call, several items");
+    assert_eq!(
+        item("apply_fix"),
+        Some(Answer::Data),
+        "one call, several items"
+    );
     let export = registry::export();
     let rows = export["commands"].as_array().unwrap();
     assert_eq!(rows.len(), registry::commands().len());
@@ -227,7 +287,9 @@ struct Host {
 impl ToolHost for Host {
     fn call(&mut self, name: &str, _args: &J, _cx: &CallCx<'_>) -> ToolOutcome {
         self.calls.push(name.to_string());
-        self.answer.clone().unwrap_or_else(|| ToolOutcome::ok("{\"untrusted\":\"data\"}"))
+        self.answer
+            .clone()
+            .unwrap_or_else(|| ToolOutcome::ok("{\"untrusted\":\"data\"}"))
     }
 }
 
@@ -245,7 +307,11 @@ fn run(host: &mut Host, id: &str, args: J, mode: Mode) -> ToolOutcome {
 fn code_of(out: &ToolOutcome) -> ErrorCode {
     assert!(out.is_error, "{}", out.text);
     let v: J = serde_json::from_str(&out.text).expect("an error is JSON");
-    assert!(out.text.starts_with("{\"untrusted\":\"data\""), "{}", out.text);
+    assert!(
+        out.text.starts_with("{\"untrusted\":\"data\""),
+        "{}",
+        out.text
+    );
     ErrorCode::parse(v["code"].as_str().expect("a code")).expect("a known code")
 }
 
@@ -255,19 +321,37 @@ fn gate_failures_are_coded_and_never_reach_the_host() {
     let out = run(&mut h, "execute_sql", json!({}), Mode::Propose);
     assert_eq!(code_of(&out), ErrorCode::UnknownCommand);
     // an agent-only command is not reachable through the chat path
-    let out = run(&mut h, mcp_tools::OPS_PROPOSE, json!({"envelope": {}}), Mode::Propose);
+    let out = run(
+        &mut h,
+        mcp_tools::OPS_PROPOSE,
+        json!({"envelope": {}}),
+        Mode::Propose,
+    );
     assert_eq!(code_of(&out), ErrorCode::UnknownCommand);
     let edit = json!({"title": "t", "target": {"refs": ["wall:1"]}});
     let out = run(&mut h, "delete_elements", edit.clone(), Mode::ReadOnly);
     assert_eq!(code_of(&out), ErrorCode::NotAllowed);
-    let out = run(&mut h, "delete_elements", json!({"title": 5}), Mode::Propose);
+    let out = run(
+        &mut h,
+        "delete_elements",
+        json!({"title": 5}),
+        Mode::Propose,
+    );
     assert_eq!(code_of(&out), ErrorCode::InvalidArgs);
     // a caller without pictures is refused the picture tools
-    let no_images = registry::gate_as(catalog::VIEW_SNAPSHOT, &json!({}), Caller::Chat,
-        Tier::T1Propose, false);
+    let no_images = registry::gate_as(
+        catalog::VIEW_SNAPSHOT,
+        &json!({}),
+        Caller::Chat,
+        Tier::T1Propose,
+        false,
+    );
     assert_eq!(no_images.unwrap_err().code, ErrorCode::NotAllowed);
     let e = registry::error_of(&out).unwrap();
-    assert!(e.path.as_deref().is_some_and(|p| p.starts_with("args")), "{e:?}");
+    assert!(
+        e.path.as_deref().is_some_and(|p| p.starts_with("args")),
+        "{e:?}"
+    );
     assert!(h.calls.is_empty(), "{:?}", h.calls);
     let out = run(&mut h, "delete_elements", edit, Mode::Propose);
     assert!(!out.is_error, "{}", out.text);
@@ -300,7 +384,10 @@ fn every_command_has_a_coded_error_path() {
             let e = registry::gate_as(id, &bogus, caller, Tier::T1Propose, true).expect_err(id);
             assert_eq!(e.code, ErrorCode::InvalidArgs, "{id}: {caller:?}");
         }
-        assert!(h.calls.is_empty(), "{id}: a refused call never reaches the host");
+        assert!(
+            h.calls.is_empty(),
+            "{id}: a refused call never reaches the host"
+        );
     }
 }
 
@@ -312,17 +399,31 @@ fn every_caller_reaches_exactly_its_surface() {
     };
     let gate = |id: &str, caller| registry::gate_as(id, &args(id), caller, Tier::T1Propose, true);
     let chat = gate(mcp_tools::EXPORT_IFC, Caller::Chat).unwrap_err();
-    assert_eq!(chat.code, ErrorCode::UnknownCommand, "the chat exports through its own tools");
+    assert_eq!(
+        chat.code,
+        ErrorCode::UnknownCommand,
+        "the chat exports through its own tools"
+    );
     for caller in [Caller::Agent, Caller::Cli] {
-        let cmd = gate(mcp_tools::EXPORT_IFC, caller)
-            .unwrap_or_else(|e| panic!("{caller:?}: {e:?}"));
+        let cmd =
+            gate(mcp_tools::EXPORT_IFC, caller).unwrap_or_else(|e| panic!("{caller:?}: {e:?}"));
         assert_eq!(cmd.id(), mcp_tools::EXPORT_IFC);
         assert!(gate(mcp_tools::PROJECT_INFO, caller).is_ok(), "{caller:?}");
     }
     let edit = json!({"title": "t", "target": {"refs": ["wall:1"]}});
     let e = registry::gate_as("delete_elements", &edit, Caller::Cli, Tier::T0Read, false);
-    assert_eq!(e.unwrap_err().code, ErrorCode::NotAllowed, "the ceiling binds every caller");
-    let ok = registry::gate_as("delete_elements", &edit, Caller::Cli, Tier::T1Propose, false);
+    assert_eq!(
+        e.unwrap_err().code,
+        ErrorCode::NotAllowed,
+        "the ceiling binds every caller"
+    );
+    let ok = registry::gate_as(
+        "delete_elements",
+        &edit,
+        Caller::Cli,
+        Tier::T1Propose,
+        false,
+    );
     assert!(ok.is_ok(), "{ok:?}");
 }
 
@@ -348,7 +449,12 @@ fn host_errors_get_a_code_and_keep_their_fields() {
         answer: Some(ToolOutcome::error("no element door:7 on level 2")),
         ..Host::default()
     };
-    let out = run(&mut h, "get_element", json!({"ref": "door:7"}), Mode::Propose);
+    let out = run(
+        &mut h,
+        "get_element",
+        json!({"ref": "door:7"}),
+        Mode::Propose,
+    );
     assert_eq!(code_of(&out), ErrorCode::NotFound);
     assert_eq!(registry::error_of(&out).unwrap().refs, vec!["door:7"]);
 
@@ -387,7 +493,10 @@ fn handler_wording_maps_to_codes() {
     // a handler that names its code is read back exactly, whatever its words say
     for code in registry::ERROR_CODES {
         let e = CmdError::from_text(&CmdError::wire(code, "too many stale things gone"));
-        assert_eq!((e.code, e.message.as_str()), (code, "too many stale things gone"));
+        assert_eq!(
+            (e.code, e.message.as_str()),
+            (code, "too many stale things gone")
+        );
     }
     let e = CmdError::from_text("no_effect: left out wall:3 x; door:9 y; wall:3 again");
     assert_eq!(e.message, "left out wall:3 x; door:9 y; wall:3 again");
@@ -399,12 +508,21 @@ fn handler_wording_maps_to_codes() {
 #[test]
 fn ordinary_handler_refusals_are_not_editor_failures() {
     let cases = [
-        ("wall:3: only columns, beams and braces connect", ErrorCode::InvalidArgs),
+        (
+            "wall:3: only columns, beams and braces connect",
+            ErrorCode::InvalidArgs,
+        ),
         ("level:9 is not a level id", ErrorCode::InvalidArgs),
         ("garage cannot be created here", ErrorCode::InvalidArgs),
         ("a filter cannot assign values", ErrorCode::InvalidArgs),
-        ("the sheet scale is unknown: pass scale as N of 1:N", ErrorCode::InvalidArgs),
-        ("top_level is needed: the level the shaft runs up to", ErrorCode::InvalidArgs),
+        (
+            "the sheet scale is unknown: pass scale as N of 1:N",
+            ErrorCode::InvalidArgs,
+        ),
+        (
+            "top_level is needed: the level the shaft runs up to",
+            ErrorCode::InvalidArgs,
+        ),
         ("zero length", ErrorCode::InvalidArgs),
         ("this view has no picture", ErrorCode::NotFound),
         ("the journal no longer holds that step", ErrorCode::NotFound),
@@ -440,9 +558,18 @@ fn every_refusal_code_round_trips() {
         let out = CmdError::refused(refusal::of(c)).outcome();
         let back = registry::error_of(&out).expect("a failure");
         assert_eq!(back.refusal().code, c, "{}", out.text);
-        assert_eq!(back.code, ErrorCode::of_refusal(c), "{c:?} keeps its registry code");
+        assert_eq!(
+            back.code,
+            ErrorCode::of_refusal(c),
+            "{c:?} keeps its registry code"
+        );
         let again = registry::ensure_coded_in(out.clone(), "de");
-        assert_eq!(registry::error_of(&again).unwrap().refusal().code, c, "{}", again.text);
+        assert_eq!(
+            registry::error_of(&again).unwrap().refusal().code,
+            c,
+            "{}",
+            again.text
+        );
     }
     for e in registry::ERROR_CODES {
         let r = e.refusal_code();
@@ -452,9 +579,17 @@ fn every_refusal_code_round_trips() {
     // stale is named by the reply, never guessed from its words
     let worded = CmdError::new(ErrorCode::Conflict, "the plan is stale");
     assert_eq!(worded.refusal().code, RefusalCode::PlanConflict);
-    let named = registry::ensure_coded(ToolOutcome::error("{\"untrusted\":\"data\",\"status\":\"stale\"}"));
-    assert_eq!(registry::error_of(&named).unwrap().refusal().code, RefusalCode::PlanStale);
-    assert_eq!(CmdError::new(ErrorCode::NoEffect, "x").refusal().code, RefusalCode::NoEffect);
+    let named = registry::ensure_coded(ToolOutcome::error(
+        "{\"untrusted\":\"data\",\"status\":\"stale\"}",
+    ));
+    assert_eq!(
+        registry::error_of(&named).unwrap().refusal().code,
+        RefusalCode::PlanStale
+    );
+    assert_eq!(
+        CmdError::new(ErrorCode::NoEffect, "x").refusal().code,
+        RefusalCode::NoEffect
+    );
 }
 
 #[test]
@@ -464,16 +599,27 @@ fn a_coded_reply_without_words_still_has_a_message() {
     assert_eq!(e.code, ErrorCode::Busy);
     assert_eq!(e.message, "busy", "the status names it");
     let out = ToolOutcome::error(r#"{"untrusted":"data","code":"limit"}"#);
-    assert_eq!(registry::error_of(&out).unwrap().message, "limit", "the code names it");
+    assert_eq!(
+        registry::error_of(&out).unwrap().message,
+        "limit",
+        "the code names it"
+    );
 }
 
 fn refused_code(out: &ToolOutcome) -> String {
     let v: J = serde_json::from_str(&out.text).unwrap_or_else(|_| panic!("not JSON: {}", out.text));
     let r = &v["refused"];
     for k in ["message", "try"] {
-        assert!(r[k].as_str().is_some_and(|s| !s.is_empty()), "{k} in {}", out.text);
+        assert!(
+            r[k].as_str().is_some_and(|s| !s.is_empty()),
+            "{k} in {}",
+            out.text
+        );
     }
-    r["code"].as_str().unwrap_or_else(|| panic!("no refused.code: {}", out.text)).to_string()
+    r["code"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no refused.code: {}", out.text))
+        .to_string()
 }
 
 /// Codes whose producer lands in a later card; each card removes its own from this list.
@@ -493,24 +639,67 @@ const IN_APP: [RefusalCode; 2] = [RefusalCode::SnapshotsOff, RefusalCode::Snapsh
 fn every_ai_code_reachable() {
     let mut got: Vec<String> = Vec::new();
     let host = |answer: ToolOutcome, id: &str, args: J, mode: Mode| {
-        let mut h = Host { answer: Some(answer), ..Host::default() };
+        let mut h = Host {
+            answer: Some(answer),
+            ..Host::default()
+        };
         run(&mut h, id, args, mode)
     };
     let ok = ToolOutcome::ok("{\"untrusted\":\"data\"}");
     let edit = json!({"title": "t", "target": {"refs": ["wall:1"]}});
     // the gate's own refusals
-    got.push(refused_code(&host(ok.clone(), "delete_elements", json!({"title": 5}), Mode::Propose)));
-    got.push(refused_code(&host(ok.clone(), "delete_elements", edit.clone(), Mode::ReadOnly)));
-    let table = [catalog::Retired { name: "old_list_levels", replacement: "list_levels", since: 2 }];
-    let e = registry::gate_in(&table, "old_list_levels", &json!({}), Caller::Chat, Tier::T1Propose, true)
-        .unwrap_err();
+    got.push(refused_code(&host(
+        ok.clone(),
+        "delete_elements",
+        json!({"title": 5}),
+        Mode::Propose,
+    )));
+    got.push(refused_code(&host(
+        ok.clone(),
+        "delete_elements",
+        edit.clone(),
+        Mode::ReadOnly,
+    )));
+    let table = [catalog::Retired {
+        name: "old_list_levels",
+        replacement: "list_levels",
+        since: 2,
+    }];
+    let e = registry::gate_in(
+        &table,
+        "old_list_levels",
+        &json!({}),
+        Caller::Chat,
+        Tier::T1Propose,
+        true,
+    )
+    .unwrap_err();
     got.push(refused_code(&e.outcome()));
-    let e = registry::gate_in(&[], "no_such_tool", &json!({}), Caller::Chat, Tier::T1Propose, true).unwrap_err();
+    let e = registry::gate_in(
+        &[],
+        "no_such_tool",
+        &json!({}),
+        Caller::Chat,
+        Tier::T1Propose,
+        true,
+    )
+    .unwrap_err();
     got.push(refused_code(&e.outcome()));
     let cancel = CancelToken::new();
     cancel.cancel();
-    let cx = CallCx { mode: Mode::Propose, cancel: &cancel, actor: "test", lang: "en" };
-    got.push(refused_code(&registry::call(&mut Host::default(), "list_levels", &json!({}), &cx, true)));
+    let cx = CallCx {
+        mode: Mode::Propose,
+        cancel: &cancel,
+        actor: "test",
+        lang: "en",
+    };
+    got.push(refused_code(&registry::call(
+        &mut Host::default(),
+        "list_levels",
+        &json!({}),
+        &cx,
+        true,
+    )));
     // what hosts answer: older wording and status replies
     let answers = [
         ToolOutcome::error("no element door:7 on level 2"),
@@ -519,17 +708,26 @@ fn every_ai_code_reachable() {
         ToolOutcome::error("the card changed since: conflict with the person's review"),
         ToolOutcome::error("too many elements"),
         ToolOutcome::error("disk full"),
-        ToolOutcome::error("{\"untrusted\":\"data\",\"code\":\"no_effect\",\"error\":\"already there\"}"),
+        ToolOutcome::error(
+            "{\"untrusted\":\"data\",\"code\":\"no_effect\",\"error\":\"already there\"}",
+        ),
         ToolOutcome::error(refusal::wire(&refusal::of(RefusalCode::NeedsConfirmation))),
         ToolOutcome::error(refusal::wire(
-            &refusal::of(RefusalCode::MassDeleteBlocked).arg("n", "900").arg("of", "1000"),
+            &refusal::of(RefusalCode::MassDeleteBlocked)
+                .arg("n", "900")
+                .arg("of", "1000"),
         )),
         ToolOutcome::error(refusal::wire(
             &refusal::of(RefusalCode::SinceExpired).fix(refusal::call_tool("run_checks", vec![])),
         )),
     ];
     for a in answers {
-        got.push(refused_code(&host(a, "list_levels", json!({}), Mode::Propose)));
+        got.push(refused_code(&host(
+            a,
+            "list_levels",
+            json!({}),
+            Mode::Propose,
+        )));
     }
     let want: Vec<&str> = AI_CODES
         .iter()
@@ -537,7 +735,10 @@ fn every_ai_code_reachable() {
         .map(|c| c.as_str())
         .collect();
     for w in &want {
-        assert!(got.iter().any(|g| g == w), "{w} is never answered; got {got:?}");
+        assert!(
+            got.iter().any(|g| g == w),
+            "{w} is never answered; got {got:?}"
+        );
     }
     for g in &got {
         assert!(RefusalCode::parse(g).is_some(), "{g} is not a refusal code");
@@ -547,28 +748,58 @@ fn every_ai_code_reachable() {
 #[test]
 fn snapshots_off_names_the_settings_fix() {
     let r = refusal::of(RefusalCode::SnapshotsOff).fix(refusal::open_settings());
-    let mut h = Host { answer: Some(ToolOutcome::error(refusal::wire(&r))), ..Host::default() };
+    let mut h = Host {
+        answer: Some(ToolOutcome::error(refusal::wire(&r))),
+        ..Host::default()
+    };
     let out = run(&mut h, "list_levels", json!({}), Mode::Propose);
     let v: J = serde_json::from_str(&out.text).unwrap();
-    assert_eq!(v["code"], "not_allowed", "the older code stays for older readers");
+    assert_eq!(
+        v["code"], "not_allowed",
+        "the older code stays for older readers"
+    );
     assert_eq!(v["refused"]["code"], "snapshots_off");
     assert_eq!(v["refused"]["fix"]["command"], "ai.settings");
-    assert_eq!(registry::error_of(&out).unwrap().refusal(), r, "read back exactly");
+    assert_eq!(
+        registry::error_of(&out).unwrap().refusal(),
+        r,
+        "read back exactly"
+    );
 }
 
 #[test]
 fn retired_not_in_catalog() {
     for r in catalog::RETIRED.iter() {
-        assert!(mcp_tools::find(r.name).is_none(), "{} is retired but still a tool", r.name);
-        assert!(mcp_tools::find(r.replacement).is_some(), "{}: replacement {} is no tool", r.name, r.replacement);
+        assert!(
+            mcp_tools::find(r.name).is_none(),
+            "{} is retired but still a tool",
+            r.name
+        );
+        assert!(
+            mcp_tools::find(r.replacement).is_some(),
+            "{}: replacement {} is no tool",
+            r.name,
+            r.replacement
+        );
         assert!(r.since >= 1, "{}", r.name);
     }
     // a name back in the catalog is live again, whatever the table says
-    let back = [catalog::Retired { name: "list_levels", replacement: "get_element", since: 2 }];
+    let back = [catalog::Retired {
+        name: "list_levels",
+        replacement: "get_element",
+        since: 2,
+    }];
     assert!(catalog::retired_refusal(&back, "list_levels").is_none());
-    let gone = [catalog::Retired { name: "old_list_levels", replacement: "list_levels", since: 2 }];
+    let gone = [catalog::Retired {
+        name: "old_list_levels",
+        replacement: "list_levels",
+        since: 2,
+    }];
     let r = catalog::retired_refusal(&gone, "old_list_levels").unwrap();
-    assert_eq!((r.code, r.arg_of("replacement")), (RefusalCode::ToolRetired, Some("list_levels")));
+    assert_eq!(
+        (r.code, r.arg_of("replacement")),
+        (RefusalCode::ToolRetired, Some("list_levels"))
+    );
     assert_eq!(r.fixes[0].command, "list_levels");
 }
 
@@ -582,24 +813,53 @@ fn retired_never_listed() {
         .collect();
     for mode in [Mode::ReadOnly, Mode::Propose] {
         for s in catalog::schemas(mode, true) {
-            assert!(catalog::RETIRED.iter().all(|r| r.name != s.name), "{} offered to the chat", s.name);
+            assert!(
+                catalog::RETIRED.iter().all(|r| r.name != s.name),
+                "{} offered to the chat",
+                s.name
+            );
         }
     }
     for r in catalog::RETIRED.iter() {
         assert!(!listed.contains(r.name), "{} offered to agents", r.name);
-        assert!(registry::find(r.name).is_none(), "{} still in the registry", r.name);
+        assert!(
+            registry::find(r.name).is_none(),
+            "{} still in the registry",
+            r.name
+        );
     }
     // a retired name in a table: refused with its replacement by the gate, offered nowhere
-    let table = [catalog::Retired { name: "old_list_levels", replacement: "list_levels", since: 2 }];
+    let table = [catalog::Retired {
+        name: "old_list_levels",
+        replacement: "list_levels",
+        since: 2,
+    }];
     assert!(!listed.contains(table[0].name));
-    let e = registry::gate_in(&table, table[0].name, &json!({}), Caller::Agent, Tier::T1Propose, true)
-        .unwrap_err();
+    let e = registry::gate_in(
+        &table,
+        table[0].name,
+        &json!({}),
+        Caller::Agent,
+        Tier::T1Propose,
+        true,
+    )
+    .unwrap_err();
     let v: J = serde_json::from_str(&e.outcome().text).unwrap();
     assert_eq!(v["refused"]["code"], "tool_retired");
     assert_eq!(v["refused"]["fix"]["command"], "list_levels");
-    assert_eq!(v["code"], "unknown_command", "older readers see an unknown command");
+    assert_eq!(
+        v["code"], "unknown_command",
+        "older readers see an unknown command"
+    );
     // the same name with no table entry is simply unknown
-    let e = registry::gate_as(table[0].name, &json!({}), Caller::Agent, Tier::T1Propose, true).unwrap_err();
+    let e = registry::gate_as(
+        table[0].name,
+        &json!({}),
+        Caller::Agent,
+        Tier::T1Propose,
+        true,
+    )
+    .unwrap_err();
     assert_ne!(e.refusal().code, RefusalCode::ToolRetired);
 }
 
@@ -607,16 +867,37 @@ fn retired_never_listed() {
 fn refusal_texts_follow_the_session_language() {
     let call = |lang: &str| {
         let cancel = CancelToken::new();
-        let cx = CallCx { mode: Mode::ReadOnly, cancel: &cancel, actor: "test", lang };
+        let cx = CallCx {
+            mode: Mode::ReadOnly,
+            cancel: &cancel,
+            actor: "test",
+            lang,
+        };
         let edit = json!({"title": "t", "target": {"refs": ["wall:1"]}});
         registry::call(&mut Host::default(), "delete_elements", &edit, &cx, true)
     };
     let (en, ru) = (call("en"), call("ru"));
-    let (ve, vr): (J, J) = (serde_json::from_str(&en.text).unwrap(), serde_json::from_str(&ru.text).unwrap());
-    assert!(ru.text.starts_with("{\"untrusted\":\"data\""), "{}", ru.text);
-    assert_eq!(ve["refused"]["code"], vr["refused"]["code"], "the code is never translated");
+    let (ve, vr): (J, J) = (
+        serde_json::from_str(&en.text).unwrap(),
+        serde_json::from_str(&ru.text).unwrap(),
+    );
+    assert!(
+        ru.text.starts_with("{\"untrusted\":\"data\""),
+        "{}",
+        ru.text
+    );
+    assert_eq!(
+        ve["refused"]["code"], vr["refused"]["code"],
+        "the code is never translated"
+    );
     assert_eq!(ve["code"], vr["code"]);
-    let cyr = |v: &J| v["refused"]["try"].as_str().unwrap().chars().any(|c| ('\u{0430}'..='\u{044f}').contains(&c));
+    let cyr = |v: &J| {
+        v["refused"]["try"]
+            .as_str()
+            .unwrap()
+            .chars()
+            .any(|c| ('\u{0430}'..='\u{044f}').contains(&c))
+    };
     assert!(!cyr(&ve) && cyr(&vr), "{} / {}", en.text, ru.text);
 }
 
@@ -624,7 +905,10 @@ fn refusal_texts_follow_the_session_language() {
 #[test]
 fn the_prompt_sends_every_sum_through_a_tool() {
     let sys = include_str!("../data/system.md");
-    assert!(sys.contains("Never add up, count, average or convert"), "the rule is missing");
+    assert!(
+        sys.contains("Never add up, count, average or convert"),
+        "the rule is missing"
+    );
     for name in ["quantities", "query_elements", "schedule"] {
         assert!(sys.contains(&format!("`{name}`")), "{name} is not named");
         let s = catalog::find(name).unwrap_or_else(|| panic!("{name} is not a tool"));

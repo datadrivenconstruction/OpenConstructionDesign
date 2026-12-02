@@ -13,7 +13,9 @@ use ddc_geom::math::{v3, V3};
 
 use super::rules::rule;
 use super::svc::{self, norms, Ring, Room, Space, SvcPort, EPS};
-use super::{Boards, CircuitUse, GProject, GRun, GSvcLink, PRole, ProjectSpec, RoomKind, RoomTags, SvcSys};
+use super::{
+    Boards, CircuitUse, GProject, GRun, GSvcLink, PRole, ProjectSpec, RoomKind, RoomTags, SvcSys,
+};
 use crate::GFixture;
 
 /// Ring of conduit this far inside the walls, m: clear of air terminal necks kept 0.4 m out.
@@ -39,7 +41,12 @@ fn lum_drop_min() -> f64 {
             let r = svc::conduit_run(0, d, vec![]);
             svc::bend_max(&r).max(ddc_geom::mep::junction_leg(&r.section))
         })
-        .chain(std::iter::once(svc::bend_max(&svc::tray_run(0, tray().0, tray().1, vec![]))))
+        .chain(std::iter::once(svc::bend_max(&svc::tray_run(
+            0,
+            tray().0,
+            tray().1,
+            vec![],
+        ))))
         .fold(0.0, f64::max)
         + EPS
 }
@@ -48,13 +55,27 @@ fn lum_drop_min() -> f64 {
 /// main of the storey and still fits under the slab; `z` when none does.
 fn over_ducts(p: &GProject, ducts: &[[f64; 6]], k: usize, z: f64) -> f64 {
     let st = &p.storeys[k];
-    let (half, top) = (tray().1 / 2.0 + svc::gap(), st.elevation + st.height - svc::slab());
+    let (half, top) = (
+        tray().1 / 2.0 + svc::gap(),
+        st.elevation + st.height - svc::slab(),
+    );
     // the level only steps over the mains that lie along the void; a riser or a drop is a post
     // the runs go round
     let lies = |d: &[f64; 6]| (d[3] - d[0]).max(d[4] - d[1]) > d[5] - d[2];
-    let here: Vec<&[f64; 6]> = ducts.iter().filter(|d| d[2] > st.elevation && d[5] < top + EPS && lies(d)).collect();
-    let free = |c: f64| !here.iter().any(|d| d[2] < c + half - EPS && d[5] > c - half + EPS);
-    let mut cs: Vec<f64> = here.iter().map(|d| d[5] + half).filter(|c| *c > z && *c + half <= top + EPS).collect();
+    let here: Vec<&[f64; 6]> = ducts
+        .iter()
+        .filter(|d| d[2] > st.elevation && d[5] < top + EPS && lies(d))
+        .collect();
+    let free = |c: f64| {
+        !here
+            .iter()
+            .any(|d| d[2] < c + half - EPS && d[5] > c - half + EPS)
+    };
+    let mut cs: Vec<f64> = here
+        .iter()
+        .map(|d| d[5] + half)
+        .filter(|c| *c > z && *c + half <= top + EPS)
+        .collect();
     cs.sort_by(f64::total_cmp);
     std::iter::once(z).chain(cs).find(|c| free(*c)).unwrap_or(z)
 }
@@ -71,10 +92,20 @@ fn spacing() -> f64 {
 }
 /// Product data of the library luminaires: lumens, watts and diameter.
 fn light_s() -> (&'static str, f64, f64, f64) {
-    ("Round 300", rule("services.elec.light_s_lm"), rule("services.elec.light_s_w"), rule("services.elec.light_s_d"))
+    (
+        "Round 300",
+        rule("services.elec.light_s_lm"),
+        rule("services.elec.light_s_w"),
+        rule("services.elec.light_s_d"),
+    )
 }
 fn light_l() -> (&'static str, f64, f64, f64) {
-    ("Round 600", rule("services.elec.light_l_lm"), rule("services.elec.light_l_w"), rule("services.elec.light_l_d"))
+    (
+        "Round 600",
+        rule("services.elec.light_l_lm"),
+        rule("services.elec.light_l_w"),
+        rule("services.elec.light_l_d"),
+    )
 }
 /// Top of the wall stretch checked for openings: above any storey, so the whole height.
 const WALL_TOP: f64 = 100.0;
@@ -107,13 +138,17 @@ pub(crate) fn emergency_every(spec: &ProjectSpec, k: RoomKind, name: &str) -> Op
     if tag("operating") {
         return Some(rule("services.elec.em_every_critical").max(1.0) as usize);
     }
-    let clinical = k == RoomKind::Ward || tag("clinical") || tag("isolation") || on_backup(spec, k, name);
+    let clinical =
+        k == RoomKind::Ward || tag("clinical") || tag("isolation") || on_backup(spec, k, name);
     clinical.then(|| rule("services.elec.em_every").max(1.0) as usize)
 }
 
 /// A room the typology puts on backup power: its sockets go on the essential supply.
 pub(crate) fn on_backup(spec: &ProjectSpec, k: RoomKind, name: &str) -> bool {
-    spec.model.as_ref().and_then(|m| m.of(k, name)).is_some_and(|s| s.demand.backup_power)
+    spec.model
+        .as_ref()
+        .and_then(|m| m.of(k, name))
+        .is_some_and(|s| s.demand.backup_power)
 }
 
 /// The library's emergency version of a luminaire type: its own battery and test switch.
@@ -126,12 +161,22 @@ fn emergency_type(ty: &'static str) -> &'static str {
 
 /// The next spot of a sub-board after the one at `cur` failed: the nearest free one far enough
 /// from every spot tried, while tries are left; the failed spot is freed on its wall.
-fn next_zone_spot(spots: &[f64], tried: &mut Vec<f64>, taken: &mut Vec<(usize, f64)>, spine: Option<usize>, cur: Option<f64>) -> Option<f64> {
+fn next_zone_spot(
+    spots: &[f64],
+    tried: &mut Vec<f64>,
+    taken: &mut Vec<(usize, f64)>,
+    spine: Option<usize>,
+    cur: Option<f64>,
+) -> Option<f64> {
     let (j, c) = (spine?, cur?);
     tried.push(c);
     taken.retain(|t| !(t.0 == j && (t.1 - c).abs() < EPS));
     let gap = rule("services.elec.zone_spot_gap");
-    let next = spots.iter().copied().find(|s| tried.iter().all(|t| (t - s).abs() >= gap)).filter(|_| tried.len() <= rule("services.elec.zone_tries") as usize)?;
+    let next = spots
+        .iter()
+        .copied()
+        .find(|s| tried.iter().all(|t| (t - s).abs() >= gap))
+        .filter(|_| tried.len() <= rule("services.elec.zone_tries") as usize)?;
     taken.push((j, next));
     Some(next)
 }
@@ -200,7 +245,12 @@ struct Plan {
 
 impl Plan {
     fn load(&self) -> f64 {
-        self.devs.iter().map(|d| d.load).sum::<f64>() + self.cols.iter().map(|c| c.ds.len() as f64 * c.ty.2).sum::<f64>()
+        self.devs.iter().map(|d| d.load).sum::<f64>()
+            + self
+                .cols
+                .iter()
+                .map(|c| c.ds.len() as f64 * c.ty.2)
+                .sum::<f64>()
     }
 }
 
@@ -217,7 +267,12 @@ fn dims(room: &Room, j: usize) -> (f64, f64) {
 /// Footprints of the floor and wall fixtures on a storey, without ceiling terminals.
 fn footprints(fx: &[GFixture]) -> Vec<svc::R> {
     fx.iter()
-        .filter(|f| !matches!(f.family, "Supply Diffuser" | "Exhaust Grille" | "Ceiling Light"))
+        .filter(|f| {
+            !matches!(
+                f.family,
+                "Supply Diffuser" | "Exhaust Grille" | "Ceiling Light"
+            )
+        })
         .filter_map(svc::footprint)
         .collect()
 }
@@ -225,15 +280,32 @@ fn footprints(fx: &[GFixture]) -> Vec<svc::R> {
 /// Whether a wall device fits at `s` on side `j` at height `z`: on a plain stretch of wall
 /// whose drop from the ceiling meets no opening, clear of the furniture in front, away from
 /// the corners.
-fn wall_ok(room: &Room, j: usize, s: f64, z: f64, top: f64, fps: &[svc::R], ignore_fp: bool) -> bool {
+fn wall_ok(
+    room: &Room,
+    j: usize,
+    s: f64,
+    z: f64,
+    top: f64,
+    fps: &[svc::R],
+    ignore_fp: bool,
+) -> bool {
     let sd = &room.sides[j];
     let corner = rule("services.elec.wall_corner");
     if sd.half <= 0.0 || s < d_ring() + corner || s > sd.len - d_ring() - corner {
         return false;
     }
-    let (half, depth) = (rule("services.elec.wall_dev_half"), rule("services.elec.wall_dev_depth"));
-    let (chalf, below, above) = (rule("services.elec.wall_clear_half"), rule("services.elec.wall_clear_below"), rule("services.elec.wall_clear_above"));
-    if !sd.free(s - half, s + half, depth, z, top) || !sd.free(s - chalf, s + chalf, 0.0, z - below, z + above) {
+    let (half, depth) = (
+        rule("services.elec.wall_dev_half"),
+        rule("services.elec.wall_dev_depth"),
+    );
+    let (chalf, below, above) = (
+        rule("services.elec.wall_clear_half"),
+        rule("services.elec.wall_clear_below"),
+        rule("services.elec.wall_clear_above"),
+    );
+    if !sd.free(s - half, s + half, depth, z, top)
+        || !sd.free(s - chalf, s + chalf, 0.0, z - below, z + above)
+    {
         return false;
     }
     if ignore_fp {
@@ -249,8 +321,13 @@ fn wall_ok(room: &Room, j: usize, s: f64, z: f64, top: f64, fps: &[svc::R], igno
 /// at one end, the elbow with its reducer into what hangs on the last tee at the other.
 fn tee_gap(spine: bool) -> f64 {
     let c = svc::conduit_run(0, rule("services.elec.conduit_l"), vec![]);
-    let carrier = if spine { svc::tray_run(0, tray().0, tray().1, vec![]) } else { c.clone() };
-    let end = svc::bend_max(&carrier).max(svc::bend_max(&c) + ddc_geom::mep::transition_length(&c.section, &carrier.section));
+    let carrier = if spine {
+        svc::tray_run(0, tray().0, tray().1, vec![])
+    } else {
+        c.clone()
+    };
+    let end = svc::bend_max(&carrier)
+        .max(svc::bend_max(&c) + ddc_geom::mep::transition_length(&c.section, &carrier.section));
     ddc_geom::mep::junction_leg(&carrier.section) + end + EPS
 }
 
@@ -267,14 +344,29 @@ fn crowded(room: &Room, spine: Option<usize>, taken: &[(usize, f64)], j: usize, 
 
 /// Devices and luminaires a room needs.
 #[allow(clippy::too_many_arguments)]
-fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps: &[svc::R], spine: Option<usize>, reserved: &[(usize, f64)], ducts: &[[f64; 6]]) -> Plan {
+fn plan(
+    spec: &ProjectSpec,
+    p: &GProject,
+    k: usize,
+    room: &Room,
+    f_rel: f64,
+    fps: &[svc::R],
+    spine: Option<usize>,
+    reserved: &[(usize, f64)],
+    ducts: &[[f64; 6]],
+) -> Plan {
     let n = norms();
     let st = &p.storeys[k];
     let res = residential(spec) && room.owner != PRole::Public || spec.traits.one_household;
     let mut devs: Vec<Dev> = vec![];
     let mut cols: Vec<Col> = vec![];
     let occupied = |devs: &[Dev], cols: &[Col], j: usize, s: f64| {
-        let marks: Vec<(usize, f64)> = devs.iter().map(|d| (d.j, d.s)).chain(cols.iter().map(|c| (c.j, c.s))).chain(reserved.iter().copied()).collect();
+        let marks: Vec<(usize, f64)> = devs
+            .iter()
+            .map(|d| (d.j, d.s))
+            .chain(cols.iter().map(|c| (c.j, c.s)))
+            .chain(reserved.iter().copied())
+            .collect();
         crowded(room, spine, &marks, j, s)
     };
     // sides a device may use: every side of a ring room, the far side of a spine room
@@ -285,20 +377,46 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
     use RoomKind::*;
     let general = matches!(
         room.kind,
-        Living | Bedroom | Kitchen | Office | Meeting | Classroom | Lab | Staff | Ward | Dining | Retail | Workshop | Gym | Lobby
+        Living
+            | Bedroom
+            | Kitchen
+            | Office
+            | Meeting
+            | Classroom
+            | Lab
+            | Staff
+            | Ward
+            | Dining
+            | Retail
+            | Workshop
+            | Gym
+            | Lobby
     );
     let one = matches!(room.kind, Hall | Storage | Technical);
-    let double = matches!(room.kind, Office | Meeting | Classroom | Lab | Kitchen | Workshop);
-    let (w_double, w_single) = (rule("services.elec.sock_double_w"), rule("services.elec.sock_single_w"));
+    let double = matches!(
+        room.kind,
+        Office | Meeting | Classroom | Lab | Kitchen | Workshop
+    );
+    let (w_double, w_single) = (
+        rule("services.elec.sock_double_w"),
+        rule("services.elec.sock_single_w"),
+    );
     let drop = rule("services.elec.plate_drop");
-    let sock = if double { ("Double", w_double) } else { ("Single", w_single) };
+    let sock = if double {
+        ("Double", w_double)
+    } else {
+        ("Single", w_single)
+    };
     let zs = n.socket_h() - drop;
     // appliances already in the room: their connector is on the wall face behind them
     for (i, f) in st.layout.fixtures.iter().enumerate() {
         if !n.dedicated(f.family) {
             continue;
         }
-        for c in svc::svc_ports(f).into_iter().filter(|c| c.sys == SvcSys::Power) {
+        for c in svc::svc_ports(f)
+            .into_iter()
+            .filter(|c| c.sys == SvcSys::Power)
+        {
             let q = (c.at.0, c.at.1);
             // the nearest usable wall within the reach water connectors are served from; a
             // connector behind the wall face is the next room's
@@ -308,7 +426,10 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
                 .copied()
                 .filter(|&j| {
                     let sd = &room.sides[j];
-                    sd.d_of(q) > -EPS && sd.d_of(q) < reach && sd.s_of(q) > 0.0 && sd.s_of(q) < sd.len
+                    sd.d_of(q) > -EPS
+                        && sd.d_of(q) < reach
+                        && sd.s_of(q) > 0.0
+                        && sd.s_of(q) < sd.len
                 })
                 .min_by(|&x, &y| room.sides[x].d_of(q).total_cmp(&room.sides[y].d_of(q)));
             if let Some(j) = wall {
@@ -332,14 +453,22 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
     if general || one {
         let reach = 2.0 * n.wall_reach();
         // offsets tried along the wall when the even spot is taken
-        let (shift_1, shift_3) = (rule("services.elec.socket_shift"), rule("services.elec.socket_shift_far"));
+        let (shift_1, shift_3) = (
+            rule("services.elec.socket_shift"),
+            rule("services.elec.socket_shift_far"),
+        );
         'sides: for &j in &usable {
             let sd = &room.sides[j];
             if sd.half <= 0.0 {
                 continue;
             }
             // stretches between the doors
-            let mut cuts: Vec<(f64, f64)> = sd.gaps.iter().filter(|g| g.door).map(|g| (g.s0, g.s1)).collect();
+            let mut cuts: Vec<(f64, f64)> = sd
+                .gaps
+                .iter()
+                .filter(|g| g.door)
+                .map(|g| (g.s0, g.s1))
+                .collect();
             cuts.sort_by(|a, b| a.0.total_cmp(&b.0));
             let mut a = 0.0;
             let mut stretches = vec![];
@@ -354,12 +483,32 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
                 let cnt = ((b - a) / reach).ceil().max(1.0) as usize;
                 for i in 0..cnt {
                     let s0 = a + (b - a) * (i as f64 + 0.5) / cnt as f64;
-                    let ok = [0.0, shift_1, -shift_1, 2.0 * shift_1, -2.0 * shift_1, shift_3, -shift_3]
-                        .iter()
-                        .map(|d| s0 + d)
-                        .find(|&s| wall_ok(room, j, s, zs, top, fps, false) && !occupied(&devs, &cols, j, s));
+                    let ok = [
+                        0.0,
+                        shift_1,
+                        -shift_1,
+                        2.0 * shift_1,
+                        -2.0 * shift_1,
+                        shift_3,
+                        -shift_3,
+                    ]
+                    .iter()
+                    .map(|d| s0 + d)
+                    .find(|&s| {
+                        wall_ok(room, j, s, zs, top, fps, false) && !occupied(&devs, &cols, j, s)
+                    });
                     if let Some(s) = ok {
-                        devs.push(Dev { fam: "Socket Outlet", ty: sock.0, j, s, z: zs, load: sock.1, use_: CircuitUse::Sockets, existing: None, off: 0.0 });
+                        devs.push(Dev {
+                            fam: "Socket Outlet",
+                            ty: sock.0,
+                            j,
+                            s,
+                            z: zs,
+                            load: sock.1,
+                            use_: CircuitUse::Sockets,
+                            existing: None,
+                            off: 0.0,
+                        });
                         if one {
                             break 'sides;
                         }
@@ -371,11 +520,28 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
     // worktop sockets over each counter run, clear of the sink
     if room.kind == Kitchen {
         let zw = n.worktop_h() - drop;
-        let (touch, sink_along, sink_across) = (rule("services.elec.wall_touch"), rule("services.elec.sink_along"), rule("services.elec.sink_across"));
-        let sinks: Vec<(f64, f64)> = st.layout.fixtures.iter().filter(|f| f.family == "Sink").map(|f| f.at).collect();
+        let (touch, sink_along, sink_across) = (
+            rule("services.elec.wall_touch"),
+            rule("services.elec.sink_along"),
+            rule("services.elec.sink_across"),
+        );
+        let sinks: Vec<(f64, f64)> = st
+            .layout
+            .fixtures
+            .iter()
+            .filter(|f| f.family == "Sink")
+            .map(|f| f.at)
+            .collect();
         let step = 2.0 * n.worktop_reach();
-        for f in st.layout.fixtures.iter().filter(|f| f.family == "Kitchen Counter") {
-            let Some(fp) = svc::footprint(f) else { continue };
+        for f in st
+            .layout
+            .fixtures
+            .iter()
+            .filter(|f| f.family == "Kitchen Counter")
+        {
+            let Some(fp) = svc::footprint(f) else {
+                continue;
+            };
             if !svc::hit(&fp, &room.clear, -rule("services.elec.counter_overlap")) {
                 continue;
             }
@@ -390,9 +556,24 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
                 let cnt = ((b - a) / step).ceil().max(1.0) as usize;
                 for i in 0..cnt {
                     let s = a + (b - a) * (i as f64 + 0.5) / cnt as f64;
-                    let near_sink = sinks.iter().any(|q| (sd.s_of(*q) - s).abs() < sink_along - EPS && sd.d_of(*q) < sink_across);
-                    if !near_sink && wall_ok(room, j, s, zw, top, fps, true) && !occupied(&devs, &cols, j, s) {
-                        devs.push(Dev { fam: "Socket Outlet", ty: "Double", j, s, z: zw, load: w_double, use_: CircuitUse::Worktop, existing: None, off: 0.0 });
+                    let near_sink = sinks.iter().any(|q| {
+                        (sd.s_of(*q) - s).abs() < sink_along - EPS && sd.d_of(*q) < sink_across
+                    });
+                    if !near_sink
+                        && wall_ok(room, j, s, zw, top, fps, true)
+                        && !occupied(&devs, &cols, j, s)
+                    {
+                        devs.push(Dev {
+                            fam: "Socket Outlet",
+                            ty: "Double",
+                            j,
+                            s,
+                            z: zw,
+                            load: w_double,
+                            use_: CircuitUse::Worktop,
+                            existing: None,
+                            off: 0.0,
+                        });
                     }
                 }
             }
@@ -402,7 +583,10 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
     if room.kind == Bath {
         let zw = n.worktop_h() - drop;
         let touch = rule("services.elec.wall_touch");
-        let (basin_near, basin_far) = (rule("services.elec.basin_near"), rule("services.elec.basin_far"));
+        let (basin_near, basin_far) = (
+            rule("services.elec.basin_near"),
+            rule("services.elec.basin_far"),
+        );
         let wet: Vec<svc::R> = st
             .layout
             .fixtures
@@ -410,7 +594,9 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
             .filter(|f| matches!(f.family, "Bathtub" | "Shower Tray"))
             .filter_map(svc::footprint)
             .collect();
-        'basin: for f in st.layout.fixtures.iter().filter(|f| f.family == "Washbasin" && svc::inside(f.at, &svc::grow(&room.clear, touch))) {
+        'basin: for f in st.layout.fixtures.iter().filter(|f| {
+            f.family == "Washbasin" && svc::inside(f.at, &svc::grow(&room.clear, touch))
+        }) {
             for &j in &usable {
                 let sd = &room.sides[j];
                 if sd.d_of(f.at).abs() > touch {
@@ -420,9 +606,25 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
                 for ds in [basin_near, -basin_near, basin_far, -basin_far] {
                     let s = sb + ds;
                     let q = sd.at(s, 0.0);
-                    let zone2 = wet.iter().any(|w| svc::hit(&svc::grow(w, n.zone2()), &[q.0, q.1, q.0, q.1], 0.0));
-                    if !zone2 && ds.abs() <= n.basin_reach() && wall_ok(room, j, s, zw, top, fps, false) && !occupied(&devs, &cols, j, s) {
-                        devs.push(Dev { fam: "Socket Outlet", ty: "Single", j, s, z: zw, load: w_single, use_: CircuitUse::Wet, existing: None, off: 0.0 });
+                    let zone2 = wet
+                        .iter()
+                        .any(|w| svc::hit(&svc::grow(w, n.zone2()), &[q.0, q.1, q.0, q.1], 0.0));
+                    if !zone2
+                        && ds.abs() <= n.basin_reach()
+                        && wall_ok(room, j, s, zw, top, fps, false)
+                        && !occupied(&devs, &cols, j, s)
+                    {
+                        devs.push(Dev {
+                            fam: "Socket Outlet",
+                            ty: "Single",
+                            j,
+                            s,
+                            z: zw,
+                            load: w_single,
+                            use_: CircuitUse::Wet,
+                            existing: None,
+                            off: 0.0,
+                        });
                         break 'basin;
                     }
                 }
@@ -434,11 +636,19 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
     let mut lux = (0.0, target.unwrap_or(0.0));
     if let Some(e) = target {
         let area = room.area();
-        let ty = if area >= rule("services.elec.big_room_area") { light_l() } else { light_s() };
+        let ty = if area >= rule("services.elec.big_room_area") {
+            light_l()
+        } else {
+            light_s()
+        };
         let (j, (len, depth)) = match spine {
             Some(j) => (j, dims(room, j)),
             None => {
-                let j = if room.clear[2] - room.clear[0] >= room.clear[3] - room.clear[1] { 0 } else { 1 };
+                let j = if room.clear[2] - room.clear[0] >= room.clear[3] - room.clear[1] {
+                    0
+                } else {
+                    1
+                };
                 (j, dims(room, j))
             }
         };
@@ -458,19 +668,35 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
             .iter()
             .filter(|f| matches!(f.family, "Supply Diffuser" | "Exhaust Grille"))
             .filter_map(|f| {
-                let h = if f.ty.starts_with("600") { neck[0] } else if f.ty.starts_with("400") { neck[1] } else if f.ty.starts_with("300") { neck[2] } else { neck[3] };
+                let h = if f.ty.starts_with("600") {
+                    neck[0]
+                } else if f.ty.starts_with("400") {
+                    neck[1]
+                } else if f.ty.starts_with("300") {
+                    neck[2]
+                } else {
+                    neck[3]
+                };
                 Some([f.at.0 - h, f.at.1 - h, f.at.0 + h, f.at.1 + h])
             })
             .collect();
         let lum_clear = rule("services.elec.lum_clear");
         let free = |q: (f64, f64)| {
             let r = ty.3 / 2.0 + lum_clear;
-            !terminals.iter().any(|t| svc::hit(t, &[q.0 - r, q.1 - r, q.0 + r, q.1 + r], 0.0))
+            !terminals
+                .iter()
+                .any(|t| svc::hit(t, &[q.0 - r, q.1 - r, q.0 + r, q.1 + r], 0.0))
         };
         // the drop to a luminaire passes beside the ducts under the carrier
         let passes = |q: (f64, f64)| {
             let r = conduit_s() / 2.0 + svc::gap();
-            !ducts.iter().any(|t| svc::hit(&[t[0], t[1], t[3], t[4]], &[q.0 - r, q.1 - r, q.0 + r, q.1 + r], 0.0))
+            !ducts.iter().any(|t| {
+                svc::hit(
+                    &[t[0], t[1], t[3], t[4]],
+                    &[q.0 - r, q.1 - r, q.0 + r, q.1 + r],
+                    0.0,
+                )
+            })
         };
         let sd = room.sides[j].clone();
         let (na, ni) = match spine {
@@ -480,23 +706,39 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
                 (na, count.div_ceil(na))
             }
         };
-        let (rm_d, rm_s) = (rule("services.elec.row_margin_d"), rule("services.elec.row_margin_s"));
+        let (rm_d, rm_s) = (
+            rule("services.elec.row_margin_d"),
+            rule("services.elec.row_margin_s"),
+        );
         let (dlo, dhi) = (d_ring() + rm_d, depth - d_ring() - rm_d);
         let (slo, shi) = (d_ring() + rm_s, len - d_ring() - rm_s);
         let mut placed = 0usize;
         let lum_shift = rule("services.elec.lum_shift");
         for a in 0..na {
-            let s0 = (len * (a as f64 + 0.5) / na as f64).clamp(slo.min(len / 2.0), shi.max(len / 2.0));
+            let s0 =
+                (len * (a as f64 + 0.5) / na as f64).clamp(slo.min(len / 2.0), shi.max(len / 2.0));
             let mut best: Option<Col> = None;
-            for shift in [0.0, lum_shift, -lum_shift, 2.0 * lum_shift, -2.0 * lum_shift] {
+            for shift in [
+                0.0,
+                lum_shift,
+                -lum_shift,
+                2.0 * lum_shift,
+                -2.0 * lum_shift,
+            ] {
                 let s = s0 + shift;
-                if s < slo.min(len / 2.0) - EPS || s > shi.max(len / 2.0) + EPS || occupied(&devs, &cols, j, s) {
+                if s < slo.min(len / 2.0) - EPS
+                    || s > shi.max(len / 2.0) + EPS
+                    || occupied(&devs, &cols, j, s)
+                {
                     continue;
                 }
                 let ds: Vec<f64> = match spine {
                     Some(_) => vec![depth / 2.0],
                     None => (0..ni)
-                        .map(|r| (depth * (r as f64 + 0.5) / ni as f64).clamp(dlo.min(depth / 2.0), dhi.max(depth / 2.0)))
+                        .map(|r| {
+                            (depth * (r as f64 + 0.5) / ni as f64)
+                                .clamp(dlo.min(depth / 2.0), dhi.max(depth / 2.0))
+                        })
                         .collect(),
                 };
                 // one whose drop meets a duct steps across the room to the nearest clear place
@@ -510,7 +752,11 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
                         .find(|&x| passes(sd.at(s, x)) && free(sd.at(s, x)))
                         .unwrap_or(d)
                 };
-                let ds: Vec<f64> = ds.into_iter().map(step).filter(|&d| free(sd.at(s, d))).collect();
+                let ds: Vec<f64> = ds
+                    .into_iter()
+                    .map(step)
+                    .filter(|&d| free(sd.at(s, d)))
+                    .collect();
                 if best.as_ref().is_none_or(|b| ds.len() > b.ds.len()) {
                     best = Some(Col { j, s, ds, ty });
                 }
@@ -535,14 +781,29 @@ fn plan(spec: &ProjectSpec, p: &GProject, k: usize, room: &Room, f_rel: f64, fps
             for g in sd.gaps.iter().filter(|g| g.door) {
                 for s in [g.s1 + beside, g.s0 - beside] {
                     if wall_ok(room, j, s, zsw, top, fps, false) && !occupied(&devs, &cols, j, s) {
-                        devs.push(Dev { fam: "Light Switch", ty: "One gang", j, s, z: zsw, load: 0.0, use_: CircuitUse::Lighting, existing: None, off: 0.0 });
+                        devs.push(Dev {
+                            fam: "Light Switch",
+                            ty: "One gang",
+                            j,
+                            s,
+                            z: zsw,
+                            load: 0.0,
+                            use_: CircuitUse::Lighting,
+                            existing: None,
+                            off: 0.0,
+                        });
                         break 'door;
                     }
                 }
             }
         }
     }
-    Plan { room: room.clone(), devs, cols, lux }
+    Plan {
+        room: room.clone(),
+        devs,
+        cols,
+        lux,
+    }
 }
 
 /// A board: storey, room, side, along, type.
@@ -558,12 +819,25 @@ struct Board {
 /// room index (in `svc::rooms`) and side.
 /// With `core`, a storey whose walls do not repeat the first storey's takes the fitting spot
 /// of its circulation rooms nearest the shaft: the shaft stubs join boards that do not stack.
-fn floor_boards(p: &GProject, rooms: &[Vec<Room>], fps: &[Vec<svc::R>], core: Option<(f64, f64)>) -> Vec<Vec<Board>> {
+fn floor_boards(
+    p: &GProject,
+    rooms: &[Vec<Room>],
+    fps: &[Vec<svc::R>],
+    core: Option<(f64, f64)>,
+) -> Vec<Vec<Board>> {
     let mut found = vec![];
     let r0 = &rooms[0];
     let cand = |r: &Room| circulation(r.kind) && r.owner == PRole::Public;
-    let (before, after, end) = (rule("services.elec.board_before"), rule("services.elec.board_after"), rule("services.elec.board_end"));
-    let (box_before, box_after, box_depth) = (rule("services.elec.board_box_before"), rule("services.elec.board_box_after"), rule("services.elec.board_box_depth"));
+    let (before, after, end) = (
+        rule("services.elec.board_before"),
+        rule("services.elec.board_after"),
+        rule("services.elec.board_end"),
+    );
+    let (box_before, box_after, box_depth) = (
+        rule("services.elec.board_box_before"),
+        rule("services.elec.board_box_after"),
+        rule("services.elec.board_box_depth"),
+    );
     let free_top = WALL_TOP;
     let board_step = rule("services.elec.board_step");
     let fits_side = |room: &Room, j: usize, s: f64, fp: &[svc::R]| {
@@ -578,7 +852,12 @@ fn floor_boards(p: &GProject, rooms: &[Vec<Room>], fps: &[Vec<svc::R>], core: Op
         !fp.iter().any(|f| svc::hit(f, &b, 0.0))
     };
     let mut order: Vec<&Room> = r0.iter().filter(|r| cand(r)).collect();
-    order.sort_by_key(|r| (r.kind != RoomKind::Corridor && r.kind != RoomKind::Lobby, r.kind == RoomKind::Stair));
+    order.sort_by_key(|r| {
+        (
+            r.kind != RoomKind::Corridor && r.kind != RoomKind::Lobby,
+            r.kind == RoomKind::Stair,
+        )
+    });
     for room in order {
         for j in 0..4 {
             let sd = &room.sides[j];
@@ -586,14 +865,25 @@ fn floor_boards(p: &GProject, rooms: &[Vec<Room>], fps: &[Vec<svc::R>], core: Op
             while s + after < sd.len {
                 if fits_side(room, j, s, &fps[0]) {
                     let w = sd.at(s, 0.0);
-                    let mut boards = vec![Board { room: room.idx, j, s }];
+                    let mut boards = vec![Board {
+                        room: room.idx,
+                        j,
+                        s,
+                    }];
                     for k in 1..p.storeys.len() {
                         let hit = rooms[k].iter().filter(|r| cand(r)).find_map(|r| {
                             (0..4).find_map(|jj| {
                                 let o = &r.sides[jj];
-                                let same = o.horiz == sd.horiz && (o.line - sd.line).abs() < EPS && o.t == sd.t && o.d_of(w).abs() < 1e-6;
+                                let same = o.horiz == sd.horiz
+                                    && (o.line - sd.line).abs() < EPS
+                                    && o.t == sd.t
+                                    && o.d_of(w).abs() < 1e-6;
                                 let ss = o.s_of(w);
-                                (same && fits_side(r, jj, ss, &fps[k])).then_some(Board { room: r.idx, j: jj, s: ss })
+                                (same && fits_side(r, jj, ss, &fps[k])).then_some(Board {
+                                    room: r.idx,
+                                    j: jj,
+                                    s: ss,
+                                })
                             })
                         });
                         let hit = hit.or_else(|| {
@@ -607,7 +897,14 @@ fn floor_boards(p: &GProject, rooms: &[Vec<Room>], fps: &[Vec<svc::R>], core: Op
                                             let q = r.sides[jj].at(ss, 0.0);
                                             let d = (q.0 - c.0).hypot(q.1 - c.1);
                                             if best.as_ref().is_none_or(|b| d < b.0 - EPS) {
-                                                best = Some((d, Board { room: r.idx, j: jj, s: ss }));
+                                                best = Some((
+                                                    d,
+                                                    Board {
+                                                        room: r.idx,
+                                                        j: jj,
+                                                        s: ss,
+                                                    },
+                                                ));
                                             }
                                         }
                                         ss += board_step;
@@ -689,7 +986,11 @@ fn build_room(
     let total: f64 = tees.iter().map(|t| t.load).sum();
     let carrier = |at: f64| carrier_xy(room, spine, at, dr);
     // the upstream point: the feed (the first tee), else the riser or the board
-    let p_at = tees.iter().find(|t| matches!(t.kind, TeeKind::Riser)).or_else(|| tees.iter().find(|t| matches!(t.kind, TeeKind::Board))).map(|t| t.at);
+    let p_at = tees
+        .iter()
+        .find(|t| matches!(t.kind, TeeKind::Riser))
+        .or_else(|| tees.iter().find(|t| matches!(t.kind, TeeKind::Board)))
+        .map(|t| t.at);
     let origin = match (feed_from, p_at) {
         (Some(_), _) => tees.first().map_or(0.0, |t| t.at),
         (None, Some(a)) => a,
@@ -707,7 +1008,10 @@ fn build_room(
     };
     let mut arms: [Vec<(f64, &Tee)>; 2] = [vec![], vec![]];
     for t in tees.iter().skip(usize::from(feed_from.is_some())) {
-        if matches!(t.kind, TeeKind::Riser | TeeKind::Board) && feed_from.is_none() && (t.at - origin).abs() < 1e-9 {
+        if matches!(t.kind, TeeKind::Riser | TeeKind::Board)
+            && feed_from.is_none()
+            && (t.at - origin).abs() < 1e-9
+        {
             continue;
         }
         let (d, side) = if spine.is_some() {
@@ -742,7 +1046,9 @@ fn build_room(
         arm.sort_by(|a, b| a.0.total_cmp(&b.0));
         let at = |d: f64| carrier(pos(d, side));
         let n = arm.len();
-        let Some(end) = hang(room, pl, spine, arm[n - 1].1.kind, k) else { continue };
+        let Some(end) = hang(room, pl, spine, arm[n - 1].1.kind, k) else {
+            continue;
+        };
         let prev = (n >= 2).then(|| (arm[n - 2].0, arm[n - 2].1.kind));
         let d_pp = if n >= 3 { arm[n - 3].0 } else { 0.0 };
         let floor = prev.map_or(0.0, |p| p.0);
@@ -772,7 +1078,13 @@ fn build_room(
         }
         let end = arm.last().map_or(0.0, |a| a.0);
         // stretches between tees carry the load beyond them; a section holds until it changes
-        let sec = |load: f64| if spine.is_some() { (tray().0, Some(tray().1)) } else { section_for(load) };
+        let sec = |load: f64| {
+            if spine.is_some() {
+                (tray().0, Some(tray().1))
+            } else {
+                section_for(load)
+            }
+        };
         let mut pieces: Vec<(f64, f64, f64)> = vec![];
         let mut beyond: f64 = arm.iter().map(|a| a.1.load).sum();
         let mut from = 0.0;
@@ -803,12 +1115,26 @@ fn build_room(
                 let d = &pl.devs[i];
                 let sd = &room.sides[d.j];
                 let w = sd.at(d.s, d.off);
-                let pz = e + d.z + if d.existing.is_some() { rule("services.elec.appliance_drop") } else { rule("services.elec.plate_drop") };
+                let pz = e
+                    + d.z
+                    + if d.existing.is_some() {
+                        rule("services.elec.appliance_drop")
+                    } else {
+                        rule("services.elec.plate_drop")
+                    };
                 let pts = vec![v3(a.0, a.1, z), v3(w.0, w.1, z), v3(w.0, w.1, pz)];
                 runs.push(run_for(k, d.load, pts));
                 ports.push((
                     i,
-                    SvcPort { name: "Power", sys: SvcSys::Power, at: (w.0, w.1, pz), dir: (0.0, 0.0, 0.0), size: conduit_s(), flow: d.load, source: false },
+                    SvcPort {
+                        name: "Power",
+                        sys: SvcSys::Power,
+                        at: (w.0, w.1, pz),
+                        dir: (0.0, 0.0, 0.0),
+                        size: conduit_s(),
+                        flow: d.load,
+                        source: false,
+                    },
                     None,
                 ));
             }
@@ -828,11 +1154,23 @@ fn build_room(
                 for (r, &d) in c.ds.iter().enumerate() {
                     let q = sd.at(c.s, d);
                     if r + 1 < n_ds {
-                        runs.push(svc::conduit_run(k, conduit_s(), vec![v3(q.0, q.1, z), v3(q.0, q.1, zf)]));
+                        runs.push(svc::conduit_run(
+                            k,
+                            conduit_s(),
+                            vec![v3(q.0, q.1, z), v3(q.0, q.1, zf)],
+                        ));
                     }
                     ports.push((
                         i,
-                        SvcPort { name: "Power", sys: SvcSys::Power, at: (q.0, q.1, zf), dir: (0.0, 0.0, 1.0), size: conduit_s(), flow: c.ty.2, source: false },
+                        SvcPort {
+                            name: "Power",
+                            sys: SvcSys::Power,
+                            at: (q.0, q.1, zf),
+                            dir: (0.0, 0.0, 1.0),
+                            size: conduit_s(),
+                            flow: c.ty.2,
+                            source: false,
+                        },
                         Some(r),
                     ));
                 }
@@ -848,22 +1186,45 @@ fn build_room(
 pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
     let n_st = p.storeys.len();
     let rooms: Vec<Vec<Room>> = p.storeys.iter().map(svc::rooms).collect();
-    let fps: Vec<Vec<svc::R>> = p.storeys.iter().map(|s| footprints(&s.layout.fixtures)).collect();
-    let ducts: Vec<[f64; 6]> = svc::obstacles(p).into_iter().filter(|o| matches!(o.1, "duct" | "air terminal neck")).map(|o| o.0).collect();
+    let fps: Vec<Vec<svc::R>> = p
+        .storeys
+        .iter()
+        .map(|s| footprints(&s.layout.fixtures))
+        .collect();
+    let ducts: Vec<[f64; 6]> = svc::obstacles(p)
+        .into_iter()
+        .filter(|o| matches!(o.1, "duct" | "air terminal neck"))
+        .map(|o| o.0)
+        .collect();
     // a unit board stands on no wall a shaft covers
-    let shafts: Vec<[f64; 6]> = svc::obstacles(p).into_iter().filter(|o| o.1.starts_with("shaft")).map(|o| o.0).collect();
+    let shafts: Vec<[f64; 6]> = svc::obstacles(p)
+        .into_iter()
+        .filter(|o| o.1.starts_with("shaft"))
+        .map(|o| o.0)
+        .collect();
     let zc: Vec<f64> = (0..n_st)
         .map(|k| {
             // layers on: the tray stands in its own band, whatever the ceiling does
             // depth capped at void - min drop: the ring keeps room for the luminaire drops
             match svc::layer(p.storeys[k].height, "tray") {
                 Some(z) => p.storeys[k].elevation + z.max(svc::ceiling(p, k) + lum_drop_min()),
-                None => over_ducts(p, &ducts, k, p.storeys[k].elevation + svc::ceiling(p, k) + over()),
+                None => over_ducts(
+                    p,
+                    &ducts,
+                    k,
+                    p.storeys[k].elevation + svc::ceiling(p, k) + over(),
+                ),
             }
         })
         .collect();
     let over: Vec<Vec<[f64; 6]>> = (0..n_st)
-        .map(|k| ducts.iter().filter(|d| d[5] > p.storeys[k].elevation + svc::ceiling(p, k) && d[2] < zc[k]).copied().collect())
+        .map(|k| {
+            ducts
+                .iter()
+                .filter(|d| d[5] > p.storeys[k].elevation + svc::ceiling(p, k) && d[2] < zc[k])
+                .copied()
+                .collect()
+        })
         .collect();
     let mut space = Space::new(p);
     let mut runs: Vec<GRun> = vec![];
@@ -885,8 +1246,13 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
     // the riser stands this far along the spine from the board, m; never closer than the tee the
     // riser makes on an upper floor and the conduit bending down into the board
     let riser_off = {
-        let (t, d) = (svc::tray_run(0, tray().0, tray().1, vec![]), svc::conduit_run(0, rule("services.elec.board_drop"), vec![]));
-        let need = ddc_geom::mep::junction_leg(&t.section) + svc::bend_max(&d) + ddc_geom::mep::transition_length(&d.section, &t.section);
+        let (t, d) = (
+            svc::tray_run(0, tray().0, tray().1, vec![]),
+            svc::conduit_run(0, rule("services.elec.board_drop"), vec![]),
+        );
+        let need = ddc_geom::mep::junction_leg(&t.section)
+            + svc::bend_max(&d)
+            + ddc_geom::mep::transition_length(&d.section, &t.section);
         rule("services.elec.riser_off").max(need)
     };
     // the riser first: it must fit through every storey; the first board stretch it fits beside
@@ -915,12 +1281,27 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         let riser_xy = core_xy.unwrap_or_else(|| riser_at(&floor));
         if n_st > 1 {
             let mut riser: Vec<GRun> = (0..n_st - 1)
-                .map(|k| svc::tray_run(k, tray().0, tray().1, vec![v3(riser_xy.0, riser_xy.1, zc[k]), v3(riser_xy.0, riser_xy.1, zc[k + 1])]))
+                .map(|k| {
+                    svc::tray_run(
+                        k,
+                        tray().0,
+                        tray().1,
+                        vec![
+                            v3(riser_xy.0, riser_xy.1, zc[k]),
+                            v3(riser_xy.0, riser_xy.1, zc[k + 1]),
+                        ],
+                    )
+                })
                 .collect();
             if core_xy.is_some() {
                 for k in 0..n_st {
                     let q = spine_at(&floor, k);
-                    riser.push(svc::tray_run(k, tray().0, tray().1, vec![v3(q.0, q.1, zc[k]), v3(riser_xy.0, riser_xy.1, zc[k])]));
+                    riser.push(svc::tray_run(
+                        k,
+                        tray().0,
+                        tray().1,
+                        vec![v3(q.0, q.1, zc[k]), v3(riser_xy.0, riser_xy.1, zc[k])],
+                    ));
                 }
             }
             if !space.try_add(&riser, svc::gap()) {
@@ -948,7 +1329,16 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
     // storeys whose board room was built: the riser and its stubs serve only those
     let mut board_ok = vec![false; n_st];
     while k < n_st {
-        let undo = (space.mark(), runs.len(), dropped.len(), links.len(), served.len(), board_fx.len(), unserved, lux_short);
+        let undo = (
+            space.mark(),
+            runs.len(),
+            dropped.len(),
+            links.len(),
+            served.len(),
+            board_fx.len(),
+            unserved,
+            lux_short,
+        );
         let mut failed: Vec<(usize, Feed)> = vec![];
         let st = &p.storeys[k];
         let e = st.elevation;
@@ -964,17 +1354,33 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         // ring offset per room: a ring that meets a shaft, a duct or an air terminal steps off
         let mut co: Vec<f64> = vec![d_ring(); rs.len()];
         co[board_room] = d_spine();
-        let (co_step, co_tries) = (rule("services.elec.ring_shift"), rule("services.elec.ring_tries") as usize);
+        let (co_step, co_tries) = (
+            rule("services.elec.ring_shift"),
+            rule("services.elec.ring_tries") as usize,
+        );
         // tree by breadth from the board room; a feed square across a shared wall
         let mut feed: Vec<Option<Feed>> = vec![None; rs.len()];
         let mut seen = vec![false; rs.len()];
         seen[board_room] = true;
         let mut q = VecDeque::from([board_room]);
         let mut order = vec![];
-        let apt_has_hall = |a: u32| rs.iter().any(|r| r.owner == PRole::Apartment(a) && r.kind == RoomKind::Hall);
+        let apt_has_hall = |a: u32| {
+            rs.iter()
+                .any(|r| r.owner == PRole::Apartment(a) && r.kind == RoomKind::Hall)
+        };
         // plans need the spine side: circulation children take theirs from the shared wall
         let mut plans: Vec<Option<Plan>> = vec![None; rs.len()];
-        plans[board_room] = Some(plan(spec, p, k, &rs[board_room], f_rel, &fps[k], spine[board_room], &[(fb.j, fb.s), (fb.j, fb.s + riser_off)], &over[k]));
+        plans[board_room] = Some(plan(
+            spec,
+            p,
+            k,
+            &rs[board_room],
+            f_rel,
+            &fps[k],
+            spine[board_room],
+            &[(fb.j, fb.s), (fb.j, fb.s + riser_off)],
+            &over[k],
+        ));
         let mut taken: Vec<Vec<(usize, f64)>> = vec![vec![]; rs.len()];
         let note = |pl: &Plan, taken: &mut Vec<(usize, f64)>| {
             for d in &pl.devs {
@@ -990,7 +1396,10 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         taken[board_room].push((fb.j, fb.s));
         taken[board_room].push((fb.j, fb.s + riser_off));
         // a tee on a spine this far from its ends; candidate feed spots step this far from the middle
-        let (spine_margin, feed_step) = (rule("services.elec.spine_margin"), rule("services.elec.feed_step"));
+        let (spine_margin, feed_step) = (
+            rule("services.elec.spine_margin"),
+            rule("services.elec.feed_step"),
+        );
         while let Some(u) = q.pop_front() {
             order.push(u);
             let ru = &rs[u];
@@ -1022,14 +1431,25 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     }
                     for cj in 0..4 {
                         let b = &rv.sides[cj];
-                        if a.horiz != b.horiz || (a.line - b.line).abs() > EPS || a.t.0 * b.t.0 + a.t.1 * b.t.1 > -0.5 {
+                        if a.horiz != b.horiz
+                            || (a.line - b.line).abs() > EPS
+                            || a.t.0 * b.t.0 + a.t.1 * b.t.1 > -0.5
+                        {
                             continue;
                         }
                         let child_spine = circulation(rv.kind);
                         // a ring tee keeps its leg and the corner elbow from the ring's corner
                         let a_end = co[u] + ring_corner_leg(k, 0.0);
-                        let (alo, ahi) = if spine[u].is_some() { (spine_margin, a.len - spine_margin) } else { (a_end, a.len - a_end) };
-                        let (blo, bhi) = if child_spine { (spine_margin, b.len - spine_margin) } else { (d_ring() + spacing(), b.len - d_ring() - spacing()) };
+                        let (alo, ahi) = if spine[u].is_some() {
+                            (spine_margin, a.len - spine_margin)
+                        } else {
+                            (a_end, a.len - a_end)
+                        };
+                        let (blo, bhi) = if child_spine {
+                            (spine_margin, b.len - spine_margin)
+                        } else {
+                            (d_ring() + spacing(), b.len - d_ring() - spacing())
+                        };
                         // a wall too short for the ring's margins takes its feed where a ring nearer the
                         // walls can tee it, else at its middle
                         let near = d_spine() + ring_corner_leg(k, 0.0);
@@ -1072,13 +1492,28 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                                 continue;
                             }
                             // the feed across the wall clear of shafts, ducts and pipes
-                            let from = carrier_xy(ru, spine[u], carrier_at(ru, spine[u], pj_c, ps, co[u]), co[u]);
+                            let from = carrier_xy(
+                                ru,
+                                spine[u],
+                                carrier_at(ru, spine[u], pj_c, ps, co[u]),
+                                co[u],
+                            );
                             let v_spine = circulation(rv.kind).then_some(cj);
                             let dv = if v_spine.is_some() { d_spine() } else { co[v] };
-                            let to = carrier_xy(rv, v_spine, carrier_at(rv, v_spine, cj, cs, dv), dv);
-                            let probe = run_for(k, 0.0, vec![v3(from.0, from.1, z), v3(to.0, to.1, z)]);
-                            if !crowded(ru, spine[u], &taken[u], pj_c, ps) && space.fits(&probe, svc::gap()) {
-                                found = Some(Feed { parent: u, pj: pj_c, ps, cj, cs });
+                            let to =
+                                carrier_xy(rv, v_spine, carrier_at(rv, v_spine, cj, cs, dv), dv);
+                            let probe =
+                                run_for(k, 0.0, vec![v3(from.0, from.1, z), v3(to.0, to.1, z)]);
+                            if !crowded(ru, spine[u], &taken[u], pj_c, ps)
+                                && space.fits(&probe, svc::gap())
+                            {
+                                found = Some(Feed {
+                                    parent: u,
+                                    pj: pj_c,
+                                    ps,
+                                    cj,
+                                    cs,
+                                });
                                 break 'pair;
                             }
                         }
@@ -1091,11 +1526,16 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     } else {
                         // the ring of a narrow room comes nearer its walls so the feed tee keeps its legs
                         let (len, leg) = (rv.sides[f.cj].len, ring_corner_leg(k, 0.0));
-                        co[v] = (f.cs - leg).min(len - f.cs - leg).min(d_ring()).max(d_spine());
+                        co[v] = (f.cs - leg)
+                            .min(len - f.cs - leg)
+                            .min(d_ring())
+                            .max(d_spine());
                     }
                     taken[u].push((f.pj, f.ps));
                     taken[v].push((f.cj, f.cs));
-                    let pl = plan(spec, p, k, rv, f_rel, &fps[k], spine[v], &taken[v], &over[k]);
+                    let pl = plan(
+                        spec, p, k, rv, f_rel, &fps[k], spine[v], &taken[v], &over[k],
+                    );
                     note(&pl, &mut taken[v]);
                     plans[v] = Some(pl);
                     feed[v] = Some(f);
@@ -1104,23 +1544,42 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
             }
         }
         // board drop: top of the board above its bottom, conduit diameter; fix attempts per room
-        let (board_top, board_drop) = (rule("services.elec.board_top"), rule("services.elec.board_drop"));
+        let (board_top, board_drop) = (
+            rule("services.elec.board_top"),
+            rule("services.elec.board_drop"),
+        );
         // under a low ceiling the board comes down: its top below the ceiling face and the drop
         // to it long enough for the tee off the carrier and the bend
         let bz = {
-            let (t, d) = (svc::tray_run(0, tray().0, tray().1, vec![]), svc::conduit_run(0, board_drop, vec![]));
-            let need = ddc_geom::mep::junction_leg(&t.section) + svc::bend_max(&t).max(svc::bend_max(&d) + ddc_geom::mep::transition_length(&d.section, &t.section)) + EPS;
+            let (t, d) = (
+                svc::tray_run(0, tray().0, tray().1, vec![]),
+                svc::conduit_run(0, board_drop, vec![]),
+            );
+            let need = ddc_geom::mep::junction_leg(&t.section)
+                + svc::bend_max(&t).max(
+                    svc::bend_max(&d) + ddc_geom::mep::transition_length(&d.section, &t.section),
+                )
+                + EPS;
             ((board_z() + board_top).min(z - e - need).min(f_rel) - board_top).max(0.0)
         };
         let attempts = rule("services.elec.attempts") as usize;
         // unit boards in the apartment halls, on the spine side beside the entrance feed
         let mut unit_at: Vec<Option<f64>> = vec![None; rs.len()];
         if spec.services.boards == Boards::Unit && spec.traits.flats {
-            let (ub_margin, ub_step) = (rule("services.elec.unit_board_margin"), rule("services.elec.unit_board_step"));
-            let (ub_before, ub_after, ub_depth) = (rule("services.elec.board_box_before"), rule("services.elec.unit_box_after"), rule("services.elec.board_box_depth"));
+            let (ub_margin, ub_step) = (
+                rule("services.elec.unit_board_margin"),
+                rule("services.elec.unit_board_step"),
+            );
+            let (ub_before, ub_after, ub_depth) = (
+                rule("services.elec.board_box_before"),
+                rule("services.elec.unit_box_after"),
+                rule("services.elec.board_box_depth"),
+            );
             let (ub_clear, ub_top) = (rule("services.elec.unit_clear_half"), WALL_TOP);
             for &v in &order {
-                let (Some(j), PRole::Apartment(_)) = (spine[v], rs[v].owner) else { continue };
+                let (Some(j), PRole::Apartment(_)) = (spine[v], rs[v].owner) else {
+                    continue;
+                };
                 if rs[v].kind != RoomKind::Hall {
                     continue;
                 }
@@ -1128,8 +1587,17 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 let mut s = ub_margin;
                 while s < sd.len - ub_margin {
                     let b = svc::bbox(&[sd.at(s - ub_before, 0.0), sd.at(s + ub_after, ub_depth)]);
-                    let shafted = shafts.iter().any(|o| o[0] < b[2] && o[3] > b[0] && o[1] < b[3] && o[4] > b[1]);
-                    if sd.half > 0.0 && !shafted && sd.free(s - ub_clear, s + ub_clear, 0.0, 0.0, ub_top) && !fps[k].iter().any(|f| svc::hit(f, &b, 0.0)) && !taken[v].iter().any(|t| t.0 == j && (t.1 - s).abs() < spacing()) {
+                    let shafted = shafts
+                        .iter()
+                        .any(|o| o[0] < b[2] && o[3] > b[0] && o[1] < b[3] && o[4] > b[1]);
+                    if sd.half > 0.0
+                        && !shafted
+                        && sd.free(s - ub_clear, s + ub_clear, 0.0, 0.0, ub_top)
+                        && !fps[k].iter().any(|f| svc::hit(f, &b, 0.0))
+                        && !taken[v]
+                            .iter()
+                            .any(|t| t.0 == j && (t.1 - s).abs() < spacing())
+                    {
                         unit_at[v] = Some(s);
                         taken[v].push((j, s));
                         break;
@@ -1149,10 +1617,22 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         let mut zone_tried: Vec<Vec<f64>> = vec![vec![]; rs.len()];
         if spec.services.boards == Boards::Unit && !residential(spec) {
             let reach = rule("services.elec.zone_reach");
-            let (ub_margin, ub_step) = (rule("services.elec.unit_board_margin"), rule("services.elec.unit_board_step"));
-            let (ub_before, ub_after, ub_depth) = (rule("services.elec.board_box_before"), rule("services.elec.unit_box_after"), rule("services.elec.board_box_depth"));
+            let (ub_margin, ub_step) = (
+                rule("services.elec.unit_board_margin"),
+                rule("services.elec.unit_board_step"),
+            );
+            let (ub_before, ub_after, ub_depth) = (
+                rule("services.elec.board_box_before"),
+                rule("services.elec.unit_box_after"),
+                rule("services.elec.board_box_depth"),
+            );
             let (ub_clear, ub_top) = (rule("services.elec.unit_clear_half"), WALL_TOP);
-            let mid = |r: &Room| ((r.clear[0] + r.clear[2]) / 2.0, (r.clear[1] + r.clear[3]) / 2.0);
+            let mid = |r: &Room| {
+                (
+                    (r.clear[0] + r.clear[2]) / 2.0,
+                    (r.clear[1] + r.clear[3]) / 2.0,
+                )
+            };
             let man = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() + (a.1 - b.1).abs();
             let floor_at = rs[board_room].sides[fb.j].at(fb.s, 0.0);
             let mut zone_at: Vec<Option<(f64, f64)>> = vec![None; rs.len()];
@@ -1177,19 +1657,38 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 }
                 let mut u = Some(v);
                 while let Some(w) = u {
-                    if spine[w].is_some() && matches!(rs[w].kind, RoomKind::Corridor | RoomKind::Lobby | RoomKind::Hall) {
+                    if spine[w].is_some()
+                        && matches!(
+                            rs[w].kind,
+                            RoomKind::Corridor | RoomKind::Lobby | RoomKind::Hall
+                        )
+                    {
                         break;
                     }
                     u = feed[w].as_ref().map(|f| f.parent);
                 }
-                let (Some(w), Some(j)) = (u.filter(|w| zone_at[*w].is_none()), u.and_then(|w| spine[w])) else { continue };
+                let (Some(w), Some(j)) = (
+                    u.filter(|w| zone_at[*w].is_none()),
+                    u.and_then(|w| spine[w]),
+                ) else {
+                    continue;
+                };
                 let (sd, m) = (&rs[w].sides[j], mid(&rs[v]));
                 let mut spots: Vec<(f64, f64)> = vec![];
                 let mut s = ub_margin;
                 while s < sd.len - ub_margin {
                     let b = svc::bbox(&[sd.at(s - ub_before, 0.0), sd.at(s + ub_after, ub_depth)]);
-                    let shafted = shafts.iter().any(|o| o[0] < b[2] && o[3] > b[0] && o[1] < b[3] && o[4] > b[1]);
-                    if sd.half > 0.0 && !shafted && sd.free(s - ub_clear, s + ub_clear, 0.0, 0.0, ub_top) && !fps[k].iter().any(|f| svc::hit(f, &b, 0.0)) && !taken[w].iter().any(|t| t.0 == j && (t.1 - s).abs() < spacing()) {
+                    let shafted = shafts
+                        .iter()
+                        .any(|o| o[0] < b[2] && o[3] > b[0] && o[1] < b[3] && o[4] > b[1]);
+                    if sd.half > 0.0
+                        && !shafted
+                        && sd.free(s - ub_clear, s + ub_clear, 0.0, 0.0, ub_top)
+                        && !fps[k].iter().any(|f| svc::hit(f, &b, 0.0))
+                        && !taken[w]
+                            .iter()
+                            .any(|t| t.0 == j && (t.1 - s).abs() < spacing())
+                    {
                         spots.push((s, man(sd.at(s, 0.0), m)));
                     }
                     s += ub_step;
@@ -1210,7 +1709,10 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
             }
         }
         // subtree loads, leaves first
-        let mut sub: Vec<f64> = plans.iter().map(|p| p.as_ref().map_or(0.0, Plan::load)).collect();
+        let mut sub: Vec<f64> = plans
+            .iter()
+            .map(|p| p.as_ref().map_or(0.0, Plan::load))
+            .collect();
         for &v in order.iter().rev() {
             if let Some(f) = feed[v] {
                 sub[f.parent] += sub[v];
@@ -1225,7 +1727,9 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 unserved += 1;
                 continue;
             }
-            let Some(mut pl) = plans[v].clone() else { continue };
+            let Some(mut pl) = plans[v].clone() else {
+                continue;
+            };
             let (pl0, told) = (pl.clone(), dropped.len());
             let (mut shift, mut split): (usize, usize) = (0, 0);
             let co_v0 = co[v];
@@ -1238,41 +1742,87 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 let child_tees: Vec<Tee> = order
                     .iter()
                     .filter_map(|&c| feed[c].filter(|f| f.parent == v).map(|f| (c, f)))
-                    .map(|(c, f)| Tee { at: carrier_at(&rs[v], spine[v], f.pj, f.ps, co[v]), load: sub[c], kind: TeeKind::Child })
+                    .map(|(c, f)| Tee {
+                        at: carrier_at(&rs[v], spine[v], f.pj, f.ps, co[v]),
+                        load: sub[c],
+                        kind: TeeKind::Child,
+                    })
                     .collect();
-                let corner_leg = ring_corner_leg(k, pl.load() + child_tees.iter().map(|t| t.load).sum::<f64>());
+                let corner_leg = ring_corner_leg(
+                    k,
+                    pl.load() + child_tees.iter().map(|t| t.load).sum::<f64>(),
+                );
                 let mut tees: Vec<Tee> = vec![];
                 // the feed starts where the parent's carrier tees it, also where a ring's corner
                 // clamps the tee off the side
                 let feed_from = feed[v].map(|f| {
                     let (pr, ps) = (&rs[f.parent], spine[f.parent]);
-                    let q = carrier_xy(pr, ps, carrier_at(pr, ps, f.pj, f.ps, co[f.parent]), co[f.parent]);
+                    let q = carrier_xy(
+                        pr,
+                        ps,
+                        carrier_at(pr, ps, f.pj, f.ps, co[f.parent]),
+                        co[f.parent],
+                    );
                     v3(q.0, q.1, z)
                 });
                 if let Some(f) = feed[v] {
-                    tees.push(Tee { at: carrier_at(&rs[v], spine[v], f.cj, f.cs, co[v]), load: 0.0, kind: TeeKind::Feed });
+                    tees.push(Tee {
+                        at: carrier_at(&rs[v], spine[v], f.cj, f.cs, co[v]),
+                        load: 0.0,
+                        kind: TeeKind::Feed,
+                    });
                 }
                 if v == board_room {
                     if n_st > 1 {
-                        tees.push(Tee { at: fb.s + riser_off, load: 0.0, kind: TeeKind::Riser });
+                        tees.push(Tee {
+                            at: fb.s + riser_off,
+                            load: 0.0,
+                            kind: TeeKind::Riser,
+                        });
                     }
-                    tees.push(Tee { at: fb.s, load: 0.0, kind: TeeKind::Board });
+                    tees.push(Tee {
+                        at: fb.s,
+                        load: 0.0,
+                        kind: TeeKind::Board,
+                    });
                 }
                 if let Some(s) = unit_at[v] {
-                    tees.push(Tee { at: s, load: 0.0, kind: TeeKind::Board });
+                    tees.push(Tee {
+                        at: s,
+                        load: 0.0,
+                        kind: TeeKind::Board,
+                    });
                 }
                 for (i, d) in pl.devs.iter().enumerate() {
                     let at = match spine[v] {
                         Some(sj) => rs[v].sides[sj].s_of(rs[v].sides[d.j].at(d.s, d.off)),
-                        None => carrier_at(&rs[v], None, d.j, ring_tee(&rs[v], d, corner_leg, co[v]), co[v]),
+                        None => carrier_at(
+                            &rs[v],
+                            None,
+                            d.j,
+                            ring_tee(&rs[v], d, corner_leg, co[v]),
+                            co[v],
+                        ),
                     };
-                    tees.push(Tee { at, load: d.load, kind: TeeKind::Dev(i) });
+                    tees.push(Tee {
+                        at,
+                        load: d.load,
+                        kind: TeeKind::Dev(i),
+                    });
                 }
                 for (i, c) in pl.cols.iter().enumerate() {
-                    tees.push(Tee { at: carrier_at(&rs[v], spine[v], c.j, c.s, co[v]), load: c.ds.len() as f64 * c.ty.2, kind: TeeKind::Col(i) });
+                    tees.push(Tee {
+                        at: carrier_at(&rs[v], spine[v], c.j, c.s, co[v]),
+                        load: c.ds.len() as f64 * c.ty.2,
+                        kind: TeeKind::Col(i),
+                    });
                 }
                 tees.extend(child_tees.iter().cloned());
-                let opens = if spine[v].is_none() { ring_opens(&rs[v], co[v], &tees) } else { vec![] };
+                let opens = if spine[v].is_none() {
+                    ring_opens(&rs[v], co[v], &tees)
+                } else {
+                    vec![]
+                };
                 let open = split.checked_sub(1).and_then(|i| opens.get(i).copied());
                 let mut b = build_room(k, &pl, spine[v], &tees, feed_from, z, zf, e, co[v], open);
                 // board drops and the riser hang on the board room's spine
@@ -1280,36 +1830,76 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     let sd = &rs[v].sides[fb.j];
                     let w = sd.at(fb.s, d_spine());
                     let pz = e + bz + board_top;
-                    let r = if k == 0 { svc::tray_run(k, tray().0, tray().1, vec![v3(w.0, w.1, z), v3(w.0, w.1, pz)]) } else { svc::conduit_run(k, board_drop, vec![v3(w.0, w.1, z), v3(w.0, w.1, pz)]) };
+                    let r = if k == 0 {
+                        svc::tray_run(
+                            k,
+                            tray().0,
+                            tray().1,
+                            vec![v3(w.0, w.1, z), v3(w.0, w.1, pz)],
+                        )
+                    } else {
+                        svc::conduit_run(k, board_drop, vec![v3(w.0, w.1, z), v3(w.0, w.1, pz)])
+                    };
                     b.runs.push(r);
                 }
                 if let (Some(s), Some(j)) = (unit_at[v], spine[v]) {
                     // a spine stepped off its wall reaches back to the board on the wall
                     let (a, w) = (rs[v].sides[j].at(s, co[v]), rs[v].sides[j].at(s, d_spine()));
-                    let mut pts = vec![v3(a.0, a.1, z), v3(w.0, w.1, z), v3(w.0, w.1, e + bz + board_top)];
+                    let mut pts = vec![
+                        v3(a.0, a.1, z),
+                        v3(w.0, w.1, z),
+                        v3(w.0, w.1, e + bz + board_top),
+                    ];
                     if co[v] <= d_spine() + EPS {
                         pts.remove(1);
                     }
                     b.runs.push(svc::conduit_run(k, board_drop, pts));
                 }
                 // route faults found alone: drop the device or row nearest to each
-                let mut pseudo: Vec<V3> = b.ports.iter().map(|x| v3(x.1.at.0, x.1.at.1, x.1.at.2)).collect();
+                let mut pseudo: Vec<V3> = b
+                    .ports
+                    .iter()
+                    .map(|x| v3(x.1.at.0, x.1.at.1, x.1.at.2))
+                    .collect();
                 if let Some(f) = feed_from {
                     pseudo.push(f);
                 }
                 // the children's feeds are built with the children; their starts take the fittings
                 // where they tee on here, so they stand in, open at the child's carrier
                 let mut stubs: Vec<GRun> = vec![];
-                for (c, f) in order.iter().filter_map(|&c| feed[c].filter(|f| f.parent == v).map(|f| (c, f))) {
-                    let from = carrier_xy(&rs[v], spine[v], carrier_at(&rs[v], spine[v], f.pj, f.ps, co[v]), co[v]);
-                    let to = carrier_xy(&rs[c], spine[c], carrier_at(&rs[c], spine[c], f.cj, f.cs, co[c]), co[c]);
-                    stubs.push(run_for(k, sub[c], vec![v3(from.0, from.1, z), v3(to.0, to.1, z)]));
+                for (c, f) in order
+                    .iter()
+                    .filter_map(|&c| feed[c].filter(|f| f.parent == v).map(|f| (c, f)))
+                {
+                    let from = carrier_xy(
+                        &rs[v],
+                        spine[v],
+                        carrier_at(&rs[v], spine[v], f.pj, f.ps, co[v]),
+                        co[v],
+                    );
+                    let to = carrier_xy(
+                        &rs[c],
+                        spine[c],
+                        carrier_at(&rs[c], spine[c], f.cj, f.cs, co[c]),
+                        co[c],
+                    );
+                    stubs.push(run_for(
+                        k,
+                        sub[c],
+                        vec![v3(from.0, from.1, z), v3(to.0, to.1, z)],
+                    ));
                     pseudo.push(v3(to.0, to.1, z));
                 }
                 // the parent's carrier where the feed tees on, open at its other ends
                 let parent_here: Vec<GRun> = feed_from
                     .zip(feed[v])
-                    .map(|(q, f)| room_runs[f.parent].iter().filter(|r| passes(r, q)).cloned().collect())
+                    .map(|(q, f)| {
+                        room_runs[f.parent]
+                            .iter()
+                            .filter(|r| passes(r, q))
+                            .cloned()
+                            .collect()
+                    })
                     .unwrap_or_default();
                 for r in &parent_here {
                     for e in [r.points.first(), r.points.last()].into_iter().flatten() {
@@ -1320,7 +1910,8 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     let w = rs[v].sides[fb.j].at(fb.s, d_spine());
                     pseudo.push(v3(w.0, w.1, e + bz + board_top));
                     if n_st > 1 {
-                        let q = core_xy.unwrap_or_else(|| rs[v].sides[fb.j].at(fb.s + riser_off, d_spine()));
+                        let q = core_xy
+                            .unwrap_or_else(|| rs[v].sides[fb.j].at(fb.s + riser_off, d_spine()));
                         if k > 0 {
                             pseudo.push(v3(q.0, q.1, zc[k - 1]));
                         }
@@ -1340,22 +1931,47 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     let mut rr = vec![];
                     if let Some(c) = core_xy {
                         // the stub from the spine to the shaft, the riser pieces in the shaft
-                        rr.push(svc::tray_run(k, tray().0, tray().1, vec![v3(q.0, q.1, z), v3(c.0, c.1, z)]));
+                        rr.push(svc::tray_run(
+                            k,
+                            tray().0,
+                            tray().1,
+                            vec![v3(q.0, q.1, z), v3(c.0, c.1, z)],
+                        ));
                         if k > 0 {
-                            rr.push(svc::tray_run(k, tray().0, tray().1, vec![v3(c.0, c.1, zc[k - 1]), v3(c.0, c.1, z)]));
+                            rr.push(svc::tray_run(
+                                k,
+                                tray().0,
+                                tray().1,
+                                vec![v3(c.0, c.1, zc[k - 1]), v3(c.0, c.1, z)],
+                            ));
                         }
                         if k + 1 < n_st {
-                            rr.push(svc::tray_run(k, tray().0, tray().1, vec![v3(c.0, c.1, z), v3(c.0, c.1, zc[k + 1])]));
+                            rr.push(svc::tray_run(
+                                k,
+                                tray().0,
+                                tray().1,
+                                vec![v3(c.0, c.1, z), v3(c.0, c.1, zc[k + 1])],
+                            ));
                         }
                         rr
                     } else {
-                    if k > 0 {
-                        rr.push(svc::tray_run(k, tray().0, tray().1, vec![v3(q.0, q.1, zc[k - 1]), v3(q.0, q.1, z)]));
-                    }
-                    if k + 1 < n_st {
-                        rr.push(svc::tray_run(k, tray().0, tray().1, vec![v3(q.0, q.1, z), v3(q.0, q.1, zc[k + 1])]));
-                    }
-                    rr
+                        if k > 0 {
+                            rr.push(svc::tray_run(
+                                k,
+                                tray().0,
+                                tray().1,
+                                vec![v3(q.0, q.1, zc[k - 1]), v3(q.0, q.1, z)],
+                            ));
+                        }
+                        if k + 1 < n_st {
+                            rr.push(svc::tray_run(
+                                k,
+                                tray().0,
+                                tray().1,
+                                vec![v3(q.0, q.1, z), v3(q.0, q.1, zc[k + 1])],
+                            ));
+                        }
+                        rr
                     }
                 } else {
                     vec![]
@@ -1364,9 +1980,17 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 check.extend(stubs.iter());
                 check.extend(parent_here.iter());
                 let faults = svc::net_faults_at(&check, &pseudo);
-                let bad = if faults.is_empty() { None } else { nearest_item(&pl, &rs[v], &faults) };
+                let bad = if faults.is_empty() {
+                    None
+                } else {
+                    nearest_item(&pl, &rs[v], &faults)
+                };
                 if let Some(item) = bad.filter(|_| attempt < attempts) {
-                    let why = if faults.iter().any(|f| f.1.contains("too short")) { "no room for bends" } else { "no fitting network" };
+                    let why = if faults.iter().any(|f| f.1.contains("too short")) {
+                        "no room for bends"
+                    } else {
+                        "no fitting network"
+                    };
                     dropped.push(left_out(k, &rs[v], &pl, item, why));
                     match item {
                         Item::Dev(i) => {
@@ -1381,32 +2005,37 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 // a ring given up is tried open elsewhere, then at the next offsets, from the full
                 // plan again: the usual offset plus one step, less one step, plus two steps, ...
                 let n_opens = opens.len();
-                let reshift = |(shift, split): (&mut usize, &mut usize), co: &mut [f64], trim: bool| {
-                    if trim {
-                        return false;
-                    }
-                    if *split < n_opens {
-                        *split += 1;
-                        return true;
-                    }
-                    *split = 0;
-                    // a spine steps off its wall only, up to the far one; the board room's never: the
-                    // riser stands on it
-                    let far = spine[v].map(|j| dims(&rs[v], j).1 - d_spine());
-                    while v != board_room && far.map_or(*shift < co_tries, |f| d_spine() + co_step * (*shift + 1) as f64 <= f) {
-                        *shift += 1;
-                        let n = (*shift).div_ceil(2) as f64;
-                        let d = match spine[v] {
-                            Some(_) => d_spine() + co_step * *shift as f64,
-                            None => d_ring() + co_step * if *shift % 2 == 1 { n } else { -n },
-                        };
-                        if d > EPS {
-                            co[v] = d;
+                let reshift =
+                    |(shift, split): (&mut usize, &mut usize), co: &mut [f64], trim: bool| {
+                        if trim {
+                            return false;
+                        }
+                        if *split < n_opens {
+                            *split += 1;
                             return true;
                         }
-                    }
-                    false
-                };
+                        *split = 0;
+                        // a spine steps off its wall only, up to the far one; the board room's never: the
+                        // riser stands on it
+                        let far = spine[v].map(|j| dims(&rs[v], j).1 - d_spine());
+                        while v != board_room
+                            && far.map_or(*shift < co_tries, |f| {
+                                d_spine() + co_step * (*shift + 1) as f64 <= f
+                            })
+                        {
+                            *shift += 1;
+                            let n = (*shift).div_ceil(2) as f64;
+                            let d = match spine[v] {
+                                Some(_) => d_spine() + co_step * *shift as f64,
+                                None => d_ring() + co_step * if *shift % 2 == 1 { n } else { -n },
+                            };
+                            if d > EPS {
+                                co[v] = d;
+                                return true;
+                            }
+                        }
+                        false
+                    };
                 if !faults.is_empty() {
                     if reshift((&mut shift, &mut split), &mut co, trim) {
                         (pl, attempt) = (pl0.clone(), 0);
@@ -1416,7 +2045,13 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     // a room that cannot take its sub-board tries the next free spot, then goes
                     // without it; its rooms fall back
                     if zone_host[v] {
-                        unit_at[v] = next_zone_spot(&zone_spots[v], &mut zone_tried[v], &mut taken[v], spine[v], unit_at[v]);
+                        unit_at[v] = next_zone_spot(
+                            &zone_spots[v],
+                            &mut zone_tried[v],
+                            &mut taken[v],
+                            spine[v],
+                            unit_at[v],
+                        );
                         zone_host[v] = unit_at[v].is_some();
                         (trim, co[v], split, shift) = (false, co_v0, 0, 0);
                         (pl, attempt) = (pl0.clone(), 0);
@@ -1432,12 +2067,22 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 }
                 space.rollback(m);
                 let culprit = b.runs.iter().position(|r| !space.fits(r, svc::gap()));
-                let item = culprit.and_then(|ri| owner_of(&b, ri, &pl, &rs[v])).or_else(|| {
-                    let q = culprit.filter(|_| trim).and_then(|ri| b.runs[ri].points.last().copied())?;
-                    nearest_item(&pl, &rs[v], &[(v3(q.0, q.1, q.2), String::new())])
-                });
+                let item = culprit
+                    .and_then(|ri| owner_of(&b, ri, &pl, &rs[v]))
+                    .or_else(|| {
+                        let q = culprit
+                            .filter(|_| trim)
+                            .and_then(|ri| b.runs[ri].points.last().copied())?;
+                        nearest_item(&pl, &rs[v], &[(v3(q.0, q.1, q.2), String::new())])
+                    });
                 if let Some(it) = item.filter(|_| attempt < attempts) {
-                    dropped.push(left_out(k, &rs[v], &pl, it, "no room clear of other services"));
+                    dropped.push(left_out(
+                        k,
+                        &rs[v],
+                        &pl,
+                        it,
+                        "no room clear of other services",
+                    ));
                 }
                 match item.filter(|_| attempt < attempts) {
                     Some(Item::Dev(i)) => {
@@ -1456,7 +2101,13 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                         dropped.truncate(told);
                     }
                     None if zone_host[v] => {
-                        unit_at[v] = next_zone_spot(&zone_spots[v], &mut zone_tried[v], &mut taken[v], spine[v], unit_at[v]);
+                        unit_at[v] = next_zone_spot(
+                            &zone_spots[v],
+                            &mut zone_tried[v],
+                            &mut taken[v],
+                            spine[v],
+                            unit_at[v],
+                        );
                         zone_host[v] = unit_at[v].is_some();
                         (trim, co[v], split, shift) = (false, co_v0, 0, 0);
                         (pl, attempt) = (pl0.clone(), 0);
@@ -1469,7 +2120,10 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 if let Some(f) = feed[v] {
                     failed.push((v, f));
                 }
-                dropped.push(format!("storey {k} room {} {:?} unpowered: its network does not fit", rs[v].idx, rs[v].kind));
+                dropped.push(format!(
+                    "storey {k} room {} {:?} unpowered: its network does not fit",
+                    rs[v].idx, rs[v].kind
+                ));
                 unserved += 1;
                 continue;
             };
@@ -1499,46 +2153,88 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
             if let (Some(s), Some(j), Some(a)) = (unit_at[v], spine[v], owner_key) {
                 let sd = &room.sides[j];
                 let idx = n_fx[k] + add[k].len();
-                add[k].push(wall_fixture(&p.storeys[k].layout, sd, s, "Distribution Board", "Sub 400x600", bz));
-                links.push(GSvcLink { storey: k, fixture: idx, connector: "Main", sys: SvcSys::Power });
+                add[k].push(wall_fixture(
+                    &p.storeys[k].layout,
+                    sd,
+                    s,
+                    "Distribution Board",
+                    "Sub 400x600",
+                    bz,
+                ));
+                links.push(GSvcLink {
+                    storey: k,
+                    fixture: idx,
+                    connector: "Main",
+                    sys: SvcSys::Power,
+                });
                 unit_boards.insert((k, a), (k, idx));
                 board_fx.push((k, idx));
             }
             if v == board_room {
                 let sd = &room.sides[fb.j];
                 let idx = n_fx[k] + add[k].len();
-                add[k].push(wall_fixture(&p.storeys[k].layout, sd, fb.s, "Distribution Board", if k == 0 { "400x600" } else { "Sub 400x600" }, bz));
-                links.push(GSvcLink { storey: k, fixture: idx, connector: "Main", sys: SvcSys::Power });
+                add[k].push(wall_fixture(
+                    &p.storeys[k].layout,
+                    sd,
+                    fb.s,
+                    "Distribution Board",
+                    if k == 0 { "400x600" } else { "Sub 400x600" },
+                    bz,
+                ));
+                links.push(GSvcLink {
+                    storey: k,
+                    fixture: idx,
+                    connector: "Main",
+                    sys: SvcSys::Power,
+                });
                 board_fx.push((k, idx));
             }
             // after the floor board: the first board on a storey is taken for it
             if let (Some(s), Some(j), Some(z)) = (unit_at[v], spine[v], zone_host[v].then_some(v)) {
                 let sd = &room.sides[j];
                 let idx = n_fx[k] + add[k].len();
-                add[k].push(wall_fixture(&p.storeys[k].layout, sd, s, "Distribution Board", "Sub 400x600", bz));
-                links.push(GSvcLink { storey: k, fixture: idx, connector: "Main", sys: SvcSys::Power });
+                add[k].push(wall_fixture(
+                    &p.storeys[k].layout,
+                    sd,
+                    s,
+                    "Distribution Board",
+                    "Sub 400x600",
+                    bz,
+                ));
+                links.push(GSvcLink {
+                    storey: k,
+                    fixture: idx,
+                    connector: "Main",
+                    sys: SvcSys::Power,
+                });
                 hosted.insert(z, (k, idx));
                 board_fx.push((k, idx));
             }
             // a room whose sub-board did not fit takes the nearest one built on its way to the
             // floor board, if nearer than the floor board
-            let board_of = zone_of[v].and_then(|z| hosted.get(&z).copied()).or_else(|| {
-                zone_of[v]?;
-                let m = ((room.clear[0] + room.clear[2]) / 2.0, (room.clear[1] + room.clear[3]) / 2.0);
-                let man = |q: (f64, f64)| (q.0 - m.0).abs() + (q.1 - m.1).abs();
-                let mut best = (man(rs[board_room].sides[fb.j].at(fb.s, 0.0)), None);
-                let mut u = feed[v].as_ref().map(|f| f.parent);
-                while let Some(w) = u {
-                    if let (Some(b), Some(s), Some(j)) = (hosted.get(&w), unit_at[w], spine[w]) {
-                        let d = man(rs[w].sides[j].at(s, 0.0));
-                        if d < best.0 {
-                            best = (d, Some(*b));
+            let board_of = zone_of[v]
+                .and_then(|z| hosted.get(&z).copied())
+                .or_else(|| {
+                    zone_of[v]?;
+                    let m = (
+                        (room.clear[0] + room.clear[2]) / 2.0,
+                        (room.clear[1] + room.clear[3]) / 2.0,
+                    );
+                    let man = |q: (f64, f64)| (q.0 - m.0).abs() + (q.1 - m.1).abs();
+                    let mut best = (man(rs[board_room].sides[fb.j].at(fb.s, 0.0)), None);
+                    let mut u = feed[v].as_ref().map(|f| f.parent);
+                    while let Some(w) = u {
+                        if let (Some(b), Some(s), Some(j)) = (hosted.get(&w), unit_at[w], spine[w])
+                        {
+                            let d = man(rs[w].sides[j].at(s, 0.0));
+                            if d < best.0 {
+                                best = (d, Some(*b));
+                            }
                         }
+                        u = feed[w].as_ref().map(|f| f.parent);
                     }
-                    u = feed[w].as_ref().map(|f| f.parent);
-                }
-                best.1
-            });
+                    best.1
+                });
             if let Some(b) = board_of {
                 zone_boards.insert((k, room.idx), b);
             }
@@ -1555,13 +2251,29 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                             Some(i) => i,
                             None => *dev_idx.entry(*pi).or_insert_with(|| {
                                 let i = n_fx[k] + add[k].len();
-                                add[k].push(wall_fixture(&p.storeys[k].layout, &room.sides[d.j], d.s, d.fam, d.ty, d.z));
+                                add[k].push(wall_fixture(
+                                    &p.storeys[k].layout,
+                                    &room.sides[d.j],
+                                    d.s,
+                                    d.fam,
+                                    d.ty,
+                                    d.z,
+                                ));
                                 i
                             }),
                         };
-                        links.push(GSvcLink { storey: k, fixture: idx, connector: "Power", sys: SvcSys::Power });
+                        links.push(GSvcLink {
+                            storey: k,
+                            fixture: idx,
+                            connector: "Power",
+                            sys: SvcSys::Power,
+                        });
                         // sockets of a room on backup power hang on the essential supply
-                        let use_ = if essential && d.use_ == CircuitUse::Sockets { CircuitUse::Essential } else { d.use_ };
+                        let use_ = if essential && d.use_ == CircuitUse::Sockets {
+                            CircuitUse::Essential
+                        } else {
+                            d.use_
+                        };
                         served.push((k, idx, use_, port.flow, v, room.idx, d.fam));
                     }
                     Some(r) => {
@@ -1572,11 +2284,29 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                             // the first luminaire of the room, then every n-th, is an emergency one
                             let em = em_every.is_some_and(|e| nth % e == 0);
                             let ty = if em { emergency_type(c.ty.0) } else { c.ty.0 };
-                            add[k].push(GFixture { scale: 1.0, min_clear: 0.0, family: "Ceiling Light", ty, at: (port.at.0, port.at.1), rotation: 0.0, wall: None, z: f_rel });
+                            add[k].push(GFixture {
+                                scale: 1.0,
+                                min_clear: 0.0,
+                                family: "Ceiling Light",
+                                ty,
+                                at: (port.at.0, port.at.1),
+                                rotation: 0.0,
+                                wall: None,
+                                z: f_rel,
+                            });
                             (i, em)
                         });
-                        links.push(GSvcLink { storey: k, fixture: idx, connector: "Power", sys: SvcSys::Power });
-                        let use_ = if em { CircuitUse::Emergency } else { CircuitUse::Lighting };
+                        links.push(GSvcLink {
+                            storey: k,
+                            fixture: idx,
+                            connector: "Power",
+                            sys: SvcSys::Power,
+                        });
+                        let use_ = if em {
+                            CircuitUse::Emergency
+                        } else {
+                            CircuitUse::Lighting
+                        };
                         served.push((k, idx, use_, port.flow, v, room.idx, "Ceiling Light"));
                     }
                 }
@@ -1584,7 +2314,10 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         }
         for v in 0..rs.len() {
             if !seen[v] && wired(rs[v].kind) {
-                dropped.push(format!("storey {k} room {} {:?} unpowered: no feed into it fits", rs[v].idx, rs[v].kind));
+                dropped.push(format!(
+                    "storey {k} room {} {:?} unpowered: no feed into it fits",
+                    rs[v].idx, rs[v].kind
+                ));
                 unserved += 1;
             }
         }
@@ -1630,7 +2363,10 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         runs.retain(|_| it.next().unwrap_or(true));
     }
     // a core shaft cuts the slabs itself
-    let holes: Vec<(usize, svc::R)> = (1..=top).filter(|_| core_xy.is_none()).map(|k| (k, svc::hole(riser_xy.0, riser_xy.1, tray().0))).collect();
+    let holes: Vec<(usize, svc::R)> = (1..=top)
+        .filter(|_| core_xy.is_none())
+        .map(|k| (k, svc::hole(riser_xy.0, riser_xy.1, tray().0)))
+        .collect();
     svc::add_holes(p, &holes);
     for (k, fx) in add.into_iter().enumerate() {
         p.storeys[k].layout.fixtures.extend(fx);
@@ -1638,7 +2374,14 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
     p.services.elec = runs;
     p.services.issues = dropped;
     p.services.links.extend(links);
-    super::circuits::design(spec, p, &floor_board_fx(&board_fx, n_st), &unit_boards, &zone_boards, &served);
+    super::circuits::design(
+        spec,
+        p,
+        &floor_board_fx(&board_fx, n_st),
+        &unit_boards,
+        &zone_boards,
+        &served,
+    );
     p.metrics.push(("power_unserved_rooms", unserved as f64));
     p.metrics.push(("lux_short_rooms", lux_short as f64));
     unserved
@@ -1646,7 +2389,9 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
 
 fn floor_board_fx(boards: &[(usize, usize)], n_st: usize) -> Vec<Option<(usize, usize)>> {
     // the first board placed on a storey is its floor board (the board room is built first)
-    (0..n_st).map(|k| boards.iter().copied().find(|b| b.0 == k)).collect()
+    (0..n_st)
+        .map(|k| boards.iter().copied().find(|b| b.0 == k))
+        .collect()
 }
 
 /// Where a device tees off a ring: square to it, or along the wall for a conduit too stiff to
@@ -1704,12 +2449,20 @@ fn hang(room: &Room, pl: &Plan, spine: Option<usize>, kind: TeeKind, k: usize) -
     let (w, run, far_tee) = match kind {
         TeeKind::Dev(i) => {
             let d = &pl.devs[i];
-            (room.sides[d.j].at(d.s, d.off), run_for(k, d.load, vec![]), false)
+            (
+                room.sides[d.j].at(d.s, d.off),
+                run_for(k, d.load, vec![]),
+                false,
+            )
         }
         TeeKind::Col(i) => {
             let c = &pl.cols[i];
             let load = c.ds.len() as f64 * c.ty.2;
-            (room.sides[c.j].at(c.s, *c.ds.first()?), run_for(k, load, vec![]), c.ds.len() > 1)
+            (
+                room.sides[c.j].at(c.s, *c.ds.first()?),
+                run_for(k, load, vec![]),
+                c.ds.len() > 1,
+            )
         }
         _ => return None,
     };
@@ -1718,12 +2471,21 @@ fn hang(room: &Room, pl: &Plan, spine: Option<usize>, kind: TeeKind, k: usize) -
     let (arm, near) = match spine {
         Some(_) => {
             let t = svc::tray_run(k, tray().0, tray().1, vec![]);
-            (t.section, ddc_geom::mep::transition_length(&t.section, &run.section))
+            (
+                t.section,
+                ddc_geom::mep::transition_length(&t.section, &run.section),
+            )
         }
         None => (run.section, 0.0),
     };
     let leg_prev = ddc_geom::mep::junction_leg(&arm);
-    Some(End { w, r, far: if far_tee { leg } else { r }, near, leg_prev })
+    Some(End {
+        w,
+        r,
+        far: if far_tee { leg } else { r },
+        near,
+        leg_prev,
+    })
 }
 
 /// At arm distance `de`: what the elbow off the arm takes from the horizontal and from the arm
@@ -1775,20 +2537,32 @@ fn left_out(k: usize, room: &Room, pl: &Plan, item: Item, why: &str) -> String {
         Item::Dev(i) => format!("device {} {} unpowered", pl.devs[i].fam, pl.devs[i].ty),
         Item::Col(i) => format!("luminaire row of {} unlit", pl.cols[i].ds.len()),
     };
-    format!("storey {k} room {} {:?}: {what}: {why}", room.idx, room.kind)
+    format!(
+        "storey {k} room {} {:?}: {what}: {why}",
+        room.idx, room.kind
+    )
 }
 
 /// Where else a ring may stand open, as the farthest a tee may be along the first arm: before
 /// every tee, between each two and after the last, so a run that meets an obstacle can go the
 /// other way round. The first tee is the feed the arms start from.
 fn ring_opens(room: &Room, dr: f64, tees: &[Tee]) -> Vec<f64> {
-    let Some(origin) = tees.first().map(|t| t.at) else { return vec![] };
+    let Some(origin) = tees.first().map(|t| t.at) else {
+        return vec![];
+    };
     let per = Ring::new(room, dr).per();
-    let mut df: Vec<f64> = tees[1..].iter().map(|t| (t.at - origin).rem_euclid(per)).collect();
+    let mut df: Vec<f64> = tees[1..]
+        .iter()
+        .map(|t| (t.at - origin).rem_euclid(per))
+        .collect();
     df.sort_by(f64::total_cmp);
     df.dedup_by(|a, b| (*a - *b).abs() < EPS);
     let mut out = vec![f64::NEG_INFINITY];
-    out.extend(df.windows(2).map(|w| (w[0] + w[1]) / 2.0).filter(|g| (g - per / 2.0).abs() > EPS));
+    out.extend(
+        df.windows(2)
+            .map(|w| (w[0] + w[1]) / 2.0)
+            .filter(|g| (g - per / 2.0).abs() > EPS),
+    );
     out.push(f64::INFINITY);
     out
 }
@@ -1798,7 +2572,11 @@ fn passes(r: &GRun, q: V3) -> bool {
     r.points.windows(2).any(|w| {
         let (a, b) = (v3(w[0].0, w[0].1, w[0].2), v3(w[1].0, w[1].1, w[1].2));
         let ab = b - a;
-        let t = if ab.len() < EPS { 0.0 } else { ((q - a).dot(ab) / ab.dot(ab)).clamp(0.0, 1.0) };
+        let t = if ab.len() < EPS {
+            0.0
+        } else {
+            ((q - a).dot(ab) / ab.dot(ab)).clamp(0.0, 1.0)
+        };
         (a + ab * t - q).len() < EPS
     })
 }
@@ -1810,12 +2588,28 @@ fn carrier_xy(room: &Room, spine: Option<usize>, at: f64, dr: f64) -> (f64, f64)
     }
 }
 
-fn wall_fixture(l: &crate::GLayout, sd: &svc::Side, s: f64, family: &'static str, ty: &'static str, z: f64) -> GFixture {
+fn wall_fixture(
+    l: &crate::GLayout,
+    sd: &svc::Side,
+    s: f64,
+    family: &'static str,
+    ty: &'static str,
+    z: f64,
+) -> GFixture {
     let at = sd.at(s, 0.0);
     let line_at = if sd.horiz { at.0 } else { at.1 };
     let band = rule("services.elec.wall_band");
     let wall = svc::wall_at(l, sd.horiz, sd.line, line_at - band, line_at + band);
-    GFixture { scale: 1.0, min_clear: 0.0, family, ty, at, rotation: sd.wall_rot(), wall, z }
+    GFixture {
+        scale: 1.0,
+        min_clear: 0.0,
+        family,
+        ty,
+        at,
+        rotation: sd.wall_rot(),
+        wall,
+        z,
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1839,7 +2633,9 @@ fn nearest_item(pl: &Plan, room: &Room, faults: &[(V3, String)]) -> Option<Item>
         for &d in &c.ds {
             let w = room.sides[c.j].at(c.s, d);
             let w0 = room.sides[c.j].at(c.s, d_ring());
-            let dist = ((w.0 - q.x).powi(2) + (w.1 - q.y).powi(2)).sqrt().min(((w0.0 - q.x).powi(2) + (w0.1 - q.y).powi(2)).sqrt());
+            let dist = ((w.0 - q.x).powi(2) + (w.1 - q.y).powi(2))
+                .sqrt()
+                .min(((w0.0 - q.x).powi(2) + (w0.1 - q.y).powi(2)).sqrt());
             if best.is_none_or(|b| dist < b.0) {
                 best = Some((dist, Item::Col(i)));
             }
@@ -1854,7 +2650,11 @@ fn owner_of(b: &Built, ri: usize, pl: &Plan, room: &Room) -> Option<Item> {
     let end = r.points.last().map(|q| v3(q.0, q.1, q.2))?;
     let start = r.points.first().map(|q| v3(q.0, q.1, q.2))?;
     // only device drops and rows end at a connector; carrier arms and the feed stay
-    let at_port = |q: V3| b.ports.iter().any(|x| (v3(x.1.at.0, x.1.at.1, x.1.at.2) - q).len() < 1e-6);
+    let at_port = |q: V3| {
+        b.ports
+            .iter()
+            .any(|x| (v3(x.1.at.0, x.1.at.1, x.1.at.2) - q).len() < 1e-6)
+    };
     if r.caps.1 || !(at_port(end) || at_port(start)) {
         return None;
     }

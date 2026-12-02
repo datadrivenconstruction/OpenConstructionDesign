@@ -9,7 +9,13 @@ use crate::tributary::{self as tr, Piece};
 
 fn rect(lx: f64, ly: f64, sup: [bool; 4]) -> Vec<Piece> {
     let c = [[0.0, 0.0], [lx, 0.0], [lx, ly], [0.0, ly]];
-    (0..4).map(|k| Piece { a: c[k], b: c[(k + 1) % 4], supported: sup[k] }).collect()
+    (0..4)
+        .map(|k| Piece {
+            a: c[k],
+            b: c[(k + 1) % 4],
+            supported: sup[k],
+        })
+        .collect()
 }
 
 /// Depth of a piece load at station s.
@@ -31,7 +37,11 @@ fn two_way_rectangle_is_the_45_degree_rule() {
     let long = lx * ly / 2.0 - ly * ly / 4.0;
     let short = ly * ly / 4.0;
     for (k, want) in [(0, long), (1, short), (2, long), (3, short)] {
-        assert!((l[k].area() - want).abs() < 1e-12, "{k}: {} vs {want}", l[k].area());
+        assert!(
+            (l[k].area() - want).abs() < 1e-12,
+            "{k}: {} vs {want}",
+            l[k].area()
+        );
     }
     assert!((depth(&l[0], 1.0) - 1.0).abs() < 1e-12);
     assert!((depth(&l[0], 3.0) - ly / 2.0).abs() < 1e-12);
@@ -81,15 +91,31 @@ fn polygon_helpers() {
     assert_eq!(tr::signed_area(&r), 8.0);
     assert_eq!(tr::centroid(&r), [2.0, 1.0]);
     assert!(tr::is_convex(&r));
-    let l = [[0.0, 0.0], [4.0, 0.0], [4.0, 1.0], [1.0, 1.0], [1.0, 3.0], [0.0, 3.0]];
+    let l = [
+        [0.0, 0.0],
+        [4.0, 0.0],
+        [4.0, 1.0],
+        [1.0, 1.0],
+        [1.0, 3.0],
+        [0.0, 3.0],
+    ];
     assert!(!tr::is_convex(&l));
 }
 
 #[test]
 fn directions_and_frames() {
-    assert_eq!(direction("-z", "global"), Some(([0.0, 0.0, -1.0], Axes::Global)));
-    assert_eq!(direction("-lz", "global"), Some(([0.0, 0.0, -1.0], Axes::Local)));
-    assert_eq!(direction("y", "local"), Some(([0.0, 1.0, 0.0], Axes::Local)));
+    assert_eq!(
+        direction("-z", "global"),
+        Some(([0.0, 0.0, -1.0], Axes::Global))
+    );
+    assert_eq!(
+        direction("-lz", "global"),
+        Some(([0.0, 0.0, -1.0], Axes::Local))
+    );
+    assert_eq!(
+        direction("y", "local"),
+        Some(([0.0, 1.0, 0.0], Axes::Local))
+    );
     let (v, a) = direction("[3, 0, 4]", "global").unwrap();
     assert_eq!(a, Axes::Global);
     assert!((v[0] - 0.6).abs() < 1e-15 && (v[2] - 0.8).abs() < 1e-15);

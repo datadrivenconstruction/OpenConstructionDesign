@@ -114,7 +114,10 @@ impl Dlg {
 
     /// Explicit gate, for tests that must not flip the global screenshot flag.
     pub fn with_blocked(blocked: bool) -> Self {
-        Self { inner: FileDialog::new(), blocked: blocked || cfg!(not(feature = "desktop")) }
+        Self {
+            inner: FileDialog::new(),
+            blocked: blocked || cfg!(not(feature = "desktop")),
+        }
     }
 
     pub fn add_filter(mut self, name: impl Into<String>, exts: &[impl ToString]) -> Self {
@@ -200,7 +203,10 @@ pub fn frame(app: &mut crate::shell::EditorApp, ctx: &egui::Context) {
             *w = Some(ctx.clone());
         }
     }
-    let done = INBOX.lock().map(|mut q| std::mem::take(&mut *q)).unwrap_or_default();
+    let done = INBOX
+        .lock()
+        .map(|mut q| std::mem::take(&mut *q))
+        .unwrap_or_default();
     for f in done {
         f(app);
     }
@@ -349,9 +355,17 @@ mod tests {
 
     #[test]
     fn blocked_helpers_return_none_without_os() {
-        assert!(Dlg::with_blocked(true).add_filter("X", &["x"]).set_title("t").pick_file().is_none());
+        assert!(Dlg::with_blocked(true)
+            .add_filter("X", &["x"])
+            .set_title("t")
+            .pick_file()
+            .is_none());
         assert!(Dlg::with_blocked(true).pick_files().is_none());
-        assert!(Dlg::with_blocked(true).set_file_name("a.x").set_directory(".").save_file().is_none());
+        assert!(Dlg::with_blocked(true)
+            .set_file_name("a.x")
+            .set_directory(".")
+            .save_file()
+            .is_none());
         assert!(Dlg::with_blocked(true).pick_folder().is_none());
         assert!(!confirm_gated(true, "t", "d"));
     }
@@ -382,7 +396,10 @@ mod tests {
             },
             move |_, p| got.send((std::thread::current().id(), p)).unwrap(),
         );
-        assert!(t0.elapsed() < std::time::Duration::from_millis(500), "the call waited for the dialog");
+        assert!(
+            t0.elapsed() < std::time::Duration::from_millis(500),
+            "the call waited for the dialog"
+        );
         assert!(dialog_open());
         // frames keep running while the dialog is up, and nothing is applied yet
         for _ in 0..3 {
@@ -390,7 +407,13 @@ mod tests {
         }
         assert!(seen.try_recv().is_err());
         // a second request is dropped while one dialog is up
-        later(&mut app, false, None, || Some(PathBuf::new()), |_, _| panic!("second dialog"));
+        later(
+            &mut app,
+            false,
+            None,
+            || Some(PathBuf::new()),
+            |_, _| panic!("second dialog"),
+        );
         release.send(()).unwrap();
         let t = web_time::Instant::now();
         let (on, answer) = loop {
@@ -398,7 +421,10 @@ mod tests {
             if let Ok(v) = seen.try_recv() {
                 break v;
             }
-            assert!(t.elapsed() < std::time::Duration::from_secs(5), "answer never applied");
+            assert!(
+                t.elapsed() < std::time::Duration::from_secs(5),
+                "answer never applied"
+            );
             std::thread::sleep(std::time::Duration::from_millis(5));
         };
         assert_eq!(on, ui, "applied off the UI thread");
@@ -412,7 +438,10 @@ mod tests {
     /// The real Open and Import commands return before the OS dialog answers.
     #[test]
     fn the_open_and_import_commands_return_while_the_dialog_is_up() {
-        use std::sync::{atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst}, mpsc, Arc, Mutex};
+        use std::sync::{
+            atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst},
+            mpsc, Arc, Mutex,
+        };
         let _one = DIALOG.lock().unwrap_or_else(|e| e.into_inner());
         FAKE_HERE.with(|c| c.set(true));
         let ctx = egui::Context::default();
@@ -431,20 +460,29 @@ mod tests {
             // a dialog that stays up until released (or 8 s, so a blocking caller finishes)
             *FAKE_OS.lock().unwrap() = Some(Arc::new(move || {
                 n.fetch_add(1, SeqCst);
-                let _ = gate.lock().unwrap().recv_timeout(std::time::Duration::from_secs(8));
+                let _ = gate
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(std::time::Duration::from_secs(8));
                 c.store(true, SeqCst);
                 Some(vec![])
             }));
             assert!(app.run(cmd), "{cmd} is not a command");
             // the command is back while the dialog has not been answered
-            assert!(!closed.load(SeqCst), "{cmd} returned only after the dialog closed");
+            assert!(
+                !closed.load(SeqCst),
+                "{cmd} returned only after the dialog closed"
+            );
             assert!(dialog_open(), "{cmd}: no dialog is up");
             frame(&mut app, &ctx);
             release.send(()).unwrap();
             let t = web_time::Instant::now();
             while dialog_open() {
                 frame(&mut app, &ctx);
-                assert!(t.elapsed() < std::time::Duration::from_secs(5), "{cmd}: the answer never came");
+                assert!(
+                    t.elapsed() < std::time::Duration::from_secs(5),
+                    "{cmd}: the answer never came"
+                );
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
             assert_eq!(asked.load(SeqCst), 1, "{cmd}");
@@ -470,7 +508,11 @@ mod tests {
     fn no_direct_dialog_calls_outside_module() {
         let needle = concat!("rf", "d::");
         let mut hits = Vec::new();
-        scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), needle, &mut hits);
+        scan(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            needle,
+            &mut hits,
+        );
         assert!(hits.is_empty(), "direct dialog calls: {hits:?}");
     }
 }

@@ -124,7 +124,10 @@ pub struct DiscSetting {
 
 impl Default for DiscSetting {
     fn default() -> Self {
-        DiscSetting { on: true, own: None }
+        DiscSetting {
+            on: true,
+            own: None,
+        }
     }
 }
 
@@ -208,7 +211,9 @@ struct DepthWords {
 
 fn depth_words() -> &'static DepthWords {
     static W: std::sync::OnceLock<DepthWords> = std::sync::OnceLock::new();
-    W.get_or_init(|| serde_json::from_str(include_str!("../data/depth_words.json")).expect("depth_words.json"))
+    W.get_or_init(|| {
+        serde_json::from_str(include_str!("../data/depth_words.json")).expect("depth_words.json")
+    })
 }
 
 /// The depth a request asks for: "D4", "LOD 300", "concept", a Russian stage word, ... The
@@ -221,7 +226,9 @@ pub fn parse_words(text: &str) -> Option<u8> {
     let alnum = |c: Option<&char>| c.is_some_and(|c| c.is_alphanumeric());
     for i in 0..chars.len() {
         let c = chars[i];
-        if depth_words().d_letters.contains(&c) && !alnum(i.checked_sub(1).and_then(|j| chars.get(j))) {
+        if depth_words().d_letters.contains(&c)
+            && !alnum(i.checked_sub(1).and_then(|j| chars.get(j)))
+        {
             if let Some(n) = chars.get(i + 1).and_then(|c| c.to_digit(10)) {
                 if (1..=5).contains(&n) && !alnum(chars.get(i + 2)) {
                     take(n as u8);
@@ -230,7 +237,13 @@ pub fn parse_words(text: &str) -> Option<u8> {
         }
     }
     let flat: String = t.split_whitespace().collect::<Vec<_>>().join("");
-    for (lod_s, d) in [("lod100", 1), ("lod200", 2), ("lod300", 3), ("lod350", 4), ("lod400", 5)] {
+    for (lod_s, d) in [
+        ("lod100", 1),
+        ("lod200", 2),
+        ("lod300", 3),
+        ("lod350", 4),
+        ("lod400", 5),
+    ] {
         if flat.contains(lod_s) {
             take(d);
         }
@@ -278,12 +291,8 @@ fn put(db: &Connection, tbl: &str, id: i64, e: ElemDepth, inv: Inv) -> Result<In
         ),
         None => inv.sql(DROP, vec![Value::Text(tbl.into()), Value::Integer(id)]),
     };
-    db.prepare_cached(PUT)?.execute(params![
-        tbl,
-        id,
-        i64::from(e.depth),
-        e.discipline.as_str()
-    ])?;
+    db.prepare_cached(PUT)?
+        .execute(params![tbl, id, i64::from(e.depth), e.discipline.as_str()])?;
     Ok(inv)
 }
 
@@ -316,12 +325,8 @@ pub fn import_prop(
         .and_then(Discipline::parse)
         .or_else(|| old.as_ref().and_then(|o| Discipline::parse(&o.1)))
         .unwrap_or(default_disc);
-    db.prepare_cached(PUT)?.execute(params![
-        tbl,
-        id,
-        i64::from(depth),
-        discipline.as_str()
-    ])?;
+    db.prepare_cached(PUT)?
+        .execute(params![tbl, id, i64::from(depth), discipline.as_str()])?;
     Ok(true)
 }
 
@@ -358,9 +363,11 @@ pub(crate) fn count_rows(db: &Connection) -> Result<Vec<(&'static str, usize)>, 
     let mut out = vec![];
     for (key, table, filter) in Q {
         let n: i64 = if table_exists(db, table)? {
-            db.query_row(&format!("SELECT count(*) FROM \"{table}\"{filter}"), [], |r| {
-                r.get(0)
-            })?
+            db.query_row(
+                &format!("SELECT count(*) FROM \"{table}\"{filter}"),
+                [],
+                |r| r.get(0),
+            )?
         } else {
             0
         };
@@ -603,7 +610,9 @@ fn get(counts: &[(&str, usize)], k: &str) -> f64 {
 
 /// D2-equivalent element count of each discipline from task graph sizes.
 pub fn base_counts(counts: &[(&str, usize)]) -> [f64; 4] {
-    let storeys = (get(counts, "levels") - 1.0).max(get(counts, "slabs")).max(1.0);
+    let storeys = (get(counts, "levels") - 1.0)
+        .max(get(counts, "slabs"))
+        .max(1.0);
     let arch = ["walls", "doors", "windows", "rooms", "stairs", "roofs"]
         .iter()
         .map(|k| get(counts, k))
@@ -637,14 +646,22 @@ pub fn estimate(counts: &[(&str, usize)], s: &DepthSettings) -> Estimate {
         added += at(depth).saturating_sub(at(2));
         for lvl in 1..=depth {
             stages += 1;
-            let made = if lvl == 1 { at(1) } else { at(lvl).saturating_sub(at(lvl - 1)) };
+            let made = if lvl == 1 {
+                at(1)
+            } else {
+                at(lvl).saturating_sub(at(lvl - 1))
+            };
             batches += made.div_ceil(BATCH_OPS).max(1);
         }
     }
     let elements: u64 = by_disc.iter().sum();
     let fixes = (f64::from(stages) * FIX_SHARE).ceil() as u32;
     // the planner, one call per stage batch the model looks at, and the fix rounds
-    let calls = if stages == 0 { 0 } else { 1 + batches as u32 + fixes };
+    let calls = if stages == 0 {
+        0
+    } else {
+        1 + batches as u32 + fixes
+    };
     let seconds = elements as f64 * MS_PER_ELEMENT / 1000.0
         + f64::from(stages) * READ_S_PER_STAGE
         + f64::from(calls) * CALL_S;

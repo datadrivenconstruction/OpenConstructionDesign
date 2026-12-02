@@ -33,7 +33,8 @@ fn text(ws: &mut Worksheet, r: u32, c: u16, v: &str) -> Result<(), String> {
 fn header(ws: &mut Worksheet, cols: &[&str]) -> Result<(), String> {
     let bold = Format::new().set_bold();
     for (c, h) in cols.iter().enumerate() {
-        ws.write_string_with_format(0, c as u16, *h, &bold).map_err(err)?;
+        ws.write_string_with_format(0, c as u16, *h, &bold)
+            .map_err(err)?;
     }
     ws.set_freeze_panes(1, 0).map_err(err)?;
     Ok(())
@@ -43,21 +44,38 @@ fn header(ws: &mut Worksheet, cols: &[&str]) -> Result<(), String> {
 pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
     let layers: Vec<LayerRow> = collect_layers_ro(m)?.into_iter().map(|x| x.1).collect();
     let est = estimate(m, &layers)?;
-    let priced: BTreeMap<(&str, i64), (f64, &str, f64, f64)> =
-        est.lines.iter().map(|l| ((l.layer.element_key.as_str(), l.layer.layer_index), (l.rate, l.unit.as_str(), l.qty, l.cost))).collect();
+    let priced: BTreeMap<(&str, i64), (f64, &str, f64, f64)> = est
+        .lines
+        .iter()
+        .map(|l| {
+            (
+                (l.layer.element_key.as_str(), l.layer.layer_index),
+                (l.rate, l.unit.as_str(), l.qty, l.cost),
+            )
+        })
+        .collect();
 
     let mut wb = Workbook::new();
 
     let ws = wb.add_worksheet();
     ws.set_name("Summary").map_err(err)?;
     header(ws, &["Item", "Value"])?;
-    let elements: std::collections::BTreeSet<&str> = layers.iter().map(|l| l.element_key.as_str()).collect();
+    let elements: std::collections::BTreeSet<&str> =
+        layers.iter().map(|l| l.element_key.as_str()).collect();
     let rows: [(&str, Option<f64>, String); 6] = [
-        ("Layered elements", Some(elements.len() as f64), String::new()),
+        (
+            "Layered elements",
+            Some(elements.len() as f64),
+            String::new(),
+        ),
         ("Layers", Some(layers.len() as f64), String::new()),
         ("Priced layers", Some(est.lines.len() as f64), String::new()),
         ("Total cost", Some(est.total), String::new()),
-        ("Materials without a usable rate", None, est.unpriced.join(", ")),
+        (
+            "Materials without a usable rate",
+            None,
+            est.unpriced.join(", "),
+        ),
         ("Layer format", None, LAYERS_FORMAT.to_string()),
     ];
     for (k, (label, n, t)) in rows.iter().enumerate() {
@@ -71,7 +89,9 @@ pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
     // material by storey
     let mut agg: BTreeMap<(String, String), [f64; 4]> = BTreeMap::new();
     for l in &layers {
-        let a = agg.entry((l.storey.clone().unwrap_or_default(), l.material.clone())).or_default();
+        let a = agg
+            .entry((l.storey.clone().unwrap_or_default(), l.material.clone()))
+            .or_default();
         a[0] += l.area_net_m2;
         a[1] += l.volume_m3;
         a[2] += l.mass_kg.unwrap_or(0.0);
@@ -81,7 +101,17 @@ pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
     }
     let ws = wb.add_worksheet();
     ws.set_name("Quantities").map_err(err)?;
-    header(ws, &["Storey", "Material", "Net area m2", "Volume m3", "Mass kg", "Cost"])?;
+    header(
+        ws,
+        &[
+            "Storey",
+            "Material",
+            "Net area m2",
+            "Volume m3",
+            "Mass kg",
+            "Cost",
+        ],
+    )?;
     for (k, ((storey, material), a)) in agg.iter().enumerate() {
         let r = k as u32 + 1;
         text(ws, r, 0, storey)?;
@@ -97,8 +127,24 @@ pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
     header(
         ws,
         &[
-            "Element", "Type", "Storey", "Type name", "Layer", "Material", "Function", "Thickness m", "Net area m2", "Volume m3",
-            "Mass kg", "Cost code", "Cost item", "Cost unit", "Cost qty", "Rate", "Rate unit", "Cost",
+            "Element",
+            "Type",
+            "Storey",
+            "Type name",
+            "Layer",
+            "Material",
+            "Function",
+            "Thickness m",
+            "Net area m2",
+            "Volume m3",
+            "Mass kg",
+            "Cost code",
+            "Cost item",
+            "Cost unit",
+            "Cost qty",
+            "Rate",
+            "Rate unit",
+            "Cost",
         ],
     )?;
     for (k, l) in layers.iter().enumerate() {

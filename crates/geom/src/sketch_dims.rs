@@ -7,7 +7,7 @@
 //! untouched until the user makes one dimension driven or deletes one member.
 //! Construction segments take constraints like any segment but never enter the profile loop.
 
-use crate::component::expr::{self, Q, LENGTH};
+use crate::component::expr::{self, LENGTH, Q};
 use crate::sketch_solve::{self as ss, Geo, Options, Verdict, P};
 
 /// What a dimension measures.
@@ -148,7 +148,12 @@ impl ProfileSketch {
     }
 
     /// A stored sketch: new tags continue after the largest tag in use.
-    pub fn from_parts(pts: Vec<[f64; 2]>, segs: Vec<Seg>, rules: Vec<Rule>, dims: Vec<Dim>) -> Self {
+    pub fn from_parts(
+        pts: Vec<[f64; 2]>,
+        segs: Vec<Seg>,
+        rules: Vec<Rule>,
+        dims: Vec<Dim>,
+    ) -> Self {
         let next_tag = rules
             .iter()
             .map(|r| r.tag)
@@ -328,7 +333,11 @@ impl ProfileSketch {
                 .redundant
                 .iter()
                 .copied()
-                .filter(|t| self.dims.iter().any(|d| d.tag == *t && !d.driven && !d.forced))
+                .filter(|t| {
+                    self.dims
+                        .iter()
+                        .any(|d| d.tag == *t && !d.driven && !d.forced)
+                })
                 .collect();
             if flip.is_empty() {
                 if rep.converged || rep.residual < 1e-6 {
@@ -391,7 +400,11 @@ impl ProfileSketch {
                 return Err(ProfileError::Open);
             };
             used[k] = true;
-            cur = if segs[k].a == cur { segs[k].b } else { segs[k].a };
+            cur = if segs[k].a == cur {
+                segs[k].b
+            } else {
+                segs[k].a
+            };
         }
         if used.iter().any(|u| !u) {
             return Err(ProfileError::Several);
@@ -406,7 +419,10 @@ impl ProfileSketch {
             .into_iter()
             .map(|p| format!("[{}, {}, 0]", self.pts[p][0], self.pts[p][1]))
             .collect();
-        Ok(format!("{{\"closed\": true, \"pts\": [{}]}}", pts.join(", ")))
+        Ok(format!(
+            "{{\"closed\": true, \"pts\": [{}]}}",
+            pts.join(", ")
+        ))
     }
 }
 
@@ -450,14 +466,20 @@ mod tests {
     fn redundant_dim_becomes_driven() {
         let (mut s, ..) = rect(2.0, 1.0);
         let (w, an) = s.place_dim(0, 1, [1.0, -0.5]).unwrap();
-        assert!(an.made_driven.is_empty() && !s.dim(w).unwrap().driven, "{an:?}");
+        assert!(
+            an.made_driven.is_empty() && !s.dim(w).unwrap().driven,
+            "{an:?}"
+        );
         assert_eq!(s.dim(w).unwrap().kind, DimKind::Horizontal);
         let (h, _) = s.place_dim(1, 2, [2.5, 0.5]).unwrap();
         assert_eq!(s.dim(h).unwrap().kind, DimKind::Vertical);
         // the top side duplicates the width: driven at once, never a lock-up
         let (top, an) = s.place_dim(3, 2, [1.0, 1.5]).unwrap();
         assert_eq!(an.made_driven, vec![top]);
-        assert!(an.conflict.is_empty() && an.verdict == Verdict::Well, "{an:?}");
+        assert!(
+            an.conflict.is_empty() && an.verdict == Verdict::Well,
+            "{an:?}"
+        );
         let d = s.dim(top).unwrap();
         assert!(d.driven && !s.dim(w).unwrap().driven);
         // driven value follows the geometry when the driving width changes
@@ -478,8 +500,14 @@ mod tests {
         s.set_value(w, "2*w + 150mm", &names).unwrap();
         assert!((s.pts[1][0] - 1.15).abs() < 1e-7, "{:?}", s.pts);
         let before = s.clone();
-        assert!(matches!(s.set_value(w, "2*", &names), Err(ValueError::Parse(_))));
-        assert!(matches!(s.set_value(w, "nope", &names), Err(ValueError::Parse(_))));
+        assert!(matches!(
+            s.set_value(w, "2*", &names),
+            Err(ValueError::Parse(_))
+        ));
+        assert!(matches!(
+            s.set_value(w, "nope", &names),
+            Err(ValueError::Parse(_))
+        ));
         assert_eq!(s.set_value(w, "30deg", &names), Err(ValueError::NotLength));
         assert_eq!(s.set_value(w, "-1m", &names), Err(ValueError::Negative));
         assert_eq!(s, before);
@@ -497,7 +525,10 @@ mod tests {
         assert_eq!(an.made_driven, vec![dg]);
         // the user forces it driving with another value: conflict, points untouched
         let an = s.set_driven(dg, false).unwrap();
-        assert!(an.conflict.is_empty() && an.redundant.contains(&dg), "{an:?}");
+        assert!(
+            an.conflict.is_empty() && an.redundant.contains(&dg),
+            "{an:?}"
+        );
         assert!(!s.dim(dg).unwrap().driven, "kept driving on purpose");
         let pts = s.pts.clone();
         let an = s.set_value(dg, "3000mm", &none).unwrap();
@@ -532,7 +563,10 @@ mod tests {
         assert!((s.pts[c][0] - 1.0).abs() < 1e-7 && (s.pts[c][1] - 0.5).abs() < 1e-7);
         assert_eq!(s.profile(), Ok(vec![0, 1, 2, 3]));
         let json = s.profile_json().unwrap();
-        assert!(json.starts_with("{\"closed\": true") && json.matches('[').count() == 5, "{json}");
+        assert!(
+            json.starts_with("{\"closed\": true") && json.matches('[').count() == 5,
+            "{json}"
+        );
         // the same segment as profile geometry makes a branch
         s.set_construction(diag, false);
         assert_eq!(s.profile(), Err(ProfileError::Branch));

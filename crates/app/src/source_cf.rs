@@ -53,7 +53,11 @@ pub(crate) fn pick_from_index(i: usize) -> Pick {
 }
 
 /// Sets the same side for every listed conflict ("all mine" / "all from file").
-pub(crate) fn pick_all(picks: &mut BTreeMap<i64, Pick>, ids: impl Iterator<Item = i64>, side: Pick) {
+pub(crate) fn pick_all(
+    picks: &mut BTreeMap<i64, Pick>,
+    ids: impl Iterator<Item = i64>,
+    side: Pick,
+) {
     for id in ids {
         picks.insert(id, side);
     }
@@ -161,10 +165,21 @@ pub(crate) fn conflict_table(
                     let cur = picks.get(&row.id).copied();
                     let dim_mine = cur == Some(Pick::Theirs);
                     let dim_theirs = cur == Some(Pick::Mine);
-                    let ink = |dim: bool| if dim { s.text_secondary } else { s.text_primary };
+                    let ink = |dim: bool| {
+                        if dim {
+                            s.text_secondary
+                        } else {
+                            s.text_primary
+                        }
+                    };
                     let cells = cell_rects(rect);
                     let texts: [(&str, egui::Color32, Align, &str); 5] = [
-                        (row.element.as_str(), s.text_primary, Align::Min, row.tip.as_str()),
+                        (
+                            row.element.as_str(),
+                            s.text_primary,
+                            Align::Min,
+                            row.tip.as_str(),
+                        ),
                         (row.field.as_str(), s.text_primary, Align::Min, ""),
                         (row.base.as_str(), s.text_secondary, align_of(&row.base), ""),
                         (row.mine.as_str(), ink(dim_mine), align_of(&row.mine), ""),
@@ -177,16 +192,14 @@ pub(crate) fn conflict_table(
                     ];
                     for (i, (text, col, al, tip)) in texts.iter().enumerate() {
                         let r = inset(cells[i]);
-                        let cut = widgets::text::paint_in(
-                            ui,
-                            r,
-                            text,
-                            th.font(Role::Body),
-                            *col,
-                            *al,
-                        );
+                        let cut =
+                            widgets::text::paint_in(ui, r, text, th.font(Role::Body), *col, *al);
                         let show = if !tip.is_empty() {
-                            Some(if cut { format!("{text}\n{tip}") } else { (*tip).to_owned() })
+                            Some(if cut {
+                                format!("{text}\n{tip}")
+                            } else {
+                                (*tip).to_owned()
+                            })
                         } else {
                             cut.then(|| (*text).to_owned())
                         };
@@ -349,7 +362,12 @@ mod tests {
         }
         let own = include_str!("source_cf.rs");
         let own = &own[..own.find("#[cfg(test)]").unwrap()];
-        for pat in ["Color32::from", "from_rgb", "selectable_label", "ui.button("] {
+        for pat in [
+            "Color32::from",
+            "from_rgb",
+            "selectable_label",
+            "ui.button(",
+        ] {
             assert!(!own.contains(pat), "hard-coded {pat} in source_cf.rs");
         }
     }

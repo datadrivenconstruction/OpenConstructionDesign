@@ -37,10 +37,7 @@ pub fn run(job: Job, specs: &[Spec]) -> Done {
     match job {
         Job::Cook(p) => {
             let s = &specs[p as usize];
-            Done::Cooked(
-                p,
-                Box::new(cook(s.project.as_ref(), s.off, s.base, s.salt)),
-            )
+            Done::Cooked(p, Box::new(cook(s.project.as_ref(), s.off, s.base, s.salt)))
         }
         Job::Load(p, u) => {
             let s = &specs[p as usize];
@@ -162,11 +159,7 @@ fn worker(shared: &Shared, specs: &[Spec], tx: &mpsc::Sender<Done>) {
 
 impl Drop for Pool {
     fn drop(&mut self) {
-        self.shared
-            .q
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .stop = true;
+        self.shared.q.lock().unwrap_or_else(|e| e.into_inner()).stop = true;
         self.shared.cv.notify_all();
         for t in self.threads.drain(..) {
             let _ = t.join();

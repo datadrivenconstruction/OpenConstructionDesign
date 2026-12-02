@@ -61,8 +61,15 @@ pub struct StripFootingSpec {
 /// the axis of spline wall `spline` when the host wall is one of its pieces.
 #[derive(Clone, Debug, PartialEq)]
 pub enum StripAxis {
-    Arc { a: (f64, f64), b: (f64, f64), bulge: f64 },
-    Spline { spline: i64, offset: f64 },
+    Arc {
+        a: (f64, f64),
+        b: (f64, f64),
+        bulge: f64,
+    },
+    Spline {
+        spline: i64,
+        offset: f64,
+    },
 }
 
 /// Foundation slab with a thickened edge (`edge_depth` = 0 means no thickening).
@@ -1105,7 +1112,11 @@ impl Model {
         let mut all: Vec<i64> = vec![];
         for &w in walls {
             let group = crate::wall_spline::group_items(&self.db, "wall", w)?;
-            let pieces: Vec<i64> = group.iter().filter(|g| g.0 == "wall").map(|g| g.1).collect();
+            let pieces: Vec<i64> = group
+                .iter()
+                .filter(|g| g.0 == "wall")
+                .map(|g| g.1)
+                .collect();
             for p in if pieces.is_empty() { vec![w] } else { pieces } {
                 if !all.contains(&p) {
                     all.push(p);
@@ -1203,10 +1214,18 @@ impl Model {
                 return Ok(StripAxis::Spline { spline, offset });
             }
             let (a, b) = shift_left(ax.a, ax.b, ax.bulge, offset);
-            return Ok(StripAxis::Arc { a: (a.x, a.y), b: (b.x, b.y), bulge: ax.bulge });
+            return Ok(StripAxis::Arc {
+                a: (a.x, a.y),
+                b: (b.x, b.y),
+                bulge: ax.bulge,
+            });
         }
         let (a, b) = shift_left(v2(s.a.0, s.a.1), v2(s.b.0, s.b.1), s.bulge, s.ecc);
-        Ok(StripAxis::Arc { a: (a.x, a.y), b: (b.x, b.y), bulge: s.bulge })
+        Ok(StripAxis::Arc {
+            a: (a.x, a.y),
+            b: (b.x, b.y),
+            bulge: s.bulge,
+        })
     }
 
     pub fn add_raft(&mut self, s: &RaftSpec) -> Result<i64, Error> {
@@ -1734,11 +1753,20 @@ mod tests {
         let q = m.struct_quantities("strip_footing", id).unwrap();
         let rel = |a: f64, b: f64| (a - b).abs() / b;
         assert!(rel(q.length, l) < 1e-6, "length {} vs {l}", q.length);
-        assert!(rel(q.volume, 0.6 * 0.5 * l) < 1e-6, "volume {} vs {}", q.volume, 0.6 * 0.5 * l);
+        assert!(
+            rel(q.volume, 0.6 * 0.5 * l) < 1e-6,
+            "volume {} vs {}",
+            q.volume,
+            0.6 * 0.5 * l
+        );
         // the band bows like the wall: its plan reaches the arc's sagitta, the chord does not
         let (lo, hi) = bbox(&m, "strip_footing");
         let sag = 0.4 * 3.0;
-        assert!(hi.y - lo.y > sag + 0.5, "plan depth {} misses the arc", hi.y - lo.y);
+        assert!(
+            hi.y - lo.y > sag + 0.5,
+            "plan depth {} misses the arc",
+            hi.y - lo.y
+        );
         m.undo().unwrap();
         assert!(m.struct_ids("strip_footing", None).unwrap().is_empty());
     }
@@ -1748,8 +1776,13 @@ mod tests {
         use ddc_geom::wall_spline::{piece_dist, SplineAxis};
         let (mut m, l0, _) = setup();
         let wt = w200(&mut m);
-        let sw = crate::SplineWallSpec::through(l0, wt, &[(0.0, 0.0), (4.0, 2.5), (9.0, -1.0), (13.0, 1.5)], 3.0)
-            .unwrap();
+        let sw = crate::SplineWallSpec::through(
+            l0,
+            wt,
+            &[(0.0, 0.0), (4.0, 2.5), (9.0, -1.0), (13.0, 1.5)],
+            3.0,
+        )
+        .unwrap();
         let sid = m.add_spline_wall(&sw).unwrap();
         let pieces = m.spline_wall_pieces(sid).unwrap();
         assert!(pieces.len() > 2, "{} pieces", pieces.len());
@@ -1758,8 +1791,12 @@ mod tests {
             .strip_footings_under_walls(&pieces[1..2], 0.6, 0.5, CONCRETE)
             .unwrap();
         assert_eq!(ids.len(), pieces.len());
-        let specs: Vec<StripFootingSpec> = ids.iter().map(|&i| m.strip_footing(i).unwrap()).collect();
-        assert!(specs.iter().all(|s| s.bulge != 0.0), "pieces are arcs, not chords");
+        let specs: Vec<StripFootingSpec> =
+            ids.iter().map(|&i| m.strip_footing(i).unwrap()).collect();
+        assert!(
+            specs.iter().all(|s| s.bulge != 0.0),
+            "pieces are arcs, not chords"
+        );
         let ax = SplineAxis::new(sw.axis.clone()).unwrap();
         let (t0, t1) = sw.axis.domain();
         for k in 0..=400 {
@@ -1771,14 +1808,27 @@ mod tests {
                 .fold(f64::MAX, f64::min);
             assert!(d <= 1e-3, "t {t}: footing axis {d} m off the spline");
         }
-        let qs: Vec<_> = ids.iter().map(|&i| m.struct_quantities("strip_footing", i).unwrap()).collect();
+        let qs: Vec<_> = ids
+            .iter()
+            .map(|&i| m.struct_quantities("strip_footing", i).unwrap())
+            .collect();
         let len: f64 = qs.iter().map(|q| q.length).sum();
         let vol: f64 = qs.iter().map(|q| q.volume).sum();
         let exact = ax.layer_area(-0.3, 0.3) * 0.5;
-        assert!((len - ax.length()).abs() / ax.length() < 1e-3, "length {len} vs {}", ax.length());
-        assert!((vol - exact).abs() / exact < 1e-3, "volume {vol} vs {exact}");
+        assert!(
+            (len - ax.length()).abs() / ax.length() < 1e-3,
+            "length {len} vs {}",
+            ax.length()
+        );
+        assert!(
+            (vol - exact).abs() / exact < 1e-3,
+            "volume {vol} vs {exact}"
+        );
         m.undo().unwrap();
-        assert!(m.struct_ids("strip_footing", None).unwrap().is_empty(), "one undo step");
+        assert!(
+            m.struct_ids("strip_footing", None).unwrap().is_empty(),
+            "one undo step"
+        );
     }
 
     #[test]
@@ -1786,19 +1836,26 @@ mod tests {
         use ddc_geom::wall_spline::{piece_dist, SplineAxis};
         let (mut m, l0, _) = setup();
         let wt = w200(&mut m);
-        let sw = crate::SplineWallSpec::through(l0, wt, &[(0.0, 0.0), (4.0, 2.5), (9.0, -1.0)], 3.0)
-            .unwrap();
+        let sw =
+            crate::SplineWallSpec::through(l0, wt, &[(0.0, 0.0), (4.0, 2.5), (9.0, -1.0)], 3.0)
+                .unwrap();
         let sid = m.add_spline_wall(&sw).unwrap();
         let pieces = m.spline_wall_pieces(sid).unwrap();
-        m.strip_footings_under_walls(&pieces[..1], 0.6, 0.5, CONCRETE).unwrap();
+        m.strip_footings_under_walls(&pieces[..1], 0.6, 0.5, CONCRETE)
+            .unwrap();
         // every piece carries exactly one footing whose axis lies on the spline
         let check = |m: &Model, sw: &crate::SplineWallSpec| -> Vec<StripFootingSpec> {
             let pieces = m.spline_wall_pieces(sid).unwrap();
             let ids = m.struct_ids("strip_footing", None).unwrap();
-            let specs: Vec<StripFootingSpec> = ids.iter().map(|&i| m.strip_footing(i).unwrap()).collect();
+            let specs: Vec<StripFootingSpec> =
+                ids.iter().map(|&i| m.strip_footing(i).unwrap()).collect();
             assert_eq!(specs.len(), pieces.len(), "one footing per piece");
             for p in &pieces {
-                assert_eq!(specs.iter().filter(|s| s.wall == Some(*p)).count(), 1, "piece {p}");
+                assert_eq!(
+                    specs.iter().filter(|s| s.wall == Some(*p)).count(),
+                    1,
+                    "piece {p}"
+                );
             }
             let ax = SplineAxis::new(sw.axis.clone()).unwrap();
             let (t0, t1) = sw.axis.domain();
@@ -1810,8 +1867,15 @@ mod tests {
                     .fold(f64::MAX, f64::min);
                 assert!(d <= 1e-3, "footing axis {d} m off the spline");
             }
-            let len: f64 = ids.iter().map(|&i| m.struct_quantities("strip_footing", i).unwrap().length).sum();
-            assert!((len - ax.length()).abs() / ax.length() < 1e-3, "length {len} vs {}", ax.length());
+            let len: f64 = ids
+                .iter()
+                .map(|&i| m.struct_quantities("strip_footing", i).unwrap().length)
+                .sum();
+            assert!(
+                (len - ax.length()).abs() / ax.length() < 1e-3,
+                "length {len} vs {}",
+                ax.length()
+            );
             specs
         };
         let before = check(&m, &sw);
@@ -1819,14 +1883,23 @@ mod tests {
         let long = crate::SplineWallSpec::through(
             l0,
             wt,
-            &[(0.0, 0.0), (4.0, 2.5), (9.0, -1.0), (13.0, 1.5), (17.0, -2.0), (20.0, 1.0)],
+            &[
+                (0.0, 0.0),
+                (4.0, 2.5),
+                (9.0, -1.0),
+                (13.0, 1.5),
+                (17.0, -2.0),
+                (20.0, 1.0),
+            ],
             3.0,
         )
         .unwrap();
         m.update_spline_wall(sid, &long).unwrap();
         assert!(m.spline_wall_pieces(sid).unwrap().len() > pieces.len());
         check(&m, &long);
-        let short = crate::SplineWallSpec::through(l0, wt, &[(0.0, 0.0), (3.0, 0.8), (6.0, 0.0)], 3.0).unwrap();
+        let short =
+            crate::SplineWallSpec::through(l0, wt, &[(0.0, 0.0), (3.0, 0.8), (6.0, 0.0)], 3.0)
+                .unwrap();
         m.update_spline_wall(sid, &short).unwrap();
         check(&m, &short);
         m.undo().unwrap();
@@ -1837,7 +1910,9 @@ mod tests {
         m.delete_spline_wall(sid).unwrap();
         let ids = m.struct_ids("strip_footing", None).unwrap();
         assert_eq!(ids.len(), before.len());
-        assert!(ids.iter().all(|&i| m.strip_footing(i).unwrap().wall.is_none()));
+        assert!(ids
+            .iter()
+            .all(|&i| m.strip_footing(i).unwrap().wall.is_none()));
         m.undo().unwrap();
         assert_eq!(check(&m, &sw), before);
         assert!(m.check_integrity().unwrap().is_empty());
@@ -1902,7 +1977,11 @@ mod tests {
         let ids = m.add_strip_footings(&ring).unwrap();
         assert_eq!(ids.len(), 4);
         let b = m.struct_build().unwrap();
-        let parts: Vec<_> = b.parts.iter().filter(|p| p.kind == "strip_footing").collect();
+        let parts: Vec<_> = b
+            .parts
+            .iter()
+            .filter(|p| p.kind == "strip_footing")
+            .collect();
         assert_eq!(parts.len(), 4);
         let vol: f64 = parts.iter().map(|p| p.volume).sum();
         let want = 2.0 * std::f64::consts::PI * r * w * d;
@@ -1912,7 +1991,14 @@ mod tests {
         near(lo.y, -(r + w / 2.0), "outer edge");
         near(lo.z, -d, "bottom");
         near(hi.z, 0.0, "top");
-        m.update_strip_footing(ids[0], &StripFootingSpec { width: 1.5, ..ring[0].clone() }).unwrap();
+        m.update_strip_footing(
+            ids[0],
+            &StripFootingSpec {
+                width: 1.5,
+                ..ring[0].clone()
+            },
+        )
+        .unwrap();
         assert!(m.check_integrity().unwrap().is_empty());
     }
 }

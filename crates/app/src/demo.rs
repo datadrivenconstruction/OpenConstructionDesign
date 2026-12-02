@@ -6,7 +6,11 @@ use ddc_geom::layered::{join, layer_footprints, layer_quantities, layer_solids, 
 use ddc_geom::{v2, Profile, Solid, Tol};
 use ddc_render::{Scene, SceneMesh};
 
-pub const LAYER_NAMES: [&str; 3] = ["\u{41e}\u{442}\u{434}\u{435}\u{43b}\u{43a}\u{430}", "\u{41a}\u{43b}\u{430}\u{434}\u{43a}\u{430}", "\u{41e}\u{442}\u{434}\u{435}\u{43b}\u{43a}\u{430}"];
+pub const LAYER_NAMES: [&str; 3] = [
+    "\u{41e}\u{442}\u{434}\u{435}\u{43b}\u{43a}\u{430}",
+    "\u{41a}\u{43b}\u{430}\u{434}\u{43a}\u{430}",
+    "\u{41e}\u{442}\u{434}\u{435}\u{43b}\u{43a}\u{430}",
+];
 const ROOM: (f64, f64) = (4.0, 5.0);
 const HEIGHT: f64 = 3.0;
 

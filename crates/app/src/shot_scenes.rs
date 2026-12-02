@@ -133,8 +133,13 @@ fn topo(ed: &mut Editor) -> Result<(), String> {
             ..Default::default()
         })
         .map_err(e)?;
-    m.add_topo_region(id, &t("shot_scenes.lawn"), "grass", &rect(24.0, 3.0, 34.0, 12.0))
-        .map_err(e)?;
+    m.add_topo_region(
+        id,
+        &t("shot_scenes.lawn"),
+        "grass",
+        &rect(24.0, 3.0, 34.0, 12.0),
+    )
+    .map_err(e)?;
     m.add_pad(&PadSpec {
         topo: id,
         name: t("shot_scenes.pad"),
@@ -321,10 +326,22 @@ fn solids(ed: &mut Editor) -> Result<(), String> {
         },
     };
     let body = m
-        .add_solid(&solid(&t("shot_scenes.block"), false, square(0.0, 0.0, 4.0), 0.0, 3.0))
+        .add_solid(&solid(
+            &t("shot_scenes.block"),
+            false,
+            square(0.0, 0.0, 4.0),
+            0.0,
+            3.0,
+        ))
         .map_err(e)?;
     let hole = m
-        .add_solid(&solid(&t("shot_scenes.void"), true, square(1.2, 1.2, 1.6), 1.0, 4.0))
+        .add_solid(&solid(
+            &t("shot_scenes.void"),
+            true,
+            square(1.2, 1.2, 1.6),
+            1.0,
+            4.0,
+        ))
         .map_err(e)?;
     m.set_solid_hosts(hole, &[("solid".to_string(), body)])
         .map_err(e)?;
@@ -333,7 +350,13 @@ fn solids(ed: &mut Editor) -> Result<(), String> {
             o: v3(8.0, 0.0, 0.0),
             ..Frame::default()
         },
-        ..solid(&t("shot_scenes.tower"), false, square(0.0, 0.0, 2.0), 0.0, 5.0)
+        ..solid(
+            &t("shot_scenes.tower"),
+            false,
+            square(0.0, 0.0, 2.0),
+            0.0,
+            5.0,
+        )
     })
     .map_err(e)?;
     let w = m
@@ -348,7 +371,13 @@ fn solids(ed: &mut Editor) -> Result<(), String> {
         })
         .map_err(e)?;
     let cut = m
-        .add_solid(&solid(&t("shot_scenes.wall_void"), true, square(4.0, 5.2, 1.6), 0.8, 2.4))
+        .add_solid(&solid(
+            &t("shot_scenes.wall_void"),
+            true,
+            square(4.0, 5.2, 1.6),
+            0.8,
+            2.4,
+        ))
         .map_err(e)?;
     m.set_solid_hosts(cut, &[("wall".to_string(), w)])
         .map_err(e)?;
@@ -376,34 +405,64 @@ fn elems(ed: &mut Editor) -> Result<(), String> {
     use ddc_model::*;
     let e = |e: ddc_model::Error| e.to_string();
     let (lv, wt) = (ed.level, ed.types[0].id);
-    let top = ed.model.add_level(&t("sketch_edit.seed_level2"), 3.0).map_err(e)?;
+    let top = ed
+        .model
+        .add_level(&t("sketch_edit.seed_level2"), 3.0)
+        .map_err(e)?;
     let m = &mut ed.model;
-    for (a, b) in [((0.0, 0.0), (W, 0.0)), ((W, 0.0), (W, D)), ((W, D), (0.0, D)), ((0.0, D), (0.0, 0.0))] {
-        m.add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
-            .map_err(e)?;
+    for (a, b) in [
+        ((0.0, 0.0), (W, 0.0)),
+        ((W, 0.0), (W, D)),
+        ((W, D), (0.0, D)),
+        ((0.0, D), (0.0, 0.0)),
+    ] {
+        m.add_wall(&WallSpec {
+            a,
+            b,
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        })
+        .map_err(e)?;
     }
     let mut ids = vec![("roof", gable(m, lv, 3.0, 0.0).map_err(e)?)];
     let mut st = StairSpec::straight(lv, top, (1.0, 1.0), 0.0);
     st.stringer = Some((0.05, 0.3));
     ids.push(("stair", m.add_stair(&st).map_err(e)?));
-    let r = m.add_railing(&RailingSpec::new(lv, RailingHost::Path(vec![(5.0, 1.0, 0.0), (9.0, 1.0, 0.0), (9.0, 4.0, 0.0)])))
+    let r = m
+        .add_railing(&RailingSpec::new(
+            lv,
+            RailingHost::Path(vec![(5.0, 1.0, 0.0), (9.0, 1.0, 0.0), (9.0, 4.0, 0.0)]),
+        ))
         .map_err(e)?;
     ids.push(("railing", r));
-    let sh = m.add_shaft(&ShaftSpec {
-        level: lv,
-        top_level: top,
-        base_offset: 0.0,
-        top_offset: 0.0,
-        ring: rect(9.0, 5.0, 11.0, 7.0),
-    })
-    .map_err(e)?;
+    let sh = m
+        .add_shaft(&ShaftSpec {
+            level: lv,
+            top_level: top,
+            base_offset: 0.0,
+            top_offset: 0.0,
+            ring: rect(9.0, 5.0, 11.0, 7.0),
+        })
+        .map_err(e)?;
     ids.push(("shaft", sh));
-    ids.push(("grid", m.add_grid(&GridSpec::line("A", (-1.0, -2.0), (-1.0, D + 2.0))).map_err(e)?));
+    ids.push((
+        "grid",
+        m.add_grid(&GridSpec::line("A", (-1.0, -2.0), (-1.0, D + 2.0)))
+            .map_err(e)?,
+    ));
     let sys = m.add_mep_system("s", SystemKind::SupplyAir).map_err(e)?;
     let mut duct = MepSection::new(MepDomain::Duct, MepShape::Rect { w: 0.5, h: 0.25 });
     duct.wall = 0.001;
-    m.add_mep_run(&RunSpec::new(sys, lv, duct, vec![(2.0, 6.0, 2.6), (6.0, 6.0, 2.6), (6.0, 7.5, 2.6)]))
-        .map_err(e)?;
+    m.add_mep_run(&RunSpec::new(
+        sys,
+        lv,
+        duct,
+        vec![(2.0, 6.0, 2.6), (6.0, 6.0, 2.6), (6.0, 7.5, 2.6)],
+    ))
+    .map_err(e)?;
     *ELEMS.lock().unwrap() = ids;
     ed.reload().map_err(e)
 }
@@ -412,7 +471,9 @@ fn elems(ed: &mut Editor) -> Result<(), String> {
 fn spiked_ring() -> Vec<(f64, f64)> {
     let s = std::f64::consts::FRAC_1_SQRT_2;
     let c = 4.0 - s * 1.5;
-    [(1., 1.), (4., 4.), (c, c + 1e-15), (0., 3.)].map(|(x, y)| (x + 3.0, y + 2.0)).to_vec()
+    [(1., 1.), (4., 4.), (c, c + 1e-15), (0., 3.)]
+        .map(|(x, y)| (x + 3.0, y + 2.0))
+        .to_vec()
 }
 
 /// The `elems` scene plus a floor saved with a spike, written past the check as an old file
@@ -430,7 +491,10 @@ fn spiked_floor(ed: &mut Editor) -> Result<i64, String> {
     let q = |e: rusqlite::Error| e.to_string();
     let lv = ed.level;
     let m = &mut ed.model;
-    let layer = LayerSpec { material: "concrete".into(), thickness: 0.2 };
+    let layer = LayerSpec {
+        material: "concrete".into(),
+        thickness: 0.2,
+    };
     let st = m.add_slab_type("Floor", &[layer]).map_err(e)?;
     let spec = ddc_model::SlabSpec {
         level: lv,
@@ -441,10 +505,12 @@ fn spiked_floor(ed: &mut Editor) -> Result<i64, String> {
     };
     let s = m.add_slab(&spec).map_err(e)?;
     let db = m.sql();
-    db.execute("DELETE FROM slab_vertex WHERE slab=?1", [s]).map_err(q)?;
+    db.execute("DELETE FROM slab_vertex WHERE slab=?1", [s])
+        .map_err(q)?;
     for (i, p) in spiked_ring().iter().enumerate() {
         let row = rusqlite::params![s, i as i64, p.0, p.1];
-        db.execute("INSERT INTO slab_vertex VALUES (?1,0,?2,?3,?4)", row).map_err(q)?;
+        db.execute("INSERT INTO slab_vertex VALUES (?1,0,?2,?3,?4)", row)
+            .map_err(q)?;
     }
     ed.reload().map_err(e)?;
     Ok(s)
@@ -459,13 +525,31 @@ fn complib(ed: &mut Editor) -> Result<(), String> {
     use crate::tools::component::{place, HostHint, Pick};
     let e = |e: ddc_model::Error| e.to_string();
     let (lv, wt) = (ed.level, ed.types[0].id);
-    for (a, b) in [((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0))] {
+    for (a, b) in [
+        ((0.0, 0.0), (6.0, 0.0)),
+        ((6.0, 0.0), (6.0, 4.0)),
+        ((6.0, 4.0), (0.0, 4.0)),
+        ((0.0, 4.0), (0.0, 0.0)),
+    ] {
         ed.model
-            .add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+            .add_wall(&WallSpec {
+                a,
+                b,
+                level: lv,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: wt,
+                offset0: None,
+            })
             .map_err(e)?;
     }
     ed.reload().map_err(e)?;
-    let lib = |n: &str| ddc_model::library_sources().into_iter().find(|s| s.contains(&format!("family {n}\n"))).map(|s| std::sync::Arc::<str>::from(s));
+    let lib = |n: &str| {
+        ddc_model::library_sources()
+            .into_iter()
+            .find(|s| s.contains(&format!("family {n}\n")))
+            .map(|s| std::sync::Arc::<str>::from(s))
+    };
     let items: [(&str, &str, Option<std::sync::Arc<str>>, (f64, f64)); 6] = [
         ("Door", "EI30", Some(DOOR_DEF.into()), (2.0, 0.0)),
         ("Table", "", lib("Table"), (3.0, 2.0)),
@@ -477,13 +561,20 @@ fn complib(ed: &mut Editor) -> Result<(), String> {
     for (fam, ty, def, q) in items {
         let ty = if ty.is_empty() {
             crate::complib::family_of(&ed.model, fam)
-                .or_else(|| def.as_deref().and_then(|d| ddc_geom::component::Family::parse(d).ok()))
+                .or_else(|| {
+                    def.as_deref()
+                        .and_then(|d| ddc_geom::component::Family::parse(d).ok())
+                })
                 .and_then(|f| f.types.first().map(|t| t.name.clone()))
                 .unwrap_or_default()
         } else {
             ty.to_string()
         };
-        let pick = Pick { family: fam.into(), ty, def };
+        let pick = Pick {
+            family: fam.into(),
+            ty,
+            def,
+        };
         place(ed, &pick, v2(q.0, q.1), HostHint::Auto)?;
     }
     Ok(())
@@ -495,9 +586,22 @@ fn trees(ed: &mut Editor) -> Result<(), String> {
     use crate::tools::component::{place, HostHint, Pick};
     let e = |e: ddc_model::Error| e.to_string();
     let (lv, wt) = (ed.level, ed.types[0].id);
-    for (a, b) in [((0.0, 0.0), (10.0, 0.0)), ((10.0, 0.0), (10.0, 8.0)), ((10.0, 8.0), (0.0, 8.0)), ((0.0, 8.0), (0.0, 0.0))] {
+    for (a, b) in [
+        ((0.0, 0.0), (10.0, 0.0)),
+        ((10.0, 0.0), (10.0, 8.0)),
+        ((10.0, 8.0), (0.0, 8.0)),
+        ((0.0, 8.0), (0.0, 0.0)),
+    ] {
         ed.model
-            .add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 6.0, wall_type: wt, offset0: None })
+            .add_wall(&WallSpec {
+                a,
+                b,
+                level: lv,
+                base_offset: 0.0,
+                height: 6.0,
+                wall_type: wt,
+                offset0: None,
+            })
             .map_err(e)?;
     }
     ed.reload().map_err(e)?;
@@ -509,14 +613,26 @@ fn trees(ed: &mut Editor) -> Result<(), String> {
     let fam = ddc_geom::component::Family::parse(&src).map_err(|x| x.to_string())?;
     let names: Vec<String> = fam.types.iter().map(|t| t.name.clone()).collect();
     let put = |ed: &mut Editor, k: usize, x: f64, y: f64| {
-        let pick = Pick { family: "Tree".into(), ty: names[k % names.len()].clone(), def: Some(src.clone()) };
+        let pick = Pick {
+            family: "Tree".into(),
+            ty: names[k % names.len()].clone(),
+            def: Some(src.clone()),
+        };
         place(ed, &pick, v2(x, y), HostHint::Auto)
     };
     for k in 0..names.len().min(16) {
-        put(ed, k, -4.0 + 7.0 * (k % 8) as f64, -9.0 - 8.0 * (k / 8) as f64)?;
+        put(
+            ed,
+            k,
+            -4.0 + 7.0 * (k % 8) as f64,
+            -9.0 - 8.0 * (k / 8) as f64,
+        )?;
     }
     // four species in the four seasons, one row each
-    for (r, sp) in ["Oak A", "Birch A", "Cherry A", "Maple A"].iter().enumerate() {
+    for (r, sp) in ["Oak A", "Birch A", "Cherry A", "Maple A"]
+        .iter()
+        .enumerate()
+    {
         for (c, suf) in ["", " Autumn", " Bare", " Spring"].iter().enumerate() {
             if let Some(k) = names.iter().position(|n| *n == format!("{sp}{suf}")) {
                 put(ed, k, -4.0 + 7.0 * c as f64, -26.0 - 8.0 * r as f64)?;
@@ -525,8 +641,16 @@ fn trees(ed: &mut Editor) -> Result<(), String> {
     }
     for i in 0..8 {
         for j in 0..8 {
-            let (jx, jy) = (((i * 7 + j * 3) % 5) as f64 * 0.3, ((i * 5 + j * 11) % 7) as f64 * 0.25);
-            put(ed, i * 3 + j * 5 + i * j, 16.0 + 6.0 * i as f64 + jx, -2.0 + 6.0 * j as f64 + jy)?;
+            let (jx, jy) = (
+                ((i * 7 + j * 3) % 5) as f64 * 0.3,
+                ((i * 5 + j * 11) % 7) as f64 * 0.25,
+            );
+            put(
+                ed,
+                i * 3 + j * 5 + i * j,
+                16.0 + 6.0 * i as f64 + jx,
+                -2.0 + 6.0 * j as f64 + jy,
+            )?;
         }
     }
     Ok(())
@@ -561,7 +685,12 @@ mod tests {
         crate::with_test_lang(ru, || {
             let mut ed = Editor::new_in_memory().unwrap();
             elems(&mut ed).unwrap();
-            ed.model.level_list().unwrap().into_iter().map(|l| l.1).collect()
+            ed.model
+                .level_list()
+                .unwrap()
+                .into_iter()
+                .map(|l| l.1)
+                .collect()
         })
     }
 
@@ -603,9 +732,15 @@ mod tests {
         assert_eq!(ed.slabs.len(), before + 1, "one floor more, nothing else");
         let sel = crate::editor::Sel::Slab(id);
         let host = crate::outline_cleanup::Host::of(sel).expect("a floor host");
-        let p = crate::outline_cleanup::prepare(&ed, host).unwrap().expect("a spike to clean");
+        let p = crate::outline_cleanup::prepare(&ed, host)
+            .unwrap()
+            .expect("a spike to clean");
         assert_eq!(p.spikes, 1);
-        assert_eq!(p.before[0], spiked_ring(), "the preview shows the saved outline");
+        assert_eq!(
+            p.before[0],
+            spiked_ring(),
+            "the preview shows the saved outline"
+        );
     }
 
     #[test]

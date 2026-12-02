@@ -206,7 +206,11 @@ fn a_gusset_takes_the_brace_bolts_through_two_angles() {
     let along = |b: &Bolt| {
         dot(
             sub(b.at, [0.5, 0.0, 1.0]),
-            [std::f64::consts::FRAC_1_SQRT_2, 0.0, std::f64::consts::FRAC_1_SQRT_2],
+            [
+                std::f64::consts::FRAC_1_SQRT_2,
+                0.0,
+                std::f64::consts::FRAC_1_SQRT_2,
+            ],
         )
     };
     let last = bolts.iter().map(along).fold(0.0f64, f64::max);

@@ -23,7 +23,8 @@ fn opt(s: &Option<String>) -> Value {
 }
 
 fn optf(v: Option<f64>) -> Value {
-    v.filter(|x| x.is_finite()).map_or(Value::Null, |x| json!(x))
+    v.filter(|x| x.is_finite())
+        .map_or(Value::Null, |x| json!(x))
 }
 
 /// Scalars the schema allows; objects and arrays travel as compact JSON text.
@@ -76,11 +77,24 @@ fn round9(x: f64) -> f64 {
 }
 
 /// `parent` is `None` for a first revision: everything is added.
-pub fn diff(rev: &str, parent_id: Option<&str>, parent: &[ElementRow], now: &[ElementRow]) -> Value {
+pub fn diff(
+    rev: &str,
+    parent_id: Option<&str>,
+    parent: &[ElementRow],
+    now: &[ElementRow],
+) -> Value {
     let old: BTreeMap<&str, &ElementRow> = parent.iter().map(|r| (r.key.as_str(), r)).collect();
     let new: BTreeMap<&str, &ElementRow> = now.iter().map(|r| (r.key.as_str(), r)).collect();
-    let added: Vec<&str> = new.keys().filter(|k| !old.contains_key(*k)).copied().collect();
-    let removed: Vec<&str> = old.keys().filter(|k| !new.contains_key(*k)).copied().collect();
+    let added: Vec<&str> = new
+        .keys()
+        .filter(|k| !old.contains_key(*k))
+        .copied()
+        .collect();
+    let removed: Vec<&str> = old
+        .keys()
+        .filter(|k| !new.contains_key(*k))
+        .copied()
+        .collect();
 
     let mut changed = vec![];
     for (k, n) in &new {
@@ -89,14 +103,19 @@ pub fn diff(rev: &str, parent_id: Option<&str>, parent: &[ElementRow], now: &[El
         let names: BTreeSet<&String> = fo.keys().chain(fnw.keys()).collect();
         let mut list = vec![];
         for f in names {
-            let (a, b) = (fo.get(f).cloned().unwrap_or(Value::Null), fnw.get(f).cloned().unwrap_or(Value::Null));
+            let (a, b) = (
+                fo.get(f).cloned().unwrap_or(Value::Null),
+                fnw.get(f).cloned().unwrap_or(Value::Null),
+            );
             if !same(&a, &b) {
                 list.push(json!({"field": f, "old": a, "new": b}));
             }
         }
         let geometry = o.geometry_hash != n.geometry_hash;
         if geometry {
-            list.push(json!({"field": "geometry_hash", "old": o.geometry_hash, "new": n.geometry_hash}));
+            list.push(
+                json!({"field": "geometry_hash", "old": o.geometry_hash, "new": n.geometry_hash}),
+            );
         }
         if !list.is_empty() {
             changed.push(json!({"element_key": k, "geometry": geometry, "fields": list}));
@@ -107,9 +126,14 @@ pub fn diff(rev: &str, parent_id: Option<&str>, parent: &[ElementRow], now: &[El
     let mut by: BTreeMap<(String, String), [f64; 5]> = BTreeMap::new();
     let mut tally = |rows: &[ElementRow], sign: f64| {
         for r in rows {
-            let e = by.entry((r.type_key.clone(), r.ifc_class.clone())).or_default();
+            let e = by
+                .entry((r.type_key.clone(), r.ifc_class.clone()))
+                .or_default();
             e[0] += sign;
-            for (i, v) in [r.length_m, r.area_m2, r.volume_m3, r.weight_kg].into_iter().enumerate() {
+            for (i, v) in [r.length_m, r.area_m2, r.volume_m3, r.weight_kg]
+                .into_iter()
+                .enumerate()
+            {
                 e[i + 1] += sign * v.filter(|x| x.is_finite()).unwrap_or(0.0);
             }
         }
@@ -127,7 +151,15 @@ pub fn diff(rev: &str, parent_id: Option<&str>, parent: &[ElementRow], now: &[El
             o.insert("type_key".into(), json!(t));
             o.insert("ifc_class".into(), json!(c));
             o.insert("count_delta".into(), json!(d[0] as i64));
-            for (i, k) in ["length_m_delta", "area_m2_delta", "volume_m3_delta", "weight_kg_delta"].into_iter().enumerate() {
+            for (i, k) in [
+                "length_m_delta",
+                "area_m2_delta",
+                "volume_m3_delta",
+                "weight_kg_delta",
+            ]
+            .into_iter()
+            .enumerate()
+            {
                 if d[i + 1] != 0.0 {
                     o.insert(k.into(), json!(d[i + 1]));
                 }
@@ -177,7 +209,11 @@ mod tests {
 
     #[test]
     fn added_removed_changed_are_disjoint_and_match_the_schema() {
-        let parent = vec![row("a", 10.0, "aa"), row("b", 10.0, "bb"), row("c", 10.0, "cc")];
+        let parent = vec![
+            row("a", 10.0, "aa"),
+            row("b", 10.0, "bb"),
+            row("c", 10.0, "cc"),
+        ];
         let mut c = row("c", 12.0, "cd");
         c.props = Some(r#"{"u":0.21,"layers":[1,2]}"#.into());
         let now = vec![row("a", 10.0, "aa"), c, row("d", 5.0, "dd")];
@@ -188,7 +224,12 @@ mod tests {
         assert_eq!(ch.len(), 1);
         assert_eq!(ch[0]["element_key"], "c");
         assert_eq!(ch[0]["geometry"], true);
-        let names: Vec<&str> = ch[0]["fields"].as_array().unwrap().iter().map(|f| f["field"].as_str().unwrap()).collect();
+        let names: Vec<&str> = ch[0]["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["field"].as_str().unwrap())
+            .collect();
         assert_eq!(names, ["area_m2", "props.u", "geometry_hash"]);
         // a: 0, b: -10, c: +2, d: +5 => count 0 (removed one, added one), area -3
         let bt = d["by_type"].as_array().unwrap();
@@ -220,7 +261,10 @@ mod tests {
     #[test]
     fn float_noise_is_not_a_change() {
         let (a, b) = (row("a", 10.0, "aa"), row("a", 10.0 + 1e-12, "aa"));
-        assert!(diff(R, Some(P), &[a], &[b])["changed"].as_array().unwrap().is_empty());
+        assert!(diff(R, Some(P), &[a], &[b])["changed"]
+            .as_array()
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
@@ -230,7 +274,10 @@ mod tests {
         b.props = Some(r#"{"u":0.24,"layers":[1,2],"new":"x"}"#.into());
         let d = diff(R, Some(P), &[a], &[b]);
         let f = &d["changed"][0]["fields"][0];
-        assert_eq!((f["field"].as_str(), f["old"].is_null(), f["new"].as_str()), (Some("props.new"), true, Some("x")));
+        assert_eq!(
+            (f["field"].as_str(), f["old"].is_null(), f["new"].as_str()),
+            (Some("props.new"), true, Some("x"))
+        );
         assert_eq!(d["changed"][0]["geometry"], false);
         ddc_io::contract::validate(ddc_io::contract::Doc::Diff, &d).unwrap();
     }

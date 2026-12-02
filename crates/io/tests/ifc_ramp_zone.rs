@@ -88,8 +88,13 @@ fn export_is_deterministic() {
     // the project tag seeds GlobalIds, so both builds get the same tag
     let tagged = || {
         let m = model();
-        m.sql().execute("UPDATE meta SET value='p-1' WHERE key='project_uid'", []).unwrap();
+        m.sql()
+            .execute("UPDATE meta SET value='p-1' WHERE key='project_uid'", [])
+            .unwrap();
         m
     };
-    assert_eq!(export_ifc(&tagged()).unwrap(), export_ifc(&tagged()).unwrap());
+    assert_eq!(
+        export_ifc(&tagged()).unwrap(),
+        export_ifc(&tagged()).unwrap()
+    );
 }

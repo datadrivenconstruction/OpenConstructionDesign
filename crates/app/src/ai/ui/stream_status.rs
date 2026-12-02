@@ -26,7 +26,11 @@ pub enum Ev {
     Cancel(Instant),
     /// Tokens the model has written since the last tool event (answer text or tool-call
     /// arguments): `first` and `last` bound them in time. Never more than one in the log.
-    Tokens { first: Instant, last: Instant, n: u64 },
+    Tokens {
+        first: Instant,
+        last: Instant,
+        n: u64,
+    },
     /// This computer builds the draft: `done` of `total` elements.
     Build(Instant, u64, u64),
     /// A step ended and the draft now creates these elements, by table.
@@ -198,8 +202,10 @@ pub fn push(events: &mut Vec<Ev>, e: Ev) {
         events.retain(|x| !matches!(x, Ev::Tokens { .. }));
     }
     if let Ev::Tokens { first, last, n } = e {
-        if let Some(Ev::Tokens { last: l, n: m, .. }) =
-            events.iter_mut().rev().find(|x| matches!(x, Ev::Tokens { .. }))
+        if let Some(Ev::Tokens { last: l, n: m, .. }) = events
+            .iter_mut()
+            .rev()
+            .find(|x| matches!(x, Ev::Tokens { .. }))
         {
             *l = last;
             *m += n;
@@ -292,8 +298,11 @@ pub fn row_text(row: &StatusRow, tr: &dyn Fn(&str, &[(&str, &str)]) -> String) -
     if let Some((done, total)) = row.build {
         let (d, t) = (done.to_string(), total.to_string());
         let secs = tr("ai.stream.secs", &[("n", &row.secs.to_string())]);
-        return [tr("ai.stream.building", &[("done", &d), ("total", &t)]), secs]
-            .join(&tr("ai.stream.sep", &[]));
+        return [
+            tr("ai.stream.building", &[("done", &d), ("total", &t)]),
+            secs,
+        ]
+        .join(&tr("ai.stream.sep", &[]));
     }
     if row.phase == Phase::Answering && row.written > 0 {
         let mut parts = vec![tr("ai.stream.writing", &[("n", &fmt_count(row.written))])];
@@ -303,7 +312,14 @@ pub fn row_text(row: &StatusRow, tr: &dyn Fn(&str, &[(&str, &str)]) -> String) -
         parts.push(tr("ai.stream.secs", &[("n", &row.secs.to_string())]));
         return parts.join(&tr("ai.stream.sep", &[]));
     }
-    let mut parts = vec![tr(if row.local_busy { "ai.stream.local" } else { phase }, &[])];
+    let mut parts = vec![tr(
+        if row.local_busy {
+            "ai.stream.local"
+        } else {
+            phase
+        },
+        &[],
+    )];
     match row.tools {
         0 => {}
         1 => parts.push(tr("ai.stream.tools_one", &[])),
@@ -349,7 +365,10 @@ mod tests {
         assert_eq!(stream_status(&v, at(b, 1)).phase, Phase::Waiting);
         let v = log(b, &[(0, "start"), (1, "tool")]);
         let r = stream_status(&v, at(b, 2));
-        assert_eq!((r.phase, r.tool.as_deref()), (Phase::Reading, Some("query")));
+        assert_eq!(
+            (r.phase, r.tool.as_deref()),
+            (Phase::Reading, Some("query"))
+        );
         let v = log(b, &[(0, "start"), (1, "tool"), (2, "end")]);
         assert_eq!(stream_status(&v, at(b, 3)).phase, Phase::Working);
         let v = log(b, &[(0, "start"), (1, "tool"), (2, "end"), (3, "text")]);
@@ -365,7 +384,14 @@ mod tests {
         let b = Instant::now();
         let v = log(
             b,
-            &[(0, "start"), (1, "tool"), (2, "end"), (3, "tool"), (4, "end"), (5, "tool")],
+            &[
+                (0, "start"),
+                (1, "tool"),
+                (2, "end"),
+                (3, "tool"),
+                (4, "end"),
+                (5, "tool"),
+            ],
         );
         let r = stream_status(&v, at(b, 12));
         assert_eq!((r.tools, r.secs), (3, 12));
@@ -414,7 +440,16 @@ mod tests {
     #[test]
     fn a_new_turn_forgets_the_old_one_and_text_folds() {
         let b = Instant::now();
-        let mut v = log(b, &[(0, "start"), (1, "text"), (2, "text"), (3, "beat"), (4, "text")]);
+        let mut v = log(
+            b,
+            &[
+                (0, "start"),
+                (1, "text"),
+                (2, "text"),
+                (3, "beat"),
+                (4, "text"),
+            ],
+        );
         assert_eq!(v.len(), 2);
         push(&mut v, Ev::Start(at(b, 10)));
         assert_eq!(v.len(), 1);
@@ -427,14 +462,30 @@ mod tests {
     #[test]
     fn row_text_reads_in_both_languages() {
         let b = Instant::now();
-        let v = log(b, &[(0, "start"), (1, "tool"), (2, "end"), (3, "tool"), (4, "end"), (5, "tool")]);
+        let v = log(
+            b,
+            &[
+                (0, "start"),
+                (1, "tool"),
+                (2, "end"),
+                (3, "tool"),
+                (4, "end"),
+                (5, "tool"),
+            ],
+        );
         let r = stream_status(&v, at(b, 12));
-        assert_eq!(line(Lang::En, &r), "Reading the model \u{b7} 3 tools \u{b7} 12 s");
+        assert_eq!(
+            line(Lang::En, &r),
+            "Reading the model \u{b7} 3 tools \u{b7} 12 s"
+        );
         let ru = line(Lang::Ru, &r);
         assert!(ru.contains("12") && ru.contains('3') && ru != line(Lang::En, &r));
         let v = log(b, &[(0, "start")]);
         let st = stream_status(&v, at(b, 30));
-        assert_eq!(line(Lang::En, &st), "The model service has not replied for 30 s \u{b7} 30 s");
+        assert_eq!(
+            line(Lang::En, &st),
+            "The model service has not replied for 30 s \u{b7} 30 s"
+        );
         // a tool that runs for long is work on this computer, not a slow service
         let v = log(b, &[(0, "start"), (1, "tool")]);
         let st = stream_status(&v, at(b, 61));
@@ -448,11 +499,31 @@ mod tests {
     fn written_tokens_give_a_speed_and_a_tool_event_closes_the_stretch() {
         let b = Instant::now();
         let mut v = log(b, &[(0, "start")]);
-        push(&mut v, Ev::Tokens { first: at(b, 1), last: at(b, 1), n: 100 });
-        push(&mut v, Ev::Tokens { first: at(b, 5), last: at(b, 5), n: 300 });
+        push(
+            &mut v,
+            Ev::Tokens {
+                first: at(b, 1),
+                last: at(b, 1),
+                n: 100,
+            },
+        );
+        push(
+            &mut v,
+            Ev::Tokens {
+                first: at(b, 5),
+                last: at(b, 5),
+                n: 300,
+            },
+        );
         let r = stream_status(&v, at(b, 6));
-        assert_eq!((r.written, r.rate, r.phase), (400, Some(100), Phase::Answering));
-        assert_eq!(v.iter().filter(|e| matches!(e, Ev::Tokens { .. })).count(), 1);
+        assert_eq!(
+            (r.written, r.rate, r.phase),
+            (400, Some(100), Phase::Answering)
+        );
+        assert_eq!(
+            v.iter().filter(|e| matches!(e, Ev::Tokens { .. })).count(),
+            1
+        );
         assert!(line(Lang::En, &r).starts_with("The model is writing, 400 tokens \u{b7} 100 tok/s"));
         push(&mut v, Ev::ToolStart(at(b, 41), "query".into()));
         assert_eq!(stream_status(&v, at(b, 42)).written, 0);
@@ -466,7 +537,10 @@ mod tests {
         push(&mut v, Ev::Build(at(b, 3), 240, 3000));
         let r = stream_status(&v, at(b, 4));
         assert_eq!(r.build, Some((240, 3000)));
-        assert_eq!(line(Lang::En, &r), "Building the draft here: 240 of 3000 \u{b7} 4 s");
+        assert_eq!(
+            line(Lang::En, &r),
+            "Building the draft here: 240 of 3000 \u{b7} 4 s"
+        );
     }
 
     #[test]

@@ -34,7 +34,12 @@ fn rewrite(src: &Path, dst: &Path, f: &dyn Fn(&str, &mut Grid)) {
     let mut wb: calamine::Xlsx<_> = calamine::open_workbook(src).unwrap();
     let mut out = rust_xlsxwriter::Workbook::new();
     for name in wb.sheet_names() {
-        let mut g: Grid = wb.worksheet_range(&name).unwrap().rows().map(|r| r.to_vec()).collect();
+        let mut g: Grid = wb
+            .worksheet_range(&name)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect();
         f(&name, &mut g);
         let ws = out.add_worksheet();
         ws.set_name(&name).unwrap();
@@ -97,17 +102,33 @@ fn export(ed: &Editor, book: &Path) -> Outcome {
 
 /// Exports `ed` once cleanly, then again with `f` applied to the written file: the second
 /// export must be refused, the first book stay byte for byte, no part file remain.
-fn refused(tag: &str, ed: &Editor, dir: &Path, sheet: &'static str, f: impl Fn(&mut Grid) + 'static) -> String {
+fn refused(
+    tag: &str,
+    ed: &Editor,
+    dir: &Path,
+    sheet: &'static str,
+    f: impl Fn(&mut Grid) + 'static,
+) -> String {
     let book = dir.join("b.xlsx");
-    assert!(matches!(export(ed, &book), Outcome::Done), "{tag}: clean export");
+    assert!(
+        matches!(export(ed, &book), Outcome::Done),
+        "{tag}: clean export"
+    );
     let before = std::fs::read(&book).unwrap();
     tamper(sheet, f);
     let Outcome::Failed(e) = export(ed, &book) else {
         panic!("{tag}: a book that reads back otherwise must not replace the old one");
     };
-    assert_eq!(std::fs::read(&book).unwrap(), before, "{tag}: old book byte for byte");
+    assert_eq!(
+        std::fs::read(&book).unwrap(),
+        before,
+        "{tag}: old book byte for byte"
+    );
     assert!(!part_of(&book).exists(), "{tag}: no part file left");
-    assert!(!dir.join("b.xlsx.bak").exists(), "{tag}: nothing moved aside");
+    assert!(
+        !dir.join("b.xlsx.bak").exists(),
+        "{tag}: nothing moved aside"
+    );
     assert!(e.starts_with("read-back check failed"), "{tag}: {e}");
     // the UI language is not touched: both texts are asked for explicitly
     let ru = crate::xl_text::tr(&e, Lang::Ru);
@@ -126,7 +147,9 @@ fn clean_export_reads_back_and_replaces() {
     let (ed, dir, _) = level_ed("clean", "L2");
     let book = dir.join("b.xlsx");
     assert!(matches!(export(&ed, &book), Outcome::Done));
-    assert!(differences(&ed.model, &book, &book, &[], &[]).unwrap().is_empty());
+    assert!(differences(&ed.model, &book, &book, &[], &[])
+        .unwrap()
+        .is_empty());
     // the hook sees the file, changes nothing: the rewrite alone is no difference
     tamper("Levels", |_| {});
     assert!(matches!(export(&ed, &book), Outcome::Done));
@@ -140,7 +163,10 @@ fn changed_value_named_with_cell_expected_and_read() {
         let (r, c) = (row_of(g, id), head(g, "name"));
         put(g, r, c, Data::String("L2 wrong".into()));
     });
-    assert!(e.contains("Levels!") && e.contains("'L2'") && e.contains("'L2 wrong'"), "{e}");
+    assert!(
+        e.contains("Levels!") && e.contains("'L2'") && e.contains("'L2 wrong'"),
+        "{e}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -151,13 +177,24 @@ fn missing_row_named() {
     let sql = "SELECT wtype FROM wall WHERE id=?1";
     let t: i64 = ed.model.sql().query_row(sql, [id], |r| r.get(0)).unwrap();
     let (a, b, level) = ((0.0, 5.0), (4.0, 5.0), ed.level);
-    let w = WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+    let w = WallSpec {
+        a,
+        b,
+        level,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: t,
+        offset0: None,
+    };
     ed.model.add_wall(&w).unwrap();
     let e = refused("missing", &ed, &dir, "Walls", move |g| {
         let r = row_of(g, id);
         g.remove(r);
     });
-    assert!(e.contains("Walls") && e.contains(&format!("id {id}")), "{e}");
+    assert!(
+        e.contains("Walls") && e.contains(&format!("id {id}")),
+        "{e}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -171,7 +208,10 @@ fn extra_row_named() {
         row[head(g, "name")] = Data::String("Ghost".into());
         g.push(row);
     });
-    assert!(e.contains("Levels!") && e.contains("not in the model"), "{e}");
+    assert!(
+        e.contains("Levels!") && e.contains("not in the model"),
+        "{e}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -188,7 +228,10 @@ fn wrong_type_and_number_format_named() {
     let e = refused("number", &ed, &dir, "Levels", move |g| {
         let (r, c) = (row_of(g, id), head(g, "elevation"));
         // the shown number nudged in its own unit, as a formatting slip would do
-        let v = g[r].get(c).and_then(|d| d.to_string().parse::<f64>().ok()).unwrap();
+        let v = g[r]
+            .get(c)
+            .and_then(|d| d.to_string().parse::<f64>().ok())
+            .unwrap();
         put(g, r, c, Data::Float(v * 1.0002 + 0.001));
     });
     assert!(e.contains("Levels!") && e.contains("expected '3"), "{e}");
@@ -204,7 +247,10 @@ fn long_text_difference_named_and_shown_short() {
         let (r, c) = (row_of(g, id), head(g, "name"));
         put(g, r, c, Data::String(bad.clone()));
     });
-    assert!(e.contains("MIDDLE") && e.contains("MIDDLF") && e.contains("..."), "{e}");
+    assert!(
+        e.contains("MIDDLE") && e.contains("MIDDLF") && e.contains("..."),
+        "{e}"
+    );
     assert!(e.chars().count() < 400, "{} chars", e.chars().count());
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -215,7 +261,12 @@ fn unicode_difference_named_exactly() {
     let (ed, dir, id) = level_ed("unicode", name);
     let e = refused("unicode", &ed, &dir, "Levels", move |g| {
         let (r, c) = (row_of(g, id), head(g, "name"));
-        put(g, r, c, Data::String("\u{00c5}rhus \u{4e2d}\u{6587} \u{1f3e0}".into()));
+        put(
+            g,
+            r,
+            c,
+            Data::String("\u{00c5}rhus \u{4e2d}\u{6587} \u{1f3e0}".into()),
+        );
     });
     assert!(e.contains(name) && e.contains('\u{1f3e0}'), "{e}");
     let _ = std::fs::remove_dir_all(&dir);
@@ -223,8 +274,25 @@ fn unicode_difference_named_exactly() {
 
 fn wall_ed(tag: &str) -> (Editor, PathBuf, i64) {
     let (mut ed, dir) = file_editor(tag);
-    let t = ed.model.add_wall_type("ext", &[LayerSpec { material: "brick".into(), thickness: 0.25 }]).unwrap();
-    let w = WallSpec { a: (0.0, 0.0), b: (4.0, 0.0), level: ed.level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+    let t = ed
+        .model
+        .add_wall_type(
+            "ext",
+            &[LayerSpec {
+                material: "brick".into(),
+                thickness: 0.25,
+            }],
+        )
+        .unwrap();
+    let w = WallSpec {
+        a: (0.0, 0.0),
+        b: (4.0, 0.0),
+        level: ed.level,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: t,
+        offset0: None,
+    };
     let id = ed.model.add_wall(&w).unwrap();
     (ed, dir, id)
 }
@@ -238,7 +306,10 @@ fn computed_read_only_column_is_not_a_difference() {
         let (r, c) = (row_of(g, id), head(g, "length"));
         put(g, r, c, Data::Float(99.0));
     });
-    assert!(matches!(export(&ed, &book), Outcome::Done), "a computed column may read back otherwise");
+    assert!(
+        matches!(export(&ed, &book), Outcome::Done),
+        "a computed column may read back otherwise"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -248,7 +319,11 @@ fn unreadable_written_book_keeps_old_one() {
     let book = dir.join("b.xlsx");
     assert!(matches!(export(&ed, &book), Outcome::Done));
     let before = std::fs::read(&book).unwrap();
-    BEFORE_READ.with(|b| *b.borrow_mut() = Some(Box::new(|p: &Path| std::fs::write(p, b"not a workbook").unwrap())));
+    BEFORE_READ.with(|b| {
+        *b.borrow_mut() = Some(Box::new(|p: &Path| {
+            std::fs::write(p, b"not a workbook").unwrap()
+        }))
+    });
     let Outcome::Failed(e) = export(&ed, &book) else {
         panic!("an unreadable new book must not replace the old one");
     };
@@ -280,9 +355,17 @@ fn fault_texts_follow_templates_in_both_languages() {
     assert!(ru.contains("zip error") && ru != en, "{ru}");
     let en_cat = |k: &str| crate::tr_lang(false, k, &[]);
     for (key, tpl) in xlsx::VERIFY_TEMPLATES {
-        assert_eq!(en_cat(key), tpl, "en locale entry {key} equals the template");
+        assert_eq!(
+            en_cat(key),
+            tpl,
+            "en locale entry {key} equals the template"
+        );
         let ru = crate::tr_lang(true, key, &[]);
-        assert_eq!(ru.matches("{}").count(), tpl.matches("{}").count(), "{key}: same slots in ru");
+        assert_eq!(
+            ru.matches("{}").count(),
+            tpl.matches("{}").count(),
+            "{key}: same slots in ru"
+        );
     }
 }
 
@@ -325,9 +408,22 @@ fn random_editor(seed: u64) -> (Editor, PathBuf) {
     let mut types = vec![];
     for i in 0..1 + r.below(3) as usize {
         let layers: Vec<LayerSpec> = (0..1 + r.below(3))
-            .map(|k| LayerSpec { material: text(&mut r, k as usize).chars().take(80).collect(), thickness: 0.01 + r.below(400) as f64 / 1000.0 })
+            .map(|k| LayerSpec {
+                material: text(&mut r, k as usize).chars().take(80).collect(),
+                thickness: 0.01 + r.below(400) as f64 / 1000.0,
+            })
             .collect();
-        types.push(ed.model.add_wall_type(&format!("WT{i} {}", text(&mut r, i).chars().take(40).collect::<String>()), &layers).unwrap());
+        types.push(
+            ed.model
+                .add_wall_type(
+                    &format!(
+                        "WT{i} {}",
+                        text(&mut r, i).chars().take(40).collect::<String>()
+                    ),
+                    &layers,
+                )
+                .unwrap(),
+        );
         if r.below(2) == 0 {
             ed.model.add_slab_type(&format!("ST{i}"), &layers).unwrap();
         }
@@ -337,7 +433,10 @@ fn random_editor(seed: u64) -> (Editor, PathBuf) {
         let x = i as f64 * 5.0;
         let w = WallSpec {
             a: (x, 0.0),
-            b: (x + 1.0 + r.below(5000) as f64 / 1000.0, r.below(3000) as f64 / 1000.0),
+            b: (
+                x + 1.0 + r.below(5000) as f64 / 1000.0,
+                r.below(3000) as f64 / 1000.0,
+            ),
             level: levels[r.below(levels.len() as u64) as usize],
             base_offset: r.below(500) as f64 / 1000.0,
             height: 2.0 + r.below(3000) as f64 / 1001.0,
@@ -346,30 +445,53 @@ fn random_editor(seed: u64) -> (Editor, PathBuf) {
         };
         walls.push(ed.model.add_wall(&w).unwrap());
     }
-    let pinned: Vec<(&str, i64)> = walls.iter().filter(|_| r.below(3) == 0).map(|w| ("wall", *w)).collect();
+    let pinned: Vec<(&str, i64)> = walls
+        .iter()
+        .filter(|_| r.below(3) == 0)
+        .map(|w| ("wall", *w))
+        .collect();
     if !pinned.is_empty() {
         ed.model.pin(&pinned).unwrap();
     }
     // a non-finite number is written blank and read-only (after the walls: none stands on it)
     if r.below(3) == 0 {
         let id = ed.model.add_level(&format!("Inf {seed}"), 0.0).unwrap();
-        ed.model.sql().execute("UPDATE level SET elevation=9e999 WHERE id=?1", [id]).unwrap();
+        ed.model
+            .sql()
+            .execute("UPDATE level SET elevation=9e999 WHERE id=?1", [id])
+            .unwrap();
     }
     (ed, dir)
 }
 
 fn seeded_case(seed: u64) {
     let (ed, dir) = random_editor(seed);
-    let units = if seed % 2 == 0 { xlsx::Units::Metric } else { xlsx::Units::Imperial };
+    let units = if seed % 2 == 0 {
+        xlsx::Units::Metric
+    } else {
+        xlsx::Units::Imperial
+    };
     let locale = if seed % 3 == 0 { "ru" } else { "en" };
     let book = dir.join("b.xlsx");
     let out = export_sync(&ed.model, &book, units, locale);
-    assert!(matches!(out, Outcome::Done), "seed {seed}: first export {:?}", failed(&out));
+    assert!(
+        matches!(out, Outcome::Done),
+        "seed {seed}: first export {:?}",
+        failed(&out)
+    );
     let notes = xlsx::take_export_notes();
     let left = differences(&ed.model, &book, &book, &[], &notes).unwrap();
-    assert!(left.is_empty(), "seed {seed}: {:?}", left.first().map(|m| m.message()));
+    assert!(
+        left.is_empty(),
+        "seed {seed}: {:?}",
+        left.first().map(|m| m.message())
+    );
     let out = export_sync(&ed.model, &book, units, locale);
-    assert!(matches!(out, Outcome::Done), "seed {seed}: re-export {:?}", failed(&out));
+    assert!(
+        matches!(out, Outcome::Done),
+        "seed {seed}: re-export {:?}",
+        failed(&out)
+    );
     assert!(!part_of(&book).exists(), "seed {seed}");
     let _ = std::fs::remove_dir_all(&dir);
 }

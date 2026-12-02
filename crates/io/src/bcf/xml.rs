@@ -19,7 +19,10 @@ pub(super) struct Node {
 
 impl Node {
     pub fn attr(&self, name: &str) -> Option<&str> {
-        self.attrs.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+        self.attrs
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
     }
 
     pub fn kid(&self, name: &str) -> Option<&Node> {
@@ -111,15 +114,21 @@ pub(super) fn parse(src: &str) -> Result<Node, BcfError> {
         }
         let rest = &s[i..];
         if rest.starts_with("<!--") {
-            let e = rest.find("-->").ok_or_else(|| bad("unterminated comment"))?;
+            let e = rest
+                .find("-->")
+                .ok_or_else(|| bad("unterminated comment"))?;
             i += e + 3;
         } else if rest.starts_with("<![CDATA[") {
             let e = rest.find("]]>").ok_or_else(|| bad("unterminated CDATA"))?;
-            let top = stack.last_mut().ok_or_else(|| bad("CDATA outside the root"))?;
+            let top = stack
+                .last_mut()
+                .ok_or_else(|| bad("CDATA outside the root"))?;
             top.text.push_str(&rest[9..e]);
             i += e + 3;
         } else if rest.starts_with("<?") {
-            let e = rest.find("?>").ok_or_else(|| bad("unterminated declaration"))?;
+            let e = rest
+                .find("?>")
+                .ok_or_else(|| bad("unterminated declaration"))?;
             i += e + 2;
         } else if rest.starts_with("<!") {
             return Err(bad("DOCTYPE is not supported"));
@@ -216,7 +225,9 @@ fn start_tag(t: &str) -> Result<(Node, usize, bool), BcfError> {
             return Err(bad("attribute value is not quoted"));
         }
         let v0 = i + 1;
-        let len = t[v0..].find(q as char).ok_or_else(|| bad("unterminated attribute"))?;
+        let len = t[v0..]
+            .find(q as char)
+            .ok_or_else(|| bad("unterminated attribute"))?;
         let val = decode(&t[v0..v0 + len])?;
         i = v0 + len + 1;
         // namespace declarations carry nothing for us
@@ -298,7 +309,10 @@ mod tests {
     #[test]
     fn multibyte_text_survives() {
         let n = parse("<a>\u{43f}\u{440}\u{438}\u{432}\u{435}\u{442} \u{1f600}</a>").unwrap();
-        assert_eq!(n.text, "\u{43f}\u{440}\u{438}\u{432}\u{435}\u{442} \u{1f600}");
+        assert_eq!(
+            n.text,
+            "\u{43f}\u{440}\u{438}\u{432}\u{435}\u{442} \u{1f600}"
+        );
     }
 
     #[test]

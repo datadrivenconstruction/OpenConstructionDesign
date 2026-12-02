@@ -3,7 +3,7 @@
 //! Properties panel presentation: header card text, «differs from type» marker, per-category
 //! section state, value/unit cells. Pure helpers first; the data and undo rules stay in the model.
 use crate::editor::{Editor, OpFn};
-use ddc_model::{ParamDef, ParamSet, ParamType, PVal};
+use ddc_model::{PVal, ParamDef, ParamSet, ParamType};
 use ddc_ui::theme::{icon_size, space};
 use std::sync::Arc;
 
@@ -18,7 +18,12 @@ pub struct HeaderParts {
 }
 
 /// `count_text` is the localized «N of this type»; it is shown only next to a type name.
-pub fn header_parts(title: &str, type_name: Option<&str>, count_text: &str, id: i64) -> HeaderParts {
+pub fn header_parts(
+    title: &str,
+    type_name: Option<&str>,
+    count_text: &str,
+    id: i64,
+) -> HeaderParts {
     let subtitle = match (type_name, count_text.is_empty()) {
         (Some(t), false) => format!("{t} · {count_text}"),
         (Some(t), true) => t.to_string(),
@@ -73,9 +78,11 @@ pub fn value_cell(value: &str, unit: &str) -> (String, String) {
 /// Numbers sit on the right edge of the value column, text on the left.
 pub fn value_align(t: ParamType) -> egui::Align {
     match t {
-        ParamType::Length | ParamType::Area | ParamType::Volume | ParamType::Number | ParamType::Int => {
-            egui::Align::Max
-        }
+        ParamType::Length
+        | ParamType::Area
+        | ParamType::Volume
+        | ParamType::Number
+        | ParamType::Int => egui::Align::Max,
         _ => egui::Align::Min,
     }
 }
@@ -91,7 +98,11 @@ pub fn type_value(ed: &Editor, d: &ParamDef, kind: &str, id: i64) -> Option<PVal
 
 /// Writes the type's value to the element: one undo step. Locked values are left alone.
 pub fn reset_to_type(ed: &mut Editor, d: &ParamDef, kind: &str, id: i64) -> bool {
-    if ed.model.param_locked(kind, id, &d.spec.name).unwrap_or(false) {
+    if ed
+        .model
+        .param_locked(kind, id, &d.spec.name)
+        .unwrap_or(false)
+    {
         return false;
     }
     let Some(tv) = type_value(ed, d, kind, id) else {
@@ -107,7 +118,10 @@ pub fn reset_to_type(ed: &mut Editor, d: &ParamDef, kind: &str, id: i64) -> bool
         m.set_param_values(std::slice::from_ref(&set))
     }))) {
         Ok(()) => {
-            ed.status = Some(crate::tr("prop_head.reset_done", &[("name", d.spec.name.as_str())]));
+            ed.status = Some(crate::tr(
+                "prop_head.reset_done",
+                &[("name", d.spec.name.as_str())],
+            ));
             true
         }
         Err(e) => {
@@ -122,7 +136,11 @@ pub fn override_dot(ui: &mut egui::Ui) -> egui::Response {
     let s = ddc_ui::sem::sem_of(ui.ctx());
     let side = icon_size::XS;
     let (rect, resp) = ui.allocate_exact_size(egui::Vec2::splat(side), egui::Sense::click());
-    let color = if resp.hovered() { s.accent_hover } else { s.accent };
+    let color = if resp.hovered() {
+        s.accent_hover
+    } else {
+        s.accent
+    };
     ui.painter().circle_filled(rect.center(), side / 4.0, color);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(crate::tr("prop_head.override_tip", &[]))
@@ -218,8 +236,14 @@ mod tests {
         assert!(!overridden(Some(&num(3.0)), Some(&num(3.0))));
         assert!(!overridden(Some(&num(3.0)), Some(&num(3.0 + 1e-12))));
         assert!(overridden(Some(&num(3.0)), Some(&num(3.1))));
-        assert!(!overridden(Some(&PVal::Text("A ".into())), Some(&PVal::Text("A".into()))));
-        assert!(overridden(Some(&PVal::Text("A".into())), Some(&PVal::Text("B".into()))));
+        assert!(!overridden(
+            Some(&PVal::Text("A ".into())),
+            Some(&PVal::Text("A".into()))
+        ));
+        assert!(overridden(
+            Some(&PVal::Text("A".into())),
+            Some(&PVal::Text("B".into()))
+        ));
         // no type value, or no own value: nothing to differ from
         assert!(!overridden(Some(&num(3.0)), None));
         assert!(!overridden(None, Some(&num(3.0))));
@@ -245,15 +269,23 @@ mod tests {
         let mut icons = ddc_ui::icons::IconCache::default();
         let card_th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
         let mut frame = |ctx: &egui::Context| {
-            egui::Area::new(id).fixed_pos(egui::pos2(20.0, 20.0)).show(ctx, |ui| {
-                ui.set_width(260.0);
-                header_card(ui, &card_th, &mut icons, "stair", &parts);
-            });
+            egui::Area::new(id)
+                .fixed_pos(egui::pos2(20.0, 20.0))
+                .show(ctx, |ui| {
+                    ui.set_width(260.0);
+                    header_card(ui, &card_th, &mut icons, "stair", &parts);
+                });
         };
-        let p = (0..3).map(|_| pass(&ctx, &mut th, id, vec![], &mut frame)).last().unwrap();
+        let p = (0..3)
+            .map(|_| pass(&ctx, &mut th, id, vec![], &mut frame))
+            .last()
+            .unwrap();
         let at = |t: &str| p.spans.iter().find(|(s, _)| s == t).map(|(_, r)| *r);
         let (name, num) = (at("Stair").expect("name"), at("#1").expect("id"));
-        assert!((name.bottom() - num.bottom()).abs() <= 1.0, "name {name:?} id {num:?}");
+        assert!(
+            (name.bottom() - num.bottom()).abs() <= 1.0,
+            "name {name:?} id {num:?}"
+        );
         assert!(num.left() >= name.right(), "the id follows the name");
     }
 
@@ -284,12 +316,24 @@ mod tests {
     #[test]
     fn value_and_unit_cells() {
         assert_eq!(value_cell("3000", "mm"), ("3000".into(), "mm".into()));
-        assert_eq!(value_cell("12.5 m\u{b2}", ""), ("12.5".into(), "m\u{b2}".into()));
+        assert_eq!(
+            value_cell("12.5 m\u{b2}", ""),
+            ("12.5".into(), "m\u{b2}".into())
+        );
         assert_eq!(value_cell(" 7 ", ""), ("7".into(), String::new()));
         assert_eq!(value_cell("3 000 mm", ""), ("3 000".into(), "mm".into()));
-        assert_eq!(value_cell("3\u{202f}000\u{a0}mm", ""), ("3\u{202f}000".into(), "mm".into()));
-        assert_eq!(value_cell("12 ft 6 in", ""), ("12 ft 6 in".into(), String::new()));
-        assert_eq!(value_cell("19'-8 1/4\"", ""), ("19'-8 1/4\"".into(), String::new()));
+        assert_eq!(
+            value_cell("3\u{202f}000\u{a0}mm", ""),
+            ("3\u{202f}000".into(), "mm".into())
+        );
+        assert_eq!(
+            value_cell("12 ft 6 in", ""),
+            ("12 ft 6 in".into(), String::new())
+        );
+        assert_eq!(
+            value_cell("19'-8 1/4\"", ""),
+            ("19'-8 1/4\"".into(), String::new())
+        );
         assert_eq!(value_align(ParamType::Length), egui::Align::Max);
         assert_eq!(value_align(ParamType::Text), egui::Align::Min);
     }
@@ -340,11 +384,20 @@ mod tests {
         let own = e.model.param_value(d.id, "wall", w).unwrap();
         assert!(overridden(own.as_ref(), ty.as_ref()));
         assert!(reset_to_type(&mut e, &d, "wall", w));
-        assert_eq!(e.model.param_value(d.id, "wall", w).unwrap(), Some(PVal::Text("EI60".into())));
+        assert_eq!(
+            e.model.param_value(d.id, "wall", w).unwrap(),
+            Some(PVal::Text("EI60".into()))
+        );
         e.undo();
-        assert_eq!(e.model.param_value(d.id, "wall", w).unwrap(), Some(PVal::Text("EI15".into())));
+        assert_eq!(
+            e.model.param_value(d.id, "wall", w).unwrap(),
+            Some(PVal::Text("EI15".into()))
+        );
         e.redo();
-        assert_eq!(e.model.param_value(d.id, "wall", w).unwrap(), Some(PVal::Text("EI60".into())));
+        assert_eq!(
+            e.model.param_value(d.id, "wall", w).unwrap(),
+            Some(PVal::Text("EI60".into()))
+        );
     }
 
     #[test]
@@ -352,7 +405,10 @@ mod tests {
         let (mut e, d, w, _) = setup();
         e.model.set_param_lock(&[("wall", w, "Fire")]).unwrap();
         assert!(!reset_to_type(&mut e, &d, "wall", w));
-        assert_eq!(e.model.param_value(d.id, "wall", w).unwrap(), Some(PVal::Text("EI15".into())));
+        assert_eq!(
+            e.model.param_value(d.id, "wall", w).unwrap(),
+            Some(PVal::Text("EI15".into()))
+        );
     }
 
     #[test]
@@ -360,7 +416,10 @@ mod tests {
         let (mut e, d, w, tid) = setup();
         e.model
             .sql()
-            .execute("DELETE FROM pparam_val WHERE kind='wall_type' AND ref=?1", [tid])
+            .execute(
+                "DELETE FROM pparam_val WHERE kind='wall_type' AND ref=?1",
+                [tid],
+            )
             .unwrap();
         assert_eq!(type_value(&e, &d, "wall", w), None);
         assert!(!reset_to_type(&mut e, &d, "wall", w));

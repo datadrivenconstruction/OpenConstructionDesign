@@ -75,8 +75,14 @@ impl View {
         self.cancel_read();
         self.read_done = None;
         let p = path.to_path_buf();
-        let job = Job::spawn("job.title.import", move |c: &Arc<Progress>| read_book(&p, names, c));
-        self.reading = Some(Reading { path: path.to_path_buf(), job, resaved });
+        let job = Job::spawn("job.title.import", move |c: &Arc<Progress>| {
+            read_book(&p, names, c)
+        });
+        self.reading = Some(Reading {
+            path: path.to_path_buf(),
+            job,
+            resaved,
+        });
     }
 
     /// Cancel: the worker's result is dropped, no preview opens.
@@ -107,18 +113,17 @@ impl View {
         };
         if let Some(r) = self.reading.take() {
             acts.push(Action::Import(r.path.clone()));
-            self.read_done = Some(Done { path: r.path, book, resaved: r.resaved });
+            self.read_done = Some(Done {
+                path: r.path,
+                book,
+                resaved: r.resaved,
+            });
         }
     }
 
     /// A picked book starts its read; a finished read of it opens the preview. `Some` is a
     /// status to show.
-    pub fn import_read(
-        &mut self,
-        ed: &Editor,
-        path: &Path,
-        u: Units,
-    ) -> Option<(String, bool)> {
+    pub fn import_read(&mut self, ed: &Editor, path: &Path, u: Units) -> Option<(String, bool)> {
         let Some(names) = self.table.as_ref().map(sheet_names) else {
             return Some((crate::tr("sched_import.no_table", &[]), true));
         };
@@ -133,7 +138,10 @@ impl View {
             Err(e) => return failed(&e),
         };
         let Some(sheet) = book.data else {
-            return failed(&crate::tr("sched_import.wrong_sheet", &[("sheet", &names[0])]));
+            return failed(&crate::tr(
+                "sched_import.wrong_sheet",
+                &[("sheet", &names[0])],
+            ));
         };
         let key = Key::of_sheet(book.key.as_ref()).map(|k| {
             let a = self.applied.get(&(book_id(path), k.project));
@@ -175,7 +183,10 @@ impl View {
                 let r = xlsx_in::apply_say(ed, tb, &plan, p.plan.changed());
                 // the book file itself is left as the user saved it
                 if let Some(k) = &p.key {
-                    self.applied.entry((book_id(&p.path), k.project)).or_default().record(&plan);
+                    self.applied
+                        .entry((book_id(&p.path), k.project))
+                        .or_default()
+                        .record(&plan);
                 }
                 r
             }
@@ -201,7 +212,8 @@ impl View {
         .show(ctx, |ui| {
             crate::ui_kit::elided(ui, &file);
             let text = crate::tr("sched_import.reading", &[]);
-            cancel = crate::ui_kit::progress_row(ui, frac, &text, crate::tr("sched_import.cancel", &[]));
+            cancel =
+                crate::ui_kit::progress_row(ui, frac, &text, crate::tr("sched_import.cancel", &[]));
         });
         if cancel || !open {
             self.cancel_read();
@@ -225,7 +237,10 @@ impl View {
         .open(&mut open)
         .show(ctx, |ui| {
             let file = file_name(&p.path);
-            ui.label(crate::tr("sched_import.file", &[("file", &file), ("sheet", &p.plan.sheet)]));
+            ui.label(crate::tr(
+                "sched_import.file",
+                &[("file", &file), ("sheet", &p.plan.sheet)],
+            ));
             ddc_ui::widgets::menu_divider(ui, &th);
             if let Some(n) = &p.note {
                 crate::ui_kit::warn_note(ui, n.clone());
@@ -273,7 +288,8 @@ impl View {
                 } else {
                     crate::ui_kit::primary_button(ui, label, false);
                 }
-                if crate::ui_kit::cancel_button(ui, crate::tr("sched_import.cancel", &[])).clicked() {
+                if crate::ui_kit::cancel_button(ui, crate::tr("sched_import.cancel", &[])).clicked()
+                {
                     cancel = true;
                 }
             });
@@ -295,7 +311,9 @@ impl View {
 }
 
 fn file_name(p: &Path) -> String {
-    p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    p.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 /// Lines of the preview list: planned cells (capped, then "... N more"), then refused cells.

@@ -8,8 +8,8 @@ use super::fmt::Out;
 use super::session::{Core, Done, Handler};
 use super::tools_read::scope_of;
 use ddc_ai::CallCx;
-use ddc_model::checks::norm_kinds::{run_pack, PackCtx};
 use ddc_gen::project::presets::{self, Preset};
+use ddc_model::checks::norm_kinds::{run_pack, PackCtx};
 use ddc_model::checks::norm_pack::{NormPack, PackCheck, PackSet, Programme, Variant};
 use ddc_model::checks::Severity;
 use serde_json::{json, Value as J};
@@ -24,14 +24,21 @@ fn pack_of(c: &Core, a: &J) -> Result<(PackSet, NormPack), String> {
     let set = PackSet::embedded();
     let id = match a["pack"].as_str() {
         Some(p) => p.to_string(),
-        None => c
-            .ed
-            .model
-            .effective_norm_pack(&set, a["lang"].as_str().unwrap_or("en"), a["region"].as_str())
-            .map_err(|e| e.to_string())?,
+        None => {
+            c.ed.model
+                .effective_norm_pack(
+                    &set,
+                    a["lang"].as_str().unwrap_or("en"),
+                    a["region"].as_str(),
+                )
+                .map_err(|e| e.to_string())?
+        }
     };
     if !set.has(&id) {
-        return Err(format!("no norm pack {id:?}; packs: {}", set.ids().join(", ")));
+        return Err(format!(
+            "no norm pack {id:?}; packs: {}",
+            set.ids().join(", ")
+        ));
     }
     let pack = set.resolve(&id).map_err(|e| e.to_string())?;
     Ok((set, pack))
@@ -59,7 +66,10 @@ pub fn with_pack_norms(c: &Core, pack: Option<&str>, mut spec: J) -> Result<J, S
     }
     let set = PackSet::embedded();
     if !set.has(&id) {
-        return Err(format!("no norm pack {id:?}; packs: {}", set.ids().join(", ")));
+        return Err(format!(
+            "no norm pack {id:?}; packs: {}",
+            set.ids().join(", ")
+        ));
     }
     let p = set.resolve(&id).map_err(|e| e.to_string())?;
     spec["norms"] = rule_norms(&p);
@@ -87,7 +97,9 @@ fn depth_of(a: &J) -> Result<u8, String> {
 
 fn source_json(p: &NormPack, id: &str) -> J {
     match p.source(id) {
-        Some(s) => json!({"id": s.id, "title": s.title, "licence": s.licence, "verified": s.verified}),
+        Some(s) => {
+            json!({"id": s.id, "title": s.title, "licence": s.licence, "verified": s.verified})
+        }
         None => json!({"id": id}),
     }
 }
@@ -121,8 +133,16 @@ fn norms_lookup(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             let items: Vec<J> = p
                 .rules(depth, disc)
                 .into_iter()
-                .filter(|r| typ.is_none_or(|t| r.applies.typology.is_empty() || r.applies.typology.iter().any(|x| x == t)))
-                .filter(|r| rk.is_none_or(|k| r.applies.room_kind.is_empty() || r.applies.room_kind.iter().any(|x| x == k)))
+                .filter(|r| {
+                    typ.is_none_or(|t| {
+                        r.applies.typology.is_empty() || r.applies.typology.iter().any(|x| x == t)
+                    })
+                })
+                .filter(|r| {
+                    rk.is_none_or(|k| {
+                        r.applies.room_kind.is_empty() || r.applies.room_kind.iter().any(|x| x == k)
+                    })
+                })
                 .filter(|r| hit(&r.id) || r.text.values().any(|t| hit(t)))
                 .map(|r| {
                     let engine = matches!(r.check, PackCheck::Legacy(_));
@@ -209,7 +229,11 @@ fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     o.put("hard", &json!(rep.hard().count()));
     o.put("advice", &json!(rep.findings.len() - rep.hard().count()));
     o.put("rules_ran", &json!(rep.ran));
-    let skipped: Vec<J> = rep.skipped.iter().map(|(id, why)| json!({"rule": id, "why": why})).collect();
+    let skipped: Vec<J> = rep
+        .skipped
+        .iter()
+        .map(|(id, why)| json!({"rule": id, "why": why}))
+        .collect();
     o.put("rules_skipped", &json!(skipped));
     let items: Vec<J> = rep
         .findings
@@ -239,7 +263,10 @@ fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 /// A pack programme by typology, or by the name or alias of a built-in preset, which is built
 /// as its base typology and so answers with that typology's norm. The error names what the
 /// pack offers, so the caller picks instead of guessing.
-fn programme_of<'a>(p: &'a NormPack, typ: &str) -> Result<(&'a Programme, Option<&'static Preset>), String> {
+fn programme_of<'a>(
+    p: &'a NormPack,
+    typ: &str,
+) -> Result<(&'a Programme, Option<&'static Preset>), String> {
     if let Some(g) = p.programme(typ) {
         return Ok((g, None));
     }
@@ -248,8 +275,14 @@ fn programme_of<'a>(p: &'a NormPack, typ: &str) -> Result<(&'a Programme, Option
         return Ok((g, preset));
     }
     let have: Vec<&str> = p.programmes.iter().map(|g| g.typology.as_str()).collect();
-    let built = preset.map(|t| format!(" (preset {} is built as {})", t.name, t.base.name())).unwrap_or_default();
-    Err(format!("pack {} has no programme for {typ:?}{built}; it has: {}", p.id, have.join(", ")))
+    let built = preset
+        .map(|t| format!(" (preset {} is built as {})", t.name, t.base.name()))
+        .unwrap_or_default();
+    Err(format!(
+        "pack {} has no programme for {typ:?}{built}; it has: {}",
+        p.id,
+        have.join(", ")
+    ))
 }
 
 fn norms_programme(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
@@ -274,7 +307,10 @@ fn norms_programme(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String
             }
             None => {
                 let codes: Vec<&str> = prog.variants.iter().map(|v| v.code.as_str()).collect();
-                return Err(format!("no {typ} variant for {n} rooms; variants: {}", codes.join(", ")));
+                return Err(format!(
+                    "no {typ} variant for {n} rooms; variants: {}",
+                    codes.join(", ")
+                ));
             }
         },
         None => {
@@ -299,13 +335,29 @@ mod tests {
         let set = PackSet::embedded();
         for id in set.ids() {
             let n = rule_norms(&set.resolve(id).unwrap());
-            for rule in ["egress.max_travel", "light.glazing_floor", "access.route_width", "access.door_width", "access.turning", "fire.compartment_area"] {
+            for rule in [
+                "egress.max_travel",
+                "light.glazing_floor",
+                "access.route_width",
+                "access.door_width",
+                "access.turning",
+                "fire.compartment_area",
+            ] {
                 let e = &n[rule];
-                assert!(e["value"].is_number() || e["unlimited"] == json!(true), "{id}: {rule} unset: {n}");
+                assert!(
+                    e["value"].is_number() || e["unlimited"] == json!(true),
+                    "{id}: {rule} unset: {n}"
+                );
                 let cite = e["cite"].as_str().unwrap_or("");
-                assert!(cite.contains(", ") && cite.len() > 12, "{id}: {rule} cites {cite:?}");
+                assert!(
+                    cite.contains(", ") && cite.len() > 12,
+                    "{id}: {rule} cites {cite:?}"
+                );
             }
-            assert!(n["light.depth_ratio"].is_object() && n["mep.riser_offset"].is_object(), "{id}");
+            assert!(
+                n["light.depth_ratio"].is_object() && n["mep.riser_offset"].is_object(),
+                "{id}"
+            );
         }
     }
 
@@ -315,10 +367,24 @@ mod tests {
         // a number checked against its source carries no mark; one not checked says so
         assert_eq!(de["egress.max_travel"]["value"], json!(35.0));
         let c = de["egress.max_travel"]["cite"].as_str().unwrap();
-        assert!(c.starts_with("de egress.travel_max") && c.contains("par. 35(2)") && !c.contains("unverified"), "{c}");
-        assert_ne!(ru["egress.max_travel"]["value"], de["egress.max_travel"]["value"]);
-        assert!(norms("generic")["egress.max_travel"]["cite"].as_str().unwrap().ends_with("unverified"));
-        assert_ne!(norms("us")["access.route_width"]["value"], ru["access.route_width"]["value"]);
+        assert!(
+            c.starts_with("de egress.travel_max")
+                && c.contains("par. 35(2)")
+                && !c.contains("unverified"),
+            "{c}"
+        );
+        assert_ne!(
+            ru["egress.max_travel"]["value"],
+            de["egress.max_travel"]["value"]
+        );
+        assert!(norms("generic")["egress.max_travel"]["cite"]
+            .as_str()
+            .unwrap()
+            .ends_with("unverified"));
+        assert_ne!(
+            norms("us")["access.route_width"]["value"],
+            ru["access.route_width"]["value"]
+        );
         let brief = |n: &J| {
             json!({"typology": "office", "floors": 2, "norms": n,
                    "rooms": [{"kind": "office", "area": 30, "count": 10}, {"kind": "wc", "area": 4, "count": 2}]})
@@ -327,7 +393,10 @@ mod tests {
         let s_ru = parse_spec(&brief(&ru)).unwrap();
         assert_eq!(s_de.rules.source("egress.max_travel"), Some(Layer::Norm));
         assert_eq!(s_de.rules.get("egress.max_travel"), 35.0);
-        assert_ne!(s_de.rules.get("egress.max_travel"), s_ru.rules.get("egress.max_travel"));
+        assert_ne!(
+            s_de.rules.get("egress.max_travel"),
+            s_ru.rules.get("egress.max_travel")
+        );
         // a pack limit the plan breaks: the finding names the pack's clause
         let mut tight = de.clone();
         tight["egress.max_travel"]["value"] = json!(15.0);
@@ -337,8 +406,15 @@ mod tests {
         let s = parse_spec(&b).unwrap();
         let p = ddc_gen::project::build_project(&s).unwrap();
         let f = nav::check(&s, &p);
-        let x = f.iter().find(|x| x.rule == "egress.max_travel").unwrap_or_else(|| panic!("{f:?}"));
-        assert!(x.line().contains("[norm de egress.travel_max") && x.line().contains("par. 35(2)"), "{}", x.line());
+        let x = f
+            .iter()
+            .find(|x| x.rule == "egress.max_travel")
+            .unwrap_or_else(|| panic!("{f:?}"));
+        assert!(
+            x.line().contains("[norm de egress.travel_max") && x.line().contains("par. 35(2)"),
+            "{}",
+            x.line()
+        );
     }
 
     #[test]
@@ -346,20 +422,35 @@ mod tests {
         // uk: table 8.1 sets no compartment area for offices
         let uk = norms("uk");
         let e = &uk["fire.compartment_area"];
-        assert_eq!((&e["value"], &e["unlimited"]), (&J::Null, &json!(true)), "{e}");
+        assert_eq!(
+            (&e["value"], &e["unlimited"]),
+            (&J::Null, &json!(true)),
+            "{e}"
+        );
         assert!(e["cite"].as_str().unwrap().contains("table 8.1"), "{e}");
         let brief = |n: &J, rules: J| {
             json!({"typology": "office", "floors": 2, "norms": n, "rules": rules,
                    "rooms": [{"kind": "office", "area": 30, "count": 10}, {"kind": "wc", "area": 4, "count": 2}]})
         };
         let s = parse_spec(&brief(&uk, json!({}))).unwrap();
-        assert!(s.rules.unlimited("fire.compartment_area").is_some_and(|c| c.contains("table 8.1")));
+        assert!(s
+            .rules
+            .unlimited("fire.compartment_area")
+            .is_some_and(|c| c.contains("table 8.1")));
         let p = ddc_gen::project::build_project(&s).unwrap();
-        assert!(!nav::check(&s, &p).iter().any(|x| x.rule == "fire.compartment_area"));
+        assert!(!nav::check(&s, &p)
+            .iter()
+            .any(|x| x.rule == "fire.compartment_area"));
         // a brief limit sits above the norm and checks again (fire walls off, so it has work)
-        let s = parse_spec(&brief(&uk, json!({"fire.compartment_area": 200, "fire.walls": false}))).unwrap();
+        let s = parse_spec(&brief(
+            &uk,
+            json!({"fire.compartment_area": 200, "fire.walls": false}),
+        ))
+        .unwrap();
         assert!(s.rules.unlimited("fire.compartment_area").is_none());
         let p = ddc_gen::project::build_project(&s).unwrap();
-        assert!(nav::check(&s, &p).iter().any(|x| x.rule == "fire.compartment_area"));
+        assert!(nav::check(&s, &p)
+            .iter()
+            .any(|x| x.rule == "fire.compartment_area"));
     }
 }

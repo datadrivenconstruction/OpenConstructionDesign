@@ -8,8 +8,8 @@ use crate::{e2e_ai_common, e2e_common};
 use ddc_ai::fake::ScriptedProvider;
 use ddc_ai::mcp::test_client::Client;
 use ddc_ai::mcp::{self, McpPolicy};
-use ddc_ai::{MemoryStore, SecretStore};
 use ddc_ai::Mode;
+use ddc_ai::{MemoryStore, SecretStore};
 use ddc_app::ai::mcp_bridge::{session_reset, set_policy, McpBridge};
 use ddc_app::ai::session::{live_policy, queued_note, AgentDraftView};
 use ddc_app::ai::{AiError, SessionCfg, UiSession};
@@ -137,7 +137,10 @@ impl Rig {
     fn person_deletes(&mut self, wall: i64) {
         self.ed
             .run_op(OpFn(Arc::new(move |m: &mut Model| {
-                m.apply_edits(&[Edit::Delete { table: "wall", id: wall }])
+                m.apply_edits(&[Edit::Delete {
+                    table: "wall",
+                    id: wall,
+                }])
             })))
             .unwrap();
         let until = Instant::now() + WAIT;
@@ -181,12 +184,20 @@ fn an_agent_defines_a_draft_family_through_the_chat_tools() {
     let (reply, is_error) = r.call("define_family", json!({"title": "Bench", "family": def}));
     assert!(!is_error, "{reply}");
     assert_eq!(reply["status"], "pending_user", "{reply}");
-    assert_eq!(live_hash(&r.ed.model), before, "nothing before the person's Apply");
+    assert_eq!(
+        live_hash(&r.ed.model),
+        before,
+        "nothing before the person's Apply"
+    );
     let bare = json!({"name": "Bad", "params": [{"name": "W", "type": "length"}]});
     let (_, bad) = r.call("define_family", json!({"title": "Bad", "family": bare}));
     assert!(bad, "units are required for an agent too");
     r.apply(ACTOR).unwrap();
-    let id = r.ed.model.family_id("AiBench").unwrap().expect("the family landed");
+    let id =
+        r.ed.model
+            .family_id("AiBench")
+            .unwrap()
+            .expect("the family landed");
     assert!(r.ed.model.family_is_draft(id).unwrap());
 }
 
@@ -226,7 +237,11 @@ fn an_agent_write_waits_in_its_draft_until_one_apply() {
     assert_eq!(reply["untrusted"], "data", "every reply is fenced");
     let number = u32::try_from(reply["draft"].as_u64().unwrap()).unwrap();
     assert_eq!(reply["note"], queued_note(number));
-    assert_eq!(live_hash(&r.ed.model), before, "nothing reaches the model before Apply");
+    assert_eq!(
+        live_hash(&r.ed.model),
+        before,
+        "nothing reaches the model before Apply"
+    );
     assert_eq!(count(&r.ed.model, "op"), ops);
     assert!(!r.ed.can_undo());
     r.tick();
@@ -234,18 +249,31 @@ fn an_agent_write_waits_in_its_draft_until_one_apply() {
     assert_eq!(r.bridge.clients()[0].name, "test-agent");
 
     let d = r.draft_of(ACTOR);
-    assert_eq!((d.name.as_str(), d.number, d.ops.len()), ("test-agent", number, 1));
-    assert_eq!(d.ops[0].created, 1, "the card counts the elements of each operation");
+    assert_eq!(
+        (d.name.as_str(), d.number, d.ops.len()),
+        ("test-agent", number, 1)
+    );
+    assert_eq!(
+        d.ops[0].created, 1,
+        "the card counts the elements of each operation"
+    );
     assert_eq!(r.session.agent_writes_waiting(), 1);
 
     let (read, _) = r.call("get_context", json!({}));
     assert_eq!(read["untrusted"], "data");
-    assert_eq!(read["draft_view"], true, "a read says it sees the draft: {read}");
+    assert_eq!(
+        read["draft_view"], true,
+        "a read says it sees the draft: {read}"
+    );
     assert_eq!(live_hash(&r.ed.model), before);
 
     r.apply(ACTOR).unwrap();
     assert_eq!(count(&r.ed.model, "wall"), 2);
-    assert_eq!(count(&r.ed.model, "op"), ops + 1, "Apply is one journal row");
+    assert_eq!(
+        count(&r.ed.model, "op"),
+        ops + 1,
+        "Apply is one journal row"
+    );
     assert!(r.session.agent_draft(ACTOR).is_none());
     assert_eq!(r.session.agent_batches("test-agent"), 1);
     let note = apply_note(&r.ed);
@@ -276,9 +304,15 @@ fn a_draft_that_grew_after_the_look_needs_a_new_look() {
     r.settle();
     let res = r.session.apply_agent_draft(&mut r.ed, ACTOR, seen.rev);
     assert!(matches!(res, Err(AiError::ReviewNeeded)), "{res:?}");
-    assert_eq!(count(&r.ed.model, "wall"), 1, "nothing lands from an old look");
+    assert_eq!(
+        count(&r.ed.model, "wall"),
+        1,
+        "nothing lands from an old look"
+    );
 
-    r.session.apply_agent_draft(&mut r.ed, ACTOR, grown.rev).unwrap();
+    r.session
+        .apply_agent_draft(&mut r.ed, ACTOR, grown.rev)
+        .unwrap();
     r.settle();
     assert_eq!(count(&r.ed.model, "wall"), 3);
     let note = apply_note(&r.ed);
@@ -334,9 +368,17 @@ fn a_draft_older_than_the_persons_edit_is_blocked_until_a_recheck() {
         .apply_agent_draft(&mut r.ed, ACTOR, fresh.rev)
         .unwrap();
     r.settle();
-    assert_eq!(count(&r.ed.model, "wall"), 1, "the person's delete and the agent's wall");
+    assert_eq!(
+        count(&r.ed.model, "wall"),
+        1,
+        "the person's delete and the agent's wall"
+    );
     r.ed.undo();
-    assert_eq!(live_hash(&r.ed.model), edited, "one step back to the person's own edit");
+    assert_eq!(
+        live_hash(&r.ed.model),
+        edited,
+        "one step back to the person's own edit"
+    );
 }
 
 #[test]
@@ -350,7 +392,10 @@ fn a_draft_whose_wall_the_person_deleted_never_lands() {
     assert_eq!(d.ops[0].deleted, 1);
     r.person_deletes(wall);
     let after_edit = live_hash(&r.ed.model);
-    assert!(r.session.apply_agent_draft(&mut r.ed, ACTOR, d.rev).is_err());
+    assert!(r
+        .session
+        .apply_agent_draft(&mut r.ed, ACTOR, d.rev)
+        .is_err());
     r.settle();
     r.session.recheck_agent_draft(&r.ed, ACTOR);
     r.settle();
@@ -358,7 +403,11 @@ fn a_draft_whose_wall_the_person_deleted_never_lands() {
         let _ = r.session.apply_agent_draft(&mut r.ed, ACTOR, d.rev);
         r.settle();
     }
-    assert_eq!(live_hash(&r.ed.model), after_edit, "nothing of the draft reached the model");
+    assert_eq!(
+        live_hash(&r.ed.model),
+        after_edit,
+        "nothing of the draft reached the model"
+    );
 }
 
 #[test]
@@ -414,7 +463,11 @@ fn an_error_inside_an_atomic_changeset_rolls_the_whole_group_back() {
     assert!(!r.ed.can_undo());
     r.settle();
     r.tick();
-    assert_eq!(r.session.agent_writes_waiting(), 0, "the group's items left the draft");
+    assert_eq!(
+        r.session.agent_writes_waiting(),
+        0,
+        "the group's items left the draft"
+    );
 
     assert_eq!(
         r.call("create_elements", new_wall(9.0)).0["status"],
@@ -433,7 +486,10 @@ fn a_failed_write_in_a_plain_changeset_keeps_the_earlier_writes_and_the_group() 
     let handle = begun["changeset"].as_str().unwrap().to_string();
     let mut args = new_wall(9.0);
     args["changeset"] = json!(handle);
-    assert_eq!(r.call("create_elements", args.clone()).0["status"], "pending_user");
+    assert_eq!(
+        r.call("create_elements", args.clone()).0["status"],
+        "pending_user"
+    );
 
     // a bad argument and a write that fails inside the tool: each reports itself alone
     let mut broken = args.clone();
@@ -463,7 +519,11 @@ fn a_failed_write_in_a_plain_changeset_keeps_the_earlier_writes_and_the_group() 
     assert_eq!(done["status"], "pending_user", "{done}");
     assert_eq!(done["items"].as_array().map(Vec::len), Some(2), "{done}");
     r.settle();
-    assert_eq!(r.draft_of(ACTOR).ops.len(), 2, "both good writes wait for Apply");
+    assert_eq!(
+        r.draft_of(ACTOR).ops.len(),
+        2,
+        "both good writes wait for Apply"
+    );
     assert_eq!(live_hash(&r.ed.model), before, "nothing reached the model");
 }
 
@@ -475,7 +535,10 @@ fn request_apply_puts_the_draft_before_the_person_who_alone_applies_it() {
     assert!(none_err, "{none}");
     assert_eq!(none["status"], "none", "{none}");
 
-    assert_eq!(r.call("create_elements", new_wall(9.0)).0["status"], "pending_user");
+    assert_eq!(
+        r.call("create_elements", new_wall(9.0)).0["status"],
+        "pending_user"
+    );
     r.settle();
     r.draft_of(ACTOR);
     r.session.drain_events();
@@ -498,7 +561,11 @@ fn request_apply_puts_the_draft_before_the_person_who_alone_applies_it() {
     r.apply(ACTOR).unwrap();
     r.settle();
     r.tick();
-    assert_ne!(live_hash(&r.ed.model), before, "the person's Apply wrote it");
+    assert_ne!(
+        live_hash(&r.ed.model),
+        before,
+        "the person's Apply wrote it"
+    );
     let (st, _) = r.call("draft_status", json!({}));
     assert_eq!(st["last"]["state"], "applied", "{st}");
     assert!(
@@ -536,7 +603,11 @@ fn a_changeset_is_one_undo_step_that_restores_the_exact_hash() {
     let (reply, _) = r.call("changeset_commit", json!({"changeset": handle}));
     assert_eq!(reply["status"], "pending_user", "{reply}");
     assert_eq!(reply["items"].as_array().unwrap().len(), 2, "{reply}");
-    assert_eq!(live_hash(&r.ed.model), before, "a commit only closes the group");
+    assert_eq!(
+        live_hash(&r.ed.model),
+        before,
+        "a commit only closes the group"
+    );
     r.apply(ACTOR).unwrap();
     assert_eq!(count(&r.ed.model, "wall"), 3);
     r.ed.undo();
@@ -571,9 +642,17 @@ fn aborting_leaves_nothing() {
 fn an_old_stored_auto_still_queues_every_write() {
     let mut r = Rig::new();
     r.set(McpPolicy::AutoApply);
-    assert_eq!(live_policy(&r.ed), McpPolicy::Confirm, "an old auto reads as a draft");
+    assert_eq!(
+        live_policy(&r.ed),
+        McpPolicy::Confirm,
+        "an old auto reads as a draft"
+    );
     let id = r.session.session_id().to_string();
-    assert_eq!(session_reset(&r.ed, &id), Ok(false), "nothing to switch off");
+    assert_eq!(
+        session_reset(&r.ed, &id),
+        Ok(false),
+        "nothing to switch off"
+    );
     let before = live_hash(&r.ed.model);
     let (reply, _) = r.call("create_elements", new_wall(8.0));
     assert_eq!(reply["status"], "pending_user", "{reply}");
@@ -724,7 +803,12 @@ fn find_missing_counts_the_gaps_and_hands_back_a_set() {
             })
             .unwrap();
         let v = Some(ddc_model::PVal::Text("EI60".into()));
-        let e = Edit::ParamValue { param: "Fire".into(), kind: "wall".into(), id: wall, value: v };
+        let e = Edit::ParamValue {
+            param: "Fire".into(),
+            kind: "wall".into(),
+            id: wall,
+            value: v,
+        };
         ed.model.apply_edits(&[e]).unwrap();
     });
     let before = live_hash(&r.ed.model);
@@ -733,13 +817,15 @@ fn find_missing_counts_the_gaps_and_hands_back_a_set() {
     let text = reply.to_string();
     assert!(text.contains("1 of 2 wall lack Fire"), "{text}");
     assert!(text.contains(&format!("wall:{second}")), "{text}");
-    assert!(!text.contains(&format!("wall:{}\"", r.wall)), "the filled wall is not listed");
+    assert!(
+        !text.contains(&format!("wall:{}\"", r.wall)),
+        "the filled wall is not listed"
+    );
     assert!(text.contains("update_elements"), "{text}");
     let (bad, is_error) = r.call("find_missing", json!({"category": "door", "param": "Fire"}));
     assert!(is_error, "{bad}");
     assert_eq!(live_hash(&r.ed.model), before, "a read writes nothing");
 }
-
 
 /// Every agent call passes the registry gate, and every call that did not run says so with a
 /// code: bad arguments with their path, a write held back by an open group, a dead handle.
@@ -753,7 +839,10 @@ fn every_agent_failure_carries_a_registry_code() {
     let (bad, is_error) = r.call("create_elements", json!({"title": 5}));
     assert!(is_error, "{bad}");
     assert_eq!(code(&bad), Some(ErrorCode::InvalidArgs), "{bad}");
-    assert!(bad["path"].as_str().is_some_and(|p| p.starts_with("args")), "{bad}");
+    assert!(
+        bad["path"].as_str().is_some_and(|p| p.starts_with("args")),
+        "{bad}"
+    );
 
     let (bad, is_error) = r.call("changeset_commit", json!({}));
     assert!(is_error, "{bad}");
@@ -762,7 +851,10 @@ fn every_agent_failure_carries_a_registry_code() {
     let (begun, _) = r.call("changeset_begin", json!({}));
     let handle = begun["changeset"].as_str().unwrap().to_string();
     let (held, is_error) = r.call("create_elements", new_wall(7.0));
-    assert!(is_error, "a write held back by an open group did not run: {held}");
+    assert!(
+        is_error,
+        "a write held back by an open group did not run: {held}"
+    );
     assert_eq!(held["status"], "busy", "{held}");
     assert_eq!(code(&held), Some(ErrorCode::Busy), "{held}");
     let (again, is_error) = r.call("changeset_begin", json!({}));
@@ -793,16 +885,41 @@ fn receipt_matches_diff() {
     assert_eq!(r.call("create_elements", args).0["status"], "pending_user");
     let (reply, _) = r.call("changeset_commit", json!({"changeset": handle}));
     let rc = &reply["receipt"];
-    assert_eq!(rc["counts"], json!({"created": 40, "changed": 0, "deleted": 0}), "{reply}");
+    assert_eq!(
+        rc["counts"],
+        json!({"created": 40, "changed": 0, "deleted": 0}),
+        "{reply}"
+    );
     assert_eq!(rc["applied"], false);
-    assert!(rc["token"].as_str().is_some_and(|t| t.starts_with("c:")), "{rc}");
-    assert_eq!(rc["ifc"], json!([{"class": "IfcWall", "count": 40}]), "{rc}");
-    let walls = rc["qty"].as_array().unwrap().iter().find(|q| q["key"] == "walls").expect("walls delta");
-    assert_eq!(walls["after"].as_f64().unwrap() - walls["before"].as_f64().unwrap(), 40.0, "{rc}");
+    assert!(
+        rc["token"].as_str().is_some_and(|t| t.starts_with("c:")),
+        "{rc}"
+    );
+    assert_eq!(
+        rc["ifc"],
+        json!([{"class": "IfcWall", "count": 40}]),
+        "{rc}"
+    );
+    let walls = rc["qty"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|q| q["key"] == "walls")
+        .expect("walls delta");
+    assert_eq!(
+        walls["after"].as_f64().unwrap() - walls["before"].as_f64().unwrap(),
+        40.0,
+        "{rc}"
+    );
     assert!(rc.to_string().len() <= 8 * 1024);
     // the card shows what the receipt said
     let card = r.draft_of(ACTOR);
-    let made = card.plan.diff.iter().filter(|d| d.kind == ddc_model::RowKind::Created).count();
+    let made = card
+        .plan
+        .diff
+        .iter()
+        .filter(|d| d.kind == ddc_model::RowKind::Created)
+        .count();
     assert_eq!(made, 40);
     r.apply(ACTOR).unwrap();
     assert_eq!(count(&r.ed.model, "wall"), 41);
@@ -818,7 +935,11 @@ fn agent_deletes(total: usize, gone: usize) {
         }
     });
     let before = live_hash(&r.ed.model);
-    let refs: Vec<String> = wall_ids(&r.ed).iter().take(gone).map(|i| format!("wall:{i}")).collect();
+    let refs: Vec<String> = wall_ids(&r.ed)
+        .iter()
+        .take(gone)
+        .map(|i| format!("wall:{i}"))
+        .collect();
     let (begun, _) = r.call("changeset_begin", json!({}));
     let handle = begun["changeset"].as_str().unwrap().to_string();
     let args = json!({"title": "Many", "target": {"refs": refs}, "changeset": handle});
@@ -826,8 +947,15 @@ fn agent_deletes(total: usize, gone: usize) {
     let (reply, _) = r.call("changeset_commit", json!({"changeset": handle}));
     let b = &reply["receipt"]["blocked"];
     assert_eq!(b["code"], "mass_delete_blocked", "{reply}");
-    assert_eq!(b["args"], json!({"n": gone.to_string(), "of": total.to_string()}), "{reply}");
-    assert!(r.apply(ACTOR).is_err(), "{gone} of {total} never lands without the person");
+    assert_eq!(
+        b["args"],
+        json!({"n": gone.to_string(), "of": total.to_string()}),
+        "{reply}"
+    );
+    assert!(
+        r.apply(ACTOR).is_err(),
+        "{gone} of {total} never lands without the person"
+    );
     assert_eq!(live_hash(&r.ed.model), before);
 }
 
@@ -850,8 +978,18 @@ fn mass_delete_person_ok_and_wipe_always_blocked() {
         ed
     };
     let mut ed = fixture();
-    let ids: Vec<String> = wall_ids(&ed).iter().take(60).map(|i| format!("wall:{i}")).collect();
-    let (mut s, _) = run(&mut ed, vec![tool("delete_elements", json!({"title": "Sixty", "target": {"refs": ids}}))]);
+    let ids: Vec<String> = wall_ids(&ed)
+        .iter()
+        .take(60)
+        .map(|i| format!("wall:{i}"))
+        .collect();
+    let (mut s, _) = run(
+        &mut ed,
+        vec![tool(
+            "delete_elements",
+            json!({"title": "Sixty", "target": {"refs": ids}}),
+        )],
+    );
     assert!(!s.can_apply(), "60 of 80 needs the person");
     let keys: Vec<&str> = plan_of(&s).issues.iter().map(|i| i.text_key).collect();
     assert!(keys.contains(&"ai.issue.mass_delete"), "{keys:?}");
@@ -861,7 +999,13 @@ fn mass_delete_person_ok_and_wipe_always_blocked() {
     assert_eq!(count(&ed.model, "wall"), 20);
 
     let mut ed = fixture();
-    let (mut s, _) = run(&mut ed, vec![tool("delete_elements", json!({"title": "All", "target": {"filter": "wall"}}))]);
+    let (mut s, _) = run(
+        &mut ed,
+        vec![tool(
+            "delete_elements",
+            json!({"title": "All", "target": {"filter": "wall"}}),
+        )],
+    );
     s.allow_large(true);
     assert!(s.wait_idle(&mut ed, WAIT));
     assert!(!s.can_apply(), "the wipe stays blocked after Allow large");
@@ -913,7 +1057,10 @@ fn two_agents_overlap_second_conflicts() {
     r.apply(ACTOR).unwrap();
     let b1 = r.draft_after(OTHER, b0.rev);
     let c = b1.ops[0].conflict.clone().unwrap_or_default();
-    assert!(c.contains("plan_conflict") && c.contains(&format!("wall:{wall}")), "{c}");
+    assert!(
+        c.contains("plan_conflict") && c.contains(&format!("wall:{wall}")),
+        "{c}"
+    );
     assert!(b1.blocked());
 }
 
@@ -928,13 +1075,20 @@ fn no_lost_update() {
     r.apply(ACTOR).unwrap();
     let after_a = live_hash(&r.ed.model);
     // the look from before A's Apply
-    assert!(r.session.apply_agent_draft(&mut r.ed, OTHER, b0.rev).is_err());
+    assert!(r
+        .session
+        .apply_agent_draft(&mut r.ed, OTHER, b0.rev)
+        .is_err());
     r.settle();
     let b1 = r.draft_after(OTHER, b0.rev);
     let res = r.session.apply_agent_draft(&mut r.ed, OTHER, b1.rev);
     assert!(matches!(res, Err(AiError::Blocked)), "{res:?}");
     r.settle();
-    assert_eq!(live_hash(&r.ed.model), after_a, "B's write did not replace A's");
+    assert_eq!(
+        live_hash(&r.ed.model),
+        after_a,
+        "B's write did not replace A's"
+    );
 }
 
 /// An external agent's family text is checked and waits for the person; it adds no plan item,
@@ -950,7 +1104,10 @@ param Width length type 1200mm
 type \"B\" Width=1200mm
 extrude Top rect(0, 0, Width, 400mm) z(0, 40mm)
 ";
-    let (bad, bad_err) = r.call("family_draft", json!({ "text": text.replace("z(0, 40mm)", "z(0, Thick)") }));
+    let (bad, bad_err) = r.call(
+        "family_draft",
+        json!({ "text": text.replace("z(0, 40mm)", "z(0, Thick)") }),
+    );
     let bad = match bad.as_str() {
         Some(t) => serde_json::from_str(t).unwrap_or(bad.clone()),
         None => bad.clone(),
@@ -972,7 +1129,10 @@ extrude Top rect(0, 0, Width, 400mm) z(0, 40mm)
         })
         .collect();
     assert_eq!(queued, [true], "one offer, flagged as queued");
-    assert!(r.session.agent_draft(ACTOR).is_none(), "no plan item, no draft card");
+    assert!(
+        r.session.agent_draft(ACTOR).is_none(),
+        "no plan item, no draft card"
+    );
     assert_eq!(live_hash(&r.ed.model), before);
     assert_eq!(count(&r.ed.model, "op"), ops);
 }

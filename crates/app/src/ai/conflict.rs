@@ -72,7 +72,11 @@ impl Conflict {
         if let Some(k) = replaced {
             what.push_str(&format!("; element was changed or replaced: {}", k.text()));
         }
-        let rows: Vec<String> = self.rows.iter().map(|(t, id)| format!("{t}:{id}")).collect();
+        let rows: Vec<String> = self
+            .rows
+            .iter()
+            .map(|(t, id)| format!("{t}:{id}"))
+            .collect();
         plan_conflict(&[], &rows, &what)
     }
 }
@@ -94,14 +98,22 @@ pub fn plan_conflict(items: &[u32], rows: &[String], what: &str) -> String {
 /// Holds the hit items with their reason; `sets` are the ones checked against the new copy.
 pub fn hold(st: &mut PlanState, hit: Vec<(u32, Conflict)>, sets: &Sets) {
     for (id, c) in hit {
-        let taken = st.items.iter().find(|i| i.id == id).and_then(|i| replaced_key(&i.op, sets));
+        let taken = st
+            .items
+            .iter()
+            .find(|i| i.id == id)
+            .and_then(|i| replaced_key(&i.op, sets));
         st.held.insert(id, c.text_with(taken));
     }
 }
 
 /// The conflict of an item built on a conflicting one.
 pub fn via_text(item: u32) -> String {
-    plan_conflict(&[item], &[], &format!("depends on item {item}, which conflicts"))
+    plan_conflict(
+        &[item],
+        &[],
+        &format!("depends on item {item}, which conflicts"),
+    )
 }
 
 /// Hit items with what hit them, then the items depending on them, in plan order. Only ticked
@@ -123,7 +135,13 @@ pub fn conflicts(
         .map(|(t, ids)| {
             let mut sorted: Vec<i64> = ids.iter().copied().collect();
             sorted.sort_unstable();
-            Touched { t: t.as_str(), ids, sorted, whole: ch.whole(t), model: model_table(t) }
+            Touched {
+                t: t.as_str(),
+                ids,
+                sorted,
+                whole: ch.whole(t),
+                model: model_table(t),
+            }
         })
         .collect();
     let mut hit: HashSet<u32> = HashSet::new();
@@ -140,13 +158,16 @@ pub fn conflicts(
             direct(&it.sets.reads, &it.sets.writes, ch, &touched, gone)
         };
         let c = c.or_else(|| {
-            it.depends_on.iter().find(|d| hit.contains(d)).map(|d| Conflict {
-                rows: vec![],
-                tables: vec![],
-                kind: ConflictKind::Changed,
-                via: Some(*d),
-                all: false,
-            })
+            it.depends_on
+                .iter()
+                .find(|d| hit.contains(d))
+                .map(|d| Conflict {
+                    rows: vec![],
+                    tables: vec![],
+                    kind: ConflictKind::Changed,
+                    via: Some(*d),
+                    all: false,
+                })
         });
         if let Some(c) = c {
             hit.insert(it.id);
@@ -177,7 +198,14 @@ fn direct(
     let mut tables: Vec<&str> = vec![];
     // a table written whole: its rows changed, whether or not any were added
     let mut whole = false;
-    for &Touched { t, ids, ref sorted, whole: all_rows, model: w } in touched {
+    for &Touched {
+        t,
+        ids,
+        ref sorted,
+        whole: all_rows,
+        model: w,
+    } in touched
+    {
         if reads.tables.contains(t) {
             whole |= all_rows;
             tables.push(t);
@@ -205,7 +233,11 @@ fn direct(
                 continue;
             };
             if mine.len() < ids.len() {
-                rows.extend(mine.iter().filter(|id| sorted.binary_search(id).is_ok()).map(|id| (t, *id)));
+                rows.extend(
+                    mine.iter()
+                        .filter(|id| sorted.binary_search(id).is_ok())
+                        .map(|id| (t, *id)),
+                );
             } else {
                 rows.extend(ids.iter().filter(|id| mine.contains(id)).map(|id| (t, *id)));
             }
@@ -216,7 +248,10 @@ fn direct(
     }
     tables.sort();
     tables.dedup();
-    let rows: Vec<(String, i64)> = rows.into_iter().map(|(t, id)| (t.to_string(), id)).collect();
+    let rows: Vec<(String, i64)> = rows
+        .into_iter()
+        .map(|(t, id)| (t.to_string(), id))
+        .collect();
     let tables: Vec<String> = tables.into_iter().map(str::to_string).collect();
     let kind = if rows.iter().any(|(t, id)| gone(t, *id)) {
         ConflictKind::Deleted

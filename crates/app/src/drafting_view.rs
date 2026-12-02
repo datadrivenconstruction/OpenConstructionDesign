@@ -484,7 +484,10 @@ impl Ctl<'_> {
     /// The delete question: replaces the row's actions until answered.
     fn ask(&mut self, ui: &mut egui::Ui, d: &DraftingDef, n: usize) {
         let th = self.th;
-        let (yes_l, no_l) = (self.t("drafting_view.delete_yes"), self.t("drafting_view.cancel"));
+        let (yes_l, no_l) = (
+            self.t("drafting_view.delete_yes"),
+            self.t("drafting_view.cancel"),
+        );
         let yes = Button::danger(&yes_l).small().show(ui, th).clicked();
         if delete_confirmed(yes, self.enter) {
             self.acts.push(Act::ConfirmDelete(d.id));
@@ -655,16 +658,34 @@ pub fn browser_rows(
     let shown = current(ed);
     let mut act = None;
     for d in &list {
-        let sc = ed.model.anno_scale(AnnoView::Drafting(d.id)).unwrap_or(d.scale);
+        let sc = ed
+            .model
+            .anno_scale(AnnoView::Drafting(d.id))
+            .unwrap_or(d.scale);
         let r = row(ui, ICON, &d.name, &scale_text(sc), shown == Some(d.id));
         if r.clicked() || r.double_clicked() {
             act = Some(Row::Open(d.id));
         }
         r.context_menu(|ui| {
             for (verb, key, cmd, a) in [
-                ("open", "drafting_view.open", crate::ctx_menu::OPEN, Row::Open(d.id)),
-                ("rename", "drafting_view.rename", crate::ctx_menu::RENAME, Row::Rename(d.id)),
-                ("duplicate", "drafting_view.duplicate", "", Row::Duplicate(d.id)),
+                (
+                    "open",
+                    "drafting_view.open",
+                    crate::ctx_menu::OPEN,
+                    Row::Open(d.id),
+                ),
+                (
+                    "rename",
+                    "drafting_view.rename",
+                    crate::ctx_menu::RENAME,
+                    Row::Rename(d.id),
+                ),
+                (
+                    "duplicate",
+                    "drafting_view.duplicate",
+                    "",
+                    Row::Duplicate(d.id),
+                ),
             ] {
                 if crate::ctx_menu::verb_row(ui, th, verb, &crate::tr(key, &[]), cmd).clicked() {
                     act = Some(a);
@@ -673,7 +694,8 @@ pub fn browser_rows(
             }
             ddc_ui::widgets::menu_divider(ui, th);
             let del = crate::tr("drafting_view.delete", &[]);
-            if crate::ctx_menu::verb_row(ui, th, "delete", &del, crate::ctx_menu::DELETE).clicked() {
+            if crate::ctx_menu::verb_row(ui, th, "delete", &del, crate::ctx_menu::DELETE).clicked()
+            {
                 act = Some(Row::Delete(d.id));
                 ui.close();
             }
@@ -923,10 +945,7 @@ mod tests {
         assert_eq!(d.scale, DEFAULT_SCALE);
         // a second one gets the next free name
         let id2 = create(&mut e).unwrap();
-        assert_eq!(
-            e.model.drafting(id2).unwrap().name,
-            format!("{} 2", d.name)
-        );
+        assert_eq!(e.model.drafting(id2).unwrap().name, format!("{} 2", d.name));
         assert_eq!(current(&e), Some(id2));
         e.undo();
         assert!(e.model.drafting(id2).is_err());
@@ -990,7 +1009,9 @@ mod tests {
     }
 
     fn is_stale(e: &Editor) -> bool {
-        e.status.as_ref().is_some_and(|s| s.starts_with(&stale_prefix()))
+        e.status
+            .as_ref()
+            .is_some_and(|s| s.starts_with(&stale_prefix()))
     }
 
     #[test]
@@ -1222,7 +1243,10 @@ mod tests {
         line_in(&mut e, id);
         browser_act(&mut e, Row::Rename(id));
         let name = e.model.drafting(id).unwrap().name;
-        assert_eq!(with(|s| (s.list_open, s.rename.clone())), (true, Some((id, name))));
+        assert_eq!(
+            with(|s| (s.list_open, s.rename.clone())),
+            (true, Some((id, name)))
+        );
         with(|s| *s = State::default());
         // a view with annotations is not deleted from the browser without the question
         browser_act(&mut e, Row::Delete(id));
@@ -1284,7 +1308,8 @@ mod tests {
             closed: false,
         };
         let ran = run(ed, move |m| {
-            m.add_anno(AnnoView::Drafting(id), &line, None, None).map(|_| ())
+            m.add_anno(AnnoView::Drafting(id), &line, None, None)
+                .map(|_| ())
         });
         assert!(ran.ok());
     }
@@ -1293,16 +1318,32 @@ mod tests {
         let name = "W".repeat(100);
         let mut app = list_app(ru, &[&name, "Detail"]);
         let p = list_probe(&mut app, ru);
-        let nm = p.controls.iter().find(|c| c.label == name).expect("name control");
-        let scales: Vec<_> = p.controls.iter().filter(|c| c.role == Ak::ComboBox).collect();
+        let nm = p
+            .controls
+            .iter()
+            .find(|c| c.label == name)
+            .expect("name control");
+        let scales: Vec<_> = p
+            .controls
+            .iter()
+            .filter(|c| c.role == Ak::ComboBox)
+            .collect();
         assert_eq!(scales.len(), 2, "one scale per row");
         let own = scales
             .iter()
             .find(|c| (c.rect.center().y - nm.rect.center().y).abs() < 2.0)
             .expect("scale on the name's row");
-        assert!(nm.rect.right() < own.rect.left(), "{:?} vs {:?}", nm.rect, own.rect);
+        assert!(
+            nm.rect.right() < own.rect.left(),
+            "{:?} vs {:?}",
+            nm.rect,
+            own.rect
+        );
         assert!(p.elided.contains(&name), "a long name is cut by width");
-        assert!(!p.elided.iter().any(|e| e == "Detail"), "a short name is not");
+        assert!(
+            !p.elided.iter().any(|e| e == "Detail"),
+            "a short name is not"
+        );
         let bad: Vec<String> = violations(&p, false)
             .into_iter()
             .filter(|v| !v.contains("is elided"))
@@ -1323,7 +1364,11 @@ mod tests {
     fn no_danger_button_per_row(ru: bool) {
         let mut app = list_app(ru, &["Eave", "Stair", "Door"]);
         let p = list_probe(&mut app, ru);
-        for key in ["drafting_view.delete", "drafting_view.rename", "drafting_view.duplicate"] {
+        for key in [
+            "drafting_view.delete",
+            "drafting_view.rename",
+            "drafting_view.duplicate",
+        ] {
             assert_eq!(count(&p, &tl(ru, key)), 0, "{key} while the menu is closed");
         }
         assert_eq!(count(&p, &tl(ru, "drafting_view.more")), 3);
@@ -1348,16 +1393,20 @@ mod tests {
         let src = include_str!("drafting_view.rs");
         let code = &src[..src.find("#[cfg(test)]\nmod tests").unwrap()];
         for raw in ["ComboBox", "TextEdit", "desired_width("] {
-            assert!(!code.contains(raw), "raw widget {raw} in the drafting views");
+            assert!(
+                !code.contains(raw),
+                "raw widget {raw} in the drafting views"
+            );
         }
-        assert_eq!(code.matches("Button::danger(").count(), 1, "only the delete question");
+        assert_eq!(
+            code.matches("Button::danger(").count(),
+            1,
+            "only the delete question"
+        );
     }
 
     /// Menu item at `label`, pressed and released with the pointer over it.
-    fn click(
-        step: &mut dyn FnMut(Vec<egui::Event>) -> Probe,
-        label: &str,
-    ) -> Probe {
+    fn click(step: &mut dyn FnMut(Vec<egui::Event>) -> Probe, label: &str) -> Probe {
         let p = step(vec![]);
         let c = p.controls.iter().find(|c| c.label == label).expect(label);
         let at = c.rect.center();
@@ -1387,12 +1436,24 @@ mod tests {
             step(vec![]);
         }
         let p = click(&mut step, &tl(ru, "drafting_view.more"));
-        for key in ["drafting_view.rename", "drafting_view.duplicate", "drafting_view.delete"] {
+        for key in [
+            "drafting_view.rename",
+            "drafting_view.duplicate",
+            "drafting_view.delete",
+        ] {
             assert_eq!(count(&p, &tl(ru, key)), 1, "{key} in the open menu");
         }
         let p = click(&mut step, &tl(ru, "drafting_view.delete"));
-        assert_eq!(with(|s| s.confirm), Some(id), "a view with annotations asks first");
-        assert_eq!(count(&p, &tl(ru, "drafting_view.more")), 0, "the question replaces the actions");
+        assert_eq!(
+            with(|s| s.confirm),
+            Some(id),
+            "a view with annotations asks first"
+        );
+        assert_eq!(
+            count(&p, &tl(ru, "drafting_view.more")),
+            0,
+            "the question replaces the actions"
+        );
         assert_eq!(count(&p, &tl(ru, "drafting_view.delete_yes")), 1);
         assert_eq!(count(&p, &tl(ru, "drafting_view.cancel")), 1);
         let p = click(&mut step, &tl(ru, "drafting_view.cancel"));
@@ -1401,7 +1462,10 @@ mod tests {
         click(&mut step, &tl(ru, "drafting_view.more"));
         click(&mut step, &tl(ru, "drafting_view.delete"));
         click(&mut step, &tl(ru, "drafting_view.delete_yes"));
-        assert!(app.ed.model.drafting(id).is_err(), "deleted after the question");
+        assert!(
+            app.ed.model.drafting(id).is_err(),
+            "deleted after the question"
+        );
         app.ed.undo();
         assert!(app.ed.model.drafting(id).is_ok(), "one undo brings it back");
         assert_eq!(app.ed.model.annos(AnnoView::Drafting(id)).unwrap().len(), 1);
@@ -1422,7 +1486,11 @@ mod tests {
         let id = by_name(&app.ed, "Eave").unwrap();
         with(|s| s.rename = Some((id, "Eave".into())));
         let p = list_probe(&mut app, ru);
-        let fields = p.controls.iter().filter(|c| c.role == Ak::TextInput).count();
+        let fields = p
+            .controls
+            .iter()
+            .filter(|c| c.role == Ak::TextInput)
+            .count();
         assert_eq!(fields, 1);
         let names = |n: &str| {
             let hit = |c: &&crate::layout_contract::Control| c.role == Ak::Button && c.label == n;

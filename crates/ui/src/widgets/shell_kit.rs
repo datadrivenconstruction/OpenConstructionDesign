@@ -234,23 +234,36 @@ pub fn menu_title(ui: &mut Ui, th: &Theme, m: &MenuTitle) -> egui::Response {
     let enabled = ui.is_enabled();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, m.name));
     if m.open && enabled {
-        ui.painter().rect_filled(r, th.radius("md"), th.pressed_fill());
+        ui.painter()
+            .rect_filled(r, th.radius("md"), th.pressed_fill());
     }
     let tint = paint_state(ui, th, r, &resp, false);
     let name_col = if enabled { fg } else { tint };
     let p = ui.painter();
     let mut x = r.left() + pad;
-    p.galley(egui::pos2(x, r.center().y - gal.size().y / 2.0), gal.clone(), name_col);
+    p.galley(
+        egui::pos2(x, r.center().y - gal.size().y / 2.0),
+        gal.clone(),
+        name_col,
+    );
     x += gal.size().x;
     if m.dirty {
-        p.circle_filled(egui::pos2(x + gap + dot / 2.0, r.center().y), dot / 2.0, th.c("warning"));
+        p.circle_filled(
+            egui::pos2(x + gap + dot / 2.0, r.center().y),
+            dot / 2.0,
+            th.c("warning"),
+        );
         x += dot_w;
     }
     let c = egui::pos2(x + gap + caret / 2.0, r.center().y);
     let k = caret / 2.0;
     let dy = if m.open { -k / 2.0 } else { k / 2.0 };
     p.add(egui::Shape::line(
-        vec![c + Vec2::new(-k, -dy), c + Vec2::new(0.0, dy), c + Vec2::new(k, -dy)],
+        vec![
+            c + Vec2::new(-k, -dy),
+            c + Vec2::new(0.0, dy),
+            c + Vec2::new(k, -dy),
+        ],
         Stroke::new(1.5, tint),
     ));
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);

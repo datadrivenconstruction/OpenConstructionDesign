@@ -21,7 +21,9 @@ fn layer(name: &str, color: i32, weight: Option<i32>) -> Layer {
         flags: 0,
         color,
         linetype: "CONTINUOUS".into(),
-        extra: weight.map(|w| vec![Pair::new(370, w.to_string())]).unwrap_or_default(),
+        extra: weight
+            .map(|w| vec![Pair::new(370, w.to_string())])
+            .unwrap_or_default(),
     }
 }
 
@@ -33,7 +35,11 @@ fn tilted_doc() -> DxfDocument {
             name: "$INSUNITS".into(),
             values: vec![Pair::new(70, "4")],
         }],
-        layers: vec![layer("0", 7, None), layer("BLK-L", 3, Some(50)), layer("A-TAG", 5, None)],
+        layers: vec![
+            layer("0", 7, None),
+            layer("BLK-L", 3, Some(50)),
+            layer("A-TAG", 5, None),
+        ],
         ..Default::default()
     };
     let mut b = Block::new("TB");
@@ -119,7 +125,11 @@ fn moved_tilted_insert_written_as_primitives() {
             _ => None,
         })
         .collect();
-    assert_eq!(texts.len(), 1, "the attribute value is written as a plain text");
+    assert_eq!(
+        texts.len(),
+        1,
+        "the attribute value is written as a plain text"
+    );
     assert_eq!(texts[0].text, "7");
     assert!(close(texts[0].pos, 2030.0, 40.0));
     assert_eq!((rep.lines, rep.texts), (1, 1));
@@ -139,7 +149,10 @@ fn tilted_insert_counted_exploded_not_skipped() {
     t.transform((1.0, 1.0), 0.5, (0.0, 0.0));
     let (out, rep) = to_dxf(&t, &Placement::file(UNIT));
     assert_eq!((rep.blocks, rep.blocks_exploded, rep.skipped), (0, 1, 0));
-    assert!(back(&out).entities.iter().any(|e| matches!(e, Entity::Text(x) if x.text == "7")));
+    assert!(back(&out)
+        .entities
+        .iter()
+        .any(|e| matches!(e, Entity::Text(x) if x.text == "7")));
 }
 
 /// A block whose line sits on layer "BLK-ONLY", which the exported underlay no longer lists.
@@ -168,11 +181,17 @@ fn export_without_layer() -> DxfDocument {
 #[test]
 fn block_only_layers_in_layer_table() {
     let d = export_without_layer();
-    let b = d.blocks.iter().find(|b| b.name == "TB").expect("definition written");
+    let b = d
+        .blocks
+        .iter()
+        .find(|b| b.name == "TB")
+        .expect("definition written");
     for e in &b.entities {
         if let Entity::Line(l) = e {
             assert!(
-                d.layers.iter().any(|x| x.name.eq_ignore_ascii_case(&l.common.layer)),
+                d.layers
+                    .iter()
+                    .any(|x| x.name.eq_ignore_ascii_case(&l.common.layer)),
                 "layer {} of the block is in the table",
                 l.common.layer
             );
@@ -184,8 +203,15 @@ fn block_only_layers_in_layer_table() {
 #[test]
 fn block_layer_keeps_color_weight() {
     let d = export_without_layer();
-    let l = d.layers.iter().find(|x| x.name == "BLK-ONLY").expect("layer written");
+    let l = d
+        .layers
+        .iter()
+        .find(|x| x.name == "BLK-ONLY")
+        .expect("layer written");
     assert_eq!(l.color, 3);
     assert_eq!(l.linetype.to_ascii_uppercase(), "CONTINUOUS");
-    assert!(l.extra.iter().any(|p| p.code == 370 && p.value.trim() == "50"));
+    assert!(l
+        .extra
+        .iter()
+        .any(|p| p.code == 370 && p.value.trim() == "50"));
 }

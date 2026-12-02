@@ -89,9 +89,17 @@ impl fmt::Display for RemeshReport {
             self.splits,
             self.collapses,
             self.flips,
-            if self.capped { " (triangle cap reached)" } else { "" }
+            if self.capped {
+                " (triangle cap reached)"
+            } else {
+                ""
+            }
         )?;
-        writeln!(f, "Result: {} vertices, {} triangles", self.vertices, self.triangles)?;
+        writeln!(
+            f,
+            "Result: {} vertices, {} triangles",
+            self.vertices, self.triangles
+        )?;
         write!(
             f,
             "Edge length: mean {:.4}, min {:.4}, max {:.4}",
@@ -162,7 +170,11 @@ pub struct RepairReport {
 
 impl fmt::Display for RepairReport {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(f, "Input: {} vertices, {} triangles", self.vertices_in, self.triangles_in)?;
+        writeln!(
+            f,
+            "Input: {} vertices, {} triangles",
+            self.vertices_in, self.triangles_in
+        )?;
         if self.capped {
             return write!(f, "Too many triangles: mesh left unchanged");
         }
@@ -186,7 +198,11 @@ impl fmt::Display for RepairReport {
             "Result: {} triangles, {} open edges left, {}, volume {:.6}",
             self.triangles_out,
             self.open_edges_after,
-            if self.closed_after { "closed" } else { "not closed" },
+            if self.closed_after {
+                "closed"
+            } else {
+                "not closed"
+            },
             self.volume_after
         )
     }
@@ -199,8 +215,7 @@ impl RepairReport {
 }
 
 fn validate(m: &Mesh) -> Result<(), RepairError> {
-    if m
-        .positions
+    if m.positions
         .iter()
         .any(|p| !(p.x.is_finite() && p.y.is_finite() && p.z.is_finite()))
     {

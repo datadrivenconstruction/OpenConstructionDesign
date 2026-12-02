@@ -27,7 +27,11 @@ pub struct Mods {
 }
 
 impl Mods {
-    pub const NONE: Mods = Mods { shift: false, ctrl: false, alt: false };
+    pub const NONE: Mods = Mods {
+        shift: false,
+        ctrl: false,
+        alt: false,
+    };
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

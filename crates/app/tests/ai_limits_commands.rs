@@ -13,7 +13,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use ddc_ai::limits::{default_reach, set_default_reach, set_profile_reach, Reach};
-use ddc_ai::profile::{blank, default_data_dir, load_profiles, profiles_path, save_profiles, Profile};
+use ddc_ai::profile::{
+    blank, default_data_dir, load_profiles, profiles_path, save_profiles, Profile,
+};
 use ddc_ai::Limits;
 use ddc_app::ai::ui::connect::{reach_of, MODE_KEY};
 use ddc_app::editor::Editor;
@@ -57,7 +59,11 @@ fn place() -> &'static Place {
         let root = std::env::temp_dir().join(format!("ddc_ai_cmds_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let (own, decoy) = (root.join("own"), root.join("decoy"));
-        for d in ["ddc-editor", ".config/ddc-editor", "AppData/Roaming/ddc-editor"] {
+        for d in [
+            "ddc-editor",
+            ".config/ddc-editor",
+            "AppData/Roaming/ddc-editor",
+        ] {
             let d = decoy.join(d);
             std::fs::create_dir_all(&d).unwrap();
             save_profiles(&d, &[connection(DECOY)]).unwrap();
@@ -70,7 +76,12 @@ fn place() -> &'static Place {
         let data = default_data_dir().unwrap();
         assert!(data.starts_with(&own), "{data:?}");
         std::fs::create_dir_all(&data).unwrap();
-        Place { data, planted: files(&decoy), decoy, lock: Mutex::new(()) }
+        Place {
+            data,
+            planted: files(&decoy),
+            decoy,
+            lock: Mutex::new(()),
+        }
     })
 }
 
@@ -87,7 +98,9 @@ struct Own {
 /// `list` as the saved connections, in the normal mode.
 fn own(list: &[Profile]) -> Own {
     let p = place();
-    let o = Own { _held: p.lock.lock().unwrap_or_else(|e| e.into_inner()) };
+    let o = Own {
+        _held: p.lock.lock().unwrap_or_else(|e| e.into_inner()),
+    };
     reset();
     save_profiles(&p.data, list).unwrap();
     o
@@ -102,7 +115,10 @@ impl Drop for Own {
 
 fn decoys_untouched(tag: &str) {
     let p = place();
-    assert!(files(&p.decoy) == p.planted, "{tag}: a file outside the sandbox changed");
+    assert!(
+        files(&p.decoy) == p.planted,
+        "{tag}: a file outside the sandbox changed"
+    );
 }
 
 fn app() -> EditorApp {
@@ -111,7 +127,10 @@ fn app() -> EditorApp {
 
 /// `f` on its own thread: the assistant panel keeps its connections per thread.
 fn fresh(f: impl FnOnce() + Send + 'static) {
-    let t = std::thread::Builder::new().stack_size(16 << 20).spawn(f).unwrap();
+    let t = std::thread::Builder::new()
+        .stack_size(16 << 20)
+        .spawn(f)
+        .unwrap();
     if let Err(e) = t.join() {
         std::panic::resume_unwind(e);
     }
@@ -124,9 +143,16 @@ fn run(a: &mut EditorApp, id: &str, may: &[&str]) {
     assert!(a.run(id), "{id}: run returned false");
     assert!(a.active_command().is_none(), "{id}: a tool stays active");
     // a limits command is one undo step, `a_limits_command_is_one_undo_step`
-    assert!(id.starts_with("ai.limits.") || !a.ed.can_undo(), "{id}: an undo step for a setting");
+    assert!(
+        id.starts_with("ai.limits.") || !a.ed.can_undo(),
+        "{id}: an undo step for a setting"
+    );
     let after = e2e_common::dump_except(&a.ed.model, may);
-    assert!(after == before, "{id}: the model changed{}", e2e_common::diff(&after, &before));
+    assert!(
+        after == before,
+        "{id}: the model changed{}",
+        e2e_common::diff(&after, &before)
+    );
     decoys_untouched(id);
 }
 
@@ -143,7 +169,11 @@ fn limit_command(id: &'static str, want: Reach) {
     let _own = own(&[connection(HOST)]);
     fresh(move || {
         // it starts from another mode: a command that does nothing is seen
-        let other = if want == Reach::Large { Reach::Normal } else { Reach::Large };
+        let other = if want == Reach::Large {
+            Reach::Normal
+        } else {
+            Reach::Large
+        };
         set_default_reach(other);
         let mut a = app();
         a.ed.model.set_ai_policy(MODE_KEY, other.key()).unwrap();
@@ -153,7 +183,11 @@ fn limit_command(id: &'static str, want: Reach) {
         let saved = load_profiles(&place().data).unwrap();
         assert_eq!(saved.len(), 1, "{id}");
         assert_eq!(saved[0].reach, Some(want), "{id}: the saved connection");
-        assert!(saved[0].base_url.starts_with(HOST), "{id}: {}", saved[0].base_url);
+        assert!(
+            saved[0].base_url.starts_with(HOST),
+            "{id}: {}",
+            saved[0].base_url
+        );
         // the connection's mode first, then the person's own last pick without it
         assert_eq!(default_reach(), want, "{id}: the connection in use");
         set_profile_reach(None);
@@ -161,7 +195,12 @@ fn limit_command(id: &'static str, want: Reach) {
         let next = reach_of(&app().ed.model);
         assert_eq!(next, want, "{id}: a project without a choice");
         let l = Limits::reach(next);
-        let got = (l.max_steps, l.max_tool_calls, l.max_turn_tokens, l.max_wall_s);
+        let got = (
+            l.max_steps,
+            l.max_tool_calls,
+            l.max_turn_tokens,
+            l.max_wall_s,
+        );
         assert_eq!(got, turn(want), "{id}: the turn limits");
     });
 }
@@ -193,7 +232,11 @@ fn a_limits_command_is_one_undo_step() {
         for stored in [true, false] {
             let _own = own(&[connection(HOST)]);
             fresh(move || {
-                let other = if want == Reach::Large { Reach::Normal } else { Reach::Large };
+                let other = if want == Reach::Large {
+                    Reach::Normal
+                } else {
+                    Reach::Large
+                };
                 set_default_reach(other);
                 let mut a = app();
                 if stored {
@@ -201,10 +244,18 @@ fn a_limits_command_is_one_undo_step() {
                 }
                 let depth = a.ed.undo_depth();
                 assert!(a.run(id), "{id}");
-                assert_eq!(a.ed.undo_depth(), depth + 1, "{id}, stored {stored}: one step");
+                assert_eq!(
+                    a.ed.undo_depth(),
+                    depth + 1,
+                    "{id}, stored {stored}: one step"
+                );
                 assert_eq!(reach_of(&a.ed.model), want, "{id}");
                 a.ed.undo();
-                assert_eq!(reach_of(&a.ed.model), other, "{id}, stored {stored}: undone");
+                assert_eq!(
+                    reach_of(&a.ed.model),
+                    other,
+                    "{id}, stored {stored}: undone"
+                );
                 a.ed.redo();
                 assert_eq!(reach_of(&a.ed.model), want, "{id}, stored {stored}: redone");
                 assert!(a.run(id), "{id}: the same mode again");
@@ -215,7 +266,9 @@ fn a_limits_command_is_one_undo_step() {
 }
 
 fn consent(a: &EditorApp, host: &str) -> Option<String> {
-    a.ed.model.ai_policy(&format!("egress.consent.{host}")).unwrap()
+    a.ed.model
+        .ai_policy(&format!("egress.consent.{host}"))
+        .unwrap()
 }
 
 /// Consent goes to the address of the connection in use, with one journal row, and to nothing
@@ -230,7 +283,11 @@ fn consent_grant() {
         assert_eq!(consent(&a, HOST).as_deref(), Some("1"));
         assert_eq!(consent(&a, DECOY), None);
         let rows = a.ed.model.audit_list(0, 100).unwrap();
-        let rows: Vec<_> = rows.iter().map(|r| &r.2).filter(|e| e.event == "consent").collect();
+        let rows: Vec<_> = rows
+            .iter()
+            .map(|r| &r.2)
+            .filter(|e| e.event == "consent")
+            .collect();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].status, HOST);
     });

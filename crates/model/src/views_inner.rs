@@ -56,8 +56,15 @@ pub(crate) fn opening_chains(
             }
         };
         let faces = [across(w.offset0), across(w.offset0 + w.total)];
-        let sides = if horiz { [bb[1], bb[3]] } else { [bb[0], bb[2]] };
-        if faces.iter().any(|f| sides.iter().any(|s| (f - s).abs() < EPS)) {
+        let sides = if horiz {
+            [bb[1], bb[3]]
+        } else {
+            [bb[0], bb[2]]
+        };
+        if faces
+            .iter()
+            .any(|f| sides.iter().any(|s| (f - s).abs() < EPS))
+        {
             continue; // the outer chain already measures it
         }
         let face = faces[0].min(faces[1]);
@@ -97,7 +104,11 @@ pub(crate) fn opening_chains(
 /// The side of the extent a dimension of direction-free `n` (unit) faces: its dominant axis.
 fn side_of(n: (f64, f64)) -> Side {
     if n.1.abs() >= n.0.abs() {
-        if n.1 < 0.0 { Side::South } else { Side::North }
+        if n.1 < 0.0 {
+            Side::South
+        } else {
+            Side::North
+        }
     } else if n.0 < 0.0 {
         Side::West
     } else {
@@ -117,7 +128,11 @@ pub(crate) fn oblique_chains(walls: &[WallRow], ops: &[(usize, f64, f64)]) -> Ve
             if len < MIN_PIECE || ax.radius < 1e-9 {
                 continue;
             }
-            let outer = if ax.radius_at(faces[0]) >= ax.radius_at(faces[1]) { faces[0] } else { faces[1] };
+            let outer = if ax.radius_at(faces[0]) >= ax.radius_at(faces[1]) {
+                faces[0]
+            } else {
+                faces[1]
+            };
             let (p0, p1, pm) = (w.at(0.0, outer), w.at(len, outer), w.at(len / 2.0, outer));
             let r = ax.radius_at(outer);
             let dir = (pm.0 - ax.center.x, pm.1 - ax.center.y);
@@ -147,8 +162,16 @@ pub(crate) fn oblique_chains(walls: &[WallRow], ops: &[(usize, f64, f64)]) -> Ve
         let d = (dx / len, dy / len);
         let left = (-d.1, d.0);
         // the face on the lower-left side of the wall
-        let down = if left.0 + left.1 < 0.0 { left } else { (-left.0, -left.1) };
-        let f = if (down == left) == (faces[0] > faces[1]) { faces[0] } else { faces[1] };
+        let down = if left.0 + left.1 < 0.0 {
+            left
+        } else {
+            (-left.0, -left.1)
+        };
+        let f = if (down == left) == (faces[0] > faces[1]) {
+            faces[0]
+        } else {
+            faces[1]
+        };
         let at = |t: f64| (w.a.0 + d.0 * t + left.0 * f, w.a.1 + d.1 * t + left.1 * f);
         let mut pts = vec![0.0, len];
         for &(_, a, wd) in ops.iter().filter(|o| o.0 == i) {
@@ -179,7 +202,11 @@ fn chords(rings: &[Vec<(f64, f64)>], horiz: bool, c: f64) -> Vec<(f64, f64)> {
     for r in rings {
         for i in 0..r.len() {
             let (p, q) = (r[i], r[(i + 1) % r.len()]);
-            let (pc, qc, pt, qt) = if horiz { (p.1, q.1, p.0, q.0) } else { (p.0, q.0, p.1, q.1) };
+            let (pc, qc, pt, qt) = if horiz {
+                (p.1, q.1, p.0, q.0)
+            } else {
+                (p.0, q.0, p.1, q.1)
+            };
             if (pc <= c) != (qc <= c) {
                 xs.push(pt + (c - pc) / (qc - pc) * (qt - pt));
             }
@@ -194,7 +221,12 @@ pub(crate) fn room_chords(rings: &[Vec<(f64, f64)>]) -> Vec<ViewPrim> {
     let Some(outer) = rings.first().filter(|r| r.len() >= 3) else {
         return vec![];
     };
-    let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    let mut b = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
     for p in outer {
         b = [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)];
     }
@@ -276,7 +308,15 @@ mod tests {
         ];
         let n = room_chords(&h)
             .iter()
-            .filter(|p| matches!(p, ViewPrim::Dim { side: Side::South, .. }))
+            .filter(|p| {
+                matches!(
+                    p,
+                    ViewPrim::Dim {
+                        side: Side::South,
+                        ..
+                    }
+                )
+            })
             .count();
         assert_eq!(n, 2);
     }
@@ -303,9 +343,17 @@ mod tests {
         let w = row((0.0, 0.0), (3.0, 4.0), None);
         let d = oblique_chains(&[w], &[(0, 1.0, 1.0)]);
         // 1 + 1 + 3 along the axis; the face is as long as the axis
-        assert_eq!(values(&d).iter().map(|v| (v * 100.0).round()).collect::<Vec<_>>(), [100.0, 100.0, 300.0]);
+        assert_eq!(
+            values(&d)
+                .iter()
+                .map(|v| (v * 100.0).round())
+                .collect::<Vec<_>>(),
+            [100.0, 100.0, 300.0]
+        );
         // the chain stands on the face on the lower-left side of the axis
-        let ViewPrim::Dim { a, .. } = &d[0] else { panic!() };
+        let ViewPrim::Dim { a, .. } = &d[0] else {
+            panic!()
+        };
         assert!(a.0 < 0.0 && a.1 > 0.0, "{a:?}");
         // a straight axis-aligned wall is left to the other chains
         assert!(oblique_chains(&[row((0.0, 0.0), (4.0, 0.0), None)], &[]).is_empty());
@@ -315,13 +363,28 @@ mod tests {
     fn arc_wall_gives_arc_length_and_radius() {
         use ddc_geom::{arc::ArcAxis, v2, Tol};
         // quarter circle of radius 2 about the origin
-        let ax = ArcAxis::new(v2(2.0, 0.0), v2(0.0, 2.0), (std::f64::consts::PI / 8.0).tan(), Tol::default()).unwrap();
+        let ax = ArcAxis::new(
+            v2(2.0, 0.0),
+            v2(0.0, 2.0),
+            (std::f64::consts::PI / 8.0).tan(),
+            Tol::default(),
+        )
+        .unwrap();
         let d = oblique_chains(&[row((2.0, 0.0), (0.0, 2.0), Some(ax))], &[]);
         assert_eq!(d.len(), 2);
         let vals = values(&d);
         let outer = ax.radius_at(0.1_f64.max(-0.1)).max(ax.radius_at(-0.1));
         assert!((vals[1] - outer).abs() < 1e-9, "{vals:?}");
-        assert!((vals[0] - outer * std::f64::consts::FRAC_PI_2).abs() < 1e-6, "{vals:?}");
-        assert!(matches!(d[1], ViewPrim::Dim { chain: RADIUS_CHAIN, .. }));
+        assert!(
+            (vals[0] - outer * std::f64::consts::FRAC_PI_2).abs() < 1e-6,
+            "{vals:?}"
+        );
+        assert!(matches!(
+            d[1],
+            ViewPrim::Dim {
+                chain: RADIUS_CHAIN,
+                ..
+            }
+        ));
     }
 }

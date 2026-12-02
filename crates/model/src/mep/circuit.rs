@@ -329,7 +329,11 @@ pub fn phase_currents(rows: &[CircuitReport]) -> [f64; 3] {
         ph.iter_mut().for_each(|p| *p += r.current);
     }
     let mut one: Vec<&CircuitReport> = rows.iter().filter(|r| r.poles != 3).collect();
-    one.sort_by(|a, b| b.current.total_cmp(&a.current).then(a.number.cmp(&b.number)));
+    one.sort_by(|a, b| {
+        b.current
+            .total_cmp(&a.current)
+            .then(a.number.cmp(&b.number))
+    });
     for r in one {
         let k = (0..3).min_by(|&a, &b| ph[a].total_cmp(&ph[b])).unwrap_or(0);
         ph[k] += r.current;
@@ -403,12 +407,16 @@ fn devices_of(db: &Connection, id: i64) -> Result<Vec<CircuitDevice>, Error> {
 }
 
 fn traces_of(db: &Connection, id: i64) -> Result<Vec<CableTrace>, Error> {
-    let mut st = db.prepare_cached("SELECT level,points FROM elec_cable WHERE circuit=?1 ORDER BY id")?;
+    let mut st =
+        db.prepare_cached("SELECT level,points FROM elec_cable WHERE circuit=?1 ORDER BY id")?;
     let r = st.query_map([id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
     let mut out = vec![];
     for x in r {
         let (level, text) = x?;
-        out.push(CableTrace { level, points: super::parse_points(&text).unwrap_or_default() });
+        out.push(CableTrace {
+            level,
+            points: super::parse_points(&text).unwrap_or_default(),
+        });
     }
     Ok(out)
 }
@@ -440,7 +448,9 @@ fn check_spec(s: &CircuitSpec) -> Result<(), Error> {
         return invalid("circuit: three poles are a 400 V line voltage, not a phase voltage");
     }
     if !(s.ambient_c.is_finite() && (-40.0..=100.0).contains(&s.ambient_c)) || s.grouped == 0 {
-        return invalid("circuit: ambient temperature -40..100 C and at least one circuit in a group");
+        return invalid(
+            "circuit: ambient temperature -40..100 C and at least one circuit in a group",
+        );
     }
     if !s.load_type.is_empty() && CableRules::shared().cos_phi_of(&s.load_type).is_none() {
         return invalid(format!("circuit: unknown load type {}", s.load_type));
@@ -448,11 +458,17 @@ fn check_spec(s: &CircuitSpec) -> Result<(), Error> {
     if !CableRules::shared().laying.iter().any(|l| l.id == s.laying) {
         return invalid(format!("circuit: unknown laying method {}", s.laying));
     }
-    if s.devices.iter().any(|d| d.load.is_some_and(|l| !(l.is_finite() && l >= 0.0))) {
+    if s.devices
+        .iter()
+        .any(|d| d.load.is_some_and(|l| !(l.is_finite() && l >= 0.0)))
+    {
         return invalid("circuit: a load must be a number not below zero");
     }
     let finite = |q: &(f64, f64, f64)| q.0.is_finite() && q.1.is_finite() && q.2.is_finite();
-    if s.trace.iter().any(|t| t.points.len() < 2 || !t.points.iter().all(finite)) {
+    if s.trace
+        .iter()
+        .any(|t| t.points.len() < 2 || !t.points.iter().all(finite))
+    {
         return invalid("circuit: a cable piece needs two finite points or more");
     }
     Ok(())
@@ -474,7 +490,10 @@ fn insert_checked(db: &Connection, s: &CircuitSpec) -> Result<(i64, Inv), Error>
         |r| r.get(0),
     )?;
     if taken > 0 {
-        return invalid(format!("circuit: way {number} of panel {} is taken", s.panel));
+        return invalid(format!(
+            "circuit: way {number} of panel {} is taken",
+            s.panel
+        ));
     }
     let name = if s.name.trim().is_empty() {
         format!("{}-{number}", s.panel)
@@ -557,9 +576,7 @@ pub(crate) fn prune(db: &Connection) -> Result<Inv, Error> {
         db.execute("DELETE FROM elec_circuit WHERE id=?1", [id])?;
     }
     let devs: Vec<i64> = db
-        .prepare_cached(
-            "SELECT id FROM elec_circuit_dev WHERE comp NOT IN (SELECT id FROM comp)",
-        )?
+        .prepare_cached("SELECT id FROM elec_circuit_dev WHERE comp NOT IN (SELECT id FROM comp)")?
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     for id in devs {
@@ -585,11 +602,7 @@ fn along(pts: &[ddc_geom::math::V3], a: ddc_geom::math::V3, b: ddc_geom::math::V
 }
 
 /// Shortest-path tree of a network from one node: (parent node, edge length) per node.
-fn tree_from(
-    m: &Model,
-    net: &MepNetwork,
-    root: usize,
-) -> Result<Vec<Option<(usize, f64)>>, Error> {
+fn tree_from(m: &Model, net: &MepNetwork, root: usize) -> Result<Vec<Option<(usize, f64)>>, Error> {
     let mut adj: Vec<Vec<(usize, f64)>> = vec![vec![]; net.nodes.len()];
     let mut pts: HashMap<i64, Vec<ddc_geom::math::V3>> = HashMap::new();
     for &(run, a, b) in &net.edges {
@@ -702,9 +715,17 @@ impl Model {
     pub fn elec_standard(&self) -> Result<Standard, Error> {
         let v: Option<i64> = self
             .db
-            .query_row("SELECT value FROM meta WHERE key='elec_standard'", [], |r| r.get(0))
+            .query_row(
+                "SELECT value FROM meta WHERE key='elec_standard'",
+                [],
+                |r| r.get(0),
+            )
             .optional()?;
-        Ok(if v == Some(1) { Standard::Iec } else { Standard::Pue })
+        Ok(if v == Some(1) {
+            Standard::Iec
+        } else {
+            Standard::Pue
+        })
     }
 
     /// Sets the table family, one undo step.
@@ -712,7 +733,11 @@ impl Model {
         let v = (s == Standard::Iec) as i64;
         self.op("elec_standard", |db| {
             let old: Option<i64> = db
-                .query_row("SELECT value FROM meta WHERE key='elec_standard'", [], |r| r.get(0))
+                .query_row(
+                    "SELECT value FROM meta WHERE key='elec_standard'",
+                    [],
+                    |r| r.get(0),
+                )
                 .optional()?;
             let inv = match old {
                 Some(o) => Inv::default().sql(
@@ -893,8 +918,8 @@ impl Model {
                 u = p;
             }
             out.length = out.length.max(len);
-            let pct = rules.volt_drop(s.conductor, s.poles, s.cable, s.cos_phi, il) / s.voltage
-                * 100.0;
+            let pct =
+                rules.volt_drop(s.conductor, s.poles, s.cable, s.cos_phi, il) / s.voltage * 100.0;
             if worst.is_none_or(|w| pct > w.0) {
                 worst = Some((pct, comp));
             }
@@ -919,8 +944,12 @@ impl Model {
     ) -> Result<Vec<(i64, Option<f64>)>, Error> {
         let s = &c.spec;
         let none = || s.devices.iter().map(|d| (d.comp, None)).collect();
-        let Some(sys) = s.system else { return Ok(none()) };
-        let Ok(net) = self.mep_network(Some(sys)) else { return Ok(none()) };
+        let Some(sys) = s.system else {
+            return Ok(none());
+        };
+        let Ok(net) = self.mep_network(Some(sys)) else {
+            return Ok(none());
+        };
         let Some(root) = net
             .nodes
             .iter()
@@ -936,14 +965,16 @@ impl Model {
                     .as_ref()
                     .is_some_and(|p| p.0 == d.comp && p.1 == d.connector)
             });
-            let len = node.filter(|&u| u == root || parent[u].is_some()).map(|mut u| {
-                let mut len = 0.0;
-                while let Some((p, l)) = parent[u] {
-                    len += l;
-                    u = p;
-                }
-                len
-            });
+            let len = node
+                .filter(|&u| u == root || parent[u].is_some())
+                .map(|mut u| {
+                    let mut len = 0.0;
+                    while let Some((p, l)) = parent[u] {
+                        len += l;
+                        u = p;
+                    }
+                    len
+                });
             out.push((d.comp, len));
         }
         Ok(out)
@@ -1007,7 +1038,12 @@ mod tests {
         let ph = phase_currents(&[row(1, 1, 10.0), row(2, 1, 10.0), row(3, 1, 10.0)]);
         assert_eq!(ph, [10.0, 10.0, 10.0]);
         // a 12 A three-pole circuit loads every phase: 12 + (10 | 8 | 6) with the 10 A first
-        let ph = phase_currents(&[row(1, 3, 12.0), row(2, 1, 8.0), row(3, 1, 10.0), row(4, 1, 6.0)]);
+        let ph = phase_currents(&[
+            row(1, 3, 12.0),
+            row(2, 1, 8.0),
+            row(3, 1, 10.0),
+            row(4, 1, 6.0),
+        ]);
         assert_eq!(ph, [22.0, 20.0, 18.0]);
     }
 
@@ -1068,12 +1104,18 @@ mod tests {
             )
             .unwrap();
         // 0 stands for "the default of the kind", read back as the table value
-        assert_eq!((cos, lay.as_str(), amb, grp), (0.0, "conduit_wall", 30.0, 1));
+        assert_eq!(
+            (cos, lay.as_str(), amb, grp),
+            (0.0, "conduit_wall", 30.0, 1)
+        );
         let (_, spec) = db
             .query_row(&format!("SELECT {COLS} FROM elec_circuit"), [], spec_of)
             .unwrap();
         assert_eq!(spec.cos_phi, 0.85);
-        assert_eq!((spec.load_type.as_str(), spec.conductor), ("office", Conductor::Cu));
+        assert_eq!(
+            (spec.load_type.as_str(), spec.conductor),
+            ("office", Conductor::Cu)
+        );
         assert_eq!((spec.ambient_c, spec.grouped), (30.0, 1));
     }
 
@@ -1081,7 +1123,10 @@ mod tests {
     fn default_limits_come_from_the_table() {
         let c = CircuitSpec::new(1, CircuitKind::Lighting, vec![]);
         // SP 256: 3 % to lighting; fluorescent lighting cos 0.92
-        assert_eq!((c.max_drop, c.cos_phi, c.poles, c.voltage), (3.0, 0.92, 1, 230.0));
+        assert_eq!(
+            (c.max_drop, c.cos_phi, c.poles, c.voltage),
+            (3.0, 0.92, 1, 230.0)
+        );
         assert_eq!(c.load_type, "light_fluorescent");
         let p = CircuitSpec::new(1, CircuitKind::Power, vec![]);
         assert_eq!((p.max_drop, p.cos_phi), (4.0, 0.85));

@@ -168,11 +168,17 @@ mod tests {
     #[test]
     fn waiting_agent_plan_surfaces_review() {
         let items = [item(1, "assistant"), item(2, "mcp:a"), item(3, "mcp:b")];
-        let w = waiting_of(&items, Some(Duration::from_secs(600)), Duration::from_secs(90)).unwrap();
+        let w = waiting_of(
+            &items,
+            Some(Duration::from_secs(600)),
+            Duration::from_secs(90),
+        )
+        .unwrap();
         assert_eq!(w.n, 2, "only the agents' items count");
         assert_eq!(w.left, Some(Duration::from_secs(510)));
         assert!(waiting_of(&items[..1], None, Duration::ZERO).is_none());
-        let late = waiting_of(&items, Some(Duration::from_secs(5)), Duration::from_secs(9)).unwrap();
+        let late =
+            waiting_of(&items, Some(Duration::from_secs(5)), Duration::from_secs(9)).unwrap();
         assert_eq!(late.left, Some(Duration::ZERO));
         assert_eq!(waiting_of(&items, None, Duration::ZERO).unwrap().left, None);
     }

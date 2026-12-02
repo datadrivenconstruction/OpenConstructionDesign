@@ -4,12 +4,12 @@
 //! zoom to fit, click: select), orientation cube in the corner, drawing via a paint callback.
 
 use ddc_render::glam::Vec3;
-use ddc_render::{Aabb, FrameUniforms, OrbitCamera, Quality, Scene};
 #[cfg(feature = "gui")]
 use ddc_render::Renderer;
-use egui::{self, PointerButton, Pos2, Sense, Stroke, Vec2};
+use ddc_render::{Aabb, FrameUniforms, OrbitCamera, Quality, Scene};
 #[cfg(feature = "gui")]
 use eframe::egui_wgpu;
+use egui::{self, PointerButton, Pos2, Sense, Stroke, Vec2};
 
 pub struct Viewport {
     pub camera: OrbitCamera,
@@ -206,7 +206,13 @@ impl Viewport {
         self.nav.begin(ui, &resp, &mut self.camera, aspect);
         if let Some((tl, f)) = self.follow.take() {
             let b = tl.active_box(scene, f);
-            self.camera = ddc_render::reveal_export::follow_clear(&b, &self.camera, aspect, self.section_box.as_ref()).cam;
+            self.camera = ddc_render::reveal_export::follow_clear(
+                &b,
+                &self.camera,
+                aspect,
+                self.section_box.as_ref(),
+            )
+            .cam;
         }
         let fit = (resp.hovered() && ui.input(|i| i.key_pressed(egui::Key::F)))
             || resp.double_clicked_by(PointerButton::Middle);
@@ -217,7 +223,8 @@ impl Viewport {
             }
         } else if fit && self.nav.walk.is_none() {
             let sel = self.highlight.and_then(|r| scene.bounds_of(r));
-            let b = crate::view3d::Nav::frame_target(sel, scene.focus, scene.bounds, self.section_box);
+            let b =
+                crate::view3d::Nav::frame_target(sel, scene.focus, scene.bounds, self.section_box);
             self.nav.fit_animated(&mut self.camera, b, aspect);
         }
         self.frame = Some((rect, aspect));
@@ -374,11 +381,17 @@ impl Viewport {
         ui.painter().add(bg);
         // the 3D pass itself; a headless build has no GPU to run it on
         #[cfg(feature = "gui")]
-        ui.painter()
-            .add(egui_wgpu::Callback::new_paint_callback(
-                rect,
-                Draw(u, px, fx, self.sel_set.clone(), self.slot, self.reveal.clone()),
-            ));
+        ui.painter().add(egui_wgpu::Callback::new_paint_callback(
+            rect,
+            Draw(
+                u,
+                px,
+                fx,
+                self.sel_set.clone(),
+                self.slot,
+                self.reveal.clone(),
+            ),
+        ));
         #[cfg(not(feature = "gui"))]
         let _ = (u, px, fx);
         if let Some(b) = self.section_box {

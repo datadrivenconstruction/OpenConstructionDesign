@@ -67,14 +67,16 @@ pub fn read_file(
     path: &Path,
     progress: Option<&Progress>,
 ) -> Result<(MeshSet, Vec<String>), String> {
-    let name = path
-        .file_name()
-        .map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
+    let name = path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    );
     if let Some(p) = progress {
         p.phase("job.stage.read", 0.0, 0.2);
         p.set_bytes(true);
     }
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: cannot read the file: {e}", path.display()))?;
+    let bytes = std::fs::read(path)
+        .map_err(|e| format!("{}: cannot read the file: {e}", path.display()))?;
     read_bytes(&bytes, &name, path.parent(), progress)
 }
 
@@ -95,12 +97,21 @@ fn run(
     if !version.starts_with('2') {
         return Err(E::Fail(format!(
             "not a glTF 2.0 file (asset.version is {})",
-            if version.is_empty() { "missing" } else { version }
+            if version.is_empty() {
+                "missing"
+            } else {
+                version
+            }
         )));
     }
     let mut warns = vec![];
     let mut quant = false;
-    for e in j["extensionsRequired"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+    for e in j["extensionsRequired"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
         if UNDECODABLE.contains(&e) {
             return Err(E::Fail(format!(
                 "the file requires the extension {e}, which this reader cannot decode; \
@@ -110,7 +121,9 @@ fn run(
         match e {
             "KHR_mesh_quantization" => quant = true,
             _ if e.starts_with("KHR_materials_") || e.starts_with("KHR_texture_") => {}
-            _ => warns.push(format!("required extension {e} is not supported and was ignored")),
+            _ => warns.push(format!(
+                "required extension {e} is not supported and was ignored"
+            )),
         }
     }
     quant |= j["extensionsUsed"]
@@ -154,11 +167,16 @@ fn split(bytes: &[u8]) -> R<(Value, Option<&[u8]>)> {
         return Ok((serde_json::from_slice(text).map_err(json_err)?, None));
     }
     if bytes.len() < 20 {
-        return Err(E::Fail(format!("truncated GLB: {} bytes, the header needs 20", bytes.len())));
+        return Err(E::Fail(format!(
+            "truncated GLB: {} bytes, the header needs 20",
+            bytes.len()
+        )));
     }
     let version = u32_at(bytes, 4);
     if version != 2 {
-        return Err(E::Fail(format!("GLB version {version} is not supported (need 2)")));
+        return Err(E::Fail(format!(
+            "GLB version {version} is not supported (need 2)"
+        )));
     }
     let declared = u32_at(bytes, 8) as usize;
     if declared > bytes.len() {
@@ -172,17 +190,22 @@ fn split(bytes: &[u8]) -> R<(Value, Option<&[u8]>)> {
     let mut at = 12usize;
     while at < body.len() {
         if body.len() - at < 8 {
-            return Err(E::Fail(format!("truncated GLB: chunk header at byte {at} is cut off")));
+            return Err(E::Fail(format!(
+                "truncated GLB: chunk header at byte {at} is cut off"
+            )));
         }
         let len = u32_at(body, at) as usize;
         let kind = u32_at(body, at + 4);
         let start = at + 8;
-        let end = start.checked_add(len).filter(|&e| e <= body.len()).ok_or_else(|| {
-            E::Fail(format!(
-                "truncated GLB chunk at byte {at}: it declares {len} bytes, {} remain",
-                body.len() - start
-            ))
-        })?;
+        let end = start
+            .checked_add(len)
+            .filter(|&e| e <= body.len())
+            .ok_or_else(|| {
+                E::Fail(format!(
+                    "truncated GLB chunk at byte {at}: it declares {len} bytes, {} remain",
+                    body.len() - start
+                ))
+            })?;
         match kind {
             CHUNK_JSON if js.is_none() => js = Some(&body[start..end]),
             CHUNK_BIN if bin.is_none() => bin = Some(&body[start..end]),
@@ -203,7 +226,9 @@ fn percent_decode(s: &str) -> Result<String, String> {
     let mut i = 0;
     while i < b.len() {
         if b[i] == b'%' {
-            let hex = s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok());
+            let hex = s
+                .get(i + 1..i + 3)
+                .and_then(|h| u8::from_str_radix(h, 16).ok());
             out.push(hex.ok_or_else(|| format!("bad %-escape in uri '{s}'"))?);
             i += 3;
         } else {
@@ -240,19 +265,25 @@ fn load_buffers<'a>(
         if cancelled() {
             return Err(E::Cancelled);
         }
-        let declared = uget(b, "byteLength")
-            .ok_or_else(|| format!("buffer {i} has no valid byteLength"))?;
+        let declared =
+            uget(b, "byteLength").ok_or_else(|| format!("buffer {i} has no valid byteLength"))?;
         let data: Cow<[u8]> = match b["uri"].as_str() {
             None => match (i, glb_bin) {
                 (0, Some(bin)) => Cow::Borrowed(bin),
-                _ => return Err(E::Fail(format!("buffer {i} has no uri and the file has no BIN chunk for it"))),
+                _ => {
+                    return Err(E::Fail(format!(
+                        "buffer {i} has no uri and the file has no BIN chunk for it"
+                    )))
+                }
             },
             Some(uri) if uri.starts_with("data:") => {
                 let (head, body) = uri
                     .split_once(',')
                     .ok_or_else(|| format!("buffer {i}: data uri has no payload"))?;
                 if !head.ends_with(";base64") {
-                    return Err(E::Fail(format!("buffer {i}: only base64 data uris are supported")));
+                    return Err(E::Fail(format!(
+                        "buffer {i}: only base64 data uris are supported"
+                    )));
                 }
                 let mut s: String = body.chars().filter(|c| !c.is_whitespace()).collect();
                 while s.len() % 4 != 0 {
@@ -265,7 +296,9 @@ fn load_buffers<'a>(
             }
             Some(uri) => {
                 let base = base_dir.ok_or_else(|| {
-                    format!("buffer {i} is the external file '{uri}' but the file's folder is unknown")
+                    format!(
+                        "buffer {i} is the external file '{uri}' but the file's folder is unknown"
+                    )
                 })?;
                 let path = external_path(uri, base, i)?;
                 Cow::Owned(
@@ -343,7 +376,9 @@ impl Doc<'_> {
             .get(i)
             .ok_or_else(|| E::Fail(format!("accessor {i} does not exist")))?;
         if a.get("sparse").is_some() {
-            return Err(E::Skip(format!("accessor {i} is sparse, which is not supported")));
+            return Err(E::Skip(format!(
+                "accessor {i} is sparse, which is not supported"
+            )));
         }
         let ty = a["type"].as_str().unwrap_or("");
         if ty != want {
@@ -362,10 +397,11 @@ impl Doc<'_> {
             .get(bv)
             .ok_or_else(|| fail(format!("bufferView {bv} does not exist")))?;
         let bi = uget(view, "buffer").unwrap_or(usize::MAX);
-        let data: &[u8] = self
-            .bufs
-            .get(bi)
-            .ok_or_else(|| fail(format!("bufferView {bv} uses buffer {bi}, which does not exist")))?;
+        let data: &[u8] = self.bufs.get(bi).ok_or_else(|| {
+            fail(format!(
+                "bufferView {bv} uses buffer {bi}, which does not exist"
+            ))
+        })?;
         let voff = uget(view, "byteOffset").unwrap_or(0);
         let vlen = uget(view, "byteLength")
             .ok_or_else(|| fail(format!("bufferView {bv} has no byteLength")))?;
@@ -378,7 +414,9 @@ impl Doc<'_> {
         let elem = ncomp * cs;
         let stride = uget(view, "byteStride").unwrap_or(elem);
         if stride < elem {
-            return Err(fail(format!("bufferView {bv} byteStride {stride} is below the element size {elem}")));
+            return Err(fail(format!(
+                "bufferView {bv} byteStride {stride} is below the element size {elem}"
+            )));
         }
         let aoff = uget(a, "byteOffset").unwrap_or(0);
         if count > 0 {
@@ -410,7 +448,9 @@ impl Doc<'_> {
                 "POSITION accessor {i} is not FLOAT (integer positions need KHR_mesh_quantization)"
             )));
         }
-        Ok((0..a.count).map(|k| [a.get(k, 0), a.get(k, 1), a.get(k, 2)]).collect())
+        Ok((0..a.count)
+            .map(|k| [a.get(k, 0), a.get(k, 1), a.get(k, 2)])
+            .collect())
     }
 
     fn indices(&self, i: usize, npos: usize) -> R<Vec<u32>> {
@@ -450,7 +490,11 @@ fn det3(m: &M) -> f64 {
         + m[8] * (m[1] * m[6] - m[5] * m[2])
 }
 
-fn floats<const N: usize>(v: Option<&Value>, what: &str, default: [f64; N]) -> Result<[f64; N], String> {
+fn floats<const N: usize>(
+    v: Option<&Value>,
+    what: &str,
+    default: [f64; N],
+) -> Result<[f64; N], String> {
     let Some(v) = v else {
         return Ok(default);
     };
@@ -467,15 +511,39 @@ fn local_matrix(i: usize, n: &Value) -> Result<M, String> {
     if n.get("matrix").is_some() {
         return floats::<16>(n.get("matrix"), &format!("node {i}: matrix"), IDENT);
     }
-    let t = floats::<3>(n.get("translation"), &format!("node {i}: translation"), [0.0; 3])?;
-    let q = floats::<4>(n.get("rotation"), &format!("node {i}: rotation"), [0.0, 0.0, 0.0, 1.0])?;
+    let t = floats::<3>(
+        n.get("translation"),
+        &format!("node {i}: translation"),
+        [0.0; 3],
+    )?;
+    let q = floats::<4>(
+        n.get("rotation"),
+        &format!("node {i}: rotation"),
+        [0.0, 0.0, 0.0, 1.0],
+    )?;
     let s = floats::<3>(n.get("scale"), &format!("node {i}: scale"), [1.0; 3])?;
     let len = q.iter().map(|v| v * v).sum::<f64>().sqrt();
-    let [x, y, z, w] = if len < 1e-12 { [0.0, 0.0, 0.0, 1.0] } else { q.map(|v| v / len) };
+    let [x, y, z, w] = if len < 1e-12 {
+        [0.0, 0.0, 0.0, 1.0]
+    } else {
+        q.map(|v| v / len)
+    };
     let r = [
-        [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - z * w), 2.0 * (x * z + y * w)],
-        [2.0 * (x * y + z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z - x * w)],
-        [2.0 * (x * z - y * w), 2.0 * (y * z + x * w), 1.0 - 2.0 * (x * x + y * y)],
+        [
+            1.0 - 2.0 * (y * y + z * z),
+            2.0 * (x * y - z * w),
+            2.0 * (x * z + y * w),
+        ],
+        [
+            2.0 * (x * y + z * w),
+            1.0 - 2.0 * (x * x + z * z),
+            2.0 * (y * z - x * w),
+        ],
+        [
+            2.0 * (x * z - y * w),
+            2.0 * (y * z + x * w),
+            1.0 - 2.0 * (x * x + y * y),
+        ],
     ];
     let mut m = IDENT;
     for c in 0..3 {
@@ -516,11 +584,16 @@ fn triangles(mode: u64, idx: &[u32]) -> Vec<[u32; 3]> {
 }
 
 fn factor4(v: Option<&Value>) -> Option<[f32; 4]> {
-    floats::<4>(v, "", [0.0; 4]).ok().filter(|_| v.is_some()).map(|a| a.map(|c| c as f32))
+    floats::<4>(v, "", [0.0; 4])
+        .ok()
+        .filter(|_| v.is_some())
+        .map(|a| a.map(|c| c as f32))
 }
 
 fn material_of(j: &Value, i: usize) -> Result<Material, String> {
-    let m = j["materials"].get(i).ok_or_else(|| format!("material {i} does not exist"))?;
+    let m = j["materials"]
+        .get(i)
+        .ok_or_else(|| format!("material {i} does not exist"))?;
     let name = m["name"]
         .as_str()
         .filter(|s| !s.trim().is_empty())
@@ -552,7 +625,11 @@ fn primitive(doc: &Doc, p: &Value, world: &M, nonsurface: &mut usize) -> R<Optio
     }
     let pa = uget(&p["attributes"], "POSITION")
         .ok_or_else(|| E::Skip("no POSITION attribute".into()))?;
-    let positions: Vec<[f64; 3]> = doc.positions(pa)?.into_iter().map(|v| place(world, v)).collect();
+    let positions: Vec<[f64; 3]> = doc
+        .positions(pa)?
+        .into_iter()
+        .map(|v| place(world, v))
+        .collect();
     if u32::try_from(positions.len()).is_err() {
         return Err(E::Fail(format!("accessor {pa}: more than 2^32 vertices")));
     }
@@ -566,7 +643,10 @@ fn primitive(doc: &Doc, p: &Value, world: &M, nonsurface: &mut usize) -> R<Optio
             t.swap(1, 2);
         }
     }
-    Ok(Some(Prim { positions, triangles: tris }))
+    Ok(Some(Prim {
+        positions,
+        triangles: tris,
+    }))
 }
 
 fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<MeshSet> {
@@ -642,7 +722,12 @@ fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<M
                 .filter(|s| !s.trim().is_empty())
                 .or_else(|| mesh["name"].as_str().filter(|s| !s.trim().is_empty()))
                 .map_or_else(|| format!("node {i}"), str::to_string);
-            for (pi, p) in mesh["primitives"].as_array().into_iter().flatten().enumerate() {
+            for (pi, p) in mesh["primitives"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+            {
                 if progress.is_some_and(Progress::is_cancelled) {
                     return Err(E::Cancelled);
                 }
@@ -663,9 +748,9 @@ fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<M
                 let material = match uget(p, "material") {
                     None => None,
                     Some(m) => {
-                        let slot = mat_of
-                            .get_mut(m)
-                            .ok_or_else(|| format!("mesh {mi} primitive {pi}: material {m} does not exist"))?;
+                        let slot = mat_of.get_mut(m).ok_or_else(|| {
+                            format!("mesh {mi} primitive {pi}: material {m} does not exist")
+                        })?;
                         if slot.is_none() {
                             out.materials.push(material_of(j, m)?);
                             *slot = Some(out.materials.len() - 1);
@@ -673,7 +758,11 @@ fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<M
                         *slot
                     }
                 };
-                let mut key = if pi == 0 { base_key.clone() } else { format!("{base_key}#{pi}") };
+                let mut key = if pi == 0 {
+                    base_key.clone()
+                } else {
+                    format!("{base_key}#{pi}")
+                };
                 let mut dup = 1;
                 while !keys.insert(key.clone()) {
                     dup += 1;
@@ -703,7 +792,9 @@ fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<M
         warns.push(format!("{empty} primitive(s) had no valid triangles"));
     }
     if instancing {
-        warns.push("EXT_mesh_gpu_instancing is not supported; instanced meshes are placed once".into());
+        warns.push(
+            "EXT_mesh_gpu_instancing is not supported; instanced meshes are placed once".into(),
+        );
     }
     Ok(out)
 }

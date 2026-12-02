@@ -23,7 +23,10 @@ fn runs_off(ed: &Editor, level: i64) -> Vec<(String, i64)> {
         .sql()
         .prepare("SELECT s.name, r.id FROM mep_run r JOIN mep_system s ON s.id = r.system WHERE r.level IS NOT ?1 ORDER BY s.name, r.id")
         .unwrap();
-    st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap()
+    st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
 }
 
 /// Ids of a table on the levels other than `level`.
@@ -33,7 +36,10 @@ fn ids_off(ed: &Editor, table: &str, level: i64) -> Vec<i64> {
         t => format!("SELECT id FROM {t} WHERE level != ?1 ORDER BY id"),
     };
     let mut st = ed.model.sql().prepare(&sql).unwrap();
-    st.query_map([level], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+    st.query_map([level], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
 }
 
 #[test]
@@ -46,7 +52,10 @@ fn a_theatre_added_on_one_storey_leaves_the_other_levels_alone() {
     let provider = ScriptedProvider::new(vec![
         vec![tool("generate_project", json!({"spec": spec}))],
         done(),
-        vec![tool("revise_project", json!({"changes": {"storey_rooms": {STOREY.to_string(): [theatre]}}}))],
+        vec![tool(
+            "revise_project",
+            json!({"changes": {"storey_rooms": {STOREY.to_string(): [theatre]}}}),
+        )],
         done(),
     ]);
     let mut s = start(&mut ed, cfg(provider.clone()));
@@ -56,33 +65,79 @@ fn a_theatre_added_on_one_storey_leaves_the_other_levels_alone() {
     let level: i64 = ed
         .model
         .sql()
-        .query_row("SELECT id FROM level WHERE name = ?1", [format!("Level {}", STOREY + 1)], |r| r.get(0))
+        .query_row(
+            "SELECT id FROM level WHERE name = ?1",
+            [format!("Level {}", STOREY + 1)],
+            |r| r.get(0),
+        )
         .unwrap();
     let before: Vec<Vec<i64>> = TABLES.iter().map(|t| ids_off(&ed, t, level)).collect();
     let runs0 = runs_off(&ed, level);
     let circuits0: Vec<i64> = {
-        let mut st = ed.model.sql().prepare("SELECT id FROM elec_circuit ORDER BY id").unwrap();
-        st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+        let mut st = ed
+            .model
+            .sql()
+            .prepare("SELECT id FROM elec_circuit ORDER BY id")
+            .unwrap();
+        st.query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
     };
     assert!(!runs0.is_empty(), "the wing has runs on other levels");
-    let rooms0: i64 = ed.model.sql().query_row("SELECT count(*) FROM room WHERE level = ?1", [level], |r| r.get(0)).unwrap();
+    let rooms0: i64 = ed
+        .model
+        .sql()
+        .query_row("SELECT count(*) FROM room WHERE level = ?1", [level], |r| {
+            r.get(0)
+        })
+        .unwrap();
 
-    turn(&mut s, &mut ed, "one more operating theatre on the third floor, leave the rest", Mode::Propose);
+    turn(
+        &mut s,
+        &mut ed,
+        "one more operating theatre on the third floor, leave the rest",
+        Mode::Propose,
+    );
     let results = tool_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
     apply_and_check(&mut s, &mut ed);
 
     for (k, t) in TABLES.iter().enumerate() {
-        assert_eq!(ids_off(&ed, t, level), before[k], "{t}: ids of the other levels");
+        assert_eq!(
+            ids_off(&ed, t, level),
+            before[k],
+            "{t}: ids of the other levels"
+        );
     }
-    assert_eq!(runs_off(&ed, level), runs0, "run ids of every system on the other levels, risers included");
+    assert_eq!(
+        runs_off(&ed, level),
+        runs0,
+        "run ids of every system on the other levels, risers included"
+    );
     let circuits1: Vec<i64> = {
-        let mut st = ed.model.sql().prepare("SELECT id FROM elec_circuit ORDER BY id").unwrap();
-        st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+        let mut st = ed
+            .model
+            .sql()
+            .prepare("SELECT id FROM elec_circuit ORDER BY id")
+            .unwrap();
+        st.query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
     };
-    assert!(circuits0.iter().all(|c| circuits1.contains(c)), "circuits kept: {circuits0:?} then {circuits1:?}");
-    let rooms1: i64 = ed.model.sql().query_row("SELECT count(*) FROM room WHERE level = ?1", [level], |r| r.get(0)).unwrap();
+    assert!(
+        circuits0.iter().all(|c| circuits1.contains(c)),
+        "circuits kept: {circuits0:?} then {circuits1:?}"
+    );
+    let rooms1: i64 = ed
+        .model
+        .sql()
+        .query_row("SELECT count(*) FROM room WHERE level = ?1", [level], |r| {
+            r.get(0)
+        })
+        .unwrap();
     assert_eq!(rooms1, rooms0 + 1, "one room more on the storey");
     // its air: supply and return/extract runs on that level
     let systems: Vec<String> = {
@@ -91,8 +146,16 @@ fn a_theatre_added_on_one_storey_leaves_the_other_levels_alone() {
             .sql()
             .prepare("SELECT DISTINCT lower(s.name) FROM mep_run r JOIN mep_system s ON s.id = r.system WHERE r.level = ?1")
             .unwrap();
-        st.query_map([level], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+        st.query_map([level], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
     };
     assert!(systems.iter().any(|n| n.contains("supply")), "{systems:?}");
-    assert!(systems.iter().any(|n| n.contains("return") || n.contains("extract") || n.contains("exhaust")), "{systems:?}");
+    assert!(
+        systems
+            .iter()
+            .any(|n| n.contains("return") || n.contains("extract") || n.contains("exhaust")),
+        "{systems:?}"
+    );
 }

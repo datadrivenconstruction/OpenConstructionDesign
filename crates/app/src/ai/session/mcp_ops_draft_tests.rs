@@ -26,7 +26,11 @@ impl Drop for Live {
 }
 
 fn wall_ids(ed: &Editor) -> Vec<i64> {
-    let mut st = ed.model.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
+    let mut st = ed
+        .model
+        .sql()
+        .prepare("SELECT id FROM wall ORDER BY id")
+        .unwrap();
     let ids = st.query_map([], |r| r.get(0)).unwrap();
     ids.map(Result::unwrap).collect()
 }
@@ -51,10 +55,9 @@ fn live(tag: &str) -> Live {
 
 /// One new wall and the first wall deleted, from an agent.
 fn envelope(l: &Live) -> Envelope {
-    let mut env = l
-        .ed
-        .wall_envelope(&[(ddc_geom::v2(9.0, 0.0), ddc_geom::v2(9.0, 5.0))])
-        .expect("a wall envelope");
+    let mut env =
+        l.ed.wall_envelope(&[(ddc_geom::v2(9.0, 0.0), ddc_geom::v2(9.0, 5.0))])
+            .expect("a wall envelope");
     let next = env.groups.iter().map(|g| g.id).max().unwrap_or(0) + 1;
     env.groups.push(ddc_ops::Group {
         id: next,
@@ -86,7 +89,9 @@ fn propose(l: &Live) -> (Proposals, u32, DryRun) {
 
 /// What the views outline for the open cards.
 fn lit(cards: &Proposals) -> HashSet<ElKey> {
-    proposal_draft::open_keys(&cards.cards()).into_iter().collect()
+    proposal_draft::open_keys(&cards.cards())
+        .into_iter()
+        .collect()
 }
 
 fn len(diff: &J, field: &str) -> usize {
@@ -135,7 +140,10 @@ fn the_card_counts_and_rows_match_the_dry_run_and_the_model_waits() {
     assert_eq!(open.len(), 1);
     let rows: Vec<DraftRow> = proposal_draft::rows(&open[0].diff);
     let n = proposal_draft::counts(&rows);
-    assert_eq!(n.created, len(&dry.diff, "created") + len(&dry.diff, "copied"));
+    assert_eq!(
+        n.created,
+        len(&dry.diff, "created") + len(&dry.diff, "copied")
+    );
     assert_eq!(n.changed, len(&dry.diff, "changed"));
     assert_eq!(n.deleted, len(&dry.diff, "deleted"));
     assert_eq!(n.created, 1, "the one new wall: {}", dry.diff);
@@ -147,7 +155,10 @@ fn the_card_counts_and_rows_match_the_dry_run_and_the_model_waits() {
     assert_eq!(gone.key, Some(("wall".to_string(), l.walls[0])));
     assert_eq!(gone.cat, "wall");
     let new = rows.iter().find(|r| r.kind == RowKind::Created).unwrap();
-    assert_eq!(new.key, None, "the new wall is not in the live model, nothing to outline");
+    assert_eq!(
+        new.key, None,
+        "the new wall is not in the live model, nothing to outline"
+    );
     for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
         let cat = ddc_ui::Catalog::new(lang);
         assert_eq!(
@@ -164,14 +175,20 @@ fn the_view_outlines_exactly_the_affected_live_elements() {
     let (cards, _, dry) = propose(&l);
     let want = receipt_keys(&dry.diff);
     assert!(want.contains(&("wall".to_string(), l.walls[0])));
-    assert_eq!(lit(&cards), want, "highlight = changed and deleted ids of the dry run");
+    assert_eq!(
+        lit(&cards),
+        want,
+        "highlight = changed and deleted ids of the dry run"
+    );
     let created: HashSet<i64> = proposal_draft::rows(&dry.diff)
         .iter()
         .filter(|r| r.kind == RowKind::Created)
         .filter_map(|r| r.id)
         .collect();
     assert!(
-        lit(&cards).iter().all(|k| !created.contains(&k.1) || l.walls.contains(&k.1)),
+        lit(&cards)
+            .iter()
+            .all(|k| !created.contains(&k.1) || l.walls.contains(&k.1)),
         "a created id never lights a live element"
     );
 }
@@ -206,6 +223,9 @@ fn apply_is_one_undo_step_and_clears_the_outline() {
     l.ed.undo();
     assert_eq!(l.ed.undo_len(), before.undo, "one Ctrl+Z takes it all back");
     assert_eq!(wall_ids(&l.ed), before.walls);
-    assert!(apply_proposal(&mut l.ed, &mut cards, id).is_err(), "applied once only");
+    assert!(
+        apply_proposal(&mut l.ed, &mut cards, id).is_err(),
+        "applied once only"
+    );
     assert_eq!(wall_ids(&l.ed), before.walls);
 }

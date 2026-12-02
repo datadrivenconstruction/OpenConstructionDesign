@@ -126,7 +126,10 @@ impl Model {
         for r in rows {
             let nums = [r.unit, r.offset.0, r.offset.1, r.rot];
             if nums.iter().any(|v| !v.is_finite()) || r.geom.is_empty() {
-                return Err(Error::Invalid(format!("drawing '{}' cannot be stored", r.name)));
+                return Err(Error::Invalid(format!(
+                    "drawing '{}' cannot be stored",
+                    r.name
+                )));
             }
         }
         // a savepoint inside `atomic`: a plain transaction would refuse to nest
@@ -167,7 +170,9 @@ impl Model {
         let want_ents: i64 = rows.iter().map(|r| r.entities).sum();
         let want_bytes: i64 = rows.iter().map(|r| r.geom.len() as i64).sum();
         if (n, ents, bytes) != (rows.len() as i64, want_ents, want_bytes) {
-            return Err(Error::Invalid("drawings were not written completely".into()));
+            return Err(Error::Invalid(
+                "drawings were not written completely".into(),
+            ));
         }
         tx.commit()?;
         Ok(())

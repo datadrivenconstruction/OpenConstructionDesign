@@ -43,9 +43,22 @@ fn keys_in_both_languages_same_placeholders_en_without_cyrillic() {
 #[test]
 fn en_texts_with_filled_placeholders_have_no_cyrillic() {
     let a = &[
-        ("p", "3"), ("u", "x"), ("max", "1000"), ("k", "a"), ("s", "b"), ("key", "w"),
-        ("name", "n"), ("why", "w"), ("n", "2"), ("e", "e"), ("arg", "f"), ("kind", "wall"),
-        ("id", "1"), ("g", "G"), ("owner_kind", "door"), ("owner_id", "2"),
+        ("p", "3"),
+        ("u", "x"),
+        ("max", "1000"),
+        ("k", "a"),
+        ("s", "b"),
+        ("key", "w"),
+        ("name", "n"),
+        ("why", "w"),
+        ("n", "2"),
+        ("e", "e"),
+        ("arg", "f"),
+        ("kind", "wall"),
+        ("id", "1"),
+        ("g", "G"),
+        ("owner_kind", "door"),
+        ("owner_id", "2"),
     ];
     for k in table(EN).keys() {
         assert!(!cyr(&crate::tr_lang(false, k, a)), "{k}");

@@ -186,7 +186,11 @@ impl Eval<'_, '_> {
             let at = self.here();
             self.pos += 1;
             let r = self.unary()?;
-            v = if c == '*' { mul(v, r, at)? } else { div(v, r, at)? };
+            v = if c == '*' {
+                mul(v, r, at)?
+            } else {
+                div(v, r, at)?
+            };
         }
         Ok(v)
     }
@@ -294,7 +298,11 @@ fn operand(
             }
         }
         Dom::Length(u) => {
-            let g = if u == Units::Metric { squeeze_groups(t) } else { t.to_string() };
+            let g = if u == Units::Metric {
+                squeeze_groups(t)
+            } else {
+                t.to_string()
+            };
             let explicit = g.contains(['\'', '"']) || crate::units::unit_start(&g) < g.len();
             let m = crate::units::term_value(&g, u, off)?;
             if explicit {
@@ -358,12 +366,7 @@ fn name_value(
     }
 }
 
-fn eval_val(
-    s: &str,
-    dom: Dom,
-    scope: &Scope,
-    stack: &mut Vec<String>,
-) -> Result<Val, InputError> {
+fn eval_val(s: &str, dom: Dom, scope: &Scope, stack: &mut Vec<String>) -> Result<Val, InputError> {
     if s.len() > MAX_TEXT {
         return Err(InputError::BadExpr(MAX_TEXT));
     }
@@ -541,8 +544,14 @@ mod tests {
         close(parse_length("2*(1m+500)", Metric).unwrap(), 3.0);
         close(parse_length("-(100-500)", Metric).unwrap(), 0.4);
         close(parse_length("1m/2", Metric).unwrap(), 0.5);
-        close(eval_length("2 * 12'6\"", Imperial, &s).unwrap(), 25.0 * FOOT);
-        close(eval_length("(6 1/2\" + 1\")*2", Imperial, &s).unwrap(), 15.0 * INCH);
+        close(
+            eval_length("2 * 12'6\"", Imperial, &s).unwrap(),
+            25.0 * FOOT,
+        );
+        close(
+            eval_length("(6 1/2\" + 1\")*2", Imperial, &s).unwrap(),
+            15.0 * INCH,
+        );
         // legacy forms keep working
         close(parse_length("12'-6\"", Imperial).unwrap(), 12.5 * FOOT);
         close(parse_length("6 1/2", Imperial).unwrap(), 6.5 * INCH);
@@ -562,7 +571,10 @@ mod tests {
         close(parse_length_in("w/n", Metric, &sc).unwrap(), 2.0 / 3.0);
         close(parse_length_in("W", Metric, &sc).unwrap(), 2.0);
         close(parse_length_in("h + 100", Metric, &sc).unwrap(), 4.6);
-        close(parse_length_in("Wall Height - 500", Metric, &sc).unwrap(), 2.5);
+        close(
+            parse_length_in("Wall Height - 500", Metric, &sc).unwrap(),
+            2.5,
+        );
         close(eval_angle("n*30+15", &sc).unwrap(), 105.0);
         close(eval_angle("90 - 45°", &sc).unwrap(), 45.0);
         // without parameters an unknown word keeps the old error

@@ -98,10 +98,8 @@ impl Vis {
             (tag, s).hash(&mut h);
             h.finish()
         };
-        let sum = |tag: u8, set: &HashSet<Sel>| {
-            set.iter()
-                .fold(0u64, |a, s| a.wrapping_add(one(tag, s)))
-        };
+        let sum =
+            |tag: u8, set: &HashSet<Sel>| set.iter().fold(0u64, |a, s| a.wrapping_add(one(tag, s)));
         let mut acc = self.gfx.stamp.rotate_left(17);
         acc = acc.wrapping_add(sum(1, &self.hidden));
         acc = acc.wrapping_add(sum(2, &self.phase.hide));

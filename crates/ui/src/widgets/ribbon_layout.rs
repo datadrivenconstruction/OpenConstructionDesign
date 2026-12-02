@@ -599,9 +599,11 @@ fn combos(alpha: &'static str, len: usize) -> Box<dyn Iterator<Item = String>> {
     if len <= 1 {
         Box::new(alpha.chars().map(|c| c.to_string()))
     } else {
-        Box::new(alpha.chars().flat_map(move |c| {
-            combos(alpha, len - 1).map(move |rest| format!("{c}{rest}"))
-        }))
+        Box::new(
+            alpha
+                .chars()
+                .flat_map(move |c| combos(alpha, len - 1).map(move |rest| format!("{c}{rest}"))),
+        )
     }
 }
 
@@ -734,7 +736,10 @@ mod tests {
     #[test]
     fn stacks_three_high_without_mixing() {
         use Size::*;
-        let cols = columns(&[Large, Medium, Medium, Medium, Medium, Small, Small, Large], 3);
+        let cols = columns(
+            &[Large, Medium, Medium, Medium, Medium, Small, Small, Large],
+            3,
+        );
         let shape: Vec<(Size, usize)> = cols.iter().map(|(s, v)| (*s, v.len())).collect();
         assert_eq!(
             shape,
@@ -822,16 +827,26 @@ mod tests {
             it(Size::Small, 7, 50.0),
             it(Size::Small, 7, 50.0),
         ]);
-        let sizes = |s: Stage| -> Vec<Size> { group_at(&g, s, &m).1.iter().map(|p| p.size).collect() };
-        assert_eq!(sizes(Stage::Full), vec![Size::Large, Size::Medium, Size::Medium]);
-        assert_eq!(sizes(Stage::Bare), vec![Size::Large, Size::Small, Size::Small]);
+        let sizes =
+            |s: Stage| -> Vec<Size> { group_at(&g, s, &m).1.iter().map(|p| p.size).collect() };
+        assert_eq!(
+            sizes(Stage::Full),
+            vec![Size::Large, Size::Medium, Size::Medium]
+        );
+        assert_eq!(
+            sizes(Stage::Bare),
+            vec![Size::Large, Size::Small, Size::Small]
+        );
         assert!(group_at(&g, Stage::Bare, &m).0 < group_at(&g, Stage::Full, &m).0);
         let gs = vec![g];
         let wide = layout(&gs, 10_000.0, Stage::Full, &m);
         assert_eq!(wide.groups[0].stage, Stage::Full);
         // small-buttons mode never promotes
         let small = layout(&gs, 10_000.0, Stage::NoLarge, &m);
-        assert!(small.groups[0].items.iter().all(|p| p.size != Size::Medium || p.item == 0));
+        assert!(small.groups[0]
+            .items
+            .iter()
+            .all(|p| p.size != Size::Medium || p.item == 0));
         // narrowing: labels go first, the large button keeps its size
         let need = wide.width;
         let l = layout(&gs, need - 1.0, Stage::Full, &m);
@@ -867,10 +882,17 @@ mod tests {
                 break;
             }
             // the low-use group is never icon-only, whatever the width
-            assert!(matches!(l.groups[1].stage, Stage::Full | Stage::Collapsed), "w {w}");
+            assert!(
+                matches!(l.groups[1].stage, Stage::Full | Stage::Collapsed),
+                "w {w}"
+            );
             collapsed |= l.groups[1].stage == Stage::Collapsed;
             if l.groups[0].stage > Stage::Full {
-                assert_eq!(l.groups[1].stage, Stage::Collapsed, "w {w}: label lost first");
+                assert_eq!(
+                    l.groups[1].stage,
+                    Stage::Collapsed,
+                    "w {w}: label lost first"
+                );
             }
         }
         assert!(collapsed);
@@ -879,7 +901,10 @@ mod tests {
     #[test]
     fn small_mode_starts_without_large() {
         let m = Metrics::default();
-        let gs = vec![grp(vec![it(Size::Large, 1, 30.0), it(Size::Medium, 5, 30.0)])];
+        let gs = vec![grp(vec![
+            it(Size::Large, 1, 30.0),
+            it(Size::Medium, 5, 30.0),
+        ])];
         let l = layout(&gs, 10_000.0, Stage::NoLarge, &m);
         assert!(l.groups[0].items.iter().all(|p| p.size != Size::Large));
     }
@@ -897,7 +922,10 @@ mod tests {
 
     #[test]
     fn split_remembers_the_last_variant() {
-        let vars = vec!["arch.wall_room".to_string(), "arch.curtain_wall".to_string()];
+        let vars = vec![
+            "arch.wall_room".to_string(),
+            "arch.curtain_wall".to_string(),
+        ];
         let mut s = SplitState::default();
         assert_eq!(s.current("arch.wall", &vars), "arch.wall");
         assert!(s.choose("arch.wall", "arch.curtain_wall", &vars, false));

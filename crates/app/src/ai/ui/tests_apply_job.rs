@@ -9,17 +9,27 @@ use std::time::{Duration, Instant};
 const WAIT: Duration = Duration::from_secs(60);
 
 fn walls(a: &EditorApp) -> i64 {
-    a.ed.model.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
+    a.ed.model
+        .sql()
+        .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+        .unwrap()
 }
 
 /// An app whose model holds one undo step, and a card that adds one wall; Apply is clicked.
 fn asked() -> EditorApp {
     let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
-    a.ed.run_op(OpFn(Arc::new(|m: &mut Model| m.add_level("kept", 30.0).map(|_| ())))).unwrap();
+    a.ed.run_op(OpFn(Arc::new(|m: &mut Model| {
+        m.add_level("kept", 30.0).map(|_| ())
+    })))
+    .unwrap();
     use ddc_ai::fake::Script;
-    let wall = serde_json::json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]});
+    let wall =
+        serde_json::json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]});
     let provider = ddc_ai::fake::ScriptedProvider::new(vec![
-        vec![Script::Tool { name: "create_elements".into(), args: wall }],
+        vec![Script::Tool {
+            name: "create_elements".into(),
+            args: wall,
+        }],
         vec![Script::Text("done".into())],
     ]);
     let cfg = crate::ai::SessionCfg {
@@ -43,7 +53,8 @@ fn asked() -> EditorApp {
     };
     let mut s = crate::ai::UiSession::start(&a.ed, cfg, view.clone()).unwrap();
     assert!(s.wait_idle(&mut a.ed, WAIT));
-    s.send_turn(&a.ed, "a wall".to_string(), view, Mode::Propose).unwrap();
+    s.send_turn(&a.ed, "a wall".to_string(), view, Mode::Propose)
+        .unwrap();
     assert!(s.wait_idle(&mut a.ed, WAIT));
     let rev = s.plan_rev();
     s.review(Some(rev));
@@ -79,7 +90,10 @@ fn held() -> (EditorApp, std::sync::mpsc::Sender<()>) {
     let mut a = asked();
     let (go, wait) = std::sync::mpsc::channel();
     apply_job::HOLD.with(|h| *h.borrow_mut() = Some(wait));
-    assert!(apply_job::step(&mut a).is_some(), "the next frame hands the model to the worker");
+    assert!(
+        apply_job::step(&mut a).is_some(),
+        "the next frame hands the model to the worker"
+    );
     (a, go)
 }
 
@@ -101,7 +115,14 @@ fn a_big_apply_leaves_the_model_in_the_frame_it_was_asked_in() {
     assert_eq!(walls(&a), 1);
     assert_eq!(a.ed.model.op_top().unwrap(), top + 1, "one undo step");
     let kept: i64 =
-        a.ed.model.sql().query_row("SELECT count(*) FROM comp_thumb WHERE hash = 't.frame'", [], |r| r.get(0)).unwrap();
+        a.ed.model
+            .sql()
+            .query_row(
+                "SELECT count(*) FROM comp_thumb WHERE hash = 't.frame'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
     assert_eq!(kept, 1, "a write of the asking frame is not lost");
     a.ed.undo();
     assert_eq!(walls(&a), 0);
@@ -171,10 +192,17 @@ fn nothing_runs_against_the_stand_in_while_the_worker_has_the_model() {
     assert!(held);
     assert!(past.is_empty(), "ran against the stand-in: {past:?}");
     let names: Vec<String> = a.ed.levels().iter().map(|l| l.1.clone()).collect();
-    assert!(names.iter().any(|n| n == "kept") && !names.iter().any(|n| n == "lost"), "{names:?}");
+    assert!(
+        names.iter().any(|n| n == "kept") && !names.iter().any(|n| n == "lost"),
+        "{names:?}"
+    );
     assert_eq!((walls(&a), a.ed.undo_len()), (1, steps + 1));
     a.ed.undo();
-    assert_eq!((walls(&a), a.ed.undo_len()), (0, steps), "everything works again");
+    assert_eq!(
+        (walls(&a), a.ed.undo_len()),
+        (0, steps),
+        "everything works again"
+    );
 }
 
 fn close_frame(a: &mut EditorApp, ask: bool) -> Vec<egui::ViewportCommand> {
@@ -187,7 +215,9 @@ fn close_frame(a: &mut EditorApp, ask: bool) -> Vec<egui::ViewportCommand> {
     let out = ctx.run(raw, |c| {
         apply_job::frame(a, c);
     });
-    out.viewport_output[&egui::ViewportId::ROOT].commands.clone()
+    out.viewport_output[&egui::ViewportId::ROOT]
+        .commands
+        .clone()
 }
 
 /// A close while the worker writes is put off, and asked again once the model is back.
@@ -204,11 +234,20 @@ fn a_close_during_an_apply_waits_for_it() {
         std::thread::sleep(Duration::from_millis(2));
     }
     assert_eq!(end_session(), None);
-    assert!(first.contains(&egui::ViewportCommand::CancelClose), "{first:?}");
-    assert!(!first.contains(&egui::ViewportCommand::Close) && !still.contains(&egui::ViewportCommand::Close));
+    assert!(
+        first.contains(&egui::ViewportCommand::CancelClose),
+        "{first:?}"
+    );
+    assert!(
+        !first.contains(&egui::ViewportCommand::Close)
+            && !still.contains(&egui::ViewportCommand::Close)
+    );
     assert_eq!(walls(&a), 1, "closed after the write, not instead of it");
     assert!(last.contains(&egui::ViewportCommand::Close), "{last:?}");
-    assert!(!close_frame(&mut a, false).contains(&egui::ViewportCommand::Close), "asked once");
+    assert!(
+        !close_frame(&mut a, false).contains(&egui::ViewportCommand::Close),
+        "asked once"
+    );
 }
 
 /// A crash or lost graphics device mid-Apply: the flush waits for the model and its Apply.

@@ -24,7 +24,8 @@ impl Model {
         let Some((rs, n)) = crate::slabs::cleaned(&before) else {
             return Ok(0);
         };
-        self.apply_ceiling_outline_cleanup(id, &before, &rs).map(|()| n)
+        self.apply_ceiling_outline_cleanup(id, &before, &rs)
+            .map(|()| n)
     }
 
     /// Writes exactly the previewed `after` rings of a ceiling as one undo step; refused when
@@ -39,12 +40,9 @@ impl Model {
         crate::slabs::preview_holds("ceiling", id, &now, before, after)?;
         let p = crate::slabs::profile(&after[0], &after[1..])?;
         self.op("ceiling_edit", |db| {
-            let inv = Inv::default().delete("ceiling_vertex", "ceiling", id).restore(
-                db,
-                "ceiling_vertex",
-                "ceiling",
-                id,
-            )?;
+            let inv = Inv::default()
+                .delete("ceiling_vertex", "ceiling", id)
+                .restore(db, "ceiling_vertex", "ceiling", id)?;
             crate::shafts::write_ceiling_rings(db, id, &p)?;
             Ok(((), id, inv))
         })
@@ -52,7 +50,9 @@ impl Model {
 
     /// Preview of the shaft clean-up; None when its outline has no spike. Reads only.
     pub fn shaft_outline_cleanup(&self, id: i64) -> Result<Option<Cleanup>, Error> {
-        Ok(crate::slabs::cleaned(&[crate::shafts::ring_of(&self.db, id)?]))
+        Ok(crate::slabs::cleaned(&[crate::shafts::ring_of(
+            &self.db, id,
+        )?]))
     }
 
     /// Drops the spikes of a saved shaft outline as one undo step; the count removed.
@@ -61,7 +61,8 @@ impl Model {
         let Some((rs, n)) = crate::slabs::cleaned(&before) else {
             return Ok(0);
         };
-        self.apply_shaft_outline_cleanup(id, &before, &rs).map(|()| n)
+        self.apply_shaft_outline_cleanup(id, &before, &rs)
+            .map(|()| n)
     }
 
     /// Writes exactly the previewed `after` ring of a shaft as one undo step; refused when its
@@ -149,17 +150,24 @@ mod tests {
     }
 
     fn legacy_ceiling(m: &mut Model, lv: i64, t: i64) -> i64 {
-        let c = m.add_ceiling(&ceiling(lv, t, rect(0., 0., 4., 4.))).unwrap();
-        m.db.execute("DELETE FROM ceiling_vertex WHERE ceiling=?1", [c]).unwrap();
+        let c = m
+            .add_ceiling(&ceiling(lv, t, rect(0., 0., 4., 4.)))
+            .unwrap();
+        m.db.execute("DELETE FROM ceiling_vertex WHERE ceiling=?1", [c])
+            .unwrap();
         let sql = "INSERT INTO ceiling_vertex VALUES (?1,0,?2,?3,?4)";
         write_legacy(&m.db, sql, c, &spiked());
-        assert!(crate::slabs::profile(&spiked(), &[]).is_err(), "the fixture is a spike");
+        assert!(
+            crate::slabs::profile(&spiked(), &[]).is_err(),
+            "the fixture is a spike"
+        );
         c
     }
 
     fn legacy_shaft(m: &mut Model, l0: i64, l1: i64) -> i64 {
         let s = m.add_shaft(&shaft(l0, l1, rect(20., 0., 22., 2.))).unwrap();
-        m.db.execute("DELETE FROM shaft_vertex WHERE shaft=?1", [s]).unwrap();
+        m.db.execute("DELETE FROM shaft_vertex WHERE shaft=?1", [s])
+            .unwrap();
         let sql = "INSERT INTO shaft_vertex VALUES (?1,?2,?3,?4)";
         write_legacy(&m.db, sql, s, &shaft_ring());
         s
@@ -179,7 +187,8 @@ mod tests {
             holes: vec![],
         };
         let s = m.add_slab(&spec).unwrap();
-        m.db.execute("DELETE FROM slab_vertex WHERE slab=?1", [s]).unwrap();
+        m.db.execute("DELETE FROM slab_vertex WHERE slab=?1", [s])
+            .unwrap();
         let sql = "INSERT INTO slab_vertex VALUES (?1,0,?2,?3,?4)";
         write_legacy(&m.db, sql, s, &spiked());
         s
@@ -210,7 +219,9 @@ mod tests {
         let (l0, _, t) = base(&mut m);
         let r = m.add_ceiling(&ceiling(l0, t, spiked()));
         assert!(matches!(r, Err(crate::Error::Geom(_))), "{r:?}");
-        let c = m.add_ceiling(&ceiling(l0, t, rect(0., 0., 4., 4.))).unwrap();
+        let c = m
+            .add_ceiling(&ceiling(l0, t, rect(0., 0., 4., 4.)))
+            .unwrap();
         let r = m.update_ceiling(c, &ceiling(l0, t, spiked()));
         assert!(matches!(r, Err(crate::Error::Geom(_))), "{r:?}");
         assert_eq!(m.ceiling_rings(c).unwrap()[0], rect(0., 0., 4., 4.));
@@ -234,17 +245,29 @@ mod tests {
         let mut mirrored: Vec<(f64, f64)> = spiked().iter().map(|p| (-p.0 - 10.0, p.1)).collect();
         mirrored.reverse();
         for ring in [shifted(&spiked(), 6.0, 0.0), turned, mirrored] {
-            let n = m.add_ceiling_copy(c, &ceiling(l0, t, ring.clone())).unwrap();
-            assert_eq!(m.ceiling_rings(n).unwrap()[0].len(), 4, "the spike came along");
+            let n = m
+                .add_ceiling_copy(c, &ceiling(l0, t, ring.clone()))
+                .unwrap();
+            assert_eq!(
+                m.ceiling_rings(n).unwrap()[0].len(),
+                4,
+                "the spike came along"
+            );
             assert!(m.ceiling_outline_cleanup(n).unwrap().is_some());
             assert!(m.ceiling_mesh(n).is_ok());
             let r = m.add_ceiling(&ceiling(l0, t, ring));
             assert!(matches!(r, Err(crate::Error::Geom(_))), "{r:?}");
         }
-        let clean = m.add_ceiling(&ceiling(l0, t, rect(0., 0., 4., 4.))).unwrap();
+        let clean = m
+            .add_ceiling(&ceiling(l0, t, rect(0., 0., 4., 4.)))
+            .unwrap();
         let r = m.add_ceiling_copy(clean, &ceiling(l0, t, spiked()));
         assert!(matches!(r, Err(crate::Error::Geom(_))), "{r:?}");
-        assert_eq!(m.ceiling_rings(c).unwrap()[0], spiked(), "the source is untouched");
+        assert_eq!(
+            m.ceiling_rings(c).unwrap()[0],
+            spiked(),
+            "the source is untouched"
+        );
         m.assert_integrity();
     }
 
@@ -262,7 +285,11 @@ mod tests {
         reshaped.push((0.2, 1.5));
         let r = m.update_ceiling(c, &ceiling(l0, t, flip(&reshaped)));
         assert!(matches!(r, Err(crate::Error::Geom(_))), "{r:?}");
-        assert_eq!(m.ceiling_rings(c).unwrap()[0], spiked(), "nothing was written");
+        assert_eq!(
+            m.ceiling_rings(c).unwrap()[0],
+            spiked(),
+            "nothing was written"
+        );
         // the same reshape with the tip where it was keeps the saved spike
         m.update_ceiling(c, &ceiling(l0, t, reshaped)).unwrap();
         assert_eq!(m.ceiling_rings(c).unwrap()[0].len(), 5);
@@ -275,9 +302,11 @@ mod tests {
         for p in dragged.iter_mut().take(3) {
             *p = (p.0 + 0.5, p.1 + 0.5);
         }
-        m.update_ceiling(other, &ceiling(l0, t, dragged.clone())).unwrap();
+        m.update_ceiling(other, &ceiling(l0, t, dragged.clone()))
+            .unwrap();
         // a whole move of that outline still carries it
-        m.update_ceiling(other, &ceiling(l0, t, shifted(&dragged, -3.0, 0.0))).unwrap();
+        m.update_ceiling(other, &ceiling(l0, t, shifted(&dragged, -3.0, 0.0)))
+            .unwrap();
         assert_eq!(m.ceiling_rings(other).unwrap()[0].len(), 4);
         m.assert_integrity();
     }
@@ -302,7 +331,11 @@ mod tests {
         let clean = m.add_shaft(&shaft(l0, l1, rect(40., 0., 42., 2.))).unwrap();
         let r = m.add_shaft_copy(clean, &shaft(l0, l1, shifted(&shaft_ring(), 6.0, 0.0)));
         assert!(matches!(r, Err(crate::Error::Geom(_))), "{r:?}");
-        assert_eq!(m.shaft_ring(s).unwrap(), shaft_ring(), "the source is untouched");
+        assert_eq!(
+            m.shaft_ring(s).unwrap(),
+            shaft_ring(),
+            "the source is untouched"
+        );
         m.assert_integrity();
     }
 
@@ -313,16 +346,28 @@ mod tests {
         let c = legacy_ceiling(&mut m, l0, t);
         let (preview, n) = m.ceiling_outline_cleanup(c).unwrap().expect("a spike");
         assert_eq!(n, 1);
-        assert_eq!(m.ceiling_rings(c).unwrap()[0], spiked(), "the preview writes nothing");
+        assert_eq!(
+            m.ceiling_rings(c).unwrap()[0],
+            spiked(),
+            "the preview writes nothing"
+        );
         assert_eq!(m.clean_ceiling_outline(c).unwrap(), 1);
         let after = m.ceiling_rings(c).unwrap();
         assert_eq!(after[0].len(), 3);
         assert!(crate::slabs::profile(&after[0], &after[1..]).is_ok());
         assert_eq!(after[0].len(), preview[0].len());
         assert!(m.ceiling_outline_cleanup(c).unwrap().is_none());
-        assert_eq!(m.clean_ceiling_outline(c).unwrap(), 0, "nothing left to clean");
+        assert_eq!(
+            m.clean_ceiling_outline(c).unwrap(),
+            0,
+            "nothing left to clean"
+        );
         m.undo().unwrap();
-        assert_eq!(m.ceiling_rings(c).unwrap()[0], spiked(), "one undo brings it back");
+        assert_eq!(
+            m.ceiling_rings(c).unwrap()[0],
+            spiked(),
+            "one undo brings it back"
+        );
     }
 
     #[test]
@@ -356,14 +401,22 @@ mod tests {
         let s = legacy_shaft(&mut m, l0, l1);
         let (preview, n) = m.shaft_outline_cleanup(s).unwrap().expect("a spike");
         assert_eq!((n, preview.len()), (1, 1));
-        assert_eq!(m.shaft_ring(s).unwrap(), shaft_ring(), "the preview writes nothing");
+        assert_eq!(
+            m.shaft_ring(s).unwrap(),
+            shaft_ring(),
+            "the preview writes nothing"
+        );
         assert_eq!(m.clean_shaft_outline(s).unwrap(), 1);
         let after = m.shaft_ring(s).unwrap();
         assert_eq!(after.len(), 3);
         assert!(crate::slabs::profile(&after, &[]).is_ok());
         assert!(m.shaft_outline_cleanup(s).unwrap().is_none());
         m.undo().unwrap();
-        assert_eq!(m.shaft_ring(s).unwrap(), shaft_ring(), "one undo brings it back");
+        assert_eq!(
+            m.shaft_ring(s).unwrap(),
+            shaft_ring(),
+            "one undo brings it back"
+        );
     }
 
     #[test]
@@ -411,14 +464,28 @@ mod tests {
         };
         let m = Model::open(ps).unwrap();
         assert_eq!(m.slab_rings(f).unwrap()[0], spiked(), "floor kept as saved");
-        assert_eq!(m.ceiling_rings(c).unwrap()[0], spiked(), "ceiling kept as saved");
-        assert_eq!(m.shaft_ring(s).unwrap(), shaft_ring(), "shaft kept as saved");
+        assert_eq!(
+            m.ceiling_rings(c).unwrap()[0],
+            spiked(),
+            "ceiling kept as saved"
+        );
+        assert_eq!(
+            m.shaft_ring(s).unwrap(),
+            shaft_ring(),
+            "shaft kept as saved"
+        );
         assert!(m.slab_mesh(f).is_ok(), "floor draws");
         assert!(m.ceiling_mesh(c).is_ok(), "ceiling draws");
-        assert!(m.slab_outline_cleanup(f).unwrap().is_some(), "offered, not applied");
+        assert!(
+            m.slab_outline_cleanup(f).unwrap().is_some(),
+            "offered, not applied"
+        );
         assert!(m.ceiling_outline_cleanup(c).unwrap().is_some());
         assert!(m.shaft_outline_cleanup(s).unwrap().is_some());
-        assert!(m.check_integrity().unwrap().is_empty(), "a saved spike is no fault");
+        assert!(
+            m.check_integrity().unwrap().is_empty(),
+            "a saved spike is no fault"
+        );
         drop(m);
         let _ = std::fs::remove_file(&p);
     }

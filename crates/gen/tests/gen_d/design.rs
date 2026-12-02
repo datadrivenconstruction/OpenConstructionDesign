@@ -5,7 +5,9 @@
 //! self-critique loop runs offline.
 
 use ddc_gen::project::critique::{refine, LoopCfg, Renderer, RuleCritic, Snapshot};
-use ddc_gen::project::{build_project, check_project, parse_spec, Design, GProject, Massing, ProjectSpec};
+use ddc_gen::project::{
+    build_project, check_project, parse_spec, Design, GProject, Massing, ProjectSpec,
+};
 use serde_json::{json, Value as J};
 
 fn built(v: &J) -> (ProjectSpec, GProject) {
@@ -30,7 +32,11 @@ fn inside(r: &[(f64, f64)], p: (f64, f64)) -> bool {
 
 fn area(r: &[(f64, f64)]) -> f64 {
     let n = r.len();
-    ((0..n).map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1).sum::<f64>() / 2.0).abs()
+    ((0..n)
+        .map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1)
+        .sum::<f64>()
+        / 2.0)
+        .abs()
 }
 
 /// Rooms of a storey never overlap: no room's point lies in another, their areas add up to
@@ -41,7 +47,10 @@ fn assert_disjoint(p: &GProject, what: &str) {
         for (i, a) in l.rooms.iter().enumerate() {
             for (j, b) in l.rooms.iter().enumerate() {
                 if i != j {
-                    assert!(!inside(&b.polygon, a.point), "{what} floor {k}: room {i} lies in room {j}");
+                    assert!(
+                        !inside(&b.polygon, a.point),
+                        "{what} floor {k}: room {i} lies in room {j}"
+                    );
                 }
             }
         }
@@ -52,7 +61,11 @@ fn assert_disjoint(p: &GProject, what: &str) {
             "{what} floor {k}: rooms {rooms:.1} m2 exceed the slab {:.1} m2",
             area(&l.slab) - court
         );
-        for f in l.fixtures.iter().filter(|f| matches!(f.family, "Tree" | "Paving Slab")) {
+        for f in l
+            .fixtures
+            .iter()
+            .filter(|f| matches!(f.family, "Tree" | "Paving Slab"))
+        {
             assert!(
                 !l.rooms.iter().any(|r| inside(&r.polygon, f.at)),
                 "{what}: a {} stands in a room at {:?}",
@@ -78,8 +91,18 @@ fn a_v1_brief_reads_with_the_plain_design_and_builds_as_before() {
         let (s, p) = built(&v);
         assert_eq!(s.design, Design::default(), "{v}");
         assert_eq!((p.copies, p.extra_roofs.len()), (1, 0));
-        let fixtures = |f: &str| p.storeys.iter().flat_map(|s| &s.layout.fixtures).filter(|x| x.family == f).count();
-        assert_eq!(fixtures("Tree") + fixtures("Facade Fin") + fixtures("Entrance Canopy"), 0, "{v}");
+        let fixtures = |f: &str| {
+            p.storeys
+                .iter()
+                .flat_map(|s| &s.layout.fixtures)
+                .filter(|x| x.family == f)
+                .count()
+        };
+        assert_eq!(
+            fixtures("Tree") + fixtures("Facade Fin") + fixtures("Entrance Canopy"),
+            0,
+            "{v}"
+        );
     }
 }
 
@@ -104,21 +127,42 @@ fn every_massing_builds_valid_disjoint_geometry() {
         assert_eq!(p.copies as usize, wings + 1, "{m}");
         // a roof per bar and per corner hall
         let corners = [0, 1, 2, 4][wings];
-        assert_eq!(1 + p.extra_roofs.len(), if wings == 0 { 1 } else { wings + 1 + corners }, "{m}");
+        assert_eq!(
+            1 + p.extra_roofs.len(),
+            if wings == 0 { 1 } else { wings + 1 + corners },
+            "{m}"
+        );
         assert_disjoint(&p, m);
-        let fins: usize = p.storeys.iter().map(|s| s.layout.fixtures.iter().filter(|f| f.family == "Facade Fin").count()).sum();
+        let fins: usize = p
+            .storeys
+            .iter()
+            .map(|s| {
+                s.layout
+                    .fixtures
+                    .iter()
+                    .filter(|f| f.family == "Facade Fin")
+                    .count()
+            })
+            .sum();
         assert!(fins > 0, "{m}: no fins");
         // grid heads stand outside the building, never in a corner hall
         let s0 = &p.storeys[0].layout;
         for g in &s0.grids {
             for e in [g.a, g.b] {
-                let built_in = inside(&s0.slab, e) && !p.court.as_deref().is_some_and(|c| inside(c, e));
+                let built_in =
+                    inside(&s0.slab, e) && !p.court.as_deref().is_some_and(|c| inside(c, e));
                 assert!(!built_in, "{m}: grid {} ends inside at {e:?}", g.name);
             }
         }
-        eprintln!("massing {m}: footprint {:?}, rooms {}, fixtures {}", p.footprint,
+        eprintln!(
+            "massing {m}: footprint {:?}, rooms {}, fixtures {}",
+            p.footprint,
             p.storeys.iter().map(|s| s.rooms.len()).sum::<usize>(),
-            p.storeys.iter().map(|s| s.layout.fixtures.len()).sum::<usize>());
+            p.storeys
+                .iter()
+                .map(|s| s.layout.fixtures.len())
+                .sum::<usize>()
+        );
     }
 }
 
@@ -130,14 +174,29 @@ fn stepped_blocks_keep_one_stair_axis() {
         json!({"massing": "tower_podium", "terrace": true}),
     ] {
         let (_, p) = built(&office(d.clone()));
-        let o: Vec<(f64, f64)> = p.storeys.iter().filter_map(|s| s.layout.stairs.first().map(|x| x.origin)).collect();
-        assert!(o.windows(2).all(|w| (w[0].0 - w[1].0).abs() < 1e-9 && (w[0].1 - w[1].1).abs() < 1e-9), "{d}: {o:?}");
-        let widths: Vec<f64> = p.storeys.iter().map(|s| {
-            let xs = s.layout.walls.iter().flat_map(|w| [w.a.0, w.b.0]);
-            let (lo, hi) = xs.fold((f64::MAX, f64::MIN), |(l, h), x| (l.min(x), h.max(x)));
-            hi - lo
-        }).collect();
-        assert!(widths.first() != widths.last(), "{d}: the floors do not step {widths:?}");
+        let o: Vec<(f64, f64)> = p
+            .storeys
+            .iter()
+            .filter_map(|s| s.layout.stairs.first().map(|x| x.origin))
+            .collect();
+        assert!(
+            o.windows(2)
+                .all(|w| (w[0].0 - w[1].0).abs() < 1e-9 && (w[0].1 - w[1].1).abs() < 1e-9),
+            "{d}: {o:?}"
+        );
+        let widths: Vec<f64> = p
+            .storeys
+            .iter()
+            .map(|s| {
+                let xs = s.layout.walls.iter().flat_map(|w| [w.a.0, w.b.0]);
+                let (lo, hi) = xs.fold((f64::MAX, f64::MIN), |(l, h), x| (l.min(x), h.max(x)));
+                hi - lo
+            })
+            .collect();
+        assert!(
+            widths.first() != widths.last(),
+            "{d}: the floors do not step {widths:?}"
+        );
         assert_disjoint(&p, &d.to_string());
     }
 }
@@ -148,9 +207,21 @@ fn every_facade_system_and_balcony_kind_builds() {
         for b in ["none", "balcony", "loggia"] {
             let v = json!({"typology": "apartment_section", "floors": 4, "design": {"facade": f, "balconies": b}});
             let (_, p) = built(&v);
-            let bal = p.storeys.iter().flat_map(|s| &s.layout.fixtures).filter(|x| x.family == "Balcony" || x.family == "Loggia").count();
+            let bal = p
+                .storeys
+                .iter()
+                .flat_map(|s| &s.layout.fixtures)
+                .filter(|x| x.family == "Balcony" || x.family == "Loggia")
+                .count();
             assert_eq!(bal > 0, b != "none", "{f}/{b}");
-            assert!(p.storeys[0].layout.fixtures.iter().any(|x| x.family == "Entrance Canopy"), "{f}/{b}: no canopy");
+            assert!(
+                p.storeys[0]
+                    .layout
+                    .fixtures
+                    .iter()
+                    .any(|x| x.family == "Entrance Canopy"),
+                "{f}/{b}: no canopy"
+            );
         }
     }
 }
@@ -161,12 +232,19 @@ fn bad_design_fields_are_named() {
         "design": {"massing": "zigzag", "setback": 30, "facade": 3, "colour": "red"}}))
     .unwrap_err()
     .to_string();
-    for p in ["design.massing", "design.setback", "design.facade", "design.colour"] {
+    for p in [
+        "design.massing",
+        "design.setback",
+        "design.facade",
+        "design.colour",
+    ] {
         assert!(e.contains(p), "{p} in {e}");
     }
-    let e = parse_spec(&json!({"typology": "office", "floors": 4, "design": {"massing": "l", "setback": 2}}))
-        .unwrap_err()
-        .to_string();
+    let e = parse_spec(
+        &json!({"typology": "office", "floors": 4, "design": {"massing": "l", "setback": 2}}),
+    )
+    .unwrap_err()
+    .to_string();
     assert!(e.contains("not wings"), "{e}");
 }
 
@@ -174,14 +252,26 @@ fn bad_design_fields_are_named() {
 fn example_briefs_build_and_pass_the_gates() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
     let mut n = 0;
-    for name in ["house", "school", "office", "hotel", "apartment_block", "mixed_use"] {
+    for name in [
+        "house",
+        "school",
+        "office",
+        "hotel",
+        "apartment_block",
+        "mixed_use",
+    ] {
         let text = std::fs::read_to_string(dir.join(format!("{name}.json"))).unwrap();
         let v: J = serde_json::from_str(&text).unwrap();
         let (_, p) = built(&v);
         assert_disjoint(&p, name);
         let fx: usize = p.storeys.iter().map(|s| s.layout.fixtures.len()).sum();
-        eprintln!("example {name}: storeys {} footprint {:.1}x{:.1} roofs {} fixtures {fx}",
-            p.storeys.len(), p.footprint.0, p.footprint.1, 1 + p.extra_roofs.len());
+        eprintln!(
+            "example {name}: storeys {} footprint {:.1}x{:.1} roofs {} fixtures {fx}",
+            p.storeys.len(),
+            p.footprint.0,
+            p.footprint.1,
+            1 + p.extra_roofs.len()
+        );
         n += 1;
     }
     assert_eq!(n, 6);
@@ -200,7 +290,13 @@ impl Renderer for Blank {
 
 #[test]
 fn the_critique_loop_patches_a_plain_brief_and_stops() {
-    let r = refine(json!({"typology": "office", "floors": 3}), &mut Blank, &mut RuleCritic, LoopCfg::default()).unwrap();
+    let r = refine(
+        json!({"typology": "office", "floors": 3}),
+        &mut Blank,
+        &mut RuleCritic,
+        LoopCfg::default(),
+    )
+    .unwrap();
     assert!(r.rounds.len() >= 2, "{:?}", r.rounds);
     assert!(r.score >= 8.0, "{}", r.score);
     assert_eq!(r.best["design"]["facade"], "fins");
@@ -211,7 +307,13 @@ fn the_critique_loop_patches_a_plain_brief_and_stops() {
 /// second time: it is the very build of `best`.
 #[test]
 fn the_critique_loop_keeps_the_build_of_its_best_round() {
-    let r = refine(json!({"typology": "office", "floors": 3}), &mut Blank, &mut RuleCritic, LoopCfg::default()).unwrap();
+    let r = refine(
+        json!({"typology": "office", "floors": 3}),
+        &mut Blank,
+        &mut RuleCritic,
+        LoopCfg::default(),
+    )
+    .unwrap();
     let kept = r.built.as_ref().expect("a scored round keeps its build");
     let (s, p) = built(&r.best);
     assert_eq!(kept.spec, s);
@@ -226,7 +328,13 @@ fn the_unbuilt_loop_ends_where_the_built_loop_ends() {
     use ddc_gen::project::critique::NoShots;
     for t in ["office", "hotel", "residential"] {
         let brief = json!({"typology": t, "floors": 3});
-        let drawn = refine(brief.clone(), &mut Blank, &mut RuleCritic, LoopCfg::default()).unwrap();
+        let drawn = refine(
+            brief.clone(),
+            &mut Blank,
+            &mut RuleCritic,
+            LoopCfg::default(),
+        )
+        .unwrap();
         let plain = refine(brief, &mut NoShots, &mut RuleCritic, LoopCfg::default()).unwrap();
         assert_eq!(plain.best, drawn.best, "{t}");
         assert_eq!(plain.score, drawn.score, "{t}");
@@ -240,10 +348,21 @@ fn the_unbuilt_loop_ends_where_the_built_loop_ends() {
 #[test]
 fn the_imageless_loop_keeps_the_brief_and_its_gates() {
     use ddc_gen::project::critique::NoShots;
-    for t in ["hotel", "clinic", "warehouse", "mixed_use", "school_campus", "residential"] {
+    for t in [
+        "hotel",
+        "clinic",
+        "warehouse",
+        "mixed_use",
+        "school_campus",
+        "residential",
+    ] {
         let brief = json!({"typology": t, "floors": 3, "features": ["atrium"]});
         let r = refine(brief, &mut NoShots, &mut RuleCritic, LoopCfg::default()).unwrap();
-        assert!(r.rounds.iter().all(|x| x.error.is_none()), "{t}: {:?}", r.rounds);
+        assert!(
+            r.rounds.iter().all(|x| x.error.is_none()),
+            "{t}: {:?}",
+            r.rounds
+        );
         assert_eq!(r.best["typology"], t);
         assert_eq!(r.best["floors"], 3);
         assert_eq!(r.best["features"], json!(["atrium"]));
@@ -270,9 +389,21 @@ fn every_massing_is_ventilated() {
     ];
     for v in briefs {
         let (_, p) = built(&v);
-        let why: Vec<_> = p.metrics.iter().filter(|m| m.0.starts_with("hvac")).collect();
-        assert!(!p.hvac.ducts.is_empty() && !p.hvac.plant.is_empty(), "{}: {why:?}", v["name"]);
-        assert!(why.iter().all(|m| m.0 != "hvac_unserved" || m.1 == 0.0), "{}: {why:?}", v["name"]);
+        let why: Vec<_> = p
+            .metrics
+            .iter()
+            .filter(|m| m.0.starts_with("hvac"))
+            .collect();
+        assert!(
+            !p.hvac.ducts.is_empty() && !p.hvac.plant.is_empty(),
+            "{}: {why:?}",
+            v["name"]
+        );
+        assert!(
+            why.iter().all(|m| m.0 != "hvac_unserved" || m.1 == 0.0),
+            "{}: {why:?}",
+            v["name"]
+        );
     }
 }
 
@@ -282,12 +413,22 @@ fn every_massing_is_ventilated() {
 fn the_atrium_is_the_court_with_a_floor_and_a_roof() {
     let (s, p) = built(&json!({"typology": "office", "floors": 4, "design": {"atrium": true}}));
     assert_eq!(s.design.massing, Massing::Courtyard);
-    assert!(s.notes.iter().any(|n| n.contains("atrium")), "{:?}", s.notes);
+    assert!(
+        s.notes.iter().any(|n| n.contains("atrium")),
+        "{:?}",
+        s.notes
+    );
     let court = p.court.clone().expect("a courtyard block");
     assert!(!p.storeys[0].layout.slab_holes.contains(&court));
-    assert!(p.storeys[1..].iter().all(|st| st.layout.slab_holes.contains(&court)));
+    assert!(p.storeys[1..]
+        .iter()
+        .all(|st| st.layout.slab_holes.contains(&court)));
     assert_eq!(p.extra_roofs.last().map(|r| &r.ring), Some(&court));
-    assert!(p.metrics.iter().any(|m| m.0 == "atrium_area" && m.1 > 20.0), "{:?}", p.metrics);
+    assert!(
+        p.metrics.iter().any(|m| m.0 == "atrium_area" && m.1 > 20.0),
+        "{:?}",
+        p.metrics
+    );
     let e = parse_spec(&json!({"typology": "office", "design": {"massing": "l", "atrium": true}}))
         .unwrap_err()
         .to_string();
@@ -299,22 +440,34 @@ fn the_brief_check_repairs_an_atrium_into_a_roofed_court() {
     use ddc_gen::project::brief::check;
     let (s, p) = built(&json!({"typology": "office", "floors": 4, "features": ["atrium"]}));
     let fix = check(&s, &p).repair.expect("a repair");
-    assert_eq!(fix, json!({"design": {"massing": "courtyard", "atrium": true}}));
+    assert_eq!(
+        fix,
+        json!({"design": {"massing": "courtyard", "atrium": true}})
+    );
     let mut v = json!({"typology": "office", "floors": 4, "features": ["atrium"]});
     ddc_gen::project::merge_patch(&mut v, &fix);
     let (s, p) = built(&v);
     let c = check(&s, &p);
     assert!(c.repair.is_none(), "{}", c.report);
-    assert_eq!(c.report["features"]["approximated"][0]["feature"], "atrium", "{}", c.report);
+    assert_eq!(
+        c.report["features"]["approximated"][0]["feature"], "atrium",
+        "{}",
+        c.report
+    );
 }
 
 /// A wall tagged exterior has open ground on one side: where wings join, the walls each wing
 /// laid as its outside stand inside the block and take neither entrances nor windows.
 #[test]
 fn no_exterior_wall_has_building_on_both_sides() {
-    let mut briefs: Vec<J> = Massing::NAMES.iter().map(|m| office(json!({"massing": m}))).collect();
-    briefs.push(json!({"typology": "school_campus", "floors": 4, "design": {"massing": "courtyard"},
-        "rooms": [{"kind": "classroom", "area": 60, "count": 12}, {"kind": "gym", "area": 300}]}));
+    let mut briefs: Vec<J> = Massing::NAMES
+        .iter()
+        .map(|m| office(json!({"massing": m})))
+        .collect();
+    briefs.push(
+        json!({"typology": "school_campus", "floors": 4, "design": {"massing": "courtyard"},
+        "rooms": [{"kind": "classroom", "area": 60, "count": 12}, {"kind": "gym", "area": 300}]}),
+    );
     for v in briefs {
         let s = parse_spec(&v).unwrap_or_else(|e| panic!("{v}: {e}"));
         let p = build_project(&s).unwrap_or_else(|e| panic!("{v}: {e}"));
@@ -322,7 +475,12 @@ fn no_exterior_wall_has_building_on_both_sides() {
             let l = &st.layout;
             // building is a room of the storey: a slab with no room on it is a terrace or a roof
             let built = |q: (f64, f64)| l.rooms.iter().any(|r| inside(&r.polygon, q));
-            for (i, w) in l.walls.iter().enumerate().filter(|(_, w)| w.role == ddc_gen::WallRole::Exterior) {
+            for (i, w) in l
+                .walls
+                .iter()
+                .enumerate()
+                .filter(|(_, w)| w.role == ddc_gen::WallRole::Exterior)
+            {
                 let (dx, dy) = (w.b.0 - w.a.0, w.b.1 - w.a.1);
                 let n = dx.hypot(dy);
                 if n < 1e-6 {

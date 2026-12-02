@@ -168,10 +168,20 @@ impl EditorApp {
             return;
         }
         if k > 0.0 {
-            slide(ctx, self, "ddc-browser", Side::Left, self.prefs.browser_width, k);
+            slide(
+                ctx,
+                self,
+                "ddc-browser",
+                Side::Left,
+                self.prefs.browser_width,
+                k,
+            );
             return;
         }
-        let (title, tip) = (self.sh.cat.t("browser.title"), self.sh.cat.t("dock.show_browser"));
+        let (title, tip) = (
+            self.sh.cat.t("browser.title"),
+            self.sh.cat.t("dock.show_browser"),
+        );
         let keys = self.fold_keys(fold::CMD_BROWSER);
         let d = Dock {
             rail_id: "ddc-rail-browser",
@@ -203,7 +213,14 @@ impl EditorApp {
         let full = expanded(open, auto_rail, self.chrome.dock.peek_props);
         let k = self.dock_motion(ctx, "ddc-props", full);
         if k > 0.0 && (k < 1.0 || !full) {
-            slide(ctx, self, "ddc-props", Side::Right, self.prefs.props_width, k);
+            slide(
+                ctx,
+                self,
+                "ddc-props",
+                Side::Right,
+                self.prefs.props_width,
+                k,
+            );
             return;
         }
         if full {
@@ -221,7 +238,10 @@ impl EditorApp {
                             self.props(ui, t);
                             ui_kit::props_gutter_end(ui);
                         });
-                    ui_kit::set_props_scrolled(ui, out.content_size.y > out.inner_rect.height() + 0.5);
+                    ui_kit::set_props_scrolled(
+                        ui,
+                        out.content_size.y > out.inner_rect.height() + 0.5,
+                    );
                 });
             });
             let held = ctx.input(|i| i.pointer.any_down());
@@ -234,7 +254,10 @@ impl EditorApp {
             }
             return;
         }
-        let (title, tip) = (self.sh.cat.t("props.title"), self.sh.cat.t("dock.show_props"));
+        let (title, tip) = (
+            self.sh.cat.t("props.title"),
+            self.sh.cat.t("dock.show_props"),
+        );
         let keys = self.fold_keys(fold::CMD_PROPS);
         let d = Dock {
             rail_id: "ddc-rail-props",
@@ -325,7 +348,12 @@ fn scale_by(app: &mut EditorApp, up: bool) {
     app.sh.theme.set_scale(s);
     app.prefs.save();
     let pct = format!("{:.0}", s * 100.0);
-    crate::quick::toast(app, ddc_ui::notify::Level::Info, "ui.scale.set", &[("pct", &pct)]);
+    crate::quick::toast(
+        app,
+        ddc_ui::notify::Level::Info,
+        "ui.scale.set",
+        &[("pct", &pct)],
+    );
 }
 
 fn h_scale_up(app: &mut EditorApp) {
@@ -377,11 +405,21 @@ mod tests {
     #[test]
     fn shell_grid_contract() {
         assert_eq!(RAIL_W, 40.0, "collapsed rail");
-        assert_eq!(super::super::status_bar::BAR_H, 28.0, "single-line status bar");
+        assert_eq!(
+            super::super::status_bar::BAR_H,
+            28.0,
+            "single-line status bar"
+        );
         assert_eq!(PANEL_HEAD_H, 40.0);
         assert!(BROWSER_MIN_W <= BROWSER_W && BROWSER_W <= fold::PANEL_MAX_W);
         assert_eq!(fold::SPLIT_GRAB * 2.0, 8.0, "splitter hit zone");
-        for v in [RAIL_W, BROWSER_W, BROWSER_MIN_W, fold::PANEL_MAX_W, PANEL_HEAD_H] {
+        for v in [
+            RAIL_W,
+            BROWSER_W,
+            BROWSER_MIN_W,
+            fold::PANEL_MAX_W,
+            PANEL_HEAD_H,
+        ] {
             assert_eq!(v % 4.0, 0.0, "{v} is off the 4 px grid");
         }
     }
@@ -416,10 +454,30 @@ mod tests {
 
     #[test]
     fn the_key_folds_a_full_dock_and_opens_any_rail() {
-        assert_eq!(toggle(true, false, false, false), (false, false), "full folds");
-        assert_eq!(toggle(false, false, false, false), (true, true), "own rail opens");
-        assert_eq!(toggle(true, true, false, false), (true, true), "narrow rail opens");
-        assert_eq!(toggle(true, true, true, false), (false, false), "peek folds");
-        assert_eq!(toggle(true, false, false, true), (true, true), "clean screen: shown");
+        assert_eq!(
+            toggle(true, false, false, false),
+            (false, false),
+            "full folds"
+        );
+        assert_eq!(
+            toggle(false, false, false, false),
+            (true, true),
+            "own rail opens"
+        );
+        assert_eq!(
+            toggle(true, true, false, false),
+            (true, true),
+            "narrow rail opens"
+        );
+        assert_eq!(
+            toggle(true, true, true, false),
+            (false, false),
+            "peek folds"
+        );
+        assert_eq!(
+            toggle(true, false, false, true),
+            (true, true),
+            "clean screen: shown"
+        );
     }
 }

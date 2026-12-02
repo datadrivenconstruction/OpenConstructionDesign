@@ -23,7 +23,10 @@ const NAME: &str = "name";
 fn model(type_name: &str) -> (Model, i64) {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
-    let layer = [LayerSpec { material: "brick".into(), thickness: 0.25 }];
+    let layer = [LayerSpec {
+        material: "brick".into(),
+        thickness: 0.25,
+    }];
     let t = m.add_wall_type("tmp", &layer).unwrap();
     rename_type(&m, t, type_name);
     for i in 0..2 {
@@ -58,7 +61,9 @@ fn type_name(m: &Model, t: i64) -> String {
 }
 
 fn walls(m: &Model) -> i64 {
-    m.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+        .unwrap()
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -97,7 +102,12 @@ fn copy(src: &Path, dst: &Path, base: bool, f: impl Fn(&str, &mut Grid)) {
         if !base && name == BASELINE {
             continue;
         }
-        let mut g: Grid = wb.worksheet_range(&name).unwrap().rows().map(|r| r.to_vec()).collect();
+        let mut g: Grid = wb
+            .worksheet_range(&name)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect();
         f(&name, &mut g);
         let ws = out.add_worksheet();
         ws.set_name(&name).unwrap();
@@ -120,7 +130,10 @@ fn copy(src: &Path, dst: &Path, base: bool, f: impl Fn(&str, &mut Grid)) {
 
 /// Grid row whose id cell (`id` or a caption `Id`) is `id`.
 fn row_of(g: &Grid, id: i64) -> usize {
-    let c = g[0].iter().position(|d| d.to_string().eq_ignore_ascii_case("id")).unwrap();
+    let c = g[0]
+        .iter()
+        .position(|d| d.to_string().eq_ignore_ascii_case("id"))
+        .unwrap();
     (1..g.len())
         .find(|r| match g[*r].get(c) {
             Some(Data::Float(x)) => *x as i64 == id,
@@ -150,7 +163,16 @@ fn book(m: &Model, tag: &str, lang: Lang, base: bool, t: i64, cell: Option<Data>
 }
 
 fn run(m: &mut Model, p: &Path, apply: bool) -> Report {
-    import_xlsx_with(m, p, ImportOptions { apply, delete_missing: false, new_params: false }).unwrap()
+    import_xlsx_with(
+        m,
+        p,
+        ImportOptions {
+            apply,
+            delete_missing: false,
+            new_params: false,
+        },
+    )
+    .unwrap()
 }
 
 fn name_changes(rep: &Report) -> Vec<&Change> {
@@ -158,18 +180,31 @@ fn name_changes(rep: &Report) -> Vec<&Change> {
 }
 
 /// The exported cell holds the model text as it is; noise around it is never an edit.
-fn assert_noise_is_no_edit(model_name: &str, cell: Option<&str>, lang: Lang, base: bool, tag: &str) {
+fn assert_noise_is_no_edit(
+    model_name: &str,
+    cell: Option<&str>,
+    lang: Lang,
+    base: bool,
+    tag: &str,
+) {
     let (mut m, t) = model(model_name);
     let q = book(&m, tag, lang, base, t, cell.map(|c| Data::String(c.into())));
     let pre = run(&mut m, &q, false);
     assert!(name_changes(&pre).is_empty(), "{tag}: {:?}", pre.changes);
     assert_eq!(pre.model_newer, 0, "{tag}");
-    assert!(pre.conflicts.is_empty() && pre.rejected.is_empty(), "{tag}: {pre:?}");
+    assert!(
+        pre.conflicts.is_empty() && pre.rejected.is_empty(),
+        "{tag}: {pre:?}"
+    );
     assert_eq!(pre.no_base, !base, "{tag}");
     let rep = run(&mut m, &q, true);
     assert!(name_changes(&rep).is_empty(), "{tag}: {:?}", rep.changes);
     assert_eq!(rep.model_newer, 0, "{tag}");
-    assert_eq!(type_name(&m, t).as_bytes(), model_name.as_bytes(), "{tag}: name bytes kept");
+    assert_eq!(
+        type_name(&m, t).as_bytes(),
+        model_name.as_bytes(),
+        "{tag}: name bytes kept"
+    );
     assert_eq!(walls(&m), 2, "{tag}: walls keep their type");
 }
 
@@ -194,7 +229,13 @@ fn trailing_space_in_model_untouched_cell_is_no_edit() {
     for (lang, l) in [(Lang::En, "en"), (Lang::Ru, "ru")] {
         assert_noise_is_no_edit("Wall 1 ", None, lang, true, &format!("trail_{l}"));
         assert_noise_is_no_edit("Wall 1 ", Some("Wall 1"), lang, true, &format!("trim_{l}"));
-        assert_noise_is_no_edit("  Wall  1 ", Some("Wall  1"), lang, true, &format!("lead_{l}"));
+        assert_noise_is_no_edit(
+            "  Wall  1 ",
+            Some("Wall  1"),
+            lang,
+            true,
+            &format!("lead_{l}"),
+        );
     }
 }
 
@@ -202,8 +243,20 @@ fn trailing_space_in_model_untouched_cell_is_no_edit() {
 fn without_baseline_noise_never_renames() {
     for (lang, l) in [(Lang::En, "en"), (Lang::Ru, "ru")] {
         assert_noise_is_no_edit("Wall 1 ", None, lang, false, &format!("nb_trail_{l}"));
-        assert_noise_is_no_edit("Wall 1 ", Some("Wall 1"), lang, false, &format!("nb_trim_{l}"));
-        assert_noise_is_no_edit("Wall\u{a0}1", Some("Wall 1"), lang, false, &format!("nb_nbsp_{l}"));
+        assert_noise_is_no_edit(
+            "Wall 1 ",
+            Some("Wall 1"),
+            lang,
+            false,
+            &format!("nb_trim_{l}"),
+        );
+        assert_noise_is_no_edit(
+            "Wall\u{a0}1",
+            Some("Wall 1"),
+            lang,
+            false,
+            &format!("nb_nbsp_{l}"),
+        );
     }
 }
 
@@ -222,8 +275,20 @@ fn crlf_vs_lf_is_no_edit() {
 #[test]
 fn nbsp_and_thin_space_are_no_edit() {
     for (lang, l) in [(Lang::En, "en"), (Lang::Ru, "ru")] {
-        assert_noise_is_no_edit("Wall 1", Some("Wall\u{a0}1\u{a0}"), lang, true, &format!("nbsp_{l}"));
-        assert_noise_is_no_edit("Wall 1", Some("\u{2009}Wall 1"), lang, true, &format!("thin_{l}"));
+        assert_noise_is_no_edit(
+            "Wall 1",
+            Some("Wall\u{a0}1\u{a0}"),
+            lang,
+            true,
+            &format!("nbsp_{l}"),
+        );
+        assert_noise_is_no_edit(
+            "Wall 1",
+            Some("\u{2009}Wall 1"),
+            lang,
+            true,
+            &format!("thin_{l}"),
+        );
     }
 }
 
@@ -233,12 +298,23 @@ fn real_edit_applies_once() {
         for base in [true, false] {
             let (mut m, t) = model("Wall 1 ");
             let tag = format!("real_{l}_{base}");
-            let q = book(&m, &tag, lang, base, t, Some(Data::String("Wall 2 ".into())));
+            let q = book(
+                &m,
+                &tag,
+                lang,
+                base,
+                t,
+                Some(Data::String("Wall 2 ".into())),
+            );
             let rep = run(&mut m, &q, true);
             let ch = name_changes(&rep);
             assert_eq!(ch.len(), 1, "{tag}: {:?}", rep.changes);
             assert_eq!(ch[0].new, "Wall 2", "{tag}");
-            assert_eq!(type_name(&m, t), "Wall 2", "{tag}: the book text as typed, trimmed");
+            assert_eq!(
+                type_name(&m, t),
+                "Wall 2",
+                "{tag}: the book text as typed, trimmed"
+            );
             assert_eq!(walls(&m), 2, "{tag}");
             // the next round-trip sees nothing new
             let again = book(&m, &format!("{tag}_again"), lang, base, t, None);
@@ -254,7 +330,14 @@ fn inner_whitespace_change_is_an_edit() {
     for (lang, l) in [(Lang::En, "en"), (Lang::Ru, "ru")] {
         let (mut m, t) = model("Wall 1");
         let tag = format!("inner_{l}");
-        let q = book(&m, &tag, lang, true, t, Some(Data::String("Wall  1".into())));
+        let q = book(
+            &m,
+            &tag,
+            lang,
+            true,
+            t,
+            Some(Data::String("Wall  1".into())),
+        );
         let rep = run(&mut m, &q, true);
         assert_eq!(name_changes(&rep).len(), 1, "{tag}: {:?}", rep.changes);
         assert_eq!(type_name(&m, t), "Wall  1", "{tag}");
@@ -264,13 +347,20 @@ fn inner_whitespace_change_is_an_edit() {
 #[test]
 fn whitespace_only_cell_is_blank_like_an_empty_one() {
     for (lang, l) in [(Lang::En, "en"), (Lang::Ru, "ru")] {
-        for (cell, what) in [(Data::Empty, "empty"), (Data::String("  \u{a0} ".into()), "spaces")] {
+        for (cell, what) in [
+            (Data::Empty, "empty"),
+            (Data::String("  \u{a0} ".into()), "spaces"),
+        ] {
             let (mut m, t) = model("Wall 1 ");
             let tag = format!("blank_{what}_{l}");
             let q = book(&m, &tag, lang, true, t, Some(cell));
             let rep = run(&mut m, &q, true);
             assert!(name_changes(&rep).is_empty(), "{tag}: {:?}", rep.changes);
-            assert!(rep.rejected.iter().any(|r| r.sheet == TYPES), "{tag}: {:?}", rep.rejected);
+            assert!(
+                rep.rejected.iter().any(|r| r.sheet == TYPES),
+                "{tag}: {:?}",
+                rep.rejected
+            );
             assert_eq!(type_name(&m, t), "Wall 1 ", "{tag}: never renamed to empty");
         }
     }
@@ -297,16 +387,24 @@ const RING: [(f64, f64); 4] = [(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)];
 
 fn get_t(m: &Model, id: i64) -> Result<f64, Error> {
     Ok(m.sql()
-        .query_row("SELECT stype FROM ceiling WHERE id=?1", [id], |r| r.get::<_, i64>(0))? as f64)
+        .query_row("SELECT stype FROM ceiling WHERE id=?1", [id], |r| {
+            r.get::<_, i64>(0)
+        })? as f64)
 }
 
 fn set_t(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
-    let (level, height): (i64, f64) = m.sql().query_row(
-        "SELECT level,height FROM ceiling WHERE id=?1",
-        [id],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )?;
-    let s = CeilingSpec { level, slab_type: v as i64, height, outer: RING.to_vec(), holes: vec![] };
+    let (level, height): (i64, f64) =
+        m.sql()
+            .query_row("SELECT level,height FROM ceiling WHERE id=?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })?;
+    let s = CeilingSpec {
+        level,
+        slab_type: v as i64,
+        height,
+        outer: RING.to_vec(),
+        holes: vec![],
+    };
     m.update_ceiling(id, &s)
 }
 
@@ -333,12 +431,31 @@ fn fam_model(level: &str, stype: &str) -> (Model, i64, i64) {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
     let st = m
-        .add_slab_type("tmp", &[LayerSpec { material: "plaster".into(), thickness: 0.02 }])
+        .add_slab_type(
+            "tmp",
+            &[LayerSpec {
+                material: "plaster".into(),
+                thickness: 0.02,
+            }],
+        )
         .unwrap();
-    m.sql().execute("UPDATE level SET name=?1 WHERE id=?2", name_id(level, lv)).unwrap();
-    m.sql().execute("UPDATE slab_type SET name=?1 WHERE id=?2", name_id(stype, st)).unwrap();
+    m.sql()
+        .execute("UPDATE level SET name=?1 WHERE id=?2", name_id(level, lv))
+        .unwrap();
+    m.sql()
+        .execute(
+            "UPDATE slab_type SET name=?1 WHERE id=?2",
+            name_id(stype, st),
+        )
+        .unwrap();
     let id = m
-        .add_ceiling(&CeilingSpec { level: lv, slab_type: st, height: 2.7, outer: RING.to_vec(), holes: vec![] })
+        .add_ceiling(&CeilingSpec {
+            level: lv,
+            slab_type: st,
+            height: 2.7,
+            outer: RING.to_vec(),
+            holes: vec![],
+        })
         .unwrap();
     (m, id, st)
 }
@@ -358,8 +475,17 @@ fn fam_run(m: &mut Model, tag: &str, base: bool, cells: &[(&str, &str)]) -> Repo
             }
         }
     });
-    import_xlsx_families(m, &q, ImportOptions { apply: true, delete_missing: false, new_params: false }, &fams())
-        .unwrap()
+    import_xlsx_families(
+        m,
+        &q,
+        ImportOptions {
+            apply: true,
+            delete_missing: false,
+            new_params: false,
+        },
+        &fams(),
+    )
+    .unwrap()
 }
 
 #[test]
@@ -369,7 +495,10 @@ fn family_type_name_with_trailing_space_is_no_change() {
             let (mut m, id, st) = fam_model("L1", "ceiling ");
             let tag = format!("fam_type_{base}_{}", cell.len());
             let rep = fam_run(&mut m, &tag, base, &[(TYPE_HEAD, cell)]);
-            assert!(rep.changes.is_empty() && rep.props.is_empty(), "{tag}: {rep:?}");
+            assert!(
+                rep.changes.is_empty() && rep.props.is_empty(),
+                "{tag}: {rep:?}"
+            );
             assert!(rep.rejected.is_empty(), "{tag}: {:?}", rep.rejected);
             assert_eq!(get_t(&m, id).unwrap(), st as f64, "{tag}");
         }
@@ -378,15 +507,30 @@ fn family_type_name_with_trailing_space_is_no_change() {
 
 #[test]
 fn family_read_only_text_ignores_line_endings_and_spaces() {
-    for (model_level, cell) in [("Floor\r\n1", "Floor\n1"), ("L1 ", "L1"), ("L\u{a0}1", "L 1")] {
+    for (model_level, cell) in [
+        ("Floor\r\n1", "Floor\n1"),
+        ("L1 ", "L1"),
+        ("L\u{a0}1", "L 1"),
+    ] {
         let (mut m, _, _) = fam_model(model_level, "ceiling");
         let tag = format!("fam_ro_{}", cell.len());
         let rep = fam_run(&mut m, &tag, true, &[(LEVEL_HEAD, cell)]);
-        assert!(!rep.ignored.iter().any(|i| i.column.contains("read-only")), "{tag}: {:?}", rep.ignored);
-        assert!(rep.changes.is_empty() && rep.props.is_empty(), "{tag}: {rep:?}");
+        assert!(
+            !rep.ignored.iter().any(|i| i.column.contains("read-only")),
+            "{tag}: {:?}",
+            rep.ignored
+        );
+        assert!(
+            rep.changes.is_empty() && rep.props.is_empty(),
+            "{tag}: {rep:?}"
+        );
     }
     // a real difference in a read-only column is still reported
     let (mut m, _, _) = fam_model("L1", "ceiling");
     let rep = fam_run(&mut m, "fam_ro_real", true, &[(LEVEL_HEAD, "L 2")]);
-    assert!(rep.ignored.iter().any(|i| i.column.contains("read-only")), "{:?}", rep.ignored);
+    assert!(
+        rep.ignored.iter().any(|i| i.column.contains("read-only")),
+        "{:?}",
+        rep.ignored
+    );
 }

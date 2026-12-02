@@ -283,7 +283,15 @@ mod tests {
         }));
         let ed = Editor::new_in_memory().unwrap();
         let mut ds = Drawings::default();
-        ds.add(&doc, "m", None, ed.level, Some(1.0), Origin::AsIs, v2(0.0, 0.0));
+        ds.add(
+            &doc,
+            "m",
+            None,
+            ed.level,
+            Some(1.0),
+            Origin::AsIs,
+            v2(0.0, 0.0),
+        );
         ds.sel = 0;
         (ed, ds)
     }
@@ -328,8 +336,16 @@ mod tests {
         ds.sync_undo(&mut ed);
         assert_eq!(ed.undo_len(), n0 + 1, "one corner, one step");
         let u = &ds.list[0].u;
-        assert!(ends(&u.lines[l1], (0.0, 0.0), (6.0, 0.0)), "{:?}", u.lines[l1]);
-        assert!(ends(&u.lines[l2], (6.0, 0.0), (6.0, 10.0)), "{:?}", u.lines[l2]);
+        assert!(
+            ends(&u.lines[l1], (0.0, 0.0), (6.0, 0.0)),
+            "{:?}",
+            u.lines[l1]
+        );
+        assert!(
+            ends(&u.lines[l2], (6.0, 0.0), (6.0, 10.0)),
+            "{:?}",
+            u.lines[l2]
+        );
         assert_eq!(u.arcs.len(), was.arcs.len());
         ed.undo();
         ds.sync_undo(&mut ed);
@@ -358,7 +374,10 @@ mod tests {
         ds.export_into(&mut doc);
         let ok = doc.entities.iter().any(|e| match e {
             Entity::Arc(x) => {
-                let (s, t) = (x.start_angle.rem_euclid(360.0), x.end_angle.rem_euclid(360.0));
+                let (s, t) = (
+                    x.start_angle.rem_euclid(360.0),
+                    x.end_angle.rem_euclid(360.0),
+                );
                 x.common.layer == "Walls"
                     && (x.center[0] - 2.0).abs() < 1e-6
                     && (x.center[1] - 2.0).abs() < 1e-6
@@ -406,8 +425,14 @@ mod tests {
     #[test]
     fn negative_radius_refused_without_arming() {
         let (ed, mut ds) = setup();
-        assert_eq!(ds.fillet_arm(-1.0).unwrap_err(), tr("dwgfillet.st.radius_bad"));
-        assert_eq!(ds.fillet_arm(f64::NAN).unwrap_err(), tr("dwgfillet.st.radius_bad"));
+        assert_eq!(
+            ds.fillet_arm(-1.0).unwrap_err(),
+            tr("dwgfillet.st.radius_bad")
+        );
+        assert_eq!(
+            ds.fillet_arm(f64::NAN).unwrap_err(),
+            tr("dwgfillet.st.radius_bad")
+        );
         let lv = ed.level;
         assert_eq!(
             ds.fillet_pick(lv, v2(0.0, 0.0), 0.05).unwrap_err(),
@@ -444,16 +469,31 @@ mod tests {
         let h = (v2(0.0, 0.0), v2(10.0, 0.0));
         // collinear lines never meet at a point
         let c = (v2(12.0, 0.0), v2(20.0, 0.0));
-        assert_eq!(plan(h, v2(5.0, 0.0), c, v2(15.0, 0.0), 0.0), Err("dwgfillet.st.parallel"));
+        assert_eq!(
+            plan(h, v2(5.0, 0.0), c, v2(15.0, 0.0), 0.0),
+            Err("dwgfillet.st.parallel")
+        );
         // a line without length
         let z = (v2(3.0, 3.0), v2(3.0, 3.0));
-        assert_eq!(plan(h, v2(5.0, 0.0), z, v2(3.0, 3.0), 0.0), Err("dwgfillet.st.degenerate"));
+        assert_eq!(
+            plan(h, v2(5.0, 0.0), z, v2(3.0, 3.0), 0.0),
+            Err("dwgfillet.st.degenerate")
+        );
         // negative and non-finite radii
         let v = (v2(0.0, 0.0), v2(0.0, 10.0));
-        assert_eq!(plan(h, v2(5.0, 0.0), v, v2(0.0, 5.0), -0.5), Err("dwgfillet.st.radius_bad"));
-        assert_eq!(plan(h, v2(5.0, 0.0), v, v2(0.0, 5.0), f64::INFINITY), Err("dwgfillet.st.radius_bad"));
+        assert_eq!(
+            plan(h, v2(5.0, 0.0), v, v2(0.0, 5.0), -0.5),
+            Err("dwgfillet.st.radius_bad")
+        );
+        assert_eq!(
+            plan(h, v2(5.0, 0.0), v, v2(0.0, 5.0), f64::INFINITY),
+            Err("dwgfillet.st.radius_bad")
+        );
         // the largest radius that fits is refused at the limit and accepted just below it
-        assert_eq!(plan(h, v2(5.0, 0.0), v, v2(0.0, 5.0), 10.0), Err("dwgfillet.st.too_big"));
+        assert_eq!(
+            plan(h, v2(5.0, 0.0), v, v2(0.0, 5.0), 10.0),
+            Err("dwgfillet.st.too_big")
+        );
         assert!(plan(h, v2(5.0, 0.0), v, v2(0.0, 5.0), 9.9).is_ok());
     }
 
@@ -481,7 +521,10 @@ mod tests {
         for (sx, sy) in [(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)] {
             let p = plan(h, v2(5.0 * sx, 0.0), v, v2(0.0, 5.0 * sy), 1.0).unwrap();
             let (c, r, a0, a1) = p.arc.unwrap();
-            assert!(near((c.x, c.y), (sx, sy)) && (r - 1.0).abs() < 1e-9, "{c:?}");
+            assert!(
+                near((c.x, c.y), (sx, sy)) && (r - 1.0).abs() < 1e-9,
+                "{c:?}"
+            );
             // kept pieces run from the tangent point out to the picked end
             assert!(near((p.l1.0.x, p.l1.0.y), (sx, 0.0)));
             assert!(near((p.l1.1.x, p.l1.1.y), (10.0 * sx, 0.0)));

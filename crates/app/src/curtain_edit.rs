@@ -271,7 +271,11 @@ impl CurtainEditor {
                 egui::Align2::CENTER_CENTER,
                 if pinned { "■" } else { "□" },
                 ddc_ui::typo::font(ddc_ui::theme::Role::CanvasMicro),
-                if pinned { t.sem().accent_text_on } else { t.text_dim },
+                if pinned {
+                    t.sem().accent_text_on
+                } else {
+                    t.text_dim
+                },
             );
         }
         let resp = ui.interact(r, ui.id().with("cw_face"), egui::Sense::click());
@@ -327,21 +331,37 @@ impl CurtainEditor {
                 PanelType::Door,
                 PanelType::Window,
             ] {
-                if ui.button(crate::tr(&format!("curtain_props.cw.kind.{}", pt.as_str()), &[])).clicked() {
+                if ui
+                    .button(crate::tr(
+                        &format!("curtain_props.cw.kind.{}", pt.as_str()),
+                        &[],
+                    ))
+                    .clicked()
+                {
                     self.status = self.set_selected_type(pt).err().map(|e| cwe_err(&e));
                 }
             }
         });
-        if child.button(crate::tr("curtain_edit.cwe.merge", &[])).clicked() {
+        if child
+            .button(crate::tr("curtain_edit.cwe.merge", &[]))
+            .clicked()
+        {
             self.status = self.merge_selected().err().map(|e| cwe_err(&e));
         }
-        if child.button(crate::tr("curtain_edit.cwe.even", &[])).clicked() {
+        if child
+            .button(crate::tr("curtain_edit.cwe.even", &[]))
+            .clicked()
+        {
             self.e.even_out(true);
         }
         if let Some(s) = self.sel_seg {
             child.separator();
             let dir = crate::tr(
-                if s.0 { "curtain_edit.cwe.dir.v" } else { "curtain_edit.cwe.dir.h" },
+                if s.0 {
+                    "curtain_edit.cwe.dir.v"
+                } else {
+                    "curtain_edit.cwe.dir.h"
+                },
                 &[],
             );
             child.label(crate::tr(
@@ -389,7 +409,11 @@ pub fn cwe_err_in(ru: bool, msg: &str) -> String {
             .collect();
         match n.as_slice() {
             [v, l, i] if *v == "true" || *v == "false" => {
-                let key = if *v == "true" { "curtain_edit.cwe.dir.v" } else { "curtain_edit.cwe.dir.h" };
+                let key = if *v == "true" {
+                    "curtain_edit.cwe.dir.v"
+                } else {
+                    "curtain_edit.cwe.dir.h"
+                };
                 format!("{} {l}\u{b7}{i}", tl(ru, key, &[]))
             }
             _ => raw.to_string(),
@@ -496,7 +520,9 @@ pub(crate) mod tests {
             include_str!("../../ui/data/i18n/ru/curtain_edit.json"),
         ] {
             let m: std::collections::BTreeMap<String, String> = serde_json::from_str(f).unwrap();
-            assert!(m["curtain_edit.cwe.mullion_len"].trim_end().ends_with("{v}"));
+            assert!(m["curtain_edit.cwe.mullion_len"]
+                .trim_end()
+                .ends_with("{v}"));
         }
     }
 
@@ -566,18 +592,18 @@ pub(crate) mod tests {
     }
 
     const GEOM_MSGS: [&str; 11] = [
-            "no segment (true, 1, 0)",
-            "grid line at 1.5 is outside or duplicates a line",
-            "line 2 is a border or missing",
-            "line 2 cannot move to 3.1",
-            "tilt must be within \u{b1}60\u{b0}",
-            "border segments cannot be removed",
-            "segment (false, 1, 2) is present",
-            "no line 7",
-            "cells are not adjacent",
-            "no cell (3, 4)",
-            "door panel must reach the bottom of the wall",
-        ];
+        "no segment (true, 1, 0)",
+        "grid line at 1.5 is outside or duplicates a line",
+        "line 2 is a border or missing",
+        "line 2 cannot move to 3.1",
+        "tilt must be within \u{b1}60\u{b0}",
+        "border segments cannot be removed",
+        "segment (false, 1, 2) is present",
+        "no line 7",
+        "cells are not adjacent",
+        "no cell (3, 4)",
+        "door panel must reach the bottom of the wall",
+    ];
 
     #[test]
     fn cwe_err_every_geom_message_has_key() {

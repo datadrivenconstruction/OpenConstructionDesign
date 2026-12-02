@@ -119,31 +119,75 @@ pub enum GridForm {
     /// Spherical cap on a base circle of `radius` at `center`, `rise` at most the radius;
     /// `oculus` is the radius of the top ring (a grid cannot meet in the pole), 0 takes a
     /// tenth of the base radius.
-    Dome { center: V3, radius: f64, rise: f64, oculus: f64 },
+    Dome {
+        center: V3,
+        radius: f64,
+        rise: f64,
+        oculus: f64,
+    },
     /// Circular barrel vault: `a` to `b` is the level axis at the springing line, `span`
     /// across it, `rise` at the crown at most half the span.
     Vault { a: V3, b: V3, span: f64, rise: f64 },
     /// Saddle over an `lx` x `ly` rectangle centred on `center`, turned by `angle` (rad) about
     /// the vertical, corners at +-`rise`.
-    Hypar { center: V3, lx: f64, ly: f64, rise: f64, angle: f64 },
+    Hypar {
+        center: V3,
+        lx: f64,
+        ly: f64,
+        rise: f64,
+        angle: f64,
+    },
     /// Flat grid over a `w` x `h` rectangle from `corner`, turned by `angle` (rad).
-    Plane { corner: V3, w: f64, h: f64, angle: f64 },
+    Plane {
+        corner: V3,
+        w: f64,
+        h: f64,
+        angle: f64,
+    },
     /// Dish from its `vertex`: rim `radius`, `depth` to the rim plane, axis tilted by `tilt`
     /// (rad) toward the plan direction `azimuth` (rad); `hub` is the inner ring, 0 a tenth.
-    Paraboloid { vertex: V3, radius: f64, depth: f64, hub: f64, tilt: f64, azimuth: f64 },
+    Paraboloid {
+        vertex: V3,
+        radius: f64,
+        depth: f64,
+        hub: f64,
+        tilt: f64,
+        azimuth: f64,
+    },
 }
 
 impl GridForm {
     /// The analytic host; the message names the value that cannot make one.
     pub fn host(&self) -> Result<Host, Error> {
         match *self {
-            GridForm::Dome { center, radius, rise, oculus } => Host::dome(center, radius, rise, oculus),
+            GridForm::Dome {
+                center,
+                radius,
+                rise,
+                oculus,
+            } => Host::dome(center, radius, rise, oculus),
             GridForm::Vault { a, b, span, rise } => Host::vault(a, b, span, rise),
-            GridForm::Hypar { center, lx, ly, rise, angle } => Host::hypar_at(center, lx, ly, rise, angle),
-            GridForm::Plane { corner, w, h, angle } => Host::plane_at(corner, w, h, angle),
-            GridForm::Paraboloid { vertex, radius, depth, hub, tilt, azimuth } => {
-                Host::paraboloid(vertex, radius, depth, hub, tilt, azimuth)
-            }
+            GridForm::Hypar {
+                center,
+                lx,
+                ly,
+                rise,
+                angle,
+            } => Host::hypar_at(center, lx, ly, rise, angle),
+            GridForm::Plane {
+                corner,
+                w,
+                h,
+                angle,
+            } => Host::plane_at(corner, w, h, angle),
+            GridForm::Paraboloid {
+                vertex,
+                radius,
+                depth,
+                hub,
+                tilt,
+                azimuth,
+            } => Host::paraboloid(vertex, radius, depth, hub, tilt, azimuth),
         }
         .map_err(Error::Invalid)
     }
@@ -186,7 +230,9 @@ fn check(db: &Connection, s: &GridShellSpec) -> Result<(), Error> {
     if !(s.node_d.is_finite() && s.node_d >= 0.0) {
         return invalid("node diameter must be zero (sized) or positive".into());
     }
-    let lv: i64 = db.query_row("SELECT count(*) FROM level WHERE id=?1", [s.level], |r| r.get(0))?;
+    let lv: i64 = db.query_row("SELECT count(*) FROM level WHERE id=?1", [s.level], |r| {
+        r.get(0)
+    })?;
     if lv == 0 {
         return invalid(format!("no level {}", s.level));
     }
@@ -207,7 +253,8 @@ fn grid_of(s: &GridShellSpec) -> Result<Grid, Error> {
     Ok(g)
 }
 
-const SEL: &str = "SELECT id, level, kind, host, pattern, nu, nv, supports, mtype, edge_type, node_d \
+const SEL: &str =
+    "SELECT id, level, kind, host, pattern, nu, nv, supports, mtype, edge_type, node_d \
                    FROM gridshell";
 
 fn row(r: &rusqlite::Row) -> rusqlite::Result<(i64, Option<GridShellSpec>)> {
@@ -255,9 +302,8 @@ fn nodes_of(db: &Connection, id: i64) -> Result<Vec<GridShellNode>, Error> {
 }
 
 fn bars_of(db: &Connection, id: i64) -> Result<Vec<GBar>, Error> {
-    let mut st = db.prepare_cached(
-        "SELECT a, b, role, line FROM gridshell_bar WHERE shell=?1 ORDER BY idx",
-    )?;
+    let mut st = db
+        .prepare_cached("SELECT a, b, role, line FROM gridshell_bar WHERE shell=?1 ORDER BY idx")?;
     let rows = st.query_map([id], |r| {
         let role: String = r.get(2)?;
         let line: i64 = r.get(3)?;
@@ -277,7 +323,17 @@ fn write_node(db: &Connection, id: i64, i: usize, n: &GridShellNode) -> Result<(
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
     )?
     .execute(params![
-        id, i as i64, n.p.x, n.p.y, n.p.z, n.n.x, n.n.y, n.n.z, n.uv.0, n.uv.1, n.fixed as i64
+        id,
+        i as i64,
+        n.p.x,
+        n.p.y,
+        n.p.z,
+        n.n.x,
+        n.n.y,
+        n.n.z,
+        n.uv.0,
+        n.uv.1,
+        n.fixed as i64
     ])?;
     Ok(())
 }
@@ -318,7 +374,14 @@ fn insert(db: &Connection, s: &GridShellSpec, g: &Grid) -> Result<i64, Error> {
     )?;
     for (k, b) in g.bars.iter().enumerate() {
         let line = if b.line == NO_LINE { -1 } else { b.line as i64 };
-        st.execute(params![id, k as i64, b.a as i64, b.b as i64, b.role.key(), line])?;
+        st.execute(params![
+            id,
+            k as i64,
+            b.a as i64,
+            b.b as i64,
+            b.role.key(),
+            line
+        ])?;
     }
     Ok(id)
 }
@@ -331,7 +394,11 @@ fn stored_grid(db: &Connection, id: i64, dz: f64) -> Result<(GridShellSpec, Grid
     let fresh = generate(&s.host, s.pattern, s.nu, s.nv, s.supports).map_err(Error::Invalid)?;
     let same = fresh.nodes.len() == nodes.len()
         && fresh.bars.len() == bars.len()
-        && fresh.bars.iter().zip(&bars).all(|(x, y)| x.a == y.a && x.b == y.b);
+        && fresh
+            .bars
+            .iter()
+            .zip(&bars)
+            .all(|(x, y)| x.a == y.a && x.b == y.b);
     let g = Grid {
         nodes: nodes
             .iter()
@@ -402,7 +469,13 @@ impl Model {
 
     /// Moves node `idx` to `p` (z from the level); `snap` puts it on the host at the closest
     /// point and takes the host normal there. Only the members at the node follow.
-    pub fn move_gridshell_node(&mut self, id: i64, idx: usize, p: V3, snap: bool) -> Result<(), Error> {
+    pub fn move_gridshell_node(
+        &mut self,
+        id: i64,
+        idx: usize,
+        p: V3,
+        snap: bool,
+    ) -> Result<(), Error> {
         if !(p.x.is_finite() && p.y.is_finite() && p.z.is_finite()) {
             return invalid("node position must be finite".into());
         }
@@ -535,7 +608,9 @@ impl Model {
                 .iter()
                 .map(|b| (g.nodes[b.b as usize].p - g.nodes[b.a as usize].p).len())
                 .sum(),
-            max_twist: (0..g.bars.len()).map(|k| g.bar_twist(k)).fold(0.0, f64::max),
+            max_twist: (0..g.bars.len())
+                .map(|k| g.bar_twist(k))
+                .fold(0.0, f64::max),
             clashes: built.iter().flat_map(|p| p.warn.iter().cloned()).collect(),
         })
     }
@@ -657,12 +732,23 @@ fn place(m: &ddc_geom::mesh::Mesh, at: &dyn Fn(V3) -> V3) -> ddc_geom::mesh::Mes
     o
 }
 
-fn build_one(db: &Connection, id: i64, s: &GridShellSpec, g: &Grid, _elev: f64) -> Result<Vec<Part>, Error> {
+fn build_one(
+    db: &Connection,
+    id: i64,
+    s: &GridShellSpec,
+    g: &Grid,
+    _elev: f64,
+) -> Result<Vec<Part>, Error> {
     build_counted(db, id, s, g).map(|r| r.0)
 }
 
 /// [`build_one`] and the number of node details it built from scratch.
-fn build_counted(db: &Connection, id: i64, s: &GridShellSpec, g: &Grid) -> Result<(Vec<Part>, usize), Error> {
+fn build_counted(
+    db: &Connection,
+    id: i64,
+    s: &GridShellSpec,
+    g: &Grid,
+) -> Result<(Vec<Part>, usize), Error> {
     let (Some((msh, mmat)), edge) = (shape_of(db, s.member_type)?, s.edge_type) else {
         return Ok((vec![], 0));
     };
@@ -712,7 +798,12 @@ fn build_counted(db: &Connection, id: i64, s: &GridShellSpec, g: &Grid) -> Resul
                     let (a, c) = (loc(g.nodes[b.a as usize].p), loc(g.nodes[b.b as usize].p));
                     let up = dir(g.bar_up(k as usize));
                     key.push((b.role == BarRole::Edge) as i64);
-                    key.extend([a, c, up].iter().flat_map(|q| [q.x, q.y, q.z]).map(|x| (x * 1e6).round() as i64));
+                    key.extend(
+                        [a, c, up]
+                            .iter()
+                            .flat_map(|q| [q.x, q.y, q.z])
+                            .map(|x| (x * 1e6).round() as i64),
+                    );
                     line_member(sec(b).0, a, c, up)
                 })
                 .collect();
@@ -738,11 +829,14 @@ fn build_counted(db: &Connection, id: i64, s: &GridShellSpec, g: &Grid) -> Resul
                                 area: meshes.iter().map(mesh_area).sum(),
                                 meshes,
                                 volume,
-                                trims: conn.trims.iter().map(|t| (t.member, t.end == End::Start, t.setback)).collect(),
-                                material: conn
-                                    .parts
-                                    .first()
-                                    .map_or(mmat.clone(), |q| q.material.split(';').next().unwrap_or("").to_string()),
+                                trims: conn
+                                    .trims
+                                    .iter()
+                                    .map(|t| (t.member, t.end == End::Start, t.setback))
+                                    .collect(),
+                                material: conn.parts.first().map_or(mmat.clone(), |q| {
+                                    q.material.split(';').next().unwrap_or("").to_string()
+                                }),
                             })
                         }
                         Err(e) => Err(e.0),
@@ -807,7 +901,10 @@ fn build_counted(db: &Connection, id: i64, s: &GridShellSpec, g: &Grid) -> Resul
         // members end on the ball: their sleeves must not overlap on it
         GridKind::Diagrid => (s.node_d, bar_r.clone()),
         // laths and cables run on through the clamp: only node spacing counts
-        _ => (if s.node_d > 0.0 { s.node_d } else { 2.5 * rmax }, vec![0.0; nb]),
+        _ => (
+            if s.node_d > 0.0 { s.node_d } else { 2.5 * rmax },
+            vec![0.0; nb],
+        ),
     };
     for c in g.clashes(clash_d, &sleeve_r, NODE_GAP) {
         warn[c.node as usize].push(c.text);
@@ -841,7 +938,9 @@ fn build_counted(db: &Connection, id: i64, s: &GridShellSpec, g: &Grid) -> Resul
                         out.push(hull_part(p, vec![mesh]));
                         continue;
                     }
-                    warn[b.a as usize].push(format!("lath {k} could not be swept along its curve; built straight"));
+                    warn[b.a as usize].push(format!(
+                        "lath {k} could not be swept along its curve; built straight"
+                    ));
                 }
                 Err(e) => warn[b.a as usize].push(format!("lath {k}: {e}; built straight")),
             }

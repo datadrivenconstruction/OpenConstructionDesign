@@ -86,7 +86,10 @@ impl std::fmt::Display for Date {
 /// Value of the `dates` property -> (start, end); wrong shape or non-calendar dates give `None`.
 pub fn parse_dates(text: &str) -> Option<(Date, Date)> {
     let v: serde_json::Value = serde_json::from_str(text).ok()?;
-    let (a, b) = (Date::parse(v.get("start")?.as_str()?)?, Date::parse(v.get("end")?.as_str()?)?);
+    let (a, b) = (
+        Date::parse(v.get("start")?.as_str()?)?,
+        Date::parse(v.get("end")?.as_str()?)?,
+    );
     (a <= b).then_some((a, b))
 }
 
@@ -146,7 +149,16 @@ mod tests {
     #[test]
     fn dates_parse_strictly_and_count_days() {
         assert_eq!(Date::parse("2025-03-09"), Some(d(2025, 3, 9)));
-        for bad in ["2025-02-30", "2025-13-01", "2025-3-9", "25-03-09", "2025/03/09", "", "2025-03-09x", "2025-00-10"] {
+        for bad in [
+            "2025-02-30",
+            "2025-13-01",
+            "2025-3-9",
+            "25-03-09",
+            "2025/03/09",
+            "",
+            "2025-03-09x",
+            "2025-00-10",
+        ] {
             assert_eq!(Date::parse(bad), None, "{bad}");
         }
         assert!(Date::parse("2024-02-29").is_some());
@@ -193,7 +205,10 @@ mod tests {
 
     #[test]
     fn spoiled_value_reads_as_none() {
-        assert_eq!(parse_dates(r#"{"start":"2025-01-02","end":"2025-01-01"}"#), None);
+        assert_eq!(
+            parse_dates(r#"{"start":"2025-01-02","end":"2025-01-01"}"#),
+            None
+        );
         assert_eq!(parse_dates(r#"{"start":"2025-01-02"}"#), None);
         assert_eq!(parse_dates("nope"), None);
         assert_eq!(

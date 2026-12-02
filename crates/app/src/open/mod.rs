@@ -69,8 +69,8 @@ pub enum Outcome {
 }
 
 const ALL: [&str; 15] = [
-    "ddc", "ifc", "ifczip", "rvt", "rfa", "glb", "gltf", "step", "stp", "stl", "obj", "dwg",
-    "dxf", "pdf", "xlsx",
+    "ddc", "ifc", "ifczip", "rvt", "rfa", "glb", "gltf", "step", "stp", "stl", "obj", "dwg", "dxf",
+    "pdf", "xlsx",
 ];
 const MESHES: [&str; 6] = ddc_io::meshx::READ_EXTS;
 const MODELS: [&str; 4] = ["ifc", "ifczip", "rvt", "rfa"];
@@ -233,7 +233,10 @@ fn run(app: &mut EditorApp, plan: Plan) -> Outcome {
         let dropped = gate::enqueue(&mut app.open.queue, steps);
         if dropped > 0 {
             let d = dropped.to_string();
-            let msg = app.sh.cat.tf("import_queue.queue_full", &[("n", d.as_str())]);
+            let msg = app
+                .sh
+                .cat
+                .tf("import_queue.queue_full", &[("n", d.as_str())]);
             toast(app, Level::Warning, msg);
         } else {
             let k = n.to_string();
@@ -362,7 +365,10 @@ fn open_new(app: &mut EditorApp, path: PathBuf) -> bool {
 /// builds a new one from the file as it is now.
 fn offer_again(app: &mut EditorApp, file: &Path) {
     let name = name_of(file);
-    let text = app.sh.cat.tf("import_queue.changed", &[("name", name.as_str())]);
+    let text = app
+        .sh
+        .cat
+        .tf("import_queue.changed", &[("name", name.as_str())]);
     let action = app.sh.cat.t("import_queue.import_again");
     app.open.changed = Some(file.to_path_buf());
     app.sh
@@ -380,7 +386,10 @@ pub fn h_import_again(app: &mut EditorApp) {
 fn open_known(app: &mut EditorApp, p: PathBuf) {
     let name = name_of(&p);
     if app.ed.project.path().is_some_and(|c| c == p.as_path()) {
-        let msg = app.sh.cat.tf("open_guard.already_open", &[("name", name.as_str())]);
+        let msg = app
+            .sh
+            .cat
+            .tf("open_guard.already_open", &[("name", name.as_str())]);
         toast(app, Level::Info, msg);
         return;
     }
@@ -567,7 +576,10 @@ pub fn first_save_target(app: &EditorApp) -> Option<PathBuf> {
 /// Toast after the save began: the place, and the way to change it.
 pub fn saved_as_notice(app: &mut EditorApp, target: &Path) {
     let name = name_of(target);
-    let text = app.sh.cat.tf("open_file.saved_as", &[("name", name.as_str())]);
+    let text = app
+        .sh
+        .cat
+        .tf("open_file.saved_as", &[("name", name.as_str())]);
     let action = app.sh.cat.t("open_file.change_location");
     app.sh
         .toasts
@@ -625,7 +637,10 @@ fn poll_assoc(app: &mut EditorApp) {
             }
         }
         Some(Err(e)) => {
-            let msg = app.sh.cat.tf("open_file.assoc.failed", &[("err", e.as_str())]);
+            let msg = app
+                .sh
+                .cat
+                .tf("open_file.assoc.failed", &[("err", e.as_str())]);
             toast(app, Level::Warning, msg);
         }
         None => {}
@@ -704,7 +719,11 @@ mod tests {
     }
 
     fn start_app() -> EditorApp {
-        let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let mut a = EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            "test".into(),
+        );
         a.chrome.start.open = true;
         a
     }
@@ -733,8 +752,14 @@ mod tests {
         let mut a = start_app();
         let plan = Plan {
             steps: vec![
-                Step { path: PathBuf::from("part.rfa"), act: Act::OpenNew },
-                Step { path: PathBuf::from("zz_none.ifc"), act: Act::Add },
+                Step {
+                    path: PathBuf::from("part.rfa"),
+                    act: Act::OpenNew,
+                },
+                Step {
+                    path: PathBuf::from("zz_none.ifc"),
+                    act: Act::Add,
+                },
             ],
             ..Plan::default()
         };

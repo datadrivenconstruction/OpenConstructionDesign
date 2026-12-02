@@ -450,9 +450,13 @@ mod tests {
         assert!((via.pos - v3(2.0, 1.0, 1.5)).len() < 1e-12, "{:?}", via.pos);
         assert_eq!(Handle::from_code(via.handle.code()), Some(via.handle));
         let n = apply_at(&s, via, v3(2.0, 1.5, 2.0), 0.5).unwrap();
-        let Form::Sweep { path, .. } = &n.form else { panic!() };
+        let Form::Sweep { path, .. } = &n.form else {
+            panic!()
+        };
         let sm = path.smooth.as_ref().unwrap();
-        assert!(matches!(sm.segs[0], Seg::Arc { via, .. } if (via - v3(2.0, 1.5, 0.5)).len() < 1e-12));
+        assert!(
+            matches!(sm.segs[0], Seg::Arc { via, .. } if (via - v3(2.0, 1.5, 0.5)).len() < 1e-12)
+        );
         assert!(apply_at(&s, via, v3(f64::NAN, 0.0, 0.0), 0.5).is_none());
     }
 

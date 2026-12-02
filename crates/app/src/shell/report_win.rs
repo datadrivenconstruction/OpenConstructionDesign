@@ -5,9 +5,9 @@
 //! only on an explicit tick, user paths are masked unless ticked; nothing is ever sent.
 //! A crash of the previous run is announced once at the next start.
 
+use crate::ai::ui::kit::Button;
 use crate::shell::EditorApp;
 use crate::ui_kit::{self as kit, DialogSize};
-use crate::ai::ui::kit::Button;
 use ddc_ui::notify::Level;
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::checkbox;
@@ -98,7 +98,17 @@ pub fn scrub_paths(text: &str) -> String {
 const KEY_MASK: &str = "<key>";
 const SECRET_NAMES: [&str; 6] = ["api_key", "apikey", "token", "secret", "password", "passwd"];
 const SECRET_PREFIXES: [&str; 11] = [
-    "sk-", "sk_", "pk-", "ghp_", "gho_", "github_pat_", "xoxb-", "xoxp-", "AIza", "AKIA", "hf_",
+    "sk-",
+    "sk_",
+    "pk-",
+    "ghp_",
+    "gho_",
+    "github_pat_",
+    "xoxb-",
+    "xoxp-",
+    "AIza",
+    "AKIA",
+    "hf_",
 ];
 
 fn trim_punct(w: &str) -> &str {
@@ -114,7 +124,8 @@ fn looks_secret(word: &str) -> bool {
         return true;
     }
     w.len() >= 32
-        && w.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        && w.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
         && w.chars().any(|c| c.is_ascii_digit())
         && w.chars().any(|c| c.is_ascii_alphabetic())
 }
@@ -171,7 +182,11 @@ fn scrub_line(line: &str) -> String {
 /// bearer tokens and `name=value` secrets.
 pub fn scrub_secrets(text: &str) -> String {
     let known = ddc_ai::secret::scrub_known(text);
-    known.split('\n').map(scrub_line).collect::<Vec<_>>().join("\n")
+    known
+        .split('\n')
+        .map(scrub_line)
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Keys and tokens never leave in a report (no option keeps them); paths only on request.
@@ -202,14 +217,22 @@ pub fn attach_files(form: &Form, shot_ready: bool, crash: bool) -> Vec<&'static 
 /// Label of the model option; the size is shown when the project file is known.
 pub fn attach_label(c: &Catalog, size: Option<u64>) -> String {
     match size {
-        Some(b) => c.tf("update_check.rep.model.sized", &[("size", size_text(c, b).as_str())]),
+        Some(b) => c.tf(
+            "update_check.rep.model.sized",
+            &[("size", size_text(c, b).as_str())],
+        ),
         None => c.t("update_check.rep.model"),
     }
 }
 
 /// File size in the catalog's units and decimal mark: "12.4 MB" (English) or the Russian form with a decimal comma.
 pub fn size_text(c: &Catalog, bytes: u64) -> String {
-    const U: [&str; 4] = ["update_check.unit.b", "update_check.unit.kb", "update_check.unit.mb", "update_check.unit.gb"];
+    const U: [&str; 4] = [
+        "update_check.unit.b",
+        "update_check.unit.kb",
+        "update_check.unit.mb",
+        "update_check.unit.gb",
+    ];
     let mut v = bytes as f64;
     let mut i = 0;
     while v >= 1024.0 && i + 1 < U.len() {
@@ -605,9 +628,33 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
         .show(ctx, |ui| {
             let missing = *tried && !form.ready();
             let err = c.t("update_check.rep.what.err");
-            field(ui, th, &c.t("report.what"), true, missing.then_some(err.as_str()), &mut form.what, 4);
-            field(ui, th, &c.t("report.expected"), false, None, &mut form.expected, 2);
-            field(ui, th, &c.t("report.steps"), false, None, &mut form.steps, 3);
+            field(
+                ui,
+                th,
+                &c.t("report.what"),
+                true,
+                missing.then_some(err.as_str()),
+                &mut form.what,
+                4,
+            );
+            field(
+                ui,
+                th,
+                &c.t("report.expected"),
+                false,
+                None,
+                &mut form.expected,
+                2,
+            );
+            field(
+                ui,
+                th,
+                &c.t("report.steps"),
+                false,
+                None,
+                &mut form.steps,
+                3,
+            );
 
             section(ui, th, &c.t("update_check.rep.attached"));
             for name in attach_files(form, shot.is_some(), crash.is_some()) {
@@ -616,10 +663,28 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
             ui.add_space(space::SM);
             section(ui, th, &c.t("update_check.rep.options"));
             ui.add_enabled_ui(shot.is_some(), |ui| {
-                option(ui, th, &mut form.with_shot, &c.t("report.opt.shot"), &c.t("update_check.rep.shot.note"));
+                option(
+                    ui,
+                    th,
+                    &mut form.with_shot,
+                    &c.t("report.opt.shot"),
+                    &c.t("update_check.rep.shot.note"),
+                );
             });
-            option(ui, th, &mut form.with_model, &attach_label(c, *model_size), &c.t("report.opt.model.note"));
-            option(ui, th, &mut form.with_paths, &c.t("report.opt.paths"), &c.t("update_check.rep.paths.note"));
+            option(
+                ui,
+                th,
+                &mut form.with_model,
+                &attach_label(c, *model_size),
+                &c.t("report.opt.model.note"),
+            );
+            option(
+                ui,
+                th,
+                &mut form.with_paths,
+                &c.t("report.opt.paths"),
+                &c.t("update_check.rep.paths.note"),
+            );
             caption(ui, th, &c.t("update_check.rep.keys.note"));
 
             ui.add_space(space::SM);
@@ -787,7 +852,13 @@ mod tests {
     #[test]
     fn bundle_excludes_model_by_default() {
         let f = filled();
-        let b = build(&f, &Facts::default(), None, Some(b"png"), Some(vec![1, 2, 3]));
+        let b = build(
+            &f,
+            &Facts::default(),
+            None,
+            Some(b"png"),
+            Some(vec![1, 2, 3]),
+        );
         assert!(b.has("report.txt") && b.has("window.png"));
         assert!(!b.has("model.ddc"));
         let on = Form {
@@ -854,15 +925,24 @@ mod tests {
     }
 
     fn cats() -> [Catalog; 2] {
-        [Catalog::new(ddc_ui::Lang::En), Catalog::new(ddc_ui::Lang::Ru)]
+        [
+            Catalog::new(ddc_ui::Lang::En),
+            Catalog::new(ddc_ui::Lang::Ru),
+        ]
     }
 
     #[test]
     fn attachment_defaults_are_private() {
         let f = Form::default();
         assert!(f.with_shot && !f.with_model && !f.with_paths);
-        assert_eq!(attach_files(&f, true, false), vec!["report.txt", "window.png"]);
-        assert_eq!(attach_files(&f, false, true), vec!["report.txt", "crash.txt"]);
+        assert_eq!(
+            attach_files(&f, true, false),
+            vec!["report.txt", "window.png"]
+        );
+        assert_eq!(
+            attach_files(&f, false, true),
+            vec!["report.txt", "crash.txt"]
+        );
     }
 
     #[test]
@@ -872,12 +952,19 @@ mod tests {
         assert_eq!(attach_files(&f, true, false).last(), Some(&"model.ddc"));
         f.with_model = false;
         f.with_shot = false;
-        assert_eq!(attach_files(&f, true, true), vec!["report.txt", "crash.txt"]);
+        assert_eq!(
+            attach_files(&f, true, true),
+            vec!["report.txt", "crash.txt"]
+        );
     }
 
     #[test]
     fn attachment_list_matches_the_bundle() {
-        for (model, shot, crash) in [(false, true, false), (true, true, true), (true, false, true)] {
+        for (model, shot, crash) in [
+            (false, true, false),
+            (true, true, true),
+            (true, false, true),
+        ] {
             let f = Form {
                 with_model: model,
                 with_shot: shot,
@@ -912,7 +999,13 @@ mod tests {
             ..Form::default()
         };
         let t = report_text(&f, &Facts::default(), None);
-        for leak in ["sk-abcdef", "Ivan", "abcdefgh1234", "ghp_0123", "0123456789abcdef0123"] {
+        for leak in [
+            "sk-abcdef",
+            "Ivan",
+            "abcdefgh1234",
+            "ghp_0123",
+            "0123456789abcdef0123",
+        ] {
             assert!(!t.contains(leak), "leaked {leak}");
         }
         assert!(t.contains("<key>") && t.contains("<user>"));
@@ -935,7 +1028,10 @@ mod tests {
 
     #[test]
     fn a_dotted_token_after_a_glued_scheme_is_masked() {
-        for line in ["Authorization:Bearer aa.bb.cc", "Authorization: Bearer aa.bb.cc"] {
+        for line in [
+            "Authorization:Bearer aa.bb.cc",
+            "Authorization: Bearer aa.bb.cc",
+        ] {
             let out = scrub_secrets(line);
             assert!(!out.contains("aa.bb") && !out.contains("Bearer"), "{out}");
         }

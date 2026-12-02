@@ -79,7 +79,11 @@ fn required(f: &Family, part: &str) -> bool {
             && !s.alt
             && !matches!(
                 s.shape,
-                Shape::Mesh { .. } | Shape::Plant { organ: Organ::Shade | Organ::Light | Organ::Streak, .. }
+                Shape::Mesh { .. }
+                    | Shape::Plant {
+                        organ: Organ::Shade | Organ::Light | Organ::Streak,
+                        ..
+                    }
             )
     })
 }
@@ -117,7 +121,10 @@ fn every_family_builds_across_its_declared_ranges() {
                 continue;
             }
             for v in trial_values(&f, &p.name, p.kind, &mut rng) {
-                trials.push((format!("{}={v}", p.name), vec![(p.name.clone(), Value::Num(v))]));
+                trials.push((
+                    format!("{}={v}", p.name),
+                    vec![(p.name.clone(), Value::Num(v))],
+                ));
             }
         }
         for (what, values) in &trials {
@@ -130,7 +137,12 @@ fn every_family_builds_across_its_declared_ranges() {
         }
     }
     assert!(n >= 100, "{n} families");
-    assert!(fails.is_empty(), "{} of {runs} builds fail:\n{}", fails.len(), fails.join("\n"));
+    assert!(
+        fails.is_empty(),
+        "{} of {runs} builds fail:\n{}",
+        fails.len(),
+        fails.join("\n")
+    );
 }
 
 /// Shade and streak are tone skins: a leafy broadleaf tree builds them at medium and fine
@@ -141,7 +153,11 @@ fn tree_shade_and_streak_build_as_skins() {
     for lod in [Lod::Medium, Lod::Fine] {
         let b = build(&f, &[], lod).unwrap_or_else(|e| panic!("{lod:?}: {e}"));
         for organ in ["Shade", "Streak"] {
-            let p = b.parts.iter().find(|p| p.name == organ).unwrap_or_else(|| panic!("{organ}"));
+            let p = b
+                .parts
+                .iter()
+                .find(|p| p.name == organ)
+                .unwrap_or_else(|| panic!("{organ}"));
             assert!(p.visible && p.volume == 0.0, "{organ} {lod:?}: {p:?}");
         }
         let wood = b.parts.iter().find(|p| p.name == "Stem").unwrap();
@@ -160,7 +176,11 @@ fn lift_car_front_returns_survive_a_full_width_door() {
         for side in ["FrontL", "FrontR"] {
             let p = b.parts.iter().find(|p| p.name == side).unwrap();
             // Wall 40mm x Wall 40mm x (2200 - 80 - 40)mm
-            assert!((p.volume - 0.04 * 0.04 * 2.08).abs() < 1e-9, "{side} DoorW {door}: {}", p.volume);
+            assert!(
+                (p.volume - 0.04 * 0.04 * 2.08).abs() < 1e-9,
+                "{side} DoorW {door}: {}",
+                p.volume
+            );
         }
     }
     // a normal door keeps the panels it always had

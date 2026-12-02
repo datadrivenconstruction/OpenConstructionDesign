@@ -37,8 +37,10 @@ fn categories(db: &Connection, kind: &str, id: i64) -> Result<Vec<&'static str>,
             )
             .optional()?
         } else {
-            db.query_row(&format!("SELECT 1 FROM {kind} WHERE id=?1"), [id], |r| r.get(0))
-                .optional()?
+            db.query_row(&format!("SELECT 1 FROM {kind} WHERE id=?1"), [id], |r| {
+                r.get(0)
+            })
+            .optional()?
         };
         if ok.is_some() {
             out.push(cat);
@@ -155,7 +157,11 @@ impl Target {
             return Ok(None);
         };
         let t: Option<i64> = db
-            .query_row(&format!("SELECT {col} FROM {kind} WHERE id=?1"), [id], |r| r.get(0))
+            .query_row(
+                &format!("SELECT {col} FROM {kind} WHERE id=?1"),
+                [id],
+                |r| r.get(0),
+            )
             .optional()?;
         Ok(t.map(|t| (pid, tt.to_string(), t)))
     }
@@ -314,7 +320,10 @@ pub(super) fn merge(
         if let Some(s) = t.slot(db, pid, kind, id)? {
             if ddc_model::source::uparam_locked(db, &s)? {
                 if mine != t.theirs() {
-                    merge.stats.locked.push((kind.to_string(), id, t.name.clone()));
+                    merge
+                        .stats
+                        .locked
+                        .push((kind.to_string(), id, t.name.clone()));
                 }
                 return Ok(true);
             }

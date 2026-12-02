@@ -30,8 +30,9 @@ pub fn text(lang: &str, key: &str) -> String {
 
 /// [`text`] with `{name}` placeholders filled.
 pub fn text_with(lang: &str, key: &str, args: &[(&str, &str)]) -> String {
-    args.iter()
-        .fold(text(lang, key), |s, (k, v)| s.replace(&format!("{{{k}}}"), v))
+    args.iter().fold(text(lang, key), |s, (k, v)| {
+        s.replace(&format!("{{{k}}}"), v)
+    })
 }
 
 /// The language a model's documents are written in: its stored locale, else `fallback`.
@@ -53,7 +54,10 @@ mod tests {
         assert!(!en.is_empty());
         for (l, t) in tables() {
             for k in t.keys() {
-                assert!(en.contains_key(k), "{l}: {k} absent from the English source");
+                assert!(
+                    en.contains_key(k),
+                    "{l}: {k} absent from the English source"
+                );
             }
         }
         for k in en.keys() {

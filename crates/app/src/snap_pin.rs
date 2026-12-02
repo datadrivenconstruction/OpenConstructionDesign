@@ -55,10 +55,13 @@ pub const fn pin_kind(k: SnapKind) -> Option<ConstraintKind> {
 }
 
 fn wall_ref(hit: &SnapHit) -> Option<i64> {
-    hit.refs.iter().flatten().find_map(|r| match (r.target, r.feat) {
-        (Target::Wall(id), Feat::Axis | Feat::Line) => Some(id),
-        _ => None,
-    })
+    hit.refs
+        .iter()
+        .flatten()
+        .find_map(|r| match (r.target, r.feat) {
+            (Target::Wall(id), Feat::Axis | Feat::Line) => Some(id),
+            _ => None,
+        })
 }
 
 /// The rule for pinning `hit` of the wall `new` being placed; `None` when the hit has no pin.
@@ -120,17 +123,36 @@ impl Editor {
         let (Some(mut hit), Some(t)) = (self.tool.pin_armed.take(), self.current_type()) else {
             return self.commit_walls(segs);
         };
-        hit.refs = self.snap_refs(&Snap { p: hit.xy(), kind: hit.kind }, None);
+        hit.refs = self.snap_refs(
+            &Snap {
+                p: hit.xy(),
+                kind: hit.kind,
+            },
+            None,
+        );
         let (level, height, wall_type) = (self.level, self.height, t.id);
         let specs: Vec<ddc_model::WallSpec> = segs
             .iter()
-            .map(|(a, b)| ddc_model::WallSpec { a: (a.x, a.y), b: (b.x, b.y), level, base_offset: 0.0, height, wall_type, offset0: None })
+            .map(|(a, b)| ddc_model::WallSpec {
+                a: (a.x, a.y),
+                b: (b.x, b.y),
+                level,
+                base_offset: 0.0,
+                height,
+                wall_type,
+                offset0: None,
+            })
             .collect();
         let make = move |m: &mut ddc_model::Model| {
             let ids = m.add_walls(&specs)?;
-            ids.last().copied().ok_or_else(|| Error::Invalid("no walls".into()))
+            ids.last()
+                .copied()
+                .ok_or_else(|| Error::Invalid("no walls".into()))
         };
-        let cx = |m: &ddc_model::Model, id: i64| PinCtx { grid: crate::constraints_ui::near_grid(m, id), ..Default::default() };
+        let cx = |m: &ddc_model::Model, id: i64| PinCtx {
+            grid: crate::constraints_ui::near_grid(m, id),
+            ..Default::default()
+        };
         self.status = Some(match self.run_pinned(make, Some(hit), cx) {
             Ok(()) => crate::tr("edst.walls_added", &[("n", &segs.len().to_string())]),
             Err(e) => crate::constraints_ui::report(&e),
@@ -198,16 +220,44 @@ mod tests {
         // every kind has its own bit (angles and aligns share theirs)
         assert_eq!(bits.count_ones(), 22);
         // corners, midpoints and crossings never pin: the rules only know walls, axes, levels
-        for k in [SnapKind::Endpoint, SnapKind::Midpoint, SnapKind::Intersection, SnapKind::Free] {
-            assert!(pin_rule(&SnapHit::bare(Snap { p: v2(0.0, 0.0), kind: k }), 1, &PinCtx::default()).is_none());
+        for k in [
+            SnapKind::Endpoint,
+            SnapKind::Midpoint,
+            SnapKind::Intersection,
+            SnapKind::Free,
+        ] {
+            assert!(pin_rule(
+                &SnapHit::bare(Snap {
+                    p: v2(0.0, 0.0),
+                    kind: k
+                }),
+                1,
+                &PinCtx::default()
+            )
+            .is_none());
         }
     }
 
     #[test]
     fn rules_name_the_right_walls() {
-        let hit = |kind, refs| SnapHit { kind, p: ddc_geom::v3(0.0, 0.0, 0.0), refs };
-        let on_wall = [Some(SnapRef { target: Target::Wall(7), feat: Feat::Axis }), None];
-        let cx = PinCtx { grid: Some(3), host: Some(9), chain: vec![4, 5], typed: Some(1.2) };
+        let hit = |kind, refs| SnapHit {
+            kind,
+            p: ddc_geom::v3(0.0, 0.0, 0.0),
+            refs,
+        };
+        let on_wall = [
+            Some(SnapRef {
+                target: Target::Wall(7),
+                feat: Feat::Axis,
+            }),
+            None,
+        ];
+        let cx = PinCtx {
+            grid: Some(3),
+            host: Some(9),
+            chain: vec![4, 5],
+            typed: Some(1.2),
+        };
         let r = pin_rule(&hit(SnapKind::GridAxis, [None, None]), 11, &cx).unwrap();
         assert_eq!((r.kind, r.walls), (ConstraintKind::AlignGrid, vec![11, 3]));
         let r = pin_rule(&hit(SnapKind::WallAxis, on_wall), 11, &cx).unwrap();
@@ -217,10 +267,18 @@ mod tests {
         let r = pin_rule(&hit(SnapKind::EqualStep, [None, None]), 11, &cx).unwrap();
         assert_eq!((r.kind, r.walls), (ConstraintKind::Equal, vec![4, 5, 11]));
         let r = pin_rule(&hit(SnapKind::Tracking(Guide::X), [None, None]), 11, &cx).unwrap();
-        assert_eq!((r.kind, r.walls, r.value), (ConstraintKind::LockDistGrid, vec![11, 3], Some(1.2)));
+        assert_eq!(
+            (r.kind, r.walls, r.value),
+            (ConstraintKind::LockDistGrid, vec![11, 3], Some(1.2))
+        );
         // a hit without the wall or grid it names pins nothing
         assert!(pin_rule(&hit(SnapKind::WallAxis, [None, None]), 11, &cx).is_none());
-        assert!(pin_rule(&hit(SnapKind::GridAxis, [None, None]), 11, &PinCtx::default()).is_none());
+        assert!(pin_rule(
+            &hit(SnapKind::GridAxis, [None, None]),
+            11,
+            &PinCtx::default()
+        )
+        .is_none());
     }
 
     /// Pin a wall to grid "A", then move the axis: the wall follows through the solver.
@@ -229,17 +287,40 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         crate::modify_tools::tests::walls(&mut ed, &[((6.0, 0.0), (6.0, 5.0))]);
         let wall = ed.walls[0].id;
-        let g = ed.model.add_grid(&ddc_model::GridSpec::line("A", (6.0, -2.0), (6.0, 7.0))).unwrap();
-        let hit = SnapHit::bare(Snap { p: v2(6.0, 2.0), kind: SnapKind::GridAxis });
-        let cx = PinCtx { grid: Some(g), ..Default::default() };
+        let g = ed
+            .model
+            .add_grid(&ddc_model::GridSpec::line("A", (6.0, -2.0), (6.0, 7.0)))
+            .unwrap();
+        let hit = SnapHit::bare(Snap {
+            p: v2(6.0, 2.0),
+            kind: SnapKind::GridAxis,
+        });
+        let cx = PinCtx {
+            grid: Some(g),
+            ..Default::default()
+        };
         let id = ed.pin_snap(&hit, wall, &cx).unwrap().expect("pinned");
-        assert!(ed.model.constraints().unwrap().iter().any(|c| c.0 == id && c.1.kind == ConstraintKind::AlignGrid));
-        ed.model.update_grid(g, &ddc_model::GridSpec::line("A", (6.5, -2.0), (6.5, 7.0))).unwrap();
+        assert!(ed
+            .model
+            .constraints()
+            .unwrap()
+            .iter()
+            .any(|c| c.0 == id && c.1.kind == ConstraintKind::AlignGrid));
+        ed.model
+            .update_grid(g, &ddc_model::GridSpec::line("A", (6.5, -2.0), (6.5, 7.0)))
+            .unwrap();
         ed.reload().unwrap();
         let w = &ed.walls[0];
-        assert!((w.a.x - 6.5).abs() < 1e-9 && (w.b.x - 6.5).abs() < 1e-9, "{:?}", (w.a, w.b));
+        assert!(
+            (w.a.x - 6.5).abs() < 1e-9 && (w.b.x - 6.5).abs() < 1e-9,
+            "{:?}",
+            (w.a, w.b)
+        );
         // a hit without a pin writes nothing
-        let mid = SnapHit::bare(Snap { p: v2(6.5, 2.5), kind: SnapKind::Midpoint });
+        let mid = SnapHit::bare(Snap {
+            p: v2(6.5, 2.5),
+            kind: SnapKind::Midpoint,
+        });
         assert_eq!(ed.pin_snap(&mid, wall, &cx).unwrap(), None);
     }
 
@@ -248,13 +329,39 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         let ty = ed.current_type().expect("type").id;
         let level = ed.level;
-        let g = ed.model.add_grid(&ddc_model::GridSpec::line("A", (6.0, -2.0), (6.0, 7.0))).unwrap();
-        let hit = SnapHit::bare(Snap { p: v2(6.0, 2.0), kind: SnapKind::GridAxis });
+        let g = ed
+            .model
+            .add_grid(&ddc_model::GridSpec::line("A", (6.0, -2.0), (6.0, 7.0)))
+            .unwrap();
+        let hit = SnapHit::bare(Snap {
+            p: v2(6.0, 2.0),
+            kind: SnapKind::GridAxis,
+        });
         let make = move |m: &mut ddc_model::Model| {
-            m.add_wall(&ddc_model::WallSpec { a: (6.0, 0.0), b: (6.0, 5.0), level, base_offset: 0.0, height: 3.0, wall_type: ty, offset0: None })
+            m.add_wall(&ddc_model::WallSpec {
+                a: (6.0, 0.0),
+                b: (6.0, 5.0),
+                level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: ty,
+                offset0: None,
+            })
         };
-        ed.run_pinned(make, Some(hit), move |_, _| PinCtx { grid: Some(g), ..Default::default() }).unwrap();
-        let rows = |ed: &Editor| (ed.model.constraints().unwrap().len(), ed.model.sql().query_row("SELECT COUNT(*) FROM wall", [], |r| r.get::<_, i64>(0)).unwrap());
+        ed.run_pinned(make, Some(hit), move |_, _| PinCtx {
+            grid: Some(g),
+            ..Default::default()
+        })
+        .unwrap();
+        let rows = |ed: &Editor| {
+            (
+                ed.model.constraints().unwrap().len(),
+                ed.model
+                    .sql()
+                    .query_row("SELECT COUNT(*) FROM wall", [], |r| r.get::<_, i64>(0))
+                    .unwrap(),
+            )
+        };
         assert_eq!(rows(&ed), (1, 1));
         ed.undo();
         assert_eq!(rows(&ed), (0, 0), "one undo removes the wall and its rule");
@@ -266,8 +373,16 @@ mod tests {
     fn every_family_has_a_usable_snap_profile() {
         for f in crate::elem::FAMILIES {
             let p = f.snap;
-            assert!(p.has(SnapKind::Free), "{}: the free point is always there", f.table);
-            assert!(p.kinds.count_ones() >= 4, "{}: a profile that offers almost nothing", f.table);
+            assert!(
+                p.has(SnapKind::Free),
+                "{}: the free point is always there",
+                f.table
+            );
+            assert!(
+                p.kinds.count_ones() >= 4,
+                "{}: a profile that offers almost nothing",
+                f.table
+            );
         }
         let col = crate::elem::by_table("col").unwrap().snap;
         assert!(col.has(SnapKind::Intersection) && col.has(SnapKind::Center));

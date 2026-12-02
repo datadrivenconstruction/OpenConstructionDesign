@@ -14,10 +14,10 @@ use ddc_model::{
 use ddc_ui::widgets::{self, Button};
 
 use super::vv_rows::{self, Toggle};
+use super::vv_table;
 use super::{
     category_label, over_cells, over_cells_marked, rule_value, run, t, view_label, view_label_in,
 };
-use super::vv_table;
 use crate::editor::Editor;
 use crate::units::{active_units, edit_length, parse_edit_length, unit_label, Units};
 
@@ -162,7 +162,10 @@ fn sync(st: &mut Win, ed: &Editor, active: ViewKey) {
 fn view_exists(ed: &Editor, v: ViewKey) -> bool {
     match v {
         ViewKey::ThreeD => true,
-        ViewKey::Plan(l) => ed.model.level_list().is_ok_and(|ls| ls.iter().any(|x| x.0 == l)),
+        ViewKey::Plan(l) => ed
+            .model
+            .level_list()
+            .is_ok_and(|ls| ls.iter().any(|x| x.0 == l)),
         ViewKey::Section(id) => ed.model.view_def(id).is_ok(),
     }
 }
@@ -343,7 +346,10 @@ fn range_ui(ui: &mut egui::Ui, st: &mut Win) {
     ui.horizontal(|ui| {
         ui.label(t("view_range.range"));
         ui.add_enabled_ui(!closed, |ui| {
-            for (i, key) in ["view_range.cut", "view_range.bottom", "view_range.depth"].into_iter().enumerate() {
+            for (i, key) in ["view_range.cut", "view_range.bottom", "view_range.depth"]
+                .into_iter()
+                .enumerate()
+            {
                 let tip = t(&format!("{key}.hint"));
                 let name = t(key);
                 let lab = ui.label(name.as_str()).on_hover_text(tip.as_str());
@@ -469,27 +475,41 @@ fn categories_ui(ui: &mut egui::Ui, st: &mut Win) {
     ui.add_enabled_ui(!closed, |ui| {
         let th = ddc_ui::theme::of(ui.ctx());
         let slot = th.d().control_sm;
-        vv_table::show(ui, "f5.vv.cats", &vv_rows::CAT_COLS, ru, max_h, |ui, rec| {
-            for row in vv_rows::cat_rows(&st.draft) {
-                let mut c = row.gfx;
-                rec.at(ui, 0);
-                let name = category_label(row.cat);
-                toggle(ui, &th, Toggle::CategoryVisible, &mut c.visible, &name, why.as_deref());
-                let mut mark = |ui: &egui::Ui, k: usize| rec.at(ui, 1 + k);
-                over_cells_marked(ui, &mut c.over, &mut mark);
-                rec.at(ui, 5);
-                if row.show_reset() {
-                    let r = Button::quiet(&t("view_gfx.reset")).small().show(ui, &th);
-                    if r.on_hover_text(t("view_gfx.vv.reset_tip")).clicked() {
-                        c = CatGfx::default();
+        vv_table::show(
+            ui,
+            "f5.vv.cats",
+            &vv_rows::CAT_COLS,
+            ru,
+            max_h,
+            |ui, rec| {
+                for row in vv_rows::cat_rows(&st.draft) {
+                    let mut c = row.gfx;
+                    rec.at(ui, 0);
+                    let name = category_label(row.cat);
+                    toggle(
+                        ui,
+                        &th,
+                        Toggle::CategoryVisible,
+                        &mut c.visible,
+                        &name,
+                        why.as_deref(),
+                    );
+                    let mut mark = |ui: &egui::Ui, k: usize| rec.at(ui, 1 + k);
+                    over_cells_marked(ui, &mut c.over, &mut mark);
+                    rec.at(ui, 5);
+                    if row.show_reset() {
+                        let r = Button::quiet(&t("view_gfx.reset")).small().show(ui, &th);
+                        if r.on_hover_text(t("view_gfx.vv.reset_tip")).clicked() {
+                            c = CatGfx::default();
+                        }
+                    } else {
+                        ui.allocate_space(egui::vec2(slot, slot));
                     }
-                } else {
-                    ui.allocate_space(egui::vec2(slot, slot));
+                    rec.end_row(ui);
+                    st.dirty |= vv_rows::set_cat(&mut st.draft, row.cat, c);
                 }
-                rec.end_row(ui);
-                st.dirty |= vv_rows::set_cat(&mut st.draft, row.cat, c);
-            }
-        });
+            },
+        );
     });
 }
 
@@ -630,7 +650,11 @@ fn filters_ui(ui: &mut egui::Ui, st: &mut Win) {
         let th = ddc_ui::theme::of(ui.ctx());
         // an empty open tab already offers this in its empty note
         let shown = !st.draft.filters.is_empty() || closed;
-        if shown && Button::secondary(&t("view_gfx.vv.new_filter")).show(ui, &th).clicked() {
+        if shown
+            && Button::secondary(&t("view_gfx.vv.new_filter"))
+                .show(ui, &th)
+                .clicked()
+        {
             st.editor = Some(new_filter_draft());
         }
     });
@@ -739,12 +763,18 @@ fn editor_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
                     keys.extend(BUILTIN_PARAMS.iter().map(|b| b.to_string()));
                     let mut names: Vec<String> = vec![t("view_gfx.flt.param_pick")];
                     names.extend(pick_params.iter().cloned());
-                    names.extend(BUILTIN_PARAMS.iter().map(|b| t(&format!("view_gfx.flt.param.{b}"))));
+                    names.extend(
+                        BUILTIN_PARAMS
+                            .iter()
+                            .map(|b| t(&format!("view_gfx.flt.param.{b}"))),
+                    );
                     let items: Vec<&str> = names.iter().map(String::as_str).collect();
                     let mut sel = 0;
-                    let pick = widgets::dropdown(ui, &th, ("f5.flt.pick", i), &mut sel, &items, None);
+                    let pick =
+                        widgets::dropdown(ui, &th, ("f5.flt.pick", i), &mut sel, &items, None);
                     let name = pname.clone();
-                    ui.ctx().accesskit_node_builder(pick.id, |n| n.set_label(name));
+                    ui.ctx()
+                        .accesskit_node_builder(pick.id, |n| n.set_label(name));
                     if pick.changed() && sel > 0 {
                         r.param = keys[sel - 1].clone();
                     }
@@ -781,7 +811,10 @@ fn editor_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
     if d.spec.rules.is_empty() {
         ui.weak(t("view_gfx.flt.no_rules"));
     }
-    if Button::secondary(&t("view_gfx.flt.add_rule")).show(ui, &th).clicked() {
+    if Button::secondary(&t("view_gfx.flt.add_rule"))
+        .show(ui, &th)
+        .clicked()
+    {
         d.spec.rules.push(FilterRule {
             param: String::new(),
             op: RuleOp::Eq,
@@ -795,7 +828,8 @@ fn editor_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
     let blocked = t("view_gfx.flt.save_blocked");
     crate::ui_kit::dialog_footer(ui, |ui| {
         let why = if valid { None } else { Some(blocked.as_str()) };
-        if crate::ui_kit::primary_click(ui, t("view_gfx.flt.save"), why) && save_filter(ed, st, &mut d)
+        if crate::ui_kit::primary_click(ui, t("view_gfx.flt.save"), why)
+            && save_filter(ed, st, &mut d)
         {
             close = true;
         }
@@ -866,7 +900,10 @@ fn switched_ui(ui: &mut egui::Ui, title: &str) -> bool {
 
 /// The question once the edited view is gone: no Apply, Discard is the only way on. True on it.
 fn gone_ui(ui: &mut egui::Ui, title: &str) -> bool {
-    crate::ui_kit::warn_note(ui, crate::tr("vv_conflict.vv.view_gone", &[("view", title)]));
+    crate::ui_kit::warn_note(
+        ui,
+        crate::tr("vv_conflict.vv.view_gone", &[("view", title)]),
+    );
     crate::ui_kit::danger_button(ui, t("vv_conflict.vv.discard"), true).clicked()
 }
 
@@ -875,86 +912,97 @@ pub(super) fn window(ctx: &egui::Context, ed: &mut Editor, v: ViewKey) {
     if st.open {
         sync(&mut st, ed, v);
         let mut open = true;
-        crate::ui_kit::Dialog::new("view.vv", crate::tr("view_gfx.vv.title", &[("view", &st.title)]), crate::ui_kit::DialogSize::Wide)
-            .open(&mut open)
-            .show(ctx, |ui| {
-                // before the filter editor: a refused Save opens here, the reason and Discard first
-                if st.gone {
-                    if !gone_ui(ui, &st.title) {
-                        return;
-                    }
-                    drop_view_draft(&mut st);
-                    sync(&mut st, ed, v);
-                }
-                if st.editor.is_some() {
-                    editor_ui(ui, ed, &mut st);
+        crate::ui_kit::Dialog::new(
+            "view.vv",
+            crate::tr("view_gfx.vv.title", &[("view", &st.title)]),
+            crate::ui_kit::DialogSize::Wide,
+        )
+        .open(&mut open)
+        .show(ctx, |ui| {
+            // before the filter editor: a refused Save opens here, the reason and Discard first
+            if st.gone {
+                if !gone_ui(ui, &st.title) {
                     return;
                 }
-                if st.switched.is_some() && switched_ui(ui, &st.title) {
-                    drop_view_draft(&mut st);
-                    // this frame already shows the active view, not the dropped draft
-                    sync(&mut st, ed, v);
+                drop_view_draft(&mut st);
+                sync(&mut st, ed, v);
+            }
+            if st.editor.is_some() {
+                editor_ui(ui, ed, &mut st);
+                return;
+            }
+            if st.switched.is_some() && switched_ui(ui, &st.title) {
+                drop_view_draft(&mut st);
+                // this frame already shows the active view, not the dropped draft
+                sync(&mut st, ed, v);
+            }
+            if st.conflict {
+                match conflict_ui(ui, "vv_conflict.vv.conflict") {
+                    Some(Answer::Keep) => st.conflict = false,
+                    Some(Answer::Reload) => reload_view(&mut st),
+                    None => {}
                 }
-                if st.conflict {
-                    match conflict_ui(ui, "vv_conflict.vv.conflict") {
-                        Some(Answer::Keep) => st.conflict = false,
-                        Some(Answer::Reload) => reload_view(&mut st),
-                        None => {}
-                    }
-                }
-                // the edited view, which is not the active one while `switched` asks
-                let v = st.view.unwrap_or(v);
-                head_ui(ui, &mut st);
-                if let Some(on) = st.thin_set.take() {
-                    super::set_thin(ed, v, on);
-                }
-                range_ui(ui, &mut st);
-                ui.separator();
-                let th = ddc_ui::theme::of(ui.ctx());
-                let tabs = [t("view_gfx.vv.tab.categories"), t("view_gfx.vv.tab.filters")];
-                let mut sel = usize::from(st.tab == Tab::Filters);
-                widgets::tab_bar(ui, &th, &[tabs[0].as_str(), tabs[1].as_str()], &mut sel);
-                st.tab = if sel == 1 { Tab::Filters } else { Tab::Categories };
-                match st.tab {
-                    Tab::Categories => categories_ui(ui, &mut st),
-                    Tab::Filters => filters_ui(ui, &mut st),
-                }
-                let nothing = t("view_gfx.vv.nothing_to_apply");
-                // a conflict is answered first: Apply would overwrite the changed rows
-                let first = t("vv_conflict.styles.answer_first");
-                let why = if let Some(e) = &st.range_err {
-                    Some(e.as_str())
-                } else if !st.dirty {
-                    Some(nothing.as_str())
-                } else if st.conflict {
-                    Some(first.as_str())
-                } else {
-                    None
-                };
-                let (apply, revert) = crate::ui_kit::dialog_footer(ui, |ui| {
-                    let apply = crate::ui_kit::primary_click(ui, t("view_gfx.apply"), why);
-                    let revert = ui
-                        .add_enabled_ui(st.dirty, |ui| {
-                            crate::ui_kit::cancel_button(ui, t("view_gfx.cancel")).clicked()
-                        })
-                        .inner;
-                    (apply, revert)
-                });
-                if apply && !st.conflict {
-                    let mut g = st.draft.clone();
-                    // thin lines is a display toggle, never written to the file here
-                    g.thin_lines = st.state.effective.thin_lines;
-                    if run(ed, move |m| m.set_view_gfx(v, &g)) {
-                        st.dirty = false;
-                        st.view = None;
-                    }
-                }
-                if revert {
+            }
+            // the edited view, which is not the active one while `switched` asks
+            let v = st.view.unwrap_or(v);
+            head_ui(ui, &mut st);
+            if let Some(on) = st.thin_set.take() {
+                super::set_thin(ed, v, on);
+            }
+            range_ui(ui, &mut st);
+            ui.separator();
+            let th = ddc_ui::theme::of(ui.ctx());
+            let tabs = [
+                t("view_gfx.vv.tab.categories"),
+                t("view_gfx.vv.tab.filters"),
+            ];
+            let mut sel = usize::from(st.tab == Tab::Filters);
+            widgets::tab_bar(ui, &th, &[tabs[0].as_str(), tabs[1].as_str()], &mut sel);
+            st.tab = if sel == 1 {
+                Tab::Filters
+            } else {
+                Tab::Categories
+            };
+            match st.tab {
+                Tab::Categories => categories_ui(ui, &mut st),
+                Tab::Filters => filters_ui(ui, &mut st),
+            }
+            let nothing = t("view_gfx.vv.nothing_to_apply");
+            // a conflict is answered first: Apply would overwrite the changed rows
+            let first = t("vv_conflict.styles.answer_first");
+            let why = if let Some(e) = &st.range_err {
+                Some(e.as_str())
+            } else if !st.dirty {
+                Some(nothing.as_str())
+            } else if st.conflict {
+                Some(first.as_str())
+            } else {
+                None
+            };
+            let (apply, revert) = crate::ui_kit::dialog_footer(ui, |ui| {
+                let apply = crate::ui_kit::primary_click(ui, t("view_gfx.apply"), why);
+                let revert = ui
+                    .add_enabled_ui(st.dirty, |ui| {
+                        crate::ui_kit::cancel_button(ui, t("view_gfx.cancel")).clicked()
+                    })
+                    .inner;
+                (apply, revert)
+            });
+            if apply && !st.conflict {
+                let mut g = st.draft.clone();
+                // thin lines is a display toggle, never written to the file here
+                g.thin_lines = st.state.effective.thin_lines;
+                if run(ed, move |m| m.set_view_gfx(v, &g)) {
                     st.dirty = false;
-                    st.conflict = false;
                     st.view = None;
                 }
-            });
+            }
+            if revert {
+                st.dirty = false;
+                st.conflict = false;
+                st.view = None;
+            }
+        });
         st.open = open;
     }
     WIN.with(|w| *w.borrow_mut() = st);
@@ -969,56 +1017,60 @@ pub(super) fn styles_window(ctx: &egui::Context, ed: &mut Editor) {
     if st.styles_open {
         let mut open = true;
         let mut answer = None;
-        crate::ui_kit::Dialog::new("view.styles", t("view_gfx.styles.title"), crate::ui_kit::DialogSize::Tool)
-            .open(&mut open)
-            .show(ctx, |ui| {
-                ui.weak(t("view_gfx.styles.hint"));
-                if st.styles_conflict {
-                    answer = conflict_ui(ui, "vv_conflict.styles.conflict");
-                }
-                let row = ui.spacing().interact_size.y;
-                let list = egui::ScrollArea::vertical()
-                    .id_salt("f5.styles.list")
-                    .max_height(row * TABLE_ROWS)
-                    .show(ui, |ui| {
-                        egui::Grid::new("f5.styles.grid")
-                            .num_columns(5)
-                            .striped(true)
-                            .show(ui, |ui| {
-                                header(ui, &vv_rows::CAT_COLS[..5]);
-                                for (cat, _) in GFX_CATEGORIES {
-                                    let mut o = st.styles.get(cat).copied().unwrap_or_default();
-                                    ui.label(category_label(cat));
-                                    if over_cells(ui, &mut o) {
-                                        if o.is_empty() {
-                                            st.styles.remove(cat);
-                                        } else {
-                                            st.styles.insert(cat.to_string(), o);
-                                        }
+        crate::ui_kit::Dialog::new(
+            "view.styles",
+            t("view_gfx.styles.title"),
+            crate::ui_kit::DialogSize::Tool,
+        )
+        .open(&mut open)
+        .show(ctx, |ui| {
+            ui.weak(t("view_gfx.styles.hint"));
+            if st.styles_conflict {
+                answer = conflict_ui(ui, "vv_conflict.styles.conflict");
+            }
+            let row = ui.spacing().interact_size.y;
+            let list = egui::ScrollArea::vertical()
+                .id_salt("f5.styles.list")
+                .max_height(row * TABLE_ROWS)
+                .show(ui, |ui| {
+                    egui::Grid::new("f5.styles.grid")
+                        .num_columns(5)
+                        .striped(true)
+                        .show(ui, |ui| {
+                            header(ui, &vv_rows::CAT_COLS[..5]);
+                            for (cat, _) in GFX_CATEGORIES {
+                                let mut o = st.styles.get(cat).copied().unwrap_or_default();
+                                ui.label(category_label(cat));
+                                if over_cells(ui, &mut o) {
+                                    if o.is_empty() {
+                                        st.styles.remove(cat);
+                                    } else {
+                                        st.styles.insert(cat.to_string(), o);
                                     }
-                                    ui.end_row();
                                 }
-                            });
-                    });
-                crate::ui_kit::mark_scroll(ui, &list);
-                let changes = style_changes(&st.styles_saved, &st.styles);
-                let nothing = t("view_gfx.vv.nothing_to_apply");
-                // a conflict is answered first: Apply would overwrite the changed styles
-                let first = t("vv_conflict.styles.answer_first");
-                let why = if changes.is_empty() {
-                    Some(nothing.as_str())
-                } else if st.styles_conflict {
-                    Some(first.as_str())
-                } else {
-                    None
-                };
-                let apply = crate::ui_kit::dialog_footer(ui, |ui| {
-                    crate::ui_kit::primary_click(ui, t("view_gfx.apply"), why)
+                                ui.end_row();
+                            }
+                        });
                 });
-                if apply {
-                    apply_styles(ed, &mut st);
-                }
+            crate::ui_kit::mark_scroll(ui, &list);
+            let changes = style_changes(&st.styles_saved, &st.styles);
+            let nothing = t("view_gfx.vv.nothing_to_apply");
+            // a conflict is answered first: Apply would overwrite the changed styles
+            let first = t("vv_conflict.styles.answer_first");
+            let why = if changes.is_empty() {
+                Some(nothing.as_str())
+            } else if st.styles_conflict {
+                Some(first.as_str())
+            } else {
+                None
+            };
+            let apply = crate::ui_kit::dialog_footer(ui, |ui| {
+                crate::ui_kit::primary_click(ui, t("view_gfx.apply"), why)
             });
+            if apply {
+                apply_styles(ed, &mut st);
+            }
+        });
         match answer {
             Some(Answer::Keep) => st.styles_conflict = false,
             Some(Answer::Reload) => reload_styles(&mut st),
@@ -1278,7 +1330,11 @@ pub(super) fn open_for_layout(filters: bool) {
         let mut st = w.borrow_mut();
         *st = Win::default();
         st.open = true;
-        st.tab = if filters { Tab::Filters } else { Tab::Categories };
+        st.tab = if filters {
+            Tab::Filters
+        } else {
+            Tab::Categories
+        };
     });
 }
 
@@ -1292,14 +1348,26 @@ mod tests {
         let body = src.split("#[cfg(test)]").next().unwrap();
         for (i, _) in body.match_indices("TABLE_ROWS *") {
             let rest = body[i + "TABLE_ROWS *".len()..].trim_start();
-            assert!(!rest.starts_with(|c: char| c.is_ascii_digit()), "literal factor on rows");
+            assert!(
+                !rest.starts_with(|c: char| c.is_ascii_digit()),
+                "literal factor on rows"
+            );
         }
         for cols in ["CAT_COLS", "FILTER_COLS"] {
             let inline = format!("header(ui, &vv_rows::{cols});");
-            assert!(!body.contains(&inline), "{cols} header is drawn inside the scroll area");
-            assert!(body.contains(&format!("&vv_rows::{cols}, ru")), "{cols} not in the frame");
+            assert!(
+                !body.contains(&inline),
+                "{cols} header is drawn inside the scroll area"
+            );
+            assert!(
+                body.contains(&format!("&vv_rows::{cols}, ru")),
+                "{cols} not in the frame"
+            );
         }
-        assert!(!body.contains("ui.weak(t(\"view_gfx.vv.no_filters\"))"), "empty filters need a note");
+        assert!(
+            !body.contains("ui.weak(t(\"view_gfx.vv.no_filters\"))"),
+            "empty filters need a note"
+        );
     }
 
     #[test]
@@ -1319,7 +1387,10 @@ mod tests {
             window(c, &mut ed, ViewKey::ThreeD);
             styles_window(c, &mut ed);
         });
-        assert_eq!(ed.model.view_gfx(ViewKey::ThreeD).unwrap_or_default(), before);
+        assert_eq!(
+            ed.model.view_gfx(ViewKey::ThreeD).unwrap_or_default(),
+            before
+        );
     }
 
     #[test]
@@ -1375,16 +1446,28 @@ mod tests {
         let bad = [
             (texts("", "0", "0"), "view_range.err.number"),
             (texts("abc", "0", "0"), "view_range.err.number"),
-            (texts("500", "500", "0"), "view_range.err.cut_not_above_bottom"),
-            (texts("500", "800", "0"), "view_range.err.cut_not_above_bottom"),
+            (
+                texts("500", "500", "0"),
+                "view_range.err.cut_not_above_bottom",
+            ),
+            (
+                texts("500", "800", "0"),
+                "view_range.err.cut_not_above_bottom",
+            ),
             (texts("1200", "0", "-10"), "view_range.err.negative_depth"),
         ];
         for (x, key) in bad {
             assert_eq!(parse_range(&x, u), Err(key.to_string()), "{x:?}");
         }
         for (lang, src) in [
-            ("en", include_str!("../../../ui/data/i18n/en/view_range.json")),
-            ("ru", include_str!("../../../ui/data/i18n/ru/view_range.json")),
+            (
+                "en",
+                include_str!("../../../ui/data/i18n/en/view_range.json"),
+            ),
+            (
+                "ru",
+                include_str!("../../../ui/data/i18n/ru/view_range.json"),
+            ),
         ] {
             let j: serde_json::Value = serde_json::from_str(src).unwrap();
             let keys = [
@@ -1457,7 +1540,10 @@ mod tests {
         assert!(!e.mass_plan.iter().any(|m| m.0 == id), "cut above the box");
         e.undo();
         assert_eq!(e.model.plan_view_range(l), ViewRange::default());
-        assert!(e.mass_plan.iter().any(|m| m.0 == id), "undo restores the cut");
+        assert!(
+            e.mass_plan.iter().any(|m| m.0 == id),
+            "undo restores the cut"
+        );
     }
 
     #[test]
@@ -1475,13 +1561,23 @@ mod tests {
         assert!(st.draft.thin_lines, "unsaved edits survive a model change");
         assert_eq!(st.state.effective.detail, DetailLevel::Fine);
         sync(&mut st, &e, ViewKey::ThreeD);
-        assert!(st.draft.thin_lines && st.dirty, "a view switch with edits keeps the draft");
-        assert_eq!((st.view, st.switched), (Some(v), Some(ViewKey::ThreeD)), "and asks");
+        assert!(
+            st.draft.thin_lines && st.dirty,
+            "a view switch with edits keeps the draft"
+        );
+        assert_eq!(
+            (st.view, st.switched),
+            (Some(v), Some(ViewKey::ThreeD)),
+            "and asks"
+        );
         // Discard on the question: the next frame follows the active view
         st.dirty = false;
         st.view = None;
         sync(&mut st, &e, ViewKey::ThreeD);
-        assert!(!st.draft.thin_lines, "another view starts from its own settings");
+        assert!(
+            !st.draft.thin_lines,
+            "another view starts from its own settings"
+        );
         assert_eq!((st.view, st.switched), (Some(ViewKey::ThreeD), None));
     }
 
@@ -1494,12 +1590,27 @@ mod tests {
         let three = e.model.view_gfx(ViewKey::ThreeD).unwrap().effective.detail;
         state(|s| s.open = true);
         let ctx = ddc_ui::theme::headless_ctx();
-        let _ = ctx.run(egui::RawInput::default(), |c| window(c, &mut e, ViewKey::ThreeD));
-        assert!(state(|s| s.dirty && s.view == Some(plan) && s.switched.is_some()));
-        assert_eq!(drafts(false).0, Some(view_label_in(false, &e, plan)), "close still asks");
+        let _ = ctx.run(egui::RawInput::default(), |c| {
+            window(c, &mut e, ViewKey::ThreeD)
+        });
+        assert!(state(|s| s.dirty
+            && s.view == Some(plan)
+            && s.switched.is_some()));
+        assert_eq!(
+            drafts(false).0,
+            Some(view_label_in(false, &e, plan)),
+            "close still asks"
+        );
         assert!(save_drafts(&mut e));
-        assert_eq!(e.model.view_gfx(plan).unwrap().effective.detail, want, "the edited view");
-        assert_eq!(e.model.view_gfx(ViewKey::ThreeD).unwrap().effective.detail, three);
+        assert_eq!(
+            e.model.view_gfx(plan).unwrap().effective.detail,
+            want,
+            "the edited view"
+        );
+        assert_eq!(
+            e.model.view_gfx(ViewKey::ThreeD).unwrap().effective.detail,
+            three
+        );
         state(|s| *s = Win::default());
     }
 
@@ -1519,11 +1630,20 @@ mod tests {
         let v = ViewKey::Plan(e.level);
         let rev = e.revision;
         sync(&mut st, &e, v);
-        assert!(run(&mut e, move |m| m.edit_view_gfx(v, |g| g.detail = DetailLevel::Fine)));
+        assert!(run(&mut e, move |m| m
+            .edit_view_gfx(v, |g| g.detail = DetailLevel::Fine)));
         e.restore_revision(rev);
         sync(&mut st, &e, v);
-        assert_eq!(st.state.effective.detail, DetailLevel::Fine, "keyed on cache_key");
-        assert_eq!(st.draft.detail, DetailLevel::Fine, "a clean draft follows the model");
+        assert_eq!(
+            st.state.effective.detail,
+            DetailLevel::Fine,
+            "keyed on cache_key"
+        );
+        assert_eq!(
+            st.draft.detail,
+            DetailLevel::Fine,
+            "a clean draft follows the model"
+        );
     }
 
     #[test]
@@ -1557,7 +1677,11 @@ mod tests {
         st.draft.detail = *DetailLevel::ALL.iter().find(|d| **d != cur).unwrap();
         st.dirty = true;
         sync(&mut st, e, ViewKey::ThreeD);
-        assert_eq!((st.view, st.switched), (Some(v), Some(ViewKey::ThreeD)), "asks");
+        assert_eq!(
+            (st.view, st.switched),
+            (Some(v), Some(ViewKey::ThreeD)),
+            "asks"
+        );
         assert!(!st.gone);
         (st, v)
     }
@@ -1571,7 +1695,10 @@ mod tests {
         assert_eq!(e.revision, rev, "nothing written");
         drop_view_draft(&mut st);
         sync(&mut st, e, ViewKey::ThreeD);
-        assert_eq!((st.view, st.switched, st.gone), (Some(ViewKey::ThreeD), None, false));
+        assert_eq!(
+            (st.view, st.switched, st.gone),
+            (Some(ViewKey::ThreeD), None, false)
+        );
         assert!(!st.dirty);
         assert!(commit(e, &mut st));
         assert_eq!(e.revision, rev, "Discard writes nothing either");
@@ -1594,13 +1721,19 @@ mod tests {
         let want = st.draft.detail;
         e.undo();
         sync(&mut st, &e, ViewKey::ThreeD);
-        assert!(st.gone && st.switched.is_none(), "undo of the creation: gone");
+        assert!(
+            st.gone && st.switched.is_none(),
+            "undo of the creation: gone"
+        );
         // the same frame again: still gone, the cache key did not move
         sync(&mut st, &e, ViewKey::ThreeD);
         assert!(st.gone && st.switched.is_none());
         e.redo();
         sync(&mut st, &e, ViewKey::ThreeD);
-        assert!(!st.gone && st.dirty, "redo: the view is back with the edits");
+        assert!(
+            !st.gone && st.dirty,
+            "redo: the view is back with the edits"
+        );
         assert_eq!((st.view, st.switched), (Some(v), Some(ViewKey::ThreeD)));
         assert_eq!(st.draft.detail, want);
         e.undo();
@@ -1619,7 +1752,11 @@ mod tests {
         assert!(!st.gone && st.dirty);
         assert_eq!((st.view, st.switched), (Some(v), Some(ViewKey::ThreeD)));
         assert!(commit(&mut e, &mut st));
-        assert_eq!(e.model.view_gfx(v).unwrap().effective.detail, want, "the edited view");
+        assert_eq!(
+            e.model.view_gfx(v).unwrap().effective.detail,
+            want,
+            "the edited view"
+        );
     }
 
     #[test]
@@ -1631,8 +1768,13 @@ mod tests {
         state(|s| *s = st);
         let rev = e.revision;
         let ctx = ddc_ui::theme::headless_ctx();
-        let _ = ctx.run(egui::RawInput::default(), |c| window(c, &mut e, ViewKey::ThreeD));
-        assert!(state(|s| s.gone && s.dirty && s.view == Some(v) && s.switched.is_none()));
+        let _ = ctx.run(egui::RawInput::default(), |c| {
+            window(c, &mut e, ViewKey::ThreeD)
+        });
+        assert!(state(|s| s.gone
+            && s.dirty
+            && s.view == Some(v)
+            && s.switched.is_none()));
         assert!(!save_drafts(&mut e), "project Save refuses");
         assert_eq!(e.revision, rev, "nothing written");
         discard_drafts();
@@ -1663,7 +1805,11 @@ mod tests {
         assert_eq!(e.model.view_gfx(v).unwrap().effective.detail, want);
         assert_eq!(drafts(false), (None, None, false));
         e.undo();
-        assert_ne!(e.model.view_gfx(v).unwrap().effective.detail, want, "one undo step");
+        assert_ne!(
+            e.model.view_gfx(v).unwrap().effective.detail,
+            want,
+            "one undo step"
+        );
     }
 
     #[test]
@@ -1672,12 +1818,27 @@ mod tests {
         seed_filter_draft_for_test("Zz F");
         assert_eq!(drafts(false).1.as_deref(), Some("Zz F"));
         state(|s| s.editor.as_mut().unwrap().spec.rules[0].param.clear());
-        assert!(!save_drafts(&mut e), "a rule without a parameter is refused");
-        assert!(state(|s| s.open && s.editor.as_ref().is_some_and(|d| d.error.is_some())));
-        assert!(!e.model.view_filters().unwrap().iter().any(|f| f.spec.name == "Zz F"));
+        assert!(
+            !save_drafts(&mut e),
+            "a rule without a parameter is refused"
+        );
+        assert!(state(
+            |s| s.open && s.editor.as_ref().is_some_and(|d| d.error.is_some())
+        ));
+        assert!(!e
+            .model
+            .view_filters()
+            .unwrap()
+            .iter()
+            .any(|f| f.spec.name == "Zz F"));
         state(|s| s.editor.as_mut().unwrap().spec.rules[0].param = "category".into());
         assert!(save_drafts(&mut e));
-        assert!(e.model.view_filters().unwrap().iter().any(|f| f.spec.name == "Zz F"));
+        assert!(e
+            .model
+            .view_filters()
+            .unwrap()
+            .iter()
+            .any(|f| f.spec.name == "Zz F"));
         assert_eq!(drafts(false), (None, None, false));
     }
 
@@ -1691,7 +1852,14 @@ mod tests {
         assert_eq!(drafts(false), (None, None, false), "Discard drops the edit");
         seed_styles_draft_for_test(&e);
         assert!(save_drafts(&mut e));
-        assert_eq!(e.model.object_styles().unwrap().get(cat).and_then(|o| o.line), Some(0x12_34_56));
+        assert_eq!(
+            e.model
+                .object_styles()
+                .unwrap()
+                .get(cat)
+                .and_then(|o| o.line),
+            Some(0x12_34_56)
+        );
         assert!(!drafts(false).2);
     }
 
@@ -1713,7 +1881,11 @@ mod tests {
     }
 
     fn line_of(e: &Editor, cat: &str) -> Option<u32> {
-        e.model.object_styles().unwrap().get(cat).and_then(|o| o.line)
+        e.model
+            .object_styles()
+            .unwrap()
+            .get(cat)
+            .and_then(|o| o.line)
     }
 
     fn draft_line(cat: &str) -> Option<u32> {
@@ -1745,17 +1917,26 @@ mod tests {
         let (a, b) = (GFX_CATEGORIES[0].0, GFX_CATEGORIES[1].0);
         seed_styles_draft_for_test(&e);
         assert!(e.add_level("Zz L", 9.0).is_some());
-        assert!(run(&mut e, move |m| m.set_object_styles(&[(b.to_string(), col(0x0a_0b_0c))])));
+        assert!(run(&mut e, move |m| m
+            .set_object_styles(&[(b.to_string(), col(0x0a_0b_0c))])));
         // the window is closed, but it holds edits: a frame reads the model anew
         styles_frame(&mut e);
         let key = e.cache_key();
         assert!(state(|s| s.styles_rev == Some(key) && !s.styles_conflict));
         assert_eq!(draft_line(a), Some(0x12_34_56), "the edit is kept");
-        assert_eq!(draft_line(b), Some(0x0a_0b_0c), "other categories follow the model");
+        assert_eq!(
+            draft_line(b),
+            Some(0x0a_0b_0c),
+            "other categories follow the model"
+        );
         assert!(drafts(false).2);
         assert!(save_drafts(&mut e));
         assert_eq!(line_of(&e, a), Some(0x12_34_56));
-        assert_eq!(line_of(&e, b), Some(0x0a_0b_0c), "the other change is not written back");
+        assert_eq!(
+            line_of(&e, b),
+            Some(0x0a_0b_0c),
+            "the other change is not written back"
+        );
         assert!(!drafts(false).2);
         state(|s| *s = Win::default());
     }
@@ -1766,15 +1947,32 @@ mod tests {
         let a = GFX_CATEGORIES[0].0;
         conflicted(&mut e);
         assert!(state(|s| s.styles_conflict));
-        assert_eq!(draft_line(a), Some(0x65_43_21), "nothing is dropped silently");
+        assert_eq!(
+            draft_line(a),
+            Some(0x65_43_21),
+            "nothing is dropped silently"
+        );
         assert!(drafts(false).2);
         let all = crate::project_ui::drafts::list(&e.model, false);
-        assert!(all.contains(&crate::project_ui::drafts::Draft::ObjectStyles), "close asks");
+        assert!(
+            all.contains(&crate::project_ui::drafts::Draft::ObjectStyles),
+            "close asks"
+        );
         let rev = e.revision;
-        assert!(!save_drafts(&mut e), "Save from the close question stops on the conflict");
+        assert!(
+            !save_drafts(&mut e),
+            "Save from the close question stops on the conflict"
+        );
         assert_eq!(e.revision, rev);
-        assert_ne!(line_of(&e, a), Some(0x65_43_21), "nothing written over the change");
-        assert!(state(|s| s.styles_open && s.styles_conflict), "the window shows it first");
+        assert_ne!(
+            line_of(&e, a),
+            Some(0x65_43_21),
+            "nothing written over the change"
+        );
+        assert!(
+            state(|s| s.styles_open && s.styles_conflict),
+            "the window shows it first"
+        );
         // drawing the note and its buttons does not answer it
         styles_frame(&mut e);
         styles_frame(&mut e);
@@ -1813,7 +2011,10 @@ mod tests {
         assert!(!state(|s| s.styles_conflict), "own Apply is no conflict");
         e.undo();
         styles_frame(&mut e);
-        assert!(!state(|s| s.styles_conflict), "a window without edits just follows");
+        assert!(
+            !state(|s| s.styles_conflict),
+            "a window without edits just follows"
+        );
         assert_eq!(draft_line(a), line_of(&e, a));
         assert!(!drafts(false).2);
         state(|s| *s = Win::default());
@@ -1828,7 +2029,11 @@ mod tests {
         e.replace_model(fresh).unwrap();
         assert!(state(|s| s.styles_rev.is_none() && !s.styles_conflict));
         assert_eq!(drafts(false), (None, None, false));
-        assert_eq!(crate::project_ui::drafts::count(&e), 0, "no stale draft after the swap");
+        assert_eq!(
+            crate::project_ui::drafts::count(&e),
+            0,
+            "no stale draft after the swap"
+        );
         state(|s| *s = Win::default());
     }
 
@@ -1838,7 +2043,8 @@ mod tests {
         let (a, b) = (GFX_CATEGORIES[0].0, GFX_CATEGORIES[1].0);
         seed_styles_draft_for_test(&e);
         let rev = e.revision;
-        assert!(run(&mut e, move |m| m.set_object_styles(&[(b.to_string(), col(0x0a_0b_0c))])));
+        assert!(run(&mut e, move |m| m
+            .set_object_styles(&[(b.to_string(), col(0x0a_0b_0c))])));
         e.restore_revision(rev);
         styles_frame(&mut e);
         assert_eq!(draft_line(b), Some(0x0a_0b_0c), "keyed on cache_key");
@@ -1854,7 +2060,10 @@ mod tests {
         let saved = m(&[(a.clone(), col(1))]);
         let removed = BTreeMap::new();
         let (out, conflict) = rebase_map(&saved, &removed, &m(&[(a.clone(), col(2))]));
-        assert!(conflict && out.is_empty(), "a removal kept over a changed style");
+        assert!(
+            conflict && out.is_empty(),
+            "a removal kept over a changed style"
+        );
         let (_, conflict) = rebase_map(&saved, &removed, &BTreeMap::new());
         assert!(!conflict, "the model already holds the edit");
         let typed = m(&[(a.clone(), col(3))]);
@@ -1880,7 +2089,11 @@ mod tests {
         let mut st = Win::default();
         let v = ViewKey::Plan(e.level);
         sync(&mut st, e, v);
-        assert!(vv_rows::set_cat(&mut st.draft, GFX_CATEGORIES[0].0, hidden()));
+        assert!(vv_rows::set_cat(
+            &mut st.draft,
+            GFX_CATEGORIES[0].0,
+            hidden()
+        ));
         st.dirty = true;
         (st, v)
     }
@@ -1888,8 +2101,12 @@ mod tests {
     /// The plan's detail applied as Fine, Coarse typed over it, then the apply undone.
     fn detail_conflict(e: &mut Editor) -> (Win, ViewKey) {
         let v = ViewKey::Plan(e.level);
-        assert_eq!(e.model.view_gfx(v).unwrap().effective.detail, DetailLevel::Medium);
-        assert!(run(e, move |m| m.edit_view_gfx(v, |g| g.detail = DetailLevel::Fine)));
+        assert_eq!(
+            e.model.view_gfx(v).unwrap().effective.detail,
+            DetailLevel::Medium
+        );
+        assert!(run(e, move |m| m
+            .edit_view_gfx(v, |g| g.detail = DetailLevel::Fine)));
         let mut st = Win::default();
         sync(&mut st, e, v);
         st.draft.detail = DetailLevel::Coarse;
@@ -1915,13 +2132,25 @@ mod tests {
         })));
         sync(&mut st, &e, v);
         assert!(st.dirty && !st.conflict, "nothing asked");
-        assert_eq!(st.draft.categories.get(a), Some(&hidden()), "the edit is kept");
-        assert_eq!(st.draft.categories.get(b), Some(&hidden()), "other rows follow the model");
+        assert_eq!(
+            st.draft.categories.get(a),
+            Some(&hidden()),
+            "the edit is kept"
+        );
+        assert_eq!(
+            st.draft.categories.get(b),
+            Some(&hidden()),
+            "other rows follow the model"
+        );
         assert_eq!(st.draft.detail, DetailLevel::Fine);
         assert!(commit(&mut e, &mut st));
         let g = e.model.view_gfx(v).unwrap().effective;
         assert_eq!(g.categories.get(a), Some(&hidden()));
-        assert_eq!(g.categories.get(b), Some(&hidden()), "the other change is not written back");
+        assert_eq!(
+            g.categories.get(b),
+            Some(&hidden()),
+            "the other change is not written back"
+        );
         assert_eq!(g.detail, DetailLevel::Fine);
     }
 
@@ -1930,20 +2159,33 @@ mod tests {
         let mut e = Editor::new_in_memory().unwrap();
         let (st, v) = detail_conflict(&mut e);
         assert!(st.conflict && st.dirty);
-        assert_eq!(st.draft.detail, DetailLevel::Coarse, "nothing is dropped silently");
+        assert_eq!(
+            st.draft.detail,
+            DetailLevel::Coarse,
+            "nothing is dropped silently"
+        );
         state(|s| *s = st);
         assert!(drafts(false).0.is_some(), "close asks");
         let rev = e.revision;
-        assert!(!save_drafts(&mut e), "Save from the close question stops on the conflict");
+        assert!(
+            !save_drafts(&mut e),
+            "Save from the close question stops on the conflict"
+        );
         assert_eq!(e.revision, rev);
-        assert_eq!(detail_of(&e, v), DetailLevel::Medium, "nothing written over the change");
+        assert_eq!(
+            detail_of(&e, v),
+            DetailLevel::Medium,
+            "nothing written over the change"
+        );
         assert!(state(|s| s.open && s.conflict), "the window shows it first");
         // drawing the note and its buttons does not answer it, and Apply stays blocked
         let ctx = ddc_ui::theme::headless_ctx();
         for _ in 0..2 {
             let _ = ctx.run(egui::RawInput::default(), |c| window(c, &mut e, v));
         }
-        assert!(state(|s| s.conflict && s.draft.detail == DetailLevel::Coarse));
+        assert!(state(
+            |s| s.conflict && s.draft.detail == DetailLevel::Coarse
+        ));
         assert_eq!(e.revision, rev);
         // Keep my edits answers it: Save then writes them in one undo step
         state(|s| s.conflict = false);
@@ -1976,7 +2218,10 @@ mod tests {
         assert!(!st.conflict && !st.dirty, "own Apply is no conflict");
         e.undo();
         sync(&mut st, &e, v);
-        assert!(!st.conflict && !st.dirty, "a window without edits just follows");
+        assert!(
+            !st.conflict && !st.dirty,
+            "a window without edits just follows"
+        );
         assert_eq!(st.draft, e.model.view_gfx(v).unwrap().effective);
     }
 
@@ -2014,8 +2259,12 @@ mod tests {
         sync(&mut st, &e, v);
         assert!(!st.conflict, "a filter's rules are not this view's rows");
         assert_eq!(st.draft.filters, vec![new_use(fa)]);
-        assert!(st.filters.iter().any(|f| f.spec.name == "Zz B2"), "the library follows");
-        assert!(run(&mut e, move |m| m.edit_view_gfx(v, |g| g.filters.push(new_use(fb)))));
+        assert!(
+            st.filters.iter().any(|f| f.spec.name == "Zz B2"),
+            "the library follows"
+        );
+        assert!(run(&mut e, move |m| m
+            .edit_view_gfx(v, |g| g.filters.push(new_use(fb)))));
         sync(&mut st, &e, v);
         assert!(st.conflict, "the view's filter list changed under the edit");
         assert_eq!(st.draft.filters, vec![new_use(fa)], "kept until answered");
@@ -2026,7 +2275,8 @@ mod tests {
         let mut e = Editor::new_in_memory().unwrap();
         let fa = add_filter(&mut e, "Zz A");
         let v = ViewKey::Plan(e.level);
-        assert!(run(&mut e, move |m| m.edit_view_gfx(v, |g| g.filters.push(new_use(fa)))));
+        assert!(run(&mut e, move |m| m
+            .edit_view_gfx(v, |g| g.filters.push(new_use(fa)))));
         let mut st = Win::default();
         sync(&mut st, &e, v);
         st.draft.detail = DetailLevel::Coarse;
@@ -2037,7 +2287,11 @@ mod tests {
         sync(&mut st, &e, v);
         assert!(!st.conflict && st.dirty);
         assert!(st.draft.filters.is_empty());
-        assert_eq!(st.draft.detail, DetailLevel::Coarse, "the other edit is kept");
+        assert_eq!(
+            st.draft.detail,
+            DetailLevel::Coarse,
+            "the other edit is kept"
+        );
     }
 
     #[test]
@@ -2052,7 +2306,11 @@ mod tests {
         sync(&mut st, &e, v);
         assert!(!st.conflict && st.dirty);
         assert_eq!(st.draft.range.cut, 2.5);
-        assert_eq!(st.range_text, range_texts(st.draft.range, active_units()), "fields follow");
+        assert_eq!(
+            st.range_text,
+            range_texts(st.draft.range, active_units()),
+            "fields follow"
+        );
         st.range_text[0] = "abc".into();
         st.range_err = Some("bad".into());
         let low = ViewRange {
@@ -2074,9 +2332,16 @@ mod tests {
         assert!(matches!(drafts(false), (Some(_), Some(_), false)));
         let fresh = Editor::new_in_memory().unwrap().model;
         e.replace_model(fresh).unwrap();
-        assert!(state(|s| s.rev.is_none() && !s.conflict && !s.dirty && s.view.is_none()));
+        assert!(state(|s| s.rev.is_none()
+            && !s.conflict
+            && !s.dirty
+            && s.view.is_none()));
         assert_eq!(drafts(false), (None, None, false));
-        assert_eq!(crate::project_ui::drafts::count(&e), 0, "no stale draft after the swap");
+        assert_eq!(
+            crate::project_ui::drafts::count(&e),
+            0,
+            "no stale draft after the swap"
+        );
         state(|s| *s = Win::default());
     }
 

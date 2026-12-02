@@ -18,7 +18,10 @@ const PITCH: f64 = 6.0;
 
 /// `DDC_BENCH_SIDE=100` gives 10 000 walls.
 fn side() -> usize {
-    std::env::var("DDC_BENCH_SIDE").ok().and_then(|v| v.parse().ok()).unwrap_or(SIDE_DEFAULT)
+    std::env::var("DDC_BENCH_SIDE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(SIDE_DEFAULT)
 }
 
 /// About 50k separate walls, none joined to another.
@@ -59,7 +62,11 @@ fn big() -> (Editor, i64) {
 fn report(name: &str, target_ms: f64, mut samples: Vec<f64>) {
     samples.sort_by(f64::total_cmp);
     let secs = samples[samples.len() / 2];
-    println!("{name}: min {:.3} max {:.3} ms", samples[0] * 1e3, samples[samples.len() - 1] * 1e3);
+    println!(
+        "{name}: min {:.3} max {:.3} ms",
+        samples[0] * 1e3,
+        samples[samples.len() - 1] * 1e3
+    );
     println!(
         "{name}: {:.3} ms, target {target_ms} ms bench_secs={secs:.6}",
         secs * 1e3
@@ -122,13 +129,20 @@ fn elem_property_commit_50k() {
         })
         .collect();
     // commits take the scoped reload, not a pass over every wall of the level
-    assert!(crate::editor::scoped::hits() >= h + 9, "scoped reload not taken");
+    assert!(
+        crate::editor::scoped::hits() >= h + 9,
+        "scoped reload not taken"
+    );
     let mut sorted = samples.clone();
     sorted.sort_by(f64::total_cmp);
     let median = sorted[sorted.len() / 2];
     report("property commit", 150.0, samples);
     if !cfg!(debug_assertions) && side() <= 100 {
-        assert!(median < 0.150, "property commit {:.1} ms at 10k walls", median * 1e3);
+        assert!(
+            median < 0.150,
+            "property commit {:.1} ms at 10k walls",
+            median * 1e3
+        );
     }
 }
 
@@ -210,20 +224,29 @@ fn budget_door_edit_10k() {
         .map(|i| {
             let w = 0.8 + 0.02 * (i + 1) as f64;
             let t = Instant::now();
-            ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.update_opening(door, &spec(w)))))
-                .unwrap();
+            ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+                m.update_opening(door, &spec(w))
+            })))
+            .unwrap();
             let secs = t.elapsed().as_secs_f64();
             ed.undo();
             secs
         })
         .collect();
-    assert!(crate::editor::scoped::hits() >= h + 9, "scoped reload not taken");
+    assert!(
+        crate::editor::scoped::hits() >= h + 9,
+        "scoped reload not taken"
+    );
     let mut sorted = samples.clone();
     sorted.sort_by(f64::total_cmp);
     let median = sorted[sorted.len() / 2];
     report("door edit", 150.0, samples);
     if !cfg!(debug_assertions) && side() <= 100 {
-        assert!(median < 0.150, "door edit {:.1} ms at 10k walls", median * 1e3);
+        assert!(
+            median < 0.150,
+            "door edit {:.1} ms at 10k walls",
+            median * 1e3
+        );
     }
 }
 

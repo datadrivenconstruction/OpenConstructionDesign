@@ -248,8 +248,24 @@ pub(super) fn issue_window(
         let th = &*th;
         let auto = msg(ru, "sheets.stamp.auto", &[]);
         let k = |key: &str| msg(ru, key, &[]);
-        text_row(ui, th, &k("sheets.issue.mark"), "sheet.issue.mark", &mut i.mark, &auto, false);
-        text_row(ui, th, &k("sheets.issue.date"), "sheet.issue.date", &mut i.date, "", false);
+        text_row(
+            ui,
+            th,
+            &k("sheets.issue.mark"),
+            "sheet.issue.mark",
+            &mut i.mark,
+            &auto,
+            false,
+        );
+        text_row(
+            ui,
+            th,
+            &k("sheets.issue.date"),
+            "sheet.issue.date",
+            &mut i.date,
+            "",
+            false,
+        );
         text_row(
             ui,
             th,
@@ -259,7 +275,15 @@ pub(super) fn issue_window(
             "",
             false,
         );
-        text_row(ui, th, &k("sheets.issue.author"), "sheet.issue.author", &mut i.author, "", false);
+        text_row(
+            ui,
+            th,
+            &k("sheets.issue.author"),
+            "sheet.issue.author",
+            &mut i.author,
+            "",
+            false,
+        );
         // scopes that can be chosen now: current needs an open sheet, set needs a set
         let mut scopes: Vec<(u8, String)> = Vec::new();
         if has_active {
@@ -274,7 +298,15 @@ pub(super) fn issue_window(
         }
         let caps: Vec<&str> = scopes.iter().map(|s| s.1.as_str()).collect();
         let mut at = scopes.iter().position(|s| s.0 == i.scope).unwrap_or(0);
-        if pick_row(ui, th, &k("sheets.issue.target"), "sheet.issue.scope", &mut at, &caps, "") {
+        if pick_row(
+            ui,
+            th,
+            &k("sheets.issue.target"),
+            "sheet.issue.scope",
+            &mut at,
+            &caps,
+            "",
+        ) {
             i.scope = scopes[at].0;
         }
         if i.scope == 2 {
@@ -283,7 +315,15 @@ pub(super) fn issue_window(
             }
             let names: Vec<&str> = sets.iter().map(|s| s.1.as_str()).collect();
             let mut at = sets.iter().position(|s| Some(s.0) == i.set).unwrap_or(0);
-            if pick_row(ui, th, tr(ru, "sheet_props.issue.set_name"), "sheet.issue.set", &mut at, &names, "") {
+            if pick_row(
+                ui,
+                th,
+                tr(ru, "sheet_props.issue.set_name"),
+                "sheet.issue.set",
+                &mut at,
+                &names,
+                "",
+            ) {
                 i.set = sets.get(at).map(|s| s.0);
             }
         }

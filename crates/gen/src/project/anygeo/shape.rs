@@ -34,9 +34,21 @@ fn body(arms: &[Arm], i: usize) -> Vec<P> {
     let u = unit(sub(b, a));
     let n = perp(u);
     let h = w / 2.0;
-    let joined = |p: P| arms.iter().enumerate().any(|(j, o)| j != i && seg_dist(p, o.a, o.b) <= o.w / 2.0 + 1e-9);
-    let a2 = if joined(a) { (a.0 - u.0 * h, a.1 - u.1 * h) } else { a };
-    let b2 = if joined(b) { (b.0 + u.0 * h, b.1 + u.1 * h) } else { b };
+    let joined = |p: P| {
+        arms.iter()
+            .enumerate()
+            .any(|(j, o)| j != i && seg_dist(p, o.a, o.b) <= o.w / 2.0 + 1e-9)
+    };
+    let a2 = if joined(a) {
+        (a.0 - u.0 * h, a.1 - u.1 * h)
+    } else {
+        a
+    };
+    let b2 = if joined(b) {
+        (b.0 + u.0 * h, b.1 + u.1 * h)
+    } else {
+        b
+    };
     vec![
         (a2.0 - n.0 * h, a2.1 - n.1 * h),
         (b2.0 - n.0 * h, b2.1 - n.1 * h),
@@ -61,7 +73,10 @@ pub(crate) fn union_arms(arms: &[Arm]) -> Result<(Vec<P>, Vec<Vec<P>>), String> 
     let labels = ar.label(|p| bodies.iter().any(|b| in_convex(b, p)).then_some(1u8));
     let (mut outs, holes) = ar.region(&labels, 1u8);
     if outs.len() != 1 {
-        return Err(format!("the wings make {} separate buildings; every wing must touch another", outs.len()));
+        return Err(format!(
+            "the wings make {} separate buildings; every wing must touch another",
+            outs.len()
+        ));
     }
     Ok((outs.remove(0), holes))
 }
@@ -82,11 +97,22 @@ pub(crate) fn clip_half(r: &Region, dir: P, limit: f64) -> Option<Region> {
         let s = limit - dot(c, dir);
         (c.0 + dir.0 * s, c.1 + dir.1 * s)
     };
-    segs.push(((o.0 - t.0 * reach, o.1 - t.1 * reach), (o.0 + t.0 * reach, o.1 + t.1 * reach)));
+    segs.push((
+        (o.0 - t.0 * reach, o.1 - t.1 * reach),
+        (o.0 + t.0 * reach, o.1 + t.1 * reach),
+    ));
     let ar = Arrangement::new(&segs);
-    let labels = ar.label(|p| (crate::project::offset::contains(r, p) && dot(p, dir) <= limit).then_some(1u8));
+    let labels = ar
+        .label(|p| (crate::project::offset::contains(r, p) && dot(p, dir) <= limit).then_some(1u8));
     let (outs, holes) = ar.region(&labels, 1u8);
-    let outer = outs.into_iter().max_by(|a, b| crate::check::ring_area(a).abs().total_cmp(&crate::check::ring_area(b).abs()))?;
-    let holes = holes.into_iter().filter(|h| h.first().is_some_and(|q| crate::check::inside(&outer, *q))).collect();
+    let outer = outs.into_iter().max_by(|a, b| {
+        crate::check::ring_area(a)
+            .abs()
+            .total_cmp(&crate::check::ring_area(b).abs())
+    })?;
+    let holes = holes
+        .into_iter()
+        .filter(|h| h.first().is_some_and(|q| crate::check::inside(&outer, *q)))
+        .collect();
     Some(Region { outer, holes })
 }

@@ -89,7 +89,11 @@ impl WriteReceipt {
         let by = |k: RowKind| -> Vec<String> {
             diff.iter().filter(|e| e.kind == k).map(el_ref).collect()
         };
-        let (created, changed, deleted) = (by(RowKind::Created), by(RowKind::Changed), by(RowKind::Deleted));
+        let (created, changed, deleted) = (
+            by(RowKind::Created),
+            by(RowKind::Changed),
+            by(RowKind::Deleted),
+        );
         let mut classes: BTreeMap<&str, usize> = BTreeMap::new();
         for e in diff.iter().filter(|e| e.kind != RowKind::Deleted) {
             *classes.entry(ifc_class(&e.key.0)).or_default() += 1;
@@ -115,7 +119,10 @@ impl WriteReceipt {
             deleted,
             qty: qty.to_vec(),
             new_findings,
-            ifc: classes.into_iter().map(|(k, n)| (k.to_string(), n)).collect(),
+            ifc: classes
+                .into_iter()
+                .map(|(k, n)| (k.to_string(), n))
+                .collect(),
             truncated: 0,
             blocked: mass_blocked(issues),
         }
@@ -123,7 +130,11 @@ impl WriteReceipt {
     }
 
     fn entries(&self) -> usize {
-        self.created.len() + self.changed.len() + self.deleted.len() + self.qty.len() + self.new_findings.len()
+        self.created.len()
+            + self.changed.len()
+            + self.deleted.len()
+            + self.qty.len()
+            + self.new_findings.len()
     }
 
     /// Lists shortened, longest first, until the answer fits `max` bytes; counts are not touched.
@@ -139,7 +150,12 @@ impl WriteReceipt {
                 self.qty.len(),
                 self.new_findings.len(),
             ];
-            let (at, longest) = lists.iter().enumerate().max_by_key(|x| *x.1).map(|(i, n)| (i, *n)).unwrap();
+            let (at, longest) = lists
+                .iter()
+                .enumerate()
+                .max_by_key(|x| *x.1)
+                .map(|(i, n)| (i, *n))
+                .unwrap();
             if longest == 0 {
                 break;
             }
@@ -201,7 +217,17 @@ mod tests {
     #[test]
     fn counts_are_exact_and_the_answer_fits() {
         let diff: Vec<ElemDiff> = (0..10_000)
-            .map(|i| el("wall", i, if i % 3 == 0 { RowKind::Created } else { RowKind::Changed }))
+            .map(|i| {
+                el(
+                    "wall",
+                    i,
+                    if i % 3 == 0 {
+                        RowKind::Created
+                    } else {
+                        RowKind::Changed
+                    },
+                )
+            })
             .collect();
         let r = WriteReceipt::build(&diff, &[], &[], 7, true, "AI");
         assert_eq!(r.n_created + r.n_changed, 10_000);
@@ -216,7 +242,12 @@ mod tests {
     fn a_receipt_of_a_thousand_changes_is_fast() {
         let diff: Vec<ElemDiff> = (0..1000).map(|i| el("wall", i, RowKind::Changed)).collect();
         let qty: Vec<QtyDelta> = (0..40)
-            .map(|i| QtyDelta { key: format!("volume:m{i}"), level: Some(1), before: 1.0, after: 2.0 })
+            .map(|i| QtyDelta {
+                key: format!("volume:m{i}"),
+                level: Some(1),
+                before: 1.0,
+                after: 2.0,
+            })
             .collect();
         let t = web_time::Instant::now();
         let r = WriteReceipt::build(&diff, &qty, &[], 1, true, "AI");
@@ -229,11 +260,21 @@ mod tests {
 
     #[test]
     fn a_small_write_is_listed_whole() {
-        let diff = vec![el("wall", 1, RowKind::Changed), el("col", 2, RowKind::Created), el("wall", 3, RowKind::Deleted)];
+        let diff = vec![
+            el("wall", 1, RowKind::Changed),
+            el("col", 2, RowKind::Created),
+            el("wall", 3, RowKind::Deleted),
+        ];
         let r = WriteReceipt::build(&diff, &[], &[], 3, false, "AI");
-        assert_eq!((r.truncated, r.created.clone(), r.deleted.clone()), (0, vec!["col:2".to_string()], vec!["wall:3".to_string()]));
+        assert_eq!(
+            (r.truncated, r.created.clone(), r.deleted.clone()),
+            (0, vec!["col:2".to_string()], vec!["wall:3".to_string()])
+        );
         // a deleted element has no class any more
-        assert_eq!(r.ifc, vec![("IfcColumn".to_string(), 1), ("IfcWall".to_string(), 1)]);
+        assert_eq!(
+            r.ifc,
+            vec![("IfcColumn".to_string(), 1), ("IfcWall".to_string(), 1)]
+        );
         assert_eq!(r.to_json()["token"], "c:3");
     }
 }

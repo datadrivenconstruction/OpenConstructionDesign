@@ -21,7 +21,10 @@ fn editor() -> Editor {
 }
 
 fn brief() -> J {
-    serde_json::from_str(include_str!("../../io/contract/examples/brief.de-residential.json")).unwrap()
+    serde_json::from_str(include_str!(
+        "../../io/contract/examples/brief.de-residential.json"
+    ))
+    .unwrap()
 }
 
 fn checked(call: &J) {
@@ -38,12 +41,19 @@ fn an_erp_brief_is_drafted_previewed_and_applied_like_the_assistants() {
     checked(&call);
 
     let walls0 = count(&ed.model, "wall");
-    let (mut s, provider) = run(&mut ed, vec![tool(call["name"].as_str().unwrap(), call["args"].clone())]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool(call["name"].as_str().unwrap(), call["args"].clone())],
+    );
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let plan = plan_of(&s);
     assert_eq!(plan.items.len(), 1, "one item to review");
-    assert_eq!(count(&ed.model, "wall"), walls0, "nothing written before Apply");
+    assert_eq!(
+        count(&ed.model, "wall"),
+        walls0,
+        "nothing written before Apply"
+    );
     apply_and_check(&mut s, &mut ed);
     assert!(count(&ed.model, "wall") > walls0, "Apply built the brief");
     drop(s);
@@ -60,5 +70,9 @@ fn an_erp_brief_is_drafted_previewed_and_applied_like_the_assistants() {
 #[test]
 fn a_brief_off_the_contract_gives_no_tool_call() {
     let ed = editor();
-    assert!(brief_tool_call(&ed.model, &json!({"schema": "ddc-brief/1", "nonsense": true})).is_err());
+    assert!(brief_tool_call(
+        &ed.model,
+        &json!({"schema": "ddc-brief/1", "nonsense": true})
+    )
+    .is_err());
 }

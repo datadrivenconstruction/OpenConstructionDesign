@@ -269,7 +269,12 @@ impl Registry {
                 v.push(t);
             }
         }
-        let rank = |t: &String| TAB_ORDER.iter().position(|k| k == t).unwrap_or(TAB_ORDER.len());
+        let rank = |t: &String| {
+            TAB_ORDER
+                .iter()
+                .position(|k| k == t)
+                .unwrap_or(TAB_ORDER.len())
+        };
         v.sort_by_key(rank);
         v
     }
@@ -585,7 +590,9 @@ mod tests {
         assert_eq!(seen.get(&f9).map(String::as_str), Some("view.axes_full"));
         let c = r.get("view.axes_full").unwrap();
         assert!(c.hold && c.on("P"));
-        assert!(r.by_shortcut(egui::Key::F9, egui::Modifiers::NONE).is_none());
+        assert!(r
+            .by_shortcut(egui::Key::F9, egui::Modifiers::NONE)
+            .is_none());
     }
 
     #[test]
@@ -674,7 +681,10 @@ mod tests {
             ("view", &["graphics", "create", "windows"]),
             ("manage", &["settings", "project", "components", "file"]),
             ("data", &["exchange", "check"]),
-            ("mass", &["mass", "mass_edit", "mass_join", "mass_face", "mass_free"]),
+            (
+                "mass",
+                &["mass", "mass_edit", "mass_join", "mass_face", "mass_free"],
+            ),
         ] {
             let got = groups(tab);
             for g in want {
@@ -711,7 +721,10 @@ mod tests {
             .iter()
             .find(|c| c.tab.as_deref() == Some("arch") && c.on("R"))
             .unwrap();
-        assert_eq!((first.id.as_str(), first.icon.as_str()), ("ai.home", "spark"));
+        assert_eq!(
+            (first.id.as_str(), first.icon.as_str()),
+            ("ai.home", "spark")
+        );
         assert_eq!(r.resolve("ai.home"), "ai.ask");
         assert_eq!(r.get("ai.ask").unwrap().shortcuts, ["Ctrl+J"]);
         assert_eq!(r.get("ai.panel").unwrap().icon, "spark");

@@ -808,7 +808,10 @@ impl Occluders {
         db: f64,
         own: Option<usize>,
     ) -> Vec<(f64, f64)> {
-        let (bb, dmax) = ([a.x.min(b.x), a.y.min(b.y), a.x.max(b.x), a.y.max(b.y)], da.max(db));
+        let (bb, dmax) = (
+            [a.x.min(b.x), a.y.min(b.y), a.x.max(b.x), a.y.max(b.y)],
+            da.max(db),
+        );
         let (Some(grid), faces) = (&self.grid, &self.faces) else {
             return vec![(0.0, 1.0)];
         };
@@ -869,7 +872,10 @@ fn tri_face(t: &[V3; 3], f: &Frame) -> Option<Face> {
     let q = |p: &V3| (f.s(v2(p.x, p.y)), f.d(v2(p.x, p.y)), p.z);
     let (a, b, c) = (q(&t[0]), q(&t[1]), q(&t[2]));
     // normal in (s, d, z); the frame (s, d, z) has the handedness of (x, y, z)
-    let (u, v) = ((b.0 - a.0, b.1 - a.1, b.2 - a.2), (c.0 - a.0, c.1 - a.1, c.2 - a.2));
+    let (u, v) = (
+        (b.0 - a.0, b.1 - a.1, b.2 - a.2),
+        (c.0 - a.0, c.1 - a.1, c.2 - a.2),
+    );
     let nm = (
         u.1 * v.2 - u.2 * v.1,
         u.2 * v.0 - u.0 * v.2,

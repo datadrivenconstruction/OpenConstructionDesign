@@ -214,10 +214,13 @@ fn plain(tag: &str, schema: &str) -> Fx {
 fn storeys_sharing_a_guid_are_not_written_again() {
     for s in SCHEMAS {
         let rel = STOREYS_REL.replace("(#16)", "(#16,#60)");
-        let twin = "#60=IFCBUILDINGSTOREY('0000000000000000000002',#4,'L2',$,$,#15,$,$,.ELEMENT.,6000.);";
+        let twin =
+            "#60=IFCBUILDINGSTOREY('0000000000000000000002',#4,'L2',$,$,#15,$,$,.ELEMENT.,6000.);";
         let f = setup("twin", s, fixture(s, &rel, twin));
         match f.patch() {
-            Err(PatchError::Doubt { detail, .. }) => assert!(detail.contains("0000000000000000000002"), "{s}: {detail}"),
+            Err(PatchError::Doubt { detail, .. }) => {
+                assert!(detail.contains("0000000000000000000002"), "{s}: {detail}")
+            }
             Err(e) => panic!("{s}: {e}"),
             Ok(p) => assert_eq!(p.added, 0, "{s}"),
         }
@@ -246,7 +249,10 @@ fn new_level_appended_as_storey() {
         // placed relative to the building's placement
         let pl: Vec<u32> = new_of(&f.text, &out, "IFCLOCALPLACEMENT");
         assert_eq!(pl.len(), 1, "{s}");
-        assert!(stmt_of(&out, pl[0]).contains("IFCLOCALPLACEMENT(#12,"), "{s}");
+        assert!(
+            stmt_of(&out, pl[0]).contains("IFCLOCALPLACEMENT(#12,"),
+            "{s}"
+        );
         assert!(line.contains(&format!(",#{},", pl[0])), "{s}: {line}");
         // the building's storey aggregation is extended
         assert!(
@@ -359,7 +365,11 @@ fn shared_aggregates_rel_gets_new_rel() {
     f.m.add_level("L2", 6.0).unwrap();
     f.done();
     let out = f.output();
-    assert_eq!(lost(&f.text, &out), Vec::<String>::new(), "the shared relation stays");
+    assert_eq!(
+        lost(&f.text, &out),
+        Vec::<String>::new(),
+        "the shared relation stays"
+    );
     let storey = new_of(&f.text, &out, "IFCBUILDINGSTOREY");
     let rels = new_of(&f.text, &out, "IFCRELAGGREGATES");
     assert_eq!((storey.len(), rels.len()), (1, 1));
@@ -387,6 +397,7 @@ fn two_buildings_refused() {
 #[test]
 fn grid_still_refused() {
     let mut f = plain("grid", "IFC4");
-    f.m.add_grid(&GridSpec::line("A", (3.0, 0.0), (3.0, 10.0))).unwrap();
+    f.m.add_grid(&GridSpec::line("A", (3.0, 0.0), (3.0, 10.0)))
+        .unwrap();
     assert_eq!(doubt_key(f.patch()), Some(DOUBT_EDIT));
 }

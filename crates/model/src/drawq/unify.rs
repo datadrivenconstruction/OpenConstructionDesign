@@ -151,10 +151,9 @@ mod tests {
     }
 
     fn keys(m: &Model) -> Vec<String> {
-        let mut st = m
-            .db
-            .prepare("SELECT key FROM drawq_style WHERE key LIKE '%range:%' ORDER BY key")
-            .unwrap();
+        let mut st =
+            m.db.prepare("SELECT key FROM drawq_style WHERE key LIKE '%range:%' ORDER BY key")
+                .unwrap();
         let v = st.query_map([], |r| r.get(0)).unwrap();
         v.map(Result::unwrap).collect()
     }
@@ -210,7 +209,11 @@ mod tests {
         ]);
         let (re, dir) = reopen(&m, "open");
         assert_eq!(re.plan_range(lv).unwrap(), legacy());
-        assert_eq!(re.plan_view_range(lv), legacy().to_plan(), "one stored range");
+        assert_eq!(
+            re.plan_view_range(lv),
+            legacy().to_plan(),
+            "one stored range"
+        );
         assert_eq!(re.plan_range_saved(lv).unwrap(), Some(legacy()));
         assert_eq!(wall_classes(&re, lv, ids[1]), vec![LineClass::Overhead]);
         assert_eq!(wall_classes(&re, lv, ids[2]), vec![LineClass::Projection]);
@@ -273,7 +276,11 @@ mod tests {
             depth: -0.5,
         };
         m.set_plan_range(lv, r).unwrap();
-        assert_eq!(m.plan_view_range(lv), r.to_plan(), "the view graphics range follows");
+        assert_eq!(
+            m.plan_view_range(lv),
+            r.to_plan(),
+            "the view graphics range follows"
+        );
         assert_eq!(m.plan_range(lv).unwrap(), r);
         m.undo().unwrap();
         assert_eq!(m.plan_view_range(lv), legacy().to_plan(), "one undo step");

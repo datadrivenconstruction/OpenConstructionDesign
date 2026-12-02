@@ -136,7 +136,11 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
 }
 
 /// The orbit camera looking from `eye` at `target` (scene metres).
-fn look(cam: &mut ddc_render::OrbitCamera, eye: ddc_render::glam::Vec3, target: ddc_render::glam::Vec3) {
+fn look(
+    cam: &mut ddc_render::OrbitCamera,
+    eye: ddc_render::glam::Vec3,
+    target: ddc_render::glam::Vec3,
+) {
     let d = eye - target;
     let len = d.length().max(0.05);
     cam.target = target;
@@ -147,9 +151,17 @@ fn look(cam: &mut ddc_render::OrbitCamera, eye: ddc_render::glam::Vec3, target: 
 
 /// `X,Y,Z` in model metres as a scene point (the scene sits `elevation` below the model's z).
 fn point3(s: &Step, elevation: f64) -> Result<ddc_render::glam::Vec3, String> {
-    let v: Vec<f64> = s.arg.split(',').filter_map(|t| t.trim().parse().ok()).collect();
+    let v: Vec<f64> = s
+        .arg
+        .split(',')
+        .filter_map(|t| t.trim().parse().ok())
+        .collect();
     match v[..] {
-        [x, y, z] => Ok(ddc_render::glam::Vec3::new(x as f32, y as f32, (z - elevation) as f32)),
+        [x, y, z] => Ok(ddc_render::glam::Vec3::new(
+            x as f32,
+            y as f32,
+            (z - elevation) as f32,
+        )),
         _ => Err(format!("line {}: {} X,Y,Z", s.line, s.verb)),
     }
 }
@@ -158,7 +170,10 @@ fn point3(s: &Step, elevation: f64) -> Result<ddc_render::glam::Vec3, String> {
 fn open_msg(p: &Path, e: &ddc_model::ProjectError) -> String {
     use ddc_model::ProjectError as E;
     match e {
-        E::Damaged(d) => format!("{}: the file is damaged or is not a project file ({d})", p.display()),
+        E::Damaged(d) => format!(
+            "{}: the file is damaged or is not a project file ({d})",
+            p.display()
+        ),
         e => format!("{}: {e}", p.display()),
     }
 }
@@ -193,8 +208,18 @@ fn pair_of(s: &Step, arg: &str) -> Result<(f64, f64), String> {
     Ok((x, y))
 }
 
-fn btn_with(at: egui::Pos2, pressed: bool, button: egui::PointerButton, modifiers: egui::Modifiers) -> egui::Event {
-    egui::Event::PointerButton { pos: at, button, pressed, modifiers }
+fn btn_with(
+    at: egui::Pos2,
+    pressed: bool,
+    button: egui::PointerButton,
+    modifiers: egui::Modifiers,
+) -> egui::Event {
+    egui::Event::PointerButton {
+        pos: at,
+        button,
+        pressed,
+        modifiers,
+    }
 }
 
 fn key(k: egui::Key, modifiers: egui::Modifiers) -> Vec<egui::Event> {
@@ -229,7 +254,9 @@ fn chord(spec: &str) -> Option<(egui::Key, egui::Modifiers)> {
         "esc" => egui::Key::Escape,
         "return" => egui::Key::Enter,
         "del" => egui::Key::Delete,
-        n => egui::Key::ALL.iter().copied().find(|k| k.name().eq_ignore_ascii_case(n) || format!("{k:?}").eq_ignore_ascii_case(n))?,
+        n => egui::Key::ALL.iter().copied().find(|k| {
+            k.name().eq_ignore_ascii_case(n) || format!("{k:?}").eq_ignore_ascii_case(n)
+        })?,
     };
     Some((k, m))
 }
@@ -390,7 +417,9 @@ pub fn run(
                     !app.view.needs_fit(),
                 );
                 let p = path(&s.arg);
-                app.ed.open_project(&p).map_err(|e| err(&open_msg(&p, &e)))?;
+                app.ed
+                    .open_project(&p)
+                    .map_err(|e| err(&open_msg(&p, &e)))?;
                 (app.plan.center, app.plan.scale, app.view.camera) = (c, sc, cam);
                 if fitted {
                     app.view.keep_camera();
@@ -402,11 +431,20 @@ pub fn run(
                 }
                 let cam = &mut app.view.camera;
                 if s.verb == "zoom" {
-                    let f: f32 = s.arg.parse().ok().filter(|f: &f32| *f > 0.0).ok_or_else(|| err("zoom F"))?;
+                    let f: f32 = s
+                        .arg
+                        .parse()
+                        .ok()
+                        .filter(|f: &f32| *f > 0.0)
+                        .ok_or_else(|| err("zoom F"))?;
                     cam.distance = (cam.distance / f).clamp(0.05, 1.0e6);
                 } else {
                     let p = point3(s, app.ed.elevation).map_err(|e| e.to_string())?;
-                    let (eye, tgt) = if s.verb == "eye" { (p, cam.target) } else { (cam.eye(), p) };
+                    let (eye, tgt) = if s.verb == "eye" {
+                        (p, cam.target)
+                    } else {
+                        (cam.eye(), p)
+                    };
                     look(cam, eye, tgt);
                 }
             }
@@ -429,7 +467,10 @@ pub fn run(
                 } else {
                     crate::reveal::Order::Creation
                 };
-                let seek = w.next().map(|n| n.parse::<u32>().map_err(|_| err("reveal [zones] [frame]"))).transpose()?;
+                let seek = w
+                    .next()
+                    .map(|n| n.parse::<u32>().map_err(|_| err("reveal [zones] [frame]")))
+                    .transpose()?;
                 app.reveal_boot = Some((order, seek));
                 r.pass(&mut app, vec![], 6);
             }
@@ -442,7 +483,9 @@ pub fn run(
             "error" => {
                 let (text, details) = s.arg.split_once("\\n").unwrap_or((&s.arg, ""));
                 let details = details.replace("\\n", "\n");
-                app.sh.toasts.push_details(ddc_ui::notify::Level::Error, text, details);
+                app.sh
+                    .toasts
+                    .push_details(ddc_ui::notify::Level::Error, text, details);
             }
             "tab" => app.sh.ribbon.tab = s.arg.clone(),
             "run" => {
@@ -499,7 +542,9 @@ pub fn run(
             }
             "scroll" => {
                 let (m, a) = split_mods(&s.arg);
-                let (at, d) = a.split_once(char::is_whitespace).ok_or_else(|| err("scroll X,Y DX,DY"))?;
+                let (at, d) = a
+                    .split_once(char::is_whitespace)
+                    .ok_or_else(|| err("scroll X,Y DX,DY"))?;
                 let (x, y) = pair_of(s, at)?;
                 let (dx, dy) = pair_of(s, d)?;
                 let p = egui::pos2(x as f32, y as f32);
@@ -509,18 +554,31 @@ pub fn run(
                     modifiers: m,
                 };
                 r.mods.set(m);
-                r.pass(&mut app, vec![vec![egui::Event::PointerMoved(p)], vec![wheel]], 2);
+                r.pass(
+                    &mut app,
+                    vec![vec![egui::Event::PointerMoved(p)], vec![wheel]],
+                    2,
+                );
                 r.mods.set(egui::Modifiers::NONE);
             }
             "drag" | "box" => {
                 let (m, a) = split_mods(&s.arg);
                 let w: Vec<&str> = a.split_whitespace().collect();
-                let usage = if s.verb == "box" { "box X1,Y1 X2,Y2" } else { "drag X,Y DX,DY [STEPS [l|m|r [1]]]" };
-                let (&p0, &p1) = (w.first().ok_or_else(|| err(usage))?, w.get(1).ok_or_else(|| err(usage))?);
+                let usage = if s.verb == "box" {
+                    "box X1,Y1 X2,Y2"
+                } else {
+                    "drag X,Y DX,DY [STEPS [l|m|r [1]]]"
+                };
+                let (&p0, &p1) = (
+                    w.first().ok_or_else(|| err(usage))?,
+                    w.get(1).ok_or_else(|| err(usage))?,
+                );
                 let (a0, a1) = (pair_of(s, p0)?, pair_of(s, p1)?);
                 let (from, to, steps, button, shoot) = if s.verb == "box" {
                     let on = |q: (f64, f64)| {
-                        app.plan.screen_of(ddc_geom::v2(q.0, q.1)).ok_or_else(|| err("the plan is not on screen"))
+                        app.plan
+                            .screen_of(ddc_geom::v2(q.0, q.1))
+                            .ok_or_else(|| err("the plan is not on screen"))
                     };
                     (on(a0)?, on(a1)?, 8, egui::PointerButton::Primary, false)
                 } else {
@@ -531,11 +589,27 @@ pub fn run(
                         "r" => egui::PointerButton::Secondary,
                         _ => return Err(err(usage)),
                     };
-                    let steps = w.get(2).map_or(Ok(20), |t| t.parse::<usize>()).map_err(|_| err(usage))?;
-                    (from, from + egui::vec2(a1.0 as f32, a1.1 as f32), steps.max(1), button, w.get(4) == Some(&"1"))
+                    let steps = w
+                        .get(2)
+                        .map_or(Ok(20), |t| t.parse::<usize>())
+                        .map_err(|_| err(usage))?;
+                    (
+                        from,
+                        from + egui::vec2(a1.0 as f32, a1.1 as f32),
+                        steps.max(1),
+                        button,
+                        w.get(4) == Some(&"1"),
+                    )
                 };
                 r.mods.set(m);
-                r.pass(&mut app, vec![vec![egui::Event::PointerMoved(from)], vec![btn_with(from, true, button, m)]], 2);
+                r.pass(
+                    &mut app,
+                    vec![
+                        vec![egui::Event::PointerMoved(from)],
+                        vec![btn_with(from, true, button, m)],
+                    ],
+                    2,
+                );
                 for k in 1..=steps {
                     let p = from + (to - from) * (k as f32 / steps as f32);
                     let px = r.pass(&mut app, vec![vec![egui::Event::PointerMoved(p)]], 1);
@@ -550,8 +624,19 @@ pub fn run(
                 if app.view.needs_fit() {
                     return Err(err("the 3D view is not shown yet (run view.3d, wait 2)"));
                 }
-                let (e, t) = s.arg.split_once(char::is_whitespace).ok_or_else(|| err("cam EX,EY,EZ TX,TY,TZ"))?;
-                let at = |a: &str| point3(&Step { arg: a.trim().to_string(), ..s.clone() }, app.ed.elevation);
+                let (e, t) = s
+                    .arg
+                    .split_once(char::is_whitespace)
+                    .ok_or_else(|| err("cam EX,EY,EZ TX,TY,TZ"))?;
+                let at = |a: &str| {
+                    point3(
+                        &Step {
+                            arg: a.trim().to_string(),
+                            ..s.clone()
+                        },
+                        app.ed.elevation,
+                    )
+                };
                 let (eye, tgt) = (at(e)?, at(t)?);
                 look(&mut app.view.camera, eye, tgt);
             }
@@ -561,16 +646,30 @@ pub fn run(
                 seq.dir = Some(d);
             }
             "shots" => {
-                let v: Vec<usize> = s.arg.split_whitespace().filter_map(|t| t.parse().ok()).collect();
-                let (n, extra) = (v.first().copied().unwrap_or(1), v.get(1).copied().unwrap_or(2));
+                let v: Vec<usize> = s
+                    .arg
+                    .split_whitespace()
+                    .filter_map(|t| t.parse().ok())
+                    .collect();
+                let (n, extra) = (
+                    v.first().copied().unwrap_or(1),
+                    v.get(1).copied().unwrap_or(2),
+                );
                 for _ in 0..n {
                     let px = r.pass(&mut app, vec![], extra);
                     seq.save(&r, &px).map_err(|e| err(&e))?;
                 }
             }
             "ai-wait" => {
-                let v: Vec<f64> = s.arg.split_whitespace().filter_map(|t| t.parse().ok()).collect();
-                let (max, every) = (v.first().copied().unwrap_or(3600.0), v.get(1).copied().unwrap_or(5.0));
+                let v: Vec<f64> = s
+                    .arg
+                    .split_whitespace()
+                    .filter_map(|t| t.parse().ok())
+                    .collect();
+                let (max, every) = (
+                    v.first().copied().unwrap_or(3600.0),
+                    v.get(1).copied().unwrap_or(5.0),
+                );
                 let (t0, mut last, mut calm) = (web_time::Instant::now(), f64::NEG_INFINITY, 0);
                 loop {
                     let px = r.pass(&mut app, vec![], 2);
@@ -579,7 +678,9 @@ pub fn run(
                         last = el;
                         seq.save(&r, &px).map_err(|e| err(&e))?;
                     }
-                    let settled = crate::ai::session::with_session(|x| x.as_ref().is_none_or(|u| u.is_settled()));
+                    let settled = crate::ai::session::with_session(|x| {
+                        x.as_ref().is_none_or(|u| u.is_settled())
+                    });
                     calm = if settled { calm + 1 } else { 0 };
                     if (calm >= 20 && el > 8.0) || el > max {
                         break;
@@ -601,7 +702,9 @@ pub fn run(
                     continue;
                 }
                 r.pass(&mut app, vec![], 20);
-                let can = || crate::ai::session::with_session(|x| x.as_ref().is_some_and(|u| u.can_apply()));
+                let can = || {
+                    crate::ai::session::with_session(|x| x.as_ref().is_some_and(|u| u.can_apply()))
+                };
                 // a settled session whose plan cannot be applied: waiting longer changes nothing
                 let why = || {
                     crate::ai::session::with_session(|x| {
@@ -639,13 +742,19 @@ pub fn run(
                 }
             }
             "mark" => {
-                let h = app.ed.model.content_hash().map_err(|e| err(&e.to_string()))?;
+                let h = app
+                    .ed
+                    .model
+                    .content_hash()
+                    .map_err(|e| err(&e.to_string()))?;
                 marks.insert(s.arg.clone(), h);
             }
             "assert" => check(&app, &marks, &s.arg).map_err(|e| err(&e))?,
             "save" => {
                 let p = path(&s.arg);
-                app.ed.save_project_as(&p).map_err(|e| err(&format!("{}: {e}", p.display())))?;
+                app.ed
+                    .save_project_as(&p)
+                    .map_err(|e| err(&format!("{}: {e}", p.display())))?;
             }
             "type" => {
                 r.pass(&mut app, vec![vec![egui::Event::Text(s.arg.clone())]], 2);
@@ -673,7 +782,10 @@ pub fn run(
                 crate::sheet_view::with(|st| *st = Default::default());
                 // the old editor lets go of the project before it is opened again
                 let blank = crate::editor::Editor::new_in_memory().map_err(|e| e.to_string())?;
-                drop(std::mem::replace(&mut app, EditorApp::new(blank, Some(rs), backend.clone())));
+                drop(std::mem::replace(
+                    &mut app,
+                    EditorApp::new(blank, Some(rs), backend.clone()),
+                ));
                 app = fresh()?;
                 r.pass(&mut app, vec![], 2);
             }
@@ -749,17 +861,27 @@ fn not_applied(optional: bool, why: &str) -> Result<(), String> {
 
 /// `assert KIND N` or `assert KIND >=N` / `<=N`; KIND is `selected` or a model total
 /// (`walls doors windows slabs rooms curtains`). A miss is an error, so the run exits non-zero.
-fn check(app: &EditorApp, marks: &std::collections::HashMap<String, u64>, arg: &str) -> Result<(), String> {
+fn check(
+    app: &EditorApp,
+    marks: &std::collections::HashMap<String, u64>,
+    arg: &str,
+) -> Result<(), String> {
     if arg == "no-dangling" {
         return dangling(&app.ed.model);
     }
-    let (kind, want) = arg.split_once(char::is_whitespace).ok_or("assert KIND [>=|<=]N")?;
+    let (kind, want) = arg
+        .split_once(char::is_whitespace)
+        .ok_or("assert KIND [>=|<=]N")?;
     if kind == "same" || kind == "changed" {
-        let was = marks.get(want.trim()).ok_or_else(|| format!("assert {kind}: no mark {want}"))?;
+        let was = marks
+            .get(want.trim())
+            .ok_or_else(|| format!("assert {kind}: no mark {want}"))?;
         let now = app.ed.model.content_hash().map_err(|e| e.to_string())?;
         return match (kind, *was == now) {
             ("same", false) => Err(format!("assert failed: the model differs from mark {want}")),
-            ("changed", true) => Err(format!("assert failed: the model is the same as at mark {want}")),
+            ("changed", true) => Err(format!(
+                "assert failed: the model is the same as at mark {want}"
+            )),
             _ => Ok(()),
         };
     }
@@ -785,8 +907,16 @@ fn dangling(m: &ddc_model::Model) -> Result<(), String> {
     if all.is_empty() {
         return Ok(());
     }
-    let first: Vec<String> = all.iter().take(3).map(|i| format!("{} {}: {}", i.table, i.id, i.problem)).collect();
-    Err(format!("assert failed: {} integrity issues, e.g. {}", all.len(), first.join("; ")))
+    let first: Vec<String> = all
+        .iter()
+        .take(3)
+        .map(|i| format!("{} {}: {}", i.table, i.id, i.problem))
+        .collect();
+    Err(format!(
+        "assert failed: {} integrity issues, e.g. {}",
+        all.len(),
+        first.join("; ")
+    ))
 }
 
 fn compare(kind: &str, got: usize, want: &str) -> Result<(), String> {
@@ -794,13 +924,20 @@ fn compare(kind: &str, got: usize, want: &str) -> Result<(), String> {
         || want.strip_prefix("<=").map_or(("==", want), |n| ("<=", n)),
         |n| (">=", n),
     );
-    let n: usize = n.trim().parse().map_err(|_| format!("assert {kind}: bad number {want}"))?;
+    let n: usize = n
+        .trim()
+        .parse()
+        .map_err(|_| format!("assert {kind}: bad number {want}"))?;
     let ok = match op {
         ">=" => got >= n,
         "<=" => got <= n,
         _ => got == n,
     };
-    if ok { Ok(()) } else { Err(format!("assert failed: {kind} is {got}, wanted {op} {n}")) }
+    if ok {
+        Ok(())
+    } else {
+        Err(format!("assert failed: {kind} is {got}, wanted {op} {n}"))
+    }
 }
 
 #[cfg(test)]
@@ -811,26 +948,43 @@ mod tests {
     fn assert_compares_and_a_miss_is_an_error() {
         assert!(compare("walls", 4, "4").is_ok());
         assert!(compare("walls", 4, ">=3").is_ok());
-        assert!(compare("walls", 4, "<=3").unwrap_err().contains("walls is 4"));
+        assert!(compare("walls", 4, "<=3")
+            .unwrap_err()
+            .contains("walls is 4"));
         assert!(compare("walls", 0, "4").is_err());
         assert!(compare("walls", 1, "x").unwrap_err().contains("bad number"));
-        let app = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "t".into());
+        let app = EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            "t".into(),
+        );
         let mut marks = std::collections::HashMap::new();
         assert!(check(&app, &marks, "walls 0").is_ok());
         assert!(check(&app, &marks, "walls 1").is_err());
         assert!(check(&app, &marks, "selected 0").is_ok());
-        assert!(check(&app, &marks, "bogus 1").unwrap_err().contains("unknown kind"));
+        assert!(check(&app, &marks, "bogus 1")
+            .unwrap_err()
+            .contains("unknown kind"));
         assert!(check(&app, &marks, "no-dangling").is_ok());
-        assert!(check(&app, &marks, "same a").unwrap_err().contains("no mark"));
+        assert!(check(&app, &marks, "same a")
+            .unwrap_err()
+            .contains("no mark"));
         marks.insert("a".to_string(), app.ed.model.content_hash().unwrap());
         assert!(check(&app, &marks, "same a").is_ok());
         marks.insert("a".to_string(), 1);
-        assert!(check(&app, &marks, "same a").unwrap_err().contains("differs"));
+        assert!(check(&app, &marks, "same a")
+            .unwrap_err()
+            .contains("differs"));
         assert!(check(&app, &marks, "changed a").is_ok());
         marks.insert("a".to_string(), app.ed.model.content_hash().unwrap());
-        assert!(check(&app, &marks, "changed a").unwrap_err().contains("same as"));
-        assert!(parse("assert walls 0
-shot a.png").is_ok());
+        assert!(check(&app, &marks, "changed a")
+            .unwrap_err()
+            .contains("same as"));
+        assert!(parse(
+            "assert walls 0
+shot a.png"
+        )
+        .is_ok());
     }
 
     #[test]
@@ -893,27 +1047,51 @@ shot a.png").is_ok());
 
     #[test]
     fn ai_apply_may_be_optional_and_nothing_to_apply_is_named() {
-        assert_eq!(parse("ai-apply optional
-shot a.png").unwrap()[0].arg, "optional");
-        assert!(parse("ai-apply maybe
-shot a.png").unwrap_err().contains("line 1"));
+        assert_eq!(
+            parse(
+                "ai-apply optional
+shot a.png"
+            )
+            .unwrap()[0]
+                .arg,
+            "optional"
+        );
+        assert!(parse(
+            "ai-apply maybe
+shot a.png"
+        )
+        .unwrap_err()
+        .contains("line 1"));
         assert!(not_applied(true, "the plan is blocked").is_ok());
-        assert_eq!(not_applied(false, "the plan is blocked").unwrap_err(), "the plan is blocked");
-        assert_eq!(nothing_to_apply(None), Some("the assistant has no plan to apply"));
+        assert_eq!(
+            not_applied(false, "the plan is blocked").unwrap_err(),
+            "the plan is blocked"
+        );
+        assert_eq!(
+            nothing_to_apply(None),
+            Some("the assistant has no plan to apply")
+        );
     }
 
     #[test]
     fn open_may_come_between_actions_other_setup_may_not() {
-        let s = parse("open a.ddc
+        let s = parse(
+            "open a.ddc
 shot a.png
 open b.ddc
 zoom 2
 shot b.png
-").unwrap();
+",
+        )
+        .unwrap();
         assert_eq!(s.iter().filter(|x| x.verb == "open").count(), 2);
-        assert!(parse("shot a.png
+        assert!(parse(
+            "shot a.png
 lang en
-shot b.png").unwrap_err().contains("line 2"));
+shot b.png"
+        )
+        .unwrap_err()
+        .contains("line 2"));
     }
 
     #[test]
@@ -926,9 +1104,21 @@ shot b.png").unwrap_err().contains("line 2"));
         let (old, t2) = (cam.eye(), Vec3::new(0.0, 0.0, 1.0));
         look(&mut cam, old, t2);
         assert!((cam.eye() - old).length() < 1e-3 && (cam.target - t2).length() < 1e-6);
-        let s = Step { line: 4, verb: "eye".into(), arg: "1, 2, 13".into() };
+        let s = Step {
+            line: 4,
+            verb: "eye".into(),
+            arg: "1, 2, 13".into(),
+        };
         assert_eq!(point3(&s, 3.0).unwrap(), Vec3::new(1.0, 2.0, 10.0));
-        assert!(point3(&Step { arg: "1,2".into(), ..s }, 0.0).unwrap_err().contains("line 4"));
+        assert!(point3(
+            &Step {
+                arg: "1,2".into(),
+                ..s
+            },
+            0.0
+        )
+        .unwrap_err()
+        .contains("line 4"));
     }
 
     #[test]

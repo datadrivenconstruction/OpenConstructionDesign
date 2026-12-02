@@ -43,7 +43,8 @@ impl Bridges {
     /// Developer mode: adds a key only after explicit user confirmation
     /// (called from the confirmation dialog), then re-reads the bridges.
     pub fn confirm_developer_key(&mut self, key_line: &str) -> Result<String, String> {
-        let p = bridge::developer_keys_path().ok_or_else(|| crate::tr("edit_panels.imp.no_settings", &[]))?;
+        let p = bridge::developer_keys_path()
+            .ok_or_else(|| crate::tr("edit_panels.imp.no_settings", &[]))?;
         let c = |x: &Path| std::fs::canonicalize(x).unwrap_or_else(|_| x.to_path_buf());
         if bridge::default_dir()
             .is_some_and(|d| p.parent().map(c).is_some_and(|pp| pp.starts_with(c(&d))))
@@ -77,7 +78,11 @@ pub fn missing(formats: &[&str]) -> String {
 
 fn missing_lang(formats: &[&str], ru: bool) -> String {
     let f: Vec<String> = formats.iter().map(|s| s.to_string()).collect();
-    crate::tr_lang(ru, "edit_panels.imp.missing", &[("label", label(&f).as_str())])
+    crate::tr_lang(
+        ru,
+        "edit_panels.imp.missing",
+        &[("label", label(&f).as_str())],
+    )
 }
 
 /// Menu items: trusted bridges, then expected formats that are missing.
@@ -114,7 +119,11 @@ fn entries_lang(bridges: &[Bridge], ru: bool) -> Vec<Entry> {
             dir: None,
             untrusted,
             note: Some(if untrusted {
-                crate::tr_lang(ru, "edit_panels.imp.unsigned", &[("missing", missing_lang(exp, ru).as_str())])
+                crate::tr_lang(
+                    ru,
+                    "edit_panels.imp.unsigned",
+                    &[("missing", missing_lang(exp, ru).as_str())],
+                )
             } else {
                 missing_lang(exp, ru)
             }),
@@ -280,7 +289,10 @@ mod tests {
             }
             s
         });
-        assert!(text.contains("walls 3") && text.contains("warnings 4"), "{text}");
+        assert!(
+            text.contains("walls 3") && text.contains("warnings 4"),
+            "{text}"
+        );
         assert!(text.is_ascii(), "{text}");
     }
 
@@ -376,14 +388,28 @@ mod tests {
         let e = entries_lang(&[], true);
         assert_eq!(e.len(), 1);
         assert_eq!(e[0].label, ".rvt/.rfa");
-        assert_eq!(e[0].note.as_deref(), Some(crate::app2_fx::fx("import_module_missing").as_str()));
+        assert_eq!(
+            e[0].note.as_deref(),
+            Some(crate::app2_fx::fx("import_module_missing").as_str())
+        );
         assert!(entry_for(&e, Path::new("a/B.RVT")).unwrap().dir.is_none());
         let en = entries_lang(&[], false);
-        assert_eq!(en[0].note.as_deref(), Some("Module .rvt/.rfa is not installed"));
+        assert_eq!(
+            en[0].note.as_deref(),
+            Some("Module .rvt/.rfa is not installed")
+        );
         let e = entries_lang(&[b(&["rvt", "rfa"], false)], true);
-        assert!(e[0].note.as_ref().unwrap().contains(&crate::app2_fx::fx("import_signature")));
+        assert!(e[0]
+            .note
+            .as_ref()
+            .unwrap()
+            .contains(&crate::app2_fx::fx("import_signature")));
         let en = entries_lang(&[b(&["rvt", "rfa"], false)], false);
-        assert!(en[0].note.as_ref().unwrap().contains("signature not confirmed"));
+        assert!(en[0]
+            .note
+            .as_ref()
+            .unwrap()
+            .contains("signature not confirmed"));
     }
 
     #[test]

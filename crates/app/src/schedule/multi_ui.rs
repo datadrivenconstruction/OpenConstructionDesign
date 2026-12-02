@@ -521,7 +521,9 @@ pub(crate) fn draft_count() -> usize {
 /// Discard on the project question: staged cells go and the form returns to the stored values.
 pub(crate) fn discard_drafts() {
     WIN.with(|w| {
-        let Ok(mut st) = w.try_borrow_mut() else { return };
+        let Ok(mut st) = w.try_borrow_mut() else {
+            return;
+        };
         st.draft = Draft::default();
         st.form = st.defs.get(st.sel).map(form_of);
         st.touch();
@@ -552,7 +554,10 @@ fn commit_drafts(st: &mut WinState, ed: &mut Editor) -> bool {
         st.touch();
         st.cache = None;
     }
-    let edited = st.form.as_ref().filter(|f| st.defs.get(st.sel).map(form_of).as_ref() != Some(*f));
+    let edited = st
+        .form
+        .as_ref()
+        .filter(|f| st.defs.get(st.sel).map(form_of).as_ref() != Some(*f));
     if let Some(f) = edited.cloned() {
         st.defs[st.sel] = def_of(&f);
         st.msg = save_defs(ed, st);
@@ -669,7 +674,8 @@ mod tests {
         let h = m.table.cols.iter().position(|c| c.key == "h").unwrap();
         let id = m.parts[0].rows[0].id;
         let stage = |st: &mut WinState| {
-            st.draft.merge(multi::draft_cells(&m, &[(0, h, "3500".to_string())]));
+            st.draft
+                .merge(multi::draft_cells(&m, &[(0, h, "3500".to_string())]));
         };
         stage(&mut st);
         WIN.with(|w| *w.borrow_mut() = st);
@@ -686,7 +692,11 @@ mod tests {
         assert_eq!(draft_count(), 2, "a cell and the form");
         let (u0, before) = (e.undo_len(), wall_h(&e, id));
         assert!(save_drafts(&mut e));
-        assert_eq!(e.undo_len(), u0 + 2, "cells in one step, then the definition");
+        assert_eq!(
+            e.undo_len(),
+            u0 + 2,
+            "cells in one step, then the definition"
+        );
         assert!((wall_h(&e, id) - 3.5).abs() < 1e-9 && (before - 3.5).abs() > 1e-9);
         assert_eq!(multi::load(&e)[0].name, "B");
         assert_eq!(draft_count(), 0);

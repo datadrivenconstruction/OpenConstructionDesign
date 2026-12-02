@@ -303,9 +303,17 @@ impl Session {
     /// falls through to the document.
     pub fn undo_key(&mut self, redo: bool, in_sketch: bool) -> bool {
         if in_sketch {
-            return if redo { self.psk.redo() } else { self.psk.undo() };
+            return if redo {
+                self.psk.redo()
+            } else {
+                self.psk.undo()
+            };
         }
-        let r = if redo { self.doc.redo() } else { self.doc.undo() };
+        let r = if redo {
+            self.doc.redo()
+        } else {
+            self.doc.undo()
+        };
         self.refresh();
         r
     }
@@ -402,7 +410,8 @@ fn focus_inside(ctx: &egui::Context, r: egui::Rect) -> bool {
 }
 
 fn pointer_in(ctx: &egui::Context, r: egui::Rect) -> bool {
-    ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| r.contains(p))
+    ctx.input(|i| i.pointer.hover_pos())
+        .is_some_and(|p| r.contains(p))
 }
 
 /// Called by the shell before its shortcuts: while the pointer or focus is in the editor
@@ -471,7 +480,9 @@ type Load<'a> = dyn FnMut(&mut [Session], &[usize]) -> Result<(), usize> + 'a;
 
 /// Indices of the documents with unloaded edits, in tab order.
 fn dirty_ix(st: &State) -> Vec<usize> {
-    (0..st.docs.len()).filter(|&i| st.docs[i].doc.dirty).collect()
+    (0..st.docs.len())
+        .filter(|&i| st.docs[i].doc.dirty)
+        .collect()
 }
 
 /// Answer to the close question. `load` commits documents to the project; a document is
@@ -543,18 +554,33 @@ fn ask_modal(ctx: &egui::Context, th: &Theme, cat: &Catalog, st: &mut State) -> 
             };
             if d.doc.dirty {
                 let name = d.name();
-                (cat.tf("profile_sketch.ask.body_dirty", &[("name", &name)]), "profile_sketch.ask.title_dirty", true)
+                (
+                    cat.tf("profile_sketch.ask.body_dirty", &[("name", &name)]),
+                    "profile_sketch.ask.title_dirty",
+                    true,
+                )
             } else {
-                (cat.tf("profile_sketch.ask.body", &[("name", &d.name())]), "profile_sketch.ask.title", false)
+                (
+                    cat.tf("profile_sketch.ask.body", &[("name", &d.name())]),
+                    "profile_sketch.ask.title",
+                    false,
+                )
             }
         }
         Ask::Window => {
             let names = dirty_names(st);
             if names.is_empty() {
-                (cat.t("profile_sketch.ask.body_window").to_string(), "profile_sketch.ask.title", false)
+                (
+                    cat.t("profile_sketch.ask.body_window").to_string(),
+                    "profile_sketch.ask.title",
+                    false,
+                )
             } else {
                 (
-                    cat.tf("profile_sketch.ask.body_window_dirty", &[("names", &names.join(", "))]),
+                    cat.tf(
+                        "profile_sketch.ask.body_window_dirty",
+                        &[("names", &names.join(", "))],
+                    ),
                     "profile_sketch.ask.title_dirty",
                     true,
                 )
@@ -605,7 +631,11 @@ pub fn draft_names() -> Vec<String> {
 }
 
 fn draft_list(st: &State) -> Vec<String> {
-    st.docs.iter().filter(|d| needs_ask(d)).map(|d| d.name()).collect()
+    st.docs
+        .iter()
+        .filter(|d| needs_ask(d))
+        .map(|d| d.name())
+        .collect()
 }
 
 /// Discard on the project question: the same drop as Discard on the window question.
@@ -667,7 +697,9 @@ pub fn asks_overwrite() -> bool {
 }
 
 fn asks_project(st: &State) -> bool {
-    st.ow.as_ref().is_some_and(|q| q.then == overwrite::Then::Project)
+    st.ow
+        .as_ref()
+        .is_some_and(|q| q.then == overwrite::Then::Project)
 }
 
 /// How that question ended; None while it is still shown. A question gone without an answer
@@ -689,7 +721,9 @@ fn close_overwrites(m: &ddc_model::Model, st: &State, a: Ask) -> Option<overwrit
         Ask::Window => d.doc.dirty,
     });
     let then = overwrite::Then::Close(a);
-    overwrite::ask(docs, then, &mut |def| m.type_overwrites(def).unwrap_or_default())
+    overwrite::ask(docs, then, &mut |def| {
+        m.type_overwrites(def).unwrap_or_default()
+    })
 }
 
 /// Answer to the overwrite question: Replace runs the waiting load, Back shows the family and
@@ -861,12 +895,20 @@ extrude LegA rect(Left, Front, Left + 50mm, Front + 50mm) z(0, Height - 40mm)
         .replace("Width length type 1200mm", "Width length type 1400mm")
         .replace("Depth length type 600mm", "Depth length type 800mm")
         .replace("Height - 40mm, Height)", "Height - 30mm, Height)")
-        .replace("Left + 50mm, Front + 50mm) z(0, Height - 40mm)", "Left + 60mm, Front + 60mm) z(0, Height - 30mm)")
+        .replace(
+            "Left + 50mm, Front + 50mm) z(0, Height - 40mm)",
+            "Left + 60mm, Front + 60mm) z(0, Height - 30mm)",
+        )
         + "param Overhang length type 30mm
 extrude Rail rect(Left, Front, Right, Rear) z(0, 20mm)
 ";
     app.ed.model.load_family(BASE).map_err(|e| e.to_string())?;
-    let drafts = vec![("Table".to_string(), new, Some("Table".to_string()), (2u32, 3100u64))];
+    let drafts = vec![(
+        "Table".to_string(),
+        new,
+        Some("Table".to_string()),
+        (2u32, 3100u64),
+    )];
     with(|st| ai_draft::open(st, &app.ed, drafts));
     Ok(())
 }
@@ -940,11 +982,16 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             answer(&mut st, c, &mut |d, w| load_set::load_set(ed, cat, d, w));
         }
     }
-    let yes = st.ow.as_ref().and_then(|q| overwrite::modal(ctx, &app.sh.theme, &app.sh.cat, q));
+    let yes = st
+        .ow
+        .as_ref()
+        .and_then(|q| overwrite::modal(ctx, &app.sh.theme, &app.sh.cat, q));
     if let Some(yes) = yes {
         if let Some(q) = st.ow.take() {
             let (ed, cat) = (&mut app.ed, &app.sh.cat);
-            confirm_overwrite(&mut st, q, yes, &mut |d, w| load_set::load_set(ed, cat, d, w));
+            confirm_overwrite(&mut st, q, yes, &mut |d, w| {
+                load_set::load_set(ed, cat, d, w)
+            });
         }
     }
     if let Some(replace) = clash_modal(ctx, &app.sh.theme, &app.sh.cat, &mut st) {
@@ -1060,11 +1107,10 @@ fn toolbar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, acts: 
         }
         widgets::vdivider(ui, th, th.control_h(ControlSize::Medium));
         let text = s.doc.text().to_string();
-        let ok = s.eval.error.is_none() && s.ai.as_mut().map_or(true, |m| m.blocked(&text).is_none());
+        let ok =
+            s.eval.error.is_none() && s.ai.as_mut().map_or(true, |m| m.blocked(&text).is_none());
         let r = ui
-            .add_enabled_ui(ok, |ui| {
-                Button::primary(&cat.t("fe.load")).show(ui, th)
-            })
+            .add_enabled_ui(ok, |ui| Button::primary(&cat.t("fe.load")).show(ui, th))
             .inner;
         if r.on_hover_text(cat.t("fe.load.tip"))
             .on_disabled_hover_text(cat.t("fe.load.blocked"))
@@ -1154,16 +1200,20 @@ fn header(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
                     .map(|k| cat.t(&format!("fe.host.{}", k.name())))
                     .collect();
                 let hi = HOSTS.iter().position(|k| *k == f.hosting).unwrap_or(0);
-                if let Some(i) =
-                    chrome::picker(ui, th, "g11.fe.host", &cat.t("family_editor.cap_host"), hi, &hosts)
-                {
+                if let Some(i) = chrome::picker(
+                    ui,
+                    th,
+                    "g11.fe.host",
+                    &cat.t("family_editor.cap_host"),
+                    hi,
+                    &hosts,
+                ) {
                     let r = s.doc.set_host(HOSTS[i]);
                     s.apply(cat, r);
                 }
-                let shown = s
-                    .ty
-                    .clone()
-                    .or_else(|| f.types.first().map(|t| t.name.clone()));
+                let shown =
+                    s.ty.clone()
+                        .or_else(|| f.types.first().map(|t| t.name.clone()));
                 let (tys, ti): (Vec<String>, usize) = if f.types.is_empty() {
                     (vec![cat.t("fe.defaults")], 0)
                 } else {
@@ -1175,9 +1225,14 @@ fn header(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
                             .unwrap_or(0),
                     )
                 };
-                if let Some(i) =
-                    chrome::picker(ui, th, "g11.fe.ty", &cat.t("family_editor.cap_type"), ti, &tys)
-                {
+                if let Some(i) = chrome::picker(
+                    ui,
+                    th,
+                    "g11.fe.ty",
+                    &cat.t("family_editor.cap_type"),
+                    ti,
+                    &tys,
+                ) {
                     if let Some(t) = f.types.get(i) {
                         s.ty = Some(t.name.clone());
                         s.refresh();
@@ -1335,7 +1390,6 @@ fn act(ed: &mut Editor, cat: &Catalog, st: &mut State, a: Action) {
         }
     }
 }
-
 
 /// Loads a document into the project; true only when the model committed it.
 fn load_doc(ed: &mut Editor, cat: &Catalog, s: &mut Session) -> bool {
@@ -1522,7 +1576,11 @@ mod tests {
             loaded.extend(w.iter().map(|&i| d[i].serial));
             Ok(())
         });
-        assert_eq!(loaded, vec![sn], "the asked family, not whatever took its index");
+        assert_eq!(
+            loaded,
+            vec![sn],
+            "the asked family, not whatever took its index"
+        );
         assert_eq!(st.docs.len(), 1);
         assert_ne!(st.docs[0].serial, sn);
         // the asked family vanishes: the answer touches nothing
@@ -1546,7 +1604,11 @@ mod tests {
         assert_eq!(st.ask, Some(Ask::Window));
         assert!(st.open);
         let names = dirty_names(&st);
-        assert_eq!(names, vec!["Alpha", "Beta"], "both dirty families, not the clean one");
+        assert_eq!(
+            names,
+            vec!["Alpha", "Beta"],
+            "both dirty families, not the clean one"
+        );
         // Keep leaves the window open on the first one
         st.active = 1;
         answer(&mut st, Choice::Keep, &mut no_load);
@@ -1572,7 +1634,10 @@ mod tests {
         assert!(st.open && st.ask.is_none());
         assert_eq!(st.active, 2, "the refused family is shown");
         assert_eq!(st.docs.len(), 3);
-        assert!(st.docs[0].doc.dirty && st.docs[2].doc.dirty, "every edit kept");
+        assert!(
+            st.docs[0].doc.dirty && st.docs[2].doc.dirty,
+            "every edit kept"
+        );
         assert!(!st.docs[1].psk.is_empty(), "the sketch kept");
         let now: Vec<String> = st.docs.iter().map(|d| d.doc.text().to_string()).collect();
         assert_eq!(now, texts);
@@ -1615,7 +1680,10 @@ mod tests {
         let mut st = state(vec![clean(), dirty(), clean()]);
         draw(&mut st.docs[2]);
         assert_eq!(draft_list(&st).len(), 2);
-        assert!(draft_list(&state(vec![clean()])).is_empty(), "a clean tab is no draft");
+        assert!(
+            draft_list(&state(vec![clean()])).is_empty(),
+            "a clean tab is no draft"
+        );
         drop_drafts(&mut st);
         assert!(draft_list(&st).is_empty());
         assert_eq!(st.docs.len(), 2, "clean tabs stay open");
@@ -1633,13 +1701,21 @@ mod tests {
             Ok(())
         }));
         assert_eq!(calls, vec![vec![0, 2]], "one load for both edited families");
-        assert_eq!(draft_list(&st).len(), 1, "the sketch waits for the project save");
+        assert_eq!(
+            draft_list(&st).len(),
+            1,
+            "the sketch waits for the project save"
+        );
         assert!(!st.docs[1].psk.is_empty());
         let mut st = state(vec![clean(), dirty()]);
         draw(&mut st.docs[0]);
         st.open = false;
         assert!(!load_all(&mut st, &mut |_, w| Err(w[0])));
-        assert_eq!((st.active, st.open), (1, true), "the refused family is shown");
+        assert_eq!(
+            (st.active, st.open),
+            (1, true),
+            "the refused family is shown"
+        );
         assert!(st.docs[1].doc.dirty, "a refused draft is kept");
         assert!(!st.docs[0].psk.is_empty(), "a refusal keeps the sketches");
     }
@@ -1701,7 +1777,9 @@ pub(crate) fn type_w_for_test(m: &ddc_model::Model, fam: i64) -> f64 {
 pub(crate) fn answer_overwrite_for_test(ed: &mut Editor, cat: &Catalog, yes: bool) {
     let mut st = with(std::mem::take);
     let q = st.ow.take().expect("the overwrite question is up");
-    confirm_overwrite(&mut st, q, yes, &mut |d, w| load_set::load_set(ed, cat, d, w));
+    confirm_overwrite(&mut st, q, yes, &mut |d, w| {
+        load_set::load_set(ed, cat, d, w)
+    });
     with(|s| *s = st);
 }
 

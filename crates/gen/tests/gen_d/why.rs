@@ -21,16 +21,37 @@ fn the_explanation_names_rule_value_and_layer() {
     let (s, p) = built(&json!({"typology": "office", "floors": 3,
                                "rules": {"facade.glazing_share": 0.2}}));
     let all = explain_project(&s, &p);
-    let band = all.iter().find(|w| w.rule == "depth.band").expect("depth.band");
+    let band = all
+        .iter()
+        .find(|w| w.rule == "depth.band")
+        .expect("depth.band");
     assert_eq!(band.target, "massing");
     assert_eq!(band.source, "typology");
     assert!(band.effect.contains("footprint depth"), "{}", band.effect);
     // the width has its reason too, among the first ten a reply shows
-    let at = all.iter().position(|w| w.rule == "massing.width").expect("massing.width");
-    assert!(at < 10 && all[at].effect.contains("rooms and the core"), "{:?}", all[at]);
-    let glaze = all.iter().find(|w| w.rule == "facade.glazing_share").unwrap();
-    assert_eq!((glaze.value.clone(), glaze.source.as_str()), (json!(0.2), "brief"));
-    assert_eq!(all.iter().filter(|w| w.target.starts_with("storey:")).count(), 3);
+    let at = all
+        .iter()
+        .position(|w| w.rule == "massing.width")
+        .expect("massing.width");
+    assert!(
+        at < 10 && all[at].effect.contains("rooms and the core"),
+        "{:?}",
+        all[at]
+    );
+    let glaze = all
+        .iter()
+        .find(|w| w.rule == "facade.glazing_share")
+        .unwrap();
+    assert_eq!(
+        (glaze.value.clone(), glaze.source.as_str()),
+        (json!(0.2), "brief")
+    );
+    assert_eq!(
+        all.iter()
+            .filter(|w| w.target.starts_with("storey:"))
+            .count(),
+        3
+    );
     for w in &all {
         assert!(rules::def(&w.rule).is_some(), "{}", w.rule);
     }
@@ -46,15 +67,22 @@ fn flag_and_choice_rules_read_and_write_the_brief() {
     assert_eq!(form.parse_value(&json!("triangle")), None);
     assert_eq!(form.value_json(1.0), json!("l"));
     let canopy = rules::def("site.canopy").unwrap();
-    assert_eq!((canopy.parse_value(&json!(true)), canopy.value_json(0.0)), (Some(1.0), json!(false)));
+    assert_eq!(
+        (canopy.parse_value(&json!(true)), canopy.value_json(0.0)),
+        (Some(1.0), json!(false))
+    );
     let mut rs = RuleSet::new();
-    assert!(rs.set_json(Layer::Brief, "facade.system", &json!("glass")).is_err());
-    rs.set_json(Layer::Brief, "facade.system", &json!("curtain")).unwrap();
+    assert!(rs
+        .set_json(Layer::Brief, "facade.system", &json!("glass"))
+        .is_err());
+    rs.set_json(Layer::Brief, "facade.system", &json!("curtain"))
+        .unwrap();
     assert_eq!(rs.value_json("facade.system"), Some(json!("curtain")));
     let back = RuleSet::from_json(&rs.to_json()).unwrap();
     assert_eq!(back.value_json("facade.system"), Some(json!("curtain")));
     let s = parse_spec(&json!({"typology": "office", "floors": 3,
-                               "rules": {"massing.form": "l", "site.canopy": true}})).unwrap();
+                               "rules": {"massing.form": "l", "site.canopy": true}}))
+    .unwrap();
     assert_eq!(s.design.massing.name(), "l");
     assert!(s.design.canopy);
 }
@@ -68,7 +96,10 @@ fn rule_fixes_check_ranges_and_map_to_brief_fields() {
         RuleFix::new("facade.glazing_share", json!(0.2), "b").unwrap(),
     ];
     let p = spec_patch(&f);
-    assert_eq!(p, json!({"design": {"facade": "fins"}, "rules": {"facade.glazing_share": 0.2}}));
+    assert_eq!(
+        p,
+        json!({"design": {"facade": "fins"}, "rules": {"facade.glazing_share": 0.2}})
+    );
     let mut back: Vec<String> = fixes_of(&p, "b").into_iter().map(|x| x.rule).collect();
     back.sort();
     assert_eq!(back, vec!["facade.glazing_share", "facade.system"]);
@@ -81,8 +112,13 @@ fn the_critic_answers_with_rules() {
     let ids: Vec<&str> = c.rules.iter().map(|f| f.rule.as_str()).collect();
     assert_eq!(ids, vec!["facade.system", "site.canopy", "site.trees"]);
     assert!(c.rules.iter().all(|f| !f.why.is_empty()));
-    assert_eq!(c.patch, json!({"design": {"facade": "fins", "canopy": true, "trees": 6}}));
-    let r = parse_reply(r#"{"scores":{"site":4},"rules":{"site.trees":99,"facade.system":"curtain"}}"#).unwrap();
+    assert_eq!(
+        c.patch,
+        json!({"design": {"facade": "fins", "canopy": true, "trees": 6}})
+    );
+    let r =
+        parse_reply(r#"{"scores":{"site":4},"rules":{"site.trees":99,"facade.system":"curtain"}}"#)
+            .unwrap();
     assert_eq!(r.patch, json!({"design": {"facade": "curtain"}}));
     assert!(r.notes.contains("refused site.trees"), "{}", r.notes);
 }
@@ -98,17 +134,39 @@ fn the_critic_keeps_the_persons_choices() {
     let ids: Vec<&str> = c.rules.iter().map(|f| f.rule.as_str()).collect();
     assert_eq!(ids, vec!["site.trees"]);
     assert_eq!(LoopCfg::of(&spec).unwrap().max_rounds, 0);
-    assert_eq!(LoopCfg::of(&json!({"typology": "office"})).unwrap().max_rounds, 3);
-    assert!(LoopCfg::of(&json!({"typology": "office", "rules": {"layout.refine_rounds": 9}})).is_err());
+    assert_eq!(
+        LoopCfg::of(&json!({"typology": "office"}))
+            .unwrap()
+            .max_rounds,
+        3
+    );
+    assert!(
+        LoopCfg::of(&json!({"typology": "office", "rules": {"layout.refine_rounds": 9}})).is_err()
+    );
 }
 
 #[test]
 fn the_brief_check_repair_names_its_rules() {
     let (s, p) = built(&json!({"typology": "office", "floors": 4, "features": ["atrium"]}));
     let c = check(&s, &p);
-    let mut got: Vec<(String, J)> = c.rules.iter().map(|f| (f.rule.clone(), f.value.clone())).collect();
+    let mut got: Vec<(String, J)> = c
+        .rules
+        .iter()
+        .map(|f| (f.rule.clone(), f.value.clone()))
+        .collect();
     got.sort_by(|a, b| a.0.cmp(&b.0));
-    assert_eq!(got, vec![("massing.atrium".into(), json!(true)), ("massing.form".into(), json!("courtyard"))]);
+    assert_eq!(
+        got,
+        vec![
+            ("massing.atrium".into(), json!(true)),
+            ("massing.form".into(), json!("courtyard"))
+        ]
+    );
     assert!(c.rules.iter().all(|f| f.why == "atrium"));
-    assert_eq!(c.report["rule_repair"].as_array().map(Vec::len), Some(2), "{}", c.report);
+    assert_eq!(
+        c.report["rule_repair"].as_array().map(Vec::len),
+        Some(2),
+        "{}",
+        c.report
+    );
 }

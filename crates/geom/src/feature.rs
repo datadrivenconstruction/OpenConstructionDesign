@@ -10,7 +10,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-use crate::component::expr::{self, Dim, Q, ANGLE, LENGTH, NUMBER};
+use crate::component::expr::{self, Dim, ANGLE, LENGTH, NUMBER, Q};
 use crate::csg::BoolOp;
 use crate::sketch_dims::ProfileSketch;
 
@@ -116,8 +116,14 @@ pub enum Kind {
         path: Vec<[String; 3]>,
     },
     /// Plan sketches at their own elevations, bottom to top.
-    Loft { sketches: Vec<NodeId> },
-    Boolean { op: BoolOp, a: NodeId, b: NodeId },
+    Loft {
+        sketches: Vec<NodeId>,
+    },
+    Boolean {
+        op: BoolOp,
+        a: NodeId,
+        b: NodeId,
+    },
     /// Turn about the vertical through the origin, then shift.
     Move {
         input: NodeId,
@@ -170,7 +176,9 @@ impl Kind {
     pub fn inputs(&self) -> Vec<NodeId> {
         match self {
             Kind::Sketch { .. } => vec![],
-            Kind::Extrude { sketch, .. } | Kind::Revolve { sketch, .. } | Kind::Sweep { sketch, .. } => {
+            Kind::Extrude { sketch, .. }
+            | Kind::Revolve { sketch, .. }
+            | Kind::Sweep { sketch, .. } => {
                 vec![*sketch]
             }
             Kind::Loft { sketches } => sketches.clone(),
@@ -189,7 +197,10 @@ impl Kind {
 
     /// Suppressed, it forwards its first input (instead of dropping out).
     pub fn passes_through(&self) -> bool {
-        matches!(self, Kind::Boolean { .. } | Kind::Move { .. } | Kind::Modify { .. })
+        matches!(
+            self,
+            Kind::Boolean { .. } | Kind::Move { .. } | Kind::Modify { .. }
+        )
     }
 
     /// Every numeric argument: key, expression text, expected dimension. `reg` gives the
@@ -198,9 +209,7 @@ impl Kind {
         let mut out = vec![];
         let mut put = |k: String, v: &String, d: Dim| out.push((k, v.clone(), d));
         match self {
-            Kind::Sketch {
-                offset, shape, ..
-            } => {
+            Kind::Sketch { offset, shape, .. } => {
                 put("offset".into(), offset, LENGTH);
                 match shape {
                     Shape::Rect { cx, cy, w, h } => {
@@ -278,7 +287,10 @@ impl Kind {
     fn arg_mut(&mut self, key: &str, reg: &Registry) -> Option<&mut String> {
         let pair = |k: &str| -> Option<(usize, usize)> {
             let (a, b) = k.split_once('.')?;
-            let i = a.trim_start_matches(|c: char| c.is_ascii_alphabetic()).parse().ok()?;
+            let i = a
+                .trim_start_matches(|c: char| c.is_ascii_alphabetic())
+                .parse()
+                .ok()?;
             let j = match b {
                 "u" | "x" => 0,
                 "v" | "y" => 1,
@@ -339,7 +351,8 @@ impl Kind {
                     None if o.points() => {
                         let (p, c) = key.split_once('.')?;
                         let x = format!("{p}.x");
-                        (["x", "y", "z"].contains(&c) && args.iter().any(|a| a.0 == x)).then_some("0")?
+                        (["x", "y", "z"].contains(&c) && args.iter().any(|a| a.0 == x))
+                            .then_some("0")?
                     }
                     None => return None,
                 };
@@ -373,14 +386,23 @@ pub struct Node {
 #[derive(Clone, Debug, PartialEq)]
 pub enum FeatureError {
     BadName(String),
-    Parse { what: String, msg: String },
-    Eval { what: String, msg: String },
+    Parse {
+        what: String,
+        msg: String,
+    },
+    Eval {
+        what: String,
+        msg: String,
+    },
     /// Parameter names along the cycle, first repeated at the end.
     Cycle(Vec<String>),
     NoNode(NodeId),
     NoArg(String),
     /// `node` would come before (or is) its input `input`, or the input has the wrong class.
-    Order { node: NodeId, input: NodeId },
+    Order {
+        node: NodeId,
+        input: NodeId,
+    },
     /// Still used by this node (or parameter).
     InUse(String),
     Duplicate(String),
@@ -429,7 +451,8 @@ impl Default for Timeline {
 
 fn is_ident(s: &str) -> bool {
     let mut c = s.chars();
-    c.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+    c.next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && c.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
@@ -484,7 +507,9 @@ impl Timeline {
                     what: p.name.clone(),
                     msg,
                 })?;
-                Ok(v.iter().filter_map(|n| idx.get(n.as_str()).copied()).collect())
+                Ok(v.iter()
+                    .filter_map(|n| idx.get(n.as_str()).copied())
+                    .collect())
             })
             .collect::<Result<_, FeatureError>>()?;
         // 0 new, 1 on the stack, 2 done
@@ -556,12 +581,20 @@ impl Timeline {
             for i in n.kind.inputs() {
                 match seen.get(&i) {
                     Some(&sk) if sk == n.kind.takes_sketches() => {}
-                    _ => return Err(FeatureError::Order { node: n.id, input: i }),
+                    _ => {
+                        return Err(FeatureError::Order {
+                            node: n.id,
+                            input: i,
+                        })
+                    }
                 }
             }
             if let Kind::Boolean { a, b, .. } = &n.kind {
                 if a == b {
-                    return Err(FeatureError::Order { node: n.id, input: *b });
+                    return Err(FeatureError::Order {
+                        node: n.id,
+                        input: *b,
+                    });
                 }
             }
             seen.insert(n.id, n.kind.is_sketch());
@@ -598,13 +631,16 @@ impl Timeline {
             };
             let at = t.marker_index();
             let rolled = t.marker.is_some();
-            t.nodes.insert(at, Node {
-                id,
-                name,
-                suppressed: false,
-                kind,
-                keys: vec![],
-            });
+            t.nodes.insert(
+                at,
+                Node {
+                    id,
+                    name,
+                    suppressed: false,
+                    kind,
+                    keys: vec![],
+                },
+            );
             if rolled {
                 t.marker = Some(id);
             }
@@ -729,7 +765,10 @@ impl Timeline {
             what: key.into(),
             msg,
         })?;
-        if let Some(v) = vars.iter().find(|v| !self.params.iter().any(|p| &p.name == *v)) {
+        if let Some(v) = vars
+            .iter()
+            .find(|v| !self.params.iter().any(|p| &p.name == *v))
+        {
             return Err(FeatureError::Eval {
                 what: key.into(),
                 msg: format!("unknown name '{v}'"),

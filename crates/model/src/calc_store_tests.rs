@@ -139,9 +139,11 @@ fn an_old_file_opens_and_gets_the_step() {
             m.db.execute_batch(&format!("DROP TABLE {t}")).unwrap();
         }
         for c in MECH_COLS {
-            m.db.execute_batch(&format!("ALTER TABLE material DROP COLUMN {c}")).unwrap();
+            m.db.execute_batch(&format!("ALTER TABLE material DROP COLUMN {c}"))
+                .unwrap();
         }
-        m.db.execute("UPDATE meta SET value=43 WHERE key='schema_version'", []).unwrap();
+        m.db.execute("UPDATE meta SET value=43 WHERE key='schema_version'", [])
+            .unwrap();
         (h, mats)
     };
     let m = Model::open(p).unwrap();
@@ -151,26 +153,37 @@ fn an_old_file_opens_and_gets_the_step() {
     for c in MECH_COLS {
         assert!(has_col(&m, c), "{c}");
     }
-    let v: i64 = m
-        .db
-        .query_row("SELECT value FROM meta WHERE key='schema_version'", [], |r| r.get(0))
+    let v: i64 =
+        m.db.query_row(
+            "SELECT value FROM meta WHERE key='schema_version'",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     assert_eq!(v, crate::schema::VERSION);
     assert_eq!(m.content_hash().unwrap(), hash, "content survives the step");
     assert_eq!(m.materials().unwrap(), mats);
     assert_eq!(m.level_list().unwrap().len(), 2);
     assert!(m.check_integrity().unwrap().is_empty());
-    let backup = std::fs::read_dir(&dir)
-        .unwrap()
-        .any(|e| e.unwrap().file_name().to_string_lossy().starts_with("old.ddc.bak-v43"));
+    let backup = std::fs::read_dir(&dir).unwrap().any(|e| {
+        e.unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with("old.ddc.bak-v43")
+    });
     assert!(backup, "a copy of the old file is kept");
     let cookie = |m: &Model| -> i64 {
-        m.db.query_row("PRAGMA schema_version", [], |r| r.get(0)).unwrap()
+        m.db.query_row("PRAGMA schema_version", [], |r| r.get(0))
+            .unwrap()
     };
     let before = cookie(&m);
     drop(m);
     let m = Model::open(p).unwrap();
-    assert_eq!(cookie(&m), before, "a current file opens with no schema change");
+    assert_eq!(
+        cookie(&m),
+        before,
+        "a current file opens with no schema change"
+    );
     drop(m);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -179,33 +192,71 @@ fn an_old_file_opens_and_gets_the_step() {
 fn overrides_upsert_validate_and_undo() {
     let mut m = Model::open(":memory:").unwrap();
     let ecc = json!({ "frame": "global", "d": [0.0, 0.1, 0.0] });
-    let id = m.set_an_override(&ov("m:beam:7", "ecc_start", ecc.clone())).unwrap();
+    let id = m
+        .set_an_override(&ov("m:beam:7", "ecc_start", ecc.clone()))
+        .unwrap();
     let again = json!({ "frame": "local", "d": [0.0, 0.0, 0.2] });
-    assert_eq!(m.set_an_override(&ov("m:beam:7", "ecc_start", again.clone())).unwrap(), id);
+    assert_eq!(
+        m.set_an_override(&ov("m:beam:7", "ecc_start", again.clone()))
+            .unwrap(),
+        id
+    );
     assert_eq!(m.an_overrides().unwrap()[0].value, again);
     m.undo().unwrap();
-    assert_eq!(m.an_overrides().unwrap()[0].value, ecc, "one undo step per edit");
+    assert_eq!(
+        m.an_overrides().unwrap()[0].value,
+        ecc,
+        "one undo step per edit"
+    );
     m.undo().unwrap();
     assert!(m.an_overrides().unwrap().is_empty());
 
-    invalid(m.set_an_override(&ov("beam 7", "ecc_start", ecc.clone())), "target");
-    invalid(m.set_an_override(&ov("m:beam:7", "dofs", json!("FFFPPP"))), "field");
+    invalid(
+        m.set_an_override(&ov("beam 7", "ecc_start", ecc.clone())),
+        "target",
+    );
+    invalid(
+        m.set_an_override(&ov("m:beam:7", "dofs", json!("FFFPPP"))),
+        "field",
+    );
     let far = json!({ "frame": "global", "d": [11.0, 0.0, 0.0] });
-    invalid(m.set_an_override(&ov("m:beam:7", "ecc_end", far)), "ecc_end");
+    invalid(
+        m.set_an_override(&ov("m:beam:7", "ecc_end", far)),
+        "ecc_end",
+    );
     let rel = json!({ "mask": "FFFFPS" });
-    invalid(m.set_an_override(&ov("m:beam:7", "release_end", rel)), "release_end");
+    invalid(
+        m.set_an_override(&ov("m:beam:7", "release_end", rel)),
+        "release_end",
+    );
     let mat = json!({ "name": "unobtainium" });
-    invalid(m.set_an_override(&ov("m:column:2", "material", mat)), "material");
-    invalid(m.set_an_override(&ov("p:slab:3", "role", json!("shell2"))), "role");
-    invalid(m.set_an_override(&ov("global", "merge", json!(2.0))), "merge");
+    invalid(
+        m.set_an_override(&ov("m:column:2", "material", mat)),
+        "material",
+    );
+    invalid(
+        m.set_an_override(&ov("p:slab:3", "role", json!("shell2"))),
+        "role",
+    );
+    invalid(
+        m.set_an_override(&ov("global", "merge", json!(2.0))),
+        "merge",
+    );
     let mut bad_src = ov("s:footing:1", "dofs", json!("FFFPPP"));
     bad_src.src = "robot".into();
     invalid(m.set_an_override(&bad_src), "src");
-    m.set_an_override(&ov("s:footing:1", "dofs", json!("FFFPPP"))).unwrap();
-    m.set_an_override(&ov("m:column:2", "material", json!({ "name": "concrete" }))).unwrap();
-    m.set_an_override(&ov("p:slab:3", "role", json!("load_only"))).unwrap();
-    m.set_an_override(&ov("n:m:beam:7:end", "move", json!({ "d": [0.0, 0.0, 0.05] })))
+    m.set_an_override(&ov("s:footing:1", "dofs", json!("FFFPPP")))
         .unwrap();
+    m.set_an_override(&ov("m:column:2", "material", json!({ "name": "concrete" })))
+        .unwrap();
+    m.set_an_override(&ov("p:slab:3", "role", json!("load_only")))
+        .unwrap();
+    m.set_an_override(&ov(
+        "n:m:beam:7:end",
+        "move",
+        json!({ "d": [0.0, 0.0, 0.05] }),
+    ))
+    .unwrap();
 }
 
 #[test]
@@ -218,8 +269,12 @@ fn locked_rows_refuse_automation() {
     ai.src = "ai:s1".into();
     invalid(m.set_an_override(&ai), "locked");
     invalid(m.delete_an_override(id, "ai:s1"), "locked");
-    invalid(m.set_calc_locked("an_override", id, false, "ai:s1"), "locked");
-    m.set_calc_locked("an_override", id, false, "manual").unwrap();
+    invalid(
+        m.set_calc_locked("an_override", id, false, "ai:s1"),
+        "locked",
+    );
+    m.set_calc_locked("an_override", id, false, "manual")
+        .unwrap();
     m.set_an_override(&ai).unwrap();
     assert_eq!(m.an_overrides().unwrap()[0].src, "ai:s1");
     m.undo().unwrap();
@@ -264,10 +319,16 @@ fn cases_loads_and_combos_round_trip_with_cascade_and_undo() {
     assert_eq!(m.loads(Some(g)).unwrap().len(), 3);
     assert_eq!(m.loads(None).unwrap().len(), 4);
 
-    let c = m.add_load_combo(&combo("ULS-01", vec![(g, 1.35), (q, 1.5)])).unwrap();
-    invalid(m.add_load_combo(&combo("ULS-02", vec![(g, 1.0), (g, 1.0)])), "terms");
+    let c = m
+        .add_load_combo(&combo("ULS-01", vec![(g, 1.35), (q, 1.5)]))
+        .unwrap();
+    invalid(
+        m.add_load_combo(&combo("ULS-02", vec![(g, 1.0), (g, 1.0)])),
+        "terms",
+    );
     invalid(m.add_load_combo(&combo("ULS-02", vec![])), "terms");
-    m.set_load_combo(c, &combo("ULS-01", vec![(g, 1.0)])).unwrap();
+    m.set_load_combo(c, &combo("ULS-01", vec![(g, 1.0)]))
+        .unwrap();
     assert_eq!(m.load_combos().unwrap()[0].terms, vec![(g, 1.0)]);
     m.undo().unwrap();
     assert_eq!(m.load_combos().unwrap()[0].terms, vec![(g, 1.35), (q, 1.5)]);
@@ -279,7 +340,11 @@ fn cases_loads_and_combos_round_trip_with_cascade_and_undo() {
     assert_eq!(m.load_combos().unwrap()[0].terms, vec![(q, 1.5)]);
     assert!(m.check_integrity().unwrap().is_empty());
     m.undo().unwrap();
-    assert_eq!(m.content_hash().unwrap(), before, "one undo brings case, loads, terms back");
+    assert_eq!(
+        m.content_hash().unwrap(),
+        before,
+        "one undo brings case, loads, terms back"
+    );
 }
 
 #[test]
@@ -339,7 +404,10 @@ fn runs_live_outside_undo_and_the_content_hash() {
     let parts: [(&str, &[u8]); 2] = [("input", b"in"), ("nodes", b"\x01\x02")];
     let id = m.add_calc_run(&run("abc"), &parts).unwrap();
     assert_eq!(m.content_hash().unwrap(), hash, "a run is not content");
-    assert_eq!(m.calc_blob(id, "nodes").unwrap().as_deref(), Some(&b"\x01\x02"[..]));
+    assert_eq!(
+        m.calc_blob(id, "nodes").unwrap().as_deref(),
+        Some(&b"\x01\x02"[..])
+    );
     assert_eq!(m.calc_run_for("abc").unwrap(), Some(id));
     assert_eq!(m.calc_run_for("other").unwrap(), None);
     m.set_calc_run_status(id, "stale").unwrap();
@@ -349,7 +417,10 @@ fn runs_live_outside_undo_and_the_content_hash() {
     m.undo().unwrap();
     assert!(m.load_cases().unwrap().is_empty());
     let r = m.calc_run(id).unwrap().unwrap();
-    assert_eq!((r.status.as_str(), r.stats.clone()), ("stale", json!({ "nodes": 4 })));
+    assert_eq!(
+        (r.status.as_str(), r.stats.clone()),
+        ("stale", json!({ "nodes": 4 }))
+    );
     assert!(m.check_integrity().unwrap().is_empty());
 }
 
@@ -360,7 +431,11 @@ fn retention_archives_old_unpinned_runs_and_never_deletes() {
         mem.add_calc_run(&run(&format!("h{i}")), &[]).unwrap();
     }
     assert!(mem.retain_calc_runs().unwrap().is_empty());
-    assert_eq!(mem.calc_runs().unwrap().len(), 7, "a model in memory keeps every run");
+    assert_eq!(
+        mem.calc_runs().unwrap().len(),
+        7,
+        "a model in memory keeps every run"
+    );
     mem.add_load_case(&case("G")).unwrap();
 
     let dir = temp_dir("keep");
@@ -372,12 +447,18 @@ fn retention_archives_old_unpinned_runs_and_never_deletes() {
     let mut ids = vec![];
     for i in 0..7u8 {
         let data = [i];
-        ids.push(m.add_calc_run(&run(&format!("h{i}")), &[("input", &data[..])]).unwrap());
+        ids.push(
+            m.add_calc_run(&run(&format!("h{i}")), &[("input", &data[..])])
+                .unwrap(),
+        );
     }
     let files = m.retain_calc_runs().unwrap();
     assert_eq!(files.len(), 2);
     let arch = m.calc_archive_dir().unwrap();
-    assert!(arch.ends_with(Path::new("p_archive").join("calc")), "{arch:?}");
+    assert!(
+        arch.ends_with(Path::new("p_archive").join("calc")),
+        "{arch:?}"
+    );
     assert!(files.iter().all(|f| f.is_file() && f.starts_with(&arch)));
     let left: Vec<i64> = m.calc_runs().unwrap().iter().map(|r| r.id).collect();
     let mut want: Vec<i64> = ids[2..].iter().rev().copied().collect();
@@ -397,9 +478,16 @@ fn retention_archives_old_unpinned_runs_and_never_deletes() {
         assert_eq!(n, 1);
         assert_eq!(data, vec![(id - ids[0]) as u8]);
     }
-    assert!(m.retain_calc_runs().unwrap().is_empty(), "nothing more to move");
+    assert!(
+        m.retain_calc_runs().unwrap().is_empty(),
+        "nothing more to move"
+    );
     m.set_calc_run_pinned(first, false).unwrap();
-    assert_eq!(m.retain_calc_runs().unwrap().len(), 1, "an unpinned run joins the queue");
+    assert_eq!(
+        m.retain_calc_runs().unwrap().len(),
+        1,
+        "an unpinned run joins the queue"
+    );
     drop(m);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -416,8 +504,15 @@ fn run_tables_stay_out_of_merge_and_intent_tables_join_it() {
         assert!(!is_run_table(t));
         assert!(s.table(t).is_some(), "{t}");
     }
-    let terms = s.children.iter().find(|c| c.spec.table == "load_combo_term").unwrap();
-    assert!(terms.refs.len() >= 2, "combo owner and load case ids are mapped on merge");
+    let terms = s
+        .children
+        .iter()
+        .find(|c| c.spec.table == "load_combo_term")
+        .unwrap();
+    assert!(
+        terms.refs.len() >= 2,
+        "combo owner and load case ids are mapped on merge"
+    );
     let load = s.table("load").unwrap();
     assert!(!load.refs.is_empty(), "load.lcase is mapped on merge");
 }

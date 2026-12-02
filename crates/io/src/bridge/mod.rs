@@ -190,9 +190,7 @@ fn frame_key(f: &proto::Frame) -> &'static str {
         F::Levels(_) | F::Views(_) => "job.kind.level",
         F::Grids(_) => "job.kind.grid",
         F::Materials(_) | F::Types(_) | F::ParamDefs(_) => "job.kind.types",
-        F::Elements(_) | F::SourceIds(_) | F::WallTops(_) | F::SlabSlopes(_) => {
-            "job.kind.elements"
-        }
+        F::Elements(_) | F::SourceIds(_) | F::WallTops(_) | F::SlabSlopes(_) => "job.kind.elements",
         F::CurtainWalls(_) | F::CurtainLines(_) => "job.kind.curtain_wall",
         F::Members(_) | F::Prisms(_) => "job.kind.elements",
         F::MepRuns(_) => "job.kind.mep",
@@ -209,7 +207,13 @@ pub fn import_frames_kept(
     input: &Path,
     frames: &[proto::Frame],
 ) -> Result<Report, BridgeError> {
-    import_frames_with(model, input, frames.iter().cloned(), &ImportAs::default(), None)
+    import_frames_with(
+        model,
+        input,
+        frames.iter().cloned(),
+        &ImportAs::default(),
+        None,
+    )
 }
 
 fn import_frames_with(

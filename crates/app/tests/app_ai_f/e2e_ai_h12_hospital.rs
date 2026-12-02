@@ -25,20 +25,40 @@ fn h12_german_hospital_through_the_tools_meets_every_oracle() {
     let case = Case::load(&evals_dir().join("cases").join("H12_de_hospital_hvac.toml")).unwrap();
     // the brief's words, not the English typology name: the alias and the feature words decide
     let brief = &case.turns[0].say;
-    assert!(brief.contains("Krankenhausflügel") && brief.contains("Lüftung"), "{brief}");
+    assert!(
+        brief.contains("Krankenhausflügel") && brief.contains("Lüftung"),
+        "{brief}"
+    );
     let spec = json!({"typology": "Krankenhaus", "floors": 4, "services": true, "lang": "de",
                       "features": ["Lüftung", "Brandschutzklappen", "Isolierzimmer"]});
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"title": "Krankenhausflügel", "spec": spec}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool(
+            "generate_project",
+            json!({"title": "Krankenhausflügel", "spec": spec}),
+        )],
+    );
     let res = tool_results(&provider);
     assert!(res.len() == 1 && !res[0].1, "{res:?}");
-    assert!(res[0].0.contains("hospital_wing"), "the word Krankenhaus finds the hospital wing: {}", res[0].0);
+    assert!(
+        res[0].0.contains("hospital_wing"),
+        "the word Krankenhaus finds the hospital wing: {}",
+        res[0].0
+    );
 
     let plan = plan_of(&s);
-    let issues: Vec<_> = plan.issues.iter().chain(&plan.main_issues).cloned().collect();
+    let issues: Vec<_> = plan
+        .issues
+        .iter()
+        .chain(&plan.main_issues)
+        .cloned()
+        .collect();
     let seq = apply_and_check(&mut s, &mut ed);
-    let receipts = vec![WriteReceipt::build(&plan.diff, &plan.qty, &issues, seq as u64, true, &case.id)];
+    let receipts = vec![WriteReceipt::build(
+        &plan.diff, &plan.qty, &issues, seq as u64, true, &case.id,
+    )];
     drop(s);
 
     let facts = Facts::read(&ed.model).unwrap();
@@ -46,13 +66,24 @@ fn h12_german_hospital_through_the_tools_meets_every_oracle() {
     for c in &case.oracle.count {
         match facts.count(&c.spec) {
             Ok(v) if in_range(v as f64, c.min, c.max) => {}
-            Ok(v) => short.push(format!("{}: {v} (min {:?}, max {:?})", c.spec, c.min, c.max)),
+            Ok(v) => short.push(format!(
+                "{}: {v} (min {:?}, max {:?})",
+                c.spec, c.min, c.max
+            )),
             Err(e) => short.push(format!("{}: {e}", c.spec)),
         }
     }
     assert!(short.is_empty(), "count oracles: {short:#?}");
     let ifc = ddc_io::ifc::export_ifc(&ed.model).ok();
-    let cx = EvalCx { ed: &ed, facts: &facts, before: None, answer: ANSWER, ifc: ifc.as_deref(), errors_before: 0, receipts: &receipts };
+    let cx = EvalCx {
+        ed: &ed,
+        facts: &facts,
+        before: None,
+        answer: ANSWER,
+        ifc: ifc.as_deref(),
+        errors_before: 0,
+        receipts: &receipts,
+    };
     let all = evaluate(&case, &cx);
     let failed: Vec<_> = all.iter().filter(|r| !r.pass).collect();
     assert!(!all.is_empty() && failed.is_empty(), "{failed:#?}");

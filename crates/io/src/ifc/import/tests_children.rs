@@ -83,7 +83,10 @@ fn kept_height_takes_file_vertices() {
     // height edited here, vertices changed only in the file
     let rid = rail_id(&m);
     m.sql()
-        .execute("UPDATE railing SET height=?2 WHERE id=?1", rusqlite::params![rid, h + 0.2])
+        .execute(
+            "UPDATE railing SET height=?2 WHERE id=?1",
+            rusqlite::params![rid, h + 0.2],
+        )
         .unwrap();
     a.set_railing_path(id, &path_file()).unwrap();
     let r = import_ifc(&mut m, file_of(&a).as_bytes()).unwrap();
@@ -103,7 +106,10 @@ fn edited_vertices_kept_file_height_taken() {
     let local = verts(&m);
     assert_eq!(local.len(), 3);
     a.sql()
-        .execute("UPDATE railing SET height=?2 WHERE id=?1", rusqlite::params![id, h + 0.1])
+        .execute(
+            "UPDATE railing SET height=?2 WHERE id=?1",
+            rusqlite::params![id, h + 0.1],
+        )
         .unwrap();
     let r = import_ifc(&mut m, file_of(&a).as_bytes()).unwrap();
     assert!(same(&verts(&m), &local), "local vertices kept");
@@ -132,7 +138,10 @@ fn unchanged_children_counted_unchanged() {
     let h = height(&m);
     let rid = rail_id(&m);
     m.sql()
-        .execute("UPDATE railing SET height=?2 WHERE id=?1", rusqlite::params![rid, h + 0.3])
+        .execute(
+            "UPDATE railing SET height=?2 WHERE id=?1",
+            rusqlite::params![rid, h + 0.3],
+        )
         .unwrap();
     let r = import_ifc(&mut m, file_of(&a).as_bytes()).unwrap();
     assert!(same(&verts(&m), &base));

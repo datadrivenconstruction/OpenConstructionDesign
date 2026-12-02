@@ -37,7 +37,11 @@ impl Demand {
             Demand::Rule { id, .. } => format!("rule {id}"),
             Demand::Row { list, index } => {
                 let row = get(brief, list).get(*index).cloned().unwrap_or(J::Null);
-                let what = row["kind"].as_str().or(row["name"].as_str()).or(row["id"].as_str()).unwrap_or("row");
+                let what = row["kind"]
+                    .as_str()
+                    .or(row["name"].as_str())
+                    .or(row["id"].as_str())
+                    .unwrap_or("row");
                 format!("{}[{index}] {what}", list.join("."))
             }
             Demand::Field(k) => format!("field {k}"),
@@ -54,7 +58,9 @@ fn get<'a>(v: &'a J, path: &[String]) -> &'a J {
 }
 
 fn remove_at(v: &mut J, path: &[String]) {
-    let Some((last, head)) = path.split_last() else { return };
+    let Some((last, head)) = path.split_last() else {
+        return;
+    };
     let mut at = v;
     for k in head {
         match at.get_mut(k.as_str()) {
@@ -72,22 +78,43 @@ pub fn demands(v: &J) -> Vec<Demand> {
     let mut out = vec![];
     for id in v["rules"].as_object().into_iter().flat_map(|o| o.keys()) {
         if rules::def(id).is_some() {
-            out.push(Demand::Rule { id: id.clone(), path: vec!["rules".into(), id.clone()] });
+            out.push(Demand::Rule {
+                id: id.clone(),
+                path: vec!["rules".into(), id.clone()],
+            });
         }
     }
     for d in rules::defs() {
-        let Some(path) = d.alias.as_deref().filter(|p| !p.contains("[]") && *p != "footprint.polygon") else {
+        let Some(path) = d
+            .alias
+            .as_deref()
+            .filter(|p| !p.contains("[]") && *p != "footprint.polygon")
+        else {
             continue;
         };
         let path: Vec<String> = path.split('.').map(str::to_string).collect();
-        if !get(v, &path).is_null() && !out.iter().any(|x| matches!(x, Demand::Rule { id, .. } if *id == d.id)) {
-            out.push(Demand::Rule { id: d.id.clone(), path });
+        if !get(v, &path).is_null()
+            && !out
+                .iter()
+                .any(|x| matches!(x, Demand::Rule { id, .. } if *id == d.id))
+        {
+            out.push(Demand::Rule {
+                id: d.id.clone(),
+                path,
+            });
         }
     }
-    for list in [vec!["rooms"], vec!["ground_rooms"], vec!["program", "spaces"]] {
+    for list in [
+        vec!["rooms"],
+        vec!["ground_rooms"],
+        vec!["program", "spaces"],
+    ] {
         let list: Vec<String> = list.into_iter().map(str::to_string).collect();
         let n = get(v, &list).as_array().map_or(0, Vec::len);
-        out.extend((0..n).map(|index| Demand::Row { list: list.clone(), index }));
+        out.extend((0..n).map(|index| Demand::Row {
+            list: list.clone(),
+            index,
+        }));
     }
     for k in ["floors", "area", "apartments"] {
         if !v[k].is_null() {
@@ -115,7 +142,11 @@ pub fn restrict(v: &J, all: &[Demand], keep: &[Demand]) -> J {
     drop_rows.sort_by(|a, b| b.1.cmp(&a.1));
     for (list, i) in drop_rows {
         let mut empty = false;
-        if let Some(a) = list.iter().try_fold(&mut b, |x, k| x.get_mut(k.as_str())).and_then(J::as_array_mut) {
+        if let Some(a) = list
+            .iter()
+            .try_fold(&mut b, |x, k| x.get_mut(k.as_str()))
+            .and_then(J::as_array_mut)
+        {
             if i < a.len() {
                 a.remove(i);
             }
@@ -126,7 +157,12 @@ pub fn restrict(v: &J, all: &[Demand], keep: &[Demand]) -> J {
         }
     }
     if let Some(a) = b.get_mut("locks").and_then(J::as_array_mut) {
-        let kept: Vec<J> = a.iter().enumerate().filter(|(i, _)| !drop_locks.contains(i)).map(|x| x.1.clone()).collect();
+        let kept: Vec<J> = a
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !drop_locks.contains(i))
+            .map(|x| x.1.clone())
+            .collect();
         *a = kept;
     }
     if b["rules"].as_object().is_some_and(Map::is_empty) {
@@ -147,7 +183,10 @@ pub fn feasible(v: &J) -> Result<(), String> {
     }
     let sc = score(&s, &p);
     if let Some(c) = sc.hard_misses().first() {
-        return Err(format!("hard goal {} missed: measured {:.3} against {}", c.rule, c.measured, c.target));
+        return Err(format!(
+            "hard goal {} missed: measured {:.3} against {}",
+            c.rule, c.measured, c.target
+        ));
     }
     if let Some(l) = locks.iter().find(|l| !l.holds(v, &s, &p)) {
         return Err(format!("the lock on {} breaks", l.label()));
@@ -203,7 +242,12 @@ impl Search<'_> {
             let mut removed = false;
             let mut i = 0;
             while i < s.len() {
-                let cand: Vec<Demand> = s.iter().enumerate().filter(|(j, _)| *j < i || *j >= i + k).map(|x| x.1.clone()).collect();
+                let cand: Vec<Demand> = s
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, _)| *j < i || *j >= i + k)
+                    .map(|x| x.1.clone())
+                    .collect();
                 if cand.len() < s.len() && !self.ok(&cand) {
                     s = cand;
                     removed = true;
@@ -272,7 +316,11 @@ impl Search<'_> {
         }
         // bisect between the asked value and the feasible probe
         let (mut bad, mut good) = (asked, far);
-        let step = if d.int { 1.0 } else { ((d.max - d.min) / 1000.0).max(1e-3) };
+        let step = if d.int {
+            1.0
+        } else {
+            ((d.max - d.min) / 1000.0).max(1e-3)
+        };
         for _ in 0..8 {
             if (good - bad).abs() <= step {
                 break;
@@ -309,7 +357,11 @@ pub fn find_failed(v: &J, failure: String) -> Conflict {
 }
 
 fn search(v: &J, error: String) -> Conflict {
-    let mut s = Search { v, all: demands(v), builds: 1 };
+    let mut s = Search {
+        v,
+        all: demands(v),
+        builds: 1,
+    };
     let set = s.minimise();
     let labels = set.iter().map(|d| d.label(v)).collect();
     let mut fixes = vec![];
@@ -330,7 +382,13 @@ fn search(v: &J, error: String) -> Conflict {
             }
         }
     }
-    Conflict { error, set, labels, fixes, builds: s.builds }
+    Conflict {
+        error,
+        set,
+        labels,
+        fixes,
+        builds: s.builds,
+    }
 }
 
 /// Rules an error quotes in backticks, by id (`rules.<id>`) or by brief field, with the path

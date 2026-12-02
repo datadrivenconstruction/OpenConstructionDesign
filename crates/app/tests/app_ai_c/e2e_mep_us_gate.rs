@@ -50,7 +50,12 @@ fn rooms(pack: &str) -> (Editor, i64) {
 
 fn ducts(ed: &Editor) -> usize {
     let input = json!({"typology": "office", "floors": 3, "rules": {"mep.hvac.system": "vav"}});
-    project_plan::build_on(&ed.model, &input).unwrap().project.hvac.ducts.len()
+    project_plan::build_on(&ed.model, &input)
+        .unwrap()
+        .project
+        .hvac
+        .ducts
+        .len()
 }
 
 #[test]
@@ -66,7 +71,9 @@ fn us_pack_turns_automatic_services_off_by_default_and_de_leaves_them_on() {
 #[test]
 fn the_person_can_turn_it_on_for_the_us_pack() {
     let (us, _) = rooms("us");
-    us.model.set_ai_policy(mep_gate::POLICY_MEP_AUTO, "1").unwrap();
+    us.model
+        .set_ai_policy(mep_gate::POLICY_MEP_AUTO, "1")
+        .unwrap();
     assert!(ducts(&us) > 0);
 }
 
@@ -76,8 +83,14 @@ fn manual_route_mep_works_for_us_and_sizing_by_code_tables_is_refused() {
     let (_s, provider) = run(
         &mut ed,
         vec![
-            tool("route_mep", json!({"title": "Cold", "kind": "cold", "from": {"riser": [8.0, 4.0]}})),
-            tool("power_devices", json!({"title": "Power", "panel": format!("comp:{panel}")})),
+            tool(
+                "route_mep",
+                json!({"title": "Cold", "kind": "cold", "from": {"riser": [8.0, 4.0]}}),
+            ),
+            tool(
+                "power_devices",
+                json!({"title": "Power", "panel": format!("comp:{panel}")}),
+            ),
         ],
     );
     let r = tool_results(&provider);
@@ -90,7 +103,10 @@ fn power_devices_runs_for_the_de_pack() {
     let (mut ed, panel) = rooms("de");
     let (_s, provider) = run(
         &mut ed,
-        vec![tool("power_devices", json!({"title": "Power", "panel": format!("comp:{panel}")}))],
+        vec![tool(
+            "power_devices",
+            json!({"title": "Power", "panel": format!("comp:{panel}")}),
+        )],
     );
     let r = tool_results(&provider);
     assert!(!r[0].1, "{}", r[0].0);
@@ -100,7 +116,15 @@ fn power_devices_runs_for_the_de_pack() {
 #[test]
 fn the_manual_router_does_not_read_norm_packs() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../model/src/mep");
-    let banned = ["norm_pack", "PackSet", "NormPack", "norm_locale", "norm_project", "rule_norms", "checks::norm"];
+    let banned = [
+        "norm_pack",
+        "PackSet",
+        "NormPack",
+        "norm_locale",
+        "norm_project",
+        "rule_norms",
+        "checks::norm",
+    ];
     let mut seen = 0;
     for e in std::fs::read_dir(&dir).unwrap() {
         let p = e.unwrap().path();

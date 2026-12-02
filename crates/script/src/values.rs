@@ -134,12 +134,14 @@ impl V3 {
 impl FromLua for V3 {
     /// A point as `vec3(1, 2, 3)`, `{1, 2, 3}`, `{1, 2}` (z = 0) or `{x = 1, y = 2, z = 3}`.
     fn from_lua(v: Value, lua: &Lua) -> LResult<Self> {
-        let fail = |from: &'static str, why: &str| mlua::Error::FromLuaConversionError {
+        let fail = |from: &'static str, why: &str| {
+            mlua::Error::FromLuaConversionError {
             from,
             to: "vec3".into(),
             message: Some(format!(
                 "expected a point such as vec3(1, 2, 3), {{1, 2, 3}} or {{x = 1, y = 2, z = 3}}; {why}"
             )),
+        }
         };
         match &v {
             Value::UserData(ud) if ud.is::<V3>() => Ok(*ud.borrow::<V3>()?),
@@ -169,7 +171,10 @@ impl FromLua for V3 {
                     _ => Err(fail("table", "the table needs at least x and y as numbers")),
                 }
             }
-            other => Err(fail(other.type_name(), &format!("got {}", other.type_name()))),
+            other => Err(fail(
+                other.type_name(),
+                &format!("got {}", other.type_name()),
+            )),
         }
     }
 }
@@ -376,12 +381,14 @@ impl FromLua for Prof {
     /// A profile object, a catalogue text (`"CHS 168x8"`, `"rect 300x600"`), or a table:
     /// `{w = 0.3, h = 0.6}`, `{r = 0.1}`, `{d = 0.2}` or a list of points.
     fn from_lua(v: Value, lua: &Lua) -> LResult<Self> {
-        let fail = |from: &'static str, why: String| mlua::Error::FromLuaConversionError {
+        let fail = |from: &'static str, why: String| {
+            mlua::Error::FromLuaConversionError {
             from,
             to: "profile".into(),
             message: Some(format!(
                 "expected profile.rect(0.3, 0.6), \"CHS 168x8\", {{w = 0.3, h = 0.6}}, {{r = 0.1}}                  or a list of points {{{{0, 0}}, {{1, 0}}, {{0, 1}}}}; {why}"
             )),
+        }
         };
         match &v {
             Value::UserData(ud) if ud.is::<Prof>() => Ok(ud.borrow::<Prof>()?.clone()),
@@ -397,7 +404,10 @@ impl FromLua for Prof {
                             .map(Some)
                             .map_err(|e| fail("table", format!("{k}: {e}"))),
                         other => num(other).map(Some).ok_or_else(|| {
-                            fail("table", format!("{k} must be a number in metres or text like \"300 mm\""))
+                            fail(
+                                "table",
+                                format!("{k} must be a number in metres or text like \"300 mm\""),
+                            )
                         }),
                     }
                 };
@@ -415,7 +425,9 @@ impl FromLua for Prof {
                 }
                 if r.is_some() || d.is_some() {
                     let r = r.or(d.map(|d| d / 2.0));
-                    return Ok(Prof(Profile::Circle { r: ddc_ops::Len::m(pos(r, "r")?) }));
+                    return Ok(Prof(Profile::Circle {
+                        r: ddc_ops::Len::m(pos(r, "r")?),
+                    }));
                 }
                 let mut pts = vec![];
                 for p in t.clone().sequence_values::<Value>() {
@@ -427,7 +439,10 @@ impl FromLua for Prof {
                 }
                 Ok(Prof(Profile::Polygon { pts }))
             }
-            other => Err(fail(other.type_name(), format!("got {}", other.type_name()))),
+            other => Err(fail(
+                other.type_name(),
+                format!("got {}", other.type_name()),
+            )),
         }
     }
 }
@@ -538,9 +553,7 @@ pub(crate) enum Shape {
         scale: f64,
     },
     /// Horizontal sections at their points, x along +x.
-    Loft {
-        secs: Vec<(Profile, V3)>,
-    },
+    Loft { secs: Vec<(Profile, V3)> },
 }
 
 /// A form not placed in the model yet.
@@ -579,7 +592,12 @@ impl FormV {
                 z: m.dir(*z),
                 len: *len,
             },
-            Shape::Sweep { prof, path, twist, scale } => {
+            Shape::Sweep {
+                prof,
+                path,
+                twist,
+                scale,
+            } => {
                 if !m.keeps_up() && path.bulges.iter().any(|b| *b != 0.0) {
                     return Err("transform: a path with arcs turns about the vertical only".into());
                 }

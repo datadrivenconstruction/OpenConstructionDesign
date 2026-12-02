@@ -69,7 +69,11 @@ impl SrcKind {
 
     /// A kind this build does not know (a newer file) reads as `None`, never fails.
     pub fn parse(s: &str) -> Option<SrcKind> {
-        let s = if s == LEGACY_SPREADSHEET_KIND { "xlsx" } else { s };
+        let s = if s == LEGACY_SPREADSHEET_KIND {
+            "xlsx"
+        } else {
+            s
+        };
         SrcKind::ALL.into_iter().find(|k| k.as_str() == s)
     }
 
@@ -214,7 +218,8 @@ pub(crate) fn forget(
         return Ok(inv);
     };
     let inv = restore(db, inv, rowid)?;
-    db.prepare_cached(DROP)?.execute(params![tbl, id, name.trim()])?;
+    db.prepare_cached(DROP)?
+        .execute(params![tbl, id, name.trim()])?;
     Ok(inv)
 }
 
@@ -312,8 +317,9 @@ impl Model {
         )?;
         let mut out = Vec::with_capacity(cells.len());
         for (t, id, n) in cells {
-            let v: Option<Option<String>> =
-                st.query_row(params![t, id, n.trim()], |r| r.get(0)).optional()?;
+            let v: Option<Option<String>> = st
+                .query_row(params![t, id, n.trim()], |r| r.get(0))
+                .optional()?;
             out.push(v.flatten());
         }
         Ok(out)
@@ -325,10 +331,7 @@ impl Model {
     }
 
     /// Records of the rows `rows` (table, id), for a selection.
-    pub fn value_srcs_of(
-        &self,
-        rows: &[(String, i64)],
-    ) -> Result<Vec<(CellKey, ValueSrc)>, Error> {
+    pub fn value_srcs_of(&self, rows: &[(String, i64)]) -> Result<Vec<(CellKey, ValueSrc)>, Error> {
         let want: std::collections::HashSet<(&str, i64)> =
             rows.iter().map(|(t, i)| (t.as_str(), *i)).collect();
         Ok(self

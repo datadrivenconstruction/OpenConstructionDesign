@@ -13,9 +13,9 @@ mod exact_tests;
 mod math;
 mod p21;
 mod surf;
-mod topo;
 #[cfg(test)]
 mod tests;
+mod topo;
 pub mod write;
 
 pub use exact_read::read_exact;
@@ -30,10 +30,14 @@ use p21::{Store, P};
 use topo::{Mesh, Tess, SOLIDS};
 
 /// Reads a `.stp` / `.step` file; returns the parts and warnings.
-pub fn read_file(path: &Path, progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>), String> {
-    let name = path
-        .file_name()
-        .map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
+pub fn read_file(
+    path: &Path,
+    progress: Option<&Progress>,
+) -> Result<(MeshSet, Vec<String>), String> {
+    let name = path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    );
     if let Some(p) = progress {
         p.phase("job.stage.read", 0.0, 0.1);
         p.set_bytes(true);
@@ -48,7 +52,11 @@ pub fn read_file(path: &Path, progress: Option<&Progress>) -> Result<(MeshSet, V
 }
 
 /// Reads STEP text already in memory; `name` prefixes the errors.
-pub fn read_bytes(bytes: &[u8], name: &str, progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>), String> {
+pub fn read_bytes(
+    bytes: &[u8],
+    name: &str,
+    progress: Option<&Progress>,
+) -> Result<(MeshSet, Vec<String>), String> {
     if let Some(p) = progress {
         p.phase("job.stage.read", 0.0, 0.1);
         p.set_bytes(true);
@@ -58,11 +66,21 @@ pub fn read_bytes(bytes: &[u8], name: &str, progress: Option<&Progress>) -> Resu
     named(bytes, name, progress)
 }
 
-fn named(bytes: &[u8], name: &str, progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>), String> {
+fn named(
+    bytes: &[u8],
+    name: &str,
+    progress: Option<&Progress>,
+) -> Result<(MeshSet, Vec<String>), String> {
     if progress.is_some_and(|p| p.is_cancelled()) {
         return Err(CANCELLED.into());
     }
-    read(bytes, progress).map_err(|e| if e == CANCELLED { e } else { format!("{name}: {e}") })
+    read(bytes, progress).map_err(|e| {
+        if e == CANCELLED {
+            e
+        } else {
+            format!("{name}: {e}")
+        }
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -129,7 +147,9 @@ fn read(bytes: &[u8], progress: Option<&Progress>) -> Result<(MeshSet, Vec<Strin
     let mut ms = MeshSet::default();
     let mut empty = 0usize;
     for (k, inst) in insts.iter().enumerate() {
-        let Some(m) = meshes.get(&mesh_key(inst.solid, inst.units)) else { continue };
+        let Some(m) = meshes.get(&mesh_key(inst.solid, inst.units)) else {
+            continue;
+        };
         if m.tri.is_empty() {
             empty += 1;
             continue;
@@ -139,7 +159,15 @@ fn read(bytes: &[u8], progress: Option<&Progress>) -> Result<(MeshSet, Vec<Strin
             if a < 1.0 {
                 name += &format!(" a{a:.2}");
             }
-            ms.material(&name, [srgb8_to_linear(c[0]), srgb8_to_linear(c[1]), srgb8_to_linear(c[2]), a])
+            ms.material(
+                &name,
+                [
+                    srgb8_to_linear(c[0]),
+                    srgb8_to_linear(c[1]),
+                    srgb8_to_linear(c[2]),
+                    a,
+                ],
+            )
         });
         let s = inst.units.len;
         let flip = inst.xf.det() < 0.0;
@@ -158,7 +186,11 @@ fn read(bytes: &[u8], progress: Option<&Progress>) -> Result<(MeshSet, Vec<Strin
             category: GENERIC.into(),
             level: None,
             material,
-            positions: m.pos.iter().map(|&v| inst.xf.apply(math::mul(v, s))).collect(),
+            positions: m
+                .pos
+                .iter()
+                .map(|&v| inst.xf.apply(math::mul(v, s)))
+                .collect(),
             triangles: m
                 .tri
                 .iter()
@@ -175,7 +207,11 @@ fn read(bytes: &[u8], progress: Option<&Progress>) -> Result<(MeshSet, Vec<Strin
     }
     let skipped: usize = tess.skipped.values().sum();
     if skipped > 0 {
-        let why: Vec<String> = tess.skipped.iter().map(|(r, n)| format!("{r} ({n})")).collect();
+        let why: Vec<String> = tess
+            .skipped
+            .iter()
+            .map(|(r, n)| format!("{r} ({n})"))
+            .collect();
         warns.push(format!("{skipped} face(s) skipped: {}", why.join("; ")));
     }
     if empty > 0 {
@@ -215,13 +251,22 @@ fn tolerance(st: &Store, len: f64) -> f64 {
         }
     }
     for &l in st.all("POLY_LOOP") {
-        for i in st.rec(l, "POLY_LOOP").and_then(|a| a.get(1)).map(P::ids).unwrap_or_default() {
+        for i in st
+            .rec(l, "POLY_LOOP")
+            .and_then(|a| a.get(1))
+            .map(P::ids)
+            .unwrap_or_default()
+        {
             if let Ok(p) = curve::point(st, i) {
                 add(p);
             }
         }
     }
-    let diag = if lo[0] <= hi[0] { math::dist(lo, hi) * len } else { 0.0 };
+    let diag = if lo[0] <= hi[0] {
+        math::dist(lo, hi) * len
+    } else {
+        0.0
+    };
     (0.002 * diag).max(0.0005)
 }
 
@@ -278,9 +323,13 @@ fn unit(st: &Store, id: u64, depth: u32) -> Option<(u8, f64)> {
     }
     if let Some(a) = st.rec(id, "CONVERSION_BASED_UNIT") {
         let m = a.get(1)?.id()?;
-        let mw = ["LENGTH_MEASURE_WITH_UNIT", "PLANE_ANGLE_MEASURE_WITH_UNIT", "MEASURE_WITH_UNIT"]
-            .iter()
-            .find_map(|n| st.rec(m, n).filter(|x| x.len() >= 2))?;
+        let mw = [
+            "LENGTH_MEASURE_WITH_UNIT",
+            "PLANE_ANGLE_MEASURE_WITH_UNIT",
+            "MEASURE_WITH_UNIT",
+        ]
+        .iter()
+        .find_map(|n| st.rec(m, n).filter(|x| x.len() >= 2))?;
         let v = mw[0].num()?;
         let (k, f) = unit(st, mw[1].id()?, depth + 1)?;
         return Some((if hint != 0 { hint } else { k }, v * f));
@@ -341,7 +390,15 @@ struct Graph {
 }
 
 impl Graph {
-    fn walk(&self, st: &Store, g: u64, xf: Xf, path: &mut Vec<u64>, stack: &mut Vec<u64>, out: &mut Vec<Inst>) {
+    fn walk(
+        &self,
+        st: &Store,
+        g: u64,
+        xf: Xf,
+        path: &mut Vec<u64>,
+        stack: &mut Vec<u64>,
+        out: &mut Vec<Inst>,
+    ) {
         if stack.contains(&g) || stack.len() > 32 {
             return;
         }
@@ -437,7 +494,10 @@ fn structure(st: &Store, warns: &mut Vec<String>) -> (Vec<Inst>, f64) {
             ang: u.1.unwrap_or(1.0),
         }
     };
-    let def = Units { len: def_len, ang: 1.0 };
+    let def = Units {
+        len: def_len,
+        ang: 1.0,
+    };
     let mut reps: BTreeMap<u64, Rep> = BTreeMap::new();
     let mut solid_rep: HashMap<u64, u64> = HashMap::new();
     for (id, items, ctx) in raw {
@@ -446,7 +506,13 @@ fn structure(st: &Store, warns: &mut Vec<String>) -> (Vec<Inst>, f64) {
                 solid_rep.entry(i).or_insert(id);
             }
         }
-        reps.insert(id, Rep { items, units: units_of(ctx) });
+        reps.insert(
+            id,
+            Rep {
+                items,
+                units: units_of(ctx),
+            },
+        );
     }
 
     let rel_names = [
@@ -454,20 +520,36 @@ fn structure(st: &Store, warns: &mut Vec<String>) -> (Vec<Inst>, f64) {
         "SHAPE_REPRESENTATION_RELATIONSHIP",
         "REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION",
     ];
-    let mut rels: Vec<u64> = rel_names.iter().flat_map(|n| st.all(n).iter().copied()).collect();
+    let mut rels: Vec<u64> = rel_names
+        .iter()
+        .flat_map(|n| st.all(n).iter().copied())
+        .collect();
     rels.sort_unstable();
     rels.dedup();
     let mut groups = Groups::default();
     let mut moved: Vec<(u64, u64, u64, u64)> = vec![];
     for id in rels {
-        let Some(a) = rel_names.iter().find_map(|n| st.rec(id, n).filter(|a| a.len() >= 4)) else { continue };
-        let (Some(r1), Some(r2)) = (a[2].id(), a[3].id()) else { continue };
+        let Some(a) = rel_names
+            .iter()
+            .find_map(|n| st.rec(id, n).filter(|a| a.len() >= 4))
+        else {
+            continue;
+        };
+        let (Some(r1), Some(r2)) = (a[2].id(), a[3].id()) else {
+            continue;
+        };
         if !reps.contains_key(&r1) || !reps.contains_key(&r2) {
             continue;
         }
         let op = st
             .rec(id, "REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION")
-            .and_then(|x| if x.len() >= 5 { x[4].id() } else { x.first().and_then(P::id) });
+            .and_then(|x| {
+                if x.len() >= 5 {
+                    x[4].id()
+                } else {
+                    x.first().and_then(P::id)
+                }
+            });
         match op {
             None => groups.union(r1, r2),
             Some(op) => moved.push((id, r1, r2, op)),
@@ -477,9 +559,17 @@ fn structure(st: &Store, warns: &mut Vec<String>) -> (Vec<Inst>, f64) {
     let mut pd_of_group: BTreeMap<u64, u64> = BTreeMap::new();
     let mut groups_of_pd: HashMap<u64, HashSet<u64>> = HashMap::new();
     for &id in st.all("SHAPE_DEFINITION_REPRESENTATION") {
-        let Some(a) = st.rec(id, "SHAPE_DEFINITION_REPRESENTATION") else { continue };
-        let (Some(pds), Some(rep)) = (a.first().and_then(P::id), a.get(1).and_then(P::id)) else { continue };
-        let Some(def) = st.rec(pds, "PRODUCT_DEFINITION_SHAPE").and_then(|x| x.get(2)).and_then(P::id) else {
+        let Some(a) = st.rec(id, "SHAPE_DEFINITION_REPRESENTATION") else {
+            continue;
+        };
+        let (Some(pds), Some(rep)) = (a.first().and_then(P::id), a.get(1).and_then(P::id)) else {
+            continue;
+        };
+        let Some(def) = st
+            .rec(pds, "PRODUCT_DEFINITION_SHAPE")
+            .and_then(|x| x.get(2))
+            .and_then(P::id)
+        else {
             continue;
         };
         if !reps.contains_key(&rep) || st.is(def, "NEXT_ASSEMBLY_USAGE_OCCURRENCE") {
@@ -491,9 +581,17 @@ fn structure(st: &Store, warns: &mut Vec<String>) -> (Vec<Inst>, f64) {
     }
     let mut rr_usage: HashMap<u64, u64> = HashMap::new();
     for &id in st.all("CONTEXT_DEPENDENT_SHAPE_REPRESENTATION") {
-        let Some(a) = st.rec(id, "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION") else { continue };
-        let (Some(rr), Some(pds)) = (a.first().and_then(P::id), a.get(1).and_then(P::id)) else { continue };
-        if let Some(u) = st.rec(pds, "PRODUCT_DEFINITION_SHAPE").and_then(|x| x.get(2)).and_then(P::id) {
+        let Some(a) = st.rec(id, "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION") else {
+            continue;
+        };
+        let (Some(rr), Some(pds)) = (a.first().and_then(P::id), a.get(1).and_then(P::id)) else {
+            continue;
+        };
+        if let Some(u) = st
+            .rec(pds, "PRODUCT_DEFINITION_SHAPE")
+            .and_then(|x| x.get(2))
+            .and_then(P::id)
+        {
             rr_usage.insert(rr, u);
         }
     }
@@ -564,13 +662,25 @@ fn structure(st: &Store, warns: &mut Vec<String>) -> (Vec<Inst>, f64) {
                     v.push((i, rep.units));
                 }
             } else if let Some(a) = st.rec(i, "MAPPED_ITEM") {
-                let src = a.get(1).and_then(P::id).and_then(|s| st.rec(s, "REPRESENTATION_MAP"));
-                let (Some(src), Some(target)) = (src, a.get(2).and_then(P::id)) else { continue };
-                let (Some(origin), Some(mapped)) = (src.first().and_then(P::id), src.get(1).and_then(P::id)) else {
+                let src = a
+                    .get(1)
+                    .and_then(P::id)
+                    .and_then(|s| st.rec(s, "REPRESENTATION_MAP"));
+                let (Some(src), Some(target)) = (src, a.get(2).and_then(P::id)) else {
                     continue;
                 };
-                let Some(mrep) = reps.get(&mapped) else { continue };
-                match (place(origin, mrep.units.len).ok().and_then(|x| x.inverse()), place(target, rep.units.len)) {
+                let (Some(origin), Some(mapped)) =
+                    (src.first().and_then(P::id), src.get(1).and_then(P::id))
+                else {
+                    continue;
+                };
+                let Some(mrep) = reps.get(&mapped) else {
+                    continue;
+                };
+                match (
+                    place(origin, mrep.units.len).ok().and_then(|x| x.inverse()),
+                    place(target, rep.units.len),
+                ) {
                     (Some(inv), Ok(t)) => kids.entry(g).or_default().push(Child {
                         child: groups.find(mapped),
                         xf: t.after(&inv),
@@ -582,16 +692,26 @@ fn structure(st: &Store, warns: &mut Vec<String>) -> (Vec<Inst>, f64) {
         }
     }
     if bad > 0 {
-        warns.push(format!("{bad} assembly placement(s) could not be read and were left out"));
+        warns.push(format!(
+            "{bad} assembly placement(s) could not be read and were left out"
+        ));
     }
     let names: HashMap<u64, String> = pd_of_group
         .iter()
         .filter_map(|(&g, &pd)| product_name(st, pd).map(|n| (g, n)))
         .collect();
     let child_set: HashSet<u64> = kids.values().flatten().map(|c| c.child).collect();
-    let graph = Graph { solids, kids, names };
+    let graph = Graph {
+        solids,
+        kids,
+        names,
+    };
     let mut out = vec![];
-    let roots: Vec<u64> = members.keys().copied().filter(|g| !child_set.contains(g)).collect();
+    let roots: Vec<u64> = members
+        .keys()
+        .copied()
+        .filter(|g| !child_set.contains(g))
+        .collect();
     for g in roots {
         graph.walk(st, g, Xf::ID, &mut vec![], &mut vec![], &mut out);
     }
@@ -620,37 +740,59 @@ fn colour(st: &Store, id: u64) -> Option<[u8; 3]> {
         return Some(c.map(|x| (x.clamp(0.0, 1.0) * 255.0).round() as u8));
     }
     let a = st.rec(id, "DRAUGHTING_PRE_DEFINED_COLOUR")?;
-    Some(match a.first()?.text()?.trim().to_ascii_lowercase().as_str() {
-        "red" => [255, 0, 0],
-        "green" => [0, 255, 0],
-        "blue" => [0, 0, 255],
-        "yellow" => [255, 255, 0],
-        "magenta" => [255, 0, 255],
-        "cyan" => [0, 255, 255],
-        "black" => [0, 0, 0],
-        "white" => [255, 255, 255],
-        _ => return None,
-    })
+    Some(
+        match a.first()?.text()?.trim().to_ascii_lowercase().as_str() {
+            "red" => [255, 0, 0],
+            "green" => [0, 255, 0],
+            "blue" => [0, 0, 255],
+            "yellow" => [255, 255, 0],
+            "magenta" => [255, 0, 255],
+            "cyan" => [0, 255, 255],
+            "black" => [0, 0, 0],
+            "white" => [255, 255, 255],
+            _ => return None,
+        },
+    )
 }
 
 /// Surface colour of presentation style assignments: fill area first, then rendering.
 fn style_colour(st: &Store, styles: &[u64]) -> Option<Rgba> {
     let (mut fill, mut render, mut alpha) = (None, None, 1.0f32);
     for &psa in styles {
-        let list = ["PRESENTATION_STYLE_ASSIGNMENT", "PRESENTATION_STYLE_BY_CONTEXT"]
-            .iter()
-            .find_map(|n| st.rec(psa, n))
-            .and_then(|a| a.first())
-            .map(P::ids)
-            .unwrap_or_default();
+        let list = [
+            "PRESENTATION_STYLE_ASSIGNMENT",
+            "PRESENTATION_STYLE_BY_CONTEXT",
+        ]
+        .iter()
+        .find_map(|n| st.rec(psa, n))
+        .and_then(|a| a.first())
+        .map(P::ids)
+        .unwrap_or_default();
         for su in list {
-            let Some(side) = st.rec(su, "SURFACE_STYLE_USAGE").and_then(|a| a.get(1)).and_then(P::id) else {
+            let Some(side) = st
+                .rec(su, "SURFACE_STYLE_USAGE")
+                .and_then(|a| a.get(1))
+                .and_then(P::id)
+            else {
                 continue;
             };
-            let elems = st.rec(side, "SURFACE_SIDE_STYLE").and_then(|a| a.get(1)).map(P::ids).unwrap_or_default();
+            let elems = st
+                .rec(side, "SURFACE_SIDE_STYLE")
+                .and_then(|a| a.get(1))
+                .map(P::ids)
+                .unwrap_or_default();
             for el in elems {
-                if let Some(fas) = st.rec(el, "SURFACE_STYLE_FILL_AREA").and_then(|a| a.first()).and_then(P::id) {
-                    for fs in st.rec(fas, "FILL_AREA_STYLE").and_then(|a| a.get(1)).map(P::ids).unwrap_or_default() {
+                if let Some(fas) = st
+                    .rec(el, "SURFACE_STYLE_FILL_AREA")
+                    .and_then(|a| a.first())
+                    .and_then(P::id)
+                {
+                    for fs in st
+                        .rec(fas, "FILL_AREA_STYLE")
+                        .and_then(|a| a.get(1))
+                        .map(P::ids)
+                        .unwrap_or_default()
+                    {
                         if let Some(c) = st
                             .rec(fs, "FILL_AREA_STYLE_COLOUR")
                             .and_then(|a| a.get(1))
@@ -661,13 +803,20 @@ fn style_colour(st: &Store, styles: &[u64]) -> Option<Rgba> {
                         }
                     }
                 }
-                for rn in ["SURFACE_STYLE_RENDERING_WITH_PROPERTIES", "SURFACE_STYLE_RENDERING"] {
+                for rn in [
+                    "SURFACE_STYLE_RENDERING_WITH_PROPERTIES",
+                    "SURFACE_STYLE_RENDERING",
+                ] {
                     let Some(r) = st.rec(el, rn) else { continue };
                     if let Some(c) = r.get(1).and_then(P::id).and_then(|c| colour(st, c)) {
                         render.get_or_insert(c);
                     }
                     for pr in r.get(2).map(P::ids).unwrap_or_default() {
-                        if let Some(t) = st.rec(pr, "SURFACE_STYLE_TRANSPARENT").and_then(|a| a.first()).and_then(P::num) {
+                        if let Some(t) = st
+                            .rec(pr, "SURFACE_STYLE_TRANSPARENT")
+                            .and_then(|a| a.first())
+                            .and_then(P::num)
+                        {
                             alpha = (1.0 - t as f32).clamp(0.0, 1.0);
                         }
                     }
@@ -683,13 +832,18 @@ fn colours(st: &Store) -> HashMap<u64, Rgba> {
     let mut m = HashMap::new();
     let passes: [&[&str]; 2] = [
         &["STYLED_ITEM"],
-        &["OVER_RIDING_STYLED_ITEM", "CONTEXT_DEPENDENT_OVER_RIDING_STYLED_ITEM"],
+        &[
+            "OVER_RIDING_STYLED_ITEM",
+            "CONTEXT_DEPENDENT_OVER_RIDING_STYLED_ITEM",
+        ],
     ];
     for names in passes {
         for n in names {
             for &id in st.all(n) {
                 let Some(a) = st.rec(id, n) else { continue };
-                let (Some(styles), Some(item)) = (a.get(1), a.get(2).and_then(P::id)) else { continue };
+                let (Some(styles), Some(item)) = (a.get(1), a.get(2).and_then(P::id)) else {
+                    continue;
+                };
                 if let Some(c) = style_colour(st, &styles.ids()) {
                     m.insert(item, c);
                 }

@@ -17,12 +17,36 @@ pub struct Dim {
     pub mass: i8,
 }
 
-pub const NUMBER: Dim = Dim { len: 0, ang: 0, mass: 0 };
-pub const LENGTH: Dim = Dim { len: 1, ang: 0, mass: 0 };
-pub const AREA: Dim = Dim { len: 2, ang: 0, mass: 0 };
-pub const VOLUME: Dim = Dim { len: 3, ang: 0, mass: 0 };
-pub const ANGLE: Dim = Dim { len: 0, ang: 1, mass: 0 };
-pub const MASS: Dim = Dim { len: 0, ang: 0, mass: 1 };
+pub const NUMBER: Dim = Dim {
+    len: 0,
+    ang: 0,
+    mass: 0,
+};
+pub const LENGTH: Dim = Dim {
+    len: 1,
+    ang: 0,
+    mass: 0,
+};
+pub const AREA: Dim = Dim {
+    len: 2,
+    ang: 0,
+    mass: 0,
+};
+pub const VOLUME: Dim = Dim {
+    len: 3,
+    ang: 0,
+    mass: 0,
+};
+pub const ANGLE: Dim = Dim {
+    len: 0,
+    ang: 1,
+    mass: 0,
+};
+pub const MASS: Dim = Dim {
+    len: 0,
+    ang: 0,
+    mass: 1,
+};
 
 impl fmt::Display for Dim {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -73,7 +97,10 @@ pub enum Code {
     NotFinite,
     SqrtNeg,
     /// Two operands of different dimensions.
-    Mismatch { a: Dim, b: Dim },
+    Mismatch {
+        a: Dim,
+        b: Dim,
+    },
     /// Square root of a value whose exponents are odd.
     Root(Dim),
     Condition(Dim),
@@ -421,7 +448,11 @@ impl P<'_> {
             }
             if self.peek() == Some('(') {
                 self.i += 1;
-                let name = if self.sheet { name.to_lowercase() } else { name };
+                let name = if self.sheet {
+                    name.to_lowercase()
+                } else {
+                    name
+                };
                 let mut args = vec![];
                 if !self.eat(")") {
                     loop {

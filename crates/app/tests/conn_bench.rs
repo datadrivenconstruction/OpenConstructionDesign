@@ -22,18 +22,49 @@ const STOREY: f64 = 4.0;
 fn grid(dx: f64) -> Frame {
     let mut f = Frame::new();
     let up = v3(0.0, 0.0, 1.0);
-    let p = |i: usize, j: usize, k: usize| v3(dx + i as f64 * BAY, j as f64 * BAY, k as f64 * STOREY);
+    let p =
+        |i: usize, j: usize, k: usize| v3(dx + i as f64 * BAY, j as f64 * BAY, k as f64 * STOREY);
     for k in 0..STOREYS {
         for i in 0..=BAYS {
             for j in 0..=BAYS {
-                f.add(p(i, j, k), p(i, j, k + 1), "HEB 300", MemRole::Column, v3(1.0, 0.0, 0.0));
+                f.add(
+                    p(i, j, k),
+                    p(i, j, k + 1),
+                    "HEB 300",
+                    MemRole::Column,
+                    v3(1.0, 0.0, 0.0),
+                );
                 if i < BAYS {
-                    f.add(p(i, j, k + 1), p(i + 1, j, k + 1), "IPE 300", MemRole::Beam, up);
-                    f.add(p(i, j, k), p(i + 1, j, k + 1), "L 100x100x10", MemRole::Diagonal, v3(0.0, 1.0, 0.0));
+                    f.add(
+                        p(i, j, k + 1),
+                        p(i + 1, j, k + 1),
+                        "IPE 300",
+                        MemRole::Beam,
+                        up,
+                    );
+                    f.add(
+                        p(i, j, k),
+                        p(i + 1, j, k + 1),
+                        "L 100x100x10",
+                        MemRole::Diagonal,
+                        v3(0.0, 1.0, 0.0),
+                    );
                 }
                 if j < BAYS {
-                    f.add(p(i, j, k + 1), p(i, j + 1, k + 1), "IPE 300", MemRole::Beam, up);
-                    f.add(p(i, j, k), p(i, j + 1, k + 1), "L 100x100x10", MemRole::Diagonal, v3(1.0, 0.0, 0.0));
+                    f.add(
+                        p(i, j, k + 1),
+                        p(i, j + 1, k + 1),
+                        "IPE 300",
+                        MemRole::Beam,
+                        up,
+                    );
+                    f.add(
+                        p(i, j, k),
+                        p(i, j + 1, k + 1),
+                        "L 100x100x10",
+                        MemRole::Diagonal,
+                        v3(1.0, 0.0, 0.0),
+                    );
                 }
             }
         }
@@ -66,7 +97,12 @@ fn grid_connections_scale_with_the_batch_and_the_scene_instances_parts() {
         let t = Instant::now();
         counts.push(ed.model.connect_steel_frame(&ids).unwrap().len());
         secs.push(t.elapsed().as_secs_f64());
-        eprintln!("conn bench batch {b}: {} joints in {:.2} s; {}", counts[b], secs[b], phases());
+        eprintln!(
+            "conn bench batch {b}: {} joints in {:.2} s; {}",
+            counts[b],
+            secs[b],
+            phases()
+        );
     }
     ed.reload().unwrap();
     ddc_model::perf::take();
@@ -82,13 +118,25 @@ fn grid_connections_scale_with_the_batch_and_the_scene_instances_parts() {
         sc.meshes.len(),
         phases()
     );
-    assert!(counts[0] > 1000 && counts[1] == counts[0], "joints {counts:?}");
+    assert!(
+        counts[0] > 1000 && counts[1] == counts[0],
+        "joints {counts:?}"
+    );
     // the second batch must not pay for the first one already in the model
-    assert!(secs[1] <= 1.3 * secs[0] + 0.5, "second batch {:.2} s, first {:.2} s", secs[1], secs[0]);
+    assert!(
+        secs[1] <= 1.3 * secs[0] + 0.5,
+        "second batch {:.2} s, first {:.2} s",
+        secs[1],
+        secs[0]
+    );
     let per_ms = 1e3 * secs[0] / counts[0] as f64;
     assert!(per_ms <= 4.0, "{per_ms:.2} ms per connection");
     // repeated parts are instances: plain meshes stay a few per connection
-    assert!(sc.meshes.len() <= 4 * conns + members + 1000, "{} meshes for {conns} joints", sc.meshes.len());
+    assert!(
+        sc.meshes.len() <= 4 * conns + members + 1000,
+        "{} meshes for {conns} joints",
+        sc.meshes.len()
+    );
     assert!(placed > 0);
     assert!(scene <= 15.0, "scene {scene:.2} s");
 }

@@ -7,9 +7,9 @@
 //! tab "Modify | <category>" (TOOLS_UI section 6). Alt alone shows key tips.
 use super::ribbon_layout::{self as rl, GroupIn, ItemIn, KeyTips, Size, SplitState, Stage};
 use super::ribbon_layout::{TipHit, TipLevel};
+use crate::icons::{tint, IconCache, Tint};
 use crate::px;
 use crate::theme::{ribbon as k, stroke, Role, Width};
-use crate::icons::{tint, IconCache, Tint};
 use crate::{Catalog, Command, Lang, Registry, Theme};
 use egui::{pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
 use std::collections::{HashMap, HashSet};
@@ -104,7 +104,10 @@ pub fn resolve_tab(id: &str, known: &[String], ctx_open: bool) -> String {
     if known.iter().any(|t| t == DEFAULT_TAB) {
         return DEFAULT_TAB.to_string();
     }
-    known.first().cloned().unwrap_or_else(|| DEFAULT_TAB.to_string())
+    known
+        .first()
+        .cloned()
+        .unwrap_or_else(|| DEFAULT_TAB.to_string())
 }
 
 /// Fill of the contextual tab body: the normal ribbon surface, never a tinted grey band that
@@ -158,7 +161,10 @@ fn part_fill(on: bool, (hot, down): (bool, bool)) -> PartFill {
 
 /// Fills of the main part and the caret (`None` caret: a plain button, second fill is none).
 fn button_fills(on: bool, main: (bool, bool), caret: Option<(bool, bool)>) -> [PartFill; 2] {
-    [part_fill(on, main), caret.map_or(PartFill::None, |c| part_fill(on, c))]
+    [
+        part_fill(on, main),
+        caret.map_or(PartFill::None, |c| part_fill(on, c)),
+    ]
 }
 
 impl Default for Ribbon {
@@ -285,7 +291,11 @@ fn build_groups_in<'a>(
     let space = |title: bool| tw("x x", title) - 2.0 * tw("x", title);
     let mut order: Vec<&str> = Vec::new();
     let mut by_group: HashMap<&str, (Vec<&'a Command>, Option<&'a Command>)> = HashMap::new();
-    for c in cmds.iter().copied().filter(|c| !folded.contains(c.id.as_str())) {
+    for c in cmds
+        .iter()
+        .copied()
+        .filter(|c| !folded.contains(c.id.as_str()))
+    {
         let g = group_name(c);
         if !order.contains(&g) {
             order.push(g);
@@ -308,9 +318,7 @@ fn build_groups_in<'a>(
         let mut entries: Vec<Entry> = list
             .into_iter()
             .map(|c| {
-                let show = reg
-                    .get(split.current(&c.id, &c.variants))
-                    .unwrap_or(c);
+                let show = reg.get(split.current(&c.id, &c.variants)).unwrap_or(c);
                 let label = short_label_in(cat, lang, show);
                 let words: Vec<String> = label.split_whitespace().map(str::to_string).collect();
                 let ww: Vec<f32> = words.iter().map(|w| tw(w, false)).collect();
@@ -336,9 +344,12 @@ fn build_groups_in<'a>(
         // a lone command that carries the group's name needs no second caption
         let title_hidden = launcher.is_none()
             && entries.len() == 1
-            && [&entries[0].label, &cat.t_in(lang, &entries[0].show.label_key())]
-                .iter()
-                .any(|l| l.trim().to_lowercase() == title.trim().to_lowercase());
+            && [
+                &entries[0].label,
+                &cat.t_in(lang, &entries[0].show.label_key()),
+            ]
+            .iter()
+            .any(|l| l.trim().to_lowercase() == title.trim().to_lowercase());
         let items: Vec<ItemIn> = entries
             .iter()
             .map(|e| ItemIn {
@@ -465,7 +476,11 @@ impl Ribbon {
         }
         let stale = std::mem::take(&mut self.tab);
         let back = self.prev_tab.take().unwrap_or_default();
-        let pick = if tab_is_valid(&back, known, ctx_open) { back } else { stale };
+        let pick = if tab_is_valid(&back, known, ctx_open) {
+            back
+        } else {
+            stale
+        };
         self.set_tab(&pick, known);
     }
 
@@ -588,20 +603,33 @@ impl Ribbon {
         let widths: Vec<f32> = tabs
             .iter()
             .map(|(name, _)| {
-                let g = ui.painter().layout_no_wrap(shown_name(name), font.clone(), Color32::PLACEHOLDER);
+                let g = ui.painter().layout_no_wrap(
+                    shown_name(name),
+                    font.clone(),
+                    Color32::PLACEHOLDER,
+                );
                 g.size().x + 24.0
             })
             .collect();
         let active_tab = tabs.iter().position(|(_, t)| *t == self.tab).unwrap_or(0);
         // the collapse toggle holds the right end of the strip
         let toggle_w = 36.0;
-        let end_w = if self.trailing_w > 0.0 { self.trailing_w + crate::theme::space::XS } else { 0.0 };
+        let end_w = if self.trailing_w > 0.0 {
+            self.trailing_w + crate::theme::space::XS
+        } else {
+            0.0
+        };
         self.trailing = (end_w > 0.0).then(|| {
             let x1 = strip.right() - toggle_w;
             Rect::from_x_y_ranges((x1 - self.trailing_w)..=x1, strip.y_range())
         });
         let more_w = 28.0;
-        let (shown, hidden) = fit_tabs(&widths, strip.width() - toggle_w - end_w, more_w, active_tab);
+        let (shown, hidden) = fit_tabs(
+            &widths,
+            strip.width() - toggle_w - end_w,
+            more_w,
+            active_tab,
+        );
         let hidden_tabs: Vec<(String, String)> = hidden.iter().map(|&i| tabs[i].clone()).collect();
         let tips_layer = ui.ctx().layer_painter(egui::LayerId::new(
             egui::Order::Foreground,
@@ -612,13 +640,20 @@ impl Ribbon {
             let (name, t) = &tabs[i];
             let on = self.tab == *t;
             let ctx_tab = t == CTX_TAB;
-            let g = ui
-                .painter()
-                .layout_no_wrap(shown_name(name), font.clone(), Color32::PLACEHOLDER);
+            let g =
+                ui.painter()
+                    .layout_no_wrap(shown_name(name), font.clone(), Color32::PLACEHOLDER);
             let r = Rect::from_min_size(pos2(x, strip.top()), Vec2::new(widths[i], k::TAB_H));
             x = r.right();
             let resp = ui.interact(r, ui.id().with(("tab", t.as_str())), Sense::click());
-            resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, name.as_str()));
+            resp.widget_info(|| {
+                egui::WidgetInfo::selected(
+                    egui::WidgetType::SelectableLabel,
+                    true,
+                    on,
+                    name.as_str(),
+                )
+            });
             let hov = fade(ui, th, resp.id, resp.hovered() && !on);
             let p = ui.painter();
             let pill = r.shrink2(Vec2::new(2.0, 5.0));
@@ -632,7 +667,8 @@ impl Ribbon {
             } else if on {
                 th.c("text.primary")
             } else {
-                th.c("text.secondary").lerp_to_gamma(th.c("text.primary"), hov)
+                th.c("text.secondary")
+                    .lerp_to_gamma(th.c("text.primary"), hov)
             };
             p.galley_with_override_text_color(r.center() - g.size() / 2.0, g, col);
             if on && !self.collapsed {
@@ -647,7 +683,13 @@ impl Ribbon {
                 focus_ring(p, th, pill);
             }
             if self.tips.level == TipLevel::Tabs {
-                tip_badge(&tips_layer, th, pos2(r.center().x, r.bottom() - 2.0), &tab_tips[i], "");
+                tip_badge(
+                    &tips_layer,
+                    th,
+                    pos2(r.center().x, r.bottom() - 2.0),
+                    &tab_tips[i],
+                    "",
+                );
             }
             if resp.clicked() {
                 if self.collapsed {
@@ -710,7 +752,9 @@ impl Ribbon {
             "ribbon.collapse"
         };
         let tname = cat.t(key);
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tname.as_str()));
+        resp.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tname.as_str())
+        });
         if super::rich_tooltip(resp, th, &cat.t(key), "", &self.toggle_keys).clicked() {
             self.collapsed = !self.collapsed;
             self.peek = false;
@@ -719,9 +763,12 @@ impl Ribbon {
             if !self.peek {
                 return picked;
             }
-            return self.peek_band(ui, strip, th, (cat, reg), icons, active, typed, wc).or(picked);
+            return self
+                .peek_band(ui, strip, th, (cat, reg), icons, active, typed, wc)
+                .or(picked);
         }
-        self.band(ui, th, (cat, reg), icons, active, typed, wc).or(picked)
+        self.band(ui, th, (cat, reg), icons, active, typed, wc)
+            .or(picked)
     }
 
     /// What the tab row holds right of the tabs in the room they leave: the pinned tools while
@@ -761,18 +808,47 @@ impl Ribbon {
             xr = r.left() - crate::theme::space::XS;
             let label = cat.t("ribbon.search");
             let resp = ui.interact(r, ui.id().with("ribbon.search"), Sense::click());
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_str()));
+            resp.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_str())
+            });
             let p = ui.painter();
-            let keys = reg.get(PALETTE_CMD).and_then(|c| c.shortcuts.first().cloned()).unwrap_or_default();
+            let keys = reg
+                .get(PALETTE_CMD)
+                .and_then(|c| c.shortcuts.first().cloned())
+                .unwrap_or_default();
             let ic;
             if full {
-                p.rect(r, th.control_radius(), th.c("bg.input"), Stroke::new(1.0_f32, th.c("border.subtle")), StrokeKind::Inside);
+                p.rect(
+                    r,
+                    th.control_radius(),
+                    th.c("bg.input"),
+                    Stroke::new(1.0_f32, th.c("border.subtle")),
+                    StrokeKind::Inside,
+                );
                 if resp.hovered() {
                     p.rect_filled(r, th.control_radius(), th.hover_fill());
                 }
-                ic = Rect::from_center_size(pos2(r.left() + crate::theme::space::SM + STRIP_ICON / 2.0, r.center().y), Vec2::splat(STRIP_ICON));
-                let kw = if keys.is_empty() { 0.0 } else { super::paint_keycaps(p, th, r.right_center() - vec2(crate::theme::space::XS, 0.0), &keys) };
-                let clip = Rect::from_min_max(pos2(ic.right() + crate::theme::space::SM, r.top()), pos2(r.right() - kw - crate::theme::space::SM, r.bottom()));
+                ic = Rect::from_center_size(
+                    pos2(
+                        r.left() + crate::theme::space::SM + STRIP_ICON / 2.0,
+                        r.center().y,
+                    ),
+                    Vec2::splat(STRIP_ICON),
+                );
+                let kw = if keys.is_empty() {
+                    0.0
+                } else {
+                    super::paint_keycaps(
+                        p,
+                        th,
+                        r.right_center() - vec2(crate::theme::space::XS, 0.0),
+                        &keys,
+                    )
+                };
+                let clip = Rect::from_min_max(
+                    pos2(ic.right() + crate::theme::space::SM, r.top()),
+                    pos2(r.right() - kw - crate::theme::space::SM, r.bottom()),
+                );
                 p.with_clip_rect(clip).text(
                     pos2(clip.left(), r.center().y),
                     Align2::LEFT_CENTER,
@@ -794,17 +870,37 @@ impl Ribbon {
             let r = Rect::from_min_size(pos2(xr - w, strip.center().y - h / 2.0), vec2(w, h));
             xr = r.left() - crate::theme::space::XS;
             let resp = ui.interact(r, ui.id().with("ribbon.ask_ai"), Sense::click());
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, ai_label.as_str()));
+            resp.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, ai_label.as_str())
+            });
             let fg = super::paint_state(ui, th, r, &resp, false);
             let ic = if full {
-                Rect::from_center_size(pos2(r.left() + crate::theme::space::SM + STRIP_ICON / 2.0, r.center().y), Vec2::splat(STRIP_ICON))
+                Rect::from_center_size(
+                    pos2(
+                        r.left() + crate::theme::space::SM + STRIP_ICON / 2.0,
+                        r.center().y,
+                    ),
+                    Vec2::splat(STRIP_ICON),
+                )
             } else {
                 Rect::from_center_size(r.center(), Vec2::splat(STRIP_ICON))
             };
             // violet only for AI: the glyph carries it, the label stays in the text ink
-            icons.paint(ui, crate::icons::ctl::AI, STRIP_ICON as u32, ic, th.c("ai.accent"));
+            icons.paint(
+                ui,
+                crate::icons::ctl::AI,
+                STRIP_ICON as u32,
+                ic,
+                th.c("ai.accent"),
+            );
             if full {
-                ui.painter().text(pos2(ic.right() + crate::theme::space::SM, r.center().y), Align2::LEFT_CENTER, crate::rtl::display(&ai_label), font.clone(), fg);
+                ui.painter().text(
+                    pos2(ic.right() + crate::theme::space::SM, r.center().y),
+                    Align2::LEFT_CENTER,
+                    crate::rtl::display(&ai_label),
+                    font.clone(),
+                    fg,
+                );
             }
             if super::rich_tooltip(resp, th, &ai_label, "", "").clicked() {
                 out = Some(ASK_AI_CMD.to_string());
@@ -812,19 +908,35 @@ impl Ribbon {
         }
         if self.collapsed {
             // one line: the pinned tools of the open tab (priority 1 first) in what is left
-            let fit = (((xr - gap) - (tabs_end + gap)) / STRIP_BTN).floor().max(0.0) as usize;
+            let fit = (((xr - gap) - (tabs_end + gap)) / STRIP_BTN)
+                .floor()
+                .max(0.0) as usize;
             let mut x = tabs_end + gap;
             for id in self.pinned(reg).into_iter().take(fit.min(PINNED_MAX)) {
                 let Some(cmd) = reg.get(&id) else { continue };
-                let r = Rect::from_min_size(pos2(x, strip.center().y - h / 2.0), vec2(STRIP_BTN, h));
+                let r =
+                    Rect::from_min_size(pos2(x, strip.center().y - h / 2.0), vec2(STRIP_BTN, h));
                 x = r.right();
                 let label = cat.t(&cmd.label_key());
                 let on = self.enabled(reg, &id);
-                let resp = ui.interact(r, ui.id().with(("ribbon.pin", id.as_str())), Sense::click());
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, on, label.as_str()));
+                let resp =
+                    ui.interact(r, ui.id().with(("ribbon.pin", id.as_str())), Sense::click());
+                resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::WidgetType::Button, on, label.as_str())
+                });
                 let fg = super::paint_state(ui, th, r, &resp, false);
-                let fg = if on { fg } else { crate::icons::tint(th, crate::icons::Tint::Disabled) };
-                icons.paint(ui, &cmd.icon, STRIP_ICON as u32, Rect::from_center_size(r.center(), Vec2::splat(STRIP_ICON)), fg);
+                let fg = if on {
+                    fg
+                } else {
+                    crate::icons::tint(th, crate::icons::Tint::Disabled)
+                };
+                icons.paint(
+                    ui,
+                    &cmd.icon,
+                    STRIP_ICON as u32,
+                    Rect::from_center_size(r.center(), Vec2::splat(STRIP_ICON)),
+                    fg,
+                );
                 let keys = cmd.mnemonic.clone().unwrap_or_default();
                 if super::rich_tooltip(resp, th, &label, "", &keys).clicked() && on {
                     out = Some(self.split.current(&cmd.id, &cmd.variants).to_string());
@@ -836,10 +948,16 @@ impl Ribbon {
 
     /// Tools of the open tab that stay in the one-line ribbon: priority 1 first, registry order.
     pub fn pinned(&self, reg: &Registry) -> Vec<String> {
-        let mut v: Vec<&Command> =
-            self.tab_commands(reg).into_iter().filter(|c| !c.launcher && !c.icon.is_empty()).collect();
+        let mut v: Vec<&Command> = self
+            .tab_commands(reg)
+            .into_iter()
+            .filter(|c| !c.launcher && !c.icon.is_empty())
+            .collect();
         v.sort_by_key(|c| c.priority.unwrap_or(5));
-        v.into_iter().map(|c| c.id.clone()).take(PINNED_MAX).collect()
+        v.into_iter()
+            .map(|c| c.id.clone())
+            .take(PINNED_MAX)
+            .collect()
     }
 
     /// The band over the canvas while only the tabs are docked. It goes away after a command,
@@ -883,13 +1001,12 @@ impl Ribbon {
         let menu = egui::Popup::is_any_open(&ctx);
         let away = ctx.input(|i| {
             i.pointer.any_pressed()
-                && i
-                    .pointer
+                && i.pointer
                     .interact_pos()
                     .is_some_and(|p| !r.contains(p) && !strip.contains(p))
         });
-        let esc = !menu
-            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        let esc =
+            !menu && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         if out.is_some() || (away && !menu) || esc {
             self.peek = false;
         }
@@ -913,9 +1030,7 @@ impl Ribbon {
         let cmds = self.tab_commands(reg);
         let caption = th.font(Role::RibbonLabel);
         let title_font = th.font(Role::GroupTitle);
-        let tw = |s: &str, title: bool| {
-            text_w(&*ui, s, if title { &title_font } else { &caption })
-        };
+        let tw = |s: &str, title: bool| text_w(&*ui, s, if title { &title_font } else { &caption });
         let (groups, ins) = build_groups(&cmds, reg, cat, &self.split, &tw, &m);
         // stages on the widest language: en and ru collapse alike
         let basis = basis_groups(&cmds, reg, cat, &self.split, &tw, &m);
@@ -928,9 +1043,9 @@ impl Ribbon {
                     TipKey::Char(c) => {
                         if let TipHit::Hit(i) = self.tips.feed(*c, &list) {
                             let id = &ctips[i].0;
-                            let run = reg.get(id).map_or(id.as_str(), |c| {
-                                self.split.current(&c.id, &c.variants)
-                            });
+                            let run = reg
+                                .get(id)
+                                .map_or(id.as_str(), |c| self.split.current(&c.id, &c.variants));
                             if self.enabled(reg, run) {
                                 out = Some(run.to_string());
                             }
@@ -1005,10 +1120,7 @@ impl Ribbon {
                     .or(out);
             }
             if !self.small && !gd.title_hidden {
-                let row = Rect::from_min_size(
-                    pos2(gx, band_bottom),
-                    vec2(go.w, k::TITLE_H),
-                );
+                let row = Rect::from_min_size(pos2(gx, band_bottom), vec2(go.w, k::TITLE_H));
                 // start-aligned at the group's edge: read faster than a centred caption
                 ui.painter().text(
                     pos2((row.left() + k::TITLE_PAD_X).round(), row.center().y),
@@ -1038,7 +1150,9 @@ impl Ribbon {
                 vec2(m.overflow_w, k::ROW_H),
             );
             let resp = ui.interact(r, ui.id().with("ribbon.more"), Sense::click());
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_str()));
+            resp.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_str())
+            });
             let fg = super::paint_state(ui, th, r, &resp, false);
             ui.painter().text(
                 pos2(r.left() + 8.0, r.center().y),
@@ -1059,7 +1173,13 @@ impl Ribbon {
     }
 
     /// Menu rows of a command: the command and its variants.
-    fn rows_of(&self, cat: &Catalog, reg: &Registry, c: &Command, active: Option<&str>) -> Vec<Row> {
+    fn rows_of(
+        &self,
+        cat: &Catalog,
+        reg: &Registry,
+        c: &Command,
+        active: Option<&str>,
+    ) -> Vec<Row> {
         SplitState::menu(&c.id, &c.variants)
             .into_iter()
             .filter_map(|id| reg.get(id))
@@ -1072,7 +1192,11 @@ impl Ribbon {
                 desc: {
                     let dk = format!("{}.desc", v.label_key());
                     let d = cat.t(&dk);
-                    if d == dk { String::new() } else { d }
+                    if d == dk {
+                        String::new()
+                    } else {
+                        d
+                    }
                 },
                 reason: self
                     .blocked_reason(reg, &v.id)
@@ -1178,7 +1302,9 @@ impl Ribbon {
         let p = ui.painter();
         let radius = th.radius("md");
         let press_main = main.is_pointer_button_down_on() && live;
-        let press_caret = caret.as_ref().is_some_and(|c| c.is_pointer_button_down_on());
+        let press_caret = caret
+            .as_ref()
+            .is_some_and(|c| c.is_pointer_button_down_on());
         let pressed = press_main || press_caret;
         // one fill per part: the hot part of a split button reads as its own key
         let main_hot = (main.hovered() && live) || main.has_focus();
@@ -1203,7 +1329,12 @@ impl Ribbon {
         }
         if on {
             let edge = th.c("accent").gamma_multiply(0.35);
-            p.rect_stroke(rect, radius, Stroke::new(stroke::HAIRLINE, edge), StrokeKind::Inside);
+            p.rect_stroke(
+                rect,
+                radius,
+                Stroke::new(stroke::HAIRLINE, edge),
+                StrokeKind::Inside,
+            );
         }
         if let Some(cr) = caret_r {
             if t > 0.0 || on {
@@ -1239,7 +1370,14 @@ impl Ribbon {
         let text_c = if !live {
             th.c("text.disabled")
         } else {
-            fill_ink(th, if sel { PartFill::Selected } else { PartFill::None })
+            fill_ink(
+                th,
+                if sel {
+                    PartFill::Selected
+                } else {
+                    PartFill::None
+                },
+            )
         };
         let caption = th.font(Role::RibbonLabel);
         let icon_at;
@@ -1261,7 +1399,15 @@ impl Ribbon {
                     e.words[e.wrap.split..].join(" "),
                 );
                 let room = rect.width() - 2.0 * k::LARGE_PAD_X + 0.5;
-                fit_text(p, pos2(cx, y0), Align2::CENTER_CENTER, &l1, &caption, text_c, room);
+                fit_text(
+                    p,
+                    pos2(cx, y0),
+                    Align2::CENTER_CENTER,
+                    &l1,
+                    &caption,
+                    text_c,
+                    room,
+                );
                 let y1 = y0 + k::LINE_H;
                 if split {
                     let l2w = e.wrap.line2.min(room - k::CARET_W);
@@ -1277,12 +1423,23 @@ impl Ribbon {
                     };
                     chevron(p, pos2(cx2, y1), ink);
                 } else if !l2.is_empty() {
-                    fit_text(p, pos2(cx, y1), Align2::CENTER_CENTER, &l2, &caption, text_c, room);
+                    fit_text(
+                        p,
+                        pos2(cx, y1),
+                        Align2::CENTER_CENTER,
+                        &l2,
+                        &caption,
+                        text_c,
+                        room,
+                    );
                 }
             }
             Size::Medium => {
                 let ir = Rect::from_min_size(
-                    pos2(rect.left() + k::MEDIUM_PAD_L, rect.center().y - k::MEDIUM_ICON / 2.0),
+                    pos2(
+                        rect.left() + k::MEDIUM_PAD_L,
+                        rect.center().y - k::MEDIUM_ICON / 2.0,
+                    ),
                     Vec2::splat(k::MEDIUM_ICON),
                 );
                 paint_icon(ui, icons, &e.show.icon, 16, ir, ink, on);
@@ -1294,10 +1451,7 @@ impl Ribbon {
             }
             Size::Small => {
                 let ir = Rect::from_center_size(main_r.center(), Vec2::splat(k::MEDIUM_ICON));
-                let ir = Rect::from_min_size(
-                    pos2(ir.left().round(), ir.top().round()),
-                    ir.size(),
-                );
+                let ir = Rect::from_min_size(pos2(ir.left().round(), ir.top().round()), ir.size());
                 paint_icon(ui, icons, &e.show.icon, 16, ir, ink, on);
                 icon_at = ir.center();
             }
@@ -1330,8 +1484,14 @@ impl Ribbon {
                 .map_or_else(|| cat.t("ribbon.soon_tip"), str::to_string)
         });
         let tip = tip_text(&full, &cat.t(&dk), &dk, &keys, reason);
-        let name = a11y_label(&full, keys.first().map_or("", String::as_str), (!live).then_some(tip.reason.as_str()));
-        main.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, live, name.as_str()));
+        let name = a11y_label(
+            &full,
+            keys.first().map_or("", String::as_str),
+            (!live).then_some(tip.reason.as_str()),
+        );
+        main.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, live, name.as_str())
+        });
         if super::rich_tooltip_reason(main, th, &tip.title, &tip.desc, &tip.keys, &tip.reason)
             .clicked()
             && live
@@ -1339,8 +1499,14 @@ impl Ribbon {
             out = Some(e.show.id.clone());
         }
         if let Some(c) = caret {
-            let split_name = a11y_label(&format!("{} - {}", full, cat.t("ribbon.split_tip")), "", None);
-            c.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, split_name.as_str()));
+            let split_name = a11y_label(
+                &format!("{} - {}", full, cat.t("ribbon.split_tip")),
+                "",
+                None,
+            );
+            c.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, split_name.as_str())
+            });
             let c = super::rich_tooltip(c, th, &cat.t("ribbon.split_tip"), "", "");
             let rows = self.rows_of(cat, reg, e.cmd, active);
             out = self.menu(&c, th, icons, rows).or(out);
@@ -1363,7 +1529,9 @@ impl Ribbon {
     ) -> Option<String> {
         let id = ui.id().with(("group", g.title.as_str()));
         let resp = ui.interact(rect, id, Sense::click());
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, g.title.as_str()));
+        resp.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, g.title.as_str())
+        });
         for e in &g.entries {
             note_rect(ui.ctx(), &e.cmd.id, rect);
         }
@@ -1378,7 +1546,9 @@ impl Ribbon {
             super::own_focus(p.ctx(), resp.id);
             focus_ring(p, th, rect);
         }
-        let ink = th.c("text.secondary").lerp_to_gamma(th.c("text.primary"), t);
+        let ink = th
+            .c("text.secondary")
+            .lerp_to_gamma(th.c("text.primary"), t);
         let ir = Rect::from_min_size(
             pos2(
                 (rect.center().x - k::LARGE_ICON / 2.0).round(),
@@ -1397,10 +1567,22 @@ impl Ribbon {
         let l1 = g.title_words[..w.split].join(" ");
         let l2 = g.title_words[w.split..].join(" ");
         let text_c = th.c("text.primary");
-        p.text(pos2(cx, y0), Align2::CENTER_CENTER, crate::rtl::display(&l1), caption.clone(), text_c);
+        p.text(
+            pos2(cx, y0),
+            Align2::CENTER_CENTER,
+            crate::rtl::display(&l1),
+            caption.clone(),
+            text_c,
+        );
         let lx = (cx - (w.line2 + k::CARET_W) / 2.0).round();
         if !l2.is_empty() {
-            p.text(pos2(lx, y1), Align2::LEFT_CENTER, crate::rtl::display(&l2), caption, text_c);
+            p.text(
+                pos2(lx, y1),
+                Align2::LEFT_CENTER,
+                crate::rtl::display(&l2),
+                caption,
+                text_c,
+            );
             chevron(p, pos2(lx + w.line2 + k::CARET_W / 2.0, y1), ink);
         } else {
             chevron(p, pos2(cx, y1), ink);
@@ -1435,7 +1617,9 @@ impl Ribbon {
         let id = ui.id().with(("launcher", l.id.as_str()));
         let resp = ui.interact(r, id, if live { Sense::click() } else { Sense::hover() });
         let lname = cat.t(&l.label_key());
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, live, lname.as_str()));
+        resp.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, live, lname.as_str())
+        });
         note_rect(ui.ctx(), &l.id, r);
         let t = fade(ui, th, id, resp.hovered() && live);
         let p = ui.painter();
@@ -1447,7 +1631,8 @@ impl Ribbon {
             focus_ring(p, th, r);
         }
         let ink = if live {
-            th.c("text.secondary").lerp_to_gamma(th.c("text.primary"), t)
+            th.c("text.secondary")
+                .lerp_to_gamma(th.c("text.primary"), t)
         } else {
             th.c("text.disabled")
         };
@@ -1456,7 +1641,11 @@ impl Ribbon {
         let c = pos2(px::snap(r.center().x, ppp), px::snap(r.center().y, ppp));
         let s = px::stroke(ppp, ink);
         p.add(egui::Shape::line(
-            vec![c + vec2(-3.5, 0.5), c + vec2(-3.5, -3.5), c + vec2(0.5, -3.5)],
+            vec![
+                c + vec2(-3.5, 0.5),
+                c + vec2(-3.5, -3.5),
+                c + vec2(0.5, -3.5),
+            ],
             s,
         ));
         p.line_segment([c + vec2(-1.5, -1.5), c + vec2(3.5, 3.5)], s);
@@ -1552,7 +1741,11 @@ fn tip_text(
     keys: &[String],
     reason: Option<String>,
 ) -> TipText {
-    let desc = if desc.is_empty() || desc == desc_key { label } else { desc };
+    let desc = if desc.is_empty() || desc == desc_key {
+        label
+    } else {
+        desc
+    };
     TipText {
         title: label.to_string(),
         desc: desc.to_string(),
@@ -1563,7 +1756,11 @@ fn tip_text(
 
 fn text_w(ui: &Ui, s: &str, font: &FontId) -> f32 {
     ui.painter()
-        .layout_no_wrap(crate::rtl::display(s).into_owned(), font.clone(), Color32::PLACEHOLDER)
+        .layout_no_wrap(
+            crate::rtl::display(s).into_owned(),
+            font.clone(),
+            Color32::PLACEHOLDER,
+        )
         .size()
         .x
 }
@@ -1592,7 +1789,11 @@ fn focus_ring(p: &egui::Painter, th: &Theme, r: Rect) {
 fn chevron(p: &egui::Painter, c: Pos2, color: Color32) {
     let c = pos2(c.x.round(), px::snap(c.y, p.ctx().pixels_per_point()));
     p.add(egui::Shape::line(
-        vec![c + vec2(-3.0, -1.5), c + vec2(0.0, 1.5), c + vec2(3.0, -1.5)],
+        vec![
+            c + vec2(-3.0, -1.5),
+            c + vec2(0.0, 1.5),
+            c + vec2(3.0, -1.5),
+        ],
         Stroke::new(1.25, color),
     ));
 }
@@ -1637,12 +1838,7 @@ pub(crate) fn a11y_label(title: &str, keys: &str, reason: Option<&str>) -> Strin
     s
 }
 
-fn menu_row(
-    ui: &mut Ui,
-    th: &Theme,
-    icons: &mut IconCache,
-    r: &Row,
-) -> egui::Response {
+fn menu_row(ui: &mut Ui, th: &Theme, icons: &mut IconCache, r: &Row) -> egui::Response {
     let w = ui.available_width().max(k::MENU_W);
     let sense = if r.live {
         Sense::click()
@@ -1663,7 +1859,10 @@ fn menu_row(
         _ => (tint(th, Tint::Rest), th.c("text.primary")),
     };
     let ir = Rect::from_min_size(
-        pos2(rect.left() + 6.0, (rect.center().y - k::MEDIUM_ICON / 2.0).round()),
+        pos2(
+            rect.left() + 6.0,
+            (rect.center().y - k::MEDIUM_ICON / 2.0).round(),
+        ),
         Vec2::splat(k::MEDIUM_ICON),
     );
     paint_icon(ui, icons, &r.icon, 16, ir, ink, r.on);
@@ -1793,7 +1992,13 @@ mod tests {
 
     #[test]
     fn disabled_tooltip_keeps_desc_and_reason() {
-        let t = tip_text("Undo", "Revert", "k.desc", &[], Some("Nothing selected".into()));
+        let t = tip_text(
+            "Undo",
+            "Revert",
+            "k.desc",
+            &[],
+            Some("Nothing selected".into()),
+        );
         assert_eq!(t.desc, "Revert");
         assert_eq!(t.reason, "Nothing selected");
     }
@@ -1827,7 +2032,10 @@ mod tests {
         let mut bad = vec![];
         for &l in Lang::ALL {
             let ctx = egui::Context::default();
-            ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, l));
+            ctx.set_fonts(crate::theme::font_definitions_for_lang(
+                crate::theme::UiFont::Sans,
+                l,
+            ));
             let _ = ctx.run(Default::default(), |_| {});
             let cat = Catalog::new(l);
             let _ = ctx.run(Default::default(), |ctx| {
@@ -1835,7 +2043,9 @@ mod tests {
                 for (role, h) in [(Role::GroupTitle, k::TITLE_H)] {
                     let f = crate::typo::font(role);
                     for (key, v) in cat.table(l) {
-                        let Some(t) = v.as_str().filter(|_| key.starts_with("rgroup.")) else { continue };
+                        let Some(t) = v.as_str().filter(|_| key.starts_with("rgroup.")) else {
+                            continue;
+                        };
                         let s = crate::rtl::display_for(t, l.is_rtl()).into_owned();
                         let g = ctx.fonts(|fo| fo.layout_no_wrap(s, f.clone(), Color32::WHITE));
                         // painted centred on the row, as `band` and `button` do
@@ -1852,13 +2062,22 @@ mod tests {
                             }
                         }
                         if lo < -h / 2.0 - 0.5 || hi > h / 2.0 + 0.5 {
-                            bad.push(format!("{} {role:?} {key}: ink {lo:.1}..{hi:.1} in ±{}", l.code(), h / 2.0));
+                            bad.push(format!(
+                                "{} {role:?} {key}: ink {lo:.1}..{hi:.1} in ±{}",
+                                l.code(),
+                                h / 2.0
+                            ));
                         }
                     }
                 }
             });
         }
-        assert!(bad.is_empty(), "{} captions leave their row:\n{}", bad.len(), bad.join("\n"));
+        assert!(
+            bad.is_empty(),
+            "{} captions leave their row:\n{}",
+            bad.len(),
+            bad.join("\n")
+        );
     }
 
     #[test]
@@ -1927,7 +2146,11 @@ mod tests {
             };
             r.normalize_tab(&known);
             assert!(known.contains(&r.tab), "{bad}: {}", r.tab);
-            assert!(!r.tab_commands(&reg).is_empty(), "{bad}: empty body on {}", r.tab);
+            assert!(
+                !r.tab_commands(&reg).is_empty(),
+                "{bad}: empty body on {}",
+                r.tab
+            );
         }
     }
 
@@ -1969,13 +2192,25 @@ mod tests {
                     texts(&cs.shape, &mut rects);
                 }
             }
-            let mut strip: Vec<Rect> = rects.into_iter().filter(|x| x.center().y < k::TAB_H + 24.0 && x.right() < 1100.0).collect();
+            let mut strip: Vec<Rect> = rects
+                .into_iter()
+                .filter(|x| x.center().y < k::TAB_H + 24.0 && x.right() < 1100.0)
+                .collect();
             strip.sort_by(|a, b| a.left().total_cmp(&b.left()));
-            assert!(strip.len() >= 6, "{lang:?}: {} tab captions drawn", strip.len());
+            assert!(
+                strip.len() >= 6,
+                "{lang:?}: {} tab captions drawn",
+                strip.len()
+            );
             for w in strip.windows(2) {
                 // each tab slot is its caption plus 24 px, so the gap holds only when measure and draw agree
                 let gap = (w[1].center().x - w[0].center().x) - (w[0].width() + w[1].width()) / 2.0;
-                assert!(gap >= 24.0 - 0.01, "{lang:?}: {:?} and {:?} are {gap} px apart", w[0], w[1]);
+                assert!(
+                    gap >= 24.0 - 0.01,
+                    "{lang:?}: {:?} and {:?} are {gap} px apart",
+                    w[0],
+                    w[1]
+                );
             }
         }
     }
@@ -2064,7 +2299,10 @@ mod tests {
         let keys = |frags: &[(&str, &str)]| -> std::collections::BTreeSet<String> {
             let mut out = std::collections::BTreeSet::new();
             // en keeps ui/commands at the root (not in its fragments): skip them for a like-for-like pair.
-            for (name, body) in frags.iter().filter(|f| !matches!(f.0, "ui.json" | "commands.json")) {
+            for (name, body) in frags
+                .iter()
+                .filter(|f| !matches!(f.0, "ui.json" | "commands.json"))
+            {
                 let m: HashMap<String, serde_json::Value> =
                     serde_json::from_str(body).unwrap_or_else(|e| panic!("{name}: {e}"));
                 out.extend(m.into_keys().filter(|k| k.ends_with(".short")));
@@ -2087,7 +2325,13 @@ mod tests {
     #[test]
     fn a_planted_long_label_widens_its_button() {
         let m = rl::Metrics::default();
-        let it = rl::ItemIn { size: Size::Medium, priority: 5, split: false, label_w: 400.0, large_w: 400.0 };
+        let it = rl::ItemIn {
+            size: Size::Medium,
+            priority: 5,
+            split: false,
+            label_w: 400.0,
+            large_w: 400.0,
+        };
         for size in [Size::Medium, Size::Large] {
             assert!(rl::button_w(&it, size, &m) >= 400.0, "{size:?}");
         }
@@ -2102,14 +2346,23 @@ mod tests {
         let key = format!("{}.short", plain.label_key());
         assert_eq!(ru.t(&key), key);
         let full = ru.t(&plain.label_key());
-        assert_eq!(short_label(&ru, plain), full.split(" (").next().unwrap().trim());
+        assert_eq!(
+            short_label(&ru, plain),
+            full.split(" (").next().unwrap().trim()
+        );
         // with .short: the caption is shorter, the tooltip title stays the full name
         for id in ["arch.room_auto", "data.export_ifc", "view.place_sheet_list"] {
             let c = reg.get(id).unwrap();
             let full = ru.t(&c.label_key());
             let short = short_label(&ru, c);
             assert!(short != full && short.len() < full.len(), "{id}: {short}");
-            let tip = tip_text(&full, &ru.t(&format!("{}.desc", c.label_key())), "-", &[], None);
+            let tip = tip_text(
+                &full,
+                &ru.t(&format!("{}.desc", c.label_key())),
+                "-",
+                &[],
+                None,
+            );
             assert_eq!(tip.title, full, "{id}");
         }
     }
@@ -2204,7 +2457,10 @@ mod tests {
                     let avail = 1366.0 - 12.0 - 2.0 * k::EDGE;
                     let lay = rl::layout_by(&basis, &ins, avail, Stage::Full, &m);
                     if lay.overflow_from != ins.len() || lay.width > avail + 0.01 {
-                        bad.push(format!("{lang:?} {tab} overflows at 1366: {:.0}", lay.width));
+                        bad.push(format!(
+                            "{lang:?} {tab} overflows at 1366: {:.0}",
+                            lay.width
+                        ));
                     }
                     for (go, (gi, gd)) in lay.groups.iter().zip(ins.iter().zip(&draws)) {
                         for p in &go.items {
@@ -2217,10 +2473,16 @@ mod tests {
                 }
             }
         });
-        let msg = bad.join("
-");
-        assert!(bad.is_empty(), "{} labels cut or overflowing:
-{msg}", bad.len());
+        let msg = bad.join(
+            "
+",
+        );
+        assert!(
+            bad.is_empty(),
+            "{} labels cut or overflowing:
+{msg}",
+            bad.len()
+        );
     }
 
     /// Variants and launchers in the commands json point at real ribbon commands of the same tab.
@@ -2233,12 +2495,17 @@ mod tests {
                 assert!((1..=9).contains(&p), "{}: priority {p}", c.id);
             }
             for v in &c.variants {
-                let vc = reg.get(v).unwrap_or_else(|| panic!("{}: unknown variant {v}", c.id));
+                let vc = reg
+                    .get(v)
+                    .unwrap_or_else(|| panic!("{}: unknown variant {v}", c.id));
                 assert!(vc.on("R"), "{v}: variant not on the ribbon");
                 assert_eq!(vc.tab, c.tab, "{v}: variant of {} on another tab", c.id);
                 assert!(vc.variants.is_empty(), "{v}: nested variants");
                 assert!(!vc.launcher, "{v}: a variant cannot be a launcher");
-                assert!(owner.insert(v, &c.id).is_none(), "{v}: variant of two buttons");
+                assert!(
+                    owner.insert(v, &c.id).is_none(),
+                    "{v}: variant of two buttons"
+                );
             }
             if c.launcher || c.size.is_some() {
                 assert!(c.on("R"), "{}: ribbon metadata off the ribbon", c.id);
@@ -2267,7 +2534,10 @@ mod tests {
     }
 
     /// Lays out every tab with real labels and the UI font at the standard window widths.
-    fn each_layout(lang: Lang, f: &mut dyn FnMut(&str, f32, &[GroupDraw], &[GroupIn], &rl::Layout)) {
+    fn each_layout(
+        lang: Lang,
+        f: &mut dyn FnMut(&str, f32, &[GroupDraw], &[GroupIn], &rl::Layout),
+    ) {
         let ctx = egui::Context::default();
         let _ = crate::theme::install_fonts(&ctx);
         // fonts load on the first frame; measure from the second
@@ -2319,7 +2589,9 @@ mod tests {
         for lang in [Lang::En, Lang::Ru] {
             each_layout(lang, &mut |tab, w, _, _, lay| {
                 let stages = lay.groups.iter().map(|g| g.stage).collect();
-                seen.entry((tab.to_string(), w as u32)).or_default().push(stages);
+                seen.entry((tab.to_string(), w as u32))
+                    .or_default()
+                    .push(stages);
             });
         }
         assert!(seen.len() >= 40, "{} tab widths", seen.len());
@@ -2366,7 +2638,8 @@ mod tests {
                 let mut rects: Vec<Rect> = vec![];
                 for (go, (gi, gd)) in lay.groups.iter().zip(ins.iter().zip(draws)) {
                     let frame = Rect::from_min_size(pos2(go.x, 0.0), vec2(go.w, m.band_h));
-                    let title_need = gi.title_w + 2.0 * m.title_pad_x
+                    let title_need = gi.title_w
+                        + 2.0 * m.title_pad_x
                         + if gi.launcher { 2.0 * m.launcher_w } else { 0.0 };
                     // a collapsed group wraps its title over two lines inside the drop-down
                     let title_need = if go.collapsed_rect.is_some() {
@@ -2418,7 +2691,10 @@ mod tests {
             .filter(|c| c.tab.as_deref() == Some("struct") && c.on("R"))
             .collect();
         let group_of_id = |id: &str| {
-            let c = on_struct.iter().find(|c| c.id == id).unwrap_or_else(|| panic!("{id}"));
+            let c = on_struct
+                .iter()
+                .find(|c| c.id == id)
+                .unwrap_or_else(|| panic!("{id}"));
             group_name(c).to_string()
         };
         let found = group_of_id("str.footing");
@@ -2432,11 +2708,21 @@ mod tests {
             .collect();
         assert_eq!(
             ids,
-            ["str.footing", "str.strip_footing", "str.raft", "str.footing_all"]
+            [
+                "str.footing",
+                "str.strip_footing",
+                "str.raft",
+                "str.footing_all"
+            ]
         );
         assert_eq!(group_of_id("str.slab_opening"), group_of_id("str.slab"));
         let rebar = group_of_id("str.rebar");
-        for id in ["str.rebar_schedule", "str.rebar_toggle", "str.rebar_delete", "str.analytical"] {
+        for id in [
+            "str.rebar_schedule",
+            "str.rebar_toggle",
+            "str.rebar_delete",
+            "str.analytical",
+        ] {
             assert_eq!(group_of_id(id), rebar, "{id}");
         }
         let mut count: std::collections::BTreeMap<String, usize> = Default::default();
@@ -2469,7 +2755,12 @@ mod tests {
                     assert_eq!(go.stage, Stage::Full, "{lang:?} @{w}: {}", gd.title);
                     for p in &go.items {
                         let e = &gd.entries[p.item];
-                        assert_ne!(p.size, Size::Small, "{lang:?} @{w}: {} has no label", e.label);
+                        assert_ne!(
+                            p.size,
+                            Size::Small,
+                            "{lang:?} @{w}: {} has no label",
+                            e.label
+                        );
                         assert!(!e.label.trim().is_empty(), "{lang:?} @{w}: {}", e.cmd.id);
                         // the tooltip title is the full label whatever the button shows
                         let full = cat.t(&e.show.label_key());
@@ -2498,8 +2789,10 @@ mod tests {
                         // small-sized command of its own group
                         if go.stage > Stage::Bare {
                             assert!(
-                                go.items.iter().all(|q| gd.entries[q.item].size != Size::Small
-                                    || q.size == Size::Small),
+                                go.items
+                                    .iter()
+                                    .all(|q| gd.entries[q.item].size != Size::Small
+                                        || q.size == Size::Small),
                                 "{tag}"
                             );
                         }
@@ -2554,13 +2847,9 @@ mod tests {
             let mut seen_low = 0;
             each_layout(lang, &mut |tab, w, draws, ins, lay| {
                 let tag = format!("{lang:?} {tab} @{w}");
-                let others_lost_a_label = lay
-                    .groups
-                    .iter()
-                    .zip(ins)
-                    .any(|(g, i)| {
-                        !i.low_use && i.priority() < rl::LOW_USE_PRIORITY && g.stage >= Stage::Bare
-                    });
+                let others_lost_a_label = lay.groups.iter().zip(ins).any(|(g, i)| {
+                    !i.low_use && i.priority() < rl::LOW_USE_PRIORITY && g.stage >= Stage::Bare
+                });
                 for (i, (g, gi)) in lay.groups.iter().zip(ins).enumerate() {
                     if !gi.low_use {
                         continue;
@@ -2657,7 +2946,10 @@ mod tests {
         for lang in [Lang::En, Lang::Ru] {
             let cat = Catalog::new(lang);
             for tab in reg.tabs() {
-                let r = Ribbon { tab, ..Default::default() };
+                let r = Ribbon {
+                    tab,
+                    ..Default::default()
+                };
                 let cmds = r.tab_commands(&reg);
                 let (draws, ins) = build_groups(&cmds, &reg, &cat, &r.split, &tw, &m);
                 for (d, i) in draws.iter().zip(&ins) {
@@ -2693,7 +2985,11 @@ mod tests {
             let g = &lay.groups[gi];
             // stages follow the widest language: the Russian tab does not fit whole at
             // 1920, so the group may give its secondary tools up (Hero), never its main ones
-            assert!(matches!(g.stage, Stage::Full | Stage::Hero), "arch @{w}: {:?}", g.stage);
+            assert!(
+                matches!(g.stage, Stage::Full | Stage::Hero),
+                "arch @{w}: {:?}",
+                g.stage
+            );
             for id in ["arch.wall", "arch.door", "arch.window", "arch.floor"] {
                 let p = g
                     .items
@@ -2764,7 +3060,9 @@ mod tests {
         let tw = |s: &str, _t: bool| s.chars().count() as f32 * 6.0;
         let mut r = Ribbon::default();
         let wall = reg.get("arch.wall").unwrap();
-        assert!(r.split.choose("arch.wall", "arch.curtain_wall", &wall.variants, false));
+        assert!(r
+            .split
+            .choose("arch.wall", "arch.curtain_wall", &wall.variants, false));
         let cmds = r.tab_commands(&reg);
         let (draws, _) = build_groups(&cmds, &reg, &cat, &r.split, &tw, &m);
         let e = draws
@@ -2781,8 +3079,11 @@ mod tests {
         let rows = r.rows_of(&cat, &reg, wall, Some("arch.curtain_wall"));
         assert_eq!(rows[0].id, "arch.wall");
         assert!(rows.iter().any(|x| x.id == "arch.curtain_wall" && x.on));
-        assert!(rows.iter().all(|x| x.parent.as_ref().is_some_and(|p| p.0 == "arch.wall")));
-        r.split.choose("arch.wall", "arch.wall", &wall.variants, false);
+        assert!(rows
+            .iter()
+            .all(|x| x.parent.as_ref().is_some_and(|p| p.0 == "arch.wall")));
+        r.split
+            .choose("arch.wall", "arch.wall", &wall.variants, false);
         assert_eq!(r.split.current("arch.wall", &wall.variants), "arch.wall");
     }
 
@@ -2791,10 +3092,18 @@ mod tests {
         let reg = Registry::builtin();
         let mut seen = 0;
         for c in reg.all() {
-            for v in c.variants.iter().filter(|v| reg.get(v).is_some_and(|d| d.once)) {
+            for v in c
+                .variants
+                .iter()
+                .filter(|v| reg.get(v).is_some_and(|d| d.once))
+            {
                 let mut s = SplitState::default();
                 assert!(s.choose(&c.id, v, &c.variants, true), "{v}");
-                assert_eq!(s.current(&c.id, &c.variants), c.id, "{v} stays on the main part");
+                assert_eq!(
+                    s.current(&c.id, &c.variants),
+                    c.id,
+                    "{v} stays on the main part"
+                );
                 seen += 1;
             }
         }
@@ -2805,7 +3114,16 @@ mod tests {
     #[test]
     fn every_destructive_command_declares_once() {
         let reg = Registry::builtin();
-        let words = ["delete", "remove", "unjoin", "clear", "purge", "reset", "disconnect", "_all"];
+        let words = [
+            "delete",
+            "remove",
+            "unjoin",
+            "clear",
+            "purge",
+            "reset",
+            "disconnect",
+            "_all",
+        ];
         let mut seen = 0;
         for c in reg.all() {
             if words.iter().any(|w| c.id.contains(w)) {
@@ -2875,5 +3193,4 @@ mod tests {
             assert!(found.iter().any(|c| c.id == id), "{id} not found");
         }
     }
-
 }

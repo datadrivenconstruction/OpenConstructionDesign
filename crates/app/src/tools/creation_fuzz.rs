@@ -210,7 +210,12 @@ fn orient(a: V2, b: V2, c: V2) -> f64 {
 
 fn crosses(a: V2, b: V2, c: V2, d: V2) -> bool {
     const EPS: f64 = 1e-9;
-    let (d1, d2, d3, d4) = (orient(c, d, a), orient(c, d, b), orient(a, b, c), orient(a, b, d));
+    let (d1, d2, d3, d4) = (
+        orient(c, d, a),
+        orient(c, d, b),
+        orient(a, b, c),
+        orient(a, b, d),
+    );
     ((d1 > EPS && d2 < -EPS) || (d1 < -EPS && d2 > EPS))
         && ((d3 > EPS && d4 < -EPS) || (d3 < -EPS && d4 > EPS))
 }
@@ -383,7 +388,11 @@ fn step(e: &mut Editor, r: &mut Rng, c: Checks, name: &mut String) -> Result<(),
         }
         42..=55 => {
             *name = "pick region".into();
-            let kind = if r.below(2) == 0 { Kind::Floor } else { Kind::Ceiling };
+            let kind = if r.below(2) == 0 {
+                Kind::Floor
+            } else {
+                Kind::Ceiling
+            };
             arm(e, kind, Lang::En);
             e.tool.underlay_segs = drawing();
             e.model_tool_mut().unwrap().opts.pick = true;
@@ -519,16 +528,34 @@ fn creation_fuzz_rings_valid() {
 
 #[test]
 fn creation_fuzz_undo_all_restores() {
-    all(200, Checks { undo_all: true, ..PLAIN });
+    all(
+        200,
+        Checks {
+            undo_all: true,
+            ..PLAIN
+        },
+    );
 }
 
 #[test]
 fn creation_fuzz_reopen_equal() {
-    all(200, Checks { reopen: true, ..PLAIN });
+    all(
+        200,
+        Checks {
+            reopen: true,
+            ..PLAIN
+        },
+    );
 }
 
 #[test]
 #[ignore = "long: 2000 ops per seed"]
 fn creation_fuzz_long() {
-    all(2000, Checks { undo_all: true, reopen: true });
+    all(
+        2000,
+        Checks {
+            undo_all: true,
+            reopen: true,
+        },
+    );
 }

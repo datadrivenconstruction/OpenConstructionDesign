@@ -82,7 +82,10 @@ impl Key {
 pub enum Verdict {
     /// Changed and new walls (two points) and slab outlines (closed rings) on the level.
     Ghost(Vec<Vec<V2>>),
-    Refused { field: Field, reason: String },
+    Refused {
+        field: Field,
+        reason: String,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -137,7 +140,11 @@ impl Trial {
             return false;
         }
         let doc = model.serial();
-        if self.done.as_ref().is_some_and(|d| d.key == ask.key && d.doc == doc) {
+        if self
+            .done
+            .as_ref()
+            .is_some_and(|d| d.key == ask.key && d.doc == doc)
+        {
             return false;
         }
         let since = self.input.map_or(now, |(_, t)| t);
@@ -180,9 +187,7 @@ impl Trial {
 
     fn current(&self, doc: u64) -> Option<&Done> {
         let (k, _) = self.input?;
-        self.done
-            .as_ref()
-            .filter(|d| d.key == k && d.doc == doc)
+        self.done.as_ref().filter(|d| d.key == k && d.doc == doc)
     }
 
     /// The verdict for `key` in document `doc`, if a trial of exactly that input finished.
@@ -234,7 +239,11 @@ fn shapes(m: &Model, level: i64) -> Result<Shapes, ddc_model::Error> {
     let mut out: Shapes = HashMap::new();
     let mut st = db.prepare("SELECT id, ax, ay, bx, by FROM wall WHERE level=?1")?;
     let rows = st.query_map([level], |r| {
-        Ok((r.get::<_, i64>(0)?, v2(r.get(1)?, r.get(2)?), v2(r.get(3)?, r.get(4)?)))
+        Ok((
+            r.get::<_, i64>(0)?,
+            v2(r.get(1)?, r.get(2)?),
+            v2(r.get(3)?, r.get(4)?),
+        ))
     })?;
     for r in rows {
         let (id, a, b) = r?;
@@ -290,7 +299,10 @@ pub fn run(model: &mut Model, level: i64, ask: &Ask) -> Verdict {
 pub fn refusal_text(field: Field, reason: &str) -> String {
     crate::tr(
         "trial.refused",
-        &[("field", &crate::tr(field.label_key(), &[])), ("reason", &reason.to_string())],
+        &[
+            ("field", &crate::tr(field.label_key(), &[])),
+            ("reason", &reason.to_string()),
+        ],
     )
 }
 

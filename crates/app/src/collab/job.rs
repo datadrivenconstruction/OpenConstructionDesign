@@ -184,7 +184,12 @@ pub(crate) fn elapsed_text(d: Duration) -> String {
 }
 
 /// Spinner with the job text, elapsed time and Cancel. True when Cancel was pressed.
-pub(crate) fn working_body(ui: &mut egui::Ui, cat: &Catalog, text: &str, elapsed: Duration) -> bool {
+pub(crate) fn working_body(
+    ui: &mut egui::Ui,
+    cat: &Catalog,
+    text: &str,
+    elapsed: Duration,
+) -> bool {
     let th = ddc_ui::theme::of(ui.ctx());
     ui.horizontal(|ui| {
         ddc_ui::widgets::surface::spinner(ui, &th);
@@ -193,7 +198,9 @@ pub(crate) fn working_body(ui: &mut egui::Ui, cat: &Catalog, text: &str, elapsed
     let t = elapsed_text(elapsed);
     let weak = kit::weak(ui);
     ui.label(egui::RichText::new(cat.tf("collab.elapsed", &[("t", &t)])).color(weak));
-    kit::dialog_footer(ui, |ui| kit::cancel_button(ui, cat.t("collab.cancel")).clicked())
+    kit::dialog_footer(ui, |ui| {
+        kit::cancel_button(ui, cat.t("collab.cancel")).clicked()
+    })
 }
 
 #[cfg(test)]
@@ -205,7 +212,8 @@ mod tests {
         let n = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_or(0, |d| d.as_nanos());
-        let p = std::env::temp_dir().join(format!("ddc-job-test-{name}-{}-{n}", std::process::id()));
+        let p =
+            std::env::temp_dir().join(format!("ddc-job-test-{name}-{}-{n}", std::process::id()));
         std::fs::create_dir_all(&p).unwrap();
         p
     }
@@ -238,10 +246,16 @@ mod tests {
         assert_eq!(job.state(), JobState::Cancelled);
         go.send(()).unwrap();
         job.join();
-        assert!(matches!(job.poll(), Polled::Pending), "late result is ignored");
+        assert!(
+            matches!(job.poll(), Polled::Pending),
+            "late result is ignored"
+        );
         assert_eq!(job.state(), JobState::Cancelled);
         assert!(!work.exists());
-        let kept = root.join("_archive").join("ddc-collab").join(work.file_name().unwrap());
+        let kept = root
+            .join("_archive")
+            .join("ddc-collab")
+            .join(work.file_name().unwrap());
         assert_eq!(std::fs::read(kept.join("their.ddc")).unwrap(), b"copy");
     }
 
@@ -273,7 +287,11 @@ mod tests {
         assert!(matches!(wait(&mut job), Polled::Done("ok")));
         assert_eq!(job.state(), JobState::Done);
         job.cancel();
-        assert_eq!(job.state(), JobState::Done, "cancel after the result changes nothing");
+        assert_eq!(
+            job.state(),
+            JobState::Done,
+            "cancel after the result changes nothing"
+        );
     }
 
     #[test]
@@ -297,7 +315,10 @@ mod tests {
         job.join();
         drop(job);
         assert!(!work.exists());
-        let kept = root.join("_archive").join("ddc-collab").join(work.file_name().unwrap());
+        let kept = root
+            .join("_archive")
+            .join("ddc-collab")
+            .join(work.file_name().unwrap());
         assert!(kept.join("their.ddc").is_file());
     }
 
@@ -322,6 +343,9 @@ mod tests {
         assert_eq!(elapsed_text(Duration::from_secs(65)), "1:05");
         assert_eq!(elapsed_text(Duration::from_secs(59 * 60 + 59)), "59:59");
         assert_eq!(elapsed_text(Duration::from_secs(3600)), "1:00:00");
-        assert_eq!(elapsed_text(Duration::from_secs(3 * 3600 + 2 * 60 + 9)), "3:02:09");
+        assert_eq!(
+            elapsed_text(Duration::from_secs(3 * 3600 + 2 * 60 + 9)),
+            "3:02:09"
+        );
     }
 }

@@ -3,7 +3,9 @@
 //! A `tools::Kind` tool (column … zone) as a session that owns its `Active` state:
 //! armed by `tools::arm`, it ends when its step leaves the tool or the mode changes.
 use crate::editor::Editor;
-use crate::interact::{Cx, End, Hint, Input, Interaction, Preview, Scope, Step, ToolId, ToolSession};
+use crate::interact::{
+    Cx, End, Hint, Input, Interaction, Preview, Scope, Step, ToolId, ToolSession,
+};
 use crate::tools::{Active, Rec};
 use crate::wall_tool::Mode;
 use ddc_geom::V2;
@@ -82,7 +84,10 @@ impl ToolSession for ModelToolSession {
 
 /// Start the tool `a` (the mode is already set by `tools::arm`).
 pub fn begin(ed: &mut Editor, a: Active) {
-    ed.ix.begin(Box::new(ModelToolSession { a: Box::new(a), draft: Default::default() }));
+    ed.ix.begin(Box::new(ModelToolSession {
+        a: Box::new(a),
+        draft: Default::default(),
+    }));
 }
 
 pub fn get(ed: &Editor) -> Option<&Active> {
@@ -110,7 +115,10 @@ pub fn take(ed: &mut Editor) -> Option<Box<Active>> {
     }
     let s = ed.ix.session.take()?;
     ed.ix.end(End::Cancel);
-    s.into_any().downcast::<ModelToolSession>().ok().map(|m| m.a)
+    s.into_any()
+        .downcast::<ModelToolSession>()
+        .ok()
+        .map(|m| m.a)
 }
 
 pub fn running(ed: &Editor) -> bool {

@@ -11,7 +11,15 @@ use super::{at_point, bad_value, level_row, resolve_as, unsupported, Fail, Run, 
 use crate::{Model, SplineWallSpec, Target};
 
 /// Fields of a spline wall as a whole; the rest of a `set` goes to the piece row.
-const OWN: &[&str] = &["height", "base_offset", "offset0", "wall_type", "level", "through", "tolerance"];
+const OWN: &[&str] = &[
+    "height",
+    "base_offset",
+    "offset0",
+    "wall_type",
+    "level",
+    "through",
+    "tolerance",
+];
 
 /// `[[x, y], ...]` plan points; metres without a unit, else in its length unit.
 fn points_of(f: &Field) -> Result<Vec<(f64, f64)>, Fail> {
@@ -32,7 +40,10 @@ fn points_of(f: &Field) -> Result<Vec<(f64, f64)>, Fail> {
         }
     }
     if out.is_empty() {
-        return Err(bad_value(format!("`{}` needs at least one point between the wall ends", f.name)));
+        return Err(bad_value(format!(
+            "`{}` needs at least one point between the wall ends",
+            f.name
+        )));
     }
     Ok(out)
 }
@@ -70,7 +81,9 @@ pub(super) fn create(
     let (_, elev) = level_row(m, lv)?;
     let (pa, pb) = (at_point(a)?, at_point(b)?);
     if (pa[2] - pb[2]).abs() > EPS {
-        return Err(bad_value("wall ends have different z; sloped bases are not supported"));
+        return Err(bad_value(
+            "wall ends have different z; sloped bases are not supported",
+        ));
     }
     let wall_type = match ty {
         Some(t) => resolve_as(m, run, t, Cat::WallType)?,
@@ -92,7 +105,10 @@ pub(super) fn create(
 
 /// Splits a `set` on a piece: (fields of the spline wall, fields of the piece row).
 pub(super) fn split(fields: &[Field]) -> (Vec<Field>, Vec<Field>) {
-    fields.iter().cloned().partition(|f| OWN.contains(&f.name.as_str()))
+    fields
+        .iter()
+        .cloned()
+        .partition(|f| OWN.contains(&f.name.as_str()))
 }
 
 /// `set` of the spline wall's own fields: one rewrite of the whole wall. `through` replaces
@@ -149,7 +165,16 @@ pub(super) fn split_walls(m: &Model, walls: &[i64]) -> Result<(Vec<i64>, Vec<i64
 
 /// Transform targets with every piece of a spline wall any piece of which is among them.
 pub(super) fn whole(m: &Model, ts: &mut Vec<Target>) -> Result<(), Fail> {
-    let walls: Vec<i64> = ts.iter().filter_map(|t| if let Target::Wall(w) = t { Some(*w) } else { None }).collect();
+    let walls: Vec<i64> = ts
+        .iter()
+        .filter_map(|t| {
+            if let Target::Wall(w) = t {
+                Some(*w)
+            } else {
+                None
+            }
+        })
+        .collect();
     for s in split_walls(m, &walls)?.1 {
         for p in m.spline_wall_pieces(s)? {
             if !ts.contains(&Target::Wall(p)) {

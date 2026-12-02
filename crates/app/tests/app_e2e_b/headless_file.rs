@@ -68,27 +68,50 @@ fn ifc_fixture() -> std::path::PathBuf {
 
 #[test]
 fn args_file_report_parse() {
-    assert!(hf::parse(&argv(&["--screenshot", "a.png"])).unwrap().is_none());
+    assert!(hf::parse(&argv(&["--screenshot", "a.png"]))
+        .unwrap()
+        .is_none());
     let a = hf::parse(&argv(&[
-        "--file", "m.ifc", "--report-json", "r.json", "--screenshot", "o.png", "--view", "both",
-        "--size", "800x600", "--underlay", "p.dxf", "--save", "s.ddc", "--xlsx",
+        "--file",
+        "m.ifc",
+        "--report-json",
+        "r.json",
+        "--screenshot",
+        "o.png",
+        "--view",
+        "both",
+        "--size",
+        "800x600",
+        "--underlay",
+        "p.dxf",
+        "--save",
+        "s.ddc",
+        "--xlsx",
     ]))
     .unwrap()
     .unwrap();
     assert_eq!(a.file.to_str(), Some("m.ifc"));
     assert_eq!(a.report.as_deref().and_then(|p| p.to_str()), Some("r.json"));
-    assert_eq!(a.screenshot.as_deref().and_then(|p| p.to_str()), Some("o.png"));
+    assert_eq!(
+        a.screenshot.as_deref().and_then(|p| p.to_str()),
+        Some("o.png")
+    );
     assert_eq!((a.view.as_str(), a.size), ("both", (800, 600)));
     assert!(a.underlay.is_some() && a.save.is_some() && a.xlsx);
     // defaults; '-' means stdout
     let d = hf::parse(&argv(&["--file", "m.ddc", "--report-json", "-"]))
         .unwrap()
         .unwrap();
-    assert_eq!((d.view.as_str(), d.size, d.xlsx), ("plan", (1600, 1000), false));
+    assert_eq!(
+        (d.view.as_str(), d.size, d.xlsx),
+        ("plan", (1600, 1000), false)
+    );
     assert!(d.level.is_none());
-    let s = hf::parse(&argv(&["--file", "m.ddc", "--view", "all", "--level", "-1"]))
-        .unwrap()
-        .unwrap();
+    let s = hf::parse(&argv(&[
+        "--file", "m.ddc", "--view", "all", "--level", "-1",
+    ]))
+    .unwrap()
+    .unwrap();
     assert_eq!((s.view.as_str(), s.level.as_deref()), ("all", Some("-1")));
     assert!(hf::parse(&argv(&["--file", "m.ddc", "--view", "section"])).is_ok());
     assert!(d.report.is_none() && d.screenshot.is_none());
@@ -117,7 +140,10 @@ fn headless_ifc_fixture_report_counts() {
     let (code, r) = report_of(&a);
     assert_eq!(code, 0, "{r}");
     assert_eq!(r["schema"], hf::SCHEMA);
-    assert_eq!((r["ok"].as_bool(), r["kind"].as_str()), (Some(true), Some("ifc")));
+    assert_eq!(
+        (r["ok"].as_bool(), r["kind"].as_str()),
+        (Some(true), Some("ifc"))
+    );
     assert_eq!(r["counts"]["wall"], 2);
     assert!(r["counts"]["opening"].as_i64().unwrap() >= 1);
     assert!(r["import_ms"].as_f64().unwrap() >= 0.0);
@@ -140,21 +166,33 @@ fn headless_ifc_import_losses_are_warnings() {
         "#999999=IFCBUILDINGELEMENTPROXY('3vB2YO$MX4xv5uCqZZG05x',$,'Lost',$,$,{pl},$,$,$);
 ENDSEC;"
     );
-    let text = text.replacen("ENDSEC;
-END-ISO", &format!("{lost}
-END-ISO"), 1);
+    let text = text.replacen(
+        "ENDSEC;
+END-ISO",
+        &format!(
+            "{lost}
+END-ISO"
+        ),
+        1,
+    );
     assert!(text.contains("#999999="), "fixture layout changed");
     let ifc = temp_file("headless_lost.ifc");
     std::fs::write(&ifc, text).unwrap();
     let out = temp_file("headless_lost.json");
-    let a = hf::parse(&argv(&["--file", ifc.to_str().unwrap(), "--report-json", out.to_str().unwrap()]))
-        .unwrap()
-        .unwrap();
+    let a = hf::parse(&argv(&[
+        "--file",
+        ifc.to_str().unwrap(),
+        "--report-json",
+        out.to_str().unwrap(),
+    ]))
+    .unwrap()
+    .unwrap();
     let (code, r) = report_of(&a);
     assert_eq!(code, 0, "{r}");
     let w = r["warnings"].as_array().unwrap();
     assert!(
-        w.iter().any(|x| x["class"] == "IFCBUILDINGELEMENTPROXY" && x["count"] == 1),
+        w.iter()
+            .any(|x| x["class"] == "IFCBUILDINGELEMENTPROXY" && x["count"] == 1),
         "the lost class is not reported: {w:?}"
     );
 }
@@ -283,7 +321,12 @@ EOF
     assert_eq!(r["save"]["reopen_match"], true, "{r}");
     assert_eq!(r["save"]["underlays"], 1, "{r}");
     assert_eq!(ddc_model::saved_underlays(&ddc).unwrap(), (1, 1));
-    let (code, r2) = run(&["--file", ddc.to_str().unwrap(), "--report-json", out.to_str().unwrap()]);
+    let (code, r2) = run(&[
+        "--file",
+        ddc.to_str().unwrap(),
+        "--report-json",
+        out.to_str().unwrap(),
+    ]);
     assert_eq!(code, 0, "{r2}");
     assert_eq!(r2["underlay"]["lines"], 1, "{r2}");
 }
@@ -301,7 +344,12 @@ fn headless_leaves_input_untouched() {
     let ddc = temp_file("headless_untouched.ddc");
     let out = temp_file("headless_untouched.json");
     let run_on = |file: &std::path::Path, extra: &[&str]| {
-        let mut v = vec!["--file", file.to_str().unwrap(), "--report-json", out.to_str().unwrap()];
+        let mut v = vec![
+            "--file",
+            file.to_str().unwrap(),
+            "--report-json",
+            out.to_str().unwrap(),
+        ];
         v.extend_from_slice(extra);
         let a = hf::parse(&argv(&v)).unwrap().unwrap();
         report_of(&a)
@@ -390,7 +438,8 @@ fn headless_integrity_findings_are_warnings() {
     assert_eq!(r["counts"]["wall"], 1);
     let w = r["warnings"].as_array().unwrap();
     assert!(
-        w.iter().any(|x| x["problem"].as_str().unwrap().contains("above wall top")),
+        w.iter()
+            .any(|x| x["problem"].as_str().unwrap().contains("above wall top")),
         "{r}"
     );
 }
@@ -416,7 +465,10 @@ fn headless_panic_still_writes_a_report() {
         serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
     assert_eq!(code, 1);
     assert_eq!(r["ok"], false);
-    assert!(r["error"].as_str().unwrap().contains("renderer blew up"), "{r}");
+    assert!(
+        r["error"].as_str().unwrap().contains("renderer blew up"),
+        "{r}"
+    );
 }
 
 fn run_args(v: &[&str]) -> (i32, serde_json::Value) {
@@ -439,11 +491,20 @@ fn project_with_sheet() -> std::path::PathBuf {
     let ifc = ifc_fixture();
     let ddc = temp_file("headless_sheet.ddc");
     let mk = temp_file("mk.json");
-    let (code, r) = run_args(&["--file", p(&ifc), "--save", p(&ddc), "--report-json", p(&mk)]);
+    let (code, r) = run_args(&[
+        "--file",
+        p(&ifc),
+        "--save",
+        p(&ddc),
+        "--report-json",
+        p(&mk),
+    ]);
     assert_eq!(code, 0, "{r}");
     let mut ed = Editor::new_in_memory().unwrap();
     ed.open_project(&ddc).unwrap();
-    ed.model.add_sheet(&ddc_model::SheetDef::new("A-1", "Plan")).unwrap();
+    ed.model
+        .add_sheet(&ddc_model::SheetDef::new("A-1", "Plan"))
+        .unwrap();
     ed.save_project().unwrap();
     drop(ed);
     ddc
@@ -455,7 +516,14 @@ fn headless_exports_every_format() {
     let rep = temp_file("exp.json");
     let names = ["a.ifc", "c.glb", "d.gltf", "e.xlsx", "f.csv"];
     let outs: Vec<std::path::PathBuf> = names.iter().map(|n| temp_file(n)).collect();
-    let mut v = vec!["--file", p(&ifc), "--report-json", p(&rep), "--ifc-schema", "IFC2X3"];
+    let mut v = vec![
+        "--file",
+        p(&ifc),
+        "--report-json",
+        p(&rep),
+        "--ifc-schema",
+        "IFC2X3",
+    ];
     for o in &outs {
         v.extend_from_slice(&["--export", p(o)]);
     }
@@ -474,7 +542,10 @@ fn headless_exports_every_format() {
     assert!(ex[1]["nodes"].as_u64().unwrap() > 0);
     let text = std::fs::read_to_string(&outs[2]).unwrap();
     let gltf: serde_json::Value = serde_json::from_str(&text).unwrap();
-    assert!(gltf["buffers"][0]["uri"].as_str().unwrap().starts_with("data:"));
+    assert!(gltf["buffers"][0]["uri"]
+        .as_str()
+        .unwrap()
+        .starts_with("data:"));
     assert!(!gltf["accessors"].as_array().unwrap().is_empty());
     assert_eq!(&std::fs::read(&outs[3]).unwrap()[..2], b"PK");
     let csv = std::fs::read_to_string(&outs[4]).unwrap();
@@ -493,7 +564,14 @@ fn headless_model_export_refuses_drawing_and_source_formats() {
     let rep = temp_file("dxfexp.json");
     for ext in ["dxf", "dwg", "rvt"] {
         let out = temp_file(&format!("refused_out.{ext}"));
-        let v = argv(&["--file", p(&ifc), "--report-json", p(&rep), "--export", p(&out)]);
+        let v = argv(&[
+            "--file",
+            p(&ifc),
+            "--report-json",
+            p(&rep),
+            "--export",
+            p(&out),
+        ]);
         // refused when the flags are read, or by the run when a build can read but not write it
         match hf::parse(&v) {
             Err(e) => assert!(e.contains(&format!(".{ext}")), "{ext}: {e}"),
@@ -511,10 +589,20 @@ fn headless_ifc_import_drops_the_default_level() {
     let ifc = ifc_fixture();
     let rep = temp_file("lvl.json");
     let back = temp_file("lvl_back.ifc");
-    let (code, r) = run_args(&["--file", p(&ifc), "--report-json", p(&rep), "--export", p(&back)]);
+    let (code, r) = run_args(&[
+        "--file",
+        p(&ifc),
+        "--report-json",
+        p(&rep),
+        "--export",
+        p(&back),
+    ]);
     assert_eq!(code, 0, "{r}");
     let count = |f: &std::path::Path| {
-        std::fs::read_to_string(f).unwrap().matches("IFCBUILDINGSTOREY(").count()
+        std::fs::read_to_string(f)
+            .unwrap()
+            .matches("IFCBUILDINGSTOREY(")
+            .count()
     };
     assert_eq!(count(&back), count(&ifc), "no extra storey on the way back");
 }
@@ -525,26 +613,54 @@ fn headless_ifc_export_keeps_the_input_schema() {
     let rep = temp_file("schema.json");
     let a23 = temp_file("a23.ifc");
     let (code, r) = run_args(&[
-        "--file", p(&ifc), "--report-json", p(&rep), "--export", p(&a23), "--ifc-schema", "ifc2x3",
+        "--file",
+        p(&ifc),
+        "--report-json",
+        p(&rep),
+        "--export",
+        p(&a23),
+        "--ifc-schema",
+        "ifc2x3",
     ]);
     assert_eq!(code, 0, "{r}");
     assert_eq!(file_schema(&a23), "IFC2X3");
     // an IFC2X3 input stays IFC2X3 without a choice, and its walls come back
     let b = temp_file("b.ifc");
-    let (code, r) = run_args(&["--file", p(&a23), "--report-json", p(&rep), "--export", p(&b)]);
+    let (code, r) = run_args(&[
+        "--file",
+        p(&a23),
+        "--report-json",
+        p(&rep),
+        "--export",
+        p(&b),
+    ]);
     assert_eq!(code, 0, "{r}");
     assert_eq!(r["counts"]["wall"], 2, "{r}");
     assert_eq!(file_schema(&b), "IFC2X3");
     assert_eq!(r["exports"][0]["schema"], "IFC2X3");
     let c = temp_file("c.ifc");
     let (code, _) = run_args(&[
-        "--file", p(&a23), "--report-json", p(&rep), "--export", p(&c), "--ifc-schema", "IFC4",
+        "--file",
+        p(&a23),
+        "--report-json",
+        p(&rep),
+        "--export",
+        p(&c),
+        "--ifc-schema",
+        "IFC4",
     ]);
     assert_eq!(code, 0);
     assert_eq!(file_schema(&c), "IFC4");
     // the fixture is IFC4X3: kept as well
     let d = temp_file("d.ifc");
-    let (code, _) = run_args(&["--file", p(&ifc), "--report-json", p(&rep), "--export", p(&d)]);
+    let (code, _) = run_args(&[
+        "--file",
+        p(&ifc),
+        "--report-json",
+        p(&rep),
+        "--export",
+        p(&d),
+    ]);
     assert_eq!(code, 0);
     assert_eq!(file_schema(&d), "IFC4X3_ADD2");
     assert!(hf::parse(&argv(&["--file", "m.ifc", "--ifc-schema", "IFC5"])).is_err());
@@ -560,7 +676,14 @@ fn headless_pdf_and_sheet_exports() {
     let pdf = temp_file("set.pdf");
     let dir = temp_file("sheets_dir");
     let (code, r) = run_args(&[
-        "--file", p(&ddc), "--report-json", p(&rep), "--export", p(&pdf), "--export-sheets", p(&dir),
+        "--file",
+        p(&ddc),
+        "--report-json",
+        p(&rep),
+        "--export",
+        p(&pdf),
+        "--export-sheets",
+        p(&dir),
     ]);
     assert_eq!(code, 0, "{r}");
     assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
@@ -581,7 +704,14 @@ fn headless_pdf_and_sheet_exports() {
     let csv = temp_file("before.csv");
     let none = temp_file("none.pdf");
     let (code, r) = run_args(&[
-        "--file", p(&ifc), "--report-json", p(&rep), "--export", p(&csv), "--export", p(&none),
+        "--file",
+        p(&ifc),
+        "--report-json",
+        p(&rep),
+        "--export",
+        p(&csv),
+        "--export",
+        p(&none),
     ]);
     assert_eq!(code, 0, "{r}");
     assert_eq!(r["ok"], true, "{r}");
@@ -606,7 +736,10 @@ fn edited_book(src: &std::path::Path, dst: &std::path::Path, v: calamine::Data) 
             .map(|r| r.to_vec())
             .collect();
         if name == "Walls" {
-            let c = g[0].iter().position(|d| d.to_string() == "height [m]").unwrap();
+            let c = g[0]
+                .iter()
+                .position(|d| d.to_string() == "height [m]")
+                .unwrap();
             g[1][c] = v.clone();
         }
         let ws = out.add_worksheet();
@@ -631,8 +764,16 @@ fn edited_book(src: &std::path::Path, dst: &std::path::Path, v: calamine::Data) 
 fn wall_heights(ddc: &std::path::Path) -> Vec<f64> {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.open_project(ddc).unwrap();
-    let mut st = ed.model.sql().prepare("SELECT height FROM wall ORDER BY id").unwrap();
-    let h: Vec<f64> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    let mut st = ed
+        .model
+        .sql()
+        .prepare("SELECT height FROM wall ORDER BY id")
+        .unwrap();
+    let h: Vec<f64> = st
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
     h
 }
 
@@ -641,29 +782,57 @@ fn headless_import_xlsx_applies_an_edit_and_refuses_a_bad_cell() {
     let ddc = project_with_sheet();
     let rep = temp_file("xl.json");
     let book = temp_file("book.xlsx");
-    let (code, r) = run_args(&["--file", p(&ddc), "--report-json", p(&rep), "--export", p(&book)]);
+    let (code, r) = run_args(&[
+        "--file",
+        p(&ddc),
+        "--report-json",
+        p(&rep),
+        "--export",
+        p(&book),
+    ]);
     assert_eq!(code, 0, "{r}");
     let edited = temp_file("edited.xlsx");
     edited_book(&book, &edited, calamine::Data::Float(3.5));
     let out = temp_file("applied.ddc");
     let (code, r) = run_args(&[
-        "--file", p(&ddc), "--report-json", p(&rep), "--import-xlsx", p(&edited), "--save", p(&out),
+        "--file",
+        p(&ddc),
+        "--report-json",
+        p(&rep),
+        "--import-xlsx",
+        p(&edited),
+        "--save",
+        p(&out),
     ]);
     assert_eq!(code, 0, "{r}");
     let x = &r["import_xlsx"];
     assert_eq!(x["changed"], 1, "{x}");
-    assert_eq!((x["rejected"].as_u64(), x["applied"].as_bool()), (Some(0), Some(true)), "{x}");
+    assert_eq!(
+        (x["rejected"].as_u64(), x["applied"].as_bool()),
+        (Some(0), Some(true)),
+        "{x}"
+    );
     assert_eq!(r["counts"]["wall"], 2);
     let h = wall_heights(&out);
     assert_eq!(h.len(), 2);
     assert!((h[0] - 3.5).abs() < 1e-9, "the edited wall: {h:?}");
-    assert!((h[1] - 3.0).abs() < 1e-9, "the other wall is untouched: {h:?}");
+    assert!(
+        (h[1] - 3.0).abs() < 1e-9,
+        "the other wall is untouched: {h:?}"
+    );
     // a value that is no number: refused, nothing applied, nothing saved
     let bad = temp_file("bad.xlsx");
     edited_book(&book, &bad, calamine::Data::String("tall".into()));
     let out2 = temp_file("refused.ddc");
     let (code, r) = run_args(&[
-        "--file", p(&ddc), "--report-json", p(&rep), "--import-xlsx", p(&bad), "--save", p(&out2),
+        "--file",
+        p(&ddc),
+        "--report-json",
+        p(&rep),
+        "--import-xlsx",
+        p(&bad),
+        "--save",
+        p(&out2),
     ]);
     assert_eq!(code, 1, "{r}");
     assert_eq!(r["import_xlsx"]["rejected"], 1, "{r}");
@@ -677,7 +846,14 @@ fn headless_save_leaves_no_lock_files() {
     let ifc = ifc_fixture();
     let ddc = temp_file("nolock.ddc");
     let rep = temp_file("nl.json");
-    let (code, r) = run_args(&["--file", p(&ifc), "--save", p(&ddc), "--report-json", p(&rep)]);
+    let (code, r) = run_args(&[
+        "--file",
+        p(&ifc),
+        "--save",
+        p(&ddc),
+        "--report-json",
+        p(&rep),
+    ]);
     assert_eq!(code, 0, "{r}");
     for side in [".lock", ".lock.pid"] {
         let s = std::path::PathBuf::from(format!("{}{side}", ddc.display()));
@@ -696,7 +872,10 @@ fn headless_press_with_file_is_refused_with_a_report() {
     hf::report_parse_error(&v, &e);
     let r: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&rep).unwrap()).unwrap();
-    assert_eq!((r["ok"].as_bool(), r["schema"].as_str()), (Some(false), Some(hf::SCHEMA)));
+    assert_eq!(
+        (r["ok"].as_bool(), r["schema"].as_str()),
+        (Some(false), Some(hf::SCHEMA))
+    );
     assert!(r["error"].as_str().unwrap().contains("--press"));
     assert!(hf::no_recovery(&argv(&["--no-recovery"])));
 }

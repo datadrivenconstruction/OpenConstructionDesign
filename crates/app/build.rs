@@ -108,7 +108,12 @@ fn build_day() -> String {
     let secs = std::env::var("SOURCE_DATE_EPOCH")
         .ok()
         .and_then(|s| s.trim().parse::<u64>().ok())
-        .unwrap_or_else(|| SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0));
+        .unwrap_or_else(|| {
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0)
+        });
     // civil date from days since 1970-01-01 (proleptic Gregorian)
     let z = (secs / 86_400) as i64 + 719_468;
     let era = z.div_euclid(146_097);
@@ -134,7 +139,9 @@ fn git(args: &[&str]) -> Option<String> {
 /// Rerun only when the checked-out commit moves: HEAD, the branch ref it names and
 /// packed-refs. Works in linked worktrees (per-worktree HEAD, shared refs).
 fn watch_git() {
-    let Some(git_dir) = git(&["rev-parse", "--git-dir"]) else { return };
+    let Some(git_dir) = git(&["rev-parse", "--git-dir"]) else {
+        return;
+    };
     let common = git(&["rev-parse", "--git-common-dir"]).unwrap_or_else(|| git_dir.clone());
     let git_dir = std::path::PathBuf::from(git_dir);
     let common = std::path::PathBuf::from(common);
@@ -162,8 +169,7 @@ fn main() {
     write_build_record();
     let env = |k: &str| std::env::var(k).ok().filter(|s| !s.trim().is_empty());
     let commit = env("DDC_BUILD_COMMIT").or_else(|| git(&["rev-parse", "--short=8", "HEAD"]));
-    let date = env("DDC_BUILD_DATE")
-        .or_else(|| git(&["log", "-1", "--format=%cs"]));
+    let date = env("DDC_BUILD_DATE").or_else(|| git(&["log", "-1", "--format=%cs"]));
     let dirty = env("DDC_BUILD_COMMIT").is_none()
         && git(&["status", "--porcelain", "--untracked-files=no"]).is_some();
     println!(

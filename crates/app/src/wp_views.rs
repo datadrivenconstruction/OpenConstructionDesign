@@ -35,12 +35,20 @@ pub fn sync(a: &mut EditorApp) {
         return;
     }
     let name = crate::edit3d::wp_win::label(&a.view.e3, &a.ed, &a.sh.cat);
-    a.ed.work_plane = Some(Shown { plane, name, source, rev });
+    a.ed.work_plane = Some(Shown {
+        plane,
+        name,
+        source,
+        rev,
+    });
 }
 
 /// Trace segment on the plan of the view level inside the box `lo`..`hi`.
 pub fn plan_segment(ed: &Editor, lo: V2, hi: V2) -> Option<(V2, V2)> {
-    ed.work_plane.as_ref()?.plane.plan_trace(ed.elevation, lo, hi)
+    ed.work_plane
+        .as_ref()?
+        .plane
+        .plan_trace(ed.elevation, lo, hi)
 }
 
 /// Plan snap line of the work plane near `p`: the trace inside `reach` of it.
@@ -66,8 +74,12 @@ fn paint(p: &egui::Painter, a: Pos2, b: Pos2, name: &str, t: &Tokens) {
     let g = p.layout_no_wrap(name.to_string(), font, t.accent);
     let size = g.size();
     let mut pos = at + egui::vec2(6.0, -size.y - 4.0);
-    pos.x = pos.x.clamp(clip.left(), (clip.right() - size.x).max(clip.left()));
-    pos.y = pos.y.clamp(clip.top(), (clip.bottom() - size.y).max(clip.top()));
+    pos.x = pos
+        .x
+        .clamp(clip.left(), (clip.right() - size.x).max(clip.left()));
+    pos.y = pos
+        .y
+        .clamp(clip.top(), (clip.bottom() - size.y).max(clip.top()));
     let plate = Rect::from_min_size(pos, size).expand(2.0);
     p.rect_filled(plate, 2.0, t.paper.gamma_multiply(0.85));
     p.galley(pos, g, t.accent);

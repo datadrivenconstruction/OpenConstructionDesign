@@ -192,7 +192,11 @@ fn place_all_one_undo() {
     assert_eq!(rows(&e).len(), 3);
     e.undo();
     let left = rows(&e);
-    assert_eq!(left.len(), 1, "one undo removes every placed room, nothing else");
+    assert_eq!(
+        left.len(),
+        1,
+        "one undo removes every placed room, nothing else"
+    );
     assert_eq!(left[0].1, "1");
     e.redo();
     assert_eq!(rows(&e).len(), 3);
@@ -221,7 +225,10 @@ fn no_regions_says_nothing_placed() {
     assert!(rows(&e).is_empty());
     assert_eq!(
         r.status(),
-        crate::tr("room_place.none_open", &[("n", "0"), ("m", "0"), ("k", "1")])
+        crate::tr(
+            "room_place.none_open",
+            &[("n", "0"), ("m", "0"), ("k", "1")]
+        )
     );
 }
 
@@ -254,7 +261,11 @@ fn place_all_twice_changes_nothing_and_adds_no_undo_step() {
     let again = place_all(&mut e).unwrap();
     assert_eq!((again.placed, again.occupied), (0, 3));
     assert_eq!(rows(&e), first, "same rooms, same numbers");
-    assert_eq!(e.model.change_head(), head, "the model journal did not move");
+    assert_eq!(
+        e.model.change_head(),
+        head,
+        "the model journal did not move"
+    );
     // one undo removes the single batch, a second one reaches the walls, not a phantom step
     e.undo();
     assert!(rows(&e).is_empty());
@@ -308,8 +319,10 @@ fn locked_room_value_survives_recompute_and_auto_place() {
         .sql()
         .query_row("SELECT id FROM wall ORDER BY id LIMIT 1", [], |r| r.get(0))
         .unwrap();
-    e.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m| m.delete_wall(wall))))
-        .unwrap();
+    e.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m| {
+        m.delete_wall(wall)
+    })))
+    .unwrap();
     assert_eq!(kept(&e), text("paint"));
     e.undo();
     assert_eq!(kept(&e), text("paint"));

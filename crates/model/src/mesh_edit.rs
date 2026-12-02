@@ -555,7 +555,9 @@ fn track(db: &Connection) -> Result<u64, Error> {
 
 fn structural(category: &str) -> bool {
     let c = category.to_lowercase();
-    c.contains("struct") || c.contains("\u{43d}\u{435}\u{441}\u{443}\u{449}") || c.contains("\u{43a}\u{430}\u{440}\u{43a}\u{430}\u{441}")
+    c.contains("struct")
+        || c.contains("\u{43d}\u{435}\u{441}\u{443}\u{449}")
+        || c.contains("\u{43a}\u{430}\u{440}\u{43a}\u{430}\u{441}")
 }
 
 /// One mesh to a native element. An error leaves no records (the caller rolls back the
@@ -1176,7 +1178,13 @@ impl Model {
             let id = e.mesh;
             let mut edge = |class: LineClass, a: V2, b: V2, out: &mut Vec<ViewPrim>| {
                 if (b - a).len() > TOL {
-                    out.push(ViewPrim::Edge { table: "mesh", element: id, class, a: p(a), b: p(b) });
+                    out.push(ViewPrim::Edge {
+                        table: "mesh",
+                        element: id,
+                        class,
+                        a: p(a),
+                        b: p(b),
+                    });
                 }
             };
             for r in &e.cut {
@@ -1185,7 +1193,11 @@ impl Model {
                     element: id,
                     material: String::new(),
                     rings: r.outer.iter().copied().map(p).collect(),
-                    holes: r.holes.iter().map(|h| h.iter().copied().map(p).collect()).collect(),
+                    holes: r
+                        .holes
+                        .iter()
+                        .map(|h| h.iter().copied().map(p).collect())
+                        .collect(),
                 });
             }
             for l in &e.open {
@@ -1196,7 +1208,11 @@ impl Model {
             for &(a, b) in &e.below {
                 edge(LineClass::Projection, a, b, &mut out);
             }
-            let class = if e.overhead { LineClass::Overhead } else { LineClass::Projection };
+            let class = if e.overhead {
+                LineClass::Overhead
+            } else {
+                LineClass::Projection
+            };
             let n = e.beyond.len();
             let closed = if n >= 3 { n } else { n.saturating_sub(1) };
             for k in 0..closed {

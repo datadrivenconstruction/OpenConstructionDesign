@@ -34,9 +34,7 @@ pub fn fill_loops(pos: &[V3], loops: &[Vec<u32>]) -> Option<Vec<[u32; 3]>> {
     {
         return None;
     }
-    let n = loops
-        .iter()
-        .fold(V3::default(), |a, l| a + newell(pos, l));
+    let n = loops.iter().fold(V3::default(), |a, l| a + newell(pos, l));
     let len = n.len();
     if !(len > 0.0 && len.is_finite()) {
         return None;
@@ -62,8 +60,7 @@ pub fn fill_loops(pos: &[V3], loops: &[Vec<u32>]) -> Option<Vec<[u32; 3]>> {
         .map(|l| l.iter().map(|&i| proj(pos[i as usize])).collect())
         .collect();
     let areas: Vec<f64> = rings.iter().map(|r| signed_area(r)).collect();
-    let (outers, holes): (Vec<usize>, Vec<usize>) =
-        (0..loops.len()).partition(|&k| areas[k] > 0.0);
+    let (outers, holes): (Vec<usize>, Vec<usize>) = (0..loops.len()).partition(|&k| areas[k] > 0.0);
     // each hole goes to the smallest outer around one of its points off the outer's boundary
     let mut held: Vec<Vec<usize>> = vec![vec![]; outers.len()];
     for &h in &holes {

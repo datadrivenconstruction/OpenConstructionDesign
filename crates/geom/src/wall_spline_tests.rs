@@ -6,7 +6,15 @@ use super::*;
 use crate::poly::area;
 
 fn arc(r: f64, sweep: f64) -> SplineAxis {
-    let c = Curve::arc(v3(0.0, 0.0, 0.0), v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0), r, 0.0, sweep).unwrap();
+    let c = Curve::arc(
+        v3(0.0, 0.0, 0.0),
+        v3(1.0, 0.0, 0.0),
+        v3(0.0, 1.0, 0.0),
+        r,
+        0.0,
+        sweep,
+    )
+    .unwrap();
     SplineAxis::new(c).unwrap()
 }
 
@@ -18,7 +26,13 @@ fn seg_dist(p: V2, a: V2, b: V2) -> f64 {
 
 /// An S-shaped free axis through five plan points.
 fn wave() -> SplineAxis {
-    let p = [v2(0.0, 0.0), v2(3.0, 1.5), v2(6.0, 0.0), v2(9.0, -1.5), v2(12.0, 0.0)];
+    let p = [
+        v2(0.0, 0.0),
+        v2(3.0, 1.5),
+        v2(6.0, 0.0),
+        v2(9.0, -1.5),
+        v2(12.0, 0.0),
+    ];
     SplineAxis::through(&p).unwrap()
 }
 
@@ -31,7 +45,11 @@ fn arc_axis_layer_area_is_the_ring_sector() {
     // left of a counter-clockwise arc is toward the centre: radius r - d
     let (a, b) = (-0.15, 0.1);
     let want = 0.5 * th * ((r - a).powi(2) - (r - b).powi(2));
-    assert!((s.layer_area(a, b) - want).abs() < 1e-12, "{} vs {want}", s.layer_area(a, b));
+    assert!(
+        (s.layer_area(a, b) - want).abs() < 1e-12,
+        "{} vs {want}",
+        s.layer_area(a, b)
+    );
     // the footprint ring converges to it
     let ring = s.layer_ring(a, b, 1e-6);
     assert!(area(&ring) > 0.0);
@@ -41,11 +59,18 @@ fn arc_axis_layer_area_is_the_ring_sector() {
 #[test]
 fn free_axis_area_matches_a_fine_ring() {
     let s = wave();
-    assert!(s.turning().abs() < 1e-9, "symmetric S turns back: {}", s.turning());
+    assert!(
+        s.turning().abs() < 1e-9,
+        "symmetric S turns back: {}",
+        s.turning()
+    );
     for (a, b) in [(-0.2, 0.2), (0.0, 0.3), (-0.35, -0.05)] {
         let exact = s.layer_area(a, b);
         let ring = area(&s.layer_ring(a, b, 1e-7)).abs();
-        assert!((exact - ring).abs() < 1e-6 * exact, "{a} {b}: {exact} vs {ring}");
+        assert!(
+            (exact - ring).abs() < 1e-6 * exact,
+            "{a} {b}: {exact} vs {ring}"
+        );
     }
 }
 
@@ -57,7 +82,9 @@ fn offset_refit_stays_within_tolerance() {
         assert!(dev <= tol);
         // independent check: dense true offset points against a dense polyline of the fit
         let (fa, fb) = fit.domain();
-        let poly: Vec<V2> = (0..=20000).map(|k| xy(fit.point(fa + (fb - fa) * k as f64 / 20000.0))).collect();
+        let poly: Vec<V2> = (0..=20000)
+            .map(|k| xy(fit.point(fa + (fb - fa) * k as f64 / 20000.0)))
+            .collect();
         let (ta, tb) = s.curve().domain();
         let mut worst: f64 = 0.0;
         for k in 0..=400 {
@@ -79,9 +106,15 @@ fn offset_refit_stays_within_tolerance() {
 fn folding_offset_and_bad_axes_are_refused() {
     let s = arc(0.5, PI / 2.0);
     // toward the centre the offset folds at the radius; outward it never does
-    assert!(matches!(s.check_offset(0.5), Err(SplineError::Folds { .. })));
+    assert!(matches!(
+        s.check_offset(0.5),
+        Err(SplineError::Folds { .. })
+    ));
     assert!(s.check_offset(0.49).is_ok() && s.check_offset(-3.0).is_ok());
-    assert!(matches!(s.offset(0.6, 1e-4), Err(SplineError::Folds { .. })));
+    assert!(matches!(
+        s.offset(0.6, 1e-4),
+        Err(SplineError::Folds { .. })
+    ));
     let lifted = Curve::polyline(&[v3(0.0, 0.0, 0.0), v3(1.0, 0.0, 0.5)]).unwrap();
     assert_eq!(SplineAxis::new(lifted), Err(SplineError::NotPlanar));
     assert!(SplineAxis::through(&[v2(1.0, 1.0), v2(1.0, 1.0)]).is_err());
@@ -95,16 +128,24 @@ fn rot(v: V2, a: f64) -> V2 {
 #[test]
 fn a_gentle_axis_through_many_points_keeps_pieces_longer_than_its_point_spacing() {
     // 25 points 0.5 m apart: a fit cut at the knots could not exceed about 0.28 m a piece
-    let p: Vec<V2> = (0..=24).map(|i| v2(i as f64 * 0.5, (i as f64 * 0.25).sin())).collect();
+    let p: Vec<V2> = (0..=24)
+        .map(|i| v2(i as f64 * 0.5, (i as f64 * 0.25).sin()))
+        .collect();
     let s = SplineAxis::through(&p).unwrap();
     let tol = 2e-3;
     let ps = s.biarcs(tol).unwrap();
-    let longest = ps.iter().map(|q| crate::arc::axis_length(q.0, q.1, q.2)).fold(0.0, f64::max);
+    let longest = ps
+        .iter()
+        .map(|q| crate::arc::axis_length(q.0, q.1, q.2))
+        .fold(0.0, f64::max);
     assert!(longest > 0.6, "{longest} in {} pieces", ps.len());
     let (ta, tb) = s.curve().domain();
     for k in 0..=4000 {
         let q = s.point(ta + (tb - ta) * k as f64 / 4000.0);
-        let d = ps.iter().map(|x| piece_dist(q, *x)).fold(f64::INFINITY, f64::min);
+        let d = ps
+            .iter()
+            .map(|x| piece_dist(q, *x))
+            .fold(f64::INFINITY, f64::min);
         assert!(d <= 1.01 * tol, "{k}: {d}");
     }
 }
@@ -116,7 +157,9 @@ fn biarcs_follow_the_axis_tangent_continuously() {
     let ps = s.biarcs(tol).unwrap();
     assert!(ps.len() >= 4 && ps.len() < 400, "{}", ps.len());
     let (ta, tb) = s.curve().domain();
-    assert!((ps[0].0 - s.point(ta)).len() < 1e-12 && (ps[ps.len() - 1].1 - s.point(tb)).len() < 1e-12);
+    assert!(
+        (ps[0].0 - s.point(ta)).len() < 1e-12 && (ps[ps.len() - 1].1 - s.point(tb)).len() < 1e-12
+    );
     for w in ps.windows(2) {
         assert!((w[0].1 - w[1].0).len() < 1e-12);
         // end tangent of one piece equals the start tangent of the next
@@ -129,13 +172,19 @@ fn biarcs_follow_the_axis_tangent_continuously() {
     // every axis point lies within the tolerance of the chain
     for k in 0..=2000 {
         let p = s.point(ta + (tb - ta) * k as f64 / 2000.0);
-        let d = ps.iter().map(|q| piece_dist(p, *q)).fold(f64::INFINITY, f64::min);
+        let d = ps
+            .iter()
+            .map(|q| piece_dist(p, *q))
+            .fold(f64::INFINITY, f64::min);
         assert!(d <= 1.01 * tol, "{k}: {d}");
     }
     // an arc axis is fitted by arcs of its own radius
     let a = arc(5.0, 1.2);
     for (p, q, b) in a.biarcs(1e-6).unwrap() {
         let ax = crate::arc::ArcAxis::new(p, q, b, crate::Tol::default()).unwrap();
-        assert!((ax.radius - 5.0).abs() < 1e-6 && ax.center.len() < 1e-6, "{ax:?}");
+        assert!(
+            (ax.radius - 5.0).abs() < 1e-6 && ax.center.len() < 1e-6,
+            "{ax:?}"
+        );
     }
 }

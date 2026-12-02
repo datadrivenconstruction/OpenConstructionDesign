@@ -8,12 +8,12 @@ use crate::editor::{sec, Editor};
 use crate::headless_file::{FileArgs, Loaded};
 use crate::shell::EditorApp;
 use crate::shot;
+use crate::RenderState;
 use ddc_geom::v2;
 use ddc_model::{SectionSpec, ViewKind};
 use ddc_render::glam::Vec3;
 use ddc_render::{Aabb, OrbitCamera, VisualStyle};
 use egui::{self, Color32};
-use crate::RenderState;
 use serde_json::{json, Value};
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -81,7 +81,10 @@ pub fn pick_view(list: &[(i64, String)], key: &str) -> Option<i64> {
         .map(|(_, n)| n);
     match side {
         Some(n) => list.iter().find(|x| x.1 == n).map(|x| x.0),
-        None => list.iter().find(|x| x.1.eq_ignore_ascii_case(key)).map(|x| x.0),
+        None => list
+            .iter()
+            .find(|x| x.1.eq_ignore_ascii_case(key))
+            .map(|x| x.0),
     }
 }
 
@@ -89,9 +92,16 @@ pub fn pick_view(list: &[(i64, String)], key: &str) -> Option<i64> {
 /// the project does not have is an error; `create` first adds the four compass elevations when
 /// an elevation is asked for and the project has none by that name.
 pub fn open_named(app: &mut EditorApp, v: &str, create: bool) -> Result<(), String> {
-    let Some((kind, key)) = named_view(v) else { return Ok(()) };
+    let Some((kind, key)) = named_view(v) else {
+        return Ok(());
+    };
     let list = |app: &EditorApp| -> Vec<(i64, String)> {
-        app.ed.views.iter().filter(|(_, s)| s.kind == kind).map(|(i, s)| (*i, s.name.clone())).collect()
+        app.ed
+            .views
+            .iter()
+            .filter(|(_, s)| s.kind == kind)
+            .map(|(i, s)| (*i, s.name.clone()))
+            .collect()
     };
     let mut views = list(app);
     let mut id = pick_view(&views, key);
@@ -103,11 +113,19 @@ pub fn open_named(app: &mut EditorApp, v: &str, create: bool) -> Result<(), Stri
         id = pick_view(&views, key);
     }
     let id = id.ok_or_else(|| {
-        let what = if kind == ViewKind::Section { "section" } else { "elevation" };
+        let what = if kind == ViewKind::Section {
+            "section"
+        } else {
+            "elevation"
+        };
         let have = if views.is_empty() {
             "none".to_string()
         } else {
-            views.iter().map(|x| x.1.as_str()).collect::<Vec<_>>().join(", ")
+            views
+                .iter()
+                .map(|x| x.1.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
         };
         format!("--view {v}: no such {what} view; the project has: {have}")
     })?;
@@ -201,8 +219,13 @@ pub struct Look {
 }
 
 fn xyz(t: &str) -> Option<[f64; 3]> {
-    let v: Vec<f64> = t.split(',').map(|x| x.trim().parse().ok()).collect::<Option<_>>()?;
-    <[f64; 3]>::try_from(v).ok().filter(|p| p.iter().all(|c| c.is_finite()))
+    let v: Vec<f64> = t
+        .split(',')
+        .map(|x| x.trim().parse().ok())
+        .collect::<Option<_>>()?;
+    <[f64; 3]>::try_from(v)
+        .ok()
+        .filter(|p| p.iter().all(|c| c.is_finite()))
 }
 
 impl Look {
@@ -219,8 +242,11 @@ impl Look {
         let camera = match get("--camera")? {
             None => None,
             Some(c) => {
-                let bad = || format!("--camera {c}: expected EX,EY,EZ or EX,EY,EZ:TX,TY,TZ in metres");
-                let (e, t) = c.split_once(':').map_or((c.as_str(), None), |(e, t)| (e, Some(t)));
+                let bad =
+                    || format!("--camera {c}: expected EX,EY,EZ or EX,EY,EZ:TX,TY,TZ in metres");
+                let (e, t) = c
+                    .split_once(':')
+                    .map_or((c.as_str(), None), |(e, t)| (e, Some(t)));
                 let eye = xyz(e).ok_or_else(bad)?;
                 let target = t.map(|t| xyz(t).ok_or_else(bad)).transpose()?;
                 Some((eye, target))
@@ -232,7 +258,9 @@ impl Look {
                 n.parse::<u32>()
                     .ok()
                     .filter(|n| (2..=720).contains(n))
-                    .ok_or_else(|| format!("--turntable {n}: expected a whole number of frames from 2 to 720"))?,
+                    .ok_or_else(|| {
+                        format!("--turntable {n}: expected a whole number of frames from 2 to 720")
+                    })?,
             ),
         };
         let supersample = match get("--supersample")? {
@@ -249,7 +277,14 @@ impl Look {
                 format!("--sun {t}: expected LAT,DAY,HOUR (latitude -90 to 90, day of the year 1 to 366, solar hour 0 to 24)")
             })?),
         };
-        Ok(Look { style, bg, camera, turntable, supersample, sun })
+        Ok(Look {
+            style,
+            bg,
+            camera,
+            turntable,
+            supersample,
+            sun,
+        })
     }
 
     /// The flags that only the 3D view takes must not be dropped quietly by another `--view`.
@@ -265,7 +300,9 @@ impl Look {
             (self.sun.is_some(), "--sun"),
         ] {
             if set {
-                return Err(format!("{flag} applies to the 3D view; --view {view} does not show it"));
+                return Err(format!(
+                    "{flag} applies to the 3D view; --view {view} does not show it"
+                ));
             }
         }
         Ok(())
@@ -310,7 +347,9 @@ fn matte(on_white: &[u8], on_black: &[u8]) -> Vec<u8> {
         if a < 0.004 {
             out.extend([0, 0, 0, 0]);
         } else {
-            out.extend((0..3).map(|c| (f32::from(b[c]) / raw.max(0.004)).round().clamp(0.0, 255.0) as u8));
+            out.extend(
+                (0..3).map(|c| (f32::from(b[c]) / raw.max(0.004)).round().clamp(0.0, 255.0) as u8),
+            );
             out.push((a * 255.0).round() as u8);
         }
     }
@@ -332,7 +371,11 @@ fn camera_for(look: &Look, b: &Aabb, aspect: f32, elevation: f64, turn: f32) -> 
     let mut c = camera_sw(b, aspect);
     if let Some((eye, target)) = look.camera {
         let scene = |p: [f64; 3]| Vec3::new(p[0] as f32, p[1] as f32, (p[2] - elevation) as f32);
-        aim(&mut c, scene(eye), target.map_or((b.min + b.max) * 0.5, scene));
+        aim(
+            &mut c,
+            scene(eye),
+            target.map_or((b.min + b.max) * 0.5, scene),
+        );
     }
     c.yaw += turn;
     c
@@ -354,7 +397,12 @@ pub fn plan_level(ed: &Editor, pick: Option<&str>) -> Result<i64, String> {
     if let Some(l) = lv.iter().find(|l| l.1.eq_ignore_ascii_case(p)) {
         return Ok(l.0);
     }
-    let names = || lv.iter().map(|l| l.1.as_str()).collect::<Vec<_>>().join(", ");
+    let names = || {
+        lv.iter()
+            .map(|l| l.1.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
     let n: i64 = p
         .parse()
         .map_err(|_| format!("--level {p}: no such level; levels: {}", names()))?;
@@ -433,7 +481,10 @@ fn fit_into(src: &[u8], dim: (u32, u32), want: (u32, u32)) -> Vec<u8> {
 
 /// Pixels of `r` out of a `dim` frame.
 fn crop(px: &[u8], dim: (u32, u32), r: egui::Rect) -> (Vec<u8>, (u32, u32)) {
-    let (x0, y0) = (r.min.x.max(0.0).round() as u32, r.min.y.max(0.0).round() as u32);
+    let (x0, y0) = (
+        r.min.x.max(0.0).round() as u32,
+        r.min.y.max(0.0).round() as u32,
+    );
     let w = (r.width().round() as u32).min(dim.0.saturating_sub(x0));
     let h = (r.height().round() as u32).min(dim.1.saturating_sub(y0));
     let mut out = Vec::with_capacity((w * h * 4) as usize);
@@ -481,7 +532,12 @@ fn paint(
 
 /// Paints the app until the canvas is `want`, sets the view each frame through `step` (with
 /// the canvas rectangle), and returns the canvas of the last steady frame.
-pub(crate) fn capture(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: Step<'_>) -> Result<Timed, String> {
+pub(crate) fn capture(
+    rs: &RenderState,
+    app: &mut EditorApp,
+    want: (u32, u32),
+    step: Step<'_>,
+) -> Result<Timed, String> {
     let _quiet = crate::ai::render_off::CaptureGuard::on();
     // the canvas alone, as the agent's pictures: without chrome it fills the window at any size
     let clean = std::mem::replace(&mut app.chrome.fold.clean, true);
@@ -490,7 +546,12 @@ pub(crate) fn capture(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), s
     r
 }
 
-fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: Step<'_>) -> Result<Timed, String> {
+fn capture_clean(
+    rs: &RenderState,
+    app: &mut EditorApp,
+    want: (u32, u32),
+    step: Step<'_>,
+) -> Result<Timed, String> {
     let big = (want.0 + PAD.0, want.1 + PAD.1);
     let (_, probe) = paint(rs, app, &egui::Context::default(), big, (0, 3), &mut *step);
     let probe = probe.ok_or("the view has no canvas")?;
@@ -501,8 +562,13 @@ fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: 
     // panels need not keep their width when the window shrinks: correct until the canvas is `want`
     for _ in 0..4 {
         let (_, r) = paint(rs, app, &egui::Context::default(), dim, (0, 3), &mut *step);
-        let Some(off) = r.and_then(|r| crate::ai::render_off::canvas_off(r, want)) else { break };
-        dim = (crate::ai::render_off::shifted(dim.0, off.0), crate::ai::render_off::shifted(dim.1, off.1));
+        let Some(off) = r.and_then(|r| crate::ai::render_off::canvas_off(r, want)) else {
+            break;
+        };
+        dim = (
+            crate::ai::render_off::shifted(dim.0, off.0),
+            crate::ai::render_off::shifted(dim.1, off.1),
+        );
     }
     let ctx = egui::Context::default();
     // the first image carries pipeline compiles and the first upload: timed apart from the
@@ -569,7 +635,12 @@ fn paint_one(
             app.section = None;
             app.view3d = false;
             app.ed.set_level(level);
-            let name = app.ed.levels().into_iter().find(|l| l.0 == level).map(|l| l.1);
+            let name = app
+                .ed
+                .levels()
+                .into_iter()
+                .find(|l| l.0 == level)
+                .map(|l| l.1);
             info.insert("plan_level".into(), json!(name));
             grab(capture(rs, app, big, &mut |app, r| {
                 app.plan.fit_in(&app.ed, r.size());
@@ -618,7 +689,10 @@ fn paint_one(
                 .map_err(|e| e.to_string())?
                 .ok_or("nothing to cut: the project has no elements")?;
             let spec = long_section(bb).ok_or("the building has no extent to cut")?;
-            let id = app.ed.add_view(&spec).ok_or("the section view was not added")?;
+            let id = app
+                .ed
+                .add_view(&spec)
+                .ok_or("the section view was not added")?;
             app.ed.status = None;
             app.ed.status_sev = None;
             app.open_view(id);
@@ -637,26 +711,40 @@ fn paint_one(
 pub fn section_skip(plan_bbox: Option<[f64; 4]>) -> Option<Value> {
     match plan_bbox {
         Some(_) => None,
-        None => Some(json!({"step": "--view section", "why": "nothing to cut: the project has no elements"})),
+        None => Some(
+            json!({"step": "--view section", "why": "nothing to cut: the project has no elements"}),
+        ),
     }
 }
 
 /// `<stem>_007.png` for frame 7 of a turntable written for `out`; wide enough for `n` frames.
 pub fn turn_path(out: &Path, f: u32, n: u32) -> PathBuf {
-    let stem = out.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem = out
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let w = (n - 1).to_string().len().max(3);
     out.with_file_name(format!("{stem}_{f:0w$}.png"))
 }
 
 /// The images `fa.view` asks for, written next to `--screenshot`; returns the report's
 /// `render` object (without the device timings the caller adds).
-pub fn render(l: Loaded, fa: &FileArgs, rs: &RenderState, backend: String) -> Result<Value, String> {
+pub fn render(
+    l: Loaded,
+    fa: &FileArgs,
+    rs: &RenderState,
+    backend: String,
+) -> Result<Value, String> {
     let out = fa.screenshot.clone().ok_or("no --screenshot path")?;
     let level = plan_level(&l.ed, fa.level.as_deref())?;
     let mut app = EditorApp::new(l.ed, Some(rs), backend);
     // the window's language rule: `--lang`, the saved choice, the system language
     let argv: Vec<String> = std::env::args().collect();
-    app.apply_start_lang(&argv, &crate::prefs::Prefs::load(), crate::shell::settings_win::system_lang());
+    app.apply_start_lang(
+        &argv,
+        &crate::prefs::Prefs::load(),
+        crate::shell::settings_win::system_lang(),
+    );
     app.plan.drawings = l.drawings;
     app.prefs.theme = "light".into();
     app.ed.status = None;
@@ -668,7 +756,11 @@ pub fn render(l: Loaded, fa: &FileArgs, rs: &RenderState, backend: String) -> Re
         if s == Shot::Section {
             let bb = app.ed.model.plan_bbox().map_err(|e| e.to_string())?;
             if let Some(note) = section_skip(bb) {
-                eprintln!("note: {} skipped: {}", note["step"].as_str().unwrap_or(""), note["why"].as_str().unwrap_or(""));
+                eprintln!(
+                    "note: {} skipped: {}",
+                    note["step"].as_str().unwrap_or(""),
+                    note["why"].as_str().unwrap_or("")
+                );
                 skipped.push(note);
                 continue;
             }
@@ -682,7 +774,11 @@ pub fn render(l: Loaded, fa: &FileArgs, rs: &RenderState, backend: String) -> Re
             Shot::Named => "view",
         };
         for f in 0..turns.max(1) {
-            let path = if turns > 0 { turn_path(&out_path(&out, &fa.view, s), f, turns) } else { out_path(&out, &fa.view, s) };
+            let path = if turns > 0 {
+                turn_path(&out_path(&out, &fa.view, s), f, turns)
+            } else {
+                out_path(&out, &fa.view, s)
+            };
             let turn = std::f32::consts::TAU * f as f32 / turns.max(1) as f32;
             let t = paint_one(rs, &mut app, s, fa, level, turn, &mut info)?;
             shot::save_png(&path, fa.size, &t.rgba)?;
@@ -715,9 +811,15 @@ mod tests {
         let out = Path::new("d/o.png");
         assert_eq!(shots("all"), &[Shot::Plan, Shot::View3d, Shot::Section]);
         assert_eq!(out_path(out, "all", Shot::Plan), Path::new("d/o.png"));
-        assert_eq!(out_path(out, "all", Shot::Section), Path::new("d/o_section.png"));
+        assert_eq!(
+            out_path(out, "all", Shot::Section),
+            Path::new("d/o_section.png")
+        );
         assert_eq!(out_path(out, "both", Shot::View3d), Path::new("d/o_3d.png"));
-        assert_eq!(out_path(out, "section", Shot::Section), Path::new("d/o.png"));
+        assert_eq!(
+            out_path(out, "section", Shot::Section),
+            Path::new("d/o.png")
+        );
     }
 
     #[test]
@@ -734,38 +836,84 @@ mod tests {
         assert!(valid_view("section:1") && valid_view("elevation:S") && valid_view("3d"));
         assert!(!valid_view("elevation:") && !valid_view("roof:1") && !valid_view("sections"));
         assert_eq!(shots("elevation:S"), &[Shot::Named]);
-        let list = vec![(7, "A-A".to_string()), (8, "North".to_string()), (9, "South".to_string())];
+        let list = vec![
+            (7, "A-A".to_string()),
+            (8, "North".to_string()),
+            (9, "South".to_string()),
+        ];
         assert_eq!(pick_view(&list, "1"), Some(7));
         assert_eq!(pick_view(&list, "S"), Some(9));
         assert_eq!(pick_view(&list, "south"), Some(9));
         assert_eq!(pick_view(&list, "a-a"), Some(7));
-        assert_eq!((pick_view(&list, "0"), pick_view(&list, "4"), pick_view(&list, "E")), (None, None, None));
+        assert_eq!(
+            (
+                pick_view(&list, "0"),
+                pick_view(&list, "4"),
+                pick_view(&list, "E")
+            ),
+            (None, None, None)
+        );
     }
 
     #[test]
     fn a_missing_view_is_an_error_not_the_plan() {
         let mut app = EditorApp::new(small_project(), None, String::new());
         let e = open_named(&mut app, "section:3", false).unwrap_err();
-        assert!(e.contains("--view section:3") && e.contains("no such section"), "{e}");
+        assert!(
+            e.contains("--view section:3") && e.contains("no such section"),
+            "{e}"
+        );
         let e = open_named(&mut app, "elevation:S", false).unwrap_err();
         assert!(e.contains("no such elevation"), "{e}");
-        assert!(open_named(&mut app, "elevation:S", true).is_ok(), "the elevations are made for a file shot");
+        assert!(
+            open_named(&mut app, "elevation:S", true).is_ok(),
+            "the elevations are made for a file shot"
+        );
         assert!(open_named(&mut app, "plan", false).is_ok());
     }
 
     #[test]
     fn look_flags_parse_and_refuse() {
         let args = |v: &[(&str, &str)]| {
-            let v: Vec<(String, String)> = v.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+            let v: Vec<(String, String)> = v
+                .iter()
+                .map(|(a, b)| (a.to_string(), b.to_string()))
+                .collect();
             Look::from_args(&move |f: &str| Ok(v.iter().find(|x| x.0 == f).map(|x| x.1.clone())))
         };
-        let l = args(&[("--camera", "10,-20,8:0,0,3"), ("--turntable", "36"), ("--supersample", "2"), ("--bg", "#fff"), ("--style", "xray")]).unwrap();
+        let l = args(&[
+            ("--camera", "10,-20,8:0,0,3"),
+            ("--turntable", "36"),
+            ("--supersample", "2"),
+            ("--bg", "#fff"),
+            ("--style", "xray"),
+        ])
+        .unwrap();
         assert_eq!(l.camera, Some(([10.0, -20.0, 8.0], Some([0.0, 0.0, 3.0]))));
-        assert_eq!((l.turntable, l.supersample, l.bg), (Some(36), 2, Some(Bg::Rgb([255, 255, 255]))));
+        assert_eq!(
+            (l.turntable, l.supersample, l.bg),
+            (Some(36), 2, Some(Bg::Rgb([255, 255, 255])))
+        );
         assert_eq!(l.style, Some(VisualStyle::XRay));
-        assert_eq!(args(&[]).unwrap(), Look { supersample: 1, ..Look::default() });
-        assert_eq!(args(&[("--sun", "48,172,15")]).unwrap().sun, ddc_render::sun::SunAt::parse("48,172,15"));
-        for bad in [("--camera", "1,2"), ("--turntable", "1"), ("--supersample", "9"), ("--bg", "red"), ("--style", "nope"), ("--sun", "48,400,15")] {
+        assert_eq!(
+            args(&[]).unwrap(),
+            Look {
+                supersample: 1,
+                ..Look::default()
+            }
+        );
+        assert_eq!(
+            args(&[("--sun", "48,172,15")]).unwrap().sun,
+            ddc_render::sun::SunAt::parse("48,172,15")
+        );
+        for bad in [
+            ("--camera", "1,2"),
+            ("--turntable", "1"),
+            ("--supersample", "9"),
+            ("--bg", "red"),
+            ("--style", "nope"),
+            ("--sun", "48,400,15"),
+        ] {
             assert!(args(&[bad]).unwrap_err().contains(bad.0), "{bad:?}");
         }
         assert_eq!(Bg::parse("Transparent"), Ok(Bg::Transparent));
@@ -777,7 +925,13 @@ mod tests {
     #[test]
     fn supersampling_averages_and_a_matte_finds_the_alpha() {
         // 2x2 block of black and white pixels averages to grey
-        let px: Vec<u8> = [[0, 0, 0, 255], [255, 255, 255, 255], [255, 255, 255, 255], [0, 0, 0, 255]].concat();
+        let px: Vec<u8> = [
+            [0, 0, 0, 255],
+            [255, 255, 255, 255],
+            [255, 255, 255, 255],
+            [0, 0, 0, 255],
+        ]
+        .concat();
         assert_eq!(downscale(&px, (2, 2), 2), vec![128, 128, 128, 255]);
         assert_eq!(downscale(&px, (2, 2), 1), px);
         // opaque red, a half see-through red, and empty
@@ -795,12 +949,27 @@ mod tests {
 
     #[test]
     fn a_turntable_is_numbered_and_the_camera_turns() {
-        assert_eq!(turn_path(Path::new("d/o.png"), 7, 36), Path::new("d/o_007.png"));
-        assert_eq!(turn_path(Path::new("o.png"), 7, 2000), Path::new("o_0007.png"));
-        let b = Aabb { min: Vec3::new(0.0, 0.0, 0.0), max: Vec3::new(10.0, 10.0, 6.0) };
-        let look = Look { camera: Some(([30.0, 5.0, 5.0], Some([5.0, 5.0, 3.0]))), ..Look::default() };
+        assert_eq!(
+            turn_path(Path::new("d/o.png"), 7, 36),
+            Path::new("d/o_007.png")
+        );
+        assert_eq!(
+            turn_path(Path::new("o.png"), 7, 2000),
+            Path::new("o_0007.png")
+        );
+        let b = Aabb {
+            min: Vec3::new(0.0, 0.0, 0.0),
+            max: Vec3::new(10.0, 10.0, 6.0),
+        };
+        let look = Look {
+            camera: Some(([30.0, 5.0, 5.0], Some([5.0, 5.0, 3.0]))),
+            ..Look::default()
+        };
         let c = camera_for(&look, &b, 1.5, 1.0, 0.0);
-        assert!((c.eye() - Vec3::new(30.0, 5.0, 4.0)).length() < 1e-3 && (c.target - Vec3::new(5.0, 5.0, 2.0)).length() < 1e-4);
+        assert!(
+            (c.eye() - Vec3::new(30.0, 5.0, 4.0)).length() < 1e-3
+                && (c.target - Vec3::new(5.0, 5.0, 2.0)).length() < 1e-4
+        );
         let t = camera_for(&look, &b, 1.5, 1.0, 1.0);
         assert!((t.yaw - c.yaw - 1.0).abs() < 1e-6 && (t.distance - c.distance).abs() < 1e-6);
     }
@@ -819,7 +988,10 @@ mod tests {
 
     #[test]
     fn a_shot_is_the_view_without_the_tab_strip() {
-        let r = below_tabs(egui::Rect::from_min_max(egui::pos2(0.0, 10.0), egui::pos2(100.0, 400.0)));
+        let r = below_tabs(egui::Rect::from_min_max(
+            egui::pos2(0.0, 10.0),
+            egui::pos2(100.0, 400.0),
+        ));
         assert_eq!(r.min.y, 10.0 + crate::shell::panels::view_tabs_h());
         assert_eq!(r.max.y, 400.0);
     }
@@ -838,7 +1010,9 @@ mod tests {
     #[test]
     fn white_and_noise_spreads() {
         assert!(luma_spread(&[255u8; 400]) < 0.01);
-        let mixed: Vec<u8> = (0..100).flat_map(|i| if i % 2 == 0 { [0, 0, 0, 255] } else { [255; 4] }).collect();
+        let mixed: Vec<u8> = (0..100)
+            .flat_map(|i| if i % 2 == 0 { [0, 0, 0, 255] } else { [255; 4] })
+            .collect();
         assert!(luma_spread(&mixed) > 100.0);
     }
 
@@ -847,7 +1021,12 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         ed.reload().unwrap();
         let input = json!({"typology": "office", "floors": 2, "lang": "en", "name": "Shot test"});
-        let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+        let op = PlanOp::Project(ProjectOp {
+            input,
+            level: ed.level,
+            slot0: 0,
+            pid: "P1".into(),
+        });
         let mut slots = std::collections::HashMap::new();
         let sets = crate::ai::sets::Sets::default();
         let mut cx = CompileCx {
@@ -882,10 +1061,18 @@ mod tests {
         let dir = std::env::temp_dir().join("ddc_report_shot");
         std::fs::create_dir_all(&dir).unwrap();
         let out = dir.join("model.png");
-        let argv: Vec<String> = ["ddc-app", "--file", "m.ddc", "--screenshot", out.to_str().unwrap(), "--view", "all"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
+        let argv: Vec<String> = [
+            "ddc-app",
+            "--file",
+            "m.ddc",
+            "--screenshot",
+            out.to_str().unwrap(),
+            "--view",
+            "all",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
         let fa = crate::headless_file::parse(&argv).unwrap().unwrap();
         assert_eq!(fa.size, SIZE);
         let loaded = Loaded {
@@ -894,16 +1081,26 @@ mod tests {
         };
         let v = render(loaded, &fa, &rs, "test".into()).unwrap();
         assert!(v["section"]["name"].is_string(), "{v}");
-        let pngs: Vec<&str> = v["png"].as_array().unwrap().iter().map(|p| p.as_str().unwrap()).collect();
+        let pngs: Vec<&str> = v["png"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p.as_str().unwrap())
+            .collect();
         assert_eq!(pngs.len(), 3, "{v}");
         for p in pngs {
-            let mut r = png::Decoder::new(std::fs::File::open(p).unwrap()).read_info().unwrap();
+            let mut r = png::Decoder::new(std::fs::File::open(p).unwrap())
+                .read_info()
+                .unwrap();
             let mut buf = vec![0; r.output_buffer_size()];
             let info = r.next_frame(&mut buf).unwrap();
             assert_eq!((info.width, info.height), SIZE, "{p}");
             assert_eq!(info.color_type, png::ColorType::Rgba, "{p}");
             let spread = luma_spread(&buf[..info.buffer_size()]);
-            assert!(spread > 6.0, "{p} looks blank: luminance spread {spread:.2}");
+            assert!(
+                spread > 6.0,
+                "{p} looks blank: luminance spread {spread:.2}"
+            );
         }
         // DDC_KEEP_SHOTS keeps the images for a look
         if std::env::var_os("DDC_KEEP_SHOTS").is_none() {
@@ -915,8 +1112,13 @@ mod tests {
     /// graphics adapter).
     #[test]
     fn tree_shots_for_the_owner() {
-        let Some(dir) = std::env::var_os("DDC_TREE_SHOTS").map(PathBuf::from) else { return };
-        let Some(rs) = crate::gfx::candidates(None, false).into_iter().find_map(|p| shot::render_state(p).ok()) else {
+        let Some(dir) = std::env::var_os("DDC_TREE_SHOTS").map(PathBuf::from) else {
+            return;
+        };
+        let Some(rs) = crate::gfx::candidates(None, false)
+            .into_iter()
+            .find_map(|p| shot::render_state(p).ok())
+        else {
             return;
         };
         std::fs::create_dir_all(&dir).unwrap();
@@ -927,25 +1129,62 @@ mod tests {
             let fam = ed.model.load_library_family("Tree").unwrap();
             let specs: Vec<ddc_model::CompSpec> = places
                 .iter()
-                .map(|(t, x, y)| ddc_model::CompSpec::at(level, ed.model.comp_type_id(fam, t).unwrap().unwrap(), *x, *y))
+                .map(|(t, x, y)| {
+                    ddc_model::CompSpec::at(
+                        level,
+                        ed.model.comp_type_id(fam, t).unwrap().unwrap(),
+                        *x,
+                        *y,
+                    )
+                })
                 .collect();
             ed.model.add_components(&specs).unwrap();
             ed.reload().unwrap();
             let out = dir.join(format!("{name}.png"));
-            let argv: Vec<String> = ["ddc-app", "--file", "m.ddc", "--screenshot", out.to_str().unwrap(), "--view", "3d"]
-                .iter()
-                .map(|s| s.to_string())
-                .collect();
+            let argv: Vec<String> = [
+                "ddc-app",
+                "--file",
+                "m.ddc",
+                "--screenshot",
+                out.to_str().unwrap(),
+                "--view",
+                "3d",
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
             let fa = crate::headless_file::parse(&argv).unwrap().unwrap();
-            let loaded = Loaded { ed, drawings: crate::drawing::Drawings::new() };
+            let loaded = Loaded {
+                ed,
+                drawings: crate::drawing::Drawings::new(),
+            };
             let v = render(loaded, &fa, &rs, "test".into()).unwrap();
             assert!(out.exists(), "{v}");
         };
         for t in ["Oak A", "Spruce A", "Date Palm A"] {
             shoot(&t.to_lowercase().replace(' ', "_"), &[(t, 0.0, 0.0)]);
         }
-        let mix = ["Oak A", "Spruce A", "Birch A", "Linden B", "Fir A", "Maple A", "Willow A", "Poplar A", "Cypress A", "Elm B"];
-        let park: Vec<(&str, f64, f64)> = (0..200).map(|k| (mix[(k * 7 + k / 10) % mix.len()], (k % 20) as f64 * 7.0, (k / 20) as f64 * 7.0)).collect();
+        let mix = [
+            "Oak A",
+            "Spruce A",
+            "Birch A",
+            "Linden B",
+            "Fir A",
+            "Maple A",
+            "Willow A",
+            "Poplar A",
+            "Cypress A",
+            "Elm B",
+        ];
+        let park: Vec<(&str, f64, f64)> = (0..200)
+            .map(|k| {
+                (
+                    mix[(k * 7 + k / 10) % mix.len()],
+                    (k % 20) as f64 * 7.0,
+                    (k / 20) as f64 * 7.0,
+                )
+            })
+            .collect();
         shoot("park_200", &park);
     }
 }

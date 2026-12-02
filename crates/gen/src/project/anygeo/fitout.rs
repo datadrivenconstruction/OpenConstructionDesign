@@ -37,7 +37,10 @@ impl Frame {
         (dot(p, self.u), dot(p, self.v))
     }
     fn plan(&self, q: P) -> P {
-        (self.u.0 * q.0 + self.v.0 * q.1, self.u.1 * q.0 + self.v.1 * q.1)
+        (
+            self.u.0 * q.0 + self.v.0 * q.1,
+            self.u.1 * q.0 + self.v.1 * q.1,
+        )
     }
     fn angle(&self) -> f64 {
         self.u.1.atan2(self.u.0)
@@ -79,18 +82,37 @@ fn ccw(mut r: Vec<P>) -> Vec<P> {
 /// lies against a wall carried out to the wall's centre line.
 fn rect(l: &GLayout, ring: &[P]) -> Option<[f64; 4]> {
     let half = WallRole::Exterior.thickness() / 2.0;
-    let face = largest(offset::inset(&Region { outer: ccw(ring.to_vec()), holes: vec![] }, half))?;
+    let face = largest(offset::inset(
+        &Region {
+            outer: ccw(ring.to_vec()),
+            holes: vec![],
+        },
+        half,
+    ))?;
     let u = usable_rect(&face.outer, (1.0, 0.0), rule("grid.min_usable"))?;
     let mut r = [u.lo.0, u.lo.1, u.lo.0 + u.w, u.lo.1 + u.h];
     // side k: (index into r, horizontal wall, outward sign)
-    for (k, horiz, out) in [(1, true, -1.0), (2, false, 1.0), (3, true, 1.0), (0, false, -1.0)] {
+    for (k, horiz, out) in [
+        (1, true, -1.0),
+        (2, false, 1.0),
+        (3, true, 1.0),
+        (0, false, -1.0),
+    ] {
         let (lo, hi) = if horiz { (r[0], r[2]) } else { (r[1], r[3]) };
-        let line = |w: &crate::GWall| if horiz { (w.a.1, w.b.1, w.a.0, w.b.0) } else { (w.a.0, w.b.0, w.a.1, w.b.1) };
+        let line = |w: &crate::GWall| {
+            if horiz {
+                (w.a.1, w.b.1, w.a.0, w.b.0)
+            } else {
+                (w.a.0, w.b.0, w.a.1, w.b.1)
+            }
+        };
         let at = l
             .walls
             .iter()
             .map(line)
-            .filter(|&(c0, c1, a, b)| (c0 - c1).abs() < ON && a.min(b) < hi - ON && a.max(b) > lo + ON)
+            .filter(|&(c0, c1, a, b)| {
+                (c0 - c1).abs() < ON && a.min(b) < hi - ON && a.max(b) > lo + ON
+            })
             .map(|(c0, ..)| c0)
             .filter(|&c| {
                 let gap = (c - r[k]) * out;
@@ -111,7 +133,9 @@ fn swings(l: &GLayout, ring: &[P], gap: f64) -> Vec<[f64; 4]> {
     let inside = |p: P| crate::check::inside(ring, p);
     let mut out = vec![];
     for o in l.openings.iter().filter(|o| o.door) {
-        let Some(w) = l.walls.get(o.wall) else { continue };
+        let Some(w) = l.walls.get(o.wall) else {
+            continue;
+        };
         let d = unit((w.b.0 - w.a.0, w.b.1 - w.a.1));
         let at = |s: f64| (w.a.0 + d.0 * s, w.a.1 + d.1 * s);
         let (p0, p1) = (at(o.along - gap), at(o.along + o.width + gap));
@@ -124,7 +148,12 @@ fn swings(l: &GLayout, ring: &[P], gap: f64) -> Vec<[f64; 4]> {
         if !inside((mid.0 + nv.0 * 0.5 * deep, mid.1 + nv.1 * 0.5 * deep)) {
             nv = (-nv.0, -nv.1);
         }
-        let q = [p0, p1, (p1.0 + nv.0 * deep, p1.1 + nv.1 * deep), (p0.0 + nv.0 * deep, p0.1 + nv.1 * deep)];
+        let q = [
+            p0,
+            p1,
+            (p1.0 + nv.0 * deep, p1.1 + nv.1 * deep),
+            (p0.0 + nv.0 * deep, p0.1 + nv.1 * deep),
+        ];
         let xs = q.iter().map(|p| p.0);
         let ys = q.iter().map(|p| p.1);
         out.push([
@@ -139,7 +168,11 @@ fn swings(l: &GLayout, ring: &[P], gap: f64) -> Vec<[f64; 4]> {
 
 /// Furnishes every room people use on every storey of a plate project in its grid frame.
 /// Returns how many of those rooms took a fit-out without an unmet need, of how many.
-pub(super) fn fit_out(spec: &ProjectSpec, g: &Grid, p: &mut GProject) -> Result<(usize, usize), GenError> {
+pub(super) fn fit_out(
+    spec: &ProjectSpec,
+    g: &Grid,
+    p: &mut GProject,
+) -> Result<(usize, usize), GenError> {
     let rules: std::sync::Arc<Rules> = rules_for(spec.furnish.as_ref())
         .map_err(|e| GenError::Infeasible(format!("fit-out rules: {}", e.join("; "))))?;
     let (mut done, mut all) = (0, 0);
@@ -149,7 +182,11 @@ pub(super) fn fit_out(spec: &ProjectSpec, g: &Grid, p: &mut GProject) -> Result<
         let mut fixtures: Vec<GFixture> = l
             .fixtures
             .iter()
-            .filter(|x| !l.rooms.iter().any(|r| crate::check::inside(&r.polygon, x.at)))
+            .filter(|x| {
+                !l.rooms
+                    .iter()
+                    .any(|r| crate::check::inside(&r.polygon, x.at))
+            })
             .cloned()
             .collect();
         let mut fits: Vec<RoomFit> = vec![];
@@ -158,7 +195,10 @@ pub(super) fn fit_out(spec: &ProjectSpec, g: &Grid, p: &mut GProject) -> Result<
                 continue;
             }
             all += 1;
-            let f = Frame::new(g.form.axis_at(crate::project::footprint::centroid(&gr.polygon)));
+            let f = Frame::new(
+                g.form
+                    .axis_at(crate::project::footprint::centroid(&gr.polygon)),
+            );
             let tl = turned(l, f);
             let ring = &tl.rooms[i].polygon;
             let Some(r) = rect(&tl, ring) else { continue };
@@ -170,11 +210,22 @@ pub(super) fn fit_out(spec: &ProjectSpec, g: &Grid, p: &mut GProject) -> Result<
                 tags: spec.room_tags.of(pr.kind, &gr.name),
                 keep: swings(&tl, ring, rules.door_gap),
             };
-            let (fx, fit) = furnish(&tl, std::slice::from_ref(&room), s.height, (spec.typology, spec.traits.one_household), &rules, &mut Default::default());
+            let (fx, fit) = furnish(
+                &tl,
+                std::slice::from_ref(&room),
+                s.height,
+                (spec.typology, spec.traits.one_household),
+                &rules,
+                &mut Default::default(),
+            );
             if fixtures.len() + fx.len() > slots::FIXTURES_MAX as usize {
                 continue;
             }
-            fixtures.extend(fx.into_iter().map(|x| GFixture { at: f.plan(x.at), rotation: x.rotation + f.angle(), ..x }));
+            fixtures.extend(fx.into_iter().map(|x| GFixture {
+                at: f.plan(x.at),
+                rotation: x.rotation + f.angle(),
+                ..x
+            }));
             for mut ft in fit {
                 ft.room = i;
                 ft.stack = ft.stack.map(|q| f.plan(q));

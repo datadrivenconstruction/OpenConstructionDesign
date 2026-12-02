@@ -86,7 +86,10 @@ pub fn fit_room_label(
     let (iw, ih) = (box_w - 2.0 * m.pad, box_h - 2.0 * m.pad);
     let dot = box_w.min(box_h) >= m.dot_min;
     if iw <= 0.0 || ih < m.title_h {
-        return Fit { dot, ..Fit::default() };
+        return Fit {
+            dot,
+            ..Fit::default()
+        };
     }
     let (number, name) = (number.trim(), name.trim());
     let full = format!("{number} {name}").trim().to_string();
@@ -96,13 +99,19 @@ pub fn fit_room_label(
         elide(name, iw, measure).or_else(|| elide(number, iw, measure))
     };
     let Some(title) = title else {
-        return Fit { dot, ..Fit::default() };
+        return Fit {
+            dot,
+            ..Fit::default()
+        };
     };
-    let area = (ih >= m.title_h + m.gap + m.area_h
-        && !area.is_empty()
-        && measure(area, Face::Area) <= iw)
-        .then(|| area.to_string());
-    Fit { title: Some(title), area, dot: false }
+    let area =
+        (ih >= m.title_h + m.gap + m.area_h && !area.is_empty() && measure(area, Face::Area) <= iw)
+            .then(|| area.to_string());
+    Fit {
+        title: Some(title),
+        area,
+        dot: false,
+    }
 }
 
 /// Axis-aligned box (w, h in model units) around `c` that lies inside the room
@@ -134,10 +143,12 @@ pub fn inscribed_box(c: V2, rings: &[Vec<V2>]) -> (f64, f64) {
         return (0.0, 0.0);
     };
     let ok = |hw: f64, hh: f64| {
-        [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].iter().all(|(sx, sy)| {
-            let p = v2(c.x + sx * hw, c.y + sy * hh);
-            inside(p, outer) && !holes.iter().any(|h| inside(p, h))
-        })
+        [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+            .iter()
+            .all(|(sx, sy)| {
+                let p = v2(c.x + sx * hw, c.y + sy * hh);
+                inside(p, outer) && !holes.iter().any(|h| inside(p, h))
+            })
     };
     for _ in 0..14 {
         if ok(hw, hh) {
@@ -165,9 +176,15 @@ impl<'a> RoomIndex<'a> {
             .iter()
             .map(|r| {
                 let o = r.rings.first().map(|v| v.as_slice()).unwrap_or(&[]);
-                o.iter().fold((v2(f64::MAX, f64::MAX), v2(f64::MIN, f64::MIN)), |(lo, hi), q| {
-                    (v2(lo.x.min(q.x), lo.y.min(q.y)), v2(hi.x.max(q.x), hi.y.max(q.y)))
-                })
+                o.iter().fold(
+                    (v2(f64::MAX, f64::MAX), v2(f64::MIN, f64::MIN)),
+                    |(lo, hi), q| {
+                        (
+                            v2(lo.x.min(q.x), lo.y.min(q.y)),
+                            v2(hi.x.max(q.x), hi.y.max(q.y)),
+                        )
+                    },
+                )
             })
             .collect();
         let ext: Vec<f64> = boxes
@@ -175,8 +192,12 @@ impl<'a> RoomIndex<'a> {
             .filter(|(lo, hi)| hi.x >= lo.x)
             .map(|(lo, hi)| (hi.x - lo.x).max(hi.y - lo.y))
             .collect();
-        let cell = if ext.is_empty() { 1.0 } else { ext.iter().sum::<f64>() / ext.len() as f64 }
-            .max(0.5);
+        let cell = if ext.is_empty() {
+            1.0
+        } else {
+            ext.iter().sum::<f64>() / ext.len() as f64
+        }
+        .max(0.5);
         let mut grid: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
         let mut big = vec![];
         for (i, (lo, hi)) in boxes.iter().enumerate() {
@@ -195,12 +216,21 @@ impl<'a> RoomIndex<'a> {
                 }
             }
         }
-        Self { rooms, cell, grid, big, tests: std::cell::Cell::new(0) }
+        Self {
+            rooms,
+            cell,
+            grid,
+            big,
+            tests: std::cell::Cell::new(0),
+        }
     }
 
     /// Id of the first (lowest index) room whose contour contains `p`.
     pub fn pick(&self, p: V2) -> Option<i64> {
-        let key = ((p.x / self.cell).floor() as i64, (p.y / self.cell).floor() as i64);
+        let key = (
+            (p.x / self.cell).floor() as i64,
+            (p.y / self.cell).floor() as i64,
+        );
         let near = self.grid.get(&key).map(|v| v.as_slice()).unwrap_or(&[]);
         near.iter()
             .chain(self.big.iter())
@@ -251,7 +281,9 @@ pub fn build_layout(
     let mut out = Vec::with_capacity(centres.len());
     for &(c0, area) in centres {
         let Some(id) = idx.pick(c0) else { continue };
-        let Some(r) = rooms.iter().find(|r| r.id == id) else { continue };
+        let Some(r) = rooms.iter().find(|r| r.id == id) else {
+            continue;
+        };
         let (w, h) = inscribed_box(c0, &r.rings);
         let area_s = area_text(area);
         let fit = fit_room_label(
@@ -266,9 +298,18 @@ pub fn build_layout(
         if fit.is_empty() {
             continue;
         }
-        let tw = fit.title.as_deref().map_or(0.0, |t| measure(t, Face::Title));
+        let tw = fit
+            .title
+            .as_deref()
+            .map_or(0.0, |t| measure(t, Face::Title));
         let aw = fit.area.as_deref().map_or(0.0, |t| measure(t, Face::Area));
-        out.push(LabelEntry { id, c0, fit, title_w: tw, area_w: aw });
+        out.push(LabelEntry {
+            id,
+            c0,
+            fit,
+            title_w: tw,
+            area_w: aw,
+        });
     }
     out
 }
@@ -309,7 +350,13 @@ impl LayoutCache {
 mod tests {
     use super::*;
 
-    const M: Metrics = Metrics { title_h: 14.0, area_h: 12.0, gap: 4.0, pad: 3.0, dot_min: 8.0 };
+    const M: Metrics = Metrics {
+        title_h: 14.0,
+        area_h: 12.0,
+        gap: 4.0,
+        pad: 3.0,
+        dot_min: 8.0,
+    };
 
     // 6 px per character, whatever the face
     fn mw(s: &str, _f: Face) -> f32 {
@@ -408,7 +455,10 @@ mod tests {
         assert!(w > 0.0 && w / 2.0 + h / 2.0 <= 5.0 + 1e-9, "{w} {h}");
         // a hole at the centre leaves no box
         let hole = sq(-1.0, -1.0, 2.0, 2.0);
-        assert_eq!(inscribed_box(v2(0.0, 0.0), &[sq(-5.0, -5.0, 10.0, 10.0), hole]), (0.0, 0.0));
+        assert_eq!(
+            inscribed_box(v2(0.0, 0.0), &[sq(-5.0, -5.0, 10.0, 10.0), hole]),
+            (0.0, 0.0)
+        );
     }
 
     fn item(id: i64, x: f64, y: f64, w: f64, h: f64) -> RoomItem {
@@ -422,9 +472,12 @@ mod tests {
 
     fn row(n: usize) -> (Vec<RoomItem>, Vec<(V2, f64)>) {
         // ids of one digit count: a longer tag text costs more measures, not more rooms
-        let rooms: Vec<RoomItem> =
-            (0..n).map(|i| item(i as i64 + 10_000, i as f64 * 6.0, 0.0, 5.0, 4.0)).collect();
-        let cs = (0..n).map(|i| (v2(i as f64 * 6.0 + 2.5, 2.0), 20.0)).collect();
+        let rooms: Vec<RoomItem> = (0..n)
+            .map(|i| item(i as i64 + 10_000, i as f64 * 6.0, 0.0, 5.0, 4.0))
+            .collect();
+        let cs = (0..n)
+            .map(|i| (v2(i as f64 * 6.0 + 2.5, 2.0), 20.0))
+            .collect();
         (rooms, cs)
     }
 
@@ -465,9 +518,22 @@ mod tests {
     #[test]
     fn cache_hits_and_misses_on_revision_and_zoom_bucket() {
         let mut c = LayoutCache::default();
-        let key = |rev: u64, b: i32| LayoutKey { model: (1, 0, rev, 0), bucket: b, fmt: "m2".into() };
+        let key = |rev: u64, b: i32| LayoutKey {
+            model: (1, 0, rev, 0),
+            bucket: b,
+            fmt: "m2".into(),
+        };
         let mut built = 0;
-        for (rev, b) in [(1, 5), (1, 5), (1, 5), (2, 5), (2, 5), (2, 6), (2, 6), (1, 5)] {
+        for (rev, b) in [
+            (1, 5),
+            (1, 5),
+            (1, 5),
+            (2, 5),
+            (2, 5),
+            (2, 6),
+            (2, 6),
+            (1, 5),
+        ] {
             c.get(key(rev, b), || {
                 built += 1;
                 vec![]
@@ -480,7 +546,11 @@ mod tests {
     #[test]
     fn cache_misses_on_area_format_change() {
         let mut c = LayoutCache::default();
-        let k = |f: &str| LayoutKey { model: (1, 0, 1, 0), bucket: 0, fmt: f.into() };
+        let k = |f: &str| LayoutKey {
+            model: (1, 0, 1, 0),
+            bucket: 0,
+            fmt: f.into(),
+        };
         c.get(k("a"), Vec::new);
         c.get(k("b"), Vec::new);
         c.get(k("b"), Vec::new);
@@ -489,9 +559,13 @@ mod tests {
 
     #[test]
     fn cyrillic_name_elides_without_breaking_chars() {
-        let name = "\u{41a}\u{43e}\u{43d}\u{444}\u{435}\u{440}\u{435}\u{43d}\u{446}-\u{437}\u{430}\u{43b}";
+        let name =
+            "\u{41a}\u{43e}\u{43d}\u{444}\u{435}\u{440}\u{435}\u{43d}\u{446}-\u{437}\u{430}\u{43b}";
         let f = fit("", name, "", 60.0, 30.0);
         let t = f.title.unwrap();
-        assert!(t.ends_with('\u{2026}') && mw(&t, Face::Title) <= 54.0, "{t}");
+        assert!(
+            t.ends_with('\u{2026}') && mw(&t, Face::Title) <= 54.0,
+            "{t}"
+        );
     }
 }

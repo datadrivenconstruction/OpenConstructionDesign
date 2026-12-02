@@ -61,8 +61,11 @@ fn step_row(ui: &mut egui::Ui, th: &Theme, mark: Mark, text: &str) {
             }
             Mark::Pending => {
                 let r = side / 2.0 - 2.0;
-                ui.painter()
-                    .circle_stroke(c, r, egui::Stroke::new(stroke::HAIRLINE, s.border_control));
+                ui.painter().circle_stroke(
+                    c,
+                    r,
+                    egui::Stroke::new(stroke::HAIRLINE, s.border_control),
+                );
             }
         }
         let (role, col) = match mark {
@@ -220,7 +223,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                         }
                         ui.add_space(space::SM);
                         ui.horizontal(|ui| {
-                            if cur == 2 && Button::primary(&xlsx_btn).small().show(ui, &th).clicked() {
+                            if cur == 2
+                                && Button::primary(&xlsx_btn).small().show(ui, &th).clicked()
+                            {
                                 xlsx = true;
                             }
                             ui.with_layout(
@@ -274,10 +279,16 @@ mod tests {
         assert_eq!(c.current(), Some(Step::SelectWall));
         assert!(!c.observe(seen(true, 5, false)));
         assert_eq!(c.current(), Some(Step::ChangeProperty));
-        assert!(!c.observe(seen(true, 5, false)), "same revision: no change yet");
+        assert!(
+            !c.observe(seen(true, 5, false)),
+            "same revision: no change yet"
+        );
         assert!(!c.observe(seen(true, 6, false)));
         assert_eq!(c.current(), Some(Step::XlsxRoundTrip));
-        assert!(!c.observe(seen(true, 6, false)), "XLSX step needs the Apply");
+        assert!(
+            !c.observe(seen(true, 6, false)),
+            "XLSX step needs the Apply"
+        );
         assert!(c.observe(seen(true, 7, true)));
         assert_eq!(c.current(), None);
         assert_eq!(c.step, STEPS.len());
@@ -289,9 +300,16 @@ mod tests {
         let bar = crate::shell::status_bar::BAR_H;
         let p = anchor(screen, bar);
         // the card grows upward from `p`, so its bottom edge must sit above the bar
-        assert!(p.y <= screen.bottom() - bar, "card bottom {} overlaps bar", p.y);
+        assert!(
+            p.y <= screen.bottom() - bar,
+            "card bottom {} overlaps bar",
+            p.y
+        );
         // and clears the view chips (scale, Fit) at the canvas bottom-left
-        assert!(p.y <= screen.bottom() - bar - VIEW_CHIPS_H, "card covers the zoom chips");
+        assert!(
+            p.y <= screen.bottom() - bar - VIEW_CHIPS_H,
+            "card covers the zoom chips"
+        );
         assert!(p.x >= screen.left() + space::LG);
         assert!(CARD_W < screen.width());
     }
@@ -318,8 +336,19 @@ mod tests {
         for lang in ["en", "ru"] {
             let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../ui/data/i18n/");
             let t = std::fs::read_to_string(format!("{dir}{lang}/first_card.json")).unwrap();
-            for k in ["title", "step1", "step2", "step3", "spreadsheet", "skip", "done"] {
-                assert!(t.contains(&format!("\"first_card.card.{k}\"")), "{lang}: first_card.card.{k}");
+            for k in [
+                "title",
+                "step1",
+                "step2",
+                "step3",
+                "spreadsheet",
+                "skip",
+                "done",
+            ] {
+                assert!(
+                    t.contains(&format!("\"first_card.card.{k}\"")),
+                    "{lang}: first_card.card.{k}"
+                );
             }
         }
     }
@@ -332,7 +361,10 @@ mod tests {
         c.start();
         c.dismiss();
         assert_eq!(c.current(), None);
-        assert!(!c.observe(seen(true, 1, true)), "a dismissed card stays closed");
+        assert!(
+            !c.observe(seen(true, 1, true)),
+            "a dismissed card stays closed"
+        );
         // dismissal is stored in prefs and survives a restart
         p.first_card_done = true;
         let back = Prefs::parse(&p.text());

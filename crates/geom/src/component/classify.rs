@@ -36,7 +36,11 @@ pub fn parse_legacy(v: &str) -> Option<(String, String)> {
 pub fn type_codes(fam: &Family, res: &Resolved) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = vec![];
     let mut legacy = None;
-    for p in fam.params.iter().filter(|p| !p.instance && p.kind.is_text()) {
+    for p in fam
+        .params
+        .iter()
+        .filter(|p| !p.instance && p.kind.is_text())
+    {
         let Some(txt) = res.texts.get(&p.name).map(|t| t.trim()) else {
             continue;
         };
@@ -80,7 +84,10 @@ mod tests {
     #[test]
     fn standard_form_gives_one_code_per_system_sorted() {
         let d = fam("param Classification.Uniclass text type \"Pr_40\"\nparam Classification.DIN276 text type \"610\"\n");
-        assert_eq!(codes(&d), vec![pair("DIN276", "610"), pair("Uniclass", "Pr_40")]);
+        assert_eq!(
+            codes(&d),
+            vec![pair("DIN276", "610"), pair("Uniclass", "Pr_40")]
+        );
     }
 
     #[test]
@@ -98,7 +105,10 @@ mod tests {
         let d = fam("param Classification text type \"DIN276: 999\"\nparam Classification.DIN276 text type \"610\"\n");
         assert_eq!(codes(&d), vec![pair("DIN276", "610")]);
         let both = fam("param Classification text type \"Other: 1\"\nparam Classification.DIN276 text type \"610\"\n");
-        assert_eq!(codes(&both), vec![pair("DIN276", "610"), pair("Other", "1")]);
+        assert_eq!(
+            codes(&both),
+            vec![pair("DIN276", "610"), pair("Other", "1")]
+        );
     }
 
     #[test]

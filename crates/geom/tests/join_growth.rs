@@ -41,6 +41,9 @@ fn walls_slabs_join_stays_bounded() {
         prev = out.polys.len();
     }
     let el = t.elapsed();
-    assert!(worst <= base / 2, "a slab join added {worst} faces to {base}");
+    assert!(
+        worst <= base / 2,
+        "a slab join added {worst} faces to {base}"
+    );
     assert!(el.as_secs_f64() < 30.0, "24 slab joins took {el:?}");
 }

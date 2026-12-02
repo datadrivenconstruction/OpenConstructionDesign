@@ -221,7 +221,11 @@ fn contour_cache_follows_a_write_that_kept_the_revision() {
     e.model.add_topo_points(id, &[(12.0, 8.0, 6.0)]).unwrap();
     assert_eq!(e.revision, rev);
     refresh(&mut e);
-    assert_eq!(count(&e), n + 1, "a swap or undo to an equal revision rebuilds the cache");
+    assert_eq!(
+        count(&e),
+        n + 1,
+        "a swap or undo to an equal revision rebuilds the cache"
+    );
 }
 
 #[test]
@@ -368,7 +372,10 @@ fn contours_toggle_says_what_happened() {
     let mut e = ed();
     toggle_contours(&mut e);
     assert!(e.topo.hide_contours);
-    assert_eq!(e.status.as_deref(), Some(crate::tr("sketch_hints.contours_none", &[]).as_str()));
+    assert_eq!(
+        e.status.as_deref(),
+        Some(crate::tr("sketch_hints.contours_none", &[]).as_str())
+    );
     toggle_contours(&mut e);
     assert!(!e.topo.hide_contours);
 }

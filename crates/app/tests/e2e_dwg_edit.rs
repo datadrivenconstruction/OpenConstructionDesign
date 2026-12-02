@@ -442,14 +442,13 @@ impl Session {
         assert_eq!(ds.list.len(), 1, "drawing placed");
         assert_eq!(ds.list[0].rot, 0.0);
         let d = &ds.list[0];
-        let idx: Vec<usize> = d
-            .u
-            .lines
-            .iter()
-            .enumerate()
-            .filter(|(_, l)| l.layer == "S-GRID")
-            .map(|(i, _)| i)
-            .collect();
+        let idx: Vec<usize> =
+            d.u.lines
+                .iter()
+                .enumerate()
+                .filter(|(_, l)| l.layer == "S-GRID")
+                .map(|(i, _)| i)
+                .collect();
         assert!(idx.len() >= 4, "sample plan has grid lines");
         let grid = [idx[0], idx[1], idx[2], idx[3]];
         let orig = [
@@ -536,7 +535,10 @@ impl Session {
         });
         let got = seg(&self.ds.list[0], i);
         assert!(
-            same_seg(&got, &shifted(self.orig[0], SHIFT_X / self.ds.list[0].unit, 0.0)),
+            same_seg(
+                &got,
+                &shifted(self.orig[0], SHIFT_X / self.ds.list[0].unit, 0.0)
+            ),
             "moved in the session: {got:?}"
         );
     }
@@ -549,7 +551,10 @@ impl Session {
             ds.apply_xf(false, false);
         });
         let got = seg(&self.ds.list[0], i);
-        assert!(is_quarter_turn(&self.orig[1], &got), "rotated in the session: {got:?}");
+        assert!(
+            is_quarter_turn(&self.orig[1], &got),
+            "rotated in the session: {got:?}"
+        );
     }
 
     fn do_copy(&mut self) {
@@ -562,7 +567,10 @@ impl Session {
         });
         let d = &self.ds.list[0];
         assert_eq!(d.u.lines.len(), n + 1, "one copy");
-        assert!(same_seg(&seg(d, i), &self.orig[2]), "the source of a copy stays");
+        assert!(
+            same_seg(&seg(d, i), &self.orig[2]),
+            "the source of a copy stays"
+        );
         let got = seg(d, n);
         assert!(
             same_seg(&got, &shifted(self.orig[2], 0.0, SHIFT_Y / d.unit)),
@@ -604,7 +612,11 @@ fn move_rotate_copy_reach_reopened_dxf() {
     let mut s = Session::open();
     let src_grid = grid_lines(&s.src);
     let base_grid = grid_lines(&s.base);
-    assert_eq!(base_grid.len(), src_grid.len(), "untouched export keeps the grid");
+    assert_eq!(
+        base_grid.len(),
+        src_grid.len(),
+        "untouched export keeps the grid"
+    );
     s.do_move();
     s.do_rotate();
     s.do_copy();
@@ -653,9 +665,17 @@ fn delete_then_undo_roundtrip() {
 
     s.undo();
     assert!(snap(&s.ds) == s.start, "undo returns the drawing");
-    assert_eq!(keys(&s.export(), &pen_full), before, "undo returns the file content");
+    assert_eq!(
+        keys(&s.export(), &pen_full),
+        before,
+        "undo returns the file content"
+    );
     s.redo();
-    assert_eq!(keys(&s.export(), &pen_full), after_keys, "redo deletes again");
+    assert_eq!(
+        keys(&s.export(), &pen_full),
+        after_keys,
+        "redo deletes again"
+    );
     assert!(!has(&grid_lines(&s.export()), &gone));
     s.undo();
     assert_eq!(keys(&s.export(), &pen_full), before);
@@ -675,7 +695,11 @@ fn layers_and_blocks_survive_export() {
 
     // every INSERT of the file, attribute values and flags included, as read
     let want = insert_keys(&s.src);
-    assert!(want.len() >= 5, "doors, windows and the tagged block: {}", want.len());
+    assert!(
+        want.len() >= 5,
+        "doors, windows and the tagged block: {}",
+        want.len()
+    );
     assert_eq!(insert_keys(&out), want, "INSERTs after the edits");
     let tagged = out
         .entities
@@ -692,7 +716,11 @@ fn layers_and_blocks_survive_export() {
         .collect();
     assert_eq!(
         values,
-        vec![("NO", "101", 0), ("NAME", "Office 2", 0), ("HIDDEN", "x", 1)]
+        vec![
+            ("NO", "101", 0),
+            ("NAME", "Office 2", 0),
+            ("HIDDEN", "x", 1)
+        ]
     );
 }
 
@@ -716,7 +744,10 @@ fn untouched_entities_equal_after_edit() {
     }
     // everything else is in the edited file exactly once more
     for k in &untouched {
-        assert!(remove_one(&mut rest, k), "untouched entity changed or lost: {k}");
+        assert!(
+            remove_one(&mut rest, k),
+            "untouched entity changed or lost: {k}"
+        );
     }
     // what remains is the moved, the rotated and the copied line, with their pens
     let ux = s.ds.list[0].unit;
@@ -743,13 +774,21 @@ fn undo_all_export_equals_source() {
     s.do_delete();
     let edited = snap(&s.ds);
     let edited_keys = keys(&s.export(), &pen_full);
-    assert_ne!(edited_keys, keys(&s.base, &pen_full), "the edits are in the file");
+    assert_ne!(
+        edited_keys,
+        keys(&s.base, &pen_full),
+        "the edits are in the file"
+    );
 
     s.undo_all();
     assert!(snap(&s.ds) == s.start, "undo all returns the drawing");
     assert!(!s.ed.can_undo());
     let out = s.export();
-    assert_eq!(keys(&out, &pen_full), keys(&s.base, &pen_full), "same entity set as untouched");
+    assert_eq!(
+        keys(&out, &pen_full),
+        keys(&s.base, &pen_full),
+        "same entity set as untouched"
+    );
     assert_eq!(
         core_keys(&out),
         core_keys(&s.src),
@@ -760,7 +799,11 @@ fn undo_all_export_equals_source() {
     check_layers(&s.src, &out, "undone");
     check_blocks(&s.src, &out, "undone");
     e2e_common::assert_clean(&s.ed.model, "after undo all");
-    e2e_common::assert_same(&e2e_common::dump(&s.ed.model), &model_start, "model untouched");
+    e2e_common::assert_same(
+        &e2e_common::dump(&s.ed.model),
+        &model_start,
+        "model untouched",
+    );
 
     // redo all brings the edits back, byte for byte
     let mut guard = 0;

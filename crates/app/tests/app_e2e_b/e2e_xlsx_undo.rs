@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use calamine::{open_workbook, Data, Reader, Xlsx};
-use ddc_app::editor::{Editor, XlsxLink, OpFn};
+use ddc_app::editor::{Editor, OpFn, XlsxLink};
 use ddc_app::elem::sheets::families;
 use ddc_app::shell::xlsx_links;
 use ddc_app::shell::xlsx_win::XlsxPreview;
@@ -78,14 +78,37 @@ fn scene() -> Fx {
     let w: Vec<i64> = corners
         .iter()
         .map(|&(a, b)| {
-            m.add_wall(&WallSpec { a, b, level: l, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
-                .unwrap()
+            m.add_wall(&WallSpec {
+                a,
+                b,
+                level: l,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: wt,
+                offset0: None,
+            })
+            .unwrap()
         })
         .collect();
-    m.add_opening(w[1], &OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() })
-        .unwrap();
-    m.add_room(&RoomSpec { level: l, name: "Kitchen".into(), number: "101".into(), point: (3.0, 2.0), height: 2.7 })
-        .unwrap();
+    m.add_opening(
+        w[1],
+        &OpeningSpec {
+            along: 1.0,
+            width: 0.9,
+            sill: 0.0,
+            height: 2.1,
+            kind: "door".into(),
+        },
+    )
+    .unwrap();
+    m.add_room(&RoomSpec {
+        level: l,
+        name: "Kitchen".into(),
+        number: "101".into(),
+        point: (3.0, 2.0),
+        height: 2.7,
+    })
+    .unwrap();
     m.add_params(&[ParamSpec {
         name: MARK.into(),
         ptype: ParamType::Text,
@@ -106,7 +129,10 @@ fn scene() -> Fx {
         .unwrap();
     }
     m.set_param_lock(&[("wall", w[0], MARK)]).unwrap();
-    let mtypes = [m.add_catalog_member_type("R 400x400").unwrap(), m.add_catalog_member_type("IPE 200").unwrap()];
+    let mtypes = [
+        m.add_catalog_member_type("R 400x400").unwrap(),
+        m.add_catalog_member_type("IPE 200").unwrap(),
+    ];
     let cols: Vec<i64> = (0..2)
         .map(|i| {
             m.add_column(&ColumnSpec {
@@ -131,11 +157,25 @@ fn scene() -> Fx {
         )
         .unwrap();
     m.sql()
-        .execute("INSERT INTO ext_ref(source,guid,kind,ref) VALUES (?1,'G-d','wall',?2)", rusqlite::params![SRC, w[3]])
+        .execute(
+            "INSERT INTO ext_ref(source,guid,kind,ref) VALUES (?1,'G-d','wall',?2)",
+            rusqlite::params![SRC, w[3]],
+        )
         .unwrap();
-    assert_eq!(m.pending_links(SRC).unwrap().len(), 1, "fixture: one pending link");
+    assert_eq!(
+        m.pending_links(SRC).unwrap().len(),
+        1,
+        "fixture: one pending link"
+    );
     ed.reload().unwrap();
-    Fx { ed, a: w[0], c: w[2], d: w[3], cols, mtypes }
+    Fx {
+        ed,
+        a: w[0],
+        c: w[2],
+        d: w[3],
+        cols,
+        mtypes,
+    }
 }
 
 // ---------------------------------------------------------------- books
@@ -178,17 +218,34 @@ fn set_by_id(g: &mut Grid, id: i64, header: &str, v: Data) {
 
 /// A new id-less wall row: the geometry columns of the row of `like`, moved `dx` along x.
 fn add_wall_row(g: &mut Grid, like: i64, dx: f64) {
-    const KEEP: [&str; 8] =
-        ["level", "type", "ax [m]", "ay [m]", "bx [m]", "by [m]", "base_offset [m]", "height [m]"];
+    const KEEP: [&str; 8] = [
+        "level",
+        "type",
+        "ax [m]",
+        "ay [m]",
+        "bx [m]",
+        "by [m]",
+        "base_offset [m]",
+        "height [m]",
+    ];
     let src = g[row_of(g, like)].clone();
     let heads: Vec<String> = g[0].iter().map(|d| d.to_string()).collect();
     let mut row: Vec<Data> = heads
         .iter()
         .enumerate()
-        .map(|(i, h)| if KEEP.contains(&h.as_str()) { src.get(i).cloned().unwrap_or(Data::Empty) } else { Data::Empty })
+        .map(|(i, h)| {
+            if KEEP.contains(&h.as_str()) {
+                src.get(i).cloned().unwrap_or(Data::Empty)
+            } else {
+                Data::Empty
+            }
+        })
         .collect();
     for h in ["ax [m]", "bx [m]"] {
-        let i = heads.iter().position(|x| x == h).unwrap_or_else(|| panic!("no column {h}"));
+        let i = heads
+            .iter()
+            .position(|x| x == h)
+            .unwrap_or_else(|| panic!("no column {h}"));
         let v = match &row[i] {
             Data::Float(x) => *x,
             Data::Int(x) => *x as f64,
@@ -204,7 +261,12 @@ fn edit_book(src: &Path, dst: &Path, f: impl Fn(&str, &mut Grid)) {
     let mut wb: Xlsx<_> = open_workbook(src).unwrap();
     let mut out = Workbook::new();
     for name in wb.sheet_names() {
-        let mut grid: Grid = wb.worksheet_range(&name).unwrap().rows().map(|r| r.to_vec()).collect();
+        let mut grid: Grid = wb
+            .worksheet_range(&name)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect();
         f(&name, &mut grid);
         let ws = out.add_worksheet();
         ws.set_name(&name).unwrap();
@@ -236,8 +298,15 @@ fn book(fx: &Fx, tag: &str, f: impl Fn(&str, &mut Grid)) -> PathBuf {
 /// Header of the member type column of the Columns sheet.
 fn column_type_head() -> String {
     let fams = families();
-    let sheet = fams.iter().find(|s| s.sheet == "Columns").expect("Columns family sheet");
-    let c = sheet.cols.iter().find(|c| matches!(c.dim, FamDim::Type(_))).expect("Columns type column");
+    let sheet = fams
+        .iter()
+        .find(|s| s.sheet == "Columns")
+        .expect("Columns family sheet");
+    let c = sheet
+        .cols
+        .iter()
+        .find(|c| matches!(c.dim, FamDim::Type(_)))
+        .expect("Columns type column");
     c.header(Units::Metric)
 }
 
@@ -263,16 +332,29 @@ fn apply(ed: &mut Editor, pv: &XlsxPreview) {
         .iter()
         .filter(|c| c.kind() == "added")
         .map(|c| {
-            let fp = rep.fingerprints.get(&(c.sheet.clone(), c.row)).cloned().unwrap_or_default();
+            let fp = rep
+                .fingerprints
+                .get(&(c.sheet.clone(), c.row))
+                .cloned()
+                .unwrap_or_default();
             (c.sheet.clone(), c.row, fp)
         })
         .collect();
-    let link = (!rows.is_empty()).then(|| Arc::new(XlsxLink { book: pv.path.clone(), rows }));
-    ed.apply_xlsx_linked(rep.batch(), rep.props.clone(), "xs3", link).unwrap();
+    let link = (!rows.is_empty()).then(|| {
+        Arc::new(XlsxLink {
+            book: pv.path.clone(),
+            rows,
+        })
+    });
+    ed.apply_xlsx_linked(rep.batch(), rep.props.clone(), "xs3", link)
+        .unwrap();
 }
 
 fn made(ed: &Editor, book: &Path) -> usize {
-    xlsx_links::load(&ed.model, book).values().map(Vec::len).sum()
+    xlsx_links::load(&ed.model, book)
+        .values()
+        .map(Vec::len)
+        .sum()
 }
 
 /// Apply, Undo, Redo, Undo of `book`, with the totality and next-sync checks at each point.
@@ -280,25 +362,53 @@ fn cycle(ed: &mut Editor, book: &Path) {
     let s0 = state(&ed.model, true);
     let pv = preview(ed, book);
     let want = pv.report.counts();
-    assert!(want.added > 0, "the book creates rows: {:?}", pv.report.changes);
+    assert!(
+        want.added > 0,
+        "the book creates rows: {:?}",
+        pv.report.changes
+    );
     assert_same(&state(&ed.model, true), &s0, "the preview writes nothing");
 
     apply(ed, &pv);
     let s1 = state(&ed.model, false);
     assert_ne!(s1, state_data(&s0), "the Apply changed nothing");
-    assert_eq!(made(ed, book), want.added, "every created row is remembered");
-    assert_eq!(sync(ed, book).report.counts().added, 0, "after Apply: created rows are not offered again");
+    assert_eq!(
+        made(ed, book),
+        want.added,
+        "every created row is remembered"
+    );
+    assert_eq!(
+        sync(ed, book).report.counts().added,
+        0,
+        "after Apply: created rows are not offered again"
+    );
 
     ed.undo();
     assert_same(&state(&ed.model, true), &s0, "undo of the Apply");
     assert_eq!(made(ed, book), 0, "undo forgets the created rows");
-    assert_eq!(sync(ed, book).report.counts(), want, "after undo: the next sync offers what the first did");
-    assert_same(&state(&ed.model, true), &s0, "a sync after undo writes nothing");
+    assert_eq!(
+        sync(ed, book).report.counts(),
+        want,
+        "after undo: the next sync offers what the first did"
+    );
+    assert_same(
+        &state(&ed.model, true),
+        &s0,
+        "a sync after undo writes nothing",
+    );
 
     ed.redo();
     assert_same(&state(&ed.model, false), &s1, "redo of the Apply");
-    assert_eq!(made(ed, book), want.added, "redo remembers the created rows again");
-    assert_eq!(sync(ed, book).report.counts().added, 0, "after redo: created rows are not offered again");
+    assert_eq!(
+        made(ed, book),
+        want.added,
+        "redo remembers the created rows again"
+    );
+    assert_eq!(
+        sync(ed, book).report.counts().added,
+        0,
+        "after redo: created rows are not offered again"
+    );
 
     ed.undo();
     assert_same(&state(&ed.model, true), &s0, "redo + undo of the Apply");
@@ -333,21 +443,42 @@ fn xlsx_undo_restores_every_table() {
     let pv = preview(&mut fx.ed, &p);
     let n = pv.report.counts();
     assert_eq!((n.added, n.deleted), (1, 1), "{:?}", pv.report.changes);
-    assert!(!pv.report.props.is_empty(), "the family type change is a family sheet edit");
     assert!(
-        pv.report.ignored.iter().any(|i| i.column == MARK && i.reason.contains("locked")),
+        !pv.report.props.is_empty(),
+        "the family type change is a family sheet edit"
+    );
+    assert!(
+        pv.report
+            .ignored
+            .iter()
+            .any(|i| i.column == MARK && i.reason.contains("locked")),
         "{:?}",
         pv.report.ignored
     );
 
     cycle(&mut fx.ed, &p);
     let m = &fx.ed.model;
-    assert_eq!(int(m, &format!("SELECT count(*) FROM wall WHERE id={d}")), 1, "the deleted wall is back");
-    assert_eq!(m.pending_links(SRC).unwrap().len(), 1, "its pending link is back");
+    assert_eq!(
+        int(m, &format!("SELECT count(*) FROM wall WHERE id={d}")),
+        1,
+        "the deleted wall is back"
+    );
+    assert_eq!(
+        m.pending_links(SRC).unwrap().len(),
+        1,
+        "its pending link is back"
+    );
     assert!(m.param_locked("wall", a, MARK).unwrap(), "the lock stays");
     let mark = m.param_by_name(MARK).unwrap().unwrap();
-    assert_eq!(m.param_value(mark.id, "wall", a).unwrap(), Some(PVal::Text("W0".into())), "the locked value");
-    assert_eq!(int(m, &format!("SELECT mtype FROM col WHERE id={col0}")), fx.mtypes[0]);
+    assert_eq!(
+        m.param_value(mark.id, "wall", a).unwrap(),
+        Some(PVal::Text("W0".into())),
+        "the locked value"
+    );
+    assert_eq!(
+        int(m, &format!("SELECT mtype FROM col WHERE id={col0}")),
+        fx.mtypes[0]
+    );
 }
 
 /// A family sheet edit makes the Apply several model ops merged into one journal entry: the
@@ -370,9 +501,17 @@ fn xlsx_family_edit_keeps_created_row_known() {
     assert_eq!(ids(&fx.ed.model, "wall").len(), walls + 1);
     assert_eq!(made(&fx.ed, &p), 1, "the created row is remembered");
     let again = sync(&mut fx.ed, &p);
-    assert_eq!(again.report.counts().added, 0, "the next sync does not offer the row again");
+    assert_eq!(
+        again.report.counts().added,
+        0,
+        "the next sync does not offer the row again"
+    );
     apply(&mut fx.ed, &again);
-    assert_eq!(ids(&fx.ed.model, "wall").len(), walls + 1, "nothing is created twice");
+    assert_eq!(
+        ids(&fx.ed.model, "wall").len(),
+        walls + 1,
+        "nothing is created twice"
+    );
 }
 
 fn walls_rows(m: &Model) -> Vec<Vec<C>> {
@@ -384,7 +523,11 @@ fn walls_rows(m: &Model) -> Vec<Vec<C>> {
         )
         .unwrap();
     st.query_map([], |r| {
-        let mut v = vec![C::Num(r.get::<_, i64>(0)? as f64), C::Text(r.get(1)?), C::Text(r.get(2)?)];
+        let mut v = vec![
+            C::Num(r.get::<_, i64>(0)? as f64),
+            C::Text(r.get(1)?),
+            C::Text(r.get(2)?),
+        ];
         for i in 3..9 {
             v.push(C::Num(r.get(i)?));
         }
@@ -407,17 +550,41 @@ fn xlsx_undo_of_schedule_book() {
     new[3] = C::Num(40.0);
     new[5] = C::Num(46.0);
     rows.push(new);
-    let heads: Vec<String> =
-        ["id", "level", "type", "ax [m]", "ay [m]", "bx [m]", "by [m]", "base_offset [m]", "height [m]"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
-    let mut tot = vec![C::CountLabel { pre: "Total: ".into(), post: String::new(), n: rows.len() }];
-    tot.extend((1..9).map(|j| if j < 3 { C::Text(String::new()) } else { C::Subtotal(109, 1.0) }));
+    let heads: Vec<String> = [
+        "id",
+        "level",
+        "type",
+        "ax [m]",
+        "ay [m]",
+        "bx [m]",
+        "by [m]",
+        "base_offset [m]",
+        "height [m]",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let mut tot = vec![C::CountLabel {
+        pre: "Total: ".into(),
+        post: String::new(),
+        n: rows.len(),
+    }];
+    tot.extend((1..9).map(|j| {
+        if j < 3 {
+            C::Text(String::new())
+        } else {
+            C::Subtotal(109, 1.0)
+        }
+    }));
     xlsx::export_table(&p, "Walls", &heads, &[], &rows, Some(&tot)).unwrap();
     let pv = preview(&mut fx.ed, &p);
     let n = pv.report.counts();
-    assert_eq!((n.added, n.changed, n.deleted), (1, 1, 0), "{:?}", pv.report.changes);
+    assert_eq!(
+        (n.added, n.changed, n.deleted),
+        (1, 1, 0),
+        "{:?}",
+        pv.report.changes
+    );
     cycle(&mut fx.ed, &p);
 }
 
@@ -433,14 +600,18 @@ fn applied_new_wall(fx: &mut Fx, tag: &str) -> (PathBuf, i64) {
     assert_eq!(pv.report.counts().added, 1, "{:?}", pv.report.changes);
     let before = ids(&fx.ed.model, "wall");
     apply(&mut fx.ed, &pv);
-    let new: Vec<i64> = ids(&fx.ed.model, "wall").into_iter().filter(|i| !before.contains(i)).collect();
+    let new: Vec<i64> = ids(&fx.ed.model, "wall")
+        .into_iter()
+        .filter(|i| !before.contains(i))
+        .collect();
     assert_eq!(new.len(), 1, "{new:?}");
     assert_eq!(made(&fx.ed, &p), 1);
     (p, new[0])
 }
 
 fn delete_wall(ed: &mut Editor, id: i64) {
-    ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_walls(&[id])))).unwrap();
+    ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_walls(&[id]))))
+        .unwrap();
 }
 
 /// Apply #1 creates E, a later step deletes E, a sync runs, the delete is undone: E and the
@@ -451,17 +622,34 @@ fn xlsx_undo_of_delete_keeps_created_row_known() {
     let (p, e) = applied_new_wall(&mut fx, "del");
     let s0 = state(&fx.ed.model, true);
     delete_wall(&mut fx.ed, e);
-    assert_eq!(sync(&mut fx.ed, &p).report.counts().added, 1, "while E is gone its row is offered");
+    assert_eq!(
+        sync(&mut fx.ed, &p).report.counts().added,
+        1,
+        "while E is gone its row is offered"
+    );
     assert_eq!(made(&fx.ed, &p), 0);
     let s1 = state(&fx.ed.model, true);
     assert_eq!(sync(&mut fx.ed, &p).report.counts().added, 1);
     assert_same(&state(&fx.ed.model, true), &s1, "a sync writes nothing");
     fx.ed.undo();
-    assert_same(&state(&fx.ed.model, true), &s0, "undo of the delete: every table as before it");
+    assert_same(
+        &state(&fx.ed.model, true),
+        &s0,
+        "undo of the delete: every table as before it",
+    );
     assert_eq!(made(&fx.ed, &p), 1, "the record is back with E");
     let again = sync(&mut fx.ed, &p);
-    assert_eq!(again.report.counts().added, 0, "the row is not offered again: {:?}", again.report.changes);
-    assert_same(&state(&fx.ed.model, true), &s0, "the sync after undo writes nothing");
+    assert_eq!(
+        again.report.counts().added,
+        0,
+        "the row is not offered again: {:?}",
+        again.report.changes
+    );
+    assert_same(
+        &state(&fx.ed.model, true),
+        &s0,
+        "the sync after undo writes nothing",
+    );
 }
 
 /// E deleted, then an unrelated new wall gets E's id: the book row is offered again (not
@@ -472,13 +660,41 @@ fn xlsx_reused_id_does_not_hide_the_row() {
     let (p, e) = applied_new_wall(&mut fx, "reuse");
     delete_wall(&mut fx.ed, e);
     let (level, wt) = (fx.ed.level, ids(&fx.ed.model, "wall_type")[0]);
-    let spec = WallSpec { a: (0.0, 30.0), b: (3.0, 30.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
-    fx.ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.add_wall(&spec).map(drop)))).unwrap();
-    assert!(ids(&fx.ed.model, "wall").contains(&e), "fixture: the new wall reuses E's id");
-    assert_eq!(made(&fx.ed, &p), 0, "the unrelated wall does not claim the row");
+    let spec = WallSpec {
+        a: (0.0, 30.0),
+        b: (3.0, 30.0),
+        level,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: wt,
+        offset0: None,
+    };
+    fx.ed
+        .run_op(OpFn(Arc::new(move |m: &mut Model| {
+            m.add_wall(&spec).map(drop)
+        })))
+        .unwrap();
+    assert!(
+        ids(&fx.ed.model, "wall").contains(&e),
+        "fixture: the new wall reuses E's id"
+    );
+    assert_eq!(
+        made(&fx.ed, &p),
+        0,
+        "the unrelated wall does not claim the row"
+    );
     let pv = sync(&mut fx.ed, &p);
-    assert_eq!(pv.report.counts().added, 1, "the row is offered: {:?}", pv.report.changes);
+    assert_eq!(
+        pv.report.counts().added,
+        1,
+        "the row is offered: {:?}",
+        pv.report.changes
+    );
     let walls = ids(&fx.ed.model, "wall").len();
     apply(&mut fx.ed, &pv);
-    assert_eq!(ids(&fx.ed.model, "wall").len(), walls + 1, "the row's wall is made again");
+    assert_eq!(
+        ids(&fx.ed.model, "wall").len(),
+        walls + 1,
+        "the row's wall is made again"
+    );
 }

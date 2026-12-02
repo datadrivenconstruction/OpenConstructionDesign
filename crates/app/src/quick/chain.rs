@@ -368,7 +368,11 @@ mod tests {
         let w = vec![arc, on_arc, on_chord];
         let mut c = connected(&w, 1, TOL);
         c.sort();
-        assert_eq!(c, vec![1, 2], "a T-junction at the arc middle connects, one at the chord does not");
+        assert_eq!(
+            c,
+            vec![1, 2],
+            "a T-junction at the arc middle connects, one at the chord does not"
+        );
         // arc end to a straight segment's end continues the chain
         let w = vec![arc, s(4, (4.0, 0.0), (6.0, 0.0)), on_arc];
         let mut r = run(&w, 4, TOL);

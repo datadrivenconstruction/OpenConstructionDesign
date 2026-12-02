@@ -44,7 +44,10 @@ fn by_key(by: FoundBy) -> &'static str {
 /// "Found: 4 of 202".
 pub fn headline(cat: &Catalog, f: &Found) -> String {
     let what = cat.t(by_key(f.by));
-    cat.tf("ai_found.found.line", &[("what", &what), ("count", &count_line(cat, f))])
+    cat.tf(
+        "ai_found.found.line",
+        &[("what", &what), ("count", &count_line(cat, f))],
+    )
 }
 
 fn lit(keys: &[Key]) -> Vec<ElKey> {
@@ -110,7 +113,10 @@ pub fn card(
                 ui.spacing_mut().item_spacing.x = space::SM;
                 for (label, tip, cmd) in buttons {
                     let tip = cat.t(tip);
-                    let b = Button::secondary(&cat.t(label)).small().tooltip(&tip, "").show(ui, th);
+                    let b = Button::secondary(&cat.t(label))
+                        .small()
+                        .tooltip(&tip, "")
+                        .show(ui, th);
                     if b.clicked() {
                         acts.push(Action::FoundView(cmd));
                     }
@@ -156,7 +162,8 @@ fn row(ui: &mut Ui, th: &Theme, cat: &Catalog, text: &str, rgb: u32, n: usize) -
     let radius = th.radius("sm");
     ui.painter().rect_filled(sw, radius, color_of(rgb));
     let edge = Stroke::new(1.0, th.c("border.subtle"));
-    ui.painter().rect_stroke(sw, radius, edge, StrokeKind::Inside);
+    ui.painter()
+        .rect_stroke(sw, radius, edge, StrokeKind::Inside);
     let count = egui::Rect::from_min_max(
         egui::pos2(inner.right() - COUNT_W, inner.top()),
         inner.right_bottom(),
@@ -167,7 +174,14 @@ fn row(ui: &mut Ui, th: &Theme, cat: &Catalog, text: &str, rgb: u32, n: usize) -
     );
     let cut = paint_in(ui, value, text, font, th.c("text.primary"), Align::Min);
     let num = th.font(Role::Numeric);
-    paint_in(ui, count, &n.to_string(), num, th.c("text.secondary"), Align::Max);
+    paint_in(
+        ui,
+        count,
+        &n.to_string(),
+        num,
+        th.c("text.secondary"),
+        Align::Max,
+    );
     let tip = cat.t("ai_found.legend.row_tip");
     resp.on_hover_text(if cut { format!("{text}\n{tip}") } else { tip })
 }
@@ -180,7 +194,12 @@ fn body(
     s: Status,
     over: &mut Option<usize>,
 ) {
-    kit::elided_label(ui, &title(cat, lg), th.font(Role::BodyStrong), th.c("text.primary"));
+    kit::elided_label(
+        ui,
+        &title(cat, lg),
+        th.font(Role::BodyStrong),
+        th.c("text.primary"),
+    );
     let lines = [
         ("ai_found.view.shown", s.shown),
         ("ai_found.view.isolated", s.isolated),
@@ -271,7 +290,12 @@ mod tests {
         assert_eq!(count_line(&ru, &f), "4 \u{438}\u{437} 202");
         assert!(headline(&en, &f).ends_with("4 of 202"));
         assert!(headline(&ru, &f).ends_with("4 \u{438}\u{437} 202"));
-        for by in [FoundBy::Show, FoundBy::Isolate, FoundBy::Hide, FoundBy::Color] {
+        for by in [
+            FoundBy::Show,
+            FoundBy::Isolate,
+            FoundBy::Hide,
+            FoundBy::Color,
+        ] {
             assert_ne!(headline(&en, &found(1, 1, by)), headline(&en, &f), "{by:?}");
         }
         // the scope never reads less than what was found
@@ -282,15 +306,30 @@ mod tests {
     fn legend_rows_name_the_empty_and_the_folded_values() {
         let mut g: BTreeMap<String, Vec<Key>> = BTreeMap::new();
         for i in 0..40i64 {
-            g.entry(format!("v{i}")).or_default().push(Key { cat: "wall", id: i });
+            g.entry(format!("v{i}"))
+                .or_default()
+                .push(Key { cat: "wall", id: i });
         }
-        g.insert(String::new(), vec![Key { cat: "wall", id: 99 }]);
+        g.insert(
+            String::new(),
+            vec![Key {
+                cat: "wall",
+                id: 99,
+            }],
+        );
         let lg = view_tools::legend("mark", g);
         for lang in [Lang::En, Lang::Ru] {
             let cat = Catalog::new(lang);
             let texts: Vec<String> = lg.rows.iter().map(|r| value_text(&cat, &lg, r)).collect();
-            assert!(texts.iter().all(|t| !t.is_empty() && !t.contains('#')), "{lang:?}");
-            let other = lg.rows.iter().position(|r| r.bucket == Bucket::Other).unwrap();
+            assert!(
+                texts.iter().all(|t| !t.is_empty() && !t.contains('#')),
+                "{lang:?}"
+            );
+            let other = lg
+                .rows
+                .iter()
+                .position(|r| r.bucket == Bucket::Other)
+                .unwrap();
             assert!(texts[other].contains(&lg.folded.to_string()), "{lang:?}");
             assert!(title(&cat, Some(&lg)).contains("mark"), "{lang:?}");
             assert!(!title(&cat, None).is_empty());

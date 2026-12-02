@@ -322,8 +322,15 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     ];
     let mut mode = usize::from(p.separate);
     ui.add_enabled_ui(p.pdf, |ui| {
-        if widgets::dropdown(ui, &th, "sheet.print.mode", &mut mode, &modes, Some(OPTIONS_W))
-            .changed()
+        if widgets::dropdown(
+            ui,
+            &th,
+            "sheet.print.mode",
+            &mut mode,
+            &modes,
+            Some(OPTIONS_W),
+        )
+        .changed()
         {
             p.separate = mode == 1;
         }
@@ -338,7 +345,14 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     );
     let first = ids.first().and_then(|i| sheets.iter().find(|s| s.0 == *i));
     let sample = first
-        .map(|d| io::file_name(&p.pattern, &d.1.number, &d.1.name, if p.pdf { "pdf" } else { "svg" }))
+        .map(|d| {
+            io::file_name(
+                &p.pattern,
+                &d.1.number,
+                &d.1.name,
+                if p.pdf { "pdf" } else { "svg" },
+            )
+        })
         .unwrap_or_default();
     ui.add_space(space::MD);
     ui.add(
@@ -706,10 +720,7 @@ fn skeleton(ui: &egui::Ui, th: &Theme, area: Rect, busy: bool) {
         (6.0, 22.0, 60.0, 3.0),
         (62.0, 80.0, 32.0, 10.0),
     ] {
-        let r = Rect::from_min_size(
-            page.min + Vec2::new(x * u, y * u),
-            Vec2::new(w * u, h * u),
-        );
+        let r = Rect::from_min_size(page.min + Vec2::new(x * u, y * u), Vec2::new(w * u, h * u));
         p.rect_filled(r, radius_md(), bar);
     }
 }

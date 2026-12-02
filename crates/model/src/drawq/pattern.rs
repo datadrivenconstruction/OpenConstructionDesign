@@ -62,7 +62,9 @@ impl LinePattern {
             && self.segs.iter().all(|s| match *s {
                 Seg::Dash(l) | Seg::Gap(l) => ok(l),
                 Seg::Dot => true,
-                Seg::Zig { len, amp } | Seg::Wave { len, amp } => ok(len) && amp.is_finite() && (0.0..=50.0).contains(&amp),
+                Seg::Zig { len, amp } | Seg::Wave { len, amp } => {
+                    ok(len) && amp.is_finite() && (0.0..=50.0).contains(&amp)
+                }
             })
             && (self.segs.is_empty() || self.period() > 0.0)
     }
@@ -186,9 +188,7 @@ fn cumulative(line: &[P]) -> Vec<f64> {
 
 /// Point and unit direction at arc length `s`.
 fn at(line: &[P], cum: &[f64], s: f64) -> (P, P) {
-    let i = cum
-        .partition_point(|c| *c <= s)
-        .clamp(1, line.len() - 1);
+    let i = cum.partition_point(|c| *c <= s).clamp(1, line.len() - 1);
     let (a, b) = (line[i - 1], line[i]);
     let l = (cum[i] - cum[i - 1]).max(1e-12);
     let t = ((s - cum[i - 1]) / l).clamp(0.0, 1.0);
@@ -209,7 +209,15 @@ fn sub(line: &[P], cum: &[f64], s0: f64, s1: f64) -> Vec<P> {
 }
 
 /// A zigzag or wave over `s0..s1`: samples every quarter period, offset to the left normal.
-fn shaped(line: &[P], cum: &[f64], s0: f64, s1: f64, period: f64, amp: f64, smooth: bool) -> Vec<P> {
+fn shaped(
+    line: &[P],
+    cum: &[f64],
+    s0: f64,
+    s1: f64,
+    period: f64,
+    amp: f64,
+    smooth: bool,
+) -> Vec<P> {
     let step = period / 4.0;
     let n = (((s1 - s0) / step).ceil() as usize).max(1);
     let mut out = Vec::with_capacity(n + 1);
@@ -266,7 +274,15 @@ pub fn builtin() -> Vec<LinePattern> {
             "fire",
             vec![Seg::Dash(8.0), Seg::Gap(1.5), Seg::Dash(1.0), Seg::Gap(1.5)],
         ),
-        p("gas", vec![Seg::Dash(10.0), Seg::Gap(2.0), Seg::Zig { len: 3.0, amp: 0.8 }, Seg::Gap(2.0)]),
+        p(
+            "gas",
+            vec![
+                Seg::Dash(10.0),
+                Seg::Gap(2.0),
+                Seg::Zig { len: 3.0, amp: 0.8 },
+                Seg::Gap(2.0),
+            ],
+        ),
         p("water", vec![Seg::Wave { len: 5.0, amp: 0.9 }]),
         p("zigzag", vec![Seg::Zig { len: 4.0, amp: 1.0 }]),
     ]
@@ -432,9 +448,19 @@ mod tests {
             segs: vec![Seg::Dash(2.0), Seg::Dash(1.0), Seg::Gap(1.0)],
         };
         assert_eq!(p.dash_array(), Some(vec![3.0, 1.0]));
-        let dd = builtin().into_iter().find(|p| p.name == "dash_dot").unwrap();
+        let dd = builtin()
+            .into_iter()
+            .find(|p| p.name == "dash_dot")
+            .unwrap();
         assert_eq!(dd.dash_array(), Some(vec![6.0, 1.5, DOT_MM, 1.5]));
-        assert_eq!(LinePattern { name: "s".into(), segs: vec![] }.dash_array(), None);
+        assert_eq!(
+            LinePattern {
+                name: "s".into(),
+                segs: vec![]
+            }
+            .dash_array(),
+            None
+        );
         let z = builtin().into_iter().find(|p| p.name == "water").unwrap();
         assert_eq!(z.dash_array(), None);
     }
@@ -445,14 +471,23 @@ mod tests {
         assert!(lib.get("dash").is_some());
         assert!(lib.get("nope").is_none());
         assert!(lib.get_or_solid("nope").solid());
-        assert!(!lib.set(LinePattern { name: "bad".into(), segs: vec![Seg::Dash(-1.0)] }));
-        let mine = LinePattern { name: "dash".into(), segs: vec![Seg::Dash(9.0), Seg::Gap(9.0)] };
+        assert!(!lib.set(LinePattern {
+            name: "bad".into(),
+            segs: vec![Seg::Dash(-1.0)]
+        }));
+        let mine = LinePattern {
+            name: "dash".into(),
+            segs: vec![Seg::Dash(9.0), Seg::Gap(9.0)],
+        };
         assert!(lib.set(mine.clone()));
         assert_eq!(lib.get("dash"), Some(mine));
         assert_eq!(PatternLib::from_json(&lib.to_json()), lib);
         let n = lib.names().iter().filter(|n| *n == "dash").count();
         assert_eq!(n, 1);
         assert!(lib.remove("dash") && lib.get("dash").unwrap().segs.len() == 2);
-        assert_eq!(LinePattern::from_json(&json!({"name": "x", "segs": [{"k": "zap", "len": 1.0}]})), None);
+        assert_eq!(
+            LinePattern::from_json(&json!({"name": "x", "segs": [{"k": "zap", "len": 1.0}]})),
+            None
+        );
     }
 }

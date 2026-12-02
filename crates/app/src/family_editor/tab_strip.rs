@@ -130,9 +130,10 @@ pub fn show(
             let area = Rect::from_min_size(ui.cursor().min, Vec2::new(row_w, row_h()));
             let top_down = egui::Layout::top_down(egui::Align::Min);
             let hit = ui
-                .scope_builder(egui::UiBuilder::new().max_rect(area).layout(top_down), |ui| {
-                    widgets::tab_bar(ui, th, &names, &mut local)
-                })
+                .scope_builder(
+                    egui::UiBuilder::new().max_rect(area).layout(top_down),
+                    |ui| widgets::tab_bar(ui, th, &names, &mut local),
+                )
                 .inner;
             if let Some(k) = hit {
                 out = Some(row[k]);
@@ -361,7 +362,9 @@ mod tests {
             }
             for k in keys {
                 assert!(
-                    t.get(&k).and_then(|v| v.as_str()).is_some_and(|s| !s.is_empty()),
+                    t.get(&k)
+                        .and_then(|v| v.as_str())
+                        .is_some_and(|s| !s.is_empty()),
                     "{k} {lang:?}"
                 );
             }

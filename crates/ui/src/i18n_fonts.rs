@@ -84,7 +84,10 @@ impl Script {
 
     /// Loaded in every language; the browser build carries only these inside.
     pub fn always(self) -> bool {
-        matches!(self, Script::Symbols | Script::Math | Script::Blocks | Script::Emoji)
+        matches!(
+            self,
+            Script::Symbols | Script::Math | Script::Blocks | Script::Emoji
+        )
     }
 
     /// Font bytes; `None` while the browser build still waits for the bundle file.
@@ -151,7 +154,9 @@ pub fn set_key(lang: Lang) -> u16 {
     scripts_for(lang)
         .iter()
         .filter(|s| s.bytes().is_some())
-        .fold(0, |m, s| m | 1 << Script::ALL.iter().position(|x| x == s).unwrap_or(0))
+        .fold(0, |m, s| {
+            m | 1 << Script::ALL.iter().position(|x| x == s).unwrap_or(0)
+        })
 }
 
 /// Appends the fonts of `lang` to the end of every family, after the Latin faces. The toolkit's
@@ -159,7 +164,10 @@ pub fn set_key(lang: Lang) -> u16 {
 pub fn add_to(fd: &mut egui::FontDefinitions, lang: Lang) {
     for s in scripts_for(lang) {
         let Some(bytes) = s.bytes() else { continue };
-        fd.font_data.insert(s.name().to_owned(), std::sync::Arc::new(egui::FontData::from_static(bytes)));
+        fd.font_data.insert(
+            s.name().to_owned(),
+            std::sync::Arc::new(egui::FontData::from_static(bytes)),
+        );
         for list in fd.families.values_mut() {
             list.push(s.name().to_owned());
         }
@@ -225,11 +233,15 @@ mod tests {
 
     /// Characters of the translations already shipped for `lang`.
     fn shipped_text(lang: Lang) -> String {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/i18n").join(lang.code());
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("data/i18n")
+            .join(lang.code());
         let mut out = String::new();
         for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             if e.path().extension().is_some_and(|x| x == "json") {
-                if let Ok(v) = serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(e.path()).unwrap_or_default()) {
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(
+                    &std::fs::read_to_string(e.path()).unwrap_or_default(),
+                ) {
                     chars_of(&v, &mut out);
                 }
             }
@@ -254,7 +266,10 @@ mod tests {
             if l.is_rtl() {
                 text = crate::rtl::display_for(&text, true).into_owned();
             }
-            for fam in [FontFamily::Proportional, crate::theme::family(crate::theme::W_REGULAR)] {
+            for fam in [
+                FontFamily::Proportional,
+                crate::theme::family(crate::theme::W_REGULAR),
+            ] {
                 let miss: Vec<char> = text
                     .chars()
                     .filter(|c| !c.is_whitespace() && !c.is_control() && !covered(&fd, &fam, *c))
@@ -269,10 +284,18 @@ mod tests {
         for &l in Lang::ALL {
             let fd = font_definitions_for_lang(UiFont::Sans, l);
             let text = shipped_text(l);
-            let text = if l.is_rtl() { crate::rtl::display_for(&text, true).into_owned() } else { text };
+            let text = if l.is_rtl() {
+                crate::rtl::display_for(&text, true).into_owned()
+            } else {
+                text
+            };
             let mut miss: Vec<char> = text
                 .chars()
-                .filter(|c| !c.is_whitespace() && !c.is_control() && !covered(&fd, &FontFamily::Proportional, *c))
+                .filter(|c| {
+                    !c.is_whitespace()
+                        && !c.is_control()
+                        && !covered(&fd, &FontFamily::Proportional, *c)
+                })
                 .collect();
             miss.sort_unstable();
             miss.dedup();
@@ -285,14 +308,25 @@ mod tests {
         for &l in Lang::ALL {
             let fd = font_definitions_for_lang(UiFont::Sans, l);
             for c in ['\u{2713}', '\u{2717}'] {
-                assert!(covered(&fd, &FontFamily::Proportional, c), "{} {c}", l.code());
+                assert!(
+                    covered(&fd, &FontFamily::Proportional, c),
+                    "{} {c}",
+                    l.code()
+                );
             }
         }
     }
 
     /// Warning, close, dropdown, swap, diameter, angle, text caret, lock.
     const UI_MARKS: [char; 8] = [
-        '\u{26a0}', '\u{2715}', '\u{25be}', '\u{21c5}', '\u{2300}', '\u{2220}', '\u{258f}', '\u{1f512}',
+        '\u{26a0}',
+        '\u{2715}',
+        '\u{25be}',
+        '\u{21c5}',
+        '\u{2300}',
+        '\u{2220}',
+        '\u{258f}',
+        '\u{1f512}',
     ];
 
     /// Symbols the interface draws as text, and emoji in user text, resolve without the toolkit's
@@ -318,10 +352,26 @@ mod tests {
 
     #[test]
     fn fonts_load_only_where_the_script_is_needed() {
-        let has = |l: Lang, s: Script| font_definitions_for_lang(UiFont::Sans, l).font_data.contains_key(s.name());
-        assert!(has(Lang::Ar, Script::Arabic) && has(Lang::Fa, Script::Arabic) && has(Lang::Ur, Script::Arabic));
-        assert!(has(Lang::He, Script::Hebrew) && has(Lang::Ko, Script::Korean) && has(Lang::Ja, Script::Japanese));
-        assert!(!has(Lang::De, Script::Arabic) && !has(Lang::Ru, Script::ChineseSc) && !has(Lang::En, Script::Thai));
+        let has = |l: Lang, s: Script| {
+            font_definitions_for_lang(UiFont::Sans, l)
+                .font_data
+                .contains_key(s.name())
+        };
+        assert!(
+            has(Lang::Ar, Script::Arabic)
+                && has(Lang::Fa, Script::Arabic)
+                && has(Lang::Ur, Script::Arabic)
+        );
+        assert!(
+            has(Lang::He, Script::Hebrew)
+                && has(Lang::Ko, Script::Korean)
+                && has(Lang::Ja, Script::Japanese)
+        );
+        assert!(
+            !has(Lang::De, Script::Arabic)
+                && !has(Lang::Ru, Script::ChineseSc)
+                && !has(Lang::En, Script::Thai)
+        );
         assert!(has(Lang::En, Script::Symbols));
         assert_eq!(set_key(Lang::De), set_key(Lang::Fr));
         assert_ne!(set_key(Lang::Ar), set_key(Lang::De));

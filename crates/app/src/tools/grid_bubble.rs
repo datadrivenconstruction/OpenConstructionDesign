@@ -39,7 +39,11 @@ pub(super) fn fit_label(
     let mut font = max_font;
     while font >= min_font {
         if measure(name, font) <= max_w {
-            return Fit { font, text: name.to_owned(), elided: false };
+            return Fit {
+                font,
+                text: name.to_owned(),
+                elided: false,
+            };
         }
         font -= FONT_STEP;
     }
@@ -48,10 +52,18 @@ pub(super) fn fit_label(
         let mut s: String = chars[..n].iter().collect();
         s.push('\u{2026}');
         if measure(&s, min_font) <= max_w {
-            return Fit { font: min_font, text: s, elided: true };
+            return Fit {
+                font: min_font,
+                text: s,
+                elided: true,
+            };
         }
     }
-    Fit { font: min_font, text: "\u{2026}".to_owned(), elided: true }
+    Fit {
+        font: min_font,
+        text: "\u{2026}".to_owned(),
+        elided: true,
+    }
 }
 
 /// Point of the segment `a -> b` nearest to `b` that lies in `rect` shrunk by `inset`; `None`
@@ -144,7 +156,12 @@ pub(super) fn layout(ends: &[End], rect: Rect) -> Vec<Option<Spot>> {
     let centres = super::ui::place_bubbles(&raw);
     let mut out = vec![None; ends.len()];
     for (j, &k) in idx.iter().enumerate() {
-        out[k] = Some(Spot { at: raw[j].0, out: raw[j].1, centre: centres[j], pinned: pin[j] });
+        out[k] = Some(Spot {
+            at: raw[j].0,
+            out: raw[j].1,
+            centre: centres[j],
+            pinned: pin[j],
+        });
     }
     out
 }
@@ -163,20 +180,35 @@ pub(super) fn paint(
     p.circle(c, R, ov.paper, st);
     let fam = ddc_ui::theme::family(W_SEMIBOLD);
     let measure = |s: &str, f: f32| {
-        p.layout_no_wrap(s.to_owned(), FontId::new(f, fam.clone()), ink).size().x
+        p.layout_no_wrap(s.to_owned(), FontId::new(f, fam.clone()), ink)
+            .size()
+            .x
     };
     let fit = fit_label(name, inner_width(), MIN_FONT, type_size::CAPTION, &measure);
-    p.text(c, Align2::CENTER_CENTER, &fit.text, FontId::new(fit.font, fam), ink);
+    p.text(
+        c,
+        Align2::CENTER_CENTER,
+        &fit.text,
+        FontId::new(fit.font, fam),
+        ink,
+    );
     if fit.elided {
         let ctx = p.ctx();
-        let hot = ctx.input(|i| i.pointer.hover_pos()).filter(|h| h.distance(c) <= R);
+        let hot = ctx
+            .input(|i| i.pointer.hover_pos())
+            .filter(|h| h.distance(c) <= R);
         if let Some(h) = hot {
             if ctx.layer_id_at(h) == Some(p.layer_id()) {
                 let id = egui::Id::new(("grid_bubble", name));
-                egui::Tooltip::always_open(ctx.clone(), p.layer_id(), id, egui::PopupAnchor::Pointer)
-                    .show(|ui| {
-                        ui.label(name);
-                    });
+                egui::Tooltip::always_open(
+                    ctx.clone(),
+                    p.layer_id(),
+                    id,
+                    egui::PopupAnchor::Pointer,
+                )
+                .show(|ui| {
+                    ui.label(name);
+                });
             }
         }
     }
@@ -214,7 +246,13 @@ mod tests {
 
     #[test]
     fn long_name_is_elided_at_the_floor() {
-        let f = fit_label("Axis-12345", inner_width(), MIN_FONT, type_size::CAPTION, &m);
+        let f = fit_label(
+            "Axis-12345",
+            inner_width(),
+            MIN_FONT,
+            type_size::CAPTION,
+            &m,
+        );
         assert_eq!(f.font, MIN_FONT);
         assert!(f.elided);
         assert!(f.text.ends_with('\u{2026}'));
@@ -264,10 +302,19 @@ mod tests {
     #[test]
     fn end_inside_is_unchanged_and_off_screen_is_none() {
         let r = rect();
-        assert_eq!(pin_to_rect(pos2(20.0, 20.0), pos2(60.0, 40.0), r, 11.0), Some(pos2(60.0, 40.0)));
-        assert_eq!(pin_to_rect(pos2(-50.0, 10.0), pos2(-10.0, 90.0), r, 11.0), None);
+        assert_eq!(
+            pin_to_rect(pos2(20.0, 20.0), pos2(60.0, 40.0), r, 11.0),
+            Some(pos2(60.0, 40.0))
+        );
+        assert_eq!(
+            pin_to_rect(pos2(-50.0, 10.0), pos2(-10.0, 90.0), r, 11.0),
+            None
+        );
         // passes beside the corner
-        assert_eq!(pin_to_rect(pos2(250.0, 0.0), pos2(300.0, 200.0), r, 11.0), None);
+        assert_eq!(
+            pin_to_rect(pos2(250.0, 0.0), pos2(300.0, 200.0), r, 11.0),
+            None
+        );
         assert!(end_bubble(pos2(-50.0, 10.0), pos2(-10.0, 90.0), r).is_none());
     }
 

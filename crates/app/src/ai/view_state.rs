@@ -122,7 +122,12 @@ fn remember(app: &EditorApp) {
 fn points(app: &EditorApp, s: Sel) -> Vec<V2> {
     let ed = &app.ed;
     match s {
-        Sel::Wall(id) => ed.walls.iter().filter(|w| w.id == id).flat_map(|w| [w.a, w.b]).collect(),
+        Sel::Wall(id) => ed
+            .walls
+            .iter()
+            .filter(|w| w.id == id)
+            .flat_map(|w| [w.a, w.b])
+            .collect(),
         Sel::Opening(id) => {
             let Some(o) = ed.opening(id) else {
                 return vec![];
@@ -151,7 +156,12 @@ fn frame(app: &mut EditorApp) {
         app.run("view.zoom_sel_3d");
         return;
     }
-    let pts: Vec<V2> = app.ed.selection.iter().flat_map(|s| points(app, *s)).collect();
+    let pts: Vec<V2> = app
+        .ed
+        .selection
+        .iter()
+        .flat_map(|s| points(app, *s))
+        .collect();
     let Some(first) = pts.first() else {
         crate::open::summary::frame_selection(app);
         return;
@@ -376,23 +386,55 @@ mod tests {
         app.plan.center = v2(-3.0, 4.0);
         app.plan.scale = 77.0;
         let before = snapshot(&app);
-        let keys: Arc<Vec<Key>> =
-            Arc::new(ids[..3].iter().map(|id| Key { cat: "window", id: *id }).collect());
-        let lit = apply(&mut app, &ViewCmd::Show { keys: keys.clone(), level: None });
+        let keys: Arc<Vec<Key>> = Arc::new(
+            ids[..3]
+                .iter()
+                .map(|id| Key {
+                    cat: "window",
+                    id: *id,
+                })
+                .collect(),
+        );
+        let lit = apply(
+            &mut app,
+            &ViewCmd::Show {
+                keys: keys.clone(),
+                level: None,
+            },
+        );
         assert_eq!(lit.len(), 3);
         assert_eq!(app.ed.selection.len(), 3);
         assert_ne!(snapshot(&app), before, "Show selects and zooms");
-        apply(&mut app, &ViewCmd::Isolate { keys: keys.clone(), hide: false });
+        apply(
+            &mut app,
+            &ViewCmd::Isolate {
+                keys: keys.clone(),
+                hide: false,
+            },
+        );
         assert!(matches!(app.plan.b.vis.temp, Temp::Isolate(_)));
         let g = view_tools::color_groups(&app.ed, "fire_rating", Some(&keys[..])).unwrap();
-        apply(&mut app, &ViewCmd::Color(Arc::new(view_tools::legend("fire_rating", g))));
+        apply(
+            &mut app,
+            &ViewCmd::Color(Arc::new(view_tools::legend("fire_rating", g))),
+        );
         let base = base_layer();
-        assert!(!Arc::ptr_eq(&tinted(base.clone()), &base), "the views are colored");
+        assert!(
+            !Arc::ptr_eq(&tinted(base.clone()), &base),
+            "the views are colored"
+        );
         assert!(active());
         apply(&mut app, &ViewCmd::Reset);
-        assert_eq!(snapshot(&app), before, "everything the tools changed is back");
+        assert_eq!(
+            snapshot(&app),
+            before,
+            "everything the tools changed is back"
+        );
         assert!(!active() && legend().is_none());
-        assert!(Arc::ptr_eq(&tinted(base.clone()), &base), "the colors are gone");
+        assert!(
+            Arc::ptr_eq(&tinted(base.clone()), &base),
+            "the colors are gone"
+        );
         assert_eq!(status(), Status::default());
         // a second reset has nothing to bring back and changes nothing
         apply(&mut app, &ViewCmd::Reset);
@@ -404,10 +446,28 @@ mod tests {
         let (ed, ids) = view_tools::tests::windows(4, &[]);
         let mut app = app_of(ed);
         let before = snapshot(&app);
-        let one = Arc::new(vec![Key { cat: "window", id: ids[0] }]);
-        let two = Arc::new(vec![Key { cat: "window", id: ids[1] }]);
-        apply(&mut app, &ViewCmd::Show { keys: one, level: None });
-        apply(&mut app, &ViewCmd::Isolate { keys: two.clone(), hide: true });
+        let one = Arc::new(vec![Key {
+            cat: "window",
+            id: ids[0],
+        }]);
+        let two = Arc::new(vec![Key {
+            cat: "window",
+            id: ids[1],
+        }]);
+        apply(
+            &mut app,
+            &ViewCmd::Show {
+                keys: one,
+                level: None,
+            },
+        );
+        apply(
+            &mut app,
+            &ViewCmd::Isolate {
+                keys: two.clone(),
+                hide: true,
+            },
+        );
         assert_eq!(status().hidden, 1);
         apply(&mut app, &ViewCmd::Select(two));
         reset(&mut app);
@@ -418,11 +478,24 @@ mod tests {
     fn a_legend_row_click_selects_its_elements_and_hover_lights_them() {
         let (ed, ids) = view_tools::tests::windows(6, &[0, 4]);
         let mut app = app_of(ed);
-        let windows: Vec<Key> = ids.iter().map(|id| Key { cat: "window", id: *id }).collect();
+        let windows: Vec<Key> = ids
+            .iter()
+            .map(|id| Key {
+                cat: "window",
+                id: *id,
+            })
+            .collect();
         let g = view_tools::color_groups(&app.ed, "fire_rating", Some(&windows[..])).unwrap();
-        apply(&mut app, &ViewCmd::Color(Arc::new(view_tools::legend("fire_rating", g))));
+        apply(
+            &mut app,
+            &ViewCmd::Color(Arc::new(view_tools::legend("fire_rating", g))),
+        );
         let lg = legend().unwrap();
-        let empty = lg.rows.iter().position(|r| r.bucket == Bucket::Empty).unwrap();
+        let empty = lg
+            .rows
+            .iter()
+            .position(|r| r.bucket == Bucket::Empty)
+            .unwrap();
         hover(Some(empty));
         assert_eq!(hover_keys().map(|k| k.len()), Some(2));
         ask(Ask::Row(empty));
@@ -443,12 +516,24 @@ mod tests {
     fn a_tinted_layer_paints_fill_and_opening_lines_and_is_cached() {
         let (ed, ids) = view_tools::tests::windows(4, &[]);
         let mut app = app_of(ed);
-        let keys: Vec<Key> = ids.iter().map(|id| Key { cat: "window", id: *id }).collect();
+        let keys: Vec<Key> = ids
+            .iter()
+            .map(|id| Key {
+                cat: "window",
+                id: *id,
+            })
+            .collect();
         let g = view_tools::color_groups(&app.ed, "fire_rating", Some(&keys[..])).unwrap();
-        apply(&mut app, &ViewCmd::Color(Arc::new(view_tools::legend("fire_rating", g))));
+        apply(
+            &mut app,
+            &ViewCmd::Color(Arc::new(view_tools::legend("fire_rating", g))),
+        );
         let base = base_layer();
         let a = tinted(base.clone());
-        assert!(Arc::ptr_eq(&a, &tinted(base.clone())), "one layer per base and change");
+        assert!(
+            Arc::ptr_eq(&a, &tinted(base.clone())),
+            "one layer per base and change"
+        );
         assert_ne!(a.stamp, base.stamp);
         let e = a.paint.elem("opening", ids[0]).unwrap();
         assert!(e.over.fill.is_some() && e.over.line == e.over.fill);
@@ -475,7 +560,13 @@ mod tests {
         let en = ddc_ui::i18n::Catalog::new(ddc_ui::Lang::En);
         assert_eq!(crate::ai::ui::found::count_line(&en, &found), "4 of 202");
         // 2. show: selected, lit and framed
-        let lit = apply(&mut app, &ViewCmd::Show { keys: found.keys.clone(), level: h.level });
+        let lit = apply(
+            &mut app,
+            &ViewCmd::Show {
+                keys: found.keys.clone(),
+                level: h.level,
+            },
+        );
         assert_eq!(lit.len(), 4);
         let mut sel: Vec<i64> = app
             .ed
@@ -492,23 +583,33 @@ mod tests {
         assert_eq!(sel, want);
         // 3. color by fire rating: every window in the legend, the 4 as "no value"
         let windows = view_tools::resolve_filter(&app.ed, "window").unwrap();
-        let g =
-            view_tools::color_groups(&app.ed, "fire_rating", Some(&windows.keys[..])).unwrap();
+        let g = view_tools::color_groups(&app.ed, "fire_rating", Some(&windows.keys[..])).unwrap();
         let lg = view_tools::legend("fire_rating", g);
         assert_eq!(lg.count(), 202);
         let shown: Vec<(Bucket, usize)> =
             lg.rows.iter().map(|r| (r.bucket, r.keys.len())).collect();
         let rated: usize = (0..202).filter(|i| !unrated.contains(i)).count();
-        let sixty = (0..202).filter(|i| !unrated.contains(i) && i % 3 == 0).count();
+        let sixty = (0..202)
+            .filter(|i| !unrated.contains(i) && i % 3 == 0)
+            .count();
         assert_eq!(
             shown,
-            vec![(Bucket::Value, rated - sixty), (Bucket::Value, sixty), (Bucket::Empty, 4)]
+            vec![
+                (Bucket::Value, rated - sixty),
+                (Bucket::Value, sixty),
+                (Bucket::Empty, 4)
+            ]
         );
         apply(&mut app, &ViewCmd::Color(Arc::new(lg)));
         let colored = tinted(base_layer());
         let painted = ids
             .iter()
-            .filter(|id| colored.paint.elem("opening", **id).is_some_and(|e| e.over.fill.is_some()))
+            .filter(|id| {
+                colored
+                    .paint
+                    .elem("opening", **id)
+                    .is_some_and(|e| e.over.fill.is_some())
+            })
             .count();
         assert_eq!(painted, 202);
         // and back

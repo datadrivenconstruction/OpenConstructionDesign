@@ -51,12 +51,19 @@ fn xy(p: V3) -> V2 {
 
 impl SplineAxis {
     pub fn new(curve: Curve) -> Result<SplineAxis, SplineError> {
-        if curve.ctrl().iter().any(|p| !(p.x.is_finite() && p.y.is_finite()) || p.z != 0.0) {
+        if curve
+            .ctrl()
+            .iter()
+            .any(|p| !(p.x.is_finite() && p.y.is_finite()) || p.z != 0.0)
+        {
             return Err(SplineError::NotPlanar);
         }
         let s = SplineAxis { curve };
         let (a, b) = s.curve.domain();
-        let cusp = s.params(CHECK).into_iter().any(|t| !(s.curve.derivs(t, 1)[1].len() > 1e-12));
+        let cusp = s
+            .params(CHECK)
+            .into_iter()
+            .any(|t| !(s.curve.derivs(t, 1)[1].len() > 1e-12));
         if !(b > a) || cusp || !(s.length() > 1e-9) {
             return Err(SplineError::Degenerate);
         }
@@ -153,7 +160,10 @@ impl SplineAxis {
         for t in self.params(CHECK) {
             let k = self.curvature(t);
             if !(1.0 - d * k > 1e-9) {
-                return Err(SplineError::Folds { offset: d, radius: 1.0 / k.abs() });
+                return Err(SplineError::Folds {
+                    offset: d,
+                    radius: 1.0 / k.abs(),
+                });
             }
         }
         Ok(())
@@ -175,10 +185,13 @@ impl SplineAxis {
         let spans = self.spans().len() - 1;
         while per * spans <= MAX_SAMPLES {
             let ts = self.params(per);
-            let pts: Vec<V3> = ts.iter().map(|&t| {
-                let q = self.offset_point(t, d);
-                v3(q.x, q.y, 0.0)
-            }).collect();
+            let pts: Vec<V3> = ts
+                .iter()
+                .map(|&t| {
+                    let q = self.offset_point(t, d);
+                    v3(q.x, q.y, 0.0)
+                })
+                .collect();
             let fit = Curve::interpolate(&pts, 3).map_err(|_| SplineError::Degenerate)?;
             let dev = deviation(&fit, &pts, |k, f| {
                 let t = ts[k] + (ts[k + 1] - ts[k]) * f;
@@ -210,7 +223,11 @@ impl SplineAxis {
         let m = self.offset_point(tm, d);
         let (dx, dy) = (q.x - p.x, q.y - p.y);
         let l = (dx * dx + dy * dy).sqrt();
-        let h = if l > 0.0 { ((m.x - p.x) * dy - (m.y - p.y) * dx).abs() / l } else { 0.0 };
+        let h = if l > 0.0 {
+            ((m.x - p.x) * dy - (m.y - p.y) * dx).abs() / l
+        } else {
+            0.0
+        };
         if depth < 16 && h > sag {
             self.subdivide(d, sag, t0, tm, depth + 1, out);
             self.subdivide(d, sag, tm, t1, depth + 1, out);
@@ -268,7 +285,13 @@ fn biarc(p0: V2, t0: V2, p1: V2, t1: V2) -> Option<[ArcPiece; 2]> {
     let b0 = (0.5 * angle(t0, m - p0)).tan();
     let b1 = (0.5 * angle(p1 - m, t1)).tan();
     // below the smallest arc bulge the piece is stored straight (sag under 1e-9 of its chord)
-    let b = |x: f64| if x.abs() < crate::arc::MIN_BULGE { 0.0 } else { x };
+    let b = |x: f64| {
+        if x.abs() < crate::arc::MIN_BULGE {
+            0.0
+        } else {
+            x
+        }
+    };
     Some([(p0, m, b(b0)), (m, p1, b(b1))])
 }
 
@@ -315,7 +338,12 @@ impl SplineAxis {
         let mut out: Vec<ArcPiece> = vec![];
         let mut worst: f64 = 0.0;
         while let Some((t0, t1)) = stack.pop() {
-            let fit = biarc(self.point(t0), self.tangent(t0), self.point(t1), self.tangent(t1));
+            let fit = biarc(
+                self.point(t0),
+                self.tangent(t0),
+                self.point(t1),
+                self.tangent(t1),
+            );
             let dev = fit.map_or(f64::INFINITY, |pair| {
                 let mut cuts = vec![t0];
                 cuts.extend(knots.iter().copied().filter(|&k| k > t0 && k < t1));

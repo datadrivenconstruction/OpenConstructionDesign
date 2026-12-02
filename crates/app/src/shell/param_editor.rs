@@ -4,6 +4,7 @@
 //! Value · Formula, plus a "Type sizes" tab (columns are types). Formulas are checked by the same
 //! expression engine that builds families; an error shows a red cell, a cycle blocks OK.
 use crate::ui_kit as kit;
+use crate::ui_kit::KitScroll;
 use crate::units::{display_length, fmt_fixed, Units};
 use ddc_geom::component::expr::{self, Expr, Op, ANGLE, AREA, LENGTH, NUMBER, Q, VOLUME};
 use ddc_geom::component::{Family, Kind, Value};
@@ -12,7 +13,6 @@ use ddc_ui::widgets::{self, formula::Check};
 use ddc_ui::Theme;
 use egui::{self, RichText};
 use std::collections::HashMap;
-use crate::ui_kit::KitScroll;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
@@ -253,7 +253,10 @@ fn msg_l(ru: bool, m: &str) -> String {
         if let Some((a, b)) = rest.split_once(", got ") {
             return t(
                 "pe.msg_expected_got",
-                &[("a", dim_words(ru, a).as_str()), ("b", dim_words(ru, b).as_str())],
+                &[
+                    ("a", dim_words(ru, a).as_str()),
+                    ("b", dim_words(ru, b).as_str()),
+                ],
             );
         }
         return t("pe.msg_expected", &[("rest", rest)]);
@@ -280,7 +283,10 @@ fn msg_l(ru: bool, m: &str) -> String {
                 &[],
             );
             let dims = dim_words(ru, dims).replace(" and ", &t("pe.msg_and", &[]));
-            return t("pe.msg_incompatible", &[("w", w.as_str()), ("dims", dims.as_str())]);
+            return t(
+                "pe.msg_incompatible",
+                &[("w", w.as_str()), ("dims", dims.as_str())],
+            );
         }
     }
     m.to_string()
@@ -531,34 +537,18 @@ fn t(key: &'static str) -> &'static str {
 }
 
 /// Editor window. `None` means the window stays open.
-pub fn window(
-    ctx: &egui::Context,
-    th: &Theme,
-    u: Units,
-    d: &mut Draft,
-) -> Option<Outcome> {
+pub fn window(ctx: &egui::Context, th: &Theme, u: Units, d: &mut Draft) -> Option<Outcome> {
     let ev = evaluate(&d.rows, u);
     let mut out = None;
     let mut open = true;
-    let title = format!(
-        "{} — {}",
-        t("pe.family_parameters"),
-        d.family
-    );
+    let title = format!("{} — {}", t("pe.family_parameters"), d.family);
     kit::Dialog::new("param_editor", title, kit::DialogSize::Workspace)
         .size([820.0, 460.0])
         .min_size([820.0, 300.0])
         .open(&mut open)
         .show(ctx, |ui| {
-            if let Some(i) = widgets::segmented(
-                ui,
-                th,
-                &[
-                    t("pe.parameters"),
-                    t("pe.types"),
-                ],
-                d.tab,
-            ) {
+            if let Some(i) = widgets::segmented(ui, th, &[t("pe.parameters"), t("pe.types")], d.tab)
+            {
                 d.tab = i;
             }
             ui.add_space(6.0);
@@ -611,8 +601,8 @@ pub fn window(
                 }
                 ui.label(
                     RichText::new(t("pe.if_c_a_b_min_max_round_parameter_n"))
-                    .font(th.font(Role::Caption))
-                    .color(th.c("text.secondary")),
+                        .font(th.font(Role::Caption))
+                        .color(th.c("text.secondary")),
                 );
             });
         });
@@ -652,7 +642,8 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft, ev: &Eval) {
             );
             for (i, r) in d.rows.iter_mut().enumerate() {
                 // kit fields: one control high, text on the row's centre line
-                widgets::TextField::new(&mut r.name).id_salt(("c.name", i))
+                widgets::TextField::new(&mut r.name)
+                    .id_salt(("c.name", i))
                     .labelled_by(egui::Id::new("c.params.name"), t("pe.parameter_2"))
                     .width(110.0)
                     .show(ui, th);
@@ -772,7 +763,10 @@ pub(crate) fn layout_probe(tab: usize) -> crate::layout_contract::Probe {
     let mut d = Draft {
         family: "Door".into(),
         rows,
-        types: vec![("D90".into(), cells("900mm", "2100mm")), ("D100".into(), cells("1m", ""))],
+        types: vec![
+            ("D90".into(), cells("900mm", "2100mm")),
+            ("D100".into(), cells("1m", "")),
+        ],
         tab,
     };
     crate::layout_contract::probe("param_editor", |ctx| {
@@ -837,7 +831,10 @@ mod tests {
         let Check::Err { msg, .. } = &ev.formula[1] else {
             panic!("{:?}", ev.formula[1])
         };
-        assert!(msg.contains(&crate::app2_fx::fx("pe_incompatible_units")), "{msg}");
+        assert!(
+            msg.contains(&crate::app2_fx::fx("pe_incompatible_units")),
+            "{msg}"
+        );
         assert!(matches!(&ev.formula[2], Check::Err { msg, .. } if msg.contains("«L»")));
         assert!(ev.blocked());
     }
@@ -850,7 +847,9 @@ mod tests {
             row("C", Kind::Length, "", "(1mm"),
         ];
         let ev = evaluate_l(true, &rows, Units::Metric);
-        assert!(matches!(&ev.formula[0], Check::Err { msg, .. } if msg.contains(&crate::app2_fx::fx("pe_expected_angle"))));
+        assert!(
+            matches!(&ev.formula[0], Check::Err { msg, .. } if msg.contains(&crate::app2_fx::fx("pe_expected_angle")))
+        );
         assert!(
             matches!(&ev.formula[1], Check::Err { msg, .. } if msg.contains(&crate::app2_fx::fx("pe_unknown_name")))
         );
@@ -894,7 +893,10 @@ mod tests {
         ] {
             let r = msg_l(false, m);
             assert_eq!(r, m, "{r}");
-            assert!(!r.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)), "{r}");
+            assert!(
+                !r.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)),
+                "{r}"
+            );
         }
         let ev = evaluate_l(false, &[row("T", Kind::Text, "", "1")], Units::Metric);
         assert!(
@@ -927,12 +929,18 @@ mod tests {
 
     #[test]
     fn param_error_ru_unchanged_text() {
-        assert_eq!(msg_l(true, "unknown name 'X'"), crate::app2_fx::fx("pe_unknown_x"));
+        assert_eq!(
+            msg_l(true, "unknown name 'X'"),
+            crate::app2_fx::fx("pe_unknown_x")
+        );
         assert_eq!(
             msg_l(true, "expected length, got angle"),
             crate::app2_fx::fx("pe_expected_length")
         );
-        assert_eq!(msg_l(true, "division by zero"), crate::app2_fx::fx("pe_div_zero"));
+        assert_eq!(
+            msg_l(true, "division by zero"),
+            crate::app2_fx::fx("pe_div_zero")
+        );
         assert_eq!(
             msg_l(true, "cannot add or subtract: length and number"),
             crate::app2_fx::fx("pe_add_units")
@@ -943,15 +951,21 @@ mod tests {
     #[test]
     fn qa13b_keys_both_languages() {
         let en: serde_json::Value =
-            serde_json::from_str(include_str!("../../../ui/data/i18n/en/param_editor.json")).unwrap();
+            serde_json::from_str(include_str!("../../../ui/data/i18n/en/param_editor.json"))
+                .unwrap();
         let ru: serde_json::Value =
-            serde_json::from_str(include_str!("../../../ui/data/i18n/ru/param_editor.json")).unwrap();
+            serde_json::from_str(include_str!("../../../ui/data/i18n/ru/param_editor.json"))
+                .unwrap();
         let (en, ru) = (en.as_object().unwrap(), ru.as_object().unwrap());
         assert!(!en.is_empty());
         assert!(en.keys().eq(ru.keys()));
         for k in en.keys() {
             let n = |s: &str| s.matches('{').count();
-            assert_eq!(n(en[k].as_str().unwrap()), n(ru[k].as_str().unwrap()), "{k}");
+            assert_eq!(
+                n(en[k].as_str().unwrap()),
+                n(ru[k].as_str().unwrap()),
+                "{k}"
+            );
         }
     }
 }

@@ -22,7 +22,11 @@ pub struct Rejection {
 }
 
 impl Rejection {
-    pub fn new(path: impl Into<String>, code: impl Into<String>, detail: impl Into<String>) -> Self {
+    pub fn new(
+        path: impl Into<String>,
+        code: impl Into<String>,
+        detail: impl Into<String>,
+    ) -> Self {
         Rejection {
             path: path.into(),
             code: code.into(),
@@ -154,9 +158,8 @@ impl Proposals {
         });
         while self.items.len() > KEPT_PROPOSALS {
             // a waiting card is never dropped silently: the oldest decided one goes first
-            let decided = |p: &Proposal| {
-                !matches!(p.state, ProposalState::Waiting | ProposalState::Applying)
-            };
+            let decided =
+                |p: &Proposal| !matches!(p.state, ProposalState::Waiting | ProposalState::Applying);
             match self.items.iter().position(decided) {
                 Some(i) => {
                     self.items.remove(i);
@@ -180,7 +183,9 @@ impl Proposals {
     }
 
     pub fn waiting(&self) -> impl Iterator<Item = &Proposal> {
-        self.items.iter().filter(|p| p.state == ProposalState::Waiting)
+        self.items
+            .iter()
+            .filter(|p| p.state == ProposalState::Waiting)
     }
 
     pub fn get(&self, id: u32) -> Option<&Proposal> {
@@ -196,7 +201,11 @@ impl Proposals {
             .iter_mut()
             .find(|p| p.id == id && p.state == ProposalState::Waiting)
         else {
-            return Err(Rejection::new("", "not_waiting", "no waiting proposal with this id"));
+            return Err(Rejection::new(
+                "",
+                "not_waiting",
+                "no waiting proposal with this id",
+            ));
         };
         p.state = ProposalState::Applying;
         Ok((p.envelope.clone(), p.base_head))
@@ -229,7 +238,9 @@ impl Proposals {
         {
             Some(p) => {
                 p.state = match to {
-                    ProposalState::Waiting | ProposalState::Stale if p.dropped => ProposalState::Rejected,
+                    ProposalState::Waiting | ProposalState::Stale if p.dropped => {
+                        ProposalState::Rejected
+                    }
                     _ => to,
                 };
                 true
@@ -247,7 +258,11 @@ impl Proposals {
 
     /// A card being applied is decided by its run: the reject is kept until that settles.
     pub fn reject(&mut self, id: u32) -> bool {
-        if let Some(p) = self.items.iter_mut().find(|p| p.id == id && p.state == ProposalState::Applying) {
+        if let Some(p) = self
+            .items
+            .iter_mut()
+            .find(|p| p.id == id && p.state == ProposalState::Applying)
+        {
             p.dropped = true;
             return false;
         }
@@ -328,7 +343,10 @@ fn wire_rejection(e: &WireError) -> Rejection {
 /// Strict parse and the structural checks; nothing is copied or opened before this passes.
 /// The actor is the connected client, never what the envelope claims.
 pub(super) fn parse(args: &J, actor: &str) -> Result<Envelope, Vec<Rejection>> {
-    let raw = args.get(mcp_tools::ENVELOPE_ARG).cloned().unwrap_or(J::Null);
+    let raw = args
+        .get(mcp_tools::ENVELOPE_ARG)
+        .cloned()
+        .unwrap_or(J::Null);
     let mut env = Envelope::from_value(raw).map_err(|e| vec![wire_rejection(&e)])?;
     if env.op_count() > MAX_OPS {
         return Err(vec![Rejection::new(
@@ -379,7 +397,8 @@ pub(super) fn dry_run_on_copy(
     let scratch = dir.join(format!("ops-dry-{}-{n}.db", std::process::id()));
     remove_scratch(&scratch);
     let out = (|| {
-        Model::backup_file(base, &scratch, &mut |_: u64, _: u64| true).map_err(|e| e.to_string())?;
+        Model::backup_file(base, &scratch, &mut |_: u64, _: u64| true)
+            .map_err(|e| e.to_string())?;
         let mut model = Model::open_copy(&scratch.to_string_lossy()).map_err(|e| e.to_string())?;
         let Some((units, sets)) = fz.filter(|_| crate::ai::freeze::needs_freeze(env)) else {
             return Ok((env.clone(), runner.dry_run(&mut model, env)?));
@@ -553,7 +572,11 @@ impl Core {
 
     pub(super) fn settle_proposal(&mut self, id: u32, to: ProposalState, rebase: Option<u64>) {
         let settled = self.proposals.settle(id, to);
-        let end = self.proposals.get(id).filter(|_| settled).map(|p| (p.state, p.dropped));
+        let end = self
+            .proposals
+            .get(id)
+            .filter(|_| settled)
+            .map(|p| (p.state, p.dropped));
         if let Some((state, dropped)) = end {
             if state == ProposalState::Rejected {
                 self.audit("proposal", Some(format!("proposal={id}")), None, "rejected");
@@ -634,7 +657,10 @@ mod tests {
     }
 
     fn live_count(f: &Fixture) -> i64 {
-        Model::open(&f.live.to_string_lossy()).unwrap().count().unwrap()
+        Model::open(&f.live.to_string_lossy())
+            .unwrap()
+            .count()
+            .unwrap()
     }
 
     fn files_in(dir: &Path) -> Vec<String> {
@@ -665,9 +691,16 @@ mod tests {
         let v = body(&out);
         assert_eq!(v["untrusted"], "data");
         assert_eq!(v["status"], "ok");
-        assert!(v["diff"]["count"].as_i64().unwrap() > 1, "the runner wrote to its copy");
+        assert!(
+            v["diff"]["count"].as_i64().unwrap() > 1,
+            "the runner wrote to its copy"
+        );
         assert_eq!(r.calls.load(Ordering::SeqCst), 1);
-        assert_eq!(std::fs::read(&f.live).unwrap(), before, "not one byte of the live file");
+        assert_eq!(
+            std::fs::read(&f.live).unwrap(),
+            before,
+            "not one byte of the live file"
+        );
         assert_eq!(live_count(&f), 1, "the live model has only its own wall");
         assert!(
             files_in(&f.dir).iter().all(|n| !n.starts_with("ops-dry-")),
@@ -693,7 +726,9 @@ mod tests {
         let p = cards.get(id).unwrap();
         assert_eq!(
             p.envelope.actor,
-            Actor::Agent { name: "mcp:agent".into() },
+            Actor::Agent {
+                name: "mcp:agent".into()
+            },
             "the card names the client, not what the envelope claimed"
         );
         assert_eq!(cards.status_json()[0]["state"], "waiting");
@@ -704,13 +739,27 @@ mod tests {
                 .all(|s| !s.name.contains("approve") && !s.name.contains("proposal")),
             "no agent tool reaches the person's Apply"
         );
-        assert!(cards.approve(id, &live).is_ok(), "the person's Apply takes the envelope");
-        assert_eq!(cards.approve(id, &live).unwrap_err().code, "not_waiting", "and only once");
+        assert!(
+            cards.approve(id, &live).is_ok(),
+            "the person's Apply takes the envelope"
+        );
+        assert_eq!(
+            cards.approve(id, &live).unwrap_err().code,
+            "not_waiting",
+            "and only once"
+        );
         assert!(!cards.reject(id));
-        assert_eq!(cards.status_json()[0]["state"], "applying", "not applied before the run");
+        assert_eq!(
+            cards.status_json()[0]["state"],
+            "applying",
+            "not applied before the run"
+        );
         assert!(cards.settle(id, ProposalState::Approved));
         assert_eq!(cards.status_json()[0]["state"], "applied");
-        assert!(!cards.settle(id, ProposalState::Waiting), "a settled card stays settled");
+        assert!(
+            !cards.settle(id, ProposalState::Waiting),
+            "a settled card stays settled"
+        );
     }
 
     #[test]
@@ -727,7 +776,11 @@ mod tests {
         assert_eq!(e.code, "model_changed");
         assert_eq!(cards.get(id).unwrap().state, ProposalState::Stale);
         assert_eq!(cards.status_json()[0]["state"], "stale");
-        assert_eq!(cards.waiting().count(), 0, "a stale card cannot be applied later");
+        assert_eq!(
+            cards.waiting().count(),
+            0,
+            "a stale card cannot be applied later"
+        );
         assert_eq!(cards.approve(id, &live).unwrap_err().code, "not_waiting");
         assert_eq!(live_count(&f), 1, "nothing reached the model file");
     }
@@ -742,11 +795,18 @@ mod tests {
         let v = body(&propose_reply(&mut cards, &r, at, &f.dir, &good(), "a"));
         let id = v["proposal"].as_u64().unwrap() as u32;
         assert!(cards.approve(id, &live).is_ok());
-        assert!(!cards.settle(id, ProposalState::Rejected), "only a run result settles");
+        assert!(
+            !cards.settle(id, ProposalState::Rejected),
+            "only a run result settles"
+        );
         assert!(cards.settle(id, ProposalState::Waiting), "the run failed");
         assert_eq!(cards.get(id).unwrap().state, ProposalState::Waiting);
         assert_eq!(cards.status_json()[0]["state"], "waiting");
-        assert_eq!(cards.waiting().count(), 1, "the person can try again or reject");
+        assert_eq!(
+            cards.waiting().count(),
+            1,
+            "the person can try again or reject"
+        );
         assert!(cards.approve(id, &live).is_ok());
         assert!(cards.settle(id, ProposalState::Approved));
         assert_eq!(cards.status_json()[0]["state"], "applied");
@@ -811,7 +871,9 @@ mod tests {
         impl EnvelopeExec for FailAfterWrite {
             fn apply(&self, m: &mut Model, _: &Envelope) -> Result<OpsReceipt, ddc_model::Error> {
                 m.add_level("Leak", 7.0)?;
-                Err(ddc_model::Error::Invalid("test: failed after a write".into()))
+                Err(ddc_model::Error::Invalid(
+                    "test: failed after a write".into(),
+                ))
             }
         }
 
@@ -873,7 +935,11 @@ mod tests {
             assert!(r.is_err());
             assert_eq!(cards.get(id).unwrap().state, ProposalState::Waiting);
             assert_eq!(entries_since(&ed, top), 0, "no journal entry");
-            assert_eq!(ed.model.level_list().unwrap().len(), levels, "the write was rolled back");
+            assert_eq!(
+                ed.model.level_list().unwrap().len(),
+                levels,
+                "the write was rolled back"
+            );
             assert!(!ed.can_undo(), "no undo step");
         }
 
@@ -892,7 +958,11 @@ mod tests {
             assert!(ed.can_undo(), "one undo step");
             assert!(apply_proposal(&mut ed, &mut cards, id).is_err());
             set_thread_exec(None);
-            assert_eq!(entries_since(&ed, top), 1, "a second Apply never re-journals");
+            assert_eq!(
+                entries_since(&ed, top),
+                1,
+                "a second Apply never re-journals"
+            );
         }
     }
 
@@ -908,16 +978,23 @@ mod tests {
         let b = body(&out);
         assert_eq!(b["status"], "rejected");
         assert!(
-            b["rejections"].as_array().unwrap().iter().any(|x| x["code"]
-                == "undeclared_dependency"
-                && x["path"].as_str().unwrap().starts_with("/groups/2/ops/")),
+            b["rejections"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|x| x["code"] == "undeclared_dependency"
+                    && x["path"].as_str().unwrap().starts_with("/groups/2/ops/")),
             "{b}"
         );
         // a version from the future (v2 is current since 6cc36bd6)
         let future = json!({"envelope": {"v": ddc_ops::OP_VERSION + 1}});
         let out = dry_run_reply(&r, &f.live, &f.dir, &future, "a");
         assert_eq!(body(&out)["rejections"][0]["path"], "/v");
-        assert_eq!(r.calls.load(Ordering::SeqCst), 0, "a rejected envelope never runs");
+        assert_eq!(
+            r.calls.load(Ordering::SeqCst),
+            0,
+            "a rejected envelope never runs"
+        );
     }
 
     #[test]
@@ -990,7 +1067,10 @@ mod tests {
             id: 1,
             title: "f".into(),
             ops: vec![ddc_ops::Op::Delete {
-                target: ddc_ops::Targets::Filter { cat: None, query: query.into() },
+                target: ddc_ops::Targets::Filter {
+                    cat: None,
+                    query: query.into(),
+                },
             }],
             depends_on: vec![],
             why: String::new(),
@@ -1009,11 +1089,18 @@ mod tests {
         let out = propose_reply_in(&mut cards, &r, (&f.live, 0), &f.dir, &args, "a", fz);
         assert!(!out.is_error, "{}", out.text);
         let id = body(&out)["proposal"].as_u64().unwrap() as u32;
-        let want: Vec<ddc_ops::Ref> =
-            ids.iter().map(|&id| ddc_ops::Ref::Id { cat: ddc_ops::Cat::Wall, id }).collect();
+        let want: Vec<ddc_ops::Ref> = ids
+            .iter()
+            .map(|&id| ddc_ops::Ref::Id {
+                cat: ddc_ops::Cat::Wall,
+                id,
+            })
+            .collect();
         assert_eq!(
             cards.get(id).unwrap().envelope.groups[0].ops,
-            vec![ddc_ops::Op::Delete { target: ddc_ops::Targets::Refs { refs: want } }],
+            vec![ddc_ops::Op::Delete {
+                target: ddc_ops::Targets::Refs { refs: want }
+            }],
             "Apply runs the ids the dry run showed"
         );
         let args = filter_env("doors");
@@ -1022,7 +1109,11 @@ mod tests {
         assert_eq!(b["status"], "rejected");
         assert_eq!(b["rejections"][0]["code"], "not_found", "{b}");
         assert_eq!(cards.waiting().count(), 1, "an empty filter makes no card");
-        assert_eq!(r.calls.load(Ordering::SeqCst), 1, "nothing ran for the empty filter");
+        assert_eq!(
+            r.calls.load(Ordering::SeqCst),
+            1,
+            "nothing ran for the empty filter"
+        );
     }
 
     #[test]

@@ -41,7 +41,12 @@ pub struct Current {
 impl Current {
     fn new(c: &Core, input: J, item: Option<u32>, pid: String) -> Current {
         let read = with_model_terrain(&c.ed.model, &input);
-        Current { input, read, item, pid }
+        Current {
+            input,
+            read,
+            item,
+            pid,
+        }
     }
 }
 
@@ -90,7 +95,12 @@ struct Change {
 
 /// Drafts the change as a revision of the project.
 fn revise(c: &mut Core, a: &J, cx: &CallCx<'_>, cur: &Current, ch: Change) -> Result<Done, String> {
-    let Change { next, asked, why, strict } = ch;
+    let Change {
+        next,
+        asked,
+        why,
+        strict,
+    } = ch;
     let read = with_model_terrain(&c.ed.model, &next);
     if strict {
         if let Some(k) = gr::conflicts(&read, None) {
@@ -125,7 +135,10 @@ fn revise(c: &mut Core, a: &J, cx: &CallCx<'_>, cur: &Current, ch: Change) -> Re
         o.put("asked", &asked);
         o.put_own("locks", &locks);
         o.put_own("revision", &rev);
-        o.put_own("apply", &json!("a draft: the person reviews it and applies it in one undo step"));
+        o.put_own(
+            "apply",
+            &json!("a draft: the person reviews it and applies it in one undo step"),
+        );
     })
 }
 
@@ -145,7 +158,9 @@ fn list_rules(c: &mut Core, a: &J, _: &CallCx<'_>) -> Result<Done, String> {
         gr::filter(&rows, group, q, changed)
     } else {
         // the overview: what limits the score, what was changed, what is locked
-        rows.iter().filter(|r| r.limiting() || r.locked || !matches!(r.source, "builtin" | "typology")).collect()
+        rows.iter()
+            .filter(|r| r.limiting() || r.locked || !matches!(r.source, "builtin" | "typology"))
+            .collect()
     };
     let counts: Vec<J> = groups
         .iter()
@@ -166,13 +181,25 @@ fn list_rules(c: &mut Core, a: &J, _: &CallCx<'_>) -> Result<Done, String> {
 }
 
 fn get_rule(c: &mut Core, a: &J, _: &CallCx<'_>) -> Result<Done, String> {
-    let id = a["id"].as_str().ok_or("id is a rule id such as grid.span")?;
+    let id = a["id"]
+        .as_str()
+        .ok_or("id is a rule id such as grid.span")?;
     let d = rules::def(id).ok_or(format!("no rule {id}: list_rules shows them"))?;
     let cur = of(c, a)?;
     let b = gr::build(&cur.read)?;
-    let row =gr::rows(&cur.input, &b.spec, Some(&b.score)).into_iter().find(|r| r.def.id == id);
-    let drives: Vec<J> = gr::explain(&b.spec, &b.project, &[id.to_string()]).iter().map(|w| w.to_json()).collect();
-    let goal = b.score.costs.iter().find(|x| x.rule == id).map(|x| x.to_json());
+    let row = gr::rows(&cur.input, &b.spec, Some(&b.score))
+        .into_iter()
+        .find(|r| r.def.id == id);
+    let drives: Vec<J> = gr::explain(&b.spec, &b.project, &[id.to_string()])
+        .iter()
+        .map(|w| w.to_json())
+        .collect();
+    let goal = b
+        .score
+        .costs
+        .iter()
+        .find(|x| x.rule == id)
+        .map(|x| x.to_json());
     let why = "the decisions this rule drives in the current build, each with its measured effect; set_rule \
                changes it within its range";
     reply(c, why, |o| {
@@ -195,7 +222,18 @@ fn set_rule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         .map_err(|e| format!("refused, nothing changed: {}", e.join("; ")))?;
     let why = "every value was checked against its rule's range; the project is rebuilt from the rules around \
                its locks";
-    revise(c, a, cx, &cur, Change { next, asked: a["rules"].clone(), why, strict: true })
+    revise(
+        c,
+        a,
+        cx,
+        &cur,
+        Change {
+            next,
+            asked: a["rules"].clone(),
+            why,
+            strict: true,
+        },
+    )
 }
 
 fn targets(a: &J) -> Vec<J> {
@@ -208,7 +246,18 @@ fn lock(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let (next, labels) = gr::add_locks(&cur.input, &b, &targets(a))?;
     let why = "sealed from the current build: any later change that would alter a locked part is refused and \
                reported, never applied silently";
-    revise(c, a, cx, &cur, Change { next, asked: json!(labels), why, strict: true })
+    revise(
+        c,
+        a,
+        cx,
+        &cur,
+        Change {
+            next,
+            asked: json!(labels),
+            why,
+            strict: true,
+        },
+    )
 }
 
 fn unlock(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -216,7 +265,18 @@ fn unlock(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let all = a["all"].as_bool().unwrap_or(false);
     let (next, labels) = gr::remove_locks(&cur.input, &targets(a), all)?;
     let why = "released: these parts follow the rules again on the next change";
-    revise(c, a, cx, &cur, Change { next, asked: json!(labels), why, strict: true })
+    revise(
+        c,
+        a,
+        cx,
+        &cur,
+        Change {
+            next,
+            asked: json!(labels),
+            why,
+            strict: true,
+        },
+    )
 }
 
 fn explain(c: &mut Core, a: &J, _: &CallCx<'_>) -> Result<Done, String> {
@@ -235,10 +295,16 @@ fn explain(c: &mut Core, a: &J, _: &CallCx<'_>) -> Result<Done, String> {
             let (pid, _, refs) = gr::element_refs(&c.ed.model, &key.0, key.1)?;
             (current(c, Some(pid.as_str()))?, refs)
         }
-        None => (of(c, a)?, vec![a["ref"].as_str().unwrap_or("score").to_string()]),
+        None => (
+            of(c, a)?,
+            vec![a["ref"].as_str().unwrap_or("score").to_string()],
+        ),
     };
     let b = gr::build(&cur.read)?;
-    let reasons: Vec<J> = gr::explain(&b.spec, &b.project, &refs).iter().map(|w| w.to_json()).collect();
+    let reasons: Vec<J> = gr::explain(&b.spec, &b.project, &refs)
+        .iter()
+        .map(|w| w.to_json())
+        .collect();
     if reasons.is_empty() {
         return Err(format!(
             "nothing explains {}: use a part (massing, grid, core, facade, rooms, storey:N, basement, site), a rule id or score",
@@ -258,10 +324,14 @@ fn conflicts(c: &mut Core, a: &J, _: &CallCx<'_>) -> Result<Done, String> {
     let cur = of(c, a)?;
     let changes = a.get("changes").filter(|x| x.is_object());
     match gr::conflicts(&cur.read, changes) {
-        None => reply(c, "it builds, passes its gates, meets every hard goal and keeps its locks: no conflict", |o| {
-            o.put("project", &json!(cur.pid));
-            o.put("feasible", &json!(true));
-        }),
+        None => reply(
+            c,
+            "it builds, passes its gates, meets every hard goal and keeps its locks: no conflict",
+            |o| {
+                o.put("project", &json!(cur.pid));
+                o.put("feasible", &json!(true));
+            },
+        ),
         Some(k) => {
             let fixes: Vec<J> = k.fixes.iter().map(gr::fix_json).collect();
             let why = "the smallest set of demands that cannot hold together: dropping any one lets it build; each \
@@ -278,7 +348,12 @@ fn conflicts(c: &mut Core, a: &J, _: &CallCx<'_>) -> Result<Done, String> {
 }
 
 fn vary_of(a: &J) -> Vec<String> {
-    a["vary"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_string)).collect()
+    a["vary"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v.as_str().map(str::to_string))
+        .collect()
 }
 
 fn found(a: &J, cur: &Current, n: usize) -> Result<variants::Variants, String> {
@@ -306,10 +381,10 @@ fn regenerate(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let cur = of(c, a)?;
     let (next, asked) = if let Some(k) = a["variant"].as_u64() {
         let v = found(a, &cur, gr::max_variants())?;
-        let x = v
-            .chosen
-            .get((k as usize).saturating_sub(1))
-            .ok_or(format!("variant {k} of {}: call compare_variants with the same seed and vary", v.chosen.len()))?;
+        let x = v.chosen.get((k as usize).saturating_sub(1)).ok_or(format!(
+            "variant {k} of {}: call compare_variants with the same seed and vary",
+            v.chosen.len()
+        ))?;
         let set: serde_json::Map<String, J> = x.set.iter().cloned().collect();
         let mut brief = x.brief.clone();
         keep_model_terrain(&cur.input, &mut brief);
@@ -321,7 +396,19 @@ fn regenerate(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     } else {
         return Err("give changes (a spec merge patch) or variant (from compare_variants)".into());
     };
-    let why = "rebuilt around the locks: changes a lock forbids are refused one by one and listed under \
+    let why =
+        "rebuilt around the locks: changes a lock forbids are refused one by one and listed under \
                locks.refused, the rest applied";
-    revise(c, a, cx, &cur, Change { next, asked, why, strict: false })
+    revise(
+        c,
+        a,
+        cx,
+        &cur,
+        Change {
+            next,
+            asked,
+            why,
+            strict: false,
+        },
+    )
 }

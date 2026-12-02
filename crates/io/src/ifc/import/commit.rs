@@ -277,8 +277,24 @@ impl<'a> Linker<'a> {
         self.merge.ifc_guid(guid, guid);
         // merged like a linked row: local edits of the properties survive a re-import
         let theirs = generic_props(db, table, id, props)?;
-        isrc::merge_props(db, &mut *self.snaps, &mut self.merge, guid, table, id, &theirs)?;
-        write_params(db, &mut *self.snaps, &mut self.merge, guid, table, id, props)?;
+        isrc::merge_props(
+            db,
+            &mut *self.snaps,
+            &mut self.merge,
+            guid,
+            table,
+            id,
+            &theirs,
+        )?;
+        write_params(
+            db,
+            &mut *self.snaps,
+            &mut self.merge,
+            guid,
+            table,
+            id,
+            props,
+        )?;
         self.sync.properties += props.len();
         if dump(self.db, "prop", "ref", id, table)? == before {
             self.sync.unchanged += 1;
@@ -723,9 +739,17 @@ pub(in crate::ifc) fn commit_with_ctl(
             .iter()
             .map(|e| ((e.kind, e.index), (e.guid.as_str(), e.props.as_slice())))
             .collect(),
-        etypes: pl.etypes.iter().map(|t| ((t.kind, t.index), t.name.as_str())).collect(),
+        etypes: pl
+            .etypes
+            .iter()
+            .map(|t| ((t.kind, t.index), t.name.as_str()))
+            .collect(),
         linked,
-        parts: pl.elems.iter().map(|e| ((e.kind, e.index), e.parts.as_slice())).collect(),
+        parts: pl
+            .elems
+            .iter()
+            .map(|e| ((e.kind, e.index), e.parts.as_slice()))
+            .collect(),
         guids: pl.elems.iter().map(|e| e.guid.as_str()).collect(),
         seen: HashSet::new(),
         sync: Outcome::default(),

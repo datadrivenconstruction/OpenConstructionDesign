@@ -143,7 +143,13 @@ fn tall_wall_under_low_sloped_top_has_no_spikes() {
     let plan = vec![v2(0.0, -0.1), v2(4.5, -0.1), v2(4.5, 0.1), v2(0.0, 0.1)];
     let p = crate::Profile::new(plan.clone(), vec![], tol).unwrap();
     let mut m = crate::Solid::extrude(&p, 8.0, tol).triangulate().unwrap();
-    let g = [(0.00003, 4.0), (0.1, 4.04), (0.2, 4.06), (4.3, 4.06), (4.4, 4.03)];
+    let g = [
+        (0.00003, 4.0),
+        (0.1, 4.04),
+        (0.2, 4.06),
+        (4.3, 4.06),
+        (4.4, 4.03),
+    ];
     let (a, dir) = (v2(0.0, 0.0), v2(1.0, 0.0));
     crate::top::apply(&mut m, a, dir, 0.0, 8.0, &g);
     assert!(m.is_watertight());

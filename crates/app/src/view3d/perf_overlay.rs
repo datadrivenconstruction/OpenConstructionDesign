@@ -206,7 +206,10 @@ mod tests {
             impostors_dropped: 7,
             ..FrameStats::default()
         };
-        assert_eq!(status_notes(&s, false, false), [("v3d.status.gpu_limit", 7)]);
+        assert_eq!(
+            status_notes(&s, false, false),
+            [("v3d.status.gpu_limit", 7)]
+        );
         assert_eq!(state_key(&s), "v3d.perf.partial");
     }
 

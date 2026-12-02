@@ -216,7 +216,10 @@ impl<'o> Dialog<'o> {
         let body_room = Vec2::new(room.x, (room.y - frame_h).max(0.0));
         // a body that outgrew the room last frame scrolls; egui would grow the window to it
         let overflow_id = id.with("overflow");
-        let overflowed = !scroll && ctx.data(|d| d.get_temp::<bool>(overflow_id)).unwrap_or(false);
+        let overflowed = !scroll
+            && ctx
+                .data(|d| d.get_temp::<bool>(overflow_id))
+                .unwrap_or(false);
         let saved = geom_get(&key);
         let mut is_open = open.as_deref().copied().unwrap_or(true);
         // one header for every window: title on the left, the close cross on the right; egui's
@@ -243,7 +246,9 @@ impl<'o> Dialog<'o> {
                 _ => size,
             };
             let least = min.unwrap_or(Vec2::new((size.x * 0.6).round(), 200.0));
-            win = win.default_size(start.min(body_room)).min_size(least.min(body_room));
+            win = win
+                .default_size(start.min(body_room))
+                .min_size(least.min(body_room));
         } else {
             win = win
                 .default_width(size.x.min(room.x))
@@ -617,8 +622,10 @@ pub fn window_over(ctx: &egui::Context, r: egui::Rect) -> bool {
     let pass = ctx.cumulative_pass_nr();
     let st = stack(ctx);
     let live = st.items.iter().filter(|(_, seen)| seen + 1 >= pass);
-    live.into_iter()
-        .any(|(id, _)| ctx.memory(|m| m.area_rect(*id)).is_some_and(|w| w.intersects(r)))
+    live.into_iter().any(|(id, _)| {
+        ctx.memory(|m| m.area_rect(*id))
+            .is_some_and(|w| w.intersects(r))
+    })
 }
 
 /// Registers the window. A new one owns the keyboard from the next frame, so the key press that
@@ -855,7 +862,11 @@ fn danger_with(ui: &mut egui::Ui, text: String, enabled: bool, filled: bool) -> 
         if ui.memory(|m| m.has_focus(id)) {
             ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter));
         }
-        let b = if filled { Button::danger(&text) } else { Button::danger_text(&text) };
+        let b = if filled {
+            Button::danger(&text)
+        } else {
+            Button::danger_text(&text)
+        };
         b.show(ui, &th)
     })
     .inner
@@ -883,7 +894,9 @@ pub fn dialog_footer_split<L, R>(
     // widths of both groups last frame: when they do not fit one row the left group takes a
     // row of its own under the right one, so no button is ever cut
     let key = ui.id().with("ddc.footer.split");
-    let (lw, rw) = ui.data(|d| d.get_temp::<(f32, f32)>(key)).unwrap_or_default();
+    let (lw, rw) = ui
+        .data(|d| d.get_temp::<(f32, f32)>(key))
+        .unwrap_or_default();
     let gap = ddc_ui::theme::space::XL;
     let one_row = lw + rw + gap <= ui.available_width();
     let mut left = Some(left);
@@ -926,7 +939,9 @@ fn footer_rule(ui: &mut egui::Ui) {
 pub fn pinned_footer(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool)) {
     ui.with_layout(Layout::bottom_up(egui::Align::Min), |ui| {
         ui.horizontal(|ui| {
-            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| add(ui, true));
+            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                add(ui, true)
+            });
         });
         ui.separator();
         ui.with_layout(Layout::top_down(egui::Align::Min), |ui| {
@@ -1137,7 +1152,12 @@ mod tests {
         let small = dialog_room(Vec2::new(800.0, 600.0));
         assert_eq!((small.x, small.y), (720.0, 540.0));
         // every class fits the room of a screen it is meant for
-        for c in [DialogSize::Hud, DialogSize::Confirm, DialogSize::Form, DialogSize::Workspace] {
+        for c in [
+            DialogSize::Hud,
+            DialogSize::Confirm,
+            DialogSize::Form,
+            DialogSize::Workspace,
+        ] {
             assert!(c.size().x <= big.x && c.size().y <= big.y);
         }
     }
@@ -1162,17 +1182,18 @@ mod tests {
     fn dialog_never_outgrows_its_room() {
         let ctx = ddc_ui::theme::headless_ctx();
         let raw = || egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1200.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1600.0, 1200.0),
+            )),
             ..Default::default()
         };
         let mut h = 0.0;
         for _ in 0..3 {
             let _ = ctx.run(raw(), |c| {
-                if let Some(r) = Dialog::new("t.room", "T", DialogSize::Workspace)
-                    .show(c, |ui| {
-                        ui.allocate_space(egui::vec2(10.0, 3000.0));
-                    })
-                {
+                if let Some(r) = Dialog::new("t.room", "T", DialogSize::Workspace).show(c, |ui| {
+                    ui.allocate_space(egui::vec2(10.0, 3000.0));
+                }) {
                     h = r.response.rect.height();
                 }
             });
@@ -1556,9 +1577,19 @@ mod tests {
             ("clip.dialog", true, true),
         ];
         for (name, primary, destructive) in windows {
-            assert_eq!(enter_runs_primary(true, primary, false, false), primary, "{name}");
-            assert!(!enter_runs_primary(true, true, true, false), "{name}: destructive");
-            assert!(!enter_runs_primary(true, true, false, true), "{name}: focused button");
+            assert_eq!(
+                enter_runs_primary(true, primary, false, false),
+                primary,
+                "{name}"
+            );
+            assert!(
+                !enter_runs_primary(true, true, true, false),
+                "{name}: destructive"
+            );
+            assert!(
+                !enter_runs_primary(true, true, false, true),
+                "{name}: focused button"
+            );
             let _ = destructive;
         }
     }
@@ -1639,7 +1670,10 @@ mod tests {
     fn enter_on_a_focused_danger_button_is_not_a_click() {
         let ctx = ddc_ui::theme::headless_ctx();
         let raw = |events: Vec<egui::Event>| egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
             events,
             ..Default::default()
         };
@@ -1649,7 +1683,10 @@ mod tests {
             vec![],
             vec![],
             vec![key_event(Key::Enter, false, Modifiers::NONE)],
-            vec![release(Key::Enter), key_event(Key::Space, false, Modifiers::NONE)],
+            vec![
+                release(Key::Enter),
+                key_event(Key::Space, false, Modifiers::NONE),
+            ],
         ];
         for (n, events) in frames.into_iter().enumerate() {
             let _ = ctx.run(raw(events), |c| {
@@ -1663,7 +1700,14 @@ mod tests {
                 ctx.memory_mut(|m| m.request_focus(id.unwrap()));
             }
         }
-        assert!(ctx.memory(|m| m.has_focus(id.unwrap())), "the button kept the focus");
-        assert_eq!(clicked, [false, false, false, true], "Enter never, Space still clicks");
+        assert!(
+            ctx.memory(|m| m.has_focus(id.unwrap())),
+            "the button kept the focus"
+        );
+        assert_eq!(
+            clicked,
+            [false, false, false, true],
+            "Enter never, Space still clicks"
+        );
     }
 }

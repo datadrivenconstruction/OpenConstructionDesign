@@ -232,7 +232,10 @@ mod tests {
         };
         let c = s.counts();
         assert_eq!(c.editable, 13);
-        assert_eq!(c.walls + c.openings + c.slabs + c.rooms + c.other, c.editable);
+        assert_eq!(
+            c.walls + c.openings + c.slabs + c.rooms + c.other,
+            c.editable
+        );
         assert_eq!((c.rooms, c.other, c.meshes), (0, 2, 3));
         assert_eq!(ImportSummary::default().counts(), ImportCounts::default());
     }
@@ -275,7 +278,8 @@ mod tests {
         let mut r = crate::ifc::ImportReport::default();
         r.as_mesh.insert("IFCPILE: no native category".into(), 2);
         r.as_mesh.insert("IFCCHIMNEY: no native category".into(), 1);
-        r.approximated.insert("IFCCOLUMN: lying column read as beam".into(), 4);
+        r.approximated
+            .insert("IFCCOLUMN: lying column read as beam".into(), 4);
         let s = ImportSummary::from_ifc("a.ifc", &r);
         assert_eq!(
             s.approximated,

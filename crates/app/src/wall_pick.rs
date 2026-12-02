@@ -55,7 +55,12 @@ pub fn refresh(ed: &mut Editor) {
     } else {
         ed.current_type().map_or(0.0, |t| t.thickness() / 2.0)
     };
-    if !ed.walls.iter().map(|w| w.id).eq(ed.tool.wall_ids.iter().copied()) {
+    if !ed
+        .walls
+        .iter()
+        .map(|w| w.id)
+        .eq(ed.tool.wall_ids.iter().copied())
+    {
         ed.tool.wall_ids = ed.walls.iter().map(|w| w.id).collect();
     }
     crate::line_pick::refresh(ed);
@@ -370,7 +375,10 @@ mod tests {
 
     #[test]
     fn pick_segment_makes_wall_on_line() {
-        let mut e = editor(vec![(v2(0.0, 0.0), v2(5.0, 0.0)), (v2(0.0, 0.3), v2(5.0, 0.3))]);
+        let mut e = editor(vec![
+            (v2(0.0, 0.0), v2(5.0, 0.0)),
+            (v2(0.0, 0.3), v2(5.0, 0.3)),
+        ]);
         assert_eq!(e.wall_mode(), Mode::PickLine);
         assert!(e.tool.half > 0.0, "half thickness from the wall type");
         // nearer to the first line than to the second: exactly that line, not the cursor
@@ -378,7 +386,11 @@ mod tests {
         assert_eq!(e.walls.len(), 1, "{:?}", e.status);
         close(e.walls[0].a, v2(0.0, 0.0));
         close(e.walls[0].b, v2(5.0, 0.0));
-        assert_eq!(e.wall_mode(), Mode::PickLine, "the tool stays for the next pick");
+        assert_eq!(
+            e.wall_mode(),
+            Mode::PickLine,
+            "the tool stays for the next pick"
+        );
         let segs = e.tool.underlay_segs.clone();
         sync(&mut e, segs);
         e.handle(Event::Click(v2(2.5, 0.2)));
@@ -410,7 +422,10 @@ mod tests {
         close(s[0].0, v2(0.0, -0.1));
         close(s[0].1, v2(4.0, -0.1));
         // a chain keeps one side and mitres the corner
-        let mut t = tool(vec![(v2(0.0, 0.0), v2(4.0, 0.0)), (v2(4.0, 3.0), v2(4.0, 0.0))]);
+        let mut t = tool(vec![
+            (v2(0.0, 0.0), v2(4.0, 0.0)),
+            (v2(4.0, 3.0), v2(4.0, 0.0)),
+        ]);
         t.pick_face = true;
         t.handle(Event::Key(Key::Tab));
         let Outcome::Commit(s) = t.handle(Event::Click(v2(2.0, 0.05))) else {
@@ -515,7 +530,10 @@ mod tests {
 
     #[test]
     fn existing_wall_axis_refused() {
-        let mut t = tool(vec![(v2(0.0, 0.0), v2(4.0, 0.0)), (v2(0.0, 2.0), v2(4.0, 2.0))]);
+        let mut t = tool(vec![
+            (v2(0.0, 0.0), v2(4.0, 0.0)),
+            (v2(0.0, 2.0), v2(4.0, 2.0)),
+        ]);
         t.walls = vec![SnapWall {
             a: v2(-1.0, 0.0),
             b: v2(2.0, 0.0),

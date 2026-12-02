@@ -94,32 +94,71 @@ pub const SOLID_IFC_CLASSES: &[(&str, &[&str])] = &[
     ("IfcPlate", &["CURTAIN_PANEL", "SHEET"]),
     ("IfcSlab", &["FLOOR", "ROOF", "LANDING", "BASESLAB"]),
     ("IfcColumn", &["COLUMN", "PILASTER"]),
-    ("IfcBeam", &["BEAM", "JOIST", "HOLLOWCORE", "LINTEL", "SPANDREL", "T_BEAM"]),
+    (
+        "IfcBeam",
+        &[
+            "BEAM",
+            "JOIST",
+            "HOLLOWCORE",
+            "LINTEL",
+            "SPANDREL",
+            "T_BEAM",
+        ],
+    ),
     (
         "IfcCovering",
         &[
-            "CEILING", "FLOORING", "CLADDING", "ROOFING", "MOLDING", "SKIRTINGBOARD",
-            "INSULATION", "MEMBRANE", "SLEEVING", "WRAPPING",
+            "CEILING",
+            "FLOORING",
+            "CLADDING",
+            "ROOFING",
+            "MOLDING",
+            "SKIRTINGBOARD",
+            "INSULATION",
+            "MEMBRANE",
+            "SLEEVING",
+            "WRAPPING",
         ],
     ),
     ("IfcRailing", &["HANDRAIL", "GUARDRAIL", "BALUSTRADE"]),
     (
         "IfcFooting",
-        &["CAISSON_FOUNDATION", "FOOTING_BEAM", "PAD_FOOTING", "PILE_CAP", "STRIP_FOOTING"],
+        &[
+            "CAISSON_FOUNDATION",
+            "FOOTING_BEAM",
+            "PAD_FOOTING",
+            "PILE_CAP",
+            "STRIP_FOOTING",
+        ],
     ),
     (
         "IfcElementAssembly",
         &[
-            "ACCESSORY_ASSEMBLY", "ARCH", "BEAM_GRID", "BRACED_FRAME", "GIRDER",
-            "REINFORCEMENT_UNIT", "RIGID_FRAME", "SLAB_FIELD", "TRUSS",
+            "ACCESSORY_ASSEMBLY",
+            "ARCH",
+            "BEAM_GRID",
+            "BRACED_FRAME",
+            "GIRDER",
+            "REINFORCEMENT_UNIT",
+            "RIGID_FRAME",
+            "SLAB_FIELD",
+            "TRUSS",
         ],
     ),
     ("IfcShadingDevice", &["JALOUSIE", "SHUTTER", "AWNING"]),
     (
         "IfcMechanicalFastener",
         &[
-            "ANCHORBOLT", "BOLT", "DOWEL", "NAIL", "NAILPLATE", "RIVET", "SCREW",
-            "SHEARCONNECTOR", "STAPLE", "STUDSHEARCONNECTOR",
+            "ANCHORBOLT",
+            "BOLT",
+            "DOWEL",
+            "NAIL",
+            "NAILPLATE",
+            "RIVET",
+            "SCREW",
+            "SHEARCONNECTOR",
+            "STAPLE",
+            "STUDSHEARCONNECTOR",
         ],
     ),
 ];
@@ -137,7 +176,10 @@ impl SolidIfc {
     /// [`SOLID_IFC_CLASSES`]; the refusal lists what is allowed.
     pub fn new(class: &str, predefined: Option<&str>) -> Result<SolidIfc, Error> {
         let c = class.trim();
-        let bare = c.get(..3).filter(|p| p.eq_ignore_ascii_case("ifc")).map_or(c, |_| &c[3..]);
+        let bare = c
+            .get(..3)
+            .filter(|p| p.eq_ignore_ascii_case("ifc"))
+            .map_or(c, |_| &c[3..]);
         let Some((name, types)) = SOLID_IFC_CLASSES
             .iter()
             .find(|(n, _)| n[3..].eq_ignore_ascii_case(bare))
@@ -148,7 +190,10 @@ impl SolidIfc {
                 all.join(", ")
             ));
         };
-        let p = predefined.map(str::trim).filter(|p| !p.is_empty()).unwrap_or("NOTDEFINED");
+        let p = predefined
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
+            .unwrap_or("NOTDEFINED");
         let p = p.to_ascii_uppercase();
         if p != "NOTDEFINED" && !types.contains(&p.as_str()) {
             return invalid(format!(
@@ -170,8 +215,8 @@ impl SolidIfc {
     /// Index of PredefinedType among the IFC4 attributes of `class`.
     pub fn predefined_at(class: &str) -> usize {
         match class {
-            "IfcElementAssembly" => 9,      // after AssemblyPlace
-            "IfcMechanicalFastener" => 10,  // after NominalDiameter, NominalLength
+            "IfcElementAssembly" => 9,     // after AssemblyPlace
+            "IfcMechanicalFastener" => 10, // after NominalDiameter, NominalLength
             _ => 8,
         }
     }
@@ -341,7 +386,8 @@ pub fn form_json(f: &Form) -> Value {
             "end": end,
         }),
         Form::Sweep { profile, path } => {
-            let mut v = json!({"kind": "sweep", "profile": section_json(profile), "path": path_json(path)});
+            let mut v =
+                json!({"kind": "sweep", "profile": section_json(profile), "path": path_json(path)});
             if let Some(sm) = &path.smooth {
                 v["smooth"] = smooth::smooth_json(sm);
             }
@@ -430,7 +476,7 @@ fn elev(db: &Connection, level: i64) -> Result<f64, Error> {
     db.prepare_cached("SELECT elevation FROM level WHERE id=?1")?
         .query_row([level], |r| r.get(0))
         .optional()?
-    .ok_or_else(|| Error::Invalid(format!("no level {level}")))
+        .ok_or_else(|| Error::Invalid(format!("no level {level}")))
 }
 
 fn geom_err(e: gsolid::FormError) -> Error {
@@ -509,26 +555,32 @@ pub(crate) fn write_text(
 }
 
 pub(crate) fn read(db: &Connection, id: i64) -> Result<SolidSpec, Error> {
-    type Row = (i64, String, i64, String, String, String, Option<String>, Option<String>);
+    type Row = (
+        i64,
+        String,
+        i64,
+        String,
+        String,
+        String,
+        Option<String>,
+        Option<String>,
+    );
     let row: Option<Row> = db
         .prepare_cached(
             "SELECT level,name,void,material,plane,def,ifc_class,ifc_type FROM solid WHERE id=?1",
         )?
-        .query_row(
-            [id],
-            |r| {
-                Ok((
-                    r.get(0)?,
-                    r.get(1)?,
-                    r.get(2)?,
-                    r.get(3)?,
-                    r.get(4)?,
-                    r.get(5)?,
-                    r.get(6)?,
-                    r.get(7)?,
-                ))
-            },
-        )
+        .query_row([id], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+                r.get(6)?,
+                r.get(7)?,
+            ))
+        })
         .optional()?;
     let Some((level, name, void, material, plane, def, cls, pre)) = row else {
         return invalid(format!("no such solid {id}"));
@@ -638,7 +690,9 @@ pub(crate) fn plan_prims(db: &Connection, level: i64, cut: f64) -> Result<Vec<Vi
     let mut st = db.prepare(
         "SELECT s.id FROM solid s LEFT JOIN solid_qty q ON q.solid=s.id          WHERE s.level=?1 OR (q.error IS NULL AND q.z1 > ?2 AND q.z0 < ?3) ORDER BY s.id",
     )?;
-    let ours: Vec<i64> = st.query_map(params![level, floor, top], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let ours: Vec<i64> = st
+        .query_map(params![level, floor, top], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
     for id in ours {
         // a corrupt definition does not break the view: the error goes to solid_qty.error
         let Ok(s) = read(db, id) else { continue };
@@ -669,7 +723,11 @@ pub(crate) fn plan_prims(db: &Connection, level: i64, cut: f64) -> Result<Vec<Vi
         }
         // a body wholly above the cut and below the next level is overhead, as for a mesh:
         // without it a level whose bodies all stand above the cut plane would draw nothing
-        let lo = m.positions.iter().map(|p| p.z).fold(f64::INFINITY, f64::min);
+        let lo = m
+            .positions
+            .iter()
+            .map(|p| p.z)
+            .fold(f64::INFINITY, f64::min);
         if lo >= z - 1e-9 && lo < top {
             for (a, b) in gsolid::plan_lines_between(&m, z, top) {
                 out.push(ViewPrim::Edge {
@@ -701,10 +759,13 @@ pub(crate) fn section_prims(
         }
         let Ok(m) = mesh_of(db, &s) else { continue };
         let n = v2(-u.y, u.x);
-        let (lo, hi) = m.positions.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), p| {
-            let d = (v2(p.x, p.y) - o).dot(n);
-            (l.min(d), h.max(d))
-        });
+        let (lo, hi) = m
+            .positions
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), p| {
+                let d = (v2(p.x, p.y) - o).dot(n);
+                (l.min(d), h.max(d))
+            });
         let cuts = match crate::sections::cut_depth(lo, hi).filter(|_| is_cut) {
             Some(d) => gsolid::section_cut(&m, o + n * d, u),
             None => vec![],
@@ -752,7 +813,12 @@ impl Model {
             let mut inv = Inv::default().delete("solid", "id", id);
             // a new material text gets its row: colour and properties are editable at once
             let m = &s.material;
-            if !s.void && !m.trim().is_empty() && m.trim() == m && m.chars().count() <= 120 && crate::materials::row_id(db, m)?.is_none() {
+            if !s.void
+                && !m.trim().is_empty()
+                && m.trim() == m
+                && m.chars().count() <= 120
+                && crate::materials::row_id(db, m)?.is_none()
+            {
                 crate::materials::insert_spec_ignore(db, &crate::materials::material_defaults(m))?;
                 inv = inv.delete("material", "id", db.last_insert_rowid());
             }
@@ -832,12 +898,18 @@ impl Model {
 
     /// The model has a solid that is not a void (scripted members, plates, free forms).
     pub fn has_solids(&self) -> Result<bool, Error> {
-        Ok(self.db.query_row("SELECT EXISTS(SELECT 1 FROM solid WHERE void = 0)", [], |r| r.get(0))?)
+        Ok(self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM solid WHERE void = 0)",
+            [],
+            |r| r.get(0),
+        )?)
     }
 
     /// Void solids of all levels, as [`Self::solids`] reads them (cutters need no other rows).
     pub fn void_solids(&self) -> Result<Vec<(i64, SolidSpec)>, Error> {
-        let mut st = self.db.prepare("SELECT id FROM solid WHERE void<>0 ORDER BY id")?;
+        let mut st = self
+            .db
+            .prepare("SELECT id FROM solid WHERE void<>0 ORDER BY id")?;
         let ids: Vec<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
         Ok(ids
             .into_iter()
@@ -856,21 +928,30 @@ impl Model {
                 "SELECT id, level, void, plane, def FROM solid WHERE ?1 IS NULL OR level=?1 ORDER BY id",
             )?;
             let v = st
-                .query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+                .query_map([level], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+                })?
                 .collect::<Result<_, _>>()?;
             v
         };
         let mut out: Vec<SolidGroup> = vec![];
         let mut by_def: std::collections::HashMap<String, Option<usize>> = Default::default();
         for (id, lv, void, plane, def) in rows {
-            let Ok(mut fr) = serde_json::from_str::<Value>(&plane).map_err(Error::from).and_then(|v| frame_of(&v)) else {
+            let Ok(mut fr) = serde_json::from_str::<Value>(&plane)
+                .map_err(Error::from)
+                .and_then(|v| frame_of(&v))
+            else {
                 continue;
             };
             let Ok(z) = elev(&self.db, lv) else { continue };
             fr.o.z += z;
             let one = |form: &Form| {
                 let (key, b) = cut::proto_keyed(form);
-                SolidGroup { key, mesh: b.mesh.clone(), items: vec![] }
+                SolidGroup {
+                    key,
+                    mesh: b.mesh.clone(),
+                    items: vec![],
+                }
             };
             let at = if def.contains("path_ref") {
                 let Ok(s) = read(&self.db, id) else { continue };
@@ -880,7 +961,9 @@ impl Model {
                 let slot = match by_def.get(&def) {
                     Some(s) => *s,
                     None => {
-                        let form = serde_json::from_str::<Value>(&def).map_err(Error::from).and_then(|v| form_of(&v));
+                        let form = serde_json::from_str::<Value>(&def)
+                            .map_err(Error::from)
+                            .and_then(|v| form_of(&v));
                         let s = form.ok().map(|f| {
                             out.push(one(&f));
                             out.len() - 1

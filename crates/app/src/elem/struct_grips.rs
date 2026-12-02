@@ -409,7 +409,10 @@ impl StructChange {
         match self {
             StructChange::Footing(_, s) => {
                 let (w, l) = s.steps.first().map_or((1.0, 1.0), |t| (t.w, t.l));
-                let (u, v) = (polar(s.rotation, w / 2.0), polar(s.rotation + std::f64::consts::FRAC_PI_2, l / 2.0));
+                let (u, v) = (
+                    polar(s.rotation, w / 2.0),
+                    polar(s.rotation + std::f64::consts::FRAC_PI_2, l / 2.0),
+                );
                 let c = pv(s.at);
                 vec![vec![c - u - v, c + u - v, c + u + v, c - u + v, c - u - v]]
             }
@@ -426,11 +429,7 @@ impl StructChange {
 }
 
 /// Absolute height of a plan grip for its 3D copy; `elev` is the elevation of a level.
-pub fn plan_z(
-    m: &Model,
-    g: &Grip,
-    elev: &dyn Fn(i64) -> Result<f64, Error>,
-) -> Result<f64, Error> {
+pub fn plan_z(m: &Model, g: &Grip, elev: &dyn Fn(i64) -> Result<f64, Error>) -> Result<f64, Error> {
     let id = g.id;
     let end1 = g.role == Role::End(1);
     Ok(match g.kind {
@@ -504,7 +503,13 @@ mod tests {
     }
 
     fn five() -> Vec<(f64, f64)> {
-        vec![(200.0, 0.0), (206.0, 0.0), (206.0, 6.0), (203.0, 9.0), (200.0, 6.0)]
+        vec![
+            (200.0, 0.0),
+            (206.0, 0.0),
+            (206.0, 6.0),
+            (203.0, 9.0),
+            (200.0, 6.0),
+        ]
     }
 
     #[test]
@@ -527,7 +532,11 @@ mod tests {
         let mut s = fx.ed.model.raft(id).unwrap();
         s.ring = five();
         fx.ed.model.update_raft(id, &s).unwrap();
-        let rt = fx.ed.model.add_rebar_type("T8", 0.008, "A500", 0.032).unwrap();
+        let rt = fx
+            .ed
+            .model
+            .add_rebar_type("T8", 0.008, "A500", 0.032)
+            .unwrap();
         let sql = "INSERT INTO rebar_set(host_kind,host,layout,rtype,ax,ay,az,bx,by,bz) VALUES ('raft',?1,'free',?2,?3,?4,0.1,?5,?6,0.1)";
         fx.ed
             .model
@@ -564,7 +573,10 @@ mod tests {
         let (mut fx, id) = raft_with_bar((202.0, 2.0), (204.0, 4.0));
         remove_vertex(&mut fx.ed.model, Kind::Raft, id, 3).unwrap();
         assert_eq!(fx.ed.model.raft(id).unwrap().ring.len(), 4);
-        assert_eq!(fx.ed.model.rebar_sets_of("raft", Some(id)).unwrap().len(), 1);
+        assert_eq!(
+            fx.ed.model.rebar_sets_of("raft", Some(id)).unwrap().len(),
+            1
+        );
     }
 
     #[test]
@@ -575,7 +587,10 @@ mod tests {
         assert_eq!(fx.ed.model.raft(id).unwrap().ring[0], (199.0, -1.0));
         fx.ed.model.undo().unwrap();
         assert_eq!(fx.ed.model.raft(id).unwrap().ring, five());
-        assert_eq!(fx.ed.model.rebar_sets_of("raft", Some(id)).unwrap().len(), 1);
+        assert_eq!(
+            fx.ed.model.rebar_sets_of("raft", Some(id)).unwrap().len(),
+            1
+        );
     }
 
     #[test]
@@ -602,7 +617,10 @@ mod tests {
         fx.ed.model.add_beam(&b).unwrap();
         let g = vertex_grip(&fx, Kind::Raft, id, 1);
         let e = crate::grips::apply(&mut fx.ed.model, &g, v2(203.0, 3.0)).unwrap_err();
-        assert_eq!(e.to_string(), Error::Degenerate(crate::tr("rbdrag.beam", &[])).to_string());
+        assert_eq!(
+            e.to_string(),
+            Error::Degenerate(crate::tr("rbdrag.beam", &[])).to_string()
+        );
         assert_eq!(fx.ed.model.raft(id).unwrap().ring, five());
     }
 
@@ -621,7 +639,10 @@ mod tests {
         fx.ed.model.update_beam_system(id, &s).unwrap();
         let g = vertex_grip(&fx, Kind::BeamSystem, id, 0);
         let e = crate::grips::apply(&mut fx.ed.model, &g, g.pos + v2(3.0, 3.0)).unwrap_err();
-        assert_eq!(e.to_string(), Error::Degenerate(crate::tr("rbdrag.opening", &[])).to_string());
+        assert_eq!(
+            e.to_string(),
+            Error::Degenerate(crate::tr("rbdrag.opening", &[])).to_string()
+        );
         assert_eq!(fx.ed.model.beam_system(id).unwrap().ring, s.ring);
         // moving the corner outward keeps the opening inside: allowed, one undo step
         crate::grips::apply(&mut fx.ed.model, &g, g.pos + v2(-1.0, -1.0)).unwrap();
@@ -639,7 +660,10 @@ mod tests {
             assert_ne!(en, key, "{key}: missing in en");
             assert_ne!(ru, key, "{key}: missing in ru");
             assert_ne!(en, ru, "{key}: ru equals en");
-            assert!(!en.contains('{') && !ru.contains('{'), "{key}: unfilled argument");
+            assert!(
+                !en.contains('{') && !ru.contains('{'),
+                "{key}: unfilled argument"
+            );
         }
         assert!(crate::tr_in(Lang::En, "rbdrag.rebar", &[("id", "7")]).contains('7'));
         assert!(crate::tr_in(Lang::Ru, "rbdrag.rebar", &[("id", "7")]).contains('7'));

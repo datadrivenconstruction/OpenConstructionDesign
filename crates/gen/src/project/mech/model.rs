@@ -138,7 +138,10 @@ fn is_source(k: Kind) -> bool {
 
 /// The family text of a kind with these connectors: casing and ports driven by type values.
 fn family_def(name: &str, k: Kind, ports: &[(&'static str, Medium)]) -> String {
-    let mut s = format!("family {name}\ncategory equipment\nhost none\nifc {}\n", ifc(k));
+    let mut s = format!(
+        "family {name}\ncategory equipment\nhost none\nifc {}\n",
+        ifc(k)
+    );
     for p in ["Length", "Width", "Height"] {
         s += &format!("param {p} length type 500mm\n");
     }
@@ -148,7 +151,9 @@ fn family_def(name: &str, k: Kind, ports: &[(&'static str, Medium)]) -> String {
         for a in ["X", "Y", "Z"] {
             s += &format!("param P{i}{a} length type 0mm\n");
         }
-        s += &format!("param D{i}X number type 1\nparam D{i}Y number type 0\nparam D{i}Z number type 0\n");
+        s += &format!(
+            "param D{i}X number type 1\nparam D{i}Y number type 0\nparam D{i}Z number type 0\n"
+        );
         s += &format!("param S{i} length type 50mm\nparam Flow{pn} number type 0\n");
     }
     s += "type \"Default\" Length=500mm\n";
@@ -157,7 +162,10 @@ fn family_def(name: &str, k: Kind, ports: &[(&'static str, Medium)]) -> String {
     s += "symbol line(-Length / 2, -Width / 2, Length / 2, Width / 2) show(medium, fine)\n";
     for (i, (pn, m)) in ports.iter().enumerate() {
         let i = i + 1;
-        s += &format!("connector {pn} {} at(P{i}X, P{i}Y, P{i}Z) dir(D{i}X, D{i}Y, D{i}Z) size(S{i})\n", conn_words(*m));
+        s += &format!(
+            "connector {pn} {} at(P{i}X, P{i}Y, P{i}Z) dir(D{i}X, D{i}Y, D{i}Z) size(S{i})\n",
+            conn_words(*m)
+        );
     }
     s
 }
@@ -173,8 +181,19 @@ fn ports_of(m: &Mech, e: &Equip, i: usize) -> Vec<Port> {
             }
             // outward: the larger plan offset from the casing centre
             let (dx, dy) = (at.0 - e.at.0, at.1 - e.at.1);
-            let dir = if dx.abs() >= dy.abs() { (dx.signum(), 0.0, 0.0) } else { (0.0, dy.signum(), 0.0) };
-            out.push(Port { name: SLOTS[s].name(), medium: SLOTS[s], at: *at, dir, size: 0.0, flow: 0.0 });
+            let dir = if dx.abs() >= dy.abs() {
+                (dx.signum(), 0.0, 0.0)
+            } else {
+                (0.0, dy.signum(), 0.0)
+            };
+            out.push(Port {
+                name: SLOTS[s].name(),
+                medium: SLOTS[s],
+                at: *at,
+                dir,
+                size: 0.0,
+                flow: 0.0,
+            });
         }
     }
     out
@@ -187,8 +206,16 @@ fn along(pts: &[P3], q: P3) -> Option<f64> {
         let (a, b) = (w[0], w[1]);
         let l = dist(a, b);
         if l > 0.0 {
-            let t = (((q.0 - a.0) * (b.0 - a.0) + (q.1 - a.1) * (b.1 - a.1) + (q.2 - a.2) * (b.2 - a.2)) / (l * l)).clamp(0.0, 1.0);
-            let f = (a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1), a.2 + t * (b.2 - a.2));
+            let t = (((q.0 - a.0) * (b.0 - a.0)
+                + (q.1 - a.1) * (b.1 - a.1)
+                + (q.2 - a.2) * (b.2 - a.2))
+                / (l * l))
+                .clamp(0.0, 1.0);
+            let f = (
+                a.0 + t * (b.0 - a.0),
+                a.1 + t * (b.1 - a.1),
+                a.2 + t * (b.2 - a.2),
+            );
             if dist(f, q) <= TOL {
                 return Some(s0 + t * l);
             }
@@ -204,7 +231,11 @@ fn at_length(pts: &[P3], s: f64) -> P3 {
         let l = dist(w[0], w[1]);
         if s <= s0 + l && l > 0.0 {
             let t = ((s - s0) / l).clamp(0.0, 1.0);
-            return (w[0].0 + t * (w[1].0 - w[0].0), w[0].1 + t * (w[1].1 - w[0].1), w[0].2 + t * (w[1].2 - w[0].2));
+            return (
+                w[0].0 + t * (w[1].0 - w[0].0),
+                w[0].1 + t * (w[1].1 - w[0].1),
+                w[0].2 + t * (w[1].2 - w[0].2),
+            );
         }
         s0 += l;
     }
@@ -245,7 +276,10 @@ fn cut(pts: &[P3], gaps: &[(f64, f64)]) -> Vec<Vec<P3>> {
 fn inline(runs: &[(Net, &[P3])], units: &[(&Equip, Vec<Port>)]) -> HashMap<usize, Vec<(f64, f64)>> {
     let mut gaps: HashMap<usize, Vec<(f64, f64)>> = HashMap::new();
     for (e, ports) in units {
-        let pair: Vec<&Port> = ports.iter().filter(|p| matches!(p.name, "Inlet" | "Outlet" | "Suction" | "Discharge")).collect();
+        let pair: Vec<&Port> = ports
+            .iter()
+            .filter(|p| matches!(p.name, "Inlet" | "Outlet" | "Suction" | "Discharge"))
+            .collect();
         if pair.len() != 2 {
             continue;
         }
@@ -287,38 +321,101 @@ pub fn content(p: &GProject, m: &Mech) -> Content {
         all.push((e, e.ports.clone()));
     }
     // ducts and pipes cut at the units inline on them
-    let air: Vec<(Net, &[P3])> = m.air.runs.iter().map(|r| (Net::Air(usize::from(r.net) * 2 + usize::from(r.sys == AirSys::Extract)), r.points.as_slice())).collect();
+    let air: Vec<(Net, &[P3])> = m
+        .air
+        .runs
+        .iter()
+        .map(|r| {
+            (
+                Net::Air(usize::from(r.net) * 2 + usize::from(r.sys == AirSys::Extract)),
+                r.points.as_slice(),
+            )
+        })
+        .collect();
     let air_gaps = inline(&air, &all);
     for (ri, r) in m.air.runs.iter().enumerate() {
         let none = vec![];
         for pts in cut(&r.points, air_gaps.get(&ri).unwrap_or(&none)) {
-            out.ducts.push(ModelRun { net: air[ri].0, storey: r.storey, points: pts, size: r.size, dn: 0, bend: r.bend, insulation: r.insulation });
+            out.ducts.push(ModelRun {
+                net: air[ri].0,
+                storey: r.storey,
+                points: pts,
+                size: r.size,
+                dn: 0,
+                bend: r.bend,
+                insulation: r.insulation,
+            });
         }
     }
     // ducts the unit does not reach stay as the ventilation drew them
-    for (_, d) in p.hvac.ducts.iter().enumerate().filter(|(i, _)| !m.air.runs.iter().any(|r| r.duct == *i)) {
-        out.ducts.push(ModelRun { net: Net::Air(usize::from(d.net) * 2 + usize::from(d.sys == AirSys::Extract)), storey: d.storey, points: d.points.clone(), size: d.size, dn: 0, bend: d.bend, insulation: 0.0 });
+    for (_, d) in p
+        .hvac
+        .ducts
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| !m.air.runs.iter().any(|r| r.duct == *i))
+    {
+        out.ducts.push(ModelRun {
+            net: Net::Air(usize::from(d.net) * 2 + usize::from(d.sys == AirSys::Extract)),
+            storey: d.storey,
+            points: d.points.clone(),
+            size: d.size,
+            dn: 0,
+            bend: d.bend,
+            insulation: 0.0,
+        });
     }
-    let water: Vec<(Net, &[P3])> = m.water.pipes.iter().map(|p| (Net::Water(p.slot), p.points.as_slice())).collect();
+    let water: Vec<(Net, &[P3])> = m
+        .water
+        .pipes
+        .iter()
+        .map(|p| (Net::Water(p.slot), p.points.as_slice()))
+        .collect();
     let pipe_gaps = inline(&water, &all);
     for (pi, p) in m.water.pipes.iter().enumerate() {
         let none = vec![];
         for pts in cut(&p.points, pipe_gaps.get(&pi).unwrap_or(&none)) {
-            out.pipes.push(ModelRun { net: Net::Water(p.slot), storey: p.storey, points: pts, size: (f64::from(p.dn) / 1000.0, 0.0), dn: p.dn, bend: None, insulation: p.ins });
+            out.pipes.push(ModelRun {
+                net: Net::Water(p.slot),
+                storey: p.storey,
+                points: pts,
+                size: (f64::from(p.dn) / 1000.0, 0.0),
+                dn: p.dn,
+                bend: None,
+                insulation: p.ins,
+            });
         }
     }
     // the run end each port meets, its size and the flow it carries
     let ends = |runs: &[ModelRun], net: Net, q: P3| {
-        runs.iter().find(|r| r.net == net && (dist(r.points[0], q) <= TOL || dist(*r.points.last().expect("points"), q) <= TOL)).map(|r| r.size.0)
+        runs.iter()
+            .find(|r| {
+                r.net == net
+                    && (dist(r.points[0], q) <= TOL
+                        || dist(*r.points.last().expect("points"), q) <= TOL)
+            })
+            .map(|r| r.size.0)
     };
     let pipe_q = |slot: usize, q: P3| {
-        m.water.pipes.iter().find(|p| p.slot == slot && p.points.iter().any(|x| dist(*x, q) <= TOL)).map_or(0.0, |p| p.q)
+        m.water
+            .pipes
+            .iter()
+            .find(|p| p.slot == slot && p.points.iter().any(|x| dist(*x, q) <= TOL))
+            .map_or(0.0, |p| p.q)
     };
     let mut fams: BTreeMap<String, Vec<(&'static str, Medium)>> = BTreeMap::new();
     for (e, ports) in &all {
         let sig: Vec<(&'static str, Medium)> = ports.iter().map(|p| (p.name, p.medium)).collect();
-        let water: Vec<&str> = [("CHW", 0), ("HW", 2)].into_iter().filter(|(_, s)| sig.iter().any(|p| p.1 == SLOTS[*s])).map(|x| x.0).collect();
-        let base = if water.is_empty() { format!("HVAC {}", title(e.kind)) } else { format!("HVAC {} {}", title(e.kind), water.join(" ")) };
+        let water: Vec<&str> = [("CHW", 0), ("HW", 2)]
+            .into_iter()
+            .filter(|(_, s)| sig.iter().any(|p| p.1 == SLOTS[*s]))
+            .map(|x| x.0)
+            .collect();
+        let base = if water.is_empty() {
+            format!("HVAC {}", title(e.kind))
+        } else {
+            format!("HVAC {} {}", title(e.kind), water.join(" "))
+        };
         // a kind whose port set differs takes the next free name
         let mut name = base.clone();
         let mut k = 2;
@@ -328,22 +425,40 @@ pub fn content(p: &GProject, m: &Mech) -> Content {
         }
         fams.entry(name.clone()).or_insert_with(|| sig.clone());
         let (c, s) = (e.rot.cos(), e.rot.sin());
-        let mut values = vec![("Length".to_string(), e.size.0), ("Width".to_string(), e.size.1), ("Height".to_string(), e.size.2)];
-        values.push(("Source".to_string(), if is_source(e.kind) { 1.0 } else { 0.0 }));
+        let mut values = vec![
+            ("Length".to_string(), e.size.0),
+            ("Width".to_string(), e.size.1),
+            ("Height".to_string(), e.size.2),
+        ];
+        values.push((
+            "Source".to_string(),
+            if is_source(e.kind) { 1.0 } else { 0.0 },
+        ));
         let mut links = vec![];
         for (i, p) in ports.iter().enumerate() {
             let i = i + 1;
             let (dx, dy, dz) = (p.at.0 - e.at.0, p.at.1 - e.at.1, p.at.2 - e.at.2);
             let local = (c * dx + s * dy, -s * dx + c * dy, dz);
-            let dir = (c * p.dir.0 + s * p.dir.1, -s * p.dir.0 + c * p.dir.1, p.dir.2);
+            let dir = (
+                c * p.dir.0 + s * p.dir.1,
+                -s * p.dir.0 + c * p.dir.1,
+                p.dir.2,
+            );
             let net = Net::of_unit(p.medium, e.net);
             let reach = net.and_then(|n| match n {
                 Net::Air(_) => ends(&out.ducts, n, p.at),
                 Net::Water(_) => ends(&out.pipes, n, p.at),
             });
-            let size = reach.filter(|d| *d > 0.0).unwrap_or(if p.size > 0.0 { p.size } else { 0.05 });
+            let size =
+                reach
+                    .filter(|d| *d > 0.0)
+                    .unwrap_or(if p.size > 0.0 { p.size } else { 0.05 });
             let flow = match net {
-                _ if matches!(e.kind, Kind::VavBox | Kind::Pump) && matches!(p.name, "Inlet" | "Outlet" | "Suction" | "Discharge") => 0.0,
+                _ if matches!(e.kind, Kind::VavBox | Kind::Pump)
+                    && matches!(p.name, "Inlet" | "Outlet" | "Suction" | "Discharge") =>
+                {
+                    0.0
+                }
                 Some(Net::Water(slot)) => pipe_q(slot, p.at) / 3.6,
                 _ => p.flow,
             };
@@ -361,17 +476,46 @@ pub fn content(p: &GProject, m: &Mech) -> Content {
                 _ => {}
             }
         }
-        let key: String = values.iter().map(|(k, v)| format!("{k}={:.4};", v)).collect();
-        let ty = format!("{} {}x{}x{} {:06x}", e.kind.tag(), mm(e.size.0), mm(e.size.1), mm(e.size.2), fnv(&key) & 0xff_ffff);
-        out.units.push(ModelUnit { kind: e.kind, tag: e.tag.clone(), storey: e.storey, family: name, ty, values, at: e.at, rot: e.rot, links });
+        let key: String = values
+            .iter()
+            .map(|(k, v)| format!("{k}={:.4};", v))
+            .collect();
+        let ty = format!(
+            "{} {}x{}x{} {:06x}",
+            e.kind.tag(),
+            mm(e.size.0),
+            mm(e.size.1),
+            mm(e.size.2),
+            fnv(&key) & 0xff_ffff
+        );
+        out.units.push(ModelUnit {
+            kind: e.kind,
+            tag: e.tag.clone(),
+            storey: e.storey,
+            family: name,
+            ty,
+            values,
+            at: e.at,
+            rot: e.rot,
+            links,
+        });
     }
-    out.families = fams.into_iter().map(|(name, sig)| {
-        let kind = out.units.iter().find(|u| u.family == name).map_or(Kind::Ahu, |u| u.kind);
-        ModelFamily { def: family_def(&name, kind, &sig), name }
-    }).collect();
+    out.families = fams
+        .into_iter()
+        .map(|(name, sig)| {
+            let kind = out
+                .units
+                .iter()
+                .find(|u| u.family == name)
+                .map_or(Kind::Ahu, |u| u.kind);
+            ModelFamily {
+                def: family_def(&name, kind, &sig),
+                name,
+            }
+        })
+        .collect();
     out
 }
-
 
 /// Names of the water systems by slot: chilled water flow and return, heating flow and return.
 pub fn water_names(lang: &str) -> [String; 4] {

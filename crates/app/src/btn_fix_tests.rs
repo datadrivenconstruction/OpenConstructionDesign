@@ -38,7 +38,10 @@ fn unpin_with_nothing_pinned_says_so_in_plain_words() {
     let w = a.ed.walls[0].id;
     a.ed.selection = vec![Sel::Wall(w)];
     assert!(a.run("mod.unpin"));
-    assert_eq!(a.ed.status.as_deref(), Some(crate::tr("cmd_buttons.unpin.none", &[]).as_str()));
+    assert_eq!(
+        a.ed.status.as_deref(),
+        Some(crate::tr("cmd_buttons.unpin.none", &[]).as_str())
+    );
     // pinned: the same button unpins
     assert!(a.run("mod.pin"));
     assert!(a.ed.model.is_pinned("wall", w).unwrap());
@@ -54,10 +57,16 @@ fn change_type_works_on_the_selection_not_on_the_type_editor() {
     a.ed.selection.clear();
     assert!(a.run("mod.change_type"));
     assert!(with_swap(|s| s.is_none()), "nothing selected: no dialog");
-    assert_eq!(a.ed.status.as_deref(), Some(a.sh.cat.t("cmd_buttons.change_type.none").as_str()));
+    assert_eq!(
+        a.ed.status.as_deref(),
+        Some(a.sh.cat.t("cmd_buttons.change_type.none").as_str())
+    );
     a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
     assert!(a.run("mod.change_type"));
-    assert!(with_swap(|s| s.is_some()), "walls selected: the swap dialog");
+    assert!(
+        with_swap(|s| s.is_some()),
+        "walls selected: the swap dialog"
+    );
     with_swap(|s| *s = None);
 }
 
@@ -67,8 +76,14 @@ fn units_press_says_what_it_did_and_the_toast_switches_back() {
     let before = a.ed.tool.units;
     assert!(a.run("mgr.units"));
     assert_ne!(a.ed.tool.units, before);
-    assert!(toast_has(&a, "cmd_buttons.units.imperial") || toast_has(&a, "cmd_buttons.units.metric"));
-    let t = a.sh.toasts.live.iter().find(|t| t.command.as_deref() == Some("mgr.units"));
+    assert!(
+        toast_has(&a, "cmd_buttons.units.imperial") || toast_has(&a, "cmd_buttons.units.metric")
+    );
+    let t =
+        a.sh.toasts
+            .live
+            .iter()
+            .find(|t| t.command.as_deref() == Some("mgr.units"));
     assert!(t.is_some(), "the toast offers the way back");
     assert!(a.run("mgr.units"));
     assert_eq!(a.ed.tool.units, before);
@@ -100,15 +115,30 @@ fn workplane_sentence_always_names_the_level() {
 fn purge_offers_everything_but_preselects_nothing() {
     let mut a = app();
     a.ed.model
-        .add_wall_type("spare", &[ddc_model::LayerSpec { material: "m".into(), thickness: 0.1 }])
+        .add_wall_type(
+            "spare",
+            &[ddc_model::LayerSpec {
+                material: "m".into(),
+                thickness: 0.1,
+            }],
+        )
         .unwrap();
     a.ed.model
-        .add_wall_type("spare 2", &[ddc_model::LayerSpec { material: "m".into(), thickness: 0.1 }])
+        .add_wall_type(
+            "spare 2",
+            &[ddc_model::LayerSpec {
+                material: "m".into(),
+                thickness: 0.1,
+            }],
+        )
         .unwrap();
     assert!(a.run("mgr.purge"));
     let items = a.data.purge.as_ref().expect("window open");
     assert!(items.len() >= 2);
-    assert!(items.iter().all(|i| !i.1), "no tick the person did not make");
+    assert!(
+        items.iter().all(|i| !i.1),
+        "no tick the person did not make"
+    );
 }
 
 #[test]
@@ -122,7 +152,10 @@ fn equipment_arms_its_own_tool_with_equipment_families_only() {
     let lib = ddc_model::library().unwrap();
     for label in &t.types {
         let fam = label.split(" : ").next().unwrap();
-        let f = lib.iter().find(|f| f.name == fam).expect("family of the label");
+        let f = lib
+            .iter()
+            .find(|f| f.name == fam)
+            .expect("family of the label");
         assert_eq!(f.category, ddc_model::CompCategory::Equipment, "{label}");
     }
     assert!(a.run("arch.component"));
@@ -153,9 +186,15 @@ fn level_delete_with_content_asks_once_without_a_second_answer() {
     a.ed.status = None;
     let before = a.ed.levels().len();
     assert!(a.run("mgr.level_delete"));
-    assert_eq!(a.ed.levels().len(), before, "nothing is deleted before the answer");
+    assert_eq!(
+        a.ed.levels().len(),
+        before,
+        "nothing is deleted before the answer"
+    );
     assert!(
-        a.ed.status.as_deref().is_none_or(|s| !s.to_lowercase().contains("nothing was deleted")),
+        a.ed.status
+            .as_deref()
+            .is_none_or(|s| !s.to_lowercase().contains("nothing was deleted")),
         "the window carries the summary: {:?}",
         a.ed.status
     );
@@ -164,11 +203,17 @@ fn level_delete_with_content_asks_once_without_a_second_answer() {
 #[test]
 fn place_with_sheets_opens_the_first_instead_of_asking_for_a_new_one() {
     let mut a = app();
-    let id = a.ed.model.add_sheet(&ddc_model::SheetDef::new("A-101", "a")).unwrap();
+    let id =
+        a.ed.model
+            .add_sheet(&ddc_model::SheetDef::new("A-101", "a"))
+            .unwrap();
     crate::sheet_view::deactivate();
     assert!(a.run("view.place"));
     assert_eq!(crate::sheet_view::active(), Some(id));
-    assert!(!toast_has(&a, "shv.open_a_sheet_or_create_one"), "no toast over the opened sheet");
+    assert!(
+        !toast_has(&a, "shv.open_a_sheet_or_create_one"),
+        "no toast over the opened sheet"
+    );
     crate::sheet_view::deactivate();
 }
 
@@ -178,7 +223,10 @@ fn data_table_toast_says_a_table_opened() {
     assert!(a.run("data.table"));
     assert!(toast_has(&a, "cmd_buttons.table.opened"));
     assert!(
-        a.sh.toasts.live.iter().any(|t| t.command.as_deref() == Some("ui.layout.back")),
+        a.sh.toasts
+            .live
+            .iter()
+            .any(|t| t.command.as_deref() == Some("ui.layout.back")),
         "the way back stays"
     );
 }

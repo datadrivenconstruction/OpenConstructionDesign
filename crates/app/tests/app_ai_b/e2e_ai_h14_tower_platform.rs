@@ -28,7 +28,10 @@ fn h14_added_platform_through_the_tools_meets_every_oracle() {
         &mut ed,
         vec![
             tool("load_tools", json!({"groups": ["scripts"]})),
-            tool("run_generator", json!({"id": "steel_frame", "variants": 1, "params": {"kind": "lattice_tower_300"}})),
+            tool(
+                "run_generator",
+                json!({"id": "steel_frame", "variants": 1, "params": {"kind": "lattice_tower_300"}}),
+            ),
         ],
     );
     let res = tool_results(&p);
@@ -37,14 +40,22 @@ fn h14_added_platform_through_the_tools_meets_every_oracle() {
     apply_and_check(&mut s, &mut ed);
     drop(s);
     let before = Facts::read(&ed.model).unwrap();
-    let count = |ed: &Editor, t: &str| -> i64 { ed.model.sql().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap() };
+    let count = |ed: &Editor, t: &str| -> i64 {
+        ed.model
+            .sql()
+            .query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0))
+            .unwrap()
+    };
     let (slabs0, rails0) = (count(&ed, "slab"), count(&ed, "railing"));
     let errors_before = blocking_findings(&ed.model).unwrap_or(0);
 
     // the edit: the platform with its deck slab and railing, all from the generator
     let calls = vec![
         tool("load_tools", json!({"groups": ["scripts"]})),
-        tool("run_generator", json!({"id": "steel_frame", "variants": 1, "params": {"kind": "tower_platform", "at": 200}})),
+        tool(
+            "run_generator",
+            json!({"id": "steel_frame", "variants": 1, "params": {"kind": "tower_platform", "at": 200}}),
+        ),
     ];
     let n = calls.len();
     let (mut s, p) = run(&mut ed, calls);
@@ -52,9 +63,16 @@ fn h14_added_platform_through_the_tools_meets_every_oracle() {
     assert_eq!(res.len(), n, "{res:?}");
     assert!(res.iter().all(|r| !r.1), "{res:?}");
     let plan = plan_of(&s);
-    let issues: Vec<_> = plan.issues.iter().chain(&plan.main_issues).cloned().collect();
+    let issues: Vec<_> = plan
+        .issues
+        .iter()
+        .chain(&plan.main_issues)
+        .cloned()
+        .collect();
     let seq = apply_and_check(&mut s, &mut ed);
-    let receipts = vec![WriteReceipt::build(&plan.diff, &plan.qty, &issues, seq as u64, true, &case.id)];
+    let receipts = vec![WriteReceipt::build(
+        &plan.diff, &plan.qty, &issues, seq as u64, true, &case.id,
+    )];
     drop(s);
     assert_eq!(count(&ed, "slab") - slabs0, 1, "the deck slab");
     assert_eq!(count(&ed, "railing") - rails0, 1, "its edge railing");
@@ -64,7 +82,10 @@ fn h14_added_platform_through_the_tools_meets_every_oracle() {
     for c in &case.oracle.count {
         match facts.count(&c.spec) {
             Ok(n) if in_range(n as f64, c.min, c.max) => {}
-            Ok(n) => short.push(format!("{}: {n} (min {:?}, max {:?})", c.spec, c.min, c.max)),
+            Ok(n) => short.push(format!(
+                "{}: {n} (min {:?}, max {:?})",
+                c.spec, c.min, c.max
+            )),
             Err(e) => short.push(format!("{}: {e}", c.spec)),
         }
     }

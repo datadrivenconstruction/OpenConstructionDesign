@@ -20,8 +20,11 @@ pub enum SectionEmpty {
 }
 
 impl SectionEmpty {
-    pub const ALL: [SectionEmpty; 3] =
-        [SectionEmpty::NotFound, SectionEmpty::CutsNothing, SectionEmpty::ShowsNothing];
+    pub const ALL: [SectionEmpty; 3] = [
+        SectionEmpty::NotFound,
+        SectionEmpty::CutsNothing,
+        SectionEmpty::ShowsNothing,
+    ];
 
     /// Key stem of the strings: `empty.<what>.{title,hint,action}`.
     pub fn what(self) -> &'static str {
@@ -97,12 +100,25 @@ pub fn parts(
             bar_label_w: plan_hud::text_w(painter, &bar_text, t.text),
         },
     );
-    Parts { hud, name: name.to_string(), scale, fit, bar_px, bar_text }
+    Parts {
+        hud,
+        name: name.to_string(),
+        scale,
+        fit,
+        bar_px,
+        bar_text,
+    }
 }
 
 pub fn paint(painter: &Painter, p: &Parts, fit_hot: bool, t: &Tokens) {
     plan_hud::paint_chips(painter, &p.hud, &p.name, &p.scale, &p.fit, fit_hot, t);
-    plan_hud::paint_bar(painter, p.hud.bar, p.bar_px.min(p.hud.bar.width()), &p.bar_text, t);
+    plan_hud::paint_bar(
+        painter,
+        p.hud.bar,
+        p.bar_px.min(p.hud.bar.width()),
+        &p.bar_text,
+        t,
+    );
 }
 
 #[cfg(test)]
@@ -111,16 +127,30 @@ mod tests {
     use ddc_model::LineClass;
 
     fn drawing(prims: Vec<ViewPrim>) -> Drawing {
-        Drawing { prims, bbox: [0.0; 4] }
+        Drawing {
+            prims,
+            bbox: [0.0; 4],
+        }
     }
 
     fn level() -> ViewPrim {
-        ViewPrim::Level { elevation: 0.0, a: (0.0, 0.0), b: (1.0, 0.0), name: String::new() }
+        ViewPrim::Level {
+            elevation: 0.0,
+            a: (0.0, 0.0),
+            b: (1.0, 0.0),
+            name: String::new(),
+        }
     }
 
     fn edge() -> ViewPrim {
         let class = LineClass::Projection;
-        ViewPrim::Edge { table: "wall", element: 1, class, a: (0.0, 0.0), b: (1.0, 0.0) }
+        ViewPrim::Edge {
+            table: "wall",
+            element: 1,
+            class,
+            a: (0.0, 0.0),
+            b: (1.0, 0.0),
+        }
     }
 
     #[test]
@@ -158,7 +188,10 @@ mod tests {
             rings: vec![(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)],
             holes: vec![],
         };
-        assert_eq!(section_empty_kind(Some(&drawing(vec![cut])), ViewKind::Section), None);
+        assert_eq!(
+            section_empty_kind(Some(&drawing(vec![cut])), ViewKind::Section),
+            None
+        );
     }
 
     #[test]

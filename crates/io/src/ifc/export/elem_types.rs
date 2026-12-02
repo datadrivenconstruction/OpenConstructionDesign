@@ -59,7 +59,13 @@ pub(super) fn write(c: &mut Ctx, model: &Model) -> Result<(), String> {
     for sp in &SPECS {
         let mut q = model.sql().prepare(sp.sql).map_err(|e| e.to_string())?;
         let rows = q
-            .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, i64>(2)?,
+                ))
+            })
             .map_err(|e| e.to_string())?
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| e.to_string())?;
@@ -78,7 +84,14 @@ pub(super) fn write(c: &mut Ctx, model: &Model) -> Result<(), String> {
                 &format!("{}-type", sp.kind),
                 ty,
                 &name,
-                &[s(NONE), s(NONE), s(NONE), s(NONE), s(NONE), sp.predefined.into()],
+                &[
+                    s(NONE),
+                    s(NONE),
+                    s(NONE),
+                    s(NONE),
+                    s(NONE),
+                    sp.predefined.into(),
+                ],
             );
             c.rel(
                 "IFCRELDEFINESBYTYPE",
@@ -99,7 +112,9 @@ mod tests {
     fn every_spec_names_a_known_table_pair() {
         let m = Model::open(":memory:").unwrap();
         for sp in &SPECS {
-            m.sql().prepare(sp.sql).unwrap_or_else(|e| panic!("{}: {e}", sp.kind));
+            m.sql()
+                .prepare(sp.sql)
+                .unwrap_or_else(|e| panic!("{}: {e}", sp.kind));
             assert!(sp.class.ends_with("TYPE"));
         }
     }

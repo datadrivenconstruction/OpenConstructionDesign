@@ -679,15 +679,18 @@ fn house_with_grid_and_colour() -> Model {
         bubble_end: true,
     })
     .unwrap();
-    m.set_material("brick", &ddc_model::MaterialSpec {
-        name: "brick".into(),
-        color: Some(0xAA5533),
-        hatch: "none".into(),
-        density: None,
-        conductivity: None,
-        specific_heat: None,
-        note: String::new(),
-    })
+    m.set_material(
+        "brick",
+        &ddc_model::MaterialSpec {
+            name: "brick".into(),
+            color: Some(0xAA5533),
+            hatch: "none".into(),
+            density: None,
+            conductivity: None,
+            specific_heat: None,
+            note: String::new(),
+        },
+    )
     .unwrap();
     m
 }
@@ -700,7 +703,11 @@ fn ifc2x3_project_and_grid_have_the_schema_attribute_counts() {
     assert_eq!(p.len(), 9, "{p:?}");
     assert!(p[7].starts_with("(#"), "contexts: {}", p[7]);
     let units = p[8].trim_start_matches('#');
-    assert!(t.contains(&format!("#{units}=IFCUNITASSIGNMENT(")), "units: {}", p[8]);
+    assert!(
+        t.contains(&format!("#{units}=IFCUNITASSIGNMENT(")),
+        "units: {}",
+        p[8]
+    );
     assert_eq!(attrs(&t, "IFCGRID").len(), 10);
     let t4 = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap().0;
     assert_eq!(attrs(&t4, "IFCPROJECT").len(), 9);
@@ -743,12 +750,18 @@ fn every_written_entity_is_in_the_schema_table() {
     let at = t.rfind("ENDSEC;").unwrap();
     let odd = format!("{}#99999=IFCSURELYUNKNOWN(1);\n{}", &t[..at], &t[at..]);
     let rep = validate_ifc(odd.as_bytes());
-    assert!(rep.errors.iter().any(|e| e.rule == "entity-known" && e.entity == 99999));
+    assert!(rep
+        .errors
+        .iter()
+        .any(|e| e.rule == "entity-known" && e.entity == 99999));
     let t2 = export_ifc_with(&m, &opts(IfcSchema::Ifc2x3)).unwrap().0;
     let at = t2.rfind("ENDSEC;").unwrap();
     let door = format!("{}#99998=IFCDOORTYPE($);\n{}", &t2[..at], &t2[at..]);
     let rep = validate_ifc(door.as_bytes());
-    assert!(rep.errors.iter().any(|e| e.rule == "entity-known" && e.entity == 99998));
+    assert!(rep
+        .errors
+        .iter()
+        .any(|e| e.rule == "entity-known" && e.entity == 99998));
 }
 
 #[test]
@@ -764,7 +777,10 @@ fn type_ids_differ_between_projects() {
     let ga = guids(&a);
     assert!(!ga.is_empty());
     assert_eq!(ga, guids(&a), "same project, same ids");
-    assert!(ga.is_disjoint(&guids(&b)), "merged projects must not share type ids");
+    assert!(
+        ga.is_disjoint(&guids(&b)),
+        "merged projects must not share type ids"
+    );
 }
 
 #[test]
@@ -805,15 +821,32 @@ fn attribute_kinds_are_checked_against_the_schema() {
     let with = |line: &str| format!("{}{line}\n{}", &t[..at], &t[at..]);
     let bad = |line: &str| {
         let rep = validate_ifc(with(line).as_bytes());
-        rep.errors.iter().any(|e| e.rule == "attr-type" && e.entity == 99990)
+        rep.errors
+            .iter()
+            .any(|e| e.rule == "attr-type" && e.entity == 99990)
     };
     assert!(!bad("#99990=IFCDIRECTION((0.,0.,1.));"));
     assert!(bad("#99990=IFCDIRECTION($);"), "$ in a required attribute");
-    assert!(bad("#99990=IFCDIRECTION('x');"), "literal where a list is declared");
-    assert!(bad("#99990=IFCCARTESIANPOINT((0,0,0));"), "integers where reals are declared");
-    assert!(bad("#99990=IFCCARTESIANPOINT(#1);"), "reference where a list is declared");
-    assert!(bad("#99990=IFCSIUNIT(.LENGTHUNIT.,.LENGTHUNIT.,$,.METRE.);"), "derived must be *");
-    assert!(bad("#99990=IFCSIUNIT(*,.LENGTHUNIT.,$,.NOSUCHNAME.);"), "enumeration value");
+    assert!(
+        bad("#99990=IFCDIRECTION('x');"),
+        "literal where a list is declared"
+    );
+    assert!(
+        bad("#99990=IFCCARTESIANPOINT((0,0,0));"),
+        "integers where reals are declared"
+    );
+    assert!(
+        bad("#99990=IFCCARTESIANPOINT(#1);"),
+        "reference where a list is declared"
+    );
+    assert!(
+        bad("#99990=IFCSIUNIT(.LENGTHUNIT.,.LENGTHUNIT.,$,.METRE.);"),
+        "derived must be *"
+    );
+    assert!(
+        bad("#99990=IFCSIUNIT(*,.LENGTHUNIT.,$,.NOSUCHNAME.);"),
+        "enumeration value"
+    );
     assert!(!bad("#99990=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);"));
 }
 
@@ -822,8 +855,10 @@ fn house_with_zone_and_separator() -> Model {
     let (level, room): (i64, i64) = {
         let sql = m.sql();
         (
-            sql.query_row("SELECT min(id) FROM level", [], |r| r.get(0)).unwrap(),
-            sql.query_row("SELECT min(id) FROM room", [], |r| r.get(0)).unwrap(),
+            sql.query_row("SELECT min(id) FROM level", [], |r| r.get(0))
+                .unwrap(),
+            sql.query_row("SELECT min(id) FROM room", [], |r| r.get(0))
+                .unwrap(),
         )
     };
     m.add_zone(&ddc_model::ZoneSpec {
@@ -856,7 +891,10 @@ fn group_assignments_leave_related_objects_type_empty_in_every_schema() {
 fn doors_use_operation_types_that_exist_in_ifc4x3() {
     let m = house();
     let t = export_ifc_with(&m, &opts(IfcSchema::Ifc4x3)).unwrap().0;
-    assert!(!t.contains("DOUBLE_PANEL"), "RC names are not in the released schema");
+    assert!(
+        !t.contains("DOUBLE_PANEL"),
+        "RC names are not in the released schema"
+    );
     let door = attrs(&t, "IFCDOOR");
     assert_eq!(door.len(), 13);
     assert!(door[11].starts_with(".SINGLE_SWING_"), "{}", door[11]);
@@ -899,7 +937,11 @@ fn frame_with_bars() -> Model {
         .add_member_type("RC 400", &MemberShape::Rect { b: 0.4, h: 0.4 }, "Concrete")
         .unwrap();
     let bt = m
-        .add_member_type("RC 300x500", &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete")
+        .add_member_type(
+            "RC 300x500",
+            &MemberShape::Rect { b: 0.3, h: 0.5 },
+            "Concrete",
+        )
         .unwrap();
     for x in [0.0, 6.0] {
         m.add_column(&ColumnSpec {
@@ -976,21 +1018,50 @@ fn reinforcement_and_analytical_model_are_translated_for_ifc2x3() {
     assert_eq!(t.matches("'DDC_StructuralMember'").count(), members);
     assert!(t.contains("'LocalAxisZ'"));
     // IfcBoundaryNodeCondition of IFC2X3: -1 is a fixed degree of freedom, 0 a free one
-    let cond: Vec<&str> = t.lines().filter(|l| l.contains("=IFCBOUNDARYNODECONDITION(")).collect();
-    assert!(cond.iter().any(|l| l.contains(",-1.,") || l.contains(",-1.)")), "{cond:?}");
+    let cond: Vec<&str> = t
+        .lines()
+        .filter(|l| l.contains("=IFCBOUNDARYNODECONDITION("))
+        .collect();
+    assert!(
+        cond.iter()
+            .any(|l| l.contains(",-1.,") || l.contains(",-1.)")),
+        "{cond:?}"
+    );
     assert!(cond.iter().all(|l| !l.contains("IFCBOOLEAN")), "{cond:?}");
-    assert!(warnings.iter().any(|w| w.contains("no axis")), "{warnings:?}");
-    assert!(warnings.iter().any(|w| w.contains("stiffness")), "{warnings:?}");
+    assert!(
+        warnings.iter().any(|w| w.contains("no axis")),
+        "{warnings:?}"
+    );
+    assert!(
+        warnings.iter().any(|w| w.contains("stiffness")),
+        "{warnings:?}"
+    );
     // the shared placement of the analysis model goes to a property set, with a warning
-    assert!(warnings.iter().any(|w| w.contains("shared placement")), "{warnings:?}");
+    assert!(
+        warnings.iter().any(|w| w.contains("shared placement")),
+        "{warnings:?}"
+    );
     let model_sets = pset_props(&t, "DDC_AnalysisModel");
     assert_eq!(model_sets.len(), count(&t, "IFCSTRUCTURALANALYSISMODEL"));
-    for n in ["LocationX", "LocationY", "LocationZ", "AxisZ", "RefDirectionX"] {
-        assert!(model_sets[0].iter().any(|p| p == n), "{n} in {:?}", model_sets[0]);
+    for n in [
+        "LocationX",
+        "LocationY",
+        "LocationZ",
+        "AxisZ",
+        "RefDirectionX",
+    ] {
+        assert!(
+            model_sets[0].iter().any(|p| p == n),
+            "{n} in {:?}",
+            model_sets[0]
+        );
     }
     // sweep of the bar: the representation type IFC2X3 knows
     assert!(t.contains("'SweptSolid'") && !t.contains("AdvancedSweptSolid"));
-    assert_eq!(count(&t, "IFCSWEPTDISKSOLID"), count(&t4, "IFCSWEPTDISKSOLID"));
+    assert_eq!(
+        count(&t, "IFCSWEPTDISKSOLID"),
+        count(&t4, "IFCSWEPTDISKSOLID")
+    );
     assert_eq!(count(&t, "IFCINDEXEDPOLYCURVE"), 0);
 }
 
@@ -1018,17 +1089,28 @@ fn a_stored_set_takes_the_missing_common_properties_instead_of_blocking_them() {
         .query_row("SELECT min(id) FROM slab", [], |r| r.get(0))
         .unwrap();
     let fire = rusqlite::types::Value::Text("REI90".into());
-    m.set_prop("slab", slab, "Pset_SlabCommon.FireRating", Some((fire, ""))).unwrap();
+    m.set_prop("slab", slab, "Pset_SlabCommon.FireRating", Some((fire, "")))
+        .unwrap();
     for schema in [IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
         let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
         assert_clean(&t, "merged sets");
         let sets = pset_props(&t, "Pset_SlabCommon");
-        let stored: Vec<_> = sets.iter().filter(|p| p.iter().any(|n| n == "FireRating")).collect();
+        let stored: Vec<_> = sets
+            .iter()
+            .filter(|p| p.iter().any(|n| n == "FireRating"))
+            .collect();
         assert_eq!(stored.len(), 1, "{schema:?}: {sets:?}");
-        assert!(stored[0].iter().any(|n| n == "IsExternal"), "{schema:?}: {stored:?}");
+        assert!(
+            stored[0].iter().any(|n| n == "IsExternal"),
+            "{schema:?}: {stored:?}"
+        );
         for set in &sets {
             let names: BTreeSet<_> = set.iter().collect();
-            assert_eq!(names.len(), set.len(), "{schema:?}: duplicate property in {set:?}");
+            assert_eq!(
+                names.len(),
+                set.len(),
+                "{schema:?}: duplicate property in {set:?}"
+            );
         }
     }
 }

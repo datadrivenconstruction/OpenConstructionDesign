@@ -65,7 +65,13 @@ fn rows(title: &str) -> Vec<Vec<String>> {
         .into_iter()
         .filter(|l| l.trim_start().starts_with('|'))
         .skip(2)
-        .map(|l| l.trim().trim_matches('|').split('|').map(|c| c.trim().to_string()).collect())
+        .map(|l| {
+            l.trim()
+                .trim_matches('|')
+                .split('|')
+                .map(|c| c.trim().to_string())
+                .collect()
+        })
         .collect()
 }
 
@@ -73,9 +79,18 @@ fn rows(title: &str) -> Vec<Vec<String>> {
 fn the_stub_list_matches_the_registry_and_is_empty() {
     let a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
     let found = stubs(&a);
-    let listed: BTreeSet<String> = rows("Command stubs").into_iter().map(|r| r[0].trim_matches('`').to_string()).collect();
-    assert_eq!(listed, found, "data/known_gaps.md «Command stubs» is out of date");
-    assert!(found.is_empty(), "commands without an implementation: {found:?}");
+    let listed: BTreeSet<String> = rows("Command stubs")
+        .into_iter()
+        .map(|r| r[0].trim_matches('`').to_string())
+        .collect();
+    assert_eq!(
+        listed, found,
+        "data/known_gaps.md «Command stubs» is out of date"
+    );
+    assert!(
+        found.is_empty(),
+        "commands without an implementation: {found:?}"
+    );
 }
 
 #[test]
@@ -85,7 +100,10 @@ fn every_gap_is_sized_and_named_once() {
     let mut seen = BTreeSet::new();
     for r in &rs {
         assert_eq!(r.len(), 4, "row needs gap, size, area, next step: {r:?}");
-        assert!(["S", "M", "L"].contains(&r[1].as_str()), "size S/M/L: {r:?}");
+        assert!(
+            ["S", "M", "L"].contains(&r[1].as_str()),
+            "size S/M/L: {r:?}"
+        );
         assert!(!r[3].is_empty(), "next step: {r:?}");
         assert!(seen.insert(r[0].clone()), "listed twice: {}", r[0]);
     }

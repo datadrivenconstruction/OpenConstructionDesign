@@ -39,7 +39,10 @@ fn model() -> Model {
 }
 
 fn heights(m: &Model) -> Vec<f64> {
-    let mut st = m.sql().prepare("SELECT height FROM wall ORDER BY id").unwrap();
+    let mut st = m
+        .sql()
+        .prepare("SELECT height FROM wall ORDER BY id")
+        .unwrap();
     let rows = st.query_map([], |r| r.get::<_, f64>(0)).unwrap();
     rows.map(|r| r.unwrap()).collect()
 }
@@ -236,7 +239,12 @@ fn formula_cell_cached_value() {
     let mut g: Grid = vec![];
     {
         let mut wb: Xlsx<_> = open_workbook(&p).unwrap();
-        g.extend(wb.worksheet_range(WALLS).unwrap().rows().map(|r| r.to_vec()));
+        g.extend(
+            wb.worksheet_range(WALLS)
+                .unwrap()
+                .rows()
+                .map(|r| r.to_vec()),
+        );
     }
     let c = col(&g, "height [m]") as u16;
     let (r1, r2) = (row_of(&g, 1) as u32, row_of(&g, 2) as u32);
@@ -256,7 +264,10 @@ fn formula_cell_cached_value() {
 
 /// Formula cells whose result was listed and not applied.
 fn formula_left(rep: &Report) -> usize {
-    rep.ignored.iter().filter(|i| i.reason == super::msg::FORMULA_LEFT.1).count()
+    rep.ignored
+        .iter()
+        .filter(|i| i.reason == super::msg::FORMULA_LEFT.1)
+        .count()
 }
 
 #[test]
@@ -274,13 +285,21 @@ fn ru_comma_text_number() {
             let r = row_of(g, 2);
             set(g, r, "height [m]", Data::String(" 2,75 ".into()));
             let r = row_of(g, 3);
-            set(g, r, "bulge (tan(angle/4), 0 = straight)", Data::String("0,25".into()));
+            set(
+                g,
+                r,
+                "bulge (tan(angle/4), 0 = straight)",
+                Data::String("0,25".into()),
+            );
         }
     });
     let rep = apply(&mut m, &q);
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
     let h = heights(&m);
-    assert!((h[0] - 3.5).abs() < 1e-9 && (h[1] - 2.75).abs() < 1e-9, "{h:?}");
+    assert!(
+        (h[0] - 3.5).abs() < 1e-9 && (h[1] - 2.75).abs() < 1e-9,
+        "{h:?}"
+    );
     let b: f64 = m
         .sql()
         .query_row("SELECT bulge FROM wall WHERE id=3", [], |r| r.get(0))
@@ -360,13 +379,18 @@ fn id_column_deleted_blocks_with_reason() {
 
 fn layer_material(m: &Model) -> String {
     m.sql()
-        .query_row("SELECT material FROM wall_type_layer WHERE pos=0", [], |r| r.get(0))
+        .query_row(
+            "SELECT material FROM wall_type_layer WHERE pos=0",
+            [],
+            |r| r.get(0),
+        )
         .unwrap()
 }
 
 #[test]
 fn unicode_long_text_roundtrip() {
-    let odd = "\u{41F}\u{440}\u{438}\u{432}\u{435}\u{442} \u{1F3D7}\u{FE0F} <b>&\"</b> \u{4E2D}\u{6587}";
+    let odd =
+        "\u{41F}\u{440}\u{438}\u{432}\u{435}\u{442} \u{1F3D7}\u{FE0F} <b>&\"</b> \u{4E2D}\u{6587}";
     let long = "\u{416}x".repeat(16_000);
     for (tag, name) in [("uni", odd.to_string()), ("long", long)] {
         let mut m = model();
@@ -378,7 +402,11 @@ fn unicode_long_text_roundtrip() {
             }
         });
         let rep = apply(&mut m, &q);
-        assert!(rep.applied && rep.rejected.is_empty(), "{tag}: {:?}", rep.rejected);
+        assert!(
+            rep.applied && rep.rejected.is_empty(),
+            "{tag}: {:?}",
+            rep.rejected
+        );
         assert_eq!(layer_material(&m), name, "{tag}");
         // export again: the book carries the text unchanged and reads back as no edit
         let p2 = export(&m, &format!("text_c_{tag}"));
@@ -393,7 +421,11 @@ fn unicode_long_text_roundtrip() {
             .unwrap();
         assert_eq!(rg.rows().nth(1).unwrap()[hc].to_string(), name, "{tag}");
         let rep = apply(&mut m, &p2);
-        assert!(rep.applied && rep.changes.is_empty(), "{tag}: {:?}", rep.changes);
+        assert!(
+            rep.applied && rep.changes.is_empty(),
+            "{tag}: {:?}",
+            rep.changes
+        );
         assert_eq!(layer_material(&m), name, "{tag}");
     }
 }
@@ -412,7 +444,10 @@ fn all_rows_removed_delete_off_noop() {
     let rep = apply(&mut m, &q);
     assert!(rep.applied, "{rep:?}");
     assert!(rep.removed.iter().all(|r| r.sheet != WALLS), "{rep:?}");
-    assert_eq!(rep.sheet_issues, [SheetIssue::new(WALLS, SheetIssueKind::Empty, 4)]);
+    assert_eq!(
+        rep.sheet_issues,
+        [SheetIssue::new(WALLS, SheetIssueKind::Empty, 4)]
+    );
     assert!(rep.edits.is_empty() && rep.changes.is_empty(), "{rep:?}");
     assert_eq!(walls_snapshot(&m), before);
 }
@@ -483,8 +518,16 @@ fn rename_level_and_walls_follow() {
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
     assert_eq!(names(&m, "level"), vec!["Ground", "L2"]);
     let refs = wall_refs(&m);
-    assert_eq!(refs.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["Ground", "Ground", "L2"]);
-    assert_eq!(rep.changes.iter().filter(|c| c.sheet == WALLS).count(), 0, "{:?}", rep.changes);
+    assert_eq!(
+        refs.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(),
+        ["Ground", "Ground", "L2"]
+    );
+    assert_eq!(
+        rep.changes.iter().filter(|c| c.sheet == WALLS).count(),
+        0,
+        "{:?}",
+        rep.changes
+    );
 
     // a wall row that moves to the renamed level by its new name
     let p = export(&m, "rnl_c");
@@ -502,7 +545,10 @@ fn rename_level_and_walls_follow() {
     let rep = apply(&mut m, &q);
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
     let refs = wall_refs(&m);
-    assert_eq!(refs.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["Roof", "Ground", "Roof"]);
+    assert_eq!(
+        refs.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(),
+        ["Roof", "Ground", "Roof"]
+    );
 }
 
 #[test]
@@ -520,8 +566,16 @@ fn rename_type_and_instances_follow() {
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
     assert_eq!(names(&m, "wall_type"), vec!["outer", "int"]);
     let refs = wall_refs(&m);
-    assert_eq!(refs.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["outer", "outer", "int"]);
-    assert_eq!(rep.changes.iter().filter(|c| c.sheet == WALLS).count(), 0, "{:?}", rep.changes);
+    assert_eq!(
+        refs.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(),
+        ["outer", "outer", "int"]
+    );
+    assert_eq!(
+        rep.changes.iter().filter(|c| c.sheet == WALLS).count(),
+        0,
+        "{:?}",
+        rep.changes
+    );
 }
 
 #[test]
@@ -540,7 +594,10 @@ fn wall_moves_to_another_level_in_a_book_that_renames_its_level() {
         }
     });
     let rep = apply(&mut m, &q);
-    assert!(rep.applied && rep.rejected.is_empty() && rep.conflicts.is_empty(), "{rep:?}");
+    assert!(
+        rep.applied && rep.rejected.is_empty() && rep.conflicts.is_empty(),
+        "{rep:?}"
+    );
     assert_eq!(names(&m, "level"), vec!["Ground", "L2"]);
     let moved: String = m
         .sql()
@@ -595,10 +652,15 @@ fn rename_to_existing_name_reported() {
     let rep = apply(&mut m, &q);
     assert_eq!(rep.blocking(), 0, "{rep:?}");
     assert!(
-        rep.rejected.iter().any(|r| r.reason.contains("duplicate level name 'L2'")),
+        rep.rejected
+            .iter()
+            .any(|r| r.reason.contains("duplicate level name 'L2'")),
         "{rep:?}"
     );
-    assert_eq!((names(&m, "level"), wall_refs(&m), walls_snapshot(&m)), before);
+    assert_eq!(
+        (names(&m, "level"), wall_refs(&m), walls_snapshot(&m)),
+        before
+    );
 }
 
 #[test]
@@ -649,18 +711,17 @@ fn rejected_rename_frees_old_name() {
             // "Ground" stays free
             let r = row_of(g, 1);
             set(g, r, "name", Data::String("Ground".into()));
-            let d = calamine::ExcelDateTime::new(
-                45000.0,
-                calamine::ExcelDateTimeType::DateTime,
-                false,
-            );
+            let d =
+                calamine::ExcelDateTime::new(45000.0, calamine::ExcelDateTimeType::DateTime, false);
             set(g, r, "elevation [m]", Data::DateTime(d));
             new_level_row(g, "Ground", Data::Float(9.0));
         }
     });
     let rep = apply(&mut m, &q);
     assert!(
-        !rep.rejected.iter().any(|r| r.reason.contains("duplicate level name")),
+        !rep.rejected
+            .iter()
+            .any(|r| r.reason.contains("duplicate level name")),
         "{rep:?}"
     );
     assert_eq!(names(&m, "level"), vec!["L1", "L2", "Ground"]);
@@ -682,7 +743,9 @@ fn bad_elevation_alone_does_not_cancel_a_duplicate_rename() {
     });
     let rep = apply(&mut m, &q);
     assert!(
-        rep.rejected.iter().any(|r| r.reason.contains("duplicate level name")),
+        rep.rejected
+            .iter()
+            .any(|r| r.reason.contains("duplicate level name")),
         "{rep:?}"
     );
     assert_eq!(names(&m, "level"), vec!["L1", "L2"]);
@@ -701,7 +764,9 @@ fn rejected_new_level_not_in_names() {
     });
     let rep = apply(&mut m, &q);
     assert!(
-        !rep.rejected.iter().any(|r| r.reason.contains("duplicate level name")),
+        !rep.rejected
+            .iter()
+            .any(|r| r.reason.contains("duplicate level name")),
         "{rep:?}"
     );
     assert_eq!(names(&m, "level"), vec!["L1", "L2", "Attic"]);
@@ -771,7 +836,10 @@ fn wall_cell_old_name_of_renamed_level() {
 // ---- formula cells whose result was never calculated ----
 
 fn no_calc(rep: &Report) -> Vec<&Rejection> {
-    rep.rejected.iter().filter(|r| r.reason.contains("has no calculated value")).collect()
+    rep.rejected
+        .iter()
+        .filter(|r| r.reason.contains("has no calculated value"))
+        .collect()
 }
 
 /// Address of a cell in a column before Z (0-based row and column as in the grids).
@@ -784,11 +852,17 @@ fn wall_formulas(m: &Model, tag: &str, cells: &[(i64, &str, &str)]) -> (PathBuf,
     let p = export(m, &format!("{tag}_a"));
     let g: Grid = {
         let mut wb: Xlsx<_> = open_workbook(&p).unwrap();
-        wb.worksheet_range(WALLS).unwrap().rows().map(|r| r.to_vec()).collect()
+        wb.worksheet_range(WALLS)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect()
     };
     let c = col(&g, "height [m]") as u16;
-    let f: Vec<(&str, u32, u16, &str, &str)> =
-        cells.iter().map(|(id, e, res)| (WALLS, row_of(&g, *id) as u32, c, *e, *res)).collect();
+    let f: Vec<(&str, u32, u16, &str, &str)> = cells
+        .iter()
+        .map(|(id, e, res)| (WALLS, row_of(&g, *id) as u32, c, *e, *res))
+        .collect();
     let q = tmp(&format!("edge_{tag}_b"));
     rewrite(&p, &q, &[], |_, _| {}, &f);
     (q, c)
@@ -809,7 +883,8 @@ fn patch_sheets(src: &Path, dst: &Path, f: impl Fn(&mut String)) {
             f(&mut s);
             buf = s.into_bytes();
         }
-        out.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+        out.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
         out.write_all(&buf).unwrap();
     }
     out.finish().unwrap();
@@ -831,7 +906,11 @@ fn patch_formula(s: &mut String, at: &str, new_f: &str) {
 }
 
 fn level_name(m: &Model) -> String {
-    m.sql().query_row("SELECT name FROM level WHERE id=1", [], |r| r.get::<_, String>(0)).unwrap()
+    m.sql()
+        .query_row("SELECT name FROM level WHERE id=1", [], |r| {
+            r.get::<_, String>(0)
+        })
+        .unwrap()
 }
 
 #[test]
@@ -845,9 +924,17 @@ fn uncalculated_number_formula_is_refused_not_blank() {
     assert_eq!(bad[0].sheet, WALLS);
     assert_eq!(rep.blocking(), 0, "{rep:?}");
     assert_eq!(bad[0].address(), cell_ref(WALLS, 2, c as u32 + 1));
-    assert!(bad[0].reason.contains(&cell_ref(WALLS, 2, c as u32 + 1)), "{}", bad[0].reason);
+    assert!(
+        bad[0].reason.contains(&cell_ref(WALLS, 2, c as u32 + 1)),
+        "{}",
+        bad[0].reason
+    );
     assert!(bad[0].reason.contains("=2+3"), "{}", bad[0].reason);
-    assert!(rep.changes.iter().all(|ch| ch.sheet != WALLS), "{:?}", rep.changes);
+    assert!(
+        rep.changes.iter().all(|ch| ch.sheet != WALLS),
+        "{:?}",
+        rep.changes
+    );
     assert_eq!(walls_snapshot(&m), before, "model value must stay");
 }
 
@@ -901,7 +988,11 @@ fn uncalculated_text_formula_keeps_the_name() {
     let p = export(&m, "nc_text_a");
     let g: Grid = {
         let mut wb: Xlsx<_> = open_workbook(&p).unwrap();
-        wb.worksheet_range(LEVELS).unwrap().rows().map(|r| r.to_vec()).collect()
+        wb.worksheet_range(LEVELS)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect()
     };
     let (r, c) = (row_of(&g, 1) as u32, col(&g, "name") as u16);
     // never calculated: refused, the level keeps its name
@@ -915,7 +1006,13 @@ fn uncalculated_text_formula_keeps_the_name() {
     assert_eq!(level_name(&m), "L1");
     // calculated: listed as a formula, the level keeps its name
     let q2 = tmp("edge_nc_text_c");
-    rewrite(&p, &q2, &[], |_, _| {}, &[(LEVELS, r, c, "=\"Ground\"", "Ground")]);
+    rewrite(
+        &p,
+        &q2,
+        &[],
+        |_, _| {},
+        &[(LEVELS, r, c, "=\"Ground\"", "Ground")],
+    );
     let rep = apply(&mut m, &q2);
     assert!(no_calc(&rep).is_empty(), "{rep:?}");
     assert_eq!(formula_left(&rep), 1, "{rep:?}");
@@ -929,7 +1026,11 @@ fn uncalculated_formula_in_the_id_column_stops_the_import() {
     let p = export(&m, "nc_id_a");
     let g: Grid = {
         let mut wb: Xlsx<_> = open_workbook(&p).unwrap();
-        wb.worksheet_range(WALLS).unwrap().rows().map(|r| r.to_vec()).collect()
+        wb.worksheet_range(WALLS)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect()
     };
     let (r, c) = (row_of(&g, 2) as u32, col(&g, "id") as u16);
     let q = tmp("edge_nc_id_b");
@@ -948,7 +1049,11 @@ fn shared_formula_without_cache_is_refused_and_cached_ones_apply() {
     let q2 = tmp("edge_nc_sh_c");
     let (a1, a2) = (addr(c, 1), addr(c, 2));
     patch_sheets(&q, &q2, |s| {
-        patch_formula(s, &a1, &format!("<f t=\"shared\" ref=\"{a1}:{a2}\" si=\"0\">2+3</f>"));
+        patch_formula(
+            s,
+            &a1,
+            &format!("<f t=\"shared\" ref=\"{a1}:{a2}\" si=\"0\">2+3</f>"),
+        );
         patch_formula(s, &a2, "<f t=\"shared\" si=\"0\"/>");
     });
     let before = heights(&m);
@@ -967,7 +1072,11 @@ fn shared_formula_without_cache_is_refused_and_cached_ones_apply() {
     let q2 = tmp("edge_nc_sh2_c");
     let (a1, a2) = (addr(c, 1), addr(c, 2));
     patch_sheets(&q, &q2, |s| {
-        patch_formula(s, &a1, &format!("<f t=\"shared\" ref=\"{a1}:{a2}\" si=\"0\">2+3</f>"));
+        patch_formula(
+            s,
+            &a1,
+            &format!("<f t=\"shared\" ref=\"{a1}:{a2}\" si=\"0\">2+3</f>"),
+        );
         patch_formula(s, &a2, "<f t=\"shared\" si=\"0\"/>");
     });
     let before = heights(&m);
@@ -991,7 +1100,10 @@ fn array_formula_cached_is_listed_and_uncached_is_refused() {
         let h = heights(&m);
         match want {
             Some(v) => {
-                assert!(no_calc(&rep).is_empty() && formula_left(&rep) == 1, "{rep:?}");
+                assert!(
+                    no_calc(&rep).is_empty() && formula_left(&rep) == 1,
+                    "{rep:?}"
+                );
                 assert!((h[0] - v).abs() < 1e-9, "{h:?}");
             }
             None => {
@@ -1010,8 +1122,15 @@ fn uncalculated_message_is_a_template_with_cell_and_formula() {
     let bad = no_calc(&rep);
     assert_eq!(bad.len(), 1, "{rep:?}");
     let args = super::msg::match_template(super::msg::NO_CALC.1, &bad[0].reason).expect("template");
-    assert_eq!(args, vec![cell_ref(WALLS, 4, c as u32 + 1), "=SUM(1,2)".to_string()]);
-    assert!(bad[0].reason.contains("let it calculate"), "{}", bad[0].reason);
+    assert_eq!(
+        args,
+        vec![cell_ref(WALLS, 4, c as u32 + 1), "=SUM(1,2)".to_string()]
+    );
+    assert!(
+        bad[0].reason.contains("let it calculate"),
+        "{}",
+        bad[0].reason
+    );
 }
 
 #[test]

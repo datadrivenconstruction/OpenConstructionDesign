@@ -136,10 +136,7 @@ fn corpus_read_import(path: &std::path::Path) {
 #[test]
 #[ignore = "corpus"]
 fn e2e_dwg_corpus_read_import_undo() {
-    let Some(p) = e2e_common::corpus(
-        "DDC_E2E_DWG",
-        "",
-    ) else {
+    let Some(p) = e2e_common::corpus("DDC_E2E_DWG", "") else {
         return;
     };
     corpus_read_import(&p);

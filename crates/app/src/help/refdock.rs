@@ -143,7 +143,12 @@ fn side(app: &EditorApp, ctx: &egui::Context, st: &mut State, out: &mut Out) {
 /// The floating window, open, for the layout contract.
 #[cfg(test)]
 pub(crate) fn layout_frame(app: &EditorApp, ctx: &egui::Context) {
-    let mut st = State { open: true, float: true, rows: rows(app), ..State::default() };
+    let mut st = State {
+        open: true,
+        float: true,
+        rows: rows(app),
+        ..State::default()
+    };
     window(app, ctx, &mut st, &mut Out::default());
 }
 
@@ -246,8 +251,10 @@ fn content(ui: &mut egui::Ui, app: &EditorApp, st: &mut State, out: &mut Out, do
 /// One list row: name left (elided), keys right; true when clicked.
 fn row(ui: &mut egui::Ui, app: &EditorApp, r: &Row) -> bool {
     let th = &app.sh.theme;
-    let (rect, resp) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), ROW_H), egui::Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), ROW_H),
+        egui::Sense::click(),
+    );
     // a painted row still needs its name for screen readers and the layout probe
     let on = ui.is_enabled();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, on, &r.label));
@@ -270,7 +277,10 @@ fn row(ui: &mut egui::Ui, app: &EditorApp, r: &Row) -> bool {
     }
     let name_rect = egui::Rect::from_min_max(
         rect.left_top(),
-        egui::pos2((rect.right() - kw - 16.0).max(rect.left() + 40.0), rect.bottom()),
+        egui::pos2(
+            (rect.right() - kw - 16.0).max(rect.left() + 40.0),
+            rect.bottom(),
+        ),
     );
     p.with_clip_rect(name_rect).text(
         egui::pos2(rect.left() + 8.0, rect.center().y),
@@ -306,7 +316,9 @@ mod tests {
         assert!(wall.keys.contains("WA"), "{}", wall.keys);
         // a code finds its command, a name finds it too
         assert_eq!(cmdref::search(&r, "WA")[0].id, "arch.wall");
-        assert!(cmdref::search(&r, &wall.label).iter().any(|x| x.id == "arch.wall"));
+        assert!(cmdref::search(&r, &wall.label)
+            .iter()
+            .any(|x| x.id == "arch.wall"));
         let undo = r.iter().find(|x| x.id == "edit.undo").unwrap();
         assert!(undo.keys.contains("Ctrl"), "{}", undo.keys);
     }

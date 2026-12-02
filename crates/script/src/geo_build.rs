@@ -3,9 +3,7 @@
 //! Elements of the geometry language: freeform surfaces and shells, lattices between any
 //! curves or inside any volume, and the classification options of `part`.
 
-use ddc_ops::{
-    Angle, Cat, Curve3, CurveFit, GeoOp, IfcClass, Len, Ref, ShellSide, SurfaceBy, P3,
-};
+use ddc_ops::{Angle, Cat, Curve3, CurveFit, GeoOp, IfcClass, Len, Ref, ShellSide, SurfaceBy, P3};
 use mlua::{FromLua, Lua, Table, Value};
 
 use crate::blocks::{block, v, Em, Opts};
@@ -34,7 +32,11 @@ pub(crate) struct PartOpts {
 /// The IFC class is checked by the model against its allow list when the ops are applied.
 pub(crate) fn part_opts(lua: &Lua, x: Value) -> LResult<PartOpts> {
     match x {
-        Value::Nil => Ok(PartOpts { material: None, ifc: None, level: None }),
+        Value::Nil => Ok(PartOpts {
+            material: None,
+            ifc: None,
+            level: None,
+        }),
         Value::String(s) => Ok(PartOpts {
             material: Some(s.to_str()?.to_string()),
             ifc: None,
@@ -59,18 +61,25 @@ pub(crate) fn part_opts(lua: &Lua, x: Value) -> LResult<PartOpts> {
                 (m, Some(c)) => {
                     let c = c.trim().trim_start_matches('#').to_string();
                     if c.len() != 6 || !c.chars().all(|x| x.is_ascii_hexdigit()) {
-                        return err(format!("part: color is a hex text like \"#a0522d\", got \"{c}\""));
+                        return err(format!(
+                            "part: color is a hex text like \"#a0522d\", got \"{c}\""
+                        ));
                     }
                     Some(format!("{} #{c}", m.unwrap_or_else(|| "Painted".into())))
                 }
                 (m, None) => m,
             };
             if class.is_none() && pre.is_some() {
-                return err("part: predefined needs ifc, e.g. {ifc = \"IfcBeam\", predefined = \"BEAM\"}");
+                return err(
+                    "part: predefined needs ifc, e.g. {ifc = \"IfcBeam\", predefined = \"BEAM\"}",
+                );
             }
             Ok(PartOpts {
                 material,
-                ifc: class.map(|c| IfcClass { class: c, predefined: pre }),
+                ifc: class.map(|c| IfcClass {
+                    class: c,
+                    predefined: pre,
+                }),
                 level: level.map(|l| Ref::name(Cat::Level, &l)),
             })
         }
@@ -95,15 +104,28 @@ fn p3(p: V3) -> P3 {
 /// Points a fitted curve keeps; a denser path is resampled by arc length.
 const MAX_FIT: usize = 64;
 
-fn curve3(lua: &Lua, x: Value, f: &str, k: &str, fit: CurveFit, sink: &mut Vec<V3>) -> LResult<Curve3> {
+fn curve3(
+    lua: &Lua,
+    x: Value,
+    f: &str,
+    k: &str,
+    fit: CurveFit,
+    sink: &mut Vec<V3>,
+) -> LResult<Curve3> {
     let pts: Vec<V3> = match &x {
         Value::UserData(u) if u.is::<PathV>() => {
             let poly = Poly::of(&u.borrow::<PathV>()?.clone());
-            let keep = if fit == CurveFit::Polyline { 400 } else { MAX_FIT };
+            let keep = if fit == CurveFit::Polyline {
+                400
+            } else {
+                MAX_FIT
+            };
             if poly.pts.len() <= keep {
                 poly.pts.clone()
             } else {
-                (0..keep).map(|i| poly.at(i as f64 / (keep - 1) as f64).0).collect()
+                (0..keep)
+                    .map(|i| poly.at(i as f64 / (keep - 1) as f64).0)
+                    .collect()
             }
         }
         Value::Table(t) => {
@@ -125,12 +147,25 @@ fn curve3(lua: &Lua, x: Value, f: &str, k: &str, fit: CurveFit, sink: &mut Vec<V
         return err(format!("{f}: {k} needs 2 or more finite points"));
     }
     sink.extend(pts.iter().copied());
-    Ok(Curve3 { pts: pts.into_iter().map(p3).collect(), fit: Some(fit), degree: None })
+    Ok(Curve3 {
+        pts: pts.into_iter().map(p3).collect(),
+        fit: Some(fit),
+        degree: None,
+    })
 }
 
-fn curves3(lua: &Lua, x: Value, f: &str, k: &str, fit: CurveFit, sink: &mut Vec<V3>) -> LResult<Vec<Curve3>> {
+fn curves3(
+    lua: &Lua,
+    x: Value,
+    f: &str,
+    k: &str,
+    fit: CurveFit,
+    sink: &mut Vec<V3>,
+) -> LResult<Vec<Curve3>> {
     let Value::Table(t) = x else {
-        return err(format!("{f}: {k} needs a list of curves, e.g. {k} = {{curve1, curve2, curve3}}"));
+        return err(format!(
+            "{f}: {k} needs a list of curves, e.g. {k} = {{curve1, curve2, curve3}}"
+        ));
     };
     let mut out = vec![];
     for c in t.sequence_values::<Value>() {
@@ -149,12 +184,18 @@ fn freeform(lua: &Lua, t: Option<Table>) -> Out {
     let o = Opts::new(f, t, lua)?;
     let by = o.text("by", "")?;
     let thick = o.len("thickness", 0.0)?;
-    let side = match o.choice("side", "normal", &["normal", "reverse", "center"])?.as_str() {
+    let side = match o
+        .choice("side", "normal", &["normal", "reverse", "center"])?
+        .as_str()
+    {
         "reverse" => ShellSide::Reverse,
         "center" => ShellSide::Center,
         _ => ShellSide::Normal,
     };
-    let fit = match o.choice("fit", "through", &["through", "control", "polyline"])?.as_str() {
+    let fit = match o
+        .choice("fit", "through", &["through", "control", "polyline"])?
+        .as_str()
+    {
         "control" => CurveFit::Control,
         "polyline" => CurveFit::Polyline,
         _ => CurveFit::Through,
@@ -164,7 +205,12 @@ fn freeform(lua: &Lua, t: Option<Table>) -> Out {
     let material = match mat {
         Value::Nil => None,
         Value::String(s) => Some(s.to_str()?.to_string()),
-        other => return err(format!("freeform: material needs text, got {}", other.type_name())),
+        other => {
+            return err(format!(
+                "freeform: material needs text, got {}",
+                other.type_name()
+            ))
+        }
     };
     if thick < 0.0 || thick > 5.0 {
         return err("freeform: thickness is 0 (a bare surface) to 5 m, e.g. thickness = 0.12");
@@ -180,7 +226,11 @@ fn freeform(lua: &Lua, t: Option<Table>) -> Out {
     let surface = match by.as_str() {
         "loft" => {
             let curves = curves3(lua, o.value("curves")?, f, "curves", fit, &mut pts)?;
-            SurfaceBy::Loft { curves, degree: degree("degree")?, params: None }
+            SurfaceBy::Loft {
+                curves,
+                degree: degree("degree")?,
+                params: None,
+            }
         }
         "ruled" => {
             let a = curve3(lua, o.value("a")?, f, "a", fit, &mut pts)?;
@@ -193,19 +243,24 @@ fn freeform(lua: &Lua, t: Option<Table>) -> Out {
             let b = o.point("axis_b", v(0.0, 0.0, 1.0))?;
             let ang = o.ang("angle", 2.0 * std::f64::consts::PI)?;
             if a.sub(b).len() < 1e-6 || ang.abs() < 1e-6 {
-                return err("freeform: revolve needs two different axis points and a non-zero angle");
+                return err(
+                    "freeform: revolve needs two different axis points and a non-zero angle",
+                );
             }
-            SurfaceBy::Revolve { profile, axis_a: p3(a), axis_b: p3(b), angle: Angle::rad(ang) }
+            SurfaceBy::Revolve {
+                profile,
+                axis_a: p3(a),
+                axis_b: p3(b),
+                angle: Angle::rad(ang),
+            }
         }
         "net" => {
             let rows = match o.value("rows")? {
                 Value::Table(t) => t,
-                _ => {
-                    return err(
-                        "freeform: net needs rows = {{p00, p01, ...}, {p10, p11, ...}, ...}: lists of \
+                _ => return err(
+                    "freeform: net needs rows = {{p00, p01, ...}, {p10, p11, ...}, ...}: lists of \
                          points, every row the same length",
-                    )
-                }
+                ),
             };
             let mut grid: Vec<Vec<P3>> = vec![];
             for r in rows.sequence_values::<Value>() {
@@ -221,19 +276,29 @@ fn freeform(lua: &Lua, t: Option<Table>) -> Out {
                 grid.push(row);
             }
             if grid.len() < 2 || grid.iter().any(|r| r.len() != grid[0].len() || r.len() < 2) {
-                return err("freeform: a net needs 2 or more rows of the same length (2 or more points)");
+                return err(
+                    "freeform: a net needs 2 or more rows of the same length (2 or more points)",
+                );
             }
             let weights = match o.table("weights")? {
                 None => None,
                 Some(wt) => {
                     let mut w = vec![];
                     for r in wt.sequence_values::<Table>() {
-                        w.push(r?.sequence_values::<f64>().collect::<Result<Vec<f64>, mlua::Error>>()?);
+                        w.push(
+                            r?.sequence_values::<f64>()
+                                .collect::<Result<Vec<f64>, mlua::Error>>()?,
+                        );
                     }
                     Some(w)
                 }
             };
-            SurfaceBy::Points { rows: grid, degree_u: degree("degree_u")?, degree_v: degree("degree_v")?, weights }
+            SurfaceBy::Points {
+                rows: grid,
+                degree_u: degree("degree_u")?,
+                degree_v: degree("degree_v")?,
+                weights,
+            }
         }
         "network" => {
             let u_curves = curves3(lua, o.value("u_curves")?, f, "u_curves", fit, &mut pts)?;
@@ -251,15 +316,29 @@ fn freeform(lua: &Lua, t: Option<Table>) -> Out {
             let r = o.len_in("radius", 10.0, 0.5, 500.0)?;
             let rise = o.len_in("rise", r / 2.0, 0.1, r)?;
             pts.extend([v(c.x - r, c.y - r, c.z), v(c.x + r, c.y + r, c.z + rise)]);
-            SurfaceBy::Dome { center: p3(c), radius: Len::m(r), rise: Len::m(rise) }
+            SurfaceBy::Dome {
+                center: p3(c),
+                radius: Len::m(r),
+                rise: Len::m(rise),
+            }
         }
         "vault" => {
             let a = o.point("a", v(0.0, 0.0, 0.0))?;
             let b = o.point("b", v(0.0, 20.0, 0.0))?;
             let span = o.len_in("span", 10.0, 0.5, 500.0)?;
             let rise = o.len_in("rise", span / 4.0, 0.1, span / 2.0)?;
-            pts.extend([a, b, v(a.x + span, a.y, a.z + rise), v(b.x + span, b.y, b.z + rise)]);
-            SurfaceBy::Vault { a: p3(a), b: p3(b), span: Len::m(span), rise: Len::m(rise) }
+            pts.extend([
+                a,
+                b,
+                v(a.x + span, a.y, a.z + rise),
+                v(b.x + span, b.y, b.z + rise),
+            ]);
+            SurfaceBy::Vault {
+                a: p3(a),
+                b: p3(b),
+                span: Len::m(span),
+                rise: Len::m(rise),
+            }
         }
         _ => {
             return err(
@@ -354,9 +433,18 @@ fn lattice_between(lua: &Lua, t: Option<Table>) -> Out {
         return err("lattice_between: legs needs 2 or more curves");
     }
     let fracs: Vec<f64> = (0..=n)
-        .map(|k| if (ratio - 1.0).abs() < 1e-9 { k as f64 / n as f64 } else { (ratio.powi(k as i32) - 1.0) / (ratio.powi(n as i32) - 1.0) })
+        .map(|k| {
+            if (ratio - 1.0).abs() < 1e-9 {
+                k as f64 / n as f64
+            } else {
+                (ratio.powi(k as i32) - 1.0) / (ratio.powi(n as i32) - 1.0)
+            }
+        })
         .collect();
-    let g: Vec<Vec<V3>> = polys.iter().map(|p| fracs.iter().map(|t| station(p, *t, by_height)).collect()).collect();
+    let g: Vec<Vec<V3>> = polys
+        .iter()
+        .map(|p| fracs.iter().map(|t| station(p, *t, by_height)).collect())
+        .collect();
     let mut em = Em::new(lua, "lattice_between");
     for l in 0..legs_n {
         for k in 0..n {
@@ -440,7 +528,13 @@ fn lattice_volume(lua: &Lua, t: Option<Table>) -> Out {
             (nx + 1) * (ny + 1) * (nz + 1)
         ));
     }
-    let at = |i: usize, j: usize, k: usize| v(lo.x + i as f64 * cell, lo.y + j as f64 * cell, lo.z + k as f64 * cell);
+    let at = |i: usize, j: usize, k: usize| {
+        v(
+            lo.x + i as f64 * cell,
+            lo.y + j as f64 * cell,
+            lo.z + k as f64 * cell,
+        )
+    };
     let test = |p: V3| -> LResult<bool> {
         match &inside {
             None => Ok(true),
@@ -496,7 +590,16 @@ fn lattice_volume(lua: &Lua, t: Option<Table>) -> Out {
                         "bcc" => {
                             let c = at(i, j, k).add(v(cell / 2.0, cell / 2.0, cell / 2.0));
                             if test(c)? {
-                                for (di, dj, dk) in [(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0), (0, 0, 1), (1, 0, 1), (0, 1, 1), (1, 1, 1)] {
+                                for (di, dj, dk) in [
+                                    (0, 0, 0),
+                                    (1, 0, 0),
+                                    (0, 1, 0),
+                                    (1, 1, 0),
+                                    (0, 0, 1),
+                                    (1, 0, 1),
+                                    (0, 1, 1),
+                                    (1, 1, 1),
+                                ] {
                                     let (a, b2, d) = (i + di, j + dj, k + dk);
                                     if ok[idx(a, b2, d)] {
                                         made.set(made.get() + 1);

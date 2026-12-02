@@ -14,17 +14,26 @@ use serde_json::{json, Value as J};
 #[ignore]
 fn plant_run_folder_is_rebuilt_from_its_brief() {
     let dir = std::path::PathBuf::from(std::env::var("PLANT_RUN_DIR").expect("PLANT_RUN_DIR"));
-    let brief: J = serde_json::from_str(&std::fs::read_to_string(dir.join("brief.json")).unwrap()).unwrap();
+    let brief: J =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("brief.json")).unwrap()).unwrap();
     let p = plant::design(&brief).unwrap();
 
     let mut ed = Editor::new_in_memory().unwrap();
     // the rack frames and platform steel take the project's first member type, as in a project
-    let hea = ddc_geom::member::Shape::I { h: 0.2, b: 0.2, tw: 0.0065, tf: 0.01 };
+    let hea = ddc_geom::member::Shape::I {
+        h: 0.2,
+        b: 0.2,
+        tw: 0.0065,
+        tf: 0.01,
+    };
     ed.model.add_member_type("HEA 200", &hea, "S355").unwrap();
     ed.reload().unwrap();
     let calls = vec![
         tool("load_tools", json!({"groups": ["plant"]})),
-        tool("design_plant", json!({"why": "process plant of the brief", "brief": brief})),
+        tool(
+            "design_plant",
+            json!({"why": "process plant of the brief", "brief": brief}),
+        ),
     ];
     let (mut s, provider) = run(&mut ed, calls);
     let res = tool_results(&provider);
@@ -36,7 +45,17 @@ fn plant_run_folder_is_rebuilt_from_its_brief() {
     ed.model.backup_to(&out).unwrap();
 
     let r = &p.report;
-    let pipe_m: f64 = p.kit.runs.iter().map(|k| k.points.windows(2).map(|w| (w[1] - w[0]).len()).sum::<f64>()).sum();
+    let pipe_m: f64 = p
+        .kit
+        .runs
+        .iter()
+        .map(|k| {
+            k.points
+                .windows(2)
+                .map(|w| (w[1] - w[0]).len())
+                .sum::<f64>()
+        })
+        .sum();
     let valves = p.piping.items.iter().filter(|i| i.item.operated()).count();
     let mut by: std::collections::BTreeMap<&str, usize> = Default::default();
     for s in &p.piping.supports {

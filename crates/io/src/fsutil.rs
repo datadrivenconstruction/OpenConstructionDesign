@@ -8,7 +8,10 @@ use std::path::{Path, PathBuf};
 
 /// `<name>.part` in the folder of `target`.
 pub fn part_path(target: &Path) -> PathBuf {
-    let mut n = target.file_name().map(|s| s.to_os_string()).unwrap_or_default();
+    let mut n = target
+        .file_name()
+        .map(|s| s.to_os_string())
+        .unwrap_or_default();
     n.push(".part");
     target.with_file_name(n)
 }

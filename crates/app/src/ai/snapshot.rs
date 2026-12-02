@@ -12,6 +12,7 @@ use super::render_off::{self, Overlay};
 use super::session::{encode_png, Core, Done, FromWorker};
 use crate::editor::{Editor, Sel};
 use crate::units::Units;
+use crate::RenderState;
 use ddc_ai::ImageData;
 use ddc_render::glam::Vec3;
 #[cfg(feature = "gui")]
@@ -19,7 +20,6 @@ use ddc_render::headless::{self, Look};
 #[cfg(feature = "gui")]
 use ddc_render::Quality;
 use ddc_render::{OrbitCamera, Ray, Scene};
-use crate::RenderState;
 use serde_json::{json, Value as J};
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -37,7 +37,9 @@ const SEE_TOL: f32 = 0.01;
 pub const HIGHLIGHT_RGBA: [u8; 4] = [230, 90, 20, 255];
 const WINDOW_WAIT: Duration = Duration::from_secs(5);
 /// Each retry draws smaller until the PNG fits the byte limit, so even its minimum gives a picture.
-const SHRINK: [f64; 14] = [1.0, 0.8, 0.64, 0.5, 0.4, 0.32, 0.25, 0.2, 0.16, 0.125, 0.1, 0.08, 0.06, 0.04];
+const SHRINK: [f64; 14] = [
+    1.0, 0.8, 0.64, 0.5, 0.4, 0.32, 0.25, 0.2, 0.16, 0.125, 0.1, 0.08, 0.06, 0.04,
+];
 
 thread_local! {
     // a window that did not answer once is not waited for again in this session
@@ -47,7 +49,9 @@ thread_local! {
 /// A request names a pose, highlights or labels; without any the screen is shown as it is.
 #[cfg(test)]
 pub(super) fn is_pose_request(a: &J) -> bool {
-    ["pose", "highlight", "labels"].iter().any(|k| !a[*k].is_null())
+    ["pose", "highlight", "labels"]
+        .iter()
+        .any(|k| !a[*k].is_null())
 }
 
 /// Frame size for a longest side: 16:10, never above the cap.
@@ -122,7 +126,10 @@ pub struct HeadlessSource {
 
 impl HeadlessSource {
     pub fn new() -> HeadlessSource {
-        HeadlessSource { gpu: render_off::gpu, owned: None }
+        HeadlessSource {
+            gpu: render_off::gpu,
+            owned: None,
+        }
     }
 
     /// The next plan or section picture is painted on `ed` itself (a private copy the caller
@@ -186,7 +193,9 @@ impl SnapshotSource for HeadlessSource {
             }),
             (Pose::Section { view_def }, Some(c)) => ui(match self.owned.take() {
                 Some(ed) => render_off::section_pose_on(ed, *view_def, c, p.px_per_m, p.size, &ov),
-                None => render_off::section_pose(r.ed, r.units, *view_def, c, p.px_per_m, p.size, &ov),
+                None => {
+                    render_off::section_pose(r.ed, r.units, *view_def, c, p.px_per_m, p.size, &ov)
+                }
             }),
             _ => view3d(r, p, &rs),
         }
@@ -197,7 +206,8 @@ impl SnapshotSource for HeadlessSource {
 pub fn camera_of(p: &PoseResolved) -> OrbitCamera {
     let (t, yaw, pitch, dist) = p.orbit();
     let b = p.bounds_world;
-    let radius = ((b[3] - b[0]).powi(2) + (b[4] - b[1]).powi(2) + (b[5] - b[2]).powi(2)).sqrt() / 2.0;
+    let radius =
+        ((b[3] - b[0]).powi(2) + (b[4] - b[1]).powi(2) + (b[5] - b[2]).powi(2)).sqrt() / 2.0;
     OrbitCamera {
         target: Vec3::new(t[0] as f32, t[1] as f32, t[2] as f32),
         yaw: yaw as f32,
@@ -216,7 +226,12 @@ fn v3(p: [f64; 3]) -> Vec3 {
 /// True when something other than the label's own element stands between the eye and its
 /// point, inside the section box when there is one. The nearest hit that is the element
 /// itself, or lies beyond the point, means the label is seen.
-pub fn label_hidden(scene: &Scene, p: &PoseResolved, at: [f64; 3], own: Option<(u32, u32)>) -> bool {
+pub fn label_hidden(
+    scene: &Scene,
+    p: &PoseResolved,
+    at: [f64; 3],
+    own: Option<(u32, u32)>,
+) -> bool {
     let to = v3(at);
     let (mut origin, dir) = if p.ortho {
         let (_, _, f) = pose::axes(p.eye, p.target, p.up);
@@ -274,7 +289,11 @@ fn view3d(r: &Req<'_>, p: &PoseResolved, rs: &RenderState) -> Result<Rendered, R
     }
     let scene = r.ed.scene();
     let cam = camera_of(p);
-    let hl: Vec<(u32, u32)> = r.select.iter().filter_map(|s| r.ed.scene_range(*s)).collect();
+    let hl: Vec<(u32, u32)> = r
+        .select
+        .iter()
+        .filter_map(|s| r.ed.scene_range(*s))
+        .collect();
     let look = Look {
         highlight: &hl,
         accent: Some(HIGHLIGHT_RGBA),
@@ -282,8 +301,16 @@ fn view3d(r: &Req<'_>, p: &PoseResolved, rs: &RenderState) -> Result<Rendered, R
         quality: Quality::High,
         ..Look::default()
     };
-    let img = headless::render_rgba_on(&rs.device, &rs.queue, &rs.adapter.get_info(), &scene, &cam, p.size, &look)
-        .map_err(|e| unavailable(&e))?;
+    let img = headless::render_rgba_on(
+        &rs.device,
+        &rs.queue,
+        &rs.adapter.get_info(),
+        &scene,
+        &cam,
+        p.size,
+        &look,
+    )
+    .map_err(|e| unavailable(&e))?;
     let png = encode_png(&img.rgba, img.w, img.h).map_err(|e| unavailable(&e))?;
     let hidden = r
         .labels
@@ -406,7 +433,9 @@ pub fn take(
 
 /// FNV-1a 64 over bytes: the same value on every run, platform and toolchain.
 pub fn fnv1a(bytes: &[u8]) -> u64 {
-    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3))
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3)
+    })
 }
 
 /// Stable hash of the raw RGBA pixels of a picture (not of its PNG encoding).
@@ -452,7 +481,9 @@ fn reply(c: &Core, shot: &Shot, highlight: &[ElRef]) -> super::fmt::Reply {
     o.put("pose", &shot.resolved.to_json());
     o.put(
         "labels",
-        &pose::labels_json(&shot.labels, shot.cut, &|l| seen.get(l.reference.as_str()).copied().flatten()),
+        &pose::labels_json(&shot.labels, shot.cut, &|l| {
+            seen.get(l.reference.as_str()).copied().flatten()
+        }),
     );
     o.put(
         "highlight",
@@ -470,14 +501,17 @@ fn reply(c: &Core, shot: &Shot, highlight: &[ElRef]) -> super::fmt::Reply {
 }
 
 pub(super) fn request(c: &mut Core, a: &J) -> Result<Done, String> {
-    let max_px = a["max_px"].as_u64().map_or(MAX_SIDE, |n| n.min(u64::from(MAX_SIDE)) as u32);
+    let max_px = a["max_px"]
+        .as_u64()
+        .map_or(MAX_SIDE, |n| n.min(u64::from(MAX_SIDE)) as u32);
     let facts = pose::facts_of(&c.ed);
     let want = match &a["pose"] {
         J::Null => Pose::Current,
         p => pose::parse_pose(p, &facts).map_err(|e| wire_of(&e))?,
     };
     let specs = strings(a, "labels")?;
-    let highlight = pose::parse_highlight(&strings(a, "highlight")?, &facts).map_err(|e| wire_of(&e))?;
+    let highlight =
+        pose::parse_highlight(&strings(a, "highlight")?, &facts).map_err(|e| wire_of(&e))?;
     if matches!(want, Pose::Current) {
         if !highlight.is_empty() || !specs.is_empty() {
             return Err(pose::resolve_in(&facts, &want, frame_size(max_px))
@@ -499,7 +533,12 @@ pub(super) fn request(c: &mut Core, a: &J) -> Result<Done, String> {
         max_px,
     )
     .map_err(|e| wire_of(&e))?;
-    audit_image(c, "snapshot_pose", &format!("{} ", shot.resolved.kind), &shot.rendered.image);
+    audit_image(
+        c,
+        "snapshot_pose",
+        &format!("{} ", shot.resolved.kind),
+        &shot.rendered.image,
+    );
     let reply = reply(c, &shot, &highlight);
     Ok(Done {
         reply,
@@ -536,18 +575,36 @@ fn window(c: &mut Core, facts: &pose::Facts, max_px: u32) -> Result<Done, String
             });
         }
     }
-    let iso = Pose::Iso { az_deg: Side8Se::BEARING };
+    let iso = Pose::Iso {
+        az_deg: Side8Se::BEARING,
+    };
     let units = c.view.units;
-    let shot = take(&mut HeadlessSource::new(), &c.ed, units, facts, &iso, &[], &[], max_px)
-        .map_err(|e| wire_of(&e))?;
-    audit_image(c, "snapshot_pose", "window_silent iso ", &shot.rendered.image);
+    let shot = take(
+        &mut HeadlessSource::new(),
+        &c.ed,
+        units,
+        facts,
+        &iso,
+        &[],
+        &[],
+        max_px,
+    )
+    .map_err(|e| wire_of(&e))?;
+    audit_image(
+        c,
+        "snapshot_pose",
+        "window_silent iso ",
+        &shot.rendered.image,
+    );
     let mut o = Out::new(c.max_chars);
     o.put("width", &json!(shot.rendered.image.width));
     o.put("height", &json!(shot.rendered.image.height));
     o.put("pose", &shot.resolved.to_json());
     o.put(
         "note",
-        &json!("no window answered, so this is an isometric view from the south-east, not the screen"),
+        &json!(
+            "no window answered, so this is an isometric view from the south-east, not the screen"
+        ),
     );
     Ok(Done {
         reply: o.finish(),
@@ -645,7 +702,12 @@ mod tests {
         assert_eq!(fnv1a(b"a"), 0xaf63_dc4c_8601_ec8c);
         let img = |px: u8| {
             let bytes = encode_png(&[px, 0, 0, 255], 1, 1).unwrap();
-            ImageData { mime: "image/png", bytes: std::sync::Arc::new(bytes), width: 1, height: 1 }
+            ImageData {
+                mime: "image/png",
+                bytes: std::sync::Arc::new(bytes),
+                width: 1,
+                height: 1,
+            }
         };
         assert_eq!(pixel_hash(&img(7)).unwrap(), fnv1a(&[7, 0, 0, 255]));
         assert_ne!(pixel_hash(&img(7)).unwrap(), pixel_hash(&img(8)).unwrap());
@@ -681,15 +743,30 @@ mod tests {
         // S: the eye stands south of the model, looking north
         assert!(south.eye[1] < 0.0);
         let behind = [3.0, 2.0, 1.5];
-        assert!(label_hidden(&scene, &south, behind, Some((2, 3))), "the front wall is in the way");
+        assert!(
+            label_hidden(&scene, &south, behind, Some((2, 3))),
+            "the front wall is in the way"
+        );
         let on_front = [3.0, -1.05, 1.5];
-        assert!(!label_hidden(&scene, &south, on_front, Some((1, 2))), "a label on the wall in view is seen");
+        assert!(
+            !label_hidden(&scene, &south, on_front, Some((1, 2))),
+            "a label on the wall in view is seen"
+        );
         let north = pose_of(&f, json!({"compass": "N"}));
-        assert!(!label_hidden(&scene, &north, behind, Some((2, 3))), "from the north the back wall is first");
-        assert!(label_hidden(&scene, &north, on_front, Some((1, 2))), "the back wall hides the front one");
+        assert!(
+            !label_hidden(&scene, &north, behind, Some((2, 3))),
+            "from the north the back wall is first"
+        );
+        assert!(
+            label_hidden(&scene, &north, on_front, Some((1, 2))),
+            "the back wall hides the front one"
+        );
         // an element that is not in the scene (a room) is hidden by anything in front of it
         assert!(label_hidden(&scene, &south, behind, None));
-        assert!(!label_hidden(&scene, &south, [3.0, -3.0, 1.0], None), "nothing between the eye and a point outside");
+        assert!(
+            !label_hidden(&scene, &south, [3.0, -3.0, 1.0], None),
+            "nothing between the eye and a point outside"
+        );
         // a top view looks past walls that are not above the point
         let top = pose_of(&f, json!({"top": true}));
         assert!(!label_hidden(&scene, &top, behind, Some((2, 3))));
@@ -704,10 +781,16 @@ mod tests {
         let b = room.section_box.unwrap();
         assert!(b[5] < 5.5);
         let point = [3.0, 2.0, 4.0];
-        assert!(!label_hidden(&scene, &room, point, None), "the roof is cut away in the image");
+        assert!(
+            !label_hidden(&scene, &room, point, None),
+            "the roof is cut away in the image"
+        );
         let mut whole = room.clone();
         whole.section_box = None;
-        assert!(label_hidden(&scene, &whole, point, None), "without the cut the roof is in the way");
+        assert!(
+            label_hidden(&scene, &whole, point, None),
+            "without the cut the roof is in the way"
+        );
     }
 
     #[test]
@@ -723,9 +806,17 @@ mod tests {
             let p = pose_of(&f, a.clone());
             let cam = camera_of(&p);
             let aspect = p.size.0 as f32 / p.size.1 as f32;
-            for q in [[0.0, 0.0, 0.0], [6.0, 4.0, 3.0], [3.0, 2.0, 1.0], [1.0, 3.0, 2.5]] {
+            for q in [
+                [0.0, 0.0, 0.0],
+                [6.0, 4.0, 3.0],
+                [3.0, 2.0, 1.0],
+                [1.0, 3.0, 2.5],
+            ] {
                 let n = cam.project(Vec3::new(q[0] as f32, q[1] as f32, q[2] as f32), aspect);
-                let (px, py) = ((n.x as f64 + 1.0) / 2.0 * p.size.0 as f64, (1.0 - n.y as f64) / 2.0 * p.size.1 as f64);
+                let (px, py) = (
+                    (n.x as f64 + 1.0) / 2.0 * p.size.0 as f64,
+                    (1.0 - n.y as f64) / 2.0 * p.size.1 as f64,
+                );
                 let [ex, ey, _] = p.project(q).unwrap();
                 assert!(
                     (px - ex).abs() < 0.5 && (py - ey).abs() < 0.5,
@@ -741,8 +832,14 @@ mod tests {
         let ed = Editor::new_in_memory().unwrap();
         let mut src = HeadlessSource::with_gpu(|| Err("no graphics adapter".into()));
         for want in [
-            Pose::Compass { side: pose::Side8::N, eye_h: None },
-            Pose::Plan { level: 1, rect: None },
+            Pose::Compass {
+                side: pose::Side8::N,
+                eye_h: None,
+            },
+            Pose::Plan {
+                level: 1,
+                rect: None,
+            },
         ] {
             let e = take(&mut src, &ed, Units::default(), &f, &want, &[], &[], 640)
                 .err()
@@ -781,13 +878,19 @@ mod tests {
         let f = house();
         let ed = Editor::new_in_memory().unwrap();
         let want = Pose::Top;
-        let mut fake = Fake { calls: 0, pad: MAX_PNG + 1 };
+        let mut fake = Fake {
+            calls: 0,
+            pad: MAX_PNG + 1,
+        };
         let s = take(&mut fake, &ed, Units::default(), &f, &want, &[], &[], 1280).unwrap();
         assert_eq!(fake.calls, 2);
         assert_eq!(s.shrunk, 0.8);
         assert_eq!(s.resolved.size, frame_size(1024));
         assert_eq!(s.rendered.size, s.resolved.size);
-        let mut always = Fake { calls: 0, pad: MAX_PNG + 1 };
+        let mut always = Fake {
+            calls: 0,
+            pad: MAX_PNG + 1,
+        };
         always.calls = 0;
         struct Heavy;
         impl SnapshotSource for Heavy {
@@ -804,7 +907,9 @@ mod tests {
                 })
             }
         }
-        let e = take(&mut Heavy, &ed, Units::default(), &f, &want, &[], &[], 1280).err().unwrap();
+        let e = take(&mut Heavy, &ed, Units::default(), &f, &want, &[], &[], 1280)
+            .err()
+            .unwrap();
         assert_eq!(e.code, "image_too_large");
     }
 
@@ -828,7 +933,20 @@ mod tests {
         }
         let f = house();
         let ed = Editor::new_in_memory().unwrap();
-        let s = take(&mut Off, &ed, Units::default(), &f, &Pose::Plan { level: 1, rect: None }, &[], &[], 1000).unwrap();
+        let s = take(
+            &mut Off,
+            &ed,
+            Units::default(),
+            &f,
+            &Pose::Plan {
+                level: 1,
+                rect: None,
+            },
+            &[],
+            &[],
+            1000,
+        )
+        .unwrap();
         assert_eq!(s.resolved.size, (999, 625));
     }
 
@@ -848,7 +966,11 @@ mod tests {
         assert!(!ed.walls.is_empty());
         for w in &ed.walls {
             let (a, b) = ed.scene_range(Sel::Wall(w.id)).unwrap();
-            assert!(scene.meshes.iter().any(|m| (a..b).contains(&m.element)), "wall {}", w.id);
+            assert!(
+                scene.meshes.iter().any(|m| (a..b).contains(&m.element)),
+                "wall {}",
+                w.id
+            );
         }
     }
 
@@ -864,8 +986,12 @@ mod tests {
         let p = pose::resolve_in(&facts, &Pose::Plan { level, rect: None }, size).unwrap();
         let g = p.region.unwrap();
         let c = ((g[0] + g[2]) / 2.0, (g[1] + g[3]) / 2.0);
-        let ov = Overlay { select: &[], marks: &[] };
-        let (img, dim) = render_off::plan_pose(&ed, Units::default(), level, c, p.px_per_m, size, &ov).unwrap();
+        let ov = Overlay {
+            select: &[],
+            marks: &[],
+        };
+        let (img, dim) =
+            render_off::plan_pose(&ed, Units::default(), level, c, p.px_per_m, size, &ov).unwrap();
         // the same view through the path of `--screenshot --view plan`
         let rs = render_off::gpu().unwrap();
         let mut app = crate::shell::EditorApp::new(gpu_scene(), Some(&rs), "offscreen".to_string());
@@ -878,7 +1004,11 @@ mod tests {
         })
         .unwrap();
         let theirs = encode_png(&shot.rgba, dim.0, dim.1).unwrap();
-        assert_eq!(fnv1a(&img.bytes), fnv1a(&theirs), "same pixels as the screenshot path");
+        assert_eq!(
+            fnv1a(&img.bytes),
+            fnv1a(&theirs),
+            "same pixels as the screenshot path"
+        );
     }
 
     #[test]
@@ -891,12 +1021,25 @@ mod tests {
         let want = Pose::Top;
         let size = 480;
         let go = |select: &[Sel], labels: &[String]| {
-            take(&mut HeadlessSource::new(), &ed, Units::default(), &facts, &want, labels, select, size).unwrap()
+            take(
+                &mut HeadlessSource::new(),
+                &ed,
+                Units::default(),
+                &facts,
+                &want,
+                labels,
+                select,
+                size,
+            )
+            .unwrap()
         };
         // a roof covers the middle of some walls from above: one whose label place is in sight
         let mut walls = facts.points.iter().filter(|p| p.kind == "wall");
         let seen = |id: i64| go(&[], &[format!("wall:{id}")]).rendered.hidden == [Some(false)];
-        let wall = walls.find(|p| seen(p.id)).expect("a wall in sight from above").id;
+        let wall = walls
+            .find(|p| seen(p.id))
+            .expect("a wall in sight from above")
+            .id;
         let plain = go(&[], &[]);
         let hot = go(&[Sel::Wall(wall)], &[format!("wall:{wall}")]);
         assert_eq!(plain.resolved.size, hot.resolved.size);
@@ -921,7 +1064,9 @@ mod tests {
 
     /// RGBA rows of a PNG made by `encode_png`.
     fn ddc_io_png(bytes: &[u8]) -> Vec<u8> {
-        let mut r = png::Decoder::new(std::io::Cursor::new(bytes)).read_info().unwrap();
+        let mut r = png::Decoder::new(std::io::Cursor::new(bytes))
+            .read_info()
+            .unwrap();
         let mut buf = vec![0; r.output_buffer_size()];
         r.next_frame(&mut buf).unwrap();
         buf

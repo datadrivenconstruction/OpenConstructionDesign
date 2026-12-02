@@ -156,7 +156,11 @@ fn build_on(
         let key = STEEL_MEMBER_KINDS.iter().find(|x| **x == k.as_str());
         match key.and_then(|k| idx.get(&(*k, *id))) {
             Some(m) => ms.push((*m).clone()),
-            None => return Err(format!("{k} {id} is not a column, beam or brace of the model")),
+            None => {
+                return Err(format!(
+                    "{k} {id} is not a column, beam or brace of the model"
+                ))
+            }
         }
     }
     build(s.kind, &ms, &s.params)
@@ -172,7 +176,13 @@ thread_local! {
 
 fn checked_key(s: &SteelConnSpec, ms: &[Member]) -> u64 {
     let mut h = DefaultHasher::new();
-    (s.kind.key(), members_text(&s.members), s.params.text(), format!("{ms:?}")).hash(&mut h);
+    (
+        s.kind.key(),
+        members_text(&s.members),
+        s.params.text(),
+        format!("{ms:?}"),
+    )
+        .hash(&mut h);
     h.finish()
 }
 
@@ -272,7 +282,9 @@ fn sound(idx: &HashMap<(&'static str, i64), &Member>, s: &SteelConnSpec) -> bool
     let key = checked_key(s, &ms);
     CHECKED.with(|c| {
         let mut c = c.borrow_mut();
-        let ok = c.get(&key).is_some_and(|(c, ms)| !check(c, ms).iter().any(|f| f.rule.is_error()));
+        let ok = c
+            .get(&key)
+            .is_some_and(|(c, ms)| !check(c, ms).iter().any(|f| f.rule.is_error()));
         if !ok {
             c.remove(&key);
         }
@@ -320,9 +332,21 @@ const ISSUE_SEP: char = '\u{1f}';
 
 /// Hash of everything a connection's parts depend on: its id (part names), spec, level
 /// elevation and the joined members as built now.
-fn build_key(idx: &HashMap<(&'static str, i64), &Member>, id: i64, s: &SteelConnSpec, elev: f64) -> String {
+fn build_key(
+    idx: &HashMap<(&'static str, i64), &Member>,
+    id: i64,
+    s: &SteelConnSpec,
+    elev: f64,
+) -> String {
     let mut h = DefaultHasher::new();
-    (id, s.level, s.kind.key(), members_text(&s.members), s.params.text()).hash(&mut h);
+    (
+        id,
+        s.level,
+        s.kind.key(),
+        members_text(&s.members),
+        s.params.text(),
+    )
+        .hash(&mut h);
     elev.to_bits().hash(&mut h);
     for (k, mid) in &s.members {
         let m = STEEL_MEMBER_KINDS
@@ -390,7 +414,8 @@ pub(crate) fn sync_ids(
     touched: &mut Vec<Touched>,
     measure: bool,
 ) -> Result<Inv, Error> {
-    let mut gone = db.prepare_cached("DELETE FROM struct_issue WHERE kind='steel_conn' AND ref=?1")?;
+    let mut gone =
+        db.prepare_cached("DELETE FROM struct_issue WHERE kind='steel_conn' AND ref=?1")?;
     for id in ids {
         gone.execute([id])?;
     }
@@ -496,23 +521,34 @@ fn sync_in(
                 }
             };
             fresh.push((pos as i64, sid));
-            let wrote = if measure { Wrote::new(spec, &want.3, &want.4) } else { None };
+            let wrote = if measure {
+                Wrote::new(spec, &want.3, &want.4)
+            } else {
+                None
+            };
             touched.push(Touched { id: sid, wrote });
         }
         for (pos, sid) in &old {
             if *pos as usize >= specs.len() || !fresh.iter().any(|f| f.1 == *sid) {
                 inv = inv.restore(db, "solid", "id", *sid)?;
                 inv = crate::recipe::drop_role_comp(db, *sid, inv)?;
-                db.prepare_cached("DELETE FROM solid WHERE id=?1")?.execute([sid])?;
-                touched.push(Touched { id: *sid, wrote: None });
+                db.prepare_cached("DELETE FROM solid WHERE id=?1")?
+                    .execute([sid])?;
+                touched.push(Touched {
+                    id: *sid,
+                    wrote: None,
+                });
                 rows_inv.get_or_insert(());
             }
         }
         if rows_inv.is_some() || old.len() != fresh.len() {
             // undo drops the rows written below, then puts the old ones back
-            inv = inv
-                .delete("steel_conn_part", "conn", id)
-                .restore(db, "steel_conn_part", "conn", id)?;
+            inv = inv.delete("steel_conn_part", "conn", id).restore(
+                db,
+                "steel_conn_part",
+                "conn",
+                id,
+            )?;
             db.execute("DELETE FROM steel_conn_part WHERE conn=?1", [id])?;
             let mut ins =
                 db.prepare_cached("INSERT INTO steel_conn_part(conn,pos,solid) VALUES (?1,?2,?3)")?;
@@ -527,7 +563,15 @@ fn sync_in(
 
 /// What a solid row is compared by: level, name, material, plane, definition text and IFC
 /// class and type (a row from before the classes is rewritten with them).
-type SolidKey = (i64, String, String, String, String, Option<String>, Option<String>);
+type SolidKey = (
+    i64,
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+);
 
 fn key_of(s: &SolidSpec) -> SolidKey {
     (
@@ -546,7 +590,17 @@ fn stored(db: &Connection, sid: i64) -> Result<Option<SolidKey>, Error> {
         .query_row(
             "SELECT level, name, material, plane, def, ifc_class, ifc_type FROM solid WHERE id=?1",
             [sid],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                ))
+            },
         )
         .optional()?)
 }
@@ -640,7 +694,10 @@ struct Cells {
 
 impl Cells {
     fn new(ms: &[&Built], size: f64) -> Cells {
-        let mut c = Cells { size, at: HashMap::new() };
+        let mut c = Cells {
+            size,
+            at: HashMap::new(),
+        };
         for (i, m) in ms.iter().enumerate() {
             let Some((a, b)) = ends(&m.m) else { continue };
             for k in c.along(a, b) {
@@ -658,7 +715,9 @@ impl Cells {
     /// The cells of points a metre apart along a segment, each once.
     fn along(&self, a: V3, b: V3) -> Vec<Key3> {
         let n = ((b - a).len().ceil() as usize).max(1);
-        let mut v: Vec<Key3> = (0..=n).map(|i| self.cell(a + (b - a) * (i as f64 / n as f64))).collect();
+        let mut v: Vec<Key3> = (0..=n)
+            .map(|i| self.cell(a + (b - a) * (i as f64 / n as f64)))
+            .collect();
         v.sort_unstable();
         v.dedup();
         v
@@ -699,7 +758,10 @@ pub(crate) fn candidates(
     let mut out = vec![];
     let tol = 0.002;
     // the widest reach below is one section: cells wide enough that the 27 around a point hold it
-    let size = members.iter().map(|b| span(&b.m) + 0.6).fold(CELL, f64::max);
+    let size = members
+        .iter()
+        .map(|b| span(&b.m) + 0.6)
+        .fold(CELL, f64::max);
     let col_cells = Cells::new(&cols, size);
     let beam_cells = Cells::new(&beams, size);
     for c in &cols {
@@ -728,7 +790,11 @@ pub(crate) fn candidates(
             _ => {}
         }
         // beam ends on this column, between its ends
-        for b in beam_cells.around(&col_cells.along(a, top)).into_iter().map(|i| beams[i]) {
+        for b in beam_cells
+            .around(&col_cells.along(a, top))
+            .into_iter()
+            .map(|i| beams[i])
+        {
             let Some((p, q)) = line(b) else { continue };
             // beams may stop at the column face (joins): within the section plus a margin
             let reach = span(&c.m) / 2.0 + 0.01;
@@ -763,9 +829,13 @@ pub(crate) fn candidates(
                 continue;
             }
             let here = [beam_cells.cell(e)];
-            let on_col = col_cells.around(&here).into_iter().map(|i| cols[i]).any(|c| {
-                line(c).is_some_and(|(a, t)| seg_dist(a, t, e, e) <= span(&c.m) / 2.0 + 0.01)
-            });
+            let on_col = col_cells
+                .around(&here)
+                .into_iter()
+                .map(|i| cols[i])
+                .any(|c| {
+                    line(c).is_some_and(|(a, t)| seg_dist(a, t, e, e) <= span(&c.m) / 2.0 + 0.01)
+                });
             if on_col {
                 continue;
             }
@@ -841,9 +911,18 @@ fn brace_nodes(
     }
     let offer = |k: ConnKind| kind.is_none_or(|x| x == k);
     // hosts by the 2 m cells of points along them
-    let cell = |p: V3| ((p.x / 2.0).floor() as i64, (p.y / 2.0).floor() as i64, (p.z / 2.0).floor() as i64);
+    let cell = |p: V3| {
+        (
+            (p.x / 2.0).floor() as i64,
+            (p.y / 2.0).floor() as i64,
+            (p.z / 2.0).floor() as i64,
+        )
+    };
     let mut cells: HashMap<(i64, i64, i64), Vec<&Built>> = HashMap::new();
-    for h in members.iter().filter(|b| b.kind == "column" || b.kind == "beam") {
+    for h in members
+        .iter()
+        .filter(|b| b.kind == "column" || b.kind == "beam")
+    {
         let Some((a, b)) = ends(&h.m) else { continue };
         let n = ((b - a).len().ceil() as usize).max(1);
         let mut seen = HashSet::new();
@@ -857,8 +936,12 @@ fn brace_nodes(
     let mut at: BTreeMap<(i64, i64, i64), Vec<(&Built, V3, V3)>> = BTreeMap::new();
     for b in &braces {
         let Some((p, q)) = ends(&b.m) else { continue };
-        at.entry(grid(p)).or_default().push((*b, p, (q - p).normalized()));
-        at.entry(grid(q)).or_default().push((*b, q, (p - q).normalized()));
+        at.entry(grid(p))
+            .or_default()
+            .push((*b, p, (q - p).normalized()));
+        at.entry(grid(q))
+            .or_default()
+            .push((*b, q, (p - q).normalized()));
     }
     let reff = |b: &Built| (b.kind.to_string(), b.id);
     let mut out = vec![];
@@ -866,23 +949,40 @@ fn brace_nodes(
         let node = here[0].1;
         // a node on the edge of a cell may lie within the half-width of a host sampled in the next
         let c0 = cell(node);
-        let near = (-1..=1).flat_map(|dx| (-1..=1).flat_map(move |dy| (-1..=1).map(move |dz| (c0.0 + dx, c0.1 + dy, c0.2 + dz))));
+        let near = (-1..=1).flat_map(|dx| {
+            (-1..=1).flat_map(move |dy| (-1..=1).map(move |dz| (c0.0 + dx, c0.1 + dy, c0.2 + dz)))
+        });
         let host = near
             .filter_map(|c| cells.get(&c))
             .flatten()
-            .filter(|h| ends(&h.m).is_some_and(|(a, t)| seg_dist(a, t, node, node) <= span(&h.m) / 2.0 + 0.01))
+            .filter(|h| {
+                ends(&h.m)
+                    .is_some_and(|(a, t)| seg_dist(a, t, node, node) <= span(&h.m) / 2.0 + 0.01)
+            })
             .min_by_key(|h| (h.kind != "column", h.id))
             .copied();
         let (host, k, max_webs) = match host {
             Some(h) => (h, ConnKind::BracingGusset, 4),
-            None => (here.iter().map(|e| e.0).min_by_key(|b| b.id).unwrap(), ConnKind::TrussGusset, 7),
+            None => (
+                here.iter().map(|e| e.0).min_by_key(|b| b.id).unwrap(),
+                ConnKind::TrussGusset,
+                7,
+            ),
         };
         if level.is_some_and(|l| l != host.level) {
             continue;
         }
-        let skip = |b: &Built, why: String| ConnSkip { member: reff(b), host: Some(reff(host)), reason: why };
+        let skip = |b: &Built, why: String| ConnSkip {
+            member: reff(b),
+            host: Some(reff(host)),
+            reason: why,
+        };
         let Some((a, t)) = ends(&host.m) else {
-            skips.extend(here.iter().filter(|e| e.0.id != host.id || e.0.kind != host.kind).map(|e| skip(e.0, "the host has no axis".into())));
+            skips.extend(
+                here.iter()
+                    .filter(|e| e.0.id != host.id || e.0.kind != host.kind)
+                    .map(|e| skip(e.0, "the host has no axis".into())),
+            );
             continue;
         };
         let u = (t - a).normalized();
@@ -899,10 +999,17 @@ fn brace_nodes(
             }
             let n = u.cross(*away).normalized();
             let q = |x: f64| (x * 20.0).round() as i64;
-            sides.entry((q(n.x), q(n.y), q(n.z))).or_default().push((*b, away.dot(u).abs()));
+            sides
+                .entry((q(n.x), q(n.y), q(n.z)))
+                .or_default()
+                .push((*b, away.dot(u).abs()));
         }
         // a brace along the host continues it: no gusset plane, a splice joins them
-        let sk = if host.kind == "column" { ConnKind::ColumnSplice } else { ConnKind::BeamSplice };
+        let sk = if host.kind == "column" {
+            ConnKind::ColumnSplice
+        } else {
+            ConnKind::BeamSplice
+        };
         for b in in_line {
             if !offer(sk) {
                 continue;
@@ -914,7 +1021,10 @@ fn brace_nodes(
                     members: vec![reff(host), reff(b)],
                     params: Params::default(),
                 }),
-                Err(e) => skips.push(skip(b, format!("in line with the {}, no {}: {e}", host.kind, sk.key()))),
+                Err(e) => skips.push(skip(
+                    b,
+                    format!("in line with the {}, no {}: {e}", host.kind, sk.key()),
+                )),
             }
         }
         if !offer(k) {
@@ -929,7 +1039,9 @@ fn brace_nodes(
             let builds = |chunk: &[&Built]| {
                 let mut ms = vec![host.m.clone()];
                 ms.extend(chunk.iter().map(|b| b.m.clone()));
-                build(k, &ms, &Params::default()).map(|_| ()).map_err(|e| e.to_string())
+                build(k, &ms, &Params::default())
+                    .map(|_| ())
+                    .map_err(|e| e.to_string())
             };
             for chunk in webs.chunks(per) {
                 // one web the shared plate cannot take must not cost the others theirs: a
@@ -941,14 +1053,20 @@ fn brace_nodes(
                     for b in chunk.iter().copied() {
                         match builds(std::slice::from_ref(&b)) {
                             Ok(()) => groups.push(vec![b]),
-                            Err(e) => skips.push(skip(b, format!("no {} on the {}: {e}", k.key(), host.kind))),
+                            Err(e) => skips
+                                .push(skip(b, format!("no {} on the {}: {e}", k.key(), host.kind))),
                         }
                     }
                 }
                 for g in groups {
                     let mut refs = vec![reff(host)];
                     refs.extend(g.iter().map(|b| reff(b)));
-                    out.push(SteelConnSpec { level: host.level, kind: k, members: refs, params: Params::default() });
+                    out.push(SteelConnSpec {
+                        level: host.level,
+                        kind: k,
+                        members: refs,
+                        params: Params::default(),
+                    });
                 }
             }
         }
@@ -995,7 +1113,10 @@ impl Model {
     /// candidates of the members around the frame only, so a second frame in the model costs
     /// what the first did. Specs that would be refused (no build on these members, a member set
     /// joined already or twice) are left out, not fatal; one undo step.
-    pub(crate) fn connect_members_of(&mut self, ours: &HashSet<(&str, i64)>) -> Result<Vec<i64>, Error> {
+    pub(crate) fn connect_members_of(
+        &mut self,
+        ours: &HashSet<(&str, i64)>,
+    ) -> Result<Vec<i64>, Error> {
         let pick = crate::perf::span("conn.pick");
         let built = conn_members(&self.db)?;
         let mut lo = [f64::MAX; 3];
@@ -1026,7 +1147,11 @@ impl Model {
         let mut seen = HashSet::new();
         let specs: Vec<SteelConnSpec> = candidates(&near, None, None)
             .into_iter()
-            .filter(|s| s.members.iter().all(|(c, i)| ours.contains(&(c.as_str(), *i))))
+            .filter(|s| {
+                s.members
+                    .iter()
+                    .all(|(c, i)| ours.contains(&(c.as_str(), *i)))
+            })
             .filter(|s| spec_check_on(&self.db, &idx, &have, s).is_ok() && sound(&idx, s))
             .filter(|s| seen.insert(sorted(&s.members)))
             .collect();
@@ -1207,12 +1332,28 @@ mod tests {
     #[test]
     fn parts_sig_differs_when_only_the_ifc_class_differs() {
         let k = |class: Option<&str>| -> SolidKey {
-            (1, "n".into(), "steel".into(), "{}".into(), "{}".into(), class.map(Into::into), None)
+            (
+                1,
+                "n".into(),
+                "steel".into(),
+                "{}".into(),
+                "{}".into(),
+                class.map(Into::into),
+                None,
+            )
         };
         let a = parts_sig(&[k(Some("IfcPlate"))]);
         assert_eq!(a, parts_sig(&[k(Some("IfcPlate"))]));
         assert_ne!(a, parts_sig(&[k(None)]), "class removed");
-        assert_ne!(a, parts_sig(&[k(Some("IfcMechanicalFastener"))]), "class changed");
-        assert_ne!(a, parts_sig(&[k(Some("IfcPlate")), k(Some("IfcPlate"))]), "part count");
+        assert_ne!(
+            a,
+            parts_sig(&[k(Some("IfcMechanicalFastener"))]),
+            "class changed"
+        );
+        assert_ne!(
+            a,
+            parts_sig(&[k(Some("IfcPlate")), k(Some("IfcPlate"))]),
+            "part count"
+        );
     }
 }

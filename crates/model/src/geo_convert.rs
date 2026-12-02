@@ -145,7 +145,9 @@ fn unsupported(table: &str, to: ConvertTo) -> Option<String> {
             "solid to parametric: no native fit for solids yet; convert to mesh first".into()
         }
         (_, ConvertTo::Copies) => {
-            format!("{table} to copies: only patterns explode into copies; {table} is not a pattern")
+            format!(
+                "{table} to copies: only patterns explode into copies; {table} is not a pattern"
+            )
         }
         (_, ConvertTo::Path) => {
             format!("{table} to path: only 2D curves become paths; {table} is not a curve")
@@ -301,7 +303,11 @@ fn mesh_to_native(db: &Connection, req: &ConvertRequest) -> Result<(LossReport, 
     if solid && !solids {
         return refuse("parametric solids are not available in this model");
     }
-    let hint = if solid { Some(Kind::Extrusion) } else { req.hint };
+    let hint = if solid {
+        Some(Kind::Extrusion)
+    } else {
+        req.hint
+    };
     let cands = mesh_fit::recognize_category(&src.mesh, &src.category, hint, &Options::default());
     let Some(c) = pick(cands, solid, hint) else {
         let what = match hint {
@@ -334,7 +340,10 @@ fn mesh_to_native(db: &Connection, req: &ConvertRequest) -> Result<(LossReport, 
         lost.push(loss("geometry beyond fit tolerance", measure));
     }
     for n in &c.notes {
-        lost.push(loss(format!("fit: {n}"), "approximated by the native element"));
+        lost.push(loss(
+            format!("fit: {n}"),
+            "approximated by the native element",
+        ));
     }
     let mut tables: Vec<&str> = CONVERT_TABLES.to_vec();
     if solids {

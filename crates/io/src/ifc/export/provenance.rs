@@ -17,7 +17,9 @@ pub(super) fn write(c: &mut Ctx, model: &ddc_model::Model) {
             .into_iter()
             .map(|(n, v)| {
                 let v = match v {
-                    serde_json::Value::Bool(b) => format!("IFCBOOLEAN({})", if b { ".T." } else { ".F." }),
+                    serde_json::Value::Bool(b) => {
+                        format!("IFCBOOLEAN({})", if b { ".T." } else { ".F." })
+                    }
                     serde_json::Value::Number(n) => format!("IFCINTEGER({n})"),
                     v => label(v.as_str().unwrap_or_default()),
                 };
@@ -29,23 +31,38 @@ pub(super) fn write(c: &mut Ctx, model: &ddc_model::Model) {
         }
         let ids: Vec<u32> = fields
             .iter()
-            .map(|(n, v)| c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), v.clone(), s(NONE)]))
+            .map(|(n, v)| {
+                c.s.add(
+                    "IFCPROPERTYSINGLEVALUE",
+                    &[text(n), s(NONE), v.clone(), s(NONE)],
+                )
+            })
             .collect();
         let ent = super::userprops::target(c, &k, id);
         let gk = format!("prov-{k}");
         let set = c.rooted("IFCPROPERTYSET", &gk, id, "DDC_Provenance", &[list(&ids)]);
-        c.rel("IFCRELDEFINESBYPROPERTIES", &format!("{gk}-rel"), id, &[list(&[ent]), r(set)]);
+        c.rel(
+            "IFCRELDEFINESBYPROPERTIES",
+            &format!("{gk}-rel"),
+            id,
+            &[list(&[ent]), r(set)],
+        );
     }
 }
 
 #[cfg(test)]
 mod tests {
     use crate::ifc::export_ifc;
-    use ddc_model::{Edit, LayerSpec, Model, PVal, ParamSpec, ParamType, SrcKind, ValueSrc, WallSpec};
+    use ddc_model::{
+        Edit, LayerSpec, Model, PVal, ParamSpec, ParamType, SrcKind, ValueSrc, WallSpec,
+    };
 
     fn wall(m: &mut Model, x: f64) -> i64 {
         let lv = m.add_level("L1", 0.0).unwrap();
-        let layers = [LayerSpec { material: "brick".into(), thickness: 0.2 }];
+        let layers = [LayerSpec {
+            material: "brick".into(),
+            thickness: 0.2,
+        }];
         let t = m.add_wall_type("ext", &layers).unwrap();
         let spec = WallSpec {
             a: (x, 0.0),
@@ -74,11 +91,17 @@ mod tests {
                 categories: vec!["wall".into()],
             };
             m.add_param(&spec).unwrap();
-            let edit = Edit::ParamValue { param: name.into(), kind: "wall".into(), id: w, value: Some(PVal::Text("x".into())) };
+            let edit = Edit::ParamValue {
+                param: name.into(),
+                kind: "wall".into(),
+                id: w,
+                value: Some(PVal::Text("x".into())),
+            };
             m.apply_edits(&[edit]).unwrap();
         }
         let src = ValueSrc::ai(SrcKind::Ai, 100, "s", "r1", "fill fire rating");
-        m.record_value_src(&[("wall", w, "Fire"), ("wall", w, "U")], &src).unwrap();
+        m.record_value_src(&[("wall", w, "Fire"), ("wall", w, "U")], &src)
+            .unwrap();
         m.verify_values(&[("wall", w, "U")], 200).unwrap();
         let t = export_ifc(&m).unwrap();
         assert_eq!(t.matches("'DDC_Provenance'").count(), 1, "{t}");

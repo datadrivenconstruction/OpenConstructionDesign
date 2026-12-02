@@ -156,15 +156,14 @@ fn touching(ed: &Editor, runs: &[i64]) -> Vec<Sel> {
 
 /// `mep.fitting`: the select tool for fittings. With runs selected it selects their fittings.
 fn run_tool(a: &mut EditorApp) {
-    let runs: Vec<i64> = a
-        .ed
-        .selection
-        .iter()
-        .filter_map(|s| match s {
-            Sel::Mep(id) => Some(*id),
-            _ => None,
-        })
-        .collect();
+    let runs: Vec<i64> =
+        a.ed.selection
+            .iter()
+            .filter_map(|s| match s {
+                Sel::Mep(id) => Some(*id),
+                _ => None,
+            })
+            .collect();
     a.ed.set_mode(Mode::Select);
     // no run selected: take every fitting of the level, so the press always does something
     let picked = if runs.is_empty() {
@@ -179,10 +178,10 @@ fn run_tool(a: &mut EditorApp) {
     if picked.is_empty() {
         a.ed.status = Some(a.sh.cat.t("elem.mep_fitting.hint"));
     } else {
-        a.ed.status = Some(
-            a.sh.cat
-                .tf("elem.mep_fitting.picked", &[("n", &picked.len().to_string())]),
-        );
+        a.ed.status = Some(a.sh.cat.tf(
+            "elem.mep_fitting.picked",
+            &[("n", &picked.len().to_string())],
+        ));
         a.ed.selection = picked;
     }
 }
@@ -233,7 +232,9 @@ mod tests {
         let rings = selected_rings(&ed);
         assert_eq!(rings.len(), 1);
         let n = rings[0].len() as f64;
-        let c = rings[0].iter().fold((0.0, 0.0), |a, p| (a.0 + p.x, a.1 + p.y));
+        let c = rings[0]
+            .iter()
+            .fold((0.0, 0.0), |a, p| (a.0 + p.x, a.1 + p.y));
         assert!((c.0 / n - f.at.0).abs() < 1e-6 && (c.1 / n - f.at.1).abs() < 1e-6);
     }
 
@@ -245,7 +246,13 @@ mod tests {
         assert!(ed.struct_fp.contains(EXT_FITTING, f.key));
         ed.handle(Event::Click(at));
         assert_eq!(ed.selection, vec![sel(f.key)]);
-        let boxed = in_box(&ed, at - v2(1.0, 1.0), at + v2(1.0, 1.0), BoxMode::Crossing, |_| true);
+        let boxed = in_box(
+            &ed,
+            at - v2(1.0, 1.0),
+            at + v2(1.0, 1.0),
+            BoxMode::Crossing,
+            |_| true,
+        );
         assert!(boxed.contains(&sel(f.key)));
         let tab = candidates(&ed, at, 0.25, |_| true);
         assert!(tab.iter().flatten().any(|s| *s == sel(f.key)));
@@ -277,7 +284,10 @@ mod tests {
         ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_mep_run(run))))
             .unwrap();
         assert!(!ed.struct_fp.contains(EXT_FITTING, f.key));
-        assert!(ed.selection.is_empty(), "stale fitting dropped from selection");
+        assert!(
+            ed.selection.is_empty(),
+            "stale fitting dropped from selection"
+        );
         ed.undo();
         assert_eq!(the_fitting(&ed).key, f.key, "same key after undo");
     }
@@ -317,7 +327,10 @@ mod tests {
                 assert!(c.table(l).contains_key(&key), "{key}");
             }
             let en = tr(Lang::En, &key);
-            assert!(!en.chars().any(|c| ('\u{400}'..='\u{4FF}').contains(&c)), "{key}");
+            assert!(
+                !en.chars().any(|c| ('\u{400}'..='\u{4FF}').contains(&c)),
+                "{key}"
+            );
         }
     }
 }

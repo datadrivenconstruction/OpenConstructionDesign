@@ -30,7 +30,11 @@ pub fn bench() -> B {
 impl B {
     pub fn mtype(&mut self, name: &str, s: Shape) -> i64 {
         let t = self.m.add_member_type(name, &s, "Steel").unwrap();
-        let mech = MatMech { e: Some(E), g: Some(GM), ..MatMech::default() };
+        let mech = MatMech {
+            e: Some(E),
+            g: Some(GM),
+            ..MatMech::default()
+        };
         self.m.set_material_mech("Steel", &mech).unwrap();
         t
     }
@@ -141,13 +145,21 @@ pub fn end(id: i64) -> String {
 }
 
 pub fn disp(o: &RunOutcome, case: usize, node: &str) -> [f64; 6] {
-    let n = o.input.node_of(node).unwrap_or_else(|| panic!("{node}: {:?}", o.input.node_keys));
+    let n = o
+        .input
+        .node_of(node)
+        .unwrap_or_else(|| panic!("{node}: {:?}", o.input.node_keys));
     o.solution.cases[case].disp[n]
 }
 
 pub fn reaction(o: &RunOutcome, case: usize, node: &str) -> [f64; 6] {
     let n = o.input.node_of(node).unwrap();
-    o.solution.cases[case].reactions.iter().find(|r| r.0 == n).unwrap().1
+    o.solution.cases[case]
+        .reactions
+        .iter()
+        .find(|r| r.0 == n)
+        .unwrap()
+        .1
 }
 
 /// End forces (local) of the solver member with key `seg`, end 0 or 1.
@@ -159,7 +171,10 @@ pub fn end_force(o: &RunOutcome, case: usize, seg: &str, e: usize) -> [f64; 6] {
 #[track_caller]
 pub fn close(what: &str, got: f64, want: f64, tol: f64) {
     let err = (got - want).abs() / want.abs().max(1e-300);
-    assert!(err <= tol, "{what}: got {got:e}, want {want:e}, rel {err:e}");
+    assert!(
+        err <= tol,
+        "{what}: got {got:e}, want {want:e}, rel {err:e}"
+    );
     println!("BENCH {what}: want {want:.9e} got {got:.9e} rel {err:.1e}");
 }
 
@@ -228,7 +243,12 @@ fn b3_simply_supported_udl() {
     t.sup(&start(b1), "FFFFPP");
     t.sup(&end(b2), "PFFPPP");
     let o = t.solve();
-    close("B3 delta", disp(&o, 0, &end(b1))[2], -5.0 * w * l.powi(4) / (384.0 * ei), TOL);
+    close(
+        "B3 delta",
+        disp(&o, 0, &end(b1))[2],
+        -5.0 * w * l.powi(4) / (384.0 * ei),
+        TOL,
+    );
     let mm = end_force(&o, 0, &format!("m:beam:{b1}#0"), 1)[4];
     close("B3 Mmid", mm.abs(), w * l * l / 8.0, TOL);
     close("B3 R", reaction(&o, 0, &start(b1))[2], w * l / 2.0, TOL);
@@ -244,8 +264,18 @@ fn b4_fixed_fixed_udl() {
     t.sup(&start(b1), "FFFFFF");
     t.sup(&end(b2), "FFFFFF");
     let o = t.solve();
-    close("B4 delta", disp(&o, 0, &end(b1))[2], -w * l.powi(4) / (384.0 * ei), TOL);
-    close("B4 Mend", reaction(&o, 0, &start(b1))[4].abs(), w * l * l / 12.0, TOL);
+    close(
+        "B4 delta",
+        disp(&o, 0, &end(b1))[2],
+        -w * l.powi(4) / (384.0 * ei),
+        TOL,
+    );
+    close(
+        "B4 Mend",
+        reaction(&o, 0, &start(b1))[4].abs(),
+        w * l * l / 12.0,
+        TOL,
+    );
     let mm = end_force(&o, 0, &format!("m:beam:{b1}#0"), 1)[4];
     close("B4 Mmid", mm.abs(), w * l * l / 24.0, TOL);
 }
@@ -263,7 +293,12 @@ fn b5_propped_cantilever_udl() {
     t.load(c, "line", &format!("m:beam:{id}"), "-z", json!({"q1": w}));
     let o = t.solve();
     close("B5 R", reaction(&o, 0, &end(id))[2], 3.0 * w * l / 8.0, TOL);
-    close("B5 Mfix", reaction(&o, 0, &start(id))[4].abs(), w * l * l / 8.0, TOL);
+    close(
+        "B5 Mfix",
+        reaction(&o, 0, &start(id))[4].abs(),
+        w * l * l / 8.0,
+        TOL,
+    );
 }
 
 #[test]
@@ -286,7 +321,12 @@ fn b6_torsion_bar() {
     let sec = &a.sections[a.members[mi].section.unwrap()];
     close("B6 J", sec.props.j, j, 1e-12);
     // arm (0, e, 0) x force (0, 0, -P) = (-P e, 0, 0)
-    close("B6 rx", disp(&o, 0, &end(id))[3], -p * e * l / (GM * j), TOL);
+    close(
+        "B6 rx",
+        disp(&o, 0, &end(id))[3],
+        -p * e * l / (GM * j),
+        TOL,
+    );
 }
 
 #[test]
@@ -316,8 +356,16 @@ fn b7_pinned_beam_in_fixed_frame_equals_b3() {
     }
     let b1 = t.beam(bt, (0.0, 0.0, hc), (l / 2.0, 0.0, hc));
     let b2 = t.beam(bt, (l / 2.0, 0.0, hc), (l, 0.0, hc));
-    t.ov(&format!("m:beam:{b1}"), "release_start", json!({"mask": "FFFFPP"}));
-    t.ov(&format!("m:beam:{b2}"), "release_end", json!({"mask": "FFFFPP"}));
+    t.ov(
+        &format!("m:beam:{b1}"),
+        "release_start",
+        json!({"mask": "FFFFPP"}),
+    );
+    t.ov(
+        &format!("m:beam:{b2}"),
+        "release_end",
+        json!({"mask": "FFFFPP"}),
+    );
     let c = t.case("w", false);
     let target = json!([format!("m:beam:{b1}"), format!("m:beam:{b2}")]).to_string();
     t.load(c, "line", &target, "-z", json!({"q1": w}));
@@ -326,7 +374,12 @@ fn b7_pinned_beam_in_fixed_frame_equals_b3() {
     close("B7 Mmid", mm.abs(), w * l * l / 8.0, TOL);
     let m0 = end_force(&o, 0, &format!("m:beam:{b1}#0"), 0)[4];
     assert!(m0.abs() <= 1e-9 * w * l * l, "{m0}");
-    close("B7 V", end_force(&o, 0, &format!("m:beam:{b1}#0"), 0)[2].abs(), w * l / 2.0, TOL);
+    close(
+        "B7 V",
+        end_force(&o, 0, &format!("m:beam:{b1}#0"), 0)[2].abs(),
+        w * l / 2.0,
+        TOL,
+    );
 }
 
 /// Pad footing under a column (centred: `at` is the offset from the column axis).
@@ -337,7 +390,11 @@ pub fn footing(m: &mut Model, level: i64, col: i64) -> i64 {
         at: (0.0, 0.0),
         rotation: 0.0,
         round: false,
-        steps: vec![FootingStep { w: 1.0, l: 1.0, h: 0.4 }],
+        steps: vec![FootingStep {
+            w: 1.0,
+            l: 1.0,
+            h: 0.4,
+        }],
         top_offset: 0.0,
         material: "Concrete".into(),
     })
@@ -353,14 +410,23 @@ fn b8_rigid_end_offset() {
     let mut t = bench();
     let s = t.mtype("S", rect(b, h));
     let id = t.beam(s, (0.0, 0.0, 0.0), (l + e, 0.0, 0.0));
-    t.ov(&format!("m:beam:{id}"), "ecc_end", json!({"frame": "global", "d": [-e, 0.0, 0.0]}));
+    t.ov(
+        &format!("m:beam:{id}"),
+        "ecc_end",
+        json!({"frame": "global", "d": [-e, 0.0, 0.0]}),
+    );
     t.sup(&start(id), "FFFFFF");
     let c = t.case("P", false);
     t.load(c, "point", &end(id), "-z", json!({"f": p}));
     let o = t.solve();
     let want = p / ei * (l.powi(3) / 3.0 + e * l * l + e * e * l);
     close("B8 uz", disp(&o, 0, &end(id))[2], -want, TOL);
-    close("B8 M0", reaction(&o, 0, &start(id))[4].abs(), p * (l + e), TOL);
+    close(
+        "B8 M0",
+        reaction(&o, 0, &start(id))[4].abs(),
+        p * (l + e),
+        TOL,
+    );
 }
 
 #[test]
@@ -376,7 +442,13 @@ fn b9_spring_supports() {
     t.ov(&format!("s:{}", start(id)), "springs", springs.clone());
     t.ov(&format!("s:{}", end(id)), "springs", springs);
     let c = t.case("P", false);
-    t.load(c, "point", &format!("m:beam:{id}"), "-z", json!({"f": p, "x": 2.0}));
+    t.load(
+        c,
+        "point",
+        &format!("m:beam:{id}"),
+        "-z",
+        json!({"f": p, "x": 2.0}),
+    );
     let o = t.solve();
     close("B9 uz start", disp(&o, 0, &start(id))[2], -p / 2.0 / k, TOL);
     close("B9 uz end", disp(&o, 0, &end(id))[2], -p / 2.0 / k, TOL);
@@ -416,18 +488,44 @@ fn b10_portal_frame_lateral_load() {
     t.ov(&format!("m:column:{c1}"), "section", sec(ic));
     t.ov(&format!("m:beam:{bm}"), "section", sec(ib));
     let c = t.case("H", false);
-    t.load(c, "point", &format!("n:m:column:{c0}:end"), "x", json!({"f": h}));
+    t.load(
+        c,
+        "point",
+        &format!("n:m:column:{c0}:end"),
+        "x",
+        json!({"f": h}),
+    );
     let o = t.solve();
     let (kc, kb) = (E * ic / hc, E * ib / l);
     let r = 6.0 * kc / (4.0 * kc + 6.0 * kb);
     let psi = h * hc / (12.0 * kc * (2.0 - r));
     let theta = r * psi;
     let tol = 1e-6;
-    close("B10 sway", disp(&o, 0, &format!("n:m:column:{c0}:end"))[0], psi * hc, tol);
-    close("B10 sway c1", disp(&o, 0, &format!("n:m:column:{c1}:end"))[0], psi * hc, tol);
+    close(
+        "B10 sway",
+        disp(&o, 0, &format!("n:m:column:{c0}:end"))[0],
+        psi * hc,
+        tol,
+    );
+    close(
+        "B10 sway c1",
+        disp(&o, 0, &format!("n:m:column:{c1}:end"))[0],
+        psi * hc,
+        tol,
+    );
     let mb = 2.0 * kc * (theta - 3.0 * psi);
-    close("B10 Mbase", reaction(&o, 0, &format!("n:m:column:{c0}:start"))[4].abs(), mb.abs(), tol);
-    close("B10 Hbase", reaction(&o, 0, &format!("n:m:column:{c0}:start"))[0], -h / 2.0, tol);
+    close(
+        "B10 Mbase",
+        reaction(&o, 0, &format!("n:m:column:{c0}:start"))[4].abs(),
+        mb.abs(),
+        tol,
+    );
+    close(
+        "B10 Hbase",
+        reaction(&o, 0, &format!("n:m:column:{c0}:start"))[0],
+        -h / 2.0,
+        tol,
+    );
 }
 
 #[test]
@@ -467,7 +565,13 @@ fn b12_trapezoid_point_and_combination() {
     let a = t.case("trap", false);
     let b = t.case("point", false);
     let key = format!("m:beam:{id}");
-    t.load(a, "line", &key, "-z", json!({"q1": q1, "q2": q2, "x1": x1, "x2": x2}));
+    t.load(
+        a,
+        "line",
+        &key,
+        "-z",
+        json!({"q1": q1, "q2": q2, "x1": x1, "x2": x2}),
+    );
     t.load(b, "point", &key, "-z", json!({"f": p, "x": xa}));
     t.combo("ULS", vec![(a, 1.35), (b, 1.5)]);
     let o = t.solve();
@@ -475,10 +579,20 @@ fn b12_trapezoid_point_and_combination() {
     let xc = x1 + (x2 - x1) * (q1 + 2.0 * q2) / (3.0 * (q1 + q2));
     let (ra, rb) = (w * xc / l, p * xa / l);
     close("B12 trap R_end", reaction(&o, 0, &end(id))[2], ra, TOL);
-    close("B12 trap R_start", reaction(&o, 0, &start(id))[2], w - ra, TOL);
+    close(
+        "B12 trap R_start",
+        reaction(&o, 0, &start(id))[2],
+        w - ra,
+        TOL,
+    );
     close("B12 point R_end", reaction(&o, 1, &end(id))[2], rb, TOL);
     let n = o.input.node_of(&end(id)).unwrap();
-    let combo = o.solution.combos[0].reactions.iter().find(|r| r.0 == n).unwrap().1[2];
+    let combo = o.solution.combos[0]
+        .reactions
+        .iter()
+        .find(|r| r.0 == n)
+        .unwrap()
+        .1[2];
     close("B12 combo R_end", combo, 1.35 * ra + 1.5 * rb, TOL);
 }
 
@@ -489,13 +603,20 @@ fn b13_two_way_slab_on_four_beams() {
     let (lx, ly, q) = (6.0, 4.0, 5e3);
     let mut t = bench();
     let s = t.mtype("S", rect(0.2, 0.4));
-    let c = [(0.0, 0.0, 0.0), (lx, 0.0, 0.0), (lx, ly, 0.0), (0.0, ly, 0.0)];
+    let c = [
+        (0.0, 0.0, 0.0),
+        (lx, 0.0, 0.0),
+        (lx, ly, 0.0),
+        (0.0, ly, 0.0),
+    ];
     let ids: Vec<i64> = (0..4).map(|k| t.beam(s, c[k], c[(k + 1) % 4])).collect();
-    let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+    let layer = ddc_model::LayerSpec {
+        material: "Concrete".into(),
+        thickness: 0.2,
+    };
     let st = t.m.add_slab_type("RC 200", &[layer]).unwrap();
-    let slab = t
-        .m
-        .add_slab(&ddc_model::SlabSpec {
+    let slab =
+        t.m.add_slab(&ddc_model::SlabSpec {
             level: t.l0,
             slab_type: st,
             offset: 0.1,
@@ -513,7 +634,15 @@ fn b13_two_way_slab_on_four_beams() {
     let a = t.m.analytical().unwrap();
     let mut per = vec![0.0; 4];
     for l in &o.input.frame.cases[0].loads {
-        if let ddc_fem::Load::Dist { member, a: x0, b: x1, w1, w2, .. } = l {
+        if let ddc_fem::Load::Dist {
+            member,
+            a: x0,
+            b: x1,
+            w1,
+            w2,
+            ..
+        } = l
+        {
             let mi = o.input.segs[*member].member;
             let k = ids.iter().position(|i| *i == a.members[mi].id).unwrap();
             per[k] += -0.5 * (w1[2] + w2[2]) * (x1 - x0);
@@ -541,7 +670,12 @@ fn self_weight_of_a_cantilever() {
     let o = t.solve();
     let w = 7850.0 * b * h * ddc_calc::G;
     close("SW Rz", reaction(&o, 0, &start(id))[2], w * l, TOL);
-    close("SW M0", reaction(&o, 0, &start(id))[4].abs(), w * l * l / 2.0, TOL);
+    close(
+        "SW M0",
+        reaction(&o, 0, &start(id))[4].abs(),
+        w * l * l / 2.0,
+        TOL,
+    );
 }
 
 #[test]
@@ -553,13 +687,19 @@ fn unsupported_beam_is_blocked_with_a_node_key() {
     t.load(c, "point", &end(id), "-z", json!({"f": 1e3}));
     match run(&t.m, &RunOptions::default()) {
         Err(ddc_calc::CalcError::Blocked(v)) => {
-            let u = v.iter().find(|i| i.code == "unstable").expect("unstable issue");
+            let u = v
+                .iter()
+                .find(|i| i.code == "unstable")
+                .expect("unstable issue");
             assert!(u.blocking && u.key.starts_with("n:m:beam:"), "{u:?}");
         }
         Err(e) => panic!("{e}"),
         Ok(_) => panic!("solved a mechanism"),
     }
-    assert!(t.m.calc_runs().unwrap().is_empty(), "a blocked run is not stored");
+    assert!(
+        t.m.calc_runs().unwrap().is_empty(),
+        "a blocked run is not stored"
+    );
 }
 
 /// B12 model: two cases and a combination.
@@ -572,7 +712,13 @@ fn b12_model() -> B {
     let a = t.case("trap", true);
     let b = t.case("point", false);
     let key = format!("m:beam:{id}");
-    t.load(a, "line", &key, "-z", json!({"q1": 2e3, "q2": 6e3, "x1": 1.0, "x2": 4.0}));
+    t.load(
+        a,
+        "line",
+        &key,
+        "-z",
+        json!({"q1": 2e3, "q2": 6e3, "x1": 1.0, "x2": 4.0}),
+    );
     t.load(b, "point", &key, "-z", json!({"f": 3e3, "x": 3.5}));
     t.combo("ULS", vec![(a, 1.35), (b, 1.5)]);
     t
@@ -582,14 +728,28 @@ fn b12_model() -> B {
 fn runs_are_deterministic_and_stored_with_their_input() {
     let t = b12_model();
     let o1 = t.solve();
-    let o2 = run(&t.m, &RunOptions { store: false, ..RunOptions::default() }).unwrap();
+    let o2 = run(
+        &t.m,
+        &RunOptions {
+            store: false,
+            ..RunOptions::default()
+        },
+    )
+    .unwrap();
     assert_eq!(o1.input_hash, o2.input_hash);
-    assert_eq!(ddc_calc::run::result_blobs(&o1), ddc_calc::run::result_blobs(&o2));
+    assert_eq!(
+        ddc_calc::run::result_blobs(&o1),
+        ddc_calc::run::result_blobs(&o2)
+    );
     // the stored run is found by its hash and carries the same bytes
     let id = t.m.calc_run_for(&o1.input_hash).unwrap().unwrap();
     assert_eq!(Some(id), o1.run_id);
     for (part, bytes) in ddc_calc::run::result_blobs(&o1) {
-        assert_eq!(t.m.calc_blob(id, part).unwrap().as_deref(), Some(&bytes[..]), "{part}");
+        assert_eq!(
+            t.m.calc_blob(id, part).unwrap().as_deref(),
+            Some(&bytes[..]),
+            "{part}"
+        );
     }
     // the input blob alone reproduces the solution bit for bit
     let input = t.m.calc_blob(id, "input").unwrap().unwrap();
@@ -698,7 +858,10 @@ fn maxwell_betti_reciprocity_on_generated_frames() {
         let tops: Vec<i64> = cols.iter().flatten().copied().collect();
         let (ci, cj) = (tops[r.pick(tops.len())], tops[r.pick(tops.len())]);
         let (da, db) = (["x", "y", "z"][r.pick(3)], ["x", "y", "z"][r.pick(3)]);
-        let (ni, nj) = (format!("n:m:column:{ci}:end"), format!("n:m:column:{cj}:end"));
+        let (ni, nj) = (
+            format!("n:m:column:{ci}:end"),
+            format!("n:m:column:{cj}:end"),
+        );
         let a = t.case("A", false);
         let b = t.case("B", false);
         t.load(a, "point", &ni, da, json!({"f": 1.0}));
@@ -708,9 +871,16 @@ fn maxwell_betti_reciprocity_on_generated_frames() {
         let ax = |d: &str| ["x", "y", "z"].iter().position(|k| *k == d).unwrap();
         let uab = disp(&o, 0, &nj)[ax(db)];
         let uba = disp(&o, 1, &ni)[ax(da)];
-        let scale = o.solution.cases.iter().flat_map(|c| c.disp.iter().flatten());
+        let scale = o
+            .solution
+            .cases
+            .iter()
+            .flat_map(|c| c.disp.iter().flatten());
         let scale = scale.fold(0.0f64, |m, x| m.max(x.abs()));
-        assert!((uab - uba).abs() <= 1e-9 * scale, "seed {seed}: {uab:e} vs {uba:e}");
+        assert!(
+            (uab - uba).abs() <= 1e-9 * scale,
+            "seed {seed}: {uab:e} vs {uba:e}"
+        );
         // superposition: the combination is the sum of the cases
         for n in 0..o.input.frame.nodes.len() {
             for k in 0..6 {
@@ -741,14 +911,26 @@ fn mirrored_frame_gives_mirrored_results() {
     let fm = &m.input.frame.nodes;
     assert_eq!(fo.len(), fm.len());
     let sign = [-1.0, 1.0, 1.0, 1.0, -1.0, -1.0];
-    let scale = o.solution.cases[0].disp.iter().flatten().fold(0.0f64, |a, x| a.max(x.abs()));
+    let scale = o.solution.cases[0]
+        .disp
+        .iter()
+        .flatten()
+        .fold(0.0f64, |a, x| a.max(x.abs()));
     for (i, p) in fo.iter().enumerate() {
         let d = |q: &[f64; 3]| (q[0] + p[0]).abs() + (q[1] - p[1]).abs() + (q[2] - p[2]).abs();
-        let j = (0..fm.len()).min_by(|&a, &b| d(&fm[a]).total_cmp(&d(&fm[b]))).unwrap();
+        let j = (0..fm.len())
+            .min_by(|&a, &b| d(&fm[a]).total_cmp(&d(&fm[b])))
+            .unwrap();
         assert!(d(&fm[j]) < 1e-9, "no mirror node for {p:?}");
         for k in 0..6 {
-            let (u, v) = (o.solution.cases[0].disp[i][k], m.solution.cases[0].disp[j][k]);
-            assert!((u - sign[k] * v).abs() <= 1e-9 * scale, "node {i} dof {k}: {u:e} {v:e}");
+            let (u, v) = (
+                o.solution.cases[0].disp[i][k],
+                m.solution.cases[0].disp[j][k],
+            );
+            assert!(
+                (u - sign[k] * v).abs() <= 1e-9 * scale,
+                "node {i} dof {k}: {u:e} {v:e}"
+            );
         }
     }
 }
@@ -758,7 +940,10 @@ fn same_run_after_save_and_reopen() {
     let path = std::env::temp_dir().join(format!("ddc_calc_reopen_{}.db", std::process::id()));
     let p = path.to_str().unwrap().to_string();
     let (hash, blobs) = {
-        let mut t = B { m: Model::open(&p).unwrap(), l0: 0 };
+        let mut t = B {
+            m: Model::open(&p).unwrap(),
+            l0: 0,
+        };
         t.l0 = t.m.add_level("L0", 0.0).unwrap();
         let cols = space_frame(&mut t, 5, 1, false);
         let c = t.case("G", true);
@@ -768,7 +953,14 @@ fn same_run_after_save_and_reopen() {
         (o.input_hash.clone(), ddc_calc::run::result_blobs(&o))
     };
     let m = Model::open(&p).unwrap();
-    let o = run(&m, &RunOptions { store: false, ..RunOptions::default() }).unwrap();
+    let o = run(
+        &m,
+        &RunOptions {
+            store: false,
+            ..RunOptions::default()
+        },
+    )
+    .unwrap();
     assert_eq!(o.input_hash, hash);
     assert_eq!(ddc_calc::run::result_blobs(&o), blobs);
     assert!(m.calc_run_for(&hash).unwrap().is_some());
@@ -782,9 +974,16 @@ fn offsets_that_eat_a_piece_leave_no_zero_length_member() {
     let s = t.mtype("S", rect(0.1, 0.2));
     let a = t.beam(s, (0.0, 0.0, 0.0), (4.0, 0.0, 0.0));
     let b = t.beam(s, (0.0, 3.0, 0.0), (4.0, 3.0, 0.0));
-    t.ov(&format!("m:beam:{a}"), "ecc_start", json!({"frame": "global", "d": [4.0, 0.0, 0.0]}));
+    t.ov(
+        &format!("m:beam:{a}"),
+        "ecc_start",
+        json!({"frame": "global", "d": [4.0, 0.0, 0.0]}),
+    );
     let inp = ddc_calc::build_input(&t.m, None).unwrap();
-    assert!(inp.issues.iter().any(|i| i.code == "short_member" && i.key.contains(&format!("beam:{a}"))));
+    assert!(inp
+        .issues
+        .iter()
+        .any(|i| i.code == "short_member" && i.key.contains(&format!("beam:{a}"))));
     assert!(inp.segs.iter().all(|g| g.flex > 1e-6), "{:?}", inp.segs);
     assert!(!inp.segs.is_empty(), "the other beam {b} stays");
 }

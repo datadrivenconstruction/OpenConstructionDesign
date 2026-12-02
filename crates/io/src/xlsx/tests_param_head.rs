@@ -29,7 +29,10 @@ fn tmp(name: &str) -> PathBuf {
 fn walls() -> (Model, i64) {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
-    let layer = LayerSpec { material: "brick".into(), thickness: 0.25 };
+    let layer = LayerSpec {
+        material: "brick".into(),
+        thickness: 0.25,
+    };
     let t = m.add_wall_type("ext", &[layer]).unwrap();
     let w = WallSpec {
         a: (0.0, 0.0),
@@ -57,7 +60,12 @@ fn spec(name: &str, t: ParamType) -> ParamSpec {
 }
 
 fn set_value(m: &mut Model, name: &str, id: i64, v: PVal) {
-    let e = Edit::ParamValue { param: name.into(), kind: "wall".into(), id, value: Some(v) };
+    let e = Edit::ParamValue {
+        param: name.into(),
+        kind: "wall".into(),
+        id,
+        value: Some(v),
+    };
     m.apply_edits(&[e]).unwrap();
 }
 
@@ -67,7 +75,9 @@ fn value(m: &Model, name: &str, id: i64) -> Option<PVal> {
 }
 
 fn wall_height(m: &Model, id: i64) -> f64 {
-    m.sql().query_row("SELECT height FROM wall WHERE id=?1", [id], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT height FROM wall WHERE id=?1", [id], |r| r.get(0))
+        .unwrap()
 }
 
 fn export(m: &Model, name: &str) -> PathBuf {
@@ -78,7 +88,11 @@ fn export(m: &Model, name: &str) -> PathBuf {
 
 fn grid(p: &Path, sheet: &str) -> Grid {
     let mut wb: Xlsx<_> = open_workbook(p).unwrap();
-    wb.worksheet_range(sheet).unwrap().rows().map(|r| r.to_vec()).collect()
+    wb.worksheet_range(sheet)
+        .unwrap()
+        .rows()
+        .map(|r| r.to_vec())
+        .collect()
 }
 
 fn heads(p: &Path) -> Vec<String> {
@@ -91,7 +105,12 @@ fn edit(src: &Path, name: &str, f: impl Fn(&str, &mut Grid)) -> PathBuf {
     let mut wb: Xlsx<_> = open_workbook(src).unwrap();
     let mut out = Workbook::new();
     for sheet in wb.sheet_names() {
-        let mut g: Grid = wb.worksheet_range(&sheet).unwrap().rows().map(|r| r.to_vec()).collect();
+        let mut g: Grid = wb
+            .worksheet_range(&sheet)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect();
         f(&sheet, &mut g);
         let ws = out.add_worksheet();
         ws.set_name(&sheet).unwrap();
@@ -126,7 +145,11 @@ fn put(g: &mut Grid, r: usize, c: usize, v: Data) {
 }
 
 fn opts(apply: bool) -> ImportOptions {
-    ImportOptions { apply, delete_missing: false, new_params: false }
+    ImportOptions {
+        apply,
+        delete_missing: false,
+        new_params: false,
+    }
 }
 
 fn no_op(m: &mut Model, p: &Path) {
@@ -144,10 +167,25 @@ fn no_op(m: &mut Model, p: &Path) {
 #[test]
 fn tag_syntax_reads_name_id_and_a_unit_after_it() {
     assert_eq!(param_head::split_tag("Height (#12)"), Some(("Height", 12)));
-    assert_eq!(param_head::split_tag(" Height (#12) [mm] "), Some(("Height", 12)));
-    assert_eq!(param_head::split_tag("Cost [USD] (#3)"), Some(("Cost [USD]", 3)));
-    assert_eq!(param_head::split_tag("Foo (#1) (#2)"), Some(("Foo (#1)", 2)));
-    for no in ["Height", "(#12)", "Height (#)", "Height (#x)", "Height (#12) tail"] {
+    assert_eq!(
+        param_head::split_tag(" Height (#12) [mm] "),
+        Some(("Height", 12))
+    );
+    assert_eq!(
+        param_head::split_tag("Cost [USD] (#3)"),
+        Some(("Cost [USD]", 3))
+    );
+    assert_eq!(
+        param_head::split_tag("Foo (#1) (#2)"),
+        Some(("Foo (#1)", 2))
+    );
+    for no in [
+        "Height",
+        "(#12)",
+        "Height (#)",
+        "Height (#x)",
+        "Height (#12) tail",
+    ] {
         assert_eq!(param_head::split_tag(no), None, "{no}");
     }
 }
@@ -167,7 +205,10 @@ fn bind_prefers_the_exact_name_and_never_guesses_between_two() {
     assert!(matches!(param_head::bind("Cost [GBP]", &own), Bound::Many(n) if n.len() == 2));
     assert!(matches!(param_head::bind("cost", &own), Bound::Many(n) if n.len() == 2));
     assert!(matches!(param_head::bind("Other", &own), Bound::None));
-    assert!(matches!(param_head::bind("Cost [EUR] (#99999)", &own), Bound::StaleTag));
+    assert!(matches!(
+        param_head::bind("Cost [EUR] (#99999)", &own),
+        Bound::StaleTag
+    ));
 }
 
 #[test]
@@ -180,7 +221,10 @@ fn two_parameters_differing_by_brackets_round_trip_apart() {
     let p = export(&m, "cost");
     let tagged = format!("Cost [USD] (#{usd})");
     let h = heads(&p);
-    assert!(h.iter().any(|x| x == "Cost [EUR]") && h.contains(&tagged), "{h:?}");
+    assert!(
+        h.iter().any(|x| x == "Cost [EUR]") && h.contains(&tagged),
+        "{h:?}"
+    );
     no_op(&mut m, &p);
     let t = tagged.clone();
     let q = edit(&p, "cost_edit", move |s, g| {
@@ -211,13 +255,21 @@ fn two_parameters_differing_by_case_round_trip_apart() {
         assert!(heads(&p).contains(&tagged), "{:?}", heads(&p));
         no_op(&mut m, &p);
         let (x, t) = (a.to_string(), tagged.clone());
-        let q = edit(&p, if a == "Area" { "case_en_e" } else { "case_ru_e" }, move |s, g| {
-            if s == WALLS {
-                let (i, k) = (col(g, &x), col(g, &t));
-                put(g, 1, i, Data::String("uno".into()));
-                put(g, 1, k, Data::String("dos".into()));
-            }
-        });
+        let q = edit(
+            &p,
+            if a == "Area" {
+                "case_en_e"
+            } else {
+                "case_ru_e"
+            },
+            move |s, g| {
+                if s == WALLS {
+                    let (i, k) = (col(g, &x), col(g, &t));
+                    put(g, 1, i, Data::String("uno".into()));
+                    put(g, 1, k, Data::String("dos".into()));
+                }
+            },
+        );
         let rep = import_xlsx_with(&mut m, &q, opts(true)).unwrap();
         assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
         assert_eq!(value(&m, a, w), Some(PVal::Text("uno".into())));
@@ -264,7 +316,8 @@ fn collision_header_follows_the_units_of_the_book() {
 #[test]
 fn bracket_name_of_a_length_parameter_is_not_read_as_its_unit() {
     let (mut m, w) = walls();
-    m.add_param(&spec("Span [main]", ParamType::Length)).unwrap();
+    m.add_param(&spec("Span [main]", ParamType::Length))
+        .unwrap();
     set_value(&mut m, "Span [main]", w, PVal::Num(2.0));
     let p = export(&m, "span");
     no_op(&mut m, &p);
@@ -311,7 +364,11 @@ fn hand_added_column_fitting_two_parameters_writes_into_neither() {
         msg::PARAM_AMBIGUOUS.1,
         &["Cost [GBP]", "Cost [EUR], Cost [USD]"],
     );
-    assert!(rep.ignored.iter().any(|i| i.reason == why), "{:?}", rep.ignored);
+    assert!(
+        rep.ignored.iter().any(|i| i.reason == why),
+        "{:?}",
+        rep.ignored
+    );
     assert!(rep.proposals.is_empty(), "{:?}", rep.proposals);
     assert_eq!(value(&m, "Cost [EUR]", w), Some(PVal::Num(10.0)));
     assert_eq!(value(&m, "Cost [USD]", w), None);
@@ -330,7 +387,11 @@ fn stale_tag_is_refused_and_never_a_new_parameter() {
     });
     let rep = import_xlsx_with(&mut m, &q, opts(false)).unwrap();
     let why = fill_template(msg::PARAM_TAG_STALE.1, &["Gone (#4242)"]);
-    assert!(rep.ignored.iter().any(|i| i.reason == why), "{:?}", rep.ignored);
+    assert!(
+        rep.ignored.iter().any(|i| i.reason == why),
+        "{:?}",
+        rep.ignored
+    );
     assert!(rep.proposals.is_empty(), "{:?}", rep.proposals);
 }
 

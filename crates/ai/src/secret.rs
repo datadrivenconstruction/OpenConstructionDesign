@@ -44,10 +44,25 @@ fn remember(v: &str) {
 pub fn is_credential_param(name: &str) -> bool {
     let n = name.trim().to_ascii_lowercase().replace('-', "_");
     const EXACT: [&str; 10] = [
-        "key", "apikey", "token", "sig", "signature", "secret", "password", "passwd", "pwd",
+        "key",
+        "apikey",
+        "token",
+        "sig",
+        "signature",
+        "secret",
+        "password",
+        "passwd",
+        "pwd",
         "auth",
     ];
-    const ENDS: [&str; 6] = ["_key", "_token", "_secret", "_signature", "_sig", "_password"];
+    const ENDS: [&str; 6] = [
+        "_key",
+        "_token",
+        "_secret",
+        "_signature",
+        "_sig",
+        "_password",
+    ];
     !n.is_empty() && (EXACT.contains(&n.as_str()) || ENDS.iter().any(|e| n.ends_with(e)))
 }
 
@@ -400,7 +415,9 @@ fn mask_named_strings(text: &str) -> String {
         let pair = sep == "," || (sep == ":" && !name.eq_ignore_ascii_case("auth"));
         // a header or field name, not an address or a profile name that happens to say "key"
         let ident = name.len() <= 64
-            && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
         if pair && ident && value.1 > value.0 && crate::profile::is_secret_header(name) {
             hide.push(value);
         }
@@ -523,18 +540,33 @@ mod tests {
         let out = redact_url_secrets(line);
         assert!(!out.contains("SECRETSECRET"), "{out}");
         assert_eq!(out, "GET https://***@h.test/v1?key=***&max_tokens=5 failed");
-        for q in ["?api-key=S3CR3TS3CR3T", "?access_token=S3CR3TS3CR3T", "&sig=S3CR3TS3CR3T"] {
+        for q in [
+            "?api-key=S3CR3TS3CR3T",
+            "?access_token=S3CR3TS3CR3T",
+            "&sig=S3CR3TS3CR3T",
+        ] {
             let out = scrub_known(&format!("https://h.test/x{q}#f"));
             assert!(!out.contains("S3CR3TS3CR3T"), "{out}");
         }
-        assert_eq!(redact_url_secrets("a & b = c, ?model=m"), "a & b = c, ?model=m");
+        assert_eq!(
+            redact_url_secrets("a & b = c, ?model=m"),
+            "a & b = c, ?model=m"
+        );
         let done = "https://***@h.test/?key=***";
         assert_eq!(redact_url_secrets(done), done);
     }
 
     #[test]
     fn credential_params_are_named_not_guessed() {
-        for n in ["key", "API-KEY", "api_key", "token", "access_token", "sig", "Signature"] {
+        for n in [
+            "key",
+            "API-KEY",
+            "api_key",
+            "token",
+            "access_token",
+            "sig",
+            "Signature",
+        ] {
             assert!(is_credential_param(n), "{n}");
         }
         for n in ["max_tokens", "model", "keys", "version", ""] {
@@ -544,7 +576,10 @@ mod tests {
 
     #[test]
     fn store_is_session_only_matches_the_default_store() {
-        assert_eq!(store_is_session_only(), !cfg!(any(windows, target_os = "macos")));
+        assert_eq!(
+            store_is_session_only(),
+            !cfg!(any(windows, target_os = "macos"))
+        );
     }
 
     #[test]
@@ -570,7 +605,11 @@ mod tests {
             FAKE_DENSE.to_string(),
             FAKE_LONG.to_string(),
         ] {
-            assert!(value_looks_secret(&v), "missed a fixture of {} chars", v.len());
+            assert!(
+                value_looks_secret(&v),
+                "missed a fixture of {} chars",
+                v.len()
+            );
         }
         for v in [
             "1",
@@ -597,7 +636,11 @@ mod tests {
         );
         let out = scrub_key_like(&text);
         for fake in [FAKE_SK, FAKE_JWT, FAKE_DENSE, FAKE_LONG, "short-1"] {
-            assert!(!out.contains(fake), "a fixture of {} chars stayed", fake.len());
+            assert!(
+                !out.contains(fake),
+                "a fixture of {} chars stayed",
+                fake.len()
+            );
         }
         for kept in [
             "Office server",

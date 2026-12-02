@@ -52,7 +52,15 @@ struct Piece {
 impl Cand {
     fn arc(&self) -> Option<ddc_geom::arc::ArcAxis> {
         (self.bulge != 0.0)
-            .then(|| ddc_geom::arc::ArcAxis::new(v2(self.a.0, self.a.1), v2(self.b.0, self.b.1), self.bulge, ddc_geom::Tol::default()).ok())
+            .then(|| {
+                ddc_geom::arc::ArcAxis::new(
+                    v2(self.a.0, self.a.1),
+                    v2(self.b.0, self.b.1),
+                    self.bulge,
+                    ddc_geom::Tol::default(),
+                )
+                .ok()
+            })
             .flatten()
     }
 
@@ -67,7 +75,12 @@ impl Cand {
     /// The axis as straight stretches: chords of an arc are at most ~0.25 m, a straight axis is itself.
     fn pieces(&self) -> Vec<Piece> {
         let Some(ax) = self.arc() else {
-            return vec![Piece { a: self.a, b: self.b, u0: 0.0, k: 1.0 }];
+            return vec![Piece {
+                a: self.a,
+                b: self.b,
+                u0: 0.0,
+                k: 1.0,
+            }];
         };
         let len = ax.length();
         let n = ((len / 0.25).ceil() as usize).clamp(4, 800);
@@ -76,14 +89,28 @@ impl Cand {
             .filter_map(|i| {
                 let (p, q) = (pt(i), pt(i + 1));
                 let ch = (q - p).len();
-                (ch > EPS).then(|| Piece { a: (p.x, p.y), b: (q.x, q.y), u0: len * i as f64 / n as f64, k: len / n as f64 / ch })
+                (ch > EPS).then(|| Piece {
+                    a: (p.x, p.y),
+                    b: (q.x, q.y),
+                    u0: len * i as f64 / n as f64,
+                    k: len / n as f64 / ch,
+                })
             })
             .collect()
     }
 
     /// The stretch as a straight wall: its own bounds.
     fn straight(&self, p: &Piece) -> Cand {
-        Cand { id: self.id, a: p.a, b: p.b, bulge: 0.0, base: self.base, height: self.height, auto: self.auto, top_roof: self.top_roof }
+        Cand {
+            id: self.id,
+            a: p.a,
+            b: p.b,
+            bulge: 0.0,
+            base: self.base,
+            height: self.height,
+            auto: self.auto,
+            top_roof: self.top_roof,
+        }
     }
 }
 
@@ -96,17 +123,34 @@ struct Rules {
 
 fn rules(db: &Connection) -> Rules {
     use crate::roof_rules::{value, MIN_COVER, MIN_HEIGHT, REACH};
-    Rules { reach: value(db, REACH), min_cover: value(db, MIN_COVER), min_height: value(db, MIN_HEIGHT) }
+    Rules {
+        reach: value(db, REACH),
+        min_cover: value(db, MIN_COVER),
+        min_height: value(db, MIN_HEIGHT),
+    }
 }
 
 fn context(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
-    let Ok(s) = crate::roofs::load(db, id) else { return Ok(None) };
+    let Ok(s) = crate::roofs::load(db, id) else {
+        return Ok(None);
+    };
     // with cutouts: a dormer, shaft and lantern are not roof; the wall does not extend to the slope under them
-    let Ok(geom) = crate::roofs::cut_geometry(db, id, &s) else { return Ok(None) };
+    let Ok(geom) = crate::roofs::cut_geometry(db, id, &s) else {
+        return Ok(None);
+    };
     let t: f64 = crate::roofs::layer_sum(db, s.slab_type)?;
-    let elev: f64 = db.query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| r.get(0))?;
+    let elev: f64 = db.query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| {
+        r.get(0)
+    })?;
     let ts = crate::layer_core::roof_structure_depth(db, s.slab_type)?.min(t);
-    Ok(Some(Ctx { id, geom: Some(geom), shell: None, t, ts, base_z: elev + s.offset }))
+    Ok(Some(Ctx {
+        id,
+        geom: Some(geom),
+        shell: None,
+        t,
+        ts,
+        base_z: elev + s.offset,
+    }))
 }
 
 /// A curved shell roof: the underside follows the surface, sampled along the wall axis.
@@ -124,12 +168,18 @@ struct Shell {
 
 /// A shell roof (dome, free form): `id` is the id in `shell_elem`.
 fn shell_context(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
-    let Ok(s) = crate::shell_elem::read(db, id) else { return Ok(None) };
+    let Ok(s) = crate::shell_elem::read(db, id) else {
+        return Ok(None);
+    };
     if s.kind != crate::ShellKind::Roof {
         return Ok(None);
     }
-    let Ok(trim) = s.full_trim() else { return Ok(None) };
-    let z0: f64 = db.query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| r.get(0))?;
+    let Ok(trim) = s.full_trim() else {
+        return Ok(None);
+    };
+    let z0: f64 = db.query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| {
+        r.get(0)
+    })?;
     let offs = s.offsets();
     let lo_n = offs.iter().fold(f64::MAX, |m, o| m.min(o.0));
     let hi_n = offs.iter().fold(f64::MIN, |m, o| m.max(o.1));
@@ -139,8 +189,22 @@ fn shell_context(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
     }
     let t = s.thickness();
     let low = s.surface.ctrl().iter().fold(f64::MAX, |m, p| m.min(p.z));
-    let sh = Shell { surf: s.surface, trim, z0, lo_n, hi_n, bb: [x0, y0, x1, y1] };
-    Ok(Some(Ctx { id: -id, geom: None, shell: Some(sh), t, ts: t, base_z: z0 + low }))
+    let sh = Shell {
+        surf: s.surface,
+        trim,
+        z0,
+        lo_n,
+        hi_n,
+        bb: [x0, y0, x1, y1],
+    };
+    Ok(Some(Ctx {
+        id: -id,
+        geom: None,
+        shell: Some(sh),
+        t,
+        ts: t,
+        base_z: z0 + low,
+    }))
 }
 
 fn context_of(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
@@ -152,7 +216,13 @@ fn context_of(db: &Connection, id: i64) -> Result<Option<Ctx>, Error> {
 }
 
 /// Parameters of the surface point above (x, y) by Newton from a start, or nothing.
-fn newton(sf: &ddc_geom::nurbs::Surface, x: f64, y: f64, [mut u, mut v]: [f64; 2], steps: usize) -> Option<[f64; 2]> {
+fn newton(
+    sf: &ddc_geom::nurbs::Surface,
+    x: f64,
+    y: f64,
+    [mut u, mut v]: [f64; 2],
+    steps: usize,
+) -> Option<[f64; 2]> {
     let (u0, u1) = sf.domain_u();
     let (v0, v1) = sf.domain_v();
     for _ in 0..steps {
@@ -166,7 +236,10 @@ fn newton(sf: &ddc_geom::nurbs::Surface, x: f64, y: f64, [mut u, mut v]: [f64; 2
         if !(det.abs() > 1e-12) {
             return None;
         }
-        let (nu, nv) = ((u - (e * fx - b * fy) / det).clamp(u0, u1), (v - (a * fy - c * fx) / det).clamp(v0, v1));
+        let (nu, nv) = (
+            (u - (e * fx - b * fy) / det).clamp(u0, u1),
+            (v - (a * fy - c * fx) / det).clamp(v0, v1),
+        );
         if (nu - u).abs() + (nv - v).abs() < 1e-15 {
             return None;
         }
@@ -176,7 +249,12 @@ fn newton(sf: &ddc_geom::nurbs::Surface, x: f64, y: f64, [mut u, mut v]: [f64; 2
 }
 
 /// Parameters of the surface point above (x, y): Newton from the previous solution, otherwise a global search.
-fn locate(sf: &ddc_geom::nurbs::Surface, x: f64, y: f64, prev: Option<[f64; 2]>) -> Option<[f64; 2]> {
+fn locate(
+    sf: &ddc_geom::nurbs::Surface,
+    x: f64,
+    y: f64,
+    prev: Option<[f64; 2]>,
+) -> Option<[f64; 2]> {
     let (u0, u1) = sf.domain_u();
     let (v0, v1) = sf.domain_v();
     if let Some(uv) = prev.and_then(|p| newton(sf, x, y, p, 12)) {
@@ -192,7 +270,12 @@ fn locate(sf: &ddc_geom::nurbs::Surface, x: f64, y: f64, prev: Option<[f64; 2]>)
     const SEEDS: usize = 8;
     (0..=SEEDS)
         .flat_map(|i| (0..=SEEDS).map(move |j| (i, j)))
-        .map(|(i, j)| [u0 + (u1 - u0) * i as f64 / SEEDS as f64, v0 + (v1 - v0) * j as f64 / SEEDS as f64])
+        .map(|(i, j)| {
+            [
+                u0 + (u1 - u0) * i as f64 / SEEDS as f64,
+                v0 + (v1 - v0) * j as f64 / SEEDS as f64,
+            ]
+        })
         .find_map(|s| newton(sf, x, y, s, 30))
 }
 
@@ -211,7 +294,10 @@ fn shell_runs(sh: &Shell, c: &Cand) -> Vec<Vec<(f64, f64)>> {
     type Find<'a> = &'a dyn Fn(f64, f64) -> Option<[f64; 2]>;
     let probe = |f: f64, find: Find<'_>| -> Option<([f64; 2], f64)> {
         let p = a + (b - a) * f;
-        let inside = p.x >= sh.bb[0] - 1e-6 && p.x <= sh.bb[2] + 1e-6 && p.y >= sh.bb[1] - 1e-6 && p.y <= sh.bb[3] + 1e-6;
+        let inside = p.x >= sh.bb[0] - 1e-6
+            && p.x <= sh.bb[2] + 1e-6
+            && p.y >= sh.bb[1] - 1e-6
+            && p.y <= sh.bb[3] + 1e-6;
         let uv = if inside { find(p.x, p.y) } else { None }?;
         let q = [(uv[0] - u0) / (u1 - u0), (uv[1] - v0) / (v1 - v0)];
         if !sh.trim.keeps(q) {
@@ -222,7 +308,11 @@ fn shell_runs(sh: &Shell, c: &Cand) -> Vec<Vec<(f64, f64)>> {
             return None;
         }
         // stack underside vertically above the point: the offset along the normal divided by its vertical component
-        let dz = if nrm.z > 0.0 { sh.lo_n.min(0.0) / nrm.z } else { sh.hi_n.max(0.0) / nrm.z };
+        let dz = if nrm.z > 0.0 {
+            sh.lo_n.min(0.0) / nrm.z
+        } else {
+            sh.hi_n.max(0.0) / nrm.z
+        };
         Some((uv, sh.z0 + sh.surf.point(uv[0], uv[1]).z + dz))
     };
     // the end of a stretch between a sample on the surface and its neighbour off it, so that the
@@ -277,11 +367,21 @@ fn shell_runs(sh: &Shell, c: &Cand) -> Vec<Vec<(f64, f64)>> {
 /// Roofs (id, plane elevation) without building shapes.
 fn bases(db: &Connection) -> Result<Vec<(i64, f64)>, Error> {
     let mut st = db.prepare("SELECT r.id, l.elevation + r.offset FROM roof r JOIN level l ON l.id = r.level ORDER BY r.id")?;
-    let mut v: Vec<(i64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    let mut v: Vec<(i64, f64)> = st
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
     let mut sh = db.prepare("SELECT id FROM shell_elem WHERE kind='roof' ORDER BY id")?;
     let ids: Vec<i64> = sh.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
-    let shells: Vec<Ctx> = ids.into_iter().filter_map(|id| shell_context(db, id).ok().flatten()).collect();
-    v.extend(shells.iter().zip(joined_bases(&shells)).map(|(c, z)| (c.id, z)));
+    let shells: Vec<Ctx> = ids
+        .into_iter()
+        .filter_map(|id| shell_context(db, id).ok().flatten())
+        .collect();
+    v.extend(
+        shells
+            .iter()
+            .zip(joined_bases(&shells))
+            .map(|(c, z)| (c.id, z)),
+    );
     Ok(v)
 }
 
@@ -291,7 +391,10 @@ const SEAM: f64 = 1e-3;
 /// Plane heights of shells: the patches of one roof meet edge to edge (two corners in common)
 /// and share the height of the lowest, so a wall under a raised patch is reached like the rest.
 fn joined_bases(shells: &[Ctx]) -> Vec<f64> {
-    let corners: Vec<Vec<ddc_geom::V3>> = shells.iter().map(|c| c.shell.as_ref().map_or(vec![], corners)).collect();
+    let corners: Vec<Vec<ddc_geom::V3>> = shells
+        .iter()
+        .map(|c| c.shell.as_ref().map_or(vec![], corners))
+        .collect();
     let mut base: Vec<f64> = shells.iter().map(|c| c.base_z).collect();
     let mut seen = vec![false; shells.len()];
     for first in 0..shells.len() {
@@ -303,7 +406,11 @@ fn joined_bases(shells: &[Ctx]) -> Vec<f64> {
         while at < group.len() {
             let a = &corners[group[at]];
             for j in 0..shells.len() {
-                let meet = !seen[j] && a.iter().filter(|p| corners[j].iter().any(|q| (**p - *q).len() <= SEAM)).count() >= 2;
+                let meet = !seen[j]
+                    && a.iter()
+                        .filter(|p| corners[j].iter().any(|q| (**p - *q).len() <= SEAM))
+                        .count()
+                        >= 2;
                 if meet {
                     seen[j] = true;
                     group.push(j);
@@ -379,7 +486,11 @@ fn floor_caps(floors: &[Floor], c: &Cand, rl: &Rules) -> Vec<(f64, f64, f64)> {
     let mut out = vec![];
     for pc in c.pieces() {
         let sub = c.straight(&pc);
-        out.extend(floor_caps_line(floors, &sub, rl).into_iter().map(|(u0, u1, z)| (pc.u0 + u0 * pc.k, pc.u0 + u1 * pc.k, z)));
+        out.extend(
+            floor_caps_line(floors, &sub, rl)
+                .into_iter()
+                .map(|(u0, u1, z)| (pc.u0 + u0 * pc.k, pc.u0 + u1 * pc.k, z)),
+        );
     }
     out
 }
@@ -389,7 +500,10 @@ fn floor_caps_line(floors: &[Floor], c: &Cand, rl: &Rules) -> Vec<(f64, f64, f64
     let (a, b) = (v2(c.a.0, c.a.1), v2(c.b.0, c.b.1));
     let (d, len) = (b - a, (b - a).len());
     let mut out = vec![];
-    for fl in floors.iter().filter(|f| (flat - rl.reach..=flat + rl.reach).contains(&f.z)) {
+    for fl in floors
+        .iter()
+        .filter(|f| (flat - rl.reach..=flat + rl.reach).contains(&f.z))
+    {
         let mut ts = vec![0.0, 1.0];
         ts.extend(ddc_geom::poly::crossings(a, b, &fl.rings));
         // a wall lying along a slab edge has no crossings: split at the ring vertices it passes
@@ -409,8 +523,15 @@ fn floor_caps_line(floors: &[Floor], c: &Cand, rl: &Rules) -> Vec<(f64, f64, f64
             }
             let m = a + d * ((w[0] + w[1]) / 2.0);
             // the edge belongs to the slab; a hole's edge too
-            let in_outer = fl.rings.first().is_some_and(|r| ddc_geom::predicates::point_in_ring(m, r) >= 0);
-            let in_hole = fl.rings.iter().skip(1).any(|r| ddc_geom::predicates::point_in_ring(m, r) > 0);
+            let in_outer = fl
+                .rings
+                .first()
+                .is_some_and(|r| ddc_geom::predicates::point_in_ring(m, r) >= 0);
+            let in_hole = fl
+                .rings
+                .iter()
+                .skip(1)
+                .any(|r| ddc_geom::predicates::point_in_ring(m, r) > 0);
             if in_outer && !in_hole {
                 out.push((w[0] * len, w[1] * len, fl.z));
             }
@@ -426,11 +547,18 @@ struct Floor {
 }
 
 fn floors(db: &Connection) -> Result<Vec<Floor>, Error> {
-    let mut st = db.prepare_cached("SELECT s.id, l.elevation + s.offset FROM slab s JOIN level l ON l.id = s.level")?;
-    let slabs: Vec<(i64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    let mut st = db.prepare_cached(
+        "SELECT s.id, l.elevation + s.offset FROM slab s JOIN level l ON l.id = s.level",
+    )?;
+    let slabs: Vec<(i64, f64)> = st
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
     let mut out = vec![];
     for (id, z) in slabs {
-        let rings = crate::slabs::rings(db, id)?.iter().map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).collect();
+        let rings = crate::slabs::rings(db, id)?
+            .iter()
+            .map(|r| r.iter().map(|p| v2(p.0, p.1)).collect())
+            .collect();
         out.push(Floor { z, rings });
     }
     Ok(out)
@@ -440,7 +568,10 @@ fn floors(db: &Connection) -> Result<Vec<Floor>, Error> {
 fn clamp_top(pts: &[(f64, f64)], u0: f64, u1: f64, hc: f64) -> Vec<(f64, f64)> {
     let mut out: Vec<(f64, f64)> = vec![];
     let mut push = |p: (f64, f64)| {
-        if out.last().map_or(true, |l| (l.0 - p.0).abs() > EPS || (l.1 - p.1).abs() > EPS) {
+        if out
+            .last()
+            .map_or(true, |l| (l.0 - p.0).abs() > EPS || (l.1 - p.1).abs() > EPS)
+        {
             out.push(p);
         }
     };
@@ -490,12 +621,20 @@ fn segments(r: &Ctx, c: &Cand, core: bool) -> Vec<[f64; 4]> {
     for pc in c.pieces() {
         let sub = c.straight(&pc);
         let part = match (&r.geom, &r.shell) {
-            (Some(g), _) => g.underside_runs(v2(sub.a.0, sub.a.1), v2(sub.b.0, sub.b.1), if core { r.ts } else { r.t }),
+            (Some(g), _) => g.underside_runs(
+                v2(sub.a.0, sub.a.1),
+                v2(sub.b.0, sub.b.1),
+                if core { r.ts } else { r.t },
+            ),
             (None, Some(sh)) => shell_runs(sh, &sub),
             _ => vec![],
         };
         // stretch chord -> length along the axis
-        runs.extend(part.into_iter().map(|run| run.into_iter().map(|(u, z)| (pc.u0 + u * pc.k, z)).collect()));
+        runs.extend(part.into_iter().map(|run| {
+            run.into_iter()
+                .map(|(u, z)| (pc.u0 + u * pc.k, z))
+                .collect()
+        }));
     }
     runs.iter()
         .flat_map(|run| run.windows(2))
@@ -509,7 +648,13 @@ fn z_at(s: &[f64; 4], u: f64) -> f64 {
 }
 
 /// Top profile (u, h above the bottom) by the lowest of the roofs; None means the wall is not under a roof.
-fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, f64)]) -> Option<(Vec<(f64, f64)>, i64)> {
+fn profile(
+    c: &Cand,
+    roofs: &[&Ctx],
+    core: bool,
+    rl: &Rules,
+    caps: &[(f64, f64, f64)],
+) -> Option<(Vec<(f64, f64)>, i64)> {
     let len = c.len();
     if len < EPS {
         return None;
@@ -589,7 +734,10 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
     let mut i = 1;
     while i + 1 < pts.len() {
         let (p, q, r) = (pts[i - 1], pts[i], pts[i + 1]);
-        if ((q.0 - p.0) * (r.1 - p.1) - (q.1 - p.1) * (r.0 - p.0)).abs() < 1e-12 && q.0 > p.0 && r.0 > q.0 {
+        if ((q.0 - p.0) * (r.1 - p.1) - (q.1 - p.1) * (r.0 - p.0)).abs() < 1e-12
+            && q.0 > p.0
+            && r.0 > q.0
+        {
             pts.remove(i);
         } else {
             i += 1;
@@ -630,7 +778,12 @@ fn plan_box(c: &Ctx) -> Option<[f64; 4]> {
         return Some(sh.bb);
     }
     let g = c.geom.as_ref()?;
-    let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    let mut b = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
     for p in g.faces.iter().flat_map(|f| &f.pts) {
         b = [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)];
     }
@@ -640,7 +793,12 @@ fn plan_box(c: &Ctx) -> Option<[f64; 4]> {
 /// Plan box of a wall axis; an arc bulges out of its chord box by at most |bulge| * chord / 2.
 fn wall_box(c: &Cand) -> [f64; 4] {
     let s = c.bulge.abs() * ((c.b.0 - c.a.0).abs() + (c.b.1 - c.a.1).abs()) / 2.0 + EPS;
-    [c.a.0.min(c.b.0) - s, c.a.1.min(c.b.1) - s, c.a.0.max(c.b.0) + s, c.a.1.max(c.b.1) + s]
+    [
+        c.a.0.min(c.b.0) - s,
+        c.a.1.min(c.b.1) - s,
+        c.a.0.max(c.b.0) + s,
+        c.a.1.max(c.b.1) + s,
+    ]
 }
 
 fn overlaps(a: [f64; 4], b: [f64; 4]) -> bool {
@@ -691,7 +849,12 @@ impl Grid {
 /// measured from its plane height.
 fn bottom(c: &Ctx) -> Option<f64> {
     let g = c.geom.as_ref()?;
-    let lo = g.faces.iter().flat_map(|f| &f.pts).map(|p| p.z).fold(f64::INFINITY, f64::min);
+    let lo = g
+        .faces
+        .iter()
+        .flat_map(|f| &f.pts)
+        .map(|p| p.z)
+        .fold(f64::INFINITY, f64::min);
     lo.is_finite().then(|| lo - c.t)
 }
 
@@ -713,7 +876,12 @@ pub(crate) fn sync(db: &Connection, mut inv: Inv, only: Option<&[i64]>) -> Resul
                 cache.insert(id, context_of(db, id)?);
             }
         }
-        Some(Grid::new(&roofs.iter().map(|r| cache[&r.0].as_ref().and_then(plan_box)).collect::<Vec<_>>()))
+        Some(Grid::new(
+            &roofs
+                .iter()
+                .map(|r| cache[&r.0].as_ref().and_then(plan_box))
+                .collect::<Vec<_>>(),
+        ))
     } else {
         None
     };
@@ -734,7 +902,9 @@ pub(crate) fn sync(db: &Connection, mut inv: Inv, only: Option<&[i64]>) -> Resul
             if !cache.contains_key(&id) && (by_plane || grid.is_none()) {
                 cache.insert(id, context_of(db, id)?);
             }
-            let Some(ctx) = cache.get(&id).and_then(|x| x.as_ref()) else { continue };
+            let Some(ctx) = cache.get(&id).and_then(|x| x.as_ref()) else {
+                continue;
+            };
             if !plan_box(ctx).is_some_and(|b| overlaps(b, wb)) {
                 continue;
             }
@@ -742,7 +912,9 @@ pub(crate) fn sync(db: &Connection, mut inv: Inv, only: Option<&[i64]>) -> Resul
             // this wall's own axis must come within reach of its top
             let reaches = by_plane
                 || (bottom(ctx).is_some_and(|lo| flat >= lo - rl.reach)
-                    && segments(ctx, &c, false).iter().any(|s| flat >= s[1].min(s[3]) - rl.reach));
+                    && segments(ctx, &c, false)
+                        .iter()
+                        .any(|s| flat >= s[1].min(s[3]) - rl.reach));
             if reaches {
                 near_ids.push(id);
             }
@@ -756,7 +928,10 @@ pub(crate) fn sync(db: &Connection, mut inv: Inv, only: Option<&[i64]>) -> Resul
         if near_ids.is_empty() && c.auto == 0 {
             continue;
         }
-        if c.auto == 0 && (!crate::walls::stored_lean(db, c.id)?.is_plain() || crate::wall_spline::refuse_piece(db, c.id).is_err()) {
+        if c.auto == 0
+            && (!crate::walls::stored_lean(db, c.id)?.is_plain()
+                || crate::wall_spline::refuse_piece(db, c.id).is_err())
+        {
             continue;
         }
         for id in &near_ids {
@@ -764,7 +939,10 @@ pub(crate) fn sync(db: &Connection, mut inv: Inv, only: Option<&[i64]>) -> Resul
                 cache.insert(*id, context_of(db, *id)?);
             }
         }
-        let near: Vec<&Ctx> = near_ids.iter().filter_map(|id| cache[id].as_ref()).collect();
+        let near: Vec<&Ctx> = near_ids
+            .iter()
+            .filter_map(|id| cache[id].as_ref())
+            .collect();
         let caps = if near.is_empty() {
             vec![]
         } else {
@@ -773,7 +951,11 @@ pub(crate) fn sync(db: &Connection, mut inv: Inv, only: Option<&[i64]>) -> Resul
             }
             floor_caps(floor_cache.as_deref().unwrap_or(&[]), &c, &rl)
         };
-        let got = if near.is_empty() { None } else { profile(&c, &near, false, &rl, &caps) };
+        let got = if near.is_empty() {
+            None
+        } else {
+            profile(&c, &near, false, &rl, &caps)
+        };
         match got {
             Some((top, primary)) => {
                 let text = crate::walls::top_profile_text(&top);
@@ -781,7 +963,10 @@ pub(crate) fn sync(db: &Connection, mut inv: Inv, only: Option<&[i64]>) -> Resul
                 let core = profile(&c, &near, true, &rl, &caps)
                     .map(|p| crate::walls::top_profile_text(&p.0))
                     .filter(|t| *t != text);
-                if c.auto == 1 && c.top_roof == (primary > 0).then_some(primary) && same_top(db, c.id, &text, core.as_deref())? {
+                if c.auto == 1
+                    && c.top_roof == (primary > 0).then_some(primary)
+                    && same_top(db, c.id, &text, core.as_deref())?
+                {
                     continue;
                 }
                 inv = snap(db, inv, c.id)?;
@@ -798,8 +983,11 @@ pub(crate) fn sync(db: &Connection, mut inv: Inv, only: Option<&[i64]>) -> Resul
 }
 
 fn same_top(db: &Connection, wall: i64, text: &str, core: Option<&str>) -> Result<bool, Error> {
-    let old: (Option<String>, Option<String>) =
-        db.query_row("SELECT top_profile, top_core FROM wall WHERE id=?1", [wall], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let old: (Option<String>, Option<String>) = db.query_row(
+        "SELECT top_profile, top_core FROM wall WHERE id=?1",
+        [wall],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
     Ok(old.0.as_deref() == Some(text) && old.1.as_deref() == core)
 }
 
@@ -807,7 +995,12 @@ fn same_top(db: &Connection, wall: i64, text: &str, core: Option<&str>) -> Resul
 /// After a plan edit (move, turn, mirror, scale, copy) of `walls` and `roofs`: retrims the
 /// moved walls, the walls the moved roofs drove and the walls under their new extent. Nothing
 /// runs when the model has no roof, or when no moved wall is driven or reaches a roof.
-pub(crate) fn retrim_after_xf(db: &Connection, snaps: &mut crate::Snapshots, walls: &[i64], roofs: &[i64]) -> Result<(), Error> {
+pub(crate) fn retrim_after_xf(
+    db: &Connection,
+    snaps: &mut crate::Snapshots,
+    walls: &[i64],
+    roofs: &[i64],
+) -> Result<(), Error> {
     let any_roof: bool = db.query_row(
         "SELECT EXISTS(SELECT 1 FROM roof) OR EXISTS(SELECT 1 FROM shell_elem WHERE kind='roof')",
         [],
@@ -819,8 +1012,13 @@ pub(crate) fn retrim_after_xf(db: &Connection, snaps: &mut crate::Snapshots, wal
     let mut ids = walls.to_vec();
     for &r in roofs {
         let mut st = db.prepare_cached("SELECT id FROM wall WHERE top_roof=?1")?;
-        ids.extend(st.query_map([r], |q| q.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?);
-        let Some(Ctx { geom: Some(g), .. }) = context(db, r)? else { continue };
+        ids.extend(
+            st.query_map([r], |q| q.get::<_, i64>(0))?
+                .collect::<Result<Vec<_>, _>>()?,
+        );
+        let Some(Ctx { geom: Some(g), .. }) = context(db, r)? else {
+            continue;
+        };
         let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
         for p in g.faces.iter().flat_map(|f| &f.pts) {
             lo = (lo.0.min(p.x), lo.1.min(p.y));
@@ -836,14 +1034,23 @@ pub(crate) fn retrim_after_xf(db: &Connection, snaps: &mut crate::Snapshots, wal
              AND max(ay,by) + abs(bulge)*(abs(bx-ax)+abs(by-ay))/2 >= ?3 \
              AND min(ay,by) - abs(bulge)*(abs(bx-ax)+abs(by-ay))/2 <= ?4",
         )?;
-        ids.extend(st.query_map(rusqlite::params![lo.0, hi.0, lo.1, hi.1], |q| q.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?);
+        ids.extend(
+            st.query_map(rusqlite::params![lo.0, hi.0, lo.1, hi.1], |q| {
+                q.get::<_, i64>(0)
+            })?
+            .collect::<Result<Vec<_>, _>>()?,
+        );
     }
     ids.sort_unstable();
     ids.dedup();
     sync_roof_walls(db, snaps, &ids)
 }
 
-pub fn sync_roof_walls(db: &Connection, snaps: &mut crate::Snapshots, ids: &[i64]) -> Result<(), Error> {
+pub fn sync_roof_walls(
+    db: &Connection,
+    snaps: &mut crate::Snapshots,
+    ids: &[i64],
+) -> Result<(), Error> {
     let inv = sync(db, Inv::default(), Some(ids))?;
     snaps.push_first(inv);
     Ok(())
@@ -853,7 +1060,9 @@ impl crate::Model {
     /// The roof rule leads this wall's top (it follows the roof by itself).
     pub fn wall_top_auto(&self, wall: i64) -> bool {
         self.db
-            .query_row("SELECT top_auto=1 FROM wall WHERE id=?1", [wall], |r| r.get(0))
+            .query_row("SELECT top_auto=1 FROM wall WHERE id=?1", [wall], |r| {
+                r.get(0)
+            })
             .unwrap_or(false)
     }
 }

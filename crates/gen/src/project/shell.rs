@@ -166,7 +166,11 @@ fn signed_area(r: &[P]) -> f64 {
 fn seg_dist(p: P, a: P, b: P) -> f64 {
     let d = sub(b, a);
     let l2 = dot(d, d);
-    let t = if l2 < 1e-18 { 0.0 } else { (dot(sub(p, a), d) / l2).clamp(0.0, 1.0) };
+    let t = if l2 < 1e-18 {
+        0.0
+    } else {
+        (dot(sub(p, a), d) / l2).clamp(0.0, 1.0)
+    };
     dist(p, (a.0 + d.0 * t, a.1 + d.1 * t))
 }
 
@@ -205,14 +209,21 @@ impl Ring {
             pts.pop();
         }
         if pts.len() < 3 {
-            return Err(infeasible("the shell needs a plan outline of at least three corners"));
+            return Err(infeasible(
+                "the shell needs a plan outline of at least three corners",
+            ));
         }
         if signed_area(&pts) < 0.0 {
             pts.reverse();
         }
         let n = pts.len();
         let east = (0..n)
-            .max_by(|&a, &b| pts[a].0.total_cmp(&pts[b].0).then(pts[b].1.total_cmp(&pts[a].1)))
+            .max_by(|&a, &b| {
+                pts[a]
+                    .0
+                    .total_cmp(&pts[b].0)
+                    .then(pts[b].1.total_cmp(&pts[a].1))
+            })
             .unwrap_or(0);
         pts.rotate_left(east);
         let mut cum = vec![0.0];
@@ -241,7 +252,14 @@ impl Ring {
                 turn / lc.max(1e-9)
             })
             .collect();
-        Ok(Ring { pts, cum, en, nrm, kap, len })
+        Ok(Ring {
+            pts,
+            cum,
+            en,
+            nrm,
+            kap,
+            len,
+        })
     }
 
     /// Point, outward unit normal and signed curvature at arc length `s` (wrapping).
@@ -256,7 +274,11 @@ impl Ring {
         if nn == (0.0, 0.0) {
             nn = self.en[i];
         }
-        (lerp(self.pts[i], self.pts[j]), nn, self.kap[i] + (self.kap[j] - self.kap[i]) * t)
+        (
+            lerp(self.pts[i], self.pts[j]),
+            nn,
+            self.kap[i] + (self.kap[j] - self.kap[i]) * t,
+        )
     }
 
     /// Outward unit normal of the outline edge at arc length `s`.
@@ -273,7 +295,9 @@ impl Ring {
 
     fn clearance(&self, c: P) -> f64 {
         let n = self.pts.len();
-        (0..n).map(|i| seg_dist(c, self.pts[i], self.pts[(i + 1) % n])).fold(f64::MAX, f64::min)
+        (0..n)
+            .map(|i| seg_dist(c, self.pts[i], self.pts[(i + 1) % n]))
+            .fold(f64::MAX, f64::min)
     }
 
     fn centroid(&self) -> P {
@@ -299,8 +323,14 @@ impl Ring {
         if self.sees_all(c) {
             return Ok((c, self.clearance(c)));
         }
-        let lo = self.pts.iter().fold((f64::MAX, f64::MAX), |m, p| (m.0.min(p.0), m.1.min(p.1)));
-        let hi = self.pts.iter().fold((f64::MIN, f64::MIN), |m, p| (m.0.max(p.0), m.1.max(p.1)));
+        let lo = self
+            .pts
+            .iter()
+            .fold((f64::MAX, f64::MAX), |m, p| (m.0.min(p.0), m.1.min(p.1)));
+        let hi = self
+            .pts
+            .iter()
+            .fold((f64::MIN, f64::MIN), |m, p| (m.0.max(p.0), m.1.max(p.1)));
         let mut best: Option<(P, f64)> = None;
         for i in 0..=KERNEL_GRID {
             for j in 0..=KERNEL_GRID {
@@ -377,7 +407,11 @@ impl Form {
         let (p, n, _) = self.ring.at(s);
         // the stand-off is kept square to the slab edge: by a corner the blended normal leans
         let o = self.offset(s, t) / dot(n, self.ring.edge_normal(s)).max(MITER_MIN) - back;
-        [p.0 + n.0 * o, p.1 + n.1 * o, self.zg + t * (self.top(s) - self.zg)]
+        [
+            p.0 + n.0 * o,
+            p.1 + n.1 * o,
+            self.zg + t * (self.top(s) - self.zg),
+        ]
     }
     /// Plan point of the eaves: the outer edge of the roof.
     fn eaves(&self, s: f64) -> P {
@@ -422,7 +456,10 @@ fn sector_bounds(r: &Ring, k: usize) -> Vec<f64> {
     let even: Vec<f64> = (0..=k).map(|a| r.len * a as f64 / k as f64).collect();
     let sharp: Vec<f64> = (0..n)
         .filter(|&i| {
-            let (a, b) = (sub(r.pts[i], r.pts[(i + n - 1) % n]), sub(r.pts[(i + 1) % n], r.pts[i]));
+            let (a, b) = (
+                sub(r.pts[i], r.pts[(i + n - 1) % n]),
+                sub(r.pts[(i + 1) % n], r.pts[i]),
+            );
             cross(a, b).atan2(dot(a, b)).abs() > SHARP_TURN.to_radians()
         })
         .map(|i| r.cum[i])
@@ -430,23 +467,37 @@ fn sector_bounds(r: &Ring, k: usize) -> Vec<f64> {
     if sharp.is_empty() || sharp.len() > k {
         return even;
     }
-    let spans: Vec<f64> = (0..sharp.len()).map(|j| sharp.get(j + 1).copied().unwrap_or(sharp[0] + r.len) - sharp[j]).collect();
+    let spans: Vec<f64> = (0..sharp.len())
+        .map(|j| sharp.get(j + 1).copied().unwrap_or(sharp[0] + r.len) - sharp[j])
+        .collect();
     let w = r.len / k as f64;
-    let mut m: Vec<usize> = spans.iter().map(|s| ((s / w).floor() as usize).max(1)).collect();
+    let mut m: Vec<usize> = spans
+        .iter()
+        .map(|s| ((s / w).floor() as usize).max(1))
+        .collect();
     if m.iter().sum::<usize>() > k {
         return even;
     }
     while m.iter().sum::<usize>() < k {
-        let j = (0..m.len()).max_by(|&a, &b| (spans[a] / m[a] as f64).total_cmp(&(spans[b] / m[b] as f64))).unwrap_or(0);
+        let j = (0..m.len())
+            .max_by(|&a, &b| (spans[a] / m[a] as f64).total_cmp(&(spans[b] / m[b] as f64)))
+            .unwrap_or(0);
         m[j] += 1;
     }
-    let mut out: Vec<f64> = sharp.iter().zip(&spans).zip(&m).flat_map(|((&s0, &sp), &mj)| (0..mj).map(move |q| s0 + sp * q as f64 / mj as f64)).collect();
+    let mut out: Vec<f64> = sharp
+        .iter()
+        .zip(&spans)
+        .zip(&m)
+        .flat_map(|((&s0, &sp), &mj)| (0..mj).map(move |q| s0 + sp * q as f64 / mj as f64))
+        .collect();
     out.push(sharp[0] + r.len);
     out
 }
 
 fn sections(f: impl Fn(f64) -> P3, s0: f64, ds: f64) -> Vec<P3> {
-    (0..SECTION_POINTS).map(|j| f(s0 + ds * j as f64 / (SECTION_POINTS - 1) as f64)).collect()
+    (0..SECTION_POINTS)
+        .map(|j| f(s0 + ds * j as f64 / (SECTION_POINTS - 1) as f64))
+        .collect()
 }
 
 /// The surface the model draws from these sections: curves through the points, skinned.
@@ -461,7 +512,9 @@ pub fn surface(sec: &[Vec<P3>]) -> Option<Surface> {
     // one parameter per section row for every patch: neighbours meet on the same edge curve
     let last = (cs.len() - 1) as f64;
     let params: Vec<f64> = (0..cs.len()).map(|i| i as f64 / last).collect();
-    loft_through(&cs, CURVE_DEGREE, &params).ok().map(|l| l.surface)
+    loft_through(&cs, CURVE_DEGREE, &params)
+        .ok()
+        .map(|l| l.surface)
 }
 
 /// Largest normal curvature along u and along v of a surface, 1/m.
@@ -501,19 +554,34 @@ fn edge(s: &Surface, side: usize) -> Vec<V3> {
 }
 
 fn apart(a: &[V3], b: &[V3]) -> f64 {
-    a.iter().zip(b).map(|(p, q)| (*p - *q).len()).fold(0.0, f64::max)
+    a.iter()
+        .zip(b)
+        .map(|(p, q)| (*p - *q).len())
+        .fold(0.0, f64::max)
 }
 
 /// Panels, curvature, clearance and seams of the patches.
 fn measure(f: &Form, sh: &mut GShell) -> Result<(), GenError> {
-    let limits = PanelLimits { flat: sh.flat, cold: sh.cold, ..PanelLimits::default() };
-    let mut r = ShellReport { patches: sh.skin.len(), clearance: f64::MAX, ..ShellReport::default() };
+    let limits = PanelLimits {
+        flat: sh.flat,
+        cold: sh.cold,
+        ..PanelLimits::default()
+    };
+    let mut r = ShellReport {
+        patches: sh.skin.len(),
+        clearance: f64::MAX,
+        ..ShellReport::default()
+    };
     let flat = 1.0 / rule("massing.shell_flat_radius");
     let build = |ps: &[ShellPatch]| -> Result<Vec<Surface>, GenError> {
         ps.iter()
             .map(|p| {
-                surface(&p.sections)
-                    .ok_or_else(|| infeasible(format!("shell {}: the section curves make no surface", p.name)))
+                surface(&p.sections).ok_or_else(|| {
+                    infeasible(format!(
+                        "shell {}: the section curves make no surface",
+                        p.name
+                    ))
+                })
             })
             .collect()
     };
@@ -564,7 +632,9 @@ fn measure(f: &Form, sh: &mut GShell) -> Result<(), GenError> {
                 let d = (0..n)
                     .map(|i| seg_dist(xy, f.ring.pts[i], f.ring.pts[(i + 1) % n]))
                     .fold(f64::MAX, f64::min);
-                r.clearance = r.clearance.min(if inside(&f.ring.pts, xy) { -d } else { d });
+                r.clearance = r
+                    .clearance
+                    .min(if inside(&f.ring.pts, xy) { -d } else { d });
             }
         }
     }
@@ -583,10 +653,15 @@ fn measure(f: &Form, sh: &mut GShell) -> Result<(), GenError> {
             let (x, y) = (&roof[band * k + a], &roof[band * k + b]);
             r.seam = r.seam.max(apart(&edge(x, 1), &edge(y, 0)));
             if band + 1 < sh.bands {
-                r.seam = r.seam.max(apart(&edge(x, 3), &edge(&roof[(band + 1) * k + a], 2)));
+                r.seam = r
+                    .seam
+                    .max(apart(&edge(x, 3), &edge(&roof[(band + 1) * k + a], 2)));
             }
         }
-        r.seam = r.seam.max(apart(&edge(&skin[a], 3), &edge(&roof[(sh.bands - 1) * k + a], 3)));
+        r.seam = r.seam.max(apart(
+            &edge(&skin[a], 3),
+            &edge(&roof[(sh.bands - 1) * k + a], 3),
+        ));
     }
     let least = rule("massing.shell_clear_share") * rule("massing.shell_gap");
     if r.clearance < least {
@@ -625,7 +700,9 @@ pub fn envelope(outer: &[P], zg: f64, h: f64, plant: &[(P, f64)]) -> Result<GShe
     let (c, clear) = ring.centre()?;
     let r_in = rule("massing.shell_oculus") * clear;
     let samples = 64;
-    let r_mean = (0..samples).map(|i| dist(ring.at(ring.len * i as f64 / samples as f64).0, c)).sum::<f64>()
+    let r_mean = (0..samples)
+        .map(|i| dist(ring.at(ring.len * i as f64 / samples as f64).0, c))
+        .sum::<f64>()
         / samples as f64;
     let (k, m) = plan(ring.len, r_mean, r_in);
     let wave = rule("massing.shell_wave");
@@ -663,7 +740,10 @@ pub fn envelope(outer: &[P], zg: f64, h: f64, plant: &[(P, f64)]) -> Result<GShe
                 sections(|s| f.skin(s, t, 0.0), s0, ds)
             })
             .collect();
-        skin.push(ShellPatch { name: format!("Skin {}", a + 1), sections: secs });
+        skin.push(ShellPatch {
+            name: format!("Skin {}", a + 1),
+            sections: secs,
+        });
     }
     let mut roof = vec![];
     for b in 0..m {
@@ -675,7 +755,10 @@ pub fn envelope(outer: &[P], zg: f64, h: f64, plant: &[(P, f64)]) -> Result<GShe
                     sections(|s| f.roof(s, rho), s0, ds)
                 })
                 .collect();
-            roof.push(ShellPatch { name: format!("Roof {}.{}", b + 1, a + 1), sections: secs });
+            roof.push(ShellPatch {
+                name: format!("Roof {}.{}", b + 1, a + 1),
+                sections: secs,
+            });
         }
     }
     let rib = rule("massing.shell_rib");
@@ -685,7 +768,9 @@ pub fn envelope(outer: &[P], zg: f64, h: f64, plant: &[(P, f64)]) -> Result<GShe
     for a in 0..k {
         let s = bounds[a];
         skin_ribs.push(
-            (0..RIB_SKIN_POINTS).map(|i| f.skin(s, i as f64 / (RIB_SKIN_POINTS - 1) as f64, back)).collect(),
+            (0..RIB_SKIN_POINTS)
+                .map(|i| f.skin(s, i as f64 / (RIB_SKIN_POINTS - 1) as f64, back))
+                .collect(),
         );
         let n = RIB_ROOF_POINTS_PER_BAND * m;
         roof_ribs.push(
@@ -699,7 +784,9 @@ pub fn envelope(outer: &[P], zg: f64, h: f64, plant: &[(P, f64)]) -> Result<GShe
         );
     }
     let deck = rule("massing.shell_roof_deck");
-    let insul = rule("massing.shell_roof_insul").min(1.0 - deck - 0.05).max(0.0);
+    let insul = rule("massing.shell_roof_insul")
+        .min(1.0 - deck - 0.05)
+        .max(0.0);
     let mut sh = GShell {
         centre: c,
         oculus: r_in,
@@ -719,9 +806,16 @@ pub fn envelope(outer: &[P], zg: f64, h: f64, plant: &[(P, f64)]) -> Result<GShe
         bands: m,
         layer_shares: [1.0 - deck - insul, insul, deck],
         glass: rule("massing.shell_glass"),
-        mullion: (rule("massing.shell_mullion_w"), rule("massing.shell_mullion_d")),
+        mullion: (
+            rule("massing.shell_mullion_w"),
+            rule("massing.shell_mullion_d"),
+        ),
         rib_width: rule("massing.shell_rib_width"),
-        member: format!("CHS {}x{}", rule("massing.shell_member_d"), rule("massing.shell_member_t")),
+        member: format!(
+            "CHS {}x{}",
+            rule("massing.shell_member_d"),
+            rule("massing.shell_member_t")
+        ),
         lift,
         report: ShellReport::default(),
     };
@@ -735,18 +829,28 @@ pub(super) fn apply(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError
     if !spec.design.shell {
         return Ok(());
     }
-    let Some(ground) = p.storeys.first() else { return Ok(()) };
+    let Some(ground) = p.storeys.first() else {
+        return Ok(());
+    };
     let base = p
         .storeys
         .iter()
-        .max_by(|a, b| signed_area(&a.layout.slab).abs().total_cmp(&signed_area(&b.layout.slab).abs()))
+        .max_by(|a, b| {
+            signed_area(&a.layout.slab)
+                .abs()
+                .total_cmp(&signed_area(&b.layout.slab).abs())
+        })
         .unwrap_or(ground);
     let ring = &base.layout.slab;
     let n = ring.len();
     let tol = rule("massing.shell_gap") * 0.01;
     for s in &p.storeys {
         let out = s.layout.slab.iter().any(|q| {
-            !inside(ring, *q) && (0..n).map(|i| seg_dist(*q, ring[i], ring[(i + 1) % n])).fold(f64::MAX, f64::min) > tol
+            !inside(ring, *q)
+                && (0..n)
+                    .map(|i| seg_dist(*q, ring[i], ring[(i + 1) % n]))
+                    .fold(f64::MAX, f64::min)
+                    > tol
         });
         if out {
             return Err(infeasible(format!(
@@ -757,12 +861,26 @@ pub(super) fn apply(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError
         }
     }
     let plant: Vec<(P, f64)> = p.hvac.plant.iter().map(|u| (u.at, u.z)).collect();
-    let sh = envelope(ring, ground.elevation, p.roof.elevation - ground.elevation, &plant)?;
+    let sh = envelope(
+        ring,
+        ground.elevation,
+        p.roof.elevation - ground.elevation,
+        &plant,
+    )?;
     let r = &sh.report;
-    let pct = |n: usize| if r.panels == 0 { 0.0 } else { 100.0 * n as f64 / r.panels as f64 };
+    let pct = |n: usize| {
+        if r.panels == 0 {
+            0.0
+        } else {
+            100.0 * n as f64 / r.panels as f64
+        }
+    };
     p.metrics.extend([
         ("shell_patches", (sh.skin.len() + sh.roof.len()) as f64),
-        ("shell_double_curved", (r.double_curved + r.roof_double_curved) as f64),
+        (
+            "shell_double_curved",
+            (r.double_curved + r.roof_double_curved) as f64,
+        ),
         ("shell_panels", r.panels as f64),
         ("shell_panel_flat_pct", pct(r.flat)),
         ("shell_panel_cold_pct", pct(r.cold)),
@@ -771,7 +889,10 @@ pub(super) fn apply(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError
         ("shell_gap_mm", r.gap * 1000.0),
         ("shell_off_surface_mm", r.off_surface * 1000.0),
         ("shell_seam_mm", r.seam * 1000.0),
-        ("shell_ribs", (sh.skin_ribs.len() + sh.roof_ribs.len()) as f64),
+        (
+            "shell_ribs",
+            (sh.skin_ribs.len() + sh.roof_ribs.len()) as f64,
+        ),
         ("shell_clearance_m", r.clearance),
         ("shell_lift_m", sh.lift),
     ]);
@@ -786,7 +907,12 @@ mod tests {
     use serde_json::json;
 
     fn ellipse(a: f64, b: f64, n: usize) -> Vec<P> {
-        (0..n).map(|i| { let t = TAU * i as f64 / n as f64; (a * t.cos(), b * t.sin()) }).collect()
+        (0..n)
+            .map(|i| {
+                let t = TAU * i as f64 / n as f64;
+                (a * t.cos(), b * t.sin())
+            })
+            .collect()
     }
 
     fn with<T>(patch: serde_json::Value, f: impl FnOnce() -> T) -> T {
@@ -804,18 +930,43 @@ mod tests {
         let sh = env(30.0, 20.0);
         let r = &sh.report;
         // the panel defaults' cost, for the bench line: panels, gap, corner offset
-        eprintln!("shell 30x20 ellipse: {} panels, gap {:.4} m, off {:.4} m", r.panels, r.gap, r.off_surface);
+        eprintln!(
+            "shell 30x20 ellipse: {} panels, gap {:.4} m, off {:.4} m",
+            r.panels, r.gap, r.off_surface
+        );
         assert!(sh.skin.len() + sh.roof.len() <= rule("massing.shell_patches_max") as usize);
         assert_eq!(sh.skin.len(), sh.sectors);
         assert_eq!(sh.roof.len(), sh.sectors * sh.bands);
         assert!(r.panels > 100, "panels {}", r.panels);
-        assert!(r.double_curved >= sh.skin.len() / 2, "skin double curved {} of {}", r.double_curved, sh.skin.len());
-        assert!(r.roof_double_curved >= sh.roof.len() / 2, "roof double curved {} of {}", r.roof_double_curved, sh.roof.len());
+        assert!(
+            r.double_curved >= sh.skin.len() / 2,
+            "skin double curved {} of {}",
+            r.double_curved,
+            sh.skin.len()
+        );
+        assert!(
+            r.roof_double_curved >= sh.roof.len() / 2,
+            "roof double curved {} of {}",
+            r.roof_double_curved,
+            sh.roof.len()
+        );
         assert!(r.curvature_u > 1e-3 && r.curvature_v > 1e-3);
-        assert!(r.gap <= sh.cold, "diagonal gap {} m after planarising", r.gap);
+        assert!(
+            r.gap <= sh.cold,
+            "diagonal gap {} m after planarising",
+            r.gap
+        );
         assert!(r.gap <= r.raw_gap + 1e-9);
-        assert!(r.off_surface < 0.01, "panel corners {} m off the surface", r.off_surface);
-        assert!(r.clearance > 0.3, "skin {} m from the slab edge", r.clearance);
+        assert!(
+            r.off_surface < 0.01,
+            "panel corners {} m off the surface",
+            r.off_surface
+        );
+        assert!(
+            r.clearance > 0.3,
+            "skin {} m from the slab edge",
+            r.clearance
+        );
         assert_eq!(r.flat + r.cold + r.hot, r.panels);
     }
 
@@ -824,10 +975,19 @@ mod tests {
     fn the_museum_shell_is_curved_both_ways_over_most_of_its_surface() {
         let rect = [(-35.0, -20.0), (35.0, -20.0), (35.0, 20.0), (-35.0, 20.0)];
         let sh = envelope(&rect, 0.0, 12.0, &[]).unwrap();
-        let pts: Vec<P3> = sh.skin.iter().chain(&sh.roof).flat_map(|p| p.sections.iter().flatten().copied()).collect();
+        let pts: Vec<P3> = sh
+            .skin
+            .iter()
+            .chain(&sh.roof)
+            .flat_map(|p| p.sections.iter().flatten().copied())
+            .collect();
         const N: usize = 7;
-        let (x0, x1) = pts.iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p[0]), a.1.max(p[0])));
-        let (y0, y1) = pts.iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p[1]), a.1.max(p[1])));
+        let (x0, x1) = pts
+            .iter()
+            .fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p[0]), a.1.max(p[0])));
+        let (y0, y1) = pts
+            .iter()
+            .fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p[1]), a.1.max(p[1])));
         let (mut sum, mut cnt) = ([[0.0; N]; N], [[0usize; N]; N]);
         for p in &pts {
             let i = (((p[0] - x0) / (x1 - x0) * N as f64) as usize).min(N - 1);
@@ -836,28 +996,53 @@ mod tests {
             cnt[i][j] += 1;
         }
         let z = |i: usize, j: usize| sum[i][j] / cnt[i][j].max(1) as f64;
-        let (hx, hy, span) = ((x1 - x0) / N as f64, (y1 - y0) / N as f64, (x1 - x0).max(y1 - y0));
+        let (hx, hy, span) = (
+            (x1 - x0) / N as f64,
+            (y1 - y0) / N as f64,
+            (x1 - x0).max(y1 - y0),
+        );
         let (mut cells, mut curved) = (0, 0);
         for i in 1..N - 1 {
             for j in 1..N - 1 {
-                if [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)]
-                    .iter()
-                    .any(|(a, b)| cnt[(i as i32 + a) as usize][(j as i32 + b) as usize] == 0)
+                if [
+                    (0, 0),
+                    (1, 0),
+                    (-1, 0),
+                    (0, 1),
+                    (0, -1),
+                    (1, 1),
+                    (-1, 1),
+                    (1, -1),
+                    (-1, -1),
+                ]
+                .iter()
+                .any(|(a, b)| cnt[(i as i32 + a) as usize][(j as i32 + b) as usize] == 0)
                 {
                     continue;
                 }
-                let (zx, zy) = ((z(i + 1, j) - z(i - 1, j)) / (2.0 * hx), (z(i, j + 1) - z(i, j - 1)) / (2.0 * hy));
+                let (zx, zy) = (
+                    (z(i + 1, j) - z(i - 1, j)) / (2.0 * hx),
+                    (z(i, j + 1) - z(i, j - 1)) / (2.0 * hy),
+                );
                 let zxx = (z(i + 1, j) - 2.0 * z(i, j) + z(i - 1, j)) / (hx * hx);
                 let zyy = (z(i, j + 1) - 2.0 * z(i, j) + z(i, j - 1)) / (hy * hy);
-                let zxy = (z(i + 1, j + 1) - z(i - 1, j + 1) - z(i + 1, j - 1) + z(i - 1, j - 1)) / (4.0 * hx * hy);
+                let zxy = (z(i + 1, j + 1) - z(i - 1, j + 1) - z(i + 1, j - 1) + z(i - 1, j - 1))
+                    / (4.0 * hx * hy);
                 let k = (zxx * zyy - zxy * zxy) / (1.0 + zx * zx + zy * zy).powi(2) * span * span;
                 cells += 1;
                 curved += (k.abs() > 0.05) as usize;
             }
         }
-        assert!(cells >= 9 && curved as f64 >= 0.6 * cells as f64, "{curved} of {cells} cells curved");
+        assert!(
+            cells >= 9 && curved as f64 >= 0.6 * cells as f64,
+            "{curved} of {cells} cells curved"
+        );
         let r = &sh.report;
-        assert!(r.roof_double_curved >= sh.roof.len() / 2 && r.curvature_u > 1e-3 && r.curvature_v > 1e-3);
+        assert!(
+            r.roof_double_curved >= sh.roof.len() / 2
+                && r.curvature_u > 1e-3
+                && r.curvature_v > 1e-3
+        );
     }
 
     #[test]
@@ -868,7 +1053,10 @@ mod tests {
         assert!(sh.report.seam < 1e-6, "seam {} m", sh.report.seam);
         for a in 0..sh.sectors {
             let top = sh.skin[a].sections.last().unwrap();
-            let outer = sh.roof[(sh.bands - 1) * sh.sectors + a].sections.last().unwrap();
+            let outer = sh.roof[(sh.bands - 1) * sh.sectors + a]
+                .sections
+                .last()
+                .unwrap();
             for (p, q) in top.iter().zip(outer) {
                 assert!((0..3).all(|k| (p[k] - q[k]).abs() < 1e-9), "{p:?} vs {q:?}");
             }
@@ -883,7 +1071,9 @@ mod tests {
         let (v0, v1) = s.domain_v();
         let c = s.point(u0, v0);
         let p = sh.skin[0].sections[0][0];
-        assert!((c.x - p[0]).abs() < 1e-6 && (c.y - p[1]).abs() < 1e-6 && (c.z - p[2]).abs() < 1e-6);
+        assert!(
+            (c.x - p[0]).abs() < 1e-6 && (c.y - p[1]).abs() < 1e-6 && (c.z - p[2]).abs() < 1e-6
+        );
         let e = s.point(u1, v1);
         let q = sh.skin[0].sections.last().unwrap().last().unwrap();
         assert!((e.x - q[0]).abs() < 1e-6 && (e.z - q[2]).abs() < 1e-6);
@@ -891,7 +1081,16 @@ mod tests {
 
     #[test]
     fn a_courtyard_outline_is_refused_with_the_reason() {
-        let u = vec![(0.0, 0.0), (30.0, 0.0), (30.0, 30.0), (22.0, 30.0), (22.0, 8.0), (8.0, 8.0), (8.0, 30.0), (0.0, 30.0)];
+        let u = vec![
+            (0.0, 0.0),
+            (30.0, 0.0),
+            (30.0, 30.0),
+            (22.0, 30.0),
+            (22.0, 8.0),
+            (8.0, 8.0),
+            (8.0, 30.0),
+            (0.0, 30.0),
+        ];
         match envelope(&u, 0.0, 9.0, &[]) {
             Err(GenError::Infeasible(m)) => assert!(m.contains("inner point"), "{m}"),
             other => panic!("{other:?}"),
@@ -903,7 +1102,10 @@ mod tests {
         let a = ellipse(20.0, 14.0, 48);
         let mut b = a.clone();
         b.reverse();
-        let (x, y) = (envelope(&a, 0.0, 9.0, &[]).unwrap(), envelope(&b, 0.0, 9.0, &[]).unwrap());
+        let (x, y) = (
+            envelope(&a, 0.0, 9.0, &[]).unwrap(),
+            envelope(&b, 0.0, 9.0, &[]).unwrap(),
+        );
         assert_eq!(x.skin, y.skin);
         assert_eq!(x.roof, y.roof);
     }
@@ -911,7 +1113,10 @@ mod tests {
     #[test]
     fn a_narrow_outline_gives_a_shell_or_a_reason_never_a_panic() {
         match envelope(&ellipse(40.0, 3.0, 96), 0.0, 9.0, &[]) {
-            Ok(sh) => assert!(sh.report.clearance >= rule("massing.shell_clear_share") * rule("massing.shell_gap")),
+            Ok(sh) => assert!(
+                sh.report.clearance
+                    >= rule("massing.shell_clear_share") * rule("massing.shell_gap")
+            ),
             Err(GenError::Infeasible(m)) => assert!(!m.is_empty()),
             Err(e) => panic!("{e}"),
         }
@@ -925,7 +1130,10 @@ mod tests {
         );
         for patch in &sh.skin {
             let xy: Vec<_> = patch.sections.iter().map(|s| (s[0][0], s[0][1])).collect();
-            assert!(xy.windows(2).all(|w| dist(w[0], w[1]) < 1e-9), "a vertical wall stays over its line");
+            assert!(
+                xy.windows(2).all(|w| dist(w[0], w[1]) < 1e-9),
+                "a vertical wall stays over its line"
+            );
         }
         assert!(sh.report.clearance > 0.3);
     }

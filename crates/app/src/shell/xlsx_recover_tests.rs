@@ -16,7 +16,13 @@ fn editor() -> Editor {
     let lv = ed.level;
     let t = ed
         .model
-        .add_wall_type("ext", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.25 }])
+        .add_wall_type(
+            "ext",
+            &[ddc_model::LayerSpec {
+                material: "brick".into(),
+                thickness: 0.25,
+            }],
+        )
         .unwrap();
     ed.model
         .add_wall(&ddc_model::WallSpec {
@@ -41,7 +47,13 @@ fn dir(tag: &str) -> PathBuf {
 }
 
 fn export(ed: &Editor, path: &Path) {
-    xlsx::export_xlsx_families(&ed.model, path, xlsx::Units::Metric, &crate::elem::sheets::families()).unwrap();
+    xlsx::export_xlsx_families(
+        &ed.model,
+        path,
+        xlsx::Units::Metric,
+        &crate::elem::sheets::families(),
+    )
+    .unwrap();
 }
 
 fn bytes(p: &Path) -> Vec<u8> {
@@ -68,14 +80,27 @@ fn crash_after_bak_before_install_offers_both_and_restore_brings_the_old_book_ba
     let d = dir("restore");
     let (book, part, bak, old, new) = crashed(&ed, &d);
     let l = interrupted(&book, model_uid(&ed.model)).expect("leftovers are found");
-    assert_eq!(l, Leftover { dest: book.clone(), part: Some(part.clone()), bak: Some(bak.clone()) });
+    assert_eq!(
+        l,
+        Leftover {
+            dest: book.clone(),
+            part: Some(part.clone()),
+            bak: Some(bak.clone())
+        }
+    );
     let text = line(&l, false);
-    assert!(text.contains(&part.display().to_string()) && text.contains(&bak.display().to_string()));
+    assert!(
+        text.contains(&part.display().to_string()) && text.contains(&bak.display().to_string())
+    );
     assert!(restore(&l, false).is_ok());
     assert_eq!(bytes(&book), old, "the old book is back byte for byte");
     assert_eq!(bytes(&part), new, "the new book is not thrown away");
     assert!(!bak.exists());
-    assert_eq!(interrupted(&book, model_uid(&ed.model)), None, "a book in place is no leftover");
+    assert_eq!(
+        interrupted(&book, model_uid(&ed.model)),
+        None,
+        "a book in place is no leftover"
+    );
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -86,7 +111,10 @@ fn a_complete_new_book_finishes_into_place_and_the_old_one_stays_as_bak() {
     let (book, part, bak, old, new) = crashed(&ed, &d);
     let l = interrupted(&book, model_uid(&ed.model)).unwrap();
     let said = finish(&l, false).expect("finished");
-    assert!(said.contains(&bak.display().to_string()), "the kept old book is named: {said}");
+    assert!(
+        said.contains(&bak.display().to_string()),
+        "the kept old book is named: {said}"
+    );
     assert_eq!(bytes(&book), new);
     assert!(!part.exists());
     assert_eq!(bytes(&bak), old, "the old book is kept whole");
@@ -120,8 +148,16 @@ fn a_stray_part_of_another_project_is_ignored() {
     let book = d.join("Book.xlsx");
     let part = crate::shell::xlsx_job::part_of(&book);
     export(&other, &part);
-    assert_eq!(interrupted(&book, model_uid(&ed.model)), None, "another project's part is no leftover");
-    assert_eq!(interrupted(&book, None), None, "a project without uid takes no part");
+    assert_eq!(
+        interrupted(&book, model_uid(&ed.model)),
+        None,
+        "another project's part is no leftover"
+    );
+    assert_eq!(
+        interrupted(&book, None),
+        None,
+        "a project without uid takes no part"
+    );
     let found = interrupted(&book, model_uid(&other.model)).expect("its own project finds it");
     assert_eq!(found.part.as_deref(), Some(part.as_path()));
     let _ = std::fs::remove_dir_all(&d);
@@ -133,11 +169,18 @@ fn nothing_left_gives_no_leftover_and_the_relink_card_says_the_book_is_gone() {
     let d = dir("none");
     let book = d.join("Book.xlsx");
     assert_eq!(interrupted(&book, model_uid(&ed.model)), None);
-    let none = Leftover { dest: book.clone(), part: None, bak: None };
+    let none = Leftover {
+        dest: book.clone(),
+        part: None,
+        bak: None,
+    };
     assert!(!finish(&none, false).unwrap_err().is_empty());
     assert!(!restore(&none, true).unwrap_err().is_empty());
     let body = xlsx_relink::body(&book, false);
-    assert!(body.contains("Book.xlsx") && body.contains(&d.display().to_string()), "{body}");
+    assert!(
+        body.contains("Book.xlsx") && body.contains(&d.display().to_string()),
+        "{body}"
+    );
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -148,17 +191,29 @@ fn a_failed_restore_names_the_bak_and_moves_nothing() {
     let (book, part, bak, old, new) = crashed(&ed, &d);
     let l = interrupted(&book, model_uid(&ed.model)).unwrap();
     // the .bak went away meanwhile: the move fails and says where it was looked for
-    let gone = Leftover { bak: Some(d.join("Book.xlsx.7.bak")), ..l.clone() };
+    let gone = Leftover {
+        bak: Some(d.join("Book.xlsx.7.bak")),
+        ..l.clone()
+    };
     for ru in [false, true] {
         let e = restore(&gone, ru).unwrap_err();
-        assert!(e.contains(&d.join("Book.xlsx.7.bak").display().to_string()), "{e}");
+        assert!(
+            e.contains(&d.join("Book.xlsx.7.bak").display().to_string()),
+            "{e}"
+        );
     }
     // a book saved back meanwhile is never replaced, by either way
     std::fs::write(&book, b"user's own").unwrap();
-    assert!(restore(&l, false).unwrap_err().contains(&book.display().to_string()));
+    assert!(restore(&l, false)
+        .unwrap_err()
+        .contains(&book.display().to_string()));
     assert!(finish(&l, false).is_err());
     assert_eq!(bytes(&book), b"user's own");
-    assert_eq!((bytes(&bak), bytes(&part)), (old, new), "no file was touched");
+    assert_eq!(
+        (bytes(&bak), bytes(&part)),
+        (old, new),
+        "no file was touched"
+    );
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -169,7 +224,10 @@ fn an_export_that_could_not_move_the_old_book_back_names_the_bak_in_both_languag
     for lang in [Lang::En, Lang::Ru] {
         let t = book_error(&e, lang);
         assert!(t.contains(&bak.display().to_string()), "{t}");
-        assert!(!t.contains(NOT_RESTORED), "the marker never reaches the user: {t}");
+        assert!(
+            !t.contains(NOT_RESTORED),
+            "the marker never reaches the user: {t}"
+        );
     }
     assert_eq!(not_restored_text("some other error", false), None);
     assert!(restore_failed(false, &bak, "denied").contains(&bak.display().to_string()));
@@ -179,7 +237,13 @@ fn an_export_that_could_not_move_the_old_book_back_names_the_bak_in_both_languag
 fn the_newest_backup_is_taken_by_generation() {
     let d = dir("gens");
     let book = d.join("Book.xlsx");
-    for n in ["Book.xlsx.bak", "Book.xlsx.2.bak", "Book.xlsx.10.bak", "Other.xlsx.9.bak", "Book.xlsx.x.bak"] {
+    for n in [
+        "Book.xlsx.bak",
+        "Book.xlsx.2.bak",
+        "Book.xlsx.10.bak",
+        "Other.xlsx.9.bak",
+        "Book.xlsx.x.bak",
+    ] {
         std::fs::write(d.join(n), b"x").unwrap();
     }
     assert_eq!(newest_backup(&book), Some(d.join("Book.xlsx.10.bak")));
@@ -194,11 +258,16 @@ fn a_reused_first_generation_newer_than_old_ones_is_the_one_restored() {
     let d = dir("gens-gap");
     let book = d.join("Book.xlsx");
     let t0 = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
-    for (n, age) in [("Book.xlsx.2.bak", 3), ("Book.xlsx.3.bak", 2), ("Book.xlsx.bak", 0)] {
+    for (n, age) in [
+        ("Book.xlsx.2.bak", 3),
+        ("Book.xlsx.3.bak", 2),
+        ("Book.xlsx.bak", 0),
+    ] {
         let p = d.join(n);
         std::fs::write(&p, n.as_bytes()).unwrap();
         let f = std::fs::File::options().write(true).open(&p).unwrap();
-        f.set_modified(t0 + std::time::Duration::from_secs(600 * (3 - age))).unwrap();
+        f.set_modified(t0 + std::time::Duration::from_secs(600 * (3 - age)))
+            .unwrap();
     }
     assert_eq!(newest_backup(&book), Some(d.join("Book.xlsx.bak")));
     let _ = std::fs::remove_dir_all(&d);
@@ -212,7 +281,10 @@ fn sync_after_the_crash_finds_the_bak_and_the_part_and_restore_relinks_the_book(
     export(&ed, &book);
     let mut a = EditorApp::new(ed, None, "test".into());
     a.xlsx_open_now(&book, false);
-    assert!(a.xlsx.is_some(), "the book of this project is read and linked");
+    assert!(
+        a.xlsx.is_some(),
+        "the book of this project is read and linked"
+    );
     a.xlsx = None;
     forget_link();
     let old = bytes(&book);
@@ -225,7 +297,10 @@ fn sync_after_the_crash_finds_the_bak_and_the_part_and_restore_relinks_the_book(
     let m = xlsx_relink::pending().expect("the card opens, never a silent fresh export");
     assert!(!a.xlsx_offer);
     let l = xlsx_relink::leftover().expect("the search looks at the .bak and the part");
-    assert_eq!((l.part.as_deref(), l.bak.as_deref()), (Some(part.as_path()), Some(bak.as_path())));
+    assert_eq!(
+        (l.part.as_deref(), l.bak.as_deref()),
+        (Some(part.as_path()), Some(bak.as_path()))
+    );
     a.xlsx_relink_click(&m, Click::Restore(l));
     assert_eq!(bytes(&book), old);
     assert!(part.exists());

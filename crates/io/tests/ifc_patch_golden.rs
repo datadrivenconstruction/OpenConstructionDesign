@@ -516,10 +516,18 @@ fn a_new_wall_is_appended_above_the_highest_id_and_nothing_is_lost() {
 fn a_new_wall_keeps_its_material_and_quantities() {
     for s in SCHEMAS {
         let mut f = setup("add-links", s);
-        let level: i64 = f.m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
-        let t = f
-            .m
-            .add_wall_type("new", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }])
+        let level: i64 =
+            f.m.sql()
+                .query_row("SELECT id FROM level", [], |r| r.get(0))
+                .unwrap();
+        let t =
+            f.m.add_wall_type(
+                "new",
+                &[LayerSpec {
+                    material: "concrete".into(),
+                    thickness: 0.2,
+                }],
+            )
             .unwrap();
         f.m.add_wall(&WallSpec {
             a: (10.0, 0.0),
@@ -537,10 +545,22 @@ fn a_new_wall_keeps_its_material_and_quantities() {
         assert!(out.contains("IFCRELASSOCIATESMATERIAL("), "{s}");
         assert!(out.contains("IFCQUANTITYLENGTH("), "{s}");
         assert_refs_valid(&out);
-        let fresh = statements(&out).into_iter().filter(|x| id_of(x).is_some_and(|i| i > 901));
+        let fresh = statements(&out)
+            .into_iter()
+            .filter(|x| id_of(x).is_some_and(|i| i > 901));
         for st in fresh {
-            let ty = st.split('=').nth(1).and_then(|r| r.split('(').next()).unwrap_or_default().to_string();
-            let attrs = st.split_once('(').map_or(0, |(_, r)| r.trim_end_matches(';').trim_end_matches(')').split(',').count());
+            let ty = st
+                .split('=')
+                .nth(1)
+                .and_then(|r| r.split('(').next())
+                .unwrap_or_default()
+                .to_string();
+            let attrs = st.split_once('(').map_or(0, |(_, r)| {
+                r.trim_end_matches(';')
+                    .trim_end_matches(')')
+                    .split(',')
+                    .count()
+            });
             let want = match ty.as_str() {
                 "IFCMATERIAL" => 1,
                 "IFCMATERIALLAYER" => 3,
@@ -791,7 +811,12 @@ fn a_blocked_link_is_tried_again_on_the_element_in_the_file_and_never_recreates_
     assert!(!p.pending_links.is_empty(), "the link is blocked");
     assert!(p.will_not.iter().any(|(_, r)| r == REASON_LINK));
     let guid = p.pending_links[0].0.clone();
-    let elements = |f: &Fx| fs::read_to_string(&f.src).unwrap().matches(&format!("'{guid}'")).count();
+    let elements = |f: &Fx| {
+        fs::read_to_string(&f.src)
+            .unwrap()
+            .matches(&format!("'{guid}'"))
+            .count()
+    };
     assert_eq!(elements(&f), 1);
     assert_eq!(material_rels(&f), before);
     assert_eq!(has_changes(&f.m, &f.key, &f.src), Ok(true), "not saved");
@@ -835,16 +860,17 @@ fn a_blocked_fill_link_is_written_later_on_the_same_door() {
         },
     )
     .unwrap();
-    let count = |f: &Fx, what: &str| {
-        fs::read_to_string(&f.src).unwrap().matches(what).count()
-    };
+    let count = |f: &Fx, what: &str| fs::read_to_string(&f.src).unwrap().matches(what).count();
     let (doors, fills) = (count(&f, "IFCDOOR("), count(&f, "IFCRELFILLSELEMENT("));
 
     set_links_blocked(true);
     let p = put_over_source(&f);
     set_links_blocked(false);
     assert!(p.will_not.iter().any(|(_, r)| r == REASON_LINK));
-    assert!(p.pending_links.iter().any(|(_, r)| r.starts_with("IFCRELFILLSELEMENT")));
+    assert!(p
+        .pending_links
+        .iter()
+        .any(|(_, r)| r.starts_with("IFCRELFILLSELEMENT")));
     assert_eq!(count(&f, "IFCDOOR("), doors + 1);
     assert_eq!(count(&f, "IFCRELFILLSELEMENT("), fills);
     assert!(!f.m.pending_links(&f.key).unwrap().is_empty());
@@ -1110,14 +1136,19 @@ fn removing_from_shared_set_leaves_other_element() {
         f.done();
         let out = f.output();
         assert!(
-            out.contains("#111=IFCPROPERTYSET('0000000000000000000110',#4,'Common',$,(#110,#113));"),
+            out.contains(
+                "#111=IFCPROPERTYSET('0000000000000000000110',#4,'Common',$,(#110,#113));"
+            ),
             "{s}: the shared set is untouched"
         );
         assert!(out.contains("#110=IFCPROPERTYSINGLEVALUE('Grade'"), "{s}");
         let gone = lost(&text, &out);
         assert_eq!(gone.len(), 1, "{s}: {gone:?}");
         assert!(gone[0].starts_with("#112="), "{s}");
-        assert!(out.contains(",(#80),#111);"), "{s}: the slab keeps the old set");
+        assert!(
+            out.contains(",(#80),#111);"),
+            "{s}: the slab keeps the old set"
+        );
         assert_refs_valid(&out);
         let (back, bk) = f.reread();
         assert_eq!(prop_value(&back, &bk, WALL, "Common.Grade"), None, "{s}");
@@ -1319,10 +1350,7 @@ fn comp_mirror_still_falls_back() {
     let (g, _, comps) = comp_setup("comp-vals");
     let (id, _) = comps[0].clone();
     g.m.sql()
-        .execute(
-            "UPDATE comp SET x=x+1.0, vals=vals||' ' WHERE id=?1",
-            [id],
-        )
+        .execute("UPDATE comp SET x=x+1.0, vals=vals||' ' WHERE id=?1", [id])
         .unwrap();
     assert!(matches!(
         g.patch(),
@@ -1419,13 +1447,22 @@ fn class_code_edit_swaps_own_reference() {
     for s in SCHEMAS {
         let (mut f, src) = class_setup("clsown", s);
         let (kind, id) = f.row(WALL);
-        f.m.set_source_prop(&kind, id, "Classification.Uniclass", SqlValue::Text("Ss_99".into()), "")
-            .unwrap();
+        f.m.set_source_prop(
+            &kind,
+            id,
+            "Classification.Uniclass",
+            SqlValue::Text("Ss_99".into()),
+            "",
+        )
+        .unwrap();
         f.done();
         let out = f.output();
         assert_eq!(
             lost(&src, &out),
-            [format!("#201=IFCCLASSIFICATIONREFERENCE($,'Ss_25','Walls',#200{})", ref_tail(s))],
+            [format!(
+                "#201=IFCCLASSIFICATIONREFERENCE($,'Ss_25','Walls',#200{})",
+                ref_tail(s)
+            )],
             "{s}"
         );
         assert!(
@@ -1445,8 +1482,14 @@ fn shared_reference_moves_element_only() {
     for s in SCHEMAS {
         let (mut f, src) = class_setup("clsshared", s);
         let (kind, id) = f.row(SLAB);
-        f.m.set_source_prop(&kind, id, "Classification.Uniclass", SqlValue::Text("Ss_77".into()), "")
-            .unwrap();
+        f.m.set_source_prop(
+            &kind,
+            id,
+            "Classification.Uniclass",
+            SqlValue::Text("Ss_77".into()),
+            "",
+        )
+        .unwrap();
         f.done();
         let out = f.output();
         assert_eq!(
@@ -1455,7 +1498,9 @@ fn shared_reference_moves_element_only() {
             "{s}: only the shared relation line changes"
         );
         assert!(
-            out.contains("#204=IFCRELASSOCIATESCLASSIFICATION('0000000000000000000204',#4,$,$,(#70),#202);"),
+            out.contains(
+                "#204=IFCRELASSOCIATESCLASSIFICATION('0000000000000000000204',#4,$,$,(#70),#202);"
+            ),
             "{s}: the shared reference stays, the relation loses the slab"
         );
         assert!(out.contains("'Ss_77',$,#200"), "{s}: one new reference");
@@ -1471,11 +1516,21 @@ fn existing_code_reference_reused() {
     for s in SCHEMAS {
         let (mut f, src) = class_setup("clsreuse", s);
         let (kind, id) = f.row(SLAB);
-        f.m.set_source_prop(&kind, id, "Classification.Uniclass", SqlValue::Text("Ss_40".into()), "")
-            .unwrap();
+        f.m.set_source_prop(
+            &kind,
+            id,
+            "Classification.Uniclass",
+            SqlValue::Text("Ss_40".into()),
+            "",
+        )
+        .unwrap();
         f.done();
         let out = f.output();
-        assert_eq!(out.matches("IFCCLASSIFICATIONREFERENCE(").count(), 3, "{s}: none added");
+        assert_eq!(
+            out.matches("IFCCLASSIFICATIONREFERENCE(").count(),
+            3,
+            "{s}: none added"
+        );
         assert!(
             out.contains("#206=IFCRELASSOCIATESCLASSIFICATION('0000000000000000000206',#4,$,$,(#73,#80),#205);"),
             "{s}"
@@ -1499,9 +1554,15 @@ fn empty_code_drops_from_relation() {
         f.done();
         let out = f.output();
         assert!(!out.contains("#203="), "{s}: empty relation removed");
-        assert!(out.contains("(#80),#202);"), "{s}: the slab stays on the shared one");
+        assert!(
+            out.contains("(#80),#202);"),
+            "{s}: the slab stays on the shared one"
+        );
         // the door lives on its opening's row (69ac077f): the opening's own code goes too
-        assert!(!out.contains("#206="), "{s}: the opening's relation removed");
+        assert!(
+            !out.contains("#206="),
+            "{s}: the opening's relation removed"
+        );
         assert_eq!(lost(&src, &out).len(), 3, "{s}");
         assert_refs_valid(&out);
         assert_eq!(class_prop(&f, WALL), None, "{s}");
@@ -1516,8 +1577,14 @@ fn a_classification_is_added_to_an_element_without_one() {
     let text = class_text(s).replace("(#80,#70),#202", "(#80),#202");
     let mut f = setup_text("clsadd", s, &text);
     let (kind, id) = f.row(DOOR);
-    f.m.set_source_prop(&kind, id, "Classification.Uniclass", SqlValue::Text("Ss_88".into()), "")
-        .unwrap();
+    f.m.set_source_prop(
+        &kind,
+        id,
+        "Classification.Uniclass",
+        SqlValue::Text("Ss_88".into()),
+        "",
+    )
+    .unwrap();
     f.done();
     let out = f.output();
     assert!(lost(&text, &out).is_empty());
@@ -1528,8 +1595,14 @@ fn a_classification_is_added_to_an_element_without_one() {
 fn untouched_lines_byte_identical_after_class_edit() {
     let (mut f, src) = class_setup("clsuntouched", "IFC4");
     let (kind, id) = f.row(SLAB);
-    f.m.set_source_prop(&kind, id, "Classification.Uniclass", SqlValue::Text("Ss_77".into()), "")
-        .unwrap();
+    f.m.set_source_prop(
+        &kind,
+        id,
+        "Classification.Uniclass",
+        SqlValue::Text("Ss_77".into()),
+        "",
+    )
+    .unwrap();
     f.done();
     let out = f.output();
     let (old, new) = (statements(&src), statements(&out));
@@ -1547,7 +1620,10 @@ fn untouched_lines_byte_identical_after_class_edit() {
         }
         let ty = &s[s.find('=').unwrap() + 1..s.find('(').unwrap()];
         assert!(
-            matches!(ty, "IFCCLASSIFICATIONREFERENCE" | "IFCRELASSOCIATESCLASSIFICATION"),
+            matches!(
+                ty,
+                "IFCCLASSIFICATIONREFERENCE" | "IFCRELASSOCIATESCLASSIFICATION"
+            ),
             "appended: {s}"
         );
     }
@@ -1596,12 +1672,24 @@ fn pending_link_fixture(tag: &str) -> Fx {
 #[test]
 fn unwritable_link_drop_clears_dirty() {
     let mut f = pending_link_fixture("drop-dirty");
-    assert_eq!(has_changes(&f.m, &f.key, &f.src), Ok(true), "pending counts as unsaved");
+    assert_eq!(
+        has_changes(&f.m, &f.key, &f.src),
+        Ok(true),
+        "pending counts as unsaved"
+    );
     let n = f.m.drop_pending_links(&f.key, Some("wall")).unwrap();
     assert!(n > 0);
     assert!(f.m.pending_links(&f.key).unwrap().is_empty());
-    assert_eq!(has_changes(&f.m, &f.key, &f.src), Ok(false), "not dirty forever");
-    assert_eq!(f.m.drop_pending_links(&f.key, None).unwrap(), 0, "nothing left to drop");
+    assert_eq!(
+        has_changes(&f.m, &f.key, &f.src),
+        Ok(false),
+        "not dirty forever"
+    );
+    assert_eq!(
+        f.m.drop_pending_links(&f.key, None).unwrap(),
+        0,
+        "nothing left to drop"
+    );
 }
 
 /// Run with `--features test-hooks`.
@@ -1620,9 +1708,15 @@ fn pending_link_survives_reimport() {
 fn drop_is_one_undo() {
     let mut f = pending_link_fixture("drop-undo");
     let before = f.m.pending_links(&f.key).unwrap();
-    let steps = f.m.sql().query_row("SELECT COUNT(*) FROM op", [], |r| r.get::<_, i64>(0)).unwrap();
+    let steps =
+        f.m.sql()
+            .query_row("SELECT COUNT(*) FROM op", [], |r| r.get::<_, i64>(0))
+            .unwrap();
     f.m.drop_pending_links(&f.key, None).unwrap();
-    let after = f.m.sql().query_row("SELECT COUNT(*) FROM op", [], |r| r.get::<_, i64>(0)).unwrap();
+    let after =
+        f.m.sql()
+            .query_row("SELECT COUNT(*) FROM op", [], |r| r.get::<_, i64>(0))
+            .unwrap();
     assert_eq!(after, steps + 1, "one journal step");
     f.m.undo().unwrap();
     assert_eq!(f.m.pending_links(&f.key).unwrap(), before);
@@ -1680,11 +1774,16 @@ fn change_type_moves_element_between_type_rels() {
         let out = f.output();
         let rels = rel_lines(&out);
         assert!(
-            rels.contains(&"#131=IFCRELDEFINESBYTYPE('0000000000000000000131',#4,$,$,(#70),#130)".to_string()),
+            rels.contains(
+                &"#131=IFCRELDEFINESBYTYPE('0000000000000000000131',#4,$,$,(#70),#130)".to_string()
+            ),
             "{s}: {rels:?}"
         );
         assert!(
-            rels.contains(&"#133=IFCRELDEFINESBYTYPE('0000000000000000000133',#4,$,$,(#80,#41),#132)".to_string()),
+            rels.contains(
+                &"#133=IFCRELDEFINESBYTYPE('0000000000000000000133',#4,$,$,(#80,#41),#132)"
+                    .to_string()
+            ),
             "{s}: {rels:?}"
         );
         assert_eq!(rels.len(), 2, "{s}: {rels:?}");
@@ -1719,14 +1818,13 @@ fn target_type_without_rel_gets_new_rel() {
         let rels = rel_lines(&out);
         assert_eq!(rels.len(), 2, "{s}: {rels:?}");
         assert!(
-            rels.contains(&"#131=IFCRELDEFINESBYTYPE('0000000000000000000131',#4,$,$,(#70),#130)".to_string()),
+            rels.contains(
+                &"#131=IFCRELDEFINESBYTYPE('0000000000000000000131',#4,$,$,(#70),#130)".to_string()
+            ),
             "{s}: {rels:?}"
         );
         let fresh: Vec<&String> = rels.iter().filter(|r| !r.starts_with("#131=")).collect();
-        assert!(
-            fresh[0].ends_with(",(#41),#132)"),
-            "{s}: {fresh:?}"
-        );
+        assert!(fresh[0].ends_with(",(#41),#132)"), "{s}: {fresh:?}");
         assert!(p.edited >= 1, "{s}");
         assert_refs_valid(&out);
         check_patched(&f.out, p.expect.as_ref().unwrap(), None).unwrap();
@@ -1735,7 +1833,11 @@ fn target_type_without_rel_gets_new_rel() {
 
 #[test]
 fn type_created_here_still_doubts() {
-    let mut f = setup_text("typedoubt", "IFC4", &with_types("IFC4", "#41,#70", Some("#80")));
+    let mut f = setup_text(
+        "typedoubt",
+        "IFC4",
+        &with_types("IFC4", "#41,#70", Some("#80")),
+    );
     retype(&mut f, "Made here");
     match f.patch() {
         Err(PatchError::Doubt { key, detail }) => {
@@ -1758,10 +1860,19 @@ fn untouched_lines_byte_equal_after_type_change() {
         assert!(gone.contains(&131) && gone.contains(&133), "{s}: {gone:?}");
         let allowed = HashSet::from([41, 70, 73, 131, 133]);
         assert!(gone.is_subset(&allowed), "{s}: {gone:?}");
-        for keep in [SKIPPED, MULTILINE, "#130=IFCWALLTYPE(", "#132=IFCWALLTYPE(", "#57=IFCREL"] {
+        for keep in [
+            SKIPPED,
+            MULTILINE,
+            "#130=IFCWALLTYPE(",
+            "#132=IFCWALLTYPE(",
+            "#57=IFCREL",
+        ] {
             assert!(out.contains(keep), "{s}: {keep}");
         }
-        assert!(out.contains("/* wall along +Y from (1000,2000), 4000 long */"), "{s}");
+        assert!(
+            out.contains("/* wall along +Y from (1000,2000), 4000 long */"),
+            "{s}"
+        );
     }
 }
 
@@ -1788,10 +1899,16 @@ fn material_rels(t: &str) -> Vec<String> {
 /// The usage the wall's (`#41`) material relation points at, as a statement.
 fn wall_usage(t: &str) -> String {
     let rels = material_rels(t);
-    let rel = rels.iter().find(|r| r.contains("(#41)")).expect("a relation of the wall");
+    let rel = rels
+        .iter()
+        .find(|r| r.contains("(#41)"))
+        .expect("a relation of the wall");
     let end = rel.rsplit('#').next().unwrap().trim_end_matches(')');
     let id: u32 = end.parse().unwrap();
-    statements(t).into_iter().find(|s| id_of(s) == Some(id)).unwrap()
+    statements(t)
+        .into_iter()
+        .find(|s| id_of(s) == Some(id))
+        .unwrap()
 }
 
 #[test]
@@ -1803,12 +1920,20 @@ fn type_change_moves_material_association() {
         assert!(p.will_not.is_empty(), "{s}: {:?}", p.will_not);
         let out = f.output();
         let usage = wall_usage(&out);
-        assert!(usage.contains("IFCMATERIALLAYERSETUSAGE(#142,"), "{s}: {usage}");
-        assert!(!usage.starts_with("#55="), "{s}: the old usage is not the wall's");
+        assert!(
+            usage.contains("IFCMATERIALLAYERSETUSAGE(#142,"),
+            "{s}: {usage}"
+        );
+        assert!(
+            !usage.starts_with("#55="),
+            "{s}: the old usage is not the wall's"
+        );
         // the new set is centred like the old one
         assert!(usage.contains("-150."), "{s}: {usage}");
         assert!(
-            !material_rels(&out).iter().any(|r| r.contains("(#41)") && r.ends_with(",#55)")),
+            !material_rels(&out)
+                .iter()
+                .any(|r| r.contains("(#41)") && r.ends_with(",#55)")),
             "{s}"
         );
         assert_refs_valid(&out);
@@ -1847,7 +1972,10 @@ fn type_change_layer_thickness_matches_body() {
             .filter(|x| x.contains("IFCRECTANGLEPROFILEDEF("))
             .filter_map(|x| x.rsplit(',').next()?.trim_end_matches(')').parse().ok())
             .collect();
-        assert!(thick.iter().any(|t| (t - layer_total).abs() < 1e-6), "{s}: {thick:?}");
+        assert!(
+            thick.iter().any(|t| (t - layer_total).abs() < 1e-6),
+            "{s}: {thick:?}"
+        );
     }
 }
 
@@ -1914,7 +2042,11 @@ fn drop_one_link_keeps_other_pending_in_table() {
     let left = f.m.pending_links(&f.key).unwrap();
     assert_eq!(left.len(), list.len() - 1);
     assert!(left.iter().all(|l| l.guid != list[0].guid));
-    assert_eq!(has_changes(&f.m, &f.key, &f.src), Ok(true), "the other link is still unsaved");
+    assert_eq!(
+        has_changes(&f.m, &f.key, &f.src),
+        Ok(true),
+        "the other link is still unsaved"
+    );
 }
 
 /// Run with `--features test-hooks`.
@@ -1928,7 +2060,11 @@ fn drop_status_counts_links() {
     assert_eq!(first, list[0].rels.len());
     assert_eq!(rest, list[1].rels.len());
     assert!(first + rest <= all && first > 0 && rest > 0);
-    assert_eq!(f.m.drop_pending_link(&f.key, &list[0].guid, None).unwrap(), 0, "already dropped");
+    assert_eq!(
+        f.m.drop_pending_link(&f.key, &list[0].guid, None).unwrap(),
+        0,
+        "already dropped"
+    );
 }
 
 /// Run with `--features test-hooks`.
@@ -1936,9 +2072,15 @@ fn drop_status_counts_links() {
 #[test]
 fn drop_one_link_one_undo() {
     let (mut f, list) = two_pending_walls("drop-one-undo");
-    let steps = f.m.sql().query_row("SELECT COUNT(*) FROM op", [], |r| r.get::<_, i64>(0)).unwrap();
+    let steps =
+        f.m.sql()
+            .query_row("SELECT COUNT(*) FROM op", [], |r| r.get::<_, i64>(0))
+            .unwrap();
     f.m.drop_pending_link(&f.key, &list[0].guid, None).unwrap();
-    let after = f.m.sql().query_row("SELECT COUNT(*) FROM op", [], |r| r.get::<_, i64>(0)).unwrap();
+    let after =
+        f.m.sql()
+            .query_row("SELECT COUNT(*) FROM op", [], |r| r.get::<_, i64>(0))
+            .unwrap();
     assert_eq!(after, steps + 1, "one journal step");
     f.m.undo().unwrap();
     assert_eq!(f.m.pending_links(&f.key).unwrap(), list);

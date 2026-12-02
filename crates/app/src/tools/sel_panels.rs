@@ -183,7 +183,11 @@ pub fn count_field(ui: &mut egui::Ui, th: &Theme, ru: bool, n: &mut usize) -> bo
     let err = crate::tr_lang(ru, "offset_opts.count_bad", &[("min", &lo), ("max", &hi)]);
     let lr = caption(ui, th, &label);
     let mut v = *n as f64;
-    let nf = if ru { NumberFormat::RU } else { NumberFormat::EN };
+    let nf = if ru {
+        NumberFormat::RU
+    } else {
+        NumberFormat::EN
+    };
     let out = widgets::NumberField::new("ux55e.dist.count", &mut v, nf)
         .labelled_by(lr.id, &label)
         .error_text(&err)
@@ -223,7 +227,9 @@ pub fn commit_len(
                 .trim();
             let zero = !core.is_empty()
                 && core.chars().any(|c| c == '0')
-                && core.chars().all(|c| matches!(c, '0' | '.' | ',' | '\u{a0}' | ' '));
+                && core
+                    .chars()
+                    .all(|c| matches!(c, '0' | '.' | ',' | '\u{a0}' | ' '));
             if zero {
                 Ok(0.0)
             } else {
@@ -319,7 +325,12 @@ mod tests {
         assert_eq!(tag_ok_block(0), Some("sel_filter.tg.none"));
         assert_eq!(tag_ok_block(3), None);
         for ru in [false, true] {
-            for k in ["sel_filter.flt.none", "sel_filter.tg.none", "sel_filter.flt.all_cats", "sel_filter.flt.in_sel"] {
+            for k in [
+                "sel_filter.flt.none",
+                "sel_filter.tg.none",
+                "sel_filter.flt.all_cats",
+                "sel_filter.flt.in_sel",
+            ] {
                 assert_ne!(crate::tr_lang(ru, k, &[]), k, "{k} missing");
             }
         }
@@ -332,8 +343,15 @@ mod tests {
     #[test]
     fn ok_with_nothing_ticked_keeps_the_selection() {
         let mut ed = Editor::new_in_memory().unwrap();
-        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 2.0), (4.0, 2.0))]);
-        let sel = vec![Sel::Wall(ed.walls[0].id), Sel::Wall(ed.walls[1].id), Sel::Room(7)];
+        walls(
+            &mut ed,
+            &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 2.0), (4.0, 2.0))],
+        );
+        let sel = vec![
+            Sel::Wall(ed.walls[0].id),
+            Sel::Wall(ed.walls[1].id),
+            Sel::Room(7),
+        ];
         ed.selection = sel.clone();
         assert!(!apply_filter(&mut ed, &HashSet::new()));
         assert_eq!(ed.selection, sel);
@@ -342,7 +360,10 @@ mod tests {
     #[test]
     fn ticked_categories_filter_as_before() {
         let mut ed = Editor::new_in_memory().unwrap();
-        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 2.0), (4.0, 2.0))]);
+        walls(
+            &mut ed,
+            &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 2.0), (4.0, 2.0))],
+        );
         let (w0, w1) = (Sel::Wall(ed.walls[0].id), Sel::Wall(ed.walls[1].id));
         ed.selection = vec![w0, w1, Sel::Room(7)];
         assert!(apply_filter(&mut ed, &HashSet::from(["wall"])));
@@ -421,8 +442,20 @@ mod tests {
             let ev = cat_list(ui, th, "t", "All", "Count", "Only", &rows);
             assert_eq!(ev, None);
             assert!(!count_field(ui, th, false, &mut n));
-            assert!(!len_field(ui, th, true, Metric, "m", "Margin", &mut margin, 50.0, true));
-            assert!(!len_field(ui, th, false, Imperial, "s", "Step", &mut step, 50.0, false));
+            assert!(!len_field(
+                ui,
+                th,
+                true,
+                Metric,
+                "m",
+                "Margin",
+                &mut margin,
+                50.0,
+                true
+            ));
+            assert!(!len_field(
+                ui, th, false, Imperial, "s", "Step", &mut step, 50.0, false
+            ));
             start_field(ui, th, "Start", &mut next);
             assert!(!count_reject_line(ui, th, false));
         });
@@ -447,7 +480,10 @@ mod tests {
             "ui.monospace",
             "length_drag",
         ] {
-            assert!(!body.contains(raw), "raw widget `{raw}` in the selection panels");
+            assert!(
+                !body.contains(raw),
+                "raw widget `{raw}` in the selection panels"
+            );
         }
         assert!(body.contains("sel_panels::cat_list"));
         assert!(body.contains("sel_panels::apply_filter"));
@@ -456,11 +492,19 @@ mod tests {
     #[test]
     fn locale_files_carry_the_same_keys() {
         for name in ["en", "ru"] {
-            let p = format!("{}/../ui/data/i18n/{name}/sel_filter.json", env!("CARGO_MANIFEST_DIR"));
+            let p = format!(
+                "{}/../ui/data/i18n/{name}/sel_filter.json",
+                env!("CARGO_MANIFEST_DIR")
+            );
             let txt = std::fs::read_to_string(&p).expect("utf-8 locale file");
             let v: std::collections::BTreeMap<String, String> =
                 serde_json::from_str(&txt).expect("valid json");
-            for k in ["sel_filter.flt.none", "sel_filter.tg.none", "sel_filter.flt.all_cats", "sel_filter.flt.in_sel"] {
+            for k in [
+                "sel_filter.flt.none",
+                "sel_filter.tg.none",
+                "sel_filter.flt.all_cats",
+                "sel_filter.flt.in_sel",
+            ] {
                 assert!(v.get(k).is_some_and(|s| !s.is_empty()), "{name}: {k}");
             }
         }

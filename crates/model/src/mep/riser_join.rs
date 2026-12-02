@@ -61,7 +61,10 @@ pub(super) fn join_riser(
         .filter(|s| s.system == system && (s.at - at).len() <= reach + EPS)
         .collect();
     near.sort_by(|a, b| (a.at - at).len().total_cmp(&(b.at - at).len()));
-    if let Some(s) = near.iter().find(|s| s.z0 <= layer + EPS && s.z1 >= layer - EPS) {
+    if let Some(s) = near
+        .iter()
+        .find(|s| s.z0 <= layer + EPS && s.z1 >= layer - EPS)
+    {
         return Join::Through(v3(s.at.x, s.at.y, s.z0), v3(s.at.x, s.at.y, s.z1));
     }
     // a stack ending inside the span sets the axis: the new riser continues it
@@ -105,7 +108,9 @@ mod tests {
         // the storey below ends 0.13 m above where this one starts
         let below = st(1.0, -0.4, 2.93);
         let j = join_riser(&[below], "Cold", v2(1.0, 0.0), 0.5, (2.8, 6.0), 6.0);
-        let Join::New { a, b, below, above } = j else { panic!("{j:?}") };
+        let Join::New { a, b, below, above } = j else {
+            panic!("{j:?}")
+        };
         assert!((a.z - 2.93).abs() < 1e-9 && (b.z - 6.0).abs() < 1e-9);
         assert_eq!(below, Some(v3(1.0, 0.0, 2.93)));
         assert_eq!(above, None);
@@ -121,7 +126,12 @@ mod tests {
             let j = join_riser(&s, sys, at, 0.5, (2.8, 6.0), 5.7);
             assert_eq!(
                 j,
-                Join::New { a: v3(at.x, 0.0, 2.8), b: v3(at.x, 0.0, 6.0), below: None, above: None }
+                Join::New {
+                    a: v3(at.x, 0.0, 2.8),
+                    b: v3(at.x, 0.0, 6.0),
+                    below: None,
+                    above: None
+                }
             );
         }
     }
@@ -130,7 +140,9 @@ mod tests {
     fn a_riser_under_one_above_snaps_to_its_axis_and_stops_at_it() {
         let s = [st(1.1, 5.9, 9.0)];
         let j = join_riser(&s, "Cold", v2(1.0, 0.0), 0.5, (2.8, 6.0), 5.7);
-        let Join::New { a, b, below, above } = j else { panic!("{j:?}") };
+        let Join::New { a, b, below, above } = j else {
+            panic!("{j:?}")
+        };
         assert_eq!((a, b), (v3(1.1, 0.0, 2.8), v3(1.1, 0.0, 5.9)));
         assert_eq!((below, above), (None, Some(v3(1.1, 0.0, 5.9))));
     }

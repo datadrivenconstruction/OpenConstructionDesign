@@ -6,7 +6,10 @@ use crate::{LayerSpec, Model, OpeningSpec, PVal, ParamSet, RoomSpec, StairSpec, 
 use rusqlite::types::Value;
 
 fn ru_pack_rules() -> Vec<NormRule> {
-    super::norm_pack::PackSet::embedded().resolve("ru").unwrap().legacy_rules()
+    super::norm_pack::PackSet::embedded()
+        .resolve("ru")
+        .unwrap()
+        .legacy_rules()
 }
 
 #[test]
@@ -149,7 +152,11 @@ fn starter_pack_is_a_valid_marked_example() {
     assert_eq!(ids.len(), rules.len(), "ids are unique");
     for r in &rules {
         assert!(r.example, "{} is not marked as an example", r.id());
-        assert!(!r.def.title.is_empty() && r.titles.is_empty(), "{}: English only in the data", r.id());
+        assert!(
+            !r.def.title.is_empty() && r.titles.is_empty(),
+            "{}: English only in the data",
+            r.id()
+        );
         assert!(!r.doc.is_empty() && !r.clause.is_empty(), "{}", r.id());
         assert_eq!(r.citation(), format!("{} {}", r.doc, r.clause));
         assert_eq!(r.title(), r.def.title);
@@ -390,13 +397,25 @@ fn json_export_carries_rule_clause_elements_and_numbers() {
     // the pack's coverage travels with the findings: a partial pack is labelled partial
     let set = super::norm_pack::PackSet::embedded();
     let us = set.resolve("us").unwrap();
-    let v: serde_json::Value = serde_json::from_str(&findings_json_for(&rules, &f, Some(&us))).unwrap();
+    let v: serde_json::Value =
+        serde_json::from_str(&findings_json_for(&rules, &f, Some(&us))).unwrap();
     assert_eq!(v["pack"]["id"], "us");
     assert_eq!(v["pack"]["complete"], false);
-    assert!(v["pack"]["missing"].as_array().unwrap().iter().any(|k| k == "envelope.u_wall"));
+    assert!(v["pack"]["missing"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|k| k == "envelope.u_wall"));
     let de = set.resolve("de").unwrap();
-    let v: serde_json::Value = serde_json::from_str(&findings_json_for(&rules, &f, Some(&de))).unwrap();
-    assert_eq!((&v["pack"]["complete"], v["pack"]["missing"].as_array().unwrap().len()), (&serde_json::json!(true), 0));
+    let v: serde_json::Value =
+        serde_json::from_str(&findings_json_for(&rules, &f, Some(&de))).unwrap();
+    assert_eq!(
+        (
+            &v["pack"]["complete"],
+            v["pack"]["missing"].as_array().unwrap().len()
+        ),
+        (&serde_json::json!(true), 0)
+    );
 }
 
 fn rooms_with(b: &mut B, name: &str, number: &str, at: (f64, f64), height: f64) {
@@ -939,7 +958,11 @@ fn flight_width_priority_and_edges() {
 
 #[test]
 fn flight_width_says_when_the_norm_is_silent_or_the_data_missing() {
-    for (class, height) in [("\u{424}1.3", 75.0), ("\u{424}1.4", 3.0), ("\u{424}5.1", 3.0)] {
+    for (class, height) in [
+        ("\u{424}1.3", 75.0),
+        ("\u{424}1.4", 3.0),
+        ("\u{424}5.1", 3.0),
+    ] {
         let f = flight(class, Some(height), 10, 0.5);
         assert_eq!(f.len(), 1, "{class}: {f:?}");
         assert_eq!(f[0].severity, Severity::Info, "{class}");

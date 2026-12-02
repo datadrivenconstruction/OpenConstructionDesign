@@ -284,7 +284,10 @@ mod tests {
                 assert_eq!(a, b, "n={n} ray#{k} {r:?}");
                 hits += a.is_some() as usize;
             }
-            assert!(n < 300 || hits > 100, "n={n}: too few hits ({hits}) to compare");
+            assert!(
+                n < 300 || hits > 100,
+                "n={n}: too few hits ({hits}) to compare"
+            );
         }
     }
 

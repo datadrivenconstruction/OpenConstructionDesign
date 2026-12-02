@@ -295,7 +295,9 @@ mod tests {
         let cv = Rect::from_min_size(pos2(5.0, 7.0), Vec2::ZERO);
         let rs = stack(pos2(5.0, 7.0), &[vec2(30.0, 10.0), vec2(20.0, 10.0)], cv);
         assert_eq!(rs.len(), 2);
-        assert!(rs.iter().all(|r| r.min.x.is_finite() && r.min.y.is_finite()));
+        assert!(rs
+            .iter()
+            .all(|r| r.min.x.is_finite() && r.min.y.is_finite()));
         assert_eq!(rs[0].min, cv.min);
         assert!(stack(pos2(0.0, 0.0), &[], cv).is_empty());
     }

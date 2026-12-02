@@ -71,7 +71,11 @@ impl Core {
         let file = project()
             .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
             .map_or(J::Null, J::from);
-        let units = if self.view.units == Units::Metric { "metric" } else { "imperial" };
+        let units = if self.view.units == Units::Metric {
+            "metric"
+        } else {
+            "imperial"
+        };
         let mut counts = json!({
             "walls": t.walls, "doors": t.doors, "windows": t.windows,
             "slabs": t.slabs, "rooms": t.rooms, "curtains": t.curtains,
@@ -93,7 +97,10 @@ impl Core {
 
     pub(super) fn export_ifc_tool(&mut self, args: &J) -> ToolOutcome {
         let refuse = |why: &str| {
-            ToolOutcome::ok(reply(&[("status", json!("refused")), ("reason", json!(why))]))
+            ToolOutcome::ok(reply(&[
+                ("status", json!("refused")),
+                ("reason", json!(why)),
+            ]))
         };
         let Some(proj) = project() else {
             return refuse("save the project first: the export goes into a folder next to it");
@@ -123,7 +130,10 @@ impl Core {
         ToolOutcome::ok(reply(&[
             ("status", json!("exported")),
             ("file", json!(file)),
-            ("folder", json!(dir.file_name().map(|n| n.to_string_lossy().into_owned()))),
+            (
+                "folder",
+                json!(dir.file_name().map(|n| n.to_string_lossy().into_owned())),
+            ),
             ("bytes", json!(bytes)),
         ]))
     }
@@ -137,11 +147,28 @@ mod tests {
     fn only_a_plain_ifc_name_stays_inside_the_folder() {
         let d = Path::new("proj.exports");
         assert_eq!(target_in(d, "a.ifc").unwrap(), d.join("a.ifc"));
-        assert_eq!(target_in(d, "Model v2.IFC").unwrap(), d.join("Model v2.IFC"));
+        assert_eq!(
+            target_in(d, "Model v2.IFC").unwrap(),
+            d.join("Model v2.IFC")
+        );
         for bad in [
-            "", "../x.ifc", "a/b.ifc", "a\\b.ifc", "..\\x.ifc", "/etc/x.ifc", "C:\\x.ifc",
-            "C:x.ifc", ".hidden.ifc", "x.txt", "x", ".ifc", "x.ifc.", "x.ifc ", "a\nb.ifc",
-            "..", "con:.ifc",
+            "",
+            "../x.ifc",
+            "a/b.ifc",
+            "a\\b.ifc",
+            "..\\x.ifc",
+            "/etc/x.ifc",
+            "C:\\x.ifc",
+            "C:x.ifc",
+            ".hidden.ifc",
+            "x.txt",
+            "x",
+            ".ifc",
+            "x.ifc.",
+            "x.ifc ",
+            "a\nb.ifc",
+            "..",
+            "con:.ifc",
         ] {
             assert!(target_in(d, bad).is_err(), "{bad:?}");
         }
@@ -151,7 +178,10 @@ mod tests {
     #[test]
     fn the_folder_sits_beside_the_project() {
         let p = Path::new("work").join("House.ddc");
-        assert_eq!(export_dir(&p).unwrap(), Path::new("work").join("House.exports"));
+        assert_eq!(
+            export_dir(&p).unwrap(),
+            Path::new("work").join("House.exports")
+        );
         assert!(export_dir(Path::new("")).is_none());
     }
 }

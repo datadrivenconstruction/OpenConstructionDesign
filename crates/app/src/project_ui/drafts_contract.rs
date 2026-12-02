@@ -27,7 +27,10 @@ const REGISTERED: &[(&str, &str)] = &[
     ("shell/browser.rs", "crate::shell::panels::browser::drafts"),
     ("data_ui.rs", "crate::data_ui::info_draft"),
     // Staged cells and the definition form of the schedules window.
-    ("schedule/multi_ui.rs", "crate::schedule::multi_ui::draft_count"),
+    (
+        "schedule/multi_ui.rs",
+        "crate::schedule::multi_ui::draft_count",
+    ),
 ];
 
 /// Modules whose drafts Discard and Save all reach (`crate::<module>::{discard,save}_drafts`).
@@ -138,14 +141,24 @@ fn holders() -> Vec<String> {
     walk(&root, &mut files);
     let mut out = Vec::new();
     for p in files {
-        let Ok(text) = fs::read_to_string(&p) else { continue };
+        let Ok(text) = fs::read_to_string(&p) else {
+            continue;
+        };
         let code = production(&text);
         if !code.contains("thread_local!") {
             continue;
         }
         // `tool.draft` is the active tool's input, held by the editor, never by a thread-local
-        if code.lines().any(|l| idents(&l.replace("tool.draft", "tool.input")).iter().any(|w| is_draft_word(w))) {
-            let rel = p.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+        if code.lines().any(|l| {
+            idents(&l.replace("tool.draft", "tool.input"))
+                .iter()
+                .any(|w| is_draft_word(w))
+        }) {
+            let rel = p
+                .strip_prefix(&root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
             out.push(rel);
         }
     }
@@ -182,7 +195,10 @@ fn lists_hold_no_stale_entries_and_only_shrink() {
     let found = holders();
     for (name, list) in [("REGISTERED", REGISTERED), ("EXEMPT", EXEMPT)] {
         for (f, why) in list {
-            assert!(found.iter().any(|x| x == f), "{name}: {f} is no draft holder any more");
+            assert!(
+                found.iter().any(|x| x == f),
+                "{name}: {f} is no draft holder any more"
+            );
             assert!(!why.is_empty(), "{name}: {f} needs a reason");
         }
     }
@@ -212,7 +228,10 @@ fn registered_holders_are_covered_by_all_three_actions() {
     for m in ACTIONS {
         for f in ["discard_drafts", "save_drafts"] {
             let call = format!("crate::{m}::{f}");
-            assert!(src.contains(&call), "{call} missing: Discard or Save skips {m}");
+            assert!(
+                src.contains(&call),
+                "{call} missing: Discard or Save skips {m}"
+            );
         }
     }
 }
@@ -242,5 +261,8 @@ fn browser_drafts_are_registered() {
 #[test]
 fn project_info_draft_is_registered() {
     assert_registered("data_ui");
-    assert!(holders().iter().any(|f| f == "data_ui.rs"), "the scan finds the info window");
+    assert!(
+        holders().iter().any(|f| f == "data_ui.rs"),
+        "the scan finds the info window"
+    );
 }

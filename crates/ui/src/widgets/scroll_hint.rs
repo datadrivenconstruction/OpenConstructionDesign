@@ -39,8 +39,7 @@ fn band(rect: Rect, top: bool, solid: Color32) -> Shape {
 /// Paints the fades of a finished scroll area over its viewport.
 pub fn scroll_fade<R>(ui: &Ui, th: &Theme, out: &egui::scroll_area::ScrollAreaOutput<R>) {
     let view = out.inner_rect;
-    let (top, bottom) =
-        overflow_edges(out.state.offset.y, out.content_size.y, view.height());
+    let (top, bottom) = overflow_edges(out.state.offset.y, out.content_size.y, view.height());
     if view.height() < FADE_H * 2.0 {
         return;
     }

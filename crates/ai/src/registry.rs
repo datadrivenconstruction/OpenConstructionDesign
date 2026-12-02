@@ -6,9 +6,9 @@
 //! a coded error, never a silent nothing.
 
 use crate::catalog::{self, Client, Retired, Target, Tier, TierPolicy, ToolSpec};
-use crate::refusal::{self, Refusal, RefusalCode};
 use crate::convo::{CallCx, Mode, ToolHost, ToolOutcome};
 use crate::mcp::tools as mcp_tools;
+use crate::refusal::{self, Refusal, RefusalCode};
 use crate::J;
 use serde_json::json;
 use std::sync::OnceLock;
@@ -112,7 +112,9 @@ pub fn commands() -> &'static [Command] {
             surface,
         };
         let chat = catalog::catalog().iter().map(|s| make(s, Surface::All));
-        let here = mcp_tools::only_here().iter().map(|s| make(s, Surface::AgentOnly));
+        let here = mcp_tools::only_here()
+            .iter()
+            .map(|s| make(s, Surface::AgentOnly));
         chat.chain(here).collect()
     })
 }
@@ -221,9 +223,9 @@ impl ErrorCode {
             }
             RefusalCode::LimitExceeded | RefusalCode::TextTooLarge => ErrorCode::Limit,
             RefusalCode::Cancelled => ErrorCode::Cancelled,
-            RefusalCode::SnapshotUnavailable | RefusalCode::RepairStopped | RefusalCode::Internal => {
-                ErrorCode::Failed
-            }
+            RefusalCode::SnapshotUnavailable
+            | RefusalCode::RepairStopped
+            | RefusalCode::Internal => ErrorCode::Failed,
             // the spine's own codes never reach an AI caller
             _ => ErrorCode::Failed,
         }
@@ -235,14 +237,40 @@ pub fn known_command(name: &str) -> Option<&'static str> {
     find(name).map(Command::id)
 }
 
-const NOT_FOUND: &[&str] = &["no element", "no level", "no item", "no option", "not found", "gone"];
+const NOT_FOUND: &[&str] = &[
+    "no element",
+    "no level",
+    "no item",
+    "no option",
+    "not found",
+    "gone",
+];
 const CONFLICT: &[&str] = &["stale", "changed since", "conflict"];
-const LIMIT: &[&str] = &["too many", "too large", "limit", "low on", "free disk", "memory is low"];
+const LIMIT: &[&str] = &[
+    "too many",
+    "too large",
+    "limit",
+    "low on",
+    "free disk",
+    "memory is low",
+];
 const NO_EFFECT: &[&str] = &["nothing is selected", "nothing to "];
 // a handler's plain refusal of the request is never an editor failure (`internal`)
 const INVALID: &[&str] = &[
-    "must", "expected", "bad ", "unknown ", "needs ", "is empty", "give ", "is unknown",
-    "is needed", "is not a ", ": only ", "cannot be ", "cannot assign", "cannot vary",
+    "must",
+    "expected",
+    "bad ",
+    "unknown ",
+    "needs ",
+    "is empty",
+    "give ",
+    "is unknown",
+    "is needed",
+    "is not a ",
+    ": only ",
+    "cannot be ",
+    "cannot assign",
+    "cannot vary",
     "zero length",
 ];
 /// Read last, so a sentence that also names its fix (`has no wall type; give type`) stays invalid.
@@ -261,7 +289,10 @@ impl CmdError {
     }
 
     pub fn refused(r: Refusal) -> CmdError {
-        let message = r.detail.clone().unwrap_or_else(|| refusal::message(&r, "en"));
+        let message = r
+            .detail
+            .clone()
+            .unwrap_or_else(|| refusal::message(&r, "en"));
         let mut e = CmdError::new(ErrorCode::of_refusal(r.code), message);
         e.path = r.arg_of("path").map(str::to_string);
         e.refusal = Some(r);
@@ -379,7 +410,14 @@ pub fn gate_as(
     ceiling: Tier,
     images: bool,
 ) -> Result<&'static Command, CmdError> {
-    gate_in(catalog::RETIRED.as_slice(), id, args, caller, ceiling, images)
+    gate_in(
+        catalog::RETIRED.as_slice(),
+        id,
+        args,
+        caller,
+        ceiling,
+        images,
+    )
 }
 
 /// `gate_as` against a given table of retired names.
@@ -394,7 +432,11 @@ pub fn gate_in(
     if let Some(r) = catalog::retired_refusal(retired, id) {
         return Err(CmdError::refused(r));
     }
-    let shown: String = id.chars().filter(|c| !c.is_control()).take(MAX_SHOWN_ID).collect();
+    let shown: String = id
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_SHOWN_ID)
+        .collect();
     let unknown = || CmdError::new(ErrorCode::UnknownCommand, format!("unknown tool: {shown}"));
     let cmd = find(id).ok_or_else(unknown)?;
     if !caller.reaches(cmd.surface) {
@@ -447,7 +489,10 @@ pub fn call_as(
     caller: Caller,
 ) -> ToolOutcome {
     if cx.cancel.is_cancelled() {
-        return localize(CmdError::new(ErrorCode::Cancelled, "cancelled").outcome(), cx.lang);
+        return localize(
+            CmdError::new(ErrorCode::Cancelled, "cancelled").outcome(),
+            cx.lang,
+        );
     }
     let out = match gate_as(id, args, caller, mode_ceiling(cx.mode), images) {
         Ok(cmd) => ensure_coded(host.call(cmd.id(), args, cx)),
@@ -471,10 +516,17 @@ pub fn localize(mut out: ToolOutcome, lang: &str) -> ToolOutcome {
     let Some(obj) = tail.strip_suffix('}') else {
         return out;
     };
-    let Some(r) = serde_json::from_str::<J>(obj).ok().and_then(|v| refusal::from_json(&v, &known_command)) else {
+    let Some(r) = serde_json::from_str::<J>(obj)
+        .ok()
+        .and_then(|v| refusal::from_json(&v, &known_command))
+    else {
         return out;
     };
-    out.text = format!("{}{REFUSED_KEY}{}}}", &out.text[..at], refusal::to_wire(&r, lang));
+    out.text = format!(
+        "{}{REFUSED_KEY}{}}}",
+        &out.text[..at],
+        refusal::to_wire(&r, lang)
+    );
     out
 }
 
@@ -501,7 +553,9 @@ pub fn ensure_coded(mut out: ToolOutcome) -> ToolOutcome {
     let mut err = match error_of(&out).filter(|_| has_code) {
         Some(e) => e,
         None => {
-            let said = ["error", "status", "reason"].iter().find_map(|k| o.get(*k)?.as_str());
+            let said = ["error", "status", "reason"]
+                .iter()
+                .find_map(|k| o.get(*k)?.as_str());
             CmdError::from_text(said.unwrap_or_default())
         }
     };
@@ -515,7 +569,10 @@ pub fn ensure_coded(mut out: ToolOutcome) -> ToolOutcome {
         add.push(format!("\"code\":\"{}\"", err.code.as_str()));
     }
     if !has_refused {
-        add.push(format!("\"refused\":{}", refusal::to_wire(&err.refusal(), "en")));
+        add.push(format!(
+            "\"refused\":{}",
+            refusal::to_wire(&err.refusal(), "en")
+        ));
     }
     let trimmed = out.text.trim_end();
     let body = trimmed.strip_suffix('}').unwrap_or(trimmed).to_string();
@@ -545,7 +602,9 @@ pub fn error_of(out: &ToolOutcome) -> Option<CmdError> {
     };
     let strs = |k: &str| -> Vec<String> {
         let list = v[k].as_array().map(Vec::as_slice).unwrap_or_default();
-        list.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()
+        list.iter()
+            .filter_map(|x| x.as_str().map(str::to_string))
+            .collect()
     };
     Some(CmdError {
         code,
@@ -559,7 +618,12 @@ pub fn error_of(out: &ToolOutcome) -> Option<CmdError> {
         refusal: v
             .get("refused")
             .and_then(|r| refusal::from_json(r, &known_command))
-            .or_else(|| v["status"].as_str().and_then(status_refusal).map(refusal::of)),
+            .or_else(|| {
+                v["status"]
+                    .as_str()
+                    .and_then(status_refusal)
+                    .map(refusal::of)
+            }),
     })
 }
 

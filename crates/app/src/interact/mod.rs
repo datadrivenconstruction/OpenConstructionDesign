@@ -26,14 +26,14 @@ pub mod sessions;
 mod tests;
 
 pub use adapter::{PlanAdapter, SectionAdapter, View3dAdapter, ViewAdapter};
+pub use hints::{Chord, Hint, HintValue};
 pub use hotset::{HotSet, SCOPE_TABLE};
 pub use input::{Btn, Input, Key, Mods, P};
 pub use overlay::OverlaySet;
 pub use parity::ViewMask;
 pub use pointer::{Feat, HostHit, Pointer, Ray3, ViewKind, WorkPlane};
-pub use scope::{ModOp, Scope, ScopeKind, Target, ToolId};
-pub use hints::{Chord, Hint, HintValue};
 pub use preview::{Draw, Glyph, Preview, Prim, Style};
+pub use scope::{ModOp, Scope, ScopeKind, Target, ToolId};
 pub use session::{Cx, Step, ToolSession};
 
 use crate::editor::Editor;
@@ -147,17 +147,24 @@ impl Interaction {
 
     /// The running session as `T`.
     pub fn get<T: 'static>(&self) -> Option<&T> {
-        self.session.as_deref().and_then(|s| s.as_any().downcast_ref::<T>())
+        self.session
+            .as_deref()
+            .and_then(|s| s.as_any().downcast_ref::<T>())
     }
 
     /// The running session as `T`, mutable (option bars and dialogs of the view).
     pub fn get_mut<T: 'static>(&mut self) -> Option<&mut T> {
-        self.session.as_deref_mut().and_then(|s| s.as_any_mut().downcast_mut::<T>())
+        self.session
+            .as_deref_mut()
+            .and_then(|s| s.as_any_mut().downcast_mut::<T>())
     }
 
     /// Run `f` on the session `T` with the editor free to borrow (per-frame work of a view:
     /// the trial pulse); the scope follows the session after it.
-    pub fn with<T: 'static, R>(ed: &mut Editor, f: impl FnOnce(&mut T, &mut Editor) -> R) -> Option<R> {
+    pub fn with<T: 'static, R>(
+        ed: &mut Editor,
+        f: impl FnOnce(&mut T, &mut Editor) -> R,
+    ) -> Option<R> {
         let mut s = ed.ix.session.take()?;
         let held = ed.ix.held.replace(s.draws());
         let outer = ed.ix.park(&mut *s);
@@ -245,7 +252,9 @@ impl Interaction {
         // the right button finishes the chain in progress, as Enter does; with none it is the
         // view's context menu and never reaches the tools
         let i = match i {
-            Input::Click(_, Btn::Right) if !ed.chain().is_empty() => Input::Key(Key::Enter, Mods::NONE),
+            Input::Click(_, Btn::Right) if !ed.chain().is_empty() => {
+                Input::Key(Key::Enter, Mods::NONE)
+            }
             // Space with nothing typed ends the chain too; typed lengths keep their spaces, and a
             // tool that flips or marks edges with Space keeps it
             Input::Char(' ')
@@ -374,7 +383,13 @@ impl Interaction {
     pub fn preview(ed: &Editor) -> Preview {
         let mut out = Preview::default();
         if let Some(s) = &ed.ix.session {
-            s.preview(&Cx { ed, now_ms: ed.ix.now_ms }, &mut out);
+            s.preview(
+                &Cx {
+                    ed,
+                    now_ms: ed.ix.now_ms,
+                },
+                &mut out,
+            );
         }
         out
     }

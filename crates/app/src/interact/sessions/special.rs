@@ -67,7 +67,10 @@ pub fn live(ed: &Editor) -> Option<(Special, Scope)> {
         Special::Shape
     } else if crate::roof_edge_tools::armed_command(ed).is_some() {
         Special::RoofEdge
-    } else if crate::annot_text::dragging() || crate::annot_text::armed_command().is_some() || crate::annot_text::busy() {
+    } else if crate::annot_text::dragging()
+        || crate::annot_text::armed_command().is_some()
+        || crate::annot_text::busy()
+    {
         Special::Text
     } else if ed.topo.tool.is_some() {
         Special::Topo

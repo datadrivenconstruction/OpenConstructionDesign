@@ -47,7 +47,11 @@ pub(crate) fn path_ring(pts: &[(f64, f64)]) -> Vec<(f64, f64)> {
 /// A stair that does not fit its levels stays selectable by a mark at its origin.
 pub fn footprints(m: &Model, level: i64) -> Fp {
     let mut out: Fp = vec![];
-    for id in ids(m, "SELECT id FROM stair WHERE level=?1 OR top_level=?1", level) {
+    for id in ids(
+        m,
+        "SELECT id FROM stair WHERE level=?1 OR top_level=?1",
+        level,
+    ) {
         let mut rings: Vec<Vec<(f64, f64)>> = m
             .stair_plan(id, level, CUT)
             .map(|p| {
@@ -216,7 +220,10 @@ fn railing_info(ui: &mut egui::Ui, ed: &Editor, id: i64) {
     ui_kit::hint(ui, host);
     if let Ok(q) = ed.model.railing_quantities(id) {
         let u = ed.tool.units;
-        ui_kit::figures(ui, &[(tr("railing.length", &[]), display_length(q.length, u))]);
+        ui_kit::figures(
+            ui,
+            &[(tr("railing.length", &[]), display_length(q.length, u))],
+        );
     }
 }
 

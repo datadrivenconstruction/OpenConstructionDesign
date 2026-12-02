@@ -131,9 +131,20 @@ fn a_copy_without_edits_leaves_the_source_alone_and_equals_it() {
     let before = stamp(&f.src);
     let p = patch_file(&f.m, &f.key, &f.src, &f.out, None)
         .unwrap_or_else(|e| panic!("patch without edits failed: {e:?}"));
-    assert!(p.no_changes, "no edit was made, yet the patch reports changes");
-    assert_eq!(stamp(&f.src), before, "the source changed during an unedited copy");
-    assert_eq!(fs::read(&f.out).unwrap(), before.bytes, "the copy differs from the source");
+    assert!(
+        p.no_changes,
+        "no edit was made, yet the patch reports changes"
+    );
+    assert_eq!(
+        stamp(&f.src),
+        before,
+        "the source changed during an unedited copy"
+    );
+    assert_eq!(
+        fs::read(&f.out).unwrap(),
+        before.bytes,
+        "the copy differs from the source"
+    );
     assert_ne!(f.out, f.src);
     let _ = fs::remove_dir_all(&f.dir);
 }
@@ -152,12 +163,19 @@ fn an_edited_copy_is_written_beside_the_source_and_the_source_keeps_its_bytes() 
                 check_patched(&f.out, e, None)
                     .unwrap_or_else(|e| panic!("the patched copy fails its read-back: {e}"));
             }
-            assert!(f.out.exists(), "the patch reported success but wrote no copy");
+            assert!(
+                f.out.exists(),
+                "the patch reported success but wrote no copy"
+            );
         }
         // a refusal is allowed (the caller then rewrites to a new file); it must not touch the source
         Err(PatchError::Doubt { .. } | PatchError::Failed(_)) => {}
     }
-    assert_eq!(stamp(&f.src), before, "the source changed while the edited copy was made");
+    assert_eq!(
+        stamp(&f.src),
+        before,
+        "the source changed while the edited copy was made"
+    );
     let mut expect = names_before;
     if f.out.exists() {
         expect.push("copy.ifc".into());
@@ -190,7 +208,11 @@ fn a_source_changed_since_the_import_refuses_and_stays_as_it_is() {
         r.is_err(),
         "a patch over a source that changed since the import must refuse"
     );
-    assert_eq!(stamp(&f.src), before, "the refused patch touched the source");
+    assert_eq!(
+        stamp(&f.src),
+        before,
+        "the refused patch touched the source"
+    );
     let _ = fs::remove_dir_all(&f.dir);
 }
 
@@ -201,7 +223,8 @@ fn naming_the_source_as_the_output_never_destroys_it() {
     let _ = patch_file(&f.m, &f.key, &f.src, &f.src, None);
     let after = fs::read(&f.src).unwrap();
     assert_eq!(
-        after, before.bytes,
+        after,
+        before.bytes,
         "output == source emptied or rewrote the original ({} -> {} bytes)",
         before.bytes.len(),
         after.len()

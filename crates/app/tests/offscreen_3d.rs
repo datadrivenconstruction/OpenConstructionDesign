@@ -141,12 +141,14 @@ fn shot_3d(rs: &RenderState, level: &str, size: (u32, u32)) -> Shot {
 }
 
 fn supports_4x(rs: &RenderState) -> bool {
-    [ddc_app::shot::FORMAT, ddc_app::shot::DEPTH].iter().all(|f| {
-        rs.adapter
-            .get_texture_format_features(*f)
-            .flags
-            .sample_count_supported(4)
-    })
+    [ddc_app::shot::FORMAT, ddc_app::shot::DEPTH]
+        .iter()
+        .all(|f| {
+            rs.adapter
+                .get_texture_format_features(*f)
+                .flags
+                .sample_count_supported(4)
+        })
 }
 
 #[test]
@@ -163,16 +165,34 @@ fn offscreen_3d_frames_pass_api_validation() {
     ERRORS.lock().unwrap().clear();
     let size = (960, 640);
     // speed: 1x frame, only the screenshot's own resolve; quality: the 3D frame resolves too
-    for (level, want) in [("speed", 1), ("quality", if supports_4x(&rs) { 4 } else { 1 })] {
+    for (level, want) in [
+        ("speed", 1),
+        ("quality", if supports_4x(&rs) { 4 } else { 1 }),
+    ] {
         let s = shot_3d(&rs, level, size);
         assert_eq!(s.pixels.len(), (size.0 * size.1 * 4) as usize, "{level}");
-        assert_eq!(s.samples, Some(want), "{level}: sample count of the 3D frame");
-        assert!(s.stats.drawn > 0 && s.stats.triangles > 0, "{level}: {:?}", s.stats);
+        assert_eq!(
+            s.samples,
+            Some(want),
+            "{level}: sample count of the 3D frame"
+        );
+        assert!(
+            s.stats.drawn > 0 && s.stats.triangles > 0,
+            "{level}: {:?}",
+            s.stats
+        );
         // the 3D canvas holds more than the cleared background
         let first = &s.pixels[..4];
         let differ = s.pixels.chunks_exact(4).filter(|p| *p != first).count();
-        assert!(differ > (size.0 * size.1 / 10) as usize, "{level}: {differ} pixels drawn");
+        assert!(
+            differ > (size.0 * size.1 / 10) as usize,
+            "{level}: {differ} pixels drawn"
+        );
     }
     let errors = ERRORS.lock().unwrap().clone();
-    assert!(errors.is_empty(), "graphics API errors:\n{}", errors.join("\n"));
+    assert!(
+        errors.is_empty(),
+        "graphics API errors:\n{}",
+        errors.join("\n")
+    );
 }

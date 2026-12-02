@@ -87,7 +87,10 @@ pub fn sheet(c: &Conn, findings: &[Finding]) -> Sheet {
             }
             let hole = c.bolts[ids[0]].1.hole;
             BoltGroup {
-                plate: c.parts.get(plate).map_or_else(|| "-".to_string(), |p| p.mark.clone()),
+                plate: c
+                    .parts
+                    .get(plate)
+                    .map_or_else(|| "-".to_string(), |p| p.mark.clone()),
                 bolt,
                 count: ids.len(),
                 pitch,
@@ -100,7 +103,10 @@ pub fn sheet(c: &Conn, findings: &[Finding]) -> Sheet {
         groups,
         stiffeners: c.parts.iter().filter(|p| p.role == Role::Stiffener).count(),
         schedule: schedule(std::iter::once(c)),
-        findings: findings.iter().map(|f| (f.rule.key(), f.text.clone(), f.rule.is_error())).collect(),
+        findings: findings
+            .iter()
+            .map(|f| (f.rule.key(), f.text.clone(), f.rule.is_error()))
+            .collect(),
         note: NOT_DESIGN,
     }
 }

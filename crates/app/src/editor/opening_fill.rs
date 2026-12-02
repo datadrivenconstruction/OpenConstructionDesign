@@ -22,25 +22,42 @@ pub const STONE: [u8; 3] = [0x8d, 0x8a, 0x84];
 pub fn finish_rgb(material: &str) -> Option<[u8; 3]> {
     let m = material.to_lowercase();
     let has = |k: &[&str]| k.iter().any(|k| m.contains(k));
-    Some(if has(&["facade render", "render", "\u{448}\u{442}\u{443}\u{43a}\u{430}\u{442}\u{443}\u{440}"]) {
-        [0xe6, 0xe0, 0xd4]
-    } else if has(&["brick", "\u{43a}\u{438}\u{440}\u{43f}\u{438}\u{447}"]) {
-        [0xa8, 0x5c, 0x46]
-    } else if has(&["cladding", "\u{43e}\u{431}\u{43b}\u{438}\u{446}\u{43e}\u{432}"]) {
-        [0x6e, 0x73, 0x7a]
-    } else if has(&["roofing", "membrane", "\u{43a}\u{440}\u{43e}\u{432}\u{43b}", "\u{43c}\u{435}\u{43c}\u{431}\u{440}\u{430}\u{43d}"]) {
-        [0x5c, 0x5f, 0x64]
-    } else if has(&["timber", "wood", "\u{434}\u{435}\u{440}\u{435}\u{432}"]) {
-        [0xa8, 0x7c, 0x55]
-    } else {
-        return None;
-    })
+    Some(
+        if has(&[
+            "facade render",
+            "render",
+            "\u{448}\u{442}\u{443}\u{43a}\u{430}\u{442}\u{443}\u{440}",
+        ]) {
+            [0xe6, 0xe0, 0xd4]
+        } else if has(&["brick", "\u{43a}\u{438}\u{440}\u{43f}\u{438}\u{447}"]) {
+            [0xa8, 0x5c, 0x46]
+        } else if has(&[
+            "cladding",
+            "\u{43e}\u{431}\u{43b}\u{438}\u{446}\u{43e}\u{432}",
+        ]) {
+            [0x6e, 0x73, 0x7a]
+        } else if has(&[
+            "roofing",
+            "membrane",
+            "\u{43a}\u{440}\u{43e}\u{432}\u{43b}",
+            "\u{43c}\u{435}\u{43c}\u{431}\u{440}\u{430}\u{43d}",
+        ]) {
+            [0x5c, 0x5f, 0x64]
+        } else if has(&["timber", "wood", "\u{434}\u{435}\u{440}\u{435}\u{432}"]) {
+            [0xa8, 0x7c, 0x55]
+        } else {
+            return None;
+        },
+    )
 }
 
 /// Detail rules of the model: the built-in values under the last applied project's brief.
 pub fn rules(m: &Model) -> DetailRules {
     let mut set = ddc_gen::project::rules::RuleSet::new();
-    if let Some((_, v)) = crate::ai::project_plan::stored(m).ok().and_then(|s| s.into_iter().last()) {
+    if let Some((_, v)) = crate::ai::project_plan::stored(m)
+        .ok()
+        .and_then(|s| s.into_iter().last())
+    {
         if v["input"]["rules"].is_object() {
             // a brief the rule set refuses is refused whole: the built-in values stay
             let _ = set.apply_patch(ddc_gen::project::rules::Layer::Brief, &v["input"]["rules"]);
@@ -90,7 +107,12 @@ pub fn meshes(h: &HostWall, o: &Placed, element: u32, lod: Lod, r: &DetailRules)
         let i = match out.iter().position(|s| s.tag == tag) {
             Some(i) => i,
             None => {
-                out.push(SceneMesh { element, tag, positions: vec![], triangles: vec![] });
+                out.push(SceneMesh {
+                    element,
+                    tag,
+                    positions: vec![],
+                    triangles: vec![],
+                });
                 out.len() - 1
             }
         };
@@ -101,7 +123,11 @@ pub fn meshes(h: &HostWall, o: &Placed, element: u32, lod: Lod, r: &DetailRules)
             [a.x as f32, a.y as f32, (o.sill + q.z) as f32]
         }));
         // the host frame (along, normal, up) is right-handed like the local one: winding stays
-        s.triangles.extend(m.triangles.iter().map(|t| [t[0] + base, t[1] + base, t[2] + base]));
+        s.triangles.extend(
+            m.triangles
+                .iter()
+                .map(|t| [t[0] + base, t[1] + base, t[2] + base]),
+        );
     }
     out
 }
@@ -113,11 +139,27 @@ mod tests {
     use ddc_geom::v2;
 
     fn wall() -> HostWall {
-        HostWall { id: 1, a: v2(0.0, 0.0), b: v2(6.0, 0.0), height: 3.0, half: 0.15, run: 6.0 }
+        HostWall {
+            id: 1,
+            a: v2(0.0, 0.0),
+            b: v2(6.0, 0.0),
+            height: 3.0,
+            half: 0.15,
+            run: 6.0,
+        }
     }
 
     fn placed(kind: Kind, width: f64, sill: f64, height: f64) -> Placed {
-        Placed { id: 1, wall: 1, along: 1.0, width, sill, height, kind, flip: Flip::default() }
+        Placed {
+            id: 1,
+            wall: 1,
+            along: 1.0,
+            width,
+            sill,
+            height,
+            kind,
+            flip: Flip::default(),
+        }
     }
 
     fn bounds(ms: &[SceneMesh]) -> ([f32; 3], [f32; 3]) {
@@ -166,22 +208,43 @@ mod tests {
             let (lo, hi) = bounds(&ms);
             // a casing reaches 0.07 - 0.045 + 0.008 = 0.033 m past the opening edge
             let cased = lo[0] < 1.0 - 0.02 && hi[0] > 1.9 + 0.02;
-            assert_eq!(cased, lod != Lod::Coarse, "{lod:?}: casings past the opening {lo:?} {hi:?}");
+            assert_eq!(
+                cased,
+                lod != Lod::Coarse,
+                "{lod:?}: casings past the opening {lo:?} {hi:?}"
+            );
             // casings overlap the wall face; nothing below the floor or far above the head
             assert!(lo[0] > 1.0 - 0.1 && hi[0] < 1.9 + 0.1 && lo[2] > -1e-4 && hi[2] < 2.1 + 0.08);
         }
         let fine = meshes(&wall(), &o, 7, Lod::Fine, &r);
-        assert!(fine.iter().any(|m| m.tag == tag_rgb(STEEL, false)), "hardware");
-        assert!(fine.iter().any(|m| m.tag == tag_rgb(STONE, false)), "threshold");
+        assert!(
+            fine.iter().any(|m| m.tag == tag_rgb(STEEL, false)),
+            "hardware"
+        );
+        assert!(
+            fine.iter().any(|m| m.tag == tag_rgb(STONE, false)),
+            "threshold"
+        );
     }
 
     #[test]
     fn wide_doors_follow_the_rules_and_swing_to_the_flipped_side() {
         let r = DetailRules::default();
-        let glass = |o: &Placed, r: &DetailRules| meshes(&wall(), o, 1, Lod::Medium, r).iter().any(|m| m.tag == TAG_GLASS);
+        let glass = |o: &Placed, r: &DetailRules| {
+            meshes(&wall(), o, 1, Lod::Medium, r)
+                .iter()
+                .any(|m| m.tag == TAG_GLASS)
+        };
         let wide = placed(Kind::Door, 1.8, 0.0, 2.4);
         assert!(glass(&wide, &r));
-        assert!(!glass(&wide, &DetailRules { door_glazed_from: 2.5, door_double_from: 2.5, ..r }));
+        assert!(!glass(
+            &wide,
+            &DetailRules {
+                door_glazed_from: 2.5,
+                door_double_from: 2.5,
+                ..r
+            }
+        ));
         let leaf_y = |o: &Placed| {
             let ms = meshes(&wall(), o, 1, Lod::Medium, &r);
             let m = ms.iter().find(|m| m.tag == TAG_DOOR).unwrap();
@@ -205,9 +268,22 @@ mod tests {
         assert!(lo[2] > 0.9 - 0.06 && hi[2] < 2.7 + 1e-4, "{lo:?} {hi:?}");
         // the outside sill stands past the outer face
         assert!(lo[1] < -0.15 - 0.01);
-        let tiny = meshes(&wall(), &placed(Kind::Window, 0.3, 1.5, 0.3), 1, Lod::Fine, &r);
+        let tiny = meshes(
+            &wall(),
+            &placed(Kind::Window, 0.3, 1.5, 0.3),
+            1,
+            Lod::Fine,
+            &r,
+        );
         assert!(tiny.iter().any(|m| m.tag == TAG_GLASS));
-        assert!(meshes(&wall(), &placed(Kind::Void, 1.0, 0.0, 2.0), 1, Lod::Fine, &r).is_empty());
+        assert!(meshes(
+            &wall(),
+            &placed(Kind::Void, 1.0, 0.0, 2.0),
+            1,
+            Lod::Fine,
+            &r
+        )
+        .is_empty());
     }
 
     #[test]
@@ -219,6 +295,9 @@ mod tests {
         let mut b = a;
         b.along = 3.5;
         let (t2, p2) = opening_type(&wall(), &b, &r).unwrap();
-        assert!(std::sync::Arc::ptr_eq(&first, &cache::opening(&t2, &p2, Lod::Fine, &r)));
+        assert!(std::sync::Arc::ptr_eq(
+            &first,
+            &cache::opening(&t2, &p2, Lod::Fine, &r)
+        ));
     }
 }

@@ -5,13 +5,74 @@
 use ddc_io::xlsx::Style;
 
 /// Column keys that have a caption (`xlc.<key>` in the locale files).
-pub const KEYS: [&str; 55] = ["along", "area", "ax", "ay", "base_offset", "bulge", "bx", "by", "category", "color", "conductivity", "count", "delete", "density", "elevation", "glass", "hatch", "height", "hinge", "id", "kind", "layers", "length", "level", "material", "mullions", "name", "note", "number", "offset", "offset0", "outline", "panels", "perimeter", "pos", "px", "py", "shape", "sill", "specific_heat", "stype", "swing", "thickness", "top_offset", "total", "type", "type_name", "ugrid", "vgrid", "volume", "wall", "width", "wtype", "x", "y"];
+pub const KEYS: [&str; 55] = [
+    "along",
+    "area",
+    "ax",
+    "ay",
+    "base_offset",
+    "bulge",
+    "bx",
+    "by",
+    "category",
+    "color",
+    "conductivity",
+    "count",
+    "delete",
+    "density",
+    "elevation",
+    "glass",
+    "hatch",
+    "height",
+    "hinge",
+    "id",
+    "kind",
+    "layers",
+    "length",
+    "level",
+    "material",
+    "mullions",
+    "name",
+    "note",
+    "number",
+    "offset",
+    "offset0",
+    "outline",
+    "panels",
+    "perimeter",
+    "pos",
+    "px",
+    "py",
+    "shape",
+    "sill",
+    "specific_heat",
+    "stype",
+    "swing",
+    "thickness",
+    "top_offset",
+    "total",
+    "type",
+    "type_name",
+    "ugrid",
+    "vgrid",
+    "volume",
+    "wall",
+    "width",
+    "wtype",
+    "x",
+    "y",
+];
 
 /// Captions in the catalog language of `locale` (English when it is unknown).
 pub fn style(locale: &str) -> Style {
     Style::professional(
         KEYS.iter()
-            .map(|k| (k.to_string(), crate::tr_locale(locale, &format!("xlc.{k}"), &[])))
+            .map(|k| {
+                (
+                    k.to_string(),
+                    crate::tr_locale(locale, &format!("xlc.{k}"), &[]),
+                )
+            })
             .collect(),
     )
     .with_number_format(locale.starts_with("ru"), locale)
@@ -22,7 +83,10 @@ mod tests {
     use super::*;
 
     fn keys_of(lang: &str) -> std::collections::BTreeSet<String> {
-        let p = format!("{}/../ui/data/i18n/{lang}/xlc.json", env!("CARGO_MANIFEST_DIR"));
+        let p = format!(
+            "{}/../ui/data/i18n/{lang}/xlc.json",
+            env!("CARGO_MANIFEST_DIR")
+        );
         let v: std::collections::BTreeMap<String, String> =
             serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
         v.into_keys().collect()
@@ -36,8 +100,14 @@ mod tests {
                 assert!(!s.captions[k].starts_with("xlc."), "{loc}: {k} missing");
             }
         }
-        assert_ne!(style("ru").captions["height"], style("en").captions["height"]);
-        assert_eq!(style("ru-RU").captions["height"], style("ru").captions["height"]);
+        assert_ne!(
+            style("ru").captions["height"],
+            style("en").captions["height"]
+        );
+        assert_eq!(
+            style("ru-RU").captions["height"],
+            style("ru").captions["height"]
+        );
     }
 
     #[test]

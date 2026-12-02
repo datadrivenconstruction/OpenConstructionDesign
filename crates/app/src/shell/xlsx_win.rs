@@ -15,9 +15,9 @@ use egui::{self, RichText};
 
 use super::xlsx_counts as cnt;
 use super::xlsx_issues;
-use super::xlsx_scope;
-use super::xlsx_job::{self, XlsxJob, Outcome, SyncAction};
+use super::xlsx_job::{self, Outcome, SyncAction, XlsxJob};
 use super::xlsx_load::{self, XlsxLoad};
+use super::xlsx_scope;
 use super::EditorApp;
 
 /// Selection for a row id of a book sheet; only sheets that hold model elements.
@@ -161,7 +161,9 @@ pub fn way_out(error: Option<&str>, export_failed: bool) -> Option<(&'static str
 
 /// Start folder of "Save to...": the user's Documents, else home, else the temp folder.
 pub(crate) fn writable_default() -> PathBuf {
-    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from);
+    let home = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from);
     home.as_ref()
         .map(|h| h.join("Documents"))
         .filter(|d| d.is_dir())
@@ -173,7 +175,11 @@ pub(crate) fn writable_default() -> PathBuf {
 /// added when the name has no extension. A taken name is refused by the job, never replaced.
 pub(super) fn elsewhere_target(book: &Path, picked: Option<PathBuf>) -> Option<PathBuf> {
     let p = picked?;
-    let p = if p.extension().is_none() { p.with_extension("xlsx") } else { p };
+    let p = if p.extension().is_none() {
+        p.with_extension("xlsx")
+    } else {
+        p
+    };
     (p != book).then_some(p)
 }
 
@@ -188,16 +194,28 @@ pub fn error_buttons(export_failed: bool) -> Vec<(&'static str, ErrAct)> {
 
 /// Success toast of Apply: a wrong Apply is one click back (`undo`: the Apply wrote a step).
 /// The button takes back that Apply only (`xlsx_undo`); an older Apply's button is dropped.
-pub fn done_toast(toasts: &mut ddc_ui::notify::Toasts, lang: Lang, status: &Option<String>, undo: bool) {
+pub fn done_toast(
+    toasts: &mut ddc_ui::notify::Toasts,
+    lang: Lang,
+    status: &Option<String>,
+    undo: bool,
+) {
     use super::xlsx_undo::CMD;
-    let text = status.clone().unwrap_or_else(|| l(lang, "xlw.applied").to_string());
+    let text = status
+        .clone()
+        .unwrap_or_else(|| l(lang, "xlw.applied").to_string());
     toasts.live.retain(|t| t.command.as_deref() != Some(CMD));
     if !undo {
         toasts.push(ddc_ui::notify::Level::Success, text, None);
         return;
     }
     let text = format!("{text} (Ctrl+Z)");
-    toasts.push_cmd(ddc_ui::notify::Level::Success, text, l(lang, "xlw.undo"), CMD);
+    toasts.push_cmd(
+        ddc_ui::notify::Level::Success,
+        text,
+        l(lang, "xlw.undo"),
+        CMD,
+    );
 }
 
 /// Result of "Apply".
@@ -218,7 +236,13 @@ pub fn apply_preview(
     units: xlsx::Units,
     lang: Lang,
 ) -> Result<Applied, String> {
-    apply_preview_in(ed, pv, units, lang, if lang == Lang::Ru { "ru" } else { "en" })
+    apply_preview_in(
+        ed,
+        pv,
+        units,
+        lang,
+        if lang == Lang::Ru { "ru" } else { "en" },
+    )
 }
 
 /// `apply_preview` with the book captions taken by locale code.
@@ -341,22 +365,42 @@ fn apply_begin_with(
         .iter()
         .filter(|c| c.kind() == "added")
         .map(|c| {
-            let fp = pv.report.fingerprints.get(&(c.sheet.clone(), c.row)).cloned().unwrap_or_default();
+            let fp = pv
+                .report
+                .fingerprints
+                .get(&(c.sheet.clone(), c.row))
+                .cloned()
+                .unwrap_or_default();
             (c.sheet.clone(), c.row, fp)
         })
         .collect();
     let aliased = !pv.decisions.alias.is_empty();
-    let made_kept = if aliased { made_rows.clone() } else { Vec::new() };
-    let matched_rows = if aliased { super::xlsx_alias_ids::matched(&pv.report) } else { Vec::new() };
-    let link = (!made_rows.is_empty())
-        .then(|| std::sync::Arc::new(crate::editor::XlsxLink { book: pv.path.clone(), rows: made_rows }));
+    let made_kept = if aliased {
+        made_rows.clone()
+    } else {
+        Vec::new()
+    };
+    let matched_rows = if aliased {
+        super::xlsx_alias_ids::matched(&pv.report)
+    } else {
+        Vec::new()
+    };
+    let link = (!made_rows.is_empty()).then(|| {
+        std::sync::Arc::new(crate::editor::XlsxLink {
+            book: pv.path.clone(),
+            rows: made_rows,
+        })
+    });
     // copied, not taken: a refused Apply leaves the preview whole for the next try
     let props = pv.report.props.clone();
     let top = ed.model.op_top().ok();
     // the written step is compared with the preview; a difference takes it back
     let planned = props.clone();
-    let write = move |ed: &mut crate::editor::Editor, b| ed.apply_xlsx_linked(b, props, &summary, link);
-    if let Err(r) = super::xlsx_verify::verified(ed, lang == Lang::Ru, pv.report.batch(), &planned, write) {
+    let write =
+        move |ed: &mut crate::editor::Editor, b| ed.apply_xlsx_linked(b, props, &summary, link);
+    if let Err(r) =
+        super::xlsx_verify::verified(ed, lang == Lang::Ru, pv.report.batch(), &planned, write)
+    {
         let e = match r {
             super::xlsx_verify::Refused::Check(m) => return Err(m),
             super::xlsx_verify::Refused::Write(e) => e,
@@ -397,7 +441,11 @@ fn apply_begin_with(
         });
     }
     if skip {
-        let t = crate::tr_lang(lang == Lang::Ru, "xlw.new_rows_not_in_book", &[("n", &created.to_string())]);
+        let t = crate::tr_lang(
+            lang == Lang::Ru,
+            "xlw.new_rows_not_in_book",
+            &[("n", &created.to_string())],
+        );
         ed.status = Some(match ed.status.take() {
             Some(s) if !s.is_empty() => format!("{s} · {t}"),
             _ => t,
@@ -410,7 +458,15 @@ fn apply_begin_with(
     if !skip && aliased {
         skip = true;
         let ru = lang == Lang::Ru;
-        let r = super::xlsx_alias_ids::after_apply(&ed.model, &pv.path, read, &pv.decisions.alias, &made_kept, &matched_rows, ru);
+        let r = super::xlsx_alias_ids::after_apply(
+            &ed.model,
+            &pv.path,
+            read,
+            &pv.decisions.alias,
+            &made_kept,
+            &matched_rows,
+            ru,
+        );
         ids_in_place = r.in_sync;
         if r.stamp.is_some() {
             mark = r.stamp;
@@ -435,8 +491,20 @@ fn apply_begin_with(
     // Apply stays pending
     pv.watch.mark(mark);
     crate::help::first_card::note_xlsx_applied();
-    let tail = xlsx_job::ApplyTail { created, matched, kept_any: !kept.is_empty(), skip, ids_in_place };
-    Ok(Some(xlsx_job::JobOpts { kept, apply: Some(tail), scope: pv.scope.clone(), accept_losses: vec![], copy_to: None }))
+    let tail = xlsx_job::ApplyTail {
+        created,
+        matched,
+        kept_any: !kept.is_empty(),
+        skip,
+        ids_in_place,
+    };
+    Ok(Some(xlsx_job::JobOpts {
+        kept,
+        apply: Some(tail),
+        scope: pv.scope.clone(),
+        accept_losses: vec![],
+        copy_to: None,
+    }))
 }
 
 /// Where the "to check" disclosure keeps its state, and its state when nothing is kept. Quiet
@@ -475,7 +543,11 @@ pub(crate) fn check_cap(free: f32, row: f32, table_rows: usize) -> f32 {
     let xxl = ddc_ui::theme::space::XXL;
     let rows = (table_rows as f32).clamp(5.0, 15.0);
     let keep = row * rows + xxl * 3.0 + SP_SM * 4.0;
-    let most = if table_rows > 15 { xxl * 8.0 } else { f32::INFINITY };
+    let most = if table_rows > 15 {
+        xxl * 8.0
+    } else {
+        f32::INFINITY
+    };
     (free - keep).min(most).max(xxl * 2.0)
 }
 
@@ -496,7 +568,11 @@ pub(crate) fn proposal_note(p: &ddc_io::xlsx::Proposal, ru: bool) -> Option<Stri
         return None;
     }
     let rows: Vec<String> = p.refused.iter().map(u32::to_string).collect();
-    let key = if p.blocked() { "xlw.prop_refused_all" } else { "xlw.prop_refused_some" };
+    let key = if p.blocked() {
+        "xlw.prop_refused_all"
+    } else {
+        "xlw.prop_refused_some"
+    };
     Some(crate::tr_lang(ru, key, &[("rows", &rows.join(", "))]))
 }
 
@@ -505,7 +581,9 @@ pub(crate) fn proposal_note(p: &ddc_io::xlsx::Proposal, ru: bool) -> Option<Stri
 /// class flip takes a fresh id (the first keeps the plain one) and the old position.
 fn preview_window_id(ctx: &egui::Context, idle: bool) -> (egui::Id, Option<egui::Pos2>) {
     let slot = egui::Id::new("xlsx.preview_class");
-    let (last, n) = ctx.data(|d| d.get_temp::<(bool, u32)>(slot)).unwrap_or((idle, 0));
+    let (last, n) = ctx
+        .data(|d| d.get_temp::<(bool, u32)>(slot))
+        .unwrap_or((idle, 0));
     if last == idle {
         ctx.data_mut(|d| d.insert_temp(slot, (idle, n)));
         return (preview_id_n(n), None);
@@ -530,11 +608,7 @@ pub(crate) fn current_preview_id(ctx: &egui::Context) -> egui::Id {
 }
 
 /// The line under a disclosure closed over blocking items: its tick or decision is inside.
-fn collapsed_reason(
-    blocking: bool,
-    open: bool,
-    why: Option<&'static str>,
-) -> Option<&'static str> {
+fn collapsed_reason(blocking: bool, open: bool, why: Option<&'static str>) -> Option<&'static str> {
     why.filter(|_| blocking && !open)
 }
 
@@ -615,13 +689,21 @@ pub(super) fn free_copy(path: &Path) -> Option<PathBuf> {
     let stem = path.file_stem()?.to_string_lossy().into_owned();
     let mut root = stem.as_str();
     if let Some(i) = root.rfind("-synced") {
-        if root[i + 7..].trim_start_matches('-').chars().all(|c| c.is_ascii_digit()) {
+        if root[i + 7..]
+            .trim_start_matches('-')
+            .chars()
+            .all(|c| c.is_ascii_digit())
+        {
             root = &root[..i];
         }
     }
     let dir = path.parent()?;
     (1..100).find_map(|n| {
-        let tail = if n == 1 { String::new() } else { format!("-{n}") };
+        let tail = if n == 1 {
+            String::new()
+        } else {
+            format!("-{n}")
+        };
         let p = dir.join(format!("{root}-synced{tail}.xlsx"));
         (!p.exists()).then_some(p)
     })
@@ -690,9 +772,13 @@ fn os_error_code(low: &str) -> Option<u32> {
 pub fn is_locked(e: &str) -> bool {
     let low = e.to_lowercase();
     let by_code = os_error_code(&low).is_some_and(|c| matches!(c, 5 | 32 | 33));
-    let by_text = ["used by another process", "access is denied", "permission denied"]
-        .iter()
-        .any(|k| low.contains(k));
+    let by_text = [
+        "used by another process",
+        "access is denied",
+        "permission denied",
+    ]
+    .iter()
+    .any(|k| low.contains(k));
     by_code || by_text
 }
 
@@ -880,7 +966,10 @@ impl XlsxPreview {
     /// book's own names), then re-read. The workbook is not touched.
     pub fn read_as(&mut self, model: &mut ddc_model::Model, expected: &str, found: Option<&str>) {
         match found {
-            Some(f) => self.decisions.alias.insert(expected.to_string(), f.to_string()),
+            Some(f) => self
+                .decisions
+                .alias
+                .insert(expected.to_string(), f.to_string()),
             None => self.decisions.alias.remove(expected),
         };
         self.reload(model);
@@ -893,7 +982,13 @@ impl XlsxPreview {
             return;
         }
         let stamp = Stamp::of(&self.path);
-        match read(model, &self.path, self.delete_missing, &self.take, &self.decisions) {
+        match read(
+            model,
+            &self.path,
+            self.delete_missing,
+            &self.take,
+            &self.decisions,
+        ) {
             Ok(mut r) => {
                 for p in &mut r.proposals {
                     if let Some(old) = self
@@ -958,7 +1053,12 @@ impl XlsxPreview {
         match out {
             Ok((mut r, watch)) => {
                 for p in &mut r.proposals {
-                    if let Some(old) = self.report.proposals.iter().find(|o| o.spec.name == p.spec.name) {
+                    if let Some(old) = self
+                        .report
+                        .proposals
+                        .iter()
+                        .find(|o| o.spec.name == p.spec.name)
+                    {
                         p.accept = old.accept && !p.blocked();
                     }
                 }
@@ -1001,11 +1101,19 @@ impl XlsxPreview {
         let c = self.report.counts();
         let p = self.report.accepted();
         let ru = lang == Lang::Ru;
-        let (a, ch, d) = (c.added.to_string(), c.changed.to_string(), c.deleted.to_string());
+        let (a, ch, d) = (
+            c.added.to_string(),
+            c.changed.to_string(),
+            c.deleted.to_string(),
+        );
         let mut s = crate::tr_lang(
             ru,
             "xlw.summary",
-            &[("added", a.as_str()), ("changed", ch.as_str()), ("deleted", d.as_str())],
+            &[
+                ("added", a.as_str()),
+                ("changed", ch.as_str()),
+                ("deleted", d.as_str()),
+            ],
         );
         if p > 0 {
             s += &crate::tr_lang(ru, "xlw.summary_params", &[("n", &p.to_string())]);
@@ -1015,7 +1123,13 @@ impl XlsxPreview {
 }
 
 /// Count per sheet and, for a mass deletion, a warning with the explicit confirmation.
-fn mass_delete_block(ui: &mut egui::Ui, pv: &mut XlsxPreview, lang: Lang, warn: egui::Color32, sec: egui::Color32) {
+fn mass_delete_block(
+    ui: &mut egui::Ui,
+    pv: &mut XlsxPreview,
+    lang: Lang,
+    warn: egui::Color32,
+    sec: egui::Color32,
+) {
     let ru = lang == Lang::Ru;
     for d in &pv.report.deletions {
         let t = crate::tr_lang(
@@ -1043,7 +1157,15 @@ fn mass_delete_block(ui: &mut egui::Ui, pv: &mut XlsxPreview, lang: Lang, warn: 
     let th = ddc_ui::theme::of(ui.ctx());
     let cards = xlsx_issues::issue_cards(&pv.report, true);
     let none = xlsx_issues::conflict_choice(&pv.report);
-    xlsx_issues::show(ui, &th, ru, &cards, xlsx_issues::Slot::Mass, none, &mut pv.confirm_mass);
+    xlsx_issues::show(
+        ui,
+        &th,
+        ru,
+        &cards,
+        xlsx_issues::Slot::Mass,
+        none,
+        &mut pv.confirm_mass,
+    );
 }
 
 /// A click by pointer only: a focused button also reacts to Enter and Space.
@@ -1056,9 +1178,16 @@ fn apply_label(lang: Lang, changes: usize, deleted: usize) -> String {
         if changes == 0 {
             return l(lang, "xlw.apply").to_string();
         }
-        return super::xlsx_head::action_text(super::xlsx_head::Kind::Apply(changes), lang == Lang::Ru);
+        return super::xlsx_head::action_text(
+            super::xlsx_head::Kind::Apply(changes),
+            lang == Lang::Ru,
+        );
     }
-    crate::tr_lang(lang == Lang::Ru, "xlw.apply_delete", &[("n", &deleted.to_string())])
+    crate::tr_lang(
+        lang == Lang::Ru,
+        "xlw.apply_delete",
+        &[("n", &deleted.to_string())],
+    )
 }
 
 /// Up to `max` deleted elements as "sheet #id - type - level", and how many are left out.
@@ -1108,7 +1237,11 @@ fn default_book_path(
         .map(|s| s.to_string_lossy().into_owned())
         .filter(|s| !s.is_empty());
     let Some(stem) = stem else {
-        let key = if imperial { "xlw.file_imperial" } else { "xlw.file_metric" };
+        let key = if imperial {
+            "xlw.file_imperial"
+        } else {
+            "xlw.file_metric"
+        };
         return (None, l(lang, key).to_string());
     };
     let name = if imperial {
@@ -1187,10 +1320,18 @@ fn linked_footer(ui: &mut egui::Ui, lang: Lang, busy: bool) -> [bool; 3] {
     kit::dialog_footer(ui, |ui| {
         // Enter stays with the model: this panel sits beside the viewport
         let r = kit::primary_button(ui, l(lang, "xlw.synchronize"), !busy);
-        out[0] = r.on_disabled_hover_text(l(lang, "xlw.export_running")).clicked();
-        let r = ui.add_enabled_ui(!busy, |ui| kit::secondary_button(ui, l(lang, "xlw.export_again"))).inner;
+        out[0] = r
+            .on_disabled_hover_text(l(lang, "xlw.export_running"))
+            .clicked();
+        let r = ui
+            .add_enabled_ui(!busy, |ui| {
+                kit::secondary_button(ui, l(lang, "xlw.export_again"))
+            })
+            .inner;
         let r = r.on_hover_text(l(lang, "xlw.rewrite_the_workbook_from_the_mode"));
-        out[1] = r.on_disabled_hover_text(l(lang, "xlw.export_running")).clicked();
+        out[1] = r
+            .on_disabled_hover_text(l(lang, "xlw.export_running"))
+            .clicked();
         out[2] = kit::cancel_button(ui, l(lang, "xlw.close")).clicked();
     });
     out
@@ -1208,11 +1349,19 @@ fn filter_row(
 ) -> (egui::Rect, Option<egui::Rect>) {
     let boxed = ddc_ui::widgets::checkbox(ui, th, only_errors, l(lang, "xlw.errors_only")).rect;
     let note = note.map(|t| {
-        let tip = if no_base { "xlsx_delete.no_base_reason" } else { "xlw.not_in_book_tip" };
+        let tip = if no_base {
+            "xlsx_delete.no_base_reason"
+        } else {
+            "xlw.not_in_book_tip"
+        };
         ui.add_space(SP_XS);
-        ui.add(egui::Label::new(RichText::new(t).small().color(ui.visuals().weak_text_color())))
-            .on_hover_text(l(lang, tip))
-            .rect
+        ui.add(egui::Label::new(
+            RichText::new(t)
+                .small()
+                .color(ui.visuals().weak_text_color()),
+        ))
+        .on_hover_text(l(lang, tip))
+        .rect
     });
     (boxed, note)
 }
@@ -1221,7 +1370,10 @@ fn filter_row(
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum MissingToggle {
     Hidden,
-    Free { on: bool, busy: bool },
+    Free {
+        on: bool,
+        busy: bool,
+    },
     /// No baseline: shown disabled with its reason, cannot arm.
     NoBase,
 }
@@ -1242,11 +1394,17 @@ fn footer_tail(
             MissingToggle::Hidden => {}
             MissingToggle::Free { on, busy } => {
                 let label = crate::tr_str(ru, "xlsx_delete.delete_missing");
-                let key = if on { "xlw.ft_keep_missing_tip" } else { "xlw.not_in_book_tip" };
+                let key = if on {
+                    "xlw.ft_keep_missing_tip"
+                } else {
+                    "xlw.not_in_book_tip"
+                };
                 let tip = crate::tr_str(ru, key);
                 let mut v = on;
                 let r = ui
-                    .add_enabled_ui(!busy, |ui| ddc_ui::widgets::checkbox(ui, &th, &mut v, label))
+                    .add_enabled_ui(!busy, |ui| {
+                        ddc_ui::widgets::checkbox(ui, &th, &mut v, label)
+                    })
                     .inner;
                 if r.on_hover_text(tip).on_disabled_hover_text(tip).changed() {
                     flipped = Some(v);
@@ -1336,7 +1494,13 @@ impl EditorApp {
             return;
         }
         let g = xlsx_scope::guard(&mut self.ed.model, path, scope.as_ref(), |m, p| {
-            read(m, p, false, &xlsx::Take::default(), &KeyDecisions::default())
+            read(
+                m,
+                p,
+                false,
+                &xlsx::Take::default(),
+                &KeyDecisions::default(),
+            )
         });
         match g {
             Ok(xlsx_scope::Guard::Write) => self.xlsx_run(path, false, scope),
@@ -1361,11 +1525,19 @@ impl EditorApp {
         match xlsx_scope::archive_book(&c.path) {
             Ok(old) => {
                 self.xlsx_run(&c.path, false, c.scope);
-                let t = crate::tr_lang(lang == Lang::Ru, "xlsx_exists.archived", &[("path", &old.display().to_string())]);
+                let t = crate::tr_lang(
+                    lang == Lang::Ru,
+                    "xlsx_exists.archived",
+                    &[("path", &old.display().to_string())],
+                );
                 self.add_status(&t);
             }
             Err(e) => {
-                let t = crate::tr_lang(lang == Lang::Ru, "xlsx_exists.archive_failed", &[("error", &e)]);
+                let t = crate::tr_lang(
+                    lang == Lang::Ru,
+                    "xlsx_exists.archive_failed",
+                    &[("error", &e)],
+                );
                 self.ed.status = Some(t);
             }
         }
@@ -1376,7 +1548,11 @@ impl EditorApp {
             return;
         };
         let ru = lang == Lang::Ru;
-        let file = |p: &Path| p.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let file = |p: &Path| {
+            p.file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        };
         #[derive(PartialEq)]
         enum Pick {
             None,
@@ -1386,39 +1562,47 @@ impl EditorApp {
             Close,
         }
         let mut pick = Pick::None;
-        kit::Dialog::new("xlsx_overwrite", l(lang, "xlsx_exists.title"), kit::DialogSize::Form)
-            .size([400.0, 0.0])
-            .show(ctx, |ui| {
-                ui.add(egui::Label::new(file(&c.path)).truncate());
-                ui.add_space(SP_SM);
-                if !c.ours {
-                    ui.add(egui::Label::new(l(lang, "xlsx_exists.foreign")).wrap());
+        kit::Dialog::new(
+            "xlsx_overwrite",
+            l(lang, "xlsx_exists.title"),
+            kit::DialogSize::Form,
+        )
+        .size([400.0, 0.0])
+        .show(ctx, |ui| {
+            ui.add(egui::Label::new(file(&c.path)).truncate());
+            ui.add_space(SP_SM);
+            if !c.ours {
+                ui.add(egui::Label::new(l(lang, "xlsx_exists.foreign")).wrap());
+            }
+            if c.pending > 0 {
+                let t = crate::tr_lang(ru, "xlsx_exists.pending", &[("n", &c.pending.to_string())]);
+                ui.add(egui::Label::new(t).wrap());
+            }
+            if c.outside > 0 {
+                let t = crate::tr_lang(ru, "xlsx_exists.outside", &[("n", &c.outside.to_string())]);
+                ui.add(egui::Label::new(t).wrap());
+            }
+            ui.add_space(SP_MD);
+            ui.horizontal_wrapped(|ui| {
+                let name = crate::tr_lang(ru, "xlsx_exists.new_name", &[("name", &file(&c.name))]);
+                if kit::primary_button(ui, name, true).clicked() {
+                    pick = Pick::NewName;
                 }
-                if c.pending > 0 {
-                    let t = crate::tr_lang(ru, "xlsx_exists.pending", &[("n", &c.pending.to_string())]);
-                    ui.add(egui::Label::new(t).wrap());
+                if c.ours
+                    && c.pending > 0
+                    && kit::secondary_button(ui, l(lang, "xlsx_exists.apply_first")).clicked()
+                {
+                    pick = Pick::Apply;
                 }
-                if c.outside > 0 {
-                    let t = crate::tr_lang(ru, "xlsx_exists.outside", &[("n", &c.outside.to_string())]);
-                    ui.add(egui::Label::new(t).wrap());
+                if c.ours && kit::danger_button(ui, l(lang, "xlsx_exists.replace"), true).clicked()
+                {
+                    pick = Pick::Replace;
                 }
-                ui.add_space(SP_MD);
-                ui.horizontal_wrapped(|ui| {
-                    let name = crate::tr_lang(ru, "xlsx_exists.new_name", &[("name", &file(&c.name))]);
-                    if kit::primary_button(ui, name, true).clicked() {
-                        pick = Pick::NewName;
-                    }
-                    if c.ours && c.pending > 0 && kit::secondary_button(ui, l(lang, "xlsx_exists.apply_first")).clicked() {
-                        pick = Pick::Apply;
-                    }
-                    if c.ours && kit::danger_button(ui, l(lang, "xlsx_exists.replace"), true).clicked() {
-                        pick = Pick::Replace;
-                    }
-                    if kit::cancel_button(ui, l(lang, "xlw.cancel")).clicked() {
-                        pick = Pick::Close;
-                    }
-                });
+                if kit::cancel_button(ui, l(lang, "xlw.cancel")).clicked() {
+                    pick = Pick::Close;
+                }
             });
+        });
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             pick = Pick::Close;
         }
@@ -1448,7 +1632,11 @@ impl EditorApp {
             return;
         }
         self.xlsx_scope = scope.clone();
-        let opts = xlsx_job::JobOpts { scope, accept_losses: accept, ..Default::default() };
+        let opts = xlsx_job::JobOpts {
+            scope,
+            accept_losses: accept,
+            ..Default::default()
+        };
         let u = book_units(self.ed.tool.units);
         let locale = self.sh.cat.lang.code();
         let rev = self.ed.content_snap();
@@ -1473,7 +1661,11 @@ impl EditorApp {
         }
         let lang = self.xlang();
         let Some(copy) = free_copy(path) else {
-            self.ed.status = Some(format!("{}: {}", l(lang, "xlw.not_saved"), l(lang, "xlsx_readonly.no_copy_name")));
+            self.ed.status = Some(format!(
+                "{}: {}",
+                l(lang, "xlw.not_saved"),
+                l(lang, "xlsx_readonly.no_copy_name")
+            ));
             return;
         };
         self.xlsx_export_into(path, scope, copy);
@@ -1485,7 +1677,9 @@ impl EditorApp {
         if self.xlsx_busy() {
             return;
         }
-        let name = path.file_name().map_or_else(|| "book.xlsx".into(), |n| n.to_string_lossy().into_owned());
+        let name = path
+            .file_name()
+            .map_or_else(|| "book.xlsx".into(), |n| n.to_string_lossy().into_owned());
         let picked = crate::file_pick::Dlg::new()
             .set_title(l(self.xlang(), "xlsx_write.save_to"))
             .add_filter("xlsx", &["xlsx"])
@@ -1497,7 +1691,12 @@ impl EditorApp {
 
     /// The picked file of "Save to...": nothing is written on cancel; the link moves to the new
     /// book only once the worker has written it (`Outcome::Copied`).
-    fn xlsx_export_picked(&mut self, path: &Path, scope: Option<xlsx::Scope>, picked: Option<PathBuf>) {
+    fn xlsx_export_picked(
+        &mut self,
+        path: &Path,
+        scope: Option<xlsx::Scope>,
+        picked: Option<PathBuf>,
+    ) {
         match elsewhere_target(path, picked) {
             Some(to) => self.xlsx_export_into(path, scope, to),
             None => self.ed.status = Some(l(self.xlang(), "xlw.export_cancelled").into()),
@@ -1510,7 +1709,11 @@ impl EditorApp {
             return;
         }
         self.xlsx_scope = scope.clone();
-        let opts = xlsx_job::JobOpts { scope, copy_to: Some(copy), ..Default::default() };
+        let opts = xlsx_job::JobOpts {
+            scope,
+            copy_to: Some(copy),
+            ..Default::default()
+        };
         let u = book_units(self.ed.tool.units);
         let locale = self.sh.cat.lang.code();
         let rev = self.ed.content_snap();
@@ -1531,7 +1734,14 @@ impl EditorApp {
         }
         match o {
             Outcome::Done => {
-                let t = l(lang, if again { "xlw.workbook_updated" } else { "xlw.saved" });
+                let t = l(
+                    lang,
+                    if again {
+                        "xlw.workbook_updated"
+                    } else {
+                        "xlw.saved"
+                    },
+                );
                 self.ed.status = Some(format!("{t}: {}", path.display()));
                 remember_in(&self.ed.model, path);
                 crate::help::tutorial::note_xlsx_exported();
@@ -1566,7 +1776,12 @@ impl EditorApp {
                 // the new book would drop parts of the old one: the user decides
                 if let Some(items) = xlsx::loss_items(&e) {
                     let scope = self.xlsx_scope.clone();
-                    self.xlsx_loss = Some(super::xlsx_loss::LossCard { path: path.to_path_buf(), again, scope, items });
+                    self.xlsx_loss = Some(super::xlsx_loss::LossCard {
+                        path: path.to_path_buf(),
+                        again,
+                        scope,
+                        items,
+                    });
                 }
                 // the linked panel shows the reason and offers Retry
                 if let Some(pv) = self.xlsx.as_mut().filter(|p| p.path == path) {
@@ -1602,7 +1817,11 @@ impl EditorApp {
     /// The book was locked: the -synced copy is named and remembered as the linked book.
     fn copy_note(&mut self, copy: &Path) {
         let lang = self.xlang();
-        let t = crate::tr_lang(lang == Lang::Ru, "xlsx_readonly.copied", &[("path", &copy.display().to_string())]);
+        let t = crate::tr_lang(
+            lang == Lang::Ru,
+            "xlsx_readonly.copied",
+            &[("path", &copy.display().to_string())],
+        );
         self.add_status(&t);
         remember_in(&self.ed.model, copy);
     }
@@ -1671,7 +1890,11 @@ impl EditorApp {
 
     fn add_status(&mut self, t: &str) {
         let s = self.ed.status.take().unwrap_or_default();
-        self.ed.status = Some(if s.is_empty() { t.to_string() } else { format!("{s} · {t}") });
+        self.ed.status = Some(if s.is_empty() {
+            t.to_string()
+        } else {
+            format!("{s} · {t}")
+        });
     }
 
     /// List of the cells the last export cut or left blank, until the user closes it.
@@ -1694,32 +1917,46 @@ impl EditorApp {
             .show(ctx, |ui| {
                 ui.add(egui::Label::new(t("xlcell.intro")).wrap());
                 ui.add_space(SP_SM);
-                egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                    egui::Grid::new("xlcell_notes").striped(true).show(ui, |ui| {
-                        for h in ["xlcell.col_sheet", "xlcell.col_row", "xlcell.col_col", "xlcell.col_id", "xlcell.col_what"] {
-                            ui.label(RichText::new(t(h)).strong());
-                        }
-                        ui.end_row();
-                        for n in self.xlsx_cell_notes.iter().take(SHOWN) {
-                            let cell = egui::vec2(sheet_w, ui.spacing().interact_size.y);
-                            ui.allocate_ui(cell, |ui| {
-                                ui.add(egui::Label::new(&n.sheet).truncate());
+                egui::ScrollArea::vertical()
+                    .max_height(300.0)
+                    .show(ui, |ui| {
+                        egui::Grid::new("xlcell_notes")
+                            .striped(true)
+                            .show(ui, |ui| {
+                                for h in [
+                                    "xlcell.col_sheet",
+                                    "xlcell.col_row",
+                                    "xlcell.col_col",
+                                    "xlcell.col_id",
+                                    "xlcell.col_what",
+                                ] {
+                                    ui.label(RichText::new(t(h)).strong());
+                                }
+                                ui.end_row();
+                                for n in self.xlsx_cell_notes.iter().take(SHOWN) {
+                                    let cell = egui::vec2(sheet_w, ui.spacing().interact_size.y);
+                                    ui.allocate_ui(cell, |ui| {
+                                        ui.add(egui::Label::new(&n.sheet).truncate());
+                                    });
+                                    ui.label(n.row.to_string());
+                                    ui.label(n.col.to_string());
+                                    ui.label(n.id.map(|i| i.to_string()).unwrap_or_default());
+                                    let what = match n.kind {
+                                        xlsx::ExportNoteKind::Clipped => "xlcell.what_clipped",
+                                        xlsx::ExportNoteKind::NonFinite => "xlcell.what_blank",
+                                    };
+                                    ui.label(t(what));
+                                    ui.end_row();
+                                }
                             });
-                            ui.label(n.row.to_string());
-                            ui.label(n.col.to_string());
-                            ui.label(n.id.map(|i| i.to_string()).unwrap_or_default());
-                            let what = match n.kind {
-                                xlsx::ExportNoteKind::Clipped => "xlcell.what_clipped",
-                                xlsx::ExportNoteKind::NonFinite => "xlcell.what_blank",
-                            };
-                            ui.label(t(what));
-                            ui.end_row();
-                        }
                     });
-                });
                 let more = self.xlsx_cell_notes.len().saturating_sub(SHOWN);
                 if more > 0 {
-                    ui.label(crate::tr_lang(ru, "xlcell.more", &[("count", &more.to_string())]));
+                    ui.label(crate::tr_lang(
+                        ru,
+                        "xlcell.more",
+                        &[("count", &more.to_string())],
+                    ));
                 }
                 ui.add_space(SP_MD);
                 if kit::cancel_button(ui, t("xlcell.close")).clicked() {
@@ -1752,7 +1989,10 @@ impl EditorApp {
                 let tail = job.apply.clone();
                 // taken with the result: the worker read them on its own thread
                 let notes = job.take_notes();
-                let written = matches!(o, Outcome::Done | Outcome::Dropped { .. } | Outcome::Copied(_));
+                let written = matches!(
+                    o,
+                    Outcome::Done | Outcome::Dropped { .. } | Outcome::Copied(_)
+                );
                 self.xlsx_job = None;
                 match tail {
                     Some(t) => self.xlsx_apply_done(&path, rev, &t, o),
@@ -1770,16 +2010,32 @@ impl EditorApp {
         let mut stop = false;
         if let Some(job) = &self.xlsx_job {
             // `poll` sets stage STAGES (past the last name) once the result is taken
-            let names = ["xlw.stage_read", "xlw.stage_write", "xlw.stage_check", "xlw.stage_finish"];
-            let stage = names.get(usize::from(job.stage())).copied().unwrap_or("xlw.stage_finish");
-            let text = if job.cancelling() { l(lang, "xlw.stopping") } else { l(lang, stage) };
-            kit::Dialog::new("xlsx_exporting", l(lang, "xlw.exporting"), kit::DialogSize::Form)
-                .size([380.0, 0.0])
-                .show(ctx, |ui| {
-                    ui.add(egui::Label::new(job.target.display().to_string()).truncate());
-                    ui.add_space(SP_SM);
-                    stop = kit::progress_row(ui, job.fraction(), text, l(lang, "xlw.cancel"));
-                });
+            let names = [
+                "xlw.stage_read",
+                "xlw.stage_write",
+                "xlw.stage_check",
+                "xlw.stage_finish",
+            ];
+            let stage = names
+                .get(usize::from(job.stage()))
+                .copied()
+                .unwrap_or("xlw.stage_finish");
+            let text = if job.cancelling() {
+                l(lang, "xlw.stopping")
+            } else {
+                l(lang, stage)
+            };
+            kit::Dialog::new(
+                "xlsx_exporting",
+                l(lang, "xlw.exporting"),
+                kit::DialogSize::Form,
+            )
+            .size([380.0, 0.0])
+            .show(ctx, |ui| {
+                ui.add(egui::Label::new(job.target.display().to_string()).truncate());
+                ui.add_space(SP_SM);
+                stop = kit::progress_row(ui, job.fraction(), text, l(lang, "xlw.cancel"));
+            });
         }
         if stop {
             if let Some(job) = &self.xlsx_job {
@@ -1789,26 +2045,30 @@ impl EditorApp {
         if let Some(mut card) = self.xlsx_card.take() {
             let ru = lang == Lang::Ru;
             let (mut go, mut close) = (false, false);
-            kit::Dialog::new("xlsx_scope", l(lang, "xlsx_scope.title"), kit::DialogSize::Form)
-                .size([340.0, 0.0])
-                .show(ctx, |ui| {
-                    ui.add(egui::Label::new(l(lang, "xlsx_scope.intro")).wrap());
+            kit::Dialog::new(
+                "xlsx_scope",
+                l(lang, "xlsx_scope.title"),
+                kit::DialogSize::Form,
+            )
+            .size([340.0, 0.0])
+            .show(ctx, |ui| {
+                ui.add(egui::Label::new(l(lang, "xlsx_scope.intro")).wrap());
+                ui.add_space(SP_SM);
+                xlsx_scope::show(ui, &mut card, ru);
+                if let Some(e) = &card.error {
                     ui.add_space(SP_SM);
-                    xlsx_scope::show(ui, &mut card, ru);
-                    if let Some(e) = &card.error {
-                        ui.add_space(SP_SM);
-                        kit::error_note(ui, e);
+                    kit::error_note(ui, e);
+                }
+                ui.add_space(SP_MD);
+                ui.horizontal(|ui| {
+                    if kit::primary_button(ui, l(lang, "xlsx_scope.export"), true).clicked() {
+                        go = true;
                     }
-                    ui.add_space(SP_MD);
-                    ui.horizontal(|ui| {
-                        if kit::primary_button(ui, l(lang, "xlsx_scope.export"), true).clicked() {
-                            go = true;
-                        }
-                        if kit::cancel_button(ui, l(lang, "xlw.cancel")).clicked() {
-                            close = true;
-                        }
-                    });
+                    if kit::cancel_button(ui, l(lang, "xlw.cancel")).clicked() {
+                        close = true;
+                    }
                 });
+            });
             if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
                 close = true;
             }
@@ -1825,20 +2085,24 @@ impl EditorApp {
         self.xlsx_relink_card(ctx);
         if self.xlsx_offer {
             let (mut export, mut close) = (false, false);
-            kit::Dialog::new("xlsx_sync_offer", l(lang, "xlw.sync_none_title"), kit::DialogSize::Form)
-                .size([380.0, 0.0])
-                .show(ctx, |ui| {
-                    ui.add(egui::Label::new(l(lang, "xlw.sync_none")).wrap());
-                    ui.add_space(SP_MD);
-                    ui.horizontal(|ui| {
-                        if kit::primary_button(ui, l(lang, "xlw.offer_export"), true).clicked() {
-                            export = true;
-                        }
-                        if kit::cancel_button(ui, l(lang, "xlw.close")).clicked() {
-                            close = true;
-                        }
-                    });
+            kit::Dialog::new(
+                "xlsx_sync_offer",
+                l(lang, "xlw.sync_none_title"),
+                kit::DialogSize::Form,
+            )
+            .size([380.0, 0.0])
+            .show(ctx, |ui| {
+                ui.add(egui::Label::new(l(lang, "xlw.sync_none")).wrap());
+                ui.add_space(SP_MD);
+                ui.horizontal(|ui| {
+                    if kit::primary_button(ui, l(lang, "xlw.offer_export"), true).clicked() {
+                        export = true;
+                    }
+                    if kit::cancel_button(ui, l(lang, "xlw.close")).clicked() {
+                        close = true;
+                    }
                 });
+            });
             if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
                 close = true;
             }
@@ -1892,7 +2156,9 @@ impl EditorApp {
                 pv.synced = false;
                 pv.hold();
                 // a locked book is not read yet: one that names another project never takes the link
-                if super::xlsx_project::origin(&self.ed.model, path) == super::xlsx_project::Origin::Other {
+                if super::xlsx_project::origin(&self.ed.model, path)
+                    == super::xlsx_project::Origin::Other
+                {
                     remember(path);
                 } else {
                     remember_in(&self.ed.model, path);
@@ -1976,7 +2242,9 @@ impl EditorApp {
             Reloaded::Applied => return,
             Reloaded::Cancelled => l(lang, "xlw.reload_cancelled").to_string(),
             Reloaded::Locked => l(lang, "xlw.reload_locked").to_string(),
-            Reloaded::Failed(e) => format!("{}: {}", l(lang, "xlw.reload_failed"), book_error(&e, lang)),
+            Reloaded::Failed(e) => {
+                format!("{}: {}", l(lang, "xlw.reload_failed"), book_error(&e, lang))
+            }
         };
         self.ed.status = Some(line);
     }
@@ -2033,7 +2301,8 @@ impl EditorApp {
                     self.ed.status = Some(l(lang, "xlw.load_cancelled").into());
                 }
                 Ok((report, watch)) => {
-                    let pv = XlsxPreview::from_report(&path, dm, report, watch, xlsx::Take::default());
+                    let pv =
+                        XlsxPreview::from_report(&path, dm, report, watch, xlsx::Take::default());
                     self.xlsx_loaded(&path, dm, rev, Ok(pv));
                 }
                 Err(e) => self.xlsx_loaded(&path, dm, rev, Err(e)),
@@ -2041,14 +2310,22 @@ impl EditorApp {
             return;
         }
         let mut stop = false;
-        kit::Dialog::new("xlsx_loading", l(lang, "xlw.loading"), kit::DialogSize::Form)
-            .size([380.0, 0.0])
-            .show(ctx, |ui| {
-                let text = if job.cancelling() { l(lang, "xlw.stopping") } else { l(lang, "xlw.stage_load") };
-                ui.add(egui::Label::new(job.path.display().to_string()).truncate());
-                ui.add_space(SP_SM);
-                stop = kit::progress_row(ui, job.fraction(), text, l(lang, "xlw.cancel"));
-            });
+        kit::Dialog::new(
+            "xlsx_loading",
+            l(lang, "xlw.loading"),
+            kit::DialogSize::Form,
+        )
+        .size([380.0, 0.0])
+        .show(ctx, |ui| {
+            let text = if job.cancelling() {
+                l(lang, "xlw.stopping")
+            } else {
+                l(lang, "xlw.stage_load")
+            };
+            ui.add(egui::Label::new(job.path.display().to_string()).truncate());
+            ui.add_space(SP_SM);
+            stop = kit::progress_row(ui, job.fraction(), text, l(lang, "xlw.cancel"));
+        });
         if stop {
             job.cancel();
         }
@@ -2097,7 +2374,10 @@ impl EditorApp {
         let changed_on_disk = self.xlsx_load.is_none() && pv.reload_due(Instant::now());
         if changed_on_disk {
             // rows moved or changed: old decisions would point at the wrong rows
-            pv.decisions = KeyDecisions { alias: std::mem::take(&mut pv.decisions.alias), ..KeyDecisions::default() };
+            pv.decisions = KeyDecisions {
+                alias: std::mem::take(&mut pv.decisions.alias),
+                ..KeyDecisions::default()
+            };
             pv.dup_new.clear();
         }
         let th = &self.sh.theme;
@@ -2130,11 +2410,23 @@ impl EditorApp {
         let mut err_act: Option<ErrAct> = None;
         let error_line = |ui: &mut egui::Ui, pv: &XlsxPreview| -> Option<ErrAct> {
             let e = pv.error.as_ref()?;
-            let t = l(lang, if pv.export_failed { "xlw.not_saved" } else { "xlw.workbook_not_read" });
+            let t = l(
+                lang,
+                if pv.export_failed {
+                    "xlw.not_saved"
+                } else {
+                    "xlw.workbook_not_read"
+                },
+            );
             kit::error_note(ui, &format!("{t}: {}", book_error(e, lang)));
             let mut act = None;
             let eth = ddc_ui::theme::of(ui.ctx());
-            let quiet = |ui: &mut egui::Ui, text: &str| ddc_ui::widgets::Button::quiet(text).small().show(ui, &eth).clicked();
+            let quiet = |ui: &mut egui::Ui, text: &str| {
+                ddc_ui::widgets::Button::quiet(text)
+                    .small()
+                    .show(ui, &eth)
+                    .clicked()
+            };
             ui.horizontal(|ui| {
                 for (k, a) in error_buttons(pv.export_failed) {
                     if quiet(ui, l(lang, k)) {
@@ -2166,33 +2458,35 @@ impl EditorApp {
                 egui::Align2::RIGHT_BOTTOM,
                 hud_offset(bottom, stack),
             )
-                .size([ddc_ui::theme::layout::DIALOG_FORM, 0.0])
-                .stable()
-                .open(&mut open)
-                .show(ctx, |ui| {
-                    super::xlsx_head::strip(ui, &head, ru);
+            .size([ddc_ui::theme::layout::DIALOG_FORM, 0.0])
+            .stable()
+            .open(&mut open)
+            .show(ctx, |ui| {
+                super::xlsx_head::strip(ui, &head, ru);
+                ui.label(
+                    RichText::new(l(lang, "xlw.the_workbook_matches_the_model_sav")).color(sec),
+                );
+                if pv.created > 0 {
                     ui.label(
-                        RichText::new(l(lang, "xlw.the_workbook_matches_the_model_sav"))
-                        .color(sec),
-                    );
-                    if pv.created > 0 {
-                        ui.label(
-                            RichText::new(l(lang, "xlw.new_rows_get_their_id_after_re_exp"))
+                        RichText::new(l(lang, "xlw.new_rows_get_their_id_after_re_exp"))
                             .color(warn),
-                        );
-                    }
-                    err_act = error_line(ui, &pv).or(err_act);
-                    let fth = ddc_ui::theme::of(ui.ctx());
-                    if pv.copy_made
-                        && ddc_ui::widgets::Button::quiet(l(lang, "xlsx_readonly.show_in_folder")).small().show(ui, &fth).clicked()
-                    {
-                        super::xlsx_head::show_in_folder(&pv.path);
-                    }
-                    let [again, export, close] = linked_footer(ui, lang, busy);
-                    reload |= again;
-                    reexport |= export;
-                    cancel |= close;
-                });
+                    );
+                }
+                err_act = error_line(ui, &pv).or(err_act);
+                let fth = ddc_ui::theme::of(ui.ctx());
+                if pv.copy_made
+                    && ddc_ui::widgets::Button::quiet(l(lang, "xlsx_readonly.show_in_folder"))
+                        .small()
+                        .show(ui, &fth)
+                        .clicked()
+                {
+                    super::xlsx_head::show_in_folder(&pv.path);
+                }
+                let [again, export, close] = linked_footer(ui, lang, busy);
+                reload |= again;
+                reexport |= export;
+                cancel |= close;
+            });
         } else {
             let c = pv.report.counts();
             let nerr = pv.report.blocking();
@@ -2249,25 +2543,33 @@ impl EditorApp {
             let idle = super::xlsx_idle::is_idle(total, nerr, nign, notes, pv.report.matches.len());
             // nothing to show: fixed width, height follows the content. Otherwise the table is the
             // content: a workspace window that opens as tall as the screen allows
-            let class = if idle { kit::DialogSize::Form } else { kit::DialogSize::Workspace };
+            let class = if idle {
+                kit::DialogSize::Form
+            } else {
+                kit::DialogSize::Workspace
+            };
             let tall = ddc_ui::theme::layout::DIALOG_WORKSPACE_H + ddc_ui::theme::space::XXL * 4.0;
             let (win_id, win_pos) = preview_window_id(ctx, idle);
             let title = l(lang, "xlw.import_from_a_workbook");
             // each class keeps its own saved geometry: a dragged idle form must not size the
             // workspace or beat the position it takes over
             let mut dialog = kit::Dialog::new(
-                if idle { "xlsx_preview" } else { PREVIEW_WORK_GEOM },
+                if idle {
+                    "xlsx_preview"
+                } else {
+                    PREVIEW_WORK_GEOM
+                },
                 title,
                 class,
             )
-                .id(win_id)
-                .size(if idle {
-                    [super::xlsx_idle::width(idle), 0.0]
-                } else {
-                    [ddc_ui::theme::layout::DIALOG_WORKSPACE, tall]
-                })
-                .stable()
-                .open(&mut open);
+            .id(win_id)
+            .size(if idle {
+                [super::xlsx_idle::width(idle), 0.0]
+            } else {
+                [ddc_ui::theme::layout::DIALOG_WORKSPACE, tall]
+            })
+            .stable()
+            .open(&mut open);
             if let Some(p) = win_pos {
                 dialog = dialog.first_pos(p);
             }
@@ -2275,10 +2577,7 @@ impl EditorApp {
                 // the room's bottom before any row lands: egui grows max_rect with what overflows
                 let room_bottom = ui.max_rect().bottom();
                 super::xlsx_head::strip(ui, &head, ru);
-                kit::elided_weak(
-                    ui,
-                    l(lang, "xlw.preview_model_unchanged_workbook_i"),
-                );
+                kit::elided_weak(ui, l(lang, "xlw.preview_model_unchanged_workbook_i"));
                 err_act = error_line(ui, &pv).or(err_act);
                 ui.add_space(SP_SM);
                 {
@@ -2319,7 +2618,13 @@ impl EditorApp {
                     let chip = |ui: &mut egui::Ui, n: usize, label: &str, col: egui::Color32| {
                         let col = if n == 0 { sec } else { col };
                         let whole = super::xl_diff::chip_fits(ui, n, label, false);
-                        let text = |t: RichText| if whole { egui::Label::new(t).extend() } else { egui::Label::new(t) };
+                        let text = |t: RichText| {
+                            if whole {
+                                egui::Label::new(t).extend()
+                            } else {
+                                egui::Label::new(t)
+                            }
+                        };
                         let r = egui::Frame::new()
                             .fill(col.gamma_multiply(0.12))
                             .corner_radius(ddc_ui::theme::radius::SM)
@@ -2396,7 +2701,8 @@ impl EditorApp {
                     check_open = ctx.data(|d| d.get_temp::<bool>(key)).unwrap_or(by_default);
                     check_open |= pv.only_errors || goto.is_some();
                     let n = n_check.to_string();
-                    let title = crate::tr_lang(lang == Lang::Ru, "xlsx_confirm.to_check", &[("n", &n)]);
+                    let title =
+                        crate::tr_lang(lang == Lang::Ru, "xlsx_confirm.to_check", &[("n", &n)]);
                     ddc_ui::widgets::section_header(ui, th, &title, &mut check_open);
                     ctx.data_mut(|d| d.insert_temp(key, check_open));
                 }
@@ -2449,7 +2755,13 @@ impl EditorApp {
                                 let mut unused = false;
                                 let top = xlsx_issues::Slot::Top;
                                 match xlsx_issues::show(
-                                    ui, &th, ru, &cards, top, choice, &mut unused,
+                                    ui,
+                                    &th,
+                                    ru,
+                                    &cards,
+                                    top,
+                                    choice,
+                                    &mut unused,
                                 ) {
                                     Some(xlsx_issues::CardClick::PickAll(t)) => pick_all = Some(t),
                                     Some(xlsx_issues::CardClick::OpenWorkbook) => {
@@ -2509,7 +2821,11 @@ impl EditorApp {
                             if !pv.report.matches.is_empty() && !pv.only_errors {
                                 goto_to(ui, CheckGoto::Matches);
                                 ui.separator();
-                                ui.label(RichText::new(l(lang, "xlsx_confirm.section")).strong().color(sec));
+                                ui.label(
+                                    RichText::new(l(lang, "xlsx_confirm.section"))
+                                        .strong()
+                                        .color(sec),
+                                );
                                 for m in &pv.report.matches {
                                     if let Some(d) = match_row(ui, m, lang, [ok, warn, sec, prim]) {
                                         decide = Some((m.sheet.clone(), m.row, d));
@@ -2544,7 +2860,9 @@ impl EditorApp {
                 } else {
                     // the table takes what the toolbar and the footer leave, as tall as they
                     // were last frame: an estimate pushes the buttons out on a short screen
-                    let tail = ctx.data(|d| d.get_temp::<f32>(tail_id)).unwrap_or(TAIL_FIRST);
+                    let tail = ctx
+                        .data(|d| d.get_temp::<f32>(tail_id))
+                        .unwrap_or(TAIL_FIRST);
                     let avail = (ui.available_height() - tail).max(120.0);
                     pv.diff.set_errors_only(pv.only_errors);
                     let cx = super::xl_diff::Ctx {
@@ -2560,12 +2878,16 @@ impl EditorApp {
                     zoom = out.zoom;
                     flips = out.flips;
                     dup_new = out.dup_new;
-                    list_note = super::xl_issue_list::toolbar(ui, th, &pv.diff, &pv.report, &pv.path, lang);
+                    list_note =
+                        super::xl_issue_list::toolbar(ui, th, &pv.diff, &pv.report, &pv.path, lang);
                     if !pv.dup_new.is_empty() {
                         let ru = lang == Lang::Ru;
                         let n = pv.dup_new.len().to_string();
                         let tip = crate::tr_lang(ru, "xlsx_dup.dup_undo_tip", &[("n", &n)]);
-                        if kit::secondary_button(ui, crate::tr_str(ru, "xlsx_dup.dup_undo")).on_hover_text(tip).clicked() {
+                        if kit::secondary_button(ui, crate::tr_str(ru, "xlsx_dup.dup_undo"))
+                            .on_hover_text(tip)
+                            .clicked()
+                        {
                             dup_undo = true;
                         }
                     }
@@ -2593,7 +2915,10 @@ impl EditorApp {
                                 let go = if c.deleted > 0 {
                                     let r = kit::danger_button(ui, label, why.is_none());
                                     let (en, sp) = ui.input(|i| {
-                                        (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Space))
+                                        (
+                                            i.key_pressed(egui::Key::Enter),
+                                            i.key_pressed(egui::Key::Space),
+                                        )
                                     });
                                     let r = match why {
                                         Some(w) => r.on_disabled_hover_text(w),
@@ -2627,7 +2952,9 @@ impl EditorApp {
                             (FK::Sync, _) => {
                                 let tip = l(lang, "xlw.synchronize_tip");
                                 let r = ui
-                                    .add_enabled_ui(!busy, |ui| kit::secondary_button(ui, l(lang, "xlw.synchronize")))
+                                    .add_enabled_ui(!busy, |ui| {
+                                        kit::secondary_button(ui, l(lang, "xlw.synchronize"))
+                                    })
                                     .inner;
                                 if r.on_hover_text(tip).on_disabled_hover_text(tip).clicked() {
                                     reload = true;
@@ -2654,7 +2981,10 @@ impl EditorApp {
                     let toggle = missing_toggle(&pv, dm, busy);
                     // a disabled Apply says why in the same row (errors have their own text)
                     let note = if nerr > 0 {
-                        Some((l(lang, "xlw.nothing_is_applied_while_there_are").to_string(), err))
+                        Some((
+                            l(lang, "xlw.nothing_is_applied_while_there_are").to_string(),
+                            err,
+                        ))
                     } else if let Some(w) = why.filter(|_| apply_shown) {
                         Some((w.to_string(), sec))
                     } else if total > 0 || accepted > 0 {
@@ -2664,7 +2994,9 @@ impl EditorApp {
                     };
                     let label = crate::tr_str(ru, "xlsx_delete.delete_missing");
                     let room = ui.available_width();
-                    if toggle != MissingToggle::Hidden && ddc_ui::widgets::checkbox_width(ui, th, label) > room {
+                    if toggle != MissingToggle::Hidden
+                        && ddc_ui::widgets::checkbox_width(ui, th, label) > room
+                    {
                         return Some((toggle, note));
                     }
                     if let Some(on) = footer_tail(ui, ru, toggle, note) {
@@ -2699,7 +3031,9 @@ impl EditorApp {
         if let Some(c) = read_as {
             use super::xlsx_read_as::ReadAsClick as C;
             match c {
-                C::Read { expected, found } => pv.read_as(&mut self.ed.model, &expected, Some(&found)),
+                C::Read { expected, found } => {
+                    pv.read_as(&mut self.ed.model, &expected, Some(&found))
+                }
                 C::Undo { expected } => pv.read_as(&mut self.ed.model, &expected, None),
             }
         }
@@ -2777,7 +3111,12 @@ impl EditorApp {
             });
             if matches!(started, Ok(Some(_))) {
                 self.xlsx_undo = super::xlsx_undo::Mark::written(&self.ed, mark);
-                done_toast(&mut self.sh.toasts, lang, &self.ed.status, self.xlsx_undo.is_some());
+                done_toast(
+                    &mut self.sh.toasts,
+                    lang,
+                    &self.ed.status,
+                    self.xlsx_undo.is_some(),
+                );
             }
             match started {
                 Ok(None) => {
@@ -2812,8 +3151,12 @@ impl EditorApp {
                     self.ed.status = Some(l(lang, "xlsx_delete.no_base_reason").into());
                 }
                 Err(e) if e == super::xlsx_alias_ids::REFUSED => {
-                    let sheets = super::xlsx_alias_ids::refused_sheets(&pv.report, &pv.decisions.alias);
-                    self.ed.status = Some(super::xlsx_alias_ids::refused_text(&sheets, lang == Lang::Ru));
+                    let sheets =
+                        super::xlsx_alias_ids::refused_sheets(&pv.report, &pv.decisions.alias);
+                    self.ed.status = Some(super::xlsx_alias_ids::refused_text(
+                        &sheets,
+                        lang == Lang::Ru,
+                    ));
                 }
                 Err(e) => {
                     let t = l(lang, "xlw.workbook_import_failed");
@@ -2842,7 +3185,13 @@ fn match_row(
     let accepted = m.state == MatchState::Accepted;
     let rejected = m.state == MatchState::Rejected;
     ui.horizontal(|ui| {
-        let tag = if accepted { ok } else if rejected { sec } else { warn };
+        let tag = if accepted {
+            ok
+        } else if rejected {
+            sec
+        } else {
+            warn
+        };
         egui::Frame::new()
             .fill(tag.gamma_multiply(0.16))
             .corner_radius(ddc_ui::theme::radius::SM)
@@ -2855,17 +3204,42 @@ fn match_row(
                 };
                 ui.label(RichText::new(l(lang, key)).color(tag));
             });
-        ui.label(RichText::new(xlsx::cell_ref(&xl_text::sheet_name(&m.sheet, lang), m.row, 0)).monospace().color(sec));
-        let kind = if m.kind == "room" { "xlsx_confirm.kind_room" } else { "xlsx_confirm.kind_curtain_wall" };
+        ui.label(
+            RichText::new(xlsx::cell_ref(
+                &xl_text::sheet_name(&m.sheet, lang),
+                m.row,
+                0,
+            ))
+            .monospace()
+            .color(sec),
+        );
+        let kind = if m.kind == "room" {
+            "xlsx_confirm.kind_room"
+        } else {
+            "xlsx_confirm.kind_curtain_wall"
+        };
         let t = crate::tr_lang(
             lang == Lang::Ru,
             "xlsx_confirm.row_line",
-            &[("kind", l(lang, kind)), ("id", &m.id.to_string()), ("key", &m.key)],
+            &[
+                ("kind", l(lang, kind)),
+                ("id", &m.id.to_string()),
+                ("key", &m.key),
+            ],
         );
         ui.label(RichText::new(t).color(prim));
         let th = ddc_ui::theme::of(ui.ctx());
-        let sel = if accepted { 0 } else if rejected { 1 } else { usize::MAX };
-        let items = [l(lang, "xlsx_confirm.accept"), l(lang, "xlsx_confirm.reject")];
+        let sel = if accepted {
+            0
+        } else if rejected {
+            1
+        } else {
+            usize::MAX
+        };
+        let items = [
+            l(lang, "xlsx_confirm.accept"),
+            l(lang, "xlsx_confirm.reject"),
+        ];
         let tip = format!(
             "{}: {}\n{}: {}",
             items[0],
@@ -2905,7 +3279,9 @@ fn missing_note(r: &Report, delete_missing: bool, lang: Lang) -> Option<String> 
 fn row_parts(model: &ddc_model::Model, sql: &str, id: i64) -> Vec<String> {
     model
         .sql()
-        .query_row(sql, [id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+        .query_row(sql, [id], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })
         .map(|(a, b)| vec![a, b])
         .unwrap_or_default()
 }
@@ -2913,7 +3289,11 @@ fn row_parts(model: &ddc_model::Model, sql: &str, id: i64) -> Vec<String> {
 fn name_of(model: &ddc_model::Model, table: &str, id: i64) -> String {
     model
         .sql()
-        .query_row(&format!("SELECT name FROM {table} WHERE id = ?1"), [id], |r| r.get(0))
+        .query_row(
+            &format!("SELECT name FROM {table} WHERE id = ?1"),
+            [id],
+            |r| r.get(0),
+        )
         .unwrap_or_default()
 }
 
@@ -2978,7 +3358,10 @@ fn new_parts(model: &ddc_model::Model, e: &ddc_model::Edit) -> Vec<String> {
 pub(super) fn change_label(model: &ddc_model::Model, report: &Report, idx: usize) -> String {
     let ch = &report.changes[idx];
     let parts = match ch.kind() {
-        "deleted" => ch.id.map(|id| existing_parts(model, &ch.sheet, id)).unwrap_or_default(),
+        "deleted" => ch
+            .id
+            .map(|id| existing_parts(model, &ch.sheet, id))
+            .unwrap_or_default(),
         "added" => {
             let n = report.changes[..idx]
                 .iter()
@@ -3154,11 +3537,19 @@ mod tests {
     #[test]
     fn deleted_row_says_which_wall_goes() {
         let ed = editor_with_walls();
-        let id: i64 = ed.model.sql().query_row("SELECT MIN(id) FROM wall", [], |r| r.get(0)).unwrap();
+        let id: i64 = ed
+            .model
+            .sql()
+            .query_row("SELECT MIN(id) FROM wall", [], |r| r.get(0))
+            .unwrap();
         let level = ed.model.level_list().unwrap()[0].1.clone();
         let mut r = Report::default();
-        r.changes.push(row("Walls", Some(id), "deleted (row removed)", 0));
-        assert_eq!(change_label(&ed.model, &r, 0), format!("Walls \u{b7} ext \u{b7} {level}"));
+        r.changes
+            .push(row("Walls", Some(id), "deleted (row removed)", 0));
+        assert_eq!(
+            change_label(&ed.model, &r, 0),
+            format!("Walls \u{b7} ext \u{b7} {level}")
+        );
         // an id the model does not have: the sheet alone
         r.changes.push(row("Walls", Some(9999), "deleted", 0));
         assert_eq!(change_label(&ed.model, &r, 1), "Walls");
@@ -3170,7 +3561,9 @@ mod tests {
         let (lv, wt): (i64, i64) = ed
             .model
             .sql()
-            .query_row("SELECT level, wtype FROM wall LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .query_row("SELECT level, wtype FROM wall LIMIT 1", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
             .unwrap();
         let level = ed.model.level_list().unwrap()[0].1.clone();
         let spec = ddc_model::WallSpec {
@@ -3187,9 +3580,15 @@ mod tests {
         r.changes.push(row("Walls", None, "created", 6));
         // a row without a matching edit falls back to the sheet name
         assert_eq!(change_label(&ed.model, &r, 0), "Walls");
-        r.edits.push(ddc_model::Edit::NewWall { spec: spec.clone(), bulge: 0.0 });
+        r.edits.push(ddc_model::Edit::NewWall {
+            spec: spec.clone(),
+            bulge: 0.0,
+        });
         r.edits.push(ddc_model::Edit::NewWall { spec, bulge: 0.0 });
-        assert_eq!(change_label(&ed.model, &r, 1), format!("Walls \u{b7} ext \u{b7} {level}"));
+        assert_eq!(
+            change_label(&ed.model, &r, 1),
+            format!("Walls \u{b7} ext \u{b7} {level}")
+        );
     }
 
     #[test]
@@ -3199,7 +3598,10 @@ mod tests {
         assert!(!pv.delete_missing);
         assert!(set_delete_missing(&mut pv, true));
         assert!(pv.delete_missing);
-        assert!(!set_delete_missing(&mut pv, true), "no re-read when nothing changed");
+        assert!(
+            !set_delete_missing(&mut pv, true),
+            "no re-read when nothing changed"
+        );
         assert!(set_delete_missing(&mut pv, false));
         assert!(!pv.delete_missing);
     }
@@ -3208,7 +3610,10 @@ mod tests {
     fn delete_missing_resets_on_sync_and_on_a_new_book() {
         let mut pv = XlsxPreview::linked(&PathBuf::from("a.xlsx"), false);
         set_delete_missing(&mut pv, true);
-        assert!(set_delete_missing(&mut pv, false), "sync clears it and re-reads");
+        assert!(
+            set_delete_missing(&mut pv, false),
+            "sync clears it and re-reads"
+        );
         // a link remembered for sync never carries the flag
         LAST.with(|l| *l.borrow_mut() = Some(PathBuf::from("b.xlsx")));
         assert_eq!(sync_target().map(|t| t.1), Some(false));
@@ -3229,7 +3634,11 @@ mod tests {
     #[test]
     fn footer_texts_for_delete_missing_exist_in_both_languages() {
         for ru in [false, true] {
-            for k in ["xlsx_delete.delete_missing", "xlw.ft_keep_missing_tip", "xlw.not_in_book_tip"] {
+            for k in [
+                "xlsx_delete.delete_missing",
+                "xlw.ft_keep_missing_tip",
+                "xlw.not_in_book_tip",
+            ] {
                 assert_ne!(crate::tr_lang(ru, k, &[]), k);
             }
         }
@@ -3239,8 +3648,14 @@ mod tests {
     fn missing_note_counts_rows_only_while_delete_is_off() {
         let mut r = Report::default();
         r.removed = vec![
-            xlsx::Removed { sheet: "Walls".into(), id: 1 },
-            xlsx::Removed { sheet: "Walls".into(), id: 2 },
+            xlsx::Removed {
+                sheet: "Walls".into(),
+                id: 1,
+            },
+            xlsx::Removed {
+                sheet: "Walls".into(),
+                id: 2,
+            },
         ];
         for lang in [Lang::En, Lang::Ru] {
             let t = missing_note(&r, false, lang).unwrap();
@@ -3278,7 +3693,13 @@ mod tests {
                 new: "2".into(),
             });
         }
-        let cx = Ctx { rep: &r, model: &ed.model, gen: 0, rev: ed.cache_key(), lang: Lang::En };
+        let cx = Ctx {
+            rep: &r,
+            model: &ed.model,
+            gen: 0,
+            rev: ed.cache_key(),
+            lang: Lang::En,
+        };
         let mut d = DiffState::default();
         d.ensure(&cx);
         assert_eq!((d.total(), d.shown()), (50_000, 50_000));
@@ -3293,7 +3714,8 @@ mod tests {
     }
 
     fn book_preview(ed: &mut Editor, tag: &str) -> XlsxPreview {
-        let p = std::env::temp_dir().join(format!("ddc_app_xlp_{}_{}.xlsx", tag, std::process::id()));
+        let p =
+            std::env::temp_dir().join(format!("ddc_app_xlp_{}_{}.xlsx", tag, std::process::id()));
         xlsx::export_xlsx_units(&ed.model, &p, xlsx::Units::Metric).unwrap();
         XlsxPreview::load(&mut ed.model, &p, true).unwrap()
     }
@@ -3306,7 +3728,13 @@ mod tests {
         pv.report.changes.push(row("Walls", None, "created", 99));
         let gen = pv.report_gen;
         let rev = ed.cache_key();
-        let cx = Ctx { rep: &pv.report, model: &ed.model, gen, rev, lang: Lang::En };
+        let cx = Ctx {
+            rep: &pv.report,
+            model: &ed.model,
+            gen,
+            rev,
+            lang: Lang::En,
+        };
         pv.diff.ensure(&cx);
         assert_eq!(pv.diff.count(Kind::Added), 1);
         pv.diff.set_kind(Kind::Added, false);
@@ -3315,10 +3743,20 @@ mod tests {
         pv.reload(&mut ed.model);
         assert!(pv.report_gen > gen);
         let rev = ed.cache_key();
-        let cx = Ctx { rep: &pv.report, model: &ed.model, gen: pv.report_gen, rev, lang: Lang::En };
+        let cx = Ctx {
+            rep: &pv.report,
+            model: &ed.model,
+            gen: pv.report_gen,
+            rev,
+            lang: Lang::En,
+        };
         pv.diff.ensure(&cx);
         assert_eq!(pv.diff.count(Kind::Added), 0, "a re-read rebuilds the list");
-        assert_eq!(pv.diff.shown(), pv.diff.total(), "an empty kind hides nothing");
+        assert_eq!(
+            pv.diff.shown(),
+            pv.diff.total(),
+            "an empty kind hides nothing"
+        );
     }
 
     #[test]
@@ -3395,11 +3833,19 @@ mod tests {
         let s = pv.summary();
         assert!(s.contains(&crate::app2_fx::fx("xw_new_params_1")), "{s}");
         ed.apply_xlsx(pv.report.batch(), &s).unwrap();
-        let d = ed.model.param_by_name(&crate::app2_fx::fx("xw_work_code")).unwrap().unwrap();
+        let d = ed
+            .model
+            .param_by_name(&crate::app2_fx::fx("xw_work_code"))
+            .unwrap()
+            .unwrap();
         // three kept rows plus the new row, whose value goes in with its creation (22b83543)
         assert_eq!(ed.model.param_values(d.id).unwrap().len(), 4);
         ed.undo();
-        assert!(ed.model.param_by_name(&crate::app2_fx::fx("xw_work_code")).unwrap().is_none());
+        assert!(ed
+            .model
+            .param_by_name(&crate::app2_fx::fx("xw_work_code"))
+            .unwrap()
+            .is_none());
     }
 
     #[test]
@@ -3419,7 +3865,10 @@ mod tests {
         // the model changed after the preview: the stale report is not applied
         ed.model
             .sql()
-            .execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('t',0,'k','v','')", [])
+            .execute(
+                "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('t',0,'k','v','')",
+                [],
+            )
             .unwrap();
         let ops = op(&ed);
         assert_eq!(
@@ -3475,11 +3924,19 @@ mod tests {
             wall_type: wtype,
             offset0: None,
         };
-        let edit = ddc_model::Edit::Wall { id, spec, bulge: 0.0 };
+        let edit = ddc_model::Edit::Wall {
+            id,
+            spec,
+            bulge: 0.0,
+        };
         ed.apply_xlsx(vec![edit], "x").unwrap();
         assert_eq!(height(&ed, id), 3.0, "the pinned wall stays");
         let note = crate::tr("edst.spreadsheet_pinned", &[("n", "1")]);
-        assert!(ed.status.as_deref().is_some_and(|s| s.contains(&note)), "{:?}", ed.status);
+        assert!(
+            ed.status.as_deref().is_some_and(|s| s.contains(&note)),
+            "{:?}",
+            ed.status
+        );
     }
 
     #[test]
@@ -3494,7 +3951,12 @@ mod tests {
             .unwrap();
         let mut pv = XlsxPreview::load(&mut ed.model, &p, false).unwrap();
         pv.rev = ed.content_snap();
-        assert_eq!(pv.report.counts(), xlsx::Counts::default(), "{:?}", pv.report.changes);
+        assert_eq!(
+            pv.report.counts(),
+            xlsx::Counts::default(),
+            "{:?}",
+            pv.report.changes
+        );
         assert_eq!(pv.report.model_newer, 1);
         assert!(!pv.synced, "the book is not the model: say so");
         apply_preview(&mut ed, &mut pv, xlsx::Units::Metric, Lang::En).unwrap();
@@ -3521,11 +3983,23 @@ mod tests {
             assert_ne!(t, l(lang, "xlw.book_locked"));
             assert_ne!(t, l(lang, "xlw.open_elsewhere"));
             assert!(!t.to_lowercase().contains("another program"), "{t}");
-            assert!(!l(lang, "xlsx_readonly.export_copy").is_empty() && l(lang, "xlsx_readonly.export_copy") != "xlsx_readonly.export_copy");
+            assert!(
+                !l(lang, "xlsx_readonly.export_copy").is_empty()
+                    && l(lang, "xlsx_readonly.export_copy") != "xlsx_readonly.export_copy"
+            );
         }
-        assert_ne!(l(Lang::En, "xlsx_readonly.read_only"), l(Lang::Ru, "xlsx_readonly.read_only"));
-        assert_ne!(l(Lang::En, "xlsx_readonly.export_copy"), l(Lang::Ru, "xlsx_readonly.export_copy"));
-        let (en, ru) = (crate::tr_lang(false, "xlsx_readonly.copied", &[("path", "P")]), crate::tr_lang(true, "xlsx_readonly.copied", &[("path", "P")]));
+        assert_ne!(
+            l(Lang::En, "xlsx_readonly.read_only"),
+            l(Lang::Ru, "xlsx_readonly.read_only")
+        );
+        assert_ne!(
+            l(Lang::En, "xlsx_readonly.export_copy"),
+            l(Lang::Ru, "xlsx_readonly.export_copy")
+        );
+        let (en, ru) = (
+            crate::tr_lang(false, "xlsx_readonly.copied", &[("path", "P")]),
+            crate::tr_lang(true, "xlsx_readonly.copied", &[("path", "P")]),
+        );
         assert!(en.contains('P') && ru.contains('P') && en != ru);
     }
 
@@ -3567,7 +4041,10 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let book = dir.join("b.xlsx");
         let rev = app.ed.content_snap();
-        assert!(matches!(xlsx_job::export_sync(&app.ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            xlsx_job::export_sync(&app.ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let before = std::fs::read(&book).unwrap();
         let mut perm = std::fs::metadata(&book).unwrap().permissions();
         perm.set_readonly(true);
@@ -3597,10 +4074,20 @@ mod tests {
     fn denied_offers_other_folder() {
         let denied = Some(super::super::xlsx_owner::DENIED);
         let ro = Some(super::super::xlsx_owner::READ_ONLY);
-        assert!(!copy_offered(denied, true), "a copy beside the book fails the same way");
-        assert_eq!(way_out(denied, true), Some(("xlsx_write.save_to", ErrAct::ExportElsewhere)));
+        assert!(
+            !copy_offered(denied, true),
+            "a copy beside the book fails the same way"
+        );
+        assert_eq!(
+            way_out(denied, true),
+            Some(("xlsx_write.save_to", ErrAct::ExportElsewhere))
+        );
         assert_eq!(way_out(denied, false), None, "a failed read has no way out");
-        assert_eq!(way_out(ro, true), Some(("xlsx_readonly.export_copy", ErrAct::ExportCopy)), "read-only file as before");
+        assert_eq!(
+            way_out(ro, true),
+            Some(("xlsx_readonly.export_copy", ErrAct::ExportCopy)),
+            "read-only file as before"
+        );
         assert_eq!(way_out(Some("disk full"), true), None);
         let e = super::super::xlsx_owner::DENIED;
         assert!(!is_locked(e));
@@ -3618,13 +4105,19 @@ mod tests {
         assert_eq!(elsewhere_target(&book, None), None, "cancel writes nothing");
         assert_eq!(elsewhere_target(&book, Some(book.clone())), None);
         let other = std::env::temp_dir().join("other").join("plan");
-        assert_eq!(elsewhere_target(&book, Some(other.clone())), Some(other.with_extension("xlsx")));
+        assert_eq!(
+            elsewhere_target(&book, Some(other.clone())),
+            Some(other.with_extension("xlsx"))
+        );
         assert!(writable_default().is_dir());
     }
 
     fn names(dir: &Path) -> Vec<String> {
-        let mut v: Vec<String> =
-            std::fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        let mut v: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
         v.sort();
         v
     }
@@ -3650,13 +4143,19 @@ mod tests {
         std::fs::create_dir_all(&there).unwrap();
         let book = here.join("b.xlsx");
         let rev = app.ed.content_snap();
-        assert!(matches!(xlsx_job::export_sync(&app.ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            xlsx_job::export_sync(&app.ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let before = std::fs::read(&book).unwrap();
         let here_names = names(&here);
         let denied = super::super::xlsx_owner::DENIED;
         app.xlsx_finished(&book, false, rev, Outcome::Failed(denied.into()));
         let pv = app.xlsx.as_ref().expect("panel with the error");
-        assert_eq!(way_out(pv.error.as_deref(), pv.export_failed).map(|w| w.1), Some(ErrAct::ExportElsewhere));
+        assert_eq!(
+            way_out(pv.error.as_deref(), pv.export_failed).map(|w| w.1),
+            Some(ErrAct::ExportElsewhere)
+        );
         // cancel: no job, nothing written anywhere
         app.xlsx_export_picked(&book, None, None);
         assert!(app.xlsx_job.is_none());
@@ -3665,9 +4164,15 @@ mod tests {
         let picked = there.join("b.xlsx");
         app.xlsx_export_picked(&book, None, Some(picked.clone()));
         let out = finish(&mut app);
-        assert!(matches!(&out, Outcome::Copied(c) if *c == picked), "the picked file is written");
+        assert!(
+            matches!(&out, Outcome::Copied(c) if *c == picked),
+            "the picked file is written"
+        );
         app.xlsx_finished(&book, true, rev, out);
-        assert_eq!(app.xlsx.as_ref().map(|p| p.path.clone()), Some(picked.clone()));
+        assert_eq!(
+            app.xlsx.as_ref().map(|p| p.path.clone()),
+            Some(picked.clone())
+        );
         assert_eq!(names(&there), vec!["b.xlsx".to_string()]);
         assert_eq!(std::fs::read(&book).unwrap(), before, "original untouched");
         assert_eq!(names(&here), here_names);
@@ -3687,7 +4192,10 @@ mod tests {
         for lang in [Lang::En, Lang::Ru] {
             assert_eq!(book_error(os, lang), l(lang, "xlw.book_locked"));
         }
-        assert_ne!(l(Lang::En, "xlw.book_locked"), l(Lang::Ru, "xlw.book_locked"));
+        assert_ne!(
+            l(Lang::En, "xlw.book_locked"),
+            l(Lang::Ru, "xlw.book_locked")
+        );
         assert_eq!(book_error("value required", Lang::En), "value required");
     }
 
@@ -3698,7 +4206,11 @@ mod tests {
         assert_ne!(want, "6");
         assert_eq!(shown_value("Walls", "ax [m]", "6"), want);
         assert_eq!(shown_value("Walls", "ax [mm]", "6"), want, "any book unit");
-        assert_eq!(shown_value("Walls", "Code", "6"), "6", "parameters keep their text");
+        assert_eq!(
+            shown_value("Walls", "Code", "6"),
+            "6",
+            "parameters keep their text"
+        );
         assert_eq!(shown_value("Walls", "name", "6"), "6");
     }
 
@@ -3710,16 +4222,27 @@ mod tests {
         crate::with_test_lang(false, || {
             assert_eq!(shown_value("Walls", "ax [m]", "3"), "3,000\u{a0}mm");
             assert_eq!(shown_value("Walls", "ax [m]", "-1.25"), "-1,250\u{a0}mm");
-            assert_eq!(shown_value("Walls", "ax [m]", "1234.5"), "1,234,500\u{a0}mm");
+            assert_eq!(
+                shown_value("Walls", "ax [m]", "1234.5"),
+                "1,234,500\u{a0}mm"
+            );
             assert_eq!(shown_value("Walls", "ax [m]", "0.2"), "200\u{a0}mm");
         });
         crate::with_test_lang(true, || {
             let mm = "\u{43c}\u{43c}";
-            assert_eq!(shown_value("Walls", "ax [m]", "3"), format!("3\u{a0}000\u{a0}{mm}"));
-            assert_eq!(shown_value("Walls", "ax [m]", "-1.25"), format!("-1\u{a0}250\u{a0}{mm}"));
+            assert_eq!(
+                shown_value("Walls", "ax [m]", "3"),
+                format!("3\u{a0}000\u{a0}{mm}")
+            );
+            assert_eq!(
+                shown_value("Walls", "ax [m]", "-1.25"),
+                format!("-1\u{a0}250\u{a0}{mm}")
+            );
         });
         // stored cell text is untouched: only lengths of the format's own columns are formatted
-        crate::with_test_lang(false, || assert_eq!(shown_value("Walls", "Code", "3000"), "3000"));
+        crate::with_test_lang(false, || {
+            assert_eq!(shown_value("Walls", "Code", "3000"), "3000")
+        });
     }
 
     #[test]
@@ -3731,8 +4254,14 @@ mod tests {
         let t0 = Instant::now();
         assert!(!pv.reload_due(t0), "unchanged file does nothing");
         pv.watch.seen = None;
-        assert!(!pv.reload_due(t0 + xlsx::POLL), "first sight of a change only waits");
-        assert!(pv.reload_due(t0 + xlsx::POLL + xlsx::SETTLE_STEP), "stable on the second check");
+        assert!(
+            !pv.reload_due(t0 + xlsx::POLL),
+            "first sight of a change only waits"
+        );
+        assert!(
+            pv.reload_due(t0 + xlsx::POLL + xlsx::SETTLE_STEP),
+            "stable on the second check"
+        );
         assert!(pv.synced && pv.error.is_none());
     }
 
@@ -3759,11 +4288,21 @@ mod tests {
         let lv: String = ed
             .model
             .sql()
-            .query_row("SELECT name FROM level WHERE id=?1", [ed.level], |r| r.get(0))
+            .query_row("SELECT name FROM level WHERE id=?1", [ed.level], |r| {
+                r.get(0)
+            })
             .unwrap();
         let p = std::env::temp_dir().join(format!("ddc_app_ri1_{tag}_{}.xlsx", std::process::id()));
-        let heads = ["id", "level", "name", "number", "point x [m]", "point y [m]", "height [m]"]
-            .map(String::from);
+        let heads = [
+            "id",
+            "level",
+            "name",
+            "number",
+            "point x [m]",
+            "point y [m]",
+            "height [m]",
+        ]
+        .map(String::from);
         let row = vec![
             C::Text(String::new()),
             C::Text(lv),
@@ -3816,7 +4355,10 @@ mod tests {
         let gen = pv.report_gen;
         assert_eq!(pv.finish_reload(out, job.rev), Reloaded::Applied);
         assert!(pv.synced && pv.error.is_none());
-        assert!(pv.report_gen > gen, "a background re-read starts a fresh change table");
+        assert!(
+            pv.report_gen > gen,
+            "a background re-read starts a fresh change table"
+        );
         assert_eq!(pv.rev, rev);
         // the channel is spent: a second poll cannot hand the same result again
         assert!(matches!(job.poll(), Some(Err(_))));
@@ -3847,7 +4389,8 @@ mod tests {
         xlsx::export_xlsx(&ed.model, &p).unwrap();
         let age = |f: &Path, secs: u64| {
             let h = std::fs::OpenOptions::new().write(true).open(f).unwrap();
-            h.set_modified(web_time::SystemTime::now() - std::time::Duration::from_secs(secs)).unwrap();
+            h.set_modified(web_time::SystemTime::now() - std::time::Duration::from_secs(secs))
+                .unwrap();
         };
         if let Some((owner_age, book_age)) = owner {
             let o = super::super::xlsx_owner::owner_file(&p);
@@ -3862,21 +4405,35 @@ mod tests {
     fn sync_with_owner_file_says_open_elsewhere_not_no_changes() {
         let (mut ed, p) = xs12_book("held", Some((0, 60)));
         let owner = super::super::xlsx_owner::owner_file(&p);
-        let before = (std::fs::read(&owner).unwrap(), std::fs::metadata(&owner).unwrap().modified().unwrap());
+        let before = (
+            std::fs::read(&owner).unwrap(),
+            std::fs::metadata(&owner).unwrap().modified().unwrap(),
+        );
         let mut pv = XlsxPreview::linked(&p, false);
         pv.synced = true;
         pv.reload(&mut ed.model);
         assert!(pv.is_held());
-        assert_eq!(pv.error.as_deref(), Some(super::super::xlsx_owner::OPEN_ELSEWHERE));
+        assert_eq!(
+            pv.error.as_deref(),
+            Some(super::super::xlsx_owner::OPEN_ELSEWHERE)
+        );
         assert_eq!(pv.rev, None, "the report is stale: Apply reads again first");
         assert!(!pv.export_failed);
         // the line shown to the user, without touching the global language
         let shown = book_error(pv.error.as_deref().unwrap(), Lang::En);
         assert!(shown.contains("open elsewhere"), "{shown}");
-        assert!(error_buttons(false).iter().any(|(_, a)| *a == ErrAct::Retry));
-        assert_eq!(apply_begin(&mut ed, &mut pv, Lang::En).err().unwrap(), super::super::xlsx_owner::OPEN_ELSEWHERE);
+        assert!(error_buttons(false)
+            .iter()
+            .any(|(_, a)| *a == ErrAct::Retry));
+        assert_eq!(
+            apply_begin(&mut ed, &mut pv, Lang::En).err().unwrap(),
+            super::super::xlsx_owner::OPEN_ELSEWHERE
+        );
         // the lock file was only read
-        let after = (std::fs::read(&owner).unwrap(), std::fs::metadata(&owner).unwrap().modified().unwrap());
+        let after = (
+            std::fs::read(&owner).unwrap(),
+            std::fs::metadata(&owner).unwrap().modified().unwrap(),
+        );
         assert_eq!(before, after);
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
@@ -3911,7 +4468,10 @@ mod tests {
         assert!(!pv.is_held() && pv.error.is_none());
         // the same choice lets Apply through: the user is never stuck behind the lock file
         let r = apply_begin(&mut ed, &mut pv, Lang::En);
-        assert_ne!(r.err().as_deref(), Some(super::super::xlsx_owner::OPEN_ELSEWHERE));
+        assert_ne!(
+            r.err().as_deref(),
+            Some(super::super::xlsx_owner::OPEN_ELSEWHERE)
+        );
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
 
@@ -3924,7 +4484,8 @@ mod tests {
         // saved in the other program: the book is now newer than its owner file
         let o = super::super::xlsx_owner::owner_file(&p);
         let h = std::fs::OpenOptions::new().write(true).open(&o).unwrap();
-        h.set_modified(web_time::SystemTime::now() - std::time::Duration::from_secs(30)).unwrap();
+        h.set_modified(web_time::SystemTime::now() - std::time::Duration::from_secs(30))
+            .unwrap();
         drop(h);
         let h = std::fs::OpenOptions::new().write(true).open(&p).unwrap();
         h.set_modified(web_time::SystemTime::now()).unwrap();
@@ -3941,7 +4502,11 @@ mod tests {
         let (mut ed, p) = xs12_book("share", None);
         let mut pv = XlsxPreview::linked(&p, false);
         {
-            let _h = std::fs::OpenOptions::new().read(true).share_mode(0).open(&p).unwrap();
+            let _h = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(&p)
+                .unwrap();
             pv.reload(&mut ed.model);
             assert!(pv.is_held(), "clean error, not a raw os text");
         }
@@ -3958,12 +4523,21 @@ mod tests {
         let mut pv = XlsxPreview::linked(&p, false);
         pv.watch.seen = None;
         let e = "The process cannot access the file (os error 32)".to_string();
-        assert_eq!(pv.finish_reload(Err(e), ed.content_snap()), Reloaded::Locked);
+        assert_eq!(
+            pv.finish_reload(Err(e), ed.content_snap()),
+            Reloaded::Locked
+        );
         assert!(pv.error.is_none(), "no error shown on the preview");
-        assert!(pv.watch.seen.is_none(), "not marked as read: the poll comes back to it");
+        assert!(
+            pv.watch.seen.is_none(),
+            "not marked as read: the poll comes back to it"
+        );
         let t0 = Instant::now();
         assert!(!pv.reload_due(t0));
-        assert!(pv.reload_due(t0 + xlsx::SETTLE_STEP), "read again once it is stable");
+        assert!(
+            pv.reload_due(t0 + xlsx::SETTLE_STEP),
+            "read again once it is stable"
+        );
     }
 
     fn op_count(ed: &Editor) -> i64 {
@@ -4010,7 +4584,11 @@ mod tests {
         assert_eq!((room_name(&ed, id).as_str(), room_count(&ed)), ("Hall", 1));
         // the linked book got the id: reading it again proposes nothing
         let again = XlsxPreview::load(&mut ed.model, &pv.path, false).unwrap();
-        assert!(again.report.matches.is_empty(), "{:?}", again.report.matches);
+        assert!(
+            again.report.matches.is_empty(),
+            "{:?}",
+            again.report.matches
+        );
     }
 
     #[test]
@@ -4041,12 +4619,18 @@ mod tests {
         pv.decide(&mut ed.model, "Rooms", 2, false);
         assert_eq!(pv.report.matches.len(), 1);
         assert_eq!(pv.report.matches[0].state, MatchState::Rejected);
-        assert_eq!((pv.report.accepted_matches(), pv.report.pending_matches()), (0, 0));
+        assert_eq!(
+            (pv.report.accepted_matches(), pv.report.pending_matches()),
+            (0, 0)
+        );
         assert_eq!(pv.report.counts().added, 1);
         pv.decide(&mut ed.model, "Rooms", 2, true);
         assert!(pv.decisions.reject.is_empty());
         assert_eq!(pv.report.matches[0].state, MatchState::Accepted);
-        assert_eq!((pv.report.accepted_matches(), pv.report.counts().added), (1, 0));
+        assert_eq!(
+            (pv.report.accepted_matches(), pv.report.counts().added),
+            (1, 0)
+        );
         pv.decide(&mut ed.model, "Rooms", 2, false);
         assert_eq!(pv.report.matches[0].state, MatchState::Rejected);
         assert!(pv.decisions.accept.is_empty());
@@ -4090,7 +4674,11 @@ mod tests {
 
     #[test]
     fn hud_stays_clear_of_toasts_and_status_bar() {
-        for (w, h, scale) in [(1280.0, 720.0, 1.0), (1920.0, 1080.0, 1.0), (1280.0, 720.0, 2.0)] {
+        for (w, h, scale) in [
+            (1280.0, 720.0, 1.0),
+            (1920.0, 1080.0, 1.0),
+            (1280.0, 720.0, 2.0),
+        ] {
             let (w, h) = (w / scale, h / scale);
             let (hud, toasts) = hud_and_toast_rects(w, h, 24.0, 3);
             assert!(!hud.intersects(toasts), "{w}x{h}");
@@ -4126,8 +4714,10 @@ mod tests {
                 }
             }
         }
-        assert!(!prod.contains("RIGHT_BOTTOM,
-                [-"));
+        assert!(!prod.contains(
+            "RIGHT_BOTTOM,
+                [-"
+        ));
     }
 
     /// A book exported from the model, then its first wall edited in the book (to 4.0) and in
@@ -4136,8 +4726,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ddc_app_xl_{tag}_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (src, dst) = (dir.join("a.xlsx"), dir.join("b.xlsx"));
-        xlsx::export_xlsx_families(&ed.model, &src, xlsx::Units::Metric, &crate::elem::sheets::families())
-            .unwrap();
+        xlsx::export_xlsx_families(
+            &ed.model,
+            &src,
+            xlsx::Units::Metric,
+            &crate::elem::sheets::families(),
+        )
+        .unwrap();
         let (id, _) = first_wall(ed);
         xlsx::patch_cell(&src, &dst, "Walls", id, "height [m]", 4.0).unwrap();
         ed.model
@@ -4165,7 +4760,10 @@ mod tests {
         let (cap_en, cap_ru) = (en.captions["height"].clone(), ru.captions["height"].clone());
         assert_ne!(cap_en, cap_ru);
         let heads = xlsx::sheet_headers(&q, "Walls").unwrap();
-        assert!(heads.iter().any(|h| h.starts_with(cap_ru.as_str())), "{heads:?}");
+        assert!(
+            heads.iter().any(|h| h.starts_with(cap_ru.as_str())),
+            "{heads:?}"
+        );
         let _ = std::fs::remove_file(&p);
         let _ = std::fs::remove_file(&q);
     }
@@ -4193,7 +4791,10 @@ mod tests {
         apply_preview(&mut ed, &mut pv, xlsx::Units::Metric, Lang::Ru).unwrap();
         assert_eq!(height(&ed, id), 4.0);
         let n = xlsx::sheet_names(&q).unwrap();
-        assert!(n.iter().any(|s| s == "Keys") && n.iter().any(|s| s == "Lists"), "{n:?}");
+        assert!(
+            n.iter().any(|s| s == "Keys") && n.iter().any(|s| s == "Lists"),
+            "{n:?}"
+        );
         let again = XlsxPreview::load(&mut ed.model, &q, false).unwrap();
         assert_eq!(again.report.counts(), xlsx::Counts::default());
         assert!(again.report.conflicts.is_empty());
@@ -4207,21 +4808,30 @@ mod tests {
         pv.rev = ed.content_snap();
         assert_eq!(pv.report.conflicts.len(), 1, "{:?}", pv.report);
         assert!(!pv.report.conflicts[0].take_book);
-        assert!(pv.report.batch().is_empty(), "nothing to apply for a kept conflict");
+        assert!(
+            pv.report.batch().is_empty(),
+            "nothing to apply for a kept conflict"
+        );
         apply_preview(&mut ed, &mut pv, xlsx::Units::Metric, Lang::En).unwrap();
         assert_eq!(height(&ed, id), 3.5, "the editor value stays");
         assert!(!pv.synced, "an unresolved conflict means not in sync");
         assert_eq!(pv.report.conflicts.len(), 1, "the conflict is shown again");
         // the book keeps the user's value and the old export value: the next read still conflicts
         let again = XlsxPreview::load(&mut ed.model, &p, false).unwrap();
-        assert_eq!(again.report.conflicts.len(), 1, "{:?}", again.report.conflicts);
+        assert_eq!(
+            again.report.conflicts.len(),
+            1,
+            "{:?}",
+            again.report.conflicts
+        );
         assert_eq!(again.report.conflicts[0].book, "4");
         assert_eq!(again.report.counts(), xlsx::Counts::default());
     }
 
     #[test]
     fn os_error_50_not_locked() {
-        let lock = |c: u32| book_error(&format!("cannot open workbook: x (os error {c})"), Lang::En);
+        let lock =
+            |c: u32| book_error(&format!("cannot open workbook: x (os error {c})"), Lang::En);
         let held = l(Lang::En, "xlw.book_locked").to_string();
         assert_eq!(lock(5), held);
         assert_eq!(lock(32), held);
@@ -4271,8 +4881,18 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ddc_app_xl_bad_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("a.xlsx");
-        let heads = ["id", "level", "type", "ax [m]", "ay [m]", "bx [m]", "by [m]", "base_offset [m]", "height [m]"]
-            .map(String::from);
+        let heads = [
+            "id",
+            "level",
+            "type",
+            "ax [m]",
+            "ay [m]",
+            "bx [m]",
+            "by [m]",
+            "base_offset [m]",
+            "height [m]",
+        ]
+        .map(String::from);
         let mut rows = vec![];
         {
             use xlsx::TableCell as C;
@@ -4286,7 +4906,11 @@ mod tests {
                 .unwrap();
             let all: Vec<Vec<C>> = st
                 .query_map([], |r| {
-                    let mut v = vec![C::Num(r.get::<_, i64>(0)? as f64), C::Text(r.get(1)?), C::Text(r.get(2)?)];
+                    let mut v = vec![
+                        C::Num(r.get::<_, i64>(0)? as f64),
+                        C::Text(r.get(1)?),
+                        C::Text(r.get(2)?),
+                    ];
                     for i in 3..9 {
                         v.push(C::Num(r.get(i)?));
                     }
@@ -4307,7 +4931,12 @@ mod tests {
         xlsx::export_table(&p, "Walls", &heads, &[], &rows, None).unwrap();
         let mut pv = XlsxPreview::load(&mut ed.model, &p, false).unwrap();
         pv.rev = ed.content_snap();
-        assert_eq!((pv.report.blocking(), pv.report.skipped()), (0, 1), "{:?}", pv.report.rejected);
+        assert_eq!(
+            (pv.report.blocking(), pv.report.skipped()),
+            (0, 1),
+            "{:?}",
+            pv.report.rejected
+        );
         assert_eq!(pv.report.counts().changed, 1);
         let (id0, _) = first_wall(&ed);
         super::super::xlsx_no_base::confirm(&mut pv);
@@ -4316,7 +4945,11 @@ mod tests {
         let n: i64 = ed
             .model
             .sql()
-            .query_row("SELECT count(*) FROM wall WHERE abs(height-3.3)<1e-9", [], |r| r.get(0))
+            .query_row(
+                "SELECT count(*) FROM wall WHERE abs(height-3.3)<1e-9",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(n, 1, "the good cell of the next row applied");
     }
@@ -4327,8 +4960,13 @@ mod tests {
     fn book_without_rows(ed: &Editor, p: &Path, keep: usize) {
         use calamine::{Data, Reader};
         let full = p.with_extension("full.xlsx");
-        xlsx::export_xlsx_families(&ed.model, &full, xlsx::Units::Metric, &crate::elem::sheets::families())
-            .unwrap();
+        xlsx::export_xlsx_families(
+            &ed.model,
+            &full,
+            xlsx::Units::Metric,
+            &crate::elem::sheets::families(),
+        )
+        .unwrap();
         let mut wb: calamine::Xlsx<_> = calamine::open_workbook(&full).unwrap();
         let mut out = rust_xlsxwriter::Workbook::new();
         for name in wb.sheet_names() {
@@ -4336,7 +4974,11 @@ mod tests {
             let (r0, c0) = range.start().unwrap_or((0, 0));
             let ws = out.add_worksheet();
             ws.set_name(&name).unwrap();
-            let rows = range.rows().take(if name == "Walls" { keep + 1 } else { usize::MAX });
+            let rows = range.rows().take(if name == "Walls" {
+                keep + 1
+            } else {
+                usize::MAX
+            });
             for (i, row) in rows.enumerate() {
                 for (j, d) in row.iter().enumerate() {
                     let (i, j) = (r0 + i as u32, (c0 as usize + j) as u16);
@@ -4373,8 +5015,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ddc_app_xl_gate_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (src, dst) = (dir.join("a.xlsx"), dir.join("b.xlsx"));
-        xlsx::export_xlsx_families(&ed.model, &src, xlsx::Units::Metric, &crate::elem::sheets::families())
-            .unwrap();
+        xlsx::export_xlsx_families(
+            &ed.model,
+            &src,
+            xlsx::Units::Metric,
+            &crate::elem::sheets::families(),
+        )
+        .unwrap();
         let (id, _) = first_wall(&ed);
         xlsx::patch_cell(&src, &dst, "Walls", id, "height [m]", 4.0).unwrap();
         let (bytes, mtime) = (
@@ -4382,7 +5029,13 @@ mod tests {
             std::fs::metadata(&dst).unwrap().modified().unwrap(),
         );
         let g = xlsx_scope::guard(&mut ed.model, &dst, None, |m, p| {
-            read(m, p, false, &xlsx::Take::default(), &KeyDecisions::default())
+            read(
+                m,
+                p,
+                false,
+                &xlsx::Take::default(),
+                &KeyDecisions::default(),
+            )
         })
         .unwrap();
         assert!(matches!(g, xlsx_scope::Guard::Ask(_)));
@@ -4390,7 +5043,13 @@ mod tests {
         assert_eq!(std::fs::metadata(&dst).unwrap().modified().unwrap(), mtime);
         // a new file never asks
         let g = xlsx_scope::guard(&mut ed.model, &dir.join("c.xlsx"), None, |m, p| {
-            read(m, p, false, &xlsx::Take::default(), &KeyDecisions::default())
+            read(
+                m,
+                p,
+                false,
+                &xlsx::Take::default(),
+                &KeyDecisions::default(),
+            )
         })
         .unwrap();
         assert!(matches!(g, xlsx_scope::Guard::Write));
@@ -4403,7 +5062,10 @@ mod tests {
         let (ops, rev, walls) = (op_count(&ed), ed.revision, wall_count(&ed));
         let n = pv.report.counts().deleted;
         // one tick on screen; unticked a click does nothing
-        assert_eq!(super::super::xlsx_gate::ticks(&pv.report, pv.delete_missing), 1);
+        assert_eq!(
+            super::super::xlsx_gate::ticks(&pv.report, pv.delete_missing),
+            1
+        );
         assert!(!super::super::xlsx_gate::go(pv.confirm_mass, n, true));
         assert_eq!((op_count(&ed), ed.revision), (ops, rev));
         // ticked, the first click applies; the apply itself is unchanged: same rows deleted
@@ -4417,7 +5079,8 @@ mod tests {
 
     /// Model of `n` walls; the book lists only the first `keep`, read with "delete missing".
     fn partial_book_preview(n: usize, keep: usize, tag: &str) -> (Editor, XlsxPreview) {
-        let dir = std::env::temp_dir().join(format!("ddc_app_xl_mass_{tag}_{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("ddc_app_xl_mass_{tag}_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("a.xlsx");
         let mut ed = editor_n_walls(n);
@@ -4448,7 +5111,11 @@ mod tests {
         let (ops, walls) = (op_count(&ed), wall_count(&ed));
         let r = apply_preview(&mut ed, &mut pv, xlsx::Units::Metric, Lang::En);
         assert_eq!(r, Err(MASS_UNCONFIRMED.to_string()));
-        assert_eq!((op_count(&ed), wall_count(&ed)), (ops, walls), "nothing deleted unconfirmed");
+        assert_eq!(
+            (op_count(&ed), wall_count(&ed)),
+            (ops, walls),
+            "nothing deleted unconfirmed"
+        );
         assert_eq!(pv.report.counts().deleted, 5, "the preview stays whole");
         pv.confirm_mass = true;
         assert!(matches!(
@@ -4480,7 +5147,10 @@ mod tests {
         let (mut ed, mut pv) = partial_book_preview(10, 9, "xs44_on");
         assert!(!pv.report.no_base && nb::effective_delete(&pv));
         assert_eq!(pv.report.counts().deleted, 1);
-        assert!(super::super::xlsx_gate::plain_tick(&pv.report, nb::effective_delete(&pv)));
+        assert!(super::super::xlsx_gate::plain_tick(
+            &pv.report,
+            nb::effective_delete(&pv)
+        ));
         assert!(!nb::deletes_without_base(&pv.report));
         assert!(matches!(
             apply_preview(&mut ed, &mut pv, xlsx::Units::Metric, Lang::En),
@@ -4502,7 +5172,11 @@ mod tests {
         let (ops, walls) = (op_count(&ed), wall_count(&ed));
         let r = apply_preview(&mut ed, &mut pv, xlsx::Units::Metric, Lang::En);
         assert_eq!(r, Err(nb::NO_BASE_DELETE.to_string()));
-        assert_eq!((op_count(&ed), wall_count(&ed)), (ops, walls), "nothing deleted");
+        assert_eq!(
+            (op_count(&ed), wall_count(&ed)),
+            (ops, walls),
+            "nothing deleted"
+        );
     }
 
     #[test]
@@ -4549,8 +5223,14 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let a = dir.join("plan.xlsx");
         assert_eq!(free_copy(&a), Some(dir.join("plan-synced.xlsx")));
-        assert_eq!(free_copy(&dir.join("plan-synced.xlsx")), Some(dir.join("plan-synced.xlsx")));
-        assert_eq!(free_copy(&dir.join("plan-synced-3.xlsx")), Some(dir.join("plan-synced.xlsx")));
+        assert_eq!(
+            free_copy(&dir.join("plan-synced.xlsx")),
+            Some(dir.join("plan-synced.xlsx"))
+        );
+        assert_eq!(
+            free_copy(&dir.join("plan-synced-3.xlsx")),
+            Some(dir.join("plan-synced.xlsx"))
+        );
     }
 
     #[cfg(windows)]
@@ -4566,14 +5246,20 @@ mod tests {
         pv.rev = ed.content_snap();
         // held as a spreadsheet program holds it: readable, not replaceable. A book nobody can
         // read gives no copy at all, its user columns would be lost (14039ab8)
-        let lock = std::fs::OpenOptions::new().read(true).share_mode(1).open(&p).unwrap();
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&p)
+            .unwrap();
         apply_preview(&mut ed, &mut pv, xlsx::Units::Metric, Lang::En).unwrap();
         let copy = pv.copy.clone().expect("a copy was written");
         assert!(copy.exists() && copy != p && pv.path == copy, "{copy:?}");
         drop(lock);
         assert_eq!(height(&ed, id), 4.0);
         let again = XlsxPreview::load(&mut ed.model, &copy, false).unwrap();
-        assert!(again.report.conflicts.is_empty() && again.report.counts() == xlsx::Counts::default());
+        assert!(
+            again.report.conflicts.is_empty() && again.report.counts() == xlsx::Counts::default()
+        );
     }
 
     fn busy_app(tag: &str) -> (EditorApp, PathBuf) {
@@ -4615,7 +5301,10 @@ mod tests {
         ] {
             app.ed.status = None;
             run(&mut app);
-            assert_eq!(app.ed.status.as_deref(), Some(l(app.xlang(), "xlw.export_running")));
+            assert_eq!(
+                app.ed.status.as_deref(),
+                Some(l(app.xlang(), "xlw.export_running"))
+            );
         }
         assert_eq!(app.ed.content_snap(), rev, "the model is untouched");
         assert_eq!(app.xlsx_job.as_ref().map(|j| j.target.clone()), Some(book));
@@ -4627,12 +5316,14 @@ mod tests {
         let (p, id) = conflict_book(&mut ed, "worker");
         let mut pv = XlsxPreview::load(&mut ed.model, &p, false).unwrap();
         pv.rev = ed.content_snap();
-        let opts = apply_begin(&mut ed, &mut pv, Lang::En).unwrap().expect("not stale");
+        let opts = apply_begin(&mut ed, &mut pv, Lang::En)
+            .unwrap()
+            .expect("not stale");
         assert!(opts.apply.as_ref().is_some_and(|t| t.kept_any));
         assert_eq!(height(&ed, id), 3.5);
         let rev = ed.content_snap();
-        let job = XlsxJob::start_for(&ed.model, &p, true, xlsx::Units::Metric, "en", rev, opts)
-            .unwrap();
+        let job =
+            XlsxJob::start_for(&ed.model, &p, true, xlsx::Units::Metric, "en", rev, opts).unwrap();
         let out = loop {
             if let Some(o) = job.poll() {
                 break o;
@@ -4651,7 +5342,11 @@ mod tests {
         let mut ed = editor_with_walls();
         let l1 = ed.level;
         let l2 = ed.model.add_level("L2", 3.0).unwrap();
-        let t: i64 = ed.model.sql().query_row("SELECT id FROM wall_type LIMIT 1", [], |r| r.get(0)).unwrap();
+        let t: i64 = ed
+            .model
+            .sql()
+            .query_row("SELECT id FROM wall_type LIMIT 1", [], |r| r.get(0))
+            .unwrap();
         ed.model
             .add_wall(&ddc_model::WallSpec {
                 a: (0., 0.),
@@ -4664,16 +5359,23 @@ mod tests {
             })
             .unwrap();
         let p = std::env::temp_dir().join(format!("ddc_app_xl_scope_{}.xlsx", std::process::id()));
-        let sc = xlsx::Scope { label: "L1".into(), level: Some(l1), ..Default::default() };
+        let sc = xlsx::Scope {
+            label: "L1".into(),
+            level: Some(l1),
+            ..Default::default()
+        };
         let st = xlsx::Style::default().with_scope(sc.clone());
         xlsx::export_xlsx_styled(&ed.model, &p, &p, xlsx::Units::Metric, &[], &st).unwrap();
         // reopened from disk: the scope comes back from the book, not from the session
         let pv = XlsxPreview::load(&mut ed.model, &p, false).unwrap();
         assert_eq!(pv.scope, Some(sc));
-        let opts = xlsx_job::JobOpts { scope: pv.scope.clone(), ..Default::default() };
+        let opts = xlsx_job::JobOpts {
+            scope: pv.scope.clone(),
+            ..Default::default()
+        };
         let rev = ed.content_snap();
-        let job = XlsxJob::start_for(&ed.model, &p, true, xlsx::Units::Metric, "en", rev, opts)
-            .unwrap();
+        let job =
+            XlsxJob::start_for(&ed.model, &p, true, xlsx::Units::Metric, "en", rev, opts).unwrap();
         let out = loop {
             if let Some(o) = job.poll() {
                 break o;
@@ -4682,7 +5384,11 @@ mod tests {
         };
         assert!(matches!(out, Outcome::Done));
         let again = XlsxPreview::load(&mut ed.model, &p, false).unwrap();
-        assert_eq!(again.report.base_ids.walls, vec![1, 2, 3, 4], "level 2 wall 5 stays out");
+        assert_eq!(
+            again.report.base_ids.walls,
+            vec![1, 2, 3, 4],
+            "level 2 wall 5 stays out"
+        );
         assert!(again.scope.is_some());
     }
 
@@ -4695,7 +5401,13 @@ mod tests {
     }
 
     fn export_book(ed: &Editor, path: &Path) {
-        xlsx::export_xlsx_families(&ed.model, path, xlsx::Units::Metric, &crate::elem::sheets::families()).unwrap();
+        xlsx::export_xlsx_families(
+            &ed.model,
+            path,
+            xlsx::Units::Metric,
+            &crate::elem::sheets::families(),
+        )
+        .unwrap();
     }
 
     #[test]
@@ -4707,7 +5419,10 @@ mod tests {
         let rev = app.ed.content_snap();
         app.xlsx_finished(&book, true, rev, Outcome::Failed(e));
         let c = app.xlsx_loss.as_ref().expect("the user decides");
-        assert_eq!((c.path.as_path(), c.again, &c.items), (book.as_path(), true, &items));
+        assert_eq!(
+            (c.path.as_path(), c.again, &c.items),
+            (book.as_path(), true, &items)
+        );
         // any other failure opens no card
         app.xlsx_loss = None;
         app.xlsx_finished(&book, true, rev, Outcome::Failed("disk full".into()));
@@ -4726,7 +5441,10 @@ mod tests {
         app.xlsx_export_to(&book, None);
         let c = app.xlsx_over.clone().expect("the card asks");
         assert!(c.ours && c.pending >= 1, "{c:?}");
-        assert!(app.xlsx_job.is_none(), "nothing is written before the answer");
+        assert!(
+            app.xlsx_job.is_none(),
+            "nothing is written before the answer"
+        );
         assert_eq!(std::fs::read(&book).unwrap(), before);
         assert_ne!(c.name, book);
         assert!(!c.name.exists());
@@ -4737,11 +5455,19 @@ mod tests {
         let (mut app, dir) = over_app("outside");
         let book = dir.join("b.xlsx");
         export_book(&app.ed, &book);
-        let sc = xlsx::Scope { cats: Some(vec![xlsx::Cat::Rooms]), label: "rooms".into(), ..Default::default() };
+        let sc = xlsx::Scope {
+            cats: Some(vec![xlsx::Cat::Rooms]),
+            label: "rooms".into(),
+            ..Default::default()
+        };
         app.xlsx_export_to(&book, Some(sc));
         let c = app.xlsx_over.clone().expect("the card asks");
         assert!(c.ours);
-        assert_eq!((c.pending, c.outside), (0, 4), "the four walls are not in a rooms-only book");
+        assert_eq!(
+            (c.pending, c.outside),
+            (0, 4),
+            "the four walls are not in a rooms-only book"
+        );
         assert!(app.xlsx_job.is_none());
     }
 
@@ -4757,9 +5483,20 @@ mod tests {
         let c = app.xlsx_over.take().expect("the card asks");
         app.xlsx_replace(c);
         let kept = dir.join("_archive").join("b.xlsx");
-        assert_eq!(std::fs::read(&kept).unwrap(), before, "the old book is intact in _archive");
+        assert_eq!(
+            std::fs::read(&kept).unwrap(),
+            before,
+            "the old book is intact in _archive"
+        );
         assert_eq!(app.xlsx_job.as_ref().map(|j| j.target.clone()), Some(book));
-        assert!(app.ed.status.as_deref().is_some_and(|s| s.contains("_archive")), "{:?}", app.ed.status);
+        assert!(
+            app.ed
+                .status
+                .as_deref()
+                .is_some_and(|s| s.contains("_archive")),
+            "{:?}",
+            app.ed.status
+        );
     }
 
     #[test]
@@ -4792,7 +5529,8 @@ mod tests {
     }
 
     fn scoped_pv_with_added_row(ed: &mut Editor, tag: &str) -> XlsxPreview {
-        let p = std::env::temp_dir().join(format!("ddc_app_xl19_{tag}_{}.xlsx", std::process::id()));
+        let p =
+            std::env::temp_dir().join(format!("ddc_app_xl19_{tag}_{}.xlsx", std::process::id()));
         demo_book(&ed.model, &p).unwrap();
         let mut pv = XlsxPreview::load(&mut ed.model, &p, false).unwrap();
         assert_eq!(pv.report.counts().added, 1);
@@ -4808,7 +5546,10 @@ mod tests {
     }
 
     fn wall_count(ed: &Editor) -> i64 {
-        ed.model.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
+        ed.model
+            .sql()
+            .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+            .unwrap()
     }
 
     #[test]
@@ -4817,7 +5558,9 @@ mod tests {
         let mut pv = scoped_pv_with_added_row(&mut ed, "a");
         let n = wall_count(&ed);
         let r = apply_begin_with(&mut ed, &mut pv, Lang::En, |_| Err("boom".into()));
-        let opts = r.expect("committed Apply is not an error").expect("not stale");
+        let opts = r
+            .expect("committed Apply is not an error")
+            .expect("not stale");
         assert_eq!(opts.apply.as_ref().map(|t| t.created), Some(1));
         assert_eq!(wall_count(&ed), n + 1);
         assert!(!pv.synced, "the book lacks the new rows");
@@ -4844,7 +5587,10 @@ mod tests {
         apply_begin_with(&mut ed, &mut pv, Lang::En, |_| Err("boom".into())).unwrap();
         assert_eq!(pv.scope, kept, "scope stays as it was");
         let want = crate::tr_lang(false, "xlw.new_rows_not_in_book", &[("n", "1")]);
-        assert!(!want.starts_with("xlw.") && want.contains('1'), "key exists");
+        assert!(
+            !want.starts_with("xlw.") && want.contains('1'),
+            "key exists"
+        );
         // the warning is the tail of the Apply status line the editor writes (bf5389a8)
         let st = ed.status.clone().unwrap_or_default();
         assert!(st.ends_with(&format!(" · {want}")), "{st}");
@@ -4881,9 +5627,13 @@ mod tests {
         });
         assert!(r.unwrap().is_some(), "the Apply itself went through");
         assert_ne!(Stamp::of(&p), read, "the book was rewritten");
-        assert_eq!(pv.watch.seen, read, "only the version the report came from counts as read");
+        assert_eq!(
+            pv.watch.seen, read,
+            "only the version the report came from counts as read"
+        );
         let t0 = Instant::now();
-        let due = (0..=xlsx::SETTLE_CHECKS).any(|i| pv.reload_due(t0 + (xlsx::POLL + xlsx::SETTLE_STEP) * (i + 1)));
+        let due = (0..=xlsx::SETTLE_CHECKS)
+            .any(|i| pv.reload_due(t0 + (xlsx::POLL + xlsx::SETTLE_STEP) * (i + 1)));
         assert!(due, "the unread save is picked up by the poll");
     }
 
@@ -4891,7 +5641,9 @@ mod tests {
     fn read_after_error_keeps_created_no_reexport() {
         let mut ed = editor_with_walls();
         let mut pv = scoped_pv_with_added_row(&mut ed, "e");
-        let opts = apply_begin_with(&mut ed, &mut pv, Lang::En, |_| Err("boom".into())).unwrap().unwrap();
+        let opts = apply_begin_with(&mut ed, &mut pv, Lang::En, |_| Err("boom".into()))
+            .unwrap()
+            .unwrap();
         let tail = opts.apply.clone().unwrap();
         assert!(tail.skip && tail.created == 1);
         assert!(!pv.synced && pv.created == 1);
@@ -4925,7 +5677,9 @@ mod tests {
     fn read_after_ok_reexports_new_rows() {
         let mut ed = editor_with_walls();
         let mut pv = scoped_pv_with_added_row(&mut ed, "g");
-        let opts = apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model).unwrap().unwrap();
+        let opts = apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model)
+            .unwrap()
+            .unwrap();
         let tail = opts.apply.clone().unwrap();
         assert!(!tail.skip && tail.created == 1);
         assert!(pv.synced && pv.created == 1);
@@ -4947,17 +5701,28 @@ mod tests {
         let mut ed = editor_with_walls();
         let mut pv = scoped_pv_with_added_row(&mut ed, "h");
         let n = wall_count(&ed);
-        apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model).unwrap().unwrap();
+        apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model)
+            .unwrap()
+            .unwrap();
         assert_eq!(wall_count(&ed), n + 1);
-        let newest: i64 = ed.model.sql().query_row("SELECT max(id) FROM wall", [], |r| r.get(0)).unwrap();
+        let newest: i64 = ed
+            .model
+            .sql()
+            .query_row("SELECT max(id) FROM wall", [], |r| r.get(0))
+            .unwrap();
         let made = made_of(&ed, &pv);
         assert_eq!(made_count(&made), 1);
         assert_eq!(made.values().flatten().map(|h| h.1).next(), Some(newest));
         // the app restarts / the book is opened again: a fresh preview of the same, unchanged book
         let mut again = XlsxPreview::load(&mut ed.model, &pv.path, false).unwrap();
-        assert_eq!(again.report.counts().added, 0, "the row is not offered again");
+        assert_eq!(
+            again.report.counts().added,
+            0,
+            "the row is not offered again"
+        );
         assert!(
-            again.report.ignored.iter().any(|i| i.reason == format!("row already created as {newest}, export the workbook again")),
+            again.report.ignored.iter().any(|i| i.reason
+                == format!("row already created as {newest}, export the workbook again")),
             "{:?}",
             again.report.ignored
         );
@@ -4971,13 +5736,27 @@ mod tests {
     fn created_rows_cleared_by_reexport() {
         let mut ed = editor_with_walls();
         let mut pv = scoped_pv_with_added_row(&mut ed, "i");
-        let opts = apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model).unwrap().unwrap();
+        let opts = apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model)
+            .unwrap()
+            .unwrap();
         let tail = opts.apply.clone().unwrap();
         assert_eq!(made_count(&made_of(&ed, &pv)), 1);
         // a re-export that did not happen keeps the record
-        apply_finish(ed.content_snap(), &mut ed.model, &mut pv, &tail, &Outcome::Cancelled);
+        apply_finish(
+            ed.content_snap(),
+            &mut ed.model,
+            &mut pv,
+            &tail,
+            &Outcome::Cancelled,
+        );
         assert_eq!(made_count(&made_of(&ed, &pv)), 1);
-        assert!(apply_finish(ed.content_snap(), &mut ed.model, &mut pv, &tail, &Outcome::Done));
+        assert!(apply_finish(
+            ed.content_snap(),
+            &mut ed.model,
+            &mut pv,
+            &tail,
+            &Outcome::Done
+        ));
         assert!(made_of(&ed, &pv).is_empty());
     }
 
@@ -4986,16 +5765,27 @@ mod tests {
         let mut ed = editor_with_walls();
         let mut pv = scoped_pv_with_added_row(&mut ed, "k");
         let n = wall_count(&ed);
-        let opts = apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model).unwrap().unwrap();
+        let opts = apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model)
+            .unwrap()
+            .unwrap();
         let tail = opts.apply.clone().unwrap();
         assert_eq!(wall_count(&ed), n + 1);
         let original = pv.path.clone();
         // the book was held open: the re-export went to a -synced copy, the original is unchanged
         let copy = free_copy(&original).unwrap();
         let o = Outcome::Copied(copy.clone());
-        assert!(apply_finish(ed.content_snap(), &mut ed.model, &mut pv, &tail, &o));
+        assert!(apply_finish(
+            ed.content_snap(),
+            &mut ed.model,
+            &mut pv,
+            &tail,
+            &o
+        ));
         assert_eq!(pv.path, copy);
-        assert_eq!(made_count(&crate::shell::xlsx_links::load(&ed.model, &original)), 1);
+        assert_eq!(
+            made_count(&crate::shell::xlsx_links::load(&ed.model, &original)),
+            1
+        );
         // the user re-imports the original book: its created row is known, nothing is added
         let mut again = XlsxPreview::load(&mut ed.model, &original, false).unwrap();
         assert_eq!(again.report.counts().added, 0, "{:?}", again.report.changes);
@@ -5010,10 +5800,15 @@ mod tests {
         let mut ed = editor_with_walls();
         let mut pv = scoped_pv_with_added_row(&mut ed, "j");
         let n = wall_count(&ed);
-        apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model).unwrap().unwrap();
+        apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model)
+            .unwrap()
+            .unwrap();
         ed.undo();
         assert_eq!(wall_count(&ed), n);
-        assert!(made_of(&ed, &pv).is_empty(), "the element is gone, the row may be created again");
+        assert!(
+            made_of(&ed, &pv).is_empty(),
+            "the element is gone, the row may be created again"
+        );
         let again = XlsxPreview::load(&mut ed.model, &pv.path, false).unwrap();
         assert_eq!(again.report.counts().added, 1);
     }
@@ -5030,7 +5825,11 @@ mod tests {
             .unwrap();
         let mut rows: Vec<Vec<C>> = st
             .query_map([], |r| {
-                let mut v = vec![C::Num(r.get::<_, i64>(0)? as f64), C::Text(r.get(1)?), C::Text(r.get(2)?)];
+                let mut v = vec![
+                    C::Num(r.get::<_, i64>(0)? as f64),
+                    C::Text(r.get(1)?),
+                    C::Text(r.get(2)?),
+                ];
                 for i in 3..9 {
                     v.push(C::Num(r.get(i)?));
                 }
@@ -5046,12 +5845,27 @@ mod tests {
             v[5] = C::Num(*bx);
             rows.push(v);
         }
-        let heads = ["id", "level", "type", "ax [m]", "ay [m]", "bx [m]", "by [m]", "base_offset [m]", "height [m]"].map(String::from);
+        let heads = [
+            "id",
+            "level",
+            "type",
+            "ax [m]",
+            "ay [m]",
+            "bx [m]",
+            "by [m]",
+            "base_offset [m]",
+            "height [m]",
+        ]
+        .map(String::from);
         xlsx::export_table(path, "Walls", &heads, &[], &rows, None).unwrap();
     }
 
     fn applied_ignored(pv: &XlsxPreview) -> usize {
-        pv.report.ignored.iter().filter(|i| i.reason.starts_with("row already created as")).count()
+        pv.report
+            .ignored
+            .iter()
+            .filter(|i| i.reason.starts_with("row already created as"))
+            .count()
     }
 
     #[test]
@@ -5064,21 +5878,38 @@ mod tests {
         pv.rev = ed.content_snap();
         let n = wall_count(&ed);
         super::super::xlsx_no_base::confirm(&mut pv);
-        apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model).unwrap().unwrap();
+        apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model)
+            .unwrap()
+            .unwrap();
         assert_eq!(wall_count(&ed), n + 1);
         // a row is inserted above the created one; the book is otherwise as it was (the four
         // walls it had, not the model's created wall, which only a re-export would add)
         walls_book(&editor_with_walls(), &p, &[(30.0, 34.0), (12.0, 16.0)]);
         let mut again = XlsxPreview::load(&mut ed.model, &p, false).unwrap();
-        let added: Vec<_> = again.report.changes.iter().filter(|c| c.kind() == "added").collect();
+        let added: Vec<_> = again
+            .report
+            .changes
+            .iter()
+            .filter(|c| c.kind() == "added")
+            .collect();
         assert_eq!(added.len(), 1, "{:?}", again.report.changes);
         assert_eq!(added[0].row, 6, "the inserted row is the new one");
-        assert_eq!(applied_ignored(&again), 1, "the moved row is the one refused");
+        assert_eq!(
+            applied_ignored(&again),
+            1,
+            "the moved row is the one refused"
+        );
         again.rev = ed.content_snap();
         super::super::xlsx_no_base::confirm(&mut again);
-        apply_begin_with(&mut ed, &mut again, Lang::En, xlsx::Selected::of_model).unwrap().unwrap();
+        apply_begin_with(&mut ed, &mut again, Lang::En, xlsx::Selected::of_model)
+            .unwrap()
+            .unwrap();
         assert_eq!(wall_count(&ed), n + 2);
-        let moved: i64 = ed.model.sql().query_row("SELECT count(*) FROM wall WHERE ax=12", [], |r| r.get(0)).unwrap();
+        let moved: i64 = ed
+            .model
+            .sql()
+            .query_row("SELECT count(*) FROM wall WHERE ax=12", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(moved, 1, "the moved row is not created twice");
     }
 
@@ -5087,7 +5918,9 @@ mod tests {
         let mut ed = editor_with_walls();
         let mut pv = scoped_pv_with_added_row(&mut ed, "u");
         let n = wall_count(&ed);
-        apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model).unwrap().unwrap();
+        apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model)
+            .unwrap()
+            .unwrap();
         ed.undo();
         assert_eq!(wall_count(&ed), n);
         // a preview between the undo and the redo drops the stale record
@@ -5095,7 +5928,11 @@ mod tests {
         assert_eq!(between.report.counts().added, 1);
         ed.redo();
         assert_eq!(wall_count(&ed), n + 1);
-        assert_eq!(made_count(&made_of(&ed, &pv)), 1, "the redo remembers the row again");
+        assert_eq!(
+            made_count(&made_of(&ed, &pv)),
+            1,
+            "the redo remembers the row again"
+        );
         let again = XlsxPreview::load(&mut ed.model, &pv.path, false).unwrap();
         assert_eq!(again.report.counts().added, 0, "{:?}", again.report.changes);
         assert_eq!(applied_ignored(&again), 1);
@@ -5106,25 +5943,50 @@ mod tests {
         let mut ed = editor_with_walls();
         let mut pv = scoped_pv_with_added_row(&mut ed, "k");
         let n = wall_count(&ed);
-        apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model).unwrap().unwrap();
+        apply_begin_with(&mut ed, &mut pv, Lang::En, xlsx::Selected::of_model)
+            .unwrap()
+            .unwrap();
         // the model drifts away from the book's second row; the book is applied again
         let ids: Vec<i64> = {
-            let mut st = ed.model.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
+            let mut st = ed
+                .model
+                .sql()
+                .prepare("SELECT id FROM wall ORDER BY id")
+                .unwrap();
             st.query_map([], |r| r.get(0)).unwrap().flatten().collect()
         };
-        ed.model.sql().execute("UPDATE wall SET height=2.0 WHERE id=?1", [ids[1]]).unwrap();
+        ed.model
+            .sql()
+            .execute("UPDATE wall SET height=2.0 WHERE id=?1", [ids[1]])
+            .unwrap();
         let mut again = XlsxPreview::load(&mut ed.model, &pv.path, false).unwrap();
         let c = again.report.counts();
         assert_eq!((c.added, c.changed), (0, 1), "{:?}", again.report.changes);
-        assert_eq!(again.report.ignored.iter().filter(|i| i.reason.starts_with("row already created as")).count(), 1);
+        assert_eq!(
+            again
+                .report
+                .ignored
+                .iter()
+                .filter(|i| i.reason.starts_with("row already created as"))
+                .count(),
+            1
+        );
         assert_eq!(again.report.blocking() + again.report.skipped(), 0);
         again.rev = ed.content_snap();
         // no baseline: the drifted model value is overwritten only after the explicit confirmation
         assert!(again.report.no_base);
         super::super::xlsx_no_base::confirm(&mut again);
-        apply_begin(&mut ed, &mut again, Lang::En).unwrap().expect("not stale");
+        apply_begin(&mut ed, &mut again, Lang::En)
+            .unwrap()
+            .expect("not stale");
         assert_eq!(wall_count(&ed), n + 1, "the refused row is not created");
-        let h: f64 = ed.model.sql().query_row("SELECT height FROM wall WHERE id=?1", [ids[1]], |r| r.get(0)).unwrap();
+        let h: f64 = ed
+            .model
+            .sql()
+            .query_row("SELECT height FROM wall WHERE id=?1", [ids[1]], |r| {
+                r.get(0)
+            })
+            .unwrap();
         assert!((h - 3.2).abs() < 1e-9, "the other row applied: {h}");
     }
 
@@ -5134,14 +5996,28 @@ mod tests {
         let mut pv = scoped_pv_with_added_row(&mut ed, "l");
         // nothing new in this Apply
         pv.report.changes.retain(|c| c.kind() != "added");
-        pv.report.edits.retain(|e| !matches!(e, ddc_model::Edit::NewWall { .. } | ddc_model::Edit::Mark { .. }));
+        pv.report.edits.retain(|e| {
+            !matches!(
+                e,
+                ddc_model::Edit::NewWall { .. } | ddc_model::Edit::Mark { .. }
+            )
+        });
         let n = wall_count(&ed);
-        let opts = apply_begin_with(&mut ed, &mut pv, Lang::En, |_| Err("boom".into())).unwrap().unwrap();
-        assert!(!opts.apply.unwrap().skip, "no new rows: the re-export still runs");
+        let opts = apply_begin_with(&mut ed, &mut pv, Lang::En, |_| Err("boom".into()))
+            .unwrap()
+            .unwrap();
+        assert!(
+            !opts.apply.unwrap().skip,
+            "no new rows: the re-export still runs"
+        );
         assert_eq!(wall_count(&ed), n);
         let want = l(Lang::En, "xlw.scope_not_extended");
         assert!(!want.starts_with("xlw."), "key exists");
-        assert!(ed.status.as_deref().is_some_and(|s| s.contains(want)), "{:?}", ed.status);
+        assert!(
+            ed.status.as_deref().is_some_and(|s| s.contains(want)),
+            "{:?}",
+            ed.status
+        );
     }
 
     #[test]
@@ -5154,12 +6030,19 @@ mod tests {
         sql(&ed, "ALTER TABLE view_def RENAME TO zz_view_def");
         let r = apply_begin(&mut ed, &mut pv, Lang::En);
         sql(&ed, "ALTER TABLE zz_view_def RENAME TO view_def");
-        r.expect("committed Apply is not an error").expect("not stale");
+        r.expect("committed Apply is not an error")
+            .expect("not stale");
         assert_eq!(wall_count(&ed), n + 1);
         assert!(pv.report.edits.is_empty() && pv.report.counts().added == 0);
         let st = ed.status.clone().unwrap_or_default();
-        assert!(st.starts_with(l(Lang::En, "xlw.applied_not_refreshed")), "{st}");
-        assert!(!l(Lang::En, "xlw.applied_not_refreshed").starts_with("xlw."), "key exists");
+        assert!(
+            st.starts_with(l(Lang::En, "xlw.applied_not_refreshed")),
+            "{st}"
+        );
+        assert!(
+            !l(Lang::En, "xlw.applied_not_refreshed").starts_with("xlw."),
+            "key exists"
+        );
         // one undo step takes the whole Apply back
         ed.undo();
         assert_eq!(wall_count(&ed), n);
@@ -5172,7 +6055,11 @@ mod tests {
             [ErrAct::Retry, ErrAct::OpenBook]
         );
         assert_eq!(error_buttons(true).len(), 1);
-        for k in ["xlw.retry_now", "xlw.open_workbook", "xlw.error_resave_note"] {
+        for k in [
+            "xlw.retry_now",
+            "xlw.open_workbook",
+            "xlw.error_resave_note",
+        ] {
             assert_ne!(l(Lang::En, k), l(Lang::Ru, k), "{k}");
         }
         let mut ed = editor_with_walls();
@@ -5232,14 +6119,24 @@ mod tests {
     #[test]
     fn match_row_idle_frames_decide_nothing_en_ru() {
         for lang in [Lang::En, Lang::Ru] {
-            for state in [MatchState::Pending, MatchState::Accepted, MatchState::Rejected] {
+            for state in [
+                MatchState::Pending,
+                MatchState::Accepted,
+                MatchState::Rejected,
+            ] {
                 let ctx = font_ctx();
                 let m = key_match(state);
-                let c = [egui::Color32::GREEN, egui::Color32::YELLOW, egui::Color32::GRAY, egui::Color32::WHITE];
+                let c = [
+                    egui::Color32::GREEN,
+                    egui::Color32::YELLOW,
+                    egui::Color32::GRAY,
+                    egui::Color32::WHITE,
+                ];
                 for _ in 0..3 {
                     let mut got = Some(true);
                     let _ = ctx.run(Default::default(), |cx| {
-                        egui::CentralPanel::default().show(cx, |ui| got = match_row(ui, &m, lang, c));
+                        egui::CentralPanel::default()
+                            .show(cx, |ui| got = match_row(ui, &m, lang, c));
                     });
                     assert_eq!(got, None, "{lang:?} {state:?}");
                 }
@@ -5263,21 +6160,34 @@ mod tests {
         lang: Lang,
         events: Vec<egui::Event>,
     ) -> (Option<bool>, Vec<(String, egui::Pos2, egui::Vec2)>) {
-        let c = [egui::Color32::GREEN, egui::Color32::YELLOW, egui::Color32::GRAY, egui::Color32::WHITE];
+        let c = [
+            egui::Color32::GREEN,
+            egui::Color32::YELLOW,
+            egui::Color32::GRAY,
+            egui::Color32::WHITE,
+        ];
         let mut got = None;
-        let raw = egui::RawInput { events, ..Default::default() };
+        let raw = egui::RawInput {
+            events,
+            ..Default::default()
+        };
         let out = ctx.run(raw, |cx| {
             egui::CentralPanel::default().show(cx, |ui| got = match_row(ui, m, lang, c));
         });
         let mut texts = vec![];
-        out.shapes.iter().for_each(|cs| shape_texts(&cs.shape, &mut texts));
+        out.shapes
+            .iter()
+            .for_each(|cs| shape_texts(&cs.shape, &mut texts));
         (got, texts)
     }
 
     #[test]
     fn clicking_each_segment_returns_its_exact_decision() {
         for lang in [Lang::En, Lang::Ru] {
-            for (label_key, want) in [("xlsx_confirm.accept", true), ("xlsx_confirm.reject", false)] {
+            for (label_key, want) in [
+                ("xlsx_confirm.accept", true),
+                ("xlsx_confirm.reject", false),
+            ] {
                 let ctx = font_ctx();
                 let m = key_match(MatchState::Pending);
                 let mut texts = vec![];
@@ -5287,7 +6197,11 @@ mod tests {
                     texts = t;
                 }
                 let label = l(lang, label_key);
-                let (_, pos, size) = texts.iter().find(|(t, _, _)| t == label).expect("segment label painted").clone();
+                let (_, pos, size) = texts
+                    .iter()
+                    .find(|(t, _, _)| t == label)
+                    .expect("segment label painted")
+                    .clone();
                 let at = pos + size / 2.0;
                 let btn = |pressed| egui::Event::PointerButton {
                     pos: at,
@@ -5315,8 +6229,16 @@ mod tests {
             pv.delete_missing,
             format!("{:?}", pv.decisions),
             pv.report.matches.clone(),
-            pv.report.proposals.iter().map(|p| p.accept).collect::<Vec<_>>(),
-            ImportOptions { apply: false, delete_missing: pv.delete_missing, new_params: false },
+            pv.report
+                .proposals
+                .iter()
+                .map(|p| p.accept)
+                .collect::<Vec<_>>(),
+            ImportOptions {
+                apply: false,
+                delete_missing: pv.delete_missing,
+                new_params: false,
+            },
         );
         for lang in [Lang::En, Lang::Ru] {
             let ctx = font_ctx();
@@ -5330,8 +6252,16 @@ mod tests {
             pv.delete_missing,
             format!("{:?}", pv.decisions),
             pv.report.matches.clone(),
-            pv.report.proposals.iter().map(|p| p.accept).collect::<Vec<_>>(),
-            ImportOptions { apply: false, delete_missing: pv.delete_missing, new_params: false },
+            pv.report
+                .proposals
+                .iter()
+                .map(|p| p.accept)
+                .collect::<Vec<_>>(),
+            ImportOptions {
+                apply: false,
+                delete_missing: pv.delete_missing,
+                new_params: false,
+            },
         );
         assert_eq!(before, after);
     }
@@ -5349,7 +6279,10 @@ mod tests {
                     let th = ddc_ui::theme::of(cx);
                     egui::CentralPanel::default().show(cx, |ui| {
                         for k in &keys {
-                            clicked |= ddc_ui::widgets::Button::quiet(l(lang, k)).small().show(ui, &th).clicked();
+                            clicked |= ddc_ui::widgets::Button::quiet(l(lang, k))
+                                .small()
+                                .show(ui, &th)
+                                .clicked();
                         }
                     });
                 });
@@ -5417,21 +6350,49 @@ mod tests {
             for on in [false, true] {
                 let (_, _, p) = settled(ru, MissingToggle::Free { on, busy: false });
                 let label = crate::tr_str(ru, "xlsx_delete.delete_missing");
-                let boxed = p.controls.iter().find(|c| c.label == label).expect("checkbox");
+                let boxed = p
+                    .controls
+                    .iter()
+                    .find(|c| c.label == label)
+                    .expect("checkbox");
                 assert_eq!(boxed.role, AkRole::CheckBox, "ru={ru}");
-                let cancel = p.controls.iter().find(|c| c.label == crate::tr_str(ru, "xlw.cancel"));
+                let cancel = p
+                    .controls
+                    .iter()
+                    .find(|c| c.label == crate::tr_str(ru, "xlw.cancel"));
                 let cancel = cancel.expect("cancel");
-                let apply = p.controls.iter().find(|c| c.label == "Apply").expect("apply");
+                let apply = p
+                    .controls
+                    .iter()
+                    .find(|c| c.label == "Apply")
+                    .expect("apply");
                 for c in [cancel, apply] {
                     let dy = (c.rect.center().y - boxed.rect.center().y).abs();
                     assert!(dy <= 1.0, "ru={ru} on={on}: one row, dy={dy}");
                 }
-                assert!(boxed.rect.right() <= cancel.rect.left(), "checkbox left of buttons");
+                assert!(
+                    boxed.rect.right() <= cancel.rect.left(),
+                    "checkbox left of buttons"
+                );
                 let note = crate::tr_str(ru, "xlw.one_undo_step_ctrl_z");
-                let n = p.spans.iter().find(|(t, _)| t == note).expect("note painted").1;
-                assert!((n.center().y - cancel.rect.center().y).abs() <= 1.5, "note centre y");
-                assert!(n.left() >= boxed.rect.right() - 0.5, "note right of the checkbox");
-                assert!(n.right() <= cancel.rect.left() + 0.5, "note left of the buttons");
+                let n = p
+                    .spans
+                    .iter()
+                    .find(|(t, _)| t == note)
+                    .expect("note painted")
+                    .1;
+                assert!(
+                    (n.center().y - cancel.rect.center().y).abs() <= 1.5,
+                    "note centre y"
+                );
+                assert!(
+                    n.left() >= boxed.rect.right() - 0.5,
+                    "note right of the checkbox"
+                );
+                assert!(
+                    n.right() <= cancel.rect.left() + 0.5,
+                    "note left of the buttons"
+                );
             }
         }
     }
@@ -5443,7 +6404,13 @@ mod tests {
                 let toggle = MissingToggle::Free { on, busy: false };
                 let (ctx, mut th, p) = settled(ru, toggle);
                 let label = crate::tr_str(ru, "xlsx_delete.delete_missing");
-                let at = p.controls.iter().find(|c| c.label == label).unwrap().rect.center();
+                let at = p
+                    .controls
+                    .iter()
+                    .find(|c| c.label == label)
+                    .unwrap()
+                    .rect
+                    .center();
                 let mut flipped = None;
                 for ev in click_at(at) {
                     let _ = tail_frame(&ctx, &mut th, ru, toggle, ev, &mut flipped);
@@ -5456,7 +6423,13 @@ mod tests {
     #[test]
     fn footer_checkbox_is_inert_while_busy_or_without_baseline() {
         for ru in [false, true] {
-            for toggle in [MissingToggle::Free { on: false, busy: true }, MissingToggle::NoBase] {
+            for toggle in [
+                MissingToggle::Free {
+                    on: false,
+                    busy: true,
+                },
+                MissingToggle::NoBase,
+            ] {
                 let (ctx, mut th, p) = settled(ru, toggle);
                 let label = crate::tr_str(ru, "xlsx_delete.delete_missing");
                 let c = p.controls.iter().find(|c| c.label == label).expect("shown");
@@ -5474,9 +6447,15 @@ mod tests {
     fn footer_has_no_checkbox_when_nothing_is_missing() {
         for ru in [false, true] {
             let (_, _, p) = settled(ru, MissingToggle::Hidden);
-            assert!(p.controls.iter().all(|c| c.role != AkRole::CheckBox), "ru={ru}");
+            assert!(
+                p.controls.iter().all(|c| c.role != AkRole::CheckBox),
+                "ru={ru}"
+            );
             let note = crate::tr_str(ru, "xlw.one_undo_step_ctrl_z");
-            assert!(p.text.iter().any(|t| t == note), "note still painted, ru={ru}");
+            assert!(
+                p.text.iter().any(|t| t == note),
+                "note still painted, ru={ru}"
+            );
         }
     }
 
@@ -5491,18 +6470,36 @@ mod tests {
                     kit::dialog_footer(ui, |ui| {
                         kit::cancel_button(ui, "Cancel");
                         let note = Some((long.clone(), egui::Color32::GRAY));
-                        let free = MissingToggle::Free { on: false, busy: false };
+                        let free = MissingToggle::Free {
+                            on: false,
+                            busy: false,
+                        };
                         footer_tail(ui, false, free, note);
                     });
                 });
             };
             p = lc::pass(&ctx, &mut th, egui::Id::new("tail_long"), vec![], &mut f);
         }
-        let cancel = p.controls.iter().find(|c| c.label == "Cancel").expect("cancel");
-        let n = p.spans.iter().find(|(t, _)| t.starts_with("x ")).expect("note").1;
+        let cancel = p
+            .controls
+            .iter()
+            .find(|c| c.label == "Cancel")
+            .expect("cancel");
+        let n = p
+            .spans
+            .iter()
+            .find(|(t, _)| t.starts_with("x "))
+            .expect("note")
+            .1;
         assert!(n.height() < 24.0, "one line, h={}", n.height());
-        assert!(n.right() <= cancel.rect.left() + 0.5, "stays left of the buttons");
-        assert!(p.elided.iter().any(|t| t.starts_with("x ")), "cut with an ellipsis");
+        assert!(
+            n.right() <= cancel.rect.left() + 0.5,
+            "stays left of the buttons"
+        );
+        assert!(
+            p.elided.iter().any(|t| t.starts_with("x ")),
+            "cut with an ellipsis"
+        );
     }
 
     #[test]
@@ -5514,10 +6511,25 @@ mod tests {
                     for changes in [0, 3] {
                         for to_review in [0, 2] {
                             for missing in [0, 4] {
-                                let i = FootIn { exported, synced, model_changed, changes, to_review, missing };
+                                let i = FootIn {
+                                    exported,
+                                    synced,
+                                    model_changed,
+                                    changes,
+                                    to_review,
+                                    missing,
+                                };
                                 let a = footer_actions(&i);
-                                assert_eq!(a.iter().filter(|x| x.role == Role::Primary).count(), 1, "{i:?}");
-                                assert_eq!(a[0].role, Role::Primary, "primary first (far right): {i:?}");
+                                assert_eq!(
+                                    a.iter().filter(|x| x.role == Role::Primary).count(),
+                                    1,
+                                    "{i:?}"
+                                );
+                                assert_eq!(
+                                    a[0].role,
+                                    Role::Primary,
+                                    "primary first (far right): {i:?}"
+                                );
                             }
                         }
                     }
@@ -5534,9 +6546,15 @@ mod tests {
             assert_eq!(chip_goto(Some(g), false), (None, false));
         }
         // with an area the Removed chip scrolls to the top and keeps "errors only"
-        assert_eq!(chip_goto(Some(CheckGoto::Top), true), (Some(CheckGoto::Top), false));
+        assert_eq!(
+            chip_goto(Some(CheckGoto::Top), true),
+            (Some(CheckGoto::Top), false)
+        );
         // sections hidden by the filter turn it off to be seen
-        assert_eq!(chip_goto(Some(CheckGoto::Matches), true), (Some(CheckGoto::Matches), true));
+        assert_eq!(
+            chip_goto(Some(CheckGoto::Matches), true),
+            (Some(CheckGoto::Matches), true)
+        );
         assert_eq!(chip_goto(None, true), (None, false));
         // the counter label still reads in both languages
         for ru in [false, true] {
@@ -5547,19 +6565,38 @@ mod tests {
     #[test]
     fn count_chips_read_with_plural_labels_in_both_languages() {
         use super::super::xlsx_counts::{chip_label, Chip};
-        assert_eq!(format!("1 {}", chip_label(false, Chip::Removed, 1)), "1 row removed");
-        assert_eq!(format!("2 {}", chip_label(false, Chip::Removed, 2)), "2 rows removed");
+        assert_eq!(
+            format!("1 {}", chip_label(false, Chip::Removed, 1)),
+            "1 row removed"
+        );
+        assert_eq!(
+            format!("2 {}", chip_label(false, Chip::Removed, 2)),
+            "2 rows removed"
+        );
         let r = crate::shell::xlsx_counts::not_in_book(true, 22);
         assert!(r.starts_with("22 "), "{r}");
         let mut rep = Report::default();
-        rep.removed = vec![xlsx::Removed { sheet: "Walls".into(), id: 1 }];
-        assert_eq!(missing_note(&rep, false, Lang::En).unwrap(), "1 element not in the workbook");
+        rep.removed = vec![xlsx::Removed {
+            sheet: "Walls".into(),
+            id: 1,
+        }];
+        assert_eq!(
+            missing_note(&rep, false, Lang::En).unwrap(),
+            "1 element not in the workbook"
+        );
     }
 
     #[test]
     fn decision_labels_exist_in_both_languages() {
-        for key in ["xlsx_confirm.accept", "xlsx_confirm.reject", "xlsx_exists.apply_first"] {
-            assert!(!l(Lang::En, key).is_empty() && !l(Lang::Ru, key).is_empty(), "{key}");
+        for key in [
+            "xlsx_confirm.accept",
+            "xlsx_confirm.reject",
+            "xlsx_exists.apply_first",
+        ] {
+            assert!(
+                !l(Lang::En, key).is_empty() && !l(Lang::Ru, key).is_empty(),
+                "{key}"
+            );
             assert_ne!(l(Lang::En, key), l(Lang::Ru, key), "{key}");
         }
     }
@@ -5571,12 +6608,17 @@ mod tests {
         events: Vec<egui::Event>,
     ) -> ([bool; 3], Vec<(String, egui::Pos2, egui::Vec2)>) {
         let mut got = [false; 3];
-        let raw = egui::RawInput { events, ..Default::default() };
+        let raw = egui::RawInput {
+            events,
+            ..Default::default()
+        };
         let out = ctx.run(raw, |cx| {
             egui::CentralPanel::default().show(cx, |ui| got = linked_footer(ui, lang, busy));
         });
         let mut texts = vec![];
-        out.shapes.iter().for_each(|cs| shape_texts(&cs.shape, &mut texts));
+        out.shapes
+            .iter()
+            .for_each(|cs| shape_texts(&cs.shape, &mut texts));
         (got, texts)
     }
 
@@ -5617,7 +6659,10 @@ mod tests {
                 let p = at.unwrap_or_else(|| panic!("{lang:?}: no export button text"));
                 let (got, _) = footer_frame(&ctx, lang, busy, click_once(p));
                 assert_eq!(got[1], !busy, "{lang:?} busy={busy}");
-                assert!(!got[0] && !got[2], "{lang:?} busy={busy}: only export again was clicked");
+                assert!(
+                    !got[0] && !got[2],
+                    "{lang:?} busy={busy}: only export again was clicked"
+                );
             }
         }
     }
@@ -5626,11 +6671,20 @@ mod tests {
     fn disabled_footer_reason_is_a_catalog_text_in_both_languages() {
         for lang in [Lang::En, Lang::Ru] {
             let why = l(lang, "xlw.export_running");
-            assert!(!why.is_empty() && !why.starts_with("xlw."), "{lang:?}: {why}");
+            assert!(
+                !why.is_empty() && !why.starts_with("xlw."),
+                "{lang:?}: {why}"
+            );
             let tip = l(lang, "xlw.rewrite_the_workbook_from_the_mode");
-            assert!(!tip.is_empty() && !tip.starts_with("xlw."), "{lang:?}: {tip}");
+            assert!(
+                !tip.is_empty() && !tip.starts_with("xlw."),
+                "{lang:?}: {tip}"
+            );
         }
-        assert_ne!(l(Lang::En, "xlw.export_running"), l(Lang::Ru, "xlw.export_running"));
+        assert_ne!(
+            l(Lang::En, "xlw.export_running"),
+            l(Lang::Ru, "xlw.export_running")
+        );
     }
 
     #[test]
@@ -5638,7 +6692,11 @@ mod tests {
         let src = include_str!("xlsx_win.rs");
         let from = src.find("fn linked_footer(").unwrap();
         let body = &src[from..from + src[from..].find("fn filter_row(").unwrap()];
-        assert_eq!(body.matches("primary_button(").count(), 1, "one primary in the footer");
+        assert_eq!(
+            body.matches("primary_button(").count(),
+            1,
+            "one primary in the footer"
+        );
         assert_eq!(body.matches("secondary_button(").count(), 1);
         assert_eq!(body.matches("cancel_button(").count(), 1);
         assert!(!body.contains("egui::Button"), "raw button in the footer");
@@ -5662,7 +6720,10 @@ mod tests {
                 }
                 let (boxed, note) = rects.unwrap();
                 let note = note.expect("note rect");
-                assert!(note.min.y >= boxed.max.y, "{lang:?}: note {note:?} not below checkbox {boxed:?}");
+                assert!(
+                    note.min.y >= boxed.max.y,
+                    "{lang:?}: note {note:?} not below checkbox {boxed:?}"
+                );
                 assert!(!flag, "idle frames must not toggle the filter");
                 let mut none = None;
                 let _ = ctx.run(Default::default(), |cx| {
@@ -5681,7 +6742,10 @@ mod tests {
         let src = include_str!("xlsx_win.rs");
         // the product code ends at the test module; small cfg(test) helpers sit above it
         let body = &src[..src.find("\nmod tests {").unwrap()];
-        assert!(!body.contains("egui::Button::new"), "raw egui button in the XLSX window");
+        assert!(
+            !body.contains("egui::Button::new"),
+            "raw egui button in the XLSX window"
+        );
         for raw in [
             "ComboBox",
             "DragValue",

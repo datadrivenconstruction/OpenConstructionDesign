@@ -36,9 +36,16 @@ pub enum NetworkError {
     /// Each family needs two curves or more.
     TooFewCurves,
     /// u-curve `u` and v-curve `v` do not meet: `gap` is their smallest distance.
-    Apart { u: usize, v: usize, gap: f64 },
+    Apart {
+        u: usize,
+        v: usize,
+        gap: f64,
+    },
     /// The crossings along curve `curve` of family `family` ('u' or 'v') are out of order.
-    Order { family: char, curve: usize },
+    Order {
+        family: char,
+        curve: usize,
+    },
     /// The surface leaves the input curves by this much (more than the tolerance).
     Deviation(f64),
     /// Rebuild counts outside degree + 1 ..= [`MAX_REBUILD`].
@@ -91,8 +98,12 @@ fn nearest_pair(c: &Curve, d: &Curve) -> (f64, f64, f64) {
     let (ca, cb) = c.domain();
     let (da, db) = d.domain();
     let n = PAIR_GRID;
-    let cs: Vec<V3> = (0..=n).map(|k| c.point(ca + (cb - ca) * k as f64 / n as f64)).collect();
-    let ds: Vec<V3> = (0..=n).map(|k| d.point(da + (db - da) * k as f64 / n as f64)).collect();
+    let cs: Vec<V3> = (0..=n)
+        .map(|k| c.point(ca + (cb - ca) * k as f64 / n as f64))
+        .collect();
+    let ds: Vec<V3> = (0..=n)
+        .map(|k| d.point(da + (db - da) * k as f64 / n as f64))
+        .collect();
     let (mut bi, mut bj, mut bd) = (0, 0, f64::INFINITY);
     for (i, p) in cs.iter().enumerate() {
         for (j, q) in ds.iter().enumerate() {
@@ -114,7 +125,10 @@ fn nearest_pair(c: &Curve, d: &Curve) -> (f64, f64, f64) {
         let h22 = b[1].dot(b[1]) - f.dot(b[2]);
         let det = h11 * h22 - h12 * h12;
         let (dt, ds_) = if det > 1e-300 && h11 > 0.0 {
-            ((h22 * g[0] - h12 * g[1]) / det, (h11 * g[1] - h12 * g[0]) / det)
+            (
+                (h22 * g[0] - h12 * g[1]) / det,
+                (h11 * g[1] - h12 * g[0]) / det,
+            )
         } else {
             let k = 1.0 / (a[1].dot(a[1]) + b[1].dot(b[1])).max(1e-300);
             (g[0] * k, g[1] * k)
@@ -215,7 +229,11 @@ fn mapper(xs: &[f64], own: &[f64]) -> impl Fn(f64) -> f64 {
 }
 
 /// Interpolates every row of `rows` (points at `params`) with degree `p`: control rows.
-fn interp_rows(params: &[f64], p: usize, rows: &[Vec<V3>]) -> Result<(Vec<f64>, Vec<Vec<V3>>), NurbsError> {
+fn interp_rows(
+    params: &[f64],
+    p: usize,
+    rows: &[Vec<V3>],
+) -> Result<(Vec<f64>, Vec<Vec<V3>>), NurbsError> {
     let knots = averaging_knots(params, p);
     let k = rows[0].len();
     // data[sample][row]
@@ -231,7 +249,13 @@ fn interp_rows(params: &[f64], p: usize, rows: &[Vec<V3>]) -> Result<(Vec<f64>, 
 }
 
 /// Tensor surface from a net `net[i][j]` (i along u).
-fn surf(pu: usize, pv: usize, ku: Vec<f64>, kv: Vec<f64>, net: &[Vec<V3>]) -> Result<Surface, NurbsError> {
+fn surf(
+    pu: usize,
+    pv: usize,
+    ku: Vec<f64>,
+    kv: Vec<f64>,
+    net: &[Vec<V3>],
+) -> Result<Surface, NurbsError> {
     let (nu, nv) = (net.len(), net[0].len());
     let ctrl: Vec<V3> = net.iter().flatten().copied().collect();
     Surface::new(pu, pv, ku, kv, nu, nv, ctrl, vec![1.0; nu * nv])
@@ -262,7 +286,16 @@ fn elevate_u(s: &Surface, p: usize) -> Result<Surface, NurbsError> {
             w.push(c.weights()[i]);
         }
     }
-    Surface::new(p, s.deg_v(), cols[0].knots().to_vec(), s.knots_v().to_vec(), n2, nv, ctrl, w)
+    Surface::new(
+        p,
+        s.deg_v(),
+        cols[0].knots().to_vec(),
+        s.knots_v().to_vec(),
+        n2,
+        nv,
+        ctrl,
+        w,
+    )
 }
 
 fn mult(knots: &[f64], u: f64) -> usize {
@@ -272,7 +305,10 @@ fn mult(knots: &[f64], u: f64) -> usize {
 /// One u degree and one u knot vector for all patches (shapes unchanged).
 fn compatible_u(ss: &[Surface]) -> Result<Vec<Surface>, NurbsError> {
     let p = ss.iter().map(|s| s.deg_u()).max().unwrap_or(1);
-    let ss = ss.iter().map(|s| elevate_u(s, p)).collect::<Result<Vec<_>, _>>()?;
+    let ss = ss
+        .iter()
+        .map(|s| elevate_u(s, p))
+        .collect::<Result<Vec<_>, _>>()?;
     let mut merged: Vec<(f64, usize)> = vec![];
     for s in &ss {
         for &u in s.knots_u() {
@@ -297,7 +333,12 @@ fn compatible_u(ss: &[Surface]) -> Result<Vec<Surface>, NurbsError> {
         let mut add = vec![];
         for &(u, m) in &merged {
             let have = mult(s.knots_u(), u);
-            let at = s.knots_u().iter().copied().find(|k| (*k - u).abs() <= EPS).unwrap_or(u);
+            let at = s
+                .knots_u()
+                .iter()
+                .copied()
+                .find(|k| (*k - u).abs() <= EPS)
+                .unwrap_or(u);
             add.extend(std::iter::repeat_n(at, m - have.min(m)));
         }
         let r = if add.is_empty() { s } else { s.refine_u(&add)? };
@@ -326,7 +367,12 @@ fn compatible(ss: &[Surface]) -> Result<Vec<Surface>, NurbsError> {
 
 /// Gordon surface through u-curves `us` (in order across v) and v-curves `vs` (in order across
 /// u). Every u-curve must meet every v-curve within `tol`.
-pub fn network(us: &[Curve], vs: &[Curve], degree: usize, tol: f64) -> Result<Network, NetworkError> {
+pub fn network(
+    us: &[Curve],
+    vs: &[Curve],
+    degree: usize,
+    tol: f64,
+) -> Result<Network, NetworkError> {
     let (n, m) = (us.len(), vs.len());
     if n < 2 || m < 2 {
         return Err(NetworkError::TooFewCurves);
@@ -348,16 +394,26 @@ pub fn network(us: &[Curve], vs: &[Curve], degree: usize, tol: f64) -> Result<Ne
     }
     for i in 0..n {
         if t[i].windows(2).any(|w| w[1] <= w[0] + EPS) {
-            return Err(NetworkError::Order { family: 'u', curve: i });
+            return Err(NetworkError::Order {
+                family: 'u',
+                curve: i,
+            });
         }
     }
     for j in 0..m {
         if (1..n).any(|i| s[i][j] <= s[i - 1][j] + EPS) {
-            return Err(NetworkError::Order { family: 'v', curve: j });
+            return Err(NetworkError::Order {
+                family: 'v',
+                curve: j,
+            });
         }
     }
-    let ub: Vec<f64> = (0..m).map(|j| (0..n).map(|i| t[i][j]).sum::<f64>() / n as f64).collect();
-    let vb: Vec<f64> = (0..n).map(|i| s[i].iter().sum::<f64>() / m as f64).collect();
+    let ub: Vec<f64> = (0..m)
+        .map(|j| (0..n).map(|i| t[i][j]).sum::<f64>() / n as f64)
+        .collect();
+    let vb: Vec<f64> = (0..n)
+        .map(|i| s[i].iter().sum::<f64>() / m as f64)
+        .collect();
     let (uu, vv) = (samples(&ub), samples(&vb));
     let p = degree.min(uu.len() - 1).min(vv.len() - 1);
     let umaps: Vec<_> = (0..n).map(|i| mapper(&ub, &t[i])).collect();
@@ -375,13 +431,19 @@ pub fn network(us: &[Curve], vs: &[Curve], degree: usize, tol: f64) -> Result<Ne
     let q = degree.min(n - 1);
     let q2 = degree.min(m - 1);
     // skin of the u-curves across v: columns over i at vb
-    let cols: Vec<Vec<V3>> = (0..uc[0].len()).map(|k| uc.iter().map(|r| r[k]).collect()).collect();
+    let cols: Vec<Vec<V3>> = (0..uc[0].len())
+        .map(|k| uc.iter().map(|r| r[k]).collect())
+        .collect();
     let (kv1, l1c) = interp_cols(&vb, q, &cols)?;
     let l1 = surf(p, q, ku.clone(), kv1.clone(), &l1c)?;
     // skin of the v-curves across u: rows over j at ub, net[j'][k]
-    let vcols: Vec<Vec<V3>> = (0..vc[0].len()).map(|k| vc.iter().map(|r| r[k]).collect()).collect();
+    let vcols: Vec<Vec<V3>> = (0..vc[0].len())
+        .map(|k| vc.iter().map(|r| r[k]).collect())
+        .collect();
     let (ku2, l2t) = interp_cols(&ub, q2, &vcols)?; // l2t[k][j']
-    let l2net: Vec<Vec<V3>> = (0..ub.len()).map(|jj| l2t.iter().map(|r| r[jj]).collect()).collect();
+    let l2net: Vec<Vec<V3>> = (0..ub.len())
+        .map(|jj| l2t.iter().map(|r| r[jj]).collect())
+        .collect();
     let l2 = surf(q2, p, ku2.clone(), kv.clone(), &l2net)?;
     // tensor interpolation of the crossings
     let cross: Vec<Vec<V3>> = (0..m)
@@ -436,7 +498,10 @@ pub fn network(us: &[Curve], vs: &[Curve], degree: usize, tol: f64) -> Result<Ne
     if dev > tol {
         return Err(NetworkError::Deviation(dev));
     }
-    Ok(Network { surface, deviation: dev })
+    Ok(Network {
+        surface,
+        deviation: dev,
+    })
 }
 
 fn curve_of(p: usize, knots: &[f64], ctrl: &[V3]) -> Result<Curve, NurbsError> {
@@ -444,19 +509,31 @@ fn curve_of(p: usize, knots: &[f64], ctrl: &[V3]) -> Result<Curve, NurbsError> {
 }
 
 fn transpose(a: &[Vec<V3>]) -> Vec<Vec<V3>> {
-    (0..a[0].len()).map(|k| a.iter().map(|r| r[k]).collect()).collect()
+    (0..a[0].len())
+        .map(|k| a.iter().map(|r| r[k]).collect())
+        .collect()
 }
 
 /// Interpolates each column `cols[c]` (one point per parameter) with degree `p`:
 /// knots and `out[c]` = control points of column c.
-fn interp_cols(params: &[f64], p: usize, cols: &[Vec<V3>]) -> Result<(Vec<f64>, Vec<Vec<V3>>), NurbsError> {
+fn interp_cols(
+    params: &[f64],
+    p: usize,
+    cols: &[Vec<V3>],
+) -> Result<(Vec<f64>, Vec<Vec<V3>>), NurbsError> {
     interp_rows(params, p, cols)
 }
 
 /// The patch resampled on an `nu` x `nv` control net of degrees `du`, `dv` (polynomial,
 /// domain [0, 1] in both directions, the parameters mapped linearly): returns the patch and
 /// the largest sampled deviation from the original.
-pub fn rebuild(s: &Surface, nu: usize, nv: usize, du: usize, dv: usize) -> Result<Network, NetworkError> {
+pub fn rebuild(
+    s: &Surface,
+    nu: usize,
+    nv: usize,
+    du: usize,
+    dv: usize,
+) -> Result<Network, NetworkError> {
     if du == 0 || dv == 0 {
         return Err(NurbsError::BadDegree.into());
     }
@@ -469,7 +546,10 @@ pub fn rebuild(s: &Surface, nu: usize, nv: usize, du: usize, dv: usize) -> Resul
     let pu: Vec<f64> = (0..nu).map(|k| k as f64 / (nu - 1) as f64).collect();
     let pv: Vec<f64> = (0..nv).map(|k| k as f64 / (nv - 1) as f64).collect();
     // along v for every u sample, then along u
-    let rows: Vec<Vec<V3>> = pu.iter().map(|&a| pv.iter().map(|&b| orig(a, b)).collect()).collect();
+    let rows: Vec<Vec<V3>> = pu
+        .iter()
+        .map(|&a| pv.iter().map(|&b| orig(a, b)).collect())
+        .collect();
     let (kv, rv) = interp_rows(&pv, dv, &rows)?; // rv[i][j'] control along v per u sample
     let (ku, ru) = interp_rows(&pu, du, &transpose(&rv))?; // ru[j'][i']
     let net = transpose(&ru); // net[i'][j']
@@ -482,7 +562,10 @@ pub fn rebuild(s: &Surface, nu: usize, nv: usize, du: usize, dv: usize) -> Resul
             dev = dev.max((out.point(x, y) - orig(x, y)).len());
         }
     }
-    Ok(Network { surface: out, deviation: dev })
+    Ok(Network {
+        surface: out,
+        deviation: dev,
+    })
 }
 
 #[cfg(test)]

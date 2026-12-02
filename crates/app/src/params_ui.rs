@@ -229,7 +229,13 @@ pub(crate) fn export_shared(
         .map_err(|e| e.to_string())?;
     // a user export: durable replace, no .bak left beside the user's file
     ddc_io::fsutil::replace_durably_bytes(path, ddc_model::shared_text(&defs).as_bytes()).map_err(
-        |e| crate::tr_lang(ru, "params_list.export_failed", &[("why", &io_text(&e, ru))]),
+        |e| {
+            crate::tr_lang(
+                ru,
+                "params_list.export_failed",
+                &[("why", &io_text(&e, ru))],
+            )
+        },
     )?;
     let file = path
         .file_name()
@@ -343,7 +349,10 @@ pub(crate) fn save_block(s: &ParamSpec, ru: bool) -> Option<&'static str> {
     if s.name.trim().is_empty() {
         Some(crate::tr_str(ru, "sketch_edit.p_enter_a_parameter_name"))
     } else if s.categories.is_empty() {
-        Some(crate::tr_str(ru, "sketch_edit.p_tick_at_least_one_category"))
+        Some(crate::tr_str(
+            ru,
+            "sketch_edit.p_tick_at_least_one_category",
+        ))
     } else {
         None
     }
@@ -410,7 +419,10 @@ fn form(ui: &mut egui::Ui, th: &Theme, s: &mut ParamSpec, ru: bool) {
             .show(ui, th);
     });
     let names: Vec<&str> = ParamType::ALL.iter().map(|t| type_name(*t, ru)).collect();
-    let mut at = ParamType::ALL.iter().position(|t| *t == s.ptype).unwrap_or(0);
+    let mut at = ParamType::ALL
+        .iter()
+        .position(|t| *t == s.ptype)
+        .unwrap_or(0);
     form_row(ui, th, tr("sketch_edit.p_data_type"), |ui, _| {
         if widgets::dropdown(ui, th, "ddc.pparam.type", &mut at, &names, None).changed() {
             s.ptype = ParamType::ALL[at];
@@ -532,12 +544,7 @@ fn share_import(ed: &mut Editor, st: &mut WinState, ru: bool) {
 }
 
 /// "Project Parameters" window; called every frame.
-pub fn window(
-    ctx: &egui::Context,
-    ed: &mut Editor,
-    toasts: &mut ddc_ui::notify::Toasts,
-    ru: bool,
-) {
+pub fn window(ctx: &egui::Context, ed: &mut Editor, toasts: &mut ddc_ui::notify::Toasts, ru: bool) {
     let mut st = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));
     if !st.open {
         WIN.with(|w| *w.borrow_mut() = st);
@@ -555,192 +562,201 @@ pub fn window(
     .stable()
     .show(ctx, |ui| {
         kit::pinned_footer(ui, |ui, footer| {
-        if footer {
-            footer_row(ui, &th, ed, &mut st, ru);
-            return;
-        }
-        let defs: Vec<ParamDef> = ed.model.params().unwrap_or_default();
-        let mut del = None;
-        let mut share = None;
-        ui.horizontal(|ui| {
-            kit::section_title(ui, tr("params_list.list_title"));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let r = Button::secondary(tr("params_list.shared_menu")).show(ui, &th);
-                egui::Popup::menu(&r).show(|ui| {
-                    let rows = [
-                        (tr("sketch_edit.p_export_shared"), true),
-                        (tr("sketch_edit.p_import_shared"), false),
-                    ];
-                    for (label, is_export) in rows {
-                        if widgets::menu_item(ui, &th, label, "", MenuTone::Normal, true).clicked()
-                        {
-                            share = Some(is_export);
+            if footer {
+                footer_row(ui, &th, ed, &mut st, ru);
+                return;
+            }
+            let defs: Vec<ParamDef> = ed.model.params().unwrap_or_default();
+            let mut del = None;
+            let mut share = None;
+            ui.horizontal(|ui| {
+                kit::section_title(ui, tr("params_list.list_title"));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let r = Button::secondary(tr("params_list.shared_menu")).show(ui, &th);
+                    egui::Popup::menu(&r).show(|ui| {
+                        let rows = [
+                            (tr("sketch_edit.p_export_shared"), true),
+                            (tr("sketch_edit.p_import_shared"), false),
+                        ];
+                        for (label, is_export) in rows {
+                            if widgets::menu_item(ui, &th, label, "", MenuTone::Normal, true)
+                                .clicked()
+                            {
+                                share = Some(is_export);
+                            }
                         }
-                    }
-                });
-            });
-        });
-        if defs.is_empty() {
-            kit::empty_note(
-                ui,
-                tr("sketch_edit.p_no_parameters_yet"),
-                Some(tr("sketch_edit.p_fill_in_the_form_below_and_save")),
-            );
-        } else {
-            if st.sel.is_some_and(|s| !defs.iter().any(|d| d.id == s)) {
-                st.sel = None;
-            }
-            let titles = [
-                tr("sketch_edit.p_name"),
-                tr("sketch_edit.p_type_2"),
-                tr("sketch_edit.p_on"),
-                tr("sketch_edit.p_categories"),
-            ];
-            let mid_w = control::DROPDOWN_W * 0.75;
-            let cols = [
-                Column::text(titles[0]).sortable(false),
-                Column::text(titles[1]).sortable(false).fixed(mid_w),
-                Column::text(titles[2]).sortable(false).fixed(mid_w),
-                Column::text(titles[3]).sortable(false),
-            ];
-            let cats: Vec<String> = defs
-                .iter()
-                .map(|d| {
-                    let v: Vec<&str> = d
-                        .spec
-                        .categories
-                        .iter()
-                        .map(|c| category_name(c, ru))
-                        .collect();
-                    v.join(", ")
-                })
-                .collect();
-            let mut sort = None;
-            let cur = st.sel;
-            let out = Table::new("ddc.pparam.list", &cols, defs.len())
-                .max_height(th.d().row * LIST_ROWS)
-                .show(
-                    ui,
-                    &th,
-                    &mut sort,
-                    |r| {
-                        if Some(defs[r].id) == cur {
-                            RowState::Selected
-                        } else {
-                            RowState::Normal
-                        }
-                    },
-                    |r, c| match c {
-                        0 => Cell::text(defs[r].spec.name.clone()),
-                        1 => Cell::text(type_name(defs[r].spec.ptype, ru)),
-                        2 => Cell::muted(if defs[r].spec.per_type {
-                            tr("sketch_edit.p_type_2_2")
-                        } else {
-                            tr("sketch_edit.p_instance_2")
-                        }),
-                        _ => Cell::muted(cats[r].clone()).with_tip(cats[r].clone()),
-                    },
-                );
-            let at = defs.iter().position(|d| Some(d.id) == cur);
-            let pick = out.clicked.or(out.double_clicked).or_else(|| {
-                out.moved.map(|m| {
-                    let to = at.map_or(-1, |a| a as isize) + m;
-                    to.clamp(0, defs.len() as isize - 1) as usize
-                })
-            });
-            if let Some(d) = pick.and_then(|i| defs.get(i)) {
-                st.sel = Some(d.id);
-            }
-            let edit_row = out.double_clicked.or(if out.activated { at } else { None });
-            if let Some(d) = edit_row.and_then(|i| defs.get(i)) {
-                st.form = (Some(d.id), d.spec.clone());
-            }
-            if let Some(d) = st.sel.and_then(|s| defs.iter().find(|d| d.id == s)) {
-                ui.add_space(space::XS);
-                ui.horizontal(|ui| {
-                    let ictx = ui.ctx().clone();
-                    let (edit, delete) = widgets::with_icons(&ictx, |icons| {
-                        let e = widgets::icon_button(
-                            ui,
-                            icons,
-                            &th,
-                            "properties",
-                            false,
-                            tr("sketch_edit.p_edit"),
-                        );
-                        let x = widgets::icon_button_danger(
-                            ui,
-                            icons,
-                            &th,
-                            "delete",
-                            tr("params_list.delete_tip"),
-                        );
-                        (e.clicked(), x.clicked())
                     });
-                    if edit {
-                        st.form = (Some(d.id), d.spec.clone());
-                    }
-                    if delete && click_delete(&mut st.armed, d.id) {
-                        del = Some(d.id);
-                    }
-                    kit::elided_weak(ui, &d.spec.name);
                 });
-            }
-        }
-        if let Some(id) = st.armed {
-            match defs.iter().find(|d| d.id == id) {
-                None => st.armed = None,
-                Some(d) => {
-                    let text = confirm_text(ed, d, ru);
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(text);
-                        // never the default action: Enter does nothing, only a click deletes
-                        if kit::confirm_danger_button(ui, tr("params_list.confirm_btn"), true).clicked() {
-                            del = Some(id);
+            });
+            if defs.is_empty() {
+                kit::empty_note(
+                    ui,
+                    tr("sketch_edit.p_no_parameters_yet"),
+                    Some(tr("sketch_edit.p_fill_in_the_form_below_and_save")),
+                );
+            } else {
+                if st.sel.is_some_and(|s| !defs.iter().any(|d| d.id == s)) {
+                    st.sel = None;
+                }
+                let titles = [
+                    tr("sketch_edit.p_name"),
+                    tr("sketch_edit.p_type_2"),
+                    tr("sketch_edit.p_on"),
+                    tr("sketch_edit.p_categories"),
+                ];
+                let mid_w = control::DROPDOWN_W * 0.75;
+                let cols = [
+                    Column::text(titles[0]).sortable(false),
+                    Column::text(titles[1]).sortable(false).fixed(mid_w),
+                    Column::text(titles[2]).sortable(false).fixed(mid_w),
+                    Column::text(titles[3]).sortable(false),
+                ];
+                let cats: Vec<String> = defs
+                    .iter()
+                    .map(|d| {
+                        let v: Vec<&str> = d
+                            .spec
+                            .categories
+                            .iter()
+                            .map(|c| category_name(c, ru))
+                            .collect();
+                        v.join(", ")
+                    })
+                    .collect();
+                let mut sort = None;
+                let cur = st.sel;
+                let out = Table::new("ddc.pparam.list", &cols, defs.len())
+                    .max_height(th.d().row * LIST_ROWS)
+                    .show(
+                        ui,
+                        &th,
+                        &mut sort,
+                        |r| {
+                            if Some(defs[r].id) == cur {
+                                RowState::Selected
+                            } else {
+                                RowState::Normal
+                            }
+                        },
+                        |r, c| match c {
+                            0 => Cell::text(defs[r].spec.name.clone()),
+                            1 => Cell::text(type_name(defs[r].spec.ptype, ru)),
+                            2 => Cell::muted(if defs[r].spec.per_type {
+                                tr("sketch_edit.p_type_2_2")
+                            } else {
+                                tr("sketch_edit.p_instance_2")
+                            }),
+                            _ => Cell::muted(cats[r].clone()).with_tip(cats[r].clone()),
+                        },
+                    );
+                let at = defs.iter().position(|d| Some(d.id) == cur);
+                let pick = out.clicked.or(out.double_clicked).or_else(|| {
+                    out.moved.map(|m| {
+                        let to = at.map_or(-1, |a| a as isize) + m;
+                        to.clamp(0, defs.len() as isize - 1) as usize
+                    })
+                });
+                if let Some(d) = pick.and_then(|i| defs.get(i)) {
+                    st.sel = Some(d.id);
+                }
+                let edit_row = out.double_clicked.or(if out.activated { at } else { None });
+                if let Some(d) = edit_row.and_then(|i| defs.get(i)) {
+                    st.form = (Some(d.id), d.spec.clone());
+                }
+                if let Some(d) = st.sel.and_then(|s| defs.iter().find(|d| d.id == s)) {
+                    ui.add_space(space::XS);
+                    ui.horizontal(|ui| {
+                        let ictx = ui.ctx().clone();
+                        let (edit, delete) = widgets::with_icons(&ictx, |icons| {
+                            let e = widgets::icon_button(
+                                ui,
+                                icons,
+                                &th,
+                                "properties",
+                                false,
+                                tr("sketch_edit.p_edit"),
+                            );
+                            let x = widgets::icon_button_danger(
+                                ui,
+                                icons,
+                                &th,
+                                "delete",
+                                tr("params_list.delete_tip"),
+                            );
+                            (e.clicked(), x.clicked())
+                        });
+                        if edit {
+                            st.form = (Some(d.id), d.spec.clone());
                         }
-                        if Button::quiet(tr("params_list.cancel")).show(ui, &th).clicked() {
+                        if delete && click_delete(&mut st.armed, d.id) {
+                            del = Some(d.id);
+                        }
+                        kit::elided_weak(ui, &d.spec.name);
+                    });
+                }
+            }
+            if let Some(id) = st.armed {
+                match defs.iter().find(|d| d.id == id) {
+                    None => st.armed = None,
+                    Some(d) => {
+                        let text = confirm_text(ed, d, ru);
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(text);
+                            // never the default action: Enter does nothing, only a click deletes
+                            if kit::confirm_danger_button(ui, tr("params_list.confirm_btn"), true)
+                                .clicked()
+                            {
+                                del = Some(id);
+                            }
+                            if Button::quiet(tr("params_list.cancel"))
+                                .show(ui, &th)
+                                .clicked()
+                            {
+                                st.armed = None;
+                            }
+                        });
+                        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
                             st.armed = None;
                         }
-                    });
-                    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-                        st.armed = None;
                     }
                 }
             }
-        }
-        if let Some(id) = del {
-            st.armed = None;
-            st.exported = None;
-            st.msg = delete_confirmed(ed, toasts, ru, id).err();
-            if st.form.0 == Some(id) {
-                st.form = (None, blank());
-            }
-        }
-        match share {
-            Some(true) => share_export(ed, &mut st, ru),
-            Some(false) => share_import(ed, &mut st, ru),
-            None => {}
-        }
-        ui.add_space(space::SM);
-        kit::section_title(
-            ui,
-            match st.form.0 {
-                Some(_) => tr("sketch_edit.p_edit_parameter"),
-                None => tr("sketch_edit.p_new_parameter"),
-            },
-        );
-        form(ui, &th, &mut st.form.1, ru);
-        if let Some((line, file)) = &st.exported {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(line);
-                if Button::quiet(tr("params_list.open_folder")).show(ui, &th).clicked() {
-                    crate::save::report::open_folder(file);
+            if let Some(id) = del {
+                st.armed = None;
+                st.exported = None;
+                st.msg = delete_confirmed(ed, toasts, ru, id).err();
+                if st.form.0 == Some(id) {
+                    st.form = (None, blank());
                 }
-            });
-        }
-        if let Some(m) = &st.msg {
-            ui.label(m);
-        }
+            }
+            match share {
+                Some(true) => share_export(ed, &mut st, ru),
+                Some(false) => share_import(ed, &mut st, ru),
+                None => {}
+            }
+            ui.add_space(space::SM);
+            kit::section_title(
+                ui,
+                match st.form.0 {
+                    Some(_) => tr("sketch_edit.p_edit_parameter"),
+                    None => tr("sketch_edit.p_new_parameter"),
+                },
+            );
+            form(ui, &th, &mut st.form.1, ru);
+            if let Some((line, file)) = &st.exported {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(line);
+                    if Button::quiet(tr("params_list.open_folder"))
+                        .show(ui, &th)
+                        .clicked()
+                    {
+                        crate::save::report::open_folder(file);
+                    }
+                });
+            }
+            if let Some(m) = &st.msg {
+                ui.label(m);
+            }
         });
     });
     if let Some(r) = drop_confirm::show(ctx, ed, &mut st.drop, ru) {
@@ -774,7 +790,11 @@ fn footer_row(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor, st: &mut WinState,
     }
     #[cfg(test)]
     seen("save", ui.min_rect());
-    if st.form.0.is_some() && Button::quiet(tr("sketch_edit.p_cancel")).show(ui, th).clicked() {
+    if st.form.0.is_some()
+        && Button::quiet(tr("sketch_edit.p_cancel"))
+            .show(ui, th)
+            .clicked()
+    {
         st.form = (None, blank());
     }
     if let Some(why) = blocked {
@@ -849,7 +869,10 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
         Some(c) => (c.1, c.2, c.3),
         None => {
             let (cat, defs) = match ed.model.category_of(kind, id) {
-                Ok(Some(cat)) => (cat.to_string(), ed.model.params_for(cat).unwrap_or_default()),
+                Ok(Some(cat)) => (
+                    cat.to_string(),
+                    ed.model.params_for(cat).unwrap_or_default(),
+                ),
                 _ => (String::new(), vec![]),
             };
             let rows: Vec<PRow> = defs.iter().map(|d| prow(ed, d, kind, id)).collect();
@@ -979,10 +1002,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
                             ui.label(egui::RichText::new(unit).color(crate::ui_kit::weak(ui)));
                         }
                         let out = TextField::new(&mut buf)
-                            .labelled_by(
-                                egui::Id::new(("ddc.pparam.lbl", d.id, kind, id)),
-                                &key,
-                            )
+                            .labelled_by(egui::Id::new(("ddc.pparam.lbl", d.id, kind, id)), &key)
                             .id_salt(("ddc.pparam.value", d.id, kind, id))
                             .right_aligned()
                             .width(ui.available_width())
@@ -1032,7 +1052,10 @@ mod tests {
         let mut s = blank();
         for ru in [false, true] {
             let why = save_block(&s, ru).expect("empty name blocks Save");
-            assert_eq!(why, crate::tr_str(ru, "sketch_edit.p_enter_a_parameter_name"));
+            assert_eq!(
+                why,
+                crate::tr_str(ru, "sketch_edit.p_enter_a_parameter_name")
+            );
             assert_ne!(why, "sketch_edit.p_enter_a_parameter_name");
         }
         s.name = "   ".into();
@@ -1042,7 +1065,10 @@ mod tests {
         s.categories.clear();
         assert_eq!(
             save_block(&s, true),
-            Some(crate::tr_str(true, "sketch_edit.p_tick_at_least_one_category"))
+            Some(crate::tr_str(
+                true,
+                "sketch_edit.p_tick_at_least_one_category"
+            ))
         );
     }
 
@@ -1076,7 +1102,11 @@ mod tests {
 
     #[test]
     fn not_set_caption_exists_in_both_languages() {
-        for key in ["params_list.not_set", "params_list.list_title", "params_list.shared_menu"] {
+        for key in [
+            "params_list.not_set",
+            "params_list.list_title",
+            "params_list.shared_menu",
+        ] {
             let (en, ru) = (crate::tr_str(false, key), crate::tr_str(true, key));
             assert_ne!(en, key);
             assert_ne!(ru, key);
@@ -1194,7 +1224,10 @@ mod tests {
                 rig.settle(ru);
                 let win = rig.win_rect();
                 let save = Rig::rect_of("save");
-                assert!(win.contains_rect(save), "Save {save:?} outside {win:?} ru={ru} {screen:?}");
+                assert!(
+                    win.contains_rect(save),
+                    "Save {save:?} outside {win:?} ru={ru} {screen:?}"
+                );
                 for (c, _) in PARAM_CATEGORIES {
                     let r = Rig::rect_of(c);
                     assert!(
@@ -1269,7 +1302,10 @@ mod tests {
                 last.top() >= list.top() - 0.5 && last.bottom() <= list.bottom() + 0.5,
                 "last row {last:?} not inside list {list:?} after scroll ru={ru}"
             );
-            assert!(Rig::rect_of(first).bottom() < list.top(), "list did not scroll ru={ru}");
+            assert!(
+                Rig::rect_of(first).bottom() < list.top(),
+                "list did not scroll ru={ru}"
+            );
         }
     }
 
@@ -1366,17 +1402,31 @@ mod tests {
         let at = Rig::rect_of("save").center();
         rig.click(false, at);
         assert!(WIN.with(|w| w.borrow().drop.is_some()), "confirm is parked");
-        assert_eq!(rig.ed.model.param_values(pid).unwrap().len(), 1, "nothing removed yet");
+        assert_eq!(
+            rig.ed.model.param_values(pid).unwrap().len(),
+            1,
+            "nothing removed yet"
+        );
     }
 
     #[test]
     fn params_window_sizes_come_from_tokens() {
         let src = include_str!("params_ui.rs");
         let prod = &src[..src.find("#[cfg(test)]\nmod tests").unwrap()];
-        for call in ["vec2(", "add_space(", "set_min_width(", "set_width(", "set_min_height(", "max_width("] {
+        for call in [
+            "vec2(",
+            "add_space(",
+            "set_min_width(",
+            "set_width(",
+            "set_min_height(",
+            "max_width(",
+        ] {
             for (at, _) in prod.match_indices(call) {
                 let next = prod[at + call.len()..].chars().next().unwrap_or(' ');
-                assert!(!next.is_ascii_digit(), "literal size after {call} in params_ui.rs");
+                assert!(
+                    !next.is_ascii_digit(),
+                    "literal size after {call} in params_ui.rs"
+                );
             }
         }
     }
@@ -1406,7 +1456,10 @@ mod tests {
             "Color32::",
             "from_rgb",
         ] {
-            assert!(!prod.contains(pat), "raw widget or colour {pat} in params_ui.rs");
+            assert!(
+                !prod.contains(pat),
+                "raw widget or colour {pat} in params_ui.rs"
+            );
         }
     }
 

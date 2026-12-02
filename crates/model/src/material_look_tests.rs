@@ -17,8 +17,17 @@ fn key(name: &str) -> Option<&'static str> {
 fn every_class_is_found_by_its_own_name_and_has_a_built_in_texture() {
     for l in LOOKS.iter() {
         assert_eq!(key(l.name), Some(l.key), "{}", l.name);
-        assert!(BUILTIN_TEXTURES.contains(&l.texture), "{} texture {}", l.key, l.texture);
-        assert!(l.tile_m > 0.0 && (0.0..=1.0).contains(&l.roughness) && (0.0..=1.0).contains(&l.metallic));
+        assert!(
+            BUILTIN_TEXTURES.contains(&l.texture),
+            "{} texture {}",
+            l.key,
+            l.texture
+        );
+        assert!(
+            l.tile_m > 0.0
+                && (0.0..=1.0).contains(&l.roughness)
+                && (0.0..=1.0).contains(&l.metallic)
+        );
         assert!(l.rgb <= 0xFF_FF_FF);
     }
     let mut keys: Vec<_> = LOOKS.iter().map(|l| l.key).collect();
@@ -107,9 +116,15 @@ fn colour_words_and_rows_set_the_colour() {
     assert_eq!((w.look.key, w.rgb, w.metallic), ("steel", 0xF0F0EC, 0.0));
     assert!(resolve("steel S355", None).unwrap().metallic > 0.5);
     // a row colour wins over the class and the name
-    assert_eq!(resolve("concrete red", Some(0x123456)).unwrap().rgb, 0x123456);
+    assert_eq!(
+        resolve("concrete red", Some(0x123456)).unwrap().rgb,
+        0x123456
+    );
     // an unknown name with a colour is a coat of paint
-    assert_eq!(resolve("Custom", Some(0xABCDEF)).map(|r| (r.look.key, r.rgb)), Some(("paint", 0xABCDEF)));
+    assert_eq!(
+        resolve("Custom", Some(0xABCDEF)).map(|r| (r.look.key, r.rgb)),
+        Some(("paint", 0xABCDEF))
+    );
     assert_eq!(resolve("Custom", None), None);
 }
 
@@ -125,7 +140,10 @@ fn defaults_by_kind_and_by_name_hint_resolve_to_their_class() {
     assert_eq!(default_material("solid", "f1 D24"), "Concrete");
     assert_eq!(default_material("solid", "Seat row 3"), "Seating");
     assert_eq!(default_material("solid", "Pitch grass"), "Grass");
-    for kind in ["wall", "slab", "column", "beam", "roof", "curtain", "mullion", "panel", "ground", "duct", "solid"] {
+    for kind in [
+        "wall", "slab", "column", "beam", "roof", "curtain", "mullion", "panel", "ground", "duct",
+        "solid",
+    ] {
         let m = default_material(kind, "");
         assert!(look_of(m).is_some(), "{kind}: {m} has a look");
     }
@@ -133,17 +151,33 @@ fn defaults_by_kind_and_by_name_hint_resolve_to_their_class() {
 
 #[test]
 fn services_take_their_colour_and_fuel_gas_its_own() {
-    assert_eq!(service_rgb("S1", SystemKind::SupplyAir), SystemKind::SupplyAir.color());
+    assert_eq!(
+        service_rgb("S1", SystemKind::SupplyAir),
+        SystemKind::SupplyAir.color()
+    );
     assert_eq!(service_rgb("P-1 NG 50-1-A1", SystemKind::Heating), GAS_RGB);
     assert_eq!(service_rgb("Gas supply", SystemKind::Heating), GAS_RGB);
-    assert_eq!(service_rgb("Medical gas O2", SystemKind::MedicalGas), SystemKind::MedicalGas.color());
-    assert_eq!(service_rgb("P-1 HWS 50-2-A1", SystemKind::Heating), SystemKind::Heating.color());
+    assert_eq!(
+        service_rgb("Medical gas O2", SystemKind::MedicalGas),
+        SystemKind::MedicalGas.color()
+    );
+    assert_eq!(
+        service_rgb("P-1 HWS 50-2-A1", SystemKind::Heating),
+        SystemKind::Heating.color()
+    );
     for k in SystemKind::ALL {
         assert_ne!(k.color(), GAS_RGB, "gas reads apart from {k:?}");
     }
     let mut m = Model::open(":memory:").unwrap();
-    let id = m.add_mep_system("P-1 NG 25-4-A1", SystemKind::Heating).unwrap();
-    let s = m.mep_systems().unwrap().into_iter().find(|s| s.id == id).unwrap();
+    let id = m
+        .add_mep_system("P-1 NG 25-4-A1", SystemKind::Heating)
+        .unwrap();
+    let s = m
+        .mep_systems()
+        .unwrap()
+        .into_iter()
+        .find(|s| s.id == id)
+        .unwrap();
     assert_eq!(s.color, GAS_RGB);
 }
 
@@ -176,12 +210,27 @@ fn gaps_list_empty_and_unknown_materials_but_not_voids_or_coloured_rows() {
     let ids: Vec<i64> = m.material_gaps().unwrap().iter().map(|g| g.id).collect();
     assert_eq!(ids, vec![empty, unknown]);
     // the solid's material shows in the texture lookup too
-    assert!(m.element_materials().unwrap().iter().any(|e| e.0 == "solid" && e.2 == "steel S355"));
+    assert!(m
+        .element_materials()
+        .unwrap()
+        .iter()
+        .any(|e| e.0 == "solid" && e.2 == "steel S355"));
 }
 
 fn env(ops: Vec<Op>) -> Envelope {
-    let mut e = Envelope::new(Actor::Script { name: "test".into() }, "material test");
-    e.groups.push(Group { id: 1, title: "g".into(), ops, depends_on: vec![], why: String::new() });
+    let mut e = Envelope::new(
+        Actor::Script {
+            name: "test".into(),
+        },
+        "material test",
+    );
+    e.groups.push(Group {
+        id: 1,
+        title: "g".into(),
+        ops,
+        depends_on: vec![],
+        why: String::new(),
+    });
     e
 }
 
@@ -194,8 +243,15 @@ fn a_part_lowered_without_a_material_gets_one_from_its_name_or_kind() {
             slot,
             level: Some(l.clone()),
             form: Form::Extrude {
-                profile: Profile::Rect { w: Len::mm(100.0), h: Len::mm(200.0) },
-                frame: Frame { origin: P3::m(slot as f64, 0.0, 0.0), x: Dir3::Y, z: Dir3::X },
+                profile: Profile::Rect {
+                    w: Len::mm(100.0),
+                    h: Len::mm(200.0),
+                },
+                frame: Frame {
+                    origin: P3::m(slot as f64, 0.0, 0.0),
+                    x: Dir3::Y,
+                    z: Dir3::X,
+                },
                 start: Len::m(0.0),
                 end: Len::m(1.0),
             },
@@ -212,26 +268,31 @@ fn a_part_lowered_without_a_material_gets_one_from_its_name_or_kind() {
         part(3, Some("y"), Some("  ")),
     ]))
     .unwrap();
-    let mats: Vec<String> = m
-        .db
-        .prepare("SELECT material FROM solid ORDER BY id")
-        .unwrap()
-        .query_map([], |r| r.get(0))
-        .unwrap()
-        .map(Result::unwrap)
-        .collect();
+    let mats: Vec<String> =
+        m.db.prepare("SELECT material FROM solid ORDER BY id")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
     assert_eq!(mats, ["Concrete", "Seating", "glulam GL24h", "Concrete"]);
     assert!(m.material_gaps().unwrap().is_empty());
 }
 
 fn rgb_dist(a: [u8; 3], b: [u8; 3]) -> f64 {
-    a.iter().zip(b).map(|(x, y)| (f64::from(*x) - f64::from(y)).powi(2)).sum::<f64>().sqrt()
+    a.iter()
+        .zip(b)
+        .map(|(x, y)| (f64::from(*x) - f64::from(y)).powi(2))
+        .sum::<f64>()
+        .sqrt()
 }
 
 #[test]
 fn every_service_has_a_hue_of_its_own_far_from_every_other() {
-    let mut all: Vec<(String, [u8; 3])> =
-        SystemKind::ALL.iter().map(|k| (k.name().to_string(), service_rgb(k.name(), *k))).collect();
+    let mut all: Vec<(String, [u8; 3])> = SystemKind::ALL
+        .iter()
+        .map(|k| (k.name().to_string(), service_rgb(k.name(), *k)))
+        .collect();
     all.push(("gas".into(), service_rgb("NG supply", SystemKind::Heating)));
     for (i, (a, ca)) in all.iter().enumerate() {
         let packed = u32::from(ca[0]) << 16 | u32::from(ca[1]) << 8 | u32::from(ca[2]);
@@ -247,19 +308,39 @@ fn every_service_has_a_hue_of_its_own_far_from_every_other() {
 fn an_element_written_without_a_material_gets_the_one_of_its_kind_or_layer_function() {
     assert_eq!(assign("member", "", "HEA 200"), "Steel");
     assert_eq!(assign("member", "", "Glulam beam"), "Timber");
-    assert_eq!(assign("member", "  steel S355 ", ""), "steel S355", "a given name is kept");
+    assert_eq!(
+        assign("member", "  steel S355 ", ""),
+        "steel S355",
+        "a given name is kept"
+    );
     assert_eq!(assign("insulation", "", ""), "Insulation");
     assert_eq!(assign("finish1", "", ""), "Plaster");
     assert_eq!(assign("membrane", "", ""), "Rubber");
     assert_eq!(assign("topo_pad", "", "Lawn"), "Grass");
     assert_eq!(assign("topo_pad", "", "Car park paving"), "Paving");
-    for f in ["structure", "substrate", "insulation", "air", "membrane", "finish1", "finish2"] {
+    for f in [
+        "structure",
+        "substrate",
+        "insulation",
+        "air",
+        "membrane",
+        "finish1",
+        "finish2",
+    ] {
         assert!(look_of(&assign(f, "", "")).is_some(), "{f}");
     }
     let mut m = Model::open(":memory:").unwrap();
-    let shape = ddc_geom::member::catalog().into_iter().find(|c| c.0 == "R 400x400").unwrap().1;
+    let shape = ddc_geom::member::catalog()
+        .into_iter()
+        .find(|c| c.0 == "R 400x400")
+        .unwrap()
+        .1;
     let id = m.add_member_type("HEA 200", &shape, "").unwrap();
-    let mat: String = m.db.query_row("SELECT material FROM member_type WHERE id=?1", [id], |r| r.get(0)).unwrap();
+    let mat: String =
+        m.db.query_row("SELECT material FROM member_type WHERE id=?1", [id], |r| {
+            r.get(0)
+        })
+        .unwrap();
     assert_eq!(mat, "Steel");
 }
 
@@ -278,12 +359,21 @@ fn runs_of_a_grey_or_missing_system_are_gaps_and_service_coloured_ones_are_not()
     let mut m = Model::open(":memory:").unwrap();
     m.add_level("L1", 0.0).unwrap();
     let supply = m.add_mep_system("SA-1", SystemKind::SupplyAir).unwrap();
-    m.db.execute("INSERT INTO mep_system(name,kind,color) VALUES ('Grey',?1,?2)", rusqlite::params!["supply_air", 0x80_80_80]).unwrap();
+    m.db.execute(
+        "INSERT INTO mep_system(name,kind,color) VALUES ('Grey',?1,?2)",
+        rusqlite::params!["supply_air", 0x80_80_80],
+    )
+    .unwrap();
     let grey = m.db.last_insert_rowid();
     let ok = mep_run_row(&m, supply);
     let dull = mep_run_row(&m, grey);
     let lost = mep_run_row(&m, 9999);
-    let gaps: Vec<(&str, i64)> = m.material_gaps().unwrap().iter().map(|g| (g.table, g.id)).collect();
+    let gaps: Vec<(&str, i64)> = m
+        .material_gaps()
+        .unwrap()
+        .iter()
+        .map(|g| (g.table, g.id))
+        .collect();
     assert_eq!(gaps, vec![("mep_run", dull), ("mep_run", lost)]);
     assert!(!gaps.contains(&("mep_run", ok)));
 }
@@ -293,7 +383,10 @@ fn a_hex_colour_or_a_colour_word_in_the_name_sets_the_colour() {
     assert_eq!(resolve("Facade #a0522d", None).unwrap().rgb, 0xA0522D);
     assert_eq!(resolve("Eiffel Tower Brown", None).unwrap().rgb, 0x6B4A32);
     // a row colour still wins, and a name that only looks like a hex word is not a colour
-    assert_eq!(resolve("Facade #a0522d", Some(0x112233)).unwrap().rgb, 0x112233);
+    assert_eq!(
+        resolve("Facade #a0522d", Some(0x112233)).unwrap().rgb,
+        0x112233
+    );
     assert!(resolve("decade", None).is_none());
 }
 
@@ -304,7 +397,10 @@ fn a_new_solid_gets_its_material_row_and_undo_removes_it() {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
     let ring = |r: f64| BulgeRing {
-        pts: (0..8).map(|i| (std::f64::consts::TAU * i as f64 / 8.0, r)).map(|(a, r)| v2(r * a.cos(), r * a.sin())).collect(),
+        pts: (0..8)
+            .map(|i| (std::f64::consts::TAU * i as f64 / 8.0, r))
+            .map(|(a, r)| v2(r * a.cos(), r * a.sin()))
+            .collect(),
         bulges: vec![0.0; 8],
     };
     let spec = SolidSpec {
@@ -313,10 +409,19 @@ fn a_new_solid_gets_its_material_row_and_undo_removes_it() {
         void: false,
         material: "New material".into(),
         frame: SolidFrame::default(),
-        form: SolidForm::Blend { bottom: ring(1.0), top: ring(0.8), height: 1.0 },
+        form: SolidForm::Blend {
+            bottom: ring(1.0),
+            top: ring(0.8),
+            height: 1.0,
+        },
         ifc: None,
     };
-    let has = |m: &Model| m.materials().unwrap().iter().any(|x| x.spec.name == "New material" && x.id != 0);
+    let has = |m: &Model| {
+        m.materials()
+            .unwrap()
+            .iter()
+            .any(|x| x.spec.name == "New material" && x.id != 0)
+    };
     m.add_solid(&spec).unwrap();
     assert!(has(&m));
     m.undo().unwrap();
@@ -324,5 +429,8 @@ fn a_new_solid_gets_its_material_row_and_undo_removes_it() {
     let mut long = spec.clone();
     long.material = "m".repeat(201);
     let e = m.add_solid(&long).unwrap_err().to_string();
-    assert!(e.contains("201 characters") && e.contains("limit is 200"), "{e}");
+    assert!(
+        e.contains("201 characters") && e.contains("limit is 200"),
+        "{e}"
+    );
 }

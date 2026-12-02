@@ -33,14 +33,20 @@ fn room(ed: &mut Editor) {
 
 #[test]
 fn every_layout_tiles_the_area_without_overlap() {
-    for a in [area(), Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(641.0, 401.0))] {
+    for a in [
+        area(),
+        Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(641.0, 401.0)),
+    ] {
         for l in Layout::ALL {
             let rs = rects(l, a);
             assert_eq!(rs.len(), l.count(), "{l:?}");
             let mut sum = 0.0;
             for (i, r) in rs.iter().enumerate() {
                 assert!(r.is_positive(), "{l:?} pane {i} {r:?}");
-                assert!(a.expand(1e-3).contains_rect(*r), "{l:?} pane {i} leaves the area");
+                assert!(
+                    a.expand(1e-3).contains_rect(*r),
+                    "{l:?} pane {i} leaves the area"
+                );
                 for q in &rs[i + 1..] {
                     assert!(r.intersect(*q).area() <= 0.0, "{l:?} {r:?} overlaps {q:?}");
                 }
@@ -56,7 +62,9 @@ fn every_layout_tiles_the_area_without_overlap() {
                     rs.iter().filter_map(move |q| {
                         let dx = q.left() - r.right();
                         let dy = q.top() - r.bottom();
-                        (dx > 0.0 && dx < 10.0).then_some(dx).or((dy > 0.0 && dy < 10.0).then_some(dy))
+                        (dx > 0.0 && dx < 10.0)
+                            .then_some(dx)
+                            .or((dy > 0.0 && dy < 10.0).then_some(dy))
                     })
                 });
                 for g in gaps {
@@ -93,7 +101,11 @@ fn plans_and_3d_views_open_side_by_side() {
     assert_eq!(p.new_cam(), Some(2));
     assert_eq!((n(&p, Src::D3(0)), n(&p, Src::D3(1))), (1, 1));
     p.set_src(2, Src::D3(0));
-    assert_eq!((p.panes[2].src, p.panes[3].src), (Src::D3(0), Src::Plan(0)), "3D 1 moved");
+    assert_eq!(
+        (p.panes[2].src, p.panes[3].src),
+        (Src::D3(0), Src::Plan(0)),
+        "3D 1 moved"
+    );
     // sections may repeat
     p.set_src(0, Src::View(7));
     p.set_src(3, Src::View(7));
@@ -162,20 +174,32 @@ fn activating_a_plan_pane_makes_its_level_live() {
     // L1 has a shown pane, but only the editor's level draws live
     assert_eq!(p.plan_pane(l1), Some(1));
     assert!(p.draws_live_plan(0, ed.level));
-    assert!(!p.draws_live_plan(1, ed.level), "only the editor's level draws live");
+    assert!(
+        !p.draws_live_plan(1, ed.level),
+        "only the editor's level draws live"
+    );
     p.active = 1;
     p.activate(&mut ed, &mut plan, &mut view);
     assert_eq!(ed.level, l1);
     assert_eq!(p.plan_pane(l1), Some(1));
     assert!(p.draws_live_plan(1, ed.level));
-    assert!(!p.draws_live_plan(0, ed.level), "the plan it left draws read-only");
+    assert!(
+        !p.draws_live_plan(0, ed.level),
+        "the plan it left draws read-only"
+    );
     // the plan it left stays where it was, read-only
     assert_eq!(p.sviews[0].plan_level, Some(l0));
-    assert_eq!((p.sviews[0].center, p.sviews[0].scale), (v2(4.0, 3.0), 77.0));
+    assert_eq!(
+        (p.sviews[0].center, p.sviews[0].scale),
+        (v2(4.0, 3.0), 77.0)
+    );
     // a level picked elsewhere moves the live plan pane along
     ed.set_level(l0);
     p.check(&ed);
-    assert_eq!((p.panes[0].src, p.panes[1].src), (Src::Plan(l0), Src::Plan(l0)));
+    assert_eq!(
+        (p.panes[0].src, p.panes[1].src),
+        (Src::Plan(l0), Src::Plan(l0))
+    );
     // a deleted level leaves no pane on it
     p.set_src(2, Src::Plan(l1));
     assert!(ed.delete_level(l1));
@@ -202,7 +226,11 @@ fn styles_belong_to_the_slot() {
     p.panes[1].style = VisualStyle::Wireframe;
     p.panes[3].style = VisualStyle::Realistic;
     p.set_src(1, Src::D3(0));
-    assert_eq!(p.panes[1].style, VisualStyle::Wireframe, "3D now draws in pane 1's style");
+    assert_eq!(
+        p.panes[1].style,
+        VisualStyle::Wireframe,
+        "3D now draws in pane 1's style"
+    );
     assert_eq!(p.panes[3].style, VisualStyle::Realistic);
 }
 
@@ -222,7 +250,10 @@ fn a_smaller_layout_keeps_the_active_pane_and_3d_on_screen() {
     p.active = 2;
     p.set_layout(Layout::Left3);
     let shown: Vec<Src> = p.shown().iter().map(|&i| p.panes[i].src).collect();
-    assert!(shown.contains(&Src::D3(0)) && shown.contains(&Src::Plan(0)), "{shown:?}");
+    assert!(
+        shown.contains(&Src::D3(0)) && shown.contains(&Src::Plan(0)),
+        "{shown:?}"
+    );
     assert!(p.active < 3);
     // back to four: all four slots
     p.set_layout(Layout::Quad);
@@ -275,10 +306,22 @@ fn front_and_side_are_found_by_look() {
     let views = vec![(1, sec_north), (2, north), (3, west), (4, south)];
     let f = FRONT_LOOK;
     let s = SIDE_LOOK;
-    assert_eq!(pick_by_look(&views, v2(f.0, f.1)), Some(2), "elevation before section");
+    assert_eq!(
+        pick_by_look(&views, v2(f.0, f.1)),
+        Some(2),
+        "elevation before section"
+    );
     assert_eq!(pick_by_look(&views, v2(s.0, s.1)), Some(3));
-    assert_eq!(pick_by_look(&views[..1], v2(f.0, f.1)), Some(1), "a section when alone");
-    assert_eq!(pick_by_look(&views[3..], v2(s.0, s.1)), None, "nothing looks west");
+    assert_eq!(
+        pick_by_look(&views[..1], v2(f.0, f.1)),
+        Some(1),
+        "a section when alone"
+    );
+    assert_eq!(
+        pick_by_look(&views[3..], v2(s.0, s.1)),
+        None,
+        "nothing looks west"
+    );
 }
 
 #[test]
@@ -299,11 +342,19 @@ fn seeding_uses_the_compass_elevations_and_empties_refill() {
     assert!(fl.y > 0.7, "front looks north: {fl:?}");
     assert!(sl.x < -0.7, "side looks west: {sl:?}");
     // a deleted view empties its pane, which then takes no other view twice
-    let Src::View(front) = p.panes[1].src else { unreachable!() };
+    let Src::View(front) = p.panes[1].src else {
+        unreachable!()
+    };
     ed.delete_view(front);
     p.check(&ed);
     assert_eq!(p.panes[1].src, Src::Empty);
-    assert_eq!(p.panes.iter().filter(|x| matches!(x.src, Src::View(_))).count(), 1);
+    assert_eq!(
+        p.panes
+            .iter()
+            .filter(|x| matches!(x.src, Src::View(_)))
+            .count(),
+        1
+    );
 }
 
 #[test]
@@ -317,7 +368,10 @@ fn commands_toggle_panes_and_maximize() {
     let before = a.ed.revision;
     assert!(a.run("view.panes"));
     assert!(a.panes.on);
-    assert_eq!(a.ed.revision, before, "panes are view state, not a model edit");
+    assert_eq!(
+        a.ed.revision, before,
+        "panes are view state, not a model edit"
+    );
     assert!(a.run("view.pane_max"));
     assert_eq!(a.panes.max, Some(a.panes.active));
     assert!(a.run("view.pane_max"));
@@ -328,7 +382,10 @@ fn commands_toggle_panes_and_maximize() {
 
 #[test]
 fn pane_strings_exist_in_both_languages() {
-    let (en, ru) = (Catalog::new(ddc_ui::Lang::En), Catalog::new(ddc_ui::Lang::Ru));
+    let (en, ru) = (
+        Catalog::new(ddc_ui::Lang::En),
+        Catalog::new(ddc_ui::Lang::Ru),
+    );
     let mut keys: Vec<&str> = Layout::ALL.iter().map(|l| l.key()).collect();
     keys.extend([
         "view_cube.src.pick",
@@ -388,8 +445,15 @@ fn a_new_model_is_fitted_in_every_3d_view() {
     a.ed = Editor::new_in_memory().unwrap();
     crate::project_ui::after_swap(&mut a);
     assert!(a.view.needs_fit(), "the main view");
-    assert!(a.panes.cams.iter().flatten().all(|c| c.needs_fit()), "every parked view");
-    assert_eq!(parked(&a), 2, "the views stay, only their cameras are fitted");
+    assert!(
+        a.panes.cams.iter().flatten().all(|c| c.needs_fit()),
+        "every parked view"
+    );
+    assert_eq!(
+        parked(&a),
+        2,
+        "the views stay, only their cameras are fitted"
+    );
 }
 
 /// Texts a read-only plan pane of `level` paints in one frame.
@@ -404,9 +468,17 @@ fn plan_pane_texts(ed: &mut Editor, sv: &mut SectionView, level: i64) -> Vec<Str
         let mut frame = |ctx: &egui::Context| {
             egui::CentralPanel::default()
                 .frame(egui::Frame::NONE)
-                .show(ctx, |ui| sv.show(ui, ed, crate::section_view::PLAN_ID, &tok, &vis, &mut None));
+                .show(ctx, |ui| {
+                    sv.show(ui, ed, crate::section_view::PLAN_ID, &tok, &vis, &mut None)
+                });
         };
-        p = Some(pass(&ctx, &mut th, egui::Id::new("view4.ro"), vec![], &mut frame));
+        p = Some(pass(
+            &ctx,
+            &mut th,
+            egui::Id::new("view4.ro"),
+            vec![],
+            &mut frame,
+        ));
     }
     p.unwrap().text
 }
@@ -430,8 +502,16 @@ fn a_read_only_plan_draws_tags_and_dimensions_of_its_level() {
             level: l1,
             kind: DimKind::Linear,
             refs: vec![
-                DimRef::WallEnd { wall: w, face: 0, end: 0 },
-                DimRef::WallEnd { wall: w, face: 0, end: 1 },
+                DimRef::WallEnd {
+                    wall: w,
+                    face: 0,
+                    end: 0,
+                },
+                DimRef::WallEnd {
+                    wall: w,
+                    face: 0,
+                    end: 1,
+                },
             ],
             dir: (0.0, 0.0),
             side: 1.0,
@@ -441,14 +521,22 @@ fn a_read_only_plan_draws_tags_and_dimensions_of_its_level() {
         })
         .unwrap();
     ed.model
-        .add_tags(&[TagSpec { level: l1, host: TagHost::Wall(w), offset: (0.0, 0.6), leader: false }])
+        .add_tags(&[TagSpec {
+            level: l1,
+            host: TagHost::Wall(w),
+            offset: (0.0, 0.6),
+            leader: false,
+        }])
         .unwrap();
     ed.reload().unwrap();
     assert_eq!(ed.level, l0, "the pane does not switch the editor's level");
     let after = plan_pane_texts(&mut ed, &mut sv, l1);
     let tag = ed.model.tags(l1).unwrap().remove(0);
     for line in crate::modify_tools::tags::tag_lines(&tag) {
-        assert!(after.contains(&line), "tag text {line:?} missing: {after:?}");
+        assert!(
+            after.contains(&line),
+            "tag text {line:?} missing: {after:?}"
+        );
     }
     let added: Vec<&String> = after.iter().filter(|s| !before.contains(s)).collect();
     let tag_lines = crate::modify_tools::tags::tag_lines(&tag);

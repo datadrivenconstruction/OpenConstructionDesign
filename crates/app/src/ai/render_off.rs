@@ -7,17 +7,17 @@
 use super::render_req::{self as rq, Legend, PlanReq, Render3d, Size, Target};
 use super::session::{encode_png, open_editor, view_rect};
 use crate::editor::{Editor, Sel};
-use crate::shell::EditorApp;
-use crate::units::Units;
 #[cfg(feature = "gui")]
 use crate::gfx;
+use crate::shell::EditorApp;
 use crate::shot;
+use crate::units::Units;
+use crate::RenderState;
 use ddc_ai::ImageData;
 use ddc_geom::v2;
 use ddc_render::glam::Vec3;
 use ddc_render::Aabb;
 use egui::{self, Align2, Color32, FontId};
-use crate::RenderState;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -69,9 +69,14 @@ fn shared() -> Result<(u64, RenderState), String> {
                 });
                 let f = flag.clone();
                 // out of memory and the like fail the picture, never the assistant's thread
-                rs.device.on_uncaptured_error(Box::new(move |e| f.mark(format!("device error: {e}"))));
+                rs.device
+                    .on_uncaptured_error(Box::new(move |e| f.mark(format!("device error: {e}"))));
                 let gen = GEN.fetch_add(1, Ordering::Relaxed);
-                *s = Some(Shared { rs: rs.clone(), flag, gen });
+                *s = Some(Shared {
+                    rs: rs.clone(),
+                    flag,
+                    gen,
+                });
                 return Ok((gen, rs));
             }
             Err(e) => last = e,
@@ -98,7 +103,11 @@ fn take_device_error() -> Option<String> {
 /// The generation of the shared device, 0 when none is open.
 #[cfg(feature = "gui")]
 fn shared_gen() -> u64 {
-    SHARED.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map_or(0, |s| s.gen)
+    SHARED
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .as_ref()
+        .map_or(0, |s| s.gen)
 }
 
 pub struct Out {
@@ -230,19 +239,23 @@ fn capture_clean(
 ) -> Result<(Vec<u8>, (u32, u32)), String> {
     // a picture of the model carries no question marks
     let _marks = super::ui::point_marks::hide();
-    let canvas = |app: &mut EditorApp, dim: (u32, u32), frames: usize, step: &mut dyn FnMut(&mut EditorApp, &egui::Context, usize, egui::Rect)| {
-        let ctx = egui::Context::default();
-        let mut seen = None;
-        let px = shot::frame(rs, &ctx, dim, 1.0, frames, None, |c, i| {
-            app.ui(c, Some(rs));
-            // below the strip of view and assistant tabs: the picture is the view alone
-            if let Some(r) = view_rect().map(crate::report_shot::below_tabs) {
-                step(app, c, i, r);
-                seen = Some(r);
-            }
-        });
-        (px, seen)
-    };
+    let canvas =
+        |app: &mut EditorApp,
+         dim: (u32, u32),
+         frames: usize,
+         step: &mut dyn FnMut(&mut EditorApp, &egui::Context, usize, egui::Rect)| {
+            let ctx = egui::Context::default();
+            let mut seen = None;
+            let px = shot::frame(rs, &ctx, dim, 1.0, frames, None, |c, i| {
+                app.ui(c, Some(rs));
+                // below the strip of view and assistant tabs: the picture is the view alone
+                if let Some(r) = view_rect().map(crate::report_shot::below_tabs) {
+                    step(app, c, i, r);
+                    seen = Some(r);
+                }
+            });
+            (px, seen)
+        };
     let big = (want.0 + PAD.0, want.1 + PAD.1);
     let (_, probe) = canvas(app, big, 3, &mut |_, _, _, _| {});
     let probe = probe.ok_or("the view has no canvas")?;
@@ -254,7 +267,9 @@ fn capture_clean(
     let (mut px, mut seen) = canvas(app, dim, 8, &mut step);
     // panels need not keep their width when the window shrinks: correct until the canvas is `want`
     for _ in 0..4 {
-        let Some(off) = seen.and_then(|r| canvas_off(r, want)) else { break };
+        let Some(off) = seen.and_then(|r| canvas_off(r, want)) else {
+            break;
+        };
         dim = (shifted(dim.0, off.0), shifted(dim.1, off.1));
         (px, seen) = canvas(app, dim, 8, &mut step);
     }
@@ -307,7 +322,7 @@ fn badge(ctx: &egui::Context, at: egui::Pos2, label: &str) {
         Align2::CENTER_CENTER,
         label,
         FontId::proportional(11.0), // design-lint: data
-        Color32::WHITE, // design-lint: data
+        Color32::WHITE,             // design-lint: data
     );
 }
 
@@ -353,7 +368,9 @@ pub fn plan(src: &Editor, units: Units, req: &PlanReq) -> Result<PlanOut, String
         None => {
             let pts: Vec<_> = ed.walls.iter().flat_map(|w| [w.a, w.b]).collect();
             if pts.is_empty() {
-                return Err("nothing to draw on this level: no walls; pass an explicit region".into());
+                return Err(
+                    "nothing to draw on this level: no walls; pass an explicit region".into(),
+                );
             }
             let f = |g: fn(f64, f64) -> f64, k: fn(&ddc_geom::V2) -> f64, init| {
                 pts.iter().map(k).fold(init, |a, b| g(a, b))
@@ -459,10 +476,11 @@ pub fn view3d(src: &Editor, units: Units, req: &Render3d) -> Result<View3dOut, S
         ));
     }
     if let Some(r) = &refs {
-        if let Some(bad) = r
-            .iter()
-            .find(|k| !items.iter().any(|i: &(String, String, [f64; 3])| &i.0 == *k))
-        {
+        if let Some(bad) = r.iter().find(|k| {
+            !items
+                .iter()
+                .any(|i: &(String, String, [f64; 3])| &i.0 == *k)
+        }) {
             return Err(format!(
                 "cannot frame {bad}: render_3d targets wall refs on the current level (all frames the whole model)"
             ));
@@ -483,10 +501,10 @@ pub fn view3d(src: &Editor, units: Units, req: &Render3d) -> Result<View3dOut, S
         if let Some(b) = b {
             app.view.camera = rq::camera_for(&req, &b, (r.width() as u32, r.height() as u32));
             for m in &marks {
-                let n = app
-                    .view
-                    .camera
-                    .project(Vec3::new(m.at[0] as f32, m.at[1] as f32, m.at[2] as f32), aspect);
+                let n = app.view.camera.project(
+                    Vec3::new(m.at[0] as f32, m.at[1] as f32, m.at[2] as f32),
+                    aspect,
+                );
                 if n.x.abs() <= 1.0 && n.y.abs() <= 1.0 {
                     let at = egui::pos2(
                         r.min.x + (n.x + 1.0) / 2.0 * r.width(),
@@ -642,10 +660,20 @@ mod tests {
             return;
         }
         let before = shared_gen();
-        SHARED.lock().unwrap().as_ref().unwrap().flag.mark("device error: Not enough memory left".into());
+        SHARED
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .flag
+            .mark("device error: Not enough memory left".into());
         assert!(take_device_error().is_some_and(|e| e.contains("memory")));
         let ed = scene();
-        let r = view3d(&ed, Units::default(), &parse_3d(&json!({"max_px": 160})).unwrap());
+        let r = view3d(
+            &ed,
+            Units::default(),
+            &parse_3d(&json!({"max_px": 160})).unwrap(),
+        );
         assert!(r.is_ok(), "{:?}", r.err());
         assert_ne!(shared_gen(), before);
     }
@@ -664,7 +692,11 @@ mod tests {
         assert!(img.width <= MAX_SIDE && img.height <= MAX_SIDE);
         assert!(img.width as u64 * img.height as u64 <= MAX_PIXELS);
         assert!(!r.out.legend.is_empty());
-        assert!(r.out.legend.iter().all(|l| l.reference.starts_with("wall:")));
+        assert!(r
+            .out
+            .legend
+            .iter()
+            .all(|l| l.reference.starts_with("wall:")));
         assert!(r.size.scale > 0.0);
     }
 
@@ -675,11 +707,17 @@ mod tests {
         }
         let ed = scene();
         let id = ed.walls[0].id;
-        for a in [json!({"max_px": 320}), json!({"target": {"refs": [format!("wall:{id}")]}, "max_px": 320})] {
+        for a in [
+            json!({"max_px": 320}),
+            json!({"target": {"refs": [format!("wall:{id}")]}, "max_px": 320}),
+        ] {
             let r = view3d(&ed, Units::default(), &parse_3d(&a).unwrap()).unwrap();
             assert!(r.out.image.width > 0 && r.out.image.width <= 320);
         }
         let bad = parse_3d(&json!({"target": {"refs": ["door:1"]}})).unwrap();
-        assert!(view3d(&ed, Units::default(), &bad).err().expect("bad ref must fail").contains("door:1"));
+        assert!(view3d(&ed, Units::default(), &bad)
+            .err()
+            .expect("bad ref must fail")
+            .contains("door:1"));
     }
 }

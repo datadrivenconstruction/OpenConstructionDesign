@@ -18,7 +18,12 @@ fn pt(p: &P3, elev: f64) -> V3 {
 /// The host as level coordinates.
 pub(crate) fn form_of(h: &LatticeHost, elev: f64) -> GridForm {
     match h {
-        LatticeHost::Dome { center, radius, rise, oculus } => GridForm::Dome {
+        LatticeHost::Dome {
+            center,
+            radius,
+            rise,
+            oculus,
+        } => GridForm::Dome {
             center: pt(center, elev),
             radius: radius.to_m(),
             rise: rise.to_m(),
@@ -30,20 +35,38 @@ pub(crate) fn form_of(h: &LatticeHost, elev: f64) -> GridForm {
             span: span.to_m(),
             rise: rise.to_m(),
         },
-        LatticeHost::Hypar { center, lx, ly, rise, angle } => GridForm::Hypar {
+        LatticeHost::Hypar {
+            center,
+            lx,
+            ly,
+            rise,
+            angle,
+        } => GridForm::Hypar {
             center: pt(center, elev),
             lx: lx.to_m(),
             ly: ly.to_m(),
             rise: rise.to_m(),
             angle: angle.map_or(0.0, |a| a.to_rad()),
         },
-        LatticeHost::Plane { corner, w, h, angle } => GridForm::Plane {
+        LatticeHost::Plane {
+            corner,
+            w,
+            h,
+            angle,
+        } => GridForm::Plane {
             corner: pt(corner, elev),
             w: w.to_m(),
             h: h.to_m(),
             angle: angle.map_or(0.0, |a| a.to_rad()),
         },
-        LatticeHost::Paraboloid { vertex, radius, depth, hub, tilt, azimuth } => GridForm::Paraboloid {
+        LatticeHost::Paraboloid {
+            vertex,
+            radius,
+            depth,
+            hub,
+            tilt,
+            azimuth,
+        } => GridForm::Paraboloid {
             vertex: pt(vertex, elev),
             radius: radius.to_m(),
             depth: depth.to_m(),
@@ -105,15 +128,22 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
         None => return Err(bad_value("geometry.gridshell needs `level`")),
     };
     let form = form_of(host, level_row(m, level)?.1);
-    let host = form.host().map_err(|e| bad_value(e.to_string()).at("/host"))?;
+    let host = form
+        .host()
+        .map_err(|e| bad_value(e.to_string()).at("/host"))?;
     let kind = kind_of(kind.unwrap_or(LatticeKind::Diagrid));
     let node_d = node.map_or(0.0, |d| d.to_m());
     if !(node_d.is_finite() && node_d >= 0.0) {
         return Err(bad_value("node diameter must be zero or positive").at("/node"));
     }
-    let member_type = m.member_type_for_section(member.trim()).map_err(|e| Fail::from(e).at("/member"))?;
+    let member_type = m
+        .member_type_for_section(member.trim())
+        .map_err(|e| Fail::from(e).at("/member"))?;
     let edge_type = match edge {
-        Some(e) => Some(m.member_type_for_section(e.trim()).map_err(|x| Fail::from(x).at("/edge"))?),
+        Some(e) => Some(
+            m.member_type_for_section(e.trim())
+                .map_err(|x| Fail::from(x).at("/edge"))?,
+        ),
         None => None,
     };
     let spec = GridShellSpec {
@@ -139,8 +169,19 @@ mod tests {
     use ddc_ops::{Actor, Envelope, Group, Len, Op, Ref, Targets};
 
     fn env(ops: Vec<Op>) -> Envelope {
-        let mut e = Envelope::new(Actor::Agent { name: "test".into() }, "grid");
-        e.groups.push(Group { id: 1, title: "g".into(), ops, depends_on: vec![], why: String::new() });
+        let mut e = Envelope::new(
+            Actor::Agent {
+                name: "test".into(),
+            },
+            "grid",
+        );
+        e.groups.push(Group {
+            id: 1,
+            title: "g".into(),
+            ops,
+            depends_on: vec![],
+            why: String::new(),
+        });
         e
     }
 
@@ -170,15 +211,32 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let l2 = m.add_level("L2", 4.0).unwrap();
         let r = m.apply_envelope(&env(vec![dome("CHS 88.9x5")])).unwrap();
-        let Ref::Id { cat: Cat::Gridshell, id } = r.created[0].1 else { panic!("{:?}", r.created) };
+        let Ref::Id {
+            cat: Cat::Gridshell,
+            id,
+        } = r.created[0].1
+        else {
+            panic!("{:?}", r.created)
+        };
         let s = m.gridshell(id).unwrap();
-        assert_eq!((s.level, s.kind, s.pattern, s.supports), (l2, GridKind::Diagrid, GridPattern::Diagrid, GridSupports::Base));
+        assert_eq!(
+            (s.level, s.kind, s.pattern, s.supports),
+            (
+                l2,
+                GridKind::Diagrid,
+                GridPattern::Diagrid,
+                GridSupports::Base
+            )
+        );
         assert!(s.edge_type.is_some());
         // drawn at z 4 on a level at 4 m: the springing ring sits on the level
         let nodes = m.gridshell_nodes(id).unwrap();
         let low = nodes.iter().map(|n| n.p.z).fold(f64::MAX, f64::min);
         let high = nodes.iter().map(|n| n.p.z).fold(f64::MIN, f64::max);
-        assert!(low.abs() < 1e-6 && high > 4.0 && high < 5.0 + 1e-6, "{low} {high}");
+        assert!(
+            low.abs() < 1e-6 && high > 4.0 && high < 5.0 + 1e-6,
+            "{low} {high}"
+        );
         assert!(nodes.iter().filter(|n| n.fixed).count() >= 8);
         // the member types came from the catalogue once; a second grid reuses them
         let types = m.member_types().unwrap().len();
@@ -187,7 +245,10 @@ mod tests {
         assert_eq!(m.gridshells(None).unwrap().len(), 2);
         m.undo().unwrap();
         assert_eq!(m.gridshells(None).unwrap(), vec![id]);
-        m.apply_envelope(&env(vec![Op::Delete { target: Targets::one(Ref::id(Cat::Gridshell, id)) }])).unwrap();
+        m.apply_envelope(&env(vec![Op::Delete {
+            target: Targets::one(Ref::id(Cat::Gridshell, id)),
+        }]))
+        .unwrap();
         assert!(m.gridshells(None).unwrap().is_empty());
         m.undo().unwrap();
         assert_eq!(m.gridshells(None).unwrap(), vec![id]);
@@ -220,9 +281,18 @@ mod tests {
             node: None,
         });
         let r = m.apply_envelope(&env(vec![op])).unwrap();
-        let Ref::Id { cat: Cat::Gridshell, id } = r.created[0].1 else { panic!("{:?}", r.created) };
+        let Ref::Id {
+            cat: Cat::Gridshell,
+            id,
+        } = r.created[0].1
+        else {
+            panic!("{:?}", r.created)
+        };
         let s = m.gridshell(id).unwrap();
-        assert_eq!((s.pattern, s.supports), (GridPattern::Quad, GridSupports::Base));
+        assert_eq!(
+            (s.pattern, s.supports),
+            (GridPattern::Quad, GridSupports::Base)
+        );
         let nodes = m.gridshell_nodes(id).unwrap();
         assert_eq!(nodes.len(), 24 * 7);
         // vertex at 6 m on a level at 4 m; focal length r^2 / (4 depth) = 4.5 m
@@ -234,25 +304,48 @@ mod tests {
         };
         for n in &nodes {
             let (r, h) = rho(n.p);
-            assert!((r * r / (4.0 * f) - h).abs() < 1e-6, "off the paraboloid: {:?}", n.p);
+            assert!(
+                (r * r / (4.0 * f) - h).abs() < 1e-6,
+                "off the paraboloid: {:?}",
+                n.p
+            );
             assert!(r > 1.5 - 1e-6 && r < 9.0 + 1e-6, "{r}");
         }
-        let fixed: Vec<f64> = nodes.iter().filter(|n| n.fixed).map(|n| rho(n.p).0).collect();
+        let fixed: Vec<f64> = nodes
+            .iter()
+            .filter(|n| n.fixed)
+            .map(|n| rho(n.p).0)
+            .collect();
         assert_eq!(fixed.len(), 24);
         assert!(fixed.iter().all(|r| (r - 1.5).abs() < 1e-6), "{fixed:?}");
-        assert_eq!(nodes.iter().filter(|n| (rho(n.p).0 - 9.0).abs() < 1e-6).count(), 24);
+        assert_eq!(
+            nodes
+                .iter()
+                .filter(|n| (rho(n.p).0 - 9.0).abs() < 1e-6)
+                .count(),
+            24
+        );
         // rings and radials of a closed quad grid
-        assert!(m.gridshell_bars(id).unwrap().len() >= 24 * 6 + 24 * 6, "too few members");
+        assert!(
+            m.gridshell_bars(id).unwrap().len() >= 24 * 6 + 24 * 6,
+            "too few members"
+        );
     }
 
     #[test]
     fn refuses_unknown_sections_and_impossible_hosts() {
         let mut m = Model::open(":memory:").unwrap();
         m.add_level("L2", 4.0).unwrap();
-        let e = m.apply_envelope(&env(vec![dome("no such section")])).unwrap_err();
+        let e = m
+            .apply_envelope(&env(vec![dome("no such section")]))
+            .unwrap_err();
         assert!(format!("{e:?}").contains("member"), "{e:?}");
         let mut op = dome("CHS 88.9x5");
-        if let Op::Geometry(GeoOp::Gridshell { host: LatticeHost::Dome { rise, .. }, .. }) = &mut op {
+        if let Op::Geometry(GeoOp::Gridshell {
+            host: LatticeHost::Dome { rise, .. },
+            ..
+        }) = &mut op
+        {
             *rise = Len::m(13.0);
         }
         let e = m.apply_envelope(&env(vec![op])).unwrap_err();

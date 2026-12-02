@@ -132,7 +132,10 @@ fn ribbon_commands_have_icons() {
             bad.push(format!("{} '{}'", c.id, c.icon));
         }
     }
-    assert!(bad.is_empty(), "ribbon commands without a full icon: {bad:?}");
+    assert!(
+        bad.is_empty(),
+        "ribbon commands without a full icon: {bad:?}"
+    );
 }
 
 /// Chrome close buttons draw this icon instead of a font glyph.
@@ -228,7 +231,10 @@ fn icon_style_is_uniform() {
         let mut parts = key.split('/');
         let (dir, m) = (parts.next().unwrap(), parts.next().unwrap());
         assert!(BASE.contains(&dir), "{key}");
-        assert!(s.contains(&format!(r#"viewBox="0 0 {m} {m}""#)), "{key}: grid");
+        assert!(
+            s.contains(&format!(r#"viewBox="0 0 {m} {m}""#)),
+            "{key}: grid"
+        );
         let w = if m == "16" { "1" } else { "1.5" };
         assert!(
             s.starts_with("<svg") && s.contains(&format!(r#"stroke-width="{w}""#)),
@@ -242,10 +248,12 @@ fn icon_style_is_uniform() {
             + s.matches(FILE_ACCENT).count()
             + s.matches("url(#").count();
         assert_eq!(colours, allowed, "{key}: a fixed colour");
-        assert!(dir == "duotone" || !s.contains(FILE_ACCENT), "{key}: accent outside B");
+        assert!(
+            dir == "duotone" || !s.contains(FILE_ACCENT),
+            "{key}: accent outside B"
+        );
     }
 }
-
 
 #[test]
 fn icons_stay_inside_the_live_field() {
@@ -255,7 +263,11 @@ fn icons_stay_inside_the_live_field() {
             let edge = (0..400usize)
                 .filter(|i| i % 20 == 0 || i % 20 == 19 || i / 20 == 0 || i / 20 == 19);
             let max = edge.map(|i| c[i]).fold(0.0, f32::max);
-            assert!(max < 0.1, "{}/{n}: ink {max:.2} on the 1 px margin", d.dir());
+            assert!(
+                max < 0.1,
+                "{}/{n}: ink {max:.2} on the 1 px margin",
+                d.dir()
+            );
         }
     }
 }
@@ -376,7 +388,15 @@ fn roof_commands_have_short_labels() {
 /// 20 px is the 20 master 1:1, never the 24 master shrunk by 5/6.
 #[test]
 fn size_picks_its_optical_master() {
-    for (px, m) in [(14, 16), (16, 16), (19, 16), (20, 20), (23, 20), (24, 24), (48, 24)] {
+    for (px, m) in [
+        (14, 16),
+        (16, 16),
+        (19, 16),
+        (20, 20),
+        (23, 20),
+        (24, 24),
+        (48, 24),
+    ] {
         assert_eq!(master_for(px), m, "{px}");
     }
     for n in ["wall", "select", "close"] {
@@ -394,7 +414,9 @@ fn axis_runs(d: &str) -> Vec<(char, f32, f32, f32)> {
     for (i, ch) in d.char_indices() {
         if "MLHVAQZh".contains(ch) {
             let rest = &d[i + 1..];
-            let end = rest.find(|c: char| "MLHVAQZh".contains(c)).unwrap_or(rest.len());
+            let end = rest
+                .find(|c: char| "MLHVAQZh".contains(c))
+                .unwrap_or(rest.len());
             let nums = rest[..end]
                 .split([' ', ','])
                 .filter(|s| !s.is_empty())
@@ -535,7 +557,9 @@ fn stroke_edges_land_on_whole_pixels() {
                 }
                 runs += 1;
                 if !full || !clean {
-                    bad.push(format!("{n}: {kind} {c} [{a}, {b}] full {full} clean {clean}"));
+                    bad.push(format!(
+                        "{n}: {kind} {c} [{a}, {b}] full {full} clean {clean}"
+                    ));
                 }
             }
         }
@@ -560,9 +584,18 @@ fn style_is_one_data_switch() {
     assert_eq!(resolve("wall.fill", 20), (Direction::Filled, "wall"));
     assert_eq!(resolve("wall", 48), (Direction::Duotone, "wall"));
     let studio = set("studio").unwrap().style();
-    assert_eq!(resolve_with(studio, "wall", 20), (Direction::Outline, "wall"));
-    assert_eq!(resolve_with(studio, "wall.fill", 20), (Direction::Filled, "wall"));
-    assert_eq!(resolve_with(studio, "wall", 48), (Direction::Duotone, "wall"));
+    assert_eq!(
+        resolve_with(studio, "wall", 20),
+        (Direction::Outline, "wall")
+    );
+    assert_eq!(
+        resolve_with(studio, "wall.fill", 20),
+        (Direction::Filled, "wall")
+    );
+    assert_eq!(
+        resolve_with(studio, "wall", 48),
+        (Direction::Duotone, "wall")
+    );
     let b: Style =
         serde_json::from_str(r#"{"base":"duotone","active":"duotone","large":"duotone"}"#).unwrap();
     for (n, px) in [("wall", 16), ("wall.fill", 20), ("wall", 32)] {
@@ -590,7 +623,11 @@ fn duotone_splits_into_ink_and_accent() {
         assert!(a.iter().any(|v| *v > 0.0), "{n}: empty accent");
         for k in 0..400 {
             let over = 1.0 - (1.0 - i[k]) * (1.0 - a[k]);
-            assert!((over - all[k]).abs() < 0.06, "{n} px {k}: {over} vs {}", all[k]);
+            assert!(
+                (over - all[k]).abs() < 0.06,
+                "{n} px {k}: {over} vs {}",
+                all[k]
+            );
         }
     }
     assert!(with_accent > 100, "duotone surfaces: {with_accent}");
@@ -618,13 +655,30 @@ fn tint_roles_follow_the_theme() {
 /// cannot break the byte-level layer split (`duotone_splits_into_ink_and_accent`).
 #[test]
 fn embedded_icons_are_lf_on_every_checkout() {
-    let attrs = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.gitattributes")).unwrap();
-    let pinned = attrs.lines().any(|l| l.split_whitespace().eq(["*.svg", "text", "eol=lf"]));
+    let attrs =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.gitattributes"))
+            .unwrap();
+    let pinned = attrs
+        .lines()
+        .any(|l| l.split_whitespace().eq(["*.svg", "text", "eol=lf"]));
     assert!(pinned, ".gitattributes must pin *.svg to LF");
-    let sets = [crate::fragments::ICONS_V4, crate::fragments::ICONS_RIBBON, crate::fragments::ICONS_PICK];
-    let cr: Vec<&str> =
-        sets.iter().flat_map(|s| s.iter()).filter(|(_, svg)| svg.contains('\r')).map(|(n, _)| *n).collect();
-    assert!(cr.is_empty(), "{} embedded svg with CR, first: {:?}", cr.len(), cr.first());
+    let sets = [
+        crate::fragments::ICONS_V4,
+        crate::fragments::ICONS_RIBBON,
+        crate::fragments::ICONS_PICK,
+    ];
+    let cr: Vec<&str> = sets
+        .iter()
+        .flat_map(|s| s.iter())
+        .filter(|(_, svg)| svg.contains('\r'))
+        .map(|(n, _)| *n)
+        .collect();
+    assert!(
+        cr.is_empty(),
+        "{} embedded svg with CR, first: {:?}",
+        cr.len(),
+        cr.first()
+    );
 }
 
 /// One AI mark of its own: `spark` is no longer the chat bubble, and AI glyphs take the AI tint.
@@ -641,5 +695,9 @@ fn ai_glyph_is_its_own_and_tinted_ai() {
     for n in ["wall", "door.fill", "stair"] {
         assert_eq!(tint_token(n), "icon.tint", "{n}");
     }
-    assert_eq!(style().active, Direction::Filled, "the active tool draws filled");
+    assert_eq!(
+        style().active,
+        Direction::Filled,
+        "the active tool draws filled"
+    );
 }

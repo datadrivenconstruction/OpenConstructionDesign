@@ -133,7 +133,9 @@ pub const SOLID_CATEGORIES: &[(&str, &str)] = &[
 ];
 
 fn solid_category(class: Option<&str>) -> &'static str {
-    class.and_then(|c| SOLID_CATEGORIES.iter().find(|r| r.0 == c)).map_or("solid", |r| r.1)
+    class
+        .and_then(|c| SOLID_CATEGORIES.iter().find(|r| r.0 == c))
+        .map_or("solid", |r| r.1)
 }
 
 /// Length of a solid along its own axis: an extrusion's depth, 0 for other forms.
@@ -168,14 +170,22 @@ impl Model {
                 g(5)?,
             );
             let gross = len * g(6)?;
-            Ok((r.get(0)?, WallFace { gross, net: (gross - g(7)?).max(0.0) }))
+            Ok((
+                r.get(0)?,
+                WallFace {
+                    gross,
+                    net: (gross - g(7)?).max(0.0),
+                },
+            ))
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// Plan area of every slab, holes taken out, each slab once whatever its layer count.
     pub fn slab_areas(&self) -> Result<std::collections::HashMap<i64, f64>, Error> {
-        let mut st = self.db.prepare("SELECT slab, MAX(area) FROM slab_qty GROUP BY slab")?;
+        let mut st = self
+            .db
+            .prepare("SELECT slab, MAX(area) FROM slab_qty GROUP BY slab")?;
         let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -246,9 +256,11 @@ impl Model {
             (t.rooms, t.room_area, t.room_volume) = (n as usize, a, v);
             // an opening is hidden with its own option or with its host wall
             let (d, w, _) = one(
-                &format!("SELECT coalesce(sum(o.kind='door'),0), coalesce(sum(o.kind='window'),0), 0 \
+                &format!(
+                    "SELECT coalesce(sum(o.kind='door'),0), coalesce(sum(o.kind='window'),0), 0 \
                  FROM opening o JOIN wall w ON w.id=o.wall \
-                 WHERE w.level=?1 AND NOT {hw} AND NOT {ho}"),
+                 WHERE w.level=?1 AND NOT {hw} AND NOT {ho}"
+                ),
                 level,
             )?;
             (t.doors, t.windows) = (d as usize, w as usize);
@@ -294,7 +306,10 @@ impl Model {
         let db = &self.db;
         let mut by: Vec<CategoryTotal> = SUMMARY_CATEGORIES
             .iter()
-            .map(|(k, _)| CategoryTotal { key: k, ..Default::default() })
+            .map(|(k, _)| CategoryTotal {
+                key: k,
+                ..Default::default()
+            })
             .collect();
         let mut add = |key: &str, n: usize, len: f64, area: f64, vol: f64, material: &str| {
             if let Some(c) = by.iter_mut().find(|c| c.key == key) {
@@ -316,10 +331,24 @@ impl Model {
             |r| r.get(0),
         )?;
         add("wall", t.walls, 0.0, t.wall_face_area, t.wall_volume, "");
-        add("curtain_wall", t.curtains, 0.0, t.curtain_panel_area, 0.0, "");
+        add(
+            "curtain_wall",
+            t.curtains,
+            0.0,
+            t.curtain_panel_area,
+            0.0,
+            "",
+        );
         add("door", t.doors, 0.0, t.door_area, 0.0, "");
         add("window", t.windows, 0.0, t.window_area, 0.0, "");
-        add("opening", (openings as usize).saturating_sub(t.doors + t.windows), 0.0, 0.0, 0.0, "");
+        add(
+            "opening",
+            (openings as usize).saturating_sub(t.doors + t.windows),
+            0.0,
+            0.0,
+            0.0,
+            "",
+        );
         add("slab", t.slabs, 0.0, t.slab_area, t.slab_volume, "");
         add("room", t.rooms, 0.0, t.room_area, t.room_volume, "");
         // columns and beams: quantities from the structural rebuild
@@ -338,11 +367,18 @@ impl Model {
         // assemblies (braces, trusses, joists, footings) and the rest: elements from their
         // table, sums from their structural parts where the rebuild made any
         for &(key, table) in SUMMARY_CATEGORIES {
-            if matches!(table, "wall" | "curtain_wall" | "opening" | "slab" | "room" | "col" | "beam" | "solid") {
+            if matches!(
+                table,
+                "wall" | "curtain_wall" | "opening" | "slab" | "room" | "col" | "beam" | "solid"
+            ) {
                 continue;
             }
             let n: i64 = db
-                .query_row(&format!("SELECT count(*) FROM \"{table}\" WHERE level=?1"), [level], |r| r.get(0))
+                .query_row(
+                    &format!("SELECT count(*) FROM \"{table}\" WHERE level=?1"),
+                    [level],
+                    |r| r.get(0),
+                )
                 .unwrap_or(0);
             if n == 0 {
                 continue;
@@ -352,7 +388,9 @@ impl Model {
                 "SELECT q.length, q.volume, q.material FROM struct_qty q JOIN \"{table}\" e \
                  ON e.id=q.ref WHERE q.kind=?1 AND e.level=?2"
             ))?;
-            let rows = st.query_map(params![table, level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            let rows = st.query_map(params![table, level], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })?;
             for r in rows {
                 let (l, v, m): (f64, f64, String) = r?;
                 add(key, 0, l, 0.0, v, &m);
@@ -363,10 +401,19 @@ impl Model {
             "SELECT s.ifc_class, s.def, s.material, coalesce(q.volume,0) FROM solid s \
              LEFT JOIN solid_qty q ON q.solid=s.id WHERE s.void=0 AND s.level=?1",
         )?;
-        let rows = st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        let rows = st.query_map([level], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })?;
         for r in rows {
             let (class, def, m, v): (Option<String>, String, String, f64) = r?;
-            add(solid_category(class.as_deref()), 1, solid_length(&def), 0.0, v, &m);
+            add(
+                solid_category(class.as_deref()),
+                1,
+                solid_length(&def),
+                0.0,
+                v,
+                &m,
+            );
         }
         by.retain(|c| c.count > 0);
         Ok(by)
@@ -451,9 +498,19 @@ mod tests {
         assert!((a.wall_volume - (3.84 * 3.0 - 0.9 * 2.1 * 0.2 - 1.5 * 1.5 * 0.2)).abs() < 1e-6);
         // face area: axis length 20 m times 3 m, minus the door and the window; not the footprint
         let face = 20.0 * 3.0 - 0.9 * 2.1 - 1.5 * 1.5;
-        assert!((a.wall_face_area - face).abs() < 1e-9, "{}", a.wall_face_area);
+        assert!(
+            (a.wall_face_area - face).abs() < 1e-9,
+            "{}",
+            a.wall_face_area
+        );
         assert!((a.door_area - 0.9 * 2.1).abs() < 1e-9 && (a.window_area - 1.5 * 1.5).abs() < 1e-9);
-        let cat = |k: &str| lv[0].categories.iter().find(|c| c.key == k).map_or(-1.0, |c| c.area);
+        let cat = |k: &str| {
+            lv[0]
+                .categories
+                .iter()
+                .find(|c| c.key == k)
+                .map_or(-1.0, |c| c.area)
+        };
         assert!((cat("wall") - a.wall_face_area).abs() < 1e-12);
         assert!((cat("door") - a.door_area).abs() < 1e-12);
         assert_eq!(a.slabs, 1);
@@ -481,15 +538,26 @@ mod tests {
             ddc_geom::v2(0.1, 0.1),
             ddc_geom::v2(0.0, 0.1),
         ];
-        for (class, len) in [(Some("IfcMember"), 4.0), (Some("IfcMember"), 2.0), (None, 1.0)] {
+        for (class, len) in [
+            (Some("IfcMember"), 4.0),
+            (Some("IfcMember"), 2.0),
+            (None, 1.0),
+        ] {
             m.add_solid(&SolidSpec {
                 level: lv,
                 name: "bar".into(),
                 void: false,
                 material: "Steel S355".into(),
-                ifc: class.map(|c| SolidIfc { class: c.into(), predefined: "MEMBER".into() }),
+                ifc: class.map(|c| SolidIfc {
+                    class: c.into(),
+                    predefined: "MEMBER".into(),
+                }),
                 frame: SolidFrame::default(),
-                form: SolidForm::Extrusion { profile: SolidSection::polygon(sq.clone()), start: 0.0, end: len },
+                form: SolidForm::Extrusion {
+                    profile: SolidSection::polygon(sq.clone()),
+                    start: 0.0,
+                    end: len,
+                },
             })
             .unwrap();
         }
@@ -517,14 +585,19 @@ mod tests {
         let b = m.add_option(set, "B").unwrap();
         let items = [("wall".to_string(), ids[0]), ("slab".to_string(), slab)];
         m.add_to_option(b, &items).unwrap();
-        let at = |v: &[LevelTotals], l: i64| v.iter().find(|t| t.level == l).unwrap().totals.clone();
+        let at =
+            |v: &[LevelTotals], l: i64| v.iter().find(|t| t.level == l).unwrap().totals.clone();
         let primary = m.level_totals().unwrap();
         let shown = m.level_totals_in(Some(b)).unwrap();
         assert_eq!(at(&primary, slab_lv).slabs + 1, at(&before, slab_lv).slabs);
         assert_eq!(at(&shown, slab_lv).slabs, at(&before, slab_lv).slabs);
         let l1 = before[0].level;
         let (p, s) = (at(&primary, l1), at(&shown, l1));
-        assert_eq!((p.walls, p.doors, p.windows), (3, 0, 1), "door goes with its hidden wall");
+        assert_eq!(
+            (p.walls, p.doors, p.windows),
+            (3, 0, 1),
+            "door goes with its hidden wall"
+        );
         assert_eq!((s.walls, s.doors, s.windows), (4, 1, 1));
         let sum: usize = before.iter().map(|t| t.totals.walls).sum();
         assert_eq!(m.model_totals().unwrap().walls + 1, sum);

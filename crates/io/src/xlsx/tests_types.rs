@@ -13,7 +13,12 @@ fn tab(cells: usize) -> Tab {
         r0: 1,
         c0: 0,
         head: vec![],
-        idx: keys.iter().take(cells).enumerate().map(|(i, k)| (*k, i)).collect(),
+        idx: keys
+            .iter()
+            .take(cells)
+            .enumerate()
+            .map(|(i, k)| (*k, i))
+            .collect(),
         headers: HashMap::new(),
         factors: HashMap::new(),
         dims: HashMap::new(),
@@ -27,7 +32,11 @@ fn tab(cells: usize) -> Tab {
 }
 
 fn date() -> Data {
-    Data::DateTime(ExcelDateTime::new(45000.0, ExcelDateTimeType::DateTime, false))
+    Data::DateTime(ExcelDateTime::new(
+        45000.0,
+        ExcelDateTimeType::DateTime,
+        false,
+    ))
 }
 
 fn reason_of(cell: Data, number: bool) -> String {
@@ -85,7 +94,9 @@ fn import_date_in_mark_reason() {
     for why in [&text, &num] {
         assert!(!why.contains("DateTime"), "{why}");
         let k = key_of(&en, why);
-        assert!(ru[&k].chars().any(|c| (0x400..=0x4FF).contains(&(c as u32))));
+        assert!(ru[&k]
+            .chars()
+            .any(|c| (0x400..=0x4FF).contains(&(c as u32))));
     }
 }
 

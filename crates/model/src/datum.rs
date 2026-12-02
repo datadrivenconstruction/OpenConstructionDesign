@@ -581,7 +581,9 @@ mod tests {
     fn grid_transforms_name_the_copy_and_undo_exactly() {
         use crate::Target;
         let mut m = Model::open(":memory:").unwrap();
-        let a = m.add_grid(&GridSpec::line("A", (0.0, 0.0), (0.0, 10.0))).unwrap();
+        let a = m
+            .add_grid(&GridSpec::line("A", (0.0, 0.0), (0.0, 10.0)))
+            .unwrap();
         let before = m.grids().unwrap();
         m.move_elements(&[Target::Grid(a)], (2.0, 1.0)).unwrap();
         let g = m.grid(a).unwrap().spec;
@@ -620,8 +622,13 @@ mod tests {
             })
             .unwrap();
         let r = m.add_ref_plane("p", (1.0, 0.0), (1.0, 4.0)).unwrap();
-        m.mirror_elements(&[Target::Grid(g), Target::RefPlane(r)], (0.0, 0.0), (0.0, 1.0), false)
-            .unwrap();
+        m.mirror_elements(
+            &[Target::Grid(g), Target::RefPlane(r)],
+            (0.0, 0.0),
+            (0.0, 1.0),
+            false,
+        )
+        .unwrap();
         let s = m.grid(g).unwrap().spec;
         assert_eq!((s.a, s.b, s.bulge), ((-1.0, 0.0), (-1.0, 4.0), -0.5));
         assert_eq!(m.ref_plane(r).unwrap().1, (-1.0, 0.0));
@@ -635,7 +642,10 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let r = m.add_ref_plane("p", (0.0, 0.0), (0.0, 5.0)).unwrap();
         m.update_ref_plane(r, "q", (1.0, 0.0), (1.0, 5.0)).unwrap();
-        assert_eq!(m.ref_plane(r).unwrap(), ("q".into(), (1.0, 0.0), (1.0, 5.0)));
+        assert_eq!(
+            m.ref_plane(r).unwrap(),
+            ("q".into(), (1.0, 0.0), (1.0, 5.0))
+        );
         assert!(m.update_ref_plane(r, "q", (1.0, 0.0), (1.0, 0.0)).is_err());
         m.undo().unwrap();
         assert_eq!(m.ref_plane(r).unwrap().0, "p");

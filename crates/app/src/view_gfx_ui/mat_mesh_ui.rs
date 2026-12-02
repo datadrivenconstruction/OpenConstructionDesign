@@ -71,7 +71,10 @@ pub(super) fn section(ui: &mut egui::Ui, ed: &mut Editor, material: &str) {
         {
             act = Some(Act::Element(ids.iter().map(i64::to_string).collect(), None));
         }
-        if by_cat.is_some() && category.is_some() && ui.button(t("mat_mesh.mesh.clear_cat")).clicked() {
+        if by_cat.is_some()
+            && category.is_some()
+            && ui.button(t("mat_mesh.mesh.clear_cat")).clicked()
+        {
             act = category.clone().map(|c| Act::Category(c, None));
         }
     });

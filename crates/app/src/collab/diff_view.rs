@@ -14,8 +14,8 @@ use std::time::Duration;
 use ddc_geom::v2;
 use ddc_io::revision;
 use ddc_model::{
-    compare_file, prepare_compare, DiffKind, ElementDiff, FieldChange, FieldGroup, Spot,
-    TableDiff, VersionDiff,
+    compare_file, prepare_compare, DiffKind, ElementDiff, FieldChange, FieldGroup, Spot, TableDiff,
+    VersionDiff,
 };
 use ddc_render::glam::Vec3;
 use ddc_render::Aabb;
@@ -107,7 +107,9 @@ pub fn passes(e: &ElementDiff, f: &Filter) -> bool {
 
 /// Indices of the elements the filter lets through, in list order.
 pub fn visible(d: &VersionDiff, f: &Filter) -> Vec<usize> {
-    (0..d.elements.len()).filter(|&i| passes(&d.elements[i], f)).collect()
+    (0..d.elements.len())
+        .filter(|&i| passes(&d.elements[i], f))
+        .collect()
 }
 
 fn rgb(c: Color32) -> u32 {
@@ -228,14 +230,20 @@ pub(super) fn probe(w: &DiffWin) -> super::WinProbe {
         Stage::Closed => P::Closed,
         Stage::Working(..) => P::Working,
         Stage::Failed(m) => P::Refused(m.clone()),
-        Stage::Ready(s) => P::Shown { source: s.source.clone(), count: s.diff.total },
+        Stage::Ready(s) => P::Shown {
+            source: s.source.clone(),
+            count: s.diff.total,
+        },
     }
 }
 
 pub fn start(a: &mut EditorApp) {
     let picked = crate::file_pick::Dlg::new()
         .set_title(a.sh.cat.t("diff.pick"))
-        .add_filter(&a.sh.cat.t("collab_diff.diff.versions"), &["ddc", revision::EXT])
+        .add_filter(
+            &a.sh.cat.t("collab_diff.diff.versions"),
+            &["ddc", revision::EXT],
+        )
         .add_filter("DDC", &["ddc"])
         .add_filter(&a.sh.cat.t("collab_diff.diff.revisions"), &[revision::EXT])
         .pick_file();
@@ -346,17 +354,35 @@ fn retint(a: &mut EditorApp, s: &mut Shown) {
     if !s.tint && !s.only {
         return;
     }
-    let model: Vec<Key> = crate::ai::rows::rows(&a.ed).iter().map(crate::ai::rows::key_of).collect();
+    let model: Vec<Key> = crate::ai::rows::rows(&a.ed)
+        .iter()
+        .map(crate::ai::rows::key_of)
+        .collect();
     let c = &a.sh.cat;
     let th = &a.sh.theme;
     let row = |k: DiffKind| {
         let ck = change_kind(k);
         (c.t(ck.label_key()), rgb(ck.color(th)))
     };
-    let lg = tint_legend(&s.diff, &s.visible, &model, [row(DiffKind::HereOnly), row(DiffKind::Differs)]);
+    let lg = tint_legend(
+        &s.diff,
+        &s.visible,
+        &model,
+        [row(DiffKind::HereOnly), row(DiffKind::Differs)],
+    );
     if s.only {
-        let keys: Vec<Key> = lg.rows.iter().flat_map(|r| r.keys.iter().copied()).collect();
-        apply(a, &ViewCmd::Isolate { keys: Arc::new(keys), hide: false });
+        let keys: Vec<Key> = lg
+            .rows
+            .iter()
+            .flat_map(|r| r.keys.iter().copied())
+            .collect();
+        apply(
+            a,
+            &ViewCmd::Isolate {
+                keys: Arc::new(keys),
+                hide: false,
+            },
+        );
     }
     if s.tint {
         apply(a, &ViewCmd::Color(Arc::new(lg)));
@@ -410,7 +436,11 @@ fn set_marks(a: &mut EditorApp, s: &Shown) {
         s.pick.into_iter().collect()
     };
     if s.tint || s.only {
-        idx.extend(s.visible.iter().filter(|&&i| s.diff.elements[i].kind == DiffKind::ThereOnly));
+        idx.extend(
+            s.visible
+                .iter()
+                .filter(|&&i| s.diff.elements[i].kind == DiffKind::ThereOnly),
+        );
         idx.sort_unstable();
         idx.dedup();
     }
@@ -489,10 +519,11 @@ struct Acts {
 fn field_text(a: &EditorApp, ch: &FieldChange) -> String {
     match ch.field.strip_prefix('#') {
         Some(t) => a.sh.cat.tf("collab_diff.diff.part_rows", &[("part", t)]),
-        None => ch.field.split_once('.').filter(|_| ch.group == FieldGroup::Param).map_or_else(
-            || ch.field.clone(),
-            |(_, name)| name.to_string(),
-        ),
+        None => ch
+            .field
+            .split_once('.')
+            .filter(|_| ch.group == FieldGroup::Param)
+            .map_or_else(|| ch.field.clone(), |(_, name)| name.to_string()),
     }
 }
 
@@ -504,11 +535,13 @@ fn filter_bar(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> bool {
         for (i, k) in KINDS.iter().enumerate() {
             let ck = change_kind(*k);
             ddc_ui::diff_kind::badge(ui, ck, ck.color(th));
-            changed |= widgets::checkbox(ui, th, &mut s.filter.kinds[i], &c.t(ck.label_key())).changed();
+            changed |=
+                widgets::checkbox(ui, th, &mut s.filter.kinds[i], &c.t(ck.label_key())).changed();
         }
         ui.separator();
         for (i, g) in GROUPS.iter().enumerate() {
-            changed |= widgets::checkbox(ui, th, &mut s.filter.groups[i], &c.t(group_key(*g))).changed();
+            changed |=
+                widgets::checkbox(ui, th, &mut s.filter.groups[i], &c.t(group_key(*g))).changed();
         }
     });
     ui.horizontal(|ui| {
@@ -525,7 +558,10 @@ fn filter_bar(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> bool {
             .and_then(|t| tables.iter().position(|x| *x == t))
             .map_or(0, |i| i + 1);
         if widgets::dropdown(ui, th, "ddc.diff.table", &mut sel, &items, None).changed() {
-            s.filter.table = sel.checked_sub(1).and_then(|i| tables.get(i)).map(|t| t.to_string());
+            s.filter.table = sel
+                .checked_sub(1)
+                .and_then(|i| tables.get(i))
+                .map(|t| t.to_string());
             changed = true;
         }
         let hint = c.t("collab_diff.diff.search");
@@ -535,7 +571,12 @@ fn filter_bar(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> bool {
             .width(220.0)
             .show(ui, th)
             .changed;
-        if s.filter != Filter::default() && Button::quiet(&c.t("collab_diff.diff.clear")).small().show(ui, th).clicked() {
+        if s.filter != Filter::default()
+            && Button::quiet(&c.t("collab_diff.diff.clear"))
+                .small()
+                .show(ui, th)
+                .clicked()
+        {
             s.filter = Filter::default();
             changed = true;
         }
@@ -559,11 +600,14 @@ fn change_table(ui: &mut egui::Ui, a: &EditorApp, e: &ElementDiff) {
     };
     ui.label(RichText::new(head).strong());
     if e.changes.is_empty() {
-        ui.colored_label(weak, c.t(match e.kind {
-            DiffKind::HereOnly => "collab_diff.diff.added_whole",
-            DiffKind::ThereOnly => "collab_diff.diff.removed_whole",
-            DiffKind::Differs => "collab_diff.diff.no_fields",
-        }));
+        ui.colored_label(
+            weak,
+            c.t(match e.kind {
+                DiffKind::HereOnly => "collab_diff.diff.added_whole",
+                DiffKind::ThereOnly => "collab_diff.diff.removed_whole",
+                DiffKind::Differs => "collab_diff.diff.no_fields",
+            }),
+        );
         return;
     }
     let none = c.t("collab_diff.diff.no_value");
@@ -620,11 +664,17 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> Acts {
         ui.label(c.tf("diff.total", &[("n", &s.diff.total.to_string())]));
         acts.remark |= ui.checkbox(&mut s.all, c.t("diff.highlight_all")).changed();
         let th = &a.sh.theme;
-        let t = ddc_ui::widgets::checkbox(ui, th, &mut s.tint, &c.t("collab_diff.diff.tint")).changed();
-        let o = ddc_ui::widgets::checkbox(ui, th, &mut s.only, &c.t("collab_diff.diff.only")).changed();
+        let t =
+            ddc_ui::widgets::checkbox(ui, th, &mut s.tint, &c.t("collab_diff.diff.tint")).changed();
+        let o =
+            ddc_ui::widgets::checkbox(ui, th, &mut s.only, &c.t("collab_diff.diff.only")).changed();
         acts.retint |= t || o;
         acts.remark |= t || o;
-        if ddc_ui::widgets::Button::quiet(&c.t("collab_diff.reveal.start")).small().show(ui, th).clicked() {
+        if ddc_ui::widgets::Button::quiet(&c.t("collab_diff.reveal.start"))
+            .small()
+            .show(ui, th)
+            .clicked()
+        {
             acts.reveal = true;
         }
     });
@@ -639,16 +689,26 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> Acts {
         acts.retint |= s.tint || s.only;
     }
     if s.visible.len() < s.diff.elements.len() {
-        let n = [("n", s.visible.len().to_string()), ("total", s.diff.elements.len().to_string())];
+        let n = [
+            ("n", s.visible.len().to_string()),
+            ("total", s.diff.elements.len().to_string()),
+        ];
         let n: Vec<(&str, &str)> = n.iter().map(|(k, v)| (*k, v.as_str())).collect();
-        ui.colored_label(a.sh.theme.c("text.secondary"), c.tf("collab_diff.diff.shown", &n));
+        ui.colored_label(
+            a.sh.theme.c("text.secondary"),
+            c.tf("collab_diff.diff.shown", &n),
+        );
     }
     egui::CollapsingHeader::new(c.t("diff.by_table"))
         .id_salt("ddc.diff.tables")
         .show(ui, |ui| table_grid(ui, c, &s.diff.tables));
     ui.separator();
     let row_h = ui.text_style_height(&egui::TextStyle::Body) + ui.spacing().item_spacing.y;
-    let list_h = if s.pick.is_some() { (ui.available_height() - 260.0).max(120.0) } else { f32::INFINITY };
+    let list_h = if s.pick.is_some() {
+        (ui.available_height() - 260.0).max(120.0)
+    } else {
+        f32::INFINITY
+    };
     egui::ScrollArea::vertical()
         .id_salt("ddc.diff.rows")
         .max_height(list_h)
@@ -672,7 +732,8 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> Acts {
                         ui.colored_label(a.sh.theme.c("text.secondary"), k);
                     }
                     if !e.changes.is_empty() {
-                        let names: Vec<String> = e.changes.iter().map(|ch| field_text(a, ch)).collect();
+                        let names: Vec<String> =
+                            e.changes.iter().map(|ch| field_text(a, ch)).collect();
                         elided(ui, &names.join(", "));
                     }
                     if e.spot.is_none() {
@@ -712,12 +773,16 @@ pub fn frame(w: &mut DiffWin, a: &mut EditorApp, ctx: &egui::Context) {
             cancel |= !alive;
         }
         Stage::Failed(msg) => {
-            kit::Dialog::new("collab.diff.failed", title.as_str(), kit::DialogSize::Confirm)
-                .id(id)
-                .open(&mut open)
-                .show(ctx, |ui| {
-                    ui.colored_label(a.sh.theme.c("warning"), msg.as_str());
-                });
+            kit::Dialog::new(
+                "collab.diff.failed",
+                title.as_str(),
+                kit::DialogSize::Confirm,
+            )
+            .id(id)
+            .open(&mut open)
+            .show(ctx, |ui| {
+                ui.colored_label(a.sh.theme.c("warning"), msg.as_str());
+            });
         }
         Stage::Ready(s) => {
             kit::Dialog::new("collab.diff", title.as_str(), kit::DialogSize::Wide)
@@ -727,7 +792,8 @@ pub fn frame(w: &mut DiffWin, a: &mut EditorApp, ctx: &egui::Context) {
         }
     }
     if cancel && cancel_work(w).is_some() {
-        a.sh.toasts.push(Level::Info, a.sh.cat.t("collab.cancelled"), None);
+        a.sh.toasts
+            .push(Level::Info, a.sh.cat.t("collab.cancelled"), None);
         return;
     }
     if let Stage::Ready(s) = &mut w.stage {
@@ -736,7 +802,8 @@ pub fn frame(w: &mut DiffWin, a: &mut EditorApp, ctx: &egui::Context) {
             retint(a, s);
         }
         if act.reveal && !crate::reveal::start_version(a, &s.diff) {
-            a.sh.toasts.push(Level::Info, a.sh.cat.t("collab_diff.reveal.nothing"), None);
+            a.sh.toasts
+                .push(Level::Info, a.sh.cat.t("collab_diff.reveal.nothing"), None);
         }
         if let Some(i) = act.clicked {
             s.pick = Some(i);
@@ -800,7 +867,11 @@ mod tests {
         let before = std::fs::read(&mine).unwrap();
         let work = d.join("ddc-collab-1-0-cmp");
         let (go, gate) = std::sync::mpsc::channel::<()>();
-        let (m, wk, src) = (mine.to_string_lossy().into_owned(), work.clone(), other.clone());
+        let (m, wk, src) = (
+            mine.to_string_lossy().into_owned(),
+            work.clone(),
+            other.clone(),
+        );
         let job = Job::spawn(work.clone(), move |c| {
             let _ = gate.recv();
             worker(&src, &wk, Some(&m), c)
@@ -843,7 +914,12 @@ mod tests {
         assert_eq!(label, None);
     }
 
-    fn el(kind: DiffKind, table: &str, id: i64, changes: &[(&str, FieldGroup, &str, &str)]) -> ElementDiff {
+    fn el(
+        kind: DiffKind,
+        table: &str,
+        id: i64,
+        changes: &[(&str, FieldGroup, &str, &str)],
+    ) -> ElementDiff {
         let changes: Vec<FieldChange> = changes
             .iter()
             .map(|(f, g, o, n)| FieldChange {
@@ -869,8 +945,18 @@ mod tests {
         VersionDiff {
             elements: vec![
                 el(DiffKind::HereOnly, "wall", 1, &[]),
-                el(DiffKind::Differs, "wall", 2, &[("bx", FieldGroup::Column, "5", "6")]),
-                el(DiffKind::Differs, "opening", 3, &[("prop.Fire", FieldGroup::Param, "EI30", "EI60")]),
+                el(
+                    DiffKind::Differs,
+                    "wall",
+                    2,
+                    &[("bx", FieldGroup::Column, "5", "6")],
+                ),
+                el(
+                    DiffKind::Differs,
+                    "opening",
+                    3,
+                    &[("prop.Fire", FieldGroup::Param, "EI30", "EI60")],
+                ),
                 el(DiffKind::ThereOnly, "wall", 4, &[]),
             ],
             total: 4,
@@ -912,7 +998,10 @@ mod tests {
             Key { cat: "wall", id: 9 },
             Key { cat: "door", id: 3 },
         ];
-        let rows = [("added".to_string(), 0x00ff00), ("changed".to_string(), 0xffaa00)];
+        let rows = [
+            ("added".to_string(), 0x00ff00),
+            ("changed".to_string(), 0xffaa00),
+        ];
         let lg = tint_legend(&d, &[0, 1, 2, 3], &model, rows.clone());
         assert_eq!(lg.by, DIFF_BY);
         assert_eq!(lg.rows.len(), 2);
@@ -936,7 +1025,8 @@ mod tests {
         let mut z = zip::ZipWriter::new(std::fs::File::create(&pkg).unwrap());
         let o = zip::write::SimpleFileOptions::default();
         z.start_file("manifest.json", o).unwrap();
-        z.write_all(br#"{"format":"ddc-revision/1","label":"R7"}"#).unwrap();
+        z.write_all(br#"{"format":"ddc-revision/1","label":"R7"}"#)
+            .unwrap();
         z.start_file("model.ddc", o).unwrap();
         z.write_all(&std::fs::read(&other).unwrap()).unwrap();
         z.finish().unwrap();

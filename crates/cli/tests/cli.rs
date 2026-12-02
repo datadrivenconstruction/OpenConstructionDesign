@@ -171,14 +171,30 @@ fn open_exports_the_estimate_workbook() {
     let d = tmp("estimate");
     let (ddc_file, _) = fixture(&d);
     let out = d.join("est.xlsx");
-    let o = ddc(&["open", s(&ddc_file), "--export", "estimate", s(&out), "--json"]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let o = ddc(&[
+        "open",
+        s(&ddc_file),
+        "--export",
+        "estimate",
+        s(&out),
+        "--json",
+    ]);
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     let b = std::fs::read(&out).unwrap();
     assert!(b.starts_with(b"PK"), "an xlsx is a zip");
     // the same model has three one-layer walls, each a row of the Layers sheet
     let mut z = zip::ZipArchive::new(std::fs::File::open(&out).unwrap()).unwrap();
     let mut sheet = String::new();
-    std::io::Read::read_to_string(&mut z.by_name("xl/worksheets/sheet3.xml").unwrap(), &mut sheet).unwrap();
+    std::io::Read::read_to_string(
+        &mut z.by_name("xl/worksheets/sheet3.xml").unwrap(),
+        &mut sheet,
+    )
+    .unwrap();
     assert_eq!(sheet.matches("<row ").count(), 4, "header and three layers");
 }
 
@@ -188,7 +204,12 @@ fn open_exports_the_cobie_workbook() {
     let (ddc_file, _) = fixture(&d);
     let out = d.join("cobie.xlsx");
     let o = ddc(&["open", s(&ddc_file), "--export", "cobie", s(&out), "--json"]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     let mut z = zip::ZipArchive::new(std::fs::File::open(&out).unwrap()).unwrap();
     let read = |z: &mut zip::ZipArchive<std::fs::File>, name: &str| {
         let mut t = String::new();
@@ -197,10 +218,25 @@ fn open_exports_the_cobie_workbook() {
     };
     let book = read(&mut z, "xl/workbook.xml");
     for name in ["Facility", "Floor", "Space", "Type", "Component"] {
-        assert!(book.contains(&format!("name=\"{name}\"")), "no sheet {name}: {book}");
+        assert!(
+            book.contains(&format!("name=\"{name}\"")),
+            "no sheet {name}: {book}"
+        );
     }
-    assert_eq!(read(&mut z, "xl/worksheets/sheet2.xml").matches("<row ").count(), 3, "header and two floors");
-    assert_eq!(read(&mut z, "xl/worksheets/sheet5.xml").matches("<row ").count(), 4, "header and three walls");
+    assert_eq!(
+        read(&mut z, "xl/worksheets/sheet2.xml")
+            .matches("<row ")
+            .count(),
+        3,
+        "header and two floors"
+    );
+    assert_eq!(
+        read(&mut z, "xl/worksheets/sheet5.xml")
+            .matches("<row ")
+            .count(),
+        4,
+        "header and three walls"
+    );
 }
 
 #[test]
@@ -209,9 +245,30 @@ fn open_exports_meshes_and_reads_them_back() {
     let d = tmp("mesh");
     let (ddc_file, _) = fixture(&d);
     let (st, ob) = (d.join("o.stl"), d.join("o.obj"));
-    let o = ddc(&["open", s(&ddc_file), "--export", "stl:mm", s(&st), "--export", "obj", s(&ob), "--json"]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
-    let (a, _) = ddc_io::stl::read_bytes(&std::fs::read(&st).unwrap(), "o.stl", Units::Millimetre, None).unwrap();
+    let o = ddc(&[
+        "open",
+        s(&ddc_file),
+        "--export",
+        "stl:mm",
+        s(&st),
+        "--export",
+        "obj",
+        s(&ob),
+        "--json",
+    ]);
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let (a, _) = ddc_io::stl::read_bytes(
+        &std::fs::read(&st).unwrap(),
+        "o.stl",
+        Units::Millimetre,
+        None,
+    )
+    .unwrap();
     let (b, w) = ddc_io::obj::read_file(&ob, ddc_io::obj::ObjOptions::default(), None).unwrap();
     assert!(w.is_empty(), "{w:?}");
     assert_eq!(b.parts.len(), 3, "one group per wall");
@@ -225,9 +282,18 @@ fn open_exports_meshes_and_reads_them_back() {
     // a mesh file is an input too: the OBJ comes in as three generic elements
     let csv = d.join("back.csv");
     let o = ddc(&["open", s(&ob), "--export", "csv", s(&csv), "--json"]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     let text = std::fs::read_to_string(&csv).unwrap();
-    assert_eq!(text.lines().filter(|l| l.starts_with("mesh,")).count(), 3, "{text}");
+    assert_eq!(
+        text.lines().filter(|l| l.starts_with("mesh,")).count(),
+        3,
+        "{text}"
+    );
     let (set, _) = meshx::read_file(&ob, None).unwrap();
     assert_eq!(set.triangle_count(), b.triangle_count());
 }
@@ -245,9 +311,17 @@ fn exact_fixture(dir: &Path) -> (PathBuf, f64) {
         bulges: vec![1.0, 1.0],
     };
     let bend = Form::Sweep {
-        profile: Section { outer: circle, holes: vec![] },
+        profile: Section {
+            outer: circle,
+            holes: vec![],
+        },
         path: Path3 {
-            pts: vec![v3(0.0, 0.0, 0.5), v3(2.0, 0.0, 0.5), v3(3.0, 1.0, 0.5), v3(3.0, 3.0, 0.5)],
+            pts: vec![
+                v3(0.0, 0.0, 0.5),
+                v3(2.0, 0.0, 0.5),
+                v3(3.0, 1.0, 0.5),
+                v3(3.0, 3.0, 0.5),
+            ],
             bulges: vec![0.0, t8, 0.0],
             smooth: None,
         },
@@ -276,8 +350,10 @@ fn exact_fixture(dir: &Path) -> (PathBuf, f64) {
             .unwrap();
         vol += m.solid_quantities(id).unwrap().unwrap().volume;
     }
-    m.add_sheet(&ddc_model::SheetDef::new("A-101", "Plan")).unwrap();
-    m.add_sheet(&ddc_model::SheetDef::new("A-102", "Sections")).unwrap();
+    m.add_sheet(&ddc_model::SheetDef::new("A-101", "Plan"))
+        .unwrap();
+    m.add_sheet(&ddc_model::SheetDef::new("A-102", "Sections"))
+        .unwrap();
     let p = dir.join("exact.ddc");
     m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
     (p, vol)
@@ -289,19 +365,42 @@ fn open_exports_step_3mf_and_svg() {
     let (src, vol) = exact_fixture(&d);
     let (st, tm, sv) = (d.join("o.step"), d.join("o.3mf"), d.join("o.svg"));
     let o = ddc(&[
-        "open", s(&src), "--export", "step", s(&st), "--export", "3mf:cm", s(&tm), "--export", "svg", s(&sv), "--json",
+        "open",
+        s(&src),
+        "--export",
+        "step",
+        s(&st),
+        "--export",
+        "3mf:cm",
+        s(&tm),
+        "--export",
+        "svg",
+        s(&sv),
+        "--json",
     ]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     assert_eq!(json(&o)["status"], "ok");
     // STEP: exact B-spline faces of the bend, planes of the hopper, same volume
     let text = std::fs::read_to_string(&st).unwrap();
     assert!(text.contains("FILE_SCHEMA(('AUTOMOTIVE_DESIGN"));
-    assert!(text.contains("B_SPLINE_SURFACE"), "the bend has exact faces");
+    assert!(
+        text.contains("B_SPLINE_SURFACE"),
+        "the bend has exact faces"
+    );
     assert!(text.contains("SI_UNIT(.MILLI.,.METRE.)"));
     let (doc, warns) = ddc_io::step::read_exact(text.as_bytes()).unwrap();
     assert!(warns.is_empty(), "{warns:?}");
     assert_eq!(doc.parts.len(), 2);
-    let got: f64 = doc.parts.iter().map(|p| ddc_io::exact::volume(&p.body).unwrap()).sum();
+    let got: f64 = doc
+        .parts
+        .iter()
+        .map(|p| ddc_io::exact::volume(&p.body).unwrap())
+        .sum();
     assert!((got - vol).abs() <= 1e-3 * vol, "{got} vs {vol}");
     // 3MF: a zip with the core model part in centimetres, two objects
     let mut z = zip::ZipArchive::new(std::fs::File::open(&tm).unwrap()).unwrap();
@@ -311,14 +410,24 @@ fn open_exports_step_3mf_and_svg() {
     let root = doc.root_element();
     assert_eq!(root.tag_name().name(), "model");
     assert_eq!(root.attribute("unit"), Some("centimeter"));
-    assert_eq!(doc.descendants().filter(|n| n.has_tag_name("object")).count(), 2);
+    assert_eq!(
+        doc.descendants()
+            .filter(|n| n.has_tag_name("object"))
+            .count(),
+        2
+    );
     // SVG: one file per sheet, each parses and has lines
     let other = d.join("o-A-102.svg");
     for p in [&sv, &other] {
         let t = std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
         let x = roxmltree::Document::parse(&t).unwrap();
         assert_eq!(x.root_element().tag_name().name(), "svg");
-        assert!(x.descendants().any(|n| ["polyline", "polygon"].iter().any(|t| n.has_tag_name(*t))), "no line in {}", p.display());
+        assert!(
+            x.descendants()
+                .any(|n| ["polyline", "polygon"].iter().any(|t| n.has_tag_name(*t))),
+            "no line in {}",
+            p.display()
+        );
     }
     // a unit the format does not know is refused before anything is written
     let bad = ddc(&["open", s(&src), "--export", "3mf:yd", s(&d.join("x.3mf"))]);
@@ -332,7 +441,15 @@ fn open_exports_a_freeform_shell_to_step_exactly() {
     let d = tmp("freeform-step");
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L0", 0.0).unwrap();
-    let ctrl = (0..9).map(|k| v3(2.0 * (k / 3) as f64, 2.0 * (k % 3) as f64, if k == 4 { 1.0 } else { 0.0 })).collect();
+    let ctrl = (0..9)
+        .map(|k| {
+            v3(
+                2.0 * (k / 3) as f64,
+                2.0 * (k % 3) as f64,
+                if k == 4 { 1.0 } else { 0.0 },
+            )
+        })
+        .collect();
     let knots = vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
     m.add_freeform(&ddc_model::FreeformSpec {
         level: lv,
@@ -349,13 +466,28 @@ fn open_exports_a_freeform_shell_to_step_exactly() {
     m.save_project_to(&src, &mut |_, _| Ok(())).unwrap();
     let st = d.join("ff.step");
     let o = ddc(&["open", s(&src), "--export", "step", s(&st), "--json"]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     let text = std::fs::read_to_string(&st).unwrap();
-    assert!(text.contains("B_SPLINE_SURFACE_WITH_KNOTS"), "the patch is written as NURBS");
-    assert!(text.contains("MANIFOLD_SOLID_BREP") && text.contains("CLOSED_SHELL"), "the shell is a solid");
+    assert!(
+        text.contains("B_SPLINE_SURFACE_WITH_KNOTS"),
+        "the patch is written as NURBS"
+    );
+    assert!(
+        text.contains("MANIFOLD_SOLID_BREP") && text.contains("CLOSED_SHELL"),
+        "the shell is a solid"
+    );
     let (doc, _) = ddc_io::step::read_exact(text.as_bytes()).unwrap();
     assert_eq!(doc.parts.len(), 1);
-    assert_eq!(doc.parts[0].body.faces.len(), 6, "two offset faces and four ruled sides");
+    assert_eq!(
+        doc.parts[0].body.faces.len(),
+        6,
+        "two offset faces and four ruled sides"
+    );
 }
 
 #[test]
@@ -380,22 +512,62 @@ fn ifc_export_keeps_input_schema_or_the_chosen_one() {
     let out = |n: &str| d.join(n);
     // an IFC2X3 input stays IFC2X3 unless a schema is named
     let o = ddc(&["open", s(&ifc4x3), "--export", "ifc2x3", s(&out("a23.ifc"))]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stdout));
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stdout)
+    );
     assert_eq!(schema(&out("a23.ifc")), "IFC2X3");
-    let o = ddc(&["open", s(&out("a23.ifc")), "--export", "ifc", s(&out("b.ifc"))]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stdout));
+    let o = ddc(&[
+        "open",
+        s(&out("a23.ifc")),
+        "--export",
+        "ifc",
+        s(&out("b.ifc")),
+    ]);
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stdout)
+    );
     assert_eq!(schema(&out("b.ifc")), "IFC2X3");
-    let o = ddc(&["open", s(&out("a23.ifc")), "--export", "ifc4", s(&out("c.ifc"))]);
+    let o = ddc(&[
+        "open",
+        s(&out("a23.ifc")),
+        "--export",
+        "ifc4",
+        s(&out("c.ifc")),
+    ]);
     assert_eq!(o.status.code(), Some(0));
     assert_eq!(schema(&out("c.ifc")), "IFC4");
-    let o = ddc(&["open", s(&out("c.ifc")), "--export", "ifc", s(&out("d.ifc"))]);
+    let o = ddc(&[
+        "open",
+        s(&out("c.ifc")),
+        "--export",
+        "ifc",
+        s(&out("d.ifc")),
+    ]);
     assert_eq!(o.status.code(), Some(0));
     assert_eq!(schema(&out("d.ifc")), "IFC4");
-    let o = ddc(&["open", s(&out("c.ifc")), "--export", "ifc4x3", s(&out("e.ifc"))]);
+    let o = ddc(&[
+        "open",
+        s(&out("c.ifc")),
+        "--export",
+        "ifc4x3",
+        s(&out("e.ifc")),
+    ]);
     assert_eq!(o.status.code(), Some(0));
     assert_eq!(schema(&out("e.ifc")), "IFC4X3_ADD2");
     // a project has no source schema: the newest one
-    let o = ddc(&["open", s(&d.join("fixture.ddc")), "--export", "ifc", s(&out("f.ifc"))]);
+    let o = ddc(&[
+        "open",
+        s(&d.join("fixture.ddc")),
+        "--export",
+        "ifc",
+        s(&out("f.ifc")),
+    ]);
     assert_eq!(o.status.code(), Some(0));
     assert_eq!(schema(&out("f.ifc")), "IFC4X3_ADD2");
 }
@@ -535,7 +707,12 @@ fn run_saves_a_new_project_and_leaves_the_input() {
     let sc = script(&d, GOOD);
     let out = d.join("new.ddc");
     let o = ddc(&["run", s(&proj), s(&sc), "--out", s(&out), "--json"]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stdout));
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stdout)
+    );
     let v = json(&o);
     assert_eq!(v["created"], 2);
     assert!(v["hash"].is_string());
@@ -543,7 +720,12 @@ fn run_saves_a_new_project_and_leaves_the_input() {
     let o = ddc(&["info", s(&out), "--json"]);
     assert_eq!(o.status.code(), Some(0));
     let total = |v: &Value| -> i64 {
-        v["counts"].as_object().unwrap().values().filter_map(Value::as_i64).sum()
+        v["counts"]
+            .as_object()
+            .unwrap()
+            .values()
+            .filter_map(Value::as_i64)
+            .sum()
     };
     let old = json(&ddc(&["info", s(&proj), "--json"]));
     assert!(total(&json(&o)) > total(&old));
@@ -553,9 +735,12 @@ fn run_saves_a_new_project_and_leaves_the_input() {
 fn run_script_error_has_line_and_column() {
     let d = tmp("run_err");
     let (proj, _) = fixture(&d);
-    let sc = script(&d, "local p = profile.rect(0.2, 0.2)
+    let sc = script(
+        &d,
+        "local p = profile.rect(0.2, 0.2)
 local f = extrud(p, vec3(), vec3(1, 0, 0))
-");
+",
+    );
     let out = d.join("new.ddc");
     let o = ddc(&["run", s(&proj), s(&sc), "--out", s(&out), "--json"]);
     assert_eq!(o.status.code(), Some(2));
@@ -569,11 +754,14 @@ local f = extrud(p, vec3(), vec3(1, 0, 0))
 fn run_stops_a_runaway_script() {
     let d = tmp("run_limit");
     let (proj, _) = fixture(&d);
-    let sc = script(&d, "local x = 0
+    let sc = script(
+        &d,
+        "local x = 0
 while true do
   x = x + 1
 end
-");
+",
+    );
     let out = d.join("new.ddc");
     let o = ddc(&["run", s(&proj), s(&sc), "--out", s(&out), "--json"]);
     assert_eq!(o.status.code(), Some(2));
@@ -676,15 +864,51 @@ fn view_plan_writes_one_sheet_of_the_named_level() {
     let d = tmp("viewplan");
     let (proj, _) = fixture(&d);
     let sv = d.join("v.svg");
-    let o = ddc(&["open", s(&proj), "--export", "svg", s(&sv), "--view", "plan:L1"]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let o = ddc(&[
+        "open",
+        s(&proj),
+        "--export",
+        "svg",
+        s(&sv),
+        "--view",
+        "plan:L1",
+    ]);
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     assert!(sv.is_file());
-    let extra = std::fs::read_dir(&d).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".svg")).count();
+    let extra = std::fs::read_dir(&d)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().ends_with(".svg"))
+        .count();
     assert_eq!(extra, 1, "one level, one file");
-    let o = ddc(&["open", s(&proj), "--export", "svg", s(&d.join("w.svg")), "--view", "plan:Nowhere"]);
+    let o = ddc(&[
+        "open",
+        s(&proj),
+        "--export",
+        "svg",
+        s(&d.join("w.svg")),
+        "--view",
+        "plan:Nowhere",
+    ]);
     assert_eq!(o.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&o.stdout).contains("L0, L1") || String::from_utf8_lossy(&o.stderr).contains("L0, L1"));
-    let o = ddc(&["open", s(&proj), "--export", "svg", s(&d.join("x.svg")), "--view", "section:A"]);
+    assert!(
+        String::from_utf8_lossy(&o.stdout).contains("L0, L1")
+            || String::from_utf8_lossy(&o.stderr).contains("L0, L1")
+    );
+    let o = ddc(&[
+        "open",
+        s(&proj),
+        "--export",
+        "svg",
+        s(&d.join("x.svg")),
+        "--view",
+        "section:A",
+    ]);
     assert_ne!(o.status.code(), Some(0));
 }
 
@@ -695,12 +919,29 @@ fn auto_sheets_makes_pdf_work_and_glb_needs_no_sheets() {
     let pdf = d.join("p.pdf");
     let o = ddc(&["open", s(&proj), "--export", "pdf", s(&pdf)]);
     assert_eq!(o.status.code(), Some(2), "no sheet without the flag");
-    let o = ddc(&["open", s(&proj), "--export", "pdf", s(&pdf), "--auto-sheets"]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let o = ddc(&[
+        "open",
+        s(&proj),
+        "--export",
+        "pdf",
+        s(&pdf),
+        "--auto-sheets",
+    ]);
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
     let glb = d.join("m.glb");
     let o = ddc(&["open", s(&proj), "--export", "glb", s(&glb)]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     assert_eq!(&std::fs::read(&glb).unwrap()[..4], b"glTF");
 }
 
@@ -715,10 +956,31 @@ fn tool_runs_a_catalog_tool_without_a_window() {
     assert_eq!(o.status.code(), Some(2), "bad arguments are refused");
     let out = d.join("tool_out.ddc");
     let args = r#"{"title":"Wall","cat":"wall","items":[{"a":[0,0],"b":[5,0]}]}"#;
-    let o = ddc(&["tool", "create_elements", args, "--project", s(&proj), "--out", s(&out)]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stdout));
+    let o = ddc(&[
+        "tool",
+        "create_elements",
+        args,
+        "--project",
+        s(&proj),
+        "--out",
+        s(&out),
+    ]);
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stdout)
+    );
     assert!(out.is_file(), "the applied project is saved");
-    let o = ddc(&["tool", "create_elements", args, "--project", s(&proj), "--out", s(&out)]);
+    let o = ddc(&[
+        "tool",
+        "create_elements",
+        args,
+        "--project",
+        s(&proj),
+        "--out",
+        s(&out),
+    ]);
     assert_eq!(o.status.code(), Some(2), "an existing output is kept");
 }
 
@@ -813,13 +1075,29 @@ fn open_refuses_two_exports_to_one_file_even_with_other_case() {
     let a = d.join("o.csv");
     let b = d.join("O.CSV");
     let o = ddc(&[
-        "open", s(&proj), "--export", "csv", s(&a), "--export", "xlsx", s(&b), "--json",
+        "open",
+        s(&proj),
+        "--export",
+        "csv",
+        s(&a),
+        "--export",
+        "xlsx",
+        s(&b),
+        "--json",
     ]);
     assert_eq!(o.status.code(), Some(2));
     assert!(json(&o)["error"].as_str().unwrap().contains("same file"));
     assert!(!a.exists() && !b.exists());
     let o = ddc(&[
-        "open", s(&proj), "--export", "csv", s(&a), "--export", "xlsx", s(&a), "--json",
+        "open",
+        s(&proj),
+        "--export",
+        "csv",
+        s(&a),
+        "--export",
+        "xlsx",
+        s(&a),
+        "--json",
     ]);
     assert_eq!(o.status.code(), Some(2));
     assert!(!a.exists());
@@ -830,7 +1108,12 @@ fn new_writes_an_empty_project_and_keeps_an_existing_file() {
     let d = tmp("new");
     let out = d.join("empty.ddc");
     let o = ddc(&["new", s(&out), "--levels", "3", "--json"]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stdout));
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stdout)
+    );
     let v = json(&ddc(&["info", s(&out), "--json"]));
     let lv = v["levels"].as_array().unwrap();
     assert_eq!(lv.len(), 3, "{v}");
@@ -842,12 +1125,31 @@ fn new_writes_an_empty_project_and_keeps_an_existing_file() {
     assert_eq!(ddc(&["new", s(&out)]).status.code(), Some(2));
     assert_eq!(std::fs::read(&out).unwrap(), before);
     assert_eq!(ddc(&["new", s(&out), "--force"]).status.code(), Some(0));
-    assert_eq!(json(&ddc(&["info", s(&out), "--json"]))["levels"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        json(&ddc(&["info", s(&out), "--json"]))["levels"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
     // an empty IFC to start from in other tools
     let ifc = d.join("empty.ifc");
-    assert_eq!(ddc(&["new", s(&ifc), "--levels", "2"]).status.code(), Some(0));
-    assert_eq!(json(&ddc(&["info", s(&ifc), "--json"]))["levels"].as_array().unwrap().len(), 2);
-    for bad in [&["new"][..], &["new", "a.ddc", "--levels", "0"], &["new", "a.ddc", "b.ddc"]] {
+    assert_eq!(
+        ddc(&["new", s(&ifc), "--levels", "2"]).status.code(),
+        Some(0)
+    );
+    assert_eq!(
+        json(&ddc(&["info", s(&ifc), "--json"]))["levels"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    for bad in [
+        &["new"][..],
+        &["new", "a.ddc", "--levels", "0"],
+        &["new", "a.ddc", "b.ddc"],
+    ] {
         assert_eq!(ddc(bad).status.code(), Some(2), "{bad:?}");
     }
 }
@@ -857,15 +1159,39 @@ fn run_new_needs_no_project() {
     let d = tmp("run_new");
     let sc = script(&d, GOOD);
     let out = d.join("fresh.ddc");
-    let o = ddc(&["run", "--new", s(&sc), "--out", s(&out), "--levels", "2", "--json"]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stdout));
+    let o = ddc(&[
+        "run",
+        "--new",
+        s(&sc),
+        "--out",
+        s(&out),
+        "--levels",
+        "2",
+        "--json",
+    ]);
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stdout)
+    );
     assert_eq!(json(&o)["created"], 2);
     let v = json(&ddc(&["info", s(&out), "--json"]));
     assert_eq!(v["levels"].as_array().unwrap().len(), 2, "{v}");
     let (proj, _) = fixture(&d);
     // a project and --new together, or --levels on an existing project, are usage errors
-    assert_eq!(ddc(&["run", "--new", s(&proj), s(&sc), "--out", s(&out)]).status.code(), Some(2));
-    assert_eq!(ddc(&["run", s(&proj), s(&sc), "--out", s(&out), "--levels", "2"]).status.code(), Some(2));
+    assert_eq!(
+        ddc(&["run", "--new", s(&proj), s(&sc), "--out", s(&out)])
+            .status
+            .code(),
+        Some(2)
+    );
+    assert_eq!(
+        ddc(&["run", s(&proj), s(&sc), "--out", s(&out), "--levels", "2"])
+            .status
+            .code(),
+        Some(2)
+    );
 }
 
 #[test]
@@ -880,10 +1206,21 @@ fn every_example_script_runs_on_a_new_project() {
         let d = tmp(&format!("example_{n}"));
         let out = d.join("out.ddc");
         let o = ddc(&["run", "--new", s(&p), "--out", s(&out), "--json"]);
-        assert_eq!(o.status.code(), Some(0), "{}: {}", p.display(), String::from_utf8_lossy(&o.stdout));
+        assert_eq!(
+            o.status.code(),
+            Some(0),
+            "{}: {}",
+            p.display(),
+            String::from_utf8_lossy(&o.stdout)
+        );
         let v = json(&o);
         assert!(v["created"].as_u64().unwrap() >= 20, "{}: {v}", p.display());
-        let audit = v["log"].as_array().unwrap().iter().filter_map(Value::as_str).find(|l| l.starts_with("audit:"));
+        let audit = v["log"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|l| l.starts_with("audit:"));
         assert!(
             audit.is_some_and(|a| a.contains(" 0 duplicates, 0 clashes, 0 floating groups")),
             "{}: {audit:?}",
@@ -906,14 +1243,26 @@ fn run_without_level_lands_on_the_ground_level() {
     let sc = script(&d, GOOD);
     let out = d.join("o.ddc");
     let o = ddc(&["run", s(&proj), s(&sc), "--out", s(&out), "--json"]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stdout));
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stdout)
+    );
     let v = json(&o);
-    let warned = v["steps"].as_array().unwrap().iter().any(|s| !s["warnings"].as_array().unwrap().is_empty());
+    let warned = v["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| !s["warnings"].as_array().unwrap().is_empty());
     assert!(!warned, "{v}");
     let m2 = Model::open(s(&out)).unwrap();
     let solids = m2.solids(None).unwrap();
     assert!(!solids.is_empty());
-    assert!(solids.iter().all(|(_, sd)| sd.level == ground), "solids not on the ground level");
+    assert!(
+        solids.iter().all(|(_, sd)| sd.level == ground),
+        "solids not on the ground level"
+    );
 
     // no level at 0: the nearest one is used and the run says so
     let mut m = Model::open(":memory:").unwrap();
@@ -921,7 +1270,15 @@ fn run_without_level_lands_on_the_ground_level() {
     m.add_level("Up", 3.0).unwrap();
     let proj = d.join("q.ddc");
     m.save_project_to(&proj, &mut |_, _| Ok(())).unwrap();
-    let o = ddc(&["run", s(&proj), s(&sc), "--out", s(&out), "--force", "--json"]);
+    let o = ddc(&[
+        "run",
+        s(&proj),
+        s(&sc),
+        "--out",
+        s(&out),
+        "--force",
+        "--json",
+    ]);
     let v = json(&o);
     let w = v["steps"].to_string();
     assert!(w.contains("no level at elevation 0"), "{w}");
@@ -955,10 +1312,22 @@ fn open_ifc_keeps_global_ids() {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L0", 0.0).unwrap();
     let wt = m
-        .add_wall_type("W200", &[LayerSpec { material: "masonry".into(), thickness: 0.2 }])
+        .add_wall_type(
+            "W200",
+            &[LayerSpec {
+                material: "masonry".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let st = m
-        .add_slab_type("S250", &[LayerSpec { material: "concrete".into(), thickness: 0.25 }])
+        .add_slab_type(
+            "S250",
+            &[LayerSpec {
+                material: "concrete".into(),
+                thickness: 0.25,
+            }],
+        )
         .unwrap();
     let p = [(0.0, 0.0), (5.0, 0.0), (5.0, 4.0), (0.0, 4.0)];
     for k in 0..4 {
@@ -992,20 +1361,43 @@ fn open_ifc_keeps_global_ids() {
         holes: vec![],
     })
     .unwrap();
-    for (fmt, schema) in [("ifc4", ddc_io::ifc::IfcSchema::Ifc4), ("ifc2x3", ddc_io::ifc::IfcSchema::Ifc2x3)] {
-        let o = ddc_io::ifc::IfcOptions { schema, ..Default::default() };
+    for (fmt, schema) in [
+        ("ifc4", ddc_io::ifc::IfcSchema::Ifc4),
+        ("ifc2x3", ddc_io::ifc::IfcSchema::Ifc2x3),
+    ] {
+        let o = ddc_io::ifc::IfcOptions {
+            schema,
+            ..Default::default()
+        };
         let (text, _) = ddc_io::ifc::export_ifc_with(&m, &o).unwrap();
         let src = d.join(format!("in_{fmt}.ifc"));
         std::fs::write(&src, foreign_ids(&text)).unwrap();
         let out = d.join(format!("out_{fmt}.ifc"));
         let r = ddc(&["open", s(&src), "--export", fmt, s(&out)]);
-        assert_eq!(r.status.code(), Some(0), "{}", String::from_utf8_lossy(&r.stdout));
+        assert_eq!(
+            r.status.code(),
+            Some(0),
+            "{}",
+            String::from_utf8_lossy(&r.stdout)
+        );
         let want = global_ids(&std::fs::read_to_string(&src).unwrap());
         let got = global_ids(&std::fs::read_to_string(&out).unwrap());
-        let skip = |c: &str| c.starts_with("IFCREL") || c.starts_with("IFCPROPERTY") || c.ends_with("TYPE") || c.ends_with("STYLE") || c.starts_with("IFCELEMENTQUANTITY");
-        let lost: Vec<_> = want.iter().filter(|w| !skip(&w.0) && !got.contains(w)).collect();
+        let skip = |c: &str| {
+            c.starts_with("IFCREL")
+                || c.starts_with("IFCPROPERTY")
+                || c.ends_with("TYPE")
+                || c.ends_with("STYLE")
+                || c.starts_with("IFCELEMENTQUANTITY")
+        };
+        let lost: Vec<_> = want
+            .iter()
+            .filter(|w| !skip(&w.0) && !got.contains(w))
+            .collect();
         assert!(lost.is_empty(), "{fmt}: GlobalIds lost: {lost:?}");
-        assert!(want.iter().any(|w| w.0 == "IFCPROJECT"), "{fmt}: no project");
+        assert!(
+            want.iter().any(|w| w.0 == "IFCPROJECT"),
+            "{fmt}: no project"
+        );
     }
 }
 
@@ -1018,7 +1410,12 @@ fn repeated_fixture(dir: &Path) -> (PathBuf, usize, f64) {
     let lv = m.add_level("L0", 0.0).unwrap();
     let octagon = BulgeRing {
         pts: (0..8)
-            .map(|k| v2(0.2 * (k as f64 * std::f64::consts::FRAC_PI_4).cos(), 0.2 * (k as f64 * std::f64::consts::FRAC_PI_4).sin()))
+            .map(|k| {
+                v2(
+                    0.2 * (k as f64 * std::f64::consts::FRAC_PI_4).cos(),
+                    0.2 * (k as f64 * std::f64::consts::FRAC_PI_4).sin(),
+                )
+            })
             .collect(),
         bulges: vec![0.0; 8],
     };
@@ -1034,7 +1431,10 @@ fn repeated_fixture(dir: &Path) -> (PathBuf, usize, f64) {
                 material: String::new(),
                 frame,
                 form: Form::Extrusion {
-                    profile: Section { outer: octagon.clone(), holes: vec![] },
+                    profile: Section {
+                        outer: octagon.clone(),
+                        holes: vec![],
+                    },
                     start: 0.0,
                     end: 3.0,
                 },
@@ -1053,17 +1453,43 @@ fn step_is_at_most_five_times_the_ifc_of_a_model_of_repeated_members() {
     let d = tmp("step-size");
     let (src, n, vol) = repeated_fixture(&d);
     let (st, ifc) = (d.join("r.step"), d.join("r.ifc"));
-    let o = ddc(&["open", s(&src), "--export", "step", s(&st), "--export", "ifc", s(&ifc), "--json"]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
-    let (a, b) = (std::fs::metadata(&st).unwrap().len(), std::fs::metadata(&ifc).unwrap().len());
-    assert!(a <= 5 * b, "STEP {a} bytes, IFC {b} bytes: {:.1} times", a as f64 / b as f64);
+    let o = ddc(&[
+        "open",
+        s(&src),
+        "--export",
+        "step",
+        s(&st),
+        "--export",
+        "ifc",
+        s(&ifc),
+        "--json",
+    ]);
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let (a, b) = (
+        std::fs::metadata(&st).unwrap().len(),
+        std::fs::metadata(&ifc).unwrap().len(),
+    );
+    assert!(
+        a <= 5 * b,
+        "STEP {a} bytes, IFC {b} bytes: {:.1} times",
+        a as f64 / b as f64
+    );
     // the geometry is untouched: every part, ten faces each, the same volume
     let text = std::fs::read_to_string(&st).unwrap();
     let (doc, warns) = ddc_io::step::read_exact(text.as_bytes()).unwrap();
     assert!(warns.is_empty(), "{warns:?}");
     assert_eq!(doc.parts.len(), n);
     assert!(doc.parts.iter().all(|p| p.body.faces.len() == 10));
-    let got: f64 = doc.parts.iter().map(|p| ddc_io::exact::volume(&p.body).unwrap()).sum();
+    let got: f64 = doc
+        .parts
+        .iter()
+        .map(|p| ddc_io::exact::volume(&p.body).unwrap())
+        .sum();
     assert!((got - vol).abs() <= 1e-6 * vol, "{got} vs {vol}");
 }
 
@@ -1077,8 +1503,20 @@ fn run_error_keeps_prints_and_names_the_file() {
     assert_eq!(o.status.code(), Some(2));
     let v = json(&o);
     assert_eq!(v["log"][0], "before", "{v}");
-    assert!(v["script_error"]["file"].as_str().unwrap().ends_with("s.lua"), "{v}");
-    assert!(v["script_error"]["message"].as_str().unwrap().contains("to 'extrude'"), "{v}");
+    assert!(
+        v["script_error"]["file"]
+            .as_str()
+            .unwrap()
+            .ends_with("s.lua"),
+        "{v}"
+    );
+    assert!(
+        v["script_error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("to 'extrude'"),
+        "{v}"
+    );
     let steps = v["steps"].to_string();
     assert!(steps.contains("s.lua, line 2"), "{steps}");
 }
@@ -1094,10 +1532,18 @@ fn run_rejected_by_the_model_names_the_script_line_in_words() {
     );
     let out = d.join("new.ddc");
     let o = ddc(&["run", s(&proj), s(&sc), "--out", s(&out), "--json"]);
-    assert_eq!(o.status.code(), Some(2), "{}", String::from_utf8_lossy(&o.stdout));
+    assert_eq!(
+        o.status.code(),
+        Some(2),
+        "{}",
+        String::from_utf8_lossy(&o.stdout)
+    );
     let steps = json(&o)["steps"].to_string();
     assert!(steps.contains("line 4"), "{steps}");
-    assert!(steps.contains("no area") && !steps.contains("ZeroArea"), "{steps}");
+    assert!(
+        steps.contains("no area") && !steps.contains("ZeroArea"),
+        "{steps}"
+    );
 }
 
 #[test]
@@ -1105,13 +1551,21 @@ fn run_reads_a_script_saved_with_a_bom_or_as_utf16() {
     let d = tmp("run_bom");
     let (proj, _) = fixture(&d);
     let utf8: Vec<u8> = [0xEF, 0xBB, 0xBF].into_iter().chain(GOOD.bytes()).collect();
-    let utf16: Vec<u8> = [0xFF, 0xFE].into_iter().chain(GOOD.encode_utf16().flat_map(u16::to_le_bytes)).collect();
+    let utf16: Vec<u8> = [0xFF, 0xFE]
+        .into_iter()
+        .chain(GOOD.encode_utf16().flat_map(u16::to_le_bytes))
+        .collect();
     for (name, bytes) in [("bom.lua", utf8), ("u16.lua", utf16)] {
         let sc = d.join(name);
         std::fs::write(&sc, bytes).unwrap();
         let out = d.join(format!("{name}.ddc"));
         let o = ddc(&["run", s(&proj), s(&sc), "--out", s(&out), "--json"]);
-        assert_eq!(o.status.code(), Some(0), "{name}: {}", String::from_utf8_lossy(&o.stdout));
+        assert_eq!(
+            o.status.code(),
+            Some(0),
+            "{name}: {}",
+            String::from_utf8_lossy(&o.stdout)
+        );
         assert_eq!(json(&o)["created"], 2);
     }
 }

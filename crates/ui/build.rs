@@ -60,7 +60,11 @@ fn icons_v4(root: &str) -> String {
         for px in ["16", "20", "24"] {
             let rel = format!("{root}/{dir}/{px}");
             for f in list_ext(&rel, "svg") {
-                let stem = Path::new(&f).file_stem().unwrap().to_string_lossy().into_owned();
+                let stem = Path::new(&f)
+                    .file_stem()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned();
                 items.push((format!("{dir}/{px}/{stem}"), f));
             }
         }
@@ -78,7 +82,11 @@ fn icons_ribbon(root: &str) -> String {
     let mut body = String::new();
     for px in ["16", "20", "24"] {
         for f in list_ext(&format!("{root}/{px}"), "svg") {
-            let stem = Path::new(&f).file_stem().unwrap().to_string_lossy().into_owned();
+            let stem = Path::new(&f)
+                .file_stem()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned();
             body += &format!("    ({:?}, {}),\n", format!("{px}/{stem}"), include(&f));
         }
     }
@@ -92,8 +100,16 @@ fn icons_pick(root: &str) -> String {
     for style in ["hierarchical", "color", "monoline", "isometric"] {
         for px in ["16", "20", "24"] {
             for f in list_ext(&format!("{root}/{style}/{px}"), "svg") {
-                let stem = Path::new(&f).file_stem().unwrap().to_string_lossy().into_owned();
-                body += &format!("    ({:?}, {}),\n", format!("{style}/{px}/{stem}"), include(&f));
+                let stem = Path::new(&f)
+                    .file_stem()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned();
+                body += &format!(
+                    "    ({:?}, {}),\n",
+                    format!("{style}/{px}/{stem}"),
+                    include(&f)
+                );
             }
         }
     }
@@ -146,15 +162,25 @@ fn help_all(root: &str) -> String {
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     codes.sort();
-    let mut s = String::from("pub const HELP_ALL: &[(&str, &[(&str, &str)])] = &[
-");
+    let mut s = String::from(
+        "pub const HELP_ALL: &[(&str, &[(&str, &str)])] = &[
+",
+    );
     for c in codes {
         let items: String = list_ext(&format!("{root}/{c}"), "md")
             .iter()
-            .map(|f| format!("({:?}, {}), ", f.rsplit('/').next().unwrap_or(f), include(f)))
+            .map(|f| {
+                format!(
+                    "({:?}, {}), ",
+                    f.rsplit('/').next().unwrap_or(f),
+                    include(f)
+                )
+            })
             .collect();
-        s += &format!("    ({c:?}, &[{items}]),
-");
+        s += &format!(
+            "    ({c:?}, &[{items}]),
+"
+        );
     }
     s + "];
 "
@@ -173,13 +199,18 @@ fn key_layouts(root: &str) -> String {
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     codes.sort();
-    let mut s = String::from("pub const KEY_LAYOUTS: &[(&str, &str)] = &[
-");
+    let mut s = String::from(
+        "pub const KEY_LAYOUTS: &[(&str, &str)] = &[
+",
+    );
     for c in codes {
         let f = format!("{root}/{c}/layout_keys.txt");
         println!("cargo:rerun-if-changed={f}");
-        s += &format!("    ({c:?}, {}),
-", include(&f));
+        s += &format!(
+            "    ({c:?}, {}),
+",
+            include(&f)
+        );
     }
     s + "];
 "

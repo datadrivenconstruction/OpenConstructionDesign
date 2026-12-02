@@ -23,7 +23,12 @@ pub struct ValueRow {
 }
 
 /// Draw the card; returns its rect. Empty input draws nothing.
-pub fn draw(ui: &mut Ui, rows: &[HintRow], values: &[ValueRow], refusal: Option<&str>) -> Option<egui::Rect> {
+pub fn draw(
+    ui: &mut Ui,
+    rows: &[HintRow],
+    values: &[ValueRow],
+    refusal: Option<&str>,
+) -> Option<egui::Rect> {
     if rows.is_empty() && values.is_empty() && refusal.is_none() {
         return None;
     }
@@ -59,7 +64,10 @@ pub fn draw(ui: &mut Ui, rows: &[HintRow], values: &[ValueRow], refusal: Option<
 
 /// Text of the compact form (status line, tooltip): `Click — next point · Esc — cancel`.
 pub fn line(rows: &[HintRow]) -> String {
-    rows.iter().map(|r| format!("{} — {}", r.chord_label, r.text)).collect::<Vec<_>>().join(" · ")
+    rows.iter()
+        .map(|r| format!("{} — {}", r.chord_label, r.text))
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 #[cfg(test)]
@@ -67,7 +75,10 @@ mod tests {
     use super::*;
 
     fn row(c: &str, t: &str) -> HintRow {
-        HintRow { chord_label: c.into(), text: t.into() }
+        HintRow {
+            chord_label: c.into(),
+            text: t.into(),
+        }
     }
 
     /// The widest realistic card (long Russian labels) stays inside 320 points.
@@ -82,8 +93,14 @@ mod tests {
             row("Esc", fx("hc_t5")),
         ];
         let vals = vec![
-            ValueRow { label: fx("hc_l1").into(), value: fx("hc_v1").into() },
-            ValueRow { label: fx("hc_l2").into(), value: fx("hc_v2").into() },
+            ValueRow {
+                label: fx("hc_l1").into(),
+                value: fx("hc_v1").into(),
+            },
+            ValueRow {
+                label: fx("hc_l2").into(),
+                value: fx("hc_v2").into(),
+            },
         ];
         let ctx = egui::Context::default();
         let mut got = None;
@@ -109,6 +126,9 @@ mod tests {
 
     #[test]
     fn line_joins_rows() {
-        assert_eq!(line(&[row("Esc", "cancel"), row("A", "arc")]), "Esc — cancel · A — arc");
+        assert_eq!(
+            line(&[row("Esc", "cancel"), row("A", "arc")]),
+            "Esc — cancel · A — arc"
+        );
     }
 }

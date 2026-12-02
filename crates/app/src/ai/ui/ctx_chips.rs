@@ -335,10 +335,20 @@ mod tests {
 
     #[test]
     fn view_level_and_selection_become_chips() {
-        let v = chips(true, "L1", &cats(&[("wall", 3), ("opening", 1)]), Off::default(), true);
+        let v = chips(
+            true,
+            "L1",
+            &cats(&[("wall", 3), ("opening", 1)]),
+            Off::default(),
+            true,
+        );
         assert_eq!(
             kinds(&v),
-            vec![(Kind::View, true), (Kind::Level, true), (Kind::Selection, true)]
+            vec![
+                (Kind::View, true),
+                (Kind::Level, true),
+                (Kind::Selection, true)
+            ]
         );
         assert_eq!(v[0].body, Body::View3d(true));
         assert_eq!(v[1].body, Body::Level("L1".into()));
@@ -359,8 +369,14 @@ mod tests {
     #[test]
     fn selection_left_out_leaves_the_add_chip() {
         let v = chips(false, "L1", &cats(&[("wall", 2)]), Off::default(), false);
-        assert_eq!(v.last().map(|c| (c.kind, c.on)), Some((Kind::Selection, false)));
-        assert_eq!(on_click(v.last().unwrap()), Some(Ev::Restore(Kind::Selection)));
+        assert_eq!(
+            v.last().map(|c| (c.kind, c.on)),
+            Some((Kind::Selection, false))
+        );
+        assert_eq!(
+            on_click(v.last().unwrap()),
+            Some(Ev::Restore(Kind::Selection))
+        );
     }
 
     #[test]
@@ -376,7 +392,13 @@ mod tests {
 
     #[test]
     fn counts_group_by_category_most_numerous_first() {
-        let sel = [Sel::Wall(1), Sel::Wall(2), Sel::Slab(3), Sel::Wall(4), Sel::Room(5)];
+        let sel = [
+            Sel::Wall(1),
+            Sel::Wall(2),
+            Sel::Slab(3),
+            Sel::Wall(4),
+            Sel::Room(5),
+        ];
         assert_eq!(counts(&sel), cats(&[("wall", 3), ("room", 1), ("slab", 1)]));
         assert!(counts(&[]).is_empty());
     }
@@ -461,7 +483,16 @@ mod tests {
     fn labels_are_translated_in_both_languages() {
         let by = cats(&[("wall", 3), ("opening", 1), ("slab", 1)]);
         let on = chips(true, "L1", &by, Off::default(), true);
-        let off = chips(true, "L1", &by, Off { view: true, level: true }, false);
+        let off = chips(
+            true,
+            "L1",
+            &by,
+            Off {
+                view: true,
+                level: true,
+            },
+            false,
+        );
         for lang in [Lang::En, Lang::Ru] {
             let cat = Catalog::new(lang);
             for k in [
@@ -481,7 +512,22 @@ mod tests {
                 let l = label(&cat, c);
                 assert!(!l.contains("ai.ctx") && l.contains('+'), "{l}");
             }
-            for t in ["wall", "opening", "curtain_wall", "slab", "room", "mep_run", "comp", "col", "beam", "ceiling", "mesh", "railing", "roof", "stair"] {
+            for t in [
+                "wall",
+                "opening",
+                "curtain_wall",
+                "slab",
+                "room",
+                "mep_run",
+                "comp",
+                "col",
+                "beam",
+                "ceiling",
+                "mesh",
+                "railing",
+                "roof",
+                "stair",
+            ] {
                 let key = format!("ai.ctx.cat.{t}");
                 assert_ne!(cat.t(&key), key, "{key} in {lang:?}");
             }

@@ -263,7 +263,11 @@ impl Export {
             if ty != DEFINES || !related(&a).contains(&id) {
                 continue;
             }
-            let Some(set) = a.get(5).and_then(|v| single_ref(v)).and_then(|s| self.ent(s)) else {
+            let Some(set) = a
+                .get(5)
+                .and_then(|v| single_ref(v))
+                .and_then(|s| self.ent(s))
+            else {
                 continue;
             };
             let sa = split_top(set.args);
@@ -1005,7 +1009,11 @@ fn add_rels(
     };
     // a filler (door, window) has no base of its own: its pending links are kept on its opening
     let host = (table == "opening"
-        && ex.rows.get(&("opening_fill".to_string(), row)).map(String::as_str) == Some(guid))
+        && ex
+            .rows
+            .get(&("opening_fill".to_string(), row))
+            .map(String::as_str)
+            == Some(guid))
     .then(|| ex.rows.get(&("opening".to_string(), row)).cloned())
     .flatten();
     // a part's link is kept on its whole, which is what a later save tries again
@@ -1145,9 +1153,7 @@ pub(super) fn run(
             match ex.rows.get(&(table.clone(), id)) {
                 None => o.deny(&table, id, "", REASON_EXPORT),
                 // our own earlier write put it there: only the link is missing
-                Some(g) if ix.rooted.contains_key(g) => {
-                    o.linked.push((table, id, g.clone()))
-                }
+                Some(g) if ix.rooted.contains_key(g) => o.linked.push((table, id, g.clone())),
                 Some(_) if levels.iter().any(|l| l.0 == id) => {}
                 Some(g) => levels.push((id, g.clone())),
             }
@@ -1337,16 +1343,19 @@ pub(super) fn run(
             continue;
         }
         o.retried.push(r.guid.clone());
-        let (fills, rest): (Vec<String>, Vec<String>) = r
-            .rels
-            .iter()
-            .cloned()
-            .partition(|x| x.contains(FILL_AT));
+        let (fills, rest): (Vec<String>, Vec<String>) =
+            r.rels.iter().cloned().partition(|x| x.contains(FILL_AT));
         let (part_rels, plain): (Vec<String>, Vec<String>) =
             rest.into_iter().partition(|x| x.contains(PART_AT));
         for rel in &part_rels {
-            let Some((ty, part)) = rel.split_once(PART_AT) else { continue };
-            match (ix.rooted.get(part), ex.rooted.get(part), ex.rooted.get(&r.guid)) {
+            let Some((ty, part)) = rel.split_once(PART_AT) else {
+                continue;
+            };
+            match (
+                ix.rooted.get(part),
+                ex.rooted.get(part),
+                ex.rooted.get(&r.guid),
+            ) {
                 (Some(p), ..) if o.remove.contains(p) => {}
                 (Some(&pid), Some(&xid), Some(&whole)) => add_rels(
                     &mut tx,
@@ -1362,7 +1371,9 @@ pub(super) fn run(
             }
         }
         for rel in &fills {
-            let Some((ty, door)) = rel.split_once(FILL_AT) else { continue };
+            let Some((ty, door)) = rel.split_once(FILL_AT) else {
+                continue;
+            };
             if ty != FILLS {
                 // a material or property link of the filler, tried again on the filler itself
                 match (ix.rooted.get(door), ex.rooted.get(door)) {
@@ -1377,12 +1388,24 @@ pub(super) fn run(
                         None,
                         o,
                     )?,
-                    _ => o.deny_link(&r.table, r.id, &r.guid, rel, "the filler is not in the file"),
+                    _ => o.deny_link(
+                        &r.table,
+                        r.id,
+                        &r.guid,
+                        rel,
+                        "the filler is not in the file",
+                    ),
                 }
                 continue;
             }
             let Some(&door_id) = ix.rooted.get(door) else {
-                o.deny_link(&r.table, r.id, &r.guid, rel, "the filler is not in the file");
+                o.deny_link(
+                    &r.table,
+                    r.id,
+                    &r.guid,
+                    rel,
+                    "the filler is not in the file",
+                );
                 continue;
             };
             if o.remove.contains(&door_id) {
@@ -1442,7 +1465,10 @@ fn add_storeys(
 ) -> Result<(), PatchError> {
     let ix = tx.ix;
     if let Some(g) = &ix.dup_storey {
-        return Err(doubt(DOUBT_STRUCTURE, format!("storeys share the GlobalId {g}")));
+        return Err(doubt(
+            DOUBT_STRUCTURE,
+            format!("storeys share the GlobalId {g}"),
+        ));
     }
     let mut buildings: Vec<u32> = ix
         .rooted
@@ -1586,11 +1612,13 @@ mod frame_tests {
     }
 
     fn export_props(sets: usize, tag: &str, dup: bool) -> Export {
-        let mut d = String::from("ISO-10303-21;
+        let mut d = String::from(
+            "ISO-10303-21;
 HEADER;
 ENDSEC;
 DATA;
-");
+",
+        );
         let mut item = 30;
         for k in 0..sets {
             let (rel, set) = (20 + 2 * k, 21 + 2 * k);
@@ -1606,10 +1634,15 @@ DATA;
                 item + 1,
                 if dup { ",#90" } else { "" }
             );
-            d += &format!("#{item}=IFCPROPERTYSINGLEVALUE('Local',$,IFCTEXT('a'),$);
-");
-            d += &format!("#{}=IFCPROPERTYSINGLEVALUE('World',$,IFCTEXT('b'),$);
-", item + 1);
+            d += &format!(
+                "#{item}=IFCPROPERTYSINGLEVALUE('Local',$,IFCTEXT('a'),$);
+"
+            );
+            d += &format!(
+                "#{}=IFCPROPERTYSINGLEVALUE('World',$,IFCTEXT('b'),$);
+",
+                item + 1
+            );
             item += 2;
         }
         if dup {
@@ -1650,10 +1683,16 @@ HEADER;
 ENDSEC;
 DATA;
 ";
-        d += &format!("#20=IFCRELDEFINESBYPROPERTIES('{}',$,$,$,(#10),#21);
-", G[0]);
-        d += &format!("#21=IFCPROPERTYSET('{}',$,'{FRAME_SET}',$,(#30,#31));
-", G[2]);
+        d += &format!(
+            "#20=IFCRELDEFINESBYPROPERTIES('{}',$,$,$,(#10),#21);
+",
+            G[0]
+        );
+        d += &format!(
+            "#21=IFCPROPERTYSET('{}',$,'{FRAME_SET}',$,(#30,#31));
+",
+            G[2]
+        );
         d += "#30=IFCPROPERTYSINGLEVALUE('Local',$,$,$);
 ";
         d += "#31=IFCPROPERTYSINGLEVALUE('World',$,IFCTEXT('b'),$);
@@ -1698,7 +1737,8 @@ END-ISO-10303-21;
 ",
             G[0], G[1], G[2]
         );
-        let p = std::env::temp_dir().join(format!("ddc-frame-file-{tag}-{}.ifc", std::process::id()));
+        let p =
+            std::env::temp_dir().join(format!("ddc-frame-file-{tag}-{}.ifc", std::process::id()));
         std::fs::write(&p, d).unwrap();
         let ix = Index::scan(&p, None).unwrap();
         let o = Out::new(&ix);
@@ -1732,6 +1772,9 @@ END-ISO-10303-21;
     fn file_and_export_side_same_rule() {
         // both sides build the doubt text from one function
         let ex = export_with(2, "same");
-        assert_eq!(ex.frame(10, "IfcWall g").unwrap_err(), repeated_set("IfcWall g"));
+        assert_eq!(
+            ex.frame(10, "IfcWall g").unwrap_err(),
+            repeated_set("IfcWall g")
+        );
     }
 }

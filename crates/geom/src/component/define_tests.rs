@@ -70,18 +70,50 @@ fn table() -> FamilyDef {
             },
         ],
         refs: vec![
-            RefDef { name: s("Mid"), axis: Axis::X, at: RefAt::Formula(s("0")) },
-            RefDef { name: s("MidY"), axis: Axis::Y, at: RefAt::Formula(s("0")) },
-            RefDef { name: s("Left"), axis: Axis::X, at: RefAt::Free(s("-500mm")) },
-            RefDef { name: s("Right"), axis: Axis::X, at: RefAt::Free(s("500mm")) },
-            RefDef { name: s("Front"), axis: Axis::Y, at: RefAt::Free(s("-250mm")) },
-            RefDef { name: s("Back"), axis: Axis::Y, at: RefAt::Free(s("250mm")) },
+            RefDef {
+                name: s("Mid"),
+                axis: Axis::X,
+                at: RefAt::Formula(s("0")),
+            },
+            RefDef {
+                name: s("MidY"),
+                axis: Axis::Y,
+                at: RefAt::Formula(s("0")),
+            },
+            RefDef {
+                name: s("Left"),
+                axis: Axis::X,
+                at: RefAt::Free(s("-500mm")),
+            },
+            RefDef {
+                name: s("Right"),
+                axis: Axis::X,
+                at: RefAt::Free(s("500mm")),
+            },
+            RefDef {
+                name: s("Front"),
+                axis: Axis::Y,
+                at: RefAt::Free(s("-250mm")),
+            },
+            RefDef {
+                name: s("Back"),
+                axis: Axis::Y,
+                at: RefAt::Free(s("250mm")),
+            },
         ],
         constraints: vec![
             ConsDef::Eq(vec![s("Left"), s("Mid"), s("Right")]),
             ConsDef::Eq(vec![s("Front"), s("MidY"), s("Back")]),
-            ConsDef::Dim { value: s("Width"), a: s("Left"), b: s("Right") },
-            ConsDef::Dim { value: s("Depth"), a: s("Front"), b: s("Back") },
+            ConsDef::Dim {
+                value: s("Width"),
+                a: s("Left"),
+                b: s("Right"),
+            },
+            ConsDef::Dim {
+                value: s("Depth"),
+                a: s("Front"),
+                b: s("Back"),
+            },
         ],
         forms: vec![FormDef {
             name: "Board".into(),
@@ -96,7 +128,10 @@ fn table() -> FamilyDef {
         }],
         types: vec![TypeDef {
             name: "1600x800".into(),
-            values: vec![(s("Width"), Lit::Num(1600.0)), (s("Depth"), Lit::Num(800.0))],
+            values: vec![
+                (s("Width"), Lit::Num(1600.0)),
+                (s("Depth"), Lit::Num(800.0)),
+            ],
         }],
         tests: vec![
             vec![(s("Width"), Lit::Num(900.0))],
@@ -116,7 +151,10 @@ fn define_family_roundtrip_text() {
     assert_eq!(f, a.family);
     assert_eq!(f.name, "AiTable");
     let names: Vec<&str> = f.params.iter().map(|p| p.name.as_str()).collect();
-    assert_eq!(names, ["Width", "Depth", "Height", "Top", "Legs", "Pitch", "Finish"]);
+    assert_eq!(
+        names,
+        ["Width", "Depth", "Height", "Top", "Legs", "Pitch", "Finish"]
+    );
     assert!(f.param("Pitch").unwrap().formula.is_some());
     assert_eq!(f.limits.len(), 3);
     let w = f.limits.iter().find(|l| l.param == "Width").unwrap();
@@ -124,7 +162,10 @@ fn define_family_roundtrip_text() {
     let labels: Vec<String> = f.ext.cons.iter().map(|c| c.label()).collect();
     assert_eq!(labels[2], "dim Width Left Right");
     assert_eq!(f.solids.len(), 1);
-    assert_eq!(f.types[0].values, vec![(s("Width"), Value::Num(1.6)), (s("Depth"), Value::Num(0.8))]);
+    assert_eq!(
+        f.types[0].values,
+        vec![(s("Width"), Value::Num(1.6)), (s("Depth"), Value::Num(0.8))]
+    );
     // the geometry follows the parameters: board 1.6 x 0.8 x 0.04
     let r = f.resolve(&f.types[0].values, &[]).unwrap();
     let b = f.build(&r, Lod::Medium).unwrap();
@@ -171,7 +212,9 @@ fn param_out_of_range_refused() {
     assert!(r.msg.contains("Depth"), "{r}");
     // and so is a direct resolve of the parsed family
     let f = Family::parse(&table().to_text().unwrap()).unwrap();
-    let e = f.resolve(&[(s("Width"), Value::Num(9.0))], &[]).unwrap_err();
+    let e = f
+        .resolve(&[(s("Width"), Value::Num(9.0))], &[])
+        .unwrap_err();
     assert!(e.to_string().contains("Width"), "{e}");
 }
 

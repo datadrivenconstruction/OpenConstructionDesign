@@ -288,7 +288,12 @@ mod tests {
 
     #[test]
     fn group_case_variants_form_one_group_with_one_subtotal() {
-        let t = text_tb(&[("Room A", 1.0), ("room a", 2.0), ("Room B", 7.0), ("Room A", 3.0)]);
+        let t = text_tb(&[
+            ("Room A", 1.0),
+            ("room a", 2.0),
+            ("Room B", 7.0),
+            ("Room A", 3.0),
+        ]);
         let mut ord: Vec<u32> = (0..4).collect();
         sort(&t, &mut ord, &[0]);
         let ls = lines(&t, &ord, &[0], true, Units::Metric);
@@ -349,9 +354,17 @@ mod tests {
             })
             .collect();
         let shown = |v: f64, k: Kind| Common::Same(fmt(&Val::N(v), k, m));
-        assert_eq!(commons[0][1], shown(1.0, Kind::Len), "length: same in the group");
+        assert_eq!(
+            commons[0][1],
+            shown(1.0, Kind::Len),
+            "length: same in the group"
+        );
         assert_eq!(commons[0][2], shown(1.5, Kind::Num), "number: same");
-        assert_eq!(commons[0][3], Common::Same("x".into()), "text: same up to case");
+        assert_eq!(
+            commons[0][3],
+            Common::Same("x".into()),
+            "text: same up to case"
+        );
         assert_eq!(commons[1][1], Common::Varies);
         assert_eq!(commons[1][2], Common::Varies);
         assert_eq!(commons[1][3], Common::Varies);

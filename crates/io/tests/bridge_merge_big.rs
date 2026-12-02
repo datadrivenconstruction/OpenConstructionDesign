@@ -325,7 +325,10 @@ fn counts_and_ids(p: Plan) {
     assert_eq!(r.merge.added, p.added);
     assert_eq!(r.updated, p.moved, "moved walls updated in place");
     assert_eq!(r.merge.merged, p.moved);
-    assert!(r.merge.taken >= p.moved, "at least one field per moved wall");
+    assert!(
+        r.merge.taken >= p.moved,
+        "at least one field per moved wall"
+    );
     assert_eq!(r.merge.conflicts, p.ed_del);
     assert_eq!(r.merge.deleted_upstream, p.del);
     assert_eq!(r.deleted.len(), p.del);
@@ -355,7 +358,12 @@ fn local_edits_and_conflicts(p: Plan) {
 
     for i in c.edited_range().filter(|i| *i >= p.ed_del) {
         let id = c.ids[&gid(i)];
-        assert_eq!(height(&c.m, id), EDITED_HEIGHT, "{} keeps the local edit", gid(i));
+        assert_eq!(
+            height(&c.m, id),
+            EDITED_HEIGHT,
+            "{} keeps the local edit",
+            gid(i)
+        );
         assert_eq!(ay(&c.m, id), y0(i), "{} not moved", gid(i));
     }
     for i in c.moved_range() {
@@ -400,7 +408,13 @@ fn unchanged_noop(p: Plan) {
     let ids = wall_ids(&m);
     let (r, t2) = again(&mut m, &d);
     assert_eq!(
-        (r.walls, r.updated, r.migrated, r.merge.added, r.merge.merged),
+        (
+            r.walls,
+            r.updated,
+            r.migrated,
+            r.merge.added,
+            r.merge.merged
+        ),
         (0, 0, 0, 0, 0)
     );
     assert_eq!(
@@ -464,7 +478,12 @@ fn big_reimport_100k_release() {
     let first_time = c.first_time;
     let (r, t) = again(&mut c.m, &c.next.clone());
     assert_eq!(
-        (r.walls, r.updated, r.merge.conflicts, r.merge.deleted_upstream),
+        (
+            r.walls,
+            r.updated,
+            r.merge.conflicts,
+            r.merge.deleted_upstream
+        ),
         (P100K.added, P100K.moved, P100K.ed_del, P100K.del)
     );
     assert!(

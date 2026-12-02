@@ -78,7 +78,12 @@ fn source() -> Model {
     let bt = m
         .add_member_type(
             "I300",
-            &MemberShape::I { h: 0.3, b: 0.15, tw: 0.007, tf: 0.01 },
+            &MemberShape::I {
+                h: 0.3,
+                b: 0.15,
+                tw: 0.007,
+                tf: 0.01,
+            },
             "steel",
         )
         .unwrap();
@@ -97,7 +102,8 @@ fn source() -> Model {
         join_end: BeamJoin::Butt,
     })
     .unwrap();
-    m.add_stair(&StairSpec::straight(l1, l2, (6.0, 0.0), 0.0)).unwrap();
+    m.add_stair(&StairSpec::straight(l1, l2, (6.0, 0.0), 0.0))
+        .unwrap();
     m.add_roof(&RoofSpec {
         level: l1,
         slab_type: st,
@@ -135,9 +141,15 @@ fn ids(text: &str) -> (BTreeMap<String, String>, String) {
     let mut all = BTreeMap::new();
     let mut project = String::new();
     for line in text.lines() {
-        let Some((_, rest)) = line.split_once('=') else { continue };
-        let Some((class, args)) = rest.trim().split_once("('") else { continue };
-        let Some((g, _)) = args.split_once('\'') else { continue };
+        let Some((_, rest)) = line.split_once('=') else {
+            continue;
+        };
+        let Some((class, args)) = rest.trim().split_once("('") else {
+            continue;
+        };
+        let Some((g, _)) = args.split_once('\'') else {
+            continue;
+        };
         if g.len() == 22 && class.starts_with("IFC") {
             if class == "IFCPROJECT" {
                 project = g.to_string();
@@ -184,7 +196,10 @@ fn chain(schema: IfcSchema) {
     let (first, _) = export_ifc_with(&source(), &opts(schema)).unwrap();
     let first = foreign(&first);
     let (want, want_project) = ids(&first);
-    assert!(want.values().filter(|c| is_product(c)).count() > 10 && !want_project.is_empty(), "{schema:?}: fixture too small");
+    assert!(
+        want.values().filter(|c| is_product(c)).count() > 10 && !want_project.is_empty(),
+        "{schema:?}: fixture too small"
+    );
 
     // a model with rows of its own: row ids differ from the source model's
     let mut m = Model::open(":memory:").unwrap();
@@ -202,7 +217,11 @@ fn chain(schema: IfcSchema) {
     .unwrap();
     import_ifc(&mut m, first.as_bytes()).unwrap();
 
-    let dir = std::env::temp_dir().join(format!("ddc_guid_rt_{schema:?}_{}_{:?}", std::process::id(), std::thread::current().id()));
+    let dir = std::env::temp_dir().join(format!(
+        "ddc_guid_rt_{schema:?}_{}_{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
     std::fs::create_dir_all(&dir).unwrap();
     let ddc = dir.join("p.ddc");
     m.snapshot_to(&ddc).unwrap();
@@ -219,7 +238,10 @@ fn chain(schema: IfcSchema) {
         .filter(|(_, c)| is_product(c))
         .filter(|(g, c)| got.get(*g) != Some(*c))
         .collect();
-    assert!(missing.is_empty(), "{schema:?}: GlobalIds lost: {missing:?}");
+    assert!(
+        missing.is_empty(),
+        "{schema:?}: GlobalIds lost: {missing:?}"
+    );
     assert_eq!(got_project, want_project, "{schema:?}: project GlobalId");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -239,6 +261,9 @@ fn global_ids_survive_stair_flights() {
     // the fixture's stair is written with its flights, stringers and landings as aggregated parts
     let (text, _) = export_ifc_with(&source(), &opts(IfcSchema::Ifc4)).unwrap();
     let (all, _) = ids(&text);
-    assert!(all.values().any(|c| c == "IFCSTAIRFLIGHT"), "fixture has no stair flights");
+    assert!(
+        all.values().any(|c| c == "IFCSTAIRFLIGHT"),
+        "fixture has no stair flights"
+    );
     chain(IfcSchema::Ifc4);
 }

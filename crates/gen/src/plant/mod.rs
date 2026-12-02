@@ -309,13 +309,20 @@ pub fn rot(p: V3, r: u8) -> V3 {
 pub fn box_at(lo: V3, hi: V3, r: u8, at: V3) -> (V3, V3) {
     let a = rot(lo, r) + at;
     let b = rot(hi, r) + at;
-    (v3(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z)), v3(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z)))
+    (
+        v3(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z)),
+        v3(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z)),
+    )
 }
 
 impl Equip {
     /// Family name: what the unit is, then its tag, so a schedule or a search finds it by kind.
     pub fn family_name(&self) -> String {
-        format!("{}_{}", self.kind.name().replace([' ', '-'], "_"), self.tag.replace('-', "_"))
+        format!(
+            "{}_{}",
+            self.kind.name().replace([' ', '-'], "_"),
+            self.tag.replace('-', "_")
+        )
     }
     pub fn world(&self, p: V3) -> V3 {
         rot(p, self.rot) + self.at
@@ -325,7 +332,10 @@ impl Equip {
     }
     /// Body boxes in world coordinates.
     pub fn body(&self) -> Vec<(V3, V3)> {
-        self.boxes.iter().map(|&(lo, hi)| box_at(lo, hi, self.rot, self.at)).collect()
+        self.boxes
+            .iter()
+            .map(|&(lo, hi)| box_at(lo, hi, self.rot, self.at))
+            .collect()
     }
     /// Union of the local body boxes (a point at the origin for a unit without a body).
     pub fn extent(&self) -> (V3, V3) {
@@ -385,7 +395,9 @@ impl Line {
         format!("{}-{}-{}", self.dn, self.seq, self.spec.code())
     }
     pub fn all_ends(&self) -> Vec<End> {
-        std::iter::once(self.root).chain(self.ends.iter().copied()).collect()
+        std::iter::once(self.root)
+            .chain(self.ends.iter().copied())
+            .collect()
     }
     pub fn t_design(&self) -> f64 {
         self.t_op + rules::rule("plant.pipe.design_margin_t")
@@ -424,8 +436,12 @@ pub fn design(brief: &J) -> Result<Plant, String> {
     let b = Brief::parse(brief)?;
     let mut rs = RuleSet::new();
     if let Some(p) = brief.get("rules") {
-        rs.apply_patch(Layer::Brief, p)
-            .map_err(|e| e.iter().map(|x| x.to_string()).collect::<Vec<_>>().join("; "))?;
+        rs.apply_patch(Layer::Brief, p).map_err(|e| {
+            e.iter()
+                .map(|x| x.to_string())
+                .collect::<Vec<_>>()
+                .join("; ")
+        })?;
     }
     let mut plant = rules::scoped(&rs, || build(b))?;
     for y in &mut plant.why {
@@ -448,7 +464,12 @@ fn build(brief: Brief) -> Result<Plant, String> {
     let gap = rules::rule("plant.bund.margin");
     for i in layout::bunded(&t) {
         let c = &mut t.eqs[i].clear;
-        (c.front, c.back, c.left, c.right) = (c.front.max(gap), c.back.max(gap), c.left.max(gap), c.right.max(gap));
+        (c.front, c.back, c.left, c.right) = (
+            c.front.max(gap),
+            c.back.max(gap),
+            c.left.max(gap),
+            c.right.max(gap),
+        );
     }
     let lay = layout::place(&mut t)?;
     let piping = route::route(&mut t, &lay);
@@ -521,6 +542,9 @@ impl Plant {
 
     /// Family text of every unit, by tag.
     pub fn families(&self) -> Vec<(String, String)> {
-        self.equipment.iter().map(|e| (e.tag.clone(), e.family.clone())).collect()
+        self.equipment
+            .iter()
+            .map(|e| (e.tag.clone(), e.family.clone()))
+            .collect()
     }
 }

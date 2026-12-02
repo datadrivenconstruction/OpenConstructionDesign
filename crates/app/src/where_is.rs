@@ -14,15 +14,59 @@ use std::cell::RefCell;
 
 /// Commands with a vocabulary of other names (`whereis.<id>` in every language).
 pub const VOCAB: &[&str] = &[
-    "arch.floor", "arch.component", "arch.refplane", "arch.room", "arch.zone", "arch.opening",
-    "arch.curtain_wall", "arch.shaft", "arch.section", "str.rebar", "str.footing", "mep.duct",
-    "mep.pipe", "mep.tray", "mod.group", "mod.isolate", "mod.match", "mod.offset", "mod.trim",
-    "mod.array", "mod.measure", "mod.align", "mod.pin", "mod.select_similar", "mod.change_type",
-    "mgr.object_styles", "mgr.materials", "mgr.params", "mgr.purge", "mgr.coords", "mgr.links",
-    "mgr.import_cad", "mgr.import_pdf", "mgr.phases", "mgr.units", "mgr.snaps", "mgr.workplane",
-    "mgr.keymap", "data.table", "data.export_xlsx", "data.export_ifc", "data.clash",
-    "data.check", "data.compare", "data.classify", "ann.dim", "ann.tag", "ann.text",
-    "ann.cloud", "ann.region", "ann.detail_line", "ann.spot_elev", "app.history",
+    "arch.floor",
+    "arch.component",
+    "arch.refplane",
+    "arch.room",
+    "arch.zone",
+    "arch.opening",
+    "arch.curtain_wall",
+    "arch.shaft",
+    "arch.section",
+    "str.rebar",
+    "str.footing",
+    "mep.duct",
+    "mep.pipe",
+    "mep.tray",
+    "mod.group",
+    "mod.isolate",
+    "mod.match",
+    "mod.offset",
+    "mod.trim",
+    "mod.array",
+    "mod.measure",
+    "mod.align",
+    "mod.pin",
+    "mod.select_similar",
+    "mod.change_type",
+    "mgr.object_styles",
+    "mgr.materials",
+    "mgr.params",
+    "mgr.purge",
+    "mgr.coords",
+    "mgr.links",
+    "mgr.import_cad",
+    "mgr.import_pdf",
+    "mgr.phases",
+    "mgr.units",
+    "mgr.snaps",
+    "mgr.workplane",
+    "mgr.keymap",
+    "data.table",
+    "data.export_xlsx",
+    "data.export_ifc",
+    "data.clash",
+    "data.check",
+    "data.compare",
+    "data.classify",
+    "ann.dim",
+    "ann.tag",
+    "ann.text",
+    "ann.cloud",
+    "ann.region",
+    "ann.detail_line",
+    "ann.spot_elev",
+    "app.history",
 ];
 /// Hits shown at most.
 const MAX_HITS: usize = 12;
@@ -55,7 +99,10 @@ fn terms(cat: &Catalog, lang: Lang, id: &str) -> Vec<String> {
     if v == k {
         return vec![];
     }
-    v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
+    v.split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
 }
 
 /// Commands matching `q`, best first: names in both languages, then the vocabulary.
@@ -70,7 +117,11 @@ pub fn find<'a>(reg: &'a Registry, cat: &Catalog, q: &str) -> Vec<&'a Command> {
         .filter(|c| c.alias.is_none())
         .filter_map(|c| {
             let key = c.label_key();
-            let names = [cat.t(&key), cat.t_in(Lang::En, &key), cat.t_in(Lang::Ru, &key)];
+            let names = [
+                cat.t(&key),
+                cat.t_in(Lang::En, &key),
+                cat.t_in(Lang::Ru, &key),
+            ];
             let names: Vec<&str> = names.iter().map(String::as_str).collect();
             let mut words = terms(cat, Lang::En, &c.id);
             words.extend(terms(cat, Lang::Ru, &c.id));
@@ -207,7 +258,13 @@ fn run(_: &mut EditorApp) {
 }
 
 pub fn open_for_layout(query: &str) {
-    WIN.with(|w| *w.borrow_mut() = Win { open: true, query: query.into(), ..Win::default() });
+    WIN.with(|w| {
+        *w.borrow_mut() = Win {
+            open: true,
+            query: query.into(),
+            ..Win::default()
+        }
+    });
 }
 
 /// Called every frame.
@@ -217,10 +274,14 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     if w.open {
         let mut open = true;
         let mut act = None;
-        kit::Dialog::new("where_is", a.sh.cat.t("cmd.app.where_is"), kit::DialogSize::Tool)
-            .open(&mut open)
-            .scroll_body()
-            .show(ctx, |ui| act = body(ui, &mut w, &a.sh.reg, &a.sh.cat));
+        kit::Dialog::new(
+            "where_is",
+            a.sh.cat.t("cmd.app.where_is"),
+            kit::DialogSize::Tool,
+        )
+        .open(&mut open)
+        .scroll_body()
+        .show(ctx, |ui| act = body(ui, &mut w, &a.sh.reg, &a.sh.cat));
         if let Some(x) = act {
             let now = ctx.input(|i| i.time);
             if apply(a, &mut w, x, now) {
@@ -241,7 +302,10 @@ mod tests {
     use super::*;
 
     fn first(reg: &Registry, cat: &Catalog, q: &str) -> String {
-        find(reg, cat, q).first().map(|c| c.id.clone()).unwrap_or_default()
+        find(reg, cat, q)
+            .first()
+            .map(|c| c.id.clone())
+            .unwrap_or_default()
     }
 
     #[test]
@@ -302,8 +366,16 @@ mod tests {
                 assert!(!terms(&cat, lang, id).is_empty(), "{lang:?} {id}");
             }
             for k in [
-                "where.lead", "where.search", "where.empty", "where.examples", "where.nothing",
-                "where.path", "where.context", "where.app", "where.keys", "where.show",
+                "where.lead",
+                "where.search",
+                "where.empty",
+                "where.examples",
+                "where.nothing",
+                "where.path",
+                "where.context",
+                "where.app",
+                "where.keys",
+                "where.show",
                 "where.run",
             ] {
                 assert_ne!(cat.t(k), k, "{lang:?} {k}");

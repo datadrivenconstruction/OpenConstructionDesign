@@ -87,7 +87,8 @@ const DW_RULE_KIND_W: f32 = 88.0;
 
 /// Extensions of the "Import" window.
 pub const IMPORT_EXT: [&str; 14] = [
-    "ifc", "ifczip", "dxf", "dwg", "pdf", "rvt", "rfa", "xlsx", "glb", "gltf", "step", "stp", "stl", "obj",
+    "ifc", "ifczip", "dxf", "dwg", "pdf", "rvt", "rfa", "xlsx", "glb", "gltf", "step", "stp",
+    "stl", "obj",
 ];
 
 impl EditorApp {
@@ -431,7 +432,12 @@ impl EditorApp {
                     form.origin = Origin::ALL[sel];
                 }
             });
-            widgets::checkbox(ui, &th, &mut form.near_origin, &crate::tr("dlg.dw.near_origin", &[]));
+            widgets::checkbox(
+                ui,
+                &th,
+                &mut form.near_origin,
+                &crate::tr("dlg.dw.near_origin", &[]),
+            );
             let has_pdf = form
                 .files
                 .iter()
@@ -563,8 +569,9 @@ impl EditorApp {
             let k = ds.sel;
             let d = &mut ds.list[k];
             ui.horizontal(|ui| {
-                changed |= widgets::checkbox(ui, &th, &mut d.visible, &crate::tr("dlg.dw.show", &[]))
-                    .changed();
+                changed |=
+                    widgets::checkbox(ui, &th, &mut d.visible, &crate::tr("dlg.dw.show", &[]))
+                        .changed();
                 changed |=
                     widgets::checkbox(ui, &th, &mut d.halftone, &crate::tr("dlg.dw.halftone", &[]))
                         .changed();
@@ -573,11 +580,20 @@ impl EditorApp {
                 }
             });
             ui.horizontal(|ui| {
-                ui.label(RichText::new(crate::tr("dlg.dw.level", &[])).color(th.sem().text_secondary));
+                ui.label(
+                    RichText::new(crate::tr("dlg.dw.level", &[])).color(th.sem().text_secondary),
+                );
                 let lv_names: Vec<&str> = levels.iter().map(|l| l.1.as_str()).collect();
                 let mut at = levels.iter().position(|l| l.0 == d.level).unwrap_or(0);
-                if widgets::dropdown(ui, &th, "dwg_dlv", &mut at, &lv_names, Some(DW_OPTION_W / 2.0))
-                    .changed()
+                if widgets::dropdown(
+                    ui,
+                    &th,
+                    "dwg_dlv",
+                    &mut at,
+                    &lv_names,
+                    Some(DW_OPTION_W / 2.0),
+                )
+                .changed()
                 {
                     d.level = levels[at].0;
                     changed = true;
@@ -615,8 +631,13 @@ impl EditorApp {
                     status = Some(ds.apply_xf(true, copy));
                 }
             });
-            if widgets::checkbox(ui, &th, &mut ds.pick_mode, &crate::tr("dlg.dw.pick_mode", &[]))
-                .changed()
+            if widgets::checkbox(
+                ui,
+                &th,
+                &mut ds.pick_mode,
+                &crate::tr("dlg.dw.pick_mode", &[]),
+            )
+            .changed()
             {
                 if ds.pick_mode {
                     ds.edit.draw = None;
@@ -670,8 +691,15 @@ impl EditorApp {
                     let sides: Vec<String> = Side::ALL.iter().map(|s| s.label()).collect();
                     let sides: Vec<&str> = sides.iter().map(String::as_str).collect();
                     let mut at = Side::ALL.iter().position(|s| *s == tr.side).unwrap_or(0);
-                    if widgets::dropdown(ui, &th, "dwg_side", &mut at, &sides, Some(DW_OPTION_W / 2.0))
-                        .changed()
+                    if widgets::dropdown(
+                        ui,
+                        &th,
+                        "dwg_side",
+                        &mut at,
+                        &sides,
+                        Some(DW_OPTION_W / 2.0),
+                    )
+                    .changed()
                     {
                         tr.side = Side::ALL[at];
                     }
@@ -766,7 +794,11 @@ impl EditorApp {
             ui.label(crate::tr("dlg.dw.recog_of", &[("name", &d.name)]));
             let kth = theme::of(ui.ctx());
             let again = ds.recog.is_some();
-            let run_key = if again { "dlg.dw.recog_again" } else { "dlg.dw.recog" };
+            let run_key = if again {
+                "dlg.dw.recog_again"
+            } else {
+                "dlg.dw.recog"
+            };
             let run_text = crate::tr(run_key, &[]);
             let run_btn = if again {
                 Button::secondary(&run_text)
@@ -794,7 +826,8 @@ impl EditorApp {
                         ui.set_min_height(kth.d().row);
                         let mut full = on == all;
                         let mixed = on > 0 && on < all;
-                        if widgets::checkbox_mixed(ui, &kth, &mut full, mixed, &c.label()).changed() {
+                        if widgets::checkbox_mixed(ui, &kth, &mut full, mixed, &c.label()).changed()
+                        {
                             rc.set_class(c, full);
                         }
                         let tools = 2.0 * (kth.d().control + 4.0) + ui.spacing().item_spacing.x;
@@ -814,13 +847,23 @@ impl EditorApp {
                                 ui.label(RichText::new(txt).color(ink))
                             },
                         );
-                        if widgets::glyph_button(ui, "check", true, &crate::tr("drawing_kit.accept_class", &[]))
-                            .clicked()
+                        if widgets::glyph_button(
+                            ui,
+                            "check",
+                            true,
+                            &crate::tr("drawing_kit.accept_class", &[]),
+                        )
+                        .clicked()
                         {
                             rc.set_class(c, true);
                         }
-                        if widgets::glyph_button(ui, "close", true, &crate::tr("drawing_kit.reject_class", &[]))
-                            .clicked()
+                        if widgets::glyph_button(
+                            ui,
+                            "close",
+                            true,
+                            &crate::tr("drawing_kit.reject_class", &[]),
+                        )
+                        .clicked()
                         {
                             rc.set_class(c, false);
                         }
@@ -949,8 +992,15 @@ impl EditorApp {
                             .width(DW_RULE_TEXT_W)
                             .show(ui, &kth);
                         let mut sel = kinds.iter().position(|x| *x == r.kind).unwrap_or(0);
-                        if widgets::dropdown(ui, &kth, ("dwg_rk", k), &mut sel, &kind_names, Some(DW_RULE_KIND_W))
-                            .changed()
+                        if widgets::dropdown(
+                            ui,
+                            &kth,
+                            ("dwg_rk", k),
+                            &mut sel,
+                            &kind_names,
+                            Some(DW_RULE_KIND_W),
+                        )
+                        .changed()
                         {
                             r.kind = kinds[sel];
                         }
@@ -973,7 +1023,14 @@ impl EditorApp {
                         if w != shown {
                             r.width = (w > 0.0).then_some(w / 1000.0);
                         }
-                        if widgets::glyph_button(ui, "delete", true, &crate::tr("rebar_list.remove", &[])).clicked() {
+                        if widgets::glyph_button(
+                            ui,
+                            "delete",
+                            true,
+                            &crate::tr("rebar_list.remove", &[]),
+                        )
+                        .clicked()
+                        {
                             del = Some(k);
                         }
                         ui.end_row();
@@ -983,7 +1040,11 @@ impl EditorApp {
                     ds.rules.0.remove(k);
                 }
                 ui.horizontal(|ui| {
-                    if Button::secondary(&crate::tr("dlg.dw.add", &[])).small().show(ui, &kth).clicked() {
+                    if Button::secondary(&crate::tr("dlg.dw.add", &[]))
+                        .small()
+                        .show(ui, &kth)
+                        .clicked()
+                    {
                         ds.rules.0.insert(
                             0,
                             BlockRule {
@@ -1022,7 +1083,9 @@ impl EditorApp {
         });
         if save {
             match self.plan.drawings.save_rules() {
-                Ok(()) => self.ed.say(Severity::Info, crate::tr("dlg.dw.rules_saved", &[])),
+                Ok(()) => self
+                    .ed
+                    .say(Severity::Info, crate::tr("dlg.dw.rules_saved", &[])),
                 Err(e) => self.ed.say(
                     Severity::Error,
                     crate::tr("dlg.dw.rules_failed", &[("e", &e.to_string())]),
@@ -1156,7 +1219,10 @@ pub fn demo(app: &mut EditorApp, stage: &str) -> Result<(), String> {
         Origin::AsIs,
         v2(0.0, 0.0),
     );
-    let l1 = app.ed.add_level("\u{42d}\u{442}\u{430}\u{436} 2", 3.0).ok_or("\u{443}\u{440}\u{43e}\u{432}\u{435}\u{43d}\u{44c}")?;
+    let l1 = app
+        .ed
+        .add_level("\u{42d}\u{442}\u{430}\u{436} 2", 3.0)
+        .ok_or("\u{443}\u{440}\u{43e}\u{432}\u{435}\u{43d}\u{44c}")?;
     let ds = &mut app.plan.drawings;
     ds.add(
         &fixture::sample_plan(1),
@@ -1264,8 +1330,14 @@ mod tests {
     fn new_level_names_do_not_repeat() {
         let fx = crate::app2_fx::fx;
         let names = [fx("level_floor1"), fx("level_floor3"), fx("level_floor2")];
-        assert_eq!(unique_level_name(names.iter().map(|s| s.as_str()), 3), fx("level_floor4"));
-        assert_eq!(unique_level_name(names.iter().map(|s| s.as_str()), 1), fx("level_floor4"));
+        assert_eq!(
+            unique_level_name(names.iter().map(|s| s.as_str()), 3),
+            fx("level_floor4")
+        );
+        assert_eq!(
+            unique_level_name(names.iter().map(|s| s.as_str()), 1),
+            fx("level_floor4")
+        );
         let other = [fx("level_level1")];
         assert_eq!(
             unique_level_name(other.iter().map(|s| s.as_str()), 2),
@@ -1323,19 +1395,30 @@ mod tests {
             "radio_value",
             "ui.add(egui::",
         ] {
-            assert!(!prod.contains(raw), "raw widget {raw} in the drawing windows");
+            assert!(
+                !prod.contains(raw),
+                "raw widget {raw} in the drawing windows"
+            );
         }
     }
 
     #[test]
     fn rule_width_field_reads_by_the_ui_decimal_mark() {
         // the rules grid field is a kit NumberField in mm: same parser as every number field
-        for (ru, txt) in [(false, "1,250"), (true, "1 250"), (true, "1250,0"), (false, "1250.0")] {
+        for (ru, txt) in [
+            (false, "1,250"),
+            (true, "1 250"),
+            (true, "1250,0"),
+            (false, "1250.0"),
+        ] {
             let nf = super::super::drawing_kit::number_format(ru);
             let v = widgets::field::parse_number(txt, nf);
             assert_eq!(v, Some(1250.0), "{txt} ru={ru}");
         }
-        assert_eq!(widgets::field::parse_number("1,25", super::super::drawing_kit::number_format(false)), None);
+        assert_eq!(
+            widgets::field::parse_number("1,25", super::super::drawing_kit::number_format(false)),
+            None
+        );
     }
 
     #[test]

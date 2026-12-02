@@ -11,7 +11,7 @@ use std::sync::Arc;
 use ddc_io::xlsx;
 
 use super::super::xlsx_export_verify::{gate, is_refusal, BEFORE_READ};
-use super::{export_sync, run, ApplyTail, XlsxJob, JobOpts, Outcome};
+use super::{export_sync, run, ApplyTail, JobOpts, Outcome, XlsxJob};
 use crate::editor::Editor;
 
 fn file_editor(tag: &str) -> (Editor, PathBuf) {
@@ -39,21 +39,40 @@ fn first_book(tag: &str) -> (Editor, PathBuf, PathBuf) {
     let (mut ed, dir) = file_editor(tag);
     ed.model.add_level("L2", 3.0).unwrap();
     let book = dir.join("b.xlsx");
-    assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+    assert!(matches!(
+        export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+        Outcome::Done
+    ));
     (ed, dir, book)
 }
 
 fn unreadable_next() {
-    BEFORE_READ.with(|b| *b.borrow_mut() = Some(Box::new(|p: &Path| std::fs::write(p, b"not a workbook").unwrap())));
+    BEFORE_READ.with(|b| {
+        *b.borrow_mut() = Some(Box::new(|p: &Path| {
+            std::fs::write(p, b"not a workbook").unwrap()
+        }))
+    });
 }
 
 fn run_with(ed: &Editor, book: &Path, cancel: &Arc<AtomicBool>, opts: &JobOpts) -> Outcome {
     let (s, p) = (Arc::new(AtomicU8::new(0)), Arc::new(AtomicU32::new(0)));
-    run(&ed.model, book, xlsx::Units::Metric, "en", cancel, &s, &p, opts)
+    run(
+        &ed.model,
+        book,
+        xlsx::Units::Metric,
+        "en",
+        cancel,
+        &s,
+        &p,
+        opts,
+    )
 }
 
 fn apply_opts() -> JobOpts {
-    JobOpts { apply: Some(ApplyTail::default()), ..Default::default() }
+    JobOpts {
+        apply: Some(ApplyTail::default()),
+        ..Default::default()
+    }
 }
 
 #[test]
@@ -62,10 +81,16 @@ fn failed_check_after_apply_leaves_no_extra_file() {
     let before = std::fs::read(&book).unwrap();
     unreadable_next();
     let out = run_with(&ed, &book, &Arc::new(AtomicBool::new(false)), &apply_opts());
-    let Outcome::Failed(e) = out else { panic!("a refused book must fail, not become a copy") };
+    let Outcome::Failed(e) = out else {
+        panic!("a refused book must fail, not become a copy")
+    };
     assert!(is_refusal(&e), "{e}");
     assert_eq!(std::fs::read(&book).unwrap(), before, "original untouched");
-    assert_eq!(book_files(&dir), names(&["b.xlsx"]), "nothing new beside the book");
+    assert_eq!(
+        book_files(&dir),
+        names(&["b.xlsx"]),
+        "nothing new beside the book"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -74,7 +99,12 @@ fn failed_check_on_plain_export_leaves_no_extra_file() {
     let (ed, dir, book) = first_book("plain_fail");
     let before = std::fs::read(&book).unwrap();
     unreadable_next();
-    let out = run_with(&ed, &book, &Arc::new(AtomicBool::new(false)), &JobOpts::default());
+    let out = run_with(
+        &ed,
+        &book,
+        &Arc::new(AtomicBool::new(false)),
+        &JobOpts::default(),
+    );
     assert!(matches!(out, Outcome::Failed(ref e) if is_refusal(e)));
     assert_eq!(std::fs::read(&book).unwrap(), before);
     assert_eq!(book_files(&dir), names(&["b.xlsx"]));
@@ -85,7 +115,8 @@ fn failed_check_on_plain_export_leaves_no_extra_file() {
 fn failed_check_message_has_both_languages() {
     let (ed, dir, book) = first_book("msg");
     unreadable_next();
-    let Outcome::Failed(e) = run_with(&ed, &book, &Arc::new(AtomicBool::new(false)), &apply_opts()) else {
+    let Outcome::Failed(e) = run_with(&ed, &book, &Arc::new(AtomicBool::new(false)), &apply_opts())
+    else {
         panic!("must fail");
     };
     let en = crate::xl_text::tr(&e, crate::xl_text::Lang::En);
@@ -97,17 +128,31 @@ fn failed_check_message_has_both_languages() {
 #[test]
 fn cancel_during_check_writes_nothing() {
     for apply in [false, true] {
-        let (ed, dir, book) = first_book(if apply { "cancel_apply" } else { "cancel_plain" });
+        let (ed, dir, book) = first_book(if apply {
+            "cancel_apply"
+        } else {
+            "cancel_plain"
+        });
         let before = std::fs::read(&book).unwrap();
         let cancel = Arc::new(AtomicBool::new(false));
         let c = cancel.clone();
         // the stop comes once the written file is about to be read back
-        BEFORE_READ.with(|b| *b.borrow_mut() = Some(Box::new(move |_: &Path| c.store(true, Ordering::Relaxed))));
-        let opts = if apply { apply_opts() } else { JobOpts::default() };
+        BEFORE_READ.with(|b| {
+            *b.borrow_mut() = Some(Box::new(move |_: &Path| c.store(true, Ordering::Relaxed)))
+        });
+        let opts = if apply {
+            apply_opts()
+        } else {
+            JobOpts::default()
+        };
         let out = run_with(&ed, &book, &cancel, &opts);
         assert!(matches!(out, Outcome::Cancelled), "apply={apply}");
         assert_eq!(std::fs::read(&book).unwrap(), before, "original intact");
-        assert_eq!(book_files(&dir), names(&["b.xlsx"]), "part file removed, no copy");
+        assert_eq!(
+            book_files(&dir),
+            names(&["b.xlsx"]),
+            "part file removed, no copy"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
@@ -118,8 +163,13 @@ fn cancel_during_check_of_a_first_export_leaves_no_book() {
     let book = dir.join("b.xlsx");
     let cancel = Arc::new(AtomicBool::new(false));
     let c = cancel.clone();
-    BEFORE_READ.with(|b| *b.borrow_mut() = Some(Box::new(move |_: &Path| c.store(true, Ordering::Relaxed))));
-    assert!(matches!(run_with(&ed, &book, &cancel, &JobOpts::default()), Outcome::Cancelled));
+    BEFORE_READ.with(|b| {
+        *b.borrow_mut() = Some(Box::new(move |_: &Path| c.store(true, Ordering::Relaxed)))
+    });
+    assert!(matches!(
+        run_with(&ed, &book, &cancel, &JobOpts::default()),
+        Outcome::Cancelled
+    ));
     assert!(book_files(&dir).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -130,7 +180,11 @@ fn clean_check_replaces_the_book_and_leaves_nothing() {
         let (mut ed, dir, book) = first_book(if apply { "ok_apply" } else { "ok_plain" });
         let before = std::fs::read(&book).unwrap();
         ed.model.add_level("L3", 6.0).unwrap();
-        let opts = if apply { apply_opts() } else { JobOpts::default() };
+        let opts = if apply {
+            apply_opts()
+        } else {
+            JobOpts::default()
+        };
         let out = run_with(&ed, &book, &Arc::new(AtomicBool::new(false)), &opts);
         assert!(matches!(out, Outcome::Done), "apply={apply}");
         assert_ne!(std::fs::read(&book).unwrap(), before, "book replaced");
@@ -151,7 +205,10 @@ fn refusal_texts_are_told_from_other_failures() {
 
 #[test]
 fn check_progress_never_goes_back_and_stays_in_its_range() {
-    let (cancel, p) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicU32::new(1.0f32.to_bits())));
+    let (cancel, p) = (
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicU32::new(1.0f32.to_bits())),
+    );
     let hook = gate(&cancel, &p);
     let mut last = 1.0f32;
     for f in [0.0f32, 0.3, 0.9, 0.1, 0.5, 2.0, -1.0] {
@@ -168,7 +225,9 @@ fn check_progress_never_goes_back_and_stays_in_its_range() {
 fn job_progress_is_monotonic_and_ends_done() {
     let (mut ed, dir) = file_editor("progress");
     for i in 0..40 {
-        ed.model.add_level(&format!("Lv{i}"), 3.0 * f64::from(i)).unwrap();
+        ed.model
+            .add_level(&format!("Lv{i}"), 3.0 * f64::from(i))
+            .unwrap();
     }
     let book = dir.join("b.xlsx");
     let db = ed.model.db_path().expect("file model");

@@ -105,13 +105,28 @@ fn outward(bearing_deg: f64) -> [f64; 2] {
 pub enum Pose {
     /// What the window shows; only the window knows it.
     Current,
-    Plan { level: i64, rect: Option<[f64; 4]> },
-    Section { view_def: i64 },
-    Compass { side: Side8, eye_h: Option<f64> },
-    Iso { az_deg: f64 },
+    Plan {
+        level: i64,
+        rect: Option<[f64; 4]>,
+    },
+    Section {
+        view_def: i64,
+    },
+    Compass {
+        side: Side8,
+        eye_h: Option<f64>,
+    },
+    Iso {
+        az_deg: f64,
+    },
     Top,
-    RoomInterior { room: i64, cut: f64 },
-    Exploded { gap_m: f64 },
+    RoomInterior {
+        room: i64,
+        cut: f64,
+    },
+    Exploded {
+        gap_m: f64,
+    },
 }
 
 /// A refusal the agent can act on: a stable code, what was wrong, how to put it right.
@@ -216,7 +231,9 @@ fn sql_rows<T>(
     let Ok(mut st) = ed.model.sql().prepare(sql) else {
         return vec![];
     };
-    let rows = st.query_map([], f).and_then(|it| it.collect::<Result<Vec<T>, _>>());
+    let rows = st
+        .query_map([], f)
+        .and_then(|it| it.collect::<Result<Vec<T>, _>>());
     rows.unwrap_or_default()
 }
 
@@ -317,7 +334,20 @@ pub fn facts_of(ed: &Editor) -> Facts {
         });
     }
 
-    type O = (i64, i64, String, f64, f64, f64, f64, f64, f64, f64, f64, f64);
+    type O = (
+        i64,
+        i64,
+        String,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+    );
     let openings: Vec<O> = sql_rows(
         ed,
         "SELECT o.id, w.level, o.kind, o.along, o.width, o.sill, o.height, w.ax, w.ay, w.bx, w.by,
@@ -501,7 +531,10 @@ fn num_of(a: &J, k: &str) -> Result<Option<f64>, Refusal> {
 }
 
 fn level_list(f: &Facts) -> Vec<(i64, String, f64)> {
-    f.levels.iter().map(|l| (l.id, l.name.clone(), l.elev)).collect()
+    f.levels
+        .iter()
+        .map(|l| (l.id, l.name.clone(), l.elev))
+        .collect()
 }
 
 fn unknown(what: &str, name: &str, known: String) -> Refusal {
@@ -520,7 +553,11 @@ pub fn parse_pose(a: &J, f: &Facts) -> Result<Pose, Refusal> {
     const KEYS: [&str; 8] = [
         "plan", "section", "compass", "iso", "top", "room", "exploded", "current",
     ];
-    let given: Vec<&str> = KEYS.iter().copied().filter(|k| o.contains_key(*k)).collect();
+    let given: Vec<&str> = KEYS
+        .iter()
+        .copied()
+        .filter(|k| o.contains_key(*k))
+        .collect();
     let extra: Vec<&String> = o
         .keys()
         .filter(|k| !KEYS.contains(&k.as_str()) && !["rect", "eye_h", "cut"].contains(&k.as_str()))
@@ -531,7 +568,11 @@ pub fn parse_pose(a: &J, f: &Facts) -> Result<Pose, Refusal> {
     let key = match given.as_slice() {
         [] => return Ok(Pose::Current),
         [k] => *k,
-        _ => return Err(bad("more than one of plan, section, compass, iso, top, room, exploded")),
+        _ => {
+            return Err(bad(
+                "more than one of plan, section, compass, iso, top, room, exploded",
+            ))
+        }
     };
     let only = |allowed: &[&str]| -> Result<(), Refusal> {
         for k in ["rect", "eye_h", "cut"] {
@@ -549,7 +590,11 @@ pub fn parse_pose(a: &J, f: &Facts) -> Result<Pose, Refusal> {
         "plan" => {
             only(&["rect"])?;
             let level = resolve_level(&a["plan"], &level_list(f)).map_err(|e| {
-                Refusal::new("unknown_target", e, "use a level id or full level name from list_levels")
+                Refusal::new(
+                    "unknown_target",
+                    e,
+                    "use a level id or full level name from list_levels",
+                )
             })?;
             let rect = match &a["rect"] {
                 J::Null => None,
@@ -573,8 +618,13 @@ pub fn parse_pose(a: &J, f: &Facts) -> Result<Pose, Refusal> {
         "section" => {
             only(&[])?;
             let hit = match &a["section"] {
-                J::Number(n) => n.as_i64().and_then(|id| f.views.iter().find(|v| v.id == id)),
-                J::String(s) => f.views.iter().find(|v| v.name.eq_ignore_ascii_case(s.trim())),
+                J::Number(n) => n
+                    .as_i64()
+                    .and_then(|id| f.views.iter().find(|v| v.id == id)),
+                J::String(s) => f
+                    .views
+                    .iter()
+                    .find(|v| v.name.eq_ignore_ascii_case(s.trim())),
                 _ => return Err(bad("section must be a view id or name")),
             };
             match hit {
@@ -609,7 +659,9 @@ pub fn parse_pose(a: &J, f: &Facts) -> Result<Pose, Refusal> {
                 .as_f64()
                 .filter(|x| x.is_finite())
                 .ok_or_else(|| bad("iso must be the azimuth in degrees"))?;
-            Ok(Pose::Iso { az_deg: az.rem_euclid(360.0) })
+            Ok(Pose::Iso {
+                az_deg: az.rem_euclid(360.0),
+            })
         }
         "top" => {
             only(&[])?;
@@ -621,7 +673,9 @@ pub fn parse_pose(a: &J, f: &Facts) -> Result<Pose, Refusal> {
         "room" => {
             only(&["cut"])?;
             let hit = match &a["room"] {
-                J::Number(n) => n.as_i64().and_then(|id| f.rooms.iter().find(|r| r.id == id)),
+                J::Number(n) => n
+                    .as_i64()
+                    .and_then(|id| f.rooms.iter().find(|r| r.id == id)),
                 J::String(s) => {
                     let s = s.trim();
                     let by_ref = s.strip_prefix("room:").and_then(|n| n.parse::<i64>().ok());
@@ -699,25 +753,57 @@ fn half_tan(fov_deg: f64) -> f64 {
 
 /// Row-major 4x4: world `[x, y, z, 1]` to `[px·w, py·w, depth, w]`; pixels from the top left.
 /// Orthographic: `w = 1`; perspective: `w` is the depth along the view axis.
-fn matrix(ortho: bool, (w, h): (u32, u32), eye: V3, target: V3, up: V3, fov_deg: f64, ppm: f64) -> [f64; 16] {
+fn matrix(
+    ortho: bool,
+    (w, h): (u32, u32),
+    eye: V3,
+    target: V3,
+    up: V3,
+    fov_deg: f64,
+    ppm: f64,
+) -> [f64; 16] {
     let (r, u, f) = axes(eye, target, up);
     let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
     if ortho {
         let (rt, ut) = (dot(r, target), dot(u, target));
         return [
-            r[0] * ppm, r[1] * ppm, r[2] * ppm, cx - ppm * rt,
-            -u[0] * ppm, -u[1] * ppm, -u[2] * ppm, cy + ppm * ut,
-            f[0], f[1], f[2], -dot(f, eye),
-            0.0, 0.0, 0.0, 1.0,
+            r[0] * ppm,
+            r[1] * ppm,
+            r[2] * ppm,
+            cx - ppm * rt,
+            -u[0] * ppm,
+            -u[1] * ppm,
+            -u[2] * ppm,
+            cy + ppm * ut,
+            f[0],
+            f[1],
+            f[2],
+            -dot(f, eye),
+            0.0,
+            0.0,
+            0.0,
+            1.0,
         ];
     }
     let fpx = cy / half_tan(fov_deg);
     let (re, ue, fe) = (dot(r, eye), dot(u, eye), dot(f, eye));
     [
-        cx * f[0] + fpx * r[0], cx * f[1] + fpx * r[1], cx * f[2] + fpx * r[2], -cx * fe - fpx * re,
-        cy * f[0] - fpx * u[0], cy * f[1] - fpx * u[1], cy * f[2] - fpx * u[2], -cy * fe + fpx * ue,
-        f[0], f[1], f[2], -fe,
-        f[0], f[1], f[2], -fe,
+        cx * f[0] + fpx * r[0],
+        cx * f[1] + fpx * r[1],
+        cx * f[2] + fpx * r[2],
+        -cx * fe - fpx * re,
+        cy * f[0] - fpx * u[0],
+        cy * f[1] - fpx * u[1],
+        cy * f[2] - fpx * u[2],
+        -cy * fe + fpx * ue,
+        f[0],
+        f[1],
+        f[2],
+        -fe,
+        f[0],
+        f[1],
+        f[2],
+        -fe,
     ]
 }
 
@@ -749,7 +835,8 @@ impl PoseResolved {
     /// Pixel, and depth along the view axis, of a world point; `None` behind the eye.
     pub fn project(&self, p: V3) -> Option<[f64; 3]> {
         let m = &self.world_to_px;
-        let row = |i: usize| m[i * 4] * p[0] + m[i * 4 + 1] * p[1] + m[i * 4 + 2] * p[2] + m[i * 4 + 3];
+        let row =
+            |i: usize| m[i * 4] * p[0] + m[i * 4 + 1] * p[1] + m[i * 4 + 2] * p[2] + m[i * 4 + 3];
         let w = row(3);
         if w <= 1e-9 {
             return None;
@@ -766,14 +853,23 @@ impl PoseResolved {
         let (r, u, f) = axes(self.eye, self.target, self.up);
         let (cx, cy) = (self.size.0 as f64 / 2.0, self.size.1 as f64 / 2.0);
         if self.ortho {
-            let base = add(self.target, mul(f, depth - dot(f, sub(self.target, self.eye))));
+            let base = add(
+                self.target,
+                mul(f, depth - dot(f, sub(self.target, self.eye))),
+            );
             return add(
                 base,
-                add(mul(r, (px - cx) / self.px_per_m), mul(u, (cy - py) / self.px_per_m)),
+                add(
+                    mul(r, (px - cx) / self.px_per_m),
+                    mul(u, (cy - py) / self.px_per_m),
+                ),
             );
         }
         let fpx = cy / half_tan(self.fov_deg);
-        let along = add(mul(r, (px - cx) * depth / fpx), mul(u, (cy - py) * depth / fpx));
+        let along = add(
+            mul(r, (px - cx) * depth / fpx),
+            mul(u, (cy - py) * depth / fpx),
+        );
         add(self.eye, add(along, mul(f, depth)))
     }
 
@@ -783,7 +879,12 @@ impl PoseResolved {
         let d = sub(self.eye, self.target);
         let dist = dot(d, d).sqrt();
         let back = norm(d);
-        (self.target, (-r[0]).atan2(r[1]), back[2].clamp(-1.0, 1.0).asin(), dist)
+        (
+            self.target,
+            (-r[0]).atan2(r[1]),
+            back[2].clamp(-1.0, 1.0).asin(),
+            dist,
+        )
     }
 
     pub fn to_json(&self) -> J {
@@ -901,7 +1002,11 @@ fn ortho_from(
     let o = outward(bearing_deg);
     let (cp, sp) = (pitch_deg.to_radians().cos(), pitch_deg.to_radians().sin());
     let back = [o[0] * cp, o[1] * cp, sp];
-    let c = [(b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0, (b[2] + b[5]) / 2.0];
+    let c = [
+        (b[0] + b[3]) / 2.0,
+        (b[1] + b[4]) / 2.0,
+        (b[2] + b[5]) / 2.0,
+    ];
     let up = [0.0, 0.0, 1.0];
     let (r, u, _) = axes(add(c, back), c, up);
     let (mut rx, mut uy) = ((f64::MAX, f64::MIN), (f64::MAX, f64::MIN));
@@ -933,10 +1038,30 @@ fn radius_from(b: [f64; 6], t: V3) -> f64 {
 
 /// The perspective pose of an orbit camera (target, yaw and pitch in radians, distance): the
 /// inverse of `PoseResolved::orbit`. `bounds` is what the frame is built around.
-pub fn from_orbit(size: (u32, u32), target: V3, yaw: f64, pitch: f64, dist: f64, bounds: [f64; 6]) -> PoseResolved {
-    let back = [pitch.cos() * yaw.cos(), pitch.cos() * yaw.sin(), pitch.sin()];
+pub fn from_orbit(
+    size: (u32, u32),
+    target: V3,
+    yaw: f64,
+    pitch: f64,
+    dist: f64,
+    bounds: [f64; 6],
+) -> PoseResolved {
+    let back = [
+        pitch.cos() * yaw.cos(),
+        pitch.cos() * yaw.sin(),
+        pitch.sin(),
+    ];
     let eye = add(target, mul(back, dist));
-    finish("orbit", false, size, eye, target, [0.0, 0.0, 1.0], 0.0, bounds)
+    finish(
+        "orbit",
+        false,
+        size,
+        eye,
+        target,
+        [0.0, 0.0, 1.0],
+        0.0,
+        bounds,
+    )
 }
 
 pub fn resolve(ed: &Editor, p: &Pose, size: (u32, u32)) -> Result<PoseResolved, Refusal> {
@@ -945,7 +1070,10 @@ pub fn resolve(ed: &Editor, p: &Pose, size: (u32, u32)) -> Result<PoseResolved, 
 
 pub fn resolve_in(f: &Facts, p: &Pose, size: (u32, u32)) -> Result<PoseResolved, Refusal> {
     let size = (size.0.clamp(16, 1280), size.1.clamp(16, 1280));
-    let need_bounds = || f.bounds.ok_or_else(|| empty_target("the model has no elements"));
+    let need_bounds = || {
+        f.bounds
+            .ok_or_else(|| empty_target("the model has no elements"))
+    };
     match p {
         Pose::Current => Err(Refusal::new(
             "current_unresolved",
@@ -953,15 +1081,24 @@ pub fn resolve_in(f: &Facts, p: &Pose, size: (u32, u32)) -> Result<PoseResolved,
             "ask for an explicit pose, for example {compass:\"SE\"} or {plan:<level>}",
         )),
         Pose::Plan { level, rect } => {
-            let l = f
-                .levels
-                .iter()
-                .find(|l| l.id == *level)
-                .ok_or_else(|| unknown("level", &level.to_string(), "a level from list_levels".into()))?;
-            let foot = rect
-                .or(l.foot)
-                .ok_or_else(|| empty_target(&format!("level {} has no elements; pass rect", l.name)))?;
-            let b = [foot[0], foot[1], l.elev, foot[2], foot[3], l.elev + l.height];
+            let l = f.levels.iter().find(|l| l.id == *level).ok_or_else(|| {
+                unknown(
+                    "level",
+                    &level.to_string(),
+                    "a level from list_levels".into(),
+                )
+            })?;
+            let foot = rect.or(l.foot).ok_or_else(|| {
+                empty_target(&format!("level {} has no elements; pass rect", l.name))
+            })?;
+            let b = [
+                foot[0],
+                foot[1],
+                l.elev,
+                foot[2],
+                foot[3],
+                l.elev + l.height,
+            ];
             let mut r = plan_view("plan", size, foot, l.elev, b);
             r.level = Some(l.id);
             Ok(r)
@@ -973,11 +1110,13 @@ pub fn resolve_in(f: &Facts, p: &Pose, size: (u32, u32)) -> Result<PoseResolved,
             Ok(r)
         }
         Pose::Section { view_def } => {
-            let v = f
-                .views
-                .iter()
-                .find(|v| v.id == *view_def)
-                .ok_or_else(|| unknown("section view", &view_def.to_string(), "a view from the project".into()))?;
+            let v = f.views.iter().find(|v| v.id == *view_def).ok_or_else(|| {
+                unknown(
+                    "section view",
+                    &view_def.to_string(),
+                    "a view from the project".into(),
+                )
+            })?;
             let b = need_bounds()?;
             let (dx, dy) = (v.b[0] - v.a[0], v.b[1] - v.a[1]);
             let len = dx.hypot(dy);
@@ -987,28 +1126,54 @@ pub fn resolve_in(f: &Facts, p: &Pose, size: (u32, u32)) -> Result<PoseResolved,
             // the view looks to the left of a -> b
             let n = [-dy / len, dx / len, 0.0];
             let zspan = (b[5] - b[2]).max(0.5);
-            let ppm = (size.0 as f64 / (len * (1.0 + MARGIN))).min(size.1 as f64 / (zspan * (1.0 + MARGIN)));
-            let c = [(v.a[0] + v.b[0]) / 2.0, (v.a[1] + v.b[1]) / 2.0, (b[2] + b[5]) / 2.0];
+            let ppm = (size.0 as f64 / (len * (1.0 + MARGIN)))
+                .min(size.1 as f64 / (zspan * (1.0 + MARGIN)));
+            let c = [
+                (v.a[0] + v.b[0]) / 2.0,
+                (v.a[1] + v.b[1]) / 2.0,
+                (b[2] + b[5]) / 2.0,
+            ];
             let eye = sub(c, mul(n, ortho_dist(size.1, ppm)));
             let (x0, x1) = (
-                v.a[0].min(v.b[0]).min(v.a[0] + n[0] * v.depth).min(v.b[0] + n[0] * v.depth),
-                v.a[0].max(v.b[0]).max(v.a[0] + n[0] * v.depth).max(v.b[0] + n[0] * v.depth),
+                v.a[0]
+                    .min(v.b[0])
+                    .min(v.a[0] + n[0] * v.depth)
+                    .min(v.b[0] + n[0] * v.depth),
+                v.a[0]
+                    .max(v.b[0])
+                    .max(v.a[0] + n[0] * v.depth)
+                    .max(v.b[0] + n[0] * v.depth),
             );
             let (y0, y1) = (
-                v.a[1].min(v.b[1]).min(v.a[1] + n[1] * v.depth).min(v.b[1] + n[1] * v.depth),
-                v.a[1].max(v.b[1]).max(v.a[1] + n[1] * v.depth).max(v.b[1] + n[1] * v.depth),
+                v.a[1]
+                    .min(v.b[1])
+                    .min(v.a[1] + n[1] * v.depth)
+                    .min(v.b[1] + n[1] * v.depth),
+                v.a[1]
+                    .max(v.b[1])
+                    .max(v.a[1] + n[1] * v.depth)
+                    .max(v.b[1] + n[1] * v.depth),
             );
             let mut r = finish("section", true, size, eye, c, [0.0, 0.0, 1.0], ppm, b);
             r.section_box = Some([x0, y0, b[2], x1, y1, b[5]]);
             // the view's own coordinates: distance along the line from a, and height
             let (w, h, s) = (size.0 as f64, size.1 as f64, len / 2.0);
-            r.region = Some([s - w / ppm / 2.0, c[2] - h / ppm / 2.0, s + w / ppm / 2.0, c[2] + h / ppm / 2.0]);
+            r.region = Some([
+                s - w / ppm / 2.0,
+                c[2] - h / ppm / 2.0,
+                s + w / ppm / 2.0,
+                c[2] + h / ppm / 2.0,
+            ]);
             Ok(r)
         }
         Pose::Compass { side, eye_h } => {
             let b = need_bounds()?;
             let o = outward(side.bearing());
-            let c = [(b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0, (b[2] + b[5]) / 2.0];
+            let c = [
+                (b[0] + b[3]) / 2.0,
+                (b[1] + b[4]) / 2.0,
+                (b[2] + b[5]) / 2.0,
+            ];
             let (target, back) = match eye_h {
                 Some(h) => ([c[0], c[1], b[2] + h], [o[0], o[1], 0.0]),
                 None => {
@@ -1021,20 +1186,39 @@ pub fn resolve_in(f: &Facts, p: &Pose, size: (u32, u32)) -> Result<PoseResolved,
             };
             let dist = fit_dist(radius_from(b, target), size);
             let eye = add(target, mul(back, dist));
-            Ok(finish("compass", false, size, eye, target, [0.0, 0.0, 1.0], 0.0, b))
+            Ok(finish(
+                "compass",
+                false,
+                size,
+                eye,
+                target,
+                [0.0, 0.0, 1.0],
+                0.0,
+                b,
+            ))
         }
-        Pose::Iso { az_deg } => Ok(ortho_from("iso", size, need_bounds()?, *az_deg, ISO_PITCH_DEG)),
+        Pose::Iso { az_deg } => Ok(ortho_from(
+            "iso",
+            size,
+            need_bounds()?,
+            *az_deg,
+            ISO_PITCH_DEG,
+        )),
         Pose::RoomInterior { room, cut } => {
-            let r = f
-                .rooms
-                .iter()
-                .find(|r| r.id == *room)
-                .ok_or_else(|| unknown("room", &room.to_string(), "a room from query_elements".into()))?;
-            let l = f
-                .levels
-                .iter()
-                .find(|l| l.id == r.level)
-                .ok_or_else(|| unknown("level", &r.level.to_string(), "a level from list_levels".into()))?;
+            let r = f.rooms.iter().find(|r| r.id == *room).ok_or_else(|| {
+                unknown(
+                    "room",
+                    &room.to_string(),
+                    "a room from query_elements".into(),
+                )
+            })?;
+            let l = f.levels.iter().find(|l| l.id == r.level).ok_or_else(|| {
+                unknown(
+                    "level",
+                    &r.level.to_string(),
+                    "a level from list_levels".into(),
+                )
+            })?;
             let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
             for p in &r.ring {
                 x0 = x0.min(p[0]);
@@ -1080,17 +1264,28 @@ pub fn parse_highlight(refs: &[String], f: &Facts) -> Result<Vec<ElRef>, Refusal
     if refs.len() > MAX_HIGHLIGHT {
         return Err(Refusal::new(
             "too_many",
-            format!("{} highlight references; the limit is {MAX_HIGHLIGHT}", refs.len()),
+            format!(
+                "{} highlight references; the limit is {MAX_HIGHLIGHT}",
+                refs.len()
+            ),
             "highlight fewer elements, or use a frozen set of the few that matter",
         ));
     }
     let mut out = vec![];
     for s in refs {
         let r = ElRef::parse(s).map_err(|e| {
-            Refusal::new("bad_pose", e.0, "highlight takes references such as wall:812")
+            Refusal::new(
+                "bad_pose",
+                e.0,
+                "highlight takes references such as wall:812",
+            )
         })?;
         if point_of(f, &r).is_none() {
-            return Err(unknown("element", s, "references from query_elements (wall, door, window, curtain, room)".into()));
+            return Err(unknown(
+                "element",
+                s,
+                "references from query_elements (wall, door, window, curtain, room)".into(),
+            ));
         }
         out.push(r);
     }
@@ -1144,7 +1339,9 @@ pub struct LabelPx {
 fn level_matches(f: &Facts, level: i64, tok: &str) -> bool {
     let tok = tok.trim();
     tok.parse::<i64>().is_ok_and(|n| n == level)
-        || f.levels.iter().any(|l| l.id == level && l.name.eq_ignore_ascii_case(tok))
+        || f.levels
+            .iter()
+            .any(|l| l.id == level && l.name.eq_ignore_ascii_case(tok))
 }
 
 /// Points named by one label spec: `door:55`, `door:*`, `door:*@L3` (every door of a level), or
@@ -1163,21 +1360,38 @@ fn select_points<'a>(
                 None => (rest.trim(), None),
             };
             let on_level = |p: &PointFact| level.map_or(true, |l| level_matches(f, p.level, l));
-            let of_cat = |p: &PointFact| p.kind == g && (cat == "opening" || g != "opening" || p.cat == cat);
+            let of_cat =
+                |p: &PointFact| p.kind == g && (cat == "opening" || g != "opening" || p.cat == cat);
             if what == "*" {
-                return Ok(f.points.iter().filter(|p| of_cat(p) && on_level(p)).collect());
+                return Ok(f
+                    .points
+                    .iter()
+                    .filter(|p| of_cat(p) && on_level(p))
+                    .collect());
             }
             if let Ok(id) = what.parse::<i64>() {
-                let hit: Vec<&PointFact> = f.points.iter().filter(|p| of_cat(p) && p.id == id && on_level(p)).collect();
+                let hit: Vec<&PointFact> = f
+                    .points
+                    .iter()
+                    .filter(|p| of_cat(p) && p.id == id && on_level(p))
+                    .collect();
                 if hit.is_empty() {
-                    return Err(unknown("element", s, "references from query_elements".into()));
+                    return Err(unknown(
+                        "element",
+                        s,
+                        "references from query_elements".into(),
+                    ));
                 }
                 return Ok(hit);
             }
         }
     }
     let sels = via_query(s).map_err(|e| {
-        Refusal::new("bad_pose", e, "labels take a reference, a category:*@level filter or query text")
+        Refusal::new(
+            "bad_pose",
+            e,
+            "labels take a reference, a category:*@level filter or query text",
+        )
     })?;
     let mut out = vec![];
     for sel in sels {
@@ -1292,10 +1506,26 @@ mod tests {
     fn house() -> Facts {
         let ring = vec![[0.0, 0.0], [6.0, 0.0], [6.0, 4.0], [0.0, 4.0]];
         Facts {
-            levels: vec![level(1, "L1", 0.0), level(2, "L2", 3.0), level(3, "L3", 6.0)],
+            levels: vec![
+                level(1, "L1", 0.0),
+                level(2, "L2", 3.0),
+                level(3, "L3", 6.0),
+            ],
             rooms: vec![
-                RoomFact { id: 21, level: 2, number: "2.14".into(), name: "Hall".into(), ring: ring.clone() },
-                RoomFact { id: 11, level: 1, number: "1.01".into(), name: "Kitchen".into(), ring },
+                RoomFact {
+                    id: 21,
+                    level: 2,
+                    number: "2.14".into(),
+                    name: "Hall".into(),
+                    ring: ring.clone(),
+                },
+                RoomFact {
+                    id: 11,
+                    level: 1,
+                    number: "1.01".into(),
+                    name: "Kitchen".into(),
+                    ring,
+                },
             ],
             points: vec![
                 pt("wall", "wall", 812, 1, [3.0, 0.0, 1.5]),
@@ -1304,7 +1534,13 @@ mod tests {
                 pt("opening", "door", 32, 3, [4.0, 4.0, 7.0]),
                 pt("opening", "window", 40, 3, [5.0, 0.0, 7.5]),
             ],
-            views: vec![ViewFact { id: 7, name: "A-A".into(), a: [0.0, 2.0], b: [6.0, 2.0], depth: 2.0 }],
+            views: vec![ViewFact {
+                id: 7,
+                name: "A-A".into(),
+                a: [0.0, 2.0],
+                b: [6.0, 2.0],
+                depth: 2.0,
+            }],
             bounds: Some([0.0, 0.0, 0.0, 6.0, 4.0, 9.0]),
         }
     }
@@ -1327,13 +1563,24 @@ mod tests {
         for (x, y) in [(0.0, 0.0), (6.0, 4.0), (6.0, 0.0), (3.0, 2.0)] {
             let [px, py, _] = p.project([x, y, 0.0]).unwrap();
             let (ex, ey) = at(x, y);
-            assert!((px - ex).abs() <= 0.5 && (py - ey).abs() <= 0.5, "({x},{y}): {px},{py} vs {ex},{ey}");
+            assert!(
+                (px - ex).abs() <= 0.5 && (py - ey).abs() <= 0.5,
+                "({x},{y}): {px},{py} vs {ex},{ey}"
+            );
         }
         assert!((p.px_per_m - ppm).abs() < 1e-9);
         let [x0, y0, x1, y1] = p.region.unwrap();
-        assert!(x0 < 0.0 && y0 < 0.0 && x1 > 6.0 && y1 > 4.0, "5 % margin around the target");
+        assert!(
+            x0 < 0.0 && y0 < 0.0 && x1 > 6.0 && y1 > 4.0,
+            "5 % margin around the target"
+        );
         // a rect is framed instead of the footprint
-        let r = resolve_in(&f, &parsed(&f, json!({"plan": 1, "rect": [0, 0, 3, 2]})), size).unwrap();
+        let r = resolve_in(
+            &f,
+            &parsed(&f, json!({"plan": 1, "rect": [0, 0, 3, 2]})),
+            size,
+        )
+        .unwrap();
         assert!(r.px_per_m > p.px_per_m * 1.9);
     }
 
@@ -1342,7 +1589,10 @@ mod tests {
         let f = house();
         let p = resolve_in(&f, &parsed(&f, json!({"room": "2.14"})), (1000, 800)).unwrap();
         let b = p.section_box.unwrap();
-        assert!((b[5] - (3.0 + 0.65 * 3.0)).abs() < 1e-12, "cut at 0.65 of the storey");
+        assert!(
+            (b[5] - (3.0 + 0.65 * 3.0)).abs() < 1e-12,
+            "cut at 0.65 of the storey"
+        );
         assert!((b[2] - 3.0).abs() < 1e-12);
         assert!(p.eye[2] > b[5], "the eye sits above the cut plane");
         assert!(!p.ortho && p.level == Some(2));
@@ -1366,12 +1616,21 @@ mod tests {
         let mut eyes = vec![];
         for s in Side8::ALL {
             let pose = parsed(&f, json!({"compass": s.name()}));
-            assert_eq!(pose, Pose::Compass { side: s, eye_h: None });
+            assert_eq!(
+                pose,
+                Pose::Compass {
+                    side: s,
+                    eye_h: None
+                }
+            );
             let p = resolve_in(&f, &pose, (1000, 800)).unwrap();
             let d = sub(p.eye, p.target);
             let o = outward(s.bearing());
             let h = d[0].hypot(d[1]);
-            assert!(((d[0] / h) - o[0]).abs() < 1e-9 && ((d[1] / h) - o[1]).abs() < 1e-9, "{s:?}");
+            assert!(
+                ((d[0] / h) - o[0]).abs() < 1e-9 && ((d[1] / h) - o[1]).abs() < 1e-9,
+                "{s:?}"
+            );
             assert!(d[2] > 0.0, "elevated without an eye height");
             for q in corners(f.bounds.unwrap()) {
                 let [x, y, _] = p.project(q).unwrap();
@@ -1382,7 +1641,12 @@ mod tests {
         eyes.sort();
         eyes.dedup();
         assert_eq!(eyes.len(), 8, "eight different eyes");
-        let h = resolve_in(&f, &parsed(&f, json!({"compass": "se", "eye_h": 1.6})), (1000, 800)).unwrap();
+        let h = resolve_in(
+            &f,
+            &parsed(&f, json!({"compass": "se", "eye_h": 1.6})),
+            (1000, 800),
+        )
+        .unwrap();
         assert!((h.eye[2] - 1.6).abs() < 1e-12 && (h.target[2] - 1.6).abs() < 1e-12);
         assert!(parse_pose(&json!({"compass": "up"}), &f).is_err());
         assert!(parse_pose(&json!({"compass": "N", "eye_h": 0.0}), &f).is_err());
@@ -1396,7 +1660,10 @@ mod tests {
         assert!((p.bounds_world[5] - (9.0 + 4.0)).abs() < 1e-12);
         let flat = resolve_in(&f, &parsed(&f, json!({"exploded": 0.0})), (1000, 800)).unwrap();
         assert_eq!(flat.bounds_world[5], 9.0);
-        assert!(p.px_per_m < flat.px_per_m, "a taller stack is framed smaller");
+        assert!(
+            p.px_per_m < flat.px_per_m,
+            "a taller stack is framed smaller"
+        );
         assert!(parse_pose(&json!({"exploded": -1.0}), &f).is_err());
         assert!(parse_pose(&json!({"exploded": 51.0}), &f).is_err());
     }
@@ -1409,23 +1676,44 @@ mod tests {
         let specs = vec!["door:*@L3".to_string()];
         let (l, cut) = labels_in(&f, &p, &specs, &no_query).unwrap();
         assert_eq!((l.len(), cut), (2, 0), "only the doors of L3");
-        assert!(l.iter().all(|x| x.in_frame && x.reference.starts_with("door:")));
+        assert!(l
+            .iter()
+            .all(|x| x.in_frame && x.reference.starts_with("door:")));
         let ppm = p.px_per_m;
         let d31 = l.iter().find(|x| x.reference == "door:31").unwrap();
         assert!((d31.px - (500.0 + (2.0 - 3.0) * ppm)).abs() < 0.01);
         assert!((d31.py - (400.0 - (0.0 - 2.0) * ppm)).abs() < 0.01);
         // a rect that leaves the door out: the label is reported, outside the frame
-        let r = resolve_in(&f, &parsed(&f, json!({"plan": "L3", "rect": [3, 1, 6, 4]})), (1000, 800)).unwrap();
+        let r = resolve_in(
+            &f,
+            &parsed(&f, json!({"plan": "L3", "rect": [3, 1, 6, 4]})),
+            (1000, 800),
+        )
+        .unwrap();
         let (l, _) = labels_in(&f, &r, &["door:31".to_string()], &no_query).unwrap();
         assert!(!l[0].in_frame);
         // any door at all, by id or by level id
-        let (l, _) = labels_in(&f, &p, &["opening:*@3".to_string(), "wall:812".to_string()], &no_query).unwrap();
+        let (l, _) = labels_in(
+            &f,
+            &p,
+            &["opening:*@3".to_string(), "wall:812".to_string()],
+            &no_query,
+        )
+        .unwrap();
         assert_eq!(l.len(), 4);
         assert_eq!(
-            labels_in(&f, &p, &["door:999".to_string()], &no_query).unwrap_err().code,
+            labels_in(&f, &p, &["door:999".to_string()], &no_query)
+                .unwrap_err()
+                .code,
             "unknown_target"
         );
-        assert!(labels_in(&f, &p, &vec!["door:*".to_string(); MAX_LABELS + 1], &no_query).is_err());
+        assert!(labels_in(
+            &f,
+            &p,
+            &vec!["door:*".to_string(); MAX_LABELS + 1],
+            &no_query
+        )
+        .is_err());
     }
 
     #[test]
@@ -1435,8 +1723,18 @@ mod tests {
         assert_eq!(ok.len(), 2);
         assert_eq!(sel_of(&ok[0]), Some(Sel::Wall(812)));
         assert_eq!(sel_of(&ok[1]), Some(Sel::Opening(5)));
-        assert_eq!(parse_highlight(&["wall:1".to_string()], &f).unwrap_err().code, "unknown_target");
-        assert_eq!(parse_highlight(&["window:5".to_string()], &f).unwrap_err().code, "unknown_target");
+        assert_eq!(
+            parse_highlight(&["wall:1".to_string()], &f)
+                .unwrap_err()
+                .code,
+            "unknown_target"
+        );
+        assert_eq!(
+            parse_highlight(&["window:5".to_string()], &f)
+                .unwrap_err()
+                .code,
+            "unknown_target"
+        );
         let many = vec!["wall:812".to_string(); MAX_HIGHLIGHT + 1];
         assert_eq!(parse_highlight(&many, &f).unwrap_err().code, "too_many");
     }
@@ -1444,16 +1742,38 @@ mod tests {
     #[test]
     fn unknown_targets_are_refused_with_a_code() {
         let f = house();
-        assert_eq!(parse_pose(&json!({"plan": "L9"}), &f).unwrap_err().code, "unknown_target");
-        assert_eq!(parse_pose(&json!({"section": "Z"}), &f).unwrap_err().code, "unknown_target");
-        assert_eq!(parse_pose(&json!({"plan": "L1", "top": true}), &f).unwrap_err().code, "bad_pose");
-        assert_eq!(parse_pose(&json!({"plan": "L1", "cut": 0.5}), &f).unwrap_err().code, "bad_pose");
-        assert_eq!(parse_pose(&json!({"zoom": 2}), &f).unwrap_err().code, "bad_pose");
+        assert_eq!(
+            parse_pose(&json!({"plan": "L9"}), &f).unwrap_err().code,
+            "unknown_target"
+        );
+        assert_eq!(
+            parse_pose(&json!({"section": "Z"}), &f).unwrap_err().code,
+            "unknown_target"
+        );
+        assert_eq!(
+            parse_pose(&json!({"plan": "L1", "top": true}), &f)
+                .unwrap_err()
+                .code,
+            "bad_pose"
+        );
+        assert_eq!(
+            parse_pose(&json!({"plan": "L1", "cut": 0.5}), &f)
+                .unwrap_err()
+                .code,
+            "bad_pose"
+        );
+        assert_eq!(
+            parse_pose(&json!({"zoom": 2}), &f).unwrap_err().code,
+            "bad_pose"
+        );
         assert_eq!(parse_pose(&json!({}), &f).unwrap(), Pose::Current);
         let empty = Facts::default();
         let e = resolve_in(&empty, &Pose::Top, (800, 600)).unwrap_err();
         assert_eq!(e.code, "empty_target");
-        assert_eq!(resolve_in(&f, &Pose::Current, (800, 600)).unwrap_err().code, "current_unresolved");
+        assert_eq!(
+            resolve_in(&f, &Pose::Current, (800, 600)).unwrap_err().code,
+            "current_unresolved"
+        );
     }
 
     #[test]
@@ -1463,7 +1783,10 @@ mod tests {
         // a -> b runs east, so the view looks north: the eye is south of the line
         assert!(p.eye[1] < 2.0 && (p.eye[0] - 3.0).abs() < 1e-9);
         let [x, _, d] = p.project([0.5, 3.0, 4.0]).unwrap();
-        assert!(x < 600.0 && d > 0.0, "the west end is on the left of the image");
+        assert!(
+            x < 600.0 && d > 0.0,
+            "the west end is on the left of the image"
+        );
         let b = p.section_box.unwrap();
         assert_eq!((b[1], b[4]), (2.0, 4.0));
     }
@@ -1477,7 +1800,15 @@ mod tests {
             s ^= s << 17;
             (s >> 11) as f64 / (1u64 << 53) as f64
         };
-        (0..n).map(|_| [next() * 20.0 - 5.0, next() * 20.0 - 5.0, next() * 12.0 - 1.0]).collect()
+        (0..n)
+            .map(|_| {
+                [
+                    next() * 20.0 - 5.0,
+                    next() * 20.0 - 5.0,
+                    next() * 12.0 - 1.0,
+                ]
+            })
+            .collect()
     }
 
     #[test]
@@ -1496,7 +1827,9 @@ mod tests {
         for a in poses {
             let p = resolve_in(&f, &parsed(&f, a.clone()), (1280, 800)).unwrap();
             for q in scatter(200) {
-                let Some([px, py, d]) = p.project(q) else { continue };
+                let Some([px, py, d]) = p.project(q) else {
+                    continue;
+                };
                 let b = p.unproject(px, py, d);
                 for k in 0..3 {
                     assert!((b[k] - q[k]).abs() < 1e-9, "{a}: {q:?} -> {b:?}");
@@ -1504,13 +1837,20 @@ mod tests {
             }
             // the orbit camera of the pose sees the same axes
             let (t, yaw, pitch, dist) = p.orbit();
-            let back = [pitch.cos() * yaw.cos(), pitch.cos() * yaw.sin(), pitch.sin()];
+            let back = [
+                pitch.cos() * yaw.cos(),
+                pitch.cos() * yaw.sin(),
+                pitch.sin(),
+            ];
             let e = add(t, mul(back, dist));
             let (r, _, _) = axes(p.eye, p.target, p.up);
             for k in 0..3 {
                 assert!((e[k] - p.eye[k]).abs() < 1e-9, "{a}: orbit eye");
             }
-            assert!((r[0] - (-yaw.sin())).abs() < 1e-9 && (r[1] - yaw.cos()).abs() < 1e-9, "{a}: orbit right axis");
+            assert!(
+                (r[0] - (-yaw.sin())).abs() < 1e-9 && (r[1] - yaw.cos()).abs() < 1e-9,
+                "{a}: orbit right axis"
+            );
         }
     }
 

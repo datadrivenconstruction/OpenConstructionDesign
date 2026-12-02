@@ -21,9 +21,12 @@ fn portal() -> Portal {
     let mut m = Model::open(":memory:").unwrap();
     let l0 = m.add_level("L0", 0.0).unwrap();
     let l1 = m.add_level("L1", 3.0).unwrap();
-    let ct = m.add_member_type("RC 400", &Shape::Rect { b: 0.4, h: 0.4 }, "Concrete").unwrap();
-    let bt =
-        m.add_member_type("RC 300x500", &Shape::Rect { b: 0.3, h: 0.5 }, "Concrete").unwrap();
+    let ct = m
+        .add_member_type("RC 400", &Shape::Rect { b: 0.4, h: 0.4 }, "Concrete")
+        .unwrap();
+    let bt = m
+        .add_member_type("RC 300x500", &Shape::Rect { b: 0.3, h: 0.5 }, "Concrete")
+        .unwrap();
     let col = |x: f64| ColumnSpec {
         level: l0,
         top_level: Some(l1),
@@ -37,7 +40,9 @@ fn portal() -> Portal {
     };
     let c0 = m.add_column(&col(0.0)).unwrap();
     let c1 = m.add_column(&col(6.0)).unwrap();
-    let b = m.add_beam(&beam(l0, bt, (0.0, 0.0, 3.0), (6.0, 0.0, 3.0))).unwrap();
+    let b = m
+        .add_beam(&beam(l0, bt, (0.0, 0.0, 3.0), (6.0, 0.0, 3.0)))
+        .unwrap();
     let f = m
         .add_footing(&FootingSpec {
             level: l0,
@@ -45,7 +50,11 @@ fn portal() -> Portal {
             at: (0.0, 0.0),
             rotation: 0.0,
             round: false,
-            steps: vec![FootingStep { w: 1.5, l: 1.5, h: 0.5 }],
+            steps: vec![FootingStep {
+                w: 1.5,
+                l: 1.5,
+                h: 0.5,
+            }],
             top_offset: 0.0,
             material: "Concrete".into(),
         })
@@ -96,9 +105,19 @@ fn key_map(m: &Model) -> BTreeMap<String, [i64; 3]> {
 
 #[test]
 fn keys_come_from_physical_ids_and_survive_unrelated_edits() {
-    let Portal { mut m, c0, c1, b, f } = portal();
+    let Portal {
+        mut m,
+        c0,
+        c1,
+        b,
+        f,
+    } = portal();
     let a = m.analytical().unwrap();
-    let col0 = a.members.iter().find(|x| x.kind == "column" && x.id == c0).unwrap();
+    let col0 = a
+        .members
+        .iter()
+        .find(|x| x.kind == "column" && x.id == c0)
+        .unwrap();
     assert_eq!(col0.key, format!("m:column:{c0}"));
     // the column owns its top node: prio 0 beats the beam's prio 1
     assert_eq!(a.node_keys[col0.nodes[1]], format!("n:m:column:{c0}:end"));
@@ -113,8 +132,11 @@ fn keys_come_from_physical_ids_and_survive_unrelated_edits() {
     let before = key_map(&m);
     // an unrelated beam on another level far away
     let l9 = m.add_level("L9", 30.0).unwrap();
-    let t = m.add_member_type("S", &Shape::Rect { b: 0.2, h: 0.2 }, "Steel").unwrap();
-    m.add_beam(&beam(l9, t, (50.0, 50.0, 30.0), (56.0, 50.0, 30.0))).unwrap();
+    let t = m
+        .add_member_type("S", &Shape::Rect { b: 0.2, h: 0.2 }, "Steel")
+        .unwrap();
+    m.add_beam(&beam(l9, t, (50.0, 50.0, 30.0), (56.0, 50.0, 30.0)))
+        .unwrap();
     let after = key_map(&m);
     for (k, p) in &before {
         assert_eq!(after.get(k), Some(p), "{k}");
@@ -137,7 +159,8 @@ fn overrides_win_over_analytical_adj_and_are_one_undo_step() {
     let bm = &a.members[a.member_of(&key).unwrap()];
     assert_eq!(bm.releases[0], [false, false, false, false, true, true]);
     assert_eq!(bm.release.0, Release::Pinned);
-    m.set_an_override(&ov(&key, "release_start", json!({"mask": "FFFFFF"}))).unwrap();
+    m.set_an_override(&ov(&key, "release_start", json!({"mask": "FFFFFF"})))
+        .unwrap();
     let a = m.analytical().unwrap();
     let bm = &a.members[a.member_of(&key).unwrap()];
     assert_eq!(bm.releases[0], [false; 6]);
@@ -145,7 +168,8 @@ fn overrides_win_over_analytical_adj_and_are_one_undo_step() {
     assert_eq!(a.overrides.len(), 1);
     assert_eq!(a.overrides[0].status, "applied");
     // a partial release: torsion free at the end
-    m.set_an_override(&ov(&key, "release_end", json!({"mask": "FFFPFF"}))).unwrap();
+    m.set_an_override(&ov(&key, "release_end", json!({"mask": "FFFPFF"})))
+        .unwrap();
     let a = m.analytical().unwrap();
     let bm = &a.members[a.member_of(&key).unwrap()];
     assert_eq!(bm.releases[1], [false, false, false, true, false, false]);
@@ -153,39 +177,58 @@ fn overrides_win_over_analytical_adj_and_are_one_undo_step() {
     m.undo().unwrap();
     let a = m.analytical().unwrap();
     assert!(a.overrides.is_empty());
-    assert_eq!(a.members[a.member_of(&key).unwrap()].release.0, Release::Pinned);
+    assert_eq!(
+        a.members[a.member_of(&key).unwrap()].release.0,
+        Release::Pinned
+    );
 }
 
 #[test]
 fn missing_targets_are_reported_and_kept() {
     let Portal { mut m, b, .. } = portal();
-    m.set_an_override(&ov("m:beam:999", "role", json!("excluded"))).unwrap();
+    m.set_an_override(&ov("m:beam:999", "role", json!("excluded")))
+        .unwrap();
     let mut locked = ov("p:slab:77", "role", json!("excluded"));
     locked.locked = true;
     m.set_an_override(&locked).unwrap();
     let key = format!("m:beam:{b}");
-    m.set_an_override(&ov(&key, "role", json!("excluded"))).unwrap();
+    m.set_an_override(&ov(&key, "role", json!("excluded")))
+        .unwrap();
     let a = m.analytical().unwrap();
     let st: Vec<&str> = a.overrides.iter().map(|o| o.status).collect();
     assert_eq!(st, ["orphaned", "conflicting", "applied"]);
-    assert!(a.issues.iter().any(|q| q.code == "orphan_override" && q.kind == "override"));
+    assert!(a
+        .issues
+        .iter()
+        .any(|q| q.code == "orphan_override" && q.kind == "override"));
     assert!(a.issues.iter().any(|q| q.code == "locked_conflict"));
     assert_eq!(a.members[a.member_of(&key).unwrap()].role, "excluded");
     // the beam is deleted: its override becomes an orphan, the row stays
     m.delete_beam(b).unwrap();
     let a = m.analytical().unwrap();
-    assert_eq!(a.overrides.iter().filter(|o| o.status == "orphaned").count(), 2);
+    assert_eq!(
+        a.overrides
+            .iter()
+            .filter(|o| o.status == "orphaned")
+            .count(),
+        2
+    );
     assert_eq!(m.an_overrides().unwrap().len(), 3);
 }
 
 #[test]
 fn user_supports_dofs_springs_and_disabled_footings() {
-    let Portal { mut m, c0, c1, f, .. } = portal();
+    let Portal {
+        mut m, c0, c1, f, ..
+    } = portal();
     let base1 = format!("n:m:column:{c1}:start");
     let sk = format!("s:{base1}");
-    m.set_an_override(&ov(&sk, "dofs", json!("FFFPPP"))).unwrap();
-    m.set_an_override(&ov(&sk, "springs", json!([0, 0, 0, 0, 0, 5e6]))).unwrap();
-    m.set_an_override(&ov(&format!("s:iso_footing:{f}"), "enabled", json!(false))).unwrap();
+    m.set_an_override(&ov(&sk, "dofs", json!("FFFPPP")))
+        .unwrap();
+    m.set_an_override(&ov(&sk, "springs", json!([0, 0, 0, 0, 0, 5e6])))
+        .unwrap();
+    m.set_an_override(&ov(&format!("s:iso_footing:{f}"), "enabled", json!(false)))
+        .unwrap();
     let a = m.analytical().unwrap();
     assert_eq!(a.supports.len(), 1, "{:?}", a.supports);
     let s = &a.supports[0];
@@ -200,9 +243,12 @@ fn user_supports_dofs_springs_and_disabled_footings() {
 
 #[test]
 fn node_move_split_reanchor_and_member_fields() {
-    let Portal { mut m, c0, c1, b, .. } = portal();
+    let Portal {
+        mut m, c0, c1, b, ..
+    } = portal();
     let top1 = format!("n:m:column:{c1}:end");
-    m.set_an_override(&ov(&top1, "move", json!({"d": [0.0, 0.0, 0.25]}))).unwrap();
+    m.set_an_override(&ov(&top1, "move", json!({"d": [0.0, 0.0, 0.25]})))
+        .unwrap();
     let a = m.analytical().unwrap();
     let n = a.node_of(&top1).unwrap();
     assert!((a.nodes[n].z - 3.25).abs() < 1e-9, "{:?}", a.nodes[n]);
@@ -228,18 +274,25 @@ fn node_move_split_reanchor_and_member_fields() {
     m.set_an_override(&ov(&key, "ecc_start", ecc)).unwrap();
     let sec = json!({"A": 0.01, "Iy": 2e-5, "Iz": 1e-5, "J": 3e-6});
     m.set_an_override(&ov(&key, "section", sec)).unwrap();
-    m.set_an_override(&ov(&key, "role", json!("truss"))).unwrap();
+    m.set_an_override(&ov(&key, "role", json!("truss")))
+        .unwrap();
     let a = m.analytical().unwrap();
     let bm = &a.members[a.member_of(&key).unwrap()];
     // beam along +X: local z is global +Z
     assert!((bm.ecc[0].z - 0.2).abs() < 1e-12 && bm.ecc[0].x.abs() < 1e-12);
     let s = &a.sections[bm.section.unwrap()];
-    assert_eq!((s.name.as_str(), s.area, s.props.j), ("engineer-defined", 0.01, 3e-6));
+    assert_eq!(
+        (s.name.as_str(), s.area, s.props.j),
+        ("engineer-defined", 0.01, 3e-6)
+    );
     assert_eq!(bm.releases[0], [false, false, false, false, true, true]);
     assert_eq!(bm.releases[1], [false, false, false, true, true, true]);
     let j = a.to_json();
     assert_eq!(j["version"], 2);
-    assert_eq!(j["members"][0]["key"].as_str().unwrap().split(':').count(), 3);
+    assert_eq!(
+        j["members"][0]["key"].as_str().unwrap().split(':').count(),
+        3
+    );
     assert!(j["nodes"][0]["key"].as_str().unwrap().starts_with("n:"));
 }
 
@@ -247,9 +300,19 @@ fn node_move_split_reanchor_and_member_fields() {
 fn unknown_material_is_a_blocking_issue() {
     let Portal { mut m, .. } = portal();
     let l = m.add_level("L5", 15.0).unwrap();
-    let t = m.add_member_type("X", &Shape::Rect { b: 0.2, h: 0.2 }, "Mystery stuff").unwrap();
-    let id = m.add_beam(&beam(l, t, (0.0, 20.0, 15.0), (4.0, 20.0, 15.0))).unwrap();
+    let t = m
+        .add_member_type("X", &Shape::Rect { b: 0.2, h: 0.2 }, "Mystery stuff")
+        .unwrap();
+    let id = m
+        .add_beam(&beam(l, t, (0.0, 20.0, 15.0), (4.0, 20.0, 15.0)))
+        .unwrap();
     let a = m.analytical().unwrap();
-    assert!(a.issues.iter().any(|q| q.code == "no_material" && q.id == id));
-    assert!(!a.issues.iter().any(|q| q.code == "no_material" && q.id != id));
+    assert!(a
+        .issues
+        .iter()
+        .any(|q| q.code == "no_material" && q.id == id));
+    assert!(!a
+        .issues
+        .iter()
+        .any(|q| q.code == "no_material" && q.id != id));
 }

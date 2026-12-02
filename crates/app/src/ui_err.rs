@@ -153,7 +153,10 @@ mod tests {
         assert!(!s.contains("wall 7") && !s.contains('7'), "{s}");
         assert!(s.contains('2'), "{s}");
         let s = humanize(
-            &format!("{}opening 12 would fall outside its wall", crate::app2_fx::fx("ue_opening_not_placed")),
+            &format!(
+                "{}opening 12 would fall outside its wall",
+                crate::app2_fx::fx("ue_opening_not_placed")
+            ),
             true,
         );
         assert!(!s.contains("12") && !s.contains("would fall"), "{s}");

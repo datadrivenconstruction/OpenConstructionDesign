@@ -74,7 +74,9 @@ pub enum Refusal {
         row: Option<i64>,
     },
     /// The batch has a command whose target cannot be read, or is too large to snapshot.
-    Opaque { op: i64 },
+    Opaque {
+        op: i64,
+    },
 }
 
 impl Refusal {
@@ -372,11 +374,16 @@ impl Model {
             };
             let makes = stmts.iter().any(|s| {
                 let sql = s[0].as_str().unwrap_or_default();
-                if !sql.trim_start().to_ascii_uppercase().starts_with("DELETE FROM ") {
+                if !sql
+                    .trim_start()
+                    .to_ascii_uppercase()
+                    .starts_with("DELETE FROM ")
+                {
                     return false;
                 }
-                let args: Vec<Value> =
-                    s[1].as_array().map_or(vec![], |a| a.iter().map(from_json).collect());
+                let args: Vec<Value> = s[1]
+                    .as_array()
+                    .map_or(vec![], |a| a.iter().map(from_json).collect());
                 matches!(parse_stmt(sql, &args),
                     (t, Key::Eq(c, Value::Integer(v))) if t == table && c == "id" && v == id)
             });
@@ -497,9 +504,7 @@ impl Model {
                 actor,
                 model,
                 title: title.trim().to_string(),
-                why: why
-                    .map(|w| w.trim().to_string())
-                    .filter(|w| !w.is_empty()),
+                why: why.map(|w| w.trim().to_string()).filter(|w| !w.is_empty()),
                 reverted: false,
             });
         }
@@ -682,11 +687,7 @@ mod tests {
     }
 
     fn names(m: &Model) -> Vec<String> {
-        m.level_list()
-            .unwrap()
-            .into_iter()
-            .map(|l| l.1)
-            .collect()
+        m.level_list().unwrap().into_iter().map(|l| l.1).collect()
     }
 
     #[test]
@@ -701,7 +702,10 @@ mod tests {
             ("wall".into(), Key::After(9))
         );
         assert_eq!(
-            parse_stmt("INSERT OR REPLACE INTO wall(rowid,id,ax) VALUES (?1,?2,?3)", &i(7)),
+            parse_stmt(
+                "INSERT OR REPLACE INTO wall(rowid,id,ax) VALUES (?1,?2,?3)",
+                &i(7)
+            ),
             ("wall".into(), Key::Eq("rowid".into(), Value::Integer(7)))
         );
         assert_eq!(
@@ -714,8 +718,14 @@ mod tests {
             &Key::Eq("id".into(), Value::Integer(1)),
             &Key::Eq("rowid".into(), Value::Integer(2))
         ));
-        assert!(keys_overlap(&Key::After(5), &Key::Eq("id".into(), Value::Integer(6))));
-        assert!(!keys_overlap(&Key::After(5), &Key::Eq("id".into(), Value::Integer(5))));
+        assert!(keys_overlap(
+            &Key::After(5),
+            &Key::Eq("id".into(), Value::Integer(6))
+        ));
+        assert!(!keys_overlap(
+            &Key::After(5),
+            &Key::Eq("id".into(), Value::Integer(5))
+        ));
     }
 
     #[test]
@@ -747,13 +757,20 @@ mod tests {
     fn revert_ai_does_not_move_a_pinned_element() {
         let mut m = Model::open(":memory:").unwrap();
         level(&m, 10, "AI");
-        let back = Inv::default().restore(m.sql(), "level", "rowid", 10).unwrap();
+        let back = Inv::default()
+            .restore(m.sql(), "level", "rowid", 10)
+            .unwrap();
         let s = raw_op(&m, "level_edit", &back.encode());
         mark_ai(&m, s, "Move level");
-        m.sql().execute("UPDATE level SET elevation=2.0 WHERE id=10", []).unwrap();
+        m.sql()
+            .execute("UPDATE level SET elevation=2.0 WHERE id=10", [])
+            .unwrap();
         m.pin(&[("level", 10)]).unwrap();
         assert!(m.revert_ai(&[s]).is_err());
-        let at: f64 = m.sql().query_row("SELECT elevation FROM level WHERE id=10", [], |r| r.get(0)).unwrap();
+        let at: f64 = m
+            .sql()
+            .query_row("SELECT elevation FROM level WHERE id=10", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(at, 2.0, "the pin holds");
         m.unpin(&[("level", 10)]).unwrap();
         m.revert_ai(&[s]).unwrap();
@@ -828,14 +845,21 @@ mod tests {
                 row,
                 ..
             })) => {
-                assert_eq!((batch, with_op, table.as_str(), row), (s, u, "level", Some(10)));
+                assert_eq!(
+                    (batch, with_op, table.as_str(), row),
+                    (s, u, "level", Some(10))
+                );
                 assert_eq!(m.conflict_row_name(&table, 10).as_deref(), Some("Mine"));
             }
             other => panic!("{other:?}"),
         }
         assert_eq!(m.conflict_row_name("level", 999), None);
         assert_eq!(m.conflict_row_name("level; DROP TABLE level", 10), None);
-        assert_eq!(m.conflict_row_name("wall", 1), None, "a table without a name column");
+        assert_eq!(
+            m.conflict_row_name("wall", 1),
+            None,
+            "a table without a name column"
+        );
         assert_eq!(names(&m), vec!["Mine".to_string()]);
         assert_eq!(m.op_top().unwrap(), u);
         assert_eq!(m.audit_list(0, 100).unwrap().len(), audits);
@@ -973,7 +997,11 @@ mod tests {
             ("Add level", Some("agent brief"))
         );
         assert_eq!(
-            (b[1].actor.as_str(), b[1].model.as_deref(), b[1].title.as_str()),
+            (
+                b[1].actor.as_str(),
+                b[1].model.as_deref(),
+                b[1].title.as_str()
+            ),
             ("user", Some("m1"), "Chat level")
         );
         // the audit record wins for an operation it names
@@ -1017,7 +1045,10 @@ mod tests {
         assert_eq!(names(&m), vec!["U".to_string()]);
         // one journal record, and its audit row is written with it
         assert_eq!(m.op_top().unwrap(), top + 1);
-        assert_eq!(reverts(&m), vec![(top + 1, Some(format!("reverted={}", -s)))]);
+        assert_eq!(
+            reverts(&m),
+            vec![(top + 1, Some(format!("reverted={}", -s)))]
+        );
         assert!(m.ai_batches().unwrap()[0].reverted);
         assert!(matches!(
             m.revert_ai(&[s]),
@@ -1060,13 +1091,22 @@ mod tests {
         level(&m, 7, "old");
         raw_op(&m, "add", &drop_inv(7));
         let seq = raw_op(&m, "add", &drop_inv(7));
-        mark_ai(&m, seq, "Add levels
-the brief asks for two");
+        mark_ai(
+            &m,
+            seq,
+            "Add levels
+the brief asks for two",
+        );
         raw_op(&m, "add", &drop_inv(8));
         let got = m.made_by("level", 7).unwrap().unwrap();
         assert_eq!(got.op_seq, seq);
-        assert_eq!(got.ai_text.as_deref(), Some("Add levels
-the brief asks for two"));
+        assert_eq!(
+            got.ai_text.as_deref(),
+            Some(
+                "Add levels
+the brief asks for two"
+            )
+        );
         assert!(got.ai_at.is_some());
         assert_eq!(m.made_by("level", 9).unwrap(), None);
         assert_eq!(m.made_by("no such; table", 7).unwrap(), None);

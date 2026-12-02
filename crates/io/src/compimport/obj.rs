@@ -49,7 +49,8 @@ pub fn read(text: &str, axes: Axes) -> Result<Source, String> {
         }
     }
     if bad > 0 {
-        out.warnings.push(format!("{bad} faces with fewer than 3 corners"));
+        out.warnings
+            .push(format!("{bad} faces with fewer than 3 corners"));
     }
     out.parts = c.parts();
     Ok(out)

@@ -17,16 +17,24 @@ pub fn sha256(b: &[u8]) -> String {
 
 /// `manifest.json` first, then `files` in the order given. Parquet and GLB are stored when the
 /// caller says so (`stored`), everything else is deflated.
-pub fn zip_bytes(entries: &[(String, Vec<u8>)], stored: &dyn Fn(&str) -> bool) -> Result<Vec<u8>, String> {
+pub fn zip_bytes(
+    entries: &[(String, Vec<u8>)],
+    stored: &dyn Fn(&str) -> bool,
+) -> Result<Vec<u8>, String> {
     let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     for (name, data) in entries {
-        let method = if stored(name) { zip::CompressionMethod::Stored } else { zip::CompressionMethod::Deflated };
+        let method = if stored(name) {
+            zip::CompressionMethod::Stored
+        } else {
+            zip::CompressionMethod::Deflated
+        };
         let o = zip::write::SimpleFileOptions::default()
             .compression_method(method)
             .last_modified_time(zip::DateTime::default())
             .unix_permissions(0o644)
             .large_file(data.len() as u64 > u32::MAX as u64 / 2);
-        w.start_file(name.as_str(), o).map_err(|e| format!("{name}: {e}"))?;
+        w.start_file(name.as_str(), o)
+            .map_err(|e| format!("{name}: {e}"))?;
         w.write_all(data).map_err(|e| format!("{name}: {e}"))?;
     }
     Ok(w.finish().map_err(|e| e.to_string())?.into_inner())
@@ -62,21 +70,44 @@ pub fn read_all(path: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
 fn read_capped(path: &Path, max: u64) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let file_len = f.metadata().map_or(u64::MAX, |m| m.len());
-    read_zip(std::io::BufReader::new(f), &path.display().to_string(), file_len, max)
+    read_zip(
+        std::io::BufReader::new(f),
+        &path.display().to_string(),
+        file_len,
+        max,
+    )
 }
 
 /// Every entry of a package held in memory (the browser has no files), by name, with the same
 /// limits as [`read_all`].
 pub fn read_all_bytes(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, String> {
-    read_zip(std::io::Cursor::new(bytes), "package", bytes.len() as u64, max_total())
+    read_zip(
+        std::io::Cursor::new(bytes),
+        "package",
+        bytes.len() as u64,
+        max_total(),
+    )
 }
 
-fn read_zip<R: Read + std::io::Seek>(r: R, label: &str, file_len: u64, max: u64) -> Result<BTreeMap<String, Vec<u8>>, String> {
+fn read_zip<R: Read + std::io::Seek>(
+    r: R,
+    label: &str,
+    file_len: u64,
+    max: u64,
+) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let mut z = zip::ZipArchive::new(r).map_err(|e| format!("{label}: not a zip: {e}"))?;
     if z.len() > MAX_ENTRIES {
-        return Err(format!("{label}: {} entries, more than the {MAX_ENTRIES} a package may hold", z.len()));
+        return Err(format!(
+            "{label}: {} entries, more than the {MAX_ENTRIES} a package may hold",
+            z.len()
+        ));
     }
-    let limit = |name: &str| format!("{label}: entry '{name}' goes past the package limit of {} MiB", max >> 20);
+    let limit = |name: &str| {
+        format!(
+            "{label}: entry '{name}' goes past the package limit of {} MiB",
+            max >> 20
+        )
+    };
     let mut out = BTreeMap::new();
     let mut left = max;
     let mut chunk = vec![0u8; 64 << 10];
@@ -85,7 +116,10 @@ fn read_zip<R: Read + std::io::Seek>(r: R, label: &str, file_len: u64, max: u64)
         if e.is_dir() {
             continue;
         }
-        let name = e.name().map_err(|err| format!("{label}: bad entry name: {err}"))?.into_owned();
+        let name = e
+            .name()
+            .map_err(|err| format!("{label}: bad entry name: {err}"))?
+            .into_owned();
         if name.contains("..") || name.starts_with('/') || name.contains('\\') {
             return Err(format!("{label}: unsafe entry name '{name}'"));
         }
@@ -133,11 +167,14 @@ pub fn verify_bytes(bytes: &[u8]) -> Result<Value, String> {
 }
 
 fn verify_entries(all: &BTreeMap<String, Vec<u8>>) -> Result<Value, String> {
-    let m: Value = serde_json::from_slice(all.get("manifest.json").ok_or("no manifest.json")?).map_err(|e| format!("manifest.json: {e}"))?;
+    let m: Value = serde_json::from_slice(all.get("manifest.json").ok_or("no manifest.json")?)
+        .map_err(|e| format!("manifest.json: {e}"))?;
     let mut listed = std::collections::BTreeSet::from(["manifest.json".to_string()]);
     for f in m["files"].as_array().ok_or("manifest has no files list")? {
         let p = f["path"].as_str().ok_or("a file entry has no path")?;
-        let data = all.get(p).ok_or_else(|| format!("{p} is listed but missing"))?;
+        let data = all
+            .get(p)
+            .ok_or_else(|| format!("{p} is listed but missing"))?;
         if sha256(data) != f["sha256"].as_str().unwrap_or_default() {
             return Err(format!("{p}: sha256 differs from the manifest"));
         }
@@ -165,7 +202,13 @@ mod tests {
             files.push(json!({"path": n, "role": "source", "sha256": h, "bytes": d.len()}));
             entries.push((n.to_string(), d.to_vec()));
         }
-        entries.insert(0, ("manifest.json".into(), json!({"files": files}).to_string().into_bytes()));
+        entries.insert(
+            0,
+            (
+                "manifest.json".into(),
+                json!({"files": files}).to_string().into_bytes(),
+            ),
+        );
         zip_bytes(&entries, &|n| n.ends_with(".parquet")).unwrap()
     }
 
@@ -177,8 +220,17 @@ mod tests {
 
     #[test]
     fn equal_input_gives_equal_bytes_and_verifies() {
-        let a = pack(&[("model.ddc", b"abc"), ("elements.parquet", b"xyz")], false);
-        assert_eq!(a, pack(&[("model.ddc", b"abc"), ("elements.parquet", b"xyz")], false));
+        let a = pack(
+            &[("model.ddc", b"abc"), ("elements.parquet", b"xyz")],
+            false,
+        );
+        assert_eq!(
+            a,
+            pack(
+                &[("model.ddc", b"abc"), ("elements.parquet", b"xyz")],
+                false
+            )
+        );
         let p = tmp("ok.zip");
         std::fs::write(&p, &a).unwrap();
         verify(&p).unwrap();
@@ -191,11 +243,20 @@ mod tests {
         std::fs::write(&p, pack(&[("model.ddc", b"abc")], true)).unwrap();
         assert!(verify(&p).unwrap_err().contains("sha256"));
         // extra entry
-        let mut e: Vec<(String, Vec<u8>)> = vec![("manifest.json".into(), json!({"files": []}).to_string().into_bytes()), ("x.bin".into(), vec![1])];
+        let mut e: Vec<(String, Vec<u8>)> = vec![
+            (
+                "manifest.json".into(),
+                json!({"files": []}).to_string().into_bytes(),
+            ),
+            ("x.bin".into(), vec![1]),
+        ];
         std::fs::write(&p, zip_bytes(&e, &|_| false).unwrap()).unwrap();
         assert!(verify(&p).unwrap_err().contains("not in the manifest"));
         // listed but missing
-        e[0].1 = json!({"files": [{"path": "gone.bin", "role": "source", "sha256": "0", "bytes": 1}]}).to_string().into_bytes();
+        e[0].1 =
+            json!({"files": [{"path": "gone.bin", "role": "source", "sha256": "0", "bytes": 1}]})
+                .to_string()
+                .into_bytes();
         e.pop();
         std::fs::write(&p, zip_bytes(&e, &|_| false).unwrap()).unwrap();
         assert!(verify(&p).unwrap_err().contains("missing"));
@@ -207,7 +268,9 @@ mod tests {
         let good = pack(&[("model.ddc", b"abc")], false);
         assert_eq!(read_all_bytes(&good).unwrap()["model.ddc"], b"abc");
         verify_bytes(&good).unwrap();
-        assert!(verify_bytes(&pack(&[("model.ddc", b"abc")], true)).unwrap_err().contains("sha256"));
+        assert!(verify_bytes(&pack(&[("model.ddc", b"abc")], true))
+            .unwrap_err()
+            .contains("sha256"));
         assert!(read_all_bytes(b"not a zip").is_err());
     }
 
@@ -222,7 +285,10 @@ mod tests {
     #[test]
     fn sec_package_over_the_byte_limit_is_refused() {
         let p = tmp("big.zip");
-        let e = vec![("a.bin".to_string(), vec![7u8; 1000]), ("b.bin".to_string(), vec![8u8; 1000])];
+        let e = vec![
+            ("a.bin".to_string(), vec![7u8; 1000]),
+            ("b.bin".to_string(), vec![8u8; 1000]),
+        ];
         std::fs::write(&p, zip_bytes(&e, &|_| false).unwrap()).unwrap();
         assert_eq!(read_capped(&p, 2000).unwrap().len(), 2);
         assert!(read_capped(&p, 1999).unwrap_err().contains("limit"));
@@ -261,7 +327,9 @@ mod tests {
     }
 
     fn many(n: usize) -> Vec<(String, Vec<u8>)> {
-        (0..n).map(|i| (format!("e{i}.bin"), vec![(i % 251) as u8])).collect()
+        (0..n)
+            .map(|i| (format!("e{i}.bin"), vec![(i % 251) as u8]))
+            .collect()
     }
 
     #[test]
@@ -297,7 +365,11 @@ mod tests {
     #[test]
     fn sec_a_ratio_bomb_is_refused_and_plain_data_is_not() {
         let p = tmp("bomb.zip");
-        std::fs::write(&p, zip_bytes(&[("z.bin".to_string(), vec![0u8; 8 << 20])], &|_| false).unwrap()).unwrap();
+        std::fs::write(
+            &p,
+            zip_bytes(&[("z.bin".to_string(), vec![0u8; 8 << 20])], &|_| false).unwrap(),
+        )
+        .unwrap();
         let e = read_capped(&p, u64::MAX).unwrap_err();
         assert!(e.contains("inflates more than"), "{e}");
         // 2 MiB that do not pack well read through
@@ -310,7 +382,11 @@ mod tests {
                 x as u8
             })
             .collect();
-        std::fs::write(&p, zip_bytes(&[("n.bin".to_string(), noise.clone())], &|_| false).unwrap()).unwrap();
+        std::fs::write(
+            &p,
+            zip_bytes(&[("n.bin".to_string(), noise.clone())], &|_| false).unwrap(),
+        )
+        .unwrap();
         assert_eq!(read_capped(&p, u64::MAX).unwrap()["n.bin"], noise);
         let _ = std::fs::remove_file(&p);
     }

@@ -51,7 +51,14 @@ pub struct Section {
 
 impl Section {
     pub fn new(a: f64, iy: f64, iz: f64, j: f64) -> Self {
-        Section { a, iy, iz, j, avy: None, avz: None }
+        Section {
+            a,
+            iy,
+            iz,
+            j,
+            avy: None,
+            avz: None,
+        }
     }
 }
 
@@ -119,7 +126,10 @@ impl Support {
         Support { node, dof }
     }
     pub fn fixed(node: usize) -> Self {
-        Support { node, dof: [Restraint::Fixed; 6] }
+        Support {
+            node,
+            dof: [Restraint::Fixed; 6],
+        }
     }
     /// All translations fixed, rotations free.
     pub fn pinned(node: usize) -> Self {
@@ -146,9 +156,22 @@ pub enum Load {
     /// Nodal force and moment, global axes: [Fx, Fy, Fz, Mx, My, Mz].
     Node { node: usize, f: [f64; 6] },
     /// Concentrated force `f` and moment `m` at distance `a` along the member.
-    Point { member: usize, a: f64, f: [f64; 3], m: [f64; 3], axes: Axes },
+    Point {
+        member: usize,
+        a: f64,
+        f: [f64; 3],
+        m: [f64; 3],
+        axes: Axes,
+    },
     /// Linearly varying line load, `w1` at `a` to `w2` at `b` (force per length).
-    Dist { member: usize, a: f64, b: f64, w1: [f64; 3], w2: [f64; 3], axes: Axes },
+    Dist {
+        member: usize,
+        a: f64,
+        b: f64,
+        w1: [f64; 3],
+        w2: [f64; 3],
+        axes: Axes,
+    },
     /// Weight density * A * g on every member, along the global direction `dir`.
     SelfWeight { dir: [f64; 3], g: f64 },
 }
@@ -156,7 +179,14 @@ pub enum Load {
 impl Load {
     /// Uniform line load over the whole flexible length.
     pub fn udl(member: usize, w: [f64; 3], axes: Axes) -> Load {
-        Load::Dist { member, a: 0.0, b: f64::INFINITY, w1: w, w2: w, axes }
+        Load::Dist {
+            member,
+            a: 0.0,
+            b: f64::INFINITY,
+            w1: w,
+            w2: w,
+            axes,
+        }
     }
 }
 
@@ -205,7 +235,11 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Options { shear: false, stations: 11, pivot_tol: 1e-10 }
+        Options {
+            shear: false,
+            stations: 11,
+            pivot_tol: 1e-10,
+        }
     }
 }
 
@@ -213,9 +247,15 @@ impl Default for Options {
 pub enum FemError {
     Input(String),
     /// Stiffness is singular at this node DOF (0..6 = ux..rz).
-    Mechanism { node: usize, dof: usize },
+    Mechanism {
+        node: usize,
+        dof: usize,
+    },
     /// A released local DOF (0..12, end i then end j) carries load but has no stiffness.
-    Release { member: usize, dof: usize },
+    Release {
+        member: usize,
+        dof: usize,
+    },
 }
 
 const AXIS: [&str; 3] = ["X", "Y", "Z"];
@@ -226,10 +266,18 @@ impl std::fmt::Display for FemError {
         match self {
             FemError::Input(s) => write!(f, "{s}"),
             FemError::Mechanism { node, dof } if *dof < 3 => {
-                write!(f, "node {node} is unrestrained in translation along {}", AXIS[*dof])
+                write!(
+                    f,
+                    "node {node} is unrestrained in translation along {}",
+                    AXIS[*dof]
+                )
             }
             FemError::Mechanism { node, dof } => {
-                write!(f, "node {node} is unrestrained in rotation about {}", AXIS[dof % 3])
+                write!(
+                    f,
+                    "node {node} is unrestrained in rotation about {}",
+                    AXIS[dof % 3]
+                )
             }
             FemError::Release { member, dof } => {
                 let end = if *dof < 6 { "start" } else { "end" };

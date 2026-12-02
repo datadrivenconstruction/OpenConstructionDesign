@@ -74,11 +74,19 @@ fn cover(
     out: &mut Merged,
     rep: &mut Report,
 ) {
-    let hit: Vec<u32> = rows.iter().map(|(r, _)| *r).filter(|r| (rs + 1..=re + 1).contains(r)).collect();
+    let hit: Vec<u32> = rows
+        .iter()
+        .map(|(r, _)| *r)
+        .filter(|r| (rs + 1..=re + 1).contains(r))
+        .collect();
     if hit.is_empty() {
         return;
     }
-    let span = if rs == re { format!("{}", rs + 1) } else { format!("{}..{}", rs + 1, re + 1) };
+    let span = if rs == re {
+        format!("{}", rs + 1)
+    } else {
+        format!("{}..{}", rs + 1, re + 1)
+    };
     for c in from.max(c0)..=ce {
         let i = (c - c0) as usize;
         for r in &hit {
@@ -123,7 +131,10 @@ pub(super) fn apply(
                     row: hdr + 1,
                     col: cs + 1,
                     column: caption(head, c0, cs),
-                    reason: fill_template(HEADER_TPL, &[&format!("{}:{}", letters(cs), letters(ce))]),
+                    reason: fill_template(
+                        HEADER_TPL,
+                        &[&format!("{}:{}", letters(cs), letters(ce))],
+                    ),
                 });
             }
             continue;
@@ -137,7 +148,16 @@ pub(super) fn apply(
             let id_seen = ic == cs;
             if id_seen {
                 // the top row keeps its id; the cells merged with it were not given
-                cover(sheet, c0, head, (rs, cs, rs, ce), cs + 1, rows, &mut out, rep);
+                cover(
+                    sheet,
+                    c0,
+                    head,
+                    (rs, cs, rs, ce),
+                    cs + 1,
+                    rows,
+                    &mut out,
+                    rep,
+                );
             }
             if re == rs && id_seen {
                 continue;

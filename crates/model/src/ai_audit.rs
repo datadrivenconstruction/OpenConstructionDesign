@@ -76,7 +76,10 @@ pub(crate) fn strip_for_copy(path: &Path, keep_journal: bool) -> Result<(), Erro
     }
     db.execute_batch("VACUUM;")?;
     db.close().map_err(|(_, e)| Error::Db(e))?;
-    std::fs::OpenOptions::new().write(true).open(path)?.sync_all()?;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)?
+        .sync_all()?;
     Ok(())
 }
 
@@ -386,7 +389,8 @@ mod tests {
         e.text = Some("sent to https://h.test/v1?key=FAKEKEY123".into());
         m.audit_append(&e).unwrap();
         m.audit_append(&entry("turn")).unwrap();
-        m.chat_save(&[("user".into(), "my FAKEKEY123".into())]).unwrap();
+        m.chat_save(&[("user".into(), "my FAKEKEY123".into())])
+            .unwrap();
         let head = m.change_head();
         assert_eq!(m.audit_rewrite(origin, mask).unwrap(), 2);
         let all = m.audit_list(0, 10).unwrap();
@@ -538,19 +542,29 @@ mod tests {
             let ns = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| d.as_nanos());
-            let dst = std::env::temp_dir().join(format!("ddc-copy-{}-{ns}.ddc", std::process::id()));
+            let dst =
+                std::env::temp_dir().join(format!("ddc-copy-{}-{ns}.ddc", std::process::id()));
             m.save_shared_copy(&dst, keep, &mut |_, _| Ok(())).unwrap();
             let c = Model::open(dst.to_str().unwrap()).unwrap();
             assert_eq!(c.ai_policy("egress.consent.https://a.test").unwrap(), None);
             assert_eq!(c.ai_policy("egress.snapshots").unwrap(), None);
             assert_eq!(c.ai_policy("mcp.policy").unwrap(), None);
-            assert_eq!(c.ai_policy("egress.local_only").unwrap().as_deref(), Some("1"));
-            assert_eq!(c.ai_policy("limits.max_cost").unwrap().as_deref(), Some("2"));
+            assert_eq!(
+                c.ai_policy("egress.local_only").unwrap().as_deref(),
+                Some("1")
+            );
+            assert_eq!(
+                c.ai_policy("limits.max_cost").unwrap().as_deref(),
+                Some("2")
+            );
             assert_eq!(c.audit_list(0, 10).unwrap().len(), usize::from(keep));
             drop(c);
             crate::project::remove_db_files(&dst);
         }
-        assert!(m.ai_policy("egress.snapshots").unwrap().is_some(), "source keeps its grants");
+        assert!(
+            m.ai_policy("egress.snapshots").unwrap().is_some(),
+            "source keeps its grants"
+        );
         assert_eq!(m.audit_list(0, 10).unwrap().len(), 1);
     }
 }

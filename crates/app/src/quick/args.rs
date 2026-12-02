@@ -10,16 +10,24 @@ use crate::shell::EditorApp;
 use crate::tools::Kind;
 use crate::tr_str;
 use crate::units::{display_length_lang, fmt_num_lang, ui_decimal_mark, DecimalMark, Units};
-use ddc_ui::i18n::Lang;
 use crate::wall_tool::Mode;
 use ddc_ui::cmdargs::{Args, Unit};
 use ddc_ui::frecency;
+use ddc_ui::i18n::Lang;
 use ddc_ui::notify::Level;
 use std::sync::Arc;
 
 /// Material classes (order of `ui_kit::MAT_CLASSES`) and the words that identify them.
 const MATS: [(&str, &[&str]); 6] = [
-    ("concrete", &["\u{431}\u{435}\u{442}\u{43e}\u{43d}", "\u{436}\u{431}", "\u{436}\u{435}\u{43b}\u{435}\u{437}\u{43e}\u{431}\u{435}\u{442}", "concrete"]),
+    (
+        "concrete",
+        &[
+            "\u{431}\u{435}\u{442}\u{43e}\u{43d}",
+            "\u{436}\u{431}",
+            "\u{436}\u{435}\u{43b}\u{435}\u{437}\u{43e}\u{431}\u{435}\u{442}",
+            "concrete",
+        ],
+    ),
     (
         "masonry",
         &[
@@ -33,10 +41,34 @@ const MATS: [(&str, &[&str]); 6] = [
             "block",
         ],
     ),
-    ("insulation", &["\u{443}\u{442}\u{435}\u{43f}\u{43b}", "\u{43c}\u{438}\u{43d}\u{432}\u{430}\u{442}", "insul", "wool"]),
+    (
+        "insulation",
+        &[
+            "\u{443}\u{442}\u{435}\u{43f}\u{43b}",
+            "\u{43c}\u{438}\u{43d}\u{432}\u{430}\u{442}",
+            "insul",
+            "wool",
+        ],
+    ),
     ("glass", &["\u{441}\u{442}\u{435}\u{43a}\u{43b}", "glass"]),
-    ("wood", &["\u{434}\u{435}\u{440}\u{435}\u{432}", "\u{431}\u{440}\u{443}\u{441}", "wood", "timber"]),
-    ("other", &["\u{433}\u{43a}\u{43b}", "\u{433}\u{438}\u{43f}\u{441}", "gypsum", "drywall"]),
+    (
+        "wood",
+        &[
+            "\u{434}\u{435}\u{440}\u{435}\u{432}",
+            "\u{431}\u{440}\u{443}\u{441}",
+            "wood",
+            "timber",
+        ],
+    ),
+    (
+        "other",
+        &[
+            "\u{433}\u{43a}\u{43b}",
+            "\u{433}\u{438}\u{43f}\u{441}",
+            "gypsum",
+            "drywall",
+        ],
+    ),
 ];
 
 /// Check order: masonry before concrete (an aerated concrete block is masonry).
@@ -236,7 +268,9 @@ fn num_text(a: &Args, i: usize, ru: bool, metric: bool) -> String {
     let Some((v, u)) = a.nums.get(i) else {
         return String::new();
     };
-    let d = format!("{v}").split_once('.').map_or(0, |(_, f)| f.len().min(6));
+    let d = format!("{v}")
+        .split_once('.')
+        .map_or(0, |(_, f)| f.len().min(6));
     let n = fmt_num_lang(*v, d, crate::units::lang_of(ru));
     let name = |key: &'static str| format!("{n}\u{a0}{}", tr_str(ru, key));
     match u {
@@ -290,7 +324,11 @@ pub fn preview_in(app: &EditorApp, id: &str, q: &str, mark: DecimalMark) -> Stri
     let mut bad = vec![];
     let labelled = |parts: &mut Vec<String>, key: &str, v: Option<f64>| {
         if let Some(v) = v {
-            parts.push(format!("{} {}", c.t(key), display_length_lang(v, u, c.lang)));
+            parts.push(format!(
+                "{} {}",
+                c.t(key),
+                display_length_lang(v, u, c.lang)
+            ));
         }
     };
     if is_wall_cmd(id) {
@@ -324,13 +362,13 @@ pub fn preview_in(app: &EditorApp, id: &str, q: &str, mark: DecimalMark) -> Stri
         for (i, (v, unit)) in a.nums.iter().enumerate() {
             parts.push(match unit {
                 Some(Unit::Deg | Unit::Pct) => num_text(&a, i, ru, metric),
-                _ if id == "mep.pipe" && i == 0 => format!("DN {}", fmt_num_lang(*v, 0, crate::units::lang_of(ru))),
-                _ => a
-                    .length_or_zero(i, metric)
-                    .map_or_else(
-                        || num_text(&a, i, ru, metric),
-                        |m| display_length_lang(m, u, crate::units::lang_of(ru)),
-                    ),
+                _ if id == "mep.pipe" && i == 0 => {
+                    format!("DN {}", fmt_num_lang(*v, 0, crate::units::lang_of(ru)))
+                }
+                _ => a.length_or_zero(i, metric).map_or_else(
+                    || num_text(&a, i, ru, metric),
+                    |m| display_length_lang(m, u, crate::units::lang_of(ru)),
+                ),
             });
         }
         parts.extend(a.words.iter().map(|w| format!("«{w}»")));
@@ -553,13 +591,15 @@ mod tests {
 
     /// Russian word from the data file.
     fn ru(key: &str) -> String {
-        let m: serde_json::Value = serde_json::from_str(include_str!("../../tests/data/args_ru.json")).unwrap();
+        let m: serde_json::Value =
+            serde_json::from_str(include_str!("../../tests/data/args_ru.json")).unwrap();
         m[key].as_str().unwrap().to_string()
     }
 
     /// Fills `{key}` placeholders of a query template with Russian words.
     fn q(t: &str) -> String {
-        let m: serde_json::Value = serde_json::from_str(include_str!("../../tests/data/args_ru.json")).unwrap();
+        let m: serde_json::Value =
+            serde_json::from_str(include_str!("../../tests/data/args_ru.json")).unwrap();
         let mut s = t.to_string();
         for (k, v) in m.as_object().unwrap() {
             s = s.replace(&format!("{{{k}}}"), v.as_str().unwrap());
@@ -577,7 +617,11 @@ mod tests {
         assert_eq!(material_of(&ru("block")), Some(1));
         assert_eq!(material_of(&ru("aerated")), Some(1));
         assert_eq!(material_of(&ru("rc")), Some(0));
-        assert_eq!(material_of(&ru("blo")), None, "3 Cyrillic letters are not a substring");
+        assert_eq!(
+            material_of(&ru("blo")),
+            None,
+            "3 Cyrillic letters are not a substring"
+        );
         let ed = Editor::new_in_memory().unwrap();
         assert_eq!(wall_choice(&ed, None, &[]), WallChoice::Keep);
         let cur = ed.types[ed.current_type].thickness();
@@ -679,7 +723,12 @@ mod tests {
         assert!(!apply_in(&mut a, "arch.wall", &refused, EN));
         assert_eq!(snapshot(&a), s0);
         // Russian: an invalid number is refused the same way
-        assert!(!apply_in(&mut a, "arch.wall", &q("{wall} 437 1,23,456"), RU));
+        assert!(!apply_in(
+            &mut a,
+            "arch.wall",
+            &q("{wall} 437 1,23,456"),
+            RU
+        ));
         assert_eq!(snapshot(&a), s0);
         // openings too
         a.run("arch.door");
@@ -711,14 +760,21 @@ mod tests {
             let ru = lang == Lang::Ru;
             // the thread speaks the other language: the catalog decides the preview style
             let p = crate::with_test_lang(!ru, || preview_in(&a, "arch.wall", q, mark));
-            let shown = if ru { "1\u{a0}000\u{a0}" } else { "1,000\u{a0}" };
+            let shown = if ru {
+                "1\u{a0}000\u{a0}"
+            } else {
+                "1,000\u{a0}"
+            };
             assert!(p.contains(shown), "{lang:?} {p}");
             let n0 = a.ed.types.len();
             assert!(apply_in(&mut a, "arch.wall", q, mark), "{lang:?}");
             assert_eq!(a.ed.types.len(), n0 + 1);
             let name = a.ed.types[a.ed.current_type].name.clone();
             assert!(name.ends_with(" 1000"), "{lang:?} {name:?}");
-            assert!(!name.contains([',', '\u{a0}', '\u{202f}']), "{lang:?} {name:?}");
+            assert!(
+                !name.contains([',', '\u{a0}', '\u{202f}']),
+                "{lang:?} {name:?}"
+            );
             assert!(p.contains(&name), "the preview names the stored type: {p}");
         }
     }
@@ -729,8 +785,14 @@ mod tests {
         assert_eq!(free_type_name("Brick 438", &["Brick 438"]), "Brick 438 (2)");
         let taken = ["Brick 438", "Brick 438 (2)", "Brick 438 (4)"];
         assert_eq!(free_type_name("Brick 438", &taken), "Brick 438 (3)");
-        assert_eq!(free_type_name("Brick 438 (2)", &["Brick 438 (2)"]), "Brick 438 (2) (2)");
-        for (lang, mark) in [(Lang::En, DecimalMark::Point), (Lang::Ru, DecimalMark::Comma)] {
+        assert_eq!(
+            free_type_name("Brick 438 (2)", &["Brick 438 (2)"]),
+            "Brick 438 (2) (2)"
+        );
+        for (lang, mark) in [
+            (Lang::En, DecimalMark::Point),
+            (Lang::Ru, DecimalMark::Comma),
+        ] {
             let mut a = app();
             a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
             a.run("arch.wall");
@@ -738,7 +800,10 @@ mod tests {
             let base = new_type_name(&a, 0, 1.0).0;
             for (n, th) in [(base.clone(), 0.3), (format!("{base} (2)"), 0.35)] {
                 let op = OpFn(Arc::new(move |md: &mut ddc_model::Model| {
-                    let l = ddc_model::LayerSpec { material: "X".into(), thickness: th };
+                    let l = ddc_model::LayerSpec {
+                        material: "X".into(),
+                        thickness: th,
+                    };
                     md.add_wall_type(&n, &[l]).map(|_| ())
                 }));
                 a.ed.run_op(op).unwrap();
@@ -746,9 +811,15 @@ mod tests {
             let want = format!("{base} (3)");
             assert_eq!(new_type_name(&a, 0, 1.0).0, want, "{lang:?}");
             let p = preview_in(&a, "arch.wall", "wall 1000 concrete", mark);
-            assert!(p.contains(&want), "{lang:?}: the preview names the free name: {p}");
+            assert!(
+                p.contains(&want),
+                "{lang:?}: the preview names the free name: {p}"
+            );
             let n0 = a.ed.types.len();
-            assert!(apply_in(&mut a, "arch.wall", "wall 1000 concrete", mark), "{lang:?}");
+            assert!(
+                apply_in(&mut a, "arch.wall", "wall 1000 concrete", mark),
+                "{lang:?}"
+            );
             assert_eq!(a.ed.types.len(), n0 + 1, "{lang:?}: the type is made");
             let t = &a.ed.types[a.ed.current_type];
             assert_eq!(t.name, want, "{lang:?}");
@@ -764,7 +835,12 @@ mod tests {
         let mut a = app();
         a.run("arch.wall");
         let (n0, d0) = (a.ed.types.len(), a.ed.undo_len());
-        assert!(apply_in(&mut a, "arch.wall", "wall 1,000 3,000 concrete", EN));
+        assert!(apply_in(
+            &mut a,
+            "arch.wall",
+            "wall 1,000 3,000 concrete",
+            EN
+        ));
         assert_eq!((a.ed.types.len(), a.ed.undo_len()), (n0 + 1, d0 + 1));
         let t = &a.ed.types[a.ed.current_type];
         assert!((t.thickness() - 1.0).abs() < 1e-9, "{}", t.name);
@@ -776,20 +852,33 @@ mod tests {
         let mut a = app();
         a.run("arch.wall");
         let (n0, d0) = (a.ed.types.len(), a.ed.undo_len());
-        assert!(apply_in(&mut a, "arch.wall", &q("{wall} 0,437 {m} 3000 {concrete}"), RU));
+        assert!(apply_in(
+            &mut a,
+            "arch.wall",
+            &q("{wall} 0,437 {m} 3000 {concrete}"),
+            RU
+        ));
         assert_eq!((a.ed.types.len(), a.ed.undo_len()), (n0 + 1, d0 + 1));
         let t = &a.ed.types[a.ed.current_type];
         assert!((t.thickness() - 0.437).abs() < 1e-9, "{}", t.name);
         assert!((a.ed.height - 3.0).abs() < 1e-9);
         // the same text in English: «0,437» is refused, nothing more is written
         let s = snapshot(&a);
-        assert!(!apply_in(&mut a, "arch.wall", "wall 0,437 m 3,000 concrete", EN));
+        assert!(!apply_in(
+            &mut a,
+            "arch.wall",
+            "wall 0,437 m 3,000 concrete",
+            EN
+        ));
         assert_eq!(snapshot(&a), s);
         // feet-inches in both marks (8'6" = 2.5908 m: a height within limits)
         for m in [EN, RU] {
             let mut a = app();
             a.run("arch.wall");
-            assert!(apply_in(&mut a, "arch.wall", "wall 200mm 8'6\"", m), "{m:?}");
+            assert!(
+                apply_in(&mut a, "arch.wall", "wall 200mm 8'6\"", m),
+                "{m:?}"
+            );
             assert!((a.ed.height - 102.0 * 0.0254).abs() < 1e-9, "{m:?}");
         }
     }
@@ -902,7 +991,10 @@ mod tests {
         let p = preview_lang(&mut a, Lang::En, PT, "arch.wall", "wall 200 1234.5 m");
         assert!(p.contains("1,234.5\u{a0}m"), "{p}");
         // quoted spans are document names (the seed type follows the language it was made in)
-        let unquoted: String = p.split('\u{201c}').map(|s| s.split_once('\u{201d}').map_or(s, |x| x.1)).collect();
+        let unquoted: String = p
+            .split('\u{201c}')
+            .map(|s| s.split_once('\u{201d}').map_or(s, |x| x.1))
+            .collect();
         assert!(!has_cyrillic(&unquoted), "{p}");
         let p = preview_lang(&mut a, Lang::Ru, CM, "arch.wall", "wall 200 1234,5 \u{43c}");
         assert!(p.contains("1\u{a0}234,5\u{a0}\u{43c}"), "{p}");
@@ -914,7 +1006,13 @@ mod tests {
         // centimetres and millimetres
         let p = preview_lang(&mut a, Lang::En, PT, "arch.wall", "wall 200 20000 cm");
         assert!(p.contains("20,000\u{a0}cm"), "{p}");
-        let p = preview_lang(&mut a, Lang::Ru, CM, "arch.wall", "wall 200 20000 \u{441}\u{43c}");
+        let p = preview_lang(
+            &mut a,
+            Lang::Ru,
+            CM,
+            "arch.wall",
+            "wall 200 20000 \u{441}\u{43c}",
+        );
         assert!(p.contains("20\u{a0}000\u{a0}\u{441}\u{43c}"), "{p}");
         let p = preview_lang(&mut a, Lang::En, PT, "arch.door", "door 30000");
         assert!(p.contains("30,000\u{a0}mm"), "{p}");
@@ -923,7 +1021,13 @@ mod tests {
         // too-thin / too-thick wall: the same text rules
         let p = preview_lang(&mut a, Lang::En, PT, "arch.wall", "wall 2000.5 mm");
         assert!(p.contains("2,000.5\u{a0}mm"), "{p}");
-        let p = preview_lang(&mut a, Lang::Ru, CM, "arch.wall", "wall 2000,5 \u{43c}\u{43c}");
+        let p = preview_lang(
+            &mut a,
+            Lang::Ru,
+            CM,
+            "arch.wall",
+            "wall 2000,5 \u{43c}\u{43c}",
+        );
         assert!(p.contains("2\u{a0}000,5\u{a0}\u{43c}\u{43c}"), "{p}");
     }
 
@@ -935,7 +1039,10 @@ mod tests {
         a.ed.tool.units = Units::Imperial;
         // a bare number is inches in an imperial project
         let p = preview_lang(&mut a, Lang::En, PT, "arch.door", "door 900");
-        assert!(p.contains("900\"") && !has_cyrillic(&p.replace("\u{201c}", "")), "{p}");
+        assert!(
+            p.contains("900\"") && !has_cyrillic(&p.replace("\u{201c}", "")),
+            "{p}"
+        );
         let p = preview_lang(&mut a, Lang::Ru, CM, "arch.door", "door 900,5");
         assert!(p.contains("900,5\""), "{p}");
         // feet with a thousands group

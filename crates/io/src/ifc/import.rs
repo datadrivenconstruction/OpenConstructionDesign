@@ -10,19 +10,19 @@ mod commit;
 mod fit;
 mod gsolid;
 pub use gsolid::PSolid;
+mod elem_types;
 mod host_voids;
 mod matdef;
 mod mep_links;
 mod project;
 mod props;
 mod source;
-mod elem_types;
 mod stairs;
 mod surf;
 mod tess;
 mod types;
-pub use types::{type_drafts, TypeDraft};
 pub(crate) use types::item_parts;
+pub use types::{type_drafts, TypeDraft};
 mod uparams;
 
 pub(in crate::ifc) use props::{units as file_units, Units, QSETS};
@@ -37,9 +37,9 @@ use rusqlite::Connection;
 use super::reader::{Args, Entity, StepError, StepFile, Value};
 
 pub(in crate::ifc) use commit::commit_with_ctl;
+pub use elem_types::PElemType;
 pub use mep_links::{PEnd, PMepLink};
 pub use source::IfcFile;
-pub use elem_types::PElemType;
 pub use stairs::{PRailing, PRamp, PStair};
 
 #[derive(Debug)]
@@ -149,7 +149,11 @@ impl ImportReport {
     pub fn not_native(&self) -> Vec<(String, usize, String)> {
         let split = |k: &String, n: &usize, how: &str| {
             let (class, why) = k.split_once(": ").unwrap_or((k.as_str(), ""));
-            let why = if why.is_empty() { how.to_string() } else { format!("{how}: {why}") };
+            let why = if why.is_empty() {
+                how.to_string()
+            } else {
+                format!("{how}: {why}")
+            };
             (class.to_string(), *n, why)
         };
         let mut v: Vec<_> = self
@@ -1455,7 +1459,13 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                 f.leaf(*q).is_some_and(|pe| {
                     matches!(
                         Rd::at(&pe, 2).as_str(),
-                        Some("DDC_Component" | "DDC_MepRun" | "DDC_MepFitting" | "DDC_MepPort" | "DDC_Cable")
+                        Some(
+                            "DDC_Component"
+                                | "DDC_MepRun"
+                                | "DDC_MepFitting"
+                                | "DDC_MepPort"
+                                | "DDC_Cable"
+                        )
                     )
                 })
             })
@@ -1519,9 +1529,9 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     }
     let elev_mode = storey_elevation_mode(&cand);
     if elev_mode == ElevMode::Attr {
-        pl.report.warnings.push(
-            "storeys: placements are flat, levels taken from the Elevation attribute".into(),
-        );
+        pl.report
+            .warnings
+            .push("storeys: placements are flat, levels taken from the Elevation attribute".into());
     } else if elev_mode == ElevMode::PlacementWarn {
         pl.report
             .warnings
@@ -1580,7 +1590,9 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         if !props.contains_key(&id) || is_resource(ty) || ty == "IFCOPENINGELEMENT" {
             continue;
         }
-        let Some(kv) = pset(f, &props, id, "DDC_GenericSolid") else { continue };
+        let Some(kv) = pset(f, &props, id, "DDC_GenericSolid") else {
+            continue;
+        };
         let Some(e) = f.get(id) else { continue };
         let n = pl.solids.len();
         match gsolid::read(&mut pl, scale, ty, e, &kv, storey_of(id)) {
@@ -1964,7 +1976,9 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         }
     }
     for (id, h) in slab_voids {
-        let (Some(e), Some(ty)) = (f.get(id), f.type_of(id)) else { continue };
+        let (Some(e), Some(ty)) = (f.get(id), f.type_of(id)) else {
+            continue;
+        };
         let hosts: Vec<host_voids::Host> = std::iter::once(h)
             .chain(parts_of.get(&h).into_iter().flatten().copied())
             .filter_map(|x| {
@@ -2257,7 +2271,10 @@ fn part_ids(f: &StepFile, kids_of: &HashMap<u32, Vec<u32>>, id: u32) -> Vec<(Str
         let (Some(ty), Some(e)) = (f.type_of(k), f.get(k)) else {
             continue;
         };
-        let Some(g) = Rd::arg(e, 0).as_str().filter(|g| super::step::is_global_id(g)) else {
+        let Some(g) = Rd::arg(e, 0)
+            .as_str()
+            .filter(|g| super::step::is_global_id(g))
+        else {
             continue;
         };
         let at = n.entry(ty).or_default();
@@ -2717,7 +2734,13 @@ fn elevation_top(
         best
     };
     let mut us: Vec<f64> = vec![0.0, l];
-    us.extend(rings.iter().flatten().map(|p| p.0).filter(|u| *u > 1e-9 && *u < l - 1e-9));
+    us.extend(
+        rings
+            .iter()
+            .flatten()
+            .map(|p| p.0)
+            .filter(|u| *u > 1e-9 && *u < l - 1e-9),
+    );
     us.sort_by(f64::total_cmp);
     us.dedup_by(|x, y| (*x - *y).abs() < 1e-9);
     // left and right limits at each vertex keep steps in the top
@@ -2952,7 +2975,12 @@ fn wall(
                 Some(t) => *t,
                 None => {
                     let base = elem_types::type_name(&rd.f, ctx.typed, id, "IFCWALLTYPE")
-                        .or_else(|| Rd::arg(se, 1).as_str().filter(|s| !s.is_empty()).map(str::to_string))
+                        .or_else(|| {
+                            Rd::arg(se, 1)
+                                .as_str()
+                                .filter(|s| !s.is_empty())
+                                .map(str::to_string)
+                        })
                         .unwrap_or_else(|| format!("Wall type #{set}"));
                     let name = if sense_neg {
                         format!("{base} (reversed)")
@@ -3185,7 +3213,11 @@ fn footing(
         });
         return Ok(());
     }
-    let steps: Vec<Step> = fit.steps.iter().map(|&(w, l, h)| Step { w, l, h }).collect();
+    let steps: Vec<Step> = fit
+        .steps
+        .iter()
+        .map(|&(w, l, h)| Step { w, l, h })
+        .collect();
     Isolated {
         round: fit.round,
         steps: steps.clone(),
@@ -3721,7 +3753,10 @@ fn member(
     let column = if column && u[2] < 0.5 {
         *pl.report
             .approximated
-            .entry(format!("{}: lying column read as beam", rd.f.type_of(id).unwrap_or("IFCCOLUMN")))
+            .entry(format!(
+                "{}: lying column read as beam",
+                rd.f.type_of(id).unwrap_or("IFCCOLUMN")
+            ))
             .or_default() += 1;
         false
     } else {
@@ -3899,7 +3934,10 @@ fn member_extrusion(rd: &mut Rd, e: &Entity) -> Result<MemberBody, Why> {
             (Shape::Poly(poly), s)
         }
     };
-    let name = Rd::arg(pe, 1).as_str().filter(|s| !s.is_empty()).map(str::to_string);
+    let name = Rd::arg(pe, 1)
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
     Ok((shape, sfr, v, name))
 }
 
@@ -3913,9 +3951,20 @@ fn member_from_mesh(rd: &mut Rd, e: &Entity) -> Result<MemberBody, Why> {
         hi = [hi[0].max(q.0), hi[1].max(q.1)];
     }
     let c = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, 0.0];
-    let poly = ring.iter().map(|q| (snap(q.0 - c[0]), snap(q.1 - c[1]))).collect();
-    let sfr = Frame { o: fr.apply(c), ..fr };
-    Ok((ddc_model::MemberShape::Poly(poly), sfr, mul(fr.z, len), None))
+    let poly = ring
+        .iter()
+        .map(|q| (snap(q.0 - c[0]), snap(q.1 - c[1])))
+        .collect();
+    let sfr = Frame {
+        o: fr.apply(c),
+        ..fr
+    };
+    Ok((
+        ddc_model::MemberShape::Poly(poly),
+        sfr,
+        mul(fr.z, len),
+        None,
+    ))
 }
 
 /// Profile of a part's single extruded body: rectangle (x, y) or circle (diameter).
@@ -4573,9 +4622,17 @@ pub(crate) mod tests {
     fn source_model() -> Model {
         let mut m = Model::open(":memory:").unwrap();
         let l1 = m.add_level("L1", 0.0).unwrap();
-        let l2 = m.add_level(crate::ru_fixtures::ru("storey_2"), 3.2).unwrap();
+        let l2 = m
+            .add_level(crate::ru_fixtures::ru("storey_2"), 3.2)
+            .unwrap();
         let ext = m
-            .add_wall_type("ext", &[layer("brick", 0.2), layer(crate::ru_fixtures::ru("insulation_lc"), 0.1)])
+            .add_wall_type(
+                "ext",
+                &[
+                    layer("brick", 0.2),
+                    layer(crate::ru_fixtures::ru("insulation_lc"), 0.1),
+                ],
+            )
             .unwrap();
         let int = m.add_wall_type("int", &[layer("gypsum", 0.125)]).unwrap();
         let wall = |m: &mut Model, a, b, level, base_offset, height, wall_type, offset0| {
@@ -4990,14 +5047,11 @@ pub(crate) mod tests {
             .unwrap();
         let tilted = text.replace(
             ap,
-            &format!(
-                "{}\n#99999=IFCDIRECTION((0.,0.5,1.));",
-                {
-                    let mut parts: Vec<&str> = ap.trim_end_matches(");").split(',').collect();
-                    parts[1] = "#99999";
-                    format!("{});", parts.join(","))
-                }
-            ),
+            &format!("{}\n#99999=IFCDIRECTION((0.,0.5,1.));", {
+                let mut parts: Vec<&str> = ap.trim_end_matches(");").split(',').collect();
+                parts[1] = "#99999";
+                format!("{});", parts.join(","))
+            }),
         );
         let pl = plan(&StepFile::parse(tilted.as_bytes()).unwrap()).unwrap();
         assert_eq!(pl.report.separators, 0, "{:?}", pl.report.skipped);
@@ -5266,7 +5320,10 @@ END-ISO-10303-21;
         assert_eq!(s.3, [(1.0, 0.9, 0.0, 2.1, "door".to_string())]);
         let vol: HashMap<String, f64> = s.4.into_iter().collect();
         assert!((vol["Brick"] - 1.862).abs() < 1e-9, "{vol:?}");
-        assert!((vol[crate::ru_fixtures::ru("insulation_cap")] - 0.4655).abs() < 1e-9, "{vol:?}");
+        assert!(
+            (vol[crate::ru_fixtures::ru("insulation_cap")] - 0.4655).abs() < 1e-9,
+            "{vol:?}"
+        );
     }
 
     #[test]
@@ -5285,7 +5342,10 @@ END-ISO-10303-21;
         assert_eq!(p.types[0].name, "Ext 250 (reversed)");
         assert_eq!(
             p.types[0].layers[0],
-            (crate::ru_fixtures::ru("insulation_cap").into(), snap(50.0 * 0.3048))
+            (
+                crate::ru_fixtures::ru("insulation_cap").into(),
+                snap(50.0 * 0.3048)
+            )
         );
         assert_eq!(p.walls[0].a, (304.8, 609.6));
         assert_eq!(p.walls[0].offset0, None);
@@ -5392,7 +5452,11 @@ END-ISO-10303-21;
         for _ in 0..inputs.len() {
             match rx.recv_timeout(PER_INPUT) {
                 Ok((i, Ok(dt))) => {
-                    assert!(dt <= PER_INPUT, "mutation {i} took {dt:?}; input: {}", save(i));
+                    assert!(
+                        dt <= PER_INPUT,
+                        "mutation {i} took {dt:?}; input: {}",
+                        save(i)
+                    );
                     done[i] = true;
                     slowest = slowest.max((dt, i));
                 }
@@ -5409,8 +5473,14 @@ END-ISO-10303-21;
             }
         }
         let total = t0.elapsed();
-        eprintln!("300 mutations in {total:?}; slowest {} took {:?}", slowest.1, slowest.0);
-        assert!(total <= TOTAL, "300 mutations took {total:?}, budget {TOTAL:?}");
+        eprintln!(
+            "300 mutations in {total:?}; slowest {} took {:?}",
+            slowest.1, slowest.0
+        );
+        assert!(
+            total <= TOTAL,
+            "300 mutations took {total:?}, budget {TOTAL:?}"
+        );
     }
 
     #[test]
@@ -5490,7 +5560,10 @@ END-ISO-10303-21;
             );
         let p = plan(&StepFile::parse(down.as_bytes()).unwrap()).unwrap();
         assert_eq!(p.walls.len(), 1, "{:?}", p.report);
-        assert_eq!(p.types[0].layers[0].0, crate::ru_fixtures::ru("insulation_cap"));
+        assert_eq!(
+            p.types[0].layers[0].0,
+            crate::ru_fixtures::ru("insulation_cap")
+        );
         assert!(p.types[0].name.ends_with("(reversed)"));
         assert_eq!(p.walls[0].a, (1.0, 2.0));
         let tilt = SAMPLE_2X3.replace(

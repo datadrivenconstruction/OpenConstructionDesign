@@ -28,7 +28,9 @@ const LONG: Duration = Duration::from_secs(1800);
 fn metric(text: &str, key: &str) -> Option<f64> {
     let rest = &text[text.find(key)? + key.len()..];
     let rest = rest.trim_start_matches(|c: char| !(c.is_ascii_digit() || c == '-'));
-    let end = rest.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-')).unwrap_or(rest.len());
+    let end = rest
+        .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
+        .unwrap_or(rest.len());
     rest[..end].parse().ok()
 }
 
@@ -59,13 +61,17 @@ fn said(facts: &Facts, sway_mm: f64) -> Said {
 
 #[test]
 fn h01_tower_through_the_tools_meets_every_oracle() {
-    tower("H01_lattice_tower_300.toml", "Plates and bolts at the nodes", |s| {
-        format!(
+    tower(
+        "H01_lattice_tower_300.toml",
+        "Plates and bolts at the nodes",
+        |s| {
+            format!(
             "Built the 300 m tower on curved legs: {} levels with {} platform decks, {} stairs and {} lifts in the legs; \
              the wind sway at the top is about {:.0} mm (preliminary). {} connections with {} gusset plates and bolts at the nodes.",
             s.levels, s.slabs, s.stairs, s.lifts, s.sway_mm, s.conns, s.parts
         )
-    });
+        },
+    );
 }
 
 #[test]
@@ -108,14 +114,20 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     ed.reload().unwrap();
     let mut s = start(&mut ed, cfg(p.clone()));
     let view = view_of(&ed);
-    s.send_turn(&mut ed, brief.clone(), view, Mode::Propose).unwrap();
+    s.send_turn(&mut ed, brief.clone(), view, Mode::Propose)
+        .unwrap();
     assert!(s.wait_idle(&mut ed, LONG), "the turn did not finish");
     let mut answer = String::new();
     let mut refused = vec![];
     for e in s.drain_events() {
         match e {
             UiEvent::Text(x) => answer.push_str(&x),
-            UiEvent::Tool { name, ok: Some(false), err, .. } => refused.push((name, err)),
+            UiEvent::Tool {
+                name,
+                ok: Some(false),
+                err,
+                ..
+            } => refused.push((name, err)),
             _ => {}
         }
     }
@@ -123,12 +135,23 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     let results = tool_results(&p);
     assert_eq!(results.len(), 5, "{results:?}");
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    assert!(results[0].0.contains("steel_frame") && results[0].0.contains("connect_members"), "{}", results[0].0);
+    assert!(
+        results[0].0.contains("steel_frame") && results[0].0.contains("connect_members"),
+        "{}",
+        results[0].0
+    );
 
     let plan = plan_of(&s);
-    let issues: Vec<_> = plan.issues.iter().chain(&plan.main_issues).cloned().collect();
+    let issues: Vec<_> = plan
+        .issues
+        .iter()
+        .chain(&plan.main_issues)
+        .cloned()
+        .collect();
     let seq = apply_and_check(&mut s, &mut ed);
-    let receipts = vec![WriteReceipt::build(&plan.diff, &plan.qty, &issues, seq as u64, true, &case.id)];
+    let receipts = vec![WriteReceipt::build(
+        &plan.diff, &plan.qty, &issues, seq as u64, true, &case.id,
+    )];
     drop(s);
 
     let facts = Facts::read(&ed.model).unwrap();
@@ -136,13 +159,17 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     for c in &case.oracle.count {
         match facts.count(&c.spec) {
             Ok(n) if in_range(n as f64, c.min, c.max) => {}
-            Ok(n) => short.push(format!("{}: {n} (min {:?}, max {:?})", c.spec, c.min, c.max)),
+            Ok(n) => short.push(format!(
+                "{}: {n} (min {:?}, max {:?})",
+                c.spec, c.min, c.max
+            )),
             Err(e) => short.push(format!("{}: {e}", c.spec)),
         }
     }
     assert!(short.is_empty(), "count oracles: {short:#?}");
 
-    let sway = metric(&results[2].0, "sway_top_mm").unwrap_or_else(|| panic!("no sway_top_mm in {}", results[2].0));
+    let sway = metric(&results[2].0, "sway_top_mm")
+        .unwrap_or_else(|| panic!("no sway_top_mm in {}", results[2].0));
     answer = reply(&said(&facts, sway));
     let ifc = ddc_io::ifc::export_ifc(&ed.model).ok();
     let cx = EvalCx {

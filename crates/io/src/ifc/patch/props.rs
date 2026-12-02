@@ -16,8 +16,8 @@ use super::lines::{
 };
 use super::refs::{probe, Index, Probe};
 use super::{doubt, failed, Out, PatchError, PropEdit, Units, DOUBT_STRUCTURE, REASON_PROP};
-use crate::ifc::step::{real, text};
 use crate::ifc::schema_spec::IfcSchema;
+use crate::ifc::step::{real, text};
 use crate::job::Progress;
 
 const DEFINES: &str = "IFCRELDEFINESBYPROPERTIES";
@@ -528,7 +528,10 @@ fn edit_set(
     }
     if exclusive {
         for it in &gone {
-            if items.get(it).is_some_and(|p| p.referrers.as_slice() == [ps]) {
+            if items
+                .get(it)
+                .is_some_and(|p| p.referrers.as_slice() == [ps])
+            {
                 o.remove.insert(*it);
                 o.replace.remove(it);
             }
@@ -667,7 +670,10 @@ fn related_of(args: &[u8]) -> Vec<u32> {
 /// The element leaves a classification relation; the relation goes when nobody is left.
 fn leave(o: &mut Out, rel: u32, orig: &[u8], owner: u32) {
     let now = o.current_args(rel, orig);
-    let left: Vec<u32> = related_of(&now).into_iter().filter(|t| *t != owner).collect();
+    let left: Vec<u32> = related_of(&now)
+        .into_iter()
+        .filter(|t| *t != owner)
+        .collect();
     if left.is_empty() {
         o.remove.insert(rel);
         o.replace.remove(&rel);
@@ -813,7 +819,9 @@ fn classify(
         let mut done = false;
         if code.is_empty() {
             // the row shows the opening's own code when its filler has none: both leave
-            let opening = filler.and(ix.rooted.get(&e.guid).copied()).filter(|i| *i != owner);
+            let opening = filler
+                .and(ix.rooted.get(&e.guid).copied())
+                .filter(|i| *i != owner);
             for who in std::iter::once(owner).chain(opening) {
                 for (rel, orig, _) in rels_in(o, who) {
                     leave(o, rel, &orig, who);

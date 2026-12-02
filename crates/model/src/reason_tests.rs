@@ -73,7 +73,11 @@ fn modify_error_maps_to_code() {
             Code::OutsideHost,
             Some(Ref::id(Cat::Component, 3)),
         ),
-        (ModifyError::OffWall(5), Code::OffHost, Some(Ref::id(Cat::Wall, 5))),
+        (
+            ModifyError::OffWall(5),
+            Code::OffHost,
+            Some(Ref::id(Cat::Wall, 5)),
+        ),
         (ModifyError::NotFound(Target::View(1)), Code::NotFound, None),
     ];
     for (e, code, r) in cases {
@@ -86,7 +90,10 @@ fn modify_error_maps_to_code() {
     }
     let r = modify_rejection(&ModifyError::Unsupported("rotate", Target::Opening(7)));
     assert_eq!(r.got.as_deref(), Some("rotate"));
-    assert_eq!(modify_rejection(&ModifyError::BadCount).expected.as_deref(), Some(">= 2"));
+    assert_eq!(
+        modify_rejection(&ModifyError::BadCount).expected.as_deref(),
+        Some(">= 2")
+    );
 }
 
 #[test]
@@ -100,15 +107,37 @@ fn modify_too_many_maps_to_code() {
 #[test]
 fn model_errors_map_to_codes() {
     let by = vec![("opening", 3), ("dimension", 8)];
-    let r = Error::Referenced { kind: "wall", id: 2, by }.rejection();
-    assert_eq!((r.code, r.refs.clone()), (Code::Referenced, vec![Ref::id(Cat::Wall, 2)]));
+    let r = Error::Referenced {
+        kind: "wall",
+        id: 2,
+        by,
+    }
+    .rejection();
+    assert_eq!(
+        (r.code, r.refs.clone()),
+        (Code::Referenced, vec![Ref::id(Cat::Wall, 2)])
+    );
     assert_eq!(r.got.as_deref(), Some("opening:3, dimension:8"));
 
-    let r = Error::OpeningOutsideHost { kind: "slab", host: 6 }.rejection();
-    assert_eq!((r.code, r.refs), (Code::OutsideHost, vec![Ref::id(Cat::Slab, 6)]));
+    let r = Error::OpeningOutsideHost {
+        kind: "slab",
+        host: 6,
+    }
+    .rejection();
+    assert_eq!(
+        (r.code, r.refs),
+        (Code::OutsideHost, vec![Ref::id(Cat::Slab, 6)])
+    );
 
-    let r = Error::NewerVersion { found: 40, supported: 38 }.rejection();
-    assert_eq!((r.code, r.expected.as_deref(), r.got.as_deref()), (Code::NewerFile, Some("<= 38"), Some("40")));
+    let r = Error::NewerVersion {
+        found: 40,
+        supported: 38,
+    }
+    .rejection();
+    assert_eq!(
+        (r.code, r.expected.as_deref(), r.got.as_deref()),
+        (Code::NewerFile, Some("<= 38"), Some("40"))
+    );
 
     for (text, code) in [
         ("no such wall 12", Code::NotFound),
@@ -129,12 +158,21 @@ fn model_errors_map_to_codes() {
         (SheetErr::BadCut, Code::NonFinite),
         (SheetErr::BadPosition, Code::NonFinite),
         (SheetErr::BadCrop, Code::Invalid),
-        (SheetErr::NumberTaken { number: "A1".into(), name: "x".into() }, Code::Conflict),
+        (
+            SheetErr::NumberTaken {
+                number: "A1".into(),
+                name: "x".into(),
+            },
+            Code::Conflict,
+        ),
     ] {
         assert_eq!(Error::Sheet(e.clone()).rejection().code, code, "{e:?}");
     }
     assert_eq!(Error::NothingToUndo.rejection().code, Code::Internal);
-    assert_eq!(Error::Conflict("lock 3".into()).rejection().code, Code::Conflict);
+    assert_eq!(
+        Error::Conflict("lock 3".into()).rejection().code,
+        Code::Conflict
+    );
 }
 
 #[test]
@@ -142,22 +180,37 @@ fn out_of_range_states_expected_and_unit() {
     // head 1.0 + 2.5 over a 3 m wall: the sill may go up to 0.5 m
     let r = opening_fit(1, 10.0, 3.0, false, &opening(1.0, 1.2, 1.0, 2.5)).unwrap();
     assert_eq!((r.code, r.path.as_str()), (Code::OutOfRange, "/sill"));
-    assert_eq!((r.expected.as_deref(), r.got.as_deref()), (Some("0..0.5 m"), Some("1 m")));
+    assert_eq!(
+        (r.expected.as_deref(), r.got.as_deref()),
+        (Some("0..0.5 m"), Some("1 m"))
+    );
     assert_eq!(r.refs, vec![Ref::id(Cat::Wall, 1)]);
 
     let r = opening_fit(1, 10.0, 3.0, false, &opening(1.0, 1.2, 0.0, 3.4)).unwrap();
-    assert_eq!((r.path.as_str(), r.expected.as_deref(), r.got.as_deref()), ("/height", Some("0..3 m"), Some("3.4 m")));
+    assert_eq!(
+        (r.path.as_str(), r.expected.as_deref(), r.got.as_deref()),
+        ("/height", Some("0..3 m"), Some("3.4 m"))
+    );
 
     let r = opening_fit(1, 10.0, 3.0, false, &opening(9.5, 1.2, 0.0, 2.0)).unwrap();
-    assert_eq!((r.path.as_str(), r.expected.as_deref(), r.got.as_deref()), ("/along", Some("0..8.8 m"), Some("9.5 m")));
+    assert_eq!(
+        (r.path.as_str(), r.expected.as_deref(), r.got.as_deref()),
+        ("/along", Some("0..8.8 m"), Some("9.5 m"))
+    );
 
     let r = opening_fit(1, 10.0, 3.0, false, &opening(0.0, 12.0, 0.0, 2.0)).unwrap();
-    assert_eq!((r.path.as_str(), r.expected.as_deref()), ("/width", Some("0..10 m")));
+    assert_eq!(
+        (r.path.as_str(), r.expected.as_deref()),
+        ("/width", Some("0..10 m"))
+    );
 
     // a top profile clips the head: only the sill bound remains
     assert!(opening_fit(1, 10.0, 3.0, true, &opening(1.0, 1.2, 1.0, 2.5)).is_none());
     let r = opening_fit(1, 10.0, 3.0, true, &opening(1.0, 1.2, -0.2, 2.5)).unwrap();
-    assert_eq!((r.expected.as_deref(), r.got.as_deref()), (Some(">= 0 m"), Some("-0.2 m")));
+    assert_eq!(
+        (r.expected.as_deref(), r.got.as_deref()),
+        (Some(">= 0 m"), Some("-0.2 m"))
+    );
 }
 
 #[test]

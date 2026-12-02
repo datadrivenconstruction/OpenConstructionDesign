@@ -63,15 +63,29 @@ fn close_and_save(a: &mut EditorApp, fam: i64) {
     assert_eq!(p, Pending::Close);
     answer(a, p, Act::Save);
     assert!(!a.project_ui.close_now, "nothing closes before the answer");
-    assert!(a.project_ui.job.is_none(), "no project save before the answer");
-    assert_eq!(a.project_ui.after_drafts, Some(Pending::Close), "the close waits");
+    assert!(
+        a.project_ui.job.is_none(),
+        "no project save before the answer"
+    );
+    assert_eq!(
+        a.project_ui.after_drafts,
+        Some(Pending::Close),
+        "the close waits"
+    );
     assert!(fe::asks_overwrite(), "the family window asks");
     let c = &a.sh.cat;
-    assert_eq!(a.ed.status.as_deref(), Some(c.t("drafts_overwrite.drafts.ow_wait").as_str()), "says why");
+    assert_eq!(
+        a.ed.status.as_deref(),
+        Some(c.t("drafts_overwrite.drafts.ow_wait").as_str()),
+        "says why"
+    );
     let text = fe::overwrite_text_for_test(c).expect("question text");
     assert!(text.contains(&c.t("drafts_overwrite.ow.project")), "{text}");
     assert!(text.contains("Std"), "{text}");
-    assert!((fe::type_w_for_test(&a.ed.model, fam) - 1.0).abs() < 1e-9, "asking writes nothing");
+    assert!(
+        (fe::type_w_for_test(&a.ed.model, fam) - 1.0).abs() < 1e-9,
+        "asking writes nothing"
+    );
     assert_eq!(a.ed.undo_len(), steps);
     // frames go by while the question is up: the close keeps waiting
     resume_drafts(a);
@@ -83,11 +97,20 @@ fn close_and_save(a: &mut EditorApp, fam: i64) {
 #[test]
 fn strings_exist_in_both_languages() {
     let (en, ru) = (Catalog::new(Lang::En), Catalog::new(Lang::Ru));
-    for k in ["drafts_overwrite.ow.project", "drafts_overwrite.drafts.ow_wait", "drafts_overwrite.drafts.ow_back"] {
+    for k in [
+        "drafts_overwrite.ow.project",
+        "drafts_overwrite.drafts.ow_wait",
+        "drafts_overwrite.drafts.ow_back",
+    ] {
         assert_ne!(en.t(k), k, "en {k}");
         assert_ne!(ru.t(k), k, "ru {k}");
         assert_ne!(en.t(k), ru.t(k), "{k} is translated");
-        assert!(ru.t(k).chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)), "ru {k}");
+        assert!(
+            ru.t(k)
+                .chars()
+                .any(|c| ('\u{400}'..='\u{4ff}').contains(&c)),
+            "ru {k}"
+        );
     }
 }
 
@@ -99,12 +122,26 @@ fn replace_loads_the_family_writes_the_file_and_closes() {
         let steps = a.ed.undo_len();
         fe::answer_overwrite_for_test(&mut a.ed, &a.sh.cat, true);
         assert!(!fe::asks_overwrite());
-        assert!((fe::type_w_for_test(&a.ed.model, fam) - 2.0).abs() < 1e-9, "{lang:?}");
-        assert_eq!(a.ed.undo_len(), steps + 1, "{lang:?}: one undo step for the load");
+        assert!(
+            (fe::type_w_for_test(&a.ed.model, fam) - 2.0).abs() < 1e-9,
+            "{lang:?}"
+        );
+        assert_eq!(
+            a.ed.undo_len(),
+            steps + 1,
+            "{lang:?}: one undo step for the load"
+        );
         resume_drafts(&mut a);
         wait(&mut a);
-        assert!(a.project_ui.close_now, "{lang:?}: the close goes on after the save");
-        assert!(!unsaved(&a).any(), "{lang:?}: everything is in the file: {:?}", unsaved(&a));
+        assert!(
+            a.project_ui.close_now,
+            "{lang:?}: the close goes on after the save"
+        );
+        assert!(
+            !unsaved(&a).any(),
+            "{lang:?}: everything is in the file: {:?}",
+            unsaved(&a)
+        );
         assert_eq!(drafts::count(&a.ed), 0, "{lang:?}");
         assert!(a.project_ui.after_drafts.is_none());
         done(&d);
@@ -124,11 +161,21 @@ fn back_keeps_the_draft_and_the_project_and_stays_open() {
         assert!(a.project_ui.after_drafts.is_none() && a.project_ui.prompt.is_none());
         assert!(a.project_ui.job.is_none(), "{lang:?}: no save ran");
         let c = &a.sh.cat;
-        assert_eq!(a.ed.status.as_deref(), Some(c.t("drafts_overwrite.drafts.ow_back").as_str()));
+        assert_eq!(
+            a.ed.status.as_deref(),
+            Some(c.t("drafts_overwrite.drafts.ow_back").as_str())
+        );
         assert_eq!(drafts::count(&a.ed), 1, "{lang:?}: the edits stay a draft");
-        assert!((fe::type_w_for_test(&a.ed.model, fam) - 1.0).abs() < 1e-9, "{lang:?}");
+        assert!(
+            (fe::type_w_for_test(&a.ed.model, fam) - 1.0).abs() < 1e-9,
+            "{lang:?}"
+        );
         assert_eq!(a.ed.undo_len(), steps, "{lang:?}: the model is as it was");
-        assert_eq!(std::fs::read(&file).unwrap(), before, "{lang:?}: the file is untouched");
+        assert_eq!(
+            std::fs::read(&file).unwrap(),
+            before,
+            "{lang:?}: the file is untouched"
+        );
         // the next close asks again
         assert!(close_requested(&mut a));
         assert_eq!(a.project_ui.prompt, Some(Pending::Close));
@@ -143,7 +190,10 @@ fn a_question_gone_unanswered_counts_as_back() {
         close_and_save(&mut a, fam);
         fe::with(|s| s.ow = None);
         resume_drafts(&mut a);
-        assert!(!a.project_ui.close_now && a.project_ui.after_drafts.is_none(), "{lang:?}");
+        assert!(
+            !a.project_ui.close_now && a.project_ui.after_drafts.is_none(),
+            "{lang:?}"
+        );
         assert_eq!(drafts::count(&a.ed), 1, "{lang:?}");
         assert!((fe::type_w_for_test(&a.ed.model, fam) - 1.0).abs() < 1e-9);
         done(&d);
@@ -162,9 +212,15 @@ fn a_refused_family_after_replace_writes_nothing_and_stays_open() {
         assert!(!a.project_ui.close_now, "{lang:?}");
         assert!(a.project_ui.after_drafts.is_none() && a.project_ui.job.is_none());
         let st = a.ed.status.clone().unwrap_or_default();
-        assert!(st.contains("Broken") && !st.contains("family_load."), "{lang:?}: says which: {st}");
+        assert!(
+            st.contains("Broken") && !st.contains("family_load."),
+            "{lang:?}: says which: {st}"
+        );
         assert_eq!(drafts::count(&a.ed), 2, "{lang:?}: both drafts kept");
-        assert!((fe::type_w_for_test(&a.ed.model, fam) - 1.0).abs() < 1e-9, "{lang:?}");
+        assert!(
+            (fe::type_w_for_test(&a.ed.model, fam) - 1.0).abs() < 1e-9,
+            "{lang:?}"
+        );
         assert_eq!(a.ed.undo_len(), steps, "{lang:?}: all or none");
         done(&d);
     }
@@ -172,13 +228,26 @@ fn a_refused_family_after_replace_writes_nothing_and_stays_open() {
 
 /// The waiting close stays, the edits stay, and the refusal says why.
 fn still_waits(a: &EditorApp, fam: i64, lang: Lang) {
-    assert_eq!(a.project_ui.after_drafts, Some(Pending::Close), "{lang:?}: the close waits");
-    assert!(a.project_ui.prompt.is_none() && a.project_ui.job.is_none(), "{lang:?}");
+    assert_eq!(
+        a.project_ui.after_drafts,
+        Some(Pending::Close),
+        "{lang:?}: the close waits"
+    );
+    assert!(
+        a.project_ui.prompt.is_none() && a.project_ui.job.is_none(),
+        "{lang:?}"
+    );
     assert!(!a.project_ui.close_now, "{lang:?}");
     let c = &a.sh.cat;
-    assert_eq!(a.ed.status.as_deref(), Some(c.t("drafts_overwrite.drafts.ow_wait").as_str()));
+    assert_eq!(
+        a.ed.status.as_deref(),
+        Some(c.t("drafts_overwrite.drafts.ow_wait").as_str())
+    );
     assert_eq!(drafts::count(&a.ed), 1, "{lang:?}: the draft stays");
-    assert!((fe::type_w_for_test(&a.ed.model, fam) - 1.0).abs() < 1e-9, "{lang:?}");
+    assert!(
+        (fe::type_w_for_test(&a.ed.model, fam) - 1.0).abs() < 1e-9,
+        "{lang:?}"
+    );
 }
 
 /// Replace after a refused action: the close still goes on, with everything in the file.
@@ -186,7 +255,10 @@ fn replace_closes(a: &mut EditorApp, lang: Lang) {
     fe::answer_overwrite_for_test(&mut a.ed, &a.sh.cat, true);
     resume_drafts(a);
     wait(a);
-    assert!(a.project_ui.close_now, "{lang:?}: the close goes on after the save");
+    assert!(
+        a.project_ui.close_now,
+        "{lang:?}: the close goes on after the save"
+    );
     assert!(!unsaved(a).any(), "{lang:?}: {:?}", unsaved(a));
 }
 
@@ -206,7 +278,11 @@ fn new_open_and_sample_while_waiting_are_refused_and_the_close_goes_on() {
         still_waits(&a, fam, lang);
         request_open(&mut a, file.clone());
         still_waits(&a, fam, lang);
-        assert_eq!(std::fs::read(&file).unwrap(), before, "{lang:?}: nothing saved unasked");
+        assert_eq!(
+            std::fs::read(&file).unwrap(),
+            before,
+            "{lang:?}: nothing saved unasked"
+        );
         replace_closes(&mut a, lang);
         done(&d);
     }
@@ -218,20 +294,29 @@ fn restore_while_waiting_gives_the_dialog_back_and_keeps_the_close() {
         let (mut a, d, file, fam) = setup("refrst", lang);
         let before = std::fs::read(&file).unwrap();
         let auto = d.join("auto");
-        let snap = a
-            .ed
-            .model
-            .autosave_as(&auto.join(crate::shell::recover_win::UNTITLED), 3)
-            .unwrap();
+        let snap =
+            a.ed.model
+                .autosave_as(&auto.join(crate::shell::recover_win::UNTITLED), 3)
+                .unwrap();
         crate::shell::recover_win::mark_undecided(&auto, None).unwrap();
         let r = crate::shell::recover_win::scan_for(&auto, true, None).unwrap();
         close_and_save(&mut a, fam);
         a.ed.status = None;
         request_restore(&mut a, r, snap);
         still_waits(&a, fam, lang);
-        assert!(a.project_ui.parked.is_none(), "{lang:?}: nothing held for a refused restore");
-        assert!(a.recover.is_some(), "{lang:?}: the restore choice comes back");
-        assert_eq!(std::fs::read(&file).unwrap(), before, "{lang:?}: nothing saved unasked");
+        assert!(
+            a.project_ui.parked.is_none(),
+            "{lang:?}: nothing held for a refused restore"
+        );
+        assert!(
+            a.recover.is_some(),
+            "{lang:?}: the restore choice comes back"
+        );
+        assert_eq!(
+            std::fs::read(&file).unwrap(),
+            before,
+            "{lang:?}: nothing saved unasked"
+        );
         replace_closes(&mut a, lang);
         done(&d);
     }
@@ -266,12 +351,28 @@ fn replace_then_a_failed_write_keeps_the_work_and_stays_open() {
         fe::answer_overwrite_for_test(&mut a.ed, &a.sh.cat, true);
         resume_drafts(&mut a);
         wait(&mut a);
-        assert!(!a.project_ui.close_now, "{lang:?}: a failed save never closes");
-        assert!(matches!(a.project_ui.notice, Some(Notice::SaveFailed(_))), "{lang:?}");
+        assert!(
+            !a.project_ui.close_now,
+            "{lang:?}: a failed save never closes"
+        );
+        assert!(
+            matches!(a.project_ui.notice, Some(Notice::SaveFailed(_))),
+            "{lang:?}"
+        );
         assert!(a.project_ui.after_save.is_none() && a.project_ui.after_drafts.is_none());
-        assert_eq!(std::fs::read(&file).unwrap(), before, "{lang:?}: the old file is intact");
-        assert!(unsaved(&a).model, "{lang:?}: the loaded family still waits for a save");
-        assert!((fe::type_w_for_test(&a.ed.model, fam) - 2.0).abs() < 1e-9, "{lang:?}");
+        assert_eq!(
+            std::fs::read(&file).unwrap(),
+            before,
+            "{lang:?}: the old file is intact"
+        );
+        assert!(
+            unsaved(&a).model,
+            "{lang:?}: the loaded family still waits for a save"
+        );
+        assert!(
+            (fe::type_w_for_test(&a.ed.model, fam) - 2.0).abs() < 1e-9,
+            "{lang:?}"
+        );
         perm.set_readonly(false);
         let _ = std::fs::set_permissions(&file, perm);
         done(&d);

@@ -4,11 +4,11 @@
 //! without a window.
 
 pub mod case;
+pub mod design_oracles;
 pub mod facts;
 pub mod fire_oracles;
 pub mod form_oracles;
 pub mod geom_oracles;
-pub mod design_oracles;
 pub mod material_oracles;
 pub mod mep_oracles;
 pub mod metrics;
@@ -36,26 +36,26 @@ mod tests_design;
 #[cfg(test)]
 mod tests_fire;
 #[cfg(test)]
-mod tests_h01;
-#[cfg(test)]
 mod tests_form;
 #[cfg(test)]
 mod tests_gscript;
 #[cfg(test)]
-mod tests_mep;
+mod tests_gsuite;
 #[cfg(test)]
-mod tests_roof_trim;
+mod tests_h01;
+#[cfg(test)]
+mod tests_mep;
 #[cfg(test)]
 mod tests_query;
 #[cfg(test)]
 mod tests_receipt;
 #[cfg(test)]
-mod tests_shape;
-#[cfg(test)]
-mod tests_gsuite;
-#[cfg(test)]
 mod tests_recorded;
 #[cfg(test)]
+mod tests_roof_trim;
+#[cfg(test)]
 mod tests_run;
+#[cfg(test)]
+mod tests_shape;
 #[cfg(test)]
 mod tests_skills;

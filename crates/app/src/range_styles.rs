@@ -48,7 +48,10 @@ pub struct Styles {
 
 impl Styles {
     pub fn load(ed: &Editor, level: i64) -> Self {
-        let m = ed.model.view_styles(ViewKey::Plan(level)).unwrap_or_default();
+        let m = ed
+            .model
+            .view_styles(ViewKey::Plan(level))
+            .unwrap_or_default();
         Self {
             saved: m.clone(),
             draft: m,
@@ -167,8 +170,20 @@ fn style_cells(
         .as_ref()
         .and_then(|s| pens.pens.iter().position(|p| p.name == s.pen))
         .map_or(0, |i| i + 1);
-    if widgets::dropdown(ui, th, (id.0, id.1, "pen"), &mut sel, &pen_refs, Some(PICK_W)).changed() {
-        let pen = sel.checked_sub(1).and_then(|i| pens.pens.get(i)).map(|p| p.name.as_str());
+    if widgets::dropdown(
+        ui,
+        th,
+        (id.0, id.1, "pen"),
+        &mut sel,
+        &pen_refs,
+        Some(PICK_W),
+    )
+    .changed()
+    {
+        let pen = sel
+            .checked_sub(1)
+            .and_then(|i| pens.pens.get(i))
+            .map(|p| p.name.as_str());
         *cur = with_pen(cur.take(), pen);
     }
     let names = pats.names();
@@ -184,7 +199,14 @@ fn style_cells(
         .unwrap_or(0);
     let r = ui
         .add_enabled_ui(cur.is_some(), |ui| {
-            widgets::dropdown(ui, th, (id.0, id.1, "pattern"), &mut sel, &pat_refs, Some(PICK_W))
+            widgets::dropdown(
+                ui,
+                th,
+                (id.0, id.1, "pattern"),
+                &mut sel,
+                &pat_refs,
+                Some(PICK_W),
+            )
         })
         .inner;
     if r.changed() {
@@ -205,28 +227,30 @@ pub fn show(
 ) {
     let th = ddc_ui::theme::of(ui.ctx());
     ui.label(t(ru, "draw_quality.styles.hint"));
-    egui::Grid::new("draw_quality.styles").striped(true).show(ui, |ui| {
-        ui.label(t(ru, "draw_quality.styles.category"));
-        ui.label(t(ru, "draw_quality.styles.cut"));
-        ui.label("");
-        ui.label(t(ru, "draw_quality.styles.projection"));
-        ui.label("");
-        ui.label(t(ru, "draw_quality.styles.halftone"));
-        ui.end_row();
-        for key in CATS {
-            ui.label(cat_label(ru, key));
-            let mut ov = st.draft.get(key).cloned().unwrap_or_default();
-            style_cells(ui, &th, ru, (key, "cut"), &mut ov.cut, pens, pats);
-            style_cells(ui, &th, ru, (key, "proj"), &mut ov.projection, pens, pats);
-            halftone_box(ui, &th, ru, key, &mut ov.halftone);
+    egui::Grid::new("draw_quality.styles")
+        .striped(true)
+        .show(ui, |ui| {
+            ui.label(t(ru, "draw_quality.styles.category"));
+            ui.label(t(ru, "draw_quality.styles.cut"));
+            ui.label("");
+            ui.label(t(ru, "draw_quality.styles.projection"));
+            ui.label("");
+            ui.label(t(ru, "draw_quality.styles.halftone"));
             ui.end_row();
-            if ov.is_empty() {
-                st.draft.remove(key);
-            } else {
-                st.draft.insert(key.to_string(), ov);
+            for key in CATS {
+                ui.label(cat_label(ru, key));
+                let mut ov = st.draft.get(key).cloned().unwrap_or_default();
+                style_cells(ui, &th, ru, (key, "cut"), &mut ov.cut, pens, pats);
+                style_cells(ui, &th, ru, (key, "proj"), &mut ov.projection, pens, pats);
+                halftone_box(ui, &th, ru, key, &mut ov.halftone);
+                ui.end_row();
+                if ov.is_empty() {
+                    st.draft.remove(key);
+                } else {
+                    st.draft.insert(key.to_string(), ov);
+                }
             }
-        }
-    });
+        });
     let same = !st.changed();
     let why = t(ru, "draw_quality.no_change");
     let blocked = same.then_some(why.as_str());
@@ -237,13 +261,17 @@ pub fn show(
         }
         let revert = ui
             .add_enabled_ui(!same, |ui| {
-                widgets::Button::quiet(&t(ru, "draw_quality.revert")).show(ui, &th).clicked()
+                widgets::Button::quiet(&t(ru, "draw_quality.revert"))
+                    .show(ui, &th)
+                    .clicked()
             })
             .inner;
         if revert {
             st.revert();
         }
-        if kit::danger_button(ui, t(ru, "draw_quality.styles.clear"), !st.draft.is_empty()).clicked() {
+        if kit::danger_button(ui, t(ru, "draw_quality.styles.clear"), !st.draft.is_empty())
+            .clicked()
+        {
             st.draft.clear();
         }
     });
@@ -252,7 +280,11 @@ pub fn show(
 /// Halftone switch of one category. The row shows no text; the accessible name and the tooltip
 /// say which category it belongs to.
 fn halftone_box(ui: &mut egui::Ui, th: &Theme, ru: bool, key: &str, on: &mut bool) {
-    let name = crate::tr_lang(ru, "draw_quality.halftone", &[("category", cat_label(ru, key).as_str())]);
+    let name = crate::tr_lang(
+        ru,
+        "draw_quality.halftone",
+        &[("category", cat_label(ru, key).as_str())],
+    );
     let enabled = ui.is_enabled();
     let r = widgets::checkbox(ui, th, on, "");
     r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, enabled, *on, &name));
@@ -271,7 +303,11 @@ mod tests {
         assert_eq!(s, Some(LineStyle::new("bold", "dash")));
         let s = with_pen(s, Some("hair"));
         assert_eq!(s, Some(LineStyle::new("hair", "dash")), "pattern kept");
-        assert_eq!(with_pattern(None, "dash"), None, "no pen, nothing to pattern");
+        assert_eq!(
+            with_pattern(None, "dash"),
+            None,
+            "no pen, nothing to pattern"
+        );
         assert_eq!(with_pen(s, None), None);
     }
 
@@ -351,7 +387,11 @@ mod tests {
         for c in CATS {
             let cat = |ru| crate::tr_lang(ru, &format!("draw_quality.cat.{c}"), &[]);
             for ru in [false, true] {
-                let name = crate::tr_lang(ru, "draw_quality.halftone", &[("category", cat(ru).as_str())]);
+                let name = crate::tr_lang(
+                    ru,
+                    "draw_quality.halftone",
+                    &[("category", cat(ru).as_str())],
+                );
                 assert!(name.contains(&cat(ru)), "{c}: {name}");
             }
         }
@@ -374,7 +414,10 @@ mod tests {
         m.set_view_styles(v, &map).unwrap();
         assert_eq!(m.view_styles(v).unwrap().len(), 3);
         m.undo().unwrap();
-        assert!(m.view_styles(v).unwrap().is_empty(), "three categories, one step");
+        assert!(
+            m.view_styles(v).unwrap().is_empty(),
+            "three categories, one step"
+        );
         map.insert("nonsense".into(), StyleOverride::default());
         assert!(m.set_view_styles(v, &map).is_err());
     }

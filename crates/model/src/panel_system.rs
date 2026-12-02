@@ -124,12 +124,20 @@ fn spacing_of(v: &Value) -> Result<Spacing, Error> {
             .as_u64()
             .filter(|n| (1..=MAX_DIV as u64).contains(n))
             .map(|n| n as usize)
-            .ok_or_else(|| Error::Invalid(format!("panel system: a division needs 1 to {MAX_DIV} panels")))
+            .ok_or_else(|| {
+                Error::Invalid(format!(
+                    "panel system: a division needs 1 to {MAX_DIV} panels"
+                ))
+            })
     };
     Ok(match v["by"].as_str() {
         Some("params") => Spacing::Params(n()?),
         Some("equal") => Spacing::Equal(n()?),
-        Some("width") => Spacing::Width(v["w"].as_f64().ok_or_else(|| Error::Invalid("panel system: width".into()))?),
+        Some("width") => Spacing::Width(
+            v["w"]
+                .as_f64()
+                .ok_or_else(|| Error::Invalid("panel system: width".into()))?,
+        ),
         _ => return bad(format!("panel system: unknown division {v}")),
     })
 }
@@ -165,7 +173,10 @@ pub fn layout_of(v: &Value) -> Result<PanelLayout, Error> {
                 .as_array()
                 .ok_or_else(|| Error::Invalid("panel system: levels must be an array".into()))?
                 .iter()
-                .map(|x| x.as_f64().ok_or_else(|| Error::Invalid("panel system: bad level".into())))
+                .map(|x| {
+                    x.as_f64()
+                        .ok_or_else(|| Error::Invalid("panel system: bad level".into()))
+                })
                 .collect::<Result<_, _>>()?,
         ),
         _ => Rows::Spacing(spacing_of(&v["rows"])?),
@@ -176,12 +187,19 @@ pub fn layout_of(v: &Value) -> Result<PanelLayout, Error> {
         Some("diamond") => Pattern::Diamond,
         p => return bad(format!("panel system: pattern {p:?}")),
     };
-    let num = |k: &str| v[k].as_f64().ok_or_else(|| Error::Invalid(format!("panel system: {k} missing")));
+    let num = |k: &str| {
+        v[k].as_f64()
+            .ok_or_else(|| Error::Invalid(format!("panel system: {k} missing")))
+    };
     Ok(PanelLayout {
         cols: spacing_of(&v["cols"])?,
         rows,
         pattern,
-        limits: PanelLimits { flat: num("flat")?, cold: num("cold")?, cluster: num("cluster")? },
+        limits: PanelLimits {
+            flat: num("flat")?,
+            cold: num("cold")?,
+            cluster: num("cluster")?,
+        },
         planarize: v["planarize"].as_u64().unwrap_or(0).min(u32::MAX as u64) as u32,
     })
 }
@@ -211,21 +229,30 @@ pub(crate) fn check(db: &Connection, s: &PanelSystemSpec) -> Result<(), Error> {
         return bad("panel system: limits must be > 0 with flat <= cold");
     }
     if l.planarize > MAX_PLANARIZE {
-        return bad(format!("panel system: planarize is at most {MAX_PLANARIZE} rounds"));
+        return bad(format!(
+            "panel system: planarize is at most {MAX_PLANARIZE} rounds"
+        ));
     }
     let [w, d] = s.mullion;
     let side_ok = |x: f64| x.is_finite() && (0.0..=MAX_MULLION).contains(&x);
     if !(side_ok(w) && side_ok(d) && ((w == 0.0) == (d == 0.0))) {
-        return bad(format!("panel system: mullion sides are both 0 or both in (0, {MAX_MULLION}] m"));
+        return bad(format!(
+            "panel system: mullion sides are both 0 or both in (0, {MAX_MULLION}] m"
+        ));
     }
     if !(s.glass.is_finite() && (0.0..=MAX_GLASS).contains(&s.glass)) {
-        return bad(format!("panel system: glass thickness is outside 0..{MAX_GLASS} m"));
+        return bad(format!(
+            "panel system: glass thickness is outside 0..{MAX_GLASS} m"
+        ));
     }
     let host = crate::freeform::read(db, s.host)?;
     let p = panelize::panelize(&host.surface, l.cols, &l.rows, l.pattern, l.limits)
         .map_err(|e| Error::Invalid(format!("panel system: {e}")))?;
     if p.panels.len() > MAX_PANELS {
-        return bad(format!("panel system: {} panels is over {MAX_PANELS}", p.panels.len()));
+        return bad(format!(
+            "panel system: {} panels is over {MAX_PANELS}",
+            p.panels.len()
+        ));
     }
     Ok(())
 }
@@ -328,11 +355,19 @@ fn prism(base: &[V3], off: V3) -> Mesh {
         triangles.push([i, i + ku, j + ku]);
     }
     let face_of = vec![0; triangles.len()];
-    Mesh { positions, triangles, face_of }
+    Mesh {
+        positions,
+        triangles,
+        face_of,
+    }
 }
 
 /// Panels, edges and meshes of a spec on its host (`z0`: host level elevation).
-pub fn geom_of(s: &PanelSystemSpec, host: &crate::FreeformSpec, z0: f64) -> Result<PanelSystemGeom, Error> {
+pub fn geom_of(
+    s: &PanelSystemSpec,
+    host: &crate::FreeformSpec,
+    z0: f64,
+) -> Result<PanelSystemGeom, Error> {
     let sf = &host.surface;
     let l = &s.layout;
     let mut p = panelize::panelize(sf, l.cols, &l.rows, l.pattern, l.limits)
@@ -344,26 +379,40 @@ pub fn geom_of(s: &PanelSystemSpec, host: &crate::FreeformSpec, z0: f64) -> Resu
     }
     let off_surface = p.off_surface(sf);
     if off_surface > 0.0 {
-        loss.push(format!("planar panels: nodes up to {:.1} mm off the surface", off_surface * 1000.0));
+        loss.push(format!(
+            "planar panels: nodes up to {:.1} mm off the surface",
+            off_surface * 1000.0
+        ));
     }
     let (u0, u1) = sf.domain_u();
     let (v0, v1) = sf.domain_v();
     let kept: Vec<usize> = (0..p.panels.len())
         .filter(|&k| {
             let ns = &p.panels[k].nodes;
-            let c = ns.iter().fold([0.0, 0.0], |a, &n| [a[0] + p.uv[n][0], a[1] + p.uv[n][1]]);
+            let c = ns
+                .iter()
+                .fold([0.0, 0.0], |a, &n| [a[0] + p.uv[n][0], a[1] + p.uv[n][1]]);
             let m = ns.len() as f64;
-            host.trim.keeps([(c[0] / m - u0) / (u1 - u0), (c[1] / m - v0) / (v1 - v0)])
+            host.trim
+                .keeps([(c[0] / m - u0) / (u1 - u0), (c[1] / m - v0) / (v1 - v0)])
         })
         .collect();
     if kept.len() < p.panels.len() {
-        loss.push(format!("trim: {} panels outside the host left out", p.panels.len() - kept.len()));
+        loss.push(format!(
+            "trim: {} panels outside the host left out",
+            p.panels.len() - kept.len()
+        ));
     }
-    let normals: Vec<V3> = p
-        .uv
-        .iter()
-        .map(|t| sf.normal(t[0], t[1]).unwrap_or(V3 { x: 0.0, y: 0.0, z: 1.0 }))
-        .collect();
+    let normals: Vec<V3> =
+        p.uv.iter()
+            .map(|t| {
+                sf.normal(t[0], t[1]).unwrap_or(V3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 1.0,
+                })
+            })
+            .collect();
     for n in p.nodes.iter_mut() {
         n.z += z0;
     }
@@ -377,20 +426,32 @@ pub fn geom_of(s: &PanelSystemSpec, host: &crate::FreeformSpec, z0: f64) -> Resu
             }
         }
     }
-    let edges: Vec<[usize; 2]> = if s.mullion[0] > 0.0 { edges.into_iter().collect() } else { vec![] };
+    let edges: Vec<[usize; 2]> = if s.mullion[0] > 0.0 {
+        edges.into_iter().collect()
+    } else {
+        vec![]
+    };
     let glass = kept
         .iter()
         .map(|&k| {
             let poly: Vec<V3> = p.panels[k].nodes.iter().map(|&n| p.nodes[n]).collect();
             if s.glass > 0.0 {
-                let n = unit(newell(&poly)).unwrap_or(V3 { x: 0.0, y: 0.0, z: 1.0 });
+                let n = unit(newell(&poly)).unwrap_or(V3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 1.0,
+                });
                 let base: Vec<V3> = poly.iter().map(|q| *q - n * (0.5 * s.glass)).collect();
                 prism(&base, n * s.glass)
             } else {
                 let k = poly.len() as u32;
                 let triangles: Vec<[u32; 3]> = (1..k - 1).map(|i| [0, i, i + 1]).collect();
                 let face_of = vec![0; triangles.len()];
-                Mesh { positions: poly, triangles, face_of }
+                Mesh {
+                    positions: poly,
+                    triangles,
+                    face_of,
+                }
             }
         })
         .collect();
@@ -408,17 +469,35 @@ pub fn geom_of(s: &PanelSystemSpec, host: &crate::FreeformSpec, z0: f64) -> Resu
             let side = dir.cross(n);
             let h = side * (0.5 * w);
             let back = n * (-0.5 * s.glass);
-            let base = [pa + back - h, pa + back + h, pa + back + h - n * d, pa + back - h - n * d];
+            let base = [
+                pa + back - h,
+                pa + back + h,
+                pa + back + h - n * d,
+                pa + back - h - n * d,
+            ];
             Some(prism(&base, pb - pa))
         })
         .collect();
-    Ok(PanelSystemGeom { panels: p, kept, edges, glass, frames, planarity: (before, 0.0), off_surface, loss }
-        .with_after())
+    Ok(PanelSystemGeom {
+        panels: p,
+        kept,
+        edges,
+        glass,
+        frames,
+        planarity: (before, 0.0),
+        off_surface,
+        loss,
+    }
+    .with_after())
 }
 
 impl PanelSystemGeom {
     fn with_after(mut self) -> Self {
-        self.planarity.1 = self.kept.iter().map(|&k| self.panels.panels[k].planarity).fold(0.0, f64::max);
+        self.planarity.1 = self
+            .kept
+            .iter()
+            .map(|&k| self.panels.panels[k].planarity)
+            .fold(0.0, f64::max);
         self
     }
 
@@ -427,7 +506,11 @@ impl PanelSystemGeom {
         let kind = |k: PanelKind| self.kept.iter().filter(|&&i| ps[i].kind == k).count();
         let types: BTreeSet<usize> = self.kept.iter().map(|&i| ps[i].cluster).collect();
         let area: f64 = self.kept.iter().map(|&i| ps[i].area).sum();
-        let len: f64 = self.edges.iter().map(|&[a, b]| (self.panels.nodes[b] - self.panels.nodes[a]).len()).sum();
+        let len: f64 = self
+            .edges
+            .iter()
+            .map(|&[a, b]| (self.panels.nodes[b] - self.panels.nodes[a]).len())
+            .sum();
         PanelQty {
             panels: self.kept.len(),
             flat: kind(PanelKind::Flat),
@@ -484,13 +567,20 @@ impl Model {
             "SELECT p.id FROM panel_system p JOIN freeform f ON f.id=p.host \
              WHERE (?1 IS NULL OR f.level=?1) ORDER BY p.id",
         )?;
-        let ids: Vec<i64> = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
-        Ok(ids.into_iter().filter_map(|id| read(&self.db, id).ok().map(|s| (id, s))).collect())
+        let ids: Vec<i64> = st
+            .query_map([level], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(ids
+            .into_iter()
+            .filter_map(|id| read(&self.db, id).ok().map(|s| (id, s)))
+            .collect())
     }
 
     /// Systems hosted by freeform `host`.
     pub fn panel_systems_on(&self, host: i64) -> Result<Vec<i64>, Error> {
-        let mut st = self.db.prepare("SELECT id FROM panel_system WHERE host=?1 ORDER BY id")?;
+        let mut st = self
+            .db
+            .prepare("SELECT id FROM panel_system WHERE host=?1 ORDER BY id")?;
         let r = st.query_map([host], |r| r.get(0))?;
         Ok(r.collect::<Result<_, _>>()?)
     }

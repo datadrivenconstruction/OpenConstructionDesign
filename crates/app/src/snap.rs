@@ -60,7 +60,9 @@ pub enum SnapKind {
 impl SnapKind {
     pub fn rank(self) -> u8 {
         match self {
-            Self::Endpoint | Self::Intersection | Self::Quadrant | Self::Tracking(Guide::Cross) => 0,
+            Self::Endpoint | Self::Intersection | Self::Quadrant | Self::Tracking(Guide::Cross) => {
+                0
+            }
             Self::Midpoint | Self::Center | Self::Param => 1,
             Self::Perpendicular | Self::Tangent => 2,
             Self::WallAxis
@@ -70,7 +72,13 @@ impl SnapKind {
             | Self::WorkPlane
             | Self::Nearest => 3,
             Self::AlignXY => 3,
-            Self::Angle(_) | Self::AlignX | Self::AlignY | Self::Extension | Self::Parallel | Self::Tracking(_) | Self::EqualStep => 4,
+            Self::Angle(_)
+            | Self::AlignX
+            | Self::AlignY
+            | Self::Extension
+            | Self::Parallel
+            | Self::Tracking(_)
+            | Self::EqualStep => 4,
             Self::Grid => 5,
             Self::Free => 6,
         }
@@ -165,7 +173,10 @@ impl Default for SnapProfile {
 
 impl SnapProfile {
     /// Every kind, pinning on: the default of a family.
-    pub const ALL: SnapProfile = SnapProfile { kinds: u32::MAX, pin: true };
+    pub const ALL: SnapProfile = SnapProfile {
+        kinds: u32::MAX,
+        pin: true,
+    };
     /// Columns sit on axis crossings and centres: no wall faces, axes or perpendiculars.
     pub const COLUMN: SnapProfile = SnapProfile {
         kinds: SnapKind::Intersection.bit()
@@ -191,17 +202,26 @@ impl SnapProfile {
     /// The 3D mask: the user's toggles narrowed by this profile.
     pub fn mask3(self, user: crate::edit3d::snap::Mask) -> crate::edit3d::snap::Mask {
         use crate::edit3d::snap::{Mask, ALL};
-        Mask(ALL.iter().filter(|k| user.has(**k) && self.has3(**k)).fold(0, |m, k| m | k.bit()))
+        Mask(
+            ALL.iter()
+                .filter(|k| user.has(**k) && self.has3(**k))
+                .fold(0, |m, k| m | k.bit()),
+        )
     }
 
     /// Session profile: what the family offers, narrowed by the user's mode (a kind mask).
     pub fn within(self, user: u32) -> SnapProfile {
-        SnapProfile { kinds: self.kinds & (user | SnapKind::Free.bit()), pin: self.pin }
+        SnapProfile {
+            kinds: self.kinds & (user | SnapKind::Free.bit()),
+            pin: self.pin,
+        }
     }
 
     /// The list without the kinds the profile leaves out; the free point always stays.
     pub fn gate(self, list: Vec<Snap>) -> Vec<Snap> {
-        list.into_iter().filter(|s| s.kind == SnapKind::Free || self.has(s.kind)).collect()
+        list.into_iter()
+            .filter(|s| s.kind == SnapKind::Free || self.has(s.kind))
+            .collect()
     }
 }
 
@@ -389,7 +409,10 @@ pub fn extension_candidates(segs: &[(V2, V2)], cursor: V2, r: f64) -> Vec<Snap> 
         let perp = (u.x * w.y - u.y * w.x).abs();
         let over = if t < 0.0 { -t } else { t - len };
         if perp <= r && over > 0.0 && over <= EXT_REACH {
-            out.push(Snap { p: a + u * t, kind: SnapKind::Extension });
+            out.push(Snap {
+                p: a + u * t,
+                kind: SnapKind::Extension,
+            });
         }
     }
     out
@@ -413,7 +436,10 @@ pub fn parallel_candidates(segs: &[(V2, V2)], from: V2, cursor: V2, r: f64) -> V
         }
         let p = from + u * dot(v, u);
         if (p - cursor).len() <= r && (p - from).len() > r {
-            out.push(Snap { p, kind: SnapKind::Parallel });
+            out.push(Snap {
+                p,
+                kind: SnapKind::Parallel,
+            });
         }
     }
     out
@@ -423,7 +449,12 @@ pub fn parallel_candidates(segs: &[(V2, V2)], from: V2, cursor: V2, r: f64) -> V
 /// A guide holds within `r` of its line; the crossing is the exact corner of the two lines.
 pub fn tracking_candidates(acq: &[V2], cursor: V2, r: f64) -> Vec<Snap> {
     let mut out = vec![];
-    let mut push = |p: V2, g: Guide| out.push(Snap { p, kind: SnapKind::Tracking(g) });
+    let mut push = |p: V2, g: Guide| {
+        out.push(Snap {
+            p,
+            kind: SnapKind::Tracking(g),
+        })
+    };
     for (i, a) in acq.iter().enumerate() {
         if (cursor.x - a.x).abs() <= r {
             push(v2(a.x, cursor.y), Guide::X);
@@ -451,7 +482,10 @@ pub fn equal_step_candidate(chain: &[V2], cursor: V2, r: f64) -> Option<Snap> {
         return None;
     }
     let p = *b + v * (step / v.len());
-    ((p - cursor).len() <= r).then_some(Snap { p, kind: SnapKind::EqualStep })
+    ((p - cursor).len() <= r).then_some(Snap {
+        p,
+        kind: SnapKind::EqualStep,
+    })
 }
 
 /// Intersection of lines a1→b1 and a2→b2 within both segments.
@@ -551,7 +585,9 @@ pub fn merge(base: &mut Vec<Snap>, extra: Vec<Snap>, cursor: V2) {
     for s in base.drain(..) {
         match res.iter_mut().find(|q| (q.p - s.p).len() < 1e-9) {
             None => res.push(s),
-            Some(q) if q.kind.is_align() && !s.kind.is_align() && q.kind.rank() == s.kind.rank() => {
+            Some(q)
+                if q.kind.is_align() && !s.kind.is_align() && q.kind.rank() == s.kind.rank() =>
+            {
                 q.kind = s.kind;
             }
             Some(_) => {}
@@ -568,16 +604,31 @@ mod tests {
     #[test]
     fn profile_gates_kinds_and_keeps_free() {
         let l = vec![
-            Snap { p: v2(0.0, 0.0), kind: SnapKind::WallFace },
-            Snap { p: v2(0.0, 0.0), kind: SnapKind::Intersection },
-            Snap { p: v2(0.0, 0.0), kind: SnapKind::Free },
+            Snap {
+                p: v2(0.0, 0.0),
+                kind: SnapKind::WallFace,
+            },
+            Snap {
+                p: v2(0.0, 0.0),
+                kind: SnapKind::Intersection,
+            },
+            Snap {
+                p: v2(0.0, 0.0),
+                kind: SnapKind::Free,
+            },
         ];
-        let kinds: Vec<_> = SnapProfile::COLUMN.gate(l.clone()).iter().map(|s| s.kind).collect();
+        let kinds: Vec<_> = SnapProfile::COLUMN
+            .gate(l.clone())
+            .iter()
+            .map(|s| s.kind)
+            .collect();
         assert_eq!(kinds, [SnapKind::Intersection, SnapKind::Free]);
         assert_eq!(SnapProfile::ALL.gate(l.clone()).len(), 3);
         // the user's mode narrows the family, never widens it
         let p = SnapProfile::COLUMN.within(SnapKind::Intersection.bit() | SnapKind::WallFace.bit());
-        assert!(p.has(SnapKind::Intersection) && !p.has(SnapKind::WallFace) && !p.has(SnapKind::Grid));
+        assert!(
+            p.has(SnapKind::Intersection) && !p.has(SnapKind::WallFace) && !p.has(SnapKind::Grid)
+        );
         assert!(p.has(SnapKind::Free));
     }
 
@@ -585,12 +636,18 @@ mod tests {
     fn tracking_cross_is_exact() {
         let acq = [v2(6.0, 0.0), v2(0.0, 5.0)];
         let c = tracking_candidates(&acq, v2(6.03, 5.04), 0.12);
-        let x = c.iter().find(|s| s.kind == SnapKind::Tracking(Guide::Cross)).expect("cross");
+        let x = c
+            .iter()
+            .find(|s| s.kind == SnapKind::Tracking(Guide::Cross))
+            .expect("cross");
         assert_eq!(x.p, v2(6.0, 5.0));
         assert_eq!(SnapKind::Tracking(Guide::Cross).rank(), 0);
         // one guide: X of the first point, y stays the cursor's
         let c = tracking_candidates(&acq[..1], v2(6.05, 3.0), 0.12);
-        assert_eq!((c[0].kind, c[0].p), (SnapKind::Tracking(Guide::X), v2(6.0, 3.0)));
+        assert_eq!(
+            (c[0].kind, c[0].p),
+            (SnapKind::Tracking(Guide::X), v2(6.0, 3.0))
+        );
         assert!(tracking_candidates(&acq[..1], v2(6.5, 3.0), 0.12).is_empty());
     }
 
@@ -603,7 +660,10 @@ mod tests {
         assert!((s.p - v2(12.0, 0.0)).len() < 0.01 && ((s.p - chain[1]).len() - 6.0).abs() < 1e-9);
         // a74859c60 docstring: "along the cursor direction from its end", so 0.1 m off stays on the cursor ray
         let (c, v) = (v2(11.9, 0.1), v2(11.9, 0.1) - chain[1]);
-        let d = equal_step_candidate(&chain, c, 0.2).expect("step at 0.1 m off").p - chain[1];
+        let d = equal_step_candidate(&chain, c, 0.2)
+            .expect("step at 0.1 m off")
+            .p
+            - chain[1];
         assert!((d.len() - 6.0).abs() < 1e-9);
         assert!((d.x * v.y - d.y * v.x).abs() < 1e-9 && d.x * v.x > 0.0);
         assert!(equal_step_candidate(&chain, v2(10.0, 0.0), 0.2).is_none());
@@ -743,12 +803,29 @@ mod tests {
     #[test]
     fn a_guide_beats_a_bare_alignment_on_the_same_point() {
         let cursor = v2(8.0, 0.05);
-        let free = Snap { p: cursor, kind: SnapKind::Free };
+        let free = Snap {
+            p: cursor,
+            kind: SnapKind::Free,
+        };
         for guide in [SnapKind::Extension, SnapKind::Tracking(Guide::X)] {
             let mut list = vec![free];
             // the alignment a hair closer: two projections of one point differ in the last bits
-            merge(&mut list, vec![Snap { p: v2(8.0, 1e-12), kind: SnapKind::AlignY }], cursor);
-            merge(&mut list, vec![Snap { p: v2(8.0, 0.0), kind: guide }], cursor);
+            merge(
+                &mut list,
+                vec![Snap {
+                    p: v2(8.0, 1e-12),
+                    kind: SnapKind::AlignY,
+                }],
+                cursor,
+            );
+            merge(
+                &mut list,
+                vec![Snap {
+                    p: v2(8.0, 0.0),
+                    kind: guide,
+                }],
+                cursor,
+            );
             assert_eq!(list[0].kind, guide, "{list:?}");
             assert_eq!(list.len(), 2, "{list:?}");
             assert_eq!(list.last().unwrap().kind, SnapKind::Free);

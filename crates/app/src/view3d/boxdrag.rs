@@ -336,7 +336,12 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
     if let (None, Some(face)) = (v.boxed.active(), hover) {
         let n = ui.input_mut(|i| {
             let mut n = 0i32;
-            for (k, d) in [(Key::ArrowUp, 1), (Key::ArrowRight, 1), (Key::ArrowDown, -1), (Key::ArrowLeft, -1)] {
+            for (k, d) in [
+                (Key::ArrowUp, 1),
+                (Key::ArrowRight, 1),
+                (Key::ArrowDown, -1),
+                (Key::ArrowLeft, -1),
+            ] {
                 for m in [Modifiers::NONE, Modifiers::SHIFT] {
                     if i.consume_key(m, k) {
                         n += d;
@@ -358,7 +363,9 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
         // the gesture axis is fixed at gesture start, otherwise the parameter drifts with the face
         let h = handles.iter().find(|h| h.face == face);
         if let (Some(origin), Some(h)) = (v.boxed.start_center(), h) {
-            let ray = ui.input(|i| i.pointer.latest_pos()).and_then(|p| v.ray_at(p));
+            let ray = ui
+                .input(|i| i.pointer.latest_pos())
+                .and_then(|p| v.ray_at(p));
             if let Some(t) = ray.and_then(|r| ray_axis_param(&r, origin, face.axis)) {
                 // a model bound attracts within SNAP_PX of screen distance
                 let m_per_px = 1.0 / h.axis_px.length().max(1e-3);
@@ -515,7 +522,10 @@ mod tests {
         let lo = moved(&b, Face { axis: 0, hi: false }, -1.0, false, &[], 0.0);
         assert_eq!((lo.min.x, lo.max.x), (-1.0, 4.0));
         // other axes are untouched
-        assert_eq!((hi.min.y, hi.max.y, hi.min.z, hi.max.z), (0.0, 3.0, 0.0, 2.0));
+        assert_eq!(
+            (hi.min.y, hi.max.y, hi.min.z, hi.max.z),
+            (0.0, 3.0, 0.0, 2.0)
+        );
     }
 
     #[test]
@@ -564,7 +574,10 @@ mod tests {
         e.nudge(&after, f, -2.0 * NUDGE_M, true);
         let (before, now) = e.take_step().unwrap();
         assert_eq!(before, b0);
-        assert!((now.max.z - b0.max.z + NUDGE_M).abs() < 1e-6 && (now.min.z - b0.min.z + 2.0 * NUDGE_M).abs() < 1e-6);
+        assert!(
+            (now.max.z - b0.max.z + NUDGE_M).abs() < 1e-6
+                && (now.min.z - b0.min.z + 2.0 * NUDGE_M).abs() < 1e-6
+        );
     }
 
     #[test]

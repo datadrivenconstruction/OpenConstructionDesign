@@ -3,8 +3,8 @@
 //! A stair between two levels, by the comfort rule of the geometry crate.
 
 use crate::params::Args;
-use crate::{variant_of, GLayout, GStair, GenError, GenOut, Generator, ParamDef, ParamKind};
 use crate::project::rules::rule;
+use crate::{variant_of, GLayout, GStair, GenError, GenOut, Generator, ParamDef, ParamKind};
 use ddc_geom::stair::{Shape, Stair, COMFORT_TARGET};
 use serde_json::Value as J;
 
@@ -111,11 +111,12 @@ fn headroom_check(shape: &Shape, height: f64) -> Result<(), GenError> {
 fn footprint(st: &Stair) -> (f64, f64) {
     let mut lo = (f64::MAX, f64::MAX);
     let mut hi = (f64::MIN, f64::MIN);
-    let rings = st
-        .flights
-        .iter()
-        .map(|f| f.ring(st.tread))
-        .chain(st.landings.iter().chain(&st.winders).map(|l| l.ring.clone()));
+    let rings = st.flights.iter().map(|f| f.ring(st.tread)).chain(
+        st.landings
+            .iter()
+            .chain(&st.winders)
+            .map(|l| l.ring.clone()),
+    );
     for r in rings {
         for p in r {
             lo = (lo.0.min(p.x), lo.1.min(p.y));
@@ -188,7 +189,10 @@ mod tests {
 
     #[test]
     fn spiral_is_its_own_shape_and_an_unknown_name_is_refused() {
-        assert!(matches!(shape_of("spiral", 1.2, 3.0, 0.18), Ok(Shape::Spiral { .. })));
+        assert!(matches!(
+            shape_of("spiral", 1.2, 3.0, 0.18),
+            Ok(Shape::Spiral { .. })
+        ));
         assert!(shape_of("pizza", 1.2, 3.0, 0.18).is_err());
     }
 
@@ -204,7 +208,9 @@ mod tests {
             0,
         );
         match narrow {
-            Err(GenError::Infeasible(msg)) => assert!(msg.contains("stair.spiral_headroom"), "{msg}"),
+            Err(GenError::Infeasible(msg)) => {
+                assert!(msg.contains("stair.spiral_headroom"), "{msg}")
+            }
             _ => panic!("a spiral under the headroom rule must be refused"),
         }
     }

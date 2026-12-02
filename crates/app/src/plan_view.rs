@@ -81,7 +81,10 @@ fn bake_begin(
         return (false, None);
     }
     let layer = painter.layer_id();
-    let from = key.map(|_| ui.ctx().graphics(|g| g.get(layer).map_or(0, |l| l.next_idx().0)));
+    let from = key.map(|_| {
+        ui.ctx()
+            .graphics(|g| g.get(layer).map_or(0, |l| l.next_idx().0))
+    });
     (true, from)
 }
 
@@ -125,7 +128,12 @@ pub fn tab_strip(ctx: &egui::Context, on: bool, events: &mut Vec<egui::Event>) {
     }
     let mut plain = false;
     events.retain(|e| match e {
-        egui::Event::Key { key: egui::Key::Tab, pressed, modifiers, .. } => {
+        egui::Event::Key {
+            key: egui::Key::Tab,
+            pressed,
+            modifiers,
+            ..
+        } => {
             plain |= *pressed && !modifiers.shift && !modifiers.command && !modifiers.alt;
             false
         }
@@ -372,7 +380,9 @@ impl PlanView {
         if resp.drag_started_by(Primary) {
             self.drawings.box_from = drag_origin(resp);
         }
-        let Some(s) = self.drawings.box_from else { return };
+        let Some(s) = self.drawings.box_from else {
+            return;
+        };
         let Some(e) = resp.interact_pointer_pos().or(resp.hover_pos()) else {
             return;
         };
@@ -381,7 +391,13 @@ impl PlanView {
             let sel = ui.visuals().selection;
             let r = egui::Rect::from_two_pos(s, e);
             let p = ui.painter_at(rect);
-            let fill = sel.bg_fill.gamma_multiply(if mode == crate::selection::BoxMode::Window { 0.25 } else { 0.12 });
+            let fill = sel
+                .bg_fill
+                .gamma_multiply(if mode == crate::selection::BoxMode::Window {
+                    0.25
+                } else {
+                    0.12
+                });
             p.rect_filled(r, 0.0, fill);
             p.rect_stroke(r, 0.0, sel.stroke, egui::StrokeKind::Inside);
         }
@@ -389,7 +405,11 @@ impl PlanView {
             self.drawings.box_from = None;
             if (e - s).length() >= 4.0 {
                 let m = ui.input(|i| i.modifiers);
-                ed.status = Some(self.drawings.pick_box(ed.level, to_w(s), to_w(e), mode, m.shift, m.ctrl));
+                ed.status =
+                    Some(
+                        self.drawings
+                            .pick_box(ed.level, to_w(s), to_w(e), mode, m.shift, m.ctrl),
+                    );
             }
         }
     }
@@ -398,7 +418,11 @@ impl PlanView {
         self.units = ed.tool.units;
         // typed canvas text is read in the language this view is shown in
         ed.tool.mark = crate::units::DecimalMark::for_ru(crate::ui_is_ru());
-        let sense = if canvas_locked(ui.ctx()) { Sense::hover() } else { Sense::click_and_drag() };
+        let sense = if canvas_locked(ui.ctx()) {
+            Sense::hover()
+        } else {
+            Sense::click_and_drag()
+        };
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), sense);
         crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
         // bottom-left HUD: view name, scale, fit chip; the scale bar shares its baseline
@@ -408,7 +432,10 @@ impl PlanView {
         let bar_text = bar_label(bar_len, self.units);
         let lvl = ed.level_name();
         let view_name = crate::tr("view_gfx.view.plan", &[("name", lvl.as_str())]);
-        let denom = ed.model.anno_scale(ddc_model::AnnoView::Plan(ed.level)).unwrap_or(100.0);
+        let denom = ed
+            .model
+            .anno_scale(ddc_model::AnnoView::Plan(ed.level))
+            .unwrap_or(100.0);
         let scale_txt = plan_hud::view_scale_text(denom, self.scale);
         let fit_txt = crate::tr("plan.hud.fit", &[]);
         let hud = plan_hud::layout(
@@ -518,8 +545,7 @@ impl PlanView {
             .phase
             .sync(ed, ddc_model::ViewKey::Plan(ed.level));
         self.b.vis.gfx = crate::view_gfx_ui::layer(ed, ddc_model::ViewKey::Plan(ed.level));
-        self.b.vis.range =
-            crate::range_layer::layer(ed, ed.level, self.scale, &self.b.vis.gfx);
+        self.b.vis.range = crate::range_layer::layer(ed, ed.level, self.scale, &self.b.vis.gfx);
         if let Some(g) = self.b.vis.range.as_ref().and_then(|r| r.gfx.clone()) {
             self.b.vis.gfx = g;
         }
@@ -536,8 +562,8 @@ impl PlanView {
                 && !self.b.busy(ed);
             if keys_free {
                 let back = ui.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::Tab));
-                let fwd = !back
-                    && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Tab));
+                let fwd =
+                    !back && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Tab));
                 if back || fwd {
                     let (vis, r, w) = (&self.b.vis, 8.0 / self.scale, to_w(h));
                     self.pcycle.step(h.x, h.y, back, || {
@@ -568,11 +594,10 @@ impl PlanView {
             ed.status = Some(m);
         }
         let consumed = consumed || grip;
-        let rect_mode =
-            matches!(ed.wall_mode(), Mode::Rect | Mode::Select)
-                && !ed.opening_mode
-                && !consumed
-                && !self.drawings.pick_mode;
+        let rect_mode = matches!(ed.wall_mode(), Mode::Rect | Mode::Select)
+            && !ed.opening_mode
+            && !consumed
+            && !self.drawings.pick_mode;
         if rect_mode && resp.drag_started_by(egui::PointerButton::Primary) {
             if let Some(p) = drag_origin(&resp) {
                 ed.input(Input::Press(ad.pointer([p.x, p.y]), Btn::Left));
@@ -609,7 +634,10 @@ impl PlanView {
             if let Some(p) = resp.interact_pointer_pos() {
                 let m = ui.input(|i| i.modifiers);
                 let tol = 8.0 / self.scale;
-                ed.status = Some(self.drawings.pick_layer(ed.level, to_w(p), tol, m.shift, m.ctrl));
+                ed.status = Some(
+                    self.drawings
+                        .pick_layer(ed.level, to_w(p), tol, m.shift, m.ctrl),
+                );
             }
         } else if resp.clicked() && !consumed {
             if let Some(p) = resp.interact_pointer_pos() {
@@ -624,7 +652,10 @@ impl PlanView {
                     && self.drawings.trace_click(ed, w, 8.0 / self.scale))
                 {
                     // a running session (modify) takes the click, not the Tab cycle's choice
-                    let chosen = self.pcycle.chosen().filter(|_| !crate::interact::sessions::owns_selection(ed));
+                    let chosen = self
+                        .pcycle
+                        .chosen()
+                        .filter(|_| !crate::interact::sessions::owns_selection(ed));
                     if let Some(s) = chosen {
                         let m = ui.input(|i| i.modifiers);
                         ed.selection =
@@ -739,18 +770,25 @@ impl PlanView {
             ed.level as usize,
             ed.walls.len(),
             ed.slabs.len(),
-            if self.b.vis.any() { self.b.vis.wall_stamp() } else { 0 },
+            if self.b.vis.any() {
+                self.b.vis.wall_stamp()
+            } else {
+                0
+            },
         );
         self.cull.refresh(cull_key, ed);
         // world view box, grown by the widest stroke/halo so edge items keep their lines
-        let view_w = crate::plan_cull::view_bb(to_w(rect.left_top()), to_w(rect.right_bottom()), 12.0 / s);
+        let view_w =
+            crate::plan_cull::view_bb(to_w(rect.left_top()), to_w(rect.right_bottom()), 12.0 / s);
         // static layers are tessellated once per exact view: same inputs, same shapes, same pixels
         let layer_key = {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
             (cull_key, self.b.vis.gfx.stamp, &ed.selection, ed.level).hash(&mut h);
             let range = self.b.vis.range.as_ref();
-            range.map_or(0, |r| Arc::as_ptr(r) as *const () as usize).hash(&mut h);
+            range
+                .map_or(0, |r| Arc::as_ptr(r) as *const () as usize)
+                .hash(&mut h);
             [cx, cy, s, ed.elevation].map(f64::to_bits).hash(&mut h);
             let clip = painter.clip_rect();
             [rect.min, rect.max, clip.min, clip.max]
@@ -762,7 +800,10 @@ impl PlanView {
             h
         };
         // a slope arrow carries text (font atlas): such plans paint their slabs live
-        let sloped = ed.slabs.iter().any(|sl| sl.slope.is_some_and(|p| !p.is_flat()));
+        let sloped = ed
+            .slabs
+            .iter()
+            .any(|sl| sl.slope.is_some_and(|p| !p.is_flat()));
         let slab_key = (self.bake && !sloped).then(|| {
             use std::hash::{Hash, Hasher};
             let mut h = layer_key.clone();
@@ -770,7 +811,9 @@ impl PlanView {
             for (si, sl) in ed.slabs.iter().enumerate() {
                 (sl.id, std::mem::discriminant(&cls.slab(si))).hash(&mut h);
             }
-            ed.mass_plan.iter().for_each(|(id, rs)| (id, rs.len()).hash(&mut h));
+            ed.mass_plan
+                .iter()
+                .for_each(|(id, rs)| (id, rs.len()).hash(&mut h));
             h.finish()
         });
         let (slab_run, slab_from) = bake_begin(ui, &painter, &self.slab_mesh, slab_key);
@@ -793,7 +836,10 @@ impl PlanView {
                 hot,
                 Stroke::new(
                     gfx.width(Sel::Slab(sl.id), t.lw[if beyond { 2 } else { 1 }]),
-                    gfx.line(Sel::Slab(sl.id), if beyond { t.beyond } else { t.projected }),
+                    gfx.line(
+                        Sel::Slab(sl.id),
+                        if beyond { t.beyond } else { t.projected },
+                    ),
                 ),
             );
             let col = st.color;
@@ -960,7 +1006,13 @@ impl PlanView {
             hot_body.hash(&mut h);
             for bd in ed.bodies.iter().chain(&ed.bodies_through) {
                 let class = crate::plan_range::classify(&range, ed.elevation, bd.zmin, bd.zmax);
-                (bd.kind, bd.id, std::mem::discriminant(&class), bd.hull.len()).hash(&mut h);
+                (
+                    bd.kind,
+                    bd.id,
+                    std::mem::discriminant(&class),
+                    bd.hull.len(),
+                )
+                    .hash(&mut h);
                 bd.category.hash(&mut h);
             }
             for o in ed.underlay.iter().flatten() {
@@ -969,7 +1021,12 @@ impl PlanView {
             h.finish()
         });
         let (body_run, body_from) = bake_begin(ui, &painter, &self.body_mesh, body_key);
-        for bd in ed.bodies.iter().chain(&ed.bodies_through).filter(|_| body_run) {
+        for bd in ed
+            .bodies
+            .iter()
+            .chain(&ed.bodies_through)
+            .filter(|_| body_run)
+        {
             use crate::plan_range::{classify, RangeClass as RC};
             let class = classify(&range, ed.elevation, bd.zmin, bd.zmax);
             if class == RC::Hidden {
@@ -1089,9 +1146,18 @@ impl PlanView {
         let wkey = {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
-            (cull_key, stamp, class_key, self.b.vis.gfx.stamp, &ed.selection).hash(&mut h);
+            (
+                cull_key,
+                stamp,
+                class_key,
+                self.b.vis.gfx.stamp,
+                &ed.selection,
+            )
+                .hash(&mut h);
             let range = self.b.vis.range.as_ref();
-            range.map_or(0, |r| Arc::as_ptr(r) as *const () as usize).hash(&mut h);
+            range
+                .map_or(0, |r| Arc::as_ptr(r) as *const () as usize)
+                .hash(&mut h);
             [cx, cy, s].map(f64::to_bits).hash(&mut h);
             let clip = painter.clip_rect();
             let ppp = ui.ctx().pixels_per_point();
@@ -1104,25 +1170,24 @@ impl PlanView {
             h.finish()
         };
         let layer = painter.layer_id();
-        let baked = self.wall_mesh.as_ref().filter(|m| m.0 == wkey).map(|m| m.1.clone());
-        let bake_from = baked
-            .is_none()
-            .then(|| ui.ctx().graphics(|g| g.get(layer).map_or(0, |l| l.next_idx().0)));
+        let baked = self
+            .wall_mesh
+            .as_ref()
+            .filter(|m| m.0 == wkey)
+            .map(|m| m.1.clone());
+        let bake_from = baked.is_none().then(|| {
+            ui.ctx()
+                .graphics(|g| g.get(layer).map_or(0, |l| l.next_idx().0))
+        });
         if let Some(mesh) = baked {
             painter.add(egui::Shape::Mesh(mesh));
         }
-        for (i, (w, outlines)) in ed
-            .walls
-            .iter()
-            .zip(&ed.plan)
-            .enumerate()
-            .filter(|(i, x)| {
-                bake_from.is_some()
-                    && shown(x.0.id)
-                    && visible(*i)
-                    && crate::plan_cull::hits(self.cull.wall(*i), view_w)
-            })
-        {
+        for (i, (w, outlines)) in ed.walls.iter().zip(&ed.plan).enumerate().filter(|(i, x)| {
+            bake_from.is_some()
+                && shown(x.0.id)
+                && visible(*i)
+                && crate::plan_cull::hits(self.cull.wall(*i), view_w)
+        }) {
             // low or raised walls have no section fill: the line pass draws them
             if cls.wall(i) != crate::plan_range::RangeClass::Cut {
                 continue;
@@ -1208,13 +1273,13 @@ impl PlanView {
             }
         };
         let drawn = |i: usize| {
-            shown(ed.walls[i].id)
-                && visible(i)
-                && crate::plan_cull::hits(self.cull.wall(i), view_w)
+            shown(ed.walls[i].id) && visible(i) && crate::plan_cull::hits(self.cull.wall(i), view_w)
         };
         let n_walls = ed.walls.len().min(ed.plan.len());
         if let Some(start) = bake_from {
-            (0..n_walls).filter(|&i| drawn(i)).for_each(|i| wall_lines(i, false));
+            (0..n_walls)
+                .filter(|&i| drawn(i))
+                .for_each(|i| wall_lines(i, false));
             let mesh = bake_shapes(ui.ctx(), layer, start, painter.clip_rect());
             painter.add(egui::Shape::Mesh(mesh.clone()));
             self.wall_mesh = Some((wkey, mesh));
@@ -1279,7 +1344,10 @@ impl PlanView {
         }) {
             let (a, b) = (cell.corners[0], cell.corners[1]);
             let (a, b) = (to_s(v2(a.x, a.y)), to_s(v2(b.x, b.y)));
-            painter.line_segment([a, b], ov.halo(Stroke::new(overlay::OUTLINE_PX, ov.selection)));
+            painter.line_segment(
+                [a, b],
+                ov.halo(Stroke::new(overlay::OUTLINE_PX, ov.selection)),
+            );
             painter.line_segment([a, b], Stroke::new(overlay::OUTLINE_PX, ov.selection));
             let n = (b - a).normalized().rot90() * 6.0;
             for p in [a, b] {
@@ -1371,13 +1439,23 @@ impl PlanView {
             for bd in picked {
                 let Some((lo, hi)) = bd.hull.iter().fold(None, |m: Option<(V2, V2)>, q| {
                     Some(m.map_or((*q, *q), |(l, h)| {
-                        (v2(l.x.min(q.x), l.y.min(q.y)), v2(h.x.max(q.x), h.y.max(q.y)))
+                        (
+                            v2(l.x.min(q.x), l.y.min(q.y)),
+                            v2(h.x.max(q.x), h.y.max(q.y)),
+                        )
                     }))
                 }) else {
                     continue;
                 };
                 crate::clearance::paint(
-                    &painter, &to_s, lo, hi, &faces, ed.tool.units, t.text_dim, ov,
+                    &painter,
+                    &to_s,
+                    lo,
+                    hi,
+                    &faces,
+                    ed.tool.units,
+                    t.text_dim,
+                    ov,
                 );
             }
         }
@@ -1430,7 +1508,13 @@ impl PlanView {
         crate::phase_ui::paint_plan(&painter, ed, &self.b.vis.phase, &to_s, t);
         crate::range_layer::paint_plan(&painter, self.b.vis.range.as_deref(), &to_s, t);
         let wires = self.wires.get(ed);
-        crate::wire_plan::paint_plan(&painter, &wires, &self.b.vis.gfx.paint.hidden_cats, &to_s, t);
+        crate::wire_plan::paint_plan(
+            &painter,
+            &wires,
+            &self.b.vis.gfx.paint.hidden_cats,
+            &to_s,
+            t,
+        );
         crate::wp_views::paint_plan(&painter, ed, rect, &to_s, &to_w, t);
         // order: layer elements, then labels, handles and the draft, so a label is never crossed by anything
         crate::tools::paint_layer(&painter, ed, t, &to_s);
@@ -1487,13 +1571,19 @@ impl PlanView {
         }
         if let (Some(sn), Some(_)) = (ed.tool.snap(), hover) {
             if sn.kind.is_align() {
-                let src = ed.tool.align.sources(&ed.tool.last.pts, &sn, ed.tool.radius);
+                let src = ed
+                    .tool
+                    .align
+                    .sources(&ed.tool.last.pts, &sn, ed.tool.radius);
                 for q in src {
                     overlay::snap_trace(&painter, to_s(q), to_s(sn.p), ov);
                     overlay::snap_glyph(&painter, to_s(q), SnapGlyph::Plus, ov);
                 }
             }
-            let from = ed.tool.query_from_in(ed.wall_draft()).or(ed.wall_draft().rect_start);
+            let from = ed
+                .tool
+                .query_from_in(ed.wall_draft())
+                .or(ed.wall_draft().rect_start);
             let (all, i) = (&ed.tool.snaps, ed.tool.snap_idx);
             snap_marker_glyph(&painter, &to_s, sn, from, ov);
             let mut text = snap_text(sn, all, i);
@@ -1596,8 +1686,8 @@ impl PlanView {
             && ed.sketch.is_none()
             && ed.shape.is_none()
             && crate::solid_tools::above_count(ed) == 0;
-        let has_under = ed.underlay.iter().flatten().any(|l| !l.is_empty())
-            || !self.drawings.list.is_empty();
+        let has_under =
+            ed.underlay.iter().flatten().any(|l| !l.is_empty()) || !self.drawings.list.is_empty();
         if start_hint_shown(empty, has_under)
             && !ed.opening_mode
             && !self.welcome
@@ -1605,10 +1695,7 @@ impl PlanView {
             && !crate::ui_kit::window_over(ui.ctx(), rect.shrink2(Vec2::new(rect.width() * 0.25, rect.height() * 0.25)))
         {
             empty_hint(&painter, rect, t, !ed.tool_armed());
-        } else if let Some(kind) = self
-            .empty_card(ed, total_before)
-            .filter(|_| !has_under)
-        {
+        } else if let Some(kind) = self.empty_card(ed, total_before).filter(|_| !has_under) {
             let above = crate::solid_tools::above_count(ed);
             if crate::plan_empty::show(ui, rect, kind, above) {
                 self.empty_act(ed, kind);
@@ -1719,7 +1806,10 @@ impl PlanView {
             let tab = i.consume_key(egui::Modifiers::NONE, egui::Key::Tab);
             (tab, i.events.clone())
         });
-        let stashed = ui.ctx().data_mut(|d| d.remove_temp::<bool>(tab_stash_id())).unwrap_or(false);
+        let stashed = ui
+            .ctx()
+            .data_mut(|d| d.remove_temp::<bool>(tab_stash_id()))
+            .unwrap_or(false);
         let evs = (evs.0 || stashed, evs.1);
         if evs.0 {
             ed.handle(Event::Key(Key::Tab));
@@ -1728,7 +1818,8 @@ impl PlanView {
         if ed.tool_armed() {
             let ms = ui.input(|i| (i.time * 1000.0) as u64);
             ed.input(crate::interact::Input::Tick(ms));
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(100));
         }
         for e in evs.1 {
             match e {
@@ -1761,7 +1852,9 @@ impl PlanView {
                         // Delete and nudges act on the selection, never under a running session
                         _ if crate::interact::sessions::owns_selection(ed) => {}
                         egui::Key::Delete => crate::view_gfx_ui::delete_key(ed),
-                        egui::Key::ArrowLeft | egui::Key::ArrowRight | egui::Key::ArrowUp
+                        egui::Key::ArrowLeft
+                        | egui::Key::ArrowRight
+                        | egui::Key::ArrowUp
                         | egui::Key::ArrowDown => {
                             let (dx, dy) = match key {
                                 egui::Key::ArrowLeft => (-1, 0),
@@ -1818,7 +1911,12 @@ fn room_labels(
     let clip = painter.clip_rect().expand(100.0);
     use crate::room_label_fit as fit;
     let ppp = painter.ctx().pixels_per_point();
-    let line_h = |f: &egui::FontId| painter.layout_no_wrap("Ag".into(), f.clone(), t.text).size().y;
+    let line_h = |f: &egui::FontId| {
+        painter
+            .layout_no_wrap("Ag".into(), f.clone(), t.text)
+            .size()
+            .y
+    };
     let metrics = fit::Metrics {
         title_h: line_h(&tag_font),
         area_h: line_h(&area_font),
@@ -1828,7 +1926,12 @@ fn room_labels(
     };
     let model = {
         let c = ed.model.sql();
-        (c as *const rusqlite::Connection as usize, c.total_changes(), ed.revision, ed.level)
+        (
+            c as *const rusqlite::Connection as usize,
+            c.total_changes(),
+            ed.revision,
+            ed.level,
+        )
     };
     let key = fit::LayoutKey {
         model,
@@ -1847,7 +1950,10 @@ fn room_labels(
                     fit::Face::Title => (&tag_font, t.text),
                     fit::Face::Area => (&area_font, t.text_dim),
                 };
-                painter.layout_no_wrap(text.to_string(), font.clone(), ink).size().x
+                painter
+                    .layout_no_wrap(text.to_string(), font.clone(), ink)
+                    .size()
+                    .x
             };
             let centres: Vec<(V2, f64)> = rooms(ed).iter().map(|&(c, a, _)| (c, a)).collect();
             fit::build_layout(
@@ -2028,7 +2134,10 @@ fn wall_classes(ed: &Editor) -> Vec<(i64, usize)> {
                 .map_or(other, |b| mat_class(&b.1));
             let class = if by_layer != other {
                 by_layer
-            } else if ty.name.starts_with("\u{41d}\u{430}\u{440}\u{443}\u{436}\u{43d}\u{430}\u{44f}") {
+            } else if ty
+                .name
+                .starts_with("\u{41d}\u{430}\u{440}\u{443}\u{436}\u{43d}\u{430}\u{44f}")
+            {
                 1
             } else {
                 mat_class(&ty.name)
@@ -2134,7 +2243,14 @@ pub(crate) fn drag_origin(resp: &egui::Response) -> Option<Pos2> {
 
 fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: bool) {
     let lines = [
-        crate::tr(if select { "plan.hint.select" } else { "plan.hint.click" }, &[]),
+        crate::tr(
+            if select {
+                "plan.hint.select"
+            } else {
+                "plan.hint.click"
+            },
+            &[],
+        ),
         crate::tr("plan.hint.typed", &[]),
         crate::tr("plan.hint.keys", &[]),
         crate::tr("plan.hint.room", &[]),
@@ -2182,7 +2298,8 @@ fn go3d_id() -> egui::Id {
 
 /// The empty-plan card asked for the 3D view this frame (taken once).
 pub(crate) fn take_go3d(ctx: &egui::Context) -> bool {
-    ctx.data_mut(|d| d.remove_temp::<bool>(go3d_id())).unwrap_or(false)
+    ctx.data_mut(|d| d.remove_temp::<bool>(go3d_id()))
+        .unwrap_or(false)
 }
 
 fn lock_id() -> egui::Id {
@@ -2215,9 +2332,18 @@ mod tests {
             modifiers: egui::Modifiers::NONE,
         };
         let mut seen = None;
-        let frames = [vec![egui::Event::PointerMoved(a)], vec![btn(a, true)], vec![egui::Event::PointerMoved(b)]];
+        let frames = [
+            vec![egui::Event::PointerMoved(a)],
+            vec![btn(a, true)],
+            vec![egui::Event::PointerMoved(b)],
+        ];
         for (i, evs) in frames.into_iter().enumerate() {
-            let raw = egui::RawInput { screen_rect: Some(screen), time: Some(i as f64), events: evs, ..Default::default() };
+            let raw = egui::RawInput {
+                screen_rect: Some(screen),
+                time: Some(i as f64),
+                events: evs,
+                ..Default::default()
+            };
             let _ = ctx.run(raw, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
                     let r = ui.allocate_rect(screen, egui::Sense::click_and_drag());
@@ -2241,7 +2367,10 @@ mod tests {
             modifiers: egui::Modifiers::NONE,
         };
         let mut raw = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 300.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                egui::vec2(400.0, 300.0),
+            )),
             events: vec![key],
             ..Default::default()
         };
@@ -2264,7 +2393,10 @@ mod tests {
         assert!(app.ed.tool_armed() && !app.view3d, "the wall tool is armed");
         let ctx = egui::Context::default();
         let _ = ctx.run(Default::default(), |_| {});
-        assert!(tab_pass(&egui::Context::default(), &app, false), "without the guard Tab takes focus");
+        assert!(
+            tab_pass(&egui::Context::default(), &app, false),
+            "without the guard Tab takes focus"
+        );
         assert!(!tab_pass(&ctx, &app, true), "the armed tool keeps Tab");
         let stash = ctx.data(|d| d.get_temp::<bool>(super::tab_stash_id()));
         assert_eq!(stash, Some(true), "the tool still gets the Tab");
@@ -2464,7 +2596,11 @@ mod tests {
         assert!(v.is_cut(&ed, narrow));
     }
 
-    fn two_walls() -> (crate::editor::Editor, crate::editor::Sel, crate::editor::Sel) {
+    fn two_walls() -> (
+        crate::editor::Editor,
+        crate::editor::Sel,
+        crate::editor::Sel,
+    ) {
         use crate::editor::Sel;
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
         crate::modify_tools::tests::walls(
@@ -2580,7 +2716,10 @@ mod tests {
     ) -> Vec<[u32; 13]> {
         let tok = crate::ui_kit::from_theme(th);
         let raw = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 640.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                egui::vec2(900.0, 640.0),
+            )),
             ..Default::default()
         };
         let out = ctx.run(raw, |ctx| {
@@ -2596,7 +2735,8 @@ mod tests {
             };
             let clip = p.clip_rect;
             for t in m.indices.chunks(3) {
-                let v: [egui::epaint::Vertex; 3] = std::array::from_fn(|j| m.vertices[t[j] as usize]);
+                let v: [egui::epaint::Vertex; 3] =
+                    std::array::from_fn(|j| m.vertices[t[j] as usize]);
                 let bb = egui::Rect::from_points(&v.map(|v| v.pos));
                 // a shape wholly off the clip is skipped by the frame but kept in a baked mesh
                 if !bb.intersects(clip) {
@@ -2638,7 +2778,12 @@ mod tests {
         assert!(baked.slab_mesh.is_some() && baked.body_mesh.is_some());
         // a style change rebuilds: the selection is part of the key
         let k = baked.slab_mesh.as_ref().unwrap().0;
-        ed.selection = ed.slabs.first().map(|s| crate::editor::Sel::Slab(s.id)).into_iter().collect();
+        ed.selection = ed
+            .slabs
+            .first()
+            .map(|s| crate::editor::Sel::Slab(s.id))
+            .into_iter()
+            .collect();
         live.bake = false;
         let want = plan_triangles(&mut live, &mut ed, &ctx, &mut th);
         let got = plan_triangles(&mut baked, &mut ed, &ctx, &mut th);
@@ -2762,7 +2907,10 @@ mod tests {
             number: "101".into(),
             rings: vec![],
         };
-        assert_eq!(super::placed_label(Some(5), &[r.clone()]).as_deref(), Some("101 Hall"));
+        assert_eq!(
+            super::placed_label(Some(5), &[r.clone()]).as_deref(),
+            Some("101 Hall")
+        );
         assert_eq!(super::placed_label(None, &[r.clone()]), None);
         assert_eq!(super::placed_label(Some(5), &[]), None, "zero-room model");
     }
@@ -2841,8 +2989,14 @@ mod tests {
         assert_eq!(super::scale_bar_len(1000.0, Metric), 0.2);
         crate::with_test_lang(true, || {
             assert_eq!(super::bar_label(0.5, Metric), "500\u{a0}\u{43c}\u{43c}");
-            assert_eq!(super::bar_label(2.0, Metric), "2\u{a0}000\u{a0}\u{43c}\u{43c}");
-            assert_eq!(super::bar_label(20.0, Metric), "20\u{a0}000\u{a0}\u{43c}\u{43c}");
+            assert_eq!(
+                super::bar_label(2.0, Metric),
+                "2\u{a0}000\u{a0}\u{43c}\u{43c}"
+            );
+            assert_eq!(
+                super::bar_label(20.0, Metric),
+                "20\u{a0}000\u{a0}\u{43c}\u{43c}"
+            );
         });
         // English groups thousands like the property fields: "2,000 mm", never "2 000 mm"
         crate::with_test_lang(false, || {

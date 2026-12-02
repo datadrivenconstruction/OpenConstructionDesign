@@ -10,8 +10,8 @@ use crate::e2e_common;
 use std::sync::Arc;
 
 use ddc_app::editor::{Editor, OpFn};
-use ddc_app::shell::EditorApp;
 use ddc_app::sheet_view::{place, print_to, Payload, Print};
+use ddc_app::shell::EditorApp;
 use ddc_app::topo;
 use ddc_app::wall_tool::{Event, Key, Mode};
 use ddc_geom::v2;
@@ -93,7 +93,11 @@ impl User {
     }
 
     fn opts(&mut self) -> &mut ddc_app::tools::Opts {
-        &mut self.ed().model_tool_mut().expect("a model tool is armed").opts
+        &mut self
+            .ed()
+            .model_tool_mut()
+            .expect("a model tool is armed")
+            .opts
     }
 
     fn status(&mut self) -> String {
@@ -103,7 +107,10 @@ impl User {
     /// One gesture is one undo step: undo removes it, redo brings the same count back.
     fn undo_redo(&mut self, table: &str, before: i64, ctx: &str) {
         let after = self.n(table);
-        assert!(after > before, "{ctx}: {table} {before} -> {after}, nothing was built");
+        assert!(
+            after > before,
+            "{ctx}: {table} {before} -> {after}, nothing was built"
+        );
         self.undo();
         assert_eq!(self.n(table), before, "{ctx}: undo");
         self.ok(ctx);
@@ -115,7 +122,9 @@ impl User {
     /// Second storey at 3 m, as the level dialog would add it.
     fn second_storey(&mut self) {
         self.ed()
-            .run_op(OpFn(Arc::new(|m: &mut Model| m.add_level("L2", 3.0).map(drop))))
+            .run_op(OpFn(Arc::new(|m: &mut Model| {
+                m.add_level("L2", 3.0).map(drop)
+            })))
             .unwrap();
         self.ed().reload().unwrap();
     }
@@ -141,7 +150,9 @@ impl User {
 }
 
 fn last(u: &mut User, table: &str) -> i64 {
-    *ids(&u.ed().model, table).last().unwrap_or_else(|| panic!("no rows in {table}"))
+    *ids(&u.ed().model, table)
+        .last()
+        .unwrap_or_else(|| panic!("no rows in {table}"))
 }
 
 #[test]
@@ -233,15 +244,24 @@ fn slab_with_a_shaft_opening() {
     u.enter();
     assert_eq!(u.n("shaft"), 1, "status: {}", u.status());
     let cut = u.slab_area(s);
-    assert!((full - cut - 4.0).abs() < 0.05, "full {full}, with opening {cut}");
+    assert!(
+        (full - cut - 4.0).abs() < 0.05,
+        "full {full}, with opening {cut}"
+    );
     u.ok("shaft");
     u.undo();
     assert_eq!(u.n("shaft"), 0);
     let back = u.slab_area(s);
-    assert!((back - full).abs() < 1e-6, "undo restores the slab: {back} vs {full}");
+    assert!(
+        (back - full).abs() < 1e-6,
+        "undo restores the slab: {back} vs {full}"
+    );
     u.redo();
     let again = u.slab_area(s);
-    assert!((again - cut).abs() < 1e-6, "redo cuts again: {again} vs {cut}");
+    assert!(
+        (again - cut).abs() < 1e-6,
+        "redo cuts again: {again} vs {cut}"
+    );
 }
 
 #[test]
@@ -323,7 +343,10 @@ fn terrain_from_contour_lines() {
     topo::import_source(u.ed(), "Site", src);
     assert_eq!(u.n("toposolid"), 1, "status: {}", u.status());
     let t = last(&mut u, "toposolid");
-    assert!(!u.ed().model.topo_pieces(t).unwrap().is_empty(), "surface from contours");
+    assert!(
+        !u.ed().model.topo_pieces(t).unwrap().is_empty(),
+        "surface from contours"
+    );
     u.ok("contours");
     u.undo_redo("toposolid", 0, "contours");
 }
@@ -340,8 +363,16 @@ fn terrain_pad_under_the_house() {
         u.click(x, y);
     }
     u.enter();
-    assert_eq!(u.ed().model.pads(t).unwrap().len(), 1, "status: {}", u.status());
-    assert!(!u.ed().model.topo_pieces(t).unwrap().is_empty(), "surface with the pad is built");
+    assert_eq!(
+        u.ed().model.pads(t).unwrap().len(),
+        1,
+        "status: {}",
+        u.status()
+    );
+    assert!(
+        !u.ed().model.topo_pieces(t).unwrap().is_empty(),
+        "surface with the pad is built"
+    );
     u.ok("pad");
     topo::disarm(u.ed());
     u.undo();
@@ -382,7 +413,11 @@ fn doors_and_windows_in_walls() {
     u.ok("openings");
     let kinds: Vec<String> = {
         let ed = u.ed();
-        let mut st = ed.model.sql().prepare("SELECT kind FROM opening ORDER BY id").unwrap();
+        let mut st = ed
+            .model
+            .sql()
+            .prepare("SELECT kind FROM opening ORDER BY id")
+            .unwrap();
         st.query_map([], |r| r.get(0)).unwrap().flatten().collect()
     };
     assert_eq!(kinds, ["door", "window"]);
@@ -428,7 +463,8 @@ fn sheet_with_plan_and_section_prints_to_pdf() {
     u.cmd("view.sheet");
     u.ed()
         .run_op(OpFn(Arc::new(|m: &mut Model| {
-            m.add_sheet(&SheetDef::new("A-101", "Plan and section")).map(drop)
+            m.add_sheet(&SheetDef::new("A-101", "Plan and section"))
+                .map(drop)
         })))
         .unwrap();
     let sheet = last(&mut u, "sheet");
@@ -441,8 +477,14 @@ fn sheet_with_plan_and_section_prints_to_pdf() {
         0.0,
     )
     .unwrap();
-    place(u.ed(), sheet, &Payload::View(ViewRef::View(view), "Section".into()), (320.0, 150.0), 0.0)
-        .unwrap();
+    place(
+        u.ed(),
+        sheet,
+        &Payload::View(ViewRef::View(view), "Section".into()),
+        (320.0, 150.0),
+        0.0,
+    )
+    .unwrap();
     assert_eq!(u.n("viewport"), 2);
     u.ok("sheet");
     let dir = temp_file("users_sheets");
@@ -454,10 +496,18 @@ fn sheet_with_plan_and_section_prints_to_pdf() {
     let pdfs: Vec<_> = std::fs::read_dir(&dir)
         .unwrap()
         .flatten()
-        .filter(|f| f.file_name().to_string_lossy().to_ascii_lowercase().ends_with(".pdf"))
+        .filter(|f| {
+            f.file_name()
+                .to_string_lossy()
+                .to_ascii_lowercase()
+                .ends_with(".pdf")
+        })
         .collect();
     assert_eq!(pdfs.len(), 1, "one PDF: {rep}");
-    assert!(pdfs[0].metadata().unwrap().len() > 1000, "PDF has content: {rep}");
+    assert!(
+        pdfs[0].metadata().unwrap().len() > 1000,
+        "PDF has content: {rep}"
+    );
 }
 
 /// Tables that must survive IFC with their row count.

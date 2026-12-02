@@ -41,7 +41,13 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 5] = [Kind::Extrusion, Kind::Blend, Kind::Revolve, Kind::Sweep, Kind::SweptBlend];
+    pub const ALL: [Kind; 5] = [
+        Kind::Extrusion,
+        Kind::Blend,
+        Kind::Revolve,
+        Kind::Sweep,
+        Kind::SweptBlend,
+    ];
 
     /// Ribbon command of the solid (`void` false) or void form of this kind.
     pub fn command(self, void: bool) -> &'static str {
@@ -450,7 +456,8 @@ fn step(ed: &mut Editor, d: &mut Draft, e: Event) -> bool {
 
 fn track(ed: &mut Editor, d: &mut Draft, p: V2) {
     let z = ed.tool.snap_state.z;
-    ed.tool.track_chain(p, crate::wall_tool::Chain::of(&d.pts, z, true));
+    ed.tool
+        .track_chain(p, crate::wall_tool::Chain::of(&d.pts, z, true));
     d.cur = ed.wall_snapped();
 }
 
@@ -831,14 +838,24 @@ fn with_items<R>(ed: &Editor, f: impl FnOnce(&[Item]) -> R) -> R {
 
 /// Solids the level's plan draws (cut or seen below the cut).
 pub fn plan_count(ed: &Editor) -> usize {
-    with_items(ed, |items| items.iter().filter(|it| !it.cuts.is_empty() || !it.edges.is_empty()).count())
+    with_items(ed, |items| {
+        items
+            .iter()
+            .filter(|it| !it.cuts.is_empty() || !it.edges.is_empty())
+            .count()
+    })
 }
 
 /// Bodies of the level that sit wholly above the plan's cut plane: the plan shows only a thin
 /// outline of each.
 pub fn above_count(ed: &Editor) -> usize {
     with_items(ed, |items| {
-        items.iter().filter(|it| !it.void && it.cuts.is_empty() && it.edges.is_empty() && !it.outline.is_empty()).count()
+        items
+            .iter()
+            .filter(|it| {
+                !it.void && it.cuts.is_empty() && it.edges.is_empty() && !it.outline.is_empty()
+            })
+            .count()
     })
 }
 
@@ -1283,10 +1300,7 @@ fn signed(s: &str, u: Units) -> Option<f64> {
         Some(r) => (true, r),
         None => (false, t),
     };
-    let zero = r
-        .trim()
-        .trim_end_matches("\u{43c}\u{43c}")
-        .trim();
+    let zero = r.trim().trim_end_matches("\u{43c}\u{43c}").trim();
     let zero = crate::units::parse_locale_number(zero, crate::units::ui_decimal_mark())
         .is_ok_and(|v| v == 0.0);
     let v = if zero { 0.0 } else { parse_edit_length(r, u)? };
@@ -1574,7 +1588,14 @@ pub fn paint(
             let st = Stroke::new(1.0, if hot { t.accent } else { t.projected });
             if !it.void && it.cuts.is_empty() && it.edges.is_empty() {
                 // above the cut plane: a thin outline, so the body is seen and can be picked
-                let thin = Stroke::new(0.8, if hot { t.accent } else { t.projected.gamma_multiply(0.6) });
+                let thin = Stroke::new(
+                    0.8,
+                    if hot {
+                        t.accent
+                    } else {
+                        t.projected.gamma_multiply(0.6)
+                    },
+                );
                 for (o, hs) in &it.outline {
                     for r in std::iter::once(o).chain(hs) {
                         let mut r = r.clone();
@@ -1810,7 +1831,10 @@ mod tests {
             o.start = 5.0;
             o.end = 6.0;
         });
-        sketch(&mut e, &[v2(0.0, 0.0), v2(2.0, 0.0), v2(2.0, 1.0), v2(0.0, 1.0)]);
+        sketch(
+            &mut e,
+            &[v2(0.0, 0.0), v2(2.0, 0.0), v2(2.0, 1.0), v2(0.0, 1.0)],
+        );
         assert_eq!(e.model.solids(None).unwrap().len(), 1, "{:?}", e.status);
         assert_eq!(above_count(&e), 1);
     }

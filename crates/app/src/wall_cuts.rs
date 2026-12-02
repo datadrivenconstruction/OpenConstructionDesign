@@ -76,7 +76,10 @@ fn reaching(
     tol: Tol,
 ) -> (Vec<Cutter>, Vec<CutError>) {
     let lo = strips.iter().map(|s| s.base).fold(0.0_f64, f64::min);
-    let hi = strips.iter().map(|s| s.base + s.height).fold(height, f64::max);
+    let hi = strips
+        .iter()
+        .map(|s| s.base + s.height)
+        .fold(height, f64::max);
     let all = !(lo.is_finite() && hi.is_finite());
     let mut bad = vec![];
     let mut kept = vec![];

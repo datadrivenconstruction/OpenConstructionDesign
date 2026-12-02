@@ -169,7 +169,15 @@ pub fn panel_section(ui: &mut egui::Ui, ed: &mut Editor, id: i64, k: u32) -> boo
         let names: Vec<String> = PANEL_KINDS.iter().map(|k| kind_label(*k)).collect();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         let mut sel = PANEL_KINDS.iter().position(|k| *k == p.kind).unwrap_or(0);
-        if ui_kit::kv_dropdown(ui, &tr("curtain_props.cw.kind", &[]), "sel.panel", &mut sel, &names).changed() {
+        if ui_kit::kv_dropdown(
+            ui,
+            &tr("curtain_props.cw.kind", &[]),
+            "sel.panel",
+            &mut sel,
+            &names,
+        )
+        .changed()
+        {
             kind = PANEL_KINDS.get(sel).copied();
         }
         let name_label = tr("curtain_props.cw.name", &[]);
@@ -214,8 +222,16 @@ pub fn panel_section(ui: &mut egui::Ui, ed: &mut Editor, id: i64, k: u32) -> boo
                 unit_label(u)
             ),
         );
-        ui_kit::kv_num(ui, &tr("curtain_props.cw.cell_area", &[]), crate::unit_text::area_ui(area));
-        ui_kit::kv_num(ui, &tr("curtain_props.cw.panel_area", &[]), crate::unit_text::area_ui(net));
+        ui_kit::kv_num(
+            ui,
+            &tr("curtain_props.cw.cell_area", &[]),
+            crate::unit_text::area_ui(area),
+        );
+        ui_kit::kv_num(
+            ui,
+            &tr("curtain_props.cw.panel_area", &[]),
+            crate::unit_text::area_ui(net),
+        );
     });
     let mut go = None;
     ui.add_space(4.0);
@@ -409,7 +425,9 @@ mod tests {
         e.edit_curtain(id, |s| s.top = vec![(0.0, 1.0), (6.0, 2.0)]);
         let t = Target::new(Cat::Curtain, id);
         let gs = crate::edit3d::grips::grips_of(&e.model, 0.0, t);
-        assert!(gs.iter().all(|g| !matches!(g.role, Role3::Top | Role3::Base)));
+        assert!(gs
+            .iter()
+            .all(|g| !matches!(g.role, Role3::Top | Role3::Base)));
         assert!(!gs.is_empty());
     }
 

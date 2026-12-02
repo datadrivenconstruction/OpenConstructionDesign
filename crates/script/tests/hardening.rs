@@ -33,13 +33,18 @@ fn fail(src: &str) -> ScriptError {
 fn a_list_that_holds_itself_is_refused_not_a_crash() {
     let e = fail("local t = {}\nt[1] = t\ngroup('g', t)");
     assert_eq!((e.kind, e.line), (ErrorKind::Runtime, 3), "{e}");
-    assert!(e.message.starts_with("group:") && e.message.contains("nested"), "{e}");
+    assert!(
+        e.message.starts_with("group:") && e.message.contains("nested"),
+        "{e}"
+    );
     // two lists pointing at each other
     let e = fail("local a, b = {}, {}\na[1] = b\nb[1] = a\ngroup('g', a)");
     assert!(e.message.contains("nested"), "{e}");
     // honest nesting still works
-    ok("local p = part('a', extrude(profile.rect(0.1, 0.1), vec3(0,0,0), vec3(1,0,0)))\n\
-        group('g', {{{p}}})");
+    ok(
+        "local p = part('a', extrude(profile.rect(0.1, 0.1), vec3(0,0,0), vec3(1,0,0)))\n\
+        group('g', {{{p}}})",
+    );
 }
 
 #[test]
@@ -50,8 +55,10 @@ fn a_finalizer_cannot_hang_the_shutdown() {
     assert!(e.message.contains("__gc"), "{e}");
     assert!(t.elapsed() < Duration::from_secs(5));
     // a metatable without a finalizer still works
-    let r = ok("local t = setmetatable({}, {__index = function() return 7 end})\n\
-                assert(t.x == 7)");
+    let r = ok(
+        "local t = setmetatable({}, {__index = function() return 7 end})\n\
+                assert(t.x == 7)",
+    );
     assert_eq!(r.parts.len(), 1);
     // adding __gc after the call does not arm a finalizer in Lua, and does not hang either
     let t = Instant::now();
@@ -73,7 +80,10 @@ fn many_copies_of_a_big_form_are_refused_before_they_are_made() {
     };
     let e = Sandbox.run(&poly(50_000, 100), &o).unwrap_err();
     assert_eq!(e.line, 4, "{e}");
-    assert!(e.message.starts_with("pattern:") && e.message.contains("at most"), "{e}");
+    assert!(
+        e.message.starts_with("pattern:") && e.message.contains("at most"),
+        "{e}"
+    );
     // within the budget it runs; a count of 1 is always fine
     let r = Sandbox.run(&poly(50_000, 2), &o).unwrap();
     assert_eq!(r.parts.len(), 1);
@@ -92,18 +102,29 @@ fn many_copies_of_a_big_form_are_refused_before_they_are_made() {
 #[test]
 fn pathological_patterns_are_refused_by_budget_in_microseconds() {
     let t = Instant::now();
-    let e = fail("local s = string.rep('a', 100000)
-local x = s:find('a-a-b')");
+    let e = fail(
+        "local s = string.rep('a', 100000)
+local x = s:find('a-a-b')",
+    );
     assert_eq!(e.line, 2, "{e}");
     assert!(e.message.starts_with("string.find:"), "{e}");
-    assert!(e.message.contains("text^3") && e.message.contains("1e8"), "{e}");
+    assert!(
+        e.message.contains("text^3") && e.message.contains("1e8"),
+        "{e}"
+    );
     assert!(e.message.contains("at most 464 bytes"), "{e}");
     let e = fail("local x = string.rep('a', 1000):find('.-.-.-.-b')");
     assert!(e.message.contains("text^5"), "{e}");
     let e = fail("local x = ('aaa'):match(string.rep('a', 257))");
-    assert!(e.message.starts_with("string.match:") && e.message.contains("256"), "{e}");
+    assert!(
+        e.message.starts_with("string.match:") && e.message.contains("256"),
+        "{e}"
+    );
     let e = fail("for w in string.gmatch(string.rep('a', 20000), 'a-b') do end");
-    assert!(e.message.starts_with("string.gmatch:") && e.message.contains("text^2"), "{e}");
+    assert!(
+        e.message.starts_with("string.gmatch:") && e.message.contains("text^2"),
+        "{e}"
+    );
     let e = fail("local x = string.gsub(string.rep('a', 20000), 'a+b', 'c')");
     assert!(e.message.starts_with("string.gsub:"), "{e}");
     // %b and %f count as repeating items; ^ saves the start loop

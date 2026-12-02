@@ -273,11 +273,14 @@ pub(crate) fn list_validation(
             if total > 255 || items.iter().any(|s| s.contains(',')) {
                 return Ok(());
             }
-            DataValidation::new().allow_list_strings(items).map_err(err)?
+            DataValidation::new()
+                .allow_list_strings(items)
+                .map_err(err)?
         }
     };
     let dv = dv.show_error_message(false);
-    ws.add_data_validation(top + 1, col, last, col, &dv).map_err(err)?;
+    ws.add_data_validation(top + 1, col, last, col, &dv)
+        .map_err(err)?;
     Ok(())
 }
 
@@ -294,7 +297,8 @@ pub(crate) fn finish(wb: &mut Workbook) -> Result<(), String> {
         for (j, k) in keys.iter().enumerate() {
             ws.write_string(rk, 1 + j as u16, k).map_err(err)?;
         }
-        ws.write_string(rc, 0, format!("{sheet}{CAPTIONS}")).map_err(err)?;
+        ws.write_string(rc, 0, format!("{sheet}{CAPTIONS}"))
+            .map_err(err)?;
         for (j, h) in caps.iter().enumerate() {
             ws.write_string(rc, 1 + j as u16, h).map_err(err)?;
         }
@@ -437,7 +441,10 @@ pub(crate) fn find_header(
     let id = super::units::norm("id");
     let mut best = (0usize, 0usize);
     for (n, row) in range.rows().take(10).enumerate() {
-        let texts: Vec<String> = row.iter().map(|d| d.to_string().trim().to_string()).collect();
+        let texts: Vec<String> = row
+            .iter()
+            .map(|d| d.to_string().trim().to_string())
+            .collect();
         let normed = heads(&texts);
         if !normed.contains(&id) {
             continue;
@@ -493,13 +500,7 @@ fn col_of<'a>(cols: &'a [Col], key: &str) -> Option<&'a Col> {
 }
 
 /// Current book: a column is found by its exported caption, wherever it stands now.
-fn by_caption(
-    keys: &[String],
-    caps: &[String],
-    cols: &[Col],
-    c0: usize,
-    head: &[String],
-) -> Heads {
+fn by_caption(keys: &[String], caps: &[String], cols: &[Col], c0: usize, head: &[String]) -> Heads {
     use super::units::norm;
     let n = head.len();
     let cap = |e: usize| caps.get(e).map_or(String::new(), |c| norm(c));
@@ -551,7 +552,11 @@ fn by_caption(
         if keys[a].is_empty() || known.contains(&normed[i]) {
             continue;
         }
-        let left = if a == 0 { i == 0 } else { i > 0 && stays(i - 1, a - 1) };
+        let left = if a == 0 {
+            i == 0
+        } else {
+            i > 0 && stays(i - 1, a - 1)
+        };
         if left && stays(i + 1, a + 1) {
             of[i] = Some(a);
             taken[a] = true;
@@ -607,7 +612,10 @@ fn by_position(keys: &[String], cols: &[Col], c0: usize, head: &[String]) -> Hea
             false
         } else if names(col).contains(t) {
             true
-        } else if cols.iter().any(|c| c.key != col.key && names(c).contains(t)) {
+        } else if cols
+            .iter()
+            .any(|c| c.key != col.key && names(c).contains(t))
+        {
             false
         } else if (0..head.len()).any(|j| j != i && c0 + j < keys.len() && normed[j] == *t) {
             false

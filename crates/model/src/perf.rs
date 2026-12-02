@@ -83,7 +83,9 @@ pub fn scoped<R>(f: impl FnOnce() -> R) -> (R, Vec<Phase>) {
     SCOPES.fetch_add(1, Ordering::Relaxed);
     let mut _g = Guard(OWN.with(|o| o.borrow_mut().replace(Vec::new())));
     let r = f();
-    let got = OWN.with(|o| o.borrow_mut().replace(Vec::new())).unwrap_or_default();
+    let got = OWN
+        .with(|o| o.borrow_mut().replace(Vec::new()))
+        .unwrap_or_default();
     if let Some(outer) = _g.0.as_mut() {
         for p in &got {
             match outer.iter_mut().find(|q| q.name == p.name) {
@@ -100,7 +102,9 @@ pub fn scoped<R>(f: impl FnOnce() -> R) -> (R, Vec<Phase>) {
 
 /// The phases recorded since the last call, in first-seen order; clears them.
 pub fn take() -> Vec<Phase> {
-    ACC.lock().map(|mut a| std::mem::take(&mut *a)).unwrap_or_default()
+    ACC.lock()
+        .map(|mut a| std::mem::take(&mut *a))
+        .unwrap_or_default()
 }
 
 /// Held by every test that turns recording on: the switch and the totals are process-wide.
@@ -126,7 +130,16 @@ pub(crate) fn thread_cpu() -> f64 {
     c as f64
 }
 
-#[cfg(all(test, target_pointer_width = "64", any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios")))]
+#[cfg(all(
+    test,
+    target_pointer_width = "64",
+    any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        target_os = "ios"
+    )
+))]
 pub(crate) fn thread_cpu() -> f64 {
     #[repr(C)]
     struct Timespec {
@@ -150,7 +163,15 @@ pub(crate) fn thread_cpu() -> f64 {
 #[cfg(all(
     test,
     not(windows),
-    not(all(target_pointer_width = "64", any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios")))
+    not(all(
+        target_pointer_width = "64",
+        any(
+            target_os = "linux",
+            target_os = "android",
+            target_os = "macos",
+            target_os = "ios"
+        )
+    ))
 ))]
 compile_error!("perf::thread_cpu has no implementation for this target: add one, do not fall back to wall clock");
 
@@ -215,16 +236,31 @@ mod tests {
         assert_eq!(got.len(), 1, "{got:?}");
         assert_eq!((got[0].name, got[0].calls), ("perf.test.own", 2));
         let all = take();
-        assert_eq!(all.iter().find(|p| p.name == "perf.test.other").map(|p| p.calls), Some(50));
-        assert_eq!(all.iter().find(|p| p.name == "perf.test.own").map(|p| p.calls), Some(2));
+        assert_eq!(
+            all.iter()
+                .find(|p| p.name == "perf.test.other")
+                .map(|p| p.calls),
+            Some(50)
+        );
+        assert_eq!(
+            all.iter()
+                .find(|p| p.name == "perf.test.own")
+                .map(|p| p.calls),
+            Some(2)
+        );
     }
 
     #[test]
     fn thread_cpu_counts_work_and_not_waiting() {
         let (_, idle) = cpu_of(|| std::thread::sleep(std::time::Duration::from_millis(60)));
-        let (x, busy) = cpu_of(|| (0..4_000_000u64).fold(0u64, |a, i| std::hint::black_box(a ^ i.wrapping_mul(31))));
+        let (x, busy) = cpu_of(|| {
+            (0..4_000_000u64).fold(0u64, |a, i| std::hint::black_box(a ^ i.wrapping_mul(31)))
+        });
         std::hint::black_box(x);
         assert!(busy > 0.0, "work did not advance the thread's CPU time");
-        assert!(idle * 5.0 < busy, "waiting advanced it too: idle {idle} vs busy {busy}");
+        assert!(
+            idle * 5.0 < busy,
+            "waiting advanced it too: idle {idle} vs busy {busy}"
+        );
     }
 }

@@ -15,9 +15,6 @@ use crate::ui_kit::{
     cancel_button, dialog_footer, empty_note, fixed_cell, labeled_row_id, primary_click_tip,
     Dialog, DialogSize, ROW_LABEL_W,
 };
-use ddc_ui::widgets::type_pick::{Pick, PickItem, PickTexts, TypePick};
-use ddc_ui::widgets::{dropdown, TextField};
-use ddc_ui::Theme;
 use ddc_geom::v2;
 use ddc_model::{
     replace_report, replaced_text, FindField, FindHit, FindOpts, HitKey, Model, ReplaceReport,
@@ -25,6 +22,9 @@ use ddc_model::{
 };
 use ddc_ui::i18n::Catalog;
 use ddc_ui::theme::{icon_size, layout, sem_of, space};
+use ddc_ui::widgets::type_pick::{Pick, PickItem, PickTexts, TypePick};
+use ddc_ui::widgets::{dropdown, TextField};
+use ddc_ui::Theme;
 use egui::{self, text::LayoutJob, Sense, TextFormat, TextStyle, Vec2};
 
 /// Everything the window remembers between frames.
@@ -304,7 +304,11 @@ struct Foot {
 /// Footer buttons for the mode: one primary, first. Find mode: Select all; replace mode:
 /// Replace all, the selected hit, Select all.
 fn footer_plan(replace_mode: bool, matched: usize, replaced: usize, can_one: bool) -> Vec<Foot> {
-    let f = |btn, primary, enabled| Foot { btn, primary, enabled };
+    let f = |btn, primary, enabled| Foot {
+        btn,
+        primary,
+        enabled,
+    };
     if replace_mode {
         vec![
             f(Btn::ReplaceAll, true, replaced > 0),
@@ -398,10 +402,8 @@ fn list(ui: &mut egui::Ui, c: &Catalog, st: &mut FindUi, goto: &mut Option<Goto>
         .show_rows(ui, row_h, st.hits.len(), |ui, range| {
             for i in range {
                 let h = &st.hits[i];
-                let (rect, resp) = ui.allocate_exact_size(
-                    Vec2::new(ui.available_width(), row_h),
-                    Sense::click(),
-                );
+                let (rect, resp) =
+                    ui.allocate_exact_size(Vec2::new(ui.available_width(), row_h), Sense::click());
                 let selected = st.sel.as_ref() == Some(&h.hit_key());
                 let p = ui.painter();
                 if selected {
@@ -459,18 +461,22 @@ fn list(ui: &mut egui::Ui, c: &Catalog, st: &mut FindUi, goto: &mut Option<Goto>
 
 fn form(ui: &mut egui::Ui, c: &Catalog, ed: &Editor, st: &mut FindUi, goto: &mut Option<Goto>) {
     let th = ddc_ui::theme::of(ui.ctx());
-    let levels: Vec<(Option<i64>, String)> = std::iter::once((None, c.t("find_replace.all_levels")))
-        .chain(
-            ed.model
-                .level_list()
-                .unwrap_or_default()
-                .into_iter()
-                .map(|l| (Some(l.0), l.1)),
-        )
-        .collect();
+    let levels: Vec<(Option<i64>, String)> =
+        std::iter::once((None, c.t("find_replace.all_levels")))
+            .chain(
+                ed.model
+                    .level_list()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|l| (Some(l.0), l.1)),
+            )
+            .collect();
     let cats = categories(c);
-    let (find_label, find_hint, find_clear) =
-        (c.t("find_replace.find"), c.t("find_replace.find_hint"), c.t("find_replace.find_clear"));
+    let (find_label, find_hint, find_clear) = (
+        c.t("find_replace.find"),
+        c.t("find_replace.find_hint"),
+        c.t("find_replace.find_clear"),
+    );
     labeled_row_id(ui, &find_label, |ui, label_id| {
         let r = TextField::new(&mut st.query)
             .id_salt("fnd1.query")
@@ -498,7 +504,10 @@ fn form(ui: &mut egui::Ui, c: &Catalog, ed: &Editor, st: &mut FindUi, goto: &mut
         }
     });
     if st.replace_mode {
-        let (with_label, with_hint) = (c.t("find_replace.replace_with"), c.t("find_replace.replace_hint"));
+        let (with_label, with_hint) = (
+            c.t("find_replace.replace_with"),
+            c.t("find_replace.replace_hint"),
+        );
         labeled_row_id(ui, &with_label, |ui, label_id| {
             TextField::new(&mut st.with)
                 .id_salt("fnd1.with")
@@ -543,9 +552,17 @@ fn body(
     if let Some(e) = &st.err {
         crate::ui_kit::error_note(ui, e);
     } else if st.query.is_empty() {
-        empty_note(ui, c.t("find_replace.empty_title"), Some(c.t("find_replace.empty_hint").as_str()));
+        empty_note(
+            ui,
+            c.t("find_replace.empty_title"),
+            Some(c.t("find_replace.empty_hint").as_str()),
+        );
     } else if st.hits.is_empty() {
-        empty_note(ui, c.t("find_replace.none_title"), Some(c.t("find_replace.none_hint").as_str()));
+        empty_note(
+            ui,
+            c.t("find_replace.none_title"),
+            Some(c.t("find_replace.none_hint").as_str()),
+        );
     } else {
         let rows: HashSet<_> = st.hits.iter().map(|h| (h.table.as_str(), h.id)).collect();
         let n = st.hits.len().to_string();
@@ -581,9 +598,16 @@ fn body(
                     c.t("find_replace.none_title"),
                     c.t("find_replace.select_all_tip"),
                 ),
-                Btn::ShowReplace => (c.t("find_replace.show_replace"), String::new(), String::new()),
+                Btn::ShowReplace => (
+                    c.t("find_replace.show_replace"),
+                    String::new(),
+                    String::new(),
+                ),
                 Btn::ReplaceAll => (
-                    c.tf("find_replace.replace_all", &[("n", &all.replaced.to_string())]),
+                    c.tf(
+                        "find_replace.replace_all",
+                        &[("n", &all.replaced.to_string())],
+                    ),
                     c.t("find_replace.nothing"),
                     String::new(),
                 ),
@@ -597,7 +621,11 @@ fn body(
                         ddc_ui::widgets::Button::secondary(&label).show(ui, &th)
                     })
                     .inner;
-                let r = if tip.is_empty() { r } else { r.on_hover_text(tip) };
+                let r = if tip.is_empty() {
+                    r
+                } else {
+                    r.on_hover_text(tip)
+                };
                 r.clicked()
             };
             if !clicked {
@@ -662,7 +690,12 @@ fn replace(ed: &mut Editor, st: &mut FindUi, c: &Catalog, only: Option<Vec<HitKe
     } else {
         pre
     };
-    st.msg = Some(outcome_msg(c, committed, res.err().map(|e| e.to_string()), &r));
+    st.msg = Some(outcome_msg(
+        c,
+        committed,
+        res.err().map(|e| e.to_string()),
+        &r,
+    ));
     if committed {
         ed.status = st.msg.clone();
     }
@@ -681,9 +714,15 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     {
         let c = &a.sh.cat;
         let ed = &mut a.ed;
-        Dialog::new("find_replace.find", c.t("find_replace.title"), DialogSize::Tool)
-            .open(&mut open)
-            .show(ctx, |ui| body(ui, c, ed, &mut st, &mut acts, &mut goto, &mut close));
+        Dialog::new(
+            "find_replace.find",
+            c.t("find_replace.title"),
+            DialogSize::Tool,
+        )
+        .open(&mut open)
+        .show(ctx, |ui| {
+            body(ui, c, ed, &mut st, &mut acts, &mut goto, &mut close)
+        });
         for act in acts {
             // only the hits the list showed: nothing the user has not seen is written
             let keys = match act {
@@ -770,7 +809,10 @@ mod tests {
         let repl = a.sh.reg.get("edit.find_replace").unwrap().shortcuts.clone();
         assert_eq!(find, vec!["Ctrl+F".to_string()]);
         assert_eq!(repl, vec!["Ctrl+H".to_string()]);
-        let (lf, lr) = (a.sh.cat.t("cmd.app.find"), a.sh.cat.t("cmd.edit.find_replace"));
+        let (lf, lr) = (
+            a.sh.cat.t("cmd.app.find"),
+            a.sh.cat.t("cmd.edit.find_replace"),
+        );
         assert_ne!(lf, "cmd.app.find");
         assert_ne!(lr, "cmd.edit.find_replace");
         assert_ne!(lf, lr, "labels tell the two apart");
@@ -795,8 +837,14 @@ mod tests {
             }
         }
         assert_eq!(seen.get("Ctrl+F").map(String::as_str), Some("app.find"));
-        assert_eq!(seen.get("Ctrl+H").map(String::as_str), Some("edit.find_replace"));
-        assert_eq!(seen.get("Ctrl+Shift+H").map(String::as_str), Some("app.history"));
+        assert_eq!(
+            seen.get("Ctrl+H").map(String::as_str),
+            Some("edit.find_replace")
+        );
+        assert_eq!(
+            seen.get("Ctrl+Shift+H").map(String::as_str),
+            Some("app.history")
+        );
     }
 
     fn rep() -> ReplaceReport {
@@ -811,10 +859,19 @@ mod tests {
     fn committed_replace_reload_error_says_replaced() {
         let c = Catalog::new(Lang::En);
         let m = outcome_msg(&c, true, Some("reload".into()), &rep());
-        assert_eq!(m, c.tf("find_replace.refresh_failed", &[("n", "3"), ("m", "2"), ("e", "reload")]));
+        assert_eq!(
+            m,
+            c.tf(
+                "find_replace.refresh_failed",
+                &[("n", "3"), ("m", "2"), ("e", "reload")]
+            )
+        );
         assert!(m.contains("reload") && m.contains('3'));
         assert!(!m.contains(&c.tf("find_replace.err", &[("e", "reload")])));
-        assert_eq!(outcome_msg(&c, true, None, &rep()), counts(&c, "find_replace.done", &rep()));
+        assert_eq!(
+            outcome_msg(&c, true, None, &rep()),
+            counts(&c, "find_replace.done", &rep())
+        );
     }
 
     #[test]
@@ -835,10 +892,24 @@ mod tests {
             invalid: 0,
         };
         let msg = counts(&c, "find_replace.done", &r);
-        assert!(msg.contains(&c.tf("find_replace.skip_pinned", &[("k", "2")])), "{msg}");
-        assert!(msg.contains(&c.tf("find_replace.skip_locked", &[("k", "1")])), "{msg}");
-        assert!(!msg.contains(&c.tf("find_replace.skip_invalid", &[("k", "0")])), "{msg}");
-        for key in ["find_replace.skip_pinned", "find_replace.skip_locked", "find_replace.pinned", "find_replace.locked"] {
+        assert!(
+            msg.contains(&c.tf("find_replace.skip_pinned", &[("k", "2")])),
+            "{msg}"
+        );
+        assert!(
+            msg.contains(&c.tf("find_replace.skip_locked", &[("k", "1")])),
+            "{msg}"
+        );
+        assert!(
+            !msg.contains(&c.tf("find_replace.skip_invalid", &[("k", "0")])),
+            "{msg}"
+        );
+        for key in [
+            "find_replace.skip_pinned",
+            "find_replace.skip_locked",
+            "find_replace.pinned",
+            "find_replace.locked",
+        ] {
             assert_ne!(c.t(key), key, "missing text {key}");
         }
     }
@@ -880,7 +951,10 @@ mod tests {
             elements: 2,
             ..Default::default()
         };
-        assert_eq!(st.msg.as_deref(), Some(counts(&c, "find_replace.done", &done).as_str()));
+        assert_eq!(
+            st.msg.as_deref(),
+            Some(counts(&c, "find_replace.done", &done).as_str())
+        );
         ed.undo();
         let back = ed.model.find_text(&FindOpts {
             query: "Office".into(),
@@ -906,9 +980,13 @@ mod tests {
     fn app_in(lang: Lang, extra: usize) -> EditorApp {
         let mut a = app();
         a.sh.cat = Catalog::new(lang);
-        a.ed.model.sql().execute("UPDATE level SET name='Ground'", []).unwrap();
+        a.ed.model
+            .sql()
+            .execute("UPDATE level SET name='Ground'", [])
+            .unwrap();
         for i in 0..extra {
-            a.ed.add_level(&format!("L{i}"), 3.0 * (i as f64 + 1.0)).unwrap();
+            a.ed.add_level(&format!("L{i}"), 3.0 * (i as f64 + 1.0))
+                .unwrap();
         }
         note(&mut a.ed, 0.0, "Office A");
         note(&mut a.ed, 1.0, "Office B");
@@ -932,7 +1010,10 @@ mod tests {
             let needle = format!("egui::{raw}");
             assert!(!code.contains(&needle), "raw {raw} in the form");
         }
-        assert!(!code.contains(&["ui.label(", "\"\")"].concat()), "blank caption cell");
+        assert!(
+            !code.contains(&["ui.label(", "\"\")"].concat()),
+            "blank caption cell"
+        );
     }
 
     #[test]
@@ -945,9 +1026,20 @@ mod tests {
                         let n = p.iter().filter(|f| f.primary).count();
                         assert_eq!(n, 1, "{replace_mode} {matched} {replaced} {can_one}");
                         assert!(p[0].primary, "primary is the far right button");
-                        let want = if replace_mode { Btn::ReplaceAll } else { Btn::SelectAll };
+                        let want = if replace_mode {
+                            Btn::ReplaceAll
+                        } else {
+                            Btn::SelectAll
+                        };
                         assert_eq!(p[0].btn, want);
-                        assert_eq!(p[0].enabled, if replace_mode { replaced > 0 } else { matched > 0 });
+                        assert_eq!(
+                            p[0].enabled,
+                            if replace_mode {
+                                replaced > 0
+                            } else {
+                                matched > 0
+                            }
+                        );
                     }
                 }
             }
@@ -968,7 +1060,11 @@ mod tests {
                     let tag = format!("{lang:?} replace={replace_mode} levels+{extra}");
                     crate::layout_contract::assert_contract(&tag, &p, false);
                     let of = |r: Role| p.controls.iter().filter(|c| c.role == r).count();
-                    assert_eq!(of(Role::TextInput), if replace_mode { 2 } else { 1 }, "{tag}");
+                    assert_eq!(
+                        of(Role::TextInput),
+                        if replace_mode { 2 } else { 1 },
+                        "{tag}"
+                    );
                     assert_eq!(of(Role::CheckBox), 2, "{tag}");
                     assert_eq!(of(Role::ComboBox), 2, "{tag}");
                     // accesskit lists nodes in no fixed order: the row's first box is the leftmost
@@ -1011,16 +1107,26 @@ mod tests {
                     c.tf("find_replace.select_all", &[("n", "2")])
                 };
                 let others = if replace_mode {
-                    vec![c.t("find_replace.replace"), c.tf("find_replace.select_all", &[("n", "2")]), c.t("find_replace.close")]
+                    vec![
+                        c.t("find_replace.replace"),
+                        c.tf("find_replace.select_all", &[("n", "2")]),
+                        c.t("find_replace.close"),
+                    ]
                 } else {
                     vec![c.t("find_replace.show_replace"), c.t("find_replace.close")]
                 };
                 let rp = right(&primary);
-                assert!(!rp.is_nan(), "{lang:?} replace={replace_mode}: no {primary:?}");
+                assert!(
+                    !rp.is_nan(),
+                    "{lang:?} replace={replace_mode}: no {primary:?}"
+                );
                 for o in others {
                     let ro = right(&o);
                     assert!(!ro.is_nan(), "{lang:?}: no {o:?}");
-                    assert!(rp > ro, "{lang:?} replace={replace_mode}: {primary:?} right of {o:?}");
+                    assert!(
+                        rp > ro,
+                        "{lang:?} replace={replace_mode}: {primary:?} right of {o:?}"
+                    );
                 }
             }
         }
@@ -1045,12 +1151,18 @@ mod tests {
             assert!(line.contains('2'), "{line}");
             // a nothing-to-do preview, then the outcome of a step replaces it
             let none = replace_report(&st.hits, "Office", None);
-            assert_eq!(status_line(&c, &st, &none).unwrap(), counts(&c, "find_replace.nothing", &none));
+            assert_eq!(
+                status_line(&c, &st, &none).unwrap(),
+                counts(&c, "find_replace.nothing", &none)
+            );
             st.msg = Some("done".into());
             assert_eq!(status_line(&c, &st, &all).as_deref(), Some("done"));
             st.msg = None;
             st.replace_mode = false;
-            assert!(status_line(&c, &st, &all).is_none(), "find mode shows no replace preview");
+            assert!(
+                status_line(&c, &st, &all).is_none(),
+                "find mode shows no replace preview"
+            );
             // the preview wrote nothing
             let left = a.ed.model.find_text(&FindOpts {
                 query: "Office".into(),
@@ -1099,7 +1211,9 @@ mod tests {
             frame(a, c);
         });
         let mut texts = vec![];
-        out.shapes.iter().for_each(|cs| shape_texts(&cs.shape, &mut texts));
+        out.shapes
+            .iter()
+            .for_each(|cs| shape_texts(&cs.shape, &mut texts));
         texts
     }
 
@@ -1137,7 +1251,10 @@ mod tests {
             assert!(state().0, "{lang:?} open");
             pass(&mut a, &ctx, t + 0.05, esc());
             let (open, query) = ST.with(|s| (s.borrow().open, s.borrow().query.clone()));
-            assert!(open && query.is_empty(), "{lang:?} first Esc clears: {open} {query:?}");
+            assert!(
+                open && query.is_empty(),
+                "{lang:?} first Esc clears: {open} {query:?}"
+            );
             t += 0.1;
             quiet_frames(&mut a, &ctx, &mut t);
             pass(&mut a, &ctx, t + 0.05, esc());
@@ -1173,13 +1290,23 @@ mod tests {
             let label = c.tf("find_replace.select_all", &[("n", "2")]);
             let tip = c.t("find_replace.select_all_tip");
             let texts = pass(&mut a, &ctx, t + 0.05, vec![]);
-            assert!(!texts.iter().any(|x| x.0 == tip), "{lang:?} no tip before hover");
-            let at = texts.iter().find(|x| x.0 == label).expect("select all drawn").1.center();
+            assert!(
+                !texts.iter().any(|x| x.0 == tip),
+                "{lang:?} no tip before hover"
+            );
+            let at = texts
+                .iter()
+                .find(|x| x.0 == label)
+                .expect("select all drawn")
+                .1
+                .center();
             t += 0.1;
             pass(&mut a, &ctx, t, vec![egui::Event::PointerMoved(at)]);
             let mut seen = false;
             for dt in [0.6, 1.2, 2.0] {
-                seen |= pass(&mut a, &ctx, t + dt, vec![]).iter().any(|x| x.0 == tip);
+                seen |= pass(&mut a, &ctx, t + dt, vec![])
+                    .iter()
+                    .any(|x| x.0 == tip);
             }
             assert!(seen, "{lang:?} hover text of the primary is shown");
             reset();
@@ -1190,10 +1317,17 @@ mod tests {
     fn new_keys_exist_in_both_languages() {
         for lang in [Lang::En, Lang::Ru] {
             let c = Catalog::new(lang);
-            for k in ["find_replace.find_clear", "find_replace.pick_search", "find_replace.pick_empty"] {
+            for k in [
+                "find_replace.find_clear",
+                "find_replace.pick_search",
+                "find_replace.pick_empty",
+            ] {
                 assert_ne!(c.t(k), k, "{lang:?} {k}");
             }
         }
-        assert_ne!(Catalog::new(Lang::En).t("find_replace.pick_search"), Catalog::new(Lang::Ru).t("find_replace.pick_search"));
+        assert_ne!(
+            Catalog::new(Lang::En).t("find_replace.pick_search"),
+            Catalog::new(Lang::Ru).t("find_replace.pick_search")
+        );
     }
 }

@@ -131,10 +131,7 @@ pub fn build_in(lang: ddc_ui::i18n::Lang) -> Result<Model, Error> {
             ("render", 0.01),
         ]),
     )?;
-    let part = m.add_wall_type(
-        &t("partition_120"),
-        &layers(&[("gypsum", 0.12)]),
-    )?;
+    let part = m.add_wall_type(&t("partition_120"), &layers(&[("gypsum", 0.12)]))?;
     let floor_t = m.add_slab_type(
         &t("floor_250"),
         &layers(&[("screed", 0.05), ("concrete", 0.2)]),
@@ -143,10 +140,7 @@ pub fn build_in(lang: ddc_ui::i18n::Lang) -> Result<Model, Error> {
         &t("roof_300"),
         &layers(&[("roofing", 0.02), ("insulation", 0.2), ("timber", 0.08)]),
     )?;
-    let ceil_t = m.add_slab_type(
-        &t("gypsum_ceiling"),
-        &layers(&[("gypsum", 0.0125)]),
-    )?;
+    let ceil_t = m.add_slab_type(&t("gypsum_ceiling"), &layers(&[("gypsum", 0.0125)]))?;
 
     // axes: digits by x, letters by y
     for (name, x) in [("1", 0.0), ("2", 6.0), ("3", w), ("4", 15.0)] {
@@ -396,10 +390,7 @@ pub fn build_in(lang: ddc_ui::i18n::Lang) -> Result<Model, Error> {
             },
         }),
     );
-    soft(
-        "phase",
-        m.add_phase(&t("landscaping"), None),
-    );
+    soft("phase", m.add_phase(&t("landscaping"), None));
     soft(
         "param",
         m.add_param(&ParamSpec {
@@ -498,8 +489,15 @@ mod tests {
         for &lang in Lang::ALL {
             let m = build_in(lang).unwrap();
             let name = m.level_list().unwrap()[0].1.clone();
-            assert!(!name.starts_with("help_sample."), "{lang:?}: raw key {name}");
-            assert_eq!(name, crate::tr_in(lang, "help_sample.level_1", &[]), "{lang:?}");
+            assert!(
+                !name.starts_with("help_sample."),
+                "{lang:?}: raw key {name}"
+            );
+            assert_eq!(
+                name,
+                crate::tr_in(lang, "help_sample.level_1", &[]),
+                "{lang:?}"
+            );
             if name == en_level && !matches!(lang, Lang::En | Lang::EnGb | Lang::EnUs) {
                 same.push(lang);
             }

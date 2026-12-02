@@ -148,8 +148,12 @@ pub fn live_seqs(marks: &[Option<ddc_model::AiBatch>]) -> Vec<i64> {
 
 /// Label of the "revert all" button; `None` hides it (no live AI step).
 pub fn revert_all_label(c: &ddc_ui::Catalog, live: &[i64]) -> Option<String> {
-    (!live.is_empty())
-        .then(|| c.tf("history.hist.revert_all_n", &[("n", &live.len().to_string())]))
+    (!live.is_empty()).then(|| {
+        c.tf(
+            "history.hist.revert_all_n",
+            &[("n", &live.len().to_string())],
+        )
+    })
 }
 
 /// The "revert all" button asks first; nothing changes until the answer.
@@ -211,10 +215,7 @@ pub fn revert(app: &mut EditorApp, seqs: Vec<i64>) {
                 } => conflict_text(app, with_op, &table, row),
             }
         }
-        Err(RevertError::Db(e)) => app
-            .sh
-            .cat
-            .tf("ai.revert.failed", &[("e", &e.to_string())]),
+        Err(RevertError::Db(e)) => app.sh.cat.tf("ai.revert.failed", &[("e", &e.to_string())]),
         Ok(()) => {
             let n = seqs.len();
             let f = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
@@ -223,13 +224,12 @@ pub fn revert(app: &mut EditorApp, seqs: Vec<i64>) {
             match app.ed.run_op(f) {
                 Ok(()) => {
                     let t = app.sh.cat.tf("ai.revert.done", &[("n", &n.to_string())]);
-                    app.sh.toasts.push(ddc_ui::notify::Level::Success, t.clone(), None);
+                    app.sh
+                        .toasts
+                        .push(ddc_ui::notify::Level::Success, t.clone(), None);
                     t
                 }
-                Err(e) => app
-                    .sh
-                    .cat
-                    .tf("ai.revert.failed", &[("e", &e.to_string())]),
+                Err(e) => app.sh.cat.tf("ai.revert.failed", &[("e", &e.to_string())]),
             }
         }
     };
@@ -395,7 +395,10 @@ fn paint_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, s: &RowSpec) -> (egui::Respo
     );
     let body = egui::Rect::from_min_max(
         egui::pos2(step_rect.right() + space::SM, rect.top()),
-        egui::pos2((rect.right() - space::SM).max(step_rect.right() + space::SM), rect.bottom()),
+        egui::pos2(
+            (rect.right() - space::SM).max(step_rect.right() + space::SM),
+            rect.bottom(),
+        ),
     );
     let mut cut = false;
     let mut badge_hot = false;
@@ -464,7 +467,10 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
     kit::Dialog::new("history", c.t("quick.hist.title"), kit::DialogSize::Tool)
         .open(&mut open)
         .show(ctx, |ui| {
-            ui.label(th.rich(Role::Caption, &strs.hint).color(th.c("text.secondary")));
+            ui.label(
+                th.rich(Role::Caption, &strs.hint)
+                    .color(th.c("text.secondary")),
+            );
             ui.add_space(space::XS);
             if let Some(t) = &all_txt {
                 if Button::secondary(t).small().show(ui, th).clicked() {
@@ -472,18 +478,16 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                 }
                 ui.add_space(space::XS);
             }
-            if Button::secondary(&c.t("collab_diff.reveal.journal_play")).small().show(ui, th).clicked() {
+            if Button::secondary(&c.t("collab_diff.reveal.journal_play"))
+                .small()
+                .show(ui, th)
+                .clicked()
+            {
                 play = true;
             }
             ui.add_space(space::XS);
             if is_empty(&rows) {
-                widgets::icon_empty_state(
-                    ui,
-                    "history",
-                    &strs.empty,
-                    &strs.empty_hint,
-                    None,
-                );
+                widgets::icon_empty_state(ui, "history", &strs.empty, &strs.empty_hint, None);
                 return;
             }
             let last = rows.len() - 1;
@@ -675,7 +679,11 @@ mod tests {
         let b = ai_marks(&a)[0].clone().unwrap();
         // the cut is marked, so the row keeps the first MAX_WHY_CHARS and says the rest is gone
         let why = b.why.unwrap();
-        assert_eq!(why.chars().filter(|c| *c == 'w').count(), ddc_ai::catalog::MAX_WHY_CHARS, "{why}");
+        assert_eq!(
+            why.chars().filter(|c| *c == 'w').count(),
+            ddc_ai::catalog::MAX_WHY_CHARS,
+            "{why}"
+        );
         assert!(why.ends_with("chars cut]"), "{why}");
     }
 
@@ -695,7 +703,10 @@ mod tests {
         // the seeded default level stays put; only the edits after it are compared
         let base = level_names(&a);
         let with = |extra: &[&str]| -> Vec<String> {
-            base.iter().cloned().chain(extra.iter().map(|s| s.to_string())).collect()
+            base.iter()
+                .cloned()
+                .chain(extra.iter().map(|s| s.to_string()))
+                .collect()
         };
         a.ed.run_op(level_op("AI1", 3.0)).unwrap();
         mark_ai(&a, "Add level");
@@ -715,7 +726,14 @@ mod tests {
         let base = level_names(&a);
         a.ed.run_op(level_op("AI1", 3.0)).unwrap();
         mark_ai(&a, "Add level");
-        let id = a.ed.model.level_list().unwrap().into_iter().find(|l| l.1 == "AI1").unwrap().0;
+        let id =
+            a.ed.model
+                .level_list()
+                .unwrap()
+                .into_iter()
+                .find(|l| l.1 == "AI1")
+                .unwrap()
+                .0;
         a.ed.run_op(crate::editor::OpFn(std::sync::Arc::new(
             move |m: &mut ddc_model::Model| m.update_level(id, "Mine", 3.0),
         )))
@@ -723,7 +741,10 @@ mod tests {
         let seq = ai_marks(&a)[0].as_ref().unwrap().op_seq;
         let depth = a.ed.undo_len();
         revert(&mut a, vec![seq]);
-        assert_eq!(level_names(&a), [&base[..], &["Mine".to_string()][..]].concat());
+        assert_eq!(
+            level_names(&a),
+            [&base[..], &["Mine".to_string()][..]].concat()
+        );
         assert_eq!(a.ed.undo_len(), depth);
         let msg = a.ed.status.clone().unwrap_or_default();
         assert!(!msg.is_empty() && msg != "ai.revert.done", "{msg}");
@@ -780,11 +801,17 @@ mod tests {
     #[test]
     fn row_style_covers_normal_current_undone_reverted() {
         let n = row_style(1, 3, false, false);
-        assert_eq!((n.current, n.ink, n.step_ink), (false, "text.primary", "text.secondary"));
+        assert_eq!(
+            (n.current, n.ink, n.step_ink),
+            (false, "text.primary", "text.secondary")
+        );
         let c = row_style(3, 3, false, false);
         assert_eq!((c.current, c.ink), (true, "text.primary"));
         let u = row_style(4, 3, true, false);
-        assert_eq!((u.current, u.ink, u.step_ink), (false, "text.disabled", "text.disabled"));
+        assert_eq!(
+            (u.current, u.ink, u.step_ink),
+            (false, "text.disabled", "text.disabled")
+        );
         let r = row_style(2, 3, false, true);
         assert_eq!((r.current, r.ink), (false, "text.secondary"));
     }
@@ -828,7 +855,10 @@ mod tests {
         let base = level_names(&a);
         a.ed.jump_history(1);
         assert_eq!(a.ed.undo_len(), 1);
-        assert_eq!(level_names(&a), [&base[..], &["A".to_string()][..]].concat());
+        assert_eq!(
+            level_names(&a),
+            [&base[..], &["A".to_string()][..]].concat()
+        );
         a.ed.jump_history(3);
         assert_eq!(a.ed.undo_len(), 3);
         assert_eq!(level_names(&a).len(), base.len() + 3);
@@ -867,8 +897,12 @@ mod tests {
             assert_ne!(r, k, "{k}");
             assert_ne!(e, r, "{k} is not translated");
         }
-        assert!(ru.tf("history.hist.revert_all_n", &[("n", "7")]).contains('7'));
-        assert!(!en.tf("history.hist.revert_all_n", &[("n", "7")]).contains("{n}"));
+        assert!(ru
+            .tf("history.hist.revert_all_n", &[("n", "7")])
+            .contains('7'));
+        assert!(!en
+            .tf("history.hist.revert_all_n", &[("n", "7")])
+            .contains("{n}"));
     }
 
     #[test]
@@ -897,20 +931,20 @@ mod tests {
             egui::CentralPanel::default().show(ctx, |ui| {
                 // the panel itself spans the screen, so the width limit is a child ui
                 ui.allocate_ui(egui::vec2(220.0, 200.0), |ui| {
-                for (d, text) in [(1usize, long.as_str()), (2, "Short")] {
-                    let spec = RowSpec {
-                        id: egui::Id::new(("t", d)),
-                        depth: d,
-                        text,
-                        style: row_style(d, 9, false, false),
-                        ai: Some("AI"),
-                        ai_tip: None,
-                        reverted_txt: None,
-                        undone_tip: None,
-                    };
-                    let (r, cut) = paint_row(ui, &th, &spec);
-                    out.push((cut, r.rect.height(), r.rect.width()));
-                }
+                    for (d, text) in [(1usize, long.as_str()), (2, "Short")] {
+                        let spec = RowSpec {
+                            id: egui::Id::new(("t", d)),
+                            depth: d,
+                            text,
+                            style: row_style(d, 9, false, false),
+                            ai: Some("AI"),
+                            ai_tip: None,
+                            reverted_txt: None,
+                            undone_tip: None,
+                        };
+                        let (r, cut) = paint_row(ui, &th, &spec);
+                        out.push((cut, r.rect.height(), r.rect.width()));
+                    }
                 });
             });
         });
@@ -1094,18 +1128,25 @@ mod tests {
         answer_revert_all(&mut a, true);
         let mut left = level_names(&a);
         left.sort();
-        let mut want: Vec<String> =
-            names.iter().filter(|n| !n.starts_with("AI")).cloned().collect();
+        let mut want: Vec<String> = names
+            .iter()
+            .filter(|n| !n.starts_with("AI"))
+            .cloned()
+            .collect();
         want.sort();
-        assert_eq!(left, want, "only the AI levels are gone; the seeded one stays");
+        assert_eq!(
+            left, want,
+            "only the AI levels are gone; the seeded one stays"
+        );
         assert!(left.iter().any(|n| n == "U1") && left.iter().any(|n| n == "U2"));
         assert_eq!(a.ed.undo_len(), depth + 1, "one undo step");
         assert!(ai_marks(&a).iter().flatten().all(|b| b.reverted));
         let done = a.sh.cat.tf("ai.revert.done", &[("n", "2")]);
         assert!(
-            a.sh.toasts.history.iter().any(|(l, t)| {
-                matches!(l, ddc_ui::notify::Level::Success) && *t == done
-            }),
+            a.sh.toasts
+                .history
+                .iter()
+                .any(|(l, t)| { matches!(l, ddc_ui::notify::Level::Success) && *t == done }),
             "success toast"
         );
         a.ed.undo();
@@ -1165,7 +1206,14 @@ mod tests {
         let mut a = app();
         a.ed.run_op(level_op("AI1", 3.0)).unwrap();
         mark_ai(&a, "Add level");
-        let id = a.ed.model.level_list().unwrap().into_iter().find(|l| l.1 == "AI1").unwrap().0;
+        let id =
+            a.ed.model
+                .level_list()
+                .unwrap()
+                .into_iter()
+                .find(|l| l.1 == "AI1")
+                .unwrap()
+                .0;
         a.ed.run_op(crate::editor::OpFn(std::sync::Arc::new(
             move |m: &mut ddc_model::Model| m.update_level(id, "Mine", 3.0),
         )))
@@ -1194,8 +1242,14 @@ mod tests {
             assert!(msg.contains(&kind), "{lang:?}: element kind: {msg}");
             assert!(msg.contains(&step), "{lang:?}: later step: {msg}");
             let rest = msg.replace(&step, "");
-            assert!(!rest.chars().any(|c| c.is_ascii_digit()), "{lang:?}: no op number: {msg}");
-            assert!(!msg.contains('{') && !msg.contains("update_level"), "{lang:?}: {msg}");
+            assert!(
+                !rest.chars().any(|c| c.is_ascii_digit()),
+                "{lang:?}: no op number: {msg}"
+            );
+            assert!(
+                !msg.contains('{') && !msg.contains("update_level"),
+                "{lang:?}: {msg}"
+            );
             if lang == Lang::Ru {
                 assert!(has_cyrillic(&msg) && !msg.contains("level"), "ru: {msg}");
             }
@@ -1209,9 +1263,18 @@ mod tests {
             let mut a = app();
             a.sh.cat = Catalog::new(lang);
             let t = conflict_text(&a, 987_654, "zz_internal_tbl", Some(42));
-            assert!(t.contains(&a.sh.cat.t("history.kind.other")), "{lang:?}: {t}");
-            assert!(!t.contains("zz_internal") && !t.chars().any(|c| c.is_ascii_digit()), "{t}");
-            assert_eq!(kind_word(&a.sh.cat, "mep_run"), a.sh.cat.t("history.kind.mep_run"));
+            assert!(
+                t.contains(&a.sh.cat.t("history.kind.other")),
+                "{lang:?}: {t}"
+            );
+            assert!(
+                !t.contains("zz_internal") && !t.chars().any(|c| c.is_ascii_digit()),
+                "{t}"
+            );
+            assert_eq!(
+                kind_word(&a.sh.cat, "mep_run"),
+                a.sh.cat.t("history.kind.mep_run")
+            );
             assert!(!kind_word(&a.sh.cat, "curtain_wall").contains('_'));
         }
     }
@@ -1219,7 +1282,10 @@ mod tests {
     #[test]
     fn source_never_formats_journal_ids_or_tables_into_text() {
         let src = include_str!("hist_win.rs");
-        let prod = src.split(["#[cfg(test)]", "\nmod tests"].concat().as_str()).next().unwrap();
+        let prod = src
+            .split(["#[cfg(test)]", "\nmod tests"].concat().as_str())
+            .next()
+            .unwrap();
         for needle in [
             ["(\"op\"", ","].concat(),
             ["(\"table\"", ","].concat(),
@@ -1262,12 +1328,27 @@ mod tests {
             assert!(!has_cyrillic(&e) && has_cyrillic(&r), "{k}");
         }
         for n in [1u64, 2, 3, 5, 11, 21] {
-            let (e, r) = (en.plural("history.ask.text", n), ru.plural("history.ask.text", n));
-            assert!(e.contains(&n.to_string()) && !e.contains('#'), "en {n}: {e}");
-            assert!(r.contains(&n.to_string()) && has_cyrillic(&r), "ru {n}: {r}");
+            let (e, r) = (
+                en.plural("history.ask.text", n),
+                ru.plural("history.ask.text", n),
+            );
+            assert!(
+                e.contains(&n.to_string()) && !e.contains('#'),
+                "en {n}: {e}"
+            );
+            assert!(
+                r.contains(&n.to_string()) && has_cyrillic(&r),
+                "ru {n}: {r}"
+            );
         }
-        assert_ne!(en.plural("history.ask.text", 1), en.plural("history.ask.text", 2).replace('2', "1"));
-        assert_ne!(ru.plural("history.ask.text", 2), ru.plural("history.ask.text", 5).replace('5', "2"));
+        assert_ne!(
+            en.plural("history.ask.text", 1),
+            en.plural("history.ask.text", 2).replace('2', "1")
+        );
+        assert_ne!(
+            ru.plural("history.ask.text", 2),
+            ru.plural("history.ask.text", 5).replace('5', "2")
+        );
     }
 
     #[test]

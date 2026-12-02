@@ -23,7 +23,12 @@ fn office(floors: u32, extra: J) -> J {
 }
 
 fn count(p: &GProject, k: usize, family: &str) -> usize {
-    p.storeys[k].layout.fixtures.iter().filter(|f| f.family == family).count()
+    p.storeys[k]
+        .layout
+        .fixtures
+        .iter()
+        .filter(|f| f.family == family)
+        .count()
 }
 
 #[test]
@@ -41,11 +46,21 @@ fn every_shaft_gets_car_pit_doors_and_head() {
     assert_eq!(count(&p, top, "Lift Overrun"), n);
     assert_eq!(count(&p, top, "Lift Machine"), n);
     // the pit lies below the ground stop, the machine hangs in the headroom
-    let pit = p.storeys[0].layout.fixtures.iter().find(|f| f.family == "Lift Pit").unwrap();
+    let pit = p.storeys[0]
+        .layout
+        .fixtures
+        .iter()
+        .find(|f| f.family == "Lift Pit")
+        .unwrap();
     assert!(pit.z <= -1.0, "{}", pit.z);
     let b = band_for(ddc_gen::project::rules::rule("core.lift_speed"));
     assert!((pit.z + b.pit).abs() < 1e-9);
-    let m = p.storeys[top].layout.fixtures.iter().find(|f| f.family == "Lift Machine").unwrap();
+    let m = p.storeys[top]
+        .layout
+        .fixtures
+        .iter()
+        .find(|f| f.family == "Lift Machine")
+        .unwrap();
     assert!(m.z > 0.0 && m.z < b.head, "{}", m.z);
 }
 
@@ -62,16 +77,24 @@ fn the_shaft_holds_the_car_with_its_clearances() {
     for sh in p.storeys[0].layout.shafts.iter().take(2) {
         let xs: Vec<f64> = sh.ring.iter().map(|q| q.0).collect();
         let ys: Vec<f64> = sh.ring.iter().map(|q| q.1).collect();
-        let ex = xs.iter().cloned().fold(f64::MIN, f64::max) - xs.iter().cloned().fold(f64::MAX, f64::min);
-        let ey = ys.iter().cloned().fold(f64::MIN, f64::max) - ys.iter().cloned().fold(f64::MAX, f64::min);
-        assert!(ex.min(ey) >= w.min(d) - 1e-6 && ex.max(ey) >= w.max(d) - 1e-6, "{ex} x {ey} vs {w} x {d}");
+        let ex = xs.iter().cloned().fold(f64::MIN, f64::max)
+            - xs.iter().cloned().fold(f64::MAX, f64::min);
+        let ey = ys.iter().cloned().fold(f64::MIN, f64::max)
+            - ys.iter().cloned().fold(f64::MAX, f64::min);
+        assert!(
+            ex.min(ey) >= w.min(d) - 1e-6 && ex.max(ey) >= w.max(d) - 1e-6,
+            "{ex} x {ey} vs {w} x {d}"
+        );
     }
 }
 
 #[test]
 fn a_bigger_car_makes_a_bigger_shaft() {
     let ring = |cap: u32| {
-        let (sp, p) = built(office(6, json!({"lifts": 1, "rules": {"core.lift_capacity": cap}})));
+        let (sp, p) = built(office(
+            6,
+            json!({"lifts": 1, "rules": {"core.lift_capacity": cap}}),
+        ));
         lift::check(&sp, &p).unwrap();
         let r = &p.storeys[0].layout.shafts[0].ring;
         let ys: Vec<f64> = r.iter().map(|q| q.1).collect();
@@ -83,31 +106,64 @@ fn a_bigger_car_makes_a_bigger_shaft() {
 #[test]
 fn a_shorter_waiting_interval_asks_for_more_cars() {
     let wanted = |interval: f64| {
-        let (_, p) = built(office(30, json!({"footprint": {"width": 40.0}, "lift": true, "rules": {"core.lift_interval": interval}})));
+        let (_, p) = built(office(
+            30,
+            json!({"footprint": {"width": 40.0}, "lift": true, "rules": {"core.lift_interval": interval}}),
+        ));
         p.lifts.wanted
     };
-    assert!(wanted(15.0) > wanted(90.0), "{} {}", wanted(15.0), wanted(90.0));
-    let (_, p) = built(office(30, json!({"footprint": {"width": 40.0}, "lift": true})));
-    assert!(p.lifts.interval > 0.0 && p.lifts.persons >= 1, "{:?}", p.lifts);
+    assert!(
+        wanted(15.0) > wanted(90.0),
+        "{} {}",
+        wanted(15.0),
+        wanted(90.0)
+    );
+    let (_, p) = built(office(
+        30,
+        json!({"footprint": {"width": 40.0}, "lift": true}),
+    ));
+    assert!(
+        p.lifts.interval > 0.0 && p.lifts.persons >= 1,
+        "{:?}",
+        p.lifts
+    );
 }
 
 #[test]
 fn the_lift_family_explains_itself() {
     use ddc_gen::project::why::explain_project;
-    let (s, p) = built(office(30, json!({"footprint": {"width": 40.0}, "lift": true})));
+    let (s, p) = built(office(
+        30,
+        json!({"footprint": {"width": 40.0}, "lift": true}),
+    ));
     let w = explain_project(&s, &p);
-    let e = w.iter().find(|w| w.key == "lift_family").expect("lift_family");
-    assert!(e.effect.contains("landing door") && e.effect.contains("pit"), "{}", e.effect);
+    let e = w
+        .iter()
+        .find(|w| w.key == "lift_family")
+        .expect("lift_family");
+    assert!(
+        e.effect.contains("landing door") && e.effect.contains("pit"),
+        "{}",
+        e.effect
+    );
     let (s, p) = built(office(6, json!({"lifts": 2})));
-    assert!(explain_project(&s, &p).iter().any(|w| w.key == "lift_family_n"));
+    assert!(explain_project(&s, &p)
+        .iter()
+        .any(|w| w.key == "lift_family_n"));
 }
 
 #[test]
 fn the_catalogue_types_exist_in_the_library() {
     let lib = ddc_model::library().unwrap();
     let ty = |fam: &str, name: &str| {
-        let f = lib.iter().find(|f| f.name == fam).unwrap_or_else(|| panic!("family {fam}"));
-        assert!(f.types.iter().any(|t| t.name == name), "{fam} has no type {name}");
+        let f = lib
+            .iter()
+            .find(|f| f.name == fam)
+            .unwrap_or_else(|| panic!("family {fam}"));
+        assert!(
+            f.types.iter().any(|t| t.name == name),
+            "{fam} has no type {name}"
+        );
     };
     for (id, speed) in [("630", 0.8), ("1000", 1.6), ("1600", 4.0)] {
         let b = band_for(speed);
@@ -125,24 +181,60 @@ fn the_catalogue_types_exist_in_the_library() {
 #[test]
 fn the_library_types_agree_with_the_catalogue() {
     let src = ddc_model::library_sources();
-    let text = |fam: &str| src.iter().find(|s| s.lines().any(|l| l.trim() == format!("family {fam}"))).copied().unwrap();
-    let mm = |text: &str, ty: &str, key: &str| -> f64 {
-        let line = text.lines().find(|l| l.starts_with(&format!("type \"{ty}\" "))).unwrap_or_else(|| panic!("type {ty}"));
-        let v = line.split(&format!("{key}=")).nth(1).unwrap_or_else(|| panic!("{ty} has no {key}"));
-        v.split(|c| c == ',' || c == ' ').next().unwrap().trim_end_matches("mm").parse::<f64>().unwrap() / 1000.0
+    let text = |fam: &str| {
+        src.iter()
+            .find(|s| s.lines().any(|l| l.trim() == format!("family {fam}")))
+            .copied()
+            .unwrap()
     };
-    let (car, pit, over, mach) = (text("Lift Car"), text("Lift Pit"), text("Lift Overrun"), text("Lift Machine"));
+    let mm = |text: &str, ty: &str, key: &str| -> f64 {
+        let line = text
+            .lines()
+            .find(|l| l.starts_with(&format!("type \"{ty}\" ")))
+            .unwrap_or_else(|| panic!("type {ty}"));
+        let v = line
+            .split(&format!("{key}="))
+            .nth(1)
+            .unwrap_or_else(|| panic!("{ty} has no {key}"));
+        v.split(|c| c == ',' || c == ' ')
+            .next()
+            .unwrap()
+            .trim_end_matches("mm")
+            .parse::<f64>()
+            .unwrap()
+            / 1000.0
+    };
+    let (car, pit, over, mach) = (
+        text("Lift Car"),
+        text("Lift Pit"),
+        text("Lift Overrun"),
+        text("Lift Machine"),
+    );
     for id in ["630", "800", "1000", "1275", "1600"] {
-        let persons = match id { "630" => 8, "800" => 10, "1000" => 13, "1275" => 17, _ => 21 };
+        let persons = match id {
+            "630" => 8,
+            "800" => 10,
+            "1000" => 13,
+            "1275" => 17,
+            _ => 21,
+        };
         let c = class_for(persons);
         assert_eq!(c.id, id);
         assert!((mm(&car, &format!("{id} kg"), "Width") - c.car.0).abs() < 1e-9);
         assert!((mm(&car, &format!("{id} kg"), "Depth") - c.car.1).abs() < 1e-9);
         let (ew, ed) = envelope(c);
-        for (speed, b) in [(0.8, band_for(0.8)), (1.6, band_for(1.6)), (4.0, band_for(4.0))] {
+        for (speed, b) in [
+            (0.8, band_for(0.8)),
+            (1.6, band_for(1.6)),
+            (4.0, band_for(4.0)),
+        ] {
             let _ = speed;
             let t = format!("{id} kg {}", b.id);
-            assert!((mm(&pit, &t, "Width") - ew).abs() < 1e-9 && (mm(&pit, &t, "Depth") - ed).abs() < 1e-9, "{t}");
+            assert!(
+                (mm(&pit, &t, "Width") - ew).abs() < 1e-9
+                    && (mm(&pit, &t, "Depth") - ed).abs() < 1e-9,
+                "{t}"
+            );
             assert!((mm(&pit, &t, "Pit") - b.pit).abs() < 1e-9, "{t}");
             assert!((mm(&over, &t, "Head") - b.head).abs() < 1e-9, "{t}");
             assert!((mm(&over, &t, "Width") - ew).abs() < 1e-9, "{t}");
@@ -150,8 +242,16 @@ fn the_library_types_agree_with_the_catalogue() {
     }
     for speed in [0.8, 1.6, 4.0] {
         let b = band_for(speed);
-        assert!((mm(&mach, &b.id, "Width") - b.machine.0).abs() < 1e-9, "{}", b.id);
-        assert!((mm(&mach, &b.id, "Height") - b.machine.2).abs() < 1e-9, "{}", b.id);
+        assert!(
+            (mm(&mach, &b.id, "Width") - b.machine.0).abs() < 1e-9,
+            "{}",
+            b.id
+        );
+        assert!(
+            (mm(&mach, &b.id, "Height") - b.machine.2).abs() < 1e-9,
+            "{}",
+            b.id
+        );
     }
 }
 
@@ -168,54 +268,110 @@ fn lifts_keep_their_issues_apart_from_the_fire_issues() {
 fn basements_get_doors_and_the_pit_at_the_lowest_stop() {
     let (sp, p) = built(office(8, json!({"lifts": 2, "basements": 2})));
     assert_eq!(p.basements.len(), 2);
-    let bank = |k: usize| p.basements[k].layout.shafts.iter().filter(|s| s.kind == ddc_gen::ShaftKind::Lift).count();
+    let bank = |k: usize| {
+        p.basements[k]
+            .layout
+            .shafts
+            .iter()
+            .filter(|s| s.kind == ddc_gen::ShaftKind::Lift)
+            .count()
+    };
     assert_eq!((bank(0), bank(1)), (2, 2));
     for b in &p.basements {
-        let n = b.layout.fixtures.iter().filter(|f| f.family == "Lift Landing Door").count();
+        let n = b
+            .layout
+            .fixtures
+            .iter()
+            .filter(|f| f.family == "Lift Landing Door")
+            .count();
         assert_eq!(n, 2);
     }
     let pits = |l: &ddc_gen::GLayout| l.fixtures.iter().filter(|f| f.family == "Lift Pit").count();
-    assert_eq!((pits(&p.basements[0].layout), pits(&p.basements[1].layout), pits(&p.storeys[0].layout)), (0, 2, 0));
+    assert_eq!(
+        (
+            pits(&p.basements[0].layout),
+            pits(&p.basements[1].layout),
+            pits(&p.storeys[0].layout)
+        ),
+        (0, 2, 0)
+    );
     lift::check(&sp, &p).unwrap();
 }
 
 #[test]
 fn a_cut_bank_and_an_oversized_car_are_reported() {
-    let (_, p) = built(office(40, json!({"footprint": {"width": 60.0}, "rules": {"core.lift_bank_max": 2}})));
+    let (_, p) = built(office(
+        40,
+        json!({"footprint": {"width": 60.0}, "rules": {"core.lift_bank_max": 2}}),
+    ));
     assert_eq!(p.lifts.cars, 2);
     assert!(p.lifts.wanted > 2);
-    assert!(p.lifts.issues.iter().any(|i| i.contains("cut to 2")), "{:?}", p.lifts.issues);
-    let (_, p) = built(office(6, json!({"lifts": 1, "rules": {"core.lift_capacity": 30}})));
-    assert!(p.lifts.issues.iter().any(|i| i.contains("largest car")), "{:?}", p.lifts.issues);
+    assert!(
+        p.lifts.issues.iter().any(|i| i.contains("cut to 2")),
+        "{:?}",
+        p.lifts.issues
+    );
+    let (_, p) = built(office(
+        6,
+        json!({"lifts": 1, "rules": {"core.lift_capacity": 30}}),
+    ));
+    assert!(
+        p.lifts.issues.iter().any(|i| i.contains("largest car")),
+        "{:?}",
+        p.lifts.issues
+    );
     assert!(lift::exceeds(30) && !lift::exceeds(21));
 }
 
 #[test]
 fn a_tall_building_takes_a_firefighting_class() {
-    let (sp, low) = built(office(6, json!({"lifts": 2, "rules": {"core.lift_capacity": 8}})));
+    let (sp, low) = built(office(
+        6,
+        json!({"lifts": 2, "rules": {"core.lift_capacity": 8}}),
+    ));
     assert_eq!(low.lifts.fighting, 0);
     // the class is read under the brief's rules, as the builder reads it
-    let class = |sp: &ProjectSpec| ddc_gen::project::rules::scoped(&sp.rules, || lift::bank_class(lift::serve_height(sp)));
+    let class = |sp: &ProjectSpec| {
+        ddc_gen::project::rules::scoped(&sp.rules, || lift::bank_class(lift::serve_height(sp)))
+    };
     assert_eq!(class(&sp).id, "630");
-    let (sp, tall) = built(office(14, json!({"lifts": 2, "rules": {"core.lift_capacity": 8}})));
+    let (sp, tall) = built(office(
+        14,
+        json!({"lifts": 2, "rules": {"core.lift_capacity": 8}}),
+    ));
     assert_eq!(tall.lifts.fighting, 1);
     assert!(class(&sp).load >= 1000.0);
     let (_, one) = built(office(14, json!({"lifts": 1})));
-    assert!(one.lifts.issues.iter().any(|i| i.contains("firefighting")), "{:?}", one.lifts.issues);
+    assert!(
+        one.lifts.issues.iter().any(|i| i.contains("firefighting")),
+        "{:?}",
+        one.lifts.issues
+    );
 }
 
 #[test]
 fn service_shafts_are_not_lift_shafts() {
     let (_, p) = built(office(14, json!({"lifts": 2})));
-    let lifts = p.storeys[0].layout.shafts.iter().filter(|s| s.kind == ddc_gen::ShaftKind::Lift).count();
+    let lifts = p.storeys[0]
+        .layout
+        .shafts
+        .iter()
+        .filter(|s| s.kind == ddc_gen::ShaftKind::Lift)
+        .count();
     assert_eq!(lifts, 2);
 }
 
 #[test]
 fn a_bank_past_one_row_faces_a_second_row_and_fits_40_m() {
-    let (sp, p) = built(office(30, json!({"footprint": {"width": 40.0}, "lift": true})));
+    let (sp, p) = built(office(
+        30,
+        json!({"footprint": {"width": 40.0}, "lift": true}),
+    ));
     let cars = p.lifts.cars as usize;
-    assert!(cars as f64 > sp.rules.get("core.lift_row_max"), "{cars} cars");
+    assert!(
+        cars as f64 > sp.rules.get("core.lift_row_max"),
+        "{cars} cars"
+    );
     lift::check(&sp, &p).unwrap();
     let l = &p.storeys[0].layout;
     let mut rows: Vec<i64> = l
@@ -228,9 +384,16 @@ fn a_bank_past_one_row_faces_a_second_row_and_fits_40_m() {
     rows.dedup();
     assert_eq!(rows.len(), 2, "{rows:?}");
     // the landing doors of the two rows face each other across the lobby
-    let turns: Vec<f64> = l.fixtures.iter().filter(|f| f.family == "Lift Landing Door").map(|f| f.rotation).collect();
+    let turns: Vec<f64> = l
+        .fixtures
+        .iter()
+        .filter(|f| f.family == "Lift Landing Door")
+        .map(|f| f.rotation)
+        .collect();
     assert_eq!(turns.len(), cars);
-    let (lo, hi) = turns.iter().fold((f64::MAX, f64::MIN), |a, t| (a.0.min(*t), a.1.max(*t)));
+    let (lo, hi) = turns
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, t| (a.0.min(*t), a.1.max(*t)));
     assert!((hi - lo - std::f64::consts::PI).abs() < 1e-6, "{turns:?}");
 }
 
@@ -242,12 +405,22 @@ fn a_plate_core_holds_every_car_in_two_facing_rows() {
     let (sp, p) = built(office(12, json!({"footprint": poly, "lifts": 6})));
     let cars = p.lifts.cars as usize;
     assert_eq!(cars, 6);
-    assert!(cars as f64 > sp.rules.get("core.lift_row_max"), "{cars} cars");
+    assert!(
+        cars as f64 > sp.rules.get("core.lift_row_max"),
+        "{cars} cars"
+    );
     lift::check(&sp, &p).unwrap();
     let l = &p.storeys[0].layout;
-    let turns: Vec<f64> = l.fixtures.iter().filter(|f| f.family == "Lift Landing Door").map(|f| f.rotation).collect();
+    let turns: Vec<f64> = l
+        .fixtures
+        .iter()
+        .filter(|f| f.family == "Lift Landing Door")
+        .map(|f| f.rotation)
+        .collect();
     assert_eq!(turns.len(), cars);
-    let (lo, hi) = turns.iter().fold((f64::MAX, f64::MIN), |a, t| (a.0.min(*t), a.1.max(*t)));
+    let (lo, hi) = turns
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, t| (a.0.min(*t), a.1.max(*t)));
     assert!((hi - lo - std::f64::consts::PI).abs() < 1e-6, "{turns:?}");
 }
 
@@ -258,9 +431,22 @@ fn a_hospital_with_services_passes_its_lift_and_slab_gates() {
     let (sp, p) = built(json!({"typology": "hospital", "floors": 4, "services": true}));
     lift::check(&sp, &p).unwrap();
     // every hole is placed on its slab: the end-of-build safety net changes none
-    let fixed: f64 = p.metrics.iter().filter(|m| m.0 == "slab_holes_notched" || m.0 == "slab_holes_dropped").map(|m| m.1).sum();
-    let log: Vec<&String> = p.services.issues.iter().filter(|i| i.contains("slab hole")).collect();
-    assert!(fixed == 0.0, "{fixed} slab holes fixed after the build: {log:?}");
+    let fixed: f64 = p
+        .metrics
+        .iter()
+        .filter(|m| m.0 == "slab_holes_notched" || m.0 == "slab_holes_dropped")
+        .map(|m| m.1)
+        .sum();
+    let log: Vec<&String> = p
+        .services
+        .issues
+        .iter()
+        .filter(|i| i.contains("slab hole"))
+        .collect();
+    assert!(
+        fixed == 0.0,
+        "{fixed} slab holes fixed after the build: {log:?}"
+    );
     // the gates validate every storey's slab holes against its slab
     let g = ddc_gen::project::check_project(&sp, &p);
     assert!(g.failures.is_empty(), "{:?}", g.failures);

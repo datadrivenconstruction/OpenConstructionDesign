@@ -10,7 +10,9 @@ use ddc_model::{
 };
 
 fn count(t: &str, class: &str) -> usize {
-    t.lines().filter(|l| l.contains(&format!("={class}("))).count()
+    t.lines()
+        .filter(|l| l.contains(&format!("={class}(")))
+        .count()
 }
 
 fn names(m: &Model, table: &str) -> Vec<(String, i64)> {
@@ -22,11 +24,19 @@ fn names(m: &Model, table: &str) -> Vec<(String, i64)> {
             if table == "wall_type" { "wtype" } else { "stype" }
         ))
         .unwrap();
-    q.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect()
+    q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(|r| r.unwrap())
+        .collect()
 }
 
 fn typed(m: &Model, kind: &str) -> Vec<(String, usize)> {
-    let mut v: Vec<_> = m.elem_types(kind).unwrap().into_iter().map(|t| (t.name, t.count)).collect();
+    let mut v: Vec<_> = m
+        .elem_types(kind)
+        .unwrap()
+        .into_iter()
+        .map(|t| (t.name, t.count))
+        .collect();
     v.sort();
     v
 }
@@ -35,9 +45,16 @@ fn fixture() -> Model {
     let mut m = Model::open(":memory:").unwrap();
     let l1 = m.add_level("L1", 0.0).unwrap();
     let l2 = m.add_level("L2", 3.0).unwrap();
-    let layer = |n: &str, t: f64| LayerSpec { material: n.into(), thickness: t };
-    let brick = m.add_wall_type("Brick 250", &[layer("Brick", 0.25)]).unwrap();
-    let block = m.add_wall_type("Block 150", &[layer("Block", 0.15)]).unwrap();
+    let layer = |n: &str, t: f64| LayerSpec {
+        material: n.into(),
+        thickness: t,
+    };
+    let brick = m
+        .add_wall_type("Brick 250", &[layer("Brick", 0.25)])
+        .unwrap();
+    let block = m
+        .add_wall_type("Block 150", &[layer("Block", 0.15)])
+        .unwrap();
     for (i, t) in [brick, brick, block].into_iter().enumerate() {
         let y = i as f64 * 5.0;
         m.add_wall(&WallSpec {
@@ -51,7 +68,9 @@ fn fixture() -> Model {
         })
         .unwrap();
     }
-    let floor = m.add_slab_type("Floor 200", &[layer("Concrete", 0.2)]).unwrap();
+    let floor = m
+        .add_slab_type("Floor 200", &[layer("Concrete", 0.2)])
+        .unwrap();
     m.add_slab(&SlabSpec {
         level: l1,
         slab_type: floor,
@@ -64,7 +83,12 @@ fn fixture() -> Model {
     let fire = m.elem_type_add("stair", "Fire stair").unwrap();
     for (i, t) in [main, main, fire].into_iter().enumerate() {
         let s = m
-            .add_stair(&StairSpec::straight(l1, l2, (20.0 + i as f64 * 5.0, 0.0), 0.0))
+            .add_stair(&StairSpec::straight(
+                l1,
+                l2,
+                (20.0 + i as f64 * 5.0, 0.0),
+                0.0,
+            ))
             .unwrap();
         m.set_elem_type("stair", s, Some(t)).unwrap();
     }
@@ -73,7 +97,10 @@ fn fixture() -> Model {
     for (i, t) in [glass, rod, rod].into_iter().enumerate() {
         let y = 10.0 + i as f64 * 2.0;
         let r = m
-            .add_railing(&RailingSpec::new(l1, RailingHost::Path(vec![(0.0, y, 0.0), (4.0, y, 0.0)])))
+            .add_railing(&RailingSpec::new(
+                l1,
+                RailingHost::Path(vec![(0.0, y, 0.0), (4.0, y, 0.0)]),
+            ))
             .unwrap();
         m.set_elem_type("railing", r, Some(t)).unwrap();
     }
@@ -129,7 +156,13 @@ fn a_type_object_names_the_wall_and_slab_type() {
     let text = export_ifc(&fixture()).unwrap();
     let swap = |t: &str, class: &str, from: &str, to: &str| {
         t.lines()
-            .map(|l| if l.contains(&format!("={class}(")) { l.replace(from, to) } else { l.to_string() })
+            .map(|l| {
+                if l.contains(&format!("={class}(")) {
+                    l.replace(from, to)
+                } else {
+                    l.to_string()
+                }
+            })
             .collect::<Vec<_>>()
             .join("\n")
     };
@@ -138,7 +171,10 @@ fn a_type_object_names_the_wall_and_slab_type() {
     let mut d = Model::open(":memory:").unwrap();
     import_ifc(&mut d, text.as_bytes()).unwrap();
     let w: Vec<String> = names(&d, "wall_type").into_iter().map(|x| x.0).collect();
-    assert!(w.contains(&"Masonry".to_string()) && w.contains(&"Block 150".to_string()), "{w:?}");
+    assert!(
+        w.contains(&"Masonry".to_string()) && w.contains(&"Block 150".to_string()),
+        "{w:?}"
+    );
     assert_eq!(names(&d, "slab_type")[0].0, "Deck");
 }
 
@@ -147,7 +183,8 @@ fn untyped_elements_get_no_type_object() {
     let mut m = Model::open(":memory:").unwrap();
     let l1 = m.add_level("L1", 0.0).unwrap();
     let l2 = m.add_level("L2", 3.0).unwrap();
-    m.add_stair(&StairSpec::straight(l1, l2, (0.0, 0.0), 0.0)).unwrap();
+    m.add_stair(&StairSpec::straight(l1, l2, (0.0, 0.0), 0.0))
+        .unwrap();
     let text = export_ifc(&m).unwrap();
     assert_eq!(count(&text, "IFCSTAIRTYPE"), 0);
     assert_eq!(count(&text, "IFCRELDEFINESBYTYPE"), 0);

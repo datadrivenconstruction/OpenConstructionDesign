@@ -34,13 +34,26 @@ fn one_bad_job_does_not_cancel_the_batch() {
     ]});
     let jf = d.join("jobs.json");
     std::fs::write(&jf, jobs.to_string()).unwrap();
-    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(["batch", s(&jf), "--json", "--quiet"]).output().unwrap();
-    assert_eq!(o.status.code(), Some(1), "partial: {}", String::from_utf8_lossy(&o.stdout));
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc"))
+        .args(["batch", s(&jf), "--json", "--quiet"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        o.status.code(),
+        Some(1),
+        "partial: {}",
+        String::from_utf8_lossy(&o.stdout)
+    );
     let v: Value = serde_json::from_slice(&o.stdout).unwrap();
     assert!(good.exists(), "the valid job ran");
     let jobs = v["jobs"].as_array().unwrap();
     assert_eq!(jobs.len(), 3);
-    let err = |i: usize| jobs[i]["steps"][0]["error"].as_str().unwrap_or_default().to_string();
+    let err = |i: usize| {
+        jobs[i]["steps"][0]["error"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string()
+    };
     assert!(err(0).contains("bogus"), "{}", err(0));
     assert!(err(1).contains("file"), "{}", err(1));
     assert_eq!(jobs[2]["status"], "ok");

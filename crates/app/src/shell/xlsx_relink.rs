@@ -92,11 +92,20 @@ impl IdCache {
     }
 
     /// The cached id for `path` at `stamp`, else `read` once. No stamp (no file): no caching.
-    pub fn get(&self, path: &Path, stamp: Option<Stamp>, read: impl FnOnce(&Path) -> Option<BookId>) -> Option<BookId> {
+    pub fn get(
+        &self,
+        path: &Path,
+        stamp: Option<Stamp>,
+        read: impl FnOnce(&Path) -> Option<BookId>,
+    ) -> Option<BookId> {
         let Some(st) = stamp else {
             return read(path);
         };
-        let hit = self.map().get(path).filter(|(s, _)| *s == st).map(|(_, id)| *id);
+        let hit = self
+            .map()
+            .get(path)
+            .filter(|(s, _)| *s == st)
+            .map(|(_, id)| *id);
         if hit.is_some() {
             return hit;
         }
@@ -148,10 +157,10 @@ pub fn store(model: &Model, path: &Path) {
         "id": id.map(|h| format!("{h:016x}")),
     })
     .to_string();
-    if let Err(e) = model
-        .sql()
-        .execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)", [KEY, v.as_str()])
-    {
+    if let Err(e) = model.sql().execute(
+        "INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)",
+        [KEY, v.as_str()],
+    ) {
         eprintln!("xlsx link not stored: {e}");
     }
 }
@@ -170,7 +179,10 @@ pub fn stored(model: &Model) -> Option<Link> {
     Some(Link {
         path,
         project: v.get("project").and_then(|p| p.as_i64()),
-        id: v.get("id").and_then(|x| x.as_str()).and_then(|x| u64::from_str_radix(x, 16).ok()),
+        id: v
+            .get("id")
+            .and_then(|x| x.as_str())
+            .and_then(|x| u64::from_str_radix(x, 16).ok()),
     })
 }
 
@@ -180,8 +192,11 @@ pub fn stored_target(model: &Model) -> Option<(PathBuf, bool)> {
 }
 
 fn is_book(p: &Path) -> bool {
-    p.extension().is_some_and(|e| e.eq_ignore_ascii_case("xlsx"))
-        && !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("~$"))
+    p.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("xlsx"))
+        && !p
+            .file_name()
+            .is_some_and(|n| n.to_string_lossy().starts_with("~$"))
         && !p.to_string_lossy().ends_with(".export-part.xlsx")
         && p.is_file()
 }
@@ -212,7 +227,10 @@ pub fn candidates_until(model_uid: Option<i64>, link: &Link, stop: &AtomicBool) 
         v
     };
     let top = list(dir);
-    let subs = top.iter().filter(|p| p.is_dir()).flat_map(|d| list(d.as_path()));
+    let subs = top
+        .iter()
+        .filter(|p| p.is_dir())
+        .flat_map(|d| list(d.as_path()));
     let mut found: Vec<PathBuf> = top
         .iter()
         .cloned()
@@ -227,7 +245,12 @@ pub fn candidates_until(model_uid: Option<i64>, link: &Link, stop: &AtomicBool) 
 }
 
 /// One step of the vanished-file watch: true once `path` has been missing for `GRACE`.
-pub fn gone_step(seen: &mut Option<(PathBuf, Instant)>, path: &Path, exists: bool, now: Instant) -> bool {
+pub fn gone_step(
+    seen: &mut Option<(PathBuf, Instant)>,
+    path: &Path,
+    exists: bool,
+    now: Instant,
+) -> bool {
     if exists {
         *seen = None;
         return false;
@@ -299,8 +322,14 @@ fn poll_search(wait: Option<Duration>) -> bool {
         let s = s.borrow();
         let cur = s.as_ref()?;
         let got = match wait {
-            Some(t) => cur.rx.recv_timeout(t).map_err(|e| e == mpsc::RecvTimeoutError::Disconnected),
-            None => cur.rx.try_recv().map_err(|e| e == mpsc::TryRecvError::Disconnected),
+            Some(t) => cur
+                .rx
+                .recv_timeout(t)
+                .map_err(|e| e == mpsc::RecvTimeoutError::Disconnected),
+            None => cur
+                .rx
+                .try_recv()
+                .map_err(|e| e == mpsc::TryRecvError::Disconnected),
         };
         match got {
             Ok(found) => Some(Some(found)),
@@ -392,28 +421,48 @@ pub enum Click {
 }
 
 fn file_of(p: &Path) -> String {
-    p.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()
+    p.file_name()
+        .map(|f| f.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 fn folder_of(p: &Path) -> String {
-    p.parent().map(|d| d.display().to_string()).unwrap_or_default()
+    p.parent()
+        .map(|d| d.display().to_string())
+        .unwrap_or_default()
 }
 
 pub fn body(old: &Path, ru: bool) -> String {
-    crate::tr_lang(ru, "xlsx_relink.body", &[("file", &file_of(old)), ("folder", &folder_of(old))])
+    crate::tr_lang(
+        ru,
+        "xlsx_relink.body",
+        &[("file", &file_of(old)), ("folder", &folder_of(old))],
+    )
 }
 
 /// What the quick look found, in words.
 pub fn found_line(found: &[PathBuf], ru: bool) -> String {
     match found {
         [] => crate::tr_lang(ru, "xlsx_relink.found_none", &[]),
-        [one] => crate::tr_lang(ru, "xlsx_relink.found_one", &[("file", &file_of(one)), ("folder", &folder_of(one))]),
-        many => crate::tr_lang(ru, "xlsx_relink.found_many", &[("n", &many.len().to_string())]),
+        [one] => crate::tr_lang(
+            ru,
+            "xlsx_relink.found_one",
+            &[("file", &file_of(one)), ("folder", &folder_of(one))],
+        ),
+        many => crate::tr_lang(
+            ru,
+            "xlsx_relink.found_many",
+            &[("n", &many.len().to_string())],
+        ),
     }
 }
 
 pub fn link_label(p: &Path, ru: bool) -> String {
-    crate::tr_lang(ru, "xlsx_relink.link", &[("file", &kit::shorten(&file_of(p), 28))])
+    crate::tr_lang(
+        ru,
+        "xlsx_relink.link",
+        &[("file", &kit::shorten(&file_of(p), 28))],
+    )
 }
 
 /// What the card shows, as far as its buttons are concerned.
@@ -429,13 +478,22 @@ pub struct CardState {
 /// primary otherwise; several books are rows (the click on a row links it), so "Find it" leads.
 pub fn actions(s: &CardState) -> Vec<(&'static str, Tone)> {
     let recover = s.part || s.bak;
-    let lead = |on: bool| if on && !recover { Tone::Accent } else { Tone::Neutral };
+    let lead = |on: bool| {
+        if on && !recover {
+            Tone::Accent
+        } else {
+            Tone::Neutral
+        }
+    };
     let mut v = Vec::new();
     if s.part {
         v.push(("xlsx_recover.finish", Tone::Accent));
     }
     if s.bak {
-        v.push(("xlsx_recover.restore", if s.part { Tone::Neutral } else { Tone::Accent }));
+        v.push((
+            "xlsx_recover.restore",
+            if s.part { Tone::Neutral } else { Tone::Accent },
+        ));
     }
     if s.found == 1 {
         v.push(("xlsx_relink.link", lead(true)));
@@ -463,7 +521,9 @@ pub(crate) fn click_of(key: &str, m: &Missing, left: Option<&Leftover>) -> Optio
 }
 
 fn tone_of(list: &[(&'static str, Tone)], key: &str) -> Tone {
-    list.iter().find(|(k, _)| *k == key).map_or(Tone::Neutral, |(_, t)| *t)
+    list.iter()
+        .find(|(k, _)| *k == key)
+        .map_or(Tone::Neutral, |(_, t)| *t)
 }
 
 /// A button of the card: accent for the primary, quiet otherwise.
@@ -480,7 +540,11 @@ fn action(ui: &mut egui::Ui, label: impl Into<String>, tone: Tone) -> egui::Resp
 /// Text of the "found" line without the folder (the folder is a row of its own).
 fn found_text(found: &[PathBuf], ru: bool) -> String {
     match found {
-        [one] => crate::tr_lang(ru, "xlsx_relink.found_one_short", &[("file", &file_of(one))]),
+        [one] => crate::tr_lang(
+            ru,
+            "xlsx_relink.found_one_short",
+            &[("file", &file_of(one))],
+        ),
         _ => found_line(found, ru),
     }
 }
@@ -490,8 +554,13 @@ fn found_text(found: &[PathBuf], ru: bool) -> String {
 #[cfg(test)]
 pub(crate) fn layout_probe(ru: bool, found: usize, left: bool) -> crate::layout_contract::Probe {
     let old = PathBuf::from("C:/data/Rooms.xlsx");
-    let found = (1..=found).map(|i| PathBuf::from(format!("C:/data/copy {i}/Rooms.xlsx"))).collect();
-    let m = Missing { old: old.clone(), found };
+    let found = (1..=found)
+        .map(|i| PathBuf::from(format!("C:/data/copy {i}/Rooms.xlsx")))
+        .collect();
+    let m = Missing {
+        old: old.clone(),
+        found,
+    };
     let left = left.then(|| Leftover {
         dest: old,
         part: Some(PathBuf::from("C:/data/Rooms.xlsx.part")),
@@ -503,7 +572,13 @@ pub(crate) fn layout_probe(ru: bool, found: usize, left: bool) -> crate::layout_
 }
 
 /// The card: one candidate is the primary action; several are equal choices, none preselected.
-fn card(ctx: &egui::Context, m: &Missing, left: Option<&Leftover>, ru: bool, busy: bool) -> Option<Click> {
+fn card(
+    ctx: &egui::Context,
+    m: &Missing,
+    left: Option<&Leftover>,
+    ru: bool,
+    busy: bool,
+) -> Option<Click> {
     use ddc_ui::theme::{layout, space};
     let th = ddc_ui::theme::of(ctx);
     let list = actions(&CardState {
@@ -511,75 +586,115 @@ fn card(ctx: &egui::Context, m: &Missing, left: Option<&Leftover>, ru: bool, bus
         part: left.is_some_and(|l| l.part.is_some()),
         bak: left.is_some_and(|l| l.bak.is_some()),
     });
-    let width = layout::DIALOG_FORM.min(ctx.screen_rect().width() - 2.0 * space::XL).max(240.0);
+    let width = layout::DIALOG_FORM
+        .min(ctx.screen_rect().width() - 2.0 * space::XL)
+        .max(240.0);
     let mut out = None;
-    let title = if left.is_some() { "xlsx_recover.title" } else { "xlsx_relink.title" };
-    kit::Dialog::new("xlsx_relink", crate::tr_str(ru, title), kit::DialogSize::Form)
-        .id(egui::Id::new("xlsx_relink"))
-        .show(ctx, |ui| {
-            ui.set_width(width);
-            let muted = th.sem().text_secondary;
-            ui.add(egui::Label::new(crate::tr_lang(ru, "xlsx_relink.gone", &[("file", &file_of(&m.old))])).wrap());
-            kit::banner::path_label(ui, &folder_of(&m.old), muted);
-            ui.add_space(space::SM);
-            // an export cut off between its two moves: the way back is offered first
-            if let Some(l) = left {
-                ui.add(egui::Label::new(super::xlsx_recover::line(l, ru)).wrap());
-                ui.add_space(space::XS);
-                ui.horizontal_wrapped(|ui| {
-                    if l.part.is_some()
-                        && action(ui, crate::tr_str(ru, "xlsx_recover.finish"), tone_of(&list, "xlsx_recover.finish")).clicked()
-                    {
-                        out = click_of("xlsx_recover.finish", m, left);
-                    }
-                    if let Some(b) = &l.bak {
-                        let r = action(ui, crate::tr_str(ru, "xlsx_recover.restore"), tone_of(&list, "xlsx_recover.restore"));
-                        if r.on_hover_text(b.display().to_string()).clicked() {
-                            out = click_of("xlsx_recover.restore", m, left);
-                        }
-                    }
-                });
-                ui.add_space(space::SM);
-            }
-            if busy {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(crate::tr_str(ru, "xlsx_relink.searching"));
-                });
-            } else {
-                ui.add(egui::Label::new(found_text(&m.found, ru)).wrap());
-            }
-            if let [one] = m.found.as_slice() {
-                kit::banner::path_label(ui, &folder_of(one), muted);
-            }
-            if m.found.len() > 1 {
-                ui.add_space(space::XS);
-                for p in &m.found {
-                    let full = p.display().to_string();
-                    if kit::banner::file_row(ui, &th, false, &file_of(p), &folder_of(p), &full).clicked() {
-                        out = Some(Click::Link(p.clone()));
-                    }
-                }
-            }
-            ui.add_space(space::MD);
+    let title = if left.is_some() {
+        "xlsx_recover.title"
+    } else {
+        "xlsx_relink.title"
+    };
+    kit::Dialog::new(
+        "xlsx_relink",
+        crate::tr_str(ru, title),
+        kit::DialogSize::Form,
+    )
+    .id(egui::Id::new("xlsx_relink"))
+    .show(ctx, |ui| {
+        ui.set_width(width);
+        let muted = th.sem().text_secondary;
+        ui.add(
+            egui::Label::new(crate::tr_lang(
+                ru,
+                "xlsx_relink.gone",
+                &[("file", &file_of(&m.old))],
+            ))
+            .wrap(),
+        );
+        kit::banner::path_label(ui, &folder_of(&m.old), muted);
+        ui.add_space(space::SM);
+        // an export cut off between its two moves: the way back is offered first
+        if let Some(l) = left {
+            ui.add(egui::Label::new(super::xlsx_recover::line(l, ru)).wrap());
+            ui.add_space(space::XS);
             ui.horizontal_wrapped(|ui| {
-                if let [one] = m.found.as_slice() {
-                    let b = action(ui, link_label(one, ru), tone_of(&list, "xlsx_relink.link"));
-                    if b.on_hover_text(one.display().to_string()).clicked() {
-                        out = click_of("xlsx_relink.link", m, left);
+                if l.part.is_some()
+                    && action(
+                        ui,
+                        crate::tr_str(ru, "xlsx_recover.finish"),
+                        tone_of(&list, "xlsx_recover.finish"),
+                    )
+                    .clicked()
+                {
+                    out = click_of("xlsx_recover.finish", m, left);
+                }
+                if let Some(b) = &l.bak {
+                    let r = action(
+                        ui,
+                        crate::tr_str(ru, "xlsx_recover.restore"),
+                        tone_of(&list, "xlsx_recover.restore"),
+                    );
+                    if r.on_hover_text(b.display().to_string()).clicked() {
+                        out = click_of("xlsx_recover.restore", m, left);
                     }
-                }
-                if action(ui, crate::tr_str(ru, "xlsx_relink.find"), tone_of(&list, "xlsx_relink.find")).clicked() {
-                    out = click_of("xlsx_relink.find", m, left);
-                }
-                if action(ui, crate::tr_str(ru, "xlsx_relink.export_new"), tone_of(&list, "xlsx_relink.export_new")).clicked() {
-                    out = click_of("xlsx_relink.export_new", m, left);
-                }
-                if kit::cancel_button(ui, crate::tr_str(ru, "xlsx_relink.close")).clicked() {
-                    out = click_of("xlsx_relink.close", m, left);
                 }
             });
+            ui.add_space(space::SM);
+        }
+        if busy {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(crate::tr_str(ru, "xlsx_relink.searching"));
+            });
+        } else {
+            ui.add(egui::Label::new(found_text(&m.found, ru)).wrap());
+        }
+        if let [one] = m.found.as_slice() {
+            kit::banner::path_label(ui, &folder_of(one), muted);
+        }
+        if m.found.len() > 1 {
+            ui.add_space(space::XS);
+            for p in &m.found {
+                let full = p.display().to_string();
+                if kit::banner::file_row(ui, &th, false, &file_of(p), &folder_of(p), &full)
+                    .clicked()
+                {
+                    out = Some(Click::Link(p.clone()));
+                }
+            }
+        }
+        ui.add_space(space::MD);
+        ui.horizontal_wrapped(|ui| {
+            if let [one] = m.found.as_slice() {
+                let b = action(ui, link_label(one, ru), tone_of(&list, "xlsx_relink.link"));
+                if b.on_hover_text(one.display().to_string()).clicked() {
+                    out = click_of("xlsx_relink.link", m, left);
+                }
+            }
+            if action(
+                ui,
+                crate::tr_str(ru, "xlsx_relink.find"),
+                tone_of(&list, "xlsx_relink.find"),
+            )
+            .clicked()
+            {
+                out = click_of("xlsx_relink.find", m, left);
+            }
+            if action(
+                ui,
+                crate::tr_str(ru, "xlsx_relink.export_new"),
+                tone_of(&list, "xlsx_relink.export_new"),
+            )
+            .clicked()
+            {
+                out = click_of("xlsx_relink.export_new", m, left);
+            }
+            if kit::cancel_button(ui, crate::tr_str(ru, "xlsx_relink.close")).clicked() {
+                out = click_of("xlsx_relink.close", m, left);
+            }
         });
+    });
     if out.is_none() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         out = Some(Click::Close);
     }
@@ -589,7 +704,7 @@ fn card(ctx: &egui::Context, m: &Missing, left: Option<&Leftover>, ru: bool, bus
 /// File dialog in the old folder, or the nearest folder above it that still exists.
 fn find_dialog(old: &Path, ru: bool) -> Option<PathBuf> {
     let mut d = crate::file_pick::Dlg::new()
-        .add_filter("XLSX",&["xlsx"])
+        .add_filter("XLSX", &["xlsx"])
         .set_title(crate::tr_str(ru, "xlsx_relink.find_title"));
     if let Some(dir) = old.ancestors().skip(1).find(|p| p.is_dir()) {
         d = d.set_directory(dir);
@@ -608,7 +723,11 @@ impl EditorApp {
         self.xlsx_offer = false;
         let link = stored(&self.ed.model)
             .filter(|l| l.path == old)
-            .unwrap_or(Link { path: old.clone(), project: None, id: None });
+            .unwrap_or(Link {
+                path: old.clone(),
+                project: None,
+                id: None,
+            });
         GONE.with(|g| *g.borrow_mut() = None);
         LEFT.with(|l| *l.borrow_mut() = None);
         CARD.with(|c| *c.borrow_mut() = Some(Missing { old, found: vec![] }));

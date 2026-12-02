@@ -76,7 +76,11 @@ impl Model {
                 let (sq, dq) = (rq.dot(u), rq.dot(n));
                 if (dp < 0.0 && dq >= 0.0) || (dp > 0.0 && dq <= 0.0) {
                     let t = -dp / (dq - dp);
-                    dots.push((b.set, v2(sp + (sq - sp) * t, p.z + (q.z - p.z) * t), b.d / 2.0));
+                    dots.push((
+                        b.set,
+                        v2(sp + (sq - sp) * t, p.z + (q.z - p.z) * t),
+                        b.d / 2.0,
+                    ));
                     hit.insert(b.set);
                 }
                 if let Some((t0, t1)) = band(dp, dq, far) {
@@ -186,24 +190,54 @@ mod tests {
     #[test]
     fn a_section_along_the_beam_cuts_every_stirrup() {
         let (m, set) = model_with_stirrups();
-        let v = m.section_view(&spec(ViewKind::Section, (6.0, 0.0)), &[]).unwrap();
+        let v = m
+            .section_view(&spec(ViewKind::Section, (6.0, 0.0)), &[])
+            .unwrap();
         let cuts = v.count(|p| {
             matches!(p, ViewPrim::SectionCut { table: "rebar_set", element, .. } if *element == set)
         });
         // 31 stirrups, the top and the bottom leg of each cross the plane
         assert!(cuts >= 62, "{cuts} bar cuts");
-        assert!(v.count(|p| matches!(p, ViewPrim::Edge { table: "rebar_set", .. })) > 0);
+        assert!(
+            v.count(|p| matches!(
+                p,
+                ViewPrim::Edge {
+                    table: "rebar_set",
+                    ..
+                }
+            )) > 0
+        );
     }
 
     #[test]
     fn an_elevation_and_a_miss_show_no_rebar() {
         let (m, _) = model_with_stirrups();
-        let v = m.section_view(&spec(ViewKind::Elevation, (6.0, 0.0)), &[]).unwrap();
-        assert_eq!(v.count(|p| matches!(p, ViewPrim::SectionCut { table: "rebar_set", .. })), 0);
+        let v = m
+            .section_view(&spec(ViewKind::Elevation, (6.0, 0.0)), &[])
+            .unwrap();
+        assert_eq!(
+            v.count(|p| matches!(
+                p,
+                ViewPrim::SectionCut {
+                    table: "rebar_set",
+                    ..
+                }
+            )),
+            0
+        );
         // a plane 5 m beside the beam crosses no bar
         let mut s = spec(ViewKind::Section, (6.0, 5.0));
         s.a = (0.0, 5.0);
         let v = m.section_view(&s, &[]).unwrap();
-        assert_eq!(v.count(|p| matches!(p, ViewPrim::Edge { table: "rebar_set", .. })), 0);
+        assert_eq!(
+            v.count(|p| matches!(
+                p,
+                ViewPrim::Edge {
+                    table: "rebar_set",
+                    ..
+                }
+            )),
+            0
+        );
     }
 }

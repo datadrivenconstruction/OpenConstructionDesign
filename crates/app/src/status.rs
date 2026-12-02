@@ -65,7 +65,10 @@ impl Editor {
         let sev = self.status_severity().unwrap_or(Severity::Info);
         let (m, sev) = match self.status.take() {
             Some(cur) => fold_rooms(cur, sev, &rooms),
-            None => (crate::tr("room_status.open", &[("room", &rooms)]), Severity::Warning),
+            None => (
+                crate::tr("room_status.open", &[("room", &rooms)]),
+                Severity::Warning,
+            ),
         };
         self.status_sev = Some((sev, m.clone()));
         self.status = Some(m);

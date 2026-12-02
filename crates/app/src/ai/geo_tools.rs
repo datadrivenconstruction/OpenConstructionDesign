@@ -45,10 +45,18 @@ fn bare(v: &J, path: &str, plain: &Plain) -> Result<(), String> {
 /// and on every literal length of planes, forms and constraints.
 pub fn check_family(def: &J) -> Result<(), String> {
     let o = def.as_object().ok_or("family must be an object")?;
-    if o.get("name").and_then(|n| n.as_str()).map_or(true, |n| n.trim().is_empty()) {
+    if o.get("name")
+        .and_then(|n| n.as_str())
+        .map_or(true, |n| n.trim().is_empty())
+    {
         return Err("family needs a name".to_string());
     }
-    let list = |k: &str| o.get(k).and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let list = |k: &str| {
+        o.get(k)
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default()
+    };
     let plain: Plain = list("params")
         .iter()
         .filter(|p| !UNIT_KINDS.contains(&p["type"].as_str().unwrap_or_default()))
@@ -87,9 +95,14 @@ fn remap(v: &mut J, slot0: u32, n: usize) -> Result<(), String> {
     match v {
         J::Object(o) => {
             if o.get("by").and_then(|b| b.as_str()) == Some("new") {
-                let k = o.get("slot").and_then(|s| s.as_u64()).ok_or("new ref needs a slot")?;
+                let k = o
+                    .get("slot")
+                    .and_then(|s| s.as_u64())
+                    .ok_or("new ref needs a slot")?;
                 if k as usize >= n {
-                    return Err(format!("slot {k} is not an operation of this call (0..{n})"));
+                    return Err(format!(
+                        "slot {k} is not an operation of this call (0..{n})"
+                    ));
                 }
                 o.insert("slot".into(), json!(slot0 as u64 + k));
             }
@@ -118,7 +131,9 @@ pub fn geo_ops(slot0: u32, ops: &[J]) -> Result<Vec<Op>, String> {
                 super::geo_args::normalize(&mut v);
             }
             super::geo_shape::normalize(&mut v);
-            let m = v.as_object_mut().ok_or_else(|| format!("ops[{i}]: expected an object"))?;
+            let m = v
+                .as_object_mut()
+                .ok_or_else(|| format!("ops[{i}]: expected an object"))?;
             match m.get("op").and_then(|x| x.as_str()) {
                 None => {
                     m.insert("op".into(), json!("geometry"));
@@ -131,20 +146,33 @@ pub fn geo_ops(slot0: u32, ops: &[J]) -> Result<Vec<Op>, String> {
             if matches!(
                 m.get("action").and_then(|a| a.as_str()),
                 Some(
-                    "solid" | "mass" | "freeform" | "panelize" | "surface_shell" | "gridshell" | "member"
+                    "solid"
+                        | "mass"
+                        | "freeform"
+                        | "panelize"
+                        | "surface_shell"
+                        | "gridshell"
+                        | "member"
                         | "plate"
                 )
             ) {
                 m.insert("slot".into(), json!(slot0 + i as u32));
             }
             remap(&mut v, slot0, ops.len()).map_err(|e| format!("ops[{i}]: {e}"))?;
-            serde_json::from_value::<Op>(v).map_err(|e| super::geo_shape::refusal(i, &e.to_string()))
+            serde_json::from_value::<Op>(v)
+                .map_err(|e| super::geo_shape::refusal(i, &e.to_string()))
         })
         .collect()
 }
 
 pub fn envelope_of(ops: Vec<Op>, title: &str) -> Result<Envelope, String> {
-    let mut env = Envelope::new(Actor::Ai { session: "chat".into(), model: "plan".into() }, title);
+    let mut env = Envelope::new(
+        Actor::Ai {
+            session: "chat".into(),
+            model: "plan".into(),
+        },
+        title,
+    );
     env.groups.push(Group {
         id: 1,
         title: title.to_string(),
@@ -187,7 +215,14 @@ pub(super) fn compile(
         })
         .collect();
     let env = envelope_of(list, "geometry").map_err(PlanError)?;
-    let ids = push(cx, out, ModelStep::Geometry { env: Box::new(env), made: vec![] })?;
+    let ids = push(
+        cx,
+        out,
+        ModelStep::Geometry {
+            env: Box::new(env),
+            made: vec![],
+        },
+    )?;
     for (slot, id) in makers.into_iter().zip(ids) {
         cx.slots.insert(slot, id);
     }
@@ -231,7 +266,9 @@ mod tests {
         let none = Plain::new();
         assert!(bare(&json!(500), "p", &none).is_err());
         assert!(bare(&json!("500"), "p", &none).is_err());
-        assert!(bare(&json!([1, 2]), "p", &none).unwrap_err().contains("p/0"));
+        assert!(bare(&json!([1, 2]), "p", &none)
+            .unwrap_err()
+            .contains("p/0"));
         assert!(bare(&json!(0), "p", &none).is_ok());
         assert!(bare(&json!("500mm"), "p", &none).is_ok());
         assert!(bare(&json!("Length/2"), "p", &none).is_ok());
@@ -268,9 +305,13 @@ mod tests {
         let bare_ref = json!({"name": "A", "refs": [{"at": 300}]});
         assert!(check_family(&bare_ref).unwrap_err().contains("/refs/0/at"));
         let bare_dim = json!({"name": "A", "constraints": [{"dim": 5}]});
-        assert!(check_family(&bare_dim).unwrap_err().contains("/constraints/0/dim"));
+        assert!(check_family(&bare_dim)
+            .unwrap_err()
+            .contains("/constraints/0/dim"));
         let bare_form = json!({"name": "A", "forms": [{"name": "f", "depth": 5}]});
-        assert!(check_family(&bare_form).unwrap_err().contains("/forms/0/depth"));
+        assert!(check_family(&bare_form)
+            .unwrap_err()
+            .contains("/forms/0/depth"));
     }
 
     #[test]
@@ -294,7 +335,10 @@ mod tests {
         let cut = json!({"action": "boolean", "kind": "cut", "a": {"by": "new", "slot": 0},
                          "b": {"kind": "form", "form": ext(0.5)}, "keep_tool": false});
         let ops = geo_ops(7, &[solid(2.0), cut.clone()]).unwrap();
-        assert!(matches!(&ops[0], Op::Geometry(GeoOp::Solid { slot: 7, .. })));
+        assert!(matches!(
+            &ops[0],
+            Op::Geometry(GeoOp::Solid { slot: 7, .. })
+        ));
         assert!(check_ops(7, &[solid(2.0), cut]).is_ok());
         assert!(check_ops(0, &[json!({"action": "nonsense"})]).is_err());
     }
@@ -307,8 +351,14 @@ mod tests {
         let curve = |pts: Vec<J>| json!({"pts": pts, "fit": "through", "degree": 2});
         let k = [0.0, 5.0, 10.0];
         let h = |x: f64, y: f64| 6.0 + 0.04 * x * (10.0 - x) + 0.03 * y * (10.0 - y);
-        let us: Vec<J> = k.iter().map(|&y| curve(k.iter().map(|&x| p(x, y, h(x, y))).collect())).collect();
-        let vs: Vec<J> = k.iter().map(|&x| curve(k.iter().map(|&y| p(x, y, h(x, y))).collect())).collect();
+        let us: Vec<J> = k
+            .iter()
+            .map(|&y| curve(k.iter().map(|&x| p(x, y, h(x, y))).collect()))
+            .collect();
+        let vs: Vec<J> = k
+            .iter()
+            .map(|&x| curve(k.iter().map(|&y| p(x, y, h(x, y))).collect()))
+            .collect();
         let level = json!({"by": "name", "cat": "level", "name": "L1"});
         let ff = json!({"action": "freeform", "level": level,
                         "surface": {"by": "network", "u_curves": us, "v_curves": vs,
@@ -319,10 +369,20 @@ mod tests {
         let ops = geo_ops(4, &[ff.clone(), rb.clone()]).unwrap();
         assert!(matches!(
             &ops[0],
-            Op::Geometry(GeoOp::Freeform { slot: 4, surface: ddc_ops::SurfaceBy::Network { .. }, .. })
+            Op::Geometry(GeoOp::Freeform {
+                slot: 4,
+                surface: ddc_ops::SurfaceBy::Network { .. },
+                ..
+            })
         ));
         match &ops[1] {
-            Op::Geometry(GeoOp::Rebuild { target, count_u: 6, count_v: 6, degree_v: Some(2), .. }) => {
+            Op::Geometry(GeoOp::Rebuild {
+                target,
+                count_u: 6,
+                count_v: 6,
+                degree_v: Some(2),
+                ..
+            }) => {
                 assert_eq!(*target, ddc_ops::Ref::slot(4));
             }
             o => panic!("{o:?}"),
@@ -348,7 +408,12 @@ mod tests {
                         "mullion": {"width": mm(60.0), "depth": mm(180.0)}, "glass": mm(28.0)});
         let ops = geo_ops(4, &[ff.clone(), pz.clone()]).unwrap();
         match &ops[1] {
-            Op::Geometry(GeoOp::Panelize { slot: 5, host, rows: ddc_ops::PanelDiv::Heights { heights }, .. }) => {
+            Op::Geometry(GeoOp::Panelize {
+                slot: 5,
+                host,
+                rows: ddc_ops::PanelDiv::Heights { heights },
+                ..
+            }) => {
                 assert_eq!(*host, ddc_ops::Ref::slot(4));
                 assert_eq!(heights.len(), 4);
             }
@@ -361,7 +426,9 @@ mod tests {
         bare["glass"] = json!(0.028);
         assert_eq!(check_ops(4, &[ff.clone(), bare.clone()]), Ok(()));
         match &geo_ops(4, &[ff, bare]).unwrap()[1] {
-            Op::Geometry(GeoOp::Panelize { glass: Some(g), .. }) => assert!((g.to_m() - 0.028).abs() < 1e-9),
+            Op::Geometry(GeoOp::Panelize { glass: Some(g), .. }) => {
+                assert!((g.to_m() - 0.028).abs() < 1e-9)
+            }
             o => panic!("{o:?}"),
         }
     }
@@ -386,10 +453,21 @@ mod tests {
         let ops = geo_ops(4, &[dome.clone(), roof.clone()]).unwrap();
         assert!(matches!(
             &ops[0],
-            Op::Geometry(GeoOp::Freeform { slot: 4, surface: ddc_ops::SurfaceBy::Dome { .. }, .. })
+            Op::Geometry(GeoOp::Freeform {
+                slot: 4,
+                surface: ddc_ops::SurfaceBy::Dome { .. },
+                ..
+            })
         ));
         match &ops[1] {
-            Op::Geometry(GeoOp::SurfaceShell { slot: 5, host, kind: ddc_ops::ShellKind::Roof, layers, openings: Some(o), .. }) => {
+            Op::Geometry(GeoOp::SurfaceShell {
+                slot: 5,
+                host,
+                kind: ddc_ops::ShellKind::Roof,
+                layers,
+                openings: Some(o),
+                ..
+            }) => {
                 assert_eq!(*host, ddc_ops::Ref::slot(4));
                 assert_eq!((layers.len(), o.len(), o[0].len()), (2, 1, 4));
             }
@@ -421,15 +499,31 @@ mod tests {
         let ops = geo_ops(7, &[op.clone()]).unwrap();
         assert!(matches!(
             &ops[0],
-            Op::Geometry(GeoOp::Gridshell { slot: 7, count_u: 16, count_v: 4, .. })
+            Op::Geometry(GeoOp::Gridshell {
+                slot: 7,
+                count_u: 16,
+                count_v: 4,
+                ..
+            })
         ));
         assert!(check_ops(7, &[op]).is_ok());
         let env = envelope_of(ops, "geometry").unwrap();
         let mut model = ddc_model::Model::open(":memory:").unwrap();
         model.add_level("L1", 0.0).unwrap();
         let r = model.apply_envelope(&env).unwrap();
-        let made = r.created.iter().find(|c| c.0 == 7).map(|c| c.1.clone()).unwrap();
-        let ddc_ops::Ref::Id { cat: ddc_ops::Cat::Gridshell, id } = made else { panic!("{made:?}") };
+        let made = r
+            .created
+            .iter()
+            .find(|c| c.0 == 7)
+            .map(|c| c.1.clone())
+            .unwrap();
+        let ddc_ops::Ref::Id {
+            cat: ddc_ops::Cat::Gridshell,
+            id,
+        } = made
+        else {
+            panic!("{made:?}")
+        };
         assert!(model.gridshell_nodes(id).unwrap().len() > 30);
         assert!(model.undo().is_ok());
         assert!(model.gridshells(None).unwrap().is_empty());
@@ -450,21 +544,41 @@ mod tests {
         let ops = geo_ops(3, &[op.clone()]).unwrap();
         assert!(matches!(
             &ops[0],
-            Op::Geometry(GeoOp::Gridshell { slot: 3, host: ddc_ops::LatticeHost::Paraboloid { .. }, .. })
+            Op::Geometry(GeoOp::Gridshell {
+                slot: 3,
+                host: ddc_ops::LatticeHost::Paraboloid { .. },
+                ..
+            })
         ));
         assert!(check_ops(3, &[op]).is_ok());
         let env = envelope_of(ops, "geometry").unwrap();
         let mut model = ddc_model::Model::open(":memory:").unwrap();
         model.add_level("L1", 0.0).unwrap();
         let r = model.apply_envelope(&env).unwrap();
-        let made = r.created.iter().find(|c| c.0 == 3).map(|c| c.1.clone()).unwrap();
-        let ddc_ops::Ref::Id { cat: ddc_ops::Cat::Gridshell, id } = made else { panic!("{made:?}") };
+        let made = r
+            .created
+            .iter()
+            .find(|c| c.0 == 3)
+            .map(|c| c.1.clone())
+            .unwrap();
+        let ddc_ops::Ref::Id {
+            cat: ddc_ops::Cat::Gridshell,
+            id,
+        } = made
+        else {
+            panic!("{made:?}")
+        };
         let nodes = model.gridshell_nodes(id).unwrap();
         assert_eq!(nodes.len(), 32 * 9);
         // the axis leans toward +y: the rim reaches higher on the -y side and lower on +y
-        let (lo, hi) = nodes.iter().fold((f64::MAX, f64::MIN), |(a, b), n| (a.min(n.p.z), b.max(n.p.z)));
+        let (lo, hi) = nodes.iter().fold((f64::MAX, f64::MIN), |(a, b), n| {
+            (a.min(n.p.z), b.max(n.p.z))
+        });
         let tilt = 30f64.to_radians();
-        assert!((hi - (8.0 + 4.5 * tilt.cos() + 9.0 * tilt.sin())).abs() < 1e-6, "{hi}");
+        assert!(
+            (hi - (8.0 + 4.5 * tilt.cos() + 9.0 * tilt.sin())).abs() < 1e-6,
+            "{hi}"
+        );
         assert!(lo < 8.0, "{lo}");
         assert_eq!(nodes.iter().filter(|n| n.fixed).count(), 32);
         assert!(model.gridshell_bars(id).unwrap().len() > 3 * 32 * 8);

@@ -19,7 +19,12 @@ pub fn area(m2: f64, ru: bool, u: Units) -> String {
 
 /// Volume with its unit: «1,234 m3 in Russian form» / `1.234 m³` / `ft³`.
 pub fn vol(m3: f64, ru: bool, u: Units) -> String {
-    fmt_volume_lang(m3, u, crate::units::precision().1, crate::units::lang_of(ru))
+    fmt_volume_lang(
+        m3,
+        u,
+        crate::units::precision().1,
+        crate::units::lang_of(ru),
+    )
 }
 
 /// Area in the active project units and the current UI language.
@@ -62,8 +67,15 @@ fn vol_d(m3: f64, d: usize, ru: bool, u: Units) -> String {
 pub fn len_sum_ui_d(m: f64, d: usize) -> String {
     let lang = crate::units::lang_of(crate::ui_is_ru());
     match crate::units::active_units() {
-        Units::Metric => format!("{}\u{a0}{}", crate::units::fmt_num_lang(m, d, lang), crate::tr_str_in(lang, "unit_fmt.unit.m")),
-        Units::Imperial => format!("{}\u{a0}ft", crate::units::fmt_num_en(m / crate::units::FOOT, d)),
+        Units::Metric => format!(
+            "{}\u{a0}{}",
+            crate::units::fmt_num_lang(m, d, lang),
+            crate::tr_str_in(lang, "unit_fmt.unit.m")
+        ),
+        Units::Imperial => format!(
+            "{}\u{a0}ft",
+            crate::units::fmt_num_en(m / crate::units::FOOT, d)
+        ),
     }
 }
 
@@ -72,8 +84,16 @@ pub fn mass_ui_d(kg: f64, d: usize) -> String {
     let lang = crate::units::lang_of(crate::ui_is_ru());
     let n = |v: f64| crate::units::fmt_num_lang(v, d, lang);
     match crate::units::active_units() {
-        Units::Metric if kg >= 1000.0 => format!("{}\u{a0}{}", n(kg / 1000.0), crate::tr_str_in(lang, "unit_fmt.unit.t")),
-        Units::Metric => format!("{}\u{a0}{}", n(kg), crate::tr_str_in(lang, "unit_fmt.unit.kg")),
+        Units::Metric if kg >= 1000.0 => format!(
+            "{}\u{a0}{}",
+            n(kg / 1000.0),
+            crate::tr_str_in(lang, "unit_fmt.unit.t")
+        ),
+        Units::Metric => format!(
+            "{}\u{a0}{}",
+            n(kg),
+            crate::tr_str_in(lang, "unit_fmt.unit.kg")
+        ),
         Units::Imperial => format!("{}\u{a0}lb", crate::units::fmt_num_en(kg / 0.453_592_37, d)),
     }
 }
@@ -109,8 +129,14 @@ mod tests {
         let m = Units::Metric;
         assert_eq!(area_d(1234.5, 3, false, m), "1,234.500\u{a0}m\u{b2}");
         assert_eq!(vol_d(1234.5, 3, false, m), "1,234.500\u{a0}m\u{b3}");
-        assert_eq!(area_d(1234.5, 3, true, m), "1\u{a0}234,500\u{a0}\u{43c}\u{b2}");
-        assert_eq!(vol_d(1234.5, 3, true, m), "1\u{a0}234,500\u{a0}\u{43c}\u{b3}");
+        assert_eq!(
+            area_d(1234.5, 3, true, m),
+            "1\u{a0}234,500\u{a0}\u{43c}\u{b2}"
+        );
+        assert_eq!(
+            vol_d(1234.5, 3, true, m),
+            "1\u{a0}234,500\u{a0}\u{43c}\u{b3}"
+        );
     }
 
     #[test]
@@ -137,10 +163,16 @@ mod tests {
             area(12.5, false, Units::Metric),
             vol(1.234, false, Units::Metric),
         ] {
-            assert!(!s.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)), "{s}");
+            assert!(
+                !s.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)),
+                "{s}"
+            );
         }
         assert_eq!(len(6.0, false, Units::Metric), "6,000\u{a0}mm");
-        assert_eq!(len(6.0, true, Units::Metric), "6\u{a0}000\u{a0}\u{43c}\u{43c}");
+        assert_eq!(
+            len(6.0, true, Units::Metric),
+            "6\u{a0}000\u{a0}\u{43c}\u{43c}"
+        );
         assert_eq!(len(0.25, false, Units::Metric), "250\u{a0}mm");
     }
 }

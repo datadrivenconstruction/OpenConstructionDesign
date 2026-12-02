@@ -395,7 +395,9 @@ pub fn write_gltf(scene: &Scene) -> Result<String, String> {
     let mut root: Value = serde_json::from_slice(js).map_err(|e| format!("gltf: {e}"))?;
     if let Some((_, bin)) = chunk(20 + js.len()) {
         // the chunk is padded to 4 bytes; the buffer is exactly its stated length
-        let n = root["buffers"][0]["byteLength"].as_u64().unwrap_or(bin.len() as u64) as usize;
+        let n = root["buffers"][0]["byteLength"]
+            .as_u64()
+            .unwrap_or(bin.len() as u64) as usize;
         let bin = bin.get(..n).ok_or("gltf: buffer is shorter than stated")?;
         let uri = format!(
             "data:application/octet-stream;base64,{}",

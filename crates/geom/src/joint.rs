@@ -181,10 +181,16 @@ impl JFrame {
     pub fn new(o: Vec3, z: Vec3, x: Vec3) -> Option<JFrame> {
         let z = unit(z)?;
         let x = unit(sub(x, scale(z, dot(x, z)))).or_else(|| {
-            let a = if z[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+            let a = if z[0].abs() < 0.9 {
+                [1.0, 0.0, 0.0]
+            } else {
+                [0.0, 1.0, 0.0]
+            };
             unit(sub(a, scale(z, dot(a, z))))
         })?;
-        o.iter().all(|v| v.is_finite()).then_some(JFrame { o, z, x })
+        o.iter()
+            .all(|v| v.is_finite())
+            .then_some(JFrame { o, z, x })
     }
 
     /// The same frame seen from another pose: world frame of `from`, local to `to`.
@@ -225,9 +231,14 @@ pub enum JointError {
     SamePart(usize),
     /// The joint has no such coordinate (e.g. a slide on a revolute joint).
     NoCoordinate,
-    NotConverged { residual: f64 },
+    NotConverged {
+        residual: f64,
+    },
     /// Another joint ends outside its limits.
-    Limit { joint: usize, value: f64 },
+    Limit {
+        joint: usize,
+        value: f64,
+    },
 }
 
 impl std::fmt::Display for JointError {
@@ -288,7 +299,10 @@ impl Assembly {
     }
 
     fn sides(&self, j: &Joint) -> (Side, Side) {
-        (side(&self.pose(Some(j.a)), &j.fa), side(&self.pose(j.b), &j.fb))
+        (
+            side(&self.pose(Some(j.a)), &j.fa),
+            side(&self.pose(j.b), &j.fb),
+        )
     }
 
     pub fn check(&self) -> Result<(), JointError> {
@@ -316,7 +330,12 @@ impl Assembly {
                 for e in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] {
                     out.push(Row {
                         r: dot(sub(b.p, a.p), e),
-                        g: [scale(e, -1.0), scale(cross(a.lever, e), -1.0), e, cross(b.lever, e)],
+                        g: [
+                            scale(e, -1.0),
+                            scale(cross(a.lever, e), -1.0),
+                            e,
+                            cross(b.lever, e),
+                        ],
                         joint: ji,
                     });
                 }
@@ -382,9 +401,7 @@ impl Assembly {
         let j = self.joints.get(ji)?;
         let (a, b) = self.sides(j);
         match c {
-            Coord::Angle if j.kind.turns() => {
-                Some(dot(cross(b.x, a.x), b.z).atan2(dot(b.x, a.x)))
-            }
+            Coord::Angle if j.kind.turns() => Some(dot(cross(b.x, a.x), b.z).atan2(dot(b.x, a.x))),
             Coord::Slide if j.kind.slides() => Some(dot(sub(a.p, b.p), b.z)),
             _ => None,
         }
@@ -490,7 +507,13 @@ impl Assembly {
 
     /// Moves joint `ji`'s coordinate to `value` (clamped to its limits); `fixed` parts do not
     /// move. Returns the new poses and the value applied; the assembly itself is unchanged.
-    pub fn drive(&self, ji: usize, c: Coord, value: f64, fixed: &[usize]) -> Result<Driven, JointError> {
+    pub fn drive(
+        &self,
+        ji: usize,
+        c: Coord,
+        value: f64,
+        fixed: &[usize],
+    ) -> Result<Driven, JointError> {
         self.check()?;
         let j = self.joints.get(ji).ok_or(JointError::NoPart(ji))?;
         self.coordinate(ji, c).ok_or(JointError::NoCoordinate)?;
@@ -524,7 +547,9 @@ impl Assembly {
                 a[i * m + i] += lambda;
             }
             let y = gauss(a, rows.iter().map(|r| -r.r).collect(), m);
-            let dx: Vec<f64> = (0..n).map(|q| (0..m).map(|i| jac[i][q] * y[i]).sum()).collect();
+            let dx: Vec<f64> = (0..n)
+                .map(|q| (0..m).map(|i| jac[i][q] * y[i]).sum())
+                .collect();
             let mut next = asm.clone();
             for (p, c0) in cols.iter().enumerate() {
                 if let Some(c0) = *c0 {

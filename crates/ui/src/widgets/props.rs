@@ -104,7 +104,14 @@ pub fn prop_text(ui: &mut Ui, th: &Theme, key: &str, value: &str) -> Response {
 pub fn prop_mixed(ui: &mut Ui, th: &Theme, key: &str, label: &str) -> Response {
     let r = row(ui, th);
     let cut = paint_key(ui, th, &r, key);
-    paint_in(ui, r.span, label, th.font(Role::Body), th.sem().text_placeholder, Align::Max);
+    paint_in(
+        ui,
+        r.span,
+        label,
+        th.font(Role::Body),
+        th.sem().text_placeholder,
+        Align::Max,
+    );
     if cut {
         r.resp.on_hover_text(key)
     } else {
@@ -175,7 +182,12 @@ pub fn section<R>(
     // sticky: while the header is scrolled above the view, pin a copy to the top of it until
     // the body's end pushes it out
     let clip = ui.clip_rect();
-    let y = sticky_y(head_rect.top(), clip.top(), ui.cursor().top(), head_rect.height());
+    let y = sticky_y(
+        head_rect.top(),
+        clip.top(),
+        ui.cursor().top(),
+        head_rect.height(),
+    );
     if y > head_rect.top() {
         let pin = Rect::from_min_size(egui::pos2(head_rect.left(), y), head_rect.size());
         ui.painter().rect_filled(pin, 0.0, th.sem().bg_panel);
@@ -194,7 +206,9 @@ pub fn section<R>(
 /// Top of a section header pinned in a scroll view: its own place, or the view's top when
 /// scrolled past, never lower than where the body (ending at `body_end`) leaves room for it.
 pub fn sticky_y(head_top: f32, view_top: f32, body_end: f32, head_h: f32) -> f32 {
-    view_top.max(head_top).min((body_end - head_h).max(head_top))
+    view_top
+        .max(head_top)
+        .min((body_end - head_h).max(head_top))
 }
 
 #[cfg(test)]
@@ -213,7 +227,12 @@ mod tests {
 
     #[test]
     fn columns_are_on_the_grid() {
-        for v in [layout::PROP_VALUE, layout::PROP_UNIT, layout::PROP_GAP, layout::PROP_KEY_MIN] {
+        for v in [
+            layout::PROP_VALUE,
+            layout::PROP_UNIT,
+            layout::PROP_GAP,
+            layout::PROP_KEY_MIN,
+        ] {
             assert_eq!(v % 4.0, 0.0);
         }
     }
@@ -225,9 +244,21 @@ mod sticky_tests {
 
     #[test]
     fn header_pins_to_the_view_top_and_leaves_with_its_body() {
-        assert_eq!(sticky_y(100.0, 0.0, 400.0, 28.0), 100.0, "not scrolled: stays");
-        assert_eq!(sticky_y(100.0, 150.0, 400.0, 28.0), 150.0, "scrolled past: pinned");
-        assert_eq!(sticky_y(100.0, 390.0, 400.0, 28.0), 372.0, "pushed out by the body end");
+        assert_eq!(
+            sticky_y(100.0, 0.0, 400.0, 28.0),
+            100.0,
+            "not scrolled: stays"
+        );
+        assert_eq!(
+            sticky_y(100.0, 150.0, 400.0, 28.0),
+            150.0,
+            "scrolled past: pinned"
+        );
+        assert_eq!(
+            sticky_y(100.0, 390.0, 400.0, 28.0),
+            372.0,
+            "pushed out by the body end"
+        );
     }
 
     #[test]

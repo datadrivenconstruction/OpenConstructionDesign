@@ -289,8 +289,15 @@ pub fn duplicate_type(ed: &mut Editor, d: &WallTypeDraft, ru: bool) -> Result<i6
     let layers = d
         .layers()
         .ok_or_else(|| crate::tr_str(ru, "wall_type.wt.bad_thickness").to_string())?;
-    let base = if d.name.trim().is_empty() { d.stored_name.clone() } else { d.name.clone() };
-    let name = ed.model.free_wall_type_name(base.trim()).map_err(|e| e.to_string())?;
+    let base = if d.name.trim().is_empty() {
+        d.stored_name.clone()
+    } else {
+        d.name.clone()
+    };
+    let name = ed
+        .model
+        .free_wall_type_name(base.trim())
+        .map_err(|e| e.to_string())?;
     let (id, n2) = (d.id, name.clone());
     ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
         let nid = m.duplicate_wall_type(id, &n2)?;
@@ -305,7 +312,11 @@ pub fn duplicate_type(ed: &mut Editor, d: &WallTypeDraft, ru: bool) -> Result<i6
         .find(|t| t.name == name)
         .map(|t| t.id)
         .ok_or_else(|| name.clone())?;
-    ed.status = Some(crate::tr_lang(ru, "wall_type.wt.duplicated", &[("name", name.as_str())]));
+    ed.status = Some(crate::tr_lang(
+        ru,
+        "wall_type.wt.duplicated",
+        &[("name", name.as_str())],
+    ));
     Ok(nid)
 }
 
@@ -458,7 +469,10 @@ fn table(
                 }
                 let zid = egui::Id::new(("ag3.wt.drop", i));
                 let zone = ui.interact(row.response.rect, zid, egui::Sense::hover());
-                if zone.dnd_hover_payload::<LayerDrag>().is_some_and(|p| p.0 != i) {
+                if zone
+                    .dnd_hover_payload::<LayerDrag>()
+                    .is_some_and(|p| p.0 != i)
+                {
                     let r = row.response.rect;
                     let y = if i == 0 { r.top() } else { r.bottom() };
                     ui.painter().line_segment(
@@ -525,7 +539,11 @@ fn row_ui(
         let (g, resp) = ui.allocate_exact_size(size, egui::Sense::drag());
         let resp = resp.on_hover_cursor(egui::CursorIcon::Grab);
         resp.dnd_set_drag_payload(LayerDrag(i));
-        let c = th.c(if resp.hovered() { "text.primary" } else { "text.secondary" });
+        let c = th.c(if resp.hovered() {
+            "text.primary"
+        } else {
+            "text.secondary"
+        });
         for k in 0..6 {
             let (dx, dy) = ((k % 2) as f32 * space::XS, (k / 2) as f32 * space::XS);
             let at = g.center() + egui::vec2(dx - space::XXS, dy - space::XS);
@@ -536,10 +554,17 @@ fn row_ui(
         let t = format!("{}", i + 1);
         let txt = RichText::new(t).font(th.font(Role::Numeric));
         let in_core = i >= core.0 && i <= core.1;
-        ui.label(if in_core { txt.color(th.c("accent")) } else { txt });
+        ui.label(if in_core {
+            txt.color(th.c("accent"))
+        } else {
+            txt
+        });
     });
     cell(ui, w[2], |ui| {
-        let mut sel = LayerFn::ALL.iter().position(|f| *f == r.function).unwrap_or(0);
+        let mut sel = LayerFn::ALL
+            .iter()
+            .position(|f| *f == r.function)
+            .unwrap_or(0);
         if widgets::dropdown(ui, th, ("ag3.wt.fn", i), &mut sel, ls.fns, Some(w[2])).changed() {
             let f = LayerFn::ALL[sel];
             // the priority follows the function until it is set by hand
@@ -554,10 +579,15 @@ fn row_ui(
         let custom = ui.data(|m| m.get_temp::<bool>(flag)).unwrap_or(false);
         let other_ix = ids.len();
         let at = ids.iter().position(|m| *m == r.material);
-        let mut sel = if custom { other_ix } else { at.unwrap_or(other_ix) };
+        let mut sel = if custom {
+            other_ix
+        } else {
+            at.unwrap_or(other_ix)
+        };
         let sq = egui::vec2(space::MD, space::MD);
         let (sw, _) = ui.allocate_exact_size(sq, egui::Sense::hover());
-        ui.painter().rect_filled(sw, ddc_ui::theme::radius::SM, mat_color(th, &r.material));
+        ui.painter()
+            .rect_filled(sw, ddc_ui::theme::radius::SM, mat_color(th, &r.material));
         let mw = w[3] - space::MD - space::SM;
         let salt = ("ag3.wt.mat", i);
         if custom || at.is_none() {
@@ -600,13 +630,19 @@ fn row_ui(
         if widgets::glyph_button(ui, "move-up", i > 0, tr("wall_type.wt.move_up")).clicked() {
             acts.shift = Some((i, true));
         }
-        if widgets::glyph_button(ui, "move-down", i + 1 < n, tr("wall_type.wt.move_down")).clicked() {
+        if widgets::glyph_button(ui, "move-down", i + 1 < n, tr("wall_type.wt.move_down")).clicked()
+        {
             acts.shift = Some((i, false));
         }
-        if widgets::glyph_button(ui, "copy", n < MAX_LAYERS, tr("wall_type.wt.dup_layer")).clicked() {
+        if widgets::glyph_button(ui, "copy", n < MAX_LAYERS, tr("wall_type.wt.dup_layer")).clicked()
+        {
             acts.dup = Some(i);
         }
-        let del_tip = if n > 1 { tr("wall_type.wt.del_layer") } else { tr("wall_type.wt.del_last") };
+        let del_tip = if n > 1 {
+            tr("wall_type.wt.del_layer")
+        } else {
+            tr("wall_type.wt.del_last")
+        };
         if widgets::glyph_button(ui, "delete", n > 1, del_tip).clicked() {
             acts.del = Some(i);
         }
@@ -637,12 +673,16 @@ fn section(ui: &mut egui::Ui, th: &Theme, ru: bool, d: &WallTypeDraft) {
         cap.clone(),
         muted,
     );
-    let ts: Vec<f64> = (0..d.rows.len()).map(|i| d.thickness(i).unwrap_or(0.0)).collect();
+    let ts: Vec<f64> = (0..d.rows.len())
+        .map(|i| d.thickness(i).unwrap_or(0.0))
+        .collect();
     let tot: f64 = ts.iter().sum();
     if tot <= 0.0 {
         return;
     }
-    let (lo, hi) = d.layers().map_or((usize::MAX, usize::MAX), |l| wt::core_range(&l));
+    let (lo, hi) = d
+        .layers()
+        .map_or((usize::MAX, usize::MAX), |l| wt::core_range(&l));
     let mut x = inner.left();
     let mut marks = vec![];
     for (i, (row, t)) in d.rows.iter().zip(&ts).enumerate() {
@@ -668,7 +708,12 @@ fn section(ui: &mut egui::Ui, th: &Theme, ru: bool, d: &WallTypeDraft) {
     for m in marks {
         let a = egui::pos2(m, r.top() + space::SM);
         let b = egui::pos2(m, r.bottom() - space::SM);
-        p.extend(egui::Shape::dashed_line(&[a, b], dash, space::XS, space::XS));
+        p.extend(egui::Shape::dashed_line(
+            &[a, b],
+            dash,
+            space::XS,
+            space::XS,
+        ));
     }
     let total = format!(
         "{} {} {}",
@@ -718,69 +763,87 @@ pub fn window(
         .map(|v| v.into_iter().map(|t| (t.id, t.name)).collect())
         .unwrap_or_default();
     let blocked = d.blocked(&ed.model, ru);
-    kit::Dialog::new("wall_type_editor", tr("wall_type.wt.title"), kit::DialogSize::Workspace)
-        .open(&mut open)
-        .show(ctx, |ui| {
-            kit::labeled_row(ui, tr("wall_type.wt.type"), |ui| {
-                let names: Vec<&str> = types.iter().map(|t| t.1.as_str()).collect();
-                let mut sel = types.iter().position(|t| t.0 == d.id).unwrap_or(0);
-                let clean = !d.dirty();
-                let tw = Some(layout::PROP_VALUE * 3.0);
-                let r = ui
-                    .add_enabled_ui(clean, |ui| {
-                        widgets::dropdown(ui, th, "wall_type.wt.type", &mut sel, &names, tw)
-                    })
-                    .inner;
-                let r = if clean { r } else { r.on_disabled_hover_text(tr("wall_type.wt.switch_dirty")) };
-                if r.changed() {
-                    switch = types.get(sel).map(|t| t.0);
-                }
-                let b = widgets::Button::secondary(tr("wall_type.wt.duplicate_type"))
-                    .tooltip(tr("wall_type.wt.duplicate_tip"), "")
-                    .show(ui, th);
-                dup = b.clicked();
-            });
-            let no_name = d.name.trim().is_empty();
-            kit::labeled_row(ui, tr("wall_type.wt.name"), |ui| {
-                widgets::TextField::new(&mut d.name)
-                    .id_salt("wall_type.wt.name")
-                    .width(layout::PROP_VALUE * 3.0)
-                    .error(no_name)
-                    .labelled_by(egui::Id::new("ag3.wt.name.lbl"), tr("wall_type.wt.name"))
-                    .show(ui, th);
-            });
-            ui.add_space(space::SM);
-            egui::ScrollArea::vertical()
-                .id_salt("ag3.wt.rows")
-                .max_height(control::HIT_MIN * 10.0)
-                .show(ui, |ui| table(ui, th, cat, ru, d, &extra));
-            ui.add_space(space::SM);
-            section(ui, th, ru, d);
-            ui.add_space(space::SM);
-            kit::labeled_row(ui, tr("wall_type.wt.walls_keep"), |ui| {
-                let items = [tr("wall_type.wt.keep_core"), tr("wall_type.wt.keep_exterior")];
-                let at = usize::from(d.align == Align::Exterior);
-                if let Some(i) = widgets::segmented(ui, th, &items, at) {
-                    d.align = if i == 0 { Align::Core } else { Align::Exterior };
-                }
-            });
-            let n = d.walls.to_string();
-            let uses = crate::tr_lang(ru, "wall_type.wt.uses", &[("n", n.as_str())]);
-            ui.label(RichText::new(uses).font(th.font(Role::Label)).color(th.c("text.secondary")));
-            let resized = d.resized_walls();
-            if resized > 0 {
-                let k = resized.to_string();
-                kit::warn_note(ui, crate::tr_lang(ru, "wall_type.wt.resizes", &[("n", k.as_str())]));
+    kit::Dialog::new(
+        "wall_type_editor",
+        tr("wall_type.wt.title"),
+        kit::DialogSize::Workspace,
+    )
+    .open(&mut open)
+    .show(ctx, |ui| {
+        kit::labeled_row(ui, tr("wall_type.wt.type"), |ui| {
+            let names: Vec<&str> = types.iter().map(|t| t.1.as_str()).collect();
+            let mut sel = types.iter().position(|t| t.0 == d.id).unwrap_or(0);
+            let clean = !d.dirty();
+            let tw = Some(layout::PROP_VALUE * 3.0);
+            let r = ui
+                .add_enabled_ui(clean, |ui| {
+                    widgets::dropdown(ui, th, "wall_type.wt.type", &mut sel, &names, tw)
+                })
+                .inner;
+            let r = if clean {
+                r
+            } else {
+                r.on_disabled_hover_text(tr("wall_type.wt.switch_dirty"))
+            };
+            if r.changed() {
+                switch = types.get(sel).map(|t| t.0);
             }
-            if let Some(e) = &d.error {
-                let t = RichText::new(e.as_str()).font(th.font(Role::Label));
-                ui.label(t.color(th.c("danger")));
-            }
-            kit::dialog_footer(ui, |ui| {
-                ok = kit::primary_action_table(ui, tr("wall_type.wt.ok"), blocked.as_deref());
-                cancel = kit::cancel_button(ui, tr("wall_type.wt.cancel")).clicked();
-            });
+            let b = widgets::Button::secondary(tr("wall_type.wt.duplicate_type"))
+                .tooltip(tr("wall_type.wt.duplicate_tip"), "")
+                .show(ui, th);
+            dup = b.clicked();
         });
+        let no_name = d.name.trim().is_empty();
+        kit::labeled_row(ui, tr("wall_type.wt.name"), |ui| {
+            widgets::TextField::new(&mut d.name)
+                .id_salt("wall_type.wt.name")
+                .width(layout::PROP_VALUE * 3.0)
+                .error(no_name)
+                .labelled_by(egui::Id::new("ag3.wt.name.lbl"), tr("wall_type.wt.name"))
+                .show(ui, th);
+        });
+        ui.add_space(space::SM);
+        egui::ScrollArea::vertical()
+            .id_salt("ag3.wt.rows")
+            .max_height(control::HIT_MIN * 10.0)
+            .show(ui, |ui| table(ui, th, cat, ru, d, &extra));
+        ui.add_space(space::SM);
+        section(ui, th, ru, d);
+        ui.add_space(space::SM);
+        kit::labeled_row(ui, tr("wall_type.wt.walls_keep"), |ui| {
+            let items = [
+                tr("wall_type.wt.keep_core"),
+                tr("wall_type.wt.keep_exterior"),
+            ];
+            let at = usize::from(d.align == Align::Exterior);
+            if let Some(i) = widgets::segmented(ui, th, &items, at) {
+                d.align = if i == 0 { Align::Core } else { Align::Exterior };
+            }
+        });
+        let n = d.walls.to_string();
+        let uses = crate::tr_lang(ru, "wall_type.wt.uses", &[("n", n.as_str())]);
+        ui.label(
+            RichText::new(uses)
+                .font(th.font(Role::Label))
+                .color(th.c("text.secondary")),
+        );
+        let resized = d.resized_walls();
+        if resized > 0 {
+            let k = resized.to_string();
+            kit::warn_note(
+                ui,
+                crate::tr_lang(ru, "wall_type.wt.resizes", &[("n", k.as_str())]),
+            );
+        }
+        if let Some(e) = &d.error {
+            let t = RichText::new(e.as_str()).font(th.font(Role::Label));
+            ui.label(t.color(th.c("danger")));
+        }
+        kit::dialog_footer(ui, |ui| {
+            ok = kit::primary_action_table(ui, tr("wall_type.wt.ok"), blocked.as_deref());
+            cancel = kit::cancel_button(ui, tr("wall_type.wt.cancel")).clicked();
+        });
+    });
     if dup {
         match duplicate_type(ed, d, ru) {
             Ok(nid) => {
@@ -878,7 +941,10 @@ mod tests {
         let ed = test_editor();
         let mut d = draft(&ed);
         let is = |d: &WallTypeDraft, ru: bool, k: &'static str| {
-            assert_eq!(d.blocked(&ed.model, ru).as_deref(), Some(crate::tr_str(ru, k)));
+            assert_eq!(
+                d.blocked(&ed.model, ru).as_deref(),
+                Some(crate::tr_str(ru, k))
+            );
         };
         is(&d, false, "wall_type.wt.no_changes");
         d.rows[0].thickness = "0".into();
@@ -902,7 +968,11 @@ mod tests {
         assert_eq!(d.walls, 2);
         assert_eq!(d.resized_walls(), 0);
         d.rows[0].function = LayerFn::Membrane;
-        assert_eq!(d.resized_walls(), 0, "a function change keeps the thickness");
+        assert_eq!(
+            d.resized_walls(),
+            0,
+            "a function change keeps the thickness"
+        );
         d.add(None);
         assert_eq!(d.resized_walls(), 2);
     }
@@ -925,7 +995,10 @@ mod tests {
         assert!(ed.status.is_some());
         ed.undo();
         assert_eq!(ed.can_undo(), before);
-        assert_eq!(ed.model.wall_type_layers_full(d.id).unwrap().len(), d.rows.len() - 1);
+        assert_eq!(
+            ed.model.wall_type_layers_full(d.id).unwrap().len(),
+            d.rows.len() - 1
+        );
     }
 
     #[test]
@@ -937,7 +1010,10 @@ mod tests {
         let nid = duplicate_type(&mut ed, &d, false).unwrap();
         assert_ne!(nid, d.id);
         assert_eq!(ed.model.wall_type_layers_full(d.id).unwrap(), src);
-        assert_eq!(ed.model.wall_type_layers_full(nid).unwrap().len(), src.len() + 1);
+        assert_eq!(
+            ed.model.wall_type_layers_full(nid).unwrap().len(),
+            src.len() + 1
+        );
         assert!(ed.model.walls_of_type(nid).unwrap().is_empty());
     }
 

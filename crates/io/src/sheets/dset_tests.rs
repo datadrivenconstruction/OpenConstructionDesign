@@ -777,7 +777,13 @@ fn text_rects(c: &super::set::Composed, layers: &[usize]) -> Vec<([f64; 4], Stri
         .marks
         .iter()
         .filter_map(|(_, m)| match m {
-            super::Mark::Text { pos, h, rot, s, layer } if layers.contains(layer) => {
+            super::Mark::Text {
+                pos,
+                h,
+                rot,
+                s,
+                layer,
+            } if layers.contains(layer) => {
                 Some((super::annot::text_rect(*pos, *h, *rot, s), s.clone()))
             }
             _ => None,
@@ -794,15 +800,20 @@ fn plans_dimension_partitions_and_rooms_and_no_text_overlaps() {
     let ctx = ctx_for(&text, &sched);
     for (k, &lv) in r.made.levels[..2].iter().enumerate() {
         // the model gives internal chains on every plan: the partition openings and the rooms
-        let v = r
-            .m
-            .plan_view(&ddc_model::PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] })
+        let v =
+            r.m.plan_view(&ddc_model::PlanViewSpec {
+                level: lv,
+                cut_height: 1.2,
+                grids: vec![],
+            })
             .unwrap();
         let inner: Vec<f64> = v
             .prims
             .iter()
             .filter_map(|p| match p {
-                ddc_model::ViewPrim::Dim { chain, value, .. } if *chain >= ddc_model::INNER_CHAIN => {
+                ddc_model::ViewPrim::Dim { chain, value, .. }
+                    if *chain >= ddc_model::INNER_CHAIN =>
+                {
                     Some(*value)
                 }
                 _ => None,
@@ -812,13 +823,20 @@ fn plans_dimension_partitions_and_rooms_and_no_text_overlaps() {
         assert_eq!(doors, 7, "level {k}: one size per partition door");
         // six rooms, each crossed once each way
         let clear = inner.iter().filter(|v| **v > 5.7).count();
-        assert!(clear >= 12, "level {k}: {clear} clear room sizes in {inner:?}");
+        assert!(
+            clear >= 12,
+            "level {k}: {clear} clear room sizes in {inner:?}"
+        );
 
         // on the sheet: the sizes are there and no two texts of dimensions and tags touch
         let c = compose_sheet(&r.m, r.ids[k + 1], &ctx).unwrap();
         let ts = text_rects(&c, &[super::DIMS, super::TAGS]);
         let sizes = |s: &str| ts.iter().filter(|t| t.1 == s).count();
-        assert!(sizes("900") >= 7, "sheet {k}: {} door sizes drawn", sizes("900"));
+        assert!(
+            sizes("900") >= 7,
+            "sheet {k}: {} door sizes drawn",
+            sizes("900")
+        );
         assert!(sizes("5750") >= 4, "sheet {k}: room sizes");
         // the tag of every room names its finish at the plan scale of the set
         let carpet = ts.iter().filter(|t| t.1 == "Carpet tile").count();
@@ -844,7 +862,11 @@ fn area_schedule_equals_the_model_areas_by_each_method() {
     let mut offices = 0.0;
     for lv in &made.levels[..floors] {
         let ids: Vec<i64> = m
-            .plan_view(&ddc_model::PlanViewSpec { level: *lv, cut_height: 1.2, grids: vec![] })
+            .plan_view(&ddc_model::PlanViewSpec {
+                level: *lv,
+                cut_height: 1.2,
+                grids: vec![],
+            })
             .unwrap()
             .prims
             .iter()
@@ -856,7 +878,11 @@ fn area_schedule_equals_the_model_areas_by_each_method() {
         assert_eq!(ids.len(), 6);
         for (n, id) in ids.iter().enumerate() {
             let a = m.room_quantities(*id).unwrap().unwrap().area;
-            if n == 0 { hall += a } else { offices += a }
+            if n == 0 {
+                hall += a
+            } else {
+                offices += a
+            }
         }
     }
     let net = hall + offices;
@@ -869,17 +895,25 @@ fn area_schedule_equals_the_model_areas_by_each_method() {
         ("uk", floors as f64 * inner),
         ("us", floors as f64 * outer),
     ] {
-        m.set_norm_locale(&ddc_model::checks::NormLocale { pack: pack.into(), ..Default::default() })
-            .unwrap();
+        m.set_norm_locale(&ddc_model::checks::NormLocale {
+            pack: pack.into(),
+            ..Default::default()
+        })
+        .unwrap();
         let t = super::dset_area::areas(&m, &text).unwrap();
         let last = t.rows.last().unwrap();
         let got = number(&last[4]);
-        assert!((got - want).abs() < 0.006 * floors as f64, "{pack}: table {got} vs model {want}");
+        assert!(
+            (got - want).abs() < 0.006 * floors as f64,
+            "{pack}: table {got} vs model {want}"
+        );
         // every storey has its rows and a storey total
         for lv in 1..=floors {
             let name = format!("Level {lv}");
             assert!(
-                t.rows.iter().any(|r| r[0] == name && r[1] == "Storey total"),
+                t.rows
+                    .iter()
+                    .any(|r| r[0] == name && r[1] == "Storey total"),
                 "{pack}: no total for {name}"
             );
         }
@@ -890,15 +924,27 @@ fn area_schedule_equals_the_model_areas_by_each_method() {
 #[test]
 fn drawing_set_has_every_storey_section_elevation_and_the_new_schedules() {
     let r = run("en", 3, &DsetOptions::default());
-    let names: Vec<String> = r.m.sheets().unwrap().into_iter().map(|s| s.1.name).collect();
+    let names: Vec<String> =
+        r.m.sheets()
+            .unwrap()
+            .into_iter()
+            .map(|s| s.1.name)
+            .collect();
     for lv in 1..=3 {
         assert!(
-            names.iter().any(|n| n.contains(&format!("Level {lv} plan"))),
+            names
+                .iter()
+                .any(|n| n.contains(&format!("Level {lv} plan"))),
             "no plan of Level {lv}: {names:?}"
         );
     }
     assert!(names.iter().any(|n| n.contains("Section")), "{names:?}");
-    assert!(names.iter().any(|n| n.contains("elevation") || n.contains("Elevation")), "{names:?}");
+    assert!(
+        names
+            .iter()
+            .any(|n| n.contains("elevation") || n.contains("Elevation")),
+        "{names:?}"
+    );
     let cat = catalog("en");
     let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
     let areas = super::dset_area::areas(&r.m, &text).unwrap();
@@ -924,7 +970,12 @@ fn drawing_set_has_every_storey_section_elevation_and_the_new_schedules() {
 fn form(m: &mut Model, lv: i64, r: [f64; 4], z: (f64, f64)) {
     use ddc_geom::v2;
     use ddc_model::{SolidForm, SolidFrame, SolidSection, SolidSpec};
-    let ring = vec![v2(r[0], r[1]), v2(r[2], r[1]), v2(r[2], r[3]), v2(r[0], r[3])];
+    let ring = vec![
+        v2(r[0], r[1]),
+        v2(r[2], r[1]),
+        v2(r[2], r[3]),
+        v2(r[0], r[3]),
+    ];
     m.add_solid(&SolidSpec {
         level: lv,
         name: "form".into(),
@@ -932,7 +983,11 @@ fn form(m: &mut Model, lv: i64, r: [f64; 4], z: (f64, f64)) {
         material: "stone".into(),
         ifc: None,
         frame: SolidFrame::default(),
-        form: SolidForm::Extrusion { profile: SolidSection::polygon(ring), start: z.0, end: z.1 },
+        form: SolidForm::Extrusion {
+            profile: SolidSection::polygon(ring),
+            start: z.0,
+            end: z.1,
+        },
     })
     .unwrap();
 }
@@ -956,7 +1011,11 @@ fn a_model_of_forms_alone_gets_plan_sections_and_elevations() {
     let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx).unwrap();
     let vps: Vec<&ddc_model::DsetViewport> =
         p.plan.sheets.iter().flat_map(|s| &s.viewports).collect();
-    assert!(vps.iter().any(|v| v.view == DsetRef::Plan { level: lv, cut: ddc_model::DEFAULT_CUT }));
+    assert!(vps.iter().any(|v| v.view
+        == DsetRef::Plan {
+            level: lv,
+            cut: ddc_model::DEFAULT_CUT
+        }));
     let kinds: Vec<ddc_model::ViewKind> = vps
         .iter()
         .filter_map(|v| match v.view {
@@ -967,7 +1026,12 @@ fn a_model_of_forms_alone_gets_plan_sections_and_elevations() {
     assert!(kinds.contains(&ddc_model::ViewKind::Section), "{kinds:?}");
     assert!(kinds.contains(&ddc_model::ViewKind::Elevation), "{kinds:?}");
     // the views span the whole model, not a wall extent
-    for s in p.plan.views.iter().filter(|s| s.kind == ddc_model::ViewKind::Elevation) {
+    for s in p
+        .plan
+        .views
+        .iter()
+        .filter(|s| s.kind == ddc_model::ViewKind::Elevation)
+    {
         let len = ((s.b.0 - s.a.0).powi(2) + (s.b.1 - s.a.1).powi(2)).sqrt();
         assert!(len >= 6.0, "{} spans {len}", s.name);
     }
@@ -998,11 +1062,20 @@ fn stamp_options_reach_every_sheet_of_the_set() {
     assert!(!r.ids.is_empty());
     for id in &r.ids {
         let f = r.m.sheet(*id).unwrap().fields;
-        assert_eq!(f.get("object").map(String::as_str), Some("House, working drawings"));
+        assert_eq!(
+            f.get("object").map(String::as_str),
+            Some("House, working drawings")
+        );
         assert_eq!(f.get("developer").map(String::as_str), Some("A. Smith"));
     }
     // the project information stays untouched
-    assert_ne!(r.m.project_fields().unwrap().get("name").map(String::as_str), Some("House, working drawings"));
+    assert_ne!(
+        r.m.project_fields()
+            .unwrap()
+            .get("name")
+            .map(String::as_str),
+        Some("House, working drawings")
+    );
 }
 
 /// Level marks of sections and elevations keep their labels inside the viewport: a long level
@@ -1020,12 +1093,18 @@ fn level_labels_stay_inside_their_viewport() {
         for (k, p) in c.placed.iter().enumerate() {
             let q = p.rect;
             for (vp, m) in &c.drawing.marks {
-                if *vp != Some(k) || !matches!(m, super::Mark::Text { layer, .. } if *layer == super::LEVELS) {
+                if *vp != Some(k)
+                    || !matches!(m, super::Mark::Text { layer, .. } if *layer == super::LEVELS)
+                {
                     continue;
                 }
                 seen += 1;
                 let b = super::dset::mark_box(m);
-                assert!(b[2] <= q[0] + q[2] + 1e-6, "label {m:?} ends at {} past viewport {q:?}", b[2]);
+                assert!(
+                    b[2] <= q[0] + q[2] + 1e-6,
+                    "label {m:?} ends at {} past viewport {q:?}",
+                    b[2]
+                );
             }
         }
     }
@@ -1053,7 +1132,9 @@ fn a_reapplied_set_changes_no_content() {
     let again = put(&mut r.m);
     // the control: a drawing changed by hand
     let id = r.m.sheets().unwrap()[0].0;
-    r.m.sql().execute("UPDATE sheet SET name = name || 'x' WHERE id = ?1", [id]).unwrap();
+    r.m.sql()
+        .execute("UPDATE sheet SET name = name || 'x' WHERE id = ?1", [id])
+        .unwrap();
     let edited = r.m.same_content(&base).unwrap();
     let _ = std::fs::remove_file(&base);
     assert!(again && !edited, "{again} {edited}");

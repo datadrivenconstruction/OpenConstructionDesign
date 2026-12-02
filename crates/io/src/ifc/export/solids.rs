@@ -216,10 +216,7 @@ pub(super) fn assembly_type(p: &[PartTag]) -> &'static str {
     let is = |t: &PartTag, c: &str| t.class == c;
     let web = |t: &PartTag| is(t, "IfcMember") && matches!(t.pre.as_str(), "STRUT" | "POST");
     let brace = |t: &PartTag| is(t, "IfcMember") && matches!(t.pre.as_str(), "BRACE" | "STRUT");
-    if all(&|t| is(t, "IfcMember"))
-        && any(&|t| t.pre == "CHORD")
-        && any(&|t| web(t))
-    {
+    if all(&|t| is(t, "IfcMember")) && any(&|t| t.pre == "CHORD") && any(&|t| web(t)) {
         return "TRUSS";
     }
     if all(&|t| is(t, "IfcBeam") || is(t, "IfcPlate"))
@@ -248,12 +245,20 @@ impl Assemblies {
             .or_insert_with(|| (level, vec![]))
             .1
             .push(ent);
-        self.tags.entry((recipe, path.to_string())).or_default().push(tag.clone());
+        self.tags
+            .entry((recipe, path.to_string()))
+            .or_default()
+            .push(tag.clone());
         // every ancestor path exists, even without parts of its own
         let mut p = path;
         while let Some((up, _)) = p.rsplit_once('/') {
-            self.groups.entry((recipe, up.to_string())).or_insert_with(|| (level, vec![]));
-            self.tags.entry((recipe, up.to_string())).or_default().push(tag.clone());
+            self.groups
+                .entry((recipe, up.to_string()))
+                .or_insert_with(|| (level, vec![]));
+            self.tags
+                .entry((recipe, up.to_string()))
+                .or_default()
+                .push(tag.clone());
             p = up;
         }
     }
@@ -277,12 +282,17 @@ pub(super) fn assemblies(
 ) {
     let mut ents: BTreeMap<(i64, &str), u32> = BTreeMap::new();
     for ((rec, path), (level, _)) in &a.groups {
-        let Some(k) = levels.iter().position(|l| l == level) else { continue };
+        let Some(k) = levels.iter().position(|l| l == level) else {
+            continue;
+        };
         let o = c.point3(0.0, 0.0, 0.0);
         let ax = c.axis3(o, None);
         let pl = c.placement(Some(storey_pls[k]), ax);
         let name = path.rsplit('/').next().unwrap_or(path);
-        let tags = a.tags.get(&(*rec, path.clone())).map_or(&[][..], Vec::as_slice);
+        let tags = a
+            .tags
+            .get(&(*rec, path.clone()))
+            .map_or(&[][..], Vec::as_slice);
         let ty = format!(".{}.", assembly_type(tags));
         let e = c.rooted(
             "IFCELEMENTASSEMBLY",
@@ -295,7 +305,9 @@ pub(super) fn assemblies(
     }
     // children: own parts and the direct sub-assemblies, in path order
     for ((rec, path), (level, parts)) in &a.groups {
-        let Some(&e) = ents.get(&(*rec, path.as_str())) else { continue };
+        let Some(&e) = ents.get(&(*rec, path.as_str())) else {
+            continue;
+        };
         let mut kids = parts.clone();
         kids.extend(
             ents.iter()
@@ -454,9 +466,23 @@ pub(super) fn solids(
             &[list(&[ent]), r(set)],
         );
         if let Some(role) = &role {
-            let p = c.s.add("IFCPROPERTYSINGLEVALUE", &[text("Role"), s(NONE), label_v(role), s(NONE)]);
-            let set = c.rooted("IFCPROPERTYSET", "solid-role-pset", id, "DDC_ComponentRole", &[list(&[p])]);
-            c.rel("IFCRELDEFINESBYPROPERTIES", "solid-role-rel", id, &[list(&[ent]), r(set)]);
+            let p = c.s.add(
+                "IFCPROPERTYSINGLEVALUE",
+                &[text("Role"), s(NONE), label_v(role), s(NONE)],
+            );
+            let set = c.rooted(
+                "IFCPROPERTYSET",
+                "solid-role-pset",
+                id,
+                "DDC_ComponentRole",
+                &[list(&[p])],
+            );
+            c.rel(
+                "IFCRELDEFINESBYPROPERTIES",
+                "solid-role-rel",
+                id,
+                &[list(&[ent]), r(set)],
+            );
         }
         qto(
             c,
@@ -537,29 +563,49 @@ mod tests {
                 material: "steel".into(),
                 ifc: None,
                 frame: SolidFrame::default(),
-                form: SolidForm::Extrusion { profile: SolidSection::polygon(rect(0.0, 0.0, 1.0, 1.0)), start: 0.0, end: 2.0 },
+                form: SolidForm::Extrusion {
+                    profile: SolidSection::polygon(rect(0.0, 0.0, 1.0, 1.0)),
+                    start: 0.0,
+                    end: 2.0,
+                },
             })
             .unwrap();
         let fam = m
-            .load_family("family Blade
+            .load_family(
+                "family Blade
 category generic
 host none
 param Size length type 10mm
 type \"Default\" Size=10mm
 extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
-")
+",
+            )
             .unwrap();
         let ct = m.comp_types(fam).unwrap()[0].0;
-        let comp = m.add_component(&ddc_model::CompSpec::at(l, ct, 0.5, 0.5)).unwrap();
+        let comp = m
+            .add_component(&ddc_model::CompSpec::at(l, ct, 0.5, 0.5))
+            .unwrap();
         let unlinked = export_ifc(&m).unwrap();
         m.link_role_comp(solid, comp).unwrap();
         let t = export_ifc(&m).unwrap();
         // a component is a mapped family body; the extrusion is not
-        assert!(unlinked.contains("=IFCMAPPEDITEM("), "the unlinked row exports as a component");
-        assert!(!t.contains("=IFCMAPPEDITEM("), "the role's component row is not exported on its own");
-        let el = t.lines().find(|x| x.contains("IFCBUILDINGELEMENTPROXY(") && x.contains("'blade1/section1'")).expect("the solid");
+        assert!(
+            unlinked.contains("=IFCMAPPEDITEM("),
+            "the unlinked row exports as a component"
+        );
+        assert!(
+            !t.contains("=IFCMAPPEDITEM("),
+            "the role's component row is not exported on its own"
+        );
+        let el = t
+            .lines()
+            .find(|x| x.contains("IFCBUILDINGELEMENTPROXY(") && x.contains("'blade1/section1'"))
+            .expect("the solid");
         assert!(el.contains("'Blade'"), "ObjectType is the role: {el}");
-        assert!(t.contains("'DDC_ComponentRole'") && t.contains("IFCLABEL('Blade')"), "role property set");
+        assert!(
+            t.contains("'DDC_ComponentRole'") && t.contains("IFCLABEL('Blade')"),
+            "role property set"
+        );
         assert!(!unlinked.contains("DDC_ComponentRole"));
     }
 
@@ -574,13 +620,23 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
             material: "oak".into(),
             ifc: None,
             frame: SolidFrame::default(),
-            form: SolidForm::Extrusion { profile: SolidSection::polygon(rect(0.0, 0.0, 1.0, 1.0)), start: 0.0, end: 2.0 },
+            form: SolidForm::Extrusion {
+                profile: SolidSection::polygon(rect(0.0, 0.0, 1.0, 1.0)),
+                start: 0.0,
+                end: 2.0,
+            },
         })
         .unwrap();
         let t = export_ifc(&m).unwrap();
         let id = |x: &str| x.split('=').next().unwrap().to_string();
-        let proxy = id(t.lines().find(|x| x.contains("=IFCBUILDINGELEMENTPROXY(")).expect("the proxy"));
-        let mat = id(t.lines().find(|x| x.contains("=IFCMATERIAL('oak'")).expect("the material"));
+        let proxy = id(t
+            .lines()
+            .find(|x| x.contains("=IFCBUILDINGELEMENTPROXY("))
+            .expect("the proxy"));
+        let mat = id(t
+            .lines()
+            .find(|x| x.contains("=IFCMATERIAL('oak'"))
+            .expect("the material"));
         assert!(
             t.lines().any(|x| x.contains("=IFCRELASSOCIATESMATERIAL(")
                 && x.contains(&format!("({proxy})"))
@@ -767,8 +823,14 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
         assert_eq!(count(&t, "IFCBUILDINGELEMENTPROXY"), 1);
         // one solid of class assembly + bridge, bridge/deck, bridge/deck/rail
         assert_eq!(count(&t, "IFCELEMENTASSEMBLY"), 4);
-        let aggs = t.lines().filter(|x| x.contains("=IFCRELAGGREGATES(")).count();
-        assert!(aggs >= 3 + 3, "project/site/building/storey and three groups: {aggs}");
+        let aggs = t
+            .lines()
+            .filter(|x| x.contains("=IFCRELAGGREGATES("))
+            .count();
+        assert!(
+            aggs >= 3 + 3,
+            "project/site/building/storey and three groups: {aggs}"
+        );
         assert!(t.lines().any(|x| x.contains("=IFCRELASSOCIATESMATERIAL(")));
         let rep = validate_ifc(t.as_bytes());
         assert!(rep.is_clean(), "{}", rep.brief(10));
@@ -808,11 +870,21 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
         want.sort_by_key(key);
         assert_eq!(got, want);
         let (a, b) = (m.solid(ids[3]).unwrap(), back.solids(None).unwrap());
-        let s = b.iter().find(|(_, s)| s.name == "part 3").expect("slab part back").1.clone();
+        let s = b
+            .iter()
+            .find(|(_, s)| s.name == "part 3")
+            .expect("slab part back")
+            .1
+            .clone();
         assert_eq!((s.form, s.frame), (a.form, a.frame));
         // and out again: the same classes
         let t2 = export_ifc(&back).unwrap();
-        for e in ["IFCMEMBER", "IFCPLATE", "IFCSLAB", "IFCBUILDINGELEMENTPROXY"] {
+        for e in [
+            "IFCMEMBER",
+            "IFCPLATE",
+            "IFCSLAB",
+            "IFCBUILDINGELEMENTPROXY",
+        ] {
             assert_eq!(count(&t2, e), count(&t, e), "{e}");
         }
     }
@@ -917,10 +989,21 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
         assert_eq!(count(&t, "IFCSHADINGDEVICE"), 2);
         assert_eq!(count(&t, "IFCMECHANICALFASTENER"), 2);
         assert!(t.contains(".JALOUSIE.") && t.contains(".BOLT.") && t.contains(".ANCHORBOLT."));
-        let asm: Vec<&str> = t.lines().filter(|x| x.contains("=IFCELEMENTASSEMBLY(")).collect();
+        let asm: Vec<&str> = t
+            .lines()
+            .filter(|x| x.contains("=IFCELEMENTASSEMBLY("))
+            .collect();
         assert_eq!(asm.len(), 2, "{asm:?}");
-        assert!(asm.iter().any(|x| x.contains("'truss'") && x.ends_with(".TRUSS.);")), "{asm:?}");
-        assert!(asm.iter().any(|x| x.contains("'floor'") && x.ends_with(".SLAB_FIELD.);")), "{asm:?}");
+        assert!(
+            asm.iter()
+                .any(|x| x.contains("'truss'") && x.ends_with(".TRUSS.);")),
+            "{asm:?}"
+        );
+        assert!(
+            asm.iter()
+                .any(|x| x.contains("'floor'") && x.ends_with(".SLAB_FIELD.);")),
+            "{asm:?}"
+        );
         let rep = validate_ifc(t.as_bytes());
         assert!(rep.is_clean(), "{}", rep.brief(10));
         let opts = IfcOptions {
@@ -936,8 +1019,12 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
         assert_eq!(count(&t23, "IFCMECHANICALFASTENER"), 2);
 
         let classes = |m: &Model| {
-            let mut v: Vec<(String, Option<SolidIfc>)> =
-                m.solids(None).unwrap().into_iter().map(|(_, s)| (s.name, s.ifc)).collect();
+            let mut v: Vec<(String, Option<SolidIfc>)> = m
+                .solids(None)
+                .unwrap()
+                .into_iter()
+                .map(|(_, s)| (s.name, s.ifc))
+                .collect();
             v.sort_by(|a, b| a.0.cmp(&b.0));
             v
         };
@@ -953,7 +1040,9 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
             } else {
                 // IFC2X3 has no predefined type on members and fasteners; the class stays
                 let bare = |v: &[(String, Option<SolidIfc>)]| -> Vec<(String, Option<String>)> {
-                    v.iter().map(|(n, k)| (n.clone(), k.as_ref().map(|k| k.class.clone()))).collect()
+                    v.iter()
+                        .map(|(n, k)| (n.clone(), k.as_ref().map(|k| k.class.clone())))
+                        .collect()
                 };
                 assert_eq!(bare(&got), bare(&want), "{schema}");
                 let l = got.iter().find(|x| x.0 == "louvre a").unwrap();
@@ -1074,7 +1163,12 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
             }],
         );
         beam.role = Role::Beam;
-        smooth_solid(&mut m, l, SolidSection::polygon(rect(-0.1, -0.15, 0.1, 0.15)), beam);
+        smooth_solid(
+            &mut m,
+            l,
+            SolidSection::polygon(rect(-0.1, -0.15, 0.1, 0.15)),
+            beam,
+        );
         let mut rail = helix(1.5, 3.0);
         rail.frame = FrameMode::Fixed(v3(0.0, 0.0, 1.0));
         rail.role = Role::Railing;
@@ -1088,10 +1182,25 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
         );
         mullion.frame = FrameMode::Fixed(v3(1.0, 0.0, 0.0));
         mullion.role = Role::Mullion;
-        smooth_solid(&mut m, l, SolidSection::polygon(rect(-0.03, -0.08, 0.03, 0.08)), mullion);
-        let mut bar = Smooth::new(v3(0.0, 10.0, 1.0), vec![Seg::Line { to: v3(5.0, 10.0, 1.0) }]);
+        smooth_solid(
+            &mut m,
+            l,
+            SolidSection::polygon(rect(-0.03, -0.08, 0.03, 0.08)),
+            mullion,
+        );
+        let mut bar = Smooth::new(
+            v3(0.0, 10.0, 1.0),
+            vec![Seg::Line {
+                to: v3(5.0, 10.0, 1.0),
+            }],
+        );
         bar.twist = Law::Linear(0.0, PI / 2.0);
-        smooth_solid(&mut m, l, SolidSection::polygon(rect(-0.1, -0.05, 0.1, 0.05)), bar);
+        smooth_solid(
+            &mut m,
+            l,
+            SolidSection::polygon(rect(-0.1, -0.05, 0.1, 0.05)),
+            bar,
+        );
         m
     }
 
@@ -1104,8 +1213,15 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
         assert_eq!(count(&t, "IFCMEMBER"), 1);
         assert!(t.contains(".HANDRAIL.") && t.contains(".MULLION."));
         assert_eq!(count(&t, "IFCSWEPTDISKSOLID"), 1, "the tube on the helix");
-        assert_eq!(count(&t, "IFCFIXEDREFERENCESWEPTAREASOLID"), 2, "beam and mullion");
-        assert!(count(&t, "IFCBSPLINECURVEWITHKNOTS") >= 2, "helix and spline directrices");
+        assert_eq!(
+            count(&t, "IFCFIXEDREFERENCESWEPTAREASOLID"),
+            2,
+            "beam and mullion"
+        );
+        assert!(
+            count(&t, "IFCBSPLINECURVEWITHKNOTS") >= 2,
+            "helix and spline directrices"
+        );
         assert!(count(&t, "IFCINDEXEDPOLYCURVE") >= 1, "the arc directrix");
         assert_eq!(count(&t, "IFCTRIANGULATEDFACESET"), 1, "the twisted bar");
         let rep = crate::ifc::validate_ifc(t.as_bytes());
@@ -1167,7 +1283,11 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
             v.sort_by(f64::total_cmp);
             v
         };
-        let want = sorted(ids.iter().map(|i| m.solid_quantities(*i).unwrap().unwrap().volume).collect());
+        let want = sorted(
+            ids.iter()
+                .map(|i| m.solid_quantities(*i).unwrap().unwrap().volume)
+                .collect(),
+        );
         let got = sorted(plan.meshes.iter().map(mesh_volume).collect());
         for (g, w) in got.iter().zip(&want) {
             assert!((g - w).abs() < 0.01 * w, "{got:?} vs {want:?}");

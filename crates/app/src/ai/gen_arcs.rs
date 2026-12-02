@@ -47,14 +47,22 @@ impl Arc {
         let (c, r) = curve.arc?;
         let pts = &curve.through;
         let (&first, &last) = (pts.first()?, pts.last()?);
-        let mut sweep: f64 = pts.windows(2).map(|w| angle(sub(w[0], c), sub(w[1], c))).sum();
+        let mut sweep: f64 = pts
+            .windows(2)
+            .map(|w| angle(sub(w[0], c), sub(w[1], c)))
+            .sum();
         let roles = curve.walls.iter().map(|&w| l.walls[w].role);
-        if curve.walls.len() < 2 || roles.clone().any(|x| Some(x) != roles.clone().next()) || sweep.abs() >= TAU - 1e-6 {
+        if curve.walls.len() < 2
+            || roles.clone().any(|x| Some(x) != roles.clone().next())
+            || sweep.abs() >= TAU - 1e-6
+        {
             return None;
         }
         // the arc runs the way its first chord wall runs
         let w0 = &l.walls[curve.walls[0]];
-        let (a, b) = if dist(w0.a, first) < SAME || dist(w0.b, pts[1]) < SAME { (first, last) } else {
+        let (a, b) = if dist(w0.a, first) < SAME || dist(w0.b, pts[1]) < SAME {
+            (first, last)
+        } else {
             sweep = -sweep;
             (last, first)
         };
@@ -106,7 +114,10 @@ pub fn axis_through(pts: &[P], closed: bool) -> Option<Curve> {
     for _ in 0..200 {
         for j in 0..n {
             let (a, b) = (r[(j + n - 1) % n], r[(j + 1) % n]);
-            r[j] = ((6.0 * q[j].0 - a.0 - b.0) / 4.0, (6.0 * q[j].1 - a.1 - b.1) / 4.0);
+            r[j] = (
+                (6.0 * q[j].0 - a.0 - b.0) / 4.0,
+                (6.0 * q[j].1 - a.1 - b.1) / 4.0,
+            );
         }
     }
     // the same curve clamped: span j is the Bezier Q_j, (2R_j + R_{j+1})/3, (R_j + 2R_{j+1})/3,
@@ -127,7 +138,12 @@ pub fn axis_through(pts: &[P], closed: bool) -> Option<Curve> {
 }
 
 /// The axis points of a run in the direction its first wall runs.
-fn directed(l: &GLayout, walls: &[usize], mut pts: Vec<P>, mut idx: Vec<usize>) -> (Vec<usize>, Vec<P>) {
+fn directed(
+    l: &GLayout,
+    walls: &[usize],
+    mut pts: Vec<P>,
+    mut idx: Vec<usize>,
+) -> (Vec<usize>, Vec<P>) {
     let w0 = &l.walls[walls[0]];
     if dist(w0.a, pts[0]) >= SAME {
         pts.reverse();
@@ -138,8 +154,15 @@ fn directed(l: &GLayout, walls: &[usize], mut pts: Vec<P>, mut idx: Vec<usize>) 
 
 /// The non-circular runs of a storey, closed curves joined from their two halves.
 fn spline_runs(l: &GLayout, runs: &[GCurve]) -> Vec<(Vec<usize>, Vec<P>, bool)> {
-    let same_role = |c: &GCurve| c.walls.iter().all(|&w| l.walls[w].role == l.walls[c.walls[0]].role);
-    let open: Vec<&GCurve> = runs.iter().filter(|c| c.arc.is_none() && same_role(c)).collect();
+    let same_role = |c: &GCurve| {
+        c.walls
+            .iter()
+            .all(|&w| l.walls[w].role == l.walls[c.walls[0]].role)
+    };
+    let open: Vec<&GCurve> = runs
+        .iter()
+        .filter(|c| c.arc.is_none() && same_role(c))
+        .collect();
     let mut used = vec![false; open.len()];
     let mut out = vec![];
     for i in 0..open.len() {
@@ -159,7 +182,12 @@ fn spline_runs(l: &GLayout, runs: &[GCurve]) -> Vec<(Vec<usize>, Vec<P>, bool)> 
             Some(j) => {
                 used[j] = true;
                 let walls: Vec<usize> = a.walls.iter().chain(&open[j].walls).copied().collect();
-                let pts: Vec<P> = a.through.iter().chain(&open[j].through[1..]).copied().collect();
+                let pts: Vec<P> = a
+                    .through
+                    .iter()
+                    .chain(&open[j].through[1..])
+                    .copied()
+                    .collect();
                 let (w, p) = directed(l, &walls, pts, walls.clone());
                 out.push((w, p, true));
             }
@@ -212,7 +240,13 @@ pub fn merge_with_splines(l: &GLayout) -> (GLayout, Vec<f64>, Vec<SplineRun>) {
                     let arc = &arcs[k].1;
                     new_idx[i] = out.walls.len();
                     made.insert(k, out.walls.len());
-                    out.walls.push(GWall { a: arc.a, b: arc.b, role: l.walls[i].role, bulge: arc.bulge(), fire: l.walls[i].fire });
+                    out.walls.push(GWall {
+                        a: arc.a,
+                        b: arc.b,
+                        role: l.walls[i].role,
+                        bulge: arc.bulge(),
+                        fire: l.walls[i].fire,
+                    });
                     bulges.push(arc.bulge());
                 }
             },
@@ -235,7 +269,10 @@ pub fn merge_with_splines(l: &GLayout) -> (GLayout, Vec<f64>, Vec<SplineRun>) {
     let splines = splines
         .into_iter()
         .filter_map(|(walls, pts, closed)| {
-            Some(SplineRun { walls: walls.iter().map(|&w| new_idx[w]).collect(), axis: axis_through(&pts, closed)? })
+            Some(SplineRun {
+                walls: walls.iter().map(|&w| new_idx[w]).collect(),
+                axis: axis_through(&pts, closed)?,
+            })
         })
         .collect();
     (out, bulges, splines)

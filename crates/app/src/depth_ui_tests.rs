@@ -10,15 +10,22 @@ use ddc_ui::Lang;
 
 fn editor_with_walls(n: usize) -> Editor {
     let mut ed = Editor::new_in_memory().unwrap();
-    let segs: Vec<((f64, f64), (f64, f64))> =
-        (0..n).map(|i| ((0.0, i as f64 * 3.0), (6.0, i as f64 * 3.0))).collect();
+    let segs: Vec<((f64, f64), (f64, f64))> = (0..n)
+        .map(|i| ((0.0, i as f64 * 3.0), (6.0, i as f64 * 3.0)))
+        .collect();
     walls(&mut ed, &segs);
     ed
 }
 
 fn no_key_left(lang: Lang, text: &str) {
-    assert!(!text.contains("depth."), "{lang:?}: untranslated key in {text:?}");
-    assert!(!text.contains('{'), "{lang:?}: placeholder left in {text:?}");
+    assert!(
+        !text.contains("depth."),
+        "{lang:?}: untranslated key in {text:?}"
+    );
+    assert!(
+        !text.contains('{'),
+        "{lang:?}: placeholder left in {text:?}"
+    );
 }
 
 #[test]
@@ -30,10 +37,18 @@ fn chip_text_names_depth_and_disciplines_in_both_languages() {
     );
     for (lang, head, arch, mep) in [
         (Lang::En, "Depth D3", "Arch", "MEP"),
-        (Lang::Ru, ru_head.as_str(), ru_arch.as_str(), ru_mep.as_str()),
+        (
+            Lang::Ru,
+            ru_head.as_str(),
+            ru_arch.as_str(),
+            ru_mep.as_str(),
+        ),
     ] {
         let cat = Catalog::new(lang);
-        let mut s = DepthSettings { project: 3, ..DepthSettings::default() };
+        let mut s = DepthSettings {
+            project: 3,
+            ..DepthSettings::default()
+        };
         let t = chip_text(&cat, &s);
         no_key_left(lang, &t);
         assert!(t.starts_with(head), "{t}");
@@ -110,7 +125,10 @@ fn estimate_text_fills_every_placeholder() {
 #[test]
 fn apply_is_one_undo_step_and_unchanged_is_none() {
     let mut ed = editor_with_walls(1);
-    let s = DepthSettings { project: 4, ..DepthSettings::default() };
+    let s = DepthSettings {
+        project: 4,
+        ..DepthSettings::default()
+    };
     assert!(apply(&mut ed, s).unwrap());
     assert_eq!(ed.model.depth_settings().unwrap().project, 4);
     assert!(!apply(&mut ed, s).unwrap(), "unchanged writes nothing");
@@ -122,7 +140,10 @@ fn apply_is_one_undo_step_and_unchanged_is_none() {
 
 #[test]
 fn settings_json_names_every_discipline() {
-    let mut s = DepthSettings { project: 3, ..DepthSettings::default() };
+    let mut s = DepthSettings {
+        project: 3,
+        ..DepthSettings::default()
+    };
     s.disc[Discipline::Doc.index()].on = false;
     let j = settings_json(&s);
     assert_eq!(j["project"], 3);
@@ -137,14 +158,20 @@ fn settings_json_names_every_discipline() {
 fn heat_legend_groups_by_depth_and_keeps_unset_quiet() {
     let k = |id| Key { cat: "wall", id };
     let keys = [k(1), k(2), k(3), k(4), k(4)];
-    let depths: HashMap<(String, i64), u8> =
-        [(("wall".to_string(), 1), 1), (("wall".to_string(), 2), 4), (("wall".to_string(), 3), 4)]
-            .into_iter()
-            .collect();
+    let depths: HashMap<(String, i64), u8> = [
+        (("wall".to_string(), 1), 1),
+        (("wall".to_string(), 2), 4),
+        (("wall".to_string(), 3), 4),
+    ]
+    .into_iter()
+    .collect();
     let lg = heat_legend(&keys, &depths, "Depth");
     assert_eq!(lg.by, HEAT_BY);
-    let rows: Vec<(String, u32, usize)> =
-        lg.rows.iter().map(|r| (r.value.clone(), r.rgb, r.keys.len())).collect();
+    let rows: Vec<(String, u32, usize)> = lg
+        .rows
+        .iter()
+        .map(|r| (r.value.clone(), r.rgb, r.keys.len()))
+        .collect();
     assert_eq!(
         rows,
         vec![
@@ -160,7 +187,9 @@ fn heat_legend_groups_by_depth_and_keeps_unset_quiet() {
 fn heat_map_turns_on_and_off_through_the_view() {
     let mut ed = editor_with_walls(3);
     let ids: Vec<i64> = ed.walls.iter().map(|w| w.id).collect();
-    ed.model.set_elem_depth(&[("wall", ids[0]), ("wall", ids[1])], 3, None).unwrap();
+    ed.model
+        .set_elem_depth(&[("wall", ids[0]), ("wall", ids[1])], 3, None)
+        .unwrap();
     crate::ai::view_state::forget();
     let mut app = crate::shell::EditorApp::new(ed, None, "test".into());
     assert!(!heat_on());
@@ -169,7 +198,10 @@ fn heat_map_turns_on_and_off_through_the_view() {
     let lg = crate::ai::view_state::legend().expect("the heat map colors the view");
     let d3 = lg.rows.iter().find(|r| r.rgb == HEAT[2]).expect("a D3 row");
     assert_eq!(d3.keys.len(), 2);
-    assert!(lg.rows.iter().any(|r| r.bucket == Bucket::Empty && r.keys.len() == 1));
+    assert!(lg
+        .rows
+        .iter()
+        .any(|r| r.bucket == Bucket::Empty && r.keys.len() == 1));
     set_heat(&mut app, false);
     assert!(!heat_on());
     assert!(crate::ai::view_state::legend().is_none());
@@ -190,7 +222,10 @@ fn setting_editor_fits_the_narrow_panel() {
         let mut used = egui::Rect::NOTHING;
         for _ in 0..3 {
             let raw = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 700.0))),
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 700.0),
+                )),
                 ..Default::default()
             };
             let _ = ctx.run(raw, |ctx| {
@@ -204,9 +239,15 @@ fn setting_editor_fits_the_narrow_panel() {
                     });
             });
         }
-        assert!(!moved, "{lang:?}: a frame without input changed the setting");
+        assert!(
+            !moved,
+            "{lang:?}: a frame without input changed the setting"
+        );
         assert_eq!(s, DepthSettings::default());
         assert!(used.height() > 0.0, "{lang:?}: nothing drawn");
-        assert!(used.right() <= W + 1.0, "{lang:?}: editor {used:?} past the {W} px panel");
+        assert!(
+            used.right() <= W + 1.0,
+            "{lang:?}: editor {used:?} past the {W} px panel"
+        );
     }
 }

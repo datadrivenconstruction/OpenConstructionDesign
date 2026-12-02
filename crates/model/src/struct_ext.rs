@@ -318,17 +318,37 @@ pub fn density(material: &str) -> Option<f64> {
             "\u{43a}\u{435}\u{440}\u{430}\u{43c}\u{437}\u{438}\u{442}",
         ]) {
             1800.0
-        } else if has(&["reinforced", "\u{436}\u{435}\u{43b}\u{435}\u{437}\u{43e}\u{431}\u{435}\u{442}"]) {
+        } else if has(&[
+            "reinforced",
+            "\u{436}\u{435}\u{43b}\u{435}\u{437}\u{43e}\u{431}\u{435}\u{442}",
+        ]) {
             2500.0
         } else if has(&["concrete", "\u{431}\u{435}\u{442}\u{43e}\u{43d}"]) {
             2400.0
-        } else if has(&["steel", "\u{441}\u{442}\u{430}\u{43b}\u{44c}", "s235", "s355"]) {
+        } else if has(&[
+            "steel",
+            "\u{441}\u{442}\u{430}\u{43b}\u{44c}",
+            "s235",
+            "s355",
+        ]) {
             7850.0
         } else if has(&["alum", "\u{430}\u{43b}\u{44e}\u{43c}"]) {
             2700.0
-        } else if has(&["timber", "wood", "glulam", "\u{434}\u{435}\u{440}\u{435}\u{432}", "\u{431}\u{440}\u{443}\u{441}", "\u{43a}\u{43b}\u{435}\u{435}\u{43d}"]) {
+        } else if has(&[
+            "timber",
+            "wood",
+            "glulam",
+            "\u{434}\u{435}\u{440}\u{435}\u{432}",
+            "\u{431}\u{440}\u{443}\u{441}",
+            "\u{43a}\u{43b}\u{435}\u{435}\u{43d}",
+        ]) {
             500.0
-        } else if has(&["brick", "masonry", "\u{43a}\u{438}\u{440}\u{43f}\u{438}\u{447}", "\u{43a}\u{43b}\u{430}\u{434}\u{43a}"]) {
+        } else if has(&[
+            "brick",
+            "masonry",
+            "\u{43a}\u{438}\u{440}\u{43f}\u{438}\u{447}",
+            "\u{43a}\u{43b}\u{430}\u{434}\u{43a}",
+        ]) {
             1800.0
         } else {
             return None;
@@ -684,8 +704,8 @@ pub(crate) fn issues(db: &Connection) -> Result<Vec<crate::Issue>, Error> {
 mod tests {
     use super::{density, hull};
     use crate::footings::FootingSpec;
-    use ddc_geom::footing::Step;
     use crate::Model;
+    use ddc_geom::footing::Step;
     use ddc_geom::v2;
 
     fn rows(m: &Model, sql: &str) -> String {
@@ -699,7 +719,11 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let l0 = m.add_level("L0", 0.0).unwrap();
         let t = m
-            .add_member_type("RC 300x500", &ddc_geom::member::Shape::Rect { b: 0.3, h: 0.5 }, "Concrete")
+            .add_member_type(
+                "RC 300x500",
+                &ddc_geom::member::Shape::Rect { b: 0.3, h: 0.5 },
+                "Concrete",
+            )
             .unwrap();
         let f = m
             .add_footing(&FootingSpec {
@@ -708,7 +732,11 @@ mod tests {
                 at: (0.0, 0.0),
                 rotation: 0.0,
                 round: false,
-                steps: vec![Step { w: 1.8, l: 1.8, h: 0.3 }],
+                steps: vec![Step {
+                    w: 1.8,
+                    l: 1.8,
+                    h: 0.3,
+                }],
                 top_offset: 0.0,
                 material: "Concrete".into(),
             })
@@ -768,7 +796,10 @@ mod tests {
     #[test]
     fn densities_by_name() {
         assert_eq!(density("Steel"), Some(7850.0));
-        assert_eq!(density(crate::test_ru::ru("mat_concrete_b25")), Some(2400.0));
+        assert_eq!(
+            density(crate::test_ru::ru("mat_concrete_b25")),
+            Some(2400.0)
+        );
         assert_eq!(density(crate::test_ru::ru("mat_reinforced")), Some(2500.0));
         assert_eq!(density("Glulam GL24h"), Some(500.0));
         assert_eq!(density("Unobtainium"), None);

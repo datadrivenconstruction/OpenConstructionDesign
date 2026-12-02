@@ -28,7 +28,10 @@ const EXEMPT: &[(&str, &str)] = &[
     ("curtain_edit", "needs a selected element or tool state"),
     ("drawing_import", "needs a selected element or tool state"),
     ("drawing_layers", "needs a selected element or tool state"),
-    ("drawing_recognize", "needs a selected element or tool state"),
+    (
+        "drawing_recognize",
+        "needs a selected element or tool state",
+    ),
     ("fe.clash", "shell dialog, not yet probed headless"),
     ("import", "shell dialog, not yet probed headless"),
     ("import_dev_key", "shell dialog, not yet probed headless"),
@@ -36,15 +39,24 @@ const EXEMPT: &[(&str, &str)] = &[
     ("mep.browser", "needs a selected element or tool state"),
     ("mep.delete", "needs a selected element or tool state"),
     ("mesh_tools", "needs a selected element or tool state"),
-    ("type_dialog.panels.properties", "shell dialog, not yet probed headless"),
+    (
+        "type_dialog.panels.properties",
+        "shell dialog, not yet probed headless",
+    ),
     ("rebar.analytical", "needs a selected element or tool state"),
     ("rebar.schedule", "needs a selected element or tool state"),
     ("ri12.update", "shell dialog, not yet probed headless"),
-    ("profile_sketch.ask", "shell dialog, not yet probed headless"),
+    (
+        "profile_sketch.ask",
+        "shell dialog, not yet probed headless",
+    ),
     ("roof_edge_form", "needs a selected element or tool state"),
     ("roof_edges", "needs a selected element or tool state"),
     ("sch.fields", "needs a sheet or schedule with content"),
-    ("sched_import.import", "needs a sheet or schedule with content"),
+    (
+        "sched_import.import",
+        "needs a sheet or schedule with content",
+    ),
     ("sheet_delete", "needs a sheet or schedule with content"),
     ("sheet_issue", "needs a sheet or schedule with content"),
     ("sheet_place_view", "needs a sheet or schedule with content"),
@@ -83,8 +95,10 @@ const PROBED_VIA: &[(&str, &str)] = &[
 const CTORS: [&str; 3] = ["Dialog::new(", "Window::new(", "modal_dialog("];
 
 fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
-    let mut entries: Vec<PathBuf> =
-        std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
     entries.sort();
     for p in entries {
         if p.is_dir() {
@@ -147,14 +161,21 @@ fn contract_text() -> String {
 }
 
 fn is_probed(key: &str, contract: &str) -> bool {
-    contract.contains(&format!("\"{key}\"")) || contract.contains(&format!("\"{key}."))
-        || PROBED_VIA.iter().any(|(k, via)| *k == key && contract.contains(via))
+    contract.contains(&format!("\"{key}\""))
+        || contract.contains(&format!("\"{key}."))
+        || PROBED_VIA
+            .iter()
+            .any(|(k, via)| *k == key && contract.contains(via))
 }
 
 #[test]
 fn every_window_is_probed_or_exempt() {
     let windows = all_windows();
-    assert!(windows.len() > 60, "the window scan found only {} windows", windows.len());
+    assert!(
+        windows.len() > 60,
+        "the window scan found only {} windows",
+        windows.len()
+    );
     let contract = contract_text();
     let exempt: BTreeSet<&str> = EXEMPT.iter().map(|(k, _)| *k).collect();
     let loose: Vec<&String> = windows
@@ -183,16 +204,25 @@ fn the_exempt_list_only_shrinks() {
     let mut seen = BTreeSet::new();
     for (key, why) in EXEMPT {
         assert!(seen.insert(*key), "duplicate EXEMPT entry {key}");
-        assert!(!why.trim().is_empty() && !why.contains('\n'), "{key}: one-line reason needed");
+        assert!(
+            !why.trim().is_empty() && !why.contains('\n'),
+            "{key}: one-line reason needed"
+        );
     }
 }
 
 #[test]
 fn exempt_entries_name_existing_windows() {
     let windows = all_windows();
-    let gone: Vec<&str> =
-        EXEMPT.iter().map(|(k, _)| *k).filter(|k| !windows.contains(*k)).collect();
-    assert!(gone.is_empty(), "EXEMPT names windows that no longer exist (delete them): {gone:?}");
+    let gone: Vec<&str> = EXEMPT
+        .iter()
+        .map(|(k, _)| *k)
+        .filter(|k| !windows.contains(*k))
+        .collect();
+    assert!(
+        gone.is_empty(),
+        "EXEMPT names windows that no longer exist (delete them): {gone:?}"
+    );
 }
 
 #[test]

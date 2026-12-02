@@ -44,7 +44,11 @@ pub fn blocked(g: &GateIn) -> Option<&'static str> {
     } else if g.pending > 0 {
         Some("xlsx_confirm.decide_first")
     } else if (g.mass || g.deleted > 0) && !g.ticked {
-        Some(if g.mass { "xlw.confirm_the_mass_deletion_first" } else { "xlsx_delete.tick_delete_first" })
+        Some(if g.mass {
+            "xlw.confirm_the_mass_deletion_first"
+        } else {
+            "xlsx_delete.tick_delete_first"
+        })
     } else if g.type_users > 0 && !g.types_ticked {
         Some("type_change.tick_types_first")
     } else if g.no_base {
@@ -118,10 +122,20 @@ pub fn deleted_list(r: &Report, lang: Lang) -> String {
 }
 
 /// The plain deletion tick with the elements it removes (up to five, then "and N more").
-pub fn tick(ui: &mut egui::Ui, r: &Report, lang: Lang, lines: &(Vec<String>, usize), confirm: &mut bool) {
+pub fn tick(
+    ui: &mut egui::Ui,
+    r: &Report,
+    lang: Lang,
+    lines: &(Vec<String>, usize),
+    confirm: &mut bool,
+) {
     let ru = lang == Lang::Ru;
     let th = ddc_ui::theme::of(ui.ctx());
-    let t = crate::tr_lang(ru, "xlw.mass_delete_confirm", &[("list", &deleted_list(r, lang))]);
+    let t = crate::tr_lang(
+        ru,
+        "xlw.mass_delete_confirm",
+        &[("list", &deleted_list(r, lang))],
+    );
     let sec = th.c("text.secondary");
     if ddc_ui::widgets::checkbox_width(ui, &th, &t) <= ui.available_width() {
         ddc_ui::widgets::checkbox(ui, &th, confirm, &t);
@@ -163,25 +177,75 @@ mod tests {
             r.changes.push(deleted("Walls", i as i64));
         }
         if n > 0 {
-            r.deletions.push(SheetDeletion { sheet: "Walls".into(), deleted: n, total });
+            r.deletions.push(SheetDeletion {
+                sheet: "Walls".into(),
+                deleted: n,
+                total,
+            });
         }
         r
     }
 
     fn ready() -> GateIn {
-        GateIn { work: true, ..Default::default() }
+        GateIn {
+            work: true,
+            ..Default::default()
+        }
     }
 
     #[test]
     fn blocked_apply_has_reason() {
         let cases: [(GateIn, &str); 8] = [
-            (GateIn { busy: true, ..ready() }, "xlw.export_running"),
-            (GateIn { errors: 2, ..ready() }, "xlw.fix_the_errors_in_the_workbook_and"),
-            (GateIn { pending: 1, ..ready() }, "xlsx_confirm.decide_first"),
-            (GateIn { deleted: 3, mass: true, ..ready() }, "xlw.confirm_the_mass_deletion_first"),
-            (GateIn { deleted: 1, ..ready() }, "xlsx_delete.tick_delete_first"),
-            (GateIn { no_base: true, ..ready() }, "xlsx_no_base.confirm_first"),
-            (GateIn { no_ids: true, ..ready() }, "xlw.close_the_workbook_and_export_it_a"),
+            (
+                GateIn {
+                    busy: true,
+                    ..ready()
+                },
+                "xlw.export_running",
+            ),
+            (
+                GateIn {
+                    errors: 2,
+                    ..ready()
+                },
+                "xlw.fix_the_errors_in_the_workbook_and",
+            ),
+            (
+                GateIn {
+                    pending: 1,
+                    ..ready()
+                },
+                "xlsx_confirm.decide_first",
+            ),
+            (
+                GateIn {
+                    deleted: 3,
+                    mass: true,
+                    ..ready()
+                },
+                "xlw.confirm_the_mass_deletion_first",
+            ),
+            (
+                GateIn {
+                    deleted: 1,
+                    ..ready()
+                },
+                "xlsx_delete.tick_delete_first",
+            ),
+            (
+                GateIn {
+                    no_base: true,
+                    ..ready()
+                },
+                "xlsx_no_base.confirm_first",
+            ),
+            (
+                GateIn {
+                    no_ids: true,
+                    ..ready()
+                },
+                "xlw.close_the_workbook_and_export_it_a",
+            ),
             (GateIn::default(), "xlw.nothing_to_apply"),
         ];
         for (g, key) in cases {
@@ -193,19 +257,43 @@ mod tests {
             assert_ne!(en, ru, "{key} is translated");
         }
         assert_eq!(blocked(&ready()), None);
-        assert_eq!(blocked(&GateIn { deleted: 4, mass: true, ticked: true, ..ready() }), None);
-        assert_eq!(blocked(&GateIn { deleted: 1, ticked: true, ..ready() }), None);
+        assert_eq!(
+            blocked(&GateIn {
+                deleted: 4,
+                mass: true,
+                ticked: true,
+                ..ready()
+            }),
+            None
+        );
+        assert_eq!(
+            blocked(&GateIn {
+                deleted: 1,
+                ticked: true,
+                ..ready()
+            }),
+            None
+        );
     }
 
     #[test]
     fn single_delete_confirmation() {
         // small, mass, and "delete" column rows read without the delete-missing mode
-        for (n, total, dm) in [(1usize, 100usize, true), (5, 10, true), (10, 10, true), (2, 10, false)] {
+        for (n, total, dm) in [
+            (1usize, 100usize, true),
+            (5, 10, true),
+            (10, 10, true),
+            (2, 10, false),
+        ] {
             let r = report(n, total);
             assert_eq!(ticks(&r, dm), 1, "n {n} of {total}, delete missing {dm}");
             assert_eq!(mass_card(&r, dm), dm && n * 5 > total, "n {n} of {total}");
         }
-        assert_eq!(ticks(&Report::default(), true), 0, "nothing deleted: no tick");
+        assert_eq!(
+            ticks(&Report::default(), true),
+            0,
+            "nothing deleted: no tick"
+        );
         // the tick is the only confirmation: one click applies, unticked never
         assert!(!go(false, 2, true));
         assert!(go(true, 2, true));
@@ -215,12 +303,32 @@ mod tests {
 
     #[test]
     fn a_type_change_with_users_needs_its_own_tick() {
-        let g = GateIn { type_users: 124, ..ready() };
+        let g = GateIn {
+            type_users: 124,
+            ..ready()
+        };
         assert_eq!(blocked(&g), Some("type_change.tick_types_first"));
-        assert_eq!(blocked(&GateIn { types_ticked: true, ..g }), None);
-        assert_eq!(blocked(&GateIn { type_users: 0, ..ready() }), None, "no users, no tick");
+        assert_eq!(
+            blocked(&GateIn {
+                types_ticked: true,
+                ..g
+            }),
+            None
+        );
+        assert_eq!(
+            blocked(&GateIn {
+                type_users: 0,
+                ..ready()
+            }),
+            None,
+            "no users, no tick"
+        );
         // a deletion tick never stands in for the type tick
-        let both = GateIn { deleted: 1, ticked: true, ..g };
+        let both = GateIn {
+            deleted: 1,
+            ticked: true,
+            ..g
+        };
         assert_eq!(blocked(&both), Some("type_change.tick_types_first"));
         for key in ["type_change.tick_types_first", "type_change.tick_types"] {
             let (en, ru) = (crate::tr_str(false, key), crate::tr_str(true, key));
@@ -229,7 +337,10 @@ mod tests {
         let en = crate::tr_lang(false, "type_change.tick_types", &[("n", "124")]);
         let ru = crate::tr_lang(true, "type_change.tick_types", &[("n", "124")]);
         assert!(en.contains("124") && ru.contains("124"), "{en} / {ru}");
-        assert!(ru.chars().any(|c| ('\u{400}'..='\u{4FF}').contains(&c)), "{ru}");
+        assert!(
+            ru.chars().any(|c| ('\u{400}'..='\u{4FF}').contains(&c)),
+            "{ru}"
+        );
     }
 
     #[test]
@@ -265,14 +376,20 @@ mod tests {
         let mut r = report(2, 10);
         r.changes.push(deleted("Openings", 7));
         let en = deleted_list(&r, Lang::En);
-        assert!(en.contains(" 2") && en.contains(" 1") && en.contains(", "), "{en}");
+        assert!(
+            en.contains(" 2") && en.contains(" 1") && en.contains(", "),
+            "{en}"
+        );
         assert!(!deleted_list(&r, Lang::Ru).is_empty());
     }
 
     #[test]
     fn tick_paints_headless() {
         let r = report(2, 100);
-        let mut th = ddc_ui::Theme::new(ddc_ui::theme::Mode::Light, ddc_ui::theme::Density::Comfortable);
+        let mut th = ddc_ui::Theme::new(
+            ddc_ui::theme::Mode::Light,
+            ddc_ui::theme::Density::Comfortable,
+        );
         let cx = egui::Context::default();
         let _ = cx.run(Default::default(), |c| {
             th.apply(c);

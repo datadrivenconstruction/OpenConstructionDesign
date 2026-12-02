@@ -62,7 +62,11 @@ pub fn ghost_style(kind: DiffKind, hot: bool, before_mode: bool) -> Option<Ghost
     Some(GhostStyle {
         line,
         width_px: BASE_PX + if hot { HOT_EXTRA_PX } else { 0.0 },
-        fill: if hot { (fill * HOT_FILL_GAIN).min(1.0) } else { fill },
+        fill: if hot {
+            (fill * HOT_FILL_GAIN).min(1.0)
+        } else {
+            fill
+        },
     })
 }
 
@@ -204,7 +208,11 @@ pub fn read_before(ctx: &egui::Context, has_preview: bool) -> bool {
 
 /// Chip at the viewport corner: the draft is a draft, or Before is held.
 pub fn chip(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, before: bool) {
-    let key = if before { "ai.ghost.before" } else { "ai.ghost.draft" };
+    let key = if before {
+        "ai.ghost.before"
+    } else {
+        "ai.ghost.draft"
+    };
     super::ui::kit::card(ui, th, |ui| {
         ui.label(
             egui::RichText::new(cat.t(key))
@@ -245,7 +253,11 @@ mod tests {
     fn ghost_fill_is_strong_enough_to_read_on_a_light_canvas() {
         let f = |k| ghost_style(k, false, false).unwrap().fill;
         assert!(f(DiffKind::Added) >= 0.4, "added {}", f(DiffKind::Added));
-        assert!(f(DiffKind::Changed) >= 0.35, "changed {}", f(DiffKind::Changed));
+        assert!(
+            f(DiffKind::Changed) >= 0.35,
+            "changed {}",
+            f(DiffKind::Changed)
+        );
         assert!(f(DiffKind::Deleted) >= 0.1 && f(DiffKind::Deleted) < 0.2);
         assert!(f(DiffKind::Added) > f(DiffKind::Changed));
     }
@@ -298,7 +310,9 @@ mod tests {
 
     #[test]
     fn caret_blinks_each_second_and_stays_on_when_calm() {
-        assert!(caret_visible(0.2, false) && !caret_visible(0.7, false) && caret_visible(1.2, false));
+        assert!(
+            caret_visible(0.2, false) && !caret_visible(0.7, false) && caret_visible(1.2, false)
+        );
         assert!(caret_visible(0.7, true));
     }
 
@@ -349,7 +363,10 @@ mod tests {
         let r = rect();
         assert_eq!(edge_arrow(r, r.center(), ARROW_INSET_PX), None);
         assert_eq!(edge_arrow(r, r.left_top(), ARROW_INSET_PX), None);
-        assert_eq!(edge_arrow(r, Pos2::new(f32::NAN, 0.0), ARROW_INSET_PX), None);
+        assert_eq!(
+            edge_arrow(r, Pos2::new(f32::NAN, 0.0), ARROW_INSET_PX),
+            None
+        );
     }
 
     #[test]
@@ -375,15 +392,39 @@ mod tests {
         let r = rect();
         let i = ARROW_INSET_PX;
         let corners = [
-            (Pos2::new(0.0, 0.0), Pos2::new(r.min.x + i, r.min.y + i), -1.0, -1.0),
-            (Pos2::new(900.0, 0.0), Pos2::new(r.max.x - i, r.min.y + i), 1.0, -1.0),
-            (Pos2::new(0.0, 900.0), Pos2::new(r.min.x + i, r.max.y - i), -1.0, 1.0),
-            (Pos2::new(900.0, 900.0), Pos2::new(r.max.x - i, r.max.y - i), 1.0, 1.0),
+            (
+                Pos2::new(0.0, 0.0),
+                Pos2::new(r.min.x + i, r.min.y + i),
+                -1.0,
+                -1.0,
+            ),
+            (
+                Pos2::new(900.0, 0.0),
+                Pos2::new(r.max.x - i, r.min.y + i),
+                1.0,
+                -1.0,
+            ),
+            (
+                Pos2::new(0.0, 900.0),
+                Pos2::new(r.min.x + i, r.max.y - i),
+                -1.0,
+                1.0,
+            ),
+            (
+                Pos2::new(900.0, 900.0),
+                Pos2::new(r.max.x - i, r.max.y - i),
+                1.0,
+                1.0,
+            ),
         ];
         for (pt, tip, sx, sy) in corners {
             let a = edge_arrow(r, pt, i).unwrap();
             assert_eq!(a.tip, tip);
-            assert!(a.dir.x * sx > 0.0 && a.dir.y * sy > 0.0, "{pt:?} {:?}", a.dir);
+            assert!(
+                a.dir.x * sx > 0.0 && a.dir.y * sy > 0.0,
+                "{pt:?} {:?}",
+                a.dir
+            );
             assert!((a.dir.length() - 1.0).abs() < 1e-4);
             assert!(r.contains(a.tip));
         }
@@ -399,10 +440,22 @@ mod tests {
             has_preview: true,
         };
         assert!(before_wanted(ok));
-        assert!(!before_wanted(HoldState { b_down: false, ..ok }));
-        assert!(!before_wanted(HoldState { no_modifiers: false, ..ok }));
-        assert!(!before_wanted(HoldState { canvas_owns: false, ..ok }));
-        assert!(!before_wanted(HoldState { has_preview: false, ..ok }));
+        assert!(!before_wanted(HoldState {
+            b_down: false,
+            ..ok
+        }));
+        assert!(!before_wanted(HoldState {
+            no_modifiers: false,
+            ..ok
+        }));
+        assert!(!before_wanted(HoldState {
+            canvas_owns: false,
+            ..ok
+        }));
+        assert!(!before_wanted(HoldState {
+            has_preview: false,
+            ..ok
+        }));
     }
 
     #[test]
@@ -421,7 +474,10 @@ mod tests {
     fn b_is_no_single_key_shortcut_and_is_held_back_from_sequences() {
         let reg = ddc_ui::Registry::builtin();
         assert!(reg.by_shortcut(Key::B, egui::Modifiers::NONE).is_none());
-        assert!(reg.all().iter().all(|c| !c.shortcuts.iter().any(|s| s == "B")));
+        assert!(reg
+            .all()
+            .iter()
+            .all(|c| !c.shortcuts.iter().any(|s| s == "B")));
         // B-mnemonics (BM, BR, ...) exist: with a draft shown, B is the Before key only
         assert!(holds_key(Key::B, true));
         assert!(!holds_key(Key::B, false));

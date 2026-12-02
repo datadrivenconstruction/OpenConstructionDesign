@@ -23,14 +23,27 @@ fn h(v: V2) -> V3 {
 /// Coping over a parapet from `a` to `b` (wall axis) at top `z`; `inside` is the plan side of
 /// the roof, where the top falls. Ends run on by half the wall so corners close.
 #[allow(clippy::too_many_arguments)]
-pub fn coping(d: &mut Detail, a: V2, b: V2, z: f64, wall_t: f64, overhang: f64, inside: V2, lod: Lod) {
+pub fn coping(
+    d: &mut Detail,
+    a: V2,
+    b: V2,
+    z: f64,
+    wall_t: f64,
+    overhang: f64,
+    inside: V2,
+    lod: Lod,
+) {
     let ab = b - a;
     let l = ab.len();
     if l < 1e-6 {
         return;
     }
     let dir = ab * (1.0 / l);
-    let n = if v2(-dir.y, dir.x).dot(inside) >= 0.0 { v2(-dir.y, dir.x) } else { v2(dir.y, -dir.x) };
+    let n = if v2(-dir.y, dir.x).dot(inside) >= 0.0 {
+        v2(-dir.y, dir.x)
+    } else {
+        v2(dir.y, -dir.x)
+    };
     let w = wall_t / 2.0 + overhang;
     // section in (s toward the roof, z): high on the outside, falling inward
     let sec: Vec<V2> = match lod {
@@ -60,7 +73,14 @@ pub fn coping(d: &mut Detail, a: V2, b: V2, z: f64, wall_t: f64, overhang: f64, 
     };
     let ext = wall_t / 2.0;
     let o = h(a - dir * ext) + Z * z;
-    prism(d.part(Mat::Stone), &sec, o, h(n), Z, h(dir) * (l + 2.0 * ext));
+    prism(
+        d.part(Mat::Stone),
+        &sec,
+        o,
+        h(n),
+        Z,
+        h(dir) * (l + 2.0 * ext),
+    );
 }
 
 /// Half-round gutter along an eave from `a` to `b` (its back edge), hung on the `out` side.
@@ -158,7 +178,14 @@ pub fn rain_head(d: &mut Detail, at: V2, out: V2, z: f64, lod: Lod) {
     let sec = if lod == Lod::Coarse {
         chamfered(-w / 2.0, -ht, w / 2.0, 0.0, 0.0)
     } else {
-        vec![v2(-0.05, -ht), v2(0.05, -ht), v2(w / 2.0, -ht * 0.4), v2(w / 2.0, 0.0), v2(-w / 2.0, 0.0), v2(-w / 2.0, -ht * 0.4)]
+        vec![
+            v2(-0.05, -ht),
+            v2(0.05, -ht),
+            v2(w / 2.0, -ht * 0.4),
+            v2(w / 2.0, 0.0),
+            v2(-w / 2.0, 0.0),
+            v2(-w / 2.0, -ht * 0.4),
+        ]
     };
     let base = h(at) + Z * z;
     prism(d.part(Mat::Metal), &sec, base, along, Z, o * dep);

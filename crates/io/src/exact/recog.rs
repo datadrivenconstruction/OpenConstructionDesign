@@ -31,7 +31,9 @@ pub enum Mapped {
 impl Mapped {
     pub fn volume(&self) -> Option<f64> {
         match self {
-            Mapped::Extrusion { form, .. } | Mapped::Revolve { form, .. } => gsolid::quantities(form).ok().map(|q| q.volume),
+            Mapped::Extrusion { form, .. } | Mapped::Revolve { form, .. } => {
+                gsolid::quantities(form).ok().map(|q| q.volume)
+            }
             Mapped::Polyhedron(m) => Some(m.volume().abs()),
             _ => None,
         }
@@ -65,7 +67,10 @@ pub fn recognize(b: &Body) -> Mapped {
     if let Some(m) = revolution(b, tol) {
         return m;
     }
-    if b.faces.iter().all(|f| matches!(f.surface, Surface::Plane(_))) {
+    if b.faces
+        .iter()
+        .all(|f| matches!(f.surface, Surface::Plane(_)))
+    {
         if let Some(m) = polyhedron(b, tol) {
             return Mapped::Polyhedron(m);
         }
@@ -115,7 +120,11 @@ fn pieces(b: &Body, e: u32, fwd: bool, o: V3, ex: V3, ey: V3, tol: f64) -> Optio
                 d.dot(ax.y()).atan2(d.dot(ax.x))
             };
             // travel along the curve direction from the start to the end vertex
-            let (from, to) = if ed.sense == fwd { (ang(pa), ang(pb)) } else { (ang(pb), ang(pa)) };
+            let (from, to) = if ed.sense == fwd {
+                (ang(pa), ang(pb))
+            } else {
+                (ang(pb), ang(pa))
+            };
             let sweep = (to - from).rem_euclid(TAU);
             let sweep = if sweep <= 1e-12 { TAU } else { sweep };
             Some(vec![(to2(pa), sign * (sweep / 4.0).tan())])
@@ -125,7 +134,10 @@ fn pieces(b: &Body, e: u32, fwd: bool, o: V3, ex: V3, ey: V3, tol: f64) -> Optio
 }
 
 fn ring_of(b: &Body, lp: &[(u32, bool)], o: V3, ex: V3, ey: V3, tol: f64) -> Option<BulgeRing> {
-    let mut r = BulgeRing { pts: vec![], bulges: vec![] };
+    let mut r = BulgeRing {
+        pts: vec![],
+        bulges: vec![],
+    };
     for &(e, fwd) in lp {
         for (p, bg) in pieces(b, e, fwd, o, ex, ey, tol)? {
             r.pts.push(p);
@@ -140,13 +152,22 @@ fn section(mut rings: Vec<BulgeRing>) -> Option<Section> {
     if rings.is_empty() {
         return None;
     }
-    let k = (0..rings.len()).max_by(|&i, &j| rings[i].area().abs().total_cmp(&rings[j].area().abs()))?;
+    let k = (0..rings.len())
+        .max_by(|&i, &j| rings[i].area().abs().total_cmp(&rings[j].area().abs()))?;
     let outer = rings.swap_remove(k);
-    Some(Section { outer, holes: rings })
+    Some(Section {
+        outer,
+        holes: rings,
+    })
 }
 
 fn frame(o: V3, x: V3, y: V3) -> Frame {
-    Frame { o, x, y, z: x.cross(y) }
+    Frame {
+        o,
+        x,
+        y,
+        z: x.cross(y),
+    }
 }
 
 fn extrusion(b: &Body, tol: f64) -> Option<Mapped> {
@@ -187,13 +208,19 @@ fn extrusion(b: &Body, tol: f64) -> Option<Mapped> {
             let on = |p: V3, a: &Ax3| ((p - a.o).dot(n)).abs() <= tol;
             let edges_ok = b.edges.iter().all(|e| {
                 let (p, q) = (b.verts[e.v[0] as usize], b.verts[e.v[1] as usize]);
-                (on(p, ba) && on(q, ba)) || (on(p, ta) && on(q, ta)) || (matches!(e.curve, Curve::Line) && par(q - p, n))
+                (on(p, ba) && on(q, ba))
+                    || (on(p, ta) && on(q, ta))
+                    || (matches!(e.curve, Curve::Line) && par(q - p, n))
             });
             if !edges_ok || b.faces[bi].loops.len() != b.faces[ti].loops.len() {
                 continue;
             }
             let x = ba.x - n * ba.x.dot(n);
-            let x = if x.len() > 1e-9 { x.normalized() } else { perp(n) };
+            let x = if x.len() > 1e-9 {
+                x.normalized()
+            } else {
+                perp(n)
+            };
             let y = n.cross(x);
             let rings = b.faces[bi]
                 .loops
@@ -218,9 +245,10 @@ fn extrusion(b: &Body, tol: f64) -> Option<Mapped> {
 /// Axis of a face of revolution.
 fn face_axis(s: &Surface) -> Option<(V3, V3)> {
     match s {
-        Surface::Cylinder { ax, .. } | Surface::Cone { ax, .. } | Surface::Torus { ax, .. } | Surface::Sphere { ax, .. } => {
-            Some((ax.o, ax.z))
-        }
+        Surface::Cylinder { ax, .. }
+        | Surface::Cone { ax, .. }
+        | Surface::Torus { ax, .. }
+        | Surface::Sphere { ax, .. } => Some((ax.o, ax.z)),
         _ => None,
     }
 }
@@ -239,7 +267,9 @@ fn revolution(b: &Body, tol: f64) -> Option<Mapped> {
     let mut meridian = vec![];
     for (i, f) in b.faces.iter().enumerate() {
         let ok = match &f.surface {
-            Surface::Cylinder { ax, .. } | Surface::Cone { ax, .. } | Surface::Torus { ax, .. } => par(ax.z, ad) && on_axis(ax.o),
+            Surface::Cylinder { ax, .. } | Surface::Cone { ax, .. } | Surface::Torus { ax, .. } => {
+                par(ax.z, ad) && on_axis(ax.o)
+            }
             Surface::Sphere { ax, .. } => on_axis(ax.o),
             Surface::Plane(a) if par(a.z, ad) => true,
             Surface::Plane(a) if a.z.dot(ad).abs() <= 1e-9 && ((o - a.o).dot(a.z)).abs() <= tol => {
@@ -253,9 +283,10 @@ fn revolution(b: &Body, tol: f64) -> Option<Mapped> {
         }
     }
     let x_hint = b.faces.iter().find_map(|f| match &f.surface {
-        Surface::Cylinder { ax, .. } | Surface::Cone { ax, .. } | Surface::Torus { ax, .. } | Surface::Sphere { ax, .. } => {
-            Some(ax.x)
-        }
+        Surface::Cylinder { ax, .. }
+        | Surface::Cone { ax, .. }
+        | Surface::Torus { ax, .. }
+        | Surface::Sphere { ax, .. } => Some(ax.x),
         _ => None,
     })?;
     match meridian.len() {
@@ -325,7 +356,9 @@ fn full_turn(b: &Body, o: V3, ad: V3, x_hint: V3, tol: f64) -> Option<Mapped> {
                 for l in &f.loops {
                     let [(e, _)] = l.as_slice() else { return None };
                     let ed = &b.edges[*e as usize];
-                    let Curve::Circle { ax, r } = &ed.curve else { return None };
+                    let Curve::Circle { ax, r } = &ed.curve else {
+                        return None;
+                    };
                     if ed.v[0] != ed.v[1] || !par(ax.z, ad) {
                         return None;
                     }
@@ -372,7 +405,11 @@ fn full_turn(b: &Body, o: V3, ad: V3, x_hint: V3, tol: f64) -> Option<Mapped> {
                         };
                         let a0 = ang(pa);
                         let sweep = (ang(pb) - a0).rem_euclid(TAU);
-                        let sweep = if ed.v[0] == ed.v[1] || sweep <= 1e-12 { TAU } else { sweep };
+                        let sweep = if ed.v[0] == ed.v[1] || sweep <= 1e-12 {
+                            TAU
+                        } else {
+                            sweep
+                        };
                         let sgn = if ed.sense { 1.0 } else { -1.0 };
                         let sweep = if ed.sense { sweep } else { TAU - sweep % TAU };
                         let at = |f: f64| {
@@ -407,7 +444,11 @@ fn full_turn(b: &Body, o: V3, ad: V3, x_hint: V3, tol: f64) -> Option<Mapped> {
     }
     let rings = chain(segs, tol)?;
     let x0 = x_hint - ad * x_hint.dot(ad);
-    let x0 = if x0.len() > 1e-9 { x0.normalized() } else { perp(ad) };
+    let x0 = if x0.len() > 1e-9 {
+        x0.normalized()
+    } else {
+        perp(ad)
+    };
     let form = Form::Revolve {
         profile: section(rings)?,
         axis_o: v2(0.0, 0.0),
@@ -433,7 +474,10 @@ fn chain(mut left: Vec<Seg>, tol: f64) -> Option<Vec<BulgeRing>> {
             if ring.len() >= 2 && (end - start).len() <= tol {
                 break;
             }
-            if let Some(k) = left.iter().position(|s| (s.a - end).len() <= tol || (s.b - end).len() <= tol) {
+            if let Some(k) = left
+                .iter()
+                .position(|s| (s.a - end).len() <= tol || (s.b - end).len() <= tol)
+            {
                 let s = left.swap_remove(k);
                 ring.push(if (s.a - end).len() <= tol {
                     s
@@ -444,7 +488,10 @@ fn chain(mut left: Vec<Seg>, tol: f64) -> Option<Vec<BulgeRing>> {
                         bulge: -s.bulge,
                     }
                 });
-            } else if let Some(k) = left.iter().position(|s| (s.a - start).len() <= tol || (s.b - start).len() <= tol) {
+            } else if let Some(k) = left
+                .iter()
+                .position(|s| (s.a - start).len() <= tol || (s.b - start).len() <= tol)
+            {
                 // grow the chain backwards
                 let s = left.swap_remove(k);
                 ring.insert(
@@ -486,7 +533,9 @@ fn polyhedron(b: &Body, tol: f64) -> Option<Mesh> {
         face_of: vec![],
     };
     for (fi, f) in b.faces.iter().enumerate() {
-        let Surface::Plane(a) = &f.surface else { return None };
+        let Surface::Plane(a) = &f.surface else {
+            return None;
+        };
         let n = outward(&f.surface, f.sense)?;
         let (x, y) = (a.x, n.cross(a.x));
         let mut rings: Vec<Vec<V2>> = vec![];
@@ -510,8 +559,14 @@ fn polyhedron(b: &Body, tol: f64) -> Option<Mesh> {
             rings.push(r);
             pts3.push(p3);
         }
-        let area = |r: &[V2]| (0..r.len()).map(|i| r[i].cross(r[(i + 1) % r.len()])).sum::<f64>() / 2.0;
-        let k = (0..rings.len()).max_by(|&i, &j| area(&rings[i]).abs().total_cmp(&area(&rings[j]).abs()))?;
+        let area = |r: &[V2]| {
+            (0..r.len())
+                .map(|i| r[i].cross(r[(i + 1) % r.len()]))
+                .sum::<f64>()
+                / 2.0
+        };
+        let k = (0..rings.len())
+            .max_by(|&i, &j| area(&rings[i]).abs().total_cmp(&area(&rings[j]).abs()))?;
         let mut order: Vec<usize> = vec![k];
         order.extend((0..rings.len()).filter(|&i| i != k));
         let mut flat = vec![];

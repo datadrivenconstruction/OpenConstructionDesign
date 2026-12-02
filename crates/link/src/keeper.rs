@@ -54,12 +54,21 @@ impl Keeper {
             .name("ddc-link-heartbeat".into())
             .spawn(move || run(&s, &c, &p, every))
             .ok();
-        Keeper { shared, thread, client, project_id: project_id.to_string() }
+        Keeper {
+            shared,
+            thread,
+            client,
+            project_id: project_id.to_string(),
+        }
     }
 
     /// The lock as last seen, and the last transient error (network), if any.
     pub fn state(&self) -> (LockState, Option<String>) {
-        self.shared.state.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.shared
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     pub fn is_mine(&self) -> bool {
@@ -106,14 +115,24 @@ fn run(s: &Shared, client: &Client, project_id: &str, every: Duration) {
     loop {
         {
             let stop = s.stop.lock().unwrap_or_else(|e| e.into_inner());
-            let (stop, _) = s.wake.wait_timeout_while(stop, every, |st| !*st).unwrap_or_else(|e| e.into_inner());
+            let (stop, _) = s
+                .wake
+                .wait_timeout_while(stop, every, |st| !*st)
+                .unwrap_or_else(|e| e.into_inner());
             if *stop {
                 return;
             }
         }
         let next = match client.heartbeat(project_id) {
-            Ok(l) if l.mine => (LockState::Mine { expires_at: l.expires_at }, None),
-            Ok(_) | Err(LinkError::LockLost) | Err(LinkError::LockHeld { .. }) => (LockState::Lost, None),
+            Ok(l) if l.mine => (
+                LockState::Mine {
+                    expires_at: l.expires_at,
+                },
+                None,
+            ),
+            Ok(_) | Err(LinkError::LockLost) | Err(LinkError::LockHeld { .. }) => {
+                (LockState::Lost, None)
+            }
             Err(LinkError::Unsupported { supported }) => (LockState::Stopped { supported }, None),
             Err(LinkError::Unauthorized) => (LockState::Unauthorized, None),
             // Transient: the ERP keeps the lock 600 s, the next beat may get through.

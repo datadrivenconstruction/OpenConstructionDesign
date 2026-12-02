@@ -598,7 +598,8 @@ fn show(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
         .show(ctx, |ui| {
             let tabs = [tr("mesh_tools.tab.convert"), tr("mesh_tools.tab.edit")];
             let tab_names: Vec<&str> = tabs.iter().map(String::as_str).collect();
-            if let Some(i) = widgets::segmented(ui, th, &tab_names, usize::from(st.tab == Tab::Edit))
+            if let Some(i) =
+                widgets::segmented(ui, th, &tab_names, usize::from(st.tab == Tab::Edit))
             {
                 st.tab = if i == 1 { Tab::Edit } else { Tab::Convert };
             }
@@ -620,8 +621,9 @@ fn show(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                     st.category = next;
                     refilter = true;
                 }
-                refilter |= widgets::checkbox(ui, th, &mut st.this_level, &tr("mesh_tools.this_level"))
-                    .changed();
+                refilter |=
+                    widgets::checkbox(ui, th, &mut st.this_level, &tr("mesh_tools.this_level"))
+                        .changed();
                 if st.total > st.rows.len() {
                     ui.label(
                         RichText::new(
@@ -751,7 +753,10 @@ fn row_cell(r: &Row, col: usize, tr: &dyn Fn(&str) -> String) -> Cell {
         ),
         _ => {
             let notes: Vec<String> = r.cand().map_or_else(Vec::new, |c| {
-                c.notes.iter().map(|n| tr(&format!("mesh_tools.note.{n}"))).collect()
+                c.notes
+                    .iter()
+                    .map(|n| tr(&format!("mesh_tools.note.{n}")))
+                    .collect()
             });
             Cell::muted(notes.join(", "))
         }
@@ -822,7 +827,10 @@ fn rows_table(ui: &mut egui::Ui, th: &Theme, tr: &dyn Fn(&str) -> String, st: &m
     let sec = th.c("text.secondary");
     ui.label(RichText::new(tr("mesh_recognize.row_hint")).color(sec));
     // the kind of the focused row: several fits can describe one mesh
-    let Some(r) = st.focus.and_then(|f| st.rows.iter_mut().find(|r| r.id == f)) else {
+    let Some(r) = st
+        .focus
+        .and_then(|f| st.rows.iter_mut().find(|r| r.id == f))
+    else {
         return;
     };
     let Some(labels) = r.cands.as_ref().filter(|c| c.len() > 1).map(|c| {
@@ -834,7 +842,9 @@ fn rows_table(ui: &mut egui::Ui, th: &Theme, tr: &dyn Fn(&str) -> String, st: &m
     };
     let names: Vec<&str> = labels.iter().map(String::as_str).collect();
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tr("mesh_recognize.kind_for").replace("{name}", &r.name)).color(sec));
+        ui.label(
+            RichText::new(tr("mesh_recognize.kind_for").replace("{name}", &r.name)).color(sec),
+        );
         widgets::dropdown(ui, th, ("g4-kind", r.id), &mut r.pick, &names, None);
     });
 }
@@ -859,7 +869,11 @@ fn source_choice(
     let (head, src) = plan_lines(tr, &plan, st.keep_source);
     ui.label(RichText::new(head).color(sec));
     if !src.is_empty() {
-        let col = if plan.remove > 0 { th.sem().danger } else { sec };
+        let col = if plan.remove > 0 {
+            th.sem().danger
+        } else {
+            sec
+        };
         ui.label(RichText::new(src).color(col));
     }
 }
@@ -946,8 +960,16 @@ fn edit_panel(
 ) {
     let m = tr("mesh_tools.unit.m");
     let apply = tr("mesh_tools.apply");
-    let (l_move, l_rot, l_scale) = (tr("mesh_tools.move"), tr("mesh_tools.rotate"), tr("mesh_tools.scale"));
-    let (l_cut, l_faces, l_weld) = (tr("mesh_tools.cut_at"), tr("mesh_tools.delete_faces"), tr("mesh_tools.weld"));
+    let (l_move, l_rot, l_scale) = (
+        tr("mesh_tools.move"),
+        tr("mesh_tools.rotate"),
+        tr("mesh_tools.scale"),
+    );
+    let (l_cut, l_faces, l_weld) = (
+        tr("mesh_tools.cut_at"),
+        tr("mesh_tools.delete_faces"),
+        tr("mesh_tools.weld"),
+    );
     kit::labeled_row_id(ui, &l_move, |ui, id| {
         num_field(ui, th, nf, "g4-dx", &mut st.dx, &m, 3, (id, &l_move));
         num_field(ui, th, nf, "g4-dy", &mut st.dy, &m, 3, (id, &l_move));
@@ -957,7 +979,16 @@ fn edit_panel(
         }
     });
     kit::labeled_row_id(ui, &l_rot, |ui, id| {
-        num_field(ui, th, nf, "g4-angle", &mut st.angle, "\u{b0}", 1, (id, &l_rot));
+        num_field(
+            ui,
+            th,
+            nf,
+            "g4-angle",
+            &mut st.angle,
+            "\u{b0}",
+            1,
+            (id, &l_rot),
+        );
         if op_button(ui, th, &apply) {
             *act = Some(Act::Rotate);
         }
@@ -1046,8 +1077,12 @@ fn edit_panel(
         Column::number(&heads[1], space::XXXL + space::LG).sortable(false),
         Column::number(&heads[2], space::XXXL + space::XL).sortable(false),
         Column::number(&heads[3], space::XXXL + space::XL).sortable(false),
-        Column::text(&heads[4]).fixed(space::XXXL + space::LG).sortable(false),
-        Column::text(&heads[5]).fixed(space::XXXL + space::LG).sortable(false),
+        Column::text(&heads[4])
+            .fixed(space::XXXL + space::LG)
+            .sortable(false),
+        Column::text(&heads[5])
+            .fixed(space::XXXL + space::LG)
+            .sortable(false),
     ];
     let mut sort: Option<Sort> = None;
     let stats = &st.stats;
@@ -1362,7 +1397,10 @@ mod tests {
         let c = Catalog::new(Lang::En);
         for lang in [Lang::En, Lang::Ru] {
             let tr = |k: &str| c.t_in(lang, k);
-            for k in KEYS.iter().chain(["mesh_recognize.stay", "mesh_recognize.removed"].iter()) {
+            for k in KEYS
+                .iter()
+                .chain(["mesh_recognize.stay", "mesh_recognize.removed"].iter())
+            {
                 assert_ne!(tr(k), *k, "{k} missing in {lang:?}");
             }
             assert!(convert_label(&tr, 3, true).contains('3'));
@@ -1378,7 +1416,10 @@ mod tests {
         let en = |k: &str| c.t_in(Lang::En, k);
         let ru = |k: &str| c.t_in(Lang::Ru, k);
         assert_ne!(convert_label(&en, 1, false), convert_label(&ru, 1, false));
-        for k in KEYS.iter().chain(["mesh_recognize.stay", "mesh_recognize.removed"].iter()) {
+        for k in KEYS
+            .iter()
+            .chain(["mesh_recognize.stay", "mesh_recognize.removed"].iter())
+        {
             assert_ne!(en(k), ru(k), "{k} not translated");
         }
     }

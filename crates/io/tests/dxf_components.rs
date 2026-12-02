@@ -51,7 +51,13 @@ fn fx() -> Fx {
         value: Some(PVal::Text("Pr_40_50_12".into())),
     }])
     .unwrap();
-    Fx { m, level, t1, t2, wc }
+    Fx {
+        m,
+        level,
+        t1,
+        t2,
+        wc,
+    }
 }
 
 fn inserts(doc: &DxfDocument) -> Vec<&ddc_io::dxf::Insert> {
@@ -65,7 +71,11 @@ fn inserts(doc: &DxfDocument) -> Vec<&ddc_io::dxf::Insert> {
 }
 
 fn attr<'a>(i: &'a ddc_io::dxf::Insert, tag: &str) -> &'a str {
-    &i.attribs.iter().find(|a| a.tag == tag).unwrap_or_else(|| panic!("no {tag}")).value
+    &i.attribs
+        .iter()
+        .find(|a| a.tag == tag)
+        .unwrap_or_else(|| panic!("no {tag}"))
+        .value
 }
 
 #[test]
@@ -75,22 +85,52 @@ fn blocks_per_type_inserts_per_instance_round_trip() {
     let rep = append_components(&mut doc, &f.m).unwrap();
     assert_eq!((rep.blocks, rep.inserts), (2, 3));
     let back = read_str(&write_string(&doc)).unwrap();
-    assert_eq!(back.blocks.iter().filter(|b| b.name.contains(" - ")).count(), 2);
-    let table = back.blocks.iter().find(|b| b.name == "Table - 1600x800").unwrap();
+    assert_eq!(
+        back.blocks
+            .iter()
+            .filter(|b| b.name.contains(" - "))
+            .count(),
+        2
+    );
+    let table = back
+        .blocks
+        .iter()
+        .find(|b| b.name == "Table - 1600x800")
+        .unwrap();
     assert!(!table.entities.is_empty());
     let tags: Vec<&str> = table.attdefs.iter().map(|a| a.tag.as_str()).collect();
-    for t in ["ID", "FAMILY", "TYPE", "CATEGORY", "IFC_CLASS", "IFC_TYPE", "WIDTH", "SEATS", "CLASS_UNICLASS"] {
+    for t in [
+        "ID",
+        "FAMILY",
+        "TYPE",
+        "CATEGORY",
+        "IFC_CLASS",
+        "IFC_TYPE",
+        "WIDTH",
+        "SEATS",
+        "CLASS_UNICLASS",
+    ] {
         assert!(tags.contains(&t), "{t} in {tags:?}");
     }
-    assert!(table.attdefs.iter().all(|a| a.flags & 1 == 1), "attributes are hidden");
+    assert!(
+        table.attdefs.iter().all(|a| a.flags & 1 == 1),
+        "attributes are hidden"
+    );
     let ins = inserts(&back);
     assert_eq!(ins.len(), 3);
-    let by = |id: i64| *ins.iter().find(|i| attr(i, "ID") == id.to_string()).unwrap();
+    let by = |id: i64| {
+        *ins.iter()
+            .find(|i| attr(i, "ID") == id.to_string())
+            .unwrap()
+    };
     let a = by(f.t1);
     assert_eq!(a.block, "Table - 1600x800");
     assert_eq!(a.common.layer, category_layer("furniture"));
     assert_eq!((attr(a, "FAMILY"), attr(a, "TYPE")), ("Table", "1600x800"));
-    assert_eq!((attr(a, "IFC_CLASS"), attr(a, "IFC_TYPE")), ("IfcFurniture", "TABLE"));
+    assert_eq!(
+        (attr(a, "IFC_CLASS"), attr(a, "IFC_TYPE")),
+        ("IfcFurniture", "TABLE")
+    );
     assert_eq!((attr(a, "WIDTH"), attr(a, "SEATS")), ("1.6", "4"));
     assert_eq!(attr(a, "WOOD"), "Oak");
     assert_eq!(attr(a, "CLASS_UNICLASS"), "Pr_40_50_12");
@@ -147,11 +187,17 @@ fn key(a: [f64; 3], b: [f64; 3]) -> [i64; 4] {
 fn drawing_units_scale_and_names_never_clash() {
     let f = fx();
     let mut doc = DxfDocument::default();
-    doc.header.push(HeaderVar { name: "$INSUNITS".into(), values: vec![Pair::new(70, "4")] });
+    doc.header.push(HeaderVar {
+        name: "$INSUNITS".into(),
+        values: vec![Pair::new(70, "4")],
+    });
     doc.blocks.push(ddc_io::dxf::Block::new("Table - 1600x800"));
     append_components(&mut doc, &f.m).unwrap();
     let ins = inserts(&doc);
-    let a = ins.iter().find(|i| attr(i, "ID") == f.t1.to_string()).unwrap();
+    let a = ins
+        .iter()
+        .find(|i| attr(i, "ID") == f.t1.to_string())
+        .unwrap();
     assert_eq!(a.block, "Table - 1600x800~2");
     assert!((a.pos[0] - 1000.0).abs() < 1e-6 && (a.pos[1] - 1000.0).abs() < 1e-6);
     assert_eq!(attr_tag("Leg H/2"), "LEG_H_2");
@@ -183,6 +229,9 @@ fn instance_values_that_change_the_symbol_get_their_own_block() {
     assert_eq!((rep.blocks, rep.inserts), (2, 3));
     let names: Vec<&str> = doc.blocks.iter().map(|b| b.name.as_str()).collect();
     assert_eq!(names, ["Stool - Std", "Stool - Std v2"]);
-    let big = inserts(&doc).into_iter().find(|i| attr(i, "SIZE") == "0.6").unwrap();
+    let big = inserts(&doc)
+        .into_iter()
+        .find(|i| attr(i, "SIZE") == "0.6")
+        .unwrap();
     assert_eq!(big.block, "Stool - Std v2");
 }

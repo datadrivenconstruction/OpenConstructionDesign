@@ -19,7 +19,16 @@ fn floor_blocks(p: &GProject) -> BTreeMap<String, u32> {
     let n = p.storeys.len();
     p.blocks()
         .enumerate()
-        .map(|(i, (k, _))| (if i < n { format!("s{i}") } else { format!("b{}", i - n) }, k))
+        .map(|(i, (k, _))| {
+            (
+                if i < n {
+                    format!("s{i}")
+                } else {
+                    format!("b{}", i - n)
+                },
+                k,
+            )
+        })
         .collect()
 }
 
@@ -39,33 +48,63 @@ fn a_storey_on_top_keeps_every_block_of_the_floors_and_basements_below() {
         let v = json!({"typology": "office", "floors": floors, "basements": basements});
         let (old, new) = add_one(&v);
         for (f, b) in &old {
-            assert_eq!(new.get(f), Some(b), "{floors}+{basements}: {f} moved from block {b}");
+            assert_eq!(
+                new.get(f),
+                Some(b),
+                "{floors}+{basements}: {f} moved from block {b}"
+            );
         }
         let top = &format!("s{floors}");
         let held: BTreeSet<u32> = old.values().copied().collect();
-        assert!(!held.contains(&new[top]), "{floors}+{basements}: the new storey reuses block {}", new[top]);
-        eprintln!("add storey {floors}+{basements}: {} floors kept, new block {}", old.len(), new[top]);
+        assert!(
+            !held.contains(&new[top]),
+            "{floors}+{basements}: the new storey reuses block {}",
+            new[top]
+        );
+        eprintln!(
+            "add storey {floors}+{basements}: {} floors kept, new block {}",
+            old.len(),
+            new[top]
+        );
     }
 }
 
 #[test]
 fn storey_and_basement_blocks_never_meet_and_name_their_floor() {
     for basements in 0..=3usize {
-        for floors in [1usize, 36, 37, 38, 39, 40, 41, 120, slots::MAX_STOREYS as usize - basements] {
+        for floors in [
+            1usize,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            120,
+            slots::MAX_STOREYS as usize - basements,
+        ] {
             let mut seen = BTreeSet::new();
             for k in 0..floors {
                 let blk = slots::storey_block(k, basements);
-                assert!(blk < slots::MAX_STOREYS && seen.insert(blk), "{floors}+{basements}: storey {k}");
+                assert!(
+                    blk < slots::MAX_STOREYS && seen.insert(blk),
+                    "{floors}+{basements}: storey {k}"
+                );
                 assert_eq!(slots::floor_of(blk, basements), Some(Floor::Storey(k)));
             }
             for b in 0..basements {
                 let blk = slots::basement_block(b);
-                assert!(seen.insert(blk), "{floors}+{basements}: basement {b} meets a storey");
+                assert!(
+                    seen.insert(blk),
+                    "{floors}+{basements}: basement {b} meets a storey"
+                );
                 assert_eq!(slots::floor_of(blk, basements), Some(Floor::Basement(b)));
             }
         }
     }
     // the roof slot is not in any storey's block
     let roof = slots::ROOF;
-    assert!((0..slots::MAX_STOREYS).all(|k| !(slots::block_base(k)..slots::block_base(k) + slots::PER_STOREY).contains(&roof)));
+    assert!((0..slots::MAX_STOREYS).all(|k| !(slots::block_base(k)
+        ..slots::block_base(k) + slots::PER_STOREY)
+        .contains(&roof)));
 }

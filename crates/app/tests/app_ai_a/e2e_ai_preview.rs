@@ -109,6 +109,10 @@ fn showing_the_draft_and_before_never_changes_the_model() {
         assert!(!before || meshes.is_empty());
     }
     preview::publish(None, false);
-    assert_eq!(live_hash(&ed.model), hash, "preview and Before are draft only");
+    assert_eq!(
+        live_hash(&ed.model),
+        hash,
+        "preview and Before are draft only"
+    );
     assert_eq!(ed.revision, revision);
 }

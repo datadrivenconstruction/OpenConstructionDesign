@@ -10,18 +10,29 @@ fn f(x: f64, y: f64) -> f64 {
 
 /// Exact quadratic sections of `f`: along x at height y (x = 2t), along y at x (y = 2s).
 fn along_x(y: f64) -> Curve {
-    let pts = vec![v3(0.0, y, f(0.0, y)), v3(1.0, y, f(0.0, y) + y), v3(2.0, y, f(2.0, y))];
+    let pts = vec![
+        v3(0.0, y, f(0.0, y)),
+        v3(1.0, y, f(0.0, y) + y),
+        v3(2.0, y, f(2.0, y)),
+    ];
     Curve::bspline(2, vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0], pts).unwrap()
 }
 
 fn along_y(x: f64) -> Curve {
-    let pts = vec![v3(x, 0.0, x * x), v3(x, 1.0, x * x + x), v3(x, 2.0, f(x, 2.0))];
+    let pts = vec![
+        v3(x, 0.0, x * x),
+        v3(x, 1.0, x * x + x),
+        v3(x, 2.0, f(x, 2.0)),
+    ];
     Curve::bspline(2, vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0], pts).unwrap()
 }
 
 fn grid() -> (Vec<Curve>, Vec<Curve>) {
     let k = [0.0, 1.0, 2.0];
-    (k.iter().map(|&y| along_x(y)).collect(), k.iter().map(|&x| along_y(x)).collect())
+    (
+        k.iter().map(|&y| along_x(y)).collect(),
+        k.iter().map(|&x| along_y(x)).collect(),
+    )
 }
 
 #[test]
@@ -49,8 +60,17 @@ fn network_refuses_curves_that_miss_or_run_out_of_order() {
     }
     let (us, mut vs) = grid();
     vs.reverse();
-    assert_eq!(network(&us, &vs, 3, 1e-3), Err(NetworkError::Order { family: 'u', curve: 0 }));
-    assert_eq!(network(&us[..1], &vs, 3, 1e-3), Err(NetworkError::TooFewCurves));
+    assert_eq!(
+        network(&us, &vs, 3, 1e-3),
+        Err(NetworkError::Order {
+            family: 'u',
+            curve: 0
+        })
+    );
+    assert_eq!(
+        network(&us[..1], &vs, 3, 1e-3),
+        Err(NetworkError::TooFewCurves)
+    );
 }
 
 /// Dome sections through a 5 x 5 grid, each curve interpolated through its own points
@@ -60,13 +80,22 @@ fn dome() -> (Vec<Curve>, Vec<Curve>, Vec<V3>) {
     let k = [-4.0, -2.5, 0.0, 1.5, 4.0];
     let us = k
         .iter()
-        .map(|&y| Curve::interpolate(&k.iter().map(|&x| v3(x, y, h(x, y))).collect::<Vec<_>>(), 3).unwrap())
+        .map(|&y| {
+            Curve::interpolate(&k.iter().map(|&x| v3(x, y, h(x, y))).collect::<Vec<_>>(), 3)
+                .unwrap()
+        })
         .collect();
     let vs = k
         .iter()
-        .map(|&x| Curve::interpolate(&k.iter().map(|&y| v3(x, y, h(x, y))).collect::<Vec<_>>(), 3).unwrap())
+        .map(|&x| {
+            Curve::interpolate(&k.iter().map(|&y| v3(x, y, h(x, y))).collect::<Vec<_>>(), 3)
+                .unwrap()
+        })
         .collect();
-    let pts = k.iter().flat_map(|&x| k.iter().map(move |&y| v3(x, y, h(x, y)))).collect();
+    let pts = k
+        .iter()
+        .flat_map(|&x| k.iter().map(move |&y| v3(x, y, h(x, y))))
+        .collect();
     (us, vs, pts)
 }
 
@@ -93,7 +122,15 @@ fn rebuild_keeps_a_patch_its_new_net_can_hold() {
     let k = vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
     let s = Surface::new(2, 2, k.clone(), k, 3, 3, ctrl, vec![1.0; 9]).unwrap();
     let r = rebuild(&s, 5, 6, 3, 3).unwrap();
-    assert_eq!((r.surface.nu(), r.surface.nv(), r.surface.deg_u(), r.surface.deg_v()), (5, 6, 3, 3));
+    assert_eq!(
+        (
+            r.surface.nu(),
+            r.surface.nv(),
+            r.surface.deg_u(),
+            r.surface.deg_v()
+        ),
+        (5, 6, 3, 3)
+    );
     assert!(r.deviation < 1e-10, "{}", r.deviation);
     // a coarser net of the dome loses shape and says by how much
     let (us, vs, _) = dome();

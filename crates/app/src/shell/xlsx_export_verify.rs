@@ -96,7 +96,10 @@ impl Drop for Handle {
 fn handle(model: &ddc_model::Model) -> Result<Handle, String> {
     if let Some(db) = model.db_path() {
         let model = ddc_model::Model::open_copy(&db).map_err(|e| e.to_string())?;
-        return Ok(Handle { model: Some(model), temp: None });
+        return Ok(Handle {
+            model: Some(model),
+            temp: None,
+        });
     }
     static N: AtomicU32 = AtomicU32::new(0);
     let tmp = std::env::temp_dir().join(format!(
@@ -105,7 +108,10 @@ fn handle(model: &ddc_model::Model) -> Result<Handle, String> {
         N.fetch_add(1, Ordering::Relaxed)
     ));
     // from here on the guard removes the copy, also when it cannot be opened
-    let mut h = Handle { model: None, temp: Some(tmp.clone()) };
+    let mut h = Handle {
+        model: None,
+        temp: Some(tmp.clone()),
+    };
     model.backup_to(&tmp).map_err(|e| e.to_string())?;
     h.model = Some(ddc_model::Model::open_copy(&tmp.to_string_lossy()).map_err(|e| e.to_string())?);
     Ok(h)
@@ -124,8 +130,15 @@ fn dry(
     dest: &Path,
     hook: Option<xlsx::Hook>,
 ) -> Result<xlsx::Report, String> {
-    let o = xlsx::ImportOptions { apply: false, delete_missing: false, new_params: false };
-    let take = xlsx::Take { made: super::xlsx_links::load(model, dest), ..Default::default() };
+    let o = xlsx::ImportOptions {
+        apply: false,
+        delete_missing: false,
+        new_params: false,
+    };
+    let take = xlsx::Take {
+        made: super::xlsx_links::load(model, dest),
+        ..Default::default()
+    };
     let fams = crate::elem::sheets::families();
     let dec = xlsx::KeyDecisions::default();
     xlsx::import_xlsx_families_hooked(model, part, o, &fams, &take, &dec, hook)
@@ -212,7 +225,10 @@ pub fn check_hooked(
         Ok(list) if list.is_empty() => return Ok(()),
         Ok(list) => {
             let total = list.len();
-            Fault::Differs { first: list.into_iter().next().expect("not empty"), total }
+            Fault::Differs {
+                first: list.into_iter().next().expect("not empty"),
+                total,
+            }
         }
         Err(e) if e == ddc_io::job::CANCELLED => return Err(Fault::Cancelled),
         Err(e) => Fault::Unreadable(e),
@@ -221,7 +237,11 @@ pub fn check_hooked(
         Fault::Differs { total, .. } => *total,
         Fault::Unreadable(_) | Fault::Cancelled => 0,
     };
-    eprintln!("xlsx export: {} ({total} differences); {} kept", fault.text(), dest.display());
+    eprintln!(
+        "xlsx export: {} ({total} differences); {} kept",
+        fault.text(),
+        dest.display()
+    );
     Err(fault)
 }
 

@@ -77,7 +77,12 @@ pub fn build(t: &WindowType, p: &Placement, lod: Lod, r: &DetailRules) -> Detail
         Lod::Coarse => vec![v2(0.0, y0), v2(f, y0), v2(f, y1), v2(0.0, y1)],
         _ => {
             let ch = if lod == Lod::Fine { 0.004 } else { 0.0 };
-            let mut p = vec![v2(0.0, y0), v2(f + st, y0), v2(f + st, y0 + sd), v2(f, y0 + sd)];
+            let mut p = vec![
+                v2(0.0, y0),
+                v2(f + st, y0),
+                v2(f + st, y0 + sd),
+                v2(f, y0 + sd),
+            ];
             if ch > 0.0 {
                 p.extend([v2(f, y1 - ch), v2(f - ch, y1)]);
             } else {
@@ -111,7 +116,12 @@ pub fn build(t: &WindowType, p: &Placement, lod: Lod, r: &DetailRules) -> Detail
 fn bars(d: &mut Detail, fl: &[Field], bar: f64, y: (f64, f64), sd: f64, st: f64, lod: Lod) {
     let sec = |half_w: f64| -> Vec<V2> {
         if lod == Lod::Coarse {
-            return vec![v2(-half_w, y.0), v2(half_w, y.0), v2(half_w, y.1), v2(-half_w, y.1)];
+            return vec![
+                v2(-half_w, y.0),
+                v2(half_w, y.0),
+                v2(half_w, y.1),
+                v2(-half_w, y.1),
+            ];
         }
         vec![
             v2(-half_w - st, y.0),
@@ -127,9 +137,19 @@ fn bars(d: &mut Detail, fl: &[Field], bar: f64, y: (f64, f64), sd: f64, st: f64,
     let m = d.part(Mat::Frame);
     // mullions: between neighbours in a row
     for a in fl {
-        if let Some(b) = fl.iter().find(|b| b.z == a.z && (b.x.0 - a.x.1 - bar).abs() < 1e-9) {
+        if let Some(b) = fl
+            .iter()
+            .find(|b| b.z == a.z && (b.x.0 - a.x.1 - bar).abs() < 1e-9)
+        {
             let xc = (a.x.1 + b.x.0) / 2.0;
-            prism(m, &sec(bar / 2.0), v3(xc, 0.0, a.z.0), X, Y, Z * (a.z.1 - a.z.0));
+            prism(
+                m,
+                &sec(bar / 2.0),
+                v3(xc, 0.0, a.z.0),
+                X,
+                Y,
+                Z * (a.z.1 - a.z.0),
+            );
         }
     }
     // a transom: between the rows, across the whole inner width
@@ -140,7 +160,10 @@ fn bars(d: &mut Detail, fl: &[Field], bar: f64, y: (f64, f64), sd: f64, st: f64,
         let x0 = fl.iter().map(|f| f.x.0).fold(f64::MAX, f64::min);
         let x1 = fl.iter().map(|f| f.x.1).fold(f64::MIN, f64::max);
         let zc = (lo + hi) / 2.0;
-        let s: Vec<V2> = sec((hi - lo) / 2.0).iter().map(|q| v2(q.x + zc, q.y)).collect();
+        let s: Vec<V2> = sec((hi - lo) / 2.0)
+            .iter()
+            .map(|q| v2(q.x + zc, q.y))
+            .collect();
         // section (z, y) run along x: the T stands the same way as the mullions'
         prism(m, &s, v3(x0, 0.0, 0.0), Z, Y, X * (x1 - x0));
     }
@@ -174,11 +197,23 @@ fn field(d: &mut Detail, t: &WindowType, fl: &Field, y: (f64, f64), sd: f64, gt:
             let (hx, hz) = (x1 - SASH_GAP - sw / 2.0, (z0 + z1) / 2.0);
             let m = d.part(Mat::Metal);
             rod(m, v3(hx, sy1, hz), v3(hx, sy1 + 0.012, hz), 0.016, n);
-            rod(m, v3(hx, sy1 + 0.03, hz + 0.01), v3(hx, sy1 + 0.03, hz - 0.11), 0.009, n);
+            rod(
+                m,
+                v3(hx, sy1 + 0.03, hz + 0.01),
+                v3(hx, sy1 + 0.03, hz - 0.11),
+                0.009,
+                n,
+            );
             rod(m, v3(hx, sy1 + 0.012, hz), v3(hx, sy1 + 0.03, hz), 0.009, n);
         }
         let gy = (sy0 + sy1) / 2.0;
-        (x0 + sw - BITE, x1 - sw + BITE, z0 + sw - BITE, z1 - sw + BITE, gy)
+        (
+            x0 + sw - BITE,
+            x1 - sw + BITE,
+            z0 + sw - BITE,
+            z1 - sw + BITE,
+            gy,
+        )
     } else {
         let gy = y.0 + sd + gt / 2.0 + 0.004;
         (x0 - BITE, x1 + BITE, z0 - BITE, z1 + BITE, gy)
@@ -187,7 +222,14 @@ fn field(d: &mut Detail, t: &WindowType, fl: &Field, y: (f64, f64), sd: f64, gt:
         return;
     }
     let pane = chamfered(gx0, gy - gt / 2.0, gx1, gy + gt / 2.0, 0.0);
-    prism(d.part(Mat::Glass), &pane, v3(0.0, 0.0, gz0), X, Y, Z * (gz1 - gz0));
+    prism(
+        d.part(Mat::Glass),
+        &pane,
+        v3(0.0, 0.0, gz0),
+        X,
+        Y,
+        Z * (gz1 - gz0),
+    );
     if lod == Lod::Fine {
         // bead inside the glass, round on its exposed edge, mitred at the corners
         let (bx0, bx1, bz0, bz1) = (gx0 + BITE, gx1 - BITE, gz0 + BITE, gz1 - BITE);
@@ -205,7 +247,12 @@ fn field(d: &mut Detail, t: &WindowType, fl: &Field, y: (f64, f64), sd: f64, gt:
 fn sill(d: &mut Detail, w: f64, y_frame: f64, y_nose: f64, lod: Lod) {
     let ext = 0.03;
     let sec: Vec<V2> = match lod {
-        Lod::Coarse => vec![v2(y_frame, 0.0), v2(y_nose, -0.012), v2(y_nose, -SILL_T), v2(y_frame, -SILL_T)],
+        Lod::Coarse => vec![
+            v2(y_frame, 0.0),
+            v2(y_nose, -0.012),
+            v2(y_nose, -SILL_T),
+            v2(y_frame, -SILL_T),
+        ],
         Lod::Medium => vec![
             v2(y_frame, 0.005),
             v2(y_nose, -0.012),
@@ -224,7 +271,14 @@ fn sill(d: &mut Detail, w: f64, y_frame: f64, y_nose: f64, lod: Lod) {
             v2(y_frame, -SILL_T),
         ],
     };
-    prism(d.part(Mat::Stone), &sec, v3(-ext, 0.0, 0.0), Y, Z, X * (w + 2.0 * ext));
+    prism(
+        d.part(Mat::Stone),
+        &sec,
+        v3(-ext, 0.0, 0.0),
+        Y,
+        Z,
+        X * (w + 2.0 * ext),
+    );
 }
 
 /// Inside board: from the frame to past the wall face, round nose at fine.
@@ -238,5 +292,12 @@ fn board(d: &mut Detail, w: f64, y_frame: f64, y_nose: f64, lod: Lod) {
     } else {
         chamfered(y_frame - 0.004, -BOARD_T, y_nose, 0.0, 0.0)
     };
-    prism(d.part(Mat::Board), &sec, v3(-ext, 0.0, 0.0), Y, Z, X * (w + 2.0 * ext));
+    prism(
+        d.part(Mat::Board),
+        &sec,
+        v3(-ext, 0.0, 0.0),
+        Y,
+        Z,
+        X * (w + 2.0 * ext),
+    );
 }

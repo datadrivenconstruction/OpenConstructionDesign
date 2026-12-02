@@ -74,9 +74,7 @@ impl Reqs {
 }
 
 fn wrapped(ui: &mut Ui, th: &Theme, text: &str, role: Role, color: &str) -> egui::Response {
-    ui.add(
-        egui::Label::new(RichText::new(text).font(th.font(role)).color(th.c(color))).wrap(),
-    )
+    ui.add(egui::Label::new(RichText::new(text).font(th.font(role)).color(th.c(color))).wrap())
 }
 
 /// A row that shows its elements on hover and selects them on click.
@@ -95,8 +93,16 @@ fn hot_row(
             if let Some((tone, b)) = &badge {
                 kit::badge(ui, th, b, *tone);
             }
-            let role = if badge.is_some() { Role::Label } else { Role::Caption };
-            let color = if badge.is_some() { "text.primary" } else { "text.secondary" };
+            let role = if badge.is_some() {
+                Role::Label
+            } else {
+                Role::Caption
+            };
+            let color = if badge.is_some() {
+                "text.primary"
+            } else {
+                "text.secondary"
+            };
             let label = RichText::new(text).font(th.font(role)).color(th.c(color));
             let sense = if keys.is_empty() {
                 egui::Sense::hover()
@@ -139,7 +145,10 @@ fn cat_block(
     );
     let head = cat.tf(
         "req.cat_head",
-        &[("cat", &reqbook::cat_name(cat, &c.cat)), ("n", &c.lines.len().to_string())],
+        &[
+            ("cat", &reqbook::cat_name(cat, &c.cat)),
+            ("n", &c.lines.len().to_string()),
+        ],
     );
     hot_row(ui, (th, cat), &head, Some(badge), c.failing(), acts, hot);
     for l in &c.lines {
@@ -170,7 +179,13 @@ fn refused(ui: &mut Ui, th: &Theme, cat: &Catalog, r: &Refusal) {
     kit::error_note(ui, th, &reqbook::refusal_text(cat, r));
     let Refusal::Rows(rows) = r else { return };
     for e in rows.iter().take(ERRORS_MAX) {
-        wrapped(ui, th, &reqbook::error_text(cat, e), Role::Caption, "text.secondary");
+        wrapped(
+            ui,
+            th,
+            &reqbook::error_text(cat, e),
+            Role::Caption,
+            "text.secondary",
+        );
     }
     if rows.len() > ERRORS_MAX {
         let more = (rows.len() - ERRORS_MAX).to_string();
@@ -263,7 +278,10 @@ fn view(
             ui.add_space(space::XS);
             let total = cat.tf(
                 "req.total",
-                &[("ok", &rep.compliant().to_string()), ("total", &rep.total().to_string())],
+                &[
+                    ("ok", &rep.compliant().to_string()),
+                    ("total", &rep.total().to_string()),
+                ],
             );
             wrapped(ui, th, &total, Role::BodyStrong, "text.primary");
             for c in &rep.cats {
@@ -326,7 +344,11 @@ pub fn card(
                 let title = cat.tf("req.offer.title", &[("n", &n), ("source", source)]);
                 (title, "req.offer.save", "req.offer.saved")
             }
-            ReqOffer::Export => (cat.t("req.offer.export"), "req.export", "req.offer.exported"),
+            ReqOffer::Export => (
+                cat.t("req.offer.export"),
+                "req.export",
+                "req.offer.exported",
+            ),
         };
         wrapped(ui, th, &title, Role::BodyStrong, "text.primary");
         if let ReqOffer::Draft { rules, .. } = offer {
@@ -337,7 +359,13 @@ pub fn card(
                 let more = (rules.len() - OFFER_LINES).to_string();
                 kit::caption(ui, th, &cat.tf("req.more", &[("n", &more)]));
             }
-            wrapped(ui, th, &cat.t("req.offer.replace"), Role::Caption, "text.secondary");
+            wrapped(
+                ui,
+                th,
+                &cat.t("req.offer.replace"),
+                Role::Caption,
+                "text.secondary",
+            );
         }
         let label = cat.t(if done { finished } else { button });
         if Button::secondary(&label)
@@ -356,7 +384,12 @@ fn offer_line(cat: &Catalog, r: &ddc_model::checks::RuleDef) -> String {
         ddc_model::checks::RuleCheck::Value { rule, .. } => reqbook::rule_text(cat, rule),
         _ => String::new(),
     };
-    let c = r.scope.cats.first().map(|c| reqbook::cat_name(cat, c)).unwrap_or_default();
+    let c = r
+        .scope
+        .cats
+        .first()
+        .map(|c| reqbook::cat_name(cat, c))
+        .unwrap_or_default();
     let param = r.title.split_once(": ").map_or(r.title.as_str(), |x| x.1);
     format!("{c}: {param} \u{2014} {what}")
 }

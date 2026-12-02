@@ -54,8 +54,10 @@ pub const UNDERLAY: &str = "underlay";
 /// Tables `changes_since` leaves out: the undo log, settings, the assistant's records and the
 /// placed drawings (tracked by the app).
 fn not_content(t: &str) -> bool {
-    matches!(t, "op" | "meta" | "ai_audit" | "ai_policy" | "ai_option" | "ai_chat" | UNDERLAY)
-        || crate::calc_store::is_run_table(t)
+    matches!(
+        t,
+        "op" | "meta" | "ai_audit" | "ai_policy" | "ai_option" | "ai_chat" | UNDERLAY
+    ) || crate::calc_store::is_run_table(t)
         || t == "issue"
         || t.starts_with("issue_")
 }
@@ -99,9 +101,9 @@ impl Touch {
     }
     /// Deleted from an element or data table (bookkeeping tables do not count).
     pub fn any_deleted(&self) -> bool {
-        self.del
-            .iter()
-            .any(|t| !(matches!(&**t, "op" | "meta") || t.starts_with("ddc_") || t.starts_with("ai_")))
+        self.del.iter().any(|t| {
+            !(matches!(&**t, "op" | "meta") || t.starts_with("ddc_") || t.starts_with("ai_"))
+        })
     }
 }
 
@@ -231,9 +233,14 @@ pub(crate) fn user_meta(
     db: &rusqlite::Connection,
     schema: &str,
 ) -> Result<Vec<(String, rusqlite::types::Value)>, crate::Error> {
-    let mut st = db.prepare(&format!("SELECT key, value FROM {schema}.meta ORDER BY key"))?;
+    let mut st = db.prepare(&format!(
+        "SELECT key, value FROM {schema}.meta ORDER BY key"
+    ))?;
     let rows = st.query_map([], |r| {
-        Ok((r.get::<_, String>(0)?, r.get::<_, rusqlite::types::Value>(1)?))
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, rusqlite::types::Value>(1)?,
+        ))
     })?;
     let mut v = vec![];
     for x in rows {
@@ -279,7 +286,9 @@ pub fn with_row_progress<T>(every: usize, sink: RowSink, body: impl FnOnce() -> 
 fn row_written() {
     ROW_SINK.with(|c| {
         // a sink that writes rows itself would re-enter: it is skipped, not a panic
-        let Ok(mut g) = c.try_borrow_mut() else { return };
+        let Ok(mut g) = c.try_borrow_mut() else {
+            return;
+        };
         if let Some((every, n, f)) = g.as_mut() {
             *n += 1;
             if *n % *every == 0 {
@@ -366,7 +375,10 @@ pub(crate) fn dirty_after(
         _ => 0,
     };
     let mut rows: HashMap<String, HashSet<i64>> = HashMap::new();
-    for (tb, id) in g.log[(since - g.base) as usize..].iter().chain(&g.pending[skip..]) {
+    for (tb, id) in g.log[(since - g.base) as usize..]
+        .iter()
+        .chain(&g.pending[skip..])
+    {
         if matches!(&**tb, "op" | "meta" | UNDERLAY) {
             continue;
         }
@@ -511,9 +523,11 @@ impl crate::Model {
         use rusqlite::OptionalExtension;
         let top: Option<(i64, Option<i64>)> = self
             .db
-            .query_row("SELECT seq, stamp FROM op ORDER BY seq DESC LIMIT 1", [], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })
+            .query_row(
+                "SELECT seq, stamp FROM op ORDER BY seq DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .optional()?;
         let t = self
             .tracker
@@ -541,7 +555,11 @@ impl crate::Model {
             .filter(|(tb, _)| !ignore.contains(&&***tb))
             .map(|(_, n)| *n)
             .sum();
-        Ok(ContentMark { origin: t.origin, writes, top })
+        Ok(ContentMark {
+            origin: t.origin,
+            writes,
+            top,
+        })
     }
 
     /// Rows changed after `since`; the `op`/`meta` bookkeeping, the assistant's records and the
@@ -612,7 +630,11 @@ mod tests {
             .unwrap();
         assert!(m.changes_since(h0).is_empty(), "not an element change");
         assert!(m.underlays_written_since(h0));
-        assert_eq!(m.edit_state(&[]).unwrap(), s0, "drawings are tracked by the app");
+        assert_eq!(
+            m.edit_state(&[]).unwrap(),
+            s0,
+            "drawings are tracked by the app"
+        );
         let h1 = m.change_head();
         m.add_level("L", 3.0).unwrap();
         assert!(!m.underlays_written_since(h1));
@@ -627,24 +649,46 @@ mod tests {
         m.add_level("B", 6.0).unwrap();
         assert_ne!(m.content_mark(&[]).unwrap(), saved);
         m.undo().unwrap();
-        assert_eq!(m.edit_state(&[]).unwrap(), state, "the edit state does come back");
-        assert_ne!(m.content_mark(&[]).unwrap(), saved, "an undo is a write too");
+        assert_eq!(
+            m.edit_state(&[]).unwrap(),
+            state,
+            "the edit state does come back"
+        );
+        assert_ne!(
+            m.content_mark(&[]).unwrap(),
+            saved,
+            "an undo is a write too"
+        );
         // a rolled back write left nothing, settings are not content
         let s = m.content_mark(&[]).unwrap();
         m.sql().execute_batch("BEGIN").unwrap();
-        m.sql().execute("UPDATE level SET name='T' WHERE name='A'", []).unwrap();
+        m.sql()
+            .execute("UPDATE level SET name='T' WHERE name='A'", [])
+            .unwrap();
         m.sql().execute_batch("ROLLBACK").unwrap();
         assert_eq!(m.content_mark(&[]).unwrap(), s);
-        m.sql().execute("INSERT OR REPLACE INTO meta(key,value) VALUES('pref:x','1')", []).unwrap();
+        m.sql()
+            .execute(
+                "INSERT OR REPLACE INTO meta(key,value) VALUES('pref:x','1')",
+                [],
+            )
+            .unwrap();
         assert_eq!(m.content_mark(&[]).unwrap(), s);
         // a write outside operations counts unless its table is rebuildable
-        m.sql().execute("UPDATE level SET name='C' WHERE name='A'", []).unwrap();
+        m.sql()
+            .execute("UPDATE level SET name='C' WHERE name='A'", [])
+            .unwrap();
         assert_ne!(m.content_mark(&[]).unwrap(), s);
         let s = m.content_mark(&["level"]).unwrap();
-        m.sql().execute("UPDATE level SET name='D' WHERE name='C'", []).unwrap();
+        m.sql()
+            .execute("UPDATE level SET name='D' WHERE name='C'", [])
+            .unwrap();
         assert_eq!(m.content_mark(&["level"]).unwrap(), s);
         // another connection in the same state is another model
-        let (mut a, mut b) = (Model::open(":memory:").unwrap(), Model::open(":memory:").unwrap());
+        let (mut a, mut b) = (
+            Model::open(":memory:").unwrap(),
+            Model::open(":memory:").unwrap(),
+        );
         assert_ne!(a.content_mark(&[]).unwrap(), b.content_mark(&[]).unwrap());
         a.add_level("A", 3.0).unwrap();
         b.add_level("A", 3.0).unwrap();
@@ -685,11 +729,19 @@ mod tests {
         m.add_level("C", 9.0).unwrap();
         assert_ne!(m.edit_state(&[]).unwrap(), saved);
         let s = m.edit_state(&[]).unwrap();
-        m.sql().execute("UPDATE level SET name='D' WHERE name='C'", []).unwrap();
+        m.sql()
+            .execute("UPDATE level SET name='D' WHERE name='C'", [])
+            .unwrap();
         assert_ne!(m.edit_state(&[]).unwrap(), s, "a write outside operations");
         let s = m.edit_state(&["level"]).unwrap();
-        m.sql().execute("UPDATE level SET name='E' WHERE name='D'", []).unwrap();
-        assert_eq!(m.edit_state(&["level"]).unwrap(), s, "ignored tables do not count");
+        m.sql()
+            .execute("UPDATE level SET name='E' WHERE name='D'", [])
+            .unwrap();
+        assert_eq!(
+            m.edit_state(&["level"]).unwrap(),
+            s,
+            "ignored tables do not count"
+        );
     }
 
     #[test]

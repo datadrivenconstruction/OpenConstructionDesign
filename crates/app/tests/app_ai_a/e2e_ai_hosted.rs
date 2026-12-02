@@ -38,7 +38,10 @@ fn off_wall(ed: &Editor) -> Vec<(i64, i64, f64, f64)> {
 
 fn drafts_and_applies(spec: J) -> Editor {
     let mut ed = editor();
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("generate_project", json!({"spec": spec}))],
+    );
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{spec}: {results:?}");
     apply_and_check(&mut s, &mut ed);
@@ -50,13 +53,15 @@ fn drafts_and_applies(spec: J) -> Editor {
 /// S08 of the live run: the villa on a 3 m fall to the north, placed on its plot.
 #[test]
 fn the_sloped_villa_with_hip_roof_and_terrain_applies() {
-    let ed = drafts_and_applies(json!({"typology": "house", "floors": 2, "floor_height": 3.0,
+    let ed = drafts_and_applies(
+        json!({"typology": "house", "floors": 2, "floor_height": 3.0,
         "footprint": {"width": 10, "depth": 11},
         "roof": {"kind": "hip", "slope": 35, "overhang": 0.6},
         "stair": {"max_riser": 0.17},
         "origin": [14, 10],
         "site": {"plot": [[0, 0], [40, 0], [40, 30], [0, 30]],
-                 "terrain": {"slope": 0.1, "downhill": [0, 1]}}}));
+                 "terrain": {"slope": 0.1, "downhill": [0, 1]}}}),
+    );
     assert!(count(&ed.model, "roof") >= 1);
     assert!(count(&ed.model, "stair") >= 1);
     assert!(count(&ed.model, "toposolid") >= 1);

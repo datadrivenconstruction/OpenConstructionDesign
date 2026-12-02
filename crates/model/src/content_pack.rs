@@ -22,7 +22,9 @@ pub struct PackItem {
 
 /// Pack folder in the source tree.
 pub fn content_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("data").join("content")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("data")
+        .join("content")
 }
 
 /// Items listed in `<dir>/LICENCES.json`.
@@ -50,7 +52,10 @@ pub fn content_items(dir: &Path) -> Result<Vec<PackItem>, Error> {
 /// Definition text of a pack family.
 pub fn content_family(dir: &Path, item: &PackItem) -> Result<String, Error> {
     if item.file.contains("..") || !item.file.ends_with(".ddcf") {
-        return Err(Error::Invalid(format!("content pack: {} is not a family", item.file)));
+        return Err(Error::Invalid(format!(
+            "content pack: {} is not a family",
+            item.file
+        )));
     }
     std::fs::read_to_string(dir.join(&item.file))
         .map_err(|e| Error::Invalid(format!("content pack: {}: {e}", item.file)))
@@ -81,7 +86,9 @@ mod tests {
             if !PACK_LICENCES.contains(&it.licence.as_str()) {
                 return Err(format!("{}: licence {:?}", it.file, it.licence));
             }
-            bytes += std::fs::metadata(dir.join(&it.file)).map_err(|e| format!("{}: {e}", it.file))?.len();
+            bytes += std::fs::metadata(dir.join(&it.file))
+                .map_err(|e| format!("{}: {e}", it.file))?
+                .len();
             let Some(cat) = &it.category else {
                 if !it.color.as_deref().is_some_and(|c| c.len() == 7) {
                     return Err(format!("{}: swatch colour", it.file));
@@ -91,9 +98,15 @@ mod tests {
             let f = Family::parse(&content_family(dir, it).map_err(|e| e.to_string())?)
                 .map_err(|e| format!("{}: {e}", it.file))?;
             if f.category.name() != cat {
-                return Err(format!("{}: category {} listed as {cat}", it.file, f.category.name()));
+                return Err(format!(
+                    "{}: category {} listed as {cat}",
+                    it.file,
+                    f.category.name()
+                ));
             }
-            let r = f.resolve(&f.types[0].values, &[]).map_err(|e| format!("{}: {e}", it.file))?;
+            let r = f
+                .resolve(&f.types[0].values, &[])
+                .map_err(|e| format!("{}: {e}", it.file))?;
             for lod in [Lod::Coarse, Lod::Medium, Lod::Fine] {
                 let b = f.build(&r, lod).map_err(|e| format!("{}: {e}", it.file))?;
                 let (lo, hi) = (b.bbox[0], b.bbox[1]);
@@ -109,7 +122,11 @@ mod tests {
         }
         let listed: std::collections::HashSet<_> = items.iter().map(|i| i.file.as_str()).collect();
         for e in std::fs::read_dir(dir).map_err(|e| e.to_string())? {
-            let n = e.map_err(|e| e.to_string())?.file_name().into_string().unwrap_or_default();
+            let n = e
+                .map_err(|e| e.to_string())?
+                .file_name()
+                .into_string()
+                .unwrap_or_default();
             if n.ends_with(".ddcf") && !listed.contains(n.as_str()) {
                 return Err(format!("{n} has no licence entry"));
             }
@@ -158,21 +175,31 @@ mod tests {
             ("Planter", Category::Generic, (1.2, 0.5, 0.8)),
             ("Bench", Category::Furniture, (1.8, 0.45, 0.45)),
         ] {
-            let parts = vec![MeshPart { material: "wood".into(), body: box_body(w, d, h) }];
+            let parts = vec![MeshPart {
+                material: "wood".into(),
+                body: box_body(w, d, h),
+            }];
             let text = family_text(&parts, &ImportSpec::new(name, cat)).unwrap();
             let file = format!("{}.ddcf", name.to_lowercase());
             std::fs::write(dir.join(&file), text).unwrap();
-            lic.push(json!({"name": name, "file": file, "category": cat.name(), "licence": "CC0-1.0"}));
+            lic.push(
+                json!({"name": name, "file": file, "category": cat.name(), "licence": "CC0-1.0"}),
+            );
         }
         std::fs::write(dir.join("materials/oak.jpg"), [0xFFu8, 0xD8, 0xFF, 0xD9]).unwrap();
         lic.push(json!({"name": "Oak", "file": "materials/oak.jpg", "licence": "CC-BY-4.0", "color": "#A07040"}));
-        std::fs::write(dir.join("LICENCES.json"), serde_json::to_string(&lic).unwrap()).unwrap();
+        std::fs::write(
+            dir.join("LICENCES.json"),
+            serde_json::to_string(&lic).unwrap(),
+        )
+        .unwrap();
         dir
     }
 
     fn rewrite_licences(dir: &Path, f: impl FnOnce(&mut Vec<serde_json::Value>)) {
         let p = dir.join("LICENCES.json");
-        let mut v: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        let mut v: Vec<serde_json::Value> =
+            serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
         f(&mut v);
         std::fs::write(p, serde_json::to_string(&v).unwrap()).unwrap();
     }
@@ -191,18 +218,27 @@ mod tests {
             let _ = std::fs::remove_dir_all(&d);
             e
         };
-        let e = broken("lic", &|d| rewrite_licences(d, |v| v[1]["licence"] = json!("CC-BY-NC-4.0")));
+        let e = broken("lic", &|d| {
+            rewrite_licences(d, |v| v[1]["licence"] = json!("CC-BY-NC-4.0"))
+        });
         assert!(e.contains("planter.ddcf: licence"), "{e}");
-        let e = broken("col", &|d| rewrite_licences(d, |v| v[3]["color"] = json!("brown")));
+        let e = broken("col", &|d| {
+            rewrite_licences(d, |v| v[3]["color"] = json!("brown"))
+        });
         assert!(e.contains("swatch colour"), "{e}");
-        let e = broken("cat", &|d| rewrite_licences(d, |v| v[0]["category"] = json!("door")));
+        let e = broken("cat", &|d| {
+            rewrite_licences(d, |v| v[0]["category"] = json!("door"))
+        });
         assert!(e.contains("crate.ddcf: category"), "{e}");
         let e = broken("unl", &|d| {
             std::fs::copy(d.join("crate.ddcf"), d.join("stray.ddcf")).unwrap();
         });
         assert!(e.contains("stray.ddcf has no licence entry"), "{e}");
         let e = broken("big", &|d| {
-            let parts = vec![MeshPart { material: "wood".into(), body: box_body(40.0, 1.0, 1.0) }];
+            let parts = vec![MeshPart {
+                material: "wood".into(),
+                body: box_body(40.0, 1.0, 1.0),
+            }];
             let t = family_text(&parts, &ImportSpec::new("Bench", Category::Furniture)).unwrap();
             std::fs::write(d.join("bench.ddcf"), t).unwrap();
         });

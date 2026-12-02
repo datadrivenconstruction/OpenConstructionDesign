@@ -128,15 +128,14 @@ fn set_material(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
         ));
     }
     let od = s.section.shape.wh().0;
-    let size = s
-        .dn
-        .and_then(|dn| mat.by_dn(dn))
-        .or_else(|| {
-            mat.sizes()
-                .into_iter()
-                .min_by(|a, b| (a.od - od).abs().total_cmp(&(b.od - od).abs()))
-        })
-        .ok_or_else(|| Error::Invalid(tr("mep.row.no_catalog", &[])))?;
+    let size =
+        s.dn.and_then(|dn| mat.by_dn(dn))
+            .or_else(|| {
+                mat.sizes()
+                    .into_iter()
+                    .min_by(|a, b| (a.od - od).abs().total_cmp(&(b.od - od).abs()))
+            })
+            .ok_or_else(|| Error::Invalid(tr("mep.row.no_catalog", &[])))?;
     s.material = Some(mat);
     s.dn = Some(size.dn);
     s.section.shape = MepShape::Round { d: size.od };
@@ -304,7 +303,11 @@ mod tests {
         let e = ed
             .run_op(OpFn(Arc::new(move |m: &mut Model| f(m, id, v))))
             .expect_err("must be refused");
-        assert_eq!(ed.model.change_head(), head, "a refusal must not touch the model");
+        assert_eq!(
+            ed.model.change_head(),
+            head,
+            "a refusal must not touch the model"
+        );
         e.to_string()
     }
 
@@ -313,7 +316,13 @@ mod tests {
         let mut fx = fixture();
         let id = fx.ids["mep_run"];
         let z = |ed: &Editor| -> Vec<f64> {
-            ed.model.mep_run(id).unwrap().points.iter().map(|p| p.2).collect()
+            ed.model
+                .mep_run(id)
+                .unwrap()
+                .points
+                .iter()
+                .map(|p| p.2)
+                .collect()
         };
         let flat = z(&fx.ed);
         apply(&mut fx.ed, set_slope, id, 2.0);
@@ -348,12 +357,23 @@ mod tests {
     fn system_of_another_kind_is_refused_with_a_reason() {
         let mut fx = fixture();
         let id = fx.ids["mep_run"];
-        let air = fx.ed.model.add_mep_system("Air", SystemKind::SupplyAir).unwrap();
+        let air = fx
+            .ed
+            .model
+            .add_mep_system("Air", SystemKind::SupplyAir)
+            .unwrap();
         let before = fx.ed.model.mep_run(id).unwrap();
         let why = fails(&mut fx.ed, set_system, id, air as f64);
-        assert!(why.contains("Air") && why.contains(&domain_name(MepDomain::Pipe)), "{why}");
+        assert!(
+            why.contains("Air") && why.contains(&domain_name(MepDomain::Pipe)),
+            "{why}"
+        );
         assert_eq!(fx.ed.model.mep_run(id).unwrap(), before);
-        let other = fx.ed.model.add_mep_system("Hot", SystemKind::HotWater).unwrap();
+        let other = fx
+            .ed
+            .model
+            .add_mep_system("Hot", SystemKind::HotWater)
+            .unwrap();
         apply(&mut fx.ed, set_system, id, other as f64);
         assert_eq!(fx.ed.model.mep_run(id).unwrap().system, other);
     }
@@ -373,12 +393,21 @@ mod tests {
         assert_eq!(fx.ed.model.mep_run(id).unwrap(), before);
 
         let level = before.level;
-        let air = fx.ed.model.add_mep_system("Air", SystemKind::SupplyAir).unwrap();
+        let air = fx
+            .ed
+            .model
+            .add_mep_system("Air", SystemKind::SupplyAir)
+            .unwrap();
         let sec = ddc_model::MepSection::new(MepDomain::Duct, MepShape::Rect { w: 0.4, h: 0.2 });
         let duct = fx
             .ed
             .model
-            .add_mep_run(&RunSpec::new(air, level, sec, vec![(0.0, 40.0, 3.0), (4.0, 40.0, 3.0)]))
+            .add_mep_run(&RunSpec::new(
+                air,
+                level,
+                sec,
+                vec![(0.0, 40.0, 3.0), (4.0, 40.0, 3.0)],
+            ))
             .unwrap();
         let why = fails(&mut fx.ed, set_material, duct, 1.0);
         assert!(why.contains(&domain_name(MepDomain::Duct)), "{why}");
@@ -398,7 +427,12 @@ mod tests {
 
     #[test]
     fn follow_refusals_read_as_sentences_in_both_languages() {
-        for k in ["mep.err.follow_blocked", "mep.err.follow_slope", "mep.err.follow_device", "mep.err.follow_port_lost"] {
+        for k in [
+            "mep.err.follow_blocked",
+            "mep.err.follow_slope",
+            "mep.err.follow_device",
+            "mep.err.follow_port_lost",
+        ] {
             let t = explain(&Error::Invalid(k.into()));
             assert_ne!(t, k, "the key must be translated");
             assert!(t.len() > 30, "{t}");

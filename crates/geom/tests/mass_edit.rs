@@ -279,16 +279,13 @@ fn model3_concave_edges_are_filled() {
     let old = fillet(&b, &e, r, 32, 9, T).unwrap();
     near(one.volume(), old.volume(), 1e-9);
     // concave vertical edge plus the convex top edges around it, one step
-    let mix = blend_edges(
-        &b,
-        &[(4, 5), (1, 2)],
-        BlendKind::Chamfer { d: 0.1 },
-        9,
-        T,
-    )
-    .unwrap();
+    let mix = blend_edges(&b, &[(4, 5), (1, 2)], BlendKind::Chamfer { d: 0.1 }, 9, T).unwrap();
     closed(&mix);
-    near(mix.volume(), 3. + 0.1 * 0.1 / 2. - 0.1 * 0.1 / 2. * 2., 1e-9);
+    near(
+        mix.volume(),
+        3. + 0.1 * 0.1 / 2. - 0.1 * 0.1 / 2. * 2.,
+        1e-9,
+    );
 }
 
 #[test]
@@ -311,12 +308,24 @@ fn model3_blend_errors_are_clear() {
         Err(MassError::TooLarge { max, .. }) => near(max, 1.0, 1e-6),
         e => panic!("{e:?}"),
     }
-    let msg = blend_edges(&unit(), &[(1, 2)], BlendKind::Fillet { r: 1.5, seg: 8 }, 9, T)
-        .unwrap_err()
-        .to_string();
+    let msg = blend_edges(
+        &unit(),
+        &[(1, 2)],
+        BlendKind::Fillet { r: 1.5, seg: 8 },
+        9,
+        T,
+    )
+    .unwrap_err()
+    .to_string();
     assert!(msg.contains("too large"), "{msg}");
     assert_eq!(
-        blend_edges(&unit(), &[(1, 2), (2, 1)], BlendKind::Chamfer { d: 0.1 }, 9, T),
+        blend_edges(
+            &unit(),
+            &[(1, 2), (2, 1)],
+            BlendKind::Chamfer { d: 0.1 },
+            9,
+            T
+        ),
         Err(MassError::BadParam("edge listed twice"))
     );
     assert_eq!(
@@ -326,11 +335,23 @@ fn model3_blend_errors_are_clear() {
     let far = cuboid(v3(5., 5., 5.), v3(6., 6., 6.)).tagged(2);
     let two = unit().tagged(1).union(&far, T);
     assert_eq!(
-        blend_edges(&two, &[(ftag(1, 1), ftag(2, 2))], BlendKind::Chamfer { d: 0.1 }, 9, T),
+        blend_edges(
+            &two,
+            &[(ftag(1, 1), ftag(2, 2))],
+            BlendKind::Chamfer { d: 0.1 },
+            9,
+            T
+        ),
         Err(MassError::NoEdge(ftag(1, 1), ftag(2, 2)))
     );
     assert_eq!(
-        blend_edges(&unit(), &[(1, 2)], BlendKind::Fillet { r: 0.0, seg: 8 }, 9, T),
+        blend_edges(
+            &unit(),
+            &[(1, 2)],
+            BlendKind::Fillet { r: 0.0, seg: 8 },
+            9,
+            T
+        ),
         Err(MassError::BadParam("fillet radius"))
     );
     assert_eq!(
@@ -366,7 +387,14 @@ fn model3_mixed_vertex_blends_in_the_suggested_separate_steps() {
     let b = l_body(1.0);
     let r = 0.1;
     // convex top edges around the inner corner first
-    let one = blend_edges(&b, &[(1, 4), (1, 5)], BlendKind::Fillet { r, seg: 32 }, 9, T).unwrap();
+    let one = blend_edges(
+        &b,
+        &[(1, 4), (1, 5)],
+        BlendKind::Fillet { r, seg: 32 },
+        9,
+        T,
+    )
+    .unwrap();
     closed(&one);
     assert!(one.volume() < b.volume());
     // then the concave inner edge, now ending where the first blends begin
@@ -465,8 +493,14 @@ fn model3_chamfer_three_concave_edges_fills_a_flat_corner() {
         .subtract(&cuboid(v3(1., 1., 1.), v3(4., 4., 4.)).tagged(2), T);
     closed(&b);
     let (bot, y1, x1) = (ftag(2, 0), ftag(2, 2), ftag(2, 5));
-    let c = blend_edges(&b, &[(bot, y1), (bot, x1), (y1, x1)], BlendKind::Chamfer { d }, 9, T)
-        .unwrap();
+    let c = blend_edges(
+        &b,
+        &[(bot, y1), (bot, x1), (y1, x1)],
+        BlendKind::Chamfer { d },
+        9,
+        T,
+    )
+    .unwrap();
     closed(&c);
     // what stays empty of the cavity is convex
     let s = 0.5f64.sqrt();

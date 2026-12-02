@@ -351,7 +351,11 @@ pub fn nearest_face(v: Vec3) -> Zone {
 /// radians of that face's normal; `None` for edge, corner and free views.
 pub fn face_of(back: Vec3, tol: f32) -> Option<Zone> {
     let f = nearest_face(back);
-    let ang = back.normalize_or(Vec3::Z).dot(zone_dir(f)).clamp(-1.0, 1.0).acos();
+    let ang = back
+        .normalize_or(Vec3::Z)
+        .dot(zone_dir(f))
+        .clamp(-1.0, 1.0)
+        .acos();
     (ang <= tol).then_some(f)
 }
 
@@ -585,8 +589,16 @@ mod tests {
             face_of(back_of(y, p), 1e-3)
         };
         assert_eq!(go(front, Step::Up), Some([0, 0, 1]), "front, up: top");
-        assert_eq!(go(front, Step::Down), Some([0, 0, -1]), "front, down: bottom");
-        assert_eq!(go(front, Step::Right), Some([1, 0, 0]), "front, right: right");
+        assert_eq!(
+            go(front, Step::Down),
+            Some([0, 0, -1]),
+            "front, down: bottom"
+        );
+        assert_eq!(
+            go(front, Step::Right),
+            Some([1, 0, 0]),
+            "front, right: right"
+        );
         assert_eq!(go(front, Step::Left), Some([-1, 0, 0]), "front, left: left");
         // from the top the screen's up is the back of the model
         let top = (-FRAC_PI_2, PITCH_TOP);

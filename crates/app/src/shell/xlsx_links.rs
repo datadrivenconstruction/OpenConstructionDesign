@@ -23,7 +23,10 @@ pub struct Snap(HashMap<&'static str, Vec<i64>>);
 pub fn snapshot(model: &Model) -> Snap {
     let mut m = HashMap::new();
     for (sheet, table) in SHEETS {
-        if let Ok(mut st) = model.sql().prepare(&format!("SELECT id FROM {table} ORDER BY id")) {
+        if let Ok(mut st) = model
+            .sql()
+            .prepare(&format!("SELECT id FROM {table} ORDER BY id"))
+        {
             if let Ok(rows) = st.query_map([], |r| r.get::<_, i64>(0)) {
                 m.insert(sheet, rows.flatten().collect());
             }
@@ -37,7 +40,9 @@ fn book_key(book: &Path) -> String {
 }
 
 fn hash(s: &str) -> u64 {
-    s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))
+    s.bytes().fold(0xcbf29ce484222325u64, |h, b| {
+        (h ^ b as u64).wrapping_mul(0x100000001b3)
+    })
 }
 
 /// Older records only: true while the journal still holds the step (not undone, nor replaced).
@@ -50,7 +55,9 @@ fn step_alive(model: &Model, stamp: &str) -> bool {
     };
     model
         .sql()
-        .query_row("SELECT inv FROM op WHERE seq=?1", [seq], |r| r.get::<_, String>(0))
+        .query_row("SELECT inv FROM op WHERE seq=?1", [seq], |r| {
+            r.get::<_, String>(0)
+        })
         .is_ok_and(|inv| format!("{:x}", hash(&inv)) == h)
 }
 
@@ -68,7 +75,11 @@ pub fn record(model: &mut Model, book: &Path, before: &Snap, rows: &[(String, u3
     sheets.sort_unstable();
     sheets.dedup();
     for sheet in sheets {
-        let mut mine: Vec<(u32, &str)> = rows.iter().filter(|r| r.0 == sheet).map(|r| (r.1, r.2.as_str())).collect();
+        let mut mine: Vec<(u32, &str)> = rows
+            .iter()
+            .filter(|r| r.0 == sheet)
+            .map(|r| (r.1, r.2.as_str()))
+            .collect();
         mine.sort_unstable();
         mine.dedup_by_key(|m| m.0);
         let old = before.0.get(sheet).map(Vec::as_slice).unwrap_or_default();
@@ -81,14 +92,20 @@ pub fn record(model: &mut Model, book: &Path, before: &Snap, rows: &[(String, u3
             let named: Vec<(i64, String)> = fresh
                 .iter()
                 .filter_map(|id| {
-                    let n: String = model.sql().query_row("SELECT name FROM level WHERE id=?1", [id], |r| r.get(0)).ok()?;
+                    let n: String = model
+                        .sql()
+                        .query_row("SELECT name FROM level WHERE id=?1", [id], |r| r.get(0))
+                        .ok()?;
                     Some((*id, level_fp(&n)))
                 })
                 .collect();
             let mut used = vec![false; named.len()];
             mine.iter()
                 .map(|(_, fp)| {
-                    let k = named.iter().enumerate().position(|(i, n)| !used[i] && n.1 == *fp);
+                    let k = named
+                        .iter()
+                        .enumerate()
+                        .position(|(i, n)| !used[i] && n.1 == *fp);
                     k.map_or(0, |k| {
                         used[k] = true;
                         named[k].0
@@ -104,17 +121,27 @@ pub fn record(model: &mut Model, book: &Path, before: &Snap, rows: &[(String, u3
             let key = format!("{bk}|{sheet}|{fp}|{row}");
             // a stamp of the top entry would not survive the step merging its ops (cells + family
             // sheets): the journal itself ties the record to the Apply
-            let _ = model.set_prop(KIND, 0, &key, Some((rusqlite::types::Value::Text(id.to_string()), "")));
+            let _ = model.set_prop(
+                KIND,
+                0,
+                &key,
+                Some((rusqlite::types::Value::Text(id.to_string()), "")),
+            );
         }
     }
 }
 
 /// Every record: (key, value).
 fn all_records(model: &Model) -> Vec<(String, String)> {
-    let Ok(mut st) = model.sql().prepare("SELECT key, CAST(value AS TEXT) FROM prop WHERE kind=?1 AND ref=0") else {
+    let Ok(mut st) = model
+        .sql()
+        .prepare("SELECT key, CAST(value AS TEXT) FROM prop WHERE kind=?1 AND ref=0")
+    else {
         return vec![];
     };
-    let Ok(rows) = st.query_map([KIND], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))) else {
+    let Ok(rows) = st.query_map([KIND], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+    }) else {
         return vec![];
     };
     rows.flatten().filter_map(|(k, v)| Some((k, v?))).collect()
@@ -129,7 +156,10 @@ fn live(model: &Model, key: &str, val: &str) -> Option<(String, String, u32, i64
     let ok = stamp.is_none_or(|s| step_alive(model, s))
         && (id == 0
             || table_of(sheet).is_some_and(|t| {
-                model.sql().query_row(&format!("SELECT 1 FROM {t} WHERE id=?1"), [id], |_| Ok(())).is_ok()
+                model
+                    .sql()
+                    .query_row(&format!("SELECT 1 FROM {t} WHERE id=?1"), [id], |_| Ok(()))
+                    .is_ok()
             }));
     ok.then(|| (sheet.to_string(), fp.to_string(), row, id))
 }
@@ -166,7 +196,10 @@ pub fn forget(model: &Model, book: &Path, rows: &[(String, u32, String)]) {
     let bk = book_key(book);
     for (sheet, row, fp) in rows {
         let key = format!("{bk}|{sheet}|{fp}|{row}");
-        let _ = model.sql().execute("DELETE FROM prop WHERE kind=?1 AND ref=0 AND key=?2", rusqlite::params![KIND, key]);
+        let _ = model.sql().execute(
+            "DELETE FROM prop WHERE kind=?1 AND ref=0 AND key=?2",
+            rusqlite::params![KIND, key],
+        );
     }
 }
 
@@ -186,16 +219,40 @@ mod tests {
     use crate::editor::Editor;
 
     fn wall(m: &mut Model, level: i64, x: f64) -> i64 {
-        let wall_type = match m.sql().query_row("SELECT id FROM wall_type LIMIT 1", [], |r| r.get::<_, i64>(0)) {
+        let wall_type = match m
+            .sql()
+            .query_row("SELECT id FROM wall_type LIMIT 1", [], |r| {
+                r.get::<_, i64>(0)
+            }) {
             Ok(t) => t,
-            Err(_) => m.add_wall_type("t", &[ddc_model::LayerSpec { material: "m".into(), thickness: 0.2 }]).unwrap(),
+            Err(_) => m
+                .add_wall_type(
+                    "t",
+                    &[ddc_model::LayerSpec {
+                        material: "m".into(),
+                        thickness: 0.2,
+                    }],
+                )
+                .unwrap(),
         };
-        m.add_wall(&ddc_model::WallSpec { a: (x, 0.0), b: (x + 2.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
-            .unwrap()
+        m.add_wall(&ddc_model::WallSpec {
+            a: (x, 0.0),
+            b: (x + 2.0, 0.0),
+            level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type,
+            offset0: None,
+        })
+        .unwrap()
     }
 
     fn records(m: &Model) -> i64 {
-        m.sql().query_row("SELECT count(*) FROM prop WHERE kind=?1", [KIND], |r| r.get(0)).unwrap()
+        m.sql()
+            .query_row("SELECT count(*) FROM prop WHERE kind=?1", [KIND], |r| {
+                r.get(0)
+            })
+            .unwrap()
     }
 
     #[test]
@@ -214,9 +271,15 @@ mod tests {
             })
             .unwrap();
         let m = load(&ed.model, book);
-        assert_eq!(m.get(&("Walls".to_string(), "ab".to_string())), Some(&vec![(7, 0)]));
+        assert_eq!(
+            m.get(&("Walls".to_string(), "ab".to_string())),
+            Some(&vec![(7, 0)])
+        );
         ed.model.undo().unwrap();
-        assert!(load(&ed.model, book).is_empty(), "the Apply was undone, the record goes");
+        assert!(
+            load(&ed.model, book).is_empty(),
+            "the Apply was undone, the record goes"
+        );
         assert_eq!(records(&ed.model), 0, "undo leaves no record row behind");
         // another step now sits where the undone one was: still no record
         wall(&mut ed.model, level, 9.0);
@@ -230,7 +293,10 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         let (book, level) = (Path::new("C:/b/book.xlsx"), ed.level);
         let before = snapshot(&ed.model);
-        let rows = [("Walls".to_string(), 3, "a".to_string()), ("Walls".to_string(), 4, "b".to_string())];
+        let rows = [
+            ("Walls".to_string(), 3, "a".to_string()),
+            ("Walls".to_string(), 4, "b".to_string()),
+        ];
         let (ids, wrote) = ed
             .model
             .step(|m| {
@@ -241,8 +307,14 @@ mod tests {
             .unwrap();
         assert!(wrote);
         let m = load(&ed.model, book);
-        assert_eq!(m.get(&("Walls".to_string(), "a".to_string())), Some(&vec![(3, ids[0])]));
-        assert_eq!(m.get(&("Walls".to_string(), "b".to_string())), Some(&vec![(4, ids[1])]));
+        assert_eq!(
+            m.get(&("Walls".to_string(), "a".to_string())),
+            Some(&vec![(3, ids[0])])
+        );
+        assert_eq!(
+            m.get(&("Walls".to_string(), "b".to_string())),
+            Some(&vec![(4, ids[1])])
+        );
         ed.model.undo().unwrap();
         assert_eq!(records(&ed.model), 0);
     }
@@ -252,8 +324,15 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         let (book, level) = (Path::new("C:/b/book.xlsx"), ed.level);
         let id = wall(&mut ed.model, level, 0.0);
-        let (seq, inv): (i64, String) =
-            ed.model.sql().query_row("SELECT seq, inv FROM op ORDER BY seq DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let (seq, inv): (i64, String) = ed
+            .model
+            .sql()
+            .query_row(
+                "SELECT seq, inv FROM op ORDER BY seq DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
         let key = format!("{}|Walls|fp|5", book_key(book));
         ed.model
             .sql()
@@ -262,7 +341,10 @@ mod tests {
                 rusqlite::params![KIND, key, format!("{id}@{seq}:{:x}", hash(&inv))],
             )
             .unwrap();
-        assert_eq!(load(&ed.model, book).get(&("Walls".to_string(), "fp".to_string())), Some(&vec![(5, id)]));
+        assert_eq!(
+            load(&ed.model, book).get(&("Walls".to_string(), "fp".to_string())),
+            Some(&vec![(5, id)])
+        );
         ed.model.undo().unwrap();
         assert!(load(&ed.model, book).is_empty(), "its step was undone");
     }
@@ -274,9 +356,17 @@ mod tests {
         let before = snapshot(&ed.model);
         ed.model.add_level("Made on its own", 9.0).unwrap();
         let l2 = ed.model.add_level("L2", 3.0).unwrap();
-        record(&mut ed.model, book, &before, &[("Levels".into(), 3, level_fp(" l2 "))]);
+        record(
+            &mut ed.model,
+            book,
+            &before,
+            &[("Levels".into(), 3, level_fp(" l2 "))],
+        );
         let m = load(&ed.model, book);
-        assert_eq!(m.get(&("Levels".to_string(), level_fp("L2"))), Some(&vec![(3, l2)]));
+        assert_eq!(
+            m.get(&("Levels".to_string(), level_fp("L2"))),
+            Some(&vec![(3, l2)])
+        );
     }
 
     /// One Apply creating a wall from row 3 (fingerprint "fp") of the book; the new wall.
@@ -297,18 +387,31 @@ mod tests {
     }
 
     fn walls_made(m: &Model, book: &Path) -> Option<Vec<(u32, i64)>> {
-        load(m, book).get(&("Walls".to_string(), "fp".to_string())).cloned()
+        load(m, book)
+            .get(&("Walls".to_string(), "fp".to_string()))
+            .cloned()
     }
 
     /// (rowid, key, value) of every record.
     fn prop_rows(m: &Model) -> Vec<(i64, String, String)> {
-        let mut st = m.sql().prepare("SELECT rowid, key, CAST(value AS TEXT) FROM prop WHERE kind=?1 ORDER BY rowid").unwrap();
-        st.query_map([KIND], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().map(|x| x.unwrap()).collect()
+        let mut st = m
+            .sql()
+            .prepare(
+                "SELECT rowid, key, CAST(value AS TEXT) FROM prop WHERE kind=?1 ORDER BY rowid",
+            )
+            .unwrap();
+        st.query_map([KIND], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .map(|x| x.unwrap())
+            .collect()
     }
 
     fn put_raw(m: &Model, key: &str, val: &str) {
         m.sql()
-            .execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES (?1,0,?2,?3,'')", rusqlite::params![KIND, key, val])
+            .execute(
+                "INSERT INTO prop(kind,ref,key,value,unit) VALUES (?1,0,?2,?3,'')",
+                rusqlite::params![KIND, key, val],
+            )
             .unwrap();
     }
 
@@ -322,11 +425,27 @@ mod tests {
         let rec = prop_rows(&ed.model);
         assert_eq!(rec.len(), 1);
         ed.model.delete_walls(&[e]).unwrap();
-        assert_eq!(records(&ed.model), 0, "the delete takes the record in its own step");
-        assert_eq!(walls_made(&ed.model, book), None, "while the wall is gone its row is offered");
+        assert_eq!(
+            records(&ed.model),
+            0,
+            "the delete takes the record in its own step"
+        );
+        assert_eq!(
+            walls_made(&ed.model, book),
+            None,
+            "while the wall is gone its row is offered"
+        );
         ed.model.undo().unwrap();
-        assert_eq!(prop_rows(&ed.model), rec, "undo of the delete restores the record, same rowid");
-        assert_eq!(walls_made(&ed.model, book), Some(vec![(3, e)]), "the row is known again");
+        assert_eq!(
+            prop_rows(&ed.model),
+            rec,
+            "undo of the delete restores the record, same rowid"
+        );
+        assert_eq!(
+            walls_made(&ed.model, book),
+            Some(vec![(3, e)]),
+            "the row is known again"
+        );
         ed.model.undo().unwrap();
         assert_eq!(records(&ed.model), 0, "undo of the Apply still takes it");
     }
@@ -341,7 +460,11 @@ mod tests {
         let level = ed.level;
         let other = wall(&mut ed.model, level, 9.0);
         assert_eq!(other, e, "fixture: the new wall reuses the id");
-        assert_eq!(walls_made(&ed.model, book), None, "the row is not taken for the unrelated wall");
+        assert_eq!(
+            walls_made(&ed.model, book),
+            None,
+            "the row is not taken for the unrelated wall"
+        );
         assert_eq!(records(&ed.model), 0);
     }
 
@@ -373,12 +496,19 @@ mod tests {
         let bk = book_key(book);
         let w = wall(&mut ed.model, level, 0.0);
         put_raw(&ed.model, &format!("{bk}|Walls|gone|1"), "999");
-        put_raw(&ed.model, &format!("{bk}|Walls|dead|2"), &format!("{w}@77:abc"));
+        put_raw(
+            &ed.model,
+            &format!("{bk}|Walls|dead|2"),
+            &format!("{w}@77:abc"),
+        );
         put_raw(&ed.model, &format!("{bk}|Walls|ok|4"), &w.to_string());
         let rows = prop_rows(&ed.model);
         let m = load(&ed.model, book);
         assert_eq!(m.len(), 1, "{m:?}");
-        assert_eq!(m.get(&("Walls".to_string(), "ok".to_string())), Some(&vec![(4, w)]));
+        assert_eq!(
+            m.get(&("Walls".to_string(), "ok".to_string())),
+            Some(&vec![(4, w)])
+        );
         let _ = load(&ed.model, book);
         assert_eq!(prop_rows(&ed.model), rows, "reading changed no record");
     }
@@ -393,20 +523,36 @@ mod tests {
         let w = wall(&mut ed.model, level, 0.0);
         put_raw(&ed.model, &format!("{bk}|Walls|6"), &w.to_string());
         put_raw(&ed.model, &format!("{bk}|Walls|5"), "999");
-        assert_eq!(load(&ed.model, book).get(&("Walls".to_string(), String::new())), Some(&vec![(6, w)]));
+        assert_eq!(
+            load(&ed.model, book).get(&("Walls".to_string(), String::new())),
+            Some(&vec![(6, w)])
+        );
         let rows = prop_rows(&ed.model);
         let e = apply_one(&mut ed, book, 5.0);
         let now = prop_rows(&ed.model);
-        assert!(!now.iter().any(|r| r.2 == "999"), "the orphan is swept: {now:?}");
-        assert!(now.iter().any(|r| r.1 == format!("{bk}|Walls|6")), "the live old record stays");
+        assert!(
+            !now.iter().any(|r| r.2 == "999"),
+            "the orphan is swept: {now:?}"
+        );
+        assert!(
+            now.iter().any(|r| r.1 == format!("{bk}|Walls|6")),
+            "the live old record stays"
+        );
         assert_eq!(walls_made(&ed.model, book), Some(vec![(3, e)]));
         ed.model.undo().unwrap();
-        assert_eq!(prop_rows(&ed.model), rows, "undo of the Apply restores the swept orphan as it was");
+        assert_eq!(
+            prop_rows(&ed.model),
+            rows,
+            "undo of the Apply restores the swept orphan as it was"
+        );
     }
 
     #[test]
     fn book_key_ignores_case_and_separators() {
-        assert_eq!(book_key(Path::new("C:\\Dir\\Book.XLSX")), "c:/dir/book.xlsx");
+        assert_eq!(
+            book_key(Path::new("C:\\Dir\\Book.XLSX")),
+            "c:/dir/book.xlsx"
+        );
     }
 }
 

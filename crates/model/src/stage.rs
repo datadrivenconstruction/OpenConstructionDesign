@@ -278,9 +278,7 @@ fn copy_list(db: &Connection, t: &str, fresh: bool) -> Result<String, Error> {
 /// insert and update triggers).
 fn unique_match(db: &Connection, t: &str) -> Result<Option<String>, Error> {
     let mut st = db.prepare("SELECT name FROM pragma_index_list(?1) WHERE \"unique\"=1")?;
-    let idx: Vec<String> = st
-        .query_map([t], |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
+    let idx: Vec<String> = st.query_map([t], |r| r.get(0))?.collect::<Result<_, _>>()?;
     let mut ors = vec![];
     for name in idx {
         let mut st = db.prepare("SELECT name FROM pragma_index_info(?1) ORDER BY seqno")?;
@@ -610,10 +608,10 @@ impl Model {
             // tables the Add created go on undo after their rows (last inverses, children
             // first), and only when nothing else is left in them
             for c in plan.iter().rev().filter(|c| !c.ddl.is_empty()) {
-                snaps.push(crate::ops::Inv::default().sql(
-                    crate::ops::DROP_IF_EMPTY,
-                    vec![Value::Text(c.t.clone())],
-                ));
+                snaps.push(
+                    crate::ops::Inv::default()
+                        .sql(crate::ops::DROP_IF_EMPTY, vec![Value::Text(c.t.clone())]),
+                );
             }
             // the copy already holds what triggers did during the import; firing them again
             // here would drop rows that hang on a re-inserted row (clash items, phases)
@@ -681,9 +679,15 @@ impl Model {
 fn damaged_copy(e: Error) -> Error {
     match e {
         Error::Db(rusqlite::Error::SqliteFailure(f, m))
-            if matches!(f.code, rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt) =>
+            if matches!(
+                f.code,
+                rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt
+            ) =>
         {
-            Error::Corrupt(format!("staged copy: {}", m.unwrap_or_else(|| f.to_string())))
+            Error::Corrupt(format!(
+                "staged copy: {}",
+                m.unwrap_or_else(|| f.to_string())
+            ))
         }
         e => e,
     }
@@ -726,7 +730,10 @@ pub fn stage_path(model_path: &str) -> PathBuf {
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let name = format!("add-{}-{n}.stage", std::process::id());
-    match Path::new(model_path).parent().filter(|d| !d.as_os_str().is_empty()) {
+    match Path::new(model_path)
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+    {
         Some(d) => d.join(name),
         None => std::env::temp_dir().join(name),
     }
@@ -774,7 +781,10 @@ fn our_stage_file(name: &str) -> Option<(u32, &str, bool)> {
 /// `.tmp`) from an earlier session and older than an hour is removed; a younger one stays.
 /// Returns how many files were handled. Never fails the open.
 pub fn clean_stale_stages(model_path: &str) -> usize {
-    match Path::new(model_path).parent().filter(|d| !d.as_os_str().is_empty()) {
+    match Path::new(model_path)
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+    {
         Some(d) => clean_stale_in(d, session_start(), SystemTime::now(), std::process::id()),
         None => 0,
     }
@@ -805,11 +815,15 @@ fn clean_stale_in(dir: &Path, started: SystemTime, now: SystemTime, own_pid: u32
             if !meta.is_file() {
                 continue;
             }
-            let Ok(mtime) = crate::wtime::modified(&meta) else { continue };
+            let Ok(mtime) = crate::wtime::modified(&meta) else {
+                continue;
+            };
             if mtime >= started {
                 continue;
             }
-            let old = now.duration_since(mtime).is_ok_and(|a| a > Duration::from_secs(3600));
+            let old = now
+                .duration_since(mtime)
+                .is_ok_and(|a| a > Duration::from_secs(3600));
             if side {
                 if old && !dir.join(base).exists() && std::fs::remove_file(&path).is_ok() {
                     done += 1;
@@ -909,8 +923,14 @@ mod clean_tests {
         assert_eq!(n, 2);
         assert!(!ours_old.exists(), "certainly ours: removed");
         assert!(!odd_old.exists() && d.join("_archive").join("add-111-1.stage").exists());
-        assert!(live.exists() && fresh.exists(), "this session and newer files stay");
-        assert!(user.exists() && model.exists(), "other names are never touched");
+        assert!(
+            live.exists() && fresh.exists(),
+            "this session and newer files stay"
+        );
+        assert!(
+            user.exists() && model.exists(),
+            "other names are never touched"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -950,10 +970,19 @@ mod clean_tests {
         let started = SystemTime::now() - Duration::from_secs(60);
         let n = clean_stale_in(&d, started, SystemTime::now(), own);
         assert_eq!(n, 4, "the copy and three orphans");
-        for p in [&copy, &copy_wal, &copy_shm, &orphan_wal, &orphan_shm, &orphan_tmp] {
+        for p in [
+            &copy,
+            &copy_wal,
+            &copy_shm,
+            &orphan_wal,
+            &orphan_shm,
+            &orphan_tmp,
+        ] {
             assert!(!p.exists(), "{} removed", p.display());
         }
-        for p in [&fresh_wal, &live, &live_wal, &own_wal, &young, &odd_tmp, &other] {
+        for p in [
+            &fresh_wal, &live, &live_wal, &own_wal, &young, &odd_tmp, &other,
+        ] {
             assert!(p.exists(), "{} stays", p.display());
         }
         assert!(!d.join("_archive").exists(), "nothing archived");
@@ -1146,7 +1175,11 @@ mod add_tests {
             let n = ops(&m);
             let r = m.stage_add(&out, &marks, since, None);
             assert!(matches!(r, Err(Error::Corrupt(_))), "{kind}: {r:?}");
-            assert!(!target.exists(), "{kind}: the Add wrote {}", target.display());
+            assert!(
+                !target.exists(),
+                "{kind}: the Add wrote {}",
+                target.display()
+            );
             assert_eq!(ops(&m), n, "{kind}: model unchanged");
             assert!(!table_there(&m, "ad6_extra"));
             assert!(!table_there(&m, "ad6_planted"), "{kind}: the tail ran");
@@ -1212,7 +1245,10 @@ mod add_tests {
         write_later(&m, "later");
         m.undo().unwrap();
         assert_eq!(ops(&m), n, "the Add's undo step is gone");
-        assert!(table_there(&m, "ad5_extra"), "a table with later rows stays");
+        assert!(
+            table_there(&m, "ad5_extra"),
+            "a table with later rows stays"
+        );
         assert_eq!(
             count(&m, "SELECT count(*) FROM ad5_extra"),
             1,
@@ -1233,7 +1269,10 @@ mod add_tests {
         let out = add_created(&mut m, &path);
         write_later(&m, "later");
         m.undo().unwrap();
-        assert!(!table_there(&m, "ad5_gone"), "a table nobody wrote to after the Add goes");
+        assert!(
+            !table_there(&m, "ad5_gone"),
+            "a table nobody wrote to after the Add goes"
+        );
         assert!(table_there(&m, "ad5_extra"));
         // nothing written after the Add: every created table goes, as before
         let (mut m2, path2) = model("ad5gone2");
@@ -1268,7 +1307,10 @@ mod add_tests {
         assert_eq!(count(&m, "SELECT count(*) FROM ad5_extra"), 3);
         m.undo().unwrap();
         assert_eq!(count(&m, "SELECT count(*) FROM ad5_extra"), 1);
-        assert!(table_there(&m, "ad5_extra"), "the table was there before this Add");
+        assert!(
+            table_there(&m, "ad5_extra"),
+            "the table was there before this Add"
+        );
         assert!(m.undo_kept().is_empty(), "this Add created no table");
         drop(m);
         let _ = std::fs::remove_file(out);
@@ -1304,7 +1346,10 @@ mod add_tests {
             "the later row reuses the freed rowid"
         );
         m.undo().unwrap();
-        assert!(table_there(&m, "ad5_extra"), "the later row keeps the table");
+        assert!(
+            table_there(&m, "ad5_extra"),
+            "the later row keeps the table"
+        );
         assert_eq!(
             count(&m, "SELECT count(*) FROM ad5_extra WHERE v='later'"),
             1,
@@ -1378,8 +1423,14 @@ mod add_tests {
         .unwrap();
         write_later(&m, "later");
         let r = m.revert_ai(&[seq]);
-        assert!(matches!(r, Err(RevertError::Refused(Refusal::Opaque { .. }))));
-        assert_eq!(count(&m, "SELECT count(*) FROM ad5_extra WHERE v='later'"), 1);
+        assert!(matches!(
+            r,
+            Err(RevertError::Refused(Refusal::Opaque { .. }))
+        ));
+        assert_eq!(
+            count(&m, "SELECT count(*) FROM ad5_extra WHERE v='later'"),
+            1
+        );
         assert_eq!(count(&m, "SELECT count(*) FROM ad5_extra"), 3);
         drop(m);
         let _ = std::fs::remove_file(out);
@@ -1399,7 +1450,11 @@ mod add_tests {
             .execute("DELETE FROM ad5_extra WHERE v='b'", [])
             .unwrap();
         write_later(&m, "b");
-        assert_eq!(id_of(&m, "b"), top, "same rowid, same values: the Add's fingerprint");
+        assert_eq!(
+            id_of(&m, "b"),
+            top,
+            "same rowid, same values: the Add's fingerprint"
+        );
         m.undo().unwrap();
         assert_eq!(
             count(&m, "SELECT count(*) FROM ad5_extra WHERE v='b'"),
@@ -1431,11 +1486,17 @@ mod add_tests {
         write_later(&m, "later");
         m.undo().unwrap();
         assert_eq!(
-            count(&m, "SELECT count(*) FROM ad5_extra WHERE v IN ('a', 'a2', 'b')"),
+            count(
+                &m,
+                "SELECT count(*) FROM ad5_extra WHERE v IN ('a', 'a2', 'b')"
+            ),
             0,
             "every row the Add wrote went"
         );
-        assert_eq!(count(&m, "SELECT count(*) FROM ad5_extra WHERE v='later'"), 1);
+        assert_eq!(
+            count(&m, "SELECT count(*) FROM ad5_extra WHERE v='later'"),
+            1
+        );
         assert_eq!(m.undo_kept(), vec![("ad5_extra".to_string(), 1)]);
         assert!(!table_there(&m, "ad5_gone"));
         drop(m);
@@ -1449,9 +1510,11 @@ mod add_tests {
         // the Add's step as a log written before the head was kept: three args per table
         let (seq, inv): (i64, String) = m
             .sql()
-            .query_row("SELECT seq, inv FROM op ORDER BY seq DESC LIMIT 1", [], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })
+            .query_row(
+                "SELECT seq, inv FROM op ORDER BY seq DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .unwrap();
         let mut j: serde_json::Value = serde_json::from_str(&inv).unwrap();
         let mut n = 0;
@@ -1477,7 +1540,10 @@ mod add_tests {
             0,
             "the fingerprint alone still takes the Add's rows"
         );
-        assert_eq!(count(&m, "SELECT count(*) FROM ad5_extra WHERE v='later'"), 1);
+        assert_eq!(
+            count(&m, "SELECT count(*) FROM ad5_extra WHERE v='later'"),
+            1
+        );
         assert_eq!(m.undo_kept(), vec![("ad5_extra".to_string(), 1)]);
         assert!(!table_there(&m, "ad5_gone"));
         drop(m);
@@ -1489,15 +1555,19 @@ mod add_tests {
         let (mut m, path) = model("ad7table");
         let out = add_created(&mut m, &path);
         // every Add row rewritten with its own values by a path with no undo step
-        m.sql()
-            .execute("UPDATE ad5_extra SET v=v", [])
-            .unwrap();
+        m.sql().execute("UPDATE ad5_extra SET v=v", []).unwrap();
         m.undo().unwrap();
-        assert!(table_there(&m, "ad5_extra"), "rows written after the Add keep the table");
+        assert!(
+            table_there(&m, "ad5_extra"),
+            "rows written after the Add keep the table"
+        );
         assert_eq!(count(&m, "SELECT count(*) FROM ad5_extra"), 2);
         assert_eq!(m.undo_kept(), vec![("ad5_extra".to_string(), 2)]);
         assert!(m.undo_kept().is_empty(), "the note is given once");
-        assert!(!table_there(&m, "ad5_gone"), "a table nobody wrote to still goes");
+        assert!(
+            !table_there(&m, "ad5_gone"),
+            "a table nobody wrote to still goes"
+        );
         drop(m);
         let _ = std::fs::remove_file(out);
     }

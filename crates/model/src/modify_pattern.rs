@@ -588,13 +588,20 @@ mod tests {
     #[test]
     fn huge_counts_and_tiny_steps_are_refused() {
         fn refused(r: Result<PatternPreview, Error>) -> bool {
-            matches!(r, Err(Error::Modify(ModifyError::TooMany(MAX_PATTERN_COPIES))))
+            matches!(
+                r,
+                Err(Error::Modify(ModifyError::TooMany(MAX_PATTERN_COPIES)))
+            )
         }
         let line = [((0.0, 0.0), 0.0), ((1000.0, 0.0), 0.0)];
         let n = MAX_PATTERN_COPIES;
         assert!(path_preview(&line, false, PathCount::Count(n)).is_ok());
         assert!(refused(path_preview(&line, false, PathCount::Count(n + 1))));
-        assert!(refused(path_preview(&line, false, PathCount::Count(usize::MAX))));
+        assert!(refused(path_preview(
+            &line,
+            false,
+            PathCount::Count(usize::MAX)
+        )));
         assert!(refused(path_preview(&line, true, PathCount::Step(1e-3))));
         let face = PatternFace {
             origin: [0.0; 3],
@@ -603,7 +610,11 @@ mod tests {
         };
         let c = GridDiv::Count(200);
         assert!(refused(surface_preview(&face, c, c)));
-        assert!(refused(surface_preview(&face, GridDiv::Step(1e-4), GridDiv::Count(1))));
+        assert!(refused(surface_preview(
+            &face,
+            GridDiv::Step(1e-4),
+            GridDiv::Count(1)
+        )));
         assert!(surface_preview(&face, GridDiv::Count(100), GridDiv::Count(100)).is_ok());
     }
 
@@ -622,9 +633,8 @@ mod tests {
         }
         let mut f = fx();
         let w = f.wall((0.0, 0.0), (1.0, 0.0));
-        let out = f
-            .m
-            .array_path(
+        let out =
+            f.m.array_path(
                 &[Target::Wall(w)],
                 (0.0, 0.0),
                 &ARC,
@@ -709,9 +719,8 @@ mod tests {
         let w = f.wall((0.0, 0.0), (1.0, 0.0));
         let dot_path = [((2.0, 2.0), 0.0), ((2.0, 2.0), 0.0)];
         let before = f.count("wall");
-        let e = f
-            .m
-            .array_path(
+        let e =
+            f.m.array_path(
                 &[Target::Wall(w)],
                 (0.0, 0.0),
                 &dot_path,
@@ -743,9 +752,8 @@ mod tests {
         assert!(near(pv.placements[1].pos[2], 1.5));
         assert!(pv.placements[0].normal[2] > 0.0);
         let mut f = fx();
-        let mass = f
-            .m
-            .add_mass(&MassSpec {
+        let mass =
+            f.m.add_mass(&MassSpec {
                 level: f.lv,
                 name: "M".into(),
                 void: false,
@@ -756,9 +764,8 @@ mod tests {
                 },
             })
             .unwrap();
-        let out = f
-            .m
-            .array_surface(
+        let out =
+            f.m.array_surface(
                 &[Target::Mass(mass)],
                 &face,
                 GridDiv::Count(3),

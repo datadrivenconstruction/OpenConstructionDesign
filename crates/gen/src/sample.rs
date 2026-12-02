@@ -176,9 +176,7 @@ pub fn sample(vary: &Vary, sampler: Sampler, n: usize, seed: u64) -> Vec<Map<Str
             for ((name, axis), &t) in vary.0.iter().zip(c) {
                 let v = match axis {
                     Axis::Range { min, max } => J::from(min + t * (max - min)),
-                    Axis::List(l) => {
-                        l[((t * l.len() as f64) as usize).min(l.len() - 1)].clone()
-                    }
+                    Axis::List(l) => l[((t * l.len() as f64) as usize).min(l.len() - 1)].clone(),
                 };
                 m.insert(name.clone(), v);
             }
@@ -356,13 +354,17 @@ mod tests {
     #[test]
     fn four_options_deterministic_by_seed() {
         let v = vary(json!({"w": {"min": 2.0, "max": 8.0}, "n": {"min": 1, "max": 9}}));
-        let run = |seed, workers| generate(&Probe, &J::Null, &v, Sampler::Lhs, 4, seed, workers).unwrap();
+        let run =
+            |seed, workers| generate(&Probe, &J::Null, &v, Sampler::Lhs, 4, seed, workers).unwrap();
         let a = run(7, 1);
         assert_eq!(a.options.len(), 4);
         assert_eq!(a, run(7, 4), "same seed, any pool size: same options");
         assert_ne!(a.options, run(8, 2).options);
         for c in &a.options {
-            assert!(c.params["n"].as_f64().unwrap().fract() == 0.0, "counts are whole");
+            assert!(
+                c.params["n"].as_f64().unwrap().fract() == 0.0,
+                "counts are whole"
+            );
         }
     }
 

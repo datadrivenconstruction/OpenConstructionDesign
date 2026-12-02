@@ -77,8 +77,11 @@ impl<'a> Args<'a> {
         use crate::project::rules::{Layer, RuleSet};
         let mut rs = RuleSet::new();
         for (id, v) in self.raw[name].as_object().into_iter().flatten() {
-            let x = crate::project::rules::def(id).and_then(|d| d.parse_value(v)).ok_or_else(|| bad(name, format!("no value for {id}")))?;
-            rs.set(Layer::Brief, id, x).map_err(|e| bad(name, e.to_string()))?;
+            let x = crate::project::rules::def(id)
+                .and_then(|d| d.parse_value(v))
+                .ok_or_else(|| bad(name, format!("no value for {id}")))?;
+            rs.set(Layer::Brief, id, x)
+                .map_err(|e| bad(name, e.to_string()))?;
         }
         Ok(rs)
     }
@@ -86,7 +89,11 @@ impl<'a> Args<'a> {
     /// A checked `Points` value; `None` when not given.
     pub fn points(&self, name: &str) -> Option<Vec<(f64, f64)>> {
         let a = self.raw[name].as_array()?;
-        Some(a.iter().filter_map(|p| Some((p[0].as_f64()?, p[1].as_f64()?))).collect())
+        Some(
+            a.iter()
+                .filter_map(|p| Some((p[0].as_f64()?, p[1].as_f64()?)))
+                .collect(),
+        )
     }
 }
 
@@ -119,16 +126,26 @@ fn check(d: &ParamDef, v: &J) -> Result<(), GenError> {
             let ok = v.as_array().is_some_and(|a| {
                 (a.len() as f64) >= d.min
                     && (a.len() as f64) <= d.max
-                    && a.iter().all(|p| p.as_array().is_some_and(|q| q.len() == 2 && q.iter().all(|x| x.as_f64().is_some_and(f64::is_finite))))
+                    && a.iter().all(|p| {
+                        p.as_array().is_some_and(|q| {
+                            q.len() == 2 && q.iter().all(|x| x.as_f64().is_some_and(f64::is_finite))
+                        })
+                    })
             });
             if !ok {
-                return Err(bad(d.name, format!("must be a list of {}..{} [x, y] number pairs", d.min, d.max)));
+                return Err(bad(
+                    d.name,
+                    format!("must be a list of {}..{} [x, y] number pairs", d.min, d.max),
+                ));
             }
         }
         ParamKind::Rules => {
-            let o = v.as_object().ok_or_else(|| bad(d.name, "must be an object of rule id -> value"))?;
+            let o = v
+                .as_object()
+                .ok_or_else(|| bad(d.name, "must be an object of rule id -> value"))?;
             for (id, x) in o {
-                let r = crate::project::rules::def(id).ok_or_else(|| bad(d.name, format!("no rule {id}")))?;
+                let r = crate::project::rules::def(id)
+                    .ok_or_else(|| bad(d.name, format!("no rule {id}")))?;
                 if !r.parse_value(x).is_some_and(|x| r.contains(x)) {
                     return Err(bad(d.name, format!("{id} must be {}", r.takes())));
                 }

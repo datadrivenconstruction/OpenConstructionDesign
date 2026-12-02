@@ -137,11 +137,7 @@ impl ZsChange {
 }
 
 /// Absolute height of a plan grip for its 3D copy.
-pub fn plan_z(
-    m: &Model,
-    g: &Grip,
-    elev: &dyn Fn(i64) -> Result<f64, Error>,
-) -> Result<f64, Error> {
+pub fn plan_z(m: &Model, g: &Grip, elev: &dyn Fn(i64) -> Result<f64, Error>) -> Result<f64, Error> {
     match g.kind {
         Kind::Shaft => {
             let s = m.shaft(g.id)?;
@@ -234,8 +230,18 @@ mod tests {
             assert!((b.0 - a.0 - 1.5).abs() < 1e-9 && (b.1 - a.1 - 0.5).abs() < 1e-9);
         }
         assert_eq!(
-            (after.level, after.top_level, after.base_offset, after.top_offset),
-            (before.level, before.top_level, before.base_offset, before.top_offset)
+            (
+                after.level,
+                after.top_level,
+                after.base_offset,
+                after.top_offset
+            ),
+            (
+                before.level,
+                before.top_level,
+                before.base_offset,
+                before.top_offset
+            )
         );
         fx.ed.model.undo().unwrap();
         assert_eq!(fx.ed.model.shaft(id).unwrap(), before);
@@ -255,7 +261,11 @@ mod tests {
         let moved = fx.ed.model.shaft(id).unwrap();
         assert!(area(&moved.ring) > area(&before.ring) + 1e-9);
         assert_eq!(
-            moved.ring.iter().filter(|p| before.ring.contains(p)).count(),
+            moved
+                .ring
+                .iter()
+                .filter(|p| before.ring.contains(p))
+                .count(),
             3,
             "three corners stay"
         );
@@ -299,15 +309,26 @@ mod tests {
             })
             .unwrap();
         let area = |m: &Model| m.slab_quantities(up).unwrap()[0].area;
-        assert!(m.shaft_cuts(id).unwrap().iter().all(|c| !(c.kind == "slab" && c.id == up)));
+        assert!(m
+            .shaft_cuts(id)
+            .unwrap()
+            .iter()
+            .all(|c| !(c.kind == "slab" && c.id == up)));
         let whole = area(m);
         let g = grip(m, Kind::Shaft, id, Role::Move);
         drag(m, &g, v2(101.0, 1.0));
         assert!(area(m) < whole - 1e-9, "the shaft now cuts the slab");
-        assert!(m.shaft_cuts(id).unwrap().iter().any(|c| c.kind == "slab" && c.id == up));
+        assert!(m
+            .shaft_cuts(id)
+            .unwrap()
+            .iter()
+            .any(|c| c.kind == "slab" && c.id == up));
         let g = grip(m, Kind::Shaft, id, Role::Move);
         drag(m, &g, v2(-101.0, -1.0));
-        assert!((area(m) - whole).abs() < 1e-9, "moved out: the slab is whole again");
+        assert!(
+            (area(m) - whole).abs() < 1e-9,
+            "moved out: the slab is whole again"
+        );
         m.undo().unwrap();
         m.undo().unwrap();
         assert!((area(m) - whole).abs() < 1e-9);
@@ -352,7 +373,11 @@ mod tests {
         drag(&mut fx.ed.model, &g, v2(2.0, -1.0));
         let p = at(&fx.ed.model);
         assert!((p.0 - before.0 .0 - 2.0).abs() < 1e-9 && (p.1 - before.0 .1 + 1.0).abs() < 1e-9);
-        assert_eq!(fx.ed.model.zone(z).unwrap(), before.1, "the same rooms in the zone");
+        assert_eq!(
+            fx.ed.model.zone(z).unwrap(),
+            before.1,
+            "the same rooms in the zone"
+        );
         fx.ed.model.undo().unwrap();
         assert_eq!((at(&fx.ed.model), fx.ed.model.zone(z).unwrap()), before);
     }

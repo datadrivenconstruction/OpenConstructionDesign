@@ -52,8 +52,17 @@ pub fn danger_row(ui: &mut egui::Ui, th: &Theme, label: &str) -> egui::Response 
 }
 
 /// Every verb the context menus use; each has one icon slot content, see `verb_icon`.
-pub const VERBS: [&str; 9] =
-    ["open", "rename", "duplicate", "delete", "print", "edit", "move_up", "move_down", "close"];
+pub const VERBS: [&str; 9] = [
+    "open",
+    "rename",
+    "duplicate",
+    "delete",
+    "print",
+    "edit",
+    "move_up",
+    "move_down",
+    "close",
+];
 
 /// Icon of a menu verb, the same in every menu. `None` (rename) keeps the slot empty so the
 /// label still aligns with the rows that have an icon.
@@ -84,7 +93,15 @@ pub fn verb_row(
 
 /// Destructive row with the delete icon and no key hint.
 pub fn danger_icon_row(ui: &mut egui::Ui, th: &Theme, label: &str) -> egui::Response {
-    menu_item_icon(ui, th, verb_icon("delete"), label, "", MenuTone::Danger, true)
+    menu_item_icon(
+        ui,
+        th,
+        verb_icon("delete"),
+        label,
+        "",
+        MenuTone::Danger,
+        true,
+    )
 }
 
 #[cfg(test)]
@@ -100,7 +117,9 @@ mod tests {
         let mut at = 0;
         while let Some(p) = src[at..].find("context_menu(") {
             let start = at + p;
-            let Some(open) = src[start..].find('{') else { break };
+            let Some(open) = src[start..].find('{') else {
+                break;
+            };
             let mut depth = 0usize;
             let mut end = start + open;
             for (i, ch) in src[start + open..].char_indices() {
@@ -194,9 +213,18 @@ mod tests {
         for (name, src) in files {
             for m in menus(src) {
                 count += 1;
-                assert!(!m.contains("ui.button("), "{name}: raw button in a context menu");
-                assert!(!m.contains("ui.separator("), "{name}: raw separator in a context menu");
-                assert!(!m.contains("menu_button("), "{name}: egui submenu in a context menu");
+                assert!(
+                    !m.contains("ui.button("),
+                    "{name}: raw button in a context menu"
+                );
+                assert!(
+                    !m.contains("ui.separator("),
+                    "{name}: raw separator in a context menu"
+                );
+                assert!(
+                    !m.contains("menu_button("),
+                    "{name}: egui submenu in a context menu"
+                );
             }
         }
         assert!(count >= 6, "menus found: {count}");
@@ -221,9 +249,8 @@ mod tests {
     #[test]
     fn remaining_menus_use_icon_rows() {
         // `#[cfg(test)] mod x;` lines sit among the code: the scan ends at the test module
-        let strip = |s: &str| {
-            s[..s.find("#[cfg(test)]\nmod tests {").unwrap_or(s.len())].to_string()
-        };
+        let strip =
+            |s: &str| s[..s.find("#[cfg(test)]\nmod tests {").unwrap_or(s.len())].to_string();
         let dv = strip(include_str!("drafting_view.rs"));
         let ip = strip(include_str!("imported_props.rs"));
         let sv = strip(include_str!("sheet_view.rs"));
@@ -243,7 +270,9 @@ mod tests {
         // same commands, same order as before the icons
         let open = dv.find("\"open\", \"drafting_view.open\"").unwrap();
         let ren = dv.find("\"rename\", \"drafting_view.rename\"").unwrap();
-        let dup = dv.find("\"duplicate\", \"drafting_view.duplicate\"").unwrap();
+        let dup = dv
+            .find("\"duplicate\", \"drafting_view.duplicate\"")
+            .unwrap();
         // the first delete row belongs to the toolbar menu above the list menu
         let del = dup + dv[dup..].find("verb_row(ui, th, \"delete\"").unwrap();
         assert!(open < ren && ren < dup && dup < del);
@@ -305,7 +334,10 @@ mod tests {
                 xs.push(x[0]);
             }
             let first = xs[0];
-            assert!(xs.iter().all(|x| (x - first).abs() < 0.5), "{lang:?} {xs:?}");
+            assert!(
+                xs.iter().all(|x| (x - first).abs() < 0.5),
+                "{lang:?} {xs:?}"
+            );
         }
     }
 
@@ -321,7 +353,12 @@ mod tests {
             assert!(panels.contains(needle), "{needle}");
         }
         let dv = include_str!("drafting_view.rs");
-        for needle in ["Row::Open(d.id)", "Row::Rename(d.id)", "Row::Duplicate(d.id)", "Row::Delete(d.id)"] {
+        for needle in [
+            "Row::Open(d.id)",
+            "Row::Rename(d.id)",
+            "Row::Duplicate(d.id)",
+            "Row::Delete(d.id)",
+        ] {
             assert!(dv.contains(needle), "{needle}");
         }
     }

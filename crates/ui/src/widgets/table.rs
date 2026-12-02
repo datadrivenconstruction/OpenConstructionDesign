@@ -147,7 +147,11 @@ pub fn row_colors(s: &Sem, state: RowState, hovered: bool) -> (Color32, Color32,
     match state {
         RowState::Normal => (hover, s.text_primary, s.text_secondary),
         RowState::Selected => {
-            let fill = if hovered { s.bg_selected_hover } else { s.bg_selected };
+            let fill = if hovered {
+                s.bg_selected_hover
+            } else {
+                s.bg_selected
+            };
             (fill, s.accent, s.accent)
         }
         // a state of the row, the Ui stays enabled: nothing else fades it
@@ -308,23 +312,32 @@ impl<'a> Table<'a> {
             let eff: Vec<Column<'_>> = cols
                 .iter()
                 .enumerate()
-                .map(|(i, c)| match ui.data_mut(|m| m.get_persisted::<f32>(over_id.with(i))) {
-                    Some(w) => c.fixed(w),
-                    None => *c,
-                })
+                .map(
+                    |(i, c)| match ui.data_mut(|m| m.get_persisted::<f32>(over_id.with(i))) {
+                        Some(w) => c.fixed(w),
+                        None => *c,
+                    },
+                )
                 .collect();
             let cols = &eff[..];
             let head_h = header_h(row_h);
             // a body that scrolls gives its bar a gutter: the columns end where the rows do
-            let fits_h = self.max_height.min((ui.available_height() - head_h).max(row_h));
+            let fits_h = self
+                .max_height
+                .min((ui.available_height() - head_h).max(row_h));
             let scrolls = rows as f32 * row_h > fits_h + 0.5;
-            let gutter = if scrolls { ui.spacing().scroll.allocated_width() } else { 0.0 };
+            let gutter = if scrolls {
+                ui.spacing().scroll.allocated_width()
+            } else {
+                0.0
+            };
             let widths = column_widths(cols, (w - gutter).max(0.0));
             let (head, _) = ui.allocate_exact_size(Vec2::new(w, head_h), Sense::hover());
             ui.painter().rect_filled(head, 0.0, s.bg_panel);
             let mut x = head.left();
             for (i, c) in cols.iter().enumerate() {
-                let r = Rect::from_min_size(egui::pos2(x, head.top()), Vec2::new(widths[i], head_h));
+                let r =
+                    Rect::from_min_size(egui::pos2(x, head.top()), Vec2::new(widths[i], head_h));
                 x += widths[i];
                 let sense = if c.sortable {
                     Sense::click()
@@ -479,10 +492,8 @@ impl<'a> Table<'a> {
                         cr.max.x += widths[i + 1..=i + more].iter().sum::<f32>();
                         covered = more;
                         if let Some(c) = cl.edge {
-                            let bar = Rect::from_min_size(
-                                r.min,
-                                Vec2::new(stroke::CONTROL * 3.0, row_h),
-                            );
+                            let bar =
+                                Rect::from_min_size(r.min, Vec2::new(stroke::CONTROL * 3.0, row_h));
                             ui.painter().rect_filled(bar, 0.0, c);
                         }
                         let inner = cr.shrink2(Vec2::new(d.pad_x, 0.0));
@@ -563,7 +574,14 @@ mod tests {
             let s = sem(dark);
             for hov in [false, true] {
                 let (fill, ink, muted) = row_colors(&s, RowState::Selected, hov);
-                assert_eq!(fill, if hov { s.bg_selected_hover } else { s.bg_selected });
+                assert_eq!(
+                    fill,
+                    if hov {
+                        s.bg_selected_hover
+                    } else {
+                        s.bg_selected
+                    }
+                );
                 assert_eq!(ink, s.accent);
                 assert!(contrast(ink, fill) >= 4.5, "dark={dark} hover={hov}");
                 assert_eq!(muted, ink);
@@ -594,7 +612,10 @@ mod resize_tests {
         let cols = [Column::text("a"), Column::text("b").fixed(100.0)];
         let w = column_widths(&cols, 300.0);
         assert_eq!(w, vec![200.0, 100.0]);
-        let cols = [Column::text("a").fixed(120.0), Column::text("b").fixed(100.0)];
+        let cols = [
+            Column::text("a").fixed(120.0),
+            Column::text("b").fixed(100.0),
+        ];
         assert_eq!(column_widths(&cols, 300.0), vec![120.0, 100.0]);
     }
 }

@@ -214,7 +214,9 @@ enum ToWorker {
 }
 
 enum Event {
-    Sheet { ok: bool },
+    Sheet {
+        ok: bool,
+    },
     File,
     Failed(String),
     IoFailed {
@@ -223,7 +225,9 @@ enum Event {
         raw: String,
     },
     SavedAs(PathBuf),
-    Finished { cancelled: bool },
+    Finished {
+        cancelled: bool,
+    },
 }
 
 /// Shared PDF: written to a temporary file page by page, renamed at the end.
@@ -571,7 +575,9 @@ impl PrintJob {
                 Err(TryRecvError::Empty) => return,
                 Err(TryRecvError::Disconnected) => {
                     if !self.finished {
-                        self.out.failures.push(Failure::Text(crate::jobs::internal_error()));
+                        self.out
+                            .failures
+                            .push(Failure::Text(crate::jobs::internal_error()));
                         self.finished = true;
                     }
                     return;
@@ -624,7 +630,9 @@ impl PrintJob {
                 })));
             }
             Err(e) => {
-                self.out.failures.push(Failure::Text(format!("{}: {}", item.label, e.0)));
+                self.out
+                    .failures
+                    .push(Failure::Text(format!("{}: {}", item.label, e.0)));
                 self.done += 1;
             }
         }
@@ -687,7 +695,9 @@ mod tests {
     fn non_ascii_folder_and_file_names_are_written_and_replaced() {
         // Cyrillic, CJK and a diacritic in both the folder and the file name
         let dir = temp("\u{43f}\u{43b}\u{430}\u{43d}_\u{5E73}\u{9762}\u{56FE}_caf\u{e9}");
-        let f = dir.join("\u{41f}\u{43b}\u{430}\u{43d} \u{65E5}\u{672C}\u{8A9E} \u{141}\u{f3}d\u{17a}.pdf");
+        let f = dir.join(
+            "\u{41f}\u{43b}\u{430}\u{43d} \u{65E5}\u{672C}\u{8A9E} \u{141}\u{f3}d\u{17a}.pdf",
+        );
         write_atomic(&f, b"one").unwrap();
         write_atomic(&f, b"two").unwrap();
         assert_eq!(std::fs::read(&f).unwrap(), b"two");
@@ -736,10 +746,16 @@ mod tests {
         p.pdf = false;
         p.svg = true;
         let report = print_to(&ed, true, &p, &[a, b], &dir).unwrap();
-        assert!(report.contains(&crate::app2_fx::fx("print_files_2")), "{report}");
+        assert!(
+            report.contains(&crate::app2_fx::fx("print_files_2")),
+            "{report}"
+        );
         for n in ["A-101 - a.svg", "A-102 - b.svg"] {
             let t = std::fs::read_to_string(dir.join(n)).unwrap();
-            assert!(t.starts_with("<?xml") && t.contains("<svg") && t.trim_end().ends_with("</svg>"), "{n}");
+            assert!(
+                t.starts_with("<?xml") && t.contains("<svg") && t.trim_end().ends_with("</svg>"),
+                "{n}"
+            );
         }
         assert!(!dir.join("A-101 - a.pdf").exists());
         // with the set's PDF: the SVGs land beside it and count as replaced files
@@ -759,7 +775,10 @@ mod tests {
         let mut p = Print::new(None);
         p.separate = true;
         let report = print_to(&ed, true, &p, &[a, 999_999, b], &dir).unwrap();
-        assert!(report.contains(&crate::app2_fx::fx("print_files_2")), "{report}");
+        assert!(
+            report.contains(&crate::app2_fx::fx("print_files_2")),
+            "{report}"
+        );
         assert!(report.contains("999999"), "{report}");
         assert!(dir.join("A-101 - a.pdf").is_file());
         assert!(dir.join("A-102 - b.pdf").is_file());
@@ -769,7 +788,10 @@ mod tests {
         std::fs::create_dir_all(dir.join("A-101 - a.pdf")).unwrap();
         let report = print_to(&ed, true, &p, &[a, b], &dir).unwrap();
         assert!(report.contains("A-101 a"), "{report}");
-        assert!(report.contains(&crate::app2_fx::fx("print_files_1")), "{report}");
+        assert!(
+            report.contains(&crate::app2_fx::fx("print_files_1")),
+            "{report}"
+        );
         only_temp_free(&dir);
 
         // shared PDF: without the failed sheet, but with the rest

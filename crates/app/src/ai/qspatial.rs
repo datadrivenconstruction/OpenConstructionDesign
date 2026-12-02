@@ -68,7 +68,11 @@ pub fn space_of(ed: &Editor) -> Result<Space, String> {
     let mut meta = vec![];
     for r in all.iter() {
         if r.cat == "room" {
-            if let Some(q) = ed.model.room_quantities(r.id()).map_err(|e| e.to_string())? {
+            if let Some(q) = ed
+                .model
+                .room_quantities(r.id())
+                .map_err(|e| e.to_string())?
+            {
                 sp.rooms.push(Room {
                     id: r.id(),
                     level: r.level,
@@ -81,7 +85,12 @@ pub fn space_of(ed: &Editor) -> Result<Space, String> {
             continue;
         };
         keys.push((kind.to_string(), r.id()));
-        meta.push((r.cat, r.id(), r.level, r.nums.iter().find(|n| n.0 == "length").map(|n| n.1)));
+        meta.push((
+            r.cat,
+            r.id(),
+            r.level,
+            r.nums.iter().find(|n| n.0 == "length").map(|n| n.1),
+        ));
     }
     let bounds = ed
         .model
@@ -178,7 +187,8 @@ fn ray_t(o: [f64; 3], d: [f64; 3], lo: [f64; 3], hi: [f64; 3], tmax: f64) -> Opt
 }
 
 pub(crate) fn inside_ring(rings: &[Vec<(f64, f64)>], x: f64, y: f64) -> bool {
-    let ring = |r: &Vec<(f64, f64)>| -> Vec<V2> { r.iter().map(|p| V2 { x: p.0, y: p.1 }).collect() };
+    let ring =
+        |r: &Vec<(f64, f64)>| -> Vec<V2> { r.iter().map(|p| V2 { x: p.0, y: p.1 }).collect() };
     let p = V2 { x, y };
     let Some((outer, holes)) = rings.split_first() else {
         return false;
@@ -196,12 +206,10 @@ impl Space {
     fn target(&self, v: &J) -> Result<(([f64; 3], [f64; 3]), Option<(&'static str, i64)>), String> {
         if let Some(s) = v["ref"].as_str() {
             let (cat, id) = parse_ref(s)?;
-            let e = self
-                .el(cat, id)
-                .ok_or_else(|| {
-                    let what = format!("no element with bounds: {}", fmt::text(s));
-                    CmdError::wire(ErrorCode::NotFound, what)
-                })?;
+            let e = self.el(cat, id).ok_or_else(|| {
+                let what = format!("no element with bounds: {}", fmt::text(s));
+                CmdError::wire(ErrorCode::NotFound, what)
+            })?;
             return Ok(((e.lo, e.hi), Some((e.cat, e.id))));
         }
         if v["point"].is_array() {
@@ -243,7 +251,11 @@ pub fn run(sp: &Space, a: &J) -> Result<Found, String> {
                 .filter(|r| r.is_finite() && *r >= 0.0)
                 .ok_or("near.radius must be a number of metres, 0 or more")?;
             let ((lo, hi), me) = sp.target(q)?;
-            for e in sp.els.iter().filter(|e| want(e) && me != Some((e.cat, e.id))) {
+            for e in sp
+                .els
+                .iter()
+                .filter(|e| want(e) && me != Some((e.cat, e.id)))
+            {
                 let d = gap(lo, hi, e.lo, e.hi);
                 if d <= radius {
                     push(e, d);
@@ -275,7 +287,11 @@ pub fn run(sp: &Space, a: &J) -> Result<Found, String> {
         }
         "intersects" => {
             let ((lo, hi), me) = sp.target(q)?;
-            for e in sp.els.iter().filter(|e| want(e) && me != Some((e.cat, e.id))) {
+            for e in sp
+                .els
+                .iter()
+                .filter(|e| want(e) && me != Some((e.cat, e.id)))
+            {
                 if gap(lo, hi, e.lo, e.hi) == 0.0 {
                     push(e, 0.0);
                 }
@@ -311,10 +327,17 @@ pub fn run(sp: &Space, a: &J) -> Result<Found, String> {
             .then(x.id.cmp(&y.id))
             .then(x.cat.cmp(y.cat))
     });
-    let (limit, offset, note) = ddc_ai::limits::page_args(a, DEFAULT_LIMIT, &ddc_ai::limits::QUERY_PAGE);
+    let (limit, offset, note) =
+        ddc_ai::limits::page_args(a, DEFAULT_LIMIT, &ddc_ai::limits::QUERY_PAGE);
     let total = hits.len();
     let hits = hits.into_iter().skip(offset).take(limit).collect();
-    Ok(Found { mode, total, offset, note, hits })
+    Ok(Found {
+        mode,
+        total,
+        offset,
+        note,
+        hits,
+    })
 }
 
 /// The reply a model reads: units first, then counts, then the rows.
@@ -339,7 +362,10 @@ pub fn answer(sp: &Space, a: &J, max_chars: usize) -> Result<Reply, String> {
     o.put("returned", &json!(rows.len()));
     o.put("more", &json!(f.total - f.offset.min(f.total) - rows.len()));
     if f.offset > 0 || f.offset + rows.len() < f.total {
-        o.put_own("truncated", &ddc_ai::limits::truncated(f.offset, rows.len(), f.total));
+        o.put_own(
+            "truncated",
+            &ddc_ai::limits::truncated(f.offset, rows.len(), f.total),
+        );
     }
     if let Some(n) = &f.note {
         o.put_own("limit_note", &json!(n));
@@ -356,7 +382,14 @@ mod tests {
     use super::*;
 
     fn el(cat: &'static str, id: i64, level: i64, lo: [f64; 3], hi: [f64; 3]) -> El {
-        El { cat, id, level, lo, hi, axis: None }
+        El {
+            cat,
+            id,
+            level,
+            lo,
+            hi,
+            axis: None,
+        }
     }
 
     fn cube(cat: &'static str, id: i64, x: f64) -> El {
@@ -370,10 +403,18 @@ mod tests {
     #[test]
     fn near_sorted_by_distance() {
         let sp = Space {
-            els: vec![cube("wall", 1, 10.0), cube("wall", 2, 3.0), cube("column", 3, 5.0)],
+            els: vec![
+                cube("wall", 1, 10.0),
+                cube("wall", 2, 3.0),
+                cube("column", 3, 5.0),
+            ],
             rooms: vec![],
         };
-        let f = run(&sp, &json!({"near": {"point": [0.0, 0.5, 0.5], "radius": 6.0}})).unwrap();
+        let f = run(
+            &sp,
+            &json!({"near": {"point": [0.0, 0.5, 0.5], "radius": 6.0}}),
+        )
+        .unwrap();
         assert_eq!(ids(&f), vec![2, 3]);
         assert!((f.hits[0].d - 3.0).abs() < 1e-9 && (f.hits[1].d - 5.0).abs() < 1e-9);
         // a ref leaves itself out; the gap is box to box
@@ -384,25 +425,44 @@ mod tests {
     #[test]
     fn inside_room_uses_polygon_not_box() {
         // L-shaped room: the box of the polygon is 4 x 4, the notch is x>2, y>2
-        let l = vec![(0.0, 0.0), (4.0, 0.0), (4.0, 2.0), (2.0, 2.0), (2.0, 4.0), (0.0, 4.0)];
+        let l = vec![
+            (0.0, 0.0),
+            (4.0, 0.0),
+            (4.0, 2.0),
+            (2.0, 2.0),
+            (2.0, 4.0),
+            (0.0, 4.0),
+        ];
         let sp = Space {
             els: vec![
                 el("column", 1, 1, [0.9, 0.9, 0.0], [1.1, 1.1, 3.0]),
                 el("column", 2, 1, [2.9, 2.9, 0.0], [3.1, 3.1, 3.0]),
                 el("column", 3, 2, [0.9, 0.9, 0.0], [1.1, 1.1, 3.0]),
             ],
-            rooms: vec![Room { id: 7, level: 1, rings: vec![l] }],
+            rooms: vec![Room {
+                id: 7,
+                level: 1,
+                rings: vec![l],
+            }],
         };
         let f = run(&sp, &json!({"inside": {"room": "room:7"}})).unwrap();
         assert_eq!(ids(&f), vec![1]);
-        let f = run(&sp, &json!({"inside": {"box": {"min": [0, 0, 0], "max": [4, 4, 4]}}})).unwrap();
+        let f = run(
+            &sp,
+            &json!({"inside": {"box": {"min": [0, 0, 0], "max": [4, 4, 4]}}}),
+        )
+        .unwrap();
         assert_eq!(ids(&f), vec![1, 2, 3]);
     }
 
     #[test]
     fn ray_hits_first_element() {
         let sp = Space {
-            els: vec![cube("wall", 5, 8.0), cube("wall", 6, 2.0), cube("wall", 7, -4.0)],
+            els: vec![
+                cube("wall", 5, 8.0),
+                cube("wall", 6, 2.0),
+                cube("wall", 7, -4.0),
+            ],
             rooms: vec![],
         };
         let f = run(
@@ -418,7 +478,12 @@ mod tests {
     #[test]
     fn intersects_and_on_level() {
         let sp = Space {
-            els: vec![cube("wall", 1, 0.0), cube("wall", 2, 0.5), cube("beam", 3, 1.0), cube("beam", 4, 5.0)],
+            els: vec![
+                cube("wall", 1, 0.0),
+                cube("wall", 2, 0.5),
+                cube("beam", 3, 1.0),
+                cube("beam", 4, 5.0),
+            ],
             rooms: vec![],
         };
         let f = run(&sp, &json!({"intersects": {"ref": "wall:1"}})).unwrap();
@@ -431,7 +496,11 @@ mod tests {
     fn order_is_deterministic() {
         // equal distances: the lower id first, whatever the input order
         let a = Space {
-            els: vec![cube("wall", 9, 3.0), cube("wall", 4, 3.0), cube("beam", 6, 3.0)],
+            els: vec![
+                cube("wall", 9, 3.0),
+                cube("wall", 4, 3.0),
+                cube("beam", 6, 3.0),
+            ],
             rooms: vec![],
         };
         let mut b = a.clone();
@@ -469,7 +538,10 @@ mod tests {
         };
         let q = json!({"near": {"point": [0.0, 0.0, 0.0], "radius": 1000.0}, "limit": 10});
         let v: J = serde_json::from_str(&answer(&sp, &q, 4000).unwrap().text).unwrap();
-        assert_eq!(v["truncated"]["note"], "truncated: shown 10 of 30; next: offset=10");
+        assert_eq!(
+            v["truncated"]["note"],
+            "truncated: shown 10 of 30; next: offset=10"
+        );
         let next = v["truncated"]["next"]["offset"].as_u64().unwrap();
         let q = json!({"near": {"point": [0.0, 0.0, 0.0], "radius": 1000.0}, "limit": 10, "offset": next});
         let v: J = serde_json::from_str(&answer(&sp, &q, 4000).unwrap().text).unwrap();
@@ -478,16 +550,27 @@ mod tests {
         // an asked limit over the cap is lowered and said so
         let q = json!({"near": {"point": [0.0, 0.0, 0.0], "radius": 1000.0}, "limit": 500});
         let v: J = serde_json::from_str(&answer(&sp, &q, 8000).unwrap().text).unwrap();
-        assert!(v["limit_note"].as_str().unwrap().contains("query_page"), "{v}");
+        assert!(
+            v["limit_note"].as_str().unwrap().contains("query_page"),
+            "{v}"
+        );
     }
 
     #[test]
     fn empty_model() {
         let ed = Editor::new_in_memory().unwrap();
         let sp = space_of(&ed).unwrap();
-        let r = answer(&sp, &json!({"near": {"point": [0, 0, 0], "radius": 5}}), 2000).unwrap();
+        let r = answer(
+            &sp,
+            &json!({"near": {"point": [0, 0, 0], "radius": 5}}),
+            2000,
+        )
+        .unwrap();
         let v: J = serde_json::from_str(&r.text).unwrap();
-        assert_eq!((v["total"].as_u64(), v["more"].as_u64()), (Some(0), Some(0)));
+        assert_eq!(
+            (v["total"].as_u64(), v["more"].as_u64()),
+            (Some(0), Some(0))
+        );
         assert!(v["hits"].as_array().unwrap().is_empty());
         assert!(run(&sp, &json!({})).is_err());
         assert!(run(&sp, &json!({"near": {"ref": "wall:1", "radius": 1}})).is_err());

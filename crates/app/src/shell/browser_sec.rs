@@ -62,10 +62,8 @@ pub(crate) fn row(
     let (lead_x, text_x) = slots(r.left(), depth);
     if let Some(name) = icon {
         let px = icon_size::SM;
-        let ic = egui::Rect::from_center_size(
-            egui::pos2(lead_x, r.center().y),
-            egui::Vec2::splat(px),
-        );
+        let ic =
+            egui::Rect::from_center_size(egui::pos2(lead_x, r.center().y), egui::Vec2::splat(px));
         icons.paint(ui, &ddc_ui::widgets::icon_name(name, on), px as u32, ic, tc);
     }
     let mut room = r.right() - text_x - space::SM;
@@ -82,7 +80,8 @@ pub(crate) fn row(
     let font = th.font(if on { Role::BodyStrong } else { Role::Body });
     let g = elided(ui, text, font, tc, room);
     let cut = g.elided;
-    ui.painter().galley(egui::pos2(text_x, r.center().y - g.size().y / 2.0), g, tc);
+    ui.painter()
+        .galley(egui::pos2(text_x, r.center().y - g.size().y / 2.0), g, tc);
     if cut {
         resp.on_hover_text(text)
     } else {
@@ -96,10 +95,21 @@ pub(crate) fn add_row(ui: &mut egui::Ui, th: &Theme, label: &str, tip: &str) -> 
     let (r, resp) = ui.allocate_exact_size(egui::vec2(w, ROW_H), Sense::click());
     if ui.is_rect_visible(r) {
         let fg = ddc_ui::widgets::paint_state(ui, th, r, &resp, false);
-        let col = if resp.hovered() { fg } else { th.c("text.secondary") };
+        let col = if resp.hovered() {
+            fg
+        } else {
+            th.c("text.secondary")
+        };
         let text_x = slots(r.left(), 0).1;
-        let g = elided(ui, label, th.font(Role::Body), col, r.right() - text_x - space::SM);
-        ui.painter().galley(egui::pos2(text_x, r.center().y - g.size().y / 2.0), g, col);
+        let g = elided(
+            ui,
+            label,
+            th.font(Role::Body),
+            col,
+            r.right() - text_x - space::SM,
+        );
+        ui.painter()
+            .galley(egui::pos2(text_x, r.center().y - g.size().y / 2.0), g, col);
     }
     if tip.is_empty() {
         resp.clicked()
@@ -109,7 +119,11 @@ pub(crate) fn add_row(ui: &mut egui::Ui, th: &Theme, label: &str, tip: &str) -> 
 }
 
 fn count_galley(ui: &egui::Ui, th: &Theme, n: usize) -> std::sync::Arc<egui::Galley> {
-    ui.painter().layout_no_wrap(n.to_string(), th.font(Role::Numeric), th.c("text.secondary"))
+    ui.painter().layout_no_wrap(
+        n.to_string(),
+        th.font(Role::Numeric),
+        th.c("text.secondary"),
+    )
 }
 
 /// Hit slot of the Add button: left of the count, or at the right edge without one.
@@ -118,7 +132,10 @@ fn add_slot(ui: &egui::Ui, th: &Theme, r: egui::Rect, count: Option<usize>) -> e
         Some(n) => r.right() - space::SM - count_galley(ui, th, n).size().x - space::XS,
         None => r.right() - space::SM,
     };
-    egui::Rect::from_min_max(egui::pos2(right - ROW_H, r.top()), egui::pos2(right, r.bottom()))
+    egui::Rect::from_min_max(
+        egui::pos2(right - ROW_H, r.top()),
+        egui::pos2(right, r.bottom()),
+    )
 }
 
 fn paint_plus(p: &egui::Painter, slot: egui::Rect, col: egui::Color32) {
@@ -142,14 +159,21 @@ fn paint_head(
     hot: bool,
     reserve: f32,
 ) {
-    let col = if hot { th.c("text.primary") } else { th.c("text.secondary") };
+    let col = if hot {
+        th.c("text.primary")
+    } else {
+        th.c("text.secondary")
+    };
     let (lead_x, text_x) = slots(r.left(), 0);
     paint_chevron(p, egui::pos2(lead_x, r.center().y), open, col);
     let mut room = r.right() - text_x - space::SM - reserve;
     if let Some(n) = count {
         let g = count_galley(ui, th, n);
         room -= g.size().x + space::SM;
-        let pos = egui::pos2(r.right() - space::SM - g.size().x, r.center().y - g.size().y / 2.0);
+        let pos = egui::pos2(
+            r.right() - space::SM - g.size().x,
+            r.center().y - g.size().y / 2.0,
+        );
         p.galley(pos, g, th.c("text.secondary"));
     }
     let g = elided(ui, &title.to_uppercase(), th.font(Role::Section), col, room);
@@ -172,14 +196,20 @@ pub(crate) fn section(
     let w = ui.available_width();
     let (r, resp) = ui.allocate_exact_size(egui::vec2(w, ROW_H), Sense::click());
     let hot = ui.rect_contains_pointer(r);
-    let mut add = ui.data_mut(|d| d.remove_temp::<bool>(pin_add_id(id))).unwrap_or(false);
+    let mut add = ui
+        .data_mut(|d| d.remove_temp::<bool>(pin_add_id(id)))
+        .unwrap_or(false);
     let mut reserve = 0.0;
     if let Some(tip) = add_tip {
         let slot = add_slot(ui, th, r, count);
         reserve = r.right() - slot.left();
         let hit = ui.interact(slot, id.with("add"), Sense::click());
         if hot || hit.has_focus() {
-            let col = if hit.hovered() { th.c("text.primary") } else { th.c("text.secondary") };
+            let col = if hit.hovered() {
+                th.c("text.primary")
+            } else {
+                th.c("text.secondary")
+            };
             paint_plus(ui.painter(), slot, col);
         }
         add |= ddc_ui::widgets::rich_tooltip(hit, th, tip, "", "").clicked();
@@ -197,21 +227,27 @@ pub(crate) fn section(
         open,
         add_tip: add_tip.map(str::to_string),
     };
-    ui.data_mut(|d| d.get_temp_mut_or_default::<Vec<Head>>(egui::Id::new(HEADS)).push(head));
+    ui.data_mut(|d| {
+        d.get_temp_mut_or_default::<Vec<Head>>(egui::Id::new(HEADS))
+            .push(head)
+    });
     Section { open, add }
 }
 
 /// The header whose section is scrolled past `clip_top`: `(index, y)` with `y` the top of the
 /// pinned header, pushed up by the next header. `spans` are `(header top, section end)`.
 pub(crate) fn pinned(spans: &[(f32, f32)], clip_top: f32, h: f32) -> Option<(usize, f32)> {
-    let i = spans.iter().rposition(|&(top, end)| top < clip_top - 0.5 && end > clip_top)?;
+    let i = spans
+        .iter()
+        .rposition(|&(top, end)| top < clip_top - 0.5 && end > clip_top)?;
     Some((i, clip_top.min(spans[i].1 - h)))
 }
 
 /// Call once at the end of the scroll content: pins the header of the section in view.
 pub(crate) fn end(ui: &mut egui::Ui, th: &Theme) {
-    let heads: Vec<Head> =
-        ui.data_mut(|d| d.remove_temp::<Vec<Head>>(egui::Id::new(HEADS))).unwrap_or_default();
+    let heads: Vec<Head> = ui
+        .data_mut(|d| d.remove_temp::<Vec<Head>>(egui::Id::new(HEADS)))
+        .unwrap_or_default();
     let clip = ui.clip_rect();
     let bottom = ui.min_rect().bottom();
     let spans: Vec<(f32, f32)> = heads
@@ -242,7 +278,11 @@ pub(crate) fn end(ui: &mut egui::Ui, th: &Theme) {
     if let (Some(slot), Some(tip)) = (slot, h.add_tip.as_deref()) {
         let ahit = ui.interact(slot, h.id.with("pin.addbtn"), Sense::click());
         if hot || ahit.has_focus() {
-            let col = if ahit.hovered() { th.c("text.primary") } else { th.c("text.secondary") };
+            let col = if ahit.hovered() {
+                th.c("text.primary")
+            } else {
+                th.c("text.secondary")
+            };
             paint_plus(&p, slot, col);
         }
         add = ddc_ui::widgets::rich_tooltip(ahit, th, tip, "", "").clicked();

@@ -77,7 +77,11 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     let k = m.key();
     let title = c.t(&format!("tip.ctx.{k}.title"));
     let text = c.t(&format!("tip.ctx.{k}.text"));
-    let (head, got, off) = (c.t("tip.ctx.head"), c.t("tip.ctx.got_it"), c.t("tip.ctx.off"));
+    let (head, got, off) = (
+        c.t("tip.ctx.head"),
+        c.t("tip.ctx.got_it"),
+        c.t("tip.ctx.off"),
+    );
     let mut act = 0;
     let out = egui::Area::new(egui::Id::new("ddc.quick.ctx_tip"))
         .order(ddc_ui::z::Z::Canvas.order())

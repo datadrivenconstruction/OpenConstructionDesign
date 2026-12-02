@@ -42,7 +42,12 @@ fn a_refused_draft_is_repaired_and_reaches_the_editor_untouched_project() {
     let (code, detail) = ddc_ai::fake::refusal_of(&r[0].0).expect("a typed refusal");
     assert!(r[0].1 && code == "draft_invalid", "{}", r[0].0);
     assert_eq!(detail["findings"][0]["code"], "unknown_ref");
-    assert!(detail["findings"][0]["excerpt"].as_array().is_some_and(|e| !e.is_empty()), "{detail}");
+    assert!(
+        detail["findings"][0]["excerpt"]
+            .as_array()
+            .is_some_and(|e| !e.is_empty()),
+        "{detail}"
+    );
     assert!(!r[1].1, "{}", r[1].0);
     assert!(r[1].0.contains("\"rounds_used\":1"), "{}", r[1].0);
     let drafts: Vec<_> = s
@@ -56,7 +61,11 @@ fn a_refused_draft_is_repaired_and_reaches_the_editor_untouched_project() {
     assert_eq!(drafts.len(), 1, "{drafts:?}");
     assert_eq!(drafts[0].0, "Desk");
     assert_eq!(drafts[0].1 .0, 1, "one refused round before it passed");
-    assert_eq!(live_hash(&ed.model), hash, "a draft never touches the model");
+    assert_eq!(
+        live_hash(&ed.model),
+        hash,
+        "a draft never touches the model"
+    );
     assert_eq!(ed.model.journal_len().unwrap(), ops);
     assert!(ed.model.fam_docs().unwrap().is_empty());
 }
@@ -69,7 +78,11 @@ fn draft_writes_no_journal() {
     let ops = ed.model.journal_len().unwrap();
     let (mut s, provider) = run(&mut ed, vec![tool("family_draft", json!({ "text": DESK }))]);
     let r = tool_results(&provider);
-    assert!(!r[0].1 && r[0].0.contains("\"status\":\"draft\""), "{}", r[0].0);
+    assert!(
+        !r[0].1 && r[0].0.contains("\"status\":\"draft\""),
+        "{}",
+        r[0].0
+    );
     let queued: Vec<bool> = s
         .drain_events()
         .into_iter()

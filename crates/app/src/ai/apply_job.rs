@@ -51,7 +51,10 @@ pub fn spawn(ed: &mut Editor, w: Write<'static>) -> Result<Handle, Write<'static
     let slot: Slot = Arc::new(Mutex::new(Some((m, w))));
     let taken = slot.clone();
     // numbers read on the worker as the UI thread reads them
-    let (units, mark) = (crate::units::active_units(), crate::units::ui_decimal_mark());
+    let (units, mark) = (
+        crate::units::active_units(),
+        crate::units::ui_decimal_mark(),
+    );
     #[cfg(test)]
     let hold = HOLD.with(|h| h.borrow_mut().take());
     let work = move || {
@@ -81,7 +84,11 @@ pub fn spawn(ed: &mut Editor, w: Write<'static>) -> Result<Handle, Write<'static
             return Err(w);
         }
     }
-    Ok(Handle { rx, slot, parts: vec![] })
+    Ok(Handle {
+        rx,
+        slot,
+        parts: vec![],
+    })
 }
 
 fn put_back(ed: &mut Editor, m: Model) {

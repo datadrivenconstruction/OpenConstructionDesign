@@ -65,7 +65,10 @@ fn number(s: &str) -> Option<f64> {
 }
 
 fn family(count: &str, step: &str, start: &str, u: crate::units::Units) -> Result<Family, String> {
-    let n = count.trim().parse::<usize>().map_err(|_| "count".to_string())?;
+    let n = count
+        .trim()
+        .parse::<usize>()
+        .map_err(|_| "count".to_string())?;
     if n == 0 {
         return Ok(Family::new(0, 1.0, start.trim()));
     }
@@ -78,8 +81,10 @@ fn family(count: &str, step: &str, start: &str, u: crate::units::Units) -> Resul
 pub fn lines_of(st: &State, u: crate::units::Units) -> Result<Vec<Line>, String> {
     let set = GridSet {
         origin: (
-            crate::units::parse_typed_signed(&st.ox, u, crate::units::ui_decimal_mark()).map_err(|_| "origin")?,
-            crate::units::parse_typed_signed(&st.oy, u, crate::units::ui_decimal_mark()).map_err(|_| "origin")?,
+            crate::units::parse_typed_signed(&st.ox, u, crate::units::ui_decimal_mark())
+                .map_err(|_| "origin")?,
+            crate::units::parse_typed_signed(&st.oy, u, crate::units::ui_decimal_mark())
+                .map_err(|_| "origin")?,
         ),
         angle: number(&st.angle).ok_or("angle")?,
         overhang: 1.5,
@@ -101,7 +106,10 @@ pub fn create(ed: &mut Editor, ls: &[Line]) -> Result<(), String> {
     if let Some(l) = ls.iter().find(|l| taken.contains(&l.name)) {
         return Err(format!("clash:{}", l.name));
     }
-    let specs: Vec<GridSpec> = ls.iter().map(|l| GridSpec::line(&l.name, l.a, l.b)).collect();
+    let specs: Vec<GridSpec> = ls
+        .iter()
+        .map(|l| GridSpec::line(&l.name, l.a, l.b))
+        .collect();
     ed.run_op(OpFn(Arc::new(move |m| {
         for s in &specs {
             m.add_grid(s)?;
@@ -145,18 +153,33 @@ pub fn body(ui: &mut egui::Ui, st: &mut State, ed: &mut Editor, ru: bool) -> boo
         } else {
             (&mut st.y_count, &mut st.y_step, &mut st.y_start)
         };
-        kit::labeled_row(ui, tr("gridset.count"), |ui| field(ui, &th, &format!("{id}c"), count, ru));
-        kit::labeled_row(ui, tr("gridset.spacing"), |ui| field(ui, &th, &format!("{id}s"), step, ru));
-        kit::labeled_row(ui, tr("gridset.start"), |ui| field(ui, &th, &format!("{id}l"), start, ru));
+        kit::labeled_row(ui, tr("gridset.count"), |ui| {
+            field(ui, &th, &format!("{id}c"), count, ru)
+        });
+        kit::labeled_row(ui, tr("gridset.spacing"), |ui| {
+            field(ui, &th, &format!("{id}s"), step, ru)
+        });
+        kit::labeled_row(ui, tr("gridset.start"), |ui| {
+            field(ui, &th, &format!("{id}l"), start, ru)
+        });
         ui.add_space(space::XS);
     }
     kit::section_title(ui, tr("gridset.frame"));
-    kit::labeled_row(ui, tr("gridset.angle"), |ui| field(ui, &th, "ang", &mut st.angle, ru));
-    kit::labeled_row(ui, tr("gridset.origin_x"), |ui| field(ui, &th, "ox", &mut st.ox, ru));
-    kit::labeled_row(ui, tr("gridset.origin_y"), |ui| field(ui, &th, "oy", &mut st.oy, ru));
+    kit::labeled_row(ui, tr("gridset.angle"), |ui| {
+        field(ui, &th, "ang", &mut st.angle, ru)
+    });
+    kit::labeled_row(ui, tr("gridset.origin_x"), |ui| {
+        field(ui, &th, "ox", &mut st.ox, ru)
+    });
+    kit::labeled_row(ui, tr("gridset.origin_y"), |ui| {
+        field(ui, &th, "oy", &mut st.oy, ru)
+    });
     let preview = lines_of(st, u);
     match &preview {
-        Ok(ls) => note(ui, &crate::tr_lang(ru, "gridset.total", &[("n", &ls.len().to_string())])),
+        Ok(ls) => note(
+            ui,
+            &crate::tr_lang(ru, "gridset.total", &[("n", &ls.len().to_string())]),
+        ),
         Err(e) => note(ui, &problem(e, ru)),
     }
     if let Some(e) = &st.error {
@@ -193,10 +216,14 @@ pub fn window(ctx: &egui::Context, ed: &mut Editor, ru: bool) {
         return;
     }
     let (mut open, mut done) = (true, false);
-    kit::Dialog::new("grid_set", crate::tr_str(ru, "gridset.title"), kit::DialogSize::Tool)
-        .open(&mut open)
-        .scroll_body()
-        .show(ctx, |ui| done = body(ui, &mut st, ed, ru));
+    kit::Dialog::new(
+        "grid_set",
+        crate::tr_str(ru, "gridset.title"),
+        kit::DialogSize::Tool,
+    )
+    .open(&mut open)
+    .scroll_body()
+    .show(ctx, |ui| done = body(ui, &mut st, ed, ru));
     st.open = open && !done;
     if done {
         st.error = None;

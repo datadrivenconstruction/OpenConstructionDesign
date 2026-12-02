@@ -20,9 +20,9 @@ use crate::isolate::Part;
 use crate::phase_ui::sel_ref;
 use crate::shell::EditorApp;
 
+mod mat_color_mode;
 mod mat_mesh_ui;
 pub(crate) mod mat_swatch;
-mod mat_color_mode;
 mod mat_texture_ui;
 pub(crate) mod materials_win;
 mod rule_value;
@@ -175,7 +175,13 @@ impl GfxLayer {
             });
             let generic = thickest.is_none_or(|(n, _)| crate::section_view::mat_class(n) == 5);
             let hatch = match (own, generic) {
-                ("none", true) if ty.name.starts_with("\u{41d}\u{430}\u{440}\u{443}\u{436}\u{43d}\u{430}\u{44f}") => "diagonal",
+                ("none", true)
+                    if ty.name.starts_with(
+                        "\u{41d}\u{430}\u{440}\u{443}\u{436}\u{43d}\u{430}\u{44f}",
+                    ) =>
+                {
+                    "diagonal"
+                }
                 ("none", true) => material_default_hatch(&ty.name),
                 _ => own,
             };
@@ -250,7 +256,10 @@ impl GfxLayer {
     }
 
     fn same_view(&self, o: &GfxLayer) -> bool {
-        Arc::ptr_eq(&self.paint, &o.paint) && self.thin == o.thin && self.hide == o.hide && self.hide_parts == o.hide_parts
+        Arc::ptr_eq(&self.paint, &o.paint)
+            && self.thin == o.thin
+            && self.hide == o.hide
+            && self.hide_parts == o.hide_parts
     }
 
     fn over(&self, s: Sel) -> GfxOverride {
@@ -635,9 +644,9 @@ pub(crate) fn delete_visible(a: &mut EditorApp) {
 /// After a delete only 3D picks that still exist stay selected (panels of live curtains).
 pub(crate) fn prune_3d_sel(a: &mut EditorApp) {
     let ed = &a.ed;
-    a.view.e3.sel.retain(|t| {
-        matches!(t.sel(), Some(crate::editor::Sel::Panel(id, _)) if ed.curtain(id).is_some())
-    });
+    a.view.e3.sel.retain(
+        |t| matches!(t.sel(), Some(crate::editor::Sel::Panel(id, _)) if ed.curtain(id).is_some()),
+    );
 }
 
 pub(crate) fn active_view(a: &EditorApp) -> ViewKey {
@@ -702,7 +711,10 @@ fn h_detail(a: &mut EditorApp) {
 
 /// Thin lines of a view: the session toggle, else the value the file carries.
 pub(crate) fn thin_of(ed: &Editor, v: ViewKey, saved: bool) -> bool {
-    ed.view_thin.get(&v).copied().unwrap_or(saved || ed.thin_pref)
+    ed.view_thin
+        .get(&v)
+        .copied()
+        .unwrap_or(saved || ed.thin_pref)
 }
 
 /// Display toggle only: no model op, no undo step, no reload, works on a read-only file.
@@ -729,7 +741,11 @@ fn h_thin(a: &mut EditorApp) {
     let on = !thin_of(&a.ed, v, s.effective.thin_lines);
     toggle_thin(&mut a.ed, &mut a.prefs, v, on);
     a.prefs.save();
-    a.ed.status = Some(t(if on { "view_gfx.thin.on" } else { "view_gfx.thin.off" }));
+    a.ed.status = Some(t(if on {
+        "view_gfx.thin.on"
+    } else {
+        "view_gfx.thin.off"
+    }));
 }
 
 /// View categories for the selected elements.
@@ -988,7 +1004,10 @@ mod tests {
         assert_eq!(e.is_dirty(), dirty);
         assert_eq!(e.revision, rev, "no model reload");
         assert!(layer(&e, v).thin);
-        assert!(!e.model.view_gfx(v).unwrap().effective.thin_lines, "never written back");
+        assert!(
+            !e.model.view_gfx(v).unwrap().effective.thin_lines,
+            "never written back"
+        );
         assert!((layer(&e, v).width(Sel::Wall(1), 3.0) - THIN).abs() < 1e-6);
     }
 
@@ -1021,7 +1040,10 @@ mod tests {
         let mut e = ed();
         let plan = ViewKey::Plan(e.level);
         set_thin(&mut e, plan, true);
-        assert!(!layer(&e, ViewKey::ThreeD).thin, "other views keep their own value");
+        assert!(
+            !layer(&e, ViewKey::ThreeD).thin,
+            "other views keep their own value"
+        );
         set_thin(&mut e, ViewKey::ThreeD, true);
         assert!(layer(&e, plan).thin);
         set_thin(&mut e, plan, false);
@@ -1045,7 +1067,10 @@ mod tests {
         a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
         a.ed.delete_selection();
         assert!(a.ed.walls.is_empty());
-        assert!(!a.view.e3.sel.is_empty(), "the dialog path has not pruned yet");
+        assert!(
+            !a.view.e3.sel.is_empty(),
+            "the dialog path has not pruned yet"
+        );
         prune_3d_sel(&mut a);
         assert!(a.view.e3.sel.is_empty());
     }
@@ -1326,7 +1351,10 @@ mod tests {
         for s in [&en, &ru] {
             assert!(!s.contains("view_gfx.err"), "missing catalog key: {s}");
             assert!(!s.contains('{'), "unfilled placeholder: {s}");
-            assert!(!s.contains("Not done") && !s.contains("view_gfx.error"), "{s}");
+            assert!(
+                !s.contains("Not done") && !s.contains("view_gfx.error"),
+                "{s}"
+            );
         }
         assert_ne!(en, ru);
         (en, ru)
@@ -1352,7 +1380,9 @@ mod tests {
         seen.sort();
         seen.dedup();
         assert_eq!(seen.len(), bad.len(), "each refusal has its own text");
-        let hatch = texts(&Error::Field(ddc_model::FieldErr::MaterialHatch("zz".into())));
+        let hatch = texts(&Error::Field(ddc_model::FieldErr::MaterialHatch(
+            "zz".into(),
+        )));
         assert!(hatch.0.contains("zz") && hatch.1.contains("zz"));
     }
 
@@ -1360,7 +1390,9 @@ mod tests {
     fn template_empty_name_is_localized() {
         let mut e = ed();
         let m = &mut e.model;
-        let e = m.add_view_template("  ", &[], &Default::default()).unwrap_err();
+        let e = m
+            .add_view_template("  ", &[], &Default::default())
+            .unwrap_err();
         assert!(matches!(e, Error::Field(ddc_model::FieldErr::TemplateName)));
         let (en, ru) = texts(&e);
         assert!(!en.contains("template name is empty"));
@@ -1371,8 +1403,14 @@ mod tests {
     fn unknown_error_keeps_f5_error() {
         let e = Error::Invalid("odd thing".into());
         let (en, ru) = (error_text_in(false, &e), error_text_in(true, &e));
-        assert_eq!(en, crate::tr_lang(false, "view_gfx.error", &[("msg", "invalid: odd thing")]));
-        assert_eq!(ru, crate::tr_lang(true, "view_gfx.error", &[("msg", "invalid: odd thing")]));
+        assert_eq!(
+            en,
+            crate::tr_lang(false, "view_gfx.error", &[("msg", "invalid: odd thing")])
+        );
+        assert_eq!(
+            ru,
+            crate::tr_lang(true, "view_gfx.error", &[("msg", "invalid: odd thing")])
+        );
     }
 
     #[test]
@@ -1391,7 +1429,11 @@ mod tests {
         s.categories = vec!["no_such_category".into()];
         all.push(m.add_view_filter(&s).unwrap_err());
         s.categories.clear();
-        s.rules = vec![FilterRule { param: " ".into(), op: RuleOp::Eq, value: String::new() }];
+        s.rules = vec![FilterRule {
+            param: " ".into(),
+            op: RuleOp::Eq,
+            value: String::new(),
+        }];
         all.push(m.add_view_filter(&s).unwrap_err());
         for e in &all {
             assert!(matches!(e, Error::Field(_)), "{e:?}");
@@ -1411,7 +1453,11 @@ mod tests {
             let mut app = app_in(lang);
             let plan = ViewKey::Plan(app.ed.level);
             let all = ddc_model::TemplateField::ALL;
-            let t = app.ed.model.template_from_view("Plans", plan, &all).unwrap();
+            let t = app
+                .ed
+                .model
+                .template_from_view("Plans", plan, &all)
+                .unwrap();
             app.ed.model.link_view_template(Some(t), &[plan]).unwrap();
             vv_win::open_for_layout(false);
             let (ctx, mut th) = driven_ctx();
@@ -1426,7 +1472,10 @@ mod tests {
             let tag = format!("{lang:?} by_tab={by_tab}");
             let find = |p: &Probe| p.controls.iter().find(|c| c.label == label).cloned();
             let btn = find(&p).unwrap_or_else(|| panic!("{tag}: no Edit template button"));
-            assert!(!template_win::is_open(), "{tag}: the templates window starts closed");
+            assert!(
+                !template_win::is_open(),
+                "{tag}: the templates window starts closed"
+            );
             let key = |key: egui::Key| -> Vec<egui::Event> {
                 [true, false]
                     .into_iter()
@@ -1465,7 +1514,10 @@ mod tests {
                 step(vec![ev(false)]);
             }
             step(vec![]);
-            assert!(template_win::is_open(), "{tag}: Edit template did not open the window");
+            assert!(
+                template_win::is_open(),
+                "{tag}: Edit template did not open the window"
+            );
         }
     }
 

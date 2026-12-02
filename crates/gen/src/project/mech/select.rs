@@ -20,7 +20,12 @@ pub enum AirSide {
 
 impl AirSide {
     /// Option index of `mep.hvac.system` past `off` and `auto`.
-    pub const ALL: [AirSide; 4] = [AirSide::Vav, AirSide::FcuDoas, AirSide::RadiantDoas, AirSide::Radiators];
+    pub const ALL: [AirSide; 4] = [
+        AirSide::Vav,
+        AirSide::FcuDoas,
+        AirSide::RadiantDoas,
+        AirSide::Radiators,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -77,7 +82,10 @@ pub struct Choice {
 /// Air side by the rules: `forced` is the option index of `mep.hvac.system` (1 = auto).
 pub fn pick_air(res: bool, peak: f64, void: f64, forced: usize) -> (AirSide, &'static str) {
     if forced >= 2 {
-        return (AirSide::ALL[(forced - 2).min(AirSide::ALL.len() - 1)], "hvac_sys_named");
+        return (
+            AirSide::ALL[(forced - 2).min(AirSide::ALL.len() - 1)],
+            "hvac_sys_named",
+        );
     }
     if res && rule("mep.hvac.res_cooling") == 0.0 {
         return (AirSide::Radiators, "hvac_sys_res");
@@ -102,7 +110,9 @@ pub fn pick_plant(heat_kw: f64, forced: usize) -> PlantKind {
     match forced {
         1 => PlantKind::ChillerBoiler,
         2 => PlantKind::HeatPump,
-        _ if heat_kw <= rule("mep.hvac.hp_max_kw") && rule("mep.hvac.t_out_winter") >= rule("mep.hvac.hp_min_temp") => {
+        _ if heat_kw <= rule("mep.hvac.hp_max_kw")
+            && rule("mep.hvac.t_out_winter") >= rule("mep.hvac.hp_min_temp") =>
+        {
             PlantKind::HeatPump
         }
         _ => PlantKind::ChillerBoiler,

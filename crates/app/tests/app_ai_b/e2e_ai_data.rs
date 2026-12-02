@@ -154,7 +154,11 @@ fn a_diagonal_wall_is_measured_along_its_axis_not_its_box() {
         }])
         .unwrap()[0];
     ed.reload().unwrap();
-    let r = one_call(&mut ed, "measure", json!({"kind": "length", "a": format!("wall:{id}")}));
+    let r = one_call(
+        &mut ed,
+        "measure",
+        json!({"kind": "length", "a": format!("wall:{id}")}),
+    );
     assert!((r["value"].as_f64().unwrap() - 5.0).abs() < 1e-3, "{r}");
 }
 
@@ -182,15 +186,36 @@ fn an_arc_wall_counts_the_arc_in_quantities_and_doors_have_area_and_volume() {
     };
     ed.model.add_opening(w, &o).unwrap();
     ed.reload().unwrap();
-    let r = one_call(&mut ed, "quantities", json!({"target": {"filter": "wall"}, "group_by": "cat"}));
+    let r = one_call(
+        &mut ed,
+        "quantities",
+        json!({"target": {"filter": "wall"}, "group_by": "cat"}),
+    );
     let len = r["groups"][0]["length"].as_f64().unwrap();
     assert!((len - 2.0 * std::f64::consts::PI).abs() < 0.01, "{r}");
-    let r = one_call(&mut ed, "quantities", json!({"target": {"filter": "door"}, "group_by": "cat"}));
+    let r = one_call(
+        &mut ed,
+        "quantities",
+        json!({"target": {"filter": "door"}, "group_by": "cat"}),
+    );
     let g = &r["groups"][0];
-    let th: f64 = ed.model.sql().query_row(
-        "SELECT sum(thickness) FROM wall_type_layer WHERE wtype=?1", [wt], |x| x.get(0)).unwrap();
-    assert!((g["area"].as_f64().unwrap() - 0.9 * 2.1).abs() < 0.01, "{r}");
-    assert!((g["volume"].as_f64().unwrap() - 0.9 * 2.1 * th).abs() < 0.01, "{r}");
+    let th: f64 = ed
+        .model
+        .sql()
+        .query_row(
+            "SELECT sum(thickness) FROM wall_type_layer WHERE wtype=?1",
+            [wt],
+            |x| x.get(0),
+        )
+        .unwrap();
+    assert!(
+        (g["area"].as_f64().unwrap() - 0.9 * 2.1).abs() < 0.01,
+        "{r}"
+    );
+    assert!(
+        (g["volume"].as_f64().unwrap() - 0.9 * 2.1 * th).abs() < 0.01,
+        "{r}"
+    );
     assert_eq!(r["not_measured"], json!(0), "{r}");
 }
 
@@ -199,14 +224,30 @@ fn quantities_schema_and_handler_agree_on_optional_target_and_group() {
     let (mut ed, _) = model();
     let r = one_call(&mut ed, "quantities", json!({}));
     assert_eq!(r["group_by"], json!("cat"), "{r}");
-    let keys: Vec<&str> = r["groups"].as_array().unwrap().iter().map(|g| g["key"].as_str().unwrap()).collect();
-    assert!(keys.contains(&"wall") && keys.contains(&"floor"), "whole model: {r}");
-    let r = one_call(&mut ed, "quantities", json!({"target": "wall", "group_by": "category"}));
+    let keys: Vec<&str> = r["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|g| g["key"].as_str().unwrap())
+        .collect();
+    assert!(
+        keys.contains(&"wall") && keys.contains(&"floor"),
+        "whole model: {r}"
+    );
+    let r = one_call(
+        &mut ed,
+        "quantities",
+        json!({"target": "wall", "group_by": "category"}),
+    );
     assert_eq!(r["total"], json!(2), "{r}");
     assert_eq!(r["groups"][0]["key"], json!("wall"), "{r}");
 }
 
-fn one_call_raw(ed: &mut Editor, name: &str, args: serde_json::Value) -> (String, bool, Vec<UiEvent>) {
+fn one_call_raw(
+    ed: &mut Editor,
+    name: &str,
+    args: serde_json::Value,
+) -> (String, bool, Vec<UiEvent>) {
     let provider = ScriptedProvider::new(script(vec![tool(name, args)]));
     let mut s = start(ed, cfg(provider.clone()));
     turn(&mut s, ed, "export", Mode::ReadOnly);
@@ -239,18 +280,39 @@ fn export_schedule_takes_the_create_schedule_layout_and_a_project_path() {
 #[test]
 fn export_schedule_refuses_a_path_outside_the_project_and_unknown_columns_with_a_hint() {
     let (mut ed, _) = model();
-    let (text, err, events) = one_call_raw(&mut ed, "export_schedule", json!({"cat": "wall", "path": "../x.xlsx"}));
+    let (text, err, events) = one_call_raw(
+        &mut ed,
+        "export_schedule",
+        json!({"cat": "wall", "path": "../x.xlsx"}),
+    );
     assert!(err && text.contains("inside the project"), "{text}");
-    assert!(!events.iter().any(|e| matches!(e, UiEvent::ExportOffer { .. })));
-    let (text, err, _) = one_call_raw(&mut ed, "export_schedule", json!({"cat": "wall", "columns": ["lenght"]}));
-    assert!(err && text.contains("did you mean lenght -> len") && text.contains("valid keys"), "{text}");
+    assert!(!events
+        .iter()
+        .any(|e| matches!(e, UiEvent::ExportOffer { .. })));
+    let (text, err, _) = one_call_raw(
+        &mut ed,
+        "export_schedule",
+        json!({"cat": "wall", "columns": ["lenght"]}),
+    );
+    assert!(
+        err && text.contains("did you mean lenght -> len") && text.contains("valid keys"),
+        "{text}"
+    );
 }
 
 #[test]
 fn an_empty_room_schedule_points_at_the_closed_wall_regions() {
     let mut ed = Editor::new_in_memory().unwrap();
     let (l, wt) = (ed.level, ed.types[0].id);
-    let w = |a, b| WallSpec { a, b, level: l, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+    let w = |a, b| WallSpec {
+        a,
+        b,
+        level: l,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: wt,
+        offset0: None,
+    };
     ed.model
         .add_walls(&[
             w((0.0, 0.0), (5.0, 0.0)),
@@ -268,7 +330,10 @@ fn an_empty_room_schedule_points_at_the_closed_wall_regions() {
         let r = one_call(&mut ed, tool_name, args);
         let regions = r["hint"]["closed_wall_regions"][0]["regions"].as_i64();
         assert_eq!(regions, Some(1), "{tool_name}: {r}");
-        assert!(r["hint"]["next"].as_str().unwrap().contains("place_rooms"), "{r}");
+        assert!(
+            r["hint"]["next"].as_str().unwrap().contains("place_rooms"),
+            "{r}"
+        );
     }
 }
 
@@ -288,10 +353,20 @@ fn wall_area_is_the_face_and_a_layered_floor_counts_once_per_level() {
             offset0: None,
         }])
         .unwrap()[0];
-    let o = ddc_model::OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    let o = ddc_model::OpeningSpec {
+        along: 1.0,
+        width: 0.9,
+        sill: 0.0,
+        height: 2.1,
+        kind: "door".into(),
+    };
     ed.model.add_opening(w, &o).unwrap();
-    let layers = [("concrete", 0.2), ("screed", 0.05), ("finish", 0.01)]
-        .map(|(m, t)| ddc_model::LayerSpec { material: m.into(), thickness: t });
+    let layers = [("concrete", 0.2), ("screed", 0.05), ("finish", 0.01)].map(|(m, t)| {
+        ddc_model::LayerSpec {
+            material: m.into(),
+            thickness: t,
+        }
+    });
     let st = ed.model.add_slab_type("three layers", &layers).unwrap();
     ed.model
         .add_slab(&SlabSpec {
@@ -304,11 +379,25 @@ fn wall_area_is_the_face_and_a_layered_floor_counts_once_per_level() {
         .unwrap();
     ed.reload().unwrap();
     let face = 4.0 * 3.0 - 0.9 * 2.1;
-    let r = one_call(&mut ed, "quantities", json!({"target": {"filter": "wall"}, "group_by": "cat"}));
-    assert!((r["groups"][0]["area"].as_f64().unwrap() - face).abs() < 0.01, "{r}");
+    let r = one_call(
+        &mut ed,
+        "quantities",
+        json!({"target": {"filter": "wall"}, "group_by": "cat"}),
+    );
+    assert!(
+        (r["groups"][0]["area"].as_f64().unwrap() - face).abs() < 0.01,
+        "{r}"
+    );
     let t = ed.model.model_totals().unwrap();
     assert!((t.wall_face_area - face).abs() < 1e-9);
-    let r = one_call(&mut ed, "quantities", json!({"target": {"filter": "floor"}, "group_by": "level"}));
-    assert!((r["groups"][0]["area"].as_f64().unwrap() - 20.0).abs() < 0.01, "{r}");
+    let r = one_call(
+        &mut ed,
+        "quantities",
+        json!({"target": {"filter": "floor"}, "group_by": "level"}),
+    );
+    assert!(
+        (r["groups"][0]["area"].as_f64().unwrap() - 20.0).abs() < 0.01,
+        "{r}"
+    );
     assert!((t.slab_area - 20.0).abs() < 1e-9);
 }

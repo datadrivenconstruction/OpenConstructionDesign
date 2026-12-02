@@ -94,7 +94,10 @@ pub(super) struct F {
 }
 
 fn lohi(a: V3, b: V3) -> (V3, V3) {
-    (v3(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z)), v3(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z)))
+    (
+        v3(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z)),
+        v3(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z)),
+    )
 }
 
 impl F {
@@ -104,8 +107,15 @@ impl F {
     /// An empty family of `category` exported as `ifc`.
     pub(super) fn named(name: &str, category: &str, ifc: &str) -> F {
         let mut s = String::new();
-        let _ = writeln!(s, "family {name}\ncategory {category}\nhost none\nifc {ifc}");
-        F { s, n: 0, boxes: vec![] }
+        let _ = writeln!(
+            s,
+            "family {name}\ncategory {category}\nhost none\nifc {ifc}"
+        );
+        F {
+            s,
+            n: 0,
+            boxes: vec![],
+        }
     }
     fn name(&mut self, base: &str) -> String {
         self.n += 1;
@@ -134,11 +144,32 @@ impl F {
         let n = self.name(base);
         let d = b - a;
         let line = if d.x.abs() > 1e-9 {
-            format!("circle({}, {}, {}) dir(x) z({}, {})", mm(a.y), mm(a.z), mm(r), mm(a.x.min(b.x)), mm(a.x.max(b.x)))
+            format!(
+                "circle({}, {}, {}) dir(x) z({}, {})",
+                mm(a.y),
+                mm(a.z),
+                mm(r),
+                mm(a.x.min(b.x)),
+                mm(a.x.max(b.x))
+            )
         } else if d.y.abs() > 1e-9 {
-            format!("circle({}, {}, {}) dir(y) z({}, {})", mm(a.x), mm(a.z), mm(r), mm(a.y.min(b.y)), mm(a.y.max(b.y)))
+            format!(
+                "circle({}, {}, {}) dir(y) z({}, {})",
+                mm(a.x),
+                mm(a.z),
+                mm(r),
+                mm(a.y.min(b.y)),
+                mm(a.y.max(b.y))
+            )
         } else {
-            format!("circle({}, {}, {}) z({}, {})", mm(a.x), mm(a.y), mm(r), mm(a.z.min(b.z)), mm(a.z.max(b.z)))
+            format!(
+                "circle({}, {}, {}) z({}, {})",
+                mm(a.x),
+                mm(a.y),
+                mm(r),
+                mm(a.z.min(b.z)),
+                mm(a.z.max(b.z))
+            )
         };
         let _ = writeln!(self.s, "extrude {n} {line} mat(\"{mat}\")");
         if body {
@@ -152,8 +183,15 @@ impl F {
     /// A solid of revolution about the vertical axis through (0, 0) from an (r, z) profile.
     pub(super) fn revolve(&mut self, base: &str, pts: &[(f64, f64)], mat: &str) {
         let n = self.name(base);
-        let p: Vec<String> = pts.iter().map(|(r, z)| format!("{}, {}", mm(r.max(0.0)), mm(*z))).collect();
-        let _ = writeln!(self.s, "revolve {n} poly({}) axis(0, 0) angle(360deg) mat(\"{mat}\")", p.join(", "));
+        let p: Vec<String> = pts
+            .iter()
+            .map(|(r, z)| format!("{}, {}", mm(r.max(0.0)), mm(*z)))
+            .collect();
+        let _ = writeln!(
+            self.s,
+            "revolve {n} poly({}) axis(0, 0) angle(360deg) mat(\"{mat}\")",
+            p.join(", ")
+        );
     }
     /// A round bar of radius `r` along any straight `a`..`b`.
     pub(super) fn bar(&mut self, base: &str, a: V3, b: V3, r: f64, mat: &str) {
@@ -197,7 +235,12 @@ fn nozzle_size(e: &Equip, i: usize, lines: &[Line]) -> NozzleSize {
     let n = &e.nozzles[i];
     let l = &lines[n.line];
     let fl = size::flange_od(n.dn, l.pn);
-    NozzleSize { od: size::pipe(l.spec, n.dn).od, fl, ft: size::flange_t(n.dn), proj: NECK + fl / 2.0 }
+    NozzleSize {
+        od: size::pipe(l.spec, n.dn).od,
+        fl,
+        ft: size::flange_t(n.dn),
+        proj: NECK + fl / 2.0,
+    }
 }
 
 /// Builds nozzle `i` with its face at `face` facing `dir`, its neck from `root` (on the shell).
@@ -210,7 +253,11 @@ fn put_nozzle(f: &mut F, e: &mut Equip, i: usize, lines: &[Line], root: V3, face
     f.cyl("Flange", neck_end, face, z.fl / 2.0, mat, false);
     let r = z.fl / 2.0;
     let (lo, hi) = lohi(root, face);
-    let pad = v3(if dir.x.abs() > 0.5 { 0.0 } else { r }, if dir.y.abs() > 0.5 { 0.0 } else { r }, if dir.z.abs() > 0.5 { 0.0 } else { r });
+    let pad = v3(
+        if dir.x.abs() > 0.5 { 0.0 } else { r },
+        if dir.y.abs() > 0.5 { 0.0 } else { r },
+        if dir.z.abs() > 0.5 { 0.0 } else { r },
+    );
     f.boxes.push((lo - pad, hi + pad));
     let name = e.nozzles[i].name;
     f.connector(name, "pipe", face, dir, z.od);
@@ -248,14 +295,19 @@ pub(super) fn ops(e: &Equip, lines: &[Line]) -> Vec<V3> {
 fn side_rise(e: &Equip, i: usize, lines: &[Line]) -> f64 {
     let n = &e.nozzles[i];
     let fl = size::flange_od(n.pipe_dn, lines[n.line].pn);
-    n.items.iter().filter(|k| k.operated()).map(|k| k.stem(fl)).fold(0.0, f64::max)
+    n.items
+        .iter()
+        .filter(|k| k.operated())
+        .map(|k| k.stem(fl))
+        .fold(0.0, f64::max)
 }
 
 /// Offset of top slots toward the platform side, m from the axis, for a shell of radius `r`
 /// with `keep` m free at the axis.
 fn slot(r: f64, keep: f64) -> f64 {
     let want = r + rule("plant.platform.gap") - 0.8 * rule("plant.access.reach_h");
-    want.clamp(SLOT_MIN * r, SLOT_MAX * r).max(keep.min(0.85 * r))
+    want.clamp(SLOT_MIN * r, SLOT_MAX * r)
+        .max(keep.min(0.85 * r))
 }
 
 /// `k` positions spread evenly over `-a..a` (one in the middle).
@@ -263,7 +315,9 @@ fn spread(k: usize, a: f64) -> Vec<f64> {
     if k <= 1 {
         vec![0.0]
     } else {
-        (0..k).map(|i| -a + 2.0 * a * i as f64 / (k - 1) as f64).collect()
+        (0..k)
+            .map(|i| -a + 2.0 * a * i as f64 / (k - 1) as f64)
+            .collect()
     }
 }
 
@@ -293,7 +347,12 @@ pub(super) fn shape(eqs: &mut [Equip], i: usize, lines: &[Line]) {
     e.clear = match e.kind {
         EqKind::Pump => {
             let c = rule("plant.clear.pump");
-            Clear { front: c, back: c, left: c, right: c }
+            Clear {
+                front: c,
+                back: c,
+                left: c,
+                right: c,
+            }
         }
         EqKind::Boiler => Clear {
             front: rule("plant.clear.boiler_front"),
@@ -308,7 +367,12 @@ pub(super) fn shape(eqs: &mut [Equip], i: usize, lines: &[Line]) {
             right: side,
         },
         EqKind::Terminal | EqKind::Sump => Clear::default(),
-        _ => Clear { front: rule("plant.clear.front"), back: side, left: side, right: side },
+        _ => Clear {
+            front: rule("plant.clear.front"),
+            back: side,
+            left: side,
+            right: side,
+        },
     };
     e.boxes = f.boxes;
     e.family = f.s;
@@ -322,7 +386,11 @@ fn vessel(f: &mut F, e: &mut Equip, lines: &[Line]) {
     let h = e.dims.h;
     let tank = matches!(e.kind, EqKind::Tank | EqKind::Dosing);
     let legs = rule("plant.vessel.legs");
-    let (hb, ht) = if tank { (0.0, ROOF_K * d) } else { (HEAD_K * d, HEAD_K * d) };
+    let (hb, ht) = if tank {
+        (0.0, ROOF_K * d)
+    } else {
+        (HEAD_K * d, HEAD_K * d)
+    };
     let z0 = legs + hb;
     let z1 = z0 + h;
     let ztop = z1 + ht;
@@ -351,48 +419,108 @@ fn vessel(f: &mut F, e: &mut Equip, lines: &[Line]) {
     let ph = rule("plant.found.h").min(PIER_K * z0);
     for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
         let c = v3(sx * la, sy * la, 0.0);
-        f.block("Leg", c - v3(leg / 2.0, leg / 2.0, 0.0), c + v3(leg / 2.0, leg / 2.0, z0), "Steel", true);
+        f.block(
+            "Leg",
+            c - v3(leg / 2.0, leg / 2.0, 0.0),
+            c + v3(leg / 2.0, leg / 2.0, z0),
+            "Steel",
+            true,
+        );
         // a small shell's piers keep off the bottom drain at its axis
         let w = (leg / 2.0 + PIER_OUT).min(la - DRAIN_KEEP).max(leg / 2.0);
-        f.block("Pier", c - v3(w, w, 0.0), c + v3(w, w, ph), "Concrete", true);
+        f.block(
+            "Pier",
+            c - v3(w, w, 0.0),
+            c + v3(w, w, ph),
+            "Concrete",
+            true,
+        );
     }
     let mut keep = 0.0;
     if !tank && d >= MANHOLE_FROM {
         let zm = (z0 + z1) / 2.0;
-        f.cyl("Manhole", v3(0.0, -r * 0.9, zm), v3(0.0, -r - MANHOLE_OUT, zm), MANHOLE_D / 2.0, "Steel", true);
+        f.cyl(
+            "Manhole",
+            v3(0.0, -r * 0.9, zm),
+            v3(0.0, -r - MANHOLE_OUT, zm),
+            MANHOLE_D / 2.0,
+            "Steel",
+            true,
+        );
     }
     let mut jacket = None;
     if e.kind == EqKind::Reactor {
         let (ja, jb) = (z0 + JACKET_FROM * h, z0 + JACKET_TO * h);
-        f.cyl("Jacket", v3(0.0, 0.0, ja), v3(0.0, 0.0, jb), r + JACKET_GAP, "Steel", true);
+        f.cyl(
+            "Jacket",
+            v3(0.0, 0.0, ja),
+            v3(0.0, 0.0, jb),
+            r + JACKET_GAP,
+            "Steel",
+            true,
+        );
         jacket = Some((ja, jb));
     }
     if matches!(e.kind, EqKind::Reactor | EqKind::Dosing) {
         let dr = DRIVE_R.0 + DRIVE_R.1 * d;
         let dh = DRIVE_H.0 + DRIVE_H.1 * d;
-        f.cyl("Drive", v3(0.0, 0.0, ztop - EMBED), v3(0.0, 0.0, ztop + dh), dr, "Steel", true);
+        f.cyl(
+            "Drive",
+            v3(0.0, 0.0, ztop - EMBED),
+            v3(0.0, 0.0, ztop + dh),
+            dr,
+            "Steel",
+            true,
+        );
         keep = dr;
     }
     // top nozzles: a column toward the platform side (+x), a second one opposite if crowded
-    let tops: Vec<usize> = (0..e.nozzles.len()).filter(|&k| e.nozzles[k].spot == Spot::Top).collect();
+    let tops: Vec<usize> = (0..e.nozzles.len())
+        .filter(|&k| e.nozzles[k].spot == Spot::Top)
+        .collect();
     if !tops.is_empty() {
-        let fl_max = tops.iter().map(|&k| nozzle_size(e, k, lines).fl).fold(0.0, f64::max);
+        let fl_max = tops
+            .iter()
+            .map(|&k| nozzle_size(e, k, lines).fl)
+            .fold(0.0, f64::max);
         let xs = slot(r, keep + fl_max / 2.0 + NECK);
-        let need = tops.windows(2).map(|w| pitch(e, w[0], w[1], lines)).fold(0.0, f64::max);
+        let need = tops
+            .windows(2)
+            .map(|w| pitch(e, w[0], w[1], lines))
+            .fold(0.0, f64::max);
         let fits = |k: usize| k <= 1 || 2.0 * SPREAD * r / (k - 1) as f64 >= need;
         let cols: Vec<Vec<usize>> = if fits(tops.len()) {
             vec![tops.clone()]
         } else {
-            let (a, b): (Vec<(usize, usize)>, Vec<(usize, usize)>) = tops.iter().copied().enumerate().partition(|(k, _)| k % 2 == 0);
-            vec![a.into_iter().map(|p| p.1).collect(), b.into_iter().map(|p| p.1).collect()]
+            let (a, b): (Vec<(usize, usize)>, Vec<(usize, usize)>) = tops
+                .iter()
+                .copied()
+                .enumerate()
+                .partition(|(k, _)| k % 2 == 0);
+            vec![
+                a.into_iter().map(|p| p.1).collect(),
+                b.into_iter().map(|p| p.1).collect(),
+            ]
         };
         for (c, col) in cols.iter().enumerate() {
             let x = if c == 0 { xs } else { -xs };
             for (k, y) in col.iter().zip(spread(col.len(), SPREAD * r)) {
                 let z = nozzle_size(e, *k, lines);
                 let rho = (x * x + y * y).sqrt().min(r);
-                let zs = if tank { z1 + ht * (1.0 - rho / r) } else { z1 + ht * (1.0 - (rho / r).powi(2)).max(0.0).sqrt() };
-                put_nozzle(f, e, *k, lines, v3(x, y, zs), v3(x, y, ztop + z.proj), v3(0.0, 0.0, 1.0));
+                let zs = if tank {
+                    z1 + ht * (1.0 - rho / r)
+                } else {
+                    z1 + ht * (1.0 - (rho / r).powi(2)).max(0.0).sqrt()
+                };
+                put_nozzle(
+                    f,
+                    e,
+                    *k,
+                    lines,
+                    v3(x, y, zs),
+                    v3(x, y, ztop + z.proj),
+                    v3(0.0, 0.0, 1.0),
+                );
             }
         }
     }
@@ -403,14 +531,25 @@ fn vessel(f: &mut F, e: &mut Equip, lines: &[Line]) {
     for spot in [Spot::Left, Spot::Right, Spot::Back] {
         for level in [Level::Low, Level::Mid, Level::High] {
             let ks: Vec<usize> = (0..e.nozzles.len())
-                .filter(|&k| e.nozzles[k].spot == spot && e.nozzles[k].level == level && !bottom(e, k))
+                .filter(|&k| {
+                    e.nozzles[k].spot == spot && e.nozzles[k].level == level && !bottom(e, k)
+                })
                 .collect();
             if ks.is_empty() {
                 continue;
             }
-            let (za, zb) = jacket.filter(|_| matches!(spot, Spot::Left | Spot::Right)).unwrap_or((z0, z1));
-            let rs = if jacket.is_some() && spot != Spot::Back { r + JACKET_GAP } else { r };
-            let need = ks.windows(2).map(|w| pitch(e, w[0], w[1], lines)).fold(0.0, f64::max);
+            let (za, zb) = jacket
+                .filter(|_| matches!(spot, Spot::Left | Spot::Right))
+                .unwrap_or((z0, z1));
+            let rs = if jacket.is_some() && spot != Spot::Back {
+                r + JACKET_GAP
+            } else {
+                r
+            };
+            let need = ks
+                .windows(2)
+                .map(|w| pitch(e, w[0], w[1], lines))
+                .fold(0.0, f64::max);
             let fits = ks.len() <= 1 || 2.0 * SPREAD * r / (ks.len() - 1) as f64 >= need;
             for (j, &k) in ks.iter().enumerate() {
                 let z = nozzle_size(e, k, lines);
@@ -420,7 +559,11 @@ fn vessel(f: &mut F, e: &mut Equip, lines: &[Line]) {
                     Level::Mid => (za + zb) / 2.0,
                     Level::High => zb - m,
                 };
-                let t = if fits { spread(ks.len(), SPREAD * r)[j] } else { 0.0 };
+                let t = if fits {
+                    spread(ks.len(), SPREAD * r)[j]
+                } else {
+                    0.0
+                };
                 if !fits {
                     zz += match level {
                         Level::High => -(j as f64) * need,
@@ -433,16 +576,21 @@ fn vessel(f: &mut F, e: &mut Equip, lines: &[Line]) {
                     zz = zz.min(reach - rise).max(za + m);
                 }
                 // two levels brought down to one stack up rather than share a spot
-                while let Some(&(_, o, oz, _)) = placed
-                    .iter()
-                    .find(|&&(sp, o, oz, ot)| sp == spot && (ot - t).abs() + 1e-6 < pitch(e, o, k, lines) && (oz - zz).abs() + 1e-6 < pitch(e, o, k, lines))
-                {
+                while let Some(&(_, o, oz, _)) = placed.iter().find(|&&(sp, o, oz, ot)| {
+                    sp == spot
+                        && (ot - t).abs() + 1e-6 < pitch(e, o, k, lines)
+                        && (oz - zz).abs() + 1e-6 < pitch(e, o, k, lines)
+                }) {
                     zz = oz + pitch(e, o, k, lines);
                 }
                 placed.push((spot, k, zz, t));
                 let along = (rs * rs - t * t).max(0.0).sqrt();
                 let (root, face, dir) = match spot {
-                    Spot::Left => (v3(-along, t, zz), v3(-rs - z.proj, t, zz), v3(-1.0, 0.0, 0.0)),
+                    Spot::Left => (
+                        v3(-along, t, zz),
+                        v3(-rs - z.proj, t, zz),
+                        v3(-1.0, 0.0, 0.0),
+                    ),
                     Spot::Right => (v3(along, t, zz), v3(rs + z.proj, t, zz), v3(1.0, 0.0, 0.0)),
                     _ => (v3(t, along, zz), v3(t, rs + z.proj, zz), v3(0.0, 1.0, 0.0)),
                 };
@@ -453,7 +601,15 @@ fn vessel(f: &mut F, e: &mut Equip, lines: &[Line]) {
     for k in 0..e.nozzles.len() {
         if bottom(e, k) {
             let z = nozzle_size(e, k, lines);
-            put_nozzle(f, e, k, lines, v3(0.0, 0.0, legs), v3(0.0, 0.0, legs - z.proj), v3(0.0, 0.0, -1.0));
+            put_nozzle(
+                f,
+                e,
+                k,
+                lines,
+                v3(0.0, 0.0, legs),
+                v3(0.0, 0.0, legs - z.proj),
+                v3(0.0, 0.0, -1.0),
+            );
         }
     }
 }
@@ -500,14 +656,46 @@ fn boiler(f: &mut F, e: &mut Equip, lines: &[Line]) {
     let (r, l) = (b.r, b.l);
     for sx in [-1.0, 1.0] {
         let x = sx * LEG_AT * r;
-        f.block("Frame", v3(x - LEG_MIN, -l / 2.0, 0.0), v3(x + LEG_MIN, l / 2.0, BOILER_BASE), "Steel", true);
+        f.block(
+            "Frame",
+            v3(x - LEG_MIN, -l / 2.0, 0.0),
+            v3(x + LEG_MIN, l / 2.0, BOILER_BASE),
+            "Steel",
+            true,
+        );
     }
-    f.cyl("Shell", v3(0.0, -l / 2.0, b.zc), v3(0.0, l / 2.0, b.zc), r, "Steel", true);
-    f.block("Burner", v3(-b.bw / 2.0, -l / 2.0 - b.lb, b.zc - b.bw / 2.0), v3(b.bw / 2.0, -l / 2.0, b.zc + b.bw / 2.0), "Steel", true);
-    f.block("SmokeBox", v3(-r, l / 2.0, BOILER_BASE), v3(r, l / 2.0 + b.sb, b.zc + r), "Steel", true);
+    f.cyl(
+        "Shell",
+        v3(0.0, -l / 2.0, b.zc),
+        v3(0.0, l / 2.0, b.zc),
+        r,
+        "Steel",
+        true,
+    );
+    f.block(
+        "Burner",
+        v3(-b.bw / 2.0, -l / 2.0 - b.lb, b.zc - b.bw / 2.0),
+        v3(b.bw / 2.0, -l / 2.0, b.zc + b.bw / 2.0),
+        "Steel",
+        true,
+    );
+    f.block(
+        "SmokeBox",
+        v3(-r, l / 2.0, BOILER_BASE),
+        v3(r, l / 2.0 + b.sb, b.zc + r),
+        "Steel",
+        true,
+    );
     let sp = flue_spigot(e);
     let fd = e.flue.unwrap_or_default();
-    f.cyl("Spigot", v3(sp.x, sp.y, b.zc + r - EMBED), sp, fd / 2.0, "Steel", true);
+    f.cyl(
+        "Spigot",
+        v3(sp.x, sp.y, b.zc + r - EMBED),
+        sp,
+        fd / 2.0,
+        "Steel",
+        true,
+    );
     f.connector("FLUE", "duct", sp, v3(0.0, 0.0, 1.0), fd);
     let x = slot(r, 0.0);
     for k in 0..e.nozzles.len() {
@@ -517,16 +705,40 @@ fn boiler(f: &mut F, e: &mut Equip, lines: &[Line]) {
             (Spot::Top, lv) => {
                 let y = if lv == Level::High { l / 4.0 } else { -l / 4.0 };
                 let zs = b.zc + (r * r - x * x).max(0.0).sqrt();
-                put_nozzle(f, e, k, lines, v3(x, y, zs), v3(x, y, b.zc + r + z.proj), v3(0.0, 0.0, 1.0));
+                put_nozzle(
+                    f,
+                    e,
+                    k,
+                    lines,
+                    v3(x, y, zs),
+                    v3(x, y, b.zc + r + z.proj),
+                    v3(0.0, 0.0, 1.0),
+                );
             }
             (Spot::Gas, _) => {
                 let y = -l / 2.0 - b.lb / 2.0;
-                put_nozzle(f, e, k, lines, v3(-b.bw / 2.0, y, b.zc), v3(-b.bw / 2.0 - z.proj, y, b.zc), v3(-1.0, 0.0, 0.0));
+                put_nozzle(
+                    f,
+                    e,
+                    k,
+                    lines,
+                    v3(-b.bw / 2.0, y, b.zc),
+                    v3(-b.bw / 2.0 - z.proj, y, b.zc),
+                    v3(-1.0, 0.0, 0.0),
+                );
             }
             _ => {
                 let y = l / 4.0;
                 let zs = b.zc - r;
-                put_nozzle(f, e, k, lines, v3(0.0, y, zs), v3(0.0, y, BOILER_BASE - z.proj), v3(0.0, 0.0, -1.0));
+                put_nozzle(
+                    f,
+                    e,
+                    k,
+                    lines,
+                    v3(0.0, y, zs),
+                    v3(0.0, y, BOILER_BASE - z.proj),
+                    v3(0.0, 0.0, -1.0),
+                );
             }
         }
     }
@@ -535,9 +747,21 @@ fn boiler(f: &mut F, e: &mut Equip, lines: &[Line]) {
 /// End-suction pump along y: plinth, casing with the suction eye at the back (+y) and the
 /// discharge on top, coupling guard and motor toward the front.
 fn pump(f: &mut F, e: &mut Equip, lines: &[Line]) {
-    let dis = e.nozzles.iter().position(|n| n.spot == Spot::Discharge).unwrap_or(0);
-    let suc = e.nozzles.iter().position(|n| n.spot == Spot::Suction).unwrap_or(0);
-    let rc = (CASING_K * nozzle_size(e, dis, lines).od.max(nozzle_size(e, suc, lines).od)).max(CASING_MIN);
+    let dis = e
+        .nozzles
+        .iter()
+        .position(|n| n.spot == Spot::Discharge)
+        .unwrap_or(0);
+    let suc = e
+        .nozzles
+        .iter()
+        .position(|n| n.spot == Spot::Suction)
+        .unwrap_or(0);
+    let rc = (CASING_K
+        * nozzle_size(e, dis, lines)
+            .od
+            .max(nozzle_size(e, suc, lines).od))
+    .max(CASING_MIN);
     let dm = MOTOR_D.0 * e.dims.kw.max(size::motor_kw(0.0)).powf(MOTOR_D.1);
     let lm = MOTOR_L * dm;
     let zc = PUMP_BASE + rc.max(dm / 2.0) + PUMP_CLEAR;
@@ -546,15 +770,57 @@ fn pump(f: &mut F, e: &mut Equip, lines: &[Line]) {
     let y0 = -total / 2.0;
     let yc = y0 + lm + COUPLING + rc;
     let w = 2.0 * rc.max(dm / 2.0) + 2.0 * PUMP_CLEAR;
-    f.block("Plinth", v3(-w / 2.0, y0, 0.0), v3(w / 2.0, -y0, PUMP_BASE), "Concrete", true);
-    f.cyl("Casing", v3(0.0, yc - rc, zc), v3(0.0, yc + rc, zc), rc, "Cast iron", true);
-    f.cyl("Motor", v3(0.0, y0, zc), v3(0.0, y0 + lm, zc), dm / 2.0, "Steel", true);
+    f.block(
+        "Plinth",
+        v3(-w / 2.0, y0, 0.0),
+        v3(w / 2.0, -y0, PUMP_BASE),
+        "Concrete",
+        true,
+    );
+    f.cyl(
+        "Casing",
+        v3(0.0, yc - rc, zc),
+        v3(0.0, yc + rc, zc),
+        rc,
+        "Cast iron",
+        true,
+    );
+    f.cyl(
+        "Motor",
+        v3(0.0, y0, zc),
+        v3(0.0, y0 + lm, zc),
+        dm / 2.0,
+        "Steel",
+        true,
+    );
     let g = dm.min(2.0 * rc) / 2.0;
-    f.block("Guard", v3(-g, y0 + lm, zc - g), v3(g, y0 + lm + COUPLING, zc + g), "Steel", true);
+    f.block(
+        "Guard",
+        v3(-g, y0 + lm, zc - g),
+        v3(g, y0 + lm + COUPLING, zc + g),
+        "Steel",
+        true,
+    );
     let zs = nozzle_size(e, suc, lines);
-    put_nozzle(f, e, suc, lines, v3(0.0, yc + rc, zc), v3(0.0, yc + rc + zs.proj, zc), v3(0.0, 1.0, 0.0));
+    put_nozzle(
+        f,
+        e,
+        suc,
+        lines,
+        v3(0.0, yc + rc, zc),
+        v3(0.0, yc + rc + zs.proj, zc),
+        v3(0.0, 1.0, 0.0),
+    );
     let zd = nozzle_size(e, dis, lines);
-    put_nozzle(f, e, dis, lines, v3(0.0, yc, zc + rc), v3(0.0, yc, zc + rc + zd.proj), v3(0.0, 0.0, 1.0));
+    put_nozzle(
+        f,
+        e,
+        dis,
+        lines,
+        v3(0.0, yc, zc + rc),
+        v3(0.0, yc, zc + rc + zd.proj),
+        v3(0.0, 0.0, 1.0),
+    );
 }
 
 /// Horizontal shell-and-tube exchanger, shell along x on saddles: channel at -x (the bundle
@@ -567,30 +833,77 @@ fn exchanger(f: &mut F, e: &mut Equip, lines: &[Line]) {
     let lr = REAR_K * d;
     let x0 = -(lc + l + lr) / 2.0;
     let zc = rule("plant.vessel.legs") + r;
-    f.cyl("Channel", v3(x0, 0.0, zc), v3(x0 + lc, 0.0, zc), r, "Steel", true);
-    f.cyl("Shell", v3(x0 + lc, 0.0, zc), v3(x0 + lc + l, 0.0, zc), r, "Steel", true);
-    f.cyl("Rear", v3(x0 + lc + l, 0.0, zc), v3(x0 + lc + l + lr, 0.0, zc), REAR_R * r, "Steel", true);
+    f.cyl(
+        "Channel",
+        v3(x0, 0.0, zc),
+        v3(x0 + lc, 0.0, zc),
+        r,
+        "Steel",
+        true,
+    );
+    f.cyl(
+        "Shell",
+        v3(x0 + lc, 0.0, zc),
+        v3(x0 + lc + l, 0.0, zc),
+        r,
+        "Steel",
+        true,
+    );
+    f.cyl(
+        "Rear",
+        v3(x0 + lc + l, 0.0, zc),
+        v3(x0 + lc + l + lr, 0.0, zc),
+        REAR_R * r,
+        "Steel",
+        true,
+    );
     for k in [-1.0, 1.0] {
         let x = x0 + lc + l / 2.0 + k * SADDLE_AT * l;
-        f.block("Saddle", v3(x - SADDLE_W / 2.0, -SADDLE_Y * r, 0.0), v3(x + SADDLE_W / 2.0, SADDLE_Y * r, zc), "Steel", true);
+        f.block(
+            "Saddle",
+            v3(x - SADDLE_W / 2.0, -SADDLE_Y * r, 0.0),
+            v3(x + SADDLE_W / 2.0, SADDLE_Y * r, zc),
+            "Steel",
+            true,
+        );
         let ph = rule("plant.found.h").min(PIER_K * rule("plant.vessel.legs"));
         let (wx, wy) = (SADDLE_W / 2.0 + PIER_OUT, SADDLE_Y * r + PIER_OUT);
-        f.block("Pier", v3(x - wx, -wy, 0.0), v3(x + wx, wy, ph), "Concrete", true);
+        f.block(
+            "Pier",
+            v3(x - wx, -wy, 0.0),
+            v3(x + wx, wy, ph),
+            "Concrete",
+            true,
+        );
     }
     let y = -slot(r, 0.0);
     for k in 0..e.nozzles.len() {
         let z = nozzle_size(e, k, lines);
         let off = END_OFF.max(z.fl / 2.0 + NECK);
         let n = &e.nozzles[k];
-        let top = |x: f64| (v3(x, y, zc + (r * r - y * y).max(0.0).sqrt()), v3(x, y, zc + r + z.proj), v3(0.0, 0.0, 1.0));
+        let top = |x: f64| {
+            (
+                v3(x, y, zc + (r * r - y * y).max(0.0).sqrt()),
+                v3(x, y, zc + r + z.proj),
+                v3(0.0, 0.0, 1.0),
+            )
+        };
         let (root, face, dir) = match n.name {
             "TUO" => top(x0 + lc / 2.0),
             "SHI" => top(x0 + lc + l - off),
             "SHO" => top(x0 + lc + off),
-            "TUI" => (v3(x0 + lc / 2.0, r, zc), v3(x0 + lc / 2.0, r + z.proj, zc), v3(0.0, 1.0, 0.0)),
+            "TUI" => (
+                v3(x0 + lc / 2.0, r, zc),
+                v3(x0 + lc / 2.0, r + z.proj, zc),
+                v3(0.0, 1.0, 0.0),
+            ),
             _ => {
                 let x = x0 + lc + l / 2.0;
-                (v3(x, 0.0, zc - r), v3(x, 0.0, zc - r - z.proj), v3(0.0, 0.0, -1.0))
+                (
+                    v3(x, 0.0, zc - r),
+                    v3(x, 0.0, zc - r - z.proj),
+                    v3(0.0, 0.0, -1.0),
+                )
             }
         };
         put_nozzle(f, e, k, lines, root, face, dir);
@@ -601,8 +914,23 @@ fn exchanger(f: &mut F, e: &mut Equip, lines: &[Line]) {
 fn terminal(f: &mut F, e: &mut Equip, lines: &[Line]) {
     let z = nozzle_size(e, 0, lines);
     let mat = lines[e.nozzles[0].line].spec.mat();
-    f.cyl("Sleeve", v3(0.0, 0.0, 0.0), v3(0.0, WALL_T, 0.0), z.od / 2.0 + SLEEVE_GAP, mat, false);
-    put_nozzle(f, e, 0, lines, v3(0.0, 0.0, 0.0), v3(0.0, -z.proj, 0.0), v3(0.0, -1.0, 0.0));
+    f.cyl(
+        "Sleeve",
+        v3(0.0, 0.0, 0.0),
+        v3(0.0, WALL_T, 0.0),
+        z.od / 2.0 + SLEEVE_GAP,
+        mat,
+        false,
+    );
+    put_nozzle(
+        f,
+        e,
+        0,
+        lines,
+        v3(0.0, 0.0, 0.0),
+        v3(0.0, -z.proj, 0.0),
+        v3(0.0, -1.0, 0.0),
+    );
 }
 
 /// Inlet depth of the sump below the floor: the drain layer, less the fall the drain takes.
@@ -617,8 +945,31 @@ fn sump(f: &mut F, e: &mut Equip, lines: &[Line]) {
     let a = SUMP_A.max(z.fl);
     let bot = zi - SUMP_BELOW;
     let t = SUMP_WALL;
-    f.block("Pit", v3(-a - t, -a - t, bot - t), v3(a + t, a + t, 0.0), "Concrete", true);
+    f.block(
+        "Pit",
+        v3(-a - t, -a - t, bot - t),
+        v3(a + t, a + t, 0.0),
+        "Concrete",
+        true,
+    );
     let n = f.name("Void");
-    let _ = writeln!(f.s, "extrude {n} rect({}, {}, {}, {}) z({}, {}) void", mm(-a), mm(-a), mm(a), mm(a), mm(bot), mm(0.0));
-    put_nozzle(f, e, 0, lines, v3(-a - t, 0.0, zi), v3(-a - t - z.proj, 0.0, zi), v3(-1.0, 0.0, 0.0));
+    let _ = writeln!(
+        f.s,
+        "extrude {n} rect({}, {}, {}, {}) z({}, {}) void",
+        mm(-a),
+        mm(-a),
+        mm(a),
+        mm(a),
+        mm(bot),
+        mm(0.0)
+    );
+    put_nozzle(
+        f,
+        e,
+        0,
+        lines,
+        v3(-a - t, 0.0, zi),
+        v3(-a - t - z.proj, 0.0, zi),
+        v3(-1.0, 0.0, 0.0),
+    );
 }

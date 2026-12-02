@@ -6,8 +6,8 @@
 mod e2e_ai_common;
 mod e2e_common;
 
-use ddc_ai::Mode;
 use ddc_ai::fake::ScriptedProvider;
+use ddc_ai::Mode;
 use ddc_app::ai::ui::palette_rows::{draft_in, draft_pick, offers, Inputs};
 use ddc_app::ai::with_session;
 use ddc_app::editor::Editor;
@@ -72,15 +72,25 @@ fn apply_draft_is_the_panels_apply_and_nothing_else_moves_the_model() {
 
     // the card was never on screen: the first pick opens it and writes nothing
     draft_pick(&mut app, "apply");
-    assert_eq!(live_hash(&app.ed.model), before, "the first pick only opens the card");
+    assert_eq!(
+        live_hash(&app.ed.model),
+        before,
+        "the first pick only opens the card"
+    );
     let ctx = ddc_ui::theme::headless_ctx();
     app.sh.theme.apply(&ctx);
-    let _ = ctx.run(egui::RawInput::default(), |c| ddc_app::ai::ui::show(&mut app, c));
+    let _ = ctx.run(egui::RawInput::default(), |c| {
+        ddc_app::ai::ui::show(&mut app, c)
+    });
     assert_eq!(live_hash(&app.ed.model), before);
 
     // the second pick applies the card that was shown
     draft_pick(&mut app, "apply");
-    assert_ne!(live_hash(&app.ed.model), before, "Apply draft wrote the draft");
+    assert_ne!(
+        live_hash(&app.ed.model),
+        before,
+        "Apply draft wrote the draft"
+    );
 
     // one undo step takes it back, like the panel's Apply
     app.ed.undo();

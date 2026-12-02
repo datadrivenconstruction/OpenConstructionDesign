@@ -6,8 +6,8 @@
 use super::*;
 use ddc_geom::nurbs::Curve;
 use ddc_ops::{
-    Actor, Cat, ConvertTo, Curve3, CurveFit, Envelope, GeoOp, Group, Len, Op, Ref, ShellSide as OpSide,
-    SurfaceBy, Targets, UvTrim, P3,
+    Actor, Cat, ConvertTo, Curve3, CurveFit, Envelope, GeoOp, Group, Len, Op, Ref,
+    ShellSide as OpSide, SurfaceBy, Targets, UvTrim, P3,
 };
 use std::f64::consts::PI;
 
@@ -56,7 +56,10 @@ fn stores_and_reads_back_exactly() {
     let mut s = spec(l, cylinder(2.0, 3.0));
     s.thickness = 0.12;
     s.side = ShellSide::Center;
-    s.trim = Trim { outer: None, holes: vec![vec![[0.3, 0.3], [0.6, 0.3], [0.45, 0.7]]] };
+    s.trim = Trim {
+        outer: None,
+        holes: vec![vec![[0.3, 0.3], [0.6, 0.3], [0.45, 0.7]]],
+    };
     let id = m.add_freeform(&s).unwrap();
     assert_eq!(m.freeform(id).unwrap(), s);
     assert_eq!(m.freeforms(Some(l)).unwrap().len(), 1);
@@ -67,7 +70,10 @@ fn stores_and_reads_back_exactly() {
     {
         let mut f = Model::open(path.to_str().unwrap()).unwrap();
         let lf = f.add_level("L1", 0.0).unwrap();
-        let s2 = FreeformSpec { level: lf, ..s.clone() };
+        let s2 = FreeformSpec {
+            level: lf,
+            ..s.clone()
+        };
         let id2 = f.add_freeform(&s2).unwrap();
         drop(f);
         let g = Model::open(path.to_str().unwrap()).unwrap();
@@ -85,7 +91,10 @@ fn mesh_and_quantities_follow_the_shell() {
     assert!((q.area - PI * 2.0 * 3.0).abs() < 1e-6, "{q:?}");
     assert_eq!(q.volume, 0.0);
     // level at +3 m: the world box starts there
-    assert!((q.bbox[2] - 3.0).abs() < 1e-9 && (q.bbox[5] - 6.0).abs() < 1e-9, "{q:?}");
+    assert!(
+        (q.bbox[2] - 3.0).abs() < 1e-9 && (q.bbox[5] - 6.0).abs() < 1e-9,
+        "{q:?}"
+    );
     let fm = m.freeform_mesh(id).unwrap();
     assert!(!fm.solid && !fm.loss.is_empty());
     s.thickness = 0.1;
@@ -97,7 +106,11 @@ fn mesh_and_quantities_follow_the_shell() {
     let outer = 0.5 * PI * (2.1f64.powi(2) - 4.0) * 3.0;
     let inner = 0.5 * PI * (4.0 - 1.9f64.powi(2)) * 3.0;
     let best = (q.volume - outer).abs().min((q.volume - inner).abs());
-    assert!(best < 0.01 * outer, "volume {} vs {outer} / {inner}", q.volume);
+    assert!(
+        best < 0.01 * outer,
+        "volume {} vs {outer} / {inner}",
+        q.volume
+    );
 }
 
 #[test]
@@ -109,7 +122,9 @@ fn grip_edit_moves_one_point_and_undoes() {
     m.move_freeform_point(id, 1, 2, v3(4.0, 6.0, 5.0)).unwrap();
     let after = m.freeform(id).unwrap();
     assert_eq!(after.surface.ctrl()[1 * 4 + 2], v3(4.0, 6.0, 5.0));
-    let moved = (0..16).filter(|&k| after.surface.ctrl()[k] != before.surface.ctrl()[k]).count();
+    let moved = (0..16)
+        .filter(|&k| after.surface.ctrl()[k] != before.surface.ctrl()[k])
+        .count();
     assert_eq!(moved, 1);
     m.undo().unwrap();
     assert_eq!(m.freeform(id).unwrap(), before);
@@ -130,12 +145,20 @@ fn grip_edit_moves_one_point_and_undoes() {
 fn refuses_degenerate_net_bad_trim_and_folding_shell() {
     let (mut m, l) = model();
     let k = vec![0.0, 0.0, 1.0, 1.0];
-    let line = vec![v3(0.0, 0.0, 0.0), v3(1.0, 0.0, 0.0), v3(2.0, 0.0, 0.0), v3(3.0, 0.0, 0.0)];
+    let line = vec![
+        v3(0.0, 0.0, 0.0),
+        v3(1.0, 0.0, 0.0),
+        v3(2.0, 0.0, 0.0),
+        v3(3.0, 0.0, 0.0),
+    ];
     let flat = Surface::new(1, 1, k.clone(), k, 2, 2, line, vec![1.0; 4]).unwrap();
     let e = m.add_freeform(&spec(l, flat)).unwrap_err();
     assert!(matches!(e, Error::Degenerate(_)), "{e}");
     let mut s = spec(l, dome_net());
-    s.trim = Trim { outer: Some(vec![[0.0, 0.0], [1.5, 0.0], [0.0, 1.0]]), holes: vec![] };
+    s.trim = Trim {
+        outer: Some(vec![[0.0, 0.0], [1.5, 0.0], [0.0, 1.0]]),
+        holes: vec![],
+    };
     assert!(m.add_freeform(&s).is_err());
     let mut s = spec(l, cylinder(0.5, 1.0));
     s.thickness = 1.2;
@@ -146,8 +169,19 @@ fn refuses_degenerate_net_bad_trim_and_folding_shell() {
 }
 
 fn envelope(ops: Vec<Op>) -> Envelope {
-    let mut e = Envelope::new(Actor::Agent { name: "test".into() }, "freeform");
-    e.groups.push(Group { id: 1, title: "g".into(), ops, depends_on: vec![], why: String::new() });
+    let mut e = Envelope::new(
+        Actor::Agent {
+            name: "test".into(),
+        },
+        "freeform",
+    );
+    e.groups.push(Group {
+        id: 1,
+        title: "g".into(),
+        ops,
+        depends_on: vec![],
+        why: String::new(),
+    });
     e
 }
 
@@ -171,7 +205,11 @@ fn roof_op(slot: u32, level: Ref) -> Op {
     Op::Geometry(GeoOp::Freeform {
         slot,
         level: Some(level),
-        surface: SurfaceBy::Loft { curves, degree: Some(2), params: None },
+        surface: SurfaceBy::Loft {
+            curves,
+            degree: Some(2),
+            params: None,
+        },
         thickness: Some(Len::mm(200.0)),
         side: Some(OpSide::Reverse),
         trim: None,
@@ -184,9 +222,14 @@ fn roof_op(slot: u32, level: Ref) -> Op {
 fn ops_create_edit_thicken_trim_convert() {
     let (mut m, l) = model();
     let lv = Ref::id(Cat::Level, l);
-    let r = m.apply_envelope(&envelope(vec![roof_op(0, lv.clone())])).unwrap();
+    let r = m
+        .apply_envelope(&envelope(vec![roof_op(0, lv.clone())]))
+        .unwrap();
     let id = match &r.created[0].1 {
-        Ref::Id { cat: Cat::Freeform, id } => *id,
+        Ref::Id {
+            cat: Cat::Freeform,
+            id,
+        } => *id,
         o => panic!("{o:?}"),
     };
     let s = m.freeform(id).unwrap();
@@ -197,20 +240,38 @@ fn ops_create_edit_thicken_trim_convert() {
     // doubly curved: the Gaussian curvature at the middle is not zero
     let d = s.surface.derivs(0.5, 0.5, 2);
     let n = s.surface.normal(0.5, 0.5).unwrap();
-    let (e, f, g) = (d[1][0].dot(d[1][0]), d[1][0].dot(d[0][1]), d[0][1].dot(d[0][1]));
+    let (e, f, g) = (
+        d[1][0].dot(d[1][0]),
+        d[1][0].dot(d[0][1]),
+        d[0][1].dot(d[0][1]),
+    );
     let kg = (d[2][0].dot(n) * d[0][2].dot(n) - d[1][1].dot(n).powi(2)) / (e * g - f * f);
     assert!(kg.abs() > 1e-3, "K = {kg}");
     let q = m.freeform_quantities(id).unwrap();
     assert!((q.volume - q.area * 0.2).abs() < 0.02 * q.volume, "{q:?}");
 
     let ff = Ref::id(Cat::Freeform, id);
-    let edit = Op::Geometry(GeoOp::EditPoint { target: ff.clone(), i: 1, j: 1, to: P3::m(5.0, 5.0, 10.0) });
-    let thick = Op::Geometry(GeoOp::Thicken { target: ff.clone(), thickness: Len::mm(120.0), side: Some(OpSide::Center) });
+    let edit = Op::Geometry(GeoOp::EditPoint {
+        target: ff.clone(),
+        i: 1,
+        j: 1,
+        to: P3::m(5.0, 5.0, 10.0),
+    });
+    let thick = Op::Geometry(GeoOp::Thicken {
+        target: ff.clone(),
+        thickness: Len::mm(120.0),
+        side: Some(OpSide::Center),
+    });
     let trim = Op::Geometry(GeoOp::Trim {
         target: ff.clone(),
-        trim: Some(UvTrim { outer: None, holes: vec![vec![[0.4, 0.4], [0.6, 0.4], [0.6, 0.6], [0.4, 0.6]]] }),
+        trim: Some(UvTrim {
+            outer: None,
+            holes: vec![vec![[0.4, 0.4], [0.6, 0.4], [0.6, 0.6], [0.4, 0.6]]],
+        }),
     });
-    let r = m.apply_envelope(&envelope(vec![edit, thick, trim])).unwrap();
+    let r = m
+        .apply_envelope(&envelope(vec![edit, thick, trim]))
+        .unwrap();
     // three edits of one surface: the receipt lists the changed element once
     assert_eq!(r.changed, vec![ff.clone()]);
     let s2 = m.freeform(id).unwrap();
@@ -223,17 +284,31 @@ fn ops_create_edit_thicken_trim_convert() {
     m.undo().unwrap();
     assert_eq!(m.freeform(id).unwrap(), s);
 
-    let bad = Op::Geometry(GeoOp::EditPoint { target: ff.clone(), i: 9, j: 0, to: P3::m(0.0, 0.0, 0.0) });
+    let bad = Op::Geometry(GeoOp::EditPoint {
+        target: ff.clone(),
+        i: 9,
+        j: 0,
+        to: P3::m(0.0, 0.0, 0.0),
+    });
     assert!(m.apply_envelope(&envelope(vec![bad])).is_err());
 
-    let conv = Op::Geometry(GeoOp::Convert { target: ff.clone(), to: ConvertTo::Mesh });
+    let conv = Op::Geometry(GeoOp::Convert {
+        target: ff.clone(),
+        to: ConvertTo::Mesh,
+    });
     let r = m.apply_envelope(&envelope(vec![conv])).unwrap();
-    assert!(r.loss.iter().any(|l| l.contains("triangles")), "{:?}", r.loss);
+    assert!(
+        r.loss.iter().any(|l| l.contains("triangles")),
+        "{:?}",
+        r.loss
+    );
     assert!(m.freeform(id).is_err());
     m.undo().unwrap();
     assert!(m.freeform(id).is_ok());
 
-    let del = Op::Delete { target: Targets::one(ff) };
+    let del = Op::Delete {
+        target: Targets::one(ff),
+    };
     m.apply_envelope(&envelope(vec![del])).unwrap();
     assert!(m.freeforms(None).unwrap().is_empty());
 }
@@ -242,8 +317,15 @@ fn ops_create_edit_thicken_trim_convert() {
 fn canopy(rise: f64, l: i64) -> Op {
     let h = |x: f64, y: f64| 6.0 + 0.04 * x * (10.0 - x) + 0.03 * y * (10.0 - y);
     let k = [0.0, 5.0, 10.0];
-    let cv = |pts: Vec<P3>| Curve3 { pts, fit: Some(CurveFit::Through), degree: Some(2) };
-    let u_curves = k.iter().map(|&y| cv(k.iter().map(|&x| P3::m(x, y, h(x, y))).collect())).collect();
+    let cv = |pts: Vec<P3>| Curve3 {
+        pts,
+        fit: Some(CurveFit::Through),
+        degree: Some(2),
+    };
+    let u_curves = k
+        .iter()
+        .map(|&y| cv(k.iter().map(|&x| P3::m(x, y, h(x, y))).collect()))
+        .collect();
     let v_curves = k
         .iter()
         .enumerate()
@@ -255,7 +337,12 @@ fn canopy(rise: f64, l: i64) -> Op {
     Op::Geometry(GeoOp::Freeform {
         slot: 0,
         level: Some(Ref::id(Cat::Level, l)),
-        surface: SurfaceBy::Network { u_curves, v_curves, degree: Some(3), tolerance: Some(Len::mm(1.0)) },
+        surface: SurfaceBy::Network {
+            u_curves,
+            v_curves,
+            degree: Some(3),
+            tolerance: Some(Len::mm(1.0)),
+        },
         thickness: Some(Len::mm(100.0)),
         side: None,
         trim: None,
@@ -269,7 +356,10 @@ fn network_surface_meets_its_curves_and_rebuild_undoes() {
     let (mut m, l) = model();
     let r = m.apply_envelope(&envelope(vec![canopy(0.0, l)])).unwrap();
     let id = match &r.created[0].1 {
-        Ref::Id { cat: Cat::Freeform, id } => *id,
+        Ref::Id {
+            cat: Cat::Freeform,
+            id,
+        } => *id,
         o => panic!("{o:?}"),
     };
     let s = m.freeform(id).unwrap();
@@ -283,10 +373,22 @@ fn network_surface_meets_its_curves_and_rebuild_undoes() {
         }
     }
     let ff = Ref::id(Cat::Freeform, id);
-    let rb = Op::Geometry(GeoOp::Rebuild { target: ff.clone(), count_u: 6, count_v: 6, degree_u: None, degree_v: Some(2) });
+    let rb = Op::Geometry(GeoOp::Rebuild {
+        target: ff.clone(),
+        count_u: 6,
+        count_v: 6,
+        degree_u: None,
+        degree_v: Some(2),
+    });
     let r = m.apply_envelope(&envelope(vec![rb])).unwrap();
     assert_eq!(r.changed.len(), 1);
-    assert!(r.loss.iter().any(|x| x.contains("rebuild") && x.contains("mm")), "{:?}", r.loss);
+    assert!(
+        r.loss
+            .iter()
+            .any(|x| x.contains("rebuild") && x.contains("mm")),
+        "{:?}",
+        r.loss
+    );
     let s2 = m.freeform(id).unwrap();
     let n = &s2.surface;
     assert_eq!((n.nu(), n.nv(), n.deg_u(), n.deg_v()), (6, 6, 3, 2));
@@ -294,10 +396,18 @@ fn network_surface_meets_its_curves_and_rebuild_undoes() {
     m.undo().unwrap();
     assert_eq!(m.freeform(id).unwrap(), s);
 
-    let bad = Op::Geometry(GeoOp::Rebuild { target: ff, count_u: 1, count_v: 6, degree_u: None, degree_v: None });
+    let bad = Op::Geometry(GeoOp::Rebuild {
+        target: ff,
+        count_u: 1,
+        count_v: 6,
+        degree_u: None,
+        degree_v: None,
+    });
     assert!(m.apply_envelope(&envelope(vec![bad])).is_err());
     // curves that do not meet are refused with the pair named
-    let e = m.apply_envelope(&envelope(vec![canopy(0.5, l)])).unwrap_err();
+    let e = m
+        .apply_envelope(&envelope(vec![canopy(0.5, l)]))
+        .unwrap_err();
     assert!(format!("{e:?}").contains("do not meet"), "{e:?}");
 }
 
@@ -325,13 +435,17 @@ fn step_54_adds_the_freeform_tables_to_a_53_file() {
         for t in tables {
             m.db.execute_batch(&format!("DROP TABLE {t}")).unwrap();
         }
-        m.db.execute("UPDATE meta SET value=53 WHERE key='schema_version'", []).unwrap();
+        m.db.execute("UPDATE meta SET value=53 WHERE key='schema_version'", [])
+            .unwrap();
     }
     let m = Model::open(ps).unwrap();
     for t in tables {
-        let n: i64 = m
-            .db
-            .query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1", [t], |r| r.get(0))
+        let n: i64 =
+            m.db.query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1",
+                [t],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(n, 1, "{t} is back after step 54");
     }
@@ -358,7 +472,11 @@ fn seam_patch(slot: u32, level: Ref, x0: f64, x1: f64, mid: f64, params: Option<
     Op::Geometry(GeoOp::Freeform {
         slot,
         level: Some(level),
-        surface: SurfaceBy::Loft { curves, degree: Some(3), params },
+        surface: SurfaceBy::Loft {
+            curves,
+            degree: Some(3),
+            params,
+        },
         thickness: None,
         side: None,
         trim: None,
@@ -378,11 +496,17 @@ fn seam(m: &mut Model, lv: &Ref, params: Option<Vec<f64>>) -> f64 {
         .created
         .iter()
         .filter_map(|c| match &c.1 {
-            Ref::Id { cat: Cat::Freeform, id } => Some(*id),
+            Ref::Id {
+                cat: Cat::Freeform,
+                id,
+            } => Some(*id),
             _ => None,
         })
         .collect();
-    let (a, b) = (m.freeform(ids[0]).unwrap().surface, m.freeform(ids[1]).unwrap().surface);
+    let (a, b) = (
+        m.freeform(ids[0]).unwrap().surface,
+        m.freeform(ids[1]).unwrap().surface,
+    );
     (0..=40)
         .map(|i| {
             let v = i as f64 / 40.0;
@@ -399,7 +523,10 @@ fn lofts_with_the_same_params_meet_on_one_edge_in_the_model() {
     assert!(exact <= 1e-6, "shared edge differs by {exact} m");
     let (mut m, l) = model();
     let chord = seam(&mut m, &Ref::id(Cat::Level, l), None);
-    assert!(chord > 1e-4, "chord parameters should differ on this data: {chord}");
+    assert!(
+        chord > 1e-4,
+        "chord parameters should differ on this data: {chord}"
+    );
 }
 
 #[test]

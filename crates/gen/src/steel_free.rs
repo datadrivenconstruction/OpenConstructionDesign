@@ -14,7 +14,13 @@ const TREE_LEAN0: f64 = 0.45;
 const TREE_LEAN_STEP: f64 = 0.15;
 const TREE_LEAN_MAX: f64 = 1.0;
 /// Sections by generation, trunk first; deeper generations keep the last.
-const TREE_SECS: [&str; 5] = ["CHS 323.9x12.5", "CHS 219.1x10", "CHS 168.3x8", "CHS 114.3x6", "CHS 88.9x5"];
+const TREE_SECS: [&str; 5] = [
+    "CHS 323.9x12.5",
+    "CHS 219.1x10",
+    "CHS 168.3x8",
+    "CHS 114.3x6",
+    "CHS 88.9x5",
+];
 /// Edge beam of the crown deck.
 const CROWN_SEC: &str = "IPE 200";
 
@@ -67,14 +73,29 @@ fn lean(g: usize) -> f64 {
 /// no two branches meet; the last tips all end at `height` and a ring of beams ties them as
 /// the edge of the crown deck.
 pub fn tree(t: &Tree) -> Result<Frame, String> {
-    if !(t.height > 0.0) || t.generations == 0 || t.branches < 2 || !(t.ratio > 0.0 && t.ratio < 1.0) {
-        return Err("tree: height > 0, at least one generation, two branches and 0 < ratio < 1".into());
+    if !(t.height > 0.0)
+        || t.generations == 0
+        || t.branches < 2
+        || !(t.ratio > 0.0 && t.ratio < 1.0)
+    {
+        return Err(
+            "tree: height > 0, at least one generation, two branches and 0 < ratio < 1".into(),
+        );
     }
-    let rise = 1.0 + (1..=t.generations).map(|g| t.ratio.powi(g as i32) * lean(g).cos()).sum::<f64>();
+    let rise = 1.0
+        + (1..=t.generations)
+            .map(|g| t.ratio.powi(g as i32) * lean(g).cos())
+            .sum::<f64>();
     let trunk = t.height / rise;
     let mut f = Frame::new();
     let top = v3(0.0, 0.0, trunk);
-    f.add(v3(0.0, 0.0, 0.0), top, TREE_SECS[0], MemRole::Column, v3(1.0, 0.0, 0.0));
+    f.add(
+        v3(0.0, 0.0, 0.0),
+        top,
+        TREE_SECS[0],
+        MemRole::Column,
+        v3(1.0, 0.0, 0.0),
+    );
     let n = t.branches as f64;
     // (tip, plan angle at the centre of its share)
     let mut tips: Vec<(V3, f64)> = vec![(top, 0.0)];
@@ -86,7 +107,11 @@ pub fn tree(t: &Tree) -> Result<Frame, String> {
         let mut next = Vec::with_capacity(tips.len() * t.branches);
         for &(p, az) in &tips {
             for k in 0..t.branches {
-                let a = if g == 1 { share * k as f64 } else { az + (k as f64 - (n - 1.0) / 2.0) * share };
+                let a = if g == 1 {
+                    share * k as f64
+                } else {
+                    az + (k as f64 - (n - 1.0) / 2.0) * share
+                };
                 let q = p + v3(s * a.cos(), s * a.sin(), c) * len;
                 f.add(p, q, sec, MemRole::Strut, v3(-a.sin(), a.cos(), 0.0));
                 next.push((q, a));
@@ -97,7 +122,13 @@ pub fn tree(t: &Tree) -> Result<Frame, String> {
     let mut crown: Vec<V3> = tips.into_iter().map(|t| t.0).collect();
     crown.sort_by(|a, b| a.y.atan2(a.x).total_cmp(&b.y.atan2(b.x)));
     for i in 0..crown.len() {
-        f.add(crown[i], crown[(i + 1) % crown.len()], CROWN_SEC, MemRole::Beam, v3(0.0, 0.0, 1.0));
+        f.add(
+            crown[i],
+            crown[(i + 1) % crown.len()],
+            CROWN_SEC,
+            MemRole::Beam,
+            v3(0.0, 0.0, 1.0),
+        );
     }
     Ok(f)
 }
@@ -107,9 +138,13 @@ pub fn tree(t: &Tree) -> Result<Frame, String> {
 /// (two columns: foot to ring, ring to head) whose head stays the inner ring at its girder and
 /// both neighbours and is anchored back to the ground.
 pub fn stadium_ring(r: &Ring) -> Result<Frame, String> {
-    let ok = [r.length, r.width, r.depth, r.height].iter().all(|x| x.is_finite() && *x > 0.0);
+    let ok = [r.length, r.width, r.depth, r.height]
+        .iter()
+        .all(|x| x.is_finite() && *x > 0.0);
     if !ok || r.masts < 3 || r.per_mast == 0 {
-        return Err("stadium ring: positive sizes, at least three masts and one girder per mast".into());
+        return Err(
+            "stadium ring: positive sizes, at least three masts and one girder per mast".into(),
+        );
     }
     let n = r.masts * r.per_mast;
     let (a, b) = (r.length / 2.0, r.width / 2.0);
@@ -123,10 +158,22 @@ pub fn stadium_ring(r: &Ring) -> Result<Frame, String> {
     let mut f = Frame::new();
     for i in 0..n {
         let (pi, po) = (at(i, 0.0, r.height), at(i, r.depth, zo));
-        f.add(pi, at(i + 1, 0.0, r.height), RING_INNER, MemRole::Girder, up);
+        f.add(
+            pi,
+            at(i + 1, 0.0, r.height),
+            RING_INNER,
+            MemRole::Girder,
+            up,
+        );
         f.add(po, at(i + 1, r.depth, zo), RING_OUTER, MemRole::Beam, up);
         f.add(pi, po, RING_GIRDER, MemRole::Girder, up);
-        f.add(pi, at(i + 1, r.depth, zo), RING_PLAN, MemRole::PlanBrace, up);
+        f.add(
+            pi,
+            at(i + 1, r.depth, zo),
+            RING_PLAN,
+            MemRole::PlanBrace,
+            up,
+        );
         if i % r.per_mast != 0 {
             continue;
         }
@@ -137,7 +184,13 @@ pub fn stadium_ring(r: &Ring) -> Result<Frame, String> {
         for k in [i + n - 1, i, i + 1] {
             f.add(top, at(k, 0.0, r.height), RING_STAY, MemRole::Strut, side);
         }
-        f.add(top, at(i, r.depth + ANCHOR_OUT * head, 0.0), RING_STAY, MemRole::Strut, side);
+        f.add(
+            top,
+            at(i, r.depth + ANCHOR_OUT * head, 0.0),
+            RING_STAY,
+            MemRole::Strut,
+            side,
+        );
     }
     Ok(f)
 }
@@ -147,7 +200,12 @@ mod tests {
     use super::*;
 
     fn g18() -> Tree {
-        Tree { height: 12.0, generations: 4, branches: 3, ratio: 0.7 }
+        Tree {
+            height: 12.0,
+            generations: 4,
+            branches: 3,
+            ratio: 0.7,
+        }
     }
 
     #[test]
@@ -167,19 +225,40 @@ mod tests {
     #[test]
     fn each_branch_is_shorter_than_its_parent_by_the_ratio() {
         let f = tree(&g18()).unwrap();
-        let len = |r: MemRole| f.members.iter().filter(|m| m.role == r).map(|m| f.length(m)).fold(0.0, f64::max);
+        let len = |r: MemRole| {
+            f.members
+                .iter()
+                .filter(|m| m.role == r)
+                .map(|m| f.length(m))
+                .fold(0.0, f64::max)
+        };
         let trunk = len(MemRole::Column);
-        let mut lens: Vec<f64> = f.members.iter().filter(|m| m.role == MemRole::Strut).map(|m| f.length(m)).collect();
+        let mut lens: Vec<f64> = f
+            .members
+            .iter()
+            .filter(|m| m.role == MemRole::Strut)
+            .map(|m| f.length(m))
+            .collect();
         lens.sort_by(|a, b| b.total_cmp(a));
         lens.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
         assert_eq!(lens.len(), 4, "{lens:?}");
         for (g, l) in lens.iter().enumerate() {
-            assert!((l / trunk - 0.7f64.powi(g as i32 + 1)).abs() < 1e-6, "{g}: {l}");
+            assert!(
+                (l / trunk - 0.7f64.powi(g as i32 + 1)).abs() < 1e-6,
+                "{g}: {l}"
+            );
         }
     }
 
     fn g19() -> Ring {
-        Ring { length: 150.0, width: 110.0, depth: 30.0, height: 25.0, masts: 16, per_mast: 2 }
+        Ring {
+            length: 150.0,
+            width: 110.0,
+            depth: 30.0,
+            height: 25.0,
+            masts: 16,
+            per_mast: 2,
+        }
     }
 
     #[test]
@@ -205,14 +284,34 @@ mod tests {
     #[test]
     fn a_stadium_ring_out_of_range_is_refused() {
         assert!(stadium_ring(&Ring { masts: 2, ..g19() }).is_err());
-        assert!(stadium_ring(&Ring { per_mast: 0, ..g19() }).is_err());
-        assert!(stadium_ring(&Ring { depth: 0.0, ..g19() }).is_err());
+        assert!(stadium_ring(&Ring {
+            per_mast: 0,
+            ..g19()
+        })
+        .is_err());
+        assert!(stadium_ring(&Ring {
+            depth: 0.0,
+            ..g19()
+        })
+        .is_err());
     }
 
     #[test]
     fn a_tree_out_of_range_is_refused() {
-        assert!(tree(&Tree { ratio: 1.0, ..g18() }).is_err());
-        assert!(tree(&Tree { branches: 1, ..g18() }).is_err());
-        assert!(tree(&Tree { generations: 0, ..g18() }).is_err());
+        assert!(tree(&Tree {
+            ratio: 1.0,
+            ..g18()
+        })
+        .is_err());
+        assert!(tree(&Tree {
+            branches: 1,
+            ..g18()
+        })
+        .is_err());
+        assert!(tree(&Tree {
+            generations: 0,
+            ..g18()
+        })
+        .is_err());
     }
 }

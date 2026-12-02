@@ -23,9 +23,15 @@ pub enum Xform {
         angle: f32,
     },
     /// Mirror in the vertical plane through the plan line `a`→`b` (heights are ignored).
-    Mirror { a: Vec3, b: Vec3 },
+    Mirror {
+        a: Vec3,
+        b: Vec3,
+    },
     /// Linear array: `count` placements in all, original included; copy `k` sits at `k * step`.
-    Array { step: Vec3, count: u32 },
+    Array {
+        step: Vec3,
+        count: u32,
+    },
 }
 
 impl Xform {
@@ -111,7 +117,9 @@ pub fn apply(m: &mut Model, z0: f64, ts: &[Target], x: &Xform, copy: bool) -> Re
     }
     // mass history does not store rotation: refuse with an explanation, the model is untouched
     if matches!(x, Xform::Rotate { .. })
-        && ts.iter().any(|t| t.cat == Cat::Ext(crate::scene_ids::EXT_MASS))
+        && ts
+            .iter()
+            .any(|t| t.cat == Cat::Ext(crate::scene_ids::EXT_MASS))
     {
         return Err(bad("elem.no.mass_turn"));
     }
@@ -185,19 +193,33 @@ fn rides_member(m: &Model, ts: &[Target], t: ddc_model::Target) -> Result<bool, 
 
 /// Applies member edits. Copied columns bring their footings: each footing is re-hosted on the
 /// new column (the plan copy cannot, because columns are not plan targets here).
-fn apply_member_edits(m: &mut Model, ts: &[Target], edits: &[Edit], copy: bool) -> Result<(), Error> {
-    let cols: Vec<i64> = ts.iter().filter(|t| t.cat == Cat::Column).map(|t| t.id).collect();
+fn apply_member_edits(
+    m: &mut Model,
+    ts: &[Target],
+    edits: &[Edit],
+    copy: bool,
+) -> Result<(), Error> {
+    let cols: Vec<i64> = ts
+        .iter()
+        .filter(|t| t.cat == Cat::Column)
+        .map(|t| t.id)
+        .collect();
     if !copy || cols.is_empty() {
         return Ok(m.apply_edits(edits)?);
     }
     let top = |m: &Model| -> Result<i64, Error> {
-        Ok(m.sql().query_row("SELECT COALESCE(MAX(id),0) FROM col", [], |r| r.get(0))?)
+        Ok(m.sql()
+            .query_row("SELECT COALESCE(MAX(id),0) FROM col", [], |r| r.get(0))?)
     };
     let before = top(m)?;
     m.apply_edits(edits)?;
     let new: Vec<i64> = {
-        let mut st = m.sql().prepare("SELECT id FROM col WHERE id>?1 ORDER BY id")?;
-        let v = st.query_map([before], |r| r.get(0))?.collect::<Result<Vec<i64>, _>>()?;
+        let mut st = m
+            .sql()
+            .prepare("SELECT id FROM col WHERE id>?1 ORDER BY id")?;
+        let v = st
+            .query_map([before], |r| r.get(0))?
+            .collect::<Result<Vec<i64>, _>>()?;
         v
     };
     if new.len() != cols.len() {
@@ -249,7 +271,10 @@ pub fn partial_note(ts: &[Target], x: &Xform, copy: bool) -> Option<String> {
         (Xform::Array { .. }, _) => "array",
     };
     let kinds = names.join(", ");
-    Some(crate::tr("mt.partial", &[("op", op), ("kinds", kinds.as_str())]))
+    Some(crate::tr(
+        "mt.partial",
+        &[("op", op), ("kinds", kinds.as_str())],
+    ))
 }
 
 /// A lone pipe moves through the network follow-up: an end on a device connector refuses
@@ -474,7 +499,12 @@ fn run(
         }
         Xform::Mirror { a, b } => {
             let plan = all_plan(ts)?;
-            m.mirror_elements(&plan, (a.x as f64, a.y as f64), (b.x as f64, b.y as f64), copy)?;
+            m.mirror_elements(
+                &plan,
+                (a.x as f64, a.y as f64),
+                (b.x as f64, b.y as f64),
+                copy,
+            )?;
             *n += 1;
         }
         Xform::Array { step, count } => {
@@ -883,19 +913,22 @@ pub(crate) mod tests {
     fn vertical_move_lifts_mass_and_terrain_in_one_step() {
         use crate::scene_ids::{EXT_MASS, EXT_TOPO};
         let mut t = base();
-        let topo = t
-            .m
-            .add_toposolid(&ddc_model::TopoSpec {
+        let topo =
+            t.m.add_toposolid(&ddc_model::TopoSpec {
                 name: "t".into(),
                 thickness: 1.0,
                 material: "earth".into(),
-                points: vec![(0.0, 0.0, 1.0), (5.0, 0.0, 1.0), (5.0, 5.0, 1.0), (0.0, 5.0, 1.0)],
+                points: vec![
+                    (0.0, 0.0, 1.0),
+                    (5.0, 0.0, 1.0),
+                    (5.0, 5.0, 1.0),
+                    (0.0, 5.0, 1.0),
+                ],
                 ..Default::default()
             })
             .unwrap();
-        let mass = t
-            .m
-            .add_mass(&ddc_model::MassSpec {
+        let mass =
+            t.m.add_mass(&ddc_model::MassSpec {
                 level: t.lv,
                 name: "m".into(),
                 void: false,
@@ -912,11 +945,21 @@ pub(crate) mod tests {
         ];
         let n = apply(&mut t.m, 0.0, &ts, &Xform::Move(Vec3::Z * 0.5), false).unwrap();
         assert_eq!(n, 1, "no plan move, one lift");
-        assert!(t.m.topo_points(topo).unwrap().iter().all(|p| near(p.1 .2, 1.5)));
+        assert!(t
+            .m
+            .topo_points(topo)
+            .unwrap()
+            .iter()
+            .all(|p| near(p.1 .2, 1.5)));
         let top = |m: &Model| m.mass_body(mass).unwrap().bbox().unwrap().1.z;
         assert!(near(top(&t.m), 2.5));
         t.m.undo().unwrap();
-        assert!(t.m.topo_points(topo).unwrap().iter().all(|p| near(p.1 .2, 1.0)));
+        assert!(t
+            .m
+            .topo_points(topo)
+            .unwrap()
+            .iter()
+            .all(|p| near(p.1 .2, 1.0)));
         assert!(near(top(&t.m), 2.0));
     }
 
@@ -1001,7 +1044,14 @@ pub(crate) mod tests {
         };
         apply(&mut t.m, 0.0, &ts, &rot, false).unwrap();
         assert!(near(t.m.footing(f).unwrap().rotation, 0.5));
-        apply(&mut t.m, 0.0, &ts, &Xform::Move(Vec3::new(1.0, 0.0, 0.0)), false).unwrap();
+        apply(
+            &mut t.m,
+            0.0,
+            &ts,
+            &Xform::Move(Vec3::new(1.0, 0.0, 0.0)),
+            false,
+        )
+        .unwrap();
         let moved = t.m.footing(f).unwrap().at;
         let want = rot2((1.0, 2.0), (0.0, 0.0), 0.5);
         assert!(near(moved.0, want.0 + 1.0) && near(moved.1, want.1));
@@ -1011,7 +1061,13 @@ pub(crate) mod tests {
     fn footing_has_no_height_to_lift() {
         let mut t = base();
         let f = footing(&mut t, None, (1.0, 2.0));
-        let r = apply(&mut t.m, 0.0, &[ext("footing", f)], &Xform::Move(Vec3::Z), false);
+        let r = apply(
+            &mut t.m,
+            0.0,
+            &[ext("footing", f)],
+            &Xform::Move(Vec3::Z),
+            false,
+        );
         assert!(matches!(r, Err(Error::Invalid(k)) if k == "e3d.err.plan_only"));
         assert_eq!(t.m.footing(f).unwrap().at, (1.0, 2.0));
     }
@@ -1073,10 +1129,19 @@ pub(crate) mod tests {
         let f = footing(&mut t, Some(c), (0.0, 0.0));
         let mv = Xform::Move(Vec3::new(2.0, 0.0, 0.0));
         apply(&mut t.m, 0.0, &[Target::new(Cat::Column, c)], &mv, true).unwrap();
-        let cols: Vec<i64> = (1..=9).filter(|&i| i != c && t.m.column(i).is_ok()).collect();
+        let cols: Vec<i64> = (1..=9)
+            .filter(|&i| i != c && t.m.column(i).is_ok())
+            .collect();
         assert_eq!(cols.len(), 1);
-        assert!(t.m.footings_of_column(cols[0]).unwrap().len() == 1, "copy keeps a footing");
-        assert_eq!(t.m.footings_of_column(c).unwrap(), vec![f], "the original keeps its own");
+        assert!(
+            t.m.footings_of_column(cols[0]).unwrap().len() == 1,
+            "copy keeps a footing"
+        );
+        assert_eq!(
+            t.m.footings_of_column(c).unwrap(),
+            vec![f],
+            "the original keeps its own"
+        );
     }
 
     #[test]
@@ -1087,7 +1152,14 @@ pub(crate) mod tests {
         let mv = Xform::Move(Vec3::new(2.0, 0.0, 0.0));
         let alone = apply(&mut t.m, 0.0, &[ext("footing", f)], &mv, false);
         assert!(matches!(alone, Err(Error::Modify(_))), "{alone:?}");
-        assert!(apply(&mut t.m, 0.0, &[ext("footing", f), Target::new(Cat::Column, c)], &mv, false).is_ok());
+        assert!(apply(
+            &mut t.m,
+            0.0,
+            &[ext("footing", f), Target::new(Cat::Column, c)],
+            &mv,
+            false
+        )
+        .is_ok());
     }
 
     #[test]
@@ -1119,9 +1191,8 @@ pub(crate) mod tests {
         .unwrap();
         let mut place = ddc_model::CompSpec::at(t.lv, 0, 3.0, 2.0);
         place.at.2 = 2.7;
-        let p = t
-            .m
-            .mep_place(&DeviceSpec {
+        let p =
+            t.m.mep_place(&DeviceSpec {
                 family: "Supply Diffuser".into(),
                 ty: "600x600".into(),
                 place,
@@ -1132,7 +1203,13 @@ pub(crate) mod tests {
         let stub = p.runs[0];
         let before = t.m.mep_run(stub).unwrap();
         let ts = [Target::new(Cat::Mep, stub)];
-        let r = apply(&mut t.m, 0.0, &ts, &Xform::Move(Vec3::new(0.0, 0.0, 0.5)), false);
+        let r = apply(
+            &mut t.m,
+            0.0,
+            &ts,
+            &Xform::Move(Vec3::new(0.0, 0.0, 0.5)),
+            false,
+        );
         assert!(r.is_err(), "the end on the connector must not come loose");
         assert_eq!(t.m.mep_run(stub).unwrap(), before);
     }
@@ -1154,15 +1231,37 @@ pub(crate) mod tests {
         let (mut a, mut b) = (fixture(), fixture());
         let (ra, rb) = (a.ids["roof"], b.ids["roof"]);
         let (ka, kb) = (sky(&mut a.ed.model, ra), sky(&mut b.ed.model, rb));
-        a.ed.model.move_elements(&[MT::Roof(ra)], (1.5, -0.5)).unwrap();
+        a.ed.model
+            .move_elements(&[MT::Roof(ra)], (1.5, -0.5))
+            .unwrap();
         let ts = [Target::new(Cat::Roof, rb)];
-        apply(&mut b.ed.model, 0.0, &ts, &Xform::Move(Vec3::new(1.5, -0.5, 0.0)), false).unwrap();
-        let (sa, sb) = (a.ed.model.skylight(ka).unwrap(), b.ed.model.skylight(kb).unwrap());
+        apply(
+            &mut b.ed.model,
+            0.0,
+            &ts,
+            &Xform::Move(Vec3::new(1.5, -0.5, 0.0)),
+            false,
+        )
+        .unwrap();
+        let (sa, sb) = (
+            a.ed.model.skylight(ka).unwrap(),
+            b.ed.model.skylight(kb).unwrap(),
+        );
         assert_eq!(sa.center, sb.center);
-        assert!((sb.center.0 - 34.5).abs() < 1e-9, "the skylight follows in 3D");
+        assert!(
+            (sb.center.0 - 34.5).abs() < 1e-9,
+            "the skylight follows in 3D"
+        );
         // a pure lift keeps the plan position and shifts the roof offset
         let o = b.ed.model.roof(rb).unwrap().offset;
-        apply(&mut b.ed.model, 0.0, &ts, &Xform::Move(Vec3::new(0.0, 0.0, 0.4)), false).unwrap();
+        apply(
+            &mut b.ed.model,
+            0.0,
+            &ts,
+            &Xform::Move(Vec3::new(0.0, 0.0, 0.4)),
+            false,
+        )
+        .unwrap();
         // the gizmo delta is f32: 0.4 arrives as 0.4000000059…
         assert!((b.ed.model.roof(rb).unwrap().offset - o - 0.4).abs() < 1e-6);
         assert_eq!(b.ed.model.skylight(kb).unwrap().center, sb.center);
@@ -1175,7 +1274,11 @@ mod partial_tests {
 
     #[test]
     fn a_wall_with_a_panel_names_the_panel_as_skipped() {
-        let ts = [Target::new(Cat::Wall, 1), Target::new(Cat::Panel, 2), Target::new(Cat::Panel, 3)];
+        let ts = [
+            Target::new(Cat::Wall, 1),
+            Target::new(Cat::Panel, 2),
+            Target::new(Cat::Panel, 3),
+        ];
         assert_eq!(skipped(&ts), vec![Cat::Panel]);
         let note = partial_note(&ts, &Xform::Move(Vec3::X), false).unwrap();
         assert!(note.contains(&crate::tr("e3d.cat.curtain", &[])), "{note}");

@@ -4,13 +4,13 @@
 //! `DDC_BENCH_QUICK=1` prints only the table, without criterion. Full run if the 1/10 scale takes longer than 0.5 s: `DDC_BENCH_FULL=1`.
 
 use criterion::{black_box, Criterion};
+use ddc_geom::csg::BoolOp;
+use ddc_geom::csg2::mesh_boolean;
 use ddc_geom::layered::{
     join, layer_footprints, layer_quantities, layer_solids, threads, Layer, Opening, Strip,
 };
-use ddc_geom::recognize::{recognize_walls, Options, Seg};
-use ddc_geom::csg::BoolOp;
-use ddc_geom::csg2::mesh_boolean;
 use ddc_geom::mesh::Mesh;
+use ddc_geom::recognize::{recognize_walls, Options, Seg};
 use ddc_geom::{v2, v3, Profile, Solid, Tol};
 use std::time::{Duration, Instant};
 
@@ -118,11 +118,17 @@ fn sphere_mesh(r: f64, nu: usize, nv: usize) -> Mesh {
     let ring = |j: usize, i: usize| (1 + (j - 1) * nu + i % nu) as u32;
     for i in 0..nu {
         m.triangles.push([0, ring(1, i + 1), ring(1, i)]);
-        m.triangles.push([top, ring(nv - 1, i), ring(nv - 1, i + 1)]);
+        m.triangles
+            .push([top, ring(nv - 1, i), ring(nv - 1, i + 1)]);
     }
     for j in 1..nv - 1 {
         for i in 0..nu {
-            let (a, b, c, d) = (ring(j, i), ring(j, i + 1), ring(j + 1, i + 1), ring(j + 1, i));
+            let (a, b, c, d) = (
+                ring(j, i),
+                ring(j, i + 1),
+                ring(j + 1, i + 1),
+                ring(j + 1, i),
+            );
             m.triangles.push([a, b, c]);
             m.triangles.push([a, c, d]);
         }
@@ -137,7 +143,8 @@ fn prism_mesh(r: f64, h: f64, n: usize) -> Mesh {
     for z in [-h, h] {
         for i in 0..n {
             let a = std::f64::consts::TAU * i as f64 / n as f64;
-            m.positions.push(v3(0.05 + r * a.cos(), -0.03 + r * a.sin(), z));
+            m.positions
+                .push(v3(0.05 + r * a.cos(), -0.03 + r * a.sin(), z));
         }
     }
     let n = n as u32;

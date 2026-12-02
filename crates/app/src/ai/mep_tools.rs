@@ -46,7 +46,9 @@ fn title_of(a: &J, dflt: &str) -> String {
 fn level_of(c: &Core, a: &J) -> Result<i64, String> {
     match &a["level"] {
         J::Null => Ok(c.view.level),
-        v => v.as_i64().ok_or_else(|| "level must be a level id".to_string()),
+        v => v
+            .as_i64()
+            .ok_or_else(|| "level must be a level id".to_string()),
     }
 }
 
@@ -55,7 +57,10 @@ fn comp_of(s: &str) -> Result<i64, String> {
     let r = ElRef::parse(s).map_err(|e| e.0)?;
     match (r.cat.as_str(), r.id) {
         ("comp", IdOrNew::Id(id)) => Ok(id),
-        _ => Err(format!("{} is not a placed component such as comp:12", fmt::text(s))),
+        _ => Err(format!(
+            "{} is not a placed component such as comp:12",
+            fmt::text(s)
+        )),
     }
 }
 
@@ -102,12 +107,7 @@ fn default_name(k: SystemKind) -> &'static str {
 }
 
 /// Target connectors: listed refs, or every fitting one on the level (in a room).
-fn targets(
-    m: &Model,
-    a: &J,
-    level: i64,
-    kind: SystemKind,
-) -> Result<Vec<(i64, String)>, String> {
+fn targets(m: &Model, a: &J, level: i64, kind: SystemKind) -> Result<Vec<(i64, String)>, String> {
     let room = a["room"].as_str();
     let fit = m
         .mep_targets(level, kind, room)
@@ -161,21 +161,23 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let dl = level_of(c, a)?;
     let mut specs = vec![];
     for o in items {
-        let family = o["family"].as_str().ok_or("family must be text")?.to_string();
+        let family = o["family"]
+            .as_str()
+            .ok_or("family must be text")?
+            .to_string();
         let ty = o["type"].as_str().ok_or("type must be text")?.to_string();
         let at = o["at"].as_array().ok_or("at must be [x, y] or [x, y, z]")?;
         let n = |i: usize| at.get(i).and_then(J::as_f64).filter(|v| v.is_finite());
         let (x, y) = (n(0).ok_or("at: x")?, n(1).ok_or("at: y")?);
         let level = o["level"].as_i64().unwrap_or(dl);
-        let elev = c
-            .ed
-            .model
-            .level_list()
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .find(|l| l.0 == level)
-            .ok_or_else(|| format!("no level {level}"))?
-            .2;
+        let elev =
+            c.ed.model
+                .level_list()
+                .map_err(|e| e.to_string())?
+                .into_iter()
+                .find(|l| l.0 == level)
+                .ok_or_else(|| format!("no level {level}"))?
+                .2;
         let mut place = CompSpec::at(level, 0, x, y);
         place.at.2 = n(2).unwrap_or(elev);
         place.rotation = o["rotation_deg"].as_f64().unwrap_or(0.0).to_radians();
@@ -197,7 +199,9 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let before: i64 = max_comp(&c.ed.model)?;
     let mut o = added(c, a, title_of(a, "Place fixtures"), MepOp::Place(specs), cx)?;
     let after: i64 = max_comp(&c.ed.model)?;
-    o["created"] = json!(((before + 1)..=after).map(|i| format!("comp:{i}")).collect::<Vec<_>>());
+    o["created"] = json!(((before + 1)..=after)
+        .map(|i| format!("comp:{i}"))
+        .collect::<Vec<_>>());
     let mut out = Out::new(c.max_chars);
     for (k, v) in o.as_object().into_iter().flatten() {
         out.put(k, v);
@@ -235,7 +239,10 @@ fn from_of(a: &J) -> Result<RouteFrom, String> {
 fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let kind = kind_of(a["kind"].as_str().ok_or("kind must be text")?)?;
     let level = level_of(c, a)?;
-    let name = a["system"].as_str().unwrap_or(default_name(kind)).to_string();
+    let name = a["system"]
+        .as_str()
+        .unwrap_or(default_name(kind))
+        .to_string();
     let mut req = NetReq::new(&name, kind, level, from_of(a)?);
     req.to = targets(&c.ed.model, a, level, kind)?;
     if req.to.is_empty() {
@@ -264,7 +271,10 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             _ => return Err("plenum: [ceiling_z, top_z] with top above ceiling".into()),
         }
     }
-    let variants = c.ed.model.mep_plan_variants(&req).map_err(|e| e.to_string())?;
+    let variants =
+        c.ed.model
+            .mep_plan_variants(&req)
+            .map_err(|e| e.to_string())?;
     let pick = match a["variant"].as_u64() {
         Some(v) if (v as usize) < ROUTE_VARIANTS => v as usize,
         Some(_) => return Err(format!("variant: 0 to {}", ROUTE_VARIANTS - 1)),
@@ -287,7 +297,11 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     out.put("chosen", &json!(pick));
     out.put(
         "criteria",
-        &json!(["0 shortest", "1 fewest fittings", "2 along grid axes, fewest crossings"]),
+        &json!([
+            "0 shortest",
+            "1 fewest fittings",
+            "2 along grid axes, fewest crossings"
+        ]),
     );
     out.list("variants", &list);
     Ok(out.finish().into())
@@ -343,14 +357,21 @@ fn power_devices(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if !super::mep_gate::is_on_now(&c.ed.model) {
         return Err(super::mep_gate::refused("power_devices"));
     }
-    let panel = comp_of(a["panel"].as_str().ok_or("panel must be a ref such as comp:5")?)?;
+    let panel = comp_of(
+        a["panel"]
+            .as_str()
+            .ok_or("panel must be a ref such as comp:5")?,
+    )?;
     let level = level_of(c, a)?;
     let mut devices = targets(&c.ed.model, a, level, SystemKind::Power)?;
     devices.retain(|d| d.0 != panel);
     if devices.is_empty() {
         return Err("no power connectors to feed".into());
     }
-    let variant = a["variant"].as_u64().unwrap_or(0).min(ROUTE_VARIANTS as u64 - 1) as usize;
+    let variant = a["variant"]
+        .as_u64()
+        .unwrap_or(0)
+        .min(ROUTE_VARIANTS as u64 - 1) as usize;
     let op = MepOp::Power {
         panel,
         devices,
@@ -360,7 +381,10 @@ fn power_devices(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let p = plan_of(&c.ed.model, &op).map_err(|e| e.0)?;
     let m = metrics_json(&p);
     let o = added(c, a, title_of(a, "Power devices"), op, cx)?;
-    let sched = c.ed.model.panel_schedule(panel).map_err(|e| e.to_string())?;
+    let sched =
+        c.ed.model
+            .panel_schedule(panel)
+            .map_err(|e| e.to_string())?;
     let mut out = Out::new(c.max_chars);
     out.put("item", &o["item"]);
     out.put("changes", &o["changes"]);
@@ -453,8 +477,15 @@ pub fn schedule_table(cat: &Catalog, s: &PanelSchedule) -> (Vec<String>, Vec<Vec
 }
 
 fn panel_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let panel = comp_of(a["panel"].as_str().ok_or("panel must be a ref such as comp:5")?)?;
-    let s = c.ed.model.panel_schedule(panel).map_err(|e| e.to_string())?;
+    let panel = comp_of(
+        a["panel"]
+            .as_str()
+            .ok_or("panel must be a ref such as comp:5")?,
+    )?;
+    let s =
+        c.ed.model
+            .panel_schedule(panel)
+            .map_err(|e| e.to_string())?;
     if s.rows.is_empty() {
         return Err(format!("comp:{panel} feeds no circuits"));
     }
@@ -464,7 +495,10 @@ fn panel_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     out.put("panel", &json!(format!("comp:{panel}")));
     out.put("load_w", &json!(fmt::num(s.load)));
     out.put("current_a", &json!(fmt::num(s.current)));
-    out.put("phase_current_a", &json!(s.phases.iter().map(|p| fmt::num(*p)).collect::<Vec<_>>()));
+    out.put(
+        "phase_current_a",
+        &json!(s.phases.iter().map(|p| fmt::num(*p)).collect::<Vec<_>>()),
+    );
     out.list("circuits", &schedule_json(&s));
     out.put("table", &json!({"head": head, "rows": rows}));
     if a["diagram"].as_bool() == Some(true) {

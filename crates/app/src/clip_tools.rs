@@ -1035,16 +1035,14 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
                         cut(a);
                     }
                 }
-                egui::Event::Paste(text) => {
-                    match route(focus, over, ClipEv::Paste) {
-                        Route::Model => os_paste(a, &text, shift),
-                        Route::TablePaste => {
-                            a.table_paste = Some(text);
-                            ctx.request_repaint();
-                        }
-                        _ => {}
+                egui::Event::Paste(text) => match route(focus, over, ClipEv::Paste) {
+                    Route::Model => os_paste(a, &text, shift),
+                    Route::TablePaste => {
+                        a.table_paste = Some(text);
+                        ctx.request_repaint();
                     }
-                }
+                    _ => {}
+                },
                 _ => {}
             }
         }
@@ -1417,7 +1415,12 @@ mod tests {
     #[test]
     fn match_of_two_or_more_names_the_first_as_source() {
         let (mut ed, w) = editor();
-        let spec = ed.walls.iter().find(|x| x.id == w).map(|x| x.wall_type).unwrap();
+        let spec = ed
+            .walls
+            .iter()
+            .find(|x| x.id == w)
+            .map(|x| x.wall_type)
+            .unwrap();
         let w2 = ed
             .model
             .add_wall(&WallSpec {

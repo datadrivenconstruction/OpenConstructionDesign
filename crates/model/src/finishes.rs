@@ -104,8 +104,14 @@ impl Model {
     pub(crate) fn plan_room_finishes(&self, level: i64) -> std::collections::BTreeMap<i64, String> {
         let set = crate::checks::norm_pack::PackSet::embedded();
         let stored = self.norm_locale().map(|l| l.pack).unwrap_or_default();
-        let id = if set.has(&stored) { stored } else { "generic".to_string() };
-        let Ok(pack) = set.resolve(&id) else { return Default::default() };
+        let id = if set.has(&stored) {
+            stored
+        } else {
+            "generic".to_string()
+        };
+        let Ok(pack) = set.resolve(&id) else {
+            return Default::default();
+        };
         self.room_finishes_at(&pack, Some(level))
             .unwrap_or_default()
             .into_iter()
@@ -171,10 +177,14 @@ impl Model {
                  WHERE r.level=?1 ORDER BY r.id",
             )?;
             let rows: Vec<(i64, String, String, f64)> = st
-                .query_map([level], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?)))?
+                .query_map([level], |x| {
+                    Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?))
+                })?
                 .collect::<Result<_, _>>()?;
             for (id, number, name, height) in rows {
-                let Some(q) = self.room_quantities(id)? else { continue };
+                let Some(q) = self.room_quantities(id)? else {
+                    continue;
+                };
                 let p = text(&purpose, id)?;
                 let kind = p
                     .as_deref()
@@ -182,7 +192,11 @@ impl Model {
                     .or_else(|| pack.kind_of_name(&name));
                 let class = class_of(pack, p.as_deref(), &name);
                 let ((f, w, c), mut source) = rule_for(pack, kind, &class);
-                let mine = [text(&defs[0], id)?, text(&defs[1], id)?, text(&defs[2], id)?];
+                let mine = [
+                    text(&defs[0], id)?,
+                    text(&defs[1], id)?,
+                    text(&defs[2], id)?,
+                ];
                 if mine.iter().any(Option::is_some) {
                     source = FinishSource::Param;
                 }

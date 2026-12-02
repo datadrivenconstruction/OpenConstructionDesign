@@ -10,9 +10,9 @@ pub mod nurbs_face;
 pub mod recog;
 pub mod sweep;
 #[cfg(test)]
-pub(crate) mod tests;
-#[cfg(test)]
 pub(crate) mod sweep_tests;
+#[cfg(test)]
+pub(crate) mod tests;
 
 use std::collections::BTreeMap;
 
@@ -62,7 +62,11 @@ impl Ax3 {
 
 /// A unit vector perpendicular to the unit vector `z`.
 pub fn perp(z: V3) -> V3 {
-    let a = if z.x.abs() < 0.9 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 1.0, 0.0) };
+    let a = if z.x.abs() < 0.9 {
+        v3(1.0, 0.0, 0.0)
+    } else {
+        v3(0.0, 1.0, 0.0)
+    };
     (a - z * a.dot(z)).normalized()
 }
 
@@ -116,7 +120,8 @@ impl Xf {
     }
     pub fn det(&self) -> f64 {
         let m = &self.m;
-        m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+        m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+            - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
             + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
     }
     /// Uniform scale of a similarity map, `None` if the map shears or scales unevenly.
@@ -150,9 +155,16 @@ impl Xf {
 pub enum Curve {
     Line,
     /// `o + r (cos t x + sin t y)`.
-    Circle { ax: Ax3, r: f64 },
+    Circle {
+        ax: Ax3,
+        r: f64,
+    },
     /// `o + a cos t x + b sin t y`.
-    Ellipse { ax: Ax3, a: f64, b: f64 },
+    Ellipse {
+        ax: Ax3,
+        a: f64,
+        b: f64,
+    },
     Nurbs(nurbs::Curve),
 }
 
@@ -161,11 +173,25 @@ pub enum Curve {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Surface {
     Plane(Ax3),
-    Cylinder { ax: Ax3, r: f64 },
+    Cylinder {
+        ax: Ax3,
+        r: f64,
+    },
     /// Radius `r` in the plane of `ax`, growing along `z` by `tan(semi)`.
-    Cone { ax: Ax3, r: f64, semi: f64 },
-    Sphere { ax: Ax3, r: f64 },
-    Torus { ax: Ax3, major: f64, minor: f64 },
+    Cone {
+        ax: Ax3,
+        r: f64,
+        semi: f64,
+    },
+    Sphere {
+        ax: Ax3,
+        r: f64,
+    },
+    Torus {
+        ax: Ax3,
+        major: f64,
+        minor: f64,
+    },
     Nurbs(nurbs::Surface),
 }
 
@@ -218,9 +244,14 @@ impl Edge {
     /// A degenerate edge: one vertex and a NURBS curve collapsed to it, the pole side of a
     /// patch whose control row meets in a point. It bounds one face and is used once.
     pub fn degenerate(&self) -> bool {
-        let Curve::Nurbs(c) = &self.curve else { return false };
+        let Curve::Nurbs(c) = &self.curve else {
+            return false;
+        };
         let p0 = c.ctrl()[0];
-        self.v[0] == self.v[1] && c.ctrl().iter().all(|p| (*p - p0).len() <= 1e-6 * (1.0 + p0.len()))
+        self.v[0] == self.v[1]
+            && c.ctrl()
+                .iter()
+                .all(|p| (*p - p0).len() <= 1e-6 * (1.0 + p0.len()))
     }
 }
 
@@ -272,7 +303,10 @@ impl Body {
     /// Indices in range, loops chained; a closed body uses each edge once in each direction.
     pub fn check(&self) -> Result<(), String> {
         let ends = |e: u32, fwd: bool| -> Result<[u32; 2], String> {
-            let ed = self.edges.get(e as usize).ok_or_else(|| format!("edge {e} out of range"))?;
+            let ed = self
+                .edges
+                .get(e as usize)
+                .ok_or_else(|| format!("edge {e} out of range"))?;
             if ed.v.iter().any(|&v| v as usize >= self.verts.len()) {
                 return Err(format!("edge {e}: vertex out of range"));
             }
@@ -305,7 +339,10 @@ impl Body {
         }
         if self.closed {
             if let Some(e) = open_edge(&self.edges, &uses) {
-                return Err(format!("edge {e} used {:?} times (forward, reverse) in a closed body", uses[e]));
+                return Err(format!(
+                    "edge {e} used {:?} times (forward, reverse) in a closed body",
+                    uses[e]
+                ));
             }
         }
         Ok(())
@@ -313,7 +350,9 @@ impl Body {
 
     /// The body under `xf` (a similarity map); a mirror reverses the loops.
     pub fn transformed(&self, xf: &Xf) -> Result<Body, String> {
-        let s = xf.similarity().ok_or("the placement shears or scales unevenly")?;
+        let s = xf
+            .similarity()
+            .ok_or("the placement shears or scales unevenly")?;
         let mirror = xf.det() < 0.0;
         let dir = |d: V3| xf.lin(d).normalized();
         // a circle keeps its parameter under a mirror when its axis is negated
@@ -341,7 +380,10 @@ impl Body {
         for e in &mut out.edges {
             e.curve = match &e.curve {
                 Curve::Line => Curve::Line,
-                Curve::Circle { ax, r } => Curve::Circle { ax: ax_keep(ax), r: r * s },
+                Curve::Circle { ax, r } => Curve::Circle {
+                    ax: ax_keep(ax),
+                    r: r * s,
+                },
                 Curve::Ellipse { ax, a, b } => Curve::Ellipse {
                     ax: ax_keep(ax),
                     a: a * s,
@@ -353,7 +395,13 @@ impl Body {
         for f in &mut out.faces {
             let (surface, flip) = match &f.surface {
                 Surface::Plane(a) => (Surface::Plane(ax_keep(a)), mirror),
-                Surface::Cylinder { ax, r } => (Surface::Cylinder { ax: ax_set(ax), r: r * s }, false),
+                Surface::Cylinder { ax, r } => (
+                    Surface::Cylinder {
+                        ax: ax_set(ax),
+                        r: r * s,
+                    },
+                    false,
+                ),
                 Surface::Cone { ax, r, semi } => (
                     Surface::Cone {
                         ax: ax_set(ax),
@@ -362,7 +410,13 @@ impl Body {
                     },
                     false,
                 ),
-                Surface::Sphere { ax, r } => (Surface::Sphere { ax: ax_set(ax), r: r * s }, false),
+                Surface::Sphere { ax, r } => (
+                    Surface::Sphere {
+                        ax: ax_set(ax),
+                        r: r * s,
+                    },
+                    false,
+                ),
                 Surface::Torus { ax, major, minor } => (
                     Surface::Torus {
                         ax: ax_set(ax),

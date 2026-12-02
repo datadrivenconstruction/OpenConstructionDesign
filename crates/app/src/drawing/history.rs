@@ -349,7 +349,10 @@ mod tests {
         assert_eq!(ds.sel, 1, "the restored drawing is current");
         assert!(!ds.list[1].layers.is_empty(), "layers came back");
         let name = ds.list[1].layers[0].name.clone();
-        assert!(ds.list[1].layer(&name).is_some(), "layer lookup still works");
+        assert!(
+            ds.list[1].layer(&name).is_some(),
+            "layer lookup still works"
+        );
     }
 
     #[test]

@@ -86,7 +86,16 @@ pub fn tab_strip(ui: &mut Ui, th: &Theme, tabs: &[TabItem<'_>], sel: usize) -> T
     let pad = 2.0 * space::MD;
     let text_w: Vec<f32> = tabs
         .iter()
-        .map(|t| ui.painter().layout_no_wrap(crate::rtl::display(&t.label).into_owned(), font.clone(), s.text_primary).size().x)
+        .map(|t| {
+            ui.painter()
+                .layout_no_wrap(
+                    crate::rtl::display(&t.label).into_owned(),
+                    font.clone(),
+                    s.text_primary,
+                )
+                .size()
+                .x
+        })
         .collect();
     let natural: Vec<f32> = tabs
         .iter()
@@ -103,7 +112,10 @@ pub fn tab_strip(ui: &mut Ui, th: &Theme, tabs: &[TabItem<'_>], sel: usize) -> T
     let mut x = bar.left();
     for &i in &shown {
         let t = tabs[i];
-        let r = Rect::from_min_size(egui::pos2(x, bar.top()), Vec2::new(natural[i], bar.height()));
+        let r = Rect::from_min_size(
+            egui::pos2(x, bar.top()),
+            Vec2::new(natural[i], bar.height()),
+        );
         x += natural[i];
         let on = i == sel;
         let resp = ui.interact(r, base.with(i), Sense::click());
@@ -111,7 +123,11 @@ pub fn tab_strip(ui: &mut Ui, th: &Theme, tabs: &[TabItem<'_>], sel: usize) -> T
             egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, t.label)
         });
         let hov = resp.hovered();
-        let col = if on || hov { s.text_primary } else { s.text_secondary };
+        let col = if on || hov {
+            s.text_primary
+        } else {
+            s.text_secondary
+        };
         let slot = if t.closable { CLOSE_SLOT } else { 0.0 };
         let inner = Rect::from_min_max(
             egui::pos2(r.left() + space::MD, r.top()),
@@ -126,10 +142,12 @@ pub fn tab_strip(ui: &mut Ui, th: &Theme, tabs: &[TabItem<'_>], sel: usize) -> T
             );
             let cr = ui.interact(g, base.with((i, "x")), Sense::click());
             if t.dirty && !hov && !cr.hovered() {
-                ui.painter().circle_filled(g.center(), 4.0, s.text_secondary);
+                ui.painter()
+                    .circle_filled(g.center(), 4.0, s.text_secondary);
             } else if on || hov || cr.hovered() {
                 if cr.hovered() {
-                    ui.painter().rect_filled(g.shrink(space::XXS), th.radius("sm"), s.bg_hover);
+                    ui.painter()
+                        .rect_filled(g.shrink(space::XXS), th.radius("sm"), s.bg_hover);
                 }
                 let ir = Rect::from_center_size(g.center(), Vec2::splat(16.0));
                 crate::diff_kind::paint_icon(ui, "close-tab", ir, col);
@@ -167,7 +185,11 @@ pub fn tab_strip(ui: &mut Ui, th: &Theme, tabs: &[TabItem<'_>], sel: usize) -> T
         );
         egui::Popup::menu(&resp).show(|ui| {
             for (i, t) in tabs.iter().enumerate().filter(|(i, _)| !shown.contains(i)) {
-                let label = if t.dirty { format!("{} \u{2022}", t.label) } else { t.label.to_owned() };
+                let label = if t.dirty {
+                    format!("{} \u{2022}", t.label)
+                } else {
+                    t.label.to_owned()
+                };
                 if ui.button(label).clicked() {
                     out.selected = Some(i);
                     ui.close();
@@ -214,7 +236,11 @@ pub fn tab_bar_gated(
         .iter()
         .map(|t| {
             ui.painter()
-                .layout_no_wrap(crate::rtl::display(t).into_owned(), font.clone(), s.text_primary)
+                .layout_no_wrap(
+                    crate::rtl::display(t).into_owned(),
+                    font.clone(),
+                    s.text_primary,
+                )
                 .size()
                 .x
                 + pad
@@ -233,7 +259,11 @@ pub fn tab_bar_gated(
         x += widths[i];
         let id = base.with(i);
         let why = blocked.get(i).copied().flatten();
-        let sense = if why.is_some() { Sense::hover() } else { Sense::click() };
+        let sense = if why.is_some() {
+            Sense::hover()
+        } else {
+            Sense::click()
+        };
         let resp = ui.interact(r, id, sense);
         let on = i == *sel;
         let enabled = ui.is_enabled() && why.is_none();
@@ -288,11 +318,8 @@ pub fn tab_bar_gated(
         let cut = paint_in(ui, inner, t, font.clone(), col, Align::Center);
         if on {
             let text_w = natural[i] - pad;
-            ui.painter().rect_filled(
-                indicator_rect(r, text_w),
-                CornerRadius::same(1),
-                s.accent,
-            );
+            ui.painter()
+                .rect_filled(indicator_rect(r, text_w), CornerRadius::same(1), s.accent);
         }
         if cut {
             resp.on_hover_text(*t);

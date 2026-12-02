@@ -38,7 +38,10 @@ pub struct Recorded {
 
 impl Recorded {
     pub fn header(&self, name: &str) -> Option<&str> {
-        self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
+        self.headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
     }
 }
 
@@ -119,24 +122,49 @@ pub fn uuid(n: usize) -> String {
 
 /// A small `.ddcrev` that follows the contract: the example manifest with these files.
 /// `files`: (path, role, bytes); the required roles are added with stand-in bytes when missing.
-pub fn package(project_id: &str, revision_id: &str, parent: Option<&str>, files: &[(&str, &str, &[u8])]) -> Vec<u8> {
+pub fn package(
+    project_id: &str,
+    revision_id: &str,
+    parent: Option<&str>,
+    files: &[(&str, &str, &[u8])],
+) -> Vec<u8> {
     build_package(project_id, revision_id, parent, files, None)
 }
 
 /// Same, but the manifest lists a wrong sha256 for `lie_about`.
-pub fn package_lying(project_id: &str, revision_id: &str, parent: Option<&str>, lie_about: &str) -> Vec<u8> {
+pub fn package_lying(
+    project_id: &str,
+    revision_id: &str,
+    parent: Option<&str>,
+    lie_about: &str,
+) -> Vec<u8> {
     build_package(project_id, revision_id, parent, &[], Some(lie_about))
 }
 
-fn build_package(project_id: &str, revision_id: &str, parent: Option<&str>, files: &[(&str, &str, &[u8])], lie: Option<&str>) -> Vec<u8> {
+fn build_package(
+    project_id: &str,
+    revision_id: &str,
+    parent: Option<&str>,
+    files: &[(&str, &str, &[u8])],
+    lie: Option<&str>,
+) -> Vec<u8> {
     use std::io::Write as _;
-    let mut m: Value = serde_json::from_str(include_str!("../../io/contract/examples/manifest.json")).expect("manifest example");
+    let mut m: Value =
+        serde_json::from_str(include_str!("../../io/contract/examples/manifest.json"))
+            .expect("manifest example");
     m["revision_id"] = json!(revision_id);
     m["project_ref"]["erp_project_id"] = json!(project_id);
     m["parent_revision_id"] = json!(parent);
     m.as_object_mut().expect("object").remove("checks");
-    let mut all: Vec<(String, String, Vec<u8>)> = files.iter().map(|(p, r, b)| (p.to_string(), r.to_string(), b.to_vec())).collect();
-    for (p, r) in [("model.ddc", "source"), ("geometry.glb", "geometry"), ("elements.parquet", "elements")] {
+    let mut all: Vec<(String, String, Vec<u8>)> = files
+        .iter()
+        .map(|(p, r, b)| (p.to_string(), r.to_string(), b.to_vec()))
+        .collect();
+    for (p, r) in [
+        ("model.ddc", "source"),
+        ("geometry.glb", "geometry"),
+        ("elements.parquet", "elements"),
+    ] {
         if !all.iter().any(|f| f.1 == r) {
             all.push((p.into(), r.into(), format!("stand-in {p}").into_bytes()));
         }
@@ -147,7 +175,10 @@ fn build_package(project_id: &str, revision_id: &str, parent: Option<&str>, file
     m["files"] = all
         .iter()
         .map(|(p, r, b)| {
-            let mut sha: String = Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect();
+            let mut sha: String = Sha256::digest(b)
+                .iter()
+                .map(|x| format!("{x:02x}"))
+                .collect();
             if lie == Some(p.as_str()) {
                 sha = "0".repeat(64);
             }
@@ -177,7 +208,11 @@ impl MockErp {
     pub fn start() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
         let port = listener.local_addr().expect("addr").port();
-        let state = Arc::new(Mutex::new(State { supported: vec![1], can_publish: true, ..State::default() }));
+        let state = Arc::new(Mutex::new(State {
+            supported: vec![1],
+            can_publish: true,
+            ..State::default()
+        }));
         let stop = Arc::new(AtomicBool::new(false));
         let project_id = "746402cb-14a8-430c-b3b9-9c6908fa75d7".to_string();
         let (st, sp, pid) = (state.clone(), stop.clone(), project_id.clone());
@@ -245,7 +280,11 @@ impl MockErp {
         }
         // accepting a revision supersedes the waiting revisions it was built on
         let mut cur = revision_id.to_string();
-        while let Some(r) = s.revisions.iter_mut().find(|r| r["revision_id"] == cur.as_str()) {
+        while let Some(r) = s
+            .revisions
+            .iter_mut()
+            .find(|r| r["revision_id"] == cur.as_str())
+        {
             if cur == revision_id {
                 r["status"] = json!("published");
             } else if r["status"] == "shared" {
@@ -265,7 +304,13 @@ impl MockErp {
         let mut s = self.state();
         let n = s.revisions.len() + 1;
         let rid = uuid(500 + n);
-        let parent = s.revisions.iter().rev().find(|r| in_play(r)).map(|r| r["revision_id"].clone()).unwrap_or(Value::Null);
+        let parent = s
+            .revisions
+            .iter()
+            .rev()
+            .find(|r| in_play(r))
+            .map(|r| r["revision_id"].clone())
+            .unwrap_or(Value::Null);
         let model = uuid(1000 + n);
         s.revisions.push(json!({
             "revision_id": rid, "project_id": project_id, "number": n, "parent_revision_id": parent,
@@ -282,7 +327,12 @@ impl MockErp {
     }
 
     pub fn reject(&self, revision_id: &str) {
-        if let Some(r) = self.state().revisions.iter_mut().find(|r| r["revision_id"] == revision_id) {
+        if let Some(r) = self
+            .state()
+            .revisions
+            .iter_mut()
+            .find(|r| r["revision_id"] == revision_id)
+        {
             r["status"] = json!("rejected");
         }
     }
@@ -299,19 +349,31 @@ fn design_tip(revs: &[Value]) -> Option<Value> {
     let imported = |r: &Value| r["manifest"]["schema"] == "ddc-import/1";
     let published = live.iter().find(|r| r["status"] == "published");
     let viable = |start: &Value| {
-        let Some(mut r) = live.iter().copied().find(|x| x["revision_id"] == start["revision_id"]) else { return false };
+        let Some(mut r) = live
+            .iter()
+            .copied()
+            .find(|x| x["revision_id"] == start["revision_id"])
+        else {
+            return false;
+        };
         while r["status"] == "shared" {
             if r["parent_revision_id"].is_null() {
                 return published.is_none_or(|p| imported(p));
             }
-            match live.iter().find(|x| x["revision_id"] == r["parent_revision_id"]) {
+            match live
+                .iter()
+                .find(|x| x["revision_id"] == r["parent_revision_id"])
+            {
                 Some(x) => r = x,
                 None => return false,
             }
         }
         true
     };
-    live.iter().rev().find(|r| !imported(r) && viable(r)).map(|r| r["revision_id"].clone())
+    live.iter()
+        .rev()
+        .find(|r| !imported(r) && viable(r))
+        .map(|r| r["revision_id"].clone())
 }
 
 impl Drop for MockErp {
@@ -333,7 +395,10 @@ struct Req {
 
 impl Req {
     fn header(&self, name: &str) -> Option<&str> {
-        self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
+        self.headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
     }
 }
 
@@ -354,7 +419,12 @@ fn read_req(s: &TcpStream) -> Option<Req> {
         let (k, v) = h.split_once(':')?;
         headers.push((k.trim().to_string(), v.trim().to_string()));
     }
-    let get = |n: &str| headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(n)).map(|(_, v)| v.clone());
+    let get = |n: &str| {
+        headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(n))
+            .map(|(_, v)| v.clone())
+    };
     let mut body = vec![];
     if get("Transfer-Encoding").is_some_and(|v| v.eq_ignore_ascii_case("chunked")) {
         loop {
@@ -372,7 +442,12 @@ fn read_req(s: &TcpStream) -> Option<Req> {
         body = vec![0; n];
         r.read_exact(&mut body).ok()?;
     }
-    Some(Req { method, path, headers, body })
+    Some(Req {
+        method,
+        path,
+        headers,
+        body,
+    })
 }
 
 struct Resp {
@@ -382,7 +457,11 @@ struct Resp {
 }
 
 fn j(status: u16, v: Value) -> Resp {
-    Resp { status, body: v.to_string().into_bytes(), ctype: "application/json" }
+    Resp {
+        status,
+        body: v.to_string().into_bytes(),
+        ctype: "application/json",
+    }
 }
 
 fn detail(status: u16, d: Value) -> Resp {
@@ -424,11 +503,19 @@ fn serve(mut conn: TcpStream, st: &Mutex<State>, pid: &str) {
 fn version_ok(h: Option<&str>, supported: &[u32]) -> bool {
     let Some(h) = h else { return true };
     let parts: Vec<&str> = h.split(',').map(str::trim).collect();
-    let canon = |p: &str| !p.is_empty() && p.len() <= 6 && p.bytes().all(|b| b.is_ascii_digit()) && (p == "0" || !p.starts_with('0'));
+    let canon = |p: &str| {
+        !p.is_empty()
+            && p.len() <= 6
+            && p.bytes().all(|b| b.is_ascii_digit())
+            && (p == "0" || !p.starts_with('0'))
+    };
     if !parts.iter().all(|p| canon(p)) {
         return false;
     }
-    parts.iter().filter_map(|p| p.parse::<u32>().ok()).any(|m| supported.contains(&m))
+    parts
+        .iter()
+        .filter_map(|p| p.parse::<u32>().ok())
+        .any(|m| supported.contains(&m))
 }
 
 fn check(s: &mut State, what: &str, r: Result<(), Vec<String>>) {
@@ -450,7 +537,10 @@ fn route(req: &Req, s: &mut State, pid: &str) -> Resp {
         return detail(404, json!("Not Found"));
     };
     if !version_ok(req.header("X-DDC-Link"), &s.supported) {
-        return detail(426, json!({"message": "Unsupported X-DDC-Link version", "supported": s.supported}));
+        return detail(
+            426,
+            json!({"message": "Unsupported X-DDC-Link version", "supported": s.supported}),
+        );
     }
     let path = path.split_once('?').map_or(path, |(p, _)| p);
     let seg: Vec<&str> = path.trim_start_matches('/').split('/').collect();
@@ -459,7 +549,10 @@ fn route(req: &Req, s: &mut State, pid: &str) -> Resp {
         return exchange(req, s, pid);
     }
     // every other route needs the project token
-    let token = req.header("Authorization").and_then(|a| a.strip_prefix("Bearer ")).unwrap_or_default();
+    let token = req
+        .header("Authorization")
+        .and_then(|a| a.strip_prefix("Bearer "))
+        .unwrap_or_default();
     if !s.tokens.iter().any(|t| t == token) {
         return detail(401, json!("Link token invalid or expired"));
     }
@@ -471,7 +564,11 @@ fn route(req: &Req, s: &mut State, pid: &str) -> Resp {
             if s.lock == Some(Holder::Us) {
                 s.lock = None;
             }
-            Resp { status: 204, body: vec![], ctype: "application/json" }
+            Resp {
+                status: 204,
+                body: vec![],
+                ctype: "application/json",
+            }
         }
         ("POST", ["projects", p, "revisions"]) if *p == pid => upload(req, s, pid),
         ("GET", ["projects", p, "revisions"]) if *p == pid => {
@@ -486,7 +583,11 @@ fn route(req: &Req, s: &mut State, pid: &str) -> Resp {
         ("GET", ["revisions", r, "files", rest @ ..]) => {
             let p = rest.join("/").replace("%20", " ");
             match s.files.get(&(r.to_string(), p)) {
-                Some(b) => Resp { status: 200, body: b.clone(), ctype: "application/octet-stream" },
+                Some(b) => Resp {
+                    status: 200,
+                    body: b.clone(),
+                    ctype: "application/octet-stream",
+                },
                 None => detail(404, json!("File not in this revision")),
             }
         }
@@ -517,7 +618,9 @@ fn exchange(req: &Req, s: &mut State, pid: &str) -> Resp {
 fn context(s: &mut State, pid: &str) -> Resp {
     let mut brief = s.brief.clone().unwrap_or_else(example_brief);
     brief["project_id"] = json!(pid);
-    let latest = s.revisions.last().map(|r| json!({"revision_id": r["revision_id"], "number": r["number"], "status": r["status"]}));
+    let latest = s.revisions.last().map(
+        |r| json!({"revision_id": r["revision_id"], "number": r["number"], "status": r["status"]}),
+    );
     let ai = s.ai_key.as_ref().map(|k| {
         json!({"protocol": "chat-completions", "endpoint": "https://ai.example.invalid/v1", "model": "erp-default",
                "api_key": k, "local_only": false, "expires_at": "2026-11-13T20:00:00Z"})
@@ -542,7 +645,10 @@ fn take_lock(s: &mut State) -> Resp {
         return detail(403, json!("Your role may not publish to this project"));
     }
     if let Some(Holder::Other(n)) = &s.lock {
-        return detail(409, json!({"message": "Project is being edited", "held_by": n, "expires_at": LATER}));
+        return detail(
+            409,
+            json!({"message": "Project is being edited", "held_by": n, "expires_at": LATER}),
+        );
     }
     s.lock = Some(Holder::Us);
     s.lock_takes += 1;
@@ -567,10 +673,19 @@ fn heartbeat(s: &mut State) -> Resp {
 /// The `package` part of a multipart body.
 fn package_part(req: &Req) -> Option<Vec<u8>> {
     let ct = req.header("Content-Type")?;
-    let b = ct.split(';').map(str::trim).find_map(|p| p.strip_prefix("boundary="))?.trim_matches('"');
+    let b = ct
+        .split(';')
+        .map(str::trim)
+        .find_map(|p| p.strip_prefix("boundary="))?
+        .trim_matches('"');
     let delim = format!("--{b}");
     let body = &req.body;
-    let find = |hay: &[u8], needle: &[u8], from: usize| hay[from..].windows(needle.len()).position(|w| w == needle).map(|i| i + from);
+    let find = |hay: &[u8], needle: &[u8], from: usize| {
+        hay[from..]
+            .windows(needle.len())
+            .position(|w| w == needle)
+            .map(|i| i + from)
+    };
     let mut at = find(body, delim.as_bytes(), 0)?;
     loop {
         let start = at + delim.len();
@@ -596,7 +711,10 @@ fn upload(req: &Req, s: &mut State, pid: &str) -> Resp {
         return reject(409, "Take the project lock before publishing a revision");
     }
     let Some(pkg) = package_part(req) else {
-        return detail(422, json!([{"loc": ["body", "package"], "msg": "Field required"}]));
+        return detail(
+            422,
+            json!([{"loc": ["body", "package"], "msg": "Field required"}]),
+        );
     };
     s.uploads.push(req.body.clone());
     let mut z = match zip::ZipArchive::new(std::io::Cursor::new(pkg.clone())) {
@@ -605,15 +723,22 @@ fn upload(req: &Req, s: &mut State, pid: &str) -> Resp {
     };
     let mut all: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     for i in 0..z.len() {
-        let Ok(mut e) = z.by_index(i) else { return reject(422, "unreadable zip entry") };
+        let Ok(mut e) = z.by_index(i) else {
+            return reject(422, "unreadable zip entry");
+        };
         let mut b = vec![];
         if e.read_to_end(&mut b).is_err() {
             return reject(422, "unreadable zip entry");
         }
-        let Ok(name) = e.name().map(|n| n.into_owned()) else { return reject(422, "unreadable zip entry") };
+        let Ok(name) = e.name().map(|n| n.into_owned()) else {
+            return reject(422, "unreadable zip entry");
+        };
         all.insert(name, b);
     }
-    let Some(m) = all.get("manifest.json").and_then(|b| serde_json::from_slice::<Value>(b).ok()) else {
+    let Some(m) = all
+        .get("manifest.json")
+        .and_then(|b| serde_json::from_slice::<Value>(b).ok())
+    else {
         return reject(422, "manifest.json missing or not JSON");
     };
     if let Err(e) = validate(Doc::Revision, &m) {
@@ -625,9 +750,16 @@ fn upload(req: &Req, s: &mut State, pid: &str) -> Resp {
     let mut listed = vec!["manifest.json".to_string()];
     for f in m["files"].as_array().into_iter().flatten() {
         let p = f["path"].as_str().unwrap_or_default();
-        let Some(data) = all.get(p) else { return reject(422, &format!("{p} listed but missing")) };
-        let sha: String = Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect();
-        if Some(sha.as_str()) != f["sha256"].as_str() || Some(data.len() as u64) != f["bytes"].as_u64() {
+        let Some(data) = all.get(p) else {
+            return reject(422, &format!("{p} listed but missing"));
+        };
+        let sha: String = Sha256::digest(data)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        if Some(sha.as_str()) != f["sha256"].as_str()
+            || Some(data.len() as u64) != f["bytes"].as_u64()
+        {
             return reject(422, &format!("{p}: sha256 mismatch"));
         }
         listed.push(p.to_string());
@@ -642,11 +774,17 @@ fn upload(req: &Req, s: &mut State, pid: &str) -> Resp {
     let tip = design_tip(&s.revisions);
     let parent = m["parent_revision_id"].clone();
     if tip.clone().unwrap_or(Value::Null) != parent {
-        return detail(409, json!({"message": "parent_revision_id must be the newest revision that is neither rejected nor archived nor an imported model",
-                                   "latest_published": tip}));
+        return detail(
+            409,
+            json!({"message": "parent_revision_id must be the newest revision that is neither rejected nor archived nor an imported model",
+                                   "latest_published": tip}),
+        );
     }
     let n = s.revisions.len() + 1;
-    let sha: String = Sha256::digest(&pkg).iter().map(|b| format!("{b:02x}")).collect();
+    let sha: String = Sha256::digest(&pkg)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     let view = json!({
         "revision_id": rid,
         "project_id": pid,
@@ -667,7 +805,10 @@ fn upload(req: &Req, s: &mut State, pid: &str) -> Resp {
         "created_at": NOW,
         "manifest": m,
     });
-    let r = validate_with(&serde_json::from_str(REVISION_VIEW).expect("revision-view schema"), &view);
+    let r = validate_with(
+        &serde_json::from_str(REVISION_VIEW).expect("revision-view schema"),
+        &view,
+    );
     check(s, "revision view", r);
     for (p, b) in all {
         if p != "manifest.json" {

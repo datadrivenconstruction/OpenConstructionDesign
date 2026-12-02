@@ -64,12 +64,18 @@ impl Formats {
 /// What each exporter writes for `f` (its first type): IFC from the medium body, glTF from the
 /// fine body.
 pub fn formats(f: &Family) -> Formats {
-    let tv = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
+    let tv = f
+        .types
+        .first()
+        .map(|t| t.values.clone())
+        .unwrap_or_default();
     let (medium, fine) = match f.resolve(&tv, &[]) {
         Ok(r) => (f.build(&r, Lod::Medium).ok(), f.build(&r, Lod::Fine).ok()),
         Err(_) => (None, None),
     };
-    let body = medium.as_ref().is_some_and(|b| !b.mesh.triangles.is_empty());
+    let body = medium
+        .as_ref()
+        .is_some_and(|b| !b.mesh.triangles.is_empty());
     let ifc = match (body, ddc_io::ifc::component_type_class(&f.ifc.0)) {
         (false, _) => Ready::No,
         (true, Some(_)) => Ready::Full,
@@ -150,7 +156,10 @@ pub fn read_user_dir(dir: &Path) -> (Vec<Entry>, Vec<String>) {
     };
     let mut files: Vec<PathBuf> = rd
         .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("ddcf")))
+        .filter(|p| {
+            p.extension()
+                .is_some_and(|x| x.eq_ignore_ascii_case("ddcf"))
+        })
         .collect();
     files.sort();
     for p in files {
@@ -296,8 +305,11 @@ mod tests {
     #[test]
     fn user_folder_reads_families_and_reports_bad_ones() {
         let d = tmp("user");
-        std::fs::write(d.join("a.ddcf"), format!("{BOX}\n---\nfamily Broken\nparam X nonsense\n"))
-            .unwrap();
+        std::fs::write(
+            d.join("a.ddcf"),
+            format!("{BOX}\n---\nfamily Broken\nparam X nonsense\n"),
+        )
+        .unwrap();
         std::fs::write(d.join("notes.txt"), "family Ignored\n").unwrap();
         let (e, bad) = read_user_dir(&d);
         assert_eq!(e.len(), 1);
@@ -319,7 +331,10 @@ mod tests {
             .into_iter()
             .find(|s| s.contains("family Table\n"))
             .unwrap()
-            .replace("param Height length type 750mm", "param Height length type 760mm");
+            .replace(
+                "param Height length type 750mm",
+                "param Height length type 760mm",
+            );
         let tid = m.load_family(&table).unwrap();
         let vals = m.comp_type_values(m.comp_types(tid).unwrap()[0].0).unwrap();
         m.add_comp_type(tid, "Project only", &vals).unwrap();
@@ -327,8 +342,15 @@ mod tests {
         assert!(bad.is_empty(), "{bad:?}");
         let n = ddc_model::library().unwrap().len();
         let of = |s: Source| all.iter().filter(|e| e.source == s).count();
-        assert_eq!((of(Source::Builtin), of(Source::Project), of(Source::User)), (n, 2, 1));
-        let get = |s: Source, name: &str| all.iter().find(|e| e.source == s && e.fam.name == name).unwrap();
+        assert_eq!(
+            (of(Source::Builtin), of(Source::Project), of(Source::User)),
+            (n, 2, 1)
+        );
+        let get = |s: Source, name: &str| {
+            all.iter()
+                .find(|e| e.source == s && e.fam.name == name)
+                .unwrap()
+        };
         assert!(get(Source::Builtin, "Table").in_project);
         assert!(!get(Source::Builtin, "Bed").in_project);
         assert!(get(Source::Project, "Table").edited);
@@ -367,9 +389,16 @@ mod tests {
         assert_eq!(l[0], "Program Bench : 1200");
         assert!(l.iter().filter(|x| x.starts_with("Table : ")).count() >= 3);
         let tables: Vec<&String> = l.iter().filter(|x| *x == "Table : 1600x800").collect();
-        assert_eq!(tables.len(), 1, "a family in the project is not listed twice");
+        assert_eq!(
+            tables.len(),
+            1,
+            "a family in the project is not listed twice"
+        );
         assert!(l.iter().any(|x| x.starts_with("Bed : ")));
-        assert_eq!(def_of(&m, "Program Bench").as_deref().map(str::trim), Some(ai.trim()));
+        assert_eq!(
+            def_of(&m, "Program Bench").as_deref().map(str::trim),
+            Some(ai.trim())
+        );
         assert_eq!(family_of(&m, "Bed").unwrap().name, "Bed");
     }
 }

@@ -23,10 +23,16 @@ fn tmp(name: &str) -> PathBuf {
 fn model() -> (Model, i64, i64, i64) {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
-    let brick = LayerSpec { material: "brick".into(), thickness: 0.25 };
+    let brick = LayerSpec {
+        material: "brick".into(),
+        thickness: 0.25,
+    };
     let t = m.add_wall_type("ext", &[brick.clone()]).unwrap();
     let spare = m.add_wall_type("spare", &[brick]).unwrap();
-    let floor = LayerSpec { material: "concrete".into(), thickness: 0.2 };
+    let floor = LayerSpec {
+        material: "concrete".into(),
+        thickness: 0.2,
+    };
     let st = m.add_slab_type("floor", &[floor]).unwrap();
     for x in [0.0, 3.0, 6.0] {
         let w = WallSpec {
@@ -49,7 +55,12 @@ fn edit(src: &Path, name: &str, f: impl Fn(&str, &mut Grid)) -> PathBuf {
     let mut wb: Xlsx<_> = open_workbook(src).unwrap();
     let mut out = Workbook::new();
     for sheet in wb.sheet_names() {
-        let mut g: Grid = wb.worksheet_range(&sheet).unwrap().rows().map(|r| r.to_vec()).collect();
+        let mut g: Grid = wb
+            .worksheet_range(&sheet)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect();
         f(&sheet, &mut g);
         let ws = out.add_worksheet();
         ws.set_name(&sheet).unwrap();
@@ -80,19 +91,30 @@ fn col(g: &Grid, header: &str) -> usize {
 fn row_of(g: &Grid, key: &str, id: i64) -> usize {
     let c = col(g, key);
     (1..g.len())
-        .find(|r| g[*r].get(c).is_some_and(|d| d.to_string() == id.to_string()))
+        .find(|r| {
+            g[*r]
+                .get(c)
+                .is_some_and(|d| d.to_string() == id.to_string())
+        })
         .unwrap_or_else(|| panic!("no row {key} = {id}"))
 }
 
 fn preview(m: &mut Model, p: &Path) -> Report {
-    let o = ImportOptions { apply: false, delete_missing: false, new_params: false };
+    let o = ImportOptions {
+        apply: false,
+        delete_missing: false,
+        new_params: false,
+    };
     import_xlsx_with(m, p, o).unwrap()
 }
 
 #[test]
 fn layer_rows_name_their_type_and_element_sheets_name_none() {
     assert_eq!(type_row("Layers", layer_key(7, 2)), Some(("wall_type", 7)));
-    assert_eq!(type_row("SlabLayers", layer_key(12, 0)), Some(("slab_type", 12)));
+    assert_eq!(
+        type_row("SlabLayers", layer_key(12, 0)),
+        Some(("slab_type", 12))
+    );
     assert_eq!(type_row("WallTypes", 7), Some(("wall_type", 7)));
     assert_eq!(type_row("SlabTypes", 4), Some(("slab_type", 4)));
     assert_eq!(type_row("MemberTypes", 9), Some(("member_type", 9)));
@@ -124,7 +146,11 @@ fn a_type_renamed_with_two_layer_edits_counts_once() {
         _ => {}
     });
     let rep = preview(&mut m, &q);
-    assert!(rep.rejected.iter().all(|r| !r.blocks()), "{:?}", rep.rejected);
+    assert!(
+        rep.rejected.iter().all(|r| !r.blocks()),
+        "{:?}",
+        rep.rejected
+    );
     assert!(rep.changes.len() >= 4, "{:?}", rep.changes);
     let mut want = vec![("slab_type", st), ("wall_type", t)];
     want.sort_unstable();
@@ -152,5 +178,8 @@ fn an_element_edit_changes_no_type() {
             g[r][c] = Data::Float(0.4);
         }
     });
-    assert_eq!(changed_types(&preview(&mut m, &q)), vec![("wall_type", spare)]);
+    assert_eq!(
+        changed_types(&preview(&mut m, &q)),
+        vec![("wall_type", spare)]
+    );
 }

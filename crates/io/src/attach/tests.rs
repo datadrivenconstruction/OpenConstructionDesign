@@ -10,8 +10,12 @@ pub fn pdf_page(content: &str) -> Vec<u8> {
     let objs: Vec<String> = vec![
         "<< /Type /Catalog /Pages 2 0 R >>".into(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 595 842] >>".into(),
-        "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".into(),
-        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+        "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>"
+            .into(),
+        format!(
+            "<< /Length {} >>\nstream\n{content}\nendstream",
+            content.len()
+        ),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".into(),
     ];
     let mut out = b"%PDF-1.7\n".to_vec();
@@ -25,7 +29,12 @@ pub fn pdf_page(content: &str) -> Vec<u8> {
     for o in offs {
         write!(out, "{o:010} 00000 n \n").unwrap();
     }
-    write!(out, "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n", objs.len() + 1).unwrap();
+    write!(
+        out,
+        "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n",
+        objs.len() + 1
+    )
+    .unwrap();
     out
 }
 
@@ -67,18 +76,30 @@ fn pdf_gives_text_lines_and_a_scale_from_dimensions() {
     assert_eq!(s.src, ScaleSrc::Dimensions(2));
 
     let facts = from_extracted("brief.pdf", Kind::Pdf, &e);
-    let one = |k: FactKind| facts.iter().find(|f| f.kind == k).unwrap_or_else(|| panic!("{k:?} in {facts:?}"));
+    let one = |k: FactKind| {
+        facts
+            .iter()
+            .find(|f| f.kind == k)
+            .unwrap_or_else(|| panic!("{k:?} in {facts:?}"))
+    };
     assert_eq!(one(FactKind::Site).value, "30 \u{d7} 40 m");
     assert_eq!(one(FactKind::Storeys).count, Some(3));
     assert_eq!(one(FactKind::Scale).value, "1:100");
     assert!(one(FactKind::Height).value.starts_with("12 m"));
     let rooms: Vec<_> = facts.iter().filter(|f| f.kind == FactKind::Room).collect();
     assert_eq!(rooms.len(), 2, "{rooms:?}");
-    assert_eq!((rooms[0].label.as_str(), rooms[0].area_m2), ("Kitchen", Some(12.5)));
+    assert_eq!(
+        (rooms[0].label.as_str(), rooms[0].area_m2),
+        ("Kitchen", Some(12.5))
+    );
     assert_eq!(rooms[0].src.page, Some(1));
     assert_eq!(rooms[0].src.region, "line 3");
     assert_eq!(rooms[0].src.show(), "brief.pdf, p. 1, line 3");
-    let norms: Vec<_> = facts.iter().filter(|f| f.kind == FactKind::Norm).map(|f| f.value.as_str()).collect();
+    let norms: Vec<_> = facts
+        .iter()
+        .filter(|f| f.kind == FactKind::Norm)
+        .map(|f| f.value.as_str())
+        .collect();
     assert_eq!(norms, ["EN 1991-1-1", "ISO 19650"]);
 }
 
@@ -93,7 +114,11 @@ fn a_written_scale_wins_over_dimensions() {
 #[test]
 fn one_dimension_is_no_scale() {
     let mm = 72.0 / 25.4;
-    let c = format!("100 300 m {} 300 l S\n{}", 100.0 + 60.0 * mm, text(170.0, 303.0, "6000"));
+    let c = format!(
+        "100 300 m {} 300 l S\n{}",
+        100.0 + 60.0 * mm,
+        text(170.0, 303.0, "6000")
+    );
     assert_eq!(extract(Kind::Pdf, &pdf_page(&c)).unwrap().scale, None);
 }
 
@@ -111,10 +136,17 @@ fn programme_xlsx() -> Vec<u8> {
     let ws = wb.add_worksheet();
     ws.set_name(ru("programme")).unwrap();
     ws.write(0, 0, ru("programme_rooms")).unwrap();
-    for (c, h) in [ru("hdr_room"), ru("hdr_area_m2"), ru("hdr_qty")].iter().enumerate() {
+    for (c, h) in [ru("hdr_room"), ru("hdr_area_m2"), ru("hdr_qty")]
+        .iter()
+        .enumerate()
+    {
         ws.write(2, c as u16, *h).unwrap();
     }
-    let rows = [(ru("living_room"), 24.0, 1.0), (ru("bedroom"), 14.5, 2.0), (ru("bathroom"), 4.2, 2.0)];
+    let rows = [
+        (ru("living_room"), 24.0, 1.0),
+        (ru("bedroom"), 14.5, 2.0),
+        (ru("bathroom"), 4.2, 2.0),
+    ];
     for (i, (n, a, k)) in rows.iter().enumerate() {
         let r = 3 + i as u32;
         ws.write(r, 0, *n).unwrap();
@@ -173,8 +205,15 @@ fn russian_brief_lines() {
     assert_eq!(get(FactKind::TotalArea)[0].area_m2, Some(1200.0));
     assert!(get(FactKind::Height)[0].value.starts_with("18 m"));
     assert_eq!(get(FactKind::Constraint).len(), 1);
-    assert_eq!(get(FactKind::Room)[0].src.page, None, "a text file has no pages");
-    assert_eq!(norms_in(ru("norms_sentence")), [ru("norm_sp"), ru("norm_gost")]);
+    assert_eq!(
+        get(FactKind::Room)[0].src.page,
+        None,
+        "a text file has no pages"
+    );
+    assert_eq!(
+        norms_in(ru("norms_sentence")),
+        [ru("norm_sp"), ru("norm_gost")]
+    );
 }
 
 #[test]
@@ -183,7 +222,11 @@ fn docx_paragraph_text() {
     let mut buf = Cursor::new(Vec::new());
     {
         let mut z = zip::ZipWriter::new(&mut buf);
-        z.start_file("word/document.xml", zip::write::SimpleFileOptions::default()).unwrap();
+        z.start_file(
+            "word/document.xml",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
         z.write_all(xml.as_bytes()).unwrap();
         z.finish().unwrap();
     }
@@ -201,7 +244,13 @@ fn ifc_storeys_and_spaces() {
     assert_eq!(e.storeys, ["Level 1", "Level 2"]);
     assert_eq!(e.spaces, 1);
     let f = from_extracted("m.ifc", Kind::Ifc, &e);
-    assert_eq!(f.iter().find(|x| x.kind == FactKind::Storeys).unwrap().count, Some(2));
+    assert_eq!(
+        f.iter()
+            .find(|x| x.kind == FactKind::Storeys)
+            .unwrap()
+            .count,
+        Some(2)
+    );
 }
 
 #[test]

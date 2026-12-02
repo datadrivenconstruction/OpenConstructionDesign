@@ -116,11 +116,19 @@ pub fn edits_to_envelope(edits: &[Edit], source: &str) -> Adapted {
                 }
                 continue;
             }
-            Edit::ParamValueNew { param, kind, row, value } => match marks.get(&(kind.clone(), *row)) {
-                Some(s) => Ok(("params", vec![Op::Set {
-                    target: Targets::one(Ref::slot(*s)),
-                    fields: vec![f(param, pval_value(value))],
-                }])),
+            Edit::ParamValueNew {
+                param,
+                kind,
+                row,
+                value,
+            } => match marks.get(&(kind.clone(), *row)) {
+                Some(s) => Ok((
+                    "params",
+                    vec![Op::Set {
+                        target: Targets::one(Ref::slot(*s)),
+                        fields: vec![f(param, pval_value(value))],
+                    }],
+                )),
                 None => Err(format!("no new {kind} for row {row} of `{param}`")),
             },
             _ if on_batch_level(e) => Err("sits on a level made by the same book".to_owned()),
@@ -152,10 +160,17 @@ pub fn edits_to_envelope(edits: &[Edit], source: &str) -> Adapted {
                     g.ops.extend(ops);
                 }
             }
-            Err(reason) => refused.push(Refusal { index, edit: edit_name(e), reason }),
+            Err(reason) => refused.push(Refusal {
+                index,
+                edit: edit_name(e),
+                reason,
+            }),
         }
     }
-    Adapted { envelope: env, refused }
+    Adapted {
+        envelope: env,
+        refused,
+    }
 }
 
 /// A level id below zero is a batch-local reference to a level created earlier in the book.
@@ -202,10 +217,15 @@ fn at(x: f64, y: f64, z: f64) -> Place {
     Place::At { p: P3::m(x, y, z) }
 }
 fn set(cat: Cat, i: i64, fields: Vec<Field>) -> Op {
-    Op::Set { target: tgt(cat, i), fields }
+    Op::Set {
+        target: tgt(cat, i),
+        fields,
+    }
 }
 fn del(cat: Cat, i: i64) -> Op {
-    Op::Delete { target: tgt(cat, i) }
+    Op::Delete {
+        target: tgt(cat, i),
+    }
 }
 fn ring(v: &[(f64, f64)]) -> serde_json::Value {
     json!(v.iter().map(|p| [p.0, p.1]).collect::<Vec<_>>())
@@ -317,7 +337,10 @@ fn beam_extra(s: &BeamSpec) -> Vec<Field> {
         f("rotation", Value::num(s.rotation, Unit::Rad)),
         f("start_ext", m(s.start_ext)),
         f("end_ext", m(s.end_ext)),
-        f("join_start", txt(&format!("{:?}", s.join_start).to_lowercase())),
+        f(
+            "join_start",
+            txt(&format!("{:?}", s.join_start).to_lowercase()),
+        ),
         f("join_end", txt(&format!("{:?}", s.join_end).to_lowercase())),
     ]
 }
@@ -339,10 +362,17 @@ fn beam_fields(s: &BeamSpec) -> Vec<Field> {
 
 fn map_edit(e: &Edit, slot: &mut u32) -> Result<(&'static str, Vec<Op>), String> {
     Ok(match e {
-        Edit::Level { id, name, elevation } => (
+        Edit::Level {
+            id,
+            name,
+            elevation,
+        } => (
             "levels",
             vec![
-                Op::Level(LevelOp::Rename { target: rf(Cat::Level, *id), name: name.clone() }),
+                Op::Level(LevelOp::Rename {
+                    target: rf(Cat::Level, *id),
+                    name: name.clone(),
+                }),
                 Op::Level(LevelOp::SetElevation {
                     target: rf(Cat::Level, *id),
                     elevation: Len::m(*elevation),
@@ -359,7 +389,10 @@ fn map_edit(e: &Edit, slot: &mut u32) -> Result<(&'static str, Vec<Op>), String>
         ),
         Edit::WallType { id, name } => (
             "types",
-            vec![Op::Type(TypeOp::Rename { target: rf(Cat::WallType, *id), name: name.clone() })],
+            vec![Op::Type(TypeOp::Rename {
+                target: rf(Cat::WallType, *id),
+                name: name.clone(),
+            })],
         ),
         Edit::Layer { wtype, pos, layer } => (
             "types",
@@ -374,9 +407,10 @@ fn map_edit(e: &Edit, slot: &mut u32) -> Result<(&'static str, Vec<Op>), String>
         // the op set has no slab type layers yet: refused here, the batch path applies it
         Edit::SlabType { .. } => return Err("slab type layers have no op equivalent".into()),
         Edit::Material { .. } => return Err("material edits have no op equivalent".into()),
-        Edit::Wall { id, spec, bulge } => {
-            ("walls", vec![set(Cat::Wall, *id, wall_fields(spec, *bulge))])
-        }
+        Edit::Wall { id, spec, bulge } => (
+            "walls",
+            vec![set(Cat::Wall, *id, wall_fields(spec, *bulge))],
+        ),
         Edit::NewWall { spec, bulge } => (
             "walls",
             vec![Op::Create {
@@ -444,7 +478,12 @@ fn map_edit(e: &Edit, slot: &mut u32) -> Result<(&'static str, Vec<Op>), String>
                     if spec.sill != 0.0 {
                         size.push(f("sill", m(spec.sill)));
                     }
-                    NewEl::Door { host, at: place, ty: None, fields: size }
+                    NewEl::Door {
+                        host,
+                        at: place,
+                        ty: None,
+                        fields: size,
+                    }
                 }
                 "window" => NewEl::Window {
                     host,
@@ -462,14 +501,27 @@ fn map_edit(e: &Edit, slot: &mut u32) -> Result<(&'static str, Vec<Op>), String>
                 },
                 k => return Err(format!("opening kind `{k}` has no wire form")),
             };
-            ("openings", vec![Op::Create { slot: next(slot), el }])
+            (
+                "openings",
+                vec![Op::Create {
+                    slot: next(slot),
+                    el,
+                }],
+            )
         }
-        Edit::WallShape { id, lean, top_scale } => (
+        Edit::WallShape {
+            id,
+            lean,
+            top_scale,
+        } => (
             "walls",
             vec![set(
                 Cat::Wall,
                 *id,
-                vec![f("lean", Value::num(*lean, Unit::Rad)), f("top_scale", num(*top_scale))],
+                vec![
+                    f("lean", Value::num(*lean, Unit::Rad)),
+                    f("top_scale", num(*top_scale)),
+                ],
             )],
         ),
         Edit::OpeningSwing { id, swing } => (
@@ -477,7 +529,10 @@ fn map_edit(e: &Edit, slot: &mut u32) -> Result<(&'static str, Vec<Op>), String>
             vec![set(
                 Cat::Opening,
                 *id,
-                vec![f("swing_side", flag(swing.side)), f("swing_hinge", flag(swing.hinge))],
+                vec![
+                    f("swing_side", flag(swing.side)),
+                    f("swing_hinge", flag(swing.hinge)),
+                ],
             )],
         ),
         Edit::Room { id, spec } => (
@@ -497,7 +552,11 @@ fn map_edit(e: &Edit, slot: &mut u32) -> Result<(&'static str, Vec<Op>), String>
         ),
         Edit::NewRoom(spec) => {
             let s = next(slot);
-            let number = if spec.number.is_empty() { None } else { Some(spec.number.clone()) };
+            let number = if spec.number.is_empty() {
+                None
+            } else {
+                Some(spec.number.clone())
+            };
             (
                 "rooms",
                 vec![
@@ -519,7 +578,12 @@ fn map_edit(e: &Edit, slot: &mut u32) -> Result<(&'static str, Vec<Op>), String>
             )
         }
         Edit::DeleteRoom(id) => ("rooms", vec![del(Cat::Room, *id)]),
-        Edit::Slab { id, level, slab_type, offset } => (
+        Edit::Slab {
+            id,
+            level,
+            slab_type,
+            offset,
+        } => (
             "slabs",
             vec![set(
                 Cat::Slab,
@@ -594,15 +658,29 @@ fn map_edit(e: &Edit, slot: &mut u32) -> Result<(&'static str, Vec<Op>), String>
             }],
         ),
         Edit::DeleteBeam(id) => ("beams", vec![del(Cat::Beam, *id)]),
-        Edit::Roof { id, offset, overhang, fascia } => (
+        Edit::Roof {
+            id,
+            offset,
+            overhang,
+            fascia,
+        } => (
             "roofs",
             vec![set(
                 Cat::Roof,
                 *id,
-                vec![f("offset", m(*offset)), f("overhang", m(*overhang)), f("fascia", m(*fascia))],
+                vec![
+                    f("offset", m(*offset)),
+                    f("overhang", m(*overhang)),
+                    f("fascia", m(*fascia)),
+                ],
             )],
         ),
-        Edit::CurtainProps { id, level, name, base_offset } => (
+        Edit::CurtainProps {
+            id,
+            level,
+            name,
+            base_offset,
+        } => (
             "curtains",
             vec![set(
                 Cat::CurtainWall,
@@ -638,7 +716,11 @@ fn map_edit(e: &Edit, slot: &mut u32) -> Result<(&'static str, Vec<Op>), String>
             for c in &sp.categories {
                 cats.push(param_cat(c).ok_or_else(|| format!("unknown parameter category `{c}`"))?);
             }
-            let group = if sp.group.is_empty() { None } else { Some(sp.group.clone()) };
+            let group = if sp.group.is_empty() {
+                None
+            } else {
+                Some(sp.group.clone())
+            };
             (
                 "params",
                 vec![Op::Param(ParamOp::Define {
@@ -651,15 +733,28 @@ fn map_edit(e: &Edit, slot: &mut u32) -> Result<(&'static str, Vec<Op>), String>
                 })],
             )
         }
-        Edit::ParamValue { param, kind, id, value } => {
+        Edit::ParamValue {
+            param,
+            kind,
+            id,
+            value,
+        } => {
             let cat = table_cat(kind).ok_or_else(|| format!("unknown parameter table `{kind}`"))?;
-            ("params", vec![set(cat, *id, vec![f(param, pval_value(value))])])
+            (
+                "params",
+                vec![set(cat, *id, vec![f(param, pval_value(value))])],
+            )
         }
         // handled in `edits_to_envelope`: they name a slot, not an id
         Edit::Mark { .. } | Edit::ParamValueNew { .. } => {
             return Err("row mark outside the batch walk".into())
         }
-        Edit::Phase { kind, id, created, demolished } => {
+        Edit::Phase {
+            kind,
+            id,
+            created,
+            demolished,
+        } => {
             let cat = table_cat(kind).ok_or_else(|| format!("unknown phase table `{kind}`"))?;
             (
                 "phases",

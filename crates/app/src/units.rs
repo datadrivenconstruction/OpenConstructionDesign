@@ -48,10 +48,16 @@ impl InputError {
         let t = |k: &str, a: &[(&str, &str)]| crate::tr_lang(ru, k, a);
         match self {
             Self::Empty => t("unit_fmt.units.empty", &[]),
-            Self::NotNumber(p) => t("unit_fmt.units.not_number", &[("p", p.to_string().as_str())]),
+            Self::NotNumber(p) => t(
+                "unit_fmt.units.not_number",
+                &[("p", p.to_string().as_str())],
+            ),
             Self::UnknownUnit(u) => t("unit_fmt.units.unknown_unit", &[("u", u.as_str())]),
             Self::NonPositive => t("unit_fmt.units.non_positive", &[]),
-            Self::TooLarge => t("unit_fmt.units.too_large", &[("max", MAX_LEN.to_string().as_str())]),
+            Self::TooLarge => t(
+                "unit_fmt.units.too_large",
+                &[("max", MAX_LEN.to_string().as_str())],
+            ),
             Self::BadAngle => t("unit_fmt.units.bad_angle", &[]),
             Self::UnknownName(n) => format!("unknown name \"{n}\""),
             Self::Cycle(n) => format!("formula loop at \"{n}\""),
@@ -89,14 +95,22 @@ pub fn parse_typed(s: &str, u: Units, mark: DecimalMark) -> Result<Typed, InputE
 }
 
 /// Like [`parse_typed`], with project parameter names and `* / ( )` in every number.
-pub fn parse_typed_in(s: &str, u: Units, sc: &Scope, mark: DecimalMark) -> Result<Typed, InputError> {
+pub fn parse_typed_in(
+    s: &str,
+    u: Units,
+    sc: &Scope,
+    mark: DecimalMark,
+) -> Result<Typed, InputError> {
     let t = s.trim();
     if t.is_empty() {
         return Err(InputError::Empty);
     }
     let t = t.strip_prefix('@').unwrap_or(t);
     if let Some((a, b)) = t.split_once(PAIR_SEP) {
-        return Ok(Typed::Pair(signed_lang(a, u, sc, mark)?, signed_lang(b, u, sc, mark)?));
+        return Ok(Typed::Pair(
+            signed_lang(a, u, sc, mark)?,
+            signed_lang(b, u, sc, mark)?,
+        ));
     }
     let (len, ang) = match t.split_once('<') {
         Some((l, a)) => (l.trim(), Some(a.trim())),
@@ -112,10 +126,12 @@ pub fn parse_typed_in(s: &str, u: Units, sc: &Scope, mark: DecimalMark) -> Resul
     };
     let ang = match ang {
         Some(a) => Some(
-            parse_locale_number(a.strip_suffix('\u{b0}').unwrap_or(a).trim(), mark).map_err(|e| match e {
-                NumError::CommaDecimal => InputError::CommaDecimal,
-                _ => InputError::BadAngle,
-            })?,
+            parse_locale_number(a.strip_suffix('\u{b0}').unwrap_or(a).trim(), mark).map_err(
+                |e| match e {
+                    NumError::CommaDecimal => InputError::CommaDecimal,
+                    _ => InputError::BadAngle,
+                },
+            )?,
         ),
         None => None,
     };
@@ -336,8 +352,14 @@ pub fn lang_of(ru: bool) -> Lang {
 /// A point never groups a comma decimal here, so the text reads back with the same mark.
 pub fn mark_format(mark: DecimalMark) -> NumberFormat {
     match mark {
-        DecimalMark::Comma => NumberFormat { decimal: ',', group: Some('\u{a0}') },
-        DecimalMark::Point => NumberFormat { decimal: '.', group: Some(',') },
+        DecimalMark::Comma => NumberFormat {
+            decimal: ',',
+            group: Some('\u{a0}'),
+        },
+        DecimalMark::Point => NumberFormat {
+            decimal: '.',
+            group: Some(','),
+        },
     }
 }
 
@@ -500,7 +522,11 @@ pub fn fmt_fixed_mark(v: f64, d: usize, mark: DecimalMark) -> String {
 /// As `fmt_area_with`, with the unit name and the number style in an explicit language.
 pub fn fmt_area_lang(m2: f64, u: Units, d: usize, small_in2: bool, lang: Lang) -> String {
     match u {
-        Units::Metric => format!("{}\u{a0}{}", fmt_num_lang(m2, d, lang), crate::tr_str_in(lang, "unit_fmt.unit.m2")),
+        Units::Metric => format!(
+            "{}\u{a0}{}",
+            fmt_num_lang(m2, d, lang),
+            crate::tr_str_in(lang, "unit_fmt.unit.m2")
+        ),
         Units::Imperial if m2.abs() < FT2 && m2 != 0.0 => {
             if small_in2 {
                 format!("{}\u{a0}in²", fmt_num_en(m2 / IN2, d))
@@ -523,7 +549,11 @@ pub fn fmt_volume_in(m3: f64, u: Units) -> String {
 /// Volume with `d` decimals and the unit name in an explicit language.
 pub fn fmt_volume_lang(m3: f64, u: Units, d: usize, lang: Lang) -> String {
     match u {
-        Units::Metric => format!("{}\u{a0}{}", fmt_num_lang(m3, d, lang), crate::tr_str_in(lang, "unit_fmt.unit.m3")),
+        Units::Metric => format!(
+            "{}\u{a0}{}",
+            fmt_num_lang(m3, d, lang),
+            crate::tr_str_in(lang, "unit_fmt.unit.m3")
+        ),
         Units::Imperial => format!("{}\u{a0}ft³", fmt_num_en(m3 / FT3, d)),
     }
 }
@@ -628,7 +658,11 @@ fn num_input_error(e: NumError, pos: usize) -> InputError {
 /// to the canonical `1000.5` the length parsers read; other text is kept as typed. Digits that
 /// continue a name (`w1,5`) are left alone. `space_groups`: a space between digits groups
 /// thousands (`3 000`); off where spaces separate parts (`6 1/2"`, expressions with names).
-pub fn normalize_locale_numbers(s: &str, mark: DecimalMark, space_groups: bool) -> Result<String, InputError> {
+pub fn normalize_locale_numbers(
+    s: &str,
+    mark: DecimalMark,
+    space_groups: bool,
+) -> Result<String, InputError> {
     // digits of any script (Arabic-Indic, Devanagari, full-width...) read as ASCII digits
     let folded = ddc_ui::numparse::fold_digits(s);
     let s = folded.as_ref();
@@ -639,7 +673,8 @@ pub fn normalize_locale_numbers(s: &str, mark: DecimalMark, space_groups: bool) 
         let (i, c) = cs[k];
         let digit_at = |j: usize| cs.get(j).is_some_and(|x| x.1.is_ascii_digit());
         let in_word = k > 0 && (cs[k - 1].1.is_alphanumeric() || cs[k - 1].1 == '_');
-        let starts = !in_word && (c.is_ascii_digit() || (matches!(c, '.' | ',') && digit_at(k + 1)));
+        let starts =
+            !in_word && (c.is_ascii_digit() || (matches!(c, '.' | ',') && digit_at(k + 1)));
         if !starts {
             out.push(c);
             k += 1;
@@ -650,14 +685,19 @@ pub fn normalize_locale_numbers(s: &str, mark: DecimalMark, space_groups: bool) 
             let ch = cs[e].1;
             let ok = ch.is_ascii_digit()
                 || (matches!(ch, ',' | '.') && digit_at(e + 1))
-                || (space_groups && is_group_space(ch) && e > k && digit_at(e - 1) && digit_at(e + 1));
+                || (space_groups
+                    && is_group_space(ch)
+                    && e > k
+                    && digit_at(e - 1)
+                    && digit_at(e + 1));
             if !ok {
                 break;
             }
             e += 1;
         }
         let end = cs.get(e).map_or(s.len(), |x| x.0);
-        let run = ddc_ui::numparse::canonical(&s[i..end], mark).map_err(|er| num_input_error(er, i + 1))?;
+        let run = ddc_ui::numparse::canonical(&s[i..end], mark)
+            .map_err(|er| num_input_error(er, i + 1))?;
         out.push_str(&run);
         k = e;
     }
@@ -676,12 +716,20 @@ pub(crate) fn edit_text_canonical(s: &str, mark: DecimalMark) -> Result<String, 
     // the unit goes back: in imperial units a bare number is inches, not millimetres
     let mm = if t.len() < s.len() { "mm" } else { "" };
     let t = normalize_locale_numbers(t, mark, true)?;
-    Ok(t.chars().filter(|c| !is_group_space(*c)).chain(mm.chars()).collect())
+    Ok(t.chars()
+        .filter(|c| !is_group_space(*c))
+        .chain(mm.chars())
+        .collect())
 }
 
 /// Length field text in project units, read in the locale of `mark`; expressions and parameter
 /// names allowed. The reason comes back when the text is refused.
-pub fn parse_edit_length_lang(s: &str, u: Units, sc: &Scope, mark: DecimalMark) -> Result<f64, InputError> {
+pub fn parse_edit_length_lang(
+    s: &str,
+    u: Units,
+    sc: &Scope,
+    mark: DecimalMark,
+) -> Result<f64, InputError> {
     let s = s.trim();
     if s.is_empty() {
         return Err(InputError::Empty);
@@ -696,9 +744,14 @@ pub fn parse_edit_length_lang(s: &str, u: Units, sc: &Scope, mark: DecimalMark) 
 /// `6000,4000` / `-1500,500`: two whole numbers of 3+ digits around one comma (group spaces
 /// allowed); real decimals with 3+ fraction digits of a millimetre are not typed in practice.
 fn looks_like_old_pair(s: &str) -> bool {
-    let t: String = s.chars().filter(|c| !matches!(c, ' ' | '\u{a0}' | '\u{202f}')).collect();
+    let t: String = s
+        .chars()
+        .filter(|c| !matches!(c, ' ' | '\u{a0}' | '\u{202f}'))
+        .collect();
     let t = t.trim_start_matches(['-', '+', '\u{2212}']);
-    let Some((a, b)) = t.split_once(',') else { return false };
+    let Some((a, b)) = t.split_once(',') else {
+        return false;
+    };
     let b = b.trim_start_matches(['-', '+', '\u{2212}']);
     let whole = |x: &str| x.len() >= 3 && x.bytes().all(|c| c.is_ascii_digit());
     whole(a) && whole(b)
@@ -764,13 +817,22 @@ pub fn fmt_percent_lang(p: f64, lang: Lang) -> String {
 fn one_rule_per_quantity_with_locale_separators() {
     // explicit language: other tests may switch the UI language at any time
     let m = Units::Metric;
-    assert_eq!(fmt_area_lang(1234.5678, m, 2, false, Lang::Ru), "1\u{a0}234,57\u{a0}\u{43c}²");
-    assert_eq!(fmt_area_lang(1234.5678, m, 2, false, Lang::En), "1,234.57\u{a0}m²");
+    assert_eq!(
+        fmt_area_lang(1234.5678, m, 2, false, Lang::Ru),
+        "1\u{a0}234,57\u{a0}\u{43c}²"
+    );
+    assert_eq!(
+        fmt_area_lang(1234.5678, m, 2, false, Lang::En),
+        "1,234.57\u{a0}m²"
+    );
     assert_eq!(fmt_volume_lang(0.5, m, 3, Lang::Ru), "0,500\u{a0}\u{43c}³");
     assert_eq!(fmt_volume_lang(0.5, m, 3, Lang::En), "0.500\u{a0}m³");
     assert_eq!(fmt_percent_lang(2.0, Lang::Ru), "2,0\u{a0}%");
     assert_eq!(fmt_percent_lang(2.0, Lang::En), "2.0\u{a0}%");
-    assert_eq!(fmt_volume_lang(-0.0001, m, 3, Lang::Ru), "0,000\u{a0}\u{43c}³");
+    assert_eq!(
+        fmt_volume_lang(-0.0001, m, 3, Lang::Ru),
+        "0,000\u{a0}\u{43c}³"
+    );
 }
 
 #[cfg(test)]
@@ -794,10 +856,24 @@ fn locale_table_numbers_keep_en_ru_and_follow_cldr_elsewhere() {
         }
         out
     }
-    for v in [0.0, -0.0001, 0.5, -1.5, 999.999, 1234.5678, -1234567.891, 1e9, f64::NAN] {
+    for v in [
+        0.0,
+        -0.0001,
+        0.5,
+        -1.5,
+        999.999,
+        1234.5678,
+        -1234567.891,
+        1e9,
+        f64::NAN,
+    ] {
         for d in [0, 1, 2, 3, 6] {
             assert_eq!(fmt_num_lang(v, d, Lang::En), old(v, d, ',', '.'), "{v} {d}");
-            assert_eq!(fmt_num_lang(v, d, Lang::Ru), old(v, d, '\u{a0}', ','), "{v} {d}");
+            assert_eq!(
+                fmt_num_lang(v, d, Lang::Ru),
+                old(v, d, '\u{a0}', ','),
+                "{v} {d}"
+            );
             assert_eq!(fmt_num_en(v, d), old(v, d, ',', '.'));
             assert_eq!(fmt_num_comma(v, d), old(v, d, '\u{a0}', ','));
         }
@@ -811,11 +887,20 @@ fn locale_table_numbers_keep_en_ru_and_follow_cldr_elsewhere() {
     assert_eq!(fmt_num_lang(1234.5678, 2, ja), "1,234.57");
     let m = Units::Metric;
     let m2 = crate::tr_str_in(de, "unit_fmt.unit.m2");
-    assert_eq!(fmt_area_lang(1234.5678, m, 2, false, de), format!("1.234,57\u{a0}{m2}"));
+    assert_eq!(
+        fmt_area_lang(1234.5678, m, 2, false, de),
+        format!("1.234,57\u{a0}{m2}")
+    );
     assert_eq!(fmt_percent_lang(2.0, fr), "2,0\u{a0}%");
-    assert_eq!(display_length_lang(6.0, m, ja), format!("6,000\u{a0}{}", crate::tr_str_in(ja, "unit_fmt.unit.mm")));
+    assert_eq!(
+        display_length_lang(6.0, m, ja),
+        format!("6,000\u{a0}{}", crate::tr_str_in(ja, "unit_fmt.unit.mm"))
+    );
     // imperial quantities stay English-style in every language
-    assert_eq!(fmt_volume_lang(1.0, Units::Imperial, 2, de), fmt_volume_lang(1.0, Units::Imperial, 2, Lang::En));
+    assert_eq!(
+        fmt_volume_lang(1.0, Units::Imperial, 2, de),
+        fmt_volume_lang(1.0, Units::Imperial, 2, Lang::En)
+    );
 }
 
 /// Length with a unit for properties and status: "6 000 mm" (localized) / "19'-8 1/4"".
@@ -880,9 +965,18 @@ mod tests {
         assert_eq!(fmt_num_comma(1234567.891, 2), "1\u{a0}234\u{a0}567,89");
         assert_eq!(fmt_num_comma(-0.0001, 3), "0,000");
         assert_eq!(fmt_num_comma(-1500.0, 0), "-1\u{a0}500");
-        assert_eq!(display_length_lang(6.0, Units::Metric, Lang::Ru), "6\u{a0}000\u{a0}\u{43c}\u{43c}");
-        assert_eq!(display_length_lang(0.25, Units::Metric, Lang::Ru), "250\u{a0}\u{43c}\u{43c}");
-        assert_eq!(display_length_lang(0.25, Units::Metric, Lang::En), "250\u{a0}mm");
+        assert_eq!(
+            display_length_lang(6.0, Units::Metric, Lang::Ru),
+            "6\u{a0}000\u{a0}\u{43c}\u{43c}"
+        );
+        assert_eq!(
+            display_length_lang(0.25, Units::Metric, Lang::Ru),
+            "250\u{a0}\u{43c}\u{43c}"
+        );
+        assert_eq!(
+            display_length_lang(0.25, Units::Metric, Lang::En),
+            "250\u{a0}mm"
+        );
     }
 
     #[test]
@@ -890,19 +984,34 @@ mod tests {
         use super::*;
         let (m, mm_ru) = (Units::Metric, "\u{43c}\u{43c}");
         assert_eq!(display_length_lang(1.2, m, Lang::En), "1,200\u{a0}mm");
-        assert_eq!(display_length_lang(1.2, m, Lang::Ru), format!("1\u{a0}200\u{a0}{mm_ru}"));
+        assert_eq!(
+            display_length_lang(1.2, m, Lang::Ru),
+            format!("1\u{a0}200\u{a0}{mm_ru}")
+        );
         assert_eq!(display_length_lang(-2.0, m, Lang::En), "-2,000\u{a0}mm");
-        assert_eq!(display_length_lang(-2.0, m, Lang::Ru), format!("-2\u{a0}000\u{a0}{mm_ru}"));
-        assert_eq!(display_length_lang(1234.5678, m, Lang::En), "1,234,568\u{a0}mm");
+        assert_eq!(
+            display_length_lang(-2.0, m, Lang::Ru),
+            format!("-2\u{a0}000\u{a0}{mm_ru}")
+        );
+        assert_eq!(
+            display_length_lang(1234.5678, m, Lang::En),
+            "1,234,568\u{a0}mm"
+        );
         assert_eq!(display_length_lang(0.0004, m, Lang::En), "0\u{a0}mm");
         assert_eq!(fmt_num_lang(1234567.891, 2, Lang::En), "1,234,567.89");
-        assert_eq!(fmt_num_lang(1234567.891, 2, Lang::Ru), "1\u{a0}234\u{a0}567,89");
+        assert_eq!(
+            fmt_num_lang(1234567.891, 2, Lang::Ru),
+            "1\u{a0}234\u{a0}567,89"
+        );
         assert_eq!(fmt_num_lang(-0.5, 1, Lang::En), "-0.5");
         assert_eq!(fmt_num_lang(-0.5, 1, Lang::Ru), "-0,5");
         // property fields and the scale bar now group the same way in each language
         assert_eq!(shown_length(1.2, m, DecimalMark::Point, 0, 8), "1,200");
         assert_eq!(shown_length(1.2, m, DecimalMark::Comma, 0, 8), "1\u{a0}200");
-        assert_eq!(shown_length(-1.2346, m, DecimalMark::Point, 1, 8), "-1,234.6");
+        assert_eq!(
+            shown_length(-1.2346, m, DecimalMark::Point, 1, 8),
+            "-1,234.6"
+        );
         // the default formatter reads the language of this thread only
         crate::with_test_lang(false, || {
             assert_eq!(fmt_num(3000.0, 0), "3,000");
@@ -915,7 +1024,9 @@ mod tests {
             assert_eq!(display_length(1.2, m), format!("1\u{a0}200\u{a0}{mm_ru}"));
         });
         // the explicit ru form ignores the UI language
-        crate::with_test_lang(false, || assert_eq!(fmt_num_comma(2500.5, 1), "2\u{a0}500,5"));
+        crate::with_test_lang(false, || {
+            assert_eq!(fmt_num_comma(2500.5, 1), "2\u{a0}500,5")
+        });
     }
     #[test]
     fn no_negative_zero() {
@@ -987,7 +1098,10 @@ mod tests {
         assert_eq!(parse_typed("3000<x", Metric, PT), Err(InputError::BadAngle));
         assert_eq!(parse_typed("<", Metric, PT), Err(InputError::BadAngle));
         assert_eq!(InputError::NotNumber(3).text(true), "\u{43d}\u{435} \u{447}\u{438}\u{441}\u{43b}\u{43e} \u{432} \u{43f}\u{43e}\u{437}\u{438}\u{446}\u{438}\u{438} 3");
-        assert_eq!(InputError::NotNumber(3).text(false), "not a number at position 3");
+        assert_eq!(
+            InputError::NotNumber(3).text(false),
+            "not a number at position 3"
+        );
         for junk in [
             "'", "\"", "''", "1/", "@", ",", ";", "@;", "--", "+", "<<", "1'2'3", "\u{0}",
         ] {
@@ -1001,20 +1115,56 @@ mod tests {
     #[test]
     fn typed_forms() {
         for m in [PT, CM] {
-            assert_eq!(parse_typed("3500<90", Metric, m), Ok(Typed::Polar(Some(3.5), Some(90.0))));
-            assert_eq!(parse_typed("<45", Metric, m), Ok(Typed::Polar(None, Some(45.0))));
-            assert_eq!(parse_typed("@1000;-500", Metric, m), Ok(Typed::Pair(1.0, -0.5)));
-            assert_eq!(parse_typed("@1000; \u{2212}500", Metric, m), Ok(Typed::Pair(1.0, -0.5)));
-            assert_eq!(parse_typed("6000;4000", Metric, m), Ok(Typed::Pair(6.0, 4.0)));
-            assert_eq!(parse_typed("6 000;4 000", Metric, m), Ok(Typed::Pair(6.0, 4.0)));
-            assert_eq!(parse_typed("3 000", Metric, m), Ok(Typed::Polar(Some(3.0), None)));
+            assert_eq!(
+                parse_typed("3500<90", Metric, m),
+                Ok(Typed::Polar(Some(3.5), Some(90.0)))
+            );
+            assert_eq!(
+                parse_typed("<45", Metric, m),
+                Ok(Typed::Polar(None, Some(45.0)))
+            );
+            assert_eq!(
+                parse_typed("@1000;-500", Metric, m),
+                Ok(Typed::Pair(1.0, -0.5))
+            );
+            assert_eq!(
+                parse_typed("@1000; \u{2212}500", Metric, m),
+                Ok(Typed::Pair(1.0, -0.5))
+            );
+            assert_eq!(
+                parse_typed("6000;4000", Metric, m),
+                Ok(Typed::Pair(6.0, 4.0))
+            );
+            assert_eq!(
+                parse_typed("6 000;4 000", Metric, m),
+                Ok(Typed::Pair(6.0, 4.0))
+            );
+            assert_eq!(
+                parse_typed("3 000", Metric, m),
+                Ok(Typed::Polar(Some(3.0), None))
+            );
         }
         // the decimal mark of the tool's language, never a pair
-        assert_eq!(parse_typed("3,5", Metric, CM), Ok(Typed::Polar(Some(0.0035), None)));
-        assert_eq!(parse_typed("3,5", Metric, PT), Err(InputError::CommaDecimal));
-        assert_eq!(parse_typed("3,000", Metric, PT), Ok(Typed::Polar(Some(3.0), None)));
-        assert_eq!(parse_typed("3,000", Metric, CM), Ok(Typed::Polar(Some(0.003), None)));
-        assert_eq!(parse_typed("6000,4000", Metric, PT), Err(InputError::CommaDecimal));
+        assert_eq!(
+            parse_typed("3,5", Metric, CM),
+            Ok(Typed::Polar(Some(0.0035), None))
+        );
+        assert_eq!(
+            parse_typed("3,5", Metric, PT),
+            Err(InputError::CommaDecimal)
+        );
+        assert_eq!(
+            parse_typed("3,000", Metric, PT),
+            Ok(Typed::Polar(Some(3.0), None))
+        );
+        assert_eq!(
+            parse_typed("3,000", Metric, CM),
+            Ok(Typed::Polar(Some(0.003), None))
+        );
+        assert_eq!(
+            parse_typed("6000,4000", Metric, PT),
+            Err(InputError::CommaDecimal)
+        );
         // ru: an old comma pair is refused visibly, a real decimal still reads
         for s in ["6000,4000", "@-1500,500", "6 000,4 000", "3000,250<90"] {
             assert_eq!(parse_typed(s, Metric, CM), Err(InputError::OldPair), "{s}");
@@ -1025,15 +1175,36 @@ mod tests {
                 r => panic!("{s}: {r:?}"),
             }
         }
-        assert_ne!(InputError::OldPair.text(true), InputError::OldPair.text(false));
-        assert_eq!(parse_typed("@1000;2,5", Metric, CM), Ok(Typed::Pair(1.0, 0.0025)));
-        assert_eq!(parse_typed("@1000;2,5", Metric, PT), Err(InputError::CommaDecimal));
-        assert_eq!(parse_typed("3000<22,5", Metric, CM), Ok(Typed::Polar(Some(3.0), Some(22.5))));
-        assert_eq!(parse_typed("3000<22,5", Metric, PT), Err(InputError::CommaDecimal));
+        assert_ne!(
+            InputError::OldPair.text(true),
+            InputError::OldPair.text(false)
+        );
+        assert_eq!(
+            parse_typed("@1000;2,5", Metric, CM),
+            Ok(Typed::Pair(1.0, 0.0025))
+        );
+        assert_eq!(
+            parse_typed("@1000;2,5", Metric, PT),
+            Err(InputError::CommaDecimal)
+        );
+        assert_eq!(
+            parse_typed("3000<22,5", Metric, CM),
+            Ok(Typed::Polar(Some(3.0), Some(22.5)))
+        );
+        assert_eq!(
+            parse_typed("3000<22,5", Metric, PT),
+            Err(InputError::CommaDecimal)
+        );
         // the English refusal of an old comma pair names the separator
         let why = typed_error_text(&InputError::CommaDecimal, "6000,4000", false);
-        assert!(why.len() > InputError::CommaDecimal.text(false).len(), "{why}");
-        assert_eq!(typed_error_text(&InputError::Empty, "", true), InputError::Empty.text(true));
+        assert!(
+            why.len() > InputError::CommaDecimal.text(false).len(),
+            "{why}"
+        );
+        assert_eq!(
+            typed_error_text(&InputError::Empty, "", true),
+            InputError::Empty.text(true)
+        );
     }
 
     #[test]
@@ -1067,7 +1238,10 @@ mod tests {
 
     #[test]
     fn imperial_area_volume() {
-        assert_eq!(fmt_area_lang(10.0, Metric, 2, false, Lang::Ru), "10,00\u{a0}\u{43c}\u{b2}");
+        assert_eq!(
+            fmt_area_lang(10.0, Metric, 2, false, Lang::Ru),
+            "10,00\u{a0}\u{43c}\u{b2}"
+        );
         assert_eq!(fmt_area_in(FT2 * 1234.5, Imperial), "1,234.50\u{a0}ft²");
         assert_eq!(
             fmt_area_with(IN2 * 36.0, Imperial, 2, true),
@@ -1083,7 +1257,10 @@ mod tests {
         close(volume_in_units(FT3 * 7.0, Imperial), 7.0);
         close(area_in_units(7.0, Metric), 7.0);
         assert_eq!(fmt_volume_in(FT3 * 2.0, Imperial), "2.000\u{a0}ft³");
-        assert_eq!(fmt_volume_lang(1.0, Metric, precision().1, Lang::Ru), "1,000\u{a0}\u{43c}\u{b3}");
+        assert_eq!(
+            fmt_volume_lang(1.0, Metric, precision().1, Lang::Ru),
+            "1,000\u{a0}\u{43c}\u{b3}"
+        );
     }
 
     #[test]
@@ -1183,7 +1360,10 @@ mod tests {
     fn locale_numbers_with_units_ft_in_and_expressions() {
         for m in [EN, RU] {
             close(pl("5'-6 1/2\"", Imperial, m).unwrap(), 66.5 * INCH);
-            close(pl("10'6\" + 300mm", Imperial, m).unwrap(), 10.5 * FOOT + 0.3);
+            close(
+                pl("10'6\" + 300mm", Imperial, m).unwrap(),
+                10.5 * FOOT + 0.3,
+            );
             close(pl("6 1/2", Imperial, m).unwrap(), 6.5 * INCH);
             close(pl("3000+150", Metric, m).unwrap(), 3.15);
             close(pl("(1000+500)*2", Metric, m).unwrap(), 3.0);
@@ -1238,6 +1418,9 @@ mod tests {
         .join()
         .unwrap();
         assert_eq!(other, DecimalMark::Point);
-        assert_eq!(std::thread::spawn(ui_decimal_mark).join().unwrap(), DecimalMark::Comma);
+        assert_eq!(
+            std::thread::spawn(ui_decimal_mark).join().unwrap(),
+            DecimalMark::Comma
+        );
     }
 }

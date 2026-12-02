@@ -185,7 +185,10 @@ pub fn range(ed: &Editor) -> ViewRange {
         ed.revision,
         ed.level,
     );
-    CACHE.with(|x| x.borrow_mut().get(key, || ed.model.plan_view_range(ed.level)))
+    CACHE.with(|x| {
+        x.borrow_mut()
+            .get(key, || ed.model.plan_view_range(ed.level))
+    })
 }
 
 /// The range the plan is drawn with: [`range`] with an open top closed at the model's default
@@ -220,8 +223,16 @@ mod tests {
         };
         assert_eq!(classify(&r, 0.0, 1.5, 1.9), RangeClass::Beyond);
         assert_eq!(classify(&r, 0.0, 2.5, 3.0), RangeClass::Hidden);
-        assert_eq!(classify(&r, 3.0, 4.5, 4.9), RangeClass::Beyond, "relative to the level");
-        assert_eq!(classify(&r, 0.0, 0.0, 3.0), RangeClass::Cut, "a cut wall is never hidden");
+        assert_eq!(
+            classify(&r, 3.0, 4.5, 4.9),
+            RangeClass::Beyond,
+            "relative to the level"
+        );
+        assert_eq!(
+            classify(&r, 0.0, 0.0, 3.0),
+            RangeClass::Cut,
+            "a cut wall is never hidden"
+        );
     }
 
     /// One range for every consumer: a range set in the drawing quality window (four planes)
@@ -250,7 +261,11 @@ mod tests {
         assert_eq!(e.undo_len(), steps + 1);
         let r = range(&e);
         assert_eq!((r.cut, r.top), (0.5, Some(2.0)), "plan reads the planes");
-        assert_eq!(e.model.plan_view_range(lv), r, "view graphics window reads the same");
+        assert_eq!(
+            e.model.plan_view_range(lv),
+            r,
+            "view graphics window reads the same"
+        );
         assert_eq!(classes(&e).wall(0), RangeClass::Cut);
         assert_eq!(classes(&e).wall(1), RangeClass::Hidden, "above the top");
         // a hidden wall is not pickable; back in range after undo it is
@@ -272,7 +287,11 @@ mod tests {
         let mut e = Editor::new_in_memory().unwrap();
         let l1 = e.level;
         add_wall(&mut e, 3.5, 1.0);
-        assert_eq!(classes(&e).wall(0), RangeClass::Beyond, "single level: cut + storey");
+        assert_eq!(
+            classes(&e).wall(0),
+            RangeClass::Beyond,
+            "single level: cut + storey"
+        );
         e.model.add_level("L2", 3.0).unwrap();
         e.set_level(l1);
         assert_eq!(range(&e), ViewRange::default());
@@ -299,7 +318,10 @@ mod tests {
         let l2 = e.model.add_level("L2", 3.0).unwrap();
         e.set_level(l1);
         let c = level_classes(&e, &ViewRange::default());
-        assert_eq!((c.wall(0), c.slab(0)), (RangeClass::Cut, RangeClass::Projection));
+        assert_eq!(
+            (c.wall(0), c.slab(0)),
+            (RangeClass::Cut, RangeClass::Projection)
+        );
         e.set_level(l2);
         assert!(level_classes(&e, &ViewRange::default()).below.is_empty());
     }
@@ -348,24 +370,39 @@ mod tests {
         let mut e = Editor::new_in_memory().unwrap();
         // top at 0.9 m, below the 1.2 m cut: a projection, not a cut section
         add_wall(&mut e, 0.0, 0.9);
-        assert_eq!(level_classes(&e, &ViewRange::default()).wall(0), RangeClass::Projection);
+        assert_eq!(
+            level_classes(&e, &ViewRange::default()).wall(0),
+            RangeClass::Projection
+        );
         // reaching the cut plane stays a cut
         assert_eq!(wall_span(&e.walls[0], 0.0), (0.0, 0.9));
         e.walls[0].height = 1.5;
-        assert_eq!(level_classes(&e, &ViewRange::default()).wall(0), RangeClass::Cut);
+        assert_eq!(
+            level_classes(&e, &ViewRange::default()).wall(0),
+            RangeClass::Cut
+        );
         // a sloped top counts at its highest point
         e.walls[0].height = 0.5;
         e.walls[0].top = Some(vec![(0.0, 0.5), (4.0, 1.4)]);
         assert_eq!(wall_span(&e.walls[0], 0.0).1, 1.4);
-        assert_eq!(level_classes(&e, &ViewRange::default()).wall(0), RangeClass::Cut);
+        assert_eq!(
+            level_classes(&e, &ViewRange::default()).wall(0),
+            RangeClass::Cut
+        );
         // raised above the cut: beyond; sunk below the depth: hidden, never silently cut
         e.walls[0].top = None;
         e.walls[0].base_offset = 2.0;
         e.walls[0].height = 1.0;
-        assert_eq!(level_classes(&e, &ViewRange::default()).wall(0), RangeClass::Beyond);
+        assert_eq!(
+            level_classes(&e, &ViewRange::default()).wall(0),
+            RangeClass::Beyond
+        );
         e.walls[0].base_offset = -5.0;
         e.walls[0].height = 1.0;
-        assert_eq!(level_classes(&e, &rg(1.2, 0.0, 0.5)).wall(0), RangeClass::Hidden);
+        assert_eq!(
+            level_classes(&e, &rg(1.2, 0.0, 0.5)).wall(0),
+            RangeClass::Hidden
+        );
     }
 
     #[test]
@@ -469,7 +506,11 @@ mod tests {
         set_range_op(&mut e, rg(0.5, 0.0, 0.0)).unwrap();
         assert_eq!(e.undo_len(), steps + 1, "one undo step per change");
         assert_eq!(range(&e), rg(0.5, 0.0, 0.0));
-        assert_eq!(classes(&e).wall(0), RangeClass::Cut, "class cache follows the range");
+        assert_eq!(
+            classes(&e).wall(0),
+            RangeClass::Cut,
+            "class cache follows the range"
+        );
         e.undo();
         assert_eq!(e.undo_len(), steps);
         assert_eq!(range(&e), ViewRange::default());
@@ -480,7 +521,9 @@ mod tests {
     fn bottom_above_cut_refused_with_reason() {
         let mut e = Editor::new_in_memory().unwrap();
         let steps = e.undo_len();
-        let err = set_range_op(&mut e, rg(0.4, 0.8, 0.0)).unwrap_err().to_string();
+        let err = set_range_op(&mut e, rg(0.4, 0.8, 0.0))
+            .unwrap_err()
+            .to_string();
         // the reason is a stable key, the UI maps it to en/ru text
         assert!(err.contains("cut_not_above_bottom"), "{err}");
         assert_eq!(e.undo_len(), steps, "refused change leaves no undo step");

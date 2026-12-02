@@ -10,8 +10,8 @@
 use ddc_geom::arc::{edge_mid, ArcAxis, ArcError};
 use ddc_geom::{v2, Tol, V2};
 use ddc_model::{
-    BeamSpec, CeilingSpec, ColumnSpec, CompHost, CompSpec, CurtainSpec, DatumExtent, DatumKind, Error,
-    GridSpec, Model, ParamKind, ParamValue, RoofKind, RoofSpec, RunSpec, StairShape,
+    BeamSpec, CeilingSpec, ColumnSpec, CompHost, CompSpec, CurtainSpec, DatumExtent, DatumKind,
+    Error, GridSpec, Model, ParamKind, ParamValue, RoofKind, RoofSpec, RunSpec, StairShape,
     StairSpec, MODEL_VIEW,
 };
 
@@ -645,7 +645,9 @@ pub fn grips_in(m: &Model, kind: Kind, id: i64, view: &str) -> Result<Vec<Grip>,
             }
         }
         Kind::Mesh => out.push(g(Role::Move, mesh_center(m, id)?)),
-        Kind::Solid | Kind::Mass | Kind::Topo => out.push(g(Role::Move, shift_center(m, kind, id)?)),
+        Kind::Solid | Kind::Mass | Kind::Topo => {
+            out.push(g(Role::Move, shift_center(m, kind, id)?))
+        }
     }
     Ok(out)
 }
@@ -860,7 +862,10 @@ fn compute_raw(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
             let mut s = m.roof(id)?;
             if g.role == Role::Move {
                 let d = to - g.pos;
-                return Ok(Change::Roof(id, crate::elem::roof::translated(&s, (d.x, d.y))));
+                return Ok(Change::Roof(
+                    id,
+                    crate::elem::roof::translated(&s, (d.x, d.y)),
+                ));
             }
             match (&mut s.kind, &g.role) {
                 (RoofKind::Footprint { ring, slopes, .. }, r) => {
@@ -1554,14 +1559,14 @@ fn targets(ed: &crate::editor::Editor) -> Vec<(Kind, i64)> {
             Sel::Body(BodyKind::Mesh, id) => Some((Kind::Mesh, *id)),
             Sel::Mass(id) => Some((Kind::Mass, *id)),
             Sel::Ext(c, id) if *c == crate::scene_ids::EXT_SOLID => Some((Kind::Solid, *id)),
-            Sel::Ext(c, id) => crate::elem::grip_target(*s).or_else(|| {
-                match crate::editor::structx::kind_of(*c) {
+            Sel::Ext(c, id) => {
+                crate::elem::grip_target(*s).or_else(|| match crate::editor::structx::kind_of(*c) {
                     Some("stair") => Some((Kind::Stair, *id)),
                     Some("railing") => Some((Kind::Railing, *id)),
                     Some("shaft") => Some((Kind::Shaft, *id)),
                     _ => None,
-                }
-            }),
+                })
+            }
             _ => None,
         })
         .collect();
@@ -1650,7 +1655,10 @@ pub fn visible(ed: &crate::editor::Editor) -> Vec<Grip> {
         }
     }
     let gs = build_visible(ed);
-    ed.grip.cache.builds.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    ed.grip
+        .cache
+        .builds
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     *slot = Some((key, gs.clone()));
     gs
 }
@@ -1678,7 +1686,10 @@ pub fn last_dims(ed: &crate::editor::Editor) -> Vec<TempDim> {
             return d.clone();
         }
     }
-    ed.grip.cache.dim_builds.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    ed.grip
+        .cache
+        .dim_builds
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let d = grips_in(&ed.model, *k, *id, &view_key(ed))
         .ok()
         .and_then(|gs| gs.into_iter().find(|g| &g.role == role))
@@ -1710,7 +1721,10 @@ fn commit(ed: &mut crate::editor::Editor, g: Grip, f: crate::editor::OpFn) {
 fn set_last(ed: &mut crate::editor::Editor, g: &Grip) {
     ed.grip.last = Some((g.kind, g.id, g.role.clone()));
     ed.grip.last_sel = ed.selection.clone();
-    if !matches!(g.kind, Kind::Wall | Kind::Slab | Kind::Opening | Kind::Curtain) {
+    if !matches!(
+        g.kind,
+        Kind::Wall | Kind::Slab | Kind::Opening | Kind::Curtain
+    ) {
         ed.grip.focus = vec![(g.kind, g.id)];
     }
 }
@@ -1718,7 +1732,11 @@ fn set_last(ed: &mut crate::editor::Editor, g: &Grip) {
 /// Clears the Tab highlight once the selection or the level is not the one it was set under.
 fn drop_stale_hl(ed: &mut crate::editor::Editor) {
     if ed.grip.hl.is_some()
-        && ed.grip.hl_ctx.as_ref().is_none_or(|(s, l)| *s != ed.selection || *l != ed.level)
+        && ed
+            .grip
+            .hl_ctx
+            .as_ref()
+            .is_none_or(|(s, l)| *s != ed.selection || *l != ed.level)
     {
         ed.grip.hl = None;
         ed.grip.hl_ctx = None;
@@ -1738,7 +1756,9 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
         Event::Press(p) => {
             let Some(g) = hit(ed, p)
                 // an opening's slide handle sits on its body, whose own drag keeps the grab offset
-                .filter(|g| !is_click(&g.role) && !(g.kind == Kind::Opening && g.role == Role::Move))
+                .filter(|g| {
+                    !is_click(&g.role) && !(g.kind == Kind::Opening && g.role == Role::Move)
+                })
             else {
                 return false;
             };
@@ -1772,12 +1792,16 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
             drag_to(ed)
         }
         Event::Key(Key::Tab) if ed.grip.typing.is_none() && !ed.drawing() => {
-            let vis: Vec<Grip> = visible(ed).into_iter().filter(|g| !is_click(&g.role)).collect();
+            let vis: Vec<Grip> = visible(ed)
+                .into_iter()
+                .filter(|g| !is_click(&g.role))
+                .collect();
             if vis.is_empty() {
                 return false;
             }
             let cur = ed.grip.hl.as_ref().and_then(|h| {
-                vis.iter().position(|g| (g.kind, g.id, &g.role) == (h.0, h.1, &h.2))
+                vis.iter()
+                    .position(|g| (g.kind, g.id, &g.role) == (h.0, h.1, &h.2))
             });
             let g = &vis[cur.map_or(0, |i| (i + 1) % vis.len())];
             ed.grip.hl = Some((g.kind, g.id, g.role.clone()));
@@ -1921,7 +1945,10 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
         Event::Key(Key::Enter) if ed.grip.typing.is_some() => {
             let (k, s) = ed.grip.typing.take().expect("typing");
             let Ok(v) = crate::units::parse_signed_len(&s, ed.tool.units) else {
-                ed.status = Some(crate::tr("modify_ops.grip.not_number", &[("text", &s.to_string())]));
+                ed.status = Some(crate::tr(
+                    "modify_ops.grip.not_number",
+                    &[("text", &s.to_string())],
+                ));
                 return true;
             };
             let Some((kind, id, role)) = ed.grip.last.clone() else {
@@ -1933,10 +1960,7 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
             else {
                 return true;
             };
-            let Some(d) = dims_ed(ed, &g, g.pos)
-                .ok()
-                .and_then(|d| d.get(k).copied())
-            else {
+            let Some(d) = dims_ed(ed, &g, g.pos).ok().and_then(|d| d.get(k).copied()) else {
                 return true;
             };
             let g2 = g.clone();
@@ -1971,10 +1995,15 @@ pub fn nudge(ed: &mut crate::editor::Editor, dx: i32, dy: i32, shift: bool) -> b
         return false;
     }
     let step = ed.tool.grid.max(1e-6) * if shift { 10.0 } else { 1.0 };
-    nudge_by(ed, ts, (f64::from(dx) * step, f64::from(dy) * step), &|ts, t| {
-        let ts = ts.to_vec();
-        OpFn(Arc::new(move |m: &mut Model| m.move_elements(&ts, t)))
-    })
+    nudge_by(
+        ed,
+        ts,
+        (f64::from(dx) * step, f64::from(dy) * step),
+        &|ts, t| {
+            let ts = ts.to_vec();
+            OpFn(Arc::new(move |m: &mut Model| m.move_elements(&ts, t)))
+        },
+    )
 }
 
 /// Applies one nudge `d` on top of the live burst; a refused sum puts the earlier nudges back.
@@ -2001,11 +2030,12 @@ fn nudge_by(
         Err(e) => {
             let msg = crate::constraints_ui::report(&e);
             if let Some(t) = prev {
-                if ed.run_op(crate::editor::OpFn(std::sync::Arc::new({
-                    let ts = ts.clone();
-                    move |m: &mut Model| m.move_elements(&ts, t)
-                })))
-                .is_ok()
+                if ed
+                    .run_op(crate::editor::OpFn(std::sync::Arc::new({
+                        let ts = ts.clone();
+                        move |m: &mut Model| m.move_elements(&ts, t)
+                    })))
+                    .is_ok()
                 {
                     ed.grip.burst = Some((ed.selection.clone(), t, ed.pushes));
                 }
@@ -2058,8 +2088,7 @@ pub fn delete_key(ed: &mut crate::editor::Editor) -> bool {
             | Kind::Shaft
             | Kind::Raft
             | Kind::BeamSystem
-    )
-        || ed.grip.last_sel != ed.selection
+    ) || ed.grip.last_sel != ed.selection
         || !targets(ed).contains(&(kind, id))
     {
         ed.grip.last = None;
@@ -2153,9 +2182,17 @@ pub fn paint(
             .active
             .as_ref()
             .is_some_and(|a| (a.grip.kind, a.grip.id, &a.grip.role) == (g.kind, g.id, &g.role));
-        let hl_ok = ed.grip.hl_ctx.as_ref().is_some_and(|(s, l)| *s == ed.selection && *l == ed.level);
+        let hl_ok = ed
+            .grip
+            .hl_ctx
+            .as_ref()
+            .is_some_and(|(s, l)| *s == ed.selection && *l == ed.level);
         let hl = hl_ok
-            && ed.grip.hl.as_ref().is_some_and(|h| (h.0, h.1, &h.2) == (g.kind, g.id, &g.role));
+            && ed
+                .grip
+                .hl
+                .as_ref()
+                .is_some_and(|h| (h.0, h.1, &h.2) == (g.kind, g.id, &g.role));
         let hot = dragged || hl || cursor.is_some_and(|h| h.distance(c) < overlay::GRIP_HIT_PX);
         overlay::grip(painter, c, shape, hot, ov);
     }

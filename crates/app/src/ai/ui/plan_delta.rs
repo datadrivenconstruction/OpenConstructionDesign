@@ -32,7 +32,10 @@ impl PlanDelta {
 
     /// Rows the card marks until the person acknowledges the revision.
     pub fn marks(&self, id: u32) -> bool {
-        self.added.iter().chain(&self.changed).any(|(i, _)| *i == id)
+        self.added
+            .iter()
+            .chain(&self.changed)
+            .any(|(i, _)| *i == id)
     }
 
     pub fn note(&self) -> Note {
@@ -113,7 +116,11 @@ impl Note {
 /// What decides "changed"; the check mark is the person's, so it never counts.
 /// The elements `keyed` folded in are compared apart: a side that knows none matches any.
 fn sig(i: &PlanItem) -> (String, &str, String) {
-    (title_key(&i.title), split_keys(&i.why).0.trim(), format!("{:?}", i.op))
+    (
+        title_key(&i.title),
+        split_keys(&i.why).0.trim(),
+        format!("{:?}", i.op),
+    )
 }
 
 const KEYS: char = '\u{1f}';
@@ -169,7 +176,10 @@ fn delta_and_moves(old: &[PlanItem], new: &[PlanItem]) -> (PlanDelta, Vec<(u32, 
             None => d.added.push((n.id, n.title.clone())),
         }
     }
-    d.removed = orphans.into_iter().map(|o| (o.id, o.title.clone())).collect();
+    d.removed = orphans
+        .into_iter()
+        .map(|o| (o.id, o.title.clone()))
+        .collect();
     (d, moved)
 }
 
@@ -386,8 +396,9 @@ impl CardTrack {
 
     /// The own edits the card with `ack` carries.
     pub fn take_own(&mut self, ack: u64) -> Vec<OwnEdit> {
-        let (done, wait): (Vec<_>, Vec<_>) =
-            std::mem::take(&mut self.own).into_iter().partition(|(_, a)| *a <= ack);
+        let (done, wait): (Vec<_>, Vec<_>) = std::mem::take(&mut self.own)
+            .into_iter()
+            .partition(|(_, a)| *a <= ack);
         self.own = wait;
         done.into_iter().map(|(e, _)| e).collect()
     }
@@ -531,7 +542,10 @@ mod tests {
             item(5, "Stairs", "e", true),
         ];
         let d = plan_delta(&draft1(), &new);
-        assert_eq!(d.added, vec![(4, "Roof".to_string()), (5, "Stairs".to_string())]);
+        assert_eq!(
+            d.added,
+            vec![(4, "Roof".to_string()), (5, "Stairs".to_string())]
+        );
         assert_eq!(d.removed, vec![(2, "Doors".to_string())]);
         assert_eq!(d.changed, vec![(3, "Slab".to_string())]);
         assert_eq!(
@@ -642,8 +656,15 @@ mod tests {
         assert!(!r.pending(), "{:?}", r.delta());
         // the agent lengthened the wall while the person set its height: the row stays marked
         let r = after_own_edit(wall(7.0, 4.0));
-        assert!(r.delta().marks(1), "the agent's change was hidden: {:?}", r.delta());
-        assert!(!r.apply_armed(), "Apply waits for the person to see the agent's change");
+        assert!(
+            r.delta().marks(1),
+            "the agent's change was hidden: {:?}",
+            r.delta()
+        );
+        assert!(
+            !r.apply_armed(),
+            "Apply waits for the person to see the agent's change"
+        );
     }
 
     fn revised(r: &mut Redraft, new: &[PlanItem]) -> Vec<(u32, bool)> {
@@ -667,8 +688,15 @@ mod tests {
         r.on_plan(&first);
         r.on_send();
         let fixes = r.on_plan(&new);
-        assert_eq!(fixes, vec![(9, false)], "re-added Slab keeps the person's untick");
-        assert!(!fixes.iter().any(|(id, _)| *id == 2), "item 2 is left alone");
+        assert_eq!(
+            fixes,
+            vec![(9, false)],
+            "re-added Slab keeps the person's untick"
+        );
+        assert!(
+            !fixes.iter().any(|(id, _)| *id == 2),
+            "item 2 is left alone"
+        );
         assert_eq!(r.delta().added, vec![(4, "Roof".to_string())]);
     }
 
@@ -797,7 +825,9 @@ mod tests {
         // the person's own tick on the same card is never a change
         let mut r = Redraft::default();
         unticked(&mut r);
-        assert!(r.on_plan(&keyed(&[item(1, "Walls 200", "a", false)], &[])).is_empty());
+        assert!(r
+            .on_plan(&keyed(&[item(1, "Walls 200", "a", false)], &[]))
+            .is_empty());
         assert!(r.delta().is_empty());
     }
 
@@ -845,7 +875,10 @@ mod tests {
             changed: 3,
         };
         let line = n.strip(&en);
-        assert!(line.contains("+2") && line.contains("~3") && !line.contains("-0"), "{line}");
+        assert!(
+            line.contains("+2") && line.contains("~3") && !line.contains("-0"),
+            "{line}"
+        );
         assert!(!line.contains('{'), "{line}");
         let d = PlanDelta {
             added: (0..20).map(|i| (i, format!("t{i}"))).collect(),

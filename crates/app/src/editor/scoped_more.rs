@@ -69,7 +69,10 @@ impl Editor {
             }
             for (id, new) in &patch {
                 let os = &self.openings;
-                let old = os.binary_search_by_key(id, |o| o.id).ok().map(|k| os[k].wall);
+                let old = os
+                    .binary_search_by_key(id, |o| o.id)
+                    .ok()
+                    .map(|k| os[k].wall);
                 let hosts = old.into_iter().chain(new.as_ref().map(|o| o.wall));
                 qty.extend(hosts.filter_map(index));
             }
@@ -154,7 +157,10 @@ impl Editor {
         let mut st = db.prepare_cached(&format!("{OPENING_SQL} WHERE o.id=?1 AND w.level=?2"))?;
         let mut out: Patch = vec![];
         for &id in ids {
-            let old = os.binary_search_by_key(&id, |o| o.id).ok().map(|k| os[k].wall);
+            let old = os
+                .binary_search_by_key(&id, |o| o.id)
+                .ok()
+                .map(|k| os[k].wall);
             let new = st.query_row([id, self.level], opening_row).optional()?;
             let new_host = new.as_ref().map(|o| o.wall);
             if old.into_iter().chain(new_host).any(|h| cut.contains(&h)) {
@@ -248,7 +254,10 @@ mod tests {
             };
             walls.push(ed.model.add_wall(&spec).unwrap());
         }
-        let door = ed.model.add_opening(walls[0], &door_spec(2.0, 0.9)).unwrap();
+        let door = ed
+            .model
+            .add_opening(walls[0], &door_spec(2.0, 0.9))
+            .unwrap();
         let window = OpeningSpec {
             along: 2.0,
             width: 1.2,
@@ -287,7 +296,11 @@ mod tests {
         ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
             let (mut s, bulge) = crate::query::wall_spec(m, w)?;
             s.height = 3.0;
-            m.apply_edits(&[ddc_model::Edit::Wall { id: w, spec: s, bulge }])
+            m.apply_edits(&[ddc_model::Edit::Wall {
+                id: w,
+                spec: s,
+                bulge,
+            }])
         })))
         .unwrap();
         Fx {
@@ -308,14 +321,7 @@ mod tests {
             .map(|s| {
                 format!(
                     "{} {:?} {:?} {:?} {} {} {} {}",
-                    s.id,
-                    s.rings,
-                    s.cuts,
-                    s.slope,
-                    s.top,
-                    s.thickness,
-                    s.area,
-                    s.volume
+                    s.id, s.rings, s.cuts, s.slope, s.top, s.thickness, s.area, s.volume
                 )
             })
             .collect();
@@ -373,11 +379,15 @@ mod tests {
             Sel::Room(f.room),
         ];
         for w in [1.0, 1.1, 0.8] {
-            scoped(&mut f.ed, move |m| m.update_opening(door, &door_spec(2.0, w)));
+            scoped(&mut f.ed, move |m| {
+                m.update_opening(door, &door_spec(2.0, w))
+            });
             assert_eq!(width(&f.ed, door), Some(w));
         }
         // moved along its wall
-        scoped(&mut f.ed, move |m| m.update_opening(door, &door_spec(2.5, 0.8)));
+        scoped(&mut f.ed, move |m| {
+            m.update_opening(door, &door_spec(2.5, 0.8))
+        });
         assert!(f.ed.selection.contains(&Sel::Opening(door)));
         // a new opening and its removal: the lists match whichever path they take
         let host = f.walls[4];
@@ -403,12 +413,20 @@ mod tests {
         f.ed.selection = vec![Sel::Slab(slab), Sel::Opening(f.door)];
         let area = f.ed.slabs.iter().find(|s| s.id == slab).unwrap().area;
         scoped(&mut f.ed, move |m| {
-            m.set_slab_boundary(slab, &[(0.0, 0.0), (10.0, 0.0), (10.0, 5.0), (0.0, 4.0)], &[])
+            m.set_slab_boundary(
+                slab,
+                &[(0.0, 0.0), (10.0, 0.0), (10.0, 5.0), (0.0, 4.0)],
+                &[],
+            )
         });
         let moved = f.ed.slabs.iter().find(|s| s.id == slab).unwrap().area;
         assert!(moved > area + 1.0, "{moved} after {area}");
         scoped(&mut f.ed, move |m| {
-            m.set_slab_boundary(slab, &[(0.0, 0.0), (10.0, 0.0), (10.0, 4.0), (0.0, 4.0)], &[])
+            m.set_slab_boundary(
+                slab,
+                &[(0.0, 0.0), (10.0, 0.0), (10.0, 4.0), (0.0, 4.0)],
+                &[],
+            )
         });
         assert!(f.ed.selection.contains(&Sel::Slab(slab)));
     }
@@ -425,10 +443,14 @@ mod tests {
             point,
             height: 2.7,
         };
-        scoped(&mut f.ed, move |m| m.update_room(room, &spec("Lobby", (3.0, 2.0))));
+        scoped(&mut f.ed, move |m| {
+            m.update_room(room, &spec("Lobby", (3.0, 2.0)))
+        });
         assert!(f.ed.rooms.iter().any(|r| r.id == room && r.name == "Lobby"));
         // its point moves within the same walls: the outline is read again
-        scoped(&mut f.ed, move |m| m.update_room(room, &spec("Lobby", (2.0, 1.0))));
+        scoped(&mut f.ed, move |m| {
+            m.update_room(room, &spec("Lobby", (2.0, 1.0)))
+        });
         // deleted: gone from the list and the selection, whichever path it takes
         f.ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_room(room))))
             .unwrap();
@@ -446,7 +468,11 @@ mod tests {
             let (mut s, bulge) = crate::query::wall_spec(m, w)?;
             s.height = 3.5;
             m.apply_edits(&[
-                ddc_model::Edit::Wall { id: w, spec: s, bulge },
+                ddc_model::Edit::Wall {
+                    id: w,
+                    spec: s,
+                    bulge,
+                },
                 ddc_model::Edit::Opening {
                     id: door,
                     wall: w,
@@ -465,10 +491,16 @@ mod tests {
         let mut f = fixture();
         let door = f.door;
         f.ed.selection = vec![Sel::Opening(door)];
-        scoped(&mut f.ed, move |m| m.update_opening(door, &door_spec(2.0, 1.2)));
+        scoped(&mut f.ed, move |m| {
+            m.update_opening(door, &door_spec(2.0, 1.2))
+        });
         let h = hits();
         f.ed.undo();
-        assert_eq!(hits(), h + 1, "undo of the door edit takes the scoped reload");
+        assert_eq!(
+            hits(),
+            h + 1,
+            "undo of the door edit takes the scoped reload"
+        );
         assert_eq!(width(&f.ed, door), Some(0.9));
         same(&mut f.ed);
         assert!(f.ed.selection.contains(&Sel::Opening(door)));
@@ -484,10 +516,18 @@ mod tests {
         inject_fault();
         f.ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
             m.update_opening(door, &door_spec(2.0, 1.1))?;
-            m.set_slab_boundary(slab, &[(0.0, 0.0), (10.0, 0.0), (10.0, 5.0), (0.0, 4.0)], &[])
+            m.set_slab_boundary(
+                slab,
+                &[(0.0, 0.0), (10.0, 0.0), (10.0, 5.0), (0.0, 4.0)],
+                &[],
+            )
         })))
         .unwrap();
-        assert_eq!((hits(), fallbacks()), (h, n + 1), "the full reload took over");
+        assert_eq!(
+            (hits(), fallbacks()),
+            (h, n + 1),
+            "the full reload took over"
+        );
         assert_eq!(width(&f.ed, door), Some(1.1));
         let area = f.ed.slabs.iter().find(|s| s.id == slab).unwrap().area;
         assert!(area > 41.0, "the slab list is new too: {area}");
@@ -532,7 +572,11 @@ mod tests {
             m.update_opening(door, &door_spec(2.0, 1.2))
         })));
         assert!(r.is_err(), "the error of the full reload is reported");
-        assert_eq!((hits(), fallbacks()), (h, n + 1), "the scoped error fell back");
+        assert_eq!(
+            (hits(), fallbacks()),
+            (h, n + 1),
+            "the scoped error fell back"
+        );
         assert_eq!(width(&f.ed, door), Some(1.2));
         // the editor holds what a full reload leaves, not a scoped half
         let after = lists(&f.ed);

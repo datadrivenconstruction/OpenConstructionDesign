@@ -31,8 +31,9 @@ fn standard(set: &str, name: &str) -> Option<Std> {
     Some(match name {
         "IsExternal" | "LoadBearing" | "Combustible" | "Compartmentation" | "SelfClosing"
         | "SmokeStop" | "FireExit" | "HandicapAccessible" => Std::Bool,
-        "FireRating" | "AcousticRating" | "SurfaceSpreadOfFlame" | "SecurityRating"
-        | "Status" => Std::Label,
+        "FireRating" | "AcousticRating" | "SurfaceSpreadOfFlame" | "SecurityRating" | "Status" => {
+            Std::Label
+        }
         "Reference" => Std::Ident,
         "ThermalTransmittance" => Std::Measure("IFCTHERMALTRANSMITTANCEMEASURE"),
         "GlazingAreaFraction" => Std::Measure("IFCPOSITIVERATIOMEASURE"),
@@ -131,9 +132,7 @@ fn unit_ent(c: &mut Ctx, cache: &mut Cache, base: [u32; 4], label: &str, u: &Uni
     }
     let id = match u {
         Unit::Plain => return None,
-        Unit::Si { ty, prefix, name } => {
-            c.s.add("IFCSIUNIT", &[s("*"), s(ty), s(prefix), s(name)])
-        }
+        Unit::Si { ty, prefix, name } => c.s.add("IFCSIUNIT", &[s("*"), s(ty), s(prefix), s(name)]),
         Unit::Conv {
             ty,
             name,
@@ -169,7 +168,14 @@ fn numbers(t: &str) -> Option<Vec<f64>> {
     (v.len() > 1 && back == t).then_some(v)
 }
 
-fn one(c: &mut Ctx, cache: &mut Cache, base: [u32; 4], n: &str, v: &Value, unit: &str) -> Option<u32> {
+fn one(
+    c: &mut Ctx,
+    cache: &mut Cache,
+    base: [u32; 4],
+    n: &str,
+    v: &Value,
+    unit: &str,
+) -> Option<u32> {
     let known = spec(unit);
     let typed = |x: f64| match &known {
         Some((m, _)) => format!("{m}({})", real(x)),
@@ -275,7 +281,11 @@ pub(super) fn write(
             .entry(WALL_COMMON.to_string())
             .or_default();
         props.retain(|x| x.0 != IS_EXTERNAL);
-        props.push((IS_EXTERNAL.to_string(), Value::Integer(i64::from(*ext)), String::new()));
+        props.push((
+            IS_EXTERNAL.to_string(),
+            Value::Integer(i64::from(*ext)),
+            String::new(),
+        ));
         if super::ext_walls::explicit(model, *id).is_none() {
             by.entry(("wall".to_string(), *id))
                 .or_default()
@@ -308,9 +318,10 @@ pub(super) fn write(
                         standard(&set, n)
                     };
                     let typed = match (kind, v) {
-                        (Some(Std::Bool), Value::Integer(i)) => {
-                            Some(format!("IFCBOOLEAN({})", if *i != 0 { ".T." } else { ".F." }))
-                        }
+                        (Some(Std::Bool), Value::Integer(i)) => Some(format!(
+                            "IFCBOOLEAN({})",
+                            if *i != 0 { ".T." } else { ".F." }
+                        )),
                         (Some(Std::Label), Value::Text(t)) => {
                             Some(format!("IFCLABEL({})", text(t)))
                         }
@@ -325,10 +336,9 @@ pub(super) fn write(
                         _ => None,
                     };
                     match typed {
-                        Some(val) => Some(c.s.add(
-                            "IFCPROPERTYSINGLEVALUE",
-                            &[text(n), s(NONE), val, s(NONE)],
-                        )),
+                        Some(val) => Some(
+                            c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), val, s(NONE)]),
+                        ),
                         None => one(c, &mut cache, base, n, v, u),
                     }
                 })
@@ -352,7 +362,14 @@ pub(super) fn write(
 
 /// A quantity set read from a file, written back as one: the kind of each quantity follows its
 /// unit label (values are stored in metres, kilograms and seconds).
-fn quantities(c: &mut Ctx, kind: &str, id: i64, ent: u32, set: &str, props: &[(String, Value, String)]) {
+fn quantities(
+    c: &mut Ctx,
+    kind: &str,
+    id: i64,
+    ent: u32,
+    set: &str,
+    props: &[(String, Value, String)],
+) {
     let ids: Vec<u32> = props
         .iter()
         .filter_map(|(n, v, u)| {
@@ -370,8 +387,9 @@ fn quantities(c: &mut Ctx, kind: &str, id: i64, ent: u32, set: &str, props: &[(S
                 "" => "IFCQUANTITYCOUNT",
                 _ => return None,
             };
-            x.is_finite()
-                .then(|| c.s.add(class, &[text(n), s(NONE), s(NONE), real(x), s(NONE)]))
+            x.is_finite().then(|| {
+                c.s.add(class, &[text(n), s(NONE), s(NONE), real(x), s(NONE)])
+            })
         })
         .collect();
     if ids.is_empty() {
@@ -379,7 +397,12 @@ fn quantities(c: &mut Ctx, kind: &str, id: i64, ent: u32, set: &str, props: &[(S
     }
     let gk = format!("uqto-{kind}-{set}");
     let q = c.rooted("IFCELEMENTQUANTITY", &gk, id, set, &[s(NONE), list(&ids)]);
-    c.rel("IFCRELDEFINESBYPROPERTIES", &format!("{gk}-rel"), id, &[list(&[ent]), r(q)]);
+    c.rel(
+        "IFCRELDEFINESBYPROPERTIES",
+        &format!("{gk}-rel"),
+        id,
+        &[list(&[ent]), r(q)],
+    );
 }
 
 /// One `DDC_Depth` set per element with a design depth: `Depth` (1..5) and `Discipline`.
@@ -394,7 +417,12 @@ fn depth(c: &mut Ctx, model: &ddc_model::Model) -> Result<(), String> {
         let ids = [
             c.s.add(
                 "IFCPROPERTYSINGLEVALUE",
-                &[text(PROP_DEPTH), s(NONE), format!("IFCINTEGER({})", e.depth), s(NONE)],
+                &[
+                    text(PROP_DEPTH),
+                    s(NONE),
+                    format!("IFCINTEGER({})", e.depth),
+                    s(NONE),
+                ],
             ),
             c.s.add(
                 "IFCPROPERTYSINGLEVALUE",
@@ -443,8 +471,13 @@ fn pvalue(
         c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), val, s(NONE)])
     };
     match (d.spec.ptype, v) {
-        (T::Text, PVal::Text(t)) if !t.is_empty() => Some(single(c, format!("IFCLABEL({})", text(t)))),
-        (T::YesNo, PVal::Bool(b)) => Some(single(c, format!("IFCBOOLEAN({})", if *b { ".T." } else { ".F." }))),
+        (T::Text, PVal::Text(t)) if !t.is_empty() => {
+            Some(single(c, format!("IFCLABEL({})", text(t))))
+        }
+        (T::YesNo, PVal::Bool(b)) => Some(single(
+            c,
+            format!("IFCBOOLEAN({})", if *b { ".T." } else { ".F." }),
+        )),
         (T::Int, v) => {
             let i = match v {
                 PVal::Int(i) => *i,
@@ -470,7 +503,12 @@ fn pvalue(
 /// One `DDC_Parameters` set per element from the project parameter values. Type parameters
 /// take the value of the element's type; no type objects are exported, so it lands on every
 /// instance of the type. Empty values are not written.
-fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cache) -> Result<(), String> {
+fn params(
+    c: &mut Ctx,
+    model: &ddc_model::Model,
+    base: [u32; 4],
+    cache: &mut Cache,
+) -> Result<(), String> {
     let e = |e: ddc_model::Error| format!("params: {e}");
     let defs = model.params().map_err(e)?;
     let mut by: BTreeMap<(String, i64), Vec<u32>> = BTreeMap::new();
@@ -575,7 +613,10 @@ mod tests {
     #[test]
     fn door_props_attach_to_the_door_not_the_opening() {
         let mut m = wall_model(&[]);
-        let w: i64 = m.sql().query_row("SELECT id FROM wall", [], |x| x.get(0)).unwrap();
+        let w: i64 = m
+            .sql()
+            .query_row("SELECT id FROM wall", [], |x| x.get(0))
+            .unwrap();
         let d = m
             .add_opening(
                 w,
@@ -588,11 +629,19 @@ mod tests {
                 },
             )
             .unwrap();
-        m.set_prop("opening", d, "Pset_DoorCommon.FireRating", Some((Value::Text("EI30".into()), "")))
-            .unwrap();
+        m.set_prop(
+            "opening",
+            d,
+            "Pset_DoorCommon.FireRating",
+            Some((Value::Text("EI30".into()), "")),
+        )
+        .unwrap();
         let t = export_ifc(&m).unwrap();
         let id_of = |pat: &str| -> String {
-            let l = t.lines().find(|l| l.contains(pat)).unwrap_or_else(|| panic!("{pat}"));
+            let l = t
+                .lines()
+                .find(|l| l.contains(pat))
+                .unwrap_or_else(|| panic!("{pat}"));
             l.split('=').next().unwrap().to_string()
         };
         let (door, val) = (id_of("=IFCDOOR("), id_of("'FireRating'"));
@@ -706,7 +755,9 @@ mod tests {
 
     fn wall_ids(m: &Model) -> (i64, i64) {
         m.sql()
-            .query_row("SELECT id, wtype FROM wall", [], |x| Ok((x.get(0)?, x.get(1)?)))
+            .query_row("SELECT id, wtype FROM wall", [], |x| {
+                Ok((x.get(0)?, x.get(1)?))
+            })
             .unwrap()
     }
 
@@ -721,8 +772,12 @@ mod tests {
         assert!(t.contains("IFCPROPERTYSINGLEVALUE('Note',$,IFCTEXT('a b'),$)"));
         assert!(t.contains("IFCPROPERTYSINGLEVALUE('Count',$,IFCINTEGER(4),$)"));
         let p = back(&t);
-        assert!(p.iter().any(|x| x.0 == "Pset_T.Note" && x.1 == Value::Text("a b".into())));
-        assert!(p.iter().any(|x| x.0 == "Pset_T.Count" && x.1 == Value::Integer(4)));
+        assert!(p
+            .iter()
+            .any(|x| x.0 == "Pset_T.Note" && x.1 == Value::Text("a b".into())));
+        assert!(p
+            .iter()
+            .any(|x| x.0 == "Pset_T.Count" && x.1 == Value::Integer(4)));
         near(real_of(&p, "Pset_T.Len").0, 1.5);
     }
 
@@ -731,12 +786,20 @@ mod tests {
         let mut m = wall_model(&[]);
         let (w, _) = wall_ids(&m);
         let mark = m.add_param(&spec("Mark", ParamType::Text, false)).unwrap();
-        let len = m.add_param(&spec("Reach", ParamType::Length, false)).unwrap();
+        let len = m
+            .add_param(&spec("Reach", ParamType::Length, false))
+            .unwrap();
         let area = m.add_param(&spec("Face", ParamType::Area, false)).unwrap();
-        let vol = m.add_param(&spec("Fill", ParamType::Volume, false)).unwrap();
-        let ok = m.add_param(&spec("Checked", ParamType::YesNo, false)).unwrap();
+        let vol = m
+            .add_param(&spec("Fill", ParamType::Volume, false))
+            .unwrap();
+        let ok = m
+            .add_param(&spec("Checked", ParamType::YesNo, false))
+            .unwrap();
         let n = m.add_param(&spec("Qty", ParamType::Int, false)).unwrap();
-        let x = m.add_param(&spec("Factor", ParamType::Number, false)).unwrap();
+        let x = m
+            .add_param(&spec("Factor", ParamType::Number, false))
+            .unwrap();
         let empty = m.add_param(&spec("Blank", ParamType::Text, false)).unwrap();
         put(&mut m, mark, "wall", w, PVal::Text("W-01".into()));
         put(&mut m, len, "wall", w, PVal::Num(2.5));
@@ -767,7 +830,9 @@ mod tests {
         let mut m = wall_model(&[]);
         let (w, _) = wall_ids(&m);
         let mark = m.add_param(&spec("Mark", ParamType::Text, false)).unwrap();
-        let len = m.add_param(&spec("Reach", ParamType::Length, false)).unwrap();
+        let len = m
+            .add_param(&spec("Reach", ParamType::Length, false))
+            .unwrap();
         put(&mut m, mark, "wall", w, PVal::Text("W-01".into()));
         put(&mut m, len, "wall", w, PVal::Num(2.5));
         let t = export_ifc(&m).unwrap();
@@ -782,9 +847,15 @@ mod tests {
         );
         let dl = d.param_by_name("Reach").unwrap().expect("Reach parameter");
         assert_eq!(dl.spec.ptype, ParamType::Length);
-        assert_eq!(d.param_value(dl.id, "wall", dw).unwrap(), Some(PVal::Num(2.5)));
+        assert_eq!(
+            d.param_value(dl.id, "wall", dw).unwrap(),
+            Some(PVal::Num(2.5))
+        );
         let p = d.props("wall", dw).unwrap();
-        assert!(p.iter().all(|x| !x.0.starts_with("DDC_Parameters.")), "{p:?}");
+        assert!(
+            p.iter().all(|x| !x.0.starts_with("DDC_Parameters.")),
+            "{p:?}"
+        );
     }
 
     #[test]
@@ -792,17 +863,24 @@ mod tests {
         use ddc_model::{Discipline, ElemDepth};
         let mut m = wall_model(&[]);
         let (w, _) = wall_ids(&m);
-        m.set_elem_depth(&[("wall", w)], 3, Some(Discipline::Struct)).unwrap();
+        m.set_elem_depth(&[("wall", w)], 3, Some(Discipline::Struct))
+            .unwrap();
         let t = export_ifc(&m).unwrap();
         assert_eq!(t.matches("'DDC_Depth'").count(), 1);
-        assert!(t.contains("IFCPROPERTYSINGLEVALUE('Depth',$,IFCINTEGER(3),$)"), "depth");
+        assert!(
+            t.contains("IFCPROPERTYSINGLEVALUE('Depth',$,IFCINTEGER(3),$)"),
+            "depth"
+        );
         assert!(t.contains("IFCPROPERTYSINGLEVALUE('Discipline',$,IFCLABEL('struct'),$)"));
         let mut d = Model::open(":memory:").unwrap();
         import_ifc(&mut d, t.as_bytes()).unwrap();
         let (dw, _) = wall_ids(&d);
         assert_eq!(
             d.elem_depth("wall", dw).unwrap(),
-            Some(ElemDepth { depth: 3, discipline: Discipline::Struct })
+            Some(ElemDepth {
+                depth: 3,
+                discipline: Discipline::Struct
+            })
         );
         // the set is the depth, not a generic property, and leaves with the import's undo
         let p = d.props("wall", dw).unwrap();
@@ -822,7 +900,10 @@ mod tests {
     fn per_type_value_written_once() {
         let mut m = wall_model(&[]);
         let (w1, ty) = wall_ids(&m);
-        let lv: i64 = m.sql().query_row("SELECT level FROM wall", [], |x| x.get(0)).unwrap();
+        let lv: i64 = m
+            .sql()
+            .query_row("SELECT level FROM wall", [], |x| x.get(0))
+            .unwrap();
         let w2 = m
             .add_wall(&WallSpec {
                 a: (0.0, 5.0),
@@ -838,7 +919,11 @@ mod tests {
         put(&mut m, fire, "wall_type", ty, PVal::Text("EI60".into()));
         let t = export_ifc(&m).unwrap();
         let one = "IFCPROPERTYSINGLEVALUE('Fire',$,IFCLABEL('EI60'),$)";
-        assert_eq!(t.matches(one).count(), 2, "one property per wall, none extra");
+        assert_eq!(
+            t.matches(one).count(),
+            2,
+            "one property per wall, none extra"
+        );
         assert_eq!(t.matches("'DDC_Parameters'").count(), 2);
         let _ = (w1, w2);
     }
@@ -853,7 +938,11 @@ mod tests {
                 .unwrap();
             let n = st.column_count();
             let rows = st
-                .query_map([], |r| (0..n).map(|i| r.get::<_, Value>(i)).collect::<Result<Vec<_>, _>>())
+                .query_map([], |r| {
+                    (0..n)
+                        .map(|i| r.get::<_, Value>(i))
+                        .collect::<Result<Vec<_>, _>>()
+                })
                 .unwrap();
             for r in rows {
                 out.push(format!("{t}:{:?}", r.unwrap()));
@@ -863,14 +952,18 @@ mod tests {
     }
 
     fn ops(m: &Model) -> i64 {
-        m.sql().query_row("SELECT count(*) FROM op", [], |x| x.get(0)).unwrap()
+        m.sql()
+            .query_row("SELECT count(*) FROM op", [], |x| x.get(0))
+            .unwrap()
     }
 
     fn marked() -> String {
         let mut m = wall_model(&[]);
         let (w, _) = wall_ids(&m);
         let mark = m.add_param(&spec("Mark", ParamType::Text, false)).unwrap();
-        let len = m.add_param(&spec("Reach", ParamType::Length, false)).unwrap();
+        let len = m
+            .add_param(&spec("Reach", ParamType::Length, false))
+            .unwrap();
         put(&mut m, mark, "wall", w, PVal::Text("W-01".into()));
         put(&mut m, len, "wall", w, PVal::Num(2.5));
         export_ifc(&m).unwrap()
@@ -888,16 +981,25 @@ mod tests {
         import_ifc(&mut d, t.as_bytes()).unwrap();
         assert_eq!(ops(&d), n + 1, "one journal entry");
         let (dw, _) = wall_ids(&d);
-        assert_eq!(d.param_value(mark, "wall", dw).unwrap(), Some(PVal::Text("W-01".into())));
+        assert_eq!(
+            d.param_value(mark, "wall", dw).unwrap(),
+            Some(PVal::Text("W-01".into()))
+        );
         let cats = d.param_by_name("Mark").unwrap().unwrap().spec.categories;
-        assert!(cats.iter().any(|c| c == "wall") && cats.iter().any(|c| c == "door"), "{cats:?}");
+        assert!(
+            cats.iter().any(|c| c == "wall") && cats.iter().any(|c| c == "door"),
+            "{cats:?}"
+        );
         d.undo().unwrap();
         assert_eq!(ops(&d), n);
         assert_eq!(ptables(&d), before, "values and added category undone");
         // redo runs the import again
         import_ifc(&mut d, t.as_bytes()).unwrap();
         let (dw, _) = wall_ids(&d);
-        assert_eq!(d.param_value(mark, "wall", dw).unwrap(), Some(PVal::Text("W-01".into())));
+        assert_eq!(
+            d.param_value(mark, "wall", dw).unwrap(),
+            Some(PVal::Text("W-01".into()))
+        );
     }
 
     #[test]
@@ -911,7 +1013,10 @@ mod tests {
         d.undo().unwrap();
         assert_eq!(ptables(&d), before);
         assert!(d.params().unwrap().is_empty());
-        let walls: i64 = d.sql().query_row("SELECT count(*) FROM wall", [], |x| x.get(0)).unwrap();
+        let walls: i64 = d
+            .sql()
+            .query_row("SELECT count(*) FROM wall", [], |x| x.get(0))
+            .unwrap();
         assert_eq!(walls, 0);
     }
 
@@ -920,7 +1025,9 @@ mod tests {
         let mut m = wall_model(&[]);
         let (w, _) = wall_ids(&m);
         let mark = m.add_param(&spec("Mark", ParamType::Text, false)).unwrap();
-        let len = m.add_param(&spec("Reach", ParamType::Length, false)).unwrap();
+        let len = m
+            .add_param(&spec("Reach", ParamType::Length, false))
+            .unwrap();
         put(&mut m, mark, "wall", w, PVal::Text("W-01".into()));
         put(&mut m, len, "wall", w, PVal::Num(2.5));
         let mut d = Model::open(":memory:").unwrap();
@@ -947,10 +1054,16 @@ mod tests {
         let (_, mut d, _, _, _) = linked();
         let (dw, _) = wall_ids(&d);
         let diff = d.element_diff("wall", dw).unwrap();
-        assert!(diff.iter().all(|f| !f.field.starts_with(MARK_FIELD)), "{diff:?}");
+        assert!(
+            diff.iter().all(|f| !f.field.starts_with(MARK_FIELD)),
+            "{diff:?}"
+        );
         set_here(&mut d, "Mark", PVal::Text("LOCAL".into()));
         let diff = d.element_diff("wall", dw).unwrap();
-        let f = diff.iter().find(|f| f.field == MARK_FIELD).expect("local edit seen against base");
+        let f = diff
+            .iter()
+            .find(|f| f.field == MARK_FIELD)
+            .expect("local edit seen against base");
         assert_eq!(f.mine, serde_json::json!("LOCAL"));
     }
 
@@ -960,7 +1073,10 @@ mod tests {
         set_here(&mut d, "Mark", PVal::Text("LOCAL".into()));
         set_here(&mut d, "Reach", PVal::Num(9.0));
         let r = import_ifc(&mut d, export_ifc(&m).unwrap().as_bytes()).unwrap();
-        let walls: i64 = d.sql().query_row("SELECT count(*) FROM wall", [], |x| x.get(0)).unwrap();
+        let walls: i64 = d
+            .sql()
+            .query_row("SELECT count(*) FROM wall", [], |x| x.get(0))
+            .unwrap();
         assert_eq!(walls, 1, "re-import links the same wall");
         assert_eq!(val(&d, "Mark"), Some(PVal::Text("LOCAL".into())));
         assert_eq!(val(&d, "Reach"), Some(PVal::Num(9.0)));
@@ -968,7 +1084,10 @@ mod tests {
         assert!(r.kept_local >= 2, "{r:?}");
         let (dw, _) = wall_ids(&d);
         let p = d.props("wall", dw).unwrap();
-        assert!(p.iter().all(|x| !x.0.starts_with("DDC_Parameters.")), "{p:?}");
+        assert!(
+            p.iter().all(|x| !x.0.starts_with("DDC_Parameters.")),
+            "{p:?}"
+        );
     }
 
     #[test]
@@ -995,7 +1114,10 @@ mod tests {
         assert_eq!(r.conflicts, 1, "{r:?}");
         let (dw, _) = wall_ids(&d);
         let c = d.conflicts(None).unwrap();
-        let c = c.iter().find(|c| c.field == MARK_FIELD).expect("conflict listed");
+        let c = c
+            .iter()
+            .find(|c| c.field == MARK_FIELD)
+            .expect("conflict listed");
         assert_eq!((c.kind.as_str(), c.element), ("wall", dw));
         assert_eq!(c.mine, serde_json::json!("LOCAL"));
         assert_eq!(c.theirs, serde_json::json!("W-02"));
@@ -1013,8 +1135,16 @@ mod tests {
         put(&mut m, mark, "wall", w, PVal::Text("W-02".into()));
         put(&mut m, len, "wall", w, PVal::Num(4.0));
         let r = import_ifc(&mut d, export_ifc(&m).unwrap().as_bytes()).unwrap();
-        assert_eq!(val(&d, "Mark"), Some(PVal::Text("W-01".into())), "locked value kept");
-        assert_eq!(val(&d, "Reach"), Some(PVal::Num(4.0)), "the rest of the file is taken");
+        assert_eq!(
+            val(&d, "Mark"),
+            Some(PVal::Text("W-01".into())),
+            "locked value kept"
+        );
+        assert_eq!(
+            val(&d, "Reach"),
+            Some(PVal::Num(4.0)),
+            "the rest of the file is taken"
+        );
         assert_eq!(r.conflicts, 0, "{r:?}");
         assert_eq!(r.locked, vec![("wall".to_string(), dw, "Mark".to_string())]);
         assert!(d.param_locked("wall", dw, "Mark").unwrap());
@@ -1036,12 +1166,20 @@ mod tests {
         let r = import_ifc(&mut d, export_ifc(&m).unwrap().as_bytes()).unwrap();
         assert_eq!(ops(&d), n + 1, "one journal entry");
         assert_eq!(val(&d, "Mark"), Some(PVal::Text("W-02".into())), "taken");
-        assert_eq!(val(&d, "Reach"), Some(PVal::Num(9.0)), "conflict keeps local");
+        assert_eq!(
+            val(&d, "Reach"),
+            Some(PVal::Num(9.0)),
+            "conflict keeps local"
+        );
         assert_eq!(r.conflicts, 1);
         d.undo().unwrap();
         assert_eq!(ops(&d), n);
         assert_eq!(ptables(&d), before, "values back with their rowids");
-        assert_eq!(d.conflicts(None).unwrap().len(), conflicts, "conflict undone");
+        assert_eq!(
+            d.conflicts(None).unwrap().len(),
+            conflicts,
+            "conflict undone"
+        );
         assert_eq!(val(&d, "Mark"), Some(PVal::Text("W-01".into())));
         // base undone too: the same re-import decides the same way again
         let r = import_ifc(&mut d, export_ifc(&m).unwrap().as_bytes()).unwrap();
@@ -1062,7 +1200,10 @@ mod tests {
         put(&mut m, g, "wall", w, PVal::Num(1500.0));
         put(&mut m, r, "wall", w, PVal::Num(2.0));
         let t = export_ifc(&m).unwrap();
-        assert!(t.contains("IFCPROPERTYSINGLEVALUE('Ratio',$,IFCLENGTHMEASURE(2.),$)"), "measure written");
+        assert!(
+            t.contains("IFCPROPERTYSINGLEVALUE('Ratio',$,IFCLENGTHMEASURE(2.),$)"),
+            "measure written"
+        );
         let mut d = Model::open(":memory:").unwrap();
         let dg = d.add_param(&gap).unwrap();
         let dr = d.add_param(&ratio).unwrap();
@@ -1077,6 +1218,9 @@ mod tests {
         near(num(dg), 1500.0);
         near(num(dr), 2.0);
         let p = d.props("wall", dw).unwrap();
-        assert!(p.iter().all(|x| !x.0.starts_with("DDC_Parameters.")), "{p:?}");
+        assert!(
+            p.iter().all(|x| !x.0.starts_with("DDC_Parameters.")),
+            "{p:?}"
+        );
     }
 }

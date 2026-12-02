@@ -187,10 +187,16 @@ fn widget_literals(src: &str) -> Vec<(usize, String)> {
 fn enclosing_fn(src: &str, line: usize) -> String {
     for l in src.lines().take(line).collect::<Vec<_>>().iter().rev() {
         let t = l.trim_start();
-        let t = t.strip_prefix("pub(crate) ").or_else(|| t.strip_prefix("pub(super) ")).unwrap_or(t);
+        let t = t
+            .strip_prefix("pub(crate) ")
+            .or_else(|| t.strip_prefix("pub(super) "))
+            .unwrap_or(t);
         let t = t.strip_prefix("pub ").unwrap_or(t);
         if let Some(r) = t.strip_prefix("fn ") {
-            return r.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+            return r
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                .collect();
         }
     }
     String::new()
@@ -206,8 +212,16 @@ fn en_and_ru_catalogs_have_identical_keys() {
     use ddc_ui::i18n::{Catalog, Lang};
     let c = Catalog::new(Lang::En);
     let (en, ru) = (c.table(Lang::En), c.table(Lang::Ru));
-    let only_en: Vec<_> = en.keys().filter(|k| !ru.contains_key(*k)).take(10).collect();
-    let only_ru: Vec<_> = ru.keys().filter(|k| !en.contains_key(*k)).take(10).collect();
+    let only_en: Vec<_> = en
+        .keys()
+        .filter(|k| !ru.contains_key(*k))
+        .take(10)
+        .collect();
+    let only_ru: Vec<_> = ru
+        .keys()
+        .filter(|k| !en.contains_key(*k))
+        .take(10)
+        .collect();
     assert!(only_en.is_empty(), "keys missing in ru: {only_en:?}");
     assert!(only_ru.is_empty(), "keys missing in en: {only_ru:?}");
 }
@@ -228,8 +242,16 @@ fn qa12_values_are_filled_and_share_placeholders() {
     }
     let c = Catalog::new(Lang::En);
     let mut n = 0;
-    for (k, en) in c.table(Lang::En).iter().filter(|(k, _)| k.starts_with("type_dialog.")) {
-        let ru = c.table(Lang::Ru).get(k).and_then(|v| v.as_str()).unwrap_or("");
+    for (k, en) in c
+        .table(Lang::En)
+        .iter()
+        .filter(|(k, _)| k.starts_with("type_dialog."))
+    {
+        let ru = c
+            .table(Lang::Ru)
+            .get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
         let en = en.as_str().unwrap_or("");
         assert!(!en.is_empty() && !ru.is_empty(), "{k}: empty text");
         assert_eq!(holes(en), holes(ru), "{k}: placeholders differ");
@@ -254,7 +276,11 @@ fn every_literal_key_used_in_code_exists() {
             }
         }
     }
-    assert!(missing.is_empty(), "keys not in the catalog:\n{}", missing.join("\n"));
+    assert!(
+        missing.is_empty(),
+        "keys not in the catalog:\n{}",
+        missing.join("\n")
+    );
 }
 
 #[test]
@@ -286,7 +312,11 @@ fn shell_has_no_hardcoded_chrome_text() {
             }
         }
     }
-    assert!(bad.is_empty(), "text outside the catalog:\n{}", bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "text outside the catalog:\n{}",
+        bad.join("\n")
+    );
 }
 
 #[test]
@@ -325,8 +355,18 @@ fn names_are_quoted_typographically() {
 fn job_stage_labels_are_plain() {
     use ddc_ui::i18n::{Catalog, Lang};
     let c = Catalog::new(Lang::En);
-    for k in ["job.stage.plan", "job.stage.commit", "job.stage.meshes", "job.stage.bridge"] {
-        let v = c.table(Lang::En).get(k).and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
+    for k in [
+        "job.stage.plan",
+        "job.stage.commit",
+        "job.stage.meshes",
+        "job.stage.bridge",
+    ] {
+        let v = c
+            .table(Lang::En)
+            .get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_lowercase();
         for w in ["module", "instance", "detail", "parsing"] {
             assert!(!v.contains(w), "{k}: jargon {w:?} in {v:?}");
         }
@@ -337,14 +377,25 @@ fn job_stage_labels_are_plain() {
 fn xlw_uses_one_term_for_workbook() {
     use ddc_ui::i18n::{Catalog, Lang};
     let c = Catalog::new(Lang::En);
-    for (k, v) in c.table(Lang::En).iter().filter(|(k, _)| k.starts_with("xlw.")) {
+    for (k, v) in c
+        .table(Lang::En)
+        .iter()
+        .filter(|(k, _)| k.starts_with("xlw."))
+    {
         let v = v.as_str().unwrap_or("").to_lowercase();
         // `{book}` is a placeholder name, not wording
-        let loose = v.replace("workbook", "").replace("notebook", "").replace("{book}", "");
+        let loose = v
+            .replace("workbook", "")
+            .replace("notebook", "")
+            .replace("{book}", "");
         assert!(!loose.contains("book"), "{k}: use workbook, got {v:?}");
         assert!(!v.contains(" - "), "{k}: use an em dash: {v:?}");
     }
-    for (k, v) in c.table(Lang::Ru).iter().filter(|(k, _)| k.starts_with("xlw.")) {
+    for (k, v) in c
+        .table(Lang::Ru)
+        .iter()
+        .filter(|(k, _)| k.starts_with("xlw."))
+    {
         let v = v.as_str().unwrap_or("");
         assert!(!v.contains(" - "), "{k}: use an em dash: {v:?}");
     }
@@ -355,13 +406,21 @@ fn xlw_status_lines_start_upper() {
     use ddc_ui::i18n::{Catalog, Lang};
     let c = Catalog::new(Lang::En);
     for k in [
-        "xlw.saved", "xlw.not_saved", "xlw.workbook_not_read", "xlw.workbook_updated",
-        "xlw.the_model_changed_after_the_previe", "xlw.book_changed_reread",
-        "xlw.new_rows_got_their_id", "xlw.workbook_import_failed",
+        "xlw.saved",
+        "xlw.not_saved",
+        "xlw.workbook_not_read",
+        "xlw.workbook_updated",
+        "xlw.the_model_changed_after_the_previe",
+        "xlw.book_changed_reread",
+        "xlw.new_rows_got_their_id",
+        "xlw.workbook_import_failed",
     ] {
         for lang in [Lang::En, Lang::Ru] {
             let v = c.table(lang).get(k).and_then(|v| v.as_str()).unwrap_or("");
-            assert!(v.chars().next().is_some_and(char::is_uppercase), "{lang:?} {k}: {v:?}");
+            assert!(
+                v.chars().next().is_some_and(char::is_uppercase),
+                "{lang:?} {k}: {v:?}"
+            );
         }
     }
 }

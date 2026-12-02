@@ -148,7 +148,11 @@ pub fn pick_by_look(views: &[(i64, ddc_model::SectionSpec)], want: V2) -> Option
         .filter_map(|(id, s)| {
             let d = look(s);
             let dot = d.x * want.x + d.y * want.y;
-            let bonus = if s.kind == ViewKind::Elevation { 1.0 } else { 0.0 };
+            let bonus = if s.kind == ViewKind::Elevation {
+                1.0
+            } else {
+                0.0
+            };
             (dot > 0.7).then_some((*id, dot + bonus))
         })
         .max_by(|a, b| a.1.total_cmp(&b.1))
@@ -282,7 +286,11 @@ impl Panes {
 
     /// A shown pane is a 3D view.
     pub fn shows_3d(&self) -> bool {
-        self.on && self.shown().iter().any(|&i| matches!(self.panes[i].src, Src::D3(_)))
+        self.on
+            && self
+                .shown()
+                .iter()
+                .any(|&i| matches!(self.panes[i].src, Src::D3(_)))
     }
 
     pub fn active_src(&self) -> Src {
@@ -309,12 +317,17 @@ impl Panes {
     /// Pane `i` draws the live, editable plan: it shows the editor's level and is that level's
     /// plan pane. Every other plan pane draws read-only.
     pub fn draws_live_plan(&self, i: usize, ed_level: i64) -> bool {
-        self.panes.get(i).is_some_and(|p| p.src == Src::Plan(ed_level)) && self.plan_pane(ed_level) == Some(i)
+        self.panes
+            .get(i)
+            .is_some_and(|p| p.src == Src::Plan(ed_level))
+            && self.plan_pane(ed_level) == Some(i)
     }
 
     /// 3D view `k` was opened.
     pub fn cam_exists(&self, k: usize) -> bool {
-        k == self.main || self.cams.get(k).is_some_and(|c| c.is_some()) || self.panes.iter().any(|p| p.src == Src::D3(k))
+        k == self.main
+            || self.cams.get(k).is_some_and(|c| c.is_some())
+            || self.panes.iter().any(|p| p.src == Src::D3(k))
     }
 
     /// The number a new 3D view gets, while there is room for one.
@@ -328,7 +341,9 @@ impl Panes {
         if k == self.main || k >= CAMS {
             return;
         }
-        let mut v = self.cams[k].take().unwrap_or_else(|| Box::new(view.twin(k as u32)));
+        let mut v = self.cams[k]
+            .take()
+            .unwrap_or_else(|| Box::new(view.twin(k as u32)));
         std::mem::swap(&mut *v, view);
         std::mem::swap(&mut v.e3, &mut view.e3);
         self.cams[self.main] = Some(v);
@@ -345,13 +360,19 @@ impl Panes {
 
     /// Parked 3D view `k` (made from `main` the first time), to draw read-only.
     fn cam(&mut self, k: usize, main: &Viewport) -> Box<Viewport> {
-        let mut v = self.cams[k].take().unwrap_or_else(|| Box::new(main.twin(k as u32)));
+        let mut v = self.cams[k]
+            .take()
+            .unwrap_or_else(|| Box::new(main.twin(k as u32)));
         v.share_from(main);
         v
     }
 
     /// The camera of 3D view `k`.
-    pub fn camera_of<'a>(&'a self, main: &'a Viewport, k: usize) -> Option<&'a ddc_render::OrbitCamera> {
+    pub fn camera_of<'a>(
+        &'a self,
+        main: &'a Viewport,
+        k: usize,
+    ) -> Option<&'a ddc_render::OrbitCamera> {
         if k == self.main {
             return Some(&main.camera);
         }
@@ -360,7 +381,12 @@ impl Panes {
 
     /// Makes the active pane's level the editor's (the live plan moves to that pane, the plan
     /// it leaves keeps its place read-only) and its 3D view the main one.
-    pub fn activate(&mut self, ed: &mut Editor, plan: &mut crate::plan_view::PlanView, view: &mut Viewport) {
+    pub fn activate(
+        &mut self,
+        ed: &mut Editor,
+        plan: &mut crate::plan_view::PlanView,
+        view: &mut Viewport,
+    ) {
         match self.active_src() {
             Src::Plan(l) if l != ed.level && ed.levels().iter().any(|x| x.0 == l) => {
                 let old = ed.level;
@@ -392,8 +418,14 @@ impl Panes {
 
     /// Plan, front elevation, side elevation, 3D; every pane starts with `style`.
     pub fn seed(&mut self, ed: &Editor, style: VisualStyle) {
-        let pick = |w: (f64, f64)| pick_by_look(&ed.views, v2(w.0, w.1)).map_or(Src::Empty, Src::View);
-        let srcs = [Src::Plan(ed.level), pick(FRONT_LOOK), pick(SIDE_LOOK), Src::D3(self.main)];
+        let pick =
+            |w: (f64, f64)| pick_by_look(&ed.views, v2(w.0, w.1)).map_or(Src::Empty, Src::View);
+        let srcs = [
+            Src::Plan(ed.level),
+            pick(FRONT_LOOK),
+            pick(SIDE_LOOK),
+            Src::D3(self.main),
+        ];
         for (p, s) in self.panes.iter_mut().zip(srcs) {
             *p = Pane::of(s, style);
         }
@@ -410,7 +442,10 @@ impl Panes {
     pub fn check(&mut self, ed: &Editor) {
         let levels: Vec<i64> = ed.levels().iter().map(|l| l.0).collect();
         let moved = self.level.filter(|l| *l != ed.level);
-        let follow = moved.and_then(|old| self.plan_pane(old).or_else(|| self.panes.iter().position(|p| p.src == Src::Plan(old))));
+        let follow = moved.and_then(|old| {
+            self.plan_pane(old)
+                .or_else(|| self.panes.iter().position(|p| p.src == Src::Plan(old)))
+        });
         if let Some(i) = follow {
             self.panes[i].src = Src::Plan(ed.level);
         }
@@ -450,10 +485,17 @@ impl Panes {
     /// into the active pane.
     pub fn focus(&mut self, src: Src) {
         let shown = self.shown();
-        let hit = shown.iter().copied().find(|&i| self.panes[i].src == src).or_else(|| {
-            let any_3d = src == Src::D3(self.main);
-            shown.iter().copied().find(|&i| any_3d && matches!(self.panes[i].src, Src::D3(_)))
-        });
+        let hit = shown
+            .iter()
+            .copied()
+            .find(|&i| self.panes[i].src == src)
+            .or_else(|| {
+                let any_3d = src == Src::D3(self.main);
+                shown
+                    .iter()
+                    .copied()
+                    .find(|&i| any_3d && matches!(self.panes[i].src, Src::D3(_)))
+            });
         match hit {
             Some(i) => self.active = i,
             None => self.set_src(self.active, src),
@@ -562,7 +604,12 @@ fn sources(ed: &Editor, panes: &Panes) -> Vec<Src> {
 pub fn src_label(ed: &Editor, panes: &Panes, cat: &Catalog, s: Src) -> String {
     match s {
         Src::Plan(l) => {
-            let name = ed.levels().into_iter().find(|x| x.0 == l).map(|x| x.1).unwrap_or_default();
+            let name = ed
+                .levels()
+                .into_iter()
+                .find(|x| x.0 == l)
+                .map(|x| x.1)
+                .unwrap_or_default();
             cat.tf("view_cube.src.plan", &[("level", &name)])
         }
         Src::D3(k) if !panes.cam_exists(k) => cat.t("view_cube.src.d3new"),
@@ -629,10 +676,21 @@ pub fn show(ui: &mut egui::Ui, area: Rect, cx: &mut Cx<'_>) -> Out {
     out
 }
 
-fn header(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, head: Rect, many: bool, cx: &mut Cx<'_>) {
+fn header(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    i: usize,
+    head: Rect,
+    many: bool,
+    cx: &mut Cx<'_>,
+) {
     let p = ui.painter_at(head);
     p.rect_filled(head, 0.0, cx.t.panel);
-    p.hline(head.x_range(), head.bottom() - 0.5, egui::Stroke::new(1.0, cx.t.border));
+    p.hline(
+        head.x_range(),
+        head.bottom() - 0.5,
+        egui::Stroke::new(1.0, cx.t.border),
+    );
     let bg = ui.interact(head, ui.id().with(("view4.head", i)), egui::Sense::click());
     if bg.double_clicked() {
         cx.panes.active = i;
@@ -742,7 +800,13 @@ fn menu(ui: &mut egui::Ui, th: &ddc_ui::Theme, cx: &Cx<'_>, i: usize) -> Option<
             row(ui, &label, pane.detail.is_none(), true, Pick::Detail(None));
             for d in DetailLevel::ALL {
                 let label = cx.cat.t(&format!("view_gfx.detail.{}", d.key()));
-                row(ui, &label, pane.detail == Some(d), true, Pick::Detail(Some(d)));
+                row(
+                    ui,
+                    &label,
+                    pane.detail == Some(d),
+                    true,
+                    Pick::Detail(Some(d)),
+                );
             }
         }
         Src::Plan(_) | Src::Empty => {
@@ -763,7 +827,14 @@ fn menu(ui: &mut egui::Ui, th: &ddc_ui::Theme, cx: &Cx<'_>, i: usize) -> Option<
     pick
 }
 
-fn pane_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, body: Rect, cx: &mut Cx<'_>, out: &mut Out) {
+fn pane_body(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    i: usize,
+    body: Rect,
+    cx: &mut Cx<'_>,
+    out: &mut Out,
+) {
     let active = cx.panes.active == i;
     match cx.panes.panes[i].src {
         Src::Plan(_) if cx.panes.draws_live_plan(i, cx.ed.level) => {
@@ -778,7 +849,14 @@ fn pane_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, body: Rect, cx: &m
         Src::Plan(l) => {
             let sv = &mut cx.panes.sviews[i];
             sv.set_plan(Some(l));
-            sv.show(ui, cx.ed, crate::section_view::PLAN_ID, cx.t, &cx.plan.b.vis, &mut cx.plan.b.ms);
+            sv.show(
+                ui,
+                cx.ed,
+                crate::section_view::PLAN_ID,
+                cx.t,
+                &cx.plan.b.vis,
+                &mut cx.plan.b.ms,
+            );
             if let Some(crate::section_hud::SvAct::Close) = sv.act.take() {
                 cx.panes.panes[i].src = Src::Empty;
             }
@@ -793,7 +871,11 @@ fn pane_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, body: Rect, cx: &m
             let level = cx.ed.level;
             let vp = &*cx.view;
             crate::ai::ui::point_marks::overlay(ui, true, level, body, &|a| {
-                vp.screen_of(ddc_render::glam::Vec3::new(a[0] as f32, a[1] as f32, a[2] as f32))
+                vp.screen_of(ddc_render::glam::Vec3::new(
+                    a[0] as f32,
+                    a[1] as f32,
+                    a[2] as f32,
+                ))
             });
         }
         Src::D3(k) => {
@@ -820,7 +902,9 @@ fn pane_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, body: Rect, cx: &m
             sv.show(ui, cx.ed, id, cx.t, &cx.plan.b.vis, &mut cx.plan.b.ms);
             cx.plan.b.vis.gfx = base;
             match sv.act.take() {
-                Some(crate::section_hud::SvAct::ShowOnPlan) => cx.panes.focus(Src::Plan(cx.ed.level)),
+                Some(crate::section_hud::SvAct::ShowOnPlan) => {
+                    cx.panes.focus(Src::Plan(cx.ed.level))
+                }
                 Some(crate::section_hud::SvAct::Close) => cx.panes.panes[i].src = Src::Empty,
                 None => {}
             }

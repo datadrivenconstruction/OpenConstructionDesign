@@ -20,7 +20,11 @@ const PLATE_T: f64 = 0.01;
 pub fn sizes(r: &DetailRules, stair: bool) -> (f64, f64, f64, f64, f64, f64) {
     let baluster = 0.02;
     (
-        if stair { r.handrail_height } else { r.guard_height },
+        if stair {
+            r.handrail_height
+        } else {
+            r.guard_height
+        },
         r.post_spacing,
         r.baluster_gap + baluster,
         0.05,
@@ -48,22 +52,43 @@ pub fn build(rl: &Railing, lod: Lod) -> Detail {
         let sec = if lod == Lod::Coarse {
             chamfered(-post / 2.0, -post / 2.0, post / 2.0, post / 2.0, 0.0)
         } else {
-            chamfered(-post / 2.0, -post / 2.0, post / 2.0, post / 2.0, post * 0.12)
+            chamfered(
+                -post / 2.0,
+                -post / 2.0,
+                post / 2.0,
+                post / 2.0,
+                post * 0.12,
+            )
         };
         prism(m, &sec, *p, X, Y, Z * (top - rd / 2.0));
         if lod == Lod::Fine {
             let h = PLATE / 2.0;
-            block(m, v3(p.x - h, p.y - h, p.z), v3(p.x + h, p.y + h, p.z + PLATE_T));
+            block(
+                m,
+                v3(p.x - h, p.y - h, p.z),
+                v3(p.x + h, p.y + h, p.z + PLATE_T),
+            );
         }
     }
     if lod == Lod::Coarse {
         return d;
     }
     let br: Vec<V3> = rl.path.iter().map(|p| up(*p, BOTTOM_RAIL)).collect();
-    tube(m, &br, (rl.baluster * 0.8).max(0.008), round_sides(lod, true));
+    tube(
+        m,
+        &br,
+        (rl.baluster * 0.8).max(0.008),
+        round_sides(lod, true),
+    );
     let n = round_sides(lod, true);
     for b in &l.balusters {
-        rod(m, up(*b, BOTTOM_RAIL), up(*b, top - rd / 2.0), rl.baluster / 2.0, n);
+        rod(
+            m,
+            up(*b, BOTTOM_RAIL),
+            up(*b, top - rd / 2.0),
+            rl.baluster / 2.0,
+            n,
+        );
     }
     d
 }

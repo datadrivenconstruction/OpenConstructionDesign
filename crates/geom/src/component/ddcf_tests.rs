@@ -36,7 +36,10 @@ fn ddcf_header_is_read() {
     };
     assert_eq!(f.meta.version, Some(v));
     assert_eq!(v.to_string(), "1.2.0");
-    assert_eq!(f.meta.uid.as_deref(), Some("0123456789abcdef0123456789abcdef"));
+    assert_eq!(
+        f.meta.uid.as_deref(),
+        Some("0123456789abcdef0123456789abcdef")
+    );
     assert_eq!(f.ext.children.len(), 1);
     // an explicit `ddcf 1` is the old format
     assert_eq!(Family::parse("ddcf 1\nfamily A\n").unwrap().meta.format, 1);
@@ -84,7 +87,10 @@ fn ddcf_upgrade_v1_to_v2() {
     assert_ne!(other.lines().nth(4), up.lines().nth(4));
     // an old `ddcf 1` line is replaced
     let up1 = upgrade("ddcf 1\nfamily A\n").unwrap();
-    assert!(up1.starts_with("ddcf 2\nfamily A\nversion 1.0.0\nuid "), "{up1}");
+    assert!(
+        up1.starts_with("ddcf 2\nfamily A\nversion 1.0.0\nuid "),
+        "{up1}"
+    );
 }
 
 fn err(t: &str) -> (usize, usize, String) {
@@ -139,7 +145,11 @@ fn edit(body: &mut Vec<String>, op: u8, a: u32, b: u32) {
         // blank or comment line
         1 => {
             let at = a as usize % (n + 1);
-            let line = if b % 2 == 0 { String::new() } else { format!("# note {b}") };
+            let line = if b % 2 == 0 {
+                String::new()
+            } else {
+                format!("# note {b}")
+            };
             body.insert(at, line);
         }
         // trailing comment
@@ -230,24 +240,37 @@ fn parser_heads() -> Vec<String> {
 #[test]
 fn parser_heads_match_the_parser() {
     for h in super::HEADS {
-        let e = Family::parse(&format!("family A\n{h} x\n")).err().map(|e| e.to_string());
-        assert!(!e.is_some_and(|m| m.contains("unknown statement")), "'{h}' is gated out");
+        let e = Family::parse(&format!("family A\n{h} x\n"))
+            .err()
+            .map(|e| e.to_string());
+        assert!(
+            !e.is_some_and(|m| m.contains("unknown statement")),
+            "'{h}' is gated out"
+        );
     }
     for h in super::SOLID_HEADS {
         assert!(super::HEADS.contains(h), "{h}");
     }
-    let e = Family::parse("family A\nfrobnicate 1\n").unwrap_err().to_string();
+    let e = Family::parse("family A\nfrobnicate 1\n")
+        .unwrap_err()
+        .to_string();
     assert!(e.contains("unknown statement"), "{e}");
 }
 
 #[test]
 fn ddcf_every_operator_has_a_rank() {
     let heads = parser_heads();
-    for h in ["family", "param", "extrude", "plant", "limit", "status", "uid", "refline"] {
+    for h in [
+        "family", "param", "extrude", "plant", "limit", "status", "uid", "refline",
+    ] {
         assert!(heads.iter().any(|x| x == h), "{h} not found in {heads:?}");
     }
     for h in &heads {
-        assert_ne!(ddcf::rank(h), ddcf::UNRANKED, "'{h}' has no canonical section");
+        assert_ne!(
+            ddcf::rank(h),
+            ddcf::UNRANKED,
+            "'{h}' has no canonical section"
+        );
     }
     assert_eq!(ddcf::rank("no-such-statement"), ddcf::UNRANKED);
 }
@@ -262,7 +285,10 @@ fn provenance_covers_operators() {
         .find(|l| l.starts_with('|') && l.contains("ddcf 2"))
         .expect("a provenance row for the ddcf 2 format");
     for h in parser_heads() {
-        assert!(row.contains(&format!("`{h}`")), "'{h}' missing from the ddcf 2 provenance row");
+        assert!(
+            row.contains(&format!("`{h}`")),
+            "'{h}' missing from the ddcf 2 provenance row"
+        );
     }
 }
 
@@ -280,12 +306,23 @@ fn geom_does_not_depend_on_model() {
         let toml = std::fs::read_to_string(dir.join("Cargo.toml")).expect("Cargo.toml");
         for line in toml.lines() {
             let l = line.split('#').next().unwrap_or("");
-            for bad in ["ddc-model", "ddc_model", "ddc-app", "ddc_app", "ddc-ai", "ddc_ai"] {
+            for bad in [
+                "ddc-model",
+                "ddc_model",
+                "ddc-app",
+                "ddc_app",
+                "ddc-ai",
+                "ddc_ai",
+            ] {
                 assert!(!l.contains(bad), "{}: {line}", dir.display());
             }
             if let Some((_, p)) = l.split_once("path = \"") {
                 let p = p.split('"').next().unwrap_or("");
-                assert!(!p.ends_with("model") && !p.ends_with("app"), "{}: {line}", dir.display());
+                assert!(
+                    !p.ends_with("model") && !p.ends_with("app"),
+                    "{}: {line}",
+                    dir.display()
+                );
                 todo.push(dir.join(p));
             }
         }
@@ -295,7 +332,8 @@ fn geom_does_not_depend_on_model() {
 
 fn eval_all(t: &str) -> Vec<String> {
     let f = Family::parse(t).unwrap();
-    let mut vals: Vec<Vec<(String, super::Value)>> = f.types.iter().map(|t| t.values.clone()).collect();
+    let mut vals: Vec<Vec<(String, super::Value)>> =
+        f.types.iter().map(|t| t.values.clone()).collect();
     vals.push(vec![]);
     let mut out = vec![];
     for v in &vals {
@@ -311,7 +349,8 @@ fn eval_all(t: &str) -> Vec<String> {
 /// bytes at every level of detail, for every type.
 #[test]
 fn eval_is_pure_same_text_same_bytes() {
-    let extra = "family K\nparam R length type 100mm\nparam H length type 50mm\nparam T length type 5mm\n\
+    let extra =
+        "family K\nparam R length type 100mm\nparam H length type 50mm\nparam T length type 5mm\n\
                  revolve Bowl poly(0,0, R,0, R,H, R-T,H, R-T,T, 0,T) axis(0, 0)\n\
                  sweep Rail rect(-10mm, -10mm, 10mm, 10mm) path(0m,0m,0m, 1m,0m,0m, 1m,1m,0m)\n\
                  blend Cone circle(0m, 0m, 200mm) circle(0m, 0m, 100mm) z(0m, 300mm)\n";
@@ -330,7 +369,11 @@ fn eval_is_pure_same_text_same_bytes() {
             let r = f.resolve(&[], &[]).unwrap();
             keep.push(format!("{:?}", f.build(&r, super::Lod::Fine).unwrap()));
         }
-        assert_eq!(eval_all(text), alone[i], "text {i} differs after unrelated evaluations");
+        assert_eq!(
+            eval_all(text),
+            alone[i],
+            "text {i} differs after unrelated evaluations"
+        );
     }
     assert!(!keep.is_empty());
     for text in [golden(), extra.to_string()] {
@@ -366,7 +409,10 @@ fn one_evaluator_per_kind() {
     // independent of indentation and line breaks
     let mut variants: Vec<String> = vec![];
     let (mut depth, mut word, mut in_comment) = (0i32, String::new(), false);
-    for c in body["pub enum Shape {".len()..].chars().chain(std::iter::once('\n')) {
+    for c in body["pub enum Shape {".len()..]
+        .chars()
+        .chain(std::iter::once('\n'))
+    {
         if in_comment {
             in_comment = c != '\n';
             continue;
@@ -401,7 +447,9 @@ fn one_evaluator_per_kind() {
         let pat = format!("Shape::{v}");
         let n = shape_fn
             .match_indices(&pat)
-            .filter(|(i, _)| !shape_fn[i + pat.len()..].starts_with(|c: char| c.is_ascii_alphanumeric()))
+            .filter(|(i, _)| {
+                !shape_fn[i + pat.len()..].starts_with(|c: char| c.is_ascii_alphanumeric())
+            })
             .count();
         assert_eq!(n, 1, "Shape::{v} has {n} evaluator arms in build::shape");
     }
@@ -410,7 +458,10 @@ fn one_evaluator_per_kind() {
 #[test]
 fn ddcf_replace_uid_top_level_only() {
     let g = golden();
-    let nested = g.replace("begin\nfamily Foot\n", "begin\nddcf 2\nfamily Foot\nuid aaaaaaaa\n");
+    let nested = g.replace(
+        "begin\nfamily Foot\n",
+        "begin\nddcf 2\nfamily Foot\nuid aaaaaaaa\n",
+    );
     assert_ne!(nested, g);
     let out = ddcf::replace_uid(&nested, "bbbbbbbbbbbbbbbb").unwrap();
     let f = check(&out).unwrap();

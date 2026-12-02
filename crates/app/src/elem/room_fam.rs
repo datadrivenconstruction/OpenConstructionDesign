@@ -54,7 +54,10 @@ fn room_number(m: &Model, id: i64) -> String {
 }
 
 fn leave(m: &Model, id: i64) -> Error {
-    Error::Invalid(crate::tr("room.err.point_leave", &[("n", &room_number(m, id))]))
+    Error::Invalid(crate::tr(
+        "room.err.point_leave",
+        &[("n", &room_number(m, id))],
+    ))
 }
 
 fn taken(m: &Model, id: i64, other: &str) -> Error {
@@ -81,7 +84,10 @@ fn check_point(m: &Model, id: i64, from: V2, to: V2) -> Result<(), Error> {
         .query_map([level, id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<Result<_, _>>()?;
     for (n, x, y) in others {
-        if regions.iter().any(|r| r.contains(to) && r.contains(v2(x, y))) {
+        if regions
+            .iter()
+            .any(|r| r.contains(to) && r.contains(v2(x, y)))
+        {
             return Err(taken(m, id, &n));
         }
     }
@@ -218,11 +224,7 @@ impl RfChange {
 }
 
 /// Absolute height of a plan grip for its 3D copy.
-pub fn plan_z(
-    m: &Model,
-    g: &Grip,
-    elev: &dyn Fn(i64) -> Result<f64, Error>,
-) -> Result<f64, Error> {
+pub fn plan_z(m: &Model, g: &Grip, elev: &dyn Fn(i64) -> Result<f64, Error>) -> Result<f64, Error> {
     match g.kind {
         Kind::Room => elev(level_of(m, "room", g.id)?),
         Kind::RoomSep => elev(level_of(m, "room_sep", g.id)?),
@@ -378,12 +380,20 @@ mod tests {
         let id = fx.ids["room"];
         let m = &mut fx.ed.model;
         let before = number(m, id);
-        let copy = m.copy_elements(&[Target::Room(id)], &[(0.5, 0.25)]).unwrap();
-        let Target::Room(c) = copy[0] else { panic!("not a room") };
+        let copy = m
+            .copy_elements(&[Target::Room(id)], &[(0.5, 0.25)])
+            .unwrap();
+        let Target::Room(c) = copy[0] else {
+            panic!("not a room")
+        };
         assert_eq!(number(m, id), before, "the original keeps its number");
         assert_ne!(number(m, c), before);
         let made = m
-            .array_linear(&[Target::Room(id)], 3, ddc_model::Spacing::Step((0.5, 0.25)))
+            .array_linear(
+                &[Target::Room(id)],
+                3,
+                ddc_model::Spacing::Step((0.5, 0.25)),
+            )
             .unwrap();
         let mut all: Vec<String> = made
             .iter()
@@ -518,10 +528,16 @@ mod tests {
             assert_ne!(en, ru, "{key} is translated");
             assert_ne!(en, key, "{key} exists");
         }
-        assert!(cat.t_in(Lang::Ru, "room.err.point_taken").contains("{other}"));
+        assert!(cat
+            .t_in(Lang::Ru, "room.err.point_taken")
+            .contains("{other}"));
         let num = room_number(m, id);
-        let leave_msg = crate::grips::apply(m, &g, v2(-50.0, -50.0)).unwrap_err().to_string();
-        let taken_msg = crate::grips::apply(m, &g, v2(22.0, 1.0)).unwrap_err().to_string();
+        let leave_msg = crate::grips::apply(m, &g, v2(-50.0, -50.0))
+            .unwrap_err()
+            .to_string();
+        let taken_msg = crate::grips::apply(m, &g, v2(22.0, 1.0))
+            .unwrap_err()
+            .to_string();
         for msg in [&leave_msg, &taken_msg] {
             assert!(!msg.contains('{') && !msg.contains("room.err"), "{msg}");
             assert!(msg.contains(&num), "{msg}");
@@ -588,15 +604,25 @@ mod tests {
         let mut fx = fixture();
         let id = fx.ids["room"];
         let level = fx.ed.level;
-        fx.ed.model.tag_element(level, TagHost::Room(id), false).unwrap();
+        fx.ed
+            .model
+            .tag_element(level, TagHost::Room(id), false)
+            .unwrap();
         assert_eq!(fx.ed.model.tags(level).unwrap().len(), 1);
         fx.ed.reload().unwrap();
         fx.ed.selection = vec![Sel::Room(id)];
         fx.ed.delete_selection();
         assert!(fx.ed.model.room_outline(id).is_err(), "the room is gone");
-        assert!(fx.ed.model.tags(level).unwrap().is_empty(), "its tag went with it");
+        assert!(
+            fx.ed.model.tags(level).unwrap().is_empty(),
+            "its tag went with it"
+        );
         fx.ed.undo();
         assert!(fx.ed.model.room_outline(id).is_ok());
-        assert_eq!(fx.ed.model.tags(level).unwrap().len(), 1, "one undo restores both");
+        assert_eq!(
+            fx.ed.model.tags(level).unwrap().len(),
+            1,
+            "one undo restores both"
+        );
     }
 }

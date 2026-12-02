@@ -17,10 +17,22 @@ const UI_ONLY: &[(&str, &str)] = &[
     ("view", "changes the view or the display, not the model"),
     ("nav", "moves around the project: views, levels, tabs"),
     ("dialog", "opens a window; its edits are their own commands"),
-    ("select", "changes the selection, which the API names by reference instead"),
-    ("file", "opens, saves or exchanges files on the person's disk"),
-    ("session", "drives the editor session: tool state, undo, chat, panels"),
-    ("clipboard", "the system clipboard, which the API replaces with copy_elements"),
+    (
+        "select",
+        "changes the selection, which the API names by reference instead",
+    ),
+    (
+        "file",
+        "opens, saves or exchanges files on the person's disk",
+    ),
+    (
+        "session",
+        "drives the editor session: tool state, undo, chat, panels",
+    ),
+    (
+        "clipboard",
+        "the system clipboard, which the API replaces with copy_elements",
+    ),
 ];
 
 struct Row {
@@ -47,7 +59,12 @@ fn ui_commands() -> Vec<String> {
     for f in files {
         let v: J = serde_json::from_str(&fs::read_to_string(&f).unwrap()).unwrap();
         for c in v.as_array().unwrap_or_else(|| panic!("{f:?}: an array")) {
-            ids.push(c["id"].as_str().unwrap_or_else(|| panic!("{f:?}: {c}")).to_string());
+            ids.push(
+                c["id"]
+                    .as_str()
+                    .unwrap_or_else(|| panic!("{f:?}: {c}"))
+                    .to_string(),
+            );
         }
     }
     ids
@@ -56,11 +73,22 @@ fn ui_commands() -> Vec<String> {
 fn table() -> BTreeMap<String, Row> {
     let text = fs::read_to_string(root().join("data/ui_coverage.tsv")).unwrap();
     let mut rows = BTreeMap::new();
-    for line in text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+    for line in text
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+    {
         let f: Vec<&str> = line.split('\t').collect();
         assert_eq!(f.len(), 4, "four columns: {line}");
-        let row = Row { kind: f[1].into(), value: f[2].into(), note: f[3].trim().into() };
-        assert!(rows.insert(f[0].to_string(), row).is_none(), "{} twice", f[0]);
+        let row = Row {
+            kind: f[1].into(),
+            value: f[2].into(),
+            note: f[3].trim().into(),
+        };
+        assert!(
+            rows.insert(f[0].to_string(), row).is_none(),
+            "{} twice",
+            f[0]
+        );
     }
     rows
 }
@@ -85,13 +113,19 @@ fn every_ui_command_has_an_api_tool_or_a_reason() {
         }
     }
     for id in rows.keys() {
-        assert!(ui.contains(id), "{id}: no such command any more; drop its row");
+        assert!(
+            ui.contains(id),
+            "{id}: no such command any more; drop its row"
+        );
     }
     assert!(
         gaps <= GAP_CEILING,
         "{gaps} model edits without an API form, at most {GAP_CEILING}: give the new one a tool"
     );
-    assert_eq!(gaps, GAP_CEILING, "fewer gaps now: lower GAP_CEILING to {gaps}");
+    assert_eq!(
+        gaps, GAP_CEILING,
+        "fewer gaps now: lower GAP_CEILING to {gaps}"
+    );
 }
 
 fn cell(s: &str) -> String {
@@ -117,10 +151,17 @@ fn coverage_md() -> String {
     for (k, why) in UI_ONLY {
         s += &format!("| {k} | UI-only: {why} | {} |\n", count(k));
     }
-    s += &format!("| gap | edits the model, no API form yet | {} |\n\n", count("gap"));
+    s += &format!(
+        "| gap | edits the model, no API form yet | {} |\n\n",
+        count("gap")
+    );
     s += "| Command | Kind | API tool or model call | Note |\n|---|---|---|---|\n";
     for (id, r) in &rows {
-        let v = if r.value == "-" { String::new() } else { format!("`{}`", r.value) };
+        let v = if r.value == "-" {
+            String::new()
+        } else {
+            format!("`{}`", r.value)
+        };
         s += &format!("| `{id}` | {} | {v} | {} |\n", r.kind, cell(&r.note));
     }
     s
@@ -134,6 +175,11 @@ fn coverage_doc_matches_the_table() {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, &want).unwrap();
     }
-    let have = fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
-    assert!(have == want, "docs/api/COVERAGE.md is stale: run with DDC_BLESS_COVERAGE=1");
+    let have = fs::read_to_string(&path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
+    assert!(
+        have == want,
+        "docs/api/COVERAGE.md is stale: run with DDC_BLESS_COVERAGE=1"
+    );
 }

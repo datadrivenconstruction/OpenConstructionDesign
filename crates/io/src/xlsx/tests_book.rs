@@ -41,13 +41,21 @@ fn captions() -> HashMap<String, String> {
         ("level", crate::ru_fixtures::ru("level_word")),
         ("type", crate::ru_fixtures::ru("type_word")),
     ]
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .into()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .into()
 }
 
 fn styled(m: &Model, name: &str) -> PathBuf {
     let p = tmp(name);
-    export_xlsx_styled(m, &p, &p, Units::Metric, &[], &Style::professional(captions())).unwrap();
+    export_xlsx_styled(
+        m,
+        &p,
+        &p,
+        Units::Metric,
+        &[],
+        &Style::professional(captions()),
+    )
+    .unwrap();
     p
 }
 
@@ -74,11 +82,17 @@ fn book_has_level_dropdown() {
     let m = model();
     let p = styled(&m, "dropdown");
     let x = all_sheet_xml(&p);
-    assert!(x.contains("<dataValidation") && x.contains("Lists!$A$2:$A$2"), "{x}");
+    assert!(
+        x.contains("<dataValidation") && x.contains("Lists!$A$2:$A$2"),
+        "{x}"
+    );
     assert!(x.contains("Lists!$B$2:$B$2"), "wall type list");
     let mut wb: Xlsx<_> = open_workbook(&p).unwrap();
     let lists = wb.worksheet_range(LISTS).unwrap();
-    assert_eq!(lists.get_value((1, 0)).map(|d| d.to_string()), Some("L1".into()));
+    assert_eq!(
+        lists.get_value((1, 0)).map(|d| d.to_string()),
+        Some("L1".into())
+    );
     let w = zip_workbook(&p);
     assert!(w.contains("state=\"hidden\""), "Lists and Keys are hidden");
     // the plain book stays as it was
@@ -90,7 +104,10 @@ fn book_has_level_dropdown() {
 fn zip_workbook(p: &Path) -> String {
     let mut z = zip::ZipArchive::new(std::fs::File::open(p).unwrap()).unwrap();
     let mut s = String::new();
-    z.by_name("xl/workbook.xml").unwrap().read_to_string(&mut s).unwrap();
+    z.by_name("xl/workbook.xml")
+        .unwrap()
+        .read_to_string(&mut s)
+        .unwrap();
     s
 }
 
@@ -114,7 +131,7 @@ fn headers_localized_ru_import_still_maps() {
     let q = tmp("ru_dst");
     edit(&p, &q, |sh, g| {
         if sh == WALLS {
-            set(g, 1, h(),Data::Float(4.0));
+            set(g, 1, h(), Data::Float(4.0));
         }
     });
     let rep = import_xlsx(&mut m, &q).unwrap();
@@ -148,12 +165,15 @@ fn baseline_still_matches_after_header_change() {
     let mut m = model();
     let p = styled(&m, "base_src");
     let rep = import_xlsx(&mut m, &p).unwrap();
-    assert!(rep.changes.is_empty() && rep.conflicts.is_empty() && rep.rejected.is_empty(), "{rep:?}");
+    assert!(
+        rep.changes.is_empty() && rep.conflicts.is_empty() && rep.rejected.is_empty(),
+        "{rep:?}"
+    );
     let q = tmp("base_dst");
     edit(&p, &q, |sh, g| {
         if sh == WALLS {
-            set(g, 1, h(),Data::Float(4.0));
-            set(g, 2, h(),Data::Float(3.2));
+            set(g, 1, h(), Data::Float(4.0));
+            set(g, 2, h(), Data::Float(3.2));
         }
     });
     m.sql()
@@ -175,10 +195,14 @@ fn inserted_column_keeps_keys_on_their_captions() {
     edit(&p, &q, |sh, g| {
         if sh == WALLS {
             for (i, row) in g.iter_mut().enumerate() {
-                let v = if i == 0 { Data::String("Note".into()) } else { Data::Empty };
+                let v = if i == 0 {
+                    Data::String("Note".into())
+                } else {
+                    Data::Empty
+                };
                 row.insert(1, v);
             }
-            set(g, 1, h(),Data::Float(4.0));
+            set(g, 1, h(), Data::Float(4.0));
         }
     });
     let rep = import_xlsx(&mut m, &q).unwrap();
@@ -196,10 +220,17 @@ fn export_cancel_mid_book_no_partial() {
     let calls = std::sync::Arc::new(calls);
     let c = calls.clone();
     // lets two sheets through, then stops in the middle of the book
-    let hook: Hook = std::sync::Arc::new(move |_| {
-        c.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 2
-    });
-    let r = export_xlsx_hooked(&m, &p, &p, Units::Metric, &[], &Style::default(), Some(hook));
+    let hook: Hook =
+        std::sync::Arc::new(move |_| c.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 2);
+    let r = export_xlsx_hooked(
+        &m,
+        &p,
+        &p,
+        Units::Metric,
+        &[],
+        &Style::default(),
+        Some(hook),
+    );
     assert_eq!(r, Err(CANCELLED.to_string()));
     assert!(calls.load(std::sync::atomic::Ordering::Relaxed) >= 3);
     assert!(!p.exists());
@@ -223,13 +254,26 @@ fn insert_col(g: &mut G, at: usize, header: &str, fill: Data) {
         while row.len() < at {
             row.push(Data::Empty);
         }
-        row.insert(at, if r == 0 { Data::String(header.into()) } else { fill.clone() });
+        row.insert(
+            at,
+            if r == 0 {
+                Data::String(header.into())
+            } else {
+                fill.clone()
+            },
+        );
     }
 }
 
 fn remove_col(g: &mut G, at: usize) -> Vec<Data> {
     g.iter_mut()
-        .map(|r| if at < r.len() { r.remove(at) } else { Data::Empty })
+        .map(|r| {
+            if at < r.len() {
+                r.remove(at)
+            } else {
+                Data::Empty
+            }
+        })
         .collect()
 }
 
@@ -244,7 +288,10 @@ fn move_col(g: &mut G, from: usize, to: usize) {
 /// The key row as books of older builds wrote it: keys only, no captions.
 fn old_keys(sh: &str, g: &mut G) {
     if sh == KEYS {
-        g.retain(|r| !r.first().is_some_and(|d| d.to_string().ends_with(":captions")));
+        g.retain(|r| {
+            !r.first()
+                .is_some_and(|d| d.to_string().ends_with(":captions"))
+        });
     }
 }
 
@@ -263,16 +310,21 @@ fn styled_inserted_column_maps_by_caption() {
             // a number column before the height: read by position it would become the height
             let c = at(g, h());
             insert_col(g, c, "Notes", Data::Float(9.0));
-            set(g, 1, h(),Data::Float(4.0));
+            set(g, 1, h(), Data::Float(4.0));
         }
     });
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
     assert_eq!(rep.changes.len(), 1, "{:?}", rep.changes);
     assert!((wall_h(&m, 1) - 4.0).abs() < 1e-12);
-    assert!((wall_h(&m, 2) - 3.0).abs() < 1e-12, "the inserted column was read as the height");
     assert!(
-        rep.proposals.iter().any(|p| p.header == "Notes" && !p.accept),
+        (wall_h(&m, 2) - 3.0).abs() < 1e-12,
+        "the inserted column was read as the height"
+    );
+    assert!(
+        rep.proposals
+            .iter()
+            .any(|p| p.header == "Notes" && !p.accept),
         "the new column stays the user's: {:?}",
         rep.proposals
     );
@@ -287,16 +339,21 @@ fn styled_deleted_column_reported_never_guessed() {
         if sh == WALLS {
             let c = at(g, "Base offset [m]");
             remove_col(g, c);
-            set(g, 1, h(),Data::Float(4.0));
+            set(g, 1, h(), Data::Float(4.0));
         }
     });
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
     assert_eq!(rep.changes.len(), 1, "{:?}", rep.changes);
     assert!((wall_h(&m, 1) - 4.0).abs() < 1e-12);
-    assert!((wall_h(&m, 2) - 3.0).abs() < 1e-12, "a shifted column was read as the height");
     assert!(
-        rep.ignored.iter().any(|i| i.sheet == WALLS && i.column == "Base offset [m]"),
+        (wall_h(&m, 2) - 3.0).abs() < 1e-12,
+        "a shifted column was read as the height"
+    );
+    assert!(
+        rep.ignored
+            .iter()
+            .any(|i| i.sheet == WALLS && i.column == "Base offset [m]"),
         "the deleted column is not reported: {:?}",
         rep.ignored
     );
@@ -306,12 +363,18 @@ fn styled_deleted_column_reported_never_guessed() {
         if sh == WALLS {
             let c = at(g, crate::ru_fixtures::ru("level_word"));
             remove_col(g, c);
-            set(g, 2, h(),Data::Float(5.0));
+            set(g, 2, h(), Data::Float(5.0));
         }
     });
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(!rep.applied, "{rep:?}");
-    assert!(rep.rejected.iter().any(|r| r.column == crate::ru_fixtures::ru("level_word")), "{:?}", rep.rejected);
+    assert!(
+        rep.rejected
+            .iter()
+            .any(|r| r.column == crate::ru_fixtures::ru("level_word")),
+        "{:?}",
+        rep.rejected
+    );
     assert!((wall_h(&m, 2) - 3.0).abs() < 1e-12);
 }
 
@@ -327,7 +390,7 @@ fn styled_moved_column_no_swap() {
             let b = at(g, "Base offset [m]");
             let last = g[0].len() - 1;
             move_col(g, b, last);
-            set(g, 2, h(),Data::Float(3.3));
+            set(g, 2, h(), Data::Float(3.3));
         }
     });
     let rep = import_xlsx(&mut m, &q).unwrap();
@@ -354,7 +417,11 @@ fn styled_renamed_caption_keeps_key() {
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
     assert_eq!(rep.changes.len(), 1, "{:?}", rep.changes);
     assert!((wall_h(&m, 1) - 4.5).abs() < 1e-12);
-    assert!(rep.proposals.is_empty(), "a renamed caption became a parameter: {:?}", rep.proposals);
+    assert!(
+        rep.proposals.is_empty(),
+        "a renamed caption became a parameter: {:?}",
+        rep.proposals
+    );
 }
 
 #[test]
@@ -365,14 +432,17 @@ fn old_key_row_unchanged_imports_by_position() {
     edit(&p, &q, |sh, g| {
         old_keys(sh, g);
         if sh == WALLS {
-            set(g, 1, h(),Data::Float(4.0));
+            set(g, 1, h(), Data::Float(4.0));
         }
     });
     let keys = {
         let mut wb: Xlsx<_> = open_workbook(&q).unwrap();
         super::book::read_keys(&mut wb)
     };
-    assert!(keys[WALLS].captions.is_none(), "the fixture still carries captions");
+    assert!(
+        keys[WALLS].captions.is_none(),
+        "the fixture still carries captions"
+    );
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
     assert_eq!(rep.changes.len(), 1, "{:?}", rep.changes);
@@ -399,7 +469,7 @@ fn old_key_row_with_moved_columns_refused_readable() {
             old_keys(sh, g);
             if sh == WALLS {
                 change(g);
-                set(g, 1, h(),Data::Float(4.0));
+                set(g, 1, h(), Data::Float(4.0));
             }
         });
         let rep = import_xlsx(&mut m, &q).unwrap();

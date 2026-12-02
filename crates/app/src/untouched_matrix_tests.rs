@@ -55,7 +55,13 @@ fn fixture(u: Units) -> Editor {
     let mut e = Editor::new_in_memory().unwrap();
     crate::schedule::test_room(&mut e);
     let wall = e.walls[0].id;
-    let door = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    let door = OpeningSpec {
+        along: 1.0,
+        width: 0.9,
+        sill: 0.0,
+        height: 2.1,
+        kind: "door".into(),
+    };
     e.model.add_opening(wall, &door).unwrap();
     let kinds = [
         ParamType::Length,
@@ -82,7 +88,12 @@ fn fixture(u: Units) -> Editor {
             PVal::Text(format!("Z-{}", k + 1)),
         ];
         for (p, v) in pids.iter().zip(vals) {
-            sets.push(ParamSet { param: *p, kind: "wall".into(), id: w.id, value: Some(v) });
+            sets.push(ParamSet {
+                param: *p,
+                kind: "wall".into(),
+                id: w.id,
+                value: Some(v),
+            });
         }
     }
     e.model.set_param_values(&sets).unwrap();
@@ -113,7 +124,12 @@ fn one(cat: Cat, u: Units, mark: DecimalMark, text: bool) -> Result<(), String> 
     }
     let ord = order(&tb, &[], None, u);
     let cols: Vec<usize> = (0..tb.cols.len()).collect();
-    let p = tmp(&format!("{cat:?}_{}{}{}", u == Units::Imperial, mark == DecimalMark::Comma, text));
+    let p = tmp(&format!(
+        "{cat:?}_{}{}{}",
+        u == Units::Imperial,
+        mark == DecimalMark::Comma,
+        text
+    ));
     export_xlsx_keyed(&e.model, &tb, &ord, &cols, u, &p, &[])?;
     let key = Key::read(&p);
     let (sheet, mut grid) = read_sheet_cells(&p, None)?;
@@ -152,7 +168,11 @@ fn one(cat: Cat, u: Units, mark: DecimalMark, text: bool) -> Result<(), String> 
         let (rev, top) = (e.revision, e.model.op_top().ok());
         let o = apply(&mut e, &tb, &pl);
         if o.done != 0 || o.skipped() != 0 || e.revision != rev || e.model.op_top().ok() != top {
-            return Err(format!("{what} apply: done {} skipped {} wrote an operation", o.done, o.skipped()));
+            return Err(format!(
+                "{what} apply: done {} skipped {} wrote an operation",
+                o.done,
+                o.skipped()
+            ));
         }
     }
     Ok(())
@@ -172,7 +192,12 @@ fn untouched_schedule_book_writes_nothing_in_every_units_and_mark() {
             }
         }
     }
-    assert!(bad.is_empty(), "{} of 16 cells fail:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} of 16 cells fail:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
 
 fn mesh(ed: &mut Editor) -> i64 {
@@ -207,7 +232,10 @@ fn put(ed: &Editor, id: i64, key: &str, v: Sql, unit: &str) {
 }
 
 fn ops(ed: &Editor) -> i64 {
-    ed.model.sql().query_row("SELECT count(*) FROM op", [], |r| r.get(0)).unwrap()
+    ed.model
+        .sql()
+        .query_row("SELECT count(*) FROM op", [], |r| r.get(0))
+        .unwrap()
 }
 
 #[test]
@@ -246,15 +274,30 @@ fn untouched_imported_props_write_nothing_in_every_units_and_mark() {
                     other => bad.push(format!("{ctx}: unchanged text {text:?} -> {other:?}")),
                 }
                 // the shown text read by the parser is the stored value
-                let stored = ed.model.props("mesh", id).unwrap().into_iter().find(|p| p.0 == r.key).unwrap().1;
+                let stored = ed
+                    .model
+                    .props("mesh", id)
+                    .unwrap()
+                    .into_iter()
+                    .find(|p| p.0 == r.key)
+                    .unwrap()
+                    .1;
                 match (parse_value(&text, r.ty, &unit, u, mark), stored) {
-                    (Ok(Sql::Real(a)), Sql::Real(b)) if (a - b).abs() <= 1e-9 * b.abs().max(1.0) => {}
+                    (Ok(Sql::Real(a)), Sql::Real(b))
+                        if (a - b).abs() <= 1e-9 * b.abs().max(1.0) => {}
                     (Ok(Sql::Integer(a)), Sql::Integer(b)) if a == b => {}
                     (Ok(Sql::Text(a)), Sql::Text(b)) if a == b && r.ty == Ty::Text => {}
-                    (got, want) => bad.push(format!("{ctx}: {text:?} reads {got:?}, stored {want:?}")),
+                    (got, want) => {
+                        bad.push(format!("{ctx}: {text:?} reads {got:?}, stored {want:?}"))
+                    }
                 }
             }
         }
     }
-    assert!(bad.is_empty(), "{} failures:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} failures:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }

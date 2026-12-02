@@ -46,7 +46,9 @@ pub fn write(doc: &Doc, opt: &WriteOptions) -> Result<String, String> {
         return Err("nothing to write: the document has no part".into());
     }
     for (i, p) in doc.parts.iter().enumerate() {
-        p.body.check().map_err(|e| format!("part {i} ({}): {e}", p.name))?;
+        p.body
+            .check()
+            .map_err(|e| format!("part {i} ({}): {e}", p.name))?;
     }
     let mut w = W {
         out: String::new(),
@@ -68,9 +70,16 @@ pub fn write(doc: &Doc, opt: &WriteOptions) -> Result<String, String> {
             "'international standard','ap242_managed_model_based_3d_engineering',2014",
         ),
     };
-    let stamp = if opt.stamp.is_empty() { "1970-01-01T00:00:00" } else { opt.stamp.as_str() };
+    let stamp = if opt.stamp.is_empty() {
+        "1970-01-01T00:00:00"
+    } else {
+        opt.stamp.as_str()
+    };
     let mut head = String::from("ISO-10303-21;\nHEADER;\n");
-    let _ = writeln!(head, "FILE_DESCRIPTION(('exact boundary representation'),'2;1');");
+    let _ = writeln!(
+        head,
+        "FILE_DESCRIPTION(('exact boundary representation'),'2;1');"
+    );
     let _ = writeln!(
         head,
         "FILE_NAME({},{},(''),(''),'','OpenConstructionDesign','');",
@@ -82,7 +91,9 @@ pub fn write(doc: &Doc, opt: &WriteOptions) -> Result<String, String> {
     let ac = w.add(format!("APPLICATION_CONTEXT('{ac_name}')"));
     w.add(format!("APPLICATION_PROTOCOL_DEFINITION({apd},#{ac})"));
     let pc = w.add(format!("PRODUCT_CONTEXT('',#{ac},'mechanical')"));
-    let pdc = w.add(format!("PRODUCT_DEFINITION_CONTEXT('part definition',#{ac},'design')"));
+    let pdc = w.add(format!(
+        "PRODUCT_DEFINITION_CONTEXT('part definition',#{ac},'design')"
+    ));
     let len = if opt.units == Units::Millimetre {
         w.add("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))")
     } else {
@@ -109,10 +120,16 @@ pub fn write(doc: &Doc, opt: &WriteOptions) -> Result<String, String> {
         }
         parts.push(Prod { pd, rep, origin });
     }
-    let single = doc.roots.len() == 1 && doc.roots[0].children.is_empty() && doc.roots[0].place == Ax3::WORLD;
+    let single = doc.roots.len() == 1
+        && doc.roots[0].children.is_empty()
+        && doc.roots[0].place == Ax3::WORLD;
     if !single {
         let top = Node {
-            name: if doc.name.is_empty() { "assembly".into() } else { doc.name.clone() },
+            name: if doc.name.is_empty() {
+                "assembly".into()
+            } else {
+                doc.name.clone()
+            },
             place: Ax3::WORLD,
             part: None,
             children: doc.roots.clone(),
@@ -224,7 +241,10 @@ fn flag(b: bool) -> &'static str {
 }
 
 fn refs(ids: &[u64]) -> String {
-    ids.iter().map(|i| format!("#{i}")).collect::<Vec<_>>().join(",")
+    ids.iter()
+        .map(|i| format!("#{i}"))
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 fn nums(xs: impl IntoIterator<Item = f64>) -> String {
@@ -265,10 +285,20 @@ impl W {
     }
     fn pt(&mut self, p: V3) -> u64 {
         let k = self.k;
-        self.add_shared(format!("CARTESIAN_POINT('',({},{},{}))", short(p.x * k), short(p.y * k), short(p.z * k)))
+        self.add_shared(format!(
+            "CARTESIAN_POINT('',({},{},{}))",
+            short(p.x * k),
+            short(p.y * k),
+            short(p.z * k)
+        ))
     }
     fn dir(&mut self, d: V3) -> u64 {
-        self.add_shared(format!("DIRECTION('',({},{},{}))", short(d.x), short(d.y), short(d.z)))
+        self.add_shared(format!(
+            "DIRECTION('',({},{},{}))",
+            short(d.x),
+            short(d.y),
+            short(d.z)
+        ))
     }
     fn ax(&mut self, a: &Ax3) -> u64 {
         let (p, z, x) = (self.pt(a.o), self.dir(a.z), self.dir(a.x));
@@ -281,7 +311,11 @@ impl W {
     fn nurbs_curve(&mut self, c: &nurbs::Curve) -> u64 {
         let pts: Vec<u64> = c.ctrl().iter().map(|&p| self.pt(p)).collect();
         let (kv, km) = knots(c.knots());
-        let mults = km.iter().map(|m| m.to_string()).collect::<Vec<_>>().join(",");
+        let mults = km
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
         let (deg, pl, kl) = (c.degree(), refs(&pts), nums(kv));
         if c.weights().iter().all(|&w| w == 1.0) {
             self.add(format!(
@@ -306,7 +340,12 @@ impl W {
         }
         let (ku, mu) = knots(s.knots_u());
         let (kv, mv) = knots(s.knots_v());
-        let ms = |m: &[usize]| m.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
+        let ms = |m: &[usize]| {
+            m.iter()
+                .map(|x| x.to_string())
+                .collect::<Vec<_>>()
+                .join(",")
+        };
         let (du, dv, pl) = (s.deg_u(), s.deg_v(), rows.join(","));
         let (mu, mv, ku, kv) = (ms(&mu), ms(&mv), nums(ku), nums(kv));
         if s.weights().iter().all(|&w| w == 1.0) {
@@ -413,17 +452,29 @@ impl W {
                         })
                         .collect();
                     let lp = self.add(format!("EDGE_LOOP('',({}))", refs(&oes)));
-                    let kind = if li == 0 { "FACE_OUTER_BOUND" } else { "FACE_BOUND" };
+                    let kind = if li == 0 {
+                        "FACE_OUTER_BOUND"
+                    } else {
+                        "FACE_BOUND"
+                    };
                     bounds.push(self.add(format!("{kind}('',#{lp},{})", flag(!rev))));
                 }
                 let s = self.surface(&f.surface);
-                let face = self.add(format!("ADVANCED_FACE('',({}),#{s},{})", refs(&bounds), flag(f.sense != rev)));
+                let face = self.add(format!(
+                    "ADVANCED_FACE('',({}),#{s},{})",
+                    refs(&bounds),
+                    flag(f.sense != rev)
+                ));
                 if let Some(c) = f.rgb {
                     self.style(face, c);
                 }
                 fs.push(face);
             }
-            let kind = if b.closed { "CLOSED_SHELL" } else { "OPEN_SHELL" };
+            let kind = if b.closed {
+                "CLOSED_SHELL"
+            } else {
+                "OPEN_SHELL"
+            };
             shells.push(self.add(format!("{kind}('',({}))", refs(&fs))));
         }
         if shells.is_empty() {
@@ -440,13 +491,24 @@ impl W {
                     .iter()
                     .map(|s| self.add(format!("ORIENTED_CLOSED_SHELL('',*,#{s},.F.)")))
                     .collect();
-                self.add(format!("BREP_WITH_VOIDS({nm},#{},({}))", shells[0], refs(&voids)))
+                self.add(format!(
+                    "BREP_WITH_VOIDS({nm},#{},({}))",
+                    shells[0],
+                    refs(&voids)
+                ))
             };
-            let rep = self.add(format!("ADVANCED_BREP_SHAPE_REPRESENTATION('',(#{solid},#{origin}),#{ctx})"));
+            let rep = self.add(format!(
+                "ADVANCED_BREP_SHAPE_REPRESENTATION('',(#{solid},#{origin}),#{ctx})"
+            ));
             Ok((rep, origin, solid))
         } else {
-            let model = self.add(format!("SHELL_BASED_SURFACE_MODEL({nm},({}))", refs(&shells)));
-            let rep = self.add(format!("MANIFOLD_SURFACE_SHAPE_REPRESENTATION('',(#{model},#{origin}),#{ctx})"));
+            let model = self.add(format!(
+                "SHELL_BASED_SURFACE_MODEL({nm},({}))",
+                refs(&shells)
+            ));
+            let rep = self.add(format!(
+                "MANIFOLD_SURFACE_SHAPE_REPRESENTATION('',(#{model},#{origin}),#{ctx})"
+            ));
             Ok((rep, origin, model))
         }
     }
@@ -487,11 +549,18 @@ impl W {
         };
         let mut kids: Vec<(Prod, &Node)> = vec![];
         if let Some(p) = n.part {
-            kids.push((*parts.get(p).ok_or_else(|| format!("node '{}': no part {p}", n.name))?, &own_part));
+            kids.push((
+                *parts
+                    .get(p)
+                    .ok_or_else(|| format!("node '{}': no part {p}", n.name))?,
+                &own_part,
+            ));
         }
         for c in &n.children {
             let prod = match (c.part, c.children.is_empty()) {
-                (Some(p), true) => *parts.get(p).ok_or_else(|| format!("node '{}': no part {p}", c.name))?,
+                (Some(p), true) => *parts
+                    .get(p)
+                    .ok_or_else(|| format!("node '{}': no part {p}", c.name))?,
                 _ => self.assembly(ids, c, parts)?,
             };
             kids.push((prod, c));
@@ -501,20 +570,31 @@ impl W {
         let mut items = vec![origin];
         items.extend(&places);
         let ctx = self.ctx;
-        let rep = self.add(format!("SHAPE_REPRESENTATION('',({}),#{ctx})", refs(&items)));
+        let rep = self.add(format!(
+            "SHAPE_REPRESENTATION('',({}),#{ctx})",
+            refs(&items)
+        ));
         let pd = self.product(ids, &n.name, rep);
         for (k, (child, c)) in kids.iter().enumerate() {
             let nm = text(&c.name);
             let id = text(&format!("{}", k + 1));
-            let nauo = self.add(format!("NEXT_ASSEMBLY_USAGE_OCCURRENCE({id},{nm},'',#{pd},#{},$)", child.pd));
+            let nauo = self.add(format!(
+                "NEXT_ASSEMBLY_USAGE_OCCURRENCE({id},{nm},'',#{pd},#{},$)",
+                child.pd
+            ));
             let pds = self.add(format!("PRODUCT_DEFINITION_SHAPE('','',#{nauo})"));
-            let idt = self.add(format!("ITEM_DEFINED_TRANSFORMATION('','',#{},#{})", child.origin, places[k]));
+            let idt = self.add(format!(
+                "ITEM_DEFINED_TRANSFORMATION('','',#{},#{})",
+                child.origin, places[k]
+            ));
             let rr = self.add(format!(
                 "(REPRESENTATION_RELATIONSHIP('','',#{},#{rep}) REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION(#{idt}) \
                  SHAPE_REPRESENTATION_RELATIONSHIP())",
                 child.rep
             ));
-            self.add(format!("CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(#{rr},#{pds})"));
+            self.add(format!(
+                "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(#{rr},#{pds})"
+            ));
         }
         Ok(Prod { pd, rep, origin })
     }

@@ -6,9 +6,9 @@
 use super::opt_field;
 use super::{ccw, ensure_slab_type, tup, Active, Kind, Opts, Rec};
 use crate::editor::Editor;
-use crate::units::Units;
 use crate::sketch_mode::{begin_slab, walls_error, NewSlab};
 use crate::snap::closest_on_segment;
+use crate::units::Units;
 use crate::wall_tool::Mode;
 use ddc_geom::sketch::{walls_loop, SketchCurve, WallsLoopError};
 use ddc_geom::slope::Plane;
@@ -17,7 +17,11 @@ use ddc_model::{SlabSpec, SKETCH_SAG};
 use ddc_ui::i18n::Catalog;
 use egui::{self, Pos2, Stroke};
 
-const MODES: [&str; 3] = ["core_tools.mode.contour", "core_tools.mode.pick", "core_tools.mode.walls"];
+const MODES: [&str; 3] = [
+    "core_tools.mode.contour",
+    "core_tools.mode.pick",
+    "core_tools.mode.walls",
+];
 
 /// Standard view types and types already defined in the model.
 pub fn types(ed: &Editor, kind: Kind) -> Vec<String> {
@@ -122,8 +126,7 @@ pub fn region_at(ed: &Editor, p: V2) -> Option<ddc_geom::rooms::Region> {
 pub fn pick(ed: &Editor, a: &Active, q: V2) -> Result<Rec, String> {
     let r = match region_at(ed, q) {
         Some(r) => r,
-        None => super::drawing_loop::region(&ed.tool.underlay_segs, q)
-            .map_err(|e| a.t(e.key()))?,
+        None => super::drawing_loop::region(&ed.tool.underlay_segs, q).map_err(|e| a.t(e.key()))?,
     };
     let r = super::drawing_loop::tidy(r).map_err(|e| a.t(e.key()))?;
     Ok(slab_rec(a, r.outer, r.holes))
@@ -230,10 +233,21 @@ pub fn options(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts, u: Units) -> bool
     opt_field::len(ui, &cat.t("opt.base_off"), &mut o.base_off, (-5.0, 50.0), u);
     opt_field::percent(ui, &cat.t("opt.slope_pct"), &mut o.slope, (0.0, 100.0));
     if o.slope > 0.0 {
-        opt_field::angle(ui, &cat.t("opt.direction"), &mut o.rot_deg, opt_field::FULL_TURN);
+        opt_field::angle(
+            ui,
+            &cat.t("opt.direction"),
+            &mut o.rot_deg,
+            opt_field::FULL_TURN,
+        );
     }
     if o.walls {
-        opt_field::len(ui, &cat.t("core_tools.offset"), &mut o.overhang, (-2.0, 2.0), u);
+        opt_field::len(
+            ui,
+            &cat.t("core_tools.offset"),
+            &mut o.overhang,
+            (-2.0, 2.0),
+            u,
+        );
     }
     ui.button(cat.t("core_tools.sketch")).clicked()
 }

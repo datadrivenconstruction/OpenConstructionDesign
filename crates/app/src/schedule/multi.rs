@@ -862,7 +862,13 @@ pub fn export_xlsx(
             super::group::Line::Head { depth, text, n } => L::Head {
                 text: format!("{}{text} \u{b7} {n}", "  ".repeat(*depth as usize)),
             },
-            super::group::Line::Sub { depth, tot, n, common, .. } => {
+            super::group::Line::Sub {
+                depth,
+                tot,
+                n,
+                common,
+                ..
+            } => {
                 let lab = crate::tr("sch.group_total", &[("n", &n.to_string())]);
                 let lab = C::Text(format!("{}{lab}", "  ".repeat(*depth as usize)));
                 L::Sub {

@@ -84,7 +84,11 @@ pub fn empty_kind(
     box_hits: Option<usize>,
 ) -> Option<Kind> {
     if bounds.is_none() {
-        return Some(if view_hidden { Kind::Hidden } else { Kind::Model });
+        return Some(if view_hidden {
+            Kind::Hidden
+        } else {
+            Kind::Model
+        });
     }
     if visible == 0 {
         return Some(Kind::Hidden);
@@ -118,9 +122,7 @@ pub fn box_hits(bounds: Option<&Aabb>, section: Option<&Aabb>) -> Option<usize> 
 }
 
 fn filtered(nav: &Nav) -> bool {
-    nav.temp.is_some()
-        || !nav.gfx_hidden.is_empty()
-        || nav.rules.values().any(|r| !r.visible)
+    nav.temp.is_some() || !nav.gfx_hidden.is_empty() || nav.rules.values().any(|r| !r.visible)
 }
 
 fn kind_of(nav: &Nav, scene: &Scene, section: Option<&Aabb>) -> Option<Kind> {
@@ -145,7 +147,12 @@ fn kind_of(nav: &Nav, scene: &Scene, section: Option<&Aabb>) -> Option<Kind> {
 pub type Act = Kind;
 
 /// Draws the card; returns its rect so clicks on it stay out of model selection.
-pub fn show(v: &mut Viewport, ui: &mut egui::Ui, rect: egui::Rect, scene: &Scene) -> Option<egui::Rect> {
+pub fn show(
+    v: &mut Viewport,
+    ui: &mut egui::Ui,
+    rect: egui::Rect,
+    scene: &Scene,
+) -> Option<egui::Rect> {
     let kind = lead_kind(
         v.gfx.health.usable,
         v.nav.loading,
@@ -190,7 +197,10 @@ pub fn card_ui(ui: &mut egui::Ui, kind: Kind, ru: bool, pct: Option<u8>) -> Opti
     if kind == Kind::Gpu {
         ui.vertical_centered(|ui| {
             let label = crate::tr_lang(ru, "empty.v3d_model.action", &[]);
-            if ddc_ui::widgets::Button::secondary(&label).show(ui, &th).clicked() {
+            if ddc_ui::widgets::Button::secondary(&label)
+                .show(ui, &th)
+                .clicked()
+            {
                 out = Some(Kind::Model);
             }
         });
@@ -347,11 +357,10 @@ mod tests {
 
     fn card_probe(kind: Kind, ru: bool) -> crate::layout_contract::Probe {
         crate::layout_contract::probe("v3d.empty", |ctx| {
-            egui::Area::new(egui::Id::new(("ddc.dialog", "v3d.empty")))
-                .show(ctx, |ui| {
-                    ui.set_width(layout::EMPTY_W);
-                    card_ui(ui, kind, ru, Some(42));
-                });
+            egui::Area::new(egui::Id::new(("ddc.dialog", "v3d.empty"))).show(ctx, |ui| {
+                ui.set_width(layout::EMPTY_W);
+                card_ui(ui, kind, ru, Some(42));
+            });
         })
     }
 

@@ -61,7 +61,8 @@ pub fn is_revision(p: &Path) -> bool {
 }
 
 fn text(v: &serde_json::Value, keys: &[&str]) -> Option<String> {
-    keys.iter().find_map(|k| v.get(*k)?.as_str().map(str::to_string))
+    keys.iter()
+        .find_map(|k| v.get(*k)?.as_str().map(str::to_string))
 }
 
 /// Reads the manifest and unpacks the model into `work/model.ddc`.
@@ -77,8 +78,8 @@ pub fn unpack_model(src: &Path, work: &Path) -> Result<(PathBuf, RevisionInfo), 
         }
         let mut buf = Vec::new();
         m.by_ref().take(MAX_MANIFEST + 1).read_to_end(&mut buf)?;
-        let v: serde_json::Value = serde_json::from_slice(&buf)
-            .map_err(|e| RevisionError::NotRevision(e.to_string()))?;
+        let v: serde_json::Value =
+            serde_json::from_slice(&buf).map_err(|e| RevisionError::NotRevision(e.to_string()))?;
         let format = text(&v, &["format"]).unwrap_or_default();
         if format != FORMAT {
             return Err(RevisionError::Format(format));
@@ -156,11 +157,19 @@ mod tests {
         let d = dir("bad");
         let src = d.join("r.ddcrev");
         package(&src, r#"{"format":"ddc-revision/9"}"#, Some(b"x"));
-        assert!(matches!(unpack_model(&src, &d), Err(RevisionError::Format(f)) if f == "ddc-revision/9"));
+        assert!(
+            matches!(unpack_model(&src, &d), Err(RevisionError::Format(f)) if f == "ddc-revision/9")
+        );
         package(&src, r#"{"format":"ddc-revision/1"}"#, None);
-        assert!(matches!(unpack_model(&src, &d), Err(RevisionError::NotRevision(_))));
+        assert!(matches!(
+            unpack_model(&src, &d),
+            Err(RevisionError::NotRevision(_))
+        ));
         std::fs::write(&src, b"plain text").unwrap();
-        assert!(matches!(unpack_model(&src, &d), Err(RevisionError::NotRevision(_))));
+        assert!(matches!(
+            unpack_model(&src, &d),
+            Err(RevisionError::NotRevision(_))
+        ));
         assert!(!is_revision(&d.join("r.ddc")));
         let _ = std::fs::remove_dir_all(d);
     }

@@ -39,7 +39,9 @@ fn vec3(name: &str, v: [f64; 3]) -> String {
 
 /// The 22-character IFC GlobalId form the schemas require of `IfcGuid`.
 pub(super) fn is_ifc_guid(g: &str) -> bool {
-    g.len() == 22 && g.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$')
+    g.len() == 22
+        && g.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$')
 }
 
 fn guid_out(g: &str, v: BcfVersion) -> String {
@@ -122,7 +124,10 @@ pub(super) fn fit_fov_21(v: &Viewpoint) -> Viewpoint {
     }
     if (f - v.fov).abs() <= 1e-9 {
         // 45 degrees through radians and back: a rounding, not a wider lens
-        return Viewpoint { fov: f, ..v.clone() };
+        return Viewpoint {
+            fov: f,
+            ..v.clone()
+        };
     }
     let d = v.orbit.map_or(PIVOT_GUESS, |o| o.distance);
     let d2 = d * (v.fov.to_radians() * 0.5).tan() / (f.to_radians() * 0.5).tan();
@@ -142,7 +147,11 @@ fn camera_xml(v: &Viewpoint, ver: BcfVersion) -> String {
     } else {
         v.clone()
     };
-    let cam = if v.ortho { "OrthogonalCamera" } else { "PerspectiveCamera" };
+    let cam = if v.ortho {
+        "OrthogonalCamera"
+    } else {
+        "PerspectiveCamera"
+    };
     let mut s = format!("<{cam}>");
     s += &vec3("CameraViewPoint", v.eye);
     s += &vec3("CameraDirection", v.dir);
@@ -153,7 +162,11 @@ fn camera_xml(v: &Viewpoint, ver: BcfVersion) -> String {
         s += &format!("<FieldOfView>{}</FieldOfView>", v.fov);
     }
     if ver == BcfVersion::V30 {
-        let a = if v.aspect > 0.0 { v.aspect } else { DEFAULT_ASPECT };
+        let a = if v.aspect > 0.0 {
+            v.aspect
+        } else {
+            DEFAULT_ASPECT
+        };
         s += &format!("<AspectRatio>{a}</AspectRatio>");
     }
     s + &format!("</{cam}>\n")
@@ -168,7 +181,11 @@ fn viewpoint_xml(
 ) -> String {
     let mut s = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     s += &format!("<VisualizationInfo Guid=\"{vp_guid}\">\n<Components>\n");
-    let comps: Vec<String> = t.elements.iter().filter_map(|e| component(e, project)).collect();
+    let comps: Vec<String> = t
+        .elements
+        .iter()
+        .filter_map(|e| component(e, project))
+        .collect();
     if !comps.is_empty() {
         s += "<Selection>\n";
         for c in comps {
@@ -195,7 +212,12 @@ fn viewpoint_xml(
 }
 
 /// The file's own word while it still means the stored value, else the standard word.
-fn word_out(word: &str, stored: &str, from: fn(&str) -> String, label: fn(&str) -> String) -> String {
+fn word_out(
+    word: &str,
+    stored: &str,
+    from: fn(&str) -> String,
+    label: fn(&str) -> String,
+) -> String {
     if !word.trim().is_empty() && from(word) == stored {
         word.to_string()
     } else {
@@ -229,7 +251,13 @@ pub(super) fn doc_path(f: &TopicDocFile, v: BcfVersion) -> String {
 fn doc_name(n: &str) -> String {
     let s: String = n
         .chars()
-        .map(|c| if c == '/' || c == '\\' || c == ':' || c.is_control() { '_' } else { c })
+        .map(|c| {
+            if c == '/' || c == '\\' || c == ':' || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
         .collect();
     match s.trim_matches('.') {
         "" => "document".into(),
@@ -240,7 +268,11 @@ fn doc_name(n: &str) -> String {
 fn doc_refs_xml(t: &Topic, v: BcfVersion) -> String {
     let mut s = String::new();
     for d in &t.bcf.docs {
-        let desc = if d.description.trim().is_empty() { String::new() } else { tag("Description", &d.description) };
+        let desc = if d.description.trim().is_empty() {
+            String::new()
+        } else {
+            tag("Description", &d.description)
+        };
         let g = esc(&doc_guid(&d.guid, v));
         s += &match (v, &d.file) {
             (BcfVersion::V21, Some(f)) => format!(
@@ -256,7 +288,10 @@ fn doc_refs_xml(t: &Topic, v: BcfVersion) -> String {
                 tag("DocumentGuid", &doc_guid(&f.guid, v))
             ),
             (BcfVersion::V30, None) => {
-                format!("<DocumentReference Guid=\"{g}\">{}{desc}</DocumentReference>", tag("Url", &d.url))
+                format!(
+                    "<DocumentReference Guid=\"{g}\">{}{desc}</DocumentReference>",
+                    tag("Url", &d.url)
+                )
             }
         };
     }
@@ -270,10 +305,17 @@ fn doc_refs_xml(t: &Topic, v: BcfVersion) -> String {
 fn documents_xml(topics: &[Topic]) -> Option<String> {
     let mut s = String::new();
     let mut seen = BTreeSet::new();
-    for f in topics.iter().flat_map(|t| t.bcf.docs.iter().filter_map(|d| d.file.as_ref())) {
+    for f in topics
+        .iter()
+        .flat_map(|t| t.bcf.docs.iter().filter_map(|d| d.file.as_ref()))
+    {
         let g = doc_guid(&f.guid, BcfVersion::V30);
         if seen.insert(g.clone()) {
-            s += &format!("<Document Guid=\"{}\">{}</Document>\n", esc(&g), tag("Filename", &doc_name(&f.name)));
+            s += &format!(
+                "<Document Guid=\"{}\">{}</Document>\n",
+                esc(&g),
+                tag("Filename", &doc_name(&f.name))
+            );
         }
     }
     (!s.is_empty()).then(|| {
@@ -281,19 +323,44 @@ fn documents_xml(topics: &[Topic]) -> Option<String> {
     })
 }
 
-fn markup_xml(t: &Topic, v: BcfVersion, vp_ref: Option<(&str, Option<&str>, Option<String>)>) -> String {
+fn markup_xml(
+    t: &Topic,
+    v: BcfVersion,
+    vp_ref: Option<(&str, Option<&str>, Option<String>)>,
+) -> String {
     let b = &t.bcf;
     let mut s = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Markup>\n");
-    let kind = if b.topic_type.trim().is_empty() { TOPIC_TYPE } else { b.topic_type.as_str() };
+    let kind = if b.topic_type.trim().is_empty() {
+        TOPIC_TYPE
+    } else {
+        b.topic_type.as_str()
+    };
     s += &format!(
         "<Topic Guid=\"{}\" TopicType=\"{}\" TopicStatus=\"{}\">\n",
         esc(&guid_out(&t.guid, v)),
         esc(kind),
-        esc(&word_out(&b.status_word, &t.status, status_from, status_label))
+        esc(&word_out(
+            &b.status_word,
+            &t.status,
+            status_from,
+            status_label
+        ))
     );
-    s += &list_out(v, if v == BcfVersion::V30 { "ReferenceLinks" } else { "ReferenceLink" }, "ReferenceLink", &b.links);
+    s += &list_out(
+        v,
+        if v == BcfVersion::V30 {
+            "ReferenceLinks"
+        } else {
+            "ReferenceLink"
+        },
+        "ReferenceLink",
+        &b.links,
+    );
     s += &tag("Title", &t.title);
-    s += &tag("Priority", &word_out(&b.priority_word, &t.priority, priority_from, priority_label));
+    s += &tag(
+        "Priority",
+        &word_out(&b.priority_word, &t.priority, priority_from, priority_label),
+    );
     s += &list_out(v, "Labels", "Label", &b.labels);
     s += &tag("CreationDate", &iso(t.created));
     s += &tag("CreationAuthor", &author_out(&t.author, v));
@@ -314,7 +381,11 @@ fn markup_xml(t: &Topic, v: BcfVersion, vp_ref: Option<(&str, Option<&str>, Opti
     let comments = comments_xml(t, v);
     let views = match vp_ref {
         Some((vp_guid, vp_file, snap)) => {
-            let item = if v == BcfVersion::V30 { "ViewPoint" } else { "Viewpoints" };
+            let item = if v == BcfVersion::V30 {
+                "ViewPoint"
+            } else {
+                "Viewpoints"
+            };
             let mut x = format!("<{item} Guid=\"{vp_guid}\">");
             if let Some(f) = vp_file {
                 x += &tag("Viewpoint", f);
@@ -371,12 +442,25 @@ fn extensions_xml(topics: &[Topic]) -> String {
     let (mut labels, mut stages) = (BTreeSet::new(), BTreeSet::new());
     for t in topics {
         let b = &t.bcf;
-        statuses.insert(word_out(&b.status_word, &t.status, status_from, status_label));
-        prios.insert(word_out(&b.priority_word, &t.priority, priority_from, priority_label));
+        statuses.insert(word_out(
+            &b.status_word,
+            &t.status,
+            status_from,
+            status_label,
+        ));
+        prios.insert(word_out(
+            &b.priority_word,
+            &t.priority,
+            priority_from,
+            priority_label,
+        ));
         kinds.insert(b.topic_type.clone());
         labels.extend(b.labels.iter().cloned());
         stages.insert(b.stage.clone());
-        for u in [&t.author, &t.assignee].into_iter().chain(t.comments.iter().map(|c| &c.author)) {
+        for u in [&t.author, &t.assignee]
+            .into_iter()
+            .chain(t.comments.iter().map(|c| &c.author))
+        {
             if !u.trim().is_empty() {
                 users.insert(u.clone());
             }
@@ -431,7 +515,10 @@ fn stand_in_camera(m: &Model, t: &Topic) -> Result<Viewpoint, BcfError> {
 /// Writes the issues (`ids`, or all when `None`) as a BCF zip.
 pub fn export_bytes(m: &Model, ids: Option<&[i64]>, v: BcfVersion) -> Result<Vec<u8>, BcfError> {
     let topics: Vec<Topic> = match ids {
-        Some(ids) => ids.iter().map(|i| m.topic_get(*i)).collect::<Result<_, _>>()?,
+        Some(ids) => ids
+            .iter()
+            .map(|i| m.topic_get(*i))
+            .collect::<Result<_, _>>()?,
         None => m.topic_all()?,
     };
     let project = m.topic_project_tag();
@@ -460,7 +547,10 @@ pub fn export_bytes(m: &Model, ids: Option<&[i64]>, v: BcfVersion) -> Result<Vec
         }
     }
     let mut docs = BTreeSet::new();
-    for f in topics.iter().flat_map(|t| t.bcf.docs.iter().filter_map(|d| d.file.as_ref())) {
+    for f in topics
+        .iter()
+        .flat_map(|t| t.bcf.docs.iter().filter_map(|d| d.file.as_ref()))
+    {
         let path = doc_path(f, v);
         if docs.insert(path.clone()) {
             put(&path, &f.data)?;
@@ -483,9 +573,16 @@ pub fn export_bytes(m: &Model, ids: Option<&[i64]>, v: BcfVersion) -> Result<Vec
         let vp_file = "viewpoint.bcfv";
         let snap_name = snap_ext.map(|e| format!("snapshot.{e}"));
         let vp_ref = (has_view || snap_name.is_some()).then(|| {
-            (vp_guid.as_str(), has_view.then_some(vp_file), snap_name.clone())
+            (
+                vp_guid.as_str(),
+                has_view.then_some(vp_file),
+                snap_name.clone(),
+            )
         });
-        put(&format!("{dir}/markup.bcf"), markup_xml(t, v, vp_ref).as_bytes())?;
+        put(
+            &format!("{dir}/markup.bcf"),
+            markup_xml(t, v, vp_ref).as_bytes(),
+        )?;
         if has_view {
             let x = viewpoint_xml(t, cam.as_ref(), &vp_guid, &project, v);
             put(&format!("{dir}/{vp_file}"), x.as_bytes())?;

@@ -339,7 +339,11 @@ fn advanced(c: &mut Chk) {
             _ => false,
         };
         if !ok {
-            c.err("taper-profiles", id, "end profile is not derived from the start".into());
+            c.err(
+                "taper-profiles",
+                id,
+                "end profile is not derived from the start".into(),
+            );
         }
         if !c.real_at(id, 3).is_some_and(|d| d > 0.0) {
             c.err("taper-profiles", id, "depth is not positive".into());
@@ -358,7 +362,9 @@ fn advanced(c: &mut Chk) {
         let top = pn.unwrap_or(n) as i64;
         let ring_ok = |v: &Value| {
             let r = v.as_list().unwrap_or_default();
-            r.len() >= 3 && r.iter().all(|x| matches!(x, Value::Int(i) if *i >= 1 && *i <= top))
+            r.len() >= 3
+                && r.iter()
+                    .all(|x| matches!(x, Value::Int(i) if *i >= 1 && *i <= top))
         };
         for fid in a.get(2).map(Value::refs).unwrap_or_default() {
             let fa = c.args(fid);
@@ -370,7 +376,11 @@ fn advanced(c: &mut Chk) {
                 .iter()
                 .all(ring_ok);
             if !(outer && inner) {
-                c.err("face-index", fid, "face has fewer than 3 points or a bad index".into());
+                c.err(
+                    "face-index",
+                    fid,
+                    "face has fewer than 3 points or a bad index".into(),
+                );
             }
         }
     }
@@ -411,7 +421,11 @@ fn arity(c: &mut Chk) {
         }
         for (i, (a, v)) in attrs.iter().zip(vals).enumerate() {
             if let Err(why) = schema_spec::check(a, v) {
-                c.err("attr-type", id, format!("{class} attribute {}: {why}", i + 1));
+                c.err(
+                    "attr-type",
+                    id,
+                    format!("{class} attribute {}: {why}", i + 1),
+                );
             }
         }
     }
@@ -749,7 +763,11 @@ fn placement(c: &mut Chk) {
     }
     for id in c.ids("IFCLOCALPLACEMENT") {
         if !used.contains(&id) {
-            c.err("placement", id, "IfcLocalPlacement that nothing references".into());
+            c.err(
+                "placement",
+                id,
+                "IfcLocalPlacement that nothing references".into(),
+            );
         }
     }
 }

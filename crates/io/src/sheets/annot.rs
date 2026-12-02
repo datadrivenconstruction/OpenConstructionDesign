@@ -20,7 +20,9 @@ fn metrics() -> &'static (f64, Vec<Option<u16>>) {
         };
         let mut w = vec![None; 0x10000];
         for (c, slot) in w.iter_mut().enumerate() {
-            if let Some(g) = char::from_u32(c as u32).and_then(|ch| crate::pdf::glyph_or_alike(&face, ch)) {
+            if let Some(g) =
+                char::from_u32(c as u32).and_then(|ch| crate::pdf::glyph_or_alike(&face, ch))
+            {
                 *slot = Some(face.glyph_hor_advance(g).unwrap_or(0));
             }
         }
@@ -190,7 +192,14 @@ pub(super) struct InnerDim {
 impl Ctx<'_> {
     /// The internal dimension between paper points `pa` and `pb` facing `side`; None when it
     /// is shorter on paper than the standard's `inner_min`.
-    pub fn inner(&self, side: Side, pa: [f64; 2], pb: [f64; 2], value: f64, radius: bool) -> Option<InnerDim> {
+    pub fn inner(
+        &self,
+        side: Side,
+        pa: [f64; 2],
+        pb: [f64; 2],
+        value: f64,
+        radius: bool,
+    ) -> Option<InnerDim> {
         let n = match side {
             Side::South => [0.0, -1.0],
             Side::North => [0.0, 1.0],
@@ -207,7 +216,11 @@ impl Ctx<'_> {
         let (da, db) = (sh(pa), sh(pb));
         let mid = [(da[0] + db[0]) / 2.0, (da[1] + db[1]) / 2.0];
         let text = along(
-            format!("{}{}", if radius { "R" } else { "" }, format_length(value, self.units)),
+            format!(
+                "{}{}",
+                if radius { "R" } else { "" },
+                format_length(value, self.units)
+            ),
             mid,
             u,
             n,
@@ -223,13 +236,16 @@ impl Ctx<'_> {
     pub fn flush_inner(&self, pen: &mut Pen, items: Vec<InnerDim>) -> usize {
         const CLEAR: f64 = 0.3;
         let grow = |r: Rect| [r[0] - CLEAR, r[1] - CLEAR, r[2] + CLEAR, r[3] + CLEAR];
-        let hit = |a: &Rect, b: &Rect| a[2].min(b[2]) > a[0].max(b[0]) && a[3].min(b[3]) > a[1].max(b[1]);
+        let hit =
+            |a: &Rect, b: &Rect| a[2].min(b[2]) > a[0].max(b[0]) && a[3].min(b[3]) > a[1].max(b[1]);
         let mut placed: Vec<Rect> = pen
             .out
             .iter()
             .filter(|(v, _)| *v == pen.vp)
             .filter_map(|(_, m)| match m {
-                super::Mark::Text { pos, h, rot, s, .. } => Some(grow(text_rect(*pos, *h, *rot, s))),
+                super::Mark::Text { pos, h, rot, s, .. } => {
+                    Some(grow(text_rect(*pos, *h, *rot, s)))
+                }
                 _ => None,
             })
             .collect();
@@ -249,7 +265,13 @@ impl Ctx<'_> {
             self.tick(pen, it.da, it.u, it.n);
             self.tick(pen, it.db, [-it.u[0], -it.u[1]], it.n);
             for (q, t) in &it.text.lines {
-                pen.text([q[0] + m[0], q[1] + m[1]], it.text.h, it.text.rot, t, it.text.layer);
+                pen.text(
+                    [q[0] + m[0], q[1] + m[1]],
+                    it.text.h,
+                    it.text.rot,
+                    t,
+                    it.text.layer,
+                );
             }
             drawn += 1;
         }
@@ -539,7 +561,11 @@ mod tests {
     fn combining_marks_add_no_width() {
         // a base letter plus a combining accent is as wide as the base letter alone
         for (base, composed) in [("e", "e\u{301}"), ("l", "l\u{328}"), ("c", "c\u{327}")] {
-            assert_eq!(text_width(composed, 4.0), text_width(base, 4.0), "{composed:?}");
+            assert_eq!(
+                text_width(composed, 4.0),
+                text_width(base, 4.0),
+                "{composed:?}"
+            );
         }
         // the diameter sign is measured as the glyph it is drawn with
         assert_eq!(text_width("\u{2300}", 4.0), text_width("\u{D8}", 4.0));

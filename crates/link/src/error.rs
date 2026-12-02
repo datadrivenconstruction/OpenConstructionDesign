@@ -68,16 +68,33 @@ impl fmt::Display for LinkError {
                 )
             }
             LinkError::BadLink(m) => write!(f, "not a valid link file: {m}"),
-            LinkError::CodeGone => f.write_str("the link was already used or has expired: open a new one from the ERP"),
-            LinkError::Throttled { retry_after: Some(s) } => write!(f, "too many attempts: try again in {s} s"),
-            LinkError::Throttled { retry_after: None } => f.write_str("too many attempts: try again later"),
-            LinkError::Unauthorized => f.write_str("the ERP no longer accepts this editor's access: open a new link from the ERP"),
-            LinkError::NoToken => f.write_str("no access to this ERP project is stored: open a link from the ERP"),
+            LinkError::CodeGone => {
+                f.write_str("the link was already used or has expired: open a new one from the ERP")
+            }
+            LinkError::Throttled {
+                retry_after: Some(s),
+            } => write!(f, "too many attempts: try again in {s} s"),
+            LinkError::Throttled { retry_after: None } => {
+                f.write_str("too many attempts: try again later")
+            }
+            LinkError::Unauthorized => f.write_str(
+                "the ERP no longer accepts this editor's access: open a new link from the ERP",
+            ),
+            LinkError::NoToken => {
+                f.write_str("no access to this ERP project is stored: open a link from the ERP")
+            }
             LinkError::Forbidden(m) => write!(f, "not allowed: {m}"),
             LinkError::NotFound(m) => write!(f, "not found: {m}"),
-            LinkError::LockHeld { held_by, expires_at } => write!(f, "{held_by} is editing this project (until {expires_at})"),
-            LinkError::LockLost => f.write_str("the editing lock was lost: take it again before publishing"),
-            LinkError::ParentMoved { .. } => f.write_str("a newer revision is in the ERP: publish again to build on it"),
+            LinkError::LockHeld {
+                held_by,
+                expires_at,
+            } => write!(f, "{held_by} is editing this project (until {expires_at})"),
+            LinkError::LockLost => {
+                f.write_str("the editing lock was lost: take it again before publishing")
+            }
+            LinkError::ParentMoved { .. } => {
+                f.write_str("a newer revision is in the ERP: publish again to build on it")
+            }
             LinkError::Conflict(m) => write!(f, "conflict: {m}"),
             LinkError::Rejected(m) => write!(f, "the ERP refused the revision: {m}"),
             LinkError::TooLarge(m) => write!(f, "the revision is over the ERP's size limit: {m}"),

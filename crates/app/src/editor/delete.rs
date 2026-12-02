@@ -66,7 +66,10 @@ fn plan(sel: &[Sel], mut x: Extra) -> Extra {
     let mut panels: Vec<Sel> = vec![];
     for p in x.panels.drain(..) {
         let Sel::Panel(wall, _) = p else { continue };
-        let goes = x.items.iter().any(|(t, i)| t == "curtain_wall" && *i == wall);
+        let goes = x
+            .items
+            .iter()
+            .any(|(t, i)| t == "curtain_wall" && *i == wall);
         if !goes && !panels.contains(&p) {
             panels.push(p);
         }
@@ -132,9 +135,15 @@ impl Editor {
         if items.is_empty() {
             if !panels.is_empty() {
                 crate::elem::panel_rule::offer(&self.selection);
-                self.say(crate::status::Severity::Refusal, crate::tr("elem.panel_refused", &[]));
+                self.say(
+                    crate::status::Severity::Refusal,
+                    crate::tr("elem.panel_refused", &[]),
+                );
             } else if refused > 0 {
-                self.say(crate::status::Severity::Refusal, crate::tr("elem.not_deletable", &[]));
+                self.say(
+                    crate::status::Severity::Refusal,
+                    crate::tr("elem.not_deletable", &[]),
+                );
             }
             return false;
         }

@@ -145,7 +145,10 @@ fn the_fix_prompt_names_the_fixable_elements_only() {
     let p = fix_prompt(&en, &report());
     assert!(p.starts_with("1 values") && p.contains("opening:3"), "{p}");
     assert!(!p.contains("opening:1"), "{p}");
-    assert!(p.contains("check_requirements") && p.contains("apply_fix"), "{p}");
+    assert!(
+        p.contains("check_requirements") && p.contains("apply_fix"),
+        "{p}"
+    );
 }
 
 #[test]

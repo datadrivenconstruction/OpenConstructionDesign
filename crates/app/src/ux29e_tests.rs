@@ -18,7 +18,10 @@ fn walk(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
 fn move_icons_are_registered() {
     for n in ["move-up", "move-down", "delete"] {
         assert!(ddc_ui::icons::source(n).is_some(), "{n}");
-        assert!(ddc_ui::icons::source(&format!("{n}.fill")).is_some(), "{n}.fill");
+        assert!(
+            ddc_ui::icons::source(&format!("{n}.fill")).is_some(),
+            "{n}.fill"
+        );
     }
 }
 
@@ -44,7 +47,10 @@ fn replaced_buttons_have_tooltips_in_both_languages() {
 #[test]
 fn no_glyph_text_buttons_for_move_and_remove() {
     let mut files = vec![];
-    walk(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
+    walk(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut files,
+    );
     let glyphs = ['\u{2191}', '\u{2193}', '\u{2715}'];
     let mut bad = vec![];
     for f in files {

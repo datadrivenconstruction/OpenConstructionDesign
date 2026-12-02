@@ -45,23 +45,37 @@ fn sweep_along_polyline_arc_and_point_list() {
 fn sweep_errors_name_the_call_and_line() {
     let e = fail(&format!("{P}\nlocal s = sweep(42, p)"));
     assert_eq!((e.kind, e.line), (ErrorKind::Runtime, 3), "{e}");
-    assert!(e.message.starts_with("sweep:") && e.message.contains("polyline"), "{e}");
+    assert!(
+        e.message.starts_with("sweep:") && e.message.contains("polyline"),
+        "{e}"
+    );
     let e = fail(&format!("{P}local s = sweep({{vec3(0,0,0)}}, p)"));
     assert_eq!(e.line, 2, "{e}");
-    assert!(e.message.contains("sweep:") && e.message.contains("2 or more"), "{e}");
+    assert!(
+        e.message.contains("sweep:") && e.message.contains("2 or more"),
+        "{e}"
+    );
     let e = fail("local s = sweep({vec3(0,0,0), vec3(1,0,0)}, 5)");
     assert_eq!(e.line, 1, "{e}");
 }
 
 #[test]
 fn polyline_and_arc_boundaries() {
-    ok(&format!("{P}part('a', sweep(polyline({{vec3(0,0,0), vec3(0,0,1)}}), p))"));
+    ok(&format!(
+        "{P}part('a', sweep(polyline({{vec3(0,0,0), vec3(0,0,1)}}), p))"
+    ));
     let e = fail("local a = polyline({vec3(0,0,0)})");
     assert!(e.message.starts_with("polyline:"), "{e}");
     let e = fail("local a = arc(vec3(0,0,0), 0, 0, 1)");
-    assert!(e.message.starts_with("arc:") && e.message.contains("radius"), "{e}");
+    assert!(
+        e.message.starts_with("arc:") && e.message.contains("radius"),
+        "{e}"
+    );
     let e = fail("local a = arc(vec3(0,0,0), 1, 1, 1)");
-    assert!(e.message.starts_with("arc:") && e.message.contains("zero angle"), "{e}");
+    assert!(
+        e.message.starts_with("arc:") && e.message.contains("zero angle"),
+        "{e}"
+    );
     // full turn is a closed ring and measures 2*pi*r
     let r = ok_pad("local a = arc(vec3(0,0,0), 1, 0, deg(360))\nmeasure(a)");
     assert!((r.measures[0].value - 2.0 * std::f64::consts::PI).abs() < 1e-9);
@@ -71,20 +85,36 @@ fn polyline_and_arc_boundaries() {
 
 #[test]
 fn revolve_quarter_full_and_errors() {
-    ok(&format!("{P}part('q', revolve(p, vec3(0,0,0), 3, deg(90)))"));
-    ok(&format!("{P}part('full', revolve(p, vec3(0,0,0), 3, deg(360)))"));
-    ok(&format!("{P}part('neg', revolve(p, vec3(0,0,0), 3, -deg(90)))"));
-    let e = fail(&format!("{P}\npart('x', revolve(p, vec3(0,0,0), -1, deg(90)))"));
+    ok(&format!(
+        "{P}part('q', revolve(p, vec3(0,0,0), 3, deg(90)))"
+    ));
+    ok(&format!(
+        "{P}part('full', revolve(p, vec3(0,0,0), 3, deg(360)))"
+    ));
+    ok(&format!(
+        "{P}part('neg', revolve(p, vec3(0,0,0), 3, -deg(90)))"
+    ));
+    let e = fail(&format!(
+        "{P}\npart('x', revolve(p, vec3(0,0,0), -1, deg(90)))"
+    ));
     assert_eq!(e.line, 3, "{e}");
-    assert!(e.message.starts_with("revolve:") && e.message.contains("radius"), "{e}");
+    assert!(
+        e.message.starts_with("revolve:") && e.message.contains("radius"),
+        "{e}"
+    );
     let e = fail(&format!("{P}part('x', revolve(p, vec3(0,0,0), 1, 0))"));
-    assert!(e.message.starts_with("revolve:") && e.message.contains("zero angle"), "{e}");
+    assert!(
+        e.message.starts_with("revolve:") && e.message.contains("zero angle"),
+        "{e}"
+    );
 }
 
 #[test]
 fn loft_needs_two_sections() {
-    let r = ok("local a = profile.rect(0.2, 0.2)\nlocal b = profile.rect(0.1, 0.1)\n\
-                part('l', loft({{a, vec3(0,0,0)}, {b, vec3(0,0,2)}}))");
+    let r = ok(
+        "local a = profile.rect(0.2, 0.2)\nlocal b = profile.rect(0.1, 0.1)\n\
+                part('l', loft({{a, vec3(0,0,0)}, {b, vec3(0,0,2)}}))",
+    );
     assert_eq!(r.parts.len(), 1);
     let r = ok("local a = profile.rect(0.2, 0.2)\n\
                 part('l', loft({{profile = a, at = vec3(0,0,0)},\n\
@@ -92,7 +122,10 @@ fn loft_needs_two_sections() {
     assert_eq!(r.parts.len(), 1);
     let e = fail("local a = profile.rect(0.2, 0.2)\n\nlocal f = loft({{a, vec3(0,0,0)}})");
     assert_eq!(e.line, 3, "{e}");
-    assert!(e.message.starts_with("loft:") && e.message.contains("2 or more"), "{e}");
+    assert!(
+        e.message.starts_with("loft:") && e.message.contains("2 or more"),
+        "{e}"
+    );
 }
 
 #[test]
@@ -131,7 +164,10 @@ fn pattern_errors() {
              vec3(1,0,0))"
         ));
         assert_eq!(e.line, 4, "{n}: {e}");
-        assert!(e.message.starts_with("pattern:") && e.message.contains("1..100000"), "{e}");
+        assert!(
+            e.message.starts_with("pattern:") && e.message.contains("1..100000"),
+            "{e}"
+        );
     }
 }
 
@@ -149,8 +185,13 @@ fn boolean_kinds_and_errors() {
          boolean('drill', a, extrude(p, vec3(1,0,0), vec3(1,1,0)))"
     ));
     assert_eq!(e.line, 3, "{e}");
-    assert!(e.message.contains("drill") && e.message.contains("cut, union or intersect"), "{e}");
-    let e = fail(&format!("{P}boolean('cut', 5, extrude(p, vec3(1,0,0), vec3(1,1,0)))"));
+    assert!(
+        e.message.contains("drill") && e.message.contains("cut, union or intersect"),
+        "{e}"
+    );
+    let e = fail(&format!(
+        "{P}boolean('cut', 5, extrude(p, vec3(1,0,0), vec3(1,1,0)))"
+    ));
     assert_eq!(e.line, 2, "{e}");
 }
 
@@ -171,7 +212,10 @@ fn measure_points_parts_forms_and_errors() {
     assert_eq!(r.measures[0].value, 0.0);
     let e = fail("\nlocal d = measure('nope')");
     assert_eq!(e.line, 2, "{e}");
-    assert!(e.message.starts_with("measure:") && e.message.contains("string"), "{e}");
+    assert!(
+        e.message.starts_with("measure:") && e.message.contains("string"),
+        "{e}"
+    );
 }
 
 #[test]
@@ -187,15 +231,19 @@ fn transform_moves_and_rotates() {
 
 #[test]
 fn units_and_lengths() {
-    let r = ok_pad("local o = vec3(0,0,0)\nmeasure(o, vec3(mm(1500), 0, 0))\n\
+    let r = ok_pad(
+        "local o = vec3(0,0,0)\nmeasure(o, vec3(mm(1500), 0, 0))\n\
                 measure(o, vec3(cm(20), 0, 0))\nmeasure(o, vec3(len('2 m'), 0, 0))\n\
-                measure(o, vec3(m(3), 0, 0))");
+                measure(o, vec3(m(3), 0, 0))",
+    );
     let v: Vec<f64> = r.measures.iter().map(|m| m.value).collect();
     for (a, b) in v.iter().zip([1.5, 0.2, 2.0, 3.0]) {
         assert!((a - b).abs() < 1e-9, "{v:?}");
     }
-    ok_pad("assert(math.abs(angle('90 deg') - deg(90)) < 1e-12)\n\
-                assert(math.abs(deg(180) - math.pi) < 1e-12)");
+    ok_pad(
+        "assert(math.abs(angle('90 deg') - deg(90)) < 1e-12)\n\
+                assert(math.abs(deg(180) - math.pi) < 1e-12)",
+    );
     let e = fail("\n\nlocal x = angle('ninety')");
     assert_eq!(e.line, 3, "{e}");
     assert!(e.message.starts_with("angle:"), "{e}");

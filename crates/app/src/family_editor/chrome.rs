@@ -21,10 +21,7 @@ pub fn doc_tab(s: &Session) -> (String, bool) {
 /// Volume with its unit in the project units, and the solid count.
 pub fn stats_text(cat: &Catalog, volume_m3: f64, parts: usize, units: Units, ru: bool) -> String {
     let v = crate::unit_text::vol(volume_m3, ru, units);
-    cat.tf(
-        "fe.stats",
-        &[("volume", &v), ("parts", &parts.to_string())],
-    )
+    cat.tf("fe.stats", &[("volume", &v), ("parts", &parts.to_string())])
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,12 +52,18 @@ pub fn open_menu_rows(
     let fam: Vec<_> = families.iter().filter(|(_, n)| matches(n, q)).collect();
     if !fam.is_empty() {
         out.push(OpenRow::Header(Section::Families));
-        out.extend(fam.into_iter().map(|(id, n)| OpenRow::Family(*id, n.clone())));
+        out.extend(
+            fam.into_iter()
+                .map(|(id, n)| OpenRow::Family(*id, n.clone())),
+        );
     }
     let dr: Vec<_> = drafts.iter().filter(|(_, n, _)| matches(n, q)).collect();
     if !dr.is_empty() {
         out.push(OpenRow::Header(Section::Drafts));
-        out.extend(dr.into_iter().map(|(id, n, _)| OpenRow::Draft(*id, n.clone())));
+        out.extend(
+            dr.into_iter()
+                .map(|(id, n, _)| OpenRow::Draft(*id, n.clone())),
+        );
     }
     out
 }
@@ -144,10 +147,23 @@ pub fn doc_tabs(
     });
 }
 
-fn open_menu(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, project: &Project, acts: &mut Vec<Action>) {
+fn open_menu(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    cat: &Catalog,
+    project: &Project,
+    acts: &mut Vec<Action>,
+) {
     let ctx = ui.ctx().clone();
     let resp = widgets::with_icons(&ctx, |icons| {
-        widgets::icon_button(ui, icons, th, "open", false, &cat.t("family_editor.open_tip"))
+        widgets::icon_button(
+            ui,
+            icons,
+            th,
+            "open",
+            false,
+            &cat.t("family_editor.open_tip"),
+        )
     });
     let total = project.families.len() + project.drafts.len();
     let qid = resp.id.with("ux51d.q");
@@ -206,7 +222,11 @@ mod tests {
     use ddc_ui::Lang;
 
     fn fams() -> Vec<(i64, String)> {
-        vec![(1, "Door".into()), (2, "Window".into()), (3, "Doorway".into())]
+        vec![
+            (1, "Door".into()),
+            (2, "Window".into()),
+            (3, "Doorway".into()),
+        ]
     }
 
     fn drafts() -> Vec<(i64, String, Option<i64>)> {
@@ -215,11 +235,17 @@ mod tests {
 
     #[test]
     fn doc_tab_has_no_glued_bullet() {
-        let mut s = Session::new(FamDoc::blank("Door", Category::Generic, Hosting::None), None);
+        let mut s = Session::new(
+            FamDoc::blank("Door", Category::Generic, Hosting::None),
+            None,
+        );
         s.doc.dirty = true;
         let (label, dirty) = doc_tab(&s);
         assert!(dirty);
-        assert!(!label.contains('\u{2022}') && !label.ends_with(' '), "{label}");
+        assert!(
+            !label.contains('\u{2022}') && !label.ends_with(' '),
+            "{label}"
+        );
         s.doc.dirty = false;
         assert!(!doc_tab(&s).1);
     }
@@ -228,7 +254,10 @@ mod tests {
     fn stats_name_the_unit() {
         let cat = Catalog::new(Lang::En);
         let m = stats_text(&cat, 0.125, 3, Units::Metric, false);
-        assert!(m.contains("0.125") && m.contains('\u{b3}') && m.contains('3'), "{m}");
+        assert!(
+            m.contains("0.125") && m.contains('\u{b3}') && m.contains('3'),
+            "{m}"
+        );
         let i = stats_text(&cat, 0.125, 3, Units::Imperial, false);
         assert!(i.contains("ft"), "{i}");
         let ru = stats_text(&Catalog::new(Lang::Ru), 0.125, 3, Units::Metric, true);
@@ -255,7 +284,10 @@ mod tests {
         let only = open_menu_rows(&fams(), &drafts(), "chair");
         assert_eq!(
             only,
-            vec![OpenRow::Header(Section::Drafts), OpenRow::Draft(8, "Chair".into())]
+            vec![
+                OpenRow::Header(Section::Drafts),
+                OpenRow::Draft(8, "Chair".into())
+            ]
         );
         assert!(open_menu_rows(&fams(), &drafts(), "zzz").is_empty());
         assert!(open_menu_rows(&[], &[], "").is_empty());

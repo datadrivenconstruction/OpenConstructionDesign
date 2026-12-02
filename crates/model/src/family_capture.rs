@@ -13,7 +13,7 @@
 use std::collections::BTreeMap;
 
 use ddc_geom::component::meshbody::MeshBody;
-use ddc_geom::component::{ddcf, ext, expr, Category, Family, Lod, Shape, Value};
+use ddc_geom::component::{ddcf, expr, ext, Category, Family, Lod, Shape, Value};
 use ddc_geom::mesh::Mesh;
 use ddc_geom::{v3, V3};
 use rusqlite::OptionalExtension;
@@ -64,9 +64,11 @@ struct WorldBody {
 }
 
 pub(crate) fn elevation(m: &Model, level: i64) -> Result<f64, Error> {
-    m.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))
-        .optional()?
-        .ok_or_else(|| Error::Invalid(format!("family: no level {level}")))
+    m.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| {
+        r.get(0)
+    })
+    .optional()?
+    .ok_or_else(|| Error::Invalid(format!("family: no level {level}")))
 }
 
 /// `name` among `f` and its embedded definitions (a family cannot contain itself).
@@ -118,11 +120,15 @@ impl Model {
             "mass" => {
                 let s = self.mass(id)?;
                 if s.void {
-                    return invalid(format!("family: mass {id} is a void; a body in a family cuts nothing"));
+                    return invalid(format!(
+                        "family: mass {id} is a void; a body in a family cuts nothing"
+                    ));
                 }
-                let hosts: i64 =
-                    self.db
-                        .query_row("SELECT count(*) FROM mass_host WHERE mass=?1", [id], |r| r.get(0))?;
+                let hosts: i64 = self.db.query_row(
+                    "SELECT count(*) FROM mass_host WHERE mass=?1",
+                    [id],
+                    |r| r.get(0),
+                )?;
                 if hosts > 0 {
                     return invalid(format!(
                         "family: mass {id} hosts {hosts} element(s) on its faces; they would lose their host"
@@ -130,8 +136,12 @@ impl Model {
                 }
                 let mesh = self.mass_body(id)?.to_mesh();
                 let mut paint: BTreeMap<u32, String> = BTreeMap::new();
-                let mut st = self.db.prepare("SELECT face, material FROM mass_paint WHERE mass=?1")?;
-                for r in st.query_map([id], |r| Ok((r.get::<_, u32>(0)?, r.get::<_, String>(1)?)))? {
+                let mut st = self
+                    .db
+                    .prepare("SELECT face, material FROM mass_paint WHERE mass=?1")?;
+                for r in
+                    st.query_map([id], |r| Ok((r.get::<_, u32>(0)?, r.get::<_, String>(1)?)))?
+                {
                     let (f, m) = r?;
                     paint.insert(f, m);
                 }
@@ -147,21 +157,32 @@ impl Model {
                         (mat, sm)
                     })
                     .collect();
-                Ok(WorldBody { level: Some(s.level), parts })
+                Ok(WorldBody {
+                    level: Some(s.level),
+                    parts,
+                })
             }
             "solid" => {
                 let s = self.solid(id)?;
                 if s.void {
-                    return invalid(format!("family: solid {id} is a void; a body in a family cuts nothing"));
+                    return invalid(format!(
+                        "family: solid {id} is a void; a body in a family cuts nothing"
+                    ));
                 }
                 let mesh = self.solid_mesh(id)?;
                 let mat = Some(s.material).filter(|m| !m.trim().is_empty());
-                Ok(WorldBody { level: Some(s.level), parts: vec![(mat, mesh)] })
+                Ok(WorldBody {
+                    level: Some(s.level),
+                    parts: vec![(mat, mesh)],
+                })
             }
             "mesh" => {
                 let im = self.imported_mesh(id)?;
                 let (own, cat) = self.mesh_material_of(id)?;
-                Ok(WorldBody { level: im.level, parts: vec![(own.or(cat), im.mesh)] })
+                Ok(WorldBody {
+                    level: im.level,
+                    parts: vec![(own.or(cat), im.mesh)],
+                })
             }
             k => invalid(format!("family: {k} is not a body")),
         }
@@ -200,7 +221,9 @@ impl Model {
         let mut bodies = vec![];
         for (kind, id) in items {
             if self.group_of(kind, *id)?.is_some() {
-                return invalid(format!("family: {kind} {id} belongs to a group: ungroup it first"));
+                return invalid(format!(
+                    "family: {kind} {id} belongs to a group: ungroup it first"
+                ));
             }
             if *kind != "comp" {
                 for (material, mesh) in self.world_body(kind, *id)?.parts {
@@ -208,7 +231,9 @@ impl Model {
                         continue;
                     }
                     let pos = mesh.positions.iter().map(|p| to_frame(*p)).collect();
-                    let body = MeshBody::new(pos, mesh.triangles).map_err(fam_err)?.welded();
+                    let body = MeshBody::new(pos, mesh.triangles)
+                        .map_err(fam_err)?
+                        .welded();
                     bodies.push(BodyPart { material, body });
                 }
                 continue;
@@ -268,8 +293,22 @@ impl Model {
             });
         }
         out.sort_by(|a, b| {
-            (a.family.as_str(), a.ty.as_deref(), a.at[0], a.at[1], a.at[2], a.rot)
-                .partial_cmp(&(b.family.as_str(), b.ty.as_deref(), b.at[0], b.at[1], b.at[2], b.rot))
+            (
+                a.family.as_str(),
+                a.ty.as_deref(),
+                a.at[0],
+                a.at[1],
+                a.at[2],
+                a.rot,
+            )
+                .partial_cmp(&(
+                    b.family.as_str(),
+                    b.ty.as_deref(),
+                    b.at[0],
+                    b.at[1],
+                    b.at[2],
+                    b.rot,
+                ))
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
         Ok((out, bodies))
@@ -296,7 +335,10 @@ impl Model {
             return invalid("family: the selection has no geometry");
         }
         if let Some(m) = members.iter().find(|m| contains(&m.child, name)) {
-            return invalid(format!("family: {} contains {name}; a family cannot contain itself", m.family));
+            return invalid(format!(
+                "family: {} contains {name}; a family cannot contain itself",
+                m.family
+            ));
         }
         let len = |v: f64| expr::literal(expr::q(v, expr::LENGTH));
         let mut body = format!(
@@ -313,7 +355,11 @@ impl Model {
         }
         let mut defs: BTreeMap<&str, &str> = BTreeMap::new();
         for (k, m) in members.iter().enumerate() {
-            body.push_str(&format!("nest N{} {}", k + 1, quoted(&m.family, "family name")?));
+            body.push_str(&format!(
+                "nest N{} {}",
+                k + 1,
+                quoted(&m.family, "family name")?
+            ));
             if let Some(t) = &m.ty {
                 body.push_str(&format!(" type({})", quoted(t, "type name")?));
             }
@@ -408,14 +454,22 @@ impl Model {
             None => {
                 let lowest: Option<i64> = self
                     .db
-                    .query_row("SELECT id FROM level ORDER BY elevation, id LIMIT 1", [], |r| r.get(0))
+                    .query_row(
+                        "SELECT id FROM level ORDER BY elevation, id LIMIT 1",
+                        [],
+                        |r| r.get(0),
+                    )
                     .optional()?;
                 match lowest {
                     Some(l) if lo[0].is_finite() => l,
                     _ => {
                         // nothing that can go in: the member check names what cannot
                         if let Some(l) = lowest {
-                            let f = Frame { level: l, at: (0.0, 0.0, 0.0), rotation: 0.0 };
+                            let f = Frame {
+                                level: l,
+                                at: (0.0, 0.0, 0.0),
+                                rotation: 0.0,
+                            };
                             self.capture_members(items, &f)?;
                         }
                         return invalid("family: nothing selected that can go into a family");
@@ -453,18 +507,22 @@ impl Model {
         if spec.host != CompHost::None || spec.tilt.is_some() {
             return invalid("family: explode needs an instance without a host or tilt");
         }
-        let fid: i64 =
-            self.db
-                .query_row("SELECT family FROM comp_type WHERE id=?1", [spec.ctype], |r| {
-                    r.get(0)
-                })?;
+        let fid: i64 = self.db.query_row(
+            "SELECT family FROM comp_type WHERE id=?1",
+            [spec.ctype],
+            |r| r.get(0),
+        )?;
         let def: String =
             self.db
-                .query_row("SELECT def FROM comp_family WHERE id=?1", [fid], |r| r.get(0))?;
+                .query_row("SELECT def FROM comp_family WHERE id=?1", [fid], |r| {
+                    r.get(0)
+                })?;
         let f = Family::parse(&def).map_err(fam_err)?;
-        if let Some(s) = f.solids.iter().find(|s| {
-            !matches!(&s.shape, Shape::Mesh { scale: None, .. }) || s.void || s.alt
-        }) {
+        if let Some(s) = f
+            .solids
+            .iter()
+            .find(|s| !matches!(&s.shape, Shape::Mesh { scale: None, .. }) || s.void || s.alt)
+        {
             return invalid(format!(
                 "family: {} has the body {} that is not a plain mesh; open it in the Advanced editor",
                 f.name, s.name
@@ -514,7 +572,11 @@ impl Model {
                     .map(|t| if spec.mirror { [t[0], t[2], t[1]] } else { *t })
                     .collect();
                 let face_of = vec![0; triangles.len()];
-                let mesh = Mesh { positions, triangles, face_of };
+                let mesh = Mesh {
+                    positions,
+                    triangles,
+                    face_of,
+                };
                 let id = m.add_mesh(Some(spec.level), f.category.name(), &s.name, &mesh)?;
                 if let Some(mat) = &s.material {
                     let name = r.material_name(mat);
@@ -533,14 +595,20 @@ impl Model {
                         let text = texts
                             .iter()
                             .find(|t| Family::parse(t).is_ok_and(|c| c.name == *cname))
-                            .ok_or_else(|| Error::Invalid(format!("family: no definition of {cname}")))?;
+                            .ok_or_else(|| {
+                                Error::Invalid(format!("family: no definition of {cname}"))
+                            })?;
                         m.load_family(text)?
                     }
                 };
                 let child = m.family(cfid)?;
                 let is_inst = |k: &str| child.param(k).is_some_and(|q| q.instance);
-                let tvals: Vec<(String, Value)> =
-                    p.values.iter().filter(|v| !is_inst(&v.0)).cloned().collect();
+                let tvals: Vec<(String, Value)> = p
+                    .values
+                    .iter()
+                    .filter(|v| !is_inst(&v.0))
+                    .cloned()
+                    .collect();
                 let ivals: Vec<(String, Value)> =
                     p.values.iter().filter(|v| is_inst(&v.0)).cloned().collect();
                 let mut types = m.comp_types(cfid)?;

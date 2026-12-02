@@ -24,7 +24,9 @@ fn fx(elev: f64) -> Fx {
 
 impl Fx {
     fn comp(&mut self, x: f64, y: f64) -> i64 {
-        self.m.add_component(&CompSpec::at(self.lv, self.ctype, x, y)).unwrap()
+        self.m
+            .add_component(&CompSpec::at(self.lv, self.ctype, x, y))
+            .unwrap()
     }
 
     fn joint(&mut self, kind: JointKind, a: i64, b: Option<i64>, o: [f64; 3], z: [f64; 3]) -> i64 {
@@ -61,20 +63,28 @@ fn step_53_adds_the_joint_table() {
     let ps = p.to_str().unwrap();
     {
         let m = Model::open(ps).unwrap();
-        m.db.execute_batch("DROP TABLE asm_joint; ALTER TABLE comp DROP COLUMN tilt").unwrap();
-        m.db.execute("UPDATE meta SET value=51 WHERE key='schema_version'", []).unwrap();
+        m.db.execute_batch("DROP TABLE asm_joint; ALTER TABLE comp DROP COLUMN tilt")
+            .unwrap();
+        m.db.execute("UPDATE meta SET value=51 WHERE key='schema_version'", [])
+            .unwrap();
     }
     let m = Model::open(ps).unwrap();
     assert!(m.joints().unwrap().is_empty());
     // older instances stay upright: the orientation column arrives empty
-    let tilt: i64 = m
-        .db
-        .query_row("SELECT count(*) FROM pragma_table_info('comp') WHERE name='tilt'", [], |r| r.get(0))
+    let tilt: i64 =
+        m.db.query_row(
+            "SELECT count(*) FROM pragma_table_info('comp') WHERE name='tilt'",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     assert_eq!(tilt, 1);
-    let v: i64 = m
-        .db
-        .query_row("SELECT value FROM meta WHERE key='schema_version'", [], |r| r.get(0))
+    let v: i64 =
+        m.db.query_row(
+            "SELECT value FROM meta WHERE key='schema_version'",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     assert_eq!(v, crate::schema::VERSION);
 }
@@ -90,14 +100,20 @@ fn hinge_on_the_ground_turns_the_instance_and_undo_puts_it_back() {
     near(f.m.joint_value(j, Coord::Angle).unwrap().unwrap(), 0.0);
     assert_eq!(f.m.joint_value(j, Coord::Slide).unwrap(), None);
     let n = f.m.journal_len().unwrap();
-    near(f.m.joint_drive(j, Coord::Angle, FRAC_PI_2).unwrap(), FRAC_PI_2);
+    near(
+        f.m.joint_drive(j, Coord::Angle, FRAC_PI_2).unwrap(),
+        FRAC_PI_2,
+    );
     assert_eq!(f.m.journal_len().unwrap(), n + 1);
     let (x, y, z, r) = f.at(a);
     near(x, 1.0);
     near(y, -1.0);
     near(z, 0.0);
     near(r, FRAC_PI_2);
-    near(f.m.joint_value(j, Coord::Angle).unwrap().unwrap(), FRAC_PI_2);
+    near(
+        f.m.joint_value(j, Coord::Angle).unwrap().unwrap(),
+        FRAC_PI_2,
+    );
     assert!(f.m.assembly_dof(a).unwrap().residual < 1e-9);
     f.m.undo().unwrap();
     assert_eq!(f.at(a), (0.0, 0.0, 0.0, 0.0));
@@ -122,7 +138,11 @@ fn limits_clamp_a_drive_and_are_checked() {
 
 fn world(m: &Model, c: i64, p: (f64, f64, f64)) -> (f64, f64, f64) {
     let s = m.component(c).unwrap();
-    let el = m.db.query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| r.get::<_, f64>(0)).unwrap();
+    let el =
+        m.db.query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| {
+            r.get::<_, f64>(0)
+        })
+        .unwrap();
     Placement {
         origin: (s.at.0, s.at.1, el + s.at.2),
         rotation: s.rotation,
@@ -190,7 +210,10 @@ fn crank_slider_has_one_freedom_and_the_slider_follows_the_crank() {
         near(y, 0.0);
         near(z, 0.0);
         near(rot, 0.0);
-        near(f.m.joint_value(js, Coord::Slide).unwrap().unwrap(), xs - 3.0);
+        near(
+            f.m.joint_value(js, Coord::Slide).unwrap().unwrap(),
+            xs - 3.0,
+        );
         assert!(f.m.assembly_dof(crank).unwrap().residual < 1e-7);
     }
 }
@@ -202,8 +225,20 @@ fn plan_four_bar_has_one_freedom_and_drives_all_links() {
     let coupler = f.comp(1.5, 1.2);
     let rocker = f.comp(3.0, 0.7);
     let j0 = f.joint(JointKind::Revolute, crank, None, [0.0, 0.0, 0.0], UP);
-    f.joint(JointKind::Revolute, coupler, Some(crank), [0.0, 1.0, 0.0], UP);
-    f.joint(JointKind::Revolute, rocker, Some(coupler), [3.0, 1.5, 0.0], UP);
+    f.joint(
+        JointKind::Revolute,
+        coupler,
+        Some(crank),
+        [0.0, 1.0, 0.0],
+        UP,
+    );
+    f.joint(
+        JointKind::Revolute,
+        rocker,
+        Some(coupler),
+        [3.0, 1.5, 0.0],
+        UP,
+    );
     f.joint(JointKind::Revolute, rocker, None, [3.0, 0.0, 0.0], UP);
     let d = f.m.assembly_dof(coupler).unwrap();
     assert_eq!(d.comps.len(), 3);
@@ -254,7 +289,10 @@ fn bad_joints_are_refused_and_deleting_an_instance_drops_its_joints() {
         slide: None,
     };
     assert!(f.m.joint_add(&spec(JointKind::Revolute, Some(a))).is_err());
-    assert!(f.m.joint_add(&spec(JointKind::Revolute, Some(999))).is_err());
+    assert!(f
+        .m
+        .joint_add(&spec(JointKind::Revolute, Some(999)))
+        .is_err());
     let mut s = spec(JointKind::Ball, Some(b));
     s.slide = Some((0.0, 1.0));
     assert!(f.m.joint_add(&s).is_err());
@@ -264,7 +302,9 @@ fn bad_joints_are_refused_and_deleting_an_instance_drops_its_joints() {
     assert!(f.m.joint_add(&spec(JointKind::Revolute, Some(mc))).is_err());
     assert!(f.m.joints().unwrap().is_empty());
 
-    let j = f.m.joint_add(&spec(JointKind::Cylindrical, Some(b))).unwrap();
+    let j =
+        f.m.joint_add(&spec(JointKind::Cylindrical, Some(b)))
+            .unwrap();
     f.m.delete_component(b).unwrap();
     assert!(f.m.joints().unwrap().is_empty());
     f.m.undo().unwrap();
@@ -280,9 +320,17 @@ fn a_role_comp_dropped_with_its_solid_leaves_no_joint_and_undo_restores_it() {
     let mut f = fx(3.0);
     let a = f.comp(0.0, 0.0);
     f.joint(JointKind::Revolute, a, None, [1.0, 0.0, 3.0], UP);
-    f.m.db.execute("INSERT INTO solid_comp(solid, comp) VALUES (9, ?1)", [a]).unwrap();
-    f.m.op("test_drop", |db| Ok(((), 9, crate::recipe::drop_role_comp(db, 9, crate::ops::Inv::default())?)))
+    f.m.db
+        .execute("INSERT INTO solid_comp(solid, comp) VALUES (9, ?1)", [a])
         .unwrap();
+    f.m.op("test_drop", |db| {
+        Ok((
+            (),
+            9,
+            crate::recipe::drop_role_comp(db, 9, crate::ops::Inv::default())?,
+        ))
+    })
+    .unwrap();
     assert!(f.m.joints().unwrap().is_empty());
     assert!(f.m.component(a).is_err());
     f.m.undo().unwrap();

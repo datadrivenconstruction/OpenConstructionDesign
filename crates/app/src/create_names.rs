@@ -116,13 +116,22 @@ mod tests {
     fn sheet_demo_in_russian_has_russian_names() {
         let (ed, a) = built(Lang::Ru);
         let d = ed.model.sheet(a).unwrap();
-        for k in ["legal_owner", "creator", "approver", "document_type", "status"] {
+        for k in [
+            "legal_owner",
+            "creator",
+            "approver",
+            "document_type",
+            "status",
+        ] {
             assert!(cyr(&d.fields[k]), "{k}: {}", d.fields[k]);
         }
         assert!(cyr(&d.name));
         assert!(cyr(&ed.model.sheet_sets().unwrap()[0].1));
         let sheets = ed.model.sheets().unwrap();
-        assert_eq!(sheets[1].1.name, Catalog::new(Lang::Ru).t("names.sheet.site_plan"));
+        assert_eq!(
+            sheets[1].1.name,
+            Catalog::new(Lang::Ru).t("names.sheet.site_plan")
+        );
         assert!(cyr(&sheets[1].1.name));
     }
 
@@ -132,7 +141,12 @@ mod tests {
         let ru = Catalog::new(Lang::Ru);
         let probe = SheetDemoNames::new(&en);
         assert!(!cyr(&probe.owner));
-        for k in ["names.level", "names.slab", "names.roof_slab", "names.sheet.site_plan"] {
+        for k in [
+            "names.level",
+            "names.slab",
+            "names.roof_slab",
+            "names.sheet.site_plan",
+        ] {
             assert_ne!(en.t(k), k, "{k} missing in en");
             assert!(!cyr(&en.t(k)), "{k}");
             assert!(cyr(&ru.t(k)), "{k}");
@@ -144,7 +158,8 @@ mod tests {
         for lang in [Lang::En, Lang::Ru] {
             let ru = lang == Lang::Ru;
             let new_app = || {
-                let mut app = EditorApp::new(Editor::new_in_memory_in(lang).unwrap(), None, "t".into());
+                let mut app =
+                    EditorApp::new(Editor::new_in_memory_in(lang).unwrap(), None, "t".into());
                 app.sh.cat = Catalog::new(lang);
                 app
             };
@@ -155,10 +170,21 @@ mod tests {
             let mut made: Vec<String> = vec![];
             for app in [&stair, &shaft] {
                 let seeded = app.ed.levels().into_iter().next().unwrap().0;
-                made.extend(app.ed.levels().into_iter().filter(|l| l.0 != seeded).map(|l| l.1));
+                made.extend(
+                    app.ed
+                        .levels()
+                        .into_iter()
+                        .filter(|l| l.0 != seeded)
+                        .map(|l| l.1),
+                );
             }
             assert!(made.len() >= 3, "{made:?}");
-            let mut st = shaft.ed.model.sql().prepare("SELECT name FROM slab_type").unwrap();
+            let mut st = shaft
+                .ed
+                .model
+                .sql()
+                .prepare("SELECT name FROM slab_type")
+                .unwrap();
             let slabs: Vec<String> = st
                 .query_map([], |r| r.get::<_, String>(0))
                 .unwrap()

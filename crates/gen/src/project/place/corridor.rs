@@ -31,7 +31,12 @@ impl Rect {
     }
 
     pub(crate) fn ring(&self) -> Vec<(f64, f64)> {
-        vec![(self.x0, self.y0), (self.x1, self.y0), (self.x1, self.y1), (self.x0, self.y1)]
+        vec![
+            (self.x0, self.y0),
+            (self.x1, self.y0),
+            (self.x1, self.y1),
+            (self.x0, self.y1),
+        ]
     }
 }
 
@@ -45,7 +50,13 @@ pub(crate) struct Shape {
 }
 
 fn rect(x0: f64, y0: f64, x1: f64, y1: f64, part: Part) -> Rect {
-    Rect { x0, y0, x1, y1, part }
+    Rect {
+        x0,
+        y0,
+        x1,
+        y1,
+        part,
+    }
 }
 
 /// `y` from and to of the strip `a..b` metres back from the spine on `side`.
@@ -69,7 +80,13 @@ pub(crate) fn lay(p: &Problem, plan: &Plan) -> Shape {
     if let Cap::Item(i) = plan.caps[1] {
         s.rects.push(rect(xb, 0.0, p.w, full, Part::Item(i)));
     }
-    s.rects.push(rect(xa, p.depth[0], xb, p.depth[0] + p.corridor, Part::Corridor));
+    s.rects.push(rect(
+        xa,
+        p.depth[0],
+        xb,
+        p.depth[0] + p.corridor,
+        Part::Corridor,
+    ));
     for run in &plan.runs {
         lay_run(p, run, &mut s);
     }
@@ -83,7 +100,11 @@ fn lay_run(p: &Problem, run: &Run, s: &mut Shape) {
     let groups = hosts(p, run).unwrap_or_default();
     let used: f64 = run.items.iter().map(|&i| p.len(i, side)).sum();
     let left = (run.len() - used).max(0.0);
-    let grow = if left > EPS && left < p.min_w - EPS && !stores_left(p, run, left) { grower(p, run) } else { None };
+    let grow = if left > EPS && left < p.min_w - EPS && !stores_left(p, run, left) {
+        grower(p, run)
+    } else {
+        None
+    };
     let first = s.rects.len();
     let mut x = run.x0;
     for (k, &i) in run.items.iter().enumerate() {
@@ -103,7 +124,8 @@ fn lay_run(p: &Problem, run: &Run, s: &mut Shape) {
                 let front = slot - tucked / dt;
                 s.rects.push(rect(x, y0, x + front, y1, Part::Item(i)));
                 let (b0, b1) = depth_span(p, side, dt, depth);
-                s.rects.push(rect(x + front, b0, x + slot, b1, Part::Item(i)));
+                s.rects
+                    .push(rect(x + front, b0, x + slot, b1, Part::Item(i)));
                 let (f0, f1) = depth_span(p, side, 0.0, dt);
                 let mut xt = x + front;
                 for &t in ts {
@@ -121,7 +143,8 @@ fn lay_run(p: &Problem, run: &Run, s: &mut Shape) {
     }
     if left > EPS && grow.is_none() && left >= DOOR_RUN - EPS {
         s.spares.push(left < p.min_w - EPS || p.blind[side.at()]);
-        s.rects.push(rect(x, y0, run.x1, y1, Part::Spare(s.spares.len() - 1)));
+        s.rects
+            .push(rect(x, y0, run.x1, y1, Part::Spare(s.spares.len() - 1)));
         x = run.x1;
     }
     // the run ends exactly where the next part starts

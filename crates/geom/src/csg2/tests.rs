@@ -356,7 +356,11 @@ fn sphere_50k_minus_cylinder_within_budget() {
     crate::face_fill::refill_flat_faces(&mut again, &all, 0);
     flip_caps(&mut again, TOL.length);
     let post = t1.elapsed().as_secs_f64();
-    eprintln!("sphere 50k - cylinder: {secs:.3} s (output passes {post:.3} s, {:.1}%), {:?}", 100.0 * post / secs, r.stats);
+    eprintln!(
+        "sphere 50k - cylinder: {secs:.3} s (output passes {post:.3} s, {:.1}%), {:?}",
+        100.0 * post / secs,
+        r.stats
+    );
     assert!(r.mesh.is_watertight());
     let i = run(&s, &c, BoolOp::Intersect).volume();
     assert!((r.mesh.volume() + i - s.volume()).abs() < 1e-9);
@@ -374,7 +378,8 @@ fn repeated_cuts_stay_linear_and_free_of_caps() {
     for i in 0..7 {
         for j in 0..8 {
             let c = cyl(0.5 + i as f64, 0.5 + j as f64, 0.3, -0.1, 0.4, 24);
-            let r = mesh_boolean(&m, &c, BoolOp::Subtract, TOL).unwrap_or_else(|e| panic!("cut {i} {j}: {e}"));
+            let r = mesh_boolean(&m, &c, BoolOp::Subtract, TOL)
+                .unwrap_or_else(|e| panic!("cut {i} {j}: {e}"));
             m = r.mesh;
             assert!(m.is_watertight());
             let caps: Vec<String> = m
@@ -392,10 +397,18 @@ fn repeated_cuts_stay_linear_and_free_of_caps() {
     let holes = tris.len();
     // a hole: 48 wall triangles and a 24-gon in the top and the bottom (about 26 each), plus
     // the points where face triangles meet its rim; 300 per hole leaves room for those
-    assert!(tris[holes - 1] <= 12 + 300 * holes, "{} triangles for {holes} holes", tris[holes - 1]);
+    assert!(
+        tris[holes - 1] <= 12 + 300 * holes,
+        "{} triangles for {holes} holes",
+        tris[holes - 1]
+    );
     // linear: twice the holes, about twice the triangles (quadratic growth gives four times)
     let half = tris[holes / 2 - 1];
-    assert!(tris[holes - 1] as f64 <= 2.5 * half as f64, "{half} -> {}", tris[holes - 1]);
+    assert!(
+        tris[holes - 1] as f64 <= 2.5 * half as f64,
+        "{half} -> {}",
+        tris[holes - 1]
+    );
     // the work per cut does not grow with the holes already there
     let early = *pairs[..8].iter().max().unwrap();
     let late = *pairs[holes - 8..].iter().max().unwrap();
@@ -405,7 +418,10 @@ fn repeated_cuts_stay_linear_and_free_of_caps() {
 /// A cap, its height and the triangles across each of its edges (for failure messages).
 fn cap_report(m: &Mesh, t: [u32; 3]) -> String {
     let (h, k) = needle_height(m, t);
-    let mut s = format!("cap {t:?} h {h:e} long edge {k} pts {:?}", t.map(|i| m.positions[i as usize]));
+    let mut s = format!(
+        "cap {t:?} h {h:e} long edge {k} pts {:?}",
+        t.map(|i| m.positions[i as usize])
+    );
     for e in 0..3 {
         let (a, b) = (t[e], t[(e + 1) % 3]);
         let across: Vec<String> = m
@@ -413,7 +429,13 @@ fn cap_report(m: &Mesh, t: [u32; 3]) -> String {
             .iter()
             .enumerate()
             .filter(|(_, u)| (0..3).any(|q| u[q] == b && u[(q + 1) % 3] == a))
-            .map(|(i, u)| format!("#{i} {u:?} h {:e} face {}", needle_height(m, *u).0, m.face_of[i]))
+            .map(|(i, u)| {
+                format!(
+                    "#{i} {u:?} h {:e} face {}",
+                    needle_height(m, *u).0,
+                    m.face_of[i]
+                )
+            })
             .collect();
         s += &format!("\n  edge {a}-{b}: {across:?}");
     }
@@ -444,7 +466,10 @@ fn routing_follows_the_face_pair_count_not_the_sum() {
     use crate::csg_check::{routed_boolean, BoolPath};
     use crate::mass::{cuboid, revolve_ids};
     use crate::math::v2;
-    let t = Tol { length: 1e-7, angle: 1e-9 };
+    let t = Tol {
+        length: 1e-7,
+        angle: 1e-9,
+    };
     // a faceted ring of 256 segments (1024 faces, under any sum threshold of 2000) and a bar
     let prof = [v2(0.5, 0.0), v2(1.0, 0.0), v2(1.0, 1.0), v2(0.5, 1.0)];
     let ring = revolve_ids(&prof, &[], TAU, 256).unwrap();
@@ -455,7 +480,10 @@ fn routing_follows_the_face_pair_count_not_the_sum() {
     out.validate(t).unwrap();
     // two blocks: few pairs, the planar path
     let b2 = cuboid(v3(0.5, 0.5, 0.5), v3(3., 3., 3.));
-    assert_eq!(routed_boolean(&bar, &b2, BoolOp::Union, t).1, BoolPath::Planar);
+    assert_eq!(
+        routed_boolean(&bar, &b2, BoolOp::Union, t).1,
+        BoolPath::Planar
+    );
     assert!(prefers_mesh(1024, 6) && !prefers_mesh(40, 40) && prefers_mesh(64, 64));
 }
 
@@ -463,7 +491,12 @@ fn routing_follows_the_face_pair_count_not_the_sum() {
 fn a_cap_is_flipped_into_its_neighbour() {
     // square a b e d split along a-b with c on that edge up to 1e-15: cap (a, b, c) on top
     let mut m = Mesh::default();
-    m.positions = vec![v3(0., 0., 0.), v3(1., 0., 0.), v3(0.4, 1e-15, 0.), v3(0.5, -1., 0.)];
+    m.positions = vec![
+        v3(0., 0., 0.),
+        v3(1., 0., 0.),
+        v3(0.4, 1e-15, 0.),
+        v3(0.5, -1., 0.),
+    ];
     m.triangles = vec![[0, 1, 2], [1, 0, 3]];
     m.face_of = vec![1, 2];
     flip_caps(&mut m, 1e-9);
@@ -472,12 +505,28 @@ fn a_cap_is_flipped_into_its_neighbour() {
     assert!(m.triangles.iter().all(|t| needle_height(&m, *t).0 >= 1e-9));
     // a split point 1e-15 from a corner: the edge between them collapses and its two slivers go
     let mut m = Mesh::default();
-    m.positions = vec![v3(0., 0., 0.), v3(1., 0., 0.), v3(0., 1., 0.), v3(0., 0., 1.), v3(1e-15, 0., 0.)];
-    m.triangles = vec![[4, 2, 1], [0, 2, 4], [0, 4, 3], [4, 1, 3], [1, 2, 3], [2, 0, 3]];
+    m.positions = vec![
+        v3(0., 0., 0.),
+        v3(1., 0., 0.),
+        v3(0., 1., 0.),
+        v3(0., 0., 1.),
+        v3(1e-15, 0., 0.),
+    ];
+    m.triangles = vec![
+        [4, 2, 1],
+        [0, 2, 4],
+        [0, 4, 3],
+        [4, 1, 3],
+        [1, 2, 3],
+        [2, 0, 3],
+    ];
     m.face_of = vec![1, 1, 2, 2, 3, 4];
     assert!(m.is_watertight());
     flip_caps(&mut m, 1e-9);
-    assert_eq!(m.triangles, vec![[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]);
+    assert_eq!(
+        m.triangles,
+        vec![[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]
+    );
     assert_eq!(m.face_of, vec![1, 2, 3, 4]);
     assert!(m.is_watertight());
     // a mirrored pair of caps closes on itself and goes

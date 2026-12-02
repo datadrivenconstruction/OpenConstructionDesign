@@ -100,9 +100,13 @@ fn is_inline_mod(rest: &str) -> bool {
         },
         None => rest.strip_prefix("pub ").map_or(rest, str::trim_start),
     };
-    let Some(rest) = rest.strip_prefix("mod ") else { return false };
+    let Some(rest) = rest.strip_prefix("mod ") else {
+        return false;
+    };
     let rest = rest.trim_start();
-    let name = rest.find(|c: char| !(c.is_alphanumeric() || c == '_')).unwrap_or(rest.len());
+    let name = rest
+        .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .unwrap_or(rest.len());
     name > 0 && rest[name..].trim_start().starts_with('{')
 }
 
@@ -119,7 +123,10 @@ fn test_mod_end(lines: &[&str], i: usize) -> Option<usize> {
         rest = lines.get(j)?.trim();
     }
     // a `#[cfg(test)]` function at file level is test code as much as a test module
-    let test_fn = rest.strip_prefix("pub(crate) ").unwrap_or(rest).starts_with("fn ");
+    let test_fn = rest
+        .strip_prefix("pub(crate) ")
+        .unwrap_or(rest)
+        .starts_with("fn ");
     if is_inline_mod(rest) || test_fn {
         block_end(lines, j)
     } else {
@@ -222,8 +229,12 @@ fn production_part_cuts_only_inline_test_modules() {
                #[cfg(test)]\n#[test]\nfn g() {\n    let _ = \"\u{416}5\";\n}\nconst G: &str = \"\u{416}6\";\n";
     let p = production_part(src);
     assert_eq!(p.lines().count(), src.lines().count(), "line numbers kept");
-    let hits: Vec<usize> =
-        p.lines().enumerate().filter(|(_, l)| cyr(l)).map(|(n, _)| n + 1).collect();
+    let hits: Vec<usize> = p
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| cyr(l))
+        .map(|(n, _)| n + 1)
+        .collect();
     // `mod decl;` does not end the scan; the inline modules (pub(crate), one-line) and the
     // file-level test function are skipped
     assert_eq!(hits, vec![4, 15, 22]);
@@ -247,7 +258,9 @@ fn scan(dir: &Path, bad: &mut Vec<String>) {
         if skip {
             continue;
         }
-        let Ok(src) = std::fs::read_to_string(&p) else { continue };
+        let Ok(src) = std::fs::read_to_string(&p) else {
+            continue;
+        };
         for (n, l) in production_part(&src).lines().enumerate() {
             if l.trim_start().starts_with("//") || !cyr(l) {
                 continue;
@@ -271,5 +284,9 @@ fn no_cyrillic_in_production_code() {
     for c in std::fs::read_dir(&root).unwrap().flatten() {
         scan(&c.path().join("src"), &mut bad);
     }
-    assert!(bad.is_empty(), "Cyrillic outside comments: {:?}", &bad[..bad.len().min(20)]);
+    assert!(
+        bad.is_empty(),
+        "Cyrillic outside comments: {:?}",
+        &bad[..bad.len().min(20)]
+    );
 }

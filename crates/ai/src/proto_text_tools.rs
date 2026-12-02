@@ -411,7 +411,11 @@ mod tests {
     fn block_parses_at_every_cut() {
         let s = "\u{0418}\u{0449}\u{0443}.\n```tool\n{\"name\":\"query_elements\",\"args\":{\"filter\":\"\u{0434}\u{0432}\u{0435}\u{0440}\u{044c}\"}}\n```\n\u{0413}\u{043e}\u{0442}\u{043e}\u{0432}\u{043e}.";
         let mut want = vec![text("\u{0418}\u{0449}\u{0443}.\n")];
-        want.extend(call("t1", "query_elements", "{\"filter\":\"\u{0434}\u{0432}\u{0435}\u{0440}\u{044c}\"}"));
+        want.extend(call(
+            "t1",
+            "query_elements",
+            "{\"filter\":\"\u{0434}\u{0432}\u{0435}\u{0440}\u{044c}\"}",
+        ));
         want.push(text("\n\u{0413}\u{043e}\u{0442}\u{043e}\u{0432}\u{043e}."));
         assert_eq!(parse_cuts(&[s]), want);
         for (i, _) in s.char_indices().skip(1) {

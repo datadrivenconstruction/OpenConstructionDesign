@@ -155,7 +155,12 @@ fn setup(seed: u64, tag: &str) -> (Model, Case) {
             }
             Dec::Pending => {}
         }
-        blanks.push(Blank { row, hits: hits_of(key), element: element_of(key), dec: d });
+        blanks.push(Blank {
+            row,
+            hits: hits_of(key),
+            element: element_of(key),
+            dec: d,
+        });
     };
 
     // Grid index k is sheet row k + 1 (row 0 is the header); deleted rows shift the rest up.
@@ -235,11 +240,23 @@ fn setup(seed: u64, tag: &str) -> (Model, Case) {
         out.extend(tail);
         *g = out;
     });
-    (m, Case { book, src, dec, blanks })
+    (
+        m,
+        Case {
+            book,
+            src,
+            dec,
+            blanks,
+        },
+    )
 }
 
 fn opts(apply: bool, delete_missing: bool) -> ImportOptions {
-    ImportOptions { apply, delete_missing, new_params: false }
+    ImportOptions {
+        apply,
+        delete_missing,
+        new_params: false,
+    }
 }
 
 fn snapshot(m: &Model) -> Vec<String> {
@@ -265,15 +282,26 @@ fn snapshot(m: &Model) -> Vec<String> {
 }
 
 fn ops(m: &Model) -> i64 {
-    m.sql().query_row("SELECT count(*) FROM op", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT count(*) FROM op", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn exists(m: &Model, id: i64) -> bool {
-    m.sql().query_row("SELECT count(*) FROM room WHERE id=?1", [id], |r| r.get::<_, i64>(0)).unwrap() > 0
+    m.sql()
+        .query_row("SELECT count(*) FROM room WHERE id=?1", [id], |r| {
+            r.get::<_, i64>(0)
+        })
+        .unwrap()
+        > 0
 }
 
 fn deleted_ids(rep: &Report) -> Vec<i64> {
-    rep.changes.iter().filter(|c| c.kind() == "deleted").filter_map(|c| c.id).collect()
+    rep.changes
+        .iter()
+        .filter(|c| c.kind() == "deleted")
+        .filter_map(|c| c.id)
+        .collect()
 }
 
 fn preview_equals_apply(seed: u64, dm: bool, tag: &str) -> Result<(), String> {
@@ -286,23 +314,41 @@ fn preview_equals_apply(seed: u64, dm: bool, tag: &str) -> Result<(), String> {
     }
     let ap = import_xlsx_keyed(&mut m, &case.book, opts(true, dm), &case.dec).map_err(&bad)?;
     if !pv.rejected.is_empty() || !ap.rejected.is_empty() || !ap.applied {
-        return Err(bad(format!("rejected {:?} / {:?}, applied {}", pv.rejected, ap.rejected, ap.applied)));
+        return Err(bad(format!(
+            "rejected {:?} / {:?}, applied {}",
+            pv.rejected, ap.rejected, ap.applied
+        )));
     }
     if pv.counts() != ap.counts() {
-        return Err(bad(format!("counts {:?} != {:?}", pv.counts(), ap.counts())));
+        return Err(bad(format!(
+            "counts {:?} != {:?}",
+            pv.counts(),
+            ap.counts()
+        )));
     }
-    let key = |r: &Report| r.matches.iter().map(|k| (k.row, k.id, k.state, k.changes.len())).collect::<Vec<_>>();
+    let key = |r: &Report| {
+        r.matches
+            .iter()
+            .map(|k| (k.row, k.id, k.state, k.changes.len()))
+            .collect::<Vec<_>>()
+    };
     if key(&pv) != key(&ap) || pv.pending_matches() != ap.pending_matches() {
         return Err(bad("matches differ between preview and apply".into()));
     }
-    if (pv.changes.len(), pv.edits.len(), pv.ignored.len()) != (ap.changes.len(), ap.edits.len(), ap.ignored.len()) {
-        return Err(bad("changes, edits or ignored differ between preview and apply".into()));
+    if (pv.changes.len(), pv.edits.len(), pv.ignored.len())
+        != (ap.changes.len(), ap.edits.len(), ap.ignored.len())
+    {
+        return Err(bad(
+            "changes, edits or ignored differ between preview and apply".into(),
+        ));
     }
     let c = ap.counts();
     let expect = before.len() + c.added - c.deleted;
     let after = snapshot(&m).len();
     if after != expect {
-        return Err(bad(format!("{after} rooms after apply, the counts promise {expect}")));
+        return Err(bad(format!(
+            "{after} rooms after apply, the counts promise {expect}"
+        )));
     }
     Ok(())
 }
@@ -314,14 +360,20 @@ fn no_matched_element_deleted(seed: u64, dm: bool, tag: &str) -> Result<(), Stri
     let deleted = deleted_ids(&pv);
     for km in &pv.matches {
         if deleted.contains(&km.id) {
-            return Err(bad(format!("room {} is matched by row {} and deleted", km.id, km.row)));
+            return Err(bad(format!(
+                "room {} is matched by row {} and deleted",
+                km.id, km.row
+            )));
         }
     }
     // Rejected row: the user said the row is not that element, so the element must survive.
     for b in case.blanks.iter().filter(|b| b.dec == Dec::Reject) {
         if let Some(id) = b.element {
             if deleted.contains(&id) {
-                return Err(bad(format!("room {id} was matched by rejected row {} and is deleted", b.row)));
+                return Err(bad(format!(
+                    "room {id} was matched by rejected row {} and is deleted",
+                    b.row
+                )));
             }
         }
     }
@@ -331,8 +383,15 @@ fn no_matched_element_deleted(seed: u64, dm: bool, tag: &str) -> Result<(), Stri
         if b.hits == 0 || b.dec == Dec::Reject || matched {
             continue;
         }
-        if !pv.ignored.iter().any(|i| i.sheet == "Rooms" && i.row == b.row && !i.reason.is_empty()) {
-            return Err(bad(format!("row {} ({} hits) is unmatched and has no reason", b.row, b.hits)));
+        if !pv
+            .ignored
+            .iter()
+            .any(|i| i.sheet == "Rooms" && i.row == b.row && !i.reason.is_empty())
+        {
+            return Err(bad(format!(
+                "row {} ({} hits) is unmatched and has no reason",
+                b.row, b.hits
+            )));
         }
     }
     let ap = import_xlsx_keyed(&mut m, &case.book, opts(true, dm), &case.dec).map_err(&bad)?;
@@ -347,7 +406,10 @@ fn no_matched_element_deleted(seed: u64, dm: bool, tag: &str) -> Result<(), Stri
     for b in case.blanks.iter().filter(|b| b.dec == Dec::Reject) {
         if let Some(id) = b.element {
             if !exists(&m, id) {
-                return Err(bad(format!("room {id} of rejected row {} is gone after apply", b.row)));
+                return Err(bad(format!(
+                    "room {id} of rejected row {} is gone after apply",
+                    b.row
+                )));
             }
         }
     }
@@ -365,7 +427,9 @@ fn undo_restores(seed: u64, dm: bool, tag: &str) -> Result<(), String> {
     }
     let step = ops(&m) - ops0;
     if step != 1 {
-        return Err(bad(format!("the import recorded {step} operations, expected one undo step")));
+        return Err(bad(format!(
+            "the import recorded {step} operations, expected one undo step"
+        )));
     }
     if snapshot(&m) == before {
         return Err(bad("the import changed nothing".into()));
@@ -373,11 +437,22 @@ fn undo_restores(seed: u64, dm: bool, tag: &str) -> Result<(), String> {
     m.undo().map_err(|e| bad(e.to_string()))?;
     let after = snapshot(&m);
     if after.len() != before.len() {
-        return Err(bad(format!("{} rooms after undo, {} before", after.len(), before.len())));
+        return Err(bad(format!(
+            "{} rooms after undo, {} before",
+            after.len(),
+            before.len()
+        )));
     }
     if after != before {
-        let at = after.iter().zip(&before).position(|(a, b)| a != b).unwrap_or(0);
-        return Err(bad(format!("undo left a different value at row {at}: {} vs {}", after[at], before[at])));
+        let at = after
+            .iter()
+            .zip(&before)
+            .position(|(a, b)| a != b)
+            .unwrap_or(0);
+        return Err(bad(format!(
+            "undo left a different value at row {at}: {} vs {}",
+            after[at], before[at]
+        )));
     }
     Ok(())
 }
@@ -391,7 +466,12 @@ fn sweep(seeds: std::ops::Range<u64>, tag: &str, f: fn(u64, bool, &str) -> Resul
         fails.is_empty(),
         "{} failing runs, first: {}",
         fails.len(),
-        fails.iter().take(5).cloned().collect::<Vec<_>>().join(" ;; ")
+        fails
+            .iter()
+            .take(5)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" ;; ")
     );
 }
 

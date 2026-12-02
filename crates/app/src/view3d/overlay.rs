@@ -70,9 +70,10 @@ pub fn bar_items(ortho: bool, vg_open: bool) -> [BarItem; 3] {
 pub fn walk_text(speed_mps: f32, units: crate::units::Units, ru: bool) -> (String, &'static str) {
     let (v, key) = match units {
         crate::units::Units::Metric => (f64::from(speed_mps), "v3d.walk.unit.m"),
-        crate::units::Units::Imperial => {
-            (f64::from(speed_mps) / crate::units::FOOT, "v3d.walk.unit.ft")
-        }
+        crate::units::Units::Imperial => (
+            f64::from(speed_mps) / crate::units::FOOT,
+            "v3d.walk.unit.ft",
+        ),
     };
     let n = crate::units::fmt_num_lang(v, 1, crate::units::lang_of(ru));
     (n, key)
@@ -108,20 +109,11 @@ pub fn show(
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = space::XS;
                     for s in VisualStyle::ALL {
-                        let tip = v
-                            .nav
-                            .t(&format!("v3d.style.tip.{}", s.key()))
-                            .to_owned();
+                        let tip = v.nav.t(&format!("v3d.style.tip.{}", s.key())).to_owned();
                         let icon = crate::gfx_ui::style_icon(s);
                         let on = v.nav.style == s;
-                        let b = ddc_ui::widgets::icon_button(
-                            ui,
-                            &mut v.gfx.icons,
-                            &th,
-                            icon,
-                            on,
-                            &tip,
-                        );
+                        let b =
+                            ddc_ui::widgets::icon_button(ui, &mut v.gfx.icons, &th, icon, on, &tip);
                         if b.clicked() {
                             v.nav.style = s;
                         }
@@ -274,7 +266,10 @@ pub fn show(
             egui::Area::new(id.with("v3d_hint"))
                 .order(ddc_ui::z::Z::Canvas.order())
                 .pivot(egui::Align2::CENTER_BOTTOM)
-                .fixed_pos(egui::pos2(rect.center().x, hint_bottom(rect.bottom(), ddc_ui::theme::of(&ctx).d().control)))
+                .fixed_pos(egui::pos2(
+                    rect.center().x,
+                    hint_bottom(rect.bottom(), ddc_ui::theme::of(&ctx).d().control),
+                ))
                 .interactable(false)
                 .show(&ctx, |ui| frame(v.dark).show(ui, |ui| ui.label(text)));
         }
@@ -307,7 +302,9 @@ pub(crate) fn hint_bottom(canvas_bottom: f32, control: f32) -> f32 {
 /// Saved-views dropdown under the bar's views button: save field, then one row per view
 /// (open, quiet Update, quiet remove). Delete is undoable through the status toast.
 fn views_menu(v: &mut Viewport, anchor: &egui::Response, th: &ddc_ui::Theme) {
-    egui::Popup::menu(anchor).gap(space::XS).show(|ui| views_body(v, ui, th));
+    egui::Popup::menu(anchor)
+        .gap(space::XS)
+        .show(|ui| views_body(v, ui, th));
 }
 
 fn views_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
@@ -383,11 +380,17 @@ fn view_row(
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, on, cur, name));
     let s = th.sem();
     if cur {
-        ui.painter().rect_filled(rect, th.radius("sm"), s.selection_bg);
+        ui.painter()
+            .rect_filled(rect, th.radius("sm"), s.selection_bg);
     } else if resp.hovered() {
-        ui.painter().rect_filled(rect, th.radius("sm"), th.hover_fill());
+        ui.painter()
+            .rect_filled(rect, th.radius("sm"), th.hover_fill());
     }
-    let role = if cur { ddc_ui::theme::Role::BodyStrong } else { ddc_ui::theme::Role::Body };
+    let role = if cur {
+        ddc_ui::theme::Role::BodyStrong
+    } else {
+        ddc_ui::theme::Role::Body
+    };
     let inner = rect.shrink2(egui::vec2(space::SM, 0.0));
     let cut = ddc_ui::widgets::text::paint_in(
         ui,
@@ -444,14 +447,8 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
         let caps = v.nav.t("v3d.box.caps").to_owned();
         ddc_ui::widgets::checkbox(ui, &th, &mut v.nav.caps, &caps);
         let sel_tip = v.nav.t("v3d.box.sel").to_owned();
-        let pick = ddc_ui::widgets::icon_button(
-            ui,
-            &mut v.gfx.icons,
-            &th,
-            "select",
-            false,
-            &sel_tip,
-        );
+        let pick =
+            ddc_ui::widgets::icon_button(ui, &mut v.gfx.icons, &th, "select", false, &sel_tip);
         if pick.clicked() {
             let sel: Option<Aabb> = v.highlight.and_then(|r| scene.bounds_of(r));
             if let Some(s) = sel.or(scene.bounds) {
@@ -478,13 +475,8 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
             }
         }
         let off_tip = v.nav.t("v3d.box.off").to_owned();
-        let off = ddc_ui::widgets::icon_button_danger(
-            ui,
-            &mut v.gfx.icons,
-            &th,
-            "delete",
-            &off_tip,
-        );
+        let off =
+            ddc_ui::widgets::icon_button_danger(ui, &mut v.gfx.icons, &th, "delete", &off_tip);
         if off.clicked() {
             v.section_box = None;
             v.nav.level_view = None;
@@ -520,7 +512,13 @@ pub(crate) fn layout_probe(cat: &ddc_ui::Catalog) -> crate::layout_contract::Pro
     v.nav.labels = super::Labels::load(cat);
     v.nav.vg_open = true;
     // two categories carry a rule so that the active slider row is drawn too
-    v.nav.rules.insert(CATS[0].to_string(), CatRule { visible: true, transparency: 40 });
+    v.nav.rules.insert(
+        CATS[0].to_string(),
+        CatRule {
+            visible: true,
+            transparency: 40,
+        },
+    );
     let id = egui::Id::new("layout.v3d_vg");
     crate::layout_contract::probe_id(id, |ctx| {
         vg_window(ctx, &mut v, id, Pos2::new(40.0, 60.0));
@@ -553,10 +551,20 @@ pub(crate) fn panel_probe(
         max: ddc_render::glam::Vec3::splat(5.0),
     });
     v.nav.level_view = Some((1, 3.0));
-    v.nav.saved = views.iter().enumerate().map(|(i, n)| (i as i64 + 1, n.to_string())).collect();
+    v.nav.saved = views
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (i as i64 + 1, n.to_string()))
+        .collect();
     v.nav.current = Some(1);
     for c in CATS {
-        v.nav.rules.insert(c.to_string(), CatRule { visible: false, transparency: 30 });
+        v.nav.rules.insert(
+            c.to_string(),
+            CatRule {
+                visible: false,
+                transparency: 30,
+            },
+        );
     }
     let scene = Scene::default();
     let (ctx, _) = crate::layout_contract::driven_ctx();
@@ -571,21 +579,23 @@ pub(crate) fn panel_probe(
                 vg_window(ctx, &mut v, id, Pos2::new(40.0, 60.0));
                 return;
             }
-            egui::Area::new(id).fixed_pos(Pos2::new(40.0, 60.0)).show(ctx, |ui| {
-                let t = ddc_ui::theme::of(ui.ctx());
-                match kind {
-                    // on its plate, as the view draws it
-                    PanelKind::Box => {
-                        let dark = v.dark;
-                        frame(dark).show(ui, |ui| box_panel(&mut v, ui, &scene, 0.0));
+            egui::Area::new(id)
+                .fixed_pos(Pos2::new(40.0, 60.0))
+                .show(ctx, |ui| {
+                    let t = ddc_ui::theme::of(ui.ctx());
+                    match kind {
+                        // on its plate, as the view draws it
+                        PanelKind::Box => {
+                            let dark = v.dark;
+                            frame(dark).show(ui, |ui| box_panel(&mut v, ui, &scene, 0.0));
+                        }
+                        // in the menu frame the view's drop-down gives it
+                        PanelKind::Views => {
+                            egui::Frame::menu(ui.style()).show(ui, |ui| views_body(&mut v, ui, &t));
+                        }
+                        PanelKind::Graphics => {}
                     }
-                    // in the menu frame the view's drop-down gives it
-                    PanelKind::Views => {
-                        egui::Frame::menu(ui.style()).show(ui, |ui| views_body(&mut v, ui, &t));
-                    }
-                    PanelKind::Graphics => {}
-                }
-            });
+                });
         });
     }
     // the box is a bare area on a plate, not a window: its room is the plate less its margin
@@ -621,7 +631,10 @@ fn vg_panel(v: &mut Viewport, ui: &mut egui::Ui) {
         .iter()
         .map(|c| {
             let name = v.nav.t(&format!("v3d.cat.{c}")).to_owned();
-            ui.painter().layout_no_wrap(name, font.clone(), egui::Color32::PLACEHOLDER).size().x
+            ui.painter()
+                .layout_no_wrap(name, font.clone(), egui::Color32::PLACEHOLDER)
+                .size()
+                .x
         })
         .fold(0.0f32, f32::max);
     let check_w = ddc_ui::theme::control::CHECK + space::SM + widest.ceil();
@@ -651,7 +664,11 @@ fn vg_panel(v: &mut Viewport, ui: &mut egui::Ui) {
         });
     ui.add_space(space::XS);
     let reset = v.nav.t("v3d.vg.reset").to_owned();
-    if ddc_ui::widgets::Button::secondary(&reset).small().show(ui, &th).clicked() {
+    if ddc_ui::widgets::Button::secondary(&reset)
+        .small()
+        .show(ui, &th)
+        .clicked()
+    {
         v.nav.rules.clear();
     }
 }
@@ -674,7 +691,12 @@ mod tests {
     fn panels_use_kit_widgets_only() {
         let src = include_str!("overlay.rs");
         let prod = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
-        let raws = [".checkbox(", ".small_button(", ".selectable_label(", ".button("];
+        let raws = [
+            ".checkbox(",
+            ".small_button(",
+            ".selectable_label(",
+            ".button(",
+        ];
         for raw in raws {
             assert!(!prod.contains(raw), "raw widget {raw} in view3d/overlay.rs");
         }
@@ -704,14 +726,19 @@ mod tests {
                             .filter(|c| c.role == egui::accesskit::Role::CheckBox)
                             .count();
                         assert_eq!(boxes, CATS.len(), "{tag}: one named checkbox per category");
-                        assert!(p
-                            .controls
-                            .iter()
-                            .filter(|c| c.role == egui::accesskit::Role::CheckBox)
-                            .all(|c| !c.label.is_empty()), "{tag}: unnamed checkbox");
+                        assert!(
+                            p.controls
+                                .iter()
+                                .filter(|c| c.role == egui::accesskit::Role::CheckBox)
+                                .all(|c| !c.label.is_empty()),
+                            "{tag}: unnamed checkbox"
+                        );
                     }
                     if kind == PanelKind::Views {
-                        assert!(p.elided.iter().any(|t| t == long), "{tag}: long name not elided");
+                        assert!(
+                            p.elided.iter().any(|t| t == long),
+                            "{tag}: long name not elided"
+                        );
                     }
                 }
             }
@@ -726,7 +753,10 @@ mod tests {
         let [p, _, g] = bar_items(true, true);
         assert!(p.on && g.on);
         assert_eq!(p.tip, "v3d.proj.to_persp");
-        assert_ne!(bar_items(true, false)[0].icon, bar_items(false, false)[0].icon);
+        assert_ne!(
+            bar_items(true, false)[0].icon,
+            bar_items(false, false)[0].icon
+        );
     }
 
     #[test]
@@ -817,7 +847,10 @@ mod hint_tests {
             // the bar: SM above the canvas bottom, two frame margins and a control row tall
             let bar_top = canvas_bottom - space::SM - (2.0 * space::XS + control);
             let hint = hint_bottom(canvas_bottom, control);
-            assert!(hint < bar_top, "control {control}: hint bottom {hint} reaches the bar top {bar_top}");
+            assert!(
+                hint < bar_top,
+                "control {control}: hint bottom {hint} reaches the bar top {bar_top}"
+            );
             // the old resting place (a fixed gap over the canvas bottom) was inside the bar
             assert!(canvas_bottom - space::MD > bar_top, "control {control}");
         }

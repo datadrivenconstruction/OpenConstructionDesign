@@ -131,7 +131,13 @@ impl Draft {
     }
 
     fn findings(&self, std: Standard, r: &Row) -> Vec<RuleFinding> {
-        preview_rules(std, &r.circuit.spec, &r.report, &self.to_spec(), self.total())
+        preview_rules(
+            std,
+            &r.circuit.spec,
+            &r.report,
+            &self.to_spec(),
+            self.total(),
+        )
     }
 }
 
@@ -165,7 +171,11 @@ fn load_rows(m: &Model) -> Result<(Vec<Row>, Standard), ddc_model::Error> {
     for c in m.circuits(None)? {
         let report = m.circuit_report(&c)?;
         let loads = m.circuit_device_loads(&c)?;
-        rows.push(Row { circuit: c, report, loads });
+        rows.push(Row {
+            circuit: c,
+            report,
+            loads,
+        });
     }
     Ok((rows, m.elec_standard()?))
 }
@@ -181,10 +191,18 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     let mut open = true;
     {
         let cat = &app.sh.cat;
-        let cx = Cx { cat, th: &th, ru: cat.lang == ddc_ui::i18n::Lang::Ru };
-        crate::ui_kit::Dialog::new("mep.circuits", cat.t("ce.title"), crate::ui_kit::DialogSize::Wide)
-            .open(&mut open)
-            .show(ctx, |ui| body(ui, &cx, &mut w, &mut acts));
+        let cx = Cx {
+            cat,
+            th: &th,
+            ru: cat.lang == ddc_ui::i18n::Lang::Ru,
+        };
+        crate::ui_kit::Dialog::new(
+            "mep.circuits",
+            cat.t("ce.title"),
+            crate::ui_kit::DialogSize::Wide,
+        )
+        .open(&mut open)
+        .show(ctx, |ui| body(ui, &cx, &mut w, &mut acts));
     }
     w.open = open;
     for Act::Op(f) in acts {
@@ -210,12 +228,15 @@ fn refresh(w: &mut CircuitEdit, m: &Model, rev: u64) {
         }
     }
     let rows = &w.cache.as_ref().expect("just set").1;
-    if w.sel.is_none_or(|s| !rows.iter().any(|r| r.circuit.id == s)) {
+    if w.sel
+        .is_none_or(|s| !rows.iter().any(|r| r.circuit.id == s))
+    {
         w.sel = rows.first().map(|r| r.circuit.id);
         w.draft = None;
     }
     let keep = w.draft.as_ref().is_some_and(|d| {
-        rows.iter().any(|r| r.circuit.id == d.id && r.circuit.spec == d.orig)
+        rows.iter()
+            .any(|r| r.circuit.id == d.id && r.circuit.spec == d.orig)
     });
     if !keep {
         w.draft = None;
@@ -241,22 +262,26 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CircuitEdit, acts: &mut Vec<Act>) {
     }
     ui.columns(2, |cols| {
         let [left, right] = cols else { return };
-        egui::ScrollArea::vertical().id_salt("ce_list").show(left, |ui| {
-            for r in rows.iter() {
-                let selected = w.sel == Some(r.circuit.id);
-                if list_row(ui, cx, selected, r).clicked() && !selected {
-                    w.sel = Some(r.circuit.id);
-                    w.draft = None;
+        egui::ScrollArea::vertical()
+            .id_salt("ce_list")
+            .show(left, |ui| {
+                for r in rows.iter() {
+                    let selected = w.sel == Some(r.circuit.id);
+                    if list_row(ui, cx, selected, r).clicked() && !selected {
+                        w.sel = Some(r.circuit.id);
+                        w.draft = None;
+                    }
                 }
-            }
-        });
-        egui::ScrollArea::vertical().id_salt("ce_form").show(right, |ui| {
-            let Some(row) = rows.iter().find(|r| Some(r.circuit.id) == w.sel) else {
-                return;
-            };
-            let d = w.draft.get_or_insert_with(|| Draft::new(row));
-            form(ui, cx, d, row, std, &mut w.msg, acts);
-        });
+            });
+        egui::ScrollArea::vertical()
+            .id_salt("ce_form")
+            .show(right, |ui| {
+                let Some(row) = rows.iter().find(|r| Some(r.circuit.id) == w.sel) else {
+                    return;
+                };
+                let d = w.draft.get_or_insert_with(|| Draft::new(row));
+                form(ui, cx, d, row, std, &mut w.msg, acts);
+            });
     });
     let _ = th;
 }
@@ -270,7 +295,14 @@ fn standard_row(ui: &mut egui::Ui, cx: &Cx, std: Standard, acts: &mut Vec<Act>) 
         let items: Vec<&str> = names.iter().map(String::as_str).collect();
         let mut i = (std == Standard::Iec) as usize;
         let before = i;
-        widgets::dropdown(ui, th, "ce_standard", &mut i, &items, Some(th.d().row * PICK_W));
+        widgets::dropdown(
+            ui,
+            th,
+            "ce_standard",
+            &mut i,
+            &items,
+            Some(th.d().row * PICK_W),
+        );
         if i != before {
             let s = if i == 1 { Standard::Iec } else { Standard::Pue };
             acts.push(op(move |m| m.set_elec_standard(s)));
@@ -284,7 +316,11 @@ fn list_row(ui: &mut egui::Ui, cx: &Cx, selected: bool, r: &Row) -> egui::Respon
     let width = (d.row * LIST_W).min(ui.available_width());
     let size = egui::vec2(width, d.row + th.font(Role::Caption).size + space::XS);
     let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
-    let state = if selected { RowState::Selected } else { RowState::Normal };
+    let state = if selected {
+        RowState::Selected
+    } else {
+        RowState::Normal
+    };
     let (fill, ink, muted) = widgets::table::row_colors(th.sem(), state, resp.hovered());
     ui.painter().rect_filled(rect, radius::SM, fill);
     if resp.has_focus() {
@@ -299,13 +335,21 @@ fn list_row(ui: &mut egui::Ui, cx: &Cx, selected: bool, r: &Row) -> egui::Respon
     let s = th.sem();
     let dot_r = space::XS;
     let dot = egui::pos2(rect.left() + space::SM + dot_r, rect.top() + d.row / 2.0);
-    ui.painter().circle_filled(dot, dot_r, if bad { s.error } else { s.success });
+    ui.painter()
+        .circle_filled(dot, dot_r, if bad { s.error } else { s.success });
     let left = dot.x + dot_r + space::SM;
     let line1 = egui::Rect::from_min_max(
         egui::pos2(left, rect.top()),
         egui::pos2(rect.right() - space::SM, rect.top() + d.row),
     );
-    widgets::text::paint_in(ui, line1, &r.circuit.spec.name, th.font(Role::Body), ink, egui::Align::Min);
+    widgets::text::paint_in(
+        ui,
+        line1,
+        &r.circuit.spec.name,
+        th.font(Role::Body),
+        ink,
+        egui::Align::Min,
+    );
     let sub = format!(
         "{} A · {} mm² · {:.0} W",
         r.circuit.spec.breaker, r.circuit.spec.cable, r.report.load
@@ -314,7 +358,14 @@ fn list_row(ui: &mut egui::Ui, cx: &Cx, selected: bool, r: &Row) -> egui::Respon
         egui::pos2(left, rect.top() + d.row - space::XS),
         egui::pos2(rect.right() - space::SM, rect.bottom()),
     );
-    widgets::text::paint_in(ui, line2, &sub, th.font(Role::Caption), muted, egui::Align::Min);
+    widgets::text::paint_in(
+        ui,
+        line2,
+        &sub,
+        th.font(Role::Caption),
+        muted,
+        egui::Align::Min,
+    );
     let name = r.circuit.spec.name.clone();
     resp.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, &name)
@@ -347,12 +398,26 @@ fn num(
 }
 
 /// One labelled dropdown; `items` are shown, the result is the chosen index.
-fn pick(ui: &mut egui::Ui, cx: &Cx, salt: &str, label: &str, cur: usize, items: &[String]) -> usize {
+fn pick(
+    ui: &mut egui::Ui,
+    cx: &Cx,
+    salt: &str,
+    label: &str,
+    cur: usize,
+    items: &[String],
+) -> usize {
     let th = cx.th;
     ui.label(label);
     let refs: Vec<&str> = items.iter().map(String::as_str).collect();
     let mut i = cur.min(items.len().saturating_sub(1));
-    widgets::dropdown(ui, th, ("ce", salt), &mut i, &refs, Some(th.d().row * PICK_W));
+    widgets::dropdown(
+        ui,
+        th,
+        ("ce", salt),
+        &mut i,
+        &refs,
+        Some(th.d().row * PICK_W),
+    );
     ui.end_row();
     i
 }
@@ -380,12 +445,17 @@ fn form(
             let (id, spec) = (d.id, d.to_spec());
             acts.push(op(move |m| m.update_circuit(id, &spec)));
         }
-        let rev = ui.add_enabled_ui(dirty, |ui| Button::secondary(&cat.t("ce.revert")).show(ui, th));
+        let rev = ui.add_enabled_ui(dirty, |ui| {
+            Button::secondary(&cat.t("ce.revert")).show(ui, th)
+        });
         if rev.inner.clicked() {
             *d = Draft::new(row);
             *msg = None;
         }
-        if Button::secondary(&cat.t("ce.autosize")).show(ui, th).clicked() {
+        if Button::secondary(&cat.t("ce.autosize"))
+            .show(ui, th)
+            .clicked()
+        {
             match auto_size(std, &d.to_spec(), d.total(), row.report.length) {
                 Some(s) => {
                     d.spec.breaker = s.breaker;
@@ -397,83 +467,175 @@ fn form(
         }
     });
     ui.add_space(space::SM);
-    egui::Grid::new(("ce_grid", d.id)).num_columns(2).show(ui, |ui| {
-        let lbl = cat.t("ce.f.name");
-        let lr = ui.label(&lbl);
-        TextField::new(&mut d.spec.name)
-            .id_salt(("ce_name", d.id))
-            .width(th.d().row * NAME_W)
-            .labelled_by(lr.id, &lbl)
-            .show(ui, th);
-        ui.end_row();
+    egui::Grid::new(("ce_grid", d.id))
+        .num_columns(2)
+        .show(ui, |ui| {
+            let lbl = cat.t("ce.f.name");
+            let lr = ui.label(&lbl);
+            TextField::new(&mut d.spec.name)
+                .id_salt(("ce_name", d.id))
+                .width(th.d().row * NAME_W)
+                .labelled_by(lr.id, &lbl)
+                .show(ui, th);
+            ui.end_row();
 
-        let kinds = [CircuitKind::Power, CircuitKind::Lighting];
-        let names: Vec<String> = kinds.iter().map(|k| cat.t(&format!("ce.kind.{}", k.name()))).collect();
-        let cur = kinds.iter().position(|k| *k == d.spec.kind).unwrap_or(0);
-        d.spec.kind = kinds[pick(ui, cx, "kind", &cat.t("ce.f.kind"), cur, &names)];
+            let kinds = [CircuitKind::Power, CircuitKind::Lighting];
+            let names: Vec<String> = kinds
+                .iter()
+                .map(|k| cat.t(&format!("ce.kind.{}", k.name())))
+                .collect();
+            let cur = kinds.iter().position(|k| *k == d.spec.kind).unwrap_or(0);
+            d.spec.kind = kinds[pick(ui, cx, "kind", &cat.t("ce.f.kind"), cur, &names)];
 
-        let poles = ["1", "3"].map(String::from);
-        let cur = (d.spec.poles == 3) as usize;
-        let p = pick(ui, cx, "poles", &cat.t("ce.f.poles"), cur, &poles);
-        d.set_poles(if p == 1 { 3 } else { 1 });
-        num(ui, cx, "voltage", &cat.t("ce.f.voltage"), &mut d.spec.voltage, 0, (12.0, 1000.0), "V");
+            let poles = ["1", "3"].map(String::from);
+            let cur = (d.spec.poles == 3) as usize;
+            let p = pick(ui, cx, "poles", &cat.t("ce.f.poles"), cur, &poles);
+            d.set_poles(if p == 1 { 3 } else { 1 });
+            num(
+                ui,
+                cx,
+                "voltage",
+                &cat.t("ce.f.voltage"),
+                &mut d.spec.voltage,
+                0,
+                (12.0, 1000.0),
+                "V",
+            );
 
-        let mats = [Conductor::Cu, Conductor::Al];
-        let names: Vec<String> = mats.iter().map(|c| cat.t(&format!("ce.conductor.{}", c.name()))).collect();
-        let cur = mats.iter().position(|c| *c == d.spec.conductor).unwrap_or(0);
-        d.spec.conductor = mats[pick(ui, cx, "conductor", &cat.t("ce.f.conductor"), cur, &names)];
+            let mats = [Conductor::Cu, Conductor::Al];
+            let names: Vec<String> = mats
+                .iter()
+                .map(|c| cat.t(&format!("ce.conductor.{}", c.name())))
+                .collect();
+            let cur = mats
+                .iter()
+                .position(|c| *c == d.spec.conductor)
+                .unwrap_or(0);
+            d.spec.conductor =
+                mats[pick(ui, cx, "conductor", &cat.t("ce.f.conductor"), cur, &names)];
 
-        let names: Vec<String> = rules
-            .load_types
-            .iter()
-            .map(|t| format!("{} ({})", cat.t(&format!("ce.lt.{}", t.id)), t.cos_phi))
-            .collect();
-        let cur = rules.load_types.iter().position(|t| t.id == d.spec.load_type).unwrap_or(0);
-        let i = pick(ui, cx, "load_type", &cat.t("ce.f.load_type"), cur, &names);
-        if rules.load_types[i].id != d.spec.load_type {
-            d.set_load_type(&rules.load_types[i].id);
-        }
-        num(ui, cx, "cos", &cat.t("ce.f.cos"), &mut d.spec.cos_phi, 2, (0.05, 1.0), "");
+            let names: Vec<String> = rules
+                .load_types
+                .iter()
+                .map(|t| format!("{} ({})", cat.t(&format!("ce.lt.{}", t.id)), t.cos_phi))
+                .collect();
+            let cur = rules
+                .load_types
+                .iter()
+                .position(|t| t.id == d.spec.load_type)
+                .unwrap_or(0);
+            let i = pick(ui, cx, "load_type", &cat.t("ce.f.load_type"), cur, &names);
+            if rules.load_types[i].id != d.spec.load_type {
+                d.set_load_type(&rules.load_types[i].id);
+            }
+            num(
+                ui,
+                cx,
+                "cos",
+                &cat.t("ce.f.cos"),
+                &mut d.spec.cos_phi,
+                2,
+                (0.05, 1.0),
+                "",
+            );
 
-        let names: Vec<String> = rules.laying.iter().map(|l| cat.t(&format!("ce.laying.{}", l.id))).collect();
-        let cur = rules.laying.iter().position(|l| l.id == d.spec.laying).unwrap_or(0);
-        let i = pick(ui, cx, "laying", &cat.t("ce.f.laying"), cur, &names);
-        d.spec.laying = rules.laying[i].id.clone();
+            let names: Vec<String> = rules
+                .laying
+                .iter()
+                .map(|l| cat.t(&format!("ce.laying.{}", l.id)))
+                .collect();
+            let cur = rules
+                .laying
+                .iter()
+                .position(|l| l.id == d.spec.laying)
+                .unwrap_or(0);
+            let i = pick(ui, cx, "laying", &cat.t("ce.f.laying"), cur, &names);
+            d.spec.laying = rules.laying[i].id.clone();
 
-        num(ui, cx, "ambient", &cat.t("ce.f.ambient"), &mut d.spec.ambient_c, 0, (-40.0, 100.0), "°C");
-        let mut g = d.spec.grouped as f64;
-        num(ui, cx, "grouped", &cat.t("ce.f.grouped"), &mut g, 0, (1.0, 200.0), "");
-        d.spec.grouped = g.round().max(1.0) as u32;
-        num(ui, cx, "breaker", &cat.t("ce.f.breaker"), &mut d.spec.breaker, 0, (1.0, 6300.0), "A");
-        num(ui, cx, "cable", &cat.t("ce.f.cable"), &mut d.spec.cable, 1, (0.5, 1000.0), "mm²");
-        num(ui, cx, "drop", &cat.t("ce.f.max_drop"), &mut d.spec.max_drop, 1, (0.1, 20.0), "%");
-    });
+            num(
+                ui,
+                cx,
+                "ambient",
+                &cat.t("ce.f.ambient"),
+                &mut d.spec.ambient_c,
+                0,
+                (-40.0, 100.0),
+                "°C",
+            );
+            let mut g = d.spec.grouped as f64;
+            num(
+                ui,
+                cx,
+                "grouped",
+                &cat.t("ce.f.grouped"),
+                &mut g,
+                0,
+                (1.0, 200.0),
+                "",
+            );
+            d.spec.grouped = g.round().max(1.0) as u32;
+            num(
+                ui,
+                cx,
+                "breaker",
+                &cat.t("ce.f.breaker"),
+                &mut d.spec.breaker,
+                0,
+                (1.0, 6300.0),
+                "A",
+            );
+            num(
+                ui,
+                cx,
+                "cable",
+                &cat.t("ce.f.cable"),
+                &mut d.spec.cable,
+                1,
+                (0.5, 1000.0),
+                "mm²",
+            );
+            num(
+                ui,
+                cx,
+                "drop",
+                &cat.t("ce.f.max_drop"),
+                &mut d.spec.max_drop,
+                1,
+                (0.1, 20.0),
+                "%",
+            );
+        });
 
     ui.add_space(space::SM);
     ui.label(RichText::new(cat.t("ce.devices")).color(th.sem().text_secondary));
-    egui::Grid::new(("ce_dev", d.id)).num_columns(3).show(ui, |ui| {
-        for k in 0..d.loads.len() {
-            let dev = &d.spec.devices[k];
-            let cap = ui.label(cat.tf(
-                "ce.device",
-                &[("comp", &dev.comp.to_string()), ("connector", &dev.connector)],
-            ));
-            NumberField::new(("ce_load", d.id, k), &mut d.loads[k], number_format(cx.ru))
-                .labelled_by(cap.id, &dev.connector)
-                .decimals(0)
-                .range(0.0, 1.0e7)
-                .unit("W")
-                .width(th.d().row * NUM_W)
-                .show(ui, th);
-            let own = (d.loads[k] - d.fam[k]).abs() > 1e-9;
-            ui.add_enabled_ui(own, |ui| {
-                if Button::quiet(&cat.t("ce.reset")).show(ui, th).clicked() {
-                    d.reset_load(k);
-                }
-            });
-            ui.end_row();
-        }
-    });
+    egui::Grid::new(("ce_dev", d.id))
+        .num_columns(3)
+        .show(ui, |ui| {
+            for k in 0..d.loads.len() {
+                let dev = &d.spec.devices[k];
+                let cap = ui.label(cat.tf(
+                    "ce.device",
+                    &[
+                        ("comp", &dev.comp.to_string()),
+                        ("connector", &dev.connector),
+                    ],
+                ));
+                NumberField::new(("ce_load", d.id, k), &mut d.loads[k], number_format(cx.ru))
+                    .labelled_by(cap.id, &dev.connector)
+                    .decimals(0)
+                    .range(0.0, 1.0e7)
+                    .unit("W")
+                    .width(th.d().row * NUM_W)
+                    .show(ui, th);
+                let own = (d.loads[k] - d.fam[k]).abs() > 1e-9;
+                ui.add_enabled_ui(own, |ui| {
+                    if Button::quiet(&cat.t("ce.reset")).show(ui, th).clicked() {
+                        d.reset_load(k);
+                    }
+                });
+                ui.end_row();
+            }
+        });
     ui.label(cat.tf(
         "ce.totals",
         &[
@@ -485,10 +647,17 @@ fn form(
     ui.add_space(space::SM);
     ui.label(RichText::new(cat.t("ce.rules")).color(th.sem().text_secondary));
     for f in d.findings(std, row) {
-        let col = if f.ok { th.sem().success } else { th.sem().error };
+        let col = if f.ok {
+            th.sem().success
+        } else {
+            th.sem().error
+        };
         let text = cat.tf(
             &format!("ce.rule.{}", f.rule),
-            &[("value", &format!("{:.2}", f.value)), ("limit", &format!("{:.2}", f.limit))],
+            &[
+                ("value", &format!("{:.2}", f.value)),
+                ("limit", &format!("{:.2}", f.limit)),
+            ],
         );
         ui.add(egui::Label::new(RichText::new(text).color(col)).wrap());
         if let Some(n) = &f.note {
@@ -509,7 +678,13 @@ fn wall_fixtures(m: &mut Model) -> (i64, i64) {
     use ddc_model::{LayerSpec, WallSpec};
     let l = m.add_level("L1", 0.0).unwrap();
     let wt = m
-        .add_wall_type("W200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
+        .add_wall_type(
+            "W200",
+            &[LayerSpec {
+                material: "Concrete".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let wall = m
         .add_wall(&WallSpec {
@@ -545,10 +720,22 @@ pub(crate) fn open_for_layout(app: &mut EditorApp) {
     let m = &mut app.ed.model;
     let at = wall_fixtures(m);
     let panel = place_on(m, at, "Distribution Board", "400x600", 1.0);
-    let sockets: Vec<i64> =
-        (0..3).map(|k| place_on(m, at, "Socket Outlet", "Single", 2.0 + k as f64)).collect();
-    for (k, kind) in [CircuitKind::Power, CircuitKind::Lighting, CircuitKind::Power].into_iter().enumerate() {
-        let dev = |c: &i64| CircuitDevice { comp: *c, connector: "Power".into(), load: Some(900.0) };
+    let sockets: Vec<i64> = (0..3)
+        .map(|k| place_on(m, at, "Socket Outlet", "Single", 2.0 + k as f64))
+        .collect();
+    for (k, kind) in [
+        CircuitKind::Power,
+        CircuitKind::Lighting,
+        CircuitKind::Power,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let dev = |c: &i64| CircuitDevice {
+            comp: *c,
+            connector: "Power".into(),
+            load: Some(900.0),
+        };
         let mut s = CircuitSpec::new(panel, kind, sockets.iter().map(dev).collect());
         s.name = format!("Circuit with a rather long name number {k}");
         if k == 2 {
@@ -574,7 +761,11 @@ mod tests {
         let devices = (0..2)
             .map(|k| {
                 let c = place_on(&mut ed.model, at, "Socket Outlet", "Single", 2.0 + k as f64);
-                CircuitDevice { comp: c, connector: "Power".into(), load: Some(300.0) }
+                CircuitDevice {
+                    comp: c,
+                    connector: "Power".into(),
+                    load: Some(300.0),
+                }
             })
             .collect();
         let mut s = CircuitSpec::new(panel, CircuitKind::Power, devices);
@@ -595,7 +786,10 @@ mod tests {
         let (ed, id) = with_circuit();
         let (mut d, _) = draft_of(&ed, id);
         d.set_load_type("workshop");
-        assert_eq!((d.spec.load_type.as_str(), d.spec.cos_phi), ("workshop", 0.60));
+        assert_eq!(
+            (d.spec.load_type.as_str(), d.spec.cos_phi),
+            ("workshop", 0.60)
+        );
         d.set_load_type("nothing");
         assert_eq!(d.spec.load_type, "workshop");
         d.set_poles(3);
@@ -630,7 +824,13 @@ mod tests {
         d.loads[1] = -5.0;
         d.spec.name = "  ".into();
         let p = d.problems();
-        for k in ["ce.err.cos", "ce.err.ambient", "ce.err.three_poles", "ce.err.load", "ce.err.name"] {
+        for k in [
+            "ce.err.cos",
+            "ce.err.ambient",
+            "ce.err.three_poles",
+            "ce.err.load",
+            "ce.err.name",
+        ] {
             assert!(p.contains(&k), "{k} in {p:?}");
         }
     }
@@ -660,8 +860,14 @@ mod tests {
         .unwrap();
         let after = ed.model.circuits(None).unwrap();
         let s = &after[0].spec;
-        assert_eq!((s.cable, s.ambient_c, s.grouped, s.cos_phi), (4.0, 40.0, 3, 0.85));
-        assert_eq!((s.load_type.as_str(), s.devices[0].load), ("shop", Some(500.0)));
+        assert_eq!(
+            (s.cable, s.ambient_c, s.grouped, s.cos_phi),
+            (4.0, 40.0, 3, 0.85)
+        );
+        assert_eq!(
+            (s.load_type.as_str(), s.devices[0].load),
+            ("shop", Some(500.0))
+        );
         // one undo restores everything the apply wrote
         ed.undo();
         assert_eq!(ed.model.circuits(None).unwrap(), before);
@@ -683,20 +889,75 @@ mod tests {
         use ddc_ui::i18n::{Catalog, Lang};
         let src = include_str!("circuit_edit.rs");
         let code = &src[..src.find("#[cfg(test)]").unwrap()];
-        for raw in ["egui::TextEdit", "egui::ComboBox", "egui::DragValue", "egui::Button", "ui.button(", "Color32", "ui_is_ru", "crate::tr("] {
+        for raw in [
+            "egui::TextEdit",
+            "egui::ComboBox",
+            "egui::DragValue",
+            "egui::Button",
+            "ui.button(",
+            "Color32",
+            "ui_is_ru",
+            "crate::tr(",
+        ] {
             assert!(!code.contains(raw), "left in the circuit editor: {raw}");
         }
-        let mut keys: Vec<String> = ["title", "empty", "empty_hint", "standard", "standard.pue", "standard.iec",
-            "f.name", "f.kind", "f.poles", "f.voltage", "f.conductor", "f.load_type", "f.cos", "f.laying",
-            "f.ambient", "f.grouped", "f.breaker", "f.cable", "f.max_drop", "devices", "device", "reset",
-            "totals", "rules", "apply", "revert", "autosize", "autosize_none", "kind.power", "kind.lighting",
-            "conductor.cu", "conductor.al", "err.name", "err.positive", "err.three_poles", "err.cos",
-            "err.ambient", "err.load", "open"]
-            .iter().map(|k| format!("ce.{k}")).collect();
+        let mut keys: Vec<String> = [
+            "title",
+            "empty",
+            "empty_hint",
+            "standard",
+            "standard.pue",
+            "standard.iec",
+            "f.name",
+            "f.kind",
+            "f.poles",
+            "f.voltage",
+            "f.conductor",
+            "f.load_type",
+            "f.cos",
+            "f.laying",
+            "f.ambient",
+            "f.grouped",
+            "f.breaker",
+            "f.cable",
+            "f.max_drop",
+            "devices",
+            "device",
+            "reset",
+            "totals",
+            "rules",
+            "apply",
+            "revert",
+            "autosize",
+            "autosize_none",
+            "kind.power",
+            "kind.lighting",
+            "conductor.cu",
+            "conductor.al",
+            "err.name",
+            "err.positive",
+            "err.three_poles",
+            "err.cos",
+            "err.ambient",
+            "err.load",
+            "open",
+        ]
+        .iter()
+        .map(|k| format!("ce.{k}"))
+        .collect();
         let r = CableRules::shared();
         keys.extend(r.load_types.iter().map(|t| format!("ce.lt.{}", t.id)));
         keys.extend(r.laying.iter().map(|l| format!("ce.laying.{}", l.id)));
-        keys.extend(["EL-BRK-01", "EL-BRK-02", "EL-BRK-03", "EL-CAB-01", "EL-DRP-01"].map(|k| format!("ce.rule.{k}")));
+        keys.extend(
+            [
+                "EL-BRK-01",
+                "EL-BRK-02",
+                "EL-BRK-03",
+                "EL-CAB-01",
+                "EL-DRP-01",
+            ]
+            .map(|k| format!("ce.rule.{k}")),
+        );
         for lang in [Lang::En, Lang::Ru] {
             let c = Catalog::new(lang);
             for k in &keys {

@@ -208,7 +208,10 @@ pub fn bench_city(spec: &CityBenchSpec) -> Result<CityBenchReport, String> {
     fly.distance = 450.0;
     fly.pitch = 0.7;
     fly.target = Vec3::new(bounds.min.x, bounds.min.y, 0.0);
-    let diag = (bounds.max - bounds.min).truncate().normalize_or_zero().extend(0.0);
+    let diag = (bounds.max - bounds.min)
+        .truncate()
+        .normalize_or_zero()
+        .extend(0.0);
     paths.push(run.path("flyover", frames, &mut fly, |c, _| {
         c.target += diag * 3.3;
     }));

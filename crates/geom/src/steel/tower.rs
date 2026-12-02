@@ -5,8 +5,8 @@
 //! multi-storey braced frame.
 
 use super::lattice::{Deck, Flight, Frame, Guard, LiftRun, MemRole, Pattern, Secs};
-use super::tower_size::{size_at, Loads};
 use super::profile::Profile;
+use super::tower_size::{size_at, Loads};
 use crate::math::{v3, V3};
 
 /// Parameters of the 300 m lattice tower; lengths in m.
@@ -76,7 +76,11 @@ impl TowerParams {
     pub fn outline(&self) -> Profile {
         match &self.profile {
             Some(p) => Profile::Spline(p.clone()),
-            None => Profile::Exp { a: self.w_a, b: self.w_b, k: self.w_k },
+            None => Profile::Exp {
+                a: self.w_a,
+                b: self.w_b,
+                k: self.w_k,
+            },
         }
     }
     pub fn w(&self, z: f64) -> f64 {
@@ -99,7 +103,10 @@ impl TowerParams {
         }
         let merge = self.platforms[1];
         if !(0.0 < merge && merge < self.height) {
-            return Some(("merge", "the legs must merge into the shaft below the top".into()));
+            return Some((
+                "merge",
+                "the legs must merge into the shaft below the top".into(),
+            ));
         }
         if self.leg0 <= 0.0 || self.leg0 > self.w(0.0) || self.w(merge) < self.leg0 * 0.5 {
             return Some(("leg_box", "leg box must fit inside the footprint".into()));
@@ -126,13 +133,19 @@ impl TowerParams {
             return Err("panel and grid sizes below 0.3 m / 0.5 m".into());
         }
         if self.arch_rise >= p1 - self.truss_depth[0] || self.arch_panels < 4 {
-            return Err("arches must stay under the first platform truss and have 4+ panels".into());
+            return Err(
+                "arches must stay under the first platform truss and have 4+ panels".into(),
+            );
         }
         let (bw, bd) = self.lift_box;
-        if self.lifts > 2 || (self.lifts > 0 && (bw <= 0.0 || bd <= 0.0 || self.lift_offset < bw.hypot(bd) / 2.0)) {
+        if self.lifts > 2
+            || (self.lifts > 0 && (bw <= 0.0 || bd <= 0.0 || self.lift_offset < bw.hypot(bd) / 2.0))
+        {
             return Err("lifts: at most two, clear of the plan brace".into());
         }
-        self.loads.ok_or("the tower needs the loads of its sizing rule")?.check()?;
+        self.loads
+            .ok_or("the tower needs the loads of its sizing rule")?
+            .check()?;
         Ok(())
     }
 }
@@ -152,7 +165,11 @@ pub(super) fn levels(keys: &[f64], step: f64) -> Vec<f64> {
 /// Sections by height (chord, diagonal, strut) from the wind and dead-load rule.
 fn band(z: f64, p: &TowerParams) -> Secs<'static> {
     let s = size_at(p, &p.loads.unwrap_or_default(), z);
-    Secs { chord: s.chord, diag: s.diag, strut: s.strut }
+    Secs {
+        chord: s.chord,
+        diag: s.diag,
+        strut: s.strut,
+    }
 }
 
 fn same(a: Secs<'_>, b: Secs<'_>) -> bool {
@@ -229,19 +246,43 @@ pub fn lattice_tower_300(p: &TowerParams) -> Result<Frame, String> {
     let r = p.lift_offset / std::f64::consts::SQRT_2;
     // a run whose box does not fit inside the shaft at its top is left out (a slim outline)
     let reach = p.lift_offset * std::f64::consts::SQRT_2 / 2.0 + bw.hypot(bd) / 2.0;
-    for (i, (at, z0, z1)) in [((r, -r), 0.0, p2), ((-r, r), p2, p3)].into_iter().take(p.lifts).enumerate() {
+    for (i, (at, z0, z1)) in [((r, -r), 0.0, p2), ((-r, r), p2, p3)]
+        .into_iter()
+        .take(p.lifts)
+        .enumerate()
+    {
         if reach >= p.w(z1) - 0.3 {
             continue;
         }
-        let plan = [at.0 - bw / 2.0, at.1 - bd / 2.0, at.0 + bw / 2.0, at.1 + bd / 2.0];
+        let plan = [
+            at.0 - bw / 2.0,
+            at.1 - bd / 2.0,
+            at.0 + bw / 2.0,
+            at.1 + bd / 2.0,
+        ];
         holes[i + 1].push(plan);
         f.lifts.push(LiftRun { at, z0, z1, plan });
     }
     let [h1, h2, h3] = holes;
     f.decks = vec![
-        Deck { z: p1, half: p.w(p1), open: p.w(p1) - p.ring1, holes: h1 },
-        Deck { z: p2, half: wm, open: 0.0, holes: h2 },
-        Deck { z: p3, half: p.w(p3), open: 0.0, holes: h3 },
+        Deck {
+            z: p1,
+            half: p.w(p1),
+            open: p.w(p1) - p.ring1,
+            holes: h1,
+        },
+        Deck {
+            z: p2,
+            half: wm,
+            open: 0.0,
+            holes: h2,
+        },
+        Deck {
+            z: p3,
+            half: p.w(p3),
+            open: 0.0,
+            holes: h3,
+        },
     ];
     // a slim or user outline can leave an opening over the open centre or past a deck's edge
     f.fit_decks();
@@ -258,15 +299,30 @@ pub fn tower_platform(p: &TowerParams, z: f64, depth: f64) -> Result<Frame, Stri
         return Err(format!("tower_platform: {z:.1} m must stand between the ground and the top ({:.1} m) with its truss", p.height));
     }
     if let Some(q) = p.platforms.iter().find(|q| (*q - z).abs() < depth + 1.0) {
-        return Err(format!("tower_platform: the tower already has a platform at {q:.1} m"));
+        return Err(format!(
+            "tower_platform: the tower already has a platform at {q:.1} m"
+        ));
     }
     let mut f = Frame::new();
     platform(&mut f, p, z, depth, None, "IPE 200");
     let w = p.w(z);
-    f.decks = vec![Deck { z, half: w, open: 0.0, holes: vec![] }];
+    f.decks = vec![Deck {
+        z,
+        half: w,
+        open: 0.0,
+        holes: vec![],
+    }];
     // edge railing round the deck
-    let path = [(w, w), (-w, w), (-w, -w), (w, -w), (w, w)].iter().map(|&(x, y)| (x, y, z)).collect();
-    f.guards.push(Guard { path, height: 1.1, post_spacing: 2.0, infill_spacing: 0.12 });
+    let path = [(w, w), (-w, w), (-w, -w), (w, -w), (w, w)]
+        .iter()
+        .map(|&(x, y)| (x, y, z))
+        .collect();
+    f.guards.push(Guard {
+        path,
+        height: 1.1,
+        post_spacing: 2.0,
+        infill_spacing: 0.12,
+    });
     Ok(f)
 }
 
@@ -323,8 +379,14 @@ fn lattice_bands(f: &mut Frame, lv: &[[V3; 4]], p: &TowerParams, plan: &str) {
 fn platform(f: &mut Frame, p: &TowerParams, z: f64, depth: f64, ring: Option<f64>, beam: &str) {
     let w = p.w(z);
     let n = ((2.0 * w) / p.floor_grid).round().max(2.0) as usize;
-    let xs: Vec<f64> = (0..=n).map(|i| -w + 2.0 * w * i as f64 / n as f64).collect();
-    let secs = Secs { chord: "L 150x150x15", diag: "L 100x100x10", strut: "L 80x80x8" };
+    let xs: Vec<f64> = (0..=n)
+        .map(|i| -w + 2.0 * w * i as f64 / n as f64)
+        .collect();
+    let secs = Secs {
+        chord: "L 150x150x15",
+        diag: "L 100x100x10",
+        strut: "L 80x80x8",
+    };
     // Four faces: top chord on the grid points, bottom chord `depth` lower.
     for face in 0..4 {
         let pt = |t: f64, zz: f64| match face {
@@ -345,10 +407,22 @@ fn platform(f: &mut Frame, p: &TowerParams, z: f64, depth: f64, ring: Option<f64
         for j in 0..n {
             let (y0, y1) = (xs[j], xs[j + 1]);
             if i > 0 && i < n && inside(x, y0) && inside(x, y1) {
-                f.add(v3(x, y0, z), v3(x, y1, z), beam, MemRole::Beam, v3(1.0, 0.0, 0.0));
+                f.add(
+                    v3(x, y0, z),
+                    v3(x, y1, z),
+                    beam,
+                    MemRole::Beam,
+                    v3(1.0, 0.0, 0.0),
+                );
             }
             if i > 0 && i < n && inside(y0, x) && inside(y1, x) {
-                f.add(v3(y0, x, z), v3(y1, x, z), beam, MemRole::Beam, v3(0.0, 1.0, 0.0));
+                f.add(
+                    v3(y0, x, z),
+                    v3(y1, x, z),
+                    beam,
+                    MemRole::Beam,
+                    v3(0.0, 1.0, 0.0),
+                );
             }
         }
     }
@@ -358,7 +432,11 @@ fn arch(f: &mut Frame, p: &TowerParams, face: usize) {
     let (w0, s0) = (p.w(0.0), p.leg0);
     let half = w0 - s0;
     let n = p.arch_panels;
-    let secs = Secs { chord: "L 120x120x12", diag: "L 80x80x8", strut: "L 70x70x7" };
+    let secs = Secs {
+        chord: "L 120x120x12",
+        diag: "L 80x80x8",
+        strut: "L 70x70x7",
+    };
     // In-face point: t across the face, z up, `inset` towards the tower axis.
     let at = |t: f64, z: f64, inset: f64| {
         let y = -(p.w(z) - inset);
@@ -385,16 +463,31 @@ fn arch(f: &mut Frame, p: &TowerParams, face: usize) {
         chords.push((intr, extr));
     }
     for i in 0..=n {
-        f.add(chords[0].0[i], chords[1].0[i], secs.strut, MemRole::Strut, v3(0.0, 0.0, 1.0));
+        f.add(
+            chords[0].0[i],
+            chords[1].0[i],
+            secs.strut,
+            MemRole::Strut,
+            v3(0.0, 0.0, 1.0),
+        );
         if i % 2 == 0 {
-            f.add(chords[0].1[i], chords[1].1[i], secs.strut, MemRole::Strut, v3(0.0, 0.0, 1.0));
+            f.add(
+                chords[0].1[i],
+                chords[1].1[i],
+                secs.strut,
+                MemRole::Strut,
+                v3(0.0, 0.0, 1.0),
+            );
         }
     }
     // Wind bracing between the two planes on both chords: struts alone leave the arch to carry
     // the face wind out of its plane by strut bending (a Vierendeel).
     for i in 0..n {
         let (s, e) = if i % 2 == 0 { (0, 1) } else { (1, 0) };
-        let pairs = [(&chords[s].0, &chords[e].0, &chords[0].0, &chords[1].0), (&chords[s].1, &chords[e].1, &chords[0].1, &chords[1].1)];
+        let pairs = [
+            (&chords[s].0, &chords[e].0, &chords[0].0, &chords[1].0),
+            (&chords[s].1, &chords[e].1, &chords[0].1, &chords[1].1),
+        ];
         for (from, to, c0, c1) in pairs {
             let nrm = (c0[i + 1] - c0[i]).cross(c1[i] - c0[i]);
             f.add(from[i], to[i + 1], secs.strut, MemRole::PlanBrace, nrm);
@@ -404,9 +497,25 @@ fn arch(f: &mut Frame, p: &TowerParams, face: usize) {
 
 /// Portal-frame shed: `bays` frames at `spacing`, `span`, eaves `height`, roof `pitch_deg`,
 /// purlins every `purlin` m and X bracing in both end bays (roof and walls).
-pub fn portal_frame(span: f64, height: f64, pitch_deg: f64, bays: usize, spacing: f64, purlin: f64) -> Result<Frame, String> {
-    if !(span > 1.0 && height > 1.0 && (0.0..60.0).contains(&pitch_deg) && bays >= 1 && spacing > 1.0 && purlin > 0.3) {
-        return Err("portal_frame: span, height, spacing > 1 m, pitch 0..60°, bays >= 1, purlin > 0.3 m".into());
+pub fn portal_frame(
+    span: f64,
+    height: f64,
+    pitch_deg: f64,
+    bays: usize,
+    spacing: f64,
+    purlin: f64,
+) -> Result<Frame, String> {
+    if !(span > 1.0
+        && height > 1.0
+        && (0.0..60.0).contains(&pitch_deg)
+        && bays >= 1
+        && spacing > 1.0
+        && purlin > 0.3)
+    {
+        return Err(
+            "portal_frame: span, height, spacing > 1 m, pitch 0..60°, bays >= 1, purlin > 0.3 m"
+                .into(),
+        );
     }
     let mut f = Frame::new();
     let ridge = height + span / 2.0 * pitch_deg.to_radians().tan();
@@ -414,32 +523,83 @@ pub fn portal_frame(span: f64, height: f64, pitch_deg: f64, bays: usize, spacing
     let roof: Vec<(f64, f64)> = (0..=2 * np)
         .map(|i| {
             let x = span * i as f64 / (2 * np) as f64;
-            (x, height + (ridge - height) * (1.0 - ((x - span / 2.0).abs() / (span / 2.0))))
+            (
+                x,
+                height + (ridge - height) * (1.0 - ((x - span / 2.0).abs() / (span / 2.0))),
+            )
         })
         .collect();
     for b in 0..=bays {
         let y = b as f64 * spacing;
         let n = v3(0.0, 1.0, 0.0);
-        f.add(v3(0.0, y, 0.0), v3(0.0, y, height), "HEA 300", MemRole::Column, n);
-        f.add(v3(span, y, 0.0), v3(span, y, height), "HEA 300", MemRole::Column, n);
+        f.add(
+            v3(0.0, y, 0.0),
+            v3(0.0, y, height),
+            "HEA 300",
+            MemRole::Column,
+            n,
+        );
+        f.add(
+            v3(span, y, 0.0),
+            v3(span, y, height),
+            "HEA 300",
+            MemRole::Column,
+            n,
+        );
         let pts: Vec<V3> = roof.iter().map(|&(x, z)| v3(x, y, z)).collect();
         f.polyline(&pts, "IPE 400", MemRole::Beam, n);
     }
     for b in 0..bays {
         let (y0, y1) = (b as f64 * spacing, (b + 1) as f64 * spacing);
         for &(x, z) in &roof {
-            f.add(v3(x, y0, z), v3(x, y1, z), "UPN 160", MemRole::Beam, v3(0.0, 0.0, 1.0));
+            f.add(
+                v3(x, y0, z),
+                v3(x, y1, z),
+                "UPN 160",
+                MemRole::Beam,
+                v3(0.0, 0.0, 1.0),
+            );
         }
-        f.add(v3(0.0, y0, 0.0), v3(0.0, y1, 0.0), "L 80x80x8", MemRole::Strut, v3(0.0, 0.0, 1.0));
-        f.add(v3(span, y0, 0.0), v3(span, y1, 0.0), "L 80x80x8", MemRole::Strut, v3(0.0, 0.0, 1.0));
+        f.add(
+            v3(0.0, y0, 0.0),
+            v3(0.0, y1, 0.0),
+            "L 80x80x8",
+            MemRole::Strut,
+            v3(0.0, 0.0, 1.0),
+        );
+        f.add(
+            v3(span, y0, 0.0),
+            v3(span, y1, 0.0),
+            "L 80x80x8",
+            MemRole::Strut,
+            v3(0.0, 0.0, 1.0),
+        );
         if b == 0 || b + 1 == bays {
             for &x in &[0.0, span] {
-                f.add(v3(x, y0, 0.0), v3(x, y1, height), "CHS 88.9x5", MemRole::Diagonal, v3(1.0, 0.0, 0.0));
-                f.add(v3(x, y1, 0.0), v3(x, y0, height), "CHS 88.9x5", MemRole::Diagonal, v3(1.0, 0.0, 0.0));
+                f.add(
+                    v3(x, y0, 0.0),
+                    v3(x, y1, height),
+                    "CHS 88.9x5",
+                    MemRole::Diagonal,
+                    v3(1.0, 0.0, 0.0),
+                );
+                f.add(
+                    v3(x, y1, 0.0),
+                    v3(x, y0, height),
+                    "CHS 88.9x5",
+                    MemRole::Diagonal,
+                    v3(1.0, 0.0, 0.0),
+                );
             }
             for w in roof.windows(2).step_by(2) {
                 let (a, c) = (w[0], w[1]);
-                f.add(v3(a.0, y0, a.1), v3(c.0, y1, c.1), "CHS 48.3x4", MemRole::Diagonal, v3(0.0, 0.0, 1.0));
+                f.add(
+                    v3(a.0, y0, a.1),
+                    v3(c.0, y1, c.1),
+                    "CHS 48.3x4",
+                    MemRole::Diagonal,
+                    v3(0.0, 0.0, 1.0),
+                );
             }
         }
     }
@@ -448,33 +608,87 @@ pub fn portal_frame(span: f64, height: f64, pitch_deg: f64, bays: usize, spacing
 
 /// Multi-storey braced frame: `nx` x `ny` bays, `storeys` of `storey_h`, X bracing in the
 /// middle bay of each outer frame line.
-pub fn braced_frame(nx: usize, ny: usize, bay_x: f64, bay_y: f64, storeys: usize, storey_h: f64) -> Result<Frame, String> {
+pub fn braced_frame(
+    nx: usize,
+    ny: usize,
+    bay_x: f64,
+    bay_y: f64,
+    storeys: usize,
+    storey_h: f64,
+) -> Result<Frame, String> {
     if nx == 0 || ny == 0 || storeys == 0 || bay_x < 1.0 || bay_y < 1.0 || storey_h < 2.0 {
         return Err("braced_frame: bays and storeys >= 1, bays >= 1 m, storey >= 2 m".into());
     }
     let mut f = Frame::new();
-    let p = |i: usize, j: usize, k: usize| v3(i as f64 * bay_x, j as f64 * bay_y, k as f64 * storey_h);
+    let p =
+        |i: usize, j: usize, k: usize| v3(i as f64 * bay_x, j as f64 * bay_y, k as f64 * storey_h);
     for k in 0..storeys {
-        let col = if storeys - k > 4 { "HEB 300" } else { "HEB 200" };
+        let col = if storeys - k > 4 {
+            "HEB 300"
+        } else {
+            "HEB 200"
+        };
         for i in 0..=nx {
             for j in 0..=ny {
-                f.add(p(i, j, k), p(i, j, k + 1), col, MemRole::Column, v3(1.0, 0.0, 0.0));
+                f.add(
+                    p(i, j, k),
+                    p(i, j, k + 1),
+                    col,
+                    MemRole::Column,
+                    v3(1.0, 0.0, 0.0),
+                );
                 if i < nx {
-                    f.add(p(i, j, k + 1), p(i + 1, j, k + 1), "IPE 400", MemRole::Beam, v3(0.0, 1.0, 0.0));
+                    f.add(
+                        p(i, j, k + 1),
+                        p(i + 1, j, k + 1),
+                        "IPE 400",
+                        MemRole::Beam,
+                        v3(0.0, 1.0, 0.0),
+                    );
                 }
                 if j < ny {
-                    f.add(p(i, j, k + 1), p(i, j + 1, k + 1), "IPE 300", MemRole::Beam, v3(1.0, 0.0, 0.0));
+                    f.add(
+                        p(i, j, k + 1),
+                        p(i, j + 1, k + 1),
+                        "IPE 300",
+                        MemRole::Beam,
+                        v3(1.0, 0.0, 0.0),
+                    );
                 }
             }
         }
         let (mi, mj) = (nx / 2, ny / 2);
         for j in [0, ny] {
-            f.add(p(mi, j, k), p(mi + 1, j, k + 1), "CHS 114.3x6", MemRole::Diagonal, v3(0.0, 1.0, 0.0));
-            f.add(p(mi + 1, j, k), p(mi, j, k + 1), "CHS 114.3x6", MemRole::Diagonal, v3(0.0, 1.0, 0.0));
+            f.add(
+                p(mi, j, k),
+                p(mi + 1, j, k + 1),
+                "CHS 114.3x6",
+                MemRole::Diagonal,
+                v3(0.0, 1.0, 0.0),
+            );
+            f.add(
+                p(mi + 1, j, k),
+                p(mi, j, k + 1),
+                "CHS 114.3x6",
+                MemRole::Diagonal,
+                v3(0.0, 1.0, 0.0),
+            );
         }
         for i in [0, nx] {
-            f.add(p(i, mj, k), p(i, mj + 1, k + 1), "CHS 114.3x6", MemRole::Diagonal, v3(1.0, 0.0, 0.0));
-            f.add(p(i, mj + 1, k), p(i, mj, k + 1), "CHS 114.3x6", MemRole::Diagonal, v3(1.0, 0.0, 0.0));
+            f.add(
+                p(i, mj, k),
+                p(i, mj + 1, k + 1),
+                "CHS 114.3x6",
+                MemRole::Diagonal,
+                v3(1.0, 0.0, 0.0),
+            );
+            f.add(
+                p(i, mj + 1, k),
+                p(i, mj, k + 1),
+                "CHS 114.3x6",
+                MemRole::Diagonal,
+                v3(1.0, 0.0, 0.0),
+            );
         }
     }
     Ok(f)
@@ -483,8 +697,20 @@ pub fn braced_frame(nx: usize, ny: usize, bay_x: f64, bay_y: f64, storeys: usize
 /// A guyed lattice mast: three legs on a triangle of side `side`, panels about `panel` high
 /// braced in `pat`, and `guys` levels of guy cables (the top one just under the head), each from
 /// its leg straight out to a ground anchor `anchor` x the height from the axis.
-pub fn guyed_mast(height: f64, side: f64, panel: f64, guys: usize, anchor: f64, pat: Pattern) -> Result<Frame, String> {
-    if !(height >= 5.0 && (0.3..=6.0).contains(&side) && panel >= 0.3 && (1..=8).contains(&guys) && anchor >= 0.2) {
+pub fn guyed_mast(
+    height: f64,
+    side: f64,
+    panel: f64,
+    guys: usize,
+    anchor: f64,
+    pat: Pattern,
+) -> Result<Frame, String> {
+    if !(height >= 5.0
+        && (0.3..=6.0).contains(&side)
+        && panel >= 0.3
+        && (1..=8).contains(&guys)
+        && anchor >= 0.2)
+    {
         return Err("guyed_mast: height >= 5 m, side 0.3..6 m, panel >= 0.3 m, 1..8 guy levels, anchor >= 0.2 x height".into());
     }
     let n = (height / panel).round().max(1.0) as usize;
@@ -497,7 +723,15 @@ pub fn guyed_mast(height: f64, side: f64, panel: f64, guys: usize, anchor: f64, 
         let (c, s) = dir(i);
         v3(r * c, r * s, height * k as f64 / n as f64)
     };
-    let s = Secs { chord: if height > 60.0 { "CHS 168.3x8" } else { "CHS 114.3x6" }, diag: "L 70x70x7", strut: "L 60x60x6" };
+    let s = Secs {
+        chord: if height > 60.0 {
+            "CHS 168.3x8"
+        } else {
+            "CHS 114.3x6"
+        },
+        diag: "L 70x70x7",
+        strut: "L 60x60x6",
+    };
     let mut f = Frame::new();
     for i in 0..3 {
         let (c, sn) = dir(i);
@@ -507,11 +741,26 @@ pub fn guyed_mast(height: f64, side: f64, panel: f64, guys: usize, anchor: f64, 
     for k in 0..n {
         for i in 0..3 {
             let j = (i + 1) % 3;
-            f.panel(leg(i, k), leg(i, k + 1), leg(j, k), leg(j, k + 1), pat, (k + i) % 2 == 1, s, true);
+            f.panel(
+                leg(i, k),
+                leg(i, k + 1),
+                leg(j, k),
+                leg(j, k + 1),
+                pat,
+                (k + i) % 2 == 1,
+                s,
+                true,
+            );
         }
     }
     for i in 0..3 {
-        f.add(leg(i, 0), leg((i + 1) % 3, 0), s.strut, MemRole::Strut, v3(0.0, 0.0, 1.0));
+        f.add(
+            leg(i, 0),
+            leg((i + 1) % 3, 0),
+            s.strut,
+            MemRole::Strut,
+            v3(0.0, 0.0, 1.0),
+        );
     }
     for g in 1..=guys {
         // 19/20 of the way up at the top level, in exact integer steps
@@ -519,7 +768,13 @@ pub fn guyed_mast(height: f64, side: f64, panel: f64, guys: usize, anchor: f64, 
         for i in 0..3 {
             let (c, sn) = dir(i);
             let anchor_at = v3(anchor * height * c, anchor * height * sn, 0.0);
-            f.add(leg(i, k), anchor_at, "RB 30", MemRole::Cable, v3(-sn, c, 0.0));
+            f.add(
+                leg(i, k),
+                anchor_at,
+                "RB 30",
+                MemRole::Cable,
+                v3(-sn, c, 0.0),
+            );
         }
     }
     Ok(f)

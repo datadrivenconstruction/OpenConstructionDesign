@@ -62,7 +62,11 @@ fn slope_plane_lowest_flat_and_area_factor() {
     let rot: Vec<V2> = ring.iter().cycle().skip(2).take(4).copied().collect();
     let pl2 = Slope::lowest_on(&rot, 0.1, 0.0).unwrap();
     for &p in &ring {
-        assert_eq!(pl2.rise(p), pl.rise(p), "same plane from any starting vertex");
+        assert_eq!(
+            pl2.rise(p),
+            pl.rise(p),
+            "same plane from any starting vertex"
+        );
     }
     assert!(Slope::lowest_on(&[], 0.1, 0.0).is_none());
     assert!(pl.is_flat() == false);
@@ -85,7 +89,10 @@ fn on_segment_and_segments_meet() {
     assert!(segments_meet(a, b, v2(2., -1.), v2(2., 1.)), "cross");
     assert!(segments_meet(a, b, v2(4., 0.), v2(6., 3.)), "touch at end");
     assert!(segments_meet(a, b, v2(2., 0.), v2(8., 0.)), "overlap");
-    assert!(!segments_meet(a, b, v2(5., 0.), v2(8., 0.)), "collinear disjoint");
+    assert!(
+        !segments_meet(a, b, v2(5., 0.), v2(8., 0.)),
+        "collinear disjoint"
+    );
     assert!(!segments_meet(a, b, v2(0., 1.), v2(4., 1.)), "parallel");
     // symmetry over random segments, fixed seed
     let mut r = Lcg(5);
@@ -137,7 +144,9 @@ fn csv_is_number() {
     for s in ["-5", "+2.5", "-1,5", "-1 234,5", "-1\u{a0}234,5", "+0"] {
         assert!(is_number(s), "{s}");
     }
-    for s in ["", "5", "-", "+", "abc", "-5a", "--5", "1,5", "+-1", "-1.2.3x"] {
+    for s in [
+        "", "5", "-", "+", "abc", "-5a", "--5", "1,5", "+-1", "-1.2.3x",
+    ] {
         assert!(!is_number(s), "{s}");
     }
 }
@@ -155,7 +164,10 @@ fn region_contains_and_interior_point() {
     };
     assert!(Region::contains(&reg, v2(1., 1.)));
     assert!(!reg.contains(v2(5., 5.)), "inside hole");
-    assert!(!reg.contains(v2(0., 5.)), "on boundary is not strictly inside");
+    assert!(
+        !reg.contains(v2(0., 5.)),
+        "on boundary is not strictly inside"
+    );
     assert!(!reg.contains(v2(20., 5.)));
     let p = interior_point(&[&outer, &hole]).unwrap();
     assert!(reg.contains(p), "{p:?}");
@@ -207,7 +219,10 @@ fn arc_axis_accessors_consistent() {
         let s = r.next() * len;
         let p = ax.point_at(s);
         assert!((p - ax.center).len() - ax.radius < 1e-9);
-        assert!((ax.param_of(p) - s).abs() < 1e-9, "param_of inverts point_at");
+        assert!(
+            (ax.param_of(p) - s).abs() < 1e-9,
+            "param_of inverts point_at"
+        );
         let tg = ax.tangent_at(s);
         assert!((tg.len() - 1.0).abs() < 1e-12);
         // tangent is perpendicular to the radius
@@ -217,8 +232,14 @@ fn arc_axis_accessors_consistent() {
             assert!((c - s).abs() < 1e-6);
         }
     }
-    assert!(ArcAxis::contains(&ax, ax.a, t).is_none(), "end points are not strictly inside");
-    assert!(ArcAxis::contains(&ax, v2(2., 10.), t).is_none(), "off the circle");
+    assert!(
+        ArcAxis::contains(&ax, ax.a, t).is_none(),
+        "end points are not strictly inside"
+    );
+    assert!(
+        ArcAxis::contains(&ax, v2(2., 10.), t).is_none(),
+        "off the circle"
+    );
     // offset radius: left offset shrinks a counter-clockwise arc
     let o = 0.25;
     assert!((ax.radius_at(o) - (ax.radius - ax.sigma() * o)).abs() < 1e-15);
@@ -231,14 +252,23 @@ fn arc_axis_accessors_consistent() {
 
 #[test]
 fn arc_helpers_straight_and_bad() {
-    assert!((axis_length(v2(0., 0.), v2(3., 4.), 0.0) - 5.0).abs() < 1e-12, "chord");
+    assert!(
+        (axis_length(v2(0., 0.), v2(3., 4.), 0.0) - 5.0).abs() < 1e-12,
+        "chord"
+    );
     let semi = axis_length(v2(0., 0.), v2(2., 0.), 1.0);
-    assert!((semi - std::f64::consts::PI).abs() < 1e-9, "half circle r=1");
+    assert!(
+        (semi - std::f64::consts::PI).abs() < 1e-9,
+        "half circle r=1"
+    );
     assert_eq!(axis_length(v2(0., 0.), v2(0., 0.), 0.5), 0.0);
     assert!(axis_length(v2(0., 0.), v2(1., 0.), f64::NAN).is_finite());
     assert_eq!(edge_mid(v2(0., 0.), v2(4., 0.), 0.0), v2(2., 0.));
     let m = edge_mid(v2(0., 0.), v2(4., 0.), 1.0);
-    assert!(((m - v2(2., 0.)).len() - 2.0).abs() < 1e-9, "apex of a half circle");
+    assert!(
+        ((m - v2(2., 0.)).len() - 2.0).abs() < 1e-9,
+        "apex of a half circle"
+    );
     assert_eq!(edge_mid(v2(1., 1.), v2(1., 1.), 0.7), v2(1., 1.));
 }
 
@@ -264,7 +294,13 @@ fn bool_op_names_roundtrip() {
 
 #[test]
 fn unit_conversion() {
-    for (s, f) in [("m", 1.0), ("cm", 0.01), ("mm", 0.001), ("ft", 0.3048), ("in", 0.0254)] {
+    for (s, f) in [
+        ("m", 1.0),
+        ("cm", 0.01),
+        ("mm", 0.001),
+        ("ft", 0.3048),
+        ("in", 0.0254),
+    ] {
         let u = Unit::parse(s).unwrap();
         assert!((u.to_metres(1.0) - f).abs() < 1e-15);
         assert_eq!(u.to_metres(0.0), 0.0);
@@ -301,9 +337,13 @@ fn csg_body_queries() {
     let rt = b.clone().retagged(2);
     assert_eq!(rt.tags(), vec![5]);
     let tg = Body::from_mesh(
-        &Solid::extrude(&Profile::new(rect(1., 1.), vec![], Tol::default()).unwrap(), 1., Tol::default())
-            .triangulate()
-            .unwrap(),
+        &Solid::extrude(
+            &Profile::new(rect(1., 1.), vec![], Tol::default()).unwrap(),
+            1.,
+            Tol::default(),
+        )
+        .triangulate()
+        .unwrap(),
         2,
     )
     .tagged(9);
@@ -336,15 +376,25 @@ fn csg_body_queries() {
     // box has 12 feature edges (angle > tol), each outline has 4 corners
     let fe = b.feature_edges(1e-9, 0.99);
     assert!(fe.len() >= 12, "{}", fe.len());
-    assert!(b.face_outline(3, 1e-9).is_empty(), "a closed surface has no boundary");
+    assert!(
+        b.face_outline(3, 1e-9).is_empty(),
+        "a closed surface has no boundary"
+    );
     assert!(b.face_outline(77, 1e-9).is_empty(), "unknown tag");
     let quad = ddc_geom::csg::Poly::new(
-        vec![v3(0., 0., 0.), v3(2., 0., 0.), v3(2., 2., 0.), v3(0., 2., 0.)],
+        vec![
+            v3(0., 0., 0.),
+            v3(2., 0., 0.),
+            v3(2., 2., 0.),
+            v3(0., 2., 0.),
+        ],
         7,
     )
     .unwrap();
     assert!((quad.area() - 4.0).abs() < 1e-12);
-    assert!(ddc_geom::csg::Poly::new(vec![v3(0., 0., 0.), v3(1., 0., 0.), v3(2., 0., 0.)], 1).is_none());
+    assert!(
+        ddc_geom::csg::Poly::new(vec![v3(0., 0., 0.), v3(1., 0., 0.), v3(2., 0., 0.)], 1).is_none()
+    );
     let sheet = Body { polys: vec![quad] };
     let ring = sheet.face_outline(7, 1e-9);
     assert_eq!(ring.len(), 1);
@@ -354,7 +404,12 @@ fn csg_body_queries() {
 // ---- nurbs surface ----
 #[test]
 fn nurbs_surface_plane_patch() {
-    let ctrl = vec![v3(0., 0., 0.), v3(0., 2., 0.), v3(3., 0., 0.), v3(3., 2., 0.)];
+    let ctrl = vec![
+        v3(0., 0., 0.),
+        v3(0., 2., 0.),
+        v3(3., 0., 0.),
+        v3(3., 2., 0.),
+    ];
     let k = vec![0.0, 0.0, 1.0, 1.0];
     let s = Surface::new(1, 1, k.clone(), k.clone(), 2, 2, ctrl, vec![1.0; 4]).unwrap();
     assert_eq!(s.knots_u(), &k[..]);
@@ -367,7 +422,10 @@ fn nurbs_surface_plane_patch() {
     assert!(!s.closed_u() && !s.closed_v());
     assert!(!s.pole_u(false) && !s.pole_u(true) && !s.pole_v(false) && !s.pole_v(true));
     assert!((s.point(0.5, 0.5) - v3(1.5, 1.0, 0.0)).len() < 1e-12);
-    assert!((s.point(2.0, -1.0) - s.point(1.0, 0.0)).len() < 1e-12, "parameters clamp");
+    assert!(
+        (s.point(2.0, -1.0) - s.point(1.0, 0.0)).len() < 1e-12,
+        "parameters clamp"
+    );
     let n = s.normal(0.3, 0.4).unwrap();
     assert!((n.z.abs() - 1.0).abs() < 1e-12);
 }
@@ -375,19 +433,44 @@ fn nurbs_surface_plane_patch() {
 #[test]
 fn nurbs_surface_pole_and_errors() {
     // collapsed edge u = u0 -> pole
-    let ctrl = vec![v3(0., 0., 1.), v3(0., 0., 1.), v3(1., 0., 0.), v3(0., 1., 0.)];
+    let ctrl = vec![
+        v3(0., 0., 1.),
+        v3(0., 0., 1.),
+        v3(1., 0., 0.),
+        v3(0., 1., 0.),
+    ];
     let k = vec![0.0, 0.0, 1.0, 1.0];
     let s = Surface::new(1, 1, k.clone(), k.clone(), 2, 2, ctrl, vec![1.0; 4]).unwrap();
     assert!(s.pole_u(false));
     assert!(!s.pole_u(true));
     // wrong sizes are refused, not panicking
-    assert!(Surface::new(1, 1, k.clone(), k.clone(), 2, 2, vec![v3(0., 0., 0.)], vec![1.0]).is_err());
+    assert!(Surface::new(
+        1,
+        1,
+        k.clone(),
+        k.clone(),
+        2,
+        2,
+        vec![v3(0., 0., 0.)],
+        vec![1.0]
+    )
+    .is_err());
     let ctrl = vec![v3(0., 0., 0.); 4];
     assert!(Surface::new(1, 1, k.clone(), k.clone(), 2, 2, ctrl.clone(), vec![1.0; 3]).is_err());
     assert!(Surface::new(1, 1, k.clone(), k.clone(), 2, 2, ctrl.clone(), vec![0.0; 4]).is_err());
     let nan = vec![v3(f64::NAN, 0., 0.); 4];
     assert!(Surface::new(1, 1, k.clone(), k.clone(), 2, 2, nan, vec![1.0; 4]).is_err());
-    assert!(Surface::new(1, 1, vec![1.0, 0.0, 1.0, 1.0], k.clone(), 2, 2, ctrl, vec![1.0; 4]).is_err());
+    assert!(Surface::new(
+        1,
+        1,
+        vec![1.0, 0.0, 1.0, 1.0],
+        k.clone(),
+        2,
+        2,
+        ctrl,
+        vec![1.0; 4]
+    )
+    .is_err());
 }
 
 // ---- mesh_ops::Plane ----
@@ -407,7 +490,10 @@ fn mesh_ops_plane_roundtrip() {
         assert!((pl.n.len() - 1.0).abs() < 1e-12, "stored normal is unit");
         let q = v2(r.next() * 5. - 2.5, r.next() * 5. - 2.5);
         let p = pl.to_3d(q);
-        assert!((pl.n.dot(p) - pl.d).abs() < 1e-9, "3d point lies on the plane");
+        assert!(
+            (pl.n.dot(p) - pl.d).abs() < 1e-9,
+            "3d point lies on the plane"
+        );
         let back = pl.to_2d(p);
         assert!((back - q).len() < 1e-9, "to_2d inverts to_3d");
     }
@@ -424,12 +510,24 @@ fn rebar_scalars_and_hooks() {
     assert_eq!(mandrel_rule(0.016), 4.0);
     assert_eq!(mandrel_rule(0.0161), 7.0);
     assert_eq!(mandrel_rule(0.0), 4.0);
-    assert_eq!(bend_radius(0.01, 0.0), (4.0 * 0.01 + 0.01) / 2.0, "rule when mandrel <= 0");
+    assert_eq!(
+        bend_radius(0.01, 0.0),
+        (4.0 * 0.01 + 0.01) / 2.0,
+        "rule when mandrel <= 0"
+    );
     assert_eq!(bend_radius(0.01, -3.0), bend_radius(0.01, 0.0));
     assert_eq!(bend_radius(0.01, 10.0), (10.0 * 0.01 + 0.01) / 2.0);
-    assert!((unit_mass(0.012) - 0.8878).abs() < 1e-3, "12 mm bar is 0.888 kg/m");
+    assert!(
+        (unit_mass(0.012) - 0.8878).abs() < 1e-3,
+        "12 mm bar is 0.888 kg/m"
+    );
     assert_eq!(unit_mass(0.0), 0.0);
-    for (d, h) in [(0, Hook::None), (90, Hook::H90), (135, Hook::H135), (180, Hook::H180)] {
+    for (d, h) in [
+        (0, Hook::None),
+        (90, Hook::H90),
+        (135, Hook::H135),
+        (180, Hook::H180),
+    ] {
         assert_eq!(Hook::from_deg(d), Some(h));
         assert_eq!(h.deg(), d);
     }
@@ -437,8 +535,16 @@ fn rebar_scalars_and_hooks() {
         assert_eq!(Hook::from_deg(bad), None);
     }
     assert_eq!(Prim2::len(&Prim2::Line(v2(0., 0.), v2(3., 4.))), 5.0);
-    let arc = Prim2::Arc { c: v2(0., 0.), r: 2.0, a0: 0.0, sweep: -std::f64::consts::PI };
-    assert!((Prim2::len(&arc) - 2.0 * std::f64::consts::PI).abs() < 1e-12, "length ignores sign");
+    let arc = Prim2::Arc {
+        c: v2(0., 0.),
+        r: 2.0,
+        a0: 0.0,
+        sweep: -std::f64::consts::PI,
+    };
+    assert!(
+        (Prim2::len(&arc) - 2.0 * std::f64::consts::PI).abs() < 1e-12,
+        "length ignores sign"
+    );
     assert_eq!(Prim2::len(&Prim2::Line(v2(1., 1.), v2(1., 1.))), 0.0);
 }
 
@@ -471,7 +577,10 @@ fn ramp_required_run() {
     d.slope = 0.0;
     assert!(d.required_run().is_infinite());
     d.slope = -0.1;
-    assert!(d.required_run().is_infinite(), "non-positive slope has no finite run");
+    assert!(
+        d.required_run().is_infinite(),
+        "non-positive slope has no finite run"
+    );
     d.slope = 0.1;
     d.rise = 0.0;
     assert_eq!(d.required_run(), 0.0);
@@ -482,29 +591,96 @@ fn ramp_required_run() {
 fn sketch_curve_degenerate_and_velocity() {
     use ddc_geom::sketch::SketchCurve as C;
     let eps = 1e-9;
-    assert!(C::Line { a: v2(0., 0.), b: v2(0., 0.) }.is_degenerate(eps));
-    assert!(C::Line { a: v2(f64::NAN, 0.), b: v2(1., 0.) }.is_degenerate(eps));
-    assert!(!C::Line { a: v2(0., 0.), b: v2(1., 0.) }.is_degenerate(eps));
-    assert!(C::Arc { c: v2(0., 0.), r: 1.0, a0: 0.0, sweep: 0.0 }.is_degenerate(eps));
-    assert!(C::Arc { c: v2(0., 0.), r: f64::INFINITY, a0: 0.0, sweep: 1.0 }.is_degenerate(eps));
-    assert!(!C::Arc { c: v2(0., 0.), r: 1.0, a0: 0.0, sweep: 1.0 }.is_degenerate(eps));
-    assert!(C::Ellipse { c: v2(0., 0.), rx: 0.0, ry: 1.0, rot: 0.0, t0: 0.0, sweep: 1.0 }.is_degenerate(eps));
-    assert!(C::Spline { ctrl: vec![v2(0., 0.)] }.is_degenerate(eps));
-    assert!(C::Spline { ctrl: vec![v2(0., 0.), v2(0., 0.)] }.is_degenerate(eps));
-    assert!(!C::Spline { ctrl: vec![v2(0., 0.), v2(1., 1.)] }.is_degenerate(eps));
+    assert!(C::Line {
+        a: v2(0., 0.),
+        b: v2(0., 0.)
+    }
+    .is_degenerate(eps));
+    assert!(C::Line {
+        a: v2(f64::NAN, 0.),
+        b: v2(1., 0.)
+    }
+    .is_degenerate(eps));
+    assert!(!C::Line {
+        a: v2(0., 0.),
+        b: v2(1., 0.)
+    }
+    .is_degenerate(eps));
+    assert!(C::Arc {
+        c: v2(0., 0.),
+        r: 1.0,
+        a0: 0.0,
+        sweep: 0.0
+    }
+    .is_degenerate(eps));
+    assert!(C::Arc {
+        c: v2(0., 0.),
+        r: f64::INFINITY,
+        a0: 0.0,
+        sweep: 1.0
+    }
+    .is_degenerate(eps));
+    assert!(!C::Arc {
+        c: v2(0., 0.),
+        r: 1.0,
+        a0: 0.0,
+        sweep: 1.0
+    }
+    .is_degenerate(eps));
+    assert!(C::Ellipse {
+        c: v2(0., 0.),
+        rx: 0.0,
+        ry: 1.0,
+        rot: 0.0,
+        t0: 0.0,
+        sweep: 1.0
+    }
+    .is_degenerate(eps));
+    assert!(C::Spline {
+        ctrl: vec![v2(0., 0.)]
+    }
+    .is_degenerate(eps));
+    assert!(C::Spline {
+        ctrl: vec![v2(0., 0.), v2(0., 0.)]
+    }
+    .is_degenerate(eps));
+    assert!(!C::Spline {
+        ctrl: vec![v2(0., 0.), v2(1., 1.)]
+    }
+    .is_degenerate(eps));
     // velocity agrees with a central difference of point(t)
     let curves = [
-        C::Line { a: v2(0., 0.), b: v2(3., 4.) },
-        C::Arc { c: v2(1., 1.), r: 2.0, a0: 0.3, sweep: 2.0 },
-        C::Ellipse { c: v2(0., 0.), rx: 3.0, ry: 2.0, rot: 0.4, t0: 0.1, sweep: 2.5 },
-        C::Spline { ctrl: vec![v2(0., 0.), v2(1., 2.), v2(3., 1.), v2(4., 4.)] },
+        C::Line {
+            a: v2(0., 0.),
+            b: v2(3., 4.),
+        },
+        C::Arc {
+            c: v2(1., 1.),
+            r: 2.0,
+            a0: 0.3,
+            sweep: 2.0,
+        },
+        C::Ellipse {
+            c: v2(0., 0.),
+            rx: 3.0,
+            ry: 2.0,
+            rot: 0.4,
+            t0: 0.1,
+            sweep: 2.5,
+        },
+        C::Spline {
+            ctrl: vec![v2(0., 0.), v2(1., 2.), v2(3., 1.), v2(4., 4.)],
+        },
     ];
     for c in &curves {
         for t in [0.2, 0.5, 0.8] {
             let h = 1e-6;
             let fd = (c.point(t + h) - c.point(t - h)) * (1.0 / (2.0 * h));
             let v = c.velocity(t);
-            assert!((fd - v).len() < 1e-3 * (1.0 + v.len()), "{c:?} t={t}: {fd:?} vs {v:?}");
+            assert!(
+                (fd - v).len() < 1e-3 * (1.0 + v.len()),
+                "{c:?} t={t}: {fd:?} vs {v:?}"
+            );
         }
     }
 }
@@ -605,7 +781,8 @@ mod fam_doc {
         assert!(!d.can_undo());
         d.set_text(before.trim_end().to_string()).unwrap();
         assert!(!d.can_undo(), "same text is not an edit");
-        d.set_text(format!("{before}param W length type 1mm")).unwrap();
+        d.set_text(format!("{before}param W length type 1mm"))
+            .unwrap();
         assert!(d.can_undo());
     }
 
@@ -642,7 +819,11 @@ mod fam_doc {
         let mut d = desk();
         d.set_origin("0", "0", "0").unwrap();
         d.set_origin("1mm", "2mm", "3mm").unwrap();
-        assert_eq!(d.text().matches("\norigin ").count(), 1, "replaced, not duplicated");
+        assert_eq!(
+            d.text().matches("\norigin ").count(),
+            1,
+            "replaced, not duplicated"
+        );
         d.set_category(Category::Casework).unwrap();
         assert_eq!(d.text().matches("\ncategory ").count(), 1);
         assert!(d.family().is_ok());
@@ -665,7 +846,11 @@ mod fam_doc {
         if r.is_ok() {
             assert_eq!(d.text().matches("\nbegin\n").count(), 1);
             d.add_nested(child).unwrap();
-            assert_eq!(d.text().matches("\nbegin\n").count(), 1, "same name replaces");
+            assert_eq!(
+                d.text().matches("\nbegin\n").count(),
+                1,
+                "same name replaces"
+            );
         }
         assert!(d.add_nested("garbage").is_err());
     }
@@ -676,32 +861,81 @@ mod fam_doc {
 fn convex_prism_intersection_and_body_bounds() {
     use ddc_geom::mep::clash::{self, Convex};
     let a = Convex::prism(&rect(2.0, 2.0), 0.0, 2.0);
-    let b = Convex::prism(&rect(2.0, 2.0).iter().map(|p| *p + v2(1.0, 0.0)).collect::<Vec<_>>(), 0.0, 2.0);
+    let b = Convex::prism(
+        &rect(2.0, 2.0)
+            .iter()
+            .map(|p| *p + v2(1.0, 0.0))
+            .collect::<Vec<_>>(),
+        0.0,
+        2.0,
+    );
     assert!((a.volume() - 8.0).abs() < 1e-12);
     let bb = Convex::aabb(&a);
     assert_eq!((bb.min, bb.max), (v3(0., 0., 0.), v3(2., 2., 2.)));
     let i = Convex::intersection(&a, &b).expect("overlap");
     assert!((i.volume() - 4.0).abs() < 1e-9);
-    assert!((a.intersection_volume(&b) - b.intersection_volume(&a)).abs() < 1e-12, "symmetric");
-    let far = Convex::prism(&rect(1.0, 1.0).iter().map(|p| *p + v2(10.0, 10.0)).collect::<Vec<_>>(), 0.0, 1.0);
+    assert!(
+        (a.intersection_volume(&b) - b.intersection_volume(&a)).abs() < 1e-12,
+        "symmetric"
+    );
+    let far = Convex::prism(
+        &rect(1.0, 1.0)
+            .iter()
+            .map(|p| *p + v2(10.0, 10.0))
+            .collect::<Vec<_>>(),
+        0.0,
+        1.0,
+    );
     assert!(Convex::intersection(&a, &far).is_none());
     assert_eq!(a.intersection_volume(&far), 0.0);
     // coplanar faces must not be counted twice
-    assert!((a.intersection_volume(&a) - 8.0).abs() < 1e-9, "self intersection");
+    assert!(
+        (a.intersection_volume(&a) - 8.0).abs() < 1e-9,
+        "self intersection"
+    );
     let inner = Convex::prism(&rect(1.0, 1.0), 0.0, 1.0);
-    assert!((a.intersection_volume(&inner) - 1.0).abs() < 1e-9, "contained, three coplanar faces");
-    let touching = Convex::prism(&rect(2.0, 2.0).iter().map(|p| *p + v2(2.0, 0.0)).collect::<Vec<_>>(), 0.0, 2.0);
-    assert_eq!(a.intersection_volume(&touching), 0.0, "shared face has no volume");
+    assert!(
+        (a.intersection_volume(&inner) - 1.0).abs() < 1e-9,
+        "contained, three coplanar faces"
+    );
+    let touching = Convex::prism(
+        &rect(2.0, 2.0)
+            .iter()
+            .map(|p| *p + v2(2.0, 0.0))
+            .collect::<Vec<_>>(),
+        0.0,
+        2.0,
+    );
+    assert_eq!(
+        a.intersection_volume(&touching),
+        0.0,
+        "shared face has no volume"
+    );
     let mut r = Lcg(31);
     for _ in 0..100 {
         let (x0, y0) = ((r.next() * 4.0).floor(), (r.next() * 4.0).floor());
-        let (w, h) = (1.0 + (r.next() * 3.0).floor(), 1.0 + (r.next() * 3.0).floor());
-        let q: Vec<V2> = vec![v2(x0, y0), v2(x0 + w, y0), v2(x0 + w, y0 + h), v2(x0, y0 + h)];
+        let (w, h) = (
+            1.0 + (r.next() * 3.0).floor(),
+            1.0 + (r.next() * 3.0).floor(),
+        );
+        let q: Vec<V2> = vec![
+            v2(x0, y0),
+            v2(x0 + w, y0),
+            v2(x0 + w, y0 + h),
+            v2(x0, y0 + h),
+        ];
         let b2 = Convex::prism(&q, 0.0, 2.0);
         let ox = (x0 + w).min(2.0) - x0.max(0.0);
         let oy = (y0 + h).min(2.0) - y0.max(0.0);
-        let want = if ox > 0.0 && oy > 0.0 { ox * oy * 2.0 } else { 0.0 };
-        assert!((a.intersection_volume(&b2) - want).abs() < 1e-9, "{x0} {y0} {w} {h}");
+        let want = if ox > 0.0 && oy > 0.0 {
+            ox * oy * 2.0
+        } else {
+            0.0
+        };
+        assert!(
+            (a.intersection_volume(&b2) - want).abs() < 1e-9,
+            "{x0} {y0} {w} {h}"
+        );
     }
     // clockwise input is accepted
     let mut cw = rect(2.0, 2.0);
@@ -735,7 +969,10 @@ fn curtain_axis_left_normal() {
         let n = Axis::left_at(&arc, s);
         assert!((n.len() - 1.0).abs() < 1e-12);
         let t = arc.arc.unwrap().tangent_at(s);
-        assert!(n.dot(t).abs() < 1e-12, "normal is perpendicular to the tangent");
+        assert!(
+            n.dot(t).abs() < 1e-12,
+            "normal is perpendicular to the tangent"
+        );
     }
     assert!(Axis::new(v2(1., 1.), v2(1., 1.), 0.0).is_err());
 }
@@ -743,7 +980,13 @@ fn curtain_axis_left_normal() {
 #[test]
 fn raft_thickened_flag() {
     use ddc_geom::footing::Raft;
-    let mut r = Raft { ring: rect(10.0, 8.0), top: 0.0, thickness: 0.4, edge_width: 0.0, edge_depth: 0.0 };
+    let mut r = Raft {
+        ring: rect(10.0, 8.0),
+        top: 0.0,
+        thickness: 0.4,
+        edge_width: 0.0,
+        edge_depth: 0.0,
+    };
     assert!(!Raft::thickened(&r));
     assert!(r.inner().is_none());
     assert!(r.check().is_ok());
@@ -772,7 +1015,12 @@ fn slab_shape_is_empty() {
     s.points.push((v2(1., 1.), 0.1));
     assert!(!SlabShape::is_empty(&s));
     s.points.clear();
-    s.lines.push(ShapeLine { a: v2(0., 0.), b: v2(1., 0.), dza: 0.0, dzb: 0.0 });
+    s.lines.push(ShapeLine {
+        a: v2(0., 0.),
+        b: v2(1., 0.),
+        dza: 0.0,
+        dzb: 0.0,
+    });
     assert!(!SlabShape::is_empty(&s));
 }
 
@@ -797,29 +1045,52 @@ mod member_geometry {
     #[test]
     fn web_flange_only_for_rolled_sections() {
         let (h, b, tw, tf) = (0.3, 0.15, 0.007, 0.011);
-        assert_eq!(Shape::web_flange(&Shape::I { h, b, tw, tf }), Some((tw, tf)));
-        assert_eq!(Shape::web_flange(&Shape::Channel { h, b, tw, tf }), Some((tw, tf)));
-        assert_eq!(Shape::web_flange(&Shape::Tee { h, b, tw, tf }), Some((tw, tf)));
+        assert_eq!(
+            Shape::web_flange(&Shape::I { h, b, tw, tf }),
+            Some((tw, tf))
+        );
+        assert_eq!(
+            Shape::web_flange(&Shape::Channel { h, b, tw, tf }),
+            Some((tw, tf))
+        );
+        assert_eq!(
+            Shape::web_flange(&Shape::Tee { h, b, tw, tf }),
+            Some((tw, tf))
+        );
         assert_eq!(Shape::web_flange(&Shape::Rect { b, h }), None);
         assert_eq!(Shape::web_flange(&Shape::Circle { d: 0.2 }), None);
     }
 
     #[test]
     fn extents_follow_justification() {
-        let m = beam(Shape::Rect { b: 0.2, h: 0.4 }, v3(0., 0., 3.), v3(6., 0., 3.));
+        let m = beam(
+            Shape::Rect { b: 0.2, h: 0.4 },
+            v3(0., 0., 3.),
+            v3(6., 0., 3.),
+        );
         let (lo, hi) = Member::extents(&m);
         assert!((lo.x + 0.1).abs() < 1e-12 && (hi.x - 0.1).abs() < 1e-12);
         assert!((lo.y + 0.2).abs() < 1e-12 && (hi.y - 0.2).abs() < 1e-12);
         let mut top = m.clone();
         top.zjust = Just::Pos;
         let (lo2, hi2) = Member::extents(&top);
-        assert!(((hi2.y - lo2.y) - (hi.y - lo.y)).abs() < 1e-12, "size does not change");
-        assert!((lo2.y - lo.y).abs() > 1e-9 || (hi2.y - hi.y).abs() > 1e-9, "offset moves the box");
+        assert!(
+            ((hi2.y - lo2.y) - (hi.y - lo.y)).abs() < 1e-12,
+            "size does not change"
+        );
+        assert!(
+            (lo2.y - lo.y).abs() > 1e-9 || (hi2.y - hi.y).abs() > 1e-9,
+            "offset moves the box"
+        );
     }
 
     #[test]
     fn axis_ends_dir_and_z_range() {
-        let m = beam(Shape::Rect { b: 0.2, h: 0.4 }, v3(0., 0., 3.), v3(6., 0., 3.));
+        let m = beam(
+            Shape::Rect { b: 0.2, h: 0.4 },
+            v3(0., 0., 3.),
+            v3(6., 0., 3.),
+        );
         let (a, b) = Member::axis_ends(&m).unwrap();
         assert!((a - v3(0., 0., 3.)).len() < 1e-9 && (b - v3(6., 0., 3.)).len() < 1e-9);
         let d = Member::axis_dir(&m).unwrap();
@@ -827,14 +1098,22 @@ mod member_geometry {
         let (z0, z1) = Member::z_range(&m);
         assert!(z0 < z1 && (z1 - z0 - 0.4).abs() < 1e-9, "{z0} {z1}");
         // a column is the same measured vertically
-        let mut c = beam(Shape::Rect { b: 0.3, h: 0.3 }, v3(1., 1., 0.), v3(1., 1., 3.0));
+        let mut c = beam(
+            Shape::Rect { b: 0.3, h: 0.3 },
+            v3(1., 1., 0.),
+            v3(1., 1., 3.0),
+        );
         c.column = true;
         let (c0, c1) = Member::z_range(&c);
         assert!((c0 - 0.0).abs() < 1e-9 && (c1 - 3.0).abs() < 1e-9);
         let d = Member::axis_dir(&c).unwrap();
         assert!((d - v3(0., 0., 1.)).len() < 1e-12);
         // degenerate: zero-length axis gives no direction
-        let z = beam(Shape::Rect { b: 0.2, h: 0.2 }, v3(0., 0., 0.), v3(0., 0., 0.));
+        let z = beam(
+            Shape::Rect { b: 0.2, h: 0.2 },
+            v3(0., 0., 0.),
+            v3(0., 0., 0.),
+        );
         assert!(Member::axis_dir(&z).is_none());
     }
 }
@@ -844,7 +1123,9 @@ mod helpers {
     use super::{rect, Lcg};
     use ddc_geom::csg::Body;
     use ddc_geom::gsolid::correspond;
-    use ddc_geom::mass::{convex_from_planes, cuboid, planar_face, resample, vertical_rings, MassError};
+    use ddc_geom::mass::{
+        convex_from_planes, cuboid, planar_face, resample, vertical_rings, MassError,
+    };
     use ddc_geom::math::{v2, v3, Tol, V2};
     use ddc_geom::rebar::{any_perp, region_intervals};
     use ddc_geom::wall_edit::centroid_u;
@@ -864,7 +1145,10 @@ mod helpers {
         let r3 = resample(&sq, 3);
         assert_eq!(r3.len(), 3);
         for p in &r3 {
-            let on = p.x.abs() < 1e-9 || (p.x - 4.0).abs() < 1e-9 || p.y.abs() < 1e-9 || (p.y - 4.0).abs() < 1e-9;
+            let on = p.x.abs() < 1e-9
+                || (p.x - 4.0).abs() < 1e-9
+                || p.y.abs() < 1e-9
+                || (p.y - 4.0).abs() < 1e-9;
             assert!(on, "resampled points stay on the outline: {p:?}");
         }
         assert_eq!(resample(&sq, 0).len(), 0);
@@ -888,8 +1172,14 @@ mod helpers {
         let bad = [(1, v3(1., 0., 0.), 0.0), (2, v3(-1., 0., 0.), -1.0)];
         assert!(matches!(convex_from_planes(&bad, t), Err(MassError::Empty)));
         // an open set of planes is refused, not returned as a huge box
-        assert!(matches!(convex_from_planes(&[], t), Err(MassError::Unbounded)));
-        assert!(matches!(convex_from_planes(&pl[..5], t), Err(MassError::Unbounded)));
+        assert!(matches!(
+            convex_from_planes(&[], t),
+            Err(MassError::Unbounded)
+        ));
+        assert!(matches!(
+            convex_from_planes(&pl[..5], t),
+            Err(MassError::Unbounded)
+        ));
     }
 
     #[test]
@@ -897,8 +1187,14 @@ mod helpers {
         let b = cuboid(v3(0., 0., 0.), v3(2., 2., 2.));
         let tag = b.polys[0].tag;
         assert!(planar_face(&b, tag, 1e-9).is_ok());
-        assert!(matches!(planar_face(&b, 99_999, 1e-9), Err(MassError::NoFace(99_999))));
-        assert!(matches!(planar_face(&Body::default(), 0, 1e-9), Err(MassError::NoFace(0))));
+        assert!(matches!(
+            planar_face(&b, 99_999, 1e-9),
+            Err(MassError::NoFace(99_999))
+        ));
+        assert!(matches!(
+            planar_face(&Body::default(), 0, 1e-9),
+            Err(MassError::NoFace(0))
+        ));
         let rings = vertical_rings(&b, v2(1.0, 1.0), v2(1.0, 0.0));
         assert_eq!(rings.len(), 1);
         let area: f64 = ddc_geom::poly::area(&rings[0]).abs();
@@ -920,7 +1216,12 @@ mod helpers {
             assert!((p.len() - 1.0).abs() < 1e-12);
             assert!(p.dot(u).abs() < 1e-12);
         }
-        for u in [v3(0., 0., 1.), v3(0., 0., -1.), v3(1., 0., 0.), v3(0., 1., 0.)] {
+        for u in [
+            v3(0., 0., 1.),
+            v3(0., 0., -1.),
+            v3(1., 0., 0.),
+            v3(0., 1., 0.),
+        ] {
             assert!(any_perp(u).dot(u).abs() < 1e-12);
         }
     }
@@ -930,12 +1231,21 @@ mod helpers {
         let ring = vec![rect(4.0, 4.0)];
         let iv = region_intervals(v2(-1.0, 2.0), v2(1.0, 0.0), &ring);
         assert_eq!(iv.len(), 1);
-        assert!((iv[0].0 - 1.0).abs() < 1e-9 && (iv[0].1 - 5.0).abs() < 1e-9, "{iv:?}");
-        assert!((iv[0].2 - 1.0).abs() < 1e-9 && (iv[0].3 - 1.0).abs() < 1e-9, "perpendicular hits");
+        assert!(
+            (iv[0].0 - 1.0).abs() < 1e-9 && (iv[0].1 - 5.0).abs() < 1e-9,
+            "{iv:?}"
+        );
+        assert!(
+            (iv[0].2 - 1.0).abs() < 1e-9 && (iv[0].3 - 1.0).abs() < 1e-9,
+            "perpendicular hits"
+        );
         let none = region_intervals(v2(-1.0, 9.0), v2(1.0, 0.0), &ring);
         assert!(none.is_empty());
         assert!(region_intervals(v2(0.0, 0.0), v2(1.0, 0.0), &[]).is_empty());
-        assert!(region_intervals(v2(0.0, 0.0), v2(1.0, 0.0), &[vec![v2(0., 0.), v2(1., 1.)]]).is_empty());
+        assert!(
+            region_intervals(v2(0.0, 0.0), v2(1.0, 0.0), &[vec![v2(0., 0.), v2(1., 1.)]])
+                .is_empty()
+        );
         // a hole splits the interval
         let hole = vec![v2(1., 1.), v2(1., 3.), v2(3., 3.), v2(3., 1.)];
         let iv = region_intervals(v2(-1.0, 2.0), v2(1.0, 0.0), &[rect(4.0, 4.0), hole]);
@@ -948,7 +1258,11 @@ mod helpers {
         let shifted: Vec<V2> = rect(4.0, 2.0).iter().map(|p| *p + v2(10.0, 5.0)).collect();
         assert!((centroid_u(&shifted) - 12.0).abs() < 1e-12);
         assert_eq!(centroid_u(&[]), 0.0);
-        assert_eq!(centroid_u(&[v2(1., 1.), v2(2., 2.), v2(3., 3.)]), 0.0, "zero area");
+        assert_eq!(
+            centroid_u(&[v2(1., 1.), v2(2., 2.), v2(3., 3.)]),
+            0.0,
+            "zero area"
+        );
     }
 
     #[test]
@@ -978,7 +1292,11 @@ fn curtain_offset_down() {
     use ddc_geom::curtain::offset_down;
     let flat = [(0.0, 3.0), (4.0, 3.0)];
     assert_eq!(offset_down(&flat, 0.0), flat.to_vec());
-    assert_eq!(offset_down(&[(0.0, 1.0)], 0.5), vec![(0.0, 1.0)], "single point unchanged");
+    assert_eq!(
+        offset_down(&[(0.0, 1.0)], 0.5),
+        vec![(0.0, 1.0)],
+        "single point unchanged"
+    );
     assert_eq!(offset_down(&[], 0.5), Vec::<(f64, f64)>::new());
     let d = offset_down(&flat, 0.5);
     assert_eq!(d.len(), 2);
@@ -996,7 +1314,13 @@ fn curtain_offset_down() {
 #[test]
 fn stair_flight_profiles() {
     use ddc_geom::stair::{Flight, Shape, Stair};
-    let f = Flight { start: v2(0., 0.), dir: v2(1., 0.), width: 1.0, risers: 11, z0: 0.0 };
+    let f = Flight {
+        start: v2(0., 0.),
+        dir: v2(1., 0.),
+        width: 1.0,
+        risers: 11,
+        z0: 0.0,
+    };
     let st = Stair {
         risers: 11,
         riser: 0.17,
@@ -1023,14 +1347,23 @@ fn stair_flight_profiles() {
         / 2.0;
     assert!(area > 0.0, "counter-clockwise, got {area}");
     let (l, top) = (0.28 * m as f64, 0.17 * m as f64);
-    assert!(prof.iter().all(|p| p.0 >= -1e-12 && p.0 <= l + 1e-12 && p.1 >= -1e-12 && p.1 <= top + 1e-12));
-    assert!(prof.iter().any(|p| (p.0 - l).abs() < 1e-12 && (p.1 - top).abs() < 1e-12), "top nosing present");
+    assert!(prof
+        .iter()
+        .all(|p| p.0 >= -1e-12 && p.0 <= l + 1e-12 && p.1 >= -1e-12 && p.1 <= top + 1e-12));
+    assert!(
+        prof.iter()
+            .any(|p| (p.0 - l).abs() < 1e-12 && (p.1 - top).abs() < 1e-12),
+        "top nosing present"
+    );
     // top line: starts at the first riser, steps up by one riser per tread
     let t = Stair::flight_top(&st, &f);
     assert_eq!(t[0], (0.0, 0.17));
     assert_eq!(*t.last().unwrap(), (l, top));
     assert_eq!(t.len(), 2 + 2 * (m - 1));
-    assert!(t.windows(2).all(|w| w[1].0 >= w[0].0 && w[1].1 >= w[0].1), "monotone");
+    assert!(
+        t.windows(2).all(|w| w[1].0 >= w[0].0 && w[1].1 >= w[0].1),
+        "monotone"
+    );
     // bottom line: along the soffit, starts at the origin and never rises above the top
     let b = Stair::flight_bottom(&st, &f);
     assert!(b.len() == 2 || b.len() == 3);
@@ -1057,7 +1390,10 @@ fn repair_opts_report_only() {
     let d = RepairOpts::default();
     assert!(!r.fix_orientation && !r.fill_holes);
     assert!(d.fix_orientation && d.fill_holes);
-    assert_eq!((r.tol, r.max_hole_edges, r.max_triangles), (d.tol, d.max_hole_edges, d.max_triangles));
+    assert_eq!(
+        (r.tol, r.max_hole_edges, r.max_triangles),
+        (d.tol, d.max_hole_edges, d.max_triangles)
+    );
 }
 
 #[test]
@@ -1103,7 +1439,10 @@ fn roof_underside_at_follows_slope() {
     let u = r.underside_at(p, 0.2).unwrap();
     let want = top - 0.2 / 30f64.to_radians().cos();
     assert!((u - want).abs() < 1e-9, "{u} vs {want}");
-    assert!(r.underside_at(v2(-5.0, -5.0), 0.2).is_none(), "outside the roof");
+    assert!(
+        r.underside_at(v2(-5.0, -5.0), 0.2).is_none(),
+        "outside the roof"
+    );
     // monotone in thickness
     assert!(r.underside_at(p, 0.4).unwrap() < u);
 }
@@ -1165,7 +1504,10 @@ fn sketch_grid_points_segments_pairs() {
     ];
     let gs = Grid::of_segments(segs.iter().copied());
     let sp = Grid::pairs(&gs);
-    assert!(sp.contains(&(0, 1)), "crossing diagonals must be candidates");
+    assert!(
+        sp.contains(&(0, 1)),
+        "crossing diagonals must be candidates"
+    );
     assert!(!sp.contains(&(0, 2)) && !sp.contains(&(1, 2)));
     assert_eq!(Grid::of_segments(std::iter::empty()).pairs().len(), 0);
     // degenerate zero-length segment does not panic

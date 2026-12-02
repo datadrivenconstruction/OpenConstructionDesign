@@ -80,7 +80,10 @@ fn deleted_target_flags_item_and_dependents() {
     assert_eq!(hit[0].1.rows, vec![("opening".to_string(), 214)]);
     assert_eq!(hit[1].1.via, Some(1));
     let text = hit[0].1.text();
-    assert!(text.contains("plan_conflict") && text.contains("opening:214"), "{text}");
+    assert!(
+        text.contains("plan_conflict") && text.contains("opening:214"),
+        "{text}"
+    );
     assert!(hit[1].1.text().contains("item 1"));
     // an unticked item is not on the copy
     let mut items = three();
@@ -92,9 +95,21 @@ fn deleted_target_flags_item_and_dependents() {
 #[test]
 fn a_held_item_names_the_frozen_key_another_element_took() {
     let mut sets = Sets::default();
-    let set = sets.add_marked(vec![Key { cat: "door", id: 214 }], vec![], vec![7]);
-    let mut st = PlanState { items: three(), ..PlanState::default() };
-    st.items[0].op = PlanOp::Delete { target: Targets::Set(set) };
+    let set = sets.add_marked(
+        vec![Key {
+            cat: "door",
+            id: 214,
+        }],
+        vec![],
+        vec![7],
+    );
+    let mut st = PlanState {
+        items: three(),
+        ..PlanState::default()
+    };
+    st.items[0].op = PlanOp::Delete {
+        target: Targets::Set(set),
+    };
     let ch = changes(&[("opening", &[214])]);
     let hit = conflicts(&st.items, &ch, &|_, _| false);
     hold(&mut st, hit.clone(), &sets);
@@ -102,8 +117,14 @@ fn a_held_item_names_the_frozen_key_another_element_took() {
     sets.revalidate(&[(("opening", 214), ("window", 9))].into_iter().collect());
     hold(&mut st, hit, &sets);
     let why = &st.held[&1];
-    assert!(why.contains("plan_conflict") && why.contains("replaced: door:214"), "{why}");
-    assert!(!st.held[&3].contains("replaced"), "a dependent item says what it depends on");
+    assert!(
+        why.contains("plan_conflict") && why.contains("replaced: door:214"),
+        "{why}"
+    );
+    assert!(
+        !st.held[&3].contains("replaced"),
+        "a dependent item says what it depends on"
+    );
 }
 
 /// The card reads the refusal back: the person sees words and the rows, never the JSON.
@@ -115,13 +136,22 @@ fn the_card_shows_a_human_text() {
     assert!(wire.starts_with(ddc_ai::refusal::WIRE_PREFIX), "{wire}");
     for lang in ["en", "ru"] {
         let shown = crate::ai::ui::logic::conflict_text(&wire, lang);
-        assert!(!shown.contains('{') && !shown.contains("refused"), "{shown}");
+        assert!(
+            !shown.contains('{') && !shown.contains("refused"),
+            "{shown}"
+        );
         assert!(shown.contains("deleted meanwhile: opening:214"), "{shown}");
     }
     let via = crate::ai::ui::logic::conflict_text(&hit[1].1.text(), "en");
-    assert!(via.contains("depends on item 1") && !via.contains('{'), "{via}");
+    assert!(
+        via.contains("depends on item 1") && !via.contains('{'),
+        "{via}"
+    );
     // a compile error is plain text and stays so
-    assert_eq!(crate::ai::ui::logic::conflict_text("element is gone", "en"), "element is gone");
+    assert_eq!(
+        crate::ai::ui::logic::conflict_text("element is gone", "en"),
+        "element is gone"
+    );
 }
 
 #[test]
@@ -161,7 +191,11 @@ fn a_table_written_whole_is_changed_not_inserted() {
         let hit = conflicts(&items, &whole(), &|_, _| false);
         assert_eq!(hit.len(), 1);
         assert_eq!(hit[0].1.kind, ConflictKind::Changed, "{:?}", hit[0].1);
-        assert!(hit[0].1.text().contains("changed meanwhile"), "{}", hit[0].1.text());
+        assert!(
+            hit[0].1.text().contains("changed meanwhile"),
+            "{}",
+            hit[0].1.text()
+        );
     }
 }
 
@@ -177,12 +211,18 @@ fn meta_change_all_stale() {
     let mut ed = crate::editor::Editor::new_in_memory().unwrap();
     let h = ed.model.change_head();
     let lv = ed.level;
-    ed.model.sql().execute("UPDATE level SET elevation=1 WHERE id=?1", [lv]).unwrap();
+    ed.model
+        .sql()
+        .execute("UPDATE level SET elevation=1 WHERE id=?1", [lv])
+        .unwrap();
     let ch = ed.model.plan_changes(h);
     assert!(!ch.all && ch.ids("level").any(|i| i == lv), "{ch:?}");
     ed.model
         .sql()
-        .execute("INSERT OR REPLACE INTO meta(key, value) VALUES('plan_probe', 1)", [])
+        .execute(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES('plan_probe', 1)",
+            [],
+        )
         .unwrap();
     assert!(ed.model.plan_changes(h).all);
 }
@@ -195,7 +235,12 @@ fn conflict_check_budget() {
             let ids: Vec<i64> = (0..3).map(|k| i64::from(i) * 3 + k).collect();
             let mut r = rows("wall", &ids);
             r.row("level", i64::from(i % 40));
-            item(i + 1, r, rows("wall", &ids), if i % 7 == 6 { &[1] } else { &[] })
+            item(
+                i + 1,
+                r,
+                rows("wall", &ids),
+                if i % 7 == 6 { &[1] } else { &[] },
+            )
         })
         .collect();
     let changed: Vec<i64> = (0..1_000i64).map(|k| (k * 7_919) % 30_000).collect();
@@ -278,7 +323,10 @@ fn conflict_free_items_replay_same() {
         let hit = conflicts(&st.items, &ch, &|t, id| row_gone(ed.model.sql(), t, id));
         assert!(hit.is_empty(), "round {round}: {hit:?}");
         replay_checked(&mut st, &mut ed, &Sets::default(), &[], &[], 2 + round).unwrap();
-        assert!(st.items.iter().all(|i| i.conflict.is_none()), "round {round}");
+        assert!(
+            st.items.iter().all(|i| i.conflict.is_none()),
+            "round {round}"
+        );
         assert_eq!(fps(&st), before, "round {round}");
         assert!(st.items.iter().all(|i| i.sets.base == 2 + round));
     }
@@ -294,7 +342,12 @@ fn conflict_free_items_replay_same() {
     let hit = conflicts(&st.items, &ed.model.changes_since(head), &|_, _| false);
     assert_eq!(hit.iter().map(|h| h.0).collect::<Vec<_>>(), vec![4]);
     replay_checked(&mut st, &mut ed, &Sets::default(), &[], &[], 99).unwrap();
-    let flagged: Vec<u32> = st.items.iter().filter(|i| i.conflict.is_some()).map(|i| i.id).collect();
+    let flagged: Vec<u32> = st
+        .items
+        .iter()
+        .filter(|i| i.conflict.is_some())
+        .map(|i| i.id)
+        .collect();
     assert_eq!(flagged, vec![4], "the result of item 4 moved");
     assert!(st.held.contains_key(&4));
 }

@@ -450,8 +450,12 @@ mod tests {
     fn any_size_stays_valid_and_within_the_budget() {
         let cols = vec!["ref".to_string(), "name".to_string()];
         for max in [1000usize, 6000] {
-            let rows =
-                (0..100_000).map(|i| vec![json!(format!("wall:{i}")), json!("\u{438}\u{43c}\u{44f} ".repeat(25))]);
+            let rows = (0..100_000).map(|i| {
+                vec![
+                    json!(format!("wall:{i}")),
+                    json!("\u{438}\u{43c}\u{44f} ".repeat(25)),
+                ]
+            });
             let r = page(max, 1, 100_000, None, &cols, rows, 0, 200);
             assert!(
                 r.text.chars().count() <= max,

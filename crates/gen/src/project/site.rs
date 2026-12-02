@@ -16,9 +16,9 @@ use crate::{GenError, WallRole};
 use ddc_geom::topo::{Tin, TinInput};
 
 mod split;
-pub use split::{barrier_free, Access, Face, GAccess, GCut, GSplit};
 use ddc_geom::{v2, v3, V3};
 use serde_json::Value as J;
+pub use split::{barrier_free, Access, Face, GAccess, GCut, GSplit};
 
 /// The terrain a brief gives.
 #[derive(Clone, Debug, PartialEq)]
@@ -242,7 +242,12 @@ fn straight(v: &J) -> Result<Vec<P>, bool> {
     let a = v.as_array().ok_or(false)?;
     let mut out = vec![];
     for q in a {
-        let x: Vec<f64> = q.as_array().ok_or(false)?.iter().map(|c| c.as_f64().ok_or(false)).collect::<Result<_, _>>()?;
+        let x: Vec<f64> = q
+            .as_array()
+            .ok_or(false)?
+            .iter()
+            .map(|c| c.as_f64().ok_or(false))
+            .collect::<Result<_, _>>()?;
         match x.as_slice() {
             [x, y] => out.push((*x, *y)),
             [x, y, b] if *b == 0.0 => out.push((*x, *y)),
@@ -275,7 +280,10 @@ fn edge_list(issues: &mut Issues, v: &J, path: &str, n: usize) -> Vec<usize> {
     for x in a {
         match x.as_u64() {
             Some(i) if (i as usize) < n => out.push(i as usize),
-            _ => issues.push((path.into(), format!("edge numbers run 0..{}", n.saturating_sub(1)))),
+            _ => issues.push((
+                path.into(),
+                format!("edge numbers run 0..{}", n.saturating_sub(1)),
+            )),
         }
     }
     out
@@ -290,30 +298,49 @@ fn read_terrain(issues: &mut Issues, t: &J) -> Option<Terrain> {
             return None;
         }
         _ => {
-            issues.push(("site.terrain".into(), "must be {slope, downhill, z?} or {points: [[x, y, z]...]}".into()));
+            issues.push((
+                "site.terrain".into(),
+                "must be {slope, downhill, z?} or {points: [[x, y, z]...]}".into(),
+            ));
             return None;
         }
     };
     for k in o.keys() {
         if !["slope", "downhill", "z", "points"].contains(&k.as_str()) {
-            issues.push((format!("site.terrain.{k}"), "unknown field (slope, downhill, z, points)".into()));
+            issues.push((
+                format!("site.terrain.{k}"),
+                "unknown field (slope, downhill, z, points)".into(),
+            ));
         }
     }
     if let Some(pts) = o.get("points") {
         let list: Option<Vec<(f64, f64, f64)>> = pts.as_array().and_then(|a| {
             a.iter()
-                .map(|q| match q.as_array().map(|x| x.iter().map(J::as_f64).collect::<Option<Vec<f64>>>()) {
-                    Some(Some(x)) if x.len() == 3 && x.iter().all(|c| c.is_finite()) => Some((x[0], x[1], x[2])),
-                    _ => None,
+                .map(|q| {
+                    match q
+                        .as_array()
+                        .map(|x| x.iter().map(J::as_f64).collect::<Option<Vec<f64>>>())
+                    {
+                        Some(Some(x)) if x.len() == 3 && x.iter().all(|c| c.is_finite()) => {
+                            Some((x[0], x[1], x[2]))
+                        }
+                        _ => None,
+                    }
                 })
                 .collect()
         });
         let Some(list) = list else {
-            issues.push(("site.terrain.points".into(), "must be a list of [x, y, z] in metres".into()));
+            issues.push((
+                "site.terrain.points".into(),
+                "must be a list of [x, y, z] in metres".into(),
+            ));
             return None;
         };
         let v: Vec<V3> = list.iter().map(|q| v3(q.0, q.1, q.2)).collect();
-        if let Err(e) = Tin::build(&TinInput { points: &v, ..TinInput::default() }) {
+        if let Err(e) = Tin::build(&TinInput {
+            points: &v,
+            ..TinInput::default()
+        }) {
             issues.push(("site.terrain.points".into(), e.to_string()));
             return None;
         }
@@ -323,16 +350,28 @@ fn read_terrain(issues: &mut Issues, t: &J) -> Option<Terrain> {
     let slope = match o.get("slope").and_then(J::as_f64) {
         Some(s) if (0.0..=top).contains(&s) => s,
         _ => {
-            issues.push(("site.terrain.slope".into(), format!("must be the fall per metre, 0..{top}")));
+            issues.push((
+                "site.terrain.slope".into(),
+                format!("must be the fall per metre, 0..{top}"),
+            ));
             return None;
         }
     };
-    let d = o.get("downhill").and_then(J::as_array).and_then(|a| match (a.first().and_then(J::as_f64), a.get(1).and_then(J::as_f64)) {
-        (Some(x), Some(y)) if x.is_finite() && y.is_finite() && x.hypot(y) > rule("site.tolerance") => Some((x, y)),
-        _ => None,
+    let d = o.get("downhill").and_then(J::as_array).and_then(|a| {
+        match (a.first().and_then(J::as_f64), a.get(1).and_then(J::as_f64)) {
+            (Some(x), Some(y))
+                if x.is_finite() && y.is_finite() && x.hypot(y) > rule("site.tolerance") =>
+            {
+                Some((x, y))
+            }
+            _ => None,
+        }
     });
     let Some(downhill) = d.or((slope == 0.0).then_some((0.0, -1.0))) else {
-        issues.push(("site.terrain.downhill".into(), "must be a direction [dx, dy]".into()));
+        issues.push((
+            "site.terrain.downhill".into(),
+            "must be a direction [dx, dy]".into(),
+        ));
         return None;
     };
     let z = match o.get("z") {
@@ -340,7 +379,10 @@ fn read_terrain(issues: &mut Issues, t: &J) -> Option<Terrain> {
         Some(x) => match x.as_f64().filter(|z| z.is_finite()) {
             Some(z) => z,
             None => {
-                issues.push(("site.terrain.z".into(), "must be the level at the plan origin, m".into()));
+                issues.push((
+                    "site.terrain.z".into(),
+                    "must be the level at the plan origin, m".into(),
+                ));
                 0.0
             }
         },
@@ -356,7 +398,10 @@ pub(super) fn read(v: &J, rs: &RuleSet, issues: &mut Issues) -> SiteSpec {
             if !KEYS.contains(&k.as_str()) {
                 // a site rule written under `site`: name where it belongs
                 let msg = match super::rules::def(&format!("site.{k}")) {
-                    Some(d) => format!("unknown field; this is a rule: write `rules: {{\"site.{k}\": ...}}` ({})", d.takes()),
+                    Some(d) => format!(
+                        "unknown field; this is a rule: write `rules: {{\"site.{k}\": ...}}` ({})",
+                        d.takes()
+                    ),
                     None => format!("unknown field (known: {})", KEYS.join(", ")),
                 };
                 issues.push((format!("site.{k}"), msg));
@@ -368,7 +413,11 @@ pub(super) fn read(v: &J, rs: &RuleSet, issues: &mut Issues) -> SiteSpec {
     let tol = rule("site.tolerance");
     let mut plot = None;
     let mut flip = false;
-    let given = if s["plot"].is_null() { &v["footprint"]["plot"] } else { &s["plot"] };
+    let given = if s["plot"].is_null() {
+        &v["footprint"]["plot"]
+    } else {
+        &s["plot"]
+    };
     if !given.is_null() {
         match straight(given) {
             Ok(r) => {
@@ -386,32 +435,49 @@ pub(super) fn read(v: &J, rs: &RuleSet, issues: &mut Issues) -> SiteSpec {
                     }
                     plot = Some(r);
                 } else if !s["plot"].is_null() {
-                    issues.push(("site.plot".into(), "must be a simple ring of at least 3 points".into()));
+                    issues.push((
+                        "site.plot".into(),
+                        "must be a simple ring of at least 3 points".into(),
+                    ));
                 }
             }
             Err(true) if !s["plot"].is_null() => {
-                issues.push(("site.plot".into(), "straight edges only: the set-backs are per edge".into()));
+                issues.push((
+                    "site.plot".into(),
+                    "straight edges only: the set-backs are per edge".into(),
+                ));
             }
             Err(_) => {
                 if !s["plot"].is_null() {
-                    issues.push(("site.plot".into(), "must be a list of [x, y] in metres".into()));
+                    issues.push((
+                        "site.plot".into(),
+                        "must be a list of [x, y] in metres".into(),
+                    ));
                 }
             }
         }
     }
     let n = plot.as_ref().map_or(0, Vec::len);
-    let uniform = v["footprint"]["plot_setback"].as_f64().unwrap_or_else(|| layered(rs, "site.plot_setback"));
+    let uniform = v["footprint"]["plot_setback"]
+        .as_f64()
+        .unwrap_or_else(|| layered(rs, "site.plot_setback"));
     let mut setbacks = vec![];
     if let Some(a) = s["setbacks"].as_array() {
         let d = def("site.plot_setback");
         if a.len() != n {
-            issues.push(("site.setbacks".into(), format!("one set-back per plot edge: {n}")));
+            issues.push((
+                "site.setbacks".into(),
+                format!("one set-back per plot edge: {n}"),
+            ));
         } else {
             let mut raw = vec![];
             for (i, x) in a.iter().enumerate() {
                 match x.as_f64() {
                     Some(x) if d.contains(x) => raw.push(x),
-                    _ => issues.push((format!("site.setbacks[{i}]"), format!("must be {}", d.takes()))),
+                    _ => issues.push((
+                        format!("site.setbacks[{i}]"),
+                        format!("must be {}", d.takes()),
+                    )),
                 }
             }
             if raw.len() == n {
@@ -419,14 +485,23 @@ pub(super) fn read(v: &J, rs: &RuleSet, issues: &mut Issues) -> SiteSpec {
             }
         }
     } else if !s["setbacks"].is_null() {
-        issues.push(("site.setbacks".into(), "must be a list of metres, one per plot edge".into()));
+        issues.push((
+            "site.setbacks".into(),
+            "must be a list of metres, one per plot edge".into(),
+        ));
     }
     let mut build_to = vec![];
     if !s["build_to"].is_null() {
         if n == 0 {
-            issues.push(("site.build_to".into(), "needs site.plot or footprint.plot".into()));
+            issues.push((
+                "site.build_to".into(),
+                "needs site.plot or footprint.plot".into(),
+            ));
         } else {
-            build_to = edge_list(issues, &s["build_to"], "site.build_to", n).into_iter().map(|i| turned(i, n, flip)).collect();
+            build_to = edge_list(issues, &s["build_to"], "site.build_to", n)
+                .into_iter()
+                .map(|i| turned(i, n, flip))
+                .collect();
             build_to.sort_unstable();
             build_to.dedup();
         }
@@ -434,22 +509,36 @@ pub(super) fn read(v: &J, rs: &RuleSet, issues: &mut Issues) -> SiteSpec {
     let ground = match &s["ground"] {
         J::Null => layered(rs, "site.ground_rule"),
         g => def("site.ground_rule").parse_value(g).unwrap_or_else(|| {
-            issues.push(("site.ground".into(), format!("must be {}", def("site.ground_rule").takes())));
+            issues.push((
+                "site.ground".into(),
+                format!("must be {}", def("site.ground_rule").takes()),
+            ));
             0.0
         }),
     };
-    let ground = match def("site.ground_rule").options.get(ground as usize).map(String::as_str) {
+    let ground = match def("site.ground_rule")
+        .options
+        .get(ground as usize)
+        .map(String::as_str)
+    {
         Some("entrance") => Ground::Entrance,
         _ => Ground::Balance,
     };
     let lift = match &s["split_lift"] {
         J::Null => layered(rs, "site.split_lift"),
         g => def("site.split_lift").parse_value(g).unwrap_or_else(|| {
-            issues.push(("site.split_lift".into(), format!("must be {}", def("site.split_lift").takes())));
+            issues.push((
+                "site.split_lift".into(),
+                format!("must be {}", def("site.split_lift").takes()),
+            ));
             0.0
         }),
     };
-    let split_lift = match def("site.split_lift").options.get(lift as usize).map(String::as_str) {
+    let split_lift = match def("site.split_lift")
+        .options
+        .get(lift as usize)
+        .map(String::as_str)
+    {
         Some("lift") => SplitLift::Lift,
         _ => SplitLift::Platform,
     };
@@ -460,13 +549,18 @@ pub(super) fn read(v: &J, rs: &RuleSet, issues: &mut Issues) -> SiteSpec {
     if let Some(o) = locks.as_object() {
         for (k, x) in o {
             match (k.as_str(), x) {
-                ("ground_z", J::Number(z)) if z.as_f64().is_some_and(f64::is_finite) => lock_ground = z.as_f64(),
+                ("ground_z", J::Number(z)) if z.as_f64().is_some_and(f64::is_finite) => {
+                    lock_ground = z.as_f64()
+                }
                 ("plinth", J::String(f)) if f == "flat" || f == "stepped" => {
                     lock_stepped = Some(f == "stepped");
                     lock_split = Some(false);
                 }
                 ("plinth", J::String(f)) if f == "split" => lock_split = Some(true),
-                _ => issues.push((format!("site.locks.{k}"), "known locks: ground_z (m), plinth (flat | stepped | split)".into())),
+                _ => issues.push((
+                    format!("site.locks.{k}"),
+                    "known locks: ground_z (m), plinth (flat | stepped | split)".into(),
+                )),
             }
         }
     } else if !locks.is_null() {
@@ -549,7 +643,10 @@ pub fn envelope(s: &SiteSpec) -> Option<Vec<P>> {
     if s.uniform <= 0.0 {
         return Some(plot.clone());
     }
-    let r = Region { outer: plot.clone(), holes: vec![] };
+    let r = Region {
+        outer: plot.clone(),
+        holes: vec![],
+    };
     footprint::largest(offset::inset(&r, s.uniform)).map(|r| r.outer)
 }
 
@@ -558,14 +655,23 @@ fn allowed(s: &SiteSpec, floors: u32) -> Option<(f64, &'static str)> {
     let a = area(s.plot.as_ref()?);
     let cov = s.coverage_max * a;
     let far = s.far_max * a / f64::from(floors.max(1));
-    Some(if cov <= far { (cov, "site.coverage_max") } else { (far, "site.far_max") })
+    Some(if cov <= far {
+        (cov, "site.coverage_max")
+    } else {
+        (far, "site.far_max")
+    })
 }
 
 /// Shapes a plot plate inside its envelope: each plot edge in by its set-back, then every
 /// edge that is not a build-to line further in until coverage and floor-area ratio hold.
 /// Nothing changes when the brief sets neither per-edge set-backs, build-to lines nor a
 /// binding limit. The notes say what moved and by which rule.
-pub(super) fn shape_plate(s: &SiteSpec, plate: &mut Plate, floors: u32, turned: bool) -> Result<Vec<String>, String> {
+pub(super) fn shape_plate(
+    s: &SiteSpec,
+    plate: &mut Plate,
+    floors: u32,
+    turned: bool,
+) -> Result<Vec<String>, String> {
     let (Some(plot), Some((target, why))) = (s.plot.as_ref(), allowed(s, floors)) else {
         return Ok(vec![]);
     };
@@ -575,15 +681,20 @@ pub(super) fn shape_plate(s: &SiteSpec, plate: &mut Plate, floors: u32, turned: 
         return Ok(vec![]);
     }
     if turned {
-        return Err("site: set-backs, build-to lines and coverage need footprint.rotation 0".into());
+        return Err(
+            "site: set-backs, build-to lines and coverage need footprint.rotation 0".into(),
+        );
     }
     let n = plot.len();
     let base = edge_setbacks(s, n);
     let moved = |x: f64| {
-        let sb: Vec<f64> = (0..n).map(|i| base[i] + if s.build_to.contains(&i) { 0.0 } else { x }).collect();
+        let sb: Vec<f64> = (0..n)
+            .map(|i| base[i] + if s.build_to.contains(&i) { 0.0 } else { x })
+            .collect();
         inset_edges(plot, &sb)
     };
-    let mut ring = moved(0.0).ok_or("site.plot_setback: the set-backs leave nothing of the plot")?;
+    let mut ring =
+        moved(0.0).ok_or("site.plot_setback: the set-backs leave nothing of the plot")?;
     let mut notes = vec![];
     if area(&ring) > target * (1.0 + tol) {
         if s.build_to.len() >= n {
@@ -600,13 +711,18 @@ pub(super) fn shape_plate(s: &SiteSpec, plate: &mut Plate, floors: u32, turned: 
         }
         ring = moved(hi)
             .filter(|r| area(r) <= target * (1.0 + tol))
-            .ok_or_else(|| format!("{why}: no footprint of {target:.0} m2 or less fits the plot's set-backs"))?;
+            .ok_or_else(|| {
+                format!("{why}: no footprint of {target:.0} m2 or less fits the plot's set-backs")
+            })?;
         notes.push(format!(
             "{why}: the facades off the build-to lines moved in {hi:.2} m more, footprint {:.0} m2",
             area(&ring)
         ));
     }
-    plate.base = Region { outer: ring, holes: plate.base.holes.clone() };
+    plate.base = Region {
+        outer: ring,
+        holes: plate.base.holes.clone(),
+    };
     plate.pivot = footprint::centroid(&plate.base.outer);
     Ok(notes)
 }
@@ -614,13 +730,19 @@ pub(super) fn shape_plate(s: &SiteSpec, plate: &mut Plate, floors: u32, turned: 
 fn dist_seg(p: P, a: P, b: P) -> f64 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let l2 = dx * dx + dy * dy;
-    let t = if l2 > 0.0 { (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+    let t = if l2 > 0.0 {
+        (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     (a.0 + dx * t - p.0).hypot(a.1 + dy * t - p.1)
 }
 
 fn dist_ring(p: P, r: &[P]) -> f64 {
     let n = r.len();
-    (0..n).map(|i| dist_seg(p, r[i], r[(i + 1) % n])).fold(f64::MAX, f64::min)
+    (0..n)
+        .map(|i| dist_seg(p, r[i], r[(i + 1) % n]))
+        .fold(f64::MAX, f64::min)
 }
 
 fn inside(p: P, r: &[P]) -> bool {
@@ -661,7 +783,11 @@ pub fn conflicts(spec: &ProjectSpec, p: &GProject, envelope: &[P], o: P) -> Vec<
             what: format!("{storeys} storeys above ground"),
         });
     }
-    let height = p.storeys.iter().map(|st| st.elevation + st.height).fold(0.0, f64::max);
+    let height = p
+        .storeys
+        .iter()
+        .map(|st| st.elevation + st.height)
+        .fold(0.0, f64::max);
     if height > s.max_height + tol {
         out.push(SiteConflict {
             rule: "site.max_height",
@@ -679,7 +805,13 @@ pub fn conflicts(spec: &ProjectSpec, p: &GProject, envelope: &[P], o: P) -> Vec<
             .storeys
             .iter()
             .flat_map(|st| st.layout.slab.iter())
-            .map(|q| if inside(*q, envelope) { 0.0 } else { dist_ring(*q, envelope) })
+            .map(|q| {
+                if inside(*q, envelope) {
+                    0.0
+                } else {
+                    dist_ring(*q, envelope)
+                }
+            })
             .fold(0.0, f64::max);
         if out_of > etol {
             out.push(SiteConflict {
@@ -700,7 +832,12 @@ pub fn conflicts(spec: &ProjectSpec, p: &GProject, envelope: &[P], o: P) -> Vec<
                 what: format!("the ground floor covers {cov:.3} of the plot"),
             });
         }
-        let far = p.storeys.iter().map(|st| slab_area(&st.layout)).sum::<f64>() / a;
+        let far = p
+            .storeys
+            .iter()
+            .map(|st| slab_area(&st.layout))
+            .sum::<f64>()
+            / a;
         if far > s.far_max * (1.0 + tol) {
             out.push(SiteConflict {
                 rule: "site.far_max",
@@ -741,13 +878,20 @@ impl Surface {
         match t {
             Terrain::Plane { z, slope, downhill } => {
                 let l = downhill.0.hypot(downhill.1);
-                Ok(Surface::Plane { z: *z, slope: *slope, d: (downhill.0 / l, downhill.1 / l) })
+                Ok(Surface::Plane {
+                    z: *z,
+                    slope: *slope,
+                    d: (downhill.0 / l, downhill.1 / l),
+                })
             }
             Terrain::Points(pts) => {
                 let v: Vec<V3> = pts.iter().map(|q| v3(q.0, q.1, q.2)).collect();
-                Tin::build(&TinInput { points: &v, ..TinInput::default() })
-                    .map(|t| Surface::Tin(Box::new(t)))
-                    .map_err(|e| GenError::Infeasible(format!("site.terrain: {e}")))
+                Tin::build(&TinInput {
+                    points: &v,
+                    ..TinInput::default()
+                })
+                .map(|t| Surface::Tin(Box::new(t)))
+                .map_err(|e| GenError::Infeasible(format!("site.terrain: {e}")))
             }
         }
     }
@@ -843,7 +987,9 @@ struct Door {
 }
 
 fn doors(p: &GProject) -> Vec<Door> {
-    let Some(g) = p.storeys.first() else { return vec![] };
+    let Some(g) = p.storeys.first() else {
+        return vec![];
+    };
     let l = &g.layout;
     let th = WallRole::Exterior.thickness();
     let mut out = vec![];
@@ -860,7 +1006,11 @@ fn doors(p: &GProject) -> Vec<Door> {
         let t = o.along + o.width * 0.5;
         let at = (w.a.0 + u.0 * t, w.a.1 + u.1 * t);
         let n = (u.1, -u.0);
-        let n = if inside((at.0 + n.0 * th, at.1 + n.1 * th), &l.slab) { (-n.0, -n.1) } else { n };
+        let n = if inside((at.0 + n.0 * th, at.1 + n.1 * th), &l.slab) {
+            (-n.0, -n.1)
+        } else {
+            n
+        };
         out.push(Door { at, out: n });
     }
     out
@@ -918,7 +1068,12 @@ fn retain_edge(
     }
     let u = ((b.0 - a.0) / len, (b.1 - a.1) / len);
     let out = (u.1, -u.0);
-    let (h, rmin, rise, td) = (rule("site.survey_step"), rule("site.retain_min"), rule("site.step_rise"), rule("site.terrace_depth"));
+    let (h, rmin, rise, td) = (
+        rule("site.survey_step"),
+        rule("site.retain_min"),
+        rule("site.step_rise"),
+        rule("site.terrace_depth"),
+    );
     let m = (len / h).ceil().max(1.0) as usize;
     let step = len / m as f64;
     let dz: Vec<f64> = (0..m)
@@ -927,7 +1082,15 @@ fn retain_edge(
             t.z((a.0 + u.0 * s, a.1 + u.1 * s)) - zg
         })
         .collect();
-    let class = |x: f64| if x >= rmin { 1 } else if x <= -rmin { -1 } else { 0 };
+    let class = |x: f64| {
+        if x >= rmin {
+            1
+        } else if x <= -rmin {
+            -1
+        } else {
+            0
+        }
+    };
     let mut k = 0;
     while k < m {
         let c = class(dz[k]);
@@ -942,22 +1105,44 @@ fn retain_edge(
             k += 1;
         }
         let (s0, s1) = (k0 as f64 * step, k as f64 * step);
-        let (pa, pb) = ((a.0 + u.0 * s0, a.1 + u.1 * s0), (a.0 + u.0 * s1, a.1 + u.1 * s1));
-        let want = if stepped { (hmax / rise).ceil().max(1.0) as usize } else { 1 };
+        let (pa, pb) = (
+            (a.0 + u.0 * s0, a.1 + u.1 * s0),
+            (a.0 + u.0 * s1, a.1 + u.1 * s1),
+        );
+        let want = if stepped {
+            (hmax / rise).ceil().max(1.0) as usize
+        } else {
+            1
+        };
         let room = plot.map_or(f64::MAX, |r| dist_ring(pa, r).min(dist_ring(pb, r)));
-        let fits = if td > 0.0 { ((room / td).floor() as usize).saturating_add(1) } else { 1 };
+        let fits = if td > 0.0 {
+            ((room / td).floor() as usize).saturating_add(1)
+        } else {
+            1
+        };
         let n = want.min(fits).max(1);
         let dh = hmax / n as f64;
         let cut = c > 0;
         for j in 0..n {
             let off = j as f64 * td;
-            let (wa, wb) = ((pa.0 + out.0 * off, pa.1 + out.1 * off), (pb.0 + out.0 * off, pb.1 + out.1 * off));
+            let (wa, wb) = (
+                (pa.0 + out.0 * off, pa.1 + out.1 * off),
+                (pb.0 + out.0 * off, pb.1 + out.1 * off),
+            );
             let (base, top) = if cut {
                 (zg + j as f64 * dh, zg + (j + 1) as f64 * dh)
             } else {
                 (zg - (j + 1) as f64 * dh, zg - j as f64 * dh)
             };
-            walls.push(GRetain { a: wa, b: wb, base, top, cut, terrace: j as u32, thickness: rule("site.retain_thickness") });
+            walls.push(GRetain {
+                a: wa,
+                b: wb,
+                base,
+                top,
+                cut,
+                terrace: j as u32,
+                thickness: rule("site.retain_thickness"),
+            });
             if j > 0 {
                 let back = off - td;
                 let ring = vec![
@@ -967,7 +1152,10 @@ fn retain_edge(
                     wa,
                 ];
                 let ring = footprint::clean(&ring, true).unwrap_or(ring);
-                pads.push(GPad { ring, z: if cut { base } else { top } });
+                pads.push(GPad {
+                    ring,
+                    z: if cut { base } else { top },
+                });
             }
         }
     }
@@ -985,12 +1173,23 @@ fn open_gap(walls: &mut Vec<GRetain>, foot: P, dir: P, reach: f64) {
         match crossing(w.a, w.b, start, end) {
             Some(t) if len > 0.0 => {
                 let (s0, s1) = (t * len - half, t * len + half);
-                let at = |s: f64| (w.a.0 + (w.b.0 - w.a.0) * s / len, w.a.1 + (w.b.1 - w.a.1) * s / len);
+                let at = |s: f64| {
+                    (
+                        w.a.0 + (w.b.0 - w.a.0) * s / len,
+                        w.a.1 + (w.b.1 - w.a.1) * s / len,
+                    )
+                };
                 if s0 > rule("site.tolerance") {
-                    out.push(GRetain { b: at(s0), ..w.clone() });
+                    out.push(GRetain {
+                        b: at(s0),
+                        ..w.clone()
+                    });
                 }
                 if len - s1 > rule("site.tolerance") {
-                    out.push(GRetain { a: at(s1), ..w.clone() });
+                    out.push(GRetain {
+                        a: at(s1),
+                        ..w.clone()
+                    });
                 }
             }
             _ => out.push(w),
@@ -1004,14 +1203,29 @@ fn open_gap(walls: &mut Vec<GRetain>, foot: P, dir: P, reach: f64) {
 /// and a retaining wall holds the step between them.
 fn ground(spec: &ProjectSpec, p: &GProject, t: &Surface, split: Option<&GSplit>, g: &mut GSite) {
     let s = &spec.site;
-    let Some(slab) = p.storeys.first().and_then(|st| footprint::clean(&st.layout.slab, true)) else {
+    let Some(slab) = p
+        .storeys
+        .first()
+        .and_then(|st| footprint::clean(&st.layout.slab, true))
+    else {
         return;
     };
     let tol = rule("site.tolerance");
-    let room = s.plot.as_ref().map_or(f64::MAX, |r| slab.iter().map(|q| dist_ring(*q, r)).fold(f64::MAX, f64::min));
+    let room = s.plot.as_ref().map_or(f64::MAX, |r| {
+        slab.iter()
+            .map(|q| dist_ring(*q, r))
+            .fold(f64::MAX, f64::min)
+    });
     let margin = s.pad_margin.min(room);
     let pad = if margin > tol {
-        offset::outset(&Region { outer: slab.clone(), holes: vec![] }, margin).outer
+        offset::outset(
+            &Region {
+                outer: slab.clone(),
+                holes: vec![],
+            },
+            margin,
+        )
+        .outer
     } else {
         slab.clone()
     };
@@ -1019,31 +1233,60 @@ fn ground(spec: &ProjectSpec, p: &GProject, t: &Surface, split: Option<&GSplit>,
     // split, the court stays out of the pad so each wing's cut parts it on its own
     let court: Vec<Vec<P>> = p.court.iter().cloned().collect();
     let region = if margin > tol {
-        offset::outset(&Region { outer: slab.clone(), holes: court.clone() }, margin)
+        offset::outset(
+            &Region {
+                outer: slab.clone(),
+                holes: court.clone(),
+            },
+            margin,
+        )
     } else {
-        Region { outer: slab.clone(), holes: court }
+        Region {
+            outer: slab.clone(),
+            holes: court,
+        }
     };
     // each half-level's pads and how far their floor stands below the ground floor's level
-    let parts: Vec<(Face, f64)> = match split.and_then(|sp| sp.pieces(&region.outer, &region.holes).map(|x| (sp, x))) {
-        Some((sp, (hi, lo))) => hi.into_iter().map(|f| (f, 0.0)).chain(lo.into_iter().map(|f| (f, sp.drop))).collect(),
-        None => vec![((pad.clone(), vec![]), 0.0)],
-    };
+    let parts: Vec<(Face, f64)> =
+        match split.and_then(|sp| sp.pieces(&region.outer, &region.holes).map(|x| (sp, x))) {
+            Some((sp, (hi, lo))) => hi
+                .into_iter()
+                .map(|f| (f, 0.0))
+                .chain(lo.into_iter().map(|f| (f, sp.drop)))
+                .collect(),
+            None => vec![((pad.clone(), vec![]), 0.0)],
+        };
     let below = |q: P| split.filter(|sp| sp.is_low(q)).map_or(0.0, |sp| sp.drop);
     let parted: Vec<(Vec<P>, f64)> = parts
         .iter()
-        .map(|(f, d)| (cells(&f.0, h).into_iter().filter(|q| !f.1.iter().any(|x| inside(*q, x))).collect(), *d))
+        .map(|(f, d)| {
+            (
+                cells(&f.0, h)
+                    .into_iter()
+                    .filter(|q| !f.1.iter().any(|x| inside(*q, x)))
+                    .collect(),
+                *d,
+            )
+        })
         .collect();
     let cs: Vec<P> = parted.iter().flat_map(|c| c.0.iter().copied()).collect();
     let mut sum = 0.0;
     for (c, d) in &parted {
         sum += c.iter().map(|q| t.z(*q) + d).sum::<f64>();
     }
-    let mean = if cs.is_empty() { t.z(footprint::centroid(&pad)) } else { sum / cs.len() as f64 };
+    let mean = if cs.is_empty() {
+        t.z(footprint::centroid(&pad))
+    } else {
+        sum / cs.len() as f64
+    };
     let ds = doors(p);
     let th = WallRole::Exterior.thickness();
     let (raw, by) = match (s.lock_ground, s.ground, ds.first()) {
         (Some(z), _, _) => (z, "locked"),
-        (None, Ground::Entrance, Some(d)) => (t.z((d.at.0 + d.out.0 * th, d.at.1 + d.out.1 * th)) + below(d.at), "entrance"),
+        (None, Ground::Entrance, Some(d)) => (
+            t.z((d.at.0 + d.out.0 * th, d.at.1 + d.out.1 * th)) + below(d.at),
+            "entrance",
+        ),
         (None, Ground::Entrance, None) => {
             g.warnings.push("site.ground_rule: no exterior door on the ground floor, the cut and fill balance instead".into());
             (mean, "balance")
@@ -1051,7 +1294,11 @@ fn ground(spec: &ProjectSpec, p: &GProject, t: &Surface, split: Option<&GSplit>,
         (None, Ground::Balance, _) => (mean, "balance"),
     };
     let snap = rule("site.level_snap");
-    let zg = if s.lock_ground.is_some() { raw } else { (raw / snap).round() * snap };
+    let zg = if s.lock_ground.is_some() {
+        raw
+    } else {
+        (raw / snap).round() * snap
+    };
     let (slope, downhill) = fall(&cs, t);
     let stepped = s.lock_stepped.unwrap_or(slope > s.step_slope);
     let (mut cut, mut fill) = (0.0, 0.0);
@@ -1074,7 +1321,10 @@ fn ground(spec: &ProjectSpec, p: &GProject, t: &Surface, split: Option<&GSplit>,
     let mut pads = vec![];
     for ((ring, _), d) in parts.iter().filter(|x| x.0 .0.len() >= 3) {
         let z = zg - d;
-        pads.push(GPad { ring: ring.clone(), z });
+        pads.push(GPad {
+            ring: ring.clone(),
+            z,
+        });
         let n = ring.len();
         for i in 0..n {
             let (a, b) = (ring[i], ring[(i + 1) % n]);
@@ -1082,21 +1332,49 @@ fn ground(spec: &ProjectSpec, p: &GProject, t: &Surface, split: Option<&GSplit>,
             if split.is_some_and(|sp| sp.on_line(a, b)) {
                 continue;
             }
-            retain_edge(a, b, z, t, stepped, s.plot.as_deref(), &mut walls, &mut pads);
+            retain_edge(
+                a,
+                b,
+                z,
+                t,
+                stepped,
+                s.plot.as_deref(),
+                &mut walls,
+                &mut pads,
+            );
         }
     }
     if let Some(sp) = split {
         let thickness = rule("site.retain_thickness");
         for (a, b, _) in sp.chords(&region.outer, &region.holes) {
-            walls.push(GRetain { a, b, base: zg - sp.drop, top: zg, cut: true, terrace: 0, thickness });
+            walls.push(GRetain {
+                a,
+                b,
+                base: zg - sp.drop,
+                top: zg,
+                cut: true,
+                terrace: 0,
+                thickness,
+            });
         }
     }
-    let (step_tol, ramp, riser, tread) = (rule("site.entrance_step"), rule("site.ramp_slope"), rule("site.riser"), rule("site.tread"));
+    let (step_tol, ramp, riser, tread) = (
+        rule("site.entrance_step"),
+        rule("site.ramp_slope"),
+        rule("site.riser"),
+        rule("site.tread"),
+    );
     let mut approaches = vec![];
     for (i, d) in ds.iter().enumerate() {
         let low = split.is_some_and(|sp| sp.is_low(d.at));
         // the face of the door's half-level it opens from
-        let near = |f: &Face| if inside(d.at, &f.0) { 0.0 } else { dist_ring(d.at, &f.0) };
+        let near = |f: &Face| {
+            if inside(d.at, &f.0) {
+                0.0
+            } else {
+                dist_ring(d.at, &f.0)
+            }
+        };
         let pad = parts
             .iter()
             .filter(|x| (x.1 > 0.0) == low)
@@ -1114,7 +1392,11 @@ fn ground(spec: &ProjectSpec, p: &GProject, t: &Surface, split: Option<&GSplit>,
         let along_room = (0..np)
             .map(|k| (pad[k], pad[(k + 1) % np]))
             .min_by(|x, y| dist_seg(foot, x.0, x.1).total_cmp(&dist_seg(foot, y.0, y.1)))
-            .map_or(0.0, |(a, b)| (foot.0 - a.0).hypot(foot.1 - a.1).max((foot.0 - b.0).hypot(foot.1 - b.1)));
+            .map_or(0.0, |(a, b)| {
+                (foot.0 - a.0)
+                    .hypot(foot.1 - a.1)
+                    .max((foot.0 - b.0).hypot(foot.1 - b.1))
+            });
         let room = out_room.max(along_room);
         let (kind, run) = if rise.abs() <= step_tol {
             (Some(Approach::Grade), 0.0)
@@ -1126,10 +1408,22 @@ fn ground(spec: &ProjectSpec, p: &GProject, t: &Surface, split: Option<&GSplit>,
             (None, steps_run)
         };
         if kind.is_some() && kind != Some(Approach::Grade) {
-            let terraces = walls.iter().map(|w| w.terrace).max().map_or(0.0, |k| f64::from(k + 1) * rule("site.terrace_depth"));
+            let terraces = walls
+                .iter()
+                .map(|w| w.terrace)
+                .max()
+                .map_or(0.0, |k| f64::from(k + 1) * rule("site.terrace_depth"));
             open_gap(&mut walls, foot, d.out, run.max(terraces));
         }
-        approaches.push(GApproach { door: d.at, foot, dir: d.out, kind, rise, run, main: i == 0 });
+        approaches.push(GApproach {
+            door: d.at,
+            foot,
+            dir: d.out,
+            kind,
+            rise,
+            run,
+            main: i == 0,
+        });
     }
     let rmax = rule("site.retain_max");
     for w in walls.iter().filter(|w| w.top - w.base > rmax) {
@@ -1157,17 +1451,24 @@ fn ground(spec: &ProjectSpec, p: &GProject, t: &Surface, split: Option<&GSplit>,
 /// limit by its rule, then places the building on the terrain.
 pub(super) fn apply(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError> {
     let s = &spec.site;
-    let mut g = GSite { envelope: envelope(s).unwrap_or_default(), ..GSite::default() };
+    let mut g = GSite {
+        envelope: envelope(s).unwrap_or_default(),
+        ..GSite::default()
+    };
     let found = conflicts(spec, p, &g.envelope, (0.0, 0.0));
     if !found.is_empty() {
         let text: Vec<String> = found.iter().map(SiteConflict::text).collect();
-        return Err(GenError::Infeasible(format!("site rule conflict: {}", text.join("; "))));
+        return Err(GenError::Infeasible(format!(
+            "site rule conflict: {}",
+            text.join("; ")
+        )));
     }
     if let (Some(plot), Some(st)) = (&s.plot, p.storeys.first()) {
         let a = area(plot);
         g.coverage = slab_area(&st.layout) / a;
         g.far = p.storeys.iter().map(|x| slab_area(&x.layout)).sum::<f64>() / a;
-        p.metrics.extend([("coverage", g.coverage), ("floor_area_ratio", g.far)]);
+        p.metrics
+            .extend([("coverage", g.coverage), ("floor_area_ratio", g.far)]);
     }
     if let Some(t) = &s.terrain {
         let surf = Surface::new(t)?;
@@ -1184,14 +1485,22 @@ pub(super) fn apply(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError
                         continue;
                     }
                     (sp.plinth_cut, sp.plinth_fill) = (g.cut, g.fill);
-                    let mut parted = GSite { envelope: g.envelope.clone(), coverage: g.coverage, far: g.far, ..GSite::default() };
+                    let mut parted = GSite {
+                        envelope: g.envelope.clone(),
+                        coverage: g.coverage,
+                        far: g.far,
+                        ..GSite::default()
+                    };
                     ground(spec, &q, &surf, Some(&sp), &mut parted);
                     q.site = parted;
                     let lost = barrier_free(&q);
                     if lost.is_empty() {
                         return Ok(q);
                     }
-                    why = format!("site.split_lift: no barrier-free way to an entrance from {}", lost.join(", "));
+                    why = format!(
+                        "site.split_lift: no barrier-free way to an entrance from {}",
+                        lost.join(", ")
+                    );
                 }
                 Err(why)
             });
@@ -1200,7 +1509,8 @@ pub(super) fn apply(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError
                     g = std::mem::take(&mut q.site);
                     *p = q;
                     if let Some(sp) = &g.split {
-                        let count = |k: Access| sp.access.iter().filter(|a| a.kind == k).count() as f64;
+                        let count =
+                            |k: Access| sp.access.iter().filter(|a| a.kind == k).count() as f64;
                         p.metrics.extend([
                             ("split_drop", sp.drop),
                             ("split_flights", sp.flights.len() as f64),
@@ -1211,7 +1521,9 @@ pub(super) fn apply(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError
                 }
                 Err(why) => {
                     if lock == Some(true) {
-                        g.warnings.push(format!("site.locks.plinth split: {why}; the building stays on one level"));
+                        g.warnings.push(format!(
+                            "site.locks.plinth split: {why}; the building stays on one level"
+                        ));
                     }
                     g.split_why = why;
                 }
@@ -1219,10 +1531,17 @@ pub(super) fn apply(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError
         } else {
             g.split_why = match lock {
                 Some(_) => "site.locks.plinth keeps one level".into(),
-                None => format!("the terrain falls {:.3} per m, under site.split_slope {}", g.slope, s.split_slope),
+                None => format!(
+                    "the terrain falls {:.3} per m, under site.split_slope {}",
+                    g.slope, s.split_slope
+                ),
             };
         }
-        let retained: f64 = g.walls.iter().map(|w| (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1)).sum();
+        let retained: f64 = g
+            .walls
+            .iter()
+            .map(|w| (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1))
+            .sum();
         p.metrics.extend([
             ("ground_z", g.ground_z),
             ("cut_m3", g.cut),
@@ -1238,7 +1557,10 @@ pub(super) fn apply(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError
 /// The site findings of a built project: broken limits and doors with no way to grade are
 /// failures; tall retaining walls are warnings.
 pub(super) fn audit(spec: &ProjectSpec, p: &GProject) -> (Vec<String>, Vec<String>) {
-    let mut fail: Vec<String> = conflicts(spec, p, &p.site.envelope, spec.origin).iter().map(SiteConflict::text).collect();
+    let mut fail: Vec<String> = conflicts(spec, p, &p.site.envelope, spec.origin)
+        .iter()
+        .map(SiteConflict::text)
+        .collect();
     for a in p.site.approaches.iter().filter(|a| a.kind.is_none()) {
         fail.push(format!(
             "site.entrance_step: the door at ({:.1}, {:.1}) is {:.2} m off grade with no room on the plot for a ramp or {:.1} m of steps",
@@ -1252,19 +1574,44 @@ pub(super) fn audit(spec: &ProjectSpec, p: &GProject) -> (Vec<String>, Vec<Strin
 }
 
 /// Why the site came out as it did: rule, value, effect key and its slots.
-pub(super) fn whys(spec: &ProjectSpec, p: &GProject) -> Vec<(&'static str, f64, &'static str, Args)> {
+pub(super) fn whys(
+    spec: &ProjectSpec,
+    p: &GProject,
+) -> Vec<(&'static str, f64, &'static str, Args)> {
     let (s, g) = (&spec.site, &p.site);
     let mut out: Vec<(&'static str, f64, &'static str, Args)> = vec![];
     if !g.envelope.is_empty() {
-        out.push(("site.plot_setback", s.uniform, "envelope", vec![
-            ("area", format!("{:.0}", area(&g.envelope))), ("cover", format!("{:.3}", g.coverage)),
-        ]));
-        out.push(("site.coverage_max", s.coverage_max, "coverage", vec![
-            ("cover", format!("{:.3}", g.coverage)), ("max", show(s.coverage_max)),
-        ]));
-        out.push(("site.far_max", s.far_max, "far", vec![("far", format!("{:.2}", g.far)), ("max", show(s.far_max))]));
+        out.push((
+            "site.plot_setback",
+            s.uniform,
+            "envelope",
+            vec![
+                ("area", format!("{:.0}", area(&g.envelope))),
+                ("cover", format!("{:.3}", g.coverage)),
+            ],
+        ));
+        out.push((
+            "site.coverage_max",
+            s.coverage_max,
+            "coverage",
+            vec![
+                ("cover", format!("{:.3}", g.coverage)),
+                ("max", show(s.coverage_max)),
+            ],
+        ));
+        out.push((
+            "site.far_max",
+            s.far_max,
+            "far",
+            vec![("far", format!("{:.2}", g.far)), ("max", show(s.far_max))],
+        ));
         if !s.build_to.is_empty() {
-            out.push(("site.build_to_share", rule("site.build_to_share"), "build_to", vec![("edges", format!("{:?}", s.build_to))]));
+            out.push((
+                "site.build_to_share",
+                rule("site.build_to_share"),
+                "build_to",
+                vec![("edges", format!("{:?}", s.build_to))],
+            ));
         }
     }
     if g.terrain {
@@ -1272,43 +1619,73 @@ pub(super) fn whys(spec: &ProjectSpec, p: &GProject) -> Vec<(&'static str, f64, 
             Ground::Balance => 0.0,
             Ground::Entrance => 1.0,
         };
-        out.push(("site.ground_rule", idx, "ground", vec![
-            ("z", format!("{:.2}", g.ground_z)), ("by", show(&g.ground_by)),
-            ("cut", format!("{:.0}", g.cut)), ("fill", format!("{:.0}", g.fill)),
-        ]));
+        out.push((
+            "site.ground_rule",
+            idx,
+            "ground",
+            vec![
+                ("z", format!("{:.2}", g.ground_z)),
+                ("by", show(&g.ground_by)),
+                ("cut", format!("{:.0}", g.cut)),
+                ("fill", format!("{:.0}", g.fill)),
+            ],
+        ));
         let terraces = g.walls.iter().map(|w| w.terrace + 1).max().unwrap_or(0);
         let slope = ("slope", format!("{:.3}", g.slope));
         out.push(if g.stepped {
-            ("site.step_slope", s.step_slope, "step_stepped", vec![slope, ("n", show(terraces))])
+            (
+                "site.step_slope",
+                s.step_slope,
+                "step_stepped",
+                vec![slope, ("n", show(terraces))],
+            )
         } else {
             ("site.step_slope", s.step_slope, "step_pad", vec![slope])
         });
         let high = g.walls.iter().map(|w| w.top - w.base).fold(0.0, f64::max);
-        out.push(("site.retain_min", rule("site.retain_min"), "retain", vec![
-            ("n", show(g.walls.len())), ("h", format!("{high:.2}")),
-        ]));
+        out.push((
+            "site.retain_min",
+            rule("site.retain_min"),
+            "retain",
+            vec![("n", show(g.walls.len())), ("h", format!("{high:.2}"))],
+        ));
         let n_of = |sp: &GSplit, k: Access| show(sp.access.iter().filter(|a| a.kind == k).count());
         out.push(match &g.split {
-            Some(sp) => ("site.split_slope", s.split_slope, "split", vec![
-                ("cuts", show(sp.cuts.len())),
-                ("share", format!("{:.2}", sp.share)),
-                ("drop", format!("{:.2}", sp.drop)),
-                ("flights", show(sp.flights.len())),
-                ("platform", n_of(sp, Access::Platform)),
-                ("through", n_of(sp, Access::Through)),
-                ("lifts", n_of(sp, Access::Lift)),
-                ("moved", format!("{:.0}", g.cut + g.fill)),
-                ("pad", format!("{:.0}", sp.plinth_cut + sp.plinth_fill)),
-            ]),
-            None => ("site.split_slope", s.split_slope, "one_level", vec![("why", show(&g.split_why))]),
+            Some(sp) => (
+                "site.split_slope",
+                s.split_slope,
+                "split",
+                vec![
+                    ("cuts", show(sp.cuts.len())),
+                    ("share", format!("{:.2}", sp.share)),
+                    ("drop", format!("{:.2}", sp.drop)),
+                    ("flights", show(sp.flights.len())),
+                    ("platform", n_of(sp, Access::Platform)),
+                    ("through", n_of(sp, Access::Through)),
+                    ("lifts", n_of(sp, Access::Lift)),
+                    ("moved", format!("{:.0}", g.cut + g.fill)),
+                    ("pad", format!("{:.0}", sp.plinth_cut + sp.plinth_fill)),
+                ],
+            ),
+            None => (
+                "site.split_slope",
+                s.split_slope,
+                "one_level",
+                vec![("why", show(&g.split_why))],
+            ),
         });
         let count = |k: Approach| show(g.approaches.iter().filter(|a| a.kind == Some(k)).count());
-        out.push(("site.entrance_step", rule("site.entrance_step"), "exits", vec![
-            ("n", show(g.approaches.len())),
-            ("grade", count(Approach::Grade)),
-            ("ramp", count(Approach::Ramp)),
-            ("steps", count(Approach::Steps)),
-        ]));
+        out.push((
+            "site.entrance_step",
+            rule("site.entrance_step"),
+            "exits",
+            vec![
+                ("n", show(g.approaches.len())),
+                ("grade", count(Approach::Grade)),
+                ("ramp", count(Approach::Ramp)),
+                ("steps", count(Approach::Steps)),
+            ],
+        ));
     }
     out
 }
@@ -1324,16 +1701,26 @@ mod tests {
         assert_eq!(r.len(), 4);
         let ((x0, y0), (x1, y1)) = footprint::bbox(&r);
         assert!((x0 - 2.0).abs() < 1e-9 && (y0 - 5.0).abs() < 1e-9, "{r:?}");
-        assert!((x1 - 37.0).abs() < 1e-9 && (y1 - 22.0).abs() < 1e-9, "{r:?}");
+        assert!(
+            (x1 - 37.0).abs() < 1e-9 && (y1 - 22.0).abs() < 1e-9,
+            "{r:?}"
+        );
         assert!(inset_edges(&plot, &[16.0, 0.0, 16.0, 0.0]).is_none());
     }
 
     #[test]
     fn a_plane_balances_at_its_mean_level() {
-        let t = Terrain::Plane { z: 0.0, slope: 0.1, downhill: (1.0, 0.0) };
+        let t = Terrain::Plane {
+            z: 0.0,
+            slope: 0.1,
+            downhill: (1.0, 0.0),
+        };
         let ring = [(0.0, 0.0), (20.0, 0.0), (20.0, 10.0), (0.0, 10.0)];
         let (cut, fill) = cut_fill(&ring, -1.0, &t).unwrap();
         // s * L * A / 8 each side of the mean
-        assert!((cut - 50.0).abs() < 0.5 && (fill - 50.0).abs() < 0.5, "{cut} {fill}");
+        assert!(
+            (cut - 50.0).abs() < 0.5 && (fill - 50.0).abs() < 0.5,
+            "{cut} {fill}"
+        );
     }
 }

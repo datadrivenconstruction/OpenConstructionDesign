@@ -488,10 +488,13 @@ fn compare_ignores_param_lock_rows() {
     let d = Dir::new();
     let (mut mine, mut theirs, c) = start(&d);
     set_len(&mut theirs, c.walls[1], 20.0, 8.0);
-    theirs.set_param_lock(&[("wall", c.walls[2], "Mark")]).unwrap();
+    theirs
+        .set_param_lock(&[("wall", c.walls[2], "Mark")])
+        .unwrap();
     drop(theirs);
     let h0 = mine.content_hash().unwrap();
-    mine.set_param_lock(&[("wall", c.walls[0], "Fire")]).unwrap();
+    mine.set_param_lock(&[("wall", c.walls[0], "Fire")])
+        .unwrap();
     assert_eq!(mine.content_hash().unwrap(), h0, "a lock is not content");
     let copy = crate::prepare_compare(&d.file("theirs.ddc"), &d.file("cmp")).unwrap();
     let v = mine.compare_version(&copy).unwrap();
@@ -501,13 +504,22 @@ fn compare_ignores_param_lock_rows() {
         v.elements.iter().map(|e| &e.table).collect::<Vec<_>>()
     );
     assert!(!v.tables.iter().any(|t| t.table == "param_lock"));
-    assert!(v.elements.iter().any(|e| e.table == "wall" && e.id == c.walls[1]));
+    assert!(v
+        .elements
+        .iter()
+        .any(|e| e.table == "wall" && e.id == c.walls[1]));
     let p = prepare(&mine, &d);
     let plan = mine.merge_preview(&p).unwrap();
     mine.merge_apply(&p, &plan, &[]).unwrap();
     assert_eq!(axis_b(&mine, c.walls[1]), Some((8.0, 20.0)));
-    assert!(mine.param_locked("wall", c.walls[0], "Fire").unwrap(), "own lock kept");
-    assert!(!mine.param_locked("wall", c.walls[2], "Mark").unwrap(), "no lock taken");
+    assert!(
+        mine.param_locked("wall", c.walls[0], "Fire").unwrap(),
+        "own lock kept"
+    );
+    assert!(
+        !mine.param_locked("wall", c.walls[2], "Mark").unwrap(),
+        "no lock taken"
+    );
 }
 
 /// An apply inside an atomic plan (an open transaction) cannot DETACH: the next merge must not
@@ -517,9 +529,7 @@ fn merge_apply_inside_a_step_then_again() {
     let d = Dir::new();
     let (mut mine, mut theirs, c) = start(&d);
     for (k, y) in [(1, 60.0), (2, 70.0)] {
-        theirs
-            .add_wall(&wall_spec(y, c.level, c.types.0))
-            .unwrap();
+        theirs.add_wall(&wall_spec(y, c.level, c.types.0)).unwrap();
         let t = d.file(&format!("s{k}.ddc"));
         theirs.snapshot_to(&t).unwrap();
         let p = prepare_merge(
@@ -553,7 +563,13 @@ fn fire_edit(id: i64, v: &str) -> crate::Edit {
 }
 
 fn fire_value(m: &Model, id: i64) -> Option<crate::PVal> {
-    let p = m.params().unwrap().into_iter().find(|d| d.spec.name == "Fire").unwrap().id;
+    let p = m
+        .params()
+        .unwrap()
+        .into_iter()
+        .find(|d| d.spec.name == "Fire")
+        .unwrap()
+        .id;
     m.param_value(p, "wall", id).unwrap()
 }
 
@@ -573,18 +589,28 @@ fn merge_keeps_locked_parameter_value() {
             categories: vec!["wall".into()],
         })
         .unwrap();
-        m.apply_edits(&[fire_edit(c.walls[0], "EI15"), fire_edit(c.walls[1], "EI15")]).unwrap();
+        m.apply_edits(&[fire_edit(c.walls[0], "EI15"), fire_edit(c.walls[1], "EI15")])
+            .unwrap();
     });
     theirs
         .apply_edits(&[fire_edit(c.walls[0], "EI90"), fire_edit(c.walls[1], "EI90")])
         .unwrap();
     drop(theirs);
-    mine.set_param_lock(&[("wall", c.walls[0], "Fire")]).unwrap();
+    mine.set_param_lock(&[("wall", c.walls[0], "Fire")])
+        .unwrap();
     let p = prepare(&mine, &d);
     let plan = mine.merge_preview(&p).unwrap();
     let rep = mine.merge_apply(&p, &plan, &[]).unwrap();
-    assert_eq!(fire_value(&mine, c.walls[0]), text("EI15"), "locked value kept");
-    assert_eq!(fire_value(&mine, c.walls[1]), text("EI90"), "unlocked value merged");
+    assert_eq!(
+        fire_value(&mine, c.walls[0]),
+        text("EI15"),
+        "locked value kept"
+    );
+    assert_eq!(
+        fire_value(&mine, c.walls[1]),
+        text("EI90"),
+        "unlocked value merged"
+    );
     assert_eq!(rep.locked, 1);
     assert!(mine.param_locked("wall", c.walls[0], "Fire").unwrap());
 }

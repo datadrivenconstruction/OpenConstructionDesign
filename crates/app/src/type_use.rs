@@ -48,7 +48,11 @@ pub fn affects_text(ru: bool, table: &str, n: usize) -> Option<String> {
     if n == 0 {
         return None;
     }
-    let key = if table == "wall_type" { "type_change.affects_walls" } else { "type_change.affects" };
+    let key = if table == "wall_type" {
+        "type_change.affects_walls"
+    } else {
+        "type_change.affects"
+    };
     Some(crate::tr_n_lang(ru, key, n as u64))
 }
 

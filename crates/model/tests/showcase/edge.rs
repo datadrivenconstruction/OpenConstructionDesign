@@ -72,7 +72,10 @@ pub fn walls(m: &mut Model) {
     let zero = wall(lv, t, (5.0, 5.0), (5.0, 5.0), 3.0);
     let before = super::dump(m, super::Keep::All);
     assert!(m.add_wall(&zero).is_err(), "a zero-length wall is refused");
-    assert!(m.add_walls(&[zero]).is_err(), "a zero-length wall is refused in a batch");
+    assert!(
+        m.add_walls(&[zero]).is_err(),
+        "a zero-length wall is refused in a batch"
+    );
     let after = super::dump(m, super::Keep::All);
     assert!(
         super::diff(&after, &before).is_empty(),
@@ -97,13 +100,19 @@ pub fn walls(m: &mut Model) {
         wall(lv, thin, (24.0, 8.0), (20.0, 8.0), 3.0),
     ])
     .unwrap();
-    m.add_wall(&wall(lv, thin, (30.0, 0.0), (30.01, 0.0), 3.0)).unwrap();
+    m.add_wall(&wall(lv, thin, (30.0, 0.0), (30.01, 0.0), 3.0))
+        .unwrap();
     m.add_arc_wall(&wall(lv, t, (40.0, 0.0), (48.0, 0.0), 3.0), 0.4)
         .unwrap();
-    let w = m.add_wall(&wall(lv, t, (40.0, 10.0), (48.0, 10.0), 3.0)).unwrap();
+    let w = m
+        .add_wall(&wall(lv, t, (40.0, 10.0), (48.0, 10.0), 3.0))
+        .unwrap();
     m.add_opening(w, &window(0.5, 2.0, 0.9, 1.5)).unwrap();
     m.add_opening(w, &door(5.0, 1.0)).unwrap();
-    assert!(!m.wall_warnings().unwrap().is_empty(), "overlaps are warned about");
+    assert!(
+        !m.wall_warnings().unwrap().is_empty(),
+        "overlaps are warned about"
+    );
 }
 
 /// A walled room with a door, a window, two wall-hosted and one floor-hosted component; the
@@ -112,7 +121,9 @@ pub fn deleted_host(m: &mut Model) {
     let lv = m.add_level("L1", 0.0).unwrap();
     let t = wall_type(m, "Host 250", &[("masonry", 0.25)]);
     let st = slab_type(m, "Host slab 200", &[("concrete", 0.2)]);
-    let ws = m.add_walls(&ring(lv, t, &rect(0.0, 0.0, 6.0, 5.0), 3.0)).unwrap();
+    let ws = m
+        .add_walls(&ring(lv, t, &rect(0.0, 0.0, 6.0, 5.0), 3.0))
+        .unwrap();
     m.add_opening(ws[0], &door(1.0, 0.9)).unwrap();
     m.add_opening(ws[0], &window(2.5, 1.5, 0.9, 1.2)).unwrap();
     m.add_opening(ws[1], &window(3.0, 1.2, 0.9, 1.2)).unwrap();
@@ -166,7 +177,8 @@ pub fn extreme(m: &mut Model) {
         let ws = m.add_walls(&ring(lv, t, &pts, h)).unwrap();
         m.add_opening(ws[0], &door(1.0, 0.9)).unwrap();
         m.add_opening(ws[2], &window(2.0, 1.5, 0.9, 1.2)).unwrap();
-        m.add_wall(&wall(lv, foil, (E + 5.0, N), (E + 5.0, N + 8.0), h)).unwrap();
+        m.add_wall(&wall(lv, foil, (E + 5.0, N), (E + 5.0, N + 8.0), h))
+            .unwrap();
         m.add_slab(&SlabSpec {
             level: lv,
             slab_type: st,
@@ -185,7 +197,9 @@ pub fn extreme(m: &mut Model) {
         .unwrap();
     }
     // a 0.6 x 0.6 m shaft room at the origin
-    let small = m.add_walls(&ring(base, foil, &rect(0.0, 0.0, 0.6, 0.6), 3.0)).unwrap();
+    let small = m
+        .add_walls(&ring(base, foil, &rect(0.0, 0.0, 0.6, 0.6), 3.0))
+        .unwrap();
     assert_eq!(small.len(), 4);
     m.add_room(&RoomSpec {
         level: base,
@@ -195,8 +209,12 @@ pub fn extreme(m: &mut Model) {
         height: 3.0,
     })
     .unwrap();
-    m.add_grid(&GridSpec::line("Far", (E - 50.0, N - 50.0), (E + 60.0, N - 50.0)))
-        .unwrap();
+    m.add_grid(&GridSpec::line(
+        "Far",
+        (E - 50.0, N - 50.0),
+        (E + 60.0, N - 50.0),
+    ))
+    .unwrap();
 }
 
 /// Metric and imperial: imperial levels, walls and library types beside metric ones, and
@@ -208,7 +226,11 @@ pub fn units(m: &mut Model) {
     let metric = m.add_level("Metric 0", 0.0).unwrap();
     let imperial = m.add_level("Imperial 10'", 10.0 * FT).unwrap();
     let mt = wall_type(m, "Metric 175", &[("plaster", 0.015), ("masonry", 0.16)]);
-    let it = wall_type(m, "Imperial 8in", &[("gypsum", 0.5 * IN), ("wood", 7.5 * IN)]);
+    let it = wall_type(
+        m,
+        "Imperial 8in",
+        &[("gypsum", 0.5 * IN), ("wood", 7.5 * IN)],
+    );
     let mut ids = m
         .add_walls(&ring(metric, mt, &rect(0.0, 0.0, 7.255, 4.825), 2.755))
         .unwrap();
@@ -217,7 +239,8 @@ pub fn units(m: &mut Model) {
     ids.extend(m.add_walls(&spec).unwrap());
     m.add_opening(ids[0], &door(1.0, 0.9)).unwrap();
     m.add_opening(ids[4], &door(3.0 * FT, 3.0 * FT)).unwrap();
-    m.add_opening(ids[6], &window(4.0 * FT, 4.0 * FT, 3.0 * FT, 4.0 * FT)).unwrap();
+    m.add_opening(ids[6], &window(4.0 * FT, 4.0 * FT, 3.0 * FT, 4.0 * FT))
+        .unwrap();
     for (lv, name, point) in [
         (metric, "Metric room", (3.0, 2.0)),
         (imperial, "Imperial room", (12.0 * FT, 8.0 * FT)),
@@ -249,7 +272,10 @@ pub fn units(m: &mut Model) {
         categories: vec!["wall".into()],
     };
     let defs = [
-        (p("Note", ParamType::Text, false, ""), PVal::Text("as built".into())),
+        (
+            p("Note", ParamType::Text, false, ""),
+            PVal::Text("as built".into()),
+        ),
         (p("Count", ParamType::Int, false, ""), PVal::Int(42)),
         (p("Mass", ParamType::Number, false, "kg"), PVal::Num(1234.5)),
         (p("Share", ParamType::Number, false, "%"), PVal::Num(12.5)),
@@ -257,10 +283,19 @@ pub fn units(m: &mut Model) {
         (p("Gap", ParamType::Length, false, ""), PVal::Num(0.0125)),
         (p("Face", ParamType::Area, false, ""), PVal::Num(18.75)),
         (p("Fill", ParamType::Volume, false, ""), PVal::Num(2.5)),
-        (p("Load bearing", ParamType::YesNo, false, ""), PVal::Bool(true)),
-        (p("Type depth", ParamType::Length, true, ""), PVal::Num(8.0 * IN)),
+        (
+            p("Load bearing", ParamType::YesNo, false, ""),
+            PVal::Bool(true),
+        ),
+        (
+            p("Type depth", ParamType::Length, true, ""),
+            PVal::Num(8.0 * IN),
+        ),
         (p("Type code", ParamType::Int, true, ""), PVal::Int(-3)),
-        (p("Type rated", ParamType::YesNo, true, ""), PVal::Bool(false)),
+        (
+            p("Type rated", ParamType::YesNo, true, ""),
+            PVal::Bool(false),
+        ),
     ];
     let mut sets = vec![];
     for (spec, value) in defs {

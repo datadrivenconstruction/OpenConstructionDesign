@@ -33,7 +33,12 @@ impl Beam {
 }
 
 pub fn overlap(a: &Bx, b: &Bx, gap: f64) -> bool {
-    a[0] < b[3] + gap && b[0] < a[3] + gap && a[1] < b[4] + gap && b[1] < a[4] + gap && a[2] < b[5] + gap && b[2] < a[5] + gap
+    a[0] < b[3] + gap
+        && b[0] < a[3] + gap
+        && a[1] < b[4] + gap
+        && b[1] < a[4] + gap
+        && a[2] < b[5] + gap
+        && b[2] < a[5] + gap
 }
 
 pub fn grow(b: &Bx, d: f64) -> Bx {
@@ -52,7 +57,14 @@ pub fn seg_box(a: P3, b: P3, hw: f64, hh: f64) -> Bx {
     } else {
         (hw, 0.0, hh)
     };
-    [a.0.min(b.0) - ex, a.1.min(b.1) - ey, a.2.min(b.2) - ez, a.0.max(b.0) + ex, a.1.max(b.1) + ey, a.2.max(b.2) + ez]
+    [
+        a.0.min(b.0) - ex,
+        a.1.min(b.1) - ey,
+        a.2.min(b.2) - ez,
+        a.0.max(b.0) + ex,
+        a.1.max(b.1) + ey,
+        a.2.max(b.2) + ez,
+    ]
 }
 
 pub fn dist(a: P3, b: P3) -> f64 {
@@ -79,12 +91,19 @@ pub fn turn(a: P3, b: P3) -> f64 {
 
 pub fn area(p: &[(f64, f64)]) -> f64 {
     let n = p.len();
-    (0..n).map(|i| p[i].0 * p[(i + 1) % n].1 - p[(i + 1) % n].0 * p[i].1).sum::<f64>().abs() / 2.0
+    (0..n)
+        .map(|i| p[i].0 * p[(i + 1) % n].1 - p[(i + 1) % n].0 * p[i].1)
+        .sum::<f64>()
+        .abs()
+        / 2.0
 }
 
 pub fn centroid(p: &[(f64, f64)]) -> (f64, f64) {
     let n = p.len().max(1) as f64;
-    (p.iter().map(|q| q.0).sum::<f64>() / n, p.iter().map(|q| q.1).sum::<f64>() / n)
+    (
+        p.iter().map(|q| q.0).sum::<f64>() / n,
+        p.iter().map(|q| q.1).sum::<f64>() / n,
+    )
 }
 
 /// Plan box `[x0, y0, x1, y1]`.
@@ -136,13 +155,23 @@ pub fn structure(p: &GProject, beams: &[Beam]) -> Vec<Solid> {
         for c in &st.layout.columns {
             let (hx, hy) = (c.section.0 / 2.0, c.section.1 / 2.0);
             out.push(Solid {
-                b: [c.at.0 - hx, c.at.1 - hy, e, c.at.0 + hx, c.at.1 + hy, e + st.height - svc::slab()],
+                b: [
+                    c.at.0 - hx,
+                    c.at.1 - hy,
+                    e,
+                    c.at.0 + hx,
+                    c.at.1 + hy,
+                    e + st.height - svc::slab(),
+                ],
                 what: format!("column of storey {k}"),
             });
         }
     }
     for (i, b) in beams.iter().enumerate() {
-        out.push(Solid { b: b.bbox(), what: format!("beam {i}") });
+        out.push(Solid {
+            b: b.bbox(),
+            what: format!("beam {i}"),
+        });
     }
     out
 }
@@ -152,6 +181,7 @@ pub fn structure(p: &GProject, beams: &[Beam]) -> Vec<Solid> {
 pub fn slab_passable(p: &GProject, q: (f64, f64), z: f64) -> bool {
     p.storeys.iter().any(|st| {
         (st.elevation - z).abs() < 1e-3
-            && (st.layout.shafts.iter().any(|s| inside(q, &s.ring)) || st.layout.slab_holes.iter().any(|h| inside(q, h)))
+            && (st.layout.shafts.iter().any(|s| inside(q, &s.ring))
+                || st.layout.slab_holes.iter().any(|h| inside(q, h)))
     })
 }

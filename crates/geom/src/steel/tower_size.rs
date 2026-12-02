@@ -33,15 +33,40 @@ pub struct Loads {
 
 impl Default for Loads {
     fn default() -> Self {
-        Loads { wind_kpa: 1.5, face_factor: 0.3, self_kn_m: 150.0, deck_kpa: 2.0, f_allow_mpa: 100.0, rankine_a: 9000.0, strut_share: 0.025, e_gpa: super::sections::E_STEEL / 1e9 }
+        Loads {
+            wind_kpa: 1.5,
+            face_factor: 0.3,
+            self_kn_m: 150.0,
+            deck_kpa: 2.0,
+            f_allow_mpa: 100.0,
+            rankine_a: 9000.0,
+            strut_share: 0.025,
+            e_gpa: super::sections::E_STEEL / 1e9,
+        }
     }
 }
 
 impl Loads {
     pub fn check(&self) -> Result<(), String> {
-        let all = [self.wind_kpa, self.face_factor, self.self_kn_m, self.deck_kpa, self.f_allow_mpa, self.rankine_a, self.strut_share, self.e_gpa];
-        if all.iter().any(|v| !(v.is_finite() && *v >= 0.0)) || self.f_allow_mpa <= 0.0 || self.rankine_a <= 0.0 || self.e_gpa <= 0.0 {
-            return Err("tower loads: non-negative numbers; stress, Rankine constant and modulus positive".into());
+        let all = [
+            self.wind_kpa,
+            self.face_factor,
+            self.self_kn_m,
+            self.deck_kpa,
+            self.f_allow_mpa,
+            self.rankine_a,
+            self.strut_share,
+            self.e_gpa,
+        ];
+        if all.iter().any(|v| !(v.is_finite() && *v >= 0.0))
+            || self.f_allow_mpa <= 0.0
+            || self.rankine_a <= 0.0
+            || self.e_gpa <= 0.0
+        {
+            return Err(
+                "tower loads: non-negative numbers; stress, Rankine constant and modulus positive"
+                    .into(),
+            );
         }
         Ok(())
     }
@@ -57,7 +82,11 @@ pub struct Ladders {
 
 impl Ladders {
     pub fn parse(text: &str) -> Result<Ladders, String> {
-        let mut r = Ladders { chord: vec![], brace: vec![], strut: vec![] };
+        let mut r = Ladders {
+            chord: vec![],
+            brace: vec![],
+            strut: vec![],
+        };
         // previous row per role (line, area): a ladder must grow strictly
         let mut last: [Option<(usize, f64)>; 3] = [None; 3];
         for (i, l) in text.lines().enumerate() {
@@ -87,7 +116,11 @@ impl Ladders {
             last[k] = Some((i + 1, area));
             list.push(c[2].to_string());
         }
-        for (k, l) in [("chord", &r.chord), ("brace", &r.brace), ("strut", &r.strut)] {
+        for (k, l) in [
+            ("chord", &r.chord),
+            ("brace", &r.brace),
+            ("strut", &r.strut),
+        ] {
             if l.is_empty() {
                 return Err(format!("ladder {k}: no rows"));
             }
@@ -133,7 +166,9 @@ pub fn props(name: &str) -> Option<(f64, f64)> {
 
 /// Allowable force of a section, N: tension `A f`, compression by Rankine over length `l`.
 pub fn allowable(name: &str, l: f64, compression: bool, r: &Loads) -> f64 {
-    let Some((a, rg)) = props(name) else { return 0.0 };
+    let Some((a, rg)) = props(name) else {
+        return 0.0;
+    };
     let f = a * r.f_allow_mpa * 1e6;
     if compression {
         f / (1.0 + (l / rg.max(1e-9)).powi(2) / r.rankine_a)
@@ -144,7 +179,13 @@ pub fn allowable(name: &str, l: f64, compression: bool, r: &Loads) -> f64 {
 
 /// The first section of `ladder` whose allowable force reaches `n`; the last one (and `false`)
 /// when none does.
-pub fn pick<'a>(ladder: &'a [String], n: f64, l: f64, compression: bool, r: &Loads) -> (&'a str, bool) {
+pub fn pick<'a>(
+    ladder: &'a [String],
+    n: f64,
+    l: f64,
+    compression: bool,
+    r: &Loads,
+) -> (&'a str, bool) {
     match ladder.iter().find(|s| allowable(s, l, compression, r) >= n) {
         Some(s) => (s, true),
         None => (ladder.last().map_or("", String::as_str), false),
@@ -181,8 +222,15 @@ pub fn cut(p: &TowerParams, r: &Loads, z: f64) -> Cut {
         v += f;
         m += f * (zz - z);
     }
-    let decks: f64 = (0..3).filter(|&i| p.platforms[i] > z).map(|i| deck_area(p, i)).sum();
-    Cut { v, m, g: r.self_kn_m * 1e3 * (p.height - z) + r.deck_kpa * 1e3 * decks }
+    let decks: f64 = (0..3)
+        .filter(|&i| p.platforms[i] > z)
+        .map(|i| deck_area(p, i))
+        .sum();
+    Cut {
+        v,
+        m,
+        g: r.self_kn_m * 1e3 * (p.height - z) + r.deck_kpa * 1e3 * decks,
+    }
 }
 
 /// Side of a leg box at height `z` (the legs merge into the shaft at the second platform).
@@ -217,17 +265,32 @@ pub fn size_at(p: &TowerParams, r: &Loads, z: f64) -> Sizing {
         let lever = (2.0 * (w - s / 2.0)).max(s);
         (c.g / 16.0 + c.m / lever / 8.0, c.v / 8.0, s, p.panel_leg)
     } else {
-        (c.g / 4.0 + c.m / (2.0 * w) / 2.0, c.v / 2.0, 2.0 * w, p.panel_shaft)
+        (
+            c.g / 4.0 + c.m / (2.0 * w) / 2.0,
+            c.v / 2.0,
+            2.0 * w,
+            p.panel_shaft,
+        )
     };
     // X: one diagonal over the face width, in tension; K: two to the strut middle, one pushed
     let x = matches!(p.pattern, super::lattice::Pattern::X);
     let span = if x { b } else { b / 2.0 };
     let ld = span.hypot(panel);
-    let diag_n = if x { face_v * ld / b } else { face_v / 2.0 * ld / span };
+    let diag_n = if x {
+        face_v * ld / b
+    } else {
+        face_v / 2.0 * ld / span
+    };
     let (chord, ok1) = pick(&lad.chord, chord_n, panel, true, r);
     let (diag, ok2) = pick(&lad.brace, diag_n, ld, !x, r);
     let (strut, ok3) = pick(&lad.strut, r.strut_share * chord_n, span, true, r);
-    Sizing { chord, diag, strut, chord_n, over: [ok1, ok2, ok3].iter().filter(|o| !**o).count() }
+    Sizing {
+        chord,
+        diag,
+        strut,
+        chord_n,
+        over: [ok1, ok2, ok3].iter().filter(|o| !**o).count(),
+    }
 }
 
 /// Top sway of the equivalent cantilever, m, and the number of 1 m cuts with a role over its

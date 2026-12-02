@@ -83,7 +83,11 @@ fn placed_built(
         let p = proto();
         Arc::new(Built {
             qty: p.qty.clone(),
-            mesh: p.mesh.as_ref().map(|m| Arc::new(placed(m, &fr))).map_err(Clone::clone),
+            mesh: p
+                .mesh
+                .as_ref()
+                .map(|m| Arc::new(placed(m, &fr)))
+                .map_err(Clone::clone),
         })
     }))
 }
@@ -857,8 +861,12 @@ fn qty_insert(
         (Ok(q), Ok(m)) => {
             let (lo, hi) = gsolid::bbox(m);
             let net = if void { 0.0 } else { q.volume };
-            db.prepare_cached("INSERT INTO solid_qty VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,NULL)")?
-                .execute(params![id, q.volume, q.area, net, lo.x, lo.y, lo.z, hi.x, hi.y, hi.z])?;
+            db.prepare_cached(
+                "INSERT INTO solid_qty VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,NULL)",
+            )?
+            .execute(params![
+                id, q.volume, q.area, net, lo.x, lo.y, lo.z, hi.x, hi.y, hi.z
+            ])?;
             Ok(Some((m.clone(), void)))
         }
         (Err(e), _) | (_, Err(e)) => {
@@ -915,7 +923,8 @@ pub(crate) fn refresh(db: &Connection, ids: &[Touched]) -> Result<(), Error> {
     }
     for t in ids {
         let id = t.id;
-        db.prepare_cached("DELETE FROM solid_qty WHERE solid=?1")?.execute([id])?;
+        db.prepare_cached("DELETE FROM solid_qty WHERE solid=?1")?
+            .execute([id])?;
         if let Some(w) = &t.wrote {
             let b = placed_built(db, w.level, w.frame, w.key.clone(), || w.proto.clone());
             qty_insert(db, id, b.map(|b| (b, w.void)))?;
@@ -940,7 +949,9 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
     let mut solids: Vec<(i64, Arc<Mesh>)> = vec![];
     let mut voids: Vec<Void> = vec![];
     for id in ids(db, None)? {
-        let Some((m, void)) = qty_row(db, id)? else { continue };
+        let Some((m, void)) = qty_row(db, id)? else {
+            continue;
+        };
         if void {
             voids.push(Void {
                 id,

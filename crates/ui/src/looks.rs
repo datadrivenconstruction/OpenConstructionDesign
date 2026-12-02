@@ -209,10 +209,17 @@ pub fn contrast_failures(pal: &BTreeMap<String, String>) -> Vec<String> {
 /// Accent colours from `base` for a palette (`pal` is the full palette of one theme). The base
 /// is darkened (light theme) or lightened (dark theme) in small steps until every pair that
 /// involves an accent colour passes; the hue stays the person's.
-pub fn derive_accent(pal: &BTreeMap<String, String>, base: Color32, dark: bool) -> BTreeMap<String, String> {
+pub fn derive_accent(
+    pal: &BTreeMap<String, String>,
+    base: Color32,
+    dark: bool,
+) -> BTreeMap<String, String> {
     let (white, ink) = (Color32::WHITE, Color32::from_rgb(0x0B, 0x0E, 0x13));
     let toward = if dark { white } else { Color32::BLACK };
-    let panel = pal.get("bg.panel").and_then(|v| parse_hex(v)).unwrap_or(white);
+    let panel = pal
+        .get("bg.panel")
+        .and_then(|v| parse_hex(v))
+        .unwrap_or(white);
     let touches = |p: &Pair| ACCENT_KEYS.contains(&p.0) || ACCENT_KEYS.contains(&p.1);
     let mut last = BTreeMap::new();
     for i in 0..=80 {
@@ -225,7 +232,11 @@ pub fn derive_accent(pal: &BTreeMap<String, String>, base: Color32, dark: bool) 
         let sub = mix(c, panel, if dark { 0.78 } else { 0.90 });
         let sub_hov = mix(sub, c, if dark { 0.04 } else { 0.08 });
         let worst = |t: Color32| contrast(t, c).min(contrast(t, hov)).min(contrast(t, pre));
-        let on = if worst(white) >= worst(ink) { white } else { ink };
+        let on = if worst(white) >= worst(ink) {
+            white
+        } else {
+            ink
+        };
         let mut out = BTreeMap::new();
         for (k, v) in [
             ("accent", hex(c)),
@@ -275,7 +286,9 @@ pub fn patches(
         let mut out = patch.clone();
         // the designed accent keeps its designed hover, pressed and subtle tones
         let designed = base.color(mode, "accent").ok() == Some(acc)
-            && ACCENT_KEYS.iter().all(|k| base.palette(mode).contains_key(*k));
+            && ACCENT_KEYS
+                .iter()
+                .all(|k| base.palette(mode).contains_key(*k));
         if !designed || !contrast_failures(&pal).is_empty() {
             out.extend(derive_accent(&pal, acc, mode == Mode::Dark));
         }
@@ -326,7 +339,11 @@ mod tests {
         );
         let t = Tokens::embedded().unwrap();
         for l in presets() {
-            assert!(["system", "light", "dark"].contains(&l.theme.as_str()), "{}", l.id);
+            assert!(
+                ["system", "light", "dark"].contains(&l.theme.as_str()),
+                "{}",
+                l.id
+            );
             assert!(UiFont::parse(&l.font).is_some(), "{}: font", l.id);
             assert!(RibbonLook::parse(&l.ribbon).is_some(), "{}: ribbon", l.id);
             assert!(density_of(&l.density).is_some(), "{}: density", l.id);
@@ -339,7 +356,11 @@ mod tests {
                 for (k, v) in patch {
                     assert!(t.palette(mode).contains_key(k), "{}: unknown {k}", l.id);
                     assert!(parse_hex(v).is_some(), "{}: {k}={v}", l.id);
-                    assert!(!ACCENT_KEYS.contains(&k.as_str()), "{}: {k} is derived", l.id);
+                    assert!(
+                        !ACCENT_KEYS.contains(&k.as_str()),
+                        "{}: {k} is derived",
+                        l.id
+                    );
                 }
             }
         }
@@ -359,7 +380,11 @@ mod tests {
                 }
                 assert_eq!(th.sem().bg_panel, th.c("bg.panel"), "{} {mode:?}", l.id);
                 assert_eq!(th.sem().accent, th.c("accent"), "{} {mode:?}", l.id);
-                assert!(patch.contains_key("accent") || l.id == "studio", "{} {mode:?}", l.id);
+                assert!(
+                    patch.contains_key("accent") || l.id == "studio",
+                    "{} {mode:?}",
+                    l.id
+                );
             }
         }
     }
@@ -387,7 +412,9 @@ mod tests {
     /// Any custom colour is fitted, even ones that start far off (yellow on light, navy on dark).
     #[test]
     fn custom_accents_are_fitted() {
-        for hexs in ["#FFE000", "#00FFFF", "#101060", "#FF00FF", "#808080", "#000000", "#FFFFFF"] {
+        for hexs in [
+            "#FFE000", "#00FFFF", "#101060", "#FF00FF", "#808080", "#000000", "#FFFFFF",
+        ] {
             let c = parse_hex(hexs).unwrap();
             for l in presets() {
                 let p = patches(l, Some(c));
@@ -427,7 +454,10 @@ mod tests {
         u.dedup();
         assert_eq!(u.len(), 6);
         assert_eq!(crate::icons::all_sets().len(), 12);
-        assert_eq!(crate::icons::style(), crate::icons::set("duotone_all").unwrap().style());
+        assert_eq!(
+            crate::icons::style(),
+            crate::icons::set("duotone_all").unwrap().style()
+        );
         for f in UiFont::ALL {
             let fd = crate::theme::font_definitions_for(f);
             assert_eq!(fd.font_data.len() >= 3, true, "{f:?}");

@@ -19,8 +19,8 @@ use super::doc::{stmts, Stmt};
 use super::ext::Cons;
 use super::flex::{self, Failure};
 use super::{
-    Built, Category, Family, FamilyError, Kind, MatRef, Shape, Value, COARSE, ELEV, MEDIUM, MODEL, OUT_OF_RANGE,
-    PLAN,
+    Built, Category, Family, FamilyError, Kind, MatRef, Shape, Value, COARSE, ELEV, MEDIUM, MODEL,
+    OUT_OF_RANGE, PLAN,
 };
 use crate::sketch_solve::Verdict;
 
@@ -150,9 +150,14 @@ fn finding(
 const SOLID_HEADS: [&str; 6] = ["extrude", "revolve", "sweep", "blend", "mesh", "feature"];
 
 fn is_unknown(msg: &str) -> bool {
-    ["unknown name", "unknown or solved name", "unknown plane", "unknown parameter"]
-        .iter()
-        .any(|k| msg.contains(k))
+    [
+        "unknown name",
+        "unknown or solved name",
+        "unknown plane",
+        "unknown parameter",
+    ]
+    .iter()
+    .any(|k| msg.contains(k))
 }
 
 fn nest_depth(f: &Family) -> usize {
@@ -218,9 +223,15 @@ impl Run<'_> {
         let (code, mut lines, hint): (&'static str, Vec<usize>, &str) = match e {
             FamilyError::Parse { line, msg } => {
                 let (c, h) = if is_unknown(msg) {
-                    ("unknown_ref", "Declare the name with param or ref, or fix the spelling.")
+                    (
+                        "unknown_ref",
+                        "Declare the name with param or ref, or fix the spelling.",
+                    )
                 } else {
-                    ("parse_error", "Fix the statement; one statement per line, see the definition syntax.")
+                    (
+                        "parse_error",
+                        "Fix the statement; one statement per line, see the definition syntax.",
+                    )
                 };
                 (c, vec![*line], h)
             }
@@ -266,12 +277,25 @@ impl Run<'_> {
                 }
             }
             FamilyError::Geometry { solid, msg } => {
-                let zero = ["no area", "no depth", "no volume", "must be positive", "zero-length", "above bottom"];
+                let zero = [
+                    "no area",
+                    "no depth",
+                    "no volume",
+                    "must be positive",
+                    "zero-length",
+                    "above bottom",
+                ];
                 let bad = ["crosses itself", "folds back", "reaches outside", "exceed"];
                 let (c, h) = if zero.iter().any(|k| msg.contains(k)) {
-                    ("zero_volume", "Give the body a positive size in every direction.")
+                    (
+                        "zero_volume",
+                        "Give the body a positive size in every direction.",
+                    )
                 } else if bad.iter().any(|k| msg.contains(k)) {
-                    ("nonmanifold", "Fix the outline or the cut so the body is a valid closed solid.")
+                    (
+                        "nonmanifold",
+                        "Fix the outline or the cut so the body is a valid closed solid.",
+                    )
                 } else {
                     (fallback, "Fix the body definition.")
                 };
@@ -341,13 +365,31 @@ fn pipeline(run: &mut Run, text: &str) {
     run.stats.stage = "budget";
     let depth = nest_depth(&f);
     let over: Vec<(bool, String, Vec<&str>)> = vec![
-        (f.solids.len() > lim.bodies, format!("{} bodies, limit {}", f.solids.len(), lim.bodies), SOLID_HEADS.to_vec()),
-        (f.types.len() > lim.types, format!("{} types, limit {}", f.types.len(), lim.types), vec!["type"]),
-        (depth > lim.nest_depth, format!("nesting depth {depth}, limit {}", lim.nest_depth), vec!["begin"]),
+        (
+            f.solids.len() > lim.bodies,
+            format!("{} bodies, limit {}", f.solids.len(), lim.bodies),
+            SOLID_HEADS.to_vec(),
+        ),
+        (
+            f.types.len() > lim.types,
+            format!("{} types, limit {}", f.types.len(), lim.types),
+            vec!["type"],
+        ),
+        (
+            depth > lim.nest_depth,
+            format!("nesting depth {depth}, limit {}", lim.nest_depth),
+            vec!["begin"],
+        ),
     ];
     for (bad, msg, heads) in over {
         if bad {
-            let l: Vec<usize> = run.st.iter().filter(|s| heads.contains(&s.head.as_str())).map(|s| s.first + 1).take(5).collect();
+            let l: Vec<usize> = run
+                .st
+                .iter()
+                .filter(|s| heads.contains(&s.head.as_str()))
+                .map(|s| s.first + 1)
+                .take(5)
+                .collect();
             run.err(finding(
                 "budget",
                 Severity::Error,
@@ -363,7 +405,11 @@ fn pipeline(run: &mut Run, text: &str) {
 
     run.stats.stage = "formulas";
     // defaults: formulas, names, limits
-    let base: Vec<(String, Value)> = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
+    let base: Vec<(String, Value)> = f
+        .types
+        .first()
+        .map(|t| t.values.clone())
+        .unwrap_or_default();
     let default = f.resolve(&[], &[]);
     run.stats.stage = "sketch";
     if let Err(e) = &default {
@@ -399,13 +445,20 @@ fn pipeline(run: &mut Run, text: &str) {
     let targets: Vec<(String, Vec<(String, Value)>)> = if f.types.is_empty() {
         vec![(String::new(), vec![])]
     } else {
-        f.types.iter().map(|t| (t.name.clone(), t.values.clone())).collect()
+        f.types
+            .iter()
+            .map(|t| (t.name.clone(), t.values.clone()))
+            .collect()
     };
     for (name, vals) in &targets {
         if run.timed_out() {
             return;
         }
-        let tline = if name.is_empty() { vec![] } else { run.lines_named(&["type"], name) };
+        let tline = if name.is_empty() {
+            vec![]
+        } else {
+            run.lines_named(&["type"], name)
+        };
         let r = match f.resolve(vals, &[]) {
             Ok(r) => r,
             Err(e) => {
@@ -415,7 +468,8 @@ fn pipeline(run: &mut Run, text: &str) {
                 continue;
             }
         };
-        let cards = super::plant_of(&f, &r).is_some_and(|s| super::plant::has_cards(&s, super::Lod::Medium));
+        let cards = super::plant_of(&f, &r)
+            .is_some_and(|s| super::plant::has_cards(&s, super::Lod::Medium));
         match f.build(&r, super::Lod::Medium) {
             Ok(b) => built.push((name.clone(), b, cards)),
             Err(e) => {
@@ -451,7 +505,8 @@ fn pipeline(run: &mut Run, text: &str) {
             for t in trials {
                 let o = flex::try_values(&f, &flex_base, &[(p.name.clone(), Value::Num(t))]);
                 let Some(fail) = &o.failure else { continue };
-                if matches!(fail, Failure::Resolve(FamilyError::Param { msg, .. }) if msg.starts_with(OUT_OF_RANGE)) {
+                if matches!(fail, Failure::Resolve(FamilyError::Param { msg, .. }) if msg.starts_with(OUT_OF_RANGE))
+                {
                     continue;
                 }
                 let l = run.lines_named(&["param"], &p.name);
@@ -468,10 +523,21 @@ fn pipeline(run: &mut Run, text: &str) {
     }
 
     run.stats.stage = "kernel";
-    let flat = f.solids.iter().any(|s| matches!(s.shape, Shape::Mesh { .. } | Shape::Feature { .. }));
+    let flat = f
+        .solids
+        .iter()
+        .any(|s| matches!(s.shape, Shape::Mesh { .. } | Shape::Feature { .. }));
     for (name, b, cards) in &built {
-        let who = if name.is_empty() { String::new() } else { format!("type '{name}': ") };
-        let tline = if name.is_empty() { vec![] } else { run.lines_named(&["type"], name) };
+        let who = if name.is_empty() {
+            String::new()
+        } else {
+            format!("type '{name}': ")
+        };
+        let tline = if name.is_empty() {
+            vec![]
+        } else {
+            run.lines_named(&["type"], name)
+        };
         if !flat && !cards && !b.mesh.triangles.is_empty() && !b.mesh.is_watertight() {
             run.err(finding(
                 "nonmanifold",
@@ -484,7 +550,9 @@ fn pipeline(run: &mut Run, text: &str) {
         for p in b.parts.iter().filter(|p| !p.void && p.volume <= 1e-12) {
             // a surface mesh has no volume by kind; a grown plant organ without volume is already
             // a build error, so a plant part here is a tone skin or an organ that grows nothing
-            let skin = f.solids.iter().any(|s| s.name == p.name && matches!(s.shape, Shape::Mesh { .. } | Shape::Plant { .. }));
+            let skin = f.solids.iter().any(|s| {
+                s.name == p.name && matches!(s.shape, Shape::Mesh { .. } | Shape::Plant { .. })
+            });
             if !skin {
                 let mut l = run.lines_named(&SOLID_HEADS, &p.name);
                 l.extend(tline.iter().copied());
@@ -498,7 +566,12 @@ fn pipeline(run: &mut Run, text: &str) {
             }
         }
         if !flat && b.volume <= 0.0 && f.solids.iter().any(|s| !s.void) {
-            let mut l: Vec<usize> = run.st.iter().filter(|s| SOLID_HEADS.contains(&s.head.as_str())).map(|s| s.first + 1).collect();
+            let mut l: Vec<usize> = run
+                .st
+                .iter()
+                .filter(|s| SOLID_HEADS.contains(&s.head.as_str()))
+                .map(|s| s.first + 1)
+                .collect();
             l.extend(tline.iter().copied());
             run.err(finding(
                 "zero_volume",
@@ -508,9 +581,13 @@ fn pipeline(run: &mut Run, text: &str) {
                 "Voids must not remove the whole family; check the cut sizes.",
             ));
         }
-        let ext = [b.bbox[1].x - b.bbox[0].x, b.bbox[1].y - b.bbox[0].y, b.bbox[1].z - b.bbox[0].z]
-            .into_iter()
-            .fold(0.0, f64::max);
+        let ext = [
+            b.bbox[1].x - b.bbox[0].x,
+            b.bbox[1].y - b.bbox[0].y,
+            b.bbox[1].z - b.bbox[0].z,
+        ]
+        .into_iter()
+        .fold(0.0, f64::max);
         if ext > lim.extent_m {
             run.err(finding(
                 "too_large",
@@ -535,7 +612,12 @@ const MIN_MEDIUM_M: f64 = 0.025;
 fn finish_chosen(c: Category) -> bool {
     matches!(
         c,
-        Category::Furniture | Category::Casework | Category::Door | Category::Window | Category::Stairs | Category::Structural
+        Category::Furniture
+            | Category::Casework
+            | Category::Door
+            | Category::Window
+            | Category::Stairs
+            | Category::Structural
     )
 }
 
@@ -549,7 +631,10 @@ fn needs_connector(f: &Family) -> bool {
         | Category::Lighting
         | Category::PipeFitting
         | Category::DuctFitting => true,
-        Category::Equipment => !matches!(f.ifc.0.as_str(), "IfcTransportElement" | "IfcBuildingElementProxy"),
+        Category::Equipment => !matches!(
+            f.ifc.0.as_str(),
+            "IfcTransportElement" | "IfcBuildingElementProxy"
+        ),
         _ => false,
     }
 }
@@ -560,8 +645,18 @@ fn nested_any(f: &Family, pred: &dyn Fn(&Family) -> bool) -> bool {
 
 /// Rules of the family standard; `built` holds every catalog type built at the medium level.
 fn standard(run: &mut Run, f: &Family, built: &[(String, Built, bool)]) {
-    let head = run.lines_by_name("family").into_iter().take(1).collect::<Vec<_>>();
-    let text = |n: &str| f.params.iter().any(|p| p.name == n && !p.instance && matches!(&p.default, Value::Text(t) if !t.trim().is_empty()));
+    let head = run
+        .lines_by_name("family")
+        .into_iter()
+        .take(1)
+        .collect::<Vec<_>>();
+    let text = |n: &str| {
+        f.params.iter().any(|p| {
+            p.name == n
+                && !p.instance
+                && matches!(&p.default, Value::Text(t) if !t.trim().is_empty())
+        })
+    };
     let mut miss: Vec<&str> = vec![];
     if f.meta.version.is_none() {
         miss.push("version");
@@ -577,12 +672,20 @@ fn standard(run: &mut Run, f: &Family, built: &[(String, Built, bool)]) {
             miss.push(n);
         }
     }
-    if !f.params.iter().any(|p| p.name.starts_with("Classification.") && text(&p.name)) {
+    if !f
+        .params
+        .iter()
+        .any(|p| p.name.starts_with("Classification.") && text(&p.name))
+    {
         miss.push("Classification.<system>");
     }
     if !miss.is_empty() {
         // a text that declares the format owes the whole header; an older one is only told
-        let sev = if f.meta.format >= 2 { Severity::Error } else { Severity::Warn };
+        let sev = if f.meta.format >= 2 {
+            Severity::Error
+        } else {
+            Severity::Warn
+        };
         run.err(finding(
             "missing_meta",
             sev,
@@ -591,7 +694,11 @@ fn standard(run: &mut Run, f: &Family, built: &[(String, Built, bool)]) {
             "Add the header lines and the type data: Description, Manufacturer, CostUnit and a Classification.<system> code.",
         ));
     }
-    if !nested_any(f, &|g| g.symbols.iter().any(|s| s.vis & PLAN != 0 && s.vis & COARSE != 0)) {
+    if !nested_any(f, &|g| {
+        g.symbols
+            .iter()
+            .any(|s| s.vis & PLAN != 0 && s.vis & COARSE != 0)
+    }) {
         run.err(finding(
             "no_symbol",
             Severity::Warn,
@@ -617,7 +724,10 @@ fn standard(run: &mut Run, f: &Family, built: &[(String, Built, bool)]) {
             .map(|s| s.name.as_str())
             .collect();
         if !lit.is_empty() {
-            let l = lit.iter().flat_map(|n| run.lines_named(&SOLID_HEADS, n)).collect();
+            let l = lit
+                .iter()
+                .flat_map(|n| run.lines_named(&SOLID_HEADS, n))
+                .collect();
             run.err(finding(
                 "literal_material",
                 Severity::Warn,
@@ -630,7 +740,9 @@ fn standard(run: &mut Run, f: &Family, built: &[(String, Built, bool)]) {
     let mut small: Vec<(String, String)> = vec![];
     for (name, b, _) in built {
         for p in b.parts.iter().filter(|p| !p.void && p.size > 0.0) {
-            let Some(s) = f.solids.iter().find(|s| s.name == p.name) else { continue };
+            let Some(s) = f.solids.iter().find(|s| s.name == p.name) else {
+                continue;
+            };
             if s.vis & (MODEL | ELEV) == 0 || small.iter().any(|(n, _)| *n == p.name) {
                 continue;
             }
@@ -641,12 +753,27 @@ fn standard(run: &mut Run, f: &Family, built: &[(String, Built, bool)]) {
             } else {
                 continue;
             };
-            let who = if name.is_empty() { String::new() } else { format!(" (type '{name}')") };
-            small.push((p.name.clone(), format!("'{}' is {:.0} mm{who}, minimum at {level} is {:.0} mm", p.name, p.size * 1000.0, min * 1000.0)));
+            let who = if name.is_empty() {
+                String::new()
+            } else {
+                format!(" (type '{name}')")
+            };
+            small.push((
+                p.name.clone(),
+                format!(
+                    "'{}' is {:.0} mm{who}, minimum at {level} is {:.0} mm",
+                    p.name,
+                    p.size * 1000.0,
+                    min * 1000.0
+                ),
+            ));
         }
     }
     if !small.is_empty() {
-        let l = small.iter().flat_map(|(n, _)| run.lines_named(&SOLID_HEADS, n)).collect();
+        let l = small
+            .iter()
+            .flat_map(|(n, _)| run.lines_named(&SOLID_HEADS, n))
+            .collect();
         let msg: Vec<&str> = small.iter().map(|(_, m)| m.as_str()).collect();
         run.err(finding(
             "small_body_coarse",

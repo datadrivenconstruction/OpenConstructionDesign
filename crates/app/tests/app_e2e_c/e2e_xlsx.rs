@@ -430,11 +430,22 @@ fn schedule_reimport_skips_totals_row() {
     let p = temp_file("xlsx_totals.xlsx");
     let rows = walls_rows(&ed.model);
     let heads = [
-        "id", "level", "type", "ax [m]", "ay [m]", "bx [m]", "by [m]", "base_offset [m]",
+        "id",
+        "level",
+        "type",
+        "ax [m]",
+        "ay [m]",
+        "bx [m]",
+        "by [m]",
+        "base_offset [m]",
         "height [m]",
     ];
     let h: Vec<String> = heads.iter().map(|s| s.to_string()).collect();
-    let mut tot = vec![C::CountLabel { pre: "Total: ".into(), post: String::new(), n: rows.len() }];
+    let mut tot = vec![C::CountLabel {
+        pre: "Total: ".into(),
+        post: String::new(),
+        n: rows.len(),
+    }];
     tot.extend((1..9).map(|j| if j < 3 { t("") } else { C::Subtotal(109, 1.0) }));
     xlsx::export_table(&p, "Walls", &h, &[], &rows, Some(&tot)).unwrap();
     let rep = preview(&mut ed.model, &p);
@@ -451,15 +462,36 @@ fn grouped_reimport_skips_group_rows() {
     let p = temp_file("xlsx_groups.xlsx");
     let rows = walls_rows(&ed.model);
     let heads = [
-        "id", "level", "type", "ax [m]", "ay [m]", "bx [m]", "by [m]", "base_offset [m]",
+        "id",
+        "level",
+        "type",
+        "ax [m]",
+        "ay [m]",
+        "bx [m]",
+        "by [m]",
+        "base_offset [m]",
         "height [m]",
     ];
     let h: Vec<String> = heads.iter().map(|s| s.to_string()).collect();
-    let sub: Vec<C> = (0..9).map(|j| if j < 3 { t("Group total: 2") } else { C::Subtotal(109, 1.0) }).collect();
-    let mut lines = vec![L::Head { text: "type: A \u{b7} 2".into() }];
+    let sub: Vec<C> = (0..9)
+        .map(|j| {
+            if j < 3 {
+                t("Group total: 2")
+            } else {
+                C::Subtotal(109, 1.0)
+            }
+        })
+        .collect();
+    let mut lines = vec![L::Head {
+        text: "type: A \u{b7} 2".into(),
+    }];
     lines.extend((0..rows.len()).map(L::Row));
     lines.push(L::Sub { cells: sub });
-    let mut tot = vec![C::CountLabel { pre: "Total: ".into(), post: String::new(), n: rows.len() }];
+    let mut tot = vec![C::CountLabel {
+        pre: "Total: ".into(),
+        post: String::new(),
+        n: rows.len(),
+    }];
     tot.extend((1..9).map(|j| if j < 3 { t("") } else { C::Subtotal(109, 1.0) }));
     xlsx::export_table_lines(&p, "Walls", &h, &[], &rows, &lines, Some(&tot)).unwrap();
     let rep = preview(&mut ed.model, &p);

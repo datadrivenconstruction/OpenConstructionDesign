@@ -38,18 +38,24 @@ fn block() -> Timeline {
     t.set_param("C", "100mm").unwrap();
     let sk = t.add("", rect("Width", "Depth")).unwrap();
     let e = t
-        .add("", Kind::Extrude {
-            sketch: sk,
-            dist: s("H"),
-            start: s("0"),
-        })
+        .add(
+            "",
+            Kind::Extrude {
+                sketch: sk,
+                dist: s("H"),
+                start: s("0"),
+            },
+        )
         .unwrap();
-    t.add("", Kind::Modify {
-        op: s("chamfer"),
-        input: e,
-        faces: vec![ftag(e, 1), ftag(e, 2)],
-        args: vec![(s("d"), s("C"))],
-    })
+    t.add(
+        "",
+        Kind::Modify {
+            op: s("chamfer"),
+            input: e,
+            faces: vec![ftag(e, 1), ftag(e, 2)],
+            args: vec![(s("d"), s("C"))],
+        },
+    )
     .unwrap();
     t
 }
@@ -77,59 +83,87 @@ fn timeline_round_trips_through_json() {
     ps.rule(Geo::EqualGaps(vec![(p[0], p[1]), (p[2], p[3])]));
     ps.place_dim(p[0], p[1], [0.5, -0.5]).unwrap();
     let solved = t
-        .add("", Kind::Sketch {
-            plane: PlaneKind::Yz,
-            offset: s("-2m"),
-            shape: Shape::Solved(ps),
-        })
+        .add(
+            "",
+            Kind::Sketch {
+                plane: PlaneKind::Yz,
+                offset: s("-2m"),
+                shape: Shape::Solved(ps),
+            },
+        )
         .unwrap();
     let c = t
-        .add("", Kind::Sketch {
-            plane: PlaneKind::Xz,
-            offset: s("0"),
-            shape: Shape::Circle {
-                cx: s("1m"),
-                cy: s("0.5m"),
-                r: s("0.25m"),
-                seg: 12,
+        .add(
+            "",
+            Kind::Sketch {
+                plane: PlaneKind::Xz,
+                offset: s("0"),
+                shape: Shape::Circle {
+                    cx: s("1m"),
+                    cy: s("0.5m"),
+                    r: s("0.25m"),
+                    seg: 12,
+                },
             },
-        })
+        )
         .unwrap();
     let pl = t
-        .add("", Kind::Sketch {
-            plane: PlaneKind::Xy,
-            offset: s("1m"),
-            shape: Shape::Poly(vec![(s("0"), s("0")), (s("1m"), s("0")), (s("0"), s("H/3"))]),
-        })
+        .add(
+            "",
+            Kind::Sketch {
+                plane: PlaneKind::Xy,
+                offset: s("1m"),
+                shape: Shape::Poly(vec![
+                    (s("0"), s("0")),
+                    (s("1m"), s("0")),
+                    (s("0"), s("H/3")),
+                ]),
+            },
+        )
         .unwrap();
     let rv = t
-        .add("", Kind::Revolve {
-            sketch: c,
-            angle: s("90deg"),
-            seg: 16,
-        })
+        .add(
+            "",
+            Kind::Revolve {
+                sketch: c,
+                angle: s("90deg"),
+                seg: 16,
+            },
+        )
         .unwrap();
-    t.add("", Kind::Sweep {
-        sketch: solved,
-        path: vec![[s("0"), s("0"), s("0")], [s("0"), s("0"), s("H")]],
-    })
+    t.add(
+        "",
+        Kind::Sweep {
+            sketch: solved,
+            path: vec![[s("0"), s("0"), s("0")], [s("0"), s("0"), s("H")]],
+        },
+    )
     .unwrap();
-    t.add("", Kind::Loft {
-        sketches: vec![1, pl],
-    })
+    t.add(
+        "",
+        Kind::Loft {
+            sketches: vec![1, pl],
+        },
+    )
     .unwrap();
     let mv = t
-        .add("", Kind::Move {
-            input: rv,
-            d: [s("1m"), s("-Depth"), s("0")],
-            turn: s("15deg"),
-        })
+        .add(
+            "",
+            Kind::Move {
+                input: rv,
+                d: [s("1m"), s("-Depth"), s("0")],
+                turn: s("15deg"),
+            },
+        )
         .unwrap();
-    t.add("", Kind::Boolean {
-        op: BoolOp::Intersect,
-        a: 3,
-        b: mv,
-    })
+    t.add(
+        "",
+        Kind::Boolean {
+            op: BoolOp::Intersect,
+            a: 3,
+            b: mv,
+        },
+    )
     .unwrap();
     t.suppress(rv, true).unwrap();
     t.set_marker(Some(mv)).unwrap();
@@ -150,7 +184,8 @@ fn parameter_edit_rebuilds_and_undo_restores() {
     let id = m.add_mass_timeline(l, "Block", block()).unwrap();
     let v0 = vol(&m, id);
     near(v0, 2.0 * 1.0 * 3.0 - 0.005 * 2.0);
-    m.edit_mass_timeline(id, |t| t.set_param("Depth", "1.5m")).unwrap();
+    m.edit_mass_timeline(id, |t| t.set_param("Depth", "1.5m"))
+        .unwrap();
     near(vol(&m, id), 3.0 * 1.5 * 3.0 - 0.005 * 3.0);
     m.undo().unwrap();
     near(vol(&m, id), v0);
@@ -163,7 +198,9 @@ fn refused_edits_change_nothing() {
     let (mut m, l) = model();
     let id = m.add_mass_timeline(l, "Block", block()).unwrap();
     let n = m.journal_len().unwrap();
-    assert!(m.edit_mass_timeline(id, |t| t.set_param("Depth", "Width/2")).is_err());
+    assert!(m
+        .edit_mass_timeline(id, |t| t.set_param("Depth", "Width/2"))
+        .is_err());
     assert!(m.edit_mass_timeline(id, |t| t.move_to(2, 0)).is_err());
     // a timeline that builds nothing is refused too
     assert!(m.edit_mass_timeline(id, |t| t.suppress(1, true)).is_err());
@@ -193,7 +230,10 @@ fn direct_edits_on_top_keep_the_timeline_editable() {
     let (mut m, l) = model();
     let id = m.add_mass_timeline(l, "Block", block()).unwrap();
     // the timeline takes ops 1..=3, the push/pull gets op 4
-    assert_eq!(m.mass(id).unwrap().form.op_kinds(), vec!["sketch", "extrude", "chamfer"]);
+    assert_eq!(
+        m.mass(id).unwrap().form.op_kinds(),
+        vec!["sketch", "extrude", "chamfer"]
+    );
     assert_eq!(m.next_mass_op(id).unwrap(), 4);
     let v0 = vol(&m, id);
     m.edit_mass_form(id, |b| Form::PushPull {
@@ -205,7 +245,8 @@ fn direct_edits_on_top_keep_the_timeline_editable() {
     .unwrap();
     let v1 = vol(&m, id);
     near((v1 - v0).abs(), 2.0 * 1.0 * 0.5);
-    m.edit_mass_timeline(id, |t| t.set_param("H", "4m")).unwrap();
+    m.edit_mass_timeline(id, |t| t.set_param("H", "4m"))
+        .unwrap();
     near(vol(&m, id) - v1, 2.0 * 1.0 * 1.0);
     assert!(matches!(m.mass(id).unwrap().form, Form::PushPull { .. }));
 }
@@ -250,9 +291,13 @@ fn plain_history_converts_to_an_equal_timeline() {
     near(vol(&m, id), v0);
     let t = m.mass_timeline(id).unwrap().unwrap();
     let kinds: Vec<&str> = t.nodes.iter().map(|n| n.kind.name()).collect();
-    assert_eq!(kinds, vec!["sketch", "extrude", "sketch", "extrude", "move", "boolean", "fillet"]);
+    assert_eq!(
+        kinds,
+        vec!["sketch", "extrude", "sketch", "extrude", "move", "boolean", "fillet"]
+    );
     // the converted literals are now editable
-    m.edit_mass_timeline(id, |t| t.set_arg(2, "dist", "4m", standard())).unwrap();
+    m.edit_mass_timeline(id, |t| t.set_arg(2, "dist", "4m", standard()))
+        .unwrap();
     assert!(vol(&m, id) > v0);
     m.undo().unwrap();
     m.undo().unwrap();
@@ -307,7 +352,10 @@ fn east_of(b: &Body, op: u32) -> u32 {
 /// Side faces named by `op`. A push of a whole face has none: each side is flush with the
 /// face below and continues it (contract in the `mass::push_pull` doc).
 fn sides_of(b: &Body, op: u32) -> usize {
-    b.polys.iter().filter(|p| tag_op(p.tag) == op && p.plane.n.z.abs() < 1e-9).count()
+    b.polys
+        .iter()
+        .filter(|p| tag_op(p.tag) == op && p.plane.n.z.abs() < 1e-9)
+        .count()
 }
 
 #[test]
@@ -319,35 +367,51 @@ fn stored_face_keys_keep_references_through_ten_edits() {
     }
     let sk = t.add("", rect("W", "D")).unwrap();
     let e = t
-        .add("", Kind::Extrude {
-            sketch: sk,
-            dist: s("H"),
-            start: s("0"),
-        })
+        .add(
+            "",
+            Kind::Extrude {
+                sketch: sk,
+                dist: s("H"),
+                start: s("0"),
+            },
+        )
         .unwrap();
     let pp = t
-        .add("", Kind::Modify {
-            op: s("push_pull"),
-            input: e,
-            faces: vec![ftag(e, 1)],
-            args: vec![(s("d"), s("P"))],
-        })
+        .add(
+            "",
+            Kind::Modify {
+                op: s("push_pull"),
+                input: e,
+                faces: vec![ftag(e, 1)],
+                args: vec![(s("d"), s("P"))],
+            },
+        )
         .unwrap();
     let id = m.add_mass_timeline(l, "Keyed", t).unwrap();
     // the saved form carries the keys its first build made
-    let keys = m.mass_timeline(id).unwrap().unwrap().node(pp).unwrap().keys.clone();
+    let keys = m
+        .mass_timeline(id)
+        .unwrap()
+        .unwrap()
+        .node(pp)
+        .unwrap()
+        .keys
+        .clone();
     assert_eq!(keys.len(), 4);
     // the pushed top keeps its sides flush: the east side is the extrusion's, full height
     assert_eq!(sides_of(&m.mass_body(id).unwrap(), pp), 0);
     let east = east_of(&m.mass_body(id).unwrap(), e);
     let mut ch = 0;
     m.edit_mass_timeline(id, |t| {
-        ch = t.add("", Kind::Modify {
-            op: s("chamfer"),
-            input: pp,
-            faces: vec![ftag(e, 1), east],
-            args: vec![(s("d"), s("100mm"))],
-        })?;
+        ch = t.add(
+            "",
+            Kind::Modify {
+                op: s("chamfer"),
+                input: pp,
+                faces: vec![ftag(e, 1), east],
+                args: vec![(s("d"), s("100mm"))],
+            },
+        )?;
         Ok(())
     })
     .unwrap();
@@ -361,14 +425,21 @@ fn stored_face_keys_keep_references_through_ten_edits() {
         let t = m.mass_timeline(id).unwrap().unwrap();
         assert_eq!(t.node(pp).unwrap().keys, keys, "edit {i}");
         let r = m.mass_timeline_build(id).unwrap().unwrap();
-        assert!(r.status(ch).is_some_and(|s| s.ok()), "edit {i}: {:?}", r.first_error());
+        assert!(
+            r.status(ch).is_some_and(|s| s.ok()),
+            "edit {i}: {:?}",
+            r.first_error()
+        );
         assert_eq!(east_of(&m.mass_body(id).unwrap(), e), east, "edit {i}");
         assert_eq!(sides_of(&m.mass_body(id).unwrap(), pp), 0, "edit {i}");
         near(vol(&m, id), w * 1.0 * (1.0 + p) - 0.005 * 1.0);
     }
     // undo walks back through the same names
     m.undo().unwrap();
-    assert_eq!(m.mass_timeline(id).unwrap().unwrap().node(pp).unwrap().keys, keys);
+    assert_eq!(
+        m.mass_timeline(id).unwrap().unwrap().node(pp).unwrap().keys,
+        keys
+    );
 }
 
 #[test]
@@ -405,11 +476,16 @@ fn keyed_direct_edits_convert_with_their_face_names() {
     m.mass_to_timeline(id).unwrap();
     near(vol(&m, id), v0);
     let t = m.mass_timeline(id).unwrap().unwrap();
-    let pp = t.nodes.iter().find(|n| n.kind.name() == "push_pull").unwrap();
+    let pp = t
+        .nodes
+        .iter()
+        .find(|n| n.kind.name() == "push_pull")
+        .unwrap();
     assert_eq!(pp.keys.len(), 4);
     // the push distance is now a parameter-ready literal; the chamfer stays on its edge
     let pid = pp.id;
-    m.edit_mass_timeline(id, |t| t.set_arg(pid, "d", "800mm", standard())).unwrap();
+    m.edit_mass_timeline(id, |t| t.set_arg(pid, "d", "800mm", standard()))
+        .unwrap();
     near(vol(&m, id), 2.0 * 1.0 * 1.8 - 0.005);
 }
 
@@ -422,13 +498,18 @@ fn a_family_defined_by_a_timeline_places_instances_with_their_own_values() {
         t.set_param(k, v).unwrap();
     }
     let sk = t.add("", rect("W", "D")).unwrap();
-    t.add("", Kind::Extrude {
-        sketch: sk,
-        dist: s("H"),
-        start: s("0"),
-    })
+    t.add(
+        "",
+        Kind::Extrude {
+            sketch: sk,
+            dist: s("H"),
+            start: s("0"),
+        },
+    )
     .unwrap();
-    let fam = m.load_timeline_family("Desk block", Category::Furniture, &t).unwrap();
+    let fam = m
+        .load_timeline_family("Desk block", Category::Furniture, &t)
+        .unwrap();
     assert_eq!(m.family_timeline(fam).unwrap(), Some(t.clone()));
     let ctype = m.comp_types(fam).unwrap()[0].0;
     let mut ids = vec![];
@@ -445,7 +526,13 @@ fn a_family_defined_by_a_timeline_places_instances_with_their_own_values() {
         near(q.bbox[1].1 - q.bbox[0].1, w / 2.0);
     }
     // the family's parameter set is the timeline's
-    let names: Vec<String> = m.family(fam).unwrap().params.iter().map(|p| p.name.clone()).collect();
+    let names: Vec<String> = m
+        .family(fam)
+        .unwrap()
+        .params
+        .iter()
+        .map(|p| p.name.clone())
+        .collect();
     assert_eq!(names, vec![s("W"), s("D"), s("H")]);
 }
 
@@ -460,7 +547,13 @@ fn slab_10_6_9() -> Form {
 
 /// A mass with `top` on the 10 x 6 x 9 block, converted: same body, then one argument edit
 /// gives `edited` and undo returns to the converted body. Returns the converted timeline.
-fn converts(top: impl FnOnce(Box<Form>) -> Form, node: &str, arg: &str, text: &str, edited: f64) -> Timeline {
+fn converts(
+    top: impl FnOnce(Box<Form>) -> Form,
+    node: &str,
+    arg: &str,
+    text: &str,
+    edited: f64,
+) -> Timeline {
     let (mut m, l) = model();
     let id = m
         .add_mass(&MassSpec {
@@ -479,10 +572,15 @@ fn converts(top: impl FnOnce(Box<Form>) -> Form, node: &str, arg: &str, text: &s
     assert_eq!(conv.polys.len(), direct.polys.len());
     let n = t.nodes.iter().find(|n| n.kind.name() == node).unwrap().id;
     let before = m.mass_timeline(id).unwrap();
-    m.edit_mass_timeline(id, |t| t.set_arg(n, arg, text, standard())).unwrap();
+    m.edit_mass_timeline(id, |t| t.set_arg(n, arg, text, standard()))
+        .unwrap();
     let r = m.mass_timeline_build(id).unwrap().unwrap();
     assert!(r.status(n).is_some_and(|s| s.ok()), "{:?}", r.first_error());
-    assert!((vol(&m, id) - edited).abs() < 2e-2, "{} != {edited}", vol(&m, id));
+    assert!(
+        (vol(&m, id) - edited).abs() < 2e-2,
+        "{} != {edited}",
+        vol(&m, id)
+    );
     m.undo().unwrap();
     assert_eq!(m.mass_timeline(id).unwrap(), before);
     near(vol(&m, id), direct.volume());
@@ -535,7 +633,11 @@ fn region_pushes_convert_and_follow_their_distance() {
         "1m",
         600.0,
     );
-    let pr = t.nodes.iter().find(|n| n.kind.name() == "push_region").unwrap();
+    let pr = t
+        .nodes
+        .iter()
+        .find(|n| n.kind.name() == "push_region")
+        .unwrap();
     assert_eq!(pr.keys.len(), 4, "whole-face sides are named by keys");
 }
 
@@ -568,8 +670,15 @@ fn push_to_a_face_and_through_convert_and_follow_the_target() {
     near(vol(&m, id), 24.0);
     // the target block grows: the push follows its top face
     let t = m.mass_timeline(id).unwrap().unwrap();
-    let high = t.nodes.iter().filter(|n| n.kind.name() == "extrude").nth(1).unwrap().id;
-    m.edit_mass_timeline(id, |t| t.set_arg(high, "dist", "5m", standard())).unwrap();
+    let high = t
+        .nodes
+        .iter()
+        .filter(|n| n.kind.name() == "extrude")
+        .nth(1)
+        .unwrap()
+        .id;
+    m.edit_mass_timeline(id, |t| t.set_arg(high, "dist", "5m", standard()))
+        .unwrap();
     near(vol(&m, id), 40.0);
     m.undo().unwrap();
     near(vol(&m, id), 24.0);
@@ -577,7 +686,12 @@ fn push_to_a_face_and_through_convert_and_follow_the_target() {
     let through = Form::PushTo {
         base: cub((0., 0., 0.), (2., 2., 1.)),
         face: ftag(1, 1),
-        region: vec![(0.5, 0.5, 1.), (1.5, 0.5, 1.), (1.5, 1.5, 1.), (0.5, 1.5, 1.)],
+        region: vec![
+            (0.5, 0.5, 1.),
+            (1.5, 0.5, 1.),
+            (1.5, 1.5, 1.),
+            (0.5, 1.5, 1.),
+        ],
         to: PushGoal::Through,
         keys: vec![],
     };
@@ -594,8 +708,14 @@ fn push_to_a_face_and_through_convert_and_follow_the_target() {
     near(vol(&m, id), 3.0);
     // a taller block: the hole still goes through
     let t = m.mass_timeline(id).unwrap().unwrap();
-    let e = t.nodes.iter().find(|n| n.kind.name() == "extrude").unwrap().id;
-    m.edit_mass_timeline(id, |t| t.set_arg(e, "dist", "2m", standard())).unwrap();
+    let e = t
+        .nodes
+        .iter()
+        .find(|n| n.kind.name() == "extrude")
+        .unwrap()
+        .id;
+    m.edit_mass_timeline(id, |t| t.set_arg(e, "dist", "2m", standard()))
+        .unwrap();
     near(vol(&m, id), 6.0);
 }
 

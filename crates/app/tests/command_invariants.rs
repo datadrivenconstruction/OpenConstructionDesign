@@ -35,7 +35,10 @@ use egui::{self, accesskit};
 /// Commands never run headless: (id, one-line reason). Remove a line when the command can run
 /// and lower `EXEMPT_MAX`: the list may only shrink.
 const EXEMPT: &[(&str, &str)] = &[
-    ("help.check_update", "asks the update server over the network"),
+    (
+        "help.check_update",
+        "asks the update server over the network",
+    ),
     (
         "set.lang",
         "swaps the catalog; the next frame sets the language process-wide (quick tests cover it)",
@@ -49,7 +52,14 @@ const EXEMPT_MAX: usize = 2;
 const UX68D: [&str; 3] = ["mod.hide", "mod.isolate", "mod.select_filter"];
 
 /// Transform tools whose ribbon buttons the selection can disable (`sync_caps_block`).
-const CAPS_OPS: [Op; 6] = [Op::Move, Op::Copy, Op::Rotate, Op::Mirror, Op::MirrorDraw, Op::Array];
+const CAPS_OPS: [Op; 6] = [
+    Op::Move,
+    Op::Copy,
+    Op::Rotate,
+    Op::Mirror,
+    Op::MirrorDraw,
+    Op::Array,
+];
 
 /// Runs in flight per sweep; each run owns a thread, an app and an egui context.
 const PAR: usize = 2;
@@ -102,7 +112,11 @@ fn on_thread<T: Send + 'static>(
     name: String,
     f: impl FnOnce() -> T + Send + 'static,
 ) -> thread::JoinHandle<T> {
-    thread::Builder::new().name(name).stack_size(STACK).spawn(f).unwrap()
+    thread::Builder::new()
+        .name(name)
+        .stack_size(STACK)
+        .spawn(f)
+        .unwrap()
 }
 
 // ---------------------------------------------------------------- fixtures
@@ -160,13 +174,20 @@ fn build_compact(m: &mut Model) {
     let ring: Vec<WallSpec> = (0..4).map(|k| wall(c[k], c[(k + 1) % 4], outer)).collect();
     let w = m.add_walls(&ring).unwrap();
     let w4 = m.add_wall(&wall((5.0, 0.0), (5.0, 6.0), inner)).unwrap();
-    m.add_opening(w[0], &opening(1.0, 0.9, 0.0, 2.1, "door")).unwrap();
-    m.add_opening(w4, &opening(2.5, 0.9, 0.0, 2.1, "door")).unwrap();
-    m.add_opening(w[2], &opening(3.0, 1.5, 0.9, 1.5, "window")).unwrap();
-    m.add_opening(w[1], &opening(2.0, 1.2, 0.9, 1.5, "window")).unwrap();
-    let slab_t = m.add_slab_type("Slab 200", &[layer("concrete", 0.2)]).unwrap();
+    m.add_opening(w[0], &opening(1.0, 0.9, 0.0, 2.1, "door"))
+        .unwrap();
+    m.add_opening(w4, &opening(2.5, 0.9, 0.0, 2.1, "door"))
+        .unwrap();
+    m.add_opening(w[2], &opening(3.0, 1.5, 0.9, 1.5, "window"))
+        .unwrap();
+    m.add_opening(w[1], &opening(2.0, 1.2, 0.9, 1.5, "window"))
+        .unwrap();
+    let slab_t = m
+        .add_slab_type("Slab 200", &[layer("concrete", 0.2)])
+        .unwrap();
     // a layer text names a material; opening a file adds the row, so the fixture has it already
-    m.add_material(&ddc_model::material_defaults("tile")).unwrap();
+    m.add_material(&ddc_model::material_defaults("tile"))
+        .unwrap();
     let roof_t = m.add_slab_type("Roof 200", &[layer("tile", 0.2)]).unwrap();
     m.add_slab(&SlabSpec {
         level: lv,
@@ -242,7 +263,8 @@ fn build_compact(m: &mut Model) {
         auto: false,
     })
     .unwrap();
-    m.tag_all(lv, &[TagCat::Door, TagCat::Window, TagCat::Room], false).unwrap();
+    m.tag_all(lv, &[TagCat::Door, TagCat::Window, TagCat::Room], false)
+        .unwrap();
     let sheet = m.add_sheet(&SheetDef::new("A-101", "Plans")).unwrap();
     m.add_viewport(&ViewportDef {
         sheet,
@@ -383,7 +405,9 @@ fn exercise(id: &str, sc: Scenario) -> Vec<String> {
     if UX68D.contains(&id) && none_selected && sc != Scenario::Empty {
         let said = (a.sh.toasts.history.len(), a.ed.status.clone());
         if said.0 == said0.0 && said.1 == said0.1 {
-            bad.push(format!("{tag}: nothing selected, refused without a word (ux68d)"));
+            bad.push(format!(
+                "{tag}: nothing selected, refused without a word (ux68d)"
+            ));
         }
     }
     if !changed {
@@ -409,7 +433,10 @@ fn exercise(id: &str, sc: Scenario) -> Vec<String> {
         bad.push(format!("{tag}: undo does not restore the content{diff}"));
     }
     if a.ed.undo_len() != steps0 {
-        bad.push(format!("{tag}: undo left {} steps, want {steps0}", a.ed.undo_len()));
+        bad.push(format!(
+            "{tag}: undo left {} steps, want {steps0}",
+            a.ed.undo_len()
+        ));
     }
     integrity(m, &base, &format!("{tag} after undo"), &mut bad);
     bad
@@ -424,15 +451,23 @@ fn exempt() -> BTreeSet<&'static str> {
 /// Registry commands and registered handlers, sorted.
 fn all_commands() -> (BTreeSet<String>, EditorApp) {
     let a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
-    let mut ids: BTreeSet<String> =
-        Registry::builtin().all().iter().map(|c| c.id.clone()).collect();
+    let mut ids: BTreeSet<String> = Registry::builtin()
+        .all()
+        .iter()
+        .map(|c| c.id.clone())
+        .collect();
     ids.extend(a.handlers.keys().cloned());
     (ids, a)
 }
 
 fn swept() -> Vec<String> {
     let only: Vec<String> = std::env::var("DDC_CMDINV_ONLY")
-        .map(|s| s.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect())
+        .map(|s| {
+            s.split(',')
+                .map(|p| p.trim().to_string())
+                .filter(|p| !p.is_empty())
+                .collect()
+        })
         .unwrap_or_default();
     let ex = exempt();
     let (ids, _) = all_commands();
@@ -458,12 +493,25 @@ fn sweep(sc: Scenario) {
         for (id, h) in runs {
             match h.join() {
                 Ok(v) => bad.extend(v),
-                Err(p) => bad.push(format!("{}[{id}]: panicked: {}", sc.name(), panic_text(&*p))),
+                Err(p) => bad.push(format!(
+                    "{}[{id}]: panicked: {}",
+                    sc.name(),
+                    panic_text(&*p)
+                )),
             }
         }
     }
-    eprintln!("command invariants {}: {} commands run", sc.name(), ids.len());
-    assert!(bad.is_empty(), "{} broken invariants:\n{}", bad.len(), bad.join("\n"));
+    eprintln!(
+        "command invariants {}: {} commands run",
+        sc.name(),
+        ids.len()
+    );
+    assert!(
+        bad.is_empty(),
+        "{} broken invariants:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
 
 #[test]
@@ -493,19 +541,37 @@ fn the_sweep_covers_every_command_and_the_exempt_list_only_shrinks() {
     isolate();
     let (ids, a) = all_commands();
     let shell: BTreeSet<String> = a.sh.reg.all().iter().map(|c| c.id.clone()).collect();
-    let builtin: BTreeSet<String> =
-        Registry::builtin().all().iter().map(|c| c.id.clone()).collect();
+    let builtin: BTreeSet<String> = Registry::builtin()
+        .all()
+        .iter()
+        .map(|c| c.id.clone())
+        .collect();
     assert_eq!(shell, builtin, "the shell registry is Registry::builtin()");
     assert!(ids.len() > 400, "only {} commands found", ids.len());
-    let stray: Vec<&String> = a.handlers.keys().filter(|k| !builtin.contains(*k)).collect();
+    let stray: Vec<&String> = a
+        .handlers
+        .keys()
+        .filter(|k| !builtin.contains(*k))
+        .collect();
     assert!(stray.is_empty(), "handlers outside the registry: {stray:?}");
-    assert!(EXEMPT.len() <= EXEMPT_MAX, "EXEMPT has {}, ceiling {EXEMPT_MAX}", EXEMPT.len());
-    assert!(EXEMPT.len() == EXEMPT_MAX, "EXEMPT shrank to {}: lower EXEMPT_MAX", EXEMPT.len());
+    assert!(
+        EXEMPT.len() <= EXEMPT_MAX,
+        "EXEMPT has {}, ceiling {EXEMPT_MAX}",
+        EXEMPT.len()
+    );
+    assert!(
+        EXEMPT.len() == EXEMPT_MAX,
+        "EXEMPT shrank to {}: lower EXEMPT_MAX",
+        EXEMPT.len()
+    );
     let mut seen = BTreeSet::new();
     for (id, why) in EXEMPT {
         assert!(seen.insert(*id), "duplicate EXEMPT entry {id}");
         assert!(ids.contains(*id), "EXEMPT names no command: {id}");
-        assert!(!why.trim().is_empty() && !why.contains('\n'), "{id}: one-line reason");
+        assert!(
+            !why.trim().is_empty() && !why.contains('\n'),
+            "{id}: one-line reason"
+        );
     }
 }
 
@@ -526,7 +592,11 @@ fn the_compact_project_is_clean_and_rich() {
         ("dim", 1),
         ("sheet", 1),
     ] {
-        assert!(ec::count(&m, t) >= n, "{t}: {} rows, want at least {n}", ec::count(&m, t));
+        assert!(
+            ec::count(&m, t) >= n,
+            "{t}: {} rows, want at least {n}",
+            ec::count(&m, t)
+        );
     }
 }
 
@@ -548,7 +618,10 @@ fn a_run_finds_opened_windows_and_project_swaps() {
     });
     let (opened, distinct) = h.join().unwrap();
     assert!(opened >= 1, "the settings window was not seen");
-    assert!(distinct, "two projects share a project_uid: swaps would go unseen");
+    assert!(
+        distinct,
+        "two projects share a project_uid: swaps would go unseen"
+    );
 }
 
 // ---------------------------------------------------------------- disabled commands
@@ -560,7 +633,12 @@ fn has_cyrillic(s: &str) -> bool {
 /// Catalog text of `key` in a representative locale set: present, non-empty, ru in Cyrillic.
 fn both_langs(a: &EditorApp, key: &str, tag: &str, bad: &mut Vec<String>) {
     for lang in [Lang::En, Lang::De, Lang::Ja, Lang::Ar, Lang::Ru] {
-        let v = a.sh.cat.table(lang).get(key).and_then(|v| v.as_str()).unwrap_or("");
+        let v =
+            a.sh.cat
+                .table(lang)
+                .get(key)
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
         if v.trim().is_empty() {
             bad.push(format!("{tag}: no {lang:?} text for {key}"));
         } else if lang == Lang::Ru && !has_cyrillic(v) {
@@ -592,7 +670,10 @@ fn disabled_reasons(sc: Scenario) -> Vec<String> {
         let id = reg.resolve(&c.id);
         let Some(op) = CAPS_OPS.into_iter().find(|o| o.command() == id) else {
             // The tip follows the app language, so check the catalog key in both
-            if ddc_app::modify_tools::NEEDS_SELECTION.iter().any(|n| *n == id) {
+            if ddc_app::modify_tools::NEEDS_SELECTION
+                .iter()
+                .any(|n| *n == id)
+            {
                 both_langs(&a, "modify_ops.op.select_first", &tag, &mut bad);
                 continue;
             }
@@ -615,7 +696,12 @@ fn disabled_reasons(sc: Scenario) -> Vec<String> {
             let tag = format!("{}[{id}] (ux68d)", sc.name());
             if a.sh.ribbon.enabled(&reg, id) {
                 bad.push(format!("{tag}: enabled with nothing selected"));
-            } else if a.sh.ribbon.blocked_reason(&reg, id).is_none_or(|r| r.trim().is_empty()) {
+            } else if a
+                .sh
+                .ribbon
+                .blocked_reason(&reg, id)
+                .is_none_or(|r| r.trim().is_empty())
+            {
                 bad.push(format!("{tag}: greyed without a reason"));
             }
         }
@@ -626,13 +712,27 @@ fn disabled_reasons(sc: Scenario) -> Vec<String> {
 #[test]
 fn disabled_commands_explain_why_in_en_and_ru() {
     isolate();
-    let scs = [Scenario::Empty, Scenario::Project, Scenario::Wall, Scenario::Mixed];
+    let scs = [
+        Scenario::Empty,
+        Scenario::Project,
+        Scenario::Wall,
+        Scenario::Mixed,
+    ];
     let mut bad = vec![];
     for sc in scs {
-        match on_thread(format!("cmdinv.off.{}", sc.name()), move || disabled_reasons(sc)).join() {
+        match on_thread(format!("cmdinv.off.{}", sc.name()), move || {
+            disabled_reasons(sc)
+        })
+        .join()
+        {
             Ok(v) => bad.extend(v),
             Err(p) => bad.push(format!("{}: panicked: {}", sc.name(), panic_text(&*p))),
         }
     }
-    assert!(bad.is_empty(), "{} problems:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} problems:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }

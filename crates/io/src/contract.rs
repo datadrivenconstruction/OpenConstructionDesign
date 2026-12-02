@@ -46,7 +46,8 @@ impl Doc {
 
 /// Checks `value` against the schema of `doc`. Errors are `pointer: what`, in document order.
 pub fn validate(doc: Doc, value: &Value) -> Result<(), Vec<String>> {
-    let schema: Value = serde_json::from_str(doc.text()).map_err(|e| vec![format!("schema: {e}")])?;
+    let schema: Value =
+        serde_json::from_str(doc.text()).map_err(|e| vec![format!("schema: {e}")])?;
     validate_with(&schema, value)
 }
 
@@ -62,18 +63,58 @@ pub fn validate_with(schema: &Value, value: &Value) -> Result<(), Vec<String>> {
 }
 
 const KNOWN: &[&str] = &[
-    "$schema", "$id", "$defs", "$ref", "$comment", "title", "description", "default", "examples", "type",
-    "properties", "additionalProperties", "required", "pattern", "const", "minimum", "maximum",
-    "exclusiveMinimum", "exclusiveMaximum", "items", "enum", "maxLength", "minLength", "minItems", "maxItems",
-    "then", "if", "else", "anyOf", "allOf", "oneOf", "contains", "minContains", "maxContains", "uniqueItems",
-    "propertyNames", "format", "contentMediaType", "patternProperties", "not",
+    "$schema",
+    "$id",
+    "$defs",
+    "$ref",
+    "$comment",
+    "title",
+    "description",
+    "default",
+    "examples",
+    "type",
+    "properties",
+    "additionalProperties",
+    "required",
+    "pattern",
+    "const",
+    "minimum",
+    "maximum",
+    "exclusiveMinimum",
+    "exclusiveMaximum",
+    "items",
+    "enum",
+    "maxLength",
+    "minLength",
+    "minItems",
+    "maxItems",
+    "then",
+    "if",
+    "else",
+    "anyOf",
+    "allOf",
+    "oneOf",
+    "contains",
+    "minContains",
+    "maxContains",
+    "uniqueItems",
+    "propertyNames",
+    "format",
+    "contentMediaType",
+    "patternProperties",
+    "not",
 ];
 
 fn type_ok(t: &str, v: &Value) -> bool {
     match t {
         "string" => v.is_string(),
         "number" => v.is_number(),
-        "integer" => v.as_i64().is_some() || v.as_u64().is_some() || v.as_f64().is_some_and(|x| x.fract() == 0.0 && x.is_finite()),
+        "integer" => {
+            v.as_i64().is_some()
+                || v.as_u64().is_some()
+                || v.as_f64()
+                    .is_some_and(|x| x.fract() == 0.0 && x.is_finite())
+        }
         "boolean" => v.is_boolean(),
         "null" => v.is_null(),
         "object" => v.is_object(),
@@ -101,7 +142,8 @@ fn rx(p: &str) -> Result<Regex, String> {
 }
 
 fn is_date_time(s: &str) -> bool {
-    let re = Regex::new(r"^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$").unwrap();
+    let re = Regex::new(r"^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$")
+        .unwrap();
     re.is_match(s)
 }
 
@@ -115,7 +157,9 @@ fn check(root: &Value, s: &Value, v: &Value, at: &str, errs: &mut Vec<String>) {
     };
     for k in obj.keys() {
         if !KNOWN.contains(&k.as_str()) {
-            errs.push(here(format!("schema keyword '{k}' is not supported by the checker")));
+            errs.push(here(format!(
+                "schema keyword '{k}' is not supported by the checker"
+            )));
         }
     }
     if let Some(r) = obj.get("$ref").and_then(Value::as_str) {
@@ -142,7 +186,10 @@ fn check(root: &Value, s: &Value, v: &Value, at: &str, errs: &mut Vec<String>) {
     }
     if let Some(Value::Array(e)) = obj.get("enum") {
         if !e.contains(v) {
-            errs.push(here(format!("{v} is not one of {}", Value::Array(e.clone()))));
+            errs.push(here(format!(
+                "{v} is not one of {}",
+                Value::Array(e.clone())
+            )));
         }
     }
     if let Some(n) = v.as_f64() {
@@ -190,7 +237,9 @@ fn check(root: &Value, s: &Value, v: &Value, at: &str, errs: &mut Vec<String>) {
             }
         }
         match obj.get("format").and_then(Value::as_str) {
-            Some("date-time") if !is_date_time(t) => errs.push(here(format!("'{t}' is not a date-time"))),
+            Some("date-time") if !is_date_time(t) => {
+                errs.push(here(format!("'{t}' is not a date-time")))
+            }
             Some("uri") if !t.contains(':') => errs.push(here(format!("'{t}' is not a URI"))),
             Some("date") if !Regex::new(r"^\d{4}-\d{2}-\d{2}$").unwrap().is_match(t) => {
                 errs.push(here(format!("'{t}' is not a date")))
@@ -344,7 +393,8 @@ mod tests {
         ] {
             validate(doc, &ex(name)).unwrap_or_else(|e| panic!("{name}: {e:#?}"));
         }
-        let rows: Vec<Value> = serde_json::from_str(include_str!("../contract/examples/elements.rows.json")).unwrap();
+        let rows: Vec<Value> =
+            serde_json::from_str(include_str!("../contract/examples/elements.rows.json")).unwrap();
         assert!(!rows.is_empty());
         for r in &rows {
             validate(Doc::ElementRow, r).unwrap_or_else(|e| panic!("{e:#?}"));
@@ -365,7 +415,10 @@ mod tests {
         assert!(e.contains("/created_at"), "{e}");
         let mut m = ex("manifest");
         m.as_object_mut().unwrap().remove("counts");
-        assert!(validate(Doc::Revision, &m).unwrap_err().join(" ").contains("missing 'counts'"));
+        assert!(validate(Doc::Revision, &m)
+            .unwrap_err()
+            .join(" ")
+            .contains("missing 'counts'"));
     }
 
     #[test]
@@ -377,7 +430,10 @@ mod tests {
         assert!(e.contains("at least 1"), "{e}");
         let mut m = ex("manifest");
         m["source"] = json!({"kind": "generated"});
-        assert!(validate(Doc::Revision, &m).is_err(), "generated needs brief_sha256 and generator");
+        assert!(
+            validate(Doc::Revision, &m).is_err(),
+            "generated needs brief_sha256 and generator"
+        );
     }
 
     #[test]

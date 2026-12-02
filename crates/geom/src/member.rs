@@ -431,7 +431,9 @@ pub fn catalog() -> Vec<(&'static str, Shape)> {
     ];
     v.extend(inch_sections());
     let have: std::collections::HashSet<&str> = v.iter().map(|c| c.0).collect();
-    let rolled = crate::steel::rolled::table().iter().filter(|r| !have.contains(r.name.as_str()));
+    let rolled = crate::steel::rolled::table()
+        .iter()
+        .filter(|r| !have.contains(r.name.as_str()));
     let rolled: Vec<_> = rolled.map(|r| (r.name.as_str(), r.shape.clone())).collect();
     v.extend(rolled);
     v

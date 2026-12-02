@@ -28,9 +28,17 @@ fn a_40_storey_office_gets_its_fire_strategy_from_the_rules() {
     // sprinklers without being asked: the building is above fire.sprinkler_height
     assert!(p.fire.heads >= 400, "sprinkler heads: {}", p.fire.heads);
     // stair enclosures carry a fire rating
-    assert!(p.storeys.iter().all(|st| st.layout.walls.iter().any(|w| w.fire.is_some())), "a storey without a rated wall");
+    assert!(
+        p.storeys
+            .iter()
+            .all(|st| st.layout.walls.iter().any(|w| w.fire.is_some())),
+        "a storey without a rated wall"
+    );
     // the facade is a curtain wall on every storey
-    assert!(p.storeys.iter().all(|st| !st.curtains.is_empty()), "storeys without a curtain wall");
+    assert!(
+        p.storeys.iter().all(|st| !st.curtains.is_empty()),
+        "storeys without a curtain wall"
+    );
 }
 
 #[test]
@@ -51,7 +59,14 @@ fn a_narrow_40_storey_tower_still_gets_two_stairs_and_rated_floors() {
         assert_eq!(st.layout.stairs.len(), 2, "storey {k}");
     }
     // lift shaft walls carry a rating beside the stair enclosures
-    let rated = |kind: ddc_gen::FireSep| p.storeys[1].layout.walls.iter().filter(|w| w.fire.is_some_and(|f| f.sep == kind && f.minutes >= 120)).count();
+    let rated = |kind: ddc_gen::FireSep| {
+        p.storeys[1]
+            .layout
+            .walls
+            .iter()
+            .filter(|w| w.fire.is_some_and(|f| f.sep == kind && f.minutes >= 120))
+            .count()
+    };
     assert!(rated(ddc_gen::FireSep::Stair) > 0 && rated(ddc_gen::FireSep::Compartment) > 0);
     // a low building is not a high-rise
     let low = parse_spec(&json!({"typology": "office", "floors": 3})).unwrap();

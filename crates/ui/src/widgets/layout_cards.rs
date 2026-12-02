@@ -149,7 +149,11 @@ pub fn card(
     let kx = paint_keycaps(p, th, pos2(r.right() - space::SM, y), hotkey);
     let nx = r.left() + 10.0;
     let ink = th.c(if selected { "accent" } else { "text.primary" });
-    let role = if selected { Role::BodyStrong } else { Role::Body };
+    let role = if selected {
+        Role::BodyStrong
+    } else {
+        Role::Body
+    };
     let g = elide(ui, name, th.font(role), ink, (kx - space::SM - nx).max(1.0));
     p.galley(pos2(nx, y - g.size().y / 2.0), g, ink);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -167,7 +171,9 @@ pub fn grid(
     let mut out = None;
     // fewer columns where the room is short: a row of cards never widens its window
     let gap = ui.spacing().item_spacing.x;
-    let fit = ((ui.available_width() + gap) / (CARD.x + gap)).floor().max(1.0) as usize;
+    let fit = ((ui.available_width() + gap) / (CARD.x + gap))
+        .floor()
+        .max(1.0) as usize;
     let cols = cols.max(1).min(fit);
     for row in list.chunks(cols).enumerate() {
         ui.horizontal(|ui| {
@@ -251,9 +257,8 @@ pub fn title_fit(
     let group = Rect::from_min_max(pos2(bar.right() - w, bar.top()), bar.max);
     let right = centred.right().min(group.left() - gap);
     let left = (right - pref).max(lo);
-    let search = (right - left >= control::DROPDOWN_W).then(|| {
-        Rect::from_min_max(pos2(left, centred.top()), pos2(right, centred.bottom()))
-    });
+    let search = (right - left >= control::DROPDOWN_W)
+        .then(|| Rect::from_min_max(pos2(left, centred.top()), pos2(right, centred.bottom())));
     TitleFit { fit, group, search }
 }
 
@@ -339,7 +344,8 @@ fn state_fill(
     if t > 0.0 {
         p.rect_filled(r, rad, th.hover_fill().gamma_multiply(t));
     }
-    th.c("text.secondary").lerp_to_gamma(th.c("text.primary"), t)
+    th.c("text.secondary")
+        .lerp_to_gamma(th.c("text.primary"), t)
 }
 
 /// Segmented view control with icons; `labels` false draws icons only. Returns a newly
@@ -431,11 +437,7 @@ pub fn layout_button(
     let k = CARET_W / 2.0;
     let dy = if open { -k / 2.0 } else { k / 2.0 };
     ui.painter().add(egui::Shape::line(
-        vec![
-            c + vec2(-k, -dy),
-            c + vec2(0.0, dy),
-            c + vec2(k, -dy),
-        ],
+        vec![c + vec2(-k, -dy), c + vec2(0.0, dy), c + vec2(k, -dy)],
         Stroke::new(GLYPH, fg),
     ));
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -670,8 +672,20 @@ fn row(
     }
     let tx = tr.right() + space::MD;
     let tw = (kx - space::SM - tx).max(1.0);
-    let name = elide(ui, c.name, th.font(Role::BodyStrong), th.c("text.primary"), tw);
-    let purpose = elide(ui, c.purpose, th.font(Role::Body), th.c("text.secondary"), tw);
+    let name = elide(
+        ui,
+        c.name,
+        th.font(Role::BodyStrong),
+        th.c("text.primary"),
+        tw,
+    );
+    let purpose = elide(
+        ui,
+        c.purpose,
+        th.font(Role::Body),
+        th.c("text.secondary"),
+        tw,
+    );
     let total = name.size().y + space::XXS + purpose.size().y;
     let y0 = r.center().y - total / 2.0;
     let p = ui.painter();
@@ -754,8 +768,7 @@ pub fn popover(
                         }
                     }
                     ui.add_space(space::XS);
-                    let (sr, _) =
-                        ui.allocate_exact_size(vec2(w, stroke::HAIRLINE), Sense::hover());
+                    let (sr, _) = ui.allocate_exact_size(vec2(w, stroke::HAIRLINE), Sense::hover());
                     let line = Stroke::new(stroke::HAIRLINE, th.c("border.subtle"));
                     ui.painter().hline(sr.x_range(), sr.center().y, line);
                     ui.add_space(space::XS);
@@ -776,7 +789,10 @@ pub fn popover(
                         th.font(Role::Body),
                         fg,
                     );
-                    if fresp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    if fresp
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .clicked()
+                    {
                         out = Some(PopOut::Settings);
                     }
                 });
@@ -784,8 +800,7 @@ pub fn popover(
     let rect = area.response.rect;
     let outside = ctx.input(|i| {
         i.pointer.any_pressed()
-            && i
-                .pointer
+            && i.pointer
                 .interact_pos()
                 .is_some_and(|p| !rect.contains(p) && !anchor.contains(p))
     });
@@ -941,8 +956,12 @@ mod tests {
                 egui::CentralPanel::default().show(c, |ui| {
                     for lang in [Lang::En, Lang::Ru] {
                         let cat = Catalog::new(lang);
-                        let l = ["workspace.view.plan", "workspace.view.3d", "workspace.view.split"]
-                            .map(|k| cat.t(k));
+                        let l = [
+                            "workspace.view.plan",
+                            "workspace.view.3d",
+                            "workspace.view.split",
+                        ]
+                        .map(|k| cat.t(k));
                         let ws = group_widths(ui, &th, &segs(&l));
                         assert!(ws[0] > ws[1] && ws[1] >= ws[2], "{ws:?}");
                         for w in [1024.0_f32, 1280.0, 1920.0, 2560.0] {

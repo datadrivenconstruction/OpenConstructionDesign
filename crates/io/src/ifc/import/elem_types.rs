@@ -36,7 +36,12 @@ fn named(f: &StepFile, t: u32, class: &str) -> Option<String> {
 }
 
 /// Name of the wall or slab type object of product `occ` (`class` is IFCWALLTYPE or IFCSLABTYPE).
-pub(super) fn type_name(f: &StepFile, typed: &HashMap<u32, u32>, occ: u32, class: &str) -> Option<String> {
+pub(super) fn type_name(
+    f: &StepFile,
+    typed: &HashMap<u32, u32>,
+    occ: u32,
+    class: &str,
+) -> Option<String> {
     named(f, *typed.get(&occ)?, class)
 }
 
@@ -44,9 +49,16 @@ pub(super) fn type_name(f: &StepFile, typed: &HashMap<u32, u32>, occ: u32, class
 pub(super) fn collect(f: &StepFile, typed: &HashMap<u32, u32>, elems: &[PElem]) -> Vec<PElemType> {
     let mut by_guid: HashMap<String, (&'static str, String)> = HashMap::new();
     for (&occ, &t) in typed {
-        let Some(kind) = f.type_of(t).and_then(kind_of) else { continue };
-        let Some(name) = named(f, t, f.type_of(t).unwrap_or_default()) else { continue };
-        let Some(guid) = f.get(occ).and_then(|e| Rd::arg(e, 0).as_str().map(str::to_string)) else {
+        let Some(kind) = f.type_of(t).and_then(kind_of) else {
+            continue;
+        };
+        let Some(name) = named(f, t, f.type_of(t).unwrap_or_default()) else {
+            continue;
+        };
+        let Some(guid) = f
+            .get(occ)
+            .and_then(|e| Rd::arg(e, 0).as_str().map(str::to_string))
+        else {
             continue;
         };
         by_guid.insert(guid, (kind, name));
@@ -56,7 +68,11 @@ pub(super) fn collect(f: &StepFile, typed: &HashMap<u32, u32>, elems: &[PElem]) 
         .filter(|e| !e.guid.is_empty())
         .filter_map(|e| {
             let (kind, name) = by_guid.get(&e.guid)?;
-            (*kind == e.kind).then(|| PElemType { kind: e.kind, index: e.index, name: name.clone() })
+            (*kind == e.kind).then(|| PElemType {
+                kind: e.kind,
+                index: e.index,
+                name: name.clone(),
+            })
         })
         .collect()
 }

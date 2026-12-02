@@ -292,14 +292,17 @@ fn font_bypasses(code: &str) -> usize {
         "type_size::",
         "family(W_",
     ];
-    RAW.iter().map(|p| code.matches(p).count()).sum::<usize>()
-        + literal_calls(code, "", ".size(")
+    RAW.iter().map(|p| code.matches(p).count()).sum::<usize>() + literal_calls(code, "", ".size(")
 }
 
 #[test]
 fn shell_text_uses_type_roles_only() {
     let sources = shell_sources();
-    assert!(sources.len() > 40, "shell file list is too short: {}", sources.len());
+    assert!(
+        sources.len() > 40,
+        "shell file list is too short: {}",
+        sources.len()
+    );
     let mut hits = Vec::new();
     for (name, src) in &sources {
         for (no, code) in production(src) {
@@ -309,8 +312,14 @@ fn shell_text_uses_type_roles_only() {
         }
     }
     let msg = hits.join("\n");
-    assert!(hits.is_empty(), "use a type role (docs/design/TYPOGRAPHY.md):\n{msg}");
-    assert_eq!(font_bypasses("FontId::new(type_size::CAPTION, family(W_MEDIUM))"), 3);
+    assert!(
+        hits.is_empty(),
+        "use a type role (docs/design/TYPOGRAPHY.md):\n{msg}"
+    );
+    assert_eq!(
+        font_bypasses("FontId::new(type_size::CAPTION, family(W_MEDIUM))"),
+        3
+    );
     assert_eq!(font_bypasses("th.font(Role::RibbonLabel)"), 0);
     assert_eq!(font_bypasses("text.size(12.0)"), 1);
 }
@@ -649,7 +658,11 @@ fn locale_keys(dir: &Path) -> BTreeMap<String, Vec<String>> {
         if p.extension().is_none_or(|x| x != "json") {
             continue;
         }
-        let name = p.file_name().expect("file name").to_string_lossy().into_owned();
+        let name = p
+            .file_name()
+            .expect("file name")
+            .to_string_lossy()
+            .into_owned();
         let text = std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
         let value: serde_json::Value =
             serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
@@ -668,7 +681,11 @@ fn locale_diff(
     ru: &BTreeMap<String, Vec<String>>,
 ) -> Vec<String> {
     let mut diff = Vec::new();
-    for name in en.keys().chain(ru.keys()).collect::<std::collections::BTreeSet<_>>() {
+    for name in en
+        .keys()
+        .chain(ru.keys())
+        .collect::<std::collections::BTreeSet<_>>()
+    {
         match (en.get(name), ru.get(name)) {
             (Some(_), None) => diff.push(format!("{name}: only in en")),
             (None, Some(_)) => diff.push(format!("{name}: only in ru")),
@@ -692,9 +709,16 @@ fn every_locale_file_has_the_same_keys_in_en_and_ru() {
     let mut en = locale_keys(&dir.join("en"));
     // English keeps its base files at the i18n root; a locale folder holds its copies as ui.json / commands.json.
     for base in ["ui", "commands"] {
-        let text = std::fs::read_to_string(dir.join(format!("{base}.en.json"))).expect("English base file");
-        let value: serde_json::Value = serde_json::from_str(&text).expect("English base file is JSON");
-        let mut keys: Vec<String> = value.as_object().expect("JSON object").keys().cloned().collect();
+        let text = std::fs::read_to_string(dir.join(format!("{base}.en.json")))
+            .expect("English base file");
+        let value: serde_json::Value =
+            serde_json::from_str(&text).expect("English base file is JSON");
+        let mut keys: Vec<String> = value
+            .as_object()
+            .expect("JSON object")
+            .keys()
+            .cloned()
+            .collect();
         keys.sort();
         en.insert(format!("{base}.json"), keys);
     }
@@ -709,7 +733,10 @@ fn locale_and_cyrillic_checks_see_what_they_should() {
     let ru = "\u{0434}";
     assert_eq!(cyrillic_literals("let a = \"abc\";"), 0);
     assert_eq!(cyrillic_literals(&format!("let a = \"{ru}\";")), 1);
-    assert_eq!(cyrillic_literals(&format!("f(\"x\", \"{ru}\", \"{ru}{ru}\")")), 2);
+    assert_eq!(
+        cyrillic_literals(&format!("f(\"x\", \"{ru}\", \"{ru}{ru}\")")),
+        2
+    );
     assert_eq!(cyrillic_literals(&format!("f(\"a\\\"{ru}\")")), 1);
     assert_eq!(cyrillic_literals(&format!("let q = '\"'; g(\"{ru}\")")), 1);
     assert_eq!(cyrillic_literals(&format!("let c = '{ru}';")), 0);
@@ -717,8 +744,14 @@ fn locale_and_cyrillic_checks_see_what_they_should() {
     let one = BTreeMap::from([("a.json".to_string(), m(&["k1", "k2"]))]);
     assert!(locale_diff(&one, &one.clone()).is_empty());
     let fewer = BTreeMap::from([("a.json".to_string(), m(&["k1"]))]);
-    assert_eq!(locale_diff(&one, &fewer), vec!["a.json: key k2 missing in ru"]);
-    assert_eq!(locale_diff(&fewer, &one), vec!["a.json: key k2 missing in en"]);
+    assert_eq!(
+        locale_diff(&one, &fewer),
+        vec!["a.json: key k2 missing in ru"]
+    );
+    assert_eq!(
+        locale_diff(&fewer, &one),
+        vec!["a.json: key k2 missing in en"]
+    );
     let other = BTreeMap::from([("b.json".to_string(), m(&["k1"]))]);
     assert_eq!(locale_diff(&one, &other).len(), 2);
     let b = parse_counts("# n\n\ncrates/app/src/a.rs 4\n");

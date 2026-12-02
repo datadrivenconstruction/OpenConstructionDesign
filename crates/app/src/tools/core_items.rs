@@ -120,7 +120,8 @@ pub fn load_layer(
         let Ok(plan) = m.ramp_plan(id, CUT) else {
             let rings = m.ramp_axis_rings(id).unwrap_or_default();
             if let Some(c) = rings.first().and_then(|r| r.first()) {
-                l.labels.push((*c, crate::tr("core_tools.ramp.broken_mark", &[])));
+                l.labels
+                    .push((*c, crate::tr("core_tools.ramp.broken_mark", &[])));
             }
             for o in rings {
                 l.polys.push((Cls::Stair, o, true, sh));
@@ -254,9 +255,14 @@ fn ramp_levels(ui: &mut egui::Ui, cat: &Catalog, m: &Model, id: i64) -> Option<C
     let s = m.ramp(id).ok()?;
     let levels = level_names(m);
     let mut next = s.clone();
-    if let Some(Some(l)) =
-        level_dropdown(ui, &cat.t("opt.level"), ("ddc.f2.ramp_level", id), &levels, None, Some(s.level))
-    {
+    if let Some(Some(l)) = level_dropdown(
+        ui,
+        &cat.t("opt.level"),
+        ("ddc.f2.ramp_level", id),
+        &levels,
+        None,
+        Some(s.level),
+    ) {
         next.level = l;
     }
     let none = cat.t("core_tools.ramp.top_none");
@@ -336,9 +342,14 @@ fn shaft_rows(ui: &mut egui::Ui, cat: &Catalog, m: &Model, id: i64, u: Units) ->
     }
     let levels = level_names(m);
     let mut next = s.clone();
-    if let Some(Some(l)) =
-        level_dropdown(ui, &cat.t("opt.level"), ("ddc.d3x.shaft_level", id), &levels, None, Some(s.level))
-    {
+    if let Some(Some(l)) = level_dropdown(
+        ui,
+        &cat.t("opt.level"),
+        ("ddc.d3x.shaft_level", id),
+        &levels,
+        None,
+        Some(s.level),
+    ) {
         next.level = l;
     }
     if let Some(Some(l)) = level_dropdown(
@@ -360,7 +371,9 @@ fn name_row(ui: &mut egui::Ui, cat: &Catalog, kind: &str, id: i64, now: &str) ->
     let mut buf = ui
         .data(|d| d.get_temp::<String>(bid))
         .unwrap_or_else(|| now.to_string());
-    let r = ui_kit::kv_widget(ui, &cat.t("core_name.name"), |ui| ui.text_edit_singleline(&mut buf));
+    let r = ui_kit::kv_widget(ui, &cat.t("core_name.name"), |ui| {
+        ui.text_edit_singleline(&mut buf)
+    });
     if r.lost_focus() {
         ui.data_mut(|d| d.remove::<String>(bid));
         let name = buf.trim().to_string();
@@ -381,7 +394,11 @@ fn zone_rows(ui: &mut egui::Ui, cat: &Catalog, m: &Model, id: i64) -> Option<Zon
         ui.horizontal(|ui| {
             // a zone without rooms does not exist: the last room goes with the zone
             let last = z.rooms.len() <= 1;
-            let tip = cat.t(if last { "rebar_list.zone_remove_last" } else { "core_tools.zone.remove" });
+            let tip = cat.t(if last {
+                "rebar_list.zone_remove_last"
+            } else {
+                "core_tools.zone.remove"
+            });
             let remove = ddc_ui::widgets::glyph_button(ui, "delete", !last, &tip);
             if remove.clicked() {
                 let mut n = z.clone();
@@ -394,7 +411,9 @@ fn zone_rows(ui: &mut egui::Ui, cat: &Catalog, m: &Model, id: i64) -> Option<Zon
     let free = free_rooms(m);
     if !free.is_empty() {
         let th = ddc_ui::theme::of(ui.ctx());
-        let add = ddc_ui::widgets::Button::secondary(&cat.t("core_tools.zone.add")).small().show(ui, &th);
+        let add = ddc_ui::widgets::Button::secondary(&cat.t("core_tools.zone.add"))
+            .small()
+            .show(ui, &th);
         egui::Popup::menu(&add).show(|ui| {
             for (r, label) in &free {
                 let tone = ddc_ui::widgets::MenuTone::Normal;
@@ -469,8 +488,15 @@ mod ux54d_tests {
     #[test]
     fn no_raw_combo_box_left_in_the_touched_files() {
         let needle = ["egui::Combo", "Box"].concat();
-        for (name, s) in [("core_items", THIS), ("mep_color", MEP_COLOR), ("edit", DWG_EDIT)] {
-            assert!(!code(s).contains(&needle), "{name} still has a raw combo box");
+        for (name, s) in [
+            ("core_items", THIS),
+            ("mep_color", MEP_COLOR),
+            ("edit", DWG_EDIT),
+        ] {
+            assert!(
+                !code(s).contains(&needle),
+                "{name} still has a raw combo box"
+            );
         }
         assert!(!code(DWG_EDIT).contains("ui.button("));
     }
@@ -494,7 +520,10 @@ mod ux54d_tests {
                         crate::drawing::edit::layer_dropdown(ui, "t3", &names, "B", Some(&head)),
                         None
                     );
-                    assert_eq!(crate::drawing::edit::layer_dropdown(ui, "t4", &names, "A", None), None);
+                    assert_eq!(
+                        crate::drawing::edit::layer_dropdown(ui, "t4", &names, "A", None),
+                        None
+                    );
                     *seen += 1;
                 });
             });

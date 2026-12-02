@@ -185,7 +185,11 @@ pub fn shaft_kw(q: f64, dp: f64, eff: f64) -> f64 {
 
 /// The smallest standard motor of at least `kw`; the largest rating when none is.
 pub fn motor_kw(kw: f64) -> f64 {
-    MOTOR_KW.iter().copied().find(|m| *m + 1e-9 >= kw).unwrap_or(MOTOR_KW[MOTOR_KW.len() - 1])
+    MOTOR_KW
+        .iter()
+        .copied()
+        .find(|m| *m + 1e-9 >= kw)
+        .unwrap_or(MOTOR_KW[MOTOR_KW.len() - 1])
 }
 
 #[cfg(test)]
@@ -216,7 +220,11 @@ mod tests {
         assert!(close(s, 1.55 * 0.3 - 0.09, 1e-9));
         // 15 degree half-angle, area ratio 1/2: phi = 3.2 * tan(15)^1.25 = 0.6168, x 0.25
         assert!(close(expansion_zeta(0.5, 1.0, 15.0), 0.6168 * 0.25, 2e-3));
-        assert!(close(contraction_zeta(1.0, 0.5, 15.0), 0.1 * 0.5 * 0.5f64.powf(0.75), 1e-9));
+        assert!(close(
+            contraction_zeta(1.0, 0.5, 15.0),
+            0.1 * 0.5 * 0.5f64.powf(0.75),
+            1e-9
+        ));
         assert_eq!(contraction_zeta(0.5, 1.0, 15.0), 0.0);
     }
 

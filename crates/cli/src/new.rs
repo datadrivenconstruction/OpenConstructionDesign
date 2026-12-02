@@ -28,18 +28,31 @@ pub fn seed(m: &mut Model, levels: u32) -> Result<i64, String> {
     let e = |e: ddc_model::Error| e.to_string();
     let mut first = None;
     for i in 0..levels.max(1) {
-        let id = m.add_level(&format!("Level {}", i + 1), f64::from(i) * STOREY).map_err(e)?;
+        let id = m
+            .add_level(&format!("Level {}", i + 1), f64::from(i) * STOREY)
+            .map_err(e)?;
         first.get_or_insert(id);
     }
     let types: [(&str, &[(&str, f64)]); 3] = [
         ("Partition 100", &[("gypsum", 0.1)]),
         ("Masonry 200", &[("masonry", 0.2)]),
-        ("Exterior 380", &[("plaster", 0.02), ("masonry", 0.25), ("insulation", 0.1), ("render", 0.01)]),
+        (
+            "Exterior 380",
+            &[
+                ("plaster", 0.02),
+                ("masonry", 0.25),
+                ("insulation", 0.1),
+                ("render", 0.01),
+            ],
+        ),
     ];
     for (name, layers) in types {
         let specs: Vec<LayerSpec> = layers
             .iter()
-            .map(|(material, thickness)| LayerSpec { material: (*material).into(), thickness: *thickness })
+            .map(|(material, thickness)| LayerSpec {
+                material: (*material).into(),
+                thickness: *thickness,
+            })
             .collect();
         m.add_wall_type(name, &specs).map_err(e)?;
     }
@@ -55,7 +68,10 @@ pub fn fresh(levels: u32) -> Result<Model, String> {
 
 fn write(a: &NewArgs) -> Result<(Option<String>, Vec<String>), String> {
     if a.out.exists() && !a.force {
-        return Err(format!("{} exists; choose a new name or add --force", a.out.display()));
+        return Err(format!(
+            "{} exists; choose a new name or add --force",
+            a.out.display()
+        ));
     }
     let mut m = fresh(a.levels)?;
     let w = crate::run::save(&mut m, &a.out, a.force)?;
@@ -77,7 +93,13 @@ pub fn run(a: &NewArgs, json_out: bool, quiet: bool) -> (String, i32) {
     }
     match &step.error {
         Some(e) => (format!("error: new failed: {e}\n"), code),
-        None => (format!("ok: empty project with {} levels, saved {}\n", a.levels, a.out.display()), code),
+        None => (
+            format!(
+                "ok: empty project with {} levels, saved {}\n",
+                a.levels,
+                a.out.display()
+            ),
+            code,
+        ),
     }
 }
-

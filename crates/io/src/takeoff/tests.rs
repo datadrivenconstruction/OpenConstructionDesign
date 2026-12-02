@@ -149,10 +149,22 @@ fn the_cost_map_picks_the_code_in_the_name_before_common_words() {
 
 #[test]
 fn the_unit_of_the_item_picks_the_quantity() {
-    assert_eq!(quantity_for_unit("m2", Some(1.0), Some(2.0), Some(3.0), Some(4.0), Some(5.0)), Some(1.0));
-    assert_eq!(quantity_for_unit("m3", Some(1.0), Some(2.0), None, None, None), Some(2.0));
-    assert_eq!(quantity_for_unit("kg", Some(1.0), Some(2.0), None, None, None), None);
-    assert!(CostTable::parse("{\"version\":1,\"items\":[{\"code\":\"x\",\"name\":\"n\",\"unit\":\"ft\"}]}").is_err());
+    assert_eq!(
+        quantity_for_unit("m2", Some(1.0), Some(2.0), Some(3.0), Some(4.0), Some(5.0)),
+        Some(1.0)
+    );
+    assert_eq!(
+        quantity_for_unit("m3", Some(1.0), Some(2.0), None, None, None),
+        Some(2.0)
+    );
+    assert_eq!(
+        quantity_for_unit("kg", Some(1.0), Some(2.0), None, None, None),
+        None
+    );
+    assert!(CostTable::parse(
+        "{\"version\":1,\"items\":[{\"code\":\"x\",\"name\":\"n\",\"unit\":\"ft\"}]}"
+    )
+    .is_err());
 }
 
 #[cfg(feature = "link")]
@@ -162,7 +174,10 @@ fn layers_and_elements_carry_the_suggested_item_and_its_quantity() {
     let l = collect_layers(&mut m).unwrap();
     let plaster = &l[0].1;
     let c = plaster.cost.as_ref().unwrap();
-    assert_eq!((c.code.as_str(), c.unit.as_str(), c.by.as_str()), ("09.24.10", "m2", "words"));
+    assert_eq!(
+        (c.code.as_str(), c.unit.as_str(), c.by.as_str()),
+        ("09.24.10", "m2", "words")
+    );
     assert!(near(c.qty.unwrap(), 15.0));
     let brick = l[1].1.cost.as_ref().unwrap();
     assert_eq!(brick.unit, "m3");
@@ -181,19 +196,51 @@ fn layers_and_elements_carry_the_suggested_item_and_its_quantity() {
 fn rates_give_an_offline_estimate_and_name_what_is_unpriced() {
     use ddc_model::MaterialRate;
     let mut m = wall_model(true);
-    m.set_material_rate("brick", Some(&MaterialRate { value: 200.0, unit: "m3".into() })).unwrap();
-    m.set_material_rate("plaster", Some(&MaterialRate { value: 12.0, unit: "m2".into() })).unwrap();
+    m.set_material_rate(
+        "brick",
+        Some(&MaterialRate {
+            value: 200.0,
+            unit: "m3".into(),
+        }),
+    )
+    .unwrap();
+    m.set_material_rate(
+        "plaster",
+        Some(&MaterialRate {
+            value: 12.0,
+            unit: "m2".into(),
+        }),
+    )
+    .unwrap();
     // a rate per piece cannot price a layer: the material is listed, not silently zero
-    m.set_material_rate("insulation", Some(&MaterialRate { value: 5.0, unit: "pcs".into() })).unwrap();
-    let layers: Vec<LayerRow> = collect_layers_ro(&m).unwrap().into_iter().map(|x| x.1).collect();
+    m.set_material_rate(
+        "insulation",
+        Some(&MaterialRate {
+            value: 5.0,
+            unit: "pcs".into(),
+        }),
+    )
+    .unwrap();
+    let layers: Vec<LayerRow> = collect_layers_ro(&m)
+        .unwrap()
+        .into_iter()
+        .map(|x| x.1)
+        .collect();
     let e = estimate(&m, &layers).unwrap();
     assert_eq!(e.lines.len(), 2);
     let net = 15.0 - 0.9 * 2.1;
     assert!(near(e.lines[0].cost, net * 12.0), "{:?}", e.lines[0]);
-    assert!(near(e.lines[1].cost, layers[1].volume_m3 * 200.0), "{:?}", e.lines[1]);
+    assert!(
+        near(e.lines[1].cost, layers[1].volume_m3 * 200.0),
+        "{:?}",
+        e.lines[1]
+    );
     assert!(near(e.total, e.lines[0].cost + e.lines[1].cost));
     assert_eq!(e.unpriced, ["insulation"]);
-    assert!(near(e.by_storey_material()[&("EG".to_string(), "brick".to_string())], e.lines[1].cost));
+    assert!(near(
+        e.by_storey_material()[&("EG".to_string(), "brick".to_string())],
+        e.lines[1].cost
+    ));
 }
 
 #[test]
@@ -201,7 +248,14 @@ fn the_estimate_workbook_has_three_sheets_with_numbers_as_numbers() {
     use calamine::{open_workbook, Data, Reader, Xlsx};
     use ddc_model::MaterialRate;
     let mut m = wall_model(true);
-    m.set_material_rate("brick", Some(&MaterialRate { value: 200.0, unit: "m3".into() })).unwrap();
+    m.set_material_rate(
+        "brick",
+        Some(&MaterialRate {
+            value: 200.0,
+            unit: "m3".into(),
+        }),
+    )
+    .unwrap();
     let dir = std::env::temp_dir().join(format!("ddc-est-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join("estimate.xlsx");
@@ -211,13 +265,26 @@ fn the_estimate_workbook_has_three_sheets_with_numbers_as_numbers() {
     let layers = wb.worksheet_range("Layers").unwrap();
     assert_eq!(layers.height(), 4, "header and three layers");
     let area = layers.get((1, 8)).unwrap();
-    assert!(matches!(area, Data::Float(x) if near(*x, 15.0 - 0.9 * 2.1)), "{area:?}");
+    assert!(
+        matches!(area, Data::Float(x) if near(*x, 15.0 - 0.9 * 2.1)),
+        "{area:?}"
+    );
     let cost = layers.get((2, 17)).unwrap();
-    assert!(matches!(cost, Data::Float(x) if near(*x, est.total)), "{cost:?}");
+    assert!(
+        matches!(cost, Data::Float(x) if near(*x, est.total)),
+        "{cost:?}"
+    );
     let q = wb.worksheet_range("Quantities").unwrap();
-    assert!(matches!(q.get((1, 2)), Some(Data::Float(_))), "{:?}", q.get((1, 2)));
+    assert!(
+        matches!(q.get((1, 2)), Some(Data::Float(_))),
+        "{:?}",
+        q.get((1, 2))
+    );
     let s = wb.worksheet_range("Summary").unwrap();
-    assert_eq!(s.get((4, 0)).map(|d| d.to_string()).as_deref(), Some("Total cost"));
+    assert_eq!(
+        s.get((4, 0)).map(|d| d.to_string()).as_deref(),
+        Some("Total cost")
+    );
     assert!(matches!(s.get((4, 1)), Some(Data::Float(x)) if near(*x, est.total)));
     let _ = std::fs::remove_dir_all(&dir);
 }

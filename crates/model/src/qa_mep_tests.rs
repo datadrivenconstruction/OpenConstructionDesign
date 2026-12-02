@@ -37,7 +37,10 @@ fn run_sizes_and_checks() {
     assert_eq!((w(&f.m, a), w(&f.m, b), w(&f.m, c)), (0.25, 0.25, 0.3));
     f.m.undo().unwrap();
     assert_eq!(w(&f.m, a), 0.2);
-    assert!(f.m.set_mep_sizes(sys, &[rs(0.99, 0.25)]).is_err(), "no runs of this size");
+    assert!(
+        f.m.set_mep_sizes(sys, &[rs(0.99, 0.25)]).is_err(),
+        "no runs of this size"
+    );
     assert!(f.m.set_mep_sizes(sys, &[rs(0.2, 0.0)]).is_err());
     assert!(f.m.set_mep_sizes(sys, &[rs(0.2, f64::NAN)]).is_err());
     assert!(f.m.set_mep_sizes(sys, &[]).is_err());
@@ -65,13 +68,22 @@ fn clash_inputs_bounds_and_clear() {
     let inp = f.m.clash_input(&p).unwrap();
     assert!(inp.len() >= 1);
     assert!(!inp.is_empty());
-    let none = ClashParams { a: ClashSide::cats(&["pipe"]), ..p.clone() };
+    let none = ClashParams {
+        a: ClashSide::cats(&["pipe"]),
+        ..p.clone()
+    };
     let e = f.m.clash_input(&none).unwrap();
     assert_eq!(e.len(), 0);
     assert!(e.is_empty());
-    let neg = ClashParams { tolerance: -1.0, ..p.clone() };
+    let neg = ClashParams {
+        tolerance: -1.0,
+        ..p.clone()
+    };
     assert!(f.m.clash_input(&neg).is_err());
-    let nan = ClashParams { tolerance: f64::NAN, ..p.clone() };
+    let nan = ClashParams {
+        tolerance: f64::NAN,
+        ..p.clone()
+    };
     assert!(f.m.clash_input(&nan).is_err());
     let cl = ClashParams {
         a: ClashSide::cats(&["wall"]),
@@ -81,7 +93,9 @@ fn clash_inputs_bounds_and_clear() {
     };
     assert!(f.m.clash_input(&cl).is_err(), "clearance needs a MEP set");
     // bounds
-    let bb = f.m.clash_element_bounds(&[("duct".to_string(), a), ("duct".to_string(), 9999)]).unwrap();
+    let bb =
+        f.m.clash_element_bounds(&[("duct".to_string(), a), ("duct".to_string(), 9999)])
+            .unwrap();
     assert_eq!(bb.len(), 2);
     assert!(bb[0].is_some());
     assert!(bb[1].is_none());
@@ -98,8 +112,19 @@ fn run_min_leg_and_route_end() {
     assert_eq!(RunSpec::min_leg(&r), 2.5 * 0.4);
     r.bend = Some(0.0);
     assert_eq!(RunSpec::min_leg(&r), 0.0);
-    let hit = MepHit::RunEnd { run: 7, at: (1.0, 2.0, 3.0), system: 1, end: 0 };
-    assert_eq!(MepHit::route_end(&hit), RouteEnd::Run { run: 7, at: (1.0, 2.0, 3.0) });
+    let hit = MepHit::RunEnd {
+        run: 7,
+        at: (1.0, 2.0, 3.0),
+        system: 1,
+        end: 0,
+    };
+    assert_eq!(
+        MepHit::route_end(&hit),
+        RouteEnd::Run {
+            run: 7,
+            at: (1.0, 2.0, 3.0)
+        }
+    );
     let port = crate::WorldPort {
         comp: 4,
         name: "out".into(),
@@ -111,6 +136,9 @@ fn run_min_leg_and_route_end() {
     };
     assert_eq!(
         MepHit::route_end(&MepHit::Port(port)),
-        RouteEnd::Port { comp: 4, connector: "out".into() }
+        RouteEnd::Port {
+            comp: 4,
+            connector: "out".into()
+        }
     );
 }

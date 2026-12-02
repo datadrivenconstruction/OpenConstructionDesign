@@ -23,7 +23,10 @@ fn the_builtin_set_is_well_formed() {
         }
         assert_eq!(d.title_key(), format!("gen.rule.{}.title", d.id));
     }
-    for g in ["grid", "depth", "corridor", "core", "egress", "massing", "facade", "site", "mep", "light", "access", "fire"] {
+    for g in [
+        "grid", "depth", "corridor", "core", "egress", "massing", "facade", "site", "mep", "light",
+        "access", "fire",
+    ] {
         assert!(rules::groups().contains(&g), "group {g}");
     }
 }
@@ -32,7 +35,10 @@ fn the_builtin_set_is_well_formed() {
 fn brief_fields_read_their_rules() {
     assert_eq!(limits::FLOOR_HEIGHT.path, "floor_height");
     assert_eq!(limits::FLOOR_HEIGHT.rule, "massing.floor_height");
-    assert_eq!((limits::FLOOR_HEIGHT.min, limits::FLOOR_HEIGHT.max), (2.7, 6.0));
+    assert_eq!(
+        (limits::FLOOR_HEIGHT.min, limits::FLOOR_HEIGHT.max),
+        (2.7, 6.0)
+    );
     assert_eq!(limits::GRID.default, Some(7.2));
     assert_eq!(limits::max_basements(), 3);
     assert_eq!(limits::max_trees(), 40);
@@ -74,9 +80,15 @@ fn values_outside_the_range_are_refused() {
     assert!(rs.set(Layer::Project, "basement.count", 1.5).is_err());
     assert!(rs.set(Layer::Project, "no.such", 1.0).is_err());
     assert!(rs.set(Layer::Project, "corridor.width", f64::NAN).is_err());
-    assert!(rs.set_goal(Layer::Project, "corridor.width", Some(-1.0), None).is_err());
-    rs.set_goal(Layer::Project, "corridor.width", Some(5.0), Some(true)).unwrap();
-    assert_eq!((rs.weight("corridor.width"), rs.hard("corridor.width")), (5.0, true));
+    assert!(rs
+        .set_goal(Layer::Project, "corridor.width", Some(-1.0), None)
+        .is_err());
+    rs.set_goal(Layer::Project, "corridor.width", Some(5.0), Some(true))
+        .unwrap();
+    assert_eq!(
+        (rs.weight("corridor.width"), rs.hard("corridor.width")),
+        (5.0, true)
+    );
 }
 
 #[test]
@@ -93,7 +105,8 @@ fn a_patch_applies_whole_or_not_at_all() {
     let back = RuleSet::from_json(&rs.to_json()).unwrap();
     assert_eq!(back, rs);
     assert_eq!(rs.to_json()["schema"], "gen_rules.v1");
-    rs.apply_patch(Layer::Brief, &json!({"room.door": null})).unwrap();
+    rs.apply_patch(Layer::Brief, &json!({"room.door": null}))
+        .unwrap();
     assert_eq!(rs.source("room.door"), Some(Layer::Builtin));
     assert!(RuleSet::from_json(&json!({"builtin": {}})).is_err());
 }
@@ -117,7 +130,10 @@ fn the_brief_sets_rules_and_their_brief_fields() {
         "rules": {"corridor.width": 2.0, "facade.glazing_share": 0.25}}))
     .unwrap();
     assert_eq!(s.corridor, 2.0);
-    assert_eq!(s.rules.resolve("facade.glazing_share"), Some((0.25, Layer::Brief)));
+    assert_eq!(
+        s.rules.resolve("facade.glazing_share"),
+        Some((0.25, Layer::Brief))
+    );
     let e = parse_spec(&json!({"typology": "office", "floors": 3, "rules": {"room.door": 5}}))
         .unwrap_err();
     assert_eq!(e.0[0].path, "rules.room.door");
@@ -146,7 +162,9 @@ fn a_changed_rule_changes_the_building() {
 
 /// Numbers that are not decisions: counts, halves, unit conversion, rounding to 10 mm,
 /// three-digit room numbers and a float tolerance.
-const STRUCTURAL: [&str; 11] = ["0", "1", "2", "3", "4", "0.0", "1.0", "2.0", "0.5", "1e-9", "1000.0"];
+const STRUCTURAL: [&str; 11] = [
+    "0", "1", "2", "3", "4", "0.0", "1.0", "2.0", "0.5", "1e-9", "1000.0",
+];
 /// Per file: tolerances, array lengths and indices, unit conversion, formula constants and the
 /// named physical constants of the services.
 const EXCEPTIONS: &[(&str, &str, &str)] = &[
@@ -306,7 +324,8 @@ fn literals(src: &str) -> Vec<(usize, String)> {
                         i += 1;
                     }
                 }
-                if i + 1 < b.len() && b[i] == 'e' && (b[i + 1] == '-' || b[i + 1].is_ascii_digit()) {
+                if i + 1 < b.len() && b[i] == 'e' && (b[i + 1] == '-' || b[i + 1].is_ascii_digit())
+                {
                     t.push('e');
                     i += 1;
                     while i < b.len() && (b[i] == '-' || b[i].is_ascii_digit()) {
@@ -340,16 +359,40 @@ const SOURCES: [(&str, &str); 25] = [
     ("elec.rs", include_str!("../../src/project/elec.rs")),
     ("circuits.rs", include_str!("../../src/project/circuits.rs")),
     ("hvac.rs", include_str!("../../src/project/hvac.rs")),
-    ("sprinkler.rs", include_str!("../../src/project/sprinkler.rs")),
+    (
+        "sprinkler.rs",
+        include_str!("../../src/project/sprinkler.rs"),
+    ),
     ("mech/geo.rs", include_str!("../../src/project/mech/geo.rs")),
-    ("mech/loads.rs", include_str!("../../src/project/mech/loads.rs")),
-    ("mech/select.rs", include_str!("../../src/project/mech/select.rs")),
-    ("mech/equip.rs", include_str!("../../src/project/mech/equip.rs")),
-    ("mech/ducts.rs", include_str!("../../src/project/mech/ducts.rs")),
-    ("mech/pipes.rs", include_str!("../../src/project/mech/pipes.rs")),
+    (
+        "mech/loads.rs",
+        include_str!("../../src/project/mech/loads.rs"),
+    ),
+    (
+        "mech/select.rs",
+        include_str!("../../src/project/mech/select.rs"),
+    ),
+    (
+        "mech/equip.rs",
+        include_str!("../../src/project/mech/equip.rs"),
+    ),
+    (
+        "mech/ducts.rs",
+        include_str!("../../src/project/mech/ducts.rs"),
+    ),
+    (
+        "mech/pipes.rs",
+        include_str!("../../src/project/mech/pipes.rs"),
+    ),
     ("mech/mod.rs", include_str!("../../src/project/mech/mod.rs")),
-    ("standpipe.rs", include_str!("../../src/project/standpipe.rs")),
-    ("fire_check.rs", include_str!("../../src/project/fire_check.rs")),
+    (
+        "standpipe.rs",
+        include_str!("../../src/project/standpipe.rs"),
+    ),
+    (
+        "fire_check.rs",
+        include_str!("../../src/project/fire_check.rs"),
+    ),
     ("lift.rs", include_str!("../../src/project/lift.rs")),
     ("assembly.rs", include_str!("../../src/project/assembly.rs")),
 ];
@@ -366,7 +409,10 @@ fn service_rules_default_to_the_numbers_they_replaced() {
         assert_eq!(d.group, "services", "{id}");
         assert_eq!(rule(id), *x, "{id}");
     }
-    assert_eq!(defs().iter().filter(|d| d.group == "services").count(), was.len());
+    assert_eq!(
+        defs().iter().filter(|d| d.group == "services").count(),
+        was.len()
+    );
 }
 
 #[test]
@@ -382,7 +428,10 @@ fn the_builder_holds_no_number_outside_the_rules() {
         }
     }
     assert!(stray.is_empty(), "numbers without a rule: {stray:?}");
-    assert_eq!(literals("let x = a.0 + 2.5 * y1; // 7.0\n"), vec![(1, "2.5".to_string())]);
+    assert_eq!(
+        literals("let x = a.0 + 2.5 * y1; // 7.0\n"),
+        vec![(1, "2.5".to_string())]
+    );
 }
 
 #[test]
@@ -395,7 +444,10 @@ fn every_rule_the_builder_reads_exists_with_a_default() {
             for part in src.split(pat).skip(1) {
                 let id = part.split('"').next().unwrap_or("");
                 let d = rules::def(id).unwrap_or_else(|| panic!("rule {id} is not in rules.json"));
-                assert!(d.default.is_some(), "rule {id} is read by the builder but has no default");
+                assert!(
+                    d.default.is_some(),
+                    "rule {id} is read by the builder but has no default"
+                );
                 seen += 1;
             }
         }

@@ -13,7 +13,14 @@ fn setup() -> (Model, i64, i64) {
     let mut m = Model::open(":memory:").unwrap();
     let l0 = m.add_level("L0", 0.0).unwrap();
     let t = m
-        .add_member_type("CHS 88.9x5", &Shape::Pipe { d: 0.0889, t: 0.005 }, "S355")
+        .add_member_type(
+            "CHS 88.9x5",
+            &Shape::Pipe {
+                d: 0.0889,
+                t: 0.005,
+            },
+            "S355",
+        )
         .unwrap();
     (m, l0, t)
 }
@@ -64,7 +71,13 @@ fn chord(m: &Model, id: i64, a: u32, b: u32) -> f64 {
 fn diagrid_dome_has_rolled_members_between_ball_nodes() {
     let (mut m, l0, t) = setup();
     let id = m
-        .add_gridshell(&spec(l0, t, GridKind::Diagrid, dome(), GridPattern::Diagrid))
+        .add_gridshell(&spec(
+            l0,
+            t,
+            GridKind::Diagrid,
+            dome(),
+            GridPattern::Diagrid,
+        ))
         .unwrap();
     let nodes = m.gridshell_nodes(id).unwrap();
     let bars = m.gridshell_bars(id).unwrap();
@@ -73,7 +86,10 @@ fn diagrid_dome_has_rolled_members_between_ball_nodes() {
     assert_eq!(bars.len(), 16 * 4 + 2 * 8);
     for n in &nodes {
         assert!(((n.p.len()) - 15.0).abs() < 1e-9, "node off the sphere");
-        assert!((n.n - n.p * (1.0 / 15.0)).len() < 1e-12, "normal not radial");
+        assert!(
+            (n.n - n.p * (1.0 / 15.0)).len() < 1e-12,
+            "normal not radial"
+        );
     }
     assert_eq!(nodes.iter().filter(|n| n.fixed).count(), 8);
     let parts = m.struct_parts("gridshell", id).unwrap();
@@ -84,7 +100,10 @@ fn diagrid_dome_has_rolled_members_between_ball_nodes() {
             let (a, b, _, _) = bars[k];
             let c = chord(&m, id, a, b);
             // the ball nodes set both ends back, never by more than the member is long
-            assert!(*len < c - 1e-3 && *len > 0.8 * c, "member {k}: {len} of {c}");
+            assert!(
+                *len < c - 1e-3 && *len > 0.8 * c,
+                "member {k}: {len} of {c}"
+            );
             assert!(role == "member" || role == "edge", "{role}");
             members += 1;
         } else {
@@ -131,7 +150,8 @@ fn moving_one_node_moves_only_its_members_in_one_undo() {
         .map(|(k, _)| k)
         .collect();
     assert_eq!(incident.len(), 4);
-    m.move_gridshell_node(id, i, v3(6.0, 4.0, 0.6), false).unwrap();
+    m.move_gridshell_node(id, i, v3(6.0, 4.0, 0.6), false)
+        .unwrap();
     assert_eq!(m.gridshell_nodes(id).unwrap()[i].p, v3(6.0, 4.0, 0.6));
     let after = bodies(&m, id);
     for k in 0..bars.len() {
@@ -145,17 +165,30 @@ fn moving_one_node_moves_only_its_members_in_one_undo() {
             (b.0 as usize == i && b.1 as usize == j) || (b.1 as usize == i && b.0 as usize == j)
         });
         if j != i && !near {
-            assert_eq!(before[nb + j].mesh.positions, after[nb + j].mesh.positions, "node {j}");
+            assert_eq!(
+                before[nb + j].mesh.positions,
+                after[nb + j].mesh.positions,
+                "node {j}"
+            );
         }
     }
     // the incident members still run to the moved node, set back at both balls
     for &k in &incident {
-        let o = if bars[k].0 as usize == i { bars[k].1 } else { bars[k].0 };
+        let o = if bars[k].0 as usize == i {
+            bars[k].1
+        } else {
+            bars[k].0
+        };
         let c = chord(&m, id, i as u32, o);
-        assert!(after[k].length < c && after[k].length > 0.5 * c, "{} of {c}", after[k].length);
+        assert!(
+            after[k].length < c && after[k].length > 0.5 * c,
+            "{} of {c}",
+            after[k].length
+        );
     }
     // snapping puts the node back on the host
-    m.move_gridshell_node(id, i, v3(6.0, 4.0, 0.6), true).unwrap();
+    m.move_gridshell_node(id, i, v3(6.0, 4.0, 0.6), true)
+        .unwrap();
     assert!(m.gridshell_nodes(id).unwrap()[i].p.z.abs() < 1e-12);
     m.undo().unwrap();
     m.undo().unwrap();
@@ -164,7 +197,9 @@ fn moving_one_node_moves_only_its_members_in_one_undo() {
     for (a, b) in before.iter().zip(&back) {
         assert_eq!(a.mesh.positions, b.mesh.positions);
     }
-    assert!(m.move_gridshell_node(id, nodes.len(), v3(0.0, 0.0, 0.0), false).is_err());
+    assert!(m
+        .move_gridshell_node(id, nodes.len(), v3(0.0, 0.0, 0.0), false)
+        .is_err());
 }
 
 #[test]
@@ -228,7 +263,13 @@ fn cable_net_hangs_by_force_density_and_undoes() {
 fn gridshell_laths_follow_their_curves() {
     let (mut m, l0, t) = setup();
     let id = m
-        .add_gridshell(&spec(l0, t, GridKind::Gridshell, dome(), GridPattern::Diagrid))
+        .add_gridshell(&spec(
+            l0,
+            t,
+            GridKind::Gridshell,
+            dome(),
+            GridPattern::Diagrid,
+        ))
         .unwrap();
     let bars = m.gridshell_bars(id).unwrap();
     let parts = m.struct_parts("gridshell", id).unwrap();
@@ -288,7 +329,11 @@ fn bad_grids_are_refused_and_delete_takes_the_tables() {
     let (mut m, l0, t) = setup();
     let mut s = spec(l0, t, GridKind::Diagrid, dome(), GridPattern::Diagrid);
     s.nu = 15;
-    assert!(m.add_gridshell(&s).unwrap_err().to_string().contains("even"));
+    assert!(m
+        .add_gridshell(&s)
+        .unwrap_err()
+        .to_string()
+        .contains("even"));
     s.nu = 16;
     s.member_type = 999;
     assert!(m.add_gridshell(&s).is_err());
@@ -313,7 +358,11 @@ fn spread(m: &ddc_geom::mesh::Mesh) -> (ddc_geom::V3, ddc_geom::V3) {
     let n = m.positions.len() as f64;
     let c = m.positions.iter().fold(v3(0.0, 0.0, 0.0), |s, q| s + *q) * (1.0 / n);
     let h = m.positions.iter().fold(v3(0.0, 0.0, 0.0), |s, q| {
-        v3(s.x.max((q.x - c.x).abs()), s.y.max((q.y - c.y).abs()), s.z.max((q.z - c.z).abs()))
+        v3(
+            s.x.max((q.x - c.x).abs()),
+            s.y.max((q.y - c.y).abs()),
+            s.z.max((q.z - c.z).abs()),
+        )
     });
     (c, h)
 }
@@ -327,21 +376,38 @@ fn equal_nodes_share_one_connection_and_keep_the_geometry() {
     let id = m.add_gridshell(&s).unwrap();
     let (s, g) = stored_grid(&m.db, id, 0.0).unwrap();
     let (parts, builds) = build_counted(&m.db, id, &s, &g).unwrap();
-    assert!(builds * 4 < g.nodes.len(), "{builds} builds for {} nodes", g.nodes.len());
+    assert!(
+        builds * 4 < g.nodes.len(),
+        "{builds} builds for {} nodes",
+        g.nodes.len()
+    );
     // every node detail equals the connection built directly on the world members
     let (sh, _) = shape_of(&m.db, t).unwrap().unwrap();
     let adj = g.adjacency();
     let nb = g.bars.len();
-    for (i, _) in g.nodes.iter().enumerate().filter(|(i, _)| adj[*i].len() >= 2) {
+    for (i, _) in g
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| adj[*i].len() >= 2)
+    {
         let ms: Vec<Member> = adj[i]
             .iter()
             .map(|&k| {
                 let b = &g.bars[k as usize];
-                line_member(&sh, g.nodes[b.a as usize].p, g.nodes[b.b as usize].p, g.bar_up(k as usize))
+                line_member(
+                    &sh,
+                    g.nodes[b.a as usize].p,
+                    g.nodes[b.b as usize].p,
+                    g.bar_up(k as usize),
+                )
             })
             .collect();
         let conn = steel::build(ConnKind::SphereNode, &ms, &Params::default()).unwrap();
-        let part = parts.iter().find(|p| p.part == (nb + i) as i64 && p.role == "node").unwrap();
+        let part = parts
+            .iter()
+            .find(|p| p.part == (nb + i) as i64 && p.role == "node")
+            .unwrap();
         let want: Vec<_> = conn
             .parts
             .iter()
@@ -352,8 +418,14 @@ fn equal_nodes_share_one_connection_and_keep_the_geometry() {
             assert_eq!(a.positions.len(), b.positions.len(), "node {i}");
             // the ball seam may sit elsewhere: compare size and place, not vertex order
             let (da, db) = (spread(a), spread(b));
-            assert!((da.0 - db.0).len() < 1e-6 && (da.1 - db.1).len() < 5e-3, "node {i} moved");
-            assert!((mesh_area(a) / mesh_area(b) - 1.0).abs() < 1e-3, "node {i} area");
+            assert!(
+                (da.0 - db.0).len() < 1e-6 && (da.1 - db.1).len() < 5e-3,
+                "node {i} moved"
+            );
+            assert!(
+                (mesh_area(a) / mesh_area(b) - 1.0).abs() < 1e-3,
+                "node {i} area"
+            );
         }
     }
 }

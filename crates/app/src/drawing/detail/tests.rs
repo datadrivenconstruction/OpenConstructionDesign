@@ -182,7 +182,9 @@ fn lines_become_detail_lines() {
     assert!(closed && pts.len() >= 8);
     assert!(!close(pts[0], *pts.last().unwrap()));
 
-    assert!(!got.iter().any(|g| g.0.iter().any(|p| close(*p, (10.0, 10.0)))));
+    assert!(!got
+        .iter()
+        .any(|g| g.0.iter().any(|p| close(*p, (10.0, 10.0)))));
 }
 
 #[test]
@@ -218,14 +220,22 @@ fn text_keeps_height_and_rotation() {
     // baseline text: the note's top is one height above the baseline, across the rotation
     let (n, a) = by("Room 101");
     let (s, c) = 30f64.to_radians().sin_cos();
-    assert!(close(n.pos, (2.0 - s * 0.25, 3.0 + c * 0.25)), "{:?}", n.pos);
+    assert!(
+        close(n.pos, (2.0 - s * 0.25, 3.0 + c * 0.25)),
+        "{:?}",
+        n.pos
+    );
     assert!((n.rot_deg - 30.0).abs() <= EPS);
     assert_eq!(n.align, TextAlign::Left);
     assert!((a.text.height_mm * k / 1000.0 - 0.25).abs() <= 1e-12);
 
     // middle center over two lines: the block's middle stays on the anchor
     let (n, a) = by("A\nB");
-    assert!(close(n.pos, (5.0, 5.0 + 0.5 * (1.0 + PITCH) / 2.0)), "{:?}", n.pos);
+    assert!(
+        close(n.pos, (5.0, 5.0 + 0.5 * (1.0 + PITCH) / 2.0)),
+        "{:?}",
+        n.pos
+    );
     assert_eq!(n.align, TextAlign::Center);
     assert!(n.rot_deg.abs() <= EPS);
     assert!((a.text.height_mm * k / 1000.0 - 0.5).abs() <= 1e-12);
@@ -388,7 +398,10 @@ fn to_detail_one_undo() {
     let after = annos(&ed);
     // 5 lines, one note, one region
     assert_eq!(after.len(), 7);
-    assert!(ed.model.line_styles().unwrap().len() > nl, "new pens got styles");
+    assert!(
+        ed.model.line_styles().unwrap().len() > nl,
+        "new pens got styles"
+    );
     for _ in 0..2 {
         ed.undo();
         assert!(annos(&ed).is_empty());
@@ -496,14 +509,23 @@ fn to_detail_reload_fail_is_warning_one_undo() {
         .unwrap();
     let steps = ed.undo_len();
     let msg = ds.to_detail(&mut ed);
-    assert_eq!(ed.undo_len(), steps + 1, "the committed step is on the stack");
+    assert_eq!(
+        ed.undo_len(),
+        steps + 1,
+        "the committed step is on the stack"
+    );
     assert_eq!(annos(&ed).len(), 7);
     // either UI language: the status starts like the warning, not like the failure
     let head = |ru: bool, key: &str, args: &[(&str, &str)]| {
         let s = crate::tr_lang(ru, key, args);
         s.split("@@").next().unwrap_or_default().to_string()
     };
-    let counts = [("lines", "5"), ("texts", "1"), ("regions", "1"), ("e", "@@")];
+    let counts = [
+        ("lines", "5"),
+        ("texts", "1"),
+        ("regions", "1"),
+        ("e", "@@"),
+    ];
     assert!(
         [false, true]
             .iter()
@@ -511,9 +533,11 @@ fn to_detail_reload_fail_is_warning_one_undo() {
         "warning text: {msg}"
     );
     assert!(
-        ![false, true]
-            .iter()
-            .any(|&ru| msg.starts_with(&head(ru, "detail_items.st.failed", &[("e", "@@")]))),
+        ![false, true].iter().any(|&ru| msg.starts_with(&head(
+            ru,
+            "detail_items.st.failed",
+            &[("e", "@@")]
+        ))),
         "not shown as a failure: {msg}"
     );
 }
@@ -558,7 +582,12 @@ fn to_detail_in_section_maps_into_the_view_system() {
     let z0 = level_z(&ed);
     let got = ed.model.annos(AnnoView::Section(sec)).unwrap();
     // the section runs north from (3, -1): x = distance along it, y = level + offset across it
-    let want = [(1.0, 3.0 + z0), (1.0, 2.0 + z0), (2.0, 2.0 + z0), (2.0, 1.0 + z0)];
+    let want = [
+        (1.0, 3.0 + z0),
+        (1.0, 2.0 + z0),
+        (2.0, 2.0 + z0),
+        (2.0, 1.0 + z0),
+    ];
     let open = got
         .iter()
         .find_map(|a| match &a.shape {
@@ -567,7 +596,10 @@ fn to_detail_in_section_maps_into_the_view_system() {
         })
         .expect("the open polyline");
     for (p, w) in open.iter().zip(want) {
-        assert!((p.0 - w.0).abs() < 1e-9 && (p.1 - w.1).abs() < 1e-9, "{open:?}");
+        assert!(
+            (p.0 - w.0).abs() < 1e-9 && (p.1 - w.1).abs() < 1e-9,
+            "{open:?}"
+        );
     }
     // the text keeps its place relative to the line: plan (1, 1) -> (2, 2 + z0), turned by -90
     let note = got

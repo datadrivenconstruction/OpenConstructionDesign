@@ -44,7 +44,10 @@ fn h05_tower_through_the_tools_meets_every_oracle() {
     });
     let calls = vec![
         tool("help", json!({"topic": "building_brief"})),
-        tool("generate_project", json!({"title": "40-storey office tower", "spec": spec})),
+        tool(
+            "generate_project",
+            json!({"title": "40-storey office tower", "spec": spec}),
+        ),
     ];
     let mut turns: Vec<Vec<Script>> = calls.into_iter().map(|t| vec![t]).collect();
     turns.push(vec![Script::Text(ANSWER.into())]);
@@ -54,14 +57,20 @@ fn h05_tower_through_the_tools_meets_every_oracle() {
     ed.reload().unwrap();
     let mut s = start(&mut ed, cfg(p.clone()));
     let view = view_of(&ed);
-    s.send_turn(&mut ed, brief.clone(), view, Mode::Propose).unwrap();
+    s.send_turn(&mut ed, brief.clone(), view, Mode::Propose)
+        .unwrap();
     assert!(s.wait_idle(&mut ed, LONG), "the turn did not finish");
     let mut answer = String::new();
     let mut refused = vec![];
     for e in s.drain_events() {
         match e {
             UiEvent::Text(x) => answer.push_str(&x),
-            UiEvent::Tool { name, ok: Some(false), err, .. } => refused.push((name, err)),
+            UiEvent::Tool {
+                name,
+                ok: Some(false),
+                err,
+                ..
+            } => refused.push((name, err)),
             _ => {}
         }
     }
@@ -72,35 +81,71 @@ fn h05_tower_through_the_tools_meets_every_oracle() {
     assert!(results[0].0.contains("typology"), "{}", results[0].0);
 
     let plan = plan_of(&s);
-    let issues: Vec<_> = plan.issues.iter().chain(&plan.main_issues).cloned().collect();
+    let issues: Vec<_> = plan
+        .issues
+        .iter()
+        .chain(&plan.main_issues)
+        .cloned()
+        .collect();
     let seq = apply_and_check(&mut s, &mut ed);
-    let receipts = vec![WriteReceipt::build(&plan.diff, &plan.qty, &issues, seq as u64, true, &case.id)];
+    let receipts = vec![WriteReceipt::build(
+        &plan.diff, &plan.qty, &issues, seq as u64, true, &case.id,
+    )];
     drop(s);
 
     // by construction: the builder's own project for the spec, against what the model holds
     let gs = ddc_gen::project::parse_spec(&spec).unwrap();
     let gp = ddc_gen::project::build_project(&gs).unwrap();
     let flights: usize = gp.storeys.iter().map(|st| st.layout.stairs.len()).sum();
-    assert!(ddc_gen::project::fire::stairs_to_roof(&gs), "a 40-storey tower carries its stairs to the roof");
+    assert!(
+        ddc_gen::project::fire::stairs_to_roof(&gs),
+        "a 40-storey tower carries its stairs to the roof"
+    );
     assert_eq!(flights, 80, "two flights on each of the 40 storeys");
     assert_eq!(e2e_common::count(&ed.model, "stair"), flights as i64);
     let top = gp.storeys.last().unwrap();
-    assert_eq!(gp.fire.stair_heads.len(), top.layout.stairs.len(), "a head over every top flight: {:?}", gp.fire.head_issues);
+    assert_eq!(
+        gp.fire.stair_heads.len(),
+        top.layout.stairs.len(),
+        "a head over every top flight: {:?}",
+        gp.fire.head_issues
+    );
     assert!(gp.fire.head_issues.is_empty(), "{:?}", gp.fire.head_issues);
-    assert_eq!(e2e_common::count(&ed.model, "roof"), 1 + gp.extra_roofs.len() as i64, "the roof parted round the heads");
+    assert_eq!(
+        e2e_common::count(&ed.model, "roof"),
+        1 + gp.extra_roofs.len() as i64,
+        "the roof parted round the heads"
+    );
     assert!(!gp.extra_roofs.is_empty(), "the roof opens over the heads");
-    let walls: i64 = gp.fire.stair_heads.iter().map(|h| h.ring.len() as i64).sum();
+    let walls: i64 = gp
+        .fire
+        .stair_heads
+        .iter()
+        .map(|h| h.ring.len() as i64)
+        .sum();
     let (held, low): (i64, f64) = ed
         .model
         .sql()
         .query_row("SELECT count(*), coalesce(min(height), 0) FROM wall WHERE top_auto=2 AND top_profile IS NULL AND top_roof IS NULL", [], |r| Ok((r.get(0)?, r.get(1)?)))
         .unwrap();
-    let least = gp.fire.stair_heads.iter().map(|h| h.height).fold(f64::INFINITY, f64::min);
+    let least = gp
+        .fire
+        .stair_heads
+        .iter()
+        .map(|h| h.height)
+        .fold(f64::INFINITY, f64::min);
     assert_eq!(held, walls, "every head wall is let go of the roof trim");
-    assert!(low >= least - 1e-6, "head walls keep their height: {low} against {least}");
+    assert!(
+        low >= least - 1e-6,
+        "head walls keep their height: {low} against {least}"
+    );
     let g = ddc_gen::project::check_project(&gs, &gp);
     assert!(g.passed(), "{:?}", g.failures);
-    assert!(!g.warnings.iter().any(|w| w.starts_with("fire:")), "{:?}", g.warnings);
+    assert!(
+        !g.warnings.iter().any(|w| w.starts_with("fire:")),
+        "{:?}",
+        g.warnings
+    );
     assert!(gp.fire.heads >= 400, "sprinkler heads: {}", gp.fire.heads);
 
     let facts = Facts::read(&ed.model).unwrap();
@@ -108,7 +153,10 @@ fn h05_tower_through_the_tools_meets_every_oracle() {
     for c in &case.oracle.count {
         match facts.count(&c.spec) {
             Ok(n) if in_range(n as f64, c.min, c.max) => {}
-            Ok(n) => short.push(format!("{}: {n} (min {:?}, max {:?})", c.spec, c.min, c.max)),
+            Ok(n) => short.push(format!(
+                "{}: {n} (min {:?}, max {:?})",
+                c.spec, c.min, c.max
+            )),
             Err(e) => short.push(format!("{}: {e}", c.spec)),
         }
     }

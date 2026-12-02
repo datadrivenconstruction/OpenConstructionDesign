@@ -13,7 +13,7 @@ use mlua::{FromLua, Function, Lua, Table, UserDataMethods, Value};
 use crate::blocks::{v, Opts};
 use crate::blocks_surf::Surf;
 use crate::stdlib::{builder, MAX_COPY_POINTS};
-use crate::values::{err, FormV, LResult, Mat, PathV, V3, UP};
+use crate::values::{err, FormV, LResult, Mat, PathV, UP, V3};
 
 /// Points one constructed curve may hold.
 const MAX_CURVE: usize = 20_000;
@@ -41,7 +41,11 @@ pub(crate) fn flatten(p: &PathV) -> Vec<V3> {
             for j in 1..k {
                 let s = j as f64 / k as f64;
                 let ang = a0 + th * s;
-                out.push(V3::new(cx + r * ang.cos(), cy + r * ang.sin(), a.z + d.z * s));
+                out.push(V3::new(
+                    cx + r * ang.cos(),
+                    cy + r * ang.sin(),
+                    a.z + d.z * s,
+                ));
             }
         }
     }
@@ -81,7 +85,11 @@ impl Poly {
         for w in out.windows(2) {
             cum.push(cum[cum.len() - 1] + w[1].sub(w[0]).len());
         }
-        Poly { pts: out, cum, closed }
+        Poly {
+            pts: out,
+            cum,
+            closed,
+        }
     }
 
     pub fn total(&self) -> f64 {
@@ -96,7 +104,11 @@ impl Poly {
     pub fn at_len(&self, s: f64) -> (V3, V3) {
         let n = self.pts.len();
         let s = s.clamp(0.0, self.total());
-        let i = self.cum.partition_point(|&c| c <= s).saturating_sub(1).min(n - 2);
+        let i = self
+            .cum
+            .partition_point(|&c| c <= s)
+            .saturating_sub(1)
+            .min(n - 2);
         let l = self.cum[i + 1] - self.cum[i];
         let t = ((s - self.cum[i]) / l).clamp(0.0, 1.0);
         let d = self.pts[i + 1].sub(self.pts[i]);
@@ -114,7 +126,11 @@ impl Poly {
         for (i, w) in self.pts.windows(2).enumerate() {
             let d = w[1].sub(w[0]);
             let l2 = d.dot(d);
-            let t = if l2 > 0.0 { (p.sub(w[0]).dot(d) / l2).clamp(0.0, 1.0) } else { 0.0 };
+            let t = if l2 > 0.0 {
+                (p.sub(w[0]).dot(d) / l2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             let q = w[0].add(d.scale(t));
             let dist = q.sub(p).len();
             if dist < best {
@@ -127,7 +143,10 @@ impl Poly {
 
     /// The part between fractions `t0` and `t1`.
     pub fn slice(&self, t0: f64, t1: f64) -> Vec<V3> {
-        let (s0, s1) = (t0.clamp(0.0, 1.0) * self.total(), t1.clamp(0.0, 1.0) * self.total());
+        let (s0, s1) = (
+            t0.clamp(0.0, 1.0) * self.total(),
+            t1.clamp(0.0, 1.0) * self.total(),
+        );
         let mut out = vec![self.at_len(s0).0];
         for (i, c) in self.cum.iter().enumerate() {
             if *c > s0 + 1e-9 && *c < s1 - 1e-9 {
@@ -140,8 +159,16 @@ impl Poly {
 }
 
 pub(crate) fn path_from(pts: Vec<V3>, closed: bool) -> PathV {
-    let segs = if closed { pts.len() } else { pts.len().saturating_sub(1) };
-    PathV { pts, bulges: vec![0.0; segs], closed }
+    let segs = if closed {
+        pts.len()
+    } else {
+        pts.len().saturating_sub(1)
+    };
+    PathV {
+        pts,
+        bulges: vec![0.0; segs],
+        closed,
+    }
 }
 
 fn checked(f: &str, pts: Vec<V3>, closed: bool) -> LResult<PathV> {
@@ -149,7 +176,10 @@ fn checked(f: &str, pts: Vec<V3>, closed: bool) -> LResult<PathV> {
         return err(format!("{f}: the curve has fewer than 2 points"));
     }
     if pts.len() > MAX_CURVE {
-        return err(format!("{f}: {} points; use fewer segments (at most {MAX_CURVE})", pts.len()));
+        return err(format!(
+            "{f}: {} points; use fewer segments (at most {MAX_CURVE})",
+            pts.len()
+        ));
     }
     if pts.iter().any(|p| !p.finite()) {
         return err(format!("{f}: a point is not finite"));
@@ -233,13 +263,25 @@ fn opt_num(o: &Opts, k: &'static str, lo: f64, hi: f64) -> LResult<Option<f64>> 
 
 /// Circle, ellipse and their arcs.
 fn conic(lua: &Lua, t: Option<Table>, circle: bool) -> LResult<PathV> {
-    let f: &'static str = if circle { "curve.circle" } else { "curve.ellipse" };
+    let f: &'static str = if circle {
+        "curve.circle"
+    } else {
+        "curve.ellipse"
+    };
     let o = Opts::new(f, t, lua)?;
     let c = o.point("center", v(0.0, 0.0, 0.0))?;
     let normal = o.point("normal", UP)?;
     let radius = opt_len(&o, "radius")?;
-    let a = if circle { radius } else { opt_len(&o, "a")?.or(radius) };
-    let b = if circle { radius } else { opt_len(&o, "b")?.or(a) };
+    let a = if circle {
+        radius
+    } else {
+        opt_len(&o, "a")?.or(radius)
+    };
+    let b = if circle {
+        radius
+    } else {
+        opt_len(&o, "b")?.or(a)
+    };
     let rot = o.ang("rotation", 0.0)?;
     let start = o.ang("start", 0.0)?;
     let sweep = o.ang("sweep", 2.0 * PI)?;
@@ -250,7 +292,10 @@ fn conic(lua: &Lua, t: Option<Table>, circle: bool) -> LResult<PathV> {
     } else {
         "curve.ellipse{center = vec3(0,0,0), a = 8, b = 4}"
     };
-    let (a, b) = (need(f, if circle { "radius" } else { "a" }, a, ex)?, need(f, "b", b, ex)?);
+    let (a, b) = (
+        need(f, if circle { "radius" } else { "a" }, a, ex)?,
+        need(f, "b", b, ex)?,
+    );
     if normal.unit().is_none() {
         return err(format!("{f}: normal is a zero vector"));
     }
@@ -319,7 +364,8 @@ fn catmull(p: &[V3; 4], alpha: f64, t: f64) -> V3 {
         if (tb - ta).abs() < 1e-12 {
             a
         } else {
-            a.scale((tb - tt) / (tb - ta)).add(b.scale((tt - ta) / (tb - ta)))
+            a.scale((tb - tt) / (tb - ta))
+                .add(b.scale((tt - ta) / (tb - ta)))
         }
     };
     let a1 = mix(p[0], p[1], ts[0], ts[1]);
@@ -355,7 +401,12 @@ fn spline_points(pts: &[V3], closed: bool, per: usize, alpha: f64) -> Vec<V3> {
     let spans = if closed { n } else { n - 1 };
     let mut out = vec![];
     for s in 0..spans {
-        let w = [at(s as i64 - 1), at(s as i64), at(s as i64 + 1), at(s as i64 + 2)];
+        let w = [
+            at(s as i64 - 1),
+            at(s as i64),
+            at(s as i64 + 1),
+            at(s as i64 + 2),
+        ];
         for j in 0..per {
             out.push(catmull(&w, alpha, j as f64 / per as f64));
         }
@@ -389,14 +440,19 @@ fn bezier(lua: &Lua, (pts, t): (Value, Option<Table>)) -> LResult<PathV> {
     o.done()?;
     let p = list_val(lua, pts, f, "the first argument")?;
     if p.len() < 2 || p.len() > 60 {
-        return err(format!("{f}: needs 2..60 control points: curve.bezier({{a, b, c, d}})"));
+        return err(format!(
+            "{f}: needs 2..60 control points: curve.bezier({{a, b, c, d}})"
+        ));
     }
     let pts = (0..=n)
         .map(|i| {
             let t = i as f64 / n as f64;
             let mut w = p.clone();
             while w.len() > 1 {
-                w = w.windows(2).map(|x| x[0].add(x[1].sub(x[0]).scale(t))).collect();
+                w = w
+                    .windows(2)
+                    .map(|x| x[0].add(x[1].sub(x[0]).scale(t)))
+                    .collect();
             }
             w[0]
         })
@@ -438,21 +494,34 @@ fn nurbs(lua: &Lua, t: Option<Table>) -> LResult<PathV> {
     };
     let m = pts.len();
     if m < degree + 1 {
-        return err(format!("{f}: degree {degree} needs {} or more points, got {m}", degree + 1));
+        return err(format!(
+            "{f}: degree {degree} needs {} or more points, got {m}",
+            degree + 1
+        ));
     }
     let wt: Vec<f64> = match w {
         None => vec![1.0; m],
-        Some(t) => t.sequence_values::<f64>().collect::<Result<Vec<f64>, mlua::Error>>()?,
+        Some(t) => t
+            .sequence_values::<f64>()
+            .collect::<Result<Vec<f64>, mlua::Error>>()?,
     };
     if wt.len() != m || wt.iter().any(|x| !(x.is_finite() && *x > 0.0)) {
-        return err(format!("{f}: weights are one positive number per point ({m}); e.g. {ex}"));
+        return err(format!(
+            "{f}: weights are one positive number per point ({m}); e.g. {ex}"
+        ));
     }
     // clamped uniform knots
     let nk = m + degree + 1;
     let mut kn = vec![0.0; nk];
     let inner = m - degree;
     for (i, x) in kn.iter_mut().enumerate() {
-        *x = if i <= degree { 0.0 } else if i >= m { 1.0 } else { (i - degree) as f64 / inner as f64 };
+        *x = if i <= degree {
+            0.0
+        } else if i >= m {
+            1.0
+        } else {
+            (i - degree) as f64 / inner as f64
+        };
     }
     let out = (0..=n)
         .map(|i| {
@@ -475,7 +544,10 @@ fn nurbs(lua: &Lua, t: Option<Table>) -> LResult<PathV> {
     checked(f, out, false)
 }
 
-fn from_fn(lua: &Lua, (func, t0, t1, n, closed): (Function, f64, f64, Option<i64>, Option<bool>)) -> LResult<PathV> {
+fn from_fn(
+    lua: &Lua,
+    (func, t0, t1, n, closed): (Function, f64, f64, Option<i64>, Option<bool>),
+) -> LResult<PathV> {
     let f = "curve.fn";
     let n = n.unwrap_or(64);
     if !(2..=4000).contains(&n) || !(t0.is_finite() && t1.is_finite()) || t0 == t1 {
@@ -504,10 +576,15 @@ fn arc3(lua: &Lua, (a, b, c, t): (V3, V3, V3, Option<Table>)) -> LResult<PathV> 
     let nrm = ab.cross(ac);
     let n2 = nrm.dot(nrm);
     if n2 < 1e-12 {
-        return err(format!("{f}: the three points lie on one line; use polyline(a, b, c)"));
+        return err(format!(
+            "{f}: the three points lie on one line; use polyline(a, b, c)"
+        ));
     }
     let ctr = a.add(
-        nrm.cross(ab).scale(ac.dot(ac)).add(ac.cross(nrm).scale(ab.dot(ab))).scale(1.0 / (2.0 * n2)),
+        nrm.cross(ab)
+            .scale(ac.dot(ac))
+            .add(ac.cross(nrm).scale(ab.dot(ab)))
+            .scale(1.0 / (2.0 * n2)),
     );
     let r = ctr.sub(a).len();
     let nu = nrm.unit().unwrap_or(UP);
@@ -533,22 +610,38 @@ fn offset(lua: &Lua, (p, d): (Value, f64)) -> LResult<PathV> {
     let f = "curve.offset";
     let path = path_val(lua, p, f, "the first argument")?;
     if !d.is_finite() {
-        return err(format!("{f}: distance must be a finite number: curve.offset(path, 0.5)"));
+        return err(format!(
+            "{f}: distance must be a finite number: curve.offset(path, 0.5)"
+        ));
     }
     let pts = Poly::of(&path);
-    let q: Vec<V3> = if path.closed { pts.pts[..pts.pts.len() - 1].to_vec() } else { pts.pts.clone() };
+    let q: Vec<V3> = if path.closed {
+        pts.pts[..pts.pts.len() - 1].to_vec()
+    } else {
+        pts.pts.clone()
+    };
     let n = q.len();
     if n < 2 {
         return err(format!("{f}: the curve is a point"));
     }
     let seg = |i: usize| -> V3 {
         let dd = q[(i + 1) % n].sub(q[i]);
-        V3::new(-dd.y, dd.x, 0.0).unit().unwrap_or(V3::new(0.0, 0.0, 0.0))
+        V3::new(-dd.y, dd.x, 0.0)
+            .unit()
+            .unwrap_or(V3::new(0.0, 0.0, 0.0))
     };
     let out = (0..n)
         .map(|i| {
-            let prev = if i == 0 && !path.closed { None } else { Some(seg((i + n - 1) % n)) };
-            let next = if i + 1 == n && !path.closed { None } else { Some(seg(i)) };
+            let prev = if i == 0 && !path.closed {
+                None
+            } else {
+                Some(seg((i + n - 1) % n))
+            };
+            let next = if i + 1 == n && !path.closed {
+                None
+            } else {
+                Some(seg(i))
+            };
             let dir = match (prev, next) {
                 (Some(a), Some(b)) => {
                     let k = 1.0 + a.dot(b);
@@ -566,8 +659,14 @@ fn offset(lua: &Lua, (p, d): (Value, f64)) -> LResult<PathV> {
 
 pub(crate) fn install(lua: &Lua, g: &Table) -> LResult<()> {
     let c = lua.create_table()?;
-    c.set("circle", lua.create_function(|lua, t: Option<Table>| conic(lua, t, true))?)?;
-    c.set("ellipse", lua.create_function(|lua, t: Option<Table>| conic(lua, t, false))?)?;
+    c.set(
+        "circle",
+        lua.create_function(|lua, t: Option<Table>| conic(lua, t, true))?,
+    )?;
+    c.set(
+        "ellipse",
+        lua.create_function(|lua, t: Option<Table>| conic(lua, t, false))?,
+    )?;
     c.set("helix", lua.create_function(helix)?)?;
     c.set("spline", lua.create_function(spline)?)?;
     c.set("bezier", lua.create_function(bezier)?)?;
@@ -598,7 +697,9 @@ pub(crate) fn install(lua: &Lua, g: &Table) -> LResult<()> {
 fn frame_of(p: V3, tan: V3, mode: &str) -> Mat {
     let (x, y, z) = match mode {
         "up" => {
-            let h = V3::new(tan.x, tan.y, 0.0).unit().unwrap_or(V3::new(1.0, 0.0, 0.0));
+            let h = V3::new(tan.x, tan.y, 0.0)
+                .unit()
+                .unwrap_or(V3::new(1.0, 0.0, 0.0));
             (h, UP.cross(h), UP)
         }
         _ => {
@@ -626,14 +727,20 @@ pub(crate) fn path_methods<M: UserDataMethods<PathV>>(m: &mut M) {
     m.add_method("frame", |_, p, (t, mode): (f64, Option<String>)| {
         let mode = mode_of("path:frame", mode)?;
         let (q, tan) = Poly::of(p).at(t);
-        Ok(if mode == "fixed" { Mat::translate(q) } else { frame_of(q, tan, &mode) })
+        Ok(if mode == "fixed" {
+            Mat::translate(q)
+        } else {
+            frame_of(q, tan, &mode)
+        })
     });
     m.add_method("divide", |_, p, n: i64| {
         if !(1..=100_000).contains(&n) {
             return err("path:divide(n): n is 1..100000, e.g. path:divide(10) gives 11 points");
         }
         let poly = Poly::of(p);
-        Ok((0..=n).map(|i| poly.at(i as f64 / n as f64).0).collect::<Vec<_>>())
+        Ok((0..=n)
+            .map(|i| poly.at(i as f64 / n as f64).0)
+            .collect::<Vec<_>>())
     });
     m.add_method("measure", |_, p, (step, from): (f64, Option<f64>)| {
         let poly = Poly::of(p);
@@ -678,7 +785,10 @@ pub(crate) fn path_methods<M: UserDataMethods<PathV>>(m: &mut M) {
     m.add_method("area", |_, p, ()| {
         let q = flatten(p);
         let n = q.len();
-        Ok((0..n).map(|i| q[i].x * q[(i + 1) % n].y - q[(i + 1) % n].x * q[i].y).sum::<f64>() / 2.0)
+        Ok((0..n)
+            .map(|i| q[i].x * q[(i + 1) % n].y - q[(i + 1) % n].x * q[i].y)
+            .sum::<f64>()
+            / 2.0)
     });
     m.add_method("bounds", |lua, p, ()| {
         let q = flatten(p);
@@ -715,8 +825,14 @@ pub(crate) fn curvature(at: AtFn, u: f64, w: f64) -> (f64, f64) {
     let (u, w) = (u.clamp(h, 1.0 - h), w.clamp(h, 1.0 - h));
     let (ru, rv, n) = derivs(at, u, w);
     let c = at(u, w);
-    let ruu = at(u + h, w).sub(c.scale(2.0)).add(at(u - h, w)).scale(1.0 / (h * h));
-    let rvv = at(u, w + h).sub(c.scale(2.0)).add(at(u, w - h)).scale(1.0 / (h * h));
+    let ruu = at(u + h, w)
+        .sub(c.scale(2.0))
+        .add(at(u - h, w))
+        .scale(1.0 / (h * h));
+    let rvv = at(u, w + h)
+        .sub(c.scale(2.0))
+        .add(at(u, w - h))
+        .scale(1.0 / (h * h));
     let ruv = at(u + h, w + h)
         .sub(at(u + h, w - h))
         .sub(at(u - h, w + h))
@@ -725,7 +841,10 @@ pub(crate) fn curvature(at: AtFn, u: f64, w: f64) -> (f64, f64) {
     let (e, f, g) = (ru.dot(ru), ru.dot(rv), rv.dot(rv));
     let (l, mm, nn) = (n.dot(ruu), n.dot(ruv), n.dot(rvv));
     let d = (e * g - f * f).max(1e-18);
-    ((l * nn - mm * mm) / d, (e * nn - 2.0 * f * mm + g * l) / (2.0 * d))
+    (
+        (l * nn - mm * mm) / d,
+        (e * nn - 2.0 * f * mm + g * l) / (2.0 * d),
+    )
 }
 
 pub(crate) fn surf_frame(at: AtFn, u: f64, w: f64, mode: &str) -> Mat {
@@ -733,18 +852,25 @@ pub(crate) fn surf_frame(at: AtFn, u: f64, w: f64, mode: &str) -> Mat {
     let (ru, _, n) = derivs(at, u, w);
     match mode {
         "up" => {
-            let x = V3::new(ru.x, ru.y, 0.0).unit().unwrap_or(V3::new(1.0, 0.0, 0.0));
+            let x = V3::new(ru.x, ru.y, 0.0)
+                .unit()
+                .unwrap_or(V3::new(1.0, 0.0, 0.0));
             Mat::from_basis(x, UP.cross(x), UP, p)
         }
         _ => {
-            let x = ru.sub(n.scale(ru.dot(n))).unit().unwrap_or(V3::new(1.0, 0.0, 0.0));
+            let x = ru
+                .sub(n.scale(ru.dot(n)))
+                .unit()
+                .unwrap_or(V3::new(1.0, 0.0, 0.0));
             Mat::from_basis(x, n.cross(x), n, p)
         }
     }
 }
 
 pub(crate) fn surf_methods<M: UserDataMethods<Surf>>(m: &mut M) {
-    m.add_method("normal", |_, s, (u, w): (f64, f64)| Ok(derivs(&|a, b| s.at(a, b), u, w).2));
+    m.add_method("normal", |_, s, (u, w): (f64, f64)| {
+        Ok(derivs(&|a, b| s.at(a, b), u, w).2)
+    });
     m.add_method("curvature", |_, s, (u, w): (f64, f64)| {
         let (k, h) = curvature(&|a, b| s.at(a, b), u, w);
         Ok((k, h))
@@ -790,7 +916,10 @@ fn place(f: &str, form: &FormV, m: &Mat) -> LResult<FormV> {
 /// `pattern_curve(form, path, n, {align, from, to})`: copies of a form modelled at the origin,
 /// each placed on the frame of the curve (`tangent`: local z along the curve, `up`: upright
 /// and turned along the curve, `fixed`: moved only).
-fn pattern_curve(lua: &Lua, (form, p, n, t): (FormV, Value, i64, Option<Table>)) -> LResult<Vec<FormV>> {
+fn pattern_curve(
+    lua: &Lua,
+    (form, p, n, t): (FormV, Value, i64, Option<Table>),
+) -> LResult<Vec<FormV>> {
     let f = "pattern_curve";
     let o = Opts::new(f, t, lua)?;
     let align = mode_of(f, Some(o.text("align", "tangent")?))?;
@@ -798,7 +927,9 @@ fn pattern_curve(lua: &Lua, (form, p, n, t): (FormV, Value, i64, Option<Table>))
     let t1 = o.num("to", 1.0, 0.0, 1.0)?;
     o.done()?;
     if !(1..=100_000).contains(&n) {
-        return err("pattern_curve(form, path, n): n is 1..100000, e.g. pattern_curve(post, rail, 20)");
+        return err(
+            "pattern_curve(form, path, n): n is 1..100000, e.g. pattern_curve(post, rail, 20)",
+        );
     }
     let path = path_val(lua, p, f, "the path")?;
     let poly = Poly::of(&path);
@@ -807,12 +938,20 @@ fn pattern_curve(lua: &Lua, (form, p, n, t): (FormV, Value, i64, Option<Table>))
     }
     let n = n as usize;
     charge(lua, &form, n, f)?;
-    let span = if path.closed && t0 == 0.0 && t1 == 1.0 { n } else { (n - 1).max(1) };
+    let span = if path.closed && t0 == 0.0 && t1 == 1.0 {
+        n
+    } else {
+        (n - 1).max(1)
+    };
     (0..n)
         .map(|i| {
             let t = t0 + (t1 - t0) * i as f64 / span as f64;
             let (q, tan) = poly.at(t);
-            let m = if align == "fixed" { Mat::translate(q) } else { frame_of(q, tan, &align) };
+            let m = if align == "fixed" {
+                Mat::translate(q)
+            } else {
+                frame_of(q, tan, &align)
+            };
             place(f, &form, &m)
         })
         .collect()
@@ -854,13 +993,20 @@ fn pattern_surface(
     let mut out = Vec::with_capacity(nu * nv);
     for i in 0..nu {
         for j in 0..nv {
-            let fr = |k: usize, n: usize| margin + (1.0 - 2.0 * margin) * (k as f64 + 0.5) / n as f64;
+            let fr =
+                |k: usize, n: usize| margin + (1.0 - 2.0 * margin) * (k as f64 + 0.5) / n as f64;
             let (u, w) = (fr(i, nu), fr(j, nv));
             let p = at(u, w);
             if !p.finite() {
-                return err(format!("{f}: the surface is not finite at u {u:.3}, v {w:.3}"));
+                return err(format!(
+                    "{f}: the surface is not finite at u {u:.3}, v {w:.3}"
+                ));
             }
-            let m = if align == "fixed" { Mat::translate(p) } else { surf_frame(&*at, u, w, &align) };
+            let m = if align == "fixed" {
+                Mat::translate(p)
+            } else {
+                surf_frame(&*at, u, w, &align)
+            };
             out.push(place(f, &form, &m)?);
         }
     }
@@ -880,7 +1026,9 @@ fn pattern_grid(lua: &Lua, (form, t): (FormV, Option<Table>)) -> LResult<Vec<For
         return err("pattern_grid: nx * ny * nz is at most 100000");
     }
     if nx * ny * nz < 2 {
-        return err("pattern_grid{nx = 5, ny = 3, dx = 2, dy = 2}: at least two copies (nx * ny * nz >= 2)");
+        return err(
+            "pattern_grid{nx = 5, ny = 3, dx = 2, dy = 2}: at least two copies (nx * ny * nz >= 2)",
+        );
     }
     charge(lua, &form, nx * ny * nz, f)?;
     let mut out = Vec::with_capacity(nx * ny * nz);

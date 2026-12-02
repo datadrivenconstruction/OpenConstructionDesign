@@ -25,9 +25,7 @@ pub(crate) fn transformed(s: &RoofSpec, f: &dyn Fn(P) -> P, mirrored: bool) -> R
                 }
             }
         }
-        RoofKind::Extrusion {
-            a, b, profile, ..
-        } => {
+        RoofKind::Extrusion { a, b, profile, .. } => {
             let l = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt();
             let (na, nb) = (f(*a), f(*b));
             if mirrored {
@@ -99,8 +97,12 @@ mod tests {
     fn translation_keeps_slopes_and_order() {
         let s = footprint();
         let t = transformed(&s, &|p| (p.0 + 1.0, p.1 + 2.0), false);
-        let (RoofKind::Footprint { slopes: a, .. }, RoofKind::Footprint { ring, slopes: b, .. }) =
-            (&s.kind, &t.kind)
+        let (
+            RoofKind::Footprint { slopes: a, .. },
+            RoofKind::Footprint {
+                ring, slopes: b, ..
+            },
+        ) = (&s.kind, &t.kind)
         else {
             panic!()
         };
@@ -121,7 +123,10 @@ mod tests {
         };
         let t = transformed(&s, &flip_x, true);
         let RoofKind::Extrusion {
-            a, b, profile, depth,
+            a,
+            b,
+            profile,
+            depth,
         } = &t.kind
         else {
             panic!()
@@ -205,8 +210,13 @@ mod model_tests {
     fn rotate_and_double_mirror_keep_the_shape() {
         let (mut m, id) = roof_model();
         let area = m.roof_quantities(id).unwrap().geom.area;
-        m.rotate_elements(&[Target::Roof(id)], (0.0, 0.0), std::f64::consts::FRAC_PI_2, false)
-            .unwrap();
+        m.rotate_elements(
+            &[Target::Roof(id)],
+            (0.0, 0.0),
+            std::f64::consts::FRAC_PI_2,
+            false,
+        )
+        .unwrap();
         let a2 = m.roof_quantities(id).unwrap().geom.area;
         assert!((area - a2).abs() < 1e-6, "{area} vs {a2}");
         let before = m.roof(id).unwrap();
@@ -214,10 +224,20 @@ mod model_tests {
             m.mirror_elements(&[Target::Roof(id)], (1.0, 0.0), (1.0, 1.0), false)
                 .unwrap();
         }
-        let RoofKind::Footprint { ring: r0, slopes: s0, .. } = before.kind else {
+        let RoofKind::Footprint {
+            ring: r0,
+            slopes: s0,
+            ..
+        } = before.kind
+        else {
             panic!()
         };
-        let RoofKind::Footprint { ring: r1, slopes: s1, .. } = m.roof(id).unwrap().kind else {
+        let RoofKind::Footprint {
+            ring: r1,
+            slopes: s1,
+            ..
+        } = m.roof(id).unwrap().kind
+        else {
             panic!()
         };
         assert_eq!(s0, s1);

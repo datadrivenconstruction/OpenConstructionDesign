@@ -334,8 +334,7 @@ fn check_bytes(src: &[u8], out: &[u8], touched: &[String], edited: bool) -> Vec<
     if edited && lost == 0 && o.len() == s.len() {
         v.push("edits made but no statement differs".into());
     }
-    if (bare_lf(src) == 0) != (bare_lf(out) == 0) || src.contains(&b'\r') != out.contains(&b'\r')
-    {
+    if (bare_lf(src) == 0) != (bare_lf(out) == 0) || src.contains(&b'\r') != out.contains(&b'\r') {
         v.push("line endings changed".into());
     }
     if !edited && src != out {
@@ -734,7 +733,13 @@ fn run(src: &Path, tag: &str) -> Case {
         touched.push(cands[i].guid.clone());
         text = Some(i);
     }
-    let text = text.map(|i| (cands[i].guid.clone(), cands[i].key.clone(), new_text(&cands[i])));
+    let text = text.map(|i| {
+        (
+            cands[i].guid.clone(),
+            cands[i].key.clone(),
+            new_text(&cands[i]),
+        )
+    });
 
     // length property
     let cands = prop_cands(&ed.model, &key, true, &used);
@@ -749,8 +754,13 @@ fn run(src: &Path, tag: &str) -> Case {
         touched.push(cands[i].guid.clone());
         length = Some(i);
     }
-    let length =
-        length.map(|i| (cands[i].guid.clone(), cands[i].key.clone(), new_length(&cands[i])));
+    let length = length.map(|i| {
+        (
+            cands[i].guid.clone(),
+            cands[i].key.clone(),
+            new_length(&cands[i]),
+        )
+    });
 
     if let Some(s) = c.skipped.clone() {
         c.doubts.push(format!("skipped: {s}"));

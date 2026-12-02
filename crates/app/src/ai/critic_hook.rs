@@ -45,7 +45,11 @@ pub fn task_lines(list: &[Finding], cat: &Catalog) -> Vec<String> {
         .take(MAX_LISTED)
         .map(|f| {
             let args: Vec<String> = f.args.iter().map(|(_, v)| v.clone()).collect();
-            let els: Vec<String> = f.elements.iter().map(|e| format!("{}#{}", e.0, e.1)).collect();
+            let els: Vec<String> = f
+                .elements
+                .iter()
+                .map(|e| format!("{}#{}", e.0, e.1))
+                .collect();
             let text = super::ui::logic::fill(&cat.t(f.msg_key), &args);
             format!("- [{}] {} ({})", f.rule, text, els.join(", "))
         })
@@ -57,9 +61,15 @@ pub fn task_lines(list: &[Finding], cat: &Catalog) -> Vec<String> {
 pub enum Verdict {
     Clean,
     /// Findings go back to the model as cycle `cycle` of `cap`.
-    Fix { cycle: u8, lines: Vec<String>, count: usize },
+    Fix {
+        cycle: u8,
+        lines: Vec<String>,
+        count: usize,
+    },
     /// The cap is spent and `count` findings remain.
-    Spent { count: usize },
+    Spent {
+        count: usize,
+    },
 }
 
 /// One English line per plan issue (validation or a rule), blockers first.
@@ -70,7 +80,11 @@ pub fn issue_lines(list: &[PlanIssue], cat: &Catalog) -> Vec<String> {
         .into_iter()
         .map(|i| {
             let text = super::ui::logic::fill(&cat.t(i.text_key), &i.args);
-            let tag = if i.level == IssueLevel::Block { "check, blocks Apply" } else { "check" };
+            let tag = if i.level == IssueLevel::Block {
+                "check, blocks Apply"
+            } else {
+                "check"
+            };
             match &i.el {
                 Some((t, id)) => format!("- [{tag}] {text} ({t}#{id})"),
                 None => format!("- [{tag}] {text}"),
@@ -80,7 +94,13 @@ pub fn issue_lines(list: &[PlanIssue], cat: &Catalog) -> Vec<String> {
 }
 
 /// Realism findings and plan checks judged together; `done` cycles already ran this turn.
-pub fn review(realism: &[Finding], checks: &[PlanIssue], done: u8, cap: u8, cat: &Catalog) -> Verdict {
+pub fn review(
+    realism: &[Finding],
+    checks: &[PlanIssue],
+    done: u8,
+    cap: u8,
+    cat: &Catalog,
+) -> Verdict {
     let count = realism.len() + checks.len();
     if count == 0 {
         return Verdict::Clean;
@@ -94,7 +114,11 @@ pub fn review(realism: &[Finding], checks: &[PlanIssue], done: u8, cap: u8, cat:
     if count > lines.len() {
         lines.push(format!("- and {} more", count - lines.len()));
     }
-    Verdict::Fix { cycle: done + 1, lines, count }
+    Verdict::Fix {
+        cycle: done + 1,
+        lines,
+        count,
+    }
 }
 
 /// The text appended to the tool reply, or `None` when the draft is clean or the critic is off.
@@ -123,7 +147,11 @@ pub fn with_note(reply: &str, note: &str) -> String {
     let is_object = serde_json::from_str::<serde_json::Value>(body).is_ok_and(|v| v.is_object());
     match body.strip_suffix('}') {
         Some(head) if is_object => {
-            let sep = if head.trim_end().ends_with('{') { "" } else { "," };
+            let sep = if head.trim_end().ends_with('{') {
+                ""
+            } else {
+                ","
+            };
             format!("{head}{sep}\"critic\":{}}}", serde_json::Value::from(note))
         }
         _ => format!("{reply}\n{note}"),
@@ -144,15 +172,21 @@ fn note(c: &mut Core, v: Verdict) -> Option<String> {
                 c.critic_cycles
             ))
         }
-        Verdict::Fix { cycle, lines, count } => {
+        Verdict::Fix {
+            cycle,
+            lines,
+            count,
+        } => {
             c.critic_cycles = cycle;
             c.critic_left = count;
             Some(format!(
                 "critic cycle {cycle}/{}: fix these before you answer
 {}",
                 max_cycles(),
-                lines.join("
-")
+                lines.join(
+                    "
+"
+                )
             ))
         }
     }
@@ -256,7 +290,11 @@ mod tests {
         let cat = Catalog::new(Lang::En);
         let lines = task_lines(&[f], &cat);
         assert_eq!(lines.len(), 1);
-        assert!(lines[0].contains("solid:4") && lines[0].contains("3 mm"), "{}", lines[0]);
+        assert!(
+            lines[0].contains("solid:4") && lines[0].contains("3 mm"),
+            "{}",
+            lines[0]
+        );
         assert!(!lines[0].contains('{'));
     }
 
@@ -280,7 +318,11 @@ mod tests {
             item: None,
             el: Some(("walls".to_string(), id)),
             text_key: "ai.issue.integrity",
-            args: vec!["walls".to_string(), id.to_string(), "dangling host".to_string()],
+            args: vec![
+                "walls".to_string(),
+                id.to_string(),
+                "dangling host".to_string(),
+            ],
         }
     }
 
@@ -291,16 +333,35 @@ mod tests {
     #[test]
     fn clean_draft_says_nothing() {
         assert_eq!(review(&[], &[], 0, 3, &en()), Verdict::Clean);
-        assert_eq!(review(&[], &[], 3, 3, &en()), Verdict::Clean, "clean beats a spent cap");
+        assert_eq!(
+            review(&[], &[], 3, 3, &en()),
+            Verdict::Clean,
+            "clean beats a spent cap"
+        );
     }
 
     #[test]
     fn a_seeded_check_becomes_a_task_with_its_element() {
         let v = review(&[], &[check(IssueLevel::Warn, 7)], 0, 3, &en());
-        let Verdict::Fix { cycle, lines, count } = v else { panic!("{v:?}") };
+        let Verdict::Fix {
+            cycle,
+            lines,
+            count,
+        } = v
+        else {
+            panic!("{v:?}")
+        };
         assert_eq!((cycle, count), (1, 1));
-        assert!(lines[0].starts_with("- [check]") && lines[0].contains("walls#7"), "{}", lines[0]);
-        assert!(lines[0].contains("dangling host") && !lines[0].contains('{'), "{}", lines[0]);
+        assert!(
+            lines[0].starts_with("- [check]") && lines[0].contains("walls#7"),
+            "{}",
+            lines[0]
+        );
+        assert!(
+            lines[0].contains("dangling host") && !lines[0].contains('{'),
+            "{}",
+            lines[0]
+        );
     }
 
     #[test]
@@ -312,9 +373,19 @@ mod tests {
             3,
             &en(),
         );
-        let Verdict::Fix { cycle, lines, count } = v else { panic!("{v:?}") };
+        let Verdict::Fix {
+            cycle,
+            lines,
+            count,
+        } = v
+        else {
+            panic!("{v:?}")
+        };
         assert_eq!((cycle, count, lines.len()), (2, 3, 3));
-        assert!(lines[0].contains("blocks Apply") && lines[0].contains("walls#2"), "{lines:?}");
+        assert!(
+            lines[0].contains("blocks Apply") && lines[0].contains("walls#2"),
+            "{lines:?}"
+        );
         assert!(lines[1].contains("walls#1"));
         assert!(lines[2].starts_with("- [realism]"));
     }
@@ -326,13 +397,21 @@ mod tests {
             review(&[finding("a")], &checks, 3, 3, &en()),
             Verdict::Spent { count: 2 }
         );
-        assert_eq!(review(&[], &checks, 0, 0, &en()), Verdict::Spent { count: 1 }, "cap 0 never cycles");
+        assert_eq!(
+            review(&[], &checks, 0, 0, &en()),
+            Verdict::Spent { count: 1 },
+            "cap 0 never cycles"
+        );
     }
 
     #[test]
     fn long_lists_are_cut_and_the_rest_counted() {
-        let checks: Vec<PlanIssue> = (0..MAX_LISTED as i64 + 4).map(|i| check(IssueLevel::Warn, i)).collect();
-        let Verdict::Fix { lines, count, .. } = review(&[], &checks, 0, 3, &en()) else { panic!() };
+        let checks: Vec<PlanIssue> = (0..MAX_LISTED as i64 + 4)
+            .map(|i| check(IssueLevel::Warn, i))
+            .collect();
+        let Verdict::Fix { lines, count, .. } = review(&[], &checks, 0, 3, &en()) else {
+            panic!()
+        };
         assert_eq!(count, MAX_LISTED + 4);
         assert_eq!(lines.len(), MAX_LISTED + 1);
         assert_eq!(lines.last().unwrap(), "- and 4 more");
@@ -342,7 +421,9 @@ mod tests {
     fn two_steps_fix_then_clear() {
         // step one finds a problem, the model fixes it, step two is clean
         let first = review(&[], &[check(IssueLevel::Block, 3)], 0, 3, &en());
-        let Verdict::Fix { cycle, .. } = first else { panic!("{first:?}") };
+        let Verdict::Fix { cycle, .. } = first else {
+            panic!("{first:?}")
+        };
         assert_eq!(review(&[], &[], cycle, 3, &en()), Verdict::Clean);
     }
 
@@ -350,10 +431,17 @@ mod tests {
     fn self_check_line_reads_rounds_and_what_is_left() {
         let cat = en();
         let open = super::super::ui::logic::self_check_text(&cat, SelfCheck { rounds: 2, left: 1 });
-        assert!(open.contains('2') && open.contains('1') && !open.contains('{'), "{open}");
-        let clear = super::super::ui::logic::self_check_text(&cat, SelfCheck { rounds: 3, left: 0 });
+        assert!(
+            open.contains('2') && open.contains('1') && !open.contains('{'),
+            "{open}"
+        );
+        let clear =
+            super::super::ui::logic::self_check_text(&cat, SelfCheck { rounds: 3, left: 0 });
         assert!(clear.contains('3') && clear.contains("fixed"), "{clear}");
-        let ru = super::super::ui::logic::self_check_text(&Catalog::new(Lang::Ru), SelfCheck { rounds: 2, left: 4 });
+        let ru = super::super::ui::logic::self_check_text(
+            &Catalog::new(Lang::Ru),
+            SelfCheck { rounds: 2, left: 4 },
+        );
         assert!(ru.contains("Самопроверка") && ru.contains('4'), "{ru}");
     }
 }

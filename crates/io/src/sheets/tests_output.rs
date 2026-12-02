@@ -134,7 +134,9 @@ fn texts(d: &SheetDrawing, vp: Option<usize>) -> Vec<String> {
 #[test]
 fn schedule_on_sheet_paginates_and_stays_linked() {
     let (mut m, _, _) = house();
-    let s = m.add_sheet(&SheetDef::new("A-101", ru("schedules_word"))).unwrap();
+    let s = m
+        .add_sheet(&SheetDef::new("A-101", ru("schedules_word")))
+        .unwrap();
     let p = m
         .add_schedule_place(&SchedulePlace {
             sheet: s,
@@ -184,7 +186,9 @@ fn schedule_on_sheet_paginates_and_stays_linked() {
 #[test]
 fn schedule_column_over_the_stamp_stops_at_its_top() {
     let (mut m, _, _) = house();
-    let s = m.add_sheet(&SheetDef::new("A-101", ru("schedules_word"))).unwrap();
+    let s = m
+        .add_sheet(&SheetDef::new("A-101", ru("schedules_word")))
+        .unwrap();
     // A3 landscape, ISO title block 180×36 in the frame's bottom-right corner: left edge x=230, top y=46
     m.add_schedule_place(&SchedulePlace {
         sheet: s,
@@ -205,7 +209,8 @@ fn schedule_column_over_the_stamp_stops_at_its_top() {
     assert!(shown > 0 && shown < 2000);
     let n = 2000 - shown;
     assert!(
-        got.iter().any(|t| *t == format!("{}: {n}", ru("rows_not_shown"))),
+        got.iter()
+            .any(|t| *t == format!("{}: {n}", ru("rows_not_shown"))),
         "{n}"
     );
     assert!(
@@ -224,8 +229,12 @@ fn schedule_column_over_the_stamp_stops_at_its_top() {
 #[test]
 fn sheet_list_is_linked_to_sheets_and_revisions() {
     let (mut m, _, _) = house();
-    let a = m.add_sheet(&SheetDef::new("A-101", ru("title_sheet"))).unwrap();
-    let b = m.add_sheet(&SheetDef::new("A-102", ru("plans_word"))).unwrap();
+    let a = m
+        .add_sheet(&SheetDef::new("A-101", ru("title_sheet")))
+        .unwrap();
+    let b = m
+        .add_sheet(&SheetDef::new("A-102", ru("plans_word")))
+        .unwrap();
     m.add_schedule_place(&SchedulePlace {
         sheet: a,
         schedule: SHEET_LIST.into(),
@@ -278,7 +287,9 @@ fn sheet_list_is_linked_to_sheets_and_revisions() {
 #[test]
 fn legends_draw_samples_from_model_and_standard() {
     let (mut m, lv, _) = house();
-    let s = m.add_sheet(&SheetDef::new("A-101", ru("legends_word"))).unwrap();
+    let s = m
+        .add_sheet(&SheetDef::new("A-101", ru("legends_word")))
+        .unwrap();
     for (k, key) in LEGENDS.iter().enumerate() {
         m.add_schedule_place(&SchedulePlace {
             sheet: s,
@@ -327,7 +338,9 @@ fn legends_draw_samples_from_model_and_standard() {
     m.add_viewport(&plan(s, lv, 200.0)).unwrap();
     assert!(!legend_fill(&compose_sheet(&m, s, &ctx(&f)).unwrap()));
     // on a sheet with only the small scale — a fill, as on the plan itself
-    let small = m.add_sheet(&SheetDef::new("A-102", ru("small_word"))).unwrap();
+    let small = m
+        .add_sheet(&SheetDef::new("A-102", ru("small_word")))
+        .unwrap();
     m.add_viewport(&plan(small, lv, 200.0)).unwrap();
     m.add_schedule_place(&SchedulePlace {
         sheet: small,
@@ -346,7 +359,8 @@ fn project_fields_fill_the_stamp_and_sheet_value_wins() {
     let a = m.add_sheet(&d).unwrap();
     let mut o = SheetDef::new("A-102", ru("plan_2"));
     o.standard = "gost".into();
-    o.fields.insert("organization".into(), ru("own_word").into());
+    o.fields
+        .insert("organization".into(), ru("own_word").into());
     let b = m.add_sheet(&o).unwrap();
     set_project(
         &m,
@@ -369,7 +383,9 @@ fn project_fields_fill_the_stamp_and_sheet_value_wins() {
 #[test]
 fn project_keys_map_to_iso_cells_and_never_replace_automatic_ones() {
     let (mut m, _, _) = house();
-    let s = m.add_sheet(&SheetDef::new("A-101", ru("plan_cap"))).unwrap();
+    let s = m
+        .add_sheet(&SheetDef::new("A-101", ru("plan_cap")))
+        .unwrap();
     m.set_revisions(
         s,
         &[ddc_model::Revision {
@@ -392,7 +408,13 @@ fn project_keys_map_to_iso_cells_and_never_replace_automatic_ones() {
     );
     let f = long(0);
     let t = texts(&compose_sheet(&m, s, &ctx(&f)).unwrap().drawing, None);
-    for want in [ru("school_word"), ru("client_word"), ru("p7"), ru("plan_cap"), "04.11.26"] {
+    for want in [
+        ru("school_word"),
+        ru("client_word"),
+        ru("p7"),
+        ru("plan_cap"),
+        "04.11.26",
+    ] {
         assert!(t.iter().any(|x| x == want), "{want} in {t:?}");
     }
     for no in ["01.01.20", ru("foreign_title")] {
@@ -416,9 +438,15 @@ fn stamp_cells_match_the_composed_title_block() {
 #[test]
 fn cross_references_update_on_renumber_and_move() {
     let (mut m, lv, sec) = house();
-    let a = m.add_sheet(&SheetDef::new("A-101", ru("plan_cap"))).unwrap();
-    let b = m.add_sheet(&SheetDef::new("A-201", ru("sections_word"))).unwrap();
-    let c_sheet = m.add_sheet(&SheetDef::new("A-301", ru("other_word"))).unwrap();
+    let a = m
+        .add_sheet(&SheetDef::new("A-101", ru("plan_cap")))
+        .unwrap();
+    let b = m
+        .add_sheet(&SheetDef::new("A-201", ru("sections_word")))
+        .unwrap();
+    let c_sheet = m
+        .add_sheet(&SheetDef::new("A-301", ru("other_word")))
+        .unwrap();
     m.add_viewport(&plan(a, lv, 100.0)).unwrap();
     let f = long(0);
     // marks only: the plan's own number in its caption (Titles layer) is not counted
@@ -472,7 +500,9 @@ fn cross_references_update_on_renumber_and_move() {
 #[test]
 fn view_title_shows_number_name_and_scale() {
     let (mut m, lv, sec) = house();
-    let a = m.add_sheet(&SheetDef::new("A-101", ru("plan_cap"))).unwrap();
+    let a = m
+        .add_sheet(&SheetDef::new("A-101", ru("plan_cap")))
+        .unwrap();
     m.add_viewport(&plan(a, lv, 100.0)).unwrap();
     let mut second = section_on(a, sec);
     second.center = (330.0, 170.0);
@@ -495,8 +525,12 @@ fn view_title_shows_number_name_and_scale() {
 #[test]
 fn section_mark_stays_inside_crop_or_disappears() {
     let (mut m, lv, sec) = house();
-    let a = m.add_sheet(&SheetDef::new("A-101", ru("plan_cap"))).unwrap();
-    let b = m.add_sheet(&SheetDef::new("A-201", ru("sections_word"))).unwrap();
+    let a = m
+        .add_sheet(&SheetDef::new("A-101", ru("plan_cap")))
+        .unwrap();
+    let b = m
+        .add_sheet(&SheetDef::new("A-201", ru("sections_word")))
+        .unwrap();
     m.add_viewport(&section_on(b, sec)).unwrap();
     let mut v = plan(a, lv, 50.0);
     v.crop = Some([-1.0, -2.0, 9.0, 7.0]);
@@ -517,7 +551,9 @@ fn set_pdf_has_every_sheet_with_its_number() {
     let mut ids = vec![];
     for k in 0..5 {
         let number = format!("A-{}", 101 + k);
-        let id = m.add_sheet(&SheetDef::new(&number, ru("sheet_word"))).unwrap();
+        let id = m
+            .add_sheet(&SheetDef::new(&number, ru("sheet_word")))
+            .unwrap();
         m.add_viewport(&plan(id, lv, 100.0)).unwrap();
         ids.push(id);
     }
@@ -558,7 +594,9 @@ fn set_pdf_has_every_sheet_with_its_number() {
 #[test]
 fn vector_output_keeps_weights_and_hatch_in_pdf_and_dxf() {
     let (mut m, lv, _) = house();
-    let a = m.add_sheet(&SheetDef::new("A-101", ru("plan_cap"))).unwrap();
+    let a = m
+        .add_sheet(&SheetDef::new("A-101", ru("plan_cap")))
+        .unwrap();
     m.add_viewport(&plan(a, lv, 50.0)).unwrap();
     let f = long(0);
     let d = print_sheet(&m, a, &ctx(&f)).unwrap();
@@ -605,7 +643,9 @@ fn vector_output_keeps_weights_and_hatch_in_pdf_and_dxf() {
     assert!(on_hatch > 10, "{on_hatch}");
 
     // small scale: sections are filled in both formats
-    let b = m.add_sheet(&SheetDef::new("A-102", ru("site_plan"))).unwrap();
+    let b = m
+        .add_sheet(&SheetDef::new("A-102", ru("site_plan")))
+        .unwrap();
     m.add_viewport(&plan(b, lv, 200.0)).unwrap();
     let d2 = print_sheet(&m, b, &ctx(&f)).unwrap();
     let pdf2 = PdfFile::parse(&to_pdf(&[d2.to_pdf_sheet()]).unwrap()).unwrap();
@@ -623,7 +663,10 @@ fn sheet_has_measures() {
     use ddc_model::{MeasureAnchor, MeasureKind, MeasureSpec, ViewKey};
     let (mut m, lv, _) = house();
     for k in 1..=5 {
-        let anchors = [MeasureAnchor::Point([0.0, 1.0, 0.0]), MeasureAnchor::Point([k as f64, 1.0, 0.0])];
+        let anchors = [
+            MeasureAnchor::Point([0.0, 1.0, 0.0]),
+            MeasureAnchor::Point([k as f64, 1.0, 0.0]),
+        ];
         let spec = MeasureSpec {
             kind: MeasureKind::Distance,
             view: ViewKey::Plan(lv),
@@ -643,7 +686,13 @@ fn sheet_has_measures() {
     }
     // the same numbers reach the PDF
     let pdf = PdfFile::parse(&to_pdf(&[c.drawing.to_pdf_sheet()]).unwrap()).unwrap();
-    let pt: Vec<String> = pdf.page(0).unwrap().texts.iter().map(|t| t.string.clone()).collect();
+    let pt: Vec<String> = pdf
+        .page(0)
+        .unwrap()
+        .texts
+        .iter()
+        .map(|t| t.string.clone())
+        .collect();
     assert!(pt.iter().any(|t| t == "5000"), "{pt:?}");
     // a measurement without a number says why, never a zero
     assert_eq!(
@@ -657,12 +706,26 @@ fn sheet_orphan_measure_says_why_never_zero() {
     use ddc_model::{DimRef, MeasureAnchor, MeasureKind, MeasureSpec, ViewKey};
     let (mut m, lv, _) = house();
     let ids: Vec<i64> = {
-        let mut st = m.sql().prepare("SELECT id FROM wall WHERE level=?1 ORDER BY id").unwrap();
-        st.query_map([lv], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
+        let mut st = m
+            .sql()
+            .prepare("SELECT id FROM wall WHERE level=?1 ORDER BY id")
+            .unwrap();
+        st.query_map([lv], |r| r.get(0))
+            .unwrap()
+            .map(|r| r.unwrap())
+            .collect()
     };
     let anchors = [
-        MeasureAnchor::Dim(DimRef::WallEnd { wall: ids[0], face: 1, end: 0 }),
-        MeasureAnchor::Dim(DimRef::WallEnd { wall: ids[2], face: 0, end: 0 }),
+        MeasureAnchor::Dim(DimRef::WallEnd {
+            wall: ids[0],
+            face: 1,
+            end: 0,
+        }),
+        MeasureAnchor::Dim(DimRef::WallEnd {
+            wall: ids[2],
+            face: 0,
+            end: 0,
+        }),
     ];
     let spec = MeasureSpec {
         kind: MeasureKind::Distance,
@@ -678,6 +741,9 @@ fn sheet_orphan_measure_says_why_never_zero() {
     let c = compose_sheet(&m, s, &ctx(&f)).unwrap();
     let got = texts(&c.drawing, None);
     // an orphan keeps its last number (measure_text, Model::measure_info `last`), marked with why
-    let why = got.iter().find(|t| t.ends_with("(orphan:1)")).unwrap_or_else(|| panic!("{got:?}"));
+    let why = got
+        .iter()
+        .find(|t| t.ends_with("(orphan:1)"))
+        .unwrap_or_else(|| panic!("{got:?}"));
     assert!(!why.starts_with("0 "), "{got:?}");
 }

@@ -6,12 +6,12 @@
 //! largest rectangle. What no space asks for becomes the level's fill. The outside walls of the
 //! levels hold back the soil.
 
-use super::super::program::Light;
 use super::super::names;
+use super::super::program::Light;
 use super::super::tile::{m, Cell, Mm};
 use super::super::{PRole, ProjectSpec, RoomKind};
 use super::{Below, Level, Model, TSpace};
-use crate::{GenError, GLayout, WallRole};
+use crate::{GLayout, GenError, WallRole};
 
 type R = (Mm, Mm, Mm, Mm);
 
@@ -60,7 +60,13 @@ fn halves(r: R) -> (R, R) {
 /// The cells of level `b` (0 right under the ground floor) over the base plan the basement
 /// builder made: its stairs, lifts and corridors kept, its free rectangles given to the spaces
 /// of the level.
-pub(crate) fn level_cells(spec: &ProjectSpec, model: &Model, below: &Below, base: &[Cell], b: usize) -> Result<Vec<Cell>, GenError> {
+pub(crate) fn level_cells(
+    spec: &ProjectSpec,
+    model: &Model,
+    below: &Below,
+    base: &[Cell],
+    b: usize,
+) -> Result<Vec<Cell>, GenError> {
     let lang = spec.lang;
     let lvl = &below.levels[b.min(below.levels.len() - 1)];
     let mut out: Vec<Cell> = base.iter().filter(|c| core(c.kind)).cloned().collect();
@@ -70,20 +76,34 @@ pub(crate) fn level_cells(spec: &ProjectSpec, model: &Model, below: &Below, base
         }
     }
     let mut free: Vec<R> = base.iter().filter(|c| !core(c.kind)).map(rect).collect();
-    free.sort_by(|a, b| size(b).cmp(&size(a)).then(a.0.cmp(&b.0)).then(a.1.cmp(&b.1)));
+    free.sort_by(|a, b| {
+        size(b)
+            .cmp(&size(a))
+            .then(a.0.cmp(&b.0))
+            .then(a.1.cmp(&b.1))
+    });
     let fill = model
         .spaces
         .iter()
         .find(|s| s.class == lvl.fill)
-        .ok_or_else(|| infeasible(format!("typology: no class '{}' to fill the level", lvl.fill)))?;
+        .ok_or_else(|| {
+            infeasible(format!(
+                "typology: no class '{}' to fill the level",
+                lvl.fill
+            ))
+        })?;
     // a model with more storeys below than levels repeats the last level's fill only
     let own = b < below.levels.len();
     let mut want: Vec<&TSpace> = model
         .spaces
         .iter()
-        .filter(|s| own && s.level == Level::Below(b as u32 + 1) && s.class != lvl.fill && s.count > 0)
+        .filter(|s| {
+            own && s.level == Level::Below(b as u32 + 1) && s.class != lvl.fill && s.count > 0
+        })
         .collect();
-    want.sort_by(|a, c| (c.target_area() * f64::from(c.count)).total_cmp(&(a.target_area() * f64::from(a.count))));
+    want.sort_by(|a, c| {
+        (c.target_area() * f64::from(c.count)).total_cmp(&(a.target_area() * f64::from(a.count)))
+    });
     for s in want {
         for _ in 0..s.count {
             if free.is_empty() {
@@ -110,12 +130,18 @@ fn halve_for(out: &mut Vec<Cell>, s: &TSpace, lang: &str, b: usize) -> Result<()
     let largest = |same: bool| {
         out.iter()
             .enumerate()
-            .filter(|(_, c)| !core(c.kind) && (!same || (c.kind == s.kind && c.name == s.display(lang))))
+            .filter(|(_, c)| {
+                !core(c.kind) && (!same || (c.kind == s.kind && c.name == s.display(lang)))
+            })
             .max_by_key(|(_, c)| size(&rect(c)))
             .map(|(i, _)| i)
     };
     let at = largest(true).or_else(|| largest(false)).ok_or_else(|| {
-        infeasible(format!("level below {}: no room left for '{}'; widen the footprint or lower its count", b + 1, s.name.en))
+        infeasible(format!(
+            "level below {}: no room left for '{}'; widen the footprint or lower its count",
+            b + 1,
+            s.name.en
+        ))
     })?;
     let (a, z) = halves(rect(&out[at]));
     (out[at].x0, out[at].y0, out[at].x1, out[at].y1) = a;

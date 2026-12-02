@@ -25,8 +25,17 @@ pub(crate) enum DelWord {
 /// Words that mark a row for deletion (compared case-folded and trimmed). Non-ASCII ones are
 /// escapes: Cyrillic x, the Russian words for "yes" and "delete", check marks.
 const DEL_YES: [&str; 11] = [
-    "delete", "x", "\u{0445}", "1", "true", "yes", "\u{0434}\u{0430}",
-    "\u{0443}\u{0434}\u{0430}\u{043b}\u{0438}\u{0442}\u{044c}", "+", "\u{2713}", "\u{2714}",
+    "delete",
+    "x",
+    "\u{0445}",
+    "1",
+    "true",
+    "yes",
+    "\u{0434}\u{0430}",
+    "\u{0443}\u{0434}\u{0430}\u{043b}\u{0438}\u{0442}\u{044c}",
+    "+",
+    "\u{2713}",
+    "\u{2714}",
 ];
 /// Words that mean "keep" (an empty cell does too).
 const DEL_NO: [&str; 5] = ["0", "no", "false", "\u{043d}\u{0435}\u{0442}", "-"];
@@ -37,7 +46,13 @@ pub(crate) fn delete_word(d: &calamine::Data) -> DelWord {
     use calamine::Data;
     match d {
         Data::Empty => DelWord::No,
-        Data::Bool(b) => if *b { DelWord::Yes } else { DelWord::No },
+        Data::Bool(b) => {
+            if *b {
+                DelWord::Yes
+            } else {
+                DelWord::No
+            }
+        }
         d => {
             let shown = d.to_string();
             let t = shown.trim();
@@ -198,8 +213,8 @@ fn dec_from_tag(tag: &str) -> Option<Dec> {
     }
     match lang {
         "en" | "ja" | "zh" | "ko" | "he" | "th" => Some(Dec::Point),
-        "ru" | "de" | "fr" | "it" | "pt" | "nl" | "pl" | "cs" | "sk" | "uk" | "tr" | "sv" | "da"
-        | "nb" | "no" | "fi" | "hu" | "ro" | "bg" => Some(Dec::Comma),
+        "ru" | "de" | "fr" | "it" | "pt" | "nl" | "pl" | "cs" | "sk" | "uk" | "tr" | "sv"
+        | "da" | "nb" | "no" | "fi" | "hu" | "ro" | "bg" => Some(Dec::Comma),
         _ => None,
     }
 }
@@ -291,7 +306,11 @@ pub(crate) fn number(s: &str, dec: Option<Dec>) -> Result<f64, NumErr> {
     let grouped_by_mark = spaces || quotes;
     // (decimal mark, grouping mark), as settled by the text or the book
     let (decm, grpm): (Option<char>, Option<char>) = if c > 0 && p > 0 {
-        let d = if body.rfind(',') > body.rfind('.') { ',' } else { '.' };
+        let d = if body.rfind(',') > body.rfind('.') {
+            ','
+        } else {
+            '.'
+        };
         let g = if d == ',' { '.' } else { ',' };
         if body.matches(d).count() != 1 || grouped_by_mark {
             return Err(NumErr::Invalid);
@@ -365,7 +384,11 @@ fn num(t: &str) -> Result<f64, NumErr> {
     let t = t.trim();
     if let Some((a, b)) = t.split_once('/') {
         let (a, b) = (num(a)?, num(b)?);
-        return if b != 0.0 { Ok(a / b) } else { Err(NumErr::Invalid) };
+        return if b != 0.0 {
+            Ok(a / b)
+        } else {
+            Err(NumErr::Invalid)
+        };
     }
     number(t, None)
 }
@@ -485,7 +508,13 @@ fn text_readings(model: &str, dec: Option<Dec>) -> Vec<f64> {
     };
     rules
         .iter()
-        .filter_map(|&(mark, group)| strict_number(model, mark, &[group, space[0], space[1], space[2], space[3]]))
+        .filter_map(|&(mark, group)| {
+            strict_number(
+                model,
+                mark,
+                &[group, space[0], space[1], space[2], space[3]],
+            )
+        })
         .collect()
 }
 
@@ -536,7 +565,14 @@ fn strict_number(model: &str, mark: char, groups: &[char]) -> Option<f64> {
     if int_digits.is_empty() && frac.is_none() {
         return None;
     }
-    let mut t = format!("{sign}{}", if int_digits.is_empty() { "0" } else { &int_digits });
+    let mut t = format!(
+        "{sign}{}",
+        if int_digits.is_empty() {
+            "0"
+        } else {
+            &int_digits
+        }
+    );
     if let Some(f) = frac {
         t.push('.');
         t.push_str(f);
@@ -570,7 +606,11 @@ pub(crate) fn num_text(cell: &calamine::Data, model: &str, dec: Option<Dec>) -> 
     }
     let r = round15(n);
     if !m.is_empty() && text_readings(m, dec).into_iter().any(|x| round15(x) == r) {
-        return if sig_digits(m) > 15 { NumText::Lossy } else { NumText::Same };
+        return if sig_digits(m) > 15 {
+            NumText::Lossy
+        } else {
+            NumText::Same
+        };
     }
     if r.abs() >= 1e15 {
         return NumText::Lossy;
@@ -639,8 +679,14 @@ mod tests {
         assert_eq!(header_factor(&h("h", dm), Dim::Len), Some(0.1));
         assert_eq!(header_factor(&h("h", m), Dim::Len), Some(1.0));
         assert_eq!(header_factor(&h("h", km), Dim::Len), Some(1e3));
-        assert_eq!(header_factor(&h("h", "\u{41c}\u{41c}"), Dim::Len), Some(1e-3));
-        assert_eq!(header_factor("h [\u{a0}\u{43c}\u{a0}]", Dim::Len), Some(1.0));
+        assert_eq!(
+            header_factor(&h("h", "\u{41c}\u{41c}"), Dim::Len),
+            Some(1e-3)
+        );
+        assert_eq!(
+            header_factor("h [\u{a0}\u{43c}\u{a0}]", Dim::Len),
+            Some(1.0)
+        );
         for a in ["\u{43c}2", "\u{43c}\u{b2}", "\u{43c}^2"] {
             assert_eq!(header_factor(&h("a", a), Dim::Area), Some(1.0), "{a}");
         }
@@ -693,8 +739,23 @@ mod tests {
             assert_eq!(number(s, None), Ok(*v), "{s:?}");
         }
         let bad = [
-            "", "-", "abc", "1,2,3", "1,25,000", "12 5", "1 250'000", "1,250.000,5", "1.2.3,4",
-            "1,", "1e", "inf", "NaN", "1,5e3", "1 250,000.5", "--5", "1'250 5",
+            "",
+            "-",
+            "abc",
+            "1,2,3",
+            "1,25,000",
+            "12 5",
+            "1 250'000",
+            "1,250.000,5",
+            "1.2.3,4",
+            "1,",
+            "1e",
+            "inf",
+            "NaN",
+            "1,5e3",
+            "1 250,000.5",
+            "--5",
+            "1'250 5",
         ];
         for s in bad {
             assert_eq!(number(s, None), Err(NumErr::Invalid), "{s:?}");
@@ -711,7 +772,10 @@ mod tests {
             ("\u{2212}3,000", -3000.0, -3.0),
         ];
         for (s, g, d) in cases {
-            let e = NumErr::Ambiguous { grouped: *g, decimal: *d };
+            let e = NumErr::Ambiguous {
+                grouped: *g,
+                decimal: *d,
+            };
             assert_eq!(number(s, None), Err(e), "{s:?}");
             // never a value: lengths with or without a unit refuse it too
             assert_eq!(len_value(s, 1.0), Err(e), "{s:?}");
@@ -722,7 +786,10 @@ mod tests {
             num_reason(number("1,250", None).unwrap_err(), " 1,250 ", String::new()),
             "ambiguous number '1,250': write 1250 (thousands) or 1.25 (decimal)"
         );
-        assert_eq!(num_reason(NumErr::Invalid, "x", "fallback".into()), "fallback");
+        assert_eq!(
+            num_reason(NumErr::Invalid, "x", "fallback".into()),
+            "fallback"
+        );
     }
 
     #[test]
@@ -753,7 +820,10 @@ mod tests {
             ("-1.250", -1250.0, -1.25),
         ];
         for (s, g, d) in cases {
-            let e = NumErr::Ambiguous { grouped: *g, decimal: *d };
+            let e = NumErr::Ambiguous {
+                grouped: *g,
+                decimal: *d,
+            };
             assert_eq!(number(s, None), Err(e), "{s:?}");
             assert_eq!(parse_len(s, 1.0), None, "{s:?}");
         }
@@ -797,8 +867,14 @@ mod tests {
     fn point_decimal_three_digits_resolved_by_book_locale() {
         let rows = [("units", "metric"), ("locale", "en-US")];
         assert_eq!(dec_from_info(rows.into_iter()), Some(Dec::Point));
-        assert_eq!(dec_from_info([("locale", "de_DE")].into_iter()), Some(Dec::Comma));
-        assert_eq!(dec_from_info([("decimal", "comma")].into_iter()), Some(Dec::Comma));
+        assert_eq!(
+            dec_from_info([("locale", "de_DE")].into_iter()),
+            Some(Dec::Comma)
+        );
+        assert_eq!(
+            dec_from_info([("decimal", "comma")].into_iter()),
+            Some(Dec::Comma)
+        );
         assert_eq!(dec_from_info([("units", "metric")].into_iter()), None);
         {
             let _g = DecGuard::set(dec_from_info(rows.into_iter()));
@@ -810,7 +886,10 @@ mod tests {
             assert_eq!(number("1.250", None), Ok(1250.0));
             assert_eq!(number("1,250", None), Ok(1.25));
         }
-        assert!(matches!(number("1.250", None), Err(NumErr::Ambiguous { .. })));
+        assert!(matches!(
+            number("1.250", None),
+            Err(NumErr::Ambiguous { .. })
+        ));
     }
 
     #[test]

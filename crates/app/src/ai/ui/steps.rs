@@ -321,8 +321,13 @@ pub fn why(text: &str) -> Why {
     }
     if has("timed out") || has("timeout") {
         Why::Timeout
-    } else if has("not found") || has("no such") || has("does not exist") || has("unknown element")
-        || has("is gone") || has("no new element") || has("unknown tool")
+    } else if has("not found")
+        || has("no such")
+        || has("does not exist")
+        || has("unknown element")
+        || has("is gone")
+        || has("no new element")
+        || has("unknown tool")
     {
         Why::NotFound
     } else if has("not allowed") || has("denied") || has("read-only") || has("forbidden") {
@@ -362,7 +367,11 @@ pub fn reason_line(cat: &Catalog, err: Option<&str>) -> String {
     match (w, detail) {
         (Why::Other, Some(d)) => {
             let short: String = d.chars().take(DETAIL_CHARS).collect();
-            let dots = if d.chars().count() > DETAIL_CHARS { "\u{2026}" } else { "" };
+            let dots = if d.chars().count() > DETAIL_CHARS {
+                "\u{2026}"
+            } else {
+                ""
+            };
             format!("{base}: {short}{dots}")
         }
         _ => base,
@@ -598,12 +607,7 @@ fn row(
                 } else {
                     th.c("text.secondary")
                 };
-                widgets::elided_label(
-                    ui,
-                    &tool_name(cat, &s.name),
-                    th.font(Role::Caption),
-                    col,
-                );
+                widgets::elided_label(ui, &tool_name(cat, &s.name), th.font(Role::Caption), col);
             });
         });
     });
@@ -717,8 +721,7 @@ pub fn card(
                 egui::pos2(title_right, r.bottom()),
             );
             let font = th.font(Role::Section);
-            let title_cut =
-                widgets::text::paint_in(ui, title_rect, &title, font, col, Align::Min);
+            let title_cut = widgets::text::paint_in(ui, title_rect, &title, font, col, Align::Min);
             if line_cut || title_cut {
                 head.on_hover_text(format!("{title}{}{line}", cat.t("ai.stream.sep")));
             }
@@ -818,16 +821,23 @@ mod tests {
         assert_eq!(why("[not run: the turn ended]"), Why::Skipped);
         assert_eq!(why("element 12 not found"), Why::NotFound);
         // the plan's own words for a reference the model invented or lost
-        assert_eq!(why(r#"{"error":"element is gone: wall:999"}"#), Why::NotFound);
+        assert_eq!(
+            why(r#"{"error":"element is gone: wall:999"}"#),
+            Why::NotFound
+        );
         assert_eq!(why("no new element n9 in this plan"), Why::NotFound);
-        assert_eq!(why("element was changed or replaced: door:5 is a window"), Why::Stale);
+        assert_eq!(
+            why("element was changed or replaced: door:5 is a window"),
+            Why::Stale
+        );
         assert_eq!(why("the tool timed out"), Why::Timeout);
         assert_eq!(why("invalid filter: expected a category"), Why::Invalid);
         assert_eq!(why("the model is read-only"), Why::Denied);
         assert_eq!(why("something odd"), Why::Other);
         assert_eq!(why("unknown tool: view_measure"), Why::NotFound);
         let c = cat(Lang::En);
-        assert!(reason_line(&c, Some("door GF-D06 hit the frame")).ends_with(": door GF-D06 hit the frame"));
+        assert!(reason_line(&c, Some("door GF-D06 hit the frame"))
+            .ends_with(": door GF-D06 hit the frame"));
         assert_eq!(reason_line(&c, None), why_text(&c, Why::Other));
         assert_eq!(why(""), Why::Other);
     }
@@ -947,7 +957,10 @@ mod tests {
         assert_eq!((ok.state(), ok.ms, ok.err), (State::Ok, Some(12), None));
         let mut c = Step::start("clash", 0);
         c.stop(None, 33);
-        assert_eq!(Step::from_row(&c.to_row()).unwrap().state(), State::Cancelled);
+        assert_eq!(
+            Step::from_row(&c.to_row()).unwrap().state(),
+            State::Cancelled
+        );
     }
 
     #[test]
@@ -955,13 +968,20 @@ mod tests {
         let old = Step::from_row(r#"{"n":"query_elements","ok":true}"#).unwrap();
         assert_eq!((old.state(), old.ms), (State::Ok, None));
         let bare = Step::from_row(r#"{"n":"page"}"#).unwrap();
-        assert_eq!(bare.state(), State::Cancelled, "never running after a reload");
+        assert_eq!(
+            bare.state(),
+            State::Cancelled,
+            "never running after a reload"
+        );
         let leaked = Step::from_row(r#"{"n":"page","ok":true,"e":"secret text"}"#).unwrap();
         assert_eq!(leaked.err, None, "only a failed step has a reason");
         assert_eq!(Step::from_row("not json"), None);
         assert_eq!(Step::from_row(r#"{"ok":true}"#), None);
         assert_eq!(Step::from_row(r#"{"n":"Bad Name"}"#), None);
-        assert_eq!(Step::from_row(&format!(r#"{{"n":"{}"}}"#, "a".repeat(80))), None);
+        assert_eq!(
+            Step::from_row(&format!(r#"{{"n":"{}"}}"#, "a".repeat(80))),
+            None
+        );
     }
 
     #[test]
@@ -992,7 +1012,13 @@ mod tests {
     #[test]
     fn a_long_run_keeps_the_latest_failures_and_steps() {
         let steps: Vec<Step> = (0..40)
-            .map(|i| if i % 10 == 0 { failed("clash", 1, "x") } else { done("page", 1) })
+            .map(|i| {
+                if i % 10 == 0 {
+                    failed("clash", 1, "x")
+                } else {
+                    done("page", 1)
+                }
+            })
             .collect();
         let run: Vec<&Step> = steps.iter().collect();
         let kept = saved(&run);
@@ -1038,8 +1064,21 @@ mod tests {
             "ai.step.why.server_plain",
         ];
         for w in [
-            "auth", "rate", "context", "no_tools", "blocked", "network", "server", "protocol",
-            "timeout", "not_found", "invalid", "denied", "stale", "skipped", "other",
+            "auth",
+            "rate",
+            "context",
+            "no_tools",
+            "blocked",
+            "network",
+            "server",
+            "protocol",
+            "timeout",
+            "not_found",
+            "invalid",
+            "denied",
+            "stale",
+            "skipped",
+            "other",
         ] {
             keys.push(Box::leak(format!("ai.step.why.{w}").into_boxed_str()));
         }

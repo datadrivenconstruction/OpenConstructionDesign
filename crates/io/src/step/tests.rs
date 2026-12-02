@@ -8,7 +8,9 @@ use crate::job::{Progress, CANCELLED};
 use crate::meshx::{MeshSet, Part};
 
 fn data(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/step").join(name)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/data/step")
+        .join(name)
 }
 
 fn load(name: &str) -> (MeshSet, Vec<String>) {
@@ -20,7 +22,9 @@ fn volume(p: &Part) -> f64 {
         .iter()
         .map(|t| {
             let [a, b, c] = t.map(|i| p.positions[i as usize]);
-            (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]))
+            (a[0] * (b[1] * c[2] - b[2] * c[1])
+                + a[1] * (b[2] * c[0] - b[0] * c[2])
+                + a[2] * (b[0] * c[1] - b[1] * c[0]))
                 / 6.0
         })
         .sum()
@@ -43,7 +47,10 @@ fn box_planes_metres_and_colour() {
     assert_eq!(p.triangles.len(), 12);
     assert_eq!(p.name, "Grösse Box");
     let (lo, hi) = p.bbox().unwrap();
-    assert!(near(lo, [0.0; 3], 1e-12) && near(hi, [0.1, 0.2, 0.3], 1e-12), "{lo:?} {hi:?}");
+    assert!(
+        near(lo, [0.0; 3], 1e-12) && near(hi, [0.1, 0.2, 0.3], 1e-12),
+        "{lo:?} {hi:?}"
+    );
     assert!((volume(p) - 0.006).abs() < 1e-9, "{}", volume(p));
     assert_eq!(material(&m, p), "step #cc3333");
 }
@@ -57,7 +64,10 @@ fn cylinder(name: &str) {
     let exact = std::f64::consts::PI * 0.01 * 0.01 * 0.02;
     assert!((v - exact).abs() < exact * 0.01, "{name}: {v} vs {exact}");
     let (lo, hi) = p.bbox().unwrap();
-    assert!(near(lo, [-0.01, -0.01, 0.0], 1e-4) && near(hi, [0.01, 0.01, 0.02], 1e-4), "{lo:?} {hi:?}");
+    assert!(
+        near(lo, [-0.01, -0.01, 0.0], 1e-4) && near(hi, [0.01, 0.01, 0.02], 1e-4),
+        "{lo:?} {hi:?}"
+    );
 }
 
 #[test]
@@ -79,7 +89,10 @@ fn sphere_single_face_with_seam() {
     let v = volume(p);
     assert!((v - exact).abs() < exact * 0.02, "{v} vs {exact}");
     let (lo, hi) = p.bbox().unwrap();
-    assert!(near(lo, [-0.01; 3], 2e-4) && near(hi, [0.01; 3], 2e-4), "{lo:?} {hi:?}");
+    assert!(
+        near(lo, [-0.01; 3], 2e-4) && near(hi, [0.01; 3], 2e-4),
+        "{lo:?} {hi:?}"
+    );
 }
 
 #[test]
@@ -89,7 +102,10 @@ fn faceted_tetra_in_inches() {
     let p = &m.parts[0];
     assert_eq!(p.triangles.len(), 4);
     let (lo, hi) = p.bbox().unwrap();
-    assert!(near(lo, [0.0; 3], 1e-12) && near(hi, [0.0254; 3], 1e-12), "{lo:?} {hi:?}");
+    assert!(
+        near(lo, [0.0; 3], 1e-12) && near(hi, [0.0254; 3], 1e-12),
+        "{lo:?} {hi:?}"
+    );
     let exact = 0.0254f64.powi(3) / 6.0;
     assert!((volume(p) - exact).abs() < exact * 1e-9, "{}", volume(p));
 }
@@ -102,8 +118,14 @@ fn assembly_instances_placed() {
     assert_ne!(m.parts[0].key, m.parts[1].key);
     let mut boxes: Vec<_> = m.parts.iter().map(|p| p.bbox().unwrap()).collect();
     boxes.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
-    assert!(near(boxes[0].0, [0.0; 3], 1e-12) && near(boxes[0].1, [0.01; 3], 1e-12), "{boxes:?}");
-    assert!(near(boxes[1].0, [0.09, 0.0, 0.0], 1e-12) && near(boxes[1].1, [0.1, 0.01, 0.01], 1e-12), "{boxes:?}");
+    assert!(
+        near(boxes[0].0, [0.0; 3], 1e-12) && near(boxes[0].1, [0.01; 3], 1e-12),
+        "{boxes:?}"
+    );
+    assert!(
+        near(boxes[1].0, [0.09, 0.0, 0.0], 1e-12) && near(boxes[1].1, [0.1, 0.01, 0.01], 1e-12),
+        "{boxes:?}"
+    );
     for p in &m.parts {
         assert!(p.name.contains("Block"), "{}", p.name);
         assert!((volume(p) - 1e-6).abs() < 1e-12);
@@ -115,7 +137,10 @@ fn assembly_instances_placed() {
 fn malformed_entity_is_located() {
     let text = b"ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n#1=CARTESIAN_POINT('',(0.,0.,0.));\n#2=CARTESIAN_POINT('',(0.,0.,0.) 1.);\nENDSEC;\nEND-ISO-10303-21;\n";
     let e = read_bytes(text, "bad.stp", None).unwrap_err();
-    assert!(e.starts_with("bad.stp: ") && e.contains("#2") && e.contains("byte offset"), "{e}");
+    assert!(
+        e.starts_with("bad.stp: ") && e.contains("#2") && e.contains("byte offset"),
+        "{e}"
+    );
     assert!(e.contains("line 6"), "{e}");
 }
 
@@ -140,10 +165,16 @@ fn progress_trail_and_cancel() {
     let p = Progress::new();
     load_with(&p);
     let trail = p.trail();
-    assert!(trail.contains(&"job.stage.parse") && trail.contains(&"job.stage.plan"), "{trail:?}");
+    assert!(
+        trail.contains(&"job.stage.parse") && trail.contains(&"job.stage.plan"),
+        "{trail:?}"
+    );
     let p = Progress::new();
     p.cancel();
-    assert_eq!(read_file(&data("box_mm.stp"), Some(&p)).unwrap_err(), CANCELLED);
+    assert_eq!(
+        read_file(&data("box_mm.stp"), Some(&p)).unwrap_err(),
+        CANCELLED
+    );
 }
 
 fn load_with(p: &Progress) {

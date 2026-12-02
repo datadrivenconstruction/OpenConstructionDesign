@@ -108,14 +108,20 @@ mod tests {
                 assert!(back, "{cat:?}: undo restores the row");
             } else {
                 assert!(!changed, "{cat:?}: refusal must not touch the model");
-                assert_eq!(fx.ed.pushes, pushes, "{cat:?}: refusal must not add an undo step");
+                assert_eq!(
+                    fx.ed.pushes, pushes,
+                    "{cat:?}: refusal must not add an undo step"
+                );
             }
         }
     }
 
     #[test]
     fn selectable_picks_are_not_owned() {
-        assert!(!delete_targets(&mut fixture().ed, &[Target::new(Cat::Wall, 1)]));
+        assert!(!delete_targets(
+            &mut fixture().ed,
+            &[Target::new(Cat::Wall, 1)]
+        ));
         // a zone has an editor selection: the selection delete owns it
         let zone = Target::new(Cat::Ext(EXT_CORE_BASE + 2), 1);
         assert!(!delete_targets(&mut fixture().ed, &[zone]));

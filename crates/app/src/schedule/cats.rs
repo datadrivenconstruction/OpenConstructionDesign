@@ -388,7 +388,12 @@ fn datums(ed: &Editor, cat: Cat, lang: Lang) -> (Vec<Col>, Vec<Row>) {
             .prepare("SELECT id,name,ax,ay,bx,by FROM ref_plane ORDER BY id")
             .and_then(|mut st| {
                 st.query_map([], |r| {
-                    Ok((r.get(0)?, r.get(1)?, (r.get(2)?, r.get(3)?), (r.get(4)?, r.get(5)?)))
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        (r.get(2)?, r.get(3)?),
+                        (r.get(4)?, r.get(5)?),
+                    ))
                 })?
                 .collect()
             })
@@ -483,7 +488,10 @@ pub fn build(ed: &Editor, cat: Cat, lang: Lang) -> (Vec<Col>, Vec<Row>) {
         return (cols, vec![]);
     }
     let kinds: Vec<K> = cols.iter().map(|c| c.kind).collect();
-    let coded: Vec<bool> = cols.iter().map(|c| CODED.contains(&c.key.as_str())).collect();
+    let coded: Vec<bool> = cols
+        .iter()
+        .map(|c| CODED.contains(&c.key.as_str()))
+        .collect();
     let n = cols.len();
     let got = ed.model.sql().prepare(sql).and_then(|mut st| {
         st.query_map([ed.level], |r| {
@@ -600,8 +608,16 @@ mod tests {
             })
             .collect();
         let _ = std::fs::remove_file(&p);
-        for want in ["IFC class", "Classification.Uniclass", "IfcFurniture.TABLE", "Pr_40_50_12"] {
-            assert!(cells.iter().any(|c| c.contains(want)), "{want} not in {cells:?}");
+        for want in [
+            "IFC class",
+            "Classification.Uniclass",
+            "IfcFurniture.TABLE",
+            "Pr_40_50_12",
+        ] {
+            assert!(
+                cells.iter().any(|c| c.contains(want)),
+                "{want} not in {cells:?}"
+            );
         }
     }
 

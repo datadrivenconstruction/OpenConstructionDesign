@@ -104,7 +104,9 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
 fn mint_ikey(db: &Connection, id: i64, hash: &str) -> Result<String, Error> {
     // the uid is an integer in files made by the app and text in older or imported ones
     let uid = match db
-        .query_row("SELECT value FROM meta WHERE key='project_uid'", [], |r| r.get::<_, Value>(0))
+        .query_row("SELECT value FROM meta WHERE key='project_uid'", [], |r| {
+            r.get::<_, Value>(0)
+        })
         .optional()?
     {
         Some(Value::Integer(i)) => i.to_string(),
@@ -181,8 +183,11 @@ pub(crate) fn fingerprint(db: &Connection, tbl: &str, el: i64) -> Result<Option<
         })
         .optional()?;
     let Some(vals) = row else { return Ok(None) };
-    let mut cols: Vec<(&String, &Value)> =
-        names.iter().zip(&vals).filter(|(n, _)| *n != "id").collect();
+    let mut cols: Vec<(&String, &Value)> = names
+        .iter()
+        .zip(&vals)
+        .filter(|(n, _)| *n != "id")
+        .collect();
     cols.sort_by(|a, b| a.0.cmp(b.0));
     let mut h = Sha256::new();
     for (n, v) in cols {
@@ -210,7 +215,10 @@ pub(crate) fn fingerprint(db: &Connection, tbl: &str, el: i64) -> Result<Option<
         }
     }
     Ok(Some(
-        h.finalize()[..16].iter().map(|b| format!("{b:02x}")).collect(),
+        h.finalize()[..16]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect(),
     ))
 }
 
@@ -265,7 +273,10 @@ impl Model {
             let keys: Vec<&str> = parts.iter().map(|p| p.key.as_str()).collect();
             seal(db, id, &keys)?;
             let inv = Inv::default()
-                .sql("DELETE FROM recipe_part WHERE recipe=?1", vec![Value::Integer(id)])
+                .sql(
+                    "DELETE FROM recipe_part WHERE recipe=?1",
+                    vec![Value::Integer(id)],
+                )
                 .delete("recipe", "id", id);
             Ok((id, id, inv))
         })
@@ -431,7 +442,9 @@ fn has_table(db: &Connection) -> Result<bool, Error> {
 /// The component row of a role-tagged solid goes with the solid: row and link, undo restores both.
 pub(crate) fn drop_role_comp(db: &Connection, solid: i64, inv: Inv) -> Result<Inv, Error> {
     let comp: Option<i64> = db
-        .query_row("SELECT comp FROM solid_comp WHERE solid=?1", [solid], |r| r.get(0))
+        .query_row("SELECT comp FROM solid_comp WHERE solid=?1", [solid], |r| {
+            r.get(0)
+        })
         .optional()?;
     let Some(comp) = comp else { return Ok(inv) };
     let inv = inv
@@ -452,7 +465,10 @@ impl Model {
                 "INSERT OR REPLACE INTO solid_comp(solid, comp) VALUES (?1,?2)",
                 params![solid, comp],
             )?;
-            let inv = Inv::default().sql("DELETE FROM solid_comp WHERE solid=?1", vec![Value::Integer(solid)]);
+            let inv = Inv::default().sql(
+                "DELETE FROM solid_comp WHERE solid=?1",
+                vec![Value::Integer(solid)],
+            );
             Ok(((), solid, inv))
         })
     }
@@ -563,7 +579,9 @@ mod tests {
         assert_ne!(keys[0], keys[1]);
         // a second open keeps them
         migrate(&db).unwrap();
-        let again: String = db.query_row("SELECT ikey FROM recipe WHERE id=1", [], |r| r.get(0)).unwrap();
+        let again: String = db
+            .query_row("SELECT ikey FROM recipe WHERE id=1", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(again, keys[0]);
     }
 

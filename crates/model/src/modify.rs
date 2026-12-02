@@ -599,7 +599,9 @@ fn reject_group_scale(db: &Connection, ts: &[Target], copy: bool) -> Result<(), 
         let (k, id) = table_of(*t);
         let n: i64 = st.query_row(params![k, id], |r| r.get(0))?;
         if n > 0 {
-            return Err(Error::Invalid("group members cannot be scaled: ungroup first".into()));
+            return Err(Error::Invalid(
+                "group members cannot be scaled: ungroup first".into(),
+            ));
         }
     }
     Ok(())
@@ -933,7 +935,12 @@ pub(crate) fn apply(
     for (sid, ps) in &splines {
         let rows: Vec<i64> = if copy {
             ps.iter()
-                .map(|w| map.walls.get(w).copied().ok_or(Error::Modify(ModifyError::NotFound(Target::Wall(*w)))))
+                .map(|w| {
+                    map.walls
+                        .get(w)
+                        .copied()
+                        .ok_or(Error::Modify(ModifyError::NotFound(Target::Wall(*w))))
+                })
                 .collect::<Result<_, _>>()?
         } else {
             ps.clone()
@@ -950,7 +957,22 @@ pub(crate) fn apply(
     // wall tops under roofs: only the walls this edit can reach, not the whole model
     let moved: &[Target] = if copy { &out } else { &ts };
     let pick = |f: fn(&Target) -> Option<i64>| moved.iter().filter_map(f).collect::<Vec<i64>>();
-    let (ws, rs) = (pick(|t| if let Target::Wall(w) = t { Some(*w) } else { None }), pick(|t| if let Target::Roof(r) = t { Some(*r) } else { None }));
+    let (ws, rs) = (
+        pick(|t| {
+            if let Target::Wall(w) = t {
+                Some(*w)
+            } else {
+                None
+            }
+        }),
+        pick(|t| {
+            if let Target::Roof(r) = t {
+                Some(*r)
+            } else {
+                None
+            }
+        }),
+    );
     crate::roof_auto::retrim_after_xf(db, s, &ws, &rs)?;
     Ok(out)
 }
@@ -1015,9 +1037,15 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
                 params![id, b.0, b.1, a.0, a.1, top],
             )?;
             let prof: Option<String> = db
-                .query_row("SELECT data FROM wall_profile WHERE wall=?1", [id], |r| r.get(0))
+                .query_row("SELECT data FROM wall_profile WHERE wall=?1", [id], |r| {
+                    r.get(0)
+                })
                 .optional()?;
-            if let Some(mut p) = prof.as_deref().map(crate::sketch::parse_profile).transpose()? {
+            if let Some(mut p) = prof
+                .as_deref()
+                .map(crate::sketch::parse_profile)
+                .transpose()?
+            {
                 for ring in std::iter::once(&mut p.outer).chain(p.holes.iter_mut()) {
                     ring.iter_mut().for_each(|q| q.0 = l - q.0);
                     ring.reverse();
@@ -1064,7 +1092,10 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
                 let (s, off) = (dot(v, u), u.0 * v.1 - u.1 * v.0);
                 let (par, perp) = (dot(mu, u), u.0 * mu.1 - u.1 * mu.0);
                 if off.abs() > EPS || (par.abs() < 1.0 - 1e-9 && perp.abs() < 1.0 - 1e-9) {
-                    return me(ModifyError::Unsupported("mirror off its wall's line or normal", t));
+                    return me(ModifyError::Unsupported(
+                        "mirror off its wall's line or normal",
+                        t,
+                    ));
                 }
                 na = s - width / 2.0;
                 (flip_hinge, flip_side) = (par < 0.0, par > 0.0);
@@ -1178,7 +1209,10 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
                 |r| r.get(0),
             )?;
             if mir && arcs > 0 {
-                return me(ModifyError::Unsupported("mirror of a roof with arc edges", t));
+                return me(ModifyError::Unsupported(
+                    "mirror of a roof with arc edges",
+                    t,
+                ));
             }
             let mut new = crate::roof_xf::transformed(&s, &|q| xf.p(q), mir);
             if let crate::roofs::RoofKind::Extrusion { profile, depth, .. } = &mut new.kind {
@@ -1198,7 +1232,10 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
             };
             for (k, x, y) in sky {
                 let q = xf.p((x, y));
-                db.execute("UPDATE skylight SET x=?2,y=?3 WHERE id=?1", params![k, q.0, q.1])?;
+                db.execute(
+                    "UPDATE skylight SET x=?2,y=?3 WHERE id=?1",
+                    params![k, q.0, q.1],
+                )?;
             }
             // walls hanging under the roof keep a valid profile; the batch snapshot restores them
             crate::roofs::reattach_soft(db, id, crate::ops::Inv::default())?;
@@ -1266,14 +1303,22 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
             let k2 = if nm { -1.0 } else { 1.0 };
             let nr = (k2 * col0.1).atan2(k2 * col0.0);
             // a plan reflection S passes through the plan turn as S·T·S on the tilt
-            let tilt: Option<String> = db.query_row("SELECT tilt FROM comp WHERE id=?1", [id], |r| r.get(0))?;
+            let tilt: Option<String> =
+                db.query_row("SELECT tilt FROM comp WHERE id=?1", [id], |r| r.get(0))?;
             let tilt = crate::components::tilt_parse(tilt).map(|q| match mir {
                 true => [q[0], -q[1], -q[2], q[3]],
                 false => q,
             });
             db.execute(
                 "UPDATE comp SET x=?2, y=?3, rotation=?4, mirror=?5, tilt=?6 WHERE id=?1",
-                params![id, p.0, p.1, nr, nm as i64, crate::components::tilt_text(tilt)],
+                params![
+                    id,
+                    p.0,
+                    p.1,
+                    nr,
+                    nm as i64,
+                    crate::components::tilt_text(tilt)
+                ],
             )?;
         }
         Target::Mesh(id) => crate::meshes::xf_mesh(db, id, xf.m, xf.t, 0.0)?,
@@ -1378,7 +1423,9 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
 fn scale_wall(db: &Connection, id: i64, w: &WallRow, (a, b): (P, P), k: f64) -> Result<(), Error> {
     let l = axis_len(w, Target::Wall(id))? * k;
     let top: Option<String> =
-        db.query_row("SELECT top_profile FROM wall WHERE id=?1", [id], |r| r.get(0))?;
+        db.query_row("SELECT top_profile FROM wall WHERE id=?1", [id], |r| {
+            r.get(0)
+        })?;
     let top = top.as_deref().and_then(parse_top_profile).map(|p| {
         let q: Vec<P> = p.iter().map(|x| (x.0 * k, x.1)).collect();
         top_profile_text(&q)
@@ -1399,10 +1446,19 @@ fn scale_wall(db: &Connection, id: i64, w: &WallRow, (a, b): (P, P), k: f64) -> 
     }
     db.execute("UPDATE comp SET x=x*?2 WHERE host_wall=?1", params![id, k])?;
     let prof: Option<String> = db
-        .query_row("SELECT data FROM wall_profile WHERE wall=?1", [id], |r| r.get(0))
+        .query_row("SELECT data FROM wall_profile WHERE wall=?1", [id], |r| {
+            r.get(0)
+        })
         .optional()?;
-    if let Some(mut p) = prof.as_deref().map(crate::sketch::parse_profile).transpose()? {
-        for q in std::iter::once(&mut p.outer).chain(p.holes.iter_mut()).flatten() {
+    if let Some(mut p) = prof
+        .as_deref()
+        .map(crate::sketch::parse_profile)
+        .transpose()?
+    {
+        for q in std::iter::once(&mut p.outer)
+            .chain(p.holes.iter_mut())
+            .flatten()
+        {
             q.0 *= k;
         }
         db.execute(
@@ -1696,7 +1752,10 @@ impl Model {
     /// The targets of `ts` a plan scale does not take (a body, a mass, a terrain, a hosted part
     /// without its host): the whole scale is refused while there is one.
     pub fn unscalable(&self, ts: &[Target]) -> Vec<Target> {
-        ts.iter().copied().filter(|&t| scalable(&self.db, t, ts).is_err()).collect()
+        ts.iter()
+            .copied()
+            .filter(|&t| scalable(&self.db, t, ts).is_err())
+            .collect()
     }
 
     /// Linear array: `count` instances including the original, no group.
@@ -1940,7 +1999,9 @@ impl Model {
     /// Returns the ids of all parts in order from end a; the first part keeps the wall id.
     pub fn divide_wall(&mut self, wall: i64, n: usize) -> Result<Vec<i64>, Error> {
         if !(2..=MAX_DIVIDE).contains(&n) {
-            return Err(Error::Invalid(format!("divide: parts {n} outside 2..={MAX_DIVIDE}")));
+            return Err(Error::Invalid(format!(
+                "divide: parts {n} outside 2..={MAX_DIVIDE}"
+            )));
         }
         self.modify("wall_divide", |db, s| {
             let w = wall_row(db, wall)?;
@@ -2008,7 +2069,6 @@ fn split_t_in(db: &Connection, s: &mut Snapshots, wall: i64, t: f64) -> Result<i
 }
 
 impl Model {
-
     /// Align: the edge/axis/face is placed on the reference line a→b (must be parallel),
     /// and the element moves along the normal together with its hosted openings.
     pub fn align(&mut self, e: AlignEdge, a: P, b: P) -> Result<(), Error> {

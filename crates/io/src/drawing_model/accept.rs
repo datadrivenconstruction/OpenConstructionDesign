@@ -339,9 +339,11 @@ pub fn accept_proposals(
 /// A name free in `table`: "A", "A (2)", …
 fn free_name(db: &Connection, table: &str, base: &str) -> Result<String, Error> {
     let sql = format!("SELECT 1 FROM {table} WHERE name=?1");
-    ddc_model::free_name(base, |n| format!("{base} ({n})"), |name| {
-        Ok::<_, Error>(db.query_row(&sql, [name], |_| Ok(())).is_ok())
-    })
+    ddc_model::free_name(
+        base,
+        |n| format!("{base} ({n})"),
+        |name| Ok::<_, Error>(db.query_row(&sql, [name], |_| Ok(())).is_ok()),
+    )
 }
 
 /// Column type by section: an existing one with the same shape or a new one named in `lang`.

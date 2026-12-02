@@ -134,7 +134,10 @@ pub(super) enum ToolKind {
     Curtain,
     /// `sill`: the opening has a sill height (windows and voids, not doors).
     /// `typed`: a door or window, whose fill has a family type (a void has none).
-    Opening { sill: bool, typed: bool },
+    Opening {
+        sill: bool,
+        typed: bool,
+    },
 }
 
 pub(super) fn tool_kind(
@@ -199,10 +202,7 @@ pub(super) fn opt_groups(
     }
     push(GroupId::Level, vec![Item::Level]);
     if matches!(kind, ToolKind::Wall | ToolKind::Curtain) {
-        push(
-            GroupId::Wall,
-            vec![Item::WallType, Item::Num(Field::WallH)],
-        );
+        push(GroupId::Wall, vec![Item::WallType, Item::Num(Field::WallH)]);
     }
     push(GroupId::Units, vec![Item::Units]);
     v
@@ -279,14 +279,7 @@ pub(super) fn name(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Response 
 }
 
 /// Label and a length field; true when the value was committed.
-fn num(
-    ui: &mut egui::Ui,
-    th: &Theme,
-    ru: bool,
-    u: Units,
-    f: Field,
-    value: &mut f64,
-) -> bool {
+fn num(ui: &mut egui::Ui, th: &Theme, ru: bool, u: Units, f: Field, value: &mut f64) -> bool {
     let label = tr(ru, f.label_key());
     let tip = tr(ru, f.tip_key());
     let err = tr(ru, "length_input.opt.bad_length");
@@ -298,9 +291,7 @@ fn num(
         widgets::rich_tooltip(lr.clone(), th, &tip, "", "");
         let buf_id = ui.id().with(("length_input.opt", f)).with("buf");
         let stored = ui.data(|d| d.get_temp::<String>(buf_id));
-        let mut text = stored
-            .clone()
-            .unwrap_or_else(|| format_value(*value, u));
+        let mut text = stored.clone().unwrap_or_else(|| format_value(*value, u));
         let bad = stored.is_some() && parse_value(&text, u, f).is_none();
         let out = TextField::new(&mut text)
             .id_salt(("length_input.opt", f))
@@ -381,7 +372,8 @@ pub(super) fn show(
                 }
                 Item::Spline => {
                     let on = ed.tool.spline && ed.wall_mode() == Mode::Polyline && !ed.opening_mode;
-                    let (name, tip) = (tr(ru, "spline.opt.spline"), tr(ru, "spline.opt.spline_tip"));
+                    let (name, tip) =
+                        (tr(ru, "spline.opt.spline"), tr(ru, "spline.opt.spline_tip"));
                     if icon_toggle(ui, th, icons, "freeform", on, &name, &tip).clicked() {
                         ed.set_mode(Mode::Polyline);
                         ed.tool.spline = !on;
@@ -412,7 +404,8 @@ pub(super) fn level(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
         ui.spacing_mut().item_spacing.x = space::XS;
         caption(ui, th, &tr(ru, "opt.level"));
         let r = widgets::field::dropdown(ui, th, "ux46a.level", &mut sel, &names, None);
-        r.clone().on_hover_text(tr(ru, "type_dialog.panels.level_tip"));
+        r.clone()
+            .on_hover_text(tr(ru, "type_dialog.panels.level_tip"));
         if r.changed() {
             if let Some(row) = rows.get(sel) {
                 ed.set_level(row.0);
@@ -451,16 +444,23 @@ fn wall_type(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
 /// The ribbon's door/window type: picking one sets the sizes of the next placed opening.
 fn opening_type(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
     let kind = ed.otool.ty.kind;
-    let rows = ed.model.opening_types(kind.model_name()).unwrap_or_default();
+    let rows = ed
+        .model
+        .opening_types(kind.model_name())
+        .unwrap_or_default();
     let items = super::type_items::opening_items(&rows, ed.tool.units, ru);
     let mut pick = None;
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.x = space::XS;
         caption(ui, th, &tr(ru, "fam_type.pick"));
-        pick = TypePick::new(("fam_type.ribbon", kind.model_name()), &items, ed.otool.ty.like)
-            .texts(super::type_items::texts(ru))
-            .hover(tr(ru, "fam_type.pick_tip"))
-            .show(ui, th);
+        pick = TypePick::new(
+            ("fam_type.ribbon", kind.model_name()),
+            &items,
+            ed.otool.ty.like,
+        )
+        .texts(super::type_items::texts(ru))
+        .hover(tr(ru, "fam_type.pick_tip"))
+        .show(ui, th);
     });
     if let Some(Pick::Id(id)) = pick {
         if let Some(r) = rows.iter().find(|r| r.id == id) {
@@ -550,15 +550,26 @@ mod tests {
         let void = opt_groups(Mode::Select, false, Some(Kind::Void), true);
         assert_eq!(
             door[0].items,
-            [Item::OpeningType, Item::Num(Field::OpW), Item::Num(Field::OpH)].to_vec()
+            [
+                Item::OpeningType,
+                Item::Num(Field::OpW),
+                Item::Num(Field::OpH)
+            ]
+            .to_vec()
         );
         assert!(win[0].items.contains(&Item::OpeningType));
-        assert!(!void[0].items.contains(&Item::OpeningType), "a void has no fill type");
+        assert!(
+            !void[0].items.contains(&Item::OpeningType),
+            "a void has no fill type"
+        );
         for g in [&win, &void] {
             assert_eq!(g[0].id, GroupId::Opening);
             assert!(g[0].items.contains(&Item::Num(Field::OpSill)));
         }
-        assert_eq!(ids(&door), [GroupId::Opening, GroupId::Level, GroupId::Units]);
+        assert_eq!(
+            ids(&door),
+            [GroupId::Opening, GroupId::Level, GroupId::Units]
+        );
         assert!(!all_items(&door).contains(&Item::Arc));
     }
 
@@ -696,7 +707,13 @@ mod tests {
             assert_ne!(r, k, "missing ru {k}");
             assert!(!e.is_empty() && !r.is_empty(), "{k}");
         }
-        for k in ["length_input.opt.bad_length", "opt.level", "opt.type", "opt.cw_u", "sel_chip.opt.units"] {
+        for k in [
+            "length_input.opt.bad_length",
+            "opt.level",
+            "opt.type",
+            "opt.cw_u",
+            "sel_chip.opt.units",
+        ] {
             assert_ne!(en.t(k), ru.t(k), "{k} not translated");
         }
     }

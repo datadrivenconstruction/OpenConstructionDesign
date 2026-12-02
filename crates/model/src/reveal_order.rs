@@ -30,7 +30,11 @@ pub struct Step {
 
 impl Step {
     pub fn new(key: ElKey, change: Change) -> Self {
-        Self { key, change, from: None }
+        Self {
+            key,
+            change,
+            from: None,
+        }
     }
 }
 
@@ -68,11 +72,26 @@ pub fn stage_of(table: &str) -> Stage {
 }
 
 /// Position columns: moving a whole element changes all of them at once and nothing else.
-const PLACE: &[&str] = &["ax", "ay", "bx", "by", "x", "y", "az", "bz", "z", "base_offset"];
+const PLACE: &[&str] = &[
+    "ax",
+    "ay",
+    "bx",
+    "by",
+    "x",
+    "y",
+    "az",
+    "bz",
+    "z",
+    "base_offset",
+];
 
 fn num(s: &Option<&str>) -> Option<f64> {
     // num-lint: a stored order value, invariant form
-    s.as_ref()?.trim().parse::<f64>().ok().filter(|v| v.is_finite())
+    s.as_ref()?
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
 }
 
 /// Element offset from changed values (column, was, now): all changes are position columns, and
@@ -134,7 +153,9 @@ fn place(m: &Model, table: &str, id: i64) -> (f64, f64) {
         "SELECT COALESCE((SELECT elevation FROM level WHERE id = {level}), 0), {z} FROM {table} t WHERE t.id = ?1"
     );
     m.sql()
-        .query_row(&sql, [id], |r| Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?)))
+        .query_row(&sql, [id], |r| {
+            Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?))
+        })
         .optional()
         .ok()
         .flatten()
@@ -165,7 +186,11 @@ pub fn build_order(steps: &[Step], m: &Model) -> Vec<Vec<Step>> {
         .map(|s| (s, keyed(s)))
         .collect();
     rem.sort_by(|a, b| {
-        cmp_key(&(a.1 .0, a.1 .1, a.1 .2, &a.0.key), &(b.1 .0, b.1 .1, b.1 .2, &b.0.key)).reverse()
+        cmp_key(
+            &(a.1 .0, a.1 .1, a.1 .2, &a.0.key),
+            &(b.1 .0, b.1 .1, b.1 .2, &b.0.key),
+        )
+        .reverse()
     });
     let mut add: Vec<(&Step, (Stage, f64, f64))> = steps
         .iter()
@@ -173,7 +198,10 @@ pub fn build_order(steps: &[Step], m: &Model) -> Vec<Vec<Step>> {
         .map(|s| (s, keyed(s)))
         .collect();
     add.sort_by(|a, b| {
-        cmp_key(&(a.1 .0, a.1 .1, a.1 .2, &a.0.key), &(b.1 .0, b.1 .1, b.1 .2, &b.0.key))
+        cmp_key(
+            &(a.1 .0, a.1 .1, a.1 .2, &a.0.key),
+            &(b.1 .0, b.1 .1, b.1 .2, &b.0.key),
+        )
     });
     for list in [rem, add] {
         let mut last: Option<Stage> = None;
@@ -205,7 +233,9 @@ mod tests {
     }
 
     fn tables(b: &[Vec<Step>]) -> Vec<Vec<(String, i64)>> {
-        b.iter().map(|v| v.iter().map(|s| s.key.clone()).collect()).collect()
+        b.iter()
+            .map(|v| v.iter().map(|s| s.key.clone()).collect())
+            .collect()
     }
 
     #[test]
@@ -228,7 +258,18 @@ mod tests {
         let names: Vec<&str> = b.iter().map(|v| v[0].key.0.as_str()).collect();
         assert_eq!(
             names,
-            ["iso_footing", "col", "slab", "wall", "beam", "stair", "roof", "opening", "mep_run", "comp"]
+            [
+                "iso_footing",
+                "col",
+                "slab",
+                "wall",
+                "beam",
+                "stair",
+                "roof",
+                "opening",
+                "mep_run",
+                "comp"
+            ]
         );
     }
 
@@ -258,7 +299,9 @@ mod tests {
     #[test]
     fn within_a_stage_by_level_then_bottom_then_id() {
         let (m, [l0, l1]) = model();
-        m.sql().execute("INSERT INTO wall_type(id, name) VALUES (1, 'T')", []).unwrap();
+        m.sql()
+            .execute("INSERT INTO wall_type(id, name) VALUES (1, 'T')", [])
+            .unwrap();
         let wt = 1i64;
         let w = |id: i64, level: i64, base: f64| {
             m.sql()
@@ -273,11 +316,15 @@ mod tests {
         w(2, l0, 0.5);
         w(3, l0, 0.0);
         w(4, l0, 0.0);
-        let steps: Vec<Step> = [1, 2, 3, 4].map(|i| step("wall", i, Change::Added)).to_vec();
+        let steps: Vec<Step> = [1, 2, 3, 4]
+            .map(|i| step("wall", i, Change::Added))
+            .to_vec();
         let ids: Vec<i64> = build_order(&steps, &m)[0].iter().map(|s| s.key.1).collect();
         assert_eq!(ids, [3, 4, 2, 1]);
         // removals: the same walls, top first
-        let rem: Vec<Step> = [1, 2, 3, 4].map(|i| step("wall", i, Change::Removed)).to_vec();
+        let rem: Vec<Step> = [1, 2, 3, 4]
+            .map(|i| step("wall", i, Change::Removed))
+            .to_vec();
         let ids: Vec<i64> = build_order(&rem, &m)[0].iter().map(|s| s.key.1).collect();
         assert_eq!(ids, [1, 2, 4, 3]);
     }
@@ -286,11 +333,17 @@ mod tests {
     fn order_is_stable_for_equal_keys() {
         let (m, _) = model();
         // one batch, no rows in the table: equal positions are decided by the key, a repeat adds no differences
-        let steps: Vec<Step> = [5, 3, 9, 1].map(|i| step("wall", i, Change::Added)).to_vec();
+        let steps: Vec<Step> = [5, 3, 9, 1]
+            .map(|i| step("wall", i, Change::Added))
+            .to_vec();
         let a = build_order(&steps, &m);
         let mut rev = steps.clone();
         rev.reverse();
-        assert_eq!(a, build_order(&rev, &m), "input in any order gives one reveal order");
+        assert_eq!(
+            a,
+            build_order(&rev, &m),
+            "input in any order gives one reveal order"
+        );
         let ids: Vec<i64> = a[0].iter().map(|s| s.key.1).collect();
         assert_eq!(ids, [1, 3, 5, 9]);
         assert_eq!(build_order(&[], &m), Vec::<Vec<Step>>::new());
@@ -302,16 +355,27 @@ mod tests {
         // wall moved by (+2, 0): was − now = −2
         let moved = [c("ax", "0", "2"), c("bx", "5", "7")];
         assert_eq!(shift_of(&moved), Some([-2.0, 0.0, 0.0]));
-        let diag = [c("ax", "0", "1"), c("bx", "5", "6"), c("ay", "0", "-1"), c("by", "0", "-1")];
+        let diag = [
+            c("ax", "0", "1"),
+            c("bx", "5", "6"),
+            c("ay", "0", "-1"),
+            c("by", "0", "-1"),
+        ];
         assert_eq!(shift_of(&diag), Some([-1.0, 1.0, 0.0]));
         // stretched: one endpoint, or endpoints by different amounts
         assert_eq!(shift_of(&[c("bx", "5", "7")]), None);
         assert_eq!(shift_of(&[c("ax", "0", "1"), c("bx", "5", "7")]), None);
         // another edit together with a move
-        assert_eq!(shift_of(&[c("ax", "0", "1"), c("bx", "5", "6"), c("height", "3", "4")]), None);
+        assert_eq!(
+            shift_of(&[c("ax", "0", "1"), c("bx", "5", "6"), c("height", "3", "4")]),
+            None
+        );
         assert_eq!(shift_of(&[]), None);
         // column and component: x, y, z
-        assert_eq!(shift_of(&[c("x", "1", "3"), c("y", "1", "1")]), Some([-2.0, 0.0, 0.0]));
+        assert_eq!(
+            shift_of(&[c("x", "1", "3"), c("y", "1", "1")]),
+            Some([-2.0, 0.0, 0.0])
+        );
         assert_eq!(shift_of(&[c("z", "0.5", "0")]), Some([0.0, 0.0, 0.5]));
         // non-number
         assert_eq!(shift_of(&[("x", Some("a"), Some("1"))]), None);

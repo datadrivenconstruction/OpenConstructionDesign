@@ -8,8 +8,8 @@ use std::path::PathBuf;
 use calamine::Data;
 use ddc_geom::member::Just;
 use ddc_model::{
-    BeamJoin, BeamSpec, ColumnSpec, CurtainSpec, Edit, GridLines, LayerSpec, Model,
-    MullionSection, OpeningSpec, PVal, ParamSpec, ParamType, RoomSpec, SlabSpec, Swing, WallSpec,
+    BeamJoin, BeamSpec, ColumnSpec, CurtainSpec, Edit, GridLines, LayerSpec, Model, MullionSection,
+    OpeningSpec, PVal, ParamSpec, ParamType, RoomSpec, SlabSpec, Swing, WallSpec,
 };
 use ddc_ops::{Actor, Envelope, Op};
 
@@ -120,7 +120,11 @@ pub(super) fn edited_book(m: &Model, name: &str) -> PathBuf {
 }
 
 pub(super) fn preview(m: &mut Model, book: &PathBuf) -> Report {
-    let o = ImportOptions { apply: false, delete_missing: false, new_params: false };
+    let o = ImportOptions {
+        apply: false,
+        delete_missing: false,
+        new_params: false,
+    };
     import_xlsx_with(m, book, o).unwrap()
 }
 
@@ -161,7 +165,10 @@ fn xlsx_envelope_actor_xlsx() {
     assert!(!env.groups.is_empty());
     // one op per edit for these simple batches (no creates), same order
     assert_eq!(env.op_count(), rep.batch().len());
-    assert!(env.ops().all(|o| matches!(o, Op::Set { .. } | Op::Type(_))), "{env:?}");
+    assert!(
+        env.ops().all(|o| matches!(o, Op::Set { .. } | Op::Type(_))),
+        "{env:?}"
+    );
     for (i, g) in env.groups.iter().enumerate() {
         assert_eq!(g.id as usize, i + 1);
         assert_eq!(g.depends_on, if i == 0 { vec![] } else { vec![i as u32] });
@@ -193,7 +200,10 @@ fn envelope_from_sample_sheet_is_deterministic() {
     let one = preview(&mut m, &book).to_envelope("book.xlsx");
     let two = preview(&mut m, &book).to_envelope("book.xlsx");
     assert_eq!(one, two);
-    assert_eq!(one.envelope.to_json().unwrap(), two.envelope.to_json().unwrap());
+    assert_eq!(
+        one.envelope.to_json().unwrap(),
+        two.envelope.to_json().unwrap()
+    );
     let all = sample_edits();
     let a = edits_to_envelope(&all, "s.xlsx");
     let b = edits_to_envelope(&all, "s.xlsx");
@@ -201,15 +211,35 @@ fn envelope_from_sample_sheet_is_deterministic() {
 }
 
 fn wall_spec() -> WallSpec {
-    WallSpec { a: (0., 0.), b: (4., 0.), level: 1, base_offset: 0.1, height: 3.0, wall_type: 1, offset0: Some(0.05) }
+    WallSpec {
+        a: (0., 0.),
+        b: (4., 0.),
+        level: 1,
+        base_offset: 0.1,
+        height: 3.0,
+        wall_type: 1,
+        offset0: Some(0.05),
+    }
 }
 
 fn opening(kind: &str) -> OpeningSpec {
-    OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: kind.into() }
+    OpeningSpec {
+        along: 1.0,
+        width: 0.9,
+        sill: 0.0,
+        height: 2.1,
+        kind: kind.into(),
+    }
 }
 
 fn room() -> RoomSpec {
-    RoomSpec { level: 1, name: "Hall".into(), number: "101".into(), point: (1., 1.), height: 2.7 }
+    RoomSpec {
+        level: 1,
+        name: "Hall".into(),
+        number: "101".into(),
+        point: (1., 1.),
+        height: 2.7,
+    }
 }
 
 fn slab() -> SlabSpec {
@@ -287,37 +317,122 @@ fn param(ptype: ParamType) -> ParamSpec {
 /// One of every `Edit` variant.
 fn sample_edits() -> Vec<Edit> {
     vec![
-        Edit::Level { id: 1, name: "L1".into(), elevation: 0.0 },
-        Edit::NewLevel { name: "L2".into(), elevation: 3.0 },
-        Edit::WallType { id: 1, name: "ext".into() },
-        Edit::Layer { wtype: 1, pos: 0, layer: LayerSpec { material: "brick".into(), thickness: 0.2 } },
-        Edit::Wall { id: 1, spec: wall_spec(), bulge: 0.0 },
-        Edit::NewWall { spec: wall_spec(), bulge: 0.0 },
-        Edit::Delete { table: "wall", id: 2 },
-        Edit::Opening { id: 1, wall: 1, spec: opening("door") },
-        Edit::NewOpening { wall: 1, spec: opening("door"), swing: Swing::default() },
-        Edit::Delete { table: "opening", id: 1 },
-        Edit::OpeningSwing { id: 1, swing: Swing { side: true, hinge: false } },
-        Edit::Room { id: 1, spec: room() },
+        Edit::Level {
+            id: 1,
+            name: "L1".into(),
+            elevation: 0.0,
+        },
+        Edit::NewLevel {
+            name: "L2".into(),
+            elevation: 3.0,
+        },
+        Edit::WallType {
+            id: 1,
+            name: "ext".into(),
+        },
+        Edit::Layer {
+            wtype: 1,
+            pos: 0,
+            layer: LayerSpec {
+                material: "brick".into(),
+                thickness: 0.2,
+            },
+        },
+        Edit::Wall {
+            id: 1,
+            spec: wall_spec(),
+            bulge: 0.0,
+        },
+        Edit::NewWall {
+            spec: wall_spec(),
+            bulge: 0.0,
+        },
+        Edit::Delete {
+            table: "wall",
+            id: 2,
+        },
+        Edit::Opening {
+            id: 1,
+            wall: 1,
+            spec: opening("door"),
+        },
+        Edit::NewOpening {
+            wall: 1,
+            spec: opening("door"),
+            swing: Swing::default(),
+        },
+        Edit::Delete {
+            table: "opening",
+            id: 1,
+        },
+        Edit::OpeningSwing {
+            id: 1,
+            swing: Swing {
+                side: true,
+                hinge: false,
+            },
+        },
+        Edit::Room {
+            id: 1,
+            spec: room(),
+        },
         Edit::NewRoom(room()),
         Edit::DeleteRoom(1),
-        Edit::Slab { id: 1, level: 1, slab_type: 1, offset: 0.0 },
-        Edit::Column { id: 1, spec: column() },
+        Edit::Slab {
+            id: 1,
+            level: 1,
+            slab_type: 1,
+            offset: 0.0,
+        },
+        Edit::Column {
+            id: 1,
+            spec: column(),
+        },
         Edit::NewColumn(column()),
         Edit::DeleteColumn(1),
-        Edit::Beam { id: 1, spec: beam() },
+        Edit::Beam {
+            id: 1,
+            spec: beam(),
+        },
         Edit::NewBeam(beam()),
         Edit::DeleteBeam(1),
-        Edit::Roof { id: 1, offset: 0.0, overhang: 0.4, fascia: 0.1 },
-        Edit::SlabBoundary { id: 1, outer: slab().outer, holes: slab().holes },
+        Edit::Roof {
+            id: 1,
+            offset: 0.0,
+            overhang: 0.4,
+            fascia: 0.1,
+        },
+        Edit::SlabBoundary {
+            id: 1,
+            outer: slab().outer,
+            holes: slab().holes,
+        },
         Edit::NewSlab(slab()),
-        Edit::Delete { table: "slab", id: 1 },
-        Edit::CurtainProps { id: 1, level: 1, name: "CW".into(), base_offset: 0.0 },
+        Edit::Delete {
+            table: "slab",
+            id: 1,
+        },
+        Edit::CurtainProps {
+            id: 1,
+            level: 1,
+            name: "CW".into(),
+            base_offset: 0.0,
+        },
         Edit::NewCurtain(curtain()),
         Edit::DeleteCurtain(1),
         Edit::NewParam(param(ParamType::Text)),
-        Edit::ParamValue { param: "Fire".into(), kind: "wall".into(), id: 1, value: Some(PVal::Text("EI60".into())) },
-        Edit::Phase { kind: "wall".into(), id: 1, created: 1, demolished: None },
+        Edit::ParamValue {
+            param: "Fire".into(),
+            kind: "wall".into(),
+            id: 1,
+            value: Some(PVal::Text("EI60".into())),
+        },
+        Edit::Phase {
+            kind: "wall".into(),
+            id: 1,
+            created: 1,
+            demolished: None,
+        },
     ]
 }
 
@@ -325,13 +440,20 @@ fn sample_edits() -> Vec<Edit> {
 fn every_bulk_edit_variant_maps_or_is_refused_with_reason() {
     let all = sample_edits();
     let names: BTreeSet<&str> = all.iter().map(edit_name).collect();
-    assert_eq!(names.len(), all.len(), "one sample per variant, unique names");
+    assert_eq!(
+        names.len(),
+        all.len(),
+        "one sample per variant, unique names"
+    );
     assert_eq!(all.len(), 31);
 
     let out = edits_to_envelope(&all, "s.xlsx");
     // only the curtain creation is outside the wire for now
-    let refused: Vec<(&str, &str)> =
-        out.refused.iter().map(|r| (r.edit, r.reason.as_str())).collect();
+    let refused: Vec<(&str, &str)> = out
+        .refused
+        .iter()
+        .map(|r| (r.edit, r.reason.as_str()))
+        .collect();
     assert_eq!(refused.len(), 1, "{refused:?}");
     assert_eq!(refused[0].0, "new_curtain");
     assert!(!refused[0].1.is_empty());
@@ -358,10 +480,27 @@ fn unrepresentable_edits_are_refused_not_dropped_silently() {
         Edit::NewParam(guid),
         Edit::NewParam(label),
         Edit::NewParam(cat),
-        Edit::NewOpening { wall: 1, spec: opening("hatch"), swing: Swing::default() },
-        Edit::ParamValue { param: "p".into(), kind: "mystery".into(), id: 1, value: None },
-        Edit::Phase { kind: "mystery".into(), id: 1, created: 1, demolished: None },
-        Edit::Delete { table: "wall", id: 1 },
+        Edit::NewOpening {
+            wall: 1,
+            spec: opening("hatch"),
+            swing: Swing::default(),
+        },
+        Edit::ParamValue {
+            param: "p".into(),
+            kind: "mystery".into(),
+            id: 1,
+            value: None,
+        },
+        Edit::Phase {
+            kind: "mystery".into(),
+            id: 1,
+            created: 1,
+            demolished: None,
+        },
+        Edit::Delete {
+            table: "wall",
+            id: 1,
+        },
     ];
     let out = edits_to_envelope(&edits, "s.xlsx");
     assert_eq!(out.refused.len(), 6);

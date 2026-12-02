@@ -69,7 +69,12 @@ pub(super) fn snapshot(db: &Connection, clip: &mut Clip) -> Result<(), Error> {
         let sql = format!("SELECT {} FROM material WHERE name=?1", cols.join(","));
         let mut rows = vec![];
         for n in &names {
-            rows.extend(select_rows(db, &sql, cols.len(), &[Value::Text(n.clone())])?);
+            rows.extend(select_rows(
+                db,
+                &sql,
+                cols.len(),
+                &[Value::Text(n.clone())],
+            )?);
         }
         let mut images: BTreeSet<String> = BTreeSet::new();
         let tex = cols.iter().position(|c| c == "tex_ref");
@@ -116,7 +121,13 @@ pub(super) fn snapshot(db: &Connection, clip: &mut Clip) -> Result<(), Error> {
         }
         if !img_rows.is_empty() {
             let cols = vec!["hash".to_string(), "bytes".to_string()];
-            out.push(("material_image".to_string(), ClipRows { cols, rows: img_rows }));
+            out.push((
+                "material_image".to_string(),
+                ClipRows {
+                    cols,
+                    rows: img_rows,
+                },
+            ));
         }
     }
     if !mesh_rows.is_empty() {
@@ -149,8 +160,10 @@ impl Paster<'_> {
             return Ok(());
         }
         let db = self.db;
-        if let (Some(im), true) = (self.mat_rows("material_image"), has_table(db, "material_image")?)
-        {
+        if let (Some(im), true) = (
+            self.mat_rows("material_image"),
+            has_table(db, "material_image")?,
+        ) {
             for row in &im.rows {
                 db.execute(
                     "INSERT OR IGNORE INTO material_image(hash,bytes) VALUES (?1,?2)",

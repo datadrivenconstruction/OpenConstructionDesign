@@ -169,7 +169,10 @@ mod tests {
     fn align_dual_gives_intersection() {
         let ix = AlignIndex::build(&[wall(0.0, 10.0, 0.0, 20.0), wall(10.0, 0.0, 20.0, 0.0)]);
         let c = ix.candidates(&[], v2(0.05, 0.05), 0.15);
-        let xy = c.iter().find(|s| s.kind == SnapKind::AlignXY).expect("dual");
+        let xy = c
+            .iter()
+            .find(|s| s.kind == SnapKind::AlignXY)
+            .expect("dual");
         assert!((xy.p - v2(0.0, 0.0)).len() < 1e-9);
         assert_eq!(c[0].kind, SnapKind::AlignXY, "dual ranks first");
     }
@@ -200,7 +203,10 @@ mod tests {
             ..wall(0.0, 0.0, 10.0, 0.0)
         };
         let ix = AlignIndex::build(&[thick]);
-        assert!(!ix.candidates(&[], v2(5.0, 2.0), 0.15).is_empty(), "midpoint");
+        assert!(
+            !ix.candidates(&[], v2(5.0, 2.0), 0.15).is_empty(),
+            "midpoint"
+        );
         let face = ix.candidates(&[], v2(10.0, 3.0), 0.15);
         assert!(face.iter().any(|s| s.kind == SnapKind::AlignX));
         let none = AlignIndex::default();
@@ -257,9 +263,10 @@ mod tests {
             for lang in ["en", "ru"] {
                 let dir = format!("{}/../ui/data/i18n/{lang}", env!("CARGO_MANIFEST_DIR"));
                 let needle = format!("\"{key}\"");
-                let found = std::fs::read_dir(&dir).unwrap().flatten().any(|f| {
-                    std::fs::read_to_string(f.path()).is_ok_and(|t| t.contains(&needle))
-                });
+                let found = std::fs::read_dir(&dir)
+                    .unwrap()
+                    .flatten()
+                    .any(|f| std::fs::read_to_string(f.path()).is_ok_and(|t| t.contains(&needle)));
                 assert!(found, "{key} missing in {lang}");
             }
         }

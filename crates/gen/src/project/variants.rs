@@ -9,7 +9,9 @@
 use super::locks::{Lock, Target};
 use super::rules;
 use super::score::{score, Score};
-use super::{build_project, check_project, parse_spec, FacadeSystem, GProject, Massing, ProjectSpec};
+use super::{
+    build_project, check_project, parse_spec, FacadeSystem, GProject, Massing, ProjectSpec,
+};
 use serde_json::{json, Map, Value as J};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -91,7 +93,9 @@ fn at<'a>(v: &'a J, path: &str) -> Option<&'a J> {
 /// Whether the brief itself decides a rule (in `rules` or through its brief field).
 fn decided(v: &J, id: &str) -> bool {
     v["rules"].get(id).is_some_and(|x| !x.is_null())
-        || rules::def(id).and_then(|d| d.alias.as_deref()).is_some_and(|p| at(v, p).is_some())
+        || rules::def(id)
+            .and_then(|d| d.alias.as_deref())
+            .is_some_and(|p| at(v, p).is_some())
 }
 
 /// The free axes of a brief.
@@ -109,13 +113,21 @@ pub fn axes(v: &J, s: &ProjectSpec, fixed: &[String]) -> Vec<Axis> {
     let snap = |x: f64| (x * 10.0).round() / 10.0;
     let numeric = |id: &'static str, base: f64, steps: &[f64]| -> Option<Axis> {
         let d = rules::def(id)?;
-        let mut values: Vec<f64> = steps.iter().map(|s| snap(base + s)).filter(|x| d.contains(*x)).collect();
+        let mut values: Vec<f64> = steps
+            .iter()
+            .map(|s| snap(base + s))
+            .filter(|x| d.contains(*x))
+            .collect();
         if !values.contains(&base) {
             values.push(base);
         }
         values.sort_by(f64::total_cmp);
         values.dedup();
-        (values.len() > 1).then(|| Axis { rule: id, values: values.iter().map(|x| json!(x)).collect(), base: json!(base) })
+        (values.len() > 1).then(|| Axis {
+            rule: id,
+            values: values.iter().map(|x| json!(x)).collect(),
+            base: json!(base),
+        })
     };
     if free("grid.span") {
         out.extend(numeric("grid.span", s.grid, &[-1.2, 0.0, 1.2]));
@@ -124,7 +136,10 @@ pub fn axes(v: &J, s: &ProjectSpec, fixed: &[String]) -> Vec<Axis> {
         out.extend(numeric("depth.band", s.band_depth, &[-1.2, 0.0, 1.2]));
     }
     if free("facade.system") {
-        let i = FacadeSystem::ALL.iter().position(|f| *f == s.design.facade).unwrap_or(0);
+        let i = FacadeSystem::ALL
+            .iter()
+            .position(|f| *f == s.design.facade)
+            .unwrap_or(0);
         out.push(Axis {
             rule: "facade.system",
             values: FacadeSystem::NAMES.iter().map(|n| json!(n)).collect(),
@@ -143,12 +158,20 @@ pub fn distance(axes: &[Axis], a: &[(String, J)], b: &[(String, J)]) -> f64 {
     let get = |s: &[(String, J)], id: &str| s.iter().find(|x| x.0 == id).map(|x| x.1.clone());
     let mut sum = 0.0;
     for ax in axes {
-        let (x, y) = (get(a, ax.rule).unwrap_or(ax.base.clone()), get(b, ax.rule).unwrap_or(ax.base.clone()));
+        let (x, y) = (
+            get(a, ax.rule).unwrap_or(ax.base.clone()),
+            get(b, ax.rule).unwrap_or(ax.base.clone()),
+        );
         sum += match (x.as_f64(), y.as_f64()) {
             (Some(x), Some(y)) => {
                 let nums: Vec<f64> = ax.values.iter().filter_map(J::as_f64).collect();
-                let span = nums.iter().cloned().fold(f64::MIN, f64::max) - nums.iter().cloned().fold(f64::MAX, f64::min);
-                if span > 0.0 { ((x - y).abs() / span).min(1.0) } else { 0.0 }
+                let span = nums.iter().cloned().fold(f64::MIN, f64::max)
+                    - nums.iter().cloned().fold(f64::MAX, f64::min);
+                if span > 0.0 {
+                    ((x - y).abs() / span).min(1.0)
+                } else {
+                    0.0
+                }
             }
             _ => f64::from(u8::from(x != y)),
         };
@@ -179,7 +202,10 @@ fn combinations(axes: &[Axis], seed: u64) -> Vec<Vec<(String, J)>> {
             })
             .collect();
     }
-    let base: Vec<(String, J)> = axes.iter().map(|a| (a.rule.to_string(), a.base.clone())).collect();
+    let base: Vec<(String, J)> = axes
+        .iter()
+        .map(|a| (a.rule.to_string(), a.base.clone()))
+        .collect();
     all.retain(|c| *c != base);
     let mut st = seed;
     for i in (1..all.len()).rev() {
@@ -230,7 +256,14 @@ pub fn build(brief: J, set: Vec<(String, J)>) -> Result<Variant, String> {
     }
     let score = score(&spec, &project);
     let fingerprint = fingerprint(&project);
-    Ok(Variant { brief, set, spec, project, score, fingerprint })
+    Ok(Variant {
+        brief,
+        set,
+        spec,
+        project,
+        score,
+        fingerprint,
+    })
 }
 
 /// Up to `cfg.n` variants of a brief, best first, pairwise at least `cfg.min_distance` apart
@@ -250,8 +283,12 @@ pub fn variants(v: &J, cfg: &VaryCfg) -> Result<Variants, String> {
     for set in combos.into_iter().take(tried) {
         match build(brief_of(v, &set, &axes), set.clone()) {
             Ok(x) => {
-                let off: Vec<String> =
-                    cfg.locks.iter().filter(|l| !l.holds(&x.brief, &x.spec, &x.project)).map(Lock::label).collect();
+                let off: Vec<String> = cfg
+                    .locks
+                    .iter()
+                    .filter(|l| !l.holds(&x.brief, &x.spec, &x.project))
+                    .map(Lock::label)
+                    .collect();
                 if off.is_empty() {
                     built.push(x);
                 } else {
@@ -291,7 +328,13 @@ pub fn variants(v: &J, cfg: &VaryCfg) -> Result<Variants, String> {
     let mut keep: Vec<Option<Variant>> = built.into_iter().map(Some).collect();
     let chosen: Vec<Variant> = chosen.into_iter().filter_map(|i| keep[i].take()).collect();
     let min_distance = pair_min(&axes, &chosen).unwrap_or(d);
-    Ok(Variants { chosen, axes, tried, failed, min_distance })
+    Ok(Variants {
+        chosen,
+        axes,
+        tried,
+        failed,
+        min_distance,
+    })
 }
 
 /// Smallest pairwise distance of a choice; `None` for fewer than two.

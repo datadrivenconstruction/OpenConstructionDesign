@@ -352,12 +352,7 @@ fn header(h: &str) -> (String, Option<String>) {
     (h.to_string(), None)
 }
 
-fn cell_value(
-    kind: Kind,
-    raw: &str,
-    unit: Option<&str>,
-    num: NumRead,
-) -> Result<Value, String> {
+fn cell_value(kind: Kind, raw: &str, unit: Option<&str>, num: NumRead) -> Result<Value, String> {
     let s = raw.trim();
     if kind.is_text() {
         return Ok(Value::Text(csv::unguard(s).to_string()));
@@ -782,7 +777,10 @@ type \"Small\" Width=300mm, Mat=\"Ash\"\ntype \"Big\" Width=1200mm, Depth=600mm\
         let file = export_csv_file(&f, &types, true);
         assert_eq!(&file.as_bytes()[..3], &[0xEF, 0xBB, 0xBF]);
         let body = file.trim_start_matches(crate::csv::BOM);
-        assert!(body.starts_with("Type;Width (mm);Depth (mm);Mat;Shelf\r\n"), "{body}");
+        assert!(
+            body.starts_with("Type;Width (mm);Depth (mm);Mat;Shelf\r\n"),
+            "{body}"
+        );
         assert!(body.contains("Small;750,5;"), "{body}");
         assert!(body.contains(";'=1+2;"), "{body}");
         assert!(body.contains("\"Big; \"\"wide\"\"\";1200;"), "{body}");

@@ -58,7 +58,11 @@ pub(crate) fn late() -> bool {
 /// The plan of `p`: kept if the same problem was solved before, else searched.
 pub(crate) fn solve(p: &Problem) -> Option<Plan> {
     let key = format!("{p:?}");
-    let kept = SOLVED.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|m| m.get(&key).cloned());
+    let kept = SOLVED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|m| m.get(&key).cloned());
     if let Some(plan) = kept {
         COUNTS.with(|c| c.set((c.get().0 + 1, c.get().1)));
         return plan;
@@ -168,12 +172,25 @@ pub(crate) struct Item {
 impl Item {
     /// A room of the given area that may stand anywhere and take leftover length.
     pub(crate) fn room(unit: usize, area: f64, inner: bool) -> Item {
-        Item { unit, area, width: None, inner, grows: true, end: true, end_w: None, sides: [true, true], circ: false }
+        Item {
+            unit,
+            area,
+            width: None,
+            inner,
+            grows: true,
+            end: true,
+            end_w: None,
+            sides: [true, true],
+            circ: false,
+        }
     }
 
     /// The same item apart from the caller's index.
     fn same(&self, o: &Item) -> bool {
-        Item { unit: o.unit, ..self.clone() } == *o
+        Item {
+            unit: o.unit,
+            ..self.clone()
+        } == *o
     }
 }
 
@@ -277,13 +294,15 @@ impl Problem {
     /// Whether item `i` may stand on `side` at all, alone or in a front strip.
     pub(crate) fn allowed(&self, i: usize, side: Side) -> bool {
         let s = side.at();
-        if self.depth[s] < EPS || !self.items[i].sides[s] || (self.blind[s] && !self.items[i].inner) {
+        if self.depth[s] < EPS || !self.items[i].sides[s] || (self.blind[s] && !self.items[i].inner)
+        {
             return false;
         }
         let l = self.len(i, side);
         if self.tucked(i, side) {
             // a strip deep enough for the door frontage, shallow enough to leave the host its back
-            self.items[i].area / DOOR_RUN >= STRIP_MIN - EPS && self.depth[side.at()] - BACK_MIN >= STRIP_MIN - EPS
+            self.items[i].area / DOOR_RUN >= STRIP_MIN - EPS
+                && self.depth[side.at()] - BACK_MIN >= STRIP_MIN - EPS
         } else {
             l >= self.min_w - EPS || (self.items[i].inner && l >= DOOR_RUN - EPS)
         }
@@ -312,7 +331,12 @@ impl Problem {
         }
         let mut runs = vec![];
         for side in [Side::South, Side::North] {
-            let mut fx: Vec<Fixed> = self.fixed.iter().copied().filter(|f| f.side == side).collect();
+            let mut fx: Vec<Fixed> = self
+                .fixed
+                .iter()
+                .copied()
+                .filter(|f| f.side == side)
+                .collect();
             // a side without depth (the gallery's open side) has no runs and holds nothing
             if self.depth[side.at()] < EPS {
                 if !fx.is_empty() {
@@ -327,12 +351,22 @@ impl Problem {
                     return None;
                 }
                 if f.x0 - x > EPS {
-                    runs.push(Run { side, x0: x, x1: f.x0, items: vec![] });
+                    runs.push(Run {
+                        side,
+                        x0: x,
+                        x1: f.x0,
+                        items: vec![],
+                    });
                 }
                 x = f.x1;
             }
             if xb - x > EPS {
-                runs.push(Run { side, x0: x, x1: xb, items: vec![] });
+                runs.push(Run {
+                    side,
+                    x0: x,
+                    x1: xb,
+                    items: vec![],
+                });
             }
         }
         Some((xa, xb, runs))
@@ -343,7 +377,12 @@ impl Problem {
 /// strip and the strip depth. `None` when a small room finds no host.
 pub(crate) fn hosts(p: &Problem, run: &Run) -> Option<Vec<(usize, Vec<usize>, f64)>> {
     let depth = p.depth[run.side.at()];
-    let mut tucks: Vec<usize> = run.items.iter().copied().filter(|&i| p.tucked(i, run.side)).collect();
+    let mut tucks: Vec<usize> = run
+        .items
+        .iter()
+        .copied()
+        .filter(|&i| p.tucked(i, run.side))
+        .collect();
     if tucks.is_empty() {
         return Some(vec![]);
     }
@@ -356,7 +395,9 @@ pub(crate) fn hosts(p: &Problem, run: &Run) -> Option<Vec<(usize, Vec<usize>, f6
         .map(|(k, _)| (k, vec![], 0.0))
         .collect();
     for t in tucks {
-        let fit = groups.iter().position(|g| strip(p, run.items[g.0], &g.1, t, depth).is_some());
+        let fit = groups
+            .iter()
+            .position(|g| strip(p, run.items[g.0], &g.1, t, depth).is_some());
         let k = fit?;
         groups[k].1.push(t);
         groups[k].2 = strip(p, run.items[groups[k].0], &groups[k].1, usize::MAX, depth)?;
@@ -368,8 +409,15 @@ pub(crate) fn hosts(p: &Problem, run: &Run) -> Option<Vec<(usize, Vec<usize>, f6
 /// The strip depth of host `h` with `group` and `more` (`usize::MAX` for none), when the host
 /// keeps a door frontage.
 fn strip(p: &Problem, h: usize, group: &[usize], more: usize, depth: f64) -> Option<f64> {
-    let all: Vec<usize> = group.iter().copied().chain((more != usize::MAX).then_some(more)).collect();
-    let small = all.iter().map(|&t| p.items[t].area).fold(f64::MAX, f64::min);
+    let all: Vec<usize> = group
+        .iter()
+        .copied()
+        .chain((more != usize::MAX).then_some(more))
+        .collect();
+    let small = all
+        .iter()
+        .map(|&t| p.items[t].area)
+        .fold(f64::MAX, f64::min);
     let dt = (depth - BACK_MIN).min(small / DOOR_RUN);
     if dt < STRIP_MIN - EPS {
         return None;
@@ -409,7 +457,13 @@ pub(crate) fn run_cost(p: &Problem, run: &Run) -> Option<f64> {
 /// circulation room.
 pub(crate) fn grower(p: &Problem, run: &Run) -> Option<usize> {
     let can = |i: usize| p.items[i].grows && p.items[i].width.is_none() && !p.tucked(i, run.side);
-    let last = |circ: bool| run.items.iter().rev().copied().find(|&i| can(i) && p.items[i].circ == circ);
+    let last = |circ: bool| {
+        run.items
+            .iter()
+            .rev()
+            .copied()
+            .find(|&i| can(i) && p.items[i].circ == circ)
+    };
     last(false).or_else(|| last(true))
 }
 
@@ -417,7 +471,8 @@ pub(crate) fn grower(p: &Problem, run: &Run) -> Option<usize> {
 /// more circulation.
 pub(crate) fn stores_left(p: &Problem, run: &Run, left: f64) -> bool {
     let c = &p.costs;
-    left >= DOOR_RUN - EPS && grower(p, run).is_some_and(|g| p.items[g].circ && c.store < c.grow_circ)
+    left >= DOOR_RUN - EPS
+        && grower(p, run).is_some_and(|g| p.items[g].circ && c.store < c.grow_circ)
 }
 
 /// Splitmix64: the neighbourhood rebuild's deterministic choices.

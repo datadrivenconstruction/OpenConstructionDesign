@@ -43,7 +43,11 @@ struct Data {
 
 fn strings(v: &J) -> Vec<String> {
     v.as_array()
-        .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -76,7 +80,10 @@ fn data() -> &'static Data {
                 .iter()
                 .map(|i| Intent {
                     groups: strings(&i["groups"]),
-                    words: strings(&i["words"]).iter().map(|w| w.to_lowercase()).collect(),
+                    words: strings(&i["words"])
+                        .iter()
+                        .map(|w| w.to_lowercase())
+                        .collect(),
                 })
                 .collect(),
             short: text_map(&v["short"]),
@@ -88,10 +95,27 @@ fn data() -> &'static Data {
 /// The tools that run the project generator. Off by default (setting `ai.generator_tools`):
 /// the chat neither offers nor runs them, the code stays.
 pub const GENERATOR_TOOLS: [&str; 21] = [
-    "generate_project", "revise_project", "list_generators", "describe_generator", "run_generator",
-    "generate_options", "list_options", "discard_option", "deliver_project", "generate_block",
-    "plan_station", "design_plant", "list_rules", "get_rule", "set_rule", "lock", "unlock", "explain",
-    "conflicts", "compare_variants", "regenerate",
+    "generate_project",
+    "revise_project",
+    "list_generators",
+    "describe_generator",
+    "run_generator",
+    "generate_options",
+    "list_options",
+    "discard_option",
+    "deliver_project",
+    "generate_block",
+    "plan_station",
+    "design_plant",
+    "list_rules",
+    "get_rule",
+    "set_rule",
+    "lock",
+    "unlock",
+    "explain",
+    "conflicts",
+    "compare_variants",
+    "regenerate",
 ];
 
 static GENERATOR_ON: AtomicBool = AtomicBool::new(false);
@@ -102,7 +126,9 @@ thread_local! {
 
 /// Whether the chat offers the generator tools: this thread's override, else the process setting.
 pub fn generator_tools() -> bool {
-    GENERATOR_LOCAL.with(Cell::get).unwrap_or_else(|| GENERATOR_ON.load(Ordering::Relaxed))
+    GENERATOR_LOCAL
+        .with(Cell::get)
+        .unwrap_or_else(|| GENERATOR_ON.load(Ordering::Relaxed))
 }
 
 /// The process-wide setting `ai.generator_tools`.
@@ -135,12 +161,19 @@ pub fn groups() -> &'static [Group] {
 
 /// The groups the chat offers: those with a tool left under the current setting.
 pub fn active_groups() -> Vec<&'static Group> {
-    groups().iter().filter(|g| g.tools.iter().any(|t| tool_on(t))).collect()
+    groups()
+        .iter()
+        .filter(|g| g.tools.iter().any(|t| tool_on(t)))
+        .collect()
 }
 
 /// The system prompt: `{gen}` lines only with the generator tools, `{nogen}` lines only without.
 pub fn system_text(raw: &str, on: bool) -> String {
-    let (keep, drop) = if on { ("{gen}", "{nogen}") } else { ("{nogen}", "{gen}") };
+    let (keep, drop) = if on {
+        ("{gen}", "{nogen}")
+    } else {
+        ("{nogen}", "{gen}")
+    };
     let mut out = String::with_capacity(raw.len());
     for l in raw.lines() {
         if l.starts_with(drop) {
@@ -177,8 +210,12 @@ fn at_word_start(text: &str, word: &str) -> bool {
     if word.chars().next().is_some_and(unspaced) {
         return text.contains(word);
     }
-    text.match_indices(word)
-        .any(|(i, _)| text[..i].chars().next_back().is_none_or(|c| !c.is_alphanumeric()))
+    text.match_indices(word).any(|(i, _)| {
+        text[..i]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric())
+    })
 }
 
 /// Groups whose subject the request names, matched at the start of a word.
@@ -188,7 +225,12 @@ pub fn intent_groups(text: &str) -> BTreeSet<&'static str> {
     let active = active_groups();
     for i in &data().intents {
         if i.words.iter().any(|w| at_word_start(&t, w)) {
-            out.extend(i.groups.iter().map(String::as_str).filter(|g| active.iter().any(|a| a.name == *g)));
+            out.extend(
+                i.groups
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|g| active.iter().any(|a| a.name == *g)),
+            );
         }
     }
     out
@@ -223,7 +265,10 @@ fn lean(v: &mut J, top: bool) {
     let Some(o) = v.as_object_mut() else {
         return;
     };
-    if o.get("required").and_then(J::as_array).is_some_and(|a| a.is_empty()) {
+    if o.get("required")
+        .and_then(J::as_array)
+        .is_some_and(|a| a.is_empty())
+    {
         o.remove("required");
     }
     if let Some(p) = o.get_mut("properties").and_then(J::as_object_mut) {
@@ -303,24 +348,44 @@ pub fn topics() -> &'static [Topic] {
     T.get_or_init(|| {
         let mut out = Vec::new();
         for (n, t) in &data().recipes {
-            out.push(Topic { name: n.clone(), kind: "note", summary: short(t) });
+            out.push(Topic {
+                name: n.clone(),
+                kind: "note",
+                summary: short(t),
+            });
         }
         for (n, sc) in ddc_script::recipes::RECIPES {
             let summary = ddc_script::recipes::summary(sc).to_string();
-            out.push(Topic { name: n.to_string(), kind: "recipe", summary });
+            out.push(Topic {
+                name: n.to_string(),
+                kind: "recipe",
+                summary,
+            });
         }
         for l in ddc_script::recipes::BLOCKS.lines().map(str::trim_start) {
             let name = l.split(['{', '|', ',']).next().unwrap_or("").trim();
             if !name.is_empty() && !name.contains(' ') {
-                out.push(Topic { name: name.to_string(), kind: "block", summary: short(&l[name.len()..]) });
+                out.push(Topic {
+                    name: name.to_string(),
+                    kind: "block",
+                    summary: short(&l[name.len()..]),
+                });
             }
         }
         for g in ddc_gen::registry() {
-            out.push(Topic { name: g.id().to_string(), kind: "generator", summary: short(g.summary()) });
+            out.push(Topic {
+                name: g.id().to_string(),
+                kind: "generator",
+                summary: short(g.summary()),
+            });
         }
         for t in ddc_gen::project::Typology::NAMES {
             let summary = "a generate_project typology".to_string();
-            out.push(Topic { name: t.to_string(), kind: "typology", summary });
+            out.push(Topic {
+                name: t.to_string(),
+                kind: "typology",
+                summary,
+            });
         }
         out
     })
@@ -332,7 +397,12 @@ fn shown(t: &&Topic) -> bool {
 }
 
 fn names_of(kind: &str) -> String {
-    let v: Vec<&str> = topics().iter().filter(shown).filter(|t| t.kind == kind).map(|t| t.name.as_str()).collect();
+    let v: Vec<&str> = topics()
+        .iter()
+        .filter(shown)
+        .filter(|t| t.kind == kind)
+        .map(|t| t.name.as_str())
+        .collect();
     v.join(", ")
 }
 
@@ -392,7 +462,9 @@ fn close_to(topic: &str) -> Vec<&'static Topic> {
 
 fn topic_answer(t: &str) -> Option<ToolOutcome> {
     if let Some(r) = recipe(t) {
-        return Some(ToolOutcome::ok(json!({"recipe": t, "kind": "note", "text": r}).to_string()));
+        return Some(ToolOutcome::ok(
+            json!({"recipe": t, "kind": "note", "text": r}).to_string(),
+        ));
     }
     if let Some(sc) = ddc_script::recipes::recipe(t) {
         let out = json!({
@@ -402,7 +474,10 @@ fn topic_answer(t: &str) -> Option<ToolOutcome> {
         });
         return Some(ToolOutcome::ok(out.to_string()));
     }
-    if let Some(g) = ddc_gen::registry().iter().find(|g| generator_tools() && g.id() == t) {
+    if let Some(g) = ddc_gen::registry()
+        .iter()
+        .find(|g| generator_tools() && g.id() == t)
+    {
         let params: Vec<J> = g
             .params()
             .iter()
@@ -444,7 +519,10 @@ pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<
         .collect();
     out.push(load_tools_schema());
     out.push(help_schema());
-    for g in active_groups().into_iter().filter(|g| loaded.contains(&g.name)) {
+    for g in active_groups()
+        .into_iter()
+        .filter(|g| loaded.contains(&g.name))
+    {
         let of_g = |s: &&ToolSpec| g.tools.iter().any(|t| t == s.name);
         out.extend(catalog::catalog().iter().filter(ok).filter(of_g).map(wire));
     }
@@ -478,13 +556,19 @@ pub fn meta_call(
         };
         let (mut added, mut tools) = (Vec::new(), Vec::new());
         for g in list {
-            let Some(grp) = g.as_str().and_then(|n| active.iter().copied().find(|x| x.name == n)) else {
+            let Some(grp) = g
+                .as_str()
+                .and_then(|n| active.iter().copied().find(|x| x.name == n))
+            else {
                 return err(format!("unknown group {g}; known: {}", known.join(", ")));
             };
             if loaded.insert(grp.name.clone()) {
                 added.push(grp.name.as_str());
             }
-            let usable = |t: &&String| catalog::find(t).is_some_and(|s| catalog::allowed(s, mode, images) && tool_on(s.name));
+            let usable = |t: &&String| {
+                catalog::find(t)
+                    .is_some_and(|s| catalog::allowed(s, mode, images) && tool_on(s.name))
+            };
             tools.extend(grp.tools.iter().filter(usable).map(String::as_str));
         }
         let out = json!({"loaded": added, "tools": tools, "note": "callable from the next step"});
@@ -494,7 +578,10 @@ pub fn meta_call(
         return err("topic: expected a tool name or a recipe name");
     };
     let t = normal(topic);
-    if matches!(t.as_str(), "all" | "list" | "topics" | "recipes" | "generators" | "blocks") {
+    if matches!(
+        t.as_str(),
+        "all" | "list" | "topics" | "recipes" | "generators" | "blocks"
+    ) {
         return ToolOutcome::ok(json!({"topics": index_text()}).to_string());
     }
     if let Some(r) = topic_answer(&t) {
@@ -514,7 +601,11 @@ pub fn meta_call(
                 .collect();
             err(format!(
                 "no tool or topic '{topic}'. Closest: {}. All topics:\n{}",
-                if near.is_empty() { "none".to_string() } else { near.join("; ") },
+                if near.is_empty() {
+                    "none".to_string()
+                } else {
+                    near.join("; ")
+                },
                 index_text()
             ))
         }
@@ -525,7 +616,9 @@ pub fn meta_call(
 pub fn tokens_est(tools: &[ToolSchema]) -> u64 {
     tools
         .iter()
-        .map(|t| ((t.name.len() + t.description.len() + t.input_schema.to_string().len()) / 4) as u64)
+        .map(|t| {
+            ((t.name.len() + t.description.len() + t.input_schema.to_string().len()) / 4) as u64
+        })
         .sum()
 }
 
@@ -536,16 +629,37 @@ mod tests {
     #[test]
     fn lattice_frame_note_names_a_real_generator_and_its_params() {
         let r = recipe("lattice_frame").unwrap();
-        let g = ddc_gen::registry().iter().find(|g| g.id() == "steel_frame").expect("steel_frame generator");
-        assert!(r.contains("run_generator") && r.contains("connect_members"), "{r}");
-        for p in ["kind", "pattern", "tower_height", "base_width", "platform_1", "platform_2", "platform_3", "detail"] {
+        let g = ddc_gen::registry()
+            .iter()
+            .find(|g| g.id() == "steel_frame")
+            .expect("steel_frame generator");
+        assert!(
+            r.contains("run_generator") && r.contains("connect_members"),
+            "{r}"
+        );
+        for p in [
+            "kind",
+            "pattern",
+            "tower_height",
+            "base_width",
+            "platform_1",
+            "platform_2",
+            "platform_3",
+            "detail",
+        ] {
             assert!(r.contains(&format!("\"{p}\"")), "recipe lacks {p}");
-            assert!(g.params().iter().any(|d| d.name == p), "steel_frame has no param {p}");
+            assert!(
+                g.params().iter().any(|d| d.name == p),
+                "steel_frame has no param {p}"
+            );
         }
         for t in ["run_generator", "connect_members"] {
             assert!(catalog::find(t).is_some(), "no tool {t}");
         }
-        assert!(r.contains("lattice_tower_300") && r.find("run_generator") < r.find("run_script"), "{r}");
+        assert!(
+            r.contains("lattice_tower_300") && r.find("run_generator") < r.find("run_script"),
+            "{r}"
+        );
     }
 
     /// A request for a tower "at excellent detail" in one line: the recipe must say which detail
@@ -553,13 +667,24 @@ mod tests {
     #[test]
     fn a_detailed_tower_brief_finds_detail_3_and_the_joints() {
         let r = recipe("lattice_frame").unwrap();
-        assert!(r.contains("detail 3 when the brief asks for high, fine, excellent or full detail"), "{r}");
+        assert!(
+            r.contains("detail 3 when the brief asks for high, fine, excellent or full detail"),
+            "{r}"
+        );
         assert!(r.contains("a detailed tower is a single run_generator call: do not call connect_members after it"), "{r}");
         assert!(r.contains("\"joints\": \"all\""), "{r}");
-        let g = ddc_gen::registry().iter().find(|g| g.id() == "steel_frame").expect("steel_frame generator");
-        assert!(g.params().iter().any(|d| d.name == "joints"), "steel_frame has no joints param");
+        let g = ddc_gen::registry()
+            .iter()
+            .find(|g| g.id() == "steel_frame")
+            .expect("steel_frame generator");
+        assert!(
+            g.params().iter().any(|d| d.name == "joints"),
+            "steel_frame has no joints param"
+        );
         let sys = include_str!("../data/system.md");
-        assert!(sys.contains("An open steel lattice on legs") && sys.contains("`help` lattice_frame"));
+        assert!(
+            sys.contains("An open steel lattice on legs") && sys.contains("`help` lattice_frame")
+        );
         // the prompt teaches primitives: no object is routed to a template
         for gone in ["300 m kind", "nearest recipe", "landmark"] {
             assert!(!sys.contains(gone), "system prompt still says {gone}");
@@ -570,10 +695,14 @@ mod tests {
     /// recipe (or tool) exists, and the system prompt names it for that subject.
     /// A Russian prompt from the test data file (a string, or a list of strings).
     fn ru_all(key: &str) -> Vec<String> {
-        let m: serde_json::Value = serde_json::from_str(include_str!("../tests/data/ru_prompts.json")).unwrap();
+        let m: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/data/ru_prompts.json")).unwrap();
         match m[key].as_array() {
             Some(a) => a.iter().map(|x| x.as_str().unwrap().to_string()).collect(),
-            None => vec![m[key].as_str().unwrap_or_else(|| panic!("no ru prompt {key}")).to_string()],
+            None => vec![m[key]
+                .as_str()
+                .unwrap_or_else(|| panic!("no ru prompt {key}"))
+                .to_string()],
         }
     }
 
@@ -585,10 +714,15 @@ mod tests {
         for b in briefs {
             assert!(intent_groups(b).contains(group), "{b}: no {group}");
         }
-        let known = recipe(target).is_some() || ddc_script::recipes::recipe(target).is_some() || catalog::find(target).is_some();
+        let known = recipe(target).is_some()
+            || ddc_script::recipes::recipe(target).is_some()
+            || catalog::find(target).is_some();
         assert!(known, "no recipe or tool {target}");
         let sys = include_str!("../data/system.md");
-        assert!(sys.contains(cue) && sys.contains(target), "system prompt lacks {cue} -> {target}");
+        assert!(
+            sys.contains(cue) && sys.contains(target),
+            "system prompt lacks {cue} -> {target}"
+        );
     }
 
     #[test]
@@ -659,7 +793,11 @@ mod tests {
     #[test]
     fn h14_tower_platform_brief_finds_its_recipe() {
         let r = recipe("lattice_frame").unwrap();
-        assert!(r.contains("One more platform on a built tower") && r.contains("never rerun the generator"), "{r}");
+        assert!(
+            r.contains("One more platform on a built tower")
+                && r.contains("never rerun the generator"),
+            "{r}"
+        );
         routes(
             [
                 "Add one more viewing platform at 200 m on the lattice tower",
@@ -694,11 +832,22 @@ mod tests {
     #[test]
     fn the_tower_recipe_names_the_power_line_pylon_in_every_language() {
         let r = recipe("lattice_frame").unwrap();
-        for w in [ru("pylon").as_str(), "power pylon", "Strommast", "\"service\": \"power_line\""] {
+        for w in [
+            ru("pylon").as_str(),
+            "power pylon",
+            "Strommast",
+            "\"service\": \"power_line\"",
+        ] {
             assert!(r.contains(w), "recipe lacks {w}");
         }
-        let g = ddc_gen::registry().iter().find(|g| g.id() == "steel_frame").expect("steel_frame generator");
-        assert!(g.params().iter().any(|d| d.name == "service"), "steel_frame has no service param");
+        let g = ddc_gen::registry()
+            .iter()
+            .find(|g| g.id() == "steel_frame")
+            .expect("steel_frame generator");
+        assert!(
+            g.params().iter().any(|d| d.name == "service"),
+            "steel_frame has no service param"
+        );
     }
 
     #[test]
@@ -727,7 +876,10 @@ mod tests {
         let all: BTreeSet<String> = groups().iter().map(|g| g.name.clone()).collect();
         let every = chat_schemas(Mode::Propose, true, &all);
         let everything = tokens_est(&every);
-        let gp = core.iter().find(|t| t.name == "generate_project").map(|t| tokens_est(std::slice::from_ref(t)));
+        let gp = core
+            .iter()
+            .find(|t| t.name == "generate_project")
+            .map(|t| tokens_est(std::slice::from_ref(t)));
         eprintln!(
             "tool schemas: catalog {} tools ~{before} tokens; chat core {} tools ~{after}; \
              all groups {} tools ~{everything}; generate_project ~{gp:?}",
@@ -735,8 +887,10 @@ mod tests {
             core.len(),
             every.len()
         );
-        let mut per: Vec<(u64, &str)> =
-            core.iter().map(|t| (tokens_est(std::slice::from_ref(t)), t.name.as_str())).collect();
+        let mut per: Vec<(u64, &str)> = core
+            .iter()
+            .map(|t| (tokens_est(std::slice::from_ref(t)), t.name.as_str()))
+            .collect();
         per.sort_by(|a, b| b.cmp(a));
         eprintln!("core by size: {per:?}");
         // Estimated 7759 after the schema trims (was 9814), limit with 2 % room; target 8000,
@@ -750,10 +904,17 @@ mod tests {
         let with = chat_schemas(Mode::Propose, true, &data);
         assert_eq!(names(&with[..core.len()]), names(&core));
         assert!(with.len() > core.len());
-        for t in ["generate_project", "revise_project", "create_geometry", "query_elements"] {
+        for t in [
+            "generate_project",
+            "revise_project",
+            "create_geometry",
+            "query_elements",
+        ] {
             assert!(core.iter().any(|x| x.name == t), "{t}");
         }
-        assert!(core.iter().all(|t| t.name != "move_elements" && t.name != "deliver_project"));
+        assert!(core
+            .iter()
+            .all(|t| t.name != "move_elements" && t.name != "deliver_project"));
         let ro = chat_schemas(Mode::ReadOnly, true, &all);
         assert!(ro.iter().all(|t| t.name != "generate_project"));
     }
@@ -762,7 +923,16 @@ mod tests {
     #[test]
     fn the_long_tool_texts_moved_out_of_the_chat_are_in_help() {
         let mut loaded = BTreeSet::new();
-        let mut ask = |t: &str| meta_call(HELP, Some(&json!({"topic": t})), Mode::Propose, true, &mut loaded).text;
+        let mut ask = |t: &str| {
+            meta_call(
+                HELP,
+                Some(&json!({"topic": t})),
+                Mode::Propose,
+                true,
+                &mut loaded,
+            )
+            .text
+        };
         let gp = ask("generate_project");
         for hint in [
             "guest rooms, reception, restaurant",
@@ -774,13 +944,25 @@ mod tests {
             assert!(gp.contains(hint), "generate_project: {hint}");
         }
         let cg = ask("create_geometry");
-        for hint in ["{by: network", "planarize: rounds", "{shape: hypar", "kind: roof|slab", "keep_tool"] {
+        for hint in [
+            "{by: network",
+            "planarize: rounds",
+            "{shape: hypar",
+            "kind: roof|slab",
+            "keep_tool",
+        ] {
             assert!(cg.contains(hint), "create_geometry: {hint}");
         }
-        for (tool, pointer) in [("generate_project", "help generate_project"), ("create_geometry", "help create_geometry")] {
+        for (tool, pointer) in [
+            ("generate_project", "help generate_project"),
+            ("create_geometry", "help create_geometry"),
+        ] {
             let w = wire(catalog::find(tool).unwrap()).description;
             assert!(w.contains(pointer), "{tool}: {w}");
-            assert!(w.len() < catalog::find(tool).unwrap().summary.len() / 2, "{tool} still long");
+            assert!(
+                w.len() < catalog::find(tool).unwrap().summary.len() / 2,
+                "{tool} still long"
+            );
         }
     }
 
@@ -788,7 +970,16 @@ mod tests {
     #[test]
     fn the_texts_trimmed_from_the_core_schemas_are_in_help() {
         let mut loaded = BTreeSet::new();
-        let mut ask = |t: &str| meta_call(HELP, Some(&json!({"topic": t})), Mode::Propose, true, &mut loaded).text;
+        let mut ask = |t: &str| {
+            meta_call(
+                HELP,
+                Some(&json!({"topic": t})),
+                Mode::Propose,
+                true,
+                &mut loaded,
+            )
+            .text
+        };
         let notes = ask("field_notes");
         for hint in [
             "not a position in this list",
@@ -820,7 +1011,10 @@ mod tests {
             assert!(notes.contains(hint), "field_notes: {hint}");
         }
         for (tool, phrase) in [
-            ("revise_project", "gets a new item that changes, adds and deletes only what differs"),
+            (
+                "revise_project",
+                "gets a new item that changes, adds and deletes only what differs",
+            ),
             ("norms_programme", "allowed kinds"),
             ("view_snapshot", "taken offscreen"),
             ("render_plan", "Capped in pixels"),
@@ -836,14 +1030,28 @@ mod tests {
             let s = catalog::find(tool).unwrap();
             // both carry the tool's limits; the chat text is the shorter one
             let long = crate::limits::with_limits(tool, s.summary);
-            assert!(wire(s).description.len() < long.len(), "{tool} chat text is not shorter");
+            assert!(
+                wire(s).description.len() < long.len(),
+                "{tool} chat text is not shorter"
+            );
         }
-        for tool in ["create_geometry", "create_elements", "update_elements", "generate_project"] {
+        for tool in [
+            "create_geometry",
+            "create_elements",
+            "update_elements",
+            "generate_project",
+        ] {
             let w = wire(catalog::find(tool).unwrap());
-            assert!(w.input_schema.to_string().contains("help field_notes"), "{tool}: no pointer to field_notes");
+            assert!(
+                w.input_schema.to_string().contains("help field_notes"),
+                "{tool}: no pointer to field_notes"
+            );
         }
         let data = group_of("clash");
-        assert_eq!((data, group_of("norms_programme")), (Some("data"), Some("data")));
+        assert_eq!(
+            (data, group_of("norms_programme")),
+            (Some("data"), Some("data"))
+        );
         assert!(intent_groups("find the clashes between the beams").contains("data"));
     }
 
@@ -877,14 +1085,23 @@ mod tests {
     fn wire_text_drops_the_plan_prefix_and_the_repeated_notes() {
         let s = catalog::find("create_geometry").unwrap();
         let w = wire(s);
-        assert!(w.description.starts_with("Create real geometry"), "{}", w.description);
+        assert!(
+            w.description.starts_with("Create real geometry"),
+            "{}",
+            w.description
+        );
         assert!(!w.description.contains("Draft only"));
         assert!(w.input_schema.to_string().contains("\"title\""));
         let m = wire(catalog::find("move_elements").unwrap()).input_schema;
         assert!(m["properties"]["title"].get("description").is_none(), "{m}");
-        assert!(m["properties"]["target"].get("description").is_some(), "{m}");
+        assert!(
+            m["properties"]["target"].get("description").is_some(),
+            "{m}"
+        );
         assert!(!m.to_string().contains("\"required\":[]"), "{m}");
-        assert!(wire(catalog::find("run_script").unwrap()).description.contains("help run_script"));
+        assert!(wire(catalog::find("run_script").unwrap())
+            .description
+            .contains("help run_script"));
     }
 
     #[test]
@@ -895,13 +1112,29 @@ mod tests {
         assert!(intent_groups("Remove the old note").is_empty());
         assert!(intent_groups(&ru("ducts")).contains("mep"));
         // the words are data in any script; an unspaced script matches inside a word
-        assert!(intent_groups("\u{5730}\u{4E0B}\u{9244}\u{306E}\u{99C5}\u{3092}\u{8A2D}\u{8A08}").contains("station"), "ja");
-        assert!(intent_groups("\u{0645}\u{062D}\u{0637}\u{0629} \u{0645}\u{062A}\u{0631}\u{0648}").contains("station"), "ar");
+        assert!(
+            intent_groups("\u{5730}\u{4E0B}\u{9244}\u{306E}\u{99C5}\u{3092}\u{8A2D}\u{8A08}")
+                .contains("station"),
+            "ja"
+        );
+        assert!(
+            intent_groups("\u{0645}\u{062D}\u{0637}\u{0629} \u{0645}\u{062A}\u{0631}\u{0648}")
+                .contains("station"),
+            "ar"
+        );
         // one prompt per language family: common trade words load their group
         for (lang, text, group) in [
-            ("de", "Verlege den Luftkanal und die Heizung im Keller", "mep"),
+            (
+                "de",
+                "Verlege den Luftkanal und die Heizung im Keller",
+                "mep",
+            ),
             ("fr", "Trace la gaine de ventilation et la plomberie", "mep"),
-            ("es", "Dibuja la tubería de la calefacción y las tomas de corriente", "mep"),
+            (
+                "es",
+                "Dibuja la tubería de la calefacción y las tomas de corriente",
+                "mep",
+            ),
             ("pt", "Passe o duto de ar condicionado e a tubulação", "mep"),
             ("tr", "Havalandırma kanalı ve ısıtma borusu ekle", "mep"),
             ("ja", "ダクトと配管をルーティングして", "mep"),
@@ -912,7 +1145,11 @@ mod tests {
             ("de", "Erstelle den Bahnsteig der U-Bahnhof", "station"),
             ("es", "Diseña un andén de estación subterránea", "station"),
             ("ko", "지하철 승강장을 설계해줘", "station"),
-            ("fr", "Dessine la chaufferie et la station de pompage", "plant"),
+            (
+                "fr",
+                "Dessine la chaufferie et la station de pompage",
+                "plant",
+            ),
             ("tr", "Kazan dairesi ve pompa istasyonu tasarla", "plant"),
             ("pt", "Gere as pranchas do projeto executivo", "drawings"),
             ("zh", "导出施工图纸", "drawings"),
@@ -993,8 +1230,16 @@ mod tests {
         ] {
             assert!(intent_groups(b).contains("scripts"), "{b}");
         }
-        assert!(groups().iter().any(|g| g.name == "scripts" && g.tools.iter().any(|t| t == "run_generator")));
-        let r = meta_call(HELP, Some(&json!({"topic": "raked_tiers"})), Mode::Propose, true, &mut BTreeSet::new());
+        assert!(groups()
+            .iter()
+            .any(|g| g.name == "scripts" && g.tools.iter().any(|t| t == "run_generator")));
+        let r = meta_call(
+            HELP,
+            Some(&json!({"topic": "raked_tiers"})),
+            Mode::Propose,
+            true,
+            &mut BTreeSet::new(),
+        );
         assert!(!r.is_error && r.text.contains("stadium_ring"), "{}", r.text);
     }
 
@@ -1004,13 +1249,39 @@ mod tests {
         let a = json!({"groups": ["mep", "steel"]});
         let r = meta_call(LOAD_TOOLS, Some(&a), Mode::Propose, true, &mut loaded);
         assert!(!r.is_error, "{}", r.text);
-        assert!(r.text.contains("route_mep") && r.text.contains("connect_members"), "{}", r.text);
+        assert!(
+            r.text.contains("route_mep") && r.text.contains("connect_members"),
+            "{}",
+            r.text
+        );
         assert!(loaded.contains("mep") && loaded.contains("steel"));
-        let r = meta_call(LOAD_TOOLS, Some(&json!({"groups": ["pipes"]})), Mode::Propose, true, &mut loaded);
+        let r = meta_call(
+            LOAD_TOOLS,
+            Some(&json!({"groups": ["pipes"]})),
+            Mode::Propose,
+            true,
+            &mut loaded,
+        );
         assert!(r.is_error && r.text.contains("known"), "{}", r.text);
-        let r = meta_call(HELP, Some(&json!({"topic": "run_script"})), Mode::Propose, true, &mut loaded);
-        assert!(r.text.contains("pattern_radial") && r.text.contains("scripts"), "{}", r.text);
-        let r = meta_call(HELP, Some(&json!({"topic": "atrium"})), Mode::Propose, true, &mut loaded);
+        let r = meta_call(
+            HELP,
+            Some(&json!({"topic": "run_script"})),
+            Mode::Propose,
+            true,
+            &mut loaded,
+        );
+        assert!(
+            r.text.contains("pattern_radial") && r.text.contains("scripts"),
+            "{}",
+            r.text
+        );
+        let r = meta_call(
+            HELP,
+            Some(&json!({"topic": "atrium"})),
+            Mode::Propose,
+            true,
+            &mut loaded,
+        );
         assert!(!r.is_error && r.text.contains("void"), "{}", r.text);
         let r = meta_call(HELP, None, Mode::Propose, true, &mut loaded);
         assert!(r.is_error);
@@ -1020,40 +1291,103 @@ mod tests {
     fn help_finds_every_script_recipe_block_and_generator_in_any_wording() {
         let _on = generator_tools_scope(true);
         let mut loaded = BTreeSet::new();
-        let mut ask = |t: &str| meta_call(HELP, Some(&json!({"topic": t})), Mode::Propose, true, &mut loaded);
-        for (topic, kind) in [("long_span_roof", "truss_hall"), ("arch_span", "arch_bridge"), ("cantilever_ring", "cantilever_ring")] {
+        let mut ask = |t: &str| {
+            meta_call(
+                HELP,
+                Some(&json!({"topic": t})),
+                Mode::Propose,
+                true,
+                &mut loaded,
+            )
+        };
+        for (topic, kind) in [
+            ("long_span_roof", "truss_hall"),
+            ("arch_span", "arch_bridge"),
+            ("cantilever_ring", "cantilever_ring"),
+        ] {
             let r = ask(topic);
             assert!(!r.is_error && r.text.contains(kind), "{topic}: {}", r.text);
         }
         for (name, _) in ddc_script::recipes::RECIPES {
             let r = ask(name);
-            assert!(!r.is_error && r.text.contains("\"script\""), "{name}: {}", r.text);
+            assert!(
+                !r.is_error && r.text.contains("\"script\""),
+                "{name}: {}",
+                r.text
+            );
         }
         let hall = ask("long_span_roof").text;
         for w in ["outfit", "roof", "sliding door", "crane runway", "rooms"] {
             assert!(hall.contains(w), "the hangar recipe names the {w}");
         }
         let bridge = ask("arch_span").text;
-        assert!(bridge.contains("deck_freq_hz"), "the bridge recipe names the vibration metrics");
+        assert!(
+            bridge.contains("deck_freq_hz"),
+            "the bridge recipe names the vibration metrics"
+        );
         let r = ask("arches_and_vaults");
-        assert!(r.text.contains("param(\\\"length\\\""), "params are listed: {}", r.text);
-        for b in ["tower", "arch", "bridge", "space_frame", "run_script space_frame", "Space Frame", "surf.dome"] {
+        assert!(
+            r.text.contains("param(\\\"length\\\""),
+            "params are listed: {}",
+            r.text
+        );
+        for b in [
+            "tower",
+            "arch",
+            "bridge",
+            "space_frame",
+            "run_script space_frame",
+            "Space Frame",
+            "surf.dome",
+        ] {
             let r = ask(b);
-            assert!(!r.is_error && r.text.contains("script block"), "{b}: {}", r.text);
+            assert!(
+                !r.is_error && r.text.contains("script block"),
+                "{b}: {}",
+                r.text
+            );
         }
         for g in ddc_gen::registry() {
             let r = ask(g.id());
-            assert!(!r.is_error && r.text.contains("\"generator\""), "{}: {}", g.id(), r.text);
+            assert!(
+                !r.is_error && r.text.contains("\"generator\""),
+                "{}: {}",
+                g.id(),
+                r.text
+            );
         }
         assert!(!ask("run_script").is_error);
         // a miss lists everything with summaries and names the near ones
         let miss = ask("qwerty flange");
-        assert!(miss.is_error && miss.text.contains("tiered_frame") && miss.text.contains("arches_and_vaults"), "{}", miss.text);
+        assert!(
+            miss.is_error
+                && miss.text.contains("tiered_frame")
+                && miss.text.contains("arches_and_vaults"),
+            "{}",
+            miss.text
+        );
         let all = ask("all");
-        assert!(!all.is_error && all.text.contains("long_span_grid") && all.text.contains("typical_floor"), "{}", all.text);
+        assert!(
+            !all.is_error
+                && all.text.contains("long_span_grid")
+                && all.text.contains("typical_floor"),
+            "{}",
+            all.text
+        );
         // topics are techniques: no help topic is a named object
-        for gone in ["lattice_tower", "stadium_ring", "stadium_bowl", "metro_station", "pagoda_tiers", "tied_arch_bridge", "ferris_wheel"] {
-            assert!(!all.text.contains(&format!("{gone} [")), "{gone} is still a topic");
+        for gone in [
+            "lattice_tower",
+            "stadium_ring",
+            "stadium_bowl",
+            "metro_station",
+            "pagoda_tiers",
+            "tied_arch_bridge",
+            "ferris_wheel",
+        ] {
+            assert!(
+                !all.text.contains(&format!("{gone} [")),
+                "{gone} is still a topic"
+            );
         }
     }
 
@@ -1082,15 +1416,30 @@ mod tests {
         }
         for g in ["block", "station", "plant", "delivery", "gen"] {
             assert!(active_groups().iter().all(|x| x.name != g), "{g}");
-            assert!(!intent_groups("lock the grid rule and explain, deliver ifc").contains(g), "{g}");
+            assert!(
+                !intent_groups("lock the grid rule and explain, deliver ifc").contains(g),
+                "{g}"
+            );
         }
-        let load = meta_call(LOAD_TOOLS, Some(&json!({"groups": ["gen"]})), Mode::Propose, true, &mut BTreeSet::new());
+        let load = meta_call(
+            LOAD_TOOLS,
+            Some(&json!({"groups": ["gen"]})),
+            Mode::Propose,
+            true,
+            &mut BTreeSet::new(),
+        );
         assert!(load.is_error);
         let sys = system_text(include_str!("../data/system.md"), false);
-        assert!(!sys.contains("generator") && !sys.contains("generate_project") && !sys.contains("{gen}"));
+        assert!(
+            !sys.contains("generator")
+                && !sys.contains("generate_project")
+                && !sys.contains("{gen}")
+        );
         let on = system_text(include_str!("../data/system.md"), true);
         assert!(on.contains("## Building briefs") && !on.contains("{nogen}"));
         let _on = generator_tools_scope(true);
-        assert!(chat_schemas(Mode::Propose, true, &BTreeSet::new()).iter().any(|t| t.name == "generate_project"));
+        assert!(chat_schemas(Mode::Propose, true, &BTreeSet::new())
+            .iter()
+            .any(|t| t.name == "generate_project"));
     }
 }

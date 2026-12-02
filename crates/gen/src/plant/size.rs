@@ -141,7 +141,9 @@ pub fn dn_for(spec: Spec, flow: f64, v: f64) -> u32 {
     let min = rule("plant.pipe.min_dn");
     let s = spec.material().sizes();
     let last = s.last().expect("a pipe table has rows").dn;
-    s.iter().find(|p| p.dn as f64 >= min - 1e-9 && p.id() >= need).map_or(last, |p| p.dn)
+    s.iter()
+        .find(|p| p.dn as f64 >= min - 1e-9 && p.id() >= need)
+        .map_or(last, |p| p.dn)
 }
 
 /// Velocity, m/s, of `flow` m³/h in the bore of `dn`.
@@ -209,7 +211,11 @@ const MOTOR_KW: [f64; 25] = [
 
 /// The smallest standard motor of at least `kw`.
 pub fn motor_kw(kw: f64) -> f64 {
-    MOTOR_KW.iter().copied().find(|&m| m >= kw - 1e-9).unwrap_or(MOTOR_KW[MOTOR_KW.len() - 1])
+    MOTOR_KW
+        .iter()
+        .copied()
+        .find(|&m| m >= kw - 1e-9)
+        .unwrap_or(MOTOR_KW[MOTOR_KW.len() - 1])
 }
 
 /// Length of a concentric or eccentric reducer between outside diameters `a` and `b`, m.
@@ -374,18 +380,34 @@ pub struct StackPiece {
 
 /// What sits on a nozzle from its face outward: a reducer to the pipe size, then the items at
 /// the pipe size.
-pub fn stack(dn_nozzle: u32, dn_pipe: u32, items: &[ItemKind], spec: Spec, pn: u32) -> Vec<StackPiece> {
+pub fn stack(
+    dn_nozzle: u32,
+    dn_pipe: u32,
+    items: &[ItemKind],
+    spec: Spec,
+    pn: u32,
+) -> Vec<StackPiece> {
     let mut out = vec![];
     let mut s = 0.0;
     if dn_nozzle != dn_pipe {
         let l = reducer_len(pipe(spec, dn_nozzle).od, pipe(spec, dn_pipe).od);
-        out.push(StackPiece { item: None, dn: dn_pipe, at: s, len: l });
+        out.push(StackPiece {
+            item: None,
+            dn: dn_pipe,
+            at: s,
+            len: l,
+        });
         s += l;
     }
     let fl = flange_od(dn_pipe, pn);
     for &k in items {
         let l = k.face(fl);
-        out.push(StackPiece { item: Some(k), dn: dn_pipe, at: s, len: l });
+        out.push(StackPiece {
+            item: Some(k),
+            dn: dn_pipe,
+            at: s,
+            len: l,
+        });
         s += l;
     }
     out
@@ -393,7 +415,10 @@ pub fn stack(dn_nozzle: u32, dn_pipe: u32, items: &[ItemKind], spec: Spec, pn: u
 
 /// Total length of a stack, m.
 pub fn stack_len(dn_nozzle: u32, dn_pipe: u32, items: &[ItemKind], spec: Spec, pn: u32) -> f64 {
-    stack(dn_nozzle, dn_pipe, items, spec, pn).iter().map(|p| p.len).sum()
+    stack(dn_nozzle, dn_pipe, items, spec, pn)
+        .iter()
+        .map(|p| p.len)
+        .sum()
 }
 
 #[cfg(test)]

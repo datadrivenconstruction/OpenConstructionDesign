@@ -98,7 +98,11 @@ fn roof_by_picking_wall_faces_in_3d() {
         let f = crate::interact::host::face_point(&ed, m, ad.eye, 2.9).expect("wall face");
         let ptr = wall_pick_pointer(&ed, ad.pointer_at(ad.project_at(f).unwrap()));
         let want = crate::interact::Target::Elem(crate::grips::Kind::Wall, ed.walls[k].id);
-        assert_eq!(ptr.host.map(|h| h.target), Some(want), "the ray meets wall {k}");
+        assert_eq!(
+            ptr.host.map(|h| h.target),
+            Some(want),
+            "the ray meets wall {k}"
+        );
         click3d(&mut ed, &ad, f);
     }
     assert_eq!(

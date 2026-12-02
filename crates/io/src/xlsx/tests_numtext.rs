@@ -31,7 +31,11 @@ fn num_text_cases() {
     same("12", f(12.0), None);
     same("12345678901234", f(12345678901234.0), None);
     let edit_to = |m: &str, d: Data, dec, want: &str| {
-        assert_eq!(num_text(&d, m, dec), NumText::Edit(want.into()), "{m} {d:?}")
+        assert_eq!(
+            num_text(&d, m, dec),
+            NumText::Edit(want.into()),
+            "{m} {d:?}"
+        )
     };
     edit_to("101", f(102.0), None, "102");
     edit_to("A-7", f(7.0), None, "7");
@@ -68,11 +72,22 @@ fn reasons_have_en_and_ru_texts() {
         m.extend(serde_json::from_str::<Loc>(b).unwrap());
         m
     };
-    let en = load(include_str!("../../../ui/data/i18n/en/xl.json"), include_str!("../../../ui/data/i18n/en/xl_convert.json"));
-    let ru = load(include_str!("../../../ui/data/i18n/ru/xl.json"), include_str!("../../../ui/data/i18n/ru/xl_convert.json"));
+    let en = load(
+        include_str!("../../../ui/data/i18n/en/xl.json"),
+        include_str!("../../../ui/data/i18n/en/xl_convert.json"),
+    );
+    let ru = load(
+        include_str!("../../../ui/data/i18n/ru/xl.json"),
+        include_str!("../../../ui/data/i18n/ru/xl_convert.json"),
+    );
     for (key, tpl) in [super::msg::NUM_SAME, super::msg::NUM_LOSSY] {
         assert_eq!(en.get(key).map(String::as_str), Some(tpl), "{key}");
-        assert!(ru[key].chars().any(|c| (0x400..=0x4FF).contains(&(c as u32))), "{key}");
+        assert!(
+            ru[key]
+                .chars()
+                .any(|c| (0x400..=0x4FF).contains(&(c as u32))),
+            "{key}"
+        );
     }
 }
 
@@ -111,17 +126,23 @@ fn put(g: &mut Grid, r: usize, key: &str, v: Data) {
 }
 
 fn ops(m: &Model) -> i64 {
-    m.sql().query_row("SELECT COUNT(*) FROM op", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT COUNT(*) FROM op", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn room_text(m: &Model, id: i64) -> (String, String) {
     m.sql()
-        .query_row("SELECT name, number FROM room WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_row("SELECT name, number FROM room WHERE id=?1", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
         .unwrap()
 }
 
 fn rooms(m: &Model) -> i64 {
-    m.sql().query_row("SELECT COUNT(*) FROM room", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT COUNT(*) FROM room", [], |r| r.get(0))
+        .unwrap()
 }
 
 /// Four walls on L1 and one room `name` / `number` inside.
@@ -129,7 +150,13 @@ fn room_model(name: &str, number: &str) -> (Model, i64) {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
     let t = m
-        .add_wall_type("ext", &[LayerSpec { material: "brick".into(), thickness: 0.3 }])
+        .add_wall_type(
+            "ext",
+            &[LayerSpec {
+                material: "brick".into(),
+                thickness: 0.3,
+            }],
+        )
         .unwrap();
     let p = [(0., 0.), (5., 0.), (5., 4.), (0., 4.)];
     for i in 0..4 {
@@ -144,7 +171,13 @@ fn room_model(name: &str, number: &str) -> (Model, i64) {
         };
         m.add_wall(&w).unwrap();
     }
-    let spec = RoomSpec { level: lv, name: name.into(), number: number.into(), point: (2.5, 2.0), height: 3.0 };
+    let spec = RoomSpec {
+        level: lv,
+        name: name.into(),
+        number: number.into(),
+        point: (2.5, 2.0),
+        height: 3.0,
+    };
     let id = m.add_room(&spec).unwrap();
     (m, id)
 }
@@ -165,19 +198,35 @@ fn room_edit(m: &mut Model, id: i64, tag: &str, comma: bool, cells: &[(&str, Dat
         }
     });
     let n = ops(m);
-    let o = ImportOptions { apply: false, delete_missing: false, new_params: false };
+    let o = ImportOptions {
+        apply: false,
+        delete_missing: false,
+        new_params: false,
+    };
     let pre = import_xlsx_with(m, &q, o).unwrap();
     assert_eq!(ops(m), n, "{tag}: the preview changes nothing");
     let rep = import_xlsx(m, &q).unwrap();
-    let key = |r: &Report| format!("{:?} {:?} {:?} {}", r.changes, r.ignored, r.rejected, r.model_newer);
+    let key = |r: &Report| {
+        format!(
+            "{:?} {:?} {:?} {}",
+            r.changes, r.ignored, r.rejected, r.model_newer
+        )
+    };
     assert_eq!(key(&pre), key(&rep), "{tag}: preview == apply");
     rep
 }
 
 /// The cell is no edit: model text byte-exact, a note naming the cell, no op, no model_newer.
 fn assert_kept(m: &Model, id: i64, rep: &Report, n: i64, want: (&str, &str), tag: &str) {
-    assert_eq!(room_text(m, id), (want.0.to_string(), want.1.to_string()), "{tag}");
-    assert!(rep.changes.is_empty() && rep.rejected.is_empty(), "{tag}: {rep:?}");
+    assert_eq!(
+        room_text(m, id),
+        (want.0.to_string(), want.1.to_string()),
+        "{tag}"
+    );
+    assert!(
+        rep.changes.is_empty() && rep.rejected.is_empty(),
+        "{tag}: {rep:?}"
+    );
     assert_eq!(rep.model_newer, 0, "{tag}");
     assert_eq!(ops(m), n, "{tag}");
     assert_eq!(rep.ignored.len(), 1, "{tag}: {rep:?}");
@@ -191,7 +240,13 @@ fn leading_zero_room_number_is_not_renamed() {
     for comma in [false, true] {
         let (mut m, id) = room_model("Hall", "01");
         let n = ops(&m);
-        let rep = room_edit(&mut m, id, &format!("lz{comma}"), comma, &[("number", f(1.0))]);
+        let rep = room_edit(
+            &mut m,
+            id,
+            &format!("lz{comma}"),
+            comma,
+            &[("number", f(1.0))],
+        );
         assert_kept(&m, id, &rep, n, ("Hall", "01"), "01");
     }
 }
@@ -201,7 +256,13 @@ fn trailing_zero_mark_is_not_renamed_in_en_and_ru_books() {
     for (comma, number) in [(false, "1.10"), (true, "1,10")] {
         let (mut m, id) = room_model("Hall", number);
         let n = ops(&m);
-        let rep = room_edit(&mut m, id, &format!("tz{comma}"), comma, &[("number", f(1.1))]);
+        let rep = room_edit(
+            &mut m,
+            id,
+            &format!("tz{comma}"),
+            comma,
+            &[("number", f(1.1))],
+        );
         assert_kept(&m, id, &rep, n, ("Hall", number), number);
     }
 }
@@ -231,8 +292,17 @@ fn real_numeric_edit_in_a_text_column_applies() {
     for comma in [false, true] {
         let (mut m, id) = room_model("Hall", "101");
         let n = ops(&m);
-        let rep = room_edit(&mut m, id, &format!("re{comma}"), comma, &[("number", f(102.0))]);
-        assert!(rep.applied && rep.rejected.is_empty() && rep.ignored.is_empty(), "{rep:?}");
+        let rep = room_edit(
+            &mut m,
+            id,
+            &format!("re{comma}"),
+            comma,
+            &[("number", f(102.0))],
+        );
+        assert!(
+            rep.applied && rep.rejected.is_empty() && rep.ignored.is_empty(),
+            "{rep:?}"
+        );
         assert_eq!(rep.changes.len(), 1, "{:?}", rep.changes);
         assert_eq!(rep.changes[0].new, "102");
         assert_eq!(room_text(&m, id).1, "102", "never 102.0");
@@ -245,7 +315,13 @@ fn long_code_turned_into_a_number_is_refused() {
     let code = "1234567890123456789";
     let (mut m, id) = room_model(code, "101");
     let n = ops(&m);
-    let rep = room_edit(&mut m, id, "long", false, &[("name", f(1.2345678901234568e18))]);
+    let rep = room_edit(
+        &mut m,
+        id,
+        "long",
+        false,
+        &[("name", f(1.2345678901234568e18))],
+    );
     assert_eq!(room_text(&m, id), (code.to_string(), "101".to_string()));
     assert!(rep.changes.is_empty() && rep.ignored.is_empty(), "{rep:?}");
     assert_eq!(rep.rejected.len(), 1, "{rep:?}");
@@ -260,10 +336,21 @@ fn long_number_in_a_text_cell_of_a_code_is_refused() {
     // the model has some other text: a 16+ digit number cannot be a reliable new code
     let (mut m, id) = room_model("Hall", "A-1");
     let n = ops(&m);
-    let rep = room_edit(&mut m, id, "long2", false, &[("number", f(1.2345678901234568e18))]);
+    let rep = room_edit(
+        &mut m,
+        id,
+        "long2",
+        false,
+        &[("number", f(1.2345678901234568e18))],
+    );
     assert_eq!(room_text(&m, id).1, "A-1");
     assert!(rep.changes.is_empty(), "{rep:?}");
-    assert!(rep.rejected.iter().any(|r| r.reason == super::msg::NUM_LOSSY.1), "{rep:?}");
+    assert!(
+        rep.rejected
+            .iter()
+            .any(|r| r.reason == super::msg::NUM_LOSSY.1),
+        "{rep:?}"
+    );
     assert_eq!(ops(&m), n);
 }
 
@@ -282,7 +369,12 @@ fn long_number_in_a_new_row_is_refused() {
         }
     });
     let rep = import_xlsx(&mut m, &q).unwrap();
-    assert!(rep.rejected.iter().any(|r| r.reason == super::msg::NUM_LOSSY.1), "{rep:?}");
+    assert!(
+        rep.rejected
+            .iter()
+            .any(|r| r.reason == super::msg::NUM_LOSSY.1),
+        "{rep:?}"
+    );
     assert_eq!(rooms(&m), 1, "no room with a broken number");
 }
 
@@ -290,11 +382,25 @@ fn long_number_in_a_new_row_is_refused() {
 fn date_in_a_text_column_never_renames_and_the_row_still_applies() {
     let (mut m, id) = room_model("Hall", "1-2");
     let n = ops(&m);
-    let date = Data::DateTime(ExcelDateTime::new(46024.0, ExcelDateTimeType::DateTime, false));
-    let rep = room_edit(&mut m, id, "date", false, &[("number", date), ("name", Data::String("Lobby".into()))]);
+    let date = Data::DateTime(ExcelDateTime::new(
+        46024.0,
+        ExcelDateTimeType::DateTime,
+        false,
+    ));
+    let rep = room_edit(
+        &mut m,
+        id,
+        "date",
+        false,
+        &[("number", date), ("name", Data::String("Lobby".into()))],
+    );
     assert_eq!(room_text(&m, id), ("Lobby".to_string(), "1-2".to_string()));
     assert_eq!(rep.rejected.len(), 1, "{rep:?}");
-    assert!(rep.rejected[0].reason.contains("into a date"), "{:?}", rep.rejected);
+    assert!(
+        rep.rejected[0].reason.contains("into a date"),
+        "{:?}",
+        rep.rejected
+    );
     assert_eq!(rep.changes.len(), 1, "only the name: {:?}", rep.changes);
     assert_eq!(ops(&m), n + 1);
 }
@@ -330,10 +436,23 @@ fn spec(name: &str) -> ParamSpec {
 #[test]
 fn type_mark_text_param_coerced_is_kept_and_a_real_edit_applies() {
     let (mut m, _) = room_model("Hall", "101");
-    let st = m.add_slab_type("deck", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+    let st = m
+        .add_slab_type(
+            "deck",
+            &[LayerSpec {
+                material: "concrete".into(),
+                thickness: 0.2,
+            }],
+        )
+        .unwrap();
     let mark = m.add_param(&spec("Mark")).unwrap();
     let set_mark = |m: &mut Model, t: &str| {
-        let ps = ParamSet { param: mark, kind: "slab_type".into(), id: st, value: Some(PVal::Text(t.into())) };
+        let ps = ParamSet {
+            param: mark,
+            kind: "slab_type".into(),
+            id: st,
+            value: Some(PVal::Text(t.into())),
+        };
         m.set_param_values(&[ps]).unwrap();
     };
     set_mark(&mut m, "007");
@@ -352,12 +471,28 @@ fn type_mark_text_param_coerced_is_kept_and_a_real_edit_applies() {
     let mark_of = |m: &Model| m.param_value(mark, "slab_type", st).unwrap();
     let q = book(&m, "kept", f(7.0));
     let n = ops(&m);
-    let o = ImportOptions { apply: false, delete_missing: false, new_params: false };
+    let o = ImportOptions {
+        apply: false,
+        delete_missing: false,
+        new_params: false,
+    };
     let pre = import_xlsx_with(&mut m, &q, o).unwrap();
     let rep = import_xlsx(&mut m, &q).unwrap();
-    assert_eq!(format!("{:?}", pre.ignored), format!("{:?}", rep.ignored), "preview == apply");
-    assert!(rep.changes.is_empty() && rep.rejected.is_empty() && rep.model_newer == 0, "{rep:?}");
-    assert!(rep.ignored.iter().any(|i| i.reason == super::msg::NUM_SAME.1), "{rep:?}");
+    assert_eq!(
+        format!("{:?}", pre.ignored),
+        format!("{:?}", rep.ignored),
+        "preview == apply"
+    );
+    assert!(
+        rep.changes.is_empty() && rep.rejected.is_empty() && rep.model_newer == 0,
+        "{rep:?}"
+    );
+    assert!(
+        rep.ignored
+            .iter()
+            .any(|i| i.reason == super::msg::NUM_SAME.1),
+        "{rep:?}"
+    );
     assert_eq!(mark_of(&m), Some(PVal::Text("007".into())));
     assert_eq!(ops(&m), n);
 
@@ -369,15 +504,27 @@ fn type_mark_text_param_coerced_is_kept_and_a_real_edit_applies() {
 }
 
 fn get_t(m: &Model, id: i64) -> Result<f64, Error> {
-    Ok(m.sql().query_row("SELECT stype FROM ceiling WHERE id=?1", [id], |r| r.get::<_, i64>(0))? as f64)
+    Ok(m.sql()
+        .query_row("SELECT stype FROM ceiling WHERE id=?1", [id], |r| {
+            r.get::<_, i64>(0)
+        })? as f64)
 }
 
 const RING: [(f64, f64); 4] = [(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)];
 
 fn set_t(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
     let (level, height): (i64, f64) =
-        m.sql().query_row("SELECT level,height FROM ceiling WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))?;
-    let s = CeilingSpec { level, slab_type: v as i64, height, outer: RING.to_vec(), holes: vec![] };
+        m.sql()
+            .query_row("SELECT level,height FROM ceiling WHERE id=?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })?;
+    let s = CeilingSpec {
+        level,
+        slab_type: v as i64,
+        height,
+        outer: RING.to_vec(),
+        holes: vec![],
+    };
     m.update_ceiling(id, &s)
 }
 
@@ -405,14 +552,25 @@ fn fams() -> Vec<FamilySheet> {
 fn family_type_named_like_a_number_is_not_read_as_an_id() {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
-    let layer = || [LayerSpec { material: "plaster".into(), thickness: 0.02 }];
+    let layer = || {
+        [LayerSpec {
+            material: "plaster".into(),
+            thickness: 0.02,
+        }]
+    };
     // types up to id 7 exist, so a bare 7 would name another type
     let mut i = 0;
     while m.add_slab_type(&format!("t{i}"), &layer()).unwrap() < 7 {
         i += 1;
     }
     let t007 = m.add_slab_type("007", &layer()).unwrap();
-    let spec = CeilingSpec { level: lv, slab_type: t007, height: 2.7, outer: RING.to_vec(), holes: vec![] };
+    let spec = CeilingSpec {
+        level: lv,
+        slab_type: t007,
+        height: 2.7,
+        outer: RING.to_vec(),
+        holes: vec![],
+    };
     let c = m.add_ceiling(&spec).unwrap();
     let p = tmp("nt_fam_src");
     export_xlsx_families(&m, &p, Units::Metric, &fams()).unwrap();
@@ -421,17 +579,34 @@ fn family_type_named_like_a_number_is_not_read_as_an_id() {
     edit(&p, &q, |s, g| {
         if s == FAM_SHEET {
             let r = row_of(g, c);
-            assert_eq!(g[r][col_of(g, head)], Data::String("007".into()), "exported as text");
+            assert_eq!(
+                g[r][col_of(g, head)],
+                Data::String("007".into()),
+                "exported as text"
+            );
             put(g, r, head, f(7.0));
         }
     });
     let n = ops(&m);
-    let o = |apply| ImportOptions { apply, delete_missing: false, new_params: false };
+    let o = |apply| ImportOptions {
+        apply,
+        delete_missing: false,
+        new_params: false,
+    };
     let pre = import_xlsx_families(&mut m, &q, o(false), &fams()).unwrap();
     let rep = import_xlsx_families(&mut m, &q, o(true), &fams()).unwrap();
-    assert_eq!(format!("{:?}", pre.ignored), format!("{:?}", rep.ignored), "preview == apply");
+    assert_eq!(
+        format!("{:?}", pre.ignored),
+        format!("{:?}", rep.ignored),
+        "preview == apply"
+    );
     assert!(rep.rejected.is_empty() && rep.props.is_empty(), "{rep:?}");
-    assert!(rep.ignored.iter().any(|i| i.reason == super::msg::NUM_SAME.1), "{rep:?}");
+    assert!(
+        rep.ignored
+            .iter()
+            .any(|i| i.reason == super::msg::NUM_SAME.1),
+        "{rep:?}"
+    );
     assert_eq!(get_t(&m, c).unwrap(), t007 as f64);
     assert_eq!(ops(&m), n);
 }

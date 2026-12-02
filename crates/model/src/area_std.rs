@@ -155,7 +155,11 @@ pub fn class_of(pack: &NormPack, purpose: Option<&str>, name: &str) -> String {
         .and_then(|p| pack.purpose.get(p).map(String::as_str))
         .or_else(|| pack.kind_of_name(name));
     if let Some(k) = kind {
-        if let Some((c, _)) = r.classes.iter().find(|(_, (kinds, _))| kinds.iter().any(|x| x == k)) {
+        if let Some((c, _)) = r
+            .classes
+            .iter()
+            .find(|(_, (kinds, _))| kinds.iter().any(|x| x == k))
+        {
             return c.clone();
         }
     }
@@ -180,7 +184,10 @@ fn weight(pack: &NormPack, method: AreaMethod, class: &str) -> f64 {
             .and_then(|d| d.value.as_f64())
             .unwrap_or(0.0);
     }
-    if r.methods.get(method.key()).is_some_and(|c| c.iter().any(|x| x == class)) {
+    if r.methods
+        .get(method.key())
+        .is_some_and(|c| c.iter().any(|x| x == class))
+    {
         1.0
     } else {
         0.0
@@ -243,7 +250,8 @@ fn footprint(m: &Model, level: i64, elevation: f64) -> Result<Option<(f64, f64)>
 impl Model {
     /// The area report of the project by the measurement standard of `pack`.
     pub fn area_report(&self, pack: &NormPack) -> Result<AreaReport, Error> {
-        let method = AreaMethod::parse(&pack.conventions().area_standard).unwrap_or(AreaMethod::Net);
+        let method =
+            AreaMethod::parse(&pack.conventions().area_standard).unwrap_or(AreaMethod::Net);
         let purpose = self.param_by_name("Purpose")?;
         let r = rules();
         let mut report = AreaReport {
@@ -265,7 +273,9 @@ impl Model {
                     "SELECT r.id, r.number, r.name, q.area FROM room r JOIN room_qty q ON q.room=r.id \
                      WHERE r.level=?1 ORDER BY r.id",
                 )?;
-                let it = st.query_map([level], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?)))?;
+                let it = st.query_map([level], |x| {
+                    Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?))
+                })?;
                 it.collect::<Result<_, _>>()?
             };
             let fp = footprint(self, level, elevation)?;
@@ -311,7 +321,15 @@ impl Model {
                     }
                 }
                 s.rooms += 1;
-                report.rooms.push(RoomArea { room: id, level, number, name: rname, class, net, counted });
+                report.rooms.push(RoomArea {
+                    room: id,
+                    level,
+                    number,
+                    name: rname,
+                    class,
+                    net,
+                    counted,
+                });
             }
             s.uses = uses.into_values().collect();
             let counted: f64 = s.uses.iter().map(|u| u.counted).sum();

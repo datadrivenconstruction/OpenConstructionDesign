@@ -47,7 +47,10 @@ impl Envelope {
             for (di, d) in g.depends_on.iter().enumerate() {
                 match closure.get(d) {
                     Some(c) if *d != g.id => deps.extend(c.iter().copied()),
-                    _ => out.push(issue(format!("/groups/{gi}/depends_on/{di}"), "bad_dependency")),
+                    _ => out.push(issue(
+                        format!("/groups/{gi}/depends_on/{di}"),
+                        "bad_dependency",
+                    )),
                 }
             }
             for (oi, op) in g.ops.iter().enumerate() {
@@ -97,7 +100,9 @@ impl Op {
                 f(to);
             }
             Op::Transform { target, .. } => targets_refs(target, f),
-            Op::Pattern { source, pattern, .. } => {
+            Op::Pattern {
+                source, pattern, ..
+            } => {
                 targets_refs(source, f);
                 pattern_refs(pattern, f);
             }
@@ -121,9 +126,7 @@ impl Op {
                 GeoOp::Freeform { level, .. }
                 | GeoOp::Gridshell { level, .. }
                 | GeoOp::Member { level, .. }
-                | GeoOp::Plate { level, .. } => {
-                    level.iter().for_each(|r| f(r))
-                }
+                | GeoOp::Plate { level, .. } => level.iter().for_each(|r| f(r)),
                 GeoOp::EditPoint { target, .. }
                 | GeoOp::Thicken { target, .. }
                 | GeoOp::Trim { target, .. }
@@ -136,7 +139,10 @@ impl Op {
                 TypeOp::Duplicate { from: r, .. }
                 | TypeOp::Rename { target: r, .. }
                 | TypeOp::Set { target: r, .. } => f(r),
-                TypeOp::Delete { target, replace_with } => {
+                TypeOp::Delete {
+                    target,
+                    replace_with,
+                } => {
                     f(target);
                     replace_with.iter().for_each(|r| f(r));
                 }
@@ -245,7 +251,14 @@ fn pattern_refs(p: &Pattern, f: &mut dyn FnMut(&Ref)) {
 
 fn new_el_refs(el: &NewEl, f: &mut dyn FnMut(&Ref)) {
     match el {
-        NewEl::Wall { level, a, b, top, ty, .. } => {
+        NewEl::Wall {
+            level,
+            a,
+            b,
+            top,
+            ty,
+            ..
+        } => {
             f(level);
             place_refs(a, f);
             place_refs(b, f);
@@ -261,33 +274,65 @@ fn new_el_refs(el: &NewEl, f: &mut dyn FnMut(&Ref)) {
             f(host);
             place_refs(at, f);
         }
-        NewEl::Slab { level, boundary, ty, .. }
-        | NewEl::Roof { level, boundary, ty, .. }
-        | NewEl::Ceiling { level, boundary, ty, .. } => {
+        NewEl::Slab {
+            level,
+            boundary,
+            ty,
+            ..
+        }
+        | NewEl::Roof {
+            level,
+            boundary,
+            ty,
+            ..
+        }
+        | NewEl::Ceiling {
+            level,
+            boundary,
+            ty,
+            ..
+        } => {
             f(level);
             places(boundary, f);
             opt(ty, f);
         }
-        NewEl::Column { level, at, top, ty, .. } => {
+        NewEl::Column {
+            level, at, top, ty, ..
+        } => {
             f(level);
             place_refs(at, f);
             opt(top, f);
             opt(ty, f);
         }
-        NewEl::Beam { level, a, b, ty, .. } => {
+        NewEl::Beam {
+            level, a, b, ty, ..
+        } => {
             f(level);
             place_refs(a, f);
             place_refs(b, f);
             opt(ty, f);
         }
-        NewEl::Stair { level, a, b, top, ty, .. } => {
+        NewEl::Stair {
+            level,
+            a,
+            b,
+            top,
+            ty,
+            ..
+        } => {
             f(level);
             place_refs(a, f);
             place_refs(b, f);
             opt(top, f);
             opt(ty, f);
         }
-        NewEl::Railing { level, path, host, ty, .. } => {
+        NewEl::Railing {
+            level,
+            path,
+            host,
+            ty,
+            ..
+        } => {
             f(level);
             places(path, f);
             opt(host, f);
@@ -297,14 +342,23 @@ fn new_el_refs(el: &NewEl, f: &mut dyn FnMut(&Ref)) {
             f(level);
             place_refs(at, f);
         }
-        NewEl::Component { level, at, family, host, ty, .. } => {
+        NewEl::Component {
+            level,
+            at,
+            family,
+            host,
+            ty,
+            ..
+        } => {
             f(level);
             place_refs(at, f);
             f(family);
             opt(host, f);
             opt(ty, f);
         }
-        NewEl::MepRun { level, path, ty, .. } => {
+        NewEl::MepRun {
+            level, path, ty, ..
+        } => {
             f(level);
             places(path, f);
             opt(ty, f);

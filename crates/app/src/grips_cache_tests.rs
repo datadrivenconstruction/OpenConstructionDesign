@@ -43,7 +43,11 @@ fn col(ed: &mut Editor, level: i64, at: (f64, f64)) -> i64 {
     let have: Option<i64> = ed
         .model
         .sql()
-        .query_row("SELECT id FROM member_type WHERE name='R 400x400'", [], |r| r.get(0))
+        .query_row(
+            "SELECT id FROM member_type WHERE name='R 400x400'",
+            [],
+            |r| r.get(0),
+        )
         .ok();
     let mt = have.unwrap_or_else(|| ed.model.add_catalog_member_type("R 400x400").unwrap());
     ed.model
@@ -125,7 +129,10 @@ fn reload_misses_even_without_a_change() {
     ed.reload().unwrap();
     let b = builds(&ed);
     let gs = missed_once(&ed, b, "reload after a write");
-    assert!(gs.iter().any(|g| (g.pos - v2(7.0, 0.0)).len() < 1e-9), "{gs:?}");
+    assert!(
+        gs.iter().any(|g| (g.pos - v2(7.0, 0.0)).len() < 1e-9),
+        "{gs:?}"
+    );
 }
 
 #[test]
@@ -141,7 +148,9 @@ fn journaled_write_without_reload_misses() {
     spec.at = (2.0, 1.0);
     ed.model.update_column(c, &spec).unwrap();
     let gs = missed_once(&ed, b, "journaled write");
-    assert!(gs.iter().any(|g| g.role == Role::Move && (g.pos - v2(2.0, 1.0)).len() < 1e-9));
+    assert!(gs
+        .iter()
+        .any(|g| g.role == Role::Move && (g.pos - v2(2.0, 1.0)).len() < 1e-9));
 }
 
 #[test]
@@ -156,7 +165,10 @@ fn level_switch_misses_and_filters_by_level() {
     ed.selection = vec![Sel::Wall(w1), Sel::Wall(w2)];
     let on1 = visible(&ed);
     assert!(!on1.is_empty());
-    assert!(on1.iter().all(|g| g.id == w1), "a wall of another level shows no grips");
+    assert!(
+        on1.iter().all(|g| g.id == w1),
+        "a wall of another level shows no grips"
+    );
     let b = builds(&ed);
     ed.level = l2;
     let on2 = missed_once(&ed, b, "level switch");
@@ -195,7 +207,10 @@ fn selection_and_focus_changes_miss() {
 #[test]
 fn last_grip_dims_hit_then_miss_after_edit() {
     let (mut ed, id) = one_wall();
-    let g = visible(&ed).into_iter().find(|g| !is_click(&g.role)).unwrap();
+    let g = visible(&ed)
+        .into_iter()
+        .find(|g| !is_click(&g.role))
+        .unwrap();
     ed.grip.last = Some((Kind::Wall, id, g.role.clone()));
     let d0 = dim_builds(&ed);
     let a = last_dims(&ed);
@@ -210,7 +225,14 @@ fn last_grip_dims_hit_then_miss_after_edit() {
 #[test]
 fn level_lookup_of_a_missing_row_keeps_no_filter() {
     let ed = Editor::new_in_memory().unwrap();
-    for k in [Kind::Wall, Kind::Slab, Kind::Stair, Kind::Railing, Kind::Mep, Kind::Opening] {
+    for k in [
+        Kind::Wall,
+        Kind::Slab,
+        Kind::Stair,
+        Kind::Railing,
+        Kind::Mep,
+        Kind::Opening,
+    ] {
         assert!(matches!(level_of(&ed.model, k, 987_654), Ok(None)), "{k:?}");
     }
     assert!(level_of(&ed.model, Kind::Grid, 1).unwrap().is_none());
@@ -264,7 +286,11 @@ fn cached_grips_equal_uncached_on_a_seeded_model() {
         assert_eq!(builds(&ed), b);
         for g in &gs {
             if let Ok(Some(l)) = level_of(&ed.model, g.kind, g.id) {
-                assert_eq!(l, ed.level, "step {step}: {:?} {} of another level", g.kind, g.id);
+                assert_eq!(
+                    l, ed.level,
+                    "step {step}: {:?} {} of another level",
+                    g.kind, g.id
+                );
             }
         }
         match rng.next() % 4 {
@@ -275,6 +301,10 @@ fn cached_grips_equal_uncached_on_a_seeded_model() {
             2 => ed.level = if ed.level == l1 { l2 } else { l1 },
             _ => ed.reload().unwrap(),
         }
-        assert_eq!(visible(&ed), build_visible(&ed), "step {step}: after a change");
+        assert_eq!(
+            visible(&ed),
+            build_visible(&ed),
+            "step {step}: after a change"
+        );
     }
 }

@@ -79,7 +79,10 @@ fn lists(ed: &Editor) -> String {
 fn same_as_full(ed: &mut Editor, what: &str) {
     let now = lists(ed);
     ed.reload().unwrap();
-    assert!(now == lists(ed), "{what}: the lists differ from a full reload");
+    assert!(
+        now == lists(ed),
+        "{what}: the lists differ from a full reload"
+    );
 }
 
 fn set(m: &mut Model, id: i64, f: impl FnOnce(&mut WallSpec)) -> Result<(), ddc_model::Error> {
@@ -89,8 +92,10 @@ fn set(m: &mut Model, id: i64, f: impl FnOnce(&mut WallSpec)) -> Result<(), ddc_
 }
 
 fn height(ed: &mut Editor, id: i64, v: f64) {
-    ed.run_op(OpFn(Arc::new(move |m: &mut Model| set(m, id, |s| s.height = v))))
-        .unwrap();
+    ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+        set(m, id, |s| s.height = v)
+    })))
+    .unwrap();
 }
 
 #[test]
@@ -111,7 +116,11 @@ fn schema_change_takes_full() {
     same_as_full(&mut ed, "schema change");
     let h = hits();
     height(&mut ed, w, 3.6);
-    assert_eq!(hits(), h + 1, "after the full reload the next edit is scoped again");
+    assert_eq!(
+        hits(),
+        h + 1,
+        "after the full reload the next edit is scoped again"
+    );
     same_as_full(&mut ed, "edit after the schema change");
 }
 
@@ -129,7 +138,10 @@ fn other_active_level_takes_full() {
     })))
     .unwrap();
     assert_eq!(hits(), h, "lists of another level are never patched");
-    assert!(ed.walls.is_empty() && ed.openings.is_empty(), "the lists follow the level");
+    assert!(
+        ed.walls.is_empty() && ed.openings.is_empty(),
+        "the lists follow the level"
+    );
     same_as_full(&mut ed, "level switch");
 }
 
@@ -149,7 +161,11 @@ fn big_change_set_takes_full() {
         m.apply_edits(&edits)
     })))
     .unwrap();
-    assert_eq!(hits(), h, "a change set above the limit takes the full reload");
+    assert_eq!(
+        hits(),
+        h,
+        "a change set above the limit takes the full reload"
+    );
     assert!(ed.walls.iter().all(|w| w.height == 3.7));
     same_as_full(&mut ed, "big change");
     let h = hits();
@@ -188,7 +204,9 @@ fn undo_across_many_steps_equals_full() {
             1 => OpFn(Arc::new(move |m: &mut Model| {
                 set(m, id, |s| s.a = (s.a.0 + 0.5, s.a.1))
             })),
-            2 => OpFn(Arc::new(move |m: &mut Model| set(m, id, |s| s.wall_type = t))),
+            2 => OpFn(Arc::new(move |m: &mut Model| {
+                set(m, id, |s| s.wall_type = t)
+            })),
             4 => {
                 let y = 100.0 + k as f64;
                 OpFn(Arc::new(move |m: &mut Model| {
@@ -252,6 +270,10 @@ fn import_and_its_undo_take_full() {
     }
     let h = hits();
     height(&mut ed, ids[2], 3.3);
-    assert_eq!(hits(), h + 1, "after the import a wall edit is scoped again");
+    assert_eq!(
+        hits(),
+        h + 1,
+        "after the import a wall edit is scoped again"
+    );
     same_as_full(&mut ed, "edit after the import");
 }

@@ -205,7 +205,9 @@ impl Panel {
         let (_, two, _) = RULES[self.r_kind.min(RULES.len() - 1)];
         let a = idx(&self.r_a);
         let b = if two { idx(&self.r_b) } else { a };
-        let geo = a.zip(b).and_then(|(a, b)| rule_geo(self.r_kind, a, b, &self.sk));
+        let geo = a
+            .zip(b)
+            .and_then(|(a, b)| rule_geo(self.r_kind, a, b, &self.sk));
         let g = geo.ok_or(BAD_POINTS)?;
         let _ = self.act(|sk| {
             sk.rule(g);
@@ -270,10 +272,19 @@ pub fn status_label(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, p: &Panel) {
         Verdict::Under | Verdict::Over => th.c("warning"),
         Verdict::Conflict => th.c("error"),
     };
-    ui.label(RichText::new(cat.tf("profile_sketch.status", &[("dof", &dof.to_string())])).color(col));
+    ui.label(
+        RichText::new(cat.tf("profile_sketch.status", &[("dof", &dof.to_string())])).color(col),
+    );
 }
 
-fn field(ui: &mut egui::Ui, th: &Theme, salt: &str, v: &mut String, hint: &str, w: f32) -> egui::Response {
+fn field(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    salt: &str,
+    v: &mut String,
+    hint: &str,
+    w: f32,
+) -> egui::Response {
     TextField::new(v)
         .id_salt(salt)
         .labelled_by(egui::Id::new((salt, "lbl")), hint)
@@ -285,7 +296,9 @@ fn field(ui: &mut egui::Ui, th: &Theme, salt: &str, v: &mut String, hint: &str, 
 
 /// Small quiet button; a disabled one keeps its tooltip.
 fn quiet(ui: &mut egui::Ui, th: &Theme, on: bool, label: &str, tip: &str) -> bool {
-    let r = ui.add_enabled_ui(on, |ui| Button::quiet(label).small().show(ui, th)).inner;
+    let r = ui
+        .add_enabled_ui(on, |ui| Button::quiet(label).small().show(ui, th))
+        .inner;
     r.on_hover_text(tip).on_disabled_hover_text(tip).clicked()
 }
 
@@ -316,16 +329,36 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, proje
     let muted = th.c("text.secondary");
     let off = th.c("text.disabled");
     let (bad, warn) = (th.c("error"), th.c("warning"));
-    let conflict = p.last.as_ref().map(|a| a.conflict.clone()).unwrap_or_default();
-    let redundant = p.last.as_ref().map(|a| a.redundant.clone()).unwrap_or_default();
+    let conflict = p
+        .last
+        .as_ref()
+        .map(|a| a.conflict.clone())
+        .unwrap_or_default();
+    let redundant = p
+        .last
+        .as_ref()
+        .map(|a| a.redundant.clone())
+        .unwrap_or_default();
 
     ui.horizontal(|ui| {
         ui.label(RichText::new(cat.t("profile_sketch.title")).strong());
         status_label(ui, th, cat, p);
-        if quiet(ui, th, p.can_undo(), &cat.t("profile_sketch.undo"), &cat.t("profile_sketch.undo_tip")) {
+        if quiet(
+            ui,
+            th,
+            p.can_undo(),
+            &cat.t("profile_sketch.undo"),
+            &cat.t("profile_sketch.undo_tip"),
+        ) {
             p.undo();
         }
-        if quiet(ui, th, p.can_redo(), &cat.t("profile_sketch.redo"), &cat.t("profile_sketch.redo_tip")) {
+        if quiet(
+            ui,
+            th,
+            p.can_redo(),
+            &cat.t("profile_sketch.redo"),
+            &cat.t("profile_sketch.redo_tip"),
+        ) {
             p.redo();
         }
     });
@@ -340,7 +373,11 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, proje
         ui.horizontal(|ui| {
             let t = cat.tf(
                 "profile_sketch.line",
-                &[("n", &k.to_string()), ("a", &sg.a.to_string()), ("b", &sg.b.to_string())],
+                &[
+                    ("n", &k.to_string()),
+                    ("a", &sg.a.to_string()),
+                    ("b", &sg.b.to_string()),
+                ],
             );
             let col = if sg.construction {
                 off
@@ -409,7 +446,11 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, proje
             if d.driven {
                 let v = cat.tf("profile_sketch.driven_value", &[("v", &mm(measured))]);
                 ui.label(RichText::new(v).color(off));
-                if Button::quiet(&cat.t("profile_sketch.make_driving")).small().show(ui, th).clicked() {
+                if Button::quiet(&cat.t("profile_sketch.make_driving"))
+                    .small()
+                    .show(ui, th)
+                    .clicked()
+                {
                     drive = Some((d.tag, false));
                 }
             } else {
@@ -425,7 +466,10 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, proje
                     open = Some(d.tag);
                 }
                 if in_conflict
-                    && Button::quiet(&cat.t("profile_sketch.make_driven")).small().show(ui, th).clicked()
+                    && Button::quiet(&cat.t("profile_sketch.make_driven"))
+                        .small()
+                        .show(ui, th)
+                        .clicked()
                 {
                     drive = Some((d.tag, true));
                 }
@@ -455,13 +499,24 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, proje
     if let Some(t) = p.editing {
         ui.horizontal(|ui| {
             ui.label(cat.tf("profile_sketch.value_for", &[("n", &t.to_string())]));
-            let r = field(ui, th, "profile_sketch.edit", &mut p.edit_text, &cat.t("profile_sketch.value_hint"), 160.0);
+            let r = field(
+                ui,
+                th,
+                "profile_sketch.edit",
+                &mut p.edit_text,
+                &cat.t("profile_sketch.value_hint"),
+                160.0,
+            );
             if std::mem::take(&mut p.focus) {
                 r.request_focus();
             }
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
-            if enter || Button::secondary(&cat.t("profile_sketch.apply")).show(ui, th).clicked() {
+            if enter
+                || Button::secondary(&cat.t("profile_sketch.apply"))
+                    .show(ui, th)
+                    .clicked()
+            {
                 p.err = match p.commit(&names) {
                     Ok(()) => None,
                     Err(e) => {
@@ -483,11 +538,20 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, proje
     // point
     ui.horizontal(|ui| {
         let (ax, ay) = point_labels(cat);
-        let l = (ui.label(RichText::new(ax.as_str()).color(muted)).id, ax.as_str());
+        let l = (
+            ui.label(RichText::new(ax.as_str()).color(muted)).id,
+            ax.as_str(),
+        );
         model_field(ui, th, "ri7.px", &mut p.px, Kind::Length, project, nf, l);
-        let l = (ui.label(RichText::new(ay.as_str()).color(muted)).id, ay.as_str());
+        let l = (
+            ui.label(RichText::new(ay.as_str()).color(muted)).id,
+            ay.as_str(),
+        );
         model_field(ui, th, "ri7.py", &mut p.py, Kind::Length, project, nf, l);
-        if Button::secondary(&cat.t("profile_sketch.add_point")).show(ui, th).clicked() {
+        if Button::secondary(&cat.t("profile_sketch.add_point"))
+            .show(ui, th)
+            .clicked()
+        {
             p.add_point();
         }
     });
@@ -495,8 +559,16 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, proje
     ui.horizontal(|ui| {
         let _ = field(ui, th, "ri7.la", &mut p.la, "P", 40.0);
         let _ = field(ui, th, "ri7.lb", &mut p.lb, "P", 40.0);
-        widgets::checkbox(ui, th, &mut p.construction_tool, &cat.t("profile_sketch.construction_tool"));
-        if Button::secondary(&cat.t("profile_sketch.add_line")).show(ui, th).clicked() {
+        widgets::checkbox(
+            ui,
+            th,
+            &mut p.construction_tool,
+            &cat.t("profile_sketch.construction_tool"),
+        );
+        if Button::secondary(&cat.t("profile_sketch.add_line"))
+            .show(ui, th)
+            .clicked()
+        {
             if let Err(k) = p.add_line() {
                 p.err = Some(cat.t(k));
             }
@@ -514,7 +586,10 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, proje
         if two {
             let _ = field(ui, th, "ri7.rb", &mut p.r_b, h, 40.0);
         }
-        if Button::secondary(&cat.t("profile_sketch.add_rule")).show(ui, th).clicked() {
+        if Button::secondary(&cat.t("profile_sketch.add_rule"))
+            .show(ui, th)
+            .clicked()
+        {
             if let Err(k) = p.add_rule() {
                 p.err = Some(cat.t(k));
             }
@@ -524,10 +599,19 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, proje
     ui.horizontal(|ui| {
         let _ = field(ui, th, "ri7.da", &mut p.da, "P", 40.0);
         let _ = field(ui, th, "ri7.db", &mut p.db, "P", 40.0);
-        let (lx, ly) = (cat.t("profile_sketch.label_x"), cat.t("profile_sketch.label_y"));
-        let l = (ui.label(RichText::new(lx.as_str()).color(muted)).id, lx.as_str());
+        let (lx, ly) = (
+            cat.t("profile_sketch.label_x"),
+            cat.t("profile_sketch.label_y"),
+        );
+        let l = (
+            ui.label(RichText::new(lx.as_str()).color(muted)).id,
+            lx.as_str(),
+        );
         model_field(ui, th, "ri7.dlx", &mut p.dlx, Kind::Length, project, nf, l);
-        let l = (ui.label(RichText::new(ly.as_str()).color(muted)).id, ly.as_str());
+        let l = (
+            ui.label(RichText::new(ly.as_str()).color(muted)).id,
+            ly.as_str(),
+        );
         model_field(ui, th, "ri7.dly", &mut p.dly, Kind::Length, project, nf, l);
         if Button::secondary(&cat.t("profile_sketch.add_dim"))
             .show(ui, th)
@@ -654,7 +738,11 @@ mod tests {
         assert_eq!(p.add_dim(), Ok(()));
         assert_eq!(p.sk.dims.len(), 1);
         assert!(p.editing.is_some(), "value field opens");
-        assert_eq!(steps(&mut p), 5, "points, line, rule, dimension: one step each");
+        assert_eq!(
+            steps(&mut p),
+            5,
+            "points, line, rule, dimension: one step each"
+        );
     }
 
     #[test]
@@ -683,8 +771,14 @@ mod tests {
     #[test]
     fn decimal_mark_follows_the_ui_language() {
         use ddc_ui::widgets::field::parse_number;
-        assert_eq!(parse_number("1,5", NumberFormat::for_lang(ddc_ui::Lang::Ru)), Some(1.5));
-        assert_eq!(parse_number("1.5", NumberFormat::for_lang(ddc_ui::Lang::En)), Some(1.5));
+        assert_eq!(
+            parse_number("1,5", NumberFormat::for_lang(ddc_ui::Lang::Ru)),
+            Some(1.5)
+        );
+        assert_eq!(
+            parse_number("1.5", NumberFormat::for_lang(ddc_ui::Lang::En)),
+            Some(1.5)
+        );
     }
 
     /// Context with the named font weights bound: a bare one panics on kit labels.
@@ -698,7 +792,10 @@ mod tests {
     fn draw(ctx: &egui::Context, lang: ddc_ui::Lang, s: &mut Session, imperial: bool) -> usize {
         let th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Comfortable);
         let cat = Catalog::new(lang);
-        let project = Project { imperial, ..Project::default() };
+        let project = Project {
+            imperial,
+            ..Project::default()
+        };
         let full = ctx.run(Default::default(), |c| {
             egui::CentralPanel::default().show(c, |ui| show(ui, &th, &cat, s, &project));
         });
@@ -744,7 +841,15 @@ mod tests {
     fn production_code_uses_kit_widgets_only() {
         let src = include_str!("profile_sketch.rs");
         let prod = src.split_once("#[cfg(test)]").unwrap().0;
-        for raw in ["ComboBox::", "DragValue::", ".button(", ".small_button(", ".checkbox(", ".selectable_value(", "TextEdit::"] {
+        for raw in [
+            "ComboBox::",
+            "DragValue::",
+            ".button(",
+            ".small_button(",
+            ".checkbox(",
+            ".selectable_value(",
+            "TextEdit::",
+        ] {
             assert!(!prod.contains(raw), "raw widget {raw}");
         }
     }

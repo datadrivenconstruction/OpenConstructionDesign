@@ -9,22 +9,51 @@ use serde_json::{json, Value};
 fn briefs() -> Vec<(&'static str, Value)> {
     let room = |k: &str, a: f64| json!({"kind": k, "area": a});
     let flat = |name: &str, count: u32, beds: usize| {
-        let mut rooms = vec![room("living", 18.0), room("kitchen", 9.0), room("bath", 4.5), room("hall", 3.5)];
+        let mut rooms = vec![
+            room("living", 18.0),
+            room("kitchen", 9.0),
+            room("bath", 4.5),
+            room("hall", 3.5),
+        ];
         rooms.extend((0..beds).map(|_| room("bedroom", 12.0)));
         json!({"name": name, "count": count, "rooms": rooms})
     };
     let mix = json!([flat("1", 1, 0), flat("2", 2, 1), flat("3", 1, 2)]);
     vec![
-        ("office 1", json!({"typology": "office", "floors": 1, "footprint": {"width": 50.0, "depth": 24.0}, "services": true})),
-        ("office 3", json!({"typology": "office", "floors": 3, "footprint": {"width": 50.0, "depth": 24.0}, "services": true})),
-        ("office 14", json!({"typology": "office", "floors": 14, "floor_height": 3.6, "footprint": {"width": 50.0, "depth": 24.0}, "lift": true, "services": true})),
-        ("office 14 60x20", json!({"typology": "office", "floors": 14, "footprint": {"width": 60.0, "depth": 20.0}, "services": true})),
-        ("office 4 default", json!({"typology": "office", "floors": 4, "services": true})),
-        ("apartments 6", json!({"typology": "apartment_section", "floors": 6, "services": true})),
-        ("apartments 6 balconies", json!({"typology": "apartment_section", "floors": 6, "services": true,
-            "design": {"balconies": "balcony"}, "roof": {"kind": "flat"}})),
-        ("apartments 6 mix", json!({"typology": "apartment_section", "floors": 6, "services": true, "apartments": mix,
-            "design": {"balconies": "balcony"}, "roof": {"kind": "flat"}})),
+        (
+            "office 1",
+            json!({"typology": "office", "floors": 1, "footprint": {"width": 50.0, "depth": 24.0}, "services": true}),
+        ),
+        (
+            "office 3",
+            json!({"typology": "office", "floors": 3, "footprint": {"width": 50.0, "depth": 24.0}, "services": true}),
+        ),
+        (
+            "office 14",
+            json!({"typology": "office", "floors": 14, "floor_height": 3.6, "footprint": {"width": 50.0, "depth": 24.0}, "lift": true, "services": true}),
+        ),
+        (
+            "office 14 60x20",
+            json!({"typology": "office", "floors": 14, "footprint": {"width": 60.0, "depth": 20.0}, "services": true}),
+        ),
+        (
+            "office 4 default",
+            json!({"typology": "office", "floors": 4, "services": true}),
+        ),
+        (
+            "apartments 6",
+            json!({"typology": "apartment_section", "floors": 6, "services": true}),
+        ),
+        (
+            "apartments 6 balconies",
+            json!({"typology": "apartment_section", "floors": 6, "services": true,
+            "design": {"balconies": "balcony"}, "roof": {"kind": "flat"}}),
+        ),
+        (
+            "apartments 6 mix",
+            json!({"typology": "apartment_section", "floors": 6, "services": true, "apartments": mix,
+            "design": {"balconies": "balcony"}, "roof": {"kind": "flat"}}),
+        ),
     ]
 }
 
@@ -59,19 +88,38 @@ fn riser_holes_inside_slabs() {
             }
         };
         let g = check_project(&s, &p);
-        eprintln!("{name}: {} storeys, gates {}", p.storeys.len(), if g.passed() { "ok" } else { "FAIL" });
+        eprintln!(
+            "{name}: {} storeys, gates {}",
+            p.storeys.len(),
+            if g.passed() { "ok" } else { "FAIL" }
+        );
         if g.passed() {
             continue;
         }
-        eprintln!("GATE {name}: {}", g.failures.iter().take(4).cloned().collect::<Vec<_>>().join(" | "));
+        eprintln!(
+            "GATE {name}: {}",
+            g.failures
+                .iter()
+                .take(4)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(" | ")
+        );
         for (k, st) in p.storeys.iter().enumerate().take(3) {
             let l = &st.layout;
             for (i, h) in l.slab_holes.iter().enumerate() {
                 let out = h.iter().filter(|q| !inside(&l.slab, **q)).count();
                 let n = h.len();
-                let area = (0..n).map(|j| h[j].0 * h[(j + 1) % n].1 - h[(j + 1) % n].0 * h[j].1).sum::<f64>().abs() / 2.0;
+                let area = (0..n)
+                    .map(|j| h[j].0 * h[(j + 1) % n].1 - h[(j + 1) % n].0 * h[j].1)
+                    .sum::<f64>()
+                    .abs()
+                    / 2.0;
                 if i < 2 || out > 0 || area < 0.01 {
-                    eprintln!("GATE   st{k} hole {i} area {area:.4} outside {out} ring {h:?} slab {:?}", l.slab);
+                    eprintln!(
+                        "GATE   st{k} hole {i} area {area:.4} outside {out} ring {h:?} slab {:?}",
+                        l.slab
+                    );
                 }
             }
         }

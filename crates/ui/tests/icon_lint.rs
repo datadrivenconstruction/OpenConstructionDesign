@@ -21,7 +21,9 @@ fn every_file_follows_the_grid_contract() {
     for &name in icons::names() {
         let ok = !name.is_empty()
             && name.split('-').all(|p| {
-                !p.is_empty() && p.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+                !p.is_empty()
+                    && p.chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
             });
         if !ok {
             bad.push(format!("{name}: name is not kebab-case"));
@@ -65,20 +67,29 @@ fn every_file_follows_the_grid_contract() {
             }
         }
     }
-    assert!(bad.is_empty(), "{} problems:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} problems:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
 
 fn strip_masks(svg: &str) -> String {
     let mut s = svg.to_string();
     while let Some(a) = s.find("<mask") {
-        let Some(b) = s[a..].find("</mask>") else { break };
+        let Some(b) = s[a..].find("</mask>") else {
+            break;
+        };
         s.replace_range(a..a + b + 7, "");
     }
     s
 }
 
 fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
     for e in rd.flatten() {
         let p = e.path();
         if p.is_dir() {
@@ -92,7 +103,12 @@ fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
 /// Literals directly after the call shapes that name an icon.
 fn referenced(src: &str) -> Vec<String> {
     let mut out = Vec::new();
-    for pat in ["icon: \"", ".icon(\"", "icons.paint(ui, \"", "icons.get(ctx, \""] {
+    for pat in [
+        "icon: \"",
+        ".icon(\"",
+        "icons.paint(ui, \"",
+        "icons.get(ctx, \"",
+    ] {
         for (i, _) in src.match_indices(pat) {
             let rest = &src[i + pat.len()..];
             if let Some(end) = rest.find('"') {
@@ -114,15 +130,23 @@ fn every_referenced_icon_exists() {
         if f.ends_with("icon_lint.rs") {
             continue;
         }
-        let Ok(src) = std::fs::read_to_string(&f) else { continue };
+        let Ok(src) = std::fs::read_to_string(&f) else {
+            continue;
+        };
         for n in referenced(&src) {
             let base = n.strip_suffix(".fill").unwrap_or(&n);
             let plain = !base.is_empty()
-                && base.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+                && base
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
             if plain && !have.contains(base) {
                 missing.insert(format!("{} ({})", base, f.display()));
             }
         }
     }
-    assert!(missing.is_empty(), "unknown icons:\n{}", missing.into_iter().collect::<Vec<_>>().join("\n"));
+    assert!(
+        missing.is_empty(),
+        "unknown icons:\n{}",
+        missing.into_iter().collect::<Vec<_>>().join("\n")
+    );
 }

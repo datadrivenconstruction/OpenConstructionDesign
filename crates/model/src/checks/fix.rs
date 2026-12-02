@@ -9,7 +9,10 @@ fn delete_keys(m: &mut Model, keys: &[ElKey]) -> Result<(), Error> {
     // openings first: deleting a wall takes them with it
     let mut edits = vec![];
     for (_, id) in keys.iter().filter(|k| k.0 == "opening") {
-        edits.push(Edit::Delete { table: "opening", id: *id });
+        edits.push(Edit::Delete {
+            table: "opening",
+            id: *id,
+        });
     }
     for (table, id) in keys.iter().filter(|k| k.0 != "opening") {
         let id = *id;

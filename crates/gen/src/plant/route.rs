@@ -9,7 +9,9 @@
 use std::collections::BTreeMap;
 
 use ddc_geom::math::{v2, v3, V3};
-use ddc_geom::mep::route3d::{self as r3, Index, Obstacle, Pass, Routed, RoutedIndex, Rules, Source, Terminal};
+use ddc_geom::mep::route3d::{
+    self as r3, Index, Obstacle, Pass, Routed, RoutedIndex, Rules, Source, Terminal,
+};
 
 use crate::project::rules::rule;
 
@@ -80,7 +82,13 @@ pub(super) fn geo(l: &Line, eqs: &[Equip]) -> Geo {
         .fold(0.0, f64::max);
     let tangent = (stack + bend).max(clear + bend);
     // the stack sits on the port's own straight; any other leg needs room for its two elbows
-    Geo { env, clear, bend, tangent, min_leg: 2.0 * bend.max(clear) }
+    Geo {
+        env,
+        clear,
+        bend,
+        tangent,
+        min_leg: 2.0 * bend.max(clear),
+    }
 }
 
 /// A straight piece of pipe.
@@ -115,7 +123,13 @@ pub enum FitKind {
 }
 
 impl FitKind {
-    pub const ALL: [FitKind; 5] = [FitKind::Elbow, FitKind::Tee, FitKind::Reducer, FitKind::EccReducer, FitKind::Flange];
+    pub const ALL: [FitKind; 5] = [
+        FitKind::Elbow,
+        FitKind::Tee,
+        FitKind::Reducer,
+        FitKind::EccReducer,
+        FitKind::Flange,
+    ];
     pub fn name(self) -> &'static str {
         match self {
             FitKind::Elbow => "elbow 90",
@@ -161,7 +175,13 @@ pub enum SupportKind {
 }
 
 impl SupportKind {
-    pub const ALL: [SupportKind; 5] = [SupportKind::Trapeze, SupportKind::Hanger, SupportKind::Stand, SupportKind::Guide, SupportKind::Trench];
+    pub const ALL: [SupportKind; 5] = [
+        SupportKind::Trapeze,
+        SupportKind::Hanger,
+        SupportKind::Stand,
+        SupportKind::Guide,
+        SupportKind::Trench,
+    ];
     pub fn name(self) -> &'static str {
         match self {
             SupportKind::Trapeze => "rack trapeze",
@@ -229,7 +249,10 @@ pub(super) fn route(t: &mut Topo, lay: &Lay) -> Piping {
     for n in 1..=max {
         let raw = route_all(t, lay, &lay.tiers(n));
         let done = raw.unrouted.is_empty();
-        if best.as_ref().is_none_or(|b| raw.unrouted.len() < b.unrouted.len()) {
+        if best
+            .as_ref()
+            .is_none_or(|b| raw.unrouted.len() < b.unrouted.len())
+        {
             best = Some(raw);
         }
         if done {
@@ -258,8 +281,14 @@ fn obstacles(t: &Topo, lay: &Lay, tiers: &[f64]) -> (Vec<Obstacle>, Vec<(usize, 
     }
     let h = &lay.hall;
     let walls = [
-        (v3(h.x0 - WALL, h.y0 - WALL, -FAR), v3(h.x0, h.y1 + WALL, FAR)),
-        (v3(h.x1, h.y0 - WALL, -FAR), v3(h.x1 + WALL, h.y1 + WALL, FAR)),
+        (
+            v3(h.x0 - WALL, h.y0 - WALL, -FAR),
+            v3(h.x0, h.y1 + WALL, FAR),
+        ),
+        (
+            v3(h.x1, h.y0 - WALL, -FAR),
+            v3(h.x1 + WALL, h.y1 + WALL, FAR),
+        ),
         (v3(h.x0, h.y0 - WALL, -FAR), v3(h.x1, h.y0, FAR)),
         (v3(h.x0, h.y1, -FAR), v3(h.x1, h.y1 + WALL, FAR)),
     ];
@@ -274,15 +303,30 @@ fn obstacles(t: &Topo, lay: &Lay, tiers: &[f64]) -> (Vec<Obstacle>, Vec<(usize, 
         let top = beams.iter().copied().fold(0.0, f64::max);
         for &x in &r.xs {
             for y in [r.y0, r.y1] {
-                out.push(Obstacle::aabb(v3(x - STEEL_R, y - STEEL_R, 0.0), v3(x + STEEL_R, y + STEEL_R, top + STEEL_R), Pass::Block, -6));
+                out.push(Obstacle::aabb(
+                    v3(x - STEEL_R, y - STEEL_R, 0.0),
+                    v3(x + STEEL_R, y + STEEL_R, top + STEEL_R),
+                    Pass::Block,
+                    -6,
+                ));
             }
             for &zb in &beams {
-                out.push(Obstacle::aabb(v3(x - STEEL_R, r.y0, zb - STEEL_R), v3(x + STEEL_R, r.y1, zb + STEEL_R), Pass::Block, -6));
+                out.push(Obstacle::aabb(
+                    v3(x - STEEL_R, r.y0, zb - STEEL_R),
+                    v3(x + STEEL_R, r.y1, zb + STEEL_R),
+                    Pass::Block,
+                    -6,
+                ));
             }
         }
         if let (Some(&x0), Some(&x1)) = (r.xs.first(), r.xs.last()) {
             for y in [r.y0, r.y1] {
-                out.push(Obstacle::aabb(v3(x0, y - STEEL_R, top - STEEL_R), v3(x1, y + STEEL_R, top + STEEL_R), Pass::Block, -6));
+                out.push(Obstacle::aabb(
+                    v3(x0, y - STEEL_R, top - STEEL_R),
+                    v3(x1, y + STEEL_R, top + STEEL_R),
+                    Pass::Block,
+                    -6,
+                ));
             }
         }
     }
@@ -294,25 +338,46 @@ fn obstacles(t: &Topo, lay: &Lay, tiers: &[f64]) -> (Vec<Obstacle>, Vec<(usize, 
     // a deck and its rails; below it only its posts, so a stub may leave a unit under its deck
     let rail = rule("plant.platform.handrail");
     for p in &lay.platforms {
-        out.push(Obstacle::aabb(v3(p.lo.x, p.lo.y, p.deck - DECK_T) - pad, v3(p.hi.x, p.hi.y, p.deck + rail) + pad, Pass::Block, -3));
+        out.push(Obstacle::aabb(
+            v3(p.lo.x, p.lo.y, p.deck - DECK_T) - pad,
+            v3(p.hi.x, p.hi.y, p.deck + rail) + pad,
+            Pass::Block,
+            -3,
+        ));
         for a in std::iter::once(&p.access).chain(&p.extra) {
             out.push(Obstacle::aabb(a.lo - pad, a.hi + pad, Pass::Block, -3));
         }
     }
     for st in lay.steel.iter().filter(|st| st.kind == SteelKind::Post) {
-        let (lo, hi) = (v3(st.a.x.min(st.b.x), st.a.y.min(st.b.y), st.a.z.min(st.b.z)), v3(st.a.x.max(st.b.x), st.a.y.max(st.b.y), st.a.z.max(st.b.z)));
+        let (lo, hi) = (
+            v3(st.a.x.min(st.b.x), st.a.y.min(st.b.y), st.a.z.min(st.b.z)),
+            v3(st.a.x.max(st.b.x), st.a.y.max(st.b.y), st.a.z.max(st.b.z)),
+        );
         out.push(Obstacle::aabb(lo - pad, hi + pad, Pass::Block, -3));
     }
     for f in &lay.flues {
         let r = v3(f.d / 2.0, f.d / 2.0, 0.0);
-        out.push(Obstacle::aabb(f.at - r, f.at + r + v3(0.0, 0.0, FAR), Pass::Block, -4));
+        out.push(Obstacle::aabb(
+            f.at - r,
+            f.at + r + v3(0.0, 0.0, FAR),
+            Pass::Block,
+            -4,
+        ));
     }
-    let tag: BTreeMap<&str, usize> = t.eqs.iter().enumerate().map(|(i, e)| (e.tag.as_str(), i)).collect();
+    let tag: BTreeMap<&str, usize> = t
+        .eqs
+        .iter()
+        .enumerate()
+        .map(|(i, e)| (e.tag.as_str(), i))
+        .collect();
     let fronts = lay
         .zones
         .iter()
         .filter(|z| z.kind == "front")
-        .filter_map(|z| tag.get(z.tag.as_str()).map(|&i| (i, Obstacle::aabb(z.lo, z.hi, Pass::Block, -5))))
+        .filter_map(|z| {
+            tag.get(z.tag.as_str())
+                .map(|&i| (i, Obstacle::aabb(z.lo, z.hi, Pass::Block, -5)))
+        })
         .collect();
     (out, fronts)
 }
@@ -325,8 +390,17 @@ fn route_all(t: &Topo, lay: &Lay, tiers: &[f64]) -> Raw {
     let bounds = (v2(h.x0 - m, h.y0 - m), v2(h.x1, h.y1 + m));
     let geos: Vec<Geo> = t.lines.iter().map(|l| geo(l, &t.eqs)).collect();
     let mut order: Vec<usize> = (0..t.lines.len()).collect();
-    order.sort_by_key(|&i| (t.lines[i].svc == Svc::Dr, std::cmp::Reverse(t.lines[i].dn), i));
-    let mut raw = Raw { tiers: tiers.to_vec(), ..Raw::default() };
+    order.sort_by_key(|&i| {
+        (
+            t.lines[i].svc == Svc::Dr,
+            std::cmp::Reverse(t.lines[i].dn),
+            i,
+        )
+    });
+    let mut raw = Raw {
+        tiers: tiers.to_vec(),
+        ..Raw::default()
+    };
     let mut done: Vec<Routed> = vec![];
     let walk_mid = (h.walk.0 + h.walk.1) / 2.0;
     for (k, &li) in order.iter().enumerate() {
@@ -334,7 +408,12 @@ fn route_all(t: &Topo, lay: &Lay, tiers: &[f64]) -> Raw {
         let g = geos[li];
         let ends = l.all_ends();
         let mut obs = base.clone();
-        obs.extend(fronts.iter().filter(|(i, _)| !ends.iter().any(|e| e.eq == *i)).map(|(_, o)| o.clone()));
+        obs.extend(
+            fronts
+                .iter()
+                .filter(|(i, _)| !ends.iter().any(|e| e.eq == *i))
+                .map(|(_, o)| o.clone()),
+        );
         let ix = Index::new(obs);
         let mut others = done.clone();
         for &oj in &order[k + 1..] {
@@ -342,13 +421,20 @@ fn route_all(t: &Topo, lay: &Lay, tiers: &[f64]) -> Raw {
             for e in ol.all_ends() {
                 let (a, d) = face(&t.eqs, e);
                 // a port keeps its straight and a leg beyond it to turn in
-                others.push(Routed { a, b: a + d * (geos[oj].reach() + geos[oj].min_leg), clearance: geos[oj].clear });
+                others.push(Routed {
+                    a,
+                    b: a + d * (geos[oj].reach() + geos[oj].min_leg),
+                    clearance: geos[oj].clear,
+                });
             }
         }
         let drain = l.svc == Svc::Dr;
         // a pump's suction stays low at its own level: short, level, no pocket over the rack
-        let mut suction: Vec<f64> =
-            ends.iter().filter(|e| t.eqs[e.eq].nozzles[e.nz].spot == Spot::Suction).map(|&e| face(&t.eqs, e).0.z).collect();
+        let mut suction: Vec<f64> = ends
+            .iter()
+            .filter(|e| t.eqs[e.eq].nozzles[e.nz].spot == Spot::Suction)
+            .map(|&e| face(&t.eqs, e).0.z)
+            .collect();
         suction.sort_by(f64::total_cmp);
         suction.dedup_by(|a, b| (*a - *b).abs() < ON);
         let layers = if drain {
@@ -374,13 +460,19 @@ fn route_all(t: &Topo, lay: &Lay, tiers: &[f64]) -> Raw {
             rules.level_tees = true;
         }
         let (sa, sd) = face(&t.eqs, l.root);
-        let src = Source::Terminal(Terminal { at: sa, dir: Some(sd) });
+        let src = Source::Terminal(Terminal {
+            at: sa,
+            dir: Some(sd),
+        });
         let targets: Vec<Terminal> = l
             .ends
             .iter()
             .map(|&e| {
                 let (a, d) = face(&t.eqs, e);
-                Terminal { at: a, dir: Some(d) }
+                Terminal {
+                    at: a,
+                    dir: Some(d),
+                }
             })
             .collect();
         let mut ri = RoutedIndex::new(others);
@@ -398,8 +490,16 @@ fn route_all(t: &Topo, lay: &Lay, tiers: &[f64]) -> Raw {
         }
         if drain {
             let zd = h.drain_z;
-            let on: Vec<Vec<bool>> = tree.branches.iter().map(|b| b.points.iter().map(|p| (p.z - zd).abs() < ON).collect()).collect();
-            let join_on: Vec<bool> = tree.branches.iter().map(|b| (b.join.z - zd).abs() < ON).collect();
+            let on: Vec<Vec<bool>> = tree
+                .branches
+                .iter()
+                .map(|b| b.points.iter().map(|p| (p.z - zd).abs() < ON).collect())
+                .collect();
+            let join_on: Vec<bool> = tree
+                .branches
+                .iter()
+                .map(|b| (b.join.z - zd).abs() < ON)
+                .collect();
             r3::apply_fall(&mut tree, &layers, rule("plant.pipe.drain_slope"));
             let mut fall: f64 = 0.0;
             for (b, on) in tree.branches.iter().zip(&on) {
@@ -427,9 +527,18 @@ fn route_all(t: &Topo, lay: &Lay, tiers: &[f64]) -> Raw {
         let mut branches = vec![];
         for b in &tree.branches {
             for w in b.points.windows(2) {
-                done.push(Routed { a: w[0], b: w[1], clearance: g.clear });
+                done.push(Routed {
+                    a: w[0],
+                    b: w[1],
+                    clearance: g.clear,
+                });
             }
-            branches.push(RBranch { end: l.ends[b.target], points: b.points.clone(), parent: b.parent, join: b.join });
+            branches.push(RBranch {
+                end: l.ends[b.target],
+                points: b.points.clone(),
+                parent: b.parent,
+                join: b.join,
+            });
         }
         if tree.branches.is_empty() && !l.ends.is_empty() && tree.failed.is_empty() {
             raw.unrouted.extend(l.ends.iter().copied());
@@ -465,7 +574,12 @@ fn span(dn: u32) -> f64 {
 }
 
 fn build(t: &Topo, lay: &Lay, raw: Raw) -> Piping {
-    let mut p = Piping { tiers: raw.tiers.clone(), drain_fall: raw.fall, unrouted: raw.unrouted.clone(), ..Piping::default() };
+    let mut p = Piping {
+        tiers: raw.tiers.clone(),
+        drain_fall: raw.fall,
+        unrouted: raw.unrouted.clone(),
+        ..Piping::default()
+    };
     for (&li, branches) in &raw.lines {
         let l = &t.lines[li];
         let g = geo(l, &t.eqs);
@@ -510,7 +624,11 @@ fn build(t: &Topo, lay: &Lay, raw: Raw) -> Piping {
                     }
                 } else if k == last && b.parent.is_none() && (bb - root_face).len() < EPS {
                     // split from the root face outward, then walked toward it
-                    for (j, (x, y)) in split_stub(bb, a, root_dir, g.reach()).into_iter().enumerate().rev() {
+                    for (j, (x, y)) in split_stub(bb, a, root_dir, g.reach())
+                        .into_iter()
+                        .enumerate()
+                        .rev()
+                    {
                         parts.push((y, x, (j == 0).then_some(l.root)));
                     }
                 } else {
@@ -525,24 +643,50 @@ fn build(t: &Topo, lay: &Lay, raw: Raw) -> Piping {
                         .collect();
                     js.sort_by(|u, w| u.0.total_cmp(&w.0).then(u.1.cmp(&w.1)));
                     let mut from = x;
-                    for (s, c) in js.into_iter().chain(std::iter::once((f64::INFINITY, usize::MAX))) {
-                        let to = if c == usize::MAX { y } else { x + (y - x).normalized() * s };
+                    for (s, c) in js
+                        .into_iter()
+                        .chain(std::iter::once((f64::INFINITY, usize::MAX)))
+                    {
+                        let to = if c == usize::MAX {
+                            y
+                        } else {
+                            x + (y - x).normalized() * s
+                        };
                         let dn = match stub {
                             Some(e) => t.eqs[e.eq].nozzles[e.nz].pipe_dn,
                             None => size_of(flow),
                         };
                         if (to - from).len() > EPS {
                             if dn != dn_prev {
-                                p.fittings.push(Fitting { kind: FitKind::Reducer, line: li, at: from, dn: dn.max(dn_prev), dn2: dn.min(dn_prev) });
+                                p.fittings.push(Fitting {
+                                    kind: FitKind::Reducer,
+                                    line: li,
+                                    at: from,
+                                    dn: dn.max(dn_prev),
+                                    dn2: dn.min(dn_prev),
+                                });
                             }
-                            p.segs.push(Seg { line: li, a: from, b: to, dn, env: env_dn(l, dn), stub });
+                            p.segs.push(Seg {
+                                line: li,
+                                a: from,
+                                b: to,
+                                dn,
+                                env: env_dn(l, dn),
+                                stub,
+                            });
                             dn_prev = dn;
                         }
                         if c != usize::MAX {
                             let cdn = size_of(total[c]);
                             flow += total[c];
                             let main = dn_prev.max(size_of(flow));
-                            p.fittings.push(Fitting { kind: FitKind::Tee, line: li, at: to, dn: main, dn2: cdn.min(main) });
+                            p.fittings.push(Fitting {
+                                kind: FitKind::Tee,
+                                line: li,
+                                at: to,
+                                dn: main,
+                                dn2: cdn.min(main),
+                            });
                         }
                         from = to;
                     }
@@ -552,7 +696,13 @@ fn build(t: &Topo, lay: &Lay, raw: Raw) -> Piping {
                     let d1 = (pts[k + 1] - pts[k]).normalized();
                     let d2 = (pts[k + 2] - pts[k + 1]).normalized();
                     if d1.cross(d2).len() > EPS {
-                        p.fittings.push(Fitting { kind: FitKind::Elbow, line: li, at: pts[k + 1], dn: dn_prev, dn2: dn_prev });
+                        p.fittings.push(Fitting {
+                            kind: FitKind::Elbow,
+                            line: li,
+                            at: pts[k + 1],
+                            dn: dn_prev,
+                            dn2: dn_prev,
+                        });
                     }
                 }
             }
@@ -561,21 +711,44 @@ fn build(t: &Topo, lay: &Lay, raw: Raw) -> Piping {
         for e in l.all_ends() {
             let nz = &t.eqs[e.eq].nozzles[e.nz];
             let (fa, fd) = face(&t.eqs, e);
-            p.fittings.push(Fitting { kind: FitKind::Flange, line: li, at: fa, dn: nz.dn, dn2: nz.dn });
+            p.fittings.push(Fitting {
+                kind: FitKind::Flange,
+                line: li,
+                at: fa,
+                dn: nz.dn,
+                dn2: nz.dn,
+            });
             let fl = size::flange_od(nz.pipe_dn, l.pn);
             for s in size::stack(nz.dn, nz.pipe_dn, &nz.items, l.spec, l.pn) {
                 let at = fa + fd * (s.at + s.len / 2.0);
                 match s.item {
                     None => {
-                        let kind = if nz.spot == Spot::Suction { FitKind::EccReducer } else { FitKind::Reducer };
-                        p.fittings.push(Fitting { kind, line: li, at, dn: nz.pipe_dn, dn2: nz.dn });
+                        let kind = if nz.spot == Spot::Suction {
+                            FitKind::EccReducer
+                        } else {
+                            FitKind::Reducer
+                        };
+                        p.fittings.push(Fitting {
+                            kind,
+                            line: li,
+                            at,
+                            dn: nz.pipe_dn,
+                            dn2: nz.dn,
+                        });
                     }
                     Some(k) => {
                         for f in 0..k.flanges() {
                             let off = if f == 0 { s.at } else { s.at + s.len };
-                            p.fittings.push(Fitting { kind: FitKind::Flange, line: li, at: fa + fd * off, dn: nz.pipe_dn, dn2: nz.pipe_dn });
+                            p.fittings.push(Fitting {
+                                kind: FitKind::Flange,
+                                line: li,
+                                at: fa + fd * off,
+                                dn: nz.pipe_dn,
+                                dn2: nz.pipe_dn,
+                            });
                         }
-                        let n_same = p.items.iter().filter(|q| q.item.code() == k.code()).count() + 1;
+                        let n_same =
+                            p.items.iter().filter(|q| q.item.code() == k.code()).count() + 1;
                         p.items.push(Placed {
                             tag: format!("{}-{:03}", k.code(), n_same),
                             item: k,
@@ -599,7 +772,9 @@ fn build(t: &Topo, lay: &Lay, raw: Raw) -> Piping {
 /// `skip`.
 fn rod_clear(segs: &[Seg], x: f64, y: f64, z0: f64, z1: f64, skip: Option<usize>) -> bool {
     let (a, b) = (v3(x, y, z0), v3(x, y, z1));
-    segs.iter().filter(|s| Some(s.line) != skip).all(|s| r3::seg_seg_dist(a, b, s.a, s.b) >= s.env + STEEL_R - EPS)
+    segs.iter()
+        .filter(|s| Some(s.line) != skip)
+        .all(|s| r3::seg_seg_dist(a, b, s.a, s.b) >= s.env + STEEL_R - EPS)
 }
 
 fn supports(p: &mut Piping, lay: &Lay) {
@@ -608,20 +783,52 @@ fn supports(p: &mut Piping, lay: &Lay) {
     let on_tier = |z: f64| tiers.iter().any(|t| (t - z).abs() < ON);
     let frame = lay.rack.as_ref();
     let within = |y: f64| frame.is_none_or(|r| y > r.y0 + EPS && y < r.y1 - EPS);
-    let rack = |s: &Seg| !s.vertical() && on_tier(s.a.z) && (s.b - s.a).x.abs() > (s.b - s.a).y.abs() && s.stub.is_none() && within(s.a.y);
-    let bay = p.segs.iter().filter(|s| rack(s)).map(|s| span(s.dn)).fold(rule("plant.rack.bay"), f64::min);
+    let rack = |s: &Seg| {
+        !s.vertical()
+            && on_tier(s.a.z)
+            && (s.b - s.a).x.abs() > (s.b - s.a).y.abs()
+            && s.stub.is_none()
+            && within(s.a.y)
+    };
+    let bay = p
+        .segs
+        .iter()
+        .filter(|s| rack(s))
+        .map(|s| span(s.dn))
+        .fold(rule("plant.rack.bay"), f64::min);
     p.bay = bay;
     let (x0, x1) = (lay.hall.x0, lay.hall.x1);
-    let n_bays = if frame.is_some() { 0 } else { ((x1 - x0) / bay).floor() as usize };
+    let n_bays = if frame.is_some() {
+        0
+    } else {
+        ((x1 - x0) / bay).floor() as usize
+    };
     let segs = p.segs.clone();
     // outdoors: a portal at every bay of the fixed frame carries the pipes that cross it
     if let Some(r) = frame {
-        p.bay = r.xs.windows(2).map(|w| w[1] - w[0]).fold(rule("plant.rack.bay"), f64::min);
+        p.bay =
+            r.xs.windows(2)
+                .map(|w| w[1] - w[0])
+                .fold(rule("plant.rack.bay"), f64::min);
         for &x in &r.xs {
-            for s in segs.iter().filter(|s| rack(s) && s.a.x.min(s.b.x) < x - EPS && s.a.x.max(s.b.x) > x + EPS) {
-                p.supports.push(Support { kind: SupportKind::Trapeze, line: s.line, at: v3(x, s.a.y, s.a.z), dn: s.dn, env: s.env });
+            for s in segs
+                .iter()
+                .filter(|s| rack(s) && s.a.x.min(s.b.x) < x - EPS && s.a.x.max(s.b.x) > x + EPS)
+            {
+                p.supports.push(Support {
+                    kind: SupportKind::Trapeze,
+                    line: s.line,
+                    at: v3(x, s.a.y, s.a.z),
+                    dn: s.dn,
+                    env: s.env,
+                });
             }
-            p.trapezes.push(Trapeze { x, y0: r.y0, y1: r.y1, beams: r.beams(&tiers) });
+            p.trapezes.push(Trapeze {
+                x,
+                y0: r.y0,
+                y1: r.y1,
+                beams: r.beams(&tiers),
+            });
         }
     }
     // trapezes: each bay line, shifted off any riser its rods or beams would hit
@@ -631,36 +838,77 @@ fn supports(p: &mut Piping, lay: &Lay) {
         for j in 0..=SHIFTS {
             let sh = bay * SHIFT * j.div_ceil(2) as f64 * if j % 2 == 0 { 1.0 } else { -1.0 };
             let x = base + sh;
-            let on: Vec<&Seg> = segs.iter().filter(|s| rack(s) && s.a.x.min(s.b.x) < x - EPS && s.a.x.max(s.b.x) > x + EPS).collect();
+            let on: Vec<&Seg> = segs
+                .iter()
+                .filter(|s| rack(s) && s.a.x.min(s.b.x) < x - EPS && s.a.x.max(s.b.x) > x + EPS)
+                .collect();
             if on.is_empty() {
                 break;
             }
-            let y0 = on.iter().map(|s| s.a.y - s.env).fold(f64::INFINITY, f64::min) - STEEL_R - rule("plant.pipe.gap");
-            let y1 = on.iter().map(|s| s.a.y + s.env).fold(f64::NEG_INFINITY, f64::max) + STEEL_R + rule("plant.pipe.gap");
+            let y0 = on
+                .iter()
+                .map(|s| s.a.y - s.env)
+                .fold(f64::INFINITY, f64::min)
+                - STEEL_R
+                - rule("plant.pipe.gap");
+            let y1 = on
+                .iter()
+                .map(|s| s.a.y + s.env)
+                .fold(f64::NEG_INFINITY, f64::max)
+                + STEEL_R
+                + rule("plant.pipe.gap");
             let mut beams: Vec<f64> = vec![];
             for &tz in &tiers {
-                let env = on.iter().filter(|s| (s.a.z - tz).abs() < ON).map(|s| s.env).fold(f64::NEG_INFINITY, f64::max);
+                let env = on
+                    .iter()
+                    .filter(|s| (s.a.z - tz).abs() < ON)
+                    .map(|s| s.env)
+                    .fold(f64::NEG_INFINITY, f64::max);
                 if env.is_finite() {
                     beams.push(tz - env - STEEL_R);
                 }
             }
             let low = beams.iter().copied().fold(f64::INFINITY, f64::min);
-            let rods = rod_clear(&segs, x, y0, low, FAR, None) && rod_clear(&segs, x, y1, low, FAR, None);
+            let rods =
+                rod_clear(&segs, x, y0, low, FAR, None) && rod_clear(&segs, x, y1, low, FAR, None);
             let beams_ok = beams.iter().all(|&zb| {
                 let (a, b) = (v3(x, y0, zb), v3(x, y1, zb));
-                segs.iter().all(|s| r3::seg_seg_dist(a, b, s.a, s.b) >= s.env + STEEL_R - EPS)
+                segs.iter()
+                    .all(|s| r3::seg_seg_dist(a, b, s.a, s.b) >= s.env + STEEL_R - EPS)
             });
             if rods && beams_ok {
-                chosen = Some((x, y0, y1, beams, on.iter().map(|s| (s.line, s.a.y, s.a.z, s.dn, s.env)).collect::<Vec<_>>()));
+                chosen = Some((
+                    x,
+                    y0,
+                    y1,
+                    beams,
+                    on.iter()
+                        .map(|s| (s.line, s.a.y, s.a.z, s.dn, s.env))
+                        .collect::<Vec<_>>(),
+                ));
                 break;
             }
             if chosen.is_none() && j == SHIFTS {
-                chosen = Some((x, y0, y1, beams, on.iter().map(|s| (s.line, s.a.y, s.a.z, s.dn, s.env)).collect::<Vec<_>>()));
+                chosen = Some((
+                    x,
+                    y0,
+                    y1,
+                    beams,
+                    on.iter()
+                        .map(|s| (s.line, s.a.y, s.a.z, s.dn, s.env))
+                        .collect::<Vec<_>>(),
+                ));
             }
         }
         if let Some((x, y0, y1, beams, on)) = chosen {
             for (line, y, z, dn, env) in on {
-                p.supports.push(Support { kind: SupportKind::Trapeze, line, at: v3(x, y, z), dn, env });
+                p.supports.push(Support {
+                    kind: SupportKind::Trapeze,
+                    line,
+                    at: v3(x, y, z),
+                    dn,
+                    env,
+                });
             }
             p.trapezes.push(Trapeze { x, y0, y1, beams });
         }
@@ -676,7 +924,13 @@ fn supports(p: &mut Piping, lay: &Lay) {
             let m = (len / sp).ceil() as usize;
             for k in 1..m {
                 let at = s.a + (s.b - s.a) * (k as f64 / m as f64);
-                p.supports.push(Support { kind: SupportKind::Guide, line: s.line, at, dn: s.dn, env: s.env });
+                p.supports.push(Support {
+                    kind: SupportKind::Guide,
+                    line: s.line,
+                    at,
+                    dn: s.dn,
+                    env: s.env,
+                });
             }
             continue;
         }
@@ -709,7 +963,13 @@ fn supports(p: &mut Piping, lay: &Lay) {
                     });
             }
             let Some(at) = at else { continue };
-            p.supports.push(Support { kind, line: s.line, at, dn: s.dn, env: s.env });
+            p.supports.push(Support {
+                kind,
+                line: s.line,
+                at,
+                dn: s.dn,
+                env: s.env,
+            });
         }
     }
 }
@@ -726,9 +986,18 @@ mod tests {
         let parts = split_stub(face, far, v3(-1.0, 0.0, 0.0), 0.25326);
         assert_eq!(parts.len(), 2, "{parts:?}");
         assert!((parts[0].0 - face).len() < EPS && (parts[1].1 - far).len() < EPS);
-        assert!(((parts[0].1 - face).x.abs() - 0.25326).abs() < 1e-9, "{parts:?}");
+        assert!(
+            ((parts[0].1 - face).x.abs() - 0.25326).abs() < 1e-9,
+            "{parts:?}"
+        );
         // a level straight splits the same way, a turn does not
-        assert_eq!(split_stub(face, v3(11.9, 1.35, -0.607), v3(-1.0, 0.0, 0.0), 0.25326).len(), 2);
-        assert_eq!(split_stub(face, v3(13.8175, 3.0, -0.607), v3(-1.0, 0.0, 0.0), 0.25326).len(), 1);
+        assert_eq!(
+            split_stub(face, v3(11.9, 1.35, -0.607), v3(-1.0, 0.0, 0.0), 0.25326).len(),
+            2
+        );
+        assert_eq!(
+            split_stub(face, v3(13.8175, 3.0, -0.607), v3(-1.0, 0.0, 0.0), 0.25326).len(),
+            1
+        );
     }
 }

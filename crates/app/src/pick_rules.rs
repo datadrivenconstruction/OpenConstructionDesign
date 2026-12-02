@@ -76,14 +76,7 @@ pub fn hover_at(ed: &Editor, vis: &Vis, p: V2) -> Option<Sel> {
     ed.pick_at(p, &|s| vis.visible(ed, s) && ed.pick_filter.allows(ed, s))
 }
 
-type HoverKey = (
-    [u64; 3],
-    i64,
-    [usize; 6],
-    u64,
-    bool,
-    BTreeSet<&'static str>,
-);
+type HoverKey = ([u64; 3], i64, [usize; 6], u64, bool, BTreeSet<&'static str>);
 
 thread_local! {
     static HOVER: RefCell<Option<(HoverKey, Option<Sel>)>> = const { RefCell::new(None) };
@@ -343,7 +336,10 @@ mod tests {
         ed.selection.clear();
         click(&mut ed, &vis, p);
         assert!(ed.selection.is_empty());
-        assert!(ed.pick_filter.vis.is_none(), "view visibility lasts one click");
+        assert!(
+            ed.pick_filter.vis.is_none(),
+            "view visibility lasts one click"
+        );
         // pinned with "select pinned" off: skipped by hover and click alike
         ed.model.pin(&[("wall", a)]).unwrap();
         ed.reload().unwrap();
@@ -378,7 +374,10 @@ mod tests {
         };
         let kept = filter3(
             &ed,
-            vec![hit(Target::new(Cat::Opening, d)), hit(Target::new(Cat::Slab, 7))],
+            vec![
+                hit(Target::new(Cat::Opening, d)),
+                hit(Target::new(Cat::Slab, 7)),
+            ],
         );
         assert_eq!(kept.len(), 1);
         assert_eq!(kept[0].target, Target::new(Cat::Slab, 7));

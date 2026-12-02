@@ -59,7 +59,14 @@ pub fn slug(name: &str) -> String {
 
 /// Zup box (x0,y0,z0,x1,y1,z1) of the model to the GLB's Y-up box.
 pub fn glb_box(b: [f64; 6]) -> [f64; 6] {
-    [b[0].min(b[3]), b[2].min(b[5]), (-b[1]).min(-b[4]), b[0].max(b[3]), b[2].max(b[5]), (-b[1]).max(-b[4])]
+    [
+        b[0].min(b[3]),
+        b[2].min(b[5]),
+        (-b[1]).min(-b[4]),
+        b[0].max(b[3]),
+        b[2].max(b[5]),
+        (-b[1]).max(-b[4]),
+    ]
 }
 
 /// First 32 hex digits of the SHA-256 of `bytes`.
@@ -346,10 +353,23 @@ fn run_length(points: &str) -> Option<f64> {
         .iter()
         .map(|q| {
             let a = q.as_array()?;
-            Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2).and_then(|z| z.as_f64()).unwrap_or(0.0)])
+            Some([
+                a.first()?.as_f64()?,
+                a.get(1)?.as_f64()?,
+                a.get(2).and_then(|z| z.as_f64()).unwrap_or(0.0),
+            ])
         })
         .collect::<Option<_>>()?;
-    Some(p.windows(2).map(|w| ((w[1][0] - w[0][0]).powi(2) + (w[1][1] - w[0][1]).powi(2) + (w[1][2] - w[0][2]).powi(2)).sqrt()).sum())
+    Some(
+        p.windows(2)
+            .map(|w| {
+                ((w[1][0] - w[0][0]).powi(2)
+                    + (w[1][1] - w[0][1]).powi(2)
+                    + (w[1][2] - w[0][2]).powi(2))
+                .sqrt()
+            })
+            .sum(),
+    )
 }
 
 fn in_ring(r: &[(f64, f64)], x: f64, y: f64) -> bool {
@@ -378,7 +398,11 @@ fn props_json(
     codes: &[(String, String)],
 ) -> Result<Option<String>, String> {
     let mut o = serde_json::Map::new();
-    for (n, v) in prov.get(&(table.to_string(), id)).map(crate::provenance::fields).unwrap_or_default() {
+    for (n, v) in prov
+        .get(&(table.to_string(), id))
+        .map(crate::provenance::fields)
+        .unwrap_or_default()
+    {
         o.insert(format!("DDC_Provenance.{n}"), v);
     }
     for kind in [table, cat] {
@@ -386,7 +410,11 @@ fn props_json(
             if k == ddc_model::KEY_PROP || k == ddc_model::MINTED_PROP {
                 continue;
             }
-            let name = if unit.is_empty() { k } else { format!("{k} [{unit}]") };
+            let name = if unit.is_empty() {
+                k
+            } else {
+                format!("{k} [{unit}]")
+            };
             let j = match v {
                 Value::Integer(n) => serde_json::json!(n),
                 Value::Real(x) if x.is_finite() => serde_json::json!(x),
@@ -401,9 +429,16 @@ fn props_json(
         }
     }
     for (sys, code) in codes {
-        o.insert(format!("{}{sys}", ddc_model::CLASSIFICATION_PREFIX), serde_json::json!(code));
+        o.insert(
+            format!("{}{sys}", ddc_model::CLASSIFICATION_PREFIX),
+            serde_json::json!(code),
+        );
     }
-    Ok(if o.is_empty() { None } else { Some(serde_json::Value::Object(o).to_string()) })
+    Ok(if o.is_empty() {
+        None
+    } else {
+        Some(serde_json::Value::Object(o).to_string())
+    })
 }
 
 fn key_of(m: &mut Model, table: &str, cat: &str, id: i64) -> Result<String, String> {
@@ -424,8 +459,12 @@ fn key_of(m: &mut Model, table: &str, cat: &str, id: i64) -> Result<String, Stri
 /// solids) and none otherwise, which is noted.
 pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
     let mut out = Collected::default();
-    let levels: HashMap<i64, (String, f64)> =
-        m.level_list().map_err(err)?.into_iter().map(|(id, n, z)| (id, (n, z))).collect();
+    let levels: HashMap<i64, (String, f64)> = m
+        .level_list()
+        .map_err(err)?
+        .into_iter()
+        .map(|(id, n, z)| (id, (n, z)))
+        .collect();
     let mut rooms: HashMap<i64, Vec<(String, Vec<Vec<(f64, f64)>>)>> = HashMap::new();
     let mut seen: HashMap<String, (String, i64)> = HashMap::new();
     let prov = crate::provenance::read(m, |_, _| true);
@@ -435,10 +474,16 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
         ($row:expr, $table:expr, $id:expr) => {{
             let row: ElementRow = $row;
             if !key_ok(&row.key) {
-                return Err(format!("{} {}: key '{}' is not in the contract grammar", $table, $id, row.key));
+                return Err(format!(
+                    "{} {}: key '{}' is not in the contract grammar",
+                    $table, $id, row.key
+                ));
             }
             if let Some((t, n)) = seen.insert(row.key.clone(), ($table.to_string(), $id)) {
-                return Err(format!("key '{}' names both {t} {n} and {} {}", row.key, $table, $id));
+                return Err(format!(
+                    "key '{}' names both {t} {n} and {} {}",
+                    row.key, $table, $id
+                ));
             }
             out.rows.push(row);
         }};
@@ -452,7 +497,11 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
             Ok(r) => r,
             // a quantity table that this file never created: the category has no quantities
             Err(e) if e.contains("no such table") => {
-                out.notes.push(Note { key: sp.cat.into(), field: "quantities", what: format!("skipped: {e}") });
+                out.notes.push(Note {
+                    key: sp.cat.into(),
+                    field: "quantities",
+                    what: format!("skipped: {e}"),
+                });
                 continue;
             }
             Err(e) => return Err(format!("{}: {e}", sp.cat)),
@@ -506,7 +555,13 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
                     };
                     etype = class.0.into();
                     ifc = class.1.into();
-                    tkey = format!("{}/{}-{}x{}", class.2, slug(&kind), (w * 1000.0).round(), (h * 1000.0).round());
+                    tkey = format!(
+                        "{}/{}-{}x{}",
+                        class.2,
+                        slug(&kind),
+                        (w * 1000.0).round(),
+                        (h * 1000.0).round()
+                    );
                     name = kind;
                 }
                 "room" => {
@@ -514,7 +569,8 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
                     if let Some(txt) = s(&v[16]) {
                         if let Ok(r) = serde_json::from_str::<Vec<Vec<(f64, f64)>>>(&txt) {
                             let pts = r.iter().flatten();
-                            let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+                            let (mut x0, mut y0, mut x1, mut y1) =
+                                (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
                             for p in pts {
                                 x0 = x0.min(p.0);
                                 y0 = y0.min(p.1);
@@ -531,14 +587,21 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
                         hash_src = Some(format!("room|{txt}|{elev}|{h}").into_bytes());
                     }
                     // the kind of room is part of the generated key: `.../room-kitchen`
-                    let kind = key.rsplit('/').find_map(|p| p.strip_prefix("room-")).map(str::to_string);
+                    let kind = key
+                        .rsplit('/')
+                        .find_map(|p| p.strip_prefix("room-"))
+                        .map(str::to_string);
                     tkey = format!("space/{}", kind.unwrap_or_else(|| slug(&tname)));
                 }
                 "stair" => tkey = format!("stair/{}", slug(&tname)),
                 "mep_run" => {
                     length = s(&v[16]).and_then(|p| run_length(&p));
                     if length.is_none() {
-                        out.notes.push(Note { key: key.clone(), field: "length_m", what: "run points could not be read".into() });
+                        out.notes.push(Note {
+                            key: key.clone(),
+                            field: "length_m",
+                            what: "run points could not be read".into(),
+                        });
                     }
                     let domain = s(&v[17]).unwrap_or_default();
                     ifc = match domain.as_str() {
@@ -553,10 +616,17 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
                 _ => {}
             }
             // the same text the model holds for a column's place, for the containing space
-            let col_at = (sp.cat == "column").then(|| (pos(&v, 16).unwrap_or(0.0), pos(&v, 17).unwrap_or(0.0)));
+            let col_at = (sp.cat == "column")
+                .then(|| (pos(&v, 16).unwrap_or(0.0), pos(&v, 17).unwrap_or(0.0)));
             let mut space = None;
             if let (Some((x, y)), Some(l)) = (col_at, i(&level)) {
-                space = rooms.get(&l).and_then(|rs| rs.iter().find(|(_, r)| r.first().is_some_and(|o| in_ring(o, x, y)))).map(|r| r.0.clone());
+                space = rooms
+                    .get(&l)
+                    .and_then(|rs| {
+                        rs.iter()
+                            .find(|(_, r)| r.first().is_some_and(|o| in_ring(o, x, y)))
+                    })
+                    .map(|r| r.0.clone());
             }
             let (bbox, hash) = match geo.get(&(sp.table.to_string(), id)) {
                 Some(g) => (g.bbox, g.hash.clone()),
@@ -566,7 +636,11 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
                         (glb_box(b), short_hash(&h))
                     }
                     None => {
-                        out.notes.push(Note { key: key.clone(), field: "bbox", what: "no geometry given".into() });
+                        out.notes.push(Note {
+                            key: key.clone(),
+                            field: "bbox",
+                            what: "no geometry given".into(),
+                        });
                         ([0.0; 6], GEOMETRY_NONE.into())
                     }
                 },
@@ -578,7 +652,11 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
                     element_type: etype,
                     ifc_class: ifc,
                     type_key: tkey,
-                    name: if name.is_empty() { sp.etype.into() } else { name },
+                    name: if name.is_empty() {
+                        sp.etype.into()
+                    } else {
+                        name
+                    },
                     storey,
                     space,
                     discipline: disc.into(),
@@ -610,12 +688,38 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
     }
     for r in out.rows.iter_mut() {
         if let Some(ls) = by_key.get(&r.key) {
-            let mut o = r.props.as_deref().and_then(|p| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok()).unwrap_or_default();
-            o.insert(crate::takeoff::LAYERS_PROP.into(), serde_json::Value::String(crate::takeoff::layers_json(ls)));
+            let mut o = r
+                .props
+                .as_deref()
+                .and_then(|p| {
+                    serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok()
+                })
+                .unwrap_or_default();
+            o.insert(
+                crate::takeoff::LAYERS_PROP.into(),
+                serde_json::Value::String(crate::takeoff::layers_json(ls)),
+            );
             r.props = Some(serde_json::Value::Object(o).to_string());
-        } else if let Some(mt) = crate::takeoff::CostTable::builtin().find(&[r.type_key.rsplit('/').next().unwrap_or(""), &r.name, r.material.as_deref().unwrap_or("")]) {
-            let qty = crate::takeoff::quantity_for_unit(&mt.item.unit, r.area_m2, r.volume_m3, r.length_m, r.count.map(|c| c as f64), r.weight_kg);
-            let mut o = r.props.as_deref().and_then(|p| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok()).unwrap_or_default();
+        } else if let Some(mt) = crate::takeoff::CostTable::builtin().find(&[
+            r.type_key.rsplit('/').next().unwrap_or(""),
+            &r.name,
+            r.material.as_deref().unwrap_or(""),
+        ]) {
+            let qty = crate::takeoff::quantity_for_unit(
+                &mt.item.unit,
+                r.area_m2,
+                r.volume_m3,
+                r.length_m,
+                r.count.map(|c| c as f64),
+                r.weight_kg,
+            );
+            let mut o = r
+                .props
+                .as_deref()
+                .and_then(|p| {
+                    serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok()
+                })
+                .unwrap_or_default();
             o.insert("DDC_CostCode".into(), mt.item.code.clone().into());
             o.insert("DDC_CostName".into(), mt.item.name.clone().into());
             o.insert("DDC_CostUnit".into(), mt.item.unit.clone().into());
@@ -630,41 +734,74 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
     // components: family, type, IFC class from the component record; box and quantities from comp_qty
     if has_table(m, "comp") {
         let recs = m.component_records(None).map_err(err)?;
-        let qty: HashMap<i64, Vec<Value>> = run(m, "SELECT comp, volume, surface, x0, y0, z0, x1, y1, z1 FROM comp_qty")
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|r| Some((i(&r[0])?, r)))
-            .collect();
+        let qty: HashMap<i64, Vec<Value>> = run(
+            m,
+            "SELECT comp, volume, surface, x0, y0, z0, x1, y1, z1 FROM comp_qty",
+        )
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|r| Some((i(&r[0])?, r)))
+        .collect();
         for r in recs {
             let key = key_of(m, "comp", "component", r.id)?;
             let q = qty.get(&r.id);
             let storey = levels.get(&r.level).map(|l| l.0.clone());
-            let ifc = if r.ifc_class.starts_with("Ifc") && r.ifc_class.chars().all(|c| c.is_ascii_alphabetic()) {
+            let ifc = if r.ifc_class.starts_with("Ifc")
+                && r.ifc_class.chars().all(|c| c.is_ascii_alphabetic())
+            {
                 r.ifc_class.clone()
             } else {
-                out.notes.push(Note { key: key.clone(), field: "ifc_class", what: format!("'{}' is not an IFC class; IfcBuildingElementProxy", r.ifc_class) });
+                out.notes.push(Note {
+                    key: key.clone(),
+                    field: "ifc_class",
+                    what: format!(
+                        "'{}' is not an IFC class; IfcBuildingElementProxy",
+                        r.ifc_class
+                    ),
+                });
                 "IfcBuildingElementProxy".into()
             };
             let disc = match ifc.as_str() {
-                "IfcSanitaryTerminal" | "IfcFlowTerminal" | "IfcLamp" | "IfcLightFixture" | "IfcElectricAppliance" | "IfcValve" => "mep",
+                "IfcSanitaryTerminal"
+                | "IfcFlowTerminal"
+                | "IfcLamp"
+                | "IfcLightFixture"
+                | "IfcElectricAppliance"
+                | "IfcValve" => "mep",
                 "IfcColumn" | "IfcBeam" | "IfcMember" | "IfcFooting" => "structure",
                 "IfcGeographicElement" => "site",
                 _ => "architecture",
             };
-            let boxm = q.and_then(|q| if (3..9).all(|k| pos(q, k).is_some()) { Some([3, 4, 5, 6, 7, 8].map(|k| pos(q, k).unwrap_or(0.0))) } else { None });
+            let boxm = q.and_then(|q| {
+                if (3..9).all(|k| pos(q, k).is_some()) {
+                    Some([3, 4, 5, 6, 7, 8].map(|k| pos(q, k).unwrap_or(0.0)))
+                } else {
+                    None
+                }
+            });
             let (bbox, hash) = match geo.get(&("comp".to_string(), r.id)) {
                 Some(g) => (g.bbox, g.hash.clone()),
                 None => match boxm {
                     Some(b) => (glb_box(b), short_hash(format!("{b:?}").as_bytes())),
                     None => {
-                        out.notes.push(Note { key: key.clone(), field: "bbox", what: "no geometry given".into() });
+                        out.notes.push(Note {
+                            key: key.clone(),
+                            field: "bbox",
+                            what: "no geometry given".into(),
+                        });
                         ([0.0; 6], GEOMETRY_NONE.into())
                     }
                 },
             };
             let space = boxm.and_then(|b| {
                 let (cx, cy) = ((b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0);
-                rooms.get(&r.level).and_then(|rs| rs.iter().find(|(_, g)| g.first().is_some_and(|o| in_ring(o, cx, cy)))).map(|x| x.0.clone())
+                rooms
+                    .get(&r.level)
+                    .and_then(|rs| {
+                        rs.iter()
+                            .find(|(_, g)| g.first().is_some_and(|o| in_ring(o, cx, cy)))
+                    })
+                    .map(|x| x.0.clone())
             });
             push!(
                 ElementRow {
@@ -702,7 +839,11 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
 /// Values the model derives rather than stores as properties: the exterior flag of a wall
 /// (its own value, else computed from the wall outline of its level) and the classification
 /// codes of project parameters `Classification.<system>` (own value, or the type's for a type parameter).
-fn add_derived_props(m: &Model, seen: &HashMap<String, (String, i64)>, rows: &mut [ElementRow]) -> Result<(), String> {
+fn add_derived_props(
+    m: &Model,
+    seen: &HashMap<String, (String, i64)>,
+    rows: &mut [ElementRow],
+) -> Result<(), String> {
     let flags = crate::ifc::wall_flags(m)?;
     let defs: Vec<_> = m
         .params()
@@ -711,7 +852,9 @@ fn add_derived_props(m: &Model, seen: &HashMap<String, (String, i64)>, rows: &mu
         .filter(|d| d.spec.name.starts_with(ddc_model::CLASSIFICATION_PREFIX))
         .collect();
     for r in rows.iter_mut() {
-        let Some((table, id)) = seen.get(&r.key) else { continue };
+        let Some((table, id)) = seen.get(&r.key) else {
+            continue;
+        };
         let mut add: Vec<(String, serde_json::Value)> = vec![];
         if table == "wall" {
             if let Some(f) = flags.get(id) {
@@ -738,7 +881,9 @@ fn add_derived_props(m: &Model, seen: &HashMap<String, (String, i64)>, rows: &mu
         let mut o = r
             .props
             .as_deref()
-            .and_then(|p| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok())
+            .and_then(|p| {
+                serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok()
+            })
             .unwrap_or_default();
         for (k, v) in add {
             o.insert(k, v);

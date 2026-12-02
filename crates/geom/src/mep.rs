@@ -709,7 +709,10 @@ pub fn fit_bends(points: &mut Vec<V3>, radius: &dyn Fn(bool) -> f64, trim: (f64,
         }
         let mut k = 1;
         while k + 1 < p.len() {
-            let (a, b) = ((p[k] - p[k - 1]).normalized(), (p[k + 1] - p[k]).normalized());
+            let (a, b) = (
+                (p[k] - p[k - 1]).normalized(),
+                (p[k + 1] - p[k]).normalized(),
+            );
             if a.cross(b).len() < 1e-9 && a.dot(b) > 0.0 {
                 p.remove(k);
             } else {
@@ -719,7 +722,13 @@ pub fn fit_bends(points: &mut Vec<V3>, radius: &dyn Fn(bool) -> f64, trim: (f64,
         let n = p.len();
         match route(&p, radius, trim) {
             Err(RouteError::TooShort { at }) if n > 2 => {
-                p.remove(if at == 0 { 1 } else if at + 2 == n { n - 2 } else { at + 1 });
+                p.remove(if at == 0 {
+                    1
+                } else if at + 2 == n {
+                    n - 2
+                } else {
+                    at + 1
+                });
                 *points = p;
             }
             _ => return,

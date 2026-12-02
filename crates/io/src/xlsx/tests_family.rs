@@ -19,11 +19,11 @@ fn get_h(m: &Model, id: i64) -> Result<f64, Error> {
 }
 
 fn set_h(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
-    let (level, slab_type): (i64, i64) = m.sql().query_row(
-        "SELECT level,stype FROM ceiling WHERE id=?1",
-        [id],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )?;
+    let (level, slab_type): (i64, i64) =
+        m.sql()
+            .query_row("SELECT level,stype FROM ceiling WHERE id=?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })?;
     let s = CeilingSpec {
         level,
         slab_type,
@@ -111,19 +111,27 @@ fn unedited_family_sheet_has_no_changes() {
     let p = book(&m, "fam_same", Units::Metric);
     assert_eq!(sheet_ids(&p, SHEET).unwrap(), ids);
     let rep = import_xlsx_families(&mut m, &p, opts(true), &fams()).unwrap();
-    assert!(rep.applied && rep.changes.is_empty() && rep.props.is_empty(), "{rep:?}");
+    assert!(
+        rep.applied && rep.changes.is_empty() && rep.props.is_empty(),
+        "{rep:?}"
+    );
 }
 
 #[test]
 fn cell_edit_previews_then_applies_as_one_undo_step() {
     let (mut m, ids) = model();
     let p = book(&m, "fam_edit_src", Units::Metric);
-    let q = edited(&p, "fam_edit", |g| set(g, 2, "Height [m]", Data::Float(3.1)));
+    let q = edited(&p, "fam_edit", |g| {
+        set(g, 2, "Height [m]", Data::Float(3.1))
+    });
     let (n0, h0) = (ops(&m), get_h(&m, ids[1]).unwrap());
     let rep = import_xlsx_families(&mut m, &q, opts(false), &fams()).unwrap();
     assert!(rep.rejected.is_empty() && !rep.applied, "{rep:?}");
     assert_eq!(rep.props.len(), 1);
-    assert_eq!((rep.changes[0].sheet.as_str(), rep.changes[0].row), (SHEET, 3));
+    assert_eq!(
+        (rep.changes[0].sheet.as_str(), rep.changes[0].row),
+        (SHEET, 3)
+    );
     assert_eq!(rep.changes[0].id, Some(ids[1]));
     assert_eq!((ops(&m), get_h(&m, ids[1]).unwrap()), (n0, h0));
     let rep = import_xlsx_families(&mut m, &q, opts(true), &fams()).unwrap();
@@ -168,9 +176,16 @@ fn bad_rows_are_reported_per_row_and_skipped() {
     assert!(rep.applied && rep.blocking() == 0, "{rep:?}");
     let at = |row| rep.rejected.iter().find(|r| r.row == row).unwrap();
     assert!(at(2).reason.contains("between"), "{:?}", at(2));
-    assert_eq!((at(2).sheet.as_str(), at(2).column.as_str()), (SHEET, "Height [m]"));
+    assert_eq!(
+        (at(2).sheet.as_str(), at(2).column.as_str()),
+        (SHEET, "Height [m]")
+    );
     let ig = |row| rep.ignored.iter().find(|r| r.row == row).unwrap();
-    assert!(ig(3).reason.contains("ceiling 999 no longer exists"), "{:?}", ig(3));
+    assert!(
+        ig(3).reason.contains("ceiling 999 no longer exists"),
+        "{:?}",
+        ig(3)
+    );
     assert!(ig(4).reason.contains("duplicate id"), "{:?}", ig(4));
     assert_eq!(rep.rejected.len(), 1, "{:?}", rep.rejected);
     let after: Vec<f64> = ids.iter().map(|i| get_h(&m, *i).unwrap()).collect();
@@ -224,9 +239,16 @@ fn renamed_caption_named_in_report() {
         set(g, 1, "level (read-only)", Data::String("Other".into()));
     });
     let rep = import_xlsx_families(&mut m, &q, opts(false), &fams()).unwrap();
-    let ro = rep.ignored.iter().find(|i| i.reason.contains("read-only")).unwrap();
+    let ro = rep
+        .ignored
+        .iter()
+        .find(|i| i.reason.contains("read-only"))
+        .unwrap();
     assert_eq!(ro.column, "level (read-only)", "{ro:?}");
-    assert_eq!(column_label("Floor", "level (read-only)"), "Floor [level (read-only)]");
+    assert_eq!(
+        column_label("Floor", "level (read-only)"),
+        "Floor [level (read-only)]"
+    );
 }
 
 #[test]
@@ -322,7 +344,10 @@ fn a_refused_family_rejects_a_delete_flag_per_row_and_keeps_the_element() {
     });
     let rep = import_xlsx_families(&mut m, &q, opts(true), &f).unwrap();
     assert!(rep.applied && rep.rejected.len() == 1, "{rep:?}");
-    assert_eq!((rep.rejected[0].row, rep.rejected[0].reason.as_str()), (3, WHY));
+    assert_eq!(
+        (rep.rejected[0].row, rep.rejected[0].reason.as_str()),
+        (3, WHY)
+    );
     assert_eq!(ceilings(&m), 2);
 }
 
@@ -335,7 +360,11 @@ fn rows_removed_from_the_sheet_delete_only_when_asked() {
     });
     let rep = import_xlsx_families(&mut m, &q, opts(true), &fams()).unwrap();
     assert!(rep.applied && ceilings(&m) == 2, "{rep:?}");
-    let ask = ImportOptions { apply: false, delete_missing: true, new_params: false };
+    let ask = ImportOptions {
+        apply: false,
+        delete_missing: true,
+        new_params: false,
+    };
     let rep = import_xlsx_families(&mut m, &q, ask, &fams()).unwrap();
     assert_eq!(rep.counts().deleted, 1, "{rep:?}");
     assert_eq!(rep.changes[0].id, Some(ids[1]));
@@ -350,12 +379,21 @@ fn bad_id_keeps_elements(tag: &str, bad: Data) {
     let (mut m, _) = model();
     let p = book(&m, &format!("{tag}_src"), Units::Metric);
     let q = edited(&p, tag, |g| set(g, 2, "id", bad.clone()));
-    let ask = ImportOptions { apply: true, delete_missing: true, new_params: false };
+    let ask = ImportOptions {
+        apply: true,
+        delete_missing: true,
+        new_params: false,
+    };
     let rep = import_xlsx_families(&mut m, &q, ask, &fams()).unwrap();
     // the row is rejected and deletes are skipped; the book itself is not blocked
     assert!(rep.applied && rep.blocking() == 0, "{rep:?}");
     assert!(rep.changes.iter().all(|c| c.kind() != "deleted"), "{rep:?}");
-    assert!(rep.rejected.iter().any(|r| r.reason == super::import::NO_DELETES), "{rep:?}");
+    assert!(
+        rep.rejected
+            .iter()
+            .any(|r| r.reason == super::import::NO_DELETES),
+        "{rep:?}"
+    );
     assert_eq!(ceilings(&m), 2);
 }
 
@@ -373,11 +411,21 @@ fn wiped_family_sheet_is_named_and_deletes_nothing(tag: &str, wipe: fn(&mut Grid
     let (mut m, _) = model();
     let p = book(&m, &format!("{tag}_src"), Units::Metric);
     let q = edited(&p, tag, wipe);
-    let ask = ImportOptions { apply: true, delete_missing: true, new_params: false };
+    let ask = ImportOptions {
+        apply: true,
+        delete_missing: true,
+        new_params: false,
+    };
     let rep = import_xlsx_families(&mut m, &q, ask, &fams()).unwrap();
     assert!(rep.applied && rep.blocking() == 0, "{rep:?}");
-    assert_eq!(rep.sheet_issues, [SheetIssue::new(SHEET, SheetIssueKind::Empty, 2)]);
-    assert!(rep.removed.is_empty() && rep.counts().deleted == 0, "{rep:?}");
+    assert_eq!(
+        rep.sheet_issues,
+        [SheetIssue::new(SHEET, SheetIssueKind::Empty, 2)]
+    );
+    assert!(
+        rep.removed.is_empty() && rep.counts().deleted == 0,
+        "{rep:?}"
+    );
     assert_eq!(ceilings(&m), 2);
 }
 
@@ -398,9 +446,16 @@ fn family_good_ids_still_delete_missing_rows() {
     let q = edited(&p, "fam_goodid", |g| {
         g.remove(2);
     });
-    let ask = ImportOptions { apply: true, delete_missing: true, new_params: false };
+    let ask = ImportOptions {
+        apply: true,
+        delete_missing: true,
+        new_params: false,
+    };
     let rep = import_xlsx_families(&mut m, &q, ask, &fams()).unwrap();
-    assert!(rep.applied && rep.blocking() == 0 && ceilings(&m) == 1, "{rep:?}");
+    assert!(
+        rep.applied && rep.blocking() == 0 && ceilings(&m) == 1,
+        "{rep:?}"
+    );
 }
 
 #[test]
@@ -414,14 +469,20 @@ fn user_columns_of_a_family_sheet_survive_reexport_by_id() {
     });
     export_xlsx_families(&m, &q, Units::Metric, &fams()).unwrap();
     let g = text_grid(&q, SHEET);
-    let c = g[0].iter().position(|h| h == "my note").expect("user column kept");
+    let c = g[0]
+        .iter()
+        .position(|h| h == "my note")
+        .expect("user column kept");
     assert_eq!((g[1][c].as_str(), g[2][c].as_str()), ("first", "second"));
     // the note follows its element when the rows above it go away
     let ceil = ids[0];
     m.delete_items("t", &[("ceiling", ceil)]).unwrap();
     export_xlsx_families(&m, &q, Units::Metric, &fams()).unwrap();
     let g = text_grid(&q, SHEET);
-    let c = g[0].iter().position(|h| h == "my note").expect("user column kept");
+    let c = g[0]
+        .iter()
+        .position(|h| h == "my note")
+        .expect("user column kept");
     assert_eq!((g.len(), g[1][c].as_str()), (2, "second"));
     // the format's own columns are never taken for user columns
     assert_eq!(g[0].iter().filter(|h| h.starts_with("Height")).count(), 1);
@@ -442,9 +503,18 @@ fn family_cell_edited_in_book_and_model_is_a_conflict() {
     assert_eq!(rep.conflicts.len(), 1, "{:?}", rep.conflicts);
     let c = rep.conflicts[0].clone();
     assert_eq!((c.sheet.as_str(), c.row, c.id), (SHEET, 2, Some(ids[0])));
-    assert_eq!((c.base.as_str(), c.book.as_str(), c.model.as_str()), ("2.75", "3.9", "3.3"));
-    assert!((get_h(&m, ids[0]).unwrap() - 3.3).abs() < 1e-12, "the model value stays");
-    assert!((get_h(&m, ids[1]).unwrap() - 3.1).abs() < 1e-12, "the book-only edit applies");
+    assert_eq!(
+        (c.base.as_str(), c.book.as_str(), c.model.as_str()),
+        ("2.75", "3.9", "3.3")
+    );
+    assert!(
+        (get_h(&m, ids[0]).unwrap() - 3.3).abs() < 1e-12,
+        "the model value stays"
+    );
+    assert!(
+        (get_h(&m, ids[1]).unwrap() - 3.1).abs() < 1e-12,
+        "the book-only edit applies"
+    );
     // taking the book value applies it, in one undo step
     let take = Take {
         all: false,
@@ -466,7 +536,10 @@ fn family_cell_untouched_in_book_keeps_a_later_model_edit() {
     let p = book(&m, "fam_newer_src", Units::Metric);
     set_h(&mut m, ids[1], 2.2).unwrap();
     let rep = import_xlsx_families(&mut m, &p, opts(true), &fams()).unwrap();
-    assert!(rep.applied && rep.changes.is_empty() && rep.conflicts.is_empty(), "{rep:?}");
+    assert!(
+        rep.applied && rep.changes.is_empty() && rep.conflicts.is_empty(),
+        "{rep:?}"
+    );
     assert_eq!(rep.model_newer, 1);
     assert!((get_h(&m, ids[1]).unwrap() - 2.2).abs() < 1e-12);
 }
@@ -480,7 +553,10 @@ fn blank_family_cell_is_skipped_alone() {
         set(g, 2, "Height [m]", Data::Float(3.1));
     });
     let rep = import_xlsx_families(&mut m, &q, opts(true), &fams()).unwrap();
-    assert!(rep.applied && rep.blocking() == 0 && rep.skipped() == 1, "{rep:?}");
+    assert!(
+        rep.applied && rep.blocking() == 0 && rep.skipped() == 1,
+        "{rep:?}"
+    );
     assert!((get_h(&m, ids[0]).unwrap() - 2.75).abs() < 1e-12);
     assert!((get_h(&m, ids[1]).unwrap() - 3.1).abs() < 1e-12);
 }
@@ -510,7 +586,9 @@ fn family_sheet_conflict_detected() {
     let mut wb: calamine::Xlsx<_> = calamine::open_workbook(&p).unwrap();
     let base = baseline::read(&mut wb).expect("baseline sheet");
     assert!(base.has_sheet(SHEET) && ids.iter().all(|i| base.has_id(SHEET, *i)));
-    let q = edited(&p, "fam_base", |g| set(g, 1, "Height [m]", Data::Float(3.9)));
+    let q = edited(&p, "fam_base", |g| {
+        set(g, 1, "Height [m]", Data::Float(3.9))
+    });
     set_h(&mut m, ids[0], 3.3).unwrap();
     let rep = import_xlsx_families(&mut m, &q, opts(true), &fams()).unwrap();
     assert_eq!(rep.conflicts.len(), 1, "{:?}", rep.conflicts);
@@ -523,7 +601,11 @@ fn created_after_export_not_deleted() {
     let (mut m, _) = model();
     let p = book(&m, "fam_new_src", Units::Metric);
     let fresh = add_ceiling(&mut m);
-    let ask = ImportOptions { apply: true, delete_missing: true, new_params: false };
+    let ask = ImportOptions {
+        apply: true,
+        delete_missing: true,
+        new_params: false,
+    };
     let rep = import_xlsx_families(&mut m, &p, ask, &fams()).unwrap();
     assert!(rep.removed.is_empty() && rep.changes.is_empty(), "{rep:?}");
     assert_eq!(ceilings(&m), 3);
@@ -534,12 +616,17 @@ fn created_after_export_not_deleted() {
 fn reexport_keeps_conflict_cells() {
     let (mut m, ids) = model();
     let p = book(&m, "fam_keep_src", Units::Metric);
-    let q = edited(&p, "fam_keep", |g| set(g, 1, "Height [m]", Data::Float(3.9)));
+    let q = edited(&p, "fam_keep", |g| {
+        set(g, 1, "Height [m]", Data::Float(3.9))
+    });
     set_h(&mut m, ids[0], 3.3).unwrap();
     let rep = import_xlsx_families(&mut m, &q, opts(true), &fams()).unwrap();
     let kept = rep.kept.clone();
     assert_eq!(kept.len(), 1);
-    with_kept(&kept, || export_xlsx_families(&m, &q, Units::Metric, &fams())).unwrap();
+    with_kept(&kept, || {
+        export_xlsx_families(&m, &q, Units::Metric, &fams())
+    })
+    .unwrap();
     // the book cell still has the user's value and the next read finds the conflict again
     let g = text_grid(&q, SHEET);
     let c = g[0].iter().position(|h| h.starts_with("Height")).unwrap();
@@ -559,15 +646,17 @@ const PICK_HEAD: &str = "Pick (choice 0-2)";
 
 fn get_t(m: &Model, id: i64) -> Result<f64, Error> {
     Ok(m.sql()
-        .query_row("SELECT stype FROM ceiling WHERE id=?1", [id], |r| r.get::<_, i64>(0))? as f64)
+        .query_row("SELECT stype FROM ceiling WHERE id=?1", [id], |r| {
+            r.get::<_, i64>(0)
+        })? as f64)
 }
 
 fn set_t(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
-    let (level, height): (i64, f64) = m.sql().query_row(
-        "SELECT level,height FROM ceiling WHERE id=?1",
-        [id],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )?;
+    let (level, height): (i64, f64) =
+        m.sql()
+            .query_row("SELECT level,height FROM ceiling WHERE id=?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })?;
     let s = CeilingSpec {
         level,
         slab_type: v as i64,
@@ -606,8 +695,12 @@ fn fams_pick() -> Vec<FamilySheet> {
 /// Model with two ceilings of heights 1 and 2 (valid choice indexes) and a second type.
 fn model_pick() -> (Model, Vec<i64>, i64) {
     let (mut m, ids) = model();
-    m.sql().execute("UPDATE ceiling SET height=1.0 WHERE id=?1", [ids[0]]).unwrap();
-    m.sql().execute("UPDATE ceiling SET height=2.0 WHERE id=?1", [ids[1]]).unwrap();
+    m.sql()
+        .execute("UPDATE ceiling SET height=1.0 WHERE id=?1", [ids[0]])
+        .unwrap();
+    m.sql()
+        .execute("UPDATE ceiling SET height=2.0 WHERE id=?1", [ids[1]])
+        .unwrap();
     let layer = LayerSpec {
         material: "plaster".into(),
         thickness: 0.02,
@@ -643,7 +736,10 @@ fn family_type_cell_by_name_roundtrips() {
     // the next export shows the new name and reads back without changes
     let p2 = pick_book(&m, "fam_type_again");
     let again = import_xlsx_families(&mut m, &p2, opts(true), &fams_pick()).unwrap();
-    assert!(again.props.is_empty() && again.rejected.is_empty(), "{again:?}");
+    assert!(
+        again.props.is_empty() && again.rejected.is_empty(),
+        "{again:?}"
+    );
 }
 
 #[test]
@@ -662,7 +758,11 @@ fn choice_label_imports_as_index() {
     });
     let rep = import_xlsx_families(&mut m, &bad, opts(true), &fams_pick()).unwrap();
     assert_eq!(rep.rejected.len(), 1, "{rep:?}");
-    assert!(rep.rejected[0].reason.contains("unknown choice"), "{:?}", rep.rejected);
+    assert!(
+        rep.rejected[0].reason.contains("unknown choice"),
+        "{:?}",
+        rep.rejected
+    );
 }
 
 #[test]
@@ -698,7 +798,10 @@ fn ambiguous_type_name_refused() {
     let rep = import_xlsx_families(&mut m, &q, opts(true), &fams_pick()).unwrap();
     assert_eq!(rep.rejected.len(), 1, "{rep:?}");
     let why = &rep.rejected[0].reason;
-    assert!(why.contains("ambiguous") && why.contains(&a.to_string()) && why.contains(&b.to_string()), "{why}");
+    assert!(
+        why.contains("ambiguous") && why.contains(&a.to_string()) && why.contains(&b.to_string()),
+        "{why}"
+    );
     assert_eq!(get_t(&m, ids[0]).unwrap(), before);
     // the number still names one of them
     let q = edited(&p, "fam_amb_id", |g| {
@@ -711,7 +814,9 @@ fn ambiguous_type_name_refused() {
 
 /// Pick of the first row edited, the type cell left as exported.
 fn pick_edit(p: &PathBuf, tag: &str) -> PathBuf {
-    edited(p, tag, |g| set(g, 1, PICK_HEAD, Data::String("Right".into())))
+    edited(p, tag, |g| {
+        set(g, 1, PICK_HEAD, Data::String("Right".into()))
+    })
 }
 
 #[test]
@@ -719,7 +824,12 @@ fn family_untouched_cell_with_renamed_type_is_not_rejected() {
     let (mut m, ids, _) = model_pick();
     let before = get_t(&m, ids[0]).unwrap();
     let p = pick_book(&m, "fam_ren_src");
-    m.sql().execute("UPDATE slab_type SET name='Roof deck' WHERE id=?1", [before as i64]).unwrap();
+    m.sql()
+        .execute(
+            "UPDATE slab_type SET name='Roof deck' WHERE id=?1",
+            [before as i64],
+        )
+        .unwrap();
     let q = pick_edit(&p, "fam_ren");
     let rep = import_xlsx_families(&mut m, &q, opts(true), &fams_pick()).unwrap();
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
@@ -736,8 +846,12 @@ fn family_untouched_cell_with_deleted_type_is_not_rejected() {
     let p = pick_book(&m, "fam_del_src");
     set_t(&mut m, ids[0], before).unwrap();
     set_t(&mut m, ids[1], before).unwrap();
-    m.sql().execute("DELETE FROM slab_type_layer WHERE stype=?1", [rib]).unwrap();
-    m.sql().execute("DELETE FROM slab_type WHERE id=?1", [rib]).unwrap();
+    m.sql()
+        .execute("DELETE FROM slab_type_layer WHERE stype=?1", [rib])
+        .unwrap();
+    m.sql()
+        .execute("DELETE FROM slab_type WHERE id=?1", [rib])
+        .unwrap();
     let q = pick_edit(&p, "fam_del");
     let rep = import_xlsx_families(&mut m, &q, opts(true), &fams_pick()).unwrap();
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
@@ -766,7 +880,9 @@ fn family_untouched_cell_with_newly_duplicate_type_name_is_not_ambiguous() {
         thickness: 0.02,
     };
     m.add_slab_type("rib", &[layer]).unwrap();
-    let bad = edited(&p, "fam_dup_typed", |g| set(g, 1, TYPE_HEAD, Data::String("RIB".into())));
+    let bad = edited(&p, "fam_dup_typed", |g| {
+        set(g, 1, TYPE_HEAD, Data::String("RIB".into()))
+    });
     let rep = import_xlsx_families(&mut m, &bad, opts(true), &fams_pick()).unwrap();
     assert_eq!(rep.rejected.len(), 1, "{rep:?}");
     assert!(rep.rejected[0].reason.contains("ambiguous"), "{rep:?}");
@@ -783,7 +899,11 @@ fn bad_id_pick_book(tag: &str) -> (Model, Vec<i64>, PathBuf) {
 }
 
 fn ask_deletes() -> ImportOptions {
-    ImportOptions { apply: true, delete_missing: true, new_params: false }
+    ImportOptions {
+        apply: true,
+        delete_missing: true,
+        new_params: false,
+    }
 }
 
 #[test]
@@ -794,14 +914,21 @@ fn family_bad_id_cell_keeps_other_rows_and_skips_deletes() {
     assert_eq!(get_h(&m, ids[0]).unwrap(), 2.0);
     assert_eq!(ceilings(&m), 2);
     assert!(rep.changes.iter().all(|c| c.kind() != "deleted"), "{rep:?}");
-    assert!(rep.rejected.iter().all(|r| r.row == 3), "{:?}", rep.rejected);
+    assert!(
+        rep.rejected.iter().all(|r| r.row == 3),
+        "{:?}",
+        rep.rejected
+    );
 }
 
 #[test]
 fn family_bad_id_does_not_block_book() {
     let (mut m, _, q) = bad_id_pick_book("fam_bid_block");
     let rep = import_xlsx_families(&mut m, &q, ask_deletes(), &fams_pick()).unwrap();
-    assert!(rep.applied && rep.blocking() == 0 && !rep.rejected.is_empty(), "{rep:?}");
+    assert!(
+        rep.applied && rep.blocking() == 0 && !rep.rejected.is_empty(),
+        "{rep:?}"
+    );
 }
 
 #[test]
@@ -814,7 +941,10 @@ fn family_bad_id_message_matches_main_import() {
         .find(|r| r.reason == super::import::NO_DELETES)
         .unwrap_or_else(|| panic!("{:?}", rep.rejected));
     assert!(why.row == 3 && why.column == "id", "{why:?}");
-    assert!(rep.rejected.iter().any(|r| r.row == why.row && r.reason != super::import::NO_DELETES));
+    assert!(rep
+        .rejected
+        .iter()
+        .any(|r| r.row == why.row && r.reason != super::import::NO_DELETES));
 }
 
 fn pin(m: &mut Model, id: i64) -> String {
@@ -831,10 +961,19 @@ fn family_row_removed_keeps_pinned_element() {
     let q = edited(&p, "fam_pin_miss", |g| {
         g.remove(2);
     });
-    let o = ImportOptions { apply: true, delete_missing: true, new_params: false };
+    let o = ImportOptions {
+        apply: true,
+        delete_missing: true,
+        new_params: false,
+    };
     let rep = import_xlsx_families(&mut m, &q, o, &fams()).unwrap();
     assert_eq!(rep.counts().deleted, 0, "{rep:?}");
-    assert!(rep.ignored.iter().any(|i| i.id == Some(ids[1]) && i.reason == why), "{rep:?}");
+    assert!(
+        rep.ignored
+            .iter()
+            .any(|i| i.id == Some(ids[1]) && i.reason == why),
+        "{rep:?}"
+    );
     assert!(rep.removed.iter().all(|r| r.id != ids[1]), "{rep:?}");
     assert_eq!(ceilings(&m), 2);
 }
@@ -844,10 +983,15 @@ fn family_delete_flag_refused_for_pinned() {
     let (mut m, ids) = model();
     let p = book(&m, "fam_pin_del_src", Units::Metric);
     let why = pin(&mut m, ids[1]);
-    let q = edited(&p, "fam_pin_del", |g| set(g, 2, "delete", Data::String("delete".into())));
+    let q = edited(&p, "fam_pin_del", |g| {
+        set(g, 2, "delete", Data::String("delete".into()))
+    });
     let rep = import_xlsx_families(&mut m, &q, opts(true), &fams()).unwrap();
     assert!(rep.props.is_empty() && rep.counts().deleted == 0, "{rep:?}");
-    assert!(rep.ignored.iter().any(|i| i.row == 3 && i.reason == why), "{rep:?}");
+    assert!(
+        rep.ignored.iter().any(|i| i.row == 3 && i.reason == why),
+        "{rep:?}"
+    );
     assert_eq!(ceilings(&m), 2);
 }
 
@@ -860,11 +1004,16 @@ fn family_edit_refused_for_pinned_and_backstop_filters_props() {
         set(g, 2, "Height [m]", Data::Float(3.1));
     });
     // props read before the pin (a stale preview) are still filtered on apply
-    let stale = import_xlsx_families(&mut m, &q, opts(false), &fams()).unwrap().props;
+    let stale = import_xlsx_families(&mut m, &q, opts(false), &fams())
+        .unwrap()
+        .props;
     assert_eq!(stale.len(), 2);
     let why = pin(&mut m, ids[1]);
     let rep = import_xlsx_families(&mut m, &q, opts(true), &fams()).unwrap();
-    assert!(rep.ignored.iter().any(|i| i.row == 3 && i.reason == why), "{rep:?}");
+    assert!(
+        rep.ignored.iter().any(|i| i.row == 3 && i.reason == why),
+        "{rep:?}"
+    );
     assert!(rep.changes.iter().all(|c| c.id != Some(ids[1])), "{rep:?}");
     assert!((get_h(&m, ids[1]).unwrap() - 2.6).abs() < 1e-12);
     assert!((get_h(&m, ids[0]).unwrap() - 3.3).abs() < 1e-12);
@@ -884,7 +1033,9 @@ fn value_below_the_column_range_is_no_edit_when_the_model_holds_it() {
     let rep = import_xlsx_families(&mut m, &p, opts(false), &f).unwrap();
     assert!(rep.rejected.is_empty(), "{:?}", rep.rejected);
     // a changed value outside the range is still refused
-    let q = edited(&p, "fam_thin_edit", |g| set(g, 2, "Height [m]", Data::Float(0.004)));
+    let q = edited(&p, "fam_thin_edit", |g| {
+        set(g, 2, "Height [m]", Data::Float(0.004))
+    });
     let rep = import_xlsx_families(&mut m, &q, opts(false), &f).unwrap();
     assert_eq!(rep.rejected.len(), 1, "{:?}", rep.rejected);
 }

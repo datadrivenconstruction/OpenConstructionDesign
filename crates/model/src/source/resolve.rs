@@ -204,9 +204,11 @@ fn unlink(db: &Connection, snaps: &mut Snapshots, source: &str, guid: &str) -> R
 /// A free unique name for a lookup row (`name`, `name (2)`, ...), excluding the row itself.
 fn free_name(db: &Connection, table: &str, id: i64, name: &str) -> Result<String, Error> {
     let sql = format!("SELECT count(*) FROM {table} WHERE name=?1 AND id<>?2");
-    crate::free_name(name, |k| format!("{name} ({k})"), |cand| {
-        Ok::<_, Error>(db.query_row(&sql, params![cand, id], |r| r.get::<_, i64>(0))? > 0)
-    })
+    crate::free_name(
+        name,
+        |k| format!("{name} ({k})"),
+        |cand| Ok::<_, Error>(db.query_row(&sql, params![cand, id], |r| r.get::<_, i64>(0))? > 0),
+    )
 }
 
 /// True: the field is a parameter value that is locked (the choice must not write it).
@@ -434,12 +436,14 @@ impl Model {
                     .optional()?;
                 let Some(c) = c else { continue };
                 // a locked value is not written; the conflict stays open for after the unlock
-                let writes = pick == Pick::Theirs && !(c.case == ConflictCase::EditDelete && c.field == "*");
+                let writes =
+                    pick == Pick::Theirs && !(c.case == ConflictCase::EditDelete && c.field == "*");
                 if writes
                     && matches!(c.case, ConflictCase::EditEdit | ConflictCase::EditDelete)
                     && field_locked(db, &c.kind, c.element, &c.field)?
                 {
-                    st.refused.push((c.kind.clone(), c.element, c.field.clone()));
+                    st.refused
+                        .push((c.kind.clone(), c.element, c.field.clone()));
                     continue;
                 }
                 snaps.save(db, "src_conflict", "id", cid)?;

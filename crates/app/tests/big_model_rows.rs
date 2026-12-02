@@ -51,7 +51,10 @@ fn budget_row(name: &str, budget_ms: f64, took_ms: f64) {
         "{name}: {took_ms:.1} ms, budget {b:.0} ms bench_secs={:.6}",
         took_ms / 1e3
     );
-    assert!(took_ms <= b, "{name}: {took_ms:.1} ms over the {b:.0} ms budget");
+    assert!(
+        took_ms <= b,
+        "{name}: {took_ms:.1} ms over the {b:.0} ms budget"
+    );
 }
 
 fn tmp(name: &str) -> std::path::PathBuf {

@@ -71,7 +71,10 @@ fn tokens(cat: &Catalog, n: u64) -> String {
     if n < 1000 {
         return n.to_string();
     }
-    format!("{}k", crate::units::fmt_num_lang(n as f64 / 1000.0, 1, cat.lang))
+    format!(
+        "{}k",
+        crate::units::fmt_num_lang(n as f64 / 1000.0, 1, cat.lang)
+    )
 }
 
 fn money(cat: &Catalog, v: f64) -> String {
@@ -132,14 +135,18 @@ pub fn usage_text(cat: &Catalog, detail: Detail, u: &UsageTotals, live: Live) ->
             parts.push(cat.tf("ai.cost.step_no", &[("n", &n.to_string())]));
         }
     }
-    Some(UsageText { text: parts.join(" \u{b7} "), diverges })
+    Some(UsageText {
+        text: parts.join(" \u{b7} "),
+        diverges,
+    })
 }
 
 /// The display level as a three-way choice; a pick is stored in the project at once.
 pub fn picker(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &Catalog, m: &Model) {
     let now = detail_of(m);
     ui.horizontal(|ui| {
-        ui.label(cat.t("ai.cost.show")).on_hover_text(cat.t("ai.cost.show_tip"));
+        ui.label(cat.t("ai.cost.show"))
+            .on_hover_text(cat.t("ai.cost.show_tip"));
         let names: Vec<String> = Detail::ALL.iter().map(|d| cat.t(d.label_key())).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
         let sel = Detail::ALL.iter().position(|d| *d == now).unwrap_or(1);
@@ -157,7 +164,10 @@ pub fn plan_total_line(cat: &Catalog, j: &ddc_ai::TaskJournal, elements: usize) 
     if t.steps == 0 {
         return None;
     }
-    let mut parts = vec![cat.tf("ai.cost.plan_tokens", &[("n", &tokens(cat, t.tokens_in + t.tokens_out))])];
+    let mut parts = vec![cat.tf(
+        "ai.cost.plan_tokens",
+        &[("n", &tokens(cat, t.tokens_in + t.tokens_out))],
+    )];
     if let Some(c) = t.cost {
         parts.push(cat.tf("ai.cost.plan_cost", &[("cost", &money(cat, c))]));
     }
@@ -166,7 +176,13 @@ pub fn plan_total_line(cat: &Catalog, j: &ddc_ai::TaskJournal, elements: usize) 
     }
     let secs = t.ms / 1000;
     parts.push(if secs >= 60 {
-        cat.tf("ai.cost.plan_time", &[("m", &(secs / 60).to_string()), ("s", &(secs % 60).to_string())])
+        cat.tf(
+            "ai.cost.plan_time",
+            &[
+                ("m", &(secs / 60).to_string()),
+                ("s", &(secs % 60).to_string()),
+            ],
+        )
     } else {
         cat.tf("ai.stream.secs", &[("n", &secs.to_string())])
     });
@@ -186,13 +202,20 @@ pub fn costliest(steps: &[StepRecord]) -> Option<usize> {
     if steps.len() < 2 {
         return None;
     }
-    let key = |s: &StepRecord| (s.charged.or(s.cost).unwrap_or(0.0), s.tokens_in + s.tokens_out);
+    let key = |s: &StepRecord| {
+        (
+            s.charged.or(s.cost).unwrap_or(0.0),
+            s.tokens_in + s.tokens_out,
+        )
+    };
     steps
         .iter()
         .enumerate()
         .max_by(|(_, a), (_, b)| {
             let (x, y) = (key(a), key(b));
-            x.0.partial_cmp(&y.0).unwrap_or(std::cmp::Ordering::Equal).then(x.1.cmp(&y.1))
+            x.0.partial_cmp(&y.0)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(x.1.cmp(&y.1))
         })
         .map(|(i, _)| i)
 }
@@ -220,15 +243,23 @@ pub fn turn_rows(m: &Model) -> Vec<TurnRow> {
             break;
         };
         after = last;
-        out.extend(page.into_iter().filter(|(_, _, e)| e.event == "turn").map(|(_, ts, e)| TurnRow {
-            ts,
-            model: e.model.unwrap_or_default(),
-            tok_in: e.tok_in,
-            tok_out: e.tok_out,
-            cost: e.cost,
-            ms: e.plan.as_deref().and_then(|p| p.strip_prefix("ms=")).and_then(|n| n.parse().ok()),
-            status: e.status,
-        }));
+        out.extend(
+            page.into_iter()
+                .filter(|(_, _, e)| e.event == "turn")
+                .map(|(_, ts, e)| TurnRow {
+                    ts,
+                    model: e.model.unwrap_or_default(),
+                    tok_in: e.tok_in,
+                    tok_out: e.tok_out,
+                    cost: e.cost,
+                    ms: e
+                        .plan
+                        .as_deref()
+                        .and_then(|p| p.strip_prefix("ms="))
+                        .and_then(|n| n.parse().ok()),
+                    status: e.status,
+                }),
+        );
     }
     out
 }
@@ -248,7 +279,11 @@ fn middle<T: Copy + PartialOrd>(mut v: Vec<T>) -> Option<(T, T)> {
     }
     v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let n = v.len();
-    Some(if n >= 4 { (v[n / 4], v[(3 * n) / 4]) } else { (v[0], v[n - 1]) })
+    Some(if n >= 4 {
+        (v[n / 4], v[(3 * n) / 4])
+    } else {
+        (v[0], v[n - 1])
+    })
 }
 
 /// From at least two earlier turns that ended normally or at a limit; nothing to say otherwise.
@@ -260,14 +295,29 @@ pub fn plan_estimate(rows: &[TurnRow]) -> Option<PlanEstimate> {
     if done.len() < 2 {
         return None;
     }
-    let cost = middle(done.iter().filter_map(|r| r.cost).filter(|c| *c > 0.0).collect());
+    let cost = middle(
+        done.iter()
+            .filter_map(|r| r.cost)
+            .filter(|c| *c > 0.0)
+            .collect(),
+    );
     let secs = middle(done.iter().filter_map(|r| r.ms).map(|m| m / 1000).collect());
-    (cost.is_some() || secs.is_some()).then_some(PlanEstimate { cost, secs, turns: done.len() })
+    (cost.is_some() || secs.is_some()).then_some(PlanEstimate {
+        cost,
+        secs,
+        turns: done.len(),
+    })
 }
 
 fn duration(cat: &Catalog, secs: u64) -> String {
     if secs >= 60 {
-        cat.tf("ai.cost.plan_time", &[("m", &(secs / 60).to_string()), ("s", &(secs % 60).to_string())])
+        cat.tf(
+            "ai.cost.plan_time",
+            &[
+                ("m", &(secs / 60).to_string()),
+                ("s", &(secs % 60).to_string()),
+            ],
+        )
     } else {
         cat.tf("ai.stream.secs", &[("n", &secs.to_string())])
     }
@@ -291,13 +341,22 @@ pub fn estimate_text(cat: &Catalog, e: &PlanEstimate) -> String {
     if let Some((a, b)) = e.secs {
         parts.push(range(cat, duration(cat, a), duration(cat, b)));
     }
-    cat.tf("ai.cost.estimate", &[("what", &parts.join(" \u{b7} ")), ("n", &e.turns.to_string())])
+    cat.tf(
+        "ai.cost.estimate",
+        &[
+            ("what", &parts.join(" \u{b7} ")),
+            ("n", &e.turns.to_string()),
+        ],
+    )
 }
 
 /// Tokens and money over `rows`; the money is `None` when no row has a price.
 pub fn totals(rows: &[TurnRow]) -> (u64, Option<f64>) {
     let tokens = rows.iter().map(|r| r.tok_in + r.tok_out).sum();
-    let cost = rows.iter().filter_map(|r| r.cost).fold(None, |a: Option<f64>, c| Some(a.unwrap_or(0.0) + c));
+    let cost = rows
+        .iter()
+        .filter_map(|r| r.cost)
+        .fold(None, |a: Option<f64>, c| Some(a.unwrap_or(0.0) + c));
     (tokens, cost)
 }
 
@@ -358,8 +417,14 @@ pub fn export_turns(app: &crate::shell::EditorApp) -> Result<bool, String> {
     else {
         return Ok(false);
     };
-    let json = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("json"));
-    let text = if json { rows_json(&rows) } else { rows_csv(&rows) };
+    let json = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"));
+    let text = if json {
+        rows_json(&rows)
+    } else {
+        rows_csv(&rows)
+    };
     std::fs::write(path, text).map_err(|e| e.to_string())?;
     Ok(true)
 }
@@ -393,7 +458,11 @@ mod tests {
             charged_micros: charged,
             ..Usage::default()
         };
-        UsageTotals { session, turn: session, cost: est }
+        UsageTotals {
+            session,
+            turn: session,
+            cost: est,
+        }
     }
 
     #[test]
@@ -404,7 +473,15 @@ mod tests {
             assert_eq!(Detail::parse(Some(d.value())), d);
         }
         let cat = Catalog::new(Lang::En);
-        assert_eq!(usage_text(&cat, Detail::Off, &totals_of(None, Some(1.0)), Live::default()), None);
+        assert_eq!(
+            usage_text(
+                &cat,
+                Detail::Off,
+                &totals_of(None, Some(1.0)),
+                Live::default()
+            ),
+            None
+        );
     }
 
     #[test]
@@ -412,21 +489,36 @@ mod tests {
         let cat = Catalog::new(Lang::En);
         let u = totals_of(Some(380_000), Some(0.9));
         let b = usage_text(&cat, Detail::Brief, &u, Live::default()).unwrap();
-        assert!(b.text.contains("0.38") && !b.text.contains("0.9"), "{}", b.text);
+        assert!(
+            b.text.contains("0.38") && !b.text.contains("0.9"),
+            "{}",
+            b.text
+        );
         assert!(b.diverges, "a price far from the estimate is flagged");
         let d = usage_text(
             &cat,
             Detail::Detailed,
             &u,
-            Live { secs: Some(12), rate: Some(40), step: Some(3) },
+            Live {
+                secs: Some(12),
+                rate: Some(40),
+                step: Some(3),
+            },
         )
         .unwrap();
         for want in ["0.38", "0.9", "40", "12", "3"] {
             assert!(d.text.contains(want), "{want} in {}", d.text);
         }
-        let near = usage_text(&cat, Detail::Brief, &totals_of(Some(100_000), Some(0.104)), Live::default()).unwrap();
+        let near = usage_text(
+            &cat,
+            Detail::Brief,
+            &totals_of(Some(100_000), Some(0.104)),
+            Live::default(),
+        )
+        .unwrap();
         assert!(!near.diverges);
-        let none = usage_text(&cat, Detail::Brief, &totals_of(None, None), Live::default()).unwrap();
+        let none =
+            usage_text(&cat, Detail::Brief, &totals_of(None, None), Live::default()).unwrap();
         assert!(none.text.starts_with("tokens: "));
     }
 
@@ -442,13 +534,19 @@ mod tests {
         for want in ["1.0k", "1.5", "2 min 5 s", "3 elements", "0.5"] {
             assert!(line.contains(want), "{want} in {line}");
         }
-        assert!(!plan_total_line(&cat, &j, 0).unwrap().contains("per element"));
+        assert!(!plan_total_line(&cat, &j, 0)
+            .unwrap()
+            .contains("per element"));
     }
 
     #[test]
     fn the_costliest_step_is_found_by_price_then_tokens() {
         assert_eq!(costliest(&[step(1, Some(1.0), 5)]), None);
-        let s = [step(1, Some(0.1), 5), step(2, Some(0.9), 5), step(3, Some(0.2), 5)];
+        let s = [
+            step(1, Some(0.1), 5),
+            step(2, Some(0.9), 5),
+            step(3, Some(0.2), 5),
+        ];
         assert_eq!(costliest(&s), Some(1));
         let s = [step(1, None, 5), step(2, None, 900), step(3, None, 7)];
         assert_eq!(costliest(&s), Some(1));
@@ -457,8 +555,24 @@ mod tests {
     #[test]
     fn the_project_journal_exports_csv_and_json() {
         let rows = vec![
-            TurnRow { ts: 10, model: "a, b".into(), tok_in: 100, tok_out: 5, cost: Some(0.25), status: "ok".into(), ms: Some(61_500) },
-            TurnRow { ts: 20, model: "m".into(), tok_in: 1, tok_out: 1, cost: None, status: "limit".into(), ms: None },
+            TurnRow {
+                ts: 10,
+                model: "a, b".into(),
+                tok_in: 100,
+                tok_out: 5,
+                cost: Some(0.25),
+                status: "ok".into(),
+                ms: Some(61_500),
+            },
+            TurnRow {
+                ts: 20,
+                model: "m".into(),
+                tok_in: 1,
+                tok_out: 1,
+                cost: None,
+                status: "limit".into(),
+                ms: None,
+            },
         ];
         let csv = rows_csv(&rows);
         let lines: Vec<&str> = csv.lines().collect();
@@ -482,20 +596,36 @@ mod tests {
             status: status.into(),
             ms: Some(ms),
         };
-        assert_eq!(plan_estimate(&[row(1.0, 1000, "ok")]), None, "one turn is no basis");
-        let rows: Vec<TurnRow> = [(0.1, 10_000), (1.0, 60_000), (2.0, 120_000), (3.0, 130_000), (90.0, 900_000)]
-            .iter()
-            .map(|(c, m)| row(*c, *m, "ok"))
-            .chain([row(50.0, 1, "failed")])
-            .collect();
+        assert_eq!(
+            plan_estimate(&[row(1.0, 1000, "ok")]),
+            None,
+            "one turn is no basis"
+        );
+        let rows: Vec<TurnRow> = [
+            (0.1, 10_000),
+            (1.0, 60_000),
+            (2.0, 120_000),
+            (3.0, 130_000),
+            (90.0, 900_000),
+        ]
+        .iter()
+        .map(|(c, m)| row(*c, *m, "ok"))
+        .chain([row(50.0, 1, "failed")])
+        .collect();
         let e = plan_estimate(&rows).unwrap();
-        assert_eq!((e.turns, e.cost, e.secs), (5, Some((1.0, 3.0)), Some((60, 130))));
+        assert_eq!(
+            (e.turns, e.cost, e.secs),
+            (5, Some((1.0, 3.0)), Some((60, 130)))
+        );
         let t = estimate_text(&cat, &e);
         for want in ["1.00 to 3.00", "1 min 0 s to 2 min 10 s", "5"] {
             assert!(t.contains(want), "{want} in {t}");
         }
         let few = plan_estimate(&[row(2.0, 5000, "ok"), row(2.0, 5000, "limit")]).unwrap();
-        assert!(!estimate_text(&cat, &few).contains(" to "), "equal ends read as one value");
+        assert!(
+            !estimate_text(&cat, &few).contains(" to "),
+            "equal ends read as one value"
+        );
     }
 
     #[test]
@@ -517,9 +647,16 @@ mod tests {
         m.audit_append(&mk("turn", 70, None)).unwrap();
         let rows = turn_rows(&m);
         assert_eq!(rows.len(), 2);
-        assert_eq!((rows[0].tok_in, rows[0].cost, rows[1].tok_in), (50, Some(0.5), 70));
+        assert_eq!(
+            (rows[0].tok_in, rows[0].cost, rows[1].tok_in),
+            (50, Some(0.5), 70)
+        );
         assert_eq!(totals(&rows), (124, Some(0.5)));
-        assert_eq!((rows[0].ms, rows[1].ms), (Some(1500), None), "the length rides with the turn");
+        assert_eq!(
+            (rows[0].ms, rows[1].ms),
+            (Some(1500), None),
+            "the length rides with the turn"
+        );
     }
 
     #[test]

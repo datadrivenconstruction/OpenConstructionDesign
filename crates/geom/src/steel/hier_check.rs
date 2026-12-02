@@ -38,7 +38,13 @@ pub struct CheckRules {
 
 impl Default for CheckRules {
     fn default() -> Self {
-        CheckRules { f_allow: 100e6, rankine_a: 1.0 / 9000.0, wind_q: 1500.0, solidity: 0.3, live_q: 2000.0 }
+        CheckRules {
+            f_allow: 100e6,
+            rankine_a: 1.0 / 9000.0,
+            wind_q: 1500.0,
+            solidity: 0.3,
+            live_q: 2000.0,
+        }
     }
 }
 
@@ -84,7 +90,14 @@ pub fn props(s: &Shape) -> Props {
     let imin = (iy + iz) / 2.0 - (((iy - iz) / 2.0).powi(2) + iyz * iyz).sqrt();
     let cz = o.iter().map(|p| (p.y - cy).abs()).fold(0.0, f64::max);
     let cyy = o.iter().map(|p| (p.x - cx).abs()).fold(0.0, f64::max);
-    Props { a, iy, iz, imin, cz, cy: cyy }
+    Props {
+        a,
+        iy,
+        iz,
+        imin,
+        cz,
+        cy: cyy,
+    }
 }
 
 /// Allowable compression force of area `a` with radius of gyration `r` over buckling length `l`.
@@ -94,23 +107,51 @@ pub fn rankine(a: f64, r: f64, l: f64, c: &CheckRules) -> f64 {
 }
 
 fn shape_props(name: &str) -> Result<Props, String> {
-    sections::find(name).map(|s| props(&s)).ok_or_else(|| format!("no section '{name}'"))
+    sections::find(name)
+        .map(|s| props(&s))
+        .ok_or_else(|| format!("no section '{name}'"))
 }
 
 /// Axial force of every member of a frame of rolled sections (tension positive), rigid joints,
 /// under nodal forces; for hand-checkable trusses and frames.
-pub fn axial(f: &Frame, loads: &[(u32, [f64; 3])], supports: &[fem::Support]) -> Result<Vec<f64>, String> {
-    let mut fr = fem::Frame { nodes: f.nodes.iter().map(|p| [p.x, p.y, p.z]).collect(), ..Default::default() };
-    fr.materials.push(fem::Material { e: E_MOD, g: G_MOD, density: DENSITY });
+pub fn axial(
+    f: &Frame,
+    loads: &[(u32, [f64; 3])],
+    supports: &[fem::Support],
+) -> Result<Vec<f64>, String> {
+    let mut fr = fem::Frame {
+        nodes: f.nodes.iter().map(|p| [p.x, p.y, p.z]).collect(),
+        ..Default::default()
+    };
+    fr.materials.push(fem::Material {
+        e: E_MOD,
+        g: G_MOD,
+        density: DENSITY,
+    });
     for s in &f.sections {
         let p = shape_props(s)?;
-        fr.sections.push(fem::Section::new(p.a, p.iy, p.iz, (p.iy + p.iz) * 0.01));
+        fr.sections
+            .push(fem::Section::new(p.a, p.iy, p.iz, (p.iy + p.iz) * 0.01));
     }
     for m in &f.members {
-        fr.members.push(fem::Member::new(m.a as usize, m.b as usize, 0, m.sec as usize));
+        fr.members.push(fem::Member::new(
+            m.a as usize,
+            m.b as usize,
+            0,
+            m.sec as usize,
+        ));
     }
     fr.supports = supports.to_vec();
-    fr.cases.push(fem::LoadCase { name: "P".into(), loads: loads.iter().map(|(n, v)| fem::Load::Node { node: *n as usize, f: [v[0], v[1], v[2], 0.0, 0.0, 0.0] }).collect() });
+    fr.cases.push(fem::LoadCase {
+        name: "P".into(),
+        loads: loads
+            .iter()
+            .map(|(n, v)| fem::Load::Node {
+                node: *n as usize,
+                f: [v[0], v[1], v[2], 0.0, 0.0, 0.0],
+            })
+            .collect(),
+    });
     let s = fem::solve(&fr, &fem::Options::default()).map_err(|e| e.to_string())?;
     Ok(s.cases[0].diagrams.iter().map(|d| d.f[0][0]).collect())
 }
@@ -144,11 +185,26 @@ pub struct CheckReport {
 /// Solves the tower lattice and checks every member's worst chord. Labelled preliminary.
 pub fn check(h: &Hier, c: &CheckRules) -> Result<CheckReport, String> {
     let f = &h.skeleton;
-    let root: std::collections::HashMap<u32, usize> = h.roots.iter().enumerate().map(|(i, r)| (r.member, i)).collect();
-    let mut fr = fem::Frame { nodes: f.nodes.iter().map(|p| [p.x, p.y, p.z]).collect(), ..Default::default() };
-    fr.materials.push(fem::Material { e: E_MOD, g: G_MOD, density: DENSITY });
+    let root: std::collections::HashMap<u32, usize> = h
+        .roots
+        .iter()
+        .enumerate()
+        .map(|(i, r)| (r.member, i))
+        .collect();
+    let mut fr = fem::Frame {
+        nodes: f.nodes.iter().map(|p| [p.x, p.y, p.z]).collect(),
+        ..Default::default()
+    };
+    fr.materials.push(fem::Material {
+        e: E_MOD,
+        g: G_MOD,
+        density: DENSITY,
+    });
     let mut node_g = vec![[0.0f64; 3]; f.nodes.len()];
-    let dirs: Vec<(f64, f64)> = WIND_DEG.iter().map(|a| (a.to_radians().cos(), a.to_radians().sin())).collect();
+    let dirs: Vec<(f64, f64)> = WIND_DEG
+        .iter()
+        .map(|a| (a.to_radians().cos(), a.to_radians().sin()))
+        .collect();
     let mut node_w = vec![vec![[0.0f64; 3]; f.nodes.len()]; dirs.len()];
     let mut live = vec![];
     let sec_props: Vec<Result<Props, String>> = f.sections.iter().map(|s| shape_props(s)).collect();
@@ -162,12 +218,23 @@ pub fn check(h: &Hier, c: &CheckRules) -> Result<CheckReport, String> {
                 let p = &h.protos[r.proto as usize];
                 let i2 = p.chord_area * (p.axis_w / 2.0).powi(2);
                 let sec = fem::Section::new(p.chord_area, i2, i2, 0.2 * i2);
-                (sec, p.mass, c.solidity * p.width, fem::Orient::Vector([r.xf.y.x, r.xf.y.y, r.xf.y.z]))
+                (
+                    sec,
+                    p.mass,
+                    c.solidity * p.width,
+                    fem::Orient::Vector([r.xf.y.x, r.xf.y.y, r.xf.y.z]),
+                )
             }
             None => {
                 let p = sec_props[m.sec as usize].clone()?;
-                let depth = sections::find(&f.sections[m.sec as usize]).map_or(0.1, |s| s.size().0.max(s.size().1));
-                (fem::Section::new(p.a, p.iy, p.iz, (p.iy + p.iz) * 0.01), p.a * l * DENSITY, depth, fem::Orient::Auto)
+                let depth = sections::find(&f.sections[m.sec as usize])
+                    .map_or(0.1, |s| s.size().0.max(s.size().1));
+                (
+                    fem::Section::new(p.a, p.iy, p.iz, (p.iy + p.iz) * 0.01),
+                    p.a * l * DENSITY,
+                    depth,
+                    fem::Orient::Auto,
+                )
             }
         };
         fr.sections.push(sec);
@@ -189,7 +256,11 @@ pub fn check(h: &Hier, c: &CheckRules) -> Result<CheckReport, String> {
         }
         if m.role == MemRole::Beam {
             // floor beams run both ways: each direction carries half its strip
-            live.push(fem::Load::udl(i, [0.0, 0.0, -c.live_q * h.params.floor_grid / 2.0], fem::Axes::Global));
+            live.push(fem::Load::udl(
+                i,
+                [0.0, 0.0, -c.live_q * h.params.floor_grid / 2.0],
+                fem::Axes::Global,
+            ));
         }
     }
     for (n, p) in f.nodes.iter().enumerate() {
@@ -197,76 +268,171 @@ pub fn check(h: &Hier, c: &CheckRules) -> Result<CheckReport, String> {
             fr.supports.push(fem::Support::fixed(n));
         }
     }
-    let nodal = |v: &[[f64; 3]]| -> Vec<fem::Load> { v.iter().enumerate().filter(|(_, f)| f.iter().any(|x| *x != 0.0)).map(|(n, f)| fem::Load::Node { node: n, f: [f[0], f[1], f[2], 0.0, 0.0, 0.0] }).collect() };
+    let nodal = |v: &[[f64; 3]]| -> Vec<fem::Load> {
+        v.iter()
+            .enumerate()
+            .filter(|(_, f)| f.iter().any(|x| *x != 0.0))
+            .map(|(n, f)| fem::Load::Node {
+                node: n,
+                f: [f[0], f[1], f[2], 0.0, 0.0, 0.0],
+            })
+            .collect()
+    };
     let mut gl = nodal(&node_g);
     gl.extend(live);
-    fr.cases.push(fem::LoadCase { name: "G".into(), loads: gl });
+    fr.cases.push(fem::LoadCase {
+        name: "G".into(),
+        loads: gl,
+    });
     for (k, w) in node_w.iter().enumerate() {
-        fr.cases.push(fem::LoadCase { name: format!("W{}", WIND_DEG[k]), loads: nodal(w) });
-        fr.combos.push(fem::Combo { name: format!("G+W{}", WIND_DEG[k]), factors: vec![(0, 1.0), (k + 1, 1.0)] });
+        fr.cases.push(fem::LoadCase {
+            name: format!("W{}", WIND_DEG[k]),
+            loads: nodal(w),
+        });
+        fr.combos.push(fem::Combo {
+            name: format!("G+W{}", WIND_DEG[k]),
+            factors: vec![(0, 1.0), (k + 1, 1.0)],
+        });
     }
-    let sol = fem::solve(&fr, &fem::Options { stations: 3, ..Default::default() }).map_err(|e| e.to_string())?;
-    let sway = sol.cases[1..].iter().flat_map(|cs| cs.disp.iter()).map(|d| d[0].hypot(d[1])).fold(0.0, f64::max);
+    let sol = fem::solve(
+        &fr,
+        &fem::Options {
+            stations: 3,
+            ..Default::default()
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    let sway = sol.cases[1..]
+        .iter()
+        .flat_map(|cs| cs.disp.iter())
+        .map(|d| d[0].hypot(d[1]))
+        .fold(0.0, f64::max);
     let mut uses: Vec<Use> = Vec::with_capacity(f.members.len());
     for res in &sol.combos {
-    for (i, m) in f.members.iter().enumerate() {
-        let d = &res.diagrams[i];
-        let (demand, capacity, slender) = match root.get(&(i as u32)) {
-            Some(&ri) => {
-                let p = &h.protos[h.roots[ri].proto as usize];
-                let nc = if p.planar { 2.0 } else { 4.0 };
-                let worst = d.f.iter().map(|q| -q[0] / nc + (q[4].abs() + q[5].abs()) / (p.axis_w * nc / 2.0)).fold(f64::NEG_INFINITY, f64::max);
-                let panel = p.len / p.panels as f64;
-                let a1 = p.chord_area / nc;
-                let (r, lb) = match p.kids.first() {
-                    Some((k, _)) => {
-                        // laced pair: the pair over the parent panel, one angle over its own panel
-                        let kp = &h.protos[*k as usize];
-                        let ang = kp.leaves.iter().find(|l| l.role == MemRole::Chord).map(|l| h.sections[l.sec as usize].clone());
-                        let r1 = ang.and_then(|s| shape_props(&s).ok()).map_or(0.02, |q| (q.imin / q.a).sqrt());
-                        let (lam_pair, lam_one) = (panel / (kp.width / 2.0), (kp.len / kp.panels as f64) / r1);
-                        if lam_pair >= lam_one { (kp.width / 2.0, panel) } else { (r1, kp.len / kp.panels as f64) }
+        for (i, m) in f.members.iter().enumerate() {
+            let d = &res.diagrams[i];
+            let (demand, capacity, slender) = match root.get(&(i as u32)) {
+                Some(&ri) => {
+                    let p = &h.protos[h.roots[ri].proto as usize];
+                    let nc = if p.planar { 2.0 } else { 4.0 };
+                    let worst =
+                        d.f.iter()
+                            .map(|q| -q[0] / nc + (q[4].abs() + q[5].abs()) / (p.axis_w * nc / 2.0))
+                            .fold(f64::NEG_INFINITY, f64::max);
+                    let panel = p.len / p.panels as f64;
+                    let a1 = p.chord_area / nc;
+                    let (r, lb) = match p.kids.first() {
+                        Some((k, _)) => {
+                            // laced pair: the pair over the parent panel, one angle over its own panel
+                            let kp = &h.protos[*k as usize];
+                            let ang = kp
+                                .leaves
+                                .iter()
+                                .find(|l| l.role == MemRole::Chord)
+                                .map(|l| h.sections[l.sec as usize].clone());
+                            let r1 = ang
+                                .and_then(|s| shape_props(&s).ok())
+                                .map_or(0.02, |q| (q.imin / q.a).sqrt());
+                            let (lam_pair, lam_one) =
+                                (panel / (kp.width / 2.0), (kp.len / kp.panels as f64) / r1);
+                            if lam_pair >= lam_one {
+                                (kp.width / 2.0, panel)
+                            } else {
+                                (r1, kp.len / kp.panels as f64)
+                            }
+                        }
+                        None => {
+                            let s = p
+                                .leaves
+                                .iter()
+                                .find(|l| l.role == MemRole::Chord)
+                                .map(|l| h.sections[l.sec as usize].clone());
+                            (
+                                s.and_then(|s| shape_props(&s).ok())
+                                    .map_or(0.02, |q| (q.imin / q.a).sqrt()),
+                                panel,
+                            )
+                        }
+                    };
+                    let (demand, capacity, slender) =
+                        (worst.max(0.0), rankine(a1, r, lb, c), lb / r);
+                    // the bracing of the member carries its shear: one diagonal per face in work
+                    let shear =
+                        d.f.iter()
+                            .map(|q| q[1].abs().max(q[2].abs()))
+                            .fold(0.0, f64::max);
+                    let lac = p
+                        .leaves
+                        .iter()
+                        .find(|l| l.role == MemRole::Diagonal)
+                        .and_then(|l| {
+                            shape_props(&h.sections[l.sec as usize])
+                                .ok()
+                                .map(|q| (l.len(), q))
+                        });
+                    match lac {
+                        Some((ld, q)) if ld > 1e-6 => {
+                            let force = shear / (2.0 * (p.axis_w / ld).clamp(0.05, 1.0));
+                            let cap = rankine(q.a, (q.imin / q.a).sqrt(), ld, c);
+                            if force / cap > demand / capacity.max(1e-9) {
+                                (force, cap, ld / (q.imin / q.a).sqrt())
+                            } else {
+                                (demand, capacity, slender)
+                            }
+                        }
+                        _ => (demand, capacity, slender),
                     }
-                    None => {
-                        let s = p.leaves.iter().find(|l| l.role == MemRole::Chord).map(|l| h.sections[l.sec as usize].clone());
-                        (s.and_then(|s| shape_props(&s).ok()).map_or(0.02, |q| (q.imin / q.a).sqrt()), panel)
-                    }
-                };
-                let (demand, capacity, slender) = (worst.max(0.0), rankine(a1, r, lb, c), lb / r);
-                // the bracing of the member carries its shear: one diagonal per face in work
-                let shear = d.f.iter().map(|q| q[1].abs().max(q[2].abs())).fold(0.0, f64::max);
-                let lac = p.leaves.iter().find(|l| l.role == MemRole::Diagonal).and_then(|l| shape_props(&h.sections[l.sec as usize]).ok().map(|q| (l.len(), q)));
-                match lac {
-                    Some((ld, q)) if ld > 1e-6 => {
-                        let force = shear / (2.0 * (p.axis_w / ld).clamp(0.05, 1.0));
-                        let cap = rankine(q.a, (q.imin / q.a).sqrt(), ld, c);
-                        if force / cap > demand / capacity.max(1e-9) { (force, cap, ld / (q.imin / q.a).sqrt()) } else { (demand, capacity, slender) }
-                    }
-                    _ => (demand, capacity, slender),
                 }
+                None => {
+                    let p = sec_props[m.sec as usize].clone()?;
+                    let r = (p.imin / p.a).sqrt();
+                    let l = f.length(m);
+                    let (wy, wz) = p.w();
+                    // axial compression against the buckling capacity plus bending against the stress
+                    let worst =
+                        d.f.iter()
+                            .map(|q| {
+                                (-q[0]).max(0.0) / rankine(p.a, r, l, c)
+                                    + (q[4].abs() / wy + q[5].abs() / wz) / c.f_allow
+                            })
+                            .fold(0.0, f64::max);
+                    (worst, 1.0, l / r)
+                }
+            };
+            let ratio = demand / capacity.max(1e-9);
+            let u = Use {
+                member: i as u32,
+                demand,
+                capacity,
+                ratio,
+                slender,
+            };
+            if i < uses.len() {
+                if ratio > uses[i].ratio {
+                    uses[i] = u;
+                }
+            } else {
+                uses.push(u);
             }
-            None => {
-                let p = sec_props[m.sec as usize].clone()?;
-                let r = (p.imin / p.a).sqrt();
-                let l = f.length(m);
-                let (wy, wz) = p.w();
-                // axial compression against the buckling capacity plus bending against the stress
-                let worst = d.f.iter().map(|q| (-q[0]).max(0.0) / rankine(p.a, r, l, c) + (q[4].abs() / wy + q[5].abs() / wz) / c.f_allow).fold(0.0, f64::max);
-                (worst, 1.0, l / r)
-            }
-        };
-        let ratio = demand / capacity.max(1e-9);
-        let u = Use { member: i as u32, demand, capacity, ratio, slender };
-        if i < uses.len() {
-            if ratio > uses[i].ratio {
-                uses[i] = u;
-            }
-        } else {
-            uses.push(u);
         }
     }
-    }
-    let (max_member, max) = uses.iter().map(|u| (u.member, u.ratio)).fold((0, 0.0), |a, b| if b.1 > a.1 { b } else { a });
+    let (max_member, max) = uses
+        .iter()
+        .map(|u| (u.member, u.ratio))
+        .fold((0, 0.0), |a, b| if b.1 > a.1 { b } else { a });
     let over = uses.iter().filter(|u| u.ratio > 1.0).count();
-    Ok(CheckReport { uses, max, max_member, over, sway, residual: sol.combos.iter().map(|r| r.equilibrium.relative).fold(0.0, f64::max), equations: sol.equations, preliminary: true })
+    Ok(CheckReport {
+        uses,
+        max,
+        max_member,
+        over,
+        sway,
+        residual: sol
+            .combos
+            .iter()
+            .map(|r| r.equilibrium.relative)
+            .fold(0.0, f64::max),
+        equations: sol.equations,
+        preliminary: true,
+    })
 }

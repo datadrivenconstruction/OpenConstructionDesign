@@ -28,7 +28,11 @@ pub fn run(a: &GenArgs, json_out: bool, quiet: bool) -> (String, i32) {
     if let (Ok(rep), Some(path)) = (&r, &a.metrics) {
         let text = serde_json::to_string_pretty(&rep.mep).unwrap_or_default();
         if let Err(e) = std::fs::write(path, text) {
-            r = Err(("output", format!("cannot write {}: {e}", path.display()), None));
+            r = Err((
+                "output",
+                format!("cannot write {}: {e}", path.display()),
+                None,
+            ));
         }
     }
     let (code, mut log) = match &r {
@@ -54,10 +58,18 @@ pub fn run(a: &GenArgs, json_out: bool, quiet: bool) -> (String, i32) {
     match &r {
         Ok(rep) => {
             for u in &rep.unsupported {
-                s += &format!("not used: {} ({})\n", u["pointer"].as_str().unwrap_or_default(), u["reason"].as_str().unwrap_or_default());
+                s += &format!(
+                    "not used: {} ({})\n",
+                    u["pointer"].as_str().unwrap_or_default(),
+                    u["reason"].as_str().unwrap_or_default()
+                );
             }
             for d in &rep.derived {
-                s += &format!("derived: {} {}\n", d["pointer"].as_str().unwrap_or_default(), d["what"].as_str().unwrap_or_default());
+                s += &format!(
+                    "derived: {} {}\n",
+                    d["pointer"].as_str().unwrap_or_default(),
+                    d["what"].as_str().unwrap_or_default()
+                );
             }
             s += &format!("ok: saved {}\n", a.out.display());
         }
@@ -77,11 +89,26 @@ fn execute(a: &GenArgs, quiet: bool) -> Result<ddc_app::link::gen::Report, Fail>
         return Err(("output", "the output must be a .ddc project".into(), None));
     }
     if a.out.exists() && !a.force {
-        return Err(("output", format!("{} exists: pass --force to replace it", a.out.display()), None));
+        return Err((
+            "output",
+            format!("{} exists: pass --force to replace it", a.out.display()),
+            None,
+        ));
     }
-    let text = crate::read_json_text(&a.brief)
-        .map_err(|e| ("input", format!("cannot read {}: {e}", a.brief.display()), None))?;
-    let brief: Value = serde_json::from_str(&text).map_err(|e| ("input", format!("{} is not JSON: {e}", a.brief.display()), None))?;
+    let text = crate::read_json_text(&a.brief).map_err(|e| {
+        (
+            "input",
+            format!("cannot read {}: {e}", a.brief.display()),
+            None,
+        )
+    })?;
+    let brief: Value = serde_json::from_str(&text).map_err(|e| {
+        (
+            "input",
+            format!("{} is not JSON: {e}", a.brief.display()),
+            None,
+        )
+    })?;
     progress(quiet, "generating");
     // a build that panics is an error of the run, not a crash
     let res = crate::guarded(|| Ok(generate(&brief, &a.out))).map_err(|e| ("internal", e, None))?;

@@ -13,15 +13,23 @@ use super::{list, r, real, s, text, Ctx, NONE};
 /// Specs of every material in use (rows and texts without a row), by name.
 pub(super) fn load(model: &Model) -> Result<BTreeMap<String, MaterialSpec>, String> {
     let rows = model.materials().map_err(|e| format!("db: {e}"))?;
-    Ok(rows.into_iter().map(|m| (m.spec.name.clone(), m.spec)).collect())
+    Ok(rows
+        .into_iter()
+        .map(|m| (m.spec.name.clone(), m.spec))
+        .collect())
 }
 
 /// Look of every material in use with its row values applied.
-pub(super) fn looks(model: &Model) -> Result<BTreeMap<String, ddc_model::material_look::Resolved>, String> {
+pub(super) fn looks(
+    model: &Model,
+) -> Result<BTreeMap<String, ddc_model::material_look::Resolved>, String> {
     let rows = model.materials().map_err(|e| format!("db: {e}"))?;
     let mut out = BTreeMap::new();
     for m in rows {
-        if let Some(l) = model.material_look(&m.spec.name).map_err(|e| format!("db: {e}"))? {
+        if let Some(l) = model
+            .material_look(&m.spec.name)
+            .map_err(|e| format!("db: {e}"))?
+        {
             out.insert(m.spec.name, l);
         }
     }
@@ -86,7 +94,10 @@ impl Ctx {
         let transp = transparency(look.as_ref());
         let (highlight, method) = match look {
             Some(l) => (
-                format!("IFCSPECULARROUGHNESS({})", real((f64::from(l.roughness.clamp(0.0, 1.0)) * 1e4).round() / 1e4)),
+                format!(
+                    "IFCSPECULARROUGHNESS({})",
+                    real((f64::from(l.roughness.clamp(0.0, 1.0)) * 1e4).round() / 1e4)
+                ),
                 reflectance(transp, l.metallic, l.roughness),
             ),
             None => (s(NONE), ".NOTDEFINED."),
@@ -135,7 +146,9 @@ impl Ctx {
         let id = self.s.add("IFCMATERIAL", &[text(name), s(NONE), s(NONE)]);
         self.mat_ent.insert(name.to_string(), id);
         // a name without a row colour still exports the colour its library look shows in 3D
-        let look = ddc_model::material_look::resolve(name, ddc_model::material_defaults(name).color).map(|l| l.rgb);
+        let look =
+            ddc_model::material_look::resolve(name, ddc_model::material_defaults(name).color)
+                .map(|l| l.rgb);
         let Some(spec) = self.mat_spec.get(name).cloned() else {
             if let Some(rgb) = look {
                 self.style(id, name, rgb);
@@ -154,9 +167,24 @@ impl Ctx {
         if let Some(rgb) = rgb {
             self.style(id, name, rgb);
         }
-        let d = spec.density.filter(|v| valid(*v) || { skipped += 1; false });
-        let k = spec.conductivity.filter(|v| valid(*v) || { skipped += 1; false });
-        let cp = spec.specific_heat.filter(|v| valid(*v) || { skipped += 1; false });
+        let d = spec.density.filter(|v| {
+            valid(*v) || {
+                skipped += 1;
+                false
+            }
+        });
+        let k = spec.conductivity.filter(|v| {
+            valid(*v) || {
+                skipped += 1;
+                false
+            }
+        });
+        let cp = spec.specific_heat.filter(|v| {
+            valid(*v) || {
+                skipped += 1;
+                false
+            }
+        });
         if skipped > 0 {
             self.g.warnings.push(format!(
                 "material '{name}': {skipped} invalid value(s) not written (non-finite or negative)"
@@ -244,7 +272,12 @@ mod tests {
 
     #[test]
     fn export_writes_material_color_and_psets() {
-        let m = model(&spec(Some(0x33_66_99), Some(1234.5), Some(0.5), Some(900.0)));
+        let m = model(&spec(
+            Some(0x33_66_99),
+            Some(1234.5),
+            Some(0.5),
+            Some(900.0),
+        ));
         let t = export_ifc(&m).unwrap();
         check_step(&t).unwrap();
         let named = format!("=IFCMATERIAL('{NAME}'");
@@ -265,12 +298,27 @@ mod tests {
         let name = "steel S355";
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
-        let layer = LayerSpec { material: name.into(), thickness: 0.2 };
+        let layer = LayerSpec {
+            material: name.into(),
+            thickness: 0.2,
+        };
         let wt = m.add_wall_type("zz", &[layer]).unwrap();
-        m.add_wall(&WallSpec { a: (0.0, 0.0), b: (4.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
-            .unwrap();
+        m.add_wall(&WallSpec {
+            a: (0.0, 0.0),
+            b: (4.0, 0.0),
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        })
+        .unwrap();
         let row = m.material(name).unwrap().spec.color;
-        let want = m.material_look(name).unwrap().expect("steel has a look").rgb;
+        let want = m
+            .material_look(name)
+            .unwrap()
+            .expect("steel has a look")
+            .rgb;
         let t = export_ifc(&m).unwrap();
         check_step(&t).unwrap();
         assert_eq!(count(&t, "IFCSTYLEDITEM"), 1, "{t}");
@@ -288,25 +336,51 @@ mod tests {
         }
         let mut dst = Model::open(":memory:").unwrap();
         crate::ifc::import_ifc(&mut dst, t.as_bytes()).unwrap();
-        assert_eq!(dst.material(name).unwrap().spec.color, row, "the look colour does not become a row colour");
+        assert_eq!(
+            dst.material(name).unwrap().spec.color,
+            row,
+            "the look colour does not become a row colour"
+        );
     }
 
     #[test]
     fn row_surface_values_reach_the_style() {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
-        let layer = LayerSpec { material: "Zz plate".into(), thickness: 0.2 };
+        let layer = LayerSpec {
+            material: "Zz plate".into(),
+            thickness: 0.2,
+        };
         let wt = m.add_wall_type("zz", &[layer]).unwrap();
-        m.add_wall(&WallSpec { a: (0.0, 0.0), b: (4.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
-            .unwrap();
+        m.add_wall(&WallSpec {
+            a: (0.0, 0.0),
+            b: (4.0, 0.0),
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        })
+        .unwrap();
         m.set_material_surface(
             "Zz plate",
-            &ddc_model::MaterialSurface { roughness: Some(0.1), metallic: Some(1.0), opacity: Some(0.25), ior: None },
+            &ddc_model::MaterialSurface {
+                roughness: Some(0.1),
+                metallic: Some(1.0),
+                opacity: Some(0.25),
+                ior: None,
+            },
         )
         .unwrap();
         let t = export_ifc(&m).unwrap();
-        let line = t.lines().find(|l| l.contains("=IFCSURFACESTYLERENDERING(")).expect("a style");
-        assert!(line.contains(",0.75,"), "transparency is 1 - opacity: {line}");
+        let line = t
+            .lines()
+            .find(|l| l.contains("=IFCSURFACESTYLERENDERING("))
+            .expect("a style");
+        assert!(
+            line.contains(",0.75,"),
+            "transparency is 1 - opacity: {line}"
+        );
         assert!(line.contains("IFCSPECULARROUGHNESS(0.1)"), "{line}");
     }
 
@@ -315,12 +389,26 @@ mod tests {
         let name = "steel S355";
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
-        let layer = LayerSpec { material: name.into(), thickness: 0.2 };
+        let layer = LayerSpec {
+            material: name.into(),
+            thickness: 0.2,
+        };
         let wt = m.add_wall_type("zz", &[layer]).unwrap();
-        m.add_wall(&WallSpec { a: (0.0, 0.0), b: (4.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
-            .unwrap();
+        m.add_wall(&WallSpec {
+            a: (0.0, 0.0),
+            b: (4.0, 0.0),
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        })
+        .unwrap();
         let t = export_ifc(&m).unwrap();
-        let line = t.lines().find(|l| l.contains("=IFCSURFACESTYLERENDERING(")).unwrap();
+        let line = t
+            .lines()
+            .find(|l| l.contains("=IFCSURFACESTYLERENDERING("))
+            .unwrap();
         assert!(line.contains("IFCSPECULARROUGHNESS("), "{line}");
         assert!(line.contains(".METAL."), "{line}");
     }
@@ -358,8 +446,13 @@ mod tests {
 
     #[test]
     fn import_does_not_override_existing_material() {
-        let t = export_ifc(&model(&spec(Some(0x33_66_99), Some(1234.5), Some(0.5), Some(900.0))))
-            .unwrap();
+        let t = export_ifc(&model(&spec(
+            Some(0x33_66_99),
+            Some(1234.5),
+            Some(0.5),
+            Some(900.0),
+        )))
+        .unwrap();
         let mut dst = Model::open(":memory:").unwrap();
         let mine = spec(Some(0xAA_BB_CC), Some(7.0), None, None);
         dst.add_material(&mine).unwrap();
@@ -369,7 +462,10 @@ mod tests {
 
     fn corrupt(m: &Model, col: &str, val: &str) {
         m.sql()
-            .execute(&format!("UPDATE material SET {col}={val} WHERE name=?1"), [NAME])
+            .execute(
+                &format!("UPDATE material SET {col}={val} WHERE name=?1"),
+                [NAME],
+            )
             .unwrap();
     }
 

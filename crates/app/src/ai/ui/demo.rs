@@ -98,8 +98,14 @@ fn turns(which: &str) -> Option<(&'static str, Vec<Vec<Script>>, ddc_ai::Mode)> 
                     }]
                 })
                 .collect();
-            steps.push(text("Drafted six rooms in a row. Check them in the preview, then **Apply**."));
-            Some(("Six rooms in a row, 6 by 5 m each", steps, ddc_ai::Mode::Propose))
+            steps.push(text(
+                "Drafted six rooms in a row. Check them in the preview, then **Apply**.",
+            ));
+            Some((
+                "Six rooms in a row, 6 by 5 m each",
+                steps,
+                ddc_ai::Mode::Propose,
+            ))
         }
         _ => None,
     }
@@ -138,7 +144,10 @@ pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
     let (prompt, script, mode) = turns(which).ok_or("ai-demo chat|read|build|steps|grow|empty")?;
     let grow = which == "grow";
     let provider: Arc<dyn ddc_ai::Provider> = if grow {
-        Arc::new(Paced(ScriptedProvider::new(script), Duration::from_millis(700)))
+        Arc::new(Paced(
+            ScriptedProvider::new(script),
+            Duration::from_millis(700),
+        ))
     } else {
         ScriptedProvider::new(script)
     };
@@ -155,7 +164,12 @@ pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
         target: ddc_ai::catalog::Target::Main,
         auto_replan: false,
     };
-    let view = ViewCtx { view: "plan".to_string(), level: app.ed.level, units: app.ed.tool.units, ..ViewCtx::default() };
+    let view = ViewCtx {
+        view: "plan".to_string(),
+        level: app.ed.level,
+        units: app.ed.tool.units,
+        ..ViewCtx::default()
+    };
     let mut s = UiSession::start(&app.ed, cfg, view.clone()).map_err(|e| format!("{e:?}"))?;
     if !s.wait_idle(&mut app.ed, WAIT) {
         return Err("the demo session did not open".into());
@@ -172,9 +186,13 @@ pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
         st.chat_dirty = true;
         st.journal = ddc_ai::TaskJournal::new(prompt);
         st.last = Some((prompt.to_string(), mode));
-        stream_status::push(&mut st.stream, stream_status::Ev::Start(web_time::Instant::now()));
+        stream_status::push(
+            &mut st.stream,
+            stream_status::Ev::Start(web_time::Instant::now()),
+        );
     });
-    s.send_turn(&app.ed, prompt.to_string(), view, mode).map_err(|e| format!("{e:?}"))?;
+    s.send_turn(&app.ed, prompt.to_string(), view, mode)
+        .map_err(|e| format!("{e:?}"))?;
     // `grow` runs on while the script takes frames (`ai-wait` with a `seq`)
     if !grow && !s.wait_idle(&mut app.ed, WAIT) {
         return Err("the demo turn did not finish".into());

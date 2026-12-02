@@ -347,7 +347,10 @@ impl Library {
 
 /// "What's new" parsed the same way (tags and sections are optional).
 pub fn whats_new(lang: Lang) -> Topic {
-    let src = lang_files(lang).iter().find(|f| f.0 == WHATS_NEW_FILE).map_or("", |f| f.1);
+    let src = lang_files(lang)
+        .iter()
+        .find(|f| f.0 == WHATS_NEW_FILE)
+        .map_or("", |f| f.1);
     parse("whats_new", src).unwrap_or_default()
 }
 
@@ -377,7 +380,12 @@ mod tests {
     #[test]
     fn inline_spans() {
         use crate::test_fx::fx;
-        let (press, or, see, bold) = (fx("help_press"), fx("help_or"), fx("help_see"), fx("help_bold"));
+        let (press, or, see, bold) = (
+            fx("help_press"),
+            fx("help_or"),
+            fx("help_see"),
+            fx("help_bold"),
+        );
         let v = inline(&format!(
             "{press} `Ctrl+Z` {or} [[cmd:edit.undo]], {see} [[topic:undo_history]] **{bold}**"
         ));

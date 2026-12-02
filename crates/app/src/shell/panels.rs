@@ -5,17 +5,17 @@
 use super::*;
 
 use super::prop_multi;
-use crate::opening_tool::Kind;
-use super::{prop_head, prop_rows};
 use super::tree_ux::{self, Target};
+use super::{prop_head, prop_rows};
 use crate::ai::ui::modes::{self as ai_modes, AiMode};
-use ddc_ui::widgets::shell_kit;
+use crate::opening_tool::Kind;
 use crate::ui_kit::KitScroll;
+use ddc_ui::widgets::shell_kit;
 
-#[path = "browser_sec.rs"]
-pub(crate) mod browser_sec;
 #[path = "browser.rs"]
 pub(crate) mod browser;
+#[path = "browser_sec.rs"]
+pub(crate) mod browser_sec;
 #[path = "library_win.rs"]
 pub(crate) mod library_win;
 #[path = "opt_ctx.rs"]
@@ -61,9 +61,7 @@ impl EditorApp {
         {
             let th = &self.sh.theme;
             crate::brand::design_mark(ui, th, 22.0);
-            ui.label(
-                th.rich(Role::WindowTitle, crate::brand::PRODUCT),
-            );
+            ui.label(th.rich(Role::WindowTitle, crate::brand::PRODUCT));
             widgets::vdivider(ui, th, 24.0);
         }
         // project name + save state + chevron: one control that opens the File menu
@@ -95,7 +93,9 @@ impl EditorApp {
             .inner
         };
         if !self.project_ui.modal()
-            && ui.ctx().input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::F))
+            && ui
+                .ctx()
+                .input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::F))
         {
             egui::Popup::toggle_id(ui.ctx(), file_resp.id.with("popup"));
         }
@@ -107,7 +107,12 @@ impl EditorApp {
         // the XLSX round trip keeps labelled rows here, each with its description as tooltip
         let xlsx_rows = XLSX_ROWS.map(|(id, icon)| {
             let key = format!("cmd.{id}");
-            (id, icon, row(id, key.as_str()), self.sh.cat.t(&format!("{key}.desc")))
+            (
+                id,
+                icon,
+                row(id, key.as_str()),
+                self.sh.cat.t(&format!("{key}.desc")),
+            )
         });
         let th = self.sh.theme.clone();
         let file_items = crate::project_ui::menu_items(self);
@@ -218,11 +223,17 @@ impl EditorApp {
             }
         }
         self.title_mode(ui, &mode, fit, left_end, fire);
-        let slot = egui::Rect::from_min_max(egui::pos2(bar.right() + ddc_ui::theme::space::XS, full.top()), full.max);
+        let slot = egui::Rect::from_min_max(
+            egui::pos2(bar.right() + ddc_ui::theme::space::XS, full.top()),
+            full.max,
+        );
         let at = egui::UiBuilder::new()
             .max_rect(slot)
             .layout(egui::Layout::left_to_right(egui::Align::Center));
-        if ui.scope_builder(at, |ui| self.icon_cmd(ui, "app.help", false, true)).inner {
+        if ui
+            .scope_builder(at, |ui| self.icon_cmd(ui, "app.help", false, true))
+            .inner
+        {
             fire.push("app.help".into());
         }
     }
@@ -289,9 +300,7 @@ impl EditorApp {
                 super::pane_focus::anchor(ui, super::pane_focus::Pane::Browser);
                 super::dock_ui::head(ui, |ui| {
                     ui.add_space(4.0);
-                    ui.label(
-                        th.rich(Role::PanelHeader, &s.cat.t("browser.title")),
-                    );
+                    ui.label(th.rich(Role::PanelHeader, &s.cat.t("browser.title")));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let tip = s.cat.t("dock.fold");
                         fold = fold::fold_button(ui, th, true, &tip, &fold_keys).clicked();
@@ -410,25 +419,51 @@ impl EditorApp {
                                     }
                                     r.context_menu(|ui| {
                                         use crate::ctx_menu;
-                                        if ctx_menu::item_icon(ui, th, Some("open"), &s.cat.t("browser.open"), ctx_menu::OPEN)
-                                            .clicked()
+                                        if ctx_menu::item_icon(
+                                            ui,
+                                            th,
+                                            Some("open"),
+                                            &s.cat.t("browser.open"),
+                                            ctx_menu::OPEN,
+                                        )
+                                        .clicked()
                                         {
                                             open = Some(*id);
                                             ui.close();
                                         }
-                                        if ctx_menu::item_icon(ui, th, None, &s.cat.t("browser.rename"), ctx_menu::RENAME)
-                                            .clicked()
+                                        if ctx_menu::item_icon(
+                                            ui,
+                                            th,
+                                            None,
+                                            &s.cat.t("browser.rename"),
+                                            ctx_menu::RENAME,
+                                        )
+                                        .clicked()
                                         {
                                             act = Some((*id, 3));
                                             ui.close();
                                         }
-                                        if ctx_menu::item_icon(ui, th, Some("flip-hand"), &s.cat.t("browser.flip"), "").clicked() {
+                                        if ctx_menu::item_icon(
+                                            ui,
+                                            th,
+                                            Some("flip-hand"),
+                                            &s.cat.t("browser.flip"),
+                                            "",
+                                        )
+                                        .clicked()
+                                        {
                                             act = Some((*id, 1));
                                             ui.close();
                                         }
                                         ddc_ui::widgets::menu_divider(ui, th);
-                                        if ctx_menu::item_icon(ui, th, Some("delete"), &s.cat.t("browser.delete"), ctx_menu::DELETE)
-                                            .clicked()
+                                        if ctx_menu::item_icon(
+                                            ui,
+                                            th,
+                                            Some("delete"),
+                                            &s.cat.t("browser.delete"),
+                                            ctx_menu::DELETE,
+                                        )
+                                        .clicked()
                                         {
                                             act = Some((*id, 2));
                                             ui.close();
@@ -680,14 +715,8 @@ impl EditorApp {
                         opt_ctx::Bar::Tool => {
                             let th = &s.theme;
                             let icons = &mut s.icons;
-                            let back = widgets::icon_button(
-                                ui,
-                                icons,
-                                th,
-                                "select",
-                                false,
-                                &select_tip,
-                            );
+                            let back =
+                                widgets::icon_button(ui, icons, th, "select", false, &select_tip);
                             if back.clicked() {
                                 self.ed.set_mode(Mode::Select);
                                 // tools the option bar names since active_command reports them
@@ -719,9 +748,7 @@ impl EditorApp {
         let mut export = false;
         let mut fold = false;
         super::dock_ui::head(ui, |ui| {
-            ui.label(
-                th.rich(Role::PanelHeader, &c.t("props.title")),
-            );
+            ui.label(th.rich(Role::PanelHeader, &c.t("props.title")));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let tip = c.t("dock.fold");
                 fold = fold::fold_button(ui, th, false, &tip, &fold_keys).clicked();
@@ -775,12 +802,18 @@ impl EditorApp {
                 ui,
                 &[
                     (c.t("props.in_wall"), o.wall.to_string()),
-                    (c.t("props.area"), crate::unit_text::area_ui(o.width * o.height)),
+                    (
+                        c.t("props.area"),
+                        crate::unit_text::area_ui(o.width * o.height),
+                    ),
                 ],
             );
             if o.kind != Kind::Void {
                 let ru = c.lang == Lang::Ru;
-                let rows = ed.model.opening_types(o.kind.model_name()).unwrap_or_default();
+                let rows = ed
+                    .model
+                    .opening_types(o.kind.model_name())
+                    .unwrap_or_default();
                 let items = type_items::opening_items(&rows, u, ru);
                 let cur = ed.model.opening_type(o.id).ok().flatten();
                 let pick = TypePick::new(("fam_type.props", o.id), &items, cur)
@@ -859,8 +892,14 @@ impl EditorApp {
             ui_kit::figures(
                 ui,
                 &[
-                    (c.t("props.plan_area"), crate::unit_text::area_ui(w.plan_area)),
-                    (c.t("props.side_area"), crate::unit_text::area_ui(len * w.height)),
+                    (
+                        c.t("props.plan_area"),
+                        crate::unit_text::area_ui(w.plan_area),
+                    ),
+                    (
+                        c.t("props.side_area"),
+                        crate::unit_text::area_ui(len * w.height),
+                    ),
                     (c.t("props.volume"), crate::unit_text::vol_ui(w.volume)),
                 ],
             );
@@ -955,7 +994,10 @@ impl EditorApp {
                     ui,
                     &[
                         (c.t("props.area"), crate::unit_text::area_ui(q.area)),
-                        (c.t("props.perimeter"), display_length(q.perimeter, ed.tool.units)),
+                        (
+                            c.t("props.perimeter"),
+                            display_length(q.perimeter, ed.tool.units),
+                        ),
                     ],
                 );
             }
@@ -1322,13 +1364,14 @@ impl EditorApp {
                 Action::Copy => {
                     let n = self.table.copy_rows().len();
                     ctx.copy_text(self.table.tsv(u));
-                    self.sh
-                        .toasts
-                        .push(
-                            Level::Info,
-                            crate::tr("type_dialog.panels.rows_copied", &[("n", n.to_string().as_str())]),
-                            None,
-                        );
+                    self.sh.toasts.push(
+                        Level::Info,
+                        crate::tr(
+                            "type_dialog.panels.rows_copied",
+                            &[("n", n.to_string().as_str())],
+                        ),
+                        None,
+                    );
                 }
                 Action::Export(path) => {
                     let msg = match self.table.table.as_ref().map(|tb| {
@@ -1344,13 +1387,22 @@ impl EditorApp {
                     }) {
                         Some(Ok(())) => (
                             Level::Info,
-                            crate::tr("type_dialog.panels.saved", &[("path", path.display().to_string().as_str())]),
+                            crate::tr(
+                                "type_dialog.panels.saved",
+                                &[("path", path.display().to_string().as_str())],
+                            ),
                         ),
                         Some(Err(e)) => (
                             Level::Warning,
-                            crate::tr("type_dialog.panels.not_saved", &[("e", e.to_string().as_str())]),
+                            crate::tr(
+                                "type_dialog.panels.not_saved",
+                                &[("e", e.to_string().as_str())],
+                            ),
                         ),
-                        None => (Level::Warning, crate::tr("type_dialog.panels.not_saved_empty", &[])),
+                        None => (
+                            Level::Warning,
+                            crate::tr("type_dialog.panels.not_saved_empty", &[]),
+                        ),
                     };
                     self.sh.toasts.push(msg.0, msg.1, None);
                 }
@@ -1389,7 +1441,9 @@ impl EditorApp {
                 let reuse = if full {
                     None
                 } else {
-                    self.host_base.as_ref().map(crate::links_ui::HostBase::scene)
+                    self.host_base
+                        .as_ref()
+                        .map(crate::links_ui::HostBase::scene)
                 };
                 let sc = match reuse {
                     Some(sc) => sc,
@@ -1465,7 +1519,12 @@ impl EditorApp {
         view.follow = self.reveal.as_ref().and_then(|p| p.follow_data());
         view.dark = self.sh.theme.mode == ddc_ui::Mode::Dark;
         view.bg = crate::report_shot::paper().map_or_else(
-            || [self.sh.theme.c("canvas.bg.top"), self.sh.theme.c("canvas.bg.bottom")],
+            || {
+                [
+                    self.sh.theme.c("canvas.bg.top"),
+                    self.sh.theme.c("canvas.bg.bottom"),
+                ]
+            },
             |c| [c, c],
         );
         crate::gfx_ui::sync(self, rs);
@@ -1511,15 +1570,14 @@ impl EditorApp {
                 Some(ratio)
             }
             // view.tile: plan beside 3D or the open section in any layout
-            _ if crate::view_cmds::tiled() && sheet.is_none() && drafting.is_none() => {
-                Some(0.5)
-            }
+            _ if crate::view_cmds::tiled() && sheet.is_none() && drafting.is_none() => Some(0.5),
             _ => None,
         };
         let section = self.section.filter(|_| !self.view3d);
         let ai_3d = ai.is_some_and(|a| a.1 == ai_modes::Preview::D3);
         let panes_3d = panes_on && self.panes.shows_3d();
-        if panes_3d || (!panes_on && (self.view3d || (split.is_some() && section.is_none())))
+        if panes_3d
+            || (!panes_on && (self.view3d || (split.is_some() && section.is_none())))
             || ai_3d
         {
             self.prepare_3d(rs, t);
@@ -1564,7 +1622,10 @@ impl EditorApp {
         let ru = self.sh.cat.lang == Lang::Ru;
         let line = self.sh.theme.c("border.strong");
         // the same words as the view header: prefix, separator and order from the catalog
-        let plan_title = self.sh.cat.tf("view_cube.src.plan", &[("level", &self.ed.level_name())]);
+        let plan_title = self
+            .sh
+            .cat
+            .tf("view_cube.src.plan", &[("level", &self.ed.level_name())]);
         let (plan, view, scene, ed, sview, panes) = (
             &mut self.plan,
             &mut self.view,
@@ -1582,7 +1643,16 @@ impl EditorApp {
         let mut ai_lay = None;
         let area = ui_kit::viewport_panel(ctx, t, |ui| {
             // the bar is always there: it carries the AI tabs
-            let (r, a) = view_tabs(ui, t, cat, icons, &plan_title, &titles, cur, ai.map(|a| a.0));
+            let (r, a) = view_tabs(
+                ui,
+                t,
+                cat,
+                icons,
+                &plan_title,
+                &titles,
+                cur,
+                ai.map(|a| a.0),
+            );
             act = a;
             if let Some((_, preview, ratio)) = ai {
                 let lay = ai_modes::layout(r, ratio, ai_fold);
@@ -1837,7 +1907,9 @@ impl EditorApp {
         // as many columns as the body holds (three at most): a narrow window gets more rows
         let gap = ui.spacing().item_spacing.x;
         let card = widgets::layout_cards::CARD.x + gap;
-        let cols = ((ui.available_width() + gap) / card).floor().clamp(1.0, 3.0) as usize;
+        let cols = ((ui.available_width() + gap) / card)
+            .floor()
+            .clamp(1.0, 3.0) as usize;
         let pick = widgets::layout_cards::grid(ui, th, &self.layouts, &self.layout, cols, &name_of);
         ui.label(RichText::new(crate::tr("dlg.set.iface_keys", &[])).color(sec));
         pick
@@ -1948,10 +2020,13 @@ fn view_tabs(
     // the AI tabs close the bar: the view tabs fit in what they leave
     let right = strip.right() - space::SM - ai_modes::tabs_width(ui, cat);
     let order: Vec<i64> = views.iter().map(|v| v.0).collect();
-    let items: Vec<(Tab, String)> = [(Tab::Plan, plan.to_string()), (Tab::D3, cat.t("tabs.view3d"))]
-        .into_iter()
-        .chain(views.iter().map(|(id, n)| (Tab::View(*id), n.clone())))
-        .collect();
+    let items: Vec<(Tab, String)> = [
+        (Tab::Plan, plan.to_string()),
+        (Tab::D3, cat.t("tabs.view3d")),
+    ]
+    .into_iter()
+    .chain(views.iter().map(|(id, n)| (Tab::View(*id), n.clone())))
+    .collect();
     let natural: Vec<f32> = items
         .iter()
         .map(|(_, n)| p.layout_no_wrap(n.clone(), font.clone(), t.text).size().x)
@@ -1960,13 +2035,21 @@ fn view_tabs(
         .iter()
         .zip(&natural)
         .map(|((tab, _), nat)| {
-            let cw = if matches!(tab, Tab::View(_)) { close_w } else { 0.0 };
+            let cw = if matches!(tab, Tab::View(_)) {
+                close_w
+            } else {
+                0.0
+            };
             ts::tab_width(ts::name_width(*nat, name_max), space::MD, cw)
         })
         .collect();
     let active = items.iter().position(|(tab, _)| *tab == cur).unwrap_or(0);
     let fit = ts::tab_fit(&widths, gap, right - left, more_w, active);
-    let limit = if fit.hidden.is_empty() { right } else { right - more_w - gap };
+    let limit = if fit.hidden.is_empty() {
+        right
+    } else {
+        right - more_w - gap
+    };
     let mut x = left;
     let mut out = None;
     for &i in &fit.shown {
@@ -1979,7 +2062,8 @@ fn view_tabs(
         );
         x += widths[i] + gap;
         let closable = matches!(tab, Tab::View(_));
-        let text_max = (r.width() - 2.0 * space::MD - if closable { close_w } else { 0.0 }).max(1.0);
+        let text_max =
+            (r.width() - 2.0 * space::MD - if closable { close_w } else { 0.0 }).max(1.0);
         let id = ui.id().with(("view-tab", format!("{tab:?}")));
         let resp = ui.interact(r, id, egui::Sense::click());
         let hovered = ui.rect_contains_pointer(r);
@@ -1994,7 +2078,13 @@ fn view_tabs(
         } else if hovered {
             p.rect_filled(r.shrink2(inset), radius::MD, t.bg.gamma_multiply(0.6));
         }
-        let g = ddc_ui::widgets::elide(ui, name, font.clone(), if on { t.text } else { t.text_dim }, text_max);
+        let g = ddc_ui::widgets::elide(
+            ui,
+            name,
+            font.clone(),
+            if on { t.text } else { t.text_dim },
+            text_max,
+        );
         let gy = r.center().y - g.size().y / 2.0;
         p.galley(egui::pos2(r.left() + space::MD, gy), g, t.text);
         let mut closed = false;
@@ -2019,7 +2109,11 @@ fn view_tabs(
         if resp.clicked() && !closed {
             out = Some(tab);
         }
-        let anchor = if let Tab::View(v) = tab { Some(v) } else { None };
+        let anchor = if let Tab::View(v) = tab {
+            Some(v)
+        } else {
+            None
+        };
         resp.context_menu(|ui| {
             for (kind, key) in [
                 (ts::CloseKind::This, "tabs.close"),
@@ -2028,7 +2122,9 @@ fn view_tabs(
             ] {
                 let enabled = !ts::close_set(kind, &order, anchor).is_empty();
                 let icon = crate::ctx_menu::verb_icon("close");
-                if menu_item_icon(ui, &th, icon, &cat.t(key), "", MenuTone::Normal, enabled).clicked() {
+                if menu_item_icon(ui, &th, icon, &cat.t(key), "", MenuTone::Normal, enabled)
+                    .clicked()
+                {
                     out = Some(Tab::CloseSet(kind, anchor));
                     ui.close();
                 }
@@ -2066,7 +2162,11 @@ fn view_tabs(
             for &i in &fit.hidden {
                 let (tab, name) = &items[i];
                 let label = ts::menu_name(name, 28);
-                let label = if *tab == cur { format!("\u{2022} {label}") } else { format!("   {label}") };
+                let label = if *tab == cur {
+                    format!("\u{2022} {label}")
+                } else {
+                    format!("   {label}")
+                };
                 if menu_item_icon(ui, &th, None, &label, "", MenuTone::Normal, true).clicked() {
                     out = Some(*tab);
                     ui.close();
@@ -2074,7 +2174,11 @@ fn view_tabs(
             }
         });
     }
-    let start = if fit.hidden.is_empty() { x - gap } else { right };
+    let start = if fit.hidden.is_empty() {
+        x - gap
+    } else {
+        right
+    };
     if let Some(m) = ai_modes::paint_tabs(ui, cat, icons, strip, h, start, ai) {
         out = Some(Tab::Ai(m));
     }
@@ -2104,7 +2208,15 @@ fn level_menu(
             }
         }
         ddc_ui::widgets::menu_divider(ui, th);
-        if ctx_menu::item_icon(ui, th, Some("delete"), &c.t("browser.delete"), ctx_menu::DELETE).clicked() {
+        if ctx_menu::item_icon(
+            ui,
+            th,
+            Some("delete"),
+            &c.t("browser.delete"),
+            ctx_menu::DELETE,
+        )
+        .clicked()
+        {
             *act = Some((id, 2));
             ui.close();
         }
@@ -2184,7 +2296,10 @@ pub fn sel_categories(sel: &[Sel], ru: bool) -> Vec<(&'static str, String, usize
                 ("zone", "type_dialog.selcat.zone")
             }
             Sel::Anno(_) => ("anno", "type_dialog.selcat.anno"),
-            Sel::Ext(..) => (crate::editor::structx::CATEGORY, "type_dialog.selcat.structure"),
+            Sel::Ext(..) => (
+                crate::editor::structx::CATEGORY,
+                "type_dialog.selcat.structure",
+            ),
             Sel::Body(k, _) => match crate::editor::bodies::category_key(*k) {
                 "column" => ("column", "type_dialog.selcat.column"),
                 "beam" => ("beam", "type_dialog.selcat.beam"),
@@ -2322,16 +2437,15 @@ fn props_multi(
     let cats = sel_categories(&ed.selection, ru);
     let want = browser::with(|s| s.multi_cat);
     let key = prop_multi::active(&ed.selection, want, c.lang);
-    let cat = cats
-        .iter()
-        .find(|x| x.0 == key)
-        .unwrap_or(&cats[0])
-        .clone();
+    let cat = cats.iter().find(|x| x.0 == key).unwrap_or(&cats[0]).clone();
     let chips = prop_multi::chips(&ed.selection, c.lang);
     let act = prop_multi::header(ui, th, c, ed.selection.len(), &cat.1, &chips, cat.0);
     match act {
         Some(prop_multi::Act::Narrow(k)) => {
-            let label = chips.iter().find(|x| x.cat == k).map_or("", |x| x.label.as_str());
+            let label = chips
+                .iter()
+                .find(|x| x.cat == k)
+                .map_or("", |x| x.label.as_str());
             if prop_multi::apply_narrow(ed, k) {
                 browser::with(|s| s.multi_cat = None);
                 toasts.push_cmd(
@@ -2500,16 +2614,26 @@ fn props_multi(
                     // panels have no shared rows yet: say so and offer the way to one panel
                     ui_kit::hint(ui, crate::tr_str(ru, "lnp.panels_one"));
                     let keep = shell_kit::secondary(ui, th, crate::tr_str(ru, "lnp.keep_first"));
-                    if keep.on_hover_text(crate::tr_str(ru, "lnp.keep_first_tip")).clicked() {
+                    if keep
+                        .on_hover_text(crate::tr_str(ru, "lnp.keep_first_tip"))
+                        .clicked()
+                    {
                         ed.selection = vec![first];
                     }
                 }
-                None => ui_kit::hint(ui, crate::tr_str(ru, "type_dialog.panels.pick_one_element_of")),
+                None => ui_kit::hint(
+                    ui,
+                    crate::tr_str(ru, "type_dialog.panels.pick_one_element_of"),
+                ),
             }
         }
     }
-    let of_cat: Vec<Sel> =
-        ed.selection.iter().filter(|s| cat_of(s) == cat.0).copied().collect();
+    let of_cat: Vec<Sel> = ed
+        .selection
+        .iter()
+        .filter(|s| cat_of(s) == cat.0)
+        .copied()
+        .collect();
     crate::params_multi::show(ui, ed, ru, &of_cat);
     if cat.0 != "curtain" {
         crate::query::props_bulk(ui, ru, ed, cat.0);
@@ -2523,7 +2647,9 @@ fn props_empty_has_model(ed: &Editor) -> bool {
         || ddc_model::SUMMARY_CATEGORIES.iter().map(|c| c.1).any(|t| {
             ed.model
                 .sql()
-                .query_row(&format!("SELECT EXISTS(SELECT 1 FROM {t})"), [], |r| r.get::<_, bool>(0))
+                .query_row(&format!("SELECT EXISTS(SELECT 1 FROM {t})"), [], |r| {
+                    r.get::<_, bool>(0)
+                })
                 .unwrap_or(false)
         })
 }
@@ -2637,18 +2763,27 @@ mod lane_c_tests {
         ed.bodies.clear();
         let mut cache = None;
         assert!(props_empty_has_model_cached(&ed, &mut cache));
-        assert!(props_empty_has_model_cached(&ed, &mut cache), "served from cache");
+        assert!(
+            props_empty_has_model_cached(&ed, &mut cache),
+            "served from cache"
+        );
         // Rows vanish behind the editor's back with the revision unchanged: the key still moves.
         for t in ["room", "opening", "slab", "curtain_wall", "wall"] {
             let _ = ed.model.sql().execute(&format!("DELETE FROM {t}"), []);
         }
         assert!(!props_empty_has_model(&ed));
-        assert!(!props_empty_has_model_cached(&ed, &mut cache), "refreshed after a swap or undo");
+        assert!(
+            !props_empty_has_model_cached(&ed, &mut cache),
+            "refreshed after a swap or undo"
+        );
         assert_eq!(cache, Some((ed.cache_key(), false)));
         ed.revision += 1;
         cache = Some((ed.cache_key(), true));
         ed.revision += 1;
-        assert!(!props_empty_has_model_cached(&ed, &mut cache), "recomputed after a change");
+        assert!(
+            !props_empty_has_model_cached(&ed, &mut cache),
+            "recomputed after a change"
+        );
     }
 
     #[test]

@@ -10,8 +10,8 @@ pub(crate) mod codepage;
 mod comp_blocks;
 mod entities;
 mod expand;
-mod ltypes;
 pub mod lower;
+mod ltypes;
 mod reader;
 pub mod text;
 #[cfg(any(test, feature = "dxf-write"))]
@@ -29,8 +29,7 @@ pub use expand::{
 };
 pub use lower::{Fill, LowerReport, PatLine};
 pub use reader::{
-    read_bytes, read_bytes_with, read_file, read_file_ctl, read_file_with, read_str,
-    read_str_with,
+    read_bytes, read_bytes_with, read_file, read_file_ctl, read_file_with, read_str, read_str_with,
 };
 pub use text::{decode_unicode, mtext_lines, mtext_plain, text_plain};
 #[cfg(any(test, feature = "dxf-write"))]

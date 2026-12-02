@@ -66,21 +66,12 @@ pub mod query_count {
 }
 
 mod ai_audit;
-mod ai_revert;
-/// Tool refusal by path: root `Refusal` is the AI revert one, `Fix` the checks one.
-pub mod refusal;
 mod ai_option;
 mod ai_plan;
+mod ai_revert;
 mod analytical;
 mod analytical_keys;
 mod annot;
-mod measure;
-#[cfg(test)]
-mod test_ru;
-#[cfg(test)]
-mod measure_tests;
-#[cfg(test)]
-mod ddcf_library_tests;
 mod annot_text;
 mod boundary_link;
 mod bulk;
@@ -88,54 +79,63 @@ mod calc_store;
 mod changes;
 pub mod checks;
 mod clip;
-mod compare;
-mod reveal_order;
-mod compare_keys;
 mod comp_export;
+mod compare;
+mod compare_keys;
 mod components;
-pub mod content_pack;
 mod constraints;
+pub mod content_pack;
 mod curtain;
 mod cuts;
 mod datum;
 mod datum_view;
-pub mod drawq;
 mod datum_xf;
+#[cfg(test)]
+mod ddcf_library_tests;
 mod drawing;
+pub mod drawq;
 mod elements;
 mod family_capture;
-mod family_inplace;
 mod family_define;
-mod family_params;
 mod family_edit;
+mod family_inplace;
+mod family_params;
 mod fastload;
 mod file;
 mod find_text;
 mod finite;
 mod footings;
 mod framing;
-mod geo_req;
 mod geo_convert;
+mod geo_req;
 mod groups;
 mod history;
-mod journal;
 mod imported;
-mod keys;
 mod instance_set;
 mod integrity;
+mod journal;
+mod keys;
 pub mod links;
 mod mass;
 pub mod mat_mech;
-mod material_texture;
-pub mod material_look;
 pub mod material_hatch;
+pub mod material_look;
 mod material_rate;
 mod material_surface;
+mod material_texture;
+mod measure;
+#[cfg(test)]
+mod measure_tests;
+/// Tool refusal by path: root `Refusal` is the AI revert one, `Fix` the checks one.
+pub mod refusal;
+mod reveal_order;
+#[cfg(test)]
+mod test_ru;
 pub use material_rate::{MaterialRate, RATE_UNITS};
 pub use material_surface::{MaterialSurface, IOR_MAX, IOR_MIN};
+mod field_err;
 #[cfg(test)]
 mod material_look_tests;
-mod field_err;
 mod materials;
 mod mep;
 mod mep3d;
@@ -147,34 +147,40 @@ mod meshes;
 mod modify;
 mod names;
 mod op_revert;
-mod ops;
 mod opening_comp;
+mod ops;
 pub use opening_comp::OpeningTypeRow;
+mod journal_walk;
+mod layer_core;
+pub mod num_text;
 mod ops_apply;
 mod opt_metrics;
 mod options;
-mod params;
-pub mod num_text;
 mod outline_spikes;
+mod params;
 pub mod perf;
-mod phases;
 mod phase_dates;
-mod journal_walk;
-pub mod xlsx_rec;
+mod phases;
 mod project;
 mod project_info;
 mod project_logo;
 mod purge;
 mod ramps;
+pub mod reason;
 mod rebar;
 mod rebar_section;
-pub mod reason;
 mod regen;
-mod layer_core;
 mod roof_auto;
+pub mod xlsx_rec;
 pub use roof_auto::sync_roof_walls;
 mod roof_rules;
 pub use roof_rules::{rule_info as roof_rule_info, RoofRule, RULES as ROOF_RULES};
+mod area_std;
+pub mod elem_api;
+mod finishes;
+pub mod freeform;
+mod gridshell;
+pub mod panel_system;
 #[cfg(test)]
 mod roof_auto_tests;
 mod roof_edge;
@@ -187,42 +193,36 @@ mod schema;
 mod sections;
 mod shafts;
 mod sheets;
+pub mod shell_elem;
 mod sketch;
 mod slabs;
 mod snapshot;
+mod solids;
+pub mod source;
 mod sql_guard;
 mod stage;
 mod stage_err;
-mod solids;
-pub mod freeform;
-pub mod panel_system;
-pub mod shell_elem;
-pub mod source;
 mod stairs;
 mod stats;
 mod steel_conn;
 mod steel_frame;
-mod gridshell;
 mod struct_ext;
-mod struct_xf;
 mod struct_views;
+mod struct_xf;
 mod structure;
 mod topo;
 mod type_catalog;
 mod types;
-pub mod elem_api;
 mod underlay_store;
 mod view_gfx;
 mod views;
 mod views_axes;
 mod views_inner;
-mod area_std;
-mod finishes;
 mod wall_edit;
 mod zones;
 pub use wall_edit::WallChange;
-pub mod value_src;
 pub mod depth;
+pub mod value_src;
 pub use depth::{DepthSettings, Discipline, ElemDepth};
 pub mod recipe;
 pub use recipe::{Recipe, RecipeHeld, RecipePart};
@@ -246,38 +246,38 @@ pub fn temp_dir() -> std::path::PathBuf {
         std::env::temp_dir()
     }
 }
+pub mod elem_types;
 /// Parametric feature timelines of masses (param1).
 pub mod feature_tl;
 /// Assembly joints between component instances (param1, schema 53).
 pub mod joints;
-pub mod elem_types;
 pub use elem_types::{put_elem_type, put_elem_type_of, ElemType};
 pub use joints::{AsmDof, JointRow, JointSpec};
 pub use value_src::{SrcKind, ValueSrc};
 mod views3d;
-mod walls;
 mod wall_spline;
+mod walls;
 mod work_planes;
 pub use work_planes::{NamedPlane, WORK_PLANES_KEY};
-mod trial;
-#[cfg(test)]
-mod qa_core_tests;
-#[cfg(test)]
-mod qa_methods_tests;
-#[cfg(test)]
-mod qa_ufcs_tests;
-#[cfg(test)]
-mod qa_mass_tests;
 #[cfg(test)]
 mod mass_direct_tests;
 #[cfg(test)]
+mod qa_core_tests;
+#[cfg(test)]
+mod qa_mass_tests;
+#[cfg(test)]
 mod qa_mep_tests;
+#[cfg(test)]
+mod qa_methods_tests;
+#[cfg(test)]
+mod qa_misc_tests;
 #[cfg(test)]
 mod qa_source_tests;
 #[cfg(test)]
-mod qa_misc_tests;
+mod qa_ufcs_tests;
 mod topic_clip;
 mod topics;
+mod trial;
 pub mod wall_types;
 pub mod wtime;
 pub use wall_types::{
@@ -285,79 +285,54 @@ pub use wall_types::{
     TypePack, TypeUse,
 };
 
-pub use topic_clip::{clip_box, ClipBox, ClipPlane};
-pub use topics::{
-    now_secs, Orbit, Topic, TopicBcf, TopicComment, TopicDoc, TopicDocFile, TopicEdit, TopicElem,
-    TopicImport, TopicRow, Viewpoint, DOC_MAX as TOPIC_DOC_MAX, PRIORITIES as TOPIC_PRIORITIES,
-    SNAPSHOT_MAX, STATUSES as TOPIC_STATUSES,
-};
 pub use ai_audit::{set_audit_scrubber, AuditEntry, CHAT_ROWS};
-pub use calc_store::{
-    check_load, check_override, check_src, key_kind, AnOverride, CalcRun, Load, LoadCase,
-    LoadCombo, MatMech, CALC_KEEP_UNPINNED, CALC_TABLES, COMBO_STATES, LOAD_CATEGORIES,
-    LOAD_FRAMES, LOAD_KINDS, RUN_STATUSES,
+pub use ai_option::{
+    materialize_options, Lower, OptionCopy, OptionMode, OptionRec, OptionStatus, OptionStore,
+    RecipeStore, Replay,
 };
-pub use op_revert::RevertCheck;
-pub use underlay_store::{saved_underlays, UnderlayRow};
-pub use ai_revert::{AiBatch, MadeBy, Refusal, RevertError};
-pub use refusal::RefusalCode;
-pub use opt_metrics::{
-    option_copy_metrics, Cost, CostLine, FindingCounts, MetricCell, MetricsRow, OptionMetrics, RoomTypeArea, Units,
-    CURRENCY_KEY, UNITS, UNIT_COST_KEY,
-};
-pub use ai_option::{materialize_options, Lower, OptionCopy, OptionMode, OptionRec, OptionStatus, OptionStore, RecipeStore, Replay};
-pub use stage::{clean_stale_stages, stage_copy, stage_path, StageMarks};
-pub use names::free_name;
 pub use ai_plan::{
-    fnv1a, fnv1a_more, is_memory_copy, CellDiff, CopyStore, DiffScan, MaterialQty, MemCopies, ModelDiff,
-    PlanCopies, RowDiff, RowKind, FNV1A_SEED, PLAN_IGNORED,
+    fnv1a, fnv1a_more, is_memory_copy, CellDiff, CopyStore, DiffScan, MaterialQty, MemCopies,
+    ModelDiff, PlanCopies, RowDiff, RowKind, FNV1A_SEED, PLAN_IGNORED,
 };
+pub use ai_revert::{AiBatch, MadeBy, Refusal, RevertError};
 pub use analytical::{AnIssue, AnMember, AnPanel, AnSection, AnSupport, Analytical, AnalyticalAdj};
 pub use analytical_keys::{member_key, node_anchor, panel_key, station, OverrideUse};
-pub use measure::{
-    Anchor as MeasureAnchor, MeasureInfo, MeasureKind, MeasureSpec, MeasureState, Pin as MeasurePin, Side as MeasureSide,
-    Reason as MeasureReason, Value as MeasureValue,
-};
 pub use annot::{
     next_mark, tag_size, Annot, AnnotLoss, DimGeom, DimKind, DimRef, DimSpec, Tag, TagCat, TagHost,
     TagSpec, TagText,
 };
+pub use annot_text::AnnoBatchItem;
 pub use annot_text::{
     dash_segments, stroke_hit, strokes_bbox, Anno, AnnoCtx, AnnoShape, AnnoStroke, AnnoView,
     AnnoXf, DetailDef, DetailFit, DetailStroke, DraftingDef, Leader, LeaderHead, LegendDef,
     LegendPlace, LegendRow, LegendSwatch, LineStyle, RegionFill, SpotKind, SpotValue, TextAlign,
     TextNote, TextStyle,
 };
+pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};
 pub use boundary_link::{
-    rebuild as rebuild_linked_outline, BoundaryWarning, EdgeLink, LinkFace, LinkState,
-    LinkedEdge,
+    rebuild as rebuild_linked_outline, BoundaryWarning, EdgeLink, LinkFace, LinkState, LinkedEdge,
 };
-pub use annot_text::AnnoBatchItem;
 pub use bulk::{new_level_ref, Edit};
-pub use find_text::{
-    find_spans, replace_report, replaced_text, FindField, FindHit, FindOpts, HitKey, ReplaceReport,
+pub use calc_store::{
+    check_load, check_override, check_src, key_kind, AnOverride, CalcRun, Load, LoadCase,
+    LoadCombo, MatMech, CALC_KEEP_UNPINNED, CALC_TABLES, COMBO_STATES, LOAD_CATEGORIES,
+    LOAD_FRAMES, LOAD_KINDS, RUN_STATUSES,
 };
 pub use changes::{with_row_progress, Changes, ContentMark, EditState};
 pub use clip::{
-    clip_tables, Clip, ClipHost, ClipInst, ClipRows, ClipText, PasteOpts, PasteReport, PlaceLevel, CLIP_TEXT_MAX,
+    clip_tables, Clip, ClipHost, ClipInst, ClipRows, ClipText, PasteOpts, PasteReport, PlaceLevel,
+    CLIP_TEXT_MAX,
 };
-pub use reveal_order::{
-    build_order as reveal_build_order, shift_of, stage_of as reveal_stage_of, Change as RevealChange,
-    Stage as RevealStage, Step as RevealStep,
+pub use comp_export::{
+    resolved_params, unit_of, value_text, CompParam, CompRecord, CLASSIFICATION_PREFIX,
 };
 pub use compare::{
     compare_file, prepare_compare, DiffKind, ElementDiff, FieldChange, FieldGroup, Spot,
     VersionDiff,
 };
-pub use family_inplace::InPlace;
-pub use family_define::{family_def_from_json, Defined};
-pub use family_params::{parse_types_table, CompPlane, PlaneRule, TypeColumn, TypeRow, TypesTable};
-pub use comp_export::{
-    resolved_params, unit_of, value_text, CompParam, CompRecord, CLASSIFICATION_PREFIX,
-};
 pub use components::{
-    family_into, library, library_source, library_sources, plant_level, type_into, Crowd, CompHost, CompInstance, CompQty, CompScene,
-    CompSpec, Placement, ScheduleRow, LIBRARY,
+    family_into, library, library_source, library_sources, plant_level, type_into, CompHost,
+    CompInstance, CompQty, CompScene, CompSpec, Crowd, Placement, ScheduleRow, LIBRARY,
 };
 pub use constraints::dist::{
     fit_count as dist_fit_count, layout as dist_layout, DistMode, DistRule, Distribution,
@@ -394,46 +369,72 @@ pub use ddc_geom::slope::Plane as SlabSlope;
 pub use ddc_geom::stair::{
     RailingLayout, RailingQty, Shape as StairShape, Stair, StairPlan, StairQty,
 };
+pub use ddc_ops;
 pub use drawing::{Entity, Style, Vertex};
+pub use elem_api::{Origin as ParamOrigin, ParamRow, Scope as TypeScope, TYPE_ROW};
+pub use family_define::{family_def_from_json, Defined};
 pub use family_edit::{CatalogLoad, DocSave, FamilyLoad, TypeOverwrite};
+pub use family_inplace::InPlace;
+pub use family_params::{parse_types_table, CompPlane, PlaneRule, TypeColumn, TypeRow, TypesTable};
 pub use fastload::{with_bulk, Cached};
+pub use field_err::FieldErr;
 pub use file::{
     archive_snapshot, check_snapshot, snapshot_infos, snapshots_of, SnapInfo, TableDiff,
     KEEP_SNAPSHOTS,
 };
+pub use find_text::{
+    find_spans, replace_report, replaced_text, FindField, FindHit, FindOpts, HitKey, ReplaceReport,
+};
+pub use finishes::{FinishSource, RoomFinish, FINISH_PARAMS};
 pub use footings::{FootingSpec, RaftSpec, StripAxis, StripFootingSpec};
 pub use framing::{
     Anchor, BeamLayout, BeamSystemSpec, BraceSpec, MemberHost, TrussChord, TrussSpec, TrussWeb,
 };
+pub use freeform::{FreeformMesh, FreeformQty, FreeformSpec, ShellSide};
+pub use geo_convert::{ConvertRequest, ConvertTo, Loss, LossReport};
 pub use geo_req::{
     GeoBuilt, GeoMeta, GeoPlan, GeoReq, LoftReq, LoftSection, PathReq, ProfileReq, SweepReq,
     SweepStyle,
 };
-pub use geo_convert::{ConvertRequest, ConvertTo, Loss, LossReport};
+pub use gridshell::{
+    FormFind, FormFindReport, GridForm, GridKind, GridPattern, GridShellNode, GridShellReport,
+    GridShellSpec, GridSupports, NODE_GAP,
+};
 pub use groups::{GroupInfo, InstInfo};
 pub use history::JournalEntry;
-pub use journal::Provenance;
-pub use ddc_ops;
 pub use imported::{
-    mesh_area_volume, mesh_blobs, put_beam, put_ceiling, put_column, put_roof, ImportedMesh, PropWrite,
-    WALL_COMPUTED_MARKER, WALL_IS_EXTERNAL_KEY,
+    mesh_area_volume, mesh_blobs, put_beam, put_ceiling, put_column, put_roof, ImportedMesh,
+    PropWrite, WALL_COMPUTED_MARKER, WALL_IS_EXTERNAL_KEY,
 };
 pub use instance_set::{
     read_instance_set_file, read_proto_levels_file, InstLevel, InstProto, InstRow, InstanceSet,
 };
 pub use integrity::Issue;
+pub use journal::Provenance;
+pub use journal_walk::{JournalWalk, WalkStep};
+pub use keys::{minted_key, KeySource, KEY_PROP, MINTED_PROP};
 pub use mass::{join_priority, FaceClass, Form, MassFace, MassHost, MassRow, MassSpec, PushGoal};
 pub use mass::{BoolLink, BoolRequest, VoidRequest};
+pub use material_texture::{
+    is_image_bytes, MaterialTexture, MaterialTextureRow, MeshScope, TextureSource,
+    BUILTIN_TEXTURES, TEXTURE_EMBED_MAX, TEXTURE_SCALE_MAX, TEXTURE_SCALE_MIN,
+};
 pub use materials::{
     is_lib_hatch, material_default_hatch, material_defaults, Material, MaterialSpec,
     BUILTIN_MATERIALS, LIB_HATCH_PREFIX, MATERIAL_HATCHES,
 };
-pub use material_texture::{
-    is_image_bytes, MaterialTexture, MaterialTextureRow, MeshScope, TextureSource, BUILTIN_TEXTURES,
-    TEXTURE_EMBED_MAX,
-    TEXTURE_SCALE_MAX, TEXTURE_SCALE_MIN,
+pub use measure::{
+    Anchor as MeasureAnchor, MeasureInfo, MeasureKind, MeasureSpec, MeasureState,
+    Pin as MeasurePin, Reason as MeasureReason, Side as MeasureSide, Value as MeasureValue,
 };
 pub use mep::replace_mep_run;
+pub use mep::{auto_size, preview_rules, CableSized, Feeder, SingleLine};
+pub use mep::{
+    cable_mesh, wire_bow, Built as MepBuilt, CableTrace, Circuit, CircuitDevice, CircuitIssue,
+    CircuitKind, CircuitReport, CircuitSpec, CircuitWire, MepBuild, NetReq, PanelSchedule,
+    Planned as MepPlanned, RouteFrom, RouteMetrics, SysRef, CABLE_DRAWN_R,
+    VARIANTS as ROUTE_VARIANTS,
+};
 pub use mep::{
     insert_mep_run, is_mep, parse_points, points_text, ClashFix, ClashHit, ClashInput, ClashItem,
     ClashMerge, ClashParams, ClashSide, ClashStatus, ElKey, Fitting, MepClash, MepNetwork, MepNode,
@@ -447,15 +448,9 @@ pub use mep::{
     routed_points, DeviceSpec, MepDeviceRow, MepHit, MepIssue, MepRunFlow, MepSnapSet,
     MepSystemCheck, Placed as MepPlaced, PortLink, RouteEnd, RouteSpec,
 };
-pub use mep::{CableInput, CableRules, Conductor, RuleFinding, Standard};
-pub use mep::{auto_size, preview_rules, CableSized, Feeder, SingleLine};
-pub use mep::{take_follow_problems, FollowGhost};
 pub use mep::{run_axis_length, NewSize as MepNewSize};
-pub use mep::{
-    cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,
-    CircuitSpec, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
-    SysRef, VARIANTS as ROUTE_VARIANTS,
-};
+pub use mep::{take_follow_problems, FollowGhost};
+pub use mep::{CableInput, CableRules, Conductor, RuleFinding, Standard};
 pub use mep3d::{segments as mep_segments, MepBody, MepPart, RunInfo};
 pub use mep_fit::{fitting_key, FittingRef};
 pub use mesh_edit::{
@@ -465,21 +460,26 @@ pub use mesh_edit::{
 pub use meshcache::{
     build_mesh_cache, build_mesh_cache_file, CacheStats, Placed, Proto, ProtoInfo,
 };
-pub use modify::{AlignEdge, ModifyError, Reference, Spacing, Target, MAX_DIVIDE};
 pub use modify::{
     path_preview, surface_preview, GridDiv, PathCount, PatternFace, PatternPlacement,
     PatternPreview, SurfaceUp,
 };
-pub use keys::{minted_key, KeySource, KEY_PROP, MINTED_PROP};
+pub use modify::{AlignEdge, ModifyError, Reference, Spacing, Target, MAX_DIVIDE};
+pub use names::free_name;
+pub use num_text::{parse_invariant, parse_stored};
+pub use op_revert::RevertCheck;
 pub use ops::Snapshots;
 pub use ops_apply::{ref_table, OptionApplyError, Receipt, Rejection, WorkerCopy};
+pub use opt_metrics::{
+    option_copy_metrics, Cost, CostLine, FindingCounts, MetricCell, MetricsRow, OptionMetrics,
+    RoomTypeArea, Units, CURRENCY_KEY, UNITS, UNIT_COST_KEY,
+};
 pub use options::{AcceptReport, DesignOption, HiddenByOption, OptionSet};
-pub use num_text::{parse_invariant, parse_stored};
+pub use panel_system::{PanelLayout, PanelQty, PanelSystemGeom, PanelSystemSpec};
 pub use params::{
     new_guid, parse_shared, parse_value, shared_text, PVal, ParamDef, ParamSet, ParamSpec,
     ParamType, CATEGORIES as PARAM_CATEGORIES, SHARED_HEADER, TYPE_OF as PARAM_TYPE_OF,
 };
-pub use journal_walk::{JournalWalk, WalkStep};
 pub use phase_dates::{parse_dates, Date, DATES_KEY};
 pub use phases::{
     find_phase, status_of, std_phase_en, Demolition, ElemPhase, Phase, PhaseFilter, PhaseIndex,
@@ -489,11 +489,11 @@ pub use project::{
     autosave_file, open_project_copy, probe_project, remove_db_files, replace_file,
     save_project_file, LockError, OpenedCopy, ProjectError, ProjectLock, PROJECT_EXT, RENAME_WAIT,
 };
-pub use project_info::{read_info as read_project_info, write_in_batch as write_project_info_in_batch, ProjectInfo};
+pub use project_info::{
+    read_info as read_project_info, write_in_batch as write_project_info_in_batch, ProjectInfo,
+};
 pub use project_logo::{png_size, MAX_LOGO_BYTES};
 pub use purge::{PurgeItem, PURGE_TABLES};
-pub use saved_filters::{LEGACY_FILTER_MARK, SAVED_FILTERS_KEY};
-pub use schedule_defs::SCHEDULE_DEFS_KEY;
 pub use ramps::{put_ramp, RampSpec};
 pub use rebar::{
     default_covers as rebar_default_covers, layout_fits as rebar_layout_fits,
@@ -501,68 +501,75 @@ pub use rebar::{
     RebarBuilt, RebarLayout, RebarPlan, RebarRow, RebarSetRow, RebarSetSpec, RebarType,
     REBAR_HOSTS,
 };
+pub use refusal::RefusalCode;
+pub use reveal_order::{
+    build_order as reveal_build_order, shift_of, stage_of as reveal_stage_of,
+    Change as RevealChange, Stage as RevealStage, Step as RevealStep,
+};
 pub use roof_edge::{Body as EdgeBody, SkylightSpec, SweepHost, SweepSpec, TaperSpec};
 pub use roofs::{RoofKind, RoofQuantities, RoofSpec};
 pub use rooms::{region_holder, room_closers, Boundary, RoomQty, RoomSpec, SepSpec};
+pub use saved_filters::{LEGACY_FILTER_MARK, SAVED_FILTERS_KEY};
+pub use schedule_defs::SCHEDULE_DEFS_KEY;
 pub use sections::{compass_elevations_around, SectionSpec, ViewKind, COMPASS};
 pub use shafts::{CeilingSpec, ShaftCut, ShaftSpec};
-pub use field_err::FieldErr;
-pub use stage_err::StageErr;
 pub use sheets::{
     increment_number, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport,
-    DSET_FIELD, DSET_LEVELS, DSET_SET, MarkPrefix, Revision, SchedulePlace, ScheduleSplit,
-    SheetDef, SheetErr,
-    SheetKind,
-    ViewPlacement, ViewRef,
-    ViewportDef, WallTypeLegend, DEFAULT_COLUMN_GAP, DEFAULT_CUT, PAPERS, SCALES, STANDARDS,
+    MarkPrefix, Revision, SchedulePlace, ScheduleSplit, SheetDef, SheetErr, SheetKind,
+    ViewPlacement, ViewRef, ViewportDef, WallTypeLegend, DEFAULT_COLUMN_GAP, DEFAULT_CUT,
+    DSET_FIELD, DSET_LEVELS, DSET_SET, PAPERS, SCALES, STANDARDS,
 };
+pub use shell_elem::{LayerQty, ShellElemSpec, ShellKind, ShellLayer, ShellMesh, ShellQty};
 pub use sketch::{
     parse_shape, parse_sketch, shape_text, sketch_text, SketchHost, WallSide, SKETCH_SAG,
 };
 pub use slabs::{parse_slope, slope_text, SlabQty, SlabSpec};
-pub use freeform::{FreeformMesh, FreeformQty, FreeformSpec, ShellSide};
 pub use solids::{
     form_json, form_of, frame_json, put_solid, SolidCut, SolidGroup, SolidIfc, SolidQty, SolidSpec,
     HOST_KINDS, SOLID_IFC_CLASSES,
 };
-pub use panel_system::{PanelLayout, PanelQty, PanelSystemGeom, PanelSystemSpec};
-pub use shell_elem::{LayerQty, ShellElemSpec, ShellKind, ShellLayer, ShellMesh, ShellQty};
+pub use stage::{clean_stale_stages, stage_copy, stage_path, StageMarks};
+pub use stage_err::StageErr;
 pub use stairs::{put_railing, put_stair, RailingHost, RailingSpec, StairSpec};
 pub use stats::{
-    category_counts, CategoryTotal, WallFace, LevelTotals, Totals, COUNTED_CATEGORIES, SOLID_CATEGORIES,
-    SUMMARY_CATEGORIES,
+    category_counts, CategoryTotal, LevelTotals, Totals, WallFace, COUNTED_CATEGORIES,
+    SOLID_CATEGORIES, SUMMARY_CATEGORIES,
 };
+pub use steel_conn::{
+    steel_conn_rebuilds, ConnSkip, SteelConnReport, SteelConnSpec, STEEL_MEMBER_KINDS,
+};
+pub use steel_frame::SteelFrameIds;
 pub use struct_ext::{density, StructBody, StructQty, TakeoffRow, STRUCT_KINDS};
 pub use struct_views::{StructClass, StructPrim};
-pub use steel_conn::{steel_conn_rebuilds, ConnSkip, SteelConnReport, SteelConnSpec, STEEL_MEMBER_KINDS};
-pub use steel_frame::SteelFrameIds;
-pub use gridshell::{
-    FormFind, FormFindReport, GridForm, GridKind, GridPattern, GridShellNode, GridShellReport,
-    GridShellSpec, GridSupports, NODE_GAP,
+pub use structure::{
+    standard_member_type, standard_slab_type, BeamJoin, BeamSpec, ColumnSpec, MemberQuantity,
 };
-pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec, ColumnSpec, MemberQuantity};
+pub use topic_clip::{clip_box, ClipBox, ClipPlane};
+pub use topics::{
+    now_secs, Orbit, Topic, TopicBcf, TopicComment, TopicDoc, TopicDocFile, TopicEdit, TopicElem,
+    TopicImport, TopicRow, Viewpoint, DOC_MAX as TOPIC_DOC_MAX, PRIORITIES as TOPIC_PRIORITIES,
+    SNAPSHOT_MAX, STATUSES as TOPIC_STATUSES,
+};
 pub use topo::{
     crs_code_valid, fill_site_in_batch, suggest_utm, PadReport, PadSpec, SiteProps, TopoBuilt,
     TopoPiece, TopoRegion, TopoSpec,
 };
 pub use type_catalog::TypeEntry;
-pub use elem_api::{Origin as ParamOrigin, ParamRow, Scope as TypeScope, TYPE_ROW};
 pub use types::{copy_type_data, MepResize, TypeInfo, TypeKind, TypeRef, TypeTable};
+pub use underlay_store::{saved_underlays, UnderlayRow};
 pub use view_gfx::{
     prim_ref, rule_number, rule_quantity, CatGfx, DetailLevel, ElemPaint, FilterRule, FilterUse,
     GfxOverride, RangeIssue, RuleOp, TemplateField, ViewFilter, ViewFilterSpec, ViewGfx,
     ViewGfxState, ViewPaint, ViewRange, ViewTemplate, GFX_CATEGORIES,
 };
 pub use views::{GridAxis, LineClass, PlanView, PlanViewSpec, Side, ViewPrim};
-pub use views_inner::{INNER_CHAIN, RADIUS_CHAIN};
-pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};
-pub use finishes::{FinishSource, RoomFinish, FINISH_PARAMS};
 pub use views3d::{CategoryRule, View3dCamera, View3dSpec};
+pub use views_inner::{INNER_CHAIN, RADIUS_CHAIN};
+pub use wall_spline::{SplineLayerQty, SplineWallSpec, MAX_PIECES, SPLINE_TOL, SPLINE_TOL_RANGE};
 pub use walls::{
     check_bulge, join_tolerant, parse_top_profile, top_profile_text, ElementWarning, LayerSpec,
     Lean, OpeningSpec, Swing, WallSpec,
 };
-pub use wall_spline::{SplineLayerQty, SplineWallSpec, MAX_PIECES, SPLINE_TOL, SPLINE_TOL_RANGE};
 pub use zones::ZoneSpec;
 
 pub type ElementId = i64;
@@ -720,7 +727,9 @@ impl Model {
                 e => e,
             })?;
             if let Some((t, row)) = finite::first_non_finite(&db)? {
-                return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
+                return Err(Error::Corrupt(format!(
+                    "non-finite number in {t}, row {row}"
+                )));
             }
         }
         Self::adopt_conn(db, on_disk.then_some(path), check)
@@ -748,7 +757,9 @@ impl Model {
             .map_err(|e| corrupt(e.into()))?;
         file::quick(&db).map_err(corrupt)?;
         if let Some((t, row)) = finite::first_non_finite(&db)? {
-            return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
+            return Err(Error::Corrupt(format!(
+                "non-finite number in {t}, row {row}"
+            )));
         }
         Self::adopt_conn(db, None, true)
     }
@@ -768,7 +779,9 @@ impl Model {
     }
 
     pub fn query_only(&self) -> bool {
-        self.db.pragma_query_value(None, "query_only", |r| r.get::<_, bool>(0)).unwrap_or(false)
+        self.db
+            .pragma_query_value(None, "query_only", |r| r.get::<_, bool>(0))
+            .unwrap_or(false)
     }
 
     /// Wraps an open connection (file or in-memory copy); `check` false keeps a copy row for row.
@@ -783,10 +796,18 @@ impl Model {
             1,
             rusqlite::functions::FunctionFlags::SQLITE_UTF8
                 | rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
-            |ctx| Ok(ctx.get::<Option<f64>>(0)?.filter(|x| *x >= 0.0).map(f64::sqrt)),
+            |ctx| {
+                Ok(ctx
+                    .get::<Option<f64>>(0)?
+                    .filter(|x| *x >= 0.0)
+                    .map(f64::sqrt))
+            },
         )?;
         #[cfg(feature = "test-hooks")]
-        db.trace_v2(rusqlite::trace::TraceEventCodes::SQLITE_TRACE_STMT, Some(query_count::on_trace))?;
+        db.trace_v2(
+            rusqlite::trace::TraceEventCodes::SQLITE_TRACE_STMT,
+            Some(query_count::on_trace),
+        )?;
         materials::COPY_OPEN.with(|c| c.set(!check));
         let up = schema::upgrade(&mut db, path);
         materials::COPY_OPEN.with(|c| c.set(false));

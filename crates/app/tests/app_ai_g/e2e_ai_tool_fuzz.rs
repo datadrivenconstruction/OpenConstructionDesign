@@ -289,7 +289,10 @@ fn fuzz_over_mcp(n: usize, stored_auto: bool) -> usize {
             // each case on an empty draft: 40 accepted stations in one draft only measure its size
             if !out.is_error {
                 s.discard_agent_draft(FUZZ_ACTOR);
-                assert!(s.wait_idle(&mut ed, WAIT), "{name} #{i}: the discard stayed busy");
+                assert!(
+                    s.wait_idle(&mut ed, WAIT),
+                    "{name} #{i}: the discard stayed busy"
+                );
             }
             total += 1;
         }
@@ -313,7 +316,10 @@ fn hostile_arguments_never_reach_the_main_model_over_mcp() {
 #[test]
 fn a_stored_auto_apply_does_not_open_the_main_model_to_hostile_arguments() {
     let total = fuzz_over_mcp(20, true);
-    eprintln!("ai fuzz (mcp, auto): {} tools, {total} calls", all_tools().len());
+    eprintln!(
+        "ai fuzz (mcp, auto): {} tools, {total} calls",
+        all_tools().len()
+    );
 }
 
 fn fuzz_in_chat(mode: Mode) {
@@ -388,12 +394,21 @@ fn an_honest_draft_after_hostile_calls_applies_as_one_undo_step() {
     assert!(s.wait_idle(&mut ed, WAIT));
     assert_eq!(live_hash(&ed.model), before, "the hostile calls wrote");
     // an agent's calls fill its connection's own draft, never the chat's plan
-    assert!(s.plan().is_none_or(|p| p.items.is_empty()), "a hostile call reached the chat");
-    assert_eq!(FUZZ_ACTOR, format!("{}fuzz", ddc_app::ai::session::ACTOR_PREFIX));
+    assert!(
+        s.plan().is_none_or(|p| p.items.is_empty()),
+        "a hostile call reached the chat"
+    );
+    assert_eq!(
+        FUZZ_ACTOR,
+        format!("{}fuzz", ddc_app::ai::session::ACTOR_PREFIX)
+    );
     // the person throws away whatever the hostile calls left in the draft
     s.discard_agent_draft(FUZZ_ACTOR);
     assert!(s.wait_idle(&mut ed, WAIT));
-    assert!(s.agent_draft(FUZZ_ACTOR).is_none(), "the discarded draft left the card");
+    assert!(
+        s.agent_draft(FUZZ_ACTOR).is_none(),
+        "the discarded draft left the card"
+    );
     assert_eq!(live_hash(&ed.model), before);
 
     let walls = count(&ed.model, "wall");
@@ -407,8 +422,11 @@ fn an_honest_draft_after_hostile_calls_applies_as_one_undo_step() {
     assert_eq!(live_hash(&ed.model), before, "a draft is not the model");
     // the honest draft holds the one honest call and nothing of the hostile ones
     let card = agent_card(&mut s, &mut ed, FUZZ_ACTOR);
-    let ops: Vec<(usize, usize, usize)> =
-        card.ops.iter().map(|o| (o.created, o.changed, o.deleted)).collect();
+    let ops: Vec<(usize, usize, usize)> = card
+        .ops
+        .iter()
+        .map(|o| (o.created, o.changed, o.deleted))
+        .collect();
     assert_eq!(ops, vec![(1, 0, 0)], "the draft after the discard");
     apply_agent_and_check(&mut s, &mut ed, FUZZ_ACTOR);
     assert_eq!(count(&ed.model, "wall"), walls + 1);

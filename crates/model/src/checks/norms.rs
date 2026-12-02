@@ -44,7 +44,10 @@ impl NormRule {
     }
     /// Inline title in `lang`, if the pack gave one.
     pub fn title_in(&self, lang: &str) -> Option<&str> {
-        self.titles.get(lang).map(String::as_str).filter(|s| !s.trim().is_empty())
+        self.titles
+            .get(lang)
+            .map(String::as_str)
+            .filter(|s| !s.trim().is_empty())
     }
     /// `SP 1.13130.2020 p.4.2.5`.
     pub fn citation(&self) -> String {
@@ -123,18 +126,32 @@ pub fn pack_norm_rules(pack: &super::norm_pack::NormPack) -> Vec<NormRule> {
     let mut out = pack.legacy_rules();
     for r in &pack.rules {
         if let PackCheck::Kind(_) = r.check {
-            let doc = pack.source(&r.source).map_or(r.source.clone(), |s| s.title.clone());
+            let doc = pack
+                .source(&r.source)
+                .map_or(r.source.clone(), |s| s.title.clone());
             out.push(NormRule {
                 def: RuleDef {
                     id: r.id.clone(),
                     title: r.text("en").to_string(),
                     source_text: Some(format!("{doc} {}", r.clause)),
                     severity: r.severity,
-                    scope: super::RuleScope { cats: vec![], levels: None, type_name: None, when: None },
+                    scope: super::RuleScope {
+                        cats: vec![],
+                        levels: None,
+                        type_name: None,
+                        when: None,
+                    },
                     // never run: the pack checker evaluates the kind
-                    check: super::RuleCheck::ParamPresent { param: String::new() },
+                    check: super::RuleCheck::ParamPresent {
+                        param: String::new(),
+                    },
                 },
-                titles: r.text.iter().filter(|(k, _)| k.as_str() != "en").map(|(k, v)| (k.clone(), v.clone())).collect(),
+                titles: r
+                    .text
+                    .iter()
+                    .filter(|(k, _)| k.as_str() != "en")
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect(),
                 doc,
                 clause: r.clause.clone(),
                 example: r.example || !r.verified,
@@ -145,7 +162,10 @@ pub fn pack_norm_rules(pack: &super::norm_pack::NormPack) -> Vec<NormRule> {
 }
 
 /// The fixed unit names a finding can carry.
-const UNITS: [&str; 14] = ["m", "m2", "m3", "count", "ratio", "h", "W/m2K", "dB", "kN/m2", "C", "m3/h", "m3/h m2", "min", ""];
+const UNITS: [&str; 14] = [
+    "m", "m2", "m3", "count", "ratio", "h", "W/m2K", "dB", "kN/m2", "C", "m3/h", "m3/h m2", "min",
+    "",
+];
 
 /// Runs `rules` (from [`pack_norm_rules`] of `pack`): engine rules as [`run_norms`] does, the
 /// other kinds through the pack checker for `ctx`; one list in the same order as `run_norms`.
@@ -179,7 +199,11 @@ pub fn run_pack_norms(
             at: None,
             measured: f.measured,
             required: f.required,
-            unit: UNITS.iter().find(|u| **u == f.unit.as_str()).copied().unwrap_or(""),
+            unit: UNITS
+                .iter()
+                .find(|u| **u == f.unit.as_str())
+                .copied()
+                .unwrap_or(""),
             rule_index: i,
             clause: None,
         });
@@ -276,7 +300,11 @@ pub fn findings_json(rules: &[NormRule], findings: &[NormFinding]) -> String {
 
 /// [`findings_json`] that names the project's norm pack; a partial pack says so
 /// (`complete: false` and the keys it lacks), so a clean report is not read as full coverage.
-pub fn findings_json_for(rules: &[NormRule], findings: &[NormFinding], pack: Option<&super::norm_pack::NormPack>) -> String {
+pub fn findings_json_for(
+    rules: &[NormRule],
+    findings: &[NormFinding],
+    pack: Option<&super::norm_pack::NormPack>,
+) -> String {
     let topics: Vec<J> = findings
         .iter()
         .filter_map(|f| {

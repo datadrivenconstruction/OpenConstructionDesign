@@ -157,7 +157,12 @@ impl ViewStyle {
             return;
         };
         for (a, b) in segs {
-            pen.line(vec![[a.0 / k, a.1 / k], [b.0 / k, b.1 / k]], false, weight, HATCH);
+            pen.line(
+                vec![[a.0 / k, a.1 / k], [b.0 / k, b.1 / k]],
+                false,
+                weight,
+                HATCH,
+            );
         }
     }
 
@@ -207,7 +212,16 @@ impl ViewStyle {
                         w = w.min(wt.thin);
                     }
                     if hatch || pat.solid() || !pat.readable(PATTERN_PX_PER_MM) {
-                        marks.push((vp, Mark::Line { pts, closed, weight: w, rgb, layer }));
+                        marks.push((
+                            vp,
+                            Mark::Line {
+                                pts,
+                                closed,
+                                weight: w,
+                                rgb,
+                                layer,
+                            },
+                        ));
                         continue;
                     }
                     let mut path: Vec<(f64, f64)> = pts.iter().map(|q| (q[0], q[1])).collect();
@@ -220,7 +234,13 @@ impl ViewStyle {
                         let pts = piece.iter().map(|q| [q.0, q.1]).collect();
                         marks.push((
                             vp,
-                            Mark::Line { pts, closed: false, weight: w, rgb, layer },
+                            Mark::Line {
+                                pts,
+                                closed: false,
+                                weight: w,
+                                rgb,
+                                layer,
+                            },
                         ));
                     }
                 }
@@ -231,7 +251,15 @@ impl ViewStyle {
                     layer,
                 } if rl.halftone => {
                     let rgb = ink(rgb.or(Some([gray; 3])));
-                    marks.push((vp, Mark::Fill { rings, gray, rgb, layer }));
+                    marks.push((
+                        vp,
+                        Mark::Fill {
+                            rings,
+                            gray,
+                            rgb,
+                            layer,
+                        },
+                    ));
                 }
                 other => marks.push((vp, other)),
             }
@@ -426,16 +454,40 @@ mod tests {
         assert!(st.look.hatches.set(p.clone()));
         let ring = vec![vec![[0.0, 0.0], [50.0, 0.0], [50.0, 50.0], [0.0, 50.0]]];
         let mut out = vec![];
-        st.lib_hatch(&mut Pen { out: &mut out, vp: None }, &ring, "wide", 0.1);
+        st.lib_hatch(
+            &mut Pen {
+                out: &mut out,
+                vp: None,
+            },
+            &ring,
+            "wide",
+            0.1,
+        );
         let wide = out.len();
         assert!((8..=11).contains(&wide), "{wide}");
         p.families[0].spacing = 2.5;
         assert!(st.look.hatches.set(p));
         let mut out = vec![];
-        st.lib_hatch(&mut Pen { out: &mut out, vp: None }, &ring, "wide", 0.1);
+        st.lib_hatch(
+            &mut Pen {
+                out: &mut out,
+                vp: None,
+            },
+            &ring,
+            "wide",
+            0.1,
+        );
         assert!(out.len() > wide);
         let mut none = vec![];
-        st.lib_hatch(&mut Pen { out: &mut none, vp: None }, &ring, "missing", 0.1);
+        st.lib_hatch(
+            &mut Pen {
+                out: &mut none,
+                vp: None,
+            },
+            &ring,
+            "missing",
+            0.1,
+        );
         assert!(none.is_empty());
     }
 

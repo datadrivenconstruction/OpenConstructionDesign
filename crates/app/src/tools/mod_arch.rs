@@ -15,6 +15,9 @@ mod column;
 pub mod component;
 #[path = "core_items.rs"]
 mod core_items;
+#[cfg(test)]
+#[path = "creation_fuzz.rs"]
+mod creation_fuzz;
 #[path = "demo.rs"]
 mod demo;
 #[path = "drawing_loop.rs"]
@@ -63,9 +66,6 @@ mod tests;
 #[path = "tests_b2.rs"]
 mod tests_b2;
 #[cfg(test)]
-#[path = "creation_fuzz.rs"]
-mod creation_fuzz;
-#[cfg(test)]
 #[path = "tests_f2.rs"]
 mod tests_f2;
 #[cfg(test)]
@@ -79,16 +79,20 @@ mod ui;
 #[path = "zone.rs"]
 mod zone;
 
+pub(crate) use beam::{pick_rec as beam_pick_rec, tool_z as beam_tool_z};
+pub(crate) use column::catalog_names as beam_catalog_names;
 pub use core_items::{core_rows, footprints as core_footprints, CoreEdit};
 pub(crate) use core_items::{zone_anchor, MARK as ZONE_MARK};
 pub use demo::demo;
-pub(crate) use beam::{pick_rec as beam_pick_rec, tool_z as beam_tool_z};
-pub(crate) use column::catalog_names as beam_catalog_names;
 pub(crate) use grid::{is_horizontal, pick_names as grid_pick_names, pick_rec as grid_pick_rec};
-pub(crate) use mep::size_label as mep_size_label;
-pub(crate) use mep_color::{missing_label as mep_missing_label, swatch_color as mep_swatch_color, system_dropdown_w as mep_system_dropdown_w, system_items as mep_system_items, Mark as MepMark, SysRow as MepSysRow};
 pub use layer::Layer;
 pub use level::{overlay as level_overlay, place as level_place};
+pub(crate) use mep::size_label as mep_size_label;
+pub(crate) use mep_color::{
+    missing_label as mep_missing_label, swatch_color as mep_swatch_color,
+    system_dropdown_w as mep_system_dropdown_w, system_items as mep_system_items, Mark as MepMark,
+    SysRow as MepSysRow,
+};
 pub use ui::{options_3d, paint, paint_layer, BAR_H};
 
 use crate::editor::Editor;
@@ -285,12 +289,7 @@ impl Kind {
     fn steps_back(self) -> bool {
         matches!(
             self,
-            Kind::Floor
-                | Kind::StructSlab
-                | Kind::Ramp
-                | Kind::RoomSep
-                | Kind::Zone
-                | Kind::Stair
+            Kind::Floor | Kind::StructSlab | Kind::Ramp | Kind::RoomSep | Kind::Zone | Kind::Stair
         )
     }
 
@@ -705,7 +704,9 @@ pub fn arm(ed: &mut Editor, kind: Kind, lang: Lang) {
     let a = Active::new(kind, ed, lang);
     crate::interact::sessions::model_tool::begin(ed, a);
     ed.tool.profile = match kind {
-        Kind::StructColumn => crate::elem::by_table("col").map_or(crate::snap::SnapProfile::ALL, |f| f.snap),
+        Kind::StructColumn => {
+            crate::elem::by_table("col").map_or(crate::snap::SnapProfile::ALL, |f| f.snap)
+        }
         _ => crate::snap::SnapProfile::ALL,
     };
     ed.status = None;
@@ -797,7 +798,9 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
         Event::Press(_) | Event::Release(_) => {}
         Event::Char(' ') => space(a),
         Event::Char(c) => {
-            if (c.is_ascii_digit() || ".,-+<@=*/()m".contains(c)) && ed.wall_draft().input.len() < 64 {
+            if (c.is_ascii_digit() || ".,-+<@=*/()m".contains(c))
+                && ed.wall_draft().input.len() < 64
+            {
                 ed.wall_draft_mut().input.push(c);
             }
         }
@@ -859,7 +862,8 @@ fn datum_lines(ed: &Editor) -> Vec<(V2, V2, SnapKind)> {
 fn track(ed: &mut Editor, a: &mut Active, p: V2) {
     ed.tool.layer.sync(&ed.model, ed.level, ed.revision);
     let z = ed.tool.snap_state.z;
-    ed.tool.track_chain(p, crate::wall_tool::Chain::of(&a.pts, z, false));
+    ed.tool
+        .track_chain(p, crate::wall_tool::Chain::of(&a.pts, z, false));
     let extra = snap::datum_candidates(&datum_lines(ed), p, ed.tool.radius);
     snap::merge(&mut ed.tool.snaps, extra, p);
     ed.tool.snap_idx = 0;
@@ -884,7 +888,9 @@ fn refresh(ed: &Editor, a: &mut Active) {
         (Kind::Floor | Kind::StructSlab, true, true) => {
             floor::region_at(ed, a.cur).map_or(vec![], |r| r.outer)
         }
-        (Kind::Roof, true, true) if !a.opts.walls => roof::footprint_at(ed, a.cur).unwrap_or_default(),
+        (Kind::Roof, true, true) if !a.opts.walls => {
+            roof::footprint_at(ed, a.cur).unwrap_or_default()
+        }
         _ if a.opts.walls && a.kind == Kind::Roof => roof::walls_ring(ed, a).unwrap_or_default(),
         _ if a.opts.walls => floor::walls_ring(ed, a).unwrap_or_default(),
         _ => vec![],
@@ -898,7 +904,9 @@ fn refresh(ed: &Editor, a: &mut Active) {
     a.invalid = match a.kind {
         Kind::Stair if a.above.is_none() => Some(crate::refusals::level_none_above()),
         Kind::Component if a.types.is_empty() => Some(crate::refusals::component_no_library()),
-        Kind::Ramp if a.opts.to_top && a.above.is_none() => Some(crate::refusals::level_none_above()),
+        Kind::Ramp if a.opts.to_top && a.above.is_none() => {
+            Some(crate::refusals::level_none_above())
+        }
         _ => None,
     };
 }
@@ -935,7 +943,9 @@ fn enter(ed: &mut Editor, a: &mut Active) {
                 // the parser's reason when there is one: a refused comma says what to type
                 let (s, u, mark) = (&ed.wall_draft().input, ed.tool.units, ed.tool.mark);
                 let ru = mark == crate::units::DecimalMark::Comma;
-                let why = parse_typed(s, u, mark).err().map(|e| crate::units::typed_error_text(&e, s, ru));
+                let why = parse_typed(s, u, mark)
+                    .err()
+                    .map(|e| crate::units::typed_error_text(&e, s, ru));
                 let head = a.t("tool.err.input");
                 ed.status = Some(match why {
                     Some(w) => format!("{head}: {w}"),
@@ -1066,7 +1076,11 @@ fn click(ed: &mut Editor, a: &mut Active, q: V2) {
             let close = a.kind.shape() == Shape::Loop
                 && a.pts.len() >= 3
                 && (q - a.pts[0]).len()
-                    <= crate::snap_refine::closing_radius(a.pts[0], a.pts[1..].iter().copied(), ed.tool.radius.max(1e-3));
+                    <= crate::snap_refine::closing_radius(
+                        a.pts[0],
+                        a.pts[1..].iter().copied(),
+                        ed.tool.radius.max(1e-3),
+                    );
             if close {
                 return finish(ed, a);
             }

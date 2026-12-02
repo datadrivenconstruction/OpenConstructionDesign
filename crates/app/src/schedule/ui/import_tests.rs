@@ -39,7 +39,10 @@ fn finish_read(v: &mut View, ed: &Editor) -> Option<(String, bool)> {
             return v.import_read(ed, &path, U);
         }
         assert!(v.is_reading(), "the read ended without a result");
-        assert!(t.elapsed() < Duration::from_secs(30), "the read never finished");
+        assert!(
+            t.elapsed() < Duration::from_secs(30),
+            "the read never finished"
+        );
         std::thread::sleep(Duration::from_millis(5));
     }
 }
@@ -51,9 +54,15 @@ fn resave_height(p: &Path, tb: &Table, mm: f64) {
     let (_, mut grid) = ddc_io::xlsx::read_sheet_cells(p, Some(&sheet)).unwrap();
     let k = tb.cols.iter().position(|c| c.key == "h").unwrap();
     let h = super::super::header(&tb.cols[k], U);
-    let jh = grid[0].iter().position(|c| matches!(c, SheetCell::Text(t) if *t == h)).unwrap();
+    let jh = grid[0]
+        .iter()
+        .position(|c| matches!(c, SheetCell::Text(t) if *t == h))
+        .unwrap();
     let id = SheetCell::Num(tb.rows[0].id as f64);
-    let r = grid.iter().position(|row| row.first() == Some(&id)).unwrap();
+    let r = grid
+        .iter()
+        .position(|row| row.first() == Some(&id))
+        .unwrap();
     grid[r][jh] = SheetCell::Num(mm);
     let text = |c: &SheetCell| match c {
         SheetCell::Num(x) => TableCell::Num(*x),
@@ -67,11 +76,14 @@ fn resave_height(p: &Path, tb: &Table, mm: f64) {
             _ => String::new(),
         })
         .collect();
-    let rows: Vec<Vec<TableCell>> =
-        grid[1..].iter().map(|r| r.iter().map(text).collect()).collect();
+    let rows: Vec<Vec<TableCell>> = grid[1..]
+        .iter()
+        .map(|r| r.iter().map(text).collect())
+        .collect();
     ddc_io::xlsx::export_table(p, &sheet, &headers, &[], &rows, None).unwrap();
     let f = std::fs::OpenOptions::new().write(true).open(p).unwrap();
-    f.set_modified(SystemTime::now() + Duration::from_secs(5)).unwrap();
+    f.set_modified(SystemTime::now() + Duration::from_secs(5))
+        .unwrap();
 }
 
 fn first_height(ed: &Editor) -> Val {
@@ -84,7 +96,10 @@ fn first_height(ed: &Editor) -> Val {
 fn import_reads_off_the_ui_thread_then_previews() {
     let (ed, mut v, p) = setup("bg");
     assert!(v.import_read(&ed, &p, U).is_none());
-    assert!(v.is_reading() && v.import.is_none(), "the pick only starts the read");
+    assert!(
+        v.is_reading() && v.import.is_none(),
+        "the pick only starts the read"
+    );
     assert!(finish_read(&mut v, &ed).is_none());
     let pend = v.import.as_ref().expect("preview open");
     assert_eq!(pend.plan.changed(), 0);
@@ -120,7 +135,15 @@ fn book_without_the_schedule_sheet_opens_no_preview() {
     assert!(v.import_read(&ed, &other, U).is_none());
     let (msg, warn) = finish_read(&mut v, &ed).expect("a status");
     assert!(warn && v.import.is_none(), "{msg}");
-    let sheet: String = v.table.as_ref().unwrap().cat.title().chars().take(31).collect();
+    let sheet: String = v
+        .table
+        .as_ref()
+        .unwrap()
+        .cat
+        .title()
+        .chars()
+        .take(31)
+        .collect();
     assert!(msg.contains(&sheet), "{msg}");
     let _ = std::fs::remove_file(&p);
     let _ = std::fs::remove_file(&other);
@@ -139,11 +162,18 @@ fn schedule_import_apply_after_book_resaved_rereads() {
     let (msg, warn) = v.import_apply(&mut ed, U);
     assert!(warn, "{msg}");
     assert_eq!(msg, crate::tr("sched_import.resaved_reading", &[]));
-    assert_eq!((ed.revision, first_height(&ed)), (rev, h0), "nothing stale is applied");
+    assert_eq!(
+        (ed.revision, first_height(&ed)),
+        (rev, h0),
+        "nothing stale is applied"
+    );
     assert!(v.is_reading() && v.import.is_none());
     assert!(finish_read(&mut v, &ed).is_none());
     let pend = v.import.as_ref().expect("the refreshed preview");
-    assert_eq!(pend.note.as_deref(), Some(crate::tr("sched_import.resaved", &[]).as_str()));
+    assert_eq!(
+        pend.note.as_deref(),
+        Some(crate::tr("sched_import.resaved", &[]).as_str())
+    );
     assert_eq!(pend.plan.changed(), 1, "{:?}", pend.plan.refusals);
     let (msg, _) = v.import_apply(&mut ed, U);
     match first_height(&ed) {
@@ -158,7 +188,10 @@ fn preview_list_rows_for_a_three_cell_plan() {
     use ddc_ui::diff_kind::DiffKind;
     let mut pl = crate::schedule::xlsx_in::Plan::default();
     pl.sheet = "Walls".into();
-    for (i, (b, a)) in [("3000", "3500"), ("", "x"), ("1", "2")].into_iter().enumerate() {
+    for (i, (b, a)) in [("3000", "3500"), ("", "x"), ("1", "2")]
+        .into_iter()
+        .enumerate()
+    {
         pl.changes.push(crate::schedule::xlsx_in::CellChange {
             row: i as u32 + 2,
             col: 3,
@@ -179,8 +212,15 @@ fn preview_list_rows_for_a_three_cell_plan() {
     assert_eq!(rows.len(), 4);
     assert!(rows[..3].iter().all(|(k, _)| *k == Some(DiffKind::Changed)));
     assert_eq!(rows[3].0, Some(DiffKind::Refused));
-    assert!(rows[0].1.contains("Walls!C2") && rows[0].1.contains("3500"), "{}", rows[0].1);
-    assert!(rows[1].1.contains(&crate::tr("sched_import.blank", &[])), "an empty before is named");
+    assert!(
+        rows[0].1.contains("Walls!C2") && rows[0].1.contains("3500"),
+        "{}",
+        rows[0].1
+    );
+    assert!(
+        rows[1].1.contains(&crate::tr("sched_import.blank", &[])),
+        "an empty before is named"
+    );
     assert!(rows[3].1.contains("Walls!B9"), "{}", rows[3].1);
 }
 
@@ -200,5 +240,8 @@ fn preview_list_is_capped_with_the_rest_counted() {
         .collect();
     let rows = import::list_rows(&pl);
     assert_eq!(rows.len(), import::LIST_CAP + 1);
-    assert_eq!(rows.last().unwrap(), &(None, crate::tr("sched_import.more", &[("n", "7")])));
+    assert_eq!(
+        rows.last().unwrap(),
+        &(None, crate::tr("sched_import.more", &[("n", "7")]))
+    );
 }

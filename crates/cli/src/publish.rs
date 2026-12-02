@@ -40,12 +40,24 @@ pub fn run(a: &Args, json_out: bool, quiet: bool) -> (String, i32) {
     match &r {
         Ok(rep) => {
             for n in &rep.notes {
-                s += &format!("note: {} {}\n", n["step"].as_str().unwrap_or_default(), n["what"].as_str().unwrap_or_default());
+                s += &format!(
+                    "note: {} {}\n",
+                    n["step"].as_str().unwrap_or_default(),
+                    n["what"].as_str().unwrap_or_default()
+                );
             }
             if rep.keys_saved {
-                s += &format!("keys: new element keys were saved into {}\n", a.file.display());
+                s += &format!(
+                    "keys: new element keys were saved into {}\n",
+                    a.file.display()
+                );
             }
-            s += &format!("ok: {} ({} bytes, revision {})\n", rep.out.display(), rep.bytes, rep.revision_id);
+            s += &format!(
+                "ok: {} ({} bytes, revision {})\n",
+                rep.out.display(),
+                rep.bytes,
+                rep.revision_id
+            );
         }
         Err(e) => {
             s += &format!("error: {}\n", e.msg);
@@ -53,7 +65,9 @@ pub fn run(a: &Args, json_out: bool, quiet: bool) -> (String, i32) {
                 for x in d.iter().take(20) {
                     // a check finding is an object: severity, rule, text
                     let f = |k: &str| x[k].as_str().unwrap_or_default().to_string();
-                    let line = x.as_str().map(String::from).unwrap_or_else(|| format!("{} {}: {}", f("severity"), f("rule"), f("text")));
+                    let line = x.as_str().map(String::from).unwrap_or_else(|| {
+                        format!("{} {}: {}", f("severity"), f("rule"), f("text"))
+                    });
                     s += &format!("  {line}\n");
                 }
             }
@@ -65,15 +79,31 @@ pub fn run(a: &Args, json_out: bool, quiet: bool) -> (String, i32) {
 fn execute(a: &Args, quiet: bool) -> Result<Report, ddc_app::link::publish::PubError> {
     use ddc_app::link::publish::PubError;
     if let Err(e) = crate::export::check_out(&a.out, &[&a.file]) {
-        return Err(PubError { kind: "output", msg: e, details: None });
+        return Err(PubError {
+            kind: "output",
+            msg: e,
+            details: None,
+        });
     }
-    if let Some(p) = a.parent.as_ref().filter(|p| crate::export::check_out(&a.out, &[p.as_path()]).is_err()) {
-        return Err(PubError { kind: "parent", msg: format!("the parent {} is the output file", p.display()), details: None });
+    if let Some(p) = a
+        .parent
+        .as_ref()
+        .filter(|p| crate::export::check_out(&a.out, &[p.as_path()]).is_err())
+    {
+        return Err(PubError {
+            kind: "parent",
+            msg: format!("the parent {} is the output file", p.display()),
+            details: None,
+        });
     }
     // a build that panics is an error of the run, not a crash
     match crate::guarded(|| Ok(publish(a, &mut |s| progress(quiet, s)))) {
         Ok(r) => r,
-        Err(e) => Err(PubError { kind: "internal", msg: e, details: None }),
+        Err(e) => Err(PubError {
+            kind: "internal",
+            msg: e,
+            details: None,
+        }),
     }
 }
 

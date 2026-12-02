@@ -108,7 +108,10 @@ mod tests {
         let fibre = "\u{441}\u{442}\u{430}\u{43b}\u{435}\u{444}\u{438}\u{431}\u{440}\u{43e}\
                      \u{431}\u{435}\u{442}\u{43e}\u{43d}";
         assert_eq!(mech_defaults(fibre).unwrap().class, "concrete");
-        assert_eq!(mech_defaults("Aerated concrete").unwrap().class, "concrete_aerated");
+        assert_eq!(
+            mech_defaults("Aerated concrete").unwrap().class,
+            "concrete_aerated"
+        );
         assert_eq!(mech_defaults("Glulam GL24h").unwrap().class, "timber");
         assert_eq!(mech_defaults("Brick").unwrap().class, "masonry");
         assert!(mech_defaults("Paint").is_none());
@@ -116,7 +119,15 @@ mod tests {
 
     #[test]
     fn values_are_physical_and_in_pascal() {
-        for n in ["concrete", "steel", "aluminium", "timber", "masonry", "glass", "aerated"] {
+        for n in [
+            "concrete",
+            "steel",
+            "aluminium",
+            "timber",
+            "masonry",
+            "glass",
+            "aerated",
+        ] {
             let d = mech_defaults(n).unwrap();
             assert!(d.e > 1e9 && d.e < 1e12, "{n}");
             assert!(d.g > 0.0 && d.g < d.e && d.nu > 0.0 && d.nu < 0.5, "{n}");

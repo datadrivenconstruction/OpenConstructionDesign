@@ -115,7 +115,12 @@ fn field_of(head: &str, v: &Vocab) -> Option<ReqField> {
     ReqField::ALL
         .into_iter()
         .find(|f| f.key() == h)
-        .or_else(|| v.headers.iter().find(|(_, c)| norm(c) == h).map(|(f, _)| *f))
+        .or_else(|| {
+            v.headers
+                .iter()
+                .find(|(_, c)| norm(c) == h)
+                .map(|(f, _)| *f)
+        })
 }
 
 /// Cell text as a person typed it: whole numbers without `.0`, a ticked box as yes or no.
@@ -252,15 +257,28 @@ fn read_rows(
             };
         }
         let blank = bad.is_none()
-            && [&t.cat, &t.level, &t.type_name, &t.phase, &t.param, &t.kind, &t.value, &t.unit]
-                .iter()
-                .all(|s| s.trim().is_empty());
+            && [
+                &t.cat,
+                &t.level,
+                &t.type_name,
+                &t.phase,
+                &t.param,
+                &t.kind,
+                &t.value,
+                &t.unit,
+            ]
+            .iter()
+            .all(|s| s.trim().is_empty());
         if blank {
             continue;
         }
         if out.rows.len() + out.errors.len() >= MAX_ROWS {
-            out.errors
-                .push(at(r, ReqField::Category, "req.err.too_many", MAX_ROWS.to_string()));
+            out.errors.push(at(
+                r,
+                ReqField::Category,
+                "req.err.too_many",
+                MAX_ROWS.to_string(),
+            ));
             break;
         }
         if let Some(e) = bad {
@@ -385,7 +403,8 @@ pub fn write_table<C: ToCell>(
             .chain([h.chars().count()])
             .max()
             .unwrap_or(8);
-        ws.set_column_width(c, (longest as f64 + 3.0).clamp(10.0, 48.0)).map_err(err)?;
+        ws.set_column_width(c, (longest as f64 + 3.0).clamp(10.0, 48.0))
+            .map_err(err)?;
     }
     for (i, row) in rows.iter().enumerate() {
         for (j, s) in row.iter().enumerate() {
@@ -449,7 +468,8 @@ fn offer(ws: &mut Worksheet, col: u16, items: &[String]) -> Result<(), String> {
         .allow_list_strings(items)
         .map_err(err)?
         .show_error_message(false);
-    ws.add_data_validation(1, col, TEMPLATE_ROWS, col, &dv).map_err(err)?;
+    ws.add_data_validation(1, col, TEMPLATE_ROWS, col, &dv)
+        .map_err(err)?;
     Ok(())
 }
 
@@ -481,14 +501,18 @@ pub fn write_template(path: &Path, t: &TemplateText) -> Result<(), String> {
         let r = i as u32;
         match line.split_once('\t') {
             Some((term, text)) => {
-                ws.write_string_with_format(r, 0, term, &bold).map_err(err)?;
-                ws.write_string_with_format(r, 1, text, &wrap).map_err(err)?;
+                ws.write_string_with_format(r, 0, term, &bold)
+                    .map_err(err)?;
+                ws.write_string_with_format(r, 1, text, &wrap)
+                    .map_err(err)?;
             }
             None if i == 0 => {
-                ws.write_string_with_format(r, 0, line, &bold).map_err(err)?;
+                ws.write_string_with_format(r, 0, line, &bold)
+                    .map_err(err)?;
             }
             None => {
-                ws.write_string_with_format(r, 0, line, &wrap).map_err(err)?;
+                ws.write_string_with_format(r, 0, line, &wrap)
+                    .map_err(err)?;
             }
         }
     }
@@ -518,7 +542,10 @@ pub fn sheet_name(want: &str, taken: &[String]) -> String {
         .map(|c| if "[]:*?/\\".contains(c) { ' ' } else { c })
         .collect();
     let clean = clean.trim().trim_matches('\'').trim();
-    let base: String = if clean.is_empty() { "Sheet" } else { clean }.chars().take(31).collect();
+    let base: String = if clean.is_empty() { "Sheet" } else { clean }
+        .chars()
+        .take(31)
+        .collect();
     let free = |n: &str| !taken.iter().any(|t| t.to_lowercase() == n.to_lowercase());
     if free(&base) {
         return base;
@@ -541,7 +568,9 @@ pub fn write_report(path: &Path, sheets: &[ReportSheet]) -> Result<(), String> {
     }
     let mut wb = Workbook::new();
     let head = head_format();
-    let note = Format::new().set_italic().set_font_color(Color::RGB(0x555555));
+    let note = Format::new()
+        .set_italic()
+        .set_font_color(Color::RGB(0x555555));
     let mut taken: Vec<String> = vec![];
     for s in sheets {
         let name = sheet_name(&s.name, &taken);
@@ -554,7 +583,8 @@ pub fn write_report(path: &Path, sheets: &[ReportSheet]) -> Result<(), String> {
             top = 2;
         }
         for (j, h) in s.headers.iter().enumerate() {
-            ws.write_string_with_format(top, j as u16, h, &head).map_err(err)?;
+            ws.write_string_with_format(top, j as u16, h, &head)
+                .map_err(err)?;
             let longest = s
                 .rows
                 .iter()

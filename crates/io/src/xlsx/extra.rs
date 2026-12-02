@@ -22,7 +22,10 @@ pub const PHASE_CREATED: &str = "phase_created";
 pub const PHASE_DEMOLISHED: &str = "phase_demolished";
 /// Headers of workbooks from earlier exports and manual edits: also recognised on read.
 const PHASE_CREATED_ALT: [&str; 2] = ["\u{421}\u{442}\u{430}\u{434}\u{438}\u{44f} \u{432}\u{43e}\u{437}\u{432}\u{435}\u{434}\u{435}\u{43d}\u{438}\u{44f}", "Phase created"];
-const PHASE_DEMOLISHED_ALT: [&str; 2] = ["\u{421}\u{442}\u{430}\u{434}\u{438}\u{44f} \u{441}\u{43d}\u{43e}\u{441}\u{430}", "Phase demolished"];
+const PHASE_DEMOLISHED_ALT: [&str; 2] = [
+    "\u{421}\u{442}\u{430}\u{434}\u{438}\u{44f} \u{441}\u{43d}\u{43e}\u{441}\u{430}",
+    "Phase demolished",
+];
 
 fn is_created_head(n: &str) -> bool {
     n == units::norm(PHASE_CREATED) || PHASE_CREATED_ALT.iter().any(|h| units::norm(h) == n)
@@ -120,9 +123,30 @@ pub(crate) const SHEET_CATS: [SheetCat; 12] = [
 
 /// All format sheets: user columns on them, except on category sheets, are not carried over.
 const OWN: [&str; 24] = [
-    LEVELS, TYPES, LAYERS, SLAB_LAYERS, MATERIALS, WALLS, OPENINGS, QUANTITIES, ROOMS, SLABS, CURTAINS,
-    SUMMARY, INFO, BASELINE, KEYS, LISTS, COLUMNS, BEAMS, ROOFS, SOLIDS, MESHES, CEILINGS,
-    SLAB_TYPES, MEMBER_TYPES,
+    LEVELS,
+    TYPES,
+    LAYERS,
+    SLAB_LAYERS,
+    MATERIALS,
+    WALLS,
+    OPENINGS,
+    QUANTITIES,
+    ROOMS,
+    SLABS,
+    CURTAINS,
+    SUMMARY,
+    INFO,
+    BASELINE,
+    KEYS,
+    LISTS,
+    COLUMNS,
+    BEAMS,
+    ROOFS,
+    SOLIDS,
+    MESHES,
+    CEILINGS,
+    SLAB_TYPES,
+    MEMBER_TYPES,
 ];
 
 pub(crate) fn sheet_cat(name: &str) -> Option<&'static SheetCat> {
@@ -255,7 +279,11 @@ pub(crate) fn iso_date(serial: f64) -> String {
 fn lossless_number(s: &str) -> Option<f64> {
     let t = s.trim();
     let body = t.strip_prefix('-').unwrap_or(t);
-    if body.is_empty() || !body.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',') {
+    if body.is_empty()
+        || !body
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == '.' || c == ',')
+    {
         return None;
     }
     if hard_text(t) {
@@ -299,7 +327,9 @@ fn hard_text(s: &str) -> bool {
     if body.len() > 1 && body[0] == b'0' && body[1].is_ascii_digit() {
         return true;
     }
-    let parts: Vec<&str> = t.split(|c: char| matches!(c, '.' | '/' | '-' | ':')).collect();
+    let parts: Vec<&str> = t
+        .split(|c: char| matches!(c, '.' | '/' | '-' | ':'))
+        .collect();
     let digits = |p: &&str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());
     if parts.len() < 2 || !parts.iter().all(digits) {
         return false;
@@ -319,7 +349,10 @@ fn ambiguous(d: &Data) -> bool {
     let Data::String(s) = d else {
         return false;
     };
-    matches!(units::len_value(s, 1.0), Err(units::NumErr::Ambiguous { .. }))
+    matches!(
+        units::len_value(s, 1.0),
+        Err(units::NumErr::Ambiguous { .. })
+    )
 }
 
 fn num_of(d: &Data) -> Option<f64> {
@@ -393,7 +426,11 @@ fn param_unit(d: &ParamDef) -> Option<String> {
 /// Header written to the book; only the unit follows the book's units, never the name.
 fn param_shown(d: &ParamDef, tagged: bool, u: Units) -> String {
     let n = d.spec.name.trim();
-    let head = if tagged { param_head::tagged_name(n, d.id) } else { n.to_string() };
+    let head = if tagged {
+        param_head::tagged_name(n, d.id)
+    } else {
+        n.to_string()
+    };
     param_unit(d).map_or_else(|| head.clone(), |x| format!("{head} {}", u.header(&x)))
 }
 
@@ -487,7 +524,9 @@ thread_local! {
 
 /// Header row of `sheet` in the export running on this thread and the rows above it to write.
 pub(crate) fn titles_of(sheet: &str) -> Titles {
-    TITLES.with(|t| t.borrow().get(sheet).cloned()).unwrap_or_default()
+    TITLES
+        .with(|t| t.borrow().get(sheet).cloned())
+        .unwrap_or_default()
 }
 
 /// Writes the rows above the header (unlocked: they are the user's) and returns the header row.
@@ -525,7 +564,9 @@ pub fn dropped_sheets(path: &Path) -> Vec<String> {
 }
 
 /// Error constants a formula may hold; other error kinds of the reader stay text.
-const ERRORS: [&str; 7] = ["#N/A", "#DIV/0!", "#NAME?", "#NULL!", "#NUM!", "#REF!", "#VALUE!"];
+const ERRORS: [&str; 7] = [
+    "#N/A", "#DIV/0!", "#NAME?", "#NULL!", "#NUM!", "#REF!", "#VALUE!",
+];
 
 pub(crate) fn error_const(t: &str) -> Option<&'static str> {
     let t = t.trim().trim_start_matches('=').trim();
@@ -586,7 +627,9 @@ pub(crate) fn iso_serial(s: &str) -> Option<f64> {
     let day = match date {
         Some(d) => {
             let p: Vec<&str> = d.split('-').collect();
-            let [y, m, dd] = p.as_slice() else { return None };
+            let [y, m, dd] = p.as_slice() else {
+                return None;
+            };
             let (y, m, dd): (i64, i64, i64) = (y.parse().ok()?, m.parse().ok()?, dd.parse().ok()?);
             if !(1..=12).contains(&m) || !(1..=31).contains(&dd) {
                 return None;
@@ -673,8 +716,9 @@ pub(crate) fn formula(text: &str, res: &Option<String>) -> Formula {
 /// Text of a cached formula result that the writer stores back as the same value and type;
 /// None when it would not (a text that reads as a number, bool or error), or there is none.
 fn cached_result(d: Option<&Data>) -> Option<String> {
-    const WRITER_ERRORS: [&str; 7] =
-        ["#DIV/0!", "#N/A", "#NAME?", "#NULL!", "#NUM!", "#REF!", "#VALUE!"];
+    const WRITER_ERRORS: [&str; 7] = [
+        "#DIV/0!", "#N/A", "#NAME?", "#NULL!", "#NUM!", "#REF!", "#VALUE!",
+    ];
     match d? {
         Data::Float(x) if x.is_finite() => Some(x.to_string()),
         Data::Int(i) => Some(i.to_string()),
@@ -767,7 +811,12 @@ impl Kept {
                         .collect(),
                 )
             } else if is_keyed(&name) {
-                Some(cols_of(&name).iter().map(|c| units::norm(c.header)).collect())
+                Some(
+                    cols_of(&name)
+                        .iter()
+                        .map(|c| units::norm(c.header))
+                        .collect(),
+                )
             } else {
                 fam_heads
             };
@@ -829,8 +878,10 @@ impl Kept {
                     if !copy && !h.is_empty() && known.contains(&n) {
                         continue;
                     }
-                    let with: Vec<i64> =
-                        (r0 + 1..=end.0).filter(|r| filled(*r, *c)).filter_map(&key_at).collect();
+                    let with: Vec<i64> = (r0 + 1..=end.0)
+                        .filter(|r| filled(*r, *c))
+                        .filter_map(&key_at)
+                        .collect();
                     if !with.is_empty() {
                         // the new book writes a field once: a copy is counted apart, so the loss
                         // check names it instead of matching it with the column it repeats
@@ -923,7 +974,10 @@ impl Kept {
             (0..ids.len()).collect()
         };
         // the old book's row each row takes its cells from (layer rows may have moved)
-        let olds: Vec<Option<i64>> = ids.iter().map(|id| super::layer_match::old_key(sheet, *id)).collect();
+        let olds: Vec<Option<i64>> = ids
+            .iter()
+            .map(|id| super::layer_match::old_key(sheet, *id))
+            .collect();
         for kc in self.sheets.get(sheet).into_iter().flatten() {
             if !taken.insert(units::norm(&kc.header)) {
                 continue;
@@ -957,7 +1011,10 @@ impl Kept {
             .map(|c| units::norm(c.header))
             .collect();
         let out = self.user_cols(sheet, ids, &mut taken);
-        let live: HashSet<i64> = ids.iter().filter_map(|id| super::layer_match::old_key(sheet, *id)).collect();
+        let live: HashSet<i64> = ids
+            .iter()
+            .filter_map(|id| super::layer_match::old_key(sheet, *id))
+            .collect();
         let mut gone: Vec<i64> = vec![];
         let mut filled = 0;
         for kc in self.sheets.get(sheet).into_iter().flatten() {
@@ -980,7 +1037,8 @@ impl Kept {
             } else {
                 format!("id {k}")
             };
-            let note = format!("{sheet}: {what} no longer exists, its own columns' cells were dropped");
+            let note =
+                format!("{sheet}: {what} no longer exists, its own columns' cells were dropped");
             LOST.with(|l| l.borrow_mut().notes.push(note));
         }
         LOST.with(|l| l.borrow_mut().cells += filled);
@@ -989,7 +1047,9 @@ impl Kept {
 
     /// The old book has user cells on `sheet`.
     pub(crate) fn has_cols(&self, sheet: &str) -> bool {
-        self.sheets.get(sheet).is_some_and(|c| c.iter().any(|k| !k.cells.is_empty()))
+        self.sheets
+            .get(sheet)
+            .is_some_and(|c| c.iter().any(|k| !k.cells.is_empty()))
     }
 
     /// Hands the rows above each header to the sheet writers of this export (`titles_of`).
@@ -1105,7 +1165,9 @@ pub(crate) fn param_cols(
     // headers the sheet reads as something else, though no kept column may go by them
     let mut reserved: HashSet<String> = HashSet::new();
     if super::book::active() {
-        let shown = cols_of(sheet).iter().map(|c| super::book::header(c.key, c.header, u));
+        let shown = cols_of(sheet)
+            .iter()
+            .map(|c| super::book::header(c.key, c.header, u));
         reserved.extend(shown.map(|h| units::norm(&h)));
     }
     if phases {
@@ -1168,7 +1230,7 @@ pub(crate) fn param_cols(
                     header: h.to_string(),
                     edit: true,
                     cells,
-                    });
+                });
             }
         }
     }
@@ -1237,7 +1299,9 @@ fn cell_val(d: &Data, t: ParamType, k: f64) -> Result<Option<PVal>, String> {
     Ok(Some(match t {
         ParamType::Text => match d {
             // a number typed into a text cell reads `102`, never `102.0` or float noise
-            Data::Float(_) | Data::Int(_) => PVal::Text(num.map_or(s.clone(), units::num_cell_text)),
+            Data::Float(_) | Data::Int(_) => {
+                PVal::Text(num.map_or(s.clone(), units::num_cell_text))
+            }
             _ => PVal::Text(s.clone()),
         },
         ParamType::Length => match num {
@@ -1246,7 +1310,11 @@ fn cell_val(d: &Data, t: ParamType, k: f64) -> Result<Option<PVal>, String> {
                 Ok(v) if v.is_finite() => PVal::Num(v),
                 r => {
                     let t = format!("not a number or length: '{s}' (e.g. 3.5, 3500 mm, 10'-6\")");
-                    return Err(units::num_reason(r.err().unwrap_or(units::NumErr::Invalid), &s, t));
+                    return Err(units::num_reason(
+                        r.err().unwrap_or(units::NumErr::Invalid),
+                        &s,
+                        t,
+                    ));
                 }
             },
         },
@@ -1273,11 +1341,24 @@ fn cell_val(d: &Data, t: ParamType, k: f64) -> Result<Option<PVal>, String> {
 /// A phase cell of the book against the export: `true` if the book value is an edit to apply.
 /// A cell still holding the exported name leaves the model alone; both sides changed is a
 /// conflict, kept as the model value unless the user takes the book's.
-fn phase_take(rep: &mut Report, v: &SheetView<'_>, (r, j, id): (u32, usize, i64), cur: &str, book: &str) -> bool {
+fn phase_take(
+    rep: &mut Report,
+    v: &SheetView<'_>,
+    (r, j, id): (u32, usize, i64),
+    cur: &str,
+    book: &str,
+) -> bool {
     let key = super::baseline::extra_key(&v.head[j]);
-    let bv = |t: &str| if t.is_empty() { BVal::Blank } else { BVal::S(t.into()) };
+    let bv = |t: &str| {
+        if t.is_empty() {
+            BVal::Blank
+        } else {
+            BVal::S(t.into())
+        }
+    };
     let took = |rep: &mut Report| {
-        rep.applied_cells.extend(AppliedCell::new(v.name, Some(id), &key, bv(book)));
+        rep.applied_cells
+            .extend(AppliedCell::new(v.name, Some(id), &key, bv(book)));
         true
     };
     let live = |b: &BVal| match b {
@@ -1285,7 +1366,13 @@ fn phase_take(rep: &mut Report, v: &SheetView<'_>, (r, j, id): (u32, usize, i64)
         BVal::Blank => cur.is_empty(),
         _ => false,
     };
-    let base = match super::baseline::base_now(v.base.and_then(|b| b.get(v.name, id, &key)), v.name, Some(id), &key, live) {
+    let base = match super::baseline::base_now(
+        v.base.and_then(|b| b.get(v.name, id, &key)),
+        v.name,
+        Some(id),
+        &key,
+        live,
+    ) {
         Some(BVal::S(t)) => t.trim().to_string(),
         Some(BVal::Blank) => String::new(),
         _ => return book == cur || took(rep),
@@ -1313,7 +1400,8 @@ fn phase_take(rep: &mut Report, v: &SheetView<'_>, (r, j, id): (u32, usize, i64)
         take_book: take,
     });
     if !take {
-        rep.kept.extend(KeptCell::new(v.name, Some(id), &key, bv(book), bv(&base)));
+        rep.kept
+            .extend(KeptCell::new(v.name, Some(id), &key, bv(book), bv(&base)));
         return false;
     }
     took(rep)
@@ -1384,7 +1472,9 @@ impl Cand {
         // one vote per whole column: a hard-text or unreadable cell keeps it text, and so does
         // a column whose every cell is day.month text; one plain number among them wins
         let filled: Vec<_> = self.cells.iter().filter(|c| !blank(&c.3)).collect();
-        let all_soft = filled.iter().all(|c| matches!(&c.3, Data::String(s) if soft_date(s)));
+        let all_soft = filled
+            .iter()
+            .all(|c| matches!(&c.3, Data::String(s) if soft_date(s)));
         if filled.is_empty() || all_soft {
             return (ParamType::Text, String::new());
         }
@@ -1433,9 +1523,17 @@ pub(crate) fn main_heads(model: &Model, sheet: &str) -> Result<HashSet<String>, 
     }
     let defs = model.params().map_err(err)?;
     let mut out: HashSet<String> = defs.iter().map(|d| units::norm(&d.spec.name)).collect();
-    out.extend(defs.iter().map(|d| units::norm(&param_head::tagged_name(&d.spec.name, d.id))));
+    out.extend(
+        defs.iter()
+            .map(|d| units::norm(&param_head::tagged_name(&d.spec.name, d.id))),
+    );
     out.extend([PHASE_CREATED, PHASE_DEMOLISHED].map(units::norm));
-    out.extend(PHASE_CREATED_ALT.iter().chain(&PHASE_DEMOLISHED_ALT).map(|h| units::norm(h)));
+    out.extend(
+        PHASE_CREATED_ALT
+            .iter()
+            .chain(&PHASE_DEMOLISHED_ALT)
+            .map(|h| units::norm(h)),
+    );
     Ok(out)
 }
 
@@ -1458,7 +1556,9 @@ pub(crate) fn family_known(
     }
     let ours = main_heads(model, sheet)?;
     // a family's own column is never a parameter column, whatever a parameter is called
-    let fam = FAMILY_OWN.with(|o| o.borrow().get(sheet).cloned()).unwrap_or_default();
+    let fam = FAMILY_OWN
+        .with(|o| o.borrow().get(sheet).cloned())
+        .unwrap_or_default();
     let known = head
         .iter()
         .enumerate()
@@ -1488,7 +1588,9 @@ impl Drop for FamilyOwn {
 
 /// Names the family columns for the import running on this thread until the guard drops.
 pub(crate) fn family_own(fams: &[super::family::FamilySheet]) -> FamilyOwn {
-    let own = fams.iter().map(|f| (f.sheet.to_string(), super::family::known_heads(f)));
+    let own = fams
+        .iter()
+        .map(|f| (f.sheet.to_string(), super::family::known_heads(f)));
     FAMILY_OWN.with(|o| *o.borrow_mut() = own.collect());
     FamilyOwn
 }
@@ -1506,7 +1608,9 @@ fn other_sheet_param(h: &str, n: &str, defs: &[ParamDef]) -> Option<String> {
     if let Some(d) = param_head::tag_of(h, defs) {
         return Some(units::norm(&d.spec.name));
     }
-    defs.iter().any(|d| units::norm(&d.spec.name) == n).then(|| n.to_string())
+    defs.iter()
+        .any(|d| units::norm(&d.spec.name) == n)
+        .then(|| n.to_string())
 }
 
 /// Parameter values, stages and new-parameter proposals from all category sheets.
@@ -1602,7 +1706,11 @@ pub(crate) fn import_extra(
             }
             let n = units::norm(h);
             let is_phase = phased && (is_created_head(&n) || is_demolished_head(&n));
-            let bound = if is_phase { Bound::None } else { param_head::bind(h, &own) };
+            let bound = if is_phase {
+                Bound::None
+            } else {
+                param_head::bind(h, &own)
+            };
             // two columns repeat each other when they carry one field, not when they look alike
             let slot = match &bound {
                 Bound::One(d) => format!("\u{1}{}", d.id),
@@ -1650,7 +1758,10 @@ pub(crate) fn import_extra(
                 let elsewhere = defs.iter().any(|d| {
                     units::norm(&d.spec.name) == n
                         && d.spec.per_type != sc.per_type
-                        && d.spec.categories.iter().any(|c| sc.cats.contains(&c.as_str()))
+                        && d.spec
+                            .categories
+                            .iter()
+                            .any(|c| sc.cats.contains(&c.as_str()))
                 });
                 let why = match (elsewhere, sc.per_type) {
                     (true, false) => format!(
@@ -1747,7 +1858,11 @@ pub(crate) fn import_extra(
             .collect();
         for (r, cells) in v.rows {
             let r = *r;
-            let get = |j: usize| cells.get(j).filter(|d| !blank(d) && !gone.contains(&(r, j)));
+            let get = |j: usize| {
+                cells
+                    .get(j)
+                    .filter(|d| !blank(d) && !gone.contains(&(r, j)))
+            };
             let given = |j: &usize| !v.covered.contains(&(r, *j)) && !gone.contains(&(r, *j));
             if cells.iter().all(blank) {
                 continue;
@@ -1806,9 +1921,13 @@ pub(crate) fn import_extra(
                     }
                     if let (Some(n), Some(&(_, ci))) = (n, ccols.iter().find(|c| c.0 == j)) {
                         // negative id: the `-1 - id`-th new row of the batch
-                        cands[ci]
-                            .cells
-                            .push((r, sc.kind, -1 - i64::from(n), d.clone(), factor_of(j)));
+                        cands[ci].cells.push((
+                            r,
+                            sc.kind,
+                            -1 - i64::from(n),
+                            d.clone(),
+                            factor_of(j),
+                        ));
                         continue;
                     }
                     let why = "new row: values are taken after re-export; not applied".to_string();
@@ -1895,7 +2014,16 @@ pub(crate) fn import_extra(
                         match units::num_text(cell, model_t, units::book_dec()) {
                             units::NumText::Same => {
                                 let why = super::textcode::REASON.to_string();
-                                ignore(rep, v, r, *j, Some(id), model_t.to_string(), text_of(cell), why);
+                                ignore(
+                                    rep,
+                                    v,
+                                    r,
+                                    *j,
+                                    Some(id),
+                                    model_t.to_string(),
+                                    text_of(cell),
+                                    why,
+                                );
                                 continue;
                             }
                             units::NumText::Lossy => {
@@ -1936,7 +2064,8 @@ pub(crate) fn import_extra(
                 // a value an earlier Apply took from this book, while the model still holds it
                 let live = |b: &BVal| as_val(b).is_some_and(|w| same_val(w.as_ref(), cur));
                 let file = v.base.and_then(|b| b.get(v.name, id, &key));
-                let was = super::baseline::base_now(file, v.name, Some(id), &key, live).and_then(|b| as_val(&b));
+                let was = super::baseline::base_now(file, v.name, Some(id), &key, live)
+                    .and_then(|b| as_val(&b));
                 if let Some(was) = was {
                     if same_val(was.as_ref(), new.as_ref()) {
                         rep.model_newer += 1;
@@ -1957,7 +2086,13 @@ pub(crate) fn import_extra(
                         });
                         if !take {
                             let was = v.base.and_then(|b| b.get(v.name, id, &key)).cloned();
-                            let now = KeptCell::new(v.name, Some(id), &key, kept_book(cell), was.unwrap_or(BVal::Blank));
+                            let now = KeptCell::new(
+                                v.name,
+                                Some(id),
+                                &key,
+                                kept_book(cell),
+                                was.unwrap_or(BVal::Blank),
+                            );
                             rep.kept.extend(now);
                             continue;
                         }
@@ -1972,7 +2107,8 @@ pub(crate) fn import_extra(
                     old: show(cur, *k),
                     new: show(new.as_ref(), *k),
                 });
-                rep.applied_cells.extend(AppliedCell::new(v.name, Some(id), &key, kept_book(cell)));
+                rep.applied_cells
+                    .extend(AppliedCell::new(v.name, Some(id), &key, kept_book(cell)));
                 edits.push(Edit::ParamValue {
                     param: d.spec.name.clone(),
                     kind: sc.kind.into(),
@@ -1990,7 +2126,8 @@ pub(crate) fn import_extra(
                         let t = text_of(d);
                         match by_name(&t) {
                             Some(p) => {
-                                let (now, book) = (idx.name(cur.created).to_string(), idx.name(p).to_string());
+                                let (now, book) =
+                                    (idx.name(cur.created).to_string(), idx.name(p).to_string());
                                 if phase_take(rep, v, (r, j, id), &now, &book) {
                                     created = p;
                                 }
@@ -2004,7 +2141,9 @@ pub(crate) fn import_extra(
                 }
                 let mut demolished = cur.demolished;
                 if let Some(j) = demol_col.filter(given) {
-                    let now = cur.demolished.map_or(String::new(), |p| idx.name(p).to_string());
+                    let now = cur
+                        .demolished
+                        .map_or(String::new(), |p| idx.name(p).to_string());
                     demolished = match get(j) {
                         None => {
                             if phase_take(rep, v, (r, j, id), &now, "") {
@@ -2271,7 +2410,8 @@ pub(crate) fn summary(
         .into_iter()
         .filter_map(|(k, slot)| {
             let (j, canon) = find(k)?;
-            let k = units::header_factor(&head[j], units::dim(canon)).unwrap_or_else(|| u.factor(canon));
+            let k = units::header_factor(&head[j], units::dim(canon))
+                .unwrap_or_else(|| u.factor(canon));
             Some((j, k, slot))
         })
         .collect();
@@ -2356,7 +2496,10 @@ mod tests {
     #[test]
     fn new_opening_kind_cell_is_trimmed() {
         assert_eq!(opening_kind(&s(" niche ")), "niche");
-        assert!(matches!(opening_kind(&s(" window ")).as_str(), "door" | "window"));
+        assert!(matches!(
+            opening_kind(&s(" window ")).as_str(),
+            "door" | "window"
+        ));
     }
 
     #[test]
@@ -2376,15 +2519,27 @@ mod tests {
         for (dec, mark) in [(units::Dec::Comma, ','), (units::Dec::Point, '.')] {
             let _g = units::DecGuard::set(Some(dec));
             for x in xs {
-                assert_eq!(num_cell(&Data::Float(x)), Ok(Some(PVal::Num(x))), "typed {x}");
+                assert_eq!(
+                    num_cell(&Data::Float(x)),
+                    Ok(Some(PVal::Num(x))),
+                    "typed {x}"
+                );
                 let t = ro_shown(x, "value");
                 let other = if mark == ',' { '.' } else { ',' };
                 assert!(!t.contains(other), "{t:?} uses the book mark only");
-                assert_eq!(num_cell(&s(&t)), Ok(Some(PVal::Num(x))), "text {t:?} under {dec:?}");
+                assert_eq!(
+                    num_cell(&s(&t)),
+                    Ok(Some(PVal::Num(x))),
+                    "text {t:?} under {dec:?}"
+                );
                 assert_eq!(lossless_number(&t), Some(x), "guess {t:?} under {dec:?}");
             }
             // the book mark settles a value that alone reads two ways
-            let want = if dec == units::Dec::Comma { 1.0 } else { 1000.0 };
+            let want = if dec == units::Dec::Comma {
+                1.0
+            } else {
+                1000.0
+            };
             assert_eq!(num_cell(&s("1,000")), Ok(Some(PVal::Num(want))));
         }
     }
@@ -2392,11 +2547,20 @@ mod tests {
     #[test]
     fn text_numbers_without_book_mark() {
         let _g = units::DecGuard::set(None);
-        for (t, want) in [("1,5", 1.5), ("1.234,5", 1234.5), ("1,234.5", 1234.5), ("-0,25", -0.25)] {
+        for (t, want) in [
+            ("1,5", 1.5),
+            ("1.234,5", 1234.5),
+            ("1,234.5", 1234.5),
+            ("-0,25", -0.25),
+        ] {
             assert_eq!(num_cell(&s(t)), Ok(Some(PVal::Num(want))), "{t}");
             assert_eq!(lossless_number(t), Some(want), "{t}");
         }
-        assert_eq!(num_cell(&Data::Float(1.25)), Ok(Some(PVal::Num(1.25))), "typed cell as is");
+        assert_eq!(
+            num_cell(&Data::Float(1.25)),
+            Ok(Some(PVal::Num(1.25))),
+            "typed cell as is"
+        );
         assert_eq!(num_cell(&Data::Int(1000)), Ok(Some(PVal::Num(1000.0))));
     }
 
@@ -2414,17 +2578,31 @@ mod tests {
     #[test]
     fn guess_keeps_lossy_or_date_like_text_as_text() {
         let _g = units::DecGuard::set(None);
-        for t in ["007", "01.10", "15.03", "1.2.3", "1e3", "1 250", "", "-", "abc"] {
+        for t in [
+            "007", "01.10", "15.03", "1.2.3", "1e3", "1 250", "", "-", "abc",
+        ] {
             assert_eq!(lossless_number(t), None, "{t:?}");
         }
         let _p = units::DecGuard::set(Some(units::Dec::Point));
-        assert_eq!(lossless_number("15.03"), Some(15.03), "soft day.month: the column decides");
-        assert_eq!(lossless_number("01.10"), None, "leading zero code stays text");
+        assert_eq!(
+            lossless_number("15.03"),
+            Some(15.03),
+            "soft day.month: the column decides"
+        );
+        assert_eq!(
+            lossless_number("01.10"),
+            None,
+            "leading zero code stays text"
+        );
         // sample cell text, not PI
         #[allow(clippy::approx_constant)]
         let sample = Some(3.14);
         assert_eq!(lossless_number("3.14"), sample);
-        assert_eq!(lossless_number("12.50"), Some(12.5), "trailing fraction zero is a price");
+        assert_eq!(
+            lossless_number("12.50"),
+            Some(12.5),
+            "trailing fraction zero is a price"
+        );
         assert!(soft_date("1.05") && soft_date("20.12") && soft_date("15.03"));
         assert!(!soft_date("13.4") && !soft_date("2.50") && !soft_date("01.10"));
         assert!(!soft_date("32.01") && !soft_date("3.14"));
@@ -2439,12 +2617,24 @@ mod tests {
             } else {
                 ("1,05", "2,50", "20,12", "13,4")
             };
-            assert!(matches!(guessed(&[a, b, c, d]), ParamType::Number), "{dec:?}");
+            assert!(
+                matches!(guessed(&[a, b, c, d]), ParamType::Number),
+                "{dec:?}"
+            );
         }
         let _p = units::DecGuard::set(Some(units::Dec::Point));
-        assert!(matches!(guessed(&["15.03", "01.04", "20.12"]), ParamType::Text));
-        assert!(matches!(guessed(&["15.03", "1.04", "20.12"]), ParamType::Text), "all day.month");
-        assert!(matches!(guessed(&["1.05"]), ParamType::Text), "a lone day.month cell");
+        assert!(matches!(
+            guessed(&["15.03", "01.04", "20.12"]),
+            ParamType::Text
+        ));
+        assert!(
+            matches!(guessed(&["15.03", "1.04", "20.12"]), ParamType::Text),
+            "all day.month"
+        );
+        assert!(
+            matches!(guessed(&["1.05"]), ParamType::Text),
+            "a lone day.month cell"
+        );
     }
 
     fn cand(cells: &[Data], unit: Option<&str>) -> Cand {
@@ -2467,7 +2657,9 @@ mod tests {
     }
 
     fn guessed(cells: &[&str]) -> ParamType {
-        cand(&cells.iter().map(|t| s(t)).collect::<Vec<_>>(), None).guess().0
+        cand(&cells.iter().map(|t| s(t)).collect::<Vec<_>>(), None)
+            .guess()
+            .0
     }
 
     #[test]
@@ -2485,7 +2677,10 @@ mod tests {
         for dec in [Some(units::Dec::Point), Some(units::Dec::Comma), None] {
             let _g = units::DecGuard::set(dec);
             for col in cols {
-                assert!(matches!(guessed(col), ParamType::Text), "{col:?} under {dec:?}");
+                assert!(
+                    matches!(guessed(col), ParamType::Text),
+                    "{col:?} under {dec:?}"
+                );
             }
         }
     }
@@ -2494,13 +2689,25 @@ mod tests {
     fn whole_column_votes_mixed_is_text() {
         let _g = units::DecGuard::set(Some(units::Dec::Point));
         assert!(matches!(guessed(&["1.5", "2.25", "3"]), ParamType::Number));
-        assert!(matches!(guessed(&["1", "2", ""]), ParamType::Int), "blank cells do not vote");
-        assert!(matches!(guessed(&["1.5", "15.03"]), ParamType::Number), "one plain number wins");
-        assert!(matches!(guessed(&["1.5", "15.03.2025"]), ParamType::Text), "hard date: text");
+        assert!(
+            matches!(guessed(&["1", "2", ""]), ParamType::Int),
+            "blank cells do not vote"
+        );
+        assert!(
+            matches!(guessed(&["1.5", "15.03"]), ParamType::Number),
+            "one plain number wins"
+        );
+        assert!(
+            matches!(guessed(&["1.5", "15.03.2025"]), ParamType::Text),
+            "hard date: text"
+        );
         assert!(matches!(guessed(&["1.5", "abc"]), ParamType::Text));
         assert!(matches!(guessed(&["", " "]), ParamType::Text));
         let _c = units::DecGuard::set(Some(units::Dec::Comma));
-        assert!(matches!(guessed(&["1,5", "2,25", "-0,75"]), ParamType::Number));
+        assert!(matches!(
+            guessed(&["1,5", "2,25", "-0,75"]),
+            ParamType::Number
+        ));
         assert!(matches!(guessed(&["1,5", "007"]), ParamType::Text));
     }
 
@@ -2508,13 +2715,22 @@ mod tests {
     fn typed_numeric_cells_guess_number() {
         let _g = units::DecGuard::set(Some(units::Dec::Point));
         let c = cand(&[Data::Float(15.03), Data::Int(3), Data::Float(1.1)], None);
-        assert!(matches!(c.guess().0, ParamType::Number), "typed cells are never date-like");
+        assert!(
+            matches!(c.guess().0, ParamType::Number),
+            "typed cells are never date-like"
+        );
         let c = cand(&[Data::Int(1), Data::Int(7)], None);
         assert!(matches!(c.guess().0, ParamType::Int));
         let c = cand(&[Data::Float(2.5), s("15.03")], None);
-        assert!(matches!(c.guess().0, ParamType::Number), "a typed number outvotes day.month");
+        assert!(
+            matches!(c.guess().0, ParamType::Number),
+            "a typed number outvotes day.month"
+        );
         let c = cand(&[Data::Float(2.5), s("12:30")], None);
-        assert!(matches!(c.guess().0, ParamType::Text), "a hard-text cell keeps it text");
+        assert!(
+            matches!(c.guess().0, ParamType::Text),
+            "a hard-text cell keeps it text"
+        );
     }
 
     #[test]
@@ -2524,7 +2740,10 @@ mod tests {
         for dec in [units::Dec::Comma, units::Dec::Point] {
             let _g = units::DecGuard::set(Some(dec));
             let col: Vec<Data> = xs.iter().map(|x| s(&ro_shown(*x, "value"))).collect();
-            assert!(matches!(cand(&col, None).guess().0, ParamType::Number), "{dec:?}");
+            assert!(
+                matches!(cand(&col, None).guess().0, ParamType::Number),
+                "{dec:?}"
+            );
         }
     }
 
@@ -2572,7 +2791,13 @@ mod tests {
         let to = tmp("copy_to");
         let _ = std::fs::remove_file(&to);
         let m = ddc_model::Model::open(":memory:").unwrap();
-        let r = super::super::export_xlsx_families_from(&m, &from, &to, super::super::Units::Metric, &[]);
+        let r = super::super::export_xlsx_families_from(
+            &m,
+            &from,
+            &to,
+            super::super::Units::Metric,
+            &[],
+        );
         assert!(r.is_err());
         assert!(!to.exists(), "no stripped copy may be written");
         let _ = std::fs::remove_file(&from);
@@ -2582,15 +2807,29 @@ mod tests {
     fn kept_cell_types_map_to_typed_values() {
         use calamine::{CellErrorType, ExcelDateTime, ExcelDateTimeType};
         let d = |x: f64, t| data_v(&Data::DateTime(ExcelDateTime::new(x, t, false)));
-        assert!(matches!(d(45678.0, ExcelDateTimeType::DateTime), V::D(x, "yyyy-mm-dd") if x == 45678.0));
-        assert!(matches!(d(45678.5, ExcelDateTimeType::DateTime), V::D(_, "yyyy-mm-dd hh:mm:ss")));
-        assert!(matches!(d(0.25, ExcelDateTimeType::DateTime), V::D(_, "hh:mm:ss")));
-        assert!(matches!(d(1.5, ExcelDateTimeType::TimeDelta), V::D(_, "[h]:mm:ss")));
+        assert!(
+            matches!(d(45678.0, ExcelDateTimeType::DateTime), V::D(x, "yyyy-mm-dd") if x == 45678.0)
+        );
+        assert!(matches!(
+            d(45678.5, ExcelDateTimeType::DateTime),
+            V::D(_, "yyyy-mm-dd hh:mm:ss")
+        ));
+        assert!(matches!(
+            d(0.25, ExcelDateTimeType::DateTime),
+            V::D(_, "hh:mm:ss")
+        ));
+        assert!(matches!(
+            d(1.5, ExcelDateTimeType::TimeDelta),
+            V::D(_, "[h]:mm:ss")
+        ));
         assert!(matches!(data_v(&Data::Bool(true)), V::B(true)));
         assert!(matches!(data_v(&Data::Error(CellErrorType::NA)), V::E(e) if e == "#N/A"));
         assert!(matches!(data_v(&Data::Error(CellErrorType::Div0)), V::E(e) if e == "#DIV/0!"));
         // not a constant a formula may hold: kept as its text
-        assert!(matches!(data_v(&Data::Error(CellErrorType::GettingData)), V::S(_)));
+        assert!(matches!(
+            data_v(&Data::Error(CellErrorType::GettingData)),
+            V::S(_)
+        ));
         let iso = |t: &str| data_v(&Data::DateTimeIso(t.into()));
         assert!(matches!(iso("2025-01-21"), V::D(x, _) if x == 45678.0));
         assert!(matches!(iso("2025-01-21T12:00:00"), V::D(x, _) if x == 45678.5));
@@ -2606,9 +2845,18 @@ mod tests {
         use calamine::{CellErrorType, ExcelDateTime, ExcelDateTimeType};
         let dt = |x: f64, t| Data::DateTime(ExcelDateTime::new(x, t, false));
         let cases = [
-            (dt(45678.0, ExcelDateTimeType::DateTime), BVal::D(45678.0, "yyyy-mm-dd")),
-            (dt(45678.5, ExcelDateTimeType::DateTime), BVal::D(45678.5, "yyyy-mm-dd hh:mm:ss")),
-            (dt(1.5, ExcelDateTimeType::TimeDelta), BVal::D(1.5, "[h]:mm:ss")),
+            (
+                dt(45678.0, ExcelDateTimeType::DateTime),
+                BVal::D(45678.0, "yyyy-mm-dd"),
+            ),
+            (
+                dt(45678.5, ExcelDateTimeType::DateTime),
+                BVal::D(45678.5, "yyyy-mm-dd hh:mm:ss"),
+            ),
+            (
+                dt(1.5, ExcelDateTimeType::TimeDelta),
+                BVal::D(1.5, "[h]:mm:ss"),
+            ),
             (Data::Bool(true), BVal::B(true)),
             (Data::Bool(false), BVal::B(false)),
             (Data::Error(CellErrorType::NA), BVal::E("#N/A".into())),
@@ -2622,7 +2870,11 @@ mod tests {
             assert_eq!(got, want, "{cell:?}");
             // re-export writes the same typed value back
             let back = data_v(&cell);
-            assert_eq!(format!("{:?}", bval_v(&got)), format!("{back:?}"), "{cell:?}");
+            assert_eq!(
+                format!("{:?}", bval_v(&got)),
+                format!("{back:?}"),
+                "{cell:?}"
+            );
         }
     }
 }

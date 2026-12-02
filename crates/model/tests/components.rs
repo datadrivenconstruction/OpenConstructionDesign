@@ -75,10 +75,25 @@ fn imperial_name(s: &str) -> bool {
 
 #[test]
 fn imperial_names_are_units_not_spelling() {
-    for s in ["60x30in", "Wide 6 in", "120in", "Queen 60x80in", "2.75x4.5in", "8ft", "36\""] {
+    for s in [
+        "60x30in",
+        "Wide 6 in",
+        "120in",
+        "Queen 60x80in",
+        "2.75x4.5in",
+        "8ft",
+        "36\"",
+    ] {
         assert!(imperial_name(s), "{s}");
     }
-    for s in ["String", "Single", "Spreading 1", "Lilac", "Round 1", "4 inlets"] {
+    for s in [
+        "String",
+        "Single",
+        "Spreading 1",
+        "Lilac",
+        "Round 1",
+        "4 inlets",
+    ] {
         assert!(!imperial_name(s), "{s}");
     }
 }
@@ -87,7 +102,10 @@ fn imperial_names_are_units_not_spelling() {
 fn library_families_build_at_every_detail_level() {
     let lib = library().unwrap();
     // every `family` head of the catalog parses into one family, none lost or merged
-    let heads = include_str!("../data/library.ddcf").lines().filter(|l| l.starts_with("family ")).count();
+    let heads = include_str!("../data/library.ddcf")
+        .lines()
+        .filter(|l| l.starts_with("family "))
+        .count();
     assert!(heads > 90, "{heads}");
     assert_eq!(lib.len(), heads);
     let names: Vec<&str> = lib.iter().map(|f| f.name.as_str()).collect();
@@ -496,23 +514,40 @@ fn perf_100k_instances() {
 fn a_tree_scene_carries_lighter_levels_and_part_materials() {
     let Fx { mut m, level, .. } = fx();
     let t = ctype(&mut m, "Tree", "Oak A");
-    m.add_components(&[CompSpec::at(level, t, 2.0, 2.0)]).unwrap();
+    m.add_components(&[CompSpec::at(level, t, 2.0, 2.0)])
+        .unwrap();
     let sc = m.component_scene(Lod::Fine, None).unwrap();
     let k = sc.instances[0].mesh;
     let full = sc.meshes[k].triangles.len();
     let lv = &sc.lods[k];
-    assert_eq!(lv.len(), 3, "medium, coarse and the far picture below the fine body");
+    assert_eq!(
+        lv.len(),
+        3,
+        "medium, coarse and the far picture below the fine body"
+    );
     let tris: Vec<usize> = lv.iter().map(|l| l.0.triangles.len()).collect();
-    assert!(tris[0] < full && tris[1] < tris[0] && tris[2] < tris[1], "{full} {tris:?}");
-    assert!(lv[0].2 < lv[1].2 && lv[1].2 < lv[2].2, "the coarser the larger the error");
+    assert!(
+        tris[0] < full && tris[1] < tris[0] && tris[2] < tris[1],
+        "{full} {tris:?}"
+    );
+    assert!(
+        lv[0].2 < lv[1].2 && lv[1].2 < lv[2].2,
+        "the coarser the larger the error"
+    );
     // Oak A declares its own bark (Bark Dark); its leaves keep the family default
-    assert!(sc.materials[k].iter().any(|x| x == "Bark Dark") && sc.materials[k].iter().any(|x| x == "Foliage Green"), "{:?}", sc.materials[k]);
+    assert!(
+        sc.materials[k].iter().any(|x| x == "Bark Dark")
+            && sc.materials[k].iter().any(|x| x == "Foliage Green"),
+        "{:?}",
+        sc.materials[k]
+    );
     for l in lv {
         assert!(l.1.iter().any(|x| x == "Foliage Green"));
     }
     // a family that is not a plant has no levels
     let tf = ctype(&mut m, "Table", "1600x800");
-    m.add_components(&[CompSpec::at(level, tf, 6.0, 2.0)]).unwrap();
+    m.add_components(&[CompSpec::at(level, tf, 6.0, 2.0)])
+        .unwrap();
     let sc = m.component_scene(Lod::Fine, None).unwrap();
     let kt = sc.instances.iter().find(|i| i.mesh != k).unwrap().mesh;
     assert!(sc.lods[kt].is_empty());
@@ -523,8 +558,16 @@ fn a_tree_scene_carries_lighter_levels_and_part_materials() {
 #[test]
 fn library_has_plant_families() {
     let lib = library().unwrap();
-    for n in ["Pressure Vessel", "Heat Exchanger", "Centrifugal Pump", "Gate Valve"] {
-        let f = lib.iter().find(|f| f.name == n).unwrap_or_else(|| panic!("{n}"));
+    for n in [
+        "Pressure Vessel",
+        "Heat Exchanger",
+        "Centrifugal Pump",
+        "Gate Valve",
+    ] {
+        let f = lib
+            .iter()
+            .find(|f| f.name == n)
+            .unwrap_or_else(|| panic!("{n}"));
         assert!(f.types.len() >= 3, "{n}");
         assert!(!f.solids.is_empty() && !f.symbols.is_empty(), "{n}");
     }
@@ -536,7 +579,10 @@ fn library_has_plant_families() {
 fn library_has_dc_families() {
     let lib = library().unwrap();
     for n in ["Power Distribution Unit", "Aisle Containment Door"] {
-        let f = lib.iter().find(|f| f.name == n).unwrap_or_else(|| panic!("{n}"));
+        let f = lib
+            .iter()
+            .find(|f| f.name == n)
+            .unwrap_or_else(|| panic!("{n}"));
         assert!(f.types.len() >= 3, "{n}");
         assert!(!f.solids.is_empty() && !f.symbols.is_empty(), "{n}");
     }
@@ -548,12 +594,14 @@ fn library_has_dc_families() {
 fn library_has_tower_families() {
     let lib = library().unwrap();
     for n in ["Antenna Mount", "Tower Platform", "Cage Ladder"] {
-        let f = lib.iter().find(|f| f.name == n).unwrap_or_else(|| panic!("{n}"));
+        let f = lib
+            .iter()
+            .find(|f| f.name == n)
+            .unwrap_or_else(|| panic!("{n}"));
         assert!(f.types.len() >= 3, "{n}");
         assert!(!f.solids.is_empty() && !f.symbols.is_empty(), "{n}");
     }
 }
-
 
 #[test]
 fn a_crowd_of_plants_is_drawn_at_a_coarser_level_with_hysteresis() {
@@ -581,7 +629,9 @@ fn a_crowd_of_plants_is_drawn_at_a_coarser_level_with_hysteresis() {
 fn seven_hundred_trees_are_coarse_in_the_plan_and_fine_with_levels_in_the_scene() {
     let Fx { mut m, level, .. } = fx();
     let few = ctype(&mut m, "Tree", "Oak A");
-    let one = m.add_component(&CompSpec::at(level, few, 0.0, 0.0)).unwrap();
+    let one = m
+        .add_component(&CompSpec::at(level, few, 0.0, 0.0))
+        .unwrap();
     let fine = m.component_scene(Lod::Fine, None).unwrap();
     let fine_tris = fine.meshes[0].triangles.len();
     let fine_plan = m.components_plan(level, Lod::Fine).unwrap().len();
@@ -595,10 +645,16 @@ fn seven_hundred_trees_are_coarse_in_the_plan_and_fine_with_levels_in_the_scene(
     assert_eq!(sc.instances.len(), 700);
     assert_eq!(sc.meshes[0].triangles.len(), fine_tris);
     let tris: Vec<usize> = sc.lods[0].iter().map(|l| l.0.triangles.len()).collect();
-    assert!(tris.len() == 3 && tris[0] < fine_tris && tris[1] < tris[0] && tris[2] < tris[1], "{fine_tris} {tris:?}");
+    assert!(
+        tris.len() == 3 && tris[0] < fine_tris && tris[1] < tris[0] && tris[2] < tris[1],
+        "{fine_tris} {tris:?}"
+    );
     // plan: coarse symbols
     let plan = m.components_plan(level, Lod::Fine).unwrap().len();
-    assert!(plan <= 700 * 40 && plan * 2 < 700 * fine_plan, "plan {plan} segments vs {fine_plan} per fine tree");
+    assert!(
+        plan <= 700 * 40 && plan * 2 < 700 * fine_plan,
+        "plan {plan} segments vs {fine_plan} per fine tree"
+    );
 }
 
 /// A tree is in the section and the elevation: the cut through its trunk and crown is filled up
@@ -608,29 +664,50 @@ fn a_tree_shows_in_sections_and_elevations_by_its_mesh() {
     use ddc_model::{SectionSpec, ViewKind, ViewPrim};
     let Fx { mut m, level, .. } = fx();
     let t = ctype(&mut m, "Tree", "Oak A");
-    let id = m.add_component(&CompSpec::at(level, t, 20.0, 20.0)).unwrap();
+    let id = m
+        .add_component(&CompSpec::at(level, t, 20.0, 20.0))
+        .unwrap();
     // the views cut world-space bodies: the built (local) top lifted by the placement, whose
     // bottom the quantities give in world coordinates (the level elevation)
     let built = m.component_built(id, Lod::Medium).unwrap().2.bbox;
     let lift = m.component_quantities(id).unwrap().bbox[0].2 - built[0].z;
     let top = built[1].z + lift;
-    let spec = |kind| SectionSpec { kind, name: "T".into(), a: (10.0, 20.0), b: (30.0, 20.0), depth: 30.0, far_clip: false };
+    let spec = |kind| SectionSpec {
+        kind,
+        name: "T".into(),
+        a: (10.0, 20.0),
+        b: (30.0, 20.0),
+        depth: 30.0,
+        far_clip: false,
+    };
     let cut = m.section_view(&spec(ViewKind::Section), &[]).unwrap();
     let hi = cut
         .prims
         .iter()
         .filter_map(|p| match p {
-            ViewPrim::SectionCut { table: "comp", rings, .. } => Some(rings.iter().map(|q| q.1).fold(f64::MIN, f64::max)),
+            ViewPrim::SectionCut {
+                table: "comp",
+                rings,
+                ..
+            } => Some(rings.iter().map(|q| q.1).fold(f64::MIN, f64::max)),
             _ => None,
         })
         .fold(f64::MIN, f64::max);
-    assert!(hi > 0.8 * top && hi <= top + 0.1, "the cut reaches {hi} of {top}");
+    assert!(
+        hi > 0.8 * top && hi <= top + 0.1,
+        "the cut reaches {hi} of {top}"
+    );
     let el = m.section_view(&spec(ViewKind::Elevation), &[]).unwrap();
     let edges: Vec<f64> = el
         .prims
         .iter()
         .filter_map(|p| match p {
-            ViewPrim::Edge { table: "comp", a, b, .. } => Some(a.1.max(b.1)),
+            ViewPrim::Edge {
+                table: "comp",
+                a,
+                b,
+                ..
+            } => Some(a.1.max(b.1)),
             _ => None,
         })
         .collect();

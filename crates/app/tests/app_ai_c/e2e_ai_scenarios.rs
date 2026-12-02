@@ -27,13 +27,23 @@ const PRICE_IN: f64 = 3.0;
 const PRICE_OUT: f64 = 15.0;
 /// Tables whose rows are the model's elements.
 const ELEMENTS: &[&str] = &[
-    "wall", "opening", "slab", "roof", "ceiling", "col", "beam", "stair", "room", "comp",
-    "solid", "mep_run", "curtain_wall",
+    "wall",
+    "opening",
+    "slab",
+    "roof",
+    "ceiling",
+    "col",
+    "beam",
+    "stair",
+    "room",
+    "comp",
+    "solid",
+    "mep_run",
+    "curtain_wall",
 ];
 
 /// Scenarios that wait for another module: name and the reason written to the ledger.
-const BLOCKED: &[(&str, &str)] = &[
-];
+const BLOCKED: &[(&str, &str)] = &[];
 
 #[derive(Default)]
 struct Metrics {
@@ -86,8 +96,11 @@ const IMAGE_CHARS: usize = 1500 * 4;
 /// written the way the wire writes them (JSON arguments, plain text), plus the size of each
 /// bucket in characters.
 fn request_text(r: &RecordedRequest) -> (String, String, String, [usize; BUCKETS.len()]) {
-    let tools: String =
-        r.tools.iter().map(|t| format!("{}{}{}", t.name, t.description, t.input_schema)).collect();
+    let tools: String = r
+        .tools
+        .iter()
+        .map(|t| format!("{}{}{}", t.name, t.description, t.input_schema))
+        .collect();
     let (mut system, mut rest) = (String::new(), String::new());
     let mut by = [0usize; BUCKETS.len()];
     for m in &r.messages {
@@ -97,7 +110,12 @@ fn request_text(r: &RecordedRequest) -> (String, String, String, [usize; BUCKETS
                 Part::Text(t) if matches!(m.role, Role::User) => (2, t.clone()),
                 Part::Text(t) => (3, t.clone()),
                 Part::ToolCall { id, name, args } => (3, format!("{id}{name}{args}")),
-                Part::ToolResult { id, content, images, .. } => {
+                Part::ToolResult {
+                    id,
+                    content,
+                    images,
+                    ..
+                } => {
                     by[5] += images.len() * IMAGE_CHARS;
                     (4, format!("{id}{content}"))
                 }
@@ -129,7 +147,11 @@ fn spend(p: &ScriptedProvider, script_chars: usize) -> Spend {
         let (tools, system, rest, by) = request_text(&r);
         let all = format!("{tools}{system}{rest}");
         let t = tokens(all.len());
-        let shared = all.bytes().zip(prev.bytes()).take_while(|(a, b)| a == b).count();
+        let shared = all
+            .bytes()
+            .zip(prev.bytes())
+            .take_while(|(a, b)| a == b)
+            .count();
         let cached = tokens(shared).min(t);
         s.requests += 1;
         s.tools = tokens(tools.len());
@@ -173,7 +195,10 @@ fn check_findings(ed: &Editor) -> usize {
 fn ledger_path() -> std::path::PathBuf {
     // DDC_BENCH_LEDGER names the file; the default stays inside the build output.
     std::env::var_os("DDC_BENCH_LEDGER").map_or_else(
-        || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/bench/ai_geometry.jsonl"),
+        || {
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../target/bench/ai_geometry.jsonl")
+        },
         std::path::PathBuf::from,
     )
 }
@@ -186,7 +211,11 @@ fn record(line: &J) {
     }
     let path = ledger_path();
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .unwrap();
     writeln!(f, "{line}").unwrap();
 }
 
@@ -204,8 +233,11 @@ fn ts() -> u64 {
 
 impl Metrics {
     fn line(&self) -> J {
-        let by: serde_json::Map<String, J> =
-            BUCKETS.iter().zip(self.spend.by).map(|(k, v)| (k.to_string(), json!(v))).collect();
+        let by: serde_json::Map<String, J> = BUCKETS
+            .iter()
+            .zip(self.spend.by)
+            .map(|(k, v)| (k.to_string(), json!(v)))
+            .collect();
         json!({
             "ts": ts(), "scenario": self.scenario, "status": "ok",
             "applied": self.applied,
@@ -243,7 +275,12 @@ impl Metrics {
             panic!("{}: no token budget", self.scenario);
         };
         let s = &self.spend;
-        assert!(s.tokens_in <= max_in, "{}: {} input tokens > {max_in}", self.scenario, s.tokens_in);
+        assert!(
+            s.tokens_in <= max_in,
+            "{}: {} input tokens > {max_in}",
+            self.scenario,
+            s.tokens_in
+        );
         assert!(
             s.cost_cached <= max_cost,
             "{}: {:.4} USD > {max_cost}",
@@ -269,7 +306,12 @@ fn scenario(name: &str, ed: &mut Editor, replies: Vec<Vec<Script>>) -> Metrics {
 }
 
 /// `scenario` with files attached to the chat before the turn.
-fn scenario_with(name: &str, ed: &mut Editor, replies: Vec<Vec<Script>>, files: Vec<Arc<AttachData>>) -> Metrics {
+fn scenario_with(
+    name: &str,
+    ed: &mut Editor,
+    replies: Vec<Vec<Script>>,
+    files: Vec<Arc<AttachData>>,
+) -> Metrics {
     let chars: usize = replies.iter().map(|r| script_chars(r)).sum();
     let before = live_hash(&ed.model);
     let ops = count(&ed.model, "op");
@@ -307,7 +349,10 @@ fn scenario_with(name: &str, ed: &mut Editor, replies: Vec<Vec<Script>>, files: 
         applied: true,
     };
     record(&m.line());
-    assert_eq!(m.live_writes_before_apply, 0, "{name}: 0 writes before Apply");
+    assert_eq!(
+        m.live_writes_before_apply, 0,
+        "{name}: 0 writes before Apply"
+    );
     m.within_budget();
     m
 }
@@ -320,7 +365,11 @@ fn bar(profile: J, at: (f64, f64, f64), dir: usize, l: f64) -> J {
     let form = match dir {
         2 => json!({"profile": profile, "origin": origin, "height": l}),
         d => {
-            let (z, x) = if d == 0 { ([1, 0, 0], [0, 1, 0]) } else { ([0, 1, 0], [1, 0, 0]) };
+            let (z, x) = if d == 0 {
+                ([1, 0, 0], [0, 1, 0])
+            } else {
+                ([0, 1, 0], [1, 0, 0])
+            };
             json!({"profile": profile, "frame": {"origin": origin, "x": x, "z": z}, "height": l})
         }
     };
@@ -366,7 +415,10 @@ fn frame_ops(x0: f64, post: J, beam: J, post_top: f64) -> Vec<J> {
 }
 
 fn geometry(title: &str, ops: Vec<J>, lvl: &J) -> Script {
-    tool("create_geometry", json!({"title": title, "level": lvl, "ops": ops}))
+    tool(
+        "create_geometry",
+        json!({"title": title, "level": lvl, "ops": ops}),
+    )
 }
 
 fn ring(x0: f64, grow: f64) -> Vec<J> {
@@ -395,7 +447,10 @@ fn roof(title: &str, x0: f64) -> Script {
 }
 
 fn schedule(cat: &str) -> Script {
-    tool("create_schedule", json!({"title": cat, "cat": cat, "columns": ["id"]}))
+    tool(
+        "create_schedule",
+        json!({"title": cat, "cat": cat, "columns": ["id"]}),
+    )
 }
 
 fn timber(x0: f64) -> Vec<Script> {
@@ -410,8 +465,14 @@ fn timber(x0: f64) -> Vec<Script> {
         })
         .collect();
     vec![
-        tool("create_elements", json!({"title": "Timber posts", "cat": "column", "items": posts})),
-        tool("create_elements", json!({"title": "Timber beams", "cat": "beam", "items": beams})),
+        tool(
+            "create_elements",
+            json!({"title": "Timber posts", "cat": "column", "items": posts}),
+        ),
+        tool(
+            "create_elements",
+            json!({"title": "Timber beams", "cat": "beam", "items": beams}),
+        ),
         deck_and_roof("Timber deck", x0),
         roof("Timber roof", x0),
     ]
@@ -430,7 +491,11 @@ fn log(x0: f64, lvl: &J) -> Vec<Script> {
     for dy in [1.0, 2.0, 3.0] {
         ops.push(bar(round_bar(0.06), (x0, dy, H + 0.12), 0, SIDE));
     }
-    vec![geometry("Log frame", ops, lvl), deck_and_roof("Log deck", x0), roof("Log roof", x0)]
+    vec![
+        geometry("Log frame", ops, lvl),
+        deck_and_roof("Log deck", x0),
+        roof("Log roof", x0),
+    ]
 }
 
 /// Footings below grade, posts, a ring beam and four rebar bars in each post.
@@ -442,10 +507,19 @@ fn concrete(x0: f64, lvl: &J) -> Vec<Script> {
     ops.extend(frame_ops(x0, rect(0.3, 0.3), rect(0.25, 0.25), H));
     for c in corners(x0) {
         for (dx, dy) in [(-0.1, -0.1), (0.1, -0.1), (0.1, 0.1), (-0.1, 0.1)] {
-            ops.push(bar(round_bar(0.008), (c.0 + dx, c.1 + dy, -0.4), 2, H + 0.3));
+            ops.push(bar(
+                round_bar(0.008),
+                (c.0 + dx, c.1 + dy, -0.4),
+                2,
+                H + 0.3,
+            ));
         }
     }
-    vec![geometry("Concrete frame", ops, lvl), deck_and_roof("Concrete deck", x0), roof("Roof", x0)]
+    vec![
+        geometry("Concrete frame", ops, lvl),
+        deck_and_roof("Concrete deck", x0),
+        roof("Roof", x0),
+    ]
 }
 
 fn gazebos(lvl: &J) -> Vec<Script> {
@@ -467,12 +541,20 @@ fn gazebos_scenario(name: &str, batched: bool) {
     let mut ed = Editor::new_in_memory().unwrap();
     // the project's own type library: the elements take their types from it
     let post = MemberShape::Rect { b: 0.2, h: 0.2 };
-    ed.model.add_member_type("Timber 200", &post, "Timber").unwrap();
-    ed.model.add_slab_type("Deck 150", &e2e_ai_common::concrete(0.15)).unwrap();
+    ed.model
+        .add_member_type("Timber 200", &post, "Timber")
+        .unwrap();
+    ed.model
+        .add_slab_type("Deck 150", &e2e_ai_common::concrete(0.15))
+        .unwrap();
     ed.reload().unwrap();
     let lvl = json!({"by": "id", "cat": "level", "id": ed.level});
     let calls = gazebos(&lvl);
-    let replies = if batched { vec![calls] } else { one_by_one(calls) };
+    let replies = if batched {
+        vec![calls]
+    } else {
+        one_by_one(calls)
+    };
     let m = scenario(name, &mut ed, replies);
     // schedule counts equal the model
     let rows = |c| build_in(&ed, c, false).rows.len();
@@ -480,7 +562,11 @@ fn gazebos_scenario(name: &str, batched: bool) {
     assert_eq!(rows(Cat::Beams), 4, "timber beams");
     assert_eq!(rows(Cat::Slabs), 4, "a deck each");
     assert_eq!(rows(Cat::Roofs), 4, "a roof each");
-    assert_eq!(count(&ed.model, "solid"), 8 + 11 + 28, "steel 8, log 11, concrete 28");
+    assert_eq!(
+        count(&ed.model, "solid"),
+        8 + 11 + 28,
+        "steel 8, log 11, concrete 28"
+    );
     assert!(m.elements >= 4 * 2 + 4 + 4 + 4 * 8, "{}", m.elements);
 }
 
@@ -495,8 +581,10 @@ fn four_gazebos_one_call_per_reply_give_the_same_model() {
 }
 
 fn toilet() -> J {
-    let len = |n: &str, d: i64| json!({"name": n, "type": "length", "scope": "type",
-        "unit": "mm", "default": d});
+    let len = |n: &str, d: i64| {
+        json!({"name": n, "type": "length", "scope": "type",
+        "unit": "mm", "default": d})
+    };
     json!({
         "name": "RuralToilet", "category": "generic", "host": "none",
         "params": [len("Length", 1200), len("Depth", 1200), len("Height", 2200),
@@ -522,13 +610,22 @@ fn toilet() -> J {
 fn rural_toilet_family_six_params_three_instances() {
     let mut ed = Editor::new_in_memory().unwrap();
     let tools = vec![
-        tool("define_family", json!({"title": "Rural toilet", "family": toilet()})),
-        tool("create_type", json!({"title": "Type", "cat": "comp", "name": "Std",
-            "fields": {"family": "RuralToilet"}})),
-        tool("create_elements", json!({"title": "Three toilets", "cat": "comp", "items": [
+        tool(
+            "define_family",
+            json!({"title": "Rural toilet", "family": toilet()}),
+        ),
+        tool(
+            "create_type",
+            json!({"title": "Type", "cat": "comp", "name": "Std",
+            "fields": {"family": "RuralToilet"}}),
+        ),
+        tool(
+            "create_elements",
+            json!({"title": "Three toilets", "cat": "comp", "items": [
             {"type": "comp_type:n1", "at": [0, 0, 0]},
             {"type": "comp_type:n1", "at": [4, 0, 0]},
-            {"type": "comp_type:n1", "at": [8, 0, 0], "rotation": 90}]})),
+            {"type": "comp_type:n1", "at": [8, 0, 0], "rotation": 90}]}),
+        ),
     ];
     // each call names what the previous one made, so these cannot share a reply
     let m = scenario("rural_toilet", &mut ed, one_by_one(tools));
@@ -544,7 +641,9 @@ impl CheckRule for DoorWidth {
         "company.door_width"
     }
     fn run(&self, m: &Model, _: &CheckScope, out: &mut Vec<Finding>) -> Result<(), Error> {
-        let mut st = m.sql().prepare("SELECT id FROM opening WHERE kind='door' AND width<0.8")?;
+        let mut st = m
+            .sql()
+            .prepare("SELECT id FROM opening WHERE kind='door' AND width<0.8")?;
         for id in st.query_map([], |r| r.get::<_, i64>(0))? {
             out.push(Finding {
                 rule: "company.door_width",
@@ -588,7 +687,10 @@ fn audit_by_custom_rules_reports_and_writes_nothing() {
     let chars = script_chars(&tools);
     let (before, ops) = (live_hash(&ed.model), count(&ed.model, "op"));
     let provider = ScriptedProvider::new(script(tools));
-    let mut s = start(&mut ed, with_rules(cfg(provider.clone()), vec![&DOOR_WIDTH]));
+    let mut s = start(
+        &mut ed,
+        with_rules(cfg(provider.clone()), vec![&DOOR_WIDTH]),
+    );
     let t0 = Instant::now();
     turn(&mut s, &mut ed, "audit the doors", Mode::Propose);
     let draft_ms = t0.elapsed().as_millis();
@@ -618,7 +720,12 @@ fn audit_by_custom_rules_reports_and_writes_nothing() {
 fn house_from_plan_image() {
     use ddc_io::plan_image::synth::{SynthOpening, SynthPlan, SynthWall, WallStyle};
     let w = |a: (f64, f64), b: (f64, f64), t: f64| SynthWall { a, b, thickness: t };
-    let o = |wall: usize, along: f64, width: f64, door: bool| SynthOpening { wall, along, width, door };
+    let o = |wall: usize, along: f64, width: f64, door: bool| SynthOpening {
+        wall,
+        along,
+        width,
+        door,
+    };
     let house = SynthPlan {
         walls: vec![
             w((0.0, 0.0), (8.0, 0.0), 0.3),
@@ -627,7 +734,12 @@ fn house_from_plan_image() {
             w((0.0, 6.0), (0.0, 0.0), 0.3),
             w((4.0, 0.0), (4.0, 6.0), 0.12),
         ],
-        openings: vec![o(0, 1.0, 1.5, false), o(2, 1.5, 1.2, false), o(4, 2.0, 0.9, true), o(1, 2.5, 1.0, true)],
+        openings: vec![
+            o(0, 1.0, 1.5, false),
+            o(2, 1.5, 1.2, false),
+            o(4, 2.0, 0.9, true),
+            o(1, 2.5, 1.0, true),
+        ],
     };
     let k = 50.0;
     let (img, shift) = house.render(k, 1.0, WallStyle::Filled);
@@ -635,16 +747,28 @@ fn house_from_plan_image() {
     let file = attach::from_bytes("plan.png", img.to_png().unwrap(), 9).unwrap();
 
     let mut ed = Editor::new_in_memory().unwrap();
-    ed.model.add_wall_type("Outer 300", &e2e_ai_common::concrete(0.3)).unwrap();
-    ed.model.add_wall_type("Inner 120", &e2e_ai_common::concrete(0.12)).unwrap();
+    ed.model
+        .add_wall_type("Outer 300", &e2e_ai_common::concrete(0.3))
+        .unwrap();
+    ed.model
+        .add_wall_type("Inner 120", &e2e_ai_common::concrete(0.12))
+        .unwrap();
     ed.reload().unwrap();
-    let call = tool("plan_from_image", json!({
-        "title": "House from the plan picture", "id": 9, "px_per_m": k,
-        "offset": [-shift.0, -shift.1],
-        "rooms": [{"name": "Living", "number": "1", "at": px(2.0, 3.0)},
-                  {"name": "Bedroom", "number": "2", "at": px(6.0, 3.0)}],
-    }));
-    let m = scenario_with("house_from_plan_image", &mut ed, vec![vec![call]], vec![Arc::new(file)]);
+    let call = tool(
+        "plan_from_image",
+        json!({
+            "title": "House from the plan picture", "id": 9, "px_per_m": k,
+            "offset": [-shift.0, -shift.1],
+            "rooms": [{"name": "Living", "number": "1", "at": px(2.0, 3.0)},
+                      {"name": "Bedroom", "number": "2", "at": px(6.0, 3.0)}],
+        }),
+    );
+    let m = scenario_with(
+        "house_from_plan_image",
+        &mut ed,
+        vec![vec![call]],
+        vec![Arc::new(file)],
+    );
     assert_eq!(count(&ed.model, "opening"), 4, "2 doors and 2 windows");
     assert_eq!(count(&ed.model, "room"), 2);
     let q = |sql: &str| -> f64 { ed.model.sql().query_row(sql, [], |r| r.get(0)).unwrap() };
@@ -655,7 +779,11 @@ fn house_from_plan_image() {
     let total = q("SELECT sum(sqrt((bx-ax)*(bx-ax) + (by-ay)*(by-ay))) FROM wall");
     assert!((total - 34.0).abs() <= 34.0 * 0.05, "{total}");
     assert_eq!(q("SELECT count(*) FROM opening WHERE kind='door'"), 2.0);
-    assert!(m.plan_items >= 4, "walls, doors, windows, rooms: {}", m.plan_items);
+    assert!(
+        m.plan_items >= 4,
+        "walls, doors, windows, rooms: {}",
+        m.plan_items
+    );
 }
 
 #[test]
@@ -666,8 +794,14 @@ fn scenarios_waiting_for_other_modules_are_declared_with_a_reason() {
         record(&json!({"ts": ts(), "scenario": name, "status": "skipped", "reason": reason}));
     }
     // g2 and g7 are real runs below: the sphere needs run_script, the floor needs supply_fixtures
-    assert!(ddc_ai::catalog::find("run_script").is_some(), "g2 scenario needs run_script");
-    assert!(ddc_ai::catalog::find("supply_fixtures").is_some(), "g7 scenario needs supply_fixtures");
+    assert!(
+        ddc_ai::catalog::find("run_script").is_some(),
+        "g2 scenario needs run_script"
+    );
+    assert!(
+        ddc_ai::catalog::find("supply_fixtures").is_some(),
+        "g7 scenario needs supply_fixtures"
+    );
 }
 
 const SPHERE: &str = include_str!("../../../script/data/steel_sphere.lua");
@@ -686,7 +820,10 @@ fn steel_sphere_builds_and_rebuilds_within_ten_seconds() {
     let t0 = Instant::now();
     let (mut s, provider) = run(
         &mut ed,
-        vec![tool("run_script", json!({"title": "Steel sphere", "script": SPHERE, "params": {}}))],
+        vec![tool(
+            "run_script",
+            json!({"title": "Steel sphere", "script": SPHERE, "params": {}}),
+        )],
     );
     let draft_ms = t0.elapsed().as_millis();
     let results = tool_results(&provider);
@@ -808,10 +945,21 @@ fn floor_mep_12_bathrooms_routes_water_and_drains_in_thirty_seconds() {
         "live_writes_before_apply": wrote,
     }));
     assert_eq!(wrote, 0, "0 writes before Apply");
-    assert_eq!(metrics["clashes"], json!(0), "clashes with the structure: {metrics}");
-    assert_eq!(metrics["failed"], json!([]), "connectors left unrouted: {metrics}");
+    assert_eq!(
+        metrics["clashes"],
+        json!(0),
+        "clashes with the structure: {metrics}"
+    );
+    assert_eq!(
+        metrics["failed"],
+        json!([]),
+        "connectors left unrouted: {metrics}"
+    );
     if let Some(slope) = metrics["min_slope_pct"].as_f64() {
-        assert!(slope >= 2.0 - 1e-6, "a drain falls less than 2 %: {metrics}");
+        assert!(
+            slope >= 2.0 - 1e-6,
+            "a drain falls less than 2 %: {metrics}"
+        );
     }
     assert!(total_s <= MEP_GATE_S, "water and drains {total_s} s");
     let f = assert_services(&ed.model, true);

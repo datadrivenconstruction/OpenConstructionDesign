@@ -187,7 +187,13 @@ mod tests {
     fn area(m: &SceneMesh) -> f32 {
         m.triangles
             .iter()
-            .map(|t| area2(&[m.positions[t[0] as usize], m.positions[t[1] as usize], m.positions[t[2] as usize]]) / 2.0)
+            .map(|t| {
+                area2(&[
+                    m.positions[t[0] as usize],
+                    m.positions[t[1] as usize],
+                    m.positions[t[2] as usize],
+                ]) / 2.0
+            })
             .sum()
     }
 
@@ -206,8 +212,16 @@ mod tests {
         assert!(top.positions.iter().any(|p| p[2] == 0.3));
         assert!(bottom.positions.iter().any(|p| p[2] == 0.0));
         // edge band of layer 0: perimeter 12 x 0.1; layer 1: 12 x 0.2
-        assert!((area(top) - (8.0 + 12.0 * 0.1)).abs() < 1e-3, "{}", area(top));
-        assert!((area(bottom) - (8.0 + 12.0 * 0.2)).abs() < 1e-3, "{}", area(bottom));
+        assert!(
+            (area(top) - (8.0 + 12.0 * 0.1)).abs() < 1e-3,
+            "{}",
+            area(top)
+        );
+        assert!(
+            (area(bottom) - (8.0 + 12.0 * 0.2)).abs() < 1e-3,
+            "{}",
+            area(bottom)
+        );
         assert!(out.iter().all(|o| o.tag != 999));
         // nothing is lost or invented
         let total: f32 = out.iter().map(area).sum();
@@ -219,7 +233,11 @@ mod tests {
         let m = slab(1.0, 1.0, 1.0);
         let out = split(&m, &[(0.25, 1), (0.5, 2), (0.25, 3)], 9);
         let mid = of(&out, 2);
-        let side: Vec<_> = mid.positions.iter().filter(|p| p[2] > 0.0 && p[2] < 1.0).collect();
+        let side: Vec<_> = mid
+            .positions
+            .iter()
+            .filter(|p| p[2] > 0.0 && p[2] < 1.0)
+            .collect();
         assert!(!side.is_empty());
         for p in &mid.positions {
             // the middle layer has no face of its own on top or bottom

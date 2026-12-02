@@ -1313,7 +1313,8 @@ mod tests {
         assert_eq!(rule_quantity("Main"), None);
         // rule unit: the value is converted to SI
         assert!(rule("x", RuleOp::Eq, "3000 mm").test(Some("3 m")));
-        assert!(rule("x", RuleOp::Gt, crate::test_ru::ru("q_2500_mm")).test(Some(crate::test_ru::ru("q_3_m"))));
+        assert!(rule("x", RuleOp::Gt, crate::test_ru::ru("q_2500_mm"))
+            .test(Some(crate::test_ru::ru("q_3_m"))));
         assert!(rule("x", RuleOp::Lt, "1 000,5").test(Some("999")));
         // a number is not compared with text as a string
         assert!(!rule("x", RuleOp::Gt, "30").test(Some("EI60")));
@@ -1335,8 +1336,8 @@ mod tests {
             guid: None,
             categories: vec!["wall".into()],
         };
-        let len = m.add_param(&spec("Offset",ParamType::Length)).unwrap();
-        let yes = m.add_param(&spec("Bearing",ParamType::YesNo)).unwrap();
+        let len = m.add_param(&spec("Offset", ParamType::Length)).unwrap();
+        let yes = m.add_param(&spec("Bearing", ParamType::YesNo)).unwrap();
         let set = |param, id, value| ParamSet {
             param,
             kind: "wall".into(),
@@ -1401,7 +1402,11 @@ mod tests {
         let l2 = m.add_level("L2", 3.0).unwrap();
         let walls = ids(&m, "SELECT id FROM wall ORDER BY id");
         let v = ViewKey::Plan(lv);
-        hide_filter(&mut m, v, vec![rule(crate::test_ru::ru("param_level"), RuleOp::Eq, "L2")]);
+        hide_filter(
+            &mut m,
+            v,
+            vec![rule(crate::test_ru::ru("param_level"), RuleOp::Eq, "L2")],
+        );
         let a = m.view_paint(v).unwrap();
         assert!(!a.any_hidden);
         assert!(
@@ -1787,7 +1792,11 @@ mod tests {
         assert_eq!(ViewRange::default(), range(1.2, 0.0, 0.0));
         assert_eq!(ViewGfx::default().range.cut, ViewRange::DEFAULT_CUT);
         assert_eq!(m.plan_view_range(l1), ViewRange::default());
-        assert_eq!(m.plan_view_range(9999), ViewRange::default(), "unknown level");
+        assert_eq!(
+            m.plan_view_range(9999),
+            ViewRange::default(),
+            "unknown level"
+        );
         // a default range is not written, so stored specs of untouched views stay as they were
         let j: J = serde_json::from_str(&ViewGfx::default().to_json()).unwrap();
         assert!(j.get("range").is_none());
@@ -1819,7 +1828,10 @@ mod tests {
     #[test]
     fn top_plane_stored_only_when_set_and_checked() {
         let open = range(0.9, -0.2, 0.4);
-        assert!(open.to_json().get("top").is_none(), "older specs read unchanged");
+        assert!(
+            open.to_json().get("top").is_none(),
+            "older specs read unchanged"
+        );
         let topped = ViewRange {
             top: Some(2.5),
             ..open
@@ -1889,7 +1901,9 @@ mod tests {
                 ..Default::default()
             };
             assert!(m.set_view_gfx(v, &g).is_err());
-            assert!(m.add_view_template("Bad", &[TemplateField::ViewRange], &g).is_err());
+            assert!(m
+                .add_view_template("Bad", &[TemplateField::ViewRange], &g)
+                .is_err());
         }
         assert_eq!(m.view_gfx(v).unwrap(), before, "nothing written");
         assert!(m.view_templates().unwrap().is_empty());
@@ -1917,7 +1931,11 @@ mod tests {
         // a linked template controls the range and refuses a local change
         m.link_view_template(Some(t), &[p2]).unwrap();
         assert_eq!(m.plan_view_range(l2), r);
-        assert!(m.view_gfx(p2).unwrap().locked.contains(&TemplateField::ViewRange));
+        assert!(m
+            .view_gfx(p2)
+            .unwrap()
+            .locked
+            .contains(&TemplateField::ViewRange));
         assert!(matches!(
             m.set_view_range(p2, range(2.0, 0.0, 0.0)),
             Err(Error::Conflict(_))
@@ -1932,7 +1950,10 @@ mod tests {
         // unlinking keeps what the plan drew
         m.link_view_template(None, &[p2]).unwrap();
         assert_eq!(m.plan_view_range(l2), range(1.6, 0.1, 0.0));
-        assert_eq!(TemplateField::from_key("view_range"), Some(TemplateField::ViewRange));
+        assert_eq!(
+            TemplateField::from_key("view_range"),
+            Some(TemplateField::ViewRange)
+        );
     }
 
     #[test]

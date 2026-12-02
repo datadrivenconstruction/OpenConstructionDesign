@@ -246,9 +246,10 @@ pub fn ring(r: Rect) -> Vec<(f64, f64)> {
 
 /// Bounding rectangle of a ring.
 pub fn bounds(ring: &[(f64, f64)]) -> Rect {
-    ring.iter().fold((f64::MAX, f64::MAX, f64::MIN, f64::MIN), |b, p| {
-        (b.0.min(p.0), b.1.min(p.1), b.2.max(p.0), b.3.max(p.1))
-    })
+    ring.iter()
+        .fold((f64::MAX, f64::MAX, f64::MIN, f64::MIN), |b, p| {
+            (b.0.min(p.0), b.1.min(p.1), b.2.max(p.0), b.3.max(p.1))
+        })
 }
 
 fn up(x: f64, step: f64) -> f64 {
@@ -259,7 +260,11 @@ fn up(x: f64, step: f64) -> f64 {
 fn n(x: f64) -> String {
     let s = format!("{x:.2}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
-    if s == "-0" { "0".into() } else { s.to_string() }
+    if s == "-0" {
+        "0".into()
+    } else {
+        s.to_string()
+    }
 }
 
 fn infeasible(s: String) -> GenError {
@@ -276,11 +281,25 @@ impl Ctx<'_> {
         self.rs.get(id)
     }
 
-    fn say(&mut self, target: &'static str, rule: &'static str, key: &'static str, args: Vec<(&'static str, String)>) {
+    fn say(
+        &mut self,
+        target: &'static str,
+        rule: &'static str,
+        key: &'static str,
+        args: Vec<(&'static str, String)>,
+    ) {
         let value = self.rs.get(rule);
         let source = self.rs.source(rule).map_or("builtin", |l| l.name());
         let effect = why::effect(key, &args);
-        self.why.push(Why { target, rule, value, source, key, args, effect });
+        self.why.push(Why {
+            target,
+            rule,
+            value,
+            source,
+            key,
+            args,
+            effect,
+        });
     }
 }
 
@@ -288,7 +307,9 @@ impl Ctx<'_> {
 pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
     for id in RULES.iter().chain([&COLUMN_SIZE]) {
         if rules::def(id).and_then(|d| d.default).is_none() {
-            return Err(infeasible(format!("rule {id} is missing from the rule set")));
+            return Err(infeasible(format!(
+                "rule {id} is missing from the rule set"
+            )));
         }
     }
     let mut cx = Ctx { rs, why: vec![] };
@@ -299,9 +320,19 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
     let lane = cx.r("station.edge_lane");
     let (len, wid) = (pl + 2.0 * ez, pw + 2.0 * tw);
     let mid = wid * 0.5;
-    cx.say("box", "station.platform_length", "station_box", vec![
-        ("l", n(len)), ("w", n(wid)), ("pl", n(pl)), ("ez", n(ez)), ("pw", n(pw)), ("tw", n(tw)),
-    ]);
+    cx.say(
+        "box",
+        "station.platform_length",
+        "station_box",
+        vec![
+            ("l", n(len)),
+            ("w", n(wid)),
+            ("pl", n(pl)),
+            ("ez", n(ez)),
+            ("pw", n(pw)),
+            ("tw", n(tw)),
+        ],
+    );
 
     // elevations, ground at 0
     let rail = -cx.r("station.rail_depth");
@@ -322,25 +353,54 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
             n(need)
         )));
     }
-    cx.say("levels", "station.rail_depth", "station_levels", vec![
-        ("rail", n(-rail)), ("pz", n(pz)), ("cz", n(cz)), ("bz", n(bz)),
-    ]);
-    cx.say("levels", "station.platform_clear", "station_clear", vec![("h", n(clear)), ("min", n(need))]);
+    cx.say(
+        "levels",
+        "station.rail_depth",
+        "station_levels",
+        vec![
+            ("rail", n(-rail)),
+            ("pz", n(pz)),
+            ("cz", n(cz)),
+            ("bz", n(bz)),
+        ],
+    );
+    cx.say(
+        "levels",
+        "station.platform_clear",
+        "station_clear",
+        vec![("h", n(clear)), ("min", n(need))],
+    );
 
     // diaphragm walls: thicker with depth, a toe below the formation
     let exc = -base_bot;
     let step = cx.r("station.dwall_step");
-    let t = up(cx.r("station.dwall_min").max(exc * cx.r("station.dwall_per_depth")), step);
+    let t = up(
+        cx.r("station.dwall_min")
+            .max(exc * cx.r("station.dwall_per_depth")),
+        step,
+    );
     let toe = exc * cx.r("station.dwall_toe");
     let bottom = base_bot - toe;
-    cx.say("walls", "station.dwall_per_depth", "station_dwall", vec![
-        ("t", n(t)), ("bot", n(bottom)), ("exc", n(exc)), ("toe", n(toe)),
-    ]);
+    cx.say(
+        "walls",
+        "station.dwall_per_depth",
+        "station_dwall",
+        vec![
+            ("t", n(t)),
+            ("bot", n(bottom)),
+            ("exc", n(exc)),
+            ("toe", n(toe)),
+        ],
+    );
     let h = t * 0.5;
     let corners = [(-h, -h), (len + h, -h), (len + h, wid + h), (-h, wid + h)];
     let mut walls = vec![];
     // one band per level, so each level is closed for its rooms; the lowest takes the toe
-    let bands = [(Lvl::Track, bz, bottom, pz), (Lvl::Platform, pz, pz, cz), (Lvl::Concourse, cz, cz, 0.0)];
+    let bands = [
+        (Lvl::Track, bz, bottom, pz),
+        (Lvl::Platform, pz, pz, cz),
+        (Lvl::Concourse, cz, cz, 0.0),
+    ];
     for (level, at, from, to) in bands {
         for i in 0..corners.len() {
             walls.push(SWall {
@@ -354,14 +414,36 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
         }
     }
     for x in [ez, len - ez] {
-        walls.push(SWall { level: Lvl::Platform, a: (x, tw), b: (x, tw + pw), base_offset: 0.0, height: clear, kind: WallKind::Partition });
-        walls.push(SWall { level: Lvl::Concourse, a: (x, 0.0), b: (x, wid), base_offset: 0.0, height: roof_bot - cz, kind: WallKind::Partition });
+        walls.push(SWall {
+            level: Lvl::Platform,
+            a: (x, tw),
+            b: (x, tw + pw),
+            base_offset: 0.0,
+            height: clear,
+            kind: WallKind::Partition,
+        });
+        walls.push(SWall {
+            level: Lvl::Concourse,
+            a: (x, 0.0),
+            b: (x, wid),
+            base_offset: 0.0,
+            height: roof_bot - cz,
+            kind: WallKind::Partition,
+        });
     }
 
     // platform screen doors: a screen along each platform edge with a door at every train door
     let psd = cx.r("station.psd") >= 1.0;
-    let (psd_h, psd_w, pitch) = (cx.r("station.psd_height"), cx.r("station.psd_door_width"), cx.r("station.train_door_pitch"));
-    let doors_per_edge = if psd { (pl / pitch).floor().max(1.0) } else { 0.0 };
+    let (psd_h, psd_w, pitch) = (
+        cx.r("station.psd_height"),
+        cx.r("station.psd_door_width"),
+        cx.r("station.train_door_pitch"),
+    );
+    let doors_per_edge = if psd {
+        (pl / pitch).floor().max(1.0)
+    } else {
+        0.0
+    };
     if psd {
         let count = doors_per_edge as usize;
         // doors centred in equal bays of the platform, the screen between them
@@ -371,23 +453,71 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
             for k in 0..count {
                 let c = ez + bay * (k as f64 + 0.5);
                 if c - psd_w / 2.0 - from > 1e-9 {
-                    walls.push(SWall { level: Lvl::Platform, a: (from, y), b: (c - psd_w / 2.0, y), base_offset: 0.0, height: psd_h, kind: WallKind::ScreenDoor });
+                    walls.push(SWall {
+                        level: Lvl::Platform,
+                        a: (from, y),
+                        b: (c - psd_w / 2.0, y),
+                        base_offset: 0.0,
+                        height: psd_h,
+                        kind: WallKind::ScreenDoor,
+                    });
                 }
                 from = c + psd_w / 2.0;
             }
             if ez + pl - from > 1e-9 {
-                walls.push(SWall { level: Lvl::Platform, a: (from, y), b: (ez + pl, y), base_offset: 0.0, height: psd_h, kind: WallKind::ScreenDoor });
+                walls.push(SWall {
+                    level: Lvl::Platform,
+                    a: (from, y),
+                    b: (ez + pl, y),
+                    base_offset: 0.0,
+                    height: psd_h,
+                    kind: WallKind::ScreenDoor,
+                });
             }
         }
-        cx.say("psd", "station.psd", "station_psd", vec![("n", count.to_string()), ("h", n(psd_h)), ("w", n(psd_w)), ("pitch", n(pitch))]);
+        cx.say(
+            "psd",
+            "station.psd",
+            "station_psd",
+            vec![
+                ("n", count.to_string()),
+                ("h", n(psd_h)),
+                ("w", n(psd_w)),
+                ("pitch", n(pitch)),
+            ],
+        );
     }
 
     let inner = (0.0, 0.0, len, wid);
     let slabs = vec![
-        SSlab { level: Lvl::Track, offset: 0.0, thickness: bz - base_bot, ring: ring(inner), kind: SlabKind::Base },
-        SSlab { level: Lvl::Platform, offset: 0.0, thickness: floor, ring: ring((0.0, tw, len, tw + pw)), kind: SlabKind::Platform },
-        SSlab { level: Lvl::Concourse, offset: 0.0, thickness: floor, ring: ring(inner), kind: SlabKind::Concourse },
-        SSlab { level: Lvl::Concourse, offset: roof_top - cz, thickness: roof_top - roof_bot, ring: ring(inner), kind: SlabKind::Roof },
+        SSlab {
+            level: Lvl::Track,
+            offset: 0.0,
+            thickness: bz - base_bot,
+            ring: ring(inner),
+            kind: SlabKind::Base,
+        },
+        SSlab {
+            level: Lvl::Platform,
+            offset: 0.0,
+            thickness: floor,
+            ring: ring((0.0, tw, len, tw + pw)),
+            kind: SlabKind::Platform,
+        },
+        SSlab {
+            level: Lvl::Concourse,
+            offset: 0.0,
+            thickness: floor,
+            ring: ring(inner),
+            kind: SlabKind::Concourse,
+        },
+        SSlab {
+            level: Lvl::Concourse,
+            offset: roof_top - cz,
+            thickness: roof_top - roof_bot,
+            ring: ring(inner),
+            kind: SlabKind::Roof,
+        },
     ];
 
     // escalators: the peak flow over the banks, plus standby units
@@ -409,20 +539,47 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
             per_bank, n(well_wid), n(pw - 2.0 * lane)
         )));
     }
-    cx.say("escalators", "station.peak_flow", "station_escalators", vec![
-        ("n", n(per_bank * banks as f64)), ("banks", banks.to_string()), ("flow", n(flow)), ("cap", n(cap)), ("sb", n(standby)),
-    ]);
-    cx.say("escalators", "station.escalator_capacity", "station_capacity", vec![("cap", n(cap))]);
-    cx.say("escalators", "station.escalator_angle", "station_well", vec![
-        ("len", n(well_len)), ("wid", n(well_wid)), ("rise", n(rise)), ("angle", n(cx.r("station.escalator_angle"))), ("land", n(land)),
-    ]);
+    cx.say(
+        "escalators",
+        "station.peak_flow",
+        "station_escalators",
+        vec![
+            ("n", n(per_bank * banks as f64)),
+            ("banks", banks.to_string()),
+            ("flow", n(flow)),
+            ("cap", n(cap)),
+            ("sb", n(standby)),
+        ],
+    );
+    cx.say(
+        "escalators",
+        "station.escalator_capacity",
+        "station_capacity",
+        vec![("cap", n(cap))],
+    );
+    cx.say(
+        "escalators",
+        "station.escalator_angle",
+        "station_well",
+        vec![
+            ("len", n(well_len)),
+            ("wid", n(well_wid)),
+            ("rise", n(rise)),
+            ("angle", n(cx.r("station.escalator_angle"))),
+            ("land", n(land)),
+        ],
+    );
 
     // the fixed stair beside each bank: two flights turning on a landing, so a deep rise
     // still fits the platform; its footprint is measured by the stair layout itself
     let sw = cx.r("station.stair_width");
     let riser = cx.r("station.stair_riser");
     let stair_landing = lane;
-    let shape = ddc_geom::stair::Shape::U { left: true, first: None, gap: cx.r("station.stair_gap") };
+    let shape = ddc_geom::stair::Shape::U {
+        left: true,
+        first: None,
+        gap: cx.r("station.stair_gap"),
+    };
     let def = ddc_geom::stair::StairDef {
         origin: ddc_geom::v2(0.0, 0.0),
         angle: 0.0,
@@ -436,7 +593,9 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
         stringer: None,
         shape,
     };
-    let st = def.layout().map_err(|e| infeasible(format!("stair: {e:?}")))?;
+    let st = def
+        .layout()
+        .map_err(|e| infeasible(format!("stair: {e:?}")))?;
     let pts: Vec<(f64, f64)> = st
         .flights
         .iter()
@@ -452,9 +611,16 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
             n(stair_span), n(pw - 2.0 * lane)
         )));
     }
-    cx.say("stairs", "station.stair_width", "station_stairs", vec![
-        ("n", banks.to_string()), ("w", n(sw)), ("len", n(stair_len)),
-    ]);
+    cx.say(
+        "stairs",
+        "station.stair_width",
+        "station_stairs",
+        vec![
+            ("n", banks.to_string()),
+            ("w", n(sw)),
+            ("len", n(stair_len)),
+        ],
+    );
 
     let lifts = cx.r("station.lifts") as usize;
     let ls = cx.r("station.lift_shaft");
@@ -464,7 +630,12 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
             n(ls)
         )));
     }
-    cx.say("lifts", "station.lifts", "station_lifts", vec![("n", lifts.to_string()), ("s", n(ls))]);
+    cx.say(
+        "lifts",
+        "station.lifts",
+        "station_lifts",
+        vec![("n", lifts.to_string()), ("s", n(ls))],
+    );
 
     let mut shafts = vec![];
     let mut stairs = vec![];
@@ -491,33 +662,81 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
         let mut x = ez + span * (b as f64 + 0.5) - total * 0.5;
         for _ in 0..own as usize {
             let r = (x, mid - ls * 0.5, x + ls, mid + ls * 0.5);
-            shafts.push(SShaft { level: Lvl::Platform, top: Lvl::Ground, ring: ring(r), kind: ShaftKind::Lift });
+            shafts.push(SShaft {
+                level: Lvl::Platform,
+                top: Lvl::Ground,
+                ring: ring(r),
+                kind: ShaftKind::Lift,
+            });
             busy.push((Lvl::Platform, Lvl::Ground, r));
             x += ls + lane;
         }
         let well = (x, mid - well_wid * 0.5, x + well_len, mid + well_wid * 0.5);
-        shafts.push(SShaft { level: Lvl::Platform, top: Lvl::Concourse, ring: ring(well), kind: ShaftKind::EscalatorWell });
+        shafts.push(SShaft {
+            level: Lvl::Platform,
+            top: Lvl::Concourse,
+            ring: ring(well),
+            kind: ShaftKind::EscalatorWell,
+        });
         busy.push((Lvl::Platform, Lvl::Concourse, well));
         for k in 0..per_bank as usize {
             let y = well.1 + ew * (k as f64 + 0.5);
-            escalators.push(SEscalator { bank: b, bottom: (well.0 + land, y, pz), top: (well.2 - land, y, cz), width: ew });
+            escalators.push(SEscalator {
+                bank: b,
+                bottom: (well.0 + land, y, pz),
+                top: (well.2 - land, y, cz),
+                width: ew,
+            });
         }
         x = well.2 + lane;
-        let sr = (x, mid - stair_span * 0.5, x + stair_len, mid + stair_span * 0.5);
-        shafts.push(SShaft { level: Lvl::Platform, top: Lvl::Concourse, ring: ring(sr), kind: ShaftKind::StairWell });
+        let sr = (
+            x,
+            mid - stair_span * 0.5,
+            x + stair_len,
+            mid + stair_span * 0.5,
+        );
+        shafts.push(SShaft {
+            level: Lvl::Platform,
+            top: Lvl::Concourse,
+            ring: ring(sr),
+            kind: ShaftKind::StairWell,
+        });
         busy.push((Lvl::Platform, Lvl::Concourse, sr));
         // the layout's origin moved so its footprint fills the well
         let origin = (x - foot.0, mid - (foot.1 + foot.3) * 0.5);
-        stairs.push(SStair { level: Lvl::Platform, top: Lvl::Concourse, origin, angle: 0.0, shape, width: sw, max_riser: riser, landing: stair_landing });
+        stairs.push(SStair {
+            level: Lvl::Platform,
+            top: Lvl::Concourse,
+            origin,
+            angle: 0.0,
+            shape,
+            width: sw,
+            max_riser: riser,
+            landing: stair_landing,
+        });
         // the way on to the street: a bank of escalators at the side of the concourse
         let c = ez + span * (b as f64 + 0.5);
-        let (y0, y1) = if b % 2 == 0 { (lane, lane + entrance_wid) } else { (wid - lane - entrance_wid, wid - lane) };
+        let (y0, y1) = if b % 2 == 0 {
+            (lane, lane + entrance_wid)
+        } else {
+            (wid - lane - entrance_wid, wid - lane)
+        };
         let e = (c - entrance_len * 0.5, y0, c + entrance_len * 0.5, y1);
-        shafts.push(SShaft { level: Lvl::Concourse, top: Lvl::Ground, ring: ring(e), kind: ShaftKind::EntranceWell });
+        shafts.push(SShaft {
+            level: Lvl::Concourse,
+            top: Lvl::Ground,
+            ring: ring(e),
+            kind: ShaftKind::EntranceWell,
+        });
         busy.push((Lvl::Concourse, Lvl::Ground, e));
         for k in 0..per_bank as usize {
             let y = y0 + ew * (k as f64 + 0.5);
-            escalators.push(SEscalator { bank: b, bottom: (e.0 + land, y, cz), top: (e.2 - land, y, 0.0), width: ew });
+            escalators.push(SEscalator {
+                bank: b,
+                bottom: (e.0 + land, y, cz),
+                top: (e.2 - land, y, 0.0),
+                width: ew,
+            });
         }
     }
 
@@ -532,10 +751,20 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
             n(side)
         )));
     }
-    cx.say("vent", "station.vent_flow", "station_vent", vec![("n", n(2.0)), ("s", n(side)), ("flow", n(vf)), ("v", n(vv))]);
+    cx.say(
+        "vent",
+        "station.vent_flow",
+        "station_vent",
+        vec![("n", n(2.0)), ("s", n(side)), ("flow", n(vf)), ("v", n(vv))],
+    );
     for x in [lane, len - lane - side] {
         let r = (x, mid - side * 0.5, x + side, mid + side * 0.5);
-        shafts.push(SShaft { level: Lvl::Track, top: Lvl::Ground, ring: ring(r), kind: ShaftKind::Vent });
+        shafts.push(SShaft {
+            level: Lvl::Track,
+            top: Lvl::Ground,
+            ring: ring(r),
+            kind: ShaftKind::Vent,
+        });
         busy.push((Lvl::Track, Lvl::Ground, r));
     }
 
@@ -547,7 +776,9 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
     let pitch = pl / bays;
     // a column stands on the floors from its base up to, not into, its top; a shaft opens every
     // floor from its base to its top, the top floor's slab included
-    let spans = |lo: Lvl, hi: Lvl, s: &(Lvl, Lvl, Rect)| (depth(hi) + 1).max(depth(s.1)) <= depth(lo).min(depth(s.0));
+    let spans = |lo: Lvl, hi: Lvl, s: &(Lvl, Lvl, Rect)| {
+        (depth(hi) + 1).max(depth(s.1)) <= depth(lo).min(depth(s.0))
+    };
     for k in 1..bays as usize {
         let at = (ez + pitch * k as f64, mid);
         let free = |lo: Lvl, hi: Lvl| {
@@ -557,15 +788,34 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
             })
         };
         if free(Lvl::Platform, Lvl::Concourse) {
-            columns.push(SColumn { level: Lvl::Platform, top: Some(Lvl::Concourse), top_offset: -floor, at, size: csz });
+            columns.push(SColumn {
+                level: Lvl::Platform,
+                top: Some(Lvl::Concourse),
+                top_offset: -floor,
+                at,
+                size: csz,
+            });
         }
         if free(Lvl::Concourse, Lvl::Ground) {
-            columns.push(SColumn { level: Lvl::Concourse, top: None, top_offset: roof_bot - cz, at, size: csz });
+            columns.push(SColumn {
+                level: Lvl::Concourse,
+                top: None,
+                top_offset: roof_bot - cz,
+                at,
+                size: csz,
+            });
         }
     }
-    cx.say("columns", "station.column_spacing", "station_columns", vec![
-        ("n", columns.len().to_string()), ("c", n(csz)), ("sp", n(sp)),
-    ]);
+    cx.say(
+        "columns",
+        "station.column_spacing",
+        "station_columns",
+        vec![
+            ("n", columns.len().to_string()),
+            ("c", n(csz)),
+            ("sp", n(sp)),
+        ],
+    );
 
     // evacuation: two full trains on the platform, up every escalator but one out of service,
     // and up the stairs
@@ -574,13 +824,25 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
     let per_min = running * cap / 60.0 + banks as f64 * sw * cx.r("station.stair_flow");
     let evac = people / per_min;
     let lim = cx.r("station.evac_time");
-    cx.say("evac", "station.evac_time", "station_evac", vec![
-        ("t", n(evac)), ("people", n(people)), ("cap", n(per_min)), ("lim", n(lim)),
-    ]);
+    cx.say(
+        "evac",
+        "station.evac_time",
+        "station_evac",
+        vec![
+            ("t", n(evac)),
+            ("people", n(people)),
+            ("cap", n(per_min)),
+            ("lim", n(lim)),
+        ],
+    );
     let mut issues = vec![];
 
     // barrel vaults over the trackways and the platform, one segment per bay along the box
-    let (rise_k, bay, spring) = (cx.r("station.vault_rise"), cx.r("station.vault_bay"), cx.r("station.vault_spring"));
+    let (rise_k, bay, spring) = (
+        cx.r("station.vault_rise"),
+        cx.r("station.vault_bay"),
+        cx.r("station.vault_spring"),
+    );
     let nb = (len / bay - 1e-9).ceil().max(1.0) as usize;
     let seg = len / nb as f64;
     let mut vaults = vec![];
@@ -598,24 +860,50 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
             .collect();
         for k in 0..nb {
             let x_end = seg * (k as f64 + 1.0);
-            vaults.push(SVault { level: Lvl::Platform, a: (x_end, y0), b: (x_end, y1), profile: profile.clone(), depth: seg, offset: clear - rise });
+            vaults.push(SVault {
+                level: Lvl::Platform,
+                a: (x_end, y0),
+                b: (x_end, y1),
+                profile: profile.clone(),
+                depth: seg,
+                offset: clear - rise,
+            });
         }
     }
-    cx.say("vaults", "station.vault_rise", "station_vaults", vec![("n", vaults.len().to_string()), ("k", n(rise_k)), ("bay", n(seg))]);
+    cx.say(
+        "vaults",
+        "station.vault_rise",
+        "station_vaults",
+        vec![
+            ("n", vaults.len().to_string()),
+            ("k", n(rise_k)),
+            ("bay", n(seg)),
+        ],
+    );
     if flat {
         issues.push("a vault is flatter than station.vault_rise asks: the platform clear height leaves no room for the full rise; raise station.rail_depth or lower station.vault_rise".to_string());
     }
     let margin = cx.r("station.ground_margin");
     // the hole is the box with its walls; the strips run `margin` beyond it
     let hole = (-t, -t, len + t, wid + t);
-    let out = (hole.0 - margin, hole.1 - margin, hole.2 + margin, hole.3 + margin);
+    let out = (
+        hole.0 - margin,
+        hole.1 - margin,
+        hole.2 + margin,
+        hole.3 + margin,
+    );
     let ground = vec![
         ring((out.0, hole.1, hole.0, hole.3)),
         ring((hole.2, hole.1, out.2, hole.3)),
         ring((out.0, out.1, out.2, hole.1)),
         ring((out.0, hole.3, out.2, out.3)),
     ];
-    cx.say("ground", "station.ground_margin", "station_ground", vec![("m", n(margin))]);
+    cx.say(
+        "ground",
+        "station.ground_margin",
+        "station_ground",
+        vec![("m", n(margin))],
+    );
     if evac > lim {
         issues.push(format!(
             "the platform clears in {} min, station.evac_time allows {} min: add escalators (station.peak_flow, station.escalator_banks) or widen station.stair_width",
@@ -625,12 +913,48 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
 
     let ch = clear;
     let rooms = vec![
-        SRoom { level: Lvl::Platform, class: "platform", name: "Platform", point: (len * 0.5, mid), height: ch },
-        SRoom { level: Lvl::Platform, class: "platform_services", name: "Platform services room", point: (ez * 0.5, mid), height: ch },
-        SRoom { level: Lvl::Platform, class: "platform_services", name: "Platform services room", point: (len - ez * 0.5, mid), height: ch },
-        SRoom { level: Lvl::Concourse, class: "concourse", name: "Concourse and ticket hall", point: (len * 0.5, mid), height: roof_bot - cz },
-        SRoom { level: Lvl::Concourse, class: "fan_room", name: "Tunnel ventilation plant room", point: (ez * 0.5, mid), height: roof_bot - cz },
-        SRoom { level: Lvl::Concourse, class: "substation", name: "Traction substation and plant", point: (len - ez * 0.5, mid), height: roof_bot - cz },
+        SRoom {
+            level: Lvl::Platform,
+            class: "platform",
+            name: "Platform",
+            point: (len * 0.5, mid),
+            height: ch,
+        },
+        SRoom {
+            level: Lvl::Platform,
+            class: "platform_services",
+            name: "Platform services room",
+            point: (ez * 0.5, mid),
+            height: ch,
+        },
+        SRoom {
+            level: Lvl::Platform,
+            class: "platform_services",
+            name: "Platform services room",
+            point: (len - ez * 0.5, mid),
+            height: ch,
+        },
+        SRoom {
+            level: Lvl::Concourse,
+            class: "concourse",
+            name: "Concourse and ticket hall",
+            point: (len * 0.5, mid),
+            height: roof_bot - cz,
+        },
+        SRoom {
+            level: Lvl::Concourse,
+            class: "fan_room",
+            name: "Tunnel ventilation plant room",
+            point: (ez * 0.5, mid),
+            height: roof_bot - cz,
+        },
+        SRoom {
+            level: Lvl::Concourse,
+            class: "substation",
+            name: "Traction substation and plant",
+            point: (len - ez * 0.5, mid),
+            height: roof_bot - cz,
+        },
     ];
 
     let metrics = vec![
@@ -640,7 +964,10 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
         ("dwall_thickness", t),
         ("lowest_z", bottom),
         ("escalators", per_bank * banks as f64),
-        ("entrance_escalators", (escalators.len() as f64) - per_bank * banks as f64),
+        (
+            "entrance_escalators",
+            (escalators.len() as f64) - per_bank * banks as f64,
+        ),
         ("lifts", lifts as f64),
         ("lift_load", cx.r("station.lift_load")),
         ("shafts", shafts.len() as f64),

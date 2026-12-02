@@ -1134,7 +1134,8 @@ fn generic_mirror_matches_the_annotation_mirror() {
     let b = m.add_anno(view, &text, None, None).unwrap();
     let (p, q) = ((-1.0, 0.5), (2.0, 3.0));
     m.mirror_elements(&[Target::Anno(a)], p, q, false).unwrap();
-    m.transform_annos(&[b], AnnoXf::Mirror { a: p, b: q }).unwrap();
+    m.transform_annos(&[b], AnnoXf::Mirror { a: p, b: q })
+        .unwrap();
     let (sa, sb) = (m.anno(a).unwrap().shape, m.anno(b).unwrap().shape);
     let (AnnoShape::Text(ta), AnnoShape::Text(tb)) = (&sa, &sb) else {
         panic!("not text")
@@ -1163,9 +1164,21 @@ fn upgrade_writes(p: &str) -> u64 {
 
 fn names(m: &Model) -> (Vec<String>, Vec<String>, Vec<String>) {
     (
-        m.text_styles().unwrap().into_iter().map(|s| s.name).collect(),
-        m.line_styles().unwrap().into_iter().map(|s| s.name).collect(),
-        m.detail_defs().unwrap().into_iter().map(|d| d.name).collect(),
+        m.text_styles()
+            .unwrap()
+            .into_iter()
+            .map(|s| s.name)
+            .collect(),
+        m.line_styles()
+            .unwrap()
+            .into_iter()
+            .map(|s| s.name)
+            .collect(),
+        m.detail_defs()
+            .unwrap()
+            .into_iter()
+            .map(|d| d.name)
+            .collect(),
     )
 }
 
@@ -1200,7 +1213,10 @@ fn deleted_builtin_styles_stay_deleted_on_reopen() {
     let mut m = Model::open(ps).unwrap();
     assert_eq!(names(&m), before);
     m.snapshot_to(&b).unwrap();
-    assert!(std::fs::read(&a).unwrap() == std::fs::read(&b).unwrap(), "saves differ");
+    assert!(
+        std::fs::read(&a).unwrap() == std::fs::read(&b).unwrap(),
+        "saves differ"
+    );
     assert!(matches!(m.undo(), Err(Error::NothingToUndo)));
     assert_eq!(names(&m), before, "undo after open brings nothing back");
     drop(m);
@@ -1230,9 +1246,20 @@ fn an_old_file_is_seeded_once() {
     }
     let mut m = Model::open(ps).unwrap();
     let seeded = names(&m);
-    assert_eq!(seeded.1.len(), LINE_SEED.len(), "line styles seeded by the upgrade");
-    assert_eq!(seeded.2.len(), builtin_details().len(), "details seeded by the upgrade");
-    assert!(!seeded.0.iter().any(|n| n == "title_7"), "kept table keeps the deletion");
+    assert_eq!(
+        seeded.1.len(),
+        LINE_SEED.len(),
+        "line styles seeded by the upgrade"
+    );
+    assert_eq!(
+        seeded.2.len(),
+        builtin_details().len(),
+        "details seeded by the upgrade"
+    );
+    assert!(
+        !seeded.0.iter().any(|n| n == "title_7"),
+        "kept table keeps the deletion"
+    );
     assert!(matches!(m.undo(), Err(Error::NothingToUndo)));
     drop(m);
     assert_eq!(upgrade_writes(ps), 0, "seeded once");

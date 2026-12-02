@@ -302,7 +302,9 @@ impl Model {
         let tx = self.db.unchecked_transaction()?;
         let own = match id {
             Some(i) => tx
-                .query_row("SELECT id FROM fam_doc WHERE id=?1", [i], |r| r.get::<_, i64>(0))
+                .query_row("SELECT id FROM fam_doc WHERE id=?1", [i], |r| {
+                    r.get::<_, i64>(0)
+                })
                 .optional()?,
             None => None,
         };
@@ -504,7 +506,11 @@ mod tests {
         let ops = m.journal_len().unwrap();
         let n = import(&mut m, ld.family, &csv);
         assert_eq!(n.types, 0, "untouched re-import writes nothing");
-        assert_eq!(m.journal_len().unwrap(), ops, "no operation for zero changes");
+        assert_eq!(
+            m.journal_len().unwrap(),
+            ops,
+            "no operation for zero changes"
+        );
         // empty cell keeps Std's W; only the new type is written, as one undo step
         let n = import(&mut m, ld.family, "Type,W (mm)\nStd,\nWide,2000\n");
         assert_eq!(n.types, 1);
@@ -538,7 +544,11 @@ mod tests {
         assert_eq!(import(&mut m, ld.family, &csv).types, 0, "{csv}");
         assert_eq!(m.journal_len().unwrap(), ops);
         // `"` in the file updates the type stored with `'` instead of adding a twin
-        let n = import(&mut m, ld.family, "Type,W (mm)\n\"Pipe 12\"\" long\",2000\n");
+        let n = import(
+            &mut m,
+            ld.family,
+            "Type,W (mm)\n\"Pipe 12\"\" long\",2000\n",
+        );
         assert_eq!(n.types, 1);
         assert_eq!(names(&m), ["Pipe 12' long", "Rod \"A\""]);
         let ty = m.family_types(ld.family).unwrap();
@@ -595,12 +605,18 @@ mod tests {
     #[test]
     fn type_overwrites_counts_then_one_undo_restores() {
         let (mut m, level) = model();
-        assert!(m.type_overwrites(BOX).unwrap().is_empty(), "new family: nothing replaced");
+        assert!(
+            m.type_overwrites(BOX).unwrap().is_empty(),
+            "new family: nothing replaced"
+        );
         let ld = m.load_family_def(BOX, false).unwrap();
         let t = m.comp_type_id(ld.family, "Std").unwrap().unwrap();
         m.add_component(&CompSpec::at(level, t, 0.0, 0.0)).unwrap();
         m.add_component(&CompSpec::at(level, t, 2.0, 0.0)).unwrap();
-        assert!(m.type_overwrites(BOX).unwrap().is_empty(), "same values: no change");
+        assert!(
+            m.type_overwrites(BOX).unwrap().is_empty(),
+            "same values: no change"
+        );
         let wide = BOX.replace("type \"Std\" W=1m", "type \"Std\" W=2m\ntype \"New\" W=3m");
         let ow = m.type_overwrites(&wide).unwrap();
         assert_eq!(
@@ -620,9 +636,15 @@ mod tests {
         assert!((w(&m) - 1.0).abs() < 1e-9);
         m.load_family_def(&wide, true).unwrap();
         assert!((w(&m) - 2.0).abs() < 1e-9);
-        assert!(m.type_overwrites(&wide).unwrap().is_empty(), "applied: nothing left");
+        assert!(
+            m.type_overwrites(&wide).unwrap().is_empty(),
+            "applied: nothing left"
+        );
         m.undo().unwrap();
-        assert!((w(&m) - 1.0).abs() < 1e-9, "one undo step restores the value");
+        assert!(
+            (w(&m) - 1.0).abs() < 1e-9,
+            "one undo step restores the value"
+        );
         assert_eq!(m.family_types(ld.family).unwrap().len(), 1);
     }
 

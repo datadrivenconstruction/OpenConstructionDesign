@@ -12,16 +12,16 @@ pub mod multi_ui;
 pub mod ui;
 pub mod xlsx_in;
 
+use crate::doc_lang::AsLang;
 use crate::editor::cw::{panel_kind_parse, panel_label_in, PANEL_KINDS};
 use crate::editor::{Editor, Sel};
-use crate::opening_tool::Kind as OpKind;
 use crate::expr_field::Scope;
+use crate::opening_tool::Kind as OpKind;
 use crate::units::{
     area_in_units, edit_length, fmt_fixed, fmt_num, fmt_num_en, parse_edit_length,
     parse_edit_length_lang, precision, ui_decimal_mark, volume_in_units, DecimalMark, InputError,
     NumError, Units,
 };
-use crate::doc_lang::AsLang;
 use ddc_ui::i18n::Lang;
 use std::cmp::Ordering;
 
@@ -556,7 +556,10 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                 col("h", tl(lang, "sched.col.height"), K::Len, E::No),
                 col("area", tl(lang, "sched.col.area"), K::Area, E::No),
             ];
-            cols[2].choices = PANEL_KINDS.iter().map(|k| panel_label_in(*k, lang)).collect();
+            cols[2].choices = PANEL_KINDS
+                .iter()
+                .map(|k| panel_label_in(*k, lang))
+                .collect();
             for c in &ed.curtains {
                 for (k, cell) in c.layout.layout.cells.iter().enumerate() {
                     let p = c.layout.panels.get(k).cloned().unwrap_or_default();
@@ -786,7 +789,11 @@ fn unit_factor(k: Kind, unit: &str) -> Option<f64> {
 /// has none (the other end of `a..b`).
 fn operand(rest: &str, k: Kind, u: Units, mark: DecimalMark, unit: Option<&str>) -> Option<f64> {
     let (num, own) = split_unit(rest);
-    let word = if own.is_empty() { unit.unwrap_or("") } else { own };
+    let word = if own.is_empty() {
+        unit.unwrap_or("")
+    } else {
+        own
+    };
     if !word.is_empty() {
         if let (Some(f), Ok(x)) = (unit_factor(k, word), typed_num(num, mark)) {
             return Some(export_num(x * f, k, u));
@@ -1022,7 +1029,12 @@ pub fn agg_col(tb: &Table, rows: &[u32], j: usize) -> Option<Agg> {
     if !c.kind.numeric() || REFS.contains(&c.key.as_str()) {
         return None;
     }
-    let mut a = Agg { count: 0, min: f64::INFINITY, max: f64::NEG_INFINITY, err: false };
+    let mut a = Agg {
+        count: 0,
+        min: f64::INFINITY,
+        max: f64::NEG_INFINITY,
+        err: false,
+    };
     for &i in rows {
         match &tb.rows[i as usize].vals[j] {
             Val::N(x) if x.is_finite() => {
@@ -1177,7 +1189,11 @@ fn export_book(
             None if p == 0 => {
                 let lab = crate::tr("sch.total", &[("n", "\u{1f}")]);
                 let (pre, post) = lab.split_once('\u{1f}').unwrap_or((&lab, ""));
-                C::CountLabel { pre: pre.into(), post: post.into(), n: rows.len() }
+                C::CountLabel {
+                    pre: pre.into(),
+                    post: post.into(),
+                    n: rows.len(),
+                }
             }
             None => C::Text(String::new()),
         })
@@ -1190,7 +1206,13 @@ fn export_book(
             group::Line::Head { depth, text, n } => L::Head {
                 text: format!("{}{text} \u{b7} {n}", "  ".repeat(*depth as usize)),
             },
-            group::Line::Sub { depth, tot, n, common, .. } => L::Sub {
+            group::Line::Sub {
+                depth,
+                tot,
+                n,
+                common,
+                ..
+            } => L::Sub {
                 cells: cols
                     .iter()
                     .enumerate()
@@ -1228,7 +1250,14 @@ fn export_book(
         }
         let key = xlsx_in::key_grid(model, &headers, &data);
         return ddc_io::xlsx::export_keyed_table_lines_with_key(
-            path, &sheet, &headers, &formats, &data, &out, Some(&trow), &key,
+            path,
+            &sheet,
+            &headers,
+            &formats,
+            &data,
+            &out,
+            Some(&trow),
+            &key,
         );
     }
     if lines.is_empty() {
@@ -1286,12 +1315,10 @@ pub fn apply_edit(ed: &mut Editor, tb: &Table, row: usize, col: usize, text: &st
             Some(v) if v.is_finite() && v > 0.0 => ed.edit_curtain(r.id, |s| s.height = v),
             _ => bad(ed),
         },
-        (Cat::Panels, "kind") => {
-            match panel_kind_parse(&text) {
-                Some(k) => ed.set_panel_kind(r.id, r.sub, k),
-                None => ed.status = Some(panel_kind_unknown_status(crate::ui_lang_now(), &text)),
-            }
-        }
+        (Cat::Panels, "kind") => match panel_kind_parse(&text) {
+            Some(k) => ed.set_panel_kind(r.id, r.sub, k),
+            None => ed.status = Some(panel_kind_unknown_status(crate::ui_lang_now(), &text)),
+        },
         (Cat::Panels, "name") => ed.set_panel(r.id, r.sub, |p| p.name = text),
         (Cat::Slabs, "slope") => match num() {
             Some(v) => ed.set_slab_slope_percent(r.id, v),
@@ -1323,7 +1350,9 @@ pub fn edit_text(v: &Val, k: Kind, u: Units) -> String {
     };
     // ungrouped in English: the field shows what is typed, `typed_num` reads both back
     match crate::units::ui_decimal_mark() {
-        crate::units::DecimalMark::Comma => crate::units::fmt_num_comma(n, d).replace('\u{a0}', " "),
+        crate::units::DecimalMark::Comma => {
+            crate::units::fmt_num_comma(n, d).replace('\u{a0}', " ")
+        }
         crate::units::DecimalMark::Point => fmt_fixed(n, d),
     }
 }
@@ -1386,7 +1415,10 @@ mod tests {
         apply_edit(&mut e, &tb, 0, ty, &name);
         assert_eq!(build(&e, Cat::Walls).rows[0].vals[ty], Val::T(name));
         let s = tsv(&tb, &[0], &[0, len], Units::Metric);
-        assert!(s.starts_with("\u{2116}\t\u{414}\u{43b}\u{438}\u{43d}\u{430}, \u{43c}\u{43c}\n"), "{s}");
+        assert!(
+            s.starts_with("\u{2116}\t\u{414}\u{43b}\u{438}\u{43d}\u{430}, \u{43c}\u{43c}\n"),
+            "{s}"
+        );
     }
 
     #[test]
@@ -1415,7 +1447,11 @@ mod tests {
         assert_eq!(en("-1,000.5"), Ok(-1000.5));
         assert_eq!(en("2.000"), Ok(2.0));
         assert_eq!(en("0"), Ok(0.0));
-        assert_eq!(en("1,5"), Err(NumError::CommaDecimal), "ambiguous, never 1.5 or 15");
+        assert_eq!(
+            en("1,5"),
+            Err(NumError::CommaDecimal),
+            "ambiguous, never 1.5 or 15"
+        );
         assert_eq!(ru("1 234,5"), Ok(1234.5));
         assert_eq!(ru("1\u{a0}234"), Ok(1234.0));
         assert_eq!(ru("-1\u{a0}000,5"), Ok(-1000.5));
@@ -1430,13 +1466,19 @@ mod tests {
     fn numeric_filter_reads_the_ui_mark() {
         let m = Units::Metric;
         with_mark(DecimalMark::Point, || {
-            assert!(matches(&Val::N(1234.0), Kind::Num, "=1,234", m), "not 1.234");
+            assert!(
+                matches(&Val::N(1234.0), Kind::Num, "=1,234", m),
+                "not 1.234"
+            );
             assert!(!matches(&Val::N(1.234), Kind::Num, "=1,234", m));
             assert!(matches(&Val::N(1234.5), Kind::Num, ">=1,234.5", m));
             assert!(matches(&Val::N(-5.0), Kind::Num, ">-1,000.5", m));
             assert!(matches(&Val::N(2.0), Kind::Num, "=2.000", m));
             assert!(matches(&Val::N(0.0), Kind::Num, "=0", m));
-            assert!(!matches(&Val::N(1.5), Kind::Num, "=1,5", m), "refused, matches nothing");
+            assert!(
+                !matches(&Val::N(1.5), Kind::Num, "=1,5", m),
+                "refused, matches nothing"
+            );
             assert!(!matches(&Val::N(15.0), Kind::Num, "=1,5", m));
             assert!(matches(&Val::N(1234.0), Kind::Num, "<>1,000", m));
         });
@@ -1472,21 +1514,45 @@ mod tests {
         crate::with_test_lang(true, || {
             with_mark(DecimalMark::Comma, || {
                 apply_edit(&mut e, &tb, 0, len, "6\u{a0}500,5");
-                let Val::N(v) = val(&e) else { panic!("{:?}", e.status) };
+                let Val::N(v) = val(&e) else {
+                    panic!("{:?}", e.status)
+                };
                 assert!((v - 6.5005).abs() < 1e-6, "{v} {:?}", e.status);
             });
         });
-        assert_eq!(cell_num("-1,000.5", Kind::Num, Units::Metric, DecimalMark::Point), Ok(-1000.5));
-        assert_eq!(cell_num("12,5 %", Kind::Pct, Units::Metric, DecimalMark::Comma), Ok(12.5));
-        assert_eq!(cell_num("0.00", Kind::Area, Units::Metric, DecimalMark::Point), Ok(0.0));
-        assert_eq!(cell_num("1,5", Kind::Mass, Units::Metric, DecimalMark::Point), Err(true));
-        assert_eq!(cell_num("x", Kind::Num, Units::Metric, DecimalMark::Point), Err(false));
+        assert_eq!(
+            cell_num("-1,000.5", Kind::Num, Units::Metric, DecimalMark::Point),
+            Ok(-1000.5)
+        );
+        assert_eq!(
+            cell_num("12,5 %", Kind::Pct, Units::Metric, DecimalMark::Comma),
+            Ok(12.5)
+        );
+        assert_eq!(
+            cell_num("0.00", Kind::Area, Units::Metric, DecimalMark::Point),
+            Ok(0.0)
+        );
+        assert_eq!(
+            cell_num("1,5", Kind::Mass, Units::Metric, DecimalMark::Point),
+            Err(true)
+        );
+        assert_eq!(
+            cell_num("x", Kind::Num, Units::Metric, DecimalMark::Point),
+            Err(false)
+        );
     }
 
     #[test]
     fn edit_text_reads_back_in_both_languages() {
         use crate::units::{set_ui_decimal_mark, DecimalMark};
-        let kinds = [Kind::Area, Kind::Vol, Kind::Pct, Kind::Mass, Kind::Num, Kind::Text];
+        let kinds = [
+            Kind::Area,
+            Kind::Vol,
+            Kind::Pct,
+            Kind::Mass,
+            Kind::Num,
+            Kind::Text,
+        ];
         for (mark, ru) in [(DecimalMark::Comma, true), (DecimalMark::Point, false)] {
             set_ui_decimal_mark(mark);
             crate::with_test_lang(ru, || {
@@ -1501,8 +1567,20 @@ mod tests {
 
     #[test]
     fn natural_order_and_filters() {
-        assert_eq!(natural("\u{421}\u{442}\u{435}\u{43d}\u{430} 2", "\u{421}\u{442}\u{435}\u{43d}\u{430} 10"), Ordering::Less);
-        assert_eq!(natural_low("\u{441}\u{442}\u{435}\u{43d}\u{430} 2", "\u{441}\u{442}\u{435}\u{43d}\u{430} 10"), Ordering::Less);
+        assert_eq!(
+            natural(
+                "\u{421}\u{442}\u{435}\u{43d}\u{430} 2",
+                "\u{421}\u{442}\u{435}\u{43d}\u{430} 10"
+            ),
+            Ordering::Less
+        );
+        assert_eq!(
+            natural_low(
+                "\u{441}\u{442}\u{435}\u{43d}\u{430} 2",
+                "\u{441}\u{442}\u{435}\u{43d}\u{430} 10"
+            ),
+            Ordering::Less
+        );
         assert_eq!(natural_low("\u{430}", "\u{431}"), Ordering::Less);
         assert!(matches(&Val::N(2.5), Kind::Area, "=2,5", Units::Metric));
         assert!(matches(
@@ -1560,13 +1638,18 @@ mod tests {
         while let Some(i) = rest.find("<f>") {
             rest = &rest[i + 3..];
             let (f, tail) = rest.split_once("</f>").unwrap();
-            let v = tail.split_once("<v>").map_or("", |(_, v)| v.split("</v>").next().unwrap());
+            let v = tail
+                .split_once("<v>")
+                .map_or("", |(_, v)| v.split("</v>").next().unwrap());
             out.push((f.to_string(), v.to_string()));
         }
         out
     }
 
-    fn export_walls(rows_of: impl Fn(&Table) -> Vec<u32>, tag: &str) -> (Table, Vec<u32>, std::path::PathBuf) {
+    fn export_walls(
+        rows_of: impl Fn(&Table) -> Vec<u32>,
+        tag: &str,
+    ) -> (Table, Vec<u32>, std::path::PathBuf) {
         let mut e = Editor::new_in_memory().unwrap();
         room(&mut e);
         let tb = build(&e, Cat::Walls);
@@ -1583,18 +1666,33 @@ mod tests {
         let (sheet, wbk) = book_xml(&p);
         let n = ord.len();
         let f = subtotals(&sheet);
-        let sums: Vec<_> = f.iter().filter(|(f, _)| f.starts_with("SUBTOTAL(109,")).collect();
+        let sums: Vec<_> = f
+            .iter()
+            .filter(|(f, _)| f.starts_with("SUBTOTAL(109,"))
+            .collect();
         let want = totals(&tb, &ord).iter().filter(|t| t.is_some()).count();
         assert!(want > 0 && sums.len() == want, "{f:?}");
         for (f, _) in &sums {
-            assert!(f.contains("2:") && f.ends_with(&format!("{})", n + 1)), "{f}");
+            assert!(
+                f.contains("2:") && f.ends_with(&format!("{})", n + 1)),
+                "{f}"
+            );
         }
         assert!(f.iter().any(|(f, _)| f.contains("SUBTOTAL(103,")), "{f:?}");
         assert!(wbk.contains("ddc_total_row"), "{wbk}");
         // totals row (sheet row n+2) stays outside the autofilter range
         assert!(sheet.contains(&format!("<c r=\"A{}\"", n + 2)));
-        let af = sheet.split("<autoFilter ref=\"").nth(1).unwrap().split('"').next().unwrap();
-        assert!(af.starts_with("A1:") && af.ends_with(&(n + 1).to_string()), "{af}");
+        let af = sheet
+            .split("<autoFilter ref=\"")
+            .nth(1)
+            .unwrap()
+            .split('"')
+            .next()
+            .unwrap();
+        assert!(
+            af.starts_with("A1:") && af.ends_with(&(n + 1).to_string()),
+            "{af}"
+        );
         let _ = std::fs::remove_file(&p);
     }
 
@@ -1631,7 +1729,10 @@ mod tests {
     }
 
     /// Five rows in three groups (a: 1+3, b: 2+4, c: 5), sorted by the group column.
-    fn grouped_fixture(tag: &str, grouped: bool) -> (Table, Vec<u32>, Vec<group::Line>, std::path::PathBuf) {
+    fn grouped_fixture(
+        tag: &str,
+        grouped: bool,
+    ) -> (Table, Vec<u32>, Vec<group::Line>, std::path::PathBuf) {
         let cols = vec![
             col("type", "Type", Kind::Text, Edit::No),
             col("len", "Len", Kind::Len, Edit::No),
@@ -1646,12 +1747,19 @@ mod tests {
                 vals: vec![Val::T((*t).into()), Val::N(*l)],
             })
             .collect();
-        let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 5], phases: vec![] };
+        let tb = Table {
+            cat: Cat::Walls,
+            cols,
+            rows,
+            row_phase: vec![None; 5],
+            phases: vec![],
+        };
         let mut ord: Vec<u32> = (0..5).collect();
         let by: &[usize] = if grouped { &[0] } else { &[] };
         group::sort(&tb, &mut ord, by);
         let lines = group::lines(&tb, &ord, by, true, Units::Metric);
-        let p = std::env::temp_dir().join(format!("ddc_sched_grp_{tag}_{}.xlsx", std::process::id()));
+        let p =
+            std::env::temp_dir().join(format!("ddc_sched_grp_{tag}_{}.xlsx", std::process::id()));
         export_xlsx_grouped(&tb, &ord, &[0, 1], Units::Metric, &p, &lines).unwrap();
         (tb, ord, lines, p)
     }
@@ -1662,7 +1770,11 @@ mod tests {
         assert_eq!(lines.len(), 11);
         let (sheet, wbk) = book_xml(&p);
         let f: Vec<String> = subtotals(&sheet).into_iter().map(|(f, _)| f).collect();
-        for want in ["SUBTOTAL(109,B3:B4)", "SUBTOTAL(109,B7:B8)", "SUBTOTAL(109,B11:B11)"] {
+        for want in [
+            "SUBTOTAL(109,B3:B4)",
+            "SUBTOTAL(109,B7:B8)",
+            "SUBTOTAL(109,B11:B11)",
+        ] {
             assert!(f.iter().any(|x| x == want), "{want} in {f:?}");
         }
         // header and subtotal rows are marked: 3 headers + 3 subtotals
@@ -1672,7 +1784,10 @@ mod tests {
             use std::io::Read;
             let mut z = zip::ZipArchive::new(std::fs::File::open(&p).unwrap()).unwrap();
             let mut s = String::new();
-            z.by_name("xl/sharedStrings.xml").unwrap().read_to_string(&mut s).unwrap();
+            z.by_name("xl/sharedStrings.xml")
+                .unwrap()
+                .read_to_string(&mut s)
+                .unwrap();
             s
         };
         assert!(strings.contains("a \u{b7} 2"), "{strings}");
@@ -1685,21 +1800,35 @@ mod tests {
             col("type", "Type", Kind::Text, Edit::No),
             col("len", "Len", Kind::Len, Edit::No),
         ];
-        let rows = [("Room A", 1.0), ("room a", 2.0), ("Room B", 3.0), ("Room A", 4.0)]
-            .iter()
-            .enumerate()
-            .map(|(i, (t, l))| Row {
-                sel: None,
-                id: i as i64,
-                sub: 0,
-                vals: vec![Val::T((*t).into()), Val::N(*l)],
-            })
-            .collect();
-        let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 4], phases: vec![] };
+        let rows = [
+            ("Room A", 1.0),
+            ("room a", 2.0),
+            ("Room B", 3.0),
+            ("Room A", 4.0),
+        ]
+        .iter()
+        .enumerate()
+        .map(|(i, (t, l))| Row {
+            sel: None,
+            id: i as i64,
+            sub: 0,
+            vals: vec![Val::T((*t).into()), Val::N(*l)],
+        })
+        .collect();
+        let tb = Table {
+            cat: Cat::Walls,
+            cols,
+            rows,
+            row_phase: vec![None; 4],
+            phases: vec![],
+        };
         let mut ord: Vec<u32> = (0..4).collect();
         group::sort(&tb, &mut ord, &[0]);
         let lines = group::lines(&tb, &ord, &[0], true, Units::Metric);
-        let heads = lines.iter().filter(|l| matches!(l, group::Line::Head { .. })).count();
+        let heads = lines
+            .iter()
+            .filter(|l| matches!(l, group::Line::Head { .. }))
+            .count();
         assert_eq!(heads, 2);
         let p = std::env::temp_dir().join(format!("ddc_sched_grpc_{}.xlsx", std::process::id()));
         export_xlsx_grouped(&tb, &ord, &[0, 1], Units::Metric, &p, &lines).unwrap();
@@ -1717,7 +1846,10 @@ mod tests {
         let (sheet, _) = book_xml(&p);
         let s = subtotals(&sheet);
         // one grand total over the whole data range; nested subtotals are ignored by SUBTOTAL
-        let grand: Vec<_> = s.iter().filter(|(f, _)| f == "SUBTOTAL(109,B2:B12)").collect();
+        let grand: Vec<_> = s
+            .iter()
+            .filter(|(f, _)| f == "SUBTOTAL(109,B2:B12)")
+            .collect();
         assert_eq!(grand.len(), 1, "{s:?}");
         assert_eq!(grand[0].1, "15000");
         // the count label skips the group rows and reports element rows only
@@ -1731,7 +1863,8 @@ mod tests {
     fn ungrouped_export_unchanged() {
         let (tb, ord, lines, p) = grouped_fixture("u", false);
         assert!(lines.is_empty());
-        let plain = std::env::temp_dir().join(format!("ddc_sched_grp_plain_{}.xlsx", std::process::id()));
+        let plain =
+            std::env::temp_dir().join(format!("ddc_sched_grp_plain_{}.xlsx", std::process::id()));
         export_xlsx(&tb, &ord, &[0, 1], Units::Metric, &plain).unwrap();
         let (a, wa) = book_xml(&p);
         let (b, wb) = book_xml(&plain);
@@ -1749,12 +1882,19 @@ mod tests {
         let cyr = |s: &str| s.chars().any(|c| (0x400..=0x4ff).contains(&(c as u32)));
         for c in Cat::ALL {
             let (en, ru) = (c.title_in(false), c.title_in(true));
-            assert!(!en.starts_with("sched.") && !ru.starts_with("sched."), "{c:?}");
+            assert!(
+                !en.starts_with("sched.") && !ru.starts_with("sched."),
+                "{c:?}"
+            );
             assert!(!cyr(&en), "{c:?}: {en}");
             assert!(cyr(&ru), "{c:?}: {ru}");
             let tb = build_in(&e, c, false);
             for k in &tb.cols {
-                assert!(!cyr(&k.title) && !k.title.contains("sched."), "{c:?}: {}", k.title);
+                assert!(
+                    !cyr(&k.title) && !k.title.contains("sched."),
+                    "{c:?}: {}",
+                    k.title
+                );
             }
             let tb = build_in(&e, c, true);
             for k in &tb.cols {
@@ -1792,7 +1932,10 @@ mod tests {
             let st = panel_kind_unknown_status(ru, "zzz");
             assert!(!st.contains("sch.edit.no_panel_kind"), "{st}");
             assert!(st.contains("zzz") && !st.contains('{'), "{st}");
-            assert_ne!(st, crate::tr_lang(ru, "sch.edit.no_type", &[("text", "zzz")]));
+            assert_ne!(
+                st,
+                crate::tr_lang(ru, "sch.edit.no_type", &[("text", "zzz")])
+            );
         }
     }
 
@@ -1818,7 +1961,10 @@ mod tests {
         e.status = None;
         apply_edit(&mut e, &tb, 1, kind, "door");
         // a known kind is set: the panel's own done status, never the unknown-kind refusal
-        assert_ne!(e.status, Some(panel_kind_unknown_status(crate::ui_lang_now(), "door")));
+        assert_ne!(
+            e.status,
+            Some(panel_kind_unknown_status(crate::ui_lang_now(), "door"))
+        );
         assert_eq!(e.curtain(id).unwrap().qty.doors, 1);
         apply_edit(&mut e, &tb, 1, kind, "zzz");
         assert!(e.status.as_deref().unwrap_or("").contains("zzz"));
@@ -1837,7 +1983,10 @@ mod tests {
         let tb = build_in(&e, Cat::Panels, true);
         let kind = tb.cols.iter().position(|c| c.key == "kind").unwrap();
         assert_eq!(tb.rows.len(), 12);
-        assert_eq!(tb.rows[1].vals[kind], t("\u{414}\u{432}\u{435}\u{440}\u{44c}"));
+        assert_eq!(
+            tb.rows[1].vals[kind],
+            t("\u{414}\u{432}\u{435}\u{440}\u{44c}")
+        );
         let en = build_in(&e, Cat::Panels, false);
         assert_eq!(en.rows[1].vals[kind], t("Door"));
     }
@@ -1848,8 +1997,14 @@ mod tests {
         // 2.5 m long wall (internal metres), shown as 2500 mm
         let len = Val::N(2.5);
         with_mark(DecimalMark::Point, || {
-            assert!(matches(&len, Kind::Len, "2000..3000", m), "bare numbers are mm");
-            assert!(matches(&len, Kind::Len, "2..3 m", m), "unit of one end serves both");
+            assert!(
+                matches(&len, Kind::Len, "2000..3000", m),
+                "bare numbers are mm"
+            );
+            assert!(
+                matches(&len, Kind::Len, "2..3 m", m),
+                "unit of one end serves both"
+            );
             assert!(matches(&len, Kind::Len, "2 m..300 cm", m));
             assert!(!matches(&len, Kind::Len, "2.6..3 m", m));
             assert!(matches(&len, Kind::Len, "3 m..2", m), "ends in any order");
@@ -1859,11 +2014,17 @@ mod tests {
             assert!(matches(&len, Kind::Len, "=2500 mm", m));
             assert!(matches(&len, Kind::Len, "!3..4 m", m));
             assert!(matches(&Val::N(12.0), Kind::Area, "10..15 m²", m));
-            assert!(matches(&Val::N(12.0), Kind::Area, ">120 ft²", m), "12 m² = 129 ft²");
+            assert!(
+                matches(&Val::N(12.0), Kind::Area, ">120 ft²", m),
+                "12 m² = 129 ft²"
+            );
             assert!(matches(&Val::N(0.5), Kind::Vol, "<=500 l", m));
             assert!(matches(&Val::N(1500.0), Kind::Mass, ">1 t", m));
             assert!(matches(&Val::N(7.0), Kind::Pct, "5..8 %", m));
-            assert!(!matches(&Val::N(7.0), Kind::Num, "5 m..8", m), "no length unit on a number");
+            assert!(
+                !matches(&Val::N(7.0), Kind::Num, "5 m..8", m),
+                "no length unit on a number"
+            );
         });
         with_mark(DecimalMark::Comma, || {
             assert!(matches(&len, Kind::Len, "2,4..2,6 m", m));
@@ -1874,8 +2035,18 @@ mod tests {
             assert!(matches(&Val::N(1.25), Kind::Num, "1.2..1.3", m));
         });
         // imperial display: 1 ft = 0.3048 m
-        assert!(matches(&Val::N(0.3048), Kind::Len, "=1 ft", Units::Imperial));
-        assert!(matches(&Val::N(0.3048), Kind::Len, "300..310 mm", Units::Imperial));
+        assert!(matches(
+            &Val::N(0.3048),
+            Kind::Len,
+            "=1 ft",
+            Units::Imperial
+        ));
+        assert!(matches(
+            &Val::N(0.3048),
+            Kind::Len,
+            "300..310 mm",
+            Units::Imperial
+        ));
     }
 
     #[test]

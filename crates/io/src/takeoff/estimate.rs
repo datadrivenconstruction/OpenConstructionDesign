@@ -33,7 +33,11 @@ impl Estimate {
     pub fn by_storey_material(&self) -> BTreeMap<(String, String), f64> {
         let mut out = BTreeMap::new();
         for l in &self.lines {
-            *out.entry((l.layer.storey.clone().unwrap_or_default(), l.layer.material.clone())).or_insert(0.0) += l.cost;
+            *out.entry((
+                l.layer.storey.clone().unwrap_or_default(),
+                l.layer.material.clone(),
+            ))
+            .or_insert(0.0) += l.cost;
         }
         out
     }
@@ -45,17 +49,33 @@ pub fn estimate(m: &Model, layers: &[LayerRow]) -> Result<Estimate, String> {
     let mut unpriced = BTreeSet::new();
     for l in layers {
         if !rates.contains_key(&l.material) {
-            rates.insert(l.material.clone(), m.material_rate(&l.material).map_err(|e| e.to_string())?);
+            rates.insert(
+                l.material.clone(),
+                m.material_rate(&l.material).map_err(|e| e.to_string())?,
+            );
         }
         let Some(r) = &rates[&l.material] else {
             unpriced.insert(l.material.clone());
             continue;
         };
-        match quantity_for_unit(&r.unit, Some(l.area_net_m2), Some(l.volume_m3), None, None, l.mass_kg) {
+        match quantity_for_unit(
+            &r.unit,
+            Some(l.area_net_m2),
+            Some(l.volume_m3),
+            None,
+            None,
+            l.mass_kg,
+        ) {
             Some(qty) => {
                 let cost = qty * r.value;
                 est.total += cost;
-                est.lines.push(EstimateLine { layer: l.clone(), unit: r.unit.clone(), qty, rate: r.value, cost });
+                est.lines.push(EstimateLine {
+                    layer: l.clone(),
+                    unit: r.unit.clone(),
+                    qty,
+                    rate: r.value,
+                    cost,
+                });
             }
             None => {
                 unpriced.insert(l.material.clone());

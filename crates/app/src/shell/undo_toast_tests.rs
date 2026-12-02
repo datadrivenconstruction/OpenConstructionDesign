@@ -44,17 +44,30 @@ fn assert_exact(a: &EditorApp, when: &str) {
         } else {
             a.ed.redo_entry_top()
         };
-        assert_eq!(Some(e), top, "{when}: {cmd} toast steps entry {e}, top is {top:?}");
+        assert_eq!(
+            Some(e),
+            top,
+            "{when}: {cmd} toast steps entry {e}, top is {top:?}"
+        );
     }
     for t in &a.sh.toasts.live {
         let a = t.action.as_deref().unwrap_or_default();
-        assert!(!STEP_CMDS.contains(&a), "{when}: a label never names a step command");
+        assert!(
+            !STEP_CMDS.contains(&a),
+            "{when}: a label never names a step command"
+        );
     }
 }
 
 #[test]
 fn opening_a_menu_window_or_panel_offers_no_undo() {
-    for cmd in ["app.menu", "ai.settings", "mgr.settings", "app.history", "view.3d"] {
+    for cmd in [
+        "app.menu",
+        "ai.settings",
+        "mgr.settings",
+        "app.history",
+        "view.3d",
+    ] {
         let mut a = app();
         // an edit made in the same frame, outside any command, as the screenshot run does
         rect(&mut a, 0.0);
@@ -72,7 +85,12 @@ fn a_command_toast_undoes_its_own_entry_and_nothing_else() {
     rect(&mut a, 0.0);
     let ids: Vec<i64> = a.ed.walls.iter().map(|w| w.id).collect();
     a.ed.selection = vec![Sel::Wall(ids[0])];
-    assert!(crate::shell::panels::edit_walls(&mut a.ed, &ids[..1], None, Some(2.4)));
+    assert!(crate::shell::panels::edit_walls(
+        &mut a.ed,
+        &ids[..1],
+        None,
+        Some(2.4)
+    ));
     a.run("edit.copy_params");
     a.ed.selection = ids.iter().map(|i| Sel::Wall(*i)).collect();
     frame(&mut a);
@@ -95,7 +113,11 @@ fn a_command_toast_undoes_its_own_entry_and_nothing_else() {
     assert_eq!(a.ed.top_entry(), Some(pasted));
     a.step_toast_entry(true, pasted);
     assert_eq!(a.ed.redo_entry_top(), Some(pasted));
-    let tall = a.ed.walls.iter().filter(|w| (w.height - 2.4).abs() < 1e-9).count();
+    let tall =
+        a.ed.walls
+            .iter()
+            .filter(|w| (w.height - 2.4).abs() < 1e-9)
+            .count();
     assert_eq!(tall, 1, "only the copied-from wall keeps 2.4 m");
 }
 
@@ -113,7 +135,10 @@ fn every_undo_and_redo_toast_maps_to_the_exact_entry() {
     assert_exact(&a, "delete");
     a.run("edit.undo");
     frame(&mut a);
-    assert_eq!(steps(&a), vec![("edit.redo".to_string(), a.ed.redo_entry_top())]);
+    assert_eq!(
+        steps(&a),
+        vec![("edit.redo".to_string(), a.ed.redo_entry_top())]
+    );
     assert_exact(&a, "undo");
     a.run("edit.redo");
     frame(&mut a);
@@ -143,14 +168,24 @@ fn entry_ids_follow_their_steps_through_undo_redo_and_take_back() {
     let second = a.ed.top_entry().unwrap();
     assert!(second > first);
     a.ed.undo();
-    assert_eq!((a.ed.top_entry(), a.ed.redo_entry_top()), (Some(first), Some(second)));
+    assert_eq!(
+        (a.ed.top_entry(), a.ed.redo_entry_top()),
+        (Some(first), Some(second))
+    );
     a.ed.redo();
-    assert_eq!((a.ed.top_entry(), a.ed.redo_entry_top()), (Some(second), None));
+    assert_eq!(
+        (a.ed.top_entry(), a.ed.redo_entry_top()),
+        (Some(second), None)
+    );
     a.ed.undo();
     rect(&mut a, 8.0);
     let third = a.ed.top_entry().unwrap();
     assert!(third > second, "ids never repeat");
-    assert_eq!(a.ed.redo_entry_top(), None, "a new step clears redo and its ids");
+    assert_eq!(
+        a.ed.redo_entry_top(),
+        None,
+        "a new step clears redo and its ids"
+    );
     assert_eq!(a.ed.entry_since(a.ed.pushes), None);
     assert_eq!(a.ed.entry_since(a.ed.pushes - 1), Some(third));
     assert!(!ed.undo_entry(42), "nothing to step");

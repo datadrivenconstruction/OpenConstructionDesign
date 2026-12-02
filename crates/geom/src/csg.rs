@@ -316,7 +316,11 @@ impl Body {
         // point can land just over tol off its edge and leave an open sliver; the exact mesh
         // path then gives the result, checked like the operands. The weld's own edge count
         // flags such a result, so a clean one costs no extra pass.
-        if odd && out.validate(tol).is_err() && self.validate(tol).is_ok() && other.validate(tol).is_ok() {
+        if odd
+            && out.validate(tol).is_err()
+            && self.validate(tol).is_ok()
+            && other.validate(tol).is_ok()
+        {
             if let Ok(m) = crate::csg2::boolean_bodies(self, other, op, tol) {
                 if m.validate(tol).is_ok() {
                     return m;
@@ -1167,7 +1171,13 @@ mod budget_tests {
         let mut b = cuboid(v3(0., 0., 0.), v3(8., 5., 0.3));
         let (mut bare, mut full) = (0.0, 0.0);
         for k in 0..40 {
-            let c = cylinder(v2(0.5 + (k % 8) as f64, 0.5 + (k / 8) as f64), 0.3, -0.1, 0.5, 24);
+            let c = cylinder(
+                v2(0.5 + (k % 8) as f64, 0.5 + (k / 8) as f64),
+                0.3,
+                -0.1,
+                0.5,
+                24,
+            );
             let t0 = web_time::Instant::now();
             let plain = boolean(&b, &c, BoolOp::Subtract, t.length).welded(t.length);
             let t1 = web_time::Instant::now();
@@ -1179,7 +1189,12 @@ mod budget_tests {
             b = out;
         }
         let share = full / bare - 1.0;
-        eprintln!("bare {:.1} ms, checked {:.1} ms, {:+.1}%", bare * 1e3, full * 1e3, share * 100.0);
+        eprintln!(
+            "bare {:.1} ms, checked {:.1} ms, {:+.1}%",
+            bare * 1e3,
+            full * 1e3,
+            share * 100.0
+        );
         assert!(share <= 0.15, "the check adds {:.1}%", share * 100.0);
     }
 }

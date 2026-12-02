@@ -63,7 +63,13 @@ pub fn icon_button(
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(d.control + 4.0), Sense::click());
     paint_state(ui, th, rect, &resp, on);
     let ic = Rect::from_center_size(rect.center(), Vec2::splat(d.icon));
-    icons.paint(ui, &icon_name(icon, on), th.icon_px(), ic, icon_ink(ui, th, on));
+    icons.paint(
+        ui,
+        &icon_name(icon, on),
+        th.icon_px(),
+        ic,
+        icon_ink(ui, th, on),
+    );
     let (title, keys) = split_tip(tip);
     icon_button_info(ui, &resp, title);
     rich_tooltip(resp, th, title, "", keys)
@@ -100,7 +106,11 @@ pub fn icon_button_danger(
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(d.control + 4.0), Sense::click());
     let rest = paint_state(ui, th, rect, &resp, false);
     let hot = resp.hovered() || resp.has_focus() || resp.is_pointer_button_down_on();
-    let col = if ui.is_enabled() && hot { th.c("danger") } else { rest };
+    let col = if ui.is_enabled() && hot {
+        th.c("danger")
+    } else {
+        rest
+    };
     let ic = Rect::from_center_size(rect.center(), Vec2::splat(d.icon));
     icons.paint(ui, icon, th.icon_px(), ic, col);
     let (title, keys) = split_tip(tip);
@@ -212,9 +222,7 @@ pub fn rich_tooltip_reason(
     let body = |ui: &mut Ui| {
         ui.set_max_width(layout::TOOLTIP_W);
         ui.horizontal(|ui| {
-            ui.label(
-                th.rich(Role::TooltipTitle, title),
-            );
+            ui.label(th.rich(Role::TooltipTitle, title));
             if !keys.is_empty() {
                 ui.add_space(space::SM);
                 for k in keys.split(" / ").take(2) {
@@ -223,9 +231,7 @@ pub fn rich_tooltip_reason(
             }
         });
         if !desc.is_empty() {
-            ui.label(
-                th.rich(Role::TooltipBody, desc),
-            );
+            ui.label(th.rich(Role::TooltipBody, desc));
         }
         if !reason.is_empty() {
             ui.label(
@@ -270,7 +276,11 @@ fn show_tip(resp: &egui::Response, th: &Theme, body: impl FnOnce(&mut Ui)) {
         .memory(|m| m.area_rect(id))
         .map_or(egui::vec2(layout::TOOLTIP_W / 2.0, 32.0), |r| r.size());
     let at = tip_rect(resp.rect, size, ctx.screen_rect());
-    let t = ctx.animate_bool_with_time(id.with("fade"), true, if th.reduced_motion { 0.0 } else { TIP_FADE_S });
+    let t = ctx.animate_bool_with_time(
+        id.with("fade"),
+        true,
+        if th.reduced_motion { 0.0 } else { TIP_FADE_S },
+    );
     egui::Area::new(id)
         .order(egui::Order::Tooltip)
         .fixed_pos(at.min)
@@ -347,7 +357,13 @@ pub fn segmented(ui: &mut Ui, th: &Theme, items: &[&str], sel: usize) -> Option<
 pub(crate) fn seg_step(enabled: &[bool], from: usize, forward: bool) -> Option<usize> {
     let n = enabled.len();
     (1..n)
-        .map(|k| if forward { (from + k) % n } else { (from + n - k) % n })
+        .map(|k| {
+            if forward {
+                (from + k) % n
+            } else {
+                (from + n - k) % n
+            }
+        })
         .find(|&i| enabled[i])
 }
 
@@ -380,13 +396,13 @@ pub fn segmented_enabled(
     let en: Vec<bool> = (0..items.len())
         .map(|i| group_on && enabled_flags.get(i).copied().unwrap_or(true))
         .collect();
-    let ids: Vec<egui::Id> = items
-        .iter()
-        .map(|t| ui.id().with(("seg", *t)))
-        .collect();
+    let ids: Vec<egui::Id> = items.iter().map(|t| ui.id().with(("seg", *t))).collect();
     let mut out = None;
     // arrows act on the pill that holds focus; consumed before the pills are built
-    let focused = ui.ctx().memory(|m| m.focused()).and_then(|f| ids.iter().position(|&i| i == f));
+    let focused = ui
+        .ctx()
+        .memory(|m| m.focused())
+        .and_then(|f| ids.iter().position(|&i| i == f));
     let mut focus_to = None;
     if let Some(cur) = focused {
         // without the lock egui also moves focus by arrow direction, out of the group
@@ -431,8 +447,11 @@ pub fn segmented_enabled(
     let gs: Vec<_> = items
         .iter()
         .map(|t| {
-            ui.painter()
-                .layout_no_wrap(crate::rtl::display(t).into_owned(), font.clone(), th.c("text.primary"))
+            ui.painter().layout_no_wrap(
+                crate::rtl::display(t).into_owned(),
+                font.clone(),
+                th.c("text.primary"),
+            )
         })
         .collect();
     // pills tighten their padding (down to XS) before the group outgrows a narrow panel
@@ -482,8 +501,12 @@ pub fn segmented_enabled(
             let at = ui.style().animation_time;
             // slide along the track only: a track that moves with its row (a window settling,
             // a scroll) must not drag the pill over its neighbours
-            let ax = ui.ctx().animate_value_with_time(runner_id, r.left() - rect.left(), at);
-            let aw = ui.ctx().animate_value_with_time(runner_id.with("w"), r.width(), at);
+            let ax = ui
+                .ctx()
+                .animate_value_with_time(runner_id, r.left() - rect.left(), at);
+            let aw = ui
+                .ctx()
+                .animate_value_with_time(runner_id.with("w"), r.width(), at);
             let ar = Rect::from_min_size(
                 egui::pos2(rect.left() + ax, r.top()),
                 Vec2::new(aw, r.height()),
@@ -612,11 +635,12 @@ fn replay_nav(ctx: &egui::Context, st: &mut NavState) {
     ctx.input(|i| {
         for e in &i.events {
             match e {
-                egui::Event::Key { key, pressed: true, .. }
-                    if matches!(
-                        key,
-                        Key::Tab | Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight
-                    ) =>
+                egui::Event::Key {
+                    key, pressed: true, ..
+                } if matches!(
+                    key,
+                    Key::Tab | Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight
+                ) =>
                 {
                     st.seq += 1;
                     st.key = Some(st.seq);
@@ -738,8 +762,16 @@ mod tip_tests {
         let mut out = vec![];
         let tip_id = std::cell::Cell::new(egui::Id::NULL);
         for (n, t) in times.iter().enumerate() {
-            let ev = if n == 0 { vec![] } else { vec![egui::Event::PointerMoved(anchor.center())] };
-            let input = egui::RawInput { events: ev, time: Some(*t), ..Default::default() };
+            let ev = if n == 0 {
+                vec![]
+            } else {
+                vec![egui::Event::PointerMoved(anchor.center())]
+            };
+            let input = egui::RawInput {
+                events: ev,
+                time: Some(*t),
+                ..Default::default()
+            };
             let _ = ctx.run(input, |c| {
                 egui::CentralPanel::default().show(c, |ui| {
                     let r = ui.button("anchor");
@@ -757,7 +789,10 @@ mod tip_tests {
     fn tooltip_waits_500ms_and_never_covers_the_anchor() {
         // frame 1 starts the hover at t=1.1; the tip may show from t=1.6
         let (anchor, shown) = run(&[1.0, 1.1, 1.3, 1.7, 2.0]);
-        assert!(shown[1].is_none() && shown[2].is_none(), "shown before 500 ms: {shown:?}");
+        assert!(
+            shown[1].is_none() && shown[2].is_none(),
+            "shown before 500 ms: {shown:?}"
+        );
         let r = shown[3].expect("tooltip after the delay");
         assert!(!r.intersects(anchor), "{r:?} covers {anchor:?}");
         assert_eq!(r.top() - anchor.bottom(), crate::ctx_tips::TIP_GAP);

@@ -57,7 +57,12 @@ pub fn build(m: &mut Model) {
         m,
         "\u{41d}\u{430}\u{440}\u{443}\u{436}\u{43d}\u{430}\u{44f} \
          \u{441}\u{442}\u{435}\u{43d}\u{430} 510",
-        &[(PLASTER, 0.02), (AERATED, 0.4), (INSUL, 0.08), (BRICK, 0.01)],
+        &[
+            (PLASTER, 0.02),
+            (AERATED, 0.4),
+            (INSUL, 0.08),
+            (BRICK, 0.01),
+        ],
     );
     let part = wall_type(
         m,
@@ -73,7 +78,11 @@ pub fn build(m: &mut Model) {
          \u{442}\u{438}\u{44f} 220",
         &[(PLASTER, 0.02), ("concrete", 0.2)],
     );
-    let roof_t = slab_type(m, "\u{41a}\u{440}\u{43e}\u{432}\u{43b}\u{44f}", &[("wood", 0.25)]);
+    let roof_t = slab_type(
+        m,
+        "\u{41a}\u{440}\u{43e}\u{432}\u{43b}\u{44f}",
+        &[("wood", 0.25)],
+    );
 
     let mut house = vec![];
     for &lv in &[l1, l2] {
@@ -222,7 +231,10 @@ fn families(m: &mut Model, l1: i64, l2: i64, house: &[Vec<i64>], slabs: &[i64]) 
     let basin = lib_type(m, "Washbasin", "600");
     let wardrobe = lib_type(m, "Wardrobe", "1500x600x2200");
     let mut specs = vec![CompSpec::at(l1, dining, 3.0, 7.0)];
-    for (k, (dx, dy)) in [(-0.6, -0.7), (0.6, -0.7), (-0.6, 0.7), (0.6, 0.7)].iter().enumerate() {
+    for (k, (dx, dy)) in [(-0.6, -0.7), (0.6, -0.7), (-0.6, 0.7), (0.6, 0.7)]
+        .iter()
+        .enumerate()
+    {
         let mut c = CompSpec::at(l1, chair, 3.0 + dx, 7.0 + dy);
         c.rotation = if *dy < 0.0 { 0.0 } else { std::f64::consts::PI };
         c.mirror = k % 2 == 1;
@@ -312,7 +324,13 @@ fn params(m: &mut Model, ext: i64, rooms: &[i64]) {
         ))
         .unwrap();
     let area = m
-        .add_param(&spec(&long_text(LONG, 120), ParamType::Area, false, "", "room"))
+        .add_param(&spec(
+            &long_text(LONG, 120),
+            ParamType::Area,
+            false,
+            "",
+            "room",
+        ))
         .unwrap();
     // "Wallpaper"
     let mut sets = vec![ParamSet {
@@ -326,7 +344,9 @@ fn params(m: &mut Model, ext: i64, rooms: &[i64]) {
             param: finish,
             kind: "room".into(),
             id: r,
-            value: Some(PVal::Text(format!("\u{41e}\u{431}\u{43e}\u{438} \u{2116}{k}"))),
+            value: Some(PVal::Text(format!(
+                "\u{41e}\u{431}\u{43e}\u{438} \u{2116}{k}"
+            ))),
         });
         sets.push(ParamSet {
             param: area,
@@ -337,7 +357,10 @@ fn params(m: &mut Model, ext: i64, rooms: &[i64]) {
     }
     let comps: Vec<i64> = {
         let mut st = m.sql().prepare("SELECT id FROM comp ORDER BY id").unwrap();
-        st.query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect()
+        st.query_map([], |r| r.get(0))
+            .unwrap()
+            .map(|x| x.unwrap())
+            .collect()
     };
     for (k, id) in comps.into_iter().enumerate() {
         sets.push(ParamSet {

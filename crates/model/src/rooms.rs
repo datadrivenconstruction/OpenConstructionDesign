@@ -426,11 +426,10 @@ fn to_spec(level: i64, slab_type: i64, offset: f64, outer: &[V2], holes: &[Vec<V
 
 /// A copied room takes the next free number of its level; the original keeps its own.
 pub(crate) fn renumber_copy(db: &Connection, id: i64) -> Result<(), Error> {
-    let (level, mut number): (i64, String) = db.query_row(
-        "SELECT level, number FROM room WHERE id=?1",
-        [id],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )?;
+    let (level, mut number): (i64, String) =
+        db.query_row("SELECT level, number FROM room WHERE id=?1", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })?;
     loop {
         number = crate::annot::next_mark(&number);
         let taken: i64 = db.query_row(
@@ -570,9 +569,9 @@ impl Model {
 
     /// Sketched boundary of a room that walls do not close, if it has one.
     pub fn room_outline(&self, id: i64) -> Result<Option<Vec<(f64, f64)>>, Error> {
-        let s: Option<String> = self
-            .db
-            .query_row("SELECT outline FROM room WHERE id=?1", [id], |r| r.get(0))?;
+        let s: Option<String> =
+            self.db
+                .query_row("SELECT outline FROM room WHERE id=?1", [id], |r| r.get(0))?;
         Ok(s.and_then(|s| serde_json::from_str(&s).ok()))
     }
 
@@ -1143,7 +1142,10 @@ mod tests {
         let iss = m.room_issues().unwrap();
         assert_eq!(
             iss,
-            vec![(b, format!("room {b}: same region as room {a}; area counted in room {a}"))]
+            vec![(
+                b,
+                format!("room {b}: same region as room {a}; area counted in room {a}")
+            )]
         );
         assert!(m
             .add_room(&RoomSpec {
@@ -1199,8 +1201,14 @@ mod tests {
         let iss = m.room_issues().unwrap();
         let ids: Vec<i64> = iss.iter().map(|i| i.0).collect();
         assert_eq!(ids, vec![b, d], "{iss:?}");
-        assert!(iss[0].1.contains(&format!("same region as room {a}")), "{iss:?}");
-        assert!(iss[1].1.contains(&format!("same region as room {c}")), "{iss:?}");
+        assert!(
+            iss[0].1.contains(&format!("same region as room {a}")),
+            "{iss:?}"
+        );
+        assert!(
+            iss[1].1.contains(&format!("same region as room {c}")),
+            "{iss:?}"
+        );
         let both = m.room_quantities(a).unwrap().unwrap().area
             + m.room_quantities(c).unwrap().unwrap().area;
         near(level_room_area(&m, lv).0, both);
@@ -1555,7 +1563,11 @@ mod tests {
         segs(
             &mut m,
             lv,
-            &[((10., 0.), (14., 0.)), ((14., 0.), (14., 4.)), ((10., 0.), (10., 4.))],
+            &[
+                ((10., 0.), (14., 0.)),
+                ((14., 0.), (14., 4.)),
+                ((10., 0.), (10., 4.)),
+            ],
         );
         assert_eq!(m.open_wall_groups(lv).unwrap(), 1);
         // a separator closes it: no longer open

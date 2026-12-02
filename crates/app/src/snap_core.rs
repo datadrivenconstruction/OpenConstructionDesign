@@ -45,12 +45,19 @@ impl SnapHit {
 
     /// A plan hit lifted to the work-plane elevation `z`, the same z as the free point.
     pub fn at(s: Snap, z: f64) -> Self {
-        SnapHit { kind: s.kind, p: v3(s.p.x, s.p.y, z), refs: [None, None] }
+        SnapHit {
+            kind: s.kind,
+            p: v3(s.p.x, s.p.y, z),
+            refs: [None, None],
+        }
     }
 
     /// Plan position.
     pub fn xy(&self) -> V2 {
-        V2 { x: self.p.x, y: self.p.y }
+        V2 {
+            x: self.p.x,
+            y: self.p.y,
+        }
     }
 }
 
@@ -91,7 +98,9 @@ pub fn refs_for(s: &Snap, walls: &[(i64, SnapWall)]) -> [Option<SnapRef>; 2] {
                     put(t, Feat::Mid);
                 }
             }
-            SnapKind::WallAxis | SnapKind::Intersection if off.abs() < EPS && inside => put(t, Feat::Axis),
+            SnapKind::WallAxis | SnapKind::Intersection if off.abs() < EPS && inside => {
+                put(t, Feat::Axis)
+            }
             SnapKind::Perpendicular if off.abs() < EPS && inside => put(t, Feat::Line),
             SnapKind::WallFace if inside && (off.abs() - w.half).abs() < EPS => {
                 put(t, Feat::Side(if off > 0.0 { 1 } else { -1 }))
@@ -106,11 +115,25 @@ pub fn refs_for(s: &Snap, walls: &[(i64, SnapWall)]) -> [Option<SnapRef>; 2] {
 /// vertical, Y guide: horizontal), on the cursor's side of the captured point.
 pub fn point_along_guide(acq: &[V2], hit: &Snap, cursor: V2, d: f64) -> Option<V2> {
     use crate::snap::Guide;
-    let SnapKind::Tracking(g) = hit.kind else { return None };
+    let SnapKind::Tracking(g) = hit.kind else {
+        return None;
+    };
     for a in acq {
         let (on, dir) = match g {
-            Guide::X if (hit.p.x - a.x).abs() < 1e-9 => (true, V2 { x: 0.0, y: if cursor.y >= a.y { 1.0 } else { -1.0 } }),
-            Guide::Y if (hit.p.y - a.y).abs() < 1e-9 => (true, V2 { x: if cursor.x >= a.x { 1.0 } else { -1.0 }, y: 0.0 }),
+            Guide::X if (hit.p.x - a.x).abs() < 1e-9 => (
+                true,
+                V2 {
+                    x: 0.0,
+                    y: if cursor.y >= a.y { 1.0 } else { -1.0 },
+                },
+            ),
+            Guide::Y if (hit.p.y - a.y).abs() < 1e-9 => (
+                true,
+                V2 {
+                    x: if cursor.x >= a.x { 1.0 } else { -1.0 },
+                    y: 0.0,
+                },
+            ),
             _ => (false, *a),
         };
         if on {
@@ -161,7 +184,11 @@ impl SnapState {
     /// Answer for `cursor`: the first usable candidate (best first, free point last), with
     /// the held hit kept until the cursor leaves `HOLD * r` or a better-ranked hit appears.
     pub fn resolve(&mut self, cursor: V2, r: f64, cands: &[SnapHit], hold: Hold) -> SnapHit {
-        let free = SnapHit { kind: SnapKind::Free, p: v3(cursor.x, cursor.y, self.z), refs: [None, None] };
+        let free = SnapHit {
+            kind: SnapKind::Free,
+            p: v3(cursor.x, cursor.y, self.z),
+            refs: [None, None],
+        };
         if self.off || hold.free {
             self.held = None;
             return free;
@@ -206,7 +233,11 @@ impl SnapState {
                     if self.acquired.len() == MAX_ACQUIRED {
                         self.acquired.remove(0);
                     }
-                    self.acquired.push(Acquired { p, from: h.refs[0], at_ms: now_ms });
+                    self.acquired.push(Acquired {
+                        p,
+                        from: h.refs[0],
+                        at_ms: now_ms,
+                    });
                 }
             }
         }
@@ -235,16 +266,33 @@ mod tests {
     }
 
     fn hit(kind: SnapKind, p: V2) -> SnapHit {
-        SnapHit { kind, p: v3(p.x, p.y, 0.0), refs: [None, None] }
+        SnapHit {
+            kind,
+            p: v3(p.x, p.y, 0.0),
+            refs: [None, None],
+        }
     }
 
     #[test]
     fn z_is_the_same_for_hits_and_free_point() {
-        let mut s = SnapState { z: 3.0, ..SnapState::default() };
-        let e = Snap { p: v2(1.0, 0.0), kind: SnapKind::Endpoint };
+        let mut s = SnapState {
+            z: 3.0,
+            ..SnapState::default()
+        };
+        let e = Snap {
+            p: v2(1.0, 0.0),
+            kind: SnapKind::Endpoint,
+        };
         let cands = [SnapHit::at(e, s.z)];
-        assert_eq!(s.resolve(v2(1.01, 0.0), 0.1, &cands, Hold::default()).p.z, 3.0);
-        assert_eq!(s.resolve(v2(5.0, 0.0), 0.1, &[], Hold::default()).p, v3(5.0, 0.0, 3.0), "free point");
+        assert_eq!(
+            s.resolve(v2(1.01, 0.0), 0.1, &cands, Hold::default()).p.z,
+            3.0
+        );
+        assert_eq!(
+            s.resolve(v2(5.0, 0.0), 0.1, &[], Hold::default()).p,
+            v3(5.0, 0.0, 3.0),
+            "free point"
+        );
     }
 
     #[test]
@@ -279,19 +327,43 @@ mod tests {
     #[test]
     fn typed_along_guide() {
         let acq = [v2(6.0, 0.0)];
-        let x = Snap { p: v2(6.0, 3.0), kind: SnapKind::Tracking(crate::snap::Guide::X) };
+        let x = Snap {
+            p: v2(6.0, 3.0),
+            kind: SnapKind::Tracking(crate::snap::Guide::X),
+        };
         // 1200 mm up the X guide of the captured end, on the cursor's side
-        assert_eq!(point_along_guide(&acq, &x, v2(6.04, 3.0), 1.2), Some(v2(6.0, 1.2)));
-        assert_eq!(point_along_guide(&acq, &x, v2(6.04, -3.0), 1.2), Some(v2(6.0, -1.2)));
+        assert_eq!(
+            point_along_guide(&acq, &x, v2(6.04, 3.0), 1.2),
+            Some(v2(6.0, 1.2))
+        );
+        assert_eq!(
+            point_along_guide(&acq, &x, v2(6.04, -3.0), 1.2),
+            Some(v2(6.0, -1.2))
+        );
         // the Y guide: right of the captured point, so the distance runs right
-        let y = Snap { p: v2(8.0, 0.0), kind: SnapKind::Tracking(crate::snap::Guide::Y) };
-        assert_eq!(point_along_guide(&acq, &y, v2(8.0, 0.03), 1.2), Some(v2(7.2, 0.0)));
+        let y = Snap {
+            p: v2(8.0, 0.0),
+            kind: SnapKind::Tracking(crate::snap::Guide::Y),
+        };
+        assert_eq!(
+            point_along_guide(&acq, &y, v2(8.0, 0.03), 1.2),
+            Some(v2(7.2, 0.0))
+        );
         // original point: 270372ebd doc "on the cursor's side of the captured point", so left
-        assert_eq!(point_along_guide(&acq, &y, v2(2.0, 0.03), 1.2), Some(v2(4.8, 0.0)));
+        assert_eq!(
+            point_along_guide(&acq, &y, v2(2.0, 0.03), 1.2),
+            Some(v2(4.8, 0.0))
+        );
         // not on a guide of any captured point, or not a guide at all
-        let off = Snap { p: v2(9.0, 3.0), kind: SnapKind::Tracking(crate::snap::Guide::X) };
+        let off = Snap {
+            p: v2(9.0, 3.0),
+            kind: SnapKind::Tracking(crate::snap::Guide::X),
+        };
         assert_eq!(point_along_guide(&acq, &off, v2(9.0, 3.0), 1.2), None);
-        let e = Snap { p: v2(6.0, 0.0), kind: SnapKind::Endpoint };
+        let e = Snap {
+            p: v2(6.0, 0.0),
+            kind: SnapKind::Endpoint,
+        };
         assert_eq!(point_along_guide(&acq, &e, v2(6.0, 0.0), 1.2), None);
     }
 
@@ -299,31 +371,83 @@ mod tests {
     fn refs_name_the_wall_and_feature() {
         let ws = [w(v2(0.0, 0.0), v2(6.0, 0.0))];
         let r = |k, p| refs_for(&Snap { p, kind: k }, &ws);
-        assert_eq!(r(SnapKind::Endpoint, v2(6.0, 0.0))[0], Some(SnapRef { target: Target::Wall(7), feat: Feat::End(1) }));
-        assert_eq!(r(SnapKind::Midpoint, v2(3.0, 0.0))[0].unwrap().feat, Feat::Mid);
-        assert_eq!(r(SnapKind::WallFace, v2(2.0, 0.1))[0].unwrap().feat, Feat::Side(1));
-        assert_eq!(r(SnapKind::WallFace, v2(2.0, -0.1))[0].unwrap().feat, Feat::Side(-1));
-        assert_eq!(r(SnapKind::WallAxis, v2(2.0, 0.0))[0].unwrap().feat, Feat::Axis);
+        assert_eq!(
+            r(SnapKind::Endpoint, v2(6.0, 0.0))[0],
+            Some(SnapRef {
+                target: Target::Wall(7),
+                feat: Feat::End(1)
+            })
+        );
+        assert_eq!(
+            r(SnapKind::Midpoint, v2(3.0, 0.0))[0].unwrap().feat,
+            Feat::Mid
+        );
+        assert_eq!(
+            r(SnapKind::WallFace, v2(2.0, 0.1))[0].unwrap().feat,
+            Feat::Side(1)
+        );
+        assert_eq!(
+            r(SnapKind::WallFace, v2(2.0, -0.1))[0].unwrap().feat,
+            Feat::Side(-1)
+        );
+        assert_eq!(
+            r(SnapKind::WallAxis, v2(2.0, 0.0))[0].unwrap().feat,
+            Feat::Axis
+        );
         assert_eq!(r(SnapKind::Grid, v2(2.0, 0.0)), [None, None]);
     }
 
     #[test]
     fn corner_names_both_walls() {
-        let ws = [w(v2(0.0, 0.0), v2(4.0, 0.0)), (8, SnapWall { a: v2(4.0, 0.0), b: v2(4.0, 3.0), half: 0.1 })];
-        let r = refs_for(&Snap { p: v2(4.0, 0.0), kind: SnapKind::Endpoint }, &ws);
+        let ws = [
+            w(v2(0.0, 0.0), v2(4.0, 0.0)),
+            (
+                8,
+                SnapWall {
+                    a: v2(4.0, 0.0),
+                    b: v2(4.0, 3.0),
+                    half: 0.1,
+                },
+            ),
+        ];
+        let r = refs_for(
+            &Snap {
+                p: v2(4.0, 0.0),
+                kind: SnapKind::Endpoint,
+            },
+            &ws,
+        );
         assert_eq!(r[0].unwrap().feat, Feat::End(1));
-        assert_eq!(r[1].unwrap(), SnapRef { target: Target::Wall(8), feat: Feat::End(0) });
+        assert_eq!(
+            r[1].unwrap(),
+            SnapRef {
+                target: Target::Wall(8),
+                feat: Feat::End(0)
+            }
+        );
     }
 
     #[test]
     fn off_and_alt_give_the_free_point() {
-        let c = [hit(SnapKind::Endpoint, v2(0.0, 0.0)), hit(SnapKind::Free, v2(0.01, 0.0))];
+        let c = [
+            hit(SnapKind::Endpoint, v2(0.0, 0.0)),
+            hit(SnapKind::Free, v2(0.01, 0.0)),
+        ];
         let mut s = SnapState::default();
-        assert_eq!(s.resolve(v2(0.01, 0.0), 0.1, &c, Hold { free: true }).kind, SnapKind::Free);
+        assert_eq!(
+            s.resolve(v2(0.01, 0.0), 0.1, &c, Hold { free: true }).kind,
+            SnapKind::Free
+        );
         s.off = true;
-        assert_eq!(s.resolve(v2(0.01, 0.0), 0.1, &c, Hold::default()).kind, SnapKind::Free);
+        assert_eq!(
+            s.resolve(v2(0.01, 0.0), 0.1, &c, Hold::default()).kind,
+            SnapKind::Free
+        );
         s.off = false;
-        assert_eq!(s.resolve(v2(0.01, 0.0), 0.1, &c, Hold::default()).kind, SnapKind::Endpoint);
+        assert_eq!(
+            s.resolve(v2(0.01, 0.0), 0.1, &c, Hold::default()).kind,
+            SnapKind::Endpoint
+        );
     }
 
     #[test]
@@ -333,22 +457,51 @@ mod tests {
             hit(SnapKind::Midpoint, v2(0.05, 0.0)),
             hit(SnapKind::Free, v2(0.02, 0.0)),
         ];
-        let mut s = SnapState { over: Some(Override(SnapKind::Midpoint)), ..Default::default() };
-        assert_eq!(s.resolve(v2(0.02, 0.0), 0.1, &c, Hold::default()).kind, SnapKind::Midpoint);
+        let mut s = SnapState {
+            over: Some(Override(SnapKind::Midpoint)),
+            ..Default::default()
+        };
+        assert_eq!(
+            s.resolve(v2(0.02, 0.0), 0.1, &c, Hold::default()).kind,
+            SnapKind::Midpoint
+        );
         // away from that midpoint (past the hold), at an end with no midpoint near
-        let only_end = [hit(SnapKind::Endpoint, v2(1.0, 0.0)), hit(SnapKind::Free, v2(1.0, 0.0))];
-        assert_eq!(s.resolve(v2(1.0, 0.0), 0.1, &only_end, Hold::default()).kind, SnapKind::Free);
+        let only_end = [
+            hit(SnapKind::Endpoint, v2(1.0, 0.0)),
+            hit(SnapKind::Free, v2(1.0, 0.0)),
+        ];
+        assert_eq!(
+            s.resolve(v2(1.0, 0.0), 0.1, &only_end, Hold::default())
+                .kind,
+            SnapKind::Free
+        );
         s.clicked();
-        assert_eq!(s.resolve(v2(1.0, 0.0), 0.1, &only_end, Hold::default()).kind, SnapKind::Endpoint);
+        assert_eq!(
+            s.resolve(v2(1.0, 0.0), 0.1, &only_end, Hold::default())
+                .kind,
+            SnapKind::Endpoint
+        );
         // 4d167a804 resolve doc: "held hit kept until the cursor leaves HOLD * r", so at (0, 0)
         // the override midpoint 0.05 away still holds; after the click the better-ranked end wins
-        let mut s = SnapState { over: Some(Override(SnapKind::Midpoint)), ..Default::default() };
-        assert_eq!(s.resolve(v2(0.02, 0.0), 0.1, &c, Hold::default()).kind, SnapKind::Midpoint);
-        let end0 = [hit(SnapKind::Endpoint, v2(0.0, 0.0)), hit(SnapKind::Free, v2(0.0, 0.0))];
+        let mut s = SnapState {
+            over: Some(Override(SnapKind::Midpoint)),
+            ..Default::default()
+        };
+        assert_eq!(
+            s.resolve(v2(0.02, 0.0), 0.1, &c, Hold::default()).kind,
+            SnapKind::Midpoint
+        );
+        let end0 = [
+            hit(SnapKind::Endpoint, v2(0.0, 0.0)),
+            hit(SnapKind::Free, v2(0.0, 0.0)),
+        ];
         let held = s.resolve(v2(0.0, 0.0), 0.1, &end0, Hold::default());
         assert_eq!((held.kind, held.xy()), (SnapKind::Midpoint, v2(0.05, 0.0)));
         s.clicked();
-        assert_eq!(s.resolve(v2(0.0, 0.0), 0.1, &end0, Hold::default()).kind, SnapKind::Endpoint);
+        assert_eq!(
+            s.resolve(v2(0.0, 0.0), 0.1, &end0, Hold::default()).kind,
+            SnapKind::Endpoint
+        );
     }
 
     #[test]
@@ -378,6 +531,9 @@ mod tests {
         let g = hit(SnapKind::Grid, v2(0.0, 0.0));
         let e = hit(SnapKind::Endpoint, v2(0.05, 0.0));
         s.resolve(v2(0.0, 0.0), 0.1, &[g], Hold::default());
-        assert_eq!(s.resolve(v2(0.03, 0.0), 0.1, &[e, g], Hold::default()).kind, SnapKind::Endpoint);
+        assert_eq!(
+            s.resolve(v2(0.03, 0.0), 0.1, &[e, g], Hold::default()).kind,
+            SnapKind::Endpoint
+        );
     }
 }

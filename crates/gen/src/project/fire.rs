@@ -10,7 +10,7 @@
 use super::nav::{self, area, dist, finding, Finding};
 use super::tile::{m, Cell, Mm};
 use super::why::{s, RuleFix, Why};
-use super::{GProject, GStairHead, PRoof, PRole, PRoom, PStorey, ProjectSpec, RoomKind};
+use super::{GProject, GStairHead, PRole, PRoof, PRoom, PStorey, ProjectSpec, RoomKind};
 use crate::{FireSep, GLayout, GOpening, GWall, WallFire, WallRole};
 use serde_json::json;
 
@@ -153,7 +153,9 @@ fn door_list(l: &GLayout) -> Vec<(usize, P, Vec<usize>)> {
         .filter(|(_, o)| o.door)
         .filter_map(|(i, o)| {
             let at = centre(l, o)?;
-            let rooms = (0..l.rooms.len()).filter(|&r| on_outline(&l.rooms[r].polygon, at)).collect();
+            let rooms = (0..l.rooms.len())
+                .filter(|&r| on_outline(&l.rooms[r].polygon, at))
+                .collect();
             Some((i, at, rooms))
         })
         .collect()
@@ -170,7 +172,9 @@ fn exit_doors(spec: &ProjectSpec, st: &PStorey, k: usize) -> Vec<usize> {
             if k == 0 {
                 l.walls[o.wall].role == WallRole::Exterior && !gate(spec, o)
             } else {
-                rooms.iter().any(|&r| st.rooms.get(r).is_some_and(|m| m.kind == RoomKind::Stair))
+                rooms
+                    .iter()
+                    .any(|&r| st.rooms.get(r).is_some_and(|m| m.kind == RoomKind::Stair))
             }
         })
         .map(|(i, _, _)| i)
@@ -187,7 +191,9 @@ fn exit_count(st: &PStorey, k: usize, doors: &[usize]) -> usize {
         .iter()
         .filter_map(|&i| {
             let at = centre(l, &l.openings[i])?;
-            (0..l.rooms.len()).find(|&r| st.rooms[r].kind == RoomKind::Stair && on_outline(&l.rooms[r].polygon, at))
+            (0..l.rooms.len()).find(|&r| {
+                st.rooms[r].kind == RoomKind::Stair && on_outline(&l.rooms[r].polygon, at)
+            })
         })
         .collect();
     stairs.sort_unstable();
@@ -210,7 +216,12 @@ fn plate(l: &GLayout) -> (P, P) {
     if l.slab.len() >= 3 {
         bbox(&l.slab)
     } else {
-        bbox(&l.rooms.iter().flat_map(|r| r.polygon.iter().copied()).collect::<Vec<_>>())
+        bbox(
+            &l.rooms
+                .iter()
+                .flat_map(|r| r.polygon.iter().copied())
+                .collect::<Vec<_>>(),
+        )
     }
 }
 
@@ -273,10 +284,18 @@ fn stair_sum(st: &PStorey) -> f64 {
 /// The basements measured like the storeys above ground: their way out is a stair, and the
 /// stairs they hold carry their occupants.
 pub fn measure_basements(spec: &ProjectSpec, p: &GProject) -> Vec<StoreyFire> {
-    p.basements.iter().map(|st| measure_storey(spec, st, 1, Some(stair_sum(st)))).collect()
+    p.basements
+        .iter()
+        .map(|st| measure_storey(spec, st, 1, Some(stair_sum(st))))
+        .collect()
 }
 
-fn measure_storey(spec: &ProjectSpec, st: &PStorey, k: usize, stair_width: Option<f64>) -> StoreyFire {
+fn measure_storey(
+    spec: &ProjectSpec,
+    st: &PStorey,
+    k: usize,
+    stair_width: Option<f64>,
+) -> StoreyFire {
     let l = &st.layout;
     let each = people_of(spec, st);
     let people: u32 = each.iter().sum();
@@ -285,11 +304,17 @@ fn measure_storey(spec: &ProjectSpec, st: &PStorey, k: usize, stair_width: Optio
     let exits = exit_count(st, k, &ex);
     let exit_width: f64 = ex.iter().map(|&i| l.openings[i].width).sum();
     let dead_end = if need >= 2 {
-        dead_ends(spec, st, k).iter().map(|d| d.2).fold(0.0, f64::max)
+        dead_ends(spec, st, k)
+            .iter()
+            .map(|d| d.2)
+            .fold(0.0, f64::max)
     } else {
         0.0
     };
-    let at: Vec<P> = ex.iter().filter_map(|&i| centre(l, &l.openings[i])).collect();
+    let at: Vec<P> = ex
+        .iter()
+        .filter_map(|&i| centre(l, &l.openings[i]))
+        .collect();
     let (lo, hi) = plate(l);
     let diag = dist(lo, hi);
     let separation = (need >= 2 && at.len() >= 2 && diag > 0.0).then(|| {
@@ -309,13 +334,23 @@ fn measure_storey(spec: &ProjectSpec, st: &PStorey, k: usize, stair_width: Optio
         .enumerate()
         .filter(|(_, n)| f64::from(**n) > single)
         .filter_map(|(r, &n)| {
-            let mine: Vec<&(usize, P, Vec<usize>)> = doors.iter().filter(|d| d.2.contains(&r)).collect();
+            let mine: Vec<&(usize, P, Vec<usize>)> =
+                doors.iter().filter(|d| d.2.contains(&r)).collect();
             let w: f64 = mine.iter().map(|d| l.openings[d.0].width).sum();
             let short = mine.len() < exits_needed(spec, n) || w < f64::from(n) * pp - ON;
             short.then_some((r, n, mine.len(), w))
         })
         .collect();
-    StoreyFire { people, need, exits, exit_width, stair_width, dead_end, separation, crowded }
+    StoreyFire {
+        people,
+        need,
+        exits,
+        exit_width,
+        stair_width,
+        dead_end,
+        separation,
+        crowded,
+    }
 }
 
 /// Whether one more stair would help a bar: a storey above ground short of exits, of stair
@@ -323,7 +358,10 @@ fn measure_storey(spec: &ProjectSpec, st: &PStorey, k: usize, stair_width: Optio
 pub(super) fn stairs_short(spec: &ProjectSpec, p: &GProject) -> bool {
     let travel = spec.rules.get("egress.max_travel");
     let far = |k: usize, st: &PStorey| {
-        nav::exit_distances(st, k).into_iter().flatten().any(|t| t > travel + ON)
+        nav::exit_distances(st, k)
+            .into_iter()
+            .flatten()
+            .any(|t| t > travel + ON)
     };
     // a high-rise keeps two stairs on every storey whatever its occupants
     if high_rise(spec) && p.storeys.first().is_some_and(|s| s.layout.stairs.len() < 2) {
@@ -334,7 +372,8 @@ pub(super) fn stairs_short(spec: &ProjectSpec, p: &GProject) -> bool {
         f.exits < f.need
             || stair_short(spec, f).is_some()
             || f.dead_end > spec.rules.get("egress.dead_end") + ON
-            || f.separation.is_some_and(|x| x < spec.rules.get("egress.exit_separation") - ON)
+            || f.separation
+                .is_some_and(|x| x < spec.rules.get("egress.exit_separation") - ON)
             || far(k, &p.storeys[k])
     })
 }
@@ -342,7 +381,9 @@ pub(super) fn stairs_short(spec: &ProjectSpec, p: &GProject) -> bool {
 /// Flight width the storey's occupants need, when the stairs below fall short of it.
 fn stair_short(spec: &ProjectSpec, f: &StoreyFire) -> Option<f64> {
     let need = f64::from(f.people) * spec.rules.get("egress.stair_per_person");
-    f.stair_width.filter(|&w| w > 0.0 && w < need - ON).map(|_| need)
+    f.stair_width
+        .filter(|&w| w > 0.0 && w < need - ON)
+        .map(|_| need)
 }
 
 /// Flight width each of the stairs needs for the most crowded storey above ground, rounded up
@@ -362,8 +403,11 @@ pub(super) fn stair_need(spec: &ProjectSpec, p: &GProject) -> Option<f64> {
 /// Every fire and egress check of a built project, one finding per broken rule.
 pub fn check(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
     let mut worst: Vec<(&'static str, usize, f64, String, Option<RuleFix>, usize)> = vec![];
-    let mut note = |rule: &'static str, k: usize, excess: f64, msg: String, fix: Option<RuleFix>| {
-        match worst.iter_mut().find(|w| w.0 == rule) {
+    let mut note =
+        |rule: &'static str, k: usize, excess: f64, msg: String, fix: Option<RuleFix>| match worst
+            .iter_mut()
+            .find(|w| w.0 == rule)
+        {
             Some(w) => {
                 w.5 += 1;
                 if excess > w.2 {
@@ -371,8 +415,7 @@ pub fn check(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
                 }
             }
             None => worst.push((rule, k, excess, msg, fix, 1)),
-        }
-    };
+        };
     let pp = spec.rules.get("egress.door_per_person");
     let dead = spec.rules.get("egress.dead_end");
     let sep = spec.rules.get("egress.exit_separation");
@@ -380,22 +423,47 @@ pub fn check(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
     let levels: Vec<(usize, &PStorey, StoreyFire, usize)> = measure(spec, p)
         .into_iter()
         .enumerate()
-        .map(|(k, f)| (k, &p.storeys[k], f, if k > 0 { p.storeys[k - 1].layout.stairs.len() } else { 0 }))
+        .map(|(k, f)| {
+            (
+                k,
+                &p.storeys[k],
+                f,
+                if k > 0 {
+                    p.storeys[k - 1].layout.stairs.len()
+                } else {
+                    0
+                },
+            )
+        })
         .chain(
             measure_basements(spec, p)
                 .into_iter()
                 .enumerate()
-                .map(|(b, f)| (n_up + b, &p.basements[b], f, p.basements[b].layout.stairs.len())),
+                .map(|(b, f)| {
+                    (
+                        n_up + b,
+                        &p.basements[b],
+                        f,
+                        p.basements[b].layout.stairs.len(),
+                    )
+                }),
         )
         .collect();
     for (k, st, f, stairs_below) in levels.iter().map(|(k, st, f, n)| (*k, *st, f, *n)) {
         if f.exits < f.need {
-            let what = if k == 0 { "outside door(s)" } else { "stair(s)" };
+            let what = if k == 0 {
+                "outside door(s)"
+            } else {
+                "stair(s)"
+            };
             note(
                 exits_rule(f.need),
                 k,
                 (f.need - f.exits) as f64 / f.need as f64,
-                format!("{} occupants need {} exits, the storey has {} {what}", f.people, f.need, f.exits),
+                format!(
+                    "{} occupants need {} exits, the storey has {} {what}",
+                    f.people, f.need, f.exits
+                ),
                 None,
             );
         }
@@ -405,7 +473,10 @@ pub fn check(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
                 "egress.door_per_person",
                 k,
                 (need_w - f.exit_width) / need_w,
-                format!("{} occupants need {need_w:.2} m of exit doors, the exits are {:.2} m wide", f.people, f.exit_width),
+                format!(
+                    "{} occupants need {need_w:.2} m of exit doors, the exits are {:.2} m wide",
+                    f.people, f.exit_width
+                ),
                 None,
             );
         }
@@ -430,7 +501,10 @@ pub fn check(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
                 "egress.dead_end",
                 k,
                 (f.dead_end - dead) / dead.max(ON),
-                format!("a corridor ends {:.1} m beyond its last way on, more than {dead} m", f.dead_end),
+                format!(
+                    "a corridor ends {:.1} m beyond its last way on, more than {dead} m",
+                    f.dead_end
+                ),
                 None,
             );
         }
@@ -447,7 +521,8 @@ pub fn check(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
             let number = st.rooms.get(r).map_or("", |m| m.number.as_str());
             let need = exits_needed(spec, n);
             let need_w = f64::from(n) * pp;
-            let excess = ((need.saturating_sub(doors)) as f64 / need as f64).max((need_w - w) / need_w);
+            let excess =
+                ((need.saturating_sub(doors)) as f64 / need as f64).max((need_w - w) / need_w);
             note(
                 "egress.door_per_person",
                 k,
@@ -460,7 +535,11 @@ pub fn check(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
         }
     }
     for (rule, k, excess, msg, fix, n) in worst {
-        let msg = if n > 1 { format!("{msg}; {n} such case(s)") } else { msg };
+        let msg = if n > 1 {
+            format!("{msg}; {n} such case(s)")
+        } else {
+            msg
+        };
         out.push(finding(spec, rule, Some(k), excess, msg, fix));
     }
     compartments(spec, p, out);
@@ -476,7 +555,14 @@ pub fn check(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
         if let Some(&(k, _)) = bare.first() {
             let n: usize = bare.iter().map(|b| b.1).sum();
             let msg = format!("{n} stair room(s) have no room for a smoke lobby: a stair door opens straight from the corridor");
-            out.push(finding(spec, "egress.protected_stairs", Some(k), n as f64, msg, None));
+            out.push(finding(
+                spec,
+                "egress.protected_stairs",
+                Some(k),
+                n as f64,
+                msg,
+                None,
+            ));
         }
     }
 }
@@ -546,24 +632,41 @@ fn shared_mid(a: &[P], b: &[P]) -> Option<P> {
 fn compartments(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
     let area_free = spec.rules.unlimited("fire.compartment_area").is_some();
     let len_free = spec.rules.unlimited("fire.wall_spacing").is_some();
-    let (limit, spacing) = (spec.rules.get("fire.compartment_area"), spec.rules.get("fire.wall_spacing"));
+    let (limit, spacing) = (
+        spec.rules.get("fire.compartment_area"),
+        spec.rules.get("fire.wall_spacing"),
+    );
     let (mut big, mut first, mut most) = (0usize, None, 0.0f64);
     let (mut long, mut first_long, mut longest) = (0usize, None, 0.0f64);
     let mut rated = false;
     for (k, st) in p.storeys.iter().chain(&p.basements).enumerate() {
         let l = &st.layout;
         let comp = compartments_of(l);
-        rated |= l.walls.iter().any(|w| w.fire.is_some_and(|f| f.sep == FireSep::Compartment));
+        rated |= l
+            .walls
+            .iter()
+            .any(|w| w.fire.is_some_and(|f| f.sep == FireSep::Compartment));
         let rooms: f64 = l.rooms.iter().map(|r| area(&r.polygon)).sum();
-        let gross = if l.slab.len() >= 3 { area(&l.slab) } else { rooms };
+        let gross = if l.slab.len() >= 3 {
+            area(&l.slab)
+        } else {
+            rooms
+        };
         let scale = if rooms > 0.0 { gross / rooms } else { 1.0 };
         let mut ids = comp.clone();
         ids.sort_unstable();
         ids.dedup();
         for c in ids {
             let members: Vec<usize> = (0..comp.len()).filter(|&r| comp[r] == c).collect();
-            let a: f64 = members.iter().map(|&r| area(&l.rooms[r].polygon)).sum::<f64>() * scale;
-            let pts: Vec<P> = members.iter().flat_map(|&r| l.rooms[r].polygon.iter().copied()).collect();
+            let a: f64 = members
+                .iter()
+                .map(|&r| area(&l.rooms[r].polygon))
+                .sum::<f64>()
+                * scale;
+            let pts: Vec<P> = members
+                .iter()
+                .flat_map(|&r| l.rooms[r].polygon.iter().copied())
+                .collect();
             let (lo, hi) = bbox(&pts);
             let len = (hi.0 - lo.0).max(hi.1 - lo.1);
             if !area_free && a > limit + 1e-9 {
@@ -581,7 +684,13 @@ fn compartments(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
     if big > 0 {
         let depth = p.footprint.1;
         let fix = if spec.design.massing == super::Massing::Bar && depth > 0.0 && !rated {
-            RuleFix::keyed("massing.width", json!((limit / depth * 10.0).floor() / 10.0), "fix_compartment", vec![]).ok()
+            RuleFix::keyed(
+                "massing.width",
+                json!((limit / depth * 10.0).floor() / 10.0),
+                "fix_compartment",
+                vec![],
+            )
+            .ok()
         } else {
             None
         };
@@ -613,7 +722,14 @@ fn compartments(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
 
 /// Free stretches of wall `wi` (from its start) between `lo` and `hi`, clear of its openings
 /// by `gap`.
-fn free_spans(l: &GLayout, wi: usize, lo: f64, hi: f64, gap: f64, skip: Option<usize>) -> Vec<(f64, f64)> {
+fn free_spans(
+    l: &GLayout,
+    wi: usize,
+    lo: f64,
+    hi: f64,
+    gap: f64,
+    skip: Option<usize>,
+) -> Vec<(f64, f64)> {
     let mut spans = vec![(lo, hi)];
     for (i, o) in l.openings.iter().enumerate() {
         if o.wall != wi || Some(i) == skip {
@@ -626,7 +742,10 @@ fn free_spans(l: &GLayout, wi: usize, lo: f64, hi: f64, gap: f64, skip: Option<u
                 if b <= s0 || a >= s1 {
                     vec![(s0, s1)]
                 } else {
-                    [(s0, a), (b, s1)].into_iter().filter(|x| x.1 > x.0).collect()
+                    [(s0, a), (b, s1)]
+                        .into_iter()
+                        .filter(|x| x.1 > x.0)
+                        .collect()
                 }
             })
             .collect();
@@ -687,7 +806,13 @@ fn door_spans(
 
 /// Puts a door `width` wide into one of `spans`, as far as it can from the points `away`;
 /// false when none has room.
-fn put_door(l: &mut GLayout, spans: &[(usize, f64, f64)], width: f64, away: &[P], clear: f64) -> bool {
+fn put_door(
+    l: &mut GLayout,
+    spans: &[(usize, f64, f64)],
+    width: f64,
+    away: &[P],
+    clear: f64,
+) -> bool {
     let mut best: Option<(f64, usize, f64)> = None;
     for &(wi, lo, hi) in spans {
         let w = &l.walls[wi];
@@ -699,7 +824,10 @@ fn put_door(l: &mut GLayout, spans: &[(usize, f64, f64)], width: f64, away: &[P]
             for along in [a, (a + b - width) / 2.0, b - width] {
                 let t = (along + width / 2.0) / len;
                 let at = (w.a.0 + (w.b.0 - w.a.0) * t, w.a.1 + (w.b.1 - w.a.1) * t);
-                let score = away.iter().map(|&q| dist(q, at)).fold(f64::INFINITY, f64::min);
+                let score = away
+                    .iter()
+                    .map(|&q| dist(q, at))
+                    .fold(f64::INFINITY, f64::min);
                 let score = if score.is_finite() { score } else { 0.0 };
                 if best.is_none_or(|x| score > x.0 + ON) {
                     best = Some((score, wi, along));
@@ -710,17 +838,31 @@ fn put_door(l: &mut GLayout, spans: &[(usize, f64, f64)], width: f64, away: &[P]
     let Some((_, wall, along)) = best else {
         return false;
     };
-    l.openings.push(GOpening { wall, along, door: true, width, height: crate::layout::DOOR_H, sill: 0.0, ty: None });
+    l.openings.push(GOpening {
+        wall,
+        along,
+        door: true,
+        width,
+        height: crate::layout::DOOR_H,
+        sill: 0.0,
+        ty: None,
+    });
     true
 }
 
 fn room_doors(l: &GLayout, r: usize) -> Vec<(usize, P)> {
-    door_list(l).into_iter().filter(|d| d.2.contains(&r)).map(|d| (d.0, d.1)).collect()
+    door_list(l)
+        .into_iter()
+        .filter(|d| d.2.contains(&r))
+        .map(|d| (d.0, d.1))
+        .collect()
 }
 
 /// Width of the doors the generator adds, never under the least exit width.
 fn exit_door(spec: &ProjectSpec) -> f64 {
-    spec.rules.get("egress.exit_door").max(spec.rules.get("egress.exit_door_min"))
+    spec.rules
+        .get("egress.exit_door")
+        .max(spec.rules.get("egress.exit_door_min"))
 }
 
 /// Exit doors of storey `k`, added before anything is reported: a crowded room gets doors onto
@@ -751,8 +893,13 @@ fn open_storey(spec: &ProjectSpec, st: &mut PStorey, k: usize) -> usize {
     let width = exit_door(spec);
     let rooms = st.rooms.clone();
     let public_way = |q: Option<usize>| {
-        q.and_then(|q| rooms.get(q))
-            .is_some_and(|m| m.owner == PRole::Public && matches!(m.kind, RoomKind::Corridor | RoomKind::Lobby | RoomKind::Hall))
+        q.and_then(|q| rooms.get(q)).is_some_and(|m| {
+            m.owner == PRole::Public
+                && matches!(
+                    m.kind,
+                    RoomKind::Corridor | RoomKind::Lobby | RoomKind::Hall
+                )
+        })
     };
     let mut added = 0;
     // crowded rooms
@@ -770,7 +917,8 @@ fn open_storey(spec: &ProjectSpec, st: &mut PStorey, k: usize) -> usize {
                 break;
             }
             let away: Vec<P> = mine.iter().map(|d| d.1).collect();
-            let ok = |q: Option<usize>, _: &GWall, _: (P, P)| public_way(q) || (k == 0 && q.is_none());
+            let ok =
+                |q: Option<usize>, _: &GWall, _: (P, P)| public_way(q) || (k == 0 && q.is_none());
             let spans = door_spans(&st.layout, r, clear, &ok);
             if !put_door(&mut st.layout, &spans, width, &away, clear) {
                 break;
@@ -784,9 +932,17 @@ fn open_storey(spec: &ProjectSpec, st: &mut PStorey, k: usize) -> usize {
     if k == 0 {
         // outside doors, from the circulation first, the most crowded room last
         let mut order: Vec<usize> = (0..rooms.len())
-            .filter(|&r| rooms[r].owner == PRole::Public && matches!(rooms[r].kind, RoomKind::Corridor | RoomKind::Lobby | RoomKind::Hall))
+            .filter(|&r| {
+                rooms[r].owner == PRole::Public
+                    && matches!(
+                        rooms[r].kind,
+                        RoomKind::Corridor | RoomKind::Lobby | RoomKind::Hall
+                    )
+            })
             .collect();
-        let mut big: Vec<usize> = (0..rooms.len()).filter(|&r| each[r] > 0 && rooms[r].owner == PRole::Public).collect();
+        let mut big: Vec<usize> = (0..rooms.len())
+            .filter(|&r| each[r] > 0 && rooms[r].owner == PRole::Public)
+            .collect();
         big.sort_by_key(|&r| std::cmp::Reverse(each[r]));
         order.extend(big);
         let outside = |_: Option<usize>, w: &GWall, _: (P, P)| w.role == WallRole::Exterior;
@@ -796,7 +952,10 @@ fn open_storey(spec: &ProjectSpec, st: &mut PStorey, k: usize) -> usize {
             if ex.len() >= need && w >= need_w - ON {
                 break;
             }
-            let away: Vec<P> = ex.iter().filter_map(|&i| centre(&st.layout, &st.layout.openings[i])).collect();
+            let away: Vec<P> = ex
+                .iter()
+                .filter_map(|&i| centre(&st.layout, &st.layout.openings[i]))
+                .collect();
             let placed = order.iter().any(|&r| {
                 let spans = door_spans(&st.layout, r, clear, &outside);
                 put_door(&mut st.layout, &spans, width, &away, clear)
@@ -833,7 +992,17 @@ fn open_dead_ends(spec: &ProjectSpec, st: &mut PStorey, clear: f64, width: f64) 
         }
         let (lo, hi) = bbox(&st.layout.rooms[r].polygon);
         let along_x = hi.0 - lo.0 >= hi.1 - lo.1;
-        let end = if low { if along_x { lo.0 } else { lo.1 } } else if along_x { hi.0 } else { hi.1 };
+        let end = if low {
+            if along_x {
+                lo.0
+            } else {
+                lo.1
+            }
+        } else if along_x {
+            hi.0
+        } else {
+            hi.1
+        };
         let at_end = move |_: Option<usize>, w: &GWall, e: (P, P)| {
             let (p, q) = e;
             w.role == WallRole::Exterior
@@ -876,7 +1045,13 @@ fn widen(l: &mut GLayout, i: usize, width: f64, clear: f64) {
 /// Compartment cuts of a bar's floor: lines across the plate where no room straddles either
 /// band, chosen greedily so each part stays within `fire.compartment_area` and
 /// `fire.wall_spacing`. The corridor cell is split at each cut.
-pub(super) fn cut_cells(spec: &ProjectSpec, cells: &mut Vec<Cell>, d: Mm, ds: Mm, yn: Mm) -> Vec<Mm> {
+pub(super) fn cut_cells(
+    spec: &ProjectSpec,
+    cells: &mut Vec<Cell>,
+    d: Mm,
+    ds: Mm,
+    yn: Mm,
+) -> Vec<Mm> {
     if spec.rules.get("fire.walls") < 0.5 {
         return vec![];
     }
@@ -928,10 +1103,13 @@ pub(super) fn cut_cells(spec: &ProjectSpec, cells: &mut Vec<Cell>, d: Mm, ds: Mm
                     let x = ((lo + hi) / 2).min(reach);
                     let keeps = |r: &Shift| {
                         cells.iter().filter(|c| r.holds(c)).all(|c| {
-                            c.asked.is_none_or(|q| m(r.map(c.x1, x) - r.map(c.x0, x)) * m(c.y1 - c.y0) >= q)
+                            c.asked.is_none_or(|q| {
+                                m(r.map(c.x1, x) - r.map(c.x0, x)) * m(c.y1 - c.y0) >= q
+                            })
                         })
                     };
-                    (x > start && x >= lo && fits(start, x) && keeps(a) && keeps(b)).then_some((x, *a, *b))
+                    (x > start && x >= lo && fits(start, x) && keeps(a) && keeps(b))
+                        .then_some((x, *a, *b))
                 })
                 .max_by_key(|t| t.0);
             if let Some((x, a, b)) = best {
@@ -946,12 +1124,17 @@ pub(super) fn cut_cells(spec: &ProjectSpec, cells: &mut Vec<Cell>, d: Mm, ds: Mm
                 next = Some(x);
             }
         }
-        let Some(x) = next.or_else(|| cand.first().copied()) else { break };
+        let Some(x) = next.or_else(|| cand.first().copied()) else {
+            break;
+        };
         cuts.push(x);
         start = x;
     }
     for &x in &cuts {
-        if let Some(i) = cells.iter().position(|c| c.kind == RoomKind::Corridor && c.x0 < x && x < c.x1) {
+        if let Some(i) = cells
+            .iter()
+            .position(|c| c.kind == RoomKind::Corridor && c.x0 < x && x < c.x1)
+        {
             let mut east = cells[i].clone();
             east.x0 = x;
             cells[i].x1 = x;
@@ -1004,7 +1187,9 @@ impl Shift {
 /// around them.
 fn shifts(cells: &[Cell], band: &dyn Fn(&&Cell) -> bool, tol: f64) -> Vec<Shift> {
     let mut row: Vec<&Cell> = cells.iter().filter(band).collect();
-    let Some(y0) = row.iter().map(|c| c.y0).min() else { return vec![] };
+    let Some(y0) = row.iter().map(|c| c.y0).min() else {
+        return vec![];
+    };
     let y1 = row.iter().map(|c| c.y1).max().unwrap_or(y0);
     row.sort_by_key(|c| c.x0);
     let free = |c: &Cell| c.asked.is_some() && c.y0 == y0 && c.y1 == y1;
@@ -1022,7 +1207,16 @@ fn shifts(cells: &[Cell], band: &dyn Fn(&&Cell) -> bool, tol: f64) -> Vec<Shift>
         let (a, c) = (row[i].x0, row[j].x1);
         let need = |c: &Cell| c.asked.unwrap_or(0.0) / (m(c.x1 - c.x0) * m(c.y1 - c.y0));
         let tight = |r: &[&Cell]| r.iter().map(|c| need(c)).fold(0.0, f64::max);
-        out.extend((i..j).map(|k| Shift { a, b: row[k].x1, c, y0, y1, tol, fl: tight(&row[i..=k]), fr: tight(&row[k + 1..=j]) }));
+        out.extend((i..j).map(|k| Shift {
+            a,
+            b: row[k].x1,
+            c,
+            y0,
+            y1,
+            tol,
+            fl: tight(&row[i..=k]),
+            fr: tight(&row[k + 1..=j]),
+        }));
         i = j + 1;
     }
     out
@@ -1030,8 +1224,16 @@ fn shifts(cells: &[Cell], band: &dyn Fn(&&Cell) -> bool, tol: f64) -> Vec<Shift>
 
 /// Marks the inner walls on each cut line as compartment walls of `fire.wall_rating` and puts
 /// a door through the corridor there. Returns the doors added.
-pub(super) fn fire_walls(spec: &ProjectSpec, l: &mut GLayout, cuts: &[f64], corridor: (f64, f64)) -> usize {
-    let wall = WallFire { sep: FireSep::Compartment, minutes: spec.rules.get("fire.wall_rating").round() as u32 };
+pub(super) fn fire_walls(
+    spec: &ProjectSpec,
+    l: &mut GLayout,
+    cuts: &[f64],
+    corridor: (f64, f64),
+) -> usize {
+    let wall = WallFire {
+        sep: FireSep::Compartment,
+        minutes: spec.rules.get("fire.wall_rating").round() as u32,
+    };
     let clear = spec.rules.get("facade.edge_clear");
     let mut added = 0;
     for &x in cuts {
@@ -1049,13 +1251,24 @@ pub(super) fn fire_walls(spec: &ProjectSpec, l: &mut GLayout, cuts: &[f64], corr
         };
         let w = &l.walls[wi];
         let along_of = |y: f64| (y - w.a.1).abs();
-        let (s0, s1) = (along_of(corridor.0).min(along_of(corridor.1)), along_of(corridor.0).max(along_of(corridor.1)));
+        let (s0, s1) = (
+            along_of(corridor.0).min(along_of(corridor.1)),
+            along_of(corridor.0).max(along_of(corridor.1)),
+        );
         let width = exit_door(spec).min(s1 - s0 - 2.0 * clear);
         if width < spec.rules.get("egress.exit_door_min") - ON {
             continue;
         }
         let along = (s0 + s1 - width) / 2.0;
-        l.openings.push(GOpening { wall: wi, along, door: true, width, height: crate::layout::DOOR_H, sill: 0.0, ty: None });
+        l.openings.push(GOpening {
+            wall: wi,
+            along,
+            door: true,
+            width,
+            height: crate::layout::DOOR_H,
+            sill: 0.0,
+            ty: None,
+        });
         added += 1;
     }
     added
@@ -1072,7 +1285,9 @@ pub fn smoke_lobbies(p: &GProject) -> Vec<(usize, usize)> {
         .chain(&p.basements)
         .enumerate()
         .flat_map(|(k, st)| {
-            (0..st.layout.rooms.len()).filter(|&r| st.layout.rooms[r].name == SMOKE_LOBBY).map(move |r| (k, r))
+            (0..st.layout.rooms.len())
+                .filter(|&r| st.layout.rooms[r].name == SMOKE_LOBBY)
+                .map(move |r| (k, r))
         })
         .collect()
 }
@@ -1087,7 +1302,9 @@ fn bare_stairs(st: &PStorey) -> Vec<usize> {
     (0..st.rooms.len().min(st.layout.rooms.len()))
         .filter(|&r| st.rooms[r].kind == RoomKind::Stair)
         .filter(|&r| {
-            !doors.iter().any(|(_, _, rs)| rs.contains(&r) && rs.iter().any(|&q| st.layout.rooms[q].name == SMOKE_LOBBY))
+            !doors.iter().any(|(_, _, rs)| {
+                rs.contains(&r) && rs.iter().any(|&q| st.layout.rooms[q].name == SMOKE_LOBBY)
+            })
         })
         .collect()
 }
@@ -1120,7 +1337,10 @@ fn smoke_lobbies_of(spec: &ProjectSpec, st: &mut PStorey) -> usize {
             let (a, b) = bbox(&pts);
             if inside(&poly, ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0)) {
                 foot = Some(match foot {
-                    Some((fa, fb)) => ((fa.0.min(a.0), fa.1.min(a.1)), (fb.0.max(b.0), fb.1.max(b.1))),
+                    Some((fa, fb)) => (
+                        (fa.0.min(a.0), fa.1.min(a.1)),
+                        (fb.0.max(b.0), fb.1.max(b.1)),
+                    ),
                     None => (a, b),
                 });
             }
@@ -1131,7 +1351,11 @@ fn smoke_lobbies_of(spec: &ProjectSpec, st: &mut PStorey) -> usize {
             .filter(|(_, _, rs)| rs.contains(&s))
             .filter(|(_, _, rs)| {
                 rs.iter().any(|&q| {
-                    q != s && matches!(st.rooms[q].kind, RoomKind::Corridor | RoomKind::Lobby | RoomKind::Hall)
+                    q != s
+                        && matches!(
+                            st.rooms[q].kind,
+                            RoomKind::Corridor | RoomKind::Lobby | RoomKind::Hall
+                        )
                 })
             })
             .map(|(i, _, _)| *i)
@@ -1147,7 +1371,11 @@ fn smoke_lobbies_of(spec: &ProjectSpec, st: &mut PStorey) -> usize {
             } else {
                 continue;
             };
-            let (l0, h0) = if horizontal { (lo.1, hi.1) } else { (lo.0, hi.0) };
+            let (l0, h0) = if horizontal {
+                (lo.1, hi.1)
+            } else {
+                (lo.0, hi.0)
+            };
             let side = if horizontal { hi.0 - lo.0 } else { hi.1 - lo.1 };
             let inward = if (at - l0).abs() < ON {
                 1.0
@@ -1156,7 +1384,13 @@ fn smoke_lobbies_of(spec: &ProjectSpec, st: &mut PStorey) -> usize {
             } else {
                 continue;
             };
-            let (flo, fhi) = foot.map_or((f64::MAX, f64::MIN), |(a, b)| if horizontal { (a.1, b.1) } else { (a.0, b.0) });
+            let (flo, fhi) = foot.map_or((f64::MAX, f64::MIN), |(a, b)| {
+                if horizontal {
+                    (a.1, b.1)
+                } else {
+                    (a.0, b.0)
+                }
+            });
             let clear = 0.1;
             // the wished depth first, then the least depth that still gives the lobby its area
             let least = (want_area / side.max(0.1)).max(1.2);
@@ -1189,16 +1423,23 @@ fn smoke_lobbies_of(spec: &ProjectSpec, st: &mut PStorey) -> usize {
             let blocked = st.layout.openings.iter().enumerate().any(|(i, x)| {
                 i != di
                     && x.wall != o.wall
-                    && centre(&st.layout, x)
-                        .is_some_and(|c| c.0 > slo.0 - ON && c.0 < shi.0 + ON && c.1 > slo.1 - ON && c.1 < shi.1 + ON)
+                    && centre(&st.layout, x).is_some_and(|c| {
+                        c.0 > slo.0 - ON && c.0 < shi.0 + ON && c.1 > slo.1 - ON && c.1 < shi.1 + ON
+                    })
             });
             if blocked {
                 continue;
             }
             let (strip, rest) = (rect(slo, shi), rect(rlo, rhi));
-            let (n0, n1) = if horizontal { ((lo.0, cut), (hi.0, cut)) } else { ((cut, lo.1), (cut, hi.1)) };
+            let (n0, n1) = if horizontal {
+                ((lo.0, cut), (hi.0, cut))
+            } else {
+                ((cut, lo.1), (cut, hi.1))
+            };
             let wi = st.layout.walls.len();
-            st.layout.walls.push(GWall::line(n0, n1, WallRole::Partition));
+            st.layout
+                .walls
+                .push(GWall::line(n0, n1, WallRole::Partition));
             let len = dist(n0, n1);
             let wd = o.width.min(len - 0.4).max(0.5);
             st.layout.openings.push(GOpening {
@@ -1219,7 +1460,13 @@ fn smoke_lobbies_of(spec: &ProjectSpec, st: &mut PStorey) -> usize {
                 polygon: strip,
             });
             let number = format!("{}L", st.rooms[s].number);
-            st.rooms.push(PRoom { kind: RoomKind::Lobby, number, owner: PRole::Public, asked: None, grown: false });
+            st.rooms.push(PRoom {
+                kind: RoomKind::Lobby,
+                number,
+                owner: PRole::Public,
+                asked: None,
+                grown: false,
+            });
             built += 1;
             break;
         }
@@ -1251,7 +1498,13 @@ pub fn protect_stairs(spec: &ProjectSpec, p: &mut GProject) {
     let minutes = spec.rules.get(id).round() as u32;
     if let Some(minutes) = slab_rating(spec) {
         for st in p.storeys.iter_mut().chain(p.basements.iter_mut()) {
-            let shafts: Vec<Vec<P>> = st.rooms.iter().zip(&st.layout.rooms).filter(|(m, _)| m.kind == RoomKind::Lift).map(|(_, g)| g.polygon.clone()).collect();
+            let shafts: Vec<Vec<P>> = st
+                .rooms
+                .iter()
+                .zip(&st.layout.rooms)
+                .filter(|(m, _)| m.kind == RoomKind::Lift)
+                .map(|(_, g)| g.polygon.clone())
+                .collect();
             for w in st.layout.walls.iter_mut() {
                 if w.role == WallRole::Exterior || w.bulge != 0.0 {
                     continue;
@@ -1260,8 +1513,14 @@ pub fn protect_stairs(spec: &ProjectSpec, p: &mut GProject) {
                 let near = |q: P| shafts.iter().any(|s| on_outline(s, q));
                 if near(mid) && near(w.a) && near(w.b) {
                     w.fire = Some(match w.fire {
-                        Some(f) => WallFire { sep: f.sep, minutes: f.minutes.max(minutes) },
-                        None => WallFire { sep: FireSep::Compartment, minutes },
+                        Some(f) => WallFire {
+                            sep: f.sep,
+                            minutes: f.minutes.max(minutes),
+                        },
+                        None => WallFire {
+                            sep: FireSep::Compartment,
+                            minutes,
+                        },
                     });
                 }
             }
@@ -1289,8 +1548,14 @@ pub fn protect_stairs(spec: &ProjectSpec, p: &mut GProject) {
                 continue;
             }
             w.fire = Some(match w.fire {
-                Some(f) => WallFire { sep: f.sep, minutes: f.minutes.max(minutes) },
-                None => WallFire { sep: FireSep::Stair, minutes },
+                Some(f) => WallFire {
+                    sep: f.sep,
+                    minutes: f.minutes.max(minutes),
+                },
+                None => WallFire {
+                    sep: FireSep::Stair,
+                    minutes,
+                },
             });
         }
     }
@@ -1301,7 +1566,11 @@ pub fn protect_stairs(spec: &ProjectSpec, p: &mut GProject) {
 pub fn explain(spec: &ProjectSpec, p: &GProject) -> Vec<Why> {
     let src = |id: &str| super::why::source(spec, id);
     let mut out = vec![];
-    let mut why = |target: String, rule: &str, value: serde_json::Value, key: &'static str, args: super::why_text::Args| {
+    let mut why = |target: String,
+                   rule: &str,
+                   value: serde_json::Value,
+                   key: &'static str,
+                   args: super::why_text::Args| {
         out.push(Why::new(target, rule, value, src(rule), key, args));
     };
     let pp = spec.rules.get("egress.door_per_person");
@@ -1327,9 +1596,21 @@ pub fn explain(spec: &ProjectSpec, p: &GProject) -> Vec<Why> {
     if stairs > 1 {
         if spec.plate.is_some() {
             let people = measure(spec, p).iter().map(|f| f.people).max().unwrap_or(0);
-            why("core".into(), "egress.core_pair", json!(spec.rules.get("egress.core_pair")), "core_pair", vec![("n", s(stairs)), ("people", s(people))]);
+            why(
+                "core".into(),
+                "egress.core_pair",
+                json!(spec.rules.get("egress.core_pair")),
+                "core_pair",
+                vec![("n", s(stairs)), ("people", s(people))],
+            );
         } else {
-            why("core".into(), "egress.stairs_max", json!(stairs), "end_stairs", vec![("n", s(stairs))]);
+            why(
+                "core".into(),
+                "egress.stairs_max",
+                json!(stairs),
+                "end_stairs",
+                vec![("n", s(stairs))],
+            );
         }
     }
     let walls = |sep: FireSep| {
@@ -1361,7 +1642,13 @@ pub fn explain(spec: &ProjectSpec, p: &GProject) -> Vec<Why> {
         } else {
             "fire.stair_rating"
         };
-        why("fire".into(), id, json!(min), "stair_enclosure", vec![("n", s(sw.len())), ("min", s(min))]);
+        why(
+            "fire".into(),
+            id,
+            json!(min),
+            "stair_enclosure",
+            vec![("n", s(sw.len())), ("min", s(min))],
+        );
     }
     out
 }
@@ -1384,7 +1671,8 @@ pub fn slab_rating(spec: &ProjectSpec) -> Option<u32> {
 pub fn stairs_to_roof(spec: &ProjectSpec) -> bool {
     let top = f64::from(spec.floors.saturating_sub(1)) * spec.floor_height;
     spec.rules.get("fire.stair_to_roof") >= 0.5
-        && (f64::from(spec.floors) >= spec.rules.get("fire.tall_storeys") || top >= spec.rules.get("fire.tall_height_m") - ON)
+        && (f64::from(spec.floors) >= spec.rules.get("fire.tall_storeys")
+            || top >= spec.rules.get("fire.tall_height_m") - ON)
 }
 
 /// A head on the roof round every flight of the top storey when the stairs run on to the roof:
@@ -1408,7 +1696,9 @@ pub(super) fn stair_heads(spec: &ProjectSpec, p: &mut GProject) {
     );
     let mut out = vec![];
     for (i, g) in top.layout.stairs.iter().enumerate() {
-        let Some((ring, end)) = head_box(g, gap) else { continue };
+        let Some((ring, end)) = head_box(g, gap) else {
+            continue;
+        };
         let edge = (0..4)
             .min_by(|&a, &b| {
                 let d = |j: usize| crate::check::dist_to_seg(end, ring[j], ring[(j + 1) % 4]);
@@ -1427,7 +1717,13 @@ pub(super) fn stair_heads(spec: &ProjectSpec, p: &mut GProject) {
         let t = ((end.0 - a.0) * (b.0 - a.0) + (end.1 - a.1) * (b.1 - a.1)) / len.max(ON);
         let along = (t - width / 2.0).clamp(margin, (len - width - margin).max(margin));
         let height = height.max(cap_rise(p, &ring) + clear);
-        out.push(GStairHead { stair: i, ring, height, door: (edge, along, width, crate::layout::DOOR_H), fire });
+        out.push(GStairHead {
+            stair: i,
+            ring,
+            height,
+            door: (edge, along, width, crate::layout::DOOR_H),
+            fire,
+        });
     }
     let room = (super::slots::HEADS_MAX / super::slots::HEAD_SLOTS) as usize;
     if out.len() > room {
@@ -1448,16 +1744,36 @@ fn head_box(g: &crate::GStair, gap: f64) -> Option<(Vec<P>, P)> {
     let st = g.def().layout().ok()?;
     let last = st.flights.last()?;
     let (c, sn, o) = (g.angle.cos(), g.angle.sin(), g.origin);
-    let local = |q: P| ((q.0 - o.0) * c + (q.1 - o.1) * sn, -(q.0 - o.0) * sn + (q.1 - o.1) * c);
+    let local = |q: P| {
+        (
+            (q.0 - o.0) * c + (q.1 - o.1) * sn,
+            -(q.0 - o.0) * sn + (q.1 - o.1) * c,
+        )
+    };
     let world = |q: P| (o.0 + q.0 * c - q.1 * sn, o.1 + q.0 * sn + q.1 * c);
-    let rings = st.flights.iter().flat_map(|f| f.ring(st.tread)).chain(st.landings.iter().flat_map(|l| l.ring.clone()));
-    let (mut lo, mut hi) = ((f64::INFINITY, f64::INFINITY), (f64::NEG_INFINITY, f64::NEG_INFINITY));
+    let rings = st
+        .flights
+        .iter()
+        .flat_map(|f| f.ring(st.tread))
+        .chain(st.landings.iter().flat_map(|l| l.ring.clone()));
+    let (mut lo, mut hi) = (
+        (f64::INFINITY, f64::INFINITY),
+        (f64::NEG_INFINITY, f64::NEG_INFINITY),
+    );
     for q in rings.map(|q| local((q.x, q.y))) {
-        (lo, hi) = ((lo.0.min(q.0), lo.1.min(q.1)), (hi.0.max(q.0), hi.1.max(q.1)));
+        (lo, hi) = (
+            (lo.0.min(q.0), lo.1.min(q.1)),
+            (hi.0.max(q.0), hi.1.max(q.1)),
+        );
     }
     let (lo, hi) = ((lo.0 - gap, lo.1 - gap), (hi.0 + gap, hi.1 + gap));
-    let ring: Vec<P> = [lo, (hi.0, lo.1), hi, (lo.0, hi.1)].into_iter().map(world).collect();
-    let end = last.start + last.dir * (st.tread * last.treads() as f64) + last.right() * (last.width * 0.5);
+    let ring: Vec<P> = [lo, (hi.0, lo.1), hi, (lo.0, hi.1)]
+        .into_iter()
+        .map(world)
+        .collect();
+    let end = last.start
+        + last.dir * (st.tread * last.treads() as f64)
+        + last.right() * (last.width * 0.5);
     Some((ring, (end.x, end.y)))
 }
 
@@ -1468,14 +1784,23 @@ pub(super) fn head_keepout(spec: &ProjectSpec, p: &GProject) -> Vec<(P, P)> {
     let Some(top) = p.storeys.last().filter(|_| stairs_to_roof(spec)) else {
         return vec![];
     };
-    let (gap, clear) = (spec.rules.get("fire.stair_head.gap"), spec.rules.get("fire.stair_head.plant_clear"));
+    let (gap, clear) = (
+        spec.rules.get("fire.stair_head.gap"),
+        spec.rules.get("fire.stair_head.plant_clear"),
+    );
     top.layout
         .stairs
         .iter()
         .filter_map(|g| head_box(g, gap))
         .map(|(r, _)| {
-            let lo = r.iter().fold((f64::INFINITY, f64::INFINITY), |a, q| (a.0.min(q.0), a.1.min(q.1)));
-            let hi = r.iter().fold((f64::NEG_INFINITY, f64::NEG_INFINITY), |a, q| (a.0.max(q.0), a.1.max(q.1)));
+            let lo = r.iter().fold((f64::INFINITY, f64::INFINITY), |a, q| {
+                (a.0.min(q.0), a.1.min(q.1))
+            });
+            let hi = r
+                .iter()
+                .fold((f64::NEG_INFINITY, f64::NEG_INFINITY), |a, q| {
+                    (a.0.max(q.0), a.1.max(q.1))
+                });
             ((lo.0 - clear, lo.1 - clear), (hi.0 + clear, hi.1 + clear))
         })
         .collect()
@@ -1486,16 +1811,23 @@ pub(super) fn head_keepout(spec: &ProjectSpec, p: &GProject) -> Vec<(P, P)> {
 /// gable edge sets none), a flat roof 0.
 fn rise_at(r: &PRoof, q: P) -> f64 {
     if let Some(v) = &r.vault {
-        let (Some(f), Some(l)) = (v.profile.first(), v.profile.last()) else { return 0.0 };
+        let (Some(f), Some(l)) = (v.profile.first(), v.profile.last()) else {
+            return 0.0;
+        };
         let d = (v.b.0 - v.a.0, v.b.1 - v.a.1);
         let len = d.0.hypot(d.1).max(ON);
-        let u = (((q.0 - v.a.0) * d.0 + (q.1 - v.a.1) * d.1) / len).clamp(f.0.min(l.0), f.0.max(l.0));
+        let u =
+            (((q.0 - v.a.0) * d.0 + (q.1 - v.a.1) * d.1) / len).clamp(f.0.min(l.0), f.0.max(l.0));
         return v
             .profile
             .windows(2)
             .find(|w| u >= w[0].0.min(w[1].0) - ON && u <= w[0].0.max(w[1].0) + ON)
             .map_or(0.0, |w| {
-                let t = if (w[1].0 - w[0].0).abs() < ON { 0.0 } else { (u - w[0].0) / (w[1].0 - w[0].0) };
+                let t = if (w[1].0 - w[0].0).abs() < ON {
+                    0.0
+                } else {
+                    (u - w[0].0) / (w[1].0 - w[0].0)
+                };
                 w[0].1 + (w[1].1 - w[0].1) * t
             });
     }
@@ -1510,25 +1842,45 @@ fn rise_at(r: &PRoof, q: P) -> f64 {
     let n = r.ring.len();
     let mut z = f64::INFINITY;
     for j in 0..n {
-        let s = if r.edges.is_empty() { Some(r.slope) } else { r.edges.get(j).copied().flatten() };
+        let s = if r.edges.is_empty() {
+            Some(r.slope)
+        } else {
+            r.edges.get(j).copied().flatten()
+        };
         let Some(s) = s else { continue };
         let (a, b) = (r.ring[j], r.ring[(j + 1) % n]);
         let len = dist(a, b).max(ON);
         let d = ((b.0 - a.0) * (q.1 - a.1) - (b.1 - a.1) * (q.0 - a.0)).abs() / len;
         z = z.min(d * s.to_radians().tan());
     }
-    if z.is_finite() { z } else { 0.0 }
+    if z.is_finite() {
+        z
+    } else {
+        0.0
+    }
 }
 
 /// Plan points over `ring`: its corners and a grid inside it.
 fn samples(ring: &[P]) -> Vec<P> {
-    let (lo, hi) = ring.iter().fold(((f64::INFINITY, f64::INFINITY), (f64::NEG_INFINITY, f64::NEG_INFINITY)), |a, q| {
-        ((a.0 .0.min(q.0), a.0 .1.min(q.1)), (a.1 .0.max(q.0), a.1 .1.max(q.1)))
-    });
+    let (lo, hi) = ring.iter().fold(
+        (
+            (f64::INFINITY, f64::INFINITY),
+            (f64::NEG_INFINITY, f64::NEG_INFINITY),
+        ),
+        |a, q| {
+            (
+                (a.0 .0.min(q.0), a.0 .1.min(q.1)),
+                (a.1 .0.max(q.0), a.1 .1.max(q.1)),
+            )
+        },
+    );
     let mut out = ring.to_vec();
     for i in 0..=10 {
         for k in 0..=10 {
-            let q = (lo.0 + (hi.0 - lo.0) * i as f64 / 10.0, lo.1 + (hi.1 - lo.1) * k as f64 / 10.0);
+            let q = (
+                lo.0 + (hi.0 - lo.0) * i as f64 / 10.0,
+                lo.1 + (hi.1 - lo.1) * k as f64 / 10.0,
+            );
             if crate::check::inside(ring, q) {
                 out.push(q);
             }
@@ -1540,11 +1892,18 @@ fn samples(ring: &[P]) -> Vec<P> {
 /// The highest the roof (main or wing) is over the head footprint `ring`, above the roof level.
 fn cap_rise(p: &GProject, ring: &[P]) -> f64 {
     let n = ring.len().max(1) as f64;
-    let c = ring.iter().fold((0.0, 0.0), |a, q| (a.0 + q.0 / n, a.1 + q.1 / n));
+    let c = ring
+        .iter()
+        .fold((0.0, 0.0), |a, q| (a.0 + q.0 / n, a.1 + q.1 / n));
     std::iter::once(&p.roof)
         .chain(&p.extra_roofs)
         .find(|r| crate::check::inside(&r.ring, c))
-        .map_or(0.0, |r| samples(ring).into_iter().map(|q| rise_at(r, q)).fold(0.0, f64::max))
+        .map_or(0.0, |r| {
+            samples(ring)
+                .into_iter()
+                .map(|q| rise_at(r, q))
+                .fold(0.0, f64::max)
+        })
 }
 
 /// The roof opens over every stair head: the model's roof holds no holes, so the roof the head
@@ -1557,10 +1916,21 @@ fn cap_rise(p: &GProject, ring: &[P]) -> f64 {
 pub(super) fn open_roof(p: &mut GProject) {
     use ddc_geom::{poly, v2};
     for h in p.fire.stair_heads.clone() {
-        let c = h.ring.iter().fold((0.0, 0.0), |a, q| (a.0 + q.0 / h.ring.len() as f64, a.1 + q.1 / h.ring.len() as f64));
+        let c = h.ring.iter().fold((0.0, 0.0), |a, q| {
+            (
+                a.0 + q.0 / h.ring.len() as f64,
+                a.1 + q.1 / h.ring.len() as f64,
+            )
+        });
         let roofs = std::iter::once(&p.roof).chain(&p.extra_roofs);
-        let Some(i) = roofs.clone().position(|r| crate::check::inside(&r.ring, c)) else { continue };
-        let r = if i == 0 { p.roof.clone() } else { p.extra_roofs[i - 1].clone() };
+        let Some(i) = roofs.clone().position(|r| crate::check::inside(&r.ring, c)) else {
+            continue;
+        };
+        let r = if i == 0 {
+            p.roof.clone()
+        } else {
+            p.extra_roofs[i - 1].clone()
+        };
         let shaped = super::assembly::pitched(r.slope) || r.vault.is_some();
         let parts: Vec<PRoof> = if shaped && r.vault.is_none() {
             match plane_pieces(&r, &h.ring) {
@@ -1595,7 +1965,21 @@ pub(super) fn open_roof(p: &mut GProject) {
                     pieces.push(piece.iter().map(|q| (q.x, q.y)).collect::<Vec<_>>());
                 }
             }
-            pieces.into_iter().map(|ring| if shaped { cut_piece(&r, ring) } else { PRoof { ring, edges: vec![], eave: None, ..r.clone() } }).collect()
+            pieces
+                .into_iter()
+                .map(|ring| {
+                    if shaped {
+                        cut_piece(&r, ring)
+                    } else {
+                        PRoof {
+                            ring,
+                            edges: vec![],
+                            eave: None,
+                            ..r.clone()
+                        }
+                    }
+                })
+                .collect()
         };
         let mut parts = parts.into_iter();
         let Some(first) = parts.next() else { continue };
@@ -1618,10 +2002,21 @@ fn cut_piece(r: &PRoof, ring: Vec<P>) -> PRoof {
             let mid = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
             (0..n)
                 .find(|&k| crate::check::dist_to_seg(mid, r.ring[k], r.ring[(k + 1) % n]) < 1e-6)
-                .and_then(|k| if r.edges.is_empty() { Some(r.slope) } else { r.edges.get(k).copied().flatten() })
+                .and_then(|k| {
+                    if r.edges.is_empty() {
+                        Some(r.slope)
+                    } else {
+                        r.edges.get(k).copied().flatten()
+                    }
+                })
         })
         .collect();
-    PRoof { ring, edges, eave: None, ..r.clone() }
+    PRoof {
+        ring,
+        edges,
+        eave: None,
+        ..r.clone()
+    }
 }
 
 /// Smallest strip kept, m2: the area tolerance the cut tests cover the roof with.
@@ -1630,7 +2025,18 @@ const SLIVER: f64 = 1e-6;
 /// Area of `r` less `cut` with holes counted out; `None` when the boolean fails.
 fn poly_area_minus(r: &[ddc_geom::V2], cut: &[ddc_geom::V2]) -> Option<f64> {
     let parts = ddc_geom::poly::subtract(&[r.to_vec()], &[cut.to_vec()])?;
-    Some(parts.iter().map(|q| ddc_geom::poly::area(&q.0).abs() - q.1.iter().map(|h| ddc_geom::poly::area(h).abs()).sum::<f64>()).sum())
+    Some(
+        parts
+            .iter()
+            .map(|q| {
+                ddc_geom::poly::area(&q.0).abs()
+                    - q.1
+                        .iter()
+                        .map(|h| ddc_geom::poly::area(h).abs())
+                        .sum::<f64>()
+            })
+            .sum(),
+    )
 }
 
 /// `r` without `cut`, as simple outlines; `None` when the cut leaves a hole or the boolean fails.
@@ -1652,9 +2058,22 @@ fn minus(r: &[ddc_geom::V2], cut: &[ddc_geom::V2]) -> Option<Vec<Vec<ddc_geom::V
 pub fn plane_pieces(r: &PRoof, head: &[(f64, f64)]) -> Option<Vec<PRoof>> {
     use ddc_geom::{poly, roof::Footprint, v2, V2};
     let n = r.ring.len();
-    let slopes: Vec<Option<f64>> =
-        (0..n).map(|j| if r.edges.is_empty() { Some(r.slope) } else { r.edges.get(j).copied().flatten() }).collect();
-    let fp = Footprint { ring: r.ring.iter().map(|q| v2(q.0, q.1)).collect(), slopes, base_z: 0.0, overhang: 0.0, mansard: None };
+    let slopes: Vec<Option<f64>> = (0..n)
+        .map(|j| {
+            if r.edges.is_empty() {
+                Some(r.slope)
+            } else {
+                r.edges.get(j).copied().flatten()
+            }
+        })
+        .collect();
+    let fp = Footprint {
+        ring: r.ring.iter().map(|q| v2(q.0, q.1)).collect(),
+        slopes,
+        base_z: 0.0,
+        overhang: 0.0,
+        mansard: None,
+    };
     let roof = fp.build().ok()?;
     // a head corner within the tolerance of a face's corner or edge (valley, hip, ridge, outline)
     // lies on it, so the cut leaves no sliver along that line
@@ -1665,10 +2084,18 @@ pub fn plane_pieces(r: &PRoof, head: &[(f64, f64)]) -> Option<Vec<PRoof>> {
         .filter(|f| f.sloped)
         .flat_map(|f| {
             let k = f.pts.len();
-            (0..k).map(move |i| ((f.pts[i].x, f.pts[i].y), (f.pts[(i + 1) % k].x, f.pts[(i + 1) % k].y)))
+            (0..k).map(move |i| {
+                (
+                    (f.pts[i].x, f.pts[i].y),
+                    (f.pts[(i + 1) % k].x, f.pts[(i + 1) % k].y),
+                )
+            })
         })
         .collect();
-    let nearest = |q: P, c: &mut dyn Iterator<Item = P>| c.filter(|&x| dist(q, x) < tol).min_by(|x, y| dist(q, *x).total_cmp(&dist(q, *y)));
+    let nearest = |q: P, c: &mut dyn Iterator<Item = P>| {
+        c.filter(|&x| dist(q, x) < tol)
+            .min_by(|x, y| dist(q, *x).total_cmp(&dist(q, *y)))
+    };
     let snap = |q: P| {
         nearest(q, &mut segs.iter().map(|s| s.0))
             .or_else(|| {
@@ -1676,7 +2103,8 @@ pub fn plane_pieces(r: &PRoof, head: &[(f64, f64)]) -> Option<Vec<PRoof>> {
                     q,
                     &mut segs.iter().filter_map(|&(a, b)| {
                         let l2 = (b.0 - a.0).powi(2) + (b.1 - a.1).powi(2);
-                        let t = (((q.0 - a.0) * (b.0 - a.0) + (q.1 - a.1) * (b.1 - a.1)) / l2).clamp(0.0, 1.0);
+                        let t = (((q.0 - a.0) * (b.0 - a.0) + (q.1 - a.1) * (b.1 - a.1)) / l2)
+                            .clamp(0.0, 1.0);
                         (l2 > ON * ON).then(|| (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t))
                     }),
                 )
@@ -1689,7 +2117,12 @@ pub fn plane_pieces(r: &PRoof, head: &[(f64, f64)]) -> Option<Vec<PRoof>> {
     let mut out = vec![];
     for f in roof.faces.iter().filter(|f| f.sloped) {
         let zmin = f.pts.iter().map(|q| q.z).fold(f64::INFINITY, f64::min);
-        let low: Vec<P> = f.pts.iter().filter(|q| q.z <= zmin + 1e-6).map(|q| (q.x, q.y)).collect();
+        let low: Vec<P> = f
+            .pts
+            .iter()
+            .filter(|q| q.z <= zmin + 1e-6)
+            .map(|q| (q.x, q.y))
+            .collect();
         // the eave: the two lowest corners furthest apart
         let (mut a, mut b, mut far) = (low[0], low[0], 0.0);
         for &p in &low {
@@ -1703,7 +2136,10 @@ pub fn plane_pieces(r: &PRoof, head: &[(f64, f64)]) -> Option<Vec<PRoof>> {
             continue;
         }
         let d = ((b.0 - a.0) / far, (b.1 - a.1) / far);
-        let top = f.pts.iter().fold(f.pts[0], |m, q| if q.z > m.z { *q } else { m });
+        let top = f
+            .pts
+            .iter()
+            .fold(f.pts[0], |m, q| if q.z > m.z { *q } else { m });
         let mut nn = (-d.1, d.0);
         if (top.x - a.0) * nn.0 + (top.y - a.1) * nn.1 < 0.0 {
             nn = (-nn.0, -nn.1);
@@ -1712,15 +2148,33 @@ pub fn plane_pieces(r: &PRoof, head: &[(f64, f64)]) -> Option<Vec<PRoof>> {
         if rise < ON {
             continue;
         }
-        let (t, s) = ((top.z - zmin) / rise, ((top.z - zmin) / rise).atan().to_degrees());
-        let uv = |q: P| (d.0 * (q.0 - a.0) + d.1 * (q.1 - a.1), nn.0 * (q.0 - a.0) + nn.1 * (q.1 - a.1));
+        let (t, s) = (
+            (top.z - zmin) / rise,
+            ((top.z - zmin) / rise).atan().to_degrees(),
+        );
+        let uv = |q: P| {
+            (
+                d.0 * (q.0 - a.0) + d.1 * (q.1 - a.1),
+                nn.0 * (q.0 - a.0) + nn.1 * (q.1 - a.1),
+            )
+        };
         let w = |u: f64, v: f64| v2(a.0 + d.0 * u + nn.0 * v, a.1 + d.1 * u + nn.1 * v);
         let mut face: Vec<V2> = f.pts.iter().map(|q| v2(q.x, q.y)).collect();
         if poly::area(&face) < 0.0 {
             face.reverse();
         }
-        let (vlo, vhi) = head.iter().map(|&q| uv(q).1).fold((f64::INFINITY, f64::NEG_INFINITY), |m, v| (m.0.min(v), m.1.max(v)));
-        let (ulo, uhi) = head.iter().map(|&q| uv(q).0).fold((f64::INFINITY, f64::NEG_INFINITY), |m, v| (m.0.min(v), m.1.max(v)));
+        let (vlo, vhi) = head
+            .iter()
+            .map(|&q| uv(q).1)
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |m, v| {
+                (m.0.min(v), m.1.max(v))
+            });
+        let (ulo, uhi) = head
+            .iter()
+            .map(|&q| uv(q).0)
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |m, v| {
+                (m.0.min(v), m.1.max(v))
+            });
         let big = 1e4;
         let above = |v0: f64| vec![w(-big, v0), w(big, v0), w(big, big), w(-big, big)];
         let below = |v0: f64| vec![w(-big, -big), w(big, -big), w(big, v0), w(-big, v0)];
@@ -1731,15 +2185,16 @@ pub fn plane_pieces(r: &PRoof, head: &[(f64, f64)]) -> Option<Vec<PRoof>> {
         let hit = poly::area(&face).abs() - kept;
         // a head monotone across the slope parts the band by its own left and right chains:
         // each side piece then keeps the band's bottom edge, parallel to the eave
-        let chains = side_chains(&head.iter().map(|&q| uv(q)).collect::<Vec<_>>()).map(|(lc, rc)| {
-            let (l0, lk, r0, rk) = (lc[0], lc[lc.len() - 1], rc[0], rc[rc.len() - 1]);
-            let mut cut_r = vec![w(l0.0, -big), w(big, -big), w(big, big), w(lk.0, big)];
-            cut_r.extend(lc.iter().rev().map(|q| w(q.0, q.1)));
-            let mut cut_l = vec![w(-big, -big), w(r0.0, -big)];
-            cut_l.extend(rc.iter().map(|q| w(q.0, q.1)));
-            cut_l.extend([w(rk.0, big), w(-big, big)]);
-            (cut_r, cut_l)
-        });
+        let chains =
+            side_chains(&head.iter().map(|&q| uv(q)).collect::<Vec<_>>()).map(|(lc, rc)| {
+                let (l0, lk, r0, rk) = (lc[0], lc[lc.len() - 1], rc[0], rc[rc.len() - 1]);
+                let mut cut_r = vec![w(l0.0, -big), w(big, -big), w(big, big), w(lk.0, big)];
+                cut_r.extend(lc.iter().rev().map(|q| w(q.0, q.1)));
+                let mut cut_l = vec![w(-big, -big), w(r0.0, -big)];
+                cut_l.extend(rc.iter().map(|q| w(q.0, q.1)));
+                cut_l.extend([w(rk.0, big), w(-big, big)]);
+                (cut_r, cut_l)
+            });
         let strips: Vec<Vec<V2>> = if hit < SLIVER {
             vec![face.clone()]
         } else {
@@ -1766,7 +2221,10 @@ pub fn plane_pieces(r: &PRoof, head: &[(f64, f64)]) -> Option<Vec<PRoof>> {
             }
             v
         };
-        for strip in strips.into_iter().filter(|q| q.len() >= 3 && poly::area(q).abs() > SLIVER) {
+        for strip in strips
+            .into_iter()
+            .filter(|q| q.len() >= 3 && poly::area(q).abs() > SLIVER)
+        {
             let mut pts: Vec<P> = strip.iter().map(|q| (q.x, q.y)).collect();
             if poly::area(&strip) < 0.0 {
                 pts.reverse();
@@ -1774,27 +2232,58 @@ pub fn plane_pieces(r: &PRoof, head: &[(f64, f64)]) -> Option<Vec<PRoof>> {
             let vmin = pts.iter().map(|&q| uv(q).1).fold(f64::INFINITY, f64::min);
             let m = pts.len();
             let edges: Vec<Option<f64>> = (0..m)
-                .map(|e| ((uv(pts[e]).1 - vmin).abs() < 1e-5 && (uv(pts[(e + 1) % m]).1 - vmin).abs() < 1e-5).then_some(s))
+                .map(|e| {
+                    ((uv(pts[e]).1 - vmin).abs() < 1e-5
+                        && (uv(pts[(e + 1) % m]).1 - vmin).abs() < 1e-5)
+                        .then_some(s)
+                })
                 .collect();
             let outer: Vec<bool> = (0..m)
-                .map(|e| (0..n).any(|k| on_seg(pts[e], r.ring[k], r.ring[(k + 1) % n]) && on_seg(pts[(e + 1) % m], r.ring[k], r.ring[(k + 1) % n])))
+                .map(|e| {
+                    (0..n).any(|k| {
+                        on_seg(pts[e], r.ring[k], r.ring[(k + 1) % n])
+                            && on_seg(pts[(e + 1) % m], r.ring[k], r.ring[(k + 1) % n])
+                    })
+                })
                 .collect();
             let eave_out = (0..m).any(|e| edges[e].is_some() && outer[e]);
             let ring = offset_edges(&pts, &outer, r.overhang, 1.0);
             if edges.iter().all(|e| e.is_none()) {
                 // the strip meets its eave line at a corner only (cut through a valley or hip
                 // corner): it hangs on that line, off its ring, and every edge is a gable
-                let low = ring.iter().copied().fold(ring[0], |m, q| if uv(q).1 < uv(m).1 { q } else { m });
+                let low = ring
+                    .iter()
+                    .copied()
+                    .fold(ring[0], |m, q| if uv(q).1 < uv(m).1 { q } else { m });
                 let eave = Some((low, (low.0 + nn.1, low.1 - nn.0)));
                 let k = ring.len();
-                out.push(PRoof { ring, edges: vec![None; k], overhang: 0.0, slope: s, lift: r.lift + uv(low).1 * t, eave, ..r.clone() });
+                out.push(PRoof {
+                    ring,
+                    edges: vec![None; k],
+                    overhang: 0.0,
+                    slope: s,
+                    lift: r.lift + uv(low).1 * t,
+                    eave,
+                    ..r.clone()
+                });
                 continue;
             }
             let lift = r.lift + (vmin - if eave_out { r.overhang } else { 0.0 }) * t;
-            out.push(PRoof { ring, edges, overhang: 0.0, lift, eave: None, ..r.clone() });
+            out.push(PRoof {
+                ring,
+                edges,
+                overhang: 0.0,
+                lift,
+                eave: None,
+                ..r.clone()
+            });
         }
     }
-    if out.is_empty() { None } else { Some(out) }
+    if out.is_empty() {
+        None
+    } else {
+        Some(out)
+    }
 }
 
 /// The left and right chains of the ring `hv` given in (u, v), each from its lowest corner to
@@ -1805,7 +2294,9 @@ fn side_chains(hv: &[P]) -> Option<(Vec<P>, Vec<P>)> {
         return None;
     }
     let mut r = hv.to_vec();
-    let a2: f64 = (0..k).map(|i| r[i].0 * r[(i + 1) % k].1 - r[(i + 1) % k].0 * r[i].1).sum();
+    let a2: f64 = (0..k)
+        .map(|i| r[i].0 * r[(i + 1) % k].1 - r[(i + 1) % k].0 * r[i].1)
+        .sum();
     if a2 < 0.0 {
         r.reverse();
     }
@@ -1815,8 +2306,17 @@ fn side_chains(hv: &[P]) -> Option<(Vec<P>, Vec<P>)> {
         return None;
     }
     // the corner at height `at` furthest along `sg` (-1 leftmost, 1 rightmost)
-    let ext = |at: f64, sg: f64| (0..k).filter(|&i| (r[i].1 - at).abs() < 1e-9).max_by(|&i, &j| (sg * r[i].0).total_cmp(&(sg * r[j].0)));
-    let (lo_l, lo_r, hi_l, hi_r) = (ext(vmin, -1.0)?, ext(vmin, 1.0)?, ext(vmax, -1.0)?, ext(vmax, 1.0)?);
+    let ext = |at: f64, sg: f64| {
+        (0..k)
+            .filter(|&i| (r[i].1 - at).abs() < 1e-9)
+            .max_by(|&i, &j| (sg * r[i].0).total_cmp(&(sg * r[j].0)))
+    };
+    let (lo_l, lo_r, hi_l, hi_r) = (
+        ext(vmin, -1.0)?,
+        ext(vmin, 1.0)?,
+        ext(vmax, -1.0)?,
+        ext(vmax, 1.0)?,
+    );
     // counter-clockwise: up the right chain, down the left one
     let walk = |from: usize, to: usize| {
         let (mut c, mut i) = (vec![r[from]], from);
@@ -1869,34 +2369,81 @@ mod roof_cut_tests {
     use ddc_geom::{poly, roof::Footprint, v2};
 
     fn roof(ring: Vec<P>, edges: Vec<Option<f64>>, slope: f64, overhang: f64) -> PRoof {
-        PRoof { name: String::new(), elevation: 0.0, ring, slope, overhang, edges, vault: None, lift: 0.0, eave: None }
+        PRoof {
+            name: String::new(),
+            elevation: 0.0,
+            ring,
+            slope,
+            overhang,
+            edges,
+            vault: None,
+            lift: 0.0,
+            eave: None,
+        }
     }
 
     /// The pieces of `r` cut by `head` tile the roof minus the head exactly, and each stands on the
     /// roof's own surface (with the overhang off, so the outline is the old one).
     fn check_cut(r: &PRoof, head: &[P]) -> Vec<PRoof> {
-        let bare = PRoof { overhang: 0.0, ..r.clone() };
+        let bare = PRoof {
+            overhang: 0.0,
+            ..r.clone()
+        };
         let parts = plane_pieces(&bare, head).expect("the roof opens");
         let v = |q: &[P]| q.iter().map(|x| v2(x.0, x.1)).collect::<Vec<_>>();
         let want = poly::area(&v(&r.ring)).abs() - poly::area(&v(head)).abs();
         let got: f64 = parts.iter().map(|q| poly::area(&v(&q.ring)).abs()).sum();
-        assert!((want - got).abs() < 1e-6, "the pieces cover {got} m2, the roof less the head is {want}");
+        assert!(
+            (want - got).abs() < 1e-6,
+            "the pieces cover {got} m2, the roof less the head is {want}"
+        );
         let n = bare.ring.len();
-        let slopes = (0..n).map(|j| if bare.edges.is_empty() { Some(bare.slope) } else { bare.edges[j] }).collect();
-        let surface = Footprint { ring: v(&bare.ring), slopes, base_z: 0.0, overhang: 0.0, mansard: None }.build().unwrap();
+        let slopes = (0..n)
+            .map(|j| {
+                if bare.edges.is_empty() {
+                    Some(bare.slope)
+                } else {
+                    bare.edges[j]
+                }
+            })
+            .collect();
+        let surface = Footprint {
+            ring: v(&bare.ring),
+            slopes,
+            base_z: 0.0,
+            overhang: 0.0,
+            mansard: None,
+        }
+        .build()
+        .unwrap();
         for q in &parts {
             for x in samples(&q.ring) {
                 if crate::check::inside(head, x) || !crate::check::inside(&bare.ring, x) {
                     continue;
                 }
                 let want = surface.top_at(v2(x.0, x.1)).unwrap();
-                assert!((q.lift + rise_at(q, x) - want).abs() < 1e-6, "piece {:?} off the roof at {x:?}", q.ring);
+                assert!(
+                    (q.lift + rise_at(q, x) - want).abs() < 1e-6,
+                    "piece {:?} off the roof at {x:?}",
+                    q.ring
+                );
             }
         }
         for q in &parts {
-            let c = q.ring.iter().fold((0.0, 0.0), |a, p| (a.0 + p.0 / q.ring.len() as f64, a.1 + p.1 / q.ring.len() as f64));
-            let hc = head.iter().fold((0.0, 0.0), |a, p| (a.0 + p.0 / head.len() as f64, a.1 + p.1 / head.len() as f64));
-            assert!(!crate::check::inside(&q.ring, hc) || crate::check::inside(&q.ring, c) && !crate::check::inside(head, c), "a piece over the head");
+            let c = q.ring.iter().fold((0.0, 0.0), |a, p| {
+                (
+                    a.0 + p.0 / q.ring.len() as f64,
+                    a.1 + p.1 / q.ring.len() as f64,
+                )
+            });
+            let hc = head.iter().fold((0.0, 0.0), |a, p| {
+                (a.0 + p.0 / head.len() as f64, a.1 + p.1 / head.len() as f64)
+            });
+            assert!(
+                !crate::check::inside(&q.ring, hc)
+                    || crate::check::inside(&q.ring, c) && !crate::check::inside(head, c),
+                "a piece over the head"
+            );
         }
         parts
     }
@@ -1904,7 +2451,14 @@ mod roof_cut_tests {
     /// A hip roof over an L (a concave outline): faces come from the skeleton, no spurious edges.
     #[test]
     fn an_l_shaped_hip_roof_opens_over_a_head() {
-        let ring = vec![(0.0, 0.0), (20.0, 0.0), (20.0, 8.0), (8.0, 8.0), (8.0, 20.0), (0.0, 20.0)];
+        let ring = vec![
+            (0.0, 0.0),
+            (20.0, 0.0),
+            (20.0, 8.0),
+            (8.0, 8.0),
+            (8.0, 20.0),
+            (0.0, 20.0),
+        ];
         let r = roof(ring, vec![], 30.0, 0.5);
         for head in [
             vec![(2.0, 2.0), (5.0, 2.0), (5.0, 5.0), (2.0, 5.0)],
@@ -1914,7 +2468,9 @@ mod roof_cut_tests {
             check_cut(&r, &head);
         }
         let with = plane_pieces(&r, &[(2.0, 2.0), (5.0, 2.0), (5.0, 5.0), (2.0, 5.0)]).unwrap();
-        assert!(with.iter().all(|q| q.overhang == 0.0 && q.edges.iter().any(|e| e.is_some())));
+        assert!(with
+            .iter()
+            .all(|q| q.overhang == 0.0 && q.edges.iter().any(|e| e.is_some())));
     }
 
     /// A head corner on the valley, or within the tolerance either side of it, opens the roof all
@@ -1922,30 +2478,64 @@ mod roof_cut_tests {
     /// eave line off its ring, and no sliver is left along the valley.
     #[test]
     fn a_head_corner_at_a_valley_within_tolerance_opens_without_slivers() {
-        let ring = vec![(0.0, 0.0), (20.0, 0.0), (20.0, 8.0), (8.0, 8.0), (8.0, 20.0), (0.0, 20.0)];
+        let ring = vec![
+            (0.0, 0.0),
+            (20.0, 0.0),
+            (20.0, 8.0),
+            (8.0, 8.0),
+            (8.0, 20.0),
+            (0.0, 20.0),
+        ];
         let r = roof(ring.clone(), vec![], 30.0, 0.0);
         let tol = ddc_geom::Tol::default().length;
         let v = |q: &[P]| q.iter().map(|x| v2(x.0, x.1)).collect::<Vec<_>>();
-        let per = |q: &[P]| (0..q.len()).map(|i| dist(q[i], q[(i + 1) % q.len()])).sum::<f64>();
-        let surface = Footprint { ring: v(&ring), slopes: vec![Some(30.0); 6], base_z: 0.0, overhang: 0.0, mansard: None }.build().unwrap();
+        let per = |q: &[P]| {
+            (0..q.len())
+                .map(|i| dist(q[i], q[(i + 1) % q.len()]))
+                .sum::<f64>()
+        };
+        let surface = Footprint {
+            ring: v(&ring),
+            slopes: vec![Some(30.0); 6],
+            base_z: 0.0,
+            overhang: 0.0,
+            mansard: None,
+        }
+        .build()
+        .unwrap();
         for off in [0.0, tol / 2.0, -tol / 2.0] {
             // (6, 6) on the valley y = x, moved across it by `off`
             let k = off / 2f64.sqrt();
             let head = vec![(6.0, 3.0), (10.0, 3.0), (10.0, 6.0), (6.0 + k, 6.0 - k)];
-            let parts = plane_pieces(&r, &head).unwrap_or_else(|| panic!("the roof opens with the corner {off} m off the valley"));
+            let parts = plane_pieces(&r, &head)
+                .unwrap_or_else(|| panic!("the roof opens with the corner {off} m off the valley"));
             let want = poly::area(&v(&ring)).abs() - poly::area(&v(&head)).abs();
             let got: f64 = parts.iter().map(|q| poly::area(&v(&q.ring)).abs()).sum();
-            assert!((want - got).abs() <= tol * per(&head), "off {off}: the pieces cover {got} m2, the roof less the head is {want}");
-            assert!(parts.iter().any(|q| q.eave.is_some()), "off {off}: the valley corner hangs on its own eave line");
+            assert!(
+                (want - got).abs() <= tol * per(&head),
+                "off {off}: the pieces cover {got} m2, the roof less the head is {want}"
+            );
+            assert!(
+                parts.iter().any(|q| q.eave.is_some()),
+                "off {off}: the valley corner hangs on its own eave line"
+            );
             for q in &parts {
                 let a = poly::area(&v(&q.ring)).abs();
-                assert!(2.0 * a / per(&q.ring) > tol, "off {off}: a sliver piece {:?}", q.ring);
+                assert!(
+                    2.0 * a / per(&q.ring) > tol,
+                    "off {off}: a sliver piece {:?}",
+                    q.ring
+                );
                 for x in samples(&q.ring) {
                     if crate::check::inside(&head, x) || !crate::check::inside(&ring, x) {
                         continue;
                     }
                     let want = surface.top_at(v2(x.0, x.1)).unwrap();
-                    assert!((q.lift + rise_at(q, x) - want).abs() < 1e-6, "off {off}: piece {:?} off the roof at {x:?}", q.ring);
+                    assert!(
+                        (q.lift + rise_at(q, x) - want).abs() < 1e-6,
+                        "off {off}: piece {:?} off the roof at {x:?}",
+                        q.ring
+                    );
                 }
             }
         }
@@ -1958,7 +2548,11 @@ mod roof_cut_tests {
         let r = roof(ring, vec![Some(25.0), None, Some(25.0), None], 25.0, 0.5);
         let head = vec![(12.0, 3.0), (18.0, 3.0), (18.0, 7.0), (12.0, 7.0)];
         let parts = check_cut(&r, &head);
-        assert!(parts.len() >= 4, "south face opened round the head: {} pieces", parts.len());
+        assert!(
+            parts.len() >= 4,
+            "south face opened round the head: {} pieces",
+            parts.len()
+        );
     }
 
     /// A head turned against the slope opens the roof by its own outline, not by its bounding box.
@@ -1967,7 +2561,10 @@ mod roof_cut_tests {
         let ring = vec![(0.0, 0.0), (30.0, 0.0), (30.0, 20.0), (0.0, 20.0)];
         let r = roof(ring, vec![Some(25.0), None, Some(25.0), None], 25.0, 0.5);
         let (c, s) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
-        let head: Vec<P> = [(-3.0, -2.0), (3.0, -2.0), (3.0, 2.0), (-3.0, 2.0)].iter().map(|q| (15.0 + q.0 * c - q.1 * s, 7.0 + q.0 * s + q.1 * c)).collect();
+        let head: Vec<P> = [(-3.0, -2.0), (3.0, -2.0), (3.0, 2.0), (-3.0, 2.0)]
+            .iter()
+            .map(|q| (15.0 + q.0 * c - q.1 * s, 7.0 + q.0 * s + q.1 * c))
+            .collect();
         check_cut(&r, &head);
     }
 }

@@ -36,7 +36,10 @@ pub fn stroke(ppp: f32, color: Color32) -> Stroke {
 pub fn snap_rect(r: Rect, ppp: f32) -> Rect {
     let ppp = sane(ppp);
     let e = |v: f32| (v * ppp).round() / ppp;
-    Rect::from_min_max(egui::pos2(e(r.min.x), e(r.min.y)), egui::pos2(e(r.max.x), e(r.max.y)))
+    Rect::from_min_max(
+        egui::pos2(e(r.min.x), e(r.min.y)),
+        egui::pos2(e(r.max.x), e(r.max.y)),
+    )
 }
 
 #[cfg(test)]
@@ -102,7 +105,10 @@ mod tests {
     #[test]
     fn rect_edges_land_on_pixel_boundaries() {
         for ppp in PPPS {
-            let r = snap_rect(Rect::from_min_max(egui::pos2(-3.3, 1.1), egui::pos2(17.77, 9.49)), ppp);
+            let r = snap_rect(
+                Rect::from_min_max(egui::pos2(-3.3, 1.1), egui::pos2(17.77, 9.49)),
+                ppp,
+            );
             for v in [r.min.x, r.min.y, r.max.x, r.max.y] {
                 assert!(is_int(v * ppp), "ppp {ppp} edge {v}");
             }
@@ -114,7 +120,10 @@ mod tests {
     #[test]
     fn border_hairline_inside_a_snapped_rect_covers_whole_pixels() {
         for ppp in PPPS {
-            let r = snap_rect(Rect::from_min_max(egui::pos2(4.2, 4.2), egui::pos2(40.6, 20.3)), ppp);
+            let r = snap_rect(
+                Rect::from_min_max(egui::pos2(4.2, 4.2), egui::pos2(40.6, 20.3)),
+                ppp,
+            );
             let inner_edge = r.min.x + hairline(ppp);
             assert!(is_int(inner_edge * ppp), "ppp {ppp}");
         }
@@ -150,18 +159,26 @@ mod tests {
         // a one-pixel width comes from hairline() directly or through stroke()
         let thin = |s: &str| s.contains("px::hairline(") || s.contains("px::stroke(");
         let plan = read("../app/src/plan_view.rs");
-        assert!(plan.matches("px::snap(").count() >= 3, "plan grid + level line");
+        assert!(
+            plan.matches("px::snap(").count() >= 3,
+            "plan grid + level line"
+        );
         assert!(thin(&plan));
         assert!(!plan.contains("fn crisp("));
         let widgets = read("src/widgets/mod.rs");
         assert!(widgets.contains("px::snap(") && thin(&widgets));
         let ribbon = read("src/widgets/ribbon.rs");
-        assert!(ribbon.matches("px::snap(").count() >= 7, "ribbon separators and glyphs");
+        assert!(
+            ribbon.matches("px::snap(").count() >= 7,
+            "ribbon separators and glyphs"
+        );
         assert!(thin(&ribbon));
     }
 
     fn collect(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
-        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
         for e in rd.flatten() {
             let p = e.path();
             if p.is_dir() {

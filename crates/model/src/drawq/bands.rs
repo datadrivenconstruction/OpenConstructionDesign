@@ -126,13 +126,23 @@ impl Model {
             &mut out,
             "ceiling",
             "ceiling",
-            rows(db, "SELECT id, height, height FROM ceiling WHERE level=?1", level, trio)?,
+            rows(
+                db,
+                "SELECT id, height, height FROM ceiling WHERE level=?1",
+                level,
+                trio,
+            )?,
         );
         push(
             &mut out,
             "roof",
             "roof",
-            rows(db, "SELECT id, offset, offset FROM roof WHERE level=?1", level, trio)?,
+            rows(
+                db,
+                "SELECT id, offset, offset FROM roof WHERE level=?1",
+                level,
+                trio,
+            )?,
         );
         push(
             &mut out,
@@ -151,7 +161,12 @@ impl Model {
             &mut out,
             "beam",
             "beam",
-            rows(db, "SELECT id, az, bz FROM beam WHERE level=?1", level, trio)?,
+            rows(
+                db,
+                "SELECT id, az, bz FROM beam WHERE level=?1",
+                level,
+                trio,
+            )?,
         );
         push(
             &mut out,
@@ -330,7 +345,10 @@ mod tests {
             assert!(ex.iter().any(|e| e.table == t), "{t}");
         }
         let slab = ex.iter().find(|e| e.table == "slab").unwrap();
-        assert!((slab.z0 + 0.2).abs() < 1e-9 && slab.z1.abs() < 1e-9, "top at offset, layers down");
+        assert!(
+            (slab.z0 + 0.2).abs() < 1e-9 && slab.z1.abs() < 1e-9,
+            "top at offset, layers down"
+        );
         let col = ex.iter().find(|e| e.table == "col").unwrap();
         assert!((col.z1 - 3.0).abs() < 1e-9, "top follows the upper level");
         assert!(ex.iter().all(|e| e.z0 <= e.z1));
@@ -354,7 +372,10 @@ mod tests {
             bottom: 1.0,
             depth: 0.5,
         };
-        assert_eq!(band(&m.plan_bands(l1, &high).unwrap(), "slab"), Band::Hidden);
+        assert_eq!(
+            band(&m.plan_bands(l1, &high).unwrap(), "slab"),
+            Band::Hidden
+        );
     }
 
     /// A component spans its body (a rafter from eave to ridge), not its insertion point, and
@@ -371,27 +392,47 @@ mod tests {
         let low = m.add_component(&at(1.0)).unwrap();
         let high = m.add_component(&at(3.5)).unwrap();
         let ex = m.plan_extents(l1).unwrap();
-        let e = ex.iter().find(|e| e.table == "comp" && e.id == low).unwrap();
+        let e = ex
+            .iter()
+            .find(|e| e.table == "comp" && e.id == low)
+            .unwrap();
         assert!((e.z0 - 1.0).abs() < 1e-6 && e.z1 > 1.3, "{e:?}");
         let r = m.plan_range_drawn(l1).unwrap();
         assert_eq!(r.top, 3.0, "next level up");
         let b = m.plan_bands(l1, &r).unwrap();
-        let of = |id: i64| b.iter().find(|b| b.table == "comp" && b.id == id).unwrap().band;
+        let of = |id: i64| {
+            b.iter()
+                .find(|b| b.table == "comp" && b.id == id)
+                .unwrap()
+                .band
+        };
         assert_eq!(of(low), Band::Cut, "crosses the cut plane");
         assert_eq!(of(high), Band::Hidden, "starts above the default top");
-        assert_eq!(m.plan_range(l1).unwrap().top, f64::INFINITY, "the stored top stays open");
+        assert_eq!(
+            m.plan_range(l1).unwrap().top,
+            f64::INFINITY,
+            "the stored top stays open"
+        );
     }
 
     #[test]
     fn default_top_is_next_level_else_cut_plus_storey() {
         let mut m = Model::open(":memory:").unwrap();
         let l1 = m.add_level("L1", 0.0).unwrap();
-        assert_eq!(m.plan_default_top(l1, 1.2).unwrap(), 1.2 + 3.0, "single level");
+        assert_eq!(
+            m.plan_default_top(l1, 1.2).unwrap(),
+            1.2 + 3.0,
+            "single level"
+        );
         let l2 = m.add_level("L2", 2.7).unwrap();
         assert_eq!(m.plan_default_top(l1, 1.2).unwrap(), 2.7);
         assert!((m.plan_default_top(l2, 1.2).unwrap() - (1.2 + 2.7)).abs() < 1e-9);
         m.add_level("landing", 0.5).unwrap();
-        assert_eq!(m.plan_default_top(l1, 1.2).unwrap(), 2.7, "a level below the cut is skipped");
+        assert_eq!(
+            m.plan_default_top(l1, 1.2).unwrap(),
+            2.7,
+            "a level below the cut is skipped"
+        );
     }
 
     #[test]

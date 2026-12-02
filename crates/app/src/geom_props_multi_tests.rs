@@ -72,7 +72,11 @@ fn three_roofs_slope_set_one_undo() {
     let r = row("roof", "geom_props.roof_slope");
     let ops = op_count(&fx.ed);
     assert_eq!(commit_many(&mut fx.ed, &r, &ids, 40f64.to_radians()), 3);
-    assert_eq!(op_count(&fx.ed), ops + 1, "one journal record for all three");
+    assert_eq!(
+        op_count(&fx.ed),
+        ops + 1,
+        "one journal record for all three"
+    );
     for &id in &ids {
         let s = slopes(&fx.ed.model, id);
         assert_eq!(s.len(), 4);
@@ -85,7 +89,11 @@ fn three_roofs_slope_set_one_undo() {
     fx.ed.undo();
     for &id in &ids {
         let s = slopes(&fx.ed.model, id);
-        assert_eq!(s, vec![Some(30.0), None, Some(30.0), None], "one undo restores roof {id}");
+        assert_eq!(
+            s,
+            vec![Some(30.0), None, Some(30.0), None],
+            "one undo restores roof {id}"
+        );
     }
 }
 
@@ -100,11 +108,27 @@ fn mixed_values_show_varies() {
     }
     fx.ed.model.update_roof(ids[1], &s).unwrap();
     let vals = multi_values(&fx.ed.model, "roof", &ids);
-    assert_eq!(common(&vals, "geom.overhang"), None, "0.25 / 0.5 / 0.25 varies");
-    assert_eq!(common(&vals, "geom_props.roof_slope"), None, "edges 45 and 30 on one roof vary");
-    assert_eq!(common(&vals, "geom.offset"), Some(0.0), "the same offset is shown");
+    assert_eq!(
+        common(&vals, "geom.overhang"),
+        None,
+        "0.25 / 0.5 / 0.25 varies"
+    );
+    assert_eq!(
+        common(&vals, "geom_props.roof_slope"),
+        None,
+        "edges 45 and 30 on one roof vary"
+    );
+    assert_eq!(
+        common(&vals, "geom.offset"),
+        Some(0.0),
+        "the same offset is shown"
+    );
     let st = fx.ed.model.roof(ids[0]).unwrap().slab_type as f64;
-    assert_eq!(common(&vals, "geom.type"), Some(st), "the same type is shown");
+    assert_eq!(
+        common(&vals, "geom.type"),
+        Some(st),
+        "the same type is shown"
+    );
 
     // mixed categories: each table gets its own group, sub-elements and order kept
     let roof = crate::elem::by_table("roof").unwrap().sel(ids[0]).unwrap();
@@ -119,7 +143,11 @@ fn mixed_values_show_varies() {
     assert_eq!(tables, ["beam", "roof", "col"]);
     assert_eq!(groups[1].1, vec![ids[0], ids[2]]);
     let mixed = multi_values(&fx.ed.model, "roof", &groups[1].1);
-    assert_eq!(common(&mixed, "geom.overhang"), Some(0.25), "roofs 1 and 3 share it");
+    assert_eq!(
+        common(&mixed, "geom.overhang"),
+        Some(0.25),
+        "roofs 1 and 3 share it"
+    );
     assert!(multi_values(&fx.ed.model, "beam", &[]).is_empty());
 }
 
@@ -132,10 +160,16 @@ fn out_of_range_refuses_all_nothing_written() {
     assert_eq!(commit_many(&mut fx.ed, &over, &ids, over.hi + 1.0), 0);
     let slope = row("roof", "geom_props.roof_slope");
     assert_eq!(commit_many(&mut fx.ed, &slope, &ids, 89f64.to_radians()), 0);
-    assert!(fx.ed.status.as_deref().is_some_and(|s| s.contains("88")), "reason names the bound");
+    assert!(
+        fx.ed.status.as_deref().is_some_and(|s| s.contains("88")),
+        "reason names the bound"
+    );
     for &id in &ids {
         assert!((fx.ed.model.roof(id).unwrap().overhang - 0.25).abs() < 1e-12);
-        assert_eq!(slopes(&fx.ed.model, id), vec![Some(30.0), None, Some(30.0), None]);
+        assert_eq!(
+            slopes(&fx.ed.model, id),
+            vec![Some(30.0), None, Some(30.0), None]
+        );
     }
     assert_eq!(op_count(&fx.ed), ops, "nothing written");
 
@@ -145,9 +179,15 @@ fn out_of_range_refuses_all_nothing_written() {
     let ops = op_count(&fx.ed);
     assert_eq!(commit_many(&mut fx.ed, &over, &ids, 0.5), 0);
     let why = fx.ed.status.clone().unwrap_or_default();
-    assert!(why.contains(&format!("#{}", ids[1])), "reason names the pinned roof: {why}");
+    assert!(
+        why.contains(&format!("#{}", ids[1])),
+        "reason names the pinned roof: {why}"
+    );
     for &id in &ids {
-        assert!((fx.ed.model.roof(id).unwrap().overhang - 0.25).abs() < 1e-12, "roof {id}");
+        assert!(
+            (fx.ed.model.roof(id).unwrap().overhang - 0.25).abs() < 1e-12,
+            "roof {id}"
+        );
     }
     assert_eq!(op_count(&fx.ed), ops, "nothing written");
 }
@@ -175,6 +215,10 @@ fn beams_type_change_all_selected() {
     assert_eq!(commit_many(&mut fx.ed, &r, &ids, 1e6), 0);
     fx.ed.undo();
     for &id in &ids {
-        assert_eq!(fx.ed.model.beam(id).unwrap().member_type, old, "one undo restores {id}");
+        assert_eq!(
+            fx.ed.model.beam(id).unwrap().member_type,
+            old,
+            "one undo restores {id}"
+        );
     }
 }

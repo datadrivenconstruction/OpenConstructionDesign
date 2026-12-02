@@ -13,11 +13,12 @@ mod workbook;
 mod tests;
 
 pub use cost_map::{quantity_for_unit, CostItem, CostMatch, CostTable, MatchBy};
-pub use workbook::write_estimate_xlsx;
 pub use estimate::{estimate, Estimate, EstimateLine};
 pub use layers::{
-    collect_layers, collect_layers_ro, layer_function, layers_json, CostSuggestion, LayerRow, LAYERS_FORMAT, LAYERS_PROP,
+    collect_layers, collect_layers_ro, layer_function, layers_json, CostSuggestion, LayerRow,
+    LAYERS_FORMAT, LAYERS_PROP,
 };
+pub use workbook::write_estimate_xlsx;
 
 use ddc_model::Model;
 use rusqlite::types::Value;
@@ -28,7 +29,11 @@ fn err(e: impl std::fmt::Display) -> String {
 
 pub fn has_table(m: &Model, t: &str) -> bool {
     m.sql()
-        .query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1", [t], |r| r.get::<_, i64>(0))
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1",
+            [t],
+            |r| r.get::<_, i64>(0),
+        )
         .map(|n| n > 0)
         .unwrap_or(false)
 }
@@ -39,7 +44,12 @@ pub fn run(m: &Model, sql: &str) -> Result<Vec<Vec<Value>>, String> {
     let mut q = st.query([]).map_err(err)?;
     let mut out = vec![];
     while let Some(r) = q.next().map_err(err)? {
-        out.push((0..n).map(|i| r.get::<_, Value>(i)).collect::<Result<Vec<_>, _>>().map_err(err)?);
+        out.push(
+            (0..n)
+                .map(|i| r.get::<_, Value>(i))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(err)?,
+        );
     }
     Ok(out)
 }
@@ -66,4 +76,3 @@ pub fn s(v: &Value) -> Option<String> {
         _ => None,
     }
 }
-

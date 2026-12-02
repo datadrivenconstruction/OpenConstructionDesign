@@ -283,7 +283,11 @@ mod tests {
             t.hash(&mut h);
             // a WITHOUT ROWID table has no rowid: its rows count by content, in sorted order
             let sql: String = db
-                .query_row("SELECT sql FROM sqlite_master WHERE type='table' AND name=?1", [&t], |r| r.get(0))
+                .query_row(
+                    "SELECT sql FROM sqlite_master WHERE type='table' AND name=?1",
+                    [&t],
+                    |r| r.get(0),
+                )
                 .unwrap();
             let rowless = sql.to_ascii_uppercase().contains("WITHOUT ROWID");
             let q = match (t.ends_with("_qty"), rowless) {

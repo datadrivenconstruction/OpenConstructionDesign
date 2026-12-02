@@ -37,7 +37,15 @@ fn ifc_codes(t: &str) -> Codes {
         .into_iter()
         .map(|(_, a)| {
             let code = a.split('\'').nth(1).unwrap().to_string();
-            let cls: u32 = a.split('#').nth(1).unwrap().split(',').next().unwrap().parse().unwrap();
+            let cls: u32 = a
+                .split('#')
+                .nth(1)
+                .unwrap()
+                .split(',')
+                .next()
+                .unwrap()
+                .parse()
+                .unwrap();
             (systems[&cls].clone(), code)
         })
         .collect()
@@ -48,12 +56,20 @@ fn three_ways(m: &mut Model) -> (Codes, Codes, Codes) {
     let ifc = ifc_codes(&export_ifc(m).unwrap());
     let rec = pairs(&m.component_records(None).unwrap()[0].classification);
     let rows = collect(m, &Default::default()).unwrap().rows;
-    let row = rows.iter().find(|r| r.type_key.starts_with("component/")).expect("component row");
+    let row = rows
+        .iter()
+        .find(|r| r.type_key.starts_with("component/"))
+        .expect("component row");
     let props: serde_json::Map<String, serde_json::Value> =
         serde_json::from_str(row.props.as_deref().expect("props")).unwrap();
     let pq = props
         .iter()
-        .filter_map(|(k, v)| Some((k.strip_prefix("Classification.")?.to_string(), v.as_str()?.to_string())))
+        .filter_map(|(k, v)| {
+            Some((
+                k.strip_prefix("Classification.")?.to_string(),
+                v.as_str()?.to_string(),
+            ))
+        })
         .collect();
     (ifc, rec, pq)
 }
@@ -61,7 +77,11 @@ fn three_ways(m: &mut Model) -> (Codes, Codes, Codes) {
 fn one_component(def: &str, library: bool) -> Model {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
-    let fam = if library { m.load_library_family(def).unwrap() } else { m.load_family(def).unwrap() };
+    let fam = if library {
+        m.load_library_family(def).unwrap()
+    } else {
+        m.load_family(def).unwrap()
+    };
     let ty = m.comp_types(fam).unwrap()[0].0;
     m.add_component(&CompSpec::at(lv, ty, 1.0, 1.0)).unwrap();
     m

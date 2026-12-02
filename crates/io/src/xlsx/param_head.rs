@@ -48,7 +48,8 @@ pub(crate) fn split_tag(h: &str) -> Option<(&str, i64)> {
 /// The parameter a header's tag names, when the name in the header is still that parameter's.
 pub(crate) fn tag_of<'a>(h: &str, defs: &'a [ParamDef]) -> Option<&'a ParamDef> {
     let (name, id) = split_tag(h)?;
-    defs.iter().find(|d| d.id == id && d.spec.name.trim() == name)
+    defs.iter()
+        .find(|d| d.id == id && d.spec.name.trim() == name)
 }
 
 /// True when the rest of a header after the name is at most one unit in brackets.
@@ -80,13 +81,21 @@ pub(crate) fn bind<'a>(h: &str, own: &'a [ParamDef]) -> Bound<'a> {
     let pick = |v: Vec<&'a ParamDef>| match v.as_slice() {
         [] => Bound::None,
         [d] => Bound::One(*d),
-        many => Bound::Many(many.iter().map(|d| d.spec.name.trim().to_string()).collect()),
+        many => Bound::Many(
+            many.iter()
+                .map(|d| d.spec.name.trim().to_string())
+                .collect(),
+        ),
     };
     if !with_unit.is_empty() {
         return pick(with_unit);
     }
     let n = units::norm(t);
-    pick(own.iter().filter(|d| units::norm(&d.spec.name) == n).collect())
+    pick(
+        own.iter()
+            .filter(|d| units::norm(&d.spec.name) == n)
+            .collect(),
+    )
 }
 
 /// The part of a header that can hold the unit: what follows the name, so brackets in the name

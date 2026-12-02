@@ -13,13 +13,19 @@ use crate::{GFixture, GLayout};
 fn wall_rect(l: &GLayout, k: usize) -> R {
     let w = &l.walls[k];
     let h = w.role.thickness() / 2.0;
-    [w.a.0.min(w.b.0) - h, w.a.1.min(w.b.1) - h, w.a.0.max(w.b.0) + h, w.a.1.max(w.b.1) + h]
+    [
+        w.a.0.min(w.b.0) - h,
+        w.a.1.min(w.b.1) - h,
+        w.a.0.max(w.b.0) + h,
+        w.a.1.max(w.b.1) + h,
+    ]
 }
 
 fn bbox(p: &[(f64, f64)]) -> R {
-    p.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, q| {
-        [b[0].min(q.0), b[1].min(q.1), b[2].max(q.0), b[3].max(q.1)]
-    })
+    p.iter()
+        .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, q| {
+            [b[0].min(q.0), b[1].min(q.1), b[2].max(q.0), b[3].max(q.1)]
+        })
 }
 
 /// The room rectangle less the walls standing on its edges.
@@ -97,16 +103,31 @@ struct Piece<'a> {
 
 /// Every problem of the storey's fit-out; empty when it is sound. `who`: the typology and
 /// whether the building is one household.
-pub(crate) fn audit(st: &PStorey, who: (Typology, bool), rules: &Rules, tags: &RoomTagTable) -> Vec<String> {
+pub(crate) fn audit(
+    st: &PStorey,
+    who: (Typology, bool),
+    rules: &Rules,
+    tags: &RoomTagTable,
+) -> Vec<String> {
     let l = &st.layout;
     let mut bad = vec![];
     let mut pieces: Vec<Piece<'_>> = vec![];
     // diffusers, grilles and ceiling lights belong to the services; item_of skips the rest
-    for f in l.fixtures.iter().filter(|f| !matches!(f.family, "Supply Diffuser" | "Exhaust Grille" | "Ceiling Light")) {
+    for f in l.fixtures.iter().filter(|f| {
+        !matches!(
+            f.family,
+            "Supply Diffuser" | "Exhaust Grille" | "Ceiling Light"
+        )
+    }) {
         match rules.item_of(f) {
             Some(it) => {
                 let item = rules.item_ix(&it.id).unwrap_or(usize::MAX);
-                pieces.push(Piece { id: &it.id, item, pl: Placed::of(it, f), f });
+                pieces.push(Piece {
+                    id: &it.id,
+                    item,
+                    pl: Placed::of(it, f),
+                    f,
+                });
             }
             None => {}
         }
@@ -116,11 +137,20 @@ pub(crate) fn audit(st: &PStorey, who: (Typology, bool), rules: &Rules, tags: &R
     let columns: Vec<R> = l
         .columns
         .iter()
-        .map(|c| [c.at.0 - c.section.0 / 2.0, c.at.1 - c.section.1 / 2.0, c.at.0 + c.section.0 / 2.0, c.at.1 + c.section.1 / 2.0])
+        .map(|c| {
+            [
+                c.at.0 - c.section.0 / 2.0,
+                c.at.1 - c.section.1 / 2.0,
+                c.at.0 + c.section.0 / 2.0,
+                c.at.1 + c.section.1 / 2.0,
+            ]
+        })
         .collect();
     let room_of = |b: &R| {
         let c = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
-        rects.iter().position(|r| c.0 > r[0] && c.0 < r[2] && c.1 > r[1] && c.1 < r[3])
+        rects
+            .iter()
+            .position(|r| c.0 > r[0] && c.0 < r[2] && c.1 > r[1] && c.1 < r[3])
     };
     let floor = |p: &Piece<'_>| rules.items[p.item].on.is_empty() && !rules.items[p.item].raised;
     let has_body = |p: &Piece<'_>| rules.items[p.item].on.is_empty();
@@ -152,7 +182,11 @@ pub(crate) fn audit(st: &PStorey, who: (Typology, bool), rules: &Rules, tags: &R
                     bad.push(format!("{name}: body on {}", q.id));
                 }
             }
-        } else if !pieces.iter().any(|q| rules.items[q.item].on.is_empty() && it.on.contains(&q.item) && inside(&body, &q.pl.body)) {
+        } else if !pieces.iter().any(|q| {
+            rules.items[q.item].on.is_empty()
+                && it.on.contains(&q.item)
+                && inside(&body, &q.pl.body)
+        }) {
             let hosts: Vec<&str> = it.on.iter().map(|&h| rules.items[h].id.as_str()).collect();
             bad.push(format!("{name}: not on its {}", hosts.join(" or ")));
         }
@@ -160,7 +194,9 @@ pub(crate) fn audit(st: &PStorey, who: (Typology, bool), rules: &Rules, tags: &R
         let free = |r: &R| {
             inside(r, &clear)
                 && !walls.iter().chain(&columns).any(|w| hit(w, r))
-                && !pieces.iter().any(|q| floor(q) && !hit(&q.pl.body, &body) && hit(&q.pl.body, r))
+                && !pieces
+                    .iter()
+                    .any(|q| floor(q) && !hit(&q.pl.body, &body) && hit(&q.pl.body, r))
         };
         if let Some(fb) = p.pl.front_band(it) {
             if !free(&fb) {
@@ -184,7 +220,10 @@ pub(crate) fn audit(st: &PStorey, who: (Typology, bool), rules: &Rules, tags: &R
                 let h = w.role.thickness() / 2.0;
                 let back = (p.f.at.0 - p.pl.front.0 * h, p.f.at.1 - p.pl.front.1 * h);
                 let wr = walls[k];
-                back.0 >= wr[0] + h - 1e-6 && back.0 <= wr[2] - h + 1e-6 && back.1 >= wr[1] + h - 1e-6 && back.1 <= wr[3] - h + 1e-6
+                back.0 >= wr[0] + h - 1e-6
+                    && back.0 <= wr[2] - h + 1e-6
+                    && back.1 >= wr[1] + h - 1e-6
+                    && back.1 <= wr[3] - h + 1e-6
             });
             if !on_face {
                 bad.push(format!("{name}: not on its host wall"));
@@ -199,14 +238,34 @@ pub(crate) fn audit(st: &PStorey, who: (Typology, bool), rules: &Rules, tags: &R
         }
         let (facts, clear) = facts_of(st, who, tags, &rects, i);
         let roomy = clear[2] - clear[0] >= 0.6 && clear[3] - clear[1] >= 0.6;
-        if roomy && rules.rooms.iter().any(|r| r.matches(&facts)) && !st.fit.iter().any(|f| f.room == i) {
+        if roomy
+            && rules.rooms.iter().any(|r| r.matches(&facts))
+            && !st.fit.iter().any(|f| f.room == i)
+        {
             bad.push(format!("room {i} {}: not fitted out", l.rooms[i].name));
         }
     }
     for fit in &st.fit {
-        bad.extend(room_audit(st, (who, tags), rules, fit, &pieces, &rects, &walls, &columns).into_iter().map(|e| {
-            format!("room {} {}: {e}", fit.room, l.rooms.get(fit.room).map_or("", |r| r.name.as_str()))
-        }));
+        bad.extend(
+            room_audit(
+                st,
+                (who, tags),
+                rules,
+                fit,
+                &pieces,
+                &rects,
+                &walls,
+                &columns,
+            )
+            .into_iter()
+            .map(|e| {
+                format!(
+                    "room {} {}: {e}",
+                    fit.room,
+                    l.rooms.get(fit.room).map_or("", |r| r.name.as_str())
+                )
+            }),
+        );
     }
     bad
 }
@@ -220,15 +279,39 @@ pub(crate) fn connections(p: &super::GProject) -> Vec<String> {
     let mut bad = vec![];
     for (k, st) in p.storeys.iter().enumerate() {
         for (i, f) in st.layout.fixtures.iter().enumerate() {
-            let linked = |c: &str| p.services.links.iter().any(|l| l.storey == k && l.fixture == i && l.connector == c);
-            for c in super::svc_ports(f).iter().filter(|c| water && c.sys != SvcSys::Power && !c.source) {
+            let linked = |c: &str| {
+                p.services
+                    .links
+                    .iter()
+                    .any(|l| l.storey == k && l.fixture == i && l.connector == c)
+            };
+            for c in super::svc_ports(f)
+                .iter()
+                .filter(|c| water && c.sys != SvcSys::Power && !c.source)
+            {
                 if !linked(c.name) {
-                    bad.push(format!("floor {}: {} {} {} not connected", k + 1, f.family, f.ty, c.name));
+                    bad.push(format!(
+                        "floor {}: {} {} {} not connected",
+                        k + 1,
+                        f.family,
+                        f.ty,
+                        c.name
+                    ));
                 }
             }
             for (c, ..) in super::svc::air_outlets(f).into_iter().filter(|_| air) {
-                if !p.hvac.links.iter().any(|l| l.storey == k && l.fixture == i && l.connector == c) {
-                    bad.push(format!("floor {}: {} {} {c} not ducted", k + 1, f.family, f.ty));
+                if !p
+                    .hvac
+                    .links
+                    .iter()
+                    .any(|l| l.storey == k && l.fixture == i && l.connector == c)
+                {
+                    bad.push(format!(
+                        "floor {}: {} {} {c} not ducted",
+                        k + 1,
+                        f.family,
+                        f.ty
+                    ));
                 }
             }
         }
@@ -237,7 +320,13 @@ pub(crate) fn connections(p: &super::GProject) -> Vec<String> {
 }
 
 /// What the rules match a room by, and its clear rectangle.
-fn facts_of<'a>(st: &'a PStorey, (typology, one_household): (Typology, bool), tags: &RoomTagTable, rects: &[R], i: usize) -> (RoomFacts<'a>, R) {
+fn facts_of<'a>(
+    st: &'a PStorey,
+    (typology, one_household): (Typology, bool),
+    tags: &RoomTagTable,
+    rects: &[R],
+    i: usize,
+) -> (RoomFacts<'a>, R) {
     let clear = clear_of(&st.layout, &rects[i]);
     let pr = &st.rooms[i];
     let facts = RoomFacts {
@@ -286,9 +375,22 @@ fn room_audit(
         })
         .collect();
     let count = |items: &[usize]| mine.iter().filter(|p| items.contains(&p.item)).count();
-    let keys = |sets: &[usize]| sets.iter().map(|&s| rules.sets[s].key()).collect::<Vec<_>>();
+    let keys = |sets: &[usize]| {
+        sets.iter()
+            .map(|&s| rules.sets[s].key())
+            .collect::<Vec<_>>()
+    };
     let dwelling = facts.dwelling;
-    needs(rules, &rule.steps, area, (dwelling, typology), fit, &count, &keys, &mut bad);
+    needs(
+        rules,
+        &rule.steps,
+        area,
+        (dwelling, typology),
+        fit,
+        &count,
+        &keys,
+        &mut bad,
+    );
     // turning circles: free of floor bodies, walls and columns
     for (c, d) in &fit.turning {
         let r = d / 2.0;
@@ -299,18 +401,33 @@ fn room_audit(
             .chain(walls)
             .chain(columns)
             .any(|b| rect_dist(b, *c) < r - 1e-6);
-        if blocked || c.0 - r < clear[0] - EPS || c.0 + r > clear[2] + EPS || c.1 - r < clear[1] - EPS || c.1 + r > clear[3] + EPS {
-            bad.push(format!("turning circle {d} m at ({:.2}, {:.2}) not free", c.0, c.1));
+        if blocked
+            || c.0 - r < clear[0] - EPS
+            || c.0 + r > clear[2] + EPS
+            || c.1 - r < clear[1] - EPS
+            || c.1 + r > clear[3] + EPS
+        {
+            bad.push(format!(
+                "turning circle {d} m at ({:.2}, {:.2}) not free",
+                c.0, c.1
+            ));
         }
     }
     // drains: every drained piece has its branch, within the rules from the stack
     let dr = rules.drainage;
-    let drained: Vec<&&Piece<'_>> = mine.iter().filter(|p| rules.items[p.item].drain.is_some()).collect();
+    let drained: Vec<&&Piece<'_>> = mine
+        .iter()
+        .filter(|p| rules.items[p.item].drain.is_some())
+        .collect();
     if !drained.is_empty() {
         match fit.stack {
             None => bad.push("drained pieces without a stack".into()),
             Some(s) => {
-                if s.0 < clear[0] - EPS || s.0 > clear[2] + EPS || s.1 < clear[1] - EPS || s.1 > clear[3] + EPS {
+                if s.0 < clear[0] - EPS
+                    || s.0 > clear[2] + EPS
+                    || s.1 < clear[1] - EPS
+                    || s.1 > clear[3] + EPS
+                {
                     bad.push("stack outside the room".into());
                 }
                 for p in &drained {
@@ -324,7 +441,11 @@ fn room_audit(
             }
         }
         if fit.drains.len() != drained.len() {
-            bad.push(format!("{} drains reported for {} drained pieces", fit.drains.len(), drained.len()));
+            bad.push(format!(
+                "{} drains reported for {} drained pieces",
+                fit.drains.len(),
+                drained.len()
+            ));
         }
     }
     for f in &fit.falls {
@@ -346,12 +467,22 @@ fn room_audit(
         let at = |i: usize| -> Vec<(f64, f64)> {
             mine.iter()
                 .filter(|p| p.item == i)
-                .map(|p| ((p.pl.body[0] + p.pl.body[2]) / 2.0, (p.pl.body[1] + p.pl.body[3]) / 2.0))
+                .map(|p| {
+                    (
+                        (p.pl.body[0] + p.pl.body[2]) / 2.0,
+                        (p.pl.body[1] + p.pl.body[3]) / 2.0,
+                    )
+                })
                 .collect()
         };
         let d = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
         let (a, b, c) = (at(t.items[0]), at(t.items[1]), at(t.items[2]));
-        let ok = a.iter().any(|&p| b.iter().any(|&q| c.iter().any(|&r| triangle_ok(&[d(p, q), d(q, r), d(r, p)], t.leg, t.sum))));
+        let ok = a.iter().any(|&p| {
+            b.iter().any(|&q| {
+                c.iter()
+                    .any(|&r| triangle_ok(&[d(p, q), d(q, r), d(r, p)], t.leg, t.sum))
+            })
+        });
         if !ok {
             bad.push(format!("work triangle of {} not met", rules.runs[*run].id));
         }
@@ -387,7 +518,15 @@ fn needs(
 ) {
     for s in steps {
         match s {
-            Step::Place { what, need, once, min_area, typologies, when, .. } => {
+            Step::Place {
+                what,
+                need,
+                once,
+                min_area,
+                typologies,
+                when,
+                ..
+            } => {
                 let here = *when && (typologies.is_empty() || typologies.contains(&typology));
                 if area + EPS < *min_area || (*once && dwelling) || *need == 0 || !here {
                     continue;
@@ -397,22 +536,41 @@ fn needs(
                     bad.push(format!("{}: {} of {need}", rules.items[k[0]].id, count(&k)));
                 }
             }
-            Step::Grid { set, need, min_area, .. } => {
+            Step::Grid {
+                set,
+                need,
+                min_area,
+                ..
+            } => {
                 let k = keys(&[*set]);
                 if area + EPS >= *min_area && count(&k) < *need as usize {
                     bad.push(format!("{}: {} of {need}", rules.items[k[0]].id, count(&k)));
                 }
             }
-            Step::Attach { item, to, max, need, .. } if *need > 0 => {
+            Step::Attach {
+                item,
+                to,
+                max,
+                need,
+                ..
+            } if *need > 0 => {
                 let want = count(to.as_slice()).min(*max as usize);
                 if count(&[*item]) < want {
-                    bad.push(format!("{}: {} of {want}", rules.items[*item].id, count(&[*item])));
+                    bad.push(format!(
+                        "{}: {} of {want}",
+                        rules.items[*item].id,
+                        count(&[*item])
+                    ));
                 }
             }
             Step::Bays { set, need, .. } => {
                 let k = keys(&[*set]);
                 if count(&k) < *need as usize {
-                    bad.push(format!("{}: {} of {need} bays", rules.items[k[0]].id, count(&k)));
+                    bad.push(format!(
+                        "{}: {} of {need} bays",
+                        rules.items[k[0]].id,
+                        count(&k)
+                    ));
                 }
             }
             Step::Run { run, need, .. } if *need > 0 => {
@@ -420,7 +578,10 @@ fn needs(
                 let run = &rules.runs[*run];
                 let whole = run.seqs.iter().any(|seq| {
                     seq.iter().all(|slot| match slot {
-                        super::fit_rules::Slot::Module { set, optional: false } => count(&keys(&[*set])) > 0,
+                        super::fit_rules::Slot::Module {
+                            set,
+                            optional: false,
+                        } => count(&keys(&[*set])) > 0,
                         _ => true,
                     })
                 });
@@ -436,7 +597,16 @@ fn needs(
             Step::Choose(opts) => {
                 let met = opts.iter().any(|o| {
                     let mut b = vec![];
-                    needs(rules, o, area, (dwelling, typology), fit, count, keys, &mut b);
+                    needs(
+                        rules,
+                        o,
+                        area,
+                        (dwelling, typology),
+                        fit,
+                        count,
+                        keys,
+                        &mut b,
+                    );
                     b.is_empty()
                 });
                 if !met {

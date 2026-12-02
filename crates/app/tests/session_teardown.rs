@@ -22,7 +22,11 @@ fn a_session_left_in_the_thread_local_ends_with_its_thread() {
         return child();
     }
     let mut c = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "a_session_left_in_the_thread_local_ends_with_its_thread", "--nocapture"])
+        .args([
+            "--exact",
+            "a_session_left_in_the_thread_local_ends_with_its_thread",
+            "--nocapture",
+        ])
         .env(CHILD, "1")
         .stdin(Stdio::null())
         .spawn()

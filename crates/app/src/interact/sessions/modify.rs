@@ -5,7 +5,9 @@
 //! that gives a plan point. Pick-first and tool-first are the same session: with a selection
 //! the `select` step is skipped. Bridge: `ModTool` commits through the editor itself.
 use crate::editor::{Editor, Sel};
-use crate::interact::{Btn, Cx, End, Hint, Input, Interaction, Key, Preview, Scope, Step, ToolId, ToolSession};
+use crate::interact::{
+    Btn, Cx, End, Hint, Input, Interaction, Key, Preview, Scope, Step, ToolId, ToolSession,
+};
 use crate::modify_tools::{gate_for, ModTool, Op, Out};
 use crate::status::Severity;
 use crate::tools::Rec;
@@ -37,7 +39,12 @@ impl ModifySession {
             Input::Click(p, Btn::Left) => match p.plan() {
                 Some(q) => t.click_snapped(ed, q),
                 // a ray along the work plane gives no point: say so instead of dropping the click
-                None => return Step::Refuse(Refusal::new(RefusalCode::Blocked, "ix.refuse.no_plan_point")),
+                None => {
+                    return Step::Refuse(Refusal::new(
+                        RefusalCode::Blocked,
+                        "ix.refuse.no_plan_point",
+                    ))
+                }
             },
             Input::Key(Key::Escape, _) => t.escape(),
             Input::Key(Key::Enter, _) => t.enter(ed),
@@ -115,9 +122,14 @@ pub fn start(ed: &mut Editor, op: Op) -> bool {
                 ed.refuse(crate::refusals::xform_not_allowed(why, &k));
                 return false;
             }
-            Gate::Partial { allowed, skipped, .. } => {
+            Gate::Partial {
+                allowed, skipped, ..
+            } => {
                 let kinds = crate::elem::panel_rule::kinds(ed, &skipped);
-                ed.say(Severity::Warning, crate::tr("mt.partial", &[("op", op.key()), ("kinds", kinds.as_str())]));
+                ed.say(
+                    Severity::Warning,
+                    crate::tr("mt.partial", &[("op", op.key()), ("kinds", kinds.as_str())]),
+                );
                 run = allowed;
                 held = kinds;
             }
@@ -129,9 +141,16 @@ pub fn start(ed: &mut Editor, op: Op) -> bool {
         let all: Vec<_> = run.iter().filter_map(of).collect();
         let bad = ed.model.unscalable(&all);
         if !bad.is_empty() {
-            let named: Vec<Sel> = run.iter().copied().filter(|s| of(s).is_some_and(|t| bad.contains(&t))).collect();
+            let named: Vec<Sel> = run
+                .iter()
+                .copied()
+                .filter(|s| of(s).is_some_and(|t| bad.contains(&t)))
+                .collect();
             let kinds = crate::elem::panel_rule::kinds(ed, &named);
-            ed.refuse(crate::refusals::xform_not_allowed("scl.unsupported", &kinds));
+            ed.refuse(crate::refusals::xform_not_allowed(
+                "scl.unsupported",
+                &kinds,
+            ));
             return false;
         }
     }

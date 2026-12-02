@@ -48,7 +48,9 @@ pub fn access(c: &Core) -> Result<Access, String> {
 }
 
 fn decode(png_bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
-    let mut r = png::Decoder::new(png_bytes).read_info().map_err(|e| e.to_string())?;
+    let mut r = png::Decoder::new(png_bytes)
+        .read_info()
+        .map_err(|e| e.to_string())?;
     let mut buf = vec![0; r.output_buffer_size()];
     let info = r.next_frame(&mut buf).map_err(|e| e.to_string())?;
     if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight {
@@ -86,8 +88,10 @@ pub fn metrics(png_bytes: &[u8]) -> Result<J, String> {
             r((y1 + 1) as f64 / h as f64)
         ])
     };
-    Ok(json!({"pixels": [w, h], "drawn_share": r(share), "drawn_box": bbox,
-              "colours": colours.len(), "blank": share < 0.0005}))
+    Ok(
+        json!({"pixels": [w, h], "drawn_share": r(share), "drawn_box": bbox,
+              "colours": colours.len(), "blank": share < 0.0005}),
+    )
 }
 
 /// The picture reduced so its longest side is `max_px`; a smaller one is returned as it is.
@@ -169,10 +173,21 @@ mod tests {
 
     #[test]
     fn the_rule_decides_what_leaves() {
-        assert_eq!(decide(true, false, Some("off")), Some(Access::Full), "consent wins");
-        assert_eq!(decide(false, true, None), Some(Access::Full), "a model on this computer");
+        assert_eq!(
+            decide(true, false, Some("off")),
+            Some(Access::Full),
+            "consent wins"
+        );
+        assert_eq!(
+            decide(false, true, None),
+            Some(Access::Full),
+            "a model on this computer"
+        );
         assert_eq!(decide(false, false, None), Some(Access::MetricsOnly));
-        assert_eq!(decide(false, false, Some("metrics")), Some(Access::MetricsOnly));
+        assert_eq!(
+            decide(false, false, Some("metrics")),
+            Some(Access::MetricsOnly)
+        );
         assert_eq!(decide(false, false, Some("Image")), Some(Access::Reduced));
         assert_eq!(decide(false, false, Some("off")), None);
     }
@@ -196,7 +211,10 @@ mod tests {
         let (none, facts) = deliver(Access::MetricsOnly, img.clone()).unwrap();
         assert!(none.is_empty() && facts["picture"].as_str().unwrap().contains("withheld"));
         let (small, _) = deliver(Access::Reduced, img.clone()).unwrap();
-        assert_eq!((small[0].width, small[0].height), (REDUCED_PX, REDUCED_PX / 2));
+        assert_eq!(
+            (small[0].width, small[0].height),
+            (REDUCED_PX, REDUCED_PX / 2)
+        );
         let again = metrics(&small[0].bytes).unwrap();
         assert!(again["drawn_share"].as_f64().unwrap() > 0.0);
         let (full, _) = deliver(Access::Full, img).unwrap();

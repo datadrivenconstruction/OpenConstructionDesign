@@ -219,11 +219,24 @@ fn grid_level_extents() {
 fn level_value_may_be_negative() {
     let mut t = base();
     let g = find(&t.m, Kind::Level, t.top, Role::Elevation);
-    let d = TempDim { a: v2(0.0, 0.0), b: v2(0.0, 3.0), value: 3.0 };
+    let d = TempDim {
+        a: v2(0.0, 0.0),
+        b: v2(0.0, 3.0),
+        value: 3.0,
+    };
     apply_value(&mut t.m, &g, &d, -1.0).unwrap();
     assert_eq!(level(&t.m, t.top).unwrap().1, -1.0);
     let w = find(&t.m, Kind::Level, t.lv, Role::End(1));
-    assert!(apply_value(&mut t.m, &Grip { kind: Kind::Wall, ..w }, &d, -1.0).is_err());
+    assert!(apply_value(
+        &mut t.m,
+        &Grip {
+            kind: Kind::Wall,
+            ..w
+        },
+        &d,
+        -1.0
+    )
+    .is_err());
 }
 
 #[test]
@@ -715,7 +728,9 @@ fn slab_hole_vertex_and_edge_grips() {
         v2(2.5, 2.5),
     );
     // the hole check runs first and names its reason through the localized ring refusal
-    let Error::Degenerate(m) = &e else { panic!("{e}") };
+    let Error::Degenerate(m) = &e else {
+        panic!("{e}")
+    };
     assert!(is_ring_refusal(m), "{e}");
 }
 
@@ -855,7 +870,12 @@ fn barrel_end_grips_stretch_profile_and_keep_arcs() {
 #[test]
 fn imported_mesh_moves_by_its_centre_grip_in_one_undo_step() {
     let mut t = base();
-    let pts: [[f64; 3]; 4] = [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 4.0, 0.0], [0.0, 4.0, 1.0]];
+    let pts: [[f64; 3]; 4] = [
+        [0.0, 0.0, 0.0],
+        [2.0, 0.0, 0.0],
+        [2.0, 4.0, 0.0],
+        [0.0, 4.0, 1.0],
+    ];
     let pb: Vec<u8> = pts.iter().flatten().flat_map(|v| v.to_le_bytes()).collect();
     let ib: Vec<u8> = [0u32, 1, 2, 0, 2, 3]
         .iter()
@@ -887,9 +907,8 @@ fn imported_mesh_moves_by_its_centre_grip_in_one_undo_step() {
 #[test]
 fn shaft_vertex_and_edge_grips_one_undo_each() {
     let mut t = base();
-    let s = t
-        .m
-        .add_shaft(&ShaftSpec {
+    let s =
+        t.m.add_shaft(&ShaftSpec {
             level: t.lv,
             top_level: t.top,
             base_offset: 0.0,
@@ -906,7 +925,10 @@ fn shaft_vertex_and_edge_grips_one_undo_each() {
     // the right edge slides along its normal
     drag(&mut t.m, Kind::Shaft, s, Role::Edge(1), v2(5.0, 1.5));
     let r = t.m.shaft_ring(s).unwrap();
-    assert!((r[1].0 - 5.0).abs() < 1e-9 && (r[2].0 - 5.0).abs() < 1e-9, "{r:?}");
+    assert!(
+        (r[1].0 - 5.0).abs() < 1e-9 && (r[2].0 - 5.0).abs() < 1e-9,
+        "{r:?}"
+    );
     t.m.undo().unwrap();
     assert_eq!(t.m.shaft_ring(s).unwrap(), SQ.to_vec());
     // a bow-tie is refused and the model is untouched

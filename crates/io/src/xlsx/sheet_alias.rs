@@ -44,16 +44,38 @@ pub(crate) fn target(have: &[String], alias: &HashMap<String, String>, expected:
 
 /// True when the book has the sheet `expected` was told to be read from (it is not "missing").
 pub(crate) fn is_aliased(have: &[String], alias: &HashMap<String, String>, expected: &str) -> bool {
-    alias.get(expected).is_some_and(|a| have.iter().any(|h| h == a))
+    alias
+        .get(expected)
+        .is_some_and(|a| have.iter().any(|h| h == a))
 }
 
 /// Sheets the importer reads or keeps for itself; never offered as a rename.
 fn reserved(n: &str) -> bool {
     use super::*;
     [
-        INFO, BASELINE, KEYS, LISTS, ROOMS, SLABS, CURTAINS, SUMMARY, COLUMNS, BEAMS, ROOFS,
-        SOLIDS, CEILINGS, SLAB_TYPES, MEMBER_TYPES, LEVELS, TYPES, LAYERS, SLAB_LAYERS, MATERIALS, WALLS,
-        OPENINGS, QUANTITIES,
+        INFO,
+        BASELINE,
+        KEYS,
+        LISTS,
+        ROOMS,
+        SLABS,
+        CURTAINS,
+        SUMMARY,
+        COLUMNS,
+        BEAMS,
+        ROOFS,
+        SOLIDS,
+        CEILINGS,
+        SLAB_TYPES,
+        MEMBER_TYPES,
+        LEVELS,
+        TYPES,
+        LAYERS,
+        SLAB_LAYERS,
+        MATERIALS,
+        WALLS,
+        OPENINGS,
+        QUANTITIES,
     ]
     .contains(&n)
         || PARAM_SHEETS.iter().any(|p| p.sheet == n)
@@ -69,7 +91,10 @@ fn score(keys: &KeyRows, expected: &str, cols: &[Col], c0: usize, row: &[String]
     if !normed.contains(&units::norm("id")) {
         return 0;
     }
-    let hit = cols.iter().filter(|c| normed.contains(&units::norm(c.header))).count();
+    let hit = cols
+        .iter()
+        .filter(|c| normed.contains(&units::norm(c.header)))
+        .count();
     if hit < MIN_COLUMNS {
         return 0;
     }
@@ -97,15 +122,25 @@ pub(crate) fn find(
         };
         let c0 = range.start().map_or(0, |s| s.1 as usize);
         let at = book::find_header(&range, &known, |row| {
-            book::resolve(keys, expected, cols, c0, row).texts.iter().map(|t| units::norm(t)).collect()
+            book::resolve(keys, expected, cols, c0, row)
+                .texts
+                .iter()
+                .map(|t| units::norm(t))
+                .collect()
         });
         let Some(row) = range.rows().nth(at) else {
             continue;
         };
-        let head: Vec<String> = row.iter().map(|d: &Data| d.to_string().trim().to_string()).collect();
+        let head: Vec<String> = row
+            .iter()
+            .map(|d: &Data| d.to_string().trim().to_string())
+            .collect();
         let pct = score(keys, expected, cols, c0, &head);
         if pct >= MIN_PERCENT {
-            out.push(Renamed { sheet: n.clone(), score: pct as u32 });
+            out.push(Renamed {
+                sheet: n.clone(),
+                score: pct as u32,
+            });
         }
     }
     out.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.sheet.cmp(&b.sheet)));

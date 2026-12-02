@@ -53,7 +53,9 @@ pub(super) fn pattern(
     out: PatternOut,
 ) -> Result<(), Fail> {
     if out == PatternOut::Element {
-        return Err(unsupported("a re-evaluating pattern element is not stored yet; use copies"));
+        return Err(unsupported(
+            "a re-evaluating pattern element is not stored yet; use copies",
+        ));
     }
     let refs = targets(m, run, source)?;
     let mut ts = Vec::with_capacity(refs.len());
@@ -63,10 +65,16 @@ pub(super) fn pattern(
         })?);
     }
     let copies = match p {
-        Pattern::Linear { count, dir, spacing } => {
+        Pattern::Linear {
+            count,
+            dir,
+            spacing,
+        } => {
             let n = cap(*count as u64)?;
             if dir.z.abs() > EPS {
-                return Err(unsupported("a linear pattern out of plan is not lowered yet"));
+                return Err(unsupported(
+                    "a linear pattern out of plan is not lowered yet",
+                ));
             }
             let l = dir.x.hypot(dir.y);
             if l <= EPS {
@@ -85,28 +93,49 @@ pub(super) fn pattern(
             };
             m.array_linear(&ts, n, sp).map_err(model_err)?
         }
-        Pattern::Radial { center, axis, count, angle } => {
+        Pattern::Radial {
+            center,
+            axis,
+            count,
+            angle,
+        } => {
             let n = cap(*count as u64)?;
             if axis.x.abs() > EPS || axis.y.abs() > EPS || axis.z.abs() <= EPS {
-                return Err(unsupported("a radial pattern about a non-vertical axis is not lowered yet"));
+                return Err(unsupported(
+                    "a radial pattern about a non-vertical axis is not lowered yet",
+                ));
             }
             let c = center.to_m();
             let total = angle.to_rad() * axis.z.signum();
-            m.array_radial(&ts, n, (c[0], c[1]), total).map_err(model_err)?
+            m.array_radial(&ts, n, (c[0], c[1]), total)
+                .map_err(model_err)?
         }
-        Pattern::AlongCurve { path, count, spacing, align, start_offset } => {
+        Pattern::AlongCurve {
+            path,
+            count,
+            spacing,
+            align,
+            start_offset,
+        } => {
             if start_offset.to_m().abs() > EPS {
-                return Err(unsupported("a start offset along the path is not lowered yet"));
+                return Err(unsupported(
+                    "a start offset along the path is not lowered yet",
+                ));
             }
             let mode = match (count, spacing) {
                 (Some(n), None) => PathCount::Count(cap(*n as u64)?),
                 (None, Some(d)) => PathCount::Step(d.to_m()),
-                _ => return Err(bad_value("along a curve needs exactly one of count and spacing")),
+                _ => {
+                    return Err(bad_value(
+                        "along a curve needs exactly one of count and spacing",
+                    ))
+                }
             };
             let (pts, closed) = plan_path(m, run, path)?;
             let anchor = pts[0].0;
             let tangent = *align == CurveAlign::Tangent;
-            m.array_path(&ts, anchor, &pts, closed, mode, tangent).map_err(model_err)?
+            m.array_path(&ts, anchor, &pts, closed, mode, tangent)
+                .map_err(model_err)?
         }
         Pattern::OnSurface { face, u, v, align } => {
             let nu = grid_div(u);
@@ -119,11 +148,14 @@ pub(super) fn pattern(
                 SurfAlign::Up => SurfaceUp::Up,
                 SurfAlign::Normal => SurfaceUp::Normal,
             };
-            m.array_surface(&ts, &f, nu, nv, orient).map_err(model_err)?
+            m.array_surface(&ts, &f, nu, nv, orient)
+                .map_err(model_err)?
         }
         Pattern::Distribute { a, b, count, ends } => {
             if *ends {
-                return Err(unsupported("distribute with instances on the references is not lowered yet"));
+                return Err(unsupported(
+                    "distribute with instances on the references is not lowered yet",
+                ));
             }
             if *count as usize != ts.len() {
                 return Err(bad_value(format!(
@@ -134,7 +166,9 @@ pub(super) fn pattern(
             let wa = resolve_as(m, run, a, Cat::Wall)?;
             let wb = resolve_as(m, run, b, Cat::Wall)?;
             m.distribute_between(wa, wb, &ts).map_err(model_err)?;
-            run.receipt.changed.extend(refs.into_iter().map(|(c, id)| Ref::id(c, id)));
+            run.receipt
+                .changed
+                .extend(refs.into_iter().map(|(c, id)| Ref::id(c, id)));
             return Ok(());
         }
         Pattern::Grid2d { .. } => {
@@ -155,7 +189,11 @@ fn grid_div(d: &Div) -> GridDiv {
 /// Plan path as `(point, bulge of the segment from it)` and closedness.
 fn plan_path(m: &Model, run: &Run, p: &Path) -> Result<(Vec<((f64, f64), f64)>, bool), Fail> {
     match p {
-        Path::Polyline { pts, bulges, closed } => {
+        Path::Polyline {
+            pts,
+            bulges,
+            closed,
+        } => {
             if pts.len() < 2 {
                 return Err(bad_value("a path needs at least two points"));
             }
@@ -177,7 +215,10 @@ fn plan_path(m: &Model, run: &Run, p: &Path) -> Result<(Vec<((f64, f64), f64)>, 
             let base = match of {
                 Ref::Part { of, part } if part == "axis" => &**of,
                 Ref::Part { .. } => {
-                    return Err(unsupported(format!("path {} is not lowered yet", of.label())))
+                    return Err(unsupported(format!(
+                        "path {} is not lowered yet",
+                        of.label()
+                    )))
                 }
                 r => r,
             };
@@ -199,18 +240,23 @@ fn face_of(m: &Model, run: &Run, r: &Ref) -> Result<PatternFace, Fail> {
     };
     let (cat, id) = resolve(m, run, of)?;
     if cat != Cat::Slab || part != "face:top" {
-        return Err(unsupported(format!("face {} is not lowered yet (slab face:top is)", r.label())));
+        return Err(unsupported(format!(
+            "face {} is not lowered yet (slab face:top is)",
+            r.label()
+        )));
     }
-    let (level, offset): (i64, f64) = m.db.query_row(
-        "SELECT level, offset FROM slab WHERE id=?1",
-        [id],
-        |q| Ok((q.get(0)?, q.get(1)?)),
-    )?;
+    let (level, offset): (i64, f64) =
+        m.db.query_row("SELECT level, offset FROM slab WHERE id=?1", [id], |q| {
+            Ok((q.get(0)?, q.get(1)?))
+        })?;
     let z = level_row(m, level)?.1 + offset;
     let rings = crate::slabs::rings(&m.db, id)?;
     let outer = rings.first().map(|v| v.as_slice()).unwrap_or(&[]);
     let [p0, p1, p2, p3] = outer else {
-        return Err(unsupported(format!("{} is not a four-corner outline", r.label())));
+        return Err(unsupported(format!(
+            "{} is not a four-corner outline",
+            r.label()
+        )));
     };
     let para = (p0.0 + p2.0 - p1.0 - p3.0).abs() + (p0.1 + p2.1 - p1.1 - p3.1).abs();
     if para > 1e-6 {
@@ -227,7 +273,16 @@ fn face_of(m: &Model, run: &Run, r: &Ref) -> Result<PatternFace, Fail> {
 
 pub(super) fn family(m: &mut Model, run: &mut Run, f: &FamilyOp) -> Result<(), Fail> {
     match f {
-        FamilyOp::Define { slot, name, cat, params, planes, forms, constraints, tests } => {
+        FamilyOp::Define {
+            slot,
+            name,
+            cat,
+            params,
+            planes,
+            forms,
+            constraints,
+            tests,
+        } => {
             let d = FamilyDef {
                 name: name.clone(),
                 category: Category::parse(cat.key()).unwrap_or(Category::Generic),
@@ -235,18 +290,25 @@ pub(super) fn family(m: &mut Model, run: &mut Run, f: &FamilyOp) -> Result<(), F
                 params: params
                     .iter()
                     .enumerate()
-                    .map(|(i, p)| param_def(p).map_err(|s| at(format!("/params/{i}"), Code::Invalid, s)))
+                    .map(|(i, p)| {
+                        param_def(p).map_err(|s| at(format!("/params/{i}"), Code::Invalid, s))
+                    })
                     .collect::<Result<_, _>>()?,
                 refs: planes.iter().map(plane_def).collect(),
                 constraints: constraints
                     .iter()
                     .enumerate()
-                    .map(|(i, c)| cons_def(c).map_err(|s| at(format!("/constraints/{i}"), Code::Unsupported, s)))
+                    .map(|(i, c)| {
+                        cons_def(c)
+                            .map_err(|s| at(format!("/constraints/{i}"), Code::Unsupported, s))
+                    })
                     .collect::<Result<_, _>>()?,
                 forms: forms
                     .iter()
                     .enumerate()
-                    .map(|(i, x)| form_def(x).map_err(|s| at(format!("/forms/{i}"), Code::Unsupported, s)))
+                    .map(|(i, x)| {
+                        form_def(x).map_err(|s| at(format!("/forms/{i}"), Code::Unsupported, s))
+                    })
                     .collect::<Result<_, _>>()?,
                 types: vec![],
                 tests: tests
@@ -255,7 +317,10 @@ pub(super) fn family(m: &mut Model, run: &mut Run, f: &FamilyOp) -> Result<(), F
                     .map(|(k, t)| {
                         t.iter()
                             .map(|fd| {
-                                let unit = params.iter().find(|p| p.name == fd.name).and_then(|p| p.unit);
+                                let unit = params
+                                    .iter()
+                                    .find(|p| p.name == fd.name)
+                                    .and_then(|p| p.unit);
                                 Ok((fd.name.clone(), lit(&fd.value, unit)?))
                             })
                             .collect::<Result<Vec<_>, String>>()
@@ -275,11 +340,19 @@ pub(super) fn family(m: &mut Model, run: &mut Run, f: &FamilyOp) -> Result<(), F
                         None => r.path.clone(),
                     };
                     let test = r.test.map(|t| format!(" (test {t})")).unwrap_or_default();
-                    Err(at(path, Code::Invalid, format!("{}: {}{test}", r.code, r.msg)))
+                    Err(at(
+                        path,
+                        Code::Invalid,
+                        format!("{}: {}{test}", r.code, r.msg),
+                    ))
                 }
             }
         }
-        FamilyOp::SetFormula { target, param, formula } => {
+        FamilyOp::SetFormula {
+            target,
+            param,
+            formula,
+        } => {
             let id = family_ref(m, run, target)?;
             m.set_family_formula(id, param, formula.as_deref())?
                 .map_err(|(sub, s)| at(sub, Code::Invalid, s))?;
@@ -291,18 +364,26 @@ pub(super) fn family(m: &mut Model, run: &mut Run, f: &FamilyOp) -> Result<(), F
 
 fn family_ref(m: &Model, run: &Run, r: &Ref) -> Result<i64, Fail> {
     match r {
-        Ref::Id { cat: Cat::Family, id } => {
+        Ref::Id {
+            cat: Cat::Family,
+            id,
+        } => {
             if !row_exists(&m.db, "comp_family", *id)? {
                 return Err(bad_ref(format!("{} does not exist", r.label())));
             }
             Ok(*id)
         }
-        Ref::Name { cat: Cat::Family, name } => {
-            m.family_id(name)?.ok_or_else(|| bad_ref(format!("no family named \"{name}\"")))
-        }
+        Ref::Name {
+            cat: Cat::Family,
+            name,
+        } => m
+            .family_id(name)?
+            .ok_or_else(|| bad_ref(format!("no family named \"{name}\""))),
         Ref::New { slot } => match run.slots.get(slot) {
             Some((Cat::Family, id)) => Ok(*id),
-            _ => Err(bad_ref(format!("slot {slot} is not a family created by an earlier op"))),
+            _ => Err(bad_ref(format!(
+                "slot {slot} is not a family created by an earlier op"
+            ))),
         },
         _ => Err(bad_ref(format!("{} is not a family", r.label()))),
     }
@@ -325,7 +406,11 @@ fn lit(v: &Value, unit: Option<Unit>) -> Result<Lit, String> {
             match (v.unit, unit) {
                 (Some(vu), Some(pu)) if vu != pu => {
                     if vu.dim() != pu.dim() {
-                        return Err(format!("unit {} does not match {}", unit_key(vu), unit_key(pu)));
+                        return Err(format!(
+                            "unit {} does not match {}",
+                            unit_key(vu),
+                            unit_key(pu)
+                        ));
                     }
                     Ok(Lit::Num(vu.to_si(x) / pu.si_factor()))
                 }
@@ -346,7 +431,12 @@ fn param_def(p: &FamilyParam) -> Result<ParamDef, String> {
         ParamKind::Volume => Kind::Volume,
         ParamKind::Angle => Kind::Angle,
         ParamKind::Bool => Kind::Bool,
-        ParamKind::Ref => return Err(format!("parameter {}: ref parameters are not lowered yet", p.name)),
+        ParamKind::Ref => {
+            return Err(format!(
+                "parameter {}: ref parameters are not lowered yet",
+                p.name
+            ))
+        }
     };
     let unit = p.unit.or(p.default.unit);
     let default = match (&p.formula, &p.default.v) {
@@ -391,10 +481,16 @@ fn plane_def(p: &RefPlaneDef) -> RefDef {
 
 fn cons_def(c: &FamilyRule) -> Result<ConsDef, String> {
     match (c.kind, c.planes.as_slice(), &c.param) {
-        (RuleKind::Distance, [a, b], Some(v)) => Ok(ConsDef::Dim { value: v.clone(), a: a.clone(), b: b.clone() }),
+        (RuleKind::Distance, [a, b], Some(v)) => Ok(ConsDef::Dim {
+            value: v.clone(),
+            a: a.clone(),
+            b: b.clone(),
+        }),
         (RuleKind::Equal, ps, None) if ps.len() >= 2 => Ok(ConsDef::Eq(ps.to_vec())),
         (RuleKind::Align, [a, b], None) => Ok(ConsDef::Align(a.clone(), b.clone())),
-        (k, _, _) => Err(format!("family constraint {k:?} with these planes is not lowered yet")),
+        (k, _, _) => Err(format!(
+            "family constraint {k:?} with these planes is not lowered yet"
+        )),
     }
 }
 
@@ -413,7 +509,11 @@ fn profile_def(p: &Profile, o: [f64; 3]) -> Result<ProfileDef, String> {
                 })
                 .collect(),
         ),
-        _ => return Err("only rect, circle and polygon profiles are lowered into families yet".into()),
+        _ => {
+            return Err(
+                "only rect, circle and polygon profiles are lowered into families yet".into(),
+            )
+        }
     })
 }
 
@@ -422,11 +522,18 @@ fn form_def(f: &FamilyForm) -> Result<FormDef, String> {
     if f.visible_if.is_some() {
         return Err("visibility conditions are not lowered yet".into());
     }
-    let Form::Extrude { profile, frame, start, end } = &f.form else {
+    let Form::Extrude {
+        profile,
+        frame,
+        start,
+        end,
+    } = &f.form
+    else {
         return Err("only extrusions are lowered into families yet".into());
     };
     let (x, z) = (frame.x, frame.z);
-    let upright = (z.x.abs() + z.y.abs()) <= EPS && z.z > 0.0 && (x.y.abs() + x.z.abs()) <= EPS && x.x > 0.0;
+    let upright =
+        (z.x.abs() + z.y.abs()) <= EPS && z.z > 0.0 && (x.y.abs() + x.z.abs()) <= EPS && x.x > 0.0;
     if !upright {
         return Err("only frames aligned with the family axes are lowered yet".into());
     }
@@ -483,7 +590,9 @@ impl Model {
     ) -> Result<Result<(), (String, String)>, Error> {
         let def: String = self
             .db
-            .query_row("SELECT def FROM comp_family WHERE id=?1", [id], |r| r.get(0))
+            .query_row("SELECT def FROM comp_family WHERE id=?1", [id], |r| {
+                r.get(0)
+            })
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no component family {id}")))?;
         let new = match with_formula(&def, param, formula) {
@@ -493,7 +602,12 @@ impl Model {
         let src = formula.unwrap_or("(none)");
         let f = match Family::parse(&new) {
             Ok(f) => f,
-            Err(e) => return Ok(Err(("/formula".into(), format!("formula {param} = {src}: {e}")))),
+            Err(e) => {
+                return Ok(Err((
+                    "/formula".into(),
+                    format!("formula {param} = {src}: {e}"),
+                )))
+            }
         };
         let bases: Vec<Vec<_>> = if f.types.is_empty() {
             vec![vec![]]
@@ -502,7 +616,10 @@ impl Model {
         };
         for b in &bases {
             if let Some(e) = flex::try_values(&f, b, &[]).failure {
-                return Ok(Err(("/formula".into(), format!("formula {param} = {src}: {e}"))));
+                return Ok(Err((
+                    "/formula".into(),
+                    format!("formula {param} = {src}: {e}"),
+                )));
             }
         }
         self.reload_family(id, &new)?;
@@ -521,25 +638,52 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
         let wt = m
-            .add_wall_type("W200", &[LayerSpec { material: "C".into(), thickness: 0.2 }])
+            .add_wall_type(
+                "W200",
+                &[LayerSpec {
+                    material: "C".into(),
+                    thickness: 0.2,
+                }],
+            )
             .unwrap();
         (m, lv, wt)
     }
 
     fn add_wall(m: &mut Model, lv: i64, wt: i64, a: (f64, f64), b: (f64, f64)) -> i64 {
-        m.add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
-            .unwrap()
+        m.add_wall(&WallSpec {
+            a,
+            b,
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        })
+        .unwrap()
     }
 
     fn one(op: Op) -> Envelope {
-        let mut e = Envelope::new(Actor::Agent { name: "test".into() }, "pattern test");
-        e.groups = vec![Group { id: 1, title: "g".into(), ops: vec![op], depends_on: vec![], why: String::new() }];
+        let mut e = Envelope::new(
+            Actor::Agent {
+                name: "test".into(),
+            },
+            "pattern test",
+        );
+        e.groups = vec![Group {
+            id: 1,
+            title: "g".into(),
+            ops: vec![op],
+            depends_on: vec![],
+            why: String::new(),
+        }];
         e
     }
 
     fn pattern_of(src: i64, pattern: Pattern) -> Op {
         Op::Pattern {
-            source: Targets::Refs { refs: vec![Ref::id(Cat::Wall, src)] },
+            source: Targets::Refs {
+                refs: vec![Ref::id(Cat::Wall, src)],
+            },
             pattern,
             out: PatternOut::Copies,
         }
@@ -547,12 +691,16 @@ mod tests {
 
     fn wall_a(m: &Model, id: i64) -> (f64, f64) {
         m.sql()
-            .query_row("SELECT ax, ay FROM wall WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .query_row("SELECT ax, ay FROM wall WHERE id=?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
             .unwrap()
     }
 
     fn walls(m: &Model) -> i64 {
-        m.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
+        m.sql()
+            .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+            .unwrap()
     }
 
     #[test]
@@ -577,12 +725,17 @@ mod tests {
         // a half circle about (5, 0): every copy starts on it, the last at the path end
         let mut last = (0.0, 0.0);
         for c in &r.copied {
-            let Ref::Id { cat: Cat::Wall, id } = c else { panic!("{c:?}") };
+            let Ref::Id { cat: Cat::Wall, id } = c else {
+                panic!("{c:?}")
+            };
             let a = wall_a(&m, *id);
             assert!(((a.0 - 5.0).hypot(a.1) - 5.0).abs() < 1e-6, "{a:?}");
             last = a;
         }
-        assert!((last.0 - 10.0).abs() < 1e-6 && last.1.abs() < 1e-6, "{last:?}");
+        assert!(
+            (last.0 - 10.0).abs() < 1e-6 && last.1.abs() < 1e-6,
+            "{last:?}"
+        );
         m.undo().unwrap();
         assert_eq!(walls(&m), 1);
     }
@@ -595,7 +748,9 @@ mod tests {
         let i1 = add_wall(&mut m, lv, wt, (0.0, 1.0), (10.0, 1.0));
         let i2 = add_wall(&mut m, lv, wt, (0.0, 2.0), (10.0, 2.0));
         let op = Op::Pattern {
-            source: Targets::Refs { refs: vec![Ref::id(Cat::Wall, i1), Ref::id(Cat::Wall, i2)] },
+            source: Targets::Refs {
+                refs: vec![Ref::id(Cat::Wall, i1), Ref::id(Cat::Wall, i2)],
+            },
             pattern: Pattern::Distribute {
                 a: Ref::id(Cat::Wall, a),
                 b: Ref::id(Cat::Wall, b),
@@ -614,7 +769,9 @@ mod tests {
         assert_eq!(walls(&m), 4);
         // a count that differs from the sources is refused, nothing moves
         let op = Op::Pattern {
-            source: Targets::Refs { refs: vec![Ref::id(Cat::Wall, i1)] },
+            source: Targets::Refs {
+                refs: vec![Ref::id(Cat::Wall, i1)],
+            },
             pattern: Pattern::Distribute {
                 a: Ref::id(Cat::Wall, a),
                 b: Ref::id(Cat::Wall, b),
@@ -646,8 +803,15 @@ mod tests {
         let board = FamilyForm {
             name: "Board".into(),
             form: Form::Extrude {
-                profile: Profile::Rect { w: Len::mm(1000.0), h: Len::mm(500.0) },
-                frame: Frame { origin: P3::m(0.0, 0.0, 0.0), x: Dir3::X, z: Dir3::Z },
+                profile: Profile::Rect {
+                    w: Len::mm(1000.0),
+                    h: Len::mm(500.0),
+                },
+                frame: Frame {
+                    origin: P3::m(0.0, 0.0, 0.0),
+                    x: Dir3::X,
+                    z: Dir3::Z,
+                },
                 start: Len::mm(0.0),
                 end: Len::mm(700.0),
             },
@@ -662,15 +826,27 @@ mod tests {
             planes: vec![],
             forms: vec![board],
             constraints: vec![],
-            tests: vec![vec![ddc_ops::Field { name: "Width".into(), value: Value::num(900.0, Unit::Mm) }]],
+            tests: vec![vec![ddc_ops::Field {
+                name: "Width".into(),
+                value: Value::num(900.0, Unit::Mm),
+            }]],
         })
     }
 
     #[test]
     fn envelope_family_define_is_draft() {
         let (mut m, _, _) = model();
-        let r = m.apply_envelope(&one(define("AiBox", vec![width(Some(1200.0), None)]))).unwrap();
-        let [(1, Ref::Id { cat: Cat::Family, id })] = r.created.as_slice() else {
+        let r = m
+            .apply_envelope(&one(define("AiBox", vec![width(Some(1200.0), None)])))
+            .unwrap();
+        let [(
+            1,
+            Ref::Id {
+                cat: Cat::Family,
+                id,
+            },
+        )] = r.created.as_slice()
+        else {
             panic!("{r:?}")
         };
         assert!(m.family_is_draft(*id).unwrap());

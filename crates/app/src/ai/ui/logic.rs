@@ -205,7 +205,9 @@ fn secret_like(w: &str) -> bool {
     let l = w.to_ascii_lowercase();
     const PREFIX: [&str; 8] = ["sk-", "pk-", "rk-", "ghp_", "gho_", "xox", "akia", "eyj"];
     PREFIX.iter().any(|p| l.starts_with(p))
-        || (w.len() >= 32 && w.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+        || (w.len() >= 32
+            && w.chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
 }
 
 /// Replaces key-like words with `***`: `sk-...` prefixes, long opaque tokens, the word after
@@ -240,9 +242,7 @@ pub fn mask_secrets(s: &str) -> String {
             let named = ["key", "token", "secret", "password", "auth"]
                 .iter()
                 .any(|n| lw.contains(n));
-            hide_next = lw == "bearer"
-                || lw == "basic"
-                || (named && sep.contains([':', '=']));
+            hide_next = lw == "bearer" || lw == "basic" || (named && sep.contains([':', '=']));
         }
         rest = tail;
     }
@@ -323,7 +323,11 @@ pub fn error_detail(e: &AiError) -> ErrDetail {
         }
         _ => {}
     }
-    let cut = d.text.char_indices().nth(400).map_or(d.text.len(), |(i, _)| i);
+    let cut = d
+        .text
+        .char_indices()
+        .nth(400)
+        .map_or(d.text.len(), |(i, _)| i);
     d.text.truncate(cut);
     d
 }
@@ -405,7 +409,10 @@ pub fn self_check_text(cat: &Catalog, sc: crate::ai::critic_hook::SelfCheck) -> 
     if sc.left == 0 {
         cat.tf("ai.plan.self_check_clear", &[("rounds", &rounds)])
     } else {
-        cat.tf("ai.plan.self_check", &[("rounds", &rounds), ("left", &sc.left.to_string())])
+        cat.tf(
+            "ai.plan.self_check",
+            &[("rounds", &rounds), ("left", &sc.left.to_string())],
+        )
     }
 }
 
@@ -671,7 +678,9 @@ pub fn access_actions(renew: bool, policy: Option<ddc_ai::mcp::McpPolicy>) -> Ve
         v.push(super::Action::McpRevoke);
     }
     if let Some(p) = policy {
-        v.push(super::Action::McpConfirm(p == ddc_ai::mcp::McpPolicy::Confirm));
+        v.push(super::Action::McpConfirm(
+            p == ddc_ai::mcp::McpPolicy::Confirm,
+        ));
     }
     v
 }
@@ -989,7 +998,12 @@ mod tests {
     use crate::ai::plan::PlanOp;
 
     fn dq(key: &str, before: f64, after: f64) -> QtyDelta {
-        QtyDelta { key: key.into(), level: None, before, after }
+        QtyDelta {
+            key: key.into(),
+            level: None,
+            before,
+            after,
+        }
     }
 
     #[test]
@@ -1151,10 +1165,19 @@ mod tests {
             classify(&AiError::Provider("authentication failed".into())),
             ErrKind::Auth
         );
-        assert_eq!(of(P::KeyLimit("Key limit exceeded".into())), ErrKind::KeyLimit);
-        assert_eq!(of(P::NoCredit("Insufficient credits".into())), ErrKind::NoCredit);
+        assert_eq!(
+            of(P::KeyLimit("Key limit exceeded".into())),
+            ErrKind::KeyLimit
+        );
+        assert_eq!(
+            of(P::NoCredit("Insufficient credits".into())),
+            ErrKind::NoCredit
+        );
         for k in [ErrKind::KeyLimit, ErrKind::NoCredit] {
-            assert!(!can_retry(k) && !goes_to_settings(k), "{k:?}: more tries cannot pay");
+            assert!(
+                !can_retry(k) && !goes_to_settings(k),
+                "{k:?}: more tries cannot pay"
+            );
             let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
             for key in [err_key(k).to_string(), format!("{}.hint", err_key(k))] {
                 assert_ne!(cat.t(&key), key, "{key}");
@@ -1341,7 +1364,10 @@ mod tests {
             Some((crate::app2_fx::fx("palette_replace_doors"), false))
         );
         assert_eq!(
-            palette_offer(&format!("! {}", crate::app2_fx::fx("palette_count_walls")), true),
+            palette_offer(
+                &format!("! {}", crate::app2_fx::fx("palette_count_walls")),
+                true
+            ),
             Some((crate::app2_fx::fx("palette_count_walls"), true))
         );
         assert_eq!(palette_offer("!", true), None);
@@ -1394,7 +1420,10 @@ mod tests {
     #[test]
     fn unix_seconds_read_as_a_utc_date() {
         assert_eq!(fmt_utc(0), "1970-01-01 00:00 UTC");
-        assert_eq!(fmt_utc(1_709_164_800 + 3_600 * 14 + 180), "2024-02-29 14:03 UTC");
+        assert_eq!(
+            fmt_utc(1_709_164_800 + 3_600 * 14 + 180),
+            "2024-02-29 14:03 UTC"
+        );
     }
 
     #[test]
@@ -1408,7 +1437,11 @@ mod tests {
             assert_eq!(local.len(), "2024-02-29 14:03".len());
         }
         assert_eq!(civil_utc(ts + 3 * 3_600), (2024, 2, 29, 17, 3));
-        assert_eq!(civil_utc(ts + 10 * 3_600), (2024, 3, 1, 0, 3), "day rolls over");
+        assert_eq!(
+            civil_utc(ts + 10 * 3_600),
+            (2024, 3, 1, 0, 3),
+            "day rolls over"
+        );
     }
 
     fn iss(level: IssueLevel, key: &'static str) -> PlanIssue {
@@ -1424,7 +1457,10 @@ mod tests {
     #[test]
     fn allow_large_offered_when_size_is_the_only_blocker() {
         let big = [iss(IssueLevel::Block, "ai.issue.too_large")];
-        assert!(allow_large_offer(&[], &big, false), "draft plan: reason is in main_issues");
+        assert!(
+            allow_large_offer(&[], &big, false),
+            "draft plan: reason is in main_issues"
+        );
         assert!(allow_large_offer(&big, &[], false));
     }
 
@@ -1442,7 +1478,10 @@ mod tests {
 
     #[test]
     fn allow_large_stays_offered_once_on() {
-        assert!(allow_large_offer(&[], &[], true), "the person can take it back");
+        assert!(
+            allow_large_offer(&[], &[], true),
+            "the person can take it back"
+        );
     }
 
     #[test]
@@ -1459,7 +1498,11 @@ mod tests {
             "http status 500: {}",
             "x".repeat(900)
         )));
-        assert_eq!(long.text.chars().count(), 400, "a server page does not flood the card");
+        assert_eq!(
+            long.text.chars().count(),
+            400,
+            "a server page does not flood the card"
+        );
     }
 
     #[test]
@@ -1480,9 +1523,17 @@ mod tests {
     #[test]
     fn not_refreshed_toast_wording_names_undo_in_both_languages() {
         for lang in ["en", "ru"] {
-            let p = format!("{}/../ui/data/i18n/{lang}/ai_logic.json", env!("CARGO_MANIFEST_DIR"));
+            let p = format!(
+                "{}/../ui/data/i18n/{lang}/ai_logic.json",
+                env!("CARGO_MANIFEST_DIR")
+            );
             let t = std::fs::read_to_string(p).unwrap();
-            assert!(t.contains("ai_toast.toast_not_refreshed") && t.contains("{n}") && t.contains("Ctrl+Z"), "{lang}");
+            assert!(
+                t.contains("ai_toast.toast_not_refreshed")
+                    && t.contains("{n}")
+                    && t.contains("Ctrl+Z"),
+                "{lang}"
+            );
         }
     }
 
@@ -1532,32 +1583,84 @@ mod tests {
 
     #[test]
     fn the_card_keys_follow_the_person_into_the_view() {
-        let canvas = KeyAt { canvas_free: true, ..KeyAt::default() };
+        let canvas = KeyAt {
+            canvas_free: true,
+            ..KeyAt::default()
+        };
         // a click into the plan or 3D view focuses nothing or a canvas widget
         assert_eq!(card_keys(canvas), (true, true));
-        assert_eq!(card_keys(KeyAt { focus_in: Some(false), ..canvas }), (true, true));
+        assert_eq!(
+            card_keys(KeyAt {
+                focus_in: Some(false),
+                ..canvas
+            }),
+            (true, true)
+        );
         // a drawing tool or a selection keeps its own Esc; Ctrl+Enter still applies
-        assert_eq!(card_keys(KeyAt { canvas_esc: true, ..canvas }), (true, false));
+        assert_eq!(
+            card_keys(KeyAt {
+                canvas_esc: true,
+                ..canvas
+            }),
+            (true, false)
+        );
         // a dialog or a menu owns the keys
         assert_eq!(card_keys(KeyAt::default()), (false, false));
         // in the panel: the composer keeps Ctrl+Enter, any other field keeps both keys
-        let panel = KeyAt { focus_in: Some(true), ..KeyAt::default() };
+        let panel = KeyAt {
+            focus_in: Some(true),
+            ..KeyAt::default()
+        };
         assert_eq!(card_keys(panel), (true, true));
-        assert_eq!(card_keys(KeyAt { typing: true, composer: true, ..panel }), (true, true));
-        assert_eq!(card_keys(KeyAt { typing: true, ..panel }), (false, false));
-        assert_eq!(card_keys(KeyAt { canvas_esc: true, ..panel }), (true, true));
+        assert_eq!(
+            card_keys(KeyAt {
+                typing: true,
+                composer: true,
+                ..panel
+            }),
+            (true, true)
+        );
+        assert_eq!(
+            card_keys(KeyAt {
+                typing: true,
+                ..panel
+            }),
+            (false, false)
+        );
+        assert_eq!(
+            card_keys(KeyAt {
+                canvas_esc: true,
+                ..panel
+            }),
+            (true, true)
+        );
     }
 
     #[test]
     fn plain_enter_and_esc_take_the_draft_only_on_a_bare_canvas() {
-        let canvas = KeyAt { canvas_free: true, ..KeyAt::default() };
+        let canvas = KeyAt {
+            canvas_free: true,
+            ..KeyAt::default()
+        };
         assert!(draft_keys_on_canvas(canvas));
-        assert!(draft_keys_on_canvas(KeyAt { focus_in: Some(false), ..canvas }));
+        assert!(draft_keys_on_canvas(KeyAt {
+            focus_in: Some(false),
+            ..canvas
+        }));
         // a wall tool finishes on Enter, a selection clears on Esc: theirs
-        assert!(!draft_keys_on_canvas(KeyAt { canvas_esc: true, ..canvas }));
+        assert!(!draft_keys_on_canvas(KeyAt {
+            canvas_esc: true,
+            ..canvas
+        }));
         // the composer sends on Enter; any field types it; a dialog owns the keys
-        assert!(!draft_keys_on_canvas(KeyAt { focus_in: Some(true), ..canvas }));
-        assert!(!draft_keys_on_canvas(KeyAt { typing: true, ..canvas }));
+        assert!(!draft_keys_on_canvas(KeyAt {
+            focus_in: Some(true),
+            ..canvas
+        }));
+        assert!(!draft_keys_on_canvas(KeyAt {
+            typing: true,
+            ..canvas
+        }));
         assert!(!draft_keys_on_canvas(KeyAt::default()));
     }
 
@@ -1587,10 +1690,20 @@ mod tests {
 
     #[test]
     fn toggle_all_lists_every_id_and_leaves_the_draft_alone() {
-        let items = [item(3, true, &[]), item(5, false, &[3]), item(9, false, &[])];
+        let items = [
+            item(3, true, &[]),
+            item(5, false, &[3]),
+            item(9, false, &[]),
+        ];
         let before: Vec<(u32, bool)> = items.iter().map(|i| (i.id, i.checked)).collect();
-        assert_eq!(toggle_all(&items, true), vec![(3, true), (5, true), (9, true)]);
-        assert_eq!(toggle_all(&items, false), vec![(3, false), (5, false), (9, false)]);
+        assert_eq!(
+            toggle_all(&items, true),
+            vec![(3, true), (5, true), (9, true)]
+        );
+        assert_eq!(
+            toggle_all(&items, false),
+            vec![(3, false), (5, false), (9, false)]
+        );
         let after: Vec<(u32, bool)> = items.iter().map(|i| (i.id, i.checked)).collect();
         assert_eq!(before, after);
         assert!(toggle_all(&[], true).is_empty());
@@ -1628,7 +1741,13 @@ mod tests {
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
             let cat = ddc_ui::Catalog::new(lang);
             let line = step_line(&cat, &j.steps[0]);
-            for part in ["2", "small", "12", "310", "create_geometry, create_elements"] {
+            for part in [
+                "2",
+                "small",
+                "12",
+                "310",
+                "create_geometry, create_elements",
+            ] {
                 assert!(line.contains(part), "{part}: {line}");
             }
             assert!(line.contains(&cat.t("ai.journal.executor")), "{line}");
@@ -1661,10 +1780,18 @@ mod tests {
             let cat = ddc_ui::Catalog::new(lang);
             let charged = cat.tf("ai.cost.charged", &[("cost", &fmt_cost(0.40))]);
             let line = step_line(&cat, &j.steps[0]);
-            assert!(line.contains(&fmt_cost(0.10)) && line.contains(&charged), "{line}");
-            assert!(!step_line(&cat, &j.steps[1]).contains(&cat.tf("ai.cost.charged", &[("cost", "")])));
+            assert!(
+                line.contains(&fmt_cost(0.10)) && line.contains(&charged),
+                "{line}"
+            );
+            assert!(
+                !step_line(&cat, &j.steps[1]).contains(&cat.tf("ai.cost.charged", &[("cost", "")]))
+            );
             let total = journal_total_line(&cat, &j);
-            assert!(total.contains(&fmt_cost(0.30)) && total.contains(&charged), "{total}");
+            assert!(
+                total.contains(&fmt_cost(0.30)) && total.contains(&charged),
+                "{total}"
+            );
         }
         // the step the server billed highest is the costliest, not the higher estimate
         assert_eq!(super::super::cost_view::costliest(&j.steps), Some(0));

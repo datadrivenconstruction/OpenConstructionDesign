@@ -194,10 +194,9 @@ fn residuals(g: &Geo, x: &[f64], out: &mut Vec<f64>) {
 fn points_of(g: &Geo) -> Vec<P> {
     match g {
         Geo::Fix(p, ..) | Geo::FixX(p, _) | Geo::FixY(p, _) => vec![*p],
-        Geo::Coincident(a, b)
-        | Geo::Dist(a, b, _)
-        | Geo::DistX(a, b, _)
-        | Geo::DistY(a, b, _) => vec![*a, *b],
+        Geo::Coincident(a, b) | Geo::Dist(a, b, _) | Geo::DistX(a, b, _) | Geo::DistY(a, b, _) => {
+            vec![*a, *b]
+        }
         Geo::Horizontal(l) | Geo::Vertical(l) => vec![l.0, l.1],
         Geo::PointLine(p, l, _) | Geo::Midpoint(p, l) => vec![*p, l.0, l.1],
         Geo::LineDist(a, b, _)

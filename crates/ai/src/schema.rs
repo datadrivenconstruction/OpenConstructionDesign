@@ -57,7 +57,11 @@ fn closest_hint(key: &str, names: &[&str]) -> String {
         _ if names.is_empty() => "; this takes no fields".to_string(),
         _ => {
             let shown: Vec<&str> = names.iter().copied().take(12).collect();
-            let more = if names.len() > shown.len() { ", ..." } else { "" };
+            let more = if names.len() > shown.len() {
+                ", ..."
+            } else {
+                ""
+            };
             format!("; valid: {}{more}", shown.join(", "))
         }
     }
@@ -287,7 +291,10 @@ impl Schema {
                             .take(MAX_FIELD_NAME_SHOWN)
                             .collect();
                         let names: Vec<&str> = fields.iter().map(|(n, _)| *n).collect();
-                        return Err(format!("{path}: unknown field {shown}{}", closest_hint(k, &names)));
+                        return Err(format!(
+                            "{path}: unknown field {shown}{}",
+                            closest_hint(k, &names)
+                        ));
                     }
                 }
                 for (name, s) in fields {
@@ -433,9 +440,14 @@ mod tests {
 
     #[test]
     fn sizes_are_bounded_even_without_an_explicit_limit() {
-        assert_eq!(str_max(3).validate(&json!("\u{044f}\u{0433}\u{0434}")), Ok(()));
         assert_eq!(
-            str_max(3).validate(&json!("\u{044f}\u{0433}\u{043e}\u{0434}")).unwrap_err(),
+            str_max(3).validate(&json!("\u{044f}\u{0433}\u{0434}")),
+            Ok(())
+        );
+        assert_eq!(
+            str_max(3)
+                .validate(&json!("\u{044f}\u{0433}\u{043e}\u{0434}"))
+                .unwrap_err(),
             "args: at most 3 characters"
         );
         assert_eq!(str_max(3).to_json()["maxLength"], 3);

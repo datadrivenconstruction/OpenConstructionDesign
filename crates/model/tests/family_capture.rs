@@ -37,8 +37,11 @@ fn tetra(o: (f64, f64, f64)) -> Mesh {
 }
 
 fn add_tetra(m: &mut Model, level: i64, o: (f64, f64, f64), mat: &str) -> i64 {
-    let id = m.add_mesh(Some(level), "furniture", "Lamp", &tetra(o)).unwrap();
-    m.set_mesh_material(MeshScope::Element, &[id.to_string()], Some(mat)).unwrap();
+    let id = m
+        .add_mesh(Some(level), "furniture", "Lamp", &tetra(o))
+        .unwrap();
+    m.set_mesh_material(MeshScope::Element, &[id.to_string()], Some(mat))
+        .unwrap();
     id
 }
 
@@ -70,7 +73,12 @@ fn fx() -> Fx {
             name: "Plinth".into(),
             void: false,
             inplace: false,
-            form: Form::Extrude { ring, z0: 0.0, h: 0.5, ids: vec![] },
+            form: Form::Extrude {
+                ring,
+                z0: 0.0,
+                h: 0.5,
+                ids: vec![],
+            },
         })
         .unwrap();
     let top = m
@@ -104,7 +112,12 @@ fn fx() -> Fx {
     let mesh = add_tetra(&mut m, level, (6.0, 0.0, 3.0), "Steel");
     let mut items: Vec<(&'static str, i64)> = comps.iter().map(|i| ("comp", *i)).collect();
     items.extend([("mass", mass), ("solid", solid), ("mesh", mesh)]);
-    Fx { m, level, comps, items }
+    Fx {
+        m,
+        level,
+        comps,
+        items,
+    }
 }
 
 fn signed_volume(pts: &[[f64; 3]], tris: &[[u32; 3]]) -> f64 {
@@ -137,9 +150,16 @@ fn world(m: &Model, kind: &str, id: i64) -> Bounds {
             let (_, _, b) = m.component_built(id, Lod::Medium).unwrap();
             let elev: f64 = m
                 .sql()
-                .query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| r.get(0))
+                .query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| {
+                    r.get(0)
+                })
                 .unwrap();
-            let pl = Placement { origin: s.at, rotation: s.rotation, mirror: s.mirror, tilt: s.tilt };
+            let pl = Placement {
+                origin: s.at,
+                rotation: s.rotation,
+                mirror: s.mirror,
+                tilt: s.tilt,
+            };
             let pts: Vec<[f64; 3]> = b
                 .mesh
                 .positions
@@ -195,9 +215,14 @@ fn count(m: &Model, table: &str) -> i64 {
 fn def_lines(m: &Model, family: i64, head: &str) -> Vec<String> {
     let def: String = m
         .sql()
-        .query_row("SELECT def FROM comp_family WHERE id=?1", [family], |r| r.get(0))
+        .query_row("SELECT def FROM comp_family WHERE id=?1", [family], |r| {
+            r.get(0)
+        })
         .unwrap();
-    def.lines().filter(|l| l.starts_with(head)).map(str::to_string).collect()
+    def.lines()
+        .filter(|l| l.starts_with(head))
+        .map(str::to_string)
+        .collect()
 }
 
 /// Materials of the family's mesh bodies, sorted.
@@ -215,16 +240,34 @@ fn body_materials(m: &Model, family: i64) -> Vec<String> {
 
 #[test]
 fn selection_to_family_replaces_with_one_instance() {
-    let Fx { mut m, level, items, comps } = fx();
+    let Fx {
+        mut m,
+        level,
+        items,
+        comps,
+    } = fx();
     let before = union(&m, &items);
     let top = m.op_top().unwrap();
-    let (fam, inst_id) = m.family_capture("Dining set", Category::Furniture, &items).unwrap();
+    let (fam, inst_id) = m
+        .family_capture("Dining set", Category::Furniture, &items)
+        .unwrap();
     assert_eq!(m.components(None).unwrap(), vec![inst_id]);
-    assert_eq!((count(&m, "mass"), count(&m, "solid"), count(&m, "mesh")), (0, 0, 0));
-    assert_eq!(m.component(inst_id).unwrap().level, level, "the lowest level is the base");
+    assert_eq!(
+        (count(&m, "mass"), count(&m, "solid"), count(&m, "mesh")),
+        (0, 0, 0)
+    );
+    assert_eq!(
+        m.component(inst_id).unwrap().level,
+        level,
+        "the lowest level is the base"
+    );
     assert_eq!(m.family(fam).unwrap().ext.nests.len(), 4);
     let mats = body_materials(&m, fam);
-    assert_eq!(mats.len(), 4, "painted and unpainted mass faces, the solid, the mesh: {mats:?}");
+    assert_eq!(
+        mats.len(),
+        4,
+        "painted and unpainted mass faces, the solid, the mesh: {mats:?}"
+    );
     for want in ["Glass", "Concrete", "Steel"] {
         assert!(mats.iter().any(|x| x.contains(want)), "{want} in {mats:?}");
     }
@@ -232,16 +275,30 @@ fn selection_to_family_replaces_with_one_instance() {
     assert_eq!(m.op_top().unwrap(), top + 1, "one undo step");
     m.undo().unwrap();
     assert_eq!(m.components(None).unwrap(), comps);
-    assert_eq!((count(&m, "mass"), count(&m, "solid"), count(&m, "mesh")), (1, 1, 1));
+    assert_eq!(
+        (count(&m, "mass"), count(&m, "solid"), count(&m, "mesh")),
+        (1, 1, 1)
+    );
     assert!(m.family_id("Dining set").unwrap().is_none());
     same(union(&m, &items), before);
 }
 
 #[test]
 fn capture_refuses_system_elements_voids_and_mirrored_instances() {
-    let Fx { mut m, level, comps, items } = fx();
+    let Fx {
+        mut m,
+        level,
+        comps,
+        items,
+    } = fx();
     let wt = m
-        .add_wall_type("W200", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }])
+        .add_wall_type(
+            "W200",
+            &[LayerSpec {
+                material: "Brick".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let wall = m
         .add_wall(&WallSpec {
@@ -256,7 +313,10 @@ fn capture_refuses_system_elements_voids_and_mirrored_instances() {
         .unwrap();
     let mut sel = items.clone();
     sel.push(("wall", wall));
-    let e = m.family_capture("Mixed", Category::Generic, &sel).unwrap_err().to_string();
+    let e = m
+        .family_capture("Mixed", Category::Generic, &sel)
+        .unwrap_err()
+        .to_string();
     assert!(e.contains("wall") && e.contains("Group"), "{e}");
     let void = m
         .add_mass(&MassSpec {
@@ -274,32 +334,53 @@ fn capture_refuses_system_elements_voids_and_mirrored_instances() {
         .unwrap();
     let mut sel = items.clone();
     sel.push(("mass", void));
-    let e = m.family_capture("Voided", Category::Generic, &sel).unwrap_err().to_string();
+    let e = m
+        .family_capture("Voided", Category::Generic, &sel)
+        .unwrap_err()
+        .to_string();
     assert!(e.contains("void"), "{e}");
     let top = m.op_top().unwrap();
     let mirrored = comps[1];
     let mut s = m.component(mirrored).unwrap();
     s.mirror = true;
     m.update_component(mirrored, &s).unwrap();
-    let e = m.family_capture("Mirrored", Category::Generic, &items).unwrap_err().to_string();
+    let e = m
+        .family_capture("Mirrored", Category::Generic, &items)
+        .unwrap_err()
+        .to_string();
     assert!(e.contains("mirrored"), "{e}");
-    assert_eq!(m.op_top().unwrap(), top + 1, "a refused capture writes nothing");
+    assert_eq!(
+        m.op_top().unwrap(),
+        top + 1,
+        "a refused capture writes nothing"
+    );
     assert_eq!(m.components(None).unwrap(), comps);
 }
 
 #[test]
 fn explode_and_capture_again_keep_geometry_and_parameters() {
-    let Fx { mut m, comps, items, .. } = fx();
+    let Fx {
+        mut m,
+        comps,
+        items,
+        ..
+    } = fx();
     let specs: Vec<CompSpec> = comps.iter().map(|i| m.component(*i).unwrap()).collect();
     let before = union(&m, &items);
-    let (fam, inst_id) = m.family_capture("Dining set", Category::Furniture, &items).unwrap();
+    let (fam, inst_id) = m
+        .family_capture("Dining set", Category::Furniture, &items)
+        .unwrap();
     let lines = def_lines(&m, fam, "nest ");
     let mats = body_materials(&m, fam);
     let parts = m.family_explode(inst_id).unwrap();
     assert_eq!(parts.len(), 8, "4 instances and 4 mesh bodies: {parts:?}");
     assert!(m.component(inst_id).is_err(), "the instance is gone");
     same(union(&m, &parts), before);
-    let ids: Vec<i64> = parts.iter().filter(|p| p.0 == "comp").map(|p| p.1).collect();
+    let ids: Vec<i64> = parts
+        .iter()
+        .filter(|p| p.0 == "comp")
+        .map(|p| p.1)
+        .collect();
     let mut got: Vec<CompSpec> = ids.iter().map(|i| m.component(*i).unwrap()).collect();
     let key = |s: &CompSpec| (s.ctype, (s.at.0 * 1e6) as i64, (s.at.1 * 1e6) as i64);
     got.sort_by_key(key);
@@ -311,16 +392,33 @@ fn explode_and_capture_again_keep_geometry_and_parameters() {
         assert!((g.rotation - w.rotation).abs() < 1e-12);
         assert!((g.at.0 - w.at.0).abs() < 1e-12 && (g.at.1 - w.at.1).abs() < 1e-12);
     }
-    let (fam2, inst2) = m.family_capture("Dining set 2", Category::Furniture, &parts).unwrap();
+    let (fam2, inst2) = m
+        .family_capture("Dining set 2", Category::Furniture, &parts)
+        .unwrap();
     same(inst(&m, inst2), before);
-    assert_eq!(def_lines(&m, fam2, "nest "), lines, "the same nests, types and values");
-    assert_eq!(body_materials(&m, fam2), mats, "the same bodies and materials");
+    assert_eq!(
+        def_lines(&m, fam2, "nest "),
+        lines,
+        "the same nests, types and values"
+    );
+    assert_eq!(
+        body_materials(&m, fam2),
+        mats,
+        "the same bodies and materials"
+    );
 }
 
 #[test]
 fn edit_in_place_updates_all_instances_one_undo() {
-    let Fx { mut m, level, items, .. } = fx();
-    let (fam, a) = m.family_capture("Dining set", Category::Furniture, &items).unwrap();
+    let Fx {
+        mut m,
+        level,
+        items,
+        ..
+    } = fx();
+    let (fam, a) = m
+        .family_capture("Dining set", Category::Furniture, &items)
+        .unwrap();
     let ct = m.component(a).unwrap().ctype;
     let mut s = CompSpec::at(level, ct, 20.0, 5.0);
     s.rotation = 0.5;
@@ -344,15 +442,29 @@ fn edit_in_place_updates_all_instances_one_undo() {
     assert_eq!(a2, a, "the instance keeps its id");
     assert_eq!(m.op_top().unwrap(), top + 1, "finishing is one undo step");
     let wb1 = inst(&m, b);
-    assert!((wb1.2 - wb0.2 - 1.0 / 6.0).abs() < 1e-9, "the added body is in every instance");
-    assert!(wb1.0 != wb0.0 || wb1.1 != wb0.1, "the other instance follows the edit");
+    assert!(
+        (wb1.2 - wb0.2 - 1.0 / 6.0).abs() < 1e-9,
+        "the added body is in every instance"
+    );
+    assert!(
+        wb1.0 != wb0.0 || wb1.1 != wb0.1,
+        "the other instance follows the edit"
+    );
     assert_ne!(def_lines(&m, fam, "nest "), def0);
-    assert_eq!(m.components(None).unwrap(), vec![a, b], "the parts go back into the family");
+    assert_eq!(
+        m.components(None).unwrap(),
+        vec![a, b],
+        "the parts go back into the family"
+    );
     assert_eq!(count(&m, "mesh"), 0);
     same(inst(&m, a), editing);
     m.undo().unwrap();
     assert_eq!(m.op_top().unwrap(), top);
-    assert_eq!(def_lines(&m, fam, "nest "), def0, "the definition comes back");
+    assert_eq!(
+        def_lines(&m, fam, "nest "),
+        def0,
+        "the definition comes back"
+    );
     same(inst(&m, b), wb0);
     same(union(&m, &parts), editing);
     m.family_edit_cancel(&ses).unwrap();
@@ -364,7 +476,9 @@ fn edit_in_place_updates_all_instances_one_undo() {
 #[test]
 fn edit_in_place_cancel_restores_the_model() {
     let Fx { mut m, items, .. } = fx();
-    let (fam, a) = m.family_capture("Dining set", Category::Furniture, &items).unwrap();
+    let (fam, a) = m
+        .family_capture("Dining set", Category::Furniture, &items)
+        .unwrap();
     let def0 = def_lines(&m, fam, "nest ");
     let top = m.op_top().unwrap();
     let ses = m.family_edit_begin(a).unwrap();

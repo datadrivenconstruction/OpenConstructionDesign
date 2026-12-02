@@ -18,7 +18,13 @@ fn model_at(path: &str) -> (Model, Vec<i64>, i64) {
     let mut m = Model::open(path).unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
     let t = m
-        .add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }])
+        .add_wall_type(
+            "w",
+            &[LayerSpec {
+                material: "brick".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let walls: Vec<i64> = (0..4)
         .map(|i| {
@@ -36,7 +42,13 @@ fn model_at(path: &str) -> (Model, Vec<i64>, i64) {
         })
         .collect();
     let st = m
-        .add_slab_type("s", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }])
+        .add_slab_type(
+            "s",
+            &[LayerSpec {
+                material: "concrete".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let slab = m
         .add_slab(&SlabSpec {
@@ -51,9 +63,12 @@ fn model_at(path: &str) -> (Model, Vec<i64>, i64) {
 }
 
 fn version(m: &Model) -> i64 {
-    m.db
-        .query_row("SELECT value FROM meta WHERE key='schema_version'", [], |r| r.get(0))
-        .unwrap()
+    m.db.query_row(
+        "SELECT value FROM meta WHERE key='schema_version'",
+        [],
+        |r| r.get(0),
+    )
+    .unwrap()
 }
 
 #[test]
@@ -72,8 +87,10 @@ fn a_file_of_the_previous_version_opens_and_gets_the_tables() {
     {
         let (m, w, _) = model_at(ps);
         w0 = w[0];
-        m.db.execute_batch("DROP TABLE elem_depth; DROP TABLE depth_cfg").unwrap();
-        m.db.execute("UPDATE meta SET value=49 WHERE key='schema_version'", []).unwrap();
+        m.db.execute_batch("DROP TABLE elem_depth; DROP TABLE depth_cfg")
+            .unwrap();
+        m.db.execute("UPDATE meta SET value=49 WHERE key='schema_version'", [])
+            .unwrap();
     }
     let mut m = Model::open(ps).unwrap();
     assert!(table_exists(&m.db, TABLE).unwrap() && table_exists(&m.db, CFG_TABLE).unwrap());
@@ -93,24 +110,50 @@ fn depth_and_setting_survive_save_and_reopen() {
     let p = d.join("m.ddc");
     let ps = p.to_str().unwrap();
     let (w, slab);
-    let mut s = DepthSettings { project: 3, ..DepthSettings::default() };
-    s.disc[Discipline::Mep.index()] = DiscSetting { on: false, own: Some(4) };
-    s.disc[Discipline::Doc.index()] = DiscSetting { on: true, own: Some(2) };
-    s.disc[Discipline::Struct.index()] = DiscSetting { on: false, own: None };
+    let mut s = DepthSettings {
+        project: 3,
+        ..DepthSettings::default()
+    };
+    s.disc[Discipline::Mep.index()] = DiscSetting {
+        on: false,
+        own: Some(4),
+    };
+    s.disc[Discipline::Doc.index()] = DiscSetting {
+        on: true,
+        own: Some(2),
+    };
+    s.disc[Discipline::Struct.index()] = DiscSetting {
+        on: false,
+        own: None,
+    };
     {
         let (mut m, ws, sl) = model_at(ps);
         (w, slab) = (ws, sl);
-        m.set_elem_depth(&[("wall", w[0]), ("wall", w[1])], 4, None).unwrap();
+        m.set_elem_depth(&[("wall", w[0]), ("wall", w[1])], 4, None)
+            .unwrap();
         m.set_elem_depth(&[("slab", slab)], 3, None).unwrap();
-        m.set_elem_depth(&[("wall", w[2])], 2, Some(Discipline::Struct)).unwrap();
+        m.set_elem_depth(&[("wall", w[2])], 2, Some(Discipline::Struct))
+            .unwrap();
         assert!(m.set_depth_settings(&s).unwrap());
     }
     let m = Model::open(ps).unwrap();
     let want = |depth, discipline| Some(ElemDepth { depth, discipline });
-    assert_eq!(m.elem_depth("wall", w[0]).unwrap(), want(4, Discipline::Arch));
-    assert_eq!(m.elem_depth("wall", w[1]).unwrap(), want(4, Discipline::Arch));
-    assert_eq!(m.elem_depth("slab", slab).unwrap(), want(3, Discipline::Struct));
-    assert_eq!(m.elem_depth("wall", w[2]).unwrap(), want(2, Discipline::Struct));
+    assert_eq!(
+        m.elem_depth("wall", w[0]).unwrap(),
+        want(4, Discipline::Arch)
+    );
+    assert_eq!(
+        m.elem_depth("wall", w[1]).unwrap(),
+        want(4, Discipline::Arch)
+    );
+    assert_eq!(
+        m.elem_depth("slab", slab).unwrap(),
+        want(3, Discipline::Struct)
+    );
+    assert_eq!(
+        m.elem_depth("wall", w[2]).unwrap(),
+        want(2, Discipline::Struct)
+    );
     assert_eq!(m.elem_depth("wall", w[3]).unwrap(), None);
     assert_eq!(m.depth_settings().unwrap(), s);
     assert_eq!(s.of(Discipline::Arch), Some(3));
@@ -143,26 +186,41 @@ fn query_depth_at_least_returns_the_exact_set() {
         vec![("slab".to_string(), slab)]
     );
     assert_eq!(m.elems_at_depth(1, None).unwrap().len(), 4);
-    assert!(m.elems_at_depth(5, Some(Discipline::Arch)).unwrap().is_empty());
+    assert!(m
+        .elems_at_depth(5, Some(Discipline::Arch))
+        .unwrap()
+        .is_empty());
 }
 
 #[test]
 fn a_deleted_element_leaves_the_filter() {
     let (mut m, w, _) = model_at(":memory:");
-    m.set_elem_depth(&[("wall", w[0]), ("wall", w[1])], 3, None).unwrap();
-    m.db.execute("DELETE FROM wall WHERE id=?1", [w[0]]).unwrap();
-    assert_eq!(m.elems_at_depth(1, None).unwrap(), vec![("wall".to_string(), w[1])]);
+    m.set_elem_depth(&[("wall", w[0]), ("wall", w[1])], 3, None)
+        .unwrap();
+    m.db.execute("DELETE FROM wall WHERE id=?1", [w[0]])
+        .unwrap();
+    assert_eq!(
+        m.elems_at_depth(1, None).unwrap(),
+        vec![("wall".to_string(), w[1])]
+    );
 }
 
 #[test]
 fn every_write_is_one_undo_step() {
     let (mut m, w, _) = model_at(":memory:");
     m.set_elem_depth(&[("wall", w[0])], 2, None).unwrap();
-    m.set_elem_depth(&[("wall", w[0]), ("wall", w[1])], 4, None).unwrap();
+    m.set_elem_depth(&[("wall", w[0]), ("wall", w[1])], 4, None)
+        .unwrap();
     m.undo().unwrap();
-    assert_eq!(m.elem_depth("wall", w[0]).unwrap().map(|e| e.depth), Some(2));
+    assert_eq!(
+        m.elem_depth("wall", w[0]).unwrap().map(|e| e.depth),
+        Some(2)
+    );
     assert_eq!(m.elem_depth("wall", w[1]).unwrap(), None);
-    let s = DepthSettings { project: 4, ..DepthSettings::default() };
+    let s = DepthSettings {
+        project: 4,
+        ..DepthSettings::default()
+    };
     m.set_depth_settings(&s).unwrap();
     assert_eq!(m.depth_settings().unwrap().project, 4);
     m.undo().unwrap();
@@ -242,7 +300,15 @@ fn office() -> Vec<(&'static str, usize)> {
 
 #[test]
 fn estimate_grows_with_depth_and_drops_with_disciplines() {
-    let at = |d: u8| estimate(&office(), &DepthSettings { project: d, ..Default::default() });
+    let at = |d: u8| {
+        estimate(
+            &office(),
+            &DepthSettings {
+                project: d,
+                ..Default::default()
+            },
+        )
+    };
     let e: Vec<Estimate> = (1..=5).map(at).collect();
     for w in e.windows(2) {
         assert!(w[1].elements > w[0].elements, "{w:?}");
@@ -252,14 +318,20 @@ fn estimate_grows_with_depth_and_drops_with_disciplines() {
     }
     // D2 is the draft the counts describe: arch elements are the counts, nothing is added
     let d2 = &e[1];
-    assert_eq!(d2.by_disc[Discipline::Arch.index()], 240 + 96 + 120 + 100 + 4 + 1);
+    assert_eq!(
+        d2.by_disc[Discipline::Arch.index()],
+        240 + 96 + 120 + 100 + 4 + 1
+    );
     // 12 grid lines: 6 x 6 crossings on each of 4 storeys, plus 4 slabs and the grids
     assert_eq!(d2.by_disc[Discipline::Struct.index()], 4 + 12 + 6 * 6 * 4);
     assert_eq!(d2.added, 0);
     assert_eq!(d2.stages, 8);
     assert_eq!(d2.tokens, u64::from(d2.calls) * TOKENS_PER_CALL);
     // only arch at D3: fewer stages, elements and calls than all four disciplines
-    let mut only = DepthSettings { project: 3, ..Default::default() };
+    let mut only = DepthSettings {
+        project: 3,
+        ..Default::default()
+    };
     for d in [Discipline::Struct, Discipline::Mep, Discipline::Doc] {
         only.disc[d.index()].on = false;
     }

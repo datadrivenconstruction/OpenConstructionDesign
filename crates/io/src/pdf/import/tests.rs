@@ -175,7 +175,10 @@ fn roundtrip_own_export() {
         })
         .collect();
     assert_eq!(texts.len(), 2);
-    let a = texts.iter().find(|t| t.4 == crate::ru_fixtures::ru("wall_200mm")).unwrap();
+    let a = texts
+        .iter()
+        .find(|t| t.4 == crate::ru_fixtures::ru("wall_200mm"))
+        .unwrap();
     assert_eq!(a.0, crate::ru_fixtures::ru("texts_layer"));
     assert_eq!(a.5, [0, 0, 255]);
     near(a.1[0], 30.0 * WRITER_K, tol);
@@ -215,7 +218,10 @@ fn ocg_layers_and_form_xobject() {
     let f = PdfFile::parse(&one_page(content, res, "", &objs)).unwrap();
     let page = f.page(0).unwrap();
     let names: Vec<&str> = page.layers.iter().map(|s| s.as_str()).collect();
-    assert_eq!(names, [crate::ru_fixtures::ru("layer_word"), "Walls", "PDF"]);
+    assert_eq!(
+        names,
+        [crate::ru_fixtures::ru("layer_word"), "Walls", "PDF"]
+    );
     let ents = page.entities(&CurveOptions::default(), true);
     let layer_of = |i: usize| page.layers[ents[i].layer].as_str();
     assert_eq!(ents.len(), 4);

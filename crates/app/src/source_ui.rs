@@ -10,19 +10,19 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use crate::source_cf::{self, CfRow};
 use ddc_io::bridge::{self, ImportAs, Report};
 use ddc_model::source::{
     show, Conflict, JsonValue as J, Pick, Policy, ResolveStats, SourceInfo, SourceParam,
     SqlValue as Sql, MASS_CHANGE,
 };
 use ddc_model::{Error, Model};
-use crate::source_cf::{self, CfRow};
 use ddc_ui::widgets::{self, Button};
 use egui::{self, RichText};
 
 use crate::editor::{Editor, OpFn, Sel};
-use ddc_ui::numparse::{self, DecimalMark, NumError};
 use crate::shell::EditorApp;
+use ddc_ui::numparse::{self, DecimalMark, NumError};
 
 /// How many conflict rows to draw at once; the rest is shown as a counter.
 const SHOWN: usize = 500;
@@ -874,10 +874,16 @@ fn conflicts(a: &mut EditorApp, ctx: &egui::Context) {
             return;
         }
         ui.horizontal(|ui| {
-            if Button::quiet(&cat.t("src.cf.all_mine")).show(ui, &th).clicked() {
+            if Button::quiet(&cat.t("src.cf.all_mine"))
+                .show(ui, &th)
+                .clicked()
+            {
                 source_cf::pick_all(picks, list.iter().map(|c| c.id), Pick::Mine);
             }
-            if Button::quiet(&cat.t("src.cf.all_theirs")).show(ui, &th).clicked() {
+            if Button::quiet(&cat.t("src.cf.all_theirs"))
+                .show(ui, &th)
+                .clicked()
+            {
                 source_cf::pick_all(picks, list.iter().map(|c| c.id), Pick::Theirs);
             }
         });
@@ -886,14 +892,16 @@ fn conflicts(a: &mut EditorApp, ctx: &egui::Context) {
             .take(SHOWN)
             .map(|c| {
                 let kids = c.field == "kids";
-                let n = kids
-                    .then(|| model.kids_count(&c.kind, c.element))
-                    .flatten();
+                let n = kids.then(|| model.kids_count(&c.kind, c.element)).flatten();
                 let f = c.field.as_str();
                 CfRow {
                     id: c.id,
                     element: format!("{} {}", cat.t(&format!("src.kind.{}", c.kind)), c.element),
-                    tip: format!("{}\n{}", c.guid, cat.t(&format!("src.case.{}", c.case.key()))),
+                    tip: format!(
+                        "{}\n{}",
+                        c.guid,
+                        cat.t(&format!("src.case.{}", c.case.key()))
+                    ),
                     field: if f == "*" {
                         cat.t(&format!("src.case.{}", c.case.key()))
                     } else {
@@ -902,7 +910,11 @@ fn conflicts(a: &mut EditorApp, ctx: &egui::Context) {
                     base: value_text(cat, f, Side::Base, &c.base, n),
                     mine: value_text(cat, f, Side::Mine, &c.mine, n),
                     theirs: value_text(cat, f, Side::Theirs, &c.theirs, n),
-                    theirs_tip: if kids { cat.t("src.kids.take_tip") } else { String::new() },
+                    theirs_tip: if kids {
+                        cat.t("src.kids.take_tip")
+                    } else {
+                        String::new()
+                    },
                 }
             })
             .collect();
@@ -911,7 +923,10 @@ fn conflicts(a: &mut EditorApp, ctx: &egui::Context) {
         let table_h = ui.available_height() - footer_h;
         source_cf::conflict_table(ui, &th, cat, &rows, picks, table_h);
         if list.len() > SHOWN {
-            kit::elided_weak(ui, &cat.tf("src.cf.more", &[("n", &(list.len() - SHOWN).to_string())]));
+            kit::elided_weak(
+                ui,
+                &cat.tf("src.cf.more", &[("n", &(list.len() - SHOWN).to_string())]),
+            );
         }
         let why = source_cf::apply_blocked(picks).map(|k| cat.t(k));
         kit::dialog_footer(ui, |ui| {
@@ -921,7 +936,10 @@ fn conflicts(a: &mut EditorApp, ctx: &egui::Context) {
             }
             let chosen = cat.tf(
                 "src.cf.chosen",
-                &[("n", &picks.len().to_string()), ("m", &list.len().to_string())],
+                &[
+                    ("n", &picks.len().to_string()),
+                    ("m", &list.len().to_string()),
+                ],
             );
             kit::elided_weak(ui, &chosen);
         });
@@ -987,7 +1005,10 @@ mod tests {
         let pv = |t: &str, like: Option<&J>| parse_value(t, like, DecimalMark::Point).unwrap();
         assert_eq!(pv("3.5", Some(&J::from(3.0))), Sql::Real(3.5));
         assert_eq!(pv("4", Some(&J::from(2))), Sql::Integer(4));
-        assert_eq!(pv("EI 90", Some(&J::from("EI 60"))), Sql::Text("EI 90".into()));
+        assert_eq!(
+            pv("EI 90", Some(&J::from("EI 60"))),
+            Sql::Text("EI 90".into())
+        );
         assert_eq!(pv("12", Some(&J::from("A"))), Sql::Text("12".into()));
         assert_eq!(pv("  ", None), Sql::Null);
         assert_eq!(pv("x", None), Sql::Text("x".into()));
@@ -999,7 +1020,10 @@ mod tests {
         let int = J::from(7);
         let real = J::from(0.5);
         assert_eq!(parse_value("1,5", Some(&real), RU), Ok(Sql::Real(1.5)));
-        assert_eq!(parse_value("1 200,5", Some(&real), RU), Ok(Sql::Real(1200.5)));
+        assert_eq!(
+            parse_value("1 200,5", Some(&real), RU),
+            Ok(Sql::Real(1200.5))
+        );
         assert_eq!(parse_value("1,5", Some(&int), RU), Ok(Sql::Real(1.5)));
         assert_eq!(parse_value("1 200", Some(&int), RU), Ok(Sql::Integer(1200)));
         assert_eq!(parse_value("1,250", Some(&int), EN), Ok(Sql::Integer(1250)));
@@ -1009,12 +1033,21 @@ mod tests {
             parse_value("9007199254740993", Some(&int), EN),
             Ok(Sql::Integer(9_007_199_254_740_993))
         );
-        assert_eq!(parse_value("1,5", Some(&real), EN), Err(BadValue::Comma("1,5".into())));
-        assert_eq!(parse_value("1,5", None, EN), Err(BadValue::Comma("1,5".into())));
+        assert_eq!(
+            parse_value("1,5", Some(&real), EN),
+            Err(BadValue::Comma("1,5".into()))
+        );
+        assert_eq!(
+            parse_value("1,5", None, EN),
+            Err(BadValue::Comma("1,5".into()))
+        );
         for bad in ["abc", "inf", "NaN", "12x", "1e400"] {
             for mark in [EN, RU] {
                 assert!(
-                    matches!(parse_value(bad, Some(&real), mark), Err(BadValue::Number(_))),
+                    matches!(
+                        parse_value(bad, Some(&real), mark),
+                        Err(BadValue::Number(_))
+                    ),
                     "{bad} {mark:?}"
                 );
                 assert!(parse_value(bad, Some(&int), mark).is_err(), "{bad}");
@@ -1023,7 +1056,10 @@ mod tests {
         // a text parameter keeps exactly what was typed, in every locale
         let text = J::from("A");
         for mark in [EN, RU] {
-            assert_eq!(parse_value("1,5", Some(&text), mark), Ok(Sql::Text("1,5".into())));
+            assert_eq!(
+                parse_value("1,5", Some(&text), mark),
+                Ok(Sql::Text("1,5".into()))
+            );
         }
     }
 
@@ -1032,7 +1068,10 @@ mod tests {
         use ddc_ui::i18n::{Catalog, Lang};
         for lang in [Lang::En, Lang::Ru] {
             let cat = Catalog::new(lang);
-            for b in [BadValue::Number("abc".into()), BadValue::Comma("1,5".into())] {
+            for b in [
+                BadValue::Number("abc".into()),
+                BadValue::Comma("1,5".into()),
+            ] {
                 let m = b.message(&cat);
                 assert!(!m.starts_with("source_input."), "missing key: {m}");
                 assert!(m.contains(match &b {

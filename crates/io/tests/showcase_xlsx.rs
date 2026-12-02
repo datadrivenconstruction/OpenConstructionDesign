@@ -36,13 +36,19 @@ fn noise(r: &Report) -> String {
             .iter()
             .take(5)
             .map(|c| {
-                format!("{}!{}:{} {:?} '{}'->'{}'", c.sheet, c.row, c.column, c.id, c.old, c.new)
+                format!(
+                    "{}!{}:{} {:?} '{}'->'{}'",
+                    c.sheet, c.row, c.column, c.id, c.old, c.new
+                )
             })
             .collect();
         s += &format!(" {} changes {c:?}", r.changes.len());
     }
     if !r.rejected.is_empty() {
-        s += &format!(" rejected {:?}", r.rejected.iter().take(5).collect::<Vec<_>>());
+        s += &format!(
+            " rejected {:?}",
+            r.rejected.iter().take(5).collect::<Vec<_>>()
+        );
     }
     if !r.edits.is_empty() {
         s += &format!(" {} edits", r.edits.len());
@@ -71,7 +77,11 @@ fn untouched(m: &mut Model, name: &str, u: Units) -> Result<(), String> {
         if !n.is_empty() {
             return Err(format!("{u:?} apply of an untouched book:{n}"));
         }
-        same(&dump(m, Keep::All), &before, &format!("{u:?} untouched book applied"))
+        same(
+            &dump(m, Keep::All),
+            &before,
+            &format!("{u:?} untouched book applied"),
+        )
     })();
     remove_db(&p);
     r
@@ -106,7 +116,14 @@ const fn case(
     delta: f64,
     length: bool,
 ) -> Case {
-    Case { sheet, header, id, value, delta, length }
+    Case {
+        sheet,
+        header,
+        id,
+        value,
+        delta,
+        length,
+    }
 }
 
 const CASES: &[Case] = &[
@@ -205,7 +222,10 @@ fn one_edit(m: &mut Model, name: &str, c: &Case, u: Units) -> Result<(), String>
     };
     let ctx = format!("{} {} {u:?}", c.sheet, c.header);
     let src = temp_file(&format!("{name}_{}_{u:?}.xlsx", c.sheet.replace(' ', "_")));
-    let dst = temp_file(&format!("{name}_{}_{u:?}_edit.xlsx", c.sheet.replace(' ', "_")));
+    let dst = temp_file(&format!(
+        "{name}_{}_{u:?}_edit.xlsx",
+        c.sheet.replace(' ', "_")
+    ));
     let r = (|| {
         let v0 = value(m, c, id);
         export(m, &src, u)?;
@@ -222,8 +242,12 @@ fn one_edit(m: &mut Model, name: &str, c: &Case, u: Units) -> Result<(), String>
         xlsx::patch_cell(&src, &dst, c.sheet, id, c.header, shown(c, v1, u))?;
         let pre = xlsx::import_xlsx_with(m, &dst, opts(false))?;
         // a layer row is keyed by type and position; type_row maps it back to the type
-        let row_of = |x: &xlsx::Change| x.id.map(|k| xlsx::type_row(&x.sheet, k).map_or(k, |t| t.1));
-        let hit = pre.changes.iter().all(|x| x.sheet == c.sheet && row_of(x) == Some(id));
+        let row_of =
+            |x: &xlsx::Change| x.id.map(|k| xlsx::type_row(&x.sheet, k).map_or(k, |t| t.1));
+        let hit = pre
+            .changes
+            .iter()
+            .all(|x| x.sheet == c.sheet && row_of(x) == Some(id));
         if pre.changes.len() != 1 || !hit || !pre.rejected.is_empty() {
             return Err(format!("{ctx}: preview of one edit:{}", noise(&pre)));
         }
@@ -276,7 +300,10 @@ fn one_edit_per_sheet_kind_round_trips() {
 
 #[test]
 fn every_sheet_kind_is_edited_somewhere() {
-    let projects: Vec<Model> = showcase::PROJECTS.iter().map(|p| showcase::build(p.name)).collect();
+    let projects: Vec<Model> = showcase::PROJECTS
+        .iter()
+        .map(|p| showcase::build(p.name))
+        .collect();
     for c in CASES {
         assert!(
             projects.iter().any(|m| first_id(m, c.id).is_some()),

@@ -205,7 +205,9 @@ impl Core {
             self.mcp_items.insert(*id, ITEM_REJECTED);
         }
         self.plan.items.retain(|i| !gone.contains(&i.id));
-        self.plan.slot_owner.retain(|_, owner| !gone.contains(owner));
+        self.plan
+            .slot_owner
+            .retain(|_, owner| !gone.contains(owner));
         let entry = self.entry(&actor, "reject", None, None, "timeout");
         self.send(FromWorker::Audit(entry));
         self.refresh();

@@ -122,13 +122,23 @@ pub struct TexLayer {
 impl TexLayer {
     /// A material look: built-in texture `key` tinted to `rgb` (sRGB), with its tile size,
     /// roughness and metallic.
-    pub fn look(key: &str, rgb: [u8; 3], scale_m: f32, roughness: f32, metallic: f32) -> Option<TexLayer> {
+    pub fn look(
+        key: &str,
+        rgb: [u8; 3],
+        scale_m: f32,
+        roughness: f32,
+        metallic: f32,
+    ) -> Option<TexLayer> {
         Some(TexLayer {
             rgba: tinted(key, rgb)?,
             scale_m: clamp_scale(scale_m),
             rotation_deg: 0.0,
             roughness: roughness.clamp(0.0, 1.0),
-            metallic: if metallic.is_finite() { metallic.clamp(0.0, 1.0) } else { 0.0 },
+            metallic: if metallic.is_finite() {
+                metallic.clamp(0.0, 1.0)
+            } else {
+                0.0
+            },
         })
     }
 
@@ -145,7 +155,11 @@ impl TexLayer {
         Some(TexLayer {
             rgba: data,
             scale_m: clamp_scale(scale_m),
-            rotation_deg: if rotation_deg.is_finite() { rotation_deg } else { 0.0 },
+            rotation_deg: if rotation_deg.is_finite() {
+                rotation_deg
+            } else {
+                0.0
+            },
             roughness: roughness.clamp(0.0, 1.0),
             metallic: 0.0,
         })
@@ -157,7 +171,11 @@ impl TexLayer {
         Some(TexLayer {
             rgba: generate(key)?,
             scale_m: clamp_scale(scale_m.unwrap_or(tile)),
-            rotation_deg: if rotation_deg.is_finite() { rotation_deg } else { 0.0 },
+            rotation_deg: if rotation_deg.is_finite() {
+                rotation_deg
+            } else {
+                0.0
+            },
             roughness: rough,
             metallic: 0.0,
         })
@@ -178,7 +196,12 @@ impl TextureSet {
         let mut out = [[0.0; 4]; MAX_LAYERS];
         for (o, l) in out.iter_mut().zip(&self.layers) {
             let (s, c) = l.rotation_deg.to_radians().sin_cos();
-            *o = [1.0 / clamp_scale(l.scale_m), c, s, pack_surface(l.roughness, l.metallic)];
+            *o = [
+                1.0 / clamp_scale(l.scale_m),
+                c,
+                s,
+                pack_surface(l.roughness, l.metallic),
+            ];
         }
         out
     }
@@ -186,8 +209,16 @@ impl TextureSet {
 
 /// Roughness and metallic in one float: roughness + 2 * round(metallic * 8).
 pub fn pack_surface(roughness: f32, metallic: f32) -> f32 {
-    let r = if roughness.is_finite() { roughness.clamp(0.0, 1.0) } else { 0.7 };
-    let m = if metallic.is_finite() { (metallic.clamp(0.0, 1.0) * 8.0).round() } else { 0.0 };
+    let r = if roughness.is_finite() {
+        roughness.clamp(0.0, 1.0)
+    } else {
+        0.7
+    };
+    let m = if metallic.is_finite() {
+        (metallic.clamp(0.0, 1.0) * 8.0).round()
+    } else {
+        0.0
+    };
     r + 2.0 * m
 }
 
@@ -209,7 +240,9 @@ pub fn tinted(key: &str, rgb: [u8; 3]) -> Option<Vec<u8>> {
             mean[c] += t[p[c] as usize];
         }
     }
-    let gain: Vec<f32> = (0..3).map(|c| t[rgb[c] as usize] / (mean[c] / n).max(1e-4)).collect();
+    let gain: Vec<f32> = (0..3)
+        .map(|c| t[rgb[c] as usize] / (mean[c] / n).max(1e-4))
+        .collect();
     for p in img.chunks_exact_mut(4) {
         for c in 0..3 {
             p[c] = lin_to_srgb(t[p[c] as usize] * gain[c]);
@@ -474,7 +507,10 @@ fn tile(u: f32, v: f32) -> [f32; 3] {
     let n = 4.0;
     let (gx, gy) = (u * n, v * n);
     let (fx, fy) = (gx - gx.floor(), gy - gy.floor());
-    let (ix, iy) = ((gx.floor() as i32).rem_euclid(4), (gy.floor() as i32).rem_euclid(4));
+    let (ix, iy) = (
+        (gx.floor() as i32).rem_euclid(4),
+        (gy.floor() as i32).rem_euclid(4),
+    );
     if fx.min(1.0 - fx).min(fy.min(1.0 - fy)) < 0.018 {
         let k = 0.6 + 0.08 * noise(u, v, 64, 64, 41);
         return [k, k, k * 0.98];
@@ -616,7 +652,11 @@ fn insulation(u: f32, v: f32) -> [f32; 3] {
     let a = noise(u, v, 24, 128, 141);
     let b = noise(u, v, 128, 24, 142);
     let c = noise(u, v, 96, 96, 143);
-    let k = 0.62 + 0.20 * (a - 0.5) + 0.20 * (b - 0.5) + 0.12 * (c - 0.5) + 0.1 * (fbm(u, v, 3, 3, 144) - 0.5);
+    let k = 0.62
+        + 0.20 * (a - 0.5)
+        + 0.20 * (b - 0.5)
+        + 0.12 * (c - 0.5)
+        + 0.1 * (fbm(u, v, 3, 3, 144) - 0.5);
     [k * 1.02, k, k * 0.9]
 }
 
@@ -754,7 +794,10 @@ mod tests {
         assert!((wall[0] - floor[0]).abs() < 1e-6);
         // neighbouring elements on one plane agree exactly
         let n = [0.0, 1.0, 0.0];
-        assert_eq!(box_uv([3.3, 0.0, 1.2], n, 0.4, 30.0), box_uv([3.3, 0.0, 1.2], n, 0.4, 30.0));
+        assert_eq!(
+            box_uv([3.3, 0.0, 1.2], n, 0.4, 30.0),
+            box_uv([3.3, 0.0, 1.2], n, 0.4, 30.0)
+        );
     }
 
     #[test]
@@ -784,17 +827,29 @@ mod tests {
         assert_eq!(t & 0xFFFF, 3);
         assert_eq!(layer_of(3), None);
         // glass, colour, flag and section-fill tags stay as they are
-        assert_eq!(with_layer(crate::scene::TAG_GLASS, 1), crate::scene::TAG_GLASS);
+        assert_eq!(
+            with_layer(crate::scene::TAG_GLASS, 1),
+            crate::scene::TAG_GLASS
+        );
         let rgb = crate::scene::tag_rgb([10, 20, 30], false);
         assert_eq!(with_layer(rgb, 1), rgb);
-        assert_eq!(with_layer(crate::scene::TAG_EDGE, 1), crate::scene::TAG_EDGE);
-        assert_eq!(with_layer(0x1000_0000 | 0x0033_4455, 1), 0x1000_0000 | 0x0033_4455);
+        assert_eq!(
+            with_layer(crate::scene::TAG_EDGE, 1),
+            crate::scene::TAG_EDGE
+        );
+        assert_eq!(
+            with_layer(0x1000_0000 | 0x0033_4455, 1),
+            0x1000_0000 | 0x0033_4455
+        );
         // a category in bits 24-27 does not hide the layer
         let c = crate::renderer::with_cat(with_layer(0, 7), 3);
         assert_eq!(layer_of(c), Some(7));
         // the table is the limit
         assert_eq!(with_layer(0, MAX_LAYERS as u8), 0);
-        assert_eq!(layer_of(with_layer(0, (MAX_LAYERS - 1) as u8)), Some((MAX_LAYERS - 1) as u8));
+        assert_eq!(
+            layer_of(with_layer(0, (MAX_LAYERS - 1) as u8)),
+            Some((MAX_LAYERS - 1) as u8)
+        );
     }
 
     #[test]
@@ -818,7 +873,10 @@ mod tests {
                 inner += (at(n / 2, y) - at(n / 2 - 1, y)).abs() as i64;
                 seam += (at(0, y) - at(n - 1, y)).abs() as i64;
             }
-            assert!(seam <= inner * 5 + 2000, "{key}: seam {seam} vs inner {inner}");
+            assert!(
+                seam <= inner * 5 + 2000,
+                "{key}: seam {seam} vs inner {inner}"
+            );
         }
         assert!(generate("nope").is_none());
         assert!(builtin_info("brick").is_some());
@@ -827,7 +885,10 @@ mod tests {
     #[test]
     fn built_ins_differ_from_each_other() {
         // every class must look like itself: no two textures share a pattern
-        let imgs: Vec<(&str, Vec<u8>)> = BUILTIN.iter().map(|b| (b.0, generate(b.0).unwrap())).collect();
+        let imgs: Vec<(&str, Vec<u8>)> = BUILTIN
+            .iter()
+            .map(|b| (b.0, generate(b.0).unwrap()))
+            .collect();
         for (i, (ka, a)) in imgs.iter().enumerate() {
             for (kb, b) in &imgs[i + 1..] {
                 let d: u64 = a.iter().zip(b).map(|(x, y)| x.abs_diff(*y) as u64).sum();
@@ -835,7 +896,18 @@ mod tests {
                 assert!(per > 6.0, "{ka} vs {kb}: mean difference {per}");
             }
         }
-        for k in ["stone", "gravel", "soil", "asphalt", "plaster", "roof_tile", "insulation", "water", "steel_plate", "rubber"] {
+        for k in [
+            "stone",
+            "gravel",
+            "soil",
+            "asphalt",
+            "plaster",
+            "roof_tile",
+            "insulation",
+            "water",
+            "steel_plate",
+            "rubber",
+        ] {
             assert!(builtin_info(k).is_some(), "{k}");
         }
     }
@@ -855,7 +927,9 @@ mod tests {
         assert_eq!(ch[1].len(), 4 * 4 * 4);
         assert_eq!(ch[3].len(), 4);
         // a flat image stays flat through the sRGB round trip
-        assert!(ch.iter().all(|l| l.chunks(4).all(|p| p[..3] == [200, 200, 200] && p[3] == 200)));
+        assert!(ch.iter().all(|l| l
+            .chunks(4)
+            .all(|p| p[..3] == [200, 200, 200] && p[3] == 200)));
     }
 
     #[test]
@@ -911,7 +985,10 @@ mod tests {
         for r in [0.0f32, 0.05, 0.5, 0.95, 1.0] {
             for m in [0.0f32, 0.125, 0.5, 1.0] {
                 let (r2, m2) = unpack_surface(pack_surface(r, m));
-                assert!((r2 - r).abs() < 1e-5 && (m2 - m).abs() < 1e-5, "{r} {m} -> {r2} {m2}");
+                assert!(
+                    (r2 - r).abs() < 1e-5 && (m2 - m).abs() < 1e-5,
+                    "{r} {m} -> {r2} {m2}"
+                );
             }
         }
         // a dielectric keeps the old table value: roughness alone
@@ -932,14 +1009,24 @@ mod tests {
             let n = (img.len() / 4) as f32;
             s.map(|v| lin_to_srgb(v / n))
         };
-        for (key, rgb) in [("concrete", [0x3E, 0x40, 0x44]), ("brick", [0xA8, 0x5C, 0x46]), ("metal", [0x8A, 0x90, 0x97])] {
+        for (key, rgb) in [
+            ("concrete", [0x3E, 0x40, 0x44]),
+            ("brick", [0xA8, 0x5C, 0x46]),
+            ("metal", [0x8A, 0x90, 0x97]),
+        ] {
             let img = tinted(key, rgb).unwrap();
             let m = mean(&img);
             for c in 0..3 {
-                assert!((m[c] as i32 - rgb[c] as i32).abs() <= 6, "{key}: {m:?} vs {rgb:?}");
+                assert!(
+                    (m[c] as i32 - rgb[c] as i32).abs() <= 6,
+                    "{key}: {m:?} vs {rgb:?}"
+                );
             }
             let first = &img[..3];
-            assert!(img.chunks_exact(4).any(|p| &p[..3] != first), "{key} keeps a pattern");
+            assert!(
+                img.chunks_exact(4).any(|p| &p[..3] != first),
+                "{key} keeps a pattern"
+            );
         }
         assert!(tinted("nope", [1, 2, 3]).is_none());
         let l = TexLayer::look("wood", [0xB0, 0x7A, 0x45], 0.8, 0.6, 1.0).unwrap();

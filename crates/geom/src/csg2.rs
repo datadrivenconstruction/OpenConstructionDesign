@@ -61,7 +61,11 @@ pub enum MeshBoolError {
     SelfIntersecting { which: char },
     /// A triangle could not be split for another reason: `why` is "outside" (a point off the
     /// triangle) or "coincident" (two different points at one place).
-    Split { which: char, tri: usize, why: &'static str },
+    Split {
+        which: char,
+        tri: usize,
+        why: &'static str,
+    },
     /// The assembled result is not closed (reported, never returned as a solid).
     OpenResult,
 }
@@ -80,7 +84,10 @@ impl std::fmt::Display for MeshBoolError {
                 write!(f, "operand {which} intersects itself")
             }
             MeshBoolError::Split { which, tri, why } => {
-                write!(f, "operand {which}: triangle #{tri} could not be split ({why})")
+                write!(
+                    f,
+                    "operand {which}: triangle #{tri} could not be split ({why})"
+                )
             }
             MeshBoolError::OpenResult => f.write_str("result is not closed"),
         }
@@ -487,11 +494,23 @@ impl Ctx {
         if self.pts[t].is_empty() && self.segs[t].is_empty() {
             return Ok((vec![g], vec![]));
         }
-        let (which, tri) = if t < self.na { ('a', t) } else { ('b', t - self.na) };
+        let (which, tri) = if t < self.na {
+            ('a', t)
+        } else {
+            ('b', t - self.na)
+        };
         let bad = |e: SplitError| match e {
             SplitError::Crossing => MeshBoolError::SelfIntersecting { which },
-            SplitError::Outside => MeshBoolError::Split { which, tri, why: "outside" },
-            SplitError::Coincident => MeshBoolError::Split { which, tri, why: "coincident" },
+            SplitError::Outside => MeshBoolError::Split {
+                which,
+                tri,
+                why: "outside",
+            },
+            SplitError::Coincident => MeshBoolError::Split {
+                which,
+                tri,
+                why: "coincident",
+            },
         };
         let c = if self.ccw[t] { g } else { [g[0], g[2], g[1]] };
         let mut tr = Tri2::new(&self.st, self.axis[t], c);
@@ -964,7 +983,10 @@ fn flip_caps(m: &mut Mesh, tol: f64) {
         }
         if drop.iter().any(|x| *x) {
             let keep = |i: &usize| !drop[*i];
-            m.triangles = (0..drop.len()).filter(keep).map(|i| m.triangles[i]).collect();
+            m.triangles = (0..drop.len())
+                .filter(keep)
+                .map(|i| m.triangles[i])
+                .collect();
             m.face_of = (0..drop.len()).filter(keep).map(|i| m.face_of[i]).collect();
         }
         if flips == 0 && !collapsed {

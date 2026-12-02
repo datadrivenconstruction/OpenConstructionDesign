@@ -134,7 +134,9 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, f: SaveFail) {
     }
     match pick {
         None => a.project_ui.notice = Some(Notice::SaveFailed(f)),
-        Some(act) => redo(a, act, f.again, |a: &mut EditorApp| super::pick_save_path(a)),
+        Some(act) => redo(a, act, f.again, |a: &mut EditorApp| {
+            super::pick_save_path(a)
+        }),
     }
 }
 
@@ -190,7 +192,9 @@ mod tests {
     }
 
     fn edit(a: &mut EditorApp) {
-        let op = OpFn(Arc::new(|m: &mut Model| m.add_level("rl5", 3.0).map(|_| ())));
+        let op = OpFn(Arc::new(|m: &mut Model| {
+            m.add_level("rl5", 3.0).map(|_| ())
+        }));
         a.ed.run_op(op).unwrap();
     }
 
@@ -219,7 +223,11 @@ mod tests {
     }
 
     fn has_level(a: &EditorApp) -> bool {
-        a.ed.model.level_list().unwrap().iter().any(|l| l.1 == "rl5")
+        a.ed.model
+            .level_list()
+            .unwrap()
+            .iter()
+            .any(|l| l.1 == "rl5")
     }
 
     #[test]
@@ -227,10 +235,15 @@ mod tests {
         for lang in [Lang::En, Lang::Ru] {
             let c = Catalog::new(lang);
             let raw = "raw (os error 99999)";
-            let bodies: Vec<String> =
-                KINDS.iter().map(|k| save_fail_view(&c, *k, raw).body).collect();
+            let bodies: Vec<String> = KINDS
+                .iter()
+                .map(|k| save_fail_view(&c, *k, raw).body)
+                .collect();
             for (i, b) in bodies.iter().enumerate() {
-                assert!(!b.contains("save_fail.") && !b.contains("os error"), "{lang:?}: {b}");
+                assert!(
+                    !b.contains("save_fail.") && !b.contains("os error"),
+                    "{lang:?}: {b}"
+                );
                 assert!(bodies.iter().skip(i + 1).all(|o| o != b), "{lang:?}: {b}");
             }
             for k in [
@@ -247,7 +260,10 @@ mod tests {
         }
         let (en, ru) = (Catalog::new(Lang::En), Catalog::new(Lang::Ru));
         for k in KINDS {
-            assert_ne!(save_fail_view(&en, k, "x").body, save_fail_view(&ru, k, "x").body);
+            assert_ne!(
+                save_fail_view(&en, k, "x").body,
+                save_fail_view(&ru, k, "x").body
+            );
         }
     }
 
@@ -256,7 +272,13 @@ mod tests {
         let c = Catalog::new(Lang::En);
         assert!(!save_fail_view(&c, IoKind::Full, "").retry);
         assert!(!save_fail_view(&c, IoKind::TooLong, "").retry);
-        for k in [IoKind::Locked, IoKind::Offline, IoKind::Missing, IoKind::Denied, IoKind::Other] {
+        for k in [
+            IoKind::Locked,
+            IoKind::Offline,
+            IoKind::Missing,
+            IoKind::Denied,
+            IoKind::Other,
+        ] {
             assert!(save_fail_view(&c, k, "").retry, "{k:?}");
         }
     }
@@ -264,7 +286,10 @@ mod tests {
     #[test]
     fn autosave_reason_uses_the_same_words() {
         let c = Catalog::new(Lang::En);
-        assert_eq!(cause_text(&c, "database or disk is full"), Some(c.t("save_fail.cause.full")));
+        assert_eq!(
+            cause_text(&c, "database or disk is full"),
+            Some(c.t("save_fail.cause.full"))
+        );
         assert_eq!(cause_text(&c, "odd"), None);
     }
 
@@ -302,7 +327,9 @@ mod tests {
         a.project_ui.notice = None;
         let other = d.join("other.ddc");
         let pick = other.clone();
-        redo(&mut a, FailAct::SaveAs, again, move |_: &mut EditorApp| Some(pick));
+        redo(&mut a, FailAct::SaveAs, again, move |_: &mut EditorApp| {
+            Some(pick)
+        });
         settle(&mut a);
         assert!(other.exists() && !bad.exists());
         assert_eq!(a.ed.project.path(), Some(other.as_path()));
@@ -317,7 +344,9 @@ mod tests {
         save(&mut a, &d.join("gone").join("x.ddc"));
         let (_, again) = failure(&a).unwrap();
         a.project_ui.notice = None;
-        redo(&mut a, FailAct::Close, again, |_: &mut EditorApp| panic!("no file dialog"));
+        redo(&mut a, FailAct::Close, again, |_: &mut EditorApp| {
+            panic!("no file dialog")
+        });
         assert!(!a.project_ui.busy() && a.ed.is_dirty() && has_level(&a));
         let _ = std::fs::remove_dir_all(d);
     }
@@ -339,7 +368,11 @@ mod tests {
         save(&mut a, &to);
         let (kind, _) = failure(&a).expect("the failure is shown");
         assert_eq!(kind, IoKind::Denied);
-        assert_eq!(std::fs::read(&to).unwrap(), before, "the old file is untouched");
+        assert_eq!(
+            std::fs::read(&to).unwrap(),
+            before,
+            "the old file is untouched"
+        );
         assert!(a.ed.is_dirty() && has_level(&a));
         let left: Vec<_> = std::fs::read_dir(&d)
             .unwrap()
@@ -381,7 +414,13 @@ mod tests {
         assert!(failure(&a).is_some(), "the failure is shown");
         assert!(!a.project_ui.close_now, "the window does not close");
         assert_eq!(a.project_ui.after_save, None);
-        assert_eq!(unsaved(&a), Unsaved { model: true, ..Default::default() });
+        assert_eq!(
+            unsaved(&a),
+            Unsaved {
+                model: true,
+                ..Default::default()
+            }
+        );
         // the next close asks about the unsaved work again
         assert!(close_held(&mut a));
         assert_eq!(a.project_ui.prompt, Some(Pending::Close));

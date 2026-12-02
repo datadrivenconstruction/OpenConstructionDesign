@@ -8,9 +8,9 @@
 use crate::camera::OrbitCamera;
 #[cfg(feature = "gpu")]
 use crate::graphics::{AoMode, FrameFx, Health, Limits};
-use crate::scene::{Aabb, NO_SELECTION};
 #[cfg(feature = "gpu")]
 use crate::scene::Scene;
+use crate::scene::{Aabb, NO_SELECTION};
 #[cfg(feature = "gpu")]
 use crate::vpack::GpuVertex;
 use bytemuck::{Pod, Zeroable};
@@ -88,7 +88,12 @@ pub const REALISTIC_EXPOSURE: f32 = 0.72;
 /// `FrameUniforms::look` of a frame: outline width in pixels grows with the frame height (a 4K
 /// frame keeps the line weight of a 1080p one); fold edges only when the level pays for them.
 pub fn edge_look(height: u32, folds: bool) -> [f32; 4] {
-    [(height as f32 / 1080.0).clamp(1.0, 3.0).round(), f32::from(u8::from(folds)), 0.0, 0.0]
+    [
+        (height as f32 / 1080.0).clamp(1.0, 3.0).round(),
+        f32::from(u8::from(folds)),
+        0.0,
+        0.0,
+    ]
 }
 
 /// Light-space sideways extent (x, y of the light view) of the part of the camera frustum that
@@ -165,7 +170,10 @@ pub fn with_cat(tag: u32, cat: u8) -> u32 {
 /// Seconds since the first call, wrapped to keep the sine's argument small.
 fn wind_time() -> f32 {
     static T0: std::sync::OnceLock<web_time::Instant> = std::sync::OnceLock::new();
-    (T0.get_or_init(web_time::Instant::now).elapsed().as_secs_f32()) % 600.0
+    (T0.get_or_init(web_time::Instant::now)
+        .elapsed()
+        .as_secs_f32())
+        % 600.0
 }
 
 impl FrameUniforms {
@@ -204,7 +212,11 @@ impl FrameUniforms {
         if dx == 0.0 && dy == 0.0 {
             return self;
         }
-        let t = Mat4::from_translation(Vec3::new(2.0 * dx / size.0.max(1) as f32, 2.0 * dy / size.1.max(1) as f32, 0.0));
+        let t = Mat4::from_translation(Vec3::new(
+            2.0 * dx / size.0.max(1) as f32,
+            2.0 * dy / size.1.max(1) as f32,
+            0.0,
+        ));
         let vp = t * Mat4::from_cols_array_2d(&self.view_proj);
         self.view_proj = vp.to_cols_array_2d();
         self.inv_view_proj = vp.inverse().to_cols_array_2d();
@@ -217,10 +229,23 @@ impl FrameUniforms {
         let t = srgb_linear(top);
         let b = srgb_linear(bottom);
         let mixc = |d: [f32; 4], c: [f32; 4]| {
-            [d[0] + (c[0] - d[0]) * 0.15, d[1] + (c[1] - d[1]) * 0.15, d[2] + (c[2] - d[2]) * 0.15, d[3]]
+            [
+                d[0] + (c[0] - d[0]) * 0.15,
+                d[1] + (c[1] - d[1]) * 0.15,
+                d[2] + (c[2] - d[2]) * 0.15,
+                d[3],
+            ]
         };
         self.sky[0] = mixc(SKY_DEFAULT[0], t);
-        self.sky[1] = mixc(SKY_DEFAULT[1], [(t[0] + b[0]) * 0.5, (t[1] + b[1]) * 0.5, (t[2] + b[2]) * 0.5, 1.0]);
+        self.sky[1] = mixc(
+            SKY_DEFAULT[1],
+            [
+                (t[0] + b[0]) * 0.5,
+                (t[1] + b[1]) * 0.5,
+                (t[2] + b[2]) * 0.5,
+                1.0,
+            ],
+        );
         self.sky[2] = mixc(SKY_DEFAULT[2], b);
         self
     }
@@ -581,8 +606,9 @@ impl MainSet {
         let ps = Self::descs(layout, module, samples);
         let built = build_parallel(device, &ps)
             .unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
-        let [mesh, glass, lines, ground, xray]: [wgpu::RenderPipeline; 5] =
-            built.try_into().unwrap_or_else(|_| unreachable!("five descriptors"));
+        let [mesh, glass, lines, ground, xray]: [wgpu::RenderPipeline; 5] = built
+            .try_into()
+            .unwrap_or_else(|_| unreachable!("five descriptors"));
         Self {
             samples,
             mesh,
@@ -643,7 +669,14 @@ impl MainSet {
                 (false, less_eq),
                 none,
             ),
-            mp(("vs", Some("fs_xray")), true, tri, blend, (false, less_eq), none),
+            mp(
+                ("vs", Some("fs_xray")),
+                true,
+                tri,
+                blend,
+                (false, less_eq),
+                none,
+            ),
         ]
     }
 }
@@ -876,7 +909,9 @@ impl Renderer {
         let sel = crate::selset::SelGpu::new(device);
         let anim = crate::reveal::AnimGpu::new(device);
         let leaves = crate::leaves::LeafGpu::new(device);
-        let bind_group = frame_group(device, &frame_bgl, &uniforms, &sel.view, &anim.view, &leaves);
+        let bind_group = frame_group(
+            device, &frame_bgl, &uniforms, &sel.view, &anim.view, &leaves,
+        );
         let pl = |groups: &[&wgpu::BindGroupLayout]| {
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: None,
@@ -960,7 +995,10 @@ impl Renderer {
         let (shadow_ok, ssao_ok);
         if let Some(v) = build_parallel(device, &batch) {
             let mut it = v.into_iter();
-            let mut next = || it.next().unwrap_or_else(|| unreachable!("one per descriptor"));
+            let mut next = || {
+                it.next()
+                    .unwrap_or_else(|| unreachable!("one per descriptor"))
+            };
             (shadow_pipeline, prepass_pipeline, prepass_ground) = (next(), next(), next());
             (ssao_pipeline, composite_pipeline) = (next(), next());
             for samples in WARM_SAMPLES {
@@ -977,7 +1015,11 @@ impl Renderer {
             (shadow_ok, ssao_ok) = (true, true);
         } else {
             // something was rejected: one by one, so a failed effect turns off only itself
-            let one = |p| scoped(device, wgpu::ErrorFilter::Validation, || build_pipeline(device, p));
+            let one = |p| {
+                scoped(device, wgpu::ErrorFilter::Validation, || {
+                    build_pipeline(device, p)
+                })
+            };
             let (sp, sok) = one(shadow_p);
             let (ap, aok) = one(ssao_p);
             (shadow_pipeline, ssao_pipeline, shadow_ok, ssao_ok) = (sp, ap, sok, aok);
@@ -1068,7 +1110,10 @@ impl Renderer {
                     uniforms,
                     bind_group,
                     bg_epoch: self.sel_epoch,
-                    hiz: self.hiz.is_some().then(|| crate::hiz::HizCapture::new(device)),
+                    hiz: self
+                        .hiz
+                        .is_some()
+                        .then(|| crate::hiz::HizCapture::new(device)),
                     last_cam: None,
                     rest_key: None,
                     motion: Default::default(),
@@ -1108,13 +1153,23 @@ impl Renderer {
 
     /// Group 0 of the current view from the current uniforms, selection and animation textures.
     fn frame_group_now(&self, device: &wgpu::Device) -> wgpu::BindGroup {
-        frame_group(device, &self.frame_bgl, &self.uniforms, &self.sel.view, &self.anim.view, &self.leaves)
+        frame_group(
+            device,
+            &self.frame_bgl,
+            &self.uniforms,
+            &self.sel.view,
+            &self.anim.view,
+            &self.leaves,
+        )
     }
 
     /// One frame of the show-as-built animation (`Timeline::sample`, `sample_tint`); `None`
     /// ends it, and the shaders go back to reading nothing. A changed frame redraws a resting
     /// view because the frame uniforms carry its count and counter.
-    pub fn set_reveal(&mut self, frame: Option<(&[crate::reveal::ElemAnim], &[crate::reveal::ElemTint])>) {
+    pub fn set_reveal(
+        &mut self,
+        frame: Option<(&[crate::reveal::ElemAnim], &[crate::reveal::ElemTint])>,
+    ) {
         self.anim.state.set(frame);
     }
 
@@ -1322,7 +1377,10 @@ impl Renderer {
         let pad = 0.5;
         // the map covers what the camera can see of the model: a caster outside the view still
         // shadows a visible receiver along the same light ray, so only the sideways extent shrinks
-        let (mut xlo, mut xhi) = (Vec2::new(lo.x - pad, lo.y - pad), Vec2::new(hi.x + pad, hi.y + pad));
+        let (mut xlo, mut xhi) = (
+            Vec2::new(lo.x - pad, lo.y - pad),
+            Vec2::new(hi.x + pad, hi.y + pad),
+        );
         if let Some((flo, fhi)) = frustum_light_xy(&view, inv_vp, eye, &b) {
             (xlo, xhi) = fit_light_xy(flo, fhi, xlo, xhi);
         }
@@ -1628,8 +1686,16 @@ impl Renderer {
         u.look[2] = f32::from(u8::from(fx.shadow_px >= 2048));
         // without multisampling the composite smooths the stair steps (a scaled frame is filtered already)
         u.look[3] = f32::from(u8::from(key.samples == 1 && !self.cpu));
-        u.tone[0] = if fx.realistic { REALISTIC_EXPOSURE } else { 1.0 };
-        u.wind = if fx.wind > 0.0 { [fx.wind, wind_time(), 0.0, 0.0] } else { [0.0; 4] };
+        u.tone[0] = if fx.realistic {
+            REALISTIC_EXPOSURE
+        } else {
+            1.0
+        };
+        u.wind = if fx.wind > 0.0 {
+            [fx.wind, wind_time(), 0.0, 0.0]
+        } else {
+            [0.0; 4]
+        };
         u.wind[2] = f32::from(u8::from(!fx.relief));
         u.fx = [
             f32::from(u8::from(fx.edges)),
@@ -1797,7 +1863,11 @@ impl Renderer {
         pass.set_bind_group(0, &self.bind_group, &[]);
         pass.set_bind_group(1, &f.main_bg, &[]);
         let xray = u.style[0] > 3.5;
-        let faces = if xray { &pipes.xray } else { pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh) };
+        let faces = if xray {
+            &pipes.xray
+        } else {
+            pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh)
+        };
         pass.set_pipeline(faces);
         if real {
             pass.set_bind_group(2, &self.tex.bg, &[]);

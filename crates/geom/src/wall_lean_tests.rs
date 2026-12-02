@@ -106,7 +106,11 @@ fn section_of_leaning_walls_at_a_cut_height() {
         let j = join_with(&cut, &prefs, tol).unwrap();
         assert!(j.fillers.is_empty());
         (0..4)
-            .flat_map(|i| layer_footprints(&cut[i], &j.pieces[i], i, tol).unwrap().remove(0))
+            .flat_map(|i| {
+                layer_footprints(&cut[i], &j.pieces[i], i, tol)
+                    .unwrap()
+                    .remove(0)
+            })
             .map(|f| poly::area(&f.outer).abs())
             .sum()
     };
@@ -142,15 +146,26 @@ fn door_in_leaning_wall_is_cut_normal_and_volume_matches() {
     assert!(cutter.is_watertight() && cutter.volume() > 0.0);
     // the head face (2 of the 4 vertices at the top of the cutter) contains the surface normal
     let (up, nn) = surface_frame(st.normal(), &l);
-    let head: Vec<V3> = cutter.positions.iter().copied().filter(|q| q.dot(up) > 2.0).collect();
+    let head: Vec<V3> = cutter
+        .positions
+        .iter()
+        .copied()
+        .filter(|q| q.dot(up) > 2.0)
+        .collect();
     assert_eq!(head.len(), 4);
     for q in &head {
         assert!((q.dot(up) - head[0].dot(up)).abs() < 1e-9);
     }
     assert!(nn.dot(up).abs() < 1e-12);
-    let cut = Body::from_mesh(&wall, 0).subtract(&Body::from_mesh(&cutter, 1), tol).to_mesh();
+    let cut = Body::from_mesh(&wall, 0)
+        .subtract(&Body::from_mesh(&cutter, 1), tol)
+        .to_mesh();
     let want = wall.volume() - door.width * cut_area(&l, 3.0, -0.15, 0.15, 0.0, 2.1);
-    assert!(close(cut.volume(), want, 1e-6), "{} vs {want}", cut.volume());
+    assert!(
+        close(cut.volume(), want, 1e-6),
+        "{} vs {want}",
+        cut.volume()
+    );
     // an inner window of a lean-only wall: its size along the surface times the thickness
     // normal to the surface
     let win = cut_area(&l, 3.0, -0.15, 0.15, 0.9, 1.2);
@@ -165,7 +180,11 @@ fn door_in_leaning_wall_is_cut_normal_and_volume_matches() {
     let c = opening_cutter(&st, 0.0, &l, &w);
     let top_mid = tilt(&st, 0.0, &l, v3(1.0, 0.0, 0.9 + 1.2), 0.9);
     let (up2, _) = surface_frame(st.normal(), &l);
-    let vmax = c.positions.iter().map(|q| q.dot(up2)).fold(f64::MIN, f64::max);
+    let vmax = c
+        .positions
+        .iter()
+        .map(|q| q.dot(up2))
+        .fold(f64::MIN, f64::max);
     assert!((top_mid.dot(up2) - vmax).abs() < 1e-9);
 }
 
@@ -187,7 +206,11 @@ fn window_in_tapered_leaning_wall_volume_matches_csg() {
         .subtract(&Body::from_mesh(&opening_cutter(&st, 0.0, &l, &w), 1), tol)
         .to_mesh();
     let want = wall.volume() - openings_volume(&l, 4.0, -0.25, 0.25, &[w], None);
-    assert!(close(cut.volume(), want, 1e-6), "{} vs {want}", cut.volume());
+    assert!(
+        close(cut.volume(), want, 1e-6),
+        "{} vs {want}",
+        cut.volume()
+    );
 }
 
 #[test]
@@ -245,7 +268,11 @@ fn arc_wall_leans_by_the_radial_map() {
     let ms = ring_meshes(&st, QUARTER, &l, &[vec![base]], None, &[], tol);
     assert_eq!(ms.len(), 1);
     assert!(ms[0].1.is_watertight());
-    assert!(close(ms[0].1.volume(), v, 2e-3), "{} vs {v}", ms[0].1.volume());
+    assert!(
+        close(ms[0].1.volume(), v, 2e-3),
+        "{} vs {v}",
+        ms[0].1.volume()
+    );
 }
 
 #[test]
@@ -263,10 +290,18 @@ fn door_in_leaning_arc_wall_matches_the_cut() {
     assert!(cutter.is_watertight() && cutter.volume() > 0.0);
     let tol = Tol::default();
     let base = vec![vec![arc_ring(t)]];
-    let whole = ring_meshes(&st, QUARTER, &l, &base, None, &[], tol)[0].1.volume();
-    let cut = ring_meshes(&st, QUARTER, &l, &base, None, &[door], tol)[0].1.volume();
+    let whole = ring_meshes(&st, QUARTER, &l, &base, None, &[], tol)[0]
+        .1
+        .volume();
+    let cut = ring_meshes(&st, QUARTER, &l, &base, None, &[door], tol)[0]
+        .1
+        .volume();
     let removed = openings_volume(&l, h, -t / 2.0, t / 2.0, &[door], arc_of(&st, QUARTER));
-    assert!(close(whole - cut, removed, 2e-3), "{} vs {removed}", whole - cut);
+    assert!(
+        close(whole - cut, removed, 2e-3),
+        "{} vs {removed}",
+        whole - cut
+    );
     // the opening's section is turned about the centre: more removed outside than inside
     let flat = openings_volume(&l, h, -t / 2.0, t / 2.0, &[door], None);
     assert!(removed > 0.0 && (removed - flat).abs() > 1e-6);
@@ -289,7 +324,10 @@ fn arc_and_straight_wall_meet_at_the_top() {
     let sh = h * th.tan();
     // the node: on the arc's concentric circle and on the straight wall's shifted line
     let q = tops[0].b;
-    assert!((q.len() - (5.0 - sh)).abs() < 1e-9 && (q.x + sh).abs() < 1e-9, "{q:?}");
+    assert!(
+        (q.len() - (5.0 - sh)).abs() < 1e-9 && (q.x + sh).abs() < 1e-9,
+        "{q:?}"
+    );
     assert!((tops[1].a - q).len() < 1e-9);
     // the arc keeps its centre with the new bulge
     let ax = ArcAxis::new(tops[0].a, tops[0].b, tb[0], Tol::default()).unwrap();

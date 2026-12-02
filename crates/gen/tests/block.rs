@@ -35,21 +35,44 @@ fn input(args: J) -> BlockInput {
 }
 
 fn assert_block(b: &block::Block, what: &str) {
-    assert!(b.report.failures.is_empty(), "{what}: {:?}", b.report.failures);
+    assert!(
+        b.report.failures.is_empty(),
+        "{what}: {:?}",
+        b.report.failures
+    );
     for (p, built) in b.plan.plots.iter().zip(&b.built) {
         // the same gates as a single generated project
         let g = check_project(&built.spec, &built.project);
         assert!(g.passed(), "{what} plot {}: {:?}", p.id, g.failures);
-        assert_eq!(built.project.storeys.len() as u32, p.floors, "{what} plot {}", p.id);
+        assert_eq!(
+            built.project.storeys.len() as u32,
+            p.floors,
+            "{what} plot {}",
+            p.id
+        );
     }
-    let rings: Vec<&Vec<(f64, f64)>> = b.built.iter().map(|x| &x.project.storeys[0].layout.slab).collect();
+    let rings: Vec<&Vec<(f64, f64)>> = b
+        .built
+        .iter()
+        .map(|x| &x.project.storeys[0].layout.slab)
+        .collect();
     for i in 0..rings.len() {
         for j in i + 1..rings.len() {
             let gap = block::ring_gap(rings[i], rings[j]);
             let tall = b.report.facts[i].height.max(b.report.facts[j].height);
             let need = b.plan.spacing.max(b.plan.sun_ratio * tall);
-            assert!(gap > 0.0, "{what}: plots {} and {} overlap", b.plan.plots[i].id, b.plan.plots[j].id);
-            assert!(gap + 1e-3 >= need, "{what}: plots {} and {} {gap:.2} m < {need:.2}", b.plan.plots[i].id, b.plan.plots[j].id);
+            assert!(
+                gap > 0.0,
+                "{what}: plots {} and {} overlap",
+                b.plan.plots[i].id,
+                b.plan.plots[j].id
+            );
+            assert!(
+                gap + 1e-3 >= need,
+                "{what}: plots {} and {} {gap:.2} m < {need:.2}",
+                b.plan.plots[i].id,
+                b.plan.plots[j].id
+            );
         }
     }
 }
@@ -72,9 +95,18 @@ fn a_twelve_plot_block_builds_without_overlap_and_keeps_its_spacing_rules() {
     // corners take the corner program, the rest the street program: from the rules
     for p in &b.plan.plots {
         let corner = ["S1", "S6", "N1", "N6"].contains(&p.id.as_str());
-        let want = if corner { "office" } else { "apartment_section" };
+        let want = if corner {
+            "office"
+        } else {
+            "apartment_section"
+        };
         assert_eq!(p.program, want, "{}: {:?}", p.id, p.why);
-        assert!(p.why.iter().any(|w| w.contains("block.")), "{}: {:?}", p.id, p.why);
+        assert!(
+            p.why.iter().any(|w| w.contains("block.")),
+            "{}: {:?}",
+            p.id,
+            p.why
+        );
     }
     // the tower's height sets the set-back of its neighbours' shared edges
     let tower = &b.plan.plots[8];
@@ -84,12 +116,19 @@ fn a_twelve_plot_block_builds_without_overlap_and_keeps_its_spacing_rules() {
     for (k, p) in b.plan.plots.iter().enumerate().filter(|(k, _)| *k != 8) {
         for (e, kind) in p.edges.iter().enumerate() {
             if matches!(kind, Edge::Shared(js) if js.contains(&8)) {
-                assert!((p.setbacks[e] - half_sun).abs() < 1e-6, "plot {k} edge {e}: {} vs {half_sun}", p.setbacks[e]);
+                assert!(
+                    (p.setbacks[e] - half_sun).abs() < 1e-6,
+                    "plot {k} edge {e}: {} vs {half_sun}",
+                    p.setbacks[e]
+                );
             }
         }
     }
     let heights: Vec<u32> = b.plan.plots.iter().map(|p| p.floors).collect();
-    assert!(heights.iter().any(|f| *f != heights[0]), "heights from rules differ: {heights:?}");
+    assert!(
+        heights.iter().any(|f| *f != heights[0]),
+        "heights from rules differ: {heights:?}"
+    );
 }
 
 #[test]
@@ -138,24 +177,50 @@ fn a_plot_out_of_reach_of_every_street_is_named_by_the_fire_rule() {
     ]);
     let streets = json!([[[-10, -12], [40, -12], [40, 0], [-10, 0]]]);
     let b = block::generate(&input(json!({"plots": plots, "streets": streets})), 2).unwrap();
-    assert!(b.report.failures.iter().any(|f| f.contains("plot B") && f.contains("block.fire_access")), "{:?}", b.report.failures);
-    assert!(!b.report.failures.iter().any(|f| f.contains("plot A:")), "{:?}", b.report.failures);
-    assert!(b.plan.plots[1].why.iter().any(|w| w.contains("block.fire_access")));
+    assert!(
+        b.report
+            .failures
+            .iter()
+            .any(|f| f.contains("plot B") && f.contains("block.fire_access")),
+        "{:?}",
+        b.report.failures
+    );
+    assert!(
+        !b.report.failures.iter().any(|f| f.contains("plot A:")),
+        "{:?}",
+        b.report.failures
+    );
+    assert!(b.plan.plots[1]
+        .why
+        .iter()
+        .any(|w| w.contains("block.fire_access")));
 }
 
 #[test]
 fn bad_requests_name_the_field() {
     for (args, want) in [
         (json!({}), "plots"),
-        (json!({"plots": [{"ring": [[0, 0], [1, 1]]}]}), "plots[0].ring"),
-        (json!({"plots": [{"id": "A", "ring": [[0, 0], [9, 0], [9, 9]]}, {"id": "A", "ring": [[20, 0], [29, 0], [29, 9]]}]}), "twice"),
-        (json!({"plots": [{"ring": [[0, 0], [9, 0], [9, 9]]}], "streets": 3}), "streets"),
+        (
+            json!({"plots": [{"ring": [[0, 0], [1, 1]]}]}),
+            "plots[0].ring",
+        ),
+        (
+            json!({"plots": [{"id": "A", "ring": [[0, 0], [9, 0], [9, 9]]}, {"id": "A", "ring": [[20, 0], [29, 0], [29, 9]]}]}),
+            "twice",
+        ),
+        (
+            json!({"plots": [{"ring": [[0, 0], [9, 0], [9, 9]]}], "streets": 3}),
+            "streets",
+        ),
     ] {
         let e = block::read(&args).unwrap_err();
         assert!(e.contains(want), "{args}: {e}");
     }
     let (plots, streets) = grid(1, 30.0, 36.0);
-    let e = block::plan(&input(json!({"plots": plots, "streets": streets, "rules": {"block.spacing": 500}}))).unwrap_err();
+    let e = block::plan(&input(
+        json!({"plots": plots, "streets": streets, "rules": {"block.spacing": 500}}),
+    ))
+    .unwrap_err();
     assert!(e.contains("block.spacing"), "{e}");
 }
 
@@ -186,13 +251,28 @@ fn city_block() -> J {
 #[test]
 fn the_city_block_brief_keeps_its_storeys_and_every_gap() {
     let t = Instant::now();
-    let b = block::generate(&input(city_block()), block::workers()).unwrap_or_else(|e| panic!("{e}"));
-    eprintln!("city block 4 buildings: {:.2} s, min gap {:.2} m", t.elapsed().as_secs_f64(), b.report.min_gap);
+    let b =
+        block::generate(&input(city_block()), block::workers()).unwrap_or_else(|e| panic!("{e}"));
+    eprintln!(
+        "city block 4 buildings: {:.2} s, min gap {:.2} m",
+        t.elapsed().as_secs_f64(),
+        b.report.min_gap
+    );
     assert_block(&b, "city block");
-    let floors: Vec<(&str, u32)> = b.plan.plots.iter().map(|p| (p.id.as_str(), p.floors)).collect();
+    let floors: Vec<(&str, u32)> = b
+        .plan
+        .plots
+        .iter()
+        .map(|p| (p.id.as_str(), p.floors))
+        .collect();
     assert_eq!(floors, [("N", 9), ("E", 6), ("SW", 3), ("M", 2)]);
     for (p, built) in b.plan.plots.iter().zip(&b.built) {
-        assert_eq!(built.project.storeys.len() as u32, p.floors, "plot {}: storeys asked are built", p.id);
+        assert_eq!(
+            built.project.storeys.len() as u32,
+            p.floors,
+            "plot {}: storeys asked are built",
+            p.id
+        );
     }
     assert!(b.report.min_gap + 1e-3 >= 12.0, "{}", b.report.min_gap);
     for f in &b.report.facts {
@@ -216,7 +296,13 @@ fn a_plot_that_does_not_touch_its_neighbour_still_keeps_the_spacing() {
     // the facing edges carry the rest of the spacing, named
     let a = &b.plan.plots[0];
     assert!((a.setbacks[1] - 4.0).abs() < 1e-6, "{:?}", a.setbacks);
-    assert!(a.why.iter().any(|w| w.contains("edge 1") && w.contains("block.spacing") && w.contains("plot B")), "{:?}", a.why);
+    assert!(
+        a.why
+            .iter()
+            .any(|w| w.contains("edge 1") && w.contains("block.spacing") && w.contains("plot B")),
+        "{:?}",
+        a.why
+    );
     // the other edges keep their own rules
     assert!((a.setbacks[2] - 2.0).abs() < 1e-6, "{:?}", a.setbacks);
 }
@@ -233,7 +319,9 @@ fn overlapping_plots_are_refused_by_name() {
         {"id": "A", "ring": [[0, 0], [30, 0], [30, 30], [0, 30]]},
         {"id": "B", "ring": [[0, 0], [30, 0], [30, 30], [0, 30]]},
     ]);
-    assert!(block::plan(&input(json!({"plots": same}))).unwrap_err().contains("overlap"));
+    assert!(block::plan(&input(json!({"plots": same})))
+        .unwrap_err()
+        .contains("overlap"));
 }
 
 /// A default flat mix the plot's facade cannot hold sheds its largest flats and says so; the
@@ -241,8 +329,10 @@ fn overlapping_plots_are_refused_by_name() {
 #[test]
 fn only_a_default_flat_mix_is_shed_to_fit_the_facade() {
     use ddc_gen::project::{build_project, parse_spec, why::explain_project};
-    let brief = |w: f64, d: f64| json!({"typology": "apartment_section", "floors": 2, "site": {"setbacks": [4.0, 4.0, 3.0, 4.0]},
-        "footprint": {"plot": [[0.0, 0.0], [w, 0.0], [w, d], [0.0, d]]}});
+    let brief = |w: f64, d: f64| {
+        json!({"typology": "apartment_section", "floors": 2, "site": {"setbacks": [4.0, 4.0, 3.0, 4.0]},
+        "footprint": {"plot": [[0.0, 0.0], [w, 0.0], [w, d], [0.0, d]]}})
+    };
     // the first of the block plots above whose facade cannot hold the default mix
     let (auto, s, p, shed) = [(30.0, 36.0), (26.0, 30.0), (22.0, 26.0)]
         .iter()
@@ -250,14 +340,22 @@ fn only_a_default_flat_mix_is_shed_to_fit_the_facade() {
             let b = brief(w, d);
             let s = parse_spec(&b).ok()?;
             let p = build_project(&s).ok()?;
-            let shed = p.metrics.iter().find(|m| m.0 == "apartments_shed").map(|m| m.1)?;
+            let shed = p
+                .metrics
+                .iter()
+                .find(|m| m.0 == "apartments_shed")
+                .map(|m| m.1)?;
             Some((b, s, p, shed))
         })
         .expect("a plot that sheds flats");
     assert!(s.apartments_auto && shed >= 1.0);
     assert!(check_project(&s, &p).passed());
     let why = explain_project(&s, &p);
-    assert!(why.iter().any(|w| w.key == "apartments_shed" && w.effect.starts_with(&format!("{} of the", shed as u32))), "the reply names the shed flats");
+    assert!(
+        why.iter().any(|w| w.key == "apartments_shed"
+            && w.effect.starts_with(&format!("{} of the", shed as u32))),
+        "the reply names the shed flats"
+    );
     // the very same mix, asked
     let mix: Vec<J> = s.apartments.iter().map(|a| json!({"name": a.name, "count": a.count,
         "rooms": a.rooms.iter().map(|r| json!({"kind": r.kind.key(), "area": r.area, "count": r.count})).collect::<Vec<_>>()})).collect();
@@ -265,5 +363,8 @@ fn only_a_default_flat_mix_is_shed_to_fit_the_facade() {
     asked["apartments"] = json!(mix);
     let s2 = parse_spec(&asked).unwrap_or_else(|e| panic!("{e}"));
     assert!(!s2.apartments_auto);
-    assert!(build_project(&s2).is_err(), "an asked mix is refused, never shed");
+    assert!(
+        build_project(&s2).is_err(),
+        "an asked mix is refused, never shed"
+    );
 }

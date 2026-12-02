@@ -60,9 +60,15 @@ pub fn recovery_ladder() -> Vec<Pick> {
             p(wgpu::Backends::GL, true),
         ]
     } else if cfg!(target_os = "macos") {
-        vec![p(wgpu::Backends::METAL, false), p(wgpu::Backends::all(), true)]
+        vec![
+            p(wgpu::Backends::METAL, false),
+            p(wgpu::Backends::all(), true),
+        ]
     } else {
-        vec![p(wgpu::Backends::VULKAN, false), p(wgpu::Backends::all(), true)]
+        vec![
+            p(wgpu::Backends::VULKAN, false),
+            p(wgpu::Backends::all(), true),
+        ]
     }
 }
 

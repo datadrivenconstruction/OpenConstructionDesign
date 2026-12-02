@@ -102,7 +102,10 @@ fn seg_of(v: &Value) -> Result<Seg, Error> {
                 .ok_or_else(|| Error::Invalid("smooth: nurbs degree 1..9".into()))?;
             let knots = arr(g("knots"))?.iter().map(num).collect::<Result<_, _>>()?;
             let ctrl = arr(g("ctrl"))?.iter().map(p_of).collect::<Result<_, _>>()?;
-            let weights = arr(g("weights"))?.iter().map(num).collect::<Result<_, _>>()?;
+            let weights = arr(g("weights"))?
+                .iter()
+                .map(num)
+                .collect::<Result<_, _>>()?;
             let c = Curve::new(degree as usize, knots, ctrl, weights)
                 .map_err(|e| Error::Invalid(format!("smooth: nurbs {e:?}")))?;
             Seg::Nurbs(c)
@@ -129,7 +132,10 @@ pub(crate) fn smooth_json(s: &Smooth) -> Value {
 
 pub(crate) fn smooth_of(v: &Value) -> Result<Smooth, Error> {
     let g = |k: &str| v.get(k).unwrap_or(&Value::Null);
-    let segs = arr(g("segs"))?.iter().map(seg_of).collect::<Result<Vec<_>, _>>()?;
+    let segs = arr(g("segs"))?
+        .iter()
+        .map(seg_of)
+        .collect::<Result<Vec<_>, _>>()?;
     let mut s = Smooth::new(p_of(g("start"))?, segs);
     s.frame = match g("frame") {
         Value::Null => FrameMode::Rmf,

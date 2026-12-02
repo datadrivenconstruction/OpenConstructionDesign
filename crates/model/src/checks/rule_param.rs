@@ -114,7 +114,12 @@ impl CheckRule for MissingParams {
     }
 }
 
-const MARK_NAMES: [&str; 4] = ["Type Mark", "type_mark", "Mark", "\u{41c}\u{430}\u{440}\u{43a}\u{430} \u{442}\u{438}\u{43f}\u{430}"];
+const MARK_NAMES: [&str; 4] = [
+    "Type Mark",
+    "type_mark",
+    "Mark",
+    "\u{41c}\u{430}\u{440}\u{43a}\u{430} \u{442}\u{438}\u{43f}\u{430}",
+];
 const NEW_MARK: &str = "Type Mark";
 
 /// Type table, usage query, categories of its instances.

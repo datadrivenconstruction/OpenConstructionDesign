@@ -357,7 +357,10 @@ fn fit_rules_builtin() -> bool {
     super::rules::defs()
         .iter()
         .filter(|d| d.group == "fit")
-        .all(|d| d.default.is_none_or(|x| super::rules::rule(&d.id).to_bits() == x.to_bits()))
+        .all(|d| {
+            d.default
+                .is_none_or(|x| super::rules::rule(&d.id).to_bits() == x.to_bits())
+        })
 }
 
 /// Values written as a rule id (`"fit.wc.front"`) read that rule of the set in scope, so every
@@ -367,7 +370,11 @@ fn resolve_rules(v: &mut J, path: &str, errs: &mut Vec<String>) {
         J::String(s) if s.starts_with("fit.") => match super::rules::def(s) {
             Some(_) => {
                 let x = super::rules::rule(s);
-                *v = if x.fract() == 0.0 && x.abs() < 1e15 { J::from(x as i64) } else { J::from(x) };
+                *v = if x.fract() == 0.0 && x.abs() < 1e15 {
+                    J::from(x as i64)
+                } else {
+                    J::from(x)
+                };
             }
             None => errs.push(format!("{path}: no rule '{s}' in the rule set")),
         },
@@ -377,7 +384,10 @@ fn resolve_rules(v: &mut J, path: &str, errs: &mut Vec<String>) {
             }
         }
         J::Object(o) => {
-            for (k, x) in o.iter_mut().filter(|(k, _)| !matches!(k.as_str(), "about" | "note")) {
+            for (k, x) in o
+                .iter_mut()
+                .filter(|(k, _)| !matches!(k.as_str(), "about" | "note"))
+            {
                 resolve_rules(x, &format!("{path}.{k}"), errs);
             }
         }
@@ -467,7 +477,10 @@ impl Rd {
         };
         for k in o.keys() {
             if !known.contains(&k.as_str()) {
-                self.bad(&format!("{path}.{k}"), format!("unknown key; known: {}", known.join(", ")));
+                self.bad(
+                    &format!("{path}.{k}"),
+                    format!("unknown key; known: {}", known.join(", ")),
+                );
             }
         }
     }
@@ -484,18 +497,41 @@ impl Rules {
         rd.keys(
             "furnish",
             v,
-            &["about", "door_gap", "outward_door_below", "drainage", "items", "sets", "runs", "rooms"],
+            &[
+                "about",
+                "door_gap",
+                "outward_door_below",
+                "drainage",
+                "items",
+                "sets",
+                "runs",
+                "rooms",
+            ],
         );
         let dr = &v["drainage"];
-        rd.keys("furnish.drainage", dr, &["fall", "max_drop", "floor_fall", "max_floor_drop", "note"]);
+        rd.keys(
+            "furnish.drainage",
+            dr,
+            &["fall", "max_drop", "floor_fall", "max_floor_drop", "note"],
+        );
         let drainage = Drainage {
             fall: rd.num("furnish.drainage.fall", &dr["fall"], None, 0.0),
             max_drop: rd.num("furnish.drainage.max_drop", &dr["max_drop"], None, 0.0),
             floor_fall: rd.num("furnish.drainage.floor_fall", &dr["floor_fall"], None, 0.0),
-            max_floor_drop: rd.num("furnish.drainage.max_floor_drop", &dr["max_floor_drop"], None, 0.0),
+            max_floor_drop: rd.num(
+                "furnish.drainage.max_floor_drop",
+                &dr["max_floor_drop"],
+                None,
+                0.0,
+            ),
         };
         let door_gap = rd.num("furnish.door_gap", &v["door_gap"], Some(0.15), 0.0);
-        let outward_below = rd.num("furnish.outward_door_below", &v["outward_door_below"], Some(0.0), 0.0);
+        let outward_below = rd.num(
+            "furnish.outward_door_below",
+            &v["outward_door_below"],
+            Some(0.0),
+            0.0,
+        );
 
         // items: two passes, `on` may name an item further down
         let empty = serde_json::Map::new();
@@ -547,7 +583,10 @@ impl Rules {
             for h in &hosts {
                 match h.as_str().and_then(|s| ids.iter().position(|k| *k == s)) {
                     Some(k) => on.push(k),
-                    None => rd.bad(&format!("{p}.on"), format!("no item {h}; an item or a list of items")),
+                    None => rd.bad(
+                        &format!("{p}.on"),
+                        format!("no item {h}; an item or a list of items"),
+                    ),
                 }
             }
             let drain = match &it["drain"] {
@@ -611,7 +650,11 @@ impl Rules {
                     front: it.front,
                     corner: false,
                     fall: false,
-                    parts: vec![Part { item: k, at: (u, 0.0), face: Face::In }],
+                    parts: vec![Part {
+                        item: k,
+                        at: (u, 0.0),
+                        face: Face::In,
+                    }],
                 });
             }
         }
@@ -621,7 +664,11 @@ impl Rules {
             if item_ix(id).is_some() {
                 rd.bad(&p, "an item has this name");
             }
-            rd.keys(&p, sj, &["w", "d", "front", "corner", "fall", "parts", "note"]);
+            rd.keys(
+                &p,
+                sj,
+                &["w", "d", "front", "corner", "fall", "parts", "note"],
+            );
             let w = rd.num(&format!("{p}.w"), &sj["w"], None, 0.01);
             let d = rd.num(&format!("{p}.d"), &sj["d"], None, 0.01);
             let mut parts = vec![];
@@ -660,24 +707,30 @@ impl Rules {
                 for b in &parts[..i] {
                     let ra = part_rect(&items, a);
                     let rb = part_rect(&items, b);
-                    let seated = items[a.item].on.contains(&b.item) || items[b.item].on.contains(&a.item);
+                    let seated =
+                        items[a.item].on.contains(&b.item) || items[b.item].on.contains(&a.item);
                     if hit(&ra, &rb) && !seated {
-                        rd.bad(&format!("{p}.parts"), format!(
-                            "{} and {} overlap",
-                            items[a.item].id, items[b.item].id
-                        ));
+                        rd.bad(
+                            &format!("{p}.parts"),
+                            format!("{} and {} overlap", items[a.item].id, items[b.item].id),
+                        );
                     }
                 }
             }
             for a in parts.iter().filter(|a| !items[a.item].on.is_empty()) {
                 let hosts = &items[a.item].on;
                 let ra = part_rect(&items, a);
-                let held = parts.iter().any(|b| hosts.contains(&b.item) && inside(&ra, &part_rect(&items, b)));
+                let held = parts
+                    .iter()
+                    .any(|b| hosts.contains(&b.item) && inside(&ra, &part_rect(&items, b)));
                 if !held {
-                    rd.bad(&format!("{p}.parts"), format!(
-                        "{} must sit within a {}",
-                        items[a.item].id, items[hosts[0]].id
-                    ));
+                    rd.bad(
+                        &format!("{p}.parts"),
+                        format!(
+                            "{} must sit within a {}",
+                            items[a.item].id, items[hosts[0]].id
+                        ),
+                    );
                 }
             }
             sets.push(Set {
@@ -691,16 +744,34 @@ impl Rules {
             });
         }
         let named = |rd: &mut Rd, path: &str, s: &str| -> Vec<usize> {
-            Ctx { items: &items, sets: &sets, runs: &[], item_sets: &item_sets }.named(rd, path, s)
+            Ctx {
+                items: &items,
+                sets: &sets,
+                runs: &[],
+                item_sets: &item_sets,
+            }
+            .named(rd, path, s)
         };
 
         let ro = v["runs"].as_object().cloned().unwrap_or_default();
         let mut runs = vec![];
         for (id, rj) in &ro {
             let p = format!("furnish.runs.{id}");
-            rd.keys(&p, rj, &["depth", "front", "turn", "tail", "fill", "corner", "seqs", "triangle", "note"]);
+            rd.keys(
+                &p,
+                rj,
+                &[
+                    "depth", "front", "turn", "tail", "fill", "corner", "seqs", "triangle", "note",
+                ],
+            );
             let mut fill: Vec<usize> = vec![];
-            for (i, f) in rj["fill"].as_array().cloned().unwrap_or_default().iter().enumerate() {
+            for (i, f) in rj["fill"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .iter()
+                .enumerate()
+            {
                 let fp = format!("{p}.fill[{i}]");
                 let name = rd.text(&fp, f);
                 match item_ix(&name) {
@@ -720,9 +791,21 @@ impl Rules {
                 }
             };
             let mut seqs = vec![];
-            for (i, sq) in rj["seqs"].as_array().cloned().unwrap_or_default().iter().enumerate() {
+            for (i, sq) in rj["seqs"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .iter()
+                .enumerate()
+            {
                 let mut seq = vec![];
-                for (j, sl) in sq.as_array().cloned().unwrap_or_default().iter().enumerate() {
+                for (j, sl) in sq
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+                    .iter()
+                    .enumerate()
+                {
                     let sp = format!("{p}.seqs[{i}][{j}]");
                     if let Some(g) = sl["gap"].as_array() {
                         let gs: Vec<f64> = g
@@ -740,11 +823,25 @@ impl Rules {
                     let name = sl["set"].as_str().or(sl["item"].as_str()).unwrap_or("");
                     let k = named(&mut rd, &sp, name);
                     if let Some(&set) = k.first() {
-                        seq.push(Slot::Module { set, optional: rd.flag(&format!("{sp}.optional"), &sl["optional"]) });
+                        seq.push(Slot::Module {
+                            set,
+                            optional: rd.flag(&format!("{sp}.optional"), &sl["optional"]),
+                        });
                     }
                 }
-                if !seq.iter().any(|s| matches!(s, Slot::Module { optional: false, .. })) {
-                    rd.bad(&format!("{p}.seqs[{i}]"), "needs a module that is not optional");
+                if !seq.iter().any(|s| {
+                    matches!(
+                        s,
+                        Slot::Module {
+                            optional: false,
+                            ..
+                        }
+                    )
+                }) {
+                    rd.bad(
+                        &format!("{p}.seqs[{i}]"),
+                        "needs a module that is not optional",
+                    );
                 }
                 seqs.push(seq);
             }
@@ -772,7 +869,12 @@ impl Rules {
                         items: ks,
                         leg: rd.pair(&format!("{tp}.leg"), &t["leg"], 0.0),
                         sum: rd.pair(&format!("{tp}.sum"), &t["sum"], 0.0),
-                        from_area: rd.num(&format!("{tp}.from_area"), &t["from_area"], Some(0.0), 0.0),
+                        from_area: rd.num(
+                            &format!("{tp}.from_area"),
+                            &t["from_area"],
+                            Some(0.0),
+                            0.0,
+                        ),
                     })
                 }
             };
@@ -796,8 +898,20 @@ impl Rules {
                 &p,
                 rj,
                 &[
-                    "id", "order", "kind", "owner", "typology", "min_area", "max_area", "min_width",
-                    "min_height", "tags", "name_has", "priority", "steps", "note",
+                    "id",
+                    "order",
+                    "kind",
+                    "owner",
+                    "typology",
+                    "min_area",
+                    "max_area",
+                    "min_width",
+                    "min_height",
+                    "tags",
+                    "name_has",
+                    "priority",
+                    "steps",
+                    "note",
                 ],
             );
             let kinds_j: Vec<J> = match &rj["kind"] {
@@ -808,7 +922,10 @@ impl Rules {
             for k in &kinds_j {
                 match k.as_str().and_then(super::kinds::parse).map(|x| x.0) {
                     Some(x) => kinds.push(x),
-                    None => rd.bad(&format!("{p}.kind"), format!("one of {}", super::kinds::words().join(", "))),
+                    None => rd.bad(
+                        &format!("{p}.kind"),
+                        format!("one of {}", super::kinds::words().join(", ")),
+                    ),
                 }
             }
             let owner = match rj["owner"].as_str() {
@@ -822,20 +939,34 @@ impl Rules {
             };
             let mut typologies = vec![];
             for t in rj["typology"].as_array().cloned().unwrap_or_default() {
-                match Typology::ALL.into_iter().find(|x| Some(x.name()) == t.as_str()) {
+                match Typology::ALL
+                    .into_iter()
+                    .find(|x| Some(x.name()) == t.as_str())
+                {
                     Some(x) => typologies.push(x),
-                    None => rd.bad(&format!("{p}.typology"), format!("one of {}", Typology::NAMES.join(", "))),
+                    None => rd.bad(
+                        &format!("{p}.typology"),
+                        format!("one of {}", Typology::NAMES.join(", ")),
+                    ),
                 }
             }
             let name_has = rj["name_has"]
                 .as_array()
-                .map(|a| a.iter().filter_map(|x| x.as_str()).map(|s| s.to_lowercase()).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str())
+                        .map(|s| s.to_lowercase())
+                        .collect()
+                })
                 .unwrap_or_default();
             let mut tags = RoomTags::default();
             for t in rj["tags"].as_array().cloned().unwrap_or_default() {
                 match t.as_str().and_then(RoomTags::parse) {
                     Some(x) => tags = tags.with(x),
-                    None => rd.bad(&format!("{p}.tags"), format!("one of {}", RoomTags::IDS.join(", "))),
+                    None => rd.bad(
+                        &format!("{p}.tags"),
+                        format!("one of {}", RoomTags::IDS.join(", ")),
+                    ),
                 }
             }
             let priority = match &rj["priority"] {
@@ -845,7 +976,12 @@ impl Rules {
                     1
                 }),
             };
-            let ctx = Ctx { items: &items, sets: &sets, runs: &runs, item_sets: &item_sets };
+            let ctx = Ctx {
+                items: &items,
+                sets: &sets,
+                runs: &runs,
+                item_sets: &item_sets,
+            };
             let steps = parse_steps(&mut rd, &ctx, &format!("{p}.steps"), &rj["steps"]);
             rooms.push(RoomRule {
                 id,
@@ -853,9 +989,19 @@ impl Rules {
                 owner,
                 typologies,
                 min_area: rd.num(&format!("{p}.min_area"), &rj["min_area"], Some(0.0), 0.0),
-                max_area: rd.num(&format!("{p}.max_area"), &rj["max_area"], Some(f64::MAX), 0.0),
+                max_area: rd.num(
+                    &format!("{p}.max_area"),
+                    &rj["max_area"],
+                    Some(f64::MAX),
+                    0.0,
+                ),
                 min_width: rd.num(&format!("{p}.min_width"), &rj["min_width"], Some(0.0), 0.0),
-                min_height: rd.num(&format!("{p}.min_height"), &rj["min_height"], Some(0.0), 0.0),
+                min_height: rd.num(
+                    &format!("{p}.min_height"),
+                    &rj["min_height"],
+                    Some(0.0),
+                    0.0,
+                ),
                 tags,
                 name_has,
                 priority,
@@ -865,7 +1011,17 @@ impl Rules {
         if !rd.errs.is_empty() {
             return Err(rd.errs);
         }
-        Ok(Rules { items, sets, item_sets, runs, rooms, drainage, door_gap, outward_below, by_type })
+        Ok(Rules {
+            items,
+            sets,
+            item_sets,
+            runs,
+            rooms,
+            drainage,
+            door_gap,
+            outward_below,
+            by_type,
+        })
     }
 
     /// The rule item a placed fixture stands for.
@@ -896,10 +1052,18 @@ fn room_list(rd: &mut Rd, v: &J) -> Vec<(String, String, J)> {
                     rd.bad(&p, "a room rule set object, or null to remove it");
                     continue;
                 }
-                if rj.get("id").is_some_and(|x| x.as_str() != Some(id.as_str())) {
+                if rj
+                    .get("id")
+                    .is_some_and(|x| x.as_str() != Some(id.as_str()))
+                {
                     rd.bad(&format!("{p}.id"), "the key is the id");
                 }
-                let order = rd.num(&format!("{p}.order"), &rj["order"], Some(ORDER_LAST), f64::MIN);
+                let order = rd.num(
+                    &format!("{p}.order"),
+                    &rj["order"],
+                    Some(ORDER_LAST),
+                    f64::MIN,
+                );
                 out.push((order, id.clone(), p, rj.clone()));
             }
         }
@@ -950,10 +1114,13 @@ impl Ctx<'_> {
     }
 
     fn item(&self, rd: &mut Rd, path: &str, s: &str) -> usize {
-        self.items.iter().position(|i| i.id == s).unwrap_or_else(|| {
-            rd.bad(path, format!("no item '{s}'"));
-            0
-        })
+        self.items
+            .iter()
+            .position(|i| i.id == s)
+            .unwrap_or_else(|| {
+                rd.bad(path, format!("no item '{s}'"));
+                0
+            })
     }
 
     fn sides(&self, rd: &mut Rd, path: &str, v: &J) -> Sides {
@@ -975,7 +1142,10 @@ impl Ctx<'_> {
                 } else if let Some(x) = s.strip_prefix("opposite:") {
                     Sides::Opposite(self.item(rd, path, x))
                 } else {
-                    rd.bad(path, "all, dark, wet, longest, others, of:<item> or opposite:<item>");
+                    rd.bad(
+                        path,
+                        "all, dark, wet, longest, others, of:<item> or opposite:<item>",
+                    );
                     Sides::All
                 }
             }
@@ -983,7 +1153,9 @@ impl Ctx<'_> {
     }
 }
 
-const VERBS: [&str; 8] = ["place", "choose", "grid", "run", "windows", "turning", "bays", "attach"];
+const VERBS: [&str; 8] = [
+    "place", "choose", "grid", "run", "windows", "turning", "bays", "attach",
+];
 
 fn parse_steps(rd: &mut Rd, cx: &Ctx<'_>, path: &str, v: &J) -> Vec<Step> {
     let Some(a) = v.as_array() else {
@@ -1006,26 +1178,42 @@ fn parse_steps(rd: &mut Rd, cx: &Ctx<'_>, path: &str, v: &J) -> Vec<Step> {
                 rd.keys(
                     &p,
                     s,
-                    &["place", "sides", "centred", "count", "per", "need", "once", "min_area", "typology", "when"],
+                    &[
+                        "place", "sides", "centred", "count", "per", "need", "once", "min_area",
+                        "typology", "when",
+                    ],
                 );
                 let mut typologies = vec![];
                 for t in s["typology"].as_array().cloned().unwrap_or_default() {
-                    match Typology::ALL.into_iter().find(|x| Some(x.name()) == t.as_str()) {
+                    match Typology::ALL
+                        .into_iter()
+                        .find(|x| Some(x.name()) == t.as_str())
+                    {
                         Some(x) => typologies.push(x),
-                        None => rd.bad(&format!("{p}.typology"), format!("one of {}", Typology::NAMES.join(", "))),
+                        None => rd.bad(
+                            &format!("{p}.typology"),
+                            format!("one of {}", Typology::NAMES.join(", ")),
+                        ),
                     }
                 }
                 // a flag rule, read when the rules are read
-                let when = s["when"].is_null() || rd.num(&format!("{p}.when"), &s["when"], None, 0.0) > 0.5;
+                let when = s["when"].is_null()
+                    || rd.num(&format!("{p}.when"), &s["when"], None, 0.0) > 0.5;
                 let names: Vec<String> = match &s["place"] {
-                    J::Array(xs) => xs.iter().filter_map(|x| x.as_str()).map(String::from).collect(),
+                    J::Array(xs) => xs
+                        .iter()
+                        .filter_map(|x| x.as_str())
+                        .map(String::from)
+                        .collect(),
                     x => x.as_str().map(|s| vec![s.to_string()]).unwrap_or_default(),
                 };
                 if names.is_empty() {
                     rd.bad(&format!("{p}.place"), "an item or set, or a list of them");
                 }
-                let what: Vec<usize> =
-                    names.iter().flat_map(|n| cx.named(rd, &format!("{p}.place"), n)).collect();
+                let what: Vec<usize> = names
+                    .iter()
+                    .flat_map(|n| cx.named(rd, &format!("{p}.place"), n))
+                    .collect();
                 let count = if s["per"].is_null() {
                     Count::N(rd.count(&format!("{p}.count"), &s["count"], 1))
                 } else {
@@ -1064,7 +1252,11 @@ fn parse_steps(rd: &mut Rd, cx: &Ctx<'_>, path: &str, v: &J) -> Vec<Step> {
                 let item = cx.item(rd, &format!("{p}.attach"), name);
                 let to: Vec<usize> = s["to"]
                     .as_array()
-                    .map(|a| a.iter().map(|x| cx.item(rd, &format!("{p}.to"), x.as_str().unwrap_or(""))).collect())
+                    .map(|a| {
+                        a.iter()
+                            .map(|x| cx.item(rd, &format!("{p}.to"), x.as_str().unwrap_or("")))
+                            .collect()
+                    })
                     .unwrap_or_default();
                 if to.is_empty() {
                     rd.bad(&format!("{p}.to"), "a list of the items it goes with");
@@ -1080,7 +1272,10 @@ fn parse_steps(rd: &mut Rd, cx: &Ctx<'_>, path: &str, v: &J) -> Vec<Step> {
                 if !beside {
                     for &h in &to {
                         if !cx.items[item].on.contains(&h) {
-                            rd.bad(&format!("{p}.to"), format!("{} does not sit on {}", name, cx.items[h].id));
+                            rd.bad(
+                                &format!("{p}.to"),
+                                format!("{} does not sit on {}", name, cx.items[h].id),
+                            );
                         }
                     }
                 }
@@ -1097,7 +1292,10 @@ fn parse_steps(rd: &mut Rd, cx: &Ctx<'_>, path: &str, v: &J) -> Vec<Step> {
                 rd.keys(&p, s, &["choose"]);
                 let opts = s["choose"].as_array().cloned().unwrap_or_default();
                 if opts.is_empty() {
-                    rd.bad(&format!("{p}.choose"), "a list of options, each a list of steps");
+                    rd.bad(
+                        &format!("{p}.choose"),
+                        "a list of options, each a list of steps",
+                    );
                 }
                 Step::Choose(
                     opts.iter()
@@ -1107,23 +1305,47 @@ fn parse_steps(rd: &mut Rd, cx: &Ctx<'_>, path: &str, v: &J) -> Vec<Step> {
                 )
             }
             "grid" => {
-                rd.keys(&p, s, &["grid", "module", "start", "max", "rows", "sides", "need", "min_area", "occupancy"]);
+                rd.keys(
+                    &p,
+                    s,
+                    &[
+                        "grid",
+                        "module",
+                        "start",
+                        "max",
+                        "rows",
+                        "sides",
+                        "need",
+                        "min_area",
+                        "occupancy",
+                    ],
+                );
                 let occupancy = match &s["occupancy"] {
                     J::Null => None,
                     o => {
                         let (a, n) = rd.pair(&format!("{p}.occupancy"), o, 0.1);
                         if n.fract() != 0.0 {
-                            rd.bad(&format!("{p}.occupancy[1]"), "persons per set, a whole number");
+                            rd.bad(
+                                &format!("{p}.occupancy[1]"),
+                                "persons per set, a whole number",
+                            );
                         }
                         Some((a, n as u32))
                     }
                 };
                 let name = s["grid"].as_str().unwrap_or("");
-                let set = cx.named(rd, &format!("{p}.grid"), name).first().copied().unwrap_or(0);
+                let set = cx
+                    .named(rd, &format!("{p}.grid"), name)
+                    .first()
+                    .copied()
+                    .unwrap_or(0);
                 let module = rd.pair(&format!("{p}.module"), &s["module"], 0.1);
                 if let Some(st) = cx.sets.get(set) {
                     if st.w > module.0 + EPS || st.d > module.1 + EPS {
-                        rd.bad(&format!("{p}.module"), format!("smaller than {} ({} x {})", st.id, st.w, st.d));
+                        rd.bad(
+                            &format!("{p}.module"),
+                            format!("smaller than {} ({} x {})", st.id, st.w, st.d),
+                        );
                     }
                 }
                 Step::Grid {
@@ -1141,20 +1363,31 @@ fn parse_steps(rd: &mut Rd, cx: &Ctx<'_>, path: &str, v: &J) -> Vec<Step> {
             "run" => {
                 rd.keys(&p, s, &["run", "sides", "need"]);
                 let name = s["run"].as_str().unwrap_or("");
-                let run = cx.runs.iter().position(|r| r.id == name).unwrap_or_else(|| {
-                    rd.bad(&format!("{p}.run"), format!("no run '{name}'"));
-                    0
-                });
+                let run = cx
+                    .runs
+                    .iter()
+                    .position(|r| r.id == name)
+                    .unwrap_or_else(|| {
+                        rd.bad(&format!("{p}.run"), format!("no run '{name}'"));
+                        0
+                    });
                 Step::Run { run, sides, need }
             }
             "windows" => {
                 rd.keys(&p, s, &["windows"]);
                 let names: Vec<String> = s["windows"]
                     .as_array()
-                    .map(|a| a.iter().filter_map(|x| x.as_str()).map(String::from).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|x| x.as_str())
+                            .map(String::from)
+                            .collect()
+                    })
                     .unwrap_or_default();
-                let mut what: Vec<usize> =
-                    names.iter().flat_map(|n| cx.named(rd, &format!("{p}.windows"), n)).collect();
+                let mut what: Vec<usize> = names
+                    .iter()
+                    .flat_map(|n| cx.named(rd, &format!("{p}.windows"), n))
+                    .collect();
                 what.sort_by(|a, b| cx.sets[*b].w.total_cmp(&cx.sets[*a].w));
                 Step::Windows(what)
             }
@@ -1168,7 +1401,11 @@ fn parse_steps(rd: &mut Rd, cx: &Ctx<'_>, path: &str, v: &J) -> Vec<Step> {
             _ => {
                 rd.keys(&p, s, &["bays", "stall", "aisle", "need"]);
                 let name = s["bays"].as_str().unwrap_or("");
-                let set = cx.named(rd, &format!("{p}.bays"), name).first().copied().unwrap_or(0);
+                let set = cx
+                    .named(rd, &format!("{p}.bays"), name)
+                    .first()
+                    .copied()
+                    .unwrap_or(0);
                 Step::Bays {
                     set,
                     stall: rd.pair(&format!("{p}.stall"), &s["stall"], 0.5),
@@ -1244,7 +1481,13 @@ impl Placed {
         let x = (c, s);
         let y = (-s, c);
         let front = if it.org == Org::Wall { y } else { (-y.0, -y.1) };
-        let mut p = Placed { body: [0.0; 4], front, x, y, at: f.at };
+        let mut p = Placed {
+            body: [0.0; 4],
+            front,
+            x,
+            y,
+            at: f.at,
+        };
         p.body = p.world(local_body(it));
         p
     }
@@ -1285,7 +1528,10 @@ impl Placed {
             Org::Wall => (b[1] + from, b[3]),
             _ => (b[1], b[3] - from),
         };
-        vec![self.world([b[0] - sw, y0, b[0], y1]), self.world([b[2], y0, b[2] + sw, y1])]
+        vec![
+            self.world([b[0] - sw, y0, b[0], y1]),
+            self.world([b[2], y0, b[2] + sw, y1]),
+        ]
     }
 }
 
@@ -1318,17 +1564,37 @@ mod tests {
         for org in [Org::Centre, Org::Front, Org::Corner, Org::Wall] {
             for front in [(0.0, 1.0), (0.0, -1.0), (1.0, 0.0), (-1.0, 0.0)] {
                 let it = item(org);
-                let b = if front.0 == 0.0 { body } else { [2.0, 3.0, 2.6, 4.2] };
+                let b = if front.0 == 0.0 {
+                    body
+                } else {
+                    [2.0, 3.0, 2.6, 4.2]
+                };
                 let (at, rotation) = fixture_at(&it, b, front);
-                let f = GFixture { scale: 1.0, min_clear: 0.0, family: "F", ty: "T", at, rotation, wall: None, z: 0.0 };
+                let f = GFixture {
+                    scale: 1.0,
+                    min_clear: 0.0,
+                    family: "F",
+                    ty: "T",
+                    at,
+                    rotation,
+                    wall: None,
+                    z: 0.0,
+                };
                 let p = Placed::of(&it, &f);
                 for k in 0..4 {
-                    assert!((p.body[k] - b[k]).abs() < 1e-9, "{org:?} {front:?}: {:?}", p.body);
+                    assert!(
+                        (p.body[k] - b[k]).abs() < 1e-9,
+                        "{org:?} {front:?}: {:?}",
+                        p.body
+                    );
                 }
                 assert!((p.front.0 - front.0).abs() < 1e-9 && (p.front.1 - front.1).abs() < 1e-9);
                 // the free space sits on the front side, flush with the body
                 let fb = p.front_band(&it).unwrap();
-                let c = ((fb[0] + fb[2]) / 2.0 - (b[0] + b[2]) / 2.0, (fb[1] + fb[3]) / 2.0 - (b[1] + b[3]) / 2.0);
+                let c = (
+                    (fb[0] + fb[2]) / 2.0 - (b[0] + b[2]) / 2.0,
+                    (fb[1] + fb[3]) / 2.0 - (b[1] + b[3]) / 2.0,
+                );
                 assert!(c.0 * front.0 + c.1 * front.1 > 0.5, "{org:?} {front:?}");
                 assert!(!hit(&fb, &b));
                 for sb in p.side_bands(&it) {
@@ -1342,7 +1608,18 @@ mod tests {
     fn the_built_in_rules_parse() {
         let r = rules_for(None).unwrap_or_else(|e| panic!("{e:?}"));
         assert!(r.items.len() >= 40 && r.rooms.len() >= 20);
-        assert!(r.item_of(&GFixture { scale: 1.0, min_clear: 0.0, family: "WC", ty: "Floor 650", at: (0.0, 0.0), rotation: 0.0, wall: None, z: 0.0 }).is_some());
+        assert!(r
+            .item_of(&GFixture {
+                scale: 1.0,
+                min_clear: 0.0,
+                family: "WC",
+                ty: "Floor 650",
+                at: (0.0, 0.0),
+                rotation: 0.0,
+                wall: None,
+                z: 0.0
+            })
+            .is_some());
     }
 
     #[test]
@@ -1350,13 +1627,19 @@ mod tests {
         let bad = |p: J| rules_for(Some(&p)).err().unwrap_or_default().join("; ");
         let e = bad(serde_json::json!({"items": {"wc": {"body": [-1, 0.5]}}}));
         assert!(e.contains("furnish.items.wc.body[0]"), "{e}");
-        let e = bad(serde_json::json!({"sets": {"x": {"w": 1, "d": 1, "parts": [{"item": "nope", "at": [0, 0]}]}}}));
+        let e = bad(
+            serde_json::json!({"sets": {"x": {"w": 1, "d": 1, "parts": [{"item": "nope", "at": [0, 0]}]}}}),
+        );
         assert!(e.contains("furnish.sets.x.parts[0].item"), "{e}");
         let e = bad(serde_json::json!({"rooms": [{"id": "a", "kind": "attic", "steps": []}]}));
         assert!(e.contains("furnish.rooms[0].kind"), "{e}");
-        let e = bad(serde_json::json!({"rooms": [{"id": "a", "kind": "wc", "steps": [{"place": "wc", "grid": "wc"}]}]}));
+        let e = bad(
+            serde_json::json!({"rooms": [{"id": "a", "kind": "wc", "steps": [{"place": "wc", "grid": "wc"}]}]}),
+        );
         assert!(e.contains("furnish.rooms[0].steps[0]"), "{e}");
-        let e = bad(serde_json::json!({"sets": {"y": {"w": 1, "d": 1, "parts": [{"item": "bed2", "at": [0, 0]}]}}}));
+        let e = bad(
+            serde_json::json!({"sets": {"y": {"w": 1, "d": 1, "parts": [{"item": "bed2", "at": [0, 0]}]}}}),
+        );
         assert!(e.contains("outside the set zone"), "{e}");
         let e = bad(serde_json::json!({"rooms": {"wc": {"kind": "attic"}}}));
         assert!(e.contains("furnish.rooms.wc.kind"), "{e}");
@@ -1369,7 +1652,10 @@ mod tests {
         let ids = |r: &Rules| r.rooms.iter().map(|x| x.id.clone()).collect::<Vec<_>>();
         let base = rules_for(None).unwrap();
         // one rule changed: the others stay, in their order
-        let p = rules_for(Some(&serde_json::json!({"rooms": {"wc": {"min_area": 2.0}}}))).unwrap();
+        let p = rules_for(Some(
+            &serde_json::json!({"rooms": {"wc": {"min_area": 2.0}}}),
+        ))
+        .unwrap();
         assert_eq!(ids(&p), ids(&base));
         assert_eq!(p.rule("wc").unwrap().min_area, 2.0);
         assert_eq!(p.rule("wc").unwrap().steps, base.rule("wc").unwrap().steps);
@@ -1383,8 +1669,16 @@ mod tests {
         let got = ids(&p);
         assert!(!got.contains(&"wc_block".to_string()));
         assert_eq!(got[0], "parking");
-        let at = |id: &str| got.iter().position(|x| x == id).unwrap_or_else(|| panic!("{id} in {got:?}"));
-        assert_eq!(at("sauna"), at("bath_accessible") + 1, "order 15 sits between orders 10 and 20: {got:?}");
+        let at = |id: &str| {
+            got.iter()
+                .position(|x| x == id)
+                .unwrap_or_else(|| panic!("{id} in {got:?}"))
+        };
+        assert_eq!(
+            at("sauna"),
+            at("bath_accessible") + 1,
+            "order 15 sits between orders 10 and 20: {got:?}"
+        );
         assert_eq!(at("bath_full"), at("sauna") + 1, "{got:?}");
         assert_eq!(got.len(), base.rooms.len() + 1 - 1);
         // the older list form replaces them all and keeps its own order

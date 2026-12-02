@@ -20,7 +20,9 @@ fn count(t: &str, e: &str) -> usize {
 fn classes_of(m: &Model) -> BTreeMap<String, usize> {
     let mut n = BTreeMap::new();
     for (_, s) in m.solids(None).unwrap() {
-        let k = s.ifc.map_or("IfcBuildingElementProxy".to_string(), |c| c.class);
+        let k = s
+            .ifc
+            .map_or("IfcBuildingElementProxy".to_string(), |c| c.class);
         *n.entry(k).or_default() += 1;
     }
     n
@@ -36,15 +38,29 @@ fn recipe_round_trip(name: &str) {
     let mut by_role: BTreeMap<String, usize> = BTreeMap::new();
     let mut want: BTreeMap<String, usize> = BTreeMap::new();
     for op in &run.env.groups[0].ops {
-        let Op::Geometry(GeoOp::Solid { name, ifc, .. }) = op else { continue };
-        let role = name.as_deref().unwrap_or("").split(' ').next().unwrap_or("").to_string();
+        let Op::Geometry(GeoOp::Solid { name, ifc, .. }) = op else {
+            continue;
+        };
+        let role = name
+            .as_deref()
+            .unwrap_or("")
+            .split(' ')
+            .next()
+            .unwrap_or("")
+            .to_string();
         let class = match ROLE_IFC.iter().find(|r| r.0 == role) {
             Some(&(_, c, p)) => {
                 let got = ifc.as_ref().expect("a role in the table has a class");
-                assert_eq!((got.class.as_str(), got.predefined.as_deref()), (c, Some(p)), "{role}");
+                assert_eq!(
+                    (got.class.as_str(), got.predefined.as_deref()),
+                    (c, Some(p)),
+                    "{role}"
+                );
                 c.to_string()
             }
-            None => ifc.as_ref().map_or("IfcBuildingElementProxy".into(), |c| c.class.clone()),
+            None => ifc
+                .as_ref()
+                .map_or("IfcBuildingElementProxy".into(), |c| c.class.clone()),
         };
         *by_role.entry(role).or_default() += 1;
         *want.entry(class).or_default() += 1;
@@ -55,13 +71,18 @@ fn recipe_round_trip(name: &str) {
         "{name}: no classed parts {want:?}"
     );
 
-    let r = m.apply_envelope(&run.env).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let r = m
+        .apply_envelope(&run.env)
+        .unwrap_or_else(|e| panic!("{name}: {e}"));
     let keys: HashMap<u32, &str> = run.parts.iter().map(|p| (p.slot, p.key.as_str())).collect();
     let parts: Vec<RecipePart> = r
         .created
         .iter()
         .filter_map(|(slot, rf)| match rf {
-            Ref::Id { cat: Cat::Solid, id } => Some(RecipePart {
+            Ref::Id {
+                cat: Cat::Solid,
+                id,
+            } => Some(RecipePart {
                 key: keys.get(slot)?.to_string(),
                 tbl: "solid".into(),
                 el: *id,
@@ -69,7 +90,11 @@ fn recipe_round_trip(name: &str) {
             _ => None,
         })
         .collect();
-    assert_eq!(parts.len(), run.parts.len(), "{name}: every part is a solid row");
+    assert_eq!(
+        parts.len(),
+        run.parts.len(),
+        "{name}: every part is a solid row"
+    );
     m.recipe_add(
         &Recipe {
             id: 0,
@@ -96,13 +121,24 @@ fn recipe_round_trip(name: &str) {
     }
     for (class, n) in &want {
         let e = class.to_ascii_uppercase();
-        let asm = if e == "IFCELEMENTASSEMBLY" { groups.len() } else { 0 };
+        let asm = if e == "IFCELEMENTASSEMBLY" {
+            groups.len()
+        } else {
+            0
+        };
         assert_eq!(count(&t, &e), n + asm, "{name}: {class}");
     }
     if !want.contains_key("IfcElementAssembly") {
-        assert_eq!(count(&t, "IFCELEMENTASSEMBLY"), groups.len(), "{name}: {groups:?}");
+        assert_eq!(
+            count(&t, "IFCELEMENTASSEMBLY"),
+            groups.len(),
+            "{name}: {groups:?}"
+        );
     }
-    let aggs = t.lines().filter(|x| x.contains("=IFCRELAGGREGATES(")).count();
+    let aggs = t
+        .lines()
+        .filter(|x| x.contains("=IFCRELAGGREGATES("))
+        .count();
     assert!(aggs >= 3 + groups.len(), "{name}: {aggs} aggregations");
     let rep = validate_ifc(t.as_bytes());
     assert!(rep.is_clean(), "{name}: {}", rep.brief(10));
@@ -116,8 +152,13 @@ fn recipe_round_trip(name: &str) {
 #[test]
 fn every_role_class_is_on_the_allow_list() {
     for (role, class, pre) in ROLE_IFC {
-        let c = ddc_model::SolidIfc::new(class, Some(*pre)).unwrap_or_else(|e| panic!("{role}: {e}"));
-        assert_eq!((c.class.as_str(), c.predefined.as_str()), (*class, *pre), "{role}");
+        let c =
+            ddc_model::SolidIfc::new(class, Some(*pre)).unwrap_or_else(|e| panic!("{role}: {e}"));
+        assert_eq!(
+            (c.class.as_str(), c.predefined.as_str()),
+            (*class, *pre),
+            "{role}"
+        );
     }
 }
 

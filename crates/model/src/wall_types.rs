@@ -104,8 +104,14 @@ impl LayerFn {
         } else if has(&["air", "\u{432}\u{43e}\u{437}\u{434}\u{443}\u{448}"]) {
             LayerFn::Air
         } else if has(&[
-            "plaster", "render", "gypsum", "paint", "tile", "\u{448}\u{442}\u{443}\u{43a}",
-            "\u{433}\u{438}\u{43f}\u{441}", "\u{43e}\u{431}\u{43b}\u{438}\u{446}",
+            "plaster",
+            "render",
+            "gypsum",
+            "paint",
+            "tile",
+            "\u{448}\u{442}\u{443}\u{43a}",
+            "\u{433}\u{438}\u{43f}\u{441}",
+            "\u{43e}\u{431}\u{43b}\u{438}\u{446}",
         ]) {
             LayerFn::Finish1
         } else {
@@ -415,7 +421,10 @@ fn read_flags(db: &Connection, id: i64) -> Result<Flags, Error> {
     };
     let mut st = db.prepare(sql)?;
     let rows = st.query_map([id], |r| {
-        Ok((r.get::<_, i64>(0)?, (r.get::<_, i64>(1)? != 0, r.get(2)?, r.get(3)?)))
+        Ok((
+            r.get::<_, i64>(0)?,
+            (r.get::<_, i64>(1)? != 0, r.get(2)?, r.get(3)?),
+        ))
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
@@ -483,7 +492,12 @@ fn write_layers(db: &Connection, id: i64, layers: &[TypeLayer]) -> Result<(), Er
     for (pos, l) in layers.iter().enumerate() {
         db.execute(
             "INSERT INTO wall_type_layer(wtype, pos, material, thickness) VALUES (?1,?2,?3,?4)",
-            params![id, pos as i64, crate::material_look::assign(l.function.key(), &l.material, ""), l.thickness],
+            params![
+                id,
+                pos as i64,
+                crate::material_look::assign(l.function.key(), &l.material, ""),
+                l.thickness
+            ],
         )?;
         db.execute(
             "INSERT OR REPLACE INTO wall_layer_flag(wtype, pos, core, priority, function) \
@@ -534,7 +548,9 @@ fn write_type(
     align: Align,
 ) -> Result<(EditReport, Inv), Error> {
     crate::wall_edit::ensure(db)?;
-    let n: i64 = db.query_row("SELECT count(*) FROM wall_type WHERE id=?1", [id], |r| r.get(0))?;
+    let n: i64 = db.query_row("SELECT count(*) FROM wall_type WHERE id=?1", [id], |r| {
+        r.get(0)
+    })?;
     if n == 0 {
         return bad("no such wall type");
     }
@@ -686,8 +702,12 @@ impl Model {
 
     /// Placed walls of a type, by id.
     pub fn walls_of_type(&self, id: i64) -> Result<Vec<i64>, Error> {
-        let mut st = self.db.prepare("SELECT id FROM wall WHERE wtype=?1 ORDER BY id")?;
-        let v = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        let mut st = self
+            .db
+            .prepare("SELECT id FROM wall WHERE wtype=?1 ORDER BY id")?;
+        let v = st
+            .query_map([id], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
         Ok(v)
     }
 
@@ -726,7 +746,11 @@ impl Model {
                 )));
             }
             let inv = Inv::default().restore(db, "wall_type", "id", id)?;
-            if db.execute("UPDATE wall_type SET name=?2 WHERE id=?1", params![id, name])? == 0 {
+            if db.execute(
+                "UPDATE wall_type SET name=?2 WHERE id=?1",
+                params![id, name],
+            )? == 0
+            {
                 return bad("no such wall type");
             }
             Ok(((), id, inv))
@@ -779,7 +803,9 @@ impl Model {
             let mut names = vec![];
             for id in &ids {
                 let Some(name) = free.get(id) else {
-                    return Err(Error::Invalid(format!("wall type {id} is in use or missing")));
+                    return Err(Error::Invalid(format!(
+                        "wall type {id} is in use or missing"
+                    )));
                 };
                 let rows = snapshot(db, *id)?;
                 for (t, cond) in OWNED {
@@ -838,8 +864,11 @@ impl Model {
                 .optional()?
                 .ok_or_else(|| Error::Invalid("no such archived type".into()))?;
             let tables: J = serde_json::from_str(&rows)?;
-            let id_free: i64 =
-                db.query_row("SELECT count(*) FROM wall_type WHERE id=?1", [src_id], |r| r.get(0))?;
+            let id_free: i64 = db.query_row(
+                "SELECT count(*) FROM wall_type WHERE id=?1",
+                [src_id],
+                |r| r.get(0),
+            )?;
             let new_name = free_name_in(db, &name)?;
             let new = if id_free == 0 {
                 db.execute(
@@ -874,7 +903,9 @@ impl Model {
                     .filter_map(|c| c.as_str().map(String::from))
                     .collect();
                 let key = id_col(t);
-                let ph = (1..=cols.len()).map(|i| format!("?{i}")).collect::<Vec<_>>();
+                let ph = (1..=cols.len())
+                    .map(|i| format!("?{i}"))
+                    .collect::<Vec<_>>();
                 let sql = format!(
                     "INSERT OR REPLACE INTO {t}({}) VALUES ({})",
                     cols.join(","),
@@ -906,9 +937,11 @@ impl Model {
         for t in &pack.types {
             let found: Option<i64> = self
                 .db
-                .query_row("SELECT id FROM wall_type WHERE name=?1", [t.name.trim()], |r| {
-                    r.get(0)
-                })
+                .query_row(
+                    "SELECT id FROM wall_type WHERE name=?1",
+                    [t.name.trim()],
+                    |r| r.get(0),
+                )
                 .optional()?;
             let (fate, walls) = match found {
                 None => (ImportFate::New, 0),
@@ -971,11 +1004,10 @@ impl Model {
                 let name = t.name.trim();
                 match (fate, rule) {
                     (ImportFate::Conflict, Conflict::Overwrite) => {
-                        let id: i64 = db.query_row(
-                            "SELECT id FROM wall_type WHERE name=?1",
-                            [name],
-                            |r| r.get(0),
-                        )?;
+                        let id: i64 =
+                            db.query_row("SELECT id FROM wall_type WHERE name=?1", [name], |r| {
+                                r.get(0)
+                            })?;
                         let (e, i) = write_type(db, id, name, &t.layers, align)?;
                         inv = inv.then(i);
                         rep.walls += e.walls;
@@ -1004,11 +1036,10 @@ impl Model {
                     let Some(spec) = mats.iter().find(|s| s.name == m) else {
                         continue;
                     };
-                    let here: i64 = db.query_row(
-                        "SELECT count(*) FROM material WHERE name=?1",
-                        [m],
-                        |r| r.get(0),
-                    )?;
+                    let here: i64 =
+                        db.query_row("SELECT count(*) FROM material WHERE name=?1", [m], |r| {
+                            r.get(0)
+                        })?;
                     if here > 0 {
                         continue;
                     }
@@ -1060,7 +1091,8 @@ pub fn read_type_pack(path: &Path) -> Result<TypePack, Error> {
         return bad("the file holds no wall types");
     }
     let ids: Vec<(i64, String)> = {
-        let mut st = db.prepare("SELECT id, name FROM wall_type ORDER BY name COLLATE NOCASE, id")?;
+        let mut st =
+            db.prepare("SELECT id, name FROM wall_type ORDER BY name COLLATE NOCASE, id")?;
         let v = st
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<Result<_, _>>()?;

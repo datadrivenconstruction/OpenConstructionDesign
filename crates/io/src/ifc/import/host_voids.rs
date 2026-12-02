@@ -73,10 +73,15 @@ impl Rd<'_> {
                     return Err("inclined opening");
                 }
                 let (lx, ly) = (self.opening_len(b, 1)?, self.opening_len(b, 2)?);
-                [[0.0, 0.0, 0.0], [lx, 0.0, 0.0], [lx, ly, 0.0], [0.0, ly, 0.0]]
-                    .iter()
-                    .map(|p| pos.apply(*p))
-                    .collect()
+                [
+                    [0.0, 0.0, 0.0],
+                    [lx, 0.0, 0.0],
+                    [lx, ly, 0.0],
+                    [0.0, ly, 0.0],
+                ]
+                .iter()
+                .map(|p| pos.apply(*p))
+                .collect()
             }
             Some("IFCBOUNDINGBOX") => {
                 let b = self.ent(id, &[])?;
@@ -85,10 +90,15 @@ impl Rd<'_> {
                 }
                 let c = self.point(Self::reference(b, 0)?)?;
                 let (lx, ly) = (self.opening_len(b, 1)?, self.opening_len(b, 2)?);
-                [[0.0, 0.0, 0.0], [lx, 0.0, 0.0], [lx, ly, 0.0], [0.0, ly, 0.0]]
-                    .iter()
-                    .map(|p| fr.apply(add(c, *p)))
-                    .collect()
+                [
+                    [0.0, 0.0, 0.0],
+                    [lx, 0.0, 0.0],
+                    [lx, ly, 0.0],
+                    [0.0, ly, 0.0],
+                ]
+                .iter()
+                .map(|p| fr.apply(add(c, *p)))
+                .collect()
             }
             _ => return Err("unsupported opening body"),
         };
@@ -125,14 +135,18 @@ fn back(r: &[V2]) -> Vec<(f64, f64)> {
 fn same_ring(a: &[(f64, f64)], b: &[(f64, f64)]) -> bool {
     let bbox = |r: &[(f64, f64)]| {
         r.iter().fold(
-            [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY],
+            [
+                f64::INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::NEG_INFINITY,
+            ],
             |m, p| [m[0].min(p.0), m[1].min(p.1), m[2].max(p.0), m[3].max(p.1)],
         )
     };
     let (ba, bb) = (bbox(a), bbox(b));
     let (aa, ab) = (poly::area(&to2(a)).abs(), poly::area(&to2(b)).abs());
-    ba.iter().zip(bb).all(|(x, y)| (x - y).abs() <= 1e-4)
-        && (aa - ab).abs() <= 1e-4 * aa.max(1.0)
+    ba.iter().zip(bb).all(|(x, y)| (x - y).abs() <= 1e-4) && (aa - ab).abs() <= 1e-4 * aa.max(1.0)
 }
 
 /// Adds `ring` as a hole of slab `s`; a hole the profile already has counts as cut.
@@ -163,7 +177,11 @@ fn roof_hole(pl: &mut Plan, k: usize, ring: &[(f64, f64)]) -> Result<(), Why> {
     if !ring.iter().all(|p| poly::contains(&rings, v2(p.0, p.1))) {
         return Err("outside or across the roof edge");
     }
-    if pl.roof_holes.iter().any(|(r, h)| *r == k && same_ring(h, ring)) {
+    if pl
+        .roof_holes
+        .iter()
+        .any(|(r, h)| *r == k && same_ring(h, ring))
+    {
         return Ok(());
     }
     pl.roof_holes.push((k, ring.to_vec()));

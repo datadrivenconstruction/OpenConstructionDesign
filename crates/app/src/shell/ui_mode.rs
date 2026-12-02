@@ -76,10 +76,26 @@ pub struct Section {
 }
 
 pub const SECTIONS: [Section; 4] = [
-    Section { key: "model", icon: "wall", tabs: &["arch", "struct", "mass"] },
-    Section { key: "systems", icon: "duct", tabs: &["systems"] },
-    Section { key: "document", icon: "dimension", tabs: &["annotate", "view"] },
-    Section { key: "analyse", icon: "table", tabs: &["data", "manage"] },
+    Section {
+        key: "model",
+        icon: "wall",
+        tabs: &["arch", "struct", "mass"],
+    },
+    Section {
+        key: "systems",
+        icon: "duct",
+        tabs: &["systems"],
+    },
+    Section {
+        key: "document",
+        icon: "dimension",
+        tabs: &["annotate", "view"],
+    },
+    Section {
+        key: "analyse",
+        icon: "table",
+        tabs: &["data", "manage"],
+    },
 ];
 
 /// Removes the selection; last on the context bar, after a rule, in the danger colour.
@@ -92,7 +108,11 @@ fn tool(c: &ddc_ui::Command) -> bool {
 /// Flyout of `s`: (ribbon group, command ids), groups and commands in registry order.
 pub fn flyout(reg: &Registry, s: &Section) -> Vec<(String, Vec<String>)> {
     let mut out: Vec<(String, Vec<String>)> = Vec::new();
-    for c in reg.all().iter().filter(|c| tool(c) && c.tab.as_deref().is_some_and(|t| s.tabs.contains(&t))) {
+    for c in reg
+        .all()
+        .iter()
+        .filter(|c| tool(c) && c.tab.as_deref().is_some_and(|t| s.tabs.contains(&t)))
+    {
         let g = ribbon::group_name(c);
         match out.iter_mut().find(|(n, _)| n == g) {
             Some((_, v)) => v.push(c.id.clone()),
@@ -104,16 +124,26 @@ pub fn flyout(reg: &Registry, s: &Section) -> Vec<(String, Vec<String>)> {
 
 /// The rail's own buttons (surface T), registry order.
 pub fn rail_cmds(reg: &Registry) -> Vec<String> {
-    reg.all().iter().filter(|c| c.on("T")).map(|c| c.id.clone()).collect()
+    reg.all()
+        .iter()
+        .filter(|c| c.on("T"))
+        .map(|c| c.id.clone())
+        .collect()
 }
 
 /// The dock: the creation tools of the model and document tabs, priority 1 first.
 pub fn dock_tools(reg: &Registry) -> Vec<String> {
     let tabs = ["arch", "struct", "annotate"];
-    let mut v: Vec<&ddc_ui::Command> =
-        reg.all().iter().filter(|c| tool(c) && c.tab.as_deref().is_some_and(|t| tabs.contains(&t))).collect();
+    let mut v: Vec<&ddc_ui::Command> = reg
+        .all()
+        .iter()
+        .filter(|c| tool(c) && c.tab.as_deref().is_some_and(|t| tabs.contains(&t)))
+        .collect();
     v.sort_by_key(|c| c.priority.unwrap_or(5));
-    v.into_iter().take(k::DOCK_TOOLS).map(|c| c.id.clone()).collect()
+    v.into_iter()
+        .take(k::DOCK_TOOLS)
+        .map(|c| c.id.clone())
+        .collect()
 }
 
 /// The context bar of a selection of `category`: its first commands on surface C.
@@ -188,12 +218,21 @@ fn btn(
     on: bool,
     enabled: bool,
 ) -> bool {
-    let resp = ui.interact(r, id, if enabled { Sense::click() } else { Sense::hover() });
+    let resp = ui.interact(
+        r,
+        id,
+        if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
+    );
     let l = label.to_string();
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, enabled, on, &l));
     let th = &app.sh.theme;
     if on {
-        ui.painter().rect_filled(r, th.radius("md"), th.c("accent.subtle"));
+        ui.painter()
+            .rect_filled(r, th.radius("md"), th.c("accent.subtle"));
     }
     let fg = widgets::paint_state(ui, th, r, &resp, false);
     let ink = if !enabled {
@@ -203,8 +242,15 @@ fn btn(
     } else {
         fg
     };
-    let name = if on { format!("{icon}.fill") } else { icon.to_string() };
-    let ic = Rect::from_center_size(pos2(r.left() + k::BUTTON / 2.0, r.center().y), Vec2::splat(k::ICON));
+    let name = if on {
+        format!("{icon}.fill")
+    } else {
+        icon.to_string()
+    };
+    let ic = Rect::from_center_size(
+        pos2(r.left() + k::BUTTON / 2.0, r.center().y),
+        Vec2::splat(k::ICON),
+    );
     app.sh.icons.paint(ui, &name, k::ICON as u32, ic, ink);
     widgets::rich_tooltip(resp, th, label, "", keys).clicked() && enabled
 }
@@ -229,7 +275,9 @@ fn capsule(th: &ddc_ui::Theme) -> egui::Frame {
 pub(super) fn badge_w(ui: &egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog) -> f32 {
     crate::update::pending_version().map_or(0.0, |v| {
         let t = cat.tf("update_check.badge", &[("v", v.as_str())]);
-        let g = ui.painter().layout_no_wrap(t, th.font(Role::Label), egui::Color32::PLACEHOLDER);
+        let g = ui
+            .painter()
+            .layout_no_wrap(t, th.font(Role::Label), egui::Color32::PLACEHOLDER);
         crate::update::pill::width(g.size().x)
     })
 }
@@ -260,13 +308,22 @@ impl EditorApp {
     fn cmd_text(&self, id: &str) -> (String, String, String) {
         let c = &self.sh.cat;
         match self.sh.reg.get(id) {
-            Some(cmd) => (cmd.icon.clone(), c.t(&cmd.label_key()), cmd.mnemonic.clone().unwrap_or_default()),
+            Some(cmd) => (
+                cmd.icon.clone(),
+                c.t(&cmd.label_key()),
+                cmd.mnemonic.clone().unwrap_or_default(),
+            ),
             None => (String::new(), id.to_string(), String::new()),
         }
     }
 
     /// The Rail or Minimal surfaces over the canvas `area`; nothing in Ribbon mode.
-    pub(super) fn mode_surfaces(&mut self, ctx: &egui::Context, area: Rect, fire: &mut Vec<String>) {
+    pub(super) fn mode_surfaces(
+        &mut self,
+        ctx: &egui::Context,
+        area: Rect,
+        fire: &mut Vec<String>,
+    ) {
         let mode = self.ui_mode();
         if mode == UiMode::Ribbon || !area.is_positive() || self.chrome_clean() {
             return;
@@ -312,8 +369,16 @@ impl EditorApp {
         }
         let rtl = ddc_ui::i18n::rtl();
         let expanded = self.chrome.rail.expanded;
-        let w = if expanded { k::RAIL_W_EXPANDED } else { k::RAIL_W } - 2.0 * k::INSET;
-        let x = if rtl { area.right() - k::EDGE - w - 2.0 * k::INSET } else { area.left() + k::EDGE };
+        let w = if expanded {
+            k::RAIL_W_EXPANDED
+        } else {
+            k::RAIL_W
+        } - 2.0 * k::INSET;
+        let x = if rtl {
+            area.right() - k::EDGE - w - 2.0 * k::INSET
+        } else {
+            area.left() + k::EDGE
+        };
         let th = self.sh.theme.clone();
         let own = rail_cmds(&self.sh.reg);
         let mut picked: Option<String> = None;
@@ -326,14 +391,26 @@ impl EditorApp {
             .show(ctx, |ui| {
                 ui.set_opacity(t);
                 ui.spacing_mut().item_spacing = Vec2::Y * k::GAP;
-                let row = |ui: &mut egui::Ui| ui.allocate_exact_size(vec2(w, k::BUTTON), Sense::hover()).0;
+                let row = |ui: &mut egui::Ui| {
+                    ui.allocate_exact_size(vec2(w, k::BUTTON), Sense::hover()).0
+                };
                 capsule(&th).show(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::ZERO;
                     for id in &own {
                         let r = row(ui);
                         let (icon, label, keys) = self.cmd_text(id);
                         let en = self.cmd_enabled(id);
-                        if btn(ui, self, r, egui::Id::new(("rail.t", id.as_str())), &icon, &label, &keys, false, en) {
+                        if btn(
+                            ui,
+                            self,
+                            r,
+                            egui::Id::new(("rail.t", id.as_str())),
+                            &icon,
+                            &label,
+                            &keys,
+                            false,
+                            en,
+                        ) {
                             picked = Some(id.clone());
                         }
                         if expanded {
@@ -352,7 +429,17 @@ impl EditorApp {
                             .as_deref()
                             .and_then(|id| self.sh.reg.get(id))
                             .map_or(s.icon.to_string(), |c| c.icon.clone());
-                        if btn(ui, self, r, egui::Id::new(("rail.s", i)), &icon, &label, "", on, true) {
+                        if btn(
+                            ui,
+                            self,
+                            r,
+                            egui::Id::new(("rail.s", i)),
+                            &icon,
+                            &label,
+                            "",
+                            on,
+                            true,
+                        ) {
                             toggle = Some(i);
                         }
                         if expanded {
@@ -377,9 +464,15 @@ impl EditorApp {
         if let Some(i) = self.chrome.rail.fly_shown {
             // slides out of the rail by one inset as it fades in
             let slide = (1.0 - ft) * k::INSET * if rtl { 1.0 } else { -1.0 };
-            let fx = if rtl { rail_rect.left() - k::GAP - k::FLYOUT_W } else { rail_rect.right() + k::GAP } + slide;
+            let fx = if rtl {
+                rail_rect.left() - k::GAP - k::FLYOUT_W
+            } else {
+                rail_rect.right() + k::GAP
+            } + slide;
             let live = open == Some(i);
-            if let Some(id) = self.flyout_panel(ctx, i, pos2(fx, rail_rect.top()), rail_rect, ft, live) {
+            if let Some(id) =
+                self.flyout_panel(ctx, i, pos2(fx, rail_rect.top()), rail_rect, ft, live)
+            {
                 self.chrome.rail.last[i] = Some(id.clone());
                 if !self.chrome.rail.pinned {
                     self.chrome.rail.open = None;
@@ -396,8 +489,15 @@ impl EditorApp {
         let th = &self.sh.theme;
         let x = r.left() + k::BUTTON + k::INSET;
         let ink = th.c("text.primary");
-        let g = widgets::elide(ui, label, th.font(Role::Body), ink, k::LABEL_MAX.min(r.right() - x));
-        ui.painter().galley(pos2(x, r.center().y - g.size().y / 2.0), g, ink);
+        let g = widgets::elide(
+            ui,
+            label,
+            th.font(Role::Body),
+            ink,
+            k::LABEL_MAX.min(r.right() - x),
+        );
+        ui.painter()
+            .galley(pos2(x, r.center().y - g.size().y / 2.0), g, ink);
     }
 
     /// Tiles of section `i` by ribbon group; a pick returns the command. Esc or a press on the
@@ -422,38 +522,60 @@ impl EditorApp {
             .fixed_pos(snap(ctx, at))
             .show(ctx, |ui| {
                 ui.set_opacity(t);
-                capsule(&th).inner_margin(egui::Margin::same(k::GAP as i8)).show(ui, |ui| {
-                    ui.set_width(k::FLYOUT_W - 2.0 * k::GAP);
-                    ui.horizontal(|ui| {
-                        let title = self.sh.cat.t(&format!("rail.{}", SECTIONS[i].key));
-                        ui.label(th.rich(Role::BodyStrong, &title).color(th.c("text.primary")));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let tip = self.sh.cat.t("rail.pin");
-                            let s = &mut self.sh;
-                            let pin = self.chrome.rail.pinned;
-                            if widgets::icon_button(ui, &mut s.icons, &s.theme, "pin", pin, &tip).clicked() {
-                                self.chrome.rail.pinned = !pin;
-                            }
-                        });
-                    });
-                    egui::ScrollArea::vertical().max_height((ctx.screen_rect().height() - at.y - 48.0).max(160.0)).show(ui, |ui| {
-                        for (g, ids) in &groups {
-                            ui.add_space(k::INSET);
-                            let title = self.sh.cat.t(&format!("rgroup.{g}"));
-                            ui.label(th.rich(Role::Caption, &title).color(th.c("text.secondary")));
-                            for chunk in ids.chunks(3) {
-                                ui.horizontal(|ui| {
-                                    ui.spacing_mut().item_spacing.x = k::INSET;
-                                    for id in chunk {
-                                        if let Some(id) = self.tile(ui, id) {
-                                            out = Some(id);
-                                        }
+                capsule(&th)
+                    .inner_margin(egui::Margin::same(k::GAP as i8))
+                    .show(ui, |ui| {
+                        ui.set_width(k::FLYOUT_W - 2.0 * k::GAP);
+                        ui.horizontal(|ui| {
+                            let title = self.sh.cat.t(&format!("rail.{}", SECTIONS[i].key));
+                            ui.label(
+                                th.rich(Role::BodyStrong, &title)
+                                    .color(th.c("text.primary")),
+                            );
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    let tip = self.sh.cat.t("rail.pin");
+                                    let s = &mut self.sh;
+                                    let pin = self.chrome.rail.pinned;
+                                    if widgets::icon_button(
+                                        ui,
+                                        &mut s.icons,
+                                        &s.theme,
+                                        "pin",
+                                        pin,
+                                        &tip,
+                                    )
+                                    .clicked()
+                                    {
+                                        self.chrome.rail.pinned = !pin;
                                     }
-                                });
-                            }
-                        }
+                                },
+                            );
+                        });
+                        egui::ScrollArea::vertical()
+                            .max_height((ctx.screen_rect().height() - at.y - 48.0).max(160.0))
+                            .show(ui, |ui| {
+                                for (g, ids) in &groups {
+                                    ui.add_space(k::INSET);
+                                    let title = self.sh.cat.t(&format!("rgroup.{g}"));
+                                    ui.label(
+                                        th.rich(Role::Caption, &title)
+                                            .color(th.c("text.secondary")),
+                                    );
+                                    for chunk in ids.chunks(3) {
+                                        ui.horizontal(|ui| {
+                                            ui.spacing_mut().item_spacing.x = k::INSET;
+                                            for id in chunk {
+                                                if let Some(id) = self.tile(ui, id) {
+                                                    out = Some(id);
+                                                }
+                                            }
+                                        });
+                                    }
+                                }
+                            });
                     });
-                });
             });
         if !live {
             return None;
@@ -461,7 +583,10 @@ impl EditorApp {
         let r = shown.response.rect;
         let away = ctx.input(|inp| {
             inp.pointer.any_pressed()
-                && inp.pointer.interact_pos().is_some_and(|p| !r.contains(p) && !rail.contains(p))
+                && inp
+                    .pointer
+                    .interact_pos()
+                    .is_some_and(|p| !r.contains(p) && !rail.contains(p))
         });
         let esc = ctx.input_mut(|inp| inp.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         if esc || (away && !self.chrome.rail.pinned) {
@@ -480,20 +605,43 @@ impl EditorApp {
         let th = &self.sh.theme;
         let on = self.active_command() == Some(id);
         if on {
-            ui.painter().rect_filled(r, th.radius("md"), th.c("accent.subtle"));
+            ui.painter()
+                .rect_filled(r, th.radius("md"), th.c("accent.subtle"));
         }
         let fg = widgets::paint_state(ui, th, r, &resp, false);
-        let ink = if !en { ddc_ui::icons::tint(th, ddc_ui::icons::Tint::Disabled) } else if on { th.c("accent") } else { fg };
+        let ink = if !en {
+            ddc_ui::icons::tint(th, ddc_ui::icons::Tint::Disabled)
+        } else if on {
+            th.c("accent")
+        } else {
+            fg
+        };
         let name = if on { format!("{icon}.fill") } else { icon };
         let ic = Rect::from_center_size(pos2(r.center().x, r.top() + 18.0), Vec2::splat(k::ICON));
         self.sh.icons.paint(ui, &name, k::ICON as u32, ic, ink);
         // one line cut with an ellipsis at the budget; the tooltip carries the full name
         let ink = th.c("text.primary");
-        let g = widgets::elide(ui, &label, th.font(Role::RibbonLabel), ink, k::TILE_LABEL_MAX);
+        let g = widgets::elide(
+            ui,
+            &label,
+            th.font(Role::RibbonLabel),
+            ink,
+            k::TILE_LABEL_MAX,
+        );
         let p = ui.painter();
-        p.galley(pos2(r.center().x, r.bottom() - 14.0) - g.size() / 2.0, g, ink);
+        p.galley(
+            pos2(r.center().x, r.bottom() - 14.0) - g.size() / 2.0,
+            g,
+            ink,
+        );
         if !keys.is_empty() {
-            p.text(r.right_top() + vec2(-4.0, 4.0), Align2::RIGHT_TOP, &keys, th.font(Role::Caption), th.c("text.secondary"));
+            p.text(
+                r.right_top() + vec2(-4.0, 4.0),
+                Align2::RIGHT_TOP,
+                &keys,
+                th.font(Role::Caption),
+                th.c("text.secondary"),
+            );
         }
         (widgets::rich_tooltip(resp, th, &label, "", &keys).clicked() && en).then(|| id.to_string())
     }
@@ -502,10 +650,16 @@ impl EditorApp {
     fn dock(&mut self, ctx: &egui::Context, area: Rect, fire: &mut Vec<String>) {
         let th = self.sh.theme.clone();
         let mut ids = dock_tools(&self.sh.reg);
-        ids.extend([ribbon::PALETTE_CMD.to_string(), ribbon::ASK_AI_CMD.to_string()]);
+        ids.extend([
+            ribbon::PALETTE_CMD.to_string(),
+            ribbon::ASK_AI_CMD.to_string(),
+        ]);
         let n = ids.len() as f32;
         let w = n * k::DOCK_BTN + (n - 1.0) * k::DOCK_GAP + 2.0 * k::INSET;
-        let at = pos2(area.center().x - w / 2.0, area.bottom() - k::EDGE - k::DOCK_BTN - 2.0 * k::INSET);
+        let at = pos2(
+            area.center().x - w / 2.0,
+            area.bottom() - k::EDGE - k::DOCK_BTN - 2.0 * k::INSET,
+        );
         let mut out = None;
         let dock_id = egui::Id::new("ddc.dock");
         let t = fade(ctx, &th, dock_id, true);
@@ -518,11 +672,22 @@ impl EditorApp {
                     ui.spacing_mut().item_spacing.x = k::DOCK_GAP;
                     ui.horizontal(|ui| {
                         for id in &ids {
-                            let (r, _) = ui.allocate_exact_size(Vec2::splat(k::DOCK_BTN), Sense::hover());
+                            let (r, _) =
+                                ui.allocate_exact_size(Vec2::splat(k::DOCK_BTN), Sense::hover());
                             let (icon, label, keys) = self.cmd_text(id);
                             let en = self.cmd_enabled(id);
                             let on = self.active_command() == Some(id.as_str());
-                            if btn(ui, self, r, egui::Id::new(("dock", id.as_str())), &icon, &label, &keys, on, en) {
+                            if btn(
+                                ui,
+                                self,
+                                r,
+                                egui::Id::new(("dock", id.as_str())),
+                                &icon,
+                                &label,
+                                &keys,
+                                on,
+                                en,
+                            ) {
                                 out = Some(id.clone());
                             }
                         }
@@ -536,7 +701,12 @@ impl EditorApp {
     /// Placed by `ctxbar_anchor` in the canvas less the rail or the dock; fades in and out.
     fn context_bar(&mut self, ctx: &egui::Context, area: Rect, fire: &mut Vec<String>) {
         let th = self.sh.theme.clone();
-        let now = self.sh.ribbon.context.clone().filter(|_| !self.ed.selection.is_empty());
+        let now = self
+            .sh
+            .ribbon
+            .context
+            .clone()
+            .filter(|_| !self.ed.selection.is_empty());
         let live = now.is_some();
         if live {
             self.chrome.rail.ctx_shown = now;
@@ -552,8 +722,16 @@ impl EditorApp {
         let mut bounds = area.shrink(k::EDGE);
         if self.ui_mode() == UiMode::Rail {
             // the rail, and the flyout beside it while one is shown
-            let rail = if self.chrome.rail.expanded { k::RAIL_W_EXPANDED } else { k::RAIL_W };
-            let fly = if self.chrome.rail.fly_shown.is_some() { k::GAP + k::FLYOUT_W } else { 0.0 };
+            let rail = if self.chrome.rail.expanded {
+                k::RAIL_W_EXPANDED
+            } else {
+                k::RAIL_W
+            };
+            let fly = if self.chrome.rail.fly_shown.is_some() {
+                k::GAP + k::FLYOUT_W
+            } else {
+                0.0
+            };
             let w = rail + fly + k::GAP;
             if ddc_ui::i18n::rtl() {
                 bounds.max.x -= w;
@@ -565,7 +743,11 @@ impl EditorApp {
         }
         // while fading out it stays where it was
         let sel_key = bar_id.with("sel");
-        let sel = if live { self.selection_screen() } else { ctx.data(|d| d.get_temp(sel_key)).flatten() };
+        let sel = if live {
+            self.selection_screen()
+        } else {
+            ctx.data(|d| d.get_temp(sel_key)).flatten()
+        };
         ctx.data_mut(|d| d.insert_temp(sel_key, sel));
         let (at, pivot) = ctxbar_anchor(sel, bounds);
         let mut ids = ctx_cmds(&self.sh.reg, &cat_key);
@@ -584,27 +766,51 @@ impl EditorApp {
                     ui.horizontal_centered(|ui| {
                         ui.spacing_mut().item_spacing.x = k::INSET;
                         ui.add_space(k::INSET);
-                        ui.label(th.rich(Role::BodyStrong, &cat_label).color(th.c("text.primary")));
+                        ui.label(
+                            th.rich(Role::BodyStrong, &cat_label)
+                                .color(th.c("text.primary")),
+                        );
                         ui.add_space(k::GAP);
                         for id in &ids {
-                            let (r, _) = ui.allocate_exact_size(Vec2::splat(k::BUTTON), Sense::hover());
+                            let (r, _) =
+                                ui.allocate_exact_size(Vec2::splat(k::BUTTON), Sense::hover());
                             let (icon, label, keys) = self.cmd_text(id);
                             let en = self.cmd_enabled(id);
-                            if btn(ui, self, r, egui::Id::new(("ctxbar", id.as_str())), &icon, &label, &keys, false, en) {
+                            if btn(
+                                ui,
+                                self,
+                                r,
+                                egui::Id::new(("ctxbar", id.as_str())),
+                                &icon,
+                                &label,
+                                &keys,
+                                false,
+                                en,
+                            ) {
                                 out = Some(id.clone());
                             }
                         }
                         if self.sh.reg.get(DELETE_CMD).is_some() {
                             ui.separator();
-                            let (r, resp) = ui.allocate_exact_size(Vec2::splat(k::BUTTON), Sense::click());
+                            let (r, resp) =
+                                ui.allocate_exact_size(Vec2::splat(k::BUTTON), Sense::click());
                             let label = self.sh.cat.t("cmd.mod.delete");
                             let l = label.clone();
-                            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &l));
+                            resp.widget_info(|| {
+                                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &l)
+                            });
                             let ths = &self.sh.theme;
                             widgets::paint_state(ui, ths, r, &resp, false);
-                            let icon = self.sh.reg.get(DELETE_CMD).map(|c| c.icon.clone()).unwrap_or_default();
+                            let icon = self
+                                .sh
+                                .reg
+                                .get(DELETE_CMD)
+                                .map(|c| c.icon.clone())
+                                .unwrap_or_default();
                             let ic = Rect::from_center_size(r.center(), Vec2::splat(k::ICON));
-                            self.sh.icons.paint(ui, &icon, k::ICON as u32, ic, ths.c("error"));
+                            self.sh
+                                .icons
+                                .paint(ui, &icon, k::ICON as u32, ic, ths.c("error"));
                             if widgets::rich_tooltip(resp, ths, &label, "", "Del").clicked() {
                                 out = Some(DELETE_CMD.to_string());
                             }
@@ -622,14 +828,21 @@ impl EditorApp {
             (0..8usize)
                 .filter_map(|i| {
                     let pick = |bit: usize, lo: f32, hi: f32| if i & bit == 0 { lo } else { hi };
-                    let (x, y, z) = (pick(1, b.min.x, b.max.x), pick(2, b.min.y, b.max.y), pick(4, b.min.z, b.max.z));
+                    let (x, y, z) = (
+                        pick(1, b.min.x, b.max.x),
+                        pick(2, b.min.y, b.max.y),
+                        pick(4, b.min.z, b.max.z),
+                    );
                     self.view.screen_of(ddc_render::glam::Vec3::new(x, y, z))
                 })
                 .collect()
         } else {
             [(b.min.x, b.min.y), (b.max.x, b.max.y)]
                 .iter()
-                .filter_map(|&(x, y)| self.plan.screen_of(ddc_geom::v2(f64::from(x), f64::from(y))))
+                .filter_map(|&(x, y)| {
+                    self.plan
+                        .screen_of(ddc_geom::v2(f64::from(x), f64::from(y)))
+                })
                 .collect()
         };
         (!pts.is_empty()).then(|| Rect::from_points(&pts))
@@ -640,27 +853,53 @@ impl EditorApp {
 pub fn preview(p: &egui::Painter, th: &ddc_ui::Theme, r: Rect, mode: UiMode) {
     let rad = th.radius("sm");
     p.rect_filled(r, rad, th.c("bg.viewport"));
-    p.rect_stroke(r, rad, Stroke::new(1.0_f32, th.c("border.subtle")), StrokeKind::Inside);
+    p.rect_stroke(
+        r,
+        rad,
+        Stroke::new(1.0_f32, th.c("border.subtle")),
+        StrokeKind::Inside,
+    );
     let chip = th.c("bg.canvas_chip");
     let edge = Stroke::new(1.0_f32, th.c("border.overlay"));
     let ink = th.c("text.secondary");
     let accent = th.c("accent");
     // a floor plan, faint, so the cards read as the canvas
     let plan = r.shrink(r.height() * 0.22);
-    p.rect_stroke(plan, 0.0, Stroke::new(1.0_f32, th.c("border.strong")), StrokeKind::Inside);
-    p.vline(plan.center().x, plan.y_range(), Stroke::new(1.0_f32, th.c("border.strong")));
+    p.rect_stroke(
+        plan,
+        0.0,
+        Stroke::new(1.0_f32, th.c("border.strong")),
+        StrokeKind::Inside,
+    );
+    p.vline(
+        plan.center().x,
+        plan.y_range(),
+        Stroke::new(1.0_f32, th.c("border.strong")),
+    );
     match mode {
         UiMode::Ribbon => {
             let band = Rect::from_min_size(r.min, vec2(r.width(), r.height() * 0.3));
             p.rect_filled(band, rad, th.c("bg.panel"));
-            p.hline(band.x_range(), band.bottom(), Stroke::new(1.0_f32, th.c("border.subtle")));
+            p.hline(
+                band.x_range(),
+                band.bottom(),
+                Stroke::new(1.0_f32, th.c("border.subtle")),
+            );
             for i in 0..4 {
                 let x = band.left() + 6.0 + i as f32 * 16.0;
-                p.rect_filled(Rect::from_min_size(pos2(x, band.top() + 4.0), vec2(12.0, 3.0)), 1.0, if i == 0 { accent } else { ink });
+                p.rect_filled(
+                    Rect::from_min_size(pos2(x, band.top() + 4.0), vec2(12.0, 3.0)),
+                    1.0,
+                    if i == 0 { accent } else { ink },
+                );
             }
             for i in 0..6 {
                 let x = band.left() + 6.0 + i as f32 * 14.0;
-                p.rect_filled(Rect::from_min_size(pos2(x, band.top() + 10.0), vec2(10.0, 10.0)), 2.0, ink.gamma_multiply(0.5));
+                p.rect_filled(
+                    Rect::from_min_size(pos2(x, band.top() + 10.0), vec2(10.0, 10.0)),
+                    2.0,
+                    ink.gamma_multiply(0.5),
+                );
             }
         }
         UiMode::Rail => {
@@ -671,19 +910,32 @@ pub fn preview(p: &egui::Painter, th: &ddc_ui::Theme, r: Rect, mode: UiMode) {
                 let c = pos2(rail.center().x, rail.top() + 7.0 + i as f32 * 10.0);
                 p.circle_filled(c, 3.0, if i == 1 { accent } else { ink });
             }
-            let fly = Rect::from_min_size(pos2(rail.right() + 4.0, rail.top() + 8.0), vec2(r.width() * 0.36, r.height() * 0.4));
+            let fly = Rect::from_min_size(
+                pos2(rail.right() + 4.0, rail.top() + 8.0),
+                vec2(r.width() * 0.36, r.height() * 0.4),
+            );
             p.rect_filled(fly, 4.0, chip);
             p.rect_stroke(fly, 4.0, edge, StrokeKind::Inside);
         }
         UiMode::Minimal => {
-            let dock = Rect::from_center_size(pos2(r.center().x, r.bottom() - 10.0), vec2(r.width() * 0.6, 12.0));
+            let dock = Rect::from_center_size(
+                pos2(r.center().x, r.bottom() - 10.0),
+                vec2(r.width() * 0.6, 12.0),
+            );
             p.rect_filled(dock, 6.0, chip);
             p.rect_stroke(dock, 6.0, edge, StrokeKind::Inside);
             for i in 0..6 {
                 let x = dock.left() + 8.0 + i as f32 * (dock.width() - 16.0) / 5.0;
-                p.circle_filled(pos2(x, dock.center().y), 2.5, if i == 0 { accent } else { ink });
+                p.circle_filled(
+                    pos2(x, dock.center().y),
+                    2.5,
+                    if i == 0 { accent } else { ink },
+                );
             }
-            let bar = Rect::from_center_size(pos2(r.center().x, plan.top() - 2.0), vec2(r.width() * 0.4, 9.0));
+            let bar = Rect::from_center_size(
+                pos2(r.center().x, plan.top() - 2.0),
+                vec2(r.width() * 0.4, 9.0),
+            );
             p.rect_filled(bar, 4.0, chip);
             p.rect_stroke(bar, 4.0, edge, StrokeKind::Inside);
         }
@@ -711,10 +963,17 @@ mod tests {
             let f = flyout(&reg, s);
             assert!(!f.is_empty(), "{}: empty flyout", s.key);
             assert!(f.iter().all(|(_, ids)| !ids.is_empty()));
-            assert!(ddc_ui::icons::svg(ddc_ui::icons::Direction::Outline, 24, s.icon).is_some(), "{}", s.icon);
+            assert!(
+                ddc_ui::icons::svg(ddc_ui::icons::Direction::Outline, 24, s.icon).is_some(),
+                "{}",
+                s.icon
+            );
         }
         let own = rail_cmds(&reg);
-        assert!(own.contains(&ribbon::PALETTE_CMD.to_string()) && own.contains(&ribbon::ASK_AI_CMD.to_string()));
+        assert!(
+            own.contains(&ribbon::PALETTE_CMD.to_string())
+                && own.contains(&ribbon::ASK_AI_CMD.to_string())
+        );
         let dock = dock_tools(&reg);
         assert_eq!(dock.len(), k::DOCK_TOOLS);
         assert!(dock.contains(&"arch.wall".to_string()), "{dock:?}");
@@ -728,15 +987,27 @@ mod tests {
     #[test]
     fn metrics_come_from_tokens() {
         let t: serde_json::Value = serde_json::from_str(ddc_ui::theme::TOKENS_JSON).unwrap();
-        let n = |g: &str, key: &str| t[g][key].as_f64().unwrap_or_else(|| panic!("{g}.{key}")) as f32;
+        let n =
+            |g: &str, key: &str| t[g][key].as_f64().unwrap_or_else(|| panic!("{g}.{key}")) as f32;
         let pairs = [
-            ("rail", "w", k::RAIL_W), ("rail", "w_expanded", k::RAIL_W_EXPANDED), ("rail", "button", k::BUTTON),
-            ("rail", "icon", k::ICON), ("rail", "inset", k::INSET), ("rail", "gap", k::GAP), ("rail", "edge", k::EDGE),
-            ("rail", "flyout_w", k::FLYOUT_W), ("rail", "tile_w", k::TILE_W), ("rail", "tile_h", k::TILE_H),
-            ("rail", "label_max", k::LABEL_MAX), ("rail", "tile_label_max", k::TILE_LABEL_MAX),
-            ("ctxbar", "h", k::CTXBAR_H), ("ctxbar", "offset", k::CTXBAR_OFFSET),
-            ("dock", "button", k::DOCK_BTN), ("dock", "gap", k::DOCK_GAP),
-            ("strip", "search_w", ribbon::SEARCH_W), ("strip", "button", ribbon::STRIP_BTN),
+            ("rail", "w", k::RAIL_W),
+            ("rail", "w_expanded", k::RAIL_W_EXPANDED),
+            ("rail", "button", k::BUTTON),
+            ("rail", "icon", k::ICON),
+            ("rail", "inset", k::INSET),
+            ("rail", "gap", k::GAP),
+            ("rail", "edge", k::EDGE),
+            ("rail", "flyout_w", k::FLYOUT_W),
+            ("rail", "tile_w", k::TILE_W),
+            ("rail", "tile_h", k::TILE_H),
+            ("rail", "label_max", k::LABEL_MAX),
+            ("rail", "tile_label_max", k::TILE_LABEL_MAX),
+            ("ctxbar", "h", k::CTXBAR_H),
+            ("ctxbar", "offset", k::CTXBAR_OFFSET),
+            ("dock", "button", k::DOCK_BTN),
+            ("dock", "gap", k::DOCK_GAP),
+            ("strip", "search_w", ribbon::SEARCH_W),
+            ("strip", "button", ribbon::STRIP_BTN),
         ];
         for (g, key, v) in pairs {
             assert_eq!(n(g, key), v, "{g}.{key}");
@@ -745,10 +1016,16 @@ mod tests {
         assert_eq!(n("ctxbar", "commands") as usize, k::CTXBAR_CMDS);
         assert_eq!(n("dock", "tools") as usize, k::DOCK_TOOLS);
         assert_eq!(n("strip", "pinned") as usize, ribbon::PINNED_MAX);
-        assert_eq!(t["motion"]["duration_ms"]["fast"].as_f64().unwrap() as f32 / 1000.0, k::MOTION_S);
+        assert_eq!(
+            t["motion"]["duration_ms"]["fast"].as_f64().unwrap() as f32 / 1000.0,
+            k::MOTION_S
+        );
         // concentric corners: capsule = plate + inset; hit targets of at least 28 pt
         let r = &t["radius"];
-        assert_eq!(r["lg"].as_f64().unwrap() as f32, r["md"].as_f64().unwrap() as f32 + k::INSET);
+        assert_eq!(
+            r["lg"].as_f64().unwrap() as f32,
+            r["md"].as_f64().unwrap() as f32 + k::INSET
+        );
         assert!(k::BUTTON >= 28.0 && ribbon::STRIP_BTN >= 28.0 && k::TILE_H >= 28.0);
         // the bar holds a button with an inset above and below
         assert_eq!(k::CTXBAR_H, k::BUTTON + 2.0 * k::INSET);
@@ -756,7 +1033,20 @@ mod tests {
 
     #[test]
     fn geometry_is_on_the_grid() {
-        for v in [k::RAIL_W, k::RAIL_W_EXPANDED, k::BUTTON, k::ICON, k::INSET, k::GAP, k::EDGE, k::FLYOUT_W, k::TILE_W, k::CTXBAR_H, k::CTXBAR_OFFSET, k::DOCK_BTN] {
+        for v in [
+            k::RAIL_W,
+            k::RAIL_W_EXPANDED,
+            k::BUTTON,
+            k::ICON,
+            k::INSET,
+            k::GAP,
+            k::EDGE,
+            k::FLYOUT_W,
+            k::TILE_W,
+            k::CTXBAR_H,
+            k::CTXBAR_OFFSET,
+            k::DOCK_BTN,
+        ] {
             assert_eq!(v % 4.0, 0.0, "{v}");
         }
         // three tiles in a row fit the flyout
@@ -770,15 +1060,24 @@ mod tests {
         let bar = |sel: Rect| ctxbar_anchor(Some(sel), view);
         // room above: centred on the box, bottom edge one offset over it
         let (p, a) = bar(Rect::from_min_max(pos2(100.0, 300.0), pos2(300.0, 320.0)));
-        assert_eq!((p, a), (pos2(200.0, 300.0 - k::CTXBAR_OFFSET), Align2::CENTER_BOTTOM));
+        assert_eq!(
+            (p, a),
+            (pos2(200.0, 300.0 - k::CTXBAR_OFFSET), Align2::CENTER_BOTTOM)
+        );
         // no room above: flips below
         let (p, a) = bar(Rect::from_min_max(pos2(100.0, 50.0), pos2(300.0, 70.0)));
-        assert_eq!((p, a), (pos2(200.0, 70.0 + k::CTXBAR_OFFSET), Align2::CENTER_TOP));
+        assert_eq!(
+            (p, a),
+            (pos2(200.0, 70.0 + k::CTXBAR_OFFSET), Align2::CENTER_TOP)
+        );
         // a box over the whole view: pinned to its top edge; x clamped into the view
         let (p, a) = bar(Rect::from_min_max(pos2(700.0, 0.0), pos2(2000.0, 900.0)));
         assert_eq!((p, a), (pos2(800.0, 40.0), Align2::CENTER_TOP));
         // nothing on screen: top centre
-        assert_eq!(ctxbar_anchor(None, view), (pos2(400.0, 40.0), Align2::CENTER_TOP));
+        assert_eq!(
+            ctxbar_anchor(None, view),
+            (pos2(400.0, 40.0), Align2::CENTER_TOP)
+        );
         let off = Rect::from_min_max(pos2(-500.0, -500.0), pos2(-400.0, -450.0));
         assert_eq!(bar(off), (pos2(400.0, 40.0), Align2::CENTER_TOP));
     }
@@ -793,7 +1092,11 @@ mod tests {
         let over = |top: egui::Color32, under: egui::Color32| {
             let a = 1.0 - top.a() as f32 / 255.0;
             let m = |f: u8, b: u8| (f as f32 + b as f32 * a).round().min(255.0) as u8;
-            egui::Color32::from_rgb(m(top.r(), under.r()), m(top.g(), under.g()), m(top.b(), under.b()))
+            egui::Color32::from_rgb(
+                m(top.r(), under.r()),
+                m(top.g(), under.g()),
+                m(top.b(), under.b()),
+            )
         };
         for mode in [Mode::Light, Mode::Dark] {
             let c = |k: &str| t.color(mode, k).unwrap();
@@ -858,7 +1161,9 @@ mod shots {
                     app.plan.fit(&app.ed);
                     let size = ((1280.0 * scale) as u32, (800.0 * scale) as u32);
                     let ctx = egui::Context::default();
-                    let px = crate::shot::frame(&rs, &ctx, size, scale, 12, None, |c, _| app.ui(c, Some(&rs)));
+                    let px = crate::shot::frame(&rs, &ctx, size, scale, 12, None, |c, _| {
+                        app.ui(c, Some(&rs))
+                    });
                     let f = format!("{dir}/{}_{theme}_{scale:.0}x.png", mode.key());
                     crate::shot::save_png(std::path::Path::new(&f), size, &px).unwrap();
                 }

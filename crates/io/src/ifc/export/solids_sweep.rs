@@ -238,7 +238,8 @@ fn poly(c: &mut Ctx, geos: &[PGeo], at: &dyn Fn(V3) -> V3) -> u32 {
         .map(|p| reals(&[p.x, p.y, p.z]))
         .collect::<Vec<_>>()
         .join(",");
-    let pl = c.s.add("IFCCARTESIANPOINTLIST3D", &[format!("({coords})"), s(NONE)]);
+    let pl =
+        c.s.add("IFCCARTESIANPOINTLIST3D", &[format!("({coords})"), s(NONE)]);
     c.s.add(
         "IFCINDEXEDPOLYCURVE",
         &[r(pl), format!("({})", segs.join(",")), s(".F.")],
@@ -260,7 +261,13 @@ fn bspline(c: &mut Ctx, degree: usize, ctrl: &[V3], knots: &[f64], w: Option<&[f
     }
     let pts: Vec<u32> = ctrl.iter().map(|p| c.point3(p.x, p.y, p.z)).collect();
     let ints = |v: &[usize]| {
-        format!("({})", v.iter().map(|m| m.to_string()).collect::<Vec<_>>().join(","))
+        format!(
+            "({})",
+            v.iter()
+                .map(|m| m.to_string())
+                .collect::<Vec<_>>()
+                .join(",")
+        )
     };
     let mut args = vec![
         degree.to_string(),

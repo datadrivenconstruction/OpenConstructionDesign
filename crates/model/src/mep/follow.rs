@@ -595,7 +595,11 @@ impl Model {
         let o = self.component_quantities(id)?.placement.origin;
         let dr = new.rotation - old.rotation;
         let (sn, cs) = dr.sin_cos();
-        let shift = v3(new.at.0 - old.at.0, new.at.1 - old.at.1, new.at.2 - old.at.2);
+        let shift = v3(
+            new.at.0 - old.at.0,
+            new.at.1 - old.at.1,
+            new.at.2 - old.at.2,
+        );
         let mut mv: Vec<Move> = vec![];
         for b in self.ports_before(&[id]) {
             let r = at(b.at) - at(o);

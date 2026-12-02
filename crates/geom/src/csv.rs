@@ -17,9 +17,15 @@ pub struct Style {
 
 impl Style {
     /// `,` with `.` decimals.
-    pub const EN: Style = Style { sep: ',', decimal_comma: false };
+    pub const EN: Style = Style {
+        sep: ',',
+        decimal_comma: false,
+    };
     /// `;` with `,` decimals: a decimal-comma locale's spreadsheet (de, fr, ru, ...) splits on `;`.
-    pub const RU: Style = Style { sep: ';', decimal_comma: true };
+    pub const RU: Style = Style {
+        sep: ';',
+        decimal_comma: true,
+    };
 
     /// The style of a locale whose decimal mark is a comma (`true`) or a point.
     pub fn for_decimal_comma(decimal_comma: bool) -> Style {
@@ -38,7 +44,11 @@ impl Style {
     /// `x` with `decimals` places and this style's decimal mark; `-0` is written as `0`.
     pub fn num(&self, x: f64, decimals: usize) -> String {
         let s = format!("{:.*}", decimals, x);
-        let s = if s.trim_start_matches('-').chars().all(|c| c == '0' || c == '.') {
+        let s = if s
+            .trim_start_matches('-')
+            .chars()
+            .all(|c| c == '0' || c == '.')
+        {
             s.trim_start_matches('-').to_string()
         } else {
             s
@@ -64,7 +74,11 @@ pub fn field(s: &str, sep: char) -> Cow<'_, str> {
         Some('+') | Some('-') => !is_number(s),
         _ => false,
     };
-    let s: Cow<'_, str> = if formula { Cow::Owned(format!("'{s}")) } else { Cow::Borrowed(s) };
+    let s: Cow<'_, str> = if formula {
+        Cow::Owned(format!("'{s}"))
+    } else {
+        Cow::Borrowed(s)
+    };
     if s.contains([sep, '"', '\n', '\r']) {
         Cow::Owned(format!("\"{}\"", s.replace('"', "\"\"")))
     } else {
@@ -143,7 +157,10 @@ mod tests {
     #[test]
     fn russian_uses_semicolon_and_decimal_comma() {
         let st = Style::for_lang(true);
-        let s = file([vec!["x".to_string(), st.num(12.345, 3), st.num(-1.5, 2)]], st);
+        let s = file(
+            [vec!["x".to_string(), st.num(12.345, 3), st.num(-1.5, 2)]],
+            st,
+        );
         assert_eq!(s.trim_start_matches(BOM), "x;12,345;-1,50\r\n");
         // a comma inside a number needs no quotes under ';'
         assert!(!s.contains('"'));
@@ -152,7 +169,10 @@ mod tests {
     #[test]
     fn english_uses_comma_and_decimal_point() {
         let st = Style::for_lang(false);
-        let s = file([vec!["x".to_string(), st.num(12.345, 3), st.num(-0.0001, 2)]], st);
+        let s = file(
+            [vec!["x".to_string(), st.num(12.345, 3), st.num(-0.0001, 2)]],
+            st,
+        );
         assert_eq!(s.trim_start_matches(BOM), "x,12.345,0.00\r\n");
     }
 

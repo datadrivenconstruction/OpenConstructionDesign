@@ -77,7 +77,13 @@ impl ImportSpec {
 pub fn ident(s: &str) -> String {
     let mut o: String = s
         .chars()
-        .map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_alphanumeric() || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     while o.contains("__") {
         o = o.replace("__", "_");
@@ -183,7 +189,11 @@ pub fn family_text(parts: &[MeshPart], spec: &ImportSpec) -> Result<String, Stri
         if size.x <= 1e-4 || size.z <= 1e-4 {
             return Err("a door or window needs width and height".into());
         }
-        let _ = writeln!(s, "param Sill length type {}", len(spec.sill.unwrap_or(0.0)));
+        let _ = writeln!(
+            s,
+            "param Sill length type {}",
+            len(spec.sill.unwrap_or(0.0))
+        );
     }
     let mut mats: Vec<String> = vec![];
     for p in parts {
@@ -233,19 +243,49 @@ pub fn family_text(parts: &[MeshPart], spec: &ImportSpec) -> Result<String, Stri
         let mat = format!("mat({})", mat_param(mi));
         match medium {
             Some(md) => {
-                let _ = writeln!(s, "mesh Body{k} data({}) {scale} {mat} show(fine, 3d, elev)", moved.encode());
-                let _ = writeln!(s, "mesh Body{k}M data({}) {scale} {mat} alt show(medium, 3d, elev)", md.encode());
+                let _ = writeln!(
+                    s,
+                    "mesh Body{k} data({}) {scale} {mat} show(fine, 3d, elev)",
+                    moved.encode()
+                );
+                let _ = writeln!(
+                    s,
+                    "mesh Body{k}M data({}) {scale} {mat} alt show(medium, 3d, elev)",
+                    md.encode()
+                );
             }
             None => {
-                let _ = writeln!(s, "mesh Body{k} data({}) {scale} {mat} show(medium, fine, 3d, elev)", moved.encode());
+                let _ = writeln!(
+                    s,
+                    "mesh Body{k} data({}) {scale} {mat} show(medium, fine, 3d, elev)",
+                    moved.encode()
+                );
             }
         }
     }
     // coarse: the box; plan: the outline of everything at every level
     let (b0, b1) = (lo - origin, hi - origin);
-    let sx = |x: f64| if size.x > 1e-4 { format!("{} * Width / {}", len(x), len(size.x)) } else { len(x) };
-    let sy = |y: f64| if size.y > 1e-4 { format!("{} * Depth / {}", len(y), len(size.y)) } else { len(y) };
-    let sz = |z: f64| if size.z > 1e-4 { format!("{} * Height / {}", len(z), len(size.z)) } else { len(z) };
+    let sx = |x: f64| {
+        if size.x > 1e-4 {
+            format!("{} * Width / {}", len(x), len(size.x))
+        } else {
+            len(x)
+        }
+    };
+    let sy = |y: f64| {
+        if size.y > 1e-4 {
+            format!("{} * Depth / {}", len(y), len(size.y))
+        } else {
+            len(y)
+        }
+    };
+    let sz = |z: f64| {
+        if size.z > 1e-4 {
+            format!("{} * Height / {}", len(z), len(size.z))
+        } else {
+            len(z)
+        }
+    };
     if size.x > 1e-4 && size.y > 1e-4 && size.z > 1e-4 {
         let _ = writeln!(
             s,
@@ -261,7 +301,10 @@ pub fn family_text(parts: &[MeshPart], spec: &ImportSpec) -> Result<String, Stri
     }
     let h = hull(&all2);
     if h.len() >= 3 {
-        let pts: Vec<String> = h.iter().map(|q| format!("{}, {}", sx(q.x), sy(q.y))).collect();
+        let pts: Vec<String> = h
+            .iter()
+            .map(|q| format!("{}, {}", sx(q.x), sy(q.y)))
+            .collect();
         let _ = writeln!(s, "symbol loop({})", pts.join(", "));
     }
     if opening {
@@ -275,7 +318,11 @@ pub fn family_text(parts: &[MeshPart], spec: &ImportSpec) -> Result<String, Stri
         );
     }
     let f = Family::parse(&s).map_err(|e| format!("generated family does not parse: {e}"))?;
-    let ty = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
+    let ty = f
+        .types
+        .first()
+        .map(|t| t.values.clone())
+        .unwrap_or_default();
     let r = f.resolve(&ty, &[]).map_err(|e| e.to_string())?;
     f.build(&r, super::Lod::Fine).map_err(|e| e.to_string())?;
     Ok(s)

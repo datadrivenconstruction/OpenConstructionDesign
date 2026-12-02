@@ -7,18 +7,17 @@ pub mod agent_draft_card;
 pub mod attach_ui;
 pub mod audit_ui;
 pub mod budget;
-pub mod cost_view;
 pub mod chat;
-pub mod point_marks;
 pub mod checks;
 pub mod compare;
 pub mod compare_logic;
 pub mod connect;
 pub mod consent;
-pub mod dock_fold;
+pub mod cost_view;
 pub mod ctx_chips;
 pub mod demo;
 pub mod depth_chip;
+pub mod dock_fold;
 pub mod first_frame;
 pub mod found;
 pub mod keys;
@@ -31,27 +30,28 @@ pub mod norms;
 pub mod palette_rows;
 pub mod plan_card;
 pub mod plan_delta;
+pub mod point_marks;
 pub mod proposal_card;
 pub mod proposal_draft;
 pub mod provenance;
-pub mod receipt;
 pub mod recall;
+pub mod receipt;
 pub mod requirements;
 pub mod retry;
 pub mod review;
 pub mod sent;
 pub mod settings;
-pub mod stream_status;
 pub mod steps;
-pub mod value_row;
+pub mod stream_status;
 #[cfg(test)]
 pub(crate) mod tests_card_keys;
-#[cfg(test)]
-pub(crate) mod tests_states;
 #[cfg(test)]
 mod tests_draft_contract;
 #[cfg(test)]
 pub(crate) mod tests_modes;
+#[cfg(test)]
+pub(crate) mod tests_states;
+pub mod value_row;
 
 use super::plan::PlanView;
 use super::preview;
@@ -79,7 +79,10 @@ pub(crate) const PANEL_W: (f32, f32) = (280.0, 640.0);
 fn panel_frame(th: &Theme) -> egui::Frame {
     egui::Frame::new()
         .fill(th.c("bg.panel"))
-        .inner_margin(egui::Margin::symmetric(kit::space::MD as i8, kit::space::SM as i8))
+        .inner_margin(egui::Margin::symmetric(
+            kit::space::MD as i8,
+            kit::space::SM as i8,
+        ))
 }
 
 const WORKER_STOPPED: &str = "assistant worker stop";
@@ -112,14 +115,19 @@ fn chat_rows(log: &[Entry]) -> Vec<(String, String)> {
             .collect();
         if !run.is_empty() {
             let kept = steps::saved(&run);
-            out.extend(kept.into_iter().map(|k| ("tool".to_string(), run[k].to_row())));
+            out.extend(
+                kept.into_iter()
+                    .map(|k| ("tool".to_string(), run[k].to_row())),
+            );
             i += run.len();
             continue;
         }
         let row = match &log[i] {
             Entry::User(t) => Some(("user".to_string(), t.clone())),
             Entry::Assistant(t) => Some(("assistant".to_string(), t.clone())),
-            Entry::Note(k) => NOTE_KEYS.contains(k).then(|| ("note".to_string(), (*k).to_string())),
+            Entry::Note(k) => NOTE_KEYS
+                .contains(k)
+                .then(|| ("note".to_string(), (*k).to_string())),
             Entry::Applied(r) => Some(("applied".to_string(), r.to_row())),
             Entry::Redraft(n) => Some(("redraft".to_string(), n.to_row())),
             _ => None,
@@ -135,7 +143,10 @@ fn chat_entries(rows: Vec<(String, String)>) -> Vec<Entry> {
         .filter_map(|(kind, text)| match kind.as_str() {
             "user" => Some(Entry::User(text)),
             "assistant" => Some(Entry::Assistant(text)),
-            "note" => NOTE_KEYS.iter().find(|k| **k == text).map(|k| Entry::Note(*k)),
+            "note" => NOTE_KEYS
+                .iter()
+                .find(|k| **k == text)
+                .map(|k| Entry::Note(*k)),
             "applied" => receipt::Receipt::from_row(&text).map(Entry::Applied),
             "tool" => steps::Step::from_row(&text).map(Entry::Tool),
             "redraft" => plan_delta::Note::from_row(&text).map(Entry::Redraft),
@@ -207,7 +218,9 @@ pub enum Action {
     SetVariant(u32),
     AllowLarge(bool),
     /// Go on after a limit stopped the turn; `raise` lifts that limit first.
-    ContinueTurn { raise: bool },
+    ContinueTurn {
+        raise: bool,
+    },
     /// Continue by itself after a stop at steps, calls, tokens or time.
     AutoContinue(bool),
     /// Play the build of an applied plan, camera following.
@@ -667,8 +680,15 @@ impl PanelUi {
         self.mark_open = None;
         self.point.esc();
         // a log written by an older version may hold a service address with its key
-        if let Err(e) = app.ed.model.audit_rewrite(journal_endpoint, ddc_ai::secret::scrub_known) {
-            eprintln!("assistant audit: {}", ddc_ai::secret::scrub_known(&e.to_string()));
+        if let Err(e) = app
+            .ed
+            .model
+            .audit_rewrite(journal_endpoint, ddc_ai::secret::scrub_known)
+        {
+            eprintln!(
+                "assistant audit: {}",
+                ddc_ai::secret::scrub_known(&e.to_string())
+            );
         }
         self.log = chat_entries(app.ed.model.chat_load().unwrap_or_default());
         self.chat_loaded = true;
@@ -711,14 +731,26 @@ impl PanelUi {
                     push(&mut self.stream, Ev::Text(now));
                     // about four characters a token; the exact count comes with the step
                     let n = (t.chars().count() as u64).div_ceil(4);
-                    push(&mut self.stream, Ev::Tokens { first: now, last: now, n });
+                    push(
+                        &mut self.stream,
+                        Ev::Tokens {
+                            first: now,
+                            last: now,
+                            n,
+                        },
+                    );
                 }
                 UiEvent::Preparing { done, total } => {
                     push(&mut self.stream, Ev::Build(now, *done, *total))
                 }
-                UiEvent::Progress { tokens } => {
-                    push(&mut self.stream, Ev::Tokens { first: now, last: now, n: *tokens })
-                }
+                UiEvent::Progress { tokens } => push(
+                    &mut self.stream,
+                    Ev::Tokens {
+                        first: now,
+                        last: now,
+                        n: *tokens,
+                    },
+                ),
                 UiEvent::Tool { name, ok: None, .. } => {
                     push(&mut self.stream, Ev::ToolStart(now, name.clone()))
                 }
@@ -809,7 +841,9 @@ impl PanelUi {
                     self.chat_dirty = true;
                     if let Some(m) = self.mark_open.take() {
                         if matches!(end, TurnEnd::Cancelled) {
-                            point_marks::with(|k| k.failed(m, ddc_model::RefusalCode::Cancelled, ""));
+                            point_marks::with(|k| {
+                                k.failed(m, ddc_model::RefusalCode::Cancelled, "")
+                            });
                         } else {
                             point_marks::with(|k| k.answered(m));
                         }
@@ -845,9 +879,7 @@ impl PanelUi {
                     text,
                     saved: false,
                 }),
-                UiEvent::IssueDraft(topic) => {
-                    self.log.push(Entry::Issue { topic, saved: None })
-                }
+                UiEvent::IssueDraft(topic) => self.log.push(Entry::Issue { topic, saved: None }),
                 UiEvent::Req(offer) => self.log.push(Entry::Req { offer, done: false }),
                 UiEvent::ProposalApplied {
                     result,
@@ -959,7 +991,10 @@ impl PanelUi {
             }
             // stays dirty, so the next frame tries again; the note is shown once per failure run
             Err(err) => {
-                eprintln!("assistant chat: {}", ddc_ai::secret::scrub_known(&err.to_string()));
+                eprintln!(
+                    "assistant chat: {}",
+                    ddc_ai::secret::scrub_known(&err.to_string())
+                );
                 if !self.chat_failed {
                     self.chat_failed = true;
                     self.log.push(Entry::Note("ai_safety.chat_not_saved"));
@@ -1061,7 +1096,10 @@ impl PanelUi {
             s.as_mut().map(|u| {
                 u.set_attachments(files, facts);
                 u.set_point(point);
-                u.set_limits(connect::turn_limits(&app.ed.model), connect::reach_of(&app.ed.model));
+                u.set_limits(
+                    connect::turn_limits(&app.ed.model),
+                    connect::reach_of(&app.ed.model),
+                );
                 u.send_turn(&app.ed, text, view, mode)
             })
         });
@@ -1101,7 +1139,8 @@ impl PanelUi {
         self.trim_log();
         self.chat_dirty = true;
         self.journal = ddc_ai::TaskJournal::new(&text);
-        self.first_frame.turn_started(first_frame::pose_of(&app.view.camera));
+        self.first_frame
+            .turn_started(first_frame::pose_of(&app.view.camera));
         self.last = Some((text.clone(), mode));
         self.pending = Some((text, mode));
         self.retry.reset();
@@ -1133,11 +1172,15 @@ impl PanelUi {
     /// Per frame: counts down a retryable failure and resends when the time is up.
     /// A turn that left a draft or an agent card is never resent.
     fn retry_step(&mut self, app: &mut EditorApp, ctx: &egui::Context, has_draft: bool) {
-        let idle = self.pending.is_none() && !self.again && !with_session(|s| s.as_ref().is_some_and(|u| u.is_busy()));
+        let idle = self.pending.is_none()
+            && !self.again
+            && !with_session(|s| s.as_ref().is_some_and(|u| u.is_busy()));
         if idle
             && self.error.is_none()
             && self.auto_runs < MAX_AUTO_CONTINUES
-            && self.limit.is_some_and(|w| matches!(w, "steps" | "tool_calls" | "tokens" | "wall"))
+            && self
+                .limit
+                .is_some_and(|w| matches!(w, "steps" | "tool_calls" | "tokens" | "wall"))
             && connect::policy_flag(&app.ed.model, connect::AUTO_CONTINUE_KEY, false)
         {
             self.auto_runs += 1;
@@ -1147,7 +1190,10 @@ impl PanelUi {
             connect::add_spent(&app.ed.model, std::mem::take(&mut self.spent_pending));
         }
         let kind = self.error.as_ref().map(retry::auto_kind);
-        let after = self.error.as_ref().and_then(|e| logic::error_detail(e).retry_after_s);
+        let after = self
+            .error
+            .as_ref()
+            .and_then(|e| logic::error_detail(e).retry_after_s);
         let now = ctx.input(|i| i.time);
         if self.retry.step(kind, after, has_draft, now) == retry::Step::Fire {
             self.resend(app);
@@ -1197,7 +1243,10 @@ impl PanelUi {
         parts: Vec<crate::ai::exec::Part>,
     ) {
         let (plan, before_seq) = self.applying.take().unwrap_or((None, 0));
-        let r = with_session(|s| s.as_mut().map(|u| u.apply_end(&mut app.ed, job, done, parts)));
+        let r = with_session(|s| {
+            s.as_mut()
+                .map(|u| u.apply_end(&mut app.ed, job, done, parts))
+        });
         self.applied_with(app, plan, before_seq, r);
     }
 
@@ -1217,7 +1266,10 @@ impl PanelUi {
                     }
                 });
                 // the files of a delivery card follow the Apply, as the person ticked them
-                let files = plan.as_ref().and_then(|p| p.deliver).and(self.deliver.take());
+                let files = plan
+                    .as_ref()
+                    .and_then(|p| p.deliver)
+                    .and(self.deliver.take());
                 self.deliver_seen = None;
                 if let Some(o) = files.filter(crate::deliver::Outputs::any) {
                     crate::deliver::ui::after_apply(app, o);
@@ -1268,7 +1320,9 @@ impl PanelUi {
                 let text = crate::tr(key, &[("n", &n)]);
                 if has_receipt {
                     let action = crate::tr("ai.receipt.undo", &[]);
-                    app.sh.toasts.push_cmd(level, text, action, "ai.receipt_undo");
+                    app.sh
+                        .toasts
+                        .push_cmd(level, text, action, "ai.receipt_undo");
                 } else {
                     app.sh.toasts.push(level, text, None);
                 }
@@ -1285,7 +1339,9 @@ impl PanelUi {
     /// Files are read here, on this machine; nothing leaves before a turn and a tool ask for it.
     fn attach_paths(&mut self, app: &mut EditorApp, paths: Vec<std::path::PathBuf>) {
         for p in paths {
-            let name = p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+            let name = p
+                .file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
             let r = self.attach.add_path(&p);
             self.attach_result(app, &name, r);
         }
@@ -1299,7 +1355,10 @@ impl PanelUi {
                 app.sh.toasts.push(Level::Info, text, None);
             }
             Err(e) => {
-                let text = app.sh.cat.tf("ai.att.failed", &[("name", name), ("why", e.as_str())]);
+                let text = app
+                    .sh
+                    .cat
+                    .tf("ai.att.failed", &[("name", name), ("why", e.as_str())]);
                 app.sh.toasts.push(Level::Warning, text, None);
             }
         }
@@ -1362,7 +1421,10 @@ impl PanelUi {
                 self.continue_turn(app);
             }
             Action::AutoContinue(on) => {
-                let _ = app.ed.model.set_ai_policy(connect::AUTO_CONTINUE_KEY, if on { "1" } else { "0" });
+                let _ = app
+                    .ed
+                    .model
+                    .set_ai_policy(connect::AUTO_CONTINUE_KEY, if on { "1" } else { "0" });
             }
             Action::SetReach(r) => {
                 if app.ed.set_reach(r).is_ok() {
@@ -1371,7 +1433,10 @@ impl PanelUi {
                     app.prefs.ai_reach = r.key().to_string();
                     app.prefs.save();
                     self.remember_reach(r);
-                    let (l, r) = (connect::turn_limits(&app.ed.model), connect::reach_of(&app.ed.model));
+                    let (l, r) = (
+                        connect::turn_limits(&app.ed.model),
+                        connect::reach_of(&app.ed.model),
+                    );
                     with_session(|s| {
                         if let Some(u) = s.as_mut() {
                             u.set_limits(l, r);
@@ -1384,7 +1449,10 @@ impl PanelUi {
             Action::AttachFiles => {
                 let picked = crate::file_pick::Dlg::new()
                     .set_title(app.sh.cat.t("ai.att.attach"))
-                    .add_filter("PDF, DWG, DXF, IFC, XLSX, CSV, DOCX, TXT, PNG, JPEG", ddc_io::attach::EXTENSIONS)
+                    .add_filter(
+                        "PDF, DWG, DXF, IFC, XLSX, CSV, DOCX, TXT, PNG, JPEG",
+                        ddc_io::attach::EXTENSIONS,
+                    )
                     .pick_files();
                 if let Some(paths) = picked {
                     self.attach_paths(app, paths);
@@ -1395,7 +1463,8 @@ impl PanelUi {
                 if let Some((w, h, rgba)) = attach_ui::clipboard_image() {
                     let id = self.attach.next_id();
                     let name = format!("image-{id}.png");
-                    let r = crate::ai::attach::from_rgba(&name, w, h, rgba, id).and_then(|d| self.attach.add(d));
+                    let r = crate::ai::attach::from_rgba(&name, w, h, rgba, id)
+                        .and_then(|d| self.attach.add(d));
                     self.attach_result(app, &name, r);
                 }
             }
@@ -1406,7 +1475,11 @@ impl PanelUi {
             Action::AttachUnderlay(id) => {
                 if let Some(path) = self.attach.get(id).and_then(|a| a.path.clone()) {
                     let level = crate::shell::drawing_win::LevelPick::Existing(app.ed.level);
-                    let ratio = self.attach.get(id).and_then(|a| a.ex.scale.as_ref()).map_or(100.0, |s| s.ratio);
+                    let ratio = self
+                        .attach
+                        .get(id)
+                        .and_then(|a| a.ex.scale.as_ref())
+                        .map_or(100.0, |s| s.ratio);
                     crate::open::build::start_underlay(app, vec![(path, level)], None, ratio);
                 }
             }
@@ -1453,10 +1526,15 @@ impl PanelUi {
             Action::EditFamily(id) => {
                 let text = with_session(|s| {
                     let p = s.as_ref()?.plan()?;
-                    p.items.iter().find(|i| i.id == id).and_then(|i| match &i.op {
-                        crate::ai::plan::PlanOp::PlaceFamily(f) => Some((f.name.clone(), f.def.clone())),
-                        _ => None,
-                    })
+                    p.items
+                        .iter()
+                        .find(|i| i.id == id)
+                        .and_then(|i| match &i.op {
+                            crate::ai::plan::PlanOp::PlaceFamily(f) => {
+                                Some((f.name.clone(), f.def.clone()))
+                            }
+                            _ => None,
+                        })
                 });
                 if let Some((name, def)) = text {
                     self.family_drafts.retain(|d| d.0 != name);
@@ -1526,7 +1604,10 @@ impl PanelUi {
                     Ok(Some(n)) => {
                         audit(app, "rollback", "receipt");
                         self.chat_dirty = true;
-                        (Level::Info, crate::tr("ai.receipt.toast_rolled", &[("n", &n.to_string())]))
+                        (
+                            Level::Info,
+                            crate::tr("ai.receipt.toast_rolled", &[("n", &n.to_string())]),
+                        )
                     }
                     Ok(None) => (Level::Warning, crate::tr("ai.receipt.rollback_failed", &[])),
                     Err(pins) => {
@@ -1534,7 +1615,10 @@ impl PanelUi {
                             format!("{} #{id}", ctx_chips::cat_name(&app.sh.cat, t))
                         };
                         let names: Vec<String> = pins.iter().map(name).collect();
-                        (Level::Warning, format!("{} ({})", crate::tr("clip.pinned", &[]), names.join(", ")))
+                        (
+                            Level::Warning,
+                            format!("{} ({})", crate::tr("clip.pinned", &[]), names.join(", ")),
+                        )
                     }
                 };
                 app.sh.toasts.push(level, text, None);
@@ -1589,7 +1673,12 @@ impl PanelUi {
                     .filter(|p| !connect::is_local(p))
                     .and_then(|p| ddc_ai::consent_key(&p.base_url).ok());
                 if let Some(host) = host {
-                    if app.ed.model.set_ai_policy(&logic::consent_policy(&host), "1").is_ok() {
+                    if app
+                        .ed
+                        .model
+                        .set_ai_policy(&logic::consent_policy(&host), "1")
+                        .is_ok()
+                    {
                         audit(app, "consent", &host);
                         if self.consent.as_deref() == Some(host.as_str()) {
                             self.consent = None;
@@ -1775,7 +1864,11 @@ impl PanelUi {
             Action::Center(at) => app.plan.center = v2(at[0], at[1]),
             Action::ApplyOption(id) => match crate::ai::option_exec::apply(app, id) {
                 Ok(a) => {
-                    let level = if a.warn { Level::Warning } else { Level::Success };
+                    let level = if a.warn {
+                        Level::Warning
+                    } else {
+                        Level::Success
+                    };
                     app.sh.toasts.push(level, a.text, None);
                 }
                 Err(text) => app.sh.toasts.push(Level::Warning, text, None),
@@ -1837,13 +1930,19 @@ impl PanelUi {
             }
             Action::Req(d) => requirements::act(self, app, d),
             Action::Norms(d) => norms::act(self, app, d),
-            Action::DiscardOption(id) => match self.cmp.cache.discard(&app.ed.model, id, option_dir(app).as_deref()) {
-                Ok(()) => {
-                    let text = app.sh.cat.t("ai.cmp.discarded");
-                    app.sh.toasts.push(Level::Info, text, None);
+            Action::DiscardOption(id) => {
+                match self
+                    .cmp
+                    .cache
+                    .discard(&app.ed.model, id, option_dir(app).as_deref())
+                {
+                    Ok(()) => {
+                        let text = app.sh.cat.t("ai.cmp.discarded");
+                        app.sh.toasts.push(Level::Info, text, None);
+                    }
+                    Err(e) => app.sh.toasts.push(Level::Warning, e, None),
                 }
-                Err(e) => app.sh.toasts.push(Level::Warning, e, None),
-            },
+            }
         }
     }
 
@@ -1959,7 +2058,12 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let mut st = PANEL.with(|p| std::mem::take(&mut *p.borrow_mut()));
     st.init(app);
     let docked = st.docked();
-    dock_fold::sync(&mut st.fold, &mut app.prefs, ctx.screen_rect().width(), docked);
+    dock_fold::sync(
+        &mut st.fold,
+        &mut app.prefs,
+        ctx.screen_rect().width(),
+        docked,
+    );
     st.watch_project(app);
     st.drain();
     point_marks::with(|k| k.sync(&app.ed));
@@ -1992,7 +2096,11 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let facts = Facts::read();
     st.shown_rev = facts.plan_rev;
     st.card_rev = [None, st.card_rev[0]];
-    st.retry_step(app, ctx, facts.plan.is_some() || !facts.proposals.is_empty());
+    st.retry_step(
+        app,
+        ctx,
+        facts.plan.is_some() || !facts.proposals.is_empty(),
+    );
     if !facts.busy {
         st.starting = false;
     }
@@ -2010,7 +2118,10 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
         })
         .filter(|_| st.visible() && st.preview_on);
     let first = shown.as_ref().and_then(|p| first_frame::whole(p));
-    if st.first_frame.want(shown.is_some(), first_frame::pose_of(&app.view.camera)) {
+    if st
+        .first_frame
+        .want(shown.is_some(), first_frame::pose_of(&app.view.camera))
+    {
         if let Some((b, level)) = first {
             zoom(app, &b, level);
         }
@@ -2301,7 +2412,8 @@ fn revert_audit(app: &mut EditorApp, shown: &mut Vec<(i64, i64, AuditEntry)>, se
     };
     let live = e.op_seq.is_some() && app.ed.model.audit_op_live(seq).unwrap_or(false);
     let top = app.ed.model.last_op_seq().ok().flatten();
-    let (Some(op), logic::UndoState::Covered) = (e.op_seq, logic::undo_state(e.op_seq, live, top)) else {
+    let (Some(op), logic::UndoState::Covered) = (e.op_seq, logic::undo_state(e.op_seq, live, top))
+    else {
         return;
     };
     let check = match app.ed.model.revert_check(op) {
@@ -2311,7 +2423,9 @@ fn revert_audit(app: &mut EditorApp, shown: &mut Vec<(i64, i64, AuditEntry)>, se
     let key = revert_why(&check);
     if check == ddc_model::RevertCheck::Ready {
         let pushes = app.ed.pushes;
-        let done = app.ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.revert_op(op))));
+        let done = app
+            .ed
+            .run_op(OpFn(Arc::new(move |m: &mut Model| m.revert_op(op))));
         if done.is_ok() {
             audit(app, "revert", &seq.to_string());
             *shown = audit_ui::load(&app.ed.model);
@@ -2320,7 +2434,9 @@ fn revert_audit(app: &mut EditorApp, shown: &mut Vec<(i64, i64, AuditEntry)>, se
             let text = app.sh.cat.tf("ai.audit.toast.reverted", &[("what", &what)]);
             let undo = app.sh.cat.t("ai.audit.undo");
             let entry = app.ed.entry_since(pushes);
-            app.sh.toasts.push_step(Level::Success, text, undo, "edit.undo", entry);
+            app.sh
+                .toasts
+                .push_step(Level::Success, text, undo, "edit.undo", entry);
             return;
         }
         let text = app.sh.cat.t("ai.audit.revert.unsafe");
@@ -2359,9 +2475,15 @@ pub fn register(a: &mut EditorApp) {
         }
     });
     a.register_command("ai.cancel", |a| act(a, Action::Cancel));
-    a.register_command("ai.limits.unlimited", |a| act(a, Action::SetReach(ddc_ai::limits::Reach::Unlimited)));
-    a.register_command("ai.limits.large", |a| act(a, Action::SetReach(ddc_ai::limits::Reach::Large)));
-    a.register_command("ai.limits.normal", |a| act(a, Action::SetReach(ddc_ai::limits::Reach::Normal)));
+    a.register_command("ai.limits.unlimited", |a| {
+        act(a, Action::SetReach(ddc_ai::limits::Reach::Unlimited))
+    });
+    a.register_command("ai.limits.large", |a| {
+        act(a, Action::SetReach(ddc_ai::limits::Reach::Large))
+    });
+    a.register_command("ai.limits.normal", |a| {
+        act(a, Action::SetReach(ddc_ai::limits::Reach::Normal))
+    });
     a.register_command("ai.consent.grant", |a| act(a, Action::GrantConsent));
     a.register_command("ai.next_change", |a| {
         palette_rows::run_draft(a, palette_rows::Draft::Next)
@@ -2413,8 +2535,14 @@ mod tests {
             let th = Theme::new(mode, ddc_ui::Density::Compact);
             let m = panel_frame(&th).inner_margin;
             assert_eq!(m.left, m.right, "{mode:?}: the gutter is even");
-            assert!(f32::from(m.right) >= kit::space::MD, "{mode:?}: cards touch the edge");
-            assert!(m.left > m.top, "{mode:?}: the sides breathe more than the rows");
+            assert!(
+                f32::from(m.right) >= kit::space::MD,
+                "{mode:?}: cards touch the edge"
+            );
+            assert!(
+                m.left > m.top,
+                "{mode:?}: the sides breathe more than the rows"
+            );
         }
     }
 
@@ -2427,7 +2555,10 @@ mod tests {
         let want = a.sh.cat.t("ai.proposal.toast.applied");
         assert_ne!(want, "ai.proposal.toast.applied");
         assert_eq!(a.sh.toasts.history, vec![(Level::Success, want.clone())]);
-        assert!(!want.chars().any(|c| c.is_ascii_digit()), "no journal seq: {want}");
+        assert!(
+            !want.chars().any(|c| c.is_ascii_digit()),
+            "no journal seq: {want}"
+        );
         assert!(want.contains("Ctrl+Z"), "names the undo: {want}");
     }
 
@@ -2484,7 +2615,10 @@ mod tests {
             .filter(|e| matches!(e, Entry::Note("ai_safety.chat_not_saved")))
             .count();
         assert_eq!(notes, 1);
-        a.ed.model.sql().execute_batch("DROP TRIGGER no_ai_chat;").unwrap();
+        a.ed.model
+            .sql()
+            .execute_batch("DROP TRIGGER no_ai_chat;")
+            .unwrap();
         st.save_chat(&a);
         assert!(!st.chat_dirty);
         assert!(!a.ed.model.chat_load().unwrap().is_empty());
@@ -2545,7 +2679,8 @@ mod tests {
     fn proposal_refusal_toasts_reason() {
         let mut a = app();
         let mut st = PanelUi::default();
-        st.toasts.push(Err(AiError::Model("wall 5 is locked".into())));
+        st.toasts
+            .push(Err(AiError::Model("wall 5 is locked".into())));
         st.flush_toasts(&mut a);
         let (lv, text) = a.sh.toasts.history[0].clone();
         assert_eq!(lv, Level::Warning);
@@ -2590,7 +2725,10 @@ mod tests {
         drop(ended);
         assert_eq!(st.error, Some(AiError::EmptyPlan));
         assert!(st.open, "a refusal behind a closed panel is never seen");
-        assert_eq!((a.ed.model.change_head(), a.ed.model.op_top().unwrap()), head);
+        assert_eq!(
+            (a.ed.model.change_head(), a.ed.model.op_top().unwrap()),
+            head
+        );
         assert!(!a.ed.can_undo());
     }
 
@@ -2650,7 +2788,10 @@ mod tests {
             .chat_save(&[
                 ("user".to_string(), "hi".to_string()),
                 ("assistant".to_string(), "hello".to_string()),
-                ("tool".to_string(), r#"{"n":"get_context","ok":true}"#.to_string()),
+                (
+                    "tool".to_string(),
+                    r#"{"n":"get_context","ok":true}"#.to_string(),
+                ),
                 ("tool".to_string(), "garbage".to_string()),
             ])
             .unwrap();
@@ -2686,8 +2827,14 @@ mod tests {
         let tools: Vec<&(String, String)> = rows.iter().filter(|r| r.0 == "tool").collect();
         assert_eq!(tools.len(), steps::SAVED_PER_RUN);
         assert_eq!(rows.len(), steps::SAVED_PER_RUN + 2, "text rows stay");
-        assert!(tools.iter().any(|r| r.1.contains("\"ok\":false")), "failure kept");
-        assert!(tools.iter().all(|r| r.1.len() < 1_000), "row size is bounded");
+        assert!(
+            tools.iter().any(|r| r.1.contains("\"ok\":false")),
+            "failure kept"
+        );
+        assert!(
+            tools.iter().all(|r| r.1.len() < 1_000),
+            "row size is bounded"
+        );
     }
 
     fn sample_receipt() -> receipt::Receipt {
@@ -2750,14 +2897,27 @@ mod tests {
             .unwrap();
         let mut st = PanelUi::default();
         st.watch_project(&a);
-        assert_eq!(st.log.len(), 3, "a broken receipt row is dropped, the rest loads");
-        assert!(matches!(st.log.last(), Some(Entry::Note("ai.plan.rejected"))));
+        assert_eq!(
+            st.log.len(),
+            3,
+            "a broken receipt row is dropped, the rest loads"
+        );
+        assert!(matches!(
+            st.log.last(),
+            Some(Entry::Note("ai.plan.rejected"))
+        ));
     }
 
     #[test]
     fn applied_note_is_not_saved() {
-        let log = [Entry::Note("ai.plan.applied"), Entry::Note("ai.plan.rejected")];
-        assert_eq!(chat_rows(&log), [("note".to_string(), "ai.plan.rejected".to_string())]);
+        let log = [
+            Entry::Note("ai.plan.applied"),
+            Entry::Note("ai.plan.rejected"),
+        ];
+        assert_eq!(
+            chat_rows(&log),
+            [("note".to_string(), "ai.plan.rejected".to_string())]
+        );
     }
 
     #[test]
@@ -2904,15 +3064,20 @@ mod tests {
         let mut st = PanelUi::default();
         st.run(&mut a, Action::ApplyOption(id));
         assert_eq!(status(&a, id), OptionStatus::Accepted);
-        let n: i64 = a
-            .ed
-            .model
-            .sql()
-            .query_row("SELECT count(*) FROM level WHERE name='tab-L9'", [], |r| r.get(0))
-            .unwrap();
+        let n: i64 =
+            a.ed.model
+                .sql()
+                .query_row("SELECT count(*) FROM level WHERE name='tab-L9'", [], |r| {
+                    r.get(0)
+                })
+                .unwrap();
         assert_eq!(n, 1);
         st.run(&mut a, Action::DiscardOption(id));
-        assert_eq!(status(&a, id), OptionStatus::Accepted, "an accepted option is not rejected");
+        assert_eq!(
+            status(&a, id),
+            OptionStatus::Accepted,
+            "an accepted option is not rejected"
+        );
     }
 }
 

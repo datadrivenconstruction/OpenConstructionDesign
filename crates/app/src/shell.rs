@@ -9,11 +9,11 @@ use crate::plan_view::PlanView;
 use crate::prefs::Prefs;
 use crate::ui_kit::{self, Tokens};
 use crate::units::{
-    display_length, edit_length, parse_edit_length, parse_length, unit_label,
-    Units,
+    display_length, edit_length, parse_edit_length, parse_length, unit_label, Units,
 };
 use crate::viewport::Viewport;
 use crate::wall_tool::Mode;
+use crate::RenderState;
 #[cfg(feature = "gui")]
 use ddc_render::{wgpu, Renderer, Targets};
 use ddc_ui::notify::Level;
@@ -21,71 +21,70 @@ use ddc_ui::theme::{Role, Width};
 use ddc_ui::workspace::{self, PanelId, Surface, Workspace};
 use ddc_ui::{widgets, Density, Lang, Shell, Theme};
 use egui::{self, RichText};
-use crate::RenderState;
 
+mod browser_rows;
 pub mod chrome;
 pub mod clash_win;
 pub mod dock_ui;
-pub mod fold;
-pub mod pane_focus;
 pub mod drawing_kit;
 pub mod drawing_win;
+pub(crate) mod faults;
+pub mod fold;
+#[cfg(test)]
+mod i18n_lint;
+pub mod import_win;
+mod level_win;
+pub mod licenses_win;
+pub mod load_win;
+pub mod looks_ui;
+pub mod mode_layout;
+pub mod onboard;
+pub mod pane_focus;
+pub(crate) mod panels;
+pub(crate) mod project_seam;
+pub(crate) mod prop_head;
+pub(crate) mod prop_multi;
+pub(crate) mod prop_rows;
+#[cfg(test)]
+mod props_contract;
+pub mod recover_rows;
+pub mod recover_win;
+pub mod report_win;
+pub mod settings_win;
+pub mod start_win;
+pub mod status_bar;
+mod tab_strip;
+pub mod tasks_ui;
+mod tree_ux;
+pub mod ui_mode;
+#[cfg(test)]
+mod undo_toast_tests;
+pub(crate) mod warn;
+pub mod xl_diff;
+pub mod xl_issue_list;
 pub mod xlsx_alias_ids;
 pub mod xlsx_applied;
 pub mod xlsx_counts;
-pub mod xlsx_head;
+pub mod xlsx_export_verify;
 pub mod xlsx_gate;
+pub mod xlsx_head;
 pub mod xlsx_idle;
 pub mod xlsx_issues;
-pub mod xlsx_read_as;
 pub mod xlsx_job;
-pub mod xlsx_export_verify;
-pub mod xlsx_load;
-pub mod xlsx_owner;
-pub mod xlsx_project;
-pub mod xlsx_recover;
-pub mod xlsx_relink;
 pub mod xlsx_links;
+pub mod xlsx_load;
 pub mod xlsx_loss;
 pub mod xlsx_no_base;
+pub mod xlsx_owner;
+pub mod xlsx_project;
+pub mod xlsx_read_as;
+pub mod xlsx_recover;
+pub mod xlsx_relink;
 pub mod xlsx_scope;
 pub mod xlsx_style;
 pub mod xlsx_undo;
 pub mod xlsx_verify;
 pub mod xlsx_win;
-pub mod xl_diff;
-pub mod xl_issue_list;
-pub mod import_win;
-mod level_win;
-#[cfg(test)]
-mod props_contract;
-pub(crate) mod panels;
-pub(crate) mod project_seam;
-pub(crate) mod prop_head;
-pub(crate) mod prop_multi;
-mod tab_strip;
-pub(crate) mod prop_rows;
-pub mod recover_rows;
-pub mod recover_win;
-pub mod report_win;
-pub mod licenses_win;
-pub mod looks_ui;
-pub mod mode_layout;
-pub mod onboard;
-pub mod settings_win;
-pub mod start_win;
-pub mod status_bar;
-pub mod tasks_ui;
-pub mod ui_mode;
-pub mod load_win;
-mod tree_ux;
-mod browser_rows;
-pub(crate) mod faults;
-pub(crate) mod warn;
-#[cfg(test)]
-mod i18n_lint;
-#[cfg(test)]
-mod undo_toast_tests;
 
 /// Command handler a tool module registers from its `register(&mut EditorApp)`.
 pub type Handler = fn(&mut EditorApp);
@@ -653,7 +652,9 @@ impl EditorApp {
         let scoped = match *ed.ix.scope() {
             _ if sessions::view3d::running(ed) => None,
             Scope::Moving { op } if sessions::modify::running(ed) => Some(op.command()),
-            Scope::Drafting { tool, .. } | Scope::Placing { tool } if tool.0 != "sketch" => Some(tool.0),
+            Scope::Drafting { tool, .. } | Scope::Placing { tool } if tool.0 != "sketch" => {
+                Some(tool.0)
+            }
             _ => None,
         };
         if scoped.is_some() {
@@ -746,7 +747,9 @@ impl EditorApp {
     /// so the strip never sits on Architecture while a structure, MEP or annotation tool runs.
     fn reveal_tool_tab(&mut self, id: &str) {
         let id = self.sh.reg.resolve(id).to_string();
-        if self.active_command() != Some(id.as_str()) || self.sh.ribbon.tab == ddc_ui::widgets::ribbon::CTX_TAB {
+        if self.active_command() != Some(id.as_str())
+            || self.sh.ribbon.tab == ddc_ui::widgets::ribbon::CTX_TAB
+        {
             return;
         }
         if let Some(t) = self.sh.reg.get(&id).and_then(|c| c.tab.clone()) {
@@ -920,7 +923,10 @@ impl EditorApp {
             }
             _ => {
                 let name = self.label(id);
-                let msg = self.sh.cat.tf("unavailable.unavailable", &[("name", name.as_str())]);
+                let msg = self
+                    .sh
+                    .cat
+                    .tf("unavailable.unavailable", &[("name", name.as_str())]);
                 self.sh.toasts.push(Level::Warning, msg, None);
                 return false;
             }
@@ -962,12 +968,7 @@ impl EditorApp {
         }
         // what was really drawn last frame: a rail or a folded pane must not take F6
         let (browser_shown, props_shown) = self.chrome.dock.take_shown();
-        let panes = [
-            browser_shown,
-            true,
-            props_shown,
-            self.prefs.ai_panel_open,
-        ];
+        let panes = [browser_shown, true, props_shown, self.prefs.ai_panel_open];
         if self.modal_up() {
             pane_focus::apply(ctx, panes, true);
             return;
@@ -1210,9 +1211,18 @@ impl EditorApp {
         let wc = self.sh.theme.ribbon_class(ctx.screen_rect().width());
         let pl = workspace::arrange(&ws, ctx.screen_rect(), &self.sh.theme.tokens.breakpoint);
         let mut fire: Vec<String> = Vec::new();
-        let shown = fold::shown(&self.prefs, self.chrome.fold.clean, ctx.screen_rect().width());
+        let shown = fold::shown(
+            &self.prefs,
+            self.chrome.fold.clean,
+            ctx.screen_rect().width(),
+        );
         let p = &self.prefs;
-        let folds = (p.browser_open, p.props_open, fold::RibbonMode::of(p), p.fold);
+        let folds = (
+            p.browser_open,
+            p.props_open,
+            fold::RibbonMode::of(p),
+            p.fold,
+        );
         let sig = format!("{folds:?} {shown:?} {:?}", self.chrome.dock.peeks());
         let follow = self.chrome.fold.follow(sig, ctx.input(|i| i.time));
         self.plan.follow_chrome = follow;
@@ -1227,7 +1237,10 @@ impl EditorApp {
             self.panel_title(ctx, &mut fire);
         }
         if ws.surface == Surface::Ribbon {
-            if let Some(mode) = shown.ribbon.filter(|_| self.ui_mode() == ui_mode::UiMode::Ribbon) {
+            if let Some(mode) = shown
+                .ribbon
+                .filter(|_| self.ui_mode() == ui_mode::UiMode::Ribbon)
+            {
                 self.panel_ribbon(ctx, wc, mode, &mut fire);
             }
         }
@@ -1426,11 +1439,18 @@ impl EditorApp {
         let tiles = [
             // the start page's words: one name for each action wherever it is offered
             (new_tile, cat.t("start.new"), cat.t("welcome.new_sub")),
-            (tile("file.open"), cat.t("start.open"), cat.t("welcome.open_sub")),
+            (
+                tile("file.open"),
+                cat.t("start.open"),
+                cat.t("welcome.open_sub"),
+            ),
             (
                 tile("mgr.import_cad"),
                 cat.t("welcome.import"),
-                import_formats(self.bridge_for(std::path::Path::new("a.rvt")).is_some(), ddc_io::dxf::DWG_SUPPORTED),
+                import_formats(
+                    self.bridge_for(std::path::Path::new("a.rvt")).is_some(),
+                    ddc_io::dxf::DWG_SUPPORTED,
+                ),
             ),
         ];
         let lead = cat.t("welcome.lead");
@@ -1509,8 +1529,9 @@ impl EditorApp {
                                         resp.hovered(),
                                         ui.style().animation_time,
                                     );
-                                    let border =
-                                        th.c("border.subtle").lerp_to_gamma(th.c("accent"), t * 0.8);
+                                    let border = th
+                                        .c("border.subtle")
+                                        .lerp_to_gamma(th.c("accent"), t * 0.8);
                                     ui.painter().rect(
                                         r,
                                         th.radius("md"),
@@ -1632,7 +1653,12 @@ impl EditorApp {
                                 if x + kw + 4.0 + tw > r.right() {
                                     break;
                                 }
-                                widgets::paint_keycaps(p, th, egui::pos2(x + kw, r.center().y), keys);
+                                widgets::paint_keycaps(
+                                    p,
+                                    th,
+                                    egui::pos2(x + kw, r.center().y),
+                                    keys,
+                                );
                                 p.galley(
                                     egui::pos2(x + kw + 4.0, r.center().y - tg.size().y / 2.0),
                                     tg,
@@ -1662,10 +1688,21 @@ impl EditorApp {
     pub fn undo_redo_name(&self, undo: bool) -> String {
         match self.ed.next_label(undo) {
             Some(w) => {
-                let k = if undo { "undo_label.undo_what" } else { "undo_label.redo_what" };
+                let k = if undo {
+                    "undo_label.undo_what"
+                } else {
+                    "undo_label.redo_what"
+                };
                 crate::tr(k, &[("what", w.as_str())])
             }
-            None => crate::tr(if undo { "undo_label.undo_none" } else { "undo_label.redo_none" }, &[]),
+            None => crate::tr(
+                if undo {
+                    "undo_label.undo_none"
+                } else {
+                    "undo_label.redo_none"
+                },
+                &[],
+            ),
         }
     }
 
@@ -1723,7 +1760,10 @@ impl EditorApp {
         if let Some(bad) = l.moved_bad {
             self.sh.toasts.push(
                 Level::Warning,
-                crate::tr("type_dialog.shell.layouts_bad", &[("path", bad.display().to_string().as_str())]),
+                crate::tr(
+                    "type_dialog.shell.layouts_bad",
+                    &[("path", bad.display().to_string().as_str())],
+                ),
                 None,
             );
         }
@@ -1772,8 +1812,11 @@ impl EditorApp {
 
 /// A mnemonic is typed letter by letter: "IC" shows as two keycaps, like "W A".
 fn mnemonic_keys(m: &str) -> String {
-    let letters: Vec<String> =
-        m.chars().filter(|c| !c.is_whitespace()).map(String::from).collect();
+    let letters: Vec<String> = m
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .map(String::from)
+        .collect();
     letters.join(" ")
 }
 
@@ -1816,13 +1859,18 @@ fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
     let font = th.font(Role::Caption);
     let color = th.c("text.secondary");
     let width = |s: &str| {
-        let g = ui.painter().layout_no_wrap(s.to_owned(), font.clone(), color);
+        let g = ui
+            .painter()
+            .layout_no_wrap(s.to_owned(), font.clone(), color);
         g.size().x
     };
     let shown = crate::ui_kit::banner::mid_ellipsis(path, |s| width(s) <= room);
     let pg = ui.painter().layout_no_wrap(shown, font.clone(), color);
     ui.painter().galley(
-        egui::pos2(inner.right() - pg.size().x, r.center().y - pg.size().y / 2.0),
+        egui::pos2(
+            inner.right() - pg.size().x,
+            r.center().y - pg.size().y / 2.0,
+        ),
         pg,
         color,
     );
@@ -1871,7 +1919,12 @@ mod tests {
         use ddc_model::{SolidForm, SolidFrame, SolidSection, SolidSpec};
         let mut a = app();
         assert!(!has_content(&a.ed));
-        let r = vec![ddc_geom::v2(0.0, 0.0), ddc_geom::v2(0.2, 0.0), ddc_geom::v2(0.2, 0.2), ddc_geom::v2(0.0, 0.2)];
+        let r = vec![
+            ddc_geom::v2(0.0, 0.0),
+            ddc_geom::v2(0.2, 0.0),
+            ddc_geom::v2(0.2, 0.2),
+            ddc_geom::v2(0.0, 0.2),
+        ];
         let s = SolidSpec {
             level: a.ed.level,
             name: "leg".into(),
@@ -1879,7 +1932,11 @@ mod tests {
             material: "S355".into(),
             ifc: None,
             frame: SolidFrame::default(),
-            form: SolidForm::Extrusion { profile: SolidSection::polygon(r), start: 0.0, end: 6.0 },
+            form: SolidForm::Extrusion {
+                profile: SolidSection::polygon(r),
+                start: 0.0,
+                end: 6.0,
+            },
         };
         a.ed.model.add_solid(&s).unwrap();
         assert!(has_content(&a.ed));
@@ -1921,14 +1978,13 @@ mod tests {
     #[test]
     fn catalog_shortcuts_all_have_handlers() {
         let a = app();
-        let bad: Vec<&str> = a
-            .sh
-            .reg
-            .all()
-            .iter()
-            .filter(|c| !c.shortcuts.is_empty() && !a.sh.ribbon.enabled(&a.sh.reg, &c.id))
-            .map(|c| c.id.as_str())
-            .collect();
+        let bad: Vec<&str> =
+            a.sh.reg
+                .all()
+                .iter()
+                .filter(|c| !c.shortcuts.is_empty() && !a.sh.ribbon.enabled(&a.sh.reg, &c.id))
+                .map(|c| c.id.as_str())
+                .collect();
         assert!(bad.is_empty(), "shortcut without a handler: {bad:?}");
     }
 
@@ -1971,17 +2027,19 @@ mod tests {
         }
         assert!(a.sh.ribbon.enabled(&a.sh.reg, "mgr.scripts"));
         // a command without a handler stays out of the palette
-        let off: Vec<String> = a
-            .sh
-            .reg
-            .all()
-            .iter()
-            .map(|c| c.id.clone())
-            .filter(|id| !a.sh.ribbon.enabled(&a.sh.reg, id))
-            .collect();
+        let off: Vec<String> =
+            a.sh.reg
+                .all()
+                .iter()
+                .map(|c| c.id.clone())
+                .filter(|id| !a.sh.ribbon.enabled(&a.sh.reg, id))
+                .collect();
         for id in off {
             a.sh.palette.query = a.sh.cat.t(&format!("cmd.{id}"));
-            assert!(!a.sh.palette.rows(&a.sh.reg, &a.sh.cat).contains(&id), "{id}");
+            assert!(
+                !a.sh.palette.rows(&a.sh.reg, &a.sh.cat).contains(&id),
+                "{id}"
+            );
         }
     }
 
@@ -2018,8 +2076,13 @@ mod tests {
     fn next_and_close_walk_the_view_tabs() {
         use tab_strip::OpenTab;
         let mut a = app();
-        let s = crate::editor::sec::spec_from("S1", ddc_geom::v2(0.0, 0.0), ddc_geom::v2(5.0, 0.0), None)
-            .unwrap();
+        let s = crate::editor::sec::spec_from(
+            "S1",
+            ddc_geom::v2(0.0, 0.0),
+            ddc_geom::v2(5.0, 0.0),
+            None,
+        )
+        .unwrap();
         let id = a.ed.add_view(&s).unwrap();
         a.open_view(id);
         assert!(a.tabs.contains(&id));
@@ -2147,7 +2210,10 @@ mod tests {
         let mut waits = Vec::new();
         for i in 0..40 {
             let input = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0))),
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1366.0, 768.0),
+                )),
                 time: Some(1.0 + f64::from(i) * 0.5),
                 ..Default::default()
             };
@@ -2184,12 +2250,21 @@ mod tests {
         };
         for y in (60..200).step_by(12) {
             for x in (0..1366).step_by(80) {
-                let (from, to) = (at(x as f32, y as f32), at(x as f32 + 400.0, y as f32 + 300.0));
-                step(&mut a, vec![egui::Event::PointerMoved(from), press(from, true)]);
+                let (from, to) = (
+                    at(x as f32, y as f32),
+                    at(x as f32 + 400.0, y as f32 + 300.0),
+                );
+                step(
+                    &mut a,
+                    vec![egui::Event::PointerMoved(from), press(from, true)],
+                );
                 step(&mut a, vec![egui::Event::PointerMoved(to)]);
                 step(&mut a, vec![press(to, false)]);
                 let (plan, d3) = crate::view_cmds::shown_rects();
-                assert!(plan.is_some() || d3.is_some(), "no view drawn after a drag at {from:?}");
+                assert!(
+                    plan.is_some() || d3.is_some(),
+                    "no view drawn after a drag at {from:?}"
+                );
             }
         }
         for cmd in ["view.close", "view.next", "view.close", "view.next"] {
@@ -2205,7 +2280,8 @@ mod tests {
         let mut a = app();
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
-        a.sh.toasts.push(ddc_ui::notify::Level::Info, "a note", None);
+        a.sh.toasts
+            .push(ddc_ui::notify::Level::Info, "a note", None);
         frame(&mut a, &ctx, 1.0, vec![]);
         assert!(!a.sh.toasts.live.is_empty(), "a toast shows on screen");
         let _on = crate::ai::render_off::CaptureGuard::on();
@@ -2230,19 +2306,29 @@ mod tests {
         let mut a = app();
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
-        a.sh.toasts.push(ddc_ui::notify::Level::Info, "a toast note", None);
+        a.sh.toasts
+            .push(ddc_ui::notify::Level::Info, "a toast note", None);
         let run = |a: &mut EditorApp, t: f64| {
             let input = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0))),
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1366.0, 768.0),
+                )),
                 time: Some(t),
                 ..Default::default()
             };
             ctx.run(input, |c| a.ui(c, None))
         };
         run(&mut a, 1.0);
-        assert!(painted(&run(&mut a, 1.5), "a toast note"), "a toast shows on screen");
+        assert!(
+            painted(&run(&mut a, 1.5), "a toast note"),
+            "a toast shows on screen"
+        );
         let _rx = crate::ai::session::queue_shot(640);
-        assert!(!painted(&run(&mut a, 2.0), "a toast note"), "not in the frame shot for the assistant");
+        assert!(
+            !painted(&run(&mut a, 2.0), "a toast note"),
+            "not in the frame shot for the assistant"
+        );
         assert!(!a.sh.toasts.live.is_empty(), "and comes back after it");
     }
 
@@ -2334,7 +2420,13 @@ mod tests {
             crate::annot_text::cancel(&mut a.ed);
         }
         let known = a.sh.reg.tabs();
-        for id in ["ann.detail", "mep.fixture", "mep.duct", "str.column", "ann.dim"] {
+        for id in [
+            "ann.detail",
+            "mep.fixture",
+            "mep.duct",
+            "str.column",
+            "ann.dim",
+        ] {
             let Some(tab) = a.sh.reg.get(id).and_then(|c| c.tab.clone()) else {
                 continue;
             };
@@ -2353,7 +2445,10 @@ mod tests {
         let a = app();
         let none = crate::tr("undo_label.undo_none", &[]);
         assert_eq!(a.undo_redo_name(true), none);
-        assert_eq!(a.undo_redo_name(false), crate::tr("undo_label.redo_none", &[]));
+        assert_eq!(
+            a.undo_redo_name(false),
+            crate::tr("undo_label.redo_none", &[])
+        );
         assert!(a.undo_redo_tip(true).starts_with(&none));
     }
 
@@ -2391,7 +2486,10 @@ mod tests {
         }
         frame(&mut a, &ctx, 0.1, vec![]);
         assert_eq!(a.sh.ribbon.tab, ddc_ui::widgets::ribbon::CTX_TAB);
-        assert_eq!(a.sh.ribbon.context.as_ref().unwrap().1, crate::app2_fx::fx("shell_walls"));
+        assert_eq!(
+            a.sh.ribbon.context.as_ref().unwrap().1,
+            crate::app2_fx::fx("shell_walls")
+        );
         a.ed.selection.clear();
         frame(&mut a, &ctx, 0.2, vec![]);
         assert_ne!(a.sh.ribbon.tab, ddc_ui::widgets::ribbon::CTX_TAB);
@@ -2473,7 +2571,10 @@ mod tests {
         a.run("arch.wall_room");
         let p = a.flush_autosave().expect("snapshot written");
         assert!(p.exists());
-        assert!(a.autosave_label().0.starts_with(&crate::app2_fx::fx("shell_saved_prefix")));
+        assert!(a
+            .autosave_label()
+            .0
+            .starts_with(&crate::app2_fx::fx("shell_saved_prefix")));
         a.prefs.autosave_dir = "Z:\\\0bad".into();
         assert!(a.flush_autosave().is_none());
         assert_eq!(
@@ -2545,7 +2646,10 @@ mod tests {
         run(&mut a, vec![]);
         a.ed.handle(Event::Click(ddc_geom::v2(0.0, 0.0)));
         run(&mut a, vec![text("6000"), enter.clone()]);
-        assert_eq!(a.ed.wall_draft().points.last(), Some(&ddc_geom::v2(6.0, 0.0)));
+        assert_eq!(
+            a.ed.wall_draft().points.last(),
+            Some(&ddc_geom::v2(6.0, 0.0))
+        );
         run(&mut a, vec![text("<30"), enter.clone()]);
         run(&mut a, vec![text("3000"), enter]);
         let esc = egui::Event::Key {
@@ -2571,7 +2675,11 @@ mod tests {
         let cw = a.ed.curtains[0].id;
         a.ed.set_panel_kind(cw, 1, ddc_model::PanelKind::Window);
         let s = a.ed.status.clone().unwrap();
-        assert!(s.starts_with(&crate::app2_fx::fx("shell_panel_prefix")) && s.ends_with(&crate::app2_fx::fx("shell_window_suffix")), "{s}");
+        assert!(
+            s.starts_with(&crate::app2_fx::fx("shell_panel_prefix"))
+                && s.ends_with(&crate::app2_fx::fx("shell_window_suffix")),
+            "{s}"
+        );
     }
 
     /// T3: cycle 1→5→1 through hotkeys keeps selection, tool with its first point, camera,

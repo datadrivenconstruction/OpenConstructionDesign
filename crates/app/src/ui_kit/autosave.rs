@@ -32,7 +32,8 @@ pub struct AutosaveOut {
 }
 
 /// Lays out one row: `keys` = [label, hint], `add` fills the value cell.
-pub type RowFn<'r> = &'r mut dyn FnMut(&mut egui::Ui, [&'static str; 2], &mut dyn FnMut(&mut egui::Ui));
+pub type RowFn<'r> =
+    &'r mut dyn FnMut(&mut egui::Ui, [&'static str; 2], &mut dyn FnMut(&mut egui::Ui));
 
 /// A whole number in a kit field with a muted unit, named by its row `label`. True when the
 /// value changed.
@@ -115,7 +116,11 @@ pub fn autosave_section(
             out.changed |= count(ui, th, cat, id, v, (1.0, 60.0), &min, |x| x as u32);
         });
     });
-    let edits = word(cat, "autosave_status.unit.edits", u64::from(p.autosave_edits));
+    let edits = word(
+        cat,
+        "autosave_status.unit.edits",
+        u64::from(p.autosave_edits),
+    );
     row(ui, ROWS[1], &mut |ui| {
         ui.add_enabled_ui(on, |ui| {
             let id = ("ddc.autosave.edits", names[1].as_str());
@@ -135,7 +140,10 @@ pub fn autosave_section(
         });
     });
     row(ui, ROWS[3], &mut |ui| {
-        let hint = p.autosave_folder().map(|d| d.display().to_string()).unwrap_or_default();
+        let hint = p
+            .autosave_folder()
+            .map(|d| d.display().to_string())
+            .unwrap_or_default();
         ui.add_enabled_ui(on, |ui| {
             // the button is capped at the room left, so the field leaves it its full width
             let browse = cat.t("autosave.browse");
@@ -150,14 +158,20 @@ pub fn autosave_section(
             // «Browse…» always stands right of the path, in a host row of either direction
             let rtl = ui.layout().main_dir() == egui::Direction::RightToLeft;
             let button = |ui: &mut egui::Ui| {
-                widgets::Button::secondary(&browse).min_width(btn_w).show(ui, th).clicked()
+                widgets::Button::secondary(&browse)
+                    .min_width(btn_w)
+                    .show(ui, th)
+                    .clicked()
             };
             let pressed_first = rtl && button(ui);
             // a long default path is cut in the middle: the disk and the last folder stay in view
             let field_w = room.clamp(control::FIELD_MIN_W, FOLDER_W);
             let inner_w = field_w - 2.0 * th.d().pad_x - 1.0;
             let width = |s: &str| {
-                ui.painter().layout_no_wrap(s.to_owned(), th.font(Role::Body), th.sem().text_primary).size().x
+                ui.painter()
+                    .layout_no_wrap(s.to_owned(), th.font(Role::Body), th.sem().text_primary)
+                    .size()
+                    .x
             };
             let shown = super::banner::mid_ellipsis(&hint, |s| width(s) <= inner_w);
             let whole = p.autosave_dir.is_empty() && shown != hint;
@@ -169,8 +183,13 @@ pub fn autosave_section(
                 .show(ui, th)
                 .response;
             // named by its row: an empty folder with no hint would leave it nameless
-            ui.ctx().accesskit_node_builder(edit.id, |n| n.set_label(names[3].as_str()));
-            let edit = if whole { edit.on_hover_text(&hint) } else { edit };
+            ui.ctx()
+                .accesskit_node_builder(edit.id, |n| n.set_label(names[3].as_str()));
+            let edit = if whole {
+                edit.on_hover_text(&hint)
+            } else {
+                edit
+            };
             let pressed_last = !rtl && button(ui);
             out.browse |= pressed_first || pressed_last;
             out.changed |= edit.changed();
@@ -187,7 +206,16 @@ pub fn autosave_section(
         if remind {
             let mut x = f64::from(p.remind_min);
             let range = (f64::from(REMIND_MIN), 240.0);
-            if int_field(ui, th, cat, "ddc.autosave.remind", &names[4], &mut x, range, &min) {
+            if int_field(
+                ui,
+                th,
+                cat,
+                "ddc.autosave.remind",
+                &names[4],
+                &mut x,
+                range,
+                &min,
+            ) {
                 p.remind_min = x as u32;
                 out.changed = true;
             }
@@ -208,8 +236,14 @@ mod tests {
         let (mut rows, mut out) = (0, AutosaveOut::default());
         ddc_ui::theme::headless_ctx().run(egui::RawInput::default(), |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
-                let mut host = |ui: &mut egui::Ui, keys: [&'static str; 2], add: &mut dyn FnMut(&mut egui::Ui)| {
-                    assert!(!cat.t(keys[0]).is_empty() && cat.t(keys[0]) != keys[0], "{lang:?} {}", keys[0]);
+                let mut host = |ui: &mut egui::Ui,
+                                keys: [&'static str; 2],
+                                add: &mut dyn FnMut(&mut egui::Ui)| {
+                    assert!(
+                        !cat.t(keys[0]).is_empty() && cat.t(keys[0]) != keys[0],
+                        "{lang:?} {}",
+                        keys[0]
+                    );
                     assert!(cat.t(keys[1]) != keys[1], "{lang:?} {}", keys[1]);
                     rows += 1;
                     ui.horizontal(|ui| add(ui));
@@ -226,11 +260,27 @@ mod tests {
             for on in [true, false] {
                 let mut p = Prefs::default();
                 p.remind_min = 30;
-                let before = (p.autosave_min, p.autosave_edits, p.autosave_keep, p.remind_min);
+                let before = (
+                    p.autosave_min,
+                    p.autosave_edits,
+                    p.autosave_keep,
+                    p.remind_min,
+                );
                 let (rows, out) = run(lang, &mut p, on);
                 assert_eq!(rows, ROWS.len());
-                assert!(!out.changed && !out.browse, "rendering alone changes nothing");
-                assert_eq!(before, (p.autosave_min, p.autosave_edits, p.autosave_keep, p.remind_min));
+                assert!(
+                    !out.changed && !out.browse,
+                    "rendering alone changes nothing"
+                );
+                assert_eq!(
+                    before,
+                    (
+                        p.autosave_min,
+                        p.autosave_edits,
+                        p.autosave_keep,
+                        p.remind_min
+                    )
+                );
             }
         }
     }
@@ -248,8 +298,14 @@ mod tests {
         let (en, ru) = (Catalog::new(Lang::En), Catalog::new(Lang::Ru));
         assert_eq!(word(&en, "autosave_status.unit.copies", 1), "copy");
         assert_eq!(word(&en, "autosave_status.unit.copies", 5), "copies");
-        assert_eq!(word(&ru, "autosave_status.unit.copies", 2), "\u{43a}\u{43e}\u{43f}\u{438}\u{438}");
-        assert_eq!(word(&ru, "autosave_status.unit.edits", 5), "\u{43f}\u{440}\u{430}\u{432}\u{43e}\u{43a}");
+        assert_eq!(
+            word(&ru, "autosave_status.unit.copies", 2),
+            "\u{43a}\u{43e}\u{43f}\u{438}\u{438}"
+        );
+        assert_eq!(
+            word(&ru, "autosave_status.unit.edits", 5),
+            "\u{43f}\u{440}\u{430}\u{432}\u{43e}\u{43a}"
+        );
         assert_eq!(bare(en.t("unit.min")), "min");
     }
 
@@ -262,12 +318,24 @@ mod tests {
             assert!(body.contains("autosave_section("), "{f}");
             assert!(!body.contains("egui::DragValue"), "{f}");
             for key in ["p.autosave_min", "p.autosave_edits", "p.autosave_keep"] {
-                assert!(!body.contains(key), "{f}: {key} is edited only by the shared section");
+                assert!(
+                    !body.contains(key),
+                    "{f}: {key} is edited only by the shared section"
+                );
             }
         }
-        let own = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui_kit/autosave.rs")).unwrap();
+        let own = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui_kit/autosave.rs"),
+        )
+        .unwrap();
         let body = own.split("#[cfg(test)]").next().unwrap_or("");
-        for key in ["autosave_min", "autosave_edits", "autosave_keep", "autosave_dir", "remind_min"] {
+        for key in [
+            "autosave_min",
+            "autosave_edits",
+            "autosave_keep",
+            "autosave_dir",
+            "remind_min",
+        ] {
             assert!(body.contains(&format!("p.{key}")), "{key}");
         }
     }

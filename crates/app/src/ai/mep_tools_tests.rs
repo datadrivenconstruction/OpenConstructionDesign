@@ -31,8 +31,15 @@ fn sched() -> PanelSchedule {
         grouped: 1,
     };
     let over = vec![
-        CircuitIssue::Overload { current: 18.2, breaker: 16.0 },
-        CircuitIssue::Drop { pct: 4.6, max: 4.0, comp: 9 },
+        CircuitIssue::Overload {
+            current: 18.2,
+            breaker: 16.0,
+        },
+        CircuitIssue::Drop {
+            pct: 4.6,
+            max: 4.0,
+            comp: 9,
+        },
     ];
     PanelSchedule {
         panel: 3,
@@ -55,7 +62,10 @@ fn schedule_table_in_every_language_has_no_raw_keys() {
         assert_eq!(rows.len(), 3, "two circuits and the total");
         assert!(rows.iter().all(|r| r.len() == head.len()));
         let all: Vec<&String> = head.iter().chain(rows.iter().flatten()).collect();
-        assert!(all.iter().all(|c| !c.contains("mep.") && !c.contains('{')), "{all:?}");
+        assert!(
+            all.iter().all(|c| !c.contains("mep.") && !c.contains('{')),
+            "{all:?}"
+        );
         assert_eq!(rows[2][3], "8");
         assert_eq!(rows[2][4], "5000");
         assert!(rows[1][14].contains("18.2") && rows[1][14].contains("16.0"));
@@ -68,7 +78,10 @@ fn schedule_table_in_every_language_has_no_raw_keys() {
     assert_eq!(en[7], "Cable, mm\u{b2}");
     assert_eq!(ru[2], "\u{422}\u{438}\u{43f}");
     assert_eq!(rows[2][0], "\u{418}\u{442}\u{43e}\u{433}\u{43e}");
-    assert_ne!(rows[0][2], rows[1][2], "power and lighting read differently");
+    assert_ne!(
+        rows[0][2], rows[1][2],
+        "power and lighting read differently"
+    );
 }
 
 #[test]

@@ -9,7 +9,9 @@
 mod suite;
 
 use ddc_gen::project::rules::{self, RuleSet};
-use ddc_gen::project::{build_project, check_project, curve_walls, parse_spec, usable_rect, GProject, ProjectSpec};
+use ddc_gen::project::{
+    build_project, check_project, curve_walls, parse_spec, usable_rect, GProject, ProjectSpec,
+};
 use serde_json::{json, Value as J};
 
 fn built(v: &J) -> (ProjectSpec, GProject) {
@@ -28,7 +30,10 @@ fn a_thin_plate_narrows_its_bands_before_it_is_refused() {
     built(&poly(12.0));
     built(&poly(9.0));
     let s = parse_spec(&poly(7.0)).unwrap();
-    let e = build_project(&s).err().map(|e| e.to_string()).unwrap_or_default();
+    let e = build_project(&s)
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_default();
     assert!(e.contains("narrowed"), "{e}");
 }
 
@@ -43,13 +48,16 @@ fn corner_rooms_of_a_square_plate_keep_a_door_to_the_corridor() {
             let l = &s.layout;
             for (i, r) in l.rooms.iter().enumerate() {
                 let n = r.polygon.len();
-                let on = |q: (f64, f64)| (0..n).any(|j| {
-                    let (a, b) = (r.polygon[j], r.polygon[(j + 1) % n]);
-                    let (ux, uy, vx, vy) = (b.0 - a.0, b.1 - a.1, q.0 - a.0, q.1 - a.1);
-                    let len2 = ux * ux + uy * uy;
-                    let t = (ux * vx + uy * vy) / len2.max(1e-12);
-                    (ux * vy - uy * vx).abs() / len2.sqrt().max(1e-12) < 1e-6 && (-1e-6..=1.0 + 1e-6).contains(&t)
-                });
+                let on = |q: (f64, f64)| {
+                    (0..n).any(|j| {
+                        let (a, b) = (r.polygon[j], r.polygon[(j + 1) % n]);
+                        let (ux, uy, vx, vy) = (b.0 - a.0, b.1 - a.1, q.0 - a.0, q.1 - a.1);
+                        let len2 = ux * ux + uy * uy;
+                        let t = (ux * vx + uy * vy) / len2.max(1e-12);
+                        (ux * vy - uy * vx).abs() / len2.sqrt().max(1e-12) < 1e-6
+                            && (-1e-6..=1.0 + 1e-6).contains(&t)
+                    })
+                };
                 // a wall may run past the room along a corridor: the door is the room's when both
                 // jambs stand on the room's outline
                 let jambs = |o: &ddc_gen::GOpening| {
@@ -60,18 +68,31 @@ fn corner_rooms_of_a_square_plate_keep_a_door_to_the_corridor() {
                     on(at(o.along)) && on(at(o.along + o.width))
                 };
                 let doors = l.openings.iter().filter(|o| o.door && jambs(o)).count();
-                assert!(doors > 0, "side {side}, storey {k}: room {} has no door", s.rooms.get(i).map_or("corridor".to_string(), |x| x.number.clone()));
+                assert!(
+                    doors > 0,
+                    "side {side}, storey {k}: room {} has no door",
+                    s.rooms
+                        .get(i)
+                        .map_or("corridor".to_string(), |x| x.number.clone())
+                );
             }
         }
     }
 }
 
 fn metric(p: &GProject, id: &str) -> f64 {
-    p.metrics.iter().find(|m| m.0 == id).unwrap_or_else(|| panic!("no metric {id}")).1
+    p.metrics
+        .iter()
+        .find(|m| m.0 == id)
+        .unwrap_or_else(|| panic!("no metric {id}"))
+        .1
 }
 
 fn bench(name: &str) -> suite::Brief {
-    suite::load_briefs().into_iter().find(|b| b.name == name).unwrap_or_else(|| panic!("{name}"))
+    suite::load_briefs()
+        .into_iter()
+        .find(|b| b.name == name)
+        .unwrap_or_else(|| panic!("{name}"))
 }
 
 fn builtin(id: &str) -> f64 {
@@ -99,15 +120,25 @@ fn every_free_form_brief_is_sound() {
     assert_eq!(free.len(), FORMS.len());
     let area_rule = 100.0 * builtin("room.area_error");
     for name in FORMS {
-        let b = free.iter().find(|b| b.name == name).unwrap_or_else(|| panic!("{name} not in the bench"));
+        let b = free
+            .iter()
+            .find(|b| b.name == name)
+            .unwrap_or_else(|| panic!("{name} not in the bench"));
         let r = suite::measure(b);
         assert!(r.refused.is_none(), "{name}: {:?}", r.refused);
-        let m = |id: &str| r.get(id).unwrap_or_else(|| panic!("{name}: {id} not measured"));
+        let m = |id: &str| {
+            r.get(id)
+                .unwrap_or_else(|| panic!("{name}: {id} not measured"))
+        };
         assert_eq!(m("hard_failures"), 0.0, "{name}: {}", r.detail);
         assert_eq!(m("clashes"), 0.0, "{name}: {}", r.detail["clashes"]);
         assert_eq!(m("egress_reachable"), 100.0, "{name}");
         assert_eq!(m("deterministic"), 100.0, "{name}");
-        assert!(m("programme_error") <= area_rule, "{name}: programme error {} over {area_rule}", m("programme_error"));
+        assert!(
+            m("programme_error") <= area_rule,
+            "{name}: programme error {} over {area_rule}",
+            m("programme_error")
+        );
         if let Some(c) = r.get("column_continuity") {
             assert_eq!(c, 100.0, "{name}: columns carried");
         }
@@ -120,18 +151,33 @@ fn every_free_form_brief_is_sound() {
 fn forms_keep_roof_rooms_columns_and_core() {
     for name in FORMS {
         let (_, p) = built(&bench(name).spec);
-        assert_eq!(metric(&p, "roof_skeleton") as usize, 1 + p.extra_roofs.len(), "{name}: a roof does not close");
-        assert!(metric(&p, "usable_rooms") >= USABLE_ROOMS, "{name}: usable rooms {}", metric(&p, "usable_rooms"));
+        assert_eq!(
+            metric(&p, "roof_skeleton") as usize,
+            1 + p.extra_roofs.len(),
+            "{name}: a roof does not close"
+        );
+        assert!(
+            metric(&p, "usable_rooms") >= USABLE_ROOMS,
+            "{name}: usable rooms {}",
+            metric(&p, "usable_rooms")
+        );
         let first = &p.storeys[0].layout;
         assert!(!first.grids.is_empty(), "{name}: no grid");
         for (k, s) in p.storeys.iter().enumerate().skip(1) {
             let below = &p.storeys[k - 1].layout.columns;
-            assert!(s.layout.columns.iter().all(|c| below.contains(c)), "{name}: a column of storey {k} stands on nothing");
+            assert!(
+                s.layout.columns.iter().all(|c| below.contains(c)),
+                "{name}: a column of storey {k} stands on nothing"
+            );
             let shafts: Vec<_> = s.layout.shafts.iter().map(|x| x.ring.clone()).collect();
             let base: Vec<_> = first.shafts.iter().map(|x| x.ring.clone()).collect();
             assert_eq!(shafts, base, "{name}: lift shaft of storey {k}");
             if let (Some(a), Some(b)) = (s.layout.stairs.first(), first.stairs.first()) {
-                assert_eq!((a.origin, a.angle), (b.origin, b.angle), "{name}: stair of storey {k}");
+                assert_eq!(
+                    (a.origin, a.angle),
+                    (b.origin, b.angle),
+                    "{name}: stair of storey {k}"
+                );
             }
         }
     }
@@ -156,7 +202,10 @@ fn the_grid_follows_the_form() {
     let (_, p) = built(&v);
     assert_eq!(metric(&p, "grid_form"), 1.0);
     let g = &p.storeys[0].layout.grids[0];
-    let deg = (g.b.1 - g.a.1).atan2(g.b.0 - g.a.0).to_degrees().rem_euclid(180.0);
+    let deg = (g.b.1 - g.a.1)
+        .atan2(g.b.0 - g.a.0)
+        .to_degrees()
+        .rem_euclid(180.0);
     assert!((deg - 30.0).abs() < 1e-6, "{deg}");
     // the skewed grid keeps the plate's two facade directions
     let (_, p) = built(&bench("form_skew_office").spec);
@@ -164,12 +213,23 @@ fn the_grid_follows_the_form() {
         .layout
         .grids
         .iter()
-        .map(|g| ((g.b.1 - g.a.1).atan2(g.b.0 - g.a.0).to_degrees().rem_euclid(180.0) * 10.0).round() / 10.0)
+        .map(|g| {
+            ((g.b.1 - g.a.1)
+                .atan2(g.b.0 - g.a.0)
+                .to_degrees()
+                .rem_euclid(180.0)
+                * 10.0)
+                .round()
+                / 10.0
+        })
         .collect();
     dirs.sort_by(f64::total_cmp);
     dirs.dedup();
     let side = 34f64.atan2(12.0).to_degrees();
-    assert!(dirs.contains(&0.0) && dirs.iter().any(|d| (d - side).abs() < 0.11), "{dirs:?}");
+    assert!(
+        dirs.contains(&0.0) && dirs.iter().any(|d| (d - side).abs() < 0.11),
+        "{dirs:?}"
+    );
 }
 
 #[test]
@@ -186,7 +246,10 @@ fn curved_facades_are_curved_walls() {
     }
     let (_, p) = built(&bench("form_ellipse_twist").spec);
     let cs = curve_walls(&p.storeys[5].layout);
-    assert!(cs.len() >= 2 && cs.iter().all(|c| c.arc.is_none()), "an ellipse is splines");
+    assert!(
+        cs.len() >= 2 && cs.iter().all(|c| c.arc.is_none()),
+        "an ellipse is splines"
+    );
     let (_, p) = built(&bench("form_bow_facade").spec);
     let cs = curve_walls(&p.storeys[0].layout);
     assert_eq!(cs.len(), 1, "one bowed facade");
@@ -210,29 +273,78 @@ fn extent(p: &GProject, k: usize, dir: (f64, f64)) -> f64 {
 #[test]
 fn stepped_terraced_and_twisted_storeys() {
     let (_, p) = built(&bench("form_ziggurat").spec);
-    let gross = |k: usize| p.storeys[k].layout.rooms.iter().map(|r| suite::area(&r.polygon)).sum::<f64>();
-    assert!(gross(3) < gross(2) - 1.0 && gross(6) < gross(5) - 1.0, "steps every 3 storeys");
+    let gross = |k: usize| {
+        p.storeys[k]
+            .layout
+            .rooms
+            .iter()
+            .map(|r| suite::area(&r.polygon))
+            .sum::<f64>()
+    };
+    assert!(
+        gross(3) < gross(2) - 1.0 && gross(6) < gross(5) - 1.0,
+        "steps every 3 storeys"
+    );
     assert!((gross(1) - gross(0)).abs() < 1.0);
     let (_, p) = built(&bench("form_terrace").spec);
     let north = |k: usize| extent(&p, k, (0.0, 1.0));
-    assert!((north(0) - north(2) - 3.0).abs() < 0.05, "{} {}", north(0), north(2));
+    assert!(
+        (north(0) - north(2) - 3.0).abs() < 0.05,
+        "{} {}",
+        north(0),
+        north(2)
+    );
     assert!((north(0) - north(4) - 6.0).abs() < 0.05);
     let south = |k: usize| extent(&p, k, (0.0, -1.0));
     assert!((south(0) - south(5)).abs() < 1e-6, "the south side stays");
     let (_, p) = built(&bench("form_ellipse_twist").spec);
-    assert_ne!(p.storeys[0].layout.slab, p.storeys[6].layout.slab, "the plate turns");
-    let net = |k: usize| p.storeys[k].layout.rooms.iter().map(|r| suite::area(&r.polygon)).sum::<f64>();
-    assert!((net(0) - net(6)).abs() < 0.01 * net(0), "the plate keeps its area: {} {}", net(0), net(6));
+    assert_ne!(
+        p.storeys[0].layout.slab, p.storeys[6].layout.slab,
+        "the plate turns"
+    );
+    let net = |k: usize| {
+        p.storeys[k]
+            .layout
+            .rooms
+            .iter()
+            .map(|r| suite::area(&r.polygon))
+            .sum::<f64>()
+    };
+    assert!(
+        (net(0) - net(6)).abs() < 0.01 * net(0),
+        "the plate keeps its area: {} {}",
+        net(0),
+        net(6)
+    );
 }
 
 #[test]
 fn branched_plans_are_one_union_of_arms() {
     let arm = |a: [f64; 2], b: [f64; 2]| json!({"from": a, "to": b, "width": 14});
     let plans = [
-        ("L", vec![arm([0.0, 0.0], [48.0, 0.0]), arm([0.0, 0.0], [0.0, 40.0])]),
-        ("U", vec![arm([0.0, 0.0], [56.0, 0.0]), arm([0.0, 0.0], [0.0, 36.0]), arm([56.0, 0.0], [56.0, 36.0])]),
-        ("T", vec![arm([0.0, 0.0], [60.0, 0.0]), arm([30.0, 0.0], [30.0, 36.0])]),
-        ("X", vec![arm([-30.0, 0.0], [30.0, 0.0]), arm([0.0, -30.0], [0.0, 30.0])]),
+        (
+            "L",
+            vec![arm([0.0, 0.0], [48.0, 0.0]), arm([0.0, 0.0], [0.0, 40.0])],
+        ),
+        (
+            "U",
+            vec![
+                arm([0.0, 0.0], [56.0, 0.0]),
+                arm([0.0, 0.0], [0.0, 36.0]),
+                arm([56.0, 0.0], [56.0, 36.0]),
+            ],
+        ),
+        (
+            "T",
+            vec![arm([0.0, 0.0], [60.0, 0.0]), arm([30.0, 0.0], [30.0, 36.0])],
+        ),
+        (
+            "X",
+            vec![
+                arm([-30.0, 0.0], [30.0, 0.0]),
+                arm([0.0, -30.0], [0.0, 30.0]),
+            ],
+        ),
     ];
     for (what, arms) in plans {
         let v = json!({"typology": "office", "floors": 3, "footprint": {"wings": arms}});
@@ -247,14 +359,20 @@ fn branched_plans_are_one_union_of_arms() {
     let v = json!({"typology": "office", "floors": 2, "footprint": {"wings": [
         arm([0.0, 0.0], [40.0, 0.0]), arm([0.0, 60.0], [40.0, 60.0])]}});
     let e = parse_spec(&v).unwrap_err().to_string();
-    assert!(e.contains("footprint.wings") && e.contains("separate"), "{e}");
+    assert!(
+        e.contains("footprint.wings") && e.contains("separate"),
+        "{e}"
+    );
 }
 
 #[test]
 fn the_usable_rectangle_is_exact() {
     let trap = [(0.0, 0.0), (6.0, 0.0), (5.0, 4.0), (1.0, 4.0)];
     let u = usable_rect(&trap, (1.0, 0.0), 2.4).unwrap();
-    assert!((u.w - 4.0).abs() < 1e-6 && (u.h - 4.0).abs() < 1e-6, "{u:?}");
+    assert!(
+        (u.w - 4.0).abs() < 1e-6 && (u.h - 4.0).abs() < 1e-6,
+        "{u:?}"
+    );
     assert!((u.share - 0.8).abs() < 1e-6);
     // the same room turned with its axis
     let t = 0.7f64;
@@ -300,7 +418,12 @@ fn trapezoid_rooms_are_furnished_in_their_usable_rectangle() {
         let l = &s.layout;
         assert!(!l.fixtures.is_empty(), "storey {k} is not furnished");
         for f in &l.fixtures {
-            assert!(l.rooms.iter().any(|r| inside(&r.polygon, f.at)), "storey {k}: {} at {:?} stands in no room", f.ty, f.at);
+            assert!(
+                l.rooms.iter().any(|r| inside(&r.polygon, f.at)),
+                "storey {k}: {} at {:?} stands in no room",
+                f.ty,
+                f.at
+            );
         }
         for (i, (gr, pr)) in l.rooms.iter().zip(&s.rooms).enumerate() {
             let used = pr.asked.is_some() && !pr.kind.circulation();
@@ -312,10 +435,15 @@ fn trapezoid_rooms_are_furnished_in_their_usable_rectangle() {
                 continue;
             }
             trapezoids += 1;
-            assert!(s.fit.iter().any(|f| f.room == i), "storey {k}: trapezoid room {} holds its rectangle but has no fit-out", gr.name);
+            assert!(
+                s.fit.iter().any(|f| f.room == i),
+                "storey {k}: trapezoid room {} holds its rectangle but has no fit-out",
+                gr.name
+            );
             assert!(
                 l.fixtures.iter().any(|f| inside(&gr.polygon, f.at)),
-                "storey {k}: trapezoid room {} has no furniture", gr.name
+                "storey {k}: trapezoid room {} has no furniture",
+                gr.name
             );
         }
     }
@@ -370,17 +498,31 @@ fn barrel_roofs_take_the_profile_the_rules_choose() {
     let p = barrel(30.0, 12.0, json!({}));
     assert_eq!(metric(&p, "vaults"), 1.0);
     let v = p.roof.vault.as_ref().expect("a vault");
-    assert!((span(v) - 12.0).abs() < 1e-6 && (v.depth - 30.0).abs() < 1e-6, "{v:?}");
+    assert!(
+        (span(v) - 12.0).abs() < 1e-6 && (v.depth - 30.0).abs() < 1e-6,
+        "{v:?}"
+    );
     assert!((top(v) - 6.0).abs() < 0.06, "half circle rise {}", top(v));
     assert!(v.profile.windows(2).all(|w| w[1].0 > w[0].0));
-    assert_eq!((v.profile[0], *v.profile.last().unwrap()), ((0.0, 0.0), (12.0, 0.0)));
+    assert_eq!(
+        (v.profile[0], *v.profile.last().unwrap()),
+        ((0.0, 0.0), (12.0, 0.0))
+    );
     // auto, wide span: a segment rising massing.vault_rise of the span
     let p = barrel(40.0, 20.0, json!({}));
     let v = p.roof.vault.as_ref().expect("a vault");
     let rise = builtin("massing.vault_rise") * 20.0;
-    assert!((top(v) - rise).abs() < 0.06, "segment rise {} for {rise}", top(v));
+    assert!(
+        (top(v) - rise).abs() < 0.06,
+        "segment rise {} for {rise}",
+        top(v)
+    );
     // asked: a half ellipse of the same rise
-    let p = barrel(30.0, 12.0, json!({"massing.vault_profile": "ellipse", "massing.vault_rise": 0.25}));
+    let p = barrel(
+        30.0,
+        12.0,
+        json!({"massing.vault_profile": "ellipse", "massing.vault_rise": 0.25}),
+    );
     let v = p.roof.vault.as_ref().expect("a vault");
     assert!((top(v) - 3.0).abs() < 0.06, "ellipse rise {}", top(v));
     // an L fills too little of its box: it keeps its gable
@@ -399,7 +541,11 @@ fn barrel_roofs_take_the_profile_the_rules_choose() {
 #[test]
 fn bowed_bars_keep_a_closing_roof() {
     for (south, north) in [(5.0, 0.0), (0.0, 5.0), (5.0, 5.0), (3.0, 0.0)] {
-        for roof in [json!(null), json!({"kind": "gable"}), json!({"kind": "hip"})] {
+        for roof in [
+            json!(null),
+            json!({"kind": "gable"}),
+            json!({"kind": "hip"}),
+        ] {
             let mut v = json!({
                 "typology": "office", "floors": 3, "floor_height": 5.0,
                 "footprint": {"width": 90, "depth": 30},
@@ -409,9 +555,19 @@ fn bowed_bars_keep_a_closing_roof() {
                 v["roof"] = roof.clone();
             }
             let (_, p) = built(&v);
-            assert!(metric(&p, "curved_walls") >= 1.0, "{south}/{north}: no curved facade");
-            assert!(p.roof.ring.len() > 4, "{south}/{north} {roof}: roof ring not bent");
-            assert_eq!(metric(&p, "roof_skeleton") as usize, 1 + p.extra_roofs.len(), "{south}/{north} {roof}: a roof does not close");
+            assert!(
+                metric(&p, "curved_walls") >= 1.0,
+                "{south}/{north}: no curved facade"
+            );
+            assert!(
+                p.roof.ring.len() > 4,
+                "{south}/{north} {roof}: roof ring not bent"
+            );
+            assert_eq!(
+                metric(&p, "roof_skeleton") as usize,
+                1 + p.extra_roofs.len(),
+                "{south}/{north} {roof}: a roof does not close"
+            );
         }
     }
 }

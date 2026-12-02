@@ -49,7 +49,10 @@ fn seeded(k: usize) -> Editor {
 /// One window frame at `t` seconds; returns the repaint it asked for.
 fn frame(a: &mut EditorApp, ctx: &egui::Context, t: f64, events: Vec<egui::Event>) -> Duration {
     let input = egui::RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(1600.0, 1000.0),
+        )),
         time: Some(t),
         events,
         ..Default::default()
@@ -100,14 +103,25 @@ fn idle_3d_view_asks_for_no_repaint_once_refinement_completes() {
     settle(&mut a, &ctx, &mut t, 400);
     for _ in 0..3 {
         t += 5.0;
-        assert!(quiet(frame(&mut a, &ctx, t, vec![])), "settled 3D view at {t}");
+        assert!(
+            quiet(frame(&mut a, &ctx, t, vec![])),
+            "settled 3D view at {t}"
+        );
     }
 
     // refinement that the next frame continues: timed frames while it lasts
     stats(true);
     t += 1.0;
-    let d = frame(&mut a, &ctx, t, vec![egui::Event::PointerMoved(egui::pos2(800.0, 500.0))]);
-    assert!(d <= ddc_app::view3d::settle::REFINE_STEP, "refining asks for a frame: {d:?}");
+    let d = frame(
+        &mut a,
+        &ctx,
+        t,
+        vec![egui::Event::PointerMoved(egui::pos2(800.0, 500.0))],
+    );
+    assert!(
+        d <= ddc_app::view3d::settle::REFINE_STEP,
+        "refining asks for a frame: {d:?}"
+    );
     stats(false);
     let n = settle(&mut a, &ctx, &mut t, 50);
     assert!(n <= 3, "a finished refinement stops at once ({n} frames)");
@@ -115,7 +129,12 @@ fn idle_3d_view_asks_for_no_repaint_once_refinement_completes() {
     // refinement that never finishes with no input is bounded, then the view is quiet
     stats(true);
     t += 1.0;
-    frame(&mut a, &ctx, t, vec![egui::Event::PointerMoved(egui::pos2(810.0, 500.0))]);
+    frame(
+        &mut a,
+        &ctx,
+        t,
+        vec![egui::Event::PointerMoved(egui::pos2(810.0, 500.0))],
+    );
     let n = settle(&mut a, &ctx, &mut t, 400);
     let bound = ddc_app::view3d::settle::MAX_IDLE_POLL_S;
     let most = (bound / ddc_app::view3d::settle::REFINE_STEP.as_secs_f64()) as usize + 5;
@@ -130,5 +149,9 @@ fn idle_3d_view_asks_for_no_repaint_once_refinement_completes() {
     settle(&mut a, &ctx, &mut t, 200);
     t += 5.0;
     assert!(quiet(frame(&mut a, &ctx, t, vec![])), "settled plan");
-    assert_eq!(ddc_app::ui_is_ru(), ru, "the test must not flip the UI language");
+    assert_eq!(
+        ddc_app::ui_is_ru(),
+        ru,
+        "the test must not flip the UI language"
+    );
 }

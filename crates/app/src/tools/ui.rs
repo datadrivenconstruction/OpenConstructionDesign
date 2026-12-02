@@ -746,7 +746,13 @@ fn temp_dims(
     }
     if let Some(r) = &a.invalid {
         let at = to_s(a.cur) + Vec2::new(14.0, 14.0);
-        overlay::label_at(p, at, crate::refusals::RefusalText::text(r, &a.cat), Plate::Error, c.ov);
+        overlay::label_at(
+            p,
+            at,
+            crate::refusals::RefusalText::text(r, &a.cat),
+            Plate::Error,
+            c.ov,
+        );
     }
 }
 
@@ -832,7 +838,11 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
         ui.label(a.t("opt.type"));
         // built-in «Family : Type» names read in the interface language; the ids stay English
         let lang = a.cat.lang;
-        let names: Vec<String> = a.types.iter().map(|n| crate::fam_label::label(lang, n)).collect();
+        let names: Vec<String> = a
+            .types
+            .iter()
+            .map(|n| crate::fam_label::label(lang, n))
+            .collect();
         opt_field::pick(ui, "tool_type", &mut a.opts.ty, &names, false);
     }
     let mut grids = false;
@@ -853,13 +863,24 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
         Kind::Zone => super::zone::options(ui, &a.cat, o),
         Kind::Room => super::room::options(ui, &a.cat, o),
         Kind::Column | Kind::StructColumn => {
-            opt_field::len(ui, &a.cat.t("opt.base_off"), &mut o.base_off, (-10.0, 10.0), u);
+            opt_field::len(
+                ui,
+                &a.cat.t("opt.base_off"),
+                &mut o.base_off,
+                (-10.0, 10.0),
+                u,
+            );
             if a.above.is_none() {
                 opt_field::len(ui, &a.cat.t("opt.height"), &mut o.top_off, (0.1, 50.0), u);
             } else {
                 ui.label(a.cat.t("opt.top_above"));
             }
-            opt_field::angle(ui, &a.cat.t("opt.rotation"), &mut o.rot_deg, opt_field::FULL_TURN);
+            opt_field::angle(
+                ui,
+                &a.cat.t("opt.rotation"),
+                &mut o.rot_deg,
+                opt_field::FULL_TURN,
+            );
             grids = opt_field::button(
                 ui,
                 &a.cat.t("opt.at_grids"),
@@ -878,7 +899,13 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
                 super::floor::mode_changed(&mut a.picked, &mut a.pts);
                 a.slopes.clear();
             }
-            opt_field::len(ui, &a.cat.t("opt.base_off"), &mut o.base_off, (-10.0, 50.0), u);
+            opt_field::len(
+                ui,
+                &a.cat.t("opt.base_off"),
+                &mut o.base_off,
+                (-10.0, 50.0),
+                u,
+            );
             opt_field::len(ui, &a.cat.t("opt.overhang"), &mut o.overhang, (0.0, 3.0), u);
             opt_field::angle(ui, &a.cat.t("opt.slope"), &mut o.slope_deg, (0.0, 75.0));
         }
@@ -913,7 +940,13 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
             opt_field::toggle(ui, &a.cat.t("opt.pick_host"), &mut o.pick);
         }
         Kind::Shaft => {
-            opt_field::len(ui, &a.cat.t("opt.base_off"), &mut o.base_off, (-10.0, 10.0), u);
+            opt_field::len(
+                ui,
+                &a.cat.t("opt.base_off"),
+                &mut o.base_off,
+                (-10.0, 10.0),
+                u,
+            );
             if a.above.is_none() {
                 opt_field::len(ui, &a.cat.t("opt.height"), &mut o.top_off, (0.1, 100.0), u);
             }
@@ -922,7 +955,12 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
             opt_field::toggle(ui, &a.cat.t("opt.chain"), &mut o.chain);
         }
         Kind::Component => {
-            opt_field::angle(ui, &a.cat.t("opt.rotation"), &mut o.rot_deg, opt_field::FULL_TURN);
+            opt_field::angle(
+                ui,
+                &a.cat.t("opt.rotation"),
+                &mut o.rot_deg,
+                opt_field::FULL_TURN,
+            );
             if crate::ui_kit::secondary_button(ui, a.cat.t("complib.browse")).clicked() {
                 crate::shell::panels::browser::open_library_window();
             }
@@ -933,7 +971,14 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
                 ui.checkbox(&mut o.duct_round, a.cat.t("mep.round"));
             }
             if a.kind == Kind::Duct && o.duct_round {
-                num(ui, &a.cat.t("mep3d.diameter"), &mut o.width, &m, (0.05, 3.0), u);
+                num(
+                    ui,
+                    &a.cat.t("mep3d.diameter"),
+                    &mut o.width,
+                    &m,
+                    (0.05, 3.0),
+                    u,
+                );
             } else {
                 num(ui, &a.cat.t("opt.width"), &mut o.width, &m, (0.05, 3.0), u);
                 num(ui, &a.cat.t("opt.depth"), &mut o.depth, &m, (0.03, 2.0), u);

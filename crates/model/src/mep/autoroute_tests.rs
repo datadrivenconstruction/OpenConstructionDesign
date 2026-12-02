@@ -31,7 +31,9 @@ fn place(m: &mut Model, family: &str, ty: &str, l: i64, at: (f64, f64, f64), rot
             .prepare("SELECT id,ax,ay,bx,by FROM wall WHERE level=?1")
             .unwrap();
         let rows = st
-            .query_map([l], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+            .query_map([l], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            })
             .unwrap();
         rows.map(Result::unwrap).collect()
     };
@@ -118,10 +120,38 @@ fn bathrooms() -> (Model, i64, Vec<i64>) {
     for k in 0..6 {
         let x = 4.0 * k as f64;
         // south rooms: back wall face y = 0.1; north rooms: y = 11.9, turned
-        fixtures.push(place(&mut m, "WC", "Floor 650", l2, (x + 0.8, 0.1, 0.0), 0.0));
-        fixtures.push(place(&mut m, "Washbasin", "500", l2, (x + 2.0, 0.1, 0.0), 0.0));
-        fixtures.push(place(&mut m, "WC", "Floor 650", l2, (x + 3.2, 11.9, 0.0), PI));
-        fixtures.push(place(&mut m, "Washbasin", "500", l2, (x + 2.0, 11.9, 0.0), PI));
+        fixtures.push(place(
+            &mut m,
+            "WC",
+            "Floor 650",
+            l2,
+            (x + 0.8, 0.1, 0.0),
+            0.0,
+        ));
+        fixtures.push(place(
+            &mut m,
+            "Washbasin",
+            "500",
+            l2,
+            (x + 2.0, 0.1, 0.0),
+            0.0,
+        ));
+        fixtures.push(place(
+            &mut m,
+            "WC",
+            "Floor 650",
+            l2,
+            (x + 3.2, 11.9, 0.0),
+            PI,
+        ));
+        fixtures.push(place(
+            &mut m,
+            "Washbasin",
+            "500",
+            l2,
+            (x + 2.0, 11.9, 0.0),
+            PI,
+        ));
     }
     let _ = l1;
     (m, l2, fixtures)
@@ -187,7 +217,12 @@ fn gate_twelve_bathrooms_water_and_drains_in_one_step() {
 #[test]
 fn variants_differ_and_report_metrics() {
     let (m, l, fx) = bathrooms();
-    let mut r = NetReq::new("Cold", SystemKind::ColdWater, l, RouteFrom::Riser { x: 12.0, y: 6.0 });
+    let mut r = NetReq::new(
+        "Cold",
+        SystemKind::ColdWater,
+        l,
+        RouteFrom::Riser { x: 12.0, y: 6.0 },
+    );
     r.to = ports_of(&m, &fx[..4], SystemKind::ColdWater);
     let v = m.mep_plan_variants(&r).unwrap();
     assert_eq!(v.len(), VARIANTS);
@@ -222,16 +257,44 @@ fn office() -> (Model, i64, i64, Vec<i64>) {
         })
         .unwrap();
     }
-    let panel = place(&mut m, "Distribution Board", "400x600", l, (10.0, 0.1, 1.2), 0.0);
+    let panel = place(
+        &mut m,
+        "Distribution Board",
+        "400x600",
+        l,
+        (10.0, 0.1, 1.2),
+        0.0,
+    );
     let mut sockets = vec![];
     for k in 0..10 {
         let x = 1.0 + 2.0 * k as f64;
-        sockets.push(place(&mut m, "Socket Outlet", "Single", l, (x, 9.9, 0.3), PI));
+        sockets.push(place(
+            &mut m,
+            "Socket Outlet",
+            "Single",
+            l,
+            (x, 9.9, 0.3),
+            PI,
+        ));
     }
     for k in 0..5 {
         let y = 1.5 + 1.8 * k as f64;
-        sockets.push(place(&mut m, "Socket Outlet", "Single", l, (0.1, y, 0.3), -PI / 2.0));
-        sockets.push(place(&mut m, "Socket Outlet", "Single", l, (19.9, y, 0.3), PI / 2.0));
+        sockets.push(place(
+            &mut m,
+            "Socket Outlet",
+            "Single",
+            l,
+            (0.1, y, 0.3),
+            -PI / 2.0,
+        ));
+        sockets.push(place(
+            &mut m,
+            "Socket Outlet",
+            "Single",
+            l,
+            (19.9, y, 0.3),
+            PI / 2.0,
+        ));
     }
     (m, l, panel, sockets)
 }
@@ -258,10 +321,20 @@ fn gate_panel_three_circuits_twenty_sockets() {
     assert!(m.mep_clashes(None, 1e-6).unwrap().is_empty());
     // a deleted socket leaves its circuit, undo brings it back
     m.delete_component(sockets[0]).unwrap();
-    let n: usize = m.circuits(Some(panel)).unwrap().iter().map(|c| c.spec.devices.len()).sum();
+    let n: usize = m
+        .circuits(Some(panel))
+        .unwrap()
+        .iter()
+        .map(|c| c.spec.devices.len())
+        .sum();
     assert_eq!(n, 19);
     m.undo().unwrap();
-    let n: usize = m.circuits(Some(panel)).unwrap().iter().map(|c| c.spec.devices.len()).sum();
+    let n: usize = m
+        .circuits(Some(panel))
+        .unwrap()
+        .iter()
+        .map(|c| c.spec.devices.len())
+        .sum();
     assert_eq!(n, 20);
 }
 
@@ -287,9 +360,15 @@ fn circuit_overload_and_drop_are_reported() {
     assert_eq!(cs[0].spec.number, 1);
     let r = m.circuit_report(&cs[0]).unwrap();
     assert!((r.load - 6000.0).abs() < 1e-9);
-    assert!(r.issues.iter().any(|i| matches!(i, CircuitIssue::Overload { .. })));
+    assert!(r
+        .issues
+        .iter()
+        .any(|i| matches!(i, CircuitIssue::Overload { .. })));
     // not routed: no system
-    assert!(r.issues.iter().any(|i| matches!(i, CircuitIssue::NotRouted { .. })));
+    assert!(r
+        .issues
+        .iter()
+        .any(|i| matches!(i, CircuitIssue::NotRouted { .. })));
     // way taken
     let mut d = CircuitSpec::new(panel, CircuitKind::Lighting, vec![]);
     d.number = 1;
@@ -310,7 +389,9 @@ fn drop_follows_the_formula_on_a_straight_feed() {
     // copper (hot): drop V = 2 * I * L * (0.0225/2.5 * 0.85 + 0.0001 * sin), sin = sqrt(1 - 0.7225)
     assert_eq!(r.cos_phi, 0.85);
     let i = 200.0 / (230.0 * 0.85);
-    let want = 2.0 * i * r.length * (0.0225 / 2.5 * 0.85 + 0.0001 * (1.0f64 - 0.7225).sqrt()) / 230.0 * 100.0;
+    let want = 2.0 * i * r.length * (0.0225 / 2.5 * 0.85 + 0.0001 * (1.0f64 - 0.7225).sqrt())
+        / 230.0
+        * 100.0;
     assert!((r.drop - want).abs() < 1e-9, "{} {}", r.drop, want);
 }
 
@@ -338,8 +419,21 @@ fn panel_schedule_carries_table_rules_and_single_line() {
     m.mep_build(&plan.build).unwrap();
     let s = m.panel_schedule(panel).unwrap();
     let ids: Vec<_> = s.rows[0].rules.iter().map(|f| f.rule).collect();
-    assert_eq!(ids, ["EL-BRK-01", "EL-BRK-02", "EL-BRK-03", "EL-CAB-01", "EL-DRP-01"]);
-    let drop = s.rows[0].rules.iter().find(|f| f.rule == "EL-DRP-01").unwrap();
+    assert_eq!(
+        ids,
+        [
+            "EL-BRK-01",
+            "EL-BRK-02",
+            "EL-BRK-03",
+            "EL-CAB-01",
+            "EL-DRP-01"
+        ]
+    );
+    let drop = s.rows[0]
+        .rules
+        .iter()
+        .find(|f| f.rule == "EL-DRP-01")
+        .unwrap();
     assert!((drop.value - s.rows[0].drop).abs() < 1e-9);
     let d = m.single_line(panel).unwrap();
     assert_eq!(d.feeders.len(), s.rows.len());
@@ -355,7 +449,10 @@ fn cable_length_follows_the_built_route_not_the_straight_line() {
     m.mep_build(&plan.build).unwrap();
     let at = |comp: i64, port: &str| {
         let p = m.component_ports(Some(comp)).unwrap();
-        p.iter().find(|w| w.name == port).map(|w| w.at).unwrap_or(p[0].at)
+        p.iter()
+            .find(|w| w.name == port)
+            .map(|w| w.at)
+            .unwrap_or(p[0].at)
     };
     let pp = at(panel, "Power");
     let rows = m.cable_log(panel, "conduit_wall").unwrap();
@@ -364,7 +461,11 @@ fn cable_length_follows_the_built_route_not_the_straight_line() {
     for r in &rows {
         let q = at(r.to, "Power");
         let d = ((pp.0 - q.0).powi(2) + (pp.1 - q.1).powi(2) + (pp.2 - q.2).powi(2)).sqrt();
-        assert!(r.route + 1e-6 >= d, "route {} shorter than straight {d}", r.route);
+        assert!(
+            r.route + 1e-6 >= d,
+            "route {} shorter than straight {d}",
+            r.route
+        );
         if r.route > d + 0.5 {
             longer += 1;
         }
@@ -403,7 +504,11 @@ fn automatic_circuits_pass_their_own_rules() {
 #[test]
 fn three_poles_need_line_voltage() {
     let (mut m, _l, panel, sockets) = office();
-    let dev = |s: i64| CircuitDevice { comp: s, connector: "Power".into(), load: Some(100.0) };
+    let dev = |s: i64| CircuitDevice {
+        comp: s,
+        connector: "Power".into(),
+        load: Some(100.0),
+    };
     let mut c = CircuitSpec::new(panel, CircuitKind::Power, vec![dev(sockets[0])]);
     c.poles = 3;
     assert!(m.add_circuit(&c).is_err(), "3 poles at 230 V");
@@ -419,7 +524,11 @@ fn three_poles_need_line_voltage() {
 #[test]
 fn ambient_and_group_are_stored_and_derate_the_cable() {
     let (mut m, _l, panel, sockets) = office();
-    let dev = |s: i64| CircuitDevice { comp: s, connector: "Power".into(), load: Some(100.0) };
+    let dev = |s: i64| CircuitDevice {
+        comp: s,
+        connector: "Power".into(),
+        load: Some(100.0),
+    };
     let mk = |m: &mut Model, s: i64, amb: f64, grp: u32| {
         let mut c = CircuitSpec::new(panel, CircuitKind::Power, vec![dev(s)]);
         c.laying = "tray".into();
@@ -435,7 +544,11 @@ fn ambient_and_group_are_stored_and_derate_the_cable() {
     assert_eq!((cs[1].spec.ambient_c, cs[1].spec.grouped), (40.0, 6));
     let brk2 = |c: &Circuit| {
         let r = m.circuit_report(c).unwrap();
-        r.rules.iter().find(|f| f.rule == "EL-BRK-02").unwrap().clone()
+        r.rules
+            .iter()
+            .find(|f| f.rule == "EL-BRK-02")
+            .unwrap()
+            .clone()
     };
     assert!(brk2(&cs[0]).ok);
     let bad = brk2(&cs[1]);
@@ -454,7 +567,13 @@ fn ambient_and_group_are_stored_and_derate_the_cable() {
 #[test]
 fn risers_of_the_storey_above_continue_the_ones_below() {
     let (mut m, l2, fx) = bathrooms();
-    let l3 = m.level_list().unwrap().into_iter().find(|l| l.1 == "L3").unwrap().0;
+    let l3 = m
+        .level_list()
+        .unwrap()
+        .into_iter()
+        .find(|l| l.1 == "L3")
+        .unwrap()
+        .0;
     let points = [
         ("Cold", SystemKind::ColdWater, 12.0),
         ("Hot", SystemKind::HotWater, 12.3),
@@ -487,13 +606,25 @@ fn risers_of_the_storey_above_continue_the_ones_below() {
         place(&mut m, "WC", "Floor 650", l3, (12.8, 0.1, 0.0), 0.0),
         place(&mut m, "Washbasin", "500", l3, (14.0, 0.1, 0.0), 0.0),
     ];
-    let plan = m.mep_plan_all(&reqs_of(&m, l3, &up)).expect("the storey above is not blocked");
+    let plan = m
+        .mep_plan_all(&reqs_of(&m, l3, &up))
+        .expect("the storey above is not blocked");
     assert!(plan.metrics.failed.is_empty(), "{:?}", plan.metrics.failed);
     assert_eq!(plan.metrics.clashes, 0);
     m.mep_build(&plan.build).unwrap();
     for (name, _, x) in &points[..2] {
-        let sys = m.mep_systems().unwrap().into_iter().find(|s| s.name == *name).unwrap().id;
-        assert_eq!(m.mep_network(Some(sys)).unwrap().parts(), 1, "{name} is one network");
+        let sys = m
+            .mep_systems()
+            .unwrap()
+            .into_iter()
+            .find(|s| s.name == *name)
+            .unwrap()
+            .id;
+        assert_eq!(
+            m.mep_network(Some(sys)).unwrap().parts(),
+            1,
+            "{name} is one network"
+        );
         // the risers at the point meet end to end: no length of the column is doubled
         let mut spans = vec![];
         for id in m.mep_runs(Some(sys)).unwrap() {
@@ -510,7 +641,10 @@ fn risers_of_the_storey_above_continue_the_ones_below() {
         for w in spans.windows(2) {
             assert!(w[1].0 >= w[0].1 - 1e-6, "{name} overlaps: {spans:?}");
         }
-        assert!(spans.windows(2).any(|w| (w[1].0 - w[0].1).abs() < 1e-6), "{name}: {spans:?}");
+        assert!(
+            spans.windows(2).any(|w| (w[1].0 - w[0].1).abs() < 1e-6),
+            "{name}: {spans:?}"
+        );
     }
 }
 

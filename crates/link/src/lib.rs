@@ -53,8 +53,13 @@ impl Linked {
 /// Opens a `.ddclink`: exchanges its code for a token, keeps the token in `store`, deletes the
 /// file (the code is single use, contract §7). A used or expired code deletes the file too;
 /// a network failure keeps it, so the user can try again within the code's five minutes.
-pub fn connect(path: &Path, store: &dyn TokenStore, info: &ClientInfo) -> Result<(Linked, LinkFile), LinkError> {
-    let text = std::fs::read_to_string(path).map_err(|e| LinkError::BadLink(format!("{}: {e}", path.display())))?;
+pub fn connect(
+    path: &Path,
+    store: &dyn TokenStore,
+    info: &ClientInfo,
+) -> Result<(Linked, LinkFile), LinkError> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| LinkError::BadLink(format!("{}: {e}", path.display())))?;
     let link = LinkFile::parse(&text)?;
     let client = Client::new(&link.erp)?;
     let ex = match client.exchange(&link.code, info) {
@@ -67,7 +72,9 @@ pub fn connect(path: &Path, store: &dyn TokenStore, info: &ClientInfo) -> Result
         }
     };
     if ex.project_id != link.project_id {
-        return Err(LinkError::Protocol("the token is for another project than the link file".into()));
+        return Err(LinkError::Protocol(
+            "the token is for another project than the link file".into(),
+        ));
     }
     let _ = std::fs::remove_file(path);
     let id = store_id(&link.erp, &link.project_id);
@@ -82,7 +89,11 @@ pub fn connect(path: &Path, store: &dyn TokenStore, info: &ClientInfo) -> Result
 }
 
 /// A project linked before: its token from `store`. `Ok(None)` when the store has none.
-pub fn resume(erp: &ErpUrl, project_id: &str, store: &dyn TokenStore) -> Result<Option<Linked>, LinkError> {
+pub fn resume(
+    erp: &ErpUrl,
+    project_id: &str,
+    store: &dyn TokenStore,
+) -> Result<Option<Linked>, LinkError> {
     linkfile::check_uuid(project_id)?;
     let Some(token) = store.get(&store_id(erp, project_id))? else {
         return Ok(None);

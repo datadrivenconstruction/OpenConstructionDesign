@@ -20,10 +20,14 @@ const PARALLEL: f64 = 1e-12;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ViewKind {
     /// Plan of a level (id).
-    Plan { level: i64 },
+    Plan {
+        level: i64,
+    },
     View3d,
     /// Section or elevation view (id).
-    Section { view: i64 },
+    Section {
+        view: i64,
+    },
 }
 
 /// Where a work plane comes from (the scene plane's `edit3d::plane::Source`, plus views).
@@ -86,7 +90,13 @@ impl WorkPlane {
             return None;
         }
         let u = v3(d.x / l, d.y / l, 0.0);
-        Some(WorkPlane { origin: v3(a.x, a.y, 0.0), u, v: v3(0.0, 0.0, 1.0), n: v3(-u.y, u.x, 0.0), source })
+        Some(WorkPlane {
+            origin: v3(a.x, a.y, 0.0),
+            u,
+            v: v3(0.0, 0.0, 1.0),
+            n: v3(-u.y, u.x, 0.0),
+            source,
+        })
     }
 
     pub fn is_horizontal(&self) -> bool {
@@ -154,7 +164,10 @@ impl Pointer {
     /// A plan point on the plane of `level` at elevation `z`: a vertical ray down onto it.
     pub fn at_plan(p: V2, level: i64, z: f64, px_per_m: f64) -> Pointer {
         Pointer {
-            ray: Ray3 { o: v3(p.x, p.y, z + PLAN_EYE), d: v3(0.0, 0.0, -1.0) },
+            ray: Ray3 {
+                o: v3(p.x, p.y, z + PLAN_EYE),
+                d: v3(0.0, 0.0, -1.0),
+            },
             plane: WorkPlane::level(level, z),
             px_per_m,
             view: ViewKind::Plan { level },

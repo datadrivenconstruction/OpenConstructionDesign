@@ -20,7 +20,9 @@ fn type_words(name: &str) -> Vec<(String, Option<String>)> {
     let mut out = vec![];
     let mut i = 0;
     while i < w.len() {
-        let hit = (1..=MAX_SPAN.min(w.len() - i)).rev().find_map(|n| word_key(&w[i..i + n]).map(|k| (n, k)));
+        let hit = (1..=MAX_SPAN.min(w.len() - i))
+            .rev()
+            .find_map(|n| word_key(&w[i..i + n]).map(|k| (n, k)));
         let n = hit.as_ref().map_or(1, |h| h.0);
         out.push((w[i..i + n].join(" "), hit.map(|h| h.1)));
         i += n;
@@ -30,7 +32,13 @@ fn type_words(name: &str) -> Vec<(String, Option<String>)> {
 
 fn slug(s: &str) -> String {
     s.chars()
-        .map(|c| if c.is_alphanumeric() { c.to_ascii_lowercase() } else { '_' })
+        .map(|c| {
+            if c.is_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '_'
+            }
+        })
         .collect()
 }
 
@@ -97,10 +105,19 @@ mod tests {
     #[test]
     fn built_in_names_follow_the_language_and_keep_sizes() {
         assert_eq!(family(Lang::En, "Ceiling Light"), "Ceiling Light");
-        assert_eq!(family(Lang::Ru, "Ceiling Light"), crate::app2_fx::fx("fam_ceiling_light"));
-        assert_eq!(label(Lang::Ru, "WC : Floor 650"), crate::app2_fx::fx("fam_wc_floor"));
+        assert_eq!(
+            family(Lang::Ru, "Ceiling Light"),
+            crate::app2_fx::fx("fam_ceiling_light")
+        );
+        assert_eq!(
+            label(Lang::Ru, "WC : Floor 650"),
+            crate::app2_fx::fx("fam_wc_floor")
+        );
         assert_eq!(label(Lang::En, "WC : Floor 650"), "WC : Floor 650");
-        assert_eq!(type_name(Lang::Ru, "Three gang 9 in"), crate::app2_fx::fx("fam_three_gang"));
+        assert_eq!(
+            type_name(Lang::Ru, "Three gang 9 in"),
+            crate::app2_fx::fx("fam_three_gang")
+        );
         // numbers-only type names and user families are left as typed
         assert_eq!(type_name(Lang::Ru, "1600x800"), "1600x800");
         assert_eq!(family(Lang::Ru, "My Crate"), "My Crate");
@@ -111,7 +128,10 @@ mod tests {
     /// («kW», «in»), a standard's acronym («DISS») or a variant letter («A»).
     fn size_or_code(w: &str) -> bool {
         const UNITS: [&str; 10] = ["in", "ft", "m", "mm", "l", "kg", "t", "kW", "kWh", "kVA"];
-        let w = w.strip_suffix("in").filter(|s| s.ends_with(|c: char| c.is_ascii_digit())).unwrap_or(w);
+        let w = w
+            .strip_suffix("in")
+            .filter(|s| s.ends_with(|c: char| c.is_ascii_digit()))
+            .unwrap_or(w);
         // a one-letter mark before a size is a code too: t200 is a thickness of 200
         let marked = w.len() > 1
             && w.starts_with(|c: char| c.is_ascii_lowercase())
@@ -122,12 +142,17 @@ mod tests {
             || w.chars().all(|c| c.is_ascii_uppercase())
             || w.starts_with(|c: char| c.is_ascii_uppercase())
                 && w.chars().any(|c| c.is_ascii_digit())
-                && w.chars().skip(1).all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '.' || c == '-')
+                && w.chars()
+                    .skip(1)
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '.' || c == '-')
     }
 
     #[test]
     fn size_or_code_tells_sizes_from_words() {
-        for w in ["6", "400x600", "32in", "kW", "DISS", "A", "H3.6", "H130in", "FC-32in", "l", "m", "t200", "t8in"] {
+        for w in [
+            "6", "400x600", "32in", "kW", "DISS", "A", "H3.6", "H130in", "FC-32in", "l", "m",
+            "t200", "t8in",
+        ] {
             assert!(size_or_code(w), "{w}");
         }
         for w in ["Wide", "Oak", "slow", "Lift130in", "core", "fan", "span"] {
@@ -139,7 +164,10 @@ mod tests {
     fn every_word_of_a_type_name_is_translated() {
         assert_eq!(type_name(Lang::En, "Oak A Autumn"), "Oak A Autumn");
         let ru = type_name(Lang::Ru, "Oak A Autumn");
-        assert!(ru.contains(" A ") && !ru.contains("Oak") && !ru.contains("Autumn"), "{ru}");
+        assert!(
+            ru.contains(" A ") && !ru.contains("Oak") && !ru.contains("Autumn"),
+            "{ru}"
+        );
         // a two-word word is one word: «Stair fan», not «Stair» plus «fan»
         assert_eq!(type_words("Stair fan 47in").len(), 2);
         assert_eq!(type_words("Date Palm B")[0].0, "Date Palm");
@@ -159,7 +187,11 @@ mod tests {
         for f in ddc_model::library().unwrap() {
             for t in &f.types {
                 for (w, key) in type_words(&t.name) {
-                    assert!(key.is_some() || size_or_code(&w), "type {}: {w} is neither a size, a code nor a known word", t.name);
+                    assert!(
+                        key.is_some() || size_or_code(&w),
+                        "type {}: {w} is neither a size, a code nor a known word",
+                        t.name
+                    );
                 }
             }
         }

@@ -42,8 +42,20 @@ fn seg_curve(s: &Seg) -> Result<nurbs::Curve, String> {
         None => nurbs::Curve::polyline(&[v3(s.a.x, s.a.y, 0.0), v3(s.b.x, s.b.y, 0.0)]).map_err(ne),
         Some((c, r, sw)) => {
             let xa = (s.a - c) * (1.0 / r);
-            let ya = if sw > 0.0 { v2(-xa.y, xa.x) } else { v2(xa.y, -xa.x) };
-            nurbs::Curve::arc(v3(c.x, c.y, 0.0), v3(xa.x, xa.y, 0.0), v3(ya.x, ya.y, 0.0), r, 0.0, sw.abs()).map_err(ne)
+            let ya = if sw > 0.0 {
+                v2(-xa.y, xa.x)
+            } else {
+                v2(xa.y, -xa.x)
+            };
+            nurbs::Curve::arc(
+                v3(c.x, c.y, 0.0),
+                v3(xa.x, xa.y, 0.0),
+                v3(ya.x, ya.y, 0.0),
+                r,
+                0.0,
+                sw.abs(),
+            )
+            .map_err(ne)
         }
     }
 }
@@ -68,7 +80,11 @@ impl Prof {
             }
             fixed.push(cb);
         }
-        Ok(Prof { pairs, fixed, ruled })
+        Ok(Prof {
+            pairs,
+            fixed,
+            ruled,
+        })
     }
     fn varies(&self) -> bool {
         self.ruled.iter().any(Option::is_some)
@@ -104,7 +120,13 @@ fn iso(s: &nurbs::Surface, lam: f64) -> Result<nurbs::Curve, String> {
 }
 
 fn mapped(c: &nurbs::Curve, f: impl Fn(V3) -> V3) -> Result<nurbs::Curve, String> {
-    nurbs::Curve::new(c.degree(), c.knots().to_vec(), c.ctrl().iter().map(|p| f(*p)).collect(), c.weights().to_vec()).map_err(ne)
+    nurbs::Curve::new(
+        c.degree(),
+        c.knots().to_vec(),
+        c.ctrl().iter().map(|p| f(*p)).collect(),
+        c.weights().to_vec(),
+    )
+    .map_err(ne)
 }
 
 // ---------- blend correspondence ----------
@@ -141,7 +163,11 @@ fn sub(s: &Seg, f0: f64, f1: f64) -> Seg {
 fn ccw_from(r: &BulgeRing, first: V2) -> Vec<Seg> {
     let mut segs = ring_segs(r, true);
     let k = (0..segs.len())
-        .min_by(|&i, &j| (segs[i].a - first).len().total_cmp(&(segs[j].a - first).len()))
+        .min_by(|&i, &j| {
+            (segs[i].a - first)
+                .len()
+                .total_cmp(&(segs[j].a - first).len())
+        })
         .unwrap_or(0);
     segs.rotate_left(k);
     segs
@@ -207,7 +233,10 @@ fn correspond(bottom: &BulgeRing, top: &BulgeRing) -> Result<Vec<Pair>, String> 
     cuts.dedup_by(|x, y| (*x - *y).abs() < 1e-9);
     let piece = |segs: &[Seg], fr: &[f64], t0: f64, t1: f64| {
         let m = (t0 + t1) / 2.0;
-        let i = fr.partition_point(|&x| x <= m).saturating_sub(1).min(segs.len() - 1);
+        let i = fr
+            .partition_point(|&x| x <= m)
+            .saturating_sub(1)
+            .min(segs.len() - 1);
         let w = (fr[i + 1] - fr[i]).max(1e-300);
         let g0 = ((t0 - fr[i]) / w).clamp(0.0, 1.0);
         let g1 = ((t1 - fr[i]) / w).clamp(0.0, 1.0);
@@ -228,15 +257,32 @@ fn correspond(bottom: &BulgeRing, top: &BulgeRing) -> Result<Vec<Pair>, String> 
 
 #[derive(Clone, Copy, Debug)]
 enum Piece {
-    Line { a: V3, b: V3 },
-    Arc { c: V2, r: f64, th0: f64, sw: f64, z0: f64, dz: f64 },
+    Line {
+        a: V3,
+        b: V3,
+    },
+    Arc {
+        c: V2,
+        r: f64,
+        th0: f64,
+        sw: f64,
+        z0: f64,
+        dz: f64,
+    },
 }
 
 impl Piece {
     fn at(&self, s: f64) -> V3 {
         match *self {
             Piece::Line { a, b } => a + (b - a) * s,
-            Piece::Arc { c, r, th0, sw, z0, dz } => {
+            Piece::Arc {
+                c,
+                r,
+                th0,
+                sw,
+                z0,
+                dz,
+            } => {
                 let t = th0 + sw * s;
                 v3(c.x + r * t.cos(), c.y + r * t.sin(), z0 + dz * s)
             }
@@ -305,7 +351,11 @@ fn rmf(p: &Piece, u: V3, s0: f64, s1: f64, steps: usize) -> V3 {
         let tl = t0 - v1 * (2.0 / c1 * v1.dot(t0));
         let v2_ = t1 - tl;
         let c2 = v2_.dot(v2_);
-        u = if c2 < 1e-300 { rl } else { rl - v2_ * (2.0 / c2 * v2_.dot(rl)) };
+        u = if c2 < 1e-300 {
+            rl
+        } else {
+            rl - v2_ * (2.0 / c2 * v2_.dot(rl))
+        };
     }
     let t = p.tan(s1);
     (u - t * u.dot(t)).normalized()
@@ -533,7 +583,9 @@ impl Interp {
         }
         let mut perm: Vec<usize> = (0..m).collect();
         for c in 0..m {
-            let r = (c..m).max_by(|&x, &y| a[x][c].abs().total_cmp(&a[y][c].abs())).unwrap_or(c);
+            let r = (c..m)
+                .max_by(|&x, &y| a[x][c].abs().total_cmp(&a[y][c].abs()))
+                .unwrap_or(c);
             if a[r][c].abs() < 1e-14 {
                 return Err("singular interpolation".into());
             }
@@ -547,7 +599,12 @@ impl Interp {
                 }
             }
         }
-        Ok(Interp { p, knots, lu: a, perm })
+        Ok(Interp {
+            p,
+            knots,
+            lu: a,
+            perm,
+        })
     }
     fn solve(&self, rhs: &[[f64; 4]]) -> Vec<[f64; 4]> {
         let m = rhs.len();
@@ -601,7 +658,13 @@ fn dist_to(c: &nurbs::Curve, q: V3, u0: f64) -> f64 {
 /// curve of the pair's first vertex along the piece.
 type Fitted = Vec<Vec<(nurbs::Surface, nurbs::Curve)>>;
 
-fn fit(piece: &Piece, u_start: V3, lam: (f64, f64), profs: &[Prof], tol: f64) -> Result<Fitted, String> {
+fn fit(
+    piece: &Piece,
+    u_start: V3,
+    lam: (f64, f64),
+    profs: &[Prof],
+    tol: f64,
+) -> Result<Fitted, String> {
     let ang = match *piece {
         Piece::Arc { sw, .. } => sw.abs(),
         Piece::Line { .. } => 0.0,
@@ -611,7 +674,13 @@ fn fit(piece: &Piece, u_start: V3, lam: (f64, f64), profs: &[Prof], tol: f64) ->
         let mut us = vec![u_start];
         for k in 1..=n {
             let prev = us[k - 1];
-            us.push(rmf(piece, prev, (k - 1) as f64 / n as f64, k as f64 / n as f64, RMF_STEPS));
+            us.push(rmf(
+                piece,
+                prev,
+                (k - 1) as f64 / n as f64,
+                k as f64 / n as f64,
+                RMF_STEPS,
+            ));
         }
         let place = |tau: f64, u: V3, q: V3| {
             let t = piece.tan(tau);
@@ -657,8 +726,17 @@ fn fit(piece: &Piece, u_start: V3, lam: (f64, f64), profs: &[Prof], tol: f64) ->
                         first = Some(col);
                     }
                 }
-                let srf = nurbs::Surface::new(c0.degree(), ip.p, c0.knots().to_vec(), ip.knots.clone(), nu, n + 1, ctrl, ws)
-                    .map_err(ne)?;
+                let srf = nurbs::Surface::new(
+                    c0.degree(),
+                    ip.p,
+                    c0.knots().to_vec(),
+                    ip.knots.clone(),
+                    nu,
+                    n + 1,
+                    ctrl,
+                    ws,
+                )
+                .map_err(ne)?;
                 let (fc, fw) = first.ok_or("empty section")?;
                 let track = nurbs::Curve::new(ip.p, ip.knots.clone(), fc, fw).map_err(ne)?;
                 // deviation: midway between sections, against the exact section at that point
@@ -696,7 +774,9 @@ fn fit(piece: &Piece, u_start: V3, lam: (f64, f64), profs: &[Prof], tol: f64) ->
             return Ok(out);
         }
         if n * 2 > MAX_FIT {
-            return Err(format!("a swept face deviates {worst:.2e} m with {n} sections"));
+            return Err(format!(
+                "a swept face deviates {worst:.2e} m with {n} sections"
+            ));
         }
         n *= 2;
     }
@@ -710,7 +790,9 @@ fn ruled_face(a: &nurbs::Curve, b: &nurbs::Curve) -> Result<(Surface, bool), Str
         let (p0, p1, q0, q1) = (a.ctrl()[0], a.ctrl()[1], b.ctrl()[0], b.ctrl()[1]);
         let n = (p1 - p0).cross(q0 - p0);
         let size = (p1 - p0).len().max((q0 - p0).len()).max((q1 - p0).len());
-        if n.len() > 1e-12 * size * size && (q1 - p0).dot(n.normalized()).abs() <= 1e-12 * (1.0 + size) {
+        if n.len() > 1e-12 * size * size
+            && (q1 - p0).dot(n.normalized()).abs() <= 1e-12 * (1.0 + size)
+        {
             return Ok((Surface::Plane(Ax3::new(p0, n, p1 - p0)), true));
         }
     }
@@ -737,7 +819,11 @@ fn swept(profs: Vec<Prof>, path: &Path3, fr: &Frame, tol: f64) -> Result<Body, S
             let mut e = vec![];
             for j in 0..n {
                 let (a, b) = (v[j], v[(j + 1) % n]);
-                let fixed_arc = if pr.ruled[j].is_none() { pr.pairs[j].b.arc() } else { None };
+                let fixed_arc = if pr.ruled[j].is_none() {
+                    pr.pairs[j].b.arc()
+                } else {
+                    None
+                };
                 e.push(if pr.both_lines(j) {
                     k.edge([a, b], Curve::Line)
                 } else if let (Some((c, _, sw)), true) = (fixed_arc, st.normal()) {
@@ -773,7 +859,11 @@ fn swept(profs: Vec<Prof>, path: &Path3, fr: &Frame, tol: f64) -> Result<Body, S
                         (Piece::Line { .. }, _) => k.edge([a, b], Curve::Line),
                         (Piece::Arc { c, sw, .. }, None) => {
                             let p = k.b.verts[a as usize];
-                            let nrm = if *sw > 0.0 { v3(0.0, 0.0, 1.0) } else { v3(0.0, 0.0, -1.0) };
+                            let nrm = if *sw > 0.0 {
+                                v3(0.0, 0.0, 1.0)
+                            } else {
+                                v3(0.0, 0.0, -1.0)
+                            };
                             k.arc(a, b, v3(c.x, c.y, p.z), nrm)
                         }
                         (_, Some(f)) => k.edge([a, b], Curve::Nurbs(f[ri][j].1.clone())),
@@ -790,20 +880,36 @@ fn swept(profs: Vec<Prof>, path: &Path3, fr: &Frame, tol: f64) -> Result<Body, S
                     }
                     (Piece::Arc { c, sw, .. }, None) => {
                         let ca = mapped(&pr.section(j, sa.lam)?, |q| sa.at(q))?;
-                        let axis = if *sw > 0.0 { v3(0.0, 0.0, 1.0) } else { v3(0.0, 0.0, -1.0) };
-                        let s = nurbs::revolve(&ca, v3(c.x, c.y, 0.0), axis, sw.abs()).map_err(ne)?;
+                        let axis = if *sw > 0.0 {
+                            v3(0.0, 0.0, 1.0)
+                        } else {
+                            v3(0.0, 0.0, -1.0)
+                        };
+                        let s =
+                            nurbs::revolve(&ca, v3(c.x, c.y, 0.0), axis, sw.abs()).map_err(ne)?;
                         (Surface::Nurbs(s), false)
                     }
                 };
-                let l = vec![(sec[ia][ri][j], true), (lon[(j + 1) % n], true), (sec[ib][ri][j], false), (lon[j], false)];
+                let l = vec![
+                    (sec[ia][ri][j], true),
+                    (lon[(j + 1) % n], true),
+                    (sec[ib][ri][j], false),
+                    (lon[j], false),
+                ];
                 faces.push(k.face(surface, sense, vec![l]));
             }
         }
     }
     if !r.closed {
         let (s0, s1) = (r.st[0], r.st[ns - 1]);
-        let start: Vec<Vec<(u32, bool)>> = sec[0].iter().map(|e| e.iter().rev().map(|&x| (x, false)).collect()).collect();
-        let end: Vec<Vec<(u32, bool)>> = sec[ns - 1].iter().map(|e| e.iter().map(|&x| (x, true)).collect()).collect();
+        let start: Vec<Vec<(u32, bool)>> = sec[0]
+            .iter()
+            .map(|e| e.iter().rev().map(|&x| (x, false)).collect())
+            .collect();
+        let end: Vec<Vec<(u32, bool)>> = sec[ns - 1]
+            .iter()
+            .map(|e| e.iter().map(|&x| (x, true)).collect())
+            .collect();
         faces.push(k.face(Surface::Plane(Ax3::new(s0.p, -s0.t, s0.u)), true, start));
         faces.push(k.face(Surface::Plane(Ax3::new(s1.p, s1.t, s1.u)), true, end));
     }
@@ -824,13 +930,25 @@ pub fn sweep(profile: &Section, path: &Path3, fr: &Frame, tol: f64) -> Result<Bo
 }
 
 /// Ring changing from `bottom` to `top` along the path by its length.
-pub fn swept_blend(bottom: &BulgeRing, top: &BulgeRing, path: &Path3, fr: &Frame, tol: f64) -> Result<Body, String> {
+pub fn swept_blend(
+    bottom: &BulgeRing,
+    top: &BulgeRing,
+    path: &Path3,
+    fr: &Frame,
+    tol: f64,
+) -> Result<Body, String> {
     let prof = Prof::new(correspond(bottom, top)?)?;
     swept(vec![prof], path, fr, tol)
 }
 
 /// Ruled faces between `bottom` at z = 0 and `top` at z = `height`.
-pub fn blend(bottom: &BulgeRing, top: &BulgeRing, height: f64, fr: &Frame, tol: f64) -> Result<Body, String> {
+pub fn blend(
+    bottom: &BulgeRing,
+    top: &BulgeRing,
+    height: f64,
+    fr: &Frame,
+    tol: f64,
+) -> Result<Body, String> {
     let path = Path3::polyline(vec![v3(0.0, 0.0, 0.0), v3(0.0, 0.0, height)]);
     swept_blend(bottom, top, &path, fr, tol)
 }

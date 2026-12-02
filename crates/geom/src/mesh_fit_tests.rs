@@ -8,8 +8,12 @@ use crate::mesh_ops::{transform, Affine};
 
 /// A Russian category name from the test data file.
 fn ru(key: &str) -> String {
-    let m: serde_json::Value = serde_json::from_str(include_str!("../tests/data/ru_categories.json")).unwrap();
-    m[key].as_str().unwrap_or_else(|| panic!("no ru category {key}")).to_string()
+    let m: serde_json::Value =
+        serde_json::from_str(include_str!("../tests/data/ru_categories.json")).unwrap();
+    m[key]
+        .as_str()
+        .unwrap_or_else(|| panic!("no ru category {key}"))
+        .to_string()
 }
 
 fn near(a: f64, b: f64, e: f64) -> bool {
@@ -294,7 +298,11 @@ fn foreign_categories_never_become_walls_or_columns() {
         free.iter().all(|c| !c.consistent),
         "no category, nothing to agree with"
     );
-    for cat in ["Furniture".to_string(), ru("furniture"), "Casework".to_string()] {
+    for cat in [
+        "Furniture".to_string(),
+        ru("furniture"),
+        "Casework".to_string(),
+    ] {
         let cat = cat.as_str();
         let c = recognize_category(&wardrobe, cat, None, &o);
         assert!(

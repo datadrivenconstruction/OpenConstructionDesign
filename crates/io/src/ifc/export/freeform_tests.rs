@@ -12,7 +12,10 @@ use crate::ifc::{import_ifc, validate_ifc, StepFile, Value};
 use ddc_geom::nurbs::{self, Curve, Trim};
 use ddc_geom::v3;
 use ddc_model::{FreeformSpec, Model, ShellSide};
-use ddc_ops::{Actor, Cat, Curve3, CurveFit, Envelope, GeoOp, Group, Len, Op, Ref, ShellSide as OpSide, SurfaceBy, P3};
+use ddc_ops::{
+    Actor, Cat, Curve3, CurveFit, Envelope, GeoOp, Group, Len, Op, Ref, ShellSide as OpSide,
+    SurfaceBy, P3,
+};
 
 fn count(t: &str, e: &str) -> usize {
     t.matches(&format!("={e}(")).count()
@@ -75,7 +78,11 @@ fn check_topology(t: &str) {
             })
             .collect();
         for k in 0..walk.len() {
-            assert_eq!(walk[k].1, walk[(k + 1) % walk.len()].0, "loop #{id} is broken");
+            assert_eq!(
+                walk[k].1,
+                walk[(k + 1) % walk.len()].0,
+                "loop #{id} is broken"
+            );
         }
     }
     assert_eq!(uses.len(), 12);
@@ -114,7 +121,10 @@ fn bare_surface_trimmed_patch_and_ifc2x3() {
     assert!(t.contains("'Body','AdvancedSurface'"));
 
     let mut s = spec(l, half_cylinder(), 0.1);
-    s.trim = Trim { outer: None, holes: vec![vec![[0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.3, 0.7]]] };
+    s.trim = Trim {
+        outer: None,
+        holes: vec![vec![[0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.3, 0.7]]],
+    };
     m.add_freeform(&s).unwrap();
     let t = export_ifc(&m).unwrap();
     clean(&t);
@@ -123,10 +133,19 @@ fn bare_surface_trimmed_patch_and_ifc2x3() {
     assert_eq!(count(&t, "IFCTRIANGULATEDFACESET"), 2);
     assert_eq!(t.matches("'Body','Tessellation'").count(), 1);
 
-    let opts = IfcOptions { schema: IfcSchema::Ifc2x3, timestamp: Some("2026-01-01T00:00:00".into()), ..Default::default() };
+    let opts = IfcOptions {
+        schema: IfcSchema::Ifc2x3,
+        timestamp: Some("2026-01-01T00:00:00".into()),
+        ..Default::default()
+    };
     let (t2, _) = export_ifc_with(&m, &opts).unwrap();
     clean(&t2);
-    for e in ["IFCADVANCEDFACE", "IFCVERTEXPOINT", "IFCRATIONALBSPLINESURFACEWITHKNOTS", "IFCEDGECURVE"] {
+    for e in [
+        "IFCADVANCEDFACE",
+        "IFCVERTEXPOINT",
+        "IFCRATIONALBSPLINESURFACEWITHKNOTS",
+        "IFCEDGECURVE",
+    ] {
         assert_eq!(count(&t2, e), 0, "{e}");
     }
     assert!(!t2.contains("Body-FallBack") && !t2.contains("Advanced"));
@@ -157,23 +176,47 @@ fn doubly_curved_roof_shell_end_to_end() {
     let op = Op::Geometry(GeoOp::Freeform {
         slot: 0,
         level: Some(Ref::id(Cat::Level, l)),
-        surface: SurfaceBy::Loft { curves, degree: Some(2), params: None },
+        surface: SurfaceBy::Loft {
+            curves,
+            degree: Some(2),
+            params: None,
+        },
         thickness: Some(Len::mm(150.0)),
         side: Some(OpSide::Reverse),
         trim: None,
         material: Some("Concrete".into()),
         name: Some("Roof shell".into()),
     });
-    let mut e = Envelope::new(Actor::Agent { name: "test".into() }, "roof");
-    e.groups.push(Group { id: 1, title: "roof".into(), ops: vec![op], depends_on: vec![], why: String::new() });
+    let mut e = Envelope::new(
+        Actor::Agent {
+            name: "test".into(),
+        },
+        "roof",
+    );
+    e.groups.push(Group {
+        id: 1,
+        title: "roof".into(),
+        ops: vec![op],
+        depends_on: vec![],
+        why: String::new(),
+    });
     m.apply_envelope(&e).unwrap();
     let t = export_ifc(&m).unwrap();
     clean(&t);
     assert_eq!(count(&t, "IFCADVANCEDBREP"), 1);
-    assert_eq!(count(&t, "IFCBSPLINESURFACEWITHKNOTS"), 6, "polynomial loft: no weights");
+    assert_eq!(
+        count(&t, "IFCBSPLINESURFACEWITHKNOTS"),
+        6,
+        "polynomial loft: no weights"
+    );
     check_topology(&t);
-    let q = m.freeform_quantities(m.freeforms(None).unwrap()[0].0).unwrap();
-    assert!(q.area > 12.0 * 12.0 && q.volume > 0.15 * 144.0 * 0.95, "{q:?}");
+    let q = m
+        .freeform_quantities(m.freeforms(None).unwrap()[0].0)
+        .unwrap();
+    assert!(
+        q.area > 12.0 * 12.0 && q.volume > 0.15 * 144.0 * 0.95,
+        "{q:?}"
+    );
 
     let mut back = Model::open(":memory:").unwrap();
     import_ifc(&mut back, t.as_bytes()).unwrap();

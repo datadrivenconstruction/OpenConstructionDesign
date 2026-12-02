@@ -61,7 +61,9 @@ pub(crate) fn prune(db: &Connection, mark: i64, mut inv: Inv) -> Result<Inv, Err
             "SELECT DISTINCT tbl, id FROM ddc_dirty WHERE ev='d' AND tbl IN \
              ('level','wall','opening','room','slab','curtain_wall')",
         )?;
-        let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        let v = st
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
         v
     };
     if gone.is_empty() {
@@ -72,7 +74,9 @@ pub(crate) fn prune(db: &Connection, mark: i64, mut inv: Inv) -> Result<Inv, Err
             "SELECT rowid, key, CAST(value AS TEXT) FROM prop WHERE kind=?1 AND ref=0 AND rowid<=?2",
         )?;
         let v = st
-            .query_map(rusqlite::params![KIND, mark], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .query_map(rusqlite::params![KIND, mark], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })?
             .collect::<Result<_, _>>()?;
         v
     };
@@ -85,7 +89,8 @@ pub(crate) fn prune(db: &Connection, mark: i64, mut inv: Inv) -> Result<Inv, Err
         };
         if id != 0 && gone.iter().any(|g| g.0 == t && g.1 == id) {
             inv = inv.restore(db, "prop", "rowid", rowid)?;
-            db.prepare_cached("DELETE FROM prop WHERE rowid=?1")?.execute([rowid])?;
+            db.prepare_cached("DELETE FROM prop WHERE rowid=?1")?
+                .execute([rowid])?;
         }
     }
     Ok(inv)

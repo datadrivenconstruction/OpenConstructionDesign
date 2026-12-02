@@ -55,9 +55,8 @@ pub struct Built {
 impl Built {
     /// (table, id) of everything new, for expectation checks on replay.
     pub fn keys(&self) -> Vec<(&'static str, i64)> {
-        let t = |name: &'static str, v: &[i64]| {
-            v.iter().map(move |&i| (name, i)).collect::<Vec<_>>()
-        };
+        let t =
+            |name: &'static str, v: &[i64]| v.iter().map(move |&i| (name, i)).collect::<Vec<_>>();
         [
             t("mep_system", &self.systems),
             t("opening", &self.openings),
@@ -77,13 +76,18 @@ impl MepBuild {
 impl Model {
     /// Writes a planned network: one undo step.
     pub fn mep_build(&mut self, b: &MepBuild) -> Result<Built, Error> {
-        if b.runs.iter().any(|(r, _)| matches!(r, SysRef::New(i) if *i >= b.systems.len())) {
+        if b.runs
+            .iter()
+            .any(|(r, _)| matches!(r, SysRef::New(i) if *i >= b.systems.len()))
+        {
             return invalid("mep build: system reference out of range");
         }
         let mut ids = BTreeSet::new();
         for (i, id) in &b.standing {
             if *i >= b.runs.len() || !ids.insert(*id) {
-                return invalid(format!("mep build: run {id} is out of range or written twice"));
+                return invalid(format!(
+                    "mep build: run {id} is out of range or written twice"
+                ));
             }
         }
         self.mep_group("mep_build", |m| {
@@ -151,8 +155,13 @@ impl Model {
                 check_spec(&m.db, s)?;
                 // the pin triggers hold the place alone; a planned network changes no field of
                 // a pinned run
-                let Some(id) = b.standing.get(&i) else { continue };
-                let stored = RunSpec { points: s.pts().into_iter().map(p3).collect(), ..s.clone() };
+                let Some(id) = b.standing.get(&i) else {
+                    continue;
+                };
+                let stored = RunSpec {
+                    points: s.pts().into_iter().map(p3).collect(),
+                    ..s.clone()
+                };
                 if old[id] != stored && crate::groups::is_pinned_in(&m.db, "mep_run", *id)? {
                     return invalid(format!("element is pinned: mep_run {id}"));
                 }

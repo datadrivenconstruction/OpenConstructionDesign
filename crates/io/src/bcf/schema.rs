@@ -45,7 +45,13 @@ struct Ty {
 const MANY: u32 = u32::MAX;
 
 fn leaf(name: &'static str, l: Leaf) -> Ty {
-    Ty { name, attrs: vec![], kids: vec![], choice: vec![], leaf: Some(l) }
+    Ty {
+        name,
+        attrs: vec![],
+        kids: vec![],
+        choice: vec![],
+        leaf: Some(l),
+    }
 }
 
 fn node(
@@ -53,7 +59,13 @@ fn node(
     attrs: Vec<(&'static str, Attr, bool)>,
     kids: Vec<(&'static str, &'static str, u32, u32)>,
 ) -> Ty {
-    Ty { name, attrs, kids, choice: vec![], leaf: None }
+    Ty {
+        name,
+        attrs,
+        kids,
+        choice: vec![],
+        leaf: None,
+    }
 }
 
 /// Which file of the zip.
@@ -70,7 +82,11 @@ pub(super) enum File {
 fn common(v: BcfVersion) -> Vec<Ty> {
     let v3 = v == BcfVersion::V30;
     let nb = if v3 { Leaf::NonBlank } else { Leaf::Str };
-    let fov = if v3 { Leaf::Range(0.0, 180.0, false) } else { Leaf::Range(45.0, 60.0, true) };
+    let fov = if v3 {
+        Leaf::Range(0.0, 180.0, false)
+    } else {
+        Leaf::Range(45.0, 60.0, true)
+    };
     let mut t = vec![
         leaf("str", Leaf::Str),
         leaf("nb", nb),
@@ -80,26 +96,49 @@ fn common(v: BcfVersion) -> Vec<Ty> {
         leaf("int", Leaf::Int),
         leaf("date", Leaf::Date),
         leaf("guid", Leaf::Guid),
-        node("Point", vec![], vec![("X", "double", 1, 1), ("Y", "double", 1, 1), ("Z", "double", 1, 1)]),
+        node(
+            "Point",
+            vec![],
+            vec![
+                ("X", "double", 1, 1),
+                ("Y", "double", 1, 1),
+                ("Z", "double", 1, 1),
+            ],
+        ),
         node("Ref", vec![("Guid", Attr::Guid, true)], vec![]),
         node(
             "File",
             vec![
                 ("IfcProject", Attr::IfcGuid, false),
                 ("IfcSpatialStructureElement", Attr::IfcGuid, false),
-                (if v3 { "IsExternal" } else { "isExternal" }, Attr::Bool, false),
+                (
+                    if v3 { "IsExternal" } else { "isExternal" },
+                    Attr::Bool,
+                    false,
+                ),
             ],
-            vec![("Filename", "str", 0, 1), ("Date", "date", 0, 1), ("Reference", "str", 0, 1)],
+            vec![
+                ("Filename", "str", 0, 1),
+                ("Date", "date", 0, 1),
+                ("Reference", "str", 0, 1),
+            ],
         ),
         node(
             "BimSnippet",
-            vec![("SnippetType", Attr::Str, true), ("isExternal", Attr::Bool, false)],
+            vec![
+                ("SnippetType", Attr::Str, true),
+                ("isExternal", Attr::Bool, false),
+            ],
             vec![("Reference", "str", 1, 1), ("ReferenceSchema", "str", 1, 1)],
         ),
         node(
             "ViewPoint",
             vec![("Guid", Attr::Guid, true)],
-            vec![("Viewpoint", "str", 0, 1), ("Snapshot", "str", 0, 1), ("Index", "int", 0, 1)],
+            vec![
+                ("Viewpoint", "str", 0, 1),
+                ("Snapshot", "str", 0, 1),
+                ("Index", "int", 0, 1),
+            ],
         ),
         node(
             "Hints",
@@ -113,14 +152,29 @@ fn common(v: BcfVersion) -> Vec<Ty> {
         node(
             "Comp",
             vec![("IfcGuid", Attr::IfcGuid, false)],
-            vec![("OriginatingSystem", "nb", 0, 1), ("AuthoringToolId", "nb", 0, 1)],
+            vec![
+                ("OriginatingSystem", "nb", 0, 1),
+                ("AuthoringToolId", "nb", 0, 1),
+            ],
         ),
         node("Sel", vec![], vec![("Component", "Comp", 0, MANY)]),
-        node("Color", vec![("Color", Attr::Str, true)], vec![("Component", "Comp", 1, MANY)]),
+        node(
+            "Color",
+            vec![("Color", Attr::Str, true)],
+            vec![("Component", "Comp", 1, MANY)],
+        ),
         node("Coloring", vec![], vec![("Color", "Color", 0, MANY)]),
-        node("Line", vec![], vec![("StartPoint", "Point", 1, 1), ("EndPoint", "Point", 1, 1)]),
+        node(
+            "Line",
+            vec![],
+            vec![("StartPoint", "Point", 1, 1), ("EndPoint", "Point", 1, 1)],
+        ),
         node("Lines", vec![], vec![("Line", "Line", 0, MANY)]),
-        node("Clip", vec![], vec![("Location", "Point", 1, 1), ("Direction", "Point", 1, 1)]),
+        node(
+            "Clip",
+            vec![],
+            vec![("Location", "Point", 1, 1), ("Direction", "Point", 1, 1)],
+        ),
         node("Clips", vec![], vec![("ClippingPlane", "Clip", 0, MANY)]),
     ];
     let cam = |scale: (&'static str, &'static str)| {
@@ -143,7 +197,11 @@ fn common(v: BcfVersion) -> Vec<Ty> {
 fn v21() -> Vec<Ty> {
     let mut t = common(BcfVersion::V21);
     t.extend([
-        node("Version", vec![("VersionId", Attr::Str, true)], vec![("DetailedVersion", "str", 0, 1)]),
+        node(
+            "Version",
+            vec![("VersionId", Attr::Str, true)],
+            vec![("DetailedVersion", "str", 0, 1)],
+        ),
         node("Header", vec![], vec![("File", "File", 1, MANY)]),
         node(
             "Markup",
@@ -183,8 +241,14 @@ fn v21() -> Vec<Ty> {
         ),
         node(
             "DocRef",
-            vec![("Guid", Attr::Guid, false), ("isExternal", Attr::Bool, false)],
-            vec![("ReferencedDocument", "str", 0, 1), ("Description", "str", 0, 1)],
+            vec![
+                ("Guid", Attr::Guid, false),
+                ("isExternal", Attr::Bool, false),
+            ],
+            vec![
+                ("ReferencedDocument", "str", 0, 1),
+                ("Description", "str", 0, 1),
+            ],
         ),
         node(
             "Comment",
@@ -219,7 +283,11 @@ fn v21() -> Vec<Ty> {
                 ("Coloring", "Coloring", 0, 1),
             ],
         ),
-        node("Vis", vec![("DefaultVisibility", Attr::Bool, false)], vec![("Exceptions", "Sel", 0, 1)]),
+        node(
+            "Vis",
+            vec![("DefaultVisibility", Attr::Bool, false)],
+            vec![("Exceptions", "Sel", 0, 1)],
+        ),
     ]);
     t
 }
@@ -233,7 +301,11 @@ fn v30() -> Vec<Ty> {
         node("Version", vec![("VersionId", Attr::Str, true)], vec![]),
         node("Header", vec![], vec![("Files", "Files", 0, 1)]),
         list("Files", "File", "File"),
-        node("Markup", vec![], vec![("Header", "Header", 0, 1), ("Topic", "Topic", 1, 1)]),
+        node(
+            "Markup",
+            vec![],
+            vec![("Header", "Header", 0, 1), ("Topic", "Topic", 1, 1)],
+        ),
         node(
             "Topic",
             vec![
@@ -271,10 +343,18 @@ fn v30() -> Vec<Ty> {
             ..node(
                 "DocRef",
                 vec![("Guid", Attr::Guid, true)],
-                vec![("DocumentGuid", "guid", 0, 1), ("Url", "nb", 0, 1), ("Description", "str", 0, 1)],
+                vec![
+                    ("DocumentGuid", "guid", 0, 1),
+                    ("Url", "nb", 0, 1),
+                    ("Description", "str", 0, 1),
+                ],
             )
         },
-        node("DocumentInfo", vec![], vec![("Documents", "Documents", 0, 1)]),
+        node(
+            "DocumentInfo",
+            vec![],
+            vec![("Documents", "Documents", 0, 1)],
+        ),
         list("Documents", "Document", "Document"),
         node(
             "Document",
@@ -313,12 +393,19 @@ fn v30() -> Vec<Ty> {
         node(
             "Components",
             vec![],
-            vec![("Selection", "Sel", 0, 1), ("Visibility", "Vis", 0, 1), ("Coloring", "Coloring", 0, 1)],
+            vec![
+                ("Selection", "Sel", 0, 1),
+                ("Visibility", "Vis", 0, 1),
+                ("Coloring", "Coloring", 0, 1),
+            ],
         ),
         node(
             "Vis",
             vec![("DefaultVisibility", Attr::Bool, false)],
-            vec![("ViewSetupHints", "Hints", 0, 1), ("Exceptions", "Sel", 0, 1)],
+            vec![
+                ("ViewSetupHints", "Hints", 0, 1),
+                ("Exceptions", "Sel", 0, 1),
+            ],
         ),
         node(
             "Extensions",
@@ -357,9 +444,13 @@ fn is_guid(s: &str, v: BcfVersion) -> bool {
 }
 
 fn is_double(s: &str) -> Option<f64> {
-    let ok = !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit() || b"+-.eE".contains(&c));
+    let ok = !s.is_empty()
+        && s.bytes()
+            .all(|c| c.is_ascii_digit() || b"+-.eE".contains(&c));
     // num-lint: xs:double is always dot-decimal
-    ok.then(|| s.parse::<f64>().ok()).flatten().filter(|v| v.is_finite())
+    ok.then(|| s.parse::<f64>().ok())
+        .flatten()
+        .filter(|v| v.is_finite())
 }
 
 fn is_date(s: &str) -> bool {
@@ -412,7 +503,9 @@ fn check_node(types: &[Ty], ty: &str, n: &Node, v: BcfVersion, path: &str) -> Re
             return Err(format!("{path}: attribute {k} is not allowed"));
         };
         if !attr_ok(*a, val, v) {
-            return Err(format!("{path}: attribute {k}=\"{val}\" is not a valid {a:?}"));
+            return Err(format!(
+                "{path}: attribute {k}=\"{val}\" is not a valid {a:?}"
+            ));
         }
     }
     for (k, _, req) in &t.attrs {
@@ -448,10 +541,17 @@ fn check_node(types: &[Ty], ty: &str, n: &Node, v: BcfVersion, path: &str) -> Re
         }
     }
     if let Some(k) = n.kids.get(i) {
-        return Err(format!("{path}: {} is not allowed here (order or name)", k.name));
+        return Err(format!(
+            "{path}: {} is not allowed here (order or name)",
+            k.name
+        ));
     }
     if !t.choice.is_empty() {
-        let found = n.kids.iter().filter(|k| t.choice.iter().any(|c| *c == k.name)).count();
+        let found = n
+            .kids
+            .iter()
+            .filter(|k| t.choice.iter().any(|c| *c == k.name))
+            .count();
         if found != 1 {
             return Err(format!("{path}: exactly one of {:?} is required", t.choice));
         }
@@ -480,7 +580,10 @@ pub(super) fn check(v: BcfVersion, f: File, text: &str) -> Result<(), String> {
 }
 
 /// Checks every XML file of a BCF zip; returns how many were checked.
-pub(super) fn check_zip(v: BcfVersion, files: &std::collections::BTreeMap<String, Vec<u8>>) -> Result<usize, String> {
+pub(super) fn check_zip(
+    v: BcfVersion,
+    files: &std::collections::BTreeMap<String, Vec<u8>>,
+) -> Result<usize, String> {
     let mut n = 0;
     for (name, bytes) in files {
         let f = if name == "bcf.version" {

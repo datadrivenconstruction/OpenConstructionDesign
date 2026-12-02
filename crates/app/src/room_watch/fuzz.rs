@@ -101,7 +101,10 @@ fn open_rooms(e: &Editor) -> BTreeSet<i64> {
         .collect::<Result<_, _>>()
         .unwrap();
     let flagged: BTreeSet<i64> = e.room_watch.flagged().map(|(id, _)| id).collect();
-    assert_eq!(flagged, open, "the watch flags exactly the rooms without area");
+    assert_eq!(
+        flagged, open,
+        "the watch flags exactly the rooms without area"
+    );
     open
 }
 
@@ -165,7 +168,11 @@ fn compare(
 /// A random edit as a model operation; `None` when nothing applies.
 fn random_op(e: &Editor, rng: &mut Rng) -> Option<(String, OpFn)> {
     let level = {
-        let mut st = e.model.sql().prepare("SELECT id FROM level ORDER BY id").ok()?;
+        let mut st = e
+            .model
+            .sql()
+            .prepare("SELECT id FROM level ORDER BY id")
+            .ok()?;
         let ls: Vec<i64> = st
             .query_map([], |r| r.get(0))
             .ok()?
@@ -181,10 +188,7 @@ fn random_op(e: &Editor, rng: &mut Rng) -> Option<(String, OpFn)> {
             .ok()?;
         let rows = st
             .query_map([level], |r| {
-                Ok((
-                    r.get(0)?,
-                    [r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?],
-                ))
+                Ok((r.get(0)?, [r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?]))
             })
             .ok()?;
         rows.collect::<Result<_, _>>().ok()?
@@ -241,7 +245,9 @@ fn random_op(e: &Editor, rng: &mut Rng) -> Option<(String, OpFn)> {
             let t = ((bx - ax).hypot(by - ay)) * (0.25 + 0.25 * rng.below(3) as f64);
             (
                 format!("split wall {id} at {t}"),
-                OpFn(Arc::new(move |m: &mut Model| m.split_wall(id, t).map(|_| ()))),
+                OpFn(Arc::new(move |m: &mut Model| {
+                    m.split_wall(id, t).map(|_| ())
+                })),
             )
         }
         _ => {
@@ -262,7 +268,10 @@ fn run(seed: u64, steps: usize, which: Check) {
     let nums = fixture(&mut e);
     let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     let mut open = open_rooms(&e);
-    assert!(open.is_empty(), "seed {seed}: fixture rooms not enclosed: {open:?}");
+    assert!(
+        open.is_empty(),
+        "seed {seed}: fixture rooms not enclosed: {open:?}"
+    );
     for step in 0..steps {
         let Some((what, op)) = random_op(&e, &mut rng) else {
             continue;
@@ -272,7 +281,11 @@ fn run(seed: u64, steps: usize, which: Check) {
         e.status = None;
         if e.run_op(op).is_err() {
             // a refused edit leaves the model as it was
-            assert_eq!(open_rooms(&e), before, "seed {seed} {what}: refused op changed rooms");
+            assert_eq!(
+                open_rooms(&e),
+                before,
+                "seed {seed} {what}: refused op changed rooms"
+            );
             continue;
         }
         let after = compare(&e, &nums, &before, &what, seed, which);
@@ -282,12 +295,18 @@ fn run(seed: u64, steps: usize, which: Check) {
             // the frame's end: undo sets its own status after the reload
             e.settle_status();
             let undone = compare(&e, &nums, &after, &format!("{what} / undo"), seed, which);
-            assert_eq!(undone, before, "seed {seed} {what}: undo did not restore rooms");
+            assert_eq!(
+                undone, before,
+                "seed {seed} {what}: undo did not restore rooms"
+            );
             e.status = None;
             e.redo();
             e.settle_status();
             let redone = compare(&e, &nums, &undone, &format!("{what} / redo"), seed, which);
-            assert_eq!(redone, after, "seed {seed} {what}: redo did not restore rooms");
+            assert_eq!(
+                redone, after,
+                "seed {seed} {what}: redo did not restore rooms"
+            );
         }
         open = after;
     }

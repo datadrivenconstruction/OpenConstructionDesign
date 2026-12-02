@@ -40,14 +40,27 @@ pub(crate) struct Flat {
 
 /// The rooms in a zone `w` long and `depth` deep whose entrance spans `door` along the blind
 /// edge; `None` picks the cheapest of the ends and the middle. `None` when nothing holds them.
-pub(crate) fn interior(rooms: &[FlatRoom], w: f64, depth: f64, door: Option<(f64, f64)>, min_w: f64) -> Option<Flat> {
+pub(crate) fn interior(
+    rooms: &[FlatRoom],
+    w: f64,
+    depth: f64,
+    door: Option<(f64, f64)>,
+    min_w: f64,
+) -> Option<Flat> {
     interior_around(rooms, w, depth, door, min_w, &[])
 }
 
 /// As [`interior`], with pinned rooms kept where they are: `held` gives a room's index and its
 /// local rectangle, on the blind strip, behind the hall or across the full depth at an end.
 /// The strip depth follows from them; the other rooms are laid out around.
-pub(crate) fn interior_around(rooms: &[FlatRoom], w: f64, depth: f64, door: Option<(f64, f64)>, min_w: f64, held: &[(usize, Rect)]) -> Option<Flat> {
+pub(crate) fn interior_around(
+    rooms: &[FlatRoom],
+    w: f64,
+    depth: f64,
+    door: Option<(f64, f64)>,
+    min_w: f64,
+    held: &[(usize, Rect)],
+) -> Option<Flat> {
     let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
     let mut strips: Vec<f64> = STRIPS.to_vec();
     let mut caps = [None, None];
@@ -78,14 +91,26 @@ pub(crate) fn interior_around(rooms: &[FlatRoom], w: f64, depth: f64, door: Opti
             return None;
         }
     }
-    let free: Vec<usize> = (0..rooms.len()).filter(|i| !held.iter().any(|h| h.0 == *i)).collect();
-    let items: Vec<Item> = free.iter().map(|&i| Item::room(i, rooms[i].area, rooms[i].inner)).collect();
-    let fixed0: Vec<Fixed> = sides.iter().map(|&(side, x0, x1, _, _)| Fixed { side, x0, x1 }).collect();
+    let free: Vec<usize> = (0..rooms.len())
+        .filter(|i| !held.iter().any(|h| h.0 == *i))
+        .collect();
+    let items: Vec<Item> = free
+        .iter()
+        .map(|&i| Item::room(i, rooms[i].area, rooms[i].inner))
+        .collect();
+    let fixed0: Vec<Fixed> = sides
+        .iter()
+        .map(|&(side, x0, x1, _, _)| Fixed { side, x0, x1 })
+        .collect();
     let doors: Vec<(f64, f64)> = match door {
         Some(d) => vec![d],
         None if w < VEST_W - EPS => vec![],
         None => {
-            let mut v = vec![(0.0, VEST_W), ((w - VEST_W) / 2.0, (w + VEST_W) / 2.0), (w - VEST_W, w)];
+            let mut v = vec![
+                (0.0, VEST_W),
+                ((w - VEST_W) / 2.0, (w + VEST_W) / 2.0),
+                (w - VEST_W, w),
+            ];
             v.dedup_by(|a, b| (a.0 - b.0).abs() < EPS);
             v
         }
@@ -102,7 +127,15 @@ pub(crate) fn interior_around(rooms: &[FlatRoom], w: f64, depth: f64, door: Opti
                 corridor: HALL_W,
                 min_w,
                 items: items.clone(),
-                fixed: fixed0.iter().copied().chain([Fixed { side: Side::South, x0, x1 }]).collect(),
+                fixed: fixed0
+                    .iter()
+                    .copied()
+                    .chain([Fixed {
+                        side: Side::South,
+                        x0,
+                        x1,
+                    }])
+                    .collect(),
                 caps,
                 nodes: FLAT_NODES,
                 rounds: FLAT_ROUNDS,
@@ -120,14 +153,31 @@ pub(crate) fn interior_around(rooms: &[FlatRoom], w: f64, depth: f64, door: Opti
                 .rects
                 .iter()
                 .map(|r| match r.part {
-                    Part::Item(j) => Rect { part: Part::Item(p.items[j].unit), ..*r },
+                    Part::Item(j) => Rect {
+                        part: Part::Item(p.items[j].unit),
+                        ..*r
+                    },
                     _ => *r,
                 })
                 .collect();
-            rects.extend(held.iter().map(|(i, r)| Rect { part: Part::Item(*i), ..*r }));
-            rects.push(Rect { x0, y0: 0.0, x1, y1: df, part: Part::Corridor });
+            rects.extend(held.iter().map(|(i, r)| Rect {
+                part: Part::Item(*i),
+                ..*r
+            }));
+            rects.push(Rect {
+                x0,
+                y0: 0.0,
+                x1,
+                y1: df,
+                part: Part::Corridor,
+            });
             let grown = shape.grown.iter().map(|&j| p.items[j].unit).collect();
-            best = Some(Flat { rects, stores: shape.spares.len(), grown, cost: plan.cost });
+            best = Some(Flat {
+                rects,
+                stores: shape.spares.len(),
+                grown,
+                cost: plan.cost,
+            });
         }
     }
     best
@@ -150,7 +200,13 @@ pub(crate) fn flat_width(rooms: &[FlatRoom], depth: f64, min_w: f64, module: f64
 
 /// The narrowest end zone on `module` steps: the full depth `full` long, entered from the
 /// corridor end at `door`.
-pub(crate) fn flat_cap(rooms: &[FlatRoom], full: f64, door: (f64, f64), min_w: f64, module: f64) -> Option<f64> {
+pub(crate) fn flat_cap(
+    rooms: &[FlatRoom],
+    full: f64,
+    door: (f64, f64),
+    min_w: f64,
+    module: f64,
+) -> Option<f64> {
     let snap = |x: f64| (x / module - 1e-9).ceil() * module;
     let lo = snap(STRIPS[0] + HALL_W + min_w);
     let mut d = lo;

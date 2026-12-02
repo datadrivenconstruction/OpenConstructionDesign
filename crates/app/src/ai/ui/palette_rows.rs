@@ -228,11 +228,7 @@ pub fn offers(reg: &Registry, cat: &Catalog, i: &Inputs<'_>) -> Offers {
                 ASK_KEYS.into(),
             )
         } else {
-            spark(
-                "@aic:".into(),
-                cat.t("ai.palette.connect"),
-                ASK_KEYS.into(),
-            )
+            spark("@aic:".into(), cat.t("ai.palette.connect"), ASK_KEYS.into())
         };
         out.ask = Some((row, first));
     }
@@ -376,7 +372,11 @@ mod tests {
     fn empty_and_blank_text_offer_nothing() {
         let (r, c) = en();
         for q in ["", " ", "   \t "] {
-            assert_eq!(offers(&r, &c, &input(q, true, None)), Offers::default(), "{q:?}");
+            assert_eq!(
+                offers(&r, &c, &input(q, true, None)),
+                Offers::default(),
+                "{q:?}"
+            );
         }
         assert_eq!(ask_offer("!", false, None), None);
         assert_eq!(ask_offer("!   ", false, None), None);
@@ -401,7 +401,9 @@ mod tests {
     #[test]
     fn without_a_connection_the_row_opens_the_connection() {
         let (r, c) = en();
-        let (row, _) = offers(&r, &c, &input("zzz qqq www", false, None)).ask.unwrap();
+        let (row, _) = offers(&r, &c, &input("zzz qqq www", false, None))
+            .ask
+            .unwrap();
         assert_eq!(row.key, "@aic:");
         assert_eq!(row.label, c.t("ai.palette.connect"));
         assert_ne!(row.label, "ai.palette.connect", "the string exists");
@@ -413,7 +415,10 @@ mod tests {
         assert!(offers(&r, &c, &input("", true, None)).drafts.is_empty());
         let o = offers(&r, &c, &input("", true, draft(7, true, 3)));
         let keys: Vec<&str> = o.drafts.iter().map(|e| e.key.as_str()).collect();
-        assert_eq!(keys, ["@aid:apply", "@aid:reject", "@aid:next", "@aid:show"]);
+        assert_eq!(
+            keys,
+            ["@aid:apply", "@aid:reject", "@aid:next", "@aid:show"]
+        );
         assert!(o.drafts[0].label.contains("(7)"), "{}", o.drafts[0].label);
         let o = offers(&r, &c, &input("", true, draft(12, true, 3)));
         assert!(o.drafts[0].label.contains("(12)"));
@@ -492,7 +497,8 @@ mod tests {
     /// Ctrl+Enter through the real widget: the highlighted row does not matter.
     #[test]
     fn ctrl_enter_picks_the_ask_row_from_anywhere() {
-        let mut a = crate::shell::EditorApp::new(Editor::new_in_memory().unwrap(), None, "t".into());
+        let mut a =
+            crate::shell::EditorApp::new(Editor::new_in_memory().unwrap(), None, "t".into());
         let o = offers(
             &a.sh.reg,
             &a.sh.cat,
@@ -545,7 +551,8 @@ mod tests {
 
     #[test]
     fn ctrl_enter_with_no_ask_row_picks_nothing() {
-        let mut a = crate::shell::EditorApp::new(Editor::new_in_memory().unwrap(), None, "t".into());
+        let mut a =
+            crate::shell::EditorApp::new(Editor::new_in_memory().unwrap(), None, "t".into());
         a.sh.palette.open = true;
         let ctx = ready(&mut a);
         let input = egui::RawInput {

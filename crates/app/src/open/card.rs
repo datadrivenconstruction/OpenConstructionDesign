@@ -86,7 +86,9 @@ pub fn show(ctx: &egui::Context, c: &mut Card, cat: &Catalog) -> Choice {
                     choice = Choice::Cancel;
                 }
                 if c.kind == Ask::ModelDrop
-                    && Button::quiet(&cat.t("open_file.card.add")).show(ui, &th).clicked()
+                    && Button::quiet(&cat.t("open_file.card.add"))
+                        .show(ui, &th)
+                        .clicked()
                 {
                     choice = Choice::Secondary;
                 }
@@ -97,4 +99,3 @@ pub fn show(ctx: &egui::Context, c: &mut Card, cat: &Catalog) -> Choice {
     }
     choice
 }
-

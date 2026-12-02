@@ -732,7 +732,11 @@ fn closed_path_swept_blend_refused() {
     let mut open = square_loop();
     open.pts.pop();
     open.bulges.pop();
-    let f = Form::SweptBlend { bottom, top, path: open };
+    let f = Form::SweptBlend {
+        bottom,
+        top,
+        path: open,
+    };
     assert_eq!(validate(&f), Ok(()));
 }
 
@@ -756,7 +760,10 @@ fn open_path_sweep_volume_unchanged() {
     ];
     for (s, (p, t, n, u, v, len)) in st.iter().zip(want) {
         assert!(near(s.p, p) && near(s.t, t) && near(s.n, n), "{s:?}");
-        assert!(near(s.u, u) && near(s.v, v) && (s.s - len).abs() < 1e-12, "{s:?}");
+        assert!(
+            near(s.u, u) && near(s.v, v) && (s.s - len).abs() < 1e-12,
+            "{s:?}"
+        );
     }
     // an end near the start but not on it keeps the path open, with end caps
     let almost = Path3::polyline(vec![
@@ -786,6 +793,9 @@ fn open_path_sweep_volume_unchanged() {
     };
     let q = quantities(&line).unwrap();
     assert!(close(q.volume, 0.4, 1e-12) && close(q.area, 6.16, 1e-12));
-    let l = Form::Sweep { profile: prof, path };
+    let l = Form::Sweep {
+        profile: prof,
+        path,
+    };
     assert!(close(quantities(&l).unwrap().volume, 0.56, 1e-12));
 }

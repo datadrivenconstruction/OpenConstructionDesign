@@ -81,7 +81,9 @@ impl CalcInput {
     }
     /// Solver members of the analytical member with stable key `key`.
     pub fn segs_of(&self, a: &Analytical, key: &str) -> Vec<usize> {
-        a.member_of(key).map(|i| self.member_segs[i].clone()).unwrap_or_default()
+        a.member_of(key)
+            .map(|i| self.member_segs[i].clone())
+            .unwrap_or_default()
     }
 }
 
@@ -157,7 +159,12 @@ pub fn build_input(
             k => ddc_model::member_key(k, q.id),
         };
         let blocking = matches!(q.code, "no_section" | "no_material");
-        issues.push(Issue { code: q.code, key, blocking, note: String::new() });
+        issues.push(Issue {
+            code: q.code,
+            key,
+            blocking,
+            note: String::new(),
+        });
     }
     // materials and sections in first-use order
     let mut mats: Vec<Material> = vec![];
@@ -172,7 +179,11 @@ pub fn build_input(
         }
         if m.nodes.iter().all(|n| *n == m.nodes[0]) {
             // both ends snapped to one node: no element; loads on it are reported as lost
-            issues.push(Issue::warn("short_member", m.key.clone(), "both ends on one node"));
+            issues.push(Issue::warn(
+                "short_member",
+                m.key.clone(),
+                "both ends on one node",
+            ));
             continue;
         }
         let Some(si) = m.section else { continue };
@@ -188,7 +199,10 @@ pub fn build_input(
             }
         };
         let Some(mat) = mat else {
-            if !issues.iter().any(|i| i.code == "no_material" && i.key == m.key) {
+            if !issues
+                .iter()
+                .any(|i| i.code == "no_material" && i.key == m.key)
+            {
                 let note = format!("no E and G for '{}'", m.material);
                 issues.push(Issue::block("no_material", m.key.clone(), note));
             }
@@ -200,7 +214,11 @@ pub fn build_input(
             let p = &a.sections[si].props;
             let pos = |x: f64| (x > 0.0).then_some(x);
             let base = Section::new(p.area, p.iy, p.iz, p.j);
-            secs.push(Section { avy: pos(p.avy), avz: pos(p.avz), ..base });
+            secs.push(Section {
+                avy: pos(p.avy),
+                avz: pos(p.avz),
+                ..base
+            });
         }
         for &nd in &m.nodes {
             used[nd] = true;
@@ -235,7 +253,11 @@ pub fn build_input(
             let len = norm3(sub3(pj, pi));
             if norm3(sub3(e, s)) <= FLEX_MIN {
                 // the end offsets eat the whole piece: nothing flexible is left to solve
-                issues.push(Issue::warn("short_member", seg_key(m, k), "no flexible length between the offsets"));
+                issues.push(Issue::warn(
+                    "short_member",
+                    seg_key(m, k),
+                    "no flexible length between the offsets",
+                ));
                 x0 += len;
                 continue;
             }
@@ -279,7 +301,11 @@ pub fn build_input(
     for s in &a.supports {
         let n = fem_of[s.node];
         if n == usize::MAX {
-            issues.push(Issue::warn("support_unused", s.key.clone(), "no member at the node"));
+            issues.push(Issue::warn(
+                "support_unused",
+                s.key.clone(),
+                "no member at the node",
+            ));
             continue;
         }
         let mut d = [Restraint::Free; 6];
@@ -363,7 +389,10 @@ pub fn build_input(
         let mut ls: Vec<&ddc_model::Load> = all.iter().filter(|l| l.lcase == c.id).collect();
         ls.sort_by_key(|l| l.id);
         let (loads, info, iss) = crate::loads::expand_case(&a, &inp, &pden, c, &ls, resolver);
-        inp.frame.cases.push(FCase { name: c.name.clone(), loads });
+        inp.frame.cases.push(FCase {
+            name: c.name.clone(),
+            loads,
+        });
         inp.cases.push(info);
         inp.issues.extend(iss);
         inp.case_ids.push(c.id);
@@ -377,11 +406,18 @@ pub fn build_input(
             .iter()
             .filter_map(|(lc, f)| inp.case_ids.iter().position(|x| x == lc).map(|i| (i, *f)))
             .collect();
-        inp.frame.combos.push(Combo { name: c.name.clone(), factors });
+        inp.frame.combos.push(Combo {
+            name: c.name.clone(),
+            factors,
+        });
         inp.combo_ids.push(c.id);
     }
     if inp.frame.members.is_empty() {
-        inp.issues.push(Issue::block("no_members", "global", "no member can be analysed"));
+        inp.issues.push(Issue::block(
+            "no_members",
+            "global",
+            "no member can be analysed",
+        ));
     }
     Ok(inp)
 }

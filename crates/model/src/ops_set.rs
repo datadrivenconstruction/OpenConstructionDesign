@@ -11,27 +11,73 @@
 use ddc_ops::{Cat, Dim, Field, Ref, Targets};
 use serde_json::Value as J;
 
-use super::{bad_ref, bad_value, length_of, level_row, table, targets, text_of, unsupported, Fail, Run};
-use crate::{BeamJoin, Edit, Just, Model, OpeningSpec, PVal, ParamDef, ParamType, RoomSpec, Swing, WallSpec};
+use super::{
+    bad_ref, bad_value, length_of, level_row, table, targets, text_of, unsupported, Fail, Run,
+};
+use crate::{
+    BeamJoin, Edit, Just, Model, OpeningSpec, PVal, ParamDef, ParamType, RoomSpec, Swing, WallSpec,
+};
 
 /// A field with this prefix always names a project parameter (for names a kind also uses).
 pub const PARAM_PREFIX: &str = "param.";
 
 const LEVEL: &[&str] = &["name", "elevation"];
 const WALL: &[&str] = &[
-    "level", "ax", "ay", "bx", "by", "base_offset", "height", "wall_type", "offset0", "bulge",
-    "lean", "top_scale",
+    "level",
+    "ax",
+    "ay",
+    "bx",
+    "by",
+    "base_offset",
+    "height",
+    "wall_type",
+    "offset0",
+    "bulge",
+    "lean",
+    "top_scale",
 ];
 const COLUMN: &[&str] = &[
-    "level", "top_level", "member_type", "structural", "x", "y", "base_offset", "top_offset",
-    "rotation", "top_at_x", "top_at_y",
+    "level",
+    "top_level",
+    "member_type",
+    "structural",
+    "x",
+    "y",
+    "base_offset",
+    "top_offset",
+    "rotation",
+    "top_at_x",
+    "top_at_y",
 ];
 const BEAM: &[&str] = &[
-    "level", "member_type", "ax", "ay", "az", "bx", "by", "bz", "bulge", "yjust", "zjust",
-    "rotation", "start_ext", "end_ext", "join_start", "join_end",
+    "level",
+    "member_type",
+    "ax",
+    "ay",
+    "az",
+    "bx",
+    "by",
+    "bz",
+    "bulge",
+    "yjust",
+    "zjust",
+    "rotation",
+    "start_ext",
+    "end_ext",
+    "join_start",
+    "join_end",
 ];
 const SLAB: &[&str] = &["level", "slab_type", "offset"];
-const OPENING: &[&str] = &["wall", "along", "width", "sill", "height", "kind", "swing_side", "swing_hinge"];
+const OPENING: &[&str] = &[
+    "wall",
+    "along",
+    "width",
+    "sill",
+    "height",
+    "kind",
+    "swing_side",
+    "swing_hinge",
+];
 const ROOM: &[&str] = &["level", "name", "number", "px", "py", "height"];
 const OPENING_KIND: &[&str] = &["door", "window", "void"];
 const JUST: &[&str] = &["neg", "center", "pos"];
@@ -70,21 +116,40 @@ impl<'a> Split<'a> {
     }
 }
 
-fn split<'a>(cat: Cat, label: &str, fields: &'a [Field], defs: &'a [ParamDef]) -> Result<Split<'a>, Fail> {
+fn split<'a>(
+    cat: Cat,
+    label: &str,
+    fields: &'a [Field],
+    defs: &'a [ParamDef],
+) -> Result<Split<'a>, Fail> {
     let own_names = own_fields(cat);
     let by_name = move |n: &str| defs.iter().find(|d| d.spec.name == n.trim());
-    let mut out = Split { own: vec![], params: vec![], via_type: vec![] };
+    let mut out = Split {
+        own: vec![],
+        params: vec![],
+        via_type: vec![],
+    };
     for (i, f) in fields.iter().enumerate() {
         if fields[..i].iter().any(|g| g.name == f.name) {
-            return Err(bad_value(format!("{label}: field `{}` is given twice", f.name)));
+            return Err(bad_value(format!(
+                "{label}: field `{}` is given twice",
+                f.name
+            )));
         }
         if let Some(p) = f.name.strip_prefix(PARAM_PREFIX) {
-            let d = by_name(p)
-                .ok_or_else(|| bad_ref(format!("{label}: field `{}`: no project parameter \"{p}\"", f.name)))?;
+            let d = by_name(p).ok_or_else(|| {
+                bad_ref(format!(
+                    "{label}: field `{}`: no project parameter \"{p}\"",
+                    f.name
+                ))
+            })?;
             out.param(cat, label, d, f)?;
         } else if own_names.contains(&f.name.as_str()) || ty::is_layer_field(cat, &f.name) {
             // a parameter with the same name could be what an XLSX column meant: refuse to guess
-            if defs.iter().any(|d| d.spec.name.trim().eq_ignore_ascii_case(&f.name)) {
+            if defs
+                .iter()
+                .any(|d| d.spec.name.trim().eq_ignore_ascii_case(&f.name))
+            {
                 return Err(bad_value(format!(
                     "{label}: field `{0}` is both a {1} field and a project parameter; \
                      write `{PARAM_PREFIX}{0}` for the parameter",
@@ -146,7 +211,12 @@ fn type_link(cat: Cat) -> Option<(&'static str, &'static str, Cat)> {
 /// Own fields that move the element to another type.
 const TYPE_FIELDS_OF_ELEMENT: &[&str] = &["wall_type", "slab_type", "member_type"];
 
-pub(super) fn set_fields(m: &mut Model, run: &mut Run, t: &Targets, fields: &[Field]) -> Result<(), Fail> {
+pub(super) fn set_fields(
+    m: &mut Model,
+    run: &mut Run,
+    t: &Targets,
+    fields: &[Field],
+) -> Result<(), Fail> {
     if fields.is_empty() {
         return Err(bad_value("`set` without fields"));
     }
@@ -154,7 +224,11 @@ pub(super) fn set_fields(m: &mut Model, run: &mut Run, t: &Targets, fields: &[Fi
     let rows = targets(m, run, t)?;
     if fields.iter().any(|f| f.name == "name") {
         // type names are unique, and the per-row check sees only the stored names
-        let mut types: Vec<(Cat, i64)> = rows.iter().copied().filter(|(c, _)| ty::is_type(*c)).collect();
+        let mut types: Vec<(Cat, i64)> = rows
+            .iter()
+            .copied()
+            .filter(|(c, _)| ty::is_type(*c))
+            .collect();
         types.sort_unstable();
         types.dedup();
         if types.len() > 1 {
@@ -186,7 +260,14 @@ pub(super) fn type_op(m: &mut Model, run: &mut Run, op: &ddc_ops::TypeOp) -> Res
 }
 
 /// Own fields and parameters of one resolved row, as one `apply_edits` batch.
-fn set_one(m: &mut Model, run: &mut Run, cat: Cat, id: i64, fields: &[Field], defs: &[ParamDef]) -> Result<(), Fail> {
+fn set_one(
+    m: &mut Model,
+    run: &mut Run,
+    cat: Cat,
+    id: i64,
+    fields: &[Field],
+    defs: &[ParamDef],
+) -> Result<(), Fail> {
     set_row(m, run, cat, id, fields, defs, &mut Vec::new())
 }
 
@@ -203,7 +284,11 @@ fn set_row(
 ) -> Result<(), Fail> {
     // a piece of a spline wall: the wall's own fields rewrite the whole spline wall after the
     // piece row takes the rest (parameters; its geometry is refused by the model)
-    let spline = if cat == Cat::Wall { m.spline_of_wall(id)? } else { None };
+    let spline = if cat == Cat::Wall {
+        m.spline_of_wall(id)?
+    } else {
+        None
+    };
     let Some(s) = spline else {
         return set_row_fields(m, run, cat, id, fields, defs, types_done);
     };
@@ -228,17 +313,26 @@ fn set_row_fields(
     let mut type_edits = Vec::new();
     if let (Some((d, _)), Some((etable, col, tcat))) = (s.via_type.first(), type_link(cat)) {
         // which type would get the value, the old or the new one, is a guess: refuse it
-        if let Some(f) = s.own.iter().find(|f| TYPE_FIELDS_OF_ELEMENT.contains(&f.name.as_str())) {
+        if let Some(f) = s
+            .own
+            .iter()
+            .find(|f| TYPE_FIELDS_OF_ELEMENT.contains(&f.name.as_str()))
+        {
             return Err(bad_value(format!(
                 "{label}: `{}` is a type parameter and `{}` changes the type in the same `set`; \
                  change the type first, then set the parameter in a second op",
                 d.spec.name, f.name
             )));
         }
-        let tid: i64 = m.db.query_row(&format!("SELECT {col} FROM {etable} WHERE id=?1"), [id], |r| r.get(0))?;
+        let tid: i64 = m.db.query_row(
+            &format!("SELECT {col} FROM {etable} WHERE id=?1"),
+            [id],
+            |r| r.get(0),
+        )?;
         if !types_done.contains(&(tcat, tid)) {
             types_done.push((tcat, tid));
-            let tkind = table(tcat).ok_or_else(|| unsupported(format!("{label}: no type table")))?;
+            let tkind =
+                table(tcat).ok_or_else(|| unsupported(format!("{label}: no type table")))?;
             for (d, f) in &s.via_type {
                 type_edits.push(Edit::ParamValue {
                     param: d.spec.name.clone(),
@@ -277,7 +371,9 @@ fn set_row_fields(
     if !edits.is_empty() {
         m.apply_edits(&edits)?;
     }
-    run.receipt.changed.push(Ref::id(receipt_cat(cat, &s.own), id));
+    run.receipt
+        .changed
+        .push(Ref::id(receipt_cat(cat, &s.own), id));
     Ok(())
 }
 
@@ -286,7 +382,11 @@ fn receipt_cat(cat: Cat, own: &[&Field]) -> Cat {
     if !matches!(cat, Cat::Door | Cat::Window | Cat::Opening) {
         return cat;
     }
-    match own.iter().find(|f| f.name == "kind").and_then(|f| f.value.v.as_str()) {
+    match own
+        .iter()
+        .find(|f| f.name == "kind")
+        .and_then(|f| f.value.v.as_str())
+    {
         Some("door") => Cat::Door,
         Some("window") => Cat::Window,
         _ => cat,
@@ -299,7 +399,11 @@ fn set_level(m: &mut Model, id: i64, own: &[&Field]) -> Result<(), Fail> {
         match f.name.as_str() {
             "name" => name = text_of(f)?,
             "elevation" => z = length_of(f)?,
-            other => return Err(unsupported(format!("level field `{other}` is not settable"))),
+            other => {
+                return Err(unsupported(format!(
+                    "level field `{other}` is not settable"
+                )))
+            }
         }
     }
     m.update_level(id, &name, z)?;
@@ -318,19 +422,33 @@ fn got(f: &Field) -> String {
 fn plain_num(f: &Field) -> Result<f64, Fail> {
     match (f.value.unit, f.value.v.as_f64()) {
         (None, Some(x)) if x.is_finite() => Ok(x),
-        _ => Err(bad_value(format!("`{}` needs a plain number without a unit, got {}", f.name, got(f)))),
+        _ => Err(bad_value(format!(
+            "`{}` needs a plain number without a unit, got {}",
+            f.name,
+            got(f)
+        ))),
     }
 }
 
 fn angle_of(f: &Field) -> Result<f64, Fail> {
     match (f.value.unit, f.value.si()) {
         (Some(u), Some(x)) if u.dim() == Dim::Angle && x.is_finite() => Ok(x),
-        _ => Err(bad_value(format!("`{}` needs an angle with a unit (rad, deg), got {}", f.name, got(f)))),
+        _ => Err(bad_value(format!(
+            "`{}` needs an angle with a unit (rad, deg), got {}",
+            f.name,
+            got(f)
+        ))),
     }
 }
 
 pub(super) fn len(f: &Field) -> Result<f64, Fail> {
-    length_of(f).map_err(|_| bad_value(format!("`{}` needs a length with a unit (m, mm, ...), got {}", f.name, got(f))))
+    length_of(f).map_err(|_| {
+        bad_value(format!(
+            "`{}` needs a length with a unit (m, mm, ...), got {}",
+            f.name,
+            got(f)
+        ))
+    })
 }
 
 /// `null` without a unit clears the value.
@@ -345,14 +463,22 @@ pub(super) fn opt_len(f: &Field) -> Result<Option<f64>, Fail> {
 fn str_of(f: &Field) -> Result<String, Fail> {
     match (f.value.unit, f.value.v.as_str()) {
         (None, Some(s)) => Ok(s.to_owned()),
-        _ => Err(bad_value(format!("`{}` needs text without a unit, got {}", f.name, got(f)))),
+        _ => Err(bad_value(format!(
+            "`{}` needs text without a unit, got {}",
+            f.name,
+            got(f)
+        ))),
     }
 }
 
 pub(super) fn positive_len(f: &Field) -> Result<f64, Fail> {
     let x = len(f)?;
     if x <= 0.0 {
-        return Err(bad_value(format!("`{}` must be above 0, got {}", f.name, got(f))));
+        return Err(bad_value(format!(
+            "`{}` must be above 0, got {}",
+            f.name,
+            got(f)
+        )));
     }
     Ok(x)
 }
@@ -360,7 +486,11 @@ pub(super) fn positive_len(f: &Field) -> Result<f64, Fail> {
 pub(super) fn flag_of(f: &Field) -> Result<bool, Fail> {
     match (f.value.unit, f.value.v.as_bool()) {
         (None, Some(b)) => Ok(b),
-        _ => Err(bad_value(format!("`{}` needs true or false, got {}", f.name, got(f)))),
+        _ => Err(bad_value(format!(
+            "`{}` needs true or false, got {}",
+            f.name,
+            got(f)
+        ))),
     }
 }
 
@@ -369,14 +499,27 @@ fn word<'a>(f: &Field, allowed: &[&'a str]) -> Result<&'a str, Fail> {
         (None, Some(s)) => allowed.iter().find(|w| **w == s).copied(),
         _ => None,
     };
-    s.ok_or_else(|| bad_value(format!("`{}` needs one of {}, got {}", f.name, allowed.join(", "), got(f))))
+    s.ok_or_else(|| {
+        bad_value(format!(
+            "`{}` needs one of {}, got {}",
+            f.name,
+            allowed.join(", "),
+            got(f)
+        ))
+    })
 }
 
 /// Integer id of a row of `table` (levels, types), given as a plain number.
 pub(super) fn row_id(m: &Model, f: &Field, table: &str) -> Result<i64, Fail> {
     let id = match (f.value.unit, f.value.v.as_i64()) {
         (None, Some(i)) => i,
-        _ => return Err(bad_value(format!("`{}` needs a {table} id (integer), got {}", f.name, got(f)))),
+        _ => {
+            return Err(bad_value(format!(
+                "`{}` needs a {table} id (integer), got {}",
+                f.name,
+                got(f)
+            )))
+        }
     };
     if !super::row_exists(&m.db, table, id)? {
         return Err(bad_ref(format!("`{}`: no {table} {id}", f.name)));
@@ -423,7 +566,11 @@ fn pval(d: &ParamDef, f: &Field) -> Result<Option<PVal>, Fail> {
         }
         return match v.si() {
             Some(x) if x.is_finite() => Ok(Some(PVal::Num(x))),
-            _ => Err(bad_value(format!("`{}` needs a number with its unit, got {}", f.name, got(f)))),
+            _ => Err(bad_value(format!(
+                "`{}` needs a number with its unit, got {}",
+                f.name,
+                got(f)
+            ))),
         };
     }
     Ok(Some(match &v.v {
@@ -449,7 +596,11 @@ fn pval(d: &ParamDef, f: &Field) -> Result<Option<PVal>, Fail> {
 // ---- kinds ----
 
 /// `lean` (an angle) and `top_scale` (top/base thickness, plain number) of a wall.
-pub(super) fn lean_fields(m: &Model, id: Option<i64>, own: &[&Field]) -> Result<Option<crate::Lean>, Fail> {
+pub(super) fn lean_fields(
+    m: &Model,
+    id: Option<i64>,
+    own: &[&Field],
+) -> Result<Option<crate::Lean>, Fail> {
     let mut l = match id {
         Some(id) => m.wall_lean(id)?,
         None => crate::Lean::PLAIN,
@@ -464,14 +615,20 @@ pub(super) fn lean_fields(m: &Model, id: Option<i64>, own: &[&Field]) -> Result<
         any = true;
     }
     if any && !l.valid() {
-        return Err(bad_value("`lean` must be within ±60 deg and `top_scale` within 0.1..10"));
+        return Err(bad_value(
+            "`lean` must be within ±60 deg and `top_scale` within 0.1..10",
+        ));
     }
     Ok(any.then_some(l))
 }
 
 fn wall_edit(m: &Model, id: i64, own: &[&Field]) -> Result<Vec<Edit>, Fail> {
     let lean = lean_fields(m, Some(id), own)?;
-    let shape = lean.map(|l| Edit::WallShape { id, lean: l.angle, top_scale: l.top_scale });
+    let shape = lean.map(|l| Edit::WallShape {
+        id,
+        lean: l.angle,
+        top_scale: l.top_scale,
+    });
     let own: Vec<&Field> = own
         .iter()
         .copied()
@@ -516,7 +673,10 @@ fn wall_spec_edit(m: &Model, id: i64, own: &[&Field]) -> Result<Edit, Fail> {
             "height" => {
                 s.height = len(f)?;
                 if s.height <= 0.0 {
-                    return Err(bad_value(format!("`height` must be above 0, got {}", got(f))));
+                    return Err(bad_value(format!(
+                        "`height` must be above 0, got {}",
+                        got(f)
+                    )));
                 }
             }
             "offset0" => s.offset0 = opt_len(f)?,
@@ -546,13 +706,21 @@ fn column_edit(m: &Model, id: i64, own: &[&Field]) -> Result<Edit, Fail> {
             "rotation" => s.rotation = angle_of(f)?,
             "top_at_x" => tx = opt_len(f)?,
             "top_at_y" => ty = opt_len(f)?,
-            other => return Err(unsupported(format!("column field `{other}` is not settable"))),
+            other => {
+                return Err(unsupported(format!(
+                    "column field `{other}` is not settable"
+                )))
+            }
         }
     }
     s.top_at = match (tx, ty) {
         (Some(x), Some(y)) => Some((x, y)),
         (None, None) => None,
-        _ => return Err(bad_value("`top_at_x` and `top_at_y` are both set or both null")),
+        _ => {
+            return Err(bad_value(
+                "`top_at_x` and `top_at_y` are both set or both null",
+            ))
+        }
     };
     Ok(Edit::Column { id, spec: s })
 }
@@ -597,7 +765,12 @@ fn slab_edit(m: &Model, id: i64, own: &[&Field]) -> Result<Edit, Fail> {
             other => return Err(unsupported(format!("slab field `{other}` is not settable"))),
         }
     }
-    Ok(Edit::Slab { id, level, slab_type, offset })
+    Ok(Edit::Slab {
+        id,
+        level,
+        slab_type,
+        offset,
+    })
 }
 
 /// The opening row edit (only when a geometry field is given) and the swing edit (only when
@@ -616,7 +789,10 @@ fn opening_edit(m: &Model, id: i64, own: &[&Field]) -> Result<Vec<Edit>, Fail> {
                     height: r.get(4)?,
                     kind: r.get(5)?,
                 },
-                Swing { side: r.get(6)?, hinge: r.get(7)? },
+                Swing {
+                    side: r.get(6)?,
+                    hinge: r.get(7)?,
+                },
             ))
         },
     )?;
@@ -639,7 +815,11 @@ fn opening_edit(m: &Model, id: i64, own: &[&Field]) -> Result<Vec<Edit>, Fail> {
             "sill" => s.sill = len(f)?,
             "height" => s.height = positive_len(f)?,
             "kind" => s.kind = word(f, OPENING_KIND)?.to_owned(),
-            other => return Err(unsupported(format!("opening field `{other}` is not settable"))),
+            other => {
+                return Err(unsupported(format!(
+                    "opening field `{other}` is not settable"
+                )))
+            }
         }
         geom = true;
     }

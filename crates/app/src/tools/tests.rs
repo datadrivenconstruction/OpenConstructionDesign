@@ -201,7 +201,11 @@ fn roof_open_sketch_is_refused() {
     click(&mut e, 5.0, 0.0);
     e.handle(Event::Key(Key::Enter));
     assert_eq!(count(&e, "roof"), 0);
-    assert!(e.status.as_deref().unwrap_or("").contains(&crate::app2_fx::fx("tools_not_closed")));
+    assert!(e
+        .status
+        .as_deref()
+        .unwrap_or("")
+        .contains(&crate::app2_fx::fx("tools_not_closed")));
 }
 
 #[test]
@@ -593,7 +597,10 @@ fn stair_tool_l_shape_three_clicks() {
     assert_eq!(count(&e, "stair"), 1);
     assert!(matches!(
         stair_shape(&e),
-        ddc_geom::stair::Shape::L { left: true, first: Some(_) }
+        ddc_geom::stair::Shape::L {
+            left: true,
+            first: Some(_)
+        }
     ));
     assert_eq!(count(&e, "railing"), 2);
     // Esc steps back one click
@@ -659,13 +666,21 @@ fn stair_tool_l_one_undo_removes_stair_and_railings() {
 
 #[test]
 fn stair_hints_exist_in_both_langs_and_mention_point_removal() {
-    for k in ["hint.stair.first", "hint.stair.end", "hint.stair.corner", "hint.stair.side"] {
+    for k in [
+        "hint.stair.first",
+        "hint.stair.end",
+        "hint.stair.corner",
+        "hint.stair.side",
+    ] {
         let en = crate::tr_in(Lang::En, k, &[]);
         let ru = crate::tr_in(Lang::Ru, k, &[]);
         assert_ne!(en, k, "{k} missing in en");
         assert_ne!(ru, k, "{k} missing in ru");
         assert_ne!(en, ru, "{k} not translated");
-        assert!(!en.contains("— cancel") || en.contains("no points"), "{k}: {en}");
+        assert!(
+            !en.contains("— cancel") || en.contains("no points"),
+            "{k}: {en}"
+        );
     }
 }
 
@@ -692,6 +707,10 @@ fn slab_and_floor_typed_length_set_the_corner() {
         typed(&mut e, "3000");
         let a = e.model_tool().unwrap();
         assert_eq!(a.pts.len(), 2, "{kind:?}");
-        assert!((a.pts[1] - v2(3.0, 0.0)).len() < 1e-9, "{kind:?} {:?}", a.pts);
+        assert!(
+            (a.pts[1] - v2(3.0, 0.0)).len() < 1e-9,
+            "{kind:?} {:?}",
+            a.pts
+        );
     }
 }

@@ -11,7 +11,10 @@
 //! would break, never dropped silently, and a lock is never released by a regeneration.
 
 use super::rules;
-use super::{build_project, check_project, parse_spec, GProject, PRole, PStorey, Pin, Pins, ProjectSpec, RoomKind};
+use super::{
+    build_project, check_project, parse_spec, GProject, PRole, PStorey, Pin, Pins, ProjectSpec,
+    RoomKind,
+};
 use serde_json::{json, Map, Value as J};
 
 type P = (f64, f64);
@@ -72,7 +75,9 @@ fn mm(x: f64) -> i64 {
 
 fn area(poly: &[P]) -> f64 {
     let n = poly.len();
-    let s: f64 = (0..n).map(|i| poly[i].0 * poly[(i + 1) % n].1 - poly[(i + 1) % n].0 * poly[i].1).sum();
+    let s: f64 = (0..n)
+        .map(|i| poly[i].0 * poly[(i + 1) % n].1 - poly[(i + 1) % n].0 * poly[i].1)
+        .sum();
     s.abs() / 2.0
 }
 
@@ -90,7 +95,10 @@ fn inside(p: P, poly: &[P]) -> bool {
 
 fn centre(poly: &[P]) -> P {
     let n = poly.len().max(1) as f64;
-    (poly.iter().map(|p| p.0).sum::<f64>() / n, poly.iter().map(|p| p.1).sum::<f64>() / n)
+    (
+        poly.iter().map(|p| p.0).sum::<f64>() / n,
+        poly.iter().map(|p| p.1).sum::<f64>() / n,
+    )
 }
 
 /// A room's outline to the millimetre, from its lowest corner, so a renumbered or re-started
@@ -111,7 +119,8 @@ fn outline(poly: &[P]) -> String {
         pts.reverse();
     }
     let straight = |a: (i64, i64), b: (i64, i64), c: (i64, i64)| {
-        i128::from(b.0 - a.0) * i128::from(c.1 - b.1) == i128::from(b.1 - a.1) * i128::from(c.0 - b.0)
+        i128::from(b.0 - a.0) * i128::from(c.1 - b.1)
+            == i128::from(b.1 - a.1) * i128::from(c.0 - b.0)
     };
     let mut k = 0;
     while pts.len() > 3 && k < pts.len() {
@@ -131,11 +140,29 @@ fn outline(poly: &[P]) -> String {
 /// The geometry seal of a storey: walls, openings and rooms.
 fn storey_geometry(st: &PStorey) -> String {
     let l = &st.layout;
-    let walls: Vec<_> = l.walls.iter().map(|w| (mm(w.a.0), mm(w.a.1), mm(w.b.0), mm(w.b.1))).collect();
-    let ops: Vec<_> = l.openings.iter().map(|o| (o.wall, mm(o.along), mm(o.width), mm(o.height), o.door)).collect();
-    let mut rooms: Vec<String> = st.layout.rooms.iter().zip(&st.rooms).map(|(g, r)| format!("{}{}", r.kind.key(), outline(&g.polygon))).collect();
+    let walls: Vec<_> = l
+        .walls
+        .iter()
+        .map(|w| (mm(w.a.0), mm(w.a.1), mm(w.b.0), mm(w.b.1)))
+        .collect();
+    let ops: Vec<_> = l
+        .openings
+        .iter()
+        .map(|o| (o.wall, mm(o.along), mm(o.width), mm(o.height), o.door))
+        .collect();
+    let mut rooms: Vec<String> = st
+        .layout
+        .rooms
+        .iter()
+        .zip(&st.rooms)
+        .map(|(g, r)| format!("{}{}", r.kind.key(), outline(&g.polygon)))
+        .collect();
     rooms.sort();
-    fnv(&format!("{walls:?}|{ops:?}|{rooms:?}|{}|{}", mm(st.elevation), mm(st.height)))
+    fnv(&format!(
+        "{walls:?}|{ops:?}|{rooms:?}|{}|{}",
+        mm(st.elevation),
+        mm(st.height)
+    ))
 }
 
 /// `[kind, outline or area]` of the given rooms of a storey, sorted.
@@ -149,7 +176,10 @@ fn room_seals(st: &PStorey, keep: Keep, pick: &dyn Fn(usize) -> bool) -> Vec<J> 
         .filter(|(i, _)| pick(*i))
         .map(|(_, (g, r))| match keep {
             Keep::Geometry => (r.kind.key().to_string(), json!(outline(&g.polygon))),
-            Keep::Program => (r.kind.key().to_string(), json!((area(&g.polygon) * 100.0).round() / 100.0)),
+            Keep::Program => (
+                r.kind.key().to_string(),
+                json!((area(&g.polygon) * 100.0).round() / 100.0),
+            ),
         })
         .collect();
     v.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.to_string().cmp(&b.1.to_string())));
@@ -213,15 +243,26 @@ fn rule_value(brief: &J, spec: &ProjectSpec, id: &str) -> Option<J> {
         "core.stair_width" => Some(spec.stair_width),
         "grid.span" => Some(spec.grid),
         "basement.count" => Some(f64::from(spec.basements)),
-        "massing.form" => super::Massing::NAMES.iter().position(|n| *n == spec.design.massing.name()).map(|i| i as f64),
+        "massing.form" => super::Massing::NAMES
+            .iter()
+            .position(|n| *n == spec.design.massing.name())
+            .map(|i| i as f64),
         _ => None,
     };
-    field.map(|x| d.value_json(x)).or_else(|| spec.rules.value_json(id))
+    field
+        .map(|x| d.value_json(x))
+        .or_else(|| spec.rules.value_json(id))
 }
 
 impl Lock {
     /// Seals `target` as it is in a built project.
-    pub fn take(target: Target, keep: Keep, brief: &J, spec: &ProjectSpec, p: &GProject) -> Result<Lock, String> {
+    pub fn take(
+        target: Target,
+        keep: Keep,
+        brief: &J,
+        spec: &ProjectSpec,
+        p: &GProject,
+    ) -> Result<Lock, String> {
         let seal = match &target {
             Target::Rule(id) => {
                 rules::def(id).ok_or(format!("no rule {id}"))?;
@@ -236,7 +277,11 @@ impl Lock {
             }
             Target::Room { storey: k, number } => {
                 let st = storey(p, *k)?;
-                let i = st.rooms.iter().position(|r| r.number == *number).ok_or(format!("storey {k} has no room {number}"))?;
+                let i = st
+                    .rooms
+                    .iter()
+                    .position(|r| r.number == *number)
+                    .ok_or(format!("storey {k} has no room {number}"))?;
                 J::Array(room_seals(st, keep, &|j| j == i))
             }
             Target::Zone { storey: k, polygon } => {
@@ -265,13 +310,19 @@ impl Lock {
                     have.len() == want.len() && rooms_found(&want, &have, self.keep)
                 }
             },
-            Target::Room { storey: k, .. } | Target::Zone { storey: k, .. } => match p.storeys.get(*k) {
-                None => false,
-                Some(st) => {
-                    let have = room_seals(st, self.keep, &|_| true);
-                    rooms_found(self.seal.as_array().map(Vec::as_slice).unwrap_or(&[]), &have, self.keep)
+            Target::Room { storey: k, .. } | Target::Zone { storey: k, .. } => {
+                match p.storeys.get(*k) {
+                    None => false,
+                    Some(st) => {
+                        let have = room_seals(st, self.keep, &|_| true);
+                        rooms_found(
+                            self.seal.as_array().map(Vec::as_slice).unwrap_or(&[]),
+                            &have,
+                            self.keep,
+                        )
+                    }
                 }
-            },
+            }
         }
     }
 
@@ -280,7 +331,9 @@ impl Lock {
         match &self.target {
             Target::Rule(id) => format!("rule {id}"),
             Target::Storey(k) => format!("storey {k} {}", self.keep.name()),
-            Target::Room { storey, number } => format!("room {number} of storey {storey} {}", self.keep.name()),
+            Target::Room { storey, number } => {
+                format!("room {number} of storey {storey} {}", self.keep.name())
+            }
             Target::Zone { storey, .. } => format!("zone of storey {storey} {}", self.keep.name()),
         }
     }
@@ -300,7 +353,10 @@ impl Lock {
             }
             Target::Zone { storey, polygon } => {
                 o.insert("storey".into(), json!(storey));
-                o.insert("zone".into(), json!(polygon.iter().map(|p| [p.0, p.1]).collect::<Vec<_>>()));
+                o.insert(
+                    "zone".into(),
+                    json!(polygon.iter().map(|p| [p.0, p.1]).collect::<Vec<_>>()),
+                );
             }
         }
         o.insert("keep".into(), json!(self.keep.name()));
@@ -314,28 +370,62 @@ impl Lock {
             "program" => Keep::Program,
             k => return Err(format!("keep must be geometry or program, not {k}")),
         };
-        let storey = || v["storey"].as_u64().map(|k| k as usize).ok_or("storey must be a storey index".to_string());
+        let storey = || {
+            v["storey"]
+                .as_u64()
+                .map(|k| k as usize)
+                .ok_or("storey must be a storey index".to_string())
+        };
         let target = if let Some(id) = v["rule"].as_str() {
             Target::Rule(id.to_string())
         } else if let Some(n) = v["room"].as_str() {
-            Target::Room { storey: storey()?, number: n.to_string() }
+            Target::Room {
+                storey: storey()?,
+                number: n.to_string(),
+            }
         } else if let Some(z) = v["zone"].as_array() {
-            let polygon: Option<Vec<P>> = z.iter().map(|p| Some((p[0].as_f64()?, p[1].as_f64()?))).collect();
-            let polygon = polygon.filter(|p| p.len() >= 3).ok_or("zone must be three or more [x, y] points")?;
-            Target::Zone { storey: storey()?, polygon }
+            let polygon: Option<Vec<P>> = z
+                .iter()
+                .map(|p| Some((p[0].as_f64()?, p[1].as_f64()?)))
+                .collect();
+            let polygon = polygon
+                .filter(|p| p.len() >= 3)
+                .ok_or("zone must be three or more [x, y] points")?;
+            Target::Zone {
+                storey: storey()?,
+                polygon,
+            }
         } else {
             Target::Storey(storey()?)
         };
         if v["seal"].is_null() {
-            return Err(format!("{}: a lock needs the seal it was taken with", Lock { target, keep, seal: J::Null }.label()));
+            return Err(format!(
+                "{}: a lock needs the seal it was taken with",
+                Lock {
+                    target,
+                    keep,
+                    seal: J::Null
+                }
+                .label()
+            ));
         }
-        Ok(Lock { target, keep, seal: v["seal"].clone() })
+        Ok(Lock {
+            target,
+            keep,
+            seal: v["seal"].clone(),
+        })
     }
 }
 
 /// The locks a brief carries under `locks`.
 pub fn of_brief(v: &J) -> Result<Vec<Lock>, String> {
-    v["locks"].as_array().into_iter().flatten().enumerate().map(|(i, l)| Lock::from_json(l).map_err(|e| format!("locks[{i}]: {e}"))).collect()
+    v["locks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .map(|(i, l)| Lock::from_json(l).map_err(|e| format!("locks[{i}]: {e}")))
+        .collect()
 }
 
 /// A brief change that was not applied: where, what was asked, what stays, and why.
@@ -407,7 +497,12 @@ fn diff(a: &J, b: &J, at: &mut Vec<String>, out: &mut Vec<(Vec<String>, J)>) {
                     continue;
                 }
                 at.push(k.clone());
-                diff(x.get(k).unwrap_or(&J::Null), y.get(k).unwrap_or(&J::Null), at, out);
+                diff(
+                    x.get(k).unwrap_or(&J::Null),
+                    y.get(k).unwrap_or(&J::Null),
+                    at,
+                    out,
+                );
                 at.pop();
             }
         }
@@ -428,18 +523,29 @@ fn diff(a: &J, b: &J, at: &mut Vec<String>, out: &mut Vec<(Vec<String>, J)>) {
 fn with_rule_locks(v: &J, locks: &[Lock], refused: &mut Vec<Refusal>) -> J {
     let mut b = v.clone();
     for l in locks {
-        let Target::Rule(id) = &l.target else { continue };
+        let Target::Rule(id) = &l.target else {
+            continue;
+        };
         let asked = b["rules"].get(id.as_str()).cloned().or_else(|| {
             let path = rules::def(id)?.alias.clone()?;
             let x = get_at(&b, &path.split('.').map(str::to_string).collect::<Vec<_>>()).clone();
             (!x.is_null()).then_some(x)
         });
         if let Some(a) = asked.filter(|a| *a != l.seal) {
-            refused.push(Refusal { path: vec!["rules".into(), id.clone()], asked: a, kept: l.seal.clone(), because: vec![l.label()] });
+            refused.push(Refusal {
+                path: vec!["rules".into(), id.clone()],
+                asked: a,
+                kept: l.seal.clone(),
+                because: vec![l.label()],
+            });
         }
         if let Some(path) = rules::def(id).and_then(|d| d.alias.clone()) {
             if !path.contains("[]") {
-                set_at(&mut b, &path.split('.').map(str::to_string).collect::<Vec<_>>(), J::Null);
+                set_at(
+                    &mut b,
+                    &path.split('.').map(str::to_string).collect::<Vec<_>>(),
+                    J::Null,
+                );
             }
         }
         if !b["rules"].is_object() {
@@ -475,10 +581,17 @@ fn pins_of(locks: &[Lock], spec: &ProjectSpec, p: &GProject) -> Option<Pins> {
         };
         let st = p.storeys.get(k)?;
         for (g, r) in st.layout.rooms.iter().zip(&st.rooms) {
-            let hit = number.is_some_and(|n| r.number == *n) || zone.is_some_and(|z| inside(centre(&g.polygon), z));
+            let hit = number.is_some_and(|n| r.number == *n)
+                || zone.is_some_and(|z| inside(centre(&g.polygon), z));
             let polygon: Vec<P> = g.polygon.iter().map(|q| (q.0 - o.0, q.1 - o.1)).collect();
             if hit && !rooms.iter().any(|x| x.storey == k && x.polygon == polygon) {
-                rooms.push(Pin { storey: k, kind: r.kind, name: g.name.clone(), owner: r.owner, polygon });
+                rooms.push(Pin {
+                    storey: k,
+                    kind: r.kind,
+                    name: g.name.clone(),
+                    owner: r.owner,
+                    polygon,
+                });
             }
         }
     }
@@ -494,8 +607,13 @@ fn pins_of(locks: &[Lock], spec: &ProjectSpec, p: &GProject) -> Option<Pins> {
     // an apartment with a pinned room keeps its zone: the outline round all its rooms
     let mut flats: Vec<Pin> = vec![];
     for r in &rooms {
-        let PRole::Apartment(a) = r.owner else { continue };
-        if flats.iter().any(|f| f.storey == r.storey && f.owner == r.owner) {
+        let PRole::Apartment(a) = r.owner else {
+            continue;
+        };
+        if flats
+            .iter()
+            .any(|f| f.storey == r.storey && f.owner == r.owner)
+        {
             continue;
         }
         let st = &p.storeys[r.storey];
@@ -507,10 +625,20 @@ fn pins_of(locks: &[Lock], spec: &ProjectSpec, p: &GProject) -> Option<Pins> {
             .filter(|(_, x)| x.owner == PRole::Apartment(a))
             .flat_map(|(g, _)| g.polygon.iter().map(|q| (q.0 - o.0, q.1 - o.1)))
             .collect();
-        let lo = pts.iter().fold((f64::MAX, f64::MAX), |m, q| (m.0.min(q.0), m.1.min(q.1)));
-        let hi = pts.iter().fold((f64::MIN, f64::MIN), |m, q| (m.0.max(q.0), m.1.max(q.1)));
+        let lo = pts
+            .iter()
+            .fold((f64::MAX, f64::MAX), |m, q| (m.0.min(q.0), m.1.min(q.1)));
+        let hi = pts
+            .iter()
+            .fold((f64::MIN, f64::MIN), |m, q| (m.0.max(q.0), m.1.max(q.1)));
         let polygon = vec![lo, (hi.0, lo.1), hi, (lo.0, hi.1)];
-        flats.push(Pin { storey: r.storey, kind: RoomKind::Hall, name: String::new(), owner: r.owner, polygon });
+        flats.push(Pin {
+            storey: r.storey,
+            kind: RoomKind::Hall,
+            name: String::new(),
+            owner: r.owner,
+            polygon,
+        });
     }
     let had = spec.pins.as_ref();
     Some(Pins {
@@ -529,7 +657,10 @@ fn pins_of(locks: &[Lock], spec: &ProjectSpec, p: &GProject) -> Option<Pins> {
 /// the same plan again.
 fn pinned(v: &J, locks: &[Lock], base: &Built) -> Result<(J, Built), Option<String>> {
     // a storey kept to its walls and openings is not drawn again by another layout
-    if locks.iter().any(|l| l.keep == Keep::Geometry && matches!(l.target, Target::Storey(_))) {
+    if locks
+        .iter()
+        .any(|l| l.keep == Keep::Geometry && matches!(l.target, Target::Storey(_)))
+    {
         return Err(None);
     }
     let pins = pins_of(locks, &base.0, &base.1).ok_or(None)?;
@@ -545,7 +676,11 @@ fn pinned(v: &J, locks: &[Lock], base: &Built) -> Result<(J, Built), Option<Stri
 }
 
 fn broken(locks: &[Lock], v: &J, s: &ProjectSpec, p: &GProject) -> Vec<String> {
-    locks.iter().filter(|l| !l.holds(v, s, p)).map(Lock::label).collect()
+    locks
+        .iter()
+        .filter(|l| !l.holds(v, s, p))
+        .map(Lock::label)
+        .collect()
 }
 
 /// Builds `next` with every lock of `locks` kept. `prev` is the brief the locks were sealed
@@ -564,20 +699,35 @@ pub fn regenerate(prev: &J, next: &J, locks: &[Lock]) -> Result<Regen, String> {
         if broken(locks, &next, &spec, &project).is_empty() {
             let mut changes = vec![];
             diff(&prev, &next, &mut vec![], &mut changes);
-            return Ok(Regen { brief: carry(next), spec, project, applied: changes.into_iter().map(|c| c.0).collect(), refused });
+            return Ok(Regen {
+                brief: carry(next),
+                spec,
+                project,
+                applied: changes.into_iter().map(|c| c.0).collect(),
+                refused,
+            });
         }
     }
     let base = build(&prev).map_err(|e| format!("the previous brief no longer builds: {e}"))?;
     let off = broken(locks, &prev, &base.0, &base.1);
     if !off.is_empty() {
-        return Err(format!("the locks do not hold on the brief they were taken on: {}", off.join(", ")));
+        return Err(format!(
+            "the locks do not hold on the brief they were taken on: {}",
+            off.join(", ")
+        ));
     }
     let mut changes = vec![];
     diff(&prev, &next, &mut vec![], &mut changes);
     // the whole change with the locked rooms kept in place and the rest placed around them
     if let Ok((w, b)) = pinned(&next, locks, &base) {
         if broken(locks, &w, &b.0, &b.1).is_empty() {
-            return Ok(Regen { brief: carry(w), spec: b.0, project: b.1, applied: changes.into_iter().map(|c| c.0).collect(), refused });
+            return Ok(Regen {
+                brief: carry(w),
+                spec: b.0,
+                project: b.1,
+                applied: changes.into_iter().map(|c| c.0).collect(),
+                refused,
+            });
         }
     }
     let (mut cur, mut built) = (prev.clone(), base);
@@ -612,10 +762,21 @@ pub fn regenerate(prev: &J, next: &J, locks: &[Lock]) -> Result<Regen, String> {
             Err(Some(e)) => because.push(format!("placed around the locks: {e}")),
             Err(None) => {}
         }
-        refused.push(Refusal { kept: get_at(&cur, &path).clone(), path, asked: x, because });
+        refused.push(Refusal {
+            kept: get_at(&cur, &path).clone(),
+            path,
+            asked: x,
+            because,
+        });
     }
     let (spec, project) = built;
-    Ok(Regen { brief: carry(cur), spec, project, applied, refused })
+    Ok(Regen {
+        brief: carry(cur),
+        spec,
+        project,
+        applied,
+        refused,
+    })
 }
 
 /// `brief` with every storey except `free` locked to its built geometry, so a change to the
@@ -624,10 +785,19 @@ pub fn lock_all_but(brief: &J, free: &[usize]) -> Result<J, String> {
     let (spec, p) = build(brief)?;
     let mut all = of_brief(brief)?;
     for k in (0..p.storeys.len()).filter(|k| !free.contains(k)) {
-        if all.iter().any(|l| l.target == Target::Storey(k) && l.keep == Keep::Geometry) {
+        if all
+            .iter()
+            .any(|l| l.target == Target::Storey(k) && l.keep == Keep::Geometry)
+        {
             continue;
         }
-        all.push(Lock::take(Target::Storey(k), Keep::Geometry, brief, &spec, &p)?);
+        all.push(Lock::take(
+            Target::Storey(k),
+            Keep::Geometry,
+            brief,
+            &spec,
+            &p,
+        )?);
     }
     let mut out = brief.clone();
     out["locks"] = J::Array(all.iter().map(Lock::to_json).collect());

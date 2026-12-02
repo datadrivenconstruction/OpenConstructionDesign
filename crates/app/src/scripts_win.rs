@@ -76,7 +76,8 @@ pub(crate) fn list(dir: &Path) -> Vec<Script> {
                 .map(|e| e.path())
                 .filter(|p| {
                     p.is_file()
-                        && p.extension().is_some_and(|x| x.eq_ignore_ascii_case("json"))
+                        && p.extension()
+                            .is_some_and(|x| x.eq_ignore_ascii_case("json"))
                 })
                 .collect()
         })
@@ -90,7 +91,11 @@ pub(crate) fn add(dir: &Path, src: &Path) -> Result<PathBuf, String> {
     let s = read(src);
     s.read?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let stem = if s.name.is_empty() { "script".to_string() } else { s.name };
+    let stem = if s.name.is_empty() {
+        "script".to_string()
+    } else {
+        s.name
+    };
     let to = free_path(dir, &stem);
     std::fs::copy(src, &to).map_err(|e| e.to_string())?;
     Ok(to)
@@ -100,7 +105,11 @@ pub(crate) fn add(dir: &Path, src: &Path) -> Result<PathBuf, String> {
 pub(crate) fn free_path(dir: &Path, stem: &str) -> PathBuf {
     (1..)
         .map(|k| {
-            let n = if k == 1 { format!("{stem}.json") } else { format!("{stem} {k}.json") };
+            let n = if k == 1 {
+                format!("{stem}.json")
+            } else {
+                format!("{stem} {k}.json")
+            };
             dir.join(n)
         })
         .find(|p| !p.exists())
@@ -157,8 +166,13 @@ pub(crate) fn preview(ed: &mut Editor, c: &Catalog, s: &Script) -> Result<String
 /// Runs a script: one undo step, or nothing at all with the reason.
 pub(crate) fn run(ed: &mut Editor, c: &Catalog, s: &Script) -> Result<String, String> {
     let env = s.read.as_ref().map_err(Clone::clone)?;
-    let r = ed.run_ops(as_script(env, &s.name)).map_err(|e| e.to_string())?;
-    Ok(c.tf("view_cmds.scripts.done", &[("name", &s.name), ("what", &counts(c, &r))]))
+    let r = ed
+        .run_ops(as_script(env, &s.name))
+        .map_err(|e| e.to_string())?;
+    Ok(c.tf(
+        "view_cmds.scripts.done",
+        &[("name", &s.name), ("what", &counts(c, &r))],
+    ))
 }
 
 fn h_open(_: &mut EditorApp) {
@@ -264,7 +278,9 @@ fn body(
     close: &mut bool,
 ) {
     let sem = ddc_ui::theme::sem_of(ui.ctx());
-    let dir = folder().map(|d| d.display().to_string()).unwrap_or_default();
+    let dir = folder()
+        .map(|d| d.display().to_string())
+        .unwrap_or_default();
     let line = c.tf("view_cmds.scripts.folder", &[("dir", &dir)]);
     ui.label(egui::RichText::new(line).color(sem.text_secondary));
     ui.add_space(space::XS);
@@ -273,14 +289,20 @@ fn body(
         .as_ref()
         .and_then(|p| scripts.iter().find(|s| &s.path == p));
     if scripts.is_empty() {
-        empty_note(ui, c.t("view_cmds.scripts.empty"), Some(c.t("view_cmds.scripts.empty_hint").as_str()));
+        empty_note(
+            ui,
+            c.t("view_cmds.scripts.empty"),
+            Some(c.t("view_cmds.scripts.empty_hint").as_str()),
+        );
     } else {
         list_ui(ui, st, scripts, acts);
         ui.separator();
         match cur {
             Some(s) => details(ui, c, st, s),
             None => {
-                ui.label(egui::RichText::new(c.t("view_cmds.scripts.pick")).color(sem.text_secondary));
+                ui.label(
+                    egui::RichText::new(c.t("view_cmds.scripts.pick")).color(sem.text_secondary),
+                );
             }
         }
     }
@@ -326,9 +348,13 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     let (mut open, mut close, mut acts) = (true, false, vec![]);
     {
         let c = &a.sh.cat;
-        Dialog::new("view_cmds.scripts", c.t("cmd.mgr.scripts"), DialogSize::Tool)
-            .open(&mut open)
-            .show(ctx, |ui| body(ui, c, &st, &scripts, &mut acts, &mut close));
+        Dialog::new(
+            "view_cmds.scripts",
+            c.t("cmd.mgr.scripts"),
+            DialogSize::Tool,
+        )
+        .open(&mut open)
+        .show(ctx, |ui| body(ui, c, &st, &scripts, &mut acts, &mut close));
     }
     st.list = Some(scripts);
     for act in acts {
@@ -436,7 +462,10 @@ mod tests {
         std::fs::write(d.join("a broken.json"), "{\"v\":2,\"nope\":1}").unwrap();
         std::fs::write(d.join("notes.txt"), "x").unwrap();
         let l = list(&d);
-        assert_eq!(l.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["a broken", "b wall"]);
+        assert_eq!(
+            l.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(),
+            ["a broken", "b wall"]
+        );
         assert!(l[0].read.is_err());
         assert_eq!(l[1].read.as_ref().unwrap().title, "One wall");
         assert!(list(&d.join("missing")).is_empty());
@@ -461,7 +490,13 @@ mod tests {
         assert!(m.contains("wall"), "{m}");
         assert_eq!(ed.walls.len(), 1);
         let top = &ed.model.journal(1).unwrap()[0];
-        assert_eq!(top.actor, Some(Actor::Script { name: "wall".into() }), "script is the author");
+        assert_eq!(
+            top.actor,
+            Some(Actor::Script {
+                name: "wall".into()
+            }),
+            "script is the author"
+        );
         ed.undo();
         assert!(ed.walls.is_empty(), "the run is one undo step");
         let bad = read(&d.join("missing.json"));

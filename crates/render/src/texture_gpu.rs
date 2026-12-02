@@ -118,7 +118,14 @@ impl TextureBank {
 
     /// Nothing loaded: a one-pixel array that the shader never reads (`layers == 0`).
     pub fn empty(device: &wgpu::Device) -> Self {
-        Self::build(device, Self::layout(device), 1, 1, 1, AnchorGpu::none(device))
+        Self::build(
+            device,
+            Self::layout(device),
+            1,
+            1,
+            1,
+            AnchorGpu::none(device),
+        )
     }
 
     fn build(

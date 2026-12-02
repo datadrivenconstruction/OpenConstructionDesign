@@ -15,9 +15,25 @@ fn project() -> PathBuf {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L0", 0.0).unwrap();
     m.add_level("L1", 3.0).unwrap();
-    let wt = m.add_wall_type("W200", &[LayerSpec { material: "masonry".into(), thickness: 0.2 }]).unwrap();
+    let wt = m
+        .add_wall_type(
+            "W200",
+            &[LayerSpec {
+                material: "masonry".into(),
+                thickness: 0.2,
+            }],
+        )
+        .unwrap();
     for (a, b) in [((0.0, 0.0), (5.0, 0.0)), ((5.0, 0.0), (5.0, 4.0))] {
-        let w = WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let w = WallSpec {
+            a,
+            b,
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        };
         m.add_wall(&w).unwrap();
     }
     let p = d.join("p.ddc");
@@ -40,7 +56,10 @@ fn info_has_units_extent_and_per_level_categories() {
     let v: Value = serde_json::from_str(&run(&p, true)).unwrap();
     assert_eq!(v["units"]["length"], "m");
     let size = v["bbox"]["size"].as_array().expect("bbox of the walls");
-    assert!(size[0].as_f64().unwrap() >= 5.0 && size[2].as_f64().unwrap() >= 3.0, "{size:?}");
+    assert!(
+        size[0].as_f64().unwrap() >= 5.0 && size[2].as_f64().unwrap() >= 3.0,
+        "{size:?}"
+    );
     let lv = v["levels"].as_array().unwrap();
     assert_eq!(lv[0]["name"], "L0");
     assert_eq!(lv[0]["categories"]["wall"]["count"], 2);

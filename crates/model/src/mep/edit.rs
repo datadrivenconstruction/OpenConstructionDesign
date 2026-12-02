@@ -94,8 +94,8 @@ pub fn with_material(s: &RunSpec, m: PipeMaterial) -> Result<RunSpec, Error> {
     if s.section.domain != Domain::Pipe {
         return invalid("material applies to pipes only");
     }
-    let dn = nearest_dn(m, s.dn.unwrap_or(0))
-        .ok_or_else(|| Error::Invalid("empty catalog".into()))?;
+    let dn =
+        nearest_dn(m, s.dn.unwrap_or(0)).ok_or_else(|| Error::Invalid("empty catalog".into()))?;
     let size = m
         .by_dn(dn)
         .ok_or_else(|| Error::Invalid(format!("no DN{dn} in {} catalog", m.name())))?;
@@ -195,10 +195,7 @@ mod tests {
             dn: Some(300),
             ..s.clone()
         };
-        assert_eq!(
-            with_material(&big, PipeMaterial::Pp).unwrap().dn,
-            Some(100)
-        );
+        assert_eq!(with_material(&big, PipeMaterial::Pp).unwrap().dn, Some(100));
         let d = with_dn(&c, 25).unwrap();
         assert!((d.section.shape.wh().0 - 0.028).abs() < 1e-9);
         assert!(with_dn(&c, 7).is_err());

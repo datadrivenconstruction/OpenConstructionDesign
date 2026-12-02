@@ -27,7 +27,9 @@ fn every_stair_has_two_guards_and_the_flat_roof_one_ring() {
                 _ => None,
             })
             .collect();
-        let want: Vec<(usize, u8)> = (0..s.layout.stairs.len()).flat_map(|i| [(i, 0), (i, 1)]).collect();
+        let want: Vec<(usize, u8)> = (0..s.layout.stairs.len())
+            .flat_map(|i| [(i, 0), (i, 1)])
+            .collect();
         assert_eq!(on_stair, want, "{}", s.name);
         assert!(s.railings.iter().all(|r| (r.height - 1.1).abs() < 1e-9));
         assert!(s.railings.len() <= slots::RAILINGS_MAX as usize);
@@ -44,15 +46,27 @@ fn every_stair_has_two_guards_and_the_flat_roof_one_ring() {
         .collect();
     assert_eq!(ring.len(), 1, "one guard on the roof deck");
     let q = ring[0];
-    assert!(q.len() >= 5 && q.first() == q.last(), "a closed ring: {q:?}");
+    assert!(
+        q.len() >= 5 && q.first() == q.last(),
+        "a closed ring: {q:?}"
+    );
     let z = p.roof.elevation - top.elevation;
     assert!(q.iter().all(|x| (x.2 - z).abs() < 1e-9));
     // inside the roof outline, parted round the stair heads into the extra roofs
-    let (lo, hi) = std::iter::once(&p.roof).chain(&p.extra_roofs).flat_map(|r| &r.ring).fold((f64::MAX, f64::MIN), |a, r| (a.0.min(r.0), a.1.max(r.0)));
+    let (lo, hi) = std::iter::once(&p.roof)
+        .chain(&p.extra_roofs)
+        .flat_map(|r| &r.ring)
+        .fold((f64::MAX, f64::MIN), |a, r| (a.0.min(r.0), a.1.max(r.0)));
     assert!(q.iter().all(|x| x.0 > lo && x.0 < hi), "{q:?}");
     // the lower storeys hold no roof guard
     for s in &p.storeys[..p.storeys.len() - 1] {
-        assert!(s.railings.iter().all(|r| matches!(r.on, RailOn::Stair { .. })), "{}", s.name);
+        assert!(
+            s.railings
+                .iter()
+                .all(|r| matches!(r.on, RailOn::Stair { .. })),
+            "{}",
+            s.name
+        );
     }
 }
 
@@ -61,9 +75,25 @@ fn the_rules_switch_guards_off_and_set_their_height() {
     let off = build(json!({"rules": {"egress.railings": false}}));
     assert!(off.storeys.iter().all(|s| s.railings.is_empty()));
     let no_roof = build(json!({"rules": {"egress.roof_guard": false}}));
-    assert!(no_roof.storeys.last().unwrap().railings.iter().all(|r| matches!(r.on, RailOn::Stair { .. })));
+    assert!(no_roof
+        .storeys
+        .last()
+        .unwrap()
+        .railings
+        .iter()
+        .all(|r| matches!(r.on, RailOn::Stair { .. })));
     let tall = build(json!({"rules": {"egress.railing_height": 1.2}}));
-    assert!(tall.storeys.iter().flat_map(|s| &s.railings).all(|r| (r.height - 1.2).abs() < 1e-9));
+    assert!(tall
+        .storeys
+        .iter()
+        .flat_map(|s| &s.railings)
+        .all(|r| (r.height - 1.2).abs() < 1e-9));
     let pitched = build(json!({"roof": {"kind": "pitched"}}));
-    assert!(pitched.storeys.last().unwrap().railings.iter().all(|r| matches!(r.on, RailOn::Stair { .. })));
+    assert!(pitched
+        .storeys
+        .last()
+        .unwrap()
+        .railings
+        .iter()
+        .all(|r| matches!(r.on, RailOn::Stair { .. })));
 }

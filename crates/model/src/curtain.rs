@@ -747,18 +747,34 @@ impl Model {
     }
 
     /// Sets many panels of one wall in one undo step; every cell must exist.
-    pub fn set_curtain_panels(&mut self, cw: i64, edits: &[(u32, u32, PanelSpec)]) -> Result<(), Error> {
+    pub fn set_curtain_panels(
+        &mut self,
+        cw: i64,
+        edits: &[(u32, u32, PanelSpec)],
+    ) -> Result<(), Error> {
         if edits.is_empty() {
             return Ok(());
         }
         let l = self.curtain_layout(cw)?;
         for (i, j, _) in edits {
-            if !l.layout.cells.iter().any(|c| c.i == *i as usize && c.j == *j as usize) {
-                return Err(Error::Invalid(format!("curtain wall {cw}: no cell {i},{j}")));
+            if !l
+                .layout
+                .cells
+                .iter()
+                .any(|c| c.i == *i as usize && c.j == *j as usize)
+            {
+                return Err(Error::Invalid(format!(
+                    "curtain wall {cw}: no cell {i},{j}"
+                )));
             }
         }
         self.op("curtain_panel", |db| {
-            let inv = Inv::default().delete("curtain_panel", "cw", cw).restore(db, "curtain_panel", "cw", cw)?;
+            let inv = Inv::default().delete("curtain_panel", "cw", cw).restore(
+                db,
+                "curtain_panel",
+                "cw",
+                cw,
+            )?;
             for (i, j, p) in edits {
                 write_panel(db, cw, *i, *j, p)?;
             }
@@ -948,14 +964,30 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
         let id = m.add_curtain_wall(&spec(lv)).unwrap();
-        let solid = PanelSpec { kind: PanelKind::Solid, ..Default::default() };
+        let solid = PanelSpec {
+            kind: PanelKind::Solid,
+            ..Default::default()
+        };
         let edits: Vec<(u32, u32, PanelSpec)> = (0..4).map(|i| (i, 0, solid.clone())).collect();
         m.set_curtain_panels(id, &edits).unwrap();
         m.assert_integrity();
-        assert_eq!(m.curtain_layout(id).unwrap().panels.iter().filter(|p| p.kind == PanelKind::Solid).count(), 4);
+        assert_eq!(
+            m.curtain_layout(id)
+                .unwrap()
+                .panels
+                .iter()
+                .filter(|p| p.kind == PanelKind::Solid)
+                .count(),
+            4
+        );
         assert!(m.set_curtain_panels(id, &[(99, 0, solid)]).is_err());
         m.undo().unwrap();
-        assert!(m.curtain_layout(id).unwrap().panels.iter().all(|p| p.kind == PanelKind::Glazed));
+        assert!(m
+            .curtain_layout(id)
+            .unwrap()
+            .panels
+            .iter()
+            .all(|p| p.kind == PanelKind::Glazed));
     }
 
     #[test]
@@ -1217,7 +1249,10 @@ mod tests {
         s.b = (3.0, 0.0);
         let w = m.set_curtain_wall(id, &s).unwrap();
         let l = m.curtain_layout(id).unwrap();
-        assert!(l.panels.iter().any(|p| p.kind == PanelKind::Door), "door kept");
+        assert!(
+            l.panels.iter().any(|p| p.kind == PanelKind::Door),
+            "door kept"
+        );
         assert!(w.iter().any(|x| x.contains("removed")), "{w:?}");
     }
 
@@ -1258,12 +1293,14 @@ mod tests {
         let mut s = spec(0);
         let (mut m, id) = model_with_wall(&mut s);
         let snap = |m: &Model| -> (Vec<String>, i64, i64) {
-            let mut st = m
-                .db
-                .prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
-                .unwrap();
-            let names: Vec<String> =
-                st.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
+            let mut st =
+                m.db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
+                    .unwrap();
+            let names: Vec<String> = st
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .map(|r| r.unwrap())
+                .collect();
             let n = |sql: &str| m.db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
             let cw = n("SELECT count(*) FROM curtain_wall");
             (names, cw, n("SELECT count(*) FROM curtain_panel"))

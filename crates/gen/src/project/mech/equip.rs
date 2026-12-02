@@ -130,13 +130,29 @@ pub struct Equip {
 
 impl Equip {
     pub fn new(kind: Kind, storey: usize, at: P3, rot: f64, size: (f64, f64, f64)) -> Equip {
-        Equip { tag: String::new(), kind, storey, room: None, at, rot, size, parts: vec![], ports: vec![], duty: vec![], net: 0 }
+        Equip {
+            tag: String::new(),
+            kind,
+            storey,
+            room: None,
+            at,
+            rot,
+            size,
+            parts: vec![],
+            ports: vec![],
+            duty: vec![],
+            net: 0,
+        }
     }
 
     /// A point of the casing frame (u along the length, v across, w up from the base).
     pub fn local(&self, u: f64, v: f64, w: f64) -> P3 {
         let (c, s) = (self.rot.cos(), self.rot.sin());
-        (self.at.0 + c * u - s * v, self.at.1 + s * u + c * v, self.at.2 + w)
+        (
+            self.at.0 + c * u - s * v,
+            self.at.1 + s * u + c * v,
+            self.at.2 + w,
+        )
     }
 
     pub fn dir(&self, u: f64, v: f64, w: f64) -> P3 {
@@ -203,7 +219,11 @@ pub fn fcu_sizes() -> [Size; 3] {
 
 /// The smallest size serving `q`, else the largest.
 pub fn pick(sizes: &[Size], q: f64) -> Size {
-    sizes.iter().copied().find(|s| s.cap + 1e-9 >= q).unwrap_or(sizes[sizes.len() - 1])
+    sizes
+        .iter()
+        .copied()
+        .find(|s| s.cap + 1e-9 >= q)
+        .unwrap_or(sizes[sizes.len() - 1])
 }
 
 /// Sections of the air handling unit in air order, supply deck then extract deck, with the
@@ -214,7 +234,10 @@ pub fn ahu_parts(cooling: bool, heating: bool, recovery: bool) -> (Vec<Part>, Ve
         len: rule(&format!("mep.hvac.len_{k}")),
         dp: rule(&format!("mep.hvac.dp_{k}")),
     };
-    let mut sup = vec![part("intake damper", "intake"), part("supply filter", "filter")];
+    let mut sup = vec![
+        part("intake damper", "intake"),
+        part("supply filter", "filter"),
+    ];
     let mut ext = vec![part("extract filter", "extract_filter")];
     if recovery {
         sup.push(part("heat recovery", "hr"));
@@ -226,9 +249,17 @@ pub fn ahu_parts(cooling: bool, heating: bool, recovery: bool) -> (Vec<Part>, Ve
     if cooling {
         sup.push(part("cooling coil", "cool_coil"));
     }
-    sup.push(Part { name: "supply fan", len: rule("mep.hvac.len_fan"), dp: 0.0 });
+    sup.push(Part {
+        name: "supply fan",
+        len: rule("mep.hvac.len_fan"),
+        dp: 0.0,
+    });
     sup.push(part("supply silencer", "silencer"));
-    ext.push(Part { name: "extract fan", len: rule("mep.hvac.len_fan"), dp: 0.0 });
+    ext.push(Part {
+        name: "extract fan",
+        len: rule("mep.hvac.len_fan"),
+        dp: 0.0,
+    });
     ext.push(part("exhaust damper", "intake"));
     (sup, ext)
 }

@@ -161,12 +161,22 @@ mod tests {
         let p = NamedPlane::new(0, " Roof ", [0.0; 3], [1.0, 0.0, 1.0], [0.0, 0.0, 2.0]).unwrap();
         assert_eq!(p.name, "Roof");
         assert_eq!(p.n, [0.0, 0.0, 1.0]);
-        assert!((p.u[0] - 1.0).abs() < 1e-12 && p.u[2].abs() < 1e-12, "{:?}", p.u);
+        assert!(
+            (p.u[0] - 1.0).abs() < 1e-12 && p.u[2].abs() < 1e-12,
+            "{:?}",
+            p.u
+        );
         assert!(NamedPlane::new(0, "a", [0.0; 3], [1.0, 0.0, 0.0], [0.0; 3]).is_none());
         assert!(NamedPlane::new(0, "a", [0.0; 3], [0.0, 0.0, 3.0], [0.0, 0.0, 1.0]).is_none());
         assert!(NamedPlane::new(0, "  ", [0.0; 3], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]).is_none());
-        assert!(NamedPlane::new(0, "a", [f64::NAN, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0])
-            .is_none());
+        assert!(NamedPlane::new(
+            0,
+            "a",
+            [f64::NAN, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0]
+        )
+        .is_none());
     }
 
     #[test]
@@ -182,7 +192,10 @@ mod tests {
         assert_eq!(m.save_work_plane(&plane("roof", 7.5)).unwrap(), a);
         let l = m.work_planes().unwrap();
         assert_eq!(l.len(), 2);
-        assert_eq!((l[0].id, l[0].origin[2], l[0].name.as_str()), (a, 7.5, "roof"));
+        assert_eq!(
+            (l[0].id, l[0].origin[2], l[0].name.as_str()),
+            (a, 7.5, "roof")
+        );
         m.undo().unwrap();
         assert_eq!(m.work_planes().unwrap()[0].origin[2], 6.0);
         assert!(m.delete_work_plane(b).unwrap());
@@ -195,6 +208,9 @@ mod tests {
         assert_eq!(m.work_planes().unwrap().len(), 2, "delete undone");
         m.undo().unwrap();
         m.undo().unwrap();
-        assert!(m.work_planes().unwrap().is_empty(), "first save undone: no rows left");
+        assert!(
+            m.work_planes().unwrap().is_empty(),
+            "first save undone: no rows left"
+        );
     }
 }

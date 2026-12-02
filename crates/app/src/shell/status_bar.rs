@@ -178,25 +178,41 @@ pub fn fit(width: f32, n: &Need) -> Fit {
     for h in 1..m.saturating_sub(1) {
         let r = BTN + ITEM_GAP + row_w(n.right[h..].iter().map(|s| s.compact));
         if left(false) + r + ZONE_GAP <= inner {
-            return Fit { hidden: h, right: r, ..at(false, m, 0.0) };
+            return Fit {
+                hidden: h,
+                right: r,
+                ..at(false, m, 0.0)
+            };
         }
     }
     if m < 2 {
         return at(false, m, 0.0);
     }
     let r = BTN + ITEM_GAP + n.right[m - 1].compact;
-    Fit { hidden: m - 1, right: r, ..at(false, m, 0.0) }
+    Fit {
+        hidden: m - 1,
+        right: r,
+        ..at(false, m, 0.0)
+    }
 }
 
 /// `fit`, but an instruction (the hint's first part, `first` wide) that the cursor readout
 /// would cut reads whole without the readout: the step to take outranks where the cursor is.
 pub fn instruction_whole(width: f32, n: &Need, first: Option<f32>) -> Fit {
     let f = fit(width, n);
-    let Some(first) = first.map(|w| w.min(n.hint)) else { return f };
+    let Some(first) = first.map(|w| w.min(n.hint)) else {
+        return f;
+    };
     if !(f.coords && n.coords > 0.0 && f.hint > 0.0 && f.hint < first) {
         return f;
     }
-    let g = fit(width, &Need { coords: 0.0, ..n.clone() });
+    let g = fit(
+        width,
+        &Need {
+            coords: 0.0,
+            ..n.clone()
+        },
+    );
     if g.hint > f.hint && g.compacted == f.compacted && g.hidden == f.hidden {
         Fit { coords: false, ..g }
     } else {
@@ -444,7 +460,11 @@ pub(crate) fn h_axes(a: &mut EditorApp) {
     a.prefs.full_axes = !a.prefs.full_axes;
     a.ed.axes_pref = a.prefs.full_axes;
     a.prefs.save();
-    let key = if a.prefs.full_axes { "status.axes_full.on" } else { "status.axes_full.off" };
+    let key = if a.prefs.full_axes {
+        "status.axes_full.on"
+    } else {
+        "status.axes_full.off"
+    };
     a.ed.status = Some(crate::tr(key, &[]));
 }
 
@@ -461,9 +481,17 @@ pub fn sync(a: &mut EditorApp) {
     a.sbar.snap = !a.ed.tool.snap_state.off;
     a.view.e3.snaps_off = a.ed.tool.snap_state.off;
     // 3D filters by the same family profile as the plan
-    a.view.e3.profile = if a.view3d { a.view.e3.tool_profile() } else { a.ed.tool.profile };
+    a.view.e3.profile = if a.view3d {
+        a.view.e3.tool_profile()
+    } else {
+        a.ed.tool.profile
+    };
     // the elevation of the level (plan) or of the work plane (3D) lifts every answer
-    a.ed.tool.snap_state.z = if a.view3d { f64::from(a.view.e3.plane.origin.z) } else { a.ed.elevation };
+    a.ed.tool.snap_state.z = if a.view3d {
+        f64::from(a.view.e3.plane.origin.z)
+    } else {
+        a.ed.elevation
+    };
 }
 
 /// Commands of this module (`commands.d/sb2.json`).
@@ -1057,7 +1085,11 @@ impl Painter<'_> {
                     label: Some(ui.painter().layout_no_wrap(
                         label.clone(),
                         th.font(Role::Body),
-                        th.c(if *live { "text.primary" } else { "text.secondary" }),
+                        th.c(if *live {
+                            "text.primary"
+                        } else {
+                            "text.secondary"
+                        }),
                     )),
                     extra: None,
                     chevron: false,
@@ -1183,9 +1215,8 @@ impl Painter<'_> {
                         (u.warnings > 0).then(|| th.c("warning"))
                     },
                     dot: None,
-                    label: (n > 0).then(|| {
-                        self.text(ui, &n.to_string(), Role::Numeric, "text.primary")
-                    }),
+                    label: (n > 0)
+                        .then(|| self.text(ui, &n.to_string(), Role::Numeric, "text.primary")),
                     extra: None,
                     chevron: false,
                 }),
@@ -1237,13 +1268,7 @@ impl Painter<'_> {
 
     /// The "more" button for controls that do not fit: one row per control. A row runs the
     /// action of the control or opens its own menu where this button is.
-    fn overflow(
-        &mut self,
-        ui: &mut egui::Ui,
-        r: Rect,
-        hidden: &[(Item, Option<Chip>)],
-        v: &View,
-    ) {
+    fn overflow(&mut self, ui: &mut egui::Ui, r: Rect, hidden: &[(Item, Option<Chip>)], v: &View) {
         let (th, c) = (self.th, self.c);
         let cu = child(ui, r, true);
         let resp = cu.interact(r, sb_id("more"), Sense::click());
@@ -1446,7 +1471,8 @@ impl Painter<'_> {
             }
             Item::Pick => {
                 let (title, _) = crate::pick_rules::filter_label(c, &v.pick);
-                let resp = widgets::rich_tooltip(resp, th, &title, &c.t("pick_rules.filter.tip"), "");
+                let resp =
+                    widgets::rich_tooltip(resp, th, &title, &c.t("pick_rules.filter.tip"), "");
                 self.pick_menu(&resp, v);
             }
             Item::Warn => {
@@ -1538,7 +1564,11 @@ impl Painter<'_> {
                             th.c("text.secondary"),
                         );
                         let tw = g.size().x;
-                        p.galley(egui::pos2(x, cy - g.size().y / 2.0), g, th.c("text.secondary"));
+                        p.galley(
+                            egui::pos2(x, cy - g.size().y / 2.0),
+                            g,
+                            th.c("text.secondary"),
+                        );
                         x += tw.max(MSG_TIME_W) + space::SM;
                         let g = widgets::elide(
                             ui,
@@ -1547,8 +1577,11 @@ impl Painter<'_> {
                             th.c("text.primary"),
                             (r.right() - space::SM - x).max(0.0),
                         );
-                        ui.painter()
-                            .galley(egui::pos2(x, cy - g.size().y / 2.0), g, th.c("text.primary"));
+                        ui.painter().galley(
+                            egui::pos2(x, cy - g.size().y / 2.0),
+                            g,
+                            th.c("text.primary"),
+                        );
                         resp.on_hover_text(text.as_str());
                     }
                 });
@@ -1683,9 +1716,7 @@ impl Painter<'_> {
             }
             if !v.gpu.is_empty() {
                 let g = c.tf("sb.perf.gpu", &[("name", &v.gpu)]);
-                ui.add(
-                    egui::Label::new(th.rich(Role::Status, &g)).truncate(),
-                );
+                ui.add(egui::Label::new(th.rich(Role::Status, &g)).truncate());
             }
         });
         if let Some(l) = pick {
@@ -2101,6 +2132,6 @@ fn part_text(p: &Part) -> &str {
 }
 
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
 mod shots;
+#[cfg(test)]
+mod tests;

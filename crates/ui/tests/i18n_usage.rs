@@ -14,7 +14,10 @@ const FIRST_ARG: &[&str] = &["tr", "tr_str", "msg", "t", "tf", "plural"];
 /// Lookup calls whose second argument is the key (the first is a language).
 const SECOND_ARG: &[&str] = &["tr_lang", "tl", "t_in"];
 /// Dotted literals passed to a lookup on purpose although no catalog holds them.
-const NOT_KEYS: &[(&str, &str)] = &[("no.such.key", "i18n.rs unit test of the missing-key fallback")];
+const NOT_KEYS: &[(&str, &str)] = &[(
+    "no.such.key",
+    "i18n.rs unit test of the missing-key fallback",
+)];
 
 const DOC: &str = "the owning module documents the key as built from a code at runtime";
 const SLUG: &str = "suffix comes from a column, category or style slug table";
@@ -56,7 +59,10 @@ const UNUSED_OK: &[(&str, &str)] = &[
     ("annot_text.tstyle", SLUG),
     ("fe.close", OPEN),
     ("fe.new", OPEN),
-    ("gen.why", "rule reasons moved out of crates/gen/data/rules.json, kept for translation"),
+    (
+        "gen.why",
+        "rule reasons moved out of crates/gen/data/rules.json, kept for translation",
+    ),
     ("gfx.note", SLUG),
     ("hist.curtain_delete", OPEN),
     ("hist.slab_delete", OPEN),
@@ -104,7 +110,10 @@ const UNUSED_OK: &[(&str, &str)] = &[
     ("view_range.cut", OPEN),
     ("view_range.depth", OPEN),
     ("warn.elem", OPEN),
-    ("norm_dim", "translations of not-applicable dim texts in norm packs, kept for the dims panel"),
+    (
+        "norm_dim",
+        "translations of not-applicable dim texts in norm packs, kept for the dims panel",
+    ),
 ];
 
 fn crate_dir() -> PathBuf {
@@ -136,7 +145,10 @@ fn rs_sources() -> Vec<(String, String)> {
     let mut files = Vec::new();
     walk(&crate_dir().join(".."), &mut files);
     files.sort();
-    files.iter().map(|p| (p.display().to_string(), read(p))).collect()
+    files
+        .iter()
+        .map(|p| (p.display().to_string(), read(p)))
+        .collect()
 }
 
 /// Command fragment texts: they name labels by id.
@@ -339,7 +351,10 @@ fn unused_keys(text: &str, ids: &[String], keys: &BTreeSet<String>) -> Vec<Strin
         let head = l.split('{').next().unwrap_or(l);
         if l.contains('{') {
             prefixes.push(head);
-            let lead = head.bytes().take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'_').count();
+            let lead = head
+                .bytes()
+                .take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'_')
+                .count();
             if lead > 0 && head.as_bytes().get(lead) == Some(&b'.') {
                 templates.push(template_parts(l));
             }
@@ -354,7 +369,8 @@ fn unused_keys(text: &str, ids: &[String], keys: &BTreeSet<String>) -> Vec<Strin
             let k = k.as_str();
             !(lits.contains(k)
                 || prefixes.iter().any(|p| k.starts_with(p))
-                || (k.starts_with("cmd.") && ids.iter().any(|i| k.starts_with(&format!("cmd.{i}"))))
+                || (k.starts_with("cmd.")
+                    && ids.iter().any(|i| k.starts_with(&format!("cmd.{i}"))))
                 || templates.iter().any(|t| template_matches(t, k)))
         })
         .cloned()
@@ -392,7 +408,10 @@ fn every_literal_key_in_code_exists_in_both_languages() {
             }
         }
     }
-    assert!(missing.is_empty(), "keys used in code but absent from a locale: {missing:#?}");
+    assert!(
+        missing.is_empty(),
+        "keys used in code but absent from a locale: {missing:#?}"
+    );
 }
 
 #[test]
@@ -412,10 +431,17 @@ fn unused_keys_are_only_the_listed_ones() {
     );
     let stale: Vec<_> = UNUSED_OK
         .iter()
-        .filter(|(p, _)| !unused.iter().any(|k| k == *p || k.starts_with(&format!("{p}."))))
+        .filter(|(p, _)| {
+            !unused
+                .iter()
+                .any(|k| k == *p || k.starts_with(&format!("{p}.")))
+        })
         .map(|(p, _)| *p)
         .collect();
-    assert!(stale.is_empty(), "UNUSED_OK entries that no longer match an unused key: {stale:?}");
+    assert!(
+        stale.is_empty(),
+        "UNUSED_OK entries that no longer match an unused key: {stale:?}"
+    );
     assert!(UNUSED_OK.iter().all(|(_, why)| !why.is_empty()));
 }
 
@@ -423,16 +449,25 @@ fn unused_keys_are_only_the_listed_ones() {
 fn scan_sees_a_planted_missing_key() {
     let src = "let a = crate::tr(\"zz.planted_missing\", &[]); let b = tl(ru, \"zz.second\"); let c = get(\"zz.skip\");";
     let en: BTreeSet<String> = BTreeSet::from(["zz.second".to_string()]);
-    let missing: Vec<_> = called_keys(src).into_iter().filter(|k| !en.contains(*k)).collect();
+    let missing: Vec<_> = called_keys(src)
+        .into_iter()
+        .filter(|k| !en.contains(*k))
+        .collect();
     assert_eq!(missing, vec!["zz.planted_missing"]);
 }
 
 #[test]
 fn scan_sees_a_planted_unused_key_and_honours_dynamic_forms() {
-    let keys: BTreeSet<String> = ["zz.dead", "zz.live", "zz.dyn.a", "zz.mid.x.end", "cmd.zzcmd.label"]
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
+    let keys: BTreeSet<String> = [
+        "zz.dead",
+        "zz.live",
+        "zz.dyn.a",
+        "zz.mid.x.end",
+        "cmd.zzcmd.label",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
     let text = "let a = c.t(\"zz.live\"); let b = format!(\"zz.dyn.{}\", n); let c = format!(\"zz.mid.{}.end\", n);";
     let unused = unused_keys(text, &["zzcmd".to_string()], &keys);
     assert_eq!(unused, vec!["zz.dead".to_string()]);

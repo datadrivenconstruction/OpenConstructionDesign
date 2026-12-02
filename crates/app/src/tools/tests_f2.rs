@@ -138,8 +138,15 @@ fn floor_by_outline_is_one_undo_with_its_type() {
 }
 
 fn slab_rings(e: &Editor) -> Vec<(f64, f64)> {
-    let mut st = e.model.sql().prepare("SELECT x, y FROM slab_vertex ORDER BY ring, idx").unwrap();
-    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect()
+    let mut st = e
+        .model
+        .sql()
+        .prepare("SELECT x, y FROM slab_vertex ORDER BY ring, idx")
+        .unwrap();
+    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(|r| r.unwrap())
+        .collect()
 }
 
 #[test]
@@ -530,7 +537,11 @@ fn ramp_and_separator_follow_move_copy_rotate_mirror() {
     assert_eq!(t.click(&mut e, v2(1.0, 2.0)), Out::Exit);
     assert_eq!(e.model.ramp(r).unwrap().path[0], (1.0, 2.0));
     assert_eq!(e.model.room_sep(s).unwrap().a, (1.0, 7.0));
-    assert!(e.status.as_deref().unwrap().ends_with(&crate::app2_fx::fx("tf2_done")));
+    assert!(e
+        .status
+        .as_deref()
+        .unwrap()
+        .ends_with(&crate::app2_fx::fx("tf2_done")));
     e.undo();
     assert_eq!(e.model.ramp(r).unwrap().path[0], (0.0, 0.0));
     assert_eq!(e.model.room_sep(s).unwrap().a, (0.0, 5.0));
@@ -605,7 +616,10 @@ fn modify_tools_never_claim_success_over_a_part_of_the_selection() {
     let moved = e.walls.iter().find(|w| w.id == wall).unwrap().a;
     assert!((moved - a0 - v2(0.0, -1.0)).len() < 1e-9);
     let st = e.status.clone().unwrap();
-    assert!(st.contains(&name) && !st.contains(&crate::app2_fx::fx("tf2_done")), "{st}");
+    assert!(
+        st.contains(&name) && !st.contains(&crate::app2_fx::fx("tf2_done")),
+        "{st}"
+    );
 }
 
 #[test]
@@ -831,7 +845,10 @@ fn ramp_is_listed_next_to_the_other_categories() {
     e.reload().unwrap();
     assert_eq!(sched_count(&e, Cat::Ramps), 1);
     assert_eq!(build(&e, Cat::Ramps).rows.len(), 1);
-    assert_eq!(crate::phase_ui::kind_name("ramp", true), crate::app2_fx::fx("tf2_ramps"));
+    assert_eq!(
+        crate::phase_ui::kind_name("ramp", true),
+        crate::app2_fx::fx("tf2_ramps")
+    );
     assert!(ddc_model::PARAM_CATEGORIES.iter().any(|c| c.0 == "ramp"));
 }
 
@@ -918,7 +935,12 @@ fn f2_keys_resolve_ru_en() {
 fn drawing(e: &mut Editor, rects: &[[f64; 4]]) {
     let mut segs = vec![];
     for r in rects {
-        let c = [v2(r[0], r[1]), v2(r[2], r[1]), v2(r[2], r[3]), v2(r[0], r[3])];
+        let c = [
+            v2(r[0], r[1]),
+            v2(r[2], r[1]),
+            v2(r[2], r[3]),
+            v2(r[0], r[3]),
+        ];
         segs.extend((0..4).map(|i| (c[i], c[(i + 1) % 4])));
     }
     e.tool.underlay_segs = Arc::new(segs);
@@ -936,7 +958,11 @@ fn floor_from_closed_drawing_loop() {
     opts(&mut e).pick = true;
     click(&mut e, 12.0, 12.0);
     assert_eq!(count(&e, "slab"), 1);
-    assert_eq!(num(&e, "SELECT MAX(x) FROM slab_vertex"), 16.0, "the smallest loop");
+    assert_eq!(
+        num(&e, "SELECT MAX(x) FROM slab_vertex"),
+        16.0,
+        "the smallest loop"
+    );
     assert_eq!(num(&e, "SELECT MIN(y) FROM slab_vertex"), 10.0);
     undo_redo(&mut e, "slab", 0);
 }
@@ -949,10 +975,16 @@ fn ceiling_from_drawing_loop_with_hole() {
     opts(&mut e).pick = true;
     click(&mut e, 7.0, 7.0);
     assert_eq!(count(&e, "ceiling"), 1);
-    assert_eq!(num(&e, "SELECT COUNT(DISTINCT ring) FROM ceiling_vertex"), 2.0);
+    assert_eq!(
+        num(&e, "SELECT COUNT(DISTINCT ring) FROM ceiling_vertex"),
+        2.0
+    );
     undo_redo(&mut e, "ceiling", 0);
     // undo_redo ends on redo: outline and hole are back
-    assert_eq!(num(&e, "SELECT COUNT(DISTINCT ring) FROM ceiling_vertex"), 2.0);
+    assert_eq!(
+        num(&e, "SELECT COUNT(DISTINCT ring) FROM ceiling_vertex"),
+        2.0
+    );
 }
 
 #[test]
@@ -1001,7 +1033,10 @@ fn wall_region_wins_over_drawing() {
     opts(&mut e).pick = true;
     click(&mut e, 1.5, 2.0);
     assert_eq!(count(&e, "slab"), 1);
-    assert!(num(&e, "SELECT MAX(x) FROM slab_vertex") > 5.0, "wall loop, not the drawing");
+    assert!(
+        num(&e, "SELECT MAX(x) FROM slab_vertex") > 5.0,
+        "wall loop, not the drawing"
+    );
 }
 
 fn roof_ring(e: &Editor) -> (Vec<(f64, f64)>, Vec<Option<f64>>, f64) {
@@ -1021,8 +1056,12 @@ fn roof_ring(e: &Editor) -> (Vec<(f64, f64)>, Vec<Option<f64>>, f64) {
 fn assert_outer_faces(e: &Editor, ring: &[(f64, f64)]) {
     let h = e.current_type().unwrap().thickness() / 2.0;
     assert_eq!(ring.len(), 4);
-    let (x0, x1) = ring.iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.0), a.1.max(p.0)));
-    let (y0, y1) = ring.iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.1), a.1.max(p.1)));
+    let (x0, x1) = ring
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.0), a.1.max(p.0)));
+    let (y0, y1) = ring
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.1), a.1.max(p.1)));
     for (got, want) in [(x0, -h), (x1, 6.0 + h), (y0, -h), (y1, 4.0 + h)] {
         assert!((got - want).abs() < 1e-6, "{got} vs {want}");
     }
@@ -1047,7 +1086,10 @@ fn roof_from_picked_walls_with_overhang() {
     assert_eq!(count(&e, "roof"), 1);
     let (ring, _, overhang) = roof_ring(&e);
     assert_outer_faces(&e, &ring);
-    assert!((overhang - 0.5).abs() < 1e-9, "overhang is applied by the roof");
+    assert!(
+        (overhang - 0.5).abs() < 1e-9,
+        "overhang is applied by the roof"
+    );
     assert!(e.model_tool().unwrap().picked.is_empty());
 }
 
@@ -1077,7 +1119,10 @@ fn roof_open_wall_chain_refused() {
     enter(&mut e);
     assert_eq!(count(&e, "roof"), 0);
     let msg = e.status.clone().unwrap_or_default();
-    assert!(msg.contains("(0.00; 4.00)") || msg.contains("(0.00; 0.00)"), "names the gap: {msg}");
+    assert!(
+        msg.contains("(0.00; 4.00)") || msg.contains("(0.00; 0.00)"),
+        "names the gap: {msg}"
+    );
     assert_eq!(e.model_tool().unwrap().picked.len(), 3, "picks stay");
 }
 
@@ -1089,7 +1134,10 @@ fn roof_edges_all_sloped_space_toggles() {
     opts(&mut e).pick = true;
     click(&mut e, 3.0, 2.0);
     let (_, slopes, _) = roof_ring(&e);
-    assert!(slopes.iter().all(|s| s.is_some()), "every edge sloped by default");
+    assert!(
+        slopes.iter().all(|s| s.is_some()),
+        "every edge sloped by default"
+    );
     // second roof: Space near the bottom edge makes it a gable
     e.handle(Event::Move(v2(3.0, 0.6)));
     e.handle(Event::Char(' '));
@@ -1107,7 +1155,10 @@ fn roof_edges_all_sloped_space_toggles() {
     assert_eq!(flat.len(), 1);
     let (p, q) = (ring[flat[0]], ring[(flat[0] + 1) % ring.len()]);
     let h = e.current_type().unwrap().thickness() / 2.0;
-    assert!((p.1 + h).abs() < 1e-6 && (q.1 + h).abs() < 1e-6, "the hovered bottom edge");
+    assert!(
+        (p.1 + h).abs() < 1e-6 && (q.1 + h).abs() < 1e-6,
+        "the hovered bottom edge"
+    );
 }
 
 #[test]
@@ -1152,6 +1203,9 @@ fn default_type_names_follow_the_ui_language() {
     let a = e.model_tool().unwrap();
     assert!(a.type_name().starts_with("Column "), "{}", a.type_name());
     assert!(super::column::arch_shape(a.type_name()).is_some());
-    assert!(super::column::arch_shape("\u{41a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}\u{430} 400×400").is_some());
+    assert!(
+        super::column::arch_shape("\u{41a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}\u{430} 400×400")
+            .is_some()
+    );
     assert!(super::column::arch_shape("IPE 200").is_none());
 }

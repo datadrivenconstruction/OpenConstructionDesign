@@ -21,15 +21,24 @@ fn editor() -> Editor {
 /// Drafts the brief with `generate_project`, applies it and lists the elements without a look.
 fn gaps_of(spec: J) -> Vec<String> {
     let mut ed = editor();
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("generate_project", json!({"spec": spec}))],
+    );
     let res = tool_results(&provider);
     assert!(res.iter().all(|r| !r.1), "{res:?}");
     apply_and_check(&mut s, &mut ed);
     drop(s);
     let uses = ed.model.material_uses().unwrap();
-    assert!(uses.len() > 50, "the brief built too little: {}", uses.len());
+    assert!(
+        uses.len() > 50,
+        "the brief built too little: {}",
+        uses.len()
+    );
     let gaps = ed.model.material_gaps().unwrap();
-    gaps.iter().map(|g| format!("{}:{} '{}'", g.table, g.id, g.material)).collect()
+    gaps.iter()
+        .map(|g| format!("{}:{} '{}'", g.table, g.id, g.material))
+        .collect()
 }
 
 #[test]
@@ -59,7 +68,11 @@ fn set_material_gives_a_material_its_look_in_one_undo_step_and_a_repeat_is_no_ef
     let (mut s, provider) = run(&mut ed, vec![tool("set_material", args.clone())]);
     let res = tool_results(&provider);
     assert!(res.iter().all(|r| !r.1), "{res:?}");
-    assert_eq!(ed.model.material("steel S355").unwrap().id, 0, "a draft never touches the model");
+    assert_eq!(
+        ed.model.material("steel S355").unwrap().id,
+        0,
+        "a draft never touches the model"
+    );
     apply_and_check(&mut s, &mut ed);
     drop(s);
     let m = ed.model.material("steel S355").unwrap();
@@ -69,13 +82,32 @@ fn set_material_gives_a_material_its_look_in_one_undo_step_and_a_repeat_is_no_ef
     let slot = ed.model.material_textures().unwrap();
     assert!(slot.iter().any(|t| t.material == "steel S355"), "{slot:?}");
 
-    let (_s, provider) = run(&mut ed, vec![tool("set_material", json!({"title": "Again", "name": "steel S355", "color": "#7a8088"}))]);
+    let (_s, provider) = run(
+        &mut ed,
+        vec![tool(
+            "set_material",
+            json!({"title": "Again", "name": "steel S355", "color": "#7a8088"}),
+        )],
+    );
     let res = tool_results(&provider);
-    assert!(res.iter().any(|r| r.1 && r.0.contains("no_effect")), "{res:?}");
+    assert!(
+        res.iter().any(|r| r.1 && r.0.contains("no_effect")),
+        "{res:?}"
+    );
 
-    let (_s, provider) = run(&mut ed, vec![tool("set_material", json!({"title": "Odd", "name": "x", "look": "marble"}))]);
+    let (_s, provider) = run(
+        &mut ed,
+        vec![tool(
+            "set_material",
+            json!({"title": "Odd", "name": "x", "look": "marble"}),
+        )],
+    );
     let res = tool_results(&provider);
-    assert!(res.iter().any(|r| r.1 && r.0.contains("not in the library")), "{res:?}");
+    assert!(
+        res.iter()
+            .any(|r| r.1 && r.0.contains("not in the library")),
+        "{res:?}"
+    );
 }
 
 #[test]
@@ -85,7 +117,13 @@ fn list_materials_shows_the_library_and_each_material_look() {
     let res = tool_results(&provider);
     assert!(res.iter().all(|r| !r.1), "{res:?}");
     let text = &res[0].0;
-    for w in ["library", "\"steel\"", "\"asphalt\"", "\"glass\"", "elements_without_look"] {
+    for w in [
+        "library",
+        "\"steel\"",
+        "\"asphalt\"",
+        "\"glass\"",
+        "elements_without_look",
+    ] {
         assert!(text.contains(w), "{w}: {text}");
     }
 }
@@ -108,13 +146,27 @@ fn built_in(mut ed: Editor, calls: Vec<ddc_ai::fake::Script>) -> Editor {
 /// (one class everywhere would be the default tone again), and site surfaces are not concrete.
 fn assert_looks(ed: &Editor, classes: usize) -> BTreeSet<&'static str> {
     let uses = ed.model.material_uses().unwrap();
-    assert!(uses.len() > 20, "the project built too little: {}", uses.len());
+    assert!(
+        uses.len() > 20,
+        "the project built too little: {}",
+        uses.len()
+    );
     let gaps = ed.model.material_gaps().unwrap();
-    let shown: Vec<String> = gaps.iter().take(10).map(|g| format!("{}:{} '{}'", g.table, g.id, g.material)).collect();
+    let shown: Vec<String> = gaps
+        .iter()
+        .take(10)
+        .map(|g| format!("{}:{} '{}'", g.table, g.id, g.material))
+        .collect();
     assert!(gaps.is_empty(), "{} without a look: {shown:?}", gaps.len());
     let mut keys = BTreeSet::new();
     for (table, id, material) in &uses {
-        let look = ed.model.material_look(material).unwrap().expect("no gaps, so a look").look.key;
+        let look = ed
+            .model
+            .material_look(material)
+            .unwrap()
+            .expect("no gaps, so a look")
+            .look
+            .key;
         if matches!(*table, "toposolid" | "topo_pad") {
             assert_ne!(look, "concrete", "{table}:{id} '{material}'");
         }
@@ -127,9 +179,20 @@ fn assert_looks(ed: &Editor, classes: usize) -> BTreeSet<&'static str> {
 /// Colours of the systems that have runs.
 fn service_colours(ed: &Editor) -> BTreeSet<[u8; 3]> {
     let systems = ed.model.mep_systems().unwrap();
-    let mut st = ed.model.sql().prepare("SELECT DISTINCT system FROM mep_run").unwrap();
-    let used: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
-    used.iter().filter_map(|id| systems.iter().find(|s| s.id == *id)).map(|s| s.color).collect()
+    let mut st = ed
+        .model
+        .sql()
+        .prepare("SELECT DISTINCT system FROM mep_run")
+        .unwrap();
+    let used: Vec<i64> = st
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    used.iter()
+        .filter_map(|id| systems.iter().find(|s| s.id == *id))
+        .map(|s| s.color)
+        .collect()
 }
 
 /// What the 3D view is handed: run meshes in their service colour (every service with runs shows
@@ -148,8 +211,16 @@ fn assert_scene_looks(ed: &mut Editor) {
             coloured.insert([(c >> 16) as u8, (c >> 8) as u8, c as u8]);
         }
         if (MEP_BASE..COMP_BASE).contains(&m.element) {
-            assert!(m.tag & TAG_RGB != 0, "a run mesh without its colour: {:#x}", m.tag);
-            assert!(!ddc_model::material_look::is_neutral(m.tag & 0xFF_FFFF), "a grey run: {:#x}", m.tag);
+            assert!(
+                m.tag & TAG_RGB != 0,
+                "a run mesh without its colour: {:#x}",
+                m.tag
+            );
+            assert!(
+                !ddc_model::material_look::is_neutral(m.tag & 0xFF_FFFF),
+                "a grey run: {:#x}",
+                m.tag
+            );
         } else if let Some(l) = layer_of(m.tag) {
             layers.insert(l);
             layered += 1;
@@ -159,11 +230,17 @@ fn assert_scene_looks(ed: &mut Editor) {
     }
     assert!(!services.is_empty());
     for c in &services {
-        assert!(coloured.contains(c), "service colour {c:?} is not in the scene: {coloured:?}");
+        assert!(
+            coloured.contains(c),
+            "service colour {c:?} is not in the scene: {coloured:?}"
+        );
     }
     assert!(layers.len() >= 3, "looks in the scene: {layers:?}");
     // wall finishes keep their own colour without a layer, so plain faces are not all grey
-    assert!(layered >= 10, "{layered} faces with a look, {plain} without");
+    assert!(
+        layered >= 10,
+        "{layered} faces with a look, {plain} without"
+    );
 }
 
 fn ventilated_hospital() -> Editor {
@@ -177,7 +254,10 @@ fn ventilated_hospital_h02() -> Editor {
 
 fn hospital_calls() -> Vec<ddc_ai::fake::Script> {
     let mut calls = vec![
-        tool("generate_project", json!({"spec": {"typology": "hospital_wing", "floors": 4}})),
+        tool(
+            "generate_project",
+            json!({"spec": {"typology": "hospital_wing", "floors": 4}}),
+        ),
         tool("load_tools", json!({"groups": ["mep"]})),
     ];
     for kind in ["supply_air", "return_air", "exhaust_air"] {
@@ -200,13 +280,19 @@ fn a_ventilated_hospital_shows_its_looks_and_three_air_services_apart_in_the_sce
     let mut ed = ventilated_hospital();
     assert_looks(&ed, 3);
     let colours = service_colours(&ed);
-    assert!(colours.len() >= 3, "supply, return and exhaust read apart: {colours:?}");
+    assert!(
+        colours.len() >= 3,
+        "supply, return and exhaust read apart: {colours:?}"
+    );
     assert_scene_looks(&mut ed);
 }
 
 #[test]
 fn a_residential_tower_has_a_look_on_every_element() {
-    let ed = built(vec![tool("generate_project", json!({"spec": {"typology": "residential_tower", "floors": 12}}))]);
+    let ed = built(vec![tool(
+        "generate_project",
+        json!({"spec": {"typology": "residential_tower", "floors": 12}}),
+    )]);
     assert_looks(&ed, 3);
 }
 
@@ -238,12 +324,18 @@ fn a_data_centre_has_a_look_on_every_element_and_every_service() {
     });
     let ed = built(vec![tool("generate_project", json!({"spec": spec}))]);
     assert_looks(&ed, 3);
-    assert!(!service_colours(&ed).is_empty(), "the data centre has its services");
+    assert!(
+        !service_colours(&ed).is_empty(),
+        "the data centre has its services"
+    );
 }
 
 #[test]
 fn a_boiler_plant_has_a_look_on_every_element_and_every_line() {
-    let ed = built(vec![tool("design_plant", json!({"why": "plant", "brief": "Boiler house 2 MW with 3 boilers"}))]);
+    let ed = built(vec![tool(
+        "design_plant",
+        json!({"why": "plant", "brief": "Boiler house 2 MW with 3 boilers"}),
+    )]);
     assert_looks(&ed, 2);
     assert!(!service_colours(&ed).is_empty(), "the plant has its lines");
 }
@@ -302,11 +394,32 @@ fn a_free_form_museum_with_its_whole_programme_has_a_look_on_every_element() {
 fn the_check_finds_an_unknown_material_and_a_run_of_a_grey_system() {
     let ed = ventilated_hospital();
     assert!(ed.model.material_gaps().unwrap().is_empty());
-    let sys: i64 = ed.model.sql().query_row("SELECT system FROM mep_run LIMIT 1", [], |r| r.get(0)).unwrap();
-    let wtype: i64 = ed.model.sql().query_row("SELECT wtype FROM wall LIMIT 1", [], |r| r.get(0)).unwrap();
-    ed.model.sql().execute("UPDATE mep_system SET color=8421504 WHERE id=?1", [sys]).unwrap();
-    ed.model.sql().execute("UPDATE wall_type_layer SET material='XYZ' WHERE wtype=?1", [wtype]).unwrap();
+    let sys: i64 = ed
+        .model
+        .sql()
+        .query_row("SELECT system FROM mep_run LIMIT 1", [], |r| r.get(0))
+        .unwrap();
+    let wtype: i64 = ed
+        .model
+        .sql()
+        .query_row("SELECT wtype FROM wall LIMIT 1", [], |r| r.get(0))
+        .unwrap();
+    ed.model
+        .sql()
+        .execute("UPDATE mep_system SET color=8421504 WHERE id=?1", [sys])
+        .unwrap();
+    ed.model
+        .sql()
+        .execute(
+            "UPDATE wall_type_layer SET material='XYZ' WHERE wtype=?1",
+            [wtype],
+        )
+        .unwrap();
     let gaps = ed.model.material_gaps().unwrap();
     assert!(gaps.iter().any(|g| g.table == "mep_run"), "{gaps:?}");
-    assert!(gaps.iter().any(|g| g.table == "wall" && g.material == "XYZ"), "{gaps:?}");
+    assert!(
+        gaps.iter()
+            .any(|g| g.table == "wall" && g.material == "XYZ"),
+        "{gaps:?}"
+    );
 }

@@ -10,5 +10,6 @@ pub(crate) fn ru(key: &str) -> &'static str {
     let map = MAP.get_or_init(|| {
         serde_json::from_str(include_str!("../tests/data/ru.json")).expect("valid ru.json")
     });
-    map.get(key).unwrap_or_else(|| panic!("missing fixture key {key}"))
+    map.get(key)
+        .unwrap_or_else(|| panic!("missing fixture key {key}"))
 }

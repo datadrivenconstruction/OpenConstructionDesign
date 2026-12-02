@@ -70,7 +70,10 @@ impl Registry {
     }
 
     pub fn get(&self, kind: &str) -> Option<&dyn FeatureOp> {
-        self.ops.iter().find(|o| o.kind() == kind).map(|b| b.as_ref())
+        self.ops
+            .iter()
+            .find(|o| o.kind() == kind)
+            .map(|b| b.as_ref())
     }
 
     pub fn kinds(&self) -> Vec<&'static str> {
@@ -95,7 +98,11 @@ pub fn standard_ops() -> Vec<Box<dyn FeatureOp>> {
 /// The shared registry of built-in modifiers.
 pub fn standard() -> &'static Registry {
     static R: OnceLock<Registry> = OnceLock::new();
-    R.get_or_init(|| standard_ops().into_iter().fold(Registry::empty(), Registry::with))
+    R.get_or_init(|| {
+        standard_ops()
+            .into_iter()
+            .fold(Registry::empty(), Registry::with)
+    })
 }
 
 fn err(e: gm::MassError) -> String {
@@ -172,7 +179,14 @@ impl FeatureOp for Shell {
     fn build(&self, b: &Body, f: &[u32], a: &[f64], op: u32) -> Result<Body, String> {
         self.build_keyed(b, f, a, op, &mut vec![])
     }
-    fn build_keyed(&self, b: &Body, f: &[u32], a: &[f64], op: u32, k: &mut gm::FaceKeys) -> Result<Body, String> {
+    fn build_keyed(
+        &self,
+        b: &Body,
+        f: &[u32],
+        a: &[f64],
+        op: u32,
+        k: &mut gm::FaceKeys,
+    ) -> Result<Body, String> {
         gm::shell_keyed(b, a[0], f, op, k, TOL).map_err(err)
     }
 }
@@ -195,7 +209,14 @@ impl FeatureOp for Offset {
     fn build(&self, b: &Body, f: &[u32], a: &[f64], op: u32) -> Result<Body, String> {
         self.build_keyed(b, f, a, op, &mut vec![])
     }
-    fn build_keyed(&self, b: &Body, f: &[u32], a: &[f64], op: u32, k: &mut gm::FaceKeys) -> Result<Body, String> {
+    fn build_keyed(
+        &self,
+        b: &Body,
+        f: &[u32],
+        a: &[f64],
+        op: u32,
+        k: &mut gm::FaceKeys,
+    ) -> Result<Body, String> {
         gm::offset_faces_keyed(b, f, a[0], op, k, TOL).map_err(err)
     }
 }
@@ -218,7 +239,14 @@ impl FeatureOp for PushPull {
     fn build(&self, b: &Body, f: &[u32], a: &[f64], op: u32) -> Result<Body, String> {
         self.build_keyed(b, f, a, op, &mut vec![])
     }
-    fn build_keyed(&self, b: &Body, f: &[u32], a: &[f64], op: u32, k: &mut gm::FaceKeys) -> Result<Body, String> {
+    fn build_keyed(
+        &self,
+        b: &Body,
+        f: &[u32],
+        a: &[f64],
+        op: u32,
+        k: &mut gm::FaceKeys,
+    ) -> Result<Body, String> {
         gm::push_pull_keyed(b, f[0], a[0], op, k, TOL).map_err(err)
     }
 }
@@ -255,7 +283,14 @@ impl FeatureOp for PushRegion {
     fn build(&self, b: &Body, f: &[u32], a: &[f64], op: u32) -> Result<Body, String> {
         self.build_keyed(b, f, a, op, &mut vec![])
     }
-    fn build_keyed(&self, b: &Body, f: &[u32], a: &[f64], op: u32, k: &mut gm::FaceKeys) -> Result<Body, String> {
+    fn build_keyed(
+        &self,
+        b: &Body,
+        f: &[u32],
+        a: &[f64],
+        op: u32,
+        k: &mut gm::FaceKeys,
+    ) -> Result<Body, String> {
         let to = match (f.get(1), a[1] != 0.0) {
             (Some(t), _) => gm::PushTarget::Face(*t),
             (None, true) => gm::PushTarget::Through,

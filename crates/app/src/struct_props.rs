@@ -8,9 +8,7 @@ use crate::editor::structx::of_sel;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::ui_kit;
 use crate::unit_text::{area, vol};
-use crate::units::{
-    display_length_lang, fmt_num_lang, unit_label, Units,
-};
+use crate::units::{display_length_lang, fmt_num_lang, unit_label, Units};
 use ddc_geom::V2;
 use ddc_model::{BeamLayout, Error, Model, TrussChord, TrussWeb};
 use ddc_ui::i18n::Catalog;
@@ -385,7 +383,10 @@ fn qty_rows(cat: &Catalog, q: &ddc_model::StructQty, u: Units) -> Vec<(&'static 
     rows.push(("sp.volume", vol(q.volume, ru, u)));
     rows.push(("sp.area", area(q.area, ru, u)));
     if let Some(w) = q.weight {
-        rows.push(("sp.weight", format!("{}\u{a0}{}", fmt_num_lang(w, 0, cat.lang), cat.t("sp.kg"))));
+        rows.push((
+            "sp.weight",
+            format!("{}\u{a0}{}", fmt_num_lang(w, 0, cat.lang), cat.t("sp.kg")),
+        ));
     }
     rows
 }
@@ -420,7 +421,11 @@ pub fn show(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) -> bool {
                 ui_kit::kv_num(ui, &cat.t(k), v.clone());
             }
             if !q.material.is_empty() {
-                crate::view_gfx_ui::mat_swatch::material_row(ui, &cat.t("sp.material"), &q.material);
+                crate::view_gfx_ui::mat_swatch::material_row(
+                    ui,
+                    &cat.t("sp.material"),
+                    &q.material,
+                );
             }
             for (k, v) in weight {
                 ui_kit::kv_num(ui, &cat.t(k), v.clone());
@@ -478,7 +483,10 @@ pub fn paint_sel(p: &egui::Painter, ed: &Editor, accent: Color32, to_s: &dyn Fn(
                 for o in room.rings.iter().take(1).filter(|o| o.len() >= 3) {
                     let mut line: Vec<Pos2> = o.iter().map(|q| to_s(*q)).collect();
                     line.push(line[0]);
-                    p.add(egui::Shape::line(line, Stroke::new(1.5, accent.gamma_multiply(0.6))));
+                    p.add(egui::Shape::line(
+                        line,
+                        Stroke::new(1.5, accent.gamma_multiply(0.6)),
+                    ));
                 }
             }
         }
@@ -503,18 +511,34 @@ mod tests {
         let m = Units::Metric;
         for (lang, len, kg, v) in [
             (ddc_ui::Lang::En, "1,234,500\u{a0}", "12,345\u{a0}", "1,234"),
-            (ddc_ui::Lang::Ru, "1\u{a0}234\u{a0}500\u{a0}", "12\u{a0}345\u{a0}", "1\u{a0}234"),
+            (
+                ddc_ui::Lang::Ru,
+                "1\u{a0}234\u{a0}500\u{a0}",
+                "12\u{a0}345\u{a0}",
+                "1\u{a0}234",
+            ),
         ] {
             // the global UI language stays as it is: only the catalog decides (any precision)
             let rows = qty_rows(&Catalog::new(lang), &q, m);
             let keys: Vec<_> = rows.iter().map(|r| r.0).collect();
-            assert_eq!(keys, ["sp.parts", "sp.length", "sp.volume", "sp.area", "sp.weight"]);
+            assert_eq!(
+                keys,
+                ["sp.parts", "sp.length", "sp.volume", "sp.area", "sp.weight"]
+            );
             assert!(rows[1].1.starts_with(len), "{lang:?} {:?}", rows[1].1);
             assert!(rows[2].1.starts_with(v), "{lang:?} {:?}", rows[2].1);
-            assert!(rows[3].1.starts_with('0') && !rows[3].1.contains('-'), "{:?}", rows[3].1);
+            assert!(
+                rows[3].1.starts_with('0') && !rows[3].1.contains('-'),
+                "{:?}",
+                rows[3].1
+            );
             assert!(rows[4].1.starts_with(kg), "{lang:?} {:?}", rows[4].1);
         }
-        let bare = ddc_model::StructQty { length: 0.0, weight: None, ..q };
+        let bare = ddc_model::StructQty {
+            length: 0.0,
+            weight: None,
+            ..q
+        };
         let rows = qty_rows(&Catalog::new(ddc_ui::Lang::En), &bare, m);
         let keys: Vec<_> = rows.iter().map(|r| r.0).collect();
         assert_eq!(keys, ["sp.parts", "sp.volume", "sp.area"]);

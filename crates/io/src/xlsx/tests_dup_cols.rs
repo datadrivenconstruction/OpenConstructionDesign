@@ -28,7 +28,10 @@ fn tmp(name: &str) -> PathBuf {
 fn walls() -> (Model, Vec<i64>) {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
-    let layer = LayerSpec { material: "brick".into(), thickness: 0.25 };
+    let layer = LayerSpec {
+        material: "brick".into(),
+        thickness: 0.25,
+    };
     let t = m.add_wall_type("ext", &[layer]).unwrap();
     let ids = [0.0, 3.0]
         .map(|x| {
@@ -48,7 +51,9 @@ fn walls() -> (Model, Vec<i64>) {
 }
 
 fn height(m: &Model, id: i64) -> f64 {
-    m.sql().query_row("SELECT height FROM wall WHERE id=?1", [id], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT height FROM wall WHERE id=?1", [id], |r| r.get(0))
+        .unwrap()
 }
 
 /// Copies a book cell by cell, `f` edits the grids.
@@ -57,7 +62,12 @@ fn edit(src: &Path, name: &str, f: impl Fn(&str, &mut Grid)) -> PathBuf {
     let mut wb: Xlsx<_> = open_workbook(src).unwrap();
     let mut out = Workbook::new();
     for sheet in wb.sheet_names() {
-        let mut g: Grid = wb.worksheet_range(&sheet).unwrap().rows().map(|r| r.to_vec()).collect();
+        let mut g: Grid = wb
+            .worksheet_range(&sheet)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect();
         f(&sheet, &mut g);
         let ws = out.add_worksheet();
         ws.set_name(&sheet).unwrap();
@@ -97,15 +107,25 @@ fn copy_col(g: &mut Grid, from: usize, to: usize) {
 }
 
 fn opts(apply: bool) -> ImportOptions {
-    ImportOptions { apply, delete_missing: false, new_params: true }
+    ImportOptions {
+        apply,
+        delete_missing: false,
+        new_params: true,
+    }
 }
 
 fn differs(rep: &Report) -> Vec<&Rejection> {
-    rep.rejected.iter().filter(|r| match_template(DUP_COL_DIFFERS.1, &r.reason).is_some()).collect()
+    rep.rejected
+        .iter()
+        .filter(|r| match_template(DUP_COL_DIFFERS.1, &r.reason).is_some())
+        .collect()
 }
 
 fn noted(rep: &Report) -> usize {
-    rep.ignored.iter().filter(|i| match_template(DUP_COL_NOTE.1, &i.reason).is_some()).count()
+    rep.ignored
+        .iter()
+        .filter(|i| match_template(DUP_COL_NOTE.1, &i.reason).is_some())
+        .count()
 }
 
 /// Copies Height next to itself on the left or the right and lets `f` edit the copied book.
@@ -120,7 +140,11 @@ fn copied(
     edit(&p, name, move |s, g| {
         if s == WALLS {
             let h = col(g, "height [m]");
-            let (to, orig, copy) = if left { (h, h + 1, h) } else { (h + 1, h, h + 1) };
+            let (to, orig, copy) = if left {
+                (h, h + 1, h)
+            } else {
+                (h + 1, h, h + 1)
+            };
             copy_col(g, h, to);
             f(g, orig, copy);
         }
@@ -140,7 +164,13 @@ fn equal_copies_apply_once_on_either_side() {
         assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
         assert_eq!(noted(&rep), 1, "{:?}", rep.ignored);
         assert!(rep.proposals.is_empty(), "{:?}", rep.proposals);
-        assert_eq!(rep.changes.iter().filter(|c| c.column.contains("height")).count(), 1);
+        assert_eq!(
+            rep.changes
+                .iter()
+                .filter(|c| c.column.contains("height"))
+                .count(),
+            1
+        );
         assert_eq!(height(&m, ids[0]), 4.0);
     }
 }
@@ -152,7 +182,10 @@ fn untouched_copy_is_noted_and_changes_nothing() {
         let name = if left { "same_left" } else { "same_right" };
         let q = copied(&m, name, left, |_, _, _| {});
         let rep = import_xlsx_with(&mut m, &q, opts(true)).unwrap();
-        assert!(rep.rejected.is_empty() && rep.proposals.is_empty(), "{rep:?}");
+        assert!(
+            rep.rejected.is_empty() && rep.proposals.is_empty(),
+            "{rep:?}"
+        );
         assert_eq!(noted(&rep), 1, "{:?}", rep.ignored);
         assert_eq!(height(&m, ids[0]), 3.0);
     }
@@ -177,7 +210,10 @@ fn different_copies_block_only_those_cells() {
         assert_eq!(preview.blocking(), 0, "{:?}", preview.rejected);
         let bad = differs(&preview)[0];
         assert_eq!(bad.row, 2);
-        assert!(bad.reason.contains("height [m]") && bad.reason.contains("Walls!"), "{bad:?}");
+        assert!(
+            bad.reason.contains("height [m]") && bad.reason.contains("Walls!"),
+            "{bad:?}"
+        );
         assert!(preview.proposals.is_empty(), "{:?}", preview.proposals);
         let rep = import_xlsx_with(&mut m, &q, opts(true)).unwrap();
         assert!(rep.applied, "{rep:?}");
@@ -235,7 +271,10 @@ fn different_id_copies_stop_the_import() {
     });
     let rep = import_xlsx_with(&mut m, &q, opts(true)).unwrap();
     assert!(rep.blocking() > 0 && !rep.applied, "{rep:?}");
-    assert!(rep.rejected.iter().any(|r| match_template(DUP_COL_ID.1, &r.reason).is_some()));
+    assert!(rep
+        .rejected
+        .iter()
+        .any(|r| match_template(DUP_COL_ID.1, &r.reason).is_some()));
     assert_eq!(height(&m, ids[0]), 3.0);
 }
 
@@ -259,7 +298,11 @@ fn styled_book_copy_under_a_caption_is_no_new_parameter() {
     assert!(rep.proposals.is_empty(), "{:?}", rep.proposals);
     assert_eq!(noted(&rep), 1, "{:?}", rep.ignored);
     assert_eq!(differs(&rep).len(), 1, "{:?}", rep.rejected);
-    assert!(differs(&rep)[0].reason.contains(&shown), "{:?}", rep.rejected);
+    assert!(
+        differs(&rep)[0].reason.contains(&shown),
+        "{:?}",
+        rep.rejected
+    );
     assert_eq!(height(&m, ids[0]), 3.0);
 }
 
@@ -293,7 +336,10 @@ fn parameter_copies_follow_the_same_rule_and_stay_one_parameter() {
     assert_eq!(differs(&rep).len(), 1, "{:?}", rep.rejected);
     let d = m.param_by_name("Fire").unwrap().unwrap();
     assert_eq!(m.param_value(d.id, "wall", ids[0]).unwrap(), None);
-    assert_eq!(m.param_value(d.id, "wall", ids[1]).unwrap(), Some(PVal::Text("EI90".into())));
+    assert_eq!(
+        m.param_value(d.id, "wall", ids[1]).unwrap(),
+        Some(PVal::Text("EI90".into()))
+    );
     assert_eq!(m.params().unwrap().len(), 1);
 }
 
@@ -319,16 +365,23 @@ fn new_column_typed_twice_is_one_proposal() {
 }
 
 fn get_h(m: &Model, id: i64) -> Result<f64, ddc_model::Error> {
-    Ok(m.sql().query_row("SELECT height FROM ceiling WHERE id=?1", [id], |r| r.get(0))?)
+    Ok(m.sql()
+        .query_row("SELECT height FROM ceiling WHERE id=?1", [id], |r| r.get(0))?)
 }
 
 fn set_h(m: &mut Model, id: i64, v: f64) -> Result<(), ddc_model::Error> {
-    let (level, slab_type): (i64, i64) = m.sql().query_row(
-        "SELECT level,stype FROM ceiling WHERE id=?1",
-        [id],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )?;
-    let s = CeilingSpec { level, slab_type, height: v, outer: RING.to_vec(), holes: vec![] };
+    let (level, slab_type): (i64, i64) =
+        m.sql()
+            .query_row("SELECT level,stype FROM ceiling WHERE id=?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })?;
+    let s = CeilingSpec {
+        level,
+        slab_type,
+        height: v,
+        outer: RING.to_vec(),
+        holes: vec![],
+    };
     m.update_ceiling(id, &s)
 }
 
@@ -353,11 +406,20 @@ fn ceiling_fams() -> Vec<FamilySheet> {
 fn ceilings() -> (Model, [i64; 2]) {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
-    let layer = LayerSpec { material: "plaster".into(), thickness: 0.02 };
+    let layer = LayerSpec {
+        material: "plaster".into(),
+        thickness: 0.02,
+    };
     let st = m.add_slab_type("ceiling", &[layer]).unwrap();
     let ids = [2.75, 2.6].map(|h| {
         let outer = RING.to_vec();
-        let s = CeilingSpec { level: lv, slab_type: st, height: h, outer, holes: vec![] };
+        let s = CeilingSpec {
+            level: lv,
+            slab_type: st,
+            height: h,
+            outer,
+            holes: vec![],
+        };
         m.add_ceiling(&s).unwrap()
     });
     (m, ids)
@@ -382,7 +444,11 @@ fn family_column_and_parameter_of_one_name_stay_apart() {
     let head = grid_head(&p, "Ceilings");
     let tagged = format!("Height (#{pid})");
     assert!(head.contains(&tagged), "{head:?}");
-    let shown = head.iter().find(|h| units::norm(h) == "height").unwrap().clone();
+    let shown = head
+        .iter()
+        .find(|h| units::norm(h) == "height")
+        .unwrap()
+        .clone();
     let t = tagged.clone();
     let q = edit(&p, "fam_par", move |s, g| {
         if s == "Ceilings" {
@@ -394,7 +460,10 @@ fn family_column_and_parameter_of_one_name_stay_apart() {
     let rep = import_xlsx_families(&mut m, &q, opts(true), &fams).unwrap();
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
     assert_eq!(get_h(&m, ids[0]).unwrap(), 3.1);
-    assert_eq!(m.param_value(pid, "ceiling", ids[0]).unwrap(), Some(PVal::Text("tall".into())));
+    assert_eq!(
+        m.param_value(pid, "ceiling", ids[0]).unwrap(),
+        Some(PVal::Text("tall".into()))
+    );
 }
 
 #[test]
@@ -404,7 +473,11 @@ fn family_sheet_copies_block_only_those_cells() {
     let p = tmp("fam_src");
     export_xlsx_families(&m, &p, Units::Metric, &fams).unwrap();
     let head = grid_head(&p, "Ceilings");
-    let shown = head.iter().find(|h| units::norm(h) == "height").unwrap().clone();
+    let shown = head
+        .iter()
+        .find(|h| units::norm(h) == "height")
+        .unwrap()
+        .clone();
     let q = edit(&p, "fam", move |s, g| {
         if s == "Ceilings" {
             let c = col(g, &shown);
@@ -425,7 +498,13 @@ fn family_sheet_copies_block_only_those_cells() {
 fn grid_head(p: &Path, sheet: &str) -> Vec<String> {
     let mut wb: Xlsx<_> = open_workbook(p).unwrap();
     let range = wb.worksheet_range(sheet).unwrap();
-    range.rows().next().unwrap().iter().map(|d| d.to_string()).collect()
+    range
+        .rows()
+        .next()
+        .unwrap()
+        .iter()
+        .map(|d| d.to_string())
+        .collect()
 }
 
 #[test]
@@ -437,7 +516,11 @@ fn reexport_names_a_copy_in_the_loss_report() {
     let out = tmp("loss_out");
     export_xlsx(&m, &out).unwrap();
     let lost = reexport_losses(&q, &out, &[], 0).unwrap();
-    assert!(lost.iter().any(|l| l.contains("height [m]") && l.contains(WALLS)), "{lost:?}");
+    assert!(
+        lost.iter()
+            .any(|l| l.contains("height [m]") && l.contains(WALLS)),
+        "{lost:?}"
+    );
 }
 
 #[test]
@@ -459,7 +542,11 @@ fn reexport_names_a_copied_user_column_too() {
     let out = tmp("loss_user_out");
     export_xlsx(&m, &out).unwrap();
     let lost = reexport_losses(&q, &out, &[], 0).unwrap();
-    assert!(lost.iter().any(|l| l.contains("'note'") && l.contains(WALLS)), "{lost:?}");
+    assert!(
+        lost.iter()
+            .any(|l| l.contains("'note'") && l.contains(WALLS)),
+        "{lost:?}"
+    );
 }
 
 #[test]
@@ -499,9 +586,15 @@ fn dup_col_reasons_have_en_and_ru_texts() {
         assert_eq!(tpl.matches("{}").count(), r.matches("{}").count(), "{key}");
     }
     // a non-ASCII column name passes through the template into the Russian text
-    let text = fill_template(DUP_COL_DIFFERS.1, &[HEIGHT_RU, HEIGHT_RU, "Walls!E2", "Walls!F2"]);
+    let text = fill_template(
+        DUP_COL_DIFFERS.1,
+        &[HEIGHT_RU, HEIGHT_RU, "Walls!E2", "Walls!F2"],
+    );
     let args = match_template(DUP_COL_DIFFERS.1, &text).unwrap();
     let shown = fill_template(&ru[DUP_COL_DIFFERS.0], &args);
-    assert!(shown.contains(HEIGHT_RU) && shown.contains("Walls!F2"), "{shown}");
+    assert!(
+        shown.contains(HEIGHT_RU) && shown.contains("Walls!F2"),
+        "{shown}"
+    );
     assert!(!shown.contains("{}"), "{shown}");
 }

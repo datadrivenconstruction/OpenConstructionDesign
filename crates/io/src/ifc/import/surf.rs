@@ -9,9 +9,9 @@
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-use crate::ifc::reader::{Entity, Value};
 use super::tess::{polyline, sub, Tri};
 use super::{add, cross, dot, mul, norm, Frame, Rd, Why, V3};
+use crate::ifc::reader::{Entity, Value};
 
 /// Triangle budget of one curved face; past it the rest is emitted unrefined.
 const FACE_TRIS: usize = 1 << 18;
@@ -85,7 +85,11 @@ impl Sweep {
     }
     fn at(&self, s: f64) -> V3 {
         let l = self.total();
-        let s = if self.closed { s.rem_euclid(l) } else { s.clamp(0.0, l) };
+        let s = if self.closed {
+            s.rem_euclid(l)
+        } else {
+            s.clamp(0.0, l)
+        };
         let i = self
             .cum
             .partition_point(|c| *c <= s)
@@ -295,13 +299,7 @@ impl Spline {
         let rows: Vec<[f64; 4]> = (ki - self.du..=ki)
             .map(|i| {
                 let row = &self.ctrl[i * self.nv..(i + 1) * self.nv];
-                de_boor4(
-                    self.dv,
-                    row[kj - self.dv..=kj].to_vec(),
-                    &self.kv,
-                    kj,
-                    v,
-                )
+                de_boor4(self.dv, row[kj - self.dv..=kj].to_vec(), &self.kv, kj, v)
             })
             .collect();
         let q = de_boor4(self.du, rows, &self.ku, ki, u);
@@ -386,11 +384,9 @@ fn fix_seam(vals: &mut [f64], lo: f64, hi: f64) {
 impl Surf {
     fn eval(&self, u: f64, v: f64) -> V3 {
         match self {
-            Surf::Sphere { fr, r } => fr.apply([
-                r * v.cos() * u.cos(),
-                r * v.cos() * u.sin(),
-                r * v.sin(),
-            ]),
+            Surf::Sphere { fr, r } => {
+                fr.apply([r * v.cos() * u.cos(), r * v.cos() * u.sin(), r * v.sin()])
+            }
             Surf::Torus { fr, big, r } => {
                 let k = big + r * v.cos();
                 fr.apply([k * u.cos(), k * u.sin(), r * v.sin()])
@@ -847,7 +843,10 @@ impl Rd<'_> {
         let (du, dv) = (deg(0)?, deg(1)?);
         let rows = Self::arg(e, 2).as_list().ok_or(BAD)?;
         let nu = rows.len();
-        let nv = rows.first().and_then(Value::as_list).map_or(0, <[Value]>::len);
+        let nv = rows
+            .first()
+            .and_then(Value::as_list)
+            .map_or(0, <[Value]>::len);
         if nu <= du || nv <= dv || nu * nv > 1 << 16 {
             return Err(BAD);
         }
@@ -942,7 +941,10 @@ mod tests {
             self.n
         }
         fn point(&mut self, p: [f64; 3]) -> u32 {
-            self.add(&format!("IFCCARTESIANPOINT(({:?},{:?},{:?}))", p[0], p[1], p[2]))
+            self.add(&format!(
+                "IFCCARTESIANPOINT(({:?},{:?},{:?}))",
+                p[0], p[1], p[2]
+            ))
         }
         /// Product whose body is one advanced face with `bound` on `surface`.
         fn face_product(&mut self, bound: u32, surface: u32) {
@@ -1082,7 +1084,10 @@ mod tests {
         let zmax = m.positions.iter().map(|q| q[2]).fold(f64::MIN, f64::max);
         // the patch centre lies at z = 1/4
         assert!(zmax > 0.2 && zmax <= 0.25 + 1e-9, "zmax {zmax}");
-        assert!(area(m) > 4.0, "a raised patch has more area than its square");
+        assert!(
+            area(m) > 4.0,
+            "a raised patch has more area than its square"
+        );
     }
 
     #[test]
@@ -1144,7 +1149,11 @@ mod tests {
         assert_eq!(flattened(&p), 0, "{:?}", p.report.approximated);
         let m = &p.meshes[0];
         let want = pi * pi / 8.0;
-        assert!((area(m) / want - 1.0).abs() < 0.03, "area {} vs {want}", area(m));
+        assert!(
+            (area(m) / want - 1.0).abs() < 0.03,
+            "area {} vs {want}",
+            area(m)
+        );
         for q in &m.positions {
             let d = ((q[0].hypot(q[1]) - 1.0).hypot(q[2]) - 0.25).abs();
             assert!(d < 0.003 && q[2] > -1e-9, "{q:?}");

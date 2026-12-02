@@ -13,7 +13,7 @@ use ddc_geom::csg2::prefers_mesh;
 use ddc_geom::csg_check::{checked_boolean_noted, BoolReason};
 use rusqlite::{params, Connection};
 
-use super::{elev, element_body, prepare, read, sync_hosts, world, write, Form, MassSpec, TOL};
+use super::{element_body, elev, prepare, read, sync_hosts, world, write, Form, MassSpec, TOL};
 use crate::ops::Inv;
 use crate::{ElementWarning, Error, Model};
 
@@ -87,7 +87,9 @@ fn result_spec(
     name: &str,
 ) -> Result<MassSpec, Error> {
     if a == b {
-        return Err(Error::Invalid("boolean: operands must be two different forms".into()));
+        return Err(Error::Invalid(
+            "boolean: operands must be two different forms".into(),
+        ));
     }
     let (sa, sb) = (read(db, a)?, read(db, b)?);
     if sa.void || sb.void {
@@ -145,7 +147,9 @@ fn follow_at(db: &Connection, id: i64, mut inv: Inv, depth: usize) -> Result<Inv
         return Ok(inv);
     }
     if depth > 64 {
-        return Err(Error::Invalid("boolean: chain of linked results too deep".into()));
+        return Err(Error::Invalid(
+            "boolean: chain of linked results too deep".into(),
+        ));
     }
     for l in deps {
         let old = read(db, l.result)?;
@@ -239,7 +243,9 @@ impl Model {
     /// The result stays a plain form with its tree; operands no longer drive it. One undo step.
     pub fn release_boolean(&mut self, result: i64) -> Result<(), Error> {
         if self.boolean_link(result)?.is_none() {
-            return Err(Error::Invalid(format!("form {result} is not a linked boolean")));
+            return Err(Error::Invalid(format!(
+                "form {result} is not a linked boolean"
+            )));
         }
         self.op("mass_bool_release", |db| {
             let inv = Inv::default().restore(db, "mass_bool", "result", result)?;
@@ -398,7 +404,9 @@ mod tests {
             assert!(m.boolean_link(r).unwrap().is_some());
         }
         let m = Model::open(ps).unwrap();
-        let n: i64 = m.db.query_row("SELECT count(*) FROM mass_bool", [], |r| r.get(0)).unwrap();
+        let n: i64 =
+            m.db.query_row("SELECT count(*) FROM mass_bool", [], |r| r.get(0))
+                .unwrap();
         assert_eq!(n, 1, "reopen is additive and keeps rows");
         drop(m);
         let _ = std::fs::remove_dir_all(&d);
@@ -431,7 +439,8 @@ mod tests {
         assert_eq!(m.boolean_dependents(b).unwrap(), vec![r]);
         // editing an operand recomputes the result in the same step
         let sb = m.mass(b).unwrap();
-        m.update_mass(b, &cube(lv, (1., 1., -1.), (3., 2., 4.))).unwrap();
+        m.update_mass(b, &cube(lv, (1., 1., -1.), (3., 2., 4.)))
+            .unwrap();
         assert!(near(vol(&m, r), 42.0), "{}", vol(&m, r));
         m.move_mass(b, (10.0, 0.0, 0.0)).unwrap();
         assert!(near(vol(&m, r), 48.0), "{}", vol(&m, r));
@@ -466,7 +475,9 @@ mod tests {
     #[test]
     fn empty_intersection_refused_model_unchanged() {
         let (mut m, lv, a, _) = setup();
-        let d = m.add_mass(&cube(lv, (10., 10., 0.), (11., 11., 1.))).unwrap();
+        let d = m
+            .add_mass(&cube(lv, (10., 10., 0.), (11., 11., 1.)))
+            .unwrap();
         let (before, n) = (m.masses().unwrap(), ops(&m));
         let e = m
             .apply_boolean(&req(BoolOp::Intersect, a, d))
@@ -501,7 +512,8 @@ mod tests {
         let (mut m, lv, a, b) = setup();
         let (sa, sb, before) = (m.mass(a).unwrap(), m.mass(b).unwrap(), m.masses().unwrap());
         let r = m.apply_boolean(&req(BoolOp::Subtract, a, b)).unwrap();
-        m.update_mass(a, &cube(lv, (0., 0., 0.), (5., 4., 3.))).unwrap();
+        m.update_mass(a, &cube(lv, (0., 0., 0.), (5., 4., 3.)))
+            .unwrap();
         assert!(near(vol(&m, r), 57.0), "{}", vol(&m, r));
         m.undo().unwrap();
         assert_eq!(m.mass(a).unwrap(), sa);
@@ -601,7 +613,8 @@ mod tests {
         assert!(near(vol(&m, r), 45.0));
         let n = ops(&m);
         // the post now sticks out of the block's side: only a 0.5 x 1 x 3 piece is cut
-        m.move_elements(&[crate::Target::Mass(b)], (2.5, 0.0)).unwrap();
+        m.move_elements(&[crate::Target::Mass(b)], (2.5, 0.0))
+            .unwrap();
         assert!(near(vol(&m, r), 46.5), "{}", vol(&m, r));
         assert!(near(vol(&m, a), 48.0) && near(vol(&m, b), 5.0));
         assert_eq!(ops(&m), n + 1, "operand and result move in one undo step");
@@ -629,7 +642,8 @@ mod tests {
         assert_eq!(ops(&m), n);
         // after release the result is an ordinary form again
         m.release_boolean(r).unwrap();
-        m.move_elements(&[crate::Target::Mass(r)], (1.0, 0.0)).unwrap();
+        m.move_elements(&[crate::Target::Mass(r)], (1.0, 0.0))
+            .unwrap();
     }
 
     #[test]
@@ -744,7 +758,11 @@ mod tests {
         let w = m.bool_warnings().unwrap();
         assert_eq!(w.len(), 1, "{w:?}");
         assert_eq!((w[0].table, w[0].id), ("mass", r));
-        assert!(w[0].message.contains("intersects itself"), "{}", w[0].message);
+        assert!(
+            w[0].message.contains("intersects itself"),
+            "{}",
+            w[0].message
+        );
         assert!(w.iter().all(|w| w.id != r0));
     }
 }

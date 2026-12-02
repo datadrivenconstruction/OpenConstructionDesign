@@ -68,7 +68,14 @@ fn material(g: &mut Gltf, cat: &str, tag: u32) -> usize {
             }
         );
         let (m, r, ior) = surface(glass);
-        return g.material_pbr(&name, [c(16), c(8), c(0), alpha], m, r, ior, json!({"category": cat}));
+        return g.material_pbr(
+            &name,
+            [c(16), c(8), c(0), alpha],
+            m,
+            r,
+            ior,
+            json!({"category": cat}),
+        );
     }
     let [r, gr, b] = category_color(cat);
     let name = if glass {
@@ -77,7 +84,14 @@ fn material(g: &mut Gltf, cat: &str, tag: u32) -> usize {
         cat.to_string()
     };
     let (m, ro, ior) = surface(glass);
-    g.material_pbr(&name, [r, gr, b, alpha], m, ro, ior, json!({"category": cat}))
+    g.material_pbr(
+        &name,
+        [r, gr, b, alpha],
+        m,
+        ro,
+        ior,
+        json!({"category": cat}),
+    )
 }
 
 /// Material text of every element and what it looks like, so a mesh takes its own row's
@@ -102,7 +116,10 @@ impl Mats {
         Mats { of, looks }
     }
 
-    fn row(&self, at: Option<(&'static str, i64)>) -> Option<(&str, &ddc_model::material_look::Resolved)> {
+    fn row(
+        &self,
+        at: Option<(&'static str, i64)>,
+    ) -> Option<(&str, &ddc_model::material_look::Resolved)> {
         let (t, id) = at?;
         let name = self.of.get(&(t.to_string(), id))?;
         Some((name.as_str(), self.looks.get(name)?))
@@ -111,7 +128,12 @@ impl Mats {
 
 /// Like [`material`], but a plain body whose element has a material row takes that row's values.
 /// Glass bodies and MEP system colours keep their own.
-fn material_of(g: &mut Gltf, cat: &str, tag: u32, row: Option<(&str, &ddc_model::material_look::Resolved)>) -> usize {
+fn material_of(
+    g: &mut Gltf,
+    cat: &str,
+    tag: u32,
+    row: Option<(&str, &ddc_model::material_look::Resolved)>,
+) -> usize {
     let t = base_tag(tag);
     let Some((name, r)) = row.filter(|_| !is_translucent(t) && t & TAG_RGB == 0) else {
         return material(g, cat, tag);
@@ -228,7 +250,15 @@ fn comp_extras(o: &mut Value, r: &ddc_model::CompRecord) {
     }
 }
 
-fn add(g: &mut Gltf, m: &Model, mats: &Mats, o: &Owner, tag: u32, pos: &[[f32; 3]], tris: &[[u32; 3]]) {
+fn add(
+    g: &mut Gltf,
+    m: &Model,
+    mats: &Mats,
+    o: &Owner,
+    tag: u32,
+    pos: &[[f32; 3]],
+    tris: &[[u32; 3]],
+) {
     let mat = material_of(g, o.cat, tag, mats.row(o.at));
     g.add_part(&o.node_name(), mat, pos, tris, o.extras(m));
 }
@@ -249,7 +279,9 @@ fn mesh_positions(m: &ddc_geom::mesh::Mesh) -> Vec<[f32; 3]> {
 /// scene lumps together as "other" are named by the element they draw.
 fn export_category(ed: &Editor, m: &SceneMesh) -> &'static str {
     match mesh_category(ed, m) {
-        "other" => ed.sel_of_element(m.element).map_or("other", |s| crate::selection::category(ed, s)),
+        "other" => ed
+            .sel_of_element(m.element)
+            .map_or("other", |s| crate::selection::category(ed, s)),
         c => c,
     }
 }
@@ -275,7 +307,11 @@ fn part_ref(t: Target) -> Option<(&'static str, i64)> {
 /// The scene's coarse key, except that bodies it cannot name (structural kinds, components)
 /// carry the category of the element they draw.
 fn part_category(ed: &Editor, t: Target, at: Option<(&'static str, i64)>) -> &'static str {
-    let named = || t.sel().map(|s| crate::selection::category(ed, s)).filter(|c| *c != "other");
+    let named = || {
+        t.sel()
+            .map(|s| crate::selection::category(ed, s))
+            .filter(|c| *c != "other")
+    };
     match t.cat {
         Cat::Ext(_) => named().or(at.map(|a| a.0)).unwrap_or("other"),
         c => match c.key() {
@@ -424,7 +460,15 @@ fn build_all(ed: &mut Editor, name: &str) -> Result<Export, String> {
             at: row.map(|r| ("toposolid", r.0)),
             level: None,
         };
-        add(&mut g, m, &mats, &o, b.tag, &lift(&b.positions, dz), &b.triangles);
+        add(
+            &mut g,
+            m,
+            &mats,
+            &o,
+            b.tag,
+            &lift(&b.positions, dz),
+            &b.triangles,
+        );
     }
 
     let info = m.mep_run_info().map_err(err)?;
@@ -586,7 +630,10 @@ mod tests {
             .unwrap()["extras"]["ddc"];
         assert_eq!(d["family"], "Table");
         assert_eq!(d["type"], ed.model.comp_types(fam).unwrap()[0].1);
-        assert_eq!((&d["ifc_class"], &d["ifc_predefined"]), (&json!("IfcFurniture"), &json!("TABLE")));
+        assert_eq!(
+            (&d["ifc_class"], &d["ifc_predefined"]),
+            (&json!("IfcFurniture"), &json!("TABLE"))
+        );
         assert_eq!(d["comp_category"], "furniture");
         let w = &d["params"]["Width"];
         assert!((w["value"].as_f64().unwrap() - 1.6).abs() < 1e-12);
@@ -619,7 +666,10 @@ mod tests {
         let first = &g.nodes[0].extras["ddc"];
         assert_eq!(first["category"], "wall");
         assert_eq!(first["table"], "wall");
-        assert!(g.materials.iter().any(|m| m.name == "wall" || m.name.starts_with("wall ")));
+        assert!(g
+            .materials
+            .iter()
+            .any(|m| m.name == "wall" || m.name.starts_with("wall ")));
         let bytes = ddc_io::gltf::write_glb(&g).unwrap();
         assert_eq!(&bytes[0..4], b"glTF");
     }
@@ -631,11 +681,26 @@ mod tests {
         ed.handle(Event::Press(v2(0.0, 0.0)));
         ed.handle(Event::Release(v2(4.0, 3.0)));
         ed.set_mode(Mode::Select);
-        let name = ed.model.element_materials().unwrap().into_iter().find(|e| e.0 == "wall").map(|e| e.2).unwrap();
-        let s = ddc_model::MaterialSurface { roughness: Some(0.2), metallic: Some(0.9), ..Default::default() };
+        let name = ed
+            .model
+            .element_materials()
+            .unwrap()
+            .into_iter()
+            .find(|e| e.0 == "wall")
+            .map(|e| e.2)
+            .unwrap();
+        let s = ddc_model::MaterialSurface {
+            roughness: Some(0.2),
+            metallic: Some(0.9),
+            ..Default::default()
+        };
         ed.model.set_material_surface(&name, &s).unwrap();
         let g = build(&mut ed, "t").unwrap().gltf;
-        let row = g.materials.iter().find(|m| m.extras["material"] == name.as_str()).expect("row material");
+        let row = g
+            .materials
+            .iter()
+            .find(|m| m.extras["material"] == name.as_str())
+            .expect("row material");
         assert_eq!((row.roughness, row.metallic), (0.2, 0.9));
         assert_eq!(row.color[3], 1.0);
     }
@@ -738,11 +803,15 @@ mod tests {
         use ddc_model::{Form, MassSpec, RampSpec, SepSpec, ShaftSpec, ZoneSpec};
         let e = |e: ddc_model::Error| e.to_string();
         let mut ed = Editor::new_in_memory().unwrap();
-        ed.replace_model(crate::help::sample::build(false).unwrap()).unwrap();
+        ed.replace_model(crate::help::sample::build(false).unwrap())
+            .unwrap();
         let levels = ed.model.level_list().unwrap();
         let (l1, l2) = (levels[0].0, levels[1].0);
         let first = |ed: &Editor, table: &str| -> i64 {
-            ed.model.sql().query_row(&format!("SELECT min(id) FROM {table}"), [], |r| r.get(0)).unwrap()
+            ed.model
+                .sql()
+                .query_row(&format!("SELECT min(id) FROM {table}"), [], |r| r.get(0))
+                .unwrap()
         };
         // providers are registered by the app at start-up
         crate::edit3d::struct3d::register();
@@ -750,7 +819,9 @@ mod tests {
         let room = first(&ed, "room");
         let wall = first(&ed, "wall");
         let m = &mut ed.model;
-        m.add_ramp(&RampSpec::new(l1, Some(l2), vec![(1.0, 1.0), (1.0, 9.0)])).map_err(e).unwrap();
+        m.add_ramp(&RampSpec::new(l1, Some(l2), vec![(1.0, 1.0), (1.0, 9.0)]))
+            .map_err(e)
+            .unwrap();
         m.add_shaft(&ShaftSpec {
             level: l1,
             top_level: l2,
@@ -765,7 +836,10 @@ mod tests {
             name: "m".into(),
             void: false,
             inplace: false,
-            form: Form::Cuboid { lo: (20.0, 0.0, 0.0), hi: (22.0, 2.0, 2.0) },
+            form: Form::Cuboid {
+                lo: (20.0, 0.0, 0.0),
+                hi: (22.0, 2.0, 2.0),
+            },
         })
         .map_err(e)
         .unwrap();
@@ -775,18 +849,41 @@ mod tests {
             at: (-4.0, -4.0),
             rotation: 0.0,
             round: false,
-            steps: vec![ddc_geom::footing::Step { w: 1.5, l: 1.5, h: 0.4 }],
+            steps: vec![ddc_geom::footing::Step {
+                w: 1.5,
+                l: 1.5,
+                h: 0.4,
+            }],
             top_offset: 0.0,
             material: "Concrete".into(),
         })
         .map_err(e)
         .unwrap();
-        m.add_room_sep(&SepSpec { level: l1, a: (0.5, 0.5), b: (3.0, 0.5) }).map_err(e).unwrap();
-        m.add_zone(&ZoneSpec { name: "z".into(), rooms: vec![room] }).map_err(e).unwrap();
-        m.add_ref_plane("rp", (0.0, -3.0), (5.0, -3.0)).map_err(e).unwrap();
+        m.add_room_sep(&SepSpec {
+            level: l1,
+            a: (0.5, 0.5),
+            b: (3.0, 0.5),
+        })
+        .map_err(e)
+        .unwrap();
+        m.add_zone(&ZoneSpec {
+            name: "z".into(),
+            rooms: vec![room],
+        })
+        .map_err(e)
+        .unwrap();
+        m.add_ref_plane("rp", (0.0, -3.0), (5.0, -3.0))
+            .map_err(e)
+            .unwrap();
         m.add_opening(
             wall,
-            &ddc_model::OpeningSpec { along: 3.0, width: 0.4, sill: 1.0, height: 0.4, kind: "void".into() },
+            &ddc_model::OpeningSpec {
+                along: 3.0,
+                width: 0.4,
+                sill: 1.0,
+                height: 0.4,
+                kind: "void".into(),
+            },
         )
         .map_err(e)
         .unwrap();
@@ -808,7 +905,9 @@ mod tests {
             .unwrap();
         let fam = ed.model.load_library_family("Table").unwrap();
         let ctype = ed.model.comp_types(fam).unwrap()[0].0;
-        ed.model.add_component(&CompSpec::at(l1, ctype, 6.0, 6.0)).unwrap();
+        ed.model
+            .add_component(&CompSpec::at(l1, ctype, 6.0, 6.0))
+            .unwrap();
         ed.level = l1;
         ed.reload().unwrap();
         crate::mep3d::demo(&mut ed).unwrap();
@@ -818,7 +917,10 @@ mod tests {
             .iter()
             .filter_map(|n| {
                 let d = &n.extras["ddc"];
-                Some(((d["table"].as_str()?.to_string(), d["id"].as_i64()?), d["category"].as_str()?.to_string()))
+                Some((
+                    (d["table"].as_str()?.to_string(), d["id"].as_i64()?),
+                    d["category"].as_str()?.to_string(),
+                ))
             })
             .collect();
         // category -> (table, kind): the element added above, found by its table
@@ -861,7 +963,11 @@ mod tests {
                 Some(k) => format!("SELECT min(id) FROM {table} WHERE kind='{k}'"),
                 None => format!("SELECT min(id) FROM {table}"),
             };
-            let id: Option<i64> = ed.model.sql().query_row(&q, [], |r| r.get(0)).unwrap_or(None);
+            let id: Option<i64> = ed
+                .model
+                .sql()
+                .query_row(&q, [], |r| r.get(0))
+                .unwrap_or(None);
             match id {
                 None => lost.push(format!("{c}: the test model has no {table} element")),
                 Some(id) => match nodes.get(&(table.to_string(), id)) {
@@ -874,6 +980,9 @@ mod tests {
                 },
             }
         }
-        assert!(lost.is_empty(), "categories that did not reach the glb: {lost:?}; nodes: {nodes:?}");
+        assert!(
+            lost.is_empty(),
+            "categories that did not reach the glb: {lost:?}; nodes: {nodes:?}"
+        );
     }
 }

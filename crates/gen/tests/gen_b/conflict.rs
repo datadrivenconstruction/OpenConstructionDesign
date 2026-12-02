@@ -11,8 +11,12 @@ use serde_json::{json, Value as J};
 const TYPES: [&str; 4] = ["office", "hotel", "clinic", "residential"];
 
 /// Goals no building can meet, made hard.
-const GOALS: [(&str, f64); 4] =
-    [("goal.circulation", 0.05), ("goal.efficiency", 0.98), ("goal.daylight", 0.5), ("goal.light_depth", 3.0)];
+const GOALS: [(&str, f64); 4] = [
+    ("goal.circulation", 0.05),
+    ("goal.efficiency", 0.98),
+    ("goal.daylight", 0.5),
+    ("goal.light_depth", 3.0),
+];
 
 fn cases() -> Vec<(String, J, Vec<String>)> {
     let mut out = vec![];
@@ -27,11 +31,22 @@ fn cases() -> Vec<(String, J, Vec<String>)> {
         let prev = json!({"typology": t, "floors": 2});
         let s = parse_spec(&prev).unwrap();
         let p = build_project(&s).unwrap();
-        let lock = Lock::take(Target::Rule("grid.span".into()), Keep::Geometry, &prev, &s, &p).unwrap();
+        let lock = Lock::take(
+            Target::Rule("grid.span".into()),
+            Keep::Geometry,
+            &prev,
+            &s,
+            &p,
+        )
+        .unwrap();
         let other = if s.grid == 6.0 { 8.4 } else { 6.0 };
         let b = json!({"typology": t, "floors": 2, "rules": {"grid.span": other, "room.door": 1.0},
                        "locks": [lock.to_json()]});
-        out.push((format!("{t} lock"), b, vec!["rule grid.span".into(), "lock on rule grid.span".into()]));
+        out.push((
+            format!("{t} lock"),
+            b,
+            vec!["rule grid.span".into(), "lock on rule grid.span".into()],
+        ));
     }
     out
 }
@@ -61,15 +76,31 @@ fn every_conflict_is_minimal_and_relaxable() {
         want.sort();
         assert_eq!(got, want, "{name}");
         let every = demands(b);
-        assert!(feasible(&restrict(b, &every, &c.set)).is_err(), "{name}: the set alone must fail");
+        assert!(
+            feasible(&restrict(b, &every, &c.set)).is_err(),
+            "{name}: the set alone must fail"
+        );
         for d in &c.set {
             let rest: Vec<Demand> = c.set.iter().filter(|x| *x != d).cloned().collect();
-            assert!(feasible(&restrict(b, &every, &rest)).is_ok(), "{name}: {} is not needed", d.label(b));
+            assert!(
+                feasible(&restrict(b, &every, &rest)).is_ok(),
+                "{name}: {} is not needed",
+                d.label(b)
+            );
         }
         for f in &c.fixes {
             let d = ddc_gen::project::rules::def(&f.rule).unwrap();
-            assert!(d.parse_value(&f.value).is_some(), "{name}: {} out of range", f.rule);
-            assert!(feasible(&with_fix(b, &f.rule, &f.value)).is_ok(), "{name}: {} = {} does not resolve", f.rule, f.value);
+            assert!(
+                d.parse_value(&f.value).is_some(),
+                "{name}: {} out of range",
+                f.rule
+            );
+            assert!(
+                feasible(&with_fix(b, &f.rule, &f.value)).is_ok(),
+                "{name}: {} = {} does not resolve",
+                f.rule,
+                f.value
+            );
         }
         if !c.fixes.is_empty() {
             relaxed += 1;
@@ -94,7 +125,9 @@ fn a_known_failure_finds_the_same_conflict() {
 
 #[test]
 fn a_feasible_brief_has_no_conflict() {
-    assert!(find(&json!({"typology": "office", "floors": 2, "rules": {"room.door": 1.0}})).is_none());
+    assert!(
+        find(&json!({"typology": "office", "floors": 2, "rules": {"room.door": 1.0}})).is_none()
+    );
 }
 
 #[test]
@@ -104,10 +137,21 @@ fn demands_cover_rules_fields_rows_and_locks() {
                    "locks": [{"rule": "grid.span", "seal": 6.0}]});
     let d = demands(&b);
     let labels: Vec<String> = d.iter().map(|x| x.label(&b)).collect();
-    for want in ["rule room.door", "rule grid.span", "rooms[0] bedroom", "rooms[1] kitchen", "field floors", "lock on rule grid.span"] {
+    for want in [
+        "rule room.door",
+        "rule grid.span",
+        "rooms[0] bedroom",
+        "rooms[1] kitchen",
+        "field floors",
+        "lock on rule grid.span",
+    ] {
         assert!(labels.iter().any(|l| l == want), "{want} in {labels:?}");
     }
-    let only_rooms: Vec<Demand> = d.iter().filter(|x| matches!(x, Demand::Row { .. })).cloned().collect();
+    let only_rooms: Vec<Demand> = d
+        .iter()
+        .filter(|x| matches!(x, Demand::Row { .. }))
+        .cloned()
+        .collect();
     let r = restrict(&b, &d, &only_rooms[1..]);
     assert_eq!(r["rooms"], json!([{"kind": "kitchen", "area": 10}]));
     assert!(r["grid"].is_null() && r["rules"].is_null() && r["floors"].is_null());

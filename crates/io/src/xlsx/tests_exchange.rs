@@ -87,8 +87,15 @@ fn bookkeeping(table: &str) -> bool {
 
 fn derived(table: &str) -> bool {
     table.ends_with("_qty")
-        || ["struct_issue", "shaft_cut", "solid_cut", "solid_base", "dim_geo", "join_cache"]
-            .contains(&table)
+        || [
+            "struct_issue",
+            "shaft_cut",
+            "solid_cut",
+            "solid_base",
+            "dim_geo",
+            "join_cache",
+        ]
+        .contains(&table)
 }
 
 /// Derived tables are recomputed after an undo, so their row ids carry no meaning: compare
@@ -132,7 +139,10 @@ fn dump(m: &Model) -> Dump {
         }
         let (mut st, has_rowid) = match db.prepare(&format!("SELECT rowid, * FROM \"{t}\"")) {
             Ok(s) => (s, true),
-            Err(_) => (db.prepare(&format!("SELECT 0, * FROM \"{t}\"")).unwrap(), false),
+            Err(_) => (
+                db.prepare(&format!("SELECT 0, * FROM \"{t}\"")).unwrap(),
+                false,
+            ),
         };
         let names: Vec<String> = st.column_names().map(|s| s.to_string()).collect();
         let mut rows = st.query([]).unwrap();
@@ -557,7 +567,11 @@ fn edit_cases<'a>(cases: &'a [&'a Case]) -> impl Fn(&str, &mut Grid) + 'a {
     move |sheet, g| {
         // export writes Info decimal=point (fb92e87a), where '3,5' is not a number (41b8b085):
         // a decimal-comma value is typed in a comma book
-        if sheet == INFO && cases.iter().any(|c| matches!(c.value, V::S(t) if t.contains(','))) {
+        if sheet == INFO
+            && cases
+                .iter()
+                .any(|c| matches!(c.value, V::S(t) if t.contains(',')))
+        {
             for r in g.iter_mut() {
                 if r.len() > 1 && r[0].to_string() == "decimal" {
                     r[1] = Data::String("comma".into());
@@ -579,7 +593,11 @@ fn run_cases(label: &str, cases: &[&Case]) {
     let src = export(&m, label);
     let dst = tmp(label);
     rewrite(&src, &dst, &[], edit_cases(cases));
-    let ctx = cases.iter().map(|c| describe(c)).collect::<Vec<_>>().join("; ");
+    let ctx = cases
+        .iter()
+        .map(|c| describe(c))
+        .collect::<Vec<_>>()
+        .join("; ");
 
     let pre = import_xlsx_with(&mut m, &dst, preview())
         .unwrap_or_else(|e| panic!("{ctx}: preview failed: {e}"));
@@ -602,18 +620,31 @@ fn run_cases(label: &str, cases: &[&Case]) {
             c.sheet
         );
     }
-    assert_eq!(norm(dump(&m)), norm(before.clone()), "{ctx}: the preview changed the model");
+    assert_eq!(
+        norm(dump(&m)),
+        norm(before.clone()),
+        "{ctx}: the preview changed the model"
+    );
     assert_eq!(ops(&m), op0, "{ctx}: the preview logged an operation");
 
     let rep = import_xlsx_with(&mut m, &dst, apply())
         .unwrap_or_else(|e| panic!("{ctx}: apply failed: {e}"));
-    assert!(rep.applied, "{ctx}: not applied, rejected {:?}", rep.rejected);
+    assert!(
+        rep.applied,
+        "{ctx}: not applied, rejected {:?}",
+        rep.rejected
+    );
     for c in cases {
         let ok: i64 = m
             .sql()
             .query_row(c.verify, [], |r| r.get(0))
             .unwrap_or_else(|e| panic!("{}: verify query failed: {e}", describe(c)));
-        assert_eq!(ok, 1, "{}: the model does not hold the new value", describe(c));
+        assert_eq!(
+            ok,
+            1,
+            "{}: the model does not hold the new value",
+            describe(c)
+        );
     }
 
     let d = diff(&before, &dump(&m));
@@ -636,11 +667,11 @@ fn run_cases(label: &str, cases: &[&Case]) {
     let per_table = |t: &str| cases.iter().filter(|c| c.table == t).count();
     for x in &d {
         // recomputed tables follow any edit; their content is still compared after undo
-        let allowed = cases.iter().any(|c| c.table == x.table && x.cols == [c.column])
+        let allowed = cases
+            .iter()
+            .any(|c| c.table == x.table && x.cols == [c.column])
             || derived(&x.table)
-            || cases
-                .iter()
-                .any(|c| c.derived.contains(&x.table.as_str()));
+            || cases.iter().any(|c| c.derived.contains(&x.table.as_str()));
         assert!(
             allowed,
             "{ctx}: nothing else may change, but found {} #{} {} {:?}\nall changes:\n{}",
@@ -666,7 +697,11 @@ fn run_cases(label: &str, cases: &[&Case]) {
 
     assert_eq!(ops(&m), op0 + 1, "{ctx}: the import must be one operation");
     m.undo().unwrap();
-    assert_eq!(norm(dump(&m)), norm(before.clone()), "{ctx}: one undo did not restore the model");
+    assert_eq!(
+        norm(dump(&m)),
+        norm(before.clone()),
+        "{ctx}: one undo did not restore the model"
+    );
     assert_eq!(ops(&m), op0, "{ctx}: undo left an operation behind");
 }
 
@@ -692,7 +727,11 @@ fn formula_with_cached_value_is_listed_not_applied() {
     rewrite(&src, &dst, &[], edit_cases(&[&c]));
     let rep = import_xlsx_with(&mut m, &dst, apply()).unwrap();
     assert!(rep.changes.is_empty(), "{:?}", rep.changes);
-    let left = rep.ignored.iter().filter(|i| i.reason == super::msg::FORMULA_LEFT.1).count();
+    let left = rep
+        .ignored
+        .iter()
+        .filter(|i| i.reason == super::msg::FORMULA_LEFT.1)
+        .count();
     assert_eq!(left, 1, "{:?}", rep.ignored);
     assert_eq!(norm(dump(&m)), norm(before));
 }
@@ -850,8 +889,18 @@ fn bad_workbooks_are_rejected_with_the_cell_and_change_nothing() {
             let rep = import_xlsx_with(&mut m, &dst, o)
                 .unwrap_or_else(|e| panic!("{} ({mode}): import failed: {e}", b.label));
             // a bad cell or row skips alone (36c71265): nothing else to apply, nothing blocks
-            assert_eq!(rep.blocking(), 0, "{} ({mode}): a bad cell blocked the book", b.label);
-            assert_eq!(rep.applied, mode == "apply", "{} ({mode}): applied flag", b.label);
+            assert_eq!(
+                rep.blocking(),
+                0,
+                "{} ({mode}): a bad cell blocked the book",
+                b.label
+            );
+            assert_eq!(
+                rep.applied,
+                mode == "apply",
+                "{} ({mode}): applied flag",
+                b.label
+            );
             // read-only, stale and duplicate-id rows are ignored with a reason, not rejected
             // (22b83543): either list names the cell
             let named = |sheet: &str, column: &str, reason: &str| {
@@ -865,15 +914,28 @@ fn bad_workbooks_are_rejected_with_the_cell_and_change_nothing() {
                 .ignored
                 .iter()
                 .find(|r| named(r.sheet.as_str(), r.column.as_str(), r.reason.as_str()));
-            let row = rejected.map(|r| r.row).or(ignored.map(|r| r.row)).unwrap_or_else(|| {
-                panic!(
-                    "{} ({mode}): expected a rejection on {}/{} containing '{}', got {:?} {:?}",
-                    b.label, b.sheet, b.column, b.reason, rep.rejected, rep.ignored
-                )
-            });
+            let row = rejected
+                .map(|r| r.row)
+                .or(ignored.map(|r| r.row))
+                .unwrap_or_else(|| {
+                    panic!(
+                        "{} ({mode}): expected a rejection on {}/{} containing '{}', got {:?} {:?}",
+                        b.label, b.sheet, b.column, b.reason, rep.rejected, rep.ignored
+                    )
+                });
             assert!(row > 0, "{} ({mode}): the rejection names no row", b.label);
-            assert_eq!(norm(dump(&m)), norm(before.clone()), "{} ({mode}): the model changed", b.label);
-            assert_eq!(ops(&m), op0, "{} ({mode}): an operation was logged", b.label);
+            assert_eq!(
+                norm(dump(&m)),
+                norm(before.clone()),
+                "{} ({mode}): the model changed",
+                b.label
+            );
+            assert_eq!(
+                ops(&m),
+                op0,
+                "{} ({mode}): an operation was logged",
+                b.label
+            );
         }
     }
 }
@@ -898,12 +960,23 @@ fn one_bad_cell_is_skipped_alone_and_valid_edits_apply() {
     assert!(rep.applied && rep.blocking() == 0, "{:?}", rep.rejected);
     assert_eq!(rep.rejected.len(), 1, "{:?}", rep.rejected);
     let r = &rep.rejected[0];
-    assert_eq!((r.sheet.as_str(), r.row, r.column.as_str()), (WALLS, 3, "height [m]"));
-    assert_ne!(norm(dump(&m)), norm(before.clone()), "the valid edits were not applied");
+    assert_eq!(
+        (r.sheet.as_str(), r.row, r.column.as_str()),
+        (WALLS, 3, "height [m]")
+    );
+    assert_ne!(
+        norm(dump(&m)),
+        norm(before.clone()),
+        "the valid edits were not applied"
+    );
     let q = |sql: &str| -> i64 { m.sql().query_row(sql, [], |r| r.get(0)).unwrap() };
     assert_eq!(q("SELECT count(*) FROM room WHERE name='Office'"), 1);
     assert_eq!(q("SELECT count(*) FROM wall WHERE abs(height-3.5)<1e-9"), 1);
-    assert_eq!(q("SELECT count(*) FROM wall WHERE abs(height-3.0)<1e-9"), 3, "the bad cell kept its value");
+    assert_eq!(
+        q("SELECT count(*) FROM wall WHERE abs(height-3.0)<1e-9"),
+        3,
+        "the bad cell kept its value"
+    );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -942,7 +1015,11 @@ fn reordered_columns_import_by_header() {
         }
     });
     let rep = import_xlsx_with(&mut m, &dst, apply()).unwrap();
-    assert!(rep.applied, "reversed columns with one edit: {:?}", rep.rejected);
+    assert!(
+        rep.applied,
+        "reversed columns with one edit: {:?}",
+        rep.rejected
+    );
     let d = diff(&before, &dump(&m));
     assert!(
         d.iter()
@@ -951,13 +1028,18 @@ fn reordered_columns_import_by_header() {
         show(&d)
     );
     assert!(
-        d.iter()
-            .all(|x| (x.table == "wall" && x.rowid == 2) || WALL_DERIVED.contains(&x.table.as_str())),
+        d.iter().all(
+            |x| (x.table == "wall" && x.rowid == 2) || WALL_DERIVED.contains(&x.table.as_str())
+        ),
         "something else changed:\n{}",
         show(&d)
     );
     m.undo().unwrap();
-    assert_eq!(norm(dump(&m)), norm(before.clone()), "one undo did not restore the model");
+    assert_eq!(
+        norm(dump(&m)),
+        norm(before.clone()),
+        "one undo did not restore the model"
+    );
 }
 
 #[test]
@@ -1015,11 +1097,22 @@ fn an_extra_user_column_is_offered_as_a_parameter_never_applied_silently() {
     });
     let rep = import_xlsx_with(&mut m, &dst, apply()).unwrap();
     assert!(rep.applied && rep.rejected.is_empty(), "{:?}", rep.rejected);
-    assert!(rep.changes.is_empty(), "the extra column became a change: {:?}", rep.changes);
+    assert!(
+        rep.changes.is_empty(),
+        "the extra column became a change: {:?}",
+        rep.changes
+    );
     assert_eq!(rep.proposals.len(), 1, "{:?}", rep.proposals);
     assert_eq!(rep.proposals[0].header, "Note");
-    assert!(!rep.proposals[0].accept, "an unknown column was accepted by default");
-    assert_eq!(norm(dump(&m)), norm(before.clone()), "an unaccepted column changed the model");
+    assert!(
+        !rep.proposals[0].accept,
+        "an unknown column was accepted by default"
+    );
+    assert_eq!(
+        norm(dump(&m)),
+        norm(before.clone()),
+        "an unaccepted column changed the model"
+    );
 
     // accepted: the parameter and its values arrive in one step, one undo removes them
     let op0 = ops(&m);
@@ -1032,7 +1125,11 @@ fn an_extra_user_column_is_offered_as_a_parameter_never_applied_silently() {
     assert_eq!(ops(&m), op0 + 1, "the new parameter must be one operation");
     assert_ne!(dump(&m), before, "the accepted column left no trace");
     m.undo().unwrap();
-    assert_eq!(norm(dump(&m)), norm(before.clone()), "one undo did not remove the parameter");
+    assert_eq!(
+        norm(dump(&m)),
+        norm(before.clone()),
+        "one undo did not remove the parameter"
+    );
 }
 
 #[test]
@@ -1094,14 +1191,22 @@ fn a_removed_row_deletes_only_when_asked_and_one_undo_restores() {
     };
     let pre = import_xlsx_with(&mut m, &dst, ImportOptions { apply: false, ..o }).unwrap();
     assert_eq!(pre.counts().deleted, 1, "preview: {:?}", pre.changes);
-    assert_eq!(norm(dump(&m)), norm(before.clone()), "the preview deleted a wall");
+    assert_eq!(
+        norm(dump(&m)),
+        norm(before.clone()),
+        "the preview deleted a wall"
+    );
     let rep = import_xlsx_with(&mut m, &dst, o).unwrap();
     assert!(rep.applied, "{:?}", rep.rejected);
     assert_eq!(count(&m, "wall"), 3, "wall 4 should be gone");
     assert_eq!(count(&m, "wall WHERE id=4"), 0);
     assert_eq!(ops(&m), op0 + 1);
     m.undo().unwrap();
-    assert_eq!(norm(dump(&m)), norm(before.clone()), "one undo did not bring the wall back");
+    assert_eq!(
+        norm(dump(&m)),
+        norm(before.clone()),
+        "one undo did not bring the wall back"
+    );
 }
 
 #[test]
@@ -1118,8 +1223,16 @@ fn the_delete_column_deletes_the_row_and_one_undo_restores() {
     });
     let rep = import_xlsx_with(&mut m, &dst, apply()).unwrap();
     assert!(rep.applied, "{:?}", rep.rejected);
-    assert_eq!(count(&m, "wall WHERE id=4"), 0, "the flagged wall is still there");
-    assert_eq!(count(&m, "wall"), 3, "more than the flagged wall was deleted");
+    assert_eq!(
+        count(&m, "wall WHERE id=4"),
+        0,
+        "the flagged wall is still there"
+    );
+    assert_eq!(
+        count(&m, "wall"),
+        3,
+        "more than the flagged wall was deleted"
+    );
     m.undo().unwrap();
     assert_eq!(norm(dump(&m)), norm(before.clone()));
 }
@@ -1145,7 +1258,11 @@ fn deleting_a_wall_with_a_door_takes_the_door_and_undo_brings_both_back() {
         "the door outlived its wall"
     );
     m.undo().unwrap();
-    assert_eq!(norm(dump(&m)), norm(before.clone()), "one undo did not restore the wall and its door");
+    assert_eq!(
+        norm(dump(&m)),
+        norm(before.clone()),
+        "one undo did not restore the wall and its door"
+    );
 }
 
 #[test]
@@ -1168,7 +1285,9 @@ fn xlsx_nan_cell_is_refused_with_address() {
         let rep = import_xlsx_with(&mut m, &dst, apply()).unwrap();
         // bad cells skip alone (tests_sync): the cell is left out, it never reaches the model
         assert!(
-            !rep.changes.iter().any(|c| c.sheet == WALLS && c.column.contains("height")),
+            !rep.changes
+                .iter()
+                .any(|c| c.sheet == WALLS && c.column.contains("height")),
             "{label}: a non-finite cell was applied"
         );
         let hit = rep
@@ -1176,7 +1295,10 @@ fn xlsx_nan_cell_is_refused_with_address() {
             .iter()
             .find(|r| r.sheet == WALLS && r.column.contains("height"))
             .unwrap_or_else(|| panic!("{label}: no rejection on the cell: {:?}", rep.rejected));
-        assert!(hit.row > 0 && hit.col > 0, "{label}: no cell named: {hit:?}");
+        assert!(
+            hit.row > 0 && hit.col > 0,
+            "{label}: no cell named: {hit:?}"
+        );
         let a = hit.address();
         assert!(a.contains(&hit.row.to_string()), "{label}: address {a}");
         assert_eq!(dump(&m), before, "{label}: the model changed");

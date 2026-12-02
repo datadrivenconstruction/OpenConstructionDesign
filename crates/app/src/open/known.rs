@@ -200,7 +200,10 @@ mod tests {
             classify(&old, "c:/m/house.rvt", f, Stat { size: 5, mtime: 6 }),
             Some(Fit::Same)
         );
-        assert_eq!(classify(&r, "x", Path::new("D:/o.rvt"), Stat { size: 1, mtime: 1 }), None);
+        assert_eq!(
+            classify(&r, "x", Path::new("D:/o.rvt"), Stat { size: 1, mtime: 1 }),
+            None
+        );
     }
 
     #[test]

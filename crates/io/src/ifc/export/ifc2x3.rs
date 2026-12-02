@@ -430,7 +430,10 @@ fn wrap_styles(e: &mut Emit, a: &mut [Value]) {
 /// Brep when every item is a closed tessellated set, SurfaceModel when one is open.
 fn representation_type(f: &StepFile, closed: &HashMap<u32, bool>, a: &mut [Value]) {
     let items = a.get(3).map(Value::refs).unwrap_or_default();
-    if items.iter().any(|i| f.type_of(*i) == Some("IFCSWEPTDISKSOLID")) {
+    if items
+        .iter()
+        .any(|i| f.type_of(*i) == Some("IFCSWEPTDISKSOLID"))
+    {
         a[2] = Value::Str("SweptSolid".into());
         return;
     }
@@ -491,7 +494,14 @@ fn member_axis(f: &StepFile, e: &mut Emit, oh: u32, id: u32, a: &mut Vec<Value>)
         .map(|(n, x)| (n, format!("IFCREAL({})", real(x))))
         .collect();
     let key = format!("pset:DDC_StructuralMember:{guid}");
-    add_pset(e, &format!("#{oh}"), &key, "DDC_StructuralMember", &props, id);
+    add_pset(
+        e,
+        &format!("#{oh}"),
+        &key,
+        "DDC_StructuralMember",
+        &props,
+        id,
+    );
 }
 
 const PLACEMENT_NOTE: &str =
@@ -521,9 +531,15 @@ fn model_placement(f: &StepFile, e: &mut Emit, oh: u32, id: u32, a: &mut Vec<Val
     let at = f.args(frame);
     let mut props: Vec<(&str, String)> = vec![];
     for (names, v) in [
-        (["LocationX", "LocationY", "LocationZ"], coords(f, at.first())),
+        (
+            ["LocationX", "LocationY", "LocationZ"],
+            coords(f, at.first()),
+        ),
         (["AxisX", "AxisY", "AxisZ"], coords(f, at.get(1))),
-        (["RefDirectionX", "RefDirectionY", "RefDirectionZ"], coords(f, at.get(2))),
+        (
+            ["RefDirectionX", "RefDirectionY", "RefDirectionZ"],
+            coords(f, at.get(2)),
+        ),
     ] {
         for (n, x) in names.into_iter().zip(v) {
             props.push((n, format!("IFCREAL({})", real(x))));
@@ -608,7 +624,8 @@ fn advanced(f: &StepFile, facts: &mut Facts) {
             let list = refs_of(f.args(id).get(2));
             if list.iter().any(|r| reps.contains(r)) {
                 facts.fallback.extend(
-                    list.into_iter().filter(|r| str_at(f, *r, 1) == Some("Body-FallBack")),
+                    list.into_iter()
+                        .filter(|r| str_at(f, *r, 1) == Some("Body-FallBack")),
                 );
             }
         }
@@ -625,7 +642,10 @@ fn advanced(f: &StepFile, facts: &mut Facts) {
 
 /// IFC2X3 requires the parameter range of a swept disk; IFC4 leaves it out for the whole curve.
 fn sweep_range(facts: &Facts, a: &mut [Value]) {
-    let end = a.first().and_then(Value::as_ref).and_then(|c| facts.ends.get(&c));
+    let end = a
+        .first()
+        .and_then(Value::as_ref)
+        .and_then(|c| facts.ends.get(&c));
     if let (Some(end), true) = (end, a.len() == 5) {
         a[3] = Value::Real(0.0);
         a[4] = Value::Real(*end);
@@ -681,8 +701,10 @@ fn convert(
         }
         "IFCBSPLINECURVEWITHKNOTS" | "IFCRATIONALBSPLINECURVEWITHKNOTS" => {
             if let Some(pts) = spline_points(f, &a) {
-                let ids: Vec<String> =
-                    pts.iter().map(|p| format!("#{}", point(e, &[p.0, p.1]))).collect();
+                let ids: Vec<String> = pts
+                    .iter()
+                    .map(|p| format!("#{}", point(e, &[p.0, p.1])))
+                    .collect();
                 return format!("#{id}=IFCPOLYLINE(({}));", ids.join(","));
             }
         }
@@ -727,7 +749,14 @@ fn convert(
         // IFC2X3: OperationType of the older enumeration, then the two capacities
         "IFCTRANSPORTELEMENT" => {
             let op = match a.get(8) {
-                Some(Value::Enum(p)) if matches!(p.as_str(), "ELEVATOR" | "ESCALATOR" | "MOVINGWALKWAY" | "USERDEFINED") => p.clone(),
+                Some(Value::Enum(p))
+                    if matches!(
+                        p.as_str(),
+                        "ELEVATOR" | "ESCALATOR" | "MOVINGWALKWAY" | "USERDEFINED"
+                    ) =>
+                {
+                    p.clone()
+                }
                 _ => "NOTDEFINED".into(),
             };
             a.truncate(8);
@@ -737,7 +766,10 @@ fn convert(
         // IFC4 types IFC2X3 lacks
         "IFCCOVERING" | "IFCFOOTING" => {
             if let Some(Value::Enum(p)) = a.get_mut(8) {
-                if matches!(p.as_str(), "MOLDING" | "SKIRTINGBOARD" | "CAISSON_FOUNDATION") {
+                if matches!(
+                    p.as_str(),
+                    "MOLDING" | "SKIRTINGBOARD" | "CAISSON_FOUNDATION"
+                ) {
                     *p = "NOTDEFINED".into();
                 }
             }

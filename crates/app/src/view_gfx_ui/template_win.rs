@@ -177,7 +177,14 @@ fn all_views(ed: &Editor) -> Vec<ViewKey> {
 fn field_set(ui: &mut egui::Ui, th: &Theme, ru: bool, set: &mut HashSet<TemplateField>) {
     for f in TemplateField::ALL {
         let mut on = set.contains(&f);
-        if widgets::checkbox(ui, th, &mut on, &t(ru, &format!("view_gfx.field.{}", f.key()))).changed() {
+        if widgets::checkbox(
+            ui,
+            th,
+            &mut on,
+            &t(ru, &format!("view_gfx.field.{}", f.key())),
+        )
+        .changed()
+        {
             if on {
                 set.insert(f);
             } else {
@@ -228,7 +235,11 @@ fn create_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win, active: ViewKey, 
     let th = ddc_ui::theme::of(ui.ctx());
     kit::section_title(
         ui,
-        crate::tr_lang(ru, "view_gfx.tpl.create_from", &[("view", label_of(st, active))]),
+        crate::tr_lang(
+            ru,
+            "view_gfx.tpl.create_from",
+            &[("view", label_of(st, active))],
+        ),
     );
     ui.horizontal(|ui| {
         let hint = t(ru, "view_gfx.tpl.new_name");
@@ -270,7 +281,10 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win, active: ViewKey,
             .id_salt("f5.tpl.name_field")
             .width(w)
             .error(why_name.is_some())
-            .labelled_by(egui::Id::new("f5.tpl.name_label"), &t(ru, "view_gfx.tpl.name"))
+            .labelled_by(
+                egui::Id::new("f5.tpl.name_label"),
+                &t(ru, "view_gfx.tpl.name"),
+            )
             .show(ui, &th);
     });
     if let Some(w) = &why_name {
@@ -319,8 +333,11 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win, active: ViewKey,
                         }
                     }
                     if let Some(n) = chip {
-                        widgets::badge(ui, &th, n, Tone::Accent)
-                            .on_hover_text(crate::tr_lang(ru, "view_gfx.tpl.linked_to", &[("name", n)]));
+                        widgets::badge(ui, &th, n, Tone::Accent).on_hover_text(crate::tr_lang(
+                            ru,
+                            "view_gfx.tpl.linked_to",
+                            &[("name", n)],
+                        ));
                     }
                 });
             }
@@ -331,7 +348,9 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win, active: ViewKey,
         .copied()
         .filter(|v| st.checked.contains(v))
         .collect();
-    let why = marked.is_empty().then(|| t(ru, "view_template.pick_blocked"));
+    let why = marked
+        .is_empty()
+        .then(|| t(ru, "view_template.pick_blocked"));
     ui.horizontal(|ui| {
         if quiet_action(ui, &t(ru, "view_gfx.tpl.apply"), why.as_deref()) {
             let vs = marked.clone();
@@ -385,7 +404,9 @@ fn confirm_modal(ctx: &egui::Context, name: &str, n: usize, ru: bool) -> Option<
         if n > 0 {
             ui.label(t(ru, "view_template.delete.keeps"));
         }
-        ui.label(egui::RichText::new(t(ru, "view_template.delete.undo")).color(th.sem().text_secondary));
+        ui.label(
+            egui::RichText::new(t(ru, "view_template.delete.undo")).color(th.sem().text_secondary),
+        );
         kit::dialog_footer(ui, |ui| {
             if kit::danger_button(ui, t(ru, "view_template.delete.confirm"), true).clicked() {
                 ev = Some(Ask::Confirm);
@@ -426,7 +447,11 @@ fn template_row(
     resp.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, name)
     });
-    let state = if selected { RowState::Selected } else { RowState::Normal };
+    let state = if selected {
+        RowState::Selected
+    } else {
+        RowState::Normal
+    };
     let (fill, ink, muted) = widgets::table::row_colors(th.sem(), state, resp.hovered());
     ui.painter().rect_filled(rect, radius::SM, fill);
     if resp.has_focus() {
@@ -448,7 +473,14 @@ fn template_row(
         egui::pos2(rect.right() - space::SM, rect.bottom()),
     );
     let count = views_text(ru, n);
-    widgets::text::paint_in(ui, line2, &count, th.font(Role::Caption), muted, egui::Align::Min);
+    widgets::text::paint_in(
+        ui,
+        line2,
+        &count,
+        th.font(Role::Caption),
+        muted,
+        egui::Align::Min,
+    );
     if cut {
         resp.on_hover_text(name)
     } else {
@@ -463,38 +495,42 @@ pub(super) fn window(ctx: &egui::Context, ed: &mut Editor, active: ViewKey, ru: 
             reload(&mut st, ed, ru);
         }
         let mut open = true;
-        crate::ui_kit::Dialog::new("f5.templates", t(ru, "view_gfx.tpl.title"), crate::ui_kit::DialogSize::Wide)
-            .id(egui::Id::new("f5.templates.win"))
-            .open(&mut open)
-            .show(ctx, |ui| {
-                create_ui(ui, ed, &mut st, active, ru);
-                ui.separator();
-                ui.horizontal_top(|ui| {
-                    let w = ui.available_width() * 0.34;
-                    ui.vertical(|ui| {
-                        ui.set_width(w);
-                        ui.strong(t(ru, "view_gfx.tpl.list"));
-                        if let Some(k) = crate::empty_kind::templates(st.list.len()) {
-                            if crate::ui_kit::empty_state_lang(ui, ru, k.what(), k.has_action()) {
-                                ui.memory_mut(|m| m.request_focus(egui::Id::new(NAME_FIELD)));
-                            }
+        crate::ui_kit::Dialog::new(
+            "f5.templates",
+            t(ru, "view_gfx.tpl.title"),
+            crate::ui_kit::DialogSize::Wide,
+        )
+        .id(egui::Id::new("f5.templates.win"))
+        .open(&mut open)
+        .show(ctx, |ui| {
+            create_ui(ui, ed, &mut st, active, ru);
+            ui.separator();
+            ui.horizontal_top(|ui| {
+                let w = ui.available_width() * 0.34;
+                ui.vertical(|ui| {
+                    ui.set_width(w);
+                    ui.strong(t(ru, "view_gfx.tpl.list"));
+                    if let Some(k) = crate::empty_kind::templates(st.list.len()) {
+                        if crate::ui_kit::empty_state_lang(ui, ru, k.what(), k.has_action()) {
+                            ui.memory_mut(|m| m.request_focus(egui::Id::new(NAME_FIELD)));
                         }
-                        let th = ddc_ui::theme::of(ui.ctx());
-                        let mut pick = None;
-                        for x in &st.list {
-                            let n = linked_count(&st.labels, x.id);
-                            if template_row(ui, &th, ru, st.sel == Some(x.id), &x.name, n).clicked() {
-                                pick = Some(x.id);
-                            }
+                    }
+                    let th = ddc_ui::theme::of(ui.ctx());
+                    let mut pick = None;
+                    for x in &st.list {
+                        let n = linked_count(&st.labels, x.id);
+                        if template_row(ui, &th, ru, st.sel == Some(x.id), &x.name, n).clicked() {
+                            pick = Some(x.id);
                         }
-                        if pick.is_some() {
-                            select(&mut st, pick);
-                        }
-                    });
-                    ui.separator();
-                    ui.vertical(|ui| details_ui(ui, ed, &mut st, active, ru));
+                    }
+                    if pick.is_some() {
+                        select(&mut st, pick);
+                    }
                 });
+                ui.separator();
+                ui.vertical(|ui| details_ui(ui, ed, &mut st, active, ru));
             });
+        });
         let mut ev = st.ask.take();
         if ev.is_none() {
             if let Some(id) = st.confirm {
@@ -648,10 +684,22 @@ mod tests {
     fn name_is_blocked_when_blank_or_taken() {
         let (ed, id) = with_template("Plans");
         let list = ed.model.view_templates().unwrap();
-        assert_eq!(name_block("", &list, None), Some("view_template.name_blank"));
-        assert_eq!(name_block("  \t ", &list, None), Some("view_template.name_blank"));
-        assert_eq!(name_block("Plans", &list, None), Some("view_template.name_taken"));
-        assert_eq!(name_block(" Plans ", &list, None), Some("view_template.name_taken"));
+        assert_eq!(
+            name_block("", &list, None),
+            Some("view_template.name_blank")
+        );
+        assert_eq!(
+            name_block("  \t ", &list, None),
+            Some("view_template.name_blank")
+        );
+        assert_eq!(
+            name_block("Plans", &list, None),
+            Some("view_template.name_taken")
+        );
+        assert_eq!(
+            name_block(" Plans ", &list, None),
+            Some("view_template.name_taken")
+        );
         assert_eq!(name_block("Sections", &list, None), None);
         // renaming keeps its own name free
         assert_eq!(name_block("Plans", &list, Some(id)), None);
@@ -662,7 +710,11 @@ mod tests {
         assert_eq!(views_text(false, 1), "1 view");
         assert_eq!(views_text(false, 3), "3 views");
         assert_eq!(views_text(false, 0), "0 views");
-        let (one, few, many) = (views_text(true, 1), views_text(true, 2), views_text(true, 5));
+        let (one, few, many) = (
+            views_text(true, 1),
+            views_text(true, 2),
+            views_text(true, 5),
+        );
         assert!(one != few && few != many && one != many);
         // 21 reads like 1, 11 and 12 like 5
         assert_eq!(&views_text(true, 21)[2..], &one[1..]);
@@ -747,7 +799,9 @@ mod tests {
             assert!(s.contains(kit), "kit widget missing: {kit}");
         }
         // the Delete button only raises the ask; the op runs from the confirmation alone
-        let at = s.find("danger_button(ui, t(ru, \"view_gfx.delete\")").unwrap();
+        let at = s
+            .find("danger_button(ui, t(ru, \"view_gfx.delete\")")
+            .unwrap();
         assert!(s[at..at + 200].contains("Ask::Open("));
         assert_eq!(s.matches("delete_view_template(").count(), 1);
     }

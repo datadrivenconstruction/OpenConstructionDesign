@@ -66,10 +66,14 @@ pub const STEP_CMDS: [&str; 2] = ["edit.undo", "edit.redo"];
 /// A toast reads as a sentence: the first letter of a plain leading word is a capital, whatever
 /// case the status text was written in. Ids, paths and units («mm», «ann.text») are left alone.
 pub fn sentence_case(text: String) -> String {
-    let word_end = text.find(|c: char| !(c.is_alphabetic() || c == '-')).unwrap_or(text.len());
+    let word_end = text
+        .find(|c: char| !(c.is_alphabetic() || c == '-'))
+        .unwrap_or(text.len());
     let (word, rest) = text.split_at(word_end);
     let plain = word.chars().count() > 2
-        && !rest.starts_with(|c: char| c.is_ascii_digit() || c == '.' || c == '_' || c == '/' || c == '\\');
+        && !rest.starts_with(|c: char| {
+            c.is_ascii_digit() || c == '.' || c == '_' || c == '/' || c == '\\'
+        });
     let mut cs = word.chars();
     match cs.next() {
         Some(f) if plain && f.is_lowercase() => {
@@ -141,9 +145,13 @@ impl Toasts {
     ) {
         let text = text.into();
         match entry.filter(|_| STEP_CMDS.contains(&command)) {
-            Some(e) => {
-                self.push_inner(level, text, Some(action.into()), Some(command.into()), Some(e))
-            }
+            Some(e) => self.push_inner(
+                level,
+                text,
+                Some(action.into()),
+                Some(command.into()),
+                Some(e),
+            ),
             None => self.push_inner(level, text, None, None, None),
         }
     }
@@ -195,14 +203,19 @@ impl Toasts {
         self.history.push((level, title.clone()));
         self.times.push(web_time::SystemTime::now());
         self.trim_history();
-        self.live.retain(|t| !(t.text == title && !t.actions.is_empty()));
+        self.live
+            .retain(|t| !(t.text == title && !t.actions.is_empty()));
         self.live.push(Toast {
             text: title,
             level,
             action: None,
             command: None,
             count: 1,
-            left: if level == Level::Error { LIFE_ERROR } else { LIFE_CHOICE },
+            left: if level == Level::Error {
+                LIFE_ERROR
+            } else {
+                LIFE_CHOICE
+            },
             details: details.filter(|d| !d.is_empty()),
             entry: None,
             actions,
@@ -210,7 +223,8 @@ impl Toasts {
     }
     /// Closes every live toast that offers `command` among its choices.
     pub fn dismiss_command(&mut self, command: &str) {
-        self.live.retain(|t| !t.actions.iter().any(|a| a.command == command));
+        self.live
+            .retain(|t| !t.actions.iter().any(|a| a.command == command));
     }
     /// Removes a live toast (close button); it stays in the notification center.
     pub fn dismiss(&mut self, i: usize) {
@@ -354,7 +368,10 @@ impl Toasts {
         v
     }
     pub fn visible(&self) -> Vec<&Toast> {
-        self.visible_idx().into_iter().map(|i| &self.live[i]).collect()
+        self.visible_idx()
+            .into_iter()
+            .map(|i| &self.live[i])
+            .collect()
     }
     pub fn overflow(&self) -> usize {
         self.live.len() - self.visible_idx().len()
@@ -426,7 +443,13 @@ mod tests {
         q.push(Level::Warning, "w", None);
         q.push(Level::Error, "e1", None);
         q.record(Level::Error, "e2");
-        assert_eq!(q.unseen(), Unseen { errors: 2, warnings: 1 });
+        assert_eq!(
+            q.unseen(),
+            Unseen {
+                errors: 2,
+                warnings: 1
+            }
+        );
         q.mark_seen();
         assert_eq!(q.unseen(), Unseen::default());
         q.push(Level::Warning, "w2", None);
@@ -482,8 +505,17 @@ mod tests {
         q.push(Level::Error, "e4", None);
         assert_eq!(q.live.len(), 5, "an identical error merges");
         assert_eq!(q.live[4].count, 2);
-        let texts = |q: &Toasts| q.visible().iter().map(|t| t.text.clone()).collect::<Vec<_>>();
-        assert_eq!(texts(&q), ["e2", "e3", "e4"], "newest errors, at most three");
+        let texts = |q: &Toasts| {
+            q.visible()
+                .iter()
+                .map(|t| t.text.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            texts(&q),
+            ["e2", "e3", "e4"],
+            "newest errors, at most three"
+        );
         assert_eq!(q.overflow(), 2);
         // an info toast still gets a slot and expires on its own
         q.push(Level::Info, "Saved", None);
@@ -542,7 +574,10 @@ mod tests {
         q.push(Level::Info, "Settings", Some("edit.undo".into()));
         q.push_step(Level::Info, "Saved", "Undo", "edit.undo", None);
         q.push_step(Level::Info, "Opened", "Undo", "view.open", Some(3));
-        assert!(q.live.iter().all(|t| t.action.is_none() && t.command.is_none()));
+        assert!(q
+            .live
+            .iter()
+            .all(|t| t.action.is_none() && t.command.is_none()));
         assert_eq!(q.history.len(), 4, "the texts are still reported");
         q.push_step(Level::Success, "Deleted", "Undo", "edit.undo", Some(5));
         q.push_step(Level::Success, "Moved", "Undo", "edit.undo", Some(6));

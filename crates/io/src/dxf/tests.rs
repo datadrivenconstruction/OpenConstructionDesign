@@ -360,7 +360,10 @@ fn cp1251_layer_name_decoded() {
     let mut u = b"0\nSECTION\n2\nHEADER\n9\n$DWGCODEPAGE\n3\nANSI_1251\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\n".to_vec();
     u.extend_from_slice(crate::ru_fixtures::ru("walls_layer").as_bytes());
     u.extend_from_slice(b"\n0\nENDTAB\n0\nENDSEC\n0\nEOF\n");
-    assert_eq!(read_bytes(&u).unwrap().layers[0].name, crate::ru_fixtures::ru("walls_layer"));
+    assert_eq!(
+        read_bytes(&u).unwrap().layers[0].name,
+        crate::ru_fixtures::ru("walls_layer")
+    );
     assert_eq!(
         codepage::decode(&[0xE9, 0x80], codepage::page("ansi_1252")),
         "é€"
@@ -556,7 +559,10 @@ fn file_read_reports_bytes_then_sections() {
     assert_eq!(c.detail(), "job.kind.entities");
     let stop = crate::job::Progress::new();
     stop.cancel();
-    assert_eq!(read_file_ctl(&f, &stop).unwrap_err().0, crate::job::CANCELLED);
+    assert_eq!(
+        read_file_ctl(&f, &stop).unwrap_err().0,
+        crate::job::CANCELLED
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -706,7 +712,10 @@ fn import_reports_dropped_by_kind() {
 #[test]
 fn dbcs_gbk_936() {
     let p = codepage::page("ANSI_936");
-    assert_eq!(codepage::decode(&[0xD6, 0xD0, 0xCE, 0xC4], p), "\u{4E2D}\u{6587}");
+    assert_eq!(
+        codepage::decode(&[0xD6, 0xD0, 0xCE, 0xC4], p),
+        "\u{4E2D}\u{6587}"
+    );
 }
 
 #[test]
@@ -719,13 +728,19 @@ fn dbcs_shift_jis_932() {
 #[test]
 fn dbcs_big5_950() {
     let p = codepage::page("ANSI_950");
-    assert_eq!(codepage::decode(&[0xA4, 0xA4, 0xA4, 0xE5], p), "\u{4E2D}\u{6587}");
+    assert_eq!(
+        codepage::decode(&[0xA4, 0xA4, 0xA4, 0xE5], p),
+        "\u{4E2D}\u{6587}"
+    );
 }
 
 #[test]
 fn dbcs_euc_kr_949() {
     let p = codepage::page("ANSI_949");
-    assert_eq!(codepage::decode(&[0xC7, 0xD1, 0xB1, 0xDB], p), "\u{D55C}\u{AE00}");
+    assert_eq!(
+        codepage::decode(&[0xC7, 0xD1, 0xB1, 0xDB], p),
+        "\u{D55C}\u{AE00}"
+    );
 }
 
 #[test]

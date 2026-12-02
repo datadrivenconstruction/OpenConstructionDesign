@@ -168,7 +168,9 @@ impl Drop for WorkFile {
         if std::thread::panicking() {
             return;
         }
-        retire(&self.path, &remove_db_files, &|m: &Path| std::fs::write(m, b""));
+        retire(&self.path, &remove_db_files, &|m: &Path| {
+            std::fs::write(m, b"")
+        });
     }
 }
 
@@ -240,7 +242,8 @@ pub(crate) fn sweep_dir(work: &Path, autosave: &Path) -> Swept {
                 Ok(to) => out.kept.push(to),
                 Err(e) => {
                     out.kept.push(p.clone());
-                    out.stranded.extend(e.stranded.into_iter().map(|(_, at)| at));
+                    out.stranded
+                        .extend(e.stranded.into_iter().map(|(_, at)| at));
                 }
             }
         }
@@ -293,7 +296,10 @@ impl std::error::Error for MoveAsideError {}
 
 impl From<std::io::Error> for MoveAsideError {
     fn from(cause: std::io::Error) -> Self {
-        Self { cause, stranded: Vec::new() }
+        Self {
+            cause,
+            stranded: Vec::new(),
+        }
     }
 }
 
@@ -335,7 +341,10 @@ fn is_orphan_name(base: &str, name: &Path) -> bool {
         return true;
     }
     let stem = name.file_stem().and_then(|s| s.to_str()).unwrap_or(full);
-    let ext = name.extension().and_then(|e| e.to_str()).map(|e| format!(".{e}"));
+    let ext = name
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| format!(".{e}"));
     let rest = match ext.as_deref() {
         Some(e) => base.strip_suffix(e),
         None => Some(base),
@@ -359,7 +368,10 @@ fn move_aside_with(
 ) -> Result<PathBuf, MoveAsideError> {
     let dir = work.join("_orphans");
     std::fs::create_dir_all(&dir)?;
-    let name = Path::new(p.file_name().ok_or_else(|| std::io::Error::from(std::io::ErrorKind::InvalidInput))?);
+    let name = Path::new(
+        p.file_name()
+            .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::InvalidInput))?,
+    );
     let to = free_orphan_name(&dir, name)?;
     let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
     let pairs = SIDECARS
@@ -401,7 +413,9 @@ fn free_orphan_name(dir: &Path, name: &Path) -> std::io::Result<PathBuf> {
     for n in 1..10_000u32 {
         let cand = orphan_candidate(dir, name, n);
         let taken = cand.symlink_metadata().is_ok()
-            || SIDECARS.iter().any(|s| beside(&cand, s).symlink_metadata().is_ok());
+            || SIDECARS
+                .iter()
+                .any(|s| beside(&cand, s).symlink_metadata().is_ok());
         if !taken {
             return Ok(cand);
         }
@@ -613,7 +627,9 @@ pub fn recent_from(list: &[String]) -> Vec<RecentProject> {
                 name: path
                     .file_stem()
                     .map_or_else(|| s.clone(), |n| n.to_string_lossy().into_owned()),
-                modified: std::fs::metadata(&path).and_then(|m| ddc_model::wtime::modified(&m)).ok(),
+                modified: std::fs::metadata(&path)
+                    .and_then(|m| ddc_model::wtime::modified(&m))
+                    .ok(),
                 thumbnail: thumb_path(&path).filter(|t| t.exists()),
                 path,
             }
@@ -895,7 +911,10 @@ impl Editor {
     /// Saves to `target`, on this thread. The undo history stays.
     pub fn save_project_as(&mut self, target: &Path) -> Result<(), ProjectError> {
         if crate::ai::apply_job::away() {
-            return Err(ProjectError::Model(Error::Invalid(crate::tr("ai.apply.busy", &[]))));
+            return Err(ProjectError::Model(Error::Invalid(crate::tr(
+                "ai.apply.busy",
+                &[],
+            ))));
         }
         let lock = match self.project.claim(target) {
             Ok(l) => l,
@@ -907,7 +926,11 @@ impl Editor {
             Some(w) => save_project_file(w, target, &mut no_progress)?,
             None => self.model.save_project_to(target, &mut no_progress)?,
         }
-        save_thumb(target, &thumb_lines(self), crate::logo_ui::project_logo(&self.model).as_ref());
+        save_thumb(
+            target,
+            &thumb_lines(self),
+            crate::logo_ui::project_logo(&self.model).as_ref(),
+        );
         self.project_saved(target, lock, mark);
         Ok(())
     }
@@ -1124,7 +1147,10 @@ mod tests {
         assert_eq!(levels(&e), 1);
         assert!(e.is_dirty(), "undo after a save differs from the file");
         e.redo();
-        assert!(e.is_dirty(), "redo logs a new step: still counted as a change");
+        assert!(
+            e.is_dirty(),
+            "redo logs a new step: still counted as a change"
+        );
         e.undo();
         e.save_project().unwrap();
         assert!(!e.is_dirty());
@@ -1278,7 +1304,10 @@ mod tests {
         retire(&w, &held, &no_mark);
         assert!(!discard_mark(&w).exists());
         assert!(!w.exists(), "not left in the work folder unmarked");
-        assert!(work.join("_orphans").join("1-0-9.ddc").exists(), "moved, never deleted");
+        assert!(
+            work.join("_orphans").join("1-0-9.ddc").exists(),
+            "moved, never deleted"
+        );
         assert!(sweep_dir(&work, &auto).kept.is_empty());
         assert!(side_snaps(&auto).is_empty(), "no snapshot, no offer");
         let _ = std::fs::remove_dir_all(d);
@@ -1291,8 +1320,14 @@ mod tests {
         // a mark that cannot be removed as a file
         std::fs::create_dir_all(discard_mark(&w).join("x")).unwrap();
         set_nothing_to_save(&w, false);
-        assert!(!discard_mark(&w).exists(), "the sweep would skip real edits");
-        assert!(beside(&w, ".discard.stale").exists(), "moved, never deleted");
+        assert!(
+            !discard_mark(&w).exists(),
+            "the sweep would skip real edits"
+        );
+        assert!(
+            beside(&w, ".discard.stale").exists(),
+            "moved, never deleted"
+        );
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -1429,7 +1464,10 @@ mod tests {
     fn note_round_trip_is_per_working_file() {
         let d = dir("note");
         let (a, b) = (d.join("a.ddc"), d.join("b.ddc"));
-        let (pa, pb) = (d.join("\u{434}\u{43e}\u{43c} \u{43f}\u{440}\u{43e}\u{435}\u{43a}\u{442}.ddc"), d.join("b-proj.ddc"));
+        let (pa, pb) = (
+            d.join("\u{434}\u{43e}\u{43c} \u{43f}\u{440}\u{43e}\u{435}\u{43a}\u{442}.ddc"),
+            d.join("b-proj.ddc"),
+        );
         assert_eq!(read_note(&a), None);
         write_note(&a, Some(&pa));
         write_note(&b, Some(&pb));
@@ -1581,9 +1619,16 @@ mod tests {
         put(&beside(&p, "-shm"), "shm");
         let to = move_aside(&p, &d.join("work")).unwrap();
         assert_eq!(body(&to), "db");
-        assert_eq!(body(&beside(&to, "-wal")), "wal", "committed pages travel with the db");
+        assert_eq!(
+            body(&beside(&to, "-wal")),
+            "wal",
+            "committed pages travel with the db"
+        );
         assert_eq!(body(&beside(&to, "-shm")), "shm");
-        assert!(!p.exists() && !beside(&p, "-wal").exists(), "nothing left behind");
+        assert!(
+            !p.exists() && !beside(&p, "-wal").exists(),
+            "nothing left behind"
+        );
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -1739,9 +1784,15 @@ mod tests {
                 "1-1-1 (5).ddc-wal",
             ],
         );
-        assert!(half_moved(&p, &work).is_empty(), "a main beside its sidecars is a whole copy");
+        assert!(
+            half_moved(&p, &work).is_empty(),
+            "a main beside its sidecars is a whole copy"
+        );
         let _ = std::fs::remove_dir_all(work.join("_orphans"));
-        assert!(half_moved(&p, &work).is_empty(), "no _orphans folder at all");
+        assert!(
+            half_moved(&p, &work).is_empty(),
+            "no _orphans folder at all"
+        );
         std::fs::create_dir_all(work.join("_orphans")).unwrap();
         assert!(half_moved(&p, &work).is_empty(), "an empty _orphans folder");
         let _ = std::fs::remove_dir_all(d);

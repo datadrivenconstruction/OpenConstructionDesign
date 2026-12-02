@@ -248,7 +248,9 @@ fn high_spans(top: &[(f64, f64)], rel: f64) -> Vec<(f64, f64)> {
     let h = |u: f64| {
         top.windows(2)
             .find(|w| u >= w[0].0 && u <= w[1].0 && w[1].0 > w[0].0)
-            .map_or(0.0, |w| w[0].1 + (w[1].1 - w[0].1) * (u - w[0].0) / (w[1].0 - w[0].0))
+            .map_or(0.0, |w| {
+                w[0].1 + (w[1].1 - w[0].1) * (u - w[0].0) / (w[1].0 - w[0].0)
+            })
     };
     let mut out: Vec<(f64, f64)> = vec![];
     for w in us.windows(2) {
@@ -506,14 +508,29 @@ impl Model {
                         let len = t.last().map_or(0.0, |p| p.0);
                         let hi = high_spans(t, rel);
                         if !(hi.len() == 1 && hi[0].0 <= 1e-9 && hi[0].1 >= len - 1e-9) {
-                            let b = |u: f64| if u <= 1e-9 || u >= len - 1e-9 { None } else { Some(u) };
+                            let b = |u: f64| {
+                                if u <= 1e-9 || u >= len - 1e-9 {
+                                    None
+                                } else {
+                                    Some(u)
+                                }
+                            };
                             let mut next = vec![];
                             for &(s0, e0) in &cuts {
                                 for &(h0, h1) in &hi {
-                                    let lo2 = s0.unwrap_or(f64::NEG_INFINITY).max(if h0 <= 1e-9 { f64::NEG_INFINITY } else { h0 });
-                                    let hi2 = e0.unwrap_or(f64::INFINITY).min(if h1 >= len - 1e-9 { f64::INFINITY } else { h1 });
+                                    let lo2 = s0.unwrap_or(f64::NEG_INFINITY).max(if h0 <= 1e-9 {
+                                        f64::NEG_INFINITY
+                                    } else {
+                                        h0
+                                    });
+                                    let hi2 = e0
+                                        .unwrap_or(f64::INFINITY)
+                                        .min(if h1 >= len - 1e-9 { f64::INFINITY } else { h1 });
                                     if hi2 - lo2 > 1e-9 {
-                                        next.push(((lo2.is_finite()).then_some(lo2), (hi2.is_finite()).then_some(hi2)));
+                                        next.push((
+                                            (lo2.is_finite()).then_some(lo2),
+                                            (hi2.is_finite()).then_some(hi2),
+                                        ));
                                     }
                                 }
                             }
@@ -550,7 +567,10 @@ impl Model {
                             r = clip(&r, (e, 0.0), (-1.0, 0.0));
                         }
                         // the edge on the cut/beyond boundary is the cut's own outline: one line, not two
-                        let on = |q: &P| s.is_some_and(|s| (q.0 - s).abs() < 1e-9) || e.is_some_and(|e| (q.0 - e).abs() < 1e-9);
+                        let on = |q: &P| {
+                            s.is_some_and(|s| (q.0 - s).abs() < 1e-9)
+                                || e.is_some_and(|e| (q.0 - e).abs() < 1e-9)
+                        };
                         for k in 0..r.len() {
                             let (p, q) = (r[k], r[(k + 1) % r.len()]);
                             if on(&p) && on(&q) && (p.0 - q.0).abs() < 1e-9 {
@@ -663,7 +683,10 @@ impl Model {
             bbox = [0.0; 4];
         } else if implicit {
             prims.extend(dims(&walls, &ops_all, bbox));
-            let flat: Vec<(usize, f64, f64)> = ops_all.iter().map(|(i, o)| (*i, o.along, o.width)).collect();
+            let flat: Vec<(usize, f64, f64)> = ops_all
+                .iter()
+                .map(|(i, o)| (*i, o.along, o.width))
+                .collect();
             prims.extend(crate::views_inner::opening_chains(&walls, &flat, bbox));
             prims.extend(crate::views_inner::oblique_chains(&walls, &flat));
             prims.extend(self.inner_room_dims(spec.level)?);

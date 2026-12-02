@@ -201,7 +201,10 @@ impl CompSrc {
         let ch = m.changes_since(self.head);
         self.plants == plants
             && !ch.all
-            && !COMP_TABLES.iter().chain(&COMP_SRC_TABLES).any(|t| ch.touched(t))
+            && !COMP_TABLES
+                .iter()
+                .chain(&COMP_SRC_TABLES)
+                .any(|t| ch.touched(t))
     }
 }
 
@@ -314,9 +317,9 @@ impl Big {
             self.axes.len(),
             self.comp_at.len(),
         ];
-        let n = lens
-            .iter()
-            .fold(ed.level as usize, |a, &n| a.wrapping_mul(1_000_003).wrapping_add(n));
+        let n = lens.iter().fold(ed.level as usize, |a, &n| {
+            a.wrapping_mul(1_000_003).wrapping_add(n)
+        });
         let key = (ed.revision, n);
         let mut g = self.plan.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((k, ix)) = g.as_ref() {
@@ -324,7 +327,8 @@ impl Big {
                 return ix.clone();
             }
         }
-        self.plan_builds.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.plan_builds
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let all = crate::selection::all(ed);
         let walls: HashMap<i64, &Vec<Vec<V2>>> = ed
             .walls
@@ -492,10 +496,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
         let _span = ddc_model::perf::span("compose.anchor");
         let slots = &big.aslots;
         crate::mat_anchor::publish(ed, |id| {
-            slots
-                .of
-                .get(&Sel::Wall(id))
-                .map(|&(a, _)| ARCH_BASE + a)
+            slots.of.get(&Sel::Wall(id)).map(|&(a, _)| ARCH_BASE + a)
         });
     } else {
         tm.arch_reused = true;
@@ -553,7 +554,11 @@ pub fn scene(ed: &mut Editor) -> Scene {
         // the connections are read once for all the systems meshed here
         let mut ports: Option<Option<Vec<ddc_model::WorldPort>>> = None;
         // systems with a run on this level: the only ones a one-level scene draws
-        let here: HashSet<i64> = info.values().filter(|r| r.level == level).map(|r| r.system).collect();
+        let here: HashSet<i64> = info
+            .values()
+            .filter(|r| r.level == level)
+            .map(|r| r.system)
+            .collect();
         for sys in &dirty {
             let old = big.mep.remove(sys);
             if one && !here.contains(sys) {
@@ -575,9 +580,14 @@ pub fn scene(ed: &mut Editor) -> Scene {
                 .clone();
             // the same bodies at the same height keep every mesh whose number and colour stay:
             // a change of level renumbers only the runs of the level left and the level entered
-            let src = big.mep_src.remove(sys).filter(|(b, z, _)| Arc::ptr_eq(b, &bodies) && *z == dz.to_bits());
+            let src = big
+                .mep_src
+                .remove(sys)
+                .filter(|(b, z, _)| Arc::ptr_eq(b, &bodies) && *z == dz.to_bits());
             let mut prior: HashMap<usize, (Arc<SceneMesh>, Aabb)> = match (src, old) {
-                (Some((_, _, of)), Some((m, bx))) => of.into_iter().zip(m.into_iter().zip(bx)).collect(),
+                (Some((_, _, of)), Some((m, bx))) => {
+                    of.into_iter().zip(m.into_iter().zip(bx)).collect()
+                }
                 _ => HashMap::new(),
             };
             let (mut out, mut boxes, mut of) = (vec![], vec![], vec![]);
@@ -593,7 +603,10 @@ pub fn scene(ed: &mut Editor) -> Scene {
                 };
                 let shell = matches!(b.part, MepPart::Insulation | MepPart::Lining);
                 let tag = tag_rgb(ri.color, shell);
-                match prior.remove(&i).filter(|(m, _)| m.element == element && m.tag == tag) {
+                match prior
+                    .remove(&i)
+                    .filter(|(m, _)| m.element == element && m.tag == tag)
+                {
                     Some((m, bx)) => {
                         tm.mep_meshes_kept += 1;
                         out.push(m);
@@ -621,14 +634,24 @@ pub fn scene(ed: &mut Editor) -> Scene {
     let t = Instant::now();
     let span = ddc_model::perf::span("compose.comps");
     let plants = plant_lod(&ed.model, big.plants_fine);
-    let src_ok = big.comp_src.as_ref().is_some_and(|s| s.current(&ed.model, plants));
+    let src_ok = big
+        .comp_src
+        .as_ref()
+        .is_some_and(|s| s.current(&ed.model, plants));
     if !src_ok {
         big.comp_src = comp_src(&ed.model, plants).map(Arc::new);
         tm.comp_meshes_built = true;
     }
     if fresh || !src_ok {
         big.comps = match &big.comp_src {
-            Some(src) => comp_place(&ed.model, src, (ed.level, one), ed.elevation, &mut big.cslots, &mut big.comp_at),
+            Some(src) => comp_place(
+                &ed.model,
+                src,
+                (ed.level, one),
+                ed.elevation,
+                &mut big.cslots,
+                &mut big.comp_at,
+            ),
             None => {
                 big.comp_at.clear();
                 vec![]
@@ -646,7 +669,9 @@ pub fn scene(ed: &mut Editor) -> Scene {
         (big.cables, big.cables_dz) = (Default::default(), None);
     } else if ch.all
         || big.cables_dz != Some(ed.elevation.to_bits())
-        || ["elec_cable", "elec_circuit", "view_gfx", "view_template"].iter().any(|t| ch.touched(t))
+        || ["elec_cable", "elec_circuit", "view_gfx", "view_template"]
+            .iter()
+            .any(|t| ch.touched(t))
     {
         big.cables = cable_meshes(&ed.model, ed.elevation);
         big.cables_dz = Some(ed.elevation.to_bits());
@@ -688,7 +713,12 @@ pub fn cable_meshes(m: &Model, dz: f64) -> (Vec<Arc<SceneMesh>>, Vec<Aabb>) {
     let mut out = vec![];
     for (_, t) in m.circuit_cables(None).unwrap_or_default() {
         let mesh = ddc_model::cable_mesh(&t.points);
-        out.push(Arc::new(to_scene(&mesh, OTHER_LEVEL, tag_rgb(CABLE_RGB, false), dz)));
+        out.push(Arc::new(to_scene(
+            &mesh,
+            OTHER_LEVEL,
+            tag_rgb(CABLE_RGB, false),
+            dz,
+        )));
     }
     let boxes = out.iter().map(|m| mesh_box(m)).collect();
     (out, boxes)
@@ -734,7 +764,9 @@ pub fn plant_lod(m: &Model, fine: bool) -> Lod {
 fn comp_src(m: &Model, plants: Lod) -> Option<CompSrc> {
     let head = m.change_head();
     // every level is drawn, as walls and runs are; only the current level's components are picked
-    let cs = m.component_scene_plants(crate::view_gfx_ui::lod_3d(m), plants, None).ok()?;
+    let cs = m
+        .component_scene_plants(crate::view_gfx_ui::lod_3d(m), plants, None)
+        .ok()?;
     let mut used = vec![false; cs.meshes.len()];
     let mut fam: Vec<i64> = vec![0; cs.meshes.len()];
     // the coarser pictures' errors are for the unit mesh: the largest placement sizes them
@@ -758,7 +790,10 @@ fn comp_src(m: &Model, plants: Lod) -> Option<CompSrc> {
         }
         let mut rgb_of = |n: &str| comp_rgb(m, n, &mut colours);
         let groups = comp_meshes(&cs.meshes[k], &cs.materials[k], &mut rgb_of);
-        let lods: Vec<Vec<SceneMesh>> = cs.lods[k].iter().map(|(x, mats, _)| comp_meshes(x, mats, &mut rgb_of)).collect();
+        let lods: Vec<Vec<SceneMesh>> = cs.lods[k]
+            .iter()
+            .map(|(x, mats, _)| comp_meshes(x, mats, &mut rgb_of))
+            .collect();
         for (g, proto) in groups.into_iter().enumerate() {
             let tag = proto.tag;
             // coarser pictures of a plant, one per colour group
@@ -768,21 +803,34 @@ fn comp_src(m: &Model, plants: Lod) -> Option<CompSrc> {
                 .iter()
                 .zip(&cs.lods[k])
                 .map(|(ms, l)| {
-                    let x = ms.iter().find(|x| x.tag == tag).cloned().unwrap_or_else(|| SceneMesh {
-                        element: proto.element,
-                        tag,
-                        positions: vec![[0.0; 3]; 3],
-                        triangles: vec![[0, 1, 2]],
-                    });
+                    let x = ms
+                        .iter()
+                        .find(|x| x.tag == tag)
+                        .cloned()
+                        .unwrap_or_else(|| SceneMesh {
+                            element: proto.element,
+                            tag,
+                            positions: vec![[0.0; 3]; 3],
+                            triangles: vec![[0, 1, 2]],
+                        });
                     (Arc::new(x), (l.2 * big_scale[k]) as f32)
                 })
                 .collect();
-            let screen = if levels.is_empty() { vec![] } else { plant_screen(levels.len() + 1) };
+            let screen = if levels.is_empty() {
+                vec![]
+            } else {
+                plant_screen(levels.len() + 1)
+            };
             let key = (fam[k] as u64) << 40 | (k as u64) << 8 | g as u64;
             out.push((key, Arc::new(proto), levels, screen));
         }
     }
-    Some(CompSrc { head, plants, insts, groups })
+    Some(CompSrc {
+        head,
+        plants,
+        insts,
+        groups,
+    })
 }
 
 /// Components placed for `level`: a group per shared mesh, placements are matrices with
@@ -828,7 +876,11 @@ fn comp_place(
             continue;
         }
         for (key, proto, levels, screen) in gs {
-            out.push(Instanced::new(*key, proto.clone(), v.clone()).with_lods(levels.clone()).with_screen(screen.clone()));
+            out.push(
+                Instanced::new(*key, proto.clone(), v.clone())
+                    .with_lods(levels.clone())
+                    .with_screen(screen.clone()),
+            );
         }
     }
     out
@@ -852,13 +904,19 @@ fn comp_rgb(m: &Model, material: &str, cache: &mut HashMap<String, [u8; 3]>) -> 
         .material_look(material)
         .ok()
         .flatten()
-        .map_or(COMP_RGB, |r| [(r.rgb >> 16) as u8, (r.rgb >> 8) as u8, r.rgb as u8]);
+        .map_or(COMP_RGB, |r| {
+            [(r.rgb >> 16) as u8, (r.rgb >> 8) as u8, r.rgb as u8]
+        });
     cache.insert(material.to_string(), rgb);
     rgb
 }
 
 /// One scene mesh per display colour of the parts of a component body.
-fn comp_meshes(mesh: &ddc_geom::mesh::Mesh, mats: &[String], rgb_of: &mut dyn FnMut(&str) -> [u8; 3]) -> Vec<SceneMesh> {
+fn comp_meshes(
+    mesh: &ddc_geom::mesh::Mesh,
+    mats: &[String],
+    rgb_of: &mut dyn FnMut(&str) -> [u8; 3],
+) -> Vec<SceneMesh> {
     let mut by: std::collections::BTreeMap<u32, Vec<usize>> = Default::default();
     for i in 0..mesh.triangles.len() {
         let part = mesh.face_of.get(i).copied().unwrap_or(0) as usize;
@@ -870,7 +928,11 @@ fn comp_meshes(mesh: &ddc_geom::mesh::Mesh, mats: &[String], rgb_of: &mut dyn Fn
         by.entry(tag).or_default().push(i);
     }
     if by.len() <= 1 {
-        let tag = by.keys().next().copied().unwrap_or(tag_rgb(COMP_RGB, false));
+        let tag = by
+            .keys()
+            .next()
+            .copied()
+            .unwrap_or(tag_rgb(COMP_RGB, false));
         return vec![to_scene(mesh, 0, tag, 0.0)];
     }
     by.into_iter()
@@ -894,7 +956,12 @@ fn comp_meshes(mesh: &ddc_geom::mesh::Mesh, mats: &[String], rgb_of: &mut dyn Fn
                 }
                 triangles.push(o);
             }
-            SceneMesh { element: 0, tag, positions, triangles }
+            SceneMesh {
+                element: 0,
+                tag,
+                positions,
+                triangles,
+            }
         })
         .collect()
 }
@@ -958,10 +1025,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
             2,
             crate::modify_opts::number_format(lang == Lang::Ru),
         );
-        ed.big.edit = Some((
-            id,
-            [f(w), f(h), f(spec.section.insulation), f(rel), pct],
-        ));
+        ed.big.edit = Some((id, [f(w), f(h), f(spec.section.insulation), f(rel), pct]));
     }
     let systems: Vec<ddc_model::MepSystem> = ed
         .model
@@ -1020,7 +1084,12 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
             let tip = &t("mep3d.tip");
             let [bw, bh, bi, bz, bs] = buf;
             if let Some(x) = ui_kit::kv_length(ui, &t("mep3d.elevation"), bz, u, tip) {
-                pick(ddc_model::with_elevation(&spec, lvl_z + x), &mut commit, &mut refused, &rejected);
+                pick(
+                    ddc_model::with_elevation(&spec, lvl_z + x),
+                    &mut commit,
+                    &mut refused,
+                    &rejected,
+                );
             }
             if spec.section.domain == MepDomain::Pipe {
                 let slope_err = t(SLOPE_ERR);
@@ -1042,7 +1111,12 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
                 }
                 if out.committed {
                     match slope_parse(bs, dec) {
-                        Ok(p) => pick(ddc_model::with_run_slope(&spec, p), &mut commit, &mut refused, &rejected),
+                        Ok(p) => pick(
+                            ddc_model::with_run_slope(&spec, p),
+                            &mut commit,
+                            &mut refused,
+                            &rejected,
+                        ),
                         Err(k) => refused = Some(t(k)),
                     }
                 } else if out.cancelled {
@@ -1053,7 +1127,10 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
                     .iter()
                     .map(|m| t(&format!("mep.mat.{}", m.name())))
                     .collect();
-                let mat_ix = PipeMaterial::ALL.iter().position(|m| *m == mat).unwrap_or(0);
+                let mat_ix = PipeMaterial::ALL
+                    .iter()
+                    .position(|m| *m == mat)
+                    .unwrap_or(0);
                 if let Some(i) = ui_kit::kv_widget(ui, &t("mep.material"), |ui| {
                     choice(ui, &th, ("mep_run_mat", id), mat_ix, &mats)
                 }) {
@@ -1074,7 +1151,12 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
                     choice(ui, &th, ("mep_run_dn", id), dn_sel, &dn_labels)
                 }) {
                     if let Some(&dn) = i.checked_sub(dn_off).and_then(|k| dns.get(k)) {
-                        pick(ddc_model::with_dn(&spec, dn), &mut commit, &mut refused, &rejected);
+                        pick(
+                            ddc_model::with_dn(&spec, dn),
+                            &mut commit,
+                            &mut refused,
+                            &rejected,
+                        );
                     }
                 }
             }
@@ -1084,7 +1166,10 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
                     .iter()
                     .map(|d| t(&format!("mep3d.shape.{}", d.key())))
                     .collect();
-                let cur_ix = ddc_model::DuctShape::ALL.iter().position(|d| *d == cur).unwrap_or(0);
+                let cur_ix = ddc_model::DuctShape::ALL
+                    .iter()
+                    .position(|d| *d == cur)
+                    .unwrap_or(0);
                 if let Some(i) = ui_kit::kv_widget(ui, &t("mep3d.shape"), |ui| {
                     choice(ui, &th, ("mep_run_shape", id), cur_ix, &shapes)
                 }) {
@@ -1198,7 +1283,10 @@ pub(crate) fn slope_parse(text: &str, dec: char) -> Result<f64, &'static str> {
         } else {
             p.to_owned()
         };
-        p.replace(',', ".").parse::<f64>().ok().filter(|v| v.is_finite())
+        p.replace(',', ".")
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())
     };
     let pct = if let Some((a, b)) = s.split_once(':') {
         match (num(a), num(b)) {
@@ -1214,7 +1302,11 @@ pub(crate) fn slope_parse(text: &str, dec: char) -> Result<f64, &'static str> {
 }
 
 /// Size text of a DN row in the project units, or the muted-wording placeholder when unset.
-pub(crate) fn dn_text(dn: Option<u32>, units: crate::units::Units, cat: &ddc_ui::Catalog) -> String {
+pub(crate) fn dn_text(
+    dn: Option<u32>,
+    units: crate::units::Units,
+    cat: &ddc_ui::Catalog,
+) -> String {
     match dn {
         Some(d) => crate::tools::mep_size_label(d, units, cat),
         None => cat.t("mep_dn.dn.unset"),
@@ -1379,15 +1471,16 @@ pub fn apply_grip(ed: &mut Editor, d: crate::grips3d::Done) {
             m.add_mep_run(&s).map(|_| ())
         })))
     } else {
-        ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
-            m.mep_edit_run(id, &s)
-        })))
+        ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.mep_edit_run(id, &s))))
     };
     let lang = ed.big.lang();
     ed.status = Some(match r {
         Ok(()) if d.copy => tr(lang, "mep3d.copied"),
         // a follow that left the network with problems already wrote its note
-        Ok(()) => ed.status.take().unwrap_or_else(|| tr(lang, "mep3d.changed")),
+        Ok(()) => ed
+            .status
+            .take()
+            .unwrap_or_else(|| tr(lang, "mep3d.changed")),
         Err(e) => tr(lang, "mep3d.not_changed").replace("{e}", &crate::elem::mep::explain(&e)),
     });
 }
@@ -1545,8 +1638,14 @@ pub fn demo_office(ed: &mut Editor) -> Result<Vec<ddc_model::RouteMetrics>, Stri
     }
     let mut ret = vec![];
     for x in [18.0, 21.0, 24.0] {
-        let c = put(m, "Exhaust Grille", "400x400", (x, 7.0, z + OFFICE_PLENUM.0 - 0.15))?;
-        m.mep_set_port_flow(c, "Air", Some(1000.0 / 3.0)).map_err(e)?;
+        let c = put(
+            m,
+            "Exhaust Grille",
+            "400x400",
+            (x, 7.0, z + OFFICE_PLENUM.0 - 0.15),
+        )?;
+        m.mep_set_port_flow(c, "Air", Some(1000.0 / 3.0))
+            .map_err(e)?;
         ret.push((c, "Air".to_string()));
     }
     let net = |name: &str, kind, connector: &str, to| {
@@ -1603,7 +1702,11 @@ mod tests {
             let s = systems.iter().find(|s| s.name == name).expect(name);
             let c = ed.model.mep_check(s.id).unwrap();
             assert!((c.total - 1000.0).abs() < 1e-6, "{name}: {}", c.total);
-            assert!(c.devices.iter().all(|d| d.connected), "{name}: {:?}", c.devices);
+            assert!(
+                c.devices.iter().all(|d| d.connected),
+                "{name}: {:?}",
+                c.devices
+            );
         }
     }
 
@@ -1691,18 +1794,38 @@ mod tests {
     }
 
     /// What a scene shows, with its own numbers reduced to "this level" or "another level".
-    fn shown(sc: &Scene) -> (Vec<(bool, u32, Vec<[u32; 3]>)>, Vec<(u64, usize, Vec<(bool, [u32; 16])>)>) {
+    fn shown(
+        sc: &Scene,
+    ) -> (
+        Vec<(bool, u32, Vec<[u32; 3]>)>,
+        Vec<(u64, usize, Vec<(bool, [u32; 16])>)>,
+    ) {
         let bits = |p: &[f32; 3]| [p[0].to_bits(), p[1].to_bits(), p[2].to_bits()];
         let meshes = sc
             .meshes
             .iter()
-            .map(|m| (m.element == OTHER_LEVEL, m.tag, m.positions.iter().map(bits).collect()))
+            .map(|m| {
+                (
+                    m.element == OTHER_LEVEL,
+                    m.tag,
+                    m.positions.iter().map(bits).collect(),
+                )
+            })
             .collect();
         let inst = sc
             .instanced
             .iter()
             .map(|g| {
-                let at = g.inst.iter().map(|i| (i.element == OTHER_LEVEL, i.m.to_cols_array().map(f32::to_bits))).collect();
+                let at = g
+                    .inst
+                    .iter()
+                    .map(|i| {
+                        (
+                            i.element == OTHER_LEVEL,
+                            i.m.to_cols_array().map(f32::to_bits),
+                        )
+                    })
+                    .collect();
                 (g.key, g.lods.len(), at)
             })
             .collect();
@@ -1722,7 +1845,12 @@ mod tests {
         let l1 = ed.level;
         let mut comps = HashMap::new();
         for (lv, x) in [(ed.level, 0.0), (l2, 3.0), (l3, 6.0), (l4, 9.0)] {
-            comps.insert(lv, ed.model.add_component(&ddc_model::CompSpec::at(lv, ctype, x, 0.0)).unwrap());
+            comps.insert(
+                lv,
+                ed.model
+                    .add_component(&ddc_model::CompSpec::at(lv, ctype, x, 0.0))
+                    .unwrap(),
+            );
         }
         ed.reload().unwrap();
         let _ = scene(&mut ed);
@@ -1732,21 +1860,36 @@ mod tests {
             assert_eq!(ed.level, lv);
             let sc = scene(&mut ed);
             let t = ed.big.timing.clone();
-            assert!(!t.comp_meshes_built, "a change of level only places the components: {t:?}");
-            assert_eq!(t.systems_meshed, 0, "a change of level meshes no network again: {t:?}");
+            assert!(
+                !t.comp_meshes_built,
+                "a change of level only places the components: {t:?}"
+            );
+            assert_eq!(
+                t.systems_meshed, 0,
+                "a change of level meshes no network again: {t:?}"
+            );
             if lv == l4 {
                 // L3 and L4 at one height host no runs: every network mesh stays as it was
                 let n: usize = ed.big.mep.values().map(|v| v.0.len()).sum();
                 assert!(n > 0 && t.mep_meshes_kept == n, "{n} {t:?}");
             }
-            let own: Vec<u32> = sc.instanced.iter().flat_map(|g| g.inst.iter()).map(|i| i.element).filter(|e| *e != OTHER_LEVEL).collect();
+            let own: Vec<u32> = sc
+                .instanced
+                .iter()
+                .flat_map(|g| g.inst.iter())
+                .map(|i| i.element)
+                .filter(|e| *e != OTHER_LEVEL)
+                .collect();
             assert_eq!(own.len(), 1, "one component on {lv}");
             assert_eq!(ed.sel_of_element(own[0]), Some(Sel::Comp(comps[&lv])));
             let live = std::mem::take(&mut ed.big);
             let fresh = scene(&mut ed);
             assert!(ed.big.timing.comp_meshes_built);
             ed.big = live;
-            assert!(shown(&sc) == shown(&fresh), "level {lv}: the kept scene differs from a fresh one");
+            assert!(
+                shown(&sc) == shown(&fresh),
+                "level {lv}: the kept scene differs from a fresh one"
+            );
         }
         // one-level scenes (the preview, level by level at their own heights): every network and
         // component is built once, and each scene holds just its level's own parts of the full one
@@ -1760,7 +1903,15 @@ mod tests {
                 .into_iter()
                 .flat_map(|s| b.mep[s].0.iter())
                 .filter(|m| m.element != OTHER_LEVEL)
-                .map(|m| (m.tag, m.positions.iter().map(|p| p.map(f32::to_bits)).collect::<Vec<_>>()))
+                .map(|m| {
+                    (
+                        m.tag,
+                        m.positions
+                            .iter()
+                            .map(|p| p.map(f32::to_bits))
+                            .collect::<Vec<_>>(),
+                    )
+                })
                 .collect();
             let g: Vec<_> = shown(s)
                 .1
@@ -1776,16 +1927,35 @@ mod tests {
             let one = scene(&mut ed);
             ed.scene_one_level = false;
             let t = ed.big.timing.clone();
-            assert!(!t.comp_meshes_built && t.systems_meshed == 0, "level {lv}: {t:?}");
+            assert!(
+                !t.comp_meshes_built && t.systems_meshed == 0,
+                "level {lv}: {t:?}"
+            );
             let b = &ed.big;
-            assert!(b.mep.values().flat_map(|v| v.0.iter()).all(|m| m.element != OTHER_LEVEL), "level {lv}: other levels' runs");
-            assert!(b.cables.0.is_empty(), "level {lv}: cables are no level's own");
-            assert!(one.instanced.iter().flat_map(|g| g.inst.iter()).all(|i| i.element != OTHER_LEVEL));
+            assert!(
+                b.mep
+                    .values()
+                    .flat_map(|v| v.0.iter())
+                    .all(|m| m.element != OTHER_LEVEL),
+                "level {lv}: other levels' runs"
+            );
+            assert!(
+                b.cables.0.is_empty(),
+                "level {lv}: cables are no level's own"
+            );
+            assert!(one
+                .instanced
+                .iter()
+                .flat_map(|g| g.inst.iter())
+                .all(|i| i.element != OTHER_LEVEL));
             let kept = std::mem::take(&mut ed.big);
             let full = scene(&mut ed);
             let full_own = own(&full, &ed.big);
             ed.big = kept;
-            assert!(own(&one, &ed.big) == full_own, "level {lv}: the one-level scene differs from the full one");
+            assert!(
+                own(&one, &ed.big) == full_own,
+                "level {lv}: the one-level scene differs from the full one"
+            );
         }
         ed.big = live;
     }
@@ -1797,9 +1967,16 @@ mod tests {
         for name in ["Galvanised steel", "Hedge", "Oak", "Copper pipe"] {
             assert_ne!(comp_rgb(&m, name, &mut cache), COMP_RGB, "{name}");
         }
-        assert_ne!(comp_rgb(&m, "Hedge", &mut cache), comp_rgb(&m, "Galvanised steel", &mut cache));
+        assert_ne!(
+            comp_rgb(&m, "Hedge", &mut cache),
+            comp_rgb(&m, "Galvanised steel", &mut cache)
+        );
         assert_eq!(comp_rgb(&m, "", &mut cache), COMP_RGB);
-        assert_eq!(comp_rgb(&m, "XYZ", &mut cache), COMP_RGB, "no look, the common tone");
+        assert_eq!(
+            comp_rgb(&m, "XYZ", &mut cache),
+            COMP_RGB,
+            "no look, the common tone"
+        );
     }
 
     #[test]
@@ -1832,25 +2009,37 @@ mod tests {
                 assert!((got - want).abs() < 1e-9, "{s} -> {got}");
             }
         }
-        assert_eq!(slope_parse("1.234,5", ','), Err(SLOPE_ERR), "group marks, then out of range");
+        assert_eq!(
+            slope_parse("1.234,5", ','),
+            Err(SLOPE_ERR),
+            "group marks, then out of range"
+        );
         assert!((slope_parse("0,125", '.').unwrap() - 0.125).abs() < 1e-9);
     }
 
     #[test]
     fn slope_parse_errors_are_catalog_keys() {
-        for s in ["", "  ", "abc", "1..2", "%", "1:0", "1:", ":5", "inf", "NaN", "1e9", "150", "1:0.5x"] {
+        for s in [
+            "", "  ", "abc", "1..2", "%", "1:0", "1:", ":5", "inf", "NaN", "1e9", "150", "1:0.5x",
+        ] {
             assert_eq!(slope_parse(s, '.'), Err(SLOPE_ERR), "{s:?}");
         }
         let en = ddc_ui::Catalog::new(Lang::En);
         let ru = ddc_ui::Catalog::new(Lang::Ru);
         for key in [SLOPE_ERR, REJECTED, "mep_dn.dn.unset"] {
             let (a, b) = (en.t(key), ru.t(key));
-            assert!(a != key && b != key && a != b, "{key} missing or untranslated");
+            assert!(
+                a != key && b != key && a != b,
+                "{key} missing or untranslated"
+            );
         }
         assert_eq!(en.t(SLOPE_ERR), "Enter a slope in %, e.g. 1.5");
         assert!(ru.t(SLOPE_ERR).contains('%'));
         for e in [en.t(SLOPE_ERR), ru.t(SLOPE_ERR)] {
-            assert!(!e.contains("float") && !e.contains("invalid"), "no parser text: {e}");
+            assert!(
+                !e.contains("float") && !e.contains("invalid"),
+                "no parser text: {e}"
+            );
         }
     }
 
@@ -1860,12 +2049,24 @@ mod tests {
         let en = ddc_ui::Catalog::new(Lang::En);
         let ru = ddc_ui::Catalog::new(Lang::Ru);
         assert_eq!(dn_text(Some(50), Units::Metric, &en), format!("50{NB}mm"));
-        assert_eq!(dn_text(Some(50), Units::Metric, &ru), format!("50{NB}{}", ru.t("mep_units.unit.mm")));
-        assert_eq!(dn_text(Some(50), Units::Imperial, &en), format!("1.97{NB}in"));
-        assert_eq!(dn_text(Some(50), Units::Imperial, &ru), format!("1,97{NB}{}", ru.t("mep_units.unit.in")));
+        assert_eq!(
+            dn_text(Some(50), Units::Metric, &ru),
+            format!("50{NB}{}", ru.t("mep_units.unit.mm"))
+        );
+        assert_eq!(
+            dn_text(Some(50), Units::Imperial, &en),
+            format!("1.97{NB}in")
+        );
+        assert_eq!(
+            dn_text(Some(50), Units::Imperial, &ru),
+            format!("1,97{NB}{}", ru.t("mep_units.unit.in"))
+        );
         assert_eq!(dn_text(None, Units::Metric, &en), "Not set");
         assert_eq!(dn_text(None, Units::Imperial, &ru), ru.t("mep_dn.dn.unset"));
-        assert!(!dn_text(None, Units::Metric, &ru).is_empty(), "never an empty control");
+        assert!(
+            !dn_text(None, Units::Metric, &ru).is_empty(),
+            "never an empty control"
+        );
     }
 
     #[test]
@@ -1891,7 +2092,11 @@ mod tests {
             color,
         };
         let paper = egui::Color32::from_rgb(0xFB, 0xFB, 0xFA); // design-lint: data
-        let rows = mep_system_items(&[sys(2, [200, 30, 30]), sys(1, [30, 30, 200])], "", MepMark::Dash);
+        let rows = mep_system_items(
+            &[sys(2, [200, 30, 30]), sys(1, [30, 30, 200])],
+            "",
+            MepMark::Dash,
+        );
         let color_of = |id: i64| {
             let r = rows.iter().find(|r| r.id == Some(id)).unwrap();
             mep_swatch_color(r.mark, paper)
@@ -1921,7 +2126,10 @@ mod tests {
                 });
             });
         }
-        assert_eq!(ed.revision, rev, "a redraw of the run panel wrote to the model");
+        assert_eq!(
+            ed.revision, rev,
+            "a redraw of the run panel wrote to the model"
+        );
         assert_eq!(ed.model.mep_run(main).unwrap().system, before.system);
         // the panel's commit path: another system of the run's kind, one undo step back
         let kind = ed
@@ -1932,8 +2140,10 @@ mod tests {
             .find(|s| s.id == before.system)
             .unwrap()
             .kind;
-        ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.add_mep_system("xs34 other", kind).map(drop))))
-            .unwrap();
+        ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+            m.add_mep_system("xs34 other", kind).map(drop)
+        })))
+        .unwrap();
         let other = ed
             .model
             .mep_systems()
@@ -1942,9 +2152,14 @@ mod tests {
             .find(|s| s.name == "xs34 other")
             .unwrap()
             .id;
-        let s2 = RunSpec { system: other, ..before.clone() };
-        ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.update_mep_run(main, &s2))))
-            .unwrap();
+        let s2 = RunSpec {
+            system: other,
+            ..before.clone()
+        };
+        ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+            m.update_mep_run(main, &s2)
+        })))
+        .unwrap();
         assert_eq!(ed.model.mep_run(main).unwrap().system, other);
         ed.undo();
         assert_eq!(ed.model.mep_run(main).unwrap().system, before.system);
@@ -1959,12 +2174,22 @@ mod tests {
             color: [1, 2, 3],
         };
         let rows = run_system_rows(&[sys(1), sys(2)], 2, "gone");
-        assert_eq!(rows.iter().map(|r| r.id).collect::<Vec<_>>(), [Some(1), Some(2)]);
+        assert_eq!(
+            rows.iter().map(|r| r.id).collect::<Vec<_>>(),
+            [Some(1), Some(2)]
+        );
         let rows = run_system_rows(&[sys(1)], 7, "gone #7");
         assert_eq!((rows[0].id, rows[0].label.as_str()), (Some(7), "gone #7"));
-        assert_eq!(rows[0].mark, crate::tools::MepMark::Missing, "warning tone in Properties");
+        assert_eq!(
+            rows[0].mark,
+            crate::tools::MepMark::Missing,
+            "warning tone in Properties"
+        );
         assert_eq!(rows.len(), 2);
-        assert_eq!(crate::tools::mep_missing_label(false, 7), "Missing system (#7)");
+        assert_eq!(
+            crate::tools::mep_missing_label(false, 7),
+            "Missing system (#7)"
+        );
         assert!(crate::tools::mep_missing_label(true, 7).ends_with("(#7)"));
     }
 

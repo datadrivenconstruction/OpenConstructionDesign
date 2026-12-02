@@ -48,22 +48,38 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     match argv.first().and_then(|a| a.to_str()) {
         Some("ai-profile") => {
             let (a, json, quiet) = crate::ai_profile::parse(&argv[1..])?;
-            return Ok(Parsed { cmd: Cmd::AiProfile(a), json, quiet });
+            return Ok(Parsed {
+                cmd: Cmd::AiProfile(a),
+                json,
+                quiet,
+            });
         }
         #[cfg(feature = "ai")]
         Some("ai") => {
             let (a, json, quiet) = crate::ai::parse(&argv[1..])?;
-            return Ok(Parsed { cmd: Cmd::Ai(a), json, quiet });
+            return Ok(Parsed {
+                cmd: Cmd::Ai(a),
+                json,
+                quiet,
+            });
         }
         #[cfg(feature = "ai")]
         Some("tool") => {
             let (a, json, quiet, _) = crate::tool::parse(&argv[1..])?;
-            return Ok(Parsed { cmd: Cmd::Tool(a), json, quiet });
+            return Ok(Parsed {
+                cmd: Cmd::Tool(a),
+                json,
+                quiet,
+            });
         }
         #[cfg(not(feature = "ai"))]
-        Some("tool") => return Err("tool: this build has no assistant tools (build with --features ai)".into()),
+        Some("tool") => {
+            return Err("tool: this build has no assistant tools (build with --features ai)".into())
+        }
         #[cfg(not(feature = "ai"))]
-        Some("ai") => return Err("ai: this build has no assistant (build with --features ai)".into()),
+        Some("ai") => {
+            return Err("ai: this build has no assistant (build with --features ai)".into())
+        }
         _ => {}
     }
     let (mut json, mut quiet) = (false, false);
@@ -102,33 +118,67 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
                 exports.push((Format::parse(&f)?, PathBuf::from(o)));
             }
             "--out" | "-o" => out = Some(PathBuf::from(it.next().ok_or("--out needs a file")?)),
-            "--level" => level = Some(it.next().ok_or("--level needs a name")?.to_string_lossy().into_owned()),
+            "--level" => {
+                level = Some(
+                    it.next()
+                        .ok_or("--level needs a name")?
+                        .to_string_lossy()
+                        .into_owned(),
+                )
+            }
             "--allow-many" => allow_many = true,
             "--new" => fresh = true,
             "--levels" => {
-                let v = it.next().ok_or("--levels needs a number")?.to_string_lossy().into_owned();
-                let n = v.parse::<u32>().ok().filter(|n| (1..=crate::new::MAX_LEVELS).contains(n));
-                levels = Some(n.ok_or(format!("--levels {v}: expected 1 to {}", crate::new::MAX_LEVELS))?);
+                let v = it
+                    .next()
+                    .ok_or("--levels needs a number")?
+                    .to_string_lossy()
+                    .into_owned();
+                let n = v
+                    .parse::<u32>()
+                    .ok()
+                    .filter(|n| (1..=crate::new::MAX_LEVELS).contains(n));
+                levels = Some(n.ok_or(format!(
+                    "--levels {v}: expected 1 to {}",
+                    crate::new::MAX_LEVELS
+                ))?);
             }
             "--brief" => brief = Some(PathBuf::from(it.next().ok_or("--brief needs a file")?)),
-            "--metrics" => metrics = Some(PathBuf::from(it.next().ok_or("--metrics needs a file")?)),
+            "--metrics" => {
+                metrics = Some(PathBuf::from(it.next().ok_or("--metrics needs a file")?))
+            }
             "--force" | "--overwrite" => force = true,
             "--allow-unreviewed" => allow_unreviewed = true,
             "--sheets" => sheets = true,
-            "--auto-sheets" => crate::export::AUTO_SHEETS.store(true, std::sync::atomic::Ordering::Relaxed),
+            "--auto-sheets" => {
+                crate::export::AUTO_SHEETS.store(true, std::sync::atomic::Ordering::Relaxed)
+            }
             "--view" => {
-                let v = it.next().ok_or("--view needs plan:<level name>")?.to_string_lossy().into_owned();
+                let v = it
+                    .next()
+                    .ok_or("--view needs plan:<level name>")?
+                    .to_string_lossy()
+                    .into_owned();
                 let l = crate::export::parse_view(&v)?;
-                *crate::export::VIEW_LEVEL.lock().map_err(|e| e.to_string())? = Some(l);
+                *crate::export::VIEW_LEVEL
+                    .lock()
+                    .map_err(|e| e.to_string())? = Some(l);
             }
             "--ifc" => ifc = true,
-            o @ ("--parent" | "--depth" | "--name" | "--author" | "--message" | "--project-id" | "--erp-url" | "--revision-id"
-            | "--created-at" | "--imported-from") => {
-                let v = it.next().ok_or(format!("{o} needs a value"))?.to_string_lossy().into_owned();
+            o @ ("--parent" | "--depth" | "--name" | "--author" | "--message" | "--project-id"
+            | "--erp-url" | "--revision-id" | "--created-at" | "--imported-from") => {
+                let v = it
+                    .next()
+                    .ok_or(format!("{o} needs a value"))?
+                    .to_string_lossy()
+                    .into_owned();
                 kv.push((o[2..].to_string(), v));
             }
             "--param" => {
-                let v = it.next().ok_or("--param needs name=value")?.to_string_lossy();
+                let v = it
+                    .next()
+                    .ok_or("--param needs name=value")?
+                    .to_string_lossy();
                 let (k, v) = v.split_once('=').ok_or("--param needs name=value")?;
                 params.push((k.to_string(), v.to_string()));
             }
@@ -163,7 +213,11 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             if exports.is_empty() {
                 return Err("open: at least one --export <fmt> <out> is required".into());
             }
-            Cmd::Open { file, exports, force }
+            Cmd::Open {
+                file,
+                exports,
+                force,
+            }
         }
         "info" => {
             no_export()?;
@@ -178,14 +232,24 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         }
         "new" => {
             no_export()?;
-            Cmd::New(crate::new::NewArgs { out: one("output file")?, levels: levels.unwrap_or(1), force })
+            Cmd::New(crate::new::NewArgs {
+                out: one("output file")?,
+                levels: levels.unwrap_or(1),
+                force,
+            })
         }
         "run" => {
             let (project, script) = match (&pos[1..], fresh) {
                 ([project, script], false) => (Some(PathBuf::from(project)), PathBuf::from(script)),
                 ([script], true) => (None, PathBuf::from(script)),
-                ([_, _], true) => return Err("run --new: give only the script, the project is made fresh".into()),
-                _ => return Err("run: expected <project> <script.lua>, or --new <script.lua>".into()),
+                ([_, _], true) => {
+                    return Err("run --new: give only the script, the project is made fresh".into())
+                }
+                _ => {
+                    return Err(
+                        "run: expected <project> <script.lua>, or --new <script.lua>".into(),
+                    )
+                }
             };
             if levels.is_some() && project.is_some() {
                 return Err("run: --levels is only for --new".into());
@@ -203,7 +267,9 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         }
         "gen" => {
             if pos.len() > 1 {
-                return Err("gen: unexpected argument, use --brief <file> --out <model.ddc>".into());
+                return Err(
+                    "gen: unexpected argument, use --brief <file> --out <model.ddc>".into(),
+                );
             }
             #[cfg(feature = "link")]
             {
@@ -223,7 +289,12 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         "publish" => {
             #[cfg(feature = "link")]
             {
-                let get = |k: &str| kv.iter().rev().find(|(n, _)| n == k).map(|(_, v)| v.clone());
+                let get = |k: &str| {
+                    kv.iter()
+                        .rev()
+                        .find(|(n, _)| n == k)
+                        .map(|(_, v)| v.clone())
+                };
                 Cmd::Publish(crate::publish::Args {
                     file: one("file.ddc")?,
                     out: out.ok_or("publish: --out <rev.ddcrev> is required")?,

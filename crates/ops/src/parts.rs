@@ -107,7 +107,12 @@ impl fmt::Display for PartName {
                 FaceName::Start => f.write_str("face:start"),
                 FaceName::End => f.write_str("face:end"),
                 FaceName::Tag(t) => {
-                    write!(f, "face:{}.{}", t >> FACE_LOCAL_BITS, t & (FACE_LOCAL_MAX - 1))
+                    write!(
+                        f,
+                        "face:{}.{}",
+                        t >> FACE_LOCAL_BITS,
+                        t & (FACE_LOCAL_MAX - 1)
+                    )
                 }
             },
             PartName::Edge(i) => write!(f, "edge:{i}"),
@@ -138,16 +143,29 @@ pub enum PartGeo {
     Point(Pt),
     Polyline(Vec<Pt>),
     /// Planar face: outward unit normal; loops counter-clockwise seen from outside.
-    Plane { origin: Pt, normal: Pt, loops: Vec<Vec<Pt>> },
+    Plane {
+        origin: Pt,
+        normal: Pt,
+        loops: Vec<Vec<Pt>>,
+    },
 }
 
 /// Element geometry as the resolver needs it (the model lowers its rows to this).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Shape {
     /// Straight wall: axis a -> b at the base elevation (`a[2]`), centred thickness.
-    Wall { a: Pt, b: Pt, thickness: f64, height: f64 },
+    Wall {
+        a: Pt,
+        b: Pt,
+        thickness: f64,
+        height: f64,
+    },
     /// Plan outline (either orientation) with the top elevation and the thickness below it.
-    Slab { outline: Vec<[f64; 2]>, top: f64, thickness: f64 },
+    Slab {
+        outline: Vec<[f64; 2]>,
+        top: f64,
+        thickness: f64,
+    },
     /// Grid, beam, brace, column axis, reference plane trace.
     Line { a: Pt, b: Pt },
     /// Closed solid as tagged planar polygons; one tag may have several polygons.
@@ -198,15 +216,27 @@ pub enum Unresolved {
     #[error("{r}: a selection set has no single geometry")]
     NotSingle { r: String },
     #[error("{r}: `{part}` is not a part name ({why})")]
-    BadPart { r: String, part: String, why: &'static str },
+    BadPart {
+        r: String,
+        part: String,
+        why: &'static str,
+    },
     #[error("{r}: `{part}` does not apply to a {kind}")]
-    NotOnKind { r: String, part: String, kind: &'static str },
+    NotOnKind {
+        r: String,
+        part: String,
+        kind: &'static str,
+    },
     #[error("{r}: edge {index} does not exist, the outline has {count} edges")]
     NoSuchEdge { r: String, index: u32, count: usize },
     #[error("{r}: `{part}` is gone, an edit of this element removed it")]
     NoSuchFace { r: String, part: String },
     #[error("{r}: `{part}` matches several faces ({}); name one of them", .tags.join(", "))]
-    Ambiguous { r: String, part: String, tags: Vec<String> },
+    Ambiguous {
+        r: String,
+        part: String,
+        tags: Vec<String>,
+    },
     #[error("{r}: name a face, edge or axis of it")]
     NeedsPart { r: String },
     #[error("{r}: geometry is degenerate")]
@@ -249,8 +279,14 @@ pub fn resolve(src: &dyn PartSource, r: &Ref) -> Result<PartGeo, Unresolved> {
                 // Only an end point can hang on a part (`slab:9/edge:3/end:a`).
                 let inner = resolve(src, of)?;
                 return match (name, inner) {
-                    (PartName::End(e), PartGeo::Polyline(pts)) => Ok(PartGeo::Point(end_of(&pts, e))),
-                    _ => Err(Unresolved::NotOnKind { r: label, part: part.clone(), kind: "part" }),
+                    (PartName::End(e), PartGeo::Polyline(pts)) => {
+                        Ok(PartGeo::Point(end_of(&pts, e)))
+                    }
+                    _ => Err(Unresolved::NotOnKind {
+                        r: label,
+                        part: part.clone(),
+                        kind: "part",
+                    }),
                 };
             }
             let shape = root_shape(src, of)?;
@@ -268,10 +304,14 @@ fn root_shape(src: &dyn PartSource, r: &Ref) -> Result<Shape, Unresolved> {
     let label = r.label();
     let (cat, id) = match r {
         Ref::Id { cat, id } => (*cat, *id),
-        Ref::Name { cat, name } => {
-            (*cat, src.id_by_name(*cat, name).ok_or(Unresolved::NoName { r: label.clone() })?)
-        }
-        Ref::New { slot } => src.slot(*slot).ok_or(Unresolved::NoSlot { r: label.clone() })?,
+        Ref::Name { cat, name } => (
+            *cat,
+            src.id_by_name(*cat, name)
+                .ok_or(Unresolved::NoName { r: label.clone() })?,
+        ),
+        Ref::New { slot } => src
+            .slot(*slot)
+            .ok_or(Unresolved::NoSlot { r: label.clone() })?,
         Ref::Set { .. } => return Err(Unresolved::NotSingle { r: label }),
         Ref::Part { .. } => return Err(Unresolved::NeedsPart { r: label }),
     };
@@ -287,16 +327,26 @@ fn end_of(pts: &[Pt], e: End) -> Pt {
 
 fn line(a: Pt, b: Pt, label: &str) -> Result<PartGeo, Unresolved> {
     if dist(a, b) < EPS {
-        return Err(Unresolved::Degenerate { r: label.to_owned() });
+        return Err(Unresolved::Degenerate {
+            r: label.to_owned(),
+        });
     }
     Ok(PartGeo::Polyline(vec![a, b]))
 }
 
 fn part_of(shape: &Shape, name: PartName, label: &str, part: &str) -> Result<PartGeo, Unresolved> {
-    let not_on = || Unresolved::NotOnKind { r: label.to_owned(), part: part.to_owned(), kind: shape.kind() };
-    let degenerate = || Unresolved::Degenerate { r: label.to_owned() };
+    let not_on = || Unresolved::NotOnKind {
+        r: label.to_owned(),
+        part: part.to_owned(),
+        kind: shape.kind(),
+    };
+    let degenerate = || Unresolved::Degenerate {
+        r: label.to_owned(),
+    };
     match shape {
-        Shape::Empty => Err(Unresolved::NoGeometry { r: label.to_owned() }),
+        Shape::Empty => Err(Unresolved::NoGeometry {
+            r: label.to_owned(),
+        }),
         Shape::Line { a, b } => match name {
             PartName::Axis => line(*a, *b, label),
             PartName::End(e) => {
@@ -309,7 +359,12 @@ fn part_of(shape: &Shape, name: PartName, label: &str, part: &str) -> Result<Par
             }
             _ => Err(not_on()),
         },
-        Shape::Wall { a, b, thickness, height } => {
+        Shape::Wall {
+            a,
+            b,
+            thickness,
+            height,
+        } => {
             let len = dist([a[0], a[1], 0.0], [b[0], b[1], 0.0]);
             if len < EPS || *thickness <= 0.0 || *height <= 0.0 {
                 return Err(degenerate());
@@ -323,7 +378,11 @@ fn part_of(shape: &Shape, name: PartName, label: &str, part: &str) -> Result<Par
             let up = [0.0, 0.0, *height];
             let (al, bl) = (add(a, scale(nl, h)), add(b, scale(nl, h)));
             let (ar, br) = (add(a, scale(nl, -h)), add(b, scale(nl, -h)));
-            let face = |origin: Pt, normal: Pt, pts: Vec<Pt>| PartGeo::Plane { origin, normal, loops: vec![pts] };
+            let face = |origin: Pt, normal: Pt, pts: Vec<Pt>| PartGeo::Plane {
+                origin,
+                normal,
+                loops: vec![pts],
+            };
             match name {
                 PartName::Axis => Ok(PartGeo::Polyline(vec![a, b])),
                 PartName::Mid | PartName::Center => Ok(PartGeo::Point(scale(add(a, b), 0.5))),
@@ -332,22 +391,38 @@ fn part_of(shape: &Shape, name: PartName, label: &str, part: &str) -> Result<Par
                 PartName::Face(FaceName::Left) => {
                     Ok(face(al, nl, vec![al, add(al, up), add(bl, up), bl]))
                 }
-                PartName::Face(FaceName::Right) => {
-                    Ok(face(ar, scale(nl, -1.0), vec![ar, br, add(br, up), add(ar, up)]))
-                }
+                PartName::Face(FaceName::Right) => Ok(face(
+                    ar,
+                    scale(nl, -1.0),
+                    vec![ar, br, add(br, up), add(ar, up)],
+                )),
                 PartName::Face(FaceName::Top) => {
                     let t = |p: Pt| add(p, up);
-                    Ok(face(t(a), [0.0, 0.0, 1.0], vec![t(ar), t(br), t(bl), t(al)]))
+                    Ok(face(
+                        t(a),
+                        [0.0, 0.0, 1.0],
+                        vec![t(ar), t(br), t(bl), t(al)],
+                    ))
                 }
-                PartName::Face(FaceName::Bottom) => Ok(face(a, [0.0, 0.0, -1.0], vec![al, bl, br, ar])),
-                PartName::Face(FaceName::Start) => {
-                    Ok(face(a, scale(u, -1.0), vec![al, ar, add(ar, up), add(al, up)]))
+                PartName::Face(FaceName::Bottom) => {
+                    Ok(face(a, [0.0, 0.0, -1.0], vec![al, bl, br, ar]))
                 }
-                PartName::Face(FaceName::End) => Ok(face(b, u, vec![br, bl, add(bl, up), add(br, up)])),
+                PartName::Face(FaceName::Start) => Ok(face(
+                    a,
+                    scale(u, -1.0),
+                    vec![al, ar, add(ar, up), add(al, up)],
+                )),
+                PartName::Face(FaceName::End) => {
+                    Ok(face(b, u, vec![br, bl, add(bl, up), add(br, up)]))
+                }
                 PartName::Face(FaceName::Tag(_)) | PartName::Edge(_) => Err(not_on()),
             }
         }
-        Shape::Slab { outline, top, thickness } => {
+        Shape::Slab {
+            outline,
+            top,
+            thickness,
+        } => {
             let n = outline.len();
             if n < 3 || *thickness <= 0.0 || signed_area(outline).abs() < EPS * EPS {
                 return Err(degenerate());
@@ -357,9 +432,16 @@ fn part_of(shape: &Shape, name: PartName, label: &str, part: &str) -> Result<Par
                 PartName::Edge(i) => {
                     let i = i as usize;
                     if i >= n {
-                        return Err(Unresolved::NoSuchEdge { r: label.to_owned(), index: i as u32, count: n });
+                        return Err(Unresolved::NoSuchEdge {
+                            r: label.to_owned(),
+                            index: i as u32,
+                            count: n,
+                        });
                     }
-                    Ok(PartGeo::Polyline(vec![at(outline[i], *top), at(outline[(i + 1) % n], *top)]))
+                    Ok(PartGeo::Polyline(vec![
+                        at(outline[i], *top),
+                        at(outline[(i + 1) % n], *top),
+                    ]))
                 }
                 PartName::Face(FaceName::Top) | PartName::Face(FaceName::Bottom) => {
                     let is_top = name == PartName::Face(FaceName::Top);
@@ -370,7 +452,11 @@ fn part_of(shape: &Shape, name: PartName, label: &str, part: &str) -> Result<Par
                         pts.reverse();
                     }
                     let normal = [0.0, 0.0, if is_top { 1.0 } else { -1.0 }];
-                    Ok(PartGeo::Plane { origin: pts[0], normal, loops: vec![pts] })
+                    Ok(PartGeo::Plane {
+                        origin: pts[0],
+                        normal,
+                        loops: vec![pts],
+                    })
                 }
                 _ => Err(not_on()),
             }
@@ -383,12 +469,19 @@ fn part_of(shape: &Shape, name: PartName, label: &str, part: &str) -> Result<Par
             let tag = match name {
                 PartName::Face(FaceName::Tag(t)) => {
                     if !by_tag.contains_key(&t) {
-                        return Err(Unresolved::NoSuchFace { r: label.to_owned(), part: part.to_owned() });
+                        return Err(Unresolved::NoSuchFace {
+                            r: label.to_owned(),
+                            part: part.to_owned(),
+                        });
                     }
                     t
                 }
                 PartName::Face(FaceName::Top) | PartName::Face(FaceName::Bottom) => {
-                    let sign = if name == PartName::Face(FaceName::Top) { 1.0 } else { -1.0 };
+                    let sign = if name == PartName::Face(FaceName::Top) {
+                        1.0
+                    } else {
+                        -1.0
+                    };
                     flat_face(&by_tag, sign, label, part)?
                 }
                 _ => return Err(not_on()),
@@ -396,7 +489,11 @@ fn part_of(shape: &Shape, name: PartName, label: &str, part: &str) -> Result<Par
             let polys = &by_tag[&tag];
             let normal = newell(&polys[0].pts).ok_or_else(degenerate)?;
             let loops: Vec<Vec<Pt>> = polys.iter().map(|f| f.pts.clone()).collect();
-            Ok(PartGeo::Plane { origin: loops[0][0], normal, loops })
+            Ok(PartGeo::Plane {
+                origin: loops[0][0],
+                normal,
+                loops,
+            })
         }
     }
 }
@@ -410,7 +507,9 @@ fn flat_face(
 ) -> Result<u32, Unresolved> {
     let mut best: Vec<(u32, f64)> = Vec::new();
     for (tag, polys) in by_tag {
-        let flat = polys.iter().all(|f| newell(&f.pts).is_some_and(|n| n[2] * sign > 1.0 - 1e-6));
+        let flat = polys
+            .iter()
+            .all(|f| newell(&f.pts).is_some_and(|n| n[2] * sign > 1.0 - 1e-6));
         if !flat {
             continue;
         }
@@ -422,12 +521,18 @@ fn flat_face(
         }
     }
     match best.as_slice() {
-        [] => Err(Unresolved::NoSuchFace { r: label.to_owned(), part: part.to_owned() }),
+        [] => Err(Unresolved::NoSuchFace {
+            r: label.to_owned(),
+            part: part.to_owned(),
+        }),
         [(t, _)] => Ok(*t),
         many => Err(Unresolved::Ambiguous {
             r: label.to_owned(),
             part: part.to_owned(),
-            tags: many.iter().map(|(t, _)| PartName::Face(FaceName::Tag(*t)).to_string()).collect(),
+            tags: many
+                .iter()
+                .map(|(t, _)| PartName::Face(FaceName::Tag(*t)).to_string())
+                .collect(),
         }),
     }
 }
@@ -450,11 +555,12 @@ fn dist(a: Pt, b: Pt) -> f64 {
 
 fn signed_area(pts: &[[f64; 2]]) -> f64 {
     let n = pts.len();
-    (0..n).map(|i| {
-        let (p, q) = (pts[i], pts[(i + 1) % n]);
-        p[0] * q[1] - q[0] * p[1]
-    })
-    .sum::<f64>()
+    (0..n)
+        .map(|i| {
+            let (p, q) = (pts[i], pts[(i + 1) % n]);
+            p[0] * q[1] - q[0] * p[1]
+        })
+        .sum::<f64>()
         / 2.0
 }
 

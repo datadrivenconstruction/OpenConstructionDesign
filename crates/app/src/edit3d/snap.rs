@@ -18,8 +18,8 @@ use ddc_geom::nurbs::{Curve, Surface};
 use super::exact::{d, g, Shape3};
 use super::math::{ray_segment, seg_seg, Cam};
 use super::pick::{Bodies, Cat, Hit3, Query};
-use crate::snap_core::{Feat, SnapRef};
 use super::plane::WorkPlane;
+use crate::snap_core::{Feat, SnapRef};
 
 /// Snap kind; the order is the priority.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -143,7 +143,11 @@ impl Snap {
     pub fn plan_hit(&self) -> Option<crate::snap_core::SnapHit> {
         Some(crate::snap_core::SnapHit {
             kind: self.kind.plan_kind()?,
-            p: ddc_geom::v3(f64::from(self.p.x), f64::from(self.p.y), f64::from(self.p.z)),
+            p: ddc_geom::v3(
+                f64::from(self.p.x),
+                f64::from(self.p.y),
+                f64::from(self.p.z),
+            ),
             refs: self.refs,
         })
     }
@@ -212,7 +216,12 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
         }
         let px = cam.px_dist(p, inp.pos);
         if px <= inp.radius {
-            out.push(Snap { kind, p, px, refs: [None, None] });
+            out.push(Snap {
+                kind,
+                p,
+                px,
+                refs: [None, None],
+            });
         }
     };
 
@@ -256,11 +265,17 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
 
     let mut edges: Vec<[Vec3; 2]> = vec![];
     for &(_, i) in &near {
-        let wall = bodies.list[i].target.filter(|t| t.cat == Cat::Wall).map(|t| t.id);
+        let wall = bodies.list[i]
+            .target
+            .filter(|t| t.cat == Cat::Wall)
+            .map(|t| t.id);
         let tag = |out: &mut Vec<Snap>, from: usize, feat: Feat| {
             if let Some(id) = wall {
                 for s in &mut out[from..] {
-                    s.refs[0] = Some(SnapRef { target: ddc_model::Target::Wall(id), feat });
+                    s.refs[0] = Some(SnapRef {
+                        target: ddc_model::Target::Wall(id),
+                        feat,
+                    });
                 }
             }
         };
@@ -425,7 +440,9 @@ pub fn curve_near(cam: &Cam, pos: Pos2, c: &Curve) -> (f64, Vec3, f32) {
         (p, cam.px_dist(p, pos))
     };
     let ts: Vec<f64> = (0..=N).map(|k| a + (b - a) * k as f64 / N as f64).collect();
-    let k = (0..=N).min_by(|&i, &j| at(ts[i]).1.total_cmp(&at(ts[j]).1)).unwrap_or(0);
+    let k = (0..=N)
+        .min_by(|&i, &j| at(ts[i]).1.total_cmp(&at(ts[j]).1))
+        .unwrap_or(0);
     let (mut lo, mut hi) = (ts[k.saturating_sub(1)], ts[(k + 1).min(N)]);
     let r = 0.5 * (5f64.sqrt() - 1.0);
     for _ in 0..48 {
@@ -450,7 +467,10 @@ fn iso_params(s: &Surface) -> (Vec<f64>, Vec<f64>) {
         t.dedup_by(|x, y| (*x - *y).abs() < 1e-12);
         t
     };
-    (lines(s.domain_u(), s.knots_u()), lines(s.domain_v(), s.knots_v()))
+    (
+        lines(s.domain_u(), s.knots_u()),
+        lines(s.domain_v(), s.knots_v()),
+    )
 }
 
 /// Intersection of two 3D segments (no more than 1 mm apart), otherwise None.
@@ -523,25 +543,62 @@ mod tests {
         let s = Scene::default();
         let eye = cam.eye;
         let f = b.feature(0, &s).clone();
-        let wall = Some(SnapRef { target: ddc_model::Target::Wall(12), feat: Feat::End(0) });
+        let wall = Some(SnapRef {
+            target: ddc_model::Target::Wall(12),
+            feat: Feat::End(0),
+        });
         // the vertex nearest the eye
-        let v = f.verts.iter().copied().min_by(|a, c| (*a - eye).length().total_cmp(&(*c - eye).length())).unwrap();
-        let got = candidates(&mut b, &s, &input(&cam, cam.to_screen(v).unwrap() + vec2(2.0, 1.0), None));
+        let v = f
+            .verts
+            .iter()
+            .copied()
+            .min_by(|a, c| (*a - eye).length().total_cmp(&(*c - eye).length()))
+            .unwrap();
+        let got = candidates(
+            &mut b,
+            &s,
+            &input(&cam, cam.to_screen(v).unwrap() + vec2(2.0, 1.0), None),
+        );
         assert_eq!(got[0].kind, SnapKind::Vertex);
         assert_eq!(got[0].refs[0], wall);
         // the middle of the nearest edge says "mid" of wall 12
-        let m = f.edges.iter().map(|[a, b]| (*a + *b) * 0.5).min_by(|a, c| (*a - eye).length().total_cmp(&(*c - eye).length())).unwrap();
+        let m = f
+            .edges
+            .iter()
+            .map(|[a, b]| (*a + *b) * 0.5)
+            .min_by(|a, c| (*a - eye).length().total_cmp(&(*c - eye).length()))
+            .unwrap();
         let got = candidates(&mut b, &s, &input(&cam, cam.to_screen(m).unwrap(), None));
-        let mid = got.iter().find(|s| s.kind == SnapKind::Mid && (s.p - m).length() < 1e-4).expect("mid");
-        assert_eq!(mid.refs[0].map(|r| (r.target, r.feat)), Some((ddc_model::Target::Wall(12), Feat::Mid)));
+        let mid = got
+            .iter()
+            .find(|s| s.kind == SnapKind::Mid && (s.p - m).length() < 1e-4)
+            .expect("mid");
+        assert_eq!(
+            mid.refs[0].map(|r| (r.target, r.feat)),
+            Some((ddc_model::Target::Wall(12), Feat::Mid))
+        );
         // the shared plan hit keeps the refs and the plan kind; 3D-only kinds have none
         let h = mid.plan_hit().expect("plan hit");
-        assert_eq!((h.kind, h.refs[0]), (crate::snap::SnapKind::Midpoint, mid.refs[0]));
-        assert!(Snap { kind: SnapKind::Plane, p: Vec3::ZERO, px: 0.0, refs: [None, None] }.plan_hit().is_none());
+        assert_eq!(
+            (h.kind, h.refs[0]),
+            (crate::snap::SnapKind::Midpoint, mid.refs[0])
+        );
+        assert!(Snap {
+            kind: SnapKind::Plane,
+            p: Vec3::ZERO,
+            px: 0.0,
+            refs: [None, None]
+        }
+        .plan_hit()
+        .is_none());
         // a column carries no wall refs
         let (pos, tris) = bar(Vec3::ZERO, Vec3::Z, 1.0, 1.0, Vec3::X);
         let mut col = Bodies::from_list(vec![Body::own(Target::new(Cat::Column, 1), pos, tris, 0)]);
-        let got = candidates(&mut col, &s, &input(&cam, cam.to_screen(v).unwrap() + vec2(2.0, 1.0), None));
+        let got = candidates(
+            &mut col,
+            &s,
+            &input(&cam, cam.to_screen(v).unwrap() + vec2(2.0, 1.0), None),
+        );
         assert!(got.iter().all(|s| s.refs == [None, None]));
     }
 
@@ -551,7 +608,13 @@ mod tests {
         let mut list = vec![];
         for i in 0..400 {
             let (x, y) = ((i % 20) as f32 * 3.0, (i / 20) as f32 * 3.0);
-            let (pos, tris) = bar(Vec3::new(x, y, 0.0), Vec3::new(x, y, 3.0), 1.0, 1.0, Vec3::X);
+            let (pos, tris) = bar(
+                Vec3::new(x, y, 0.0),
+                Vec3::new(x, y, 3.0),
+                1.0,
+                1.0,
+                Vec3::X,
+            );
             list.push(Body::own(Target::new(Cat::Wall, i + 1), pos, tris, 0));
         }
         let mut b = Bodies::from_list(list);
@@ -590,7 +653,12 @@ mod tests {
         let base = crate::scene_ids::EXT_BASE;
         let mesh = |e: u32, o: Vec3| {
             let (pos, tris) = bar(o, o + Vec3::Z, 1.0, 1.0, Vec3::X);
-            SceneMesh { element: e, tag: 0, positions: pos.iter().map(|p| p.to_array()).collect(), triangles: tris }
+            SceneMesh {
+                element: e,
+                tag: 0,
+                positions: pos.iter().map(|p| p.to_array()).collect(),
+                triangles: tris,
+            }
         };
         // three parts of one terrain element, plus a second mesh of the first part
         let s = Scene::new(vec![
@@ -609,7 +677,11 @@ mod tests {
             let v = b.feature(0, &s).verts[0];
             let at = cam.to_screen(v).unwrap() + vec2(2.0, 1.0);
             let mut inp = input(&cam, at, None);
-            inp.query = Query { index, clip: None, full: true };
+            inp.query = Query {
+                index,
+                clip: None,
+                full: true,
+            };
             let got = candidates(&mut b, &s, &inp);
             let first = got.first().expect("a snap point");
             assert!(first.px <= RADIUS);
@@ -619,14 +691,28 @@ mod tests {
     #[test]
     fn grid_body_not_snap_target() {
         let code = crate::editor::structx::code_of("grid").unwrap();
-        let (pos, tris) = bar(Vec3::new(-2.0, 0.0, 0.0), Vec3::new(2.0, 0.0, 0.0), 0.5, 0.5, Vec3::Z);
-        let b = Bodies::from_list(vec![Body::own(Target::new(Cat::Ext(code), 3), pos, tris, 0)]);
+        let (pos, tris) = bar(
+            Vec3::new(-2.0, 0.0, 0.0),
+            Vec3::new(2.0, 0.0, 0.0),
+            0.5,
+            0.5,
+            Vec3::Z,
+        );
+        let b = Bodies::from_list(vec![Body::own(
+            Target::new(Cat::Ext(code), 3),
+            pos,
+            tris,
+            0,
+        )]);
         let (_, cam) = setup();
         let mut b = b;
         let on = cam.to_screen(Vec3::ZERO).unwrap();
         let s = Scene::default();
         let r = cam.ray(on);
-        assert!(!b.hits_in(&s, &r, &Query::default()).is_empty(), "the ribbon is hit");
+        assert!(
+            !b.hits_in(&s, &r, &Query::default()).is_empty(),
+            "the ribbon is hit"
+        );
         let out = candidates(&mut b, &s, &input(&cam, on, None));
         assert!(
             out.iter().all(|c| c.kind != SnapKind::Face),
@@ -696,7 +782,11 @@ mod tests {
         let mut b = Bodies::from_list(vec![]);
         let s = Scene::default();
         let (r, dist) = (0.8f64, 2.0f64);
-        let sh = [Shape3::new(Target::new(Cat::Column, 7), vec![circle(Vec3::new(0.0, 0.0, 1.5), r)], None)];
+        let sh = [Shape3::new(
+            Target::new(Cat::Column, 7),
+            vec![circle(Vec3::new(0.0, 0.0, 1.5), r)],
+            None,
+        )];
         let (tx, ty) = (r * r / dist, r * (1.0 - r * r / (dist * dist)).sqrt());
         let want = Vec3::new(tx as f32, ty as f32, 1.5);
         let at = cam.to_screen(want).unwrap() + vec2(1.0, 1.0);
@@ -716,7 +806,11 @@ mod tests {
         let c = candidates(&mut b, &s, &inp);
         assert!(c.iter().all(|s| s.kind != SnapKind::Tangent) && c[0].kind == SnapKind::Curve);
         // a third of the circle by arc length
-        let third = Vec3::new((r * (2.0 * std::f64::consts::PI / 3.0).cos()) as f32, (r * (2.0 * std::f64::consts::PI / 3.0).sin()) as f32, 1.5);
+        let third = Vec3::new(
+            (r * (2.0 * std::f64::consts::PI / 3.0).cos()) as f32,
+            (r * (2.0 * std::f64::consts::PI / 3.0).sin()) as f32,
+            1.5,
+        );
         let mut inp = input(&cam, cam.to_screen(third).unwrap() + vec2(2.0, 0.0), None);
         inp.shapes = &sh;
         let c = candidates(&mut b, &s, &inp);
@@ -731,7 +825,17 @@ mod tests {
         // the exact patch on the top face of the column (u along x, v along y)
         let p = |x: f64, y: f64| ddc_geom::v3(x, y, 1.0);
         let k = vec![0.0, 0.0, 1.0, 1.0];
-        let sf = Surface::new(1, 1, k.clone(), k, 2, 2, vec![p(-0.5, -0.5), p(-0.5, 0.5), p(0.5, -0.5), p(0.5, 0.5)], vec![1.0; 4]).unwrap();
+        let sf = Surface::new(
+            1,
+            1,
+            k.clone(),
+            k,
+            2,
+            2,
+            vec![p(-0.5, -0.5), p(-0.5, 0.5), p(0.5, -0.5), p(0.5, 0.5)],
+            vec![1.0; 4],
+        )
+        .unwrap();
         let sh = [Shape3::new(Target::new(Cat::Column, 1), vec![], Some(sf))];
         let base = Vec3::new(0.0, 0.1, 1.0);
         let off = cam.m_per_px(base) * 3.0;
@@ -740,10 +844,23 @@ mod tests {
         let mut inp = input(&cam, at, None);
         inp.shapes = &sh;
         let c = candidates(&mut b, &s, &inp);
-        let surf = c.iter().position(|s| s.kind == SnapKind::Surface).expect("surface snap");
-        assert!((c[surf].p.z - 1.0).abs() < 1e-6 && (c[surf].p - target).length() < off, "{:?}", c[surf]);
-        let iso = c.iter().find(|s| s.kind == SnapKind::Iso).expect("iso snap");
-        assert!(iso.p.x.abs() < 1e-5 && (iso.p.z - 1.0).abs() < 1e-6, "{iso:?}");
+        let surf = c
+            .iter()
+            .position(|s| s.kind == SnapKind::Surface)
+            .expect("surface snap");
+        assert!(
+            (c[surf].p.z - 1.0).abs() < 1e-6 && (c[surf].p - target).length() < off,
+            "{:?}",
+            c[surf]
+        );
+        let iso = c
+            .iter()
+            .find(|s| s.kind == SnapKind::Iso)
+            .expect("iso snap");
+        assert!(
+            iso.p.x.abs() < 1e-5 && (iso.p.z - 1.0).abs() < 1e-6,
+            "{iso:?}"
+        );
         if let Some(f) = c.iter().position(|s| s.kind == SnapKind::Face) {
             assert!(surf < f);
         }
@@ -758,7 +875,9 @@ mod tests {
         let ex = [0usize];
         inp.exclude = &ex;
         let c = candidates(&mut b, &s, &inp);
-        assert!(c.iter().all(|s| s.kind != SnapKind::Surface && s.kind != SnapKind::Iso));
+        assert!(c
+            .iter()
+            .all(|s| s.kind != SnapKind::Surface && s.kind != SnapKind::Iso));
     }
 
     #[test]
@@ -883,7 +1002,13 @@ mod budget {
         let mut list = vec![];
         for i in 0..5000 {
             let (x, y) = ((i % 100) as f32 * 3.0, (i / 100) as f32 * 3.0);
-            let (pos, tris) = bar(Vec3::new(x, y, 0.0), Vec3::new(x, y, 3.0), 1.0, 1.0, Vec3::X);
+            let (pos, tris) = bar(
+                Vec3::new(x, y, 0.0),
+                Vec3::new(x, y, 3.0),
+                1.0,
+                1.0,
+                Vec3::X,
+            );
             list.push(Body::own(Target::new(Cat::Wall, i + 1), pos, tris, 0));
         }
         let mut b = Bodies::from_list(list);
@@ -912,6 +1037,9 @@ mod budget {
             candidates(&mut b, &s, &inp);
             worst = worst.max(t.elapsed().as_secs_f64() * 1000.0);
         }
-        assert!(worst <= 4.0, "{worst} ms per query on 5000 bodies, budget 4 ms");
+        assert!(
+            worst <= 4.0,
+            "{worst} ms per query on 5000 bodies, budget 4 ms"
+        );
     }
 }

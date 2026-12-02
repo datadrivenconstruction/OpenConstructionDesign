@@ -17,13 +17,13 @@ use ddc_ai::{
     StreamEvent, TurnEnd,
 };
 use ddc_app::ai::plan::{fingerprint, NewElem, PlanOp};
-use ddc_app::ai::value_edit::{Field, Num, Value};
-use ddc_app::query::Val;
 use ddc_app::ai::ui::logic::{self, ErrKind};
 use ddc_app::ai::ui::steps;
 use ddc_app::ai::validate::{IssueLevel, LARGE_PLAN};
+use ddc_app::ai::value_edit::{Field, Num, Value};
 use ddc_app::ai::{AiError, SessionCfg, UiEvent, UiSession, ViewCtx};
 use ddc_app::editor::{Editor, OpFn, Sel};
+use ddc_app::query::Val;
 use ddc_model::checks::{CheckRule, CheckScope, Finding, Fix, Severity};
 use ddc_model::{Error, Model, PVal, WallSpec};
 use e2e_ai_common::*;
@@ -236,8 +236,14 @@ fn said(key: &str) {
     let ru = ddc_ui::Catalog::new(ddc_ui::Lang::Ru).t(key);
     assert_ne!(en, key, "no English text for {key}");
     assert_ne!(ru, key, "no Russian text for {key}");
-    assert!(cyrillic(&ru), "{key}: the Russian text is not Russian: {ru:?}");
-    assert!(!cyrillic(&en), "{key}: the English text is not English: {en:?}");
+    assert!(
+        cyrillic(&ru),
+        "{key}: the Russian text is not Russian: {ru:?}"
+    );
+    assert!(
+        !cyrillic(&en),
+        "{key}: the English text is not English: {en:?}"
+    );
 }
 
 /// A failure as the panel titles it, with its words in both languages.
@@ -252,7 +258,10 @@ fn step_said(err: Option<&str>) -> steps::Why {
     let w = steps::why(err.unwrap_or(""));
     let en = steps::why_text(&ddc_ui::Catalog::new(ddc_ui::Lang::En), w);
     let ru = steps::why_text(&ddc_ui::Catalog::new(ddc_ui::Lang::Ru), w);
-    assert!(cyrillic(&ru) && !cyrillic(&en), "{w:?}: en {en:?}, ru {ru:?}");
+    assert!(
+        cyrillic(&ru) && !cyrillic(&en),
+        "{w:?}: en {en:?}, ru {ru:?}"
+    );
     w
 }
 
@@ -301,7 +310,11 @@ fn refused(s: &mut UiSession, ed: &mut Editor, file: Option<&Path>, want: AiErro
     let before = live(ed, file);
     assert_eq!(s.apply(ed), Err(want.clone()));
     seen(&want);
-    assert_eq!(live(ed, file), before, "a refused Apply ({want:?}) moved something");
+    assert_eq!(
+        live(ed, file),
+        before,
+        "a refused Apply ({want:?}) moved something"
+    );
 }
 
 fn edit_live(ed: &mut Editor, y: f64) {
@@ -357,7 +370,11 @@ impl Provider for ThenHang {
 }
 
 fn then_hang(tools: Vec<Script>) -> (Arc<ThenHang>, mpsc::Receiver<()>) {
-    let turns = if tools.is_empty() { vec![] } else { script(tools) };
+    let turns = if tools.is_empty() {
+        vec![]
+    } else {
+        script(tools)
+    };
     let scripted = turns.len();
     let (tx, rx) = mpsc::channel();
     let p = Arc::new(ThenHang {
@@ -462,12 +479,22 @@ fn each_capability_drafts_previews_and_applies_in_one_undo_step() {
         let (mut s, provider) = ask(&mut ed, cap);
         let results = tool_results(&provider);
         assert!(results.iter().all(|r| !r.1), "{cap:?}: {results:?}");
-        assert_eq!(live(&ed, None), before, "{cap:?}: the draft reached the live model");
+        assert_eq!(
+            live(&ed, None),
+            before,
+            "{cap:?}: the draft reached the live model"
+        );
         let plan = plan_of(&s);
         assert!(!plan.items.is_empty(), "{cap:?}: no items on the card");
-        assert!(!plan.diff.is_empty(), "{cap:?}: the preview shows no change");
+        assert!(
+            !plan.diff.is_empty(),
+            "{cap:?}: the preview shows no change"
+        );
         assert!(s.can_apply(), "{cap:?}: {:?}", plan.issues);
-        assert!(signals(&s.drain_events()).is_empty(), "{cap:?}: a clean run reports a failure");
+        assert!(
+            signals(&s.drain_events()).is_empty(),
+            "{cap:?}: a clean run reports a failure"
+        );
         apply_and_check(&mut s, &mut ed);
         assert_applied(cap, &ed);
         // the card is spent: a second Apply is refused and writes nothing
@@ -544,11 +571,19 @@ fn reject_drops_the_draft_and_it_never_comes_back() {
         assert_eq!(live(&ed, None), before, "{cap:?}");
         // the next request starts from nothing: the rejected items do not return with it
         turn(&mut s, &mut ed, "again", mode(cap));
-        assert_eq!(plan_of(&s).items.len(), want, "{cap:?}: rejected items came back");
+        assert_eq!(
+            plan_of(&s).items.len(),
+            want,
+            "{cap:?}: rejected items came back"
+        );
         apply_and_check(&mut s, &mut ed);
         if cap == Cap::Create {
             assert_eq!(count(&ed.model, "wall"), 2);
-            assert_eq!(count(&ed.model, "opening"), 2, "the rejected door was built");
+            assert_eq!(
+                count(&ed.model, "opening"),
+                2,
+                "the rejected door was built"
+            );
         } else {
             assert_applied(cap, &ed);
         }
@@ -569,7 +604,11 @@ fn an_unticked_door_stays_out_and_the_wall_still_goes_in() {
     assert!(!plan_of(&s).items[1].checked);
     apply_and_check(&mut s, &mut ed);
     assert_eq!(count(&ed.model, "wall"), 2);
-    assert_eq!(count(&ed.model, "opening"), 2, "the unticked door was built");
+    assert_eq!(
+        count(&ed.model, "opening"),
+        2,
+        "the unticked door was built"
+    );
 }
 
 #[test]
@@ -585,7 +624,11 @@ fn a_follow_up_request_edits_the_draft_and_apply_takes_the_edited_one() {
     let plan = plan_of(&s);
     assert_eq!(plan.items.len(), 1, "{:?}", plan.items);
     assert!(plan.diff.len() <= full);
-    assert_eq!(live(&ed, None), before, "editing the draft touched the live model");
+    assert_eq!(
+        live(&ed, None),
+        before,
+        "editing the draft touched the live model"
+    );
     assert!(s.redraft().is_some(), "the revision is marked");
     assert!(!s.can_apply(), "a revision nobody looked at applies");
     apply_and_check(&mut s, &mut ed);
@@ -611,7 +654,11 @@ fn a_live_edit_refuses_the_old_draft_then_rebases_it() {
         // the card the person looked at is gone: Apply of that revision is refused too
         if s.plan_rev() != shown {
             let before = live(&ed, file);
-            assert_eq!(s.apply_rev(&mut ed, shown), Err(AiError::ReviewNeeded), "{cap:?}");
+            assert_eq!(
+                s.apply_rev(&mut ed, shown),
+                Err(AiError::ReviewNeeded),
+                "{cap:?}"
+            );
             seen(&AiError::ReviewNeeded);
             assert_eq!(live(&ed, file), before, "{cap:?}");
         }
@@ -652,7 +699,11 @@ fn correct(s: &mut UiSession, ed: &mut Editor, item: u32, field: Field, value: V
     s.set_value(item, field, value);
     assert!(s.wait_idle(ed, WAIT));
     assert!(s.plan_rev() > rev, "the corrected card is a new revision");
-    assert_eq!(live(ed, None), before, "a corrected value reached the live model");
+    assert_eq!(
+        live(ed, None),
+        before,
+        "a corrected value reached the live model"
+    );
 }
 
 #[test]
@@ -667,18 +718,31 @@ fn a_corrected_length_is_drafted_then_applied_in_one_undo_step() {
     correct(&mut s, &mut ed, wall, length, Value::Metres(5.5));
     let plan = plan_of(&s);
     let b = wall_b(&plan.items[0].op);
-    assert!((b.0 - 5.5).abs() < 1e-9 && (b.1 - 5.0).abs() < 1e-9, "{b:?}");
+    assert!(
+        (b.0 - 5.5).abs() < 1e-9 && (b.1 - 5.0).abs() < 1e-9,
+        "{b:?}"
+    );
     assert!(s.can_apply(), "{:?}", plan.issues);
     let events = s.drain_events();
-    assert!(signals(&events).is_empty(), "a valid value reported a failure");
-    assert!(!events.iter().any(|e| matches!(e, UiEvent::ValueRefused { .. })));
+    assert!(
+        signals(&events).is_empty(),
+        "a valid value reported a failure"
+    );
+    assert!(!events
+        .iter()
+        .any(|e| matches!(e, UiEvent::ValueRefused { .. })));
     apply_and_check(&mut s, &mut ed);
     let longest: f64 = ed
         .model
         .sql()
-        .query_row("SELECT MAX(bx - ax) FROM wall WHERE ay = 5.0", [], |r| r.get(0))
+        .query_row("SELECT MAX(bx - ax) FROM wall WHERE ay = 5.0", [], |r| {
+            r.get(0)
+        })
         .unwrap();
-    assert!((longest - 5.5).abs() < 1e-9, "the built wall is {longest} m");
+    assert!(
+        (longest - 5.5).abs() < 1e-9,
+        "the built wall is {longest} m"
+    );
     said("ai.value.was");
     said("ai.value.tip");
 }
@@ -692,10 +756,17 @@ fn a_corrected_word_is_drafted_and_applied() {
     correct(&mut s, &mut ed, set, rating, Value::Text("B".to_string()));
     assert_eq!(lit(&plan_of(&s).items[1].op), "B");
     apply_and_check(&mut s, &mut ed);
-    let def = ed.model.param_by_name("Rating").unwrap().expect("the parameter");
+    let def = ed
+        .model
+        .param_by_name("Rating")
+        .unwrap()
+        .expect("the parameter");
     let vals = ed.model.param_values(def.id).unwrap();
     assert!(!vals.is_empty());
-    assert!(vals.values().all(|v| *v == PVal::Text("B".to_string())), "{vals:?}");
+    assert!(
+        vals.values().all(|v| *v == PVal::Text("B".to_string())),
+        "{vals:?}"
+    );
 }
 
 #[test]
@@ -718,12 +789,24 @@ fn a_value_the_plan_cannot_take_is_refused_and_the_draft_keeps_the_old_one() {
         UiEvent::ValueRefused { item, why } if *item == wall => Some(why.clone()),
         _ => None,
     });
-    assert!(why.is_some_and(|w| !w.is_empty()), "no refusal: {}", events.len());
+    assert!(
+        why.is_some_and(|w| !w.is_empty()),
+        "no refusal: {}",
+        events.len()
+    );
     said("ai.value.refused");
     said("ai.value.bad");
     let plan = plan_of(&s);
-    assert_eq!(wall_b(&plan.items[0].op), was, "the refused value stayed in the draft");
-    assert!(plan.items[0].conflict.is_none(), "{:?}", plan.items[0].conflict);
+    assert_eq!(
+        wall_b(&plan.items[0].op),
+        was,
+        "the refused value stayed in the draft"
+    );
+    assert!(
+        plan.items[0].conflict.is_none(),
+        "{:?}",
+        plan.items[0].conflict
+    );
     assert_eq!(live(&ed, None), before, "a refused value moved something");
     // the card is still whole and applies as it was drafted
     assert!(s.can_apply(), "{:?}", plan.issues);
@@ -777,13 +860,22 @@ fn broken_tool_arguments_become_a_seen_step_error_and_no_plan() {
             None,
         ),
     ]);
-    let mut s = start(&mut ed, with_provider(Cap::Create, p.clone(), Limits::default()));
+    let mut s = start(
+        &mut ed,
+        with_provider(Cap::Create, p.clone(), Limits::default()),
+    );
     turn(&mut s, &mut ed, "a wall", Mode::Propose);
-    assert!(!raw_errors(&p).is_empty(), "the broken call was not answered with an error");
+    assert!(
+        !raw_errors(&p).is_empty(),
+        "the broken call was not answered with an error"
+    );
     assert!(s.plan().is_none());
     let events = s.drain_events();
     signals(&events);
-    assert!(!failed_steps(&events).is_empty(), "the failed step is not on the panel");
+    assert!(
+        !failed_steps(&events).is_empty(),
+        "the failed step is not on the panel"
+    );
     assert_eq!(live(&ed, None), before);
 }
 
@@ -797,7 +889,11 @@ fn a_stream_cut_mid_call_fails_visibly_and_keeps_the_earlier_draft() {
     );
     good.push(StreamEvent::Finish(FinishReason::ToolCalls));
     let mut cut = vec![StreamEvent::TextDelta("Adding a door".to_string())];
-    cut.extend(call("c2", "create_elements", r#"{"title": "Door", "cat": "do"#));
+    cut.extend(call(
+        "c2",
+        "create_elements",
+        r#"{"title": "Door", "cat": "do"#,
+    ));
     cut.pop();
     let p = raw(vec![
         (good, None),
@@ -821,9 +917,16 @@ fn a_stream_cut_mid_call_fails_visibly_and_keeps_the_earlier_draft() {
     turn(&mut s, &mut ed, "and a door", Mode::Propose);
     let kinds = signals(&s.drain_events());
     assert!(kinds.contains(&ErrKind::Protocol), "{kinds:?}");
-    assert!(logic::can_retry(ErrKind::Protocol), "a broken stream offers a retry");
+    assert!(
+        logic::can_retry(ErrKind::Protocol),
+        "a broken stream offers a retry"
+    );
     assert_eq!(live(&ed, None), before);
-    assert_eq!(fingerprint(&plan_of(&s).diff), kept, "the cut call changed the draft");
+    assert_eq!(
+        fingerprint(&plan_of(&s).diff),
+        kept,
+        "the cut call changed the draft"
+    );
     apply_and_check(&mut s, &mut ed);
     assert_eq!(count(&ed.model, "wall"), 2);
 }
@@ -919,7 +1022,10 @@ fn a_tool_naming_a_missing_element_is_an_error_for_every_capability() {
         turn(&mut s, &mut ed, "go", Mode::Propose);
         let results = tool_results(&provider);
         assert!(results[0].1, "{cap:?}: {results:?}");
-        assert!(s.plan().is_none(), "{cap:?}: an invented element made a plan");
+        assert!(
+            s.plan().is_none(),
+            "{cap:?}: an invented element made a plan"
+        );
         signals(&s.drain_events());
         refused(&mut s, &mut ed, None, AiError::EmptyPlan);
         assert_eq!(live(&ed, None), before, "{cap:?}");
@@ -940,7 +1046,11 @@ fn a_missing_element_reads_as_not_found_on_the_step() {
     turn(&mut s, &mut ed, "go", Mode::Propose);
     let failed = failed_steps(&s.drain_events());
     assert_eq!(failed.len(), 1, "{failed:?}");
-    assert_eq!(step_said(failed[0].as_deref()), steps::Why::NotFound, "{failed:?}");
+    assert_eq!(
+        step_said(failed[0].as_deref()),
+        steps::Why::NotFound,
+        "{failed:?}"
+    );
 }
 
 #[test]
@@ -1016,7 +1126,10 @@ fn more_items_than_one_call_may_create_are_refused_whole() {
     );
     turn(&mut s, &mut ed, "lots of walls", Mode::Propose);
     assert!(tool_results(&provider)[0].1);
-    assert!(s.plan().is_none(), "a part of the batch made it to the card");
+    assert!(
+        s.plan().is_none(),
+        "a part of the batch made it to the card"
+    );
     assert_eq!(live(&ed, None), before);
 }
 
@@ -1034,7 +1147,10 @@ fn a_model_that_never_answers_hits_the_time_limit_and_says_so() {
     let mut s = start(&mut ed, with_provider(Cap::Bulk, p, limits));
     let t = Instant::now();
     turn(&mut s, &mut ed, "go", Mode::Propose);
-    assert!(t.elapsed() < Duration::from_secs(30), "the limit did not stop the turn");
+    assert!(
+        t.elapsed() < Duration::from_secs(30),
+        "the limit did not stop the turn"
+    );
     let events = s.drain_events();
     assert!(
         events
@@ -1060,11 +1176,19 @@ fn cancel_while_the_model_thinks_keeps_the_draft_and_apply_waits_for_the_end() {
         let view = view_of(&ed);
         s.send_turn(&ed, "more".to_string(), view, Mode::Propose)
             .unwrap();
-        entered.recv_timeout(WAIT).expect("the second request reached the model");
-        assert!(!s.can_apply(), "{cap:?}: Apply is offered while the model works");
+        entered
+            .recv_timeout(WAIT)
+            .expect("the second request reached the model");
+        assert!(
+            !s.can_apply(),
+            "{cap:?}: Apply is offered while the model works"
+        );
         refused(&mut s, &mut ed, None, AiError::Busy);
         s.cancel();
-        assert!(s.wait_idle(&mut ed, WAIT), "{cap:?}: cancel did not end the turn");
+        assert!(
+            s.wait_idle(&mut ed, WAIT),
+            "{cap:?}: cancel did not end the turn"
+        );
         let events = s.drain_events();
         assert!(
             events
@@ -1072,8 +1196,15 @@ fn cancel_while_the_model_thinks_keeps_the_draft_and_apply_waits_for_the_end() {
                 .any(|e| matches!(e, UiEvent::TurnDone(TurnEnd::Cancelled))),
             "{cap:?}: {events:?}"
         );
-        assert!(signals(&events).is_empty(), "{cap:?}: a cancel is not a failure");
-        assert_eq!(fingerprint(&plan_of(&s).diff), kept, "{cap:?}: cancel changed the draft");
+        assert!(
+            signals(&events).is_empty(),
+            "{cap:?}: a cancel is not a failure"
+        );
+        assert_eq!(
+            fingerprint(&plan_of(&s).diff),
+            kept,
+            "{cap:?}: cancel changed the draft"
+        );
         apply_and_check(&mut s, &mut ed);
         assert_applied(cap, &ed);
     }
@@ -1088,7 +1219,10 @@ fn no_connection_is_retried_then_seen_and_the_draft_survives() {
     let (mut ed, _) = fixture(false);
     let mut turns = script(tools(Cap::Bulk));
     // the first try and both automatic retries
-    turns.extend(err_turns(ProviderError::Network("connection refused".to_string()), 3));
+    turns.extend(err_turns(
+        ProviderError::Network("connection refused".to_string()),
+        3,
+    ));
     let (mut s, provider) = session(&mut ed, Cap::Bulk, turns);
     turn(&mut s, &mut ed, "rate the walls", Mode::Propose);
     let kept = fingerprint(&plan_of(&s).diff);

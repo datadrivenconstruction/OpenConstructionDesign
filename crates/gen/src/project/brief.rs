@@ -34,35 +34,65 @@ fn massing(want: Massing, s: &ProjectSpec) -> Need {
         return Need::Met;
     }
     if want.wings() > 0 && (s.design.setback > 0.0 || s.design.cantilever > 0.0) {
-        return Need::Conflict("wings exclude setback and cantilever: drop those or use tower_podium");
+        return Need::Conflict(
+            "wings exclude setback and cantilever: drop those or use tower_podium",
+        );
     }
     Need::Missing(json!({"design": {"massing": want.name()}}))
 }
 
 /// Keywords that ask for a glazed curtain wall facade.
 pub fn asks_curtain_wall(f: &str) -> bool {
-    crate::lang::brief_words("curtain_wall").iter().any(|w| w == f)
+    crate::lang::brief_words("curtain_wall")
+        .iter()
+        .any(|w| w == f)
         || matches!(
-        f,
-        "curtain_wall" | "curtain_facade" | "glass_curtain_wall" | "glass_facade" | "glazed_facade"
-            | "glass_curtain" | "glazed_curtain_wall" | "curtain" | "glass" | "glazed" | "glazing"
-            | "glass_tower" | "glass_envelope" | "all_glass" | "fully_glazed"
-            | "vorhangfassade" | "glasfassade" | "pfosten_riegel" | "pfosten-riegel-fassade"
-            | "muro_cortina" | "fachada_cortina" | "muro_cortina_de_vidrio"
-            | "幕墙" | "玻璃幕墙"
-    )
+            f,
+            "curtain_wall"
+                | "curtain_facade"
+                | "glass_curtain_wall"
+                | "glass_facade"
+                | "glazed_facade"
+                | "glass_curtain"
+                | "glazed_curtain_wall"
+                | "curtain"
+                | "glass"
+                | "glazed"
+                | "glazing"
+                | "glass_tower"
+                | "glass_envelope"
+                | "all_glass"
+                | "fully_glazed"
+                | "vorhangfassade"
+                | "glasfassade"
+                | "pfosten_riegel"
+                | "pfosten-riegel-fassade"
+                | "muro_cortina"
+                | "fachada_cortina"
+                | "muro_cortina_de_vidrio"
+                | "幕墙"
+                | "玻璃幕墙"
+        )
 }
 
 /// Keywords that ask for a sprinkler system, in en, ru, de, es and zh.
 pub fn asks_sprinklers(f: &str) -> bool {
-    crate::lang::brief_words("sprinklers").iter().any(|w| w == f)
+    crate::lang::brief_words("sprinklers")
+        .iter()
+        .any(|w| w == f)
         || matches!(
-        f,
-        "sprinkler" | "sprinklers" | "sprinkler_system" | "fire_sprinklers"
-            | "sprinkleranlage" | "sprinkleranlagen"
-            | "rociadores" | "sistema_de_rociadores"
-            | "喷淋" | "自动喷水灭火系统"
-    )
+            f,
+            "sprinkler"
+                | "sprinklers"
+                | "sprinkler_system"
+                | "fire_sprinklers"
+                | "sprinkleranlage"
+                | "sprinkleranlagen"
+                | "rociadores"
+                | "sistema_de_rociadores"
+                | "喷淋"
+                | "自动喷水灭火系统"
+        )
 }
 
 /// The timber structure a feature keyword asks for, if any.
@@ -78,10 +108,29 @@ pub fn asks_timber(f: &str) -> Option<Structure> {
 pub fn asks_shell(f: &str) -> bool {
     matches!(
         f,
-        "freeform" | "free_form" | "shell" | "double_curved" | "doubly_curved" | "double_curvature" | "organic"
-            | "sculptural" | "flowing" | "wave" | "wavy" | "curved_roof" | "curved_shell" | "gridshell"
-            | "curvy" | "undulating" | "fluid" | "double_curve" | "two_way_curved" | "curved_walls"
-            | "curved_envelope" | "free_form_shell" | "blob"
+        "freeform"
+            | "free_form"
+            | "shell"
+            | "double_curved"
+            | "doubly_curved"
+            | "double_curvature"
+            | "organic"
+            | "sculptural"
+            | "flowing"
+            | "wave"
+            | "wavy"
+            | "curved_roof"
+            | "curved_shell"
+            | "gridshell"
+            | "curvy"
+            | "undulating"
+            | "fluid"
+            | "double_curve"
+            | "two_way_curved"
+            | "curved_walls"
+            | "curved_envelope"
+            | "free_form_shell"
+            | "blob"
     )
 }
 
@@ -89,14 +138,36 @@ pub fn asks_shell(f: &str) -> bool {
 pub fn text_asks_shell(text: &str) -> bool {
     let t = text.to_lowercase();
     [
-        "free-form", "free form", "freeform", "organic", "sculptural", "double-curved", "doubly curved",
-        "doubly-curved", "double curved", "double curvature", "gridshell", "like a wave",
-        "freiform", "organisch", "doppelt gekrümmt", "doppelt gekrummt",
-        "forma libre", "orgánic", "doble curvatura", "曲面", "波浪", "流线", "有机", "自由形",
+        "free-form",
+        "free form",
+        "freeform",
+        "organic",
+        "sculptural",
+        "double-curved",
+        "doubly curved",
+        "doubly-curved",
+        "double curved",
+        "double curvature",
+        "gridshell",
+        "like a wave",
+        "freiform",
+        "organisch",
+        "doppelt gekrümmt",
+        "doppelt gekrummt",
+        "forma libre",
+        "orgánic",
+        "doble curvatura",
+        "曲面",
+        "波浪",
+        "流线",
+        "有机",
+        "自由形",
     ]
     .iter()
     .any(|w| t.contains(w))
-        || crate::lang::brief_words("shell").iter().any(|w| t.contains(w.as_str()))
+        || crate::lang::brief_words("shell")
+            .iter()
+            .any(|w| t.contains(w.as_str()))
 }
 
 thread_local! {
@@ -274,16 +345,31 @@ fn judge(f: &str, s: &ProjectSpec, p: &GProject) -> Need {
 /// Operating theatres asked (`operating_rooms` or `operating_rooms:3`) against the spec rooms
 /// tagged `operating`.
 fn operating_need(f: &str, s: &ProjectSpec) -> Need {
-    let asked = f.split_once(':').and_then(|(_, n)| n.parse::<u32>().ok()).unwrap_or(1);
+    let asked = f
+        .split_once(':')
+        .and_then(|(_, n)| n.parse::<u32>().ok())
+        .unwrap_or(1);
     let tag = super::RoomTags::parse("operating").unwrap_or_default();
     // the preset's model holds the theatres; spec rooms count too, for a programme given by hand
-    let from_rooms: u32 = s.rooms.iter().chain(&s.ground_rooms).filter(|r| s.room_tags.of(r.kind, &r.name).meets(tag)).map(|r| r.count).sum();
+    let from_rooms: u32 = s
+        .rooms
+        .iter()
+        .chain(&s.ground_rooms)
+        .filter(|r| s.room_tags.of(r.kind, &r.name).meets(tag))
+        .map(|r| r.count)
+        .sum();
     let from_model: u32 = s
         .template
         .as_deref()
         .and_then(super::presets::find)
         .and_then(|t| t.model.as_deref())
-        .map_or(0, |m| m.spaces.iter().filter(|x| x.tags.meets(tag)).map(|x| x.count_in(Some(&s.rules))).sum());
+        .map_or(0, |m| {
+            m.spaces
+                .iter()
+                .filter(|x| x.tags.meets(tag))
+                .map(|x| x.count_in(Some(&s.rules)))
+                .sum()
+        });
     let built = from_rooms.max(from_model);
     match built {
         n if n >= asked => Need::Met,
@@ -339,7 +425,9 @@ fn dc_feature(f: &str) -> Option<&'static str> {
         "crah" | "crac" | "cooling_units" => "crah",
         "chilled_water" | "chiller" | "chillers" => "chilled_water",
         "ups" | "batteries" | "battery_room" => "ups",
-        "generators_outside" | "generators" | "generator" | "genset" | "generator_yard" => "generators_outside",
+        "generators_outside" | "generators" | "generator" | "genset" | "generator_yard" => {
+            "generators_outside"
+        }
         "cable_tray" | "cable_trays" => "cable_tray",
         "aisle_containment" | "containment" | "containment_doors" => "aisle_containment",
         "pdu" | "pdus" | "power_distribution" => "pdu",
@@ -379,7 +467,9 @@ pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
                 };
                 // a curve also takes the plain bar, like a step
                 let steps = |v: &J| {
-                    ["setback", "cantilever", "curve"].iter().any(|k| !v["design"][*k].is_null())
+                    ["setback", "cantilever", "curve"]
+                        .iter()
+                        .any(|k| !v["design"][*k].is_null())
                 };
                 let m = |v: &J| v["design"]["massing"].as_str().map(str::to_string);
                 let two_massings = m(&x).is_some() && m(&patch).is_some() && m(&x) != m(&patch);
@@ -399,7 +489,12 @@ pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
         }
     }
     // racks asked that the halls cannot seat are said, not silently cut
-    if let Some(asked) = s.rules.value("dc.racks").map(|x| x.round() as usize).filter(|n| *n > 0) {
+    if let Some(asked) = s
+        .rules
+        .value("dc.racks")
+        .map(|x| x.round() as usize)
+        .filter(|n| *n > 0)
+    {
         let g = super::dc::design(s, p);
         let fit = g.count(super::dc::Kind::Rack);
         if !g.halls.is_empty() && fit < asked {
@@ -432,7 +527,12 @@ pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
     });
     let (cs, cw) = curtain_counts(p);
     if cw > 0 || s.design.facade == FacadeSystem::Curtain {
-        let spandrels = p.storeys.iter().flat_map(|t| &t.curtains).filter(|c| c.spandrel > 0.0).count();
+        let spandrels = p
+            .storeys
+            .iter()
+            .flat_map(|t| &t.curtains)
+            .filter(|c| c.spandrel > 0.0)
+            .count();
         report["curtain_walls"] = json!({"count": cw, "storeys": cs, "with_spandrel": spandrels});
     }
     if !s.notes.is_empty() {

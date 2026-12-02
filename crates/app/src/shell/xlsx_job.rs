@@ -19,7 +19,11 @@ pub enum Outcome {
     /// The book was written, but the old one held sheets that cannot be carried over (chart
     /// sheets and the like) or `lost` filled cells of the user's own columns whose rows are
     /// gone; the old book is kept as `old`.
-    Dropped { names: Vec<String>, lost: usize, old: PathBuf },
+    Dropped {
+        names: Vec<String>,
+        lost: usize,
+        old: PathBuf,
+    },
     Cancelled,
     Failed(String),
 }
@@ -44,7 +48,11 @@ impl Note {
         }
         if parts.is_empty() {
             // only confirmed losses: the kept old book is named
-            parts.push(crate::tr_lang(ru, "xlloss.old_kept", &[("path", &self.old.display().to_string())]));
+            parts.push(crate::tr_lang(
+                ru,
+                "xlloss.old_kept",
+                &[("path", &self.old.display().to_string())],
+            ));
         }
         parts.join(" ")
     }
@@ -54,7 +62,9 @@ impl Outcome {
     /// `Dropped` becomes `Done` plus the note to show; any other outcome passes unchanged.
     pub fn split_note(self) -> (Outcome, Option<Note>) {
         match self {
-            Outcome::Dropped { names, lost, old } => (Outcome::Done, Some(Note { names, lost, old })),
+            Outcome::Dropped { names, lost, old } => {
+                (Outcome::Done, Some(Note { names, lost, old }))
+            }
             o => (o, None),
         }
     }
@@ -62,21 +72,43 @@ impl Outcome {
 
 /// Status text naming how many user cells of removed rows a re-export did not carry over.
 pub fn lost_note(ru: bool, lost: usize, old: &Path) -> String {
-    crate::tr_lang(ru, "xlw.cells_not_carried", &[("count", &lost.to_string()), ("path", &old.display().to_string())])
+    crate::tr_lang(
+        ru,
+        "xlw.cells_not_carried",
+        &[
+            ("count", &lost.to_string()),
+            ("path", &old.display().to_string()),
+        ],
+    )
 }
 
 /// Status text naming the sheets a re-export did not carry over and where the old book is.
 pub fn dropped_note(ru: bool, names: &[String], old: &Path) -> String {
-    let list = names.iter().map(|n| format!("'{n}'")).collect::<Vec<_>>().join(", ");
-    crate::tr_lang(ru, "xlw.sheets_not_carried", &[("names", &list), ("path", &old.display().to_string())])
+    let list = names
+        .iter()
+        .map(|n| format!("'{n}'"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    crate::tr_lang(
+        ru,
+        "xlw.sheets_not_carried",
+        &[("names", &list), ("path", &old.display().to_string())],
+    )
 }
 
 /// Free name beside `dest` for the old book: `Book.xlsx.bak`, then `Book.xlsx.2.bak`, ...
 fn backup_of(dest: &Path) -> PathBuf {
-    let name = dest.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = dest
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let mut n = 1u32;
     loop {
-        let tag = if n == 1 { String::new() } else { format!(".{n}") };
+        let tag = if n == 1 {
+            String::new()
+        } else {
+            format!(".{n}")
+        };
         let p = dest.with_file_name(format!("{name}{tag}.bak"));
         if !p.exists() {
             return p;
@@ -216,7 +248,16 @@ impl XlsxJob {
             N.fetch_add(1, Ordering::Relaxed)
         ));
         model.backup_to(&tmp).map_err(|e| e.to_string())?;
-        Ok(Self::spawn(tmp.to_string_lossy().into_owned(), true, target, again, u, locale, rev, opts))
+        Ok(Self::spawn(
+            tmp.to_string_lossy().into_owned(),
+            true,
+            target,
+            again,
+            u,
+            locale,
+            rev,
+            opts,
+        ))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -237,41 +278,50 @@ impl XlsxJob {
         let (tx, rx) = mpsc::channel();
         let notes = Arc::new(Mutex::new(Vec::new()));
         let nn = notes.clone();
-        let (c, s, p, t) = (cancel.clone(), stage.clone(), progress.clone(), target.to_path_buf());
+        let (c, s, p, t) = (
+            cancel.clone(),
+            stage.clone(),
+            progress.clone(),
+            target.to_path_buf(),
+        );
         let locale = locale.to_string();
         let tx_panic = tx.clone();
         // the worker reads a copy of the model and writes only the book: the model is untouched
-        let spawned = crate::jobs::spawn_guarded("xl-export", move || {
-            // removes the temp copy of a file-less model also when the export panics
-            struct Cleanup(Option<String>);
-            impl Drop for Cleanup {
-                fn drop(&mut self) {
-                    if let Some(db) = self.0.take() {
-                        for suffix in ["", "-wal", "-shm", "-journal"] {
-                            let _ = std::fs::remove_file(format!("{db}{suffix}"));
+        let spawned = crate::jobs::spawn_guarded(
+            "xl-export",
+            move || {
+                // removes the temp copy of a file-less model also when the export panics
+                struct Cleanup(Option<String>);
+                impl Drop for Cleanup {
+                    fn drop(&mut self) {
+                        if let Some(db) = self.0.take() {
+                            for suffix in ["", "-wal", "-shm", "-journal"] {
+                                let _ = std::fs::remove_file(format!("{db}{suffix}"));
+                            }
                         }
                     }
                 }
-            }
-            let _cleanup = Cleanup(own.then(|| db.clone()));
-            let out = match ddc_model::Model::open_copy(&db) {
-                Ok(m) => run(&m, &t, u, &locale, &c, &s, &p, &opts),
-                Err(e) => Outcome::Failed(e.to_string()),
-            };
-            // the link write after the export finds the new book's fingerprint cached
-            match &out {
-                Outcome::Done | Outcome::Dropped { .. } => super::xlsx_relink::warm(&t),
-                Outcome::Copied(p) => super::xlsx_relink::warm(p),
-                _ => {}
-            }
-            // the notes live in a thread-local of this worker: taken here, before the result is sent
-            if let Ok(mut g) = nn.lock() {
-                *g = xlsx::take_export_notes();
-            }
-            let _ = tx.send(out);
-        }, move |msg| {
-            let _ = tx_panic.send(Outcome::Failed(msg));
-        });
+                let _cleanup = Cleanup(own.then(|| db.clone()));
+                let out = match ddc_model::Model::open_copy(&db) {
+                    Ok(m) => run(&m, &t, u, &locale, &c, &s, &p, &opts),
+                    Err(e) => Outcome::Failed(e.to_string()),
+                };
+                // the link write after the export finds the new book's fingerprint cached
+                match &out {
+                    Outcome::Done | Outcome::Dropped { .. } => super::xlsx_relink::warm(&t),
+                    Outcome::Copied(p) => super::xlsx_relink::warm(p),
+                    _ => {}
+                }
+                // the notes live in a thread-local of this worker: taken here, before the result is sent
+                if let Ok(mut g) = nn.lock() {
+                    *g = xlsx::take_export_notes();
+                }
+                let _ = tx.send(out);
+            },
+            move |msg| {
+                let _ = tx_panic.send(Outcome::Failed(msg));
+            },
+        );
         if let Err(e) = spawned {
             eprintln!("xlsx export thread: {e}");
         }
@@ -291,7 +341,10 @@ impl XlsxJob {
 
     /// Cells the finished export cut or left blank (empty until the result is polled).
     pub fn take_notes(&self) -> Vec<xlsx::ExportNote> {
-        self.notes.lock().map(|mut g| std::mem::take(&mut *g)).unwrap_or_default()
+        self.notes
+            .lock()
+            .map(|mut g| std::mem::take(&mut *g))
+            .unwrap_or_default()
     }
 
     pub fn cancel(&self) {
@@ -355,7 +408,12 @@ impl XlsxJob {
 }
 
 /// Same steps on the calling thread (a model that has no file).
-pub fn export_sync(model: &ddc_model::Model, target: &Path, u: xlsx::Units, locale: &str) -> Outcome {
+pub fn export_sync(
+    model: &ddc_model::Model,
+    target: &Path,
+    u: xlsx::Units,
+    locale: &str,
+) -> Outcome {
     run(
         model,
         target,
@@ -382,7 +440,10 @@ struct BookId {
 impl BookId {
     fn of(path: &Path) -> Option<BookId> {
         let stamp = xlsx::Stamp::of(path)?;
-        Some(BookId { stamp, hash: content_hash(path) })
+        Some(BookId {
+            stamp,
+            hash: content_hash(path),
+        })
     }
 }
 
@@ -419,7 +480,10 @@ fn mid_write() {
 fn mid_write() {}
 
 pub(super) fn part_of(target: &Path) -> PathBuf {
-    let stem = target.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem = target
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
     target.with_file_name(format!("{stem}.export-part.xlsx"))
 }
 
@@ -468,7 +532,18 @@ fn run(
         if copy.exists() || target == copy {
             return Outcome::Failed(super::xlsx_owner::COPY_EXISTS.into());
         }
-        return match place(model, target, copy, BookId::of(copy), u, locale, cancel, stage, progress, opts) {
+        return match place(
+            model,
+            target,
+            copy,
+            BookId::of(copy),
+            u,
+            locale,
+            cancel,
+            stage,
+            progress,
+            opts,
+        ) {
             Outcome::Done | Outcome::Dropped { .. } => Outcome::Copied(copy.clone()),
             other => other,
         };
@@ -476,8 +551,14 @@ fn run(
     // user columns and sheets of the current book are carried into the new file; the book is
     // identified before it is read, so one saved or created during the export is never replaced
     let attempt = |seen: Option<BookId>| {
-        let from = if seen.is_some() { target.to_path_buf() } else { part_of(target) };
-        place(model, &from, target, seen, u, locale, cancel, stage, progress, opts)
+        let from = if seen.is_some() {
+            target.to_path_buf()
+        } else {
+            part_of(target)
+        };
+        place(
+            model, &from, target, seen, u, locale, cancel, stage, progress, opts,
+        )
     };
     let mut out = attempt(BookId::of(target));
     // a plain export starts over once from the book as it is now (its loss check included);
@@ -491,7 +572,9 @@ fn run(
     if opts.apply.is_some() && locked && target.exists() {
         if let Some(copy) = super::xlsx_win::free_copy(target) {
             let seen = BookId::of(&copy);
-            return match place(model, target, &copy, seen, u, locale, cancel, stage, progress, opts) {
+            return match place(
+                model, target, &copy, seen, u, locale, cancel, stage, progress, opts,
+            ) {
                 // the locked book keeps every sheet: a copy beside it is all that was written
                 Outcome::Done | Outcome::Dropped { .. } => Outcome::Copied(copy),
                 other => other,
@@ -530,7 +613,11 @@ fn place(
         return Outcome::Failed(super::xlsx_owner::OPEN_ELSEWHERE.into());
     }
     // sheets the new book cannot hold: read before anything is replaced
-    let dropped = if from.exists() { xlsx::dropped_sheets(from) } else { Vec::new() };
+    let dropped = if from.exists() {
+        xlsx::dropped_sheets(from)
+    } else {
+        Vec::new()
+    };
     let part = part_of(dest);
     // a panic in the write or the checks must not leave the part beside the book
     // ...unless the old book could not be moved back: the part is then the newest book
@@ -546,7 +633,11 @@ fn place(
     // no rights to write in the folder: said as such (a copy beside the book fails the same way).
     // A probe file it created goes at once: an empty part would be read as the old book (`from`)
     let had_part = part.exists();
-    match std::fs::OpenOptions::new().write(true).create(true).open(&part) {
+    match std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .open(&part)
+    {
         Err(e) if super::xlsx_owner::why(dest, &e) == super::xlsx_owner::Why::Denied => {
             return Outcome::Failed(super::xlsx_owner::DENIED.into());
         }
@@ -558,13 +649,26 @@ fn place(
     }
     stage.store(1, Ordering::Relaxed);
     let wrote = xlsx::with_kept(&opts.kept, || {
-        write_book(model, from, &part, u, locale, cancel, progress, opts.scope.as_ref())
+        write_book(
+            model,
+            from,
+            &part,
+            u,
+            locale,
+            cancel,
+            progress,
+            opts.scope.as_ref(),
+        )
     });
     // read on this worker thread right after the export, whatever its result
     let lost = xlsx::take_lost_cells().cells;
     if let Err(e) = wrote {
         let _ = std::fs::remove_file(&part);
-        return if e == xlsx::CANCELLED { Outcome::Cancelled } else { Outcome::Failed(e) };
+        return if e == xlsx::CANCELLED {
+            Outcome::Cancelled
+        } else {
+            Outcome::Failed(e)
+        };
     }
     // the write ended at 1.0; the check goes on from there and reports 1 + its fraction
     stage.store(2, Ordering::Relaxed);
@@ -587,7 +691,10 @@ fn place(
         // the new book is compared with the old one: what it would drop is asked about first;
         // cells of rows gone from the model are not counted there, `lost` covers them
         let fams = crate::elem::sheets::families();
-        let (created, matched) = opts.apply.as_ref().map_or((0, 0), |t| (t.created, t.matched));
+        let (created, matched) = opts
+            .apply
+            .as_ref()
+            .map_or((0, 0), |t| (t.created, t.matched));
         let mut losses = xlsx::reexport_losses(dest, &part, &fams, created + matched);
         // rows an earlier Apply created (a plain export, or after a restart) are numbered by
         // this export too; only rows the records claim by fingerprint count, a new typed row
@@ -615,7 +722,8 @@ fn place(
     // the new book must read back as the model before it replaces anything
     let notes = xlsx::export_notes();
     let hook = super::xlsx_export_verify::gate(cancel, progress);
-    let verdict = super::xlsx_export_verify::check_hooked(model, &part, dest, &opts.kept, &notes, Some(hook));
+    let verdict =
+        super::xlsx_export_verify::check_hooked(model, &part, dest, &opts.kept, &notes, Some(hook));
     if let Err(f) = verdict {
         let _ = std::fs::remove_file(&part);
         return match f {
@@ -650,7 +758,11 @@ fn place(
         return Outcome::Failed(e.to_string());
     }
     let replacing = from == dest;
-    let old = if replacing { backup_of(dest) } else { from.to_path_buf() };
+    let old = if replacing {
+        backup_of(dest)
+    } else {
+        from.to_path_buf()
+    };
     if replacing {
         if let Err(e) = std::fs::rename(dest, &old) {
             let _ = std::fs::remove_file(&part);
@@ -658,7 +770,11 @@ fn place(
         }
     }
     match ddc_io::fsutil::rename_durably(&part, dest) {
-        Ok(()) => Outcome::Dropped { names: dropped, lost, old },
+        Ok(()) => Outcome::Dropped {
+            names: dropped,
+            lost,
+            old,
+        },
         Err(e) => {
             // a failed move back keeps both files; the next Sync offers them (xlsx_recover)
             if replacing && (dest.exists() || std::fs::rename(&old, dest).is_err()) {
@@ -753,7 +869,12 @@ mod tests {
         let job = XlsxJob::start(db(&ed), &book, false, xlsx::Units::Metric, "en", snap);
         assert!(matches!(wait(&job), Outcome::Done));
         let notes = job.take_notes();
-        assert!(notes.iter().any(|n| n.kind == xlsx::ExportNoteKind::Clipped && n.id.is_some()), "{notes:?}");
+        assert!(
+            notes
+                .iter()
+                .any(|n| n.kind == xlsx::ExportNoteKind::Clipped && n.id.is_some()),
+            "{notes:?}"
+        );
         assert!(job.take_notes().is_empty(), "taken once");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -813,7 +934,10 @@ mod tests {
         assert!(matches!(wait(&job), Outcome::Done));
         assert!(is_pro_book(&book));
         let inline = dir.join("c.xlsx");
-        assert!(matches!(export_sync(&ed.model, &inline, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &inline, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         assert!(is_pro_book(&inline));
         let _ = &mut ed;
         let _ = std::fs::remove_dir_all(&dir);
@@ -823,9 +947,17 @@ mod tests {
     fn ru_captions_import_roundtrip_no_changes() {
         let (mut ed, dir) = file_editor("ru");
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "ru"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "ru"),
+            Outcome::Done
+        ));
         let pv = super::super::xlsx_win::XlsxPreview::load(&mut ed.model, &book, false).unwrap();
-        assert_eq!(pv.report.counts(), xlsx::Counts::default(), "{:?}", pv.report);
+        assert_eq!(
+            pv.report.counts(),
+            xlsx::Counts::default(),
+            "{:?}",
+            pv.report
+        );
         assert!(pv.report.rejected.is_empty() && pv.report.conflicts.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -840,8 +972,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let book = dir.join("b.xlsx");
         let snap = ed.content_snap();
-        let job = XlsxJob::start_copy(&ed.model, &book, false, xlsx::Units::Metric, "en", snap)
-            .unwrap();
+        let job =
+            XlsxJob::start_copy(&ed.model, &book, false, xlsx::Units::Metric, "en", snap).unwrap();
         assert!(matches!(wait(&job), Outcome::Done));
         assert!(is_pro_book(&book));
         assert_eq!(ed.revision, rev);
@@ -900,12 +1032,19 @@ mod tests {
     fn export_over_book_open_elsewhere_fails_cleanly() {
         let (ed, dir) = file_editor("openelse");
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let before = std::fs::read(&book).unwrap();
         let (owner, owner_bytes) = owner_beside(&book);
         // the owner file is at least as new as the book: open with possible unsaved edits
-        let f = std::fs::OpenOptions::new().write(true).open(&owner).unwrap();
-        f.set_modified(web_time::SystemTime::now() + std::time::Duration::from_secs(5)).unwrap();
+        let f = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&owner)
+            .unwrap();
+        f.set_modified(web_time::SystemTime::now() + std::time::Duration::from_secs(5))
+            .unwrap();
         drop(f);
         let stamp = std::fs::metadata(&owner).unwrap().modified().unwrap();
         match place_args(&ed, &book, &book) {
@@ -915,7 +1054,10 @@ mod tests {
         assert_eq!(std::fs::read(&book).unwrap(), before, "old book untouched");
         assert!(!part_of(&book).exists(), "no part file left");
         assert_eq!(std::fs::read(&owner).unwrap(), owner_bytes);
-        assert_eq!(std::fs::metadata(&owner).unwrap().modified().unwrap(), stamp);
+        assert_eq!(
+            std::fs::metadata(&owner).unwrap().modified().unwrap(),
+            stamp
+        );
         // the owner file is gone: the same export goes through
         std::fs::remove_file(&owner).unwrap();
         assert!(!matches!(place_args(&ed, &book, &book), Outcome::Failed(_)));
@@ -926,10 +1068,17 @@ mod tests {
     fn export_over_book_with_stale_owner_file_goes_through() {
         let (ed, dir) = file_editor("staleowner");
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let (owner, _) = owner_beside(&book);
-        let f = std::fs::OpenOptions::new().write(true).open(&owner).unwrap();
-        f.set_modified(web_time::SystemTime::now() - std::time::Duration::from_secs(3600)).unwrap();
+        let f = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&owner)
+            .unwrap();
+        f.set_modified(web_time::SystemTime::now() - std::time::Duration::from_secs(3600))
+            .unwrap();
         drop(f);
         assert!(!matches!(place_args(&ed, &book, &book), Outcome::Failed(_)));
         assert!(owner.is_file(), "the owner file is not ours to remove");
@@ -942,11 +1091,18 @@ mod tests {
         use std::os::windows::fs::OpenOptionsExt;
         let (ed, dir) = file_editor("sharelock");
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let before = std::fs::read(&book).unwrap();
         {
             // held like an open spreadsheet: readable, not writable or replaceable
-            let _h = std::fs::OpenOptions::new().read(true).share_mode(1).open(&book).unwrap();
+            let _h = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(1)
+                .open(&book)
+                .unwrap();
             match place_args(&ed, &book, &book) {
                 Outcome::Failed(e) => assert_eq!(e, super::super::xlsx_owner::OPEN_ELSEWHERE),
                 _ => panic!("a share-locked book must not be replaced"),
@@ -977,7 +1133,10 @@ mod tests {
     fn export_over_read_only_book_fails_without_writing() {
         let (ed, dir) = file_editor("readonly");
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let before = std::fs::read(&book).unwrap();
         set_read_only(&book, true);
         let names = names_in(&dir);
@@ -990,8 +1149,15 @@ mod tests {
                 _ => panic!("a read-only book must not be written"),
             }
         }
-        assert_eq!(std::fs::read(&book).unwrap(), before, "book bytes unchanged");
-        assert!(std::fs::metadata(&book).unwrap().permissions().readonly(), "attribute not cleared");
+        assert_eq!(
+            std::fs::read(&book).unwrap(),
+            before,
+            "book bytes unchanged"
+        );
+        assert!(
+            std::fs::metadata(&book).unwrap().permissions().readonly(),
+            "attribute not cleared"
+        );
         assert_eq!(names_in(&dir), names, "no part file, backup or copy left");
         set_read_only(&book, false);
         let _ = std::fs::remove_dir_all(&dir);
@@ -1001,10 +1167,16 @@ mod tests {
     fn apply_on_read_only_book_writes_a_copy() {
         let (ed, dir) = file_editor("roapply");
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let before = std::fs::read(&book).unwrap();
         set_read_only(&book, true);
-        let opts = JobOpts { apply: Some(ApplyTail::default()), ..Default::default() };
+        let opts = JobOpts {
+            apply: Some(ApplyTail::default()),
+            ..Default::default()
+        };
         let Outcome::Copied(copy) = run_opts(&ed, &book, &opts) else {
             panic!("Apply on a read-only book must write a copy");
         };
@@ -1020,11 +1192,17 @@ mod tests {
     fn export_to_a_copy_leaves_the_original_untouched() {
         let (ed, dir) = file_editor("tocopy");
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let before = std::fs::read(&book).unwrap();
         set_read_only(&book, true);
         let copy = dir.join("b-copy.xlsx");
-        let opts = JobOpts { copy_to: Some(copy.clone()), ..Default::default() };
+        let opts = JobOpts {
+            copy_to: Some(copy.clone()),
+            ..Default::default()
+        };
         match run_opts(&ed, &book, &opts) {
             Outcome::Copied(c) => assert_eq!(c, copy),
             _ => panic!("the copy must be written"),
@@ -1050,14 +1228,26 @@ mod tests {
         use std::os::windows::fs::OpenOptionsExt;
         let (ed, dir) = file_editor("lockcopy");
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let before = std::fs::read(&book).unwrap();
         let copy = dir.join("b-copy.xlsx");
         {
-            let _h = std::fs::OpenOptions::new().read(true).share_mode(1).open(&book).unwrap();
+            let _h = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(1)
+                .open(&book)
+                .unwrap();
             let plain = run_opts(&ed, &book, &JobOpts::default());
-            assert!(matches!(&plain, Outcome::Failed(e) if e == super::super::xlsx_owner::OPEN_ELSEWHERE));
-            let opts = JobOpts { copy_to: Some(copy.clone()), ..Default::default() };
+            assert!(
+                matches!(&plain, Outcome::Failed(e) if e == super::super::xlsx_owner::OPEN_ELSEWHERE)
+            );
+            let opts = JobOpts {
+                copy_to: Some(copy.clone()),
+                ..Default::default()
+            };
             assert!(matches!(run_opts(&ed, &book, &opts), Outcome::Copied(c) if c == copy));
         }
         assert!(is_pro_book(&copy));
@@ -1069,7 +1259,10 @@ mod tests {
     fn reexport_after_apply_on_worker_book_intact_on_io_error() {
         let (ed, dir) = file_editor("ioerr");
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let before = std::fs::read(&book).unwrap();
         // a directory sits where the part file goes: the write fails, the book stays as it was
         std::fs::create_dir_all(part_of(&book)).unwrap();
@@ -1092,11 +1285,34 @@ mod tests {
     fn apply_tail_job_runs_on_worker_and_replaces_book() {
         let (ed, dir) = file_editor("tail");
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
-        let opts = JobOpts { kept: vec![], apply: Some(ApplyTail { created: 1, matched: 0, kept_any: false, skip: false, ids_in_place: false }), scope: None, accept_losses: vec![], copy_to: None };
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
+        let opts = JobOpts {
+            kept: vec![],
+            apply: Some(ApplyTail {
+                created: 1,
+                matched: 0,
+                kept_any: false,
+                skip: false,
+                ids_in_place: false,
+            }),
+            scope: None,
+            accept_losses: vec![],
+            copy_to: None,
+        };
         let snap = ed.content_snap();
-        let job = XlsxJob::start_for(&ed.model, &book, true, xlsx::Units::Metric, "en", snap, opts)
-            .unwrap();
+        let job = XlsxJob::start_for(
+            &ed.model,
+            &book,
+            true,
+            xlsx::Units::Metric,
+            "en",
+            snap,
+            opts,
+        )
+        .unwrap();
         assert_eq!(job.apply.as_ref().map(|a| a.created), Some(1));
         assert!(matches!(wait(&job), Outcome::Done));
         assert!(is_pro_book(&book));
@@ -1119,7 +1335,8 @@ mod tests {
         use std::io::{Read, Write};
         let mut a = zip::ZipArchive::new(std::fs::File::open(src).unwrap()).unwrap();
         let mut w = zip::ZipWriter::new(std::fs::File::create(dst).unwrap());
-        let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        let o = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
         for i in 0..a.len() {
             let mut f = a.by_index(i).unwrap();
             let n = f.name().unwrap().into_owned();
@@ -1154,7 +1371,10 @@ mod tests {
 
     fn book_with_chart(ed: &Editor, dir: &Path) -> PathBuf {
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let with = dir.join("with_chart.xlsx");
         add_chart_sheet(&book, &with, "Chart1");
         std::fs::rename(&with, &book).unwrap();
@@ -1166,7 +1386,10 @@ mod tests {
         let (ed, dir) = file_editor("chart_ok");
         let book = book_with_chart(&ed, &dir);
         let out = export_sync(&ed.model, &book, xlsx::Units::Metric, "en");
-        assert!(matches!(out, Outcome::Dropped { .. }), "re-export is not refused");
+        assert!(
+            matches!(out, Outcome::Dropped { .. }),
+            "re-export is not refused"
+        );
         let n = xlsx::sheet_names(&book).unwrap();
         assert!(n.iter().any(|s| s == "Info"), "{n:?}");
         assert!(!part_of(&book).exists());
@@ -1177,13 +1400,23 @@ mod tests {
     fn chart_sheet_named_in_outcome() {
         let (ed, dir) = file_editor("chart_named");
         let book = book_with_chart(&ed, &dir);
-        let Outcome::Dropped { names, old, .. } = export_sync(&ed.model, &book, xlsx::Units::Metric, "en") else {
+        let Outcome::Dropped { names, old, .. } =
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en")
+        else {
             panic!("a dropped sheet must be reported");
         };
         assert_eq!(names, vec!["Chart1".to_string()]);
         let note = dropped_note(false, &names, &old);
-        assert!(note.contains("'Chart1'") && note.contains("b.xlsx.bak"), "{note}");
-        let (o, n) = (Outcome::Dropped { names, lost: 0, old }).split_note();
+        assert!(
+            note.contains("'Chart1'") && note.contains("b.xlsx.bak"),
+            "{note}"
+        );
+        let (o, n) = (Outcome::Dropped {
+            names,
+            lost: 0,
+            old,
+        })
+        .split_note();
         assert!(matches!(o, Outcome::Done) && n.is_some());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1193,18 +1426,31 @@ mod tests {
         let (ed, dir) = file_editor("chart_bak");
         let book = book_with_chart(&ed, &dir);
         let before = std::fs::read(&book).unwrap();
-        let Outcome::Dropped { old, .. } = export_sync(&ed.model, &book, xlsx::Units::Metric, "en") else {
+        let Outcome::Dropped { old, .. } = export_sync(&ed.model, &book, xlsx::Units::Metric, "en")
+        else {
             panic!("a dropped sheet must be reported");
         };
         assert_eq!(old, dir.join("b.xlsx.bak"));
-        assert_eq!(std::fs::read(&old).unwrap(), before, "the old book is moved aside byte for byte");
-        assert!(xlsx::sheet_names(&old).unwrap().iter().any(|s| s == "Chart1"));
-        assert!(!xlsx::sheet_names(&book).unwrap().iter().any(|s| s == "Chart1"));
+        assert_eq!(
+            std::fs::read(&old).unwrap(),
+            before,
+            "the old book is moved aside byte for byte"
+        );
+        assert!(xlsx::sheet_names(&old)
+            .unwrap()
+            .iter()
+            .any(|s| s == "Chart1"));
+        assert!(!xlsx::sheet_names(&book)
+            .unwrap()
+            .iter()
+            .any(|s| s == "Chart1"));
         // a second book with a chart never overwrites the first backup
         let again = dir.join("with_chart.xlsx");
         add_chart_sheet(&book, &again, "Chart2");
         std::fs::rename(&again, &book).unwrap();
-        let Outcome::Dropped { old: second, .. } = export_sync(&ed.model, &book, xlsx::Units::Metric, "en") else {
+        let Outcome::Dropped { old: second, .. } =
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en")
+        else {
             panic!("a dropped sheet must be reported");
         };
         assert_eq!(second, dir.join("b.xlsx.2.bak"));
@@ -1216,9 +1462,18 @@ mod tests {
     fn plain_book_reexport_unchanged() {
         let (ed, dir) = file_editor("chart_plain");
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
-        assert!(!dir.join("b.xlsx.bak").exists(), "nothing is moved aside without a dropped sheet");
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
+        assert!(
+            !dir.join("b.xlsx.bak").exists(),
+            "nothing is moved aside without a dropped sheet"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1227,7 +1482,11 @@ mod tests {
     fn read_grid(p: &Path, sheet: &str) -> Grid {
         use calamine::Reader;
         let mut wb: calamine::Xlsx<_> = calamine::open_workbook(p).unwrap();
-        wb.worksheet_range(sheet).unwrap().rows().map(|r| r.to_vec()).collect()
+        wb.worksheet_range(sheet)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect()
     }
 
     /// Copy of `src` where `f` may change each sheet grid; values only, as a user's edit would leave them.
@@ -1236,7 +1495,12 @@ mod tests {
         let mut wb: calamine::Xlsx<_> = calamine::open_workbook(src).unwrap();
         let mut out = rust_xlsxwriter::Workbook::new();
         for name in wb.sheet_names() {
-            let mut g: Grid = wb.worksheet_range(&name).unwrap().rows().map(|r| r.to_vec()).collect();
+            let mut g: Grid = wb
+                .worksheet_range(&name)
+                .unwrap()
+                .rows()
+                .map(|r| r.to_vec())
+                .collect();
             f(&name, &mut g);
             let ws = out.add_worksheet();
             ws.set_name(&name).unwrap();
@@ -1259,7 +1523,10 @@ mod tests {
     /// Column of the canonical header `h`; every export writes English captions since 55e95e93.
     fn head(g: &Grid, h: &str) -> usize {
         let key = if h == "type_id" { "wtype" } else { h };
-        let cap = super::super::xlsx_style::style("en").captions.get(key).cloned();
+        let cap = super::super::xlsx_style::style("en")
+            .captions
+            .get(key)
+            .cloned();
         g[0].iter()
             .position(|d| {
                 let s = d.to_string();
@@ -1294,11 +1561,19 @@ mod tests {
     fn notes_of(book: &Path, sheet: &str) -> Vec<String> {
         let g = read_grid(book, sheet);
         let c = head(&g, "my note");
-        g[1..].iter().filter_map(|r| r.get(c)).map(|d| d.to_string()).filter(|s| !s.is_empty()).collect()
+        g[1..]
+            .iter()
+            .filter_map(|r| r.get(c))
+            .map(|d| d.to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
     }
 
     fn lay(m: &str, t: f64) -> ddc_model::LayerSpec {
-        ddc_model::LayerSpec { material: m.into(), thickness: t }
+        ddc_model::LayerSpec {
+            material: m.into(),
+            thickness: t,
+        }
     }
 
     /// Book of an editor with level "L2" carrying the user note "roof level" in a column of its own.
@@ -1306,7 +1581,10 @@ mod tests {
         let (mut ed, dir) = file_editor(tag);
         let l2 = ed.model.add_level("L2", 3.0).unwrap();
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let tmp = dir.join("edit.xlsx");
         rewrite(&book, &tmp, |sh, g| {
             if sh == "Levels" {
@@ -1329,13 +1607,22 @@ mod tests {
     #[test]
     fn lost_cells_reported_from_worker_export() {
         let (mut ed, dir) = file_editor("lost_w");
-        let wt = ed.model.add_wall_type("ext", &[lay("brick", 0.2), lay("wool", 0.1)]).unwrap();
+        let wt = ed
+            .model
+            .add_wall_type("ext", &[lay("brick", 0.2), lay("wool", 0.1)])
+            .unwrap();
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let tmp = dir.join("edit.xlsx");
         rewrite(&book, &tmp, |sh, g| {
             if sh == "Layers" {
-                let (a, b) = (row_of(g, "type_id", wt, Some(0)), row_of(g, "type_id", wt, Some(1)));
+                let (a, b) = (
+                    row_of(g, "type_id", wt, Some(0)),
+                    row_of(g, "type_id", wt, Some(1)),
+                );
                 note_col(g, &[(a, "outer"), (b, "inner")]);
             }
         });
@@ -1351,13 +1638,33 @@ mod tests {
             panic!("a lost user cell must be reported by the worker");
         };
         let items = xlsx::loss_items(&e).unwrap_or_else(|| panic!("not a loss question: {e}"));
-        assert!(items.iter().any(|i| i.contains("'ext'") && i.contains("Layers")), "{items:?}");
-        assert_eq!(std::fs::read(&book).unwrap(), before, "a refused export writes nothing");
+        assert!(
+            items
+                .iter()
+                .any(|i| i.contains("'ext'") && i.contains("Layers")),
+            "{items:?}"
+        );
+        assert_eq!(
+            std::fs::read(&book).unwrap(),
+            before,
+            "a refused export writes nothing"
+        );
         // confirmed: the old book goes aside, the new one keeps the note of the layer left
         let snap = ed.content_snap();
-        let opts = JobOpts { accept_losses: items, ..JobOpts::default() };
-        let job = XlsxJob::start_for(&ed.model, &book, true, xlsx::Units::Metric, "en", snap, opts)
-            .unwrap();
+        let opts = JobOpts {
+            accept_losses: items,
+            ..JobOpts::default()
+        };
+        let job = XlsxJob::start_for(
+            &ed.model,
+            &book,
+            true,
+            xlsx::Units::Metric,
+            "en",
+            snap,
+            opts,
+        )
+        .unwrap();
         let Outcome::Dropped { old, .. } = wait(&job) else {
             panic!("a confirmed loss keeps the old book aside");
         };
@@ -1370,15 +1677,25 @@ mod tests {
     fn lost_cells_keep_old_book_in_archive() {
         let (mut ed, dir, book, l2) = book_with_level_note("lost_bak");
         let before = std::fs::read(&book).unwrap();
-        ed.model.sql().execute("DELETE FROM level WHERE id=?1", [l2]).unwrap();
+        ed.model
+            .sql()
+            .execute("DELETE FROM level WHERE id=?1", [l2])
+            .unwrap();
         let Outcome::Dropped { old, lost, .. } = run_job(&ed, &book) else {
             panic!("a lost user cell must be reported");
         };
         assert_eq!(lost, 1);
         assert_eq!(old, dir.join("b.xlsx.bak"));
-        assert_eq!(std::fs::read(&old).unwrap(), before, "the old book is moved aside byte for byte");
+        assert_eq!(
+            std::fs::read(&old).unwrap(),
+            before,
+            "the old book is moved aside byte for byte"
+        );
         assert_eq!(notes_of(&old, "Levels"), vec!["roof level".to_string()]);
-        assert!(notes_of(&book, "Levels").is_empty(), "the new book holds no stray cell");
+        assert!(
+            notes_of(&book, "Levels").is_empty(),
+            "the new book holds no stray cell"
+        );
         // the cell is gone from the new book, so the next export has nothing left to report
         assert!(matches!(run_job(&ed, &book), Outcome::Done));
         assert!(!dir.join("b.xlsx.2.bak").exists());
@@ -1403,12 +1720,19 @@ mod tests {
             }
         });
         std::fs::rename(&tmp, &book).unwrap();
-        ed.model.sql().execute("DELETE FROM level WHERE id=?1", [l2]).unwrap();
+        ed.model
+            .sql()
+            .execute("DELETE FROM level WHERE id=?1", [l2])
+            .unwrap();
         let Outcome::Dropped { lost, .. } = run_job(&ed, &book) else {
             panic!("the note of the deleted level must be reported");
         };
         assert_eq!(lost, 1);
-        assert_eq!(notes_of(&book, "Levels"), vec!["attic".to_string()], "L3 keeps its own note");
+        assert_eq!(
+            notes_of(&book, "Levels"),
+            vec!["attic".to_string()],
+            "L3 keeps its own note"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1418,8 +1742,16 @@ mod tests {
         let out = run_job(&ed, &book);
         assert!(matches!(out, Outcome::Done), "every row still exists");
         assert_eq!(notes_of(&book, "Levels"), vec!["roof level".to_string()]);
-        assert!(!dir.join("b.xlsx.bak").exists(), "nothing is moved aside without a loss");
-        let (o, n) = (Outcome::Dropped { names: vec![], lost: 0, old: dir.join("x.bak") }).split_note();
+        assert!(
+            !dir.join("b.xlsx.bak").exists(),
+            "nothing is moved aside without a loss"
+        );
+        let (o, n) = (Outcome::Dropped {
+            names: vec![],
+            lost: 0,
+            old: dir.join("x.bak"),
+        })
+        .split_note();
         // a book moved aside for confirmed losses alone still names where it went
         assert!(matches!(o, Outcome::Done) && n.unwrap().text(false).contains("x.bak"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1430,7 +1762,8 @@ mod tests {
         use std::io::{Read, Write};
         let mut a = zip::ZipArchive::new(std::fs::File::open(src).unwrap()).unwrap();
         let mut w = zip::ZipWriter::new(std::fs::File::create(dst).unwrap());
-        let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        let o = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
         for i in 0..a.len() {
             let mut f = a.by_index(i).unwrap();
             let n = f.name().unwrap().into_owned();
@@ -1445,7 +1778,11 @@ mod tests {
     }
 
     fn run_opts(ed: &Editor, book: &Path, opts: &JobOpts) -> Outcome {
-        let (c, s, p) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicU8::new(0)), Arc::new(AtomicU32::new(0)));
+        let (c, s, p) = (
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(AtomicU8::new(0)),
+            Arc::new(AtomicU32::new(0)),
+        );
         run(&ed.model, book, xlsx::Units::Metric, "en", &c, &s, &p, opts)
     }
 
@@ -1453,7 +1790,10 @@ mod tests {
     fn reexport_that_drops_parts_is_refused_until_confirmed() {
         let (ed, dir) = file_editor("loss");
         let book = dir.join("b.xlsx");
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let with = dir.join("with_vba.xlsx");
         add_part(&book, &with, "xl/vbaProject.bin");
         std::fs::rename(&with, &book).unwrap();
@@ -1463,23 +1803,39 @@ mod tests {
         };
         let items = xlsx::loss_items(&e).unwrap_or_else(|| panic!("{e}"));
         assert_eq!(items, vec!["macros of the workbook".to_string()]);
-        assert_eq!(std::fs::read(&book).unwrap(), before, "a refused re-export leaves the book byte for byte");
+        assert_eq!(
+            std::fs::read(&book).unwrap(),
+            before,
+            "a refused re-export leaves the book byte for byte"
+        );
         assert!(!part_of(&book).exists());
         // another list than the one found is no confirmation
-        let other = JobOpts { accept_losses: vec!["charts on sheet 'Walls'".into()], ..Default::default() };
+        let other = JobOpts {
+            accept_losses: vec!["charts on sheet 'Walls'".into()],
+            ..Default::default()
+        };
         assert!(matches!(run_opts(&ed, &book, &other), Outcome::Failed(_)));
         assert_eq!(std::fs::read(&book).unwrap(), before);
         // confirmed: written, the old book kept whole beside it
-        let ok = JobOpts { accept_losses: items, ..Default::default() };
+        let ok = JobOpts {
+            accept_losses: items,
+            ..Default::default()
+        };
         let Outcome::Dropped { names, lost, old } = run_opts(&ed, &book, &ok) else {
             panic!("a confirmed re-export keeps the old book aside");
         };
         assert!(names.is_empty() && lost == 0);
         assert_eq!(std::fs::read(&old).unwrap(), before);
-        assert!(xlsx::sheet_names(&book).unwrap().iter().any(|s| s == "Info"));
+        assert!(xlsx::sheet_names(&book)
+            .unwrap()
+            .iter()
+            .any(|s| s == "Info"));
         assert!(Note { names, lost, old }.text(false).contains("b.xlsx.bak"));
         // the new book has nothing more to drop
-        assert!(matches!(export_sync(&ed.model, &book, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &book, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1490,7 +1846,10 @@ mod tests {
         add_part(&book, &with, "xl/vbaProject.bin");
         std::fs::rename(&with, &book).unwrap();
         let before = std::fs::read(&book).unwrap();
-        ed.model.sql().execute("DELETE FROM level WHERE id=?1", [l2]).unwrap();
+        ed.model
+            .sql()
+            .execute("DELETE FROM level WHERE id=?1", [l2])
+            .unwrap();
         // the note of the removed level is reported, not asked about: only the macros are listed
         let Outcome::Failed(e) = run_opts(&ed, &book, &JobOpts::default()) else {
             panic!("the macros must still be refused");
@@ -1498,17 +1857,33 @@ mod tests {
         let items = xlsx::loss_items(&e).unwrap_or_else(|| panic!("{e}"));
         assert_eq!(items, vec!["macros of the workbook".to_string()]);
         assert_eq!(std::fs::read(&book).unwrap(), before);
-        assert!(!dir.join("b.xlsx.bak").exists(), "a refused export moves nothing aside");
-        let ok = JobOpts { accept_losses: items, ..Default::default() };
+        assert!(
+            !dir.join("b.xlsx.bak").exists(),
+            "a refused export moves nothing aside"
+        );
+        let ok = JobOpts {
+            accept_losses: items,
+            ..Default::default()
+        };
         let Outcome::Dropped { names, lost, old } = run_opts(&ed, &book, &ok) else {
             panic!("confirmed: written, the old book aside");
         };
         assert_eq!((names.len(), lost), (0, 1));
         assert_eq!(old, dir.join("b.xlsx.bak"));
-        assert_eq!(std::fs::read(&old).unwrap(), before, "the one copy aside is the old book whole");
-        assert!(!dir.join("b.xlsx.2.bak").exists(), "one export, one old book aside");
+        assert_eq!(
+            std::fs::read(&old).unwrap(),
+            before,
+            "the one copy aside is the old book whole"
+        );
+        assert!(
+            !dir.join("b.xlsx.2.bak").exists(),
+            "one export, one old book aside"
+        );
         let text = Note { names, lost, old }.text(false);
-        assert!(text.contains("1 user cells") && text.contains("b.xlsx.bak"), "{text}");
+        assert!(
+            text.contains("1 user cells") && text.contains("b.xlsx.bak"),
+            "{text}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1517,7 +1892,10 @@ mod tests {
         let (ed, dir, book, l2) = book_with_level_note("loss_bak_free");
         let mine = dir.join("b.xlsx.bak");
         std::fs::write(&mine, b"user copy").unwrap();
-        ed.model.sql().execute("DELETE FROM level WHERE id=?1", [l2]).unwrap();
+        ed.model
+            .sql()
+            .execute("DELETE FROM level WHERE id=?1", [l2])
+            .unwrap();
         let Outcome::Dropped { old, lost, .. } = run_job(&ed, &book) else {
             panic!("a lost user cell must be reported");
         };
@@ -1536,13 +1914,20 @@ mod tests {
         add_part(&book, &with, "xl/vbaProject.bin");
         std::fs::rename(&with, &book).unwrap();
         let before = std::fs::read(&book).unwrap();
-        let opts = JobOpts { apply: Some(ApplyTail::default()), ..Default::default() };
+        let opts = JobOpts {
+            apply: Some(ApplyTail::default()),
+            ..Default::default()
+        };
         let Outcome::Copied(copy) = run_opts(&ed, &book, &opts) else {
             panic!("a refused re-export after Apply goes to a copy");
         };
         assert_eq!(std::fs::read(&book).unwrap(), before);
         assert!(copy.exists() && copy != book);
-        assert_eq!(notes_of(&copy, "Levels"), vec!["roof level".to_string()], "user columns reach the copy");
+        assert_eq!(
+            notes_of(&copy, "Levels"),
+            vec!["roof level".to_string()],
+            "user columns reach the copy"
+        );
         assert!(!dir.join("b.xlsx.bak").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1571,13 +1956,22 @@ mod tests {
         // a plain export starts over from the book as it is now: the newer note is carried
         let b = book.clone();
         on_mid_write(move || set_note(&b, l2, "saved meanwhile"));
-        assert!(matches!(run_opts(&ed, &book, &JobOpts::default()), Outcome::Done));
-        assert_eq!(notes_of(&book, "Levels"), vec!["saved meanwhile".to_string()]);
+        assert!(matches!(
+            run_opts(&ed, &book, &JobOpts::default()),
+            Outcome::Done
+        ));
+        assert_eq!(
+            notes_of(&book, "Levels"),
+            vec!["saved meanwhile".to_string()]
+        );
         assert!(!part_of(&book).exists());
         // after Apply the newer book is never overwritten: the ids go to a copy made from it
         let b = book.clone();
         on_mid_write(move || set_note(&b, l2, "saved again"));
-        let opts = JobOpts { apply: Some(ApplyTail::default()), ..Default::default() };
+        let opts = JobOpts {
+            apply: Some(ApplyTail::default()),
+            ..Default::default()
+        };
         let Outcome::Copied(copy) = run_opts(&ed, &book, &opts) else {
             panic!("a book saved during the re-export after Apply must not be replaced");
         };
@@ -1595,14 +1989,24 @@ mod tests {
         std::fs::rename(&book, &saved).unwrap();
         let (b, s) = (book.clone(), saved.clone());
         on_mid_write(move || std::fs::rename(&s, &b).unwrap());
-        assert!(matches!(run_opts(&ed, &book, &JobOpts::default()), Outcome::Done));
-        assert_eq!(notes_of(&book, "Levels"), vec!["roof level".to_string()], "the user's column is carried");
+        assert!(matches!(
+            run_opts(&ed, &book, &JobOpts::default()),
+            Outcome::Done
+        ));
+        assert_eq!(
+            notes_of(&book, "Levels"),
+            vec!["roof level".to_string()],
+            "the user's column is carried"
+        );
         // after Apply the book that appeared is left byte for byte
         let user = std::fs::read(&book).unwrap();
         std::fs::rename(&book, &saved).unwrap();
         let (b, s) = (book.clone(), saved.clone());
         on_mid_write(move || std::fs::rename(&s, &b).unwrap());
-        let opts = JobOpts { apply: Some(ApplyTail::default()), ..Default::default() };
+        let opts = JobOpts {
+            apply: Some(ApplyTail::default()),
+            ..Default::default()
+        };
         let Outcome::Copied(copy) = run_opts(&ed, &book, &opts) else {
             panic!("a book that appeared during the re-export after Apply must not be replaced");
         };
@@ -1615,7 +2019,10 @@ mod tests {
     fn book_changed_text_is_translated() {
         let ru = crate::xl_text::tr(BOOK_CHANGED, crate::xl_text::Lang::Ru);
         assert_ne!(ru, BOOK_CHANGED);
-        assert_eq!(crate::xl_text::tr(BOOK_CHANGED, crate::xl_text::Lang::En), BOOK_CHANGED);
+        assert_eq!(
+            crate::xl_text::tr(BOOK_CHANGED, crate::xl_text::Lang::En),
+            BOOK_CHANGED
+        );
     }
 
     /// `book` with two rows above the header of the Levels sheet: a title and a note.
@@ -1625,7 +2032,10 @@ mod tests {
         rewrite(book, &tmp, |sh, g| {
             if sh == "Levels" {
                 g.insert(0, vec![Data::String("Tower A".into())]);
-                g.insert(1, vec![Data::Empty, Data::String("issued for review".into())]);
+                g.insert(
+                    1,
+                    vec![Data::Empty, Data::String("issued for review".into())],
+                );
             }
         });
         std::fs::rename(&tmp, book).unwrap();
@@ -1635,19 +2045,35 @@ mod tests {
     fn title_row_above_header_keeps_user_columns() {
         let (mut ed, dir, book, l2) = book_with_level_note("titles");
         with_titles(&book);
-        assert!(matches!(run_job(&ed, &book), Outcome::Done), "nothing is lost");
+        assert!(
+            matches!(run_job(&ed, &book), Outcome::Done),
+            "nothing is lost"
+        );
         let g = read_grid(&book, "Levels");
         assert_eq!(g[0][0].to_string(), "Tower A");
         assert_eq!(g[1][1].to_string(), "issued for review");
         // the header follows the rows above it, the user's column keeps its cell
-        let h = g.iter().position(|r| r.iter().any(|d| d.to_string() == "my note")).unwrap();
+        let h = g
+            .iter()
+            .position(|r| r.iter().any(|d| d.to_string() == "my note"))
+            .unwrap();
         assert_eq!(h, 2);
-        let c = g[h].iter().position(|d| d.to_string() == "my note").unwrap();
-        let r = (h + 1..g.len()).find(|&r| g[r][0].to_string().parse::<f64>().ok() == Some(l2 as f64)).unwrap();
+        let c = g[h]
+            .iter()
+            .position(|d| d.to_string() == "my note")
+            .unwrap();
+        let r = (h + 1..g.len())
+            .find(|&r| g[r][0].to_string().parse::<f64>().ok() == Some(l2 as f64))
+            .unwrap();
         assert_eq!(g[r][c].to_string(), "roof level");
         // the new book reads back with no change and is re-exported the same way
         let pv = super::super::xlsx_win::XlsxPreview::load(&mut ed.model, &book, false).unwrap();
-        assert_eq!(pv.report.counts(), xlsx::Counts::default(), "{:?}", pv.report);
+        assert_eq!(
+            pv.report.counts(),
+            xlsx::Counts::default(),
+            "{:?}",
+            pv.report
+        );
         assert!(pv.report.rejected.is_empty(), "{:?}", pv.report.rejected);
         assert!(matches!(run_job(&ed, &book), Outcome::Done));
         assert_eq!(read_grid(&book, "Levels")[0][0].to_string(), "Tower A");
@@ -1661,10 +2087,19 @@ mod tests {
         with_titles(&book);
         // a book written without the old one holds neither the rows above the header nor the note
         let fresh = dir.join("fresh.xlsx");
-        assert!(matches!(export_sync(&ed.model, &fresh, xlsx::Units::Metric, "en"), Outcome::Done));
+        assert!(matches!(
+            export_sync(&ed.model, &fresh, xlsx::Units::Metric, "en"),
+            Outcome::Done
+        ));
         let l = xlsx::reexport_losses(&book, &fresh, &crate::elem::sheets::families(), 0).unwrap();
-        assert!(l.contains(&"2 cells above the header on sheet 'Levels'".to_string()), "{l:?}");
-        assert!(l.contains(&"1 cells of column 'my note' on sheet 'Levels'".to_string()), "{l:?}");
+        assert!(
+            l.contains(&"2 cells above the header on sheet 'Levels'".to_string()),
+            "{l:?}"
+        );
+        assert!(
+            l.contains(&"1 cells of column 'my note' on sheet 'Levels'".to_string()),
+            "{l:?}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1686,13 +2121,25 @@ mod tests {
             panic!("a re-export that drops a repeated row must be refused");
         };
         let items = xlsx::loss_items(&e).unwrap_or_else(|| panic!("{e}"));
-        assert!(items.iter().any(|i| i == "1 rows with a repeated id on sheet 'Levels'"), "{items:?}");
+        assert!(
+            items
+                .iter()
+                .any(|i| i == "1 rows with a repeated id on sheet 'Levels'"),
+            "{items:?}"
+        );
         assert_eq!(std::fs::read(&book).unwrap(), before);
-        let opts = JobOpts { apply: Some(ApplyTail::default()), ..Default::default() };
+        let opts = JobOpts {
+            apply: Some(ApplyTail::default()),
+            ..Default::default()
+        };
         let Outcome::Copied(copy) = run_opts(&ed, &book, &opts) else {
             panic!("after Apply the refused re-export goes to a copy");
         };
-        assert_eq!(std::fs::read(&book).unwrap(), before, "the repeated row stays in the book");
+        assert_eq!(
+            std::fs::read(&book).unwrap(),
+            before,
+            "the repeated row stays in the book"
+        );
         assert!(copy.exists() && copy != book);
         let _ = std::fs::remove_dir_all(&dir);
     }

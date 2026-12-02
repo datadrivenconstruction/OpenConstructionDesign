@@ -31,7 +31,10 @@ fn envelope_json_roundtrip_all_variants() {
     assert_eq!(Envelope::from_json(&s).unwrap(), env);
     let pretty = env.to_json_pretty().unwrap();
     assert_eq!(Envelope::from_json(&pretty).unwrap(), env);
-    assert_eq!(Envelope::from_value(serde_json::from_str(&s).unwrap()).unwrap(), env);
+    assert_eq!(
+        Envelope::from_value(serde_json::from_str(&s).unwrap()).unwrap(),
+        env
+    );
 
     // Every op variant on its own, and coverage of every kind.
     let mut kinds = BTreeSet::new();
@@ -46,7 +49,12 @@ fn envelope_json_roundtrip_all_variants() {
     let fams: BTreeSet<String> = sample::all_ops()
         .iter()
         .filter_map(|op| match op {
-            Op::Create { el, .. } => Some(serde_json::to_value(el).unwrap()["kind"].as_str().unwrap().to_owned()),
+            Op::Create { el, .. } => Some(
+                serde_json::to_value(el).unwrap()["kind"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned(),
+            ),
             _ => None,
         })
         .collect();
@@ -83,7 +91,10 @@ fn envelope_json_roundtrip_all_variants() {
 
 #[test]
 fn wire_names_are_stable() {
-    let op = Op::Type(TypeOp::Rename { target: Ref::id(Cat::CurtainWall, 7), name: "CW".into() });
+    let op = Op::Type(TypeOp::Rename {
+        target: Ref::id(Cat::CurtainWall, 7),
+        name: "CW".into(),
+    });
     assert_eq!(
         serde_json::to_value(&op).unwrap(),
         json!({"op": "type", "action": "rename",
@@ -93,7 +104,10 @@ fn wire_names_are_stable() {
         assert_eq!(serde_json::to_value(c).unwrap(), json!(c.key()));
         assert_eq!(Cat::from_key(c.key()), Some(c));
     }
-    assert_eq!(Ref::part(Ref::id(Cat::Wall, 55), "face:left").label(), "wall:55/face:left");
+    assert_eq!(
+        Ref::part(Ref::id(Cat::Wall, 55), "face:left").label(),
+        "wall:55/face:left"
+    );
     assert_eq!(serde_json::to_value(Unit::KgPerM3).unwrap(), json!("kg/m3"));
 }
 
@@ -149,18 +163,29 @@ fn version_mismatch_rejected() {
         Err(WireError::Version { got, want }) => assert_eq!((got, want), (next, OP_VERSION)),
         other => panic!("{other:?}"),
     }
-    assert!(matches!(Envelope::from_value(j.clone()), Err(WireError::Version { got, .. }) if got == next));
+    assert!(
+        matches!(Envelope::from_value(j.clone()), Err(WireError::Version { got, .. }) if got == next)
+    );
 
     // A future version with new fields reports the version, not the unknown field.
     j["new_thing"] = json!(true);
-    assert!(matches!(Envelope::from_json(&j.to_string()), Err(WireError::Version { .. })));
+    assert!(matches!(
+        Envelope::from_json(&j.to_string()),
+        Err(WireError::Version { .. })
+    ));
 
     j["v"] = json!(0);
-    assert!(matches!(Envelope::from_json(&j.to_string()), Err(WireError::Version { got: 0, .. })));
+    assert!(matches!(
+        Envelope::from_json(&j.to_string()),
+        Err(WireError::Version { got: 0, .. })
+    ));
 
     let obj = j.as_object_mut().unwrap();
     obj.remove("v");
-    assert!(matches!(Envelope::from_json(&j.to_string()), Err(WireError::NoVersion)));
+    assert!(matches!(
+        Envelope::from_json(&j.to_string()),
+        Err(WireError::NoVersion)
+    ));
 
     // A struct built by hand with a wrong version fails the structural check.
     let mut env = sample::envelope();
@@ -173,12 +198,15 @@ fn version_mismatch_rejected() {
 fn assert_units(j: &Json, at: &str, key: &str, seen: &mut usize) {
     match j {
         Json::Object(m) => {
-            let scalar_v = m.get("v").map_or(false, |v| !v.is_object() && !v.is_array());
+            let scalar_v = m
+                .get("v")
+                .map_or(false, |v| !v.is_object() && !v.is_array());
             if scalar_v && !at.is_empty() {
                 assert!(m.contains_key("unit"), "value without unit at {at}");
                 *seen += 1;
             }
-            let point = m.get("x").map_or(false, Json::is_number) && m.get("y").map_or(false, Json::is_number);
+            let point = m.get("x").map_or(false, Json::is_number)
+                && m.get("y").map_or(false, Json::is_number);
             if point && !matches!(key, "dir" | "axis" | "x" | "z") {
                 assert!(m.contains_key("unit"), "point without unit at {at}");
                 *seen += 1;
@@ -204,9 +232,15 @@ fn units_explicit_in_wire() {
     assert!(seen > 50, "only {seen} quantities");
 
     // A dimensionless value still writes `"unit": null`; omitting the key is an error.
-    assert_eq!(serde_json::to_value(Value::text("EI30")).unwrap(), json!({"v": "EI30", "unit": null}));
+    assert_eq!(
+        serde_json::to_value(Value::text("EI30")).unwrap(),
+        json!({"v": "EI30", "unit": null})
+    );
     assert!(serde_json::from_value::<Value>(json!({"v": 3.0})).is_err());
-    assert_eq!(serde_json::from_value::<Value>(json!({"v": 3, "unit": null})).unwrap(), Value::plain(json!(3)));
+    assert_eq!(
+        serde_json::from_value::<Value>(json!({"v": 3, "unit": null})).unwrap(),
+        Value::plain(json!(3))
+    );
 
     // Lengths, angles and points without a unit are rejected.
     assert!(serde_json::from_value::<Len>(json!({"v": 3.0})).is_err());
@@ -224,7 +258,16 @@ fn units_explicit_in_wire() {
 
     // Conversions to SI.
     assert!((Len::mm(2500.0).to_m() - 2.5).abs() < 1e-12);
-    assert!((Len { v: 10.0, unit: LenUnit::Ft }.to_m() - 3.048).abs() < 1e-12);
+    assert!(
+        (Len {
+            v: 10.0,
+            unit: LenUnit::Ft
+        }
+        .to_m()
+            - 3.048)
+            .abs()
+            < 1e-12
+    );
     assert!((Angle::deg(180.0).to_rad() - std::f64::consts::PI).abs() < 1e-12);
     assert_eq!(Value::num(250.0, Unit::Mm).si(), Some(0.25));
     assert_eq!(Value::plain(json!(4)).si(), Some(4.0));
@@ -251,7 +294,13 @@ fn golden_v2_is_stable() {
     let golden: Json = serde_json::from_str(GOLDEN).unwrap();
     assert_eq!(serde_json::to_value(&env).unwrap(), golden);
     let pretty = env.to_json_pretty().unwrap();
-    assert_eq!(Envelope::from_json(&pretty).unwrap().to_json_pretty().unwrap(), pretty);
+    assert_eq!(
+        Envelope::from_json(&pretty)
+            .unwrap()
+            .to_json_pretty()
+            .unwrap(),
+        pretty
+    );
 }
 
 #[test]
@@ -259,7 +308,10 @@ fn check_reports_structure() {
     let mut env = sample::envelope();
     // Group 3 uses slot 23 of group 2; dropping the dependency must be reported.
     env.groups[2].depends_on.clear();
-    assert!(env.check().iter().any(|i| i.code == "undeclared_dependency" && i.path.starts_with("/groups/2/")));
+    assert!(env
+        .check()
+        .iter()
+        .any(|i| i.code == "undeclared_dependency" && i.path.starts_with("/groups/2/")));
 
     let mut env = sample::envelope();
     env.groups[1].depends_on.push(9);
@@ -271,11 +323,25 @@ fn check_reports_structure() {
     assert!(env.check().iter().any(|i| i.code == "duplicate_slot"));
 
     let mut env = sample::envelope();
-    env.groups[0].ops.insert(0, Op::Delete { target: Targets::one(Ref::slot(99)) });
-    assert!(env.check().iter().any(|i| i.code == "unknown_slot" && i.path == "/groups/0/ops/0"));
+    env.groups[0].ops.insert(
+        0,
+        Op::Delete {
+            target: Targets::one(Ref::slot(99)),
+        },
+    );
+    assert!(env
+        .check()
+        .iter()
+        .any(|i| i.code == "unknown_slot" && i.path == "/groups/0/ops/0"));
 
     let env = Envelope::new(Actor::User, "empty");
-    assert_eq!(env.check(), vec![Issue { path: "/groups".into(), code: "no_ops" }]);
+    assert_eq!(
+        env.check(),
+        vec![Issue {
+            path: "/groups".into(),
+            code: "no_ops"
+        }]
+    );
 }
 
 fn v1_env(ops: Json) -> Json {
@@ -288,7 +354,9 @@ fn v1_env(ops: Json) -> Json {
 fn first_create_type(env: &Envelope) -> Ref {
     match env.ops().next().unwrap() {
         Op::Create { el, .. } => match el {
-            NewEl::Slab { ty, .. } | NewEl::Column { ty, .. } | NewEl::Door { ty, .. } => ty.clone().unwrap(),
+            NewEl::Slab { ty, .. } | NewEl::Column { ty, .. } | NewEl::Door { ty, .. } => {
+                ty.clone().unwrap()
+            }
             other => panic!("{other:?}"),
         },
         other => panic!("{other:?}"),
@@ -305,7 +373,10 @@ fn v1_member_ty_upgrades_to_mtype() {
         "top": null, "height": { "v": 3.0, "unit": "m" },
         "rotation": { "v": 0.0, "unit": "deg" }, "type": t, "fields": [] } }]));
     let env = Envelope::from_value(v1).unwrap();
-    assert_eq!(first_create_type(&env), Ref::name(Cat::MemberType, "C 400x400"));
+    assert_eq!(
+        first_create_type(&env),
+        Ref::name(Cat::MemberType, "C 400x400")
+    );
 }
 
 #[test]
@@ -327,12 +398,16 @@ fn v1_door_type_left_bare() {
         "at": { "kind": "at", "p": { "x": 0.0, "y": 0.0, "z": 0.0, "unit": "m" } },
         "type": { "by": "name", "cat": "type", "name": "Door 900x2100" }, "fields": [] } }]));
     let env = Envelope::from_value(v1).unwrap();
-    assert_eq!(first_create_type(&env), Ref::name(Cat::Type, "Door 900x2100"));
+    assert_eq!(
+        first_create_type(&env),
+        Ref::name(Cat::Type, "Door 900x2100")
+    );
 }
 
 #[test]
 fn v1_stored_profile_of_upgrades_to_mtype() {
-    let mut v1 = json!({ "shape": "stored", "of": { "by": "name", "cat": "type", "name": "HEA 200" } });
+    let mut v1 =
+        json!({ "shape": "stored", "of": { "by": "name", "cat": "type", "name": "HEA 200" } });
     let mut v1 = v1_env(json!([{ "op": "x", "profile": v1.take() }]));
     ddc_ops::upgrade::v1_to_v2(&mut v1);
     assert_eq!(v1["groups"][0]["ops"][0]["profile"]["of"]["cat"], "mtype");

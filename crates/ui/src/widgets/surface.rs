@@ -8,8 +8,8 @@ use crate::notify::Level;
 use crate::theme::{control, icon_size, layout, over_rgba, space, stroke, Role, Sem};
 use crate::Theme;
 use egui::{
-    Align, Color32, InnerResponse, Margin, Rect, Response, Sense, Shape, Stroke,
-    StrokeKind, Ui, Vec2,
+    Align, Color32, InnerResponse, Margin, Rect, Response, Sense, Shape, Stroke, StrokeKind, Ui,
+    Vec2,
 };
 
 /// Meaning of a status mark: same mapping for badges, toasts and rows.
@@ -212,7 +212,9 @@ pub fn empty_top_pad(avail_h: f32, content_h: f32) -> f32 {
     if !avail_h.is_finite() {
         return space::XL;
     }
-    (avail_h * EMPTY_CENTER - content_h / 2.0).round().max(space::XL)
+    (avail_h * EMPTY_CENTER - content_h / 2.0)
+        .round()
+        .max(space::XL)
 }
 
 fn centered_pad_top(ui: &mut Ui, top: f32, bottom: f32, add: impl FnOnce(&mut Ui)) {

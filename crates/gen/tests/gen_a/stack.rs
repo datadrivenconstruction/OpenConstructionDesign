@@ -72,16 +72,28 @@ fn a_storey_under_a_wet_storey_takes_the_stack() {
     let (s, p) = built(&clinic());
     let sk = skeleton(&s);
     assert_eq!(sk.filled, vec![(0, 1)]);
-    let wc: u32 = sk.storeys[0].iter().filter(|r| r.kind == RoomKind::Wc).map(|r| r.count).sum();
+    let wc: u32 = sk.storeys[0]
+        .iter()
+        .filter(|r| r.kind == RoomKind::Wc)
+        .map(|r| r.count)
+        .sum();
     assert_eq!(wc, 2);
     // the brief itself is untouched: the stack is the skeleton's
     assert!(s.ground_rooms.iter().all(|r| !is_wet(r.kind)));
     assert_eq!(stacked(&p), (2, 2));
     let g = check_project(&s, &p);
     assert!(g.passed(), "{:?}", g.failures);
-    assert!(!g.warnings.iter().any(|w| w.contains("mep.riser_offset")), "{:?}", g.warnings);
+    assert!(
+        !g.warnings.iter().any(|w| w.contains("mep.riser_offset")),
+        "{:?}",
+        g.warnings
+    );
     let why = explain_project(&s, &p);
-    assert!(why.iter().any(|w| w.rule == "mep.wet_stack_fill" && w.target == "storey:0"), "{why:?}");
+    assert!(
+        why.iter()
+            .any(|w| w.rule == "mep.wet_stack_fill" && w.target == "storey:0"),
+        "{why:?}"
+    );
 }
 
 #[test]
@@ -92,10 +104,20 @@ fn without_the_fill_the_finding_names_the_rule_and_its_fix() {
     assert!(skeleton(&s).filled.is_empty());
     assert_eq!(stacked(&p), (0, 2));
     let f = check(&s, &p);
-    let r = f.iter().find(|f| f.rule == "mep.riser_offset").expect("a riser finding");
+    let r = f
+        .iter()
+        .find(|f| f.rule == "mep.riser_offset")
+        .expect("a riser finding");
     assert_eq!(r.storey, Some(1));
-    assert!(r.line().starts_with("floor 2: mep.riser_offset: 2 of 2"), "{}", r.line());
-    assert_eq!(r.fix.as_ref().map(|x| x.rule.as_str()), Some("mep.wet_stack_fill"));
+    assert!(
+        r.line().starts_with("floor 2: mep.riser_offset: 2 of 2"),
+        "{}",
+        r.line()
+    );
+    assert_eq!(
+        r.fix.as_ref().map(|x| x.rule.as_str()),
+        Some("mep.wet_stack_fill")
+    );
     assert!(!r.hard);
     // a storey with wet rooms of its own keeps its programme
     let (s, _) = built(&bars()[3]);
@@ -140,12 +162,19 @@ fn the_benchmark_briefs_stack_and_pass_their_checks() {
         // the plan checks are advice on the defaults: they never fail a brief
         let g = check_project(&s, &p);
         let f = check(&s, &p);
-        let checked: Vec<&String> = g.failures.iter().filter(|x| f.iter().any(|f| x.contains(f.rule))).collect();
+        let checked: Vec<&String> = g
+            .failures
+            .iter()
+            .filter(|x| f.iter().any(|f| x.contains(f.rule)))
+            .collect();
         assert!(checked.is_empty(), "{}: {checked:?}", b.name);
     }
     let score = 100.0 * ok as f64 / all.max(1) as f64;
     eprintln!("bench wet stacking {score:.1} ({ok} of {all})");
-    assert!(score >= 80.0, "bench wet stacking {score:.1} ({ok} of {all})");
+    assert!(
+        score >= 80.0,
+        "bench wet stacking {score:.1} ({ok} of {all})"
+    );
 }
 
 #[test]
@@ -156,7 +185,10 @@ fn a_moved_shaft_or_column_breaks_the_stack() {
     assert!(!top.shafts.is_empty());
     top.shafts[0].ring.iter_mut().for_each(|q| q.0 += 1.0);
     let f = check(&s, &p);
-    let shaft = f.iter().find(|f| f.rule == "core.stack").expect("a shaft finding");
+    let shaft = f
+        .iter()
+        .find(|f| f.rule == "core.stack")
+        .expect("a shaft finding");
     assert_eq!(shaft.storey, Some(2));
     assert!(shaft.line().contains("core.stack"), "{}", shaft.line());
     // a deep plan stands columns in its bay
@@ -166,7 +198,10 @@ fn a_moved_shaft_or_column_breaks_the_stack() {
     assert!(!top.columns.is_empty());
     top.columns[0].at.0 += 1.0;
     let f = check(&s, &p);
-    let col = f.iter().find(|f| f.rule == "grid.transfer").expect("a column finding");
+    let col = f
+        .iter()
+        .find(|f| f.rule == "grid.transfer")
+        .expect("a column finding");
     assert!(col.msg.starts_with("1 of"), "{}", col.msg);
     // a transfer beam the rules allow is no finding
     let mut s2 = s.clone();

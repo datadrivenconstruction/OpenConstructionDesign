@@ -340,7 +340,10 @@ fn cable_trays_round_trip() {
     let t = export_ifc(&m).unwrap();
     assert_eq!(count(&t, "IFCCABLECARRIERSEGMENT"), 3);
     assert!(t.contains(".CABLETRAYSEGMENT."));
-    assert!(!t.contains("NaN") && !t.contains("inf"), "non-finite numbers in the file");
+    assert!(
+        !t.contains("NaN") && !t.contains("inf"),
+        "non-finite numbers in the file"
+    );
     check_step(&t).unwrap();
     let v = validate_ifc(t.as_bytes());
     assert!(v.is_clean(), "{}", v.brief(10));
@@ -376,8 +379,21 @@ fn mixed_networks_round_trip_with_equal_counts() {
     let runs = [
         (l1, tray(0.3), vec![(0.0, 0.0, 2.9), (10.0, 0.0, 2.9)]),
         (l1, tray(0.1), vec![(5.0, 0.0, 2.9), (5.0, 6.0, 2.9)]),
-        (l1, tray(0.2), vec![(10.0, 0.0, 2.9), (10.0, 4.0, 2.9), (10.0, 4.0, 5.9)]),
-        (l2, tray(0.2), vec![(10.0, 4.0, 5.9), (14.0, 4.0, 5.9), (14.0, 8.0, 6.4), (18.0, 8.0, 6.4)]),
+        (
+            l1,
+            tray(0.2),
+            vec![(10.0, 0.0, 2.9), (10.0, 4.0, 2.9), (10.0, 4.0, 5.9)],
+        ),
+        (
+            l2,
+            tray(0.2),
+            vec![
+                (10.0, 4.0, 5.9),
+                (14.0, 4.0, 5.9),
+                (14.0, 8.0, 6.4),
+                (18.0, 8.0, 6.4),
+            ],
+        ),
     ];
     for (lv, sec, pts) in runs {
         m.add_mep_run(&RunSpec::new(pw, lv, sec, pts)).unwrap();
@@ -414,7 +430,10 @@ fn mixed_networks_round_trip_with_equal_counts() {
     assert!(fittings >= 6, "{fittings} fittings");
 
     let t = export_ifc(&m).unwrap();
-    assert!(!t.contains("NaN") && !t.contains("inf"), "non-finite numbers in the file");
+    assert!(
+        !t.contains("NaN") && !t.contains("inf"),
+        "non-finite numbers in the file"
+    );
     check_step(&t).unwrap();
     let v = validate_ifc(t.as_bytes());
     assert!(v.is_clean(), "{}", v.brief(10));
@@ -424,7 +443,8 @@ fn mixed_networks_round_trip_with_equal_counts() {
     assert_eq!(back.mep_runs(None).unwrap().len(), runs_n);
     assert_eq!(back.mep_network(None).unwrap().fittings.len(), fittings);
     assert_eq!(snapshot(&back), snapshot(&m));
-}/// A larger tray and conduit network with a tee, a riser and a tilted run: one carrier segment
+}
+/// A larger tray and conduit network with a tee, a riser and a tilted run: one carrier segment
 /// per run, no non-finite number anywhere, and the file reads back.
 #[test]
 fn tray_and_conduit_network_exports_finite_with_one_segment_per_run() {
@@ -437,12 +457,19 @@ fn tray_and_conduit_network_exports_finite_with_one_segment_per_run() {
     let runs: Vec<(MepSection, Vec<(f64, f64, f64)>)> = vec![
         (tray, vec![(0.0, 0.0, 2.8), (10.0, 0.0, 2.8)]),
         (tray, vec![(5.0, 0.0, 2.8), (5.0, 6.0, 2.8)]),
-        (tray, vec![(10.0, 0.0, 2.8), (10.0, 0.0, 0.4), (12.0, 0.0, 0.4)]),
+        (
+            tray,
+            vec![(10.0, 0.0, 2.8), (10.0, 0.0, 0.4), (12.0, 0.0, 0.4)],
+        ),
         (conduit, vec![(5.0, 6.0, 2.8), (5.0, 6.0, 1.2)]),
-        (conduit, vec![(5.0, 3.0, 2.8), (8.0, 3.0, 2.3), (8.0, 7.0, 2.3)]),
+        (
+            conduit,
+            vec![(5.0, 3.0, 2.8), (8.0, 3.0, 2.3), (8.0, 7.0, 2.3)],
+        ),
     ];
     for (s, pts) in &runs {
-        m.add_mep_run(&RunSpec::new(pw, l1, *s, pts.clone())).unwrap();
+        m.add_mep_run(&RunSpec::new(pw, l1, *s, pts.clone()))
+            .unwrap();
     }
 
     let t = export_ifc(&m).unwrap();
@@ -472,7 +499,12 @@ fn duplicate_point_in_a_run_exports_like_the_clean_run() {
         m.add_mep_run(&RunSpec::new(s, l, tray, pts)).unwrap();
         export_ifc(&m).unwrap()
     };
-    let t = build(vec![(0.0, 0.0, 2.8), (4.0, 0.0, 2.8), (4.0, 0.0, 2.8), (4.0, 3.0, 2.8)]);
+    let t = build(vec![
+        (0.0, 0.0, 2.8),
+        (4.0, 0.0, 2.8),
+        (4.0, 0.0, 2.8),
+        (4.0, 3.0, 2.8),
+    ]);
     for bad in ["NaN", "nan", "inf", "INF"] {
         assert!(!t.contains(bad), "{bad} in the file");
     }
@@ -480,5 +512,8 @@ fn duplicate_point_in_a_run_exports_like_the_clean_run() {
     check_step(&t).unwrap();
     assert!(validate_ifc(t.as_bytes()).is_clean());
     let clean = build(vec![(0.0, 0.0, 2.8), (4.0, 0.0, 2.8), (4.0, 3.0, 2.8)]);
-    assert_eq!(count(&t, "IFCCABLECARRIERFITTING"), count(&clean, "IFCCABLECARRIERFITTING"));
+    assert_eq!(
+        count(&t, "IFCCABLECARRIERFITTING"),
+        count(&clean, "IFCCABLECARRIERFITTING")
+    );
 }

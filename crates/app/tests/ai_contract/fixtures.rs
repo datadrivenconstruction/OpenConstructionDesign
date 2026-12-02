@@ -12,7 +12,9 @@ fn house() -> (Editor, i64, i64) {
     let mut ed = Editor::new_in_memory().unwrap();
     let ground = ed.level;
     let pts = [(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
-    let walls: Vec<i64> = (0..4).map(|i| add_wall(&mut ed, ground, pts[i], pts[(i + 1) % 4])).collect();
+    let walls: Vec<i64> = (0..4)
+        .map(|i| add_wall(&mut ed, ground, pts[i], pts[(i + 1) % 4]))
+        .collect();
     let door = add_door(&mut ed, walls[0], 2.0);
     let upper = add_level(&mut ed, "Upper", 3.0);
     (ed, door, upper)
@@ -74,14 +76,25 @@ pub fn open(base: &str) -> (Editor, BTreeMap<&'static str, String>) {
     let q = |sql: &str| -> i64 { ed.model.sql().query_row(sql, [], |r| r.get(0)).unwrap() };
     let mut v = extra;
     v.insert("ground", ed.level.to_string());
-    v.insert("wall1", q("SELECT id FROM wall ORDER BY id LIMIT 1").to_string());
-    v.insert("wall2", q("SELECT id FROM wall ORDER BY id LIMIT 1 OFFSET 1").to_string());
-    v.insert("wtype", q("SELECT wtype FROM wall ORDER BY id LIMIT 1").to_string());
+    v.insert(
+        "wall1",
+        q("SELECT id FROM wall ORDER BY id LIMIT 1").to_string(),
+    );
+    v.insert(
+        "wall2",
+        q("SELECT id FROM wall ORDER BY id LIMIT 1 OFFSET 1").to_string(),
+    );
+    v.insert(
+        "wtype",
+        q("SELECT wtype FROM wall ORDER BY id LIMIT 1").to_string(),
+    );
     v.insert("level", ed.level.to_string());
     v.insert("panel", panel.to_string());
     v.insert("family_def", ddc_model::library_sources()[0].to_string());
     let mut src = Editor::new_in_memory().unwrap();
-    src.model.add_wall_type("Imported W", &concrete(0.35)).unwrap();
+    src.model
+        .add_wall_type("Imported W", &concrete(0.35))
+        .unwrap();
     let path = e2e_common::temp_file("contract_types_src.ddc");
     src.model.snapshot_to(&path).unwrap();
     v.insert("types_src", path.to_string_lossy().replace('\\', "/"));

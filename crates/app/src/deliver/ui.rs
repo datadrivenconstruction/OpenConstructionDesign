@@ -15,8 +15,8 @@ use ddc_ui::{Lang, Theme};
 use egui::{self, RichText};
 
 use super::{Kind, Outputs, Run, State as RowState, Target, SCHEMAS};
-use crate::shell::EditorApp;
 use crate::sheet_view::DsetDialog;
+use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 
 const CMD: &str = "file.deliver";
@@ -70,7 +70,11 @@ impl Review {
             names.push(format!("ifc_schema {}", self.outputs.schema_name()));
         }
         let brief = self.brief.trim();
-        crate::tr_lang(ru, "deliver.ask", &[("brief", brief), ("outputs", &names.join(", "))])
+        crate::tr_lang(
+            ru,
+            "deliver.ask",
+            &[("brief", brief), ("outputs", &names.join(", "))],
+        )
     }
 }
 
@@ -148,13 +152,19 @@ pub fn frame(ctx: &egui::Context, app: &mut EditorApp) {
 }
 
 fn ended(app: &mut EditorApp, run: &Run, ru: bool, shown: bool) {
-    let ok = run.rows().iter().all(|r| matches!(r.state, RowState::Done { .. }));
+    let ok = run
+        .rows()
+        .iter()
+        .all(|r| matches!(r.state, RowState::Done { .. }));
     let dir = run.target().dir.display().to_string();
     let (level, text) = if ok {
         let t = crate::tr_lang(ru, "deliver.toast.done", &[("dir", &dir)]);
         (Level::Success, t)
     } else {
-        (Level::Warning, crate::tr_lang(ru, "deliver.toast.failed", &[]))
+        (
+            Level::Warning,
+            crate::tr_lang(ru, "deliver.toast.failed", &[]),
+        )
     };
     if shown {
         app.sh.toasts.record(level, text);
@@ -271,7 +281,10 @@ fn review_body(ui: &mut egui::Ui, ru: bool, r: &mut Review, acts: &mut Vec<Act>)
     let brief = t("deliver.brief");
     let lid = ui.label(RichText::new(&brief).strong()).id;
     let hint = t("deliver.brief_hint");
-    TextField::new(&mut r.brief).labelled_by(lid, &brief).hint(&hint).show(ui, &th);
+    TextField::new(&mut r.brief)
+        .labelled_by(lid, &brief)
+        .hint(&hint)
+        .show(ui, &th);
     muted(ui, &th, &t("deliver.brief_note"));
     if !r.brief.trim().is_empty() {
         ui.add_space(space::SM);
@@ -307,7 +320,11 @@ fn review_body(ui: &mut egui::Ui, ru: bool, r: &mut Review, acts: &mut Vec<Act>)
     let dir = r.target.dir.display().to_string();
     widgets::prop_row(ui, &th, &t("deliver.folder"), |ui| {
         ui.horizontal(|ui| {
-            if Button::quiet(&t("deliver.change")).small().show(ui, &th).clicked() {
+            if Button::quiet(&t("deliver.change"))
+                .small()
+                .show(ui, &th)
+                .clicked()
+            {
                 acts.push(Act::Pick);
             }
             let c = th.sem().text_primary;
@@ -386,8 +403,10 @@ fn row_label(ru: bool, kind: Kind, o: &Outputs) -> String {
 }
 
 fn file_name(p: &Path) -> String {
-    p.file_name()
-        .map_or_else(|| p.display().to_string(), |n| n.to_string_lossy().into_owned())
+    p.file_name().map_or_else(
+        || p.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    )
 }
 
 fn run_body(ui: &mut egui::Ui, ru: bool, run: &Run) {
@@ -395,12 +414,18 @@ fn run_body(ui: &mut egui::Ui, ru: bool, run: &Run) {
     let t = |k: &str| crate::tr_lang(ru, k, &[]);
     let dir = run.target().dir.display().to_string();
     if run.finished() {
-        let ok = run.rows().iter().all(|r| matches!(r.state, RowState::Done { .. }));
-        strong(ui, &t(if ok {
-            "deliver.done.title"
-        } else {
-            "deliver.done.partial"
-        }));
+        let ok = run
+            .rows()
+            .iter()
+            .all(|r| matches!(r.state, RowState::Done { .. }));
+        strong(
+            ui,
+            &t(if ok {
+                "deliver.done.title"
+            } else {
+                "deliver.done.partial"
+            }),
+        );
         muted(ui, &th, &dir);
     } else {
         let head = crate::tr_lang(ru, "deliver.running", &[("dir", &dir)]);
@@ -422,7 +447,11 @@ fn run_body(ui: &mut egui::Ui, ru: bool, run: &Run) {
             RowState::Done { files, note } => {
                 for f in files {
                     ui.horizontal(|ui| {
-                        if Button::quiet(&t("deliver.open")).small().show(ui, &th).clicked() {
+                        if Button::quiet(&t("deliver.open"))
+                            .small()
+                            .show(ui, &th)
+                            .clicked()
+                        {
                             crate::gfx::open_path(f);
                         }
                         let c = th.sem().text_primary;

@@ -4,8 +4,8 @@
 //! an applied plan. Session-only: nothing here is written to the project or kept for later.
 
 use crate::ai::point::{ChangeToken, PoseResolved, ViewKind, ViewRef};
-use ddc_ai::ImageData;
 use crate::editor::Editor;
+use ddc_ai::ImageData;
 use ddc_model::{Model, RefusalCode};
 use egui::{self, Color32, Pos2, Rect};
 use std::path::PathBuf;
@@ -55,7 +55,11 @@ fn temp_db(tag: &str) -> PathBuf {
 fn stamp_of(ed: &Editor, seq: i64) -> Option<i64> {
     ed.model
         .sql()
-        .query_row("SELECT coalesce(stamp,0) FROM op WHERE seq=?1", [seq], |r| r.get(0))
+        .query_row(
+            "SELECT coalesce(stamp,0) FROM op WHERE seq=?1",
+            [seq],
+            |r| r.get(0),
+        )
         .ok()
 }
 
@@ -99,7 +103,10 @@ impl Marks {
     }
 
     pub fn answered(&mut self, msg_id: u64) {
-        if let Some(m) = self.by_msg(msg_id).filter(|m| m.state == MarkState::Pending) {
+        if let Some(m) = self
+            .by_msg(msg_id)
+            .filter(|m| m.state == MarkState::Pending)
+        {
             m.state = MarkState::Answered;
         }
     }
@@ -180,7 +187,12 @@ impl Marks {
 /// The picture of a model in the view and pose a mark was asked from, drawn without a window
 /// and without the marks themselves. Plans are framed as the assistant's own plan picture is;
 /// sections and sheets have no picture here.
-pub fn picture(ed: &Editor, view: &ViewRef, pose: Option<PoseResolved>, size: (u32, u32)) -> Result<ImageData, String> {
+pub fn picture(
+    ed: &Editor,
+    view: &ViewRef,
+    pose: Option<PoseResolved>,
+    size: (u32, u32),
+) -> Result<ImageData, String> {
     draw(ed, None, &crate::ai::pose::facts_of(ed), view, pose, size)
 }
 
@@ -203,7 +215,10 @@ fn draw(
             (Pose::Iso { az_deg: 0.0 }, r)
         }
         (ViewKind::Plan, _) => {
-            let want = Pose::Plan { level: view.level.unwrap_or(req_ed.level), rect: None };
+            let want = Pose::Plan {
+                level: view.level.unwrap_or(req_ed.level),
+                rect: None,
+            };
             let r = pose::resolve_in(facts, &want, size).map_err(|e| e.message)?;
             (want, r)
         }
@@ -230,7 +245,12 @@ fn draw(
 
 impl Marks {
     /// "As it was": the picture of the model before the apply, from the mark's own view and pose.
-    pub fn before_picture(&self, ed: &Editor, id: u32, size: (u32, u32)) -> Result<ImageData, String> {
+    pub fn before_picture(
+        &self,
+        ed: &Editor,
+        id: u32,
+        size: (u32, u32),
+    ) -> Result<ImageData, String> {
         let m = self.get(id).ok_or("no such mark")?;
         let before = self.before_editor(ed, id)?;
         let facts = crate::ai::pose::facts_of(&before);
@@ -249,7 +269,8 @@ impl Marks {
         let b = self.get(id).and_then(|m| m.before_seq).unwrap_or(0);
         let path = temp_db("ddc-before-ed");
         ed.model.snapshot_to(&path).map_err(|e| e.to_string())?;
-        let opened = crate::ai::session::open_editor(&path, ed.tool.units).map_err(|e| format!("{e:?}"));
+        let opened =
+            crate::ai::session::open_editor(&path, ed.tool.units).map_err(|e| format!("{e:?}"));
         let _ = std::fs::remove_file(&path);
         let mut copy = opened?;
         copy.model.rollback_to(b).map_err(|e| e.to_string())?;
@@ -381,13 +402,23 @@ pub fn overlay(
     let mut clicked = None;
     for (id, p, st) in shown {
         let hit = Rect::from_center_size(p, egui::Vec2::splat(R * 2.0));
-        let resp = ui.interact(hit, egui::Id::new(("ask_mark", three_d, id)), egui::Sense::click());
+        let resp = ui.interact(
+            hit,
+            egui::Id::new(("ask_mark", three_d, id)),
+            egui::Sense::click(),
+        );
         let painter = ui.painter_at(rect);
         let th = ddc_ui::theme::of(ui.ctx());
         let on = th.c("accent.text_on");
         painter.circle_filled(p, R, colour(&th, &st));
         painter.circle_stroke(p, R, egui::Stroke::new(1.5, on));
-        painter.text(p, egui::Align2::CENTER_CENTER, glyph(&st), ddc_ui::typo::font(ddc_ui::typo::Role::Caption), on);
+        painter.text(
+            p,
+            egui::Align2::CENTER_CENTER,
+            glyph(&st),
+            ddc_ui::typo::font(ddc_ui::typo::Role::Caption),
+            on,
+        );
         if resp.clicked() {
             FOCUS.with(|f| f.set(true));
             clicked = Some(id);

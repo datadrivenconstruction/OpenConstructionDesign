@@ -21,7 +21,13 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 5] = [Kind::Hidden, Kind::Graphics, Kind::Phase, Kind::Level, Kind::Above];
+    pub const ALL: [Kind; 5] = [
+        Kind::Hidden,
+        Kind::Graphics,
+        Kind::Phase,
+        Kind::Level,
+        Kind::Above,
+    ];
 
     /// Key stem: `empty.<what>.{title,hint,action}`.
     pub fn what(self) -> &'static str {
@@ -119,11 +125,19 @@ mod tests {
     use super::*;
     use ddc_ui::i18n::Lang;
 
-    const OFF: Hides = Hides { temporary: false, phase: false, graphics: false };
+    const OFF: Hides = Hides {
+        temporary: false,
+        phase: false,
+        graphics: false,
+    };
 
     #[test]
     fn something_visible_has_no_card() {
-        let all = Hides { temporary: true, phase: true, graphics: true };
+        let all = Hides {
+            temporary: true,
+            phase: true,
+            graphics: true,
+        };
         assert_eq!(plan_empty_kind(5, 1, all, Some(2)), None);
     }
 
@@ -135,14 +149,23 @@ mod tests {
 
     #[test]
     fn hidden_by_filters_names_the_cause() {
-        let t = Hides { temporary: true, ..OFF };
+        let t = Hides {
+            temporary: true,
+            ..OFF
+        };
         let p = Hides { phase: true, ..OFF };
-        let g = Hides { graphics: true, ..OFF };
+        let g = Hides {
+            graphics: true,
+            ..OFF
+        };
         assert_eq!(plan_empty_kind(4, 0, t, None), Some(Kind::Hidden));
         assert_eq!(plan_empty_kind(4, 0, p, None), Some(Kind::Phase));
         assert_eq!(plan_empty_kind(4, 0, g, None), Some(Kind::Graphics));
         // temporary hiding wins over a phase filter that is also on
-        assert_eq!(plan_empty_kind(4, 0, Hides { phase: true, ..t }, None), Some(Kind::Hidden));
+        assert_eq!(
+            plan_empty_kind(4, 0, Hides { phase: true, ..t }, None),
+            Some(Kind::Hidden)
+        );
         // nothing known to hide it: the view's graphics are the place to look
         assert_eq!(plan_empty_kind(4, 0, OFF, None), Some(Kind::Graphics));
     }

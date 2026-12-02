@@ -156,7 +156,11 @@ pub fn arc_points(c: P, r: f64, a0: f64, a1: f64) -> Option<(Vec<P>, bool)> {
 fn anchor(t: &UText) -> u8 {
     let f = &t.fmt;
     if f.mtext {
-        return if (1..=9).contains(&f.attach) { f.attach } else { 1 };
+        return if (1..=9).contains(&f.attach) {
+            f.attach
+        } else {
+            1
+        };
     }
     let col = match f.halign {
         1 | 4 => 1,
@@ -491,12 +495,10 @@ impl Drawings {
             .unwrap_or(100.0);
         // a section or elevation has its own 2D system: refuse when it cannot be taken
         let fold = match key {
-            ViewKey::Section(id) => {
-                match section_fold(ed, id, self.list[k].level) {
-                    Some(f) => Some(f),
-                    None => return crate::tr("detail_items.st.no_transform", &[]),
-                }
-            }
+            ViewKey::Section(id) => match section_fold(ed, id, self.list[k].level) {
+                Some(f) => Some(f),
+                None => return crate::tr("detail_items.st.no_transform", &[]),
+            },
             _ => None,
         };
         let mut out = convert(&self.list[k], pick, scale);

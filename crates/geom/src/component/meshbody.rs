@@ -65,7 +65,10 @@ impl Rd<'_> {
 impl MeshBody {
     /// Drops degenerate and out-of-range triangles; positions must be finite.
     pub fn new(pos: Vec<V3>, tris: Vec<[u32; 3]>) -> Result<MeshBody, String> {
-        if pos.iter().any(|p| !(p.x.is_finite() && p.y.is_finite() && p.z.is_finite())) {
+        if pos
+            .iter()
+            .any(|p| !(p.x.is_finite() && p.y.is_finite() && p.z.is_finite()))
+        {
             return Err("mesh has a non-finite coordinate".into());
         }
         let n = pos.len() as u32;
@@ -80,7 +83,10 @@ impl MeshBody {
     }
 
     pub fn bbox(&self) -> [V3; 2] {
-        let mut b = [v3(f64::MAX, f64::MAX, f64::MAX), v3(f64::MIN, f64::MIN, f64::MIN)];
+        let mut b = [
+            v3(f64::MAX, f64::MAX, f64::MAX),
+            v3(f64::MIN, f64::MIN, f64::MIN),
+        ];
         for p in &self.pos {
             b[0] = v3(b[0].x.min(p.x), b[0].y.min(p.y), b[0].z.min(p.z));
             b[1] = v3(b[1].x.max(p.x), b[1].y.max(p.y), b[1].z.max(p.z));
@@ -233,7 +239,11 @@ mod tests {
         let mut m = cube();
         m.pos[6] = v3(1.23456, -0.5, 2.0001);
         let s = m.encode();
-        assert!(s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'), "{s}");
+        assert!(
+            s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
+            "{s}"
+        );
         let d = MeshBody::decode(&s).unwrap();
         assert_eq!(d.tris, m.tris);
         for (a, b) in d.pos.iter().zip(&m.pos) {

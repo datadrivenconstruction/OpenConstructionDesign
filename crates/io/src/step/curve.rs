@@ -50,7 +50,12 @@ pub fn placement(st: &Store, id: u64) -> Result<Ax, String> {
     let a = st
         .rec(id, "AXIS2_PLACEMENT_3D")
         .ok_or_else(|| format!("#{id} is {}, not an AXIS2_PLACEMENT_3D", st.describe(id)))?;
-    let o = point(st, a.get(1).and_then(P::id).ok_or_else(|| format!("#{id}: no location"))?)?;
+    let o = point(
+        st,
+        a.get(1)
+            .and_then(P::id)
+            .ok_or_else(|| format!("#{id}: no location"))?,
+    )?;
     Ok(Ax::new(o, opt_dir(st, a.get(2))?, opt_dir(st, a.get(3))?))
 }
 
@@ -60,10 +65,13 @@ pub fn transform(st: &Store, id: u64) -> Result<Xf, String> {
     if st.is(id, "AXIS2_PLACEMENT_3D") {
         return placement(st, id).map(|a| a.xf());
     }
-    let a = ["CARTESIAN_TRANSFORMATION_OPERATOR_3D", "CARTESIAN_TRANSFORMATION_OPERATOR"]
-        .iter()
-        .find_map(|n| st.rec(id, n))
-        .ok_or_else(|| format!("#{id} is {}, not a placement", st.describe(id)))?;
+    let a = [
+        "CARTESIAN_TRANSFORMATION_OPERATOR_3D",
+        "CARTESIAN_TRANSFORMATION_OPERATOR",
+    ]
+    .iter()
+    .find_map(|n| st.rec(id, n))
+    .ok_or_else(|| format!("#{id} is {}, not a placement", st.describe(id)))?;
     // attribute order differs between schema editions: take directions, origin and scale by type
     let mut dirs: Vec<Option<V>> = vec![];
     let mut origin = None;
@@ -82,10 +90,14 @@ pub fn transform(st: &Store, id: u64) -> Result<Xf, String> {
     }
     let o = origin.ok_or_else(|| format!("#{id}: no local origin"))?;
     let d = |k: usize| dirs.get(k).copied().flatten();
-    let ax = Ax::new(o, d(2).or_else(|| match (d(0), d(1)) {
-        (Some(x), Some(y)) => unit(cross(x, y)),
-        _ => None,
-    }), d(0));
+    let ax = Ax::new(
+        o,
+        d(2).or_else(|| match (d(0), d(1)) {
+            (Some(x), Some(y)) => unit(cross(x, y)),
+            _ => None,
+        }),
+        d(0),
+    );
     let s = scale.filter(|s| *s > 0.0).unwrap_or(1.0);
     let mut x = ax.xf();
     for row in x.m.iter_mut() {
@@ -141,7 +153,9 @@ impl Basis {
 
     /// Non-empty knot spans.
     pub fn spans(&self) -> usize {
-        (self.deg..self.n()).filter(|&i| self.k[i + 1] > self.k[i]).count()
+        (self.deg..self.n())
+            .filter(|&i| self.k[i + 1] > self.k[i])
+            .count()
     }
 
     pub fn span(&self, t: f64) -> usize {
@@ -280,7 +294,14 @@ pub enum Curve {
     Spline(NCurve),
 }
 
-fn spline(st: &Store, deg: Option<&P>, ctrl: Option<&P>, mults: Option<&P>, knots: Option<&P>, w: Option<&P>) -> Result<Curve, String> {
+fn spline(
+    st: &Store,
+    deg: Option<&P>,
+    ctrl: Option<&P>,
+    mults: Option<&P>,
+    knots: Option<&P>,
+    w: Option<&P>,
+) -> Result<Curve, String> {
     let pts = ctrl
         .map(P::ids)
         .unwrap_or_default()
@@ -306,16 +327,25 @@ pub fn read(st: &Store, id: u64, depth: u32) -> Result<Curve, String> {
         let k = st
             .rec(id, "B_SPLINE_CURVE_WITH_KNOTS")
             .ok_or_else(|| format!("unsupported curve {}", st.describe(id)))?;
-        let w = st.rec(id, "RATIONAL_B_SPLINE_CURVE").and_then(|r| r.first());
+        let w = st
+            .rec(id, "RATIONAL_B_SPLINE_CURVE")
+            .and_then(|r| r.first());
         return spline(st, a.first(), a.get(1), k.first(), k.get(1), w);
     }
     let kind = st.kind(id).unwrap_or("?");
     let a = st.rec(id, kind).unwrap_or(&[]);
-    let num = |i: usize| a.get(i).and_then(P::num).filter(|x| x.is_finite() && *x > 0.0);
+    let num = |i: usize| {
+        a.get(i)
+            .and_then(P::num)
+            .filter(|x| x.is_finite() && *x > 0.0)
+    };
     let pl = || placement(st, a.get(1).and_then(P::id).unwrap_or(0));
     match kind {
         "LINE" => Ok(Curve::Line),
-        "CIRCLE" => Ok(Curve::Circle(pl()?, num(2).ok_or_else(|| format!("#{id}: bad radius"))?)),
+        "CIRCLE" => Ok(Curve::Circle(
+            pl()?,
+            num(2).ok_or_else(|| format!("#{id}: bad radius"))?,
+        )),
         "ELLIPSE" => Ok(Curve::Ellipse(
             pl()?,
             num(2).ok_or_else(|| format!("#{id}: bad semi axis"))?,
@@ -336,7 +366,10 @@ pub fn read(st: &Store, id: u64, depth: u32) -> Result<Curve, String> {
         }
         "B_SPLINE_CURVE_WITH_KNOTS" => spline(st, a.get(1), a.get(2), a.get(6), a.get(7), None),
         "SURFACE_CURVE" | "SEAM_CURVE" | "INTERSECTION_CURVE" | "TRIMMED_CURVE" => {
-            let c = a.get(1).and_then(P::id).ok_or_else(|| format!("#{id}: no basis curve"))?;
+            let c = a
+                .get(1)
+                .and_then(P::id)
+                .ok_or_else(|| format!("#{id}: no basis curve"))?;
             read(st, c, depth + 1)
         }
         _ => Err(format!("unsupported curve {}", st.describe(id))),
@@ -344,7 +377,11 @@ pub fn read(st: &Store, id: u64, depth: u32) -> Result<Curve, String> {
 }
 
 fn conic_steps(span: f64, r: f64, tol: f64) -> usize {
-    let chord = if tol < r { 2.0 * (1.0 - tol / r).acos() } else { PI };
+    let chord = if tol < r {
+        2.0 * (1.0 - tol / r).acos()
+    } else {
+        PI
+    };
     let step = chord.min(MAX_STEP).max(1e-4);
     ((span / step).ceil() as usize).clamp(1, 20_000)
 }
@@ -372,7 +409,11 @@ fn conic(ax: &Ax, ra: f64, rb: f64, a: V, b: V, sense: bool, tol: f64) -> Vec<V>
         let l = ax.local(p);
         (l[1] / rb).atan2(l[0] / ra)
     };
-    let (s, e0) = if sense { (ang(a), ang(b)) } else { (ang(b), ang(a)) };
+    let (s, e0) = if sense {
+        (ang(a), ang(b))
+    } else {
+        (ang(b), ang(a))
+    };
     let mut e = e0;
     if a == b {
         e = s + TAU;
@@ -400,7 +441,11 @@ fn poly(pts: &[V], a: V, b: V, sense: bool) -> Vec<V> {
         for (i, w) in pts.windows(2).enumerate() {
             let d = sub(w[1], w[0]);
             let l2 = dot(d, d);
-            let t = if l2 > 0.0 { (dot(sub(p, w[0]), d) / l2).clamp(0.0, 1.0) } else { 0.0 };
+            let t = if l2 > 0.0 {
+                (dot(sub(p, w[0]), d) / l2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             let dd = dist(p, lerp(w[0], w[1], t));
             if dd < best.0 {
                 best = (dd, i as f64 + t);
@@ -412,9 +457,18 @@ fn poly(pts: &[V], a: V, b: V, sense: bool) -> Vec<V> {
     let (s, e) = (param(pa), param(pb));
     let mut v = vec![pa];
     if s <= e {
-        v.extend((0..pts.len()).filter(|&k| (k as f64) > s && (k as f64) < e).map(|k| pts[k]));
+        v.extend(
+            (0..pts.len())
+                .filter(|&k| (k as f64) > s && (k as f64) < e)
+                .map(|k| pts[k]),
+        );
     } else {
-        v.extend((0..pts.len()).rev().filter(|&k| (k as f64) < s && (k as f64) > e).map(|k| pts[k]));
+        v.extend(
+            (0..pts.len())
+                .rev()
+                .filter(|&k| (k as f64) < s && (k as f64) > e)
+                .map(|k| pts[k]),
+        );
     }
     v.push(pb);
     if !sense {
@@ -427,8 +481,16 @@ fn nurbs(n: &NCurve, a: V, b: V, sense: bool, tol: f64) -> Vec<V> {
     let (t0, t1) = n.b.dom();
     let (pa, pb) = if sense { (a, b) } else { (b, a) };
     let eps = tol.max(1e-12);
-    let s = if dist(pa, n.at(t0)) <= eps { t0 } else { n.invert(pa) };
-    let e = if dist(pb, n.at(t1)) <= eps { t1 } else { n.invert(pb) };
+    let s = if dist(pa, n.at(t0)) <= eps {
+        t0
+    } else {
+        n.invert(pa)
+    };
+    let e = if dist(pb, n.at(t1)) <= eps {
+        t1
+    } else {
+        n.invert(pb)
+    };
     let closed = dist(n.at(t0), n.at(t1)) <= eps;
     let mut v = if e > s + 1e-12 * (t1 - t0) {
         adapt(n, s, e, tol)
@@ -451,7 +513,9 @@ fn nurbs(n: &NCurve, a: V, b: V, sense: bool, tol: f64) -> Vec<V> {
 fn adapt(n: &NCurve, s: f64, e: f64, tol: f64) -> Vec<V> {
     let (t0, t1) = n.b.dom();
     let frac = ((e - s) / (t1 - t0)).clamp(0.0, 1.0);
-    let segs = ((n.b.spans() * (n.b.deg + 1)) as f64 * frac).ceil().clamp(2.0, 4000.0) as usize;
+    let segs = ((n.b.spans() * (n.b.deg + 1)) as f64 * frac)
+        .ceil()
+        .clamp(2.0, 4000.0) as usize;
     let mut out = vec![n.at(s)];
     for i in 0..segs {
         let a = s + (e - s) * i as f64 / segs as f64;

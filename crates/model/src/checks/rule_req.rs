@@ -540,11 +540,17 @@ impl Model {
     /// Replaces the whole requirements pack; an empty list clears it. Every rule must be a
     /// value requirement: the pack never carries other company rules.
     pub fn save_requirements(&self, rules: &[RuleDef]) -> Result<(), Error> {
-        if rules.iter().any(|r| !matches!(r.check, RuleCheck::Value { .. })) {
+        if rules
+            .iter()
+            .any(|r| !matches!(r.check, RuleCheck::Value { .. }))
+        {
             return bad("requirements hold value rules only");
         }
         let mut ids = HashSet::new();
-        if rules.iter().any(|r| r.id.is_empty() || !ids.insert(r.id.as_str())) {
+        if rules
+            .iter()
+            .any(|r| r.id.is_empty() || !ids.insert(r.id.as_str()))
+        {
             return bad("requirement ids must be unique and not empty");
         }
         let text = J::Array(rules.iter().map(rule_json).collect()).to_string();
@@ -844,8 +850,14 @@ impl ReqReport {
     }
     /// Failing (element, requirement) pairs: (with an automatic fix, without one).
     pub fn fixable_split(&self) -> (usize, usize) {
-        let hits = self.cats.iter().flat_map(|c| c.lines.iter().flat_map(|l| l.hits.iter()));
-        hits.fold((0, 0), |(a, b), h| if h.fixable { (a + 1, b) } else { (a, b + 1) })
+        let hits = self
+            .cats
+            .iter()
+            .flat_map(|c| c.lines.iter().flat_map(|l| l.hits.iter()));
+        hits.fold(
+            (0, 0),
+            |(a, b), h| if h.fixable { (a + 1, b) } else { (a, b + 1) },
+        )
     }
 }
 

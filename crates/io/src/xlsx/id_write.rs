@@ -56,10 +56,13 @@ fn plan(src: &Path, alias: &HashMap<String, String>, cells: &[IdCell]) -> Result
     let mut out = Plan::new();
     for c in cells {
         if !sheets.contains_key(&c.sheet) {
-            let (name, cols) = known(&c.sheet).ok_or_else(|| format!("sheet '{}' has no id column to write", c.sheet))?;
+            let (name, cols) = known(&c.sheet)
+                .ok_or_else(|| format!("sheet '{}' has no id column to write", c.sheet))?;
             let (actual, col, rows) = super::import::id_column(&mut wb, name, cols, alias)
                 .ok_or_else(|| format!("no id column in the sheet read as '{}'", c.sheet))?;
-            let range = wb.worksheet_range(&actual).map_err(|e| format!("{actual}: {e}"))?;
+            let range = wb
+                .worksheet_range(&actual)
+                .map_err(|e| format!("{actual}: {e}"))?;
             sheets.insert(c.sheet.clone(), (actual, col, rows, range));
         }
         let (actual, col, rows, range) = &sheets[&c.sheet];
@@ -69,7 +72,12 @@ fn plan(src: &Path, alias: &HashMap<String, String>, cells: &[IdCell]) -> Result
         if !blank(range.get_value((c.row - 1, *col))) {
             return Err(format!("row {} of '{actual}' already has an id", c.row));
         }
-        if out.entry((actual.clone(), *col)).or_default().insert(c.row, c.id).is_some() {
+        if out
+            .entry((actual.clone(), *col))
+            .or_default()
+            .insert(c.row, c.id)
+            .is_some()
+        {
             return Err(format!("row {} of '{actual}' is given two ids", c.row));
         }
     }
@@ -95,7 +103,9 @@ fn tag_end(s: &str, at: usize) -> Option<usize> {
 
 fn tag_name(tag: &str) -> &str {
     let t = tag.strip_prefix('<').unwrap_or(tag);
-    let n = t.find(|c: char| c.is_whitespace() || c == '/' || c == '>').unwrap_or(t.len());
+    let n = t
+        .find(|c: char| c.is_whitespace() || c == '/' || c == '>')
+        .unwrap_or(t.len());
     &t[..n]
 }
 
@@ -109,7 +119,12 @@ fn attrs(tag: &str) -> Vec<(&str, &str)> {
             i += 1;
         }
         let ns = i;
-        while i < b.len() && b[i] != b'=' && !b[i].is_ascii_whitespace() && b[i] != b'>' && b[i] != b'/' {
+        while i < b.len()
+            && b[i] != b'='
+            && !b[i].is_ascii_whitespace()
+            && b[i] != b'>'
+            && b[i] != b'/'
+        {
             i += 1;
         }
         if i == ns {
@@ -187,14 +202,17 @@ fn parse_ref(r: &str) -> Option<(u32, u32)> {
     if letters.is_empty() || !letters.bytes().all(|b| b.is_ascii_uppercase()) {
         return None;
     }
-    let col = letters.bytes().try_fold(0u32, |a, b| a.checked_mul(26)?.checked_add(u32::from(b - b'A') + 1))?;
+    let col = letters.bytes().try_fold(0u32, |a, b| {
+        a.checked_mul(26)?.checked_add(u32::from(b - b'A') + 1)
+    })?;
     Some((col - 1, digits.parse().ok()?))
 }
 
 fn read_part(z: &mut zip::ZipArchive<File>, name: &str) -> Result<String, String> {
     let mut f = z.by_name(name).map_err(|e| format!("{name}: {e}"))?;
     let mut s = String::new();
-    f.read_to_string(&mut s).map_err(|e| format!("{name}: {e}"))?;
+    f.read_to_string(&mut s)
+        .map_err(|e| format!("{name}: {e}"))?;
     Ok(s)
 }
 
@@ -204,7 +222,12 @@ fn sheet_part(z: &mut zip::ZipArchive<File>, sheet: &str) -> Result<String, Stri
     let rid = tags(&wb, "sheet")
         .into_iter()
         .find(|t| attr(t, "name").is_some_and(|n| unescape(n) == sheet))
-        .and_then(|t| attrs(t).into_iter().find(|a| a.0.ends_with(":id")).map(|a| a.1.to_string()))
+        .and_then(|t| {
+            attrs(t)
+                .into_iter()
+                .find(|a| a.0.ends_with(":id"))
+                .map(|a| a.1.to_string())
+        })
         .ok_or_else(|| format!("sheet '{sheet}' not found in the workbook"))?;
     let rels = read_part(z, "xl/_rels/workbook.xml.rels")?;
     let target = tags(&rels, "Relationship")
@@ -248,14 +271,19 @@ fn put_cell(body: &str, row: u32, col: u32, id: i64) -> Result<String, String> {
         if tag_name(t) != "c" {
             return Err(format!("row {row}: unexpected <{}>", tag_name(t)));
         }
-        let (c, r) = attr(t, "r").and_then(parse_ref).ok_or_else(|| format!("row {row}: cell without a reference"))?;
+        let (c, r) = attr(t, "r")
+            .and_then(parse_ref)
+            .ok_or_else(|| format!("row {row}: cell without a reference"))?;
         if r != row {
             return Err(format!("row {row}: cell {c} names row {r}"));
         }
         let end = if t.ends_with("/>") {
             e
         } else {
-            body[e..].find("</c>").map(|i| i + e + 4).ok_or_else(|| format!("row {row}: unterminated cell"))?
+            body[e..]
+                .find("</c>")
+                .map(|i| i + e + 4)
+                .ok_or_else(|| format!("row {row}: unterminated cell"))?
         };
         cells.push((s, end, c, attr(t, "s").map(str::to_string)));
         at = end;
@@ -285,22 +313,32 @@ pub(crate) fn patch(xml: &str, col: u32, rows: &BTreeMap<u32, i64>) -> Result<St
     if tag_name(&xml[s0..open]) != "sheetData" || xml[s0..open].ends_with("/>") {
         return Err("no sheet data".into());
     }
-    let close = xml[open..].find("</sheetData>").map(|i| i + open).ok_or("no sheet data end")?;
+    let close = xml[open..]
+        .find("</sheetData>")
+        .map(|i| i + open)
+        .ok_or("no sheet data end")?;
     let mut out = String::with_capacity(xml.len() + rows.len() * 40);
     out.push_str(&xml[..open]);
     let mut at = open;
     let mut done = 0usize;
     while let Some(s) = xml[at..close].find('<').map(|i| i + at) {
-        let e = tag_end(xml, s).filter(|e| *e <= close).ok_or("unterminated row")?;
+        let e = tag_end(xml, s)
+            .filter(|e| *e <= close)
+            .ok_or("unterminated row")?;
         let tag = &xml[s..e];
         if tag_name(tag) != "row" {
             return Err(format!("unexpected <{}> in sheet data", tag_name(tag)));
         }
-        let r: u32 = attr(tag, "r").and_then(|v| v.parse().ok()).ok_or("row without a number")?;
+        let r: u32 = attr(tag, "r")
+            .and_then(|v| v.parse().ok())
+            .ok_or("row without a number")?;
         let (body_end, end) = if tag.ends_with("/>") {
             (e, e)
         } else {
-            let k = xml[e..close].find("</row>").map(|i| i + e).ok_or("unterminated row")?;
+            let k = xml[e..close]
+                .find("</row>")
+                .map(|i| i + e)
+                .ok_or("unterminated row")?;
             (k, k + 6)
         };
         out.push_str(&xml[at..s]);
@@ -344,7 +382,9 @@ fn base_adds(src: &Path, cells: &[IdCell]) -> Result<BTreeMap<String, Vec<i64>>,
 }
 
 fn escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 /// Last row an xlsx sheet can hold.
@@ -352,25 +392,43 @@ const MAX_ROW: u32 = 1_048_576;
 
 /// The baseline sheet xml with an id-only block per sheet of `adds` after its last row (inline
 /// strings, so the shared strings stay as they are), and the cells it adds (0-based).
-pub(crate) fn append_base(xml: &str, adds: &BTreeMap<String, Vec<i64>>) -> Result<(String, Vec<((u32, u32), Data)>), String> {
+pub(crate) fn append_base(
+    xml: &str,
+    adds: &BTreeMap<String, Vec<i64>>,
+) -> Result<(String, Vec<((u32, u32), Data)>), String> {
     let s0 = xml.find("<sheetData").ok_or("no baseline data")?;
     let open = tag_end(xml, s0).ok_or("no baseline data")?;
     if tag_name(&xml[s0..open]) != "sheetData" || xml[s0..open].ends_with("/>") {
         return Err("no baseline data".into());
     }
-    let close = xml[open..].find("</sheetData>").map(|i| i + open).ok_or("no baseline data end")?;
+    let close = xml[open..]
+        .find("</sheetData>")
+        .map(|i| i + open)
+        .ok_or("no baseline data end")?;
     let mut last = 0u32;
     for t in tags(&xml[open..close], "row") {
-        let r: u32 = attr(t, "r").and_then(|v| v.parse().ok()).ok_or("baseline row without a number")?;
+        let r: u32 = attr(t, "r")
+            .and_then(|v| v.parse().ok())
+            .ok_or("baseline row without a number")?;
         last = last.max(r);
     }
-    let inline = |r: u32, c: u32, t: &str| format!(r#"<c r="{}{r}" t="inlineStr"><is><t>{}</t></is></c>"#, col_name(c), escape(t));
+    let inline = |r: u32, c: u32, t: &str| {
+        format!(
+            r#"<c r="{}{r}" t="inlineStr"><is><t>{}</t></is></c>"#,
+            col_name(c),
+            escape(t)
+        )
+    };
     let mut rows = String::new();
     let mut cells = Vec::new();
     let mut r = last;
     for (sheet, ids) in adds {
         r += 1;
-        let head = [(0u32, "#"), (1, sheet.as_str()), (2, super::baseline::ID_ONLY)];
+        let head = [
+            (0u32, "#"),
+            (1, sheet.as_str()),
+            (2, super::baseline::ID_ONLY),
+        ];
         rows.push_str(&format!(r#"<row r="{r}">"#));
         for (c, t) in head {
             rows.push_str(&inline(r, c, t));
@@ -379,7 +437,9 @@ pub(crate) fn append_base(xml: &str, adds: &BTreeMap<String, Vec<i64>>) -> Resul
         rows.push_str("</row>");
         for id in ids {
             r += 1;
-            rows.push_str(&format!(r#"<row r="{r}"><c r="A{r}"><v>{id}</v></c></row>"#));
+            rows.push_str(&format!(
+                r#"<row r="{r}"><c r="A{r}"><v>{id}</v></c></row>"#
+            ));
             cells.push(((r - 1, 0), Data::Float(*id as f64)));
         }
     }
@@ -395,7 +455,11 @@ pub(crate) fn append_base(xml: &str, adds: &BTreeMap<String, Vec<i64>>) -> Resul
         let grown = attr(tag, "ref").and_then(|rf| {
             let (a, b) = rf.split_once(':')?;
             let (c, _) = parse_ref(b)?;
-            Some(tag.replacen(&format!(r#"ref="{rf}""#), &format!(r#"ref="{a}:{}{r}""#, col_name(c.max(2))), 1))
+            Some(tag.replacen(
+                &format!(r#"ref="{rf}""#),
+                &format!(r#"ref="{a}:{}{r}""#, col_name(c.max(2))),
+                1,
+            ))
         });
         if let Some(g) = grown {
             out.push_str(&xml[..d]);
@@ -443,10 +507,16 @@ fn rewrite(src: &Path, dst: &Path, parts: &HashMap<String, String>) -> Result<()
     let out = File::create(dst).map_err(text)?;
     let mut w = zip::ZipWriter::new(std::io::BufWriter::new(out));
     for i in 0..z.len() {
-        let name = z.by_index_raw(i).map_err(text)?.name().map_err(text)?.into_owned();
+        let name = z
+            .by_index_raw(i)
+            .map_err(text)?
+            .name()
+            .map_err(text)?
+            .into_owned();
         match parts.get(&name) {
             Some(xml) => {
-                let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+                let o = zip::write::SimpleFileOptions::default()
+                    .compression_method(zip::CompressionMethod::Deflated);
                 w.start_file(name.as_str(), o).map_err(text)?;
                 w.write_all(xml.as_bytes()).map_err(text)?;
             }
@@ -465,7 +535,8 @@ fn rewrite(src: &Path, dst: &Path, parts: &HashMap<String, String>) -> Result<()
 /// `base` appended to the baseline sheet.
 fn verify(src: &Path, dst: &Path, plan: &Plan, base: &[((u32, u32), Data)]) -> Result<(), String> {
     let mut a: Book = open_workbook(src).map_err(|e| format!("cannot open workbook: {e}"))?;
-    let mut b: Book = open_workbook(dst).map_err(|e| format!("written workbook does not open: {e}"))?;
+    let mut b: Book =
+        open_workbook(dst).map_err(|e| format!("written workbook does not open: {e}"))?;
     let names = a.sheet_names();
     if names != b.sheet_names() {
         return Err("written workbook has other sheets".into());
@@ -504,7 +575,11 @@ fn verify(src: &Path, dst: &Path, plan: &Plan, base: &[((u32, u32), Data)]) -> R
                 };
                 let inside = ra.start().is_some_and(|s| s.0 <= pos.0 && s.1 <= pos.1);
                 if !ok || !inside {
-                    return Err(format!("baseline cell {}{} does not read back", col_name(pos.1), pos.0 + 1));
+                    return Err(format!(
+                        "baseline cell {}{} does not read back",
+                        col_name(pos.1),
+                        pos.0 + 1
+                    ));
                 }
                 ra.set_value(*pos, got);
             }
@@ -523,11 +598,14 @@ fn base_reads_back(dst: &Path, adds: &BTreeMap<String, Vec<i64>>) -> Result<(), 
     if adds.is_empty() {
         return Ok(());
     }
-    let mut wb: Book = open_workbook(dst).map_err(|e| format!("written workbook does not open: {e}"))?;
+    let mut wb: Book =
+        open_workbook(dst).map_err(|e| format!("written workbook does not open: {e}"))?;
     let base = super::baseline::read(&mut wb).ok_or("written baseline does not read back")?;
     for (sheet, ids) in adds {
         if let Some(id) = ids.iter().find(|id| !base.has_id(sheet, **id)) {
-            return Err(format!("id {id} is not in the written baseline of '{sheet}'"));
+            return Err(format!(
+                "id {id} is not in the written baseline of '{sheet}'"
+            ));
         }
     }
     Ok(())
@@ -536,7 +614,12 @@ fn base_reads_back(dst: &Path, adds: &BTreeMap<String, Vec<i64>>) -> Result<(), 
 /// Writes `cells` into the id column of the book `src` as the new file `dst` (ids the baseline
 /// lacks are added to it) and reads it back. Refused (Err, `dst` removed) when a cell is not blank, a row is not one the import reads, the
 /// sheet xml has a layout this writer does not know, or the result differs anywhere else.
-pub fn write_ids(src: &Path, dst: &Path, alias: &HashMap<String, String>, cells: &[IdCell]) -> Result<usize, String> {
+pub fn write_ids(
+    src: &Path,
+    dst: &Path,
+    alias: &HashMap<String, String>,
+    cells: &[IdCell],
+) -> Result<usize, String> {
     let plan = plan(src, alias, cells)?;
     let adds = base_adds(src, cells)?;
     let mut z = zip::ZipArchive::new(File::open(src).map_err(text)?).map_err(text)?;
@@ -590,9 +673,26 @@ mod tests {
     fn model() -> Model {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
-        let t = m.add_wall_type("ext", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let t = m
+            .add_wall_type(
+                "ext",
+                &[LayerSpec {
+                    material: "brick".into(),
+                    thickness: 0.2,
+                }],
+            )
+            .unwrap();
         for (a, b) in [((0., 0.), (5., 0.)), ((5., 0.), (5., 4.))] {
-            m.add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None }).unwrap();
+            m.add_wall(&WallSpec {
+                a,
+                b,
+                level: lv,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            })
+            .unwrap();
         }
         m
     }
@@ -602,7 +702,12 @@ mod tests {
         wb.sheet_names()
             .into_iter()
             .map(|n| {
-                let g: Grid = wb.worksheet_range(&n).unwrap().rows().map(|r| r.to_vec()).collect();
+                let g: Grid = wb
+                    .worksheet_range(&n)
+                    .unwrap()
+                    .rows()
+                    .map(|r| r.to_vec())
+                    .collect();
                 (n, g)
             })
             .collect()
@@ -655,7 +760,11 @@ mod tests {
     }
 
     fn cell(row: u32, id: i64) -> IdCell {
-        IdCell { sheet: WALLS.into(), row, id }
+        IdCell {
+            sheet: WALLS.into(),
+            row,
+            id,
+        }
     }
 
     fn raw_parts(p: &Path) -> Vec<(String, Vec<u8>)> {
@@ -676,11 +785,21 @@ mod tests {
         let q = tmp("ok_out");
         assert_eq!(write_ids(&p, &q, &alias(), &[cell(4, 77)]).unwrap(), 1);
         let (a, b) = (grids(&p), grids(&q));
-        assert_eq!(a.iter().map(|s| &s.0).collect::<Vec<_>>(), b.iter().map(|s| &s.0).collect::<Vec<_>>());
-        assert!(!b.iter().any(|s| s.0 == WALLS), "no fresh known sheet beside the user's");
+        assert_eq!(
+            a.iter().map(|s| &s.0).collect::<Vec<_>>(),
+            b.iter().map(|s| &s.0).collect::<Vec<_>>()
+        );
+        assert!(
+            !b.iter().any(|s| s.0 == WALLS),
+            "no fresh known sheet beside the user's"
+        );
         for ((n, ga), (_, gb)) in a.iter().zip(&b) {
             if n == MINE {
-                assert!(matches!(gb[3][0], Data::Float(x) if x == 77.0), "{:?}", gb[3]);
+                assert!(
+                    matches!(gb[3][0], Data::Float(x) if x == 77.0),
+                    "{:?}",
+                    gb[3]
+                );
                 assert_eq!(ga[3][1..], gb[3][1..]);
                 assert_eq!(ga[..3], gb[..3]);
             } else if n == BASELINE {
@@ -698,11 +817,21 @@ mod tests {
         // are the same bytes
         let (ra, rb) = (raw_parts(&p), raw_parts(&q));
         assert_eq!(ra.len(), rb.len());
-        let changed: Vec<&String> = ra.iter().zip(&rb).filter(|(x, y)| x != y).map(|(x, _)| &x.0).collect();
+        let changed: Vec<&String> = ra
+            .iter()
+            .zip(&rb)
+            .filter(|(x, y)| x != y)
+            .map(|(x, _)| &x.0)
+            .collect();
         assert_eq!(changed.len(), 2, "{changed:?}");
-        assert!(changed.iter().all(|c| c.starts_with("xl/worksheets/")), "{changed:?}");
+        assert!(
+            changed.iter().all(|c| c.starts_with("xl/worksheets/")),
+            "{changed:?}"
+        );
         let mut wb: Book = open_workbook(&q).unwrap();
-        assert!(super::super::baseline::read(&mut wb).unwrap().has_id(WALLS, 77));
+        assert!(super::super::baseline::read(&mut wb)
+            .unwrap()
+            .has_id(WALLS, 77));
     }
 
     #[test]
@@ -710,17 +839,41 @@ mod tests {
         let p = book("del");
         let mut m = model();
         // the wall an Apply made from book row 4, after the export
-        let (lv, t): (i64, i64) =
-            m.sql().query_row("SELECT level, wtype FROM wall LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
-        let spec = WallSpec { a: (0., 4.), b: (5., 4.), level: lv, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+        let (lv, t): (i64, i64) = m
+            .sql()
+            .query_row("SELECT level, wtype FROM wall LIMIT 1", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        let spec = WallSpec {
+            a: (0., 4.),
+            b: (5., 4.),
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: t,
+            offset0: None,
+        };
         let w3 = m.add_wall(&spec).unwrap();
         let q = tmp("del_out");
         assert_eq!(write_ids(&p, &q, &alias(), &[cell(4, w3)]).unwrap(), 1);
-        let dec = KeyDecisions { alias: alias(), ..Default::default() };
-        let look = ImportOptions { apply: false, delete_missing: false, new_params: false };
+        let dec = KeyDecisions {
+            alias: alias(),
+            ..Default::default()
+        };
+        let look = ImportOptions {
+            apply: false,
+            delete_missing: false,
+            new_params: false,
+        };
         // the row is the element: nothing added, nothing missing
         let rep = import_xlsx_keyed(&mut m, &q, look, &dec).unwrap();
-        assert!(rep.removed.is_empty() && rep.counts().added == 0, "{:?} {:?}", rep.removed, rep.changes);
+        assert!(
+            rep.removed.is_empty() && rep.counts().added == 0,
+            "{:?} {:?}",
+            rep.removed,
+            rep.changes
+        );
         // the user deletes the row: the element is listed as removed from the book
         let mut sheets = grids(&q);
         let mut no_block = sheets.clone();
@@ -732,7 +885,11 @@ mod tests {
         let r = tmp("del_row");
         save(&r, &sheets);
         let rep = import_xlsx_keyed(&mut m, &r, look, &dec).unwrap();
-        assert!(rep.removed.iter().any(|x| x.sheet == WALLS && x.id == w3), "{:?}", rep.removed);
+        assert!(
+            rep.removed.iter().any(|x| x.sheet == WALLS && x.id == w3),
+            "{:?}",
+            rep.removed
+        );
         // without the baseline block the same book would keep the element (made after the export)
         for (n, g) in no_block.iter_mut() {
             if n.as_str() == MINE {
@@ -759,8 +916,14 @@ mod tests {
         assert_eq!(cells.len(), 5);
         assert_eq!(cells[1], ((3, 1), Data::String("A&B".into())));
         assert_eq!(cells[4], ((5, 0), Data::Float(9.0)));
-        assert!(append_base("<sheetData/>", &adds).is_err(), "no rows to follow");
-        assert!(append_base(r#"<sheetData><row><c r="A1"/></row></sheetData>"#, &adds).is_err(), "row without a number");
+        assert!(
+            append_base("<sheetData/>", &adds).is_err(),
+            "no rows to follow"
+        );
+        assert!(
+            append_base(r#"<sheetData><row><c r="A1"/></row></sheetData>"#, &adds).is_err(),
+            "row without a number"
+        );
     }
 
     #[test]
@@ -769,13 +932,24 @@ mod tests {
         let q = tmp("block_out");
         write_ids(&p, &q, &alias(), &[cell(4, 9001)]).unwrap();
         let (mut a, mut b): (Book, Book) = (open_workbook(&p).unwrap(), open_workbook(&q).unwrap());
-        let (ba, bb) = (super::super::baseline::read(&mut a).unwrap(), super::super::baseline::read(&mut b).unwrap());
+        let (ba, bb) = (
+            super::super::baseline::read(&mut a).unwrap(),
+            super::super::baseline::read(&mut b).unwrap(),
+        );
         assert_eq!(bb.ids(WALLS).len(), ba.ids(WALLS).len() + 1);
         for id in ba.ids(WALLS) {
-            assert_eq!(ba.get(WALLS, id, "height"), bb.get(WALLS, id, "height"), "exported values stay");
+            assert_eq!(
+                ba.get(WALLS, id, "height"),
+                bb.get(WALLS, id, "height"),
+                "exported values stay"
+            );
         }
         assert!(ba.get(WALLS, ba.ids(WALLS)[0], "height").is_some());
-        assert_eq!(bb.get(WALLS, 9001, "height"), Some(&super::super::baseline::BVal::Any), "not compared");
+        assert_eq!(
+            bb.get(WALLS, 9001, "height"),
+            Some(&super::super::baseline::BVal::Any),
+            "not compared"
+        );
         // a second write appends a second block; both join
         let r = tmp("block_out2");
         let mut g = grids(&q);
@@ -812,7 +986,11 @@ mod tests {
     fn sheet_without_an_id_column_is_refused() {
         let p = book("noid");
         let q = tmp("noid_out");
-        let c = IdCell { sheet: LAYERS.into(), row: 2, id: 1 };
+        let c = IdCell {
+            sheet: LAYERS.into(),
+            row: 2,
+            id: 1,
+        };
         assert!(write_ids(&p, &q, &alias(), &[c]).is_err());
         assert!(!q.exists());
     }
@@ -825,13 +1003,25 @@ mod tests {
     fn patch_inserts_in_column_order_and_keeps_the_style() {
         let x = r#"<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1"><v>2</v></c></row><row r="2" spans="2:3"><c r="C2"><v>5</v></c></row><row r="3"/><row r="4"><c r="B4" s="7" t="s"><v>3</v></c></row></sheetData></worksheet>"#;
         let p = patch(x, 1, &one(2, 9)).unwrap();
-        assert!(p.contains(r#"<row r="2" spans="2:3"><c r="B2"><v>9</v></c><c r="C2">"#), "{p}");
+        assert!(
+            p.contains(r#"<row r="2" spans="2:3"><c r="B2"><v>9</v></c><c r="C2">"#),
+            "{p}"
+        );
         let p = patch(x, 0, &one(2, 9)).unwrap();
-        assert!(p.contains(r#"<row r="2"><c r="A2"><v>9</v></c><c r="C2">"#), "spans hint dropped: {p}");
+        assert!(
+            p.contains(r#"<row r="2"><c r="A2"><v>9</v></c><c r="C2">"#),
+            "spans hint dropped: {p}"
+        );
         let p = patch(x, 1, &one(3, 9)).unwrap();
-        assert!(p.contains(r#"<row r="3"><c r="B3"><v>9</v></c></row>"#), "{p}");
+        assert!(
+            p.contains(r#"<row r="3"><c r="B3"><v>9</v></c></row>"#),
+            "{p}"
+        );
         let p = patch(x, 1, &one(4, 9)).unwrap();
-        assert!(p.contains(r#"<row r="4"><c r="B4" s="7"><v>9</v></c></row>"#), "{p}");
+        assert!(
+            p.contains(r#"<row r="4"><c r="B4" s="7"><v>9</v></c></row>"#),
+            "{p}"
+        );
         assert!(patch(x, 1, &one(9, 9)).is_err(), "a missing row is refused");
     }
 

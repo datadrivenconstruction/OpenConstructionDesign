@@ -48,7 +48,11 @@ fn census(m: &Model) -> Vec<(String, i64)> {
     let mut st = db
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
         .unwrap();
-    let names: Vec<String> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    let names: Vec<String> = st
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
     names
         .into_iter()
         .map(|t| {
@@ -81,7 +85,12 @@ fn loaded_model_edits_and_undoes() {
     wall(&mut back, level, wt, 5.0);
     assert_ne!(census(&back), before, "the edit wrote rows");
     back.undo().unwrap();
-    let walls = |m: &Model| census(m).into_iter().find(|(t, _)| t == "wall").map(|(_, n)| n);
+    let walls = |m: &Model| {
+        census(m)
+            .into_iter()
+            .find(|(t, _)| t == "wall")
+            .map(|(_, n)| n)
+    };
     assert_eq!(walls(&m), Some(1));
     assert_eq!(walls(&back), Some(1), "undo removed the new wall");
     // the original is untouched by edits on the copy
@@ -116,7 +125,11 @@ fn wal_header_loads() {
 #[test]
 fn not_a_model_is_corrupt() {
     for bad in [&b""[..], b"hello", &[0u8; 4096][..]] {
-        assert!(matches!(Model::from_bytes(bad), Err(Error::Corrupt(_))), "{} bytes", bad.len());
+        assert!(
+            matches!(Model::from_bytes(bad), Err(Error::Corrupt(_))),
+            "{} bytes",
+            bad.len()
+        );
     }
     // right magic, damaged pages
     let (m, _, _) = sample();
@@ -134,19 +147,23 @@ fn a_view_only_model_refuses_every_write_and_still_reads() {
     m.set_query_only(true).unwrap();
     assert!(m.query_only());
     assert!(m.add_level("L2", 3.0).is_err());
-    assert!(m.add_wall(&WallSpec {
-        a: (0.0, 9.0),
-        b: (6.0, 9.0),
-        level,
-        base_offset: 0.0,
-        height: 3.0,
-        wall_type: wt,
-        offset0: Some(0.0),
-    })
-    .is_err());
+    assert!(m
+        .add_wall(&WallSpec {
+            a: (0.0, 9.0),
+            b: (6.0, 9.0),
+            level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: Some(0.0),
+        })
+        .is_err());
     let _ = m.undo();
     assert_eq!(census(&m), before, "nothing changed");
-    assert!(!m.to_bytes().unwrap().is_empty(), "a view-only model still gives its bytes");
+    assert!(
+        !m.to_bytes().unwrap().is_empty(),
+        "a view-only model still gives its bytes"
+    );
     m.set_query_only(false).unwrap();
     assert!(!m.query_only());
     m.add_level("L2", 3.0).unwrap();

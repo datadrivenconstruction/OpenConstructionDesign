@@ -624,12 +624,18 @@ fn dirty() -> Base {
     .unwrap();
     b.m.add_mep_run(&run).unwrap();
     let db = b.m.sql();
-    db.execute("UPDATE opening SET along=1.2 WHERE id=?1", [d2]).unwrap();
-    db.execute("UPDATE opening SET along=7.9 WHERE id=?1", [outside]).unwrap();
-    db.execute("UPDATE opening SET width=0.6 WHERE id=?1", [d1]).unwrap();
-    db.execute("UPDATE room SET name='' WHERE id=?1", [far]).unwrap();
-    db.execute("UPDATE wall SET bx=ax, by=ay WHERE id=?1", [walls[3]]).unwrap();
-    db.execute("UPDATE wall SET height=0 WHERE id=?1", [walls[2]]).unwrap();
+    db.execute("UPDATE opening SET along=1.2 WHERE id=?1", [d2])
+        .unwrap();
+    db.execute("UPDATE opening SET along=7.9 WHERE id=?1", [outside])
+        .unwrap();
+    db.execute("UPDATE opening SET width=0.6 WHERE id=?1", [d1])
+        .unwrap();
+    db.execute("UPDATE room SET name='' WHERE id=?1", [far])
+        .unwrap();
+    db.execute("UPDATE wall SET bx=ax, by=ay WHERE id=?1", [walls[3]])
+        .unwrap();
+    db.execute("UPDATE wall SET height=0 WHERE id=?1", [walls[2]])
+        .unwrap();
     b.company(door_rule(
         json!({"kind": "param_range", "param": "width", "min": 0.8}),
     ));
@@ -688,7 +694,10 @@ fn finding_has_point_and_measure() {
     assert!((ms.value - 0.8).abs() < 1e-6 && ms.limit == 0.0, "{ms:?}");
     // the centre of the opening is clamped to the wall end (10, 8), mid-height 1.05 m
     let at = f.at.unwrap();
-    assert!((at[0] - 10.0).abs() < 1e-6 && (at[1] - 8.0).abs() < 1e-6, "{at:?}");
+    assert!(
+        (at[0] - 10.0).abs() < 1e-6 && (at[1] - 8.0).abs() < 1e-6,
+        "{at:?}"
+    );
     assert!((at[2] - 1.05).abs() < 1e-6, "{at:?}");
 }
 
@@ -733,7 +742,9 @@ fn clash_finding_fix_is_envelope() {
     b.m.add_mep_run(&run).unwrap();
     let found = run_all(&b.m, Some(&["clashes"]), &CheckScope::All, 10).unwrap();
     assert_eq!(found.len(), 1);
-    let env = found[0].envelope().expect("a clash with a fix has an envelope");
+    let env = found[0]
+        .envelope()
+        .expect("a clash with a fix has an envelope");
     assert_eq!(env.ops.len(), 1);
     assert!(matches!(
         env.ops[0],
@@ -768,8 +779,15 @@ fn dry_run_fix_never_writes_the_live_file() {
     // `live` is not `mut`: the dry run takes &self and cannot write the live model
     let dry = live.dry_run_fix(&env).unwrap();
     assert_eq!(dry.rows, 1);
-    assert_eq!((hash(&live), live.op_top().unwrap(), live.change_head()), (h, top, head));
-    assert_eq!(std::fs::read(&file).unwrap(), bytes, "live file bytes unchanged");
+    assert_eq!(
+        (hash(&live), live.op_top().unwrap(), live.change_head()),
+        (h, top, head)
+    );
+    assert_eq!(
+        std::fs::read(&file).unwrap(),
+        bytes,
+        "live file bytes unchanged"
+    );
     drop(live);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -795,9 +813,11 @@ fn fix_goes_through_dry_run() {
     b.m.apply_fix(&env).unwrap();
     assert_eq!(b.m.op_top().unwrap(), top + 1, "one fix is one journal row");
     assert_ne!(hash(&b.m), before);
-    assert!(run_all(&b.m, Some(&["opening_outside"]), &CheckScope::All, 10)
-        .unwrap()
-        .is_empty());
+    assert!(
+        run_all(&b.m, Some(&["opening_outside"]), &CheckScope::All, 10)
+            .unwrap()
+            .is_empty()
+    );
     b.m.undo().unwrap();
     assert_eq!(hash(&b.m), before);
 
@@ -821,13 +841,11 @@ fn structure_clashes_match_the_clash_tool() {
     let mut b = base();
     let walls = b.closed();
     let cross = b.wall((2.0, -1.0), (2.0, 1.0));
-    let ct = b
-        .m
-        .add_member_type("C400", &MemberShape::Rect { b: 0.4, h: 0.4 }, "Concrete")
-        .unwrap();
-    let col = b
-        .m
-        .add_column(&ColumnSpec {
+    let ct =
+        b.m.add_member_type("C400", &MemberShape::Rect { b: 0.4, h: 0.4 }, "Concrete")
+            .unwrap();
+    let col =
+        b.m.add_column(&ColumnSpec {
             level: b.level,
             top_level: None,
             member_type: ct,
@@ -843,11 +861,18 @@ fn structure_clashes_match_the_clash_tool() {
     let found = b.run("clashes");
     assert_eq!(found.len(), tool.len(), "{found:?} vs {tool:?}");
     assert_eq!(tool.len(), 2, "{tool:?}");
-    let has = |k: &str, id: i64| found.iter().any(|f| f.elements.contains(&(k.to_string(), id)));
+    let has = |k: &str, id: i64| {
+        found
+            .iter()
+            .any(|f| f.elements.contains(&(k.to_string(), id)))
+    };
     assert!(has("col", col), "column in the wall: {found:?}");
     assert!(has("wall", cross), "crossing wall: {found:?}");
     for f in &found {
-        assert!(f.elements.contains(&("wall".to_string(), walls[0])), "{f:?}");
+        assert!(
+            f.elements.contains(&("wall".to_string(), walls[0])),
+            "{f:?}"
+        );
     }
 }
 
@@ -863,7 +888,8 @@ fn a_cost_group_that_is_not_din_276_blocks_and_a_good_one_passes() {
         id,
         value: Some(PVal::Text(v.into())),
     };
-    b.m.apply_edits(&[set(d1, "KG 344"), set(d2, "3440")]).unwrap();
+    b.m.apply_edits(&[set(d1, "KG 344"), set(d2, "3440")])
+        .unwrap();
     let found = b.run("din276");
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].severity, Severity::Error);

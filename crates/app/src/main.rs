@@ -273,7 +273,13 @@ fn synthetic(elements: usize, a: &Args) -> Result<(), String> {
     let t = web_time::Instant::now();
     let scene = ddc_render::synth::generate(&spec);
     let gen_ms = t.elapsed().as_secs_f64() * 1000.0;
-    bench_scene(&format!("synthetic:{elements}"), &scene, elements, gen_ms, a)
+    bench_scene(
+        &format!("synthetic:{elements}"),
+        &scene,
+        elements,
+        gen_ms,
+        a,
+    )
 }
 
 /// `--bench FILE|synthetic:N`: the model opened as the app opens it, then measured.
@@ -397,9 +403,8 @@ fn main() -> Result<(), String> {
         Ok(Some(fa)) => {
             let mut log = StartupLog::open();
             let safe = argv.iter().any(|s| s == "--safe-graphics");
-            let code = ddc_app::headless_file::run(&fa, &mut |l, fa| {
-                render_loaded(l, fa, safe, &mut log)
-            });
+            let code =
+                ddc_app::headless_file::run(&fa, &mut |l, fa| render_loaded(l, fa, safe, &mut log));
             std::process::exit(code);
         }
         Ok(None) => {}
@@ -435,14 +440,24 @@ fn main() -> Result<(), String> {
     }
     if let Some(n) = after("--links-bench") {
         let n = n.parse().map_err(|_| format!("bad link count: {n}"))?;
-        let e = after("--links-elems").and_then(|v| v.parse().ok()).unwrap_or(2000);
+        let e = after("--links-elems")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(2000);
         return ddc_app::links_ui::bench::run(n, e, a.size);
     }
     // `--ui-shot script`: the whole UI offscreen, driven by a script (ui_shot.rs)
     let argv: Vec<String> = std::env::args().collect();
     // `--badge TEXT|auto`: plate over the 3D view for videos; `auto` takes the project's AI journal
-    let badge = argv.iter().position(|s| s == "--badge").and_then(|i| argv.get(i + 1)).cloned();
-    if let Some(f) = argv.iter().position(|s| s == "--ui-shot").and_then(|i| argv.get(i + 1)) {
+    let badge = argv
+        .iter()
+        .position(|s| s == "--badge")
+        .and_then(|i| argv.get(i + 1))
+        .cloned();
+    if let Some(f) = argv
+        .iter()
+        .position(|s| s == "--ui-shot")
+        .and_then(|i| argv.get(i + 1))
+    {
         if let Some(t) = badge.as_deref().filter(|t| *t != "auto") {
             ddc_app::video_badge::set(Some(vec![t.to_owned()]));
         }
@@ -450,7 +465,9 @@ fn main() -> Result<(), String> {
         let (pick, desc, ..) = pick_backend(a.safe, &mut log)?;
         let rs = ddc_app::shot::render_state(pick)?;
         let text = std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?;
-        let base = std::path::Path::new(f).parent().unwrap_or(std::path::Path::new("."));
+        let base = std::path::Path::new(f)
+            .parent()
+            .unwrap_or(std::path::Path::new("."));
         for p in ddc_app::ui_shot::run(&rs, desc, &text, base)? {
             println!("ui-shot: {}", p.display());
         }
@@ -474,14 +491,17 @@ fn main() -> Result<(), String> {
         let rung = guard.as_ref().map_or(0, |g| g.rung());
         let crashed = guard.as_ref().is_some_and(|g| g.crashed());
         if let Some(g) = &guard {
-            log.line(&format!("graphics start: rung {rung}, {}", g.why().log_text()));
+            log.line(&format!(
+                "graphics start: rung {rung}, {}",
+                g.why().log_text()
+            ));
         }
         let why_key = if a.safe {
             "gfx.why.flag"
         } else {
-            guard.as_ref().map_or("", |g| {
-                ddc_app::gfx_guard::cause_key(&g.sticky().reason)
-            })
+            guard
+                .as_ref()
+                .map_or("", |g| ddc_app::gfx_guard::cause_key(&g.sticky().reason))
         };
         if rung > 0 {
             log.line(&format!("recovery start: rung {rung}, crashed={crashed}"));
@@ -922,10 +942,21 @@ fn draw_levels(ed: &mut Editor) -> Result<(), String> {
             })
             .map_err(|e| e.to_string())
     };
-    room(ed, &ddc_app::tr("sketch_edit.seed_living", &[]), "101", (5.0, 3.0))?;
-    ed.add_level(&ddc_app::tr("sketch_edit.seed_level2", &[]), 3.0).ok_or("level")?;
+    room(
+        ed,
+        &ddc_app::tr("sketch_edit.seed_living", &[]),
+        "101",
+        (5.0, 3.0),
+    )?;
+    ed.add_level(&ddc_app::tr("sketch_edit.seed_level2", &[]), 3.0)
+        .ok_or("level")?;
     rect(ed, (2.0, 1.0), (8.0, 5.0));
-    let id = room(ed, &ddc_app::tr("sketch_edit.seed_bedroom", &[]), "201", (5.0, 3.0))?;
+    let id = room(
+        ed,
+        &ddc_app::tr("sketch_edit.seed_bedroom", &[]),
+        "201",
+        (5.0, 3.0),
+    )?;
     ed.reload().map_err(|e| e.to_string())?;
     ed.selection = vec![ddc_app::editor::Sel::Room(id)];
     Ok(())
@@ -983,7 +1014,9 @@ fn draw_section_scene(ed: &mut Editor) -> Result<(), String> {
     use ddc_app::editor::sec::spec_from;
     draw_facade(ed, "section")?;
     let e = |e: ddc_model::Error| e.to_string();
-    ed.model.add_level(&ddc_app::tr("sketch_edit.seed_level2", &[]), 3.0).map_err(e)?;
+    ed.model
+        .add_level(&ddc_app::tr("sketch_edit.seed_level2", &[]), 3.0)
+        .map_err(e)?;
     let st = ed
         .model
         .add_slab_type(
@@ -1035,8 +1068,18 @@ fn draw_section_scene(ed: &mut Editor) -> Result<(), String> {
     ed.reload().map_err(e)?;
     ed.add_compass();
     for (name, a, b, c) in [
-        (ddc_app::tr("sketch_edit.seed_section1", &[]), v2(2.45, -1.5), v2(2.45, 5.5), v2(0.0, 2.0)),
-        (ddc_app::tr("sketch_edit.seed_section2", &[]), v2(-1.0, 2.0), v2(15.0, 2.0), v2(8.0, 6.0)),
+        (
+            ddc_app::tr("sketch_edit.seed_section1", &[]),
+            v2(2.45, -1.5),
+            v2(2.45, 5.5),
+            v2(0.0, 2.0),
+        ),
+        (
+            ddc_app::tr("sketch_edit.seed_section2", &[]),
+            v2(-1.0, 2.0),
+            v2(15.0, 2.0),
+            v2(8.0, 6.0),
+        ),
     ] {
         let s = spec_from(&name, a, b, Some(c)).ok_or("bad section")?;
         ed.add_view(&s);
@@ -1061,7 +1104,8 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
         .nth(1);
     if let Some(f) = &open_project {
         ed = Editor::start_project().map_err(|e| e.to_string())?;
-        ed.open_project(std::path::Path::new(f)).map_err(|e| e.to_string())?;
+        ed.open_project(std::path::Path::new(f))
+            .map_err(|e| e.to_string())?;
     }
     if a.scene == "room" {
         draw_room(&mut ed);
@@ -1141,7 +1185,11 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
         app.layout = l;
     }
     // `--look <id>`: one of the seven looks, for shots
-    if let Some(id) = argv.iter().position(|s| s == "--look").and_then(|i| argv.get(i + 1)) {
+    if let Some(id) = argv
+        .iter()
+        .position(|s| s == "--look")
+        .and_then(|i| argv.get(i + 1))
+    {
         app.use_look(id);
     }
     app.force_chooser = argv.iter().any(|s| s == "--first-run");
@@ -1160,7 +1208,10 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
         eprintln!("error: {e}");
         std::process::exit(2);
     }
-    let badge = argv.iter().position(|s| s == "--badge").and_then(|i| argv.get(i + 1));
+    let badge = argv
+        .iter()
+        .position(|s| s == "--badge")
+        .and_then(|i| argv.get(i + 1));
     match badge.map(String::as_str) {
         Some("auto") => ddc_app::video_badge::set_auto(),
         Some(t) => ddc_app::video_badge::set(Some(vec![t.to_owned()])),
@@ -1173,7 +1224,18 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
             .and_then(|(cam, span)| {
                 let samples = ddc_app::reveal::samples_arg(&argv)?;
                 ddc_app::reveal::order_arg(&argv).and_then(|order| {
-                    ddc_app::reveal::export_cli(&mut app, &a.reveal, std::path::Path::new(dir), a.reveal_fps, a.size, a.reveal_frame, span, cam, order, samples)
+                    ddc_app::reveal::export_cli(
+                        &mut app,
+                        &a.reveal,
+                        std::path::Path::new(dir),
+                        a.reveal_fps,
+                        a.size,
+                        a.reveal_frame,
+                        span,
+                        cam,
+                        order,
+                        samples,
+                    )
                 })
             })
             .unwrap_or_else(|e| {
@@ -1182,7 +1244,10 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
             });
         println!("reveal: {} frames -> {dir}", n.frames);
         if n.stuck_frames > 0 {
-            eprintln!("reveal: the camera could not leave the section box in {} frames", n.stuck_frames);
+            eprintln!(
+                "reveal: the camera could not leave the section box in {} frames",
+                n.stuck_frames
+            );
         }
         return Ok(());
     }
@@ -1223,18 +1288,31 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
         app.ed.selection = pick.into_iter().collect();
     }
     // dev: `--select-elem roof|stair|railing|shaft|grid|fitting` selects the last such element
-    if let Some(k) = argv.iter().position(|s| s == "--select-elem").and_then(|i| argv.get(i + 1)) {
+    if let Some(k) = argv
+        .iter()
+        .position(|s| s == "--select-elem")
+        .and_then(|i| argv.get(i + 1))
+    {
         use ddc_app::editor::{structx, Sel};
         let made = |k: &str| {
             let v = ddc_app::shot_scenes::ELEMS.lock().unwrap();
             v.iter().find(|x| x.0 == k).map(|x| x.1)
         };
         let sel = if k == "fitting" {
-            app.ed.model.mep_fittings(None).ok().and_then(|v| v.first().map(|f| ddc_app::elem::fitting::sel(f.key)))
+            app.ed
+                .model
+                .mep_fittings(None)
+                .ok()
+                .and_then(|v| v.first().map(|f| ddc_app::elem::fitting::sel(f.key)))
         } else if k == "floor" {
             made(k).map(Sel::Slab)
         } else {
-            let id = ddc_app::shot_scenes::ELEMS.lock().unwrap().iter().find(|x| x.0 == k).map(|x| x.1);
+            let id = ddc_app::shot_scenes::ELEMS
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|x| x.0 == k)
+                .map(|x| x.1);
             id.zip(structx::code_of(k)).map(|(id, c)| Sel::Ext(c, id))
         };
         app.ed.selection = sel.into_iter().collect();
@@ -1390,7 +1468,9 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
         &ctx,
         a.size,
         a.scale,
-        press.as_ref().map_or(ddc_app::shot_press::DEFAULT_FRAMES, |p| p.frames),
+        press
+            .as_ref()
+            .map_or(ddc_app::shot_press::DEFAULT_FRAMES, |p| p.frames),
         a.hover.map(|(x, y)| (x / a.scale, y / a.scale)),
         |c, _| app.ui(c, Some(&rs)),
     );
@@ -1554,7 +1634,8 @@ impl eframe::App for App {
                     .is_some_and(|r| r.chunks.frame_stats().refining)
             });
             let px = ctx.screen_rect().size() * ctx.pixels_per_point();
-            if let Some(line) = b.tick(&mut self.view.camera, refining, (px.x as u32, px.y as u32)) {
+            if let Some(line) = b.tick(&mut self.view.camera, refining, (px.x as u32, px.y as u32))
+            {
                 println!("{line}");
                 if let Some(p) = &b.jsonl {
                     if let Err(e) = ddc_app::perf_bench::append(p, &line) {

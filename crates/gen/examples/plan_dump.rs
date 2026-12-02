@@ -19,11 +19,24 @@ fn main() {
     };
     println!("footprint {:.2} x {:.2}", p.footprint.0, p.footprint.1);
     for st in &p.storeys {
-        println!("-- {} ({} openings, {} columns)", st.name, st.layout.openings.len(), st.layout.columns.len());
+        println!(
+            "-- {} ({} openings, {} columns)",
+            st.name,
+            st.layout.openings.len(),
+            st.layout.columns.len()
+        );
         for (g, r) in st.layout.rooms.iter().zip(&st.rooms) {
             let (xs, ys): (Vec<f64>, Vec<f64>) = g.polygon.iter().copied().unzip();
             let f = |v: &[f64], max: bool| {
-                v.iter().copied().fold(if max { f64::MIN } else { f64::MAX }, |a, b| if max { a.max(b) } else { a.min(b) })
+                v.iter()
+                    .copied()
+                    .fold(if max { f64::MIN } else { f64::MAX }, |a, b| {
+                        if max {
+                            a.max(b)
+                        } else {
+                            a.min(b)
+                        }
+                    })
             };
             let (x0, x1, y0, y1) = (f(&xs, false), f(&xs, true), f(&ys, false), f(&ys, true));
             println!(
@@ -41,7 +54,14 @@ fn main() {
         }
     }
     if std::env::args().any(|a| a == "--metrics") {
-        println!("ducts {} plant {} fire {} water {} elec {}", p.hvac.ducts.len(), p.hvac.plant.len(), p.fire.runs.len(), p.services.water.len(), p.services.elec.len());
+        println!(
+            "ducts {} plant {} fire {} water {} elec {}",
+            p.hvac.ducts.len(),
+            p.hvac.plant.len(),
+            p.fire.runs.len(),
+            p.services.water.len(),
+            p.services.elec.len()
+        );
         println!("metrics {:?}", p.metrics);
     }
     let g = check_project(&s, &p);

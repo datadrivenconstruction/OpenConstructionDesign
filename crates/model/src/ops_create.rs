@@ -10,7 +10,9 @@ use ddc_ops::{Cat, Dim, Field, NewEl, Place};
 use rusqlite::Connection;
 
 use super::set::{flag_of, len, opt_len, positive_len};
-use super::{along_host, at_point, bad_value, el_name, level_row, resolve_as, unsupported, Fail, Run, EPS};
+use super::{
+    along_host, at_point, bad_value, el_name, level_row, resolve_as, unsupported, Fail, Run, EPS,
+};
 use crate::{ColumnSpec, Model, OpeningSpec, RoofKind, RoofSpec, RoomSpec, SlabSpec, Swing};
 
 /// Room height until a later `set` gives one: the wire room has no height row.
@@ -20,7 +22,13 @@ pub(super) const ROOM_HEIGHT: f64 = 3.0;
 const OPENING_FIELDS: &[&str] = &["width", "height", "swing_side", "swing_hinge", "sill"];
 const SLAB_FIELDS: &[&str] = &["holes"];
 const ROOF_FIELDS: &[&str] = &["overhang", "offset", "fascia", "gables"];
-const COLUMN_FIELDS: &[&str] = &["base_offset", "top_offset", "structural", "top_at_x", "top_at_y"];
+const COLUMN_FIELDS: &[&str] = &[
+    "base_offset",
+    "top_offset",
+    "structural",
+    "top_at_x",
+    "top_at_y",
+];
 
 pub(super) fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail> {
     match el {
@@ -29,7 +37,10 @@ pub(super) fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Res
         NewEl::Slab { .. } => slab(m, run, slot, el),
         NewEl::Column { .. } => column(m, run, slot, el),
         NewEl::Roof { .. } => roof(m, run, slot, el),
-        other => Err(unsupported(format!("creating `{}` is not lowered yet", el_name(other)))),
+        other => Err(unsupported(format!(
+            "creating `{}` is not lowered yet",
+            el_name(other)
+        ))),
     }
 }
 
@@ -42,7 +53,8 @@ impl<'a> Picked<'a> {
     }
 
     fn need(&self, el: &str, name: &str) -> Result<&'a Field, Fail> {
-        self.get(name).ok_or_else(|| bad_value(format!("new {el} needs `{name}`")).at("/el/fields"))
+        self.get(name)
+            .ok_or_else(|| bad_value(format!("new {el} needs `{name}`")).at("/el/fields"))
     }
 
     fn len_or(&self, name: &str, default: f64) -> Result<f64, Fail> {
@@ -87,11 +99,25 @@ fn plan_point(p: &Place, elev: f64) -> Result<(f64, f64), Fail> {
 
 fn opening(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail> {
     let (cat, kind, host, at, sill, ty, fields) = match el {
-        NewEl::Door { host, at, ty, fields } => (Cat::Door, "door", host, at, 0.0, ty, fields),
-        NewEl::Window { host, at, sill, ty, fields } => {
-            (Cat::Window, "window", host, at, sill.to_m(), ty, fields)
+        NewEl::Door {
+            host,
+            at,
+            ty,
+            fields,
+        } => (Cat::Door, "door", host, at, 0.0, ty, fields),
+        NewEl::Window {
+            host,
+            at,
+            sill,
+            ty,
+            fields,
+        } => (Cat::Window, "window", host, at, sill.to_m(), ty, fields),
+        other => {
+            return Err(unsupported(format!(
+                "`{}` is not an opening",
+                el_name(other)
+            )))
         }
-        other => return Err(unsupported(format!("`{}` is not an opening", el_name(other)))),
     };
     if ty.is_some() {
         return Err(unsupported(format!(
@@ -103,7 +129,9 @@ fn opening(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fa
     let sill = if cat == Cat::Door {
         f.len_or("sill", 0.0)?
     } else if f.get("sill").is_some() {
-        return Err(bad_value("a window takes `sill` as its own member, not in fields").at("/el/fields"));
+        return Err(
+            bad_value("a window takes `sill` as its own member, not in fields").at("/el/fields"),
+        );
     } else {
         sill
     };
@@ -111,19 +139,36 @@ fn opening(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fa
     let width = positive_len(f.need(kind, "width")?)?;
     let height = positive_len(f.need(kind, "height")?)?;
     if !sill.is_finite() || sill < 0.0 {
-        return Err(bad_value(format!("{kind} `sill` must be 0 or above, got {sill}")).at("/el/sill"));
+        return Err(
+            bad_value(format!("{kind} `sill` must be 0 or above, got {sill}")).at("/el/sill"),
+        );
     }
     let along = along_host(m, run, wall, at, width, sill).map_err(|e| e.at("/el/at"))?;
-    let spec = OpeningSpec { along, width, sill, height, kind: kind.into() };
+    let spec = OpeningSpec {
+        along,
+        width,
+        sill,
+        height,
+        kind: kind.into(),
+    };
     m.opening_fits(wall, &spec)?;
-    let swing = Swing { side: f.flag_or("swing_side", false)?, hinge: f.flag_or("swing_hinge", false)? };
+    let swing = Swing {
+        side: f.flag_or("swing_side", false)?,
+        hinge: f.flag_or("swing_hinge", false)?,
+    };
     let id = m.add_opening_with(wall, &spec, swing)?;
     run.made(slot, cat, id);
     Ok(())
 }
 
 fn room(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail> {
-    let NewEl::Room { level, at, name, number } = el else {
+    let NewEl::Room {
+        level,
+        at,
+        name,
+        number,
+    } = el
+    else {
         return Err(unsupported(format!("`{}` is not a room", el_name(el))));
     };
     let lv = resolve_as(m, run, level, Cat::Level).map_err(|e| e.at("/el/level"))?;
@@ -142,7 +187,14 @@ fn room(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
 }
 
 fn slab(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail> {
-    let NewEl::Slab { level, boundary, offset, ty, fields } = el else {
+    let NewEl::Slab {
+        level,
+        boundary,
+        offset,
+        ty,
+        fields,
+    } = el
+    else {
         return Err(unsupported(format!("`{}` is not a slab", el_name(el))));
     };
     let f = pick("slab", fields, SLAB_FIELDS)?;
@@ -167,7 +219,13 @@ fn slab(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
         Some(t) => resolve_as(m, run, t, Cat::SlabType).map_err(|e| e.at("/el/type"))?,
         None => first_row(&m.db, "slab_type", "slab type")?,
     };
-    let id = m.add_slab(&SlabSpec { level: lv, slab_type, offset: offset.to_m(), outer, holes })?;
+    let id = m.add_slab(&SlabSpec {
+        level: lv,
+        slab_type,
+        offset: offset.to_m(),
+        outer,
+        holes,
+    })?;
     run.made(slot, Cat::Slab, id);
     Ok(())
 }
@@ -175,15 +233,25 @@ fn slab(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
 /// A roof over a plan outline, every edge sloped by `slope` (degrees on the wire as an angle);
 /// `gables` lists the edge indices left as gable ends.
 fn roof(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail> {
-    let NewEl::Roof { level, boundary, slope, ty, fields } = el else {
+    let NewEl::Roof {
+        level,
+        boundary,
+        slope,
+        ty,
+        fields,
+    } = el
+    else {
         return Err(unsupported(format!("`{}` is not a roof", el_name(el))));
     };
     let f = pick("roof", fields, ROOF_FIELDS)?;
     let lv = resolve_as(m, run, level, Cat::Level).map_err(|e| e.at("/el/level"))?;
     let (_, elev) = level_row(m, lv)?;
     if boundary.len() < 3 {
-        return Err(bad_value(format!("a roof boundary needs at least 3 points, got {}", boundary.len()))
-            .at("/el/boundary"));
+        return Err(bad_value(format!(
+            "a roof boundary needs at least 3 points, got {}",
+            boundary.len()
+        ))
+        .at("/el/boundary"));
     }
     let mut ring = Vec::with_capacity(boundary.len());
     for (i, p) in boundary.iter().enumerate() {
@@ -191,11 +259,16 @@ fn roof(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
     }
     let deg = slope.to_rad().to_degrees();
     if !(0.0..90.0).contains(&deg) {
-        return Err(bad_value(format!("roof `slope` must be from 0 to 90 degrees, got {deg}")).at("/el/slope"));
+        return Err(bad_value(format!(
+            "roof `slope` must be from 0 to 90 degrees, got {deg}"
+        ))
+        .at("/el/slope"));
     }
     let mut slopes = vec![Some(deg); ring.len()];
     if let Some(g) = f.get("gables") {
-        let bad = || bad_value("`gables` needs a list of edge numbers (0 is the edge from the first point)");
+        let bad = || {
+            bad_value("`gables` needs a list of edge numbers (0 is the edge from the first point)")
+        };
         for e in g.value.v.as_array().ok_or_else(bad)? {
             let i = e.as_u64().ok_or_else(bad)? as usize;
             *slopes.get_mut(i).ok_or_else(bad)? = None;
@@ -211,7 +284,11 @@ fn roof(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
         offset: f.len_or("offset", 0.0)?,
         overhang: f.len_or("overhang", 0.0)?,
         fascia: f.len_or("fascia", 0.0)?,
-        kind: RoofKind::Footprint { ring, slopes, mansard: None },
+        kind: RoofKind::Footprint {
+            ring,
+            slopes,
+            mansard: None,
+        },
     };
     let id = m.add_roof(&spec)?;
     run.made(slot, Cat::Roof, id);
@@ -219,7 +296,16 @@ fn roof(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
 }
 
 fn column(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail> {
-    let NewEl::Column { level, at, top, height, rotation, ty, fields } = el else {
+    let NewEl::Column {
+        level,
+        at,
+        top,
+        height,
+        rotation,
+        ty,
+        fields,
+    } = el
+    else {
         return Err(unsupported(format!("`{}` is not a column", el_name(el))));
     };
     let f = pick("column", fields, COLUMN_FIELDS)?;
@@ -231,11 +317,15 @@ fn column(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
     // height 0: the top is the top level (or the base level) plus `top_offset`
     let (top_level, top_offset) = if h.abs() > EPS {
         if h < 0.0 {
-            return Err(bad_value(format!("column `height` must be above 0, got {h}")).at("/el/height"));
+            return Err(
+                bad_value(format!("column `height` must be above 0, got {h}")).at("/el/height"),
+            );
         }
         if top.is_some() || f.get("top_offset").is_some() {
-            return Err(bad_value("a column takes `height` or `top` with `top_offset`, not both")
-                .at("/el/height"));
+            return Err(
+                bad_value("a column takes `height` or `top` with `top_offset`, not both")
+                    .at("/el/height"),
+            );
         }
         (None, base_offset + h)
     } else {
@@ -250,7 +340,11 @@ fn column(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
     let top_at = match (tx, ty_) {
         (Some(x), Some(y)) => Some((x, y)),
         (None, None) => None,
-        _ => return Err(bad_value("a slanted column needs both `top_at_x` and `top_at_y`")),
+        _ => {
+            return Err(bad_value(
+                "a slanted column needs both `top_at_x` and `top_at_y`",
+            ))
+        }
     };
     let member_type = match ty {
         Some(t) => resolve_as(m, run, t, Cat::MemberType).map_err(|e| e.at("/el/type"))?,
@@ -274,13 +368,19 @@ fn column(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
 
 /// Default type when the op names none: the oldest row of the table.
 fn first_row(db: &Connection, table: &str, what: &str) -> Result<i64, Fail> {
-    let id: Option<i64> = db.query_row(&format!("SELECT min(id) FROM {table}"), [], |r| r.get(0))?;
+    let id: Option<i64> =
+        db.query_row(&format!("SELECT min(id) FROM {table}"), [], |r| r.get(0))?;
     id.ok_or_else(|| bad_value(format!("the model has no {what}; give `type`")).at("/el/type"))
 }
 
 /// Rings of `[x, y]` points; metres when the value has no unit, else in its length unit.
 pub(super) fn rings_of(f: &Field) -> Result<Vec<Vec<(f64, f64)>>, Fail> {
-    let bad = || bad_value(format!("`{}` needs a list of rings of [x, y] points", f.name));
+    let bad = || {
+        bad_value(format!(
+            "`{}` needs a list of rings of [x, y] points",
+            f.name
+        ))
+    };
     let k = match f.value.unit {
         None => 1.0,
         Some(u) if u.dim() == Dim::Length => u.to_si(1.0),

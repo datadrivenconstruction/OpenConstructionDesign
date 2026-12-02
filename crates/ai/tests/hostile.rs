@@ -59,7 +59,12 @@ fn args_of(key: &str, value: J) -> J {
 fn hostile_arguments_never_panic_or_reach_the_host() {
     let values = hostile_values();
     let cancel = CancelToken::new();
-    let cx = CallCx { mode: Mode::Propose, cancel: &cancel, actor: "test", lang: "en" };
+    let cx = CallCx {
+        mode: Mode::Propose,
+        cancel: &cancel,
+        actor: "test",
+        lang: "en",
+    };
     let mut host = Host::default();
     let mut rejected = 0usize;
     for c in registry::commands() {
@@ -99,11 +104,25 @@ fn hostile_arguments_never_panic_or_reach_the_host() {
         }
         // an unknown key is refused and the host never hears of it
         let before = host.0.len();
-        let out = registry::call_as(&mut host, id, &json!({"zzz_extra_key": 1}), &cx, true, Caller::Agent);
+        let out = registry::call_as(
+            &mut host,
+            id,
+            &json!({"zzz_extra_key": 1}),
+            &cx,
+            true,
+            Caller::Agent,
+        );
         assert!(out.is_error, "{id}: {}", out.text);
-        assert_eq!(host.0.len(), before, "{id}: a refused call reached the host");
+        assert_eq!(
+            host.0.len(),
+            before,
+            "{id}: a refused call reached the host"
+        );
     }
-    assert!(rejected > 1000, "the sweep hardly rejected anything: {rejected}");
+    assert!(
+        rejected > 1000,
+        "the sweep hardly rejected anything: {rejected}"
+    );
 }
 
 #[test]
@@ -111,8 +130,12 @@ fn a_misspelt_key_names_the_nearest_valid_one() {
     let mut checked = 0;
     for c in registry::commands() {
         let schema = c.input_schema();
-        let Some(props) = schema["properties"].as_object() else { continue };
-        let Some(name) = props.keys().find(|k| k.len() >= 5) else { continue };
+        let Some(props) = schema["properties"].as_object() else {
+            continue;
+        };
+        let Some(name) = props.keys().find(|k| k.len() >= 5) else {
+            continue;
+        };
         // drop one letter in the middle
         let mut typo = name.clone();
         typo.remove(2);
@@ -144,7 +167,10 @@ fn no_tuple_items(v: &J, at: &str, bad: &mut Vec<String>) {
                 no_tuple_items(x, &format!("{at}/{k}"), bad);
             }
         }
-        J::Array(a) => a.iter().enumerate().for_each(|(i, x)| no_tuple_items(x, &format!("{at}/{i}"), bad)),
+        J::Array(a) => a
+            .iter()
+            .enumerate()
+            .for_each(|(i, x)| no_tuple_items(x, &format!("{at}/{i}"), bad)),
         _ => {}
     }
 }

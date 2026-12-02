@@ -21,12 +21,21 @@ fn check(kind: &str) {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
     let spec = json!({"typology": "house", "floors": 2, "roof": {"kind": kind}, "lang": "en"});
-    let (mut s, _p) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let (mut s, _p) = run(
+        &mut ed,
+        vec![tool("generate_project", json!({"spec": spec}))],
+    );
     apply_and_check(&mut s, &mut ed);
     let m = &ed.model;
     let roofs: Vec<_> = ids(m, "roof")
         .into_iter()
-        .map(|r| (m.roof_geometry(r).unwrap(), m.roof_quantities(r).unwrap().thickness, r))
+        .map(|r| {
+            (
+                m.roof_geometry(r).unwrap(),
+                m.roof_quantities(r).unwrap().thickness,
+                r,
+            )
+        })
         .collect();
     assert!(!roofs.is_empty(), "{kind}: no roof");
     let walls: Vec<(i64, f64, f64, f64, f64, f64, f64, i64)> = {
@@ -38,7 +47,16 @@ fn check(kind: &str) {
             )
             .unwrap();
         st.query_map([], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get::<_, f64>(7)? as i64))
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+                r.get(6)?,
+                r.get::<_, f64>(7)? as i64,
+            ))
         })
         .unwrap()
         .map(Result::unwrap)
@@ -53,20 +71,35 @@ fn check(kind: &str) {
         let under_at = |u: f64| {
             let s = u / len;
             let p = ddc_geom::v2(ax + (bx - ax) * s, ay + (by - ay) * s);
-            roofs.iter().filter_map(|(g, t, _)| g.underside_at(p, *t)).fold(None, |a: Option<f64>, z| Some(a.map_or(z, |a| a.min(z))))
+            roofs
+                .iter()
+                .filter_map(|(g, t, _)| g.underside_at(p, *t))
+                .fold(None, |a: Option<f64>, z| Some(a.map_or(z, |a| a.min(z))))
         };
         // a wall whose flat top reaches the roof zone and lies under it
-        let covered: Vec<f64> = (0..=(len / 0.25) as usize).map(|i| i as f64 * 0.25).filter(|u| under_at(*u).is_some()).collect();
+        let covered: Vec<f64> = (0..=(len / 0.25) as usize)
+            .map(|i| i as f64 * 0.25)
+            .filter(|u| under_at(*u).is_some())
+            .collect();
         let reaches = roofs.iter().any(|(g, _, _)| base + h >= g.eave_z - 0.6);
         if !reaches || covered.len() * 2 < (len / 0.25) as usize {
             continue;
         }
         under += 1;
-        let top = m.wall_top_profile(id).unwrap().unwrap_or_else(|| panic!("{kind}: wall {id} is not trimmed by the roof"));
+        let top = m
+            .wall_top_profile(id)
+            .unwrap()
+            .unwrap_or_else(|| panic!("{kind}: wall {id} is not trimmed by the roof"));
         for u in covered {
             let (wz, z) = (base + at(&top, u), under_at(u).unwrap());
-            assert!(wz <= z + 1e-3, "{kind}: wall {id} pokes through the roof at u={u}: {wz} > {z}");
-            assert!(z - wz <= 0.03, "{kind}: wall {id} stops short of the roof at u={u}: {wz} < {z}");
+            assert!(
+                wz <= z + 1e-3,
+                "{kind}: wall {id} pokes through the roof at u={u}: {wz} > {z}"
+            );
+            assert!(
+                z - wz <= 0.03,
+                "{kind}: wall {id} stops short of the roof at u={u}: {wz} < {z}"
+            );
             gable_fill |= wz > base + h + 0.3;
         }
     }

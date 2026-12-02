@@ -6,7 +6,7 @@
 use super::plan::PlanState;
 use super::validate::{IssueLevel, PlanIssue};
 use crate::query::Val;
-use ddc_model::{ParamType, PVal};
+use ddc_model::{PVal, ParamType};
 
 /// An element a plan item left out, with the reason; the rest of the item still applies.
 #[derive(Clone, Debug, PartialEq)]
@@ -20,7 +20,9 @@ pub struct Skip {
 const SHOWN: usize = 20;
 
 fn starts_number(s: &str) -> bool {
-    s.chars().next().is_some_and(|c| c.is_ascii_digit() || c == '.')
+    s.chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_digit() || c == '.')
 }
 
 fn plain(s: &str) -> bool {
@@ -45,7 +47,14 @@ pub fn parse(raw: &str) -> Option<Val> {
             if let Some(p) = rest.strip_suffix('%') {
                 let p = p.trim_end();
                 return plain(p).then(|| {
-                    Val::Rel('%', if minus { format!("-{p}") } else { p.to_string() })
+                    Val::Rel(
+                        '%',
+                        if minus {
+                            format!("-{p}")
+                        } else {
+                            p.to_string()
+                        },
+                    )
                 });
             }
             let unit = rest.trim_start_matches(|c: char| c.is_ascii_digit() || ".,".contains(c));
@@ -62,7 +71,11 @@ pub fn parse(raw: &str) -> Option<Val> {
 pub fn numeric(t: ParamType) -> bool {
     matches!(
         t,
-        ParamType::Int | ParamType::Number | ParamType::Length | ParamType::Area | ParamType::Volume
+        ParamType::Int
+            | ParamType::Number
+            | ParamType::Length
+            | ParamType::Area
+            | ParamType::Volume
     )
 }
 
@@ -78,7 +91,11 @@ pub fn param_value(
         .and_then(|v| v.as_f64())
         .ok_or_else(|| "no value to change".to_string())?;
     // a length reads its unit; any other number is plain
-    let key = if t == ParamType::Length { "width" } else { "count" };
+    let key = if t == ParamType::Length {
+        "width"
+    } else {
+        "count"
+    };
     let a = crate::query::Assign {
         key: key.into(),
         val: Val::Rel(op, by.to_string()),
@@ -105,7 +122,9 @@ pub fn skip_issues(st: &PlanState) -> Vec<PlanIssue> {
     let mut out = vec![];
     let mut more = 0usize;
     for it in &st.items {
-        let Some(list) = st.skips.get(&it.id) else { continue };
+        let Some(list) = st.skips.get(&it.id) else {
+            continue;
+        };
         if !it.checked {
             continue;
         }
@@ -114,7 +133,11 @@ pub fn skip_issues(st: &PlanState) -> Vec<PlanIssue> {
                 more += 1;
                 continue;
             }
-            let table = if s.cat == "door" || s.cat == "window" { "opening" } else { &s.cat };
+            let table = if s.cat == "door" || s.cat == "window" {
+                "opening"
+            } else {
+                &s.cat
+            };
             out.push(PlanIssue {
                 level: IssueLevel::Warn,
                 item: Some(it.id),
@@ -172,7 +195,9 @@ mod tests {
 
     #[test]
     fn plain_values_are_not_relative() {
-        for s in ["", "1.5", "-3", "-0.25", "800 mm", "abc", "+", "x", "x1a", "+a", "-%", "10%", "xx2"] {
+        for s in [
+            "", "1.5", "-3", "-0.25", "800 mm", "abc", "+", "x", "x1a", "+a", "-%", "10%", "xx2",
+        ] {
             assert_eq!(rel(s), None, "{s:?}");
         }
     }
@@ -214,7 +239,11 @@ mod tests {
             sets: Default::default(),
         });
         let list: Vec<Skip> = (0..SHOWN as i64 + 3)
-            .map(|i| Skip { cat: "door".into(), id: i, why: "too wide".into() })
+            .map(|i| Skip {
+                cat: "door".into(),
+                id: i,
+                why: "too wide".into(),
+            })
             .collect();
         st.skips.insert(1, list);
         let v = skip_issues(&st);

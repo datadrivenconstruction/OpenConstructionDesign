@@ -185,7 +185,12 @@ impl StairDef {
         let n = (self.height / self.max_riser - 1e-9).ceil().max(1.0) as usize;
         let r = self.height / n as f64;
         if let Shape::Spiral { radius, core, turn } = self.shape {
-            if !(core > 0.0 && radius > core && turn > 0.0 && radius.is_finite() && turn.is_finite()) {
+            if !(core > 0.0
+                && radius > core
+                && turn > 0.0
+                && radius.is_finite()
+                && turn.is_finite())
+            {
                 return Err(StairError::Input("spiral: 0 < core < radius and turn > 0"));
             }
         }
@@ -254,7 +259,10 @@ impl StairDef {
                         let a1 = a0 + theta;
                         let mut ring = arc(radius, a0, a1);
                         ring.extend(arc(core, a1, a0));
-                        Landing { ring: ring.pipe_ccw(), top: z0 + r * (i + 1) as f64 }
+                        Landing {
+                            ring: ring.pipe_ccw(),
+                            top: z0 + r * (i + 1) as f64,
+                        }
                     })
                     .collect()
             }
@@ -425,7 +433,12 @@ impl Stair {
             walk += l * f.width;
         }
         run += self.tread * self.winders.len() as f64;
-        let la: f64 = self.landings.iter().chain(&self.winders).map(|l| poly::area(&l.ring)).sum();
+        let la: f64 = self
+            .landings
+            .iter()
+            .chain(&self.winders)
+            .map(|l| poly::area(&l.ring))
+            .sum();
         let lv = la * self.thickness;
         StairQty {
             risers: self.risers,
@@ -884,7 +897,11 @@ mod tests {
 
     #[test]
     fn spiral_winds_treads_round_the_core() {
-        let mut d = def(Shape::Spiral { radius: 1.2, core: 0.3, turn: 4.2 });
+        let mut d = def(Shape::Spiral {
+            radius: 1.2,
+            core: 0.3,
+            turn: 4.2,
+        });
         d.height = 2.8;
         d.max_riser = 0.2;
         d.base_z = 0.0;
@@ -898,12 +915,20 @@ mod tests {
         assert!(!s.meshes().is_empty());
         let q = s.quantities();
         assert!(q.walk_area > 0.0);
-        assert!(COMFORT.0 <= q.comfort && q.comfort <= COMFORT.1, "{}", q.comfort);
+        assert!(
+            COMFORT.0 <= q.comfort && q.comfort <= COMFORT.1,
+            "{}",
+            q.comfort
+        );
     }
 
     #[test]
     fn spiral_needs_a_core_inside_its_radius() {
-        let mut d = def(Shape::Spiral { radius: 1.2, core: 0.0, turn: 4.2 });
+        let mut d = def(Shape::Spiral {
+            radius: 1.2,
+            core: 0.0,
+            turn: 4.2,
+        });
         d.height = 2.8;
         d.max_riser = 0.2;
         assert!(matches!(d.layout(), Err(StairError::Input(_))));

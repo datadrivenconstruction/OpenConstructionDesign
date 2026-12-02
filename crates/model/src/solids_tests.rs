@@ -61,10 +61,16 @@ fn schema_version_includes_solids() {
 #[test]
 fn ifc_class_allow_list_canonical_names_and_refusals() {
     let c = SolidIfc::new("ifcmember", Some("chord")).unwrap();
-    assert_eq!((c.class.as_str(), c.predefined.as_str()), ("IfcMember", "CHORD"));
+    assert_eq!(
+        (c.class.as_str(), c.predefined.as_str()),
+        ("IfcMember", "CHORD")
+    );
     assert_eq!(c.entity(), "IFCMEMBER");
     let c = SolidIfc::new("Plate", None).unwrap();
-    assert_eq!((c.class.as_str(), c.predefined.as_str()), ("IfcPlate", "NOTDEFINED"));
+    assert_eq!(
+        (c.class.as_str(), c.predefined.as_str()),
+        ("IfcPlate", "NOTDEFINED")
+    );
     for (class, types) in SOLID_IFC_CLASSES {
         for t in *types {
             assert_eq!(SolidIfc::new(class, Some(t)).unwrap().predefined, *t);
@@ -72,7 +78,9 @@ fn ifc_class_allow_list_canonical_names_and_refusals() {
     }
     let e = SolidIfc::new("IfcWall", None).unwrap_err().to_string();
     assert!(e.contains("IfcWall") && e.contains("IfcMember"), "{e}");
-    let e = SolidIfc::new("IfcMember", Some("LINTEL")).unwrap_err().to_string();
+    let e = SolidIfc::new("IfcMember", Some("LINTEL"))
+        .unwrap_err()
+        .to_string();
     assert!(e.contains("LINTEL") && e.contains("CHORD"), "{e}");
     assert!(SolidIfc::new("IfcBeam", Some("USERDEFINED")).is_err());
     assert!(SolidIfc::new("", None).is_err());
@@ -104,7 +112,9 @@ fn ifc_class_is_stored_edited_undone_and_refused_on_a_void() {
     });
     assert!(m.add_solid(&w).is_err());
     // no class: NULL columns, the generic proxy
-    let p = m.add_solid(&boxy(l, rect(1.0, 0.0, 2.0, 1.0), 0.0, 1.0, false)).unwrap();
+    let p = m
+        .add_solid(&boxy(l, rect(1.0, 0.0, 2.0, 1.0), 0.0, 1.0, false))
+        .unwrap();
     assert_eq!(m.solid(p).unwrap().ifc, None);
 }
 
@@ -695,10 +705,13 @@ fn plan_extent_counts_solids_so_a_member_only_model_has_a_section() {
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();
     assert_eq!(m.plan_bbox().unwrap(), None);
-    m.add_solid(&boxy(l, rect(1.0, 2.0, 1.2, 2.2), 0.0, 9.0, false)).unwrap();
-    m.add_solid(&boxy(l, rect(8.0, 2.0, 8.2, 2.2), 0.0, 9.0, false)).unwrap();
+    m.add_solid(&boxy(l, rect(1.0, 2.0, 1.2, 2.2), 0.0, 9.0, false))
+        .unwrap();
+    m.add_solid(&boxy(l, rect(8.0, 2.0, 8.2, 2.2), 0.0, 9.0, false))
+        .unwrap();
     // a void alone has no extent of its own
-    m.add_solid(&boxy(l, rect(-50.0, -50.0, -49.0, -49.0), 0.0, 1.0, true)).unwrap();
+    m.add_solid(&boxy(l, rect(-50.0, -50.0, -49.0, -49.0), 0.0, 1.0, true))
+        .unwrap();
     let bb = m.plan_bbox().unwrap().unwrap();
     assert!(close(bb[0], 1.0, 1e-9) && close(bb[2], 8.2, 1e-9), "{bb:?}");
     assert!(close(bb[1], 2.0, 1e-9) && close(bb[3], 2.2, 1e-9), "{bb:?}");
@@ -709,9 +722,17 @@ fn plan_draws_a_body_wholly_above_the_cut_as_overhead_until_the_next_level() {
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();
     let l2 = m.add_level("L2", 4.0).unwrap();
-    let above = m.add_solid(&boxy(l, rect(0.0, 0.0, 2.0, 1.0), 2.0, 3.0, false)).unwrap();
-    let beyond = m.add_solid(&boxy(l, rect(5.0, 0.0, 6.0, 1.0), 4.5, 5.5, false)).unwrap();
-    let plan = PlanViewSpec { level: l, cut_height: 1.2, grids: vec![] };
+    let above = m
+        .add_solid(&boxy(l, rect(0.0, 0.0, 2.0, 1.0), 2.0, 3.0, false))
+        .unwrap();
+    let beyond = m
+        .add_solid(&boxy(l, rect(5.0, 0.0, 6.0, 1.0), 4.5, 5.5, false))
+        .unwrap();
+    let plan = PlanViewSpec {
+        level: l,
+        cut_height: 1.2,
+        grids: vec![],
+    };
     let pv = m.plan_view(&plan).unwrap();
     let overhead = |pv: &crate::views::PlanView, id: i64| {
         pv.count(|p| {
@@ -719,7 +740,11 @@ fn plan_draws_a_body_wholly_above_the_cut_as_overhead_until_the_next_level() {
         })
     };
     assert!(overhead(&pv, above) >= 4, "{}", overhead(&pv, above));
-    assert_eq!(overhead(&pv, beyond), 0, "a body of the next storey is not on this plan");
+    assert_eq!(
+        overhead(&pv, beyond),
+        0,
+        "a body of the next storey is not on this plan"
+    );
     // it stands in the next storey, so that plan cuts it whatever level it was made on
     let up = m.plan_view(&PlanViewSpec { level: l2, ..plan }).unwrap();
     let cut = up.count(

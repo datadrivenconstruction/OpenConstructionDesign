@@ -56,12 +56,22 @@ pub(super) fn category_of(class: &str) -> Category {
         "IFCSTAIR" | "IFCSTAIRFLIGHT" => Category::Stairs,
         "IFCMEMBER" | "IFCBEAM" | "IFCCOLUMN" | "IFCPLATE" => Category::Structural,
         "IFCGEOGRAPHICELEMENT" => Category::Planting,
-        "IFCOUTLET" | "IFCSWITCHINGDEVICE" | "IFCELECTRICAPPLIANCE" | "IFCELECTRICDISTRIBUTIONBOARD"
-        | "IFCCOMMUNICATIONSAPPLIANCE" | "IFCALARM" | "IFCSENSOR" => Category::Electrical,
-        "IFCUNITARYEQUIPMENT" | "IFCBOILER" | "IFCCHILLER" | "IFCPUMP" | "IFCFAN" | "IFCTANK"
-        | "IFCSPACEHEATER" | "IFCTRANSPORTELEMENT" | "IFCAUDIOVISUALAPPLIANCE" => {
-            Category::Equipment
-        }
+        "IFCOUTLET"
+        | "IFCSWITCHINGDEVICE"
+        | "IFCELECTRICAPPLIANCE"
+        | "IFCELECTRICDISTRIBUTIONBOARD"
+        | "IFCCOMMUNICATIONSAPPLIANCE"
+        | "IFCALARM"
+        | "IFCSENSOR" => Category::Electrical,
+        "IFCUNITARYEQUIPMENT"
+        | "IFCBOILER"
+        | "IFCCHILLER"
+        | "IFCPUMP"
+        | "IFCFAN"
+        | "IFCTANK"
+        | "IFCSPACEHEATER"
+        | "IFCTRANSPORTELEMENT"
+        | "IFCAUDIOVISUALAPPLIANCE" => Category::Equipment,
         _ => Category::Generic,
     }
 }
@@ -69,13 +79,39 @@ pub(super) fn category_of(class: &str) -> Category {
 /// IFC class in its schema spelling for the classes `category_of` knows.
 fn class_name(upper: &str) -> Option<&'static str> {
     const NAMES: [&str; 33] = [
-        "IfcDoor", "IfcWindow", "IfcFurniture", "IfcFurnishingElement", "IfcSystemFurnitureElement",
-        "IfcSanitaryTerminal", "IfcWasteTerminal", "IfcFireSuppressionTerminal", "IfcLightFixture",
-        "IfcLamp", "IfcAirTerminal", "IfcPipeFitting", "IfcDuctFitting", "IfcStair", "IfcStairFlight",
-        "IfcMember", "IfcBeam", "IfcColumn", "IfcPlate", "IfcGeographicElement", "IfcOutlet",
-        "IfcSwitchingDevice", "IfcElectricAppliance", "IfcElectricDistributionBoard",
-        "IfcCommunicationsAppliance", "IfcAlarm", "IfcSensor", "IfcUnitaryEquipment", "IfcPump",
-        "IfcFan", "IfcTank", "IfcSpaceHeater", "IfcBuildingElementProxy",
+        "IfcDoor",
+        "IfcWindow",
+        "IfcFurniture",
+        "IfcFurnishingElement",
+        "IfcSystemFurnitureElement",
+        "IfcSanitaryTerminal",
+        "IfcWasteTerminal",
+        "IfcFireSuppressionTerminal",
+        "IfcLightFixture",
+        "IfcLamp",
+        "IfcAirTerminal",
+        "IfcPipeFitting",
+        "IfcDuctFitting",
+        "IfcStair",
+        "IfcStairFlight",
+        "IfcMember",
+        "IfcBeam",
+        "IfcColumn",
+        "IfcPlate",
+        "IfcGeographicElement",
+        "IfcOutlet",
+        "IfcSwitchingDevice",
+        "IfcElectricAppliance",
+        "IfcElectricDistributionBoard",
+        "IfcCommunicationsAppliance",
+        "IfcAlarm",
+        "IfcSensor",
+        "IfcUnitaryEquipment",
+        "IfcPump",
+        "IfcFan",
+        "IfcTank",
+        "IfcSpaceHeater",
+        "IfcBuildingElementProxy",
     ];
     NAMES.into_iter().find(|n| n.eq_ignore_ascii_case(upper))
 }
@@ -121,7 +157,9 @@ fn styles(f: &StepFile) -> HashMap<u32, String> {
             continue;
         }
         let Some(e) = f.get(id) else { continue };
-        let Some(item) = Rd::arg(e, 0).as_ref() else { continue };
+        let Some(item) = Rd::arg(e, 0).as_ref() else {
+            continue;
+        };
         let mut stack: Vec<u32> = Rd::refs(e, 1);
         let mut name = None;
         let mut guard = 0;
@@ -341,11 +379,16 @@ pub fn type_drafts(f: &StepFile) -> Result<Vec<TypeDraft>, String> {
         .collect();
     for (id, ty) in ids {
         let Some(te) = f.get(id) else { continue };
-        let Some(&map) = Rd::refs(te, 6).first() else { continue };
+        let Some(&map) = Rd::refs(te, 6).first() else {
+            continue;
+        };
         if f.type_of(map) != Some("IFCREPRESENTATIONMAP") {
             continue;
         }
-        let occ = ty.strip_suffix("TYPE").or_else(|| ty.strip_suffix("STYLE")).unwrap_or(&ty);
+        let occ = ty
+            .strip_suffix("TYPE")
+            .or_else(|| ty.strip_suffix("STYLE"))
+            .unwrap_or(&ty);
         let parts = match t.parts(&mut rd, map) {
             Ok(p) => p,
             Err(_) => continue,
@@ -424,7 +467,9 @@ fn to_parts(by_mat: ByMat) -> Vec<MeshPart> {
         .into_iter()
         .filter_map(|(material, p, t)| {
             let pos = p.into_iter().map(|q| v3(q[0], q[1], q[2])).collect();
-            MeshBody::new(pos, t).ok().map(|body| MeshPart { material, body })
+            MeshBody::new(pos, t)
+                .ok()
+                .map(|body| MeshPart { material, body })
         })
         .collect()
 }

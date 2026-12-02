@@ -671,7 +671,10 @@ impl Model {
             )?;
             db.execute("DELETE FROM wall_profile WHERE wall=?1", [wall])?;
             if let Some(t) = &text {
-                db.execute("UPDATE wall SET top_roof=NULL, top_core=NULL, top_auto=0 WHERE id=?1", [wall])?;
+                db.execute(
+                    "UPDATE wall SET top_roof=NULL, top_core=NULL, top_auto=0 WHERE id=?1",
+                    [wall],
+                )?;
                 db.execute(
                     "INSERT INTO wall_profile(wall, data) VALUES (?1, ?2)",
                     params![wall, t],
@@ -718,7 +721,10 @@ impl Model {
             if side == WallSide::Top {
                 // the top attaches to one target only: a slab displaces a roof and a level
                 inv = inv.restore(db, "wall_attach_level", "wall", wall)?;
-                db.execute("UPDATE wall SET top_roof=NULL, top_core=NULL, top_auto=0 WHERE id=?1", [wall])?;
+                db.execute(
+                    "UPDATE wall SET top_roof=NULL, top_core=NULL, top_auto=0 WHERE id=?1",
+                    [wall],
+                )?;
                 db.execute("DELETE FROM wall_attach_level WHERE wall=?1", [wall])?;
             }
             // a bottom attachment does not touch the top (roof, manual top profile)

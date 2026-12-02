@@ -57,7 +57,11 @@ pub(super) fn pane(legends: usize, chosen: bool) -> Pane {
 /// has it; legends are told apart by name, ignoring case and outer spaces.
 pub(super) fn name_taken(existing: &[&str], typed: &str, default: &str) -> Option<String> {
     let typed = typed.trim();
-    let name = if typed.is_empty() { default.trim() } else { typed };
+    let name = if typed.is_empty() {
+        default.trim()
+    } else {
+        typed
+    };
     existing
         .iter()
         .any(|e| e.trim().to_lowercase() == name.to_lowercase())
@@ -259,9 +263,13 @@ pub(super) fn show(ctx: &egui::Context, ed: &mut Editor) {
     let c = super::cat();
     let mut open = true;
     let mut acts = vec![];
-    crate::ui_kit::Dialog::new("annot.legend", c.t("annot_text.legend.title"), crate::ui_kit::DialogSize::Tool)
-        .open(&mut open)
-        .show(ctx, |ui| body(ui, &c, ed, &mut st, &mut acts));
+    crate::ui_kit::Dialog::new(
+        "annot.legend",
+        c.t("annot_text.legend.title"),
+        crate::ui_kit::DialogSize::Tool,
+    )
+    .open(&mut open)
+    .show(ctx, |ui| body(ui, &c, ed, &mut st, &mut acts));
     st.open = open;
     let mut created = false;
     for a in acts {
@@ -283,7 +291,9 @@ pub(super) fn show(ctx: &egui::Context, ed: &mut Editor) {
         apply(ed, a);
         // a refused delete keeps its error line and must not offer Undo of an older step
         let done = del.is_some_and(|id| {
-            ed.model.legends().is_ok_and(|ls| !ls.iter().any(|l| l.id == id))
+            ed.model
+                .legends()
+                .is_ok_and(|ls| !ls.iter().any(|l| l.id == id))
         });
         if let Some(name) = gone.filter(|_| done) {
             ed.say(
@@ -338,7 +348,10 @@ fn body(ui: &mut egui::Ui, c: &Catalog, ed: &Editor, st: &mut LegendUi, acts: &m
                 let tip = if sheets.is_empty() {
                     c.t("legend.legend.delete_tip")
                 } else {
-                    c.tf("legend.legend.delete_placed", &[("sheets", &sheets.join(", "))])
+                    c.tf(
+                        "legend.legend.delete_placed",
+                        &[("sheets", &sheets.join(", "))],
+                    )
                 };
                 if icon_del(ui, th, &tip) {
                     acts.push(Act::Delete(id));
@@ -460,9 +473,7 @@ fn rows(
     );
     let remove_tip = c.t("annot_text.legend.remove");
     if st.rows.is_empty() {
-        ui.label(
-            egui::RichText::new(c.t("legend.legend.no_rows")).color(th.sem().text_secondary),
-        );
+        ui.label(egui::RichText::new(c.t("legend.legend.no_rows")).color(th.sem().text_secondary));
     } else {
         egui::Grid::new("f4_leg_rows")
             .spacing([space::SM, space::XS])
@@ -473,7 +484,16 @@ fn rows(
                 ui.end_row();
                 for (i, r) in st.rows.iter_mut().enumerate() {
                     let named = |h: &str| format!("{h} {}", i + 1);
-                    changed |= swatch_cell(ui, th, nf, c, &l, i, &mut r.swatch, (val_id, &named(&h_val)));
+                    changed |= swatch_cell(
+                        ui,
+                        th,
+                        nf,
+                        c,
+                        &l,
+                        i,
+                        &mut r.swatch,
+                        (val_id, &named(&h_val)),
+                    );
                     let out = TextField::new(&mut r.label)
                         .id_salt(("ux51a.leg.lbl", i))
                         .width(VALUE_W)
@@ -493,14 +513,19 @@ fn rows(
     }
     ui.add_space(space::XS);
     ui.horizontal(|ui| {
-        if Button::secondary(&c.t("annot_text.legend.add_row")).show(ui, th).clicked() {
+        if Button::secondary(&c.t("annot_text.legend.add_row"))
+            .show(ui, th)
+            .clicked()
+        {
             st.rows.push(LegendRow {
                 swatch: l.swatch(SwatchKind::Line),
                 label: c.t("annot_text.legend.default_label"),
             });
             changed = true;
         }
-        let from = Button::secondary(&c.t("annot_text.legend.from_view")).show(ui, th).clicked();
+        let from = Button::secondary(&c.t("annot_text.legend.from_view"))
+            .show(ui, th)
+            .clicked();
         if from && from_view_needs_confirm(&st.rows) {
             st.confirm_view = true;
         } else if from {
@@ -509,13 +534,22 @@ fn rows(
     });
     if st.confirm_view {
         ui.horizontal(|ui| {
-            let q = c.tf("legend.legend.replace_q", &[("n", &st.rows.len().to_string())]);
+            let q = c.tf(
+                "legend.legend.replace_q",
+                &[("n", &st.rows.len().to_string())],
+            );
             ui.label(egui::RichText::new(q).color(th.sem().text_secondary));
-            if Button::danger(&c.t("legend.legend.replace")).show(ui, th).clicked() {
+            if Button::danger(&c.t("legend.legend.replace"))
+                .show(ui, th)
+                .clicked()
+            {
                 st.confirm_view = false;
                 changed |= replace_from_view(c, ed, &mut st.rows);
             }
-            if Button::quiet(&c.t("legend.legend.keep")).show(ui, th).clicked() {
+            if Button::quiet(&c.t("legend.legend.keep"))
+                .show(ui, th)
+                .clicked()
+            {
                 st.confirm_view = false;
             }
         });
@@ -568,7 +602,16 @@ fn swatch_cell(
         LegendSwatch::Region(RegionFill::Solid { gray }) => {
             let before = gray_pct(*gray);
             let mut pct = before;
-            let done = num(ui, th, nf, ("f4_leg_gray", i), &mut pct, (0.0, 100.0), "%", label);
+            let done = num(
+                ui,
+                th,
+                nf,
+                ("f4_leg_gray", i),
+                &mut pct,
+                (0.0, 100.0),
+                "%",
+                label,
+            );
             if done && pct != before {
                 *gray = pct_gray(pct);
                 changed = true;
@@ -576,9 +619,27 @@ fn swatch_cell(
             chip(ui, th, *gray);
         }
         LegendSwatch::Region(RegionFill::Hatch { deg, step_mm, .. }) => {
-            let a = num(ui, th, nf, ("f4_leg_deg", i), deg, (-180.0, 180.0), "°", label);
+            let a = num(
+                ui,
+                th,
+                nf,
+                ("f4_leg_deg", i),
+                deg,
+                (-180.0, 180.0),
+                "°",
+                label,
+            );
             let unit = c.t("annot_text.unit.mm");
-            let b = num(ui, th, nf, ("f4_leg_step", i), step_mm, (0.2, 50.0), &unit, label);
+            let b = num(
+                ui,
+                th,
+                nf,
+                ("f4_leg_step", i),
+                step_mm,
+                (0.2, 50.0),
+                &unit,
+                label,
+            );
             changed |= a || b;
         }
         _ => {}
@@ -636,12 +697,32 @@ fn placement(
         }
         let (xl, yl) = (c.t("annot_text.legend.x"), c.t("annot_text.legend.y"));
         let xid = caption(ui, th, &xl);
-        num(ui, th, nf, "ux51a.leg.x", &mut st.x, (0.0, 2000.0), &unit, (xid, &xl));
+        num(
+            ui,
+            th,
+            nf,
+            "ux51a.leg.x",
+            &mut st.x,
+            (0.0, 2000.0),
+            &unit,
+            (xid, &xl),
+        );
         let yid = caption(ui, th, &yl);
-        num(ui, th, nf, "ux51a.leg.y", &mut st.y, (0.0, 2000.0), &unit, (yid, &yl));
+        num(
+            ui,
+            th,
+            nf,
+            "ux51a.leg.y",
+            &mut st.y,
+            (0.0, 2000.0),
+            &unit,
+            (yid, &yl),
+        );
         if let (Some(sheet), true) = (
             st.sheet,
-            Button::primary(&c.t("annot_text.legend.place")).show(ui, th).clicked(),
+            Button::primary(&c.t("annot_text.legend.place"))
+                .show(ui, th)
+                .clicked(),
         ) {
             acts.push(Act::Place(sheet, id, (st.x, st.y)));
         }
@@ -670,8 +751,26 @@ fn placement(
                         .inner
                         .id;
                     let (mut x, mut y) = p.pos;
-                    let a = num(ui, th, nf, ("ux51a.pl.x", p.id), &mut x, (0.0, 2000.0), &unit, (lid, &lbl));
-                    let b = num(ui, th, nf, ("ux51a.pl.y", p.id), &mut y, (0.0, 2000.0), &unit, (lid, &lbl));
+                    let a = num(
+                        ui,
+                        th,
+                        nf,
+                        ("ux51a.pl.x", p.id),
+                        &mut x,
+                        (0.0, 2000.0),
+                        &unit,
+                        (lid, &lbl),
+                    );
+                    let b = num(
+                        ui,
+                        th,
+                        nf,
+                        ("ux51a.pl.y", p.id),
+                        &mut y,
+                        (0.0, 2000.0),
+                        &unit,
+                        (lid, &lbl),
+                    );
                     if a || b {
                         acts.push(Act::Move(p.id, (x, y)));
                     }
@@ -867,7 +966,10 @@ mod tests {
         assert_eq!(name_taken(&have, "  WALLS", "Legend"), Some("WALLS".into()));
         assert_eq!(name_taken(&have, "Floors", "Legend"), None);
         // an empty field creates the default name: taken when that exists
-        assert_eq!(name_taken(&["Legend"], "  ", "Legend"), Some("Legend".into()));
+        assert_eq!(
+            name_taken(&["Legend"], "  ", "Legend"),
+            Some("Legend".into())
+        );
         assert_eq!(name_taken(&have, "", "Legend"), None);
         assert_eq!(name_taken(&[], "A", "Legend"), None);
     }
@@ -893,7 +995,10 @@ mod tests {
                 buttons.iter().any(|(l, off)| *l == create && !*off),
                 "{lang:?}: {buttons:?}"
             );
-            assert!(!has(&texts, &c.tf("legend.legend.taken", &[("name", "Walls")])));
+            assert!(!has(
+                &texts,
+                &c.tf("legend.legend.taken", &[("name", "Walls")])
+            ));
         }
     }
 
@@ -902,7 +1007,9 @@ mod tests {
         let c = Catalog::new(Lang::En);
         let mut ed = Editor::new_in_memory().unwrap();
         let (_, buttons) = frame(Lang::En, &mut ed, "");
-        assert!(buttons.iter().any(|(l, off)| *l == c.t("annot_text.legend.create") && !*off));
+        assert!(buttons
+            .iter()
+            .any(|(l, off)| *l == c.t("annot_text.legend.create") && !*off));
     }
 
     #[test]

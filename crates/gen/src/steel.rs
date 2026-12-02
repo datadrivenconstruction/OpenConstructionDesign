@@ -20,15 +20,41 @@ use ddc_geom::steel::tower_size;
 use ddc_geom::v3;
 use serde_json::{json, Value as J};
 
-const KINDS: [&str; 11] = ["lattice_tower_300", "portal_frame", "braced_frame", "truss", "tower_platform", "truss_hall", "arch_bridge", "cantilever_ring", "tree", "stadium_ring", "guyed_mast"];
+const KINDS: [&str; 11] = [
+    "lattice_tower_300",
+    "portal_frame",
+    "braced_frame",
+    "truss",
+    "tower_platform",
+    "truss_hall",
+    "arch_bridge",
+    "cantilever_ring",
+    "tree",
+    "stadium_ring",
+    "guyed_mast",
+];
 const APPROACHES: [&str; 4] = ["auto", "ramps", "stairs", "none"];
 const SERVICES: [&str; 2] = ["lattice", "power_line"];
 const PATTERNS: [&str; 4] = ["x", "warren", "pratt", "k"];
 const OUTFITS: [&str; 2] = ["frame", "hangar"];
 const JOINTS: [&str; 3] = ["auto", "all", "none"];
 
-const fn p(name: &'static str, kind: ParamKind, min: f64, max: f64, default: f64, help: &'static str) -> ParamDef {
-    ParamDef { name, kind, min, max, default, help }
+const fn p(
+    name: &'static str,
+    kind: ParamKind,
+    min: f64,
+    max: f64,
+    default: f64,
+    help: &'static str,
+) -> ParamDef {
+    ParamDef {
+        name,
+        kind,
+        min,
+        max,
+        default,
+        help,
+    }
 }
 
 static PARAMS: [ParamDef; 38] = [
@@ -72,7 +98,11 @@ static PARAMS: [ParamDef; 38] = [
     p("anchor", ParamKind::Ratio, 0.2, 1.5, 0.625, "Guy anchor distance from the mast axis, as a share of its height"),
 ];
 
-static VARIANTS: [&str; 3] = ["as requested", "coarser lattice, fewer members", "finer lattice, more members"];
+static VARIANTS: [&str; 3] = [
+    "as requested",
+    "coarser lattice, fewer members",
+    "finer lattice, more members",
+];
 
 pub(crate) struct SteelFrameGen;
 
@@ -135,7 +165,10 @@ pub fn check_rules(rs: &RuleSet) -> CheckRules {
 
 fn why_of(rs: &RuleSet, d: &hier::Decision) -> Why {
     let value = rules::def(d.rule).map_or(json!(d.value), |r| r.value_json(d.value));
-    let source = rs.source(d.rule).map_or("builtin", |l| l.name()).to_string();
+    let source = rs
+        .source(d.rule)
+        .map_or("builtin", |l| l.name())
+        .to_string();
     Why::new("steel".into(), d.rule, value, source, d.key, d.args.clone())
 }
 
@@ -152,7 +185,10 @@ fn detail_report(tp: &TowerParams, rs: &RuleSet, levels: usize) -> Result<Detail
     let inf = GenError::Infeasible;
     let (mut h, mut c, mut up) = (None, None, 0);
     while up <= 2 {
-        let hr = HierRules { upsize: up, ..hier_rules(rs, levels) };
+        let hr = HierRules {
+            upsize: up,
+            ..hier_rules(rs, levels)
+        };
         let t = hier::tower(tp, &hr).map_err(inf)?;
         let r = hier_check::check(&t, &check_rules(rs)).map_err(inf)?;
         let done = r.over == 0;
@@ -165,16 +201,41 @@ fn detail_report(tp: &TowerParams, rs: &RuleSet, levels: usize) -> Result<Detail
     let (h, c) = (h.unwrap(), c.unwrap());
     let bad = h.validate();
     if !bad.is_empty() {
-        return Err(GenError::Infeasible(format!("{} fastener findings: {}", bad.len(), bad[0])));
+        return Err(GenError::Infeasible(format!(
+            "{} fastener findings: {}",
+            bad.len(),
+            bad[0]
+        )));
     }
     let t = h.totals();
     let mut why: Vec<Why> = h.decisions.iter().map(|d| why_of(rs, d)).collect();
-    let args = vec![("ratio", format!("{:.2}", c.max)), ("over", c.over.to_string()), ("sway", format!("{:.2}", c.sway))];
+    let args = vec![
+        ("ratio", format!("{:.2}", c.max)),
+        ("over", c.over.to_string()),
+        ("sway", format!("{:.2}", c.sway)),
+    ];
     if levels >= 2 {
-        let args = vec![("steps", up.min(2).to_string()), ("over", c.over.to_string())];
-        why.push(Why::new("steel".into(), "steel.check.f_allow", json!(rs.get("steel.check.f_allow")), "builtin".into(), "steel_sized", args));
+        let args = vec![
+            ("steps", up.min(2).to_string()),
+            ("over", c.over.to_string()),
+        ];
+        why.push(Why::new(
+            "steel".into(),
+            "steel.check.f_allow",
+            json!(rs.get("steel.check.f_allow")),
+            "builtin".into(),
+            "steel_sized",
+            args,
+        ));
     }
-    why.push(Why::new("steel".into(), "steel.check.f_allow", json!(rs.get("steel.check.f_allow")), "builtin".into(), "steel_check", args));
+    why.push(Why::new(
+        "steel".into(),
+        "steel.check.f_allow",
+        json!(rs.get("steel.check.f_allow")),
+        "builtin".into(),
+        "steel_check",
+        args,
+    ));
     let metrics = vec![
         ("lattice_levels", t.max_level() as f64),
         ("pieces", t.pieces as f64),
@@ -182,8 +243,14 @@ fn detail_report(tp: &TowerParams, rs: &RuleSet, levels: usize) -> Result<Detail
         ("pieces_level_2", t.by_level[2] as f64),
         ("pieces_level_3", t.by_level[3] as f64),
         ("plates", t.plates as f64),
-        ("gussets", t.plates_by_kind[PlateKind::Gusset as usize] as f64),
-        ("splices", t.plates_by_kind[PlateKind::Splice as usize] as f64),
+        (
+            "gussets",
+            t.plates_by_kind[PlateKind::Gusset as usize] as f64,
+        ),
+        (
+            "splices",
+            t.plates_by_kind[PlateKind::Splice as usize] as f64,
+        ),
         ("detail_rivets", t.rivets as f64),
         ("latticed_members", h.roots.len() as f64),
         ("prototypes", h.protos.len() as f64),
@@ -216,7 +283,15 @@ fn tower_of(a: &Args<'_>, rs: &RuleSet) -> Result<TowerParams, GenError> {
     };
     let bare = a.choice("service") == "power_line";
     // a bare lattice has no platforms: its legs merge at the built-in share, whatever platform_* says
-    let platforms = if bare { d.platforms.map(|z| z * s) } else { [kz("platform_1", 0), kz("platform_2", 1), kz("platform_3", 2)] };
+    let platforms = if bare {
+        d.platforms.map(|z| z * s)
+    } else {
+        [
+            kz("platform_1", 0),
+            kz("platform_2", 1),
+            kz("platform_3", 2),
+        ]
+    };
     let truss_depth = d.truss_depth.map(|t| t * s.min(1.0));
     let mut t = TowerParams {
         height: h,
@@ -232,7 +307,10 @@ fn tower_of(a: &Args<'_>, rs: &RuleSet) -> Result<TowerParams, GenError> {
         loads: Some(loads(rs)),
         lifts: rs.get("steel.out.lifts") as usize,
         lift_offset: rs.get("steel.out.lift_offset"),
-        lift_box: (rs.get("steel.out.lift_box_w"), rs.get("steel.out.lift_box_d")),
+        lift_box: (
+            rs.get("steel.out.lift_box_w"),
+            rs.get("steel.out.lift_box_d"),
+        ),
         ..d
     };
     // the arches stay under the first platform truss
@@ -286,7 +364,8 @@ const STEEL_RHO: f64 = 7850.0;
 pub fn deck_vibration(rs: &RuleSet, span: f64, width: f64) -> Vec<(&'static str, f64)> {
     let hw = GIRDER_H - 2.0 * GIRDER_TF;
     let arm = (GIRDER_H - GIRDER_TF) / 2.0;
-    let i_one = GIRDER_TW * hw.powi(3) / 12.0 + 2.0 * (GIRDER_B * GIRDER_TF.powi(3) / 12.0 + GIRDER_B * GIRDER_TF * arm * arm);
+    let i_one = GIRDER_TW * hw.powi(3) / 12.0
+        + 2.0 * (GIRDER_B * GIRDER_TF.powi(3) / 12.0 + GIRDER_B * GIRDER_TF * arm * arm);
     let area = 2.0 * GIRDER_B * GIRDER_TF + hw * GIRDER_TW;
     let ei = 2.0 * STEEL_E * i_one;
     let mass = 2.0 * area * STEEL_RHO + rs.get("steel.bridge.deck_mass") * width;
@@ -297,7 +376,14 @@ pub fn deck_vibration(rs: &RuleSet, span: f64, width: f64) -> Vec<(&'static str,
         ("deck_freq_hz", (f * 100.0).round() / 100.0),
         ("deck_sag_mm", (sag * 1e4).round() / 10.0),
         ("deck_span_over_sag", (span / sag.max(1e-9)).round()),
-        ("deck_comfort_ok", if f >= rs.get("steel.bridge.f_min") { 1.0 } else { 0.0 }),
+        (
+            "deck_comfort_ok",
+            if f >= rs.get("steel.bridge.f_min") {
+                1.0
+            } else {
+                0.0
+            },
+        ),
     ]
 }
 
@@ -305,10 +391,24 @@ pub fn deck_vibration(rs: &RuleSet, span: f64, width: f64) -> Vec<(&'static str,
 /// from `steel.line.arm_drop` under the top at `steel.line.arm_pitch`, each reaching
 /// `steel.line.arm_length` past the tower on both sides, and `steel.line.strings` strings of
 /// `steel.line.string_length` hung from each tip, `steel.line.string_pitch` apart.
-pub fn power_line(f: &mut Frame, tp: &TowerParams, rs: &RuleSet) -> Result<Vec<(&'static str, f64)>, String> {
-    let (arms, reach) = (rs.get("steel.line.arms") as usize, rs.get("steel.line.arm_length"));
-    let (drop, pitch) = (rs.get("steel.line.arm_drop"), rs.get("steel.line.arm_pitch"));
-    let (per, len, gap) = (rs.get("steel.line.strings") as usize, rs.get("steel.line.string_length"), rs.get("steel.line.string_pitch"));
+pub fn power_line(
+    f: &mut Frame,
+    tp: &TowerParams,
+    rs: &RuleSet,
+) -> Result<Vec<(&'static str, f64)>, String> {
+    let (arms, reach) = (
+        rs.get("steel.line.arms") as usize,
+        rs.get("steel.line.arm_length"),
+    );
+    let (drop, pitch) = (
+        rs.get("steel.line.arm_drop"),
+        rs.get("steel.line.arm_pitch"),
+    );
+    let (per, len, gap) = (
+        rs.get("steel.line.strings") as usize,
+        rs.get("steel.line.string_length"),
+        rs.get("steel.line.string_pitch"),
+    );
     let lowest = tp.height - drop - pitch * (arms as f64 - 1.0);
     let before = f.insulators.len();
     if lowest <= len + rs.get("steel.line.clearance") {
@@ -327,16 +427,30 @@ pub fn power_line(f: &mut Frame, tp: &TowerParams, rs: &RuleSet) -> Result<Vec<(
             .unwrap_or(want);
         let (w, half) = (tp.w(z), tp.w(z) + reach);
         for (sx, sy) in [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)] {
-            f.add(v3(sx * w, sy * w, z), v3(sx * half, 0.0, z), "IPE 300", MemRole::Beam, v3(0.0, 0.0, 1.0));
+            f.add(
+                v3(sx * w, sy * w, z),
+                v3(sx * half, 0.0, z),
+                "IPE 300",
+                MemRole::Beam,
+                v3(0.0, 0.0, 1.0),
+            );
         }
         for side in [-1.0, 1.0] {
             for j in 0..per {
                 let y = (j as f64 - (per as f64 - 1.0) / 2.0) * gap;
-                f.insulators.push(lattice::InsulatorString { at: (side * half, y), z, length: len });
+                f.insulators.push(lattice::InsulatorString {
+                    at: (side * half, y),
+                    z,
+                    length: len,
+                });
             }
         }
     }
-    Ok(vec![("cross_arms", arms as f64), ("insulator_strings", (f.insulators.len() - before) as f64), ("string_length_m", len)])
+    Ok(vec![
+        ("cross_arms", arms as f64),
+        ("insulator_strings", (f.insulators.len() - before) as f64),
+        ("string_length_m", len),
+    ])
 }
 
 /// Builds the frame and its metrics for the given arguments and variant.
@@ -345,7 +459,10 @@ pub fn build_frame(params: &J, seed: u64) -> Result<(Frame, Vec<(&'static str, f
 }
 
 /// The frame, its metrics and, for a detailed tower, every decision with its rule.
-pub fn build_steel(params: &J, seed: u64) -> Result<(Frame, Vec<(&'static str, f64)>, Vec<Why>), GenError> {
+pub fn build_steel(
+    params: &J,
+    seed: u64,
+) -> Result<(Frame, Vec<(&'static str, f64)>, Vec<Why>), GenError> {
     build_all(params, seed).map(|(f, m, w, _)| (f, m, w))
 }
 
@@ -356,11 +473,20 @@ pub fn joints(params: &J) -> Result<bool, GenError> {
     Ok(match a.choice("joints") {
         "all" => true,
         "none" => false,
-        _ => a.choice("kind") == "lattice_tower_300" && a.choice("service") == "lattice" && a.count("detail") >= 2,
+        _ => {
+            a.choice("kind") == "lattice_tower_300"
+                && a.choice("service") == "lattice"
+                && a.count("detail") >= 2
+        }
     })
 }
 
-type Built = (Frame, Vec<(&'static str, f64)>, Vec<Why>, Option<Box<HallOutfit>>);
+type Built = (
+    Frame,
+    Vec<(&'static str, f64)>,
+    Vec<Why>,
+    Option<Box<HallOutfit>>,
+);
 
 fn build_all(params: &J, seed: u64) -> Result<Built, GenError> {
     let a = Args::new(&PARAMS, params)?;
@@ -372,37 +498,65 @@ fn build_all(params: &J, seed: u64) -> Result<Built, GenError> {
     // A value in range but past the kind's rule is a stated refusal naming the rule, not a bad
     // parameter: the brief's rules may move the limit
     let (max_span, max_bays, what) = if a.choice("kind") == "cantilever_ring" {
-        (rs.get("steel.ring.max_span"), rs.get("steel.ring.max_bays"), "steel.ring")
+        (
+            rs.get("steel.ring.max_span"),
+            rs.get("steel.ring.max_bays"),
+            "steel.ring",
+        )
     } else {
-        (rs.get("steel.long.max_span"), rs.get("steel.long.max_bays"), "steel.long")
+        (
+            rs.get("steel.long.max_span"),
+            rs.get("steel.long.max_bays"),
+            "steel.long",
+        )
     };
-    for (name, v, max) in [("span", a.num("span"), max_span), ("width", a.num("width"), max_span), ("bays", a.num("bays"), max_bays)] {
+    for (name, v, max) in [
+        ("span", a.num("span"), max_span),
+        ("width", a.num("width"), max_span),
+        ("bays", a.num("bays"), max_bays),
+    ] {
         if v > max + 1e-9 && a.raw(name).is_number() {
-            return Err(inf(format!("{name} {v} is over the {max} the rule {what}.max_{} allows for this kind", if name == "bays" { "bays" } else { "span" })));
+            return Err(inf(format!(
+                "{name} {v} is over the {max} the rule {what}.max_{} allows for this kind",
+                if name == "bays" { "bays" } else { "span" }
+            )));
         }
     }
-    if let Some(id) = a.raw("rules").as_object().and_then(|o| o.keys().find(|id| !id.starts_with("steel."))) {
+    if let Some(id) = a
+        .raw("rules")
+        .as_object()
+        .and_then(|o| o.keys().find(|id| !id.starts_with("steel.")))
+    {
         return Err(params_bad("rules", format!("{id} is not a steel rule")));
     }
     let mut extra = (vec![], vec![]);
     let mut sway = None;
     let tower_params = || -> Result<TowerParams, GenError> {
         let d = tower_of(&a, &rs)?;
-        Ok(TowerParams { panel_leg: a.num("panel") * k, panel_shaft: a.num("panel") * k * d.panel_shaft / d.panel_leg, floor_grid: d.floor_grid * k, pattern: pat, ..d })
+        Ok(TowerParams {
+            panel_leg: a.num("panel") * k,
+            panel_shaft: a.num("panel") * k * d.panel_shaft / d.panel_leg,
+            floor_grid: d.floor_grid * k,
+            pattern: pat,
+            ..d
+        })
     };
-    let hangar = (a.choice("kind") == "truss_hall" && a.choice("outfit") == "hangar").then(|| Hangar {
-        rs: &rs,
-        span: a.num("span"),
-        len: a.count("bays") as f64 * a.num("spacing"),
-        eaves: a.num("height"),
-        bays: a.count("bays"),
-        spacing: a.num("spacing"),
-    });
+    let hangar =
+        (a.choice("kind") == "truss_hall" && a.choice("outfit") == "hangar").then(|| Hangar {
+            rs: &rs,
+            span: a.num("span"),
+            len: a.count("bays") as f64 * a.num("spacing"),
+            eaves: a.num("height"),
+            bays: a.count("bays"),
+            spacing: a.num("spacing"),
+        });
     if let Some(h) = &hangar {
         h.check()?;
     }
     let mut f = match a.choice("kind") {
-        "tower_platform" => tower::tower_platform(&tower_params()?, a.num("at"), 1.5).map_err(inf)?,
+        "tower_platform" => {
+            tower::tower_platform(&tower_params()?, a.num("at"), 1.5).map_err(inf)?
+        }
         "lattice_tower_300" => {
             let tp = tower_params()?;
             sway = Some(tower_size::sway(&tp, &loads(&rs)));
@@ -434,13 +588,45 @@ fn build_all(params: &J, seed: u64) -> Result<Built, GenError> {
             }
             f
         }
-        "guyed_mast" => tower::guyed_mast(a.num("mast_height"), a.num("side"), a.num("panel") * k, a.count("guys"), a.num("anchor"), pat).map_err(inf)?,
-        "portal_frame" => tower::portal_frame(a.num("span"), a.num("height"), a.num("pitch_deg"), a.count("bays"), a.num("spacing"), 1.5 * k).map_err(inf)?,
+        "guyed_mast" => tower::guyed_mast(
+            a.num("mast_height"),
+            a.num("side"),
+            a.num("panel") * k,
+            a.count("guys"),
+            a.num("anchor"),
+            pat,
+        )
+        .map_err(inf)?,
+        "portal_frame" => tower::portal_frame(
+            a.num("span"),
+            a.num("height"),
+            a.num("pitch_deg"),
+            a.count("bays"),
+            a.num("spacing"),
+            1.5 * k,
+        )
+        .map_err(inf)?,
         "truss_hall" => {
             let split = |b: usize| hangar.as_ref().map_or(vec![], |h| h.splits(b));
-            longspan::truss_hall_split(a.num("span"), a.num("height"), a.count("bays"), a.num("spacing"), a.num("panel") * k * 2.0, pat, &split).map_err(inf)?
+            longspan::truss_hall_split(
+                a.num("span"),
+                a.num("height"),
+                a.count("bays"),
+                a.num("spacing"),
+                a.num("panel") * k * 2.0,
+                pat,
+                &split,
+            )
+            .map_err(inf)?
         }
-        "arch_bridge" => longspan::arch_bridge(a.num("span"), a.num("rise"), a.num("deck_z"), a.num("width"), a.num("panel") * k * 3.0).map_err(inf)?,
+        "arch_bridge" => longspan::arch_bridge(
+            a.num("span"),
+            a.num("rise"),
+            a.num("deck_z"),
+            a.num("width"),
+            a.num("panel") * k * 3.0,
+        )
+        .map_err(inf)?,
         "cantilever_ring" => {
             let r = RingRoof {
                 a: a.num("span") / 2.0,
@@ -469,7 +655,15 @@ fn build_all(params: &J, seed: u64) -> Result<Built, GenError> {
             per_mast: (2.0 / k).round().max(1.0) as usize,
         })
         .map_err(inf)?,
-        "braced_frame" => tower::braced_frame(a.count("bays").min(12), 2, a.num("span").min(12.0), a.num("spacing"), a.count("storeys"), a.num("height").clamp(2.5, 6.0)).map_err(inf)?,
+        "braced_frame" => tower::braced_frame(
+            a.count("bays").min(12),
+            2,
+            a.num("span").min(12.0),
+            a.num("spacing"),
+            a.count("storeys"),
+            a.num("height").clamp(2.5, 6.0),
+        )
+        .map_err(inf)?,
         _ => {
             let (span, depth) = (a.num("span"), a.num("height"));
             let n = ((a.count("panels") as f64 / k).round() as usize).max(2);
@@ -480,9 +674,23 @@ fn build_all(params: &J, seed: u64) -> Result<Built, GenError> {
                     v3(x, 0.0, depth + rise * (1.0 - (2.0 * x / span - 1.0).abs()))
                 })
                 .collect();
-            let bot: Vec<_> = (0..=n).map(|i| v3(span * i as f64 / n as f64, 0.0, 0.0)).collect();
+            let bot: Vec<_> = (0..=n)
+                .map(|i| v3(span * i as f64 / n as f64, 0.0, 0.0))
+                .collect();
             let mut f = Frame::new();
-            let s = if span > 30.0 { Secs { chord: "HEA 200", diag: "L 100x100x10", strut: "L 80x80x8" } } else { Secs { chord: "L 120x120x12", diag: "L 70x70x7", strut: "L 60x60x6" } };
+            let s = if span > 30.0 {
+                Secs {
+                    chord: "HEA 200",
+                    diag: "L 100x100x10",
+                    strut: "L 80x80x8",
+                }
+            } else {
+                Secs {
+                    chord: "L 120x120x12",
+                    diag: "L 70x70x7",
+                    strut: "L 60x60x6",
+                }
+            };
             f.truss(&top, &bot, pat, s, MemRole::Chord);
             f
         }
@@ -492,7 +700,10 @@ fn build_all(params: &J, seed: u64) -> Result<Built, GenError> {
     f.fit_decks();
     let (cut, dropped) = f.deck_openings;
     if cut + dropped > 0 {
-        extra.0.extend([("deck_openings_cut_back", cut as f64), ("deck_openings_dropped", dropped as f64)]);
+        extra.0.extend([
+            ("deck_openings_cut_back", cut as f64),
+            ("deck_openings_dropped", dropped as f64),
+        ]);
     }
     let errs = f.validate();
     if !errs.is_empty() {
@@ -531,16 +742,29 @@ fn build_all(params: &J, seed: u64) -> Result<Built, GenError> {
             g.guard_runs += r.guard_runs;
             g.guard_posts += r.guard_posts;
             g.guard_length += r.guard_length;
-            metrics.extend([("ramps", r.ramps as f64), ("ramp_length_m", r.ramp_length.round()), ("ramp_landings", r.ramp_landings as f64)]);
+            metrics.extend([
+                ("ramps", r.ramps as f64),
+                ("ramp_length_m", r.ramp_length.round()),
+                ("ramp_landings", r.ramp_landings as f64),
+            ]);
         }
         if mode == "stairs" {
             let r = steel_bridge::stairs(&mut f, &rs, span, width, deck_z).map_err(inf)?;
             g.guard_runs += r.guard_runs;
             g.guard_posts += r.guard_posts;
             g.guard_length += r.guard_length;
-            metrics.extend([("stairs", r.stairs as f64), ("stair_risers", r.stair_risers as f64), ("stair_landings", r.stair_landings as f64), ("stair_length_m", r.stair_length.round())]);
+            metrics.extend([
+                ("stairs", r.stairs as f64),
+                ("stair_risers", r.stair_risers as f64),
+                ("stair_landings", r.stair_landings as f64),
+                ("stair_length_m", r.stair_length.round()),
+            ]);
         }
-        metrics.extend([("guard_runs", g.guard_runs as f64), ("guard_posts", g.guard_posts as f64), ("guard_length_m", g.guard_length.round())]);
+        metrics.extend([
+            ("guard_runs", g.guard_runs as f64),
+            ("guard_posts", g.guard_posts as f64),
+            ("guard_length_m", g.guard_length.round()),
+        ]);
     }
     let hall = hall.map(|(o, m)| {
         metrics.extend(m);
@@ -565,6 +789,12 @@ impl Generator for SteelFrameGen {
     }
     fn build(&self, params: &J, seed: u64) -> Result<GenOut, GenError> {
         let (frame, metrics, why, hall) = build_all(params, seed)?;
-        Ok(GenOut::Steel { frame: Box::new(frame), metrics, why, hall, joints: joints(params)? })
+        Ok(GenOut::Steel {
+            frame: Box::new(frame),
+            metrics,
+            why,
+            hall,
+            joints: joints(params)?,
+        })
     }
 }

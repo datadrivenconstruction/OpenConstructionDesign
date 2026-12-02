@@ -19,7 +19,10 @@ pub fn open_files(a: &mut EditorApp, files: Vec<PathBuf>) -> bool {
     }
     if let Some(bad) = files.iter().find(|p| !is_pdf(p)) {
         let name = crate::ui_kit::file_name_of(&bad.to_string_lossy());
-        a.ed.say(Severity::Refusal, a.sh.cat.tf("pdfu.not_pdf", &[("name", &name)]));
+        a.ed.say(
+            Severity::Refusal,
+            a.sh.cat.tf("pdfu.not_pdf", &[("name", &name)]),
+        );
         return false;
     }
     a.open_drawing_files(files);
@@ -28,7 +31,9 @@ pub fn open_files(a: &mut EditorApp, files: Vec<PathBuf>) -> bool {
 
 /// The native picker, `.pdf` only; None when cancelled or blocked (screenshots, tests).
 fn pick(d: crate::file_pick::Dlg, cat: &ddc_ui::Catalog) -> Option<Vec<PathBuf>> {
-    d.set_title(cat.t("pdfu.pick_title")).add_filter(cat.t("pdfu.filter"), &["pdf"]).pick_files()
+    d.set_title(cat.t("pdfu.pick_title"))
+        .add_filter(cat.t("pdfu.filter"), &["pdf"])
+        .pick_files()
 }
 
 fn run(a: &mut EditorApp) {
@@ -60,7 +65,10 @@ mod tests {
         let sheet = Sheet {
             width_mm: 420.0,
             height_mm: 297.0,
-            layers: vec![SheetLayer { name: "A-WALL".into(), visible: true }],
+            layers: vec![SheetLayer {
+                name: "A-WALL".into(),
+                visible: true,
+            }],
             items: vec![Item::Polyline {
                 pts: vec![[50.0, 50.0], [150.0, 50.0]],
                 closed: false,
@@ -106,7 +114,12 @@ mod tests {
         let read = crate::drawing::read_underlay_with(&file, None, ratio, 0, &|| false);
         assert!(read.is_ok(), "{:?}", read.as_ref().err());
         let files = std::mem::take(&mut a.drawing_form.files);
-        a.place_read(files.into_iter().map(|(f, l)| (f, l, read.clone())).collect());
+        a.place_read(
+            files
+                .into_iter()
+                .map(|(f, l)| (f, l, read.clone()))
+                .collect(),
+        );
         assert_eq!(a.plan.drawings.list.len(), 1);
         let d = &a.plan.drawings.list[0];
         assert_eq!(d.level, level);

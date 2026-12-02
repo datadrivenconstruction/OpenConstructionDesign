@@ -82,16 +82,66 @@ impl SnapSkip {
 }
 
 pub const SCOPE_TABLE: [(ScopeKind, HotSet, OverlaySet, SnapSkip); 10] = [
-    (ScopeKind::Idle, HotSet::ALL, ov(&[V::GRIPS, V::SELECTION, V::HOVER]), SnapSkip::None),
-    (ScopeKind::Drafting, HotSet::NONE, ov(&[V::PREVIEW, V::SNAP, V::TEMP_DIMS, V::HINT]), SnapSkip::None),
-    (ScopeKind::Placing, HotSet::HOSTS, ov(&[V::PREVIEW, V::SNAP, V::HOVER, V::HINT]), SnapSkip::None),
-    (ScopeKind::Moving, HotSet::NONE, ov(&[V::PREVIEW, V::SNAP, V::TEMP_DIMS, V::SELECTION, V::HINT]), SnapSkip::Selection),
-    (ScopeKind::GripDrag, HotSet::NONE, ov(&[V::GRIPS, V::PREVIEW, V::SNAP, V::TEMP_DIMS, V::HINT]), SnapSkip::Target),
-    (ScopeKind::Reshaping, HotSet::NONE, ov(&[V::GRIPS, V::PREVIEW, V::SNAP, V::HINT]), SnapSkip::Target),
-    (ScopeKind::BoxSelect, HotSet::ALL, ov(&[V::BOX, V::SELECTION]), SnapSkip::None),
-    (ScopeKind::Painting, HotSet::FACES, ov(&[V::HOVER, V::HINT]), SnapSkip::None),
-    (ScopeKind::Measuring, HotSet::ALL, ov(&[V::SNAP, V::MEASURE, V::TEMP_DIMS, V::HINT]), SnapSkip::None),
-    (ScopeKind::Pointing, HotSet::ALL, ov(&[V::HOVER, V::SNAP, V::HINT]), SnapSkip::None),
+    (
+        ScopeKind::Idle,
+        HotSet::ALL,
+        ov(&[V::GRIPS, V::SELECTION, V::HOVER]),
+        SnapSkip::None,
+    ),
+    (
+        ScopeKind::Drafting,
+        HotSet::NONE,
+        ov(&[V::PREVIEW, V::SNAP, V::TEMP_DIMS, V::HINT]),
+        SnapSkip::None,
+    ),
+    (
+        ScopeKind::Placing,
+        HotSet::HOSTS,
+        ov(&[V::PREVIEW, V::SNAP, V::HOVER, V::HINT]),
+        SnapSkip::None,
+    ),
+    (
+        ScopeKind::Moving,
+        HotSet::NONE,
+        ov(&[V::PREVIEW, V::SNAP, V::TEMP_DIMS, V::SELECTION, V::HINT]),
+        SnapSkip::Selection,
+    ),
+    (
+        ScopeKind::GripDrag,
+        HotSet::NONE,
+        ov(&[V::GRIPS, V::PREVIEW, V::SNAP, V::TEMP_DIMS, V::HINT]),
+        SnapSkip::Target,
+    ),
+    (
+        ScopeKind::Reshaping,
+        HotSet::NONE,
+        ov(&[V::GRIPS, V::PREVIEW, V::SNAP, V::HINT]),
+        SnapSkip::Target,
+    ),
+    (
+        ScopeKind::BoxSelect,
+        HotSet::ALL,
+        ov(&[V::BOX, V::SELECTION]),
+        SnapSkip::None,
+    ),
+    (
+        ScopeKind::Painting,
+        HotSet::FACES,
+        ov(&[V::HOVER, V::HINT]),
+        SnapSkip::None,
+    ),
+    (
+        ScopeKind::Measuring,
+        HotSet::ALL,
+        ov(&[V::SNAP, V::MEASURE, V::TEMP_DIMS, V::HINT]),
+        SnapSkip::None,
+    ),
+    (
+        ScopeKind::Pointing,
+        HotSet::ALL,
+        ov(&[V::HOVER, V::SNAP, V::HINT]),
+        SnapSkip::None,
+    ),
 ];
 
 const _: () = {

@@ -30,8 +30,8 @@ pub const TOUCH: f64 = 1e-6;
 pub const PLATE_RATIO_MAX: f64 = 4.0;
 /// Bolt diameters of the catalog series, mm.
 pub const BOLT_SERIES_MM: [f64; 22] = [
-    6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 27.0, 30.0, 33.0, 36.0, 39.0,
-    42.0, 45.0, 48.0, 52.0, 56.0, 60.0, 64.0,
+    6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 27.0, 30.0, 33.0, 36.0, 39.0, 42.0,
+    45.0, 48.0, 52.0, 56.0, 60.0, 64.0,
 ];
 /// Hole minus bolt diameter, mm: from close fit to the largest normal clearance.
 pub const HOLE_CLEARANCE_MM: (f64, f64) = (0.5, 3.0);
@@ -227,8 +227,24 @@ pub const K_OUTSIDE: &str = "ai.realism.outside_outline";
 
 /// Every message key of the pure rules.
 pub const KEYS: [&str; 19] = [
-    K_BENT, K_RADIUS, K_AXIS, K_TINY, K_SLIVER, K_PLATE, K_BOLT_D, K_BOLT_HOLE, K_BOLT_EDGE,
-    K_BOLT_PITCH, K_COVER, K_STIRRUP, K_RISER, K_TREAD, K_FLOAT, K_GLASS, K_BULK, K_SIZE,
+    K_BENT,
+    K_RADIUS,
+    K_AXIS,
+    K_TINY,
+    K_SLIVER,
+    K_PLATE,
+    K_BOLT_D,
+    K_BOLT_HOLE,
+    K_BOLT_EDGE,
+    K_BOLT_PITCH,
+    K_COVER,
+    K_STIRRUP,
+    K_RISER,
+    K_TREAD,
+    K_FLOAT,
+    K_GLASS,
+    K_BULK,
+    K_SIZE,
     K_OUTSIDE,
 ];
 
@@ -248,7 +264,14 @@ fn issue(
     args: Vec<(&'static str, String)>,
     measure: Option<Measure>,
 ) -> Issue {
-    Issue { severity, keys, at, msg_key, args, measure }
+    Issue {
+        severity,
+        keys,
+        at,
+        msg_key,
+        args,
+        measure,
+    }
 }
 
 fn txt(v: f64) -> String {
@@ -272,7 +295,11 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
 fn dist_seg(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> f64 {
     let ab = sub(b, a);
     let l2 = dot(ab, ab);
-    let t = if l2 < 1e-24 { 0.0 } else { (dot(sub(p, a), ab) / l2).clamp(0.0, 1.0) };
+    let t = if l2 < 1e-24 {
+        0.0
+    } else {
+        (dot(sub(p, a), ab) / l2).clamp(0.0, 1.0)
+    };
     let q = [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t];
     dot(sub(p, q), sub(p, q)).sqrt()
 }
@@ -281,7 +308,10 @@ fn dist_polyline(p: [f64; 3], pts: &[[f64; 3]]) -> f64 {
     match pts {
         [] => f64::MAX,
         [one] => dot(sub(p, *one), sub(p, *one)).sqrt(),
-        _ => pts.windows(2).map(|w| dist_seg(p, w[0], w[1])).fold(f64::MAX, f64::min),
+        _ => pts
+            .windows(2)
+            .map(|w| dist_seg(p, w[0], w[1]))
+            .fold(f64::MAX, f64::min),
     }
 }
 
@@ -392,7 +422,11 @@ pub(super) fn near_pairs(boxes: &[[f64; 6]], tol: f64) -> Vec<(usize, usize)> {
 }
 
 fn center(b: &[f64; 6]) -> [f64; 3] {
-    [(b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0, (b[2] + b[5]) / 2.0]
+    [
+        (b[0] + b[3]) / 2.0,
+        (b[1] + b[4]) / 2.0,
+        (b[2] + b[5]) / 2.0,
+    ]
 }
 
 // ---------- rules ----------
@@ -407,7 +441,10 @@ fn rule_bent(inp: &Input, out: &mut Vec<Issue>) {
                 vec![m.key.clone()],
                 at,
                 K_BENT,
-                vec![("name", name(&m.key)), ("shape", m.shape.name().to_string())],
+                vec![
+                    ("name", name(&m.key)),
+                    ("shape", m.shape.name().to_string()),
+                ],
                 Some(Measure::flag()),
             )),
             Some(method) => {
@@ -447,7 +484,10 @@ fn reach(m: &Member) -> f64 {
 
 impl Grid {
     fn new(members: &[Member]) -> Grid {
-        let mut g = Grid { cells: HashMap::new(), wide: vec![] };
+        let mut g = Grid {
+            cells: HashMap::new(),
+            wide: vec![],
+        };
         for (i, m) in members.iter().enumerate() {
             let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
             for p in &m.axis {
@@ -480,7 +520,12 @@ impl Grid {
 
     fn near(&self, p: [f64; 3]) -> impl Iterator<Item = usize> + '_ {
         let c = (cell(p[0]), cell(p[1]), cell(p[2]));
-        self.cells.get(&c).into_iter().flatten().chain(self.wide.iter()).copied()
+        self.cells
+            .get(&c)
+            .into_iter()
+            .flatten()
+            .chain(self.wide.iter())
+            .copied()
     }
 }
 
@@ -561,7 +606,11 @@ fn rule_sliver(inp: &Input, out: &mut Vec<Issue>) {
                 vec![a.key.clone(), b.key.clone()],
                 Some(center(&a.bbox)),
                 K_SLIVER,
-                vec![("a", name(&a.key)), ("b", name(&b.key)), ("gap", format!("{:.3}", mm(g)))],
+                vec![
+                    ("a", name(&a.key)),
+                    ("b", name(&b.key)),
+                    ("gap", format!("{:.3}", mm(g))),
+                ],
                 Some(Measure::new(mm(g), mm(SLIVER_MAX), "mm")),
             ));
         }
@@ -585,7 +634,11 @@ fn rule_plate(inp: &Input, out: &mut Vec<Issue>) {
                 vec![p.key.clone(), thin.clone()],
                 None,
                 K_PLATE,
-                vec![("name", name(&p.key)), ("thick", txt(p.thick)), ("thin", txt(t))],
+                vec![
+                    ("name", name(&p.key)),
+                    ("thick", txt(p.thick)),
+                    ("thin", txt(t)),
+                ],
                 Some(Measure::new(p.thick / t, PLATE_RATIO_MAX, "count")),
             ));
         }
@@ -620,14 +673,21 @@ fn rule_bolt(inp: &Input, out: &mut Vec<Issue>) {
                 ));
             }
         }
-        for (v, f, key) in [(b.edge, EDGE_MIN, K_BOLT_EDGE), (b.pitch, PITCH_MIN, K_BOLT_PITCH)] {
+        for (v, f, key) in [
+            (b.edge, EDGE_MIN, K_BOLT_EDGE),
+            (b.pitch, PITCH_MIN, K_BOLT_PITCH),
+        ] {
             if let Some(v) = v.filter(|v| *v + 1e-9 < f * d0) {
                 out.push(issue(
                     Severity::Error,
                     k.clone(),
                     None,
                     key,
-                    vec![("name", name(&b.key)), ("dist", txt(v)), ("min", txt(f * d0))],
+                    vec![
+                        ("name", name(&b.key)),
+                        ("dist", txt(v)),
+                        ("min", txt(f * d0)),
+                    ],
                     Some(Measure::new(mm(v), mm(f * d0), "mm")),
                 ));
             }
@@ -645,7 +705,11 @@ fn rule_rebar(inp: &Input, out: &mut Vec<Issue>) {
                     vec![r.key.clone()],
                     None,
                     K_COVER,
-                    vec![("name", name(&r.key)), ("cover", txt(c)), ("min", txt(need))],
+                    vec![
+                        ("name", name(&r.key)),
+                        ("cover", txt(c)),
+                        ("min", txt(need)),
+                    ],
                     Some(Measure::new(mm(c), mm(need), "mm")),
                 ));
             }
@@ -732,19 +796,31 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
         let r = find(&mut uf, i);
         comps.entry(r).or_default().push(i);
     }
-    let mut floating: Vec<Vec<usize>> =
-        comps.into_iter().filter(|(r, _)| !grounded[*r]).map(|(_, v)| v).collect();
+    let mut floating: Vec<Vec<usize>> = comps
+        .into_iter()
+        .filter(|(r, _)| !grounded[*r])
+        .map(|(_, v)| v)
+        .collect();
     floating.sort_by_key(|v| v[0]);
     for c in floating {
-        let low = c.iter().copied().min_by(|&a, &b| boxes[a][2].total_cmp(&boxes[b][2]));
+        let low = c
+            .iter()
+            .copied()
+            .min_by(|&a, &b| boxes[a][2].total_cmp(&boxes[b][2]));
         let Some(low) = low else { continue };
         let gap = boxes[low][2] - ground;
         out.push(issue(
             Severity::Error,
-            c.iter().take(5).map(|&i| inp.parts[i].key.clone()).collect(),
+            c.iter()
+                .take(5)
+                .map(|&i| inp.parts[i].key.clone())
+                .collect(),
             Some(center(&boxes[low])),
             K_FLOAT,
-            vec![("name", name(&inp.parts[low].key)), ("count", c.len().to_string())],
+            vec![
+                ("name", name(&inp.parts[low].key)),
+                ("count", c.len().to_string()),
+            ],
             Some(Measure::new(mm(gap), 0.0, "mm")),
         ));
     }
@@ -758,7 +834,9 @@ fn mean_thick(p: &Part) -> Option<f64> {
 /// Solid glass, filled blocks and sizes out of proportion with a building.
 fn rule_mass(inp: &Input, out: &mut Vec<Issue>) {
     for p in &inp.parts {
-        let size = (0..3).map(|k| p.bbox[k + 3] - p.bbox[k]).fold(0.0, f64::max);
+        let size = (0..3)
+            .map(|k| p.bbox[k + 3] - p.bbox[k])
+            .fold(0.0, f64::max);
         if size > PART_SIZE_MAX {
             out.push(issue(
                 Severity::Warning,
@@ -777,7 +855,11 @@ fn rule_mass(inp: &Input, out: &mut Vec<Issue>) {
                 vec![p.key.clone()],
                 Some(center(&p.bbox)),
                 K_GLASS,
-                vec![("name", name(&p.key)), ("thick", txt(t)), ("volume", format!("{:.0}", p.volume))],
+                vec![
+                    ("name", name(&p.key)),
+                    ("thick", txt(t)),
+                    ("volume", format!("{:.0}", p.volume)),
+                ],
                 Some(Measure::new(mm(t), mm(GLASS_MAX), "mm")),
             ));
         } else if p.volume > BULK_VOLUME && t > BULK_THICK {
@@ -786,7 +868,11 @@ fn rule_mass(inp: &Input, out: &mut Vec<Issue>) {
                 vec![p.key.clone()],
                 Some(center(&p.bbox)),
                 K_BULK,
-                vec![("name", name(&p.key)), ("thick", format!("{t:.1}")), ("volume", format!("{:.0}", p.volume))],
+                vec![
+                    ("name", name(&p.key)),
+                    ("thick", format!("{t:.1}")),
+                    ("volume", format!("{:.0}", p.volume)),
+                ],
                 Some(Measure::new(t, BULK_THICK, "m")),
             ));
         }
@@ -869,12 +955,7 @@ pub fn analyze(inp: &Input) -> Vec<Issue> {
     v
 }
 
-fn into_findings(
-    issues: Vec<Issue>,
-    w: &Within,
-    id: &'static str,
-    out: &mut Vec<Finding>,
-) {
+fn into_findings(issues: Vec<Issue>, w: &Within, id: &'static str, out: &mut Vec<Finding>) {
     let mut sink = Sink::new(out, id);
     for i in issues {
         if !i.keys.iter().any(|k| w.has(&k.0, k.1)) {

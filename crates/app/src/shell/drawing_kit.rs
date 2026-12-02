@@ -173,7 +173,9 @@ pub fn gate_step(armed: Option<usize>, n: usize, ev: Option<Gate>) -> (Option<us
 
 fn icon_toggle(ui: &mut egui::Ui, th: &Theme, icon: &str, on: bool, tip: &str) -> egui::Response {
     let ctx = ui.ctx().clone();
-    widgets::with_icons(&ctx, |icons| widgets::icon_button(ui, icons, th, icon, on, tip))
+    widgets::with_icons(&ctx, |icons| {
+        widgets::icon_button(ui, icons, th, icon, on, tip)
+    })
 }
 
 /// Length field in project units over a value stored in metres, named by the caller's visible
@@ -212,13 +214,7 @@ pub fn len_field(
 }
 
 /// X / Y / angle fields of the move and rotate row.
-pub fn xf_row(
-    ui: &mut egui::Ui,
-    th: &Theme,
-    xf: &mut (f64, f64, f64),
-    units: Units,
-    ru: bool,
-) {
+pub fn xf_row(ui: &mut egui::Ui, th: &Theme, xf: &mut (f64, f64, f64), units: Units, ru: bool) {
     let fields = xf_fields(units, ru);
     let s = th.sem();
     ui.horizontal(|ui| {
@@ -248,7 +244,11 @@ pub fn layers_table(ui: &mut egui::Ui, th: &Theme, layers: &mut [LayerState], ru
     let mut changed = false;
     if layers.is_empty() {
         let hint = crate::tr_lang(ru, "drawing_kit.no_layers_hint", &[]);
-        crate::ui_kit::empty_note(ui, crate::tr_lang(ru, "drawing_kit.no_layers", &[]), Some(&hint));
+        crate::ui_kit::empty_note(
+            ui,
+            crate::tr_lang(ru, "drawing_kit.no_layers", &[]),
+            Some(&hint),
+        );
         return false;
     }
     let gap = ui.spacing().item_spacing.x;
@@ -258,7 +258,11 @@ pub fn layers_table(ui: &mut egui::Ui, th: &Theme, layers: &mut [LayerState], ru
         ui.set_min_height(d.row);
         ui.add_space(lead);
         let w = (ui.available_width() - COUNT_W - gap).max(0.0);
-        let head = |t: String| RichText::new(t).font(th.font(Role::TableHeader)).color(s.text_secondary);
+        let head = |t: String| {
+            RichText::new(t)
+                .font(th.font(Role::TableHeader))
+                .color(s.text_secondary)
+        };
         ui.allocate_ui_with_layout(
             egui::vec2(w, d.row),
             Layout::left_to_right(Align::Center),
@@ -291,13 +295,18 @@ pub fn layers_table(ui: &mut egui::Ui, th: &Theme, layers: &mut [LayerState], ru
                             l.color = Some(c);
                             changed = true;
                         }
-                        let tip = crate::tr_lang(ru, "drawing_kit.reset_color", &[("layer", &l.name)]);
+                        let tip =
+                            crate::tr_lang(ru, "drawing_kit.reset_color", &[("layer", &l.name)]);
                         if widgets::glyph_button(ui, "undo", l.color.is_some(), &tip).clicked() {
                             l.color = None;
                             changed = true;
                         }
                         let w = (ui.available_width() - COUNT_W - gap).max(0.0);
-                        let ink = if l.shown() { s.text_primary } else { s.text_secondary };
+                        let ink = if l.shown() {
+                            s.text_primary
+                        } else {
+                            s.text_secondary
+                        };
                         ui.allocate_ui_with_layout(
                             egui::vec2(w, d.row),
                             Layout::left_to_right(Align::Center),
@@ -372,8 +381,12 @@ pub fn delete_row(ui: &mut egui::Ui, th: &Theme, n: usize, ru: bool) -> bool {
     ui.horizontal(|ui| {
         if armed.is_some() && armed == Some(n) {
             ui.label(
-                RichText::new(crate::tr_lang(ru, "drawing_kit.delete_ask", &[("n", &n.to_string())]))
-                    .color(th.sem().text_secondary),
+                RichText::new(crate::tr_lang(
+                    ru,
+                    "drawing_kit.delete_ask",
+                    &[("n", &n.to_string())],
+                ))
+                .color(th.sem().text_secondary),
             );
             if Button::danger(&crate::tr_lang(ru, "drawing_kit.delete_confirm", &[]))
                 .show(ui, th)
@@ -425,14 +438,22 @@ mod tests {
         let c = layer_cells(&l);
         assert_eq!(
             c.map(|t| (t.flag, t.on)),
-            [(Flag::View, true), (Flag::Frozen, true), (Flag::Halftone, false)]
+            [
+                (Flag::View, true),
+                (Flag::Frozen, true),
+                (Flag::Halftone, false)
+            ]
         );
         for t in c {
             assert!(ddc_ui::icons::source(t.icon).is_some(), "icon {}", t.icon);
         }
         assert_eq!(c[0].icon, "reveal");
         l.visible = false;
-        assert_eq!(layer_cells(&l)[0].icon, "hide", "a hidden layer shows the closed eye");
+        assert_eq!(
+            layer_cells(&l)[0].icon,
+            "hide",
+            "a hidden layer shows the closed eye"
+        );
         assert_eq!(layer_cells(&l)[2].icon, "shading");
     }
 
@@ -499,8 +520,14 @@ mod tests {
             assert_eq!(i[1].unit, len_unit(Units::Imperial, ru).unit);
             assert_ne!(m[0].unit, i[0].unit);
             assert!(m[2].angle && m[2].unit.contains('°'));
-            assert!(m.iter().chain(i.iter()).all(|f| !f.label.contains("drawing_kit.")));
-            assert!(m.iter().chain(i.iter()).all(|f| !f.unit.contains("drawing_kit.")));
+            assert!(m
+                .iter()
+                .chain(i.iter())
+                .all(|f| !f.label.contains("drawing_kit.")));
+            assert!(m
+                .iter()
+                .chain(i.iter())
+                .all(|f| !f.unit.contains("drawing_kit.")));
         }
         assert_eq!(
             xf_fields(Units::Metric, true)[2].label,

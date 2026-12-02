@@ -49,7 +49,8 @@ pub fn look_rgba(r: &Resolved, px: u32) -> Option<Vec<u8>> {
 
 /// Diagonal highlight in the upper left, stronger for smooth and metallic surfaces.
 fn add_sheen(img: &mut [u8], px: u32, roughness: f32, metallic: f32) {
-    let strength = ((1.0 - roughness).clamp(0.0, 1.0) * 0.55 + metallic.clamp(0.0, 1.0) * 0.2).min(0.6);
+    let strength =
+        ((1.0 - roughness).clamp(0.0, 1.0) * 0.55 + metallic.clamp(0.0, 1.0) * 0.2).min(0.6);
     if strength < 0.05 {
         return;
     }
@@ -77,9 +78,17 @@ pub fn look_swatch(ctx: &egui::Context, name: &str, color: Option<u32>) -> Optio
 
 /// As [`look_swatch`], with whether the picture is the round sphere (drawn square, no frame) or
 /// the flat tile (fills its rectangle, framed).
-pub fn look_picture(ctx: &egui::Context, name: &str, color: Option<u32>) -> Option<(egui::TextureId, bool)> {
+pub fn look_picture(
+    ctx: &egui::Context,
+    name: &str,
+    color: Option<u32>,
+) -> Option<(egui::TextureId, bool)> {
     let r = resolve(name, color)?;
-    let key: Key = (r.look.key, r.rgb, (r.roughness * 100.0) as u32 * 2 + u32::from(r.metallic > 0.5));
+    let key: Key = (
+        r.look.key,
+        r.rgb,
+        (r.roughness * 100.0) as u32 * 2 + u32::from(r.metallic > 0.5),
+    );
     CACHE.with(|c| {
         let mut c = c.borrow_mut();
         if let Some(h) = c.lit.get(&key) {
@@ -143,9 +152,23 @@ fn sphere_rgba(rs: &crate::RenderState, r: &Resolved, px: u32) -> Option<Vec<u8>
     let rgb = [(r.rgb >> 16) as u8, (r.rgb >> 8) as u8, r.rgb as u8];
     let (scene, cam) = sphere_scene(rgb);
     let info = rs.adapter.get_info();
-    let img = headless::render_rgba_on(&rs.device, &rs.queue, &info, &scene, &cam, (px, px), &Look::default()).ok()?;
+    let img = headless::render_rgba_on(
+        &rs.device,
+        &rs.queue,
+        &info,
+        &scene,
+        &cam,
+        (px, px),
+        &Look::default(),
+    )
+    .ok()?;
     let detail = look_rgba(r, px);
-    Some(compose(&img.rgba, px, detail.as_deref(), r.look.texture.is_empty()))
+    Some(compose(
+        &img.rgba,
+        px,
+        detail.as_deref(),
+        r.look.texture.is_empty(),
+    ))
 }
 
 #[cfg(not(feature = "gui"))]
@@ -170,12 +193,22 @@ pub fn sphere_scene(rgb: [u8; 3]) -> (ddc_render::Scene, ddc_render::OrbitCamera
     let w = sectors + 1;
     for i in 0..rings {
         for j in 0..sectors {
-            let (a, b, c, d) = (i * w + j, i * w + j + 1, (i + 1) * w + j, (i + 1) * w + j + 1);
+            let (a, b, c, d) = (
+                i * w + j,
+                i * w + j + 1,
+                (i + 1) * w + j,
+                (i + 1) * w + j + 1,
+            );
             triangles.push([a, b, c]);
             triangles.push([b, d, c]);
         }
     }
-    let mesh = SceneMesh { element: 1, tag: tag_rgb(rgb, false), positions, triangles };
+    let mesh = SceneMesh {
+        element: 1,
+        tag: tag_rgb(rgb, false),
+        positions,
+        triangles,
+    };
     let scene = ddc_render::Scene::new(vec![mesh]);
     let half = 1.12_f32;
     let mut cam = OrbitCamera::default();
@@ -221,8 +254,12 @@ pub fn compose(lit: &[u8], px: u32, detail: Option<&[u8]>, plain: bool) -> Vec<u
 
 /// The thin frame of a flat swatch.
 pub fn framed(ui: &egui::Ui, rect: egui::Rect) {
-    ui.painter()
-        .rect_stroke(rect, 0.0, egui::Stroke::new(1.0, ui.visuals().weak_text_color()), egui::StrokeKind::Inside);
+    ui.painter().rect_stroke(
+        rect,
+        0.0,
+        egui::Stroke::new(1.0, ui.visuals().weak_text_color()),
+        egui::StrokeKind::Inside,
+    );
 }
 
 /// A properties row: the material's swatch and its (localised) name.
@@ -241,7 +278,8 @@ pub fn material_row(ui: &mut egui::Ui, key: &str, name: &str) {
                     framed(ui, rect);
                 }
                 None => {
-                    ui.painter().rect_filled(rect, 0.0, ui.visuals().widgets.inactive.bg_fill);
+                    ui.painter()
+                        .rect_filled(rect, 0.0, ui.visuals().widgets.inactive.bg_fill);
                     framed(ui, rect);
                 }
             }
@@ -271,7 +309,10 @@ mod tests {
         let img = look_rgba(&red, 32).unwrap();
         assert_eq!(img.len(), 32 * 32 * 4);
         let first = &img[..3];
-        assert!(img.chunks_exact(4).any(|p| &p[..3] != first), "pattern shows");
+        assert!(
+            img.chunks_exact(4).any(|p| &p[..3] != first),
+            "pattern shows"
+        );
         let m = mean(&img);
         assert!(m[0] > m[2] + 20.0, "reddish: {m:?}");
         let blue = resolve("brick", Some(0x2030B0)).unwrap();
@@ -303,7 +344,11 @@ mod tests {
         let a = look_swatch(&ctx, "brick", Some(0xB03020)).expect("tile");
         let b = look_swatch(&ctx, "brick", Some(0xB03020)).expect("tile");
         assert_eq!(a, b, "the fallback is cached");
-        assert_eq!(look_picture(&ctx, "brick", Some(0xB03020)), Some((a, false)), "the tile is flat, framed, not round");
+        assert_eq!(
+            look_picture(&ctx, "brick", Some(0xB03020)),
+            Some((a, false)),
+            "the tile is flat, framed, not round"
+        );
         assert_eq!(pending(), before + 1, "queued once");
         look_swatch(&ctx, "brick", Some(0x2030B0)).unwrap();
         assert_eq!(pending(), before + 2, "another colour is another picture");
@@ -315,14 +360,28 @@ mod tests {
 
     #[test]
     fn the_round_picture_is_clear_outside_the_disc_and_keeps_the_light_inside() {
-        let lit: Vec<u8> = (0..16 * 16).flat_map(|i| [(i % 16 * 10) as u8, (i % 16 * 10) as u8, (i % 16 * 10) as u8, 255]).collect();
+        let lit: Vec<u8> = (0..16 * 16)
+            .flat_map(|i| {
+                [
+                    (i % 16 * 10) as u8,
+                    (i % 16 * 10) as u8,
+                    (i % 16 * 10) as u8,
+                    255,
+                ]
+            })
+            .collect();
         let img = compose(&lit, 16, None, true);
         assert_eq!(img[3], 0, "corner is clear");
         let mid = (8 * 16 + 8) * 4;
         assert_eq!(img[mid + 3], 255);
         assert_eq!(&img[mid..mid + 3], &lit[mid..mid + 3]);
         // a textured class modulates the light with the tile, within bounds
-        let tile: Vec<u8> = (0..16 * 16).flat_map(|i| { let v = if i % 2 == 0 { 40 } else { 200 }; [v, v, v, 255] }).collect();
+        let tile: Vec<u8> = (0..16 * 16)
+            .flat_map(|i| {
+                let v = if i % 2 == 0 { 40 } else { 200 };
+                [v, v, v, 255]
+            })
+            .collect();
         let t = compose(&lit, 16, Some(&tile), false);
         assert_ne!(&t[mid..mid + 3], &img[mid..mid + 3]);
     }
@@ -333,7 +392,10 @@ mod tests {
         assert_eq!(scene.meshes.len(), 1);
         assert!(cam.ortho);
         let m = &scene.meshes[0];
-        assert!(m.positions.iter().all(|p| (p[0] * p[0] + p[1] * p[1] + p[2] * p[2] - 1.0).abs() < 1e-4));
+        assert!(m
+            .positions
+            .iter()
+            .all(|p| (p[0] * p[0] + p[1] * p[1] + p[2] * p[2] - 1.0).abs() < 1e-4));
         assert_eq!(m.triangles.len(), 20 * 32 * 2);
     }
 
@@ -342,7 +404,9 @@ mod tests {
     fn a_drawn_sphere_is_lit_and_round_when_a_gpu_exists() {
         use ddc_render::headless::{render_rgba, Look};
         let (scene, cam) = sphere_scene([200, 40, 30]);
-        let Ok(img) = render_rgba(&scene, &cam, (96, 96), &Look::default()) else { return };
+        let Ok(img) = render_rgba(&scene, &cam, (96, 96), &Look::default()) else {
+            return;
+        };
         let out = compose(&img.rgba, 96, None, true);
         let at = |x: usize, y: usize| &out[(y * 96 + x) * 4..(y * 96 + x) * 4 + 4];
         assert_eq!(at(0, 0)[3], 0);

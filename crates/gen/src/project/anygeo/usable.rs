@@ -64,7 +64,9 @@ pub fn usable_rect(ring: &[P], axis: P, min: f64) -> Option<Usable> {
         return None;
     }
     let mut xs: Vec<f64> = loc.iter().map(|p| p.0).collect();
-    let (x0, x1) = xs.iter().fold((f64::MAX, f64::MIN), |r, x| (r.0.min(*x), r.1.max(*x)));
+    let (x0, x1) = xs
+        .iter()
+        .fold((f64::MAX, f64::MIN), |r, x| (r.0.min(*x), r.1.max(*x)));
     xs.extend((1..SAMPLES).map(|i| x0 + (x1 - x0) * i as f64 / SAMPLES as f64));
     xs.sort_by(f64::total_cmp);
     xs.dedup_by(|a, b| (*a - *b).abs() < 1e-7);
@@ -87,7 +89,12 @@ pub fn usable_rect(ring: &[P], axis: P, min: f64) -> Option<Usable> {
             for (lo, hi) in free {
                 let h = hi - lo;
                 if h >= min - 1e-9 && best.is_none_or(|b| w * h > b.w * b.h + 1e-12) {
-                    best = Some(Usable { w, h, share: w * h / area, lo: (xs[i], lo) });
+                    best = Some(Usable {
+                        w,
+                        h,
+                        share: w * h / area,
+                        lo: (xs[i], lo),
+                    });
                 }
             }
         }
@@ -110,8 +117,12 @@ pub(crate) fn count(g: &Grid, p: &GProject) -> (usize, usize) {
                 continue;
             }
             all += 1;
-            let axis = g.form.axis_at(crate::project::footprint::centroid(&gr.polygon));
-            ok += usize::from(usable_rect(&gr.polygon, axis, min).is_some_and(|u| u.share >= share - 1e-9));
+            let axis = g
+                .form
+                .axis_at(crate::project::footprint::centroid(&gr.polygon));
+            ok += usize::from(
+                usable_rect(&gr.polygon, axis, min).is_some_and(|u| u.share >= share - 1e-9),
+            );
         }
     }
     (ok, all)

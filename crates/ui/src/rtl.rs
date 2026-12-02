@@ -27,7 +27,10 @@ fn is_mark(c: char) -> bool {
 }
 
 fn forms(c: char) -> Option<&'static [u32; 4]> {
-    FORMS.binary_search_by_key(&c, |e| e.0).ok().map(|i| &FORMS[i].1)
+    FORMS
+        .binary_search_by_key(&c, |e| e.0)
+        .ok()
+        .map(|i| &FORMS[i].1)
 }
 
 fn join_of(c: char) -> Join {
@@ -50,10 +53,17 @@ pub fn shape_arabic(s: &str) -> String {
     let ch: Vec<char> = s.chars().collect();
     let kinds: Vec<Join> = ch.iter().map(|c| join_of(*c)).collect();
     let prev_joins = |i: usize| {
-        kinds[..i].iter().rev().find(|k| **k != Join::Trans).is_some_and(|k| *k == Join::Dual)
+        kinds[..i]
+            .iter()
+            .rev()
+            .find(|k| **k != Join::Trans)
+            .is_some_and(|k| *k == Join::Dual)
     };
     let next_joins = |i: usize| {
-        kinds[i + 1..].iter().find(|k| **k != Join::Trans).is_some_and(|k| matches!(k, Join::Dual | Join::Right))
+        kinds[i + 1..]
+            .iter()
+            .find(|k| **k != Join::Trans)
+            .is_some_and(|k| matches!(k, Join::Dual | Join::Right))
     };
     let mut out = String::with_capacity(s.len());
     let mut i = 0;
@@ -84,7 +94,9 @@ pub fn shape_arabic(s: &str) -> String {
             (false, true) => 2,
             (false, false) => 0,
         };
-        let g = [f[want], f[if want == 3 { 1 } else { want }], f[0]].into_iter().find(|g| *g != 0);
+        let g = [f[want], f[if want == 3 { 1 } else { want }], f[0]]
+            .into_iter()
+            .find(|g| *g != 0);
         out.push(g.and_then(char::from_u32).unwrap_or(c));
     }
     out
@@ -146,11 +158,13 @@ pub fn contains_rtl(s: &str) -> bool {
 }
 
 fn has_rtl(s: &str) -> bool {
-    s.chars().any(|c| matches!(c as u32, 0x590..=0x8FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF))
+    s.chars()
+        .any(|c| matches!(c as u32, 0x590..=0x8FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF))
 }
 
 fn is_shaped(s: &str) -> bool {
-    s.chars().any(|c| matches!(c as u32, 0xFB50..=0xFDFF | 0xFE70..=0xFEFF))
+    s.chars()
+        .any(|c| matches!(c as u32, 0xFB50..=0xFDFF | 0xFE70..=0xFEFF))
 }
 
 /// Shapes and reorders `s` for drawing. Text without right-to-left letters is returned as is.
@@ -163,7 +177,13 @@ pub fn display_for(s: &str, base_rtl: bool) -> Cow<'_, str> {
         return Cow::Borrowed(s);
     }
     let shaped = shape_arabic(s);
-    Cow::Owned(shaped.split('\n').map(|l| reorder_line(l, base_rtl)).collect::<Vec<_>>().join("\n"))
+    Cow::Owned(
+        shaped
+            .split('\n')
+            .map(|l| reorder_line(l, base_rtl))
+            .collect::<Vec<_>>()
+            .join("\n"),
+    )
 }
 
 /// `display_for` in the direction of the interface language.
@@ -174,12 +194,21 @@ pub fn display(s: &str) -> Cow<'_, str> {
 /// Wraps logical `s` into lines no wider than `max` (measured on the displayed line by `width`), then
 /// orders each line visually, joined by `\n`. For multi-line labels: wrapping already-reordered text
 /// would cut the visual line, not the logical one, and scramble the reading order.
-pub fn display_wrapped(s: &str, base_rtl: bool, max: f32, mut width: impl FnMut(&str) -> f32) -> String {
+pub fn display_wrapped(
+    s: &str,
+    base_rtl: bool,
+    max: f32,
+    mut width: impl FnMut(&str) -> f32,
+) -> String {
     let mut lines: Vec<String> = Vec::new();
     for para in s.split('\n') {
         let mut cur = String::new();
         for word in para.split(' ') {
-            let cand = if cur.is_empty() { word.to_owned() } else { format!("{cur} {word}") };
+            let cand = if cur.is_empty() {
+                word.to_owned()
+            } else {
+                format!("{cur} {word}")
+            };
             if !cur.is_empty() && width(&display_for(&cand, base_rtl)) > max {
                 lines.push(std::mem::replace(&mut cur, word.to_owned()));
             } else {
@@ -188,7 +217,11 @@ pub fn display_wrapped(s: &str, base_rtl: bool, max: f32, mut width: impl FnMut(
         }
         lines.push(cur);
     }
-    lines.iter().map(|l| display_for(l, base_rtl).into_owned()).collect::<Vec<_>>().join("\n")
+    lines
+        .iter()
+        .map(|l| display_for(l, base_rtl).into_owned())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[cfg(test)]

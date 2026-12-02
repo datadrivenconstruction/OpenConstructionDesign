@@ -19,7 +19,10 @@ pub struct Prov {
 pub fn read(model: &Model, live: impl Fn(&str, i64) -> bool) -> BTreeMap<(String, i64), Prov> {
     let mut by: BTreeMap<(String, i64), Prov> = BTreeMap::new();
     for rec in model.recipes().unwrap_or_default() {
-        let edited = model.recipe_held(rec.id).map(|h| h.edited).unwrap_or_default();
+        let edited = model
+            .recipe_held(rec.id)
+            .map(|h| h.edited)
+            .unwrap_or_default();
         for p in model.recipe_parts(rec.id).unwrap_or_default() {
             if live(&p.tbl, p.el) {
                 let e = edited.contains(&p.key);
@@ -29,8 +32,16 @@ pub fn read(model: &Model, live: impl Fn(&str, i64) -> bool) -> BTreeMap<(String
     }
     let db = model.sql();
     // tables are made on first use: an older or empty model may not have them
-    if let Ok(mut st) = db.prepare("SELECT kind, ref, source FROM ext_ref WHERE source<>'' ORDER BY guid") {
-        let rows = st.query_map([], |x| Ok((x.get::<_, String>(0)?, x.get::<_, i64>(1)?, x.get::<_, String>(2)?)));
+    if let Ok(mut st) =
+        db.prepare("SELECT kind, ref, source FROM ext_ref WHERE source<>'' ORDER BY guid")
+    {
+        let rows = st.query_map([], |x| {
+            Ok((
+                x.get::<_, String>(0)?,
+                x.get::<_, i64>(1)?,
+                x.get::<_, String>(2)?,
+            ))
+        });
         for (k, id, src) in rows.into_iter().flatten().flatten() {
             if live(&k, id) {
                 by.entry((k, id)).or_default().import.get_or_insert(src);

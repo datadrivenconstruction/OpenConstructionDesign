@@ -9,7 +9,7 @@ use ddc_ops::{GeoOp, LatticeHost, LatticeKind, LatticePattern, Len, LenUnit, Pro
 use mlua::{Lua, MetaMethod, Table, UserData, UserDataMethods, Value};
 
 use crate::blocks::{block, lerp, turn, v, v3_of, Curve, Em, Opts};
-use crate::values::{err, FormV, GroupH, LResult, Shape, V3, UP};
+use crate::values::{err, FormV, GroupH, LResult, Shape, UP, V3};
 
 type Out = LResult<(GroupH, Table)>;
 
@@ -18,11 +18,36 @@ type Out = LResult<(GroupH, Table)>;
 pub(crate) enum Surf {
     Bilinear([V3; 4]),
     /// Spherical cap on a base circle of radius `r`; `oculus` is the radius of the top opening.
-    Dome { c: V3, r: f64, rise: f64, oculus: f64 },
-    Vault { org: V3, span: f64, length: f64, angle: f64, cv: Curve },
+    Dome {
+        c: V3,
+        r: f64,
+        rise: f64,
+        oculus: f64,
+    },
+    Vault {
+        org: V3,
+        span: f64,
+        length: f64,
+        angle: f64,
+        cv: Curve,
+    },
     Loft(Vec<Vec<V3>>),
-    Revolve { c: V3, prof: Vec<V3>, a0: f64, a1: f64 },
-    Wave { org: V3, sx: f64, sy: f64, h: f64, amp: f64, wx: f64, wy: f64, angle: f64 },
+    Revolve {
+        c: V3,
+        prof: Vec<V3>,
+        a0: f64,
+        a1: f64,
+    },
+    Wave {
+        org: V3,
+        sx: f64,
+        sy: f64,
+        h: f64,
+        amp: f64,
+        wx: f64,
+        wy: f64,
+        angle: f64,
+    },
     /// Points of a function sampled once, read back bilinearly.
     Grid(Vec<Vec<V3>>),
 }
@@ -55,9 +80,19 @@ impl Surf {
                 let top = (oculus / big).clamp(0.0, 1.0).asin();
                 let phi = base + (top - base) * w;
                 let th = 2.0 * PI * u;
-                v(c.x + big * phi.sin() * th.cos(), c.y + big * phi.sin() * th.sin(), zc + big * phi.cos())
+                v(
+                    c.x + big * phi.sin() * th.cos(),
+                    c.y + big * phi.sin() * th.sin(),
+                    zc + big * phi.cos(),
+                )
             }
-            Surf::Vault { org, span, length, angle, cv } => {
+            Surf::Vault {
+                org,
+                span,
+                length,
+                angle,
+                cv,
+            } => {
                 let p = v(org.x + span * u, org.y + length * w, org.z + cv.y(span * u));
                 turn(p, *org, *angle)
             }
@@ -74,11 +109,27 @@ impl Surf {
             Surf::Grid(g) => {
                 let (nu, nv) = (g.len() - 1, g[0].len() - 1);
                 let (su, sv) = (u.clamp(0.0, 1.0) * nu as f64, w.clamp(0.0, 1.0) * nv as f64);
-                let (i, j) = ((su.floor() as usize).min(nu - 1), (sv.floor() as usize).min(nv - 1));
+                let (i, j) = (
+                    (su.floor() as usize).min(nu - 1),
+                    (sv.floor() as usize).min(nv - 1),
+                );
                 let (fu, fv) = (su - i as f64, sv - j as f64);
-                lerp(lerp(g[i][j], g[i + 1][j], fu), lerp(g[i][j + 1], g[i + 1][j + 1], fu), fv)
+                lerp(
+                    lerp(g[i][j], g[i + 1][j], fu),
+                    lerp(g[i][j + 1], g[i + 1][j + 1], fu),
+                    fv,
+                )
             }
-            Surf::Wave { org, sx, sy, h, amp, wx, wy, angle } => {
+            Surf::Wave {
+                org,
+                sx,
+                sy,
+                h,
+                amp,
+                wx,
+                wy,
+                angle,
+            } => {
                 let z = h + amp * (2.0 * PI * wx * u).sin() * (2.0 * PI * wy * w).cos();
                 turn(v(org.x + sx * u, org.y + sy * w, org.z + z), *org, *angle)
             }
@@ -97,8 +148,14 @@ impl UserData for Surf {
 
 pub(crate) fn install(lua: &Lua, g: &Table) -> LResult<()> {
     let s = lua.create_table()?;
-    s.set("hypar", lua.create_function(|lua, t: Option<Table>| s_bilinear("surf.hypar", lua, t))?)?;
-    s.set("bilinear", lua.create_function(|lua, t: Option<Table>| s_bilinear("surf.bilinear", lua, t))?)?;
+    s.set(
+        "hypar",
+        lua.create_function(|lua, t: Option<Table>| s_bilinear("surf.hypar", lua, t))?,
+    )?;
+    s.set(
+        "bilinear",
+        lua.create_function(|lua, t: Option<Table>| s_bilinear("surf.bilinear", lua, t))?,
+    )?;
     s.set("dome", lua.create_function(s_dome)?)?;
     s.set("vault", lua.create_function(s_vault)?)?;
     s.set("loft", lua.create_function(s_loft)?)?;
@@ -124,7 +181,9 @@ fn s_bilinear(f: &'static str, lua: &Lua, t: Option<Table>) -> LResult<Surf> {
     o.done()?;
     match c {
         Some(c) if c.len() == 4 => Ok(Surf::Bilinear([c[0], c[1], c[2], c[3]])),
-        _ => err(format!("{f}: corners = {{p1, p2, p3, p4}} (four vec3, in order around)")),
+        _ => err(format!(
+            "{f}: corners = {{p1, p2, p3, p4}} (four vec3, in order around)"
+        )),
     }
 }
 
@@ -151,7 +210,11 @@ fn s_sample(lua: &Lua, (func, nu, nv): (mlua::Function, i64, i64)) -> LResult<Su
     for i in 0..=nu {
         let mut row = Vec::with_capacity(nv as usize + 1);
         for j in 0..=nv {
-            row.push(v3_of(lua, func.call((i as f64 / nu as f64, j as f64 / nv as f64))?, "surf.sample")?);
+            row.push(v3_of(
+                lua,
+                func.call((i as f64 / nu as f64, j as f64 / nv as f64))?,
+                "surf.sample",
+            )?);
         }
         g.push(row);
     }
@@ -168,12 +231,21 @@ fn s_vault(lua: &Lua, t: Option<Table>) -> LResult<Surf> {
     let angle = o.ang("angle", 0.0)?;
     o.done()?;
     let cv = Curve::new("surf.vault", &kind, span, rise)?;
-    Ok(Surf::Vault { org, span, length, angle, cv })
+    Ok(Surf::Vault {
+        org,
+        span,
+        length,
+        angle,
+        cv,
+    })
 }
 
 fn curves(lua: &Lua, o: &Opts, k: &'static str) -> LResult<Vec<Vec<V3>>> {
     let Some(t) = o.table(k)? else {
-        return err(format!("{}: {k} = {{{{p, p, ...}}, {{p, p, ...}}}} (two or more polylines)", o.f));
+        return err(format!(
+            "{}: {k} = {{{{p, p, ...}}, {{p, p, ...}}}} (two or more polylines)",
+            o.f
+        ));
     };
     let mut out = vec![];
     for c in t.sequence_values::<Table>() {
@@ -182,7 +254,10 @@ fn curves(lua: &Lua, o: &Opts, k: &'static str) -> LResult<Vec<Vec<V3>>> {
             pts.push(v3_of(lua, p?, o.f)?);
         }
         if pts.len() < 2 {
-            return err(format!("{}: every curve in {k} needs two or more points", o.f));
+            return err(format!(
+                "{}: every curve in {k} needs two or more points",
+                o.f
+            ));
         }
         out.push(pts);
     }
@@ -206,7 +281,9 @@ fn s_ruled(lua: &Lua, t: Option<Table>) -> LResult<Surf> {
     o.done()?;
     match (a, b) {
         (Some(a), Some(b)) if a.len() >= 2 && b.len() >= 2 => Ok(Surf::Loft(vec![a, b])),
-        _ => err("surf.ruled: a = {p, p, ...}, b = {p, p, ...} (two polylines, straight lines between)"),
+        _ => err(
+            "surf.ruled: a = {p, p, ...}, b = {p, p, ...} (two polylines, straight lines between)",
+        ),
     }
 }
 
@@ -218,7 +295,9 @@ fn s_revolve(lua: &Lua, t: Option<Table>) -> LResult<Surf> {
     let a1 = o.ang("to", 2.0 * PI)?;
     o.done()?;
     match prof {
-        Some(p) if p.len() >= 2 && p.iter().all(|q| q.x >= 0.0) => Ok(Surf::Revolve { c, prof: p, a0, a1 }),
+        Some(p) if p.len() >= 2 && p.iter().all(|q| q.x >= 0.0) => {
+            Ok(Surf::Revolve { c, prof: p, a0, a1 })
+        }
         _ => err("surf.revolve: profile = {vec3(r, 0, z), ...}: two or more points, radius r >= 0"),
     }
 }
@@ -235,9 +314,20 @@ fn s_wave(lua: &Lua, t: Option<Table>) -> LResult<Surf> {
     let angle = o.ang("angle", 0.0)?;
     o.done()?;
     if amp.abs() >= h {
-        return err("surf.wave: amplitude must stay below height (the surface would reach the ground)");
+        return err(
+            "surf.wave: amplitude must stay below height (the surface would reach the ground)",
+        );
     }
-    Ok(Surf::Wave { org, sx, sy, h, amp, wx, wy, angle })
+    Ok(Surf::Wave {
+        org,
+        sx,
+        sy,
+        h,
+        amp,
+        wx,
+        wy,
+        angle,
+    })
 }
 
 /// A surface value: `surf.*{...}` or a Lua function (u, v) -> vec3.
@@ -267,7 +357,9 @@ impl SurfIn {
                 if p.finite() {
                     Ok(p)
                 } else {
-                    err(format!("{f}: the surface is not finite at u {u:.3}, v {w:.3}"))
+                    err(format!(
+                        "{f}: the surface is not finite at u {u:.3}, v {w:.3}"
+                    ))
                 }
             }
             SurfIn::F(func) => v3_of(lua, func.call((u, w))?, f),
@@ -303,7 +395,12 @@ fn shell(lua: &Lua, t: Option<Table>) -> Out {
     let mut em = Em::new(lua, "shell");
     for i in 0..nu {
         for j in 0..nv {
-            em.panel("panel", &[p[i][j], p[i + 1][j], p[i + 1][j + 1], p[i][j + 1]], th, &mat)?;
+            em.panel(
+                "panel",
+                &[p[i][j], p[i + 1][j], p[i + 1][j + 1], p[i][j + 1]],
+                th,
+                &mat,
+            )?;
         }
     }
     em.finish(&name)
@@ -353,7 +450,12 @@ fn surface_grid(lua: &Lua, t: Option<Table>) -> Out {
         }
         let mut row = Vec::with_capacity(nv + 1);
         for j in 0..=nv {
-            row.push(s.at(lua, i as f64 / nu as f64, j as f64 / nv as f64, "surface_grid")?);
+            row.push(s.at(
+                lua,
+                i as f64 / nu as f64,
+                j as f64 / nv as f64,
+                "surface_grid",
+            )?);
         }
         p.push(row);
     }
@@ -361,7 +463,10 @@ fn surface_grid(lua: &Lua, t: Option<Table>) -> Out {
     let mut em = Em::new(lua, "surface_grid");
     // a dome or circular vault without panels is one grid structure the model builds on its
     // analytic host (one element, IFC structural members and nodes); other surfaces stay members
-    let steel = |n: &Option<String>| n.as_deref().is_some_and(|n| ddc_geom::steel::sections::find(n).is_some());
+    let steel = |n: &Option<String>| {
+        n.as_deref()
+            .is_some_and(|n| ddc_geom::steel::sections::find(n).is_some())
+    };
     let host = match (&s, panels > 0.0) {
         (SurfIn::S(sf), false) if steel(&memb_name) && steel(&edge_name) => lattice_host(sf),
         _ => None,
@@ -370,7 +475,11 @@ fn surface_grid(lua: &Lua, t: Option<Table>) -> Out {
         if diag && nu % 2 == 1 && matches!(host, LatticeHost::Dome { .. }) {
             return err("surface_grid: a diagrid dome needs an even nu");
         }
-        let kind = if diag { LatticeKind::Diagrid } else { LatticeKind::Gridshell };
+        let kind = if diag {
+            LatticeKind::Diagrid
+        } else {
+            LatticeKind::Gridshell
+        };
         let pat = match pattern.as_str() {
             "diagrid" => LatticePattern::Diagrid,
             "tri" => LatticePattern::Triangular,
@@ -397,7 +506,9 @@ fn surface_grid(lua: &Lua, t: Option<Table>) -> Out {
             0.15,
         )?;
     } else {
-        grid_members(&mut em, &p, nu, nv, closed, diag, &pattern, &memb, &edge, &mat, panels, &pmat)?;
+        grid_members(
+            &mut em, &p, nu, nv, closed, diag, &pattern, &memb, &edge, &mat, panels, &pmat,
+        )?;
     }
     let column = |em: &mut Em, i: usize, j: usize| -> LResult<()> {
         let top = p[i][j];
@@ -418,7 +529,11 @@ fn surface_grid(lua: &Lua, t: Option<Table>) -> Out {
     }
     if let Some(cs) = cols {
         for c in cs.sequence_values::<Table>() {
-            let c = c.map_err(|_| mlua::Error::RuntimeError("surface_grid: columns = {{u, v}, ...} with u, v in 0..1".into()))?;
+            let c = c.map_err(|_| {
+                mlua::Error::RuntimeError(
+                    "surface_grid: columns = {{u, v}, ...} with u, v in 0..1".into(),
+                )
+            })?;
             let (u, w): (f64, f64) = (c.get(1)?, c.get(2)?);
             if !(0.0..=1.0).contains(&u) || !(0.0..=1.0).contains(&w) {
                 return err("surface_grid: column u and v must be in 0..1");
@@ -457,7 +572,12 @@ fn section_name(o: &Opts, k: &'static str, d: &str) -> LResult<Option<String>> {
 }
 
 fn p3m(p: V3) -> P3 {
-    P3 { x: p.x, y: p.y, z: p.z, unit: LenUnit::M }
+    P3 {
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        unit: LenUnit::M,
+    }
 }
 
 /// The model host of a dome (at most a hemisphere) or a circular vault; None for surfaces the
@@ -476,12 +596,23 @@ fn lattice_host(s: &Surf) -> Option<LatticeHost> {
                 oculus: (*oculus > 0.0).then(|| Len::m(*oculus)),
             })
         }
-        Surf::Vault { org, span, length, angle, cv } => {
+        Surf::Vault {
+            org,
+            span,
+            length,
+            angle,
+            cv,
+        } => {
             let rise = cv.circular_rise()?;
             let a = turn(v(org.x + span / 2.0, org.y, org.z), *org, *angle);
             let b = turn(v(org.x + span / 2.0, org.y + length, org.z), *org, *angle);
             Host::vault(g(a), g(b), *span, rise).ok()?;
-            Some(LatticeHost::Vault { a: p3m(a), b: p3m(b), span: Len::m(*span), rise: Len::m(rise) })
+            Some(LatticeHost::Vault {
+                a: p3m(a),
+                b: p3m(b),
+                span: Len::m(*span),
+                rise: Len::m(rise),
+            })
         }
         _ => None,
     }
@@ -603,9 +734,15 @@ fn geodesic(lua: &Lua, t: Option<Table>) -> Out {
         let (a, b, d) = (ico[f[0]], ico[f[1]], ico[f[2]]);
         // grid point (i, j) of the face, pushed out to the sphere and shared across faces
         let mut at = |i: usize, j: usize| -> usize {
-            let p = a.add(b.sub(a).scale(i as f64 / n as f64)).add(d.sub(a).scale(j as f64 / n as f64));
+            let p = a
+                .add(b.sub(a).scale(i as f64 / n as f64))
+                .add(d.sub(a).scale(j as f64 / n as f64));
             let u = p.scale(1.0 / p.len());
-            let key = ((u.x * 1e6).round() as i64, (u.y * 1e6).round() as i64, (u.z * 1e6).round() as i64);
+            let key = (
+                (u.x * 1e6).round() as i64,
+                (u.y * 1e6).round() as i64,
+                (u.z * 1e6).round() as i64,
+            );
             *ids.entry(key).or_insert_with(|| {
                 unit.push(u);
                 unit.len() - 1
@@ -636,7 +773,11 @@ fn geodesic(lua: &Lua, t: Option<Table>) -> Out {
     let mut keys: Vec<_> = uses.iter().collect();
     keys.sort();
     for (&(a, b), &cnt) in keys {
-        let (role, prof) = if cnt == 1 { ("edge", &edge) } else { ("strut", &memb) };
+        let (role, prof) = if cnt == 1 {
+            ("edge", &edge)
+        } else {
+            ("strut", &memb)
+        };
         em.member(role, prof, pos(a), pos(b), &mat)?;
     }
     if panels > 0.0 {
@@ -671,7 +812,11 @@ fn hypar_umbrella(lua: &Lua, t: Option<Table>) -> Out {
     let mut em = Em::new(lua, "hypar_umbrella");
     for ix in 0..nx {
         for iy in 0..ny {
-            let c = v(org.x + ix as f64 * size, org.y + iy as f64 * size, org.z + height);
+            let c = v(
+                org.x + ix as f64 * size,
+                org.y + iy as f64 * size,
+                org.z + height,
+            );
             em.member("column", &colp, v(c.x, c.y, org.z), c, &mat)?;
             for (sx, sy) in [(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)] {
                 // centre low, the two edge midpoints high, the outer corner low: a saddle
@@ -685,7 +830,11 @@ fn hypar_umbrella(lua: &Lua, t: Option<Table>) -> Out {
                 let at = |i: usize, j: usize| s.at(i as f64 / n as f64, j as f64 / n as f64);
                 // straight rulings both ways; the four boundary lines are ribs
                 for i in 0..=n {
-                    let (role, prof) = if i == 0 || i == n { ("rib", &rib) } else { ("member", &grid) };
+                    let (role, prof) = if i == 0 || i == n {
+                        ("rib", &rib)
+                    } else {
+                        ("member", &grid)
+                    };
                     for j in 0..n {
                         em.member(role, prof, at(i, j), at(i, j + 1), &mat)?;
                         em.member(role, prof, at(j, i), at(j + 1, i), &mat)?;
@@ -732,15 +881,26 @@ fn membrane(lua: &Lua, t: Option<Table>) -> Out {
     let mut bnd: Vec<V3> = vec![];
     for k in 0..cs.len() {
         for s in 0..per_edge {
-            bnd.push(lerp(cs[k], cs[(k + 1) % cs.len()], s as f64 / per_edge as f64));
+            bnd.push(lerp(
+                cs[k],
+                cs[(k + 1) % cs.len()],
+                s as f64 / per_edge as f64,
+            ));
         }
     }
     let m = bnd.len();
-    let avg = bnd.iter().fold(v(0.0, 0.0, 0.0), |a, b| a.add(*b)).scale(1.0 / m as f64);
+    let avg = bnd
+        .iter()
+        .fold(v(0.0, 0.0, 0.0), |a, b| a.add(*b))
+        .scale(1.0 / m as f64);
     let centre = peak.unwrap_or(avg);
     // net[k][s]: ring k (0 = centre, rings = boundary)
     let mut net: Vec<Vec<V3>> = (0..=rings)
-        .map(|k| (0..m).map(|s| lerp(centre, bnd[s], k as f64 / rings as f64)).collect())
+        .map(|k| {
+            (0..m)
+                .map(|s| lerp(centre, bnd[s], k as f64 / rings as f64))
+                .collect()
+        })
         .collect();
     let mut c = centre;
     for _ in 0..iters {
@@ -755,7 +915,10 @@ fn membrane(lua: &Lua, t: Option<Table>) -> Out {
             }
         }
         if peak.is_none() {
-            c = net[1].iter().fold(v(0.0, 0.0, 0.0), |a, b| a.add(*b)).scale(1.0 / m as f64);
+            c = net[1]
+                .iter()
+                .fold(v(0.0, 0.0, 0.0), |a, b| a.add(*b))
+                .scale(1.0 / m as f64);
         }
         for s in 0..m {
             net[0][s] = c;
@@ -768,7 +931,12 @@ fn membrane(lua: &Lua, t: Option<Table>) -> Out {
     for k in 0..rings {
         for s in 0..m {
             let s1 = (s + 1) % m;
-            em.panel("membrane", &[net[k][s], net[k + 1][s], net[k + 1][s1], net[k][s1]], t_m, &mmat)?;
+            em.panel(
+                "membrane",
+                &[net[k][s], net[k + 1][s], net[k + 1][s1], net[k][s1]],
+                t_m,
+                &mmat,
+            )?;
         }
     }
     for s in 0..m {
@@ -780,7 +948,9 @@ fn membrane(lua: &Lua, t: Option<Table>) -> Out {
         }
         em.member("mast", &mast, v(corner.x, corner.y, ground), corner, &mat)?;
         if guys {
-            let Some(out) = v(corner.x - avg.x, corner.y - avg.y, 0.0).unit() else { continue };
+            let Some(out) = v(corner.x - avg.x, corner.y - avg.y, 0.0).unit() else {
+                continue;
+            };
             let foot = v(corner.x, corner.y, ground).add(out.scale(0.6 * (corner.z - ground)));
             em.member("guy", &cable, corner, foot, &mat)?;
         }
@@ -798,7 +968,10 @@ struct Lcg(u64);
 
 impl Lcg {
     fn next(&mut self) -> f64 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (self.0 >> 11) as f64 / (1u64 << 53) as f64
     }
 }
@@ -858,7 +1031,9 @@ fn perforated_panel(lua: &Lua, t: Option<Table>) -> Out {
     let pw = e[1] - e[0];
     let w = (along.len() - (count + 1) as f64 * pw) / count as f64;
     if w < 0.3 {
-        return err("perforated_panel: panels narrower than 0.3 m; use fewer panels or a longer line");
+        return err(
+            "perforated_panel: panels narrower than 0.3 m; use fewer panels or a longer line",
+        );
     }
     let z = x.cross(UP); // plate normal; local y is up
     let mut rng = Lcg(seed.wrapping_mul(0x9E3779B97F4A7C15) ^ 0x5DEECE66D);
@@ -932,11 +1107,18 @@ fn perforated_panel(lua: &Lua, t: Option<Table>) -> Out {
                     hole.push(P2::m(hx, hy));
                 }
             }
-            if hole.len() >= 3 && area(&hole.iter().map(|p| p.to_m()).collect::<Vec<_>>()).abs() >= 0.0005 {
+            if hole.len() >= 3
+                && area(&hole.iter().map(|p| p.to_m()).collect::<Vec<_>>()).abs() >= 0.0005
+            {
                 holes.push(hole);
             }
         }
-        let outer = vec![P2::m(0.0, 0.0), P2::m(w, 0.0), P2::m(w, height), P2::m(0.0, height)];
+        let outer = vec![
+            P2::m(0.0, 0.0),
+            P2::m(w, 0.0),
+            P2::m(w, height),
+            P2::m(0.0, height),
+        ];
         let f = FormV(Shape::Extrude {
             prof: Profile::Rings { outer, holes },
             o: at(s0, base).sub(z.scale(thick / 2.0)),
@@ -959,7 +1141,13 @@ fn perforated_panel(lua: &Lua, t: Option<Table>) -> Out {
             }
             for f in [0.15, 0.5, 0.85] {
                 let h = base + height * f;
-                em.cleat("bracket", at(s, h), at(s + side * (pw / 2.0 + lap), h).add(face), bt, &pmat)?;
+                em.cleat(
+                    "bracket",
+                    at(s, h),
+                    at(s + side * (pw / 2.0 + lap), h).add(face),
+                    bt,
+                    &pmat,
+                )?;
                 let c = at(s + side * (pw / 2.0 + lap / 2.0), h);
                 em.bolt(c.sub(z.scale(thick / 2.0)), z, thick + bt, bolt_d, &pmat)?;
             }

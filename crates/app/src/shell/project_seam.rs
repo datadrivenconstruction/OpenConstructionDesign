@@ -67,7 +67,10 @@ pub fn follow_lang(app: &mut EditorApp, was: ddc_ui::i18n::Lang) -> bool {
     let seeded = |l| crate::tr_in(l, "project_seed.seed_level", &[]);
     let untouched = ed.project.path().is_none()
         && !ed.is_dirty()
-        && ed.model.level_list().is_ok_and(|ls| ls.len() == 1 && ls[0].1 == seeded(was));
+        && ed
+            .model
+            .level_list()
+            .is_ok_and(|ls| ls.len() == 1 && ls[0].1 == seeded(was));
     if now == was || !untouched || seeded(now) == seeded(was) {
         return false;
     }
@@ -168,7 +171,13 @@ mod tests {
     }
 
     fn level_names(app: &EditorApp) -> Vec<String> {
-        app.ed.model.level_list().unwrap().into_iter().map(|l| l.1).collect()
+        app.ed
+            .model
+            .level_list()
+            .unwrap()
+            .into_iter()
+            .map(|l| l.1)
+            .collect()
     }
 
     /// The first start makes the project before the language is chosen in Settings: an
@@ -176,7 +185,11 @@ mod tests {
     #[test]
     fn an_untouched_new_project_follows_a_language_change() {
         use ddc_ui::i18n::Lang;
-        let mut app = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let mut app = EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            "test".into(),
+        );
         app.set_lang(Lang::En);
         assert!(new_project(&mut app, None));
         assert_eq!(level_names(&app), ["Level 1"]);

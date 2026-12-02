@@ -7,9 +7,9 @@ use crate::edit3d::scene3d::{compose_with, Cache};
 use crate::editor::bodies::BodyKind;
 use ddc_model::{
     BeamJoin, BeamLayout, BeamSystemSpec, BraceSpec, ColumnSpec, CompSpec, FootingSpec,
-    FootingStep, LayerSpec, OpeningSpec as Op, PipeMaterial, RaftSpec,
-    RailingHost, RampSpec, StripFootingSpec, TrussChord, TrussSpec, TrussWeb,
-    RailingSpec, RoofKind, RoofSpec, RunSpec, SepSpec, ShaftSpec, SlabSpec, StairSpec, SystemKind, ZoneSpec,
+    FootingStep, LayerSpec, OpeningSpec as Op, PipeMaterial, RaftSpec, RailingHost, RailingSpec,
+    RampSpec, RoofKind, RoofSpec, RunSpec, SepSpec, ShaftSpec, SlabSpec, StairSpec,
+    StripFootingSpec, SystemKind, TrussChord, TrussSpec, TrussWeb, ZoneSpec,
 };
 use std::collections::HashMap;
 
@@ -266,8 +266,12 @@ pub(crate) fn fixture() -> Fx {
     // clear of the footings at x 300..316: a line through one would win its plan click
     ids.insert(
         "grid",
-        m.add_grid(&ddc_model::GridSpec::line("E1", (400.0, 0.0), (400.0, 10.0)))
-            .unwrap(),
+        m.add_grid(&ddc_model::GridSpec::line(
+            "E1",
+            (400.0, 0.0),
+            (400.0, 10.0),
+        ))
+        .unwrap(),
     );
     ids.insert(
         "ref_plane",
@@ -393,7 +397,8 @@ pub(crate) fn fixture() -> Fx {
     let ctype = m.comp_types(family).unwrap()[0].0;
     ids.insert(
         "comp",
-        m.add_component(&CompSpec::at(lv, ctype, 120.0, 0.0)).unwrap(),
+        m.add_component(&CompSpec::at(lv, ctype, 120.0, 0.0))
+            .unwrap(),
     );
     ids.insert(
         "shaft",
@@ -663,7 +668,10 @@ fn every_spec_field_has_a_row_or_a_reason() {
                 }
             ),
         ),
-        ("room_sep", format!("{:#?}", m.room_sep(id("room_sep")).unwrap())),
+        (
+            "room_sep",
+            format!("{:#?}", m.room_sep(id("room_sep")).unwrap()),
+        ),
         // the detail line of the element matrix fixture; it has no panel rows
         (
             "anno",
@@ -855,7 +863,10 @@ fn make_editable_keeps_the_source_by_default() {
     let before = fx.ed.model.imported_mesh(id).unwrap().mesh.positions.len();
     make_editable(&mut fx.ed, id);
     let left = fx.ed.model.imported_mesh(id).unwrap().mesh.positions.len();
-    assert_eq!(left, before, "the source mesh stays whether or not it converted");
+    assert_eq!(
+        left, before,
+        "the source mesh stays whether or not it converted"
+    );
 }
 
 #[test]
@@ -881,7 +892,11 @@ fn stored_values_named_like_dimensions_are_tagged() {
     ] {
         assert_eq!(looks_geometric(key), geometric, "{key}");
     }
-    for (k, geometric) in [("gp_dims_height", true), ("gp_deps_offset", true), ("gp_material", false)] {
+    for (k, geometric) in [
+        ("gp_dims_height", true),
+        ("gp_deps_offset", true),
+        ("gp_material", false),
+    ] {
         let key = crate::app2_fx::fx(k);
         assert_eq!(looks_geometric(&key), geometric, "{key}");
     }

@@ -35,17 +35,27 @@ fn the_bench_covers_thirty_briefs_every_group_and_fourteen_metrics() {
     for g in GROUPS {
         assert!(groups.contains(g), "no brief of group {g}");
     }
-    assert!(groups.iter().all(|g| GROUPS.contains(g)), "unknown group in {groups:?}");
+    assert!(
+        groups.iter().all(|g| GROUPS.contains(g)),
+        "unknown group in {groups:?}"
+    );
     assert!(suite::METRICS.len() >= 14);
     let ids: BTreeSet<&str> = suite::METRICS.iter().map(|m| m.id).collect();
     assert_eq!(ids.len(), suite::METRICS.len(), "metric ids are unique");
-    assert!(suite::METRICS.iter().all(|m| m.short.len() <= 7 && m.tol >= 0.0));
-    assert!(briefs.iter().any(|b| b.plot.is_some() && b.slope.is_some()), "a steep site");
+    assert!(suite::METRICS
+        .iter()
+        .all(|m| m.short.len() <= 7 && m.tol >= 0.0));
+    assert!(
+        briefs.iter().any(|b| b.plot.is_some() && b.slope.is_some()),
+        "a steep site"
+    );
 }
 
 fn report_path() -> std::path::PathBuf {
-    std::env::var_os("DDC_BENCH_OUT")
-        .map_or_else(|| suite::crate_dir().join("../../target/ddc-bench-report.json"), Into::into)
+    std::env::var_os("DDC_BENCH_OUT").map_or_else(
+        || suite::crate_dir().join("../../target/ddc-bench-report.json"),
+        Into::into,
+    )
 }
 
 #[test]
@@ -93,8 +103,17 @@ fn the_bench_holds_against_the_baseline() {
 #[test]
 fn the_measures_do_not_depend_on_where_the_project_stands() {
     let briefs = suite::load_briefs();
-    for name in ["house_2_storeys", "section_5", "office_4_storeys", "clinic_preset", "basement_office"] {
-        let b = briefs.iter().find(|b| b.name == name).unwrap_or_else(|| panic!("{name}"));
+    for name in [
+        "house_2_storeys",
+        "section_5",
+        "office_4_storeys",
+        "clinic_preset",
+        "basement_office",
+    ] {
+        let b = briefs
+            .iter()
+            .find(|b| b.name == name)
+            .unwrap_or_else(|| panic!("{name}"));
         let mut moved = b.clone();
         moved.spec["origin"] = json!([100.0, 50.0]);
         let (here, there) = (suite::measure(b), suite::measure(&moved));

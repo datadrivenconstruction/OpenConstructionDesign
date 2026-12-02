@@ -366,12 +366,23 @@ fn knife_plated(c: &Conn, braces: usize) {
         let kinds: Vec<Role> = b.plies.iter().map(|i| c.parts[*i].role).collect();
         assert_eq!(kinds, [Role::Gusset, Role::Plate]);
         let plies: f64 = b.plies.iter().map(|i| t(*i)).sum();
-        assert!((b.grip - plies).abs() < 1e-9, "grip {} over {plies}", b.grip);
+        assert!(
+            (b.grip - plies).abs() < 1e-9,
+            "grip {} over {plies}",
+            b.grip
+        );
         let need = cat.bolt_need(&b.size, b.grip);
-        assert!(cat.bolt_length(need).is_some(), "grip {} has no stock bolt", b.grip);
+        assert!(
+            cat.bolt_length(need).is_some(),
+            "grip {} has no stock bolt",
+            b.grip
+        );
     }
     assert_eq!(count(c, Role::Plate), braces);
-    assert!(count(c, Role::Weld) >= 4 * braces, "two walls, both plate faces");
+    assert!(
+        count(c, Role::Weld) >= 4 * braces,
+        "two walls, both plate faces"
+    );
     let notes = c.notes.iter().filter(|n| n.contains("knife plate")).count();
     assert_eq!(notes, braces);
 }
@@ -478,7 +489,10 @@ fn detailing_sheet_keeps_the_rules_and_computes_no_resistance() {
     assert!(s.rules_kept(), "{:?}", s.findings);
     assert_eq!(s.kind, "rigid_end_plate");
     assert_eq!(s.stiffeners, 4);
-    assert_eq!(s.groups.iter().map(|g| g.count).sum::<usize>(), c.bolts.len());
+    assert_eq!(
+        s.groups.iter().map(|g| g.count).sum::<usize>(),
+        c.bolts.len()
+    );
     for g in &s.groups {
         assert_eq!(g.bolt, "M20 10.9");
         assert!(g.pitch.is_some_and(|x| x >= g.pitch_min - 1e-9), "{g:?}");

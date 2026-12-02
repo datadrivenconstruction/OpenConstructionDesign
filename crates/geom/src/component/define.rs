@@ -51,8 +51,16 @@ pub struct RefDef {
 #[derive(Clone, Debug, PartialEq)]
 pub enum ConsDef {
     /// b - a = value (a parameter name or a literal).
-    Dim { value: String, a: String, b: String },
-    Angle { value: String, a: String, b: String },
+    Dim {
+        value: String,
+        a: String,
+        b: String,
+    },
+    Angle {
+        value: String,
+        a: String,
+        b: String,
+    },
     Eq(Vec<String>),
     Align(String, String),
 }
@@ -66,10 +74,27 @@ pub enum ProfileDef {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum FormShape {
-    Extrude { profile: ProfileDef, dir: Axis, from: String, to: String },
-    Revolve { profile: ProfileDef, axis: [String; 2], angle: String },
-    Sweep { profile: ProfileDef, path: Vec<[String; 3]> },
-    Blend { bottom: ProfileDef, top: ProfileDef, from: String, to: String },
+    Extrude {
+        profile: ProfileDef,
+        dir: Axis,
+        from: String,
+        to: String,
+    },
+    Revolve {
+        profile: ProfileDef,
+        axis: [String; 2],
+        angle: String,
+    },
+    Sweep {
+        profile: ProfileDef,
+        path: Vec<[String; 3]>,
+    },
+    Blend {
+        bottom: ProfileDef,
+        top: ProfileDef,
+        from: String,
+        to: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -152,7 +177,8 @@ pub const SWEEP_STEPS: usize = 16;
 
 fn ident(s: &str) -> bool {
     let mut c = s.chars();
-    c.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+    c.next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && c.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
@@ -190,9 +216,13 @@ impl FamilyDef {
     fn assignments(&self, path: &str, vals: &[(String, Lit)]) -> Result<String, Rejection> {
         let mut out = vec![];
         for (k, (n, v)) in vals.iter().enumerate() {
-            let p = self
-                .param(n)
-                .ok_or_else(|| rej(format!("{path}/{k}"), "unknown", format!("unknown parameter {n}")))?;
+            let p = self.param(n).ok_or_else(|| {
+                rej(
+                    format!("{path}/{k}"),
+                    "unknown",
+                    format!("unknown parameter {n}"),
+                )
+            })?;
             let s = self
                 .lit(p, v)
                 .map_err(|m| rej(format!("{path}/{k}"), "invalid", m))?;
@@ -204,7 +234,11 @@ impl FamilyDef {
     /// Structural checks that the text parser cannot attribute to a definition path.
     fn check(&self) -> Result<(), Rejection> {
         if !line_safe(&self.name) || self.name.contains('"') {
-            return Err(rej("/name", "invalid", "family name must be one line without quotes"));
+            return Err(rej(
+                "/name",
+                "invalid",
+                "family name must be one line without quotes",
+            ));
         }
         let mut seen: Vec<&str> = vec![];
         let names = self
@@ -212,11 +246,25 @@ impl FamilyDef {
             .iter()
             .enumerate()
             .map(|(i, p)| (format!("/params/{i}"), p.name.as_str()))
-            .chain(self.refs.iter().enumerate().map(|(i, r)| (format!("/refs/{i}"), r.name.as_str())))
-            .chain(self.forms.iter().enumerate().map(|(i, f)| (format!("/forms/{i}"), f.name.as_str())));
+            .chain(
+                self.refs
+                    .iter()
+                    .enumerate()
+                    .map(|(i, r)| (format!("/refs/{i}"), r.name.as_str())),
+            )
+            .chain(
+                self.forms
+                    .iter()
+                    .enumerate()
+                    .map(|(i, f)| (format!("/forms/{i}"), f.name.as_str())),
+            );
         for (path, n) in names {
             if !ident(n) {
-                return Err(rej(path, "invalid", format!("name '{n}' is not an identifier")));
+                return Err(rej(
+                    path,
+                    "invalid",
+                    format!("name '{n}' is not an identifier"),
+                ));
             }
             if seen.contains(&n) {
                 return Err(rej(path, "duplicate", format!("name {n} is used twice")));
@@ -226,19 +274,38 @@ impl FamilyDef {
         for (i, p) in self.params.iter().enumerate() {
             let path = format!("/params/{i}");
             if p.formula.is_some() && p.default.is_some() {
-                return Err(rej(path, "invalid", format!("parameter {}: formula and default are exclusive", p.name)));
+                return Err(rej(
+                    path,
+                    "invalid",
+                    format!("parameter {}: formula and default are exclusive", p.name),
+                ));
             }
             if p.formula.as_deref().is_some_and(|f| !line_safe(f)) {
-                return Err(rej(path, "invalid", format!("parameter {}: formula must be one line", p.name)));
+                return Err(rej(
+                    path,
+                    "invalid",
+                    format!("parameter {}: formula must be one line", p.name),
+                ));
             }
-            if p.unit.as_deref().is_some_and(|u| !u.chars().all(|c| c.is_ascii_alphanumeric())) {
+            if p.unit
+                .as_deref()
+                .is_some_and(|u| !u.chars().all(|c| c.is_ascii_alphanumeric()))
+            {
                 return Err(rej(path, "unit", format!("parameter {}: bad unit", p.name)));
             }
             if p.kind.is_text() && (p.min.is_some() || p.max.is_some()) {
-                return Err(rej(path, "invalid", format!("parameter {}: text has no range", p.name)));
+                return Err(rej(
+                    path,
+                    "invalid",
+                    format!("parameter {}: text has no range", p.name),
+                ));
             }
             if [p.min, p.max].iter().flatten().any(|v| !v.is_finite()) {
-                return Err(rej(path, "invalid", format!("parameter {}: range must be finite", p.name)));
+                return Err(rej(
+                    path,
+                    "invalid",
+                    format!("parameter {}: range must be finite", p.name),
+                ));
             }
         }
         let exprs = self
@@ -261,31 +328,57 @@ impl FamilyDef {
                 };
                 (format!("/constraints/{i}"), v)
             }))
-            .chain(self.forms.iter().enumerate().map(|(i, f)| (format!("/forms/{i}"), f.exprs())));
+            .chain(
+                self.forms
+                    .iter()
+                    .enumerate()
+                    .map(|(i, f)| (format!("/forms/{i}"), f.exprs())),
+            );
         for (path, v) in exprs {
-            if let Some(bad) = v.iter().find(|s| !line_safe(s) || s.contains([',', '(', ')']) && !balanced(s)) {
-                return Err(rej(path, "invalid", format!("'{bad}' must be one balanced line")));
+            if let Some(bad) = v
+                .iter()
+                .find(|s| !line_safe(s) || s.contains([',', '(', ')']) && !balanced(s))
+            {
+                return Err(rej(
+                    path,
+                    "invalid",
+                    format!("'{bad}' must be one balanced line"),
+                ));
             }
         }
         for (i, c) in self.constraints.iter().enumerate() {
             let planes: Vec<&String> = match c {
-                ConsDef::Dim { a, b, .. } | ConsDef::Angle { a, b, .. } | ConsDef::Align(a, b) => vec![a, b],
+                ConsDef::Dim { a, b, .. } | ConsDef::Angle { a, b, .. } | ConsDef::Align(a, b) => {
+                    vec![a, b]
+                }
                 ConsDef::Eq(n) => n.iter().collect(),
             };
             if let Some(bad) = planes.iter().find(|s| !ident(s)) {
-                return Err(rej(format!("/constraints/{i}"), "invalid", format!("plane '{bad}' is not an identifier")));
+                return Err(rej(
+                    format!("/constraints/{i}"),
+                    "invalid",
+                    format!("plane '{bad}' is not an identifier"),
+                ));
             }
         }
         for (i, f) in self.forms.iter().enumerate() {
             if let Some(m) = &f.material {
                 if !ident(m) {
-                    return Err(rej(format!("/forms/{i}/material"), "invalid", format!("material '{m}' is not a parameter name")));
+                    return Err(rej(
+                        format!("/forms/{i}/material"),
+                        "invalid",
+                        format!("material '{m}' is not a parameter name"),
+                    ));
                 }
             }
         }
         for (i, t) in self.types.iter().enumerate() {
             if !line_safe(&t.name) || t.name.contains('"') {
-                return Err(rej(format!("/types/{i}"), "invalid", "type name must be one line without quotes"));
+                return Err(rej(
+                    format!("/types/{i}"),
+                    "invalid",
+                    "type name must be one line without quotes",
+                ));
             }
         }
         Ok(())
@@ -296,7 +389,10 @@ impl FamilyDef {
         self.check()?;
         let mut out: Vec<(String, String)> = vec![
             (format!("family {}", self.name), "/name".into()),
-            (format!("category {}", self.category.name()), "/category".into()),
+            (
+                format!("category {}", self.category.name()),
+                "/category".into(),
+            ),
             (format!("host {}", self.hosting.name()), "/hosting".into()),
             ("status draft".into(), "/name".into()),
         ];
@@ -305,10 +401,15 @@ impl FamilyDef {
             let scope = if p.instance { "instance" } else { "type" };
             let tail = match (&p.formula, &p.default) {
                 (Some(f), _) => format!(" = {}", f.trim()),
-                (None, Some(v)) => format!(" {}", self.lit(p, v).map_err(|m| rej(&path, "invalid", m))?),
+                (None, Some(v)) => {
+                    format!(" {}", self.lit(p, v).map_err(|m| rej(&path, "invalid", m))?)
+                }
                 (None, None) => String::new(),
             };
-            out.push((format!("param {} {} {scope}{tail}", p.name, p.kind.name()), path.clone()));
+            out.push((
+                format!("param {} {} {scope}{tail}", p.name, p.kind.name()),
+                path.clone(),
+            ));
             if p.min.is_some() || p.max.is_some() {
                 let b = |x: Option<f64>| x.map_or("_".to_string(), |x| num_lit(x, &p.unit));
                 out.push((format!("limit {} {} {}", p.name, b(p.min), b(p.max)), path));
@@ -399,15 +500,30 @@ impl ProfileDef {
 impl FormDef {
     fn line(&self) -> String {
         let mut s = match &self.shape {
-            FormShape::Extrude { profile, dir, from, to } => {
+            FormShape::Extrude {
+                profile,
+                dir,
+                from,
+                to,
+            } => {
                 let d = match dir {
                     Axis::X => " dir(x)",
                     Axis::Y => " dir(y)",
                     Axis::Z => "",
                 };
-                format!("extrude {} {} z({}, {}){d}", self.name, profile.text(), from.trim(), to.trim())
+                format!(
+                    "extrude {} {} z({}, {}){d}",
+                    self.name,
+                    profile.text(),
+                    from.trim(),
+                    to.trim()
+                )
             }
-            FormShape::Revolve { profile, axis, angle } => format!(
+            FormShape::Revolve {
+                profile,
+                axis,
+                angle,
+            } => format!(
                 "revolve {} {} axis({}) angle({})",
                 self.name,
                 profile.text(),
@@ -415,9 +531,19 @@ impl FormDef {
                 angle.trim()
             ),
             FormShape::Sweep { profile, path } => {
-                format!("sweep {} {} path({})", self.name, profile.text(), join(path))
+                format!(
+                    "sweep {} {} path({})",
+                    self.name,
+                    profile.text(),
+                    join(path)
+                )
             }
-            FormShape::Blend { bottom, top, from, to } => format!(
+            FormShape::Blend {
+                bottom,
+                top,
+                from,
+                to,
+            } => format!(
                 "blend {} {} {} z({}, {})",
                 self.name,
                 bottom.text(),
@@ -436,12 +562,18 @@ impl FormDef {
     }
     fn exprs(&self) -> Vec<&str> {
         match &self.shape {
-            FormShape::Extrude { profile, from, to, .. } => {
+            FormShape::Extrude {
+                profile, from, to, ..
+            } => {
                 let mut v = profile.exprs();
                 v.extend([from.as_str(), to.as_str()]);
                 v
             }
-            FormShape::Revolve { profile, axis, angle } => {
+            FormShape::Revolve {
+                profile,
+                axis,
+                angle,
+            } => {
                 let mut v = profile.exprs();
                 v.extend(axis.iter().map(|s| s.as_str()));
                 v.push(angle.as_str());
@@ -452,7 +584,12 @@ impl FormDef {
                 v.extend(path.iter().flatten().map(|s| s.as_str()));
                 v
             }
-            FormShape::Blend { bottom, top, from, to } => {
+            FormShape::Blend {
+                bottom,
+                top,
+                from,
+                to,
+            } => {
                 let mut v = bottom.exprs();
                 v.extend(top.exprs());
                 v.extend([from.as_str(), to.as_str()]);
@@ -480,12 +617,25 @@ fn reject(d: &FamilyDef, paths: &[String], e: &FamilyError) -> Rejection {
             .iter()
             .position(|p| p.name == n)
             .map(|i| format!("/params/{i}"))
-            .or_else(|| d.refs.iter().position(|r| r.name == n).map(|i| format!("/refs/{i}")))
-            .or_else(|| d.forms.iter().position(|x| x.name == n).map(|i| format!("/forms/{i}")))
+            .or_else(|| {
+                d.refs
+                    .iter()
+                    .position(|r| r.name == n)
+                    .map(|i| format!("/refs/{i}"))
+            })
+            .or_else(|| {
+                d.forms
+                    .iter()
+                    .position(|x| x.name == n)
+                    .map(|i| format!("/forms/{i}"))
+            })
     };
     match e {
         FamilyError::Parse { line, msg } => rej(
-            paths.get(line.saturating_sub(1)).cloned().unwrap_or_default(),
+            paths
+                .get(line.saturating_sub(1))
+                .cloned()
+                .unwrap_or_default(),
             "parse",
             msg.clone(),
         ),
@@ -499,17 +649,21 @@ fn reject(d: &FamilyDef, paths: &[String], e: &FamilyError) -> Rejection {
             if msg.starts_with(OUT_OF_RANGE) {
                 return rej(path, "out_of_range", format!("parameter {name} {msg}"));
             }
-            let formula = d
-                .param(name)
-                .and_then(|p| p.formula.clone())
-                .or_else(|| {
-                    d.refs.iter().find(|r| r.name == *name).and_then(|r| match &r.at {
+            let formula = d.param(name).and_then(|p| p.formula.clone()).or_else(|| {
+                d.refs
+                    .iter()
+                    .find(|r| r.name == *name)
+                    .and_then(|r| match &r.at {
                         RefAt::Formula(s) => Some(s.clone()),
                         RefAt::Free(_) => None,
                     })
-                });
+            });
             match formula {
-                Some(src) => rej(path, "formula", format!("formula {name} = {}: {msg}", src.trim())),
+                Some(src) => rej(
+                    path,
+                    "formula",
+                    format!("formula {name} = {}: {msg}", src.trim()),
+                ),
                 None => rej(path, "invalid", format!("parameter {name}: {msg}")),
             }
         }
@@ -577,7 +731,11 @@ pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
             return Err(r);
         }
     }
-    let base: Vec<(String, Value)> = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
+    let base: Vec<(String, Value)> = f
+        .types
+        .first()
+        .map(|t| t.values.clone())
+        .unwrap_or_default();
     if f.types.is_empty() {
         if let Some(e) = flex::try_values(&f, &[], &[]).failure {
             return Err(reject_failure(d, &f, &paths, &e));

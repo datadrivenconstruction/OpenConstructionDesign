@@ -102,11 +102,17 @@ mod tests {
         // same list again: nothing written
         assert!(!m.set_saved_filters(&list(&["doors width>900"])).unwrap());
         assert_eq!(ops(&m), n + 1);
-        assert!(m.set_saved_filters(&list(&["doors width>900", "walls"])).unwrap());
+        assert!(m
+            .set_saved_filters(&list(&["doors width>900", "walls"]))
+            .unwrap());
         m.undo().unwrap();
         assert_eq!(m.saved_filters().unwrap(), Some(list(&["doors width>900"])));
         m.undo().unwrap();
-        assert_eq!(m.saved_filters().unwrap(), None, "first store undone: no row left");
+        assert_eq!(
+            m.saved_filters().unwrap(),
+            None,
+            "first store undone: no row left"
+        );
     }
 
     #[test]
@@ -137,10 +143,18 @@ mod tests {
         m.set_view3d_style_code(2).unwrap();
         let put = |m: &Model, k: &str| {
             m.sql()
-                .execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?1, 5)", [k])
+                .execute(
+                    "INSERT OR REPLACE INTO meta(key, value) VALUES (?1, 5)",
+                    [k],
+                )
                 .unwrap();
         };
-        for k in ["view:zoom", "pref:w", "phase_current", "src_shared_hash:ifc"] {
+        for k in [
+            "view:zoom",
+            "pref:w",
+            "phase_current",
+            "src_shared_hash:ifc",
+        ] {
             put(&m, k);
         }
         assert_eq!(m.content_hash().unwrap(), h0, "view state and bookkeeping");

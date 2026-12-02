@@ -17,20 +17,27 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-
 fn diag_rows(ed: &Editor, sql: &str) -> String {
     let mut st = ed.model.sql().prepare(sql).unwrap();
     let n = st.column_count();
     let rows: Vec<String> = st
         .query_map([], |r| {
-            Ok((0..n).map(|i| format!("{:?}", r.get::<_, rusqlite::types::Value>(i).unwrap())).collect::<Vec<_>>().join("|"))
+            Ok((0..n)
+                .map(|i| format!("{:?}", r.get::<_, rusqlite::types::Value>(i).unwrap()))
+                .collect::<Vec<_>>()
+                .join("|"))
         })
         .unwrap()
         .map(|x| x.unwrap())
         .collect();
-    format!("DIAG {sql}
-  {}", rows.join("
-  "))
+    format!(
+        "DIAG {sql}
+  {}",
+        rows.join(
+            "
+  "
+        )
+    )
 }
 
 fn editor() -> Editor {
@@ -101,7 +108,11 @@ fn a_nine_storey_section_is_drafted_applied_in_one_step_and_exported() {
         .collect();
     assert!(open.is_empty(), "rooms not closed in the model: {open:?}");
     assert_eq!(count(&ed.model, "stair"), stairs_of(&spec));
-    assert_eq!(count(&ed.model, "roof"), roofs_of(&spec), "the roof parted round the stair heads");
+    assert_eq!(
+        count(&ed.model, "roof"),
+        roofs_of(&spec),
+        "the roof parted round the stair heads"
+    );
     // guards: both sides of every stair, and the flat roof deck inside its parapet
     let rails = |w: &str| -> i64 {
         let q = format!("SELECT count(*) FROM railing WHERE {w}");
@@ -143,7 +154,12 @@ fn ms_since(t: Instant) -> f64 {
 
 fn phases_json(p: &[ddc_model::perf::Phase]) -> serde_json::Value {
     p.iter()
-        .map(|x| (x.name.to_string(), json!([(x.ms * 10.0).round() / 10.0, x.calls])))
+        .map(|x| {
+            (
+                x.name.to_string(),
+                json!([(x.ms * 10.0).round() / 10.0, x.calls]),
+            )
+        })
         .collect::<serde_json::Map<_, _>>()
         .into()
 }
@@ -151,7 +167,9 @@ fn phases_json(p: &[ddc_model::perf::Phase]) -> serde_json::Value {
 fn openings_of(ed: &Editor, kind: &str) -> i64 {
     ed.model
         .sql()
-        .query_row("SELECT count(*) FROM opening WHERE kind=?1", [kind], |r| r.get(0))
+        .query_row("SELECT count(*) FROM opening WHERE kind=?1", [kind], |r| {
+            r.get(0)
+        })
         .unwrap()
 }
 
@@ -181,8 +199,14 @@ fn assert_wall_cuts_keep_the_scene(ed: &mut Editor) {
     assert_eq!(cached.len(), levels.len());
     for (k, (a, b)) in cached.iter().zip(&full).enumerate() {
         assert!(!a.0.is_empty() || b.0.is_empty(), "level {k}: no scene");
-        assert!(a.0 == b.0, "level {k}: the cached wall cut changed the scene");
-        assert_eq!(a.1, b.1, "level {k}: the cached wall cut changed the issues");
+        assert!(
+            a.0 == b.0,
+            "level {k}: the cached wall cut changed the scene"
+        );
+        assert_eq!(
+            a.1, b.1,
+            "level {k}: the cached wall cut changed the issues"
+        );
     }
 }
 
@@ -220,7 +244,10 @@ fn a_nine_storey_section_drafts_and_applies_within_budget() {
     let apply_ms = ms_since(t);
     let applied = ddc_model::perf::take();
     let t = Instant::now();
-    assert!(s.wait_idle(&mut ed, WAIT), "the worker did not take the Apply");
+    assert!(
+        s.wait_idle(&mut ed, WAIT),
+        "the worker did not take the Apply"
+    );
     let worker_ms = ms_since(t);
     let worker = ddc_model::perf::take();
     ddc_model::perf::enable(false);
@@ -253,7 +280,14 @@ fn a_nine_storey_section_drafts_and_applies_within_budget() {
     if let Ok(p) = std::env::var("DDC_APPLY_TABLES") {
         let lines: Vec<String> = tables
             .iter()
-            .map(|t| format!("{} {} {:016x}", t.0, t.1.len(), hash_of(std::slice::from_ref(t))))
+            .map(|t| {
+                format!(
+                    "{} {} {:016x}",
+                    t.0,
+                    t.1.len(),
+                    hash_of(std::slice::from_ref(t))
+                )
+            })
             .collect();
         std::fs::write(p, lines.join("\n")).unwrap();
     }
@@ -275,11 +309,20 @@ fn a_nine_storey_section_drafts_and_applies_within_budget() {
     eprintln!("apply1 bench: {line}");
     if let Ok(p) = std::env::var("DDC_PERF_LEDGER") {
         use std::io::Write;
-        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(p).unwrap();
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(p)
+            .unwrap();
         writeln!(f, "{line}").unwrap();
     }
     if got != want {
-        eprintln!("DIAG reply project keys: {:?}", reply["project"].as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()));
+        eprintln!(
+            "DIAG reply project keys: {:?}",
+            reply["project"]
+                .as_object()
+                .map(|o| o.keys().cloned().collect::<Vec<_>>())
+        );
         eprintln!("DIAG counts {}", reply["project"]["counts"]);
         eprintln!("DIAG warn {}", reply["project"]["warnings"]);
         for q in [
@@ -338,7 +381,10 @@ fn an_office_with_vav_applies_its_mechanical_design_as_connected_elements() {
     use ddc_model::SystemKind;
     let mut ed = editor();
     let spec = json!({"typology": "office", "floors": 3, "rules": {"mep.hvac.system": "vav"}});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("generate_project", json!({"spec": spec}))],
+    );
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     apply_and_check(&mut s, &mut ed);
@@ -359,20 +405,38 @@ fn an_office_with_vav_applies_its_mechanical_design_as_connected_elements() {
         .collect();
     let joined = |c: i64, names: &[&str]| {
         for n in names {
-            assert!(linked.contains(&(c, n.to_string())), "unit {c}: {n} is not joined");
+            assert!(
+                linked.contains(&(c, n.to_string())),
+                "unit {c}: {n} is not joined"
+            );
         }
     };
     for &b in &boxes {
         joined(b, &["Inlet", "Outlet", "hw_flow", "hw_return"]);
     }
-    joined(ahu[0], &["Supply", "Return", "chw_flow", "chw_return", "hw_flow", "hw_return"]);
+    joined(
+        ahu[0],
+        &[
+            "Supply",
+            "Return",
+            "chw_flow",
+            "chw_return",
+            "hw_flow",
+            "hw_return",
+        ],
+    );
     for &p in &pumps {
         joined(p, &["Suction", "Discharge"]);
     }
     // ducts with their fittings, water pipes, and networks the checks find whole
     let fits = m.mep_fittings(None).unwrap();
     let kind = |k: &str| fits.iter().filter(|f| f.kind.name() == k).count();
-    assert!(kind("elbow") > 0 && kind("tee") > 0, "{} elbows, {} tees", kind("elbow"), kind("tee"));
+    assert!(
+        kind("elbow") > 0 && kind("tee") > 0,
+        "{} elbows, {} tees",
+        kind("elbow"),
+        kind("tee")
+    );
     let mut runs: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
     for c in m.mep_check_all().unwrap() {
         assert_eq!(c.errors(), 0, "system {}: {:?}", c.name, c.issues);
@@ -384,9 +448,19 @@ fn an_office_with_vav_applies_its_mechanical_design_as_connected_elements() {
         };
         *runs.entry(k).or_default() += c.runs.len();
     }
-    assert!(runs.get("air").copied().unwrap_or(0) > boxes.len(), "{runs:?}");
-    assert!(runs.get("chw").copied().unwrap_or(0) > 0 && runs.get("hw").copied().unwrap_or(0) > 0, "{runs:?}");
-    eprintln!("hvac2 e2e: {} VAV boxes, {} fittings, runs {runs:?}", boxes.len(), fits.len());
+    assert!(
+        runs.get("air").copied().unwrap_or(0) > boxes.len(),
+        "{runs:?}"
+    );
+    assert!(
+        runs.get("chw").copied().unwrap_or(0) > 0 && runs.get("hw").copied().unwrap_or(0) > 0,
+        "{runs:?}"
+    );
+    eprintln!(
+        "hvac2 e2e: {} VAV boxes, {} fittings, runs {runs:?}",
+        boxes.len(),
+        fits.len()
+    );
 }
 
 #[test]
@@ -428,12 +502,18 @@ fn a_curved_facade_applies_as_one_arc_wall_per_storey_exports_and_undoes() {
     let mut flat = editor();
     let (mut s, _) = run(
         &mut flat,
-        vec![tool("generate_project", json!({"spec": {"typology": "office", "floors": 2}}))],
+        vec![tool(
+            "generate_project",
+            json!({"spec": {"typology": "office", "floors": 2}}),
+        )],
     );
     apply_and_check(&mut s, &mut flat);
     let mut ed = editor();
     let spec = json!({"typology": "office", "floors": 2, "design": {"curve": 2.5}});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("generate_project", json!({"spec": spec}))],
+    );
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let walls0 = count(&ed.model, "wall");
@@ -446,7 +526,12 @@ fn a_curved_facade_applies_as_one_arc_wall_per_storey_exports_and_undoes() {
     }
     assert!(count(&ed.model, "wall") < count(&flat.model, "wall") + 2);
     // the arc axes reach the IFC file
-    assert!(curves(&ed) >= curves(&flat) + 2, "{} vs {}", curves(&ed), curves(&flat));
+    assert!(
+        curves(&ed) >= curves(&flat) + 2,
+        "{} vs {}",
+        curves(&ed),
+        curves(&flat)
+    );
     ed.undo();
     assert_eq!(count(&ed.model, "wall"), walls0);
     assert!(arc_walls(&ed).is_empty());
@@ -474,7 +559,10 @@ fn a_bad_spec_is_refused_with_every_problem_and_no_item() {
 fn stairs_of(spec: &serde_json::Value) -> i64 {
     let s = ddc_gen::project::parse_spec(spec).unwrap();
     let p = ddc_gen::project::build_project(&s).unwrap();
-    p.storeys.iter().map(|st| st.layout.stairs.len() as i64).sum()
+    p.storeys
+        .iter()
+        .map(|st| st.layout.stairs.len() as i64)
+        .sum()
 }
 
 /// Roof elements of a project of `spec`: the roof and the wings' roofs, a flat roof parted
@@ -504,7 +592,10 @@ fn prop_count(ed: &Editor, key: &str, value: i64) -> i64 {
 fn rated_walls_get_their_own_types_and_their_doors_a_rating() {
     let mut ed = editor();
     let provider = ScriptedProvider::new(vec![
-        vec![tool("generate_project", json!({"spec": {"typology": "office", "floors": 8}}))],
+        vec![tool(
+            "generate_project",
+            json!({"spec": {"typology": "office", "floors": 8}}),
+        )],
         vec![Script::Text("done".to_string())],
     ]);
     let mut s = start(&mut ed, cfg(provider));
@@ -512,7 +603,11 @@ fn rated_walls_get_their_own_types_and_their_doors_a_rating() {
     apply_and_check(&mut s, &mut ed);
     let sql = ed.model.sql();
     let rated_types: i64 = sql
-        .query_row("SELECT count(*) FROM wall_type WHERE name LIKE 'Gen % Wall EI%'", [], |r| r.get(0))
+        .query_row(
+            "SELECT count(*) FROM wall_type WHERE name LIKE 'Gen % Wall EI%'",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     assert!(rated_types >= 1, "no rated wall type");
     let rated_walls: i64 = sql
@@ -522,8 +617,13 @@ fn rated_walls_get_their_own_types_and_their_doors_a_rating() {
             |r| r.get(0),
         )
         .unwrap();
-    let per_storey: i64 = sql.query_row("SELECT count(*) FROM level", [], |r| r.get(0)).unwrap();
-    assert!(rated_walls >= per_storey - 1, "{rated_walls} rated wall(s) on {per_storey} levels");
+    let per_storey: i64 = sql
+        .query_row("SELECT count(*) FROM level", [], |r| r.get(0))
+        .unwrap();
+    assert!(
+        rated_walls >= per_storey - 1,
+        "{rated_walls} rated wall(s) on {per_storey} levels"
+    );
     let stated: i64 = sql
         .query_row(
             "SELECT count(*) FROM prop p JOIN wall w ON p.kind='wall' AND p.ref = w.id              JOIN wall_type t ON t.id = w.wtype              WHERE p.key='Pset_WallCommon.FireRating' AND p.value LIKE 'EI%' AND t.name LIKE 'Gen % Wall EI%'",
@@ -531,7 +631,10 @@ fn rated_walls_get_their_own_types_and_their_doors_a_rating() {
             |r| r.get(0),
         )
         .unwrap();
-    assert_eq!(stated, rated_walls, "every rated wall states its resistance");
+    assert_eq!(
+        stated, rated_walls,
+        "every rated wall states its resistance"
+    );
     let doors: i64 = sql
         .query_row("SELECT count(*) FROM prop WHERE kind='opening' AND key='Pset_DoorCommon.FireRating' AND value LIKE 'EI%'", [], |r| r.get(0))
         .unwrap();
@@ -545,7 +648,10 @@ fn fire_systems(ed: &Editor) -> BTreeMap<String, i64> {
     let sql = "SELECT s.name, (SELECT count(*) FROM mep_run r WHERE r.system = s.id) \
                FROM mep_system s WHERE s.kind = 'sprinkler'";
     let mut st = ed.model.sql().prepare(sql).unwrap();
-    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|x| x.unwrap()).collect()
+    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(|x| x.unwrap())
+        .collect()
 }
 
 /// The standpipes sync after the sprinklers in their own slot block: a revision that changes
@@ -554,25 +660,42 @@ fn fire_systems(ed: &Editor) -> BTreeMap<String, i64> {
 fn standpipes_and_sprinklers_survive_each_others_sync() {
     let mut ed = editor();
     let provider = two_turns(
-        tool("generate_project", json!({"spec": {"typology": "office", "floors": 11}})),
+        tool(
+            "generate_project",
+            json!({"spec": {"typology": "office", "floors": 11}}),
+        ),
         tool("revise_project", json!({"changes": {"floors": 12}})),
     );
     let mut s = start(&mut ed, cfg(provider.clone()));
     turn(&mut s, &mut ed, "make it", Mode::Propose);
     apply_and_check(&mut s, &mut ed);
     let first = fire_systems(&ed);
-    let pipes = |m: &BTreeMap<String, i64>| m.iter().filter(|(n, _)| n.starts_with("Standpipe")).map(|x| *x.1).collect::<Vec<i64>>();
+    let pipes = |m: &BTreeMap<String, i64>| {
+        m.iter()
+            .filter(|(n, _)| n.starts_with("Standpipe"))
+            .map(|x| *x.1)
+            .collect::<Vec<i64>>()
+    };
     let sp1 = pipes(&first);
     assert!(!sp1.is_empty() && sp1.iter().all(|n| *n > 0), "{first:?}");
-    assert!(first.values().all(|n| *n > 0), "a fire system lost its pipes: {first:?}");
+    assert!(
+        first.values().all(|n| *n > 0),
+        "a fire system lost its pipes: {first:?}"
+    );
     turn(&mut s, &mut ed, "twelve floors", Mode::Propose);
     apply_and_check(&mut s, &mut ed);
     let second = fire_systems(&ed);
     let sp2 = pipes(&second);
     assert_eq!(sp1.len(), sp2.len(), "{first:?} -> {second:?}");
     // one riser and one valve branch more per standpipe for the new storey
-    assert!(sp1.iter().zip(&sp2).all(|(a, b)| b > a), "{first:?} -> {second:?}");
-    assert!(second.values().all(|n| *n > 0), "a fire system lost its pipes: {second:?}");
+    assert!(
+        sp1.iter().zip(&sp2).all(|(a, b)| b > a),
+        "{first:?} -> {second:?}"
+    );
+    assert!(
+        second.values().all(|n| *n > 0),
+        "a fire system lost its pipes: {second:?}"
+    );
     assert_eq!(first.len(), second.len(), "{first:?} -> {second:?}");
 }
 
@@ -623,8 +746,14 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
         t.elapsed().as_secs_f64() * 1000.0,
         reply["changes"]
     );
-    assert_eq!(count(&ed.model, "stair"), stairs_of(&json!({"typology": "apartment_section", "floors": 12})));
-    assert_eq!(count(&ed.model, "roof"), roofs_of(&json!({"typology": "apartment_section", "floors": 12})));
+    assert_eq!(
+        count(&ed.model, "stair"),
+        stairs_of(&json!({"typology": "apartment_section", "floors": 12}))
+    );
+    assert_eq!(
+        count(&ed.model, "roof"),
+        roofs_of(&json!({"typology": "apartment_section", "floors": 12}))
+    );
     let walls12 = ids(&ed.model, "wall");
     let kept = walls9.iter().filter(|w| walls12.contains(w)).count();
     assert_eq!(kept, walls9.len(), "every wall of floors 1-9 keeps its id");
@@ -642,7 +771,11 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
         .filter(|(el, k)| keys12.get(*el) != Some(*k))
         .collect();
     // the old top floor gains its stair and the roof key stays: nothing may change key
-    assert!(moved.is_empty(), "keys changed: {:?}", &moved[..moved.len().min(5)]);
+    assert!(
+        moved.is_empty(),
+        "keys changed: {:?}",
+        &moved[..moved.len().min(5)]
+    );
     ed.undo();
     assert_eq!(count(&ed.model, "stair"), stairs9);
     assert_eq!(count(&ed.model, "level"), levels9);
@@ -656,10 +789,12 @@ fn generator_keys(ed: &Editor) -> BTreeMap<(String, i64), String> {
         .sql()
         .prepare("SELECT kind, ref, CAST(value AS TEXT) FROM prop WHERE key=?1")
         .unwrap();
-    st.query_map([ddc_model::KEY_PROP], |r| Ok(((r.get(0)?, r.get(1)?), r.get(2)?)))
-        .unwrap()
-        .map(|r| r.unwrap())
-        .collect()
+    st.query_map([ddc_model::KEY_PROP], |r| {
+        Ok(((r.get(0)?, r.get(1)?), r.get(2)?))
+    })
+    .unwrap()
+    .map(|r| r.unwrap())
+    .collect()
 }
 
 #[test]
@@ -730,17 +865,27 @@ fn a_hand_edited_room_is_pinned_and_a_revision_keeps_it() {
     };
     let mut ed = editor();
     let provider = two_turns(
-        tool("generate_project", json!({"spec": {"typology": "house", "floors": 1, "rooms": rooms(3)}})),
+        tool(
+            "generate_project",
+            json!({"spec": {"typology": "house", "floors": 1, "rooms": rooms(3)}}),
+        ),
         tool("revise_project", json!({"changes": {"rooms": rooms(2)}})),
     );
     let mut s = start(&mut ed, cfg(provider.clone()));
     turn(&mut s, &mut ed, "make it", Mode::Propose);
     apply_and_check(&mut s, &mut ed);
-    assert!(project_plan::hand_edited(&ed.model).unwrap().is_empty(), "nothing edited yet");
+    assert!(
+        project_plan::hand_edited(&ed.model).unwrap().is_empty(),
+        "nothing edited yet"
+    );
     let room: i64 = ed
         .model
         .sql()
-        .query_row("SELECT id FROM room WHERE name LIKE '%edroom%' ORDER BY id LIMIT 1", [], |r| r.get(0))
+        .query_row(
+            "SELECT id FROM room WHERE name LIKE '%edroom%' ORDER BY id LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     ed.model
         .sql()
@@ -753,7 +898,8 @@ fn a_hand_edited_room_is_pinned_and_a_revision_keeps_it() {
         .cloned()
         .unwrap_or_else(|| panic!("{edited:?}"));
     project_plan::pin(&mut ed.model, &pid, &at).unwrap();
-    let input = |ed: &Editor| project_plan::stored(&ed.model).unwrap().last().unwrap().1["input"].clone();
+    let input =
+        |ed: &Editor| project_plan::stored(&ed.model).unwrap().last().unwrap().1["input"].clone();
     let pinned = locks::of_brief(&input(&ed)).unwrap();
     assert_eq!(pinned.len(), 1);
     // pinning twice adds nothing
@@ -770,7 +916,11 @@ fn a_hand_edited_room_is_pinned_and_a_revision_keeps_it() {
     let now = input(&ed);
     let b = project_plan::build(&now).unwrap();
     assert!(pinned[0].holds(&now, &b.spec, &b.project), "{now}");
-    let beds = b.project.storeys[0].rooms.iter().filter(|r| r.kind == ddc_gen::project::RoomKind::Bedroom).count();
+    let beds = b.project.storeys[0]
+        .rooms
+        .iter()
+        .filter(|r| r.kind == ddc_gen::project::RoomKind::Bedroom)
+        .count();
     assert_eq!(beds, 2);
 }
 
@@ -892,7 +1042,10 @@ fn fewer_floors_delete_the_project_levels_and_more_bring_them_back() {
         .unwrap();
     assert_eq!(roof9, roof12, "the roof moves down in place");
     assert_eq!(on, "Roof");
-    assert_eq!(count(&ed.model, "stair"), stairs_of(&json!({"typology": "apartment_section", "floors": 9})));
+    assert_eq!(
+        count(&ed.model, "stair"),
+        stairs_of(&json!({"typology": "apartment_section", "floors": 9}))
+    );
 
     turn(&mut s, &mut ed, "twelve again", Mode::Propose);
     let results = tool_results(&provider);
@@ -904,7 +1057,10 @@ fn fewer_floors_delete_the_project_levels_and_more_bring_them_back() {
         names12,
         "the same levels and names as the first time"
     );
-    assert_eq!(count(&ed.model, "stair"), stairs_of(&json!({"typology": "apartment_section", "floors": 12})));
+    assert_eq!(
+        count(&ed.model, "stair"),
+        stairs_of(&json!({"typology": "apartment_section", "floors": 12}))
+    );
     ed.undo();
     assert_eq!(level_names(&ed), names9);
 }
@@ -913,7 +1069,11 @@ fn fewer_floors_delete_the_project_levels_and_more_bring_them_back() {
 fn roof_z(ed: &Editor) -> f64 {
     ed.model
         .sql()
-        .query_row("SELECT l.elevation FROM roof r JOIN level l ON l.id=r.level", [], |r| r.get(0))
+        .query_row(
+            "SELECT l.elevation FROM roof r JOIN level l ON l.id=r.level",
+            [],
+            |r| r.get(0),
+        )
         .unwrap()
 }
 
@@ -931,8 +1091,12 @@ fn a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes() {
     let mut s = start(&mut ed, cfg(provider.clone()));
     turn(&mut s, &mut ed, "a tower", Mode::Propose);
     apply_and_check(&mut s, &mut ed);
-    let (levels40, walls40, roofs40, z40) =
-        (count(&ed.model, "level"), ids(&ed.model, "wall"), ids(&ed.model, "roof"), roof_z(&ed));
+    let (levels40, walls40, roofs40, z40) = (
+        count(&ed.model, "level"),
+        ids(&ed.model, "wall"),
+        ids(&ed.model, "roof"),
+        roof_z(&ed),
+    );
     let names40 = level_names(&ed);
     let keys40 = generator_keys(&ed);
 
@@ -942,21 +1106,38 @@ fn a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes() {
     assert!(!err, "the 41st floor is refused: {last}");
     apply_and_check(&mut s, &mut ed);
     assert_eq!(count(&ed.model, "level"), levels40 + 1);
-    assert_eq!(ids(&ed.model, "roof"), roofs40, "the roof keeps its elements");
+    assert_eq!(
+        ids(&ed.model, "roof"),
+        roofs40,
+        "the roof keeps its elements"
+    );
     let z41 = roof_z(&ed);
-    assert!((z41 - z40 - 3.6).abs() < 1e-6, "the roof rises one storey: {z40} -> {z41}");
+    assert!(
+        (z41 - z40 - 3.6).abs() < 1e-6,
+        "the roof rises one storey: {z40} -> {z41}"
+    );
     let walls41 = ids(&ed.model, "wall");
     let kept = walls40.iter().filter(|w| walls41.contains(w)).count();
-    assert_eq!(kept, walls40.len(), "every wall of the 40 floors keeps its id");
+    assert_eq!(
+        kept,
+        walls40.len(),
+        "every wall of the 40 floors keeps its id"
+    );
     assert!(walls41.len() > walls40.len(), "the new storey brings walls");
     let keys41 = generator_keys(&ed);
     let moved: Vec<_> = keys40
         .iter()
         // the building's own parts; the fire mains are sized by the tower's height
-        .filter(|(el, _)| ["wall", "room", "opening", "slab", "roof", "stair"].contains(&el.0.as_str()))
+        .filter(|(el, _)| {
+            ["wall", "room", "opening", "slab", "roof", "stair"].contains(&el.0.as_str())
+        })
         .filter(|(el, k)| keys41.get(*el) != Some(*k))
         .collect();
-    assert!(moved.is_empty(), "keys changed: {:?}", &moved[..moved.len().min(5)]);
+    assert!(
+        moved.is_empty(),
+        "keys changed: {:?}",
+        &moved[..moved.len().min(5)]
+    );
 
     ed.undo();
     assert_eq!(level_names(&ed), names40);
@@ -986,7 +1167,10 @@ fn gallery_projects_are_drafted_applied_and_saved() {
         let t = Instant::now();
         // {"generator": id, "params": {...}} runs a registered generator instead of a brief
         let call = match spec["generator"].as_str() {
-            Some(id) => tool("run_generator", json!({"id": id, "params": spec["params"], "variants": 1})),
+            Some(id) => tool(
+                "run_generator",
+                json!({"id": id, "params": spec["params"], "variants": 1}),
+            ),
             None => tool("generate_project", json!({"spec": spec})),
         };
         let (mut s, provider) = run(&mut ed, vec![call]);
@@ -1014,7 +1198,10 @@ fn gallery_projects_are_drafted_applied_and_saved() {
 fn a_two_storey_house_with_services_applies_with_clean_networks_and_sized_circuits() {
     let mut ed = editor();
     let spec = json!({"typology": "house", "floors": 2, "services": true});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("generate_project", json!({"spec": spec}))],
+    );
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     apply_and_check(&mut s, &mut ed);
@@ -1061,44 +1248,74 @@ fn a_split_level_project_on_the_model_terrain_drafts_and_applies() {
     // a corridor wide enough for a platform lift beside each half-level flight
     let spec = json!({"typology": "office", "floors": 3, "roof": {"kind": "flat"}, "corridor": 2.6,
         "site": {"terrain": "model"}});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("generate_project", json!({"spec": spec}))],
+    );
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let reply = parsed(&results[0].0);
     let metrics = &reply["project"]["metrics"];
     assert!(metrics["split_drop"].as_f64().is_some(), "{metrics}");
-    assert!(metrics["split_platform_lifts"].as_f64().is_some_and(|n| n >= 1.0), "{metrics}");
-    assert!(metrics["cut_m3"].as_f64().is_some_and(|c| c > 0.0), "{metrics}");
+    assert!(
+        metrics["split_platform_lifts"]
+            .as_f64()
+            .is_some_and(|n| n >= 1.0),
+        "{metrics}"
+    );
+    assert!(
+        metrics["cut_m3"].as_f64().is_some_and(|c| c > 0.0),
+        "{metrics}"
+    );
     apply_and_check(&mut s, &mut ed);
     // two storeys and the roof above the current level, and a lower level under each storey
     assert_eq!(count(&ed.model, "level"), levels0 + 2 + 1 + 3);
     let names = level_names(&ed);
-    assert_eq!(names.iter().filter(|n| n.ends_with(" split")).count(), 3, "{names:?}");
+    assert_eq!(
+        names.iter().filter(|n| n.ends_with(" split")).count(),
+        3,
+        "{names:?}"
+    );
     assert_eq!(count(&ed.model, "roof"), 2, "the roof parts on the line");
     let open: Vec<i64> = ids(&ed.model, "room")
         .into_iter()
         .filter(|r| ed.model.room_quantities(*r).unwrap().is_none())
         .collect();
-    assert!(open.is_empty(), "rooms not closed across the half-levels: {open:?}");
+    assert!(
+        open.is_empty(),
+        "rooms not closed across the half-levels: {open:?}"
+    );
 }
 
 #[test]
 fn a_curtain_facade_exports_plates_and_mullions_with_the_spandrel_row_solid() {
     let mut ed = editor();
     let spec = json!({"typology": "office", "floors": 4, "features": ["curtain_wall"]});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("generate_project", json!({"spec": spec}))],
+    );
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     apply_and_check(&mut s, &mut ed);
     let walls = ids(&ed.model, "curtain_wall");
-    assert!(!walls.is_empty(), "the brief asked for a curtain wall and none was written");
+    assert!(
+        !walls.is_empty(),
+        "the brief asked for a curtain wall and none was written"
+    );
     // the spandrel row is solid, the rows above are glass
     let mut solid = 0;
     for &id in &walls {
         let l = ed.model.curtain_layout(id).unwrap();
         for (c, p) in l.layout.cells.iter().zip(&l.panels) {
             if c.j == 0 {
-                assert_eq!(p.kind, ddc_model::PanelKind::Solid, "wall {id} cell {},{}", c.i, c.j);
+                assert_eq!(
+                    p.kind,
+                    ddc_model::PanelKind::Solid,
+                    "wall {id} cell {},{}",
+                    c.i,
+                    c.j
+                );
                 solid += 1;
             }
         }
@@ -1106,8 +1323,15 @@ fn a_curtain_facade_exports_plates_and_mullions_with_the_spandrel_row_solid() {
     assert!(solid > 0);
     let classes = ifc_classes(&ed);
     let (plates, members) = (has(&classes, "IFCPLATE"), has(&classes, "IFCMEMBER"));
-    assert!(plates >= solid, "{plates} plates for {solid} solid panels: {classes:?}");
-    assert!(members > walls.len(), "{members} members (mullions, transoms) for {} walls", walls.len());
+    assert!(
+        plates >= solid,
+        "{plates} plates for {solid} solid panels: {classes:?}"
+    );
+    assert!(
+        members > walls.len(),
+        "{members} members (mullions, transoms) for {} walls",
+        walls.len()
+    );
 }
 
 #[test]
@@ -1133,8 +1357,15 @@ fn a_tower_grows_from_40_to_41_to_64_storeys_with_two_stairs_per_storey() {
         apply_and_check(&mut s, &mut ed);
         let spec = json!({"typology": "office", "floors": floors, "floor_height": 3.6});
         let stairs = count(&ed.model, "stair");
-        assert_eq!(stairs, stairs_of(&spec), "{floors} floors: stairs follow the fire rules");
-        assert!(stairs >= 2 * (floors - 1), "two stairs per storey: {stairs} at {floors}");
+        assert_eq!(
+            stairs,
+            stairs_of(&spec),
+            "{floors} floors: stairs follow the fire rules"
+        );
+        assert!(
+            stairs >= 2 * (floors - 1),
+            "two stairs per storey: {stairs} at {floors}"
+        );
     }
 }
 
@@ -1144,8 +1375,14 @@ fn a_lattice_tower_gets_its_200_m_platform_through_run_generator() {
     let (mut s, provider) = run(
         &mut ed,
         vec![
-            tool("run_generator", json!({"id": "steel_frame", "params": {"kind": "lattice_tower_300"}, "variants": 1})),
-            tool("run_generator", json!({"id": "steel_frame", "params": {"kind": "tower_platform", "at": 200}, "variants": 1})),
+            tool(
+                "run_generator",
+                json!({"id": "steel_frame", "params": {"kind": "lattice_tower_300"}, "variants": 1}),
+            ),
+            tool(
+                "run_generator",
+                json!({"id": "steel_frame", "params": {"kind": "tower_platform", "at": 200}, "variants": 1}),
+            ),
         ],
     );
     let results = tool_results(&provider);
@@ -1165,20 +1402,38 @@ fn a_lattice_tower_gets_its_200_m_platform_through_run_generator() {
 fn a_clt_office_brief_builds_a_timber_structure() {
     let mut ed = editor();
     let spec = json!({"typology": "office", "floors": 6, "features": ["clt", "glulam"]});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("generate_project", json!({"spec": spec}))],
+    );
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     apply_and_check(&mut s, &mut ed);
     let names = |q: &str| -> Vec<String> {
         let mut st = ed.model.sql().prepare(q).unwrap();
-        st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+        st.query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
     };
     let members = names("SELECT DISTINCT material FROM member_type");
-    assert!(members.iter().any(|m| m.to_lowercase().contains("glulam")), "{members:?}");
+    assert!(
+        members.iter().any(|m| m.to_lowercase().contains("glulam")),
+        "{members:?}"
+    );
     assert!(count(&ed.model, "beam") > 0, "no glulam beams");
     let floors = names("SELECT DISTINCT m.material FROM slab_type_layer m");
-    assert!(floors.iter().any(|m| m.to_lowercase().contains("timber") || m.to_lowercase().contains("clt")), "{floors:?}");
-    assert!(count(&ed.model, "slab") > 7, "the floors are cut into panels: {}", count(&ed.model, "slab"));
+    assert!(
+        floors
+            .iter()
+            .any(|m| m.to_lowercase().contains("timber") || m.to_lowercase().contains("clt")),
+        "{floors:?}"
+    );
+    assert!(
+        count(&ed.model, "slab") > 7,
+        "the floors are cut into panels: {}",
+        count(&ed.model, "slab")
+    );
     // timber reads as timber: distinct colours, volumes in the takeoff, names in the IFC
     let color = |n: &str| ed.model.material(n).unwrap().spec.color;
     let clt_name: String = names("SELECT DISTINCT material FROM slab_type_layer")
@@ -1186,23 +1441,39 @@ fn a_clt_office_brief_builds_a_timber_structure() {
         .find(|m| m.to_lowercase().contains("laminated"))
         .expect("a CLT floor layer");
     let (g, c) = (color("Glulam Timber"), color(&clt_name));
-    assert!(g.is_some() && c.is_some() && g != c, "glulam {g:?} CLT {c:?}");
-    let beam_vol: f64 = ids(&ed.model, "beam").iter().map(|b| ed.model.beam_quantities(*b).unwrap().volume).sum();
+    assert!(
+        g.is_some() && c.is_some() && g != c,
+        "glulam {g:?} CLT {c:?}"
+    );
+    let beam_vol: f64 = ids(&ed.model, "beam")
+        .iter()
+        .map(|b| ed.model.beam_quantities(*b).unwrap().volume)
+        .sum();
     assert!(beam_vol > 0.0, "glulam beams carry no volume");
     let clt_vol: f64 = ed
         .model
         .sql()
-        .prepare("SELECT COALESCE(SUM(volume),0) FROM slab_qty WHERE LOWER(material) LIKE '%laminated%'")
+        .prepare(
+            "SELECT COALESCE(SUM(volume),0) FROM slab_qty WHERE LOWER(material) LIKE '%laminated%'",
+        )
         .unwrap()
         .query_row([], |r| r.get(0))
         .unwrap();
     assert!(clt_vol > 0.0, "CLT floors carry no volume");
     let ifc = ddc_io::ifc::export_ifc(&ed.model).unwrap();
     for name in ["Glulam Timber", clt_name.as_str()] {
-        assert!(ifc.contains(&format!("IFCMATERIAL('{name}'")), "{name} missing from the IFC");
+        assert!(
+            ifc.contains(&format!("IFCMATERIAL('{name}'")),
+            "{name} missing from the IFC"
+        );
     }
     let walls = names("SELECT DISTINCT material FROM wall_type_layer");
-    assert!(walls.iter().any(|m| m.to_lowercase().contains("timber") || m.to_lowercase().contains("clt")), "{walls:?}");
+    assert!(
+        walls
+            .iter()
+            .any(|m| m.to_lowercase().contains("timber") || m.to_lowercase().contains("clt")),
+        "{walls:?}"
+    );
 }
 
 /// H09 through the tool path: a 10-storey timber residential building. The oracles of
@@ -1213,7 +1484,10 @@ fn h09_a_ten_storey_timber_building_is_timber_above_ground() {
     let mut ed = editor();
     let spec = json!({"typology": "apartment_section", "floors": 10, "design": {"balconies": "balcony"},
         "features": ["glulam", "clt", "balconies"]});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("generate_project", json!({"spec": spec}))],
+    );
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     apply_and_check(&mut s, &mut ed);
@@ -1229,13 +1503,25 @@ fn h09_a_ten_storey_timber_building_is_timber_above_ground() {
         "SELECT (SELECT COUNT(*) FROM col e JOIN member_type t ON t.id=e.mtype WHERE {t}) +                 (SELECT COUNT(*) FROM beam e JOIN member_type t ON t.id=e.mtype WHERE {t})"));
     let levels = count(&ed.model, "level");
     assert!((9..=12).contains(&(levels as i64)), "{levels} levels");
-    assert!(walls_t + slabs_t + frame_t >= 200, "{walls_t} walls, {slabs_t} slabs, {frame_t} frame members in timber");
+    assert!(
+        walls_t + slabs_t + frame_t >= 200,
+        "{walls_t} walls, {slabs_t} slabs, {frame_t} frame members in timber"
+    );
     assert!(frame >= 60, "{frame} columns and beams");
     assert!(count(&ed.model, "stair") >= 8);
     assert!(count(&ed.model, "railing") >= 10);
-    assert!(walls_t as f64 >= 0.4 * walls as f64, "timber walls {walls_t}/{walls}");
-    assert!(slabs_t as f64 >= 0.8 * slabs as f64, "CLT slabs {slabs_t}/{slabs}");
-    assert!(frame_t as f64 >= 0.8 * frame as f64, "glulam frame {frame_t}/{frame}");
+    assert!(
+        walls_t as f64 >= 0.4 * walls as f64,
+        "timber walls {walls_t}/{walls}"
+    );
+    assert!(
+        slabs_t as f64 >= 0.8 * slabs as f64,
+        "CLT slabs {slabs_t}/{slabs}"
+    );
+    assert!(
+        frame_t as f64 >= 0.8 * frame as f64,
+        "glulam frame {frame_t}/{frame}"
+    );
     // no concrete in the superstructure but the core spine: columns, beams and floors above the ground
     let concrete = "LOWER(l.material) LIKE '%concrete%'";
     let concrete_floors = q(&format!(
@@ -1244,7 +1530,13 @@ fn h09_a_ten_storey_timber_building_is_timber_above_ground() {
     let concrete_frame = q("SELECT COUNT(*) FROM (SELECT mtype FROM col UNION ALL SELECT mtype FROM beam) e JOIN member_type t ON t.id=e.mtype WHERE LOWER(t.material) LIKE '%concrete%'");
     assert_eq!(concrete_frame, 0, "concrete columns or beams");
     let classes = ifc_classes(&ed);
-    for c in ["IFCBUILDINGSTOREY", "IFCWALL", "IFCSLAB", "IFCCOLUMN", "IFCBEAM"] {
+    for c in [
+        "IFCBUILDINGSTOREY",
+        "IFCWALL",
+        "IFCSLAB",
+        "IFCCOLUMN",
+        "IFCBEAM",
+    ] {
         assert!(has(&classes, c) >= 1, "no {c}: {classes:?}");
     }
 }
@@ -1257,40 +1549,88 @@ fn a_gable_house_in_a_garden_is_trimmed_and_its_trees_keep_clear() {
     let mut ed = editor();
     let spec = json!({"typology": "house", "floors": 2, "roof": {"kind": "gable", "slope": 35, "overhang": 0.5},
                       "design": {"trees": 12, "paving": 1.5}});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    assert!(tool_results(&provider).iter().all(|r| !r.1), "{:?}", tool_results(&provider));
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("generate_project", json!({"spec": spec}))],
+    );
+    assert!(
+        tool_results(&provider).iter().all(|r| !r.1),
+        "{:?}",
+        tool_results(&provider)
+    );
     apply_and_check(&mut s, &mut ed);
     let m = &ed.model;
     let walls: Vec<(i64, (f64, f64), (f64, f64))> = {
-        let mut st = m.sql().prepare("SELECT id, ax, ay, bx, by FROM wall ORDER BY id").unwrap();
-        st.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?)))).unwrap().map(Result::unwrap).collect()
+        let mut st = m
+            .sql()
+            .prepare("SELECT id, ax, ay, bx, by FROM wall ORDER BY id")
+            .unwrap();
+        st.query_map([], |r| {
+            Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?)))
+        })
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
     };
-    let trimmed: Vec<i64> = walls.iter().map(|w| w.0).filter(|&w| m.wall_top_roof(w).unwrap().is_some()).collect();
-    assert!(trimmed.len() >= 4, "walls under the gable roof: {trimmed:?}");
+    let trimmed: Vec<i64> = walls
+        .iter()
+        .map(|w| w.0)
+        .filter(|&w| m.wall_top_roof(w).unwrap().is_some())
+        .collect();
+    assert!(
+        trimmed.len() >= 4,
+        "walls under the gable roof: {trimmed:?}"
+    );
     for &w in &trimmed {
-        let top = m.wall_top_profile(w).unwrap().unwrap_or_else(|| panic!("wall {w} follows the roof but has no top"));
+        let top = m
+            .wall_top_profile(w)
+            .unwrap()
+            .unwrap_or_else(|| panic!("wall {w} follows the roof but has no top"));
         let at = |u: f64| {
             top.windows(2)
                 .find(|p| u >= p[0].0 - 1e-9 && u <= p[1].0 + 1e-9 && p[1].0 - p[0].0 > 1e-9)
-                .map_or(top.last().unwrap().1, |p| p[0].1 + (p[1].1 - p[0].1) * (u - p[0].0) / (p[1].0 - p[0].0))
+                .map_or(top.last().unwrap().1, |p| {
+                    p[0].1 + (p[1].1 - p[0].1) * (u - p[0].0) / (p[1].0 - p[0].0)
+                })
         };
-        let mut st = m.sql().prepare("SELECT along, width, sill, height, kind FROM opening WHERE wall=?1").unwrap();
-        let ops: Vec<(f64, f64, f64, f64, String)> =
-            st.query_map([w], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).unwrap().map(Result::unwrap).collect();
+        let mut st = m
+            .sql()
+            .prepare("SELECT along, width, sill, height, kind FROM opening WHERE wall=?1")
+            .unwrap();
+        let ops: Vec<(f64, f64, f64, f64, String)> = st
+            .query_map([w], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            })
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
         for (along, width, sill, height, kind) in ops {
-            let lowest = (0..=10).map(|i| at(along + width * i as f64 / 10.0)).fold(f64::MAX, f64::min);
-            assert!(sill + height < lowest + 1e-6, "wall {w}: the {kind} head {} is above the trimmed top {lowest}", sill + height);
+            let lowest = (0..=10)
+                .map(|i| at(along + width * i as f64 / 10.0))
+                .fold(f64::MAX, f64::min);
+            assert!(
+                sill + height < lowest + 1e-6,
+                "wall {w}: the {kind} head {} is above the trimmed top {lowest}",
+                sill + height
+            );
         }
     }
     // the roof in plan: its faces
     let faces: Vec<Vec<(f64, f64)>> = ids(m, "roof")
         .into_iter()
-        .flat_map(|r| m.roof_geometry(r).unwrap().faces.into_iter().map(|f| f.pts.iter().map(|p| (p.x, p.y)).collect()))
+        .flat_map(|r| {
+            m.roof_geometry(r)
+                .unwrap()
+                .faces
+                .into_iter()
+                .map(|f| f.pts.iter().map(|p| (p.x, p.y)).collect())
+        })
         .collect();
     assert!(!faces.is_empty());
     let seg = |q: (f64, f64), a: (f64, f64), b: (f64, f64)| {
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-        let t = (((q.0 - a.0) * dx + (q.1 - a.1) * dy) / (dx * dx + dy * dy).max(1e-12)).clamp(0.0, 1.0);
+        let t = (((q.0 - a.0) * dx + (q.1 - a.1) * dy) / (dx * dx + dy * dy).max(1e-12))
+            .clamp(0.0, 1.0);
         ((q.0 - a.0 - t * dx).powi(2) + (q.1 - a.1 - t * dy).powi(2)).sqrt()
     };
     let inside = |q: (f64, f64), r: &[(f64, f64)]| {
@@ -1308,19 +1648,34 @@ fn a_gable_house_in_a_garden_is_trimmed_and_its_trees_keep_clear() {
     for t in trees {
         let c = m.component(t).unwrap();
         let num = |v: &[(String, ddc_geom::component::Value)], k: &str| {
-            v.iter().find(|p| p.0 == k).and_then(|p| if let ddc_geom::component::Value::Num(x) = p.1 { Some(x) } else { None })
+            v.iter().find(|p| p.0 == k).and_then(|p| {
+                if let ddc_geom::component::Value::Num(x) = p.1 {
+                    Some(x)
+                } else {
+                    None
+                }
+            })
         };
-        let crown = num(&m.comp_type_values(c.ctype).unwrap(), "Crown").expect("a tree type has a crown");
+        let crown =
+            num(&m.comp_type_values(c.ctype).unwrap(), "Crown").expect("a tree type has a crown");
         let r = crown * num(&c.values, "Scale").unwrap_or(1.0) / 2.0;
         let p = (c.at.0, c.at.1);
         for f in &faces {
             assert!(!inside(p, f), "tree {t} stands under the roof");
-            let d = (0..f.len()).map(|i| seg(p, f[i], f[(i + 1) % f.len()])).fold(f64::MAX, f64::min);
-            assert!(d > r, "tree {t}: crown {r:.2} m reaches the roof {d:.2} m away");
+            let d = (0..f.len())
+                .map(|i| seg(p, f[i], f[(i + 1) % f.len()]))
+                .fold(f64::MAX, f64::min);
+            assert!(
+                d > r,
+                "tree {t}: crown {r:.2} m reaches the roof {d:.2} m away"
+            );
         }
         for (w, a, b) in &walls {
             let d = seg(p, *a, *b);
-            assert!(d > r + 0.2, "tree {t}: crown {r:.2} m reaches wall {w} {d:.2} m away");
+            assert!(
+                d > r + 0.2,
+                "tree {t}: crown {r:.2} m reaches wall {w} {d:.2} m away"
+            );
         }
     }
 }

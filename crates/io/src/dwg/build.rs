@@ -1572,9 +1572,7 @@ fn assemble(
         *rep.skipped
             .entry("ACAD_TABLE(no block)".to_string())
             .or_default() += n;
-        rep.warn(format!(
-            "{n} table(s) skipped: no rendered block to draw"
-        ));
+        rep.warn(format!("{n} table(s) skipped: no rendered block to draw"));
     }
     Ok(doc)
 }
@@ -1802,7 +1800,10 @@ mod tests {
         let Some(Entity::Insert(i)) = doc.entities.first() else {
             panic!("{:?}", doc.entities);
         };
-        assert_eq!((i.block.as_str(), i.pos, i.scale), ("*T1", [3.0, 4.0, 0.0], [1.0; 3]));
+        assert_eq!(
+            (i.block.as_str(), i.pos, i.scale),
+            ("*T1", [3.0, 4.0, 0.0], [1.0; 3])
+        );
         assert!((i.rotation - 90.0).abs() < 1e-9);
         assert!(rep.skipped.get("ACAD_TABLE(no block)").is_none());
     }

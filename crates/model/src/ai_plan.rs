@@ -313,7 +313,10 @@ impl CopyStore for MemCopies {
         progress: &mut dyn FnMut(u64, u64) -> bool,
     ) -> Result<(), Error> {
         if !source.is_file() {
-            return Err(Error::Invalid(format!("no model file: {}", source.display())));
+            return Err(Error::Invalid(format!(
+                "no model file: {}",
+                source.display()
+            )));
         }
         let from = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         hold_snapshot(&from)?;
@@ -498,7 +501,9 @@ pub fn fnv1a(bytes: &[u8]) -> u64 {
 
 /// FNV-1a 64 continued from `h`: feeding in pieces equals hashing them joined.
 pub fn fnv1a_more(h: u64, bytes: &[u8]) -> u64 {
-    bytes.iter().fold(h, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3))
+    bytes
+        .iter()
+        .fold(h, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3))
 }
 
 impl Model {
@@ -944,7 +949,10 @@ const DERIVED: &[&str] = &[
 fn same_attached(db: &Connection) -> Result<bool, Error> {
     let tables = |schema: &str| -> Result<BTreeSet<String>, Error> {
         let log = |t: &String| matches!(t.as_str(), "op" | "ai_audit") || t.starts_with("sqlite_");
-        Ok(table_names(db, schema)?.into_iter().filter(|t| !log(t)).collect())
+        Ok(table_names(db, schema)?
+            .into_iter()
+            .filter(|t| !log(t))
+            .collect())
     };
     let (now, was) = (tables("main")?, tables(ALIAS)?);
     let yes = |sql: String| db.query_row(&sql, [], |r| r.get::<_, bool>(0));
@@ -954,9 +962,13 @@ fn same_attached(db: &Connection) -> Result<bool, Error> {
             yes(format!("SELECT NOT EXISTS(SELECT 1 FROM {side}.\"{t}\")"))?
         } else {
             let (a, b) = (format!("main.\"{t}\""), format!("{ALIAS}.\"{t}\""));
-            yes(format!("SELECT (SELECT count(*) FROM {a}) = (SELECT count(*) FROM {b})"))?
-                && yes(format!("SELECT NOT EXISTS(SELECT * FROM {a} EXCEPT SELECT * FROM {b})"))?
-                && yes(format!("SELECT NOT EXISTS(SELECT * FROM {b} EXCEPT SELECT * FROM {a})"))?
+            yes(format!(
+                "SELECT (SELECT count(*) FROM {a}) = (SELECT count(*) FROM {b})"
+            ))? && yes(format!(
+                "SELECT NOT EXISTS(SELECT * FROM {a} EXCEPT SELECT * FROM {b})"
+            ))? && yes(format!(
+                "SELECT NOT EXISTS(SELECT * FROM {b} EXCEPT SELECT * FROM {a})"
+            ))?
         };
         if !same {
             return Ok(false);
@@ -968,8 +980,10 @@ fn same_attached(db: &Connection) -> Result<bool, Error> {
 /// Journal, derived tables and quantities, caches, service tables.
 fn skipped(t: &str) -> bool {
     // value_src: the Apply records it after the writes the card showed
-    matches!(t, "op" | "mesh_proto" | "mesh_geo" | "comp_thumb" | "value_src")
-        || DERIVED.contains(&t)
+    matches!(
+        t,
+        "op" | "mesh_proto" | "mesh_geo" | "comp_thumb" | "value_src"
+    ) || DERIVED.contains(&t)
         || t.ends_with("_qty")
         || t.starts_with("ai_")
         || t == "issue"
@@ -1049,11 +1063,23 @@ fn diff_attached(
             break;
         }
     }
-    let scan = DiffScan { total: out.seen, digest: out.digest };
+    let scan = DiffScan {
+        total: out.seen,
+        digest: out.digest,
+    };
     if let Some(f) = out.page.as_mut() {
-        f(ModelDiff { rows: std::mem::take(&mut out.rows), truncated: false });
+        f(ModelDiff {
+            rows: std::mem::take(&mut out.rows),
+            truncated: false,
+        });
     }
-    Ok((ModelDiff { rows: out.rows, truncated: out.truncated }, scan))
+    Ok((
+        ModelDiff {
+            rows: out.rows,
+            truncated: out.truncated,
+        },
+        scan,
+    ))
 }
 
 /// Every row of a scanned diff: how many, and a digest that does not depend on their order
@@ -1079,7 +1105,16 @@ struct Out<'a> {
 
 impl<'a> Out<'a> {
     fn new(skip: usize, limit: usize, all: bool) -> Out<'a> {
-        Out { rows: vec![], page: None, skip, limit, truncated: false, all, seen: 0, digest: 0 }
+        Out {
+            rows: vec![],
+            page: None,
+            skip,
+            limit,
+            truncated: false,
+            all,
+            seen: 0,
+            digest: 0,
+        }
     }
 
     /// `false` means the limit is exhausted and the row was not added.
@@ -1095,7 +1130,10 @@ impl<'a> Out<'a> {
         if self.rows.len() >= self.limit {
             self.truncated = true;
             if let Some(f) = self.page.as_mut() {
-                f(ModelDiff { rows: std::mem::take(&mut self.rows), truncated: true });
+                f(ModelDiff {
+                    rows: std::mem::take(&mut self.rows),
+                    truncated: true,
+                });
             } else if self.all {
                 return true;
             } else {

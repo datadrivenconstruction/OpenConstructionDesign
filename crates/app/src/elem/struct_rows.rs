@@ -130,13 +130,22 @@ mod tests {
                 at: (0.0, 0.0),
                 rotation: 0.0,
                 round: false,
-                steps: vec![FootingStep { w: 1.0, l: 1.0, h: 0.5 }],
+                steps: vec![FootingStep {
+                    w: 1.0,
+                    l: 1.0,
+                    h: 0.5,
+                }],
                 top_offset: 0.0,
                 material: "Concrete".into(),
             })
             .unwrap();
-        m.sql().execute("UPDATE iso_footing SET steps=''", []).unwrap();
-        for r in rows().iter().filter(|r| r.key.starts_with("struct_rows.base_")) {
+        m.sql()
+            .execute("UPDATE iso_footing SET steps=''", [])
+            .unwrap();
+        for r in rows()
+            .iter()
+            .filter(|r| r.key.starts_with("struct_rows.base_"))
+        {
             assert_eq!((r.get)(&m, id).unwrap(), 0.0, "{}", r.key);
             assert!((r.set)(&mut m, id, 1.0).is_err(), "{}", r.key);
         }

@@ -26,7 +26,11 @@ pub fn get_reference(
     }
     let mut o = Out::new(c.max_chars);
     o.put("count", &json!(c.reference.len()));
-    let sizes: Vec<_> = c.reference.iter().map(|i| json!([i.width, i.height])).collect();
+    let sizes: Vec<_> = c
+        .reference
+        .iter()
+        .map(|i| json!([i.width, i.height]))
+        .collect();
     o.put("sizes_px", &json!(sizes));
     Ok(Done {
         reply: o.finish(),
@@ -77,7 +81,10 @@ fn fit(w: u32, h: u32, rgba: Vec<u8>) -> (u32, u32, Vec<u8>) {
         return (w, h, rgba);
     }
     let k = MAX_SIDE as f64 / long as f64;
-    let (nw, nh) = (((w as f64 * k).round() as u32).max(1), ((h as f64 * k).round() as u32).max(1));
+    let (nw, nh) = (
+        ((w as f64 * k).round() as u32).max(1),
+        ((h as f64 * k).round() as u32).max(1),
+    );
     let mut out = vec![0u8; (nw * nh * 4) as usize];
     for y in 0..nh {
         let (y0, y1) = (y * h / nh, ((y + 1) * h / nh).max(y * h / nh + 1).min(h));
@@ -110,7 +117,10 @@ fn raster_pdf(bytes: &[u8], index: usize) -> Result<(u32, u32, Vec<u8>), String>
         return Err("the PDF page is empty".to_string());
     }
     let k = MAX_SIDE as f64 / page.width_mm.max(page.height_mm);
-    let (w, h) = ((page.width_mm * k).ceil() as u32 + 1, (page.height_mm * k).ceil() as u32 + 1);
+    let (w, h) = (
+        (page.width_mm * k).ceil() as u32 + 1,
+        (page.height_mm * k).ceil() as u32 + 1,
+    );
     let mut img = vec![255u8; (w * h * 4) as usize];
     for s in &page.shapes {
         draw_shape(&mut img, w, h, k, s);
@@ -135,7 +145,9 @@ fn draw_shape(img: &mut [u8], w: u32, h: u32, k: f64, s: &Shape) {
                         let t = i as f64 / 12.0;
                         let u = 1.0 - t;
                         let f = |j: usize| {
-                            u * u * u * last[j] + 3.0 * u * u * t * a[j] + 3.0 * u * t * t * b[j]
+                            u * u * u * last[j]
+                                + 3.0 * u * u * t * a[j]
+                                + 3.0 * u * t * t * b[j]
                                 + t * t * t * e[j]
                         };
                         pts.push([f(0), f(1)]);
@@ -164,7 +176,6 @@ fn line(img: &mut [u8], w: u32, h: u32, a: [f64; 2], b: [f64; 2], rgb: [u8; 3]) 
         img[o..o + 3].copy_from_slice(&rgb);
     }
 }
-
 
 #[cfg(test)]
 mod tests {

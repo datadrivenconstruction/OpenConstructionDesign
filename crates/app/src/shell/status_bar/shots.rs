@@ -54,7 +54,10 @@ fn shots_status_bar() {
         .expect("graphics adapter");
     let rs = crate::shot::render_state(pick).unwrap();
     let dir = std::env::var("DDC_SHOT_DIR").unwrap_or_else(|_| {
-        std::env::temp_dir().join("ddc_sb_shots").display().to_string()
+        std::env::temp_dir()
+            .join("ddc_sb_shots")
+            .display()
+            .to_string()
     });
     let dir = std::path::PathBuf::from(dir);
     let tag = std::env::var("DDC_SHOT_TAG").unwrap_or_else(|_| "now".into());

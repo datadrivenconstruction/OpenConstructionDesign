@@ -176,7 +176,11 @@ fn new_column_becomes_param_with_values_in_one_undo() {
     let q = tmp("newcol_dst");
     edit(&p, &q, |sh, g| {
         if sh == WALLS {
-            add_col(g, ru("work_code"), &[s(ru("kr1")), s(ru("kr2")), s(ru("kr3"))]);
+            add_col(
+                g,
+                ru("work_code"),
+                &[s(ru("kr1")), s(ru("kr2")), s(ru("kr3"))],
+            );
         }
     });
     let pre = import_xlsx_with(&mut m, &q, preview()).unwrap();
@@ -240,18 +244,25 @@ fn proposal_types_follow_header_units_and_values() {
             add_col(g, ru("price_rub"), &[f(1500.0), f(1600.5), f(10.0)]);
             add_col(g, ru("hdr_qty"), &[f(1.0), s("2"), f(3.0)]);
             add_col(g, ru("finish_mm"), &[f(20.0), f(25.0), Data::Empty]);
-            add_col(g, ru("note_word"), &[s(ru("yes_word")), f(2.0), Data::Empty]);
+            add_col(
+                g,
+                ru("note_word"),
+                &[s(ru("yes_word")), f(2.0), Data::Empty],
+            );
             // codes and dates in text are not numbers: "007", "01.10", "1,50" would lose their form
             add_col(g, ru("code_word"), &[s("007"), s("01.10"), s("1,50")]);
             // a point book (the default export); `1,5` there awaits a decimal rule
-            add_col(g, ru("share_word"),&[s("1.5"), f(2.0), Data::Empty]);
+            add_col(g, ru("share_word"), &[s("1.5"), f(2.0), Data::Empty]);
         }
     });
     let rep = import_xlsx_with(&mut m, &q, preview()).unwrap();
     assert!(rep.rejected.is_empty(), "{:?}", rep.rejected);
     let by = |n: &str| rep.proposals.iter().find(|p| p.spec.name == n).unwrap();
     assert_eq!(
-        (by(ru("price_word")).spec.ptype, by(ru("price_word")).spec.unit.as_str()),
+        (
+            by(ru("price_word")).spec.ptype,
+            by(ru("price_word")).spec.unit.as_str()
+        ),
         (ParamType::Number, ru("rub_unit"))
     );
     assert_eq!(by(ru("hdr_qty")).spec.ptype, ParamType::Int);
@@ -266,7 +277,10 @@ fn proposal_types_follow_header_units_and_values() {
     assert_eq!(by(ru("share_word")).spec.ptype, ParamType::Number);
     assert_eq!(super::extra::iso_date(45566.5), "2024-10-01 12:00");
     assert_eq!(
-        (by(ru("price_word")).type_key(), by(ru("price_word")).spec.unit.as_str()),
+        (
+            by(ru("price_word")).type_key(),
+            by(ru("price_word")).spec.unit.as_str()
+        ),
         ("xl.ptype.number", ru("rub_unit"))
     );
     assert_eq!(by(ru("finish_word")).type_key(), "xl.ptype.length");
@@ -280,7 +294,12 @@ fn project_params_roundtrip_and_reimport_as_param_values() {
         .add_param(&spec(ru("code_word"), ParamType::Text, false, &["wall"]))
         .unwrap();
     let off = m
-        .add_param(&spec(ru("offset_word"), ParamType::Length, false, &["wall", "door"]))
+        .add_param(&spec(
+            ru("offset_word"),
+            ParamType::Length,
+            false,
+            &["wall", "door"],
+        ))
         .unwrap();
     let mark = m
         .add_param(&spec(ru("type_mark"), ParamType::Text, true, &["wall"]))
@@ -449,7 +468,12 @@ fn quantities_sheet_is_read_only_and_edits_are_reported_not_applied() {
             if e.name().unwrap().starts_with("xl/comments") {
                 let mut t = String::new();
                 e.read_to_string(&mut t).unwrap();
-                found |= t.contains(crate::words::text("en", "io.w.xl_read_only").split(':').next().unwrap());
+                found |= t.contains(
+                    crate::words::text("en", "io.w.xl_read_only")
+                        .split(':')
+                        .next()
+                        .unwrap(),
+                );
             }
         }
         assert!(found, "read-only note on the sheet");
@@ -639,8 +663,12 @@ fn every_report_text_exists_in_russian_and_english() {
     let mut en = locale(include_str!("../../../ui/data/i18n/en/xl.json"));
     let mut ru = locale(include_str!("../../../ui/data/i18n/ru/xl.json"));
     // the delete-safety report texts live in their own locale file
-    en.extend(locale(include_str!("../../../ui/data/i18n/en/delsafe.json")));
-    ru.extend(locale(include_str!("../../../ui/data/i18n/ru/delsafe.json")));
+    en.extend(locale(include_str!(
+        "../../../ui/data/i18n/en/delsafe.json"
+    )));
+    ru.extend(locale(include_str!(
+        "../../../ui/data/i18n/ru/delsafe.json"
+    )));
     assert_eq!(
         en.keys().collect::<Vec<_>>(),
         ru.keys().collect::<Vec<_>>(),
@@ -664,7 +692,10 @@ fn every_report_text_exists_in_russian_and_english() {
     let mut seen = 0;
     // family.rs: the helpers after the sheet reader are test tools, not report texts
     let family = include_str!("family.rs");
-    let family = family.split("/// Ids of the first column").next().unwrap_or(family);
+    let family = family
+        .split("/// Ids of the first column")
+        .next()
+        .unwrap_or(family);
     // column headers of the family sheets are book texts, not report texts
     // and a cell number format is a book text too
     const HEADS: [&str; 5] = [
@@ -680,7 +711,10 @@ fn every_report_text_exists_in_russian_and_english() {
     let extra_src = include_str!("extra.rs");
     let extra_src = extra_src.split("#[cfg(test)]").next().unwrap_or(extra_src);
     for src in [include_str!("import.rs"), extra_src, family, units_src] {
-        for lit in report_literals(src).into_iter().filter(|l| !HEADS.contains(&l.as_str())) {
+        for lit in report_literals(src)
+            .into_iter()
+            .filter(|l| !HEADS.contains(&l.as_str()))
+        {
             seen += 1;
             assert!(
                 templates.iter().any(|t| **t == lit),
@@ -781,7 +815,10 @@ fn export_carries_revision_and_hidden_baseline() {
     let info = read_sheet(&p, INFO);
     assert_eq!(info[1][0].to_string(), "revision");
     let base = read_sheet(&p, BASELINE);
-    assert!(base.len() > 4, "a header row per sheet and a row per element");
+    assert!(
+        base.len() > 4,
+        "a header row per sheet and a row per element"
+    );
     let wb: Xlsx<_> = open_workbook(&p).unwrap();
     let hidden = wb
         .sheets_metadata()
@@ -797,9 +834,15 @@ fn model_edit_after_export_is_kept_not_reverted() {
     set_wall_h(&m, 1, 3.5);
     let rep = import_xlsx(&mut m, &p).unwrap();
     assert!(rep.applied, "{rep:?}");
-    assert!(rep.changes.is_empty() && rep.conflicts.is_empty(), "{rep:?}");
+    assert!(
+        rep.changes.is_empty() && rep.conflicts.is_empty(),
+        "{rep:?}"
+    );
     assert_eq!(rep.model_newer, 1, "the kept model edit is counted");
-    assert!((wall_h(&m, 1) - 3.5).abs() < 1e-12, "the editor change stays");
+    assert!(
+        (wall_h(&m, 1) - 3.5).abs() < 1e-12,
+        "the editor change stays"
+    );
 }
 
 #[test]
@@ -825,7 +868,10 @@ fn cell_changed_in_book_and_model_is_a_conflict_never_applied() {
     );
     assert_eq!(rep.counts().changed, 1, "only the book-only edit");
     assert!((wall_h(&m, 1) - 3.5).abs() < 1e-12, "conflict not applied");
-    assert!((wall_h(&m, 2) - 3.2).abs() < 1e-12, "book-only edit applied");
+    assert!(
+        (wall_h(&m, 2) - 3.2).abs() < 1e-12,
+        "book-only edit applied"
+    );
 }
 
 #[test]
@@ -949,7 +995,11 @@ fn new_window_row_door_only_param_ignored_with_reason() {
         .iter()
         .find(|i| i.sheet == OPENINGS && i.column == "Fire rating")
         .unwrap_or_else(|| panic!("no ignored cell: {:?}", rep.ignored));
-    assert!(ig.reason.contains("not bound to this category"), "{}", ig.reason);
+    assert!(
+        ig.reason.contains("not bound to this category"),
+        "{}",
+        ig.reason
+    );
 }
 
 #[test]
@@ -993,10 +1043,16 @@ fn removed_row_is_reported_when_delete_is_off() {
     let rep = import_xlsx_with(&mut m, &q, apply_opts(false)).unwrap();
     assert!(rep.applied, "{rep:?}");
     assert_eq!(rep.removed_count(), 1);
-    assert_eq!((rep.removed[0].sheet.as_str(), rep.removed[0].id), (WALLS, 3));
+    assert_eq!(
+        (rep.removed[0].sheet.as_str(), rep.removed[0].id),
+        (WALLS, 3)
+    );
     assert_eq!(count(&m, "wall"), 3, "not deleted unless asked");
     let rep = import_xlsx_with(&mut m, &q, apply_opts(true)).unwrap();
-    assert!(rep.removed.is_empty() && rep.counts().deleted == 1, "{rep:?}");
+    assert!(
+        rep.removed.is_empty() && rep.counts().deleted == 1,
+        "{rep:?}"
+    );
     assert_eq!(count(&m, "wall"), 2);
 }
 
@@ -1056,14 +1112,30 @@ fn stale_id_row_is_ignored_not_blocking() {
             g.push(dup);
         }
     });
-    m.apply_edits(&[Edit::Delete { table: "wall", id: 3 }]).unwrap();
+    m.apply_edits(&[Edit::Delete {
+        table: "wall",
+        id: 3,
+    }])
+    .unwrap();
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(rep.applied && rep.rejected.is_empty(), "{rep:?}");
-    let why = |row: u32| rep.ignored.iter().find(|i| i.row == row).map(|i| i.reason.clone());
-    assert!(why(4).unwrap().contains("no longer exists"), "{:?}", rep.ignored);
+    let why = |row: u32| {
+        rep.ignored
+            .iter()
+            .find(|i| i.row == row)
+            .map(|i| i.reason.clone())
+    };
+    assert!(
+        why(4).unwrap().contains("no longer exists"),
+        "{:?}",
+        rep.ignored
+    );
     // row 5 repeats row 3 exactly: nothing to choose, so no "clear the id" request any more
     assert!(why(5).unwrap().contains("same values"), "{:?}", rep.ignored);
-    assert!((wall_h(&m, 1) - 3.4).abs() < 1e-12, "the rest still applies");
+    assert!(
+        (wall_h(&m, 1) - 3.4).abs() < 1e-12,
+        "the rest still applies"
+    );
 }
 
 #[test]
@@ -1093,10 +1165,16 @@ fn pinned_wall_is_skipped_with_a_reason_in_preview_and_apply() {
     m.pin(&[("wall", 1)]).unwrap();
     let pre = import_xlsx_with(&mut m, &q, preview()).unwrap();
     assert!(
-        pre.ignored.iter().any(|i| i.reason.contains("wall 1 is pinned")),
+        pre.ignored
+            .iter()
+            .any(|i| i.reason.contains("wall 1 is pinned")),
         "{pre:?}"
     );
-    assert!(pre.changes.iter().all(|c| c.id != Some(1)), "{:?}", pre.changes);
+    assert!(
+        pre.changes.iter().all(|c| c.id != Some(1)),
+        "{:?}",
+        pre.changes
+    );
     assert!(pre
         .batch()
         .iter()
@@ -1110,8 +1188,13 @@ fn pinned_wall_is_skipped_with_a_reason_in_preview_and_apply() {
 #[test]
 fn locked_param_skipped_by_xlsx_with_reason() {
     let (mut m, _) = model();
-    m.apply_edits(&[Edit::NewParam(spec("Code", ParamType::Text, false, &["wall"]))])
-        .unwrap();
+    m.apply_edits(&[Edit::NewParam(spec(
+        "Code",
+        ParamType::Text,
+        false,
+        &["wall"],
+    ))])
+    .unwrap();
     let set_code = |m: &mut Model, id: i64, v: &str| {
         m.apply_edits(&[Edit::ParamValue {
             param: "Code".into(),
@@ -1158,15 +1241,25 @@ fn locked_param_skipped_by_xlsx_with_reason() {
     assert!(!locked_change(&rep), "{:?}", rep.changes);
     let d = m.param_by_name("Code").unwrap().unwrap();
     let v = |id| m.param_value(d.id, "wall", id).unwrap();
-    assert_eq!(v(1), Some(PVal::Text("A".into())), "the locked value is kept");
-    assert_eq!(v(2), Some(PVal::Text("B2".into())), "an unlocked value is still written");
+    assert_eq!(
+        v(1),
+        Some(PVal::Text("A".into())),
+        "the locked value is kept"
+    );
+    assert_eq!(
+        v(2),
+        Some(PVal::Text("B2".into())),
+        "an unlocked value is still written"
+    );
 }
 
 // ---- bad cells skip alone; conflicts on parameter columns; take the book value ----
 
 fn wall_offset(m: &Model, id: i64) -> f64 {
     m.sql()
-        .query_row("SELECT base_offset FROM wall WHERE id=?1", [id], |r| r.get(0))
+        .query_row("SELECT base_offset FROM wall WHERE id=?1", [id], |r| {
+            r.get(0)
+        })
         .unwrap()
 }
 
@@ -1185,10 +1278,17 @@ fn bad_value_skips_only_that_cell_and_never_blocks() {
         }
     });
     let pre = import_xlsx_with(&mut m, &q, preview()).unwrap();
-    assert_eq!((pre.blocking(), pre.skipped()), (0, 3), "{:?}", pre.rejected);
+    assert_eq!(
+        (pre.blocking(), pre.skipped()),
+        (0, 3),
+        "{:?}",
+        pre.rejected
+    );
     for r in 2..=4 {
         assert!(
-            pre.rejected.iter().any(|x| x.row == r && !x.reason.is_empty()),
+            pre.rejected
+                .iter()
+                .any(|x| x.row == r && !x.reason.is_empty()),
             "row {r}: {:?}",
             pre.rejected
         );
@@ -1198,7 +1298,10 @@ fn bad_value_skips_only_that_cell_and_never_blocks() {
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(rep.applied, "{rep:?}");
     for id in 1..=3 {
-        assert!((wall_h(&m, id) - 3.0).abs() < 1e-12, "wall {id} height kept");
+        assert!(
+            (wall_h(&m, id) - 3.0).abs() < 1e-12,
+            "wall {id} height kept"
+        );
     }
     assert!((wall_offset(&m, 1) - 0.5).abs() < 1e-12);
     assert!((wall_offset(&m, 3) - 0.25).abs() < 1e-12);
@@ -1243,8 +1346,13 @@ fn header_problem_still_blocks_the_import() {
 
 fn code_model() -> Model {
     let (mut m, _) = model();
-    m.apply_edits(&[Edit::NewParam(spec("Code", ParamType::Text, false, &["wall"]))])
-        .unwrap();
+    m.apply_edits(&[Edit::NewParam(spec(
+        "Code",
+        ParamType::Text,
+        false,
+        &["wall"],
+    ))])
+    .unwrap();
     set_code(&mut m, 1, "A");
     m
 }
@@ -1280,13 +1388,22 @@ fn parameter_cell_edited_in_book_and_model_is_a_conflict() {
     let c = pre.conflicts[0].clone();
     assert_eq!((c.sheet.as_str(), c.row, c.id), (WALLS, 2, Some(1)));
     assert_eq!(
-        (c.base.as_str(), c.book.as_str(), c.model.as_str(), c.take_book),
+        (
+            c.base.as_str(),
+            c.book.as_str(),
+            c.model.as_str(),
+            c.take_book
+        ),
         ("A", "B", "C", false)
     );
     assert_eq!(pre.counts().changed, 0, "{:?}", pre.changes);
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(rep.applied, "{rep:?}");
-    assert_eq!(code_of(&m, 1), Some(PVal::Text("C".into())), "the model value stays");
+    assert_eq!(
+        code_of(&m, 1),
+        Some(PVal::Text("C".into())),
+        "the model value stays"
+    );
     // the book value is applied only when taken, cell by cell
     let take = Take {
         all: false,
@@ -1304,7 +1421,10 @@ fn parameter_cell_untouched_in_book_keeps_a_later_model_edit() {
     let p = export(&m, "pnewer_src");
     set_code(&mut m, 1, "C");
     let rep = import_xlsx(&mut m, &p).unwrap();
-    assert!(rep.applied && rep.changes.is_empty() && rep.conflicts.is_empty(), "{rep:?}");
+    assert!(
+        rep.applied && rep.changes.is_empty() && rep.conflicts.is_empty(),
+        "{rep:?}"
+    );
     assert_eq!(rep.model_newer, 1);
     assert_eq!(code_of(&m, 1), Some(PVal::Text("C".into())));
 }
@@ -1326,7 +1446,11 @@ fn main_sheet_conflict_keeps_model_unless_book_value_is_taken() {
     assert_eq!(rep.conflicts.len(), 2);
     assert!((wall_h(&m, 1) - 3.5).abs() < 1e-12 && (wall_h(&m, 2) - 3.6).abs() < 1e-12);
     // one cell taken, the other kept
-    let cells: Vec<_> = rep.conflicts.iter().map(|c| (c.sheet.clone(), c.row, c.col)).collect();
+    let cells: Vec<_> = rep
+        .conflicts
+        .iter()
+        .map(|c| (c.sheet.clone(), c.row, c.col))
+        .collect();
     let mut take = Take::default();
     take.set(cells[0].clone(), true, &cells);
     let pre = baseline::with_take(&take, || import_xlsx_with(&mut m, &q, preview())).unwrap();
@@ -1338,12 +1462,18 @@ fn main_sheet_conflict_keeps_model_unless_book_value_is_taken() {
     assert!((wall_h(&m, 2) - 3.6).abs() < 1e-12, "kept");
     // all of them
     set_wall_h(&m, 1, 3.5);
-    let all = Take { all: true, ..Take::default() };
+    let all = Take {
+        all: true,
+        ..Take::default()
+    };
     let rep = baseline::with_take(&all, || import_xlsx(&mut m, &q)).unwrap();
     assert!(rep.applied, "{rep:?}");
     assert!((wall_h(&m, 1) - 4.0).abs() < 1e-12 && (wall_h(&m, 2) - 4.2).abs() < 1e-12);
     // choosing "keep" for one cell out of "all" keeps the others taken
-    let mut t = Take { all: true, ..Take::default() };
+    let mut t = Take {
+        all: true,
+        ..Take::default()
+    };
     t.set(cells[0].clone(), false, &cells);
     assert!(!t.has(&cells[0].0, cells[0].1, cells[0].2));
     assert!(t.has(&cells[1].0, cells[1].1, cells[1].2));
@@ -1352,8 +1482,13 @@ fn main_sheet_conflict_keeps_model_unless_book_value_is_taken() {
 #[test]
 fn parameter_cells_use_the_baseline_too() {
     let (mut m, _) = model();
-    m.apply_edits(&[Edit::NewParam(spec("Code", ParamType::Text, false, &["wall"]))])
-        .unwrap();
+    m.apply_edits(&[Edit::NewParam(spec(
+        "Code",
+        ParamType::Text,
+        false,
+        &["wall"],
+    ))])
+    .unwrap();
     let set_code = |m: &mut Model, id: i64, v: &str| {
         m.apply_edits(&[Edit::ParamValue {
             param: "Code".into(),
@@ -1388,8 +1523,13 @@ fn parameter_cells_use_the_baseline_too() {
 #[test]
 fn new_rows_pair_by_id() {
     let (mut m, _) = model();
-    m.apply_edits(&[Edit::NewParam(spec("Code", ParamType::Text, false, &["wall"]))])
-        .unwrap();
+    m.apply_edits(&[Edit::NewParam(spec(
+        "Code",
+        ParamType::Text,
+        false,
+        &["wall"],
+    ))])
+    .unwrap();
     let p = export(&m, "pair_src");
     let q = tmp("pair_dst");
     edit(&p, &q, |sh, g| {
@@ -1409,8 +1549,14 @@ fn new_rows_pair_by_id() {
     assert!(rep.applied, "{rep:?}");
     assert_eq!(count(&m, "wall"), 5);
     let d = m.param_by_name("Code").unwrap().unwrap();
-    assert_eq!(m.param_value(d.id, "wall", 4).unwrap(), Some(PVal::Text("A".into())));
-    assert_eq!(m.param_value(d.id, "wall", 5).unwrap(), Some(PVal::Text("B".into())));
+    assert_eq!(
+        m.param_value(d.id, "wall", 4).unwrap(),
+        Some(PVal::Text("A".into()))
+    );
+    assert_eq!(
+        m.param_value(d.id, "wall", 5).unwrap(),
+        Some(PVal::Text("B".into()))
+    );
     // the marks are in the batch right after their creating edits
     let marks: Vec<u32> = rep
         .edits
@@ -1428,7 +1574,8 @@ fn add_chart_sheet(src: &Path, dst: &Path, name: &str) {
     use std::io::{Read, Write};
     let mut a = zip::ZipArchive::new(std::fs::File::open(src).unwrap()).unwrap();
     let mut w = zip::ZipWriter::new(std::fs::File::create(dst).unwrap());
-    let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let o = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
     for i in 0..a.len() {
         let mut f = a.by_index(i).unwrap();
         let n = f.name().unwrap().into_owned();
@@ -1479,14 +1626,20 @@ fn sheet_list(p: &Path) -> Vec<String> {
 fn chart_sheet_does_not_block_reexport() {
     let (m, _) = model();
     let p = chart_book(&m, "chart_block");
-    assert!(sheet_list(&p).iter().any(|s| s == "Chart1"), "the fixture holds the chart sheet");
+    assert!(
+        sheet_list(&p).iter().any(|s| s == "Chart1"),
+        "the fixture holds the chart sheet"
+    );
     let k = super::extra::Kept::read(&p, &[]).expect("a chart sheet must not refuse the book");
     assert_eq!(k.dropped, vec!["Chart1".to_string()]);
     let out = tmp("chart_block_out");
     export_xlsx_families_from(&m, &p, &out, Units::Metric, &[]).expect("re-export works");
     let names = sheet_list(&out);
     assert!(names.iter().any(|s| s == INFO), "{names:?}");
-    assert!(!names.iter().any(|s| s == "Chart1"), "the new book is a plain one");
+    assert!(
+        !names.iter().any(|s| s == "Chart1"),
+        "the new book is a plain one"
+    );
 }
 
 #[test]
@@ -1494,10 +1647,16 @@ fn chart_sheet_named_in_outcome() {
     let (m, _) = model();
     let p = chart_book(&m, "chart_named");
     assert_eq!(dropped_sheets(&p), vec!["Chart1".to_string()]);
-    assert!(dropped_sheets(&tmp("chart_named_missing")).is_empty(), "a missing book drops nothing");
+    assert!(
+        dropped_sheets(&tmp("chart_named_missing")).is_empty(),
+        "a missing book drops nothing"
+    );
     let garbage = tmp("chart_named_garbage");
     std::fs::write(&garbage, b"not a zip").unwrap();
-    assert!(dropped_sheets(&garbage).is_empty(), "an unreadable book is refused elsewhere");
+    assert!(
+        dropped_sheets(&garbage).is_empty(),
+        "an unreadable book is refused elsewhere"
+    );
 }
 
 #[test]
@@ -1508,7 +1667,11 @@ fn old_book_kept_when_sheet_dropped() {
     let before = std::fs::read(&p).unwrap();
     let out = tmp("chart_old_out");
     export_xlsx_families_from(&m, &p, &out, Units::Metric, &[]).unwrap();
-    assert_eq!(std::fs::read(&p).unwrap(), before, "writing beside the old book leaves it untouched");
+    assert_eq!(
+        std::fs::read(&p).unwrap(),
+        before,
+        "writing beside the old book leaves it untouched"
+    );
     assert!(sheet_list(&p).iter().any(|s| s == "Chart1"));
 }
 
@@ -1548,7 +1711,12 @@ fn typed_book(src: &Path, dst: &Path) {
     let mut out = Workbook::new();
     let date = Format::new().set_num_format("dd.mm.yyyy");
     for name in wb.sheet_names() {
-        let grid: Grid = wb.worksheet_range(&name).unwrap().rows().map(|r| r.to_vec()).collect();
+        let grid: Grid = wb
+            .worksheet_range(&name)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect();
         let ws = out.add_worksheet();
         ws.set_name(&name).unwrap();
         for (i, row) in grid.iter().enumerate() {
@@ -1570,8 +1738,10 @@ fn typed_book(src: &Path, dst: &Path) {
             ws.write_string(0, c + 1, "Checked").unwrap();
             for (i, row) in grid.iter().enumerate().skip(1) {
                 let Some(id) = row[ci].as_f64() else { continue };
-                ws.write_number_with_format(i as u32, c, 45677.0 + id, &date).unwrap();
-                ws.write_boolean(i as u32, c + 1, id as i64 % 2 == 1).unwrap();
+                ws.write_number_with_format(i as u32, c, 45677.0 + id, &date)
+                    .unwrap();
+                ws.write_boolean(i as u32, c + 1, id as i64 % 2 == 1)
+                    .unwrap();
             }
         }
     }
@@ -1579,15 +1749,19 @@ fn typed_book(src: &Path, dst: &Path) {
     ws.set_name("Typed").unwrap();
     let f = |c: &str| Format::new().set_num_format(c);
     ws.write_number_with_format(0, 0, 45678.0, &date).unwrap();
-    ws.write_number_with_format(0, 1, 45678.5, &f("dd.mm.yyyy hh:mm")).unwrap();
-    ws.write_number_with_format(0, 2, 0.25, &f("hh:mm")).unwrap();
-    ws.write_number_with_format(0, 3, 1.5, &f("[h]:mm:ss")).unwrap();
+    ws.write_number_with_format(0, 1, 45678.5, &f("dd.mm.yyyy hh:mm"))
+        .unwrap();
+    ws.write_number_with_format(0, 2, 0.25, &f("hh:mm"))
+        .unwrap();
+    ws.write_number_with_format(0, 3, 1.5, &f("[h]:mm:ss"))
+        .unwrap();
     ws.write_boolean(0, 4, true).unwrap();
     ws.write_boolean(0, 5, false).unwrap();
     ws.write_number(0, 6, 3.25).unwrap();
     ws.write_string(0, 7, "abc").unwrap();
     ws.write_formula(0, 9, Formula::new("=G1*2")).unwrap();
-    ws.write_formula(0, 10, Formula::new("=#N/A").set_result("#N/A")).unwrap();
+    ws.write_formula(0, 10, Formula::new("=#N/A").set_result("#N/A"))
+        .unwrap();
     ws.write_formula(0, 11, Formula::new("=NA()")).unwrap();
     ws.write_string(1, 0, "end").unwrap();
     let raw = dst.with_extension("raw.xlsx");
@@ -1610,11 +1784,14 @@ fn typed_book(src: &Path, dst: &Path) {
             ] {
                 if t.contains(from) {
                     hit = true;
-                    buf = t.replace(from, r##"<c r="K1" t="e"><v>#N/A</v></c>"##).into_bytes();
+                    buf = t
+                        .replace(from, r##"<c r="K1" t="e"><v>#N/A</v></c>"##)
+                        .into_bytes();
                 }
             }
         }
-        zout.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+        zout.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
         std::io::Write::write_all(&mut zout, &buf).unwrap();
     }
     zout.finish().unwrap();
@@ -1653,19 +1830,30 @@ fn kept_user_sheet_keeps_dates_bools_errors() {
     let q = tmp("types_book");
     typed_book(&p, &q);
     let (src, _, src_walls) = typed_cells(&q);
-    assert_eq!(src[10], Data::Error(CellErrorType::NA), "source holds a literal error");
+    assert_eq!(
+        src[10],
+        Data::Error(CellErrorType::NA),
+        "source holds a literal error"
+    );
 
     export_xlsx(&m, &q).unwrap();
     let first = typed_cells(&q);
     export_xlsx(&m, &q).unwrap();
     let second = typed_cells(&q);
     assert_eq!(first, second, "second re-export changes nothing");
-    assert_eq!(first.2, src_walls, "walls user columns as in the user's book");
+    assert_eq!(
+        first.2, src_walls,
+        "walls user columns as in the user's book"
+    );
 
     let (row, fs, walls) = first;
     let dt = |x: f64, t| Data::DateTime(ExcelDateTime::new(x, t, false));
     assert_eq!(row[0], dt(45678.0, ExcelDateTimeType::DateTime), "date");
-    assert_eq!(row[1], dt(45678.5, ExcelDateTimeType::DateTime), "date-time");
+    assert_eq!(
+        row[1],
+        dt(45678.5, ExcelDateTimeType::DateTime),
+        "date-time"
+    );
     assert_eq!(row[2], dt(0.25, ExcelDateTimeType::DateTime), "time");
     assert_eq!(row[3], dt(1.5, ExcelDateTimeType::TimeDelta), "duration");
     assert_eq!(row[4], Data::Bool(true));
@@ -1674,18 +1862,29 @@ fn kept_user_sheet_keeps_dates_bools_errors() {
     assert_eq!(row[7], Data::String("abc".into()));
     assert_eq!(row[8], Data::Empty);
     assert_eq!(fs[9], "G1*2", "formula stays a formula");
-    assert_eq!(fs[10], "#N/A", "literal error is written as the same error constant");
+    assert_eq!(
+        fs[10], "#N/A",
+        "literal error is written as the same error constant"
+    );
     assert_eq!(fs[11], "NA()");
     assert_eq!(walls.len(), 3);
     for (id, due, ok) in &walls {
-        assert_eq!(*due, dt(45677.0 + id, ExcelDateTimeType::DateTime), "date of wall {id}");
+        assert_eq!(
+            *due,
+            dt(45677.0 + id, ExcelDateTimeType::DateTime),
+            "date of wall {id}"
+        );
         assert_eq!(*ok, Data::Bool(*id as i64 % 2 == 1), "bool of wall {id}");
     }
     let _ = (std::fs::remove_file(&p), std::fs::remove_file(&q));
 }
 
 fn look_alike_of(rep: &Report, name: &str) -> Vec<String> {
-    rep.look_alikes.iter().find(|l| l.expected == name).map(|l| l.found.clone()).unwrap_or_default()
+    rep.look_alikes
+        .iter()
+        .find(|l| l.expected == name)
+        .map(|l| l.found.clone())
+        .unwrap_or_default()
 }
 
 fn renamed_report(tag: &str, to: &str) -> Report {
@@ -1700,7 +1899,11 @@ fn renamed_report(tag: &str, to: &str) -> Report {
 fn case_renamed_sheet_warned_not_read() {
     let rep = renamed_report("la_case", "walls");
     assert_eq!(look_alike_of(&rep, WALLS), vec!["walls".to_string()]);
-    assert!(rep.changes.is_empty(), "the look-alike sheet is not read: {:?}", rep.changes);
+    assert!(
+        rep.changes.is_empty(),
+        "the look-alike sheet is not read: {:?}",
+        rep.changes
+    );
 }
 
 #[test]
@@ -1804,7 +2007,11 @@ fn mass_delete_threshold() {
     assert!(is_mass_delete(1, 1));
     assert!(is_mass_delete(3, 3));
     assert!(!is_mass_delete(0, 0));
-    let d = SheetDeletion { sheet: "Walls".into(), deleted: 21, total: 100 };
+    let d = SheetDeletion {
+        sheet: "Walls".into(),
+        deleted: 21,
+        total: 100,
+    };
     assert_eq!(d.percent(), 21);
     assert!(d.is_mass());
     let mut r = Report::default();

@@ -198,7 +198,13 @@ mod tests {
         }
         assert_eq!(
             seen,
-            [Pane::Browser, Pane::Canvas, Pane::Props, Pane::Chat, Pane::Browser]
+            [
+                Pane::Browser,
+                Pane::Canvas,
+                Pane::Props,
+                Pane::Chat,
+                Pane::Browser
+            ]
         );
     }
 
@@ -212,7 +218,13 @@ mod tests {
         }
         assert_eq!(
             seen,
-            [Pane::Chat, Pane::Props, Pane::Canvas, Pane::Browser, Pane::Chat]
+            [
+                Pane::Chat,
+                Pane::Props,
+                Pane::Canvas,
+                Pane::Browser,
+                Pane::Chat
+            ]
         );
     }
 
@@ -273,7 +285,10 @@ mod tests {
             assert!(!text_focused(&ctx));
             seen.push(current(&ctx).unwrap());
         }
-        assert_eq!(seen, [Pane::Browser, Pane::Canvas, Pane::Browser, Pane::Canvas]);
+        assert_eq!(
+            seen,
+            [Pane::Browser, Pane::Canvas, Pane::Browser, Pane::Canvas]
+        );
     }
 
     #[test]
@@ -292,8 +307,14 @@ mod tests {
         assert!(!plain_ctrl_f(f, cmd | egui::Modifiers::SHIFT));
         assert!(!plain_ctrl_f(egui::Key::H, cmd));
         let ctx = egui::Context::default();
-        assert!(!browser_ctrl_f(&ctx, f, cmd), "no pane yet: the global Find runs");
+        assert!(
+            !browser_ctrl_f(&ctx, f, cmd),
+            "no pane yet: the global Find runs"
+        );
         ctx.data_mut(|d| d.insert_temp(egui::Id::new(LAST), Pane::Browser.idx()));
-        assert!(browser_ctrl_f(&ctx, f, cmd), "browser active: its search takes Ctrl+F");
+        assert!(
+            browser_ctrl_f(&ctx, f, cmd),
+            "browser active: its search takes Ctrl+F"
+        );
     }
 }

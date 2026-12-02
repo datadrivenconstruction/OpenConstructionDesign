@@ -41,12 +41,18 @@ pub enum WinProbe {
     /// Refused or failed, with the worded reason.
     Refused(String),
     /// Result on screen: the other file, the conflicts (merge) or differences (compare).
-    Shown { source: PathBuf, count: usize },
+    Shown {
+        source: PathBuf,
+        count: usize,
+    },
 }
 
 /// State of the merge window and of the compare window.
 pub fn probe(a: &EditorApp) -> (WinProbe, WinProbe) {
-    (merge_win::probe(&a.collab.merge), diff_view::probe(&a.collab.diff))
+    (
+        merge_win::probe(&a.collab.merge),
+        diff_view::probe(&a.collab.diff),
+    )
 }
 
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {

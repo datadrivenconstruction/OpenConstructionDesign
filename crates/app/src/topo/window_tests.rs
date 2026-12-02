@@ -3,9 +3,7 @@
 //! Site and topography windows: unit display, import gating, states, kit-only widgets.
 //! Languages are passed explicitly; the global UI language is never switched.
 
-use super::window::{
-    all_state, import_block, surface_state, AllState, LenUnit, SurfaceState,
-};
+use super::window::{all_state, import_block, surface_state, AllState, LenUnit, SurfaceState};
 use crate::units::Units;
 use ddc_io::topo::{DxfLayer, SourceKind};
 use ddc_ui::i18n::Lang;
@@ -135,9 +133,13 @@ fn topo_tool_panel_opens_beside_the_canvas() {
     for (w, h) in [(1400.0, 900.0), (1600.0, 1000.0), (1920.0, 1080.0)] {
         let screen = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(w, h));
         let p = super::window::tool_pos(screen);
-        let panel = egui::Rect::from_min_size(p, egui::vec2(ddc_ui::theme::layout::DIALOG_HUD, 240.0));
+        let panel =
+            egui::Rect::from_min_size(p, egui::vec2(ddc_ui::theme::layout::DIALOG_HUD, 240.0));
         assert!(screen.contains_rect(panel), "{panel:?}");
         let canvas_right = w - crate::ui_kit::PROPS_W;
-        assert!(panel.left() >= canvas_right - 30.0, "{panel:?} over the canvas at {w}");
+        assert!(
+            panel.left() >= canvas_right - 30.0,
+            "{panel:?} over the canvas at {w}"
+        );
     }
 }

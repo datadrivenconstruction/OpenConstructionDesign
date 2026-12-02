@@ -12,15 +12,22 @@
 //! from DDC_AI_KEY by the provider and is never printed.
 
 use ddc_app::ai::eval::case::{evals_dir, load_dir};
+use ddc_app::ai::eval::metrics::{
+    append_ledger, gate, last_line, ledger_line, scores_json, table, RunInfo,
+};
 use ddc_app::ai::eval::recorded::run_recorded;
-use ddc_app::ai::eval::metrics::{scores_json, append_ledger, gate, last_line, ledger_line, table, RunInfo};
 use ddc_app::ai::eval::replay::{self, default_root};
-use ddc_app::ai::eval::run::{live_provider, replay_profile, run_all, LiveFactory, Opts, ReplayFactory};
+use ddc_app::ai::eval::run::{
+    live_provider, replay_profile, run_all, LiveFactory, Opts, ReplayFactory,
+};
 use std::path::PathBuf;
 use web_time::{Duration, Instant};
 
 fn arg(args: &[String], name: &str) -> Option<String> {
-    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
 }
 
 fn commit() -> String {
@@ -47,12 +54,22 @@ fn main() {
         }
     };
     let tier = arg(&args, "--tier");
-    let only: Vec<String> = arg(&args, "--case").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
-    cases.retain(|c| tier.as_ref().is_none_or(|t| &c.tier == t) && (only.is_empty() || only.iter().any(|o| c.id == *o || c.id.starts_with(&format!("{o}_")))));
+    let only: Vec<String> = arg(&args, "--case")
+        .map(|s| s.split(',').map(str::to_string).collect())
+        .unwrap_or_default();
+    cases.retain(|c| {
+        tier.as_ref().is_none_or(|t| &c.tier == t)
+            && (only.is_empty()
+                || only
+                    .iter()
+                    .any(|o| c.id == *o || c.id.starts_with(&format!("{o}_"))))
+    });
     let live = arg(&args, "--provider").as_deref() == Some("live");
     let judge = arg(&args, "--provider").as_deref() == Some("judge");
     let gate_on = args.iter().any(|a| a == "--gate");
-    let replay_root = arg(&args, "--replay-root").map(PathBuf::from).unwrap_or_else(default_root);
+    let replay_root = arg(&args, "--replay-root")
+        .map(PathBuf::from)
+        .unwrap_or_else(default_root);
     if args.iter().any(|a| a == "--recorded-only") && !live {
         let all = cases.len();
         cases.retain(|c| replay::exists(&replay_root, &c.id));
@@ -65,14 +82,24 @@ fn main() {
         eprintln!("no case matches");
         std::process::exit(2);
     }
-    let jobs = arg(&args, "--jobs").and_then(|j| j.parse().ok()).unwrap_or(1usize);
+    let jobs = arg(&args, "--jobs")
+        .and_then(|j| j.parse().ok())
+        .unwrap_or(1usize);
     // num-lint: command-line flag, invariant form
     let budget = arg(&args, "--budget-usd").and_then(|j| j.parse::<f64>().ok());
     let record = arg(&args, "--record").map(PathBuf::from);
-    let out = arg(&args, "--out").map(PathBuf::from).or_else(|| Some(std::env::temp_dir().join("ddc_ai_eval_out")));
-    let ledger = arg(&args, "--ledger").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("quality/ai_eval.jsonl"));
+    let out = arg(&args, "--out")
+        .map(PathBuf::from)
+        .or_else(|| Some(std::env::temp_dir().join("ddc_ai_eval_out")));
+    let ledger = arg(&args, "--ledger")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("quality/ai_eval.jsonl"));
     let t0 = Instant::now();
-    let (opts, factory, model): (Opts, Box<dyn ddc_app::ai::eval::run::ProviderFactory>, String) = if live {
+    let (opts, factory, model): (
+        Opts,
+        Box<dyn ddc_app::ai::eval::run::ProviderFactory>,
+        String,
+    ) = if live {
         let Some(file) = arg(&args, "--profile") else {
             eprintln!("--provider live needs --profile FILE");
             std::process::exit(2);
@@ -91,27 +118,63 @@ fn main() {
             turn_timeout: Duration::from_secs(1600),
             profile: profile.clone(),
         };
-        (o, Box::new(LiveFactory { provider, record: record.is_some() }), profile.model)
+        (
+            o,
+            Box::new(LiveFactory {
+                provider,
+                record: record.is_some(),
+            }),
+            profile.model,
+        )
     } else {
-        let o = Opts { out, profile: replay_profile(), price_in: 0.0, price_out: 0.0, turn_timeout: Duration::from_secs(300) };
-        (o, Box::new(ReplayFactory { root: replay_root }), "replay".to_string())
+        let o = Opts {
+            out,
+            profile: replay_profile(),
+            price_in: 0.0,
+            price_out: 0.0,
+            turn_timeout: Duration::from_secs(300),
+        };
+        (
+            o,
+            Box::new(ReplayFactory { root: replay_root }),
+            "replay".to_string(),
+        )
     };
     let results: Vec<ddc_app::ai::eval::metrics::CaseMetrics> = if judge {
-        let root = arg(&args, "--judge-root").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+        let root = arg(&args, "--judge-root")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."));
         cases.iter().map(|c| run_recorded(c, &root)).collect()
     } else {
-        run_all(&cases, factory.as_ref(), &opts, jobs, budget, record.as_deref())
+        run_all(
+            &cases,
+            factory.as_ref(),
+            &opts,
+            jobs,
+            budget,
+            record.as_deref(),
+        )
     };
     print!("{}", table(&results));
     if let Some(p) = arg(&args, "--scores") {
-        if let Err(e) = std::fs::write(&p, serde_json::to_string_pretty(&scores_json(&results)).unwrap_or_default()) {
+        if let Err(e) = std::fs::write(
+            &p,
+            serde_json::to_string_pretty(&scores_json(&results)).unwrap_or_default(),
+        ) {
             eprintln!("scores: {p}: {e}");
             std::process::exit(2);
         }
     }
     let info = RunInfo {
         commit: commit(),
-        provider: if live { "live" } else if judge { "judge" } else { "replay" }.to_string(),
+        provider: if live {
+            "live"
+        } else if judge {
+            "judge"
+        } else {
+            "replay"
+        }
+        .to_string(),
         model,
         tier: tier.unwrap_or_else(|| "all".to_string()),
         wall_s: t0.elapsed().as_secs_f64(),
@@ -121,7 +184,10 @@ fn main() {
     let regressions = match gate_on.then(|| last_line(&ledger, &info.provider, &info.tier)) {
         Some(Some(prev)) => gate(&prev, &line),
         Some(None) => {
-            println!("gate: no earlier {} line for tier {}: this run is the base", info.provider, info.tier);
+            println!(
+                "gate: no earlier {} line for tier {}: this run is the base",
+                info.provider, info.tier
+            );
             vec![]
         }
         None => vec![],
@@ -131,7 +197,13 @@ fn main() {
         std::process::exit(2);
     }
     let failed = results.iter().filter(|c| c.ran() && !c.pass()).count();
-    println!("{} run, {} passed, {} failed, {} not run", results.iter().filter(|c| c.ran()).count(), results.iter().filter(|c| c.pass()).count(), failed, results.iter().filter(|c| !c.ran()).count());
+    println!(
+        "{} run, {} passed, {} failed, {} not run",
+        results.iter().filter(|c| c.ran()).count(),
+        results.iter().filter(|c| c.pass()).count(),
+        failed,
+        results.iter().filter(|c| !c.ran()).count()
+    );
     // a run that started nothing must not look like a pass
     let ran = results.iter().filter(|c| c.ran()).count();
     for r in &regressions {

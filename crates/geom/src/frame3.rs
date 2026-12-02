@@ -525,7 +525,8 @@ impl Smooth {
         let mut a = self.start;
         let mut out = Vec::with_capacity(self.segs.len());
         for (i, s) in self.segs.iter().enumerate() {
-            let g = seg_geo(a, s).map_err(|m| SweepError::Path(format!("segment {}: {m}", i + 1)))?;
+            let g =
+                seg_geo(a, s).map_err(|m| SweepError::Path(format!("segment {}: {m}", i + 1)))?;
             if !(g.length() > 1e-6) {
                 return path_err(format!("segment {}: zero length", i + 1));
             }

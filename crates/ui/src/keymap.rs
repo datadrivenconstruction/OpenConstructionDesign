@@ -318,14 +318,7 @@ pub enum Resolution {
 impl UserKeys {
     /// Give `chord` to `cmd`, whose current owner is `other`, per `how`. One call changes both
     /// commands at once, so the pair is never left half-done.
-    pub fn resolve(
-        &mut self,
-        b: &Bindings,
-        cmd: &str,
-        other: &str,
-        chord: &str,
-        how: Resolution,
-    ) {
+    pub fn resolve(&mut self, b: &Bindings, cmd: &str, other: &str, chord: &str, how: Resolution) {
         if how == Resolution::Keep || cmd == other {
             return;
         }
@@ -557,7 +550,9 @@ mod tests {
         for c in &old {
             assert!(b2.chords_of("app.palette").contains(c), "{c}");
         }
-        assert!(b2.chords_of("app.palette").contains(&"Ctrl+Shift+P".to_string()));
+        assert!(b2
+            .chords_of("app.palette")
+            .contains(&"Ctrl+Shift+P".to_string()));
         assert!(!b2.chords_of("app.palette").contains(&"Ctrl+K".to_string()));
     }
 
@@ -598,9 +593,16 @@ mod tests {
             ("Ctrl+K", "palette"),
             ("Ctrl+Shift+P", "palette"),
         ] {
-            assert_eq!(reserved_reason(&Shortcut::parse(k).unwrap()), Some(why), "{k}");
+            assert_eq!(
+                reserved_reason(&Shortcut::parse(k).unwrap()),
+                Some(why),
+                "{k}"
+            );
         }
-        assert_eq!(reserved_reason(&Shortcut::parse("Ctrl+Alt+M").unwrap()), None);
+        assert_eq!(
+            reserved_reason(&Shortcut::parse("Ctrl+Alt+M").unwrap()),
+            None
+        );
         for k in OS_CHORDS {
             assert!(Shortcut::parse(k).is_some_and(|s| s.os_reserved()), "{k}");
         }

@@ -33,7 +33,13 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 5] = [Kind::BoilerHouse, Kind::PumpingStation, Kind::WaterTreatment, Kind::ProcessLine, Kind::StorageTank];
+    pub const ALL: [Kind; 5] = [
+        Kind::BoilerHouse,
+        Kind::PumpingStation,
+        Kind::WaterTreatment,
+        Kind::ProcessLine,
+        Kind::StorageTank,
+    ];
     pub fn name(self) -> &'static str {
         match self {
             Kind::BoilerHouse => "boiler_house",
@@ -50,12 +56,21 @@ impl Kind {
     fn words(self) -> Vec<&'static str> {
         let (en, key): (&[&'static str], &str) = match self {
             Kind::BoilerHouse => (&["boiler"], "kind_boiler_house"),
-            Kind::WaterTreatment => (&["water treatment", "filtration", "filter"], "kind_water_treatment"),
-            Kind::ProcessLine => (&["process", "reactor", "batch", "chemical", "food", "distill"], "kind_process_line"),
+            Kind::WaterTreatment => (
+                &["water treatment", "filtration", "filter"],
+                "kind_water_treatment",
+            ),
+            Kind::ProcessLine => (
+                &["process", "reactor", "batch", "chemical", "food", "distill"],
+                "kind_process_line",
+            ),
             Kind::PumpingStation => (&["pumping", "pump station", "pump"], "kind_pumping_station"),
             Kind::StorageTank => (&["tank", "tanque"], "kind_storage_tank"),
         };
-        en.iter().copied().chain(loc_list(key).iter().map(String::as_str)).collect()
+        en.iter()
+            .copied()
+            .chain(loc_list(key).iter().map(String::as_str))
+            .collect()
     }
 }
 
@@ -86,7 +101,14 @@ pub struct Brief {
     pub text: String,
 }
 
-const NUMBER_WORDS: [(&str, usize); 6] = [("one", 1), ("two", 2), ("three", 3), ("four", 4), ("five", 5), ("six", 6)];
+const NUMBER_WORDS: [(&str, usize); 6] = [
+    ("one", 1),
+    ("two", 2),
+    ("three", 3),
+    ("four", 4),
+    ("five", 5),
+    ("six", 6),
+];
 
 /// Brief words of every locale (`data/lang/<locale>/plant_brief.json`): stems and units by key.
 fn loc_list(key: &str) -> &'static [String] {
@@ -95,7 +117,10 @@ fn loc_list(key: &str) -> &'static [String] {
 
 /// English stems followed by the locales' ones under `key`.
 fn word_set(en: &[&'static str], key: &str) -> Vec<&'static str> {
-    en.iter().copied().chain(loc_list(key).iter().map(String::as_str)).collect()
+    en.iter()
+        .copied()
+        .chain(loc_list(key).iter().map(String::as_str))
+        .collect()
 }
 
 /// True when `w` starts with a locale's stem or unit under `key`.
@@ -107,13 +132,30 @@ fn starts_loc(w: &str, key: &str) -> bool {
 fn number_word(w: &str, more: bool) -> Option<usize> {
     let en = NUMBER_WORDS.iter().find(|(x, _)| *x == w).map(|&(_, n)| n);
     let loc = (1..=6).find(|n| loc_list(&format!("n{n}")).iter().any(|x| x == w));
-    let other = if more { MORE_NUMBER_WORDS.iter().find(|(x, _)| *x == w).map(|&(_, n)| n) } else { None };
+    let other = if more {
+        MORE_NUMBER_WORDS
+            .iter()
+            .find(|(x, _)| *x == w)
+            .map(|&(_, n)| n)
+    } else {
+        None
+    };
     en.or(loc).or(other)
 }
 
 /// Counts in German and Spanish, for the nozzles of a storage tank.
-const MORE_NUMBER_WORDS: [(&str, usize); 10] =
-    [("zwei", 2), ("drei", 3), ("vier", 4), ("fünf", 5), ("sechs", 6), ("dos", 2), ("tres", 3), ("cuatro", 4), ("cinco", 5), ("seis", 6)];
+const MORE_NUMBER_WORDS: [(&str, usize); 10] = [
+    ("zwei", 2),
+    ("drei", 3),
+    ("vier", 4),
+    ("fünf", 5),
+    ("sechs", 6),
+    ("dos", 2),
+    ("tres", 3),
+    ("cuatro", 4),
+    ("cinco", 5),
+    ("seis", 6),
+];
 /// Stems of a nozzle, a diameter and a height; prepositions between a size and its word.
 const NOZZLE_WORDS: [&str; 3] = ["nozzle", "stutzen", "boquilla"];
 const DIAMETER_WORDS: [&str; 4] = ["diam", "diám", "durchmesser", "ø"];
@@ -126,7 +168,9 @@ const UNIT_WORDS: [&str; 4] = ["boiler", "filter", "pump", "unit"];
 fn number_at(chars: &[char], i: usize) -> Option<(f64, usize)> {
     let mut j = i;
     let mut s = String::new();
-    while j < chars.len() && (chars[j].is_ascii_digit() || ((chars[j] == '.' || chars[j] == ',') && !s.is_empty())) {
+    while j < chars.len()
+        && (chars[j].is_ascii_digit() || ((chars[j] == '.' || chars[j] == ',') && !s.is_empty()))
+    {
         s.push(if chars[j] == ',' { '.' } else { chars[j] });
         j += 1;
     }
@@ -140,7 +184,10 @@ fn word_after(chars: &[char], mut j: usize) -> String {
     while j < chars.len() && chars[j] == ' ' {
         j += 1;
     }
-    chars[j..].iter().take_while(|c| !c.is_whitespace() && **c != ',' && **c != ';').collect()
+    chars[j..]
+        .iter()
+        .take_while(|c| !c.is_whitespace() && **c != ',' && **c != ';')
+        .collect()
 }
 
 impl Brief {
@@ -246,30 +293,48 @@ impl Brief {
                 self.duty_kw = Some(x);
             } else if w.starts_with("gcal") || starts_loc(&w, "gcal") {
                 self.duty_kw = Some(x * KW_PER_GCALH);
-            } else if ["m3/h", "m³/h", "m3/hr", "cmh"].iter().any(|u| w.starts_with(u)) || starts_loc(&w, "flow") {
+            } else if ["m3/h", "m³/h", "m3/hr", "cmh"]
+                .iter()
+                .any(|u| w.starts_with(u))
+                || starts_loc(&w, "flow")
+            {
                 self.flow_m3h = Some(x);
             } else if w.starts_with("l/s") || starts_loc(&w, "ls") {
                 self.flow_m3h = Some(x * M3H_PER_LS);
             } else if (w == "m"
                 || w.starts_with("m ")
                 || w == "m."
-                || loc_list("meter").iter().any(|u| w == *u || w == format!("{u}.")))
-                && (before.contains("head") || loc_list("head").iter().any(|h| before.contains(h.as_str())))
+                || loc_list("meter")
+                    .iter()
+                    .any(|u| w == *u || w == format!("{u}.")))
+                && (before.contains("head")
+                    || loc_list("head").iter().any(|h| before.contains(h.as_str())))
             {
                 self.head_m = Some(x);
-            } else if (w == "m" || w.starts_with("m ") || w == "m.") && before.contains("rack") && self.rack_m.is_none() {
+            } else if (w == "m" || w.starts_with("m ") || w == "m.")
+                && before.contains("rack")
+                && self.rack_m.is_none()
+            {
                 self.rack_m = Some(x);
             } else if unit_words.iter().any(|u| w.starts_with(u)) && self.units.is_none() {
                 self.units = Some(x as usize);
             }
             i = j.max(i + 1);
         }
-        self.distill = word_set(&["distill", "rectif"], "distill").iter().any(|w| low.contains(w))
+        self.distill = word_set(&["distill", "rectif"], "distill")
+            .iter()
+            .any(|w| low.contains(w))
             || (low.contains("column") && self.kind == Kind::ProcessLine)
-            || (loc_list("column").iter().any(|w| low.contains(w.as_str())) && self.kind == Kind::ProcessLine);
-        self.outdoor = word_set(&["outdoor", "outside", "open air", "open-air"], "outdoor").iter().any(|w| low.contains(w));
+            || (loc_list("column").iter().any(|w| low.contains(w.as_str()))
+                && self.kind == Kind::ProcessLine);
+        self.outdoor = word_set(&["outdoor", "outside", "open air", "open-air"], "outdoor")
+            .iter()
+            .any(|w| low.contains(w));
         {
-            let words: Vec<&str> = low.split(|c: char| !c.is_alphanumeric()).filter(|s| !s.is_empty()).collect();
+            let words: Vec<&str> = low
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|s| !s.is_empty())
+                .collect();
             for p in words.windows(3) {
                 if let Some(n) = number_word(p[0], false) {
                     if p[1] == "feed" && p[2].starts_with("tank") {
@@ -279,7 +344,10 @@ impl Brief {
             }
         }
         if self.units.is_none() {
-            let words: Vec<&str> = low.split(|c: char| !c.is_alphanumeric()).filter(|s| !s.is_empty()).collect();
+            let words: Vec<&str> = low
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|s| !s.is_empty())
+                .collect();
             for p in words.windows(2) {
                 if let Some(n) = number_word(p[0], false) {
                     if unit_words.iter().any(|u| p[1].starts_with(u)) {
@@ -304,11 +372,20 @@ impl Brief {
         let diameter_words = word_set(&DIAMETER_WORDS, "diameter");
         let height_words = word_set(&HEIGHT_WORDS, "height");
         for (i, &w) in words.iter().enumerate() {
-            let digits: String = w.chars().take_while(|c| c.is_ascii_digit() || *c == '.' || *c == ',').collect();
+            let digits: String = w
+                .chars()
+                .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == ',')
+                .collect();
             // num-lint: brief text in any language; either decimal mark is read
-            let Ok(x) = digits.replace(',', ".").parse::<f64>() else { continue };
+            let Ok(x) = digits.replace(',', ".").parse::<f64>() else {
+                continue;
+            };
             let glued = &w[digits.len()..];
-            let (unit, mut j) = if glued.is_empty() { (words.get(i + 1).copied().unwrap_or(""), i + 2) } else { (glued, i + 1) };
+            let (unit, mut j) = if glued.is_empty() {
+                (words.get(i + 1).copied().unwrap_or(""), i + 2)
+            } else {
+                (glued, i + 1)
+            };
             if unit != "m" && !loc_list("meter").iter().any(|u| u == unit) {
                 if words.get(i + 1).is_some_and(|&n| is(n, &nozzle_words)) {
                     self.nozzles = Some(x as usize);
@@ -320,7 +397,9 @@ impl Brief {
             }
             let after = words.get(j).copied().unwrap_or("");
             let before = if i > 0 { words[i - 1] } else { "" };
-            if is(after, &diameter_words) || (!is(after, &height_words) && is(before, &diameter_words)) {
+            if is(after, &diameter_words)
+                || (!is(after, &height_words) && is(before, &diameter_words))
+            {
                 self.diameter_m = self.diameter_m.or(Some(x));
             } else if is(after, &height_words) || is(before, &height_words) {
                 self.height_m = self.height_m.or(Some(x));
@@ -336,7 +415,9 @@ impl Brief {
 
     fn check(&self) -> Result<(), String> {
         let within = |x: Option<f64>, max: f64, what: &str| match x {
-            Some(v) if !(v > 0.0 && v <= max) => Err(format!("{what} must be above 0 and at most {max}")),
+            Some(v) if !(v > 0.0 && v <= max) => {
+                Err(format!("{what} must be above 0 and at most {max}"))
+            }
             _ => Ok(()),
         };
         within(self.duty_kw, MAX_DUTY_KW, "duty_kw")?;
@@ -358,9 +439,10 @@ impl Brief {
             }
         }
         match self.kind {
-            Kind::BoilerHouse if self.duty_kw.is_none() => {
-                Err("a boiler house needs its heat output: duty_kw, or e.g. \"2 MW\" in the text".into())
-            }
+            Kind::BoilerHouse if self.duty_kw.is_none() => Err(
+                "a boiler house needs its heat output: duty_kw, or e.g. \"2 MW\" in the text"
+                    .into(),
+            ),
             Kind::PumpingStation | Kind::WaterTreatment if self.flow_m3h.is_none() => Err(format!(
                 "a {} needs its flow: flow_m3h, or e.g. \"120 m3/h\" in the text",
                 self.kind.name().replace('_', " ")
@@ -384,17 +466,29 @@ mod tests {
     /// A Russian sample text from the test data file.
     fn ru(key: &str) -> String {
         let m: J = serde_json::from_str(include_str!("../../tests/data/ru_samples.json")).unwrap();
-        m[key].as_str().unwrap_or_else(|| panic!("no ru sample {key}")).to_string()
+        m[key]
+            .as_str()
+            .unwrap_or_else(|| panic!("no ru sample {key}"))
+            .to_string()
     }
 
     #[test]
     fn words_give_kind_duty_and_units() {
         let b = Brief::parse(&json!({"text": "Boiler house 2 MW with 3 boilers"})).unwrap();
-        assert_eq!((b.kind, b.duty_kw, b.units), (Kind::BoilerHouse, Some(2000.0), Some(3)));
+        assert_eq!(
+            (b.kind, b.duty_kw, b.units),
+            (Kind::BoilerHouse, Some(2000.0), Some(3))
+        );
         let b = Brief::parse(&json!({"text": ru("boiler")})).unwrap();
-        assert_eq!((b.kind, b.duty_kw, b.units), (Kind::BoilerHouse, Some(1500.0), Some(3)));
+        assert_eq!(
+            (b.kind, b.duty_kw, b.units),
+            (Kind::BoilerHouse, Some(1500.0), Some(3))
+        );
         let b = Brief::parse(&json!({"text": ru("pump")})).unwrap();
-        assert_eq!((b.kind, b.flow_m3h, b.head_m), (Kind::PumpingStation, Some(120.0), Some(45.0)));
+        assert_eq!(
+            (b.kind, b.flow_m3h, b.head_m),
+            (Kind::PumpingStation, Some(120.0), Some(45.0))
+        );
         let b = Brief::parse(&json!({"text": "water treatment 20 l/s"})).unwrap();
         assert_eq!(b.kind, Kind::WaterTreatment);
         assert!((b.flow_m3h.unwrap() - 72.0).abs() < 1e-9);

@@ -13,8 +13,8 @@ use ddc_geom::stair::{Railing, Shape, StairDef};
 use ddc_geom::{v2, v3};
 use ddc_model::{RailingHost, RailingSpec, RampSpec, StairSpec};
 
-use crate::ifc::reader::StepFile;
 use super::{ddc_nums, level_for, product_mesh, pset, tess, Plan, Rd, Why, V3};
+use crate::ifc::reader::StepFile;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PStair {
@@ -213,9 +213,9 @@ pub(super) fn fit_straight(pts: &[V3]) -> Option<Fit> {
     let e = extents(pts, angle);
     let (c, s) = (angle.cos(), angle.sin());
     let tm = (e.2 + e.3) / 2.0;
-    let (z0, z1) = pts.iter().fold((f64::MAX, f64::MIN), |z, p| {
-        (z.0.min(p[2]), z.1.max(p[2]))
-    });
+    let (z0, z1) = pts
+        .iter()
+        .fold((f64::MAX, f64::MIN), |z, p| (z.0.min(p[2]), z.1.max(p[2])));
     Some(Fit {
         origin: (c * e.0 + s * tm, s * e.0 - c * tm),
         angle,
@@ -636,7 +636,10 @@ mod tests {
         let (c, s) = (a.cos(), a.sin());
         let mut v = vec![];
         for k in 0..n {
-            for (u, z) in [(0.28 * k as f64, 0.17 * (k + 1) as f64), (0.28 * k as f64, 0.0)] {
+            for (u, z) in [
+                (0.28 * k as f64, 0.17 * (k + 1) as f64),
+                (0.28 * k as f64, 0.0),
+            ] {
                 for t in [-0.6, 0.6] {
                     // right of the axis is (s, -c)
                     v.push([u * c + t * s + 2.0, u * s - t * c + 1.0, z]);
@@ -674,7 +677,9 @@ mod tests {
         });
         let pts = flight(10, 0.3);
         let m = tess::Tri {
-            t: (0..pts.len() as u32 - 2).map(|i| [i, i + 1, i + 2]).collect(),
+            t: (0..pts.len() as u32 - 2)
+                .map(|i| [i, i + 1, i + 2])
+                .collect(),
             p: pts,
         };
         let p = fit_stair(&mut pl, Some(0), &m, Some(10.0), None).unwrap();

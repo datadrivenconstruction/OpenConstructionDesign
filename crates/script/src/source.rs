@@ -22,7 +22,9 @@ pub fn decode_source(bytes: &[u8]) -> Result<String, String> {
 
 fn utf16(b: &[u8], unit: fn([u8; 2]) -> u16, name: &str) -> Result<String, String> {
     if b.len() % 2 != 0 {
-        return Err(format!("the file is {name} but has an odd number of bytes: it is cut off"));
+        return Err(format!(
+            "the file is {name} but has an odd number of bytes: it is cut off"
+        ));
     }
     let units = b.chunks_exact(2).map(|c| unit([c[0], c[1]]));
     char::decode_utf16(units)
@@ -41,16 +43,28 @@ mod tests {
         let mut b = vec![0xEF, 0xBB, 0xBF];
         b.extend(t.as_bytes());
         assert_eq!(decode_source(&b).unwrap(), t);
-        let le: Vec<u8> = [0xFF, 0xFE].into_iter().chain(t.encode_utf16().flat_map(u16::to_le_bytes)).collect();
+        let le: Vec<u8> = [0xFF, 0xFE]
+            .into_iter()
+            .chain(t.encode_utf16().flat_map(u16::to_le_bytes))
+            .collect();
         assert_eq!(decode_source(&le).unwrap(), t);
-        let be: Vec<u8> = [0xFE, 0xFF].into_iter().chain(t.encode_utf16().flat_map(u16::to_be_bytes)).collect();
+        let be: Vec<u8> = [0xFE, 0xFF]
+            .into_iter()
+            .chain(t.encode_utf16().flat_map(u16::to_be_bytes))
+            .collect();
         assert_eq!(decode_source(&be).unwrap(), t);
     }
 
     #[test]
     fn broken_files_are_named() {
-        assert!(decode_source(&[b'a', 0xFF, b'b']).unwrap_err().contains("not valid UTF-8"));
-        assert!(decode_source(&[0xFF, 0xFE, 0x61]).unwrap_err().contains("odd number"));
-        assert!(decode_source(&[0xFF, 0xFE, 0x00, 0xD8]).unwrap_err().contains("broken"));
+        assert!(decode_source(&[b'a', 0xFF, b'b'])
+            .unwrap_err()
+            .contains("not valid UTF-8"));
+        assert!(decode_source(&[0xFF, 0xFE, 0x61])
+            .unwrap_err()
+            .contains("odd number"));
+        assert!(decode_source(&[0xFF, 0xFE, 0x00, 0xD8])
+            .unwrap_err()
+            .contains("broken"));
     }
 }

@@ -47,7 +47,10 @@ pub(super) fn lift_shaft(spec: &ProjectSpec) -> (f64, f64) {
 /// The shaft of a car of class `c`: the rule's size or the car with its clearances.
 pub(super) fn shaft_of(c: &super::lift::Class) -> (f64, f64) {
     let (w, d) = super::lift::envelope(c);
-    (rule("core.lift_shaft_w").max(w), rule("core.lift_shaft_d").max(d))
+    (
+        rule("core.lift_shaft_w").max(w),
+        rule("core.lift_shaft_d").max(d),
+    )
 }
 
 /// Floor area of one storey the lift traffic is sized for, m2; 0 when the footprint is not
@@ -67,7 +70,11 @@ fn plate_area(spec: &ProjectSpec) -> f64 {
 /// and carry the peak share of the zone's population in the peak window. The bank holds at
 /// most `core.lift_bank_max` shafts; what the traffic wanted beyond it is reported.
 pub(super) fn lift_plan(spec: &ProjectSpec) -> super::GLifts {
-    let none = super::GLifts { cars: 1, wanted: 1, ..Default::default() };
+    let none = super::GLifts {
+        cars: 1,
+        wanted: 1,
+        ..Default::default()
+    };
     if !spec.lift {
         return super::GLifts::default();
     }
@@ -76,8 +83,16 @@ pub(super) fn lift_plan(spec: &ProjectSpec) -> super::GLifts {
     let bank = rule("core.lift_bank_max") as u32;
     if let Some(n) = spec.lifts {
         // the brief reader refuses a count above the bank; only a plate's lowered bank cuts it
-        let issues = (n > bank).then(|| format!("the plate's core holds {bank} of the {n} cars asked")).into_iter().collect();
-        return super::GLifts { cars: n.min(bank), wanted: n, issues, ..none };
+        let issues = (n > bank)
+            .then(|| format!("the plate's core holds {bank} of the {n} cars asked"))
+            .into_iter()
+            .collect();
+        return super::GLifts {
+            cars: n.min(bank),
+            wanted: n,
+            issues,
+            ..none
+        };
     }
     let (floors, area) = (f64::from(spec.floors), plate_area(spec));
     if spec.floors < rule("core.lift_traffic_from") as u32 || area <= 0.0 {
@@ -94,7 +109,8 @@ pub(super) fn lift_plan(spec: &ProjectSpec) -> super::GLifts {
     let (mut wanted, mut worst) = (0.0, 0.0_f64);
     for z in 0..zones as u32 {
         let top = height * f64::from(z + 1) / zones;
-        let trip = 2.0 * top / rule("core.lift_speed") + (stops + 1.0) * rule("core.lift_stop_time");
+        let trip =
+            2.0 * top / rule("core.lift_speed") + (stops + 1.0) * rule("core.lift_stop_time");
         let per_car = rule("core.lift_peak_window") / trip * load;
         // the cars the peak needs, and the cars that keep the wait within the interval
         let by_peak = (peak / zones / per_car).ceil().max(1.0);
@@ -141,9 +157,20 @@ pub(super) fn bank_room(spec: &ProjectSpec, ds: Mm, bays: u32) -> Mm {
 /// The bank in a lift room `ds` deep, for every core shape: the length of the longer row, and
 /// each car's place in its row and whether it stands in the far row, facing the first.
 pub(super) fn bank_rows(spec: &ProjectSpec, ds: Mm) -> (u32, Vec<(u32, bool)>) {
-    let cars = if spec.lift { lift_plan(spec).cars.max(1) } else { 0 };
-    let row = cars.max(1).div_ceil(if spec.lift { lift_rows(spec, ds) } else { 1 });
-    (row, (0..cars).map(|i| if i < row { (i, false) } else { (i - row, true) }).collect())
+    let cars = if spec.lift {
+        lift_plan(spec).cars.max(1)
+    } else {
+        0
+    };
+    let row = cars
+        .max(1)
+        .div_ceil(if spec.lift { lift_rows(spec, ds) } else { 1 });
+    (
+        row,
+        (0..cars)
+            .map(|i| if i < row { (i, false) } else { (i - row, true) })
+            .collect(),
+    )
 }
 
 /// Whether the bank has more cars than one row takes (`core.lift_row_max`).
@@ -154,7 +181,9 @@ pub(super) fn lift_row_full(spec: &ProjectSpec) -> bool {
 /// Band depth two facing rows need: each row's shaft off its wall, and the lobby between them
 /// `core.lift_lobby_facing` car depths deep.
 pub(super) fn facing_depth(spec: &ProjectSpec) -> Mm {
-    let car = super::lift::bank_class(super::lift::serve_height(spec)).car.1;
+    let car = super::lift::bank_class(super::lift::serve_height(spec))
+        .car
+        .1;
     mm(2.0 * (lift_inset() + lift_shaft(spec).1) + rule("core.lift_lobby_facing") * car)
 }
 
@@ -171,8 +200,17 @@ pub(super) fn lift_rows(spec: &ProjectSpec, ds: Mm) -> u32 {
 /// Service shaft bays the typology asks for beside the lift bank; they stand in the lift room,
 /// so a building without a lift has none.
 pub(super) fn service_bays(spec: &ProjectSpec) -> u32 {
-    let Some(id) = spec.model.as_ref().map(|m| m.id.as_str()).filter(|_| spec.lift) else { return 0 };
-    spec.rules.value(&format!("typology.{id}.shafts")).unwrap_or(0.0) as u32
+    let Some(id) = spec
+        .model
+        .as_ref()
+        .map(|m| m.id.as_str())
+        .filter(|_| spec.lift)
+    else {
+        return 0;
+    };
+    spec.rules
+        .value(&format!("typology.{id}.shafts"))
+        .unwrap_or(0.0) as u32
 }
 
 /// The bay layouts a core may take, from the full set down to none: bays of one kind each, the
@@ -185,11 +223,17 @@ fn bay_levels(spec: &ProjectSpec) -> Vec<Vec<Vec<crate::ShaftKind>>> {
     }
     let full: Vec<Vec<crate::ShaftKind>> = (0..n).map(|i| vec![bay_kind(i)]).collect();
     let mut levels = vec![full.clone()];
-    if [Duct, Electrical].iter().all(|k| full.iter().any(|b| b[0] == *k)) {
+    if [Duct, Electrical]
+        .iter()
+        .all(|k| full.iter().any(|b| b[0] == *k))
+    {
         let mut merged = vec![];
         for b in &full {
             match b[0] {
-                Duct | Electrical if merged.iter().any(|m: &Vec<crate::ShaftKind>| m.contains(&Duct)) => {}
+                Duct | Electrical
+                    if merged
+                        .iter()
+                        .any(|m: &Vec<crate::ShaftKind>| m.contains(&Duct)) => {}
                 Duct | Electrical => merged.push(vec![Duct, Electrical]),
                 k => merged.push(vec![k]),
             }
@@ -208,14 +252,22 @@ fn pick_bays(spec: &ProjectSpec, have: Mm) -> (usize, Vec<Vec<crate::ShaftKind>>
     let mut levels = bay_levels(spec);
     let at = levels
         .iter()
-        .position(|b| lift_room() + (cars + b.len() as i64) * (mm(lift_shaft(spec).0) + rule_mm("core.lift_wall")) <= have)
+        .position(|b| {
+            lift_room()
+                + (cars + b.len() as i64) * (mm(lift_shaft(spec).0) + rule_mm("core.lift_wall"))
+                <= have
+        })
         .unwrap_or(levels.len() - 1);
     (at, levels.swap_remove(at))
 }
 
 /// What each service bay carries: risers, then cables, then ducts, round again.
 fn bay_kind(i: u32) -> crate::ShaftKind {
-    [crate::ShaftKind::Riser, crate::ShaftKind::Electrical, crate::ShaftKind::Duct][i as usize % 3]
+    [
+        crate::ShaftKind::Riser,
+        crate::ShaftKind::Electrical,
+        crate::ShaftKind::Duct,
+    ][i as usize % 3]
 }
 
 fn hall_min() -> f64 {
@@ -303,7 +355,9 @@ fn bay_room(r: &RoomReq) -> bool {
 /// own needed, and not the way in.
 fn bay_fit(r: &RoomReq) -> bool {
     use RoomKind::*;
-    !is_wet(r.kind) && (r.kind.open_hall() || !r.kind.habitable()) && !matches!(r.kind, Corridor | Stair | Lift | Lobby)
+    !is_wet(r.kind)
+        && (r.kind.open_hall() || !r.kind.habitable())
+        && !matches!(r.kind, Corridor | Stair | Lift | Lobby)
 }
 
 impl Unit {
@@ -415,13 +469,24 @@ fn theatre_suite(r: &RoomReq, d: Mm, lang: &str) -> Unit {
     let a = rule_mm("room.anteroom_depth").min(d - min_unit());
     let len = mm(r.area / m(d - a));
     let ante = &names::tr(lang, "", "Scrub anteroom");
-    let piece = |v0, v1, kind, name: &str, asked| Piece { u0: 0, u1: len, v0, v1, kind, name: name.to_string(), asked };
+    let piece = |v0, v1, kind, name: &str, asked| Piece {
+        u0: 0,
+        u1: len,
+        v0,
+        v1,
+        kind,
+        name: name.to_string(),
+        asked,
+    };
     Unit {
         len,
         apartment: false,
         wet: false,
         hall: false,
-        pieces: vec![piece(0, a, RoomKind::Lobby, ante, None), piece(a, d, r.kind, &r.name, Some(r.area))],
+        pieces: vec![
+            piece(0, a, RoomKind::Lobby, ante, None),
+            piece(a, d, r.kind, &r.name, Some(r.area)),
+        ],
     }
 }
 
@@ -430,8 +495,9 @@ fn room_units(rooms: &[RoomReq], d: Mm, spec: &ProjectSpec) -> Vec<Unit> {
     let lang = spec.lang;
     // an operating theatre comes with its anteroom: one block, the only way in is through it
     let theatre = super::RoomTags::parse("operating").unwrap_or_default();
-    let (suites, rest): (Vec<RoomReq>, Vec<RoomReq>) =
-        expand(rooms).into_iter().partition(|r| spec.room_tags.of(r.kind, &r.name).meets(theatre));
+    let (suites, rest): (Vec<RoomReq>, Vec<RoomReq>) = expand(rooms)
+        .into_iter()
+        .partition(|r| spec.room_tags.of(r.kind, &r.name).meets(theatre));
     let (wet, dry): (Vec<RoomReq>, Vec<RoomReq>) = rest.into_iter().partition(|r| is_wet(r.kind));
     let mut out: Vec<Unit> = suites.iter().map(|r| theatre_suite(r, d, lang)).collect();
     for group in [wet, dry] {
@@ -473,8 +539,14 @@ fn room_units(rooms: &[RoomReq], d: Mm, spec: &ProjectSpec) -> Vec<Unit> {
 fn apartment_unit(a: &ApartmentReq, d: Mm, lang: &str) -> Result<Unit, GenError> {
     let dm = m(d);
     // a line with a count (two bedrooms) is that many rooms
-    let each = || a.rooms.iter().flat_map(|r| std::iter::repeat_n(r, r.count as usize));
-    let facade: Vec<&RoomReq> = each().filter(|r| !r.kind.inner() && r.kind != RoomKind::Hall).collect();
+    let each = || {
+        a.rooms
+            .iter()
+            .flat_map(|r| std::iter::repeat_n(r, r.count as usize))
+    };
+    let facade: Vec<&RoomReq> = each()
+        .filter(|r| !r.kind.inner() && r.kind != RoomKind::Hall)
+        .collect();
     let inner: Vec<&RoomReq> = each().filter(|r| r.kind.inner()).collect();
     let hall_name = a
         .rooms
@@ -528,7 +600,18 @@ fn apartment_unit(a: &ApartmentReq, d: Mm, lang: &str) -> Result<Unit, GenError>
     let tries = ((top - hi) / step).floor().max(0.0) as usize;
     let first = apartment_lay(&facade, &inner, &hall_name, d, hi);
     let lay = (0..=tries)
-        .flat_map(|i| [&facade, &ends].map(|f| (f, if i == tries { top } else { hi + step * i as f64 })))
+        .flat_map(|i| {
+            [&facade, &ends].map(|f| {
+                (
+                    f,
+                    if i == tries {
+                        top
+                    } else {
+                        hi + step * i as f64
+                    },
+                )
+            })
+        })
         .map(|(f, h)| apartment_lay(f, &inner, &hall_name, d, h))
         .find(|l| l.2)
         .unwrap_or(first);
@@ -544,7 +627,13 @@ fn apartment_unit(a: &ApartmentReq, d: Mm, lang: &str) -> Result<Unit, GenError>
 
 /// One apartment laid with inner depth `hi`: its pieces, its length, and whether every room
 /// with a window meets the hall over a door's run.
-fn apartment_lay(facade: &[&RoomReq], inner: &[&RoomReq], hall_name: &str, d: Mm, hi: f64) -> (Vec<Piece>, Mm, bool) {
+fn apartment_lay(
+    facade: &[&RoomReq],
+    inner: &[&RoomReq],
+    hall_name: &str,
+    d: Mm,
+    hi: f64,
+) -> (Vec<Piece>, Mm, bool) {
     let him = mm(hi);
     let df = m(d) - m(him);
     let mut pieces = vec![];
@@ -591,7 +680,11 @@ fn apartment_lay(facade: &[&RoomReq], inner: &[&RoomReq], hall_name: &str, d: Mm
     let (h0, h1) = (hall0, u);
     // the hall's own entrance from the corridor is a door between owners, the wide one
     let entry = mm(rule("room.door_wide")) + 2 * rule_mm("facade.edge_clear");
-    let ok = h1 - h0 >= entry && pieces.iter().filter(|p| p.v1 == d).all(|p| p.u1.min(h1) - p.u0.max(h0) >= need);
+    let ok = h1 - h0 >= entry
+        && pieces
+            .iter()
+            .filter(|p| p.v1 == d)
+            .all(|p| p.u1.min(h1) - p.u0.max(h0) >= need);
     (pieces, len, ok)
 }
 
@@ -601,13 +694,18 @@ fn apartment_lay(facade: &[&RoomReq], inner: &[&RoomReq], hall_name: &str, d: Mm
 /// Gives the rooms left end first, right end next, and the number at the left.
 fn ends_split<'a>(inner: &[&'a RoomReq], facade: &[Piece], hi: f64) -> (Vec<&'a RoomReq>, usize) {
     let half = (inner.to_vec(), inner.len().div_ceil(2));
-    let (Some(f0), Some(f1)) = (facade.first(), facade.last()) else { return half };
+    let (Some(f0), Some(f1)) = (facade.first(), facade.last()) else {
+        return half;
+    };
     if inner.len() > 12 {
         return half;
     }
     let need = mm(rule("room.door")) + 2 * rule_mm("facade.edge_clear");
     let w: Vec<Mm> = inner.iter().map(|r| mm(r.area / hi)).collect();
-    let (hl, hr) = (w[..half.1].iter().sum::<Mm>(), w[half.1..].iter().sum::<Mm>());
+    let (hl, hr) = (
+        w[..half.1].iter().sum::<Mm>(),
+        w[half.1..].iter().sum::<Mm>(),
+    );
     if (hl == 0 || hl + need <= f0.u1 - f0.u0) && (hr == 0 || hr + need <= f1.u1 - f1.u0) {
         return half;
     }
@@ -628,8 +726,16 @@ fn ends_split<'a>(inner: &[&'a RoomReq], facade: &[Piece], hi: f64) -> (Vec<&'a 
             best = Some((key.0, key.1, mask));
         }
     }
-    let Some((_, _, mask)) = best else { return half };
-    let pick = |side: u32| inner.iter().enumerate().filter(move |(i, _)| (mask >> i & 1) == side).map(|(_, r)| *r);
+    let Some((_, _, mask)) = best else {
+        return half;
+    };
+    let pick = |side: u32| {
+        inner
+            .iter()
+            .enumerate()
+            .filter(move |(i, _)| (mask >> i & 1) == side)
+            .map(|(_, r)| *r)
+    };
     let mut out: Vec<&RoomReq> = pick(1).collect();
     let n = out.len();
     out.extend(pick(0));
@@ -659,7 +765,11 @@ fn assign(units: &[Unit], plan: PlanKind, split: bool) -> ([Vec<usize>; 4], [Mm;
     // wet strips start at the core, in brief order, on every floor: south-right of a core
     // plan, south from the stair end of a narrow one
     // with room for half-level flights beside the core the strips start at the west end instead
-    let wet_seg = if split || plan == PlanKind::Narrow { 0 } else { 2 };
+    let wet_seg = if split || plan == PlanKind::Narrow {
+        0
+    } else {
+        2
+    };
     for i in (0..units.len()).filter(|&i| units[i].wet) {
         load[wet_seg] += units[i].len;
         segs[wet_seg].push(i);
@@ -673,11 +783,22 @@ fn assign(units: &[Unit], plan: PlanKind, split: bool) -> ([Vec<usize>; 4], [Mm;
         PlanKind::Narrow => &[0, 1],
         PlanKind::Deep => &[0, 2],
     };
-    let dry: Vec<usize> = order.into_iter().filter(|&i| !units[i].wet && !units[i].hall).collect();
+    let dry: Vec<usize> = order
+        .into_iter()
+        .filter(|&i| !units[i].wet && !units[i].hall)
+        .collect();
     // the longest room of each segment stands beside the core, where the flights go
     // a lobby beside the core would open its door through the wall on the cut
     let quiet = |i: &usize| !units[*i].pieces.iter().any(|p| p.kind.circulation());
-    let beside: Vec<(usize, usize)> = if split { dry.iter().copied().filter(quiet).zip([2, 3, 0, 1]).collect() } else { vec![] };
+    let beside: Vec<(usize, usize)> = if split {
+        dry.iter()
+            .copied()
+            .filter(quiet)
+            .zip([2, 3, 0, 1])
+            .collect()
+    } else {
+        vec![]
+    };
     for &(i, s) in &beside {
         load[s] += units[i].len;
         segs[s].push(i);
@@ -819,7 +940,13 @@ fn fit_strip(spec: &ProjectSpec) -> Result<(StairFit, Mm, Mm), GenError> {
 
 /// `dn`: depth of the open bay of a deep plan.
 /// `room`: the band length the footprint leaves beside the core of a deep plan.
-fn programs(spec: &ProjectSpec, d: Mm, plan: PlanKind, dn: Mm, room: Mm) -> Result<Vec<Program>, GenError> {
+fn programs(
+    spec: &ProjectSpec,
+    d: Mm,
+    plan: PlanKind,
+    dn: Mm,
+    room: Mm,
+) -> Result<Vec<Program>, GenError> {
     let mut lists: Vec<Vec<Unit>> = vec![];
     if plan == PlanKind::Deep {
         if spec.traits.flats {
@@ -829,13 +956,19 @@ fn programs(spec: &ProjectSpec, d: Mm, plan: PlanKind, dn: Mm, room: Mm) -> Resu
             ));
         }
         for k in 0..spec.floors as usize {
-            let (mut bay, mut rest): (Vec<RoomReq>, Vec<RoomReq>) =
-                expand(&spec.storey_rooms(k)).into_iter().map(|r| RoomReq { count: 1, ..r }).partition(bay_room);
+            let (mut bay, mut rest): (Vec<RoomReq>, Vec<RoomReq>) = expand(&spec.storey_rooms(k))
+                .into_iter()
+                .map(|r| RoomReq { count: 1, ..r })
+                .partition(bay_room);
             // a band longer than the footprint hands its largest rooms that need no facade of
             // their own to the bay, which has the length the band lacks
-            let long = |rest: &[RoomReq]| room_units(rest, d, spec).iter().map(|u| u.len).sum::<Mm>() > room;
+            let long = |rest: &[RoomReq]| {
+                room_units(rest, d, spec).iter().map(|u| u.len).sum::<Mm>() > room
+            };
             while long(&rest) {
-                let Some(i) = (0..rest.len()).filter(|&i| bay_fit(&rest[i])).max_by(|&a, &b| rest[a].area.total_cmp(&rest[b].area))
+                let Some(i) = (0..rest.len())
+                    .filter(|&i| bay_fit(&rest[i]))
+                    .max_by(|&a, &b| rest[a].area.total_cmp(&rest[b].area))
                 else {
                     break;
                 };
@@ -1063,9 +1196,9 @@ fn floor_cells(spec: &ProjectSpec, f: &Frame, p: &Program, next_apt: &mut u32) -
                     name: pc.name.clone(),
                     owner,
                     asked: pc.asked,
-                    grown: pc.asked.is_some_and(|a| {
-                        e > 0 || m(pc.u1 - pc.u0) * m(pc.v1 - pc.v0) > a * 1.01
-                    }),
+                    grown: pc
+                        .asked
+                        .is_some_and(|a| e > 0 || m(pc.u1 - pc.u0) * m(pc.v1 - pc.v0) > a * 1.01),
                     lit: pc.kind.habitable(),
                 });
             }
@@ -1083,7 +1216,9 @@ fn floor_cells(spec: &ProjectSpec, f: &Frame, p: &Program, next_apt: &mut u32) -
 /// take. Never a sliver: a short spare always spreads when anything may grow.
 fn spread(spec: &ProjectSpec, units: &[Unit], list: &[usize], spare: Mm) -> Vec<Mm> {
     let mut out = vec![0; list.len()];
-    let mut grow: Vec<usize> = (0..list.len()).filter(|&k| units[list[k]].grows()).collect();
+    let mut grow: Vec<usize> = (0..list.len())
+        .filter(|&k| units[list[k]].grows())
+        .collect();
     // a spare too short for a store's door would be a room nobody reaches: when nothing may
     // grow, every unit of the segment takes its share instead
     let door = rule_mm("room.door_wet") + 2 * rule_mm("facade.edge_clear");
@@ -1116,7 +1251,13 @@ fn spread(spec: &ProjectSpec, units: &[Unit], list: &[usize], spare: Mm) -> Vec<
 
 /// Band length no asked room took and none could grow into: the programme's spare room, or
 /// storage when it is short.
-fn fill_spare(spec: &ProjectSpec, cells: &mut Vec<Cell>, (x, end): (Mm, Mm), north: bool, f: &Frame) {
+fn fill_spare(
+    spec: &ProjectSpec,
+    cells: &mut Vec<Cell>,
+    (x, end): (Mm, Mm),
+    north: bool,
+    f: &Frame,
+) {
     let spare = end - x;
     let yn = f.ds + f.c;
     let (y0, y1) = if north { (yn, f.d) } else { (0, f.ds) };
@@ -1218,7 +1359,10 @@ fn bay_columns(f: &Frame, grid: f64, h: f64, l: &GLayout) -> Vec<crate::GColumn>
     for &x in xs.iter().filter(|&&x| x > 0 && x < f.w) {
         for &y in ys.iter().filter(|&&y| y > yn && y < f.d) {
             let p = (m(x), m(y));
-            let clear = l.walls.iter().all(|w| seg_dist(p, w.a, w.b) >= column_clear());
+            let clear = l
+                .walls
+                .iter()
+                .all(|w| seg_dist(p, w.a, w.b) >= column_clear());
             if clear {
                 out.push(crate::GColumn {
                     at: p,
@@ -1234,15 +1378,24 @@ fn bay_columns(f: &Frame, grid: f64, h: f64, l: &GLayout) -> Vec<crate::GColumn>
 /// Columns of a storey. A frame structure (`design.structure` frame or timber_frame) stands a
 /// column on every axis crossing, walls fill between; stair holes, shafts and door openings
 /// stay clear. Bearing-wall systems get columns only in a deep bay.
-fn storey_columns(f: &Frame, spec: &ProjectSpec, l: &GLayout, stair: Option<&[(f64, f64)]>) -> Vec<crate::GColumn> {
+fn storey_columns(
+    f: &Frame,
+    spec: &ProjectSpec,
+    l: &GLayout,
+    stair: Option<&[(f64, f64)]>,
+) -> Vec<crate::GColumn> {
     if !spec.design.structure.is_frame() {
         return bay_columns(f, spec.grid, l.height, l);
     }
     let (xs, ys) = grid_lines(f, spec.grid);
     let half = column(l.height).0 / 2.0 + column_clear();
     let in_ring = |r: &[(f64, f64)], p: (f64, f64)| {
-        let (x0, x1) = r.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.0), a.1.max(q.0)));
-        let (y0, y1) = r.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.1), a.1.max(q.1)));
+        let (x0, x1) = r
+            .iter()
+            .fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.0), a.1.max(q.0)));
+        let (y0, y1) = r
+            .iter()
+            .fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.1), a.1.max(q.1)));
         p.0 > x0 - half && p.0 < x1 + half && p.1 > y0 - half && p.1 < y1 + half
     };
     let in_door = |p: (f64, f64)| {
@@ -1260,11 +1413,19 @@ fn storey_columns(f: &Frame, spec: &ProjectSpec, l: &GLayout, stair: Option<&[(f
     for &x in xs.iter().filter(|&&x| x >= 0 && x <= f.w) {
         for &y in ys.iter().filter(|&&y| y >= 0 && y <= f.d) {
             let p = (m(x), m(y));
-            let blocked = l.slab_holes.iter().chain(stair.map(|s| s.to_vec()).as_ref()).any(|h| in_ring(h, p))
+            let blocked = l
+                .slab_holes
+                .iter()
+                .chain(stair.map(|s| s.to_vec()).as_ref())
+                .any(|h| in_ring(h, p))
                 || l.shafts.iter().any(|s| in_ring(&s.ring, p))
                 || in_door(p);
             if !blocked {
-                out.push(crate::GColumn { at: p, rotation: 0.0, section: column(l.height) });
+                out.push(crate::GColumn {
+                    at: p,
+                    rotation: 0.0,
+                    section: column(l.height),
+                });
             }
         }
     }
@@ -1333,7 +1494,9 @@ fn turned(p: &mut (f64, f64), q: u8, o: (f64, f64)) {
 pub(super) fn place_fit(fit: &mut [super::RoomFit], quarter: u8, o: (f64, f64)) {
     for f in fit {
         f.stack.iter_mut().for_each(|p| turned(p, quarter, o));
-        f.turning.iter_mut().for_each(|(p, _)| turned(p, quarter, o));
+        f.turning
+            .iter_mut()
+            .for_each(|(p, _)| turned(p, quarter, o));
     }
 }
 
@@ -1345,7 +1508,9 @@ pub(super) fn shift(l: &mut GLayout, o: (f64, f64)) {
 /// it by `o`. Every point and angle of every element goes along.
 pub(super) fn place(l: &mut GLayout, quarter: u8, o: (f64, f64)) {
     let q = quarter % 4;
-    moved_by(l, f64::from(q) * std::f64::consts::FRAC_PI_2, |p| turned(p, q, o));
+    moved_by(l, f64::from(q) * std::f64::consts::FRAC_PI_2, |p| {
+        turned(p, q, o)
+    });
 }
 
 /// Turns the layout by `angle` radians counter-clockwise about the origin.
@@ -1454,7 +1619,11 @@ fn frame(
         if spare < 0 {
             // rounded up to a centimetre: the width named here is one that fits
             let need = m((left + core + right + ends + 9) / 10 * 10);
-            let stairs = if ends > 0 { format!(" + end stairs {:.2}", m(ends)) } else { String::new() };
+            let stairs = if ends > 0 {
+                format!(" + end stairs {:.2}", m(ends))
+            } else {
+                String::new()
+            };
             return Err(infeasible(format!(
                 "footprint.width {w} m is too small: the program needs {need:.2} m (left \
                  {:.2} + core {:.2} + right {:.2}{stairs}); widen it, deepen band_depth or drop rooms",
@@ -1504,7 +1673,13 @@ struct Shared {
     win: WinSize,
 }
 
-fn shared_parts(spec: &ProjectSpec, f: &Frame, fit: Option<&StairFit>, ds: Mm, plan: Vec<Vec<crate::ShaftKind>>) -> Shared {
+fn shared_parts(
+    spec: &ProjectSpec,
+    f: &Frame,
+    fit: Option<&StairFit>,
+    ds: Mm,
+    plan: Vec<Vec<crate::ShaftKind>>,
+) -> Shared {
     let win = match spec.typology {
         Typology::House | Typology::ApartmentSection => res_win(),
         Typology::Office | Typology::School => work_win(),
@@ -1523,21 +1698,30 @@ fn shared_parts(spec: &ProjectSpec, f: &Frame, fit: Option<&StairFit>, ds: Mm, p
         }
     }
     // the stair box sits against the facade, centred in its room
-    let stairs = fit.map_or(vec![], |fit| rooms.iter().map(|&(rx0, rx1, ry0, ry1)| {
-        let (bw, bd) = (fit.hi.0 - fit.lo.0, fit.hi.1 - fit.lo.1);
-        let target = match f.strip {
-            Some(_) => (m(stair_margin()), ry0 + (ry1 - ry0 - bd) / 2.0),
-            None => (rx0 + (rx1 - rx0 - bw) / 2.0, m(stair_margin())),
-        };
-        let mut stair = stair_def(spec, fit.angle);
-        stair.origin = (target.0 - fit.lo.0, target.1 - fit.lo.1);
-        let x0 = (target.0 - hole).max(rx0);
-        let x1 = (target.0 + bw + hole).min(rx1);
-        let y0 = (target.1 - hole).max(ry0);
-        let y1 = (target.1 + bd + hole).min(ry1);
-        (stair, crate::layout::rect(x0, y0, x1, y1))
-    }).collect());
-    let (sw, sd, pitch) = (lift_shaft(spec).0, lift_shaft(spec).1, lift_shaft(spec).0 + rule("core.lift_wall"));
+    let stairs = fit.map_or(vec![], |fit| {
+        rooms
+            .iter()
+            .map(|&(rx0, rx1, ry0, ry1)| {
+                let (bw, bd) = (fit.hi.0 - fit.lo.0, fit.hi.1 - fit.lo.1);
+                let target = match f.strip {
+                    Some(_) => (m(stair_margin()), ry0 + (ry1 - ry0 - bd) / 2.0),
+                    None => (rx0 + (rx1 - rx0 - bw) / 2.0, m(stair_margin())),
+                };
+                let mut stair = stair_def(spec, fit.angle);
+                stair.origin = (target.0 - fit.lo.0, target.1 - fit.lo.1);
+                let x0 = (target.0 - hole).max(rx0);
+                let x1 = (target.0 + bw + hole).min(rx1);
+                let y0 = (target.1 - hole).max(ry0);
+                let y1 = (target.1 + bd + hole).min(ry1);
+                (stair, crate::layout::rect(x0, y0, x1, y1))
+            })
+            .collect()
+    });
+    let (sw, sd, pitch) = (
+        lift_shaft(spec).0,
+        lift_shaft(spec).1,
+        lift_shaft(spec).0 + rule("core.lift_wall"),
+    );
     // the bank centred in the lift room, its shafts a wall apart; past one row's cars a second
     // row stands at the far side of the room and faces the first across the lobby
     let nb = plan.len() as u32;
@@ -1548,17 +1732,27 @@ fn shared_parts(spec: &ProjectSpec, f: &Frame, fit: Option<&StairFit>, ds: Mm, p
             // the lift room follows the stair on the south facade; the first row at its back
             Some(s0) => (
                 m(f.k0 + s0) + (m(f.k1 - f.k0 - s0) - span) / 2.0,
-                if far { m(f.ds) - lift_inset() - sd } else { lift_inset() },
+                if far {
+                    m(f.ds) - lift_inset() - sd
+                } else {
+                    lift_inset()
+                },
             ),
             None => (
                 m(f.k0) + (m(f.lift_w) - span) / 2.0,
-                if far { m(f.d) - lift_inset() - sd } else { m(f.ds + f.c) + lift_inset() },
+                if far {
+                    m(f.d) - lift_inset() - sd
+                } else {
+                    m(f.ds + f.c) + lift_inset()
+                },
             ),
         };
         let x = x0 + pitch * f64::from(i);
         crate::layout::rect(x, y0, x + sw, y0 + sd)
     };
-    let bays = (0..nb).map(|i| (at(row + i, false), plan[i as usize].clone())).collect();
+    let bays = (0..nb)
+        .map(|i| (at(row + i, false), plan[i as usize].clone()))
+        .collect();
     let shafts = places.iter().map(|&(i, far)| at(i, far)).collect();
     Shared {
         stairs,
@@ -1572,14 +1766,31 @@ fn shared_parts(spec: &ProjectSpec, f: &Frame, fit: Option<&StairFit>, ds: Mm, p
 /// A core plan first; a given width too narrow for it takes the narrow plan, whose stair
 /// lies in the middle strip, before the brief is refused with the core plan's reason.
 pub fn build_project(spec: &ProjectSpec) -> Result<GProject, GenError> {
-    let run = |s: &ProjectSpec| super::assembly::with_structure(s.design.structure, super::assembly::project_rating(s), || super::rules::scoped(&s.rules, || build_ruled(s)));
+    let run = |s: &ProjectSpec| {
+        super::assembly::with_structure(
+            s.design.structure,
+            super::assembly::project_rating(s),
+            || super::rules::scoped(&s.rules, || build_ruled(s)),
+        )
+    };
     let mut r = run(spec);
     // a plate too small for the whole bank round its core takes one car fewer at a time
-    let mut cars = if spec.plate.is_some() && r.is_err() { super::rules::scoped(&spec.rules, || lift_plan(spec).cars) } else { 0 };
+    let mut cars = if spec.plate.is_some() && r.is_err() {
+        super::rules::scoped(&spec.rules, || lift_plan(spec).cars)
+    } else {
+        0
+    };
     while cars > 1 {
         cars -= 1;
         let mut s = spec.clone();
-        if s.rules.set(super::rules::Layer::Brief, "core.lift_bank_max", f64::from(cars)).is_err() {
+        if s.rules
+            .set(
+                super::rules::Layer::Brief,
+                "core.lift_bank_max",
+                f64::from(cars),
+            )
+            .is_err()
+        {
             break;
         }
         if let Ok(p) = run(&s) {
@@ -1592,7 +1803,15 @@ pub fn build_project(spec: &ProjectSpec) -> Result<GProject, GenError> {
         let bank = super::rules::scoped(&spec.rules, || lift_plan(spec).cars);
         for cars in (1..=bank.max(1)).rev() {
             let mut s = spec.clone();
-            if cars < bank && s.rules.set(super::rules::Layer::Brief, "core.lift_bank_max", f64::from(cars)).is_err() {
+            if cars < bank
+                && s.rules
+                    .set(
+                        super::rules::Layer::Brief,
+                        "core.lift_bank_max",
+                        f64::from(cars),
+                    )
+                    .is_err()
+            {
                 break;
             }
             if let Ok(p) = super::plate::turning(|| run(&s)) {
@@ -1604,7 +1823,10 @@ pub fn build_project(spec: &ProjectSpec) -> Result<GProject, GenError> {
     // a default flat mix the facade cannot hold sheds its largest flat at a time
     let mut s = spec.clone();
     let mut shed = 0;
-    while s.apartments_auto && matches!(r, Err(GenError::Infeasible(_))) && s.apartments.iter().map(|a| a.count).sum::<u32>() > 1 {
+    while s.apartments_auto
+        && matches!(r, Err(GenError::Infeasible(_)))
+        && s.apartments.iter().map(|a| a.count).sum::<u32>() > 1
+    {
         shed_largest(&mut s.apartments);
         shed += 1;
         r = run(&s);
@@ -1619,8 +1841,18 @@ pub fn build_project(spec: &ProjectSpec) -> Result<GProject, GenError> {
 
 /// One flat fewer of the largest type of a mix (by asked area).
 pub(super) fn shed_largest(apts: &mut Vec<super::ApartmentReq>) {
-    let size = |a: &super::ApartmentReq| a.rooms.iter().map(|r| r.area * f64::from(r.count)).sum::<f64>();
-    let Some(big) = (0..apts.len()).filter(|&i| apts[i].count > 0).max_by(|&i, &j| size(&apts[i]).total_cmp(&size(&apts[j]))) else { return };
+    let size = |a: &super::ApartmentReq| {
+        a.rooms
+            .iter()
+            .map(|r| r.area * f64::from(r.count))
+            .sum::<f64>()
+    };
+    let Some(big) = (0..apts.len())
+        .filter(|&i| apts[i].count > 0)
+        .max_by(|&i, &j| size(&apts[i]).total_cmp(&size(&apts[j])))
+    else {
+        return;
+    };
     apts[big].count -= 1;
     if apts[big].count == 0 {
         apts.remove(big);
@@ -1641,9 +1873,15 @@ fn bar_or_free(spec: &ProjectSpec) -> Result<GProject, GenError> {
     // kept: an edit the free plan wins rebuilds no band ducts
     let vent = |mut b: GProject| super::hvac::ventilate(spec, &mut b).map(|()| b);
     // basements are added after the storeys: the gates see the storeys alone
-    let s = ProjectSpec { basements: 0, ..spec.clone() };
+    let s = ProjectSpec {
+        basements: 0,
+        ..spec.clone()
+    };
     let free_wins = |f: &GProject, b: &GProject| {
-        super::check_project(&s, f).passed() && super::score::score(spec, f).compare(&super::score::score(spec, b)).is_lt()
+        super::check_project(&s, f).passed()
+            && super::score::score(spec, f)
+                .compare(&super::score::score(spec, b))
+                .is_lt()
     };
     match (build_bar_dry(spec), super::plate::build_free(spec)) {
         (Ok(b), Ok(f)) => {
@@ -1699,7 +1937,12 @@ fn build_ruled(spec: &ProjectSpec) -> Result<GProject, GenError> {
                     p.site.split_why = q.site.split_why;
                 }
             }
-            Err(e) => p.site.split_why = format!("{}; the plan with room for the flights: {e}", p.site.split_why),
+            Err(e) => {
+                p.site.split_why = format!(
+                    "{}; the plan with room for the flights: {e}",
+                    p.site.split_why
+                )
+            }
         }
     }
     finished(spec, p)
@@ -1711,7 +1954,10 @@ fn sited(spec: &ProjectSpec) -> Result<GProject, GenError> {
     base.origin = (0.0, 0.0);
     // the plan is drawn plain and the design applied after, but the structure is the plan's
     // own: columns and wall assemblies are set while the storeys are drawn
-    base.design = super::Design { structure: spec.design.structure, ..super::Design::default() };
+    base.design = super::Design {
+        structure: spec.design.structure,
+        ..super::Design::default()
+    };
     let d = &spec.design;
     let mut p = if spec.pins.is_some() {
         super::plate::build_free(&base)?
@@ -1719,7 +1965,11 @@ fn sited(spec: &ProjectSpec) -> Result<GProject, GenError> {
         super::plate::build(&base)?
     } else if d.massing == super::Massing::Bar && d.step_at(spec.floors).is_none() {
         // the free plan leaves no room for the flights
-        if spec.site.split_plan { build_bar(&base)? } else { bar_or_free(&base)? }
+        if spec.site.split_plan {
+            build_bar(&base)?
+        } else {
+            bar_or_free(&base)?
+        }
     } else {
         super::massing::compose(spec, &base)?
     };
@@ -1753,7 +2003,9 @@ fn finished(spec: &ProjectSpec, mut p: GProject) -> Result<GProject, GenError> {
             r.iter_mut().for_each(|q| *q = (q.0 + o.0, q.1 + o.1));
         }
         for d in &mut p.hvac.ducts {
-            d.points.iter_mut().for_each(|q| *q = (q.0 + o.0, q.1 + o.1, q.2));
+            d.points
+                .iter_mut()
+                .for_each(|q| *q = (q.0 + o.0, q.1 + o.1, q.2));
         }
         for f in &mut p.hvac.plant {
             f.at = (f.at.0 + o.0, f.at.1 + o.1);
@@ -1784,8 +2036,19 @@ fn fit_slab_holes(p: &mut GProject) {
     use ddc_geom::{poly, v2};
     let (mut notched, mut dropped) = (0.0, 0.0);
     let mut log = vec![];
-    let levels = p.basements.iter_mut().enumerate().map(|(k, s)| (format!("basement {k}"), s));
-    let levels: Vec<(String, &mut PStorey)> = levels.chain(p.storeys.iter_mut().enumerate().map(|(k, s)| (format!("floor {k}"), s))).collect();
+    let levels = p
+        .basements
+        .iter_mut()
+        .enumerate()
+        .map(|(k, s)| (format!("basement {k}"), s));
+    let levels: Vec<(String, &mut PStorey)> = levels
+        .chain(
+            p.storeys
+                .iter_mut()
+                .enumerate()
+                .map(|(k, s)| (format!("floor {k}"), s)),
+        )
+        .collect();
     for (name, s) in levels {
         let l = &mut s.layout;
         if l.slab.len() < 3 {
@@ -1799,13 +2062,26 @@ fn fit_slab_holes(p: &mut GProject) {
             }
             let v = |r: &[(f64, f64)]| r.iter().map(|q| v2(q.0, q.1)).collect::<Vec<_>>();
             let n = h.len() as f64;
-            let c = h.iter().fold((0.0, 0.0), |a, q| (a.0 + q.0 / n, a.1 + q.1 / n));
-            let what = if let Some(sh) = l.shafts.iter().find(|sh| crate::check::inside(&h, ring_centre(&sh.ring)) || crate::check::inside(&sh.ring, c)) {
+            let c = h
+                .iter()
+                .fold((0.0, 0.0), |a, q| (a.0 + q.0 / n, a.1 + q.1 / n));
+            let what = if let Some(sh) = l.shafts.iter().find(|sh| {
+                crate::check::inside(&h, ring_centre(&sh.ring)) || crate::check::inside(&sh.ring, c)
+            }) {
                 format!("{:?} shaft", sh.kind)
-            } else if l.stairs.iter().any(|st| crate::check::inside(&h, st.origin)) {
+            } else if l
+                .stairs
+                .iter()
+                .any(|st| crate::check::inside(&h, st.origin))
+            {
                 "a stair".to_string()
             } else {
-                l.rooms.iter().find(|r| crate::check::inside(&r.polygon, c)).map_or("a riser or opening off every room".to_string(), |r| format!("a riser or opening in {}", r.name))
+                l.rooms
+                    .iter()
+                    .find(|r| crate::check::inside(&r.polygon, c))
+                    .map_or("a riser or opening off every room".to_string(), |r| {
+                        format!("a riser or opening in {}", r.name)
+                    })
             };
             let off = poly::subtract(&[v(&h)], &[v(&l.slab)]).map(|x| poly::pieces_area(&x));
             let on = poly::area(&v(&h)).abs() - off.unwrap_or(0.0);
@@ -1826,14 +2102,18 @@ fn fit_slab_holes(p: &mut GProject) {
         l.slab_holes = keep;
     }
     if notched + dropped > 0.0 {
-        p.metrics.extend([("slab_holes_notched", notched), ("slab_holes_dropped", dropped)]);
+        p.metrics.extend([
+            ("slab_holes_notched", notched),
+            ("slab_holes_dropped", dropped),
+        ]);
         p.services.issues.extend(log);
     }
 }
 
 fn ring_centre(r: &[(f64, f64)]) -> (f64, f64) {
     let n = r.len().max(1) as f64;
-    r.iter().fold((0.0, 0.0), |a, q| (a.0 + q.0 / n, a.1 + q.1 / n))
+    r.iter()
+        .fold((0.0, 0.0), |a, q| (a.0 + q.0 / n, a.1 + q.1 / n))
 }
 
 /// One double-loaded bar at the origin, the plan kind chosen by the brief.
@@ -1896,7 +2176,10 @@ fn with_ends(spec: &ProjectSpec, plan: PlanKind, vent: bool) -> Result<GProject,
                 ends = e;
             }
             Err(x) => {
-                p.fire.head_issues.push(format!("no room for end stair {e}, the plan keeps {} stair(s): {x}", 1 + ends));
+                p.fire.head_issues.push(format!(
+                    "no room for end stair {e}, the plan keeps {} stair(s): {x}",
+                    1 + ends
+                ));
                 break;
             }
         }
@@ -1904,11 +2187,17 @@ fn with_ends(spec: &ProjectSpec, plan: PlanKind, vent: bool) -> Result<GProject,
     if let Some(need) = super::fire::stair_need(spec, &p) {
         let id = super::spec::stair_width_rule(spec.typology);
         let cap = super::rules::def(id).map_or(spec.stair_width, |d| d.max);
-        let wide = ProjectSpec { stair_width: need, ..spec.clone() };
+        let wide = ProjectSpec {
+            stair_width: need,
+            ..spec.clone()
+        };
         if wide.stair_width <= cap && wide.stair_width > spec.stair_width {
             match build_plan(&wide, plan, false, ends) {
                 Ok(q) => p = GProject { fire: p.fire, ..q },
-                Err(x) => p.fire.head_issues.push(format!("stairs {need:.2} m wide do not fit, they keep {:.2} m: {x}", spec.stair_width)),
+                Err(x) => p.fire.head_issues.push(format!(
+                    "stairs {need:.2} m wide do not fit, they keep {:.2} m: {x}",
+                    spec.stair_width
+                )),
             }
         }
     }
@@ -1919,7 +2208,12 @@ fn with_ends(spec: &ProjectSpec, plan: PlanKind, vent: bool) -> Result<GProject,
 }
 
 /// `ends`: end stairs of a core plan, 1 at the west end, 2 at both.
-fn build_plan(spec: &ProjectSpec, plan: PlanKind, vent: bool, ends: usize) -> Result<GProject, GenError> {
+fn build_plan(
+    spec: &ProjectSpec,
+    plan: PlanKind,
+    vent: bool,
+    ends: usize,
+) -> Result<GProject, GenError> {
     let narrow = plan == PlanKind::Narrow;
     let (mut ds, mut c) = (mm(spec.band_depth), mm(spec.corridor));
     let mut hall = mm(spec.hall_depth.unwrap_or(0.0));
@@ -1959,19 +2253,41 @@ fn build_plan(spec: &ProjectSpec, plan: PlanKind, vent: bool, ends: usize) -> Re
     if plan == PlanKind::Deep {
         // stair and lift side by side in the south band
         let sw = if spec.has_stair() { core } else { 0 };
-        core = sw + if spec.lift { lift_room_for(spec, ds) } else { 0 };
+        core = sw
+            + if spec.lift {
+                lift_room_for(spec, ds)
+            } else {
+                0
+            };
         bay = Some((sw, hall));
     } else if spec.lift && !narrow {
         core = core.max(lift_room_for(spec, ds));
     }
-    let end = |i: usize| if plan != PlanKind::Narrow && ends > i { end_room } else { 0 };
-    let progs = programs(spec, ds, plan, hall, spec.width.map_or(Mm::MAX, |w| mm(w) - core - end(0) - end(1)))?;
+    let end = |i: usize| {
+        if plan != PlanKind::Narrow && ends > i {
+            end_room
+        } else {
+            0
+        }
+    };
+    let progs = programs(
+        spec,
+        ds,
+        plan,
+        hall,
+        spec.width
+            .map_or(Mm::MAX, |w| mm(w) - core - end(0) - end(1)),
+    )?;
     let f = frame(spec, &progs, core, (ds, c), strip, bay, (end(0), end(1)))?;
     let have = match f.bay {
         Some(s0) => f.k1 - f.k0 - s0,
         None => f.lift_w,
     };
-    let (level, plan) = if spec.lift { pick_bays(spec, have) } else { (0, vec![]) };
+    let (level, plan) = if spec.lift {
+        pick_bays(spec, have)
+    } else {
+        (0, vec![])
+    };
     let sh = shared_parts(spec, &f, fit.as_ref(), ds, plan);
     let n = spec.floors as usize;
     let mut next_apt = 0;
@@ -1983,7 +2299,11 @@ fn build_plan(spec: &ProjectSpec, plan: PlanKind, vent: bool, ends: usize) -> Re
             let mut cells = floor_cells(spec, &f, p, &mut next_apt);
             // fire walls across a bar whose corridor runs its whole length
             let whole = f.strip.is_none() && f.bay.is_none();
-            cuts.push(if whole { super::fire::cut_cells(spec, &mut cells, f.d, f.ds, yn) } else { vec![] });
+            cuts.push(if whole {
+                super::fire::cut_cells(spec, &mut cells, f.d, f.ds, yn)
+            } else {
+                vec![]
+            });
             cells
         })
         .collect();
@@ -2000,7 +2320,15 @@ fn build_plan(spec: &ProjectSpec, plan: PlanKind, vent: bool, ends: usize) -> Re
     let mut storeys = Vec::with_capacity(n);
     let mut dwell = std::collections::HashSet::new();
     for (k, cells) in floors.into_iter().enumerate() {
-        storeys.push(storey(spec, &f, &sh, &cells, (k, cuts[k].as_slice()), digits, (&rules, &mut dwell))?);
+        storeys.push(storey(
+            spec,
+            &f,
+            &sh,
+            &cells,
+            (k, cuts[k].as_slice()),
+            digits,
+            (&rules, &mut dwell),
+        )?);
     }
     let (w, d) = (m(f.w), m(f.d));
     let rooms: usize = storeys.iter().map(|s| s.rooms.len()).sum();
@@ -2042,9 +2370,16 @@ fn build_plan(spec: &ProjectSpec, plan: PlanKind, vent: bool, ends: usize) -> Re
 /// The corridor doors of the rooms beside the core move to their far ends where a half-level
 /// flight at the core's line would stand in front of them.
 fn doors_off_core(spec: &ProjectSpec, f: &Frame, cells: &[Cell], l: &mut GLayout) {
-    let flight = GStair { shape: Shape::Straight, height: l.height * 0.5, ..stair_def(spec, 0.0) };
-    let Ok(lay) = flight.def().layout() else { return };
-    let reach = lay.tread * lay.risers.saturating_sub(1) as f64 + crate::WallRole::Corridor.thickness();
+    let flight = GStair {
+        shape: Shape::Straight,
+        height: l.height * 0.5,
+        ..stair_def(spec, 0.0)
+    };
+    let Ok(lay) = flight.def().layout() else {
+        return;
+    };
+    let reach =
+        lay.tread * lay.risers.saturating_sub(1) as f64 + crate::WallRole::Corridor.thickness();
     let edge = rule("facade.edge_clear");
     for c in cells.iter().filter(|c| c.x1 == f.k0 || c.x0 == f.k1) {
         let y = if c.y1 == f.ds {
@@ -2083,7 +2418,10 @@ fn storey(
     cells: &[Cell],
     (k, cuts): (usize, &[Mm]),
     digits: usize,
-    (rules, dwell): (&super::fit_rules::Rules, &mut std::collections::HashSet<(u32, usize)>),
+    (rules, dwell): (
+        &super::fit_rules::Rules,
+        &mut std::collections::HashSet<(u32, usize)>,
+    ),
 ) -> Result<PStorey, GenError> {
     let n = spec.floors as usize;
     let h = spec.storey_height(k);
@@ -2103,11 +2441,15 @@ fn storey(
             l.slab_holes.push(hole.clone());
         }
         if k + 1 < n || super::fire::stairs_to_roof(spec) {
-            l.stairs.push(crate::GStair { height: h, ..stair.clone() });
+            l.stairs.push(crate::GStair {
+                height: h,
+                ..stair.clone()
+            });
         }
     }
     for ring in &sh.shafts {
-        l.shafts.push(GShaft::new(ring.clone(), crate::ShaftKind::Lift));
+        l.shafts
+            .push(GShaft::new(ring.clone(), crate::ShaftKind::Lift));
     }
     for (ring, kinds) in &sh.bays {
         for kind in kinds {
@@ -2129,7 +2471,14 @@ fn storey(
             keep: vec![],
         })
         .collect();
-    let (fixtures, fit) = super::furnish::furnish(&l, &rooms, h, (spec.typology, spec.traits.one_household), rules, dwell);
+    let (fixtures, fit) = super::furnish::furnish(
+        &l,
+        &rooms,
+        h,
+        (spec.typology, spec.traits.one_household),
+        rules,
+        dwell,
+    );
     l.fixtures = fixtures;
     let caps = [
         (l.walls.len(), slots::OPENINGS - slots::WALLS, "walls"),
@@ -2179,7 +2528,11 @@ fn roof_of(spec: &ProjectSpec, w: f64, d: f64) -> PRoof {
         } else {
             super::FLAT_FALL_DEG
         },
-        overhang: if pitched { rule("massing.roof_overhang") } else { 0.0 },
+        overhang: if pitched {
+            rule("massing.roof_overhang")
+        } else {
+            0.0
+        },
         edges,
         vault: None,
         lift: 0.0,
@@ -2198,17 +2551,34 @@ mod tests {
         let need = mm(rule("room.door")) + 2 * rule_mm("facade.edge_clear");
         let mut seen = 0;
         for t in ["residential_tower", "apartment_section", "conference_hotel"] {
-            let s = super::super::parse_spec(&serde_json::json!({"typology": t})).unwrap_or_else(|e| panic!("{t}: {e}"));
+            let s = super::super::parse_spec(&serde_json::json!({"typology": t}))
+                .unwrap_or_else(|e| panic!("{t}: {e}"));
             for depth in [s.band_depth, s.band_depth + 1.5] {
                 let d = mm(depth);
                 for a in &s.apartments {
-                    let Ok(u) = apartment_unit(a, d, "en") else { continue };
-                    let hall = u.pieces.iter().find(|p| p.kind == RoomKind::Hall).expect("a hall");
+                    let Ok(u) = apartment_unit(a, d, "en") else {
+                        continue;
+                    };
+                    let hall = u
+                        .pieces
+                        .iter()
+                        .find(|p| p.kind == RoomKind::Hall)
+                        .expect("a hall");
                     let entry = mm(rule("room.door_wide")) + 2 * rule_mm("facade.edge_clear");
-                    assert!(hall.u1 - hall.u0 >= entry, "{t} {} at {depth} m: hall {} mm wide for its entrance", a.name, hall.u1 - hall.u0);
+                    assert!(
+                        hall.u1 - hall.u0 >= entry,
+                        "{t} {} at {depth} m: hall {} mm wide for its entrance",
+                        a.name,
+                        hall.u1 - hall.u0
+                    );
                     for p in u.pieces.iter().filter(|p| p.v1 == d) {
                         let run = p.u1.min(hall.u1) - p.u0.max(hall.u0);
-                        assert!(run >= need, "{t} {} at {depth} m: {} meets the hall over {run} mm", a.name, p.name);
+                        assert!(
+                            run >= need,
+                            "{t} {} at {depth} m: {} meets the hall over {run} mm",
+                            a.name,
+                            p.name
+                        );
                         seen += 1;
                     }
                 }
@@ -2221,9 +2591,14 @@ mod tests {
     /// narrow got no door and refused the tower.
     #[test]
     fn a_spare_too_short_for_a_door_widens_the_apartments() {
-        let s = super::super::parse_spec(&serde_json::json!({"typology": "residential_tower"})).unwrap();
+        let s = super::super::parse_spec(&serde_json::json!({"typology": "residential_tower"}))
+            .unwrap();
         let d = mm(s.band_depth);
-        let units: Vec<Unit> = s.apartments.iter().filter_map(|a| apartment_unit(a, d, "en").ok()).collect();
+        let units: Vec<Unit> = s
+            .apartments
+            .iter()
+            .filter_map(|a| apartment_unit(a, d, "en").ok())
+            .collect();
         assert!(units.len() >= 2 && units.iter().all(|u| !u.grows()));
         let list: Vec<usize> = (0..units.len()).collect();
         let door = rule_mm("room.door_wet") + 2 * rule_mm("facade.edge_clear");
@@ -2248,7 +2623,12 @@ mod end_stair_tests {
             let s = parse_spec(&v).unwrap();
             let p = build_project(&s).unwrap();
             let w = check_project(&s, &p).warnings;
-            (p.storeys[0].layout.stairs.len(), w.into_iter().filter(|x| x.contains("end stair")).collect::<Vec<_>>())
+            (
+                p.storeys[0].layout.stairs.len(),
+                w.into_iter()
+                    .filter(|x| x.contains("end stair"))
+                    .collect::<Vec<_>>(),
+            )
         };
         let (stairs, said) = warned(24);
         assert_eq!((stairs, said.len()), (1, 1), "{said:?}");

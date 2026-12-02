@@ -374,7 +374,10 @@ mod tests {
             assert_eq!(mat_color(s, "water"), s.canvas_mat_water);
             assert_eq!(mat_color(s, "unknown"), s.canvas_mat_soil);
         }
-        assert_ne!(mat_color(sem(false), "grass"), mat_color(sem(true), "grass"));
+        assert_ne!(
+            mat_color(sem(false), "grass"),
+            mat_color(sem(true), "grass")
+        );
     }
 
     #[test]
@@ -382,7 +385,10 @@ mod tests {
         for dark in [false, true] {
             let s = sem(dark);
             let mode = if dark { Mode::Dark } else { Mode::Light };
-            let paper = UiTokens::embedded().unwrap().color(mode, "canvas.paper").unwrap();
+            let paper = UiTokens::embedded()
+                .unwrap()
+                .color(mode, "canvas.paper")
+                .unwrap();
             for m in MATS {
                 let c = mat_color(s, m);
                 assert!(c.a() > 0 && c.a() < 255, "{m} must stay translucent");

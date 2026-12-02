@@ -50,9 +50,16 @@ fn step(
     screen: (f32, f32),
     events: Vec<egui::Event>,
 ) -> Probe {
-    pass_on(ctx, th, egui::Id::new("qa_app_layout"), screen, events, &mut |c| {
-        app.ui(c, None);
-    })
+    pass_on(
+        ctx,
+        th,
+        egui::Id::new("qa_app_layout"),
+        screen,
+        events,
+        &mut |c| {
+            app.ui(c, None);
+        },
+    )
 }
 
 /// Problems of one drawn shell: elided texts, controls outside the screen, and controls in a
@@ -120,7 +127,9 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
         let on_screen = |p: &Probe| {
             p.controls.iter().find(|c| c.id == cid).is_some_and(|c| {
                 let v = c.rect.intersect(clip);
-                v.is_positive() && c.rect.bottom() <= screen.1 + EPS && v.height() >= c.rect.height() - 1.0
+                v.is_positive()
+                    && c.rect.bottom() <= screen.1 + EPS
+                    && v.height() >= c.rect.height() - 1.0
             })
         };
         let mut seen = false;
@@ -143,7 +152,12 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
 fn sweep(lang: Lang, screen: (f32, f32)) {
     isolate();
     let only: Vec<String> = std::env::var("DDC_QAL_ONLY")
-        .map(|s| s.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect())
+        .map(|s| {
+            s.split(',')
+                .map(|p| p.trim().to_string())
+                .filter(|p| !p.is_empty())
+                .collect()
+        })
         .unwrap_or_default();
     let idle = problems(lang, screen, None);
     let ids: Vec<String> = Registry::builtin()
@@ -180,8 +194,17 @@ fn sweep(lang: Lang, screen: (f32, f32)) {
             Err(_) => bad.push(format!("[{id}] panicked")),
         }
     }
-    eprintln!("qa layout {lang:?} {screen:?}: {} commands, idle {} notes", ids.len(), idle.len());
-    assert!(bad.is_empty(), "{} problems:\n{}", bad.len(), bad.join("\n"));
+    eprintln!(
+        "qa layout {lang:?} {screen:?}: {} commands, idle {} notes",
+        ids.len(),
+        idle.len()
+    );
+    assert!(
+        bad.is_empty(),
+        "{} problems:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
 
 #[test]

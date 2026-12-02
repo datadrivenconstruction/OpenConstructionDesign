@@ -5,9 +5,9 @@
 //! switcher button and the status note. Contract: docs/design/GRAPHICS_MODES.md.
 
 use crate::shell::EditorApp;
+use crate::RenderState;
 use ddc_render::graphics::{self, Budgets, FrameFx, Health, Limits, PerfLevel, Tier};
 use ddc_render::perf::GpuClass;
-use crate::RenderState;
 #[cfg(feature = "gui")]
 use ddc_render::{wgpu, Renderer};
 use ddc_render::{AdapterFacts, Adaptive, VisualStyle};
@@ -101,7 +101,13 @@ impl GfxState {
             self.lowered_at = Some(Instant::now());
         }
         // limits are applied by the renderer, the only one that knows what failed
-        let mut fx = graphics::frame_fx(style, self.adaptive.budgets(), &rung, &Limits::default(), moving);
+        let mut fx = graphics::frame_fx(
+            style,
+            self.adaptive.budgets(),
+            &rung,
+            &Limits::default(),
+            moving,
+        );
         fx.wind = graphics::WIND_SWAY;
         Some(fx)
     }
@@ -563,7 +569,10 @@ mod tests {
             backend: wgpu::Backend::Dx12,
         };
         let saved = crate::prefs::Prefs::parse(&format!("gfx_probe=1.500|{}\n", adapter_id(&info)));
-        assert_eq!(cached_probe(&saved.gfx_probe, &adapter_id(&info)), Some(1.5));
+        assert_eq!(
+            cached_probe(&saved.gfx_probe, &adapter_id(&info)),
+            Some(1.5)
+        );
         info.driver_info = "31.0".into();
         assert_eq!(adapter_id(&info), "gpu a Dx12 31.0");
     }
@@ -573,7 +582,9 @@ mod tests {
         let h = Health::default();
         let s = VisualStyle::ShadedEdges;
         let fresh = Some(Duration::from_secs(1));
-        let k = |safe, h: &Health, l, st, age, low| note_key(safe, h, l, st, age, low, false).map(|n| n.0);
+        let k = |safe, h: &Health, l, st, age, low| {
+            note_key(safe, h, l, st, age, low, false).map(|n| n.0)
+        };
         assert_eq!(k(false, &h, PerfLevel::Auto, s, None, false), None);
         assert_eq!(
             k(false, &h, PerfLevel::Auto, s, fresh, false),
@@ -606,7 +617,10 @@ mod tests {
         let flat = |l| note_key(false, &h, l, real, None, false, true).map(|n| n.0);
         assert_eq!(flat(PerfLevel::Auto), Some("gfx.note.flat"));
         assert_eq!(flat(PerfLevel::Speed), Some("gfx.note.flat"));
-        assert_eq!(note_key(false, &h, PerfLevel::Auto, s, None, false, true), None);
+        assert_eq!(
+            note_key(false, &h, PerfLevel::Auto, s, None, false, true),
+            None
+        );
     }
 
     #[test]
@@ -639,7 +653,13 @@ mod tests {
         let fx = g.frame(16.0, false, VisualStyle::Realistic).unwrap();
         assert!(fx.wind > 0.0 && fx.wind < 0.2, "{}", fx.wind);
         let rung = g.adaptive.frame(16.0, false);
-        let bench = graphics::frame_fx(VisualStyle::Realistic, g.adaptive.budgets(), &rung, &Limits::default(), false);
+        let bench = graphics::frame_fx(
+            VisualStyle::Realistic,
+            g.adaptive.budgets(),
+            &rung,
+            &Limits::default(),
+            false,
+        );
         assert_eq!(bench.wind, 0.0);
     }
 

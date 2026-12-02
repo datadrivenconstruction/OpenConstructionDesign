@@ -105,8 +105,14 @@ pub fn footprints(m: &Model, level: i64) -> Vec<(&'static str, i64, Vec<Vec<P>>)
         rings.extend(l.landings.iter().map(|g| pairs(&g.ring)));
         out.push(("stair", id, rings));
     }
-    for id in ids(m, "SELECT id FROM railing WHERE level=?1 ORDER BY id", level) {
-        let Ok(path) = m.railing_path(id) else { continue };
+    for id in ids(
+        m,
+        "SELECT id FROM railing WHERE level=?1 ORDER BY id",
+        level,
+    ) {
+        let Ok(path) = m.railing_path(id) else {
+            continue;
+        };
         let pts: Vec<P> = path.iter().map(|q| (q.0, q.1)).collect();
         if pts.len() >= 2 {
             out.push(("railing", id, vec![there_and_back(&pts)]));
@@ -151,7 +157,14 @@ fn ribbon(target: Target, tag: u32, line: &[P]) -> Part {
             }
         }
         // bottom, top and four sides
-        let quads = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
+        let quads = [
+            [0, 3, 2, 1],
+            [4, 5, 6, 7],
+            [0, 1, 5, 4],
+            [1, 2, 6, 5],
+            [2, 3, 7, 6],
+            [3, 0, 4, 7],
+        ];
         for q in quads {
             p.tris.push([base + q[0], base + q[1], base + q[2]]);
             p.tris.push([base + q[0], base + q[2], base + q[3]]);
@@ -308,12 +321,22 @@ mod tests {
 
     #[test]
     fn datum_codes_are_edge_only_except_the_stair() {
-        for (k, edge) in [("stair", false), ("railing", true), ("grid", true), ("ref_plane", true)] {
+        for (k, edge) in [
+            ("stair", false),
+            ("railing", true),
+            ("grid", true),
+            ("ref_plane", true),
+        ] {
             let c = code_of(k).unwrap();
             assert_eq!(edge_only(c), edge, "{k}");
         }
         use crate::editor::structx as sx;
-        let named = [sx::STAIR_CODE, sx::RAILING_CODE, sx::GRID_CODE, sx::REF_PLANE_CODE];
+        let named = [
+            sx::STAIR_CODE,
+            sx::RAILING_CODE,
+            sx::GRID_CODE,
+            sx::REF_PLANE_CODE,
+        ];
         for (k, c) in sx::DATUM_KINDS.iter().zip(named) {
             assert_eq!(code_of(k), Some(c), "{k}");
         }

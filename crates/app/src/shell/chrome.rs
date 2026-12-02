@@ -99,7 +99,14 @@ fn status_level(m: &str) -> Level {
         .any(|w| {
             matches!(
                 w,
-                "\u{43d}\u{435}" | "\u{43d}\u{435}\u{442}" | "\u{43d}\u{435}\u{43b}\u{44c}\u{437}\u{44f}" | "not" | "cannot" | "can't" | "failed" | "error"
+                "\u{43d}\u{435}"
+                    | "\u{43d}\u{435}\u{442}"
+                    | "\u{43d}\u{435}\u{43b}\u{44c}\u{437}\u{44f}"
+                    | "not"
+                    | "cannot"
+                    | "can't"
+                    | "failed"
+                    | "error"
             ) || w.starts_with("\u{43e}\u{448}\u{438}\u{431}")
                 || w.starts_with("\u{43d}\u{435}\u{432}\u{43e}\u{437}\u{43c}\u{43e}\u{436}")
         });
@@ -177,10 +184,24 @@ impl EditorApp {
         let name = self.layout_name(&ws);
         let k = |id: &str| crate::quick::keys_text(self, id);
         ModeText {
-            label: ["workspace.view.plan", "workspace.view.3d", "workspace.view.split"].map(|x| c.t(x)),
-            title: ["workspace.view.plan.tip", "workspace.view.3d.tip", "workspace.view.split.tip"].map(|x| c.t(x)),
-            desc: ["workspace.view.plan.desc", "workspace.view.3d.desc", "workspace.view.split.desc"]
-                .map(|x| c.t(x)),
+            label: [
+                "workspace.view.plan",
+                "workspace.view.3d",
+                "workspace.view.split",
+            ]
+            .map(|x| c.t(x)),
+            title: [
+                "workspace.view.plan.tip",
+                "workspace.view.3d.tip",
+                "workspace.view.split.tip",
+            ]
+            .map(|x| c.t(x)),
+            desc: [
+                "workspace.view.plan.desc",
+                "workspace.view.3d.desc",
+                "workspace.view.split.desc",
+            ]
+            .map(|x| c.t(x)),
             keys: [k("view.plan"), k("view.3d"), k("ui.layout.set.3")],
             icon: self.layout_icon(&ws),
             tip: c.tf("workspace.layout.tip", &[("name", &name)]),
@@ -288,7 +309,13 @@ impl EditorApp {
         let rows: Vec<(String, String, String)> = self
             .layouts
             .iter()
-            .map(|w| (self.layout_name(w), self.layout_purpose(w), self.layout_keys(w)))
+            .map(|w| {
+                (
+                    self.layout_name(w),
+                    self.layout_purpose(w),
+                    self.layout_keys(w),
+                )
+            })
             .collect();
         let c = &self.sh.cat;
         let (title, cycle, current, settings) = (
@@ -375,7 +402,9 @@ impl EditorApp {
             .toasts
             .live
             .retain(|t| t.command.as_deref() != Some(LAYOUT_BACK));
-        self.sh.toasts.push_cmd(Level::Info, text, label, LAYOUT_BACK);
+        self.sh
+            .toasts
+            .push_cmd(Level::Info, text, label, LAYOUT_BACK);
     }
 
     /// A new status line becomes a toast, once.
@@ -489,7 +518,14 @@ impl EditorApp {
         self.chrome.caps_key = Some(key);
         self.sh.ribbon.blocked.clear();
         use crate::modify_tools::Op;
-        for op in [Op::Move, Op::Copy, Op::Rotate, Op::Mirror, Op::MirrorDraw, Op::Array] {
+        for op in [
+            Op::Move,
+            Op::Copy,
+            Op::Rotate,
+            Op::Mirror,
+            Op::MirrorDraw,
+            Op::Array,
+        ] {
             if let Some(tip) = crate::elem::caps::blocked_tip(&self.ed, op) {
                 self.sh.ribbon.blocked.insert(op.command().to_string(), tip);
             }
@@ -510,7 +546,12 @@ impl EditorApp {
 
     /// The language a start shows, with or without a window: `--lang`, then the saved choice,
     /// then the system language.
-    pub fn apply_start_lang(&mut self, argv: &[String], saved: &crate::prefs::Prefs, system: ddc_ui::i18n::Lang) {
+    pub fn apply_start_lang(
+        &mut self,
+        argv: &[String],
+        saved: &crate::prefs::Prefs,
+        system: ddc_ui::i18n::Lang,
+    ) {
         self.set_lang(saved.startup_lang(argv, system));
     }
 
@@ -537,7 +578,11 @@ mod tests {
     use super::*;
 
     fn app() -> EditorApp {
-        EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into())
+        EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            "test".into(),
+        )
     }
 
     /// The start language comes from one rule everywhere: `--lang`, the saved choice, the system.
@@ -545,12 +590,22 @@ mod tests {
     fn start_language_follows_argument_then_setting_then_system() {
         use ddc_ui::i18n::Lang;
         let mut a = app();
-        let saved = crate::prefs::Prefs { lang: "de".into(), ..Default::default() };
+        let saved = crate::prefs::Prefs {
+            lang: "de".into(),
+            ..Default::default()
+        };
         a.apply_start_lang(&[], &saved, Lang::Fr);
         assert_eq!(a.sh.cat.lang, Lang::De);
-        a.apply_start_lang(&["x".into(), "--lang".into(), "es".into()], &saved, Lang::Fr);
+        a.apply_start_lang(
+            &["x".into(), "--lang".into(), "es".into()],
+            &saved,
+            Lang::Fr,
+        );
         assert_eq!(a.sh.cat.lang, Lang::Es);
-        let auto = crate::prefs::Prefs { lang: "auto".into(), ..Default::default() };
+        let auto = crate::prefs::Prefs {
+            lang: "auto".into(),
+            ..Default::default()
+        };
         a.apply_start_lang(&[], &auto, Lang::Fr);
         assert_eq!(a.sh.cat.lang, Lang::Fr);
     }
@@ -595,7 +650,10 @@ mod tests {
         a.status_to_toast();
         let t = a.sh.toasts.live.last().unwrap();
         assert_eq!(t.command.as_deref(), Some("edit.undo"));
-        assert!(t.entry.is_some() && t.entry == a.ed.top_entry(), "the delete's own entry");
+        assert!(
+            t.entry.is_some() && t.entry == a.ed.top_entry(),
+            "the delete's own entry"
+        );
         let keys = crate::quick::keys_text(&a, "edit.undo");
         if !keys.is_empty() {
             assert!(t.action.as_deref().unwrap().contains(&keys));
@@ -659,12 +717,21 @@ mod tests {
 
     #[test]
     fn status_level_reads_both_languages() {
-        assert_eq!(status_level(&crate::app2_fx::fx("chrome_load_failed")), Level::Warning);
-        assert_eq!(status_level(&crate::app2_fx::fx("chrome_write_error")), Level::Warning);
+        assert_eq!(
+            status_level(&crate::app2_fx::fx("chrome_load_failed")),
+            Level::Warning
+        );
+        assert_eq!(
+            status_level(&crate::app2_fx::fx("chrome_write_error")),
+            Level::Warning
+        );
         assert_eq!(status_level("cannot load 'x'"), Level::Warning);
         assert_eq!(status_level("Import failed: bad file"), Level::Warning);
         assert_eq!(status_level("family 'x' loaded"), Level::Info);
-        assert_eq!(status_level(&crate::app2_fx::fx("chrome_added_to_wall")), Level::Info);
+        assert_eq!(
+            status_level(&crate::app2_fx::fx("chrome_added_to_wall")),
+            Level::Info
+        );
     }
 
     fn frame_at(a: &mut EditorApp, ctx: &egui::Context, w: f32, ev: Vec<egui::Event>) {
@@ -776,39 +843,46 @@ mod tests {
         assert_eq!(a.layout, "context");
         frame_at(&mut a, &ctx, 1920.0, press(egui::Key::F4, none));
         assert_eq!(a.layout, "split");
-        let toast = a
-            .sh
-            .toasts
-            .live
-            .iter()
-            .rev()
-            .find(|t| t.command.as_deref() == Some(LAYOUT_BACK))
-            .expect("layout toast");
+        let toast =
+            a.sh.toasts
+                .live
+                .iter()
+                .rev()
+                .find(|t| t.command.as_deref() == Some(LAYOUT_BACK))
+                .expect("layout toast");
         assert!(toast.text.contains("Shift+F4"), "{}", toast.text);
-        let n = a
-            .sh
-            .toasts
-            .live
-            .iter()
-            .filter(|t| t.command.as_deref() == Some(LAYOUT_BACK))
-            .count();
+        let n =
+            a.sh.toasts
+                .live
+                .iter()
+                .filter(|t| t.command.as_deref() == Some(LAYOUT_BACK))
+                .count();
         assert_eq!(n, 1, "a new switch replaces the old layout toast");
-        frame_at(&mut a, &ctx, 1920.0, press(egui::Key::F4, egui::Modifiers::SHIFT));
+        frame_at(
+            &mut a,
+            &ctx,
+            1920.0,
+            press(egui::Key::F4, egui::Modifiers::SHIFT),
+        );
         assert_eq!(a.layout, "context");
-        frame_at(&mut a, &ctx, 1920.0, press(egui::Key::F4, egui::Modifiers::SHIFT));
+        frame_at(
+            &mut a,
+            &ctx,
+            1920.0,
+            press(egui::Key::F4, egui::Modifiers::SHIFT),
+        );
         assert_eq!(a.layout, "split", "back twice returns");
         assert!(a.run(LAYOUT_BACK));
         assert_eq!(a.layout, "context");
         assert_eq!(snap(&a), before);
         assert_eq!(a.mode_text().cycle, "F4", "tooltips show the cycle key");
-        let mine: Vec<String> = a
-            .sh
-            .reg
-            .conflicts()
-            .iter()
-            .map(|c| format!("{c:?}"))
-            .filter(|c| c.contains("ui.layout") || c.contains("F4"))
-            .collect();
+        let mine: Vec<String> =
+            a.sh.reg
+                .conflicts()
+                .iter()
+                .map(|c| format!("{c:?}"))
+                .filter(|c| c.contains("ui.layout") || c.contains("F4"))
+                .collect();
         assert!(mine.is_empty(), "{mine:?}");
     }
 
@@ -861,7 +935,11 @@ mod tests {
                 let tag = format!("{w} {lang:?}");
                 assert!(g.fit.group.left() > g.left_end, "{tag}");
                 assert!(g.fit.group.right() <= w, "{tag}");
-                assert!(g.fit.group.expand(1.0).contains_rect(g.button), "{tag}: {:?}", g.button);
+                assert!(
+                    g.fit.group.expand(1.0).contains_rect(g.button),
+                    "{tag}: {:?}",
+                    g.button
+                );
                 let s = g.fit.search.expect("search shown");
                 assert!(s.left() >= g.left_end, "{tag}");
                 assert!(s.right() + space::SM <= g.fit.group.left(), "{tag}");

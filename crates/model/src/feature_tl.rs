@@ -10,8 +10,8 @@ use std::sync::{Mutex, OnceLock};
 
 use ddc_geom::csg::{ftag, tag_op, Body, LOCAL_BITS};
 use ddc_geom::feature::{
-    self as ft, rebuild, standard, Cache, FeatureError, Kind, Node, NodeId, PlaneKind, Rebuild, Shape,
-    Timeline,
+    self as ft, rebuild, standard, Cache, FeatureError, Kind, Node, NodeId, PlaneKind, Rebuild,
+    Shape, Timeline,
 };
 use serde_json::Value;
 
@@ -50,10 +50,12 @@ pub(crate) fn eval(t: &mut Timeline, next: &mut u32) -> Result<Body, Error> {
         return Ok(b);
     }
     Err({
-        let why = r.first_error().map_or("nothing is built".to_string(), |(id, m)| {
-            let name = t.node(id).map_or(String::new(), |n| n.name.clone());
-            format!("{name}: {m}")
-        });
+        let why = r
+            .first_error()
+            .map_or("nothing is built".to_string(), |(id, m)| {
+                let name = t.node(id).map_or(String::new(), |n| n.name.clone());
+                format!("{name}: {m}")
+            });
         Error::Invalid(format!("timeline: {why}"))
     })
 }
@@ -183,7 +185,10 @@ impl Conv {
         keys: &[[u32; 4]],
     ) -> Result<NodeId, Error> {
         let input = self.form(base)?;
-        let faces = faces.iter().map(|f| self.face(*f)).collect::<Result<Vec<_>, _>>()?;
+        let faces = faces
+            .iter()
+            .map(|f| self.face(*f))
+            .collect::<Result<Vec<_>, _>>()?;
         // stored face keys name source and neighbour faces by tag: renumber those, keep roles
         let tag = |t: u32| match self.ops.contains_key(&tag_op(t)) {
             true => self.face(t),
@@ -197,7 +202,10 @@ impl Conv {
             op: op.into(),
             input,
             faces,
-            args: args.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(),
+            args: args
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.clone()))
+                .collect(),
         });
         if let Some(node) = self.t.nodes.last_mut() {
             node.keys = keys;
@@ -262,7 +270,10 @@ impl Conv {
                 let s = self.sketch(PlaneKind::Xy, 0.0, profile);
                 let w = self.add(Kind::Sweep {
                     sketch: s,
-                    path: path.iter().map(|p| [len(p.0), len(p.1), len(p.2)]).collect(),
+                    path: path
+                        .iter()
+                        .map(|p| [len(p.0), len(p.1), len(p.2)])
+                        .collect(),
                 });
                 self.take(w, Remap::Same);
                 w
@@ -294,25 +305,39 @@ impl Conv {
                     turn: "0".into(),
                 })
             }
-            Form::PushPull { base, face, d, keys } => {
-                self.modify(base, "push_pull", &[*face], &[("d", len(*d))], keys)?
-            }
+            Form::PushPull {
+                base,
+                face,
+                d,
+                keys,
+            } => self.modify(base, "push_pull", &[*face], &[("d", len(*d))], keys)?,
             Form::Chamfer { base, faces, d } => {
                 self.modify(base, "chamfer", &[faces.0, faces.1], &[("d", len(*d))], &[])?
             }
-            Form::Fillet { base, faces, r, seg } => self.modify(
+            Form::Fillet {
+                base,
+                faces,
+                r,
+                seg,
+            } => self.modify(
                 base,
                 "fillet",
                 &[faces.0, faces.1],
                 &[("r", len(*r)), ("seg", seg.to_string())],
                 &[],
             )?,
-            Form::Shell { base, t, open, keys } => {
-                self.modify(base, "shell", open, &[("t", len(*t))], keys)?
-            }
-            Form::Offset { base, faces, d, keys } => {
-                self.modify(base, "offset", faces, &[("d", len(*d))], keys)?
-            }
+            Form::Shell {
+                base,
+                t,
+                open,
+                keys,
+            } => self.modify(base, "shell", open, &[("t", len(*t))], keys)?,
+            Form::Offset {
+                base,
+                faces,
+                d,
+                keys,
+            } => self.modify(base, "offset", faces, &[("d", len(*d))], keys)?,
             Form::PushTo {
                 base,
                 face,
@@ -339,8 +364,19 @@ impl Conv {
                         a.push((format!("p{i}.{c}"), len(v)));
                     }
                 }
-                let a: Vec<(&str, String)> = a.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
-                self.modify(base, "push_region", &faces, &a, if region.is_empty() { keys.as_slice() } else { &[] })?
+                let a: Vec<(&str, String)> =
+                    a.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
+                self.modify(
+                    base,
+                    "push_region",
+                    &faces,
+                    &a,
+                    if region.is_empty() {
+                        keys.as_slice()
+                    } else {
+                        &[]
+                    },
+                )?
             }
             Form::Blends {
                 base,
@@ -447,16 +483,21 @@ impl Model {
         category: ddc_geom::component::Category,
         t: &Timeline,
     ) -> Result<i64, Error> {
-        let text = ddc_geom::component::from_feature::family_text(name, category, t).map_err(Error::Invalid)?;
+        let text = ddc_geom::component::from_feature::family_text(name, category, t)
+            .map_err(Error::Invalid)?;
         self.load_family(&text)
     }
 
     /// The timeline of a family made by `load_timeline_family` (its first timeline body).
     pub fn family_timeline(&self, family: i64) -> Result<Option<Timeline>, Error> {
-        Ok(self.family(family)?.solids.iter().find_map(|s| match &s.shape {
-            ddc_geom::component::Shape::Feature { tl } => Some(tl.as_ref().clone()),
-            _ => None,
-        }))
+        Ok(self
+            .family(family)?
+            .solids
+            .iter()
+            .find_map(|s| match &s.shape {
+                ddc_geom::component::Shape::Feature { tl } => Some(tl.as_ref().clone()),
+                _ => None,
+            }))
     }
 
     /// Replaces the mass's plain history with an equivalent timeline (one undo step).

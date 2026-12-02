@@ -8,12 +8,12 @@
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::PipeMaterial;
 
+use super::fire_check::{clear_of_columns, coverage_sq, grid_clear, hazard_of, Hazard};
 use super::rules::rule;
 use super::svc::{self, pipe_run};
-use super::fire_check::{clear_of_columns, coverage_sq, grid_clear, hazard_of, Hazard};
 use super::{
-    slots, FireRun, GFire, GFireGap, GFireLink, GFireRun, GFireZone, GProject, ProjectSpec, RoomKind,
-    SvcSys,
+    slots, FireRun, GFire, GFireGap, GFireLink, GFireRun, GFireZone, GProject, ProjectSpec,
+    RoomKind, SvcSys,
 };
 use crate::GFixture;
 
@@ -36,13 +36,25 @@ pub(super) fn protect(spec: &ProjectSpec, p: &mut GProject) {
         return;
     }
     pressurise(p, top);
-    if spec.sprinklers.unwrap_or(top >= rule("fire.sprinkler_height")) {
+    if spec
+        .sprinklers
+        .unwrap_or(top >= rule("fire.sprinkler_height"))
+    {
         sprinklers(p);
     }
 }
 
 fn fixture(family: &'static str, ty: &'static str, at: P2) -> GFixture {
-    GFixture { scale: 1.0, min_clear: 0.0, family, ty, at, rotation: 0.0, wall: None, z: 0.0 }
+    GFixture {
+        scale: 1.0,
+        min_clear: 0.0,
+        family,
+        ty,
+        at,
+        rotation: 0.0,
+        wall: None,
+        z: 0.0,
+    }
 }
 
 /// A fan beside the top of each stair of a building over the rule's height.
@@ -51,7 +63,12 @@ fn pressurise(p: &mut GProject, top: f64) {
     if n < 2 || top < rule("fire.stair_pressure_height") {
         return;
     }
-    let origins: Vec<P2> = p.storeys[n - 2].layout.stairs.iter().map(|s| s.origin).collect();
+    let origins: Vec<P2> = p.storeys[n - 2]
+        .layout
+        .stairs
+        .iter()
+        .map(|s| s.origin)
+        .collect();
     for at in origins {
         let l = &mut p.storeys[n - 1].layout.fixtures;
         if l.len() < slots::FIXTURES_MAX as usize {
@@ -99,9 +116,10 @@ fn riser_spot(p: &GProject, a: P2, xs: &[f64]) -> P2 {
 }
 
 pub(super) fn bbox(r: &[P2]) -> [f64; 4] {
-    r.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, q| {
-        [b[0].min(q.0), b[1].min(q.1), b[2].max(q.0), b[3].max(q.1)]
-    })
+    r.iter()
+        .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, q| {
+            [b[0].min(q.0), b[1].min(q.1), b[2].max(q.0), b[3].max(q.1)]
+        })
 }
 
 pub(super) fn inside(poly: &[P2], q: P2) -> bool {
@@ -122,7 +140,11 @@ pub(super) fn edge_dist(poly: &[P2], q: P2) -> f64 {
             let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
             let (dx, dy) = (b.0 - a.0, b.1 - a.1);
             let l2 = dx * dx + dy * dy;
-            let t = if l2 > 0.0 { (((q.0 - a.0) * dx + (q.1 - a.1) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+            let t = if l2 > 0.0 {
+                (((q.0 - a.0) * dx + (q.1 - a.1) * dy) / l2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             (q.0 - a.0 - t * dx).hypot(q.1 - a.1 - t * dy)
         })
         .fold(f64::MAX, f64::min)
@@ -159,7 +181,11 @@ pub(super) fn grid_for(b: &[f64; 4], hz: &Hazard) -> (Vec<f64>, Vec<f64>) {
             ny += 1;
         }
     }
-    let at = |lo: f64, len: f64, n: usize| (0..n).map(|i| lo + len * (i as f64 + 0.5) / n as f64).collect();
+    let at = |lo: f64, len: f64, n: usize| {
+        (0..n)
+            .map(|i| lo + len * (i as f64 + 0.5) / n as f64)
+            .collect()
+    };
     (at(b[0], w, nx), at(b[1], h, ny))
 }
 
@@ -207,7 +233,12 @@ impl Plan {
     fn run(&self, kind: FireRun, k: usize, pts: Vec<V3>, heads: u32) -> GFireRun {
         let flow = f64::from(heads).min(self.design) * self.q_head;
         let run = pipe_run(SvcSys::Fire, k, PipeMaterial::Steel, steel(flow), pts);
-        GFireRun { kind, run, flow, heads }
+        GFireRun {
+            kind,
+            run,
+            flow,
+            heads,
+        }
     }
 }
 
@@ -227,9 +258,14 @@ fn sprinklers(p: &mut GProject) {
         },
     );
     let area = super::massing::ring_area(&p.storeys[0].layout.slab);
-    let count = (area / rule("fire.riser_area")).ceil().max(rule("fire.risers_min")) as usize;
+    let count = (area / rule("fire.riser_area"))
+        .ceil()
+        .max(rule("fire.risers_min")) as usize;
     let sep = rule("fire.head_spacing");
-    let xs: Vec<f64> = (0..count).map(|i| anchor.0 + sep * i as f64).filter(|x| *x < plate[2]).collect();
+    let xs: Vec<f64> = (0..count)
+        .map(|i| anchor.0 + sep * i as f64)
+        .filter(|x| *x < plate[2])
+        .collect();
     let xs = if xs.is_empty() { vec![anchor.0] } else { xs };
     let anchor = riser_spot(p, anchor, &xs);
     let xs: Vec<f64> = xs.iter().map(|x| x - xs[0] + anchor.0).collect();
@@ -253,8 +289,11 @@ fn sprinklers(p: &mut GProject) {
         let st = &p.storeys[k];
         // the deflector hangs under the ceiling face by the rule, the inlet no higher than the
         // head drop rule under the soffit; the branch row stands its drop above the inlet
-        let inlet = svc::svc_ports(&fixture(HEAD, "Pendent", (0.0, 0.0))).first().map_or(0.0, |c| c.at.2);
-        let z_port_rel = (st.height - svc::slab() - rule("fire.head_drop")).min(ceiling - rule("fire.deflector_below") + inlet);
+        let inlet = svc::svc_ports(&fixture(HEAD, "Pendent", (0.0, 0.0)))
+            .first()
+            .map_or(0.0, |c| c.at.2);
+        let z_port_rel = (st.height - svc::slab() - rule("fire.head_drop"))
+            .min(ceiling - rule("fire.deflector_below") + inlet);
         let deflector = z_port_rel - inlet;
         let z_row_rel = z_port_rel + rule("fire.branch_drop");
         let z_row_rel = svc::layer(st.height, "sprinkler").map_or(z_row_rel, |z| z_row_rel.min(z));
@@ -272,10 +311,19 @@ fn sprinklers(p: &mut GProject) {
             .iter()
             .enumerate()
             .filter(|(i, r)| {
-                r.polygon.len() > 2 && !matches!(st.rooms.get(*i).map(|x| x.kind), Some(RoomKind::Stair | RoomKind::Lift))
+                r.polygon.len() > 2
+                    && !matches!(
+                        st.rooms.get(*i).map(|x| x.kind),
+                        Some(RoomKind::Stair | RoomKind::Lift)
+                    )
             })
             .map(|(i, r)| {
-                let hz = st.rooms.get(i).map_or(Hazard::class(super::fire_check::ORDINARY), |x| hazard_of(x.kind));
+                let hz = st
+                    .rooms
+                    .get(i)
+                    .map_or(Hazard::class(super::fire_check::ORDINARY), |x| {
+                        hazard_of(x.kind)
+                    });
                 let (xs, ys) = grid_clear(&r.polygon, &hz, cols);
                 let heads = ys
                     .iter()
@@ -283,17 +331,30 @@ fn sprinklers(p: &mut GProject) {
                     .filter(|q| placeable(&r.polygon, *q))
                     .filter_map(|q| clear_of_columns(cols, q))
                     .collect();
-                Cell { room: i, poly: r.polygon.clone(), xs, ys, hz, heads }
+                Cell {
+                    room: i,
+                    poly: r.polygon.clone(),
+                    xs,
+                    ys,
+                    hz,
+                    heads,
+                }
             })
             .collect();
         let need: usize = cells.iter().map(|c| c.heads.len()).sum();
         if st.layout.fixtures.len() + need > slots::FIXTURES_MAX as usize {
-            p.fire.issues.push(format!("storey {k}: {need} heads exceed the fixture capacity"));
+            p.fire.issues.push(format!(
+                "storey {k}: {need} heads exceed the fixture capacity"
+            ));
             // heads that cannot be placed leave their rooms uncovered
             for c in &cells {
                 p.fire.area += super::massing::ring_area(&c.poly);
                 let b = bbox(&c.poly);
-                p.fire.gaps.push(GFireGap { storey: k, room: c.room, at: ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0) });
+                p.fire.gaps.push(GFireGap {
+                    storey: k,
+                    room: c.room,
+                    at: ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0),
+                });
             }
             continue;
         }
@@ -324,18 +385,35 @@ fn sprinklers(p: &mut GProject) {
         let mut runs: Vec<(usize, GFireRun)> = vec![];
         for c in &cells {
             let g = near(c.xs[0]);
-            let pl = Plan { q_head: c.hz.flow(), ..pl };
+            let pl = Plan {
+                q_head: c.hz.flow(),
+                ..pl
+            };
             let on_main = |y: f64| (y - main_y).abs() < 1e-6;
-            let rows: Vec<(f64, Vec<P2>)> = c
-                .ys
-                .iter()
-                .map(|y| (*y, c.heads.iter().filter(|q| (q.1 - *y).abs() < 1e-6).copied().collect::<Vec<P2>>()))
-                .filter(|r| !r.1.is_empty())
-                .collect();
+            let rows: Vec<(f64, Vec<P2>)> =
+                c.ys.iter()
+                    .map(|y| {
+                        (
+                            *y,
+                            c.heads
+                                .iter()
+                                .filter(|q| (q.1 - *y).abs() < 1e-6)
+                                .copied()
+                                .collect::<Vec<P2>>(),
+                        )
+                    })
+                    .filter(|r| !r.1.is_empty())
+                    .collect();
             if !rows.is_empty() {
                 q_of[k][g] = q_of[k][g].max(c.hz.flow());
             }
-            let Some(x0) = rows.iter().flat_map(|r| r.1.iter().map(|q| q.0)).reduce(f64::min) else { continue };
+            let Some(x0) = rows
+                .iter()
+                .flat_map(|r| r.1.iter().map(|q| q.0))
+                .reduce(f64::min)
+            else {
+                continue;
+            };
             let room_heads: u32 = rows.iter().map(|r| r.1.len() as u32).sum();
             let lo = rows.iter().map(|r| r.0).fold(main_y, f64::min);
             let hi = rows.iter().map(|r| r.0).fold(main_y, f64::max);
@@ -361,7 +439,10 @@ fn sprinklers(p: &mut GProject) {
                 while a + 1 < m {
                     let b = (a + per).min(m - 1);
                     let seg = (a..=b).map(|i| v3(pts[i].0, pts[i].1, pl.z_row)).collect();
-                    runs.push((g, pl.run(FireRun::Branch, k, seg, (m - a.max(start)) as u32)));
+                    runs.push((
+                        g,
+                        pl.run(FireRun::Branch, k, seg, (m - a.max(start)) as u32),
+                    ));
                     a = b;
                 }
             }
@@ -377,7 +458,10 @@ fn sprinklers(p: &mut GProject) {
             if heads_of[k][g] == 0 {
                 continue;
             }
-            let pl = Plan { q_head: q_of[k][g], ..pl };
+            let pl = Plan {
+                q_head: q_of[k][g],
+                ..pl
+            };
             if s.1 - s.0 > 1e-6 {
                 let pts = vec![v3(s.0, main_y, pl.z_row), v3(s.1, main_y, pl.z_row)];
                 runs.push((g, pl.run(FireRun::Main, k, pts, heads_of[k][g])));
@@ -387,7 +471,10 @@ fn sprinklers(p: &mut GProject) {
                 let pts = vec![v3(xs[g], anchor.1, pl.z_row), v3(xs[g], main_y, pl.z_row)];
                 let mut feed = pl.run(FireRun::Main, k, pts, heads_of[k][g]);
                 // with no main on the line the feed ends at the room trunk or at nothing
-                feed.run.caps.1 = s.1 - s.0 <= 1e-6 && !runs.iter().any(|r| r.0 == g && trunk_at(&r.1, xs[g], main_y));
+                feed.run.caps.1 = s.1 - s.0 <= 1e-6
+                    && !runs
+                        .iter()
+                        .any(|r| r.0 == g && trunk_at(&r.1, xs[g], main_y));
                 runs.push((g, feed));
             }
         }
@@ -400,7 +487,11 @@ fn sprinklers(p: &mut GProject) {
             let at = v3(f.at.0, f.at.1, pl.z_row);
             let port = v3(f.at.0, f.at.1, e + f.z + inlet);
             p.storeys[k].layout.fixtures.push(f);
-            p.fire.links.push(GFireLink { storey: k, fixture: fx, connector: "Inlet" });
+            p.fire.links.push(GFireLink {
+                storey: k,
+                fixture: fx,
+                connector: "Inlet",
+            });
             p.fire.heads += 1;
             let pl = Plan { q_head: *q, ..pl };
             built[k * xs.len() + *g].push(pl.run(FireRun::Drop, k, vec![at, port], 1));
@@ -415,7 +506,11 @@ fn sprinklers(p: &mut GProject) {
     let mut tops: std::collections::HashMap<usize, (f64, u32)> = Default::default();
     for (first, last) in zones {
         let zone_heads = |g: usize| (first..=last).map(|k| heads_of[k][g]).sum::<u32>();
-        let mut zone = GFireZone { first, last, pump: (first, 0) };
+        let mut zone = GFireZone {
+            first,
+            last,
+            pump: (first, 0),
+        };
         for (g, x) in xs.iter().enumerate() {
             let mut pump = fixture(PUMP, "Booster", (*x, anchor.1));
             let ports_of = svc::svc_ports(&pump);
@@ -425,7 +520,9 @@ fn sprinklers(p: &mut GProject) {
             pump.at = (2.0 * x - out.at.0, 2.0 * anchor.1 - out.at.1);
             let l = &mut p.storeys[first].layout.fixtures;
             if l.len() >= slots::FIXTURES_MAX as usize {
-                p.fire.issues.push(format!("storey {first}: no room for the pump set"));
+                p.fire
+                    .issues
+                    .push(format!("storey {first}: no room for the pump set"));
                 continue;
             }
             let fx = l.len();
@@ -433,26 +530,59 @@ fn sprinklers(p: &mut GProject) {
             if g == 0 {
                 zone.pump = (first, fx);
             }
-            p.fire.links.push(GFireLink { storey: first, fixture: fx, connector: "Outlet" });
+            p.fire.links.push(GFireLink {
+                storey: first,
+                fixture: fx,
+                connector: "Outlet",
+            });
             let heads = zone_heads(g);
             let z0 = p.storeys[first].elevation + out.at.2;
             let z1 = z_rows[last];
             let q_head = (first..=last).map(|k| q_of[k][g]).fold(0.0, f64::max);
             let q_head = if q_head > 0.0 { q_head } else { q_base };
-            let pl = Plan { z_row: z1, z_port: z0, q_head, design };
+            let pl = Plan {
+                z_row: z1,
+                z_port: z0,
+                q_head,
+                design,
+            };
             let flow = f64::from(heads).min(design) * q_head;
-            let mut run = pl.run(FireRun::Riser, first, vec![v3(*x, anchor.1, z0), v3(*x, anchor.1, z1)], heads);
+            let mut run = pl.run(
+                FireRun::Riser,
+                first,
+                vec![v3(*x, anchor.1, z0), v3(*x, anchor.1, z1)],
+                heads,
+            );
             run.run.caps.1 = true;
             // the pump of an upper zone takes its water from the top of the zone below
             if let (Some(inlet), Some(below)) = (inlet, tops.get(&g).copied()) {
                 let (heads_below, ix) = (below.1, *x + inlet.at.0 - out.at.0);
-                let pts = vec![v3(*x, anchor.1, below.0), v3(ix, anchor.1, below.0), v3(ix, anchor.1, p.storeys[first].elevation + inlet.at.2)];
-                p.fire.runs.push(pl.run(FireRun::Main, first, pts, heads_below));
-                if let Some(prev) = p.fire.runs.iter_mut().rev().find(|r| r.kind == FireRun::Riser && r.run.points.last().is_some_and(|q| (q.0 - *x).abs() < 1e-6 && (q.2 - below.0).abs() < 1e-6) && r.run.caps.1) {
+                let pts = vec![
+                    v3(*x, anchor.1, below.0),
+                    v3(ix, anchor.1, below.0),
+                    v3(ix, anchor.1, p.storeys[first].elevation + inlet.at.2),
+                ];
+                p.fire
+                    .runs
+                    .push(pl.run(FireRun::Main, first, pts, heads_below));
+                if let Some(prev) = p.fire.runs.iter_mut().rev().find(|r| {
+                    r.kind == FireRun::Riser
+                        && r.run.points.last().is_some_and(|q| {
+                            (q.0 - *x).abs() < 1e-6 && (q.2 - below.0).abs() < 1e-6
+                        })
+                        && r.run.caps.1
+                }) {
                     prev.run.caps.1 = false;
                 }
-                holes.push((first, svc::hole(ix, anchor.1, svc::od(PipeMaterial::Steel, steel(flow)))));
-                p.fire.links.push(GFireLink { storey: first, fixture: fx, connector: "Inlet" });
+                holes.push((
+                    first,
+                    svc::hole(ix, anchor.1, svc::od(PipeMaterial::Steel, steel(flow))),
+                ));
+                p.fire.links.push(GFireLink {
+                    storey: first,
+                    fixture: fx,
+                    connector: "Inlet",
+                });
             }
             tops.insert(g, (z1, heads));
             let od = svc::od(PipeMaterial::Steel, steel(flow));
@@ -472,12 +602,16 @@ fn sprinklers(p: &mut GProject) {
     let ports = ports(p);
     let refs: Vec<&super::GRun> = p.fire.runs.iter().map(|r| &r.run).collect();
     // a zone's booster pump passes the water from the zone below through to its riser
-    let port = |l: &GFireLink, c: &str| svc::port_world(p, l.storey, l.fixture, c).map(|c| v3(c.at.0, c.at.1, c.at.2));
+    let port = |l: &GFireLink, c: &str| {
+        svc::port_world(p, l.storey, l.fixture, c).map(|c| v3(c.at.0, c.at.1, c.at.2))
+    };
     let through: Vec<(V3, V3)> = p
         .fire
         .links
         .iter()
-        .filter(|l| l.connector == "Inlet" && p.storeys[l.storey].layout.fixtures[l.fixture].family == PUMP)
+        .filter(|l| {
+            l.connector == "Inlet" && p.storeys[l.storey].layout.fixtures[l.fixture].family == PUMP
+        })
         .filter_map(|l| Some((port(l, "Inlet")?, port(l, "Outlet")?)))
         .collect();
     let faults = svc::net_faults_through(&refs, &ports, &through);
@@ -504,12 +638,18 @@ pub(crate) fn ports(p: &GProject) -> Vec<V3> {
 /// sample out of reach.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(super) fn coverage(poly: &[P2], heads: &[P2], reach: f64, step: f64) -> (f64, Option<P2>) {
-    coverage_by(poly, step, |q| heads.iter().any(|h| (h.0 - q.0).hypot(h.1 - q.1) <= reach))
+    coverage_by(poly, step, |q| {
+        heads.iter().any(|h| (h.0 - q.0).hypot(h.1 - q.1) <= reach)
+    })
 }
 
 /// The share of a room's floor samples, every `step`, that `hit` accepts, and the first that
 /// it does not.
-pub(super) fn coverage_by(poly: &[P2], step: f64, hit_at: impl Fn(P2) -> bool) -> (f64, Option<P2>) {
+pub(super) fn coverage_by(
+    poly: &[P2],
+    step: f64,
+    hit_at: impl Fn(P2) -> bool,
+) -> (f64, Option<P2>) {
     let b = bbox(poly);
     let (mut total, mut hit, mut gap) = (0usize, 0usize, None);
     let mut y = b[1] + step / 2.0;
@@ -528,7 +668,14 @@ pub(super) fn coverage_by(poly: &[P2], step: f64, hit_at: impl Fn(P2) -> bool) -
         }
         y += step;
     }
-    (if total > 0 { hit as f64 / total as f64 } else { 0.0 }, gap)
+    (
+        if total > 0 {
+            hit as f64 / total as f64
+        } else {
+            0.0
+        },
+        gap,
+    )
 }
 
 /// Floor area of a storey's rooms and the part a placed head protects: a head protects the
@@ -540,7 +687,11 @@ fn measure(p: &mut GProject, k: usize, cells: &[Cell]) {
         p.fire.area += area;
         p.fire.covered += area * share;
         if let Some(at) = gap {
-            p.fire.gaps.push(GFireGap { storey: k, room: c.room, at });
+            p.fire.gaps.push(GFireGap {
+                storey: k,
+                room: c.room,
+                at,
+            });
         }
     }
 }

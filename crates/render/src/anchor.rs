@@ -106,7 +106,11 @@ mod tests {
         let set = AnchorSet {
             items: vec![
                 (ELEM_BASE, [1.0, 2.0, 3.0], 0.0),
-                (ELEM_BASE + 1025, [4.0, 5.0, 6.0], std::f32::consts::FRAC_PI_2),
+                (
+                    ELEM_BASE + 1025,
+                    [4.0, 5.0, 6.0],
+                    std::f32::consts::FRAC_PI_2,
+                ),
             ],
         };
         assert_eq!(set.rows(), 2);

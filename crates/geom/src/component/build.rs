@@ -7,8 +7,8 @@
 use super::expr::{Dim, ANGLE, LENGTH, NUMBER};
 use super::plant;
 use super::{
-    Axis, Expr, Family, FamilyError, Hosting, Profile, Resolved, Shape, SymShape, Vis,
-    COARSE, FINE, MEDIUM, MODEL, PLAN,
+    Axis, Expr, Family, FamilyError, Hosting, Profile, Resolved, Shape, SymShape, Vis, COARSE,
+    FINE, MEDIUM, MODEL, PLAN,
 };
 use crate::math::{v2, v3, V2, V3};
 use crate::mesh::Mesh;
@@ -286,12 +286,20 @@ fn rotate_to(a: V3, b: V3, v: V3) -> V3 {
 
 /// Primitive body: (mesh, exact volume, plan lines).
 /// The plant spec of a `plant` solid's expressions at the resolved values.
-fn plant_spec(form: &Expr, dims: &[Expr; 4], leaf: &Expr, seed: &Expr, r: &Resolved, name: &str) -> Result<plant::Spec, FamilyError> {
+fn plant_spec(
+    form: &Expr,
+    dims: &[Expr; 4],
+    leaf: &Expr,
+    seed: &Expr,
+    r: &Resolved,
+    name: &str,
+) -> Result<plant::Spec, FamilyError> {
     use plant::Form;
     let n = |e: &Expr| num(e, r, NUMBER, name);
     let l = |e: &Expr| num(e, r, LENGTH, name);
     let code = n(form)?;
-    let form = Form::from_code(code).ok_or_else(|| gerr(name, format!("unknown plant form {code}")))?;
+    let form =
+        Form::from_code(code).ok_or_else(|| gerr(name, format!("unknown plant form {code}")))?;
     Ok(plant::Spec {
         form,
         height: l(&dims[0])?,
@@ -307,7 +315,13 @@ fn plant_spec(form: &Expr, dims: &[Expr; 4], leaf: &Expr, seed: &Expr, r: &Resol
 /// planting properties of an export. None for a family without one.
 pub fn plant_of(f: &Family, r: &Resolved) -> Option<plant::Spec> {
     f.solids.iter().find_map(|s| match &s.shape {
-        Shape::Plant { form, dims, leaf, seed, .. } => plant_spec(form, dims, leaf, seed, r, &s.name).ok(),
+        Shape::Plant {
+            form,
+            dims,
+            leaf,
+            seed,
+            ..
+        } => plant_spec(form, dims, leaf, seed, r, &s.name).ok(),
         _ => None,
     })
 }
@@ -389,7 +403,13 @@ fn shape(
                     .pts
                     .iter()
                     .enumerate()
-                    .map(|(i, q)| if k > 0 && q.x.abs() <= 1e-9 { ids[0][i] } else { m.v(at(*q, k)) })
+                    .map(|(i, q)| {
+                        if k > 0 && q.x.abs() <= 1e-9 {
+                            ids[0][i]
+                        } else {
+                            m.v(at(*q, k))
+                        }
+                    })
                     .collect();
                 ids.push(ring);
             }
@@ -570,7 +590,13 @@ fn shape(
                 0.0
             }
         }
-        Shape::Plant { organ, form, dims, leaf, seed } => {
+        Shape::Plant {
+            organ,
+            form,
+            dims,
+            leaf,
+            seed,
+        } => {
             use super::plant;
             let spec = plant_spec(form, dims, leaf, seed, r, name)?;
             spec.check().map_err(|e| gerr(name, e))?;
@@ -744,7 +770,11 @@ impl Family {
                 // the material belongs to the definition, so an empty organ keeps it
                 parts.push(Part {
                     name: s.name.clone(),
-                    material: s.material.as_ref().map(|m| r.material_name(m)).unwrap_or_default(),
+                    material: s
+                        .material
+                        .as_ref()
+                        .map(|m| r.material_name(m))
+                        .unwrap_or_default(),
                     volume: 0.0,
                     void: s.void,
                     visible: false,
@@ -758,7 +788,9 @@ impl Family {
                 open.push((parts.len(), m.pos.clone(), m.tris.clone()));
             }
             // shade, light and streak organs are tone skins over the crown and bark: no volume of their own
-            let tone = !s.void && v == 0.0 && matches!(s.shape, Shape::Plant { organ, .. } if organ.is_tone());
+            let tone = !s.void
+                && v == 0.0
+                && matches!(s.shape, Shape::Plant { organ, .. } if organ.is_tone());
             if !v.is_finite() || (v <= 0.0 && !surface_only && !tone) {
                 return Err(gerr(&s.name, "solid has no volume"));
             }
@@ -795,7 +827,11 @@ impl Family {
                     mesh.face_of.push(fi);
                 }
             }
-            let material = s.material.as_ref().map(|m| r.material_name(m)).unwrap_or_default();
+            let material = s
+                .material
+                .as_ref()
+                .map(|m| r.material_name(m))
+                .unwrap_or_default();
             parts.push(Part {
                 name: s.name.clone(),
                 material,
@@ -820,7 +856,13 @@ impl Family {
             if closed {
                 let signed: Vec<f64> = open
                     .iter()
-                    .map(|(_, p, t)| Mb { pos: p.clone(), tris: t.clone() }.volume())
+                    .map(|(_, p, t)| {
+                        Mb {
+                            pos: p.clone(),
+                            tris: t.clone(),
+                        }
+                        .volume()
+                    })
                     .collect();
                 let total: f64 = signed.iter().sum();
                 let sign = if total < 0.0 { -1.0 } else { 1.0 };
@@ -860,7 +902,11 @@ impl Family {
     /// host. Hidden voids are left out.
     pub fn void_meshes(&self, r: &Resolved, lod: Lod) -> Result<Vec<Mesh>, FamilyError> {
         let mut out = vec![];
-        for s in self.solids.iter().filter(|s| s.void && !r.hidden.contains(&s.name)) {
+        for s in self
+            .solids
+            .iter()
+            .filter(|s| s.void && !r.hidden.contains(&s.name))
+        {
             let (m, _, _) = shape(&s.shape, r, lod, &s.name)?;
             out.push(Mesh {
                 face_of: vec![0; m.tris.len()],

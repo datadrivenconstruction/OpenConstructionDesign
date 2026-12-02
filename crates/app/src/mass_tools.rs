@@ -4,16 +4,16 @@
 //! painting is a palette color), the "Masses" tab commands (outline in plan, faces in 3D), push-pull
 //! with live preview and distance input; each commit is one undo step.
 
+use crate::edit3d::pick::Cat as Cat3;
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::tools::Rec;
 use crate::wall_tool::{Event, Key, Mode};
 use ddc_geom::V2;
-use crate::edit3d::pick::Cat as Cat3;
 use ddc_model::{BoolOp, FaceClass, Form, MassBody, MassSpec, Model, PushGoal};
 use ddc_ops::{
-    Actor, Cat as OpCat, Envelope, GeoOp, Group, Len, Op, PanelDiv, Ref as OpRef, ShellKind, ShellLayer,
-    SurfaceBy, P3,
+    Actor, Cat as OpCat, Envelope, GeoOp, Group, Len, Op, PanelDiv, Ref as OpRef, ShellKind,
+    ShellLayer, SurfaceBy, P3,
 };
 use ddc_render::glam::Vec3;
 use ddc_render::SceneMesh;
@@ -438,10 +438,18 @@ impl MassTool {
             return if self.pp.is_some() { "drag" } else { "first" };
         }
         if self.cmd.on_surface() {
-            return if self.picks.is_empty() { "first" } else { "value" };
+            return if self.picks.is_empty() {
+                "first"
+            } else {
+                "value"
+            };
         }
         if self.cmd == Cmd::PushRegion {
-            return if self.pts3.is_empty() { "first" } else { "next" };
+            return if self.pts3.is_empty() {
+                "first"
+            } else {
+                "next"
+            };
         }
         if matches!(self.cmd, Cmd::Fillet | Cmd::Chamfer) {
             // two faces per edge
@@ -537,10 +545,11 @@ pub(crate) fn commit_heavy(
         false,
         move |_| {
             for (f, old) in &warm {
-                f.prepared(old.as_ref()).map_err(|e| match crate::heavy::err_text(e) {
-                    c if c == crate::jobs::CANCELLED => c,
-                    e => format!("{err}: {e}"),
-                })?;
+                f.prepared(old.as_ref())
+                    .map_err(|e| match crate::heavy::err_text(e) {
+                        c if c == crate::jobs::CANCELLED => c,
+                        e => format!("{err}: {e}"),
+                    })?;
             }
             Ok(())
         },
@@ -554,7 +563,11 @@ pub(crate) fn commit_heavy(
 }
 
 /// The current history of `mass` and `f` applied to it, for `commit_heavy`.
-pub(crate) fn warm_edit(ed: &Editor, mass: i64, f: impl FnOnce(Box<Form>) -> Form) -> Vec<(Form, Option<Form>)> {
+pub(crate) fn warm_edit(
+    ed: &Editor,
+    mass: i64,
+    f: impl FnOnce(Box<Form>) -> Form,
+) -> Vec<(Form, Option<Form>)> {
     match ed.model.mass(mass) {
         Ok(s) => vec![(f(Box::new(s.form.clone())), Some(s.form))],
         // the operation reports the missing form itself
@@ -704,7 +717,13 @@ fn plan_form(t: &MassTool) -> Result<(Form, bool), &'static str> {
 /// One envelope of the editor's ops (`geometry.*`): one undo step; the command ends on success.
 fn run_geo(ed: &mut Editor, title: &str, op: GeoOp) -> bool {
     let mut env = Envelope::new(Actor::User, title);
-    env.groups.push(Group { id: 1, title: title.to_string(), ops: vec![Op::Geometry(op)], depends_on: vec![], why: String::new() });
+    env.groups.push(Group {
+        id: 1,
+        title: title.to_string(),
+        ops: vec![Op::Geometry(op)],
+        depends_on: vec![],
+        why: String::new(),
+    });
     match ed.run_ops(env) {
         Ok(_) => {
             ed.mass = None;
@@ -752,7 +771,12 @@ fn finish_freeform(ed: &mut Editor) {
     let op = GeoOp::Freeform {
         slot: 0,
         level: Some(OpRef::id(OpCat::Level, ed.level)),
-        surface: SurfaceBy::Points { rows: cushion(a, b, ed.elevation, rise), degree_u: Some(2), degree_v: Some(2), weights: None },
+        surface: SurfaceBy::Points {
+            rows: cushion(a, b, ed.elevation, rise),
+            degree_u: Some(2),
+            degree_v: Some(2),
+            weights: None,
+        },
         thickness: None,
         side: None,
         trim: None,
@@ -811,7 +835,11 @@ fn finish_surface(ed: &mut Editor) {
             ("mass.panelize", op)
         }
         Cmd::SurfaceShell => {
-            let layer = ShellLayer { thickness: Len::m(t.value(0.25)), material: Some("Concrete".into()), name: None };
+            let layer = ShellLayer {
+                thickness: Len::m(t.value(0.25)),
+                material: Some("Concrete".into()),
+                name: None,
+            };
             let op = GeoOp::SurfaceShell {
                 slot: 0,
                 host,
@@ -823,7 +851,14 @@ fn finish_surface(ed: &mut Editor) {
             };
             ("mass.surface_shell", op)
         }
-        _ => ("mass.thicken", GeoOp::Thicken { target: host, thickness: Len::m(t.value(0.2)), side: None }),
+        _ => (
+            "mass.thicken",
+            GeoOp::Thicken {
+                target: host,
+                thickness: Len::m(t.value(0.2)),
+                side: None,
+            },
+        ),
     };
     run_geo(ed, title, op);
 }
@@ -861,8 +896,7 @@ fn finish_plan(ed: &mut Editor) {
         Err(k) => say(ed, k),
     }
     // on an error the contour stays (both the tool and the plan rubber band) for a fix
-    if ed.mass.is_none() {
-    }
+    if ed.mass.is_none() {}
 }
 
 /// A plan event for a mass command; false means no command or it works in 3D.
@@ -874,7 +908,10 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
         return keys(ed, e);
     }
     match e {
-        Event::Move(p) => ed.tool.aim(p, crate::wall_tool::Chain::of(&t.pts, ed.tool.snap_state.z, true)),
+        Event::Move(p) => ed.tool.aim(
+            p,
+            crate::wall_tool::Chain::of(&t.pts, ed.tool.snap_state.z, true),
+        ),
         Event::Click(p) => {
             t.pts.push(p);
             if matches!(t.cmd, Cmd::Revolve | Cmd::Freeform) && t.pts.len() == 2 {
@@ -1116,7 +1153,12 @@ fn mass_z0(ed: &Editor, mass: i64) -> f64 {
     ed.model
         .mass(mass)
         .ok()
-        .and_then(|s| ed.levels().into_iter().find(|l| l.0 == s.level).map(|l| l.2))
+        .and_then(|s| {
+            ed.levels()
+                .into_iter()
+                .find(|l| l.0 == s.level)
+                .map(|l| l.2)
+        })
         .unwrap_or(0.0)
 }
 
@@ -1191,7 +1233,12 @@ fn region_click(ed: &mut Editor, el: Option<u32>) {
         ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2) + (a.2 - b.2).powi(2)).sqrt()
     };
     let c = centroid(&f);
-    let span = f.outline.iter().flatten().map(|q| dist(*q, c)).fold(0.0, f64::max);
+    let span = f
+        .outline
+        .iter()
+        .flatten()
+        .map(|q| dist(*q, c))
+        .fold(0.0, f64::max);
     let snap = (0.04 * span).max(0.02);
     let near = |a, b| dist(a, b) < snap;
     ed.status = None;
@@ -1216,7 +1263,9 @@ pub fn overlay_3d(ui: &egui::Ui, ed: &Editor, view: &crate::viewport::Viewport) 
     let Some(t) = ed.mass.as_ref().filter(|t| !t.pts3.is_empty()) else {
         return;
     };
-    let Some(rect) = view.frame_rect() else { return };
+    let Some(rect) = view.frame_rect() else {
+        return;
+    };
     let painter = ui.painter_at(rect);
     let ink = ui.visuals().selection.stroke.color;
     let scr: Vec<Pos2> = t
@@ -1636,7 +1685,10 @@ pub fn after_show_3d(
     }
     let click = crate::opening_tool::void_click(ed, view, click);
     if let (Some(t), Some(Some(el))) = (ed.mass.as_ref(), click) {
-        let free = view.e3.ext_target(el).filter(|g| g.cat == Cat3::Ext(crate::scene_ids::EXT_FREEFORM));
+        let free = view
+            .e3
+            .ext_target(el)
+            .filter(|g| g.cat == Cat3::Ext(crate::scene_ids::EXT_FREEFORM));
         if let (true, Some(g)) = (t.cmd.on_surface(), free) {
             pick_surface(ed, g.id);
             return None;
@@ -1789,8 +1841,11 @@ pub fn demo_scene(ed: &mut Editor) -> Result<(), String> {
     let m = &mut ed.model;
     let l0 = ed.level;
     for k in 1..4 {
-        m.add_level(&format!("\u{42d}\u{442}\u{430}\u{436} {}", k + 1), 3.5 * k as f64)
-            .map_err(e)?;
+        m.add_level(
+            &format!("\u{42d}\u{442}\u{430}\u{436} {}", k + 1),
+            3.5 * k as f64,
+        )
+        .map_err(e)?;
     }
     // op 1 extrude (1:1 top, 1:4 the inner step face), op 2 push/pull, op 3 fillet
     let tower = Form::Fillet {
@@ -1995,7 +2050,10 @@ mod tests {
         assert_eq!(ff.len(), 1);
         let (id, spec) = &ff[0];
         let top = spec.surface.point(0.5, 0.5);
-        assert!((top.z - 4.0).abs() < 1e-6 && (top.x - 10.0).abs() < 1e-6, "{top:?}");
+        assert!(
+            (top.z - 4.0).abs() < 1e-6 && (top.x - 10.0).abs() < 1e-6,
+            "{top:?}"
+        );
         let id = *id;
         // Enter before a pick asks for the surface and writes nothing
         arm(&mut ed, Cmd::Thicken, Lang::En);
@@ -2005,17 +2063,31 @@ mod tests {
         pick_surface(&mut ed, id);
         assert_eq!(ed.mass.as_ref().unwrap().step(), "value");
         typed_enter(&mut ed, "0.3");
-        assert!((ed.model.freeform(id).unwrap().thickness - 0.3).abs() < 1e-9, "{:?}", ed.status);
+        assert!(
+            (ed.model.freeform(id).unwrap().thickness - 0.3).abs() < 1e-9,
+            "{:?}",
+            ed.status
+        );
         ed.undo();
         assert_eq!(ed.model.freeform(id).unwrap().thickness, 0.0);
         arm(&mut ed, Cmd::SurfaceShell, Lang::En);
         pick_surface(&mut ed, id);
         typed_enter(&mut ed, "0.25");
-        assert_eq!(ed.model.shell_elems(None).unwrap().len(), 1, "{:?}", ed.status);
+        assert_eq!(
+            ed.model.shell_elems(None).unwrap().len(),
+            1,
+            "{:?}",
+            ed.status
+        );
         arm(&mut ed, Cmd::Panelize, Lang::En);
         pick_surface(&mut ed, id);
         typed_enter(&mut ed, "2");
-        assert_eq!(ed.model.panel_systems_on(id).unwrap().len(), 1, "{:?}", ed.status);
+        assert_eq!(
+            ed.model.panel_systems_on(id).unwrap().len(),
+            1,
+            "{:?}",
+            ed.status
+        );
         ed.undo();
         assert!(ed.model.panel_systems_on(id).unwrap().is_empty());
         ed.undo();
@@ -2080,7 +2152,13 @@ mod tests {
     }
 
     fn face_el(ed: &Editor, id: i64, tag: u32) -> u32 {
-        let k = ed.model.masses().unwrap().iter().position(|x| *x == id).unwrap();
+        let k = ed
+            .model
+            .masses()
+            .unwrap()
+            .iter()
+            .position(|x| *x == id)
+            .unwrap();
         let tags = shown_body(&ed.model, id).unwrap().tags();
         slot_base(k) + tags.iter().position(|t| *t == tag).unwrap() as u32
     }
@@ -2296,7 +2374,12 @@ mod tests {
         scene_meshes(&ed.model, 0.0, &mut meshes);
         assert!(meshes.iter().any(|m| m.tag == 8), "painted glass face");
         let rows = ed.model.mass_schedule().unwrap();
-        assert_eq!(rows.iter().filter(|r| r.name == crate::app2_fx::fx("mass_body_name")).count(), 4);
+        assert_eq!(
+            rows.iter()
+                .filter(|r| r.name == crate::app2_fx::fx("mass_body_name"))
+                .count(),
+            4
+        );
         assert!(rows.iter().all(|r| r.area > 0.0));
         assert!(ed.model.cut_elements().unwrap().len() >= 3);
         assert!(ed

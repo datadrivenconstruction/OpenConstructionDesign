@@ -92,6 +92,9 @@ pub trait ToolSession: AsAny {
     }
     /// Scope while the session runs; a collecting tool by default.
     fn scope(&self) -> Scope {
-        Scope::Drafting { tool: self.id(), step: self.step() }
+        Scope::Drafting {
+            tool: self.id(),
+            step: self.step(),
+        }
     }
 }

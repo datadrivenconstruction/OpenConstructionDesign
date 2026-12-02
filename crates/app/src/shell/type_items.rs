@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Data for the shared type picker: rows, subtitle and texts of the wall type fields.
+use crate::editor::OpFn;
 use crate::editor::WallType;
 use crate::units::{display_length_lang, Units};
-use ddc_ui::i18n::{Catalog, Lang};
-use crate::editor::OpFn;
 use ddc_model::{TypeKind, TypeRef};
+use ddc_ui::i18n::{Catalog, Lang};
 use ddc_ui::widgets::type_pick::{Pick, PickItem, PickTexts, TypePick};
 use std::sync::Arc;
 
@@ -41,7 +41,11 @@ pub(crate) fn items(types: &[WallType], u: Units, ru: bool) -> Vec<PickItem> {
 }
 
 /// Door/window types of the loaded families: `Family: Type`, `900 mm x 2100 mm`.
-pub(crate) fn opening_items(rows: &[ddc_model::OpeningTypeRow], u: Units, ru: bool) -> Vec<PickItem> {
+pub(crate) fn opening_items(
+    rows: &[ddc_model::OpeningTypeRow],
+    u: Units,
+    ru: bool,
+) -> Vec<PickItem> {
     let l = |v: f64| display_length_lang(v, u, crate::units::lang_of(ru));
     rows.iter()
         .map(|r| PickItem {
@@ -90,7 +94,12 @@ pub(crate) fn instance_type_pick(
 
 /// "Type" row of the properties header for selected instances of `table`; nothing is drawn
 /// when they have no common type list.
-pub(crate) fn type_row(ui: &mut egui::Ui, ed: &mut crate::editor::Editor, table: &str, ids: &[i64]) -> bool {
+pub(crate) fn type_row(
+    ui: &mut egui::Ui,
+    ed: &mut crate::editor::Editor,
+    table: &str,
+    ids: &[i64],
+) -> bool {
     if instance_type_rows(&ed.model, table, ids).is_none() {
         return false;
     }
@@ -111,7 +120,11 @@ pub(crate) struct TypeRows {
     pub cur: Option<i64>,
 }
 
-pub(crate) fn instance_type_rows(m: &ddc_model::Model, table: &str, ids: &[i64]) -> Option<TypeRows> {
+pub(crate) fn instance_type_rows(
+    m: &ddc_model::Model,
+    table: &str,
+    ids: &[i64],
+) -> Option<TypeRows> {
     let mut refs = vec![];
     for &id in ids {
         refs.push(m.type_ref(table, id).ok().flatten()?);
@@ -137,12 +150,19 @@ pub(crate) fn instance_type_rows(m: &ddc_model::Model, table: &str, ids: &[i64])
 }
 
 /// Gives instances `ids` of `table` the type `ty` of their kind: one operation, one undo step.
-pub(crate) fn set_instances_type(ed: &mut crate::editor::Editor, table: &str, ids: &[i64], ty: i64) -> bool {
+pub(crate) fn set_instances_type(
+    ed: &mut crate::editor::Editor,
+    table: &str,
+    ids: &[i64],
+    ty: i64,
+) -> bool {
     let Some(kind) = TypeKind::of_instances(table) else {
         return false;
     };
     let (table, ids, to) = (table.to_string(), ids.to_vec(), TypeRef::new(kind, ty));
-    let f = OpFn(Arc::new(move |m: &mut ddc_model::Model| m.set_instances_type(&table, &ids, to)));
+    let f = OpFn(Arc::new(move |m: &mut ddc_model::Model| {
+        m.set_instances_type(&table, &ids, to)
+    }));
     match ed.run_op(f) {
         Ok(()) => true,
         Err(e) => {
@@ -163,9 +183,9 @@ fn texts_current() -> PickTexts {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{browser, edit_walls, type_dialog, wall_type_editor, with_type_dialog};
     use super::*;
     use crate::editor::Editor;
-    use super::super::{browser, edit_walls, type_dialog, wall_type_editor, with_type_dialog};
     use crate::wall_tool::{Event, Mode};
     use ddc_geom::v2;
     use ddc_ui::widgets::type_pick::filter;
@@ -181,7 +201,10 @@ mod tests {
     #[test]
     fn subtitle_metric_en_and_ru() {
         let t = ty(1, "A", &[0.1, 0.1, 0.1]);
-        assert_eq!(detail(&t, Units::Metric, false), "300\u{a0}mm \u{b7} 3 layers");
+        assert_eq!(
+            detail(&t, Units::Metric, false),
+            "300\u{a0}mm \u{b7} 3 layers"
+        );
         assert_eq!(
             detail(&t, Units::Metric, true),
             "300\u{a0}\u{43c}\u{43c} \u{b7} 3 \u{441}\u{43b}\u{43e}\u{44f}"
@@ -190,7 +213,9 @@ mod tests {
         assert!(detail(&one, Units::Metric, false).ends_with("1 layer"));
         assert!(detail(&one, Units::Metric, true).ends_with("1 \u{441}\u{43b}\u{43e}\u{439}"));
         let five = ty(3, "C", &[0.05; 5]);
-        assert!(detail(&five, Units::Metric, true).ends_with("5 \u{441}\u{43b}\u{43e}\u{451}\u{432}"));
+        assert!(
+            detail(&five, Units::Metric, true).ends_with("5 \u{441}\u{43b}\u{43e}\u{451}\u{432}")
+        );
     }
 
     #[test]
@@ -213,7 +238,10 @@ mod tests {
     #[test]
     fn mixed_label_in_both_languages() {
         assert_eq!(texts(false).mixed, "Mixed");
-        assert_eq!(texts(true).mixed, "\u{420}\u{430}\u{437}\u{43d}\u{44b}\u{435}");
+        assert_eq!(
+            texts(true).mixed,
+            "\u{420}\u{430}\u{437}\u{43d}\u{44b}\u{435}"
+        );
         assert_eq!(texts(false).edit, "Edit type\u{2026}");
         assert!(!texts(true).empty.is_empty() && !texts(true).search.is_empty());
     }
@@ -234,7 +262,12 @@ mod tests {
         let mut ed = room();
         let ids: Vec<i64> = ed.walls.iter().map(|w| w.id).collect();
         let first = ed.walls[0].wall_type;
-        let t = ed.types.iter().find(|t| t.id != first).expect("a second type").id;
+        let t = ed
+            .types
+            .iter()
+            .find(|t| t.id != first)
+            .expect("a second type")
+            .id;
         let before = ed.can_undo();
         assert!(edit_walls(&mut ed, &ids, Some(t), None));
         assert!(ed.walls.iter().all(|w| w.wall_type == t));

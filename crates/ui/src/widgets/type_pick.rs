@@ -51,7 +51,9 @@ pub fn filter(items: &[PickItem], query: &str) -> Vec<usize> {
     items
         .iter()
         .enumerate()
-        .filter(|(_, it)| q.is_empty() || fold(&it.name).contains(&q) || fold(&it.detail).contains(&q))
+        .filter(|(_, it)| {
+            q.is_empty() || fold(&it.name).contains(&q) || fold(&it.detail).contains(&q)
+        })
         .map(|(i, _)| i)
         .collect()
 }
@@ -135,7 +137,9 @@ impl<'a> TypePick<'a> {
     }
 
     pub fn show(self, ui: &mut Ui, th: &Theme) -> Option<Pick> {
-        let cur_item = self.cur.and_then(|id| self.items.iter().find(|i| i.id == id));
+        let cur_item = self
+            .cur
+            .and_then(|id| self.items.iter().find(|i| i.id == id));
         let (closed, muted) = match cur_item {
             Some(i) => (i.name.as_str(), false),
             None if self.cur.is_none() && !self.texts.mixed.is_empty() => {
@@ -144,7 +148,10 @@ impl<'a> TypePick<'a> {
             None => ("\u{2014}", true),
         };
         let h = th.control_h(ControlSize::Medium);
-        let w = self.width.min(ui.available_width()).max(control::FIELD_MIN_W);
+        let w = self
+            .width
+            .min(ui.available_width())
+            .max(control::FIELD_MIN_W);
         let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
         // stable id: the popup stays open when rows above the field change
         let mut resp = ui.interact(rect, ui.make_persistent_id(self.salt), Sense::click());
@@ -161,16 +168,29 @@ impl<'a> TypePick<'a> {
             };
             let p = ui.painter();
             p.rect_filled(rect, th.control_radius(), sem.bg_input);
-            p.rect_stroke(rect, th.control_radius(), Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+            p.rect_stroke(
+                rect,
+                th.control_radius(),
+                Stroke::new(1.0, edge),
+                egui::StrokeKind::Inside,
+            );
             let text_w = rect.width() - 2.0 * space::SM - space::LG;
-            let color = if muted { sem.text_secondary } else { sem.text_primary };
+            let color = if muted {
+                sem.text_secondary
+            } else {
+                sem.text_primary
+            };
             let g = crate::widgets::text::elide(ui, closed, th.font(Role::Body), color, text_w);
             elided = g.elided;
             let pos = egui::pos2(rect.left() + space::SM, rect.center().y - g.size().y / 2.0);
             ui.painter().galley(pos, g, color);
             let c = egui::pos2(rect.right() - space::SM - 3.0, rect.center().y);
             ui.painter().add(egui::Shape::line(
-                vec![c + Vec2::new(-3.5, -1.5), c + Vec2::new(0.0, 2.0), c + Vec2::new(3.5, -1.5)],
+                vec![
+                    c + Vec2::new(-3.5, -1.5),
+                    c + Vec2::new(0.0, 2.0),
+                    c + Vec2::new(3.5, -1.5),
+                ],
                 Stroke::new(1.25, sem.text_secondary),
             ));
         }
@@ -181,12 +201,20 @@ impl<'a> TypePick<'a> {
         }
         let sid = resp.id.with("pick.state");
         if resp.clicked() {
-            ui.data_mut(|d| d.insert_temp(sid, State {
-                    fresh: true,
-                    // open on the current row, so Enter keeps it
-                    hi: self.cur.and_then(|id| self.items.iter().position(|i| i.id == id)).unwrap_or(0),
-                    ..State::default()
-                }));
+            ui.data_mut(|d| {
+                d.insert_temp(
+                    sid,
+                    State {
+                        fresh: true,
+                        // open on the current row, so Enter keeps it
+                        hi: self
+                            .cur
+                            .and_then(|id| self.items.iter().position(|i| i.id == id))
+                            .unwrap_or(0),
+                        ..State::default()
+                    },
+                )
+            });
         }
         let mut out = None;
         let min_w = rect.width().max(control::DROPDOWN_W * 1.75);
@@ -327,13 +355,22 @@ impl<'a> TypePick<'a> {
             p.rect_filled(rect, th.radius("sm"), th.hover_fill());
         }
         if hi {
-            p.rect_stroke(rect, th.radius("sm"), Stroke::new(1.0, sem.accent), egui::StrokeKind::Inside);
+            p.rect_stroke(
+                rect,
+                th.radius("sm"),
+                Stroke::new(1.0, sem.accent),
+                egui::StrokeKind::Inside,
+            );
         }
         let mid = rect.center().y;
         if current {
             let c = egui::pos2(rect.left() + space::SM + 4.0, mid);
             p.add(egui::Shape::line(
-                vec![c + Vec2::new(-3.5, 0.0), c + Vec2::new(-1.0, 3.0), c + Vec2::new(3.5, -3.0)],
+                vec![
+                    c + Vec2::new(-3.5, 0.0),
+                    c + Vec2::new(-1.0, 3.0),
+                    c + Vec2::new(3.5, -3.0),
+                ],
                 Stroke::new(1.5, sem.accent),
             ));
         }
@@ -347,16 +384,34 @@ impl<'a> TypePick<'a> {
             );
             // the detail keeps its width; the name gives way
             let dw = g.size().x.min((right - left) * 0.5);
-            let g = crate::widgets::text::elide(ui, &it.detail, th.font(Role::Caption), sem.text_secondary, dw);
+            let g = crate::widgets::text::elide(
+                ui,
+                &it.detail,
+                th.font(Role::Caption),
+                sem.text_secondary,
+                dw,
+            );
             let size = g.size();
-            ui.painter()
-                .galley(egui::pos2(right - size.x, mid - size.y / 2.0), g, sem.text_secondary);
+            ui.painter().galley(
+                egui::pos2(right - size.x, mid - size.y / 2.0),
+                g,
+                sem.text_secondary,
+            );
             right -= size.x + space::MD;
         }
-        let g = crate::widgets::text::elide(ui, &it.name, th.font(Role::Body), sem.text_primary, right - left);
+        let g = crate::widgets::text::elide(
+            ui,
+            &it.name,
+            th.font(Role::Body),
+            sem.text_primary,
+            right - left,
+        );
         let cut = g.elided;
-        ui.painter()
-            .galley(egui::pos2(left, mid - g.size().y / 2.0), g, sem.text_primary);
+        ui.painter().galley(
+            egui::pos2(left, mid - g.size().y / 2.0),
+            g,
+            sem.text_primary,
+        );
         if cut {
             resp.on_hover_text(&it.name)
         } else {
@@ -371,11 +426,16 @@ fn footer_row(ui: &mut Ui, th: &Theme, h: f32, label: &str, hi: bool) -> Respons
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
     let sem = th.sem();
     if hi || resp.hovered() {
-        ui.painter().rect_filled(rect, th.radius("sm"), th.hover_fill());
+        ui.painter()
+            .rect_filled(rect, th.radius("sm"), th.hover_fill());
     }
     if hi {
-        ui.painter()
-            .rect_stroke(rect, th.radius("sm"), Stroke::new(1.0, sem.accent), egui::StrokeKind::Inside);
+        ui.painter().rect_stroke(
+            rect,
+            th.radius("sm"),
+            Stroke::new(1.0, sem.accent),
+            egui::StrokeKind::Inside,
+        );
     }
     ui.painter().text(
         egui::pos2(rect.left() + space::SM + 14.0 + space::XS, rect.center().y),

@@ -119,7 +119,9 @@ pub fn fmt_num(v: f64, max_decimals: usize, nf: NumberFormat) -> String {
     if max_decimals == 0 || !s.contains(nf.decimal) {
         return s;
     }
-    s.trim_end_matches('0').trim_end_matches(nf.decimal).to_string()
+    s.trim_end_matches('0')
+        .trim_end_matches(nf.decimal)
+        .to_string()
 }
 
 /// Value for a numeric cell: the number text and a unit (length in project units).
@@ -364,7 +366,8 @@ fn params(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Fam
     // inputs on a third line were cut off
     let help = cat.t("fe.origin.help");
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(cat.t("fe.origin")).strong()).on_hover_text(&help);
+        ui.label(RichText::new(cat.t("fe.origin")).strong())
+            .on_hover_text(&help);
         for (i, a) in AXES.iter().enumerate() {
             ui.label(axis_text(cat, *a));
             ui.add(egui::TextEdit::singleline(&mut s.f.o[i]).desired_width(70.0))
@@ -455,7 +458,12 @@ fn types(
                 {
                     let r = ddc_io::fsutil::replace_durably_bytes(
                         &p,
-                        catalog::export_csv_file(f, &f.types, crate::units::decimal_comma(crate::ui_lang())).as_bytes(),
+                        catalog::export_csv_file(
+                            f,
+                            &f.types,
+                            crate::units::decimal_comma(crate::ui_lang()),
+                        )
+                        .as_bytes(),
                     );
                     s.msg = r.err().map(|e| (true, e));
                 }
@@ -548,7 +556,10 @@ fn csv_preview(
             widgets::scroll_hint::scroll_fade(ui, th, &out);
         }
         ui.horizontal(|ui| {
-            if Button::primary(&cat.t("fe.csv.apply")).show(ui, th).clicked() {
+            if Button::primary(&cat.t("fe.csv.apply"))
+                .show(ui, th)
+                .clicked()
+            {
                 act = Some(true);
             }
             if btn(ui, th, &cat.t("fe.csv.cancel")).clicked() {
@@ -635,14 +646,21 @@ fn refs_table(
                     0 => Cell::text(name.clone()),
                     1 => Cell::text(axis_text(cat, *axis)),
                     2 => {
-                        let (t, u) = num_parts(Kind::Length, &Value::Num(*at), project.imperial, nf);
+                        let (t, u) =
+                            num_parts(Kind::Length, &Value::Num(*at), project.imperial, nf);
                         Cell::num(t, u)
                     }
-                    _ => Cell::text(cat.t(if *free { "fe.mode.free" } else { "fe.mode.fixed" })),
+                    _ => Cell::text(cat.t(if *free {
+                        "fe.mode.free"
+                    } else {
+                        "fe.mode.fixed"
+                    })),
                 }
             },
         );
-    let cur = rows.iter().position(|r| sel.as_deref() == Some(r.0.as_str()));
+    let cur = rows
+        .iter()
+        .position(|r| sel.as_deref() == Some(r.0.as_str()));
     let pick = out.clicked.or_else(|| {
         out.moved.map(|d| {
             let at = cur.map_or(-1, |c| c as isize) + d;
@@ -662,7 +680,11 @@ fn refs_table(
     };
     ui.horizontal(|ui| {
         // the toggle acts on the selected row: its tooltip names that plane
-        let act = cat.t(if *free { "fe.make_fixed" } else { "fe.make_free" });
+        let act = cat.t(if *free {
+            "fe.make_fixed"
+        } else {
+            "fe.make_free"
+        });
         let tip = format!("{act}: {name}");
         let ctx = ui.ctx().clone();
         let icon = if *free { "pin" } else { "unpin" };
@@ -670,7 +692,11 @@ fn refs_table(
             widgets::icon_button(ui, icons, th, icon, *free, &tip)
         })
         .clicked();
-        hint_text(ui, th, &cat.tf("fe.ref.selected", &[("name", name.as_str())]));
+        hint_text(
+            ui,
+            th,
+            &cat.tf("fe.ref.selected", &[("name", name.as_str())]),
+        );
         if clicked {
             let r = s.doc.set_ref_free(name, !*free, *at);
             s.apply(cat, r);
@@ -939,7 +965,10 @@ pub fn solid_kind_key(head: &str) -> &'static str {
 /// Kinds and label keys of the two bounds of the solid form (revolution: axis position and angle).
 pub fn solid_bounds(kind: usize) -> ((Kind, &'static str), (Kind, &'static str)) {
     if kind == 1 {
-        ((Kind::Length, "fe.solid.axis"), (Kind::Angle, "fe.solid.angle"))
+        (
+            (Kind::Length, "fe.solid.axis"),
+            (Kind::Angle, "fe.solid.angle"),
+        )
     } else {
         ((Kind::Length, "fe.solid.z0"), (Kind::Length, "fe.solid.z1"))
     }
@@ -1110,8 +1139,13 @@ fn solids(
         );
     }
     if !parts.is_empty() {
-        let titles = ["fe.col.name", "fe.col.material", "fe.col.volume", "fe.col.state"]
-            .map(|h| cat.t(h));
+        let titles = [
+            "fe.col.name",
+            "fe.col.material",
+            "fe.col.volume",
+            "fe.col.state",
+        ]
+        .map(|h| cat.t(h));
         let cols = [
             text_col(&titles[0]),
             text_col(&titles[1]).fixed(120.0),
@@ -1122,19 +1156,25 @@ fn solids(
         let mut sort = None;
         Table::new("g11.fe.solids", &cols, parts.len())
             .max_height(200.0)
-            .show(ui, th, &mut sort, |_| RowState::Normal, |r, c| {
-                let p = &parts[r];
-                match c {
-                    0 => Cell::text(p.name.clone()),
-                    1 => Cell::text(p.material.clone()),
-                    2 => {
-                        let (t, u) = volume_cell(p.volume, nf);
-                        Cell::num(t, u)
+            .show(
+                ui,
+                th,
+                &mut sort,
+                |_| RowState::Normal,
+                |r, c| {
+                    let p = &parts[r];
+                    match c {
+                        0 => Cell::text(p.name.clone()),
+                        1 => Cell::text(p.material.clone()),
+                        2 => {
+                            let (t, u) = volume_cell(p.volume, nf);
+                            Cell::num(t, u)
+                        }
+                        _ if p.void => Cell::muted(void.clone()),
+                        _ => Cell::text(String::new()),
                     }
-                    _ if p.void => Cell::muted(void.clone()),
-                    _ => Cell::text(String::new()),
-                }
-            });
+                },
+            );
     }
     if !defs.is_empty() {
         section_gap(ui);
@@ -1144,7 +1184,10 @@ fn solids(
             text_col(&titles[1]).fixed(100.0),
             text_col(&titles[2]),
         ];
-        let kinds: Vec<String> = defs.iter().map(|d| cat.t(solid_kind_key(&d.head))).collect();
+        let kinds: Vec<String> = defs
+            .iter()
+            .map(|d| cat.t(solid_kind_key(&d.head)))
+            .collect();
         let mut sort = None;
         let out = Table::new("g11.fe.soliddefs", &cols, defs.len())
             .max_height(200.0)
@@ -1200,14 +1243,40 @@ fn solids(
             .hint(&name_hint)
             .width(110.0)
             .show(ui, th);
-        let l = (ui.label(RichText::new(la.clone()).color(muted)).id, la.as_str());
-        model_field(ui, th, ("g11.fe.sa", s.f.s_kind), &mut s.f.s_a, ka, project, nf, l);
-        let l = (ui.label(RichText::new(lb.clone()).color(muted)).id, lb.as_str());
-        model_field(ui, th, ("g11.fe.sb", s.f.s_kind), &mut s.f.s_b, kb, project, nf, l);
+        let l = (
+            ui.label(RichText::new(la.clone()).color(muted)).id,
+            la.as_str(),
+        );
+        model_field(
+            ui,
+            th,
+            ("g11.fe.sa", s.f.s_kind),
+            &mut s.f.s_a,
+            ka,
+            project,
+            nf,
+            l,
+        );
+        let l = (
+            ui.label(RichText::new(lb.clone()).color(muted)).id,
+            lb.as_str(),
+        );
+        model_field(
+            ui,
+            th,
+            ("g11.fe.sb", s.f.s_kind),
+            &mut s.f.s_b,
+            kb,
+            project,
+            nf,
+            l,
+        );
     });
     egui::CollapsingHeader::new(cat.t("profile_sketch.title"))
         .id_salt("ri7.psk")
-        .show(ui, |ui| super::profile_sketch::show(ui, th, cat, s, project));
+        .show(ui, |ui| {
+            super::profile_sketch::show(ui, th, cat, s, project)
+        });
     hint(ui, th, cat, "fe.solid.profile_help");
     ui.add(
         egui::TextEdit::multiline(&mut s.f.s_json)
@@ -1596,7 +1665,11 @@ fn flex_tab(
         .collect();
     let invalid = parsed.iter().filter(|r| r.is_err()).count();
     let titles = ["fe.col.name", "fe.col.default", "fe.col.trial"].map(|h| cat.t(h));
-    let cols = [text_col(&titles[0]), num_col(&titles[1]), num_col(&titles[2])];
+    let cols = [
+        text_col(&titles[0]),
+        num_col(&titles[1]),
+        num_col(&titles[2]),
+    ];
     let (keep_t, bad_t) = (cat.t("fe.flex.keep"), cat.t("fe.flex.trial_bad"));
     let mut sort = None;
     let out = Table::new("g11.fe.flex", &cols, free.len())
@@ -1623,7 +1696,9 @@ fn flex_tab(
                     }
                 }
                 _ => match &parsed[r] {
-                    Err(_) => Cell::text(s.flex.trial[r].1.trim().to_string()).with_tip(bad_t.clone()),
+                    Err(_) => {
+                        Cell::text(s.flex.trial[r].1.trim().to_string()).with_tip(bad_t.clone())
+                    }
                     Ok(None) => Cell::muted(keep_t.clone()),
                     Ok(Some(v)) => {
                         let (t, u) = num_parts(free[r].kind, v, imp, nf);
@@ -1715,15 +1790,40 @@ fn flex_tab(
         .find(|p| p.name == s.flex.param)
         .map_or(Kind::Number, |p| p.kind);
     let muted = th.c("text.secondary");
-    let (l_from, l_to, l_steps) = (cat.t("fe.flex.from"), cat.t("fe.flex.to"), cat.t("fe.flex.steps"));
+    let (l_from, l_to, l_steps) = (
+        cat.t("fe.flex.from"),
+        cat.t("fe.flex.to"),
+        cat.t("fe.flex.steps"),
+    );
     ui.horizontal_wrapped(|ui| {
         combo(ui, th, "g11.fe.sweep", &mut s.flex.param, &nums);
         let l = ui.label(RichText::new(l_from.clone()).color(muted)).id;
         let (fp, fk) = (&s.flex.param, kind);
         let from = (l, l_from.as_str());
-        model_field(ui, th, ("g11.fe.from", fp), &mut s.flex.from, fk, project, nf, from);
-        let to = (ui.label(RichText::new(l_to.clone()).color(muted)).id, l_to.as_str());
-        model_field(ui, th, ("g11.fe.to", fp), &mut s.flex.to, fk, project, nf, to);
+        model_field(
+            ui,
+            th,
+            ("g11.fe.from", fp),
+            &mut s.flex.from,
+            fk,
+            project,
+            nf,
+            from,
+        );
+        let to = (
+            ui.label(RichText::new(l_to.clone()).color(muted)).id,
+            l_to.as_str(),
+        );
+        model_field(
+            ui,
+            th,
+            ("g11.fe.to", fp),
+            &mut s.flex.to,
+            fk,
+            project,
+            nf,
+            to,
+        );
         ui.label(RichText::new(l_steps.clone()).color(muted));
         let mut n = s.flex.steps as f64;
         let out = widgets::NumberField::new("g11.fe.steps", &mut n, nf)
@@ -1744,8 +1844,14 @@ fn flex_tab(
             None => r.clicked(),
         };
         if clicked {
-            s.flex.series =
-                flex::sweep(f, &base, &s.flex.param, s.flex.from, s.flex.to, s.flex.steps);
+            s.flex.series = flex::sweep(
+                f,
+                &base,
+                &s.flex.param,
+                s.flex.from,
+                s.flex.to,
+                s.flex.steps,
+            );
         }
     });
     if !s.flex.series.is_empty() {
@@ -1765,28 +1871,38 @@ fn flex_tab(
             }
         }
         let titles = ["fe.col.value", "fe.col.volume", "fe.col.result"].map(|h| cat.t(h));
-        let cols = [num_col(&titles[0]), num_col(&titles[1]), text_col(&titles[2])];
+        let cols = [
+            num_col(&titles[0]),
+            num_col(&titles[1]),
+            text_col(&titles[2]),
+        ];
         let builds = cat.t("fe.flex.builds");
         let series = &s.flex.series;
         let mut sort = None;
         Table::new("g11.fe.series", &cols, series.len())
             .max_height(240.0)
-            .show(ui, th, &mut sort, |_| RowState::Normal, |r, c| {
-                let (v, o) = &series[r];
-                match (c, &o.failure, o.volume()) {
-                    (0, _, _) => {
-                        let (t, u) = num_parts(kind, &Value::Num(*v), imp, nf);
-                        Cell::num(t, u)
+            .show(
+                ui,
+                th,
+                &mut sort,
+                |_| RowState::Normal,
+                |r, c| {
+                    let (v, o) = &series[r];
+                    match (c, &o.failure, o.volume()) {
+                        (0, _, _) => {
+                            let (t, u) = num_parts(kind, &Value::Num(*v), imp, nf);
+                            Cell::num(t, u)
+                        }
+                        (1, None, Some(vol)) => {
+                            let (t, u) = volume_cell(vol, nf);
+                            Cell::num(t, u)
+                        }
+                        (1, _, _) => Cell::muted("\u{2014}"),
+                        (_, Some(e), _) => Cell::text(e.to_string()).with_tip(e.to_string()),
+                        _ => Cell::text(builds.clone()),
                     }
-                    (1, None, Some(vol)) => {
-                        let (t, u) = volume_cell(vol, nf);
-                        Cell::num(t, u)
-                    }
-                    (1, _, _) => Cell::muted("\u{2014}"),
-                    (_, Some(e), _) => Cell::text(e.to_string()).with_tip(e.to_string()),
-                    _ => Cell::text(builds.clone()),
-                }
-            });
+                },
+            );
     }
 }
 
@@ -1842,7 +1958,9 @@ fn text(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
 
 /// Error of the edited definition as `line:col: message`, None when it parses.
 fn text_error(raw: &str) -> Option<String> {
-    ddc_geom::component::ddcf::check(raw).err().map(|e| e.to_string())
+    ddc_geom::component::ddcf::check(raw)
+        .err()
+        .map(|e| e.to_string())
 }
 
 /// Why "Add" is unavailable (a locale key) or None if it is available.
@@ -1982,14 +2100,34 @@ mod tests {
     fn unit_suffix_follows_project_setting() {
         let en = NumberFormat::EN;
         let len = Value::Num(0.0254);
-        assert_eq!(num_parts(Kind::Length, &len, false, en), ("25.4".into(), "mm"));
+        assert_eq!(
+            num_parts(Kind::Length, &len, false, en),
+            ("25.4".into(), "mm")
+        );
         assert_eq!(num_parts(Kind::Length, &len, true, en), ("1".into(), "in"));
-        assert_eq!(num_parts(Kind::Area, &Value::Num(2.5), false, en), ("2.5".into(), "m\u{b2}"));
-        assert_eq!(num_parts(Kind::Volume, &Value::Num(0.5), true, en), ("0.5".into(), "m\u{b3}"));
-        let a = num_parts(Kind::Angle, &Value::Num(std::f64::consts::FRAC_PI_2), false, en);
+        assert_eq!(
+            num_parts(Kind::Area, &Value::Num(2.5), false, en),
+            ("2.5".into(), "m\u{b2}")
+        );
+        assert_eq!(
+            num_parts(Kind::Volume, &Value::Num(0.5), true, en),
+            ("0.5".into(), "m\u{b3}")
+        );
+        let a = num_parts(
+            Kind::Angle,
+            &Value::Num(std::f64::consts::FRAC_PI_2),
+            false,
+            en,
+        );
         assert_eq!(a, ("90".into(), "\u{b0}"));
-        assert_eq!(num_parts(Kind::Int, &Value::Num(3.0), false, en), ("3".into(), ""));
-        assert_eq!(num_parts(Kind::Text, &Value::Text("Oak".into()), true, en), ("Oak".into(), ""));
+        assert_eq!(
+            num_parts(Kind::Int, &Value::Num(3.0), false, en),
+            ("3".into(), "")
+        );
+        assert_eq!(
+            num_parts(Kind::Text, &Value::Text("Oak".into()), true, en),
+            ("Oak".into(), "")
+        );
     }
 
     #[test]
@@ -2037,7 +2175,11 @@ mod tests {
         assert!((to_display(Kind::Length, true, 0.0254) - 1.0).abs() < 1e-12);
         assert!((to_display(Kind::Angle, false, std::f64::consts::PI) - 180.0).abs() < 1e-9);
         assert_eq!(to_display(Kind::Number, true, 2.5), 2.5);
-        for (k, imp) in [(Kind::Length, false), (Kind::Length, true), (Kind::Angle, false)] {
+        for (k, imp) in [
+            (Kind::Length, false),
+            (Kind::Length, true),
+            (Kind::Angle, false),
+        ] {
             let back = from_display(k, imp, to_display(k, imp, 0.37));
             assert!((back - 0.37).abs() < 1e-12, "{k:?} {imp}");
         }
@@ -2051,12 +2193,24 @@ mod tests {
 
     #[test]
     fn volume_cell_localizes_and_trims() {
-        assert_eq!(volume_cell(0.125, NumberFormat::EN), ("0.125".into(), "m\u{b3}"));
-        assert_eq!(volume_cell(0.125, NumberFormat::RU), ("0,125".into(), "m\u{b3}"));
+        assert_eq!(
+            volume_cell(0.125, NumberFormat::EN),
+            ("0.125".into(), "m\u{b3}")
+        );
+        assert_eq!(
+            volume_cell(0.125, NumberFormat::RU),
+            ("0,125".into(), "m\u{b3}")
+        );
         assert_eq!(volume_cell(1234.5, NumberFormat::RU).0, "1\u{a0}234,5");
         assert_eq!(volume_cell(0.0, NumberFormat::EN).0, "0");
-        assert_eq!(num_parts(Kind::Length, &Value::Num(0.6), false, NumberFormat::RU).0, "600");
-        assert_eq!(num_parts(Kind::Length, &Value::Num(0.0125), false, NumberFormat::RU).0, "12,5");
+        assert_eq!(
+            num_parts(Kind::Length, &Value::Num(0.6), false, NumberFormat::RU).0,
+            "600"
+        );
+        assert_eq!(
+            num_parts(Kind::Length, &Value::Num(0.0125), false, NumberFormat::RU).0,
+            "12,5"
+        );
         assert_eq!(with_unit("12", "mm"), "12 mm");
         assert_eq!(with_unit("3", ""), "3");
     }
@@ -2071,11 +2225,17 @@ mod tests {
     #[test]
     fn trial_values_parse_in_project_units() {
         let (en, ru) = (NumberFormat::EN, NumberFormat::RU);
-        assert!(matches!(trial_value(Kind::Length, "  ", en, false), Ok(None)));
+        assert!(matches!(
+            trial_value(Kind::Length, "  ", en, false),
+            Ok(None)
+        ));
         assert!((num_of(trial_value(Kind::Length, "600", en, false)) - 0.6).abs() < 1e-12);
         assert!((num_of(trial_value(Kind::Length, "2", en, true)) - 0.0508).abs() < 1e-12);
         assert!((num_of(trial_value(Kind::Length, "12,5", ru, false)) - 0.0125).abs() < 1e-12);
-        assert!((num_of(trial_value(Kind::Angle, "90", en, false)) - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
+        assert!(
+            (num_of(trial_value(Kind::Angle, "90", en, false)) - std::f64::consts::FRAC_PI_2).abs()
+                < 1e-12
+        );
         assert!((num_of(trial_value(Kind::Number, "2.5", en, false)) - 2.5).abs() < 1e-12);
         assert!((num_of(trial_value(Kind::Length, "600mm", en, false)) - 0.6).abs() < 1e-12);
         assert!(trial_value(Kind::Length, "abc", en, false).is_err());
@@ -2091,7 +2251,10 @@ mod tests {
         assert_eq!(flex_try_why(2), Some("fe.flex.trial_bad"));
         assert_eq!(sweep_why(false, 0.0, 1.0), Some("fe.flex.sweep_none"));
         assert_eq!(sweep_why(true, f64::NAN, 1.0), Some("fe.flex.range_bad"));
-        assert_eq!(sweep_why(true, 0.0, f64::INFINITY), Some("fe.flex.range_bad"));
+        assert_eq!(
+            sweep_why(true, 0.0, f64::INFINITY),
+            Some("fe.flex.range_bad")
+        );
         assert_eq!(sweep_why(true, 0.1, 0.9), None);
     }
 
@@ -2126,15 +2289,24 @@ mod tests {
     #[test]
     fn solid_form_kinds_bounds_and_errors() {
         let ((ka, la), (kb, lb)) = solid_bounds(0);
-        assert_eq!((ka, la, kb, lb), (Kind::Length, "fe.solid.z0", Kind::Length, "fe.solid.z1"));
+        assert_eq!(
+            (ka, la, kb, lb),
+            (Kind::Length, "fe.solid.z0", Kind::Length, "fe.solid.z1")
+        );
         let ((ka, la), (kb, lb)) = solid_bounds(1);
-        assert_eq!((ka, la, kb, lb), (Kind::Length, "fe.solid.axis", Kind::Angle, "fe.solid.angle"));
+        assert_eq!(
+            (ka, la, kb, lb),
+            (Kind::Length, "fe.solid.axis", Kind::Angle, "fe.solid.angle")
+        );
         assert_eq!(solid_bounds(2).1 .1, "fe.solid.z1");
         assert_eq!(solid_kind_key("extrude"), "fe.solid.extrude");
         assert_eq!(solid_kind_key("sweep"), "fe.solid.sweep");
         assert_eq!(solid_remove_why(false), Some("fe.solid.remove_why"));
         assert_eq!(solid_remove_why(true), None);
-        assert_eq!(build_solid_op(2, 0.0, 1.0, "{}").err().as_deref(), Some("bottom | top"));
+        assert_eq!(
+            build_solid_op(2, 0.0, 1.0, "{}").err().as_deref(),
+            Some("bottom | top")
+        );
         assert!(build_solid_op(0, 0.0, 1.0, "not json").is_err());
         assert!(build_solid_op(1, 0.0, 0.0, "").is_err());
     }
@@ -2143,12 +2315,21 @@ mod tests {
     fn row_pick_clicks_and_keys_clamp() {
         let none = widgets::TableOutput::default();
         assert_eq!(picked_row(&none, Some(1), 3), None);
-        let click = widgets::TableOutput { clicked: Some(2), ..Default::default() };
+        let click = widgets::TableOutput {
+            clicked: Some(2),
+            ..Default::default()
+        };
         assert_eq!(picked_row(&click, None, 3), Some(2));
-        let down = widgets::TableOutput { moved: Some(1), ..Default::default() };
+        let down = widgets::TableOutput {
+            moved: Some(1),
+            ..Default::default()
+        };
         assert_eq!(picked_row(&down, Some(2), 3), Some(2));
         assert_eq!(picked_row(&down, None, 3), Some(0));
-        let up = widgets::TableOutput { moved: Some(-1), ..Default::default() };
+        let up = widgets::TableOutput {
+            moved: Some(-1),
+            ..Default::default()
+        };
         assert_eq!(picked_row(&up, Some(0), 3), Some(0));
         assert_eq!(picked_row(&down, Some(0), 0), None);
     }
@@ -2160,13 +2341,33 @@ mod tests {
         let ru = include_str!("../../../ui/data/i18n/ru/family_editor_flex.json");
         let cat = Catalog::new(Lang::En);
         let keys = [
-            "fe.col.material", "fe.col.volume", "fe.col.state", "fe.col.def", "fe.col.condition",
-            "fe.col.default", "fe.col.trial", "fe.col.result", "fe.solid.sweep",
-            "fe.solid.remove_why", "fe.solids.empty", "fe.solids.empty_hint", "fe.vis.visible",
-            "fe.vis.hidden", "fe.vis.always_cb", "fe.vis.condition_hint", "fe.vis.empty",
-            "fe.vis.empty_hint", "fe.vis.pick", "fe.flex.empty", "fe.flex.empty_hint",
-            "fe.flex.keep", "fe.flex.trial_bad", "fe.flex.sweep_none", "fe.flex.range_bad",
-            "fe.flex.steps", "fe.flex.builds",
+            "fe.col.material",
+            "fe.col.volume",
+            "fe.col.state",
+            "fe.col.def",
+            "fe.col.condition",
+            "fe.col.default",
+            "fe.col.trial",
+            "fe.col.result",
+            "fe.solid.sweep",
+            "fe.solid.remove_why",
+            "fe.solids.empty",
+            "fe.solids.empty_hint",
+            "fe.vis.visible",
+            "fe.vis.hidden",
+            "fe.vis.always_cb",
+            "fe.vis.condition_hint",
+            "fe.vis.empty",
+            "fe.vis.empty_hint",
+            "fe.vis.pick",
+            "fe.flex.empty",
+            "fe.flex.empty_hint",
+            "fe.flex.keep",
+            "fe.flex.trial_bad",
+            "fe.flex.sweep_none",
+            "fe.flex.range_bad",
+            "fe.flex.steps",
+            "fe.flex.builds",
         ];
         for k in keys {
             let pat = format!("\"{k}\":");
@@ -2175,7 +2376,10 @@ mod tests {
         }
         for head in SOLID_HEADS {
             let k = solid_kind_key(head);
-            assert!(!cat.t_in(Lang::En, k).is_empty() && !cat.t_in(Lang::Ru, k).is_empty(), "{k}");
+            assert!(
+                !cat.t_in(Lang::En, k).is_empty() && !cat.t_in(Lang::Ru, k).is_empty(),
+                "{k}"
+            );
         }
     }
 
@@ -2198,7 +2402,10 @@ mod tests {
         assert!(e.starts_with("2:11: ") && e.contains("lenth"), "{e}");
         let e = text_error("ddcf 2\nfamily A\nversion one\n").unwrap();
         assert!(e.starts_with("3:9: "), "{e}");
-        assert_eq!(text_error("ddcf 2\nfamily A\nversion 1.0.0\nuid 00c0ffee\n"), None);
+        assert_eq!(
+            text_error("ddcf 2\nfamily A\nversion 1.0.0\nuid 00c0ffee\n"),
+            None
+        );
     }
 
     #[test]
@@ -2222,8 +2429,14 @@ mod tests {
         let row = src[..at].rfind("ui.horizontal_wrapped(").expect("one row");
         let block = &src[row..];
         let block = &block[..block.find("\n    });").expect("row end")];
-        assert!(block.contains("AXES.iter()") && block.contains("fe.apply"), "{block}");
-        assert!(!block.contains("hint(ui"), "the help is a hover, not a line");
+        assert!(
+            block.contains("AXES.iter()") && block.contains("fe.apply"),
+            "{block}"
+        );
+        assert!(
+            !block.contains("hint(ui"),
+            "the help is a hover, not a line"
+        );
         assert!(src.contains("on_hover_text(&help)"));
     }
 }

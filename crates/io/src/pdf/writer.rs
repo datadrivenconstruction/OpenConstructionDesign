@@ -6,8 +6,8 @@
 
 use super::font::FontSubset;
 use super::{Item, PdfImage, Sheet};
-use std::sync::Arc;
 use std::io::Write;
+use std::sync::Arc;
 
 pub(super) const PT_PER_MM: f64 = 72.0 / 25.4;
 
@@ -203,8 +203,13 @@ fn emit_image(o: &mut Vec<u8>, it: &Item, images: &[Arc<PdfImage>]) {
     for v in [rect[2], 0.0, 0.0, rect[3], rect[0], rect[1]] {
         num(o, v);
     }
-    o.extend_from_slice(format!("cm /Im{k} Do Q
-").as_bytes());
+    o.extend_from_slice(
+        format!(
+            "cm /Im{k} Do Q
+"
+        )
+        .as_bytes(),
+    );
 }
 
 /// Image objects: a transparency mask (if any pixels are not fully opaque) and the
@@ -411,9 +416,11 @@ pub fn export_pdf(sheets: &[Sheet]) -> Result<Vec<u8>, super::PdfError> {
     let need = ttf_parser::Face::parse(EMBEDDED_FONT, 0)
         .ok()
         .is_some_and(|face| {
-            used_chars(sheets)
-                .iter()
-                .any(|&c| super::font::glyph_or_alike(&face, c).is_none() && !c.is_whitespace() && !c.is_control())
+            used_chars(sheets).iter().any(|&c| {
+                super::font::glyph_or_alike(&face, c).is_none()
+                    && !c.is_whitespace()
+                    && !c.is_control()
+            })
         });
     let fb = if need {
         cjk_fallback_fonts()

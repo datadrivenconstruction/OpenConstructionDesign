@@ -35,7 +35,12 @@ impl Editor {
                 height: s.height,
                 justify: (s.offset0 + width / 2.0) / width,
             });
-            out.0.push(Prim::TempDim { a: pa, b: pb, value: len, editable: true });
+            out.0.push(Prim::TempDim {
+                a: pa,
+                b: pb,
+                value: len,
+                editable: true,
+            });
         }
         out
     }
@@ -56,15 +61,48 @@ mod tests {
         ed.handle(Event::Click(v2(0.0, 0.0)));
         ed.handle(Event::Move(v2(6.0, 0.0)));
         let p = ed.preview_prims();
-        let band = p.0.iter().find(|x| matches!(x, Prim::Band { .. })).expect("draft band");
-        let Prim::Band { axis, width, height, justify, .. } = band else { unreachable!() };
+        let band =
+            p.0.iter()
+                .find(|x| matches!(x, Prim::Band { .. }))
+                .expect("draft band");
+        let Prim::Band {
+            axis,
+            width,
+            height,
+            justify,
+            ..
+        } = band
+        else {
+            unreachable!()
+        };
         assert!((axis[1].x - axis[0].x - 6.0).abs() < 1e-9);
         assert!(*width > 0.0 && (*height - ed.height).abs() < 1e-9 && justify.abs() < 1e-9);
-        assert!(p.0.iter().any(|x| matches!(x, Prim::TempDim { value, .. } if (value - 6.0).abs() < 1e-9)));
-        let plan = PlanAdapter { center: v2(3.0, 0.0), scale: 50.0, canvas: [0.0, 0.0], level: ed.level, z: ed.elevation };
-        let sec = SectionAdapter::new(1, v2(3.0, -1.0), v2(3.0, 1.0), v2(0.0, 0.0), 50.0, [0.0, 0.0]).unwrap();
+        assert!(p
+            .0
+            .iter()
+            .any(|x| matches!(x, Prim::TempDim { value, .. } if (value - 6.0).abs() < 1e-9)));
+        let plan = PlanAdapter {
+            center: v2(3.0, 0.0),
+            scale: 50.0,
+            canvas: [0.0, 0.0],
+            level: ed.level,
+            z: ed.elevation,
+        };
+        let sec = SectionAdapter::new(
+            1,
+            v2(3.0, -1.0),
+            v2(3.0, 1.0),
+            v2(0.0, 0.0),
+            50.0,
+            [0.0, 0.0],
+        )
+        .unwrap();
         for ad in [&plan as &dyn ViewAdapter, &sec] {
-            assert!(!crate::interact::preview::draws(&p.0, ad).is_empty(), "{:?}", ad.kind());
+            assert!(
+                !crate::interact::preview::draws(&p.0, ad).is_empty(),
+                "{:?}",
+                ad.kind()
+            );
         }
     }
 }

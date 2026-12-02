@@ -6,16 +6,16 @@
 
 use std::sync::Arc;
 
+use super::mep_color::{active_theme, system_dropdown, system_items, Mark, SWATCH_PX};
 use super::ui::num;
 use super::{component, Active, Kind, Opts};
 use crate::editor::{Editor, OpFn};
+use crate::units::{fmt_num_lang, Units};
 use ddc_geom::{v2, V2};
 use ddc_model::{
     routed_points, CompCategory, DeviceSpec, MepDomain, MepHit, MepSection, MepShape, MepSnapSet,
     Model, PipeMaterial, RouteEnd, RouteSpec, RunSpec, SystemKind,
 };
-use super::mep_color::{active_theme, system_dropdown, system_items, Mark, SWATCH_PX};
-use crate::units::{fmt_num_lang, Units};
 use ddc_ui::i18n::{Catalog, Lang};
 use ddc_ui::theme::control;
 use ddc_ui::widgets;
@@ -286,7 +286,11 @@ pub fn draw(ed: &mut Editor, a: &mut Active, pts: &[V2]) -> bool {
 }
 
 /// System a drawn run goes into: the network at an end, else the picked or default one.
-pub(crate) fn draw_system(ed: &Editor, a: &Active, ends: [Option<&MepHit>; 2]) -> (String, SystemKind) {
+pub(crate) fn draw_system(
+    ed: &Editor,
+    a: &Active,
+    ends: [Option<&MepHit>; 2],
+) -> (String, SystemKind) {
     let on_net = ends.into_iter().flatten().find_map(MepHit::system);
     let found = on_net.and_then(|id| {
         let all = ed.model.mep_systems().unwrap_or_default();
@@ -309,7 +313,9 @@ pub(crate) fn spec_3d(
 ) -> Result<(String, SystemKind, RunSpec), ddc_model::Error> {
     let (name, kind) = draw_system(ed, a, [first, last]);
     let from_run = match first {
-        Some(MepHit::RunEnd { run, .. } | MepHit::RunMid { run, .. }) => ed.model.mep_run(*run).ok(),
+        Some(MepHit::RunEnd { run, .. } | MepHit::RunMid { run, .. }) => {
+            ed.model.mep_run(*run).ok()
+        }
         _ => None,
     };
     let mut spec = match from_run {
@@ -407,9 +413,7 @@ fn template(ed: &Editor, a: &Active) -> Option<RunSpec> {
         .find(|s| s.id == id)?
         .kind;
     let mut spec = match kind.domains()[0] {
-        MepDomain::Pipe => {
-            RunSpec::pipe(0, a.level, material(&a.opts), a.opts.dn, vec![]).ok()?
-        }
+        MepDomain::Pipe => RunSpec::pipe(0, a.level, material(&a.opts), a.opts.dn, vec![]).ok()?,
         MepDomain::Duct => RunSpec::new(
             0,
             a.level,
@@ -476,13 +480,34 @@ pub fn options(
 ) {
     if kind == Kind::Conduit {
         ui.label(cat.t("mep_units.diameter"));
-        size_dropdown(ui, cat, ed.tool.units, "tool_conduit", &mut o.dn, &CONDUIT_DN);
+        size_dropdown(
+            ui,
+            cat,
+            ed.tool.units,
+            "tool_conduit",
+            &mut o.dn,
+            &CONDUIT_DN,
+        );
     }
     if !matches!(kind, Kind::Connect | Kind::Disconnect) {
-        num(ui, &cat.t("opt.z"), &mut o.z, m, (-5.0, 30.0), ed.tool.units);
+        num(
+            ui,
+            &cat.t("opt.z"),
+            &mut o.z,
+            m,
+            (-5.0, 30.0),
+            ed.tool.units,
+        );
     }
     if kind == Kind::Route {
-        num(ui, &cat.t("opt.slope_pct"), &mut o.slope, " %", (0.0, 10.0), ed.tool.units);
+        num(
+            ui,
+            &cat.t("opt.slope_pct"),
+            &mut o.slope,
+            " %",
+            (0.0, 10.0),
+            ed.tool.units,
+        );
     }
     if matches!(kind, Kind::Conduit | Kind::Disconnect) {
         return;
@@ -510,7 +535,9 @@ pub fn run_system(
     paper: Color32,
 ) {
     let systems = fitting_systems(ed, kind);
-    if t.system.is_some_and(|id| !systems.iter().any(|s| s.id == id)) {
+    if t.system
+        .is_some_and(|id| !systems.iter().any(|s| s.id == id))
+    {
         t.system = None;
     }
     let rows = system_items(&systems, &cat.t("mep_units.system.new"), Mark::Plus);
@@ -522,7 +549,11 @@ pub fn run_system(
 /// The system label; in a wrapping row it starts a new line together with its fixed-width
 /// dropdown when the line has no room for both.
 fn system_label(ui: &mut egui::Ui, text: String) {
-    field_label(ui, text, control::DROPDOWN_W + SWATCH_PX + ddc_ui::theme::space::XS);
+    field_label(
+        ui,
+        text,
+        control::DROPDOWN_W + SWATCH_PX + ddc_ui::theme::space::XS,
+    );
 }
 
 /// A label with a field `need` wide after it: in a wrapping row both start a new line when
@@ -545,7 +576,13 @@ fn field_label(ui: &mut egui::Ui, text: String, need: f32) {
 }
 
 /// Kit dropdown at the height of the options-bar row it sits in.
-fn bar_dropdown(ui: &mut egui::Ui, id: &str, sel: &mut usize, items: &[&str], w: Option<f32>) -> bool {
+fn bar_dropdown(
+    ui: &mut egui::Ui,
+    id: &str,
+    sel: &mut usize,
+    items: &[&str],
+    w: Option<f32>,
+) -> bool {
     let th = active_theme(ui);
     let row_h = ui.spacing().interact_size.y;
     widgets::field::dropdown_h(ui, &th, id, sel, items, w, Some(row_h)).changed()
@@ -558,8 +595,16 @@ const CONDUIT_DN: [u32; 7] = [16, 20, 25, 32, 40, 50, 63];
 pub(crate) fn size_label(dn: u32, units: Units, cat: &Catalog) -> String {
     let num = |v: f64, d: usize| fmt_num_lang(v, d, cat.lang);
     match units {
-        Units::Metric => format!("{}\u{a0}{}", num(f64::from(dn), 0), cat.t("mep_units.unit.mm")),
-        Units::Imperial => format!("{}\u{a0}{}", num(f64::from(dn) / 25.4, 2), cat.t("mep_units.unit.in")),
+        Units::Metric => format!(
+            "{}\u{a0}{}",
+            num(f64::from(dn), 0),
+            cat.t("mep_units.unit.mm")
+        ),
+        Units::Imperial => format!(
+            "{}\u{a0}{}",
+            num(f64::from(dn) / 25.4, 2),
+            cat.t("mep_units.unit.in")
+        ),
     }
 }
 
@@ -601,7 +646,10 @@ pub fn pipe_options(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts, units: Units
         .map(|m| cat.t(&format!("mep.mat.{}", m.name())))
         .collect();
     let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-    let mut sel = PipeMaterial::ALL.iter().position(|m| *m == cur).unwrap_or(0);
+    let mut sel = PipeMaterial::ALL
+        .iter()
+        .position(|m| *m == cur)
+        .unwrap_or(0);
     let changed = bar_dropdown(ui, "tool_pipe_mat", &mut sel, &refs, None);
     if changed {
         o.pipe_mat = sel as u8;
@@ -622,11 +670,23 @@ mod tests {
     fn size_items_follow_the_unit_setting_and_language() {
         let en = Catalog::new(Lang::En);
         let ru = Catalog::new(Lang::Ru);
-        assert_eq!(size_items(&[16, 20], Units::Metric, &en), vec![format!("16{NBSP}mm"), format!("20{NBSP}mm")]);
-        assert_eq!(size_label(20, Units::Metric, &ru), format!("20{NBSP}{}", ru.t("mep_units.unit.mm")));
+        assert_eq!(
+            size_items(&[16, 20], Units::Metric, &en),
+            vec![format!("16{NBSP}mm"), format!("20{NBSP}mm")]
+        );
+        assert_eq!(
+            size_label(20, Units::Metric, &ru),
+            format!("20{NBSP}{}", ru.t("mep_units.unit.mm"))
+        );
         assert_ne!(ru.t("mep_units.unit.mm"), en.t("mep_units.unit.mm"));
-        assert_eq!(size_label(25, Units::Imperial, &en), format!("0.98{NBSP}in"));
-        assert_eq!(size_label(25, Units::Imperial, &ru), format!("0,98{NBSP}{}", ru.t("mep_units.unit.in")));
+        assert_eq!(
+            size_label(25, Units::Imperial, &en),
+            format!("0.98{NBSP}in")
+        );
+        assert_eq!(
+            size_label(25, Units::Imperial, &ru),
+            format!("0,98{NBSP}{}", ru.t("mep_units.unit.in"))
+        );
     }
 
     #[test]

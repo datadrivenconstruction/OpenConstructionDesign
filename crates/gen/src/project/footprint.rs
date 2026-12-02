@@ -114,14 +114,22 @@ field!(WING_WIDTH = "massing.wing_width");
 
 /// Whether a footprint asks for the plate pipeline at all.
 pub fn asks_plate(fp: &J) -> bool {
-    ["polygon", "shape", "plot", "wings"].iter().any(|k| !fp[*k].is_null())
+    ["polygon", "shape", "plot", "wings"]
+        .iter()
+        .any(|k| !fp[*k].is_null())
 }
 
 /// `[{from: [x, y], to: [x, y], width?}, ...]`: the arms of a branched plan, joined into one
 /// outline and the courts they close.
 fn wings(rd: &mut Rd<'_>, v: &J) -> Option<(BulgeRing, Vec<BulgeRing>)> {
-    let Some(list) = v.as_array().filter(|a| !a.is_empty() && a.len() <= MAX_WINGS) else {
-        rd.bad("footprint.wings", format!("must be a list of 1..{MAX_WINGS} {{from: [x, y], to: [x, y], width?}}"));
+    let Some(list) = v
+        .as_array()
+        .filter(|a| !a.is_empty() && a.len() <= MAX_WINGS)
+    else {
+        rd.bad(
+            "footprint.wings",
+            format!("must be a list of 1..{MAX_WINGS} {{from: [x, y], to: [x, y], width?}}"),
+        );
         return None;
     };
     let pt = |x: &J| {
@@ -154,7 +162,8 @@ fn wings(rd: &mut Rd<'_>, v: &J) -> Option<(BulgeRing, Vec<BulgeRing>)> {
     }
     match super::anygeo::shape::union_arms(&arms) {
         Ok((outer, holes)) => {
-            let ring = |r: Vec<P>| BulgeRing::from_polygon(r.into_iter().map(|p| v2(p.0, p.1)).collect());
+            let ring =
+                |r: Vec<P>| BulgeRing::from_polygon(r.into_iter().map(|p| v2(p.0, p.1)).collect());
             Some((ring(outer), holes.into_iter().map(ring).collect()))
         }
         Err(e) => {
@@ -206,14 +215,20 @@ impl Rd<'_> {
                 Some(x) if x.iter().all(|c| c.is_finite() && c.abs() < 1e5) => {
                     let b = x.get(2).copied().unwrap_or(0.0);
                     if b.abs() > 1.0 + 1e-9 {
-                        self.bad(&format!("{path}[{i}]"), "bulge must be in -1..1 (a half circle at most)");
+                        self.bad(
+                            &format!("{path}[{i}]"),
+                            "bulge must be in -1..1 (a half circle at most)",
+                        );
                         return None;
                     }
                     pts.push(v2(x[0], x[1]));
                     bulges.push(b);
                 }
                 _ => {
-                    self.bad(&format!("{path}[{i}]"), "must be [x, y] or [x, y, bulge], metres");
+                    self.bad(
+                        &format!("{path}[{i}]"),
+                        "must be [x, y] or [x, y, bulge], metres",
+                    );
                     return None;
                 }
             }
@@ -232,12 +247,15 @@ pub fn read(v: &J, floors: u32, issues: &mut Vec<(String, String)>) -> Option<Pl
     let mut rd = Rd { issues };
     let n0 = rd.issues.len();
     let tol = rd.num(TOLERANCE.path, &fp["tolerance"], &TOLERANCE, 0.05);
-    let given = ["polygon", "shape", "plot", "wings"].iter().filter(|k| !fp[**k].is_null()).count();
+    let given = ["polygon", "shape", "plot", "wings"]
+        .iter()
+        .filter(|k| !fp[**k].is_null())
+        .count();
     if given > 1 {
         rd.bad("footprint", "give one of polygon, shape, plot or wings");
         return None;
     }
-    let (outer, mut holes, source) =if !fp["polygon"].is_null() {
+    let (outer, mut holes, source) = if !fp["polygon"].is_null() {
         let r = rd.ring("footprint.polygon", &fp["polygon"])?;
         (r, vec![], "polygon".to_string())
     } else if !fp["wings"].is_null() {
@@ -276,7 +294,14 @@ pub fn read(v: &J, floors: u32, issues: &mut Vec<(String, String)>) -> Option<Pl
     let mut region = match tessellate(&outer, &holes, tol) {
         Ok(r) => r,
         Err(e) => {
-            rd.bad(if source == "plot" { "footprint.plot" } else { "footprint.polygon" }, e);
+            rd.bad(
+                if source == "plot" {
+                    "footprint.plot"
+                } else {
+                    "footprint.polygon"
+                },
+                e,
+            );
             return None;
         }
     };
@@ -286,7 +311,10 @@ pub fn read(v: &J, floors: u32, issues: &mut Vec<(String, String)>) -> Option<Pl
             match largest(offset::inset(&region, s)) {
                 Some(r) => region = r,
                 None => {
-                    rd.bad("footprint.plot_setback", format!("{s} m leaves nothing of the plot"));
+                    rd.bad(
+                        "footprint.plot_setback",
+                        format!("{s} m leaves nothing of the plot"),
+                    );
                     return None;
                 }
             }
@@ -301,7 +329,13 @@ pub fn read(v: &J, floors: u32, issues: &mut Vec<(String, String)>) -> Option<Pl
     let (lo, hi) = bbox(&region.outer);
     let span = (hi.0 - lo.0).max(hi.1 - lo.1);
     if !SPAN.contains(span) {
-        rd.bad("footprint", format!("the footprint spans {span:.1} m; it must span {} m", SPAN.range()));
+        rd.bad(
+            "footprint",
+            format!(
+                "the footprint spans {span:.1} m; it must span {} m",
+                SPAN.range()
+            ),
+        );
     }
     let dv = &v["design"];
     let twist = rd.num(TWIST.path, &dv["twist"], &TWIST, 0.0);
@@ -324,7 +358,10 @@ pub fn read(v: &J, floors: u32, issues: &mut Vec<(String, String)>) -> Option<Pl
 fn read_levels(rd: &mut Rd<'_>, v: &J, floors: u32) -> Vec<Level> {
     let Some(a) = v.as_array() else {
         if !v.is_null() {
-            rd.bad("design.levels", "must be a list of {from, setback?, offset?, rotation?}");
+            rd.bad(
+                "design.levels",
+                "must be a list of {from, setback?, offset?, rotation?}",
+            );
         }
         return vec![];
     };
@@ -342,7 +379,13 @@ fn read_levels(rd: &mut Rd<'_>, v: &J, floors: u32) -> Vec<Level> {
         let from = match e["from"].as_u64() {
             Some(f) if f >= 1 && f < u64::from(floors) => f as u32,
             _ => {
-                rd.bad(&format!("{p}.from"), format!("required, a storey in 1..{} (0 is the ground)", floors.max(2) - 1));
+                rd.bad(
+                    &format!("{p}.from"),
+                    format!(
+                        "required, a storey in 1..{} (0 is the ground)",
+                        floors.max(2) - 1
+                    ),
+                );
                 continue;
             }
         };
@@ -350,11 +393,19 @@ fn read_levels(rd: &mut Rd<'_>, v: &J, floors: u32) -> Vec<Level> {
         let offset = match &e["offset"] {
             J::Null => (0.0, 0.0),
             x => {
-                let xy = x.as_array().filter(|a| a.len() == 2).and_then(|a| Some((a[0].as_f64()?, a[1].as_f64()?)));
+                let xy = x
+                    .as_array()
+                    .filter(|a| a.len() == 2)
+                    .and_then(|a| Some((a[0].as_f64()?, a[1].as_f64()?)));
                 match xy {
-                    Some((dx, dy)) if LEVEL_OFFSET.contains(dx) && LEVEL_OFFSET.contains(dy) => (dx, dy),
+                    Some((dx, dy)) if LEVEL_OFFSET.contains(dx) && LEVEL_OFFSET.contains(dy) => {
+                        (dx, dy)
+                    }
                     _ => {
-                        rd.bad(&format!("{p}.offset"), format!("must be [dx, dy], each in {} m", LEVEL_OFFSET.range()));
+                        rd.bad(
+                            &format!("{p}.offset"),
+                            format!("must be [dx, dy], each in {} m", LEVEL_OFFSET.range()),
+                        );
                         (0.0, 0.0)
                     }
                 }
@@ -378,7 +429,10 @@ fn read_levels(rd: &mut Rd<'_>, v: &J, floors: u32) -> Vec<Level> {
 fn keys(rd: &mut Rd<'_>, path: &str, o: &Map<String, J>, known: &[&str]) {
     for k in o.keys() {
         if !known.contains(&k.as_str()) {
-            rd.bad(&format!("{path}.{k}"), format!("unknown field; known: {}", known.join(", ")));
+            rd.bad(
+                &format!("{path}.{k}"),
+                format!("unknown field; known: {}", known.join(", ")),
+            );
         }
     }
 }
@@ -392,7 +446,16 @@ fn template(rd: &mut Rd<'_>, name: &str, fp: &J) -> Option<(BulgeRing, Vec<Bulge
         _ => 40.0,
     };
     let w = rd.num("footprint.width", &fp["width"], &SPAN, wdef(name));
-    let d = rd.num("footprint.depth", &fp["depth"], &SPAN, if name == "crescent" { 24.0 } else { w.min(30.0) });
+    let d = rd.num(
+        "footprint.depth",
+        &fp["depth"],
+        &SPAN,
+        if name == "crescent" {
+            24.0
+        } else {
+            w.min(30.0)
+        },
+    );
     let poly = |p: Vec<P>| BulgeRing::from_polygon(p.into_iter().map(|q| v2(q.0, q.1)).collect());
     let thick_def: f64 = 14.0;
     let ring = match name {
@@ -401,10 +464,18 @@ fn template(rd: &mut Rd<'_>, name: &str, fp: &J) -> Option<(BulgeRing, Vec<Bulge
         "trapezoid" => {
             let top = rd.num("footprint.top", &fp["top"], &SPAN, (w / 2.0).max(6.0));
             if top >= w {
-                rd.bad("footprint.top", "the top side must be shorter than the width");
+                rd.bad(
+                    "footprint.top",
+                    "the top side must be shorter than the width",
+                );
                 return None;
             }
-            poly(vec![(0.0, 0.0), (w, 0.0), ((w + top) / 2.0, d), ((w - top) / 2.0, d)])
+            poly(vec![
+                (0.0, 0.0),
+                (w, 0.0),
+                ((w + top) / 2.0, d),
+                ((w - top) / 2.0, d),
+            ])
         }
         "circle" => BulgeRing {
             pts: vec![v2(0.0, w / 2.0), v2(w, w / 2.0)],
@@ -426,7 +497,8 @@ fn template(rd: &mut Rd<'_>, name: &str, fp: &J) -> Option<(BulgeRing, Vec<Bulge
             poly(
                 (0..n)
                     .map(|i| {
-                        let a = std::f64::consts::TAU * i as f64 / n as f64 - std::f64::consts::FRAC_PI_2;
+                        let a = std::f64::consts::TAU * i as f64 / n as f64
+                            - std::f64::consts::FRAC_PI_2;
                         (w / 2.0 * (1.0 + a.cos()), w / 2.0 * (1.0 + a.sin()))
                     })
                     .collect(),
@@ -434,7 +506,12 @@ fn template(rd: &mut Rd<'_>, name: &str, fp: &J) -> Option<(BulgeRing, Vec<Bulge
         }
         "crescent" => {
             // tips on y = 0, the outer arc sags `depth`, the inner one `depth - thickness`
-            let t = rd.num("footprint.thickness", &fp["thickness"], &SPAN, thick_def.min(d * 0.6));
+            let t = rd.num(
+                "footprint.thickness",
+                &fp["thickness"],
+                &SPAN,
+                thick_def.min(d * 0.6),
+            );
             if t >= d {
                 rd.bad("footprint.thickness", "must be less than the depth");
                 return None;
@@ -445,14 +522,24 @@ fn template(rd: &mut Rd<'_>, name: &str, fp: &J) -> Option<(BulgeRing, Vec<Bulge
             }
         }
         "l" | "u" | "courtyard" => {
-            let t = rd.num("footprint.arm", &fp["arm"], &SPAN, thick_def.min(w / 3.0).min(d / 2.0));
+            let t = rd.num(
+                "footprint.arm",
+                &fp["arm"],
+                &SPAN,
+                thick_def.min(w / 3.0).min(d / 2.0),
+            );
             if 2.0 * t >= w.min(d) {
-                rd.bad("footprint.arm", format!("an arm of {t} m leaves no inside in {w} x {d} m"));
+                rd.bad(
+                    "footprint.arm",
+                    format!("an arm of {t} m leaves no inside in {w} x {d} m"),
+                );
                 return None;
             }
             match name {
                 "l" => {
-                    let a = rd.num(ARM_ANGLE.path, &fp["angle"], &ARM_ANGLE, 90.0).to_radians();
+                    let a = rd
+                        .num(ARM_ANGLE.path, &fp["angle"], &ARM_ANGLE, 90.0)
+                        .to_radians();
                     let (u2, m2) = ((a.cos(), a.sin()), (a.sin(), -a.cos()));
                     let ci = (t * (1.0 + a.cos()) / a.sin(), t);
                     if ci.0 >= w - 1.0 {
@@ -492,11 +579,16 @@ fn template(rd: &mut Rd<'_>, name: &str, fp: &J) -> Option<(BulgeRing, Vec<Bulge
 
 /// Chords within `tol`, rings cleaned and oriented, holes convex and inside.
 pub fn tessellate(outer: &BulgeRing, holes: &[BulgeRing], tol: f64) -> Result<Region, String> {
-    let to = |r: &BulgeRing| -> Vec<P> { r.tessellate(tol).into_iter().map(|p| (p.x, p.y)).collect() };
-    let o = clean(&to(outer), true).ok_or("the outline is degenerate: three points not on a line at least")?;
+    let to =
+        |r: &BulgeRing| -> Vec<P> { r.tessellate(tol).into_iter().map(|p| (p.x, p.y)).collect() };
+    let o = clean(&to(outer), true)
+        .ok_or("the outline is degenerate: three points not on a line at least")?;
     simple(&o).map_err(|e| format!("the outline {e}"))?;
     if o.len() > MAX_VERTICES {
-        return Err(format!("{} vertices after the arcs; at most {MAX_VERTICES}: a larger tolerance", o.len()));
+        return Err(format!(
+            "{} vertices after the arcs; at most {MAX_VERTICES}: a larger tolerance",
+            o.len()
+        ));
     }
     let mut hs = vec![];
     for (i, h) in holes.iter().enumerate() {
@@ -512,12 +604,17 @@ pub fn tessellate(outer: &BulgeRing, holes: &[BulgeRing], tol: f64) -> Result<Re
     }
     for i in 0..hs.len() {
         for j in i + 1..hs.len() {
-            if hs[i].iter().any(|p| crate::check::inside(&hs[j], *p)) || hs[j].iter().any(|p| crate::check::inside(&hs[i], *p)) {
+            if hs[i].iter().any(|p| crate::check::inside(&hs[j], *p))
+                || hs[j].iter().any(|p| crate::check::inside(&hs[i], *p))
+            {
                 return Err(format!("courtyards {i} and {j} overlap"));
             }
         }
     }
-    Ok(Region { outer: o, holes: hs })
+    Ok(Region {
+        outer: o,
+        holes: hs,
+    })
 }
 
 fn simple(r: &[P]) -> Result<(), &'static str> {
@@ -533,7 +630,9 @@ pub(crate) fn signed_area(r: &[P]) -> f64 {
 pub fn clean(r: &[P], ccw: bool) -> Option<Vec<P>> {
     let mut v: Vec<P> = vec![];
     for &p in r {
-        if v.last().is_none_or(|q: &P| (p.0 - q.0).hypot(p.1 - q.1) > 1e-4) {
+        if v.last()
+            .is_none_or(|q: &P| (p.0 - q.0).hypot(p.1 - q.1) > 1e-4)
+        {
             v.push(p);
         }
     }
@@ -579,9 +678,15 @@ pub fn centroid(r: &[P]) -> P {
 }
 
 pub fn bbox(r: &[P]) -> (P, P) {
-    r.iter().fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(lo, hi), p| {
-        ((lo.0.min(p.0), lo.1.min(p.1)), (hi.0.max(p.0), hi.1.max(p.1)))
-    })
+    r.iter().fold(
+        ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)),
+        |(lo, hi), p| {
+            (
+                (lo.0.min(p.0), lo.1.min(p.1)),
+                (hi.0.max(p.0), hi.1.max(p.1)),
+            )
+        },
+    )
 }
 
 pub fn rot(p: P, deg: f64, c: P) -> P {
@@ -593,7 +698,11 @@ pub fn rot(p: P, deg: f64, c: P) -> P {
 pub fn turn(r: &Region, deg: f64, c: P) -> Region {
     Region {
         outer: r.outer.iter().map(|p| rot(*p, deg, c)).collect(),
-        holes: r.holes.iter().map(|h| h.iter().map(|p| rot(*p, deg, c)).collect()).collect(),
+        holes: r
+            .holes
+            .iter()
+            .map(|h| h.iter().map(|p| rot(*p, deg, c)).collect())
+            .collect(),
     }
 }
 
@@ -611,7 +720,8 @@ pub fn region_area(r: &Region) -> f64 {
 
 /// The piece with the largest area.
 pub fn largest(v: Vec<Region>) -> Option<Region> {
-    v.into_iter().max_by(|a, b| region_area(a).total_cmp(&region_area(b)))
+    v.into_iter()
+        .max_by(|a, b| region_area(a).total_cmp(&region_area(b)))
 }
 
 impl Plate {
@@ -626,15 +736,33 @@ impl Plate {
         let step = steps as f64 * super::rules::rule("massing.step_setback");
         let terrace = super::rules::rule("massing.step_mode").round() as usize == 1;
         if steps > 0 && terrace {
-            let dir = rot((1.0, 0.0), super::rules::rule("massing.step_dir") + self.rotation, (0.0, 0.0));
-            let far = r.outer.iter().map(|p| p.0 * dir.0 + p.1 * dir.1).fold(f64::MIN, f64::max);
-            r = super::anygeo::shape::clip_half(&r, dir, far - step)
-                .ok_or_else(|| format!("floor {}: terrace steps of {step:.2} m leave nothing", k + 1))?;
+            let dir = rot(
+                (1.0, 0.0),
+                super::rules::rule("massing.step_dir") + self.rotation,
+                (0.0, 0.0),
+            );
+            let far = r
+                .outer
+                .iter()
+                .map(|p| p.0 * dir.0 + p.1 * dir.1)
+                .fold(f64::MIN, f64::max);
+            r = super::anygeo::shape::clip_half(&r, dir, far - step).ok_or_else(|| {
+                format!(
+                    "floor {}: terrace steps of {step:.2} m leave nothing",
+                    k + 1
+                )
+            })?;
         }
-        let setback = lv.map_or(0.0, |l| l.setback) + self.taper * k as f64 + if terrace { 0.0 } else { step };
+        let setback = lv.map_or(0.0, |l| l.setback)
+            + self.taper * k as f64
+            + if terrace { 0.0 } else { step };
         if setback > 1e-9 {
-            r = largest(offset::inset(&r, setback))
-                .ok_or_else(|| format!("floor {}: a set-back of {setback:.2} m leaves nothing", k + 1))?;
+            r = largest(offset::inset(&r, setback)).ok_or_else(|| {
+                format!(
+                    "floor {}: a set-back of {setback:.2} m leaves nothing",
+                    k + 1
+                )
+            })?;
         } else if setback < -1e-9 {
             r = offset::outset(&r, -setback);
         }
@@ -645,7 +773,8 @@ impl Plate {
         if let Some(l) = lv.filter(|l| l.offset != (0.0, 0.0)) {
             r = shift(&r, l.offset);
         }
-        let outer = clean(&r.outer, true).ok_or_else(|| format!("floor {}: the plate degenerates", k + 1))?;
+        let outer = clean(&r.outer, true)
+            .ok_or_else(|| format!("floor {}: the plate degenerates", k + 1))?;
         let holes = r.holes.iter().filter_map(|h| clean(h, false)).collect();
         Ok(Region { outer, holes })
     }
@@ -655,7 +784,10 @@ impl Plate {
         self.twist == 0.0
             && self.taper == 0.0
             && super::rules::rule("massing.step_every") == 0.0
-            && self.levels.iter().all(|l| l.setback == 0.0 && l.offset == (0.0, 0.0) && l.rotation == 0.0)
+            && self
+                .levels
+                .iter()
+                .all(|l| l.setback == 0.0 && l.offset == (0.0, 0.0) && l.rotation == 0.0)
     }
 }
 
@@ -725,7 +857,10 @@ mod tests {
             assert!(sag <= 0.05 + 1e-9 && sag > 0.0, "sag {sag}");
         }
         let a = signed_area(&p.base.outer);
-        assert!((a - std::f64::consts::PI * r * r).abs() / a < 0.005, "area {a}");
+        assert!(
+            (a - std::f64::consts::PI * r * r).abs() / a < 0.005,
+            "area {a}"
+        );
     }
 
     #[test]
@@ -738,7 +873,10 @@ mod tests {
         let p = read(&v, 4, &mut is).unwrap();
         assert!(is.is_empty(), "{is:?}");
         let (lo, _) = bbox(&p.base.outer);
-        assert!((lo.0 - 3.0).abs() < 1e-6 && (lo.1 - 3.0).abs() < 1e-6, "{lo:?}");
+        assert!(
+            (lo.0 - 3.0).abs() < 1e-6 && (lo.1 - 3.0).abs() < 1e-6,
+            "{lo:?}"
+        );
         let a0 = region_area(&p.at(0).unwrap());
         let a1 = region_area(&p.at(1).unwrap());
         let a2 = region_area(&p.at(2).unwrap());
@@ -763,7 +901,16 @@ mod tests {
     fn roof_forms_pick_edges() {
         let r = vec![(0.0, 0.0), (30.0, 0.0), (30.0, 10.0), (0.0, 10.0)];
         assert_eq!(edge_slopes(&r, RoofForm::Hip, 30.0), vec![Some(30.0); 4]);
-        assert_eq!(edge_slopes(&r, RoofForm::Gable, 30.0), vec![Some(30.0), None, Some(30.0), None]);
-        assert_eq!(edge_slopes(&r, RoofForm::Shed, 30.0).iter().filter(|s| s.is_some()).count(), 1);
+        assert_eq!(
+            edge_slopes(&r, RoofForm::Gable, 30.0),
+            vec![Some(30.0), None, Some(30.0), None]
+        );
+        assert_eq!(
+            edge_slopes(&r, RoofForm::Shed, 30.0)
+                .iter()
+                .filter(|s| s.is_some())
+                .count(),
+            1
+        );
     }
 }

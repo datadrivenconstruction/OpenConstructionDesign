@@ -7,12 +7,12 @@
 use super::looks_ui;
 use super::mode_layout::{Layout, WorkMode};
 use super::EditorApp;
+use crate::ui_kit::KitScroll;
 use ddc_ui::looks::{self, RibbonLook};
 use ddc_ui::theme::{space, Role, UiFont};
 use ddc_ui::widgets;
 use ddc_ui::Theme;
 use egui::{self, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
-use crate::ui_kit::KitScroll;
 
 /// What the person mostly does; the first one chosen is the primary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -174,7 +174,10 @@ impl EditorApp {
         };
         let base = Layout::capture(&self.prefs);
         for x in f {
-            self.prefs.mode_layouts.modes.insert(x.mode(), x.layout(&base));
+            self.prefs
+                .mode_layouts
+                .modes
+                .insert(x.mode(), x.layout(&base));
         }
         let known = self.sh.reg.tabs();
         self.sh.ribbon.set_tab(primary.start_tab(), &known);
@@ -329,16 +332,29 @@ impl EditorApp {
                 let wd = if s == step { 22.0 } else { 8.0 };
                 let (r, resp) = ui.allocate_exact_size(Vec2::new(wd, 8.0), Sense::click());
                 let name = c.t(&format!("onb.step.{s}"));
-                let label = c.tf("onb.step_of", &[("n", &(s + 1).to_string()), ("name", &name)]);
+                let label = c.tf(
+                    "onb.step_of",
+                    &[("n", &(s + 1).to_string()), ("name", &name)],
+                );
                 let resp = resp.on_hover_text(&label);
                 resp.widget_info(|| {
-                    egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, s == step, &label)
+                    egui::WidgetInfo::selected(
+                        egui::WidgetType::RadioButton,
+                        true,
+                        s == step,
+                        &label,
+                    )
                 });
-                let fill = if s <= step { th.c("accent") } else { th.c("border.strong") };
+                let fill = if s <= step {
+                    th.c("accent")
+                } else {
+                    th.c("border.strong")
+                };
                 ui.painter().rect_filled(r, 4.0, fill);
                 if resp.has_focus() {
                     let ring = Stroke::new(2.0, th.c("focus.ring"));
-                    ui.painter().rect_stroke(r.expand(2.0), 6.0, ring, StrokeKind::Outside);
+                    ui.painter()
+                        .rect_stroke(r.expand(2.0), 6.0, ring, StrokeKind::Outside);
                 }
                 if resp.clicked() {
                     *act = Some(Act::Go(s));
@@ -347,12 +363,19 @@ impl EditorApp {
             ui.add_space(space::SM);
             let of = c.tf(
                 "onb.counter",
-                &[("n", &(step + 1).to_string()), ("total", &STEPS.to_string())],
+                &[
+                    ("n", &(step + 1).to_string()),
+                    ("total", &STEPS.to_string()),
+                ],
             );
             ui.label(th.rich(Role::Caption, &of).color(th.c("text.secondary")));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let skip = c.t("onb.skip");
-                if widgets::Button::quiet(&skip).show(ui, th).on_hover_text("Esc").clicked() {
+                if widgets::Button::quiet(&skip)
+                    .show(ui, th)
+                    .on_hover_text("Esc")
+                    .clicked()
+                {
                     *act = Some(Act::Skip);
                 }
             });
@@ -371,11 +394,19 @@ impl EditorApp {
         ui.separator();
         ui.add_space(space::XS);
         ui.horizontal(|ui| {
-            let note = if step + 1 == STEPS { c.t("onb.later") } else { c.t("onb.keys") };
+            let note = if step + 1 == STEPS {
+                c.t("onb.later")
+            } else {
+                c.t("onb.keys")
+            };
             ui.label(th.rich(Role::Caption, &note).color(th.c("text.secondary")));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let last = step + 1 == STEPS;
-                let next = if last { c.t("onb.start") } else { c.t("onb.next") };
+                let next = if last {
+                    c.t("onb.start")
+                } else {
+                    c.t("onb.next")
+                };
                 // only the last step confirms with Enter, never on the frame it appears: a
                 // stray or held Enter cannot walk past the choices
                 let go = if last && !fresh {
@@ -388,7 +419,10 @@ impl EditorApp {
                 }
                 if step > 0 {
                     let back = c.t("onb.back");
-                    if crate::ui_kit::secondary_button(ui, back).on_hover_text(c.t("onb.back_keys")).clicked() {
+                    if crate::ui_kit::secondary_button(ui, back)
+                        .on_hover_text(c.t("onb.back_keys"))
+                        .clicked()
+                    {
                         *act = Some(Act::Back);
                     }
                 }
@@ -414,7 +448,11 @@ impl EditorApp {
         let chosen = focus_list(&self.prefs.focus);
         let gap = space::MD;
         let avail = ui.available_width();
-        let per_row = if avail >= 4.0 * 190.0 + 3.0 * gap { 4 } else { 2 };
+        let per_row = if avail >= 4.0 * 190.0 + 3.0 * gap {
+            4
+        } else {
+            2
+        };
         let cw = ((avail - gap * (per_row as f32 - 1.0)) / per_row as f32).floor();
         let art_h = if per_row == 4 { 132.0 } else { 104.0 };
         // the tallest wrapped line text of any card sets the card height: a longer language
@@ -422,7 +460,18 @@ impl EditorApp {
         let line_w = cw - 2.0 * space::MD;
         let line_h = Focus::ALL
             .iter()
-            .map(|f| text_wrap(ui, th, Role::Caption, &c.t(&format!("onb.focus.{}.line", f.key())), line_w, "text.secondary").size().y)
+            .map(|f| {
+                text_wrap(
+                    ui,
+                    th,
+                    Role::Caption,
+                    &c.t(&format!("onb.focus.{}.line", f.key())),
+                    line_w,
+                    "text.secondary",
+                )
+                .size()
+                .y
+            })
             .fold(th.line_h(Role::Caption) * 2.0, f32::max);
         let text_h = th.line_h(Role::BodyStrong) + space::XXS + line_h + space::SM;
         let ch = art_h + space::MD + text_h + space::MD + 28.0 + space::MD;
@@ -445,16 +494,21 @@ impl EditorApp {
                     }
                     focus_card(ui, th, r, on, resp.hovered(), resp.has_focus());
                     let pad = space::MD;
-                    let art = Rect::from_min_size(r.min + Vec2::splat(pad), Vec2::new(cw - 2.0 * pad, art_h));
+                    let art = Rect::from_min_size(
+                        r.min + Vec2::splat(pad),
+                        Vec2::new(cw - 2.0 * pad, art_h),
+                    );
                     illustration(ui.painter(), th, f, art, on);
                     let tx = art.min.x;
                     let mut y = art.max.y + space::MD;
                     let g = text_line(ui, th, Role::BodyStrong, &name, art.width(), "text.primary");
-                    ui.painter().galley(Pos2::new(tx, y), g.clone(), th.c("text.primary"));
+                    ui.painter()
+                        .galley(Pos2::new(tx, y), g.clone(), th.c("text.primary"));
                     y += g.size().y + space::XXS;
                     let line = c.t(&format!("onb.focus.{}.line", f.key()));
                     let g = text_wrap(ui, th, Role::Caption, &line, art.width(), "text.secondary");
-                    ui.painter().galley(Pos2::new(tx, y), g, th.c("text.secondary"));
+                    ui.painter()
+                        .galley(Pos2::new(tx, y), g, th.c("text.secondary"));
                     // the primary mark, or the button that makes a chosen card the primary
                     let foot = Rect::from_min_size(
                         Pos2::new(tx, r.max.y - pad - 28.0),
@@ -466,7 +520,9 @@ impl EditorApp {
                     } else if on {
                         let t = c.t("onb.make_primary");
                         let mut child = ui.new_child(
-                            egui::UiBuilder::new().max_rect(foot).layout(egui::Layout::left_to_right(egui::Align::Center)),
+                            egui::UiBuilder::new()
+                                .max_rect(foot)
+                                .layout(egui::Layout::left_to_right(egui::Align::Center)),
                         );
                         if widgets::Button::quiet(&t).show(&mut child, th).clicked() {
                             *act = Some(Act::Primary(f));
@@ -476,7 +532,11 @@ impl EditorApp {
             });
             ui.add_space(gap);
         }
-        let note = if chosen.is_empty() { c.t("onb.focus.none") } else { c.t("onb.focus.hint") };
+        let note = if chosen.is_empty() {
+            c.t("onb.focus.none")
+        } else {
+            c.t("onb.focus.hint")
+        };
         ui.label(th.rich(Role::Caption, &note).color(th.c("text.secondary")));
     }
 
@@ -486,18 +546,31 @@ impl EditorApp {
         // the row is as tall as the switch from the start: egui centres the label in the height
         // the row had when the label was placed
         let row = egui::vec2(ui.available_width(), th.d().control);
-        ui.allocate_ui_with_layout(row, egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            let title = th.rich(Role::BodyStrong, &c.t("settings.theme")).color(th.c("text.primary"));
-            crate::ui_kit::caption_on_line(ui, title, &th.font(Role::Label));
-            ui.add_space(space::MD);
-            let keys = ["light", "dark", "system"];
-            let names = [c.t("onb.theme.light"), c.t("onb.theme.dark"), c.t("onb.theme.auto")];
-            let items: Vec<&str> = names.iter().map(String::as_str).collect();
-            let sel = keys.iter().position(|k| *k == self.prefs.theme).unwrap_or(2);
-            if let Some(i) = widgets::segmented(ui, th, &items, sel) {
-                *act = Some(Act::Theme(keys[i]));
-            }
-        });
+        ui.allocate_ui_with_layout(
+            row,
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                let title = th
+                    .rich(Role::BodyStrong, &c.t("settings.theme"))
+                    .color(th.c("text.primary"));
+                crate::ui_kit::caption_on_line(ui, title, &th.font(Role::Label));
+                ui.add_space(space::MD);
+                let keys = ["light", "dark", "system"];
+                let names = [
+                    c.t("onb.theme.light"),
+                    c.t("onb.theme.dark"),
+                    c.t("onb.theme.auto"),
+                ];
+                let items: Vec<&str> = names.iter().map(String::as_str).collect();
+                let sel = keys
+                    .iter()
+                    .position(|k| *k == self.prefs.theme)
+                    .unwrap_or(2);
+                if let Some(i) = widgets::segmented(ui, th, &items, sel) {
+                    *act = Some(Act::Theme(keys[i]));
+                }
+            },
+        );
         ui.add_space(space::LG);
         if let Some(id) = looks_ui::gallery_sized(ui, th, c, &self.prefs.look, 200.0, 104.0) {
             *act = Some(Act::Look(id));
@@ -535,7 +608,9 @@ impl EditorApp {
             let (r, resp) = ui.allocate_exact_size(Vec2::new(w, row_h), Sense::click());
             let on = s.id == cur;
             let name = c.t(&format!("theme.icons.{}", s.id));
-            resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, on, &name));
+            resp.widget_info(|| {
+                egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, on, &name)
+            });
             if fresh && i == 0 {
                 resp.request_focus();
             }
@@ -544,28 +619,63 @@ impl EditorApp {
             }
             let p = ui.painter();
             let rad = th.radius("md");
-            let fill = if on { th.c("accent.subtle") } else if resp.hovered() { th.c("bg.hover") } else { th.c("bg.panel") };
+            let fill = if on {
+                th.c("accent.subtle")
+            } else if resp.hovered() {
+                th.c("bg.hover")
+            } else {
+                th.c("bg.panel")
+            };
             p.rect_filled(r, rad, fill);
-            let ring = if on { Stroke::new(2.0, th.c("accent")) } else { Stroke::new(1.0, th.c("border.subtle")) };
+            let ring = if on {
+                Stroke::new(2.0, th.c("accent"))
+            } else {
+                Stroke::new(1.0, th.c("border.subtle"))
+            };
             p.rect_stroke(r, rad, ring, StrokeKind::Inside);
             if resp.has_focus() {
-                p.rect_stroke(r.expand(2.0), rad + 2.0, Stroke::new(2.0, th.c("focus.ring")), StrokeKind::Outside);
+                p.rect_stroke(
+                    r.expand(2.0),
+                    rad + 2.0,
+                    Stroke::new(2.0, th.c("focus.ring")),
+                    StrokeKind::Outside,
+                );
             }
-            let g = text_line(ui, th, if on { Role::BodyStrong } else { Role::Body }, &name, name_w - 2.0 * space::MD, "text.primary");
+            let g = text_line(
+                ui,
+                th,
+                if on { Role::BodyStrong } else { Role::Body },
+                &name,
+                name_w - 2.0 * space::MD,
+                "text.primary",
+            );
             let ty = r.center().y - g.size().y / 2.0;
-            ui.painter().galley(Pos2::new(r.min.x + space::MD, ty), g, th.c("text.primary"));
+            ui.painter()
+                .galley(Pos2::new(r.min.x + space::MD, ty), g, th.c("text.primary"));
             // a ribbon strip in this set: the first button drawn active, as the ribbon does
-            let strip = Rect::from_min_max(Pos2::new(r.min.x + name_w, r.min.y + 8.0), Pos2::new(r.max.x - space::MD, r.max.y - 8.0));
+            let strip = Rect::from_min_max(
+                Pos2::new(r.min.x + name_w, r.min.y + 8.0),
+                Pos2::new(r.max.x - space::MD, r.max.y - 8.0),
+            );
             let px = 24.0;
             let step = ((strip.width() - px) / (STRIP.len() as f32 - 1.0)).min(px + 20.0);
             let cache = &mut self.chrome.onboard.caches[i];
             for (k, icon) in STRIP.iter().enumerate() {
                 let at = Pos2::new(strip.min.x + k as f32 * step, strip.center().y - px / 2.0);
                 let ir = Rect::from_min_size(at, Vec2::splat(px));
-                let name = if k == 0 { format!("{icon}.fill") } else { (*icon).to_string() };
-                let ink = if k == 0 { th.c("accent") } else { th.c("text.primary") };
+                let name = if k == 0 {
+                    format!("{icon}.fill")
+                } else {
+                    (*icon).to_string()
+                };
+                let ink = if k == 0 {
+                    th.c("accent")
+                } else {
+                    th.c("text.primary")
+                };
                 if k == 0 {
-                    ui.painter().rect_filled(ir.expand(4.0), 6.0, th.c("accent.subtle"));
+                    ui.painter()
+                        .rect_filled(ir.expand(4.0), 6.0, th.c("accent.subtle"));
                 }
                 cache.paint(ui, &name, px as u32, ir, ink);
             }
@@ -578,7 +688,10 @@ impl EditorApp {
         use super::ui_mode::{preview, UiMode};
         let th = &self.sh.theme;
         let c = &self.sh.cat;
-        ui.label(th.rich(Role::BodyStrong, &c.t("ui_mode.title")).color(th.c("text.primary")));
+        ui.label(
+            th.rich(Role::BodyStrong, &c.t("ui_mode.title"))
+                .color(th.c("text.primary")),
+        );
         ui.add_space(space::XS);
         let now = UiMode::of(&self.prefs);
         let gap = space::MD;
@@ -586,7 +699,18 @@ impl EditorApp {
         let inner = cw - 2.0 * space::MD;
         let desc_h = UiMode::ALL
             .iter()
-            .map(|m| text_wrap(ui, th, Role::Caption, &c.t(&m.desc_key()), inner, "text.secondary").size().y)
+            .map(|m| {
+                text_wrap(
+                    ui,
+                    th,
+                    Role::Caption,
+                    &c.t(&m.desc_key()),
+                    inner,
+                    "text.secondary",
+                )
+                .size()
+                .y
+            })
             .fold(0.0, f32::max);
         let (name_h, art_h) = (24.0, 64.0);
         let ch = 2.0 * space::MD + name_h + art_h + space::SM + desc_h;
@@ -595,28 +719,62 @@ impl EditorApp {
             for m in UiMode::ALL {
                 let (r, resp) = ui.allocate_exact_size(Vec2::new(cw, ch), Sense::click());
                 let name = c.t(&m.label_key());
-                resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, m == now, &name));
+                resp.widget_info(|| {
+                    egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, m == now, &name)
+                });
                 focus_card(ui, th, r, m == now, resp.hovered(), resp.has_focus());
                 let x = r.min.x + space::MD;
-                let g = text_line(ui, th, Role::BodyStrong, &name, inner - 28.0, "text.primary");
-                ui.painter().galley(Pos2::new(x, r.min.y + space::MD), g, th.c("text.primary"));
-                let art = Rect::from_min_size(Pos2::new(x, r.min.y + space::MD + name_h), Vec2::new(inner, art_h));
+                let g = text_line(
+                    ui,
+                    th,
+                    Role::BodyStrong,
+                    &name,
+                    inner - 28.0,
+                    "text.primary",
+                );
+                ui.painter()
+                    .galley(Pos2::new(x, r.min.y + space::MD), g, th.c("text.primary"));
+                let art = Rect::from_min_size(
+                    Pos2::new(x, r.min.y + space::MD + name_h),
+                    Vec2::new(inner, art_h),
+                );
                 preview(ui.painter(), th, art, m);
-                let d = text_wrap(ui, th, Role::Caption, &c.t(&m.desc_key()), inner, "text.secondary");
-                ui.painter().galley(Pos2::new(x, art.max.y + space::SM), d, th.c("text.secondary"));
+                let d = text_wrap(
+                    ui,
+                    th,
+                    Role::Caption,
+                    &c.t(&m.desc_key()),
+                    inner,
+                    "text.secondary",
+                );
+                ui.painter().galley(
+                    Pos2::new(x, art.max.y + space::SM),
+                    d,
+                    th.c("text.secondary"),
+                );
                 if resp.clicked() {
                     *act = Some(Act::Mode(m));
                 }
             }
         });
         ui.add_space(space::LG);
-        let mut on = self.chrome.onboard.updates.unwrap_or(crate::update::freq() != crate::update::Freq::Never);
+        let mut on = self
+            .chrome
+            .onboard
+            .updates
+            .unwrap_or(crate::update::freq() != crate::update::Freq::Never);
         let was = on;
         widgets::toggle(ui, th, &mut on, &c.t("onb.updates"));
         if on != was {
             *act = Some(Act::Updates(on));
         }
-        ui.add(egui::Label::new(th.rich(Role::Caption, &c.t("update_check.desc")).color(th.c("text.secondary"))).wrap());
+        ui.add(
+            egui::Label::new(
+                th.rich(Role::Caption, &c.t("update_check.desc"))
+                    .color(th.c("text.secondary")),
+            )
+            .wrap(),
+        );
         ui.add_space(space::LG);
     }
 
@@ -639,26 +797,54 @@ impl EditorApp {
                     r
                 };
                 let rl = RibbonLook::ALL;
-                let names: Vec<String> = rl.iter().map(|r| c.t(&format!("theme.ribbon.{}", r.key()))).collect();
+                let names: Vec<String> = rl
+                    .iter()
+                    .map(|r| c.t(&format!("theme.ribbon.{}", r.key())))
+                    .collect();
                 let now = looks_ui::ribbon_now(p);
-                if let Some(i) = row(ui, &c.t("theme.ribbon"), &names, rl.iter().position(|r| *r == now).unwrap_or(0)) {
+                if let Some(i) = row(
+                    ui,
+                    &c.t("theme.ribbon"),
+                    &names,
+                    rl.iter().position(|r| *r == now).unwrap_or(0),
+                ) {
                     *act = Some(Act::Ribbon(rl[i]));
                 }
-                let names: Vec<String> = looks::DENSITIES.iter().map(|d| c.t(&format!("settings.density.{d}"))).collect();
+                let names: Vec<String> = looks::DENSITIES
+                    .iter()
+                    .map(|d| c.t(&format!("settings.density.{d}")))
+                    .collect();
                 // "auto" (the layout decides) lights no pill, as the summary names it
-                let sel = looks::DENSITIES.iter().position(|d| *d == p.density).unwrap_or(usize::MAX);
+                let sel = looks::DENSITIES
+                    .iter()
+                    .position(|d| *d == p.density)
+                    .unwrap_or(usize::MAX);
                 if let Some(i) = row(ui, &c.t("settings.density"), &names, sel) {
                     *act = Some(Act::Density(looks::DENSITIES[i]));
                 }
                 let faces = UiFont::ALL;
-                let names: Vec<String> = faces.iter().map(|f| c.t(&format!("theme.font.{}", f.key()))).collect();
+                let names: Vec<String> = faces
+                    .iter()
+                    .map(|f| c.t(&format!("theme.font.{}", f.key())))
+                    .collect();
                 let face = UiFont::parse(&p.font).unwrap_or_default();
-                if let Some(i) = row(ui, &c.t("theme.font"), &names, faces.iter().position(|f| *f == face).unwrap_or(0)) {
+                if let Some(i) = row(
+                    ui,
+                    &c.t("theme.font"),
+                    &names,
+                    faces.iter().position(|f| *f == face).unwrap_or(0),
+                ) {
                     *act = Some(Act::Font(faces[i]));
                 }
                 let steps = looks_ui::scale_steps();
-                let names: Vec<String> = steps.iter().map(|s| format!("{:.0} %", s * 100.0)).collect();
-                let sel = steps.iter().position(|s| (s - p.ui_scale).abs() < 1e-3).unwrap_or(1);
+                let names: Vec<String> = steps
+                    .iter()
+                    .map(|s| format!("{:.0} %", s * 100.0))
+                    .collect();
+                let sel = steps
+                    .iter()
+                    .position(|s| (s - p.ui_scale).abs() < 1e-3)
+                    .unwrap_or(1);
                 if let Some(i) = row(ui, &c.t("settings.scale"), &names, sel) {
                     *act = Some(Act::Scale(steps[i]));
                 }
@@ -678,7 +864,12 @@ impl EditorApp {
         let p = ui.painter_at(r);
         let rad = th.radius("md");
         p.rect_filled(r, rad, th.c("bg.app"));
-        p.rect_stroke(r, rad, Stroke::new(1.0, th.c("border.subtle")), StrokeKind::Inside);
+        p.rect_stroke(
+            r,
+            rad,
+            Stroke::new(1.0, th.c("border.subtle")),
+            StrokeKind::Inside,
+        );
         let look = looks_ui::ribbon_now(&self.prefs);
         let mut y = r.min.y + space::SM;
         let x0 = r.min.x + space::SM;
@@ -693,31 +884,67 @@ impl EditorApp {
                 break;
             }
             let tr = Rect::from_min_size(Pos2::new(x, y), Vec2::new(tw, tab_h));
-            let ink = if i == 0 { th.c("text.primary") } else { th.c("text.secondary") };
-            p.galley(Pos2::new(x + space::SM, tr.center().y - g.size().y / 2.0), g, ink);
+            let ink = if i == 0 {
+                th.c("text.primary")
+            } else {
+                th.c("text.secondary")
+            };
+            p.galley(
+                Pos2::new(x + space::SM, tr.center().y - g.size().y / 2.0),
+                g,
+                ink,
+            );
             if i == 0 {
-                p.rect_filled(Rect::from_min_max(Pos2::new(tr.min.x + 4.0, tr.max.y - 2.0), Pos2::new(tr.max.x - 4.0, tr.max.y)), 1.0, th.c("accent"));
+                p.rect_filled(
+                    Rect::from_min_max(
+                        Pos2::new(tr.min.x + 4.0, tr.max.y - 2.0),
+                        Pos2::new(tr.max.x - 4.0, tr.max.y),
+                    ),
+                    1.0,
+                    th.c("accent"),
+                );
             }
             x += tw;
         }
         y += tab_h;
         let icons = &mut self.sh.icons;
-        let band = |h: f32| Rect::from_min_size(Pos2::new(r.min.x + 1.0, y), Vec2::new(r.width() - 2.0, h));
+        let band = |h: f32| {
+            Rect::from_min_size(Pos2::new(r.min.x + 1.0, y), Vec2::new(r.width() - 2.0, h))
+        };
         match look {
             RibbonLook::Full => {
                 let b = band(78.0);
                 p.rect_filled(b, 0.0, th.c("bg.panel"));
                 let mut bx = x0;
-                for (k, (icon, label)) in [("wall", "cmd.arch.wall"), ("door", "cmd.arch.door"), ("window", "cmd.arch.window"), ("floor", "cmd.arch.floor")].iter().enumerate() {
+                for (k, (icon, label)) in [
+                    ("wall", "cmd.arch.wall"),
+                    ("door", "cmd.arch.door"),
+                    ("window", "cmd.arch.window"),
+                    ("floor", "cmd.arch.floor"),
+                ]
+                .iter()
+                .enumerate()
+                {
                     let bw = 64.0;
                     if bx + bw > b.max.x {
                         break;
                     }
-                    let ir = Rect::from_center_size(Pos2::new(bx + bw / 2.0, b.min.y + 22.0), Vec2::splat(32.0));
-                    let ink = if k == 0 { th.c("accent") } else { th.c("text.primary") };
+                    let ir = Rect::from_center_size(
+                        Pos2::new(bx + bw / 2.0, b.min.y + 22.0),
+                        Vec2::splat(32.0),
+                    );
+                    let ink = if k == 0 {
+                        th.c("accent")
+                    } else {
+                        th.c("text.primary")
+                    };
                     icons.paint(ui, icon, 32, ir, ink);
                     let g = text_line(ui, th, Role::RibbonLabel, &c.t(label), bw, "text.primary");
-                    p.galley(Pos2::new(bx + (bw - g.size().x) / 2.0, b.min.y + 44.0), g, th.c("text.primary"));
+                    p.galley(
+                        Pos2::new(bx + (bw - g.size().x) / 2.0, b.min.y + 44.0),
+                        g,
+                        th.c("text.primary"),
+                    );
                     bx += bw + space::XS;
                 }
                 y = b.max.y;
@@ -726,7 +953,10 @@ impl EditorApp {
                 let b = band(36.0);
                 p.rect_filled(b, 0.0, th.c("bg.panel"));
                 for (k, icon) in STRIP.iter().enumerate() {
-                    let ir = Rect::from_min_size(Pos2::new(x0 + k as f32 * 28.0, b.center().y - 8.0), Vec2::splat(16.0));
+                    let ir = Rect::from_min_size(
+                        Pos2::new(x0 + k as f32 * 28.0, b.center().y - 8.0),
+                        Vec2::splat(16.0),
+                    );
                     if ir.max.x > b.max.x - space::SM {
                         break;
                     }
@@ -735,23 +965,47 @@ impl EditorApp {
                 y = b.max.y;
             }
             RibbonLook::Tabs => {
-                p.hline(r.min.x..=r.max.x, y, Stroke::new(1.0, th.c("border.subtle")));
+                p.hline(
+                    r.min.x..=r.max.x,
+                    y,
+                    Stroke::new(1.0, th.c("border.subtle")),
+                );
             }
         }
         // browser rows at the chosen density, in the chosen face
         y += space::SM;
         let row_h = th.d().row;
-        let names = ["onb.preview.row1", "onb.preview.row2", "onb.preview.row3", "onb.preview.row4", "onb.preview.row5"];
+        let names = [
+            "onb.preview.row1",
+            "onb.preview.row2",
+            "onb.preview.row3",
+            "onb.preview.row4",
+            "onb.preview.row5",
+        ];
         for (i, n) in names.iter().enumerate() {
             if y + row_h > r.max.y - space::SM {
                 break;
             }
-            let rr = Rect::from_min_size(Pos2::new(x0, y), Vec2::new(r.width() - 2.0 * space::SM, row_h));
+            let rr = Rect::from_min_size(
+                Pos2::new(x0, y),
+                Vec2::new(r.width() - 2.0 * space::SM, row_h),
+            );
             if i == 1 {
                 p.rect_filled(rr, th.radius("sm"), th.c("accent.subtle"));
             }
-            let g = text_line(ui, th, Role::Body, &c.t(n), rr.width() - space::SM * 2.0, "text.primary");
-            p.galley(Pos2::new(rr.min.x + space::SM, rr.center().y - g.size().y / 2.0), g, th.c("text.primary"));
+            let g = text_line(
+                ui,
+                th,
+                Role::Body,
+                &c.t(n),
+                rr.width() - space::SM * 2.0,
+                "text.primary",
+            );
+            p.galley(
+                Pos2::new(rr.min.x + space::SM, rr.center().y - g.size().y / 2.0),
+                g,
+                th.c("text.primary"),
+            );
             y += row_h;
         }
     }
@@ -769,7 +1023,11 @@ impl EditorApp {
                 .enumerate()
                 .map(|(i, x)| {
                     let n = c.t(&format!("onb.focus.{}", x.key()));
-                    if i == 0 { c.tf("onb.sum.primary", &[("name", &n)]) } else { n }
+                    if i == 0 {
+                        c.tf("onb.sum.primary", &[("name", &n)])
+                    } else {
+                        n
+                    }
                 })
                 .collect::<Vec<_>>()
                 .join(", ")
@@ -785,10 +1043,29 @@ impl EditorApp {
             ("spark", "onb.sum.focus", focus_text),
             ("layout-focus", "onb.sum.mode", mode),
             ("shading", "onb.sum.look", c.t(&self.look().name_key())),
-            ("layout-ribbon", "onb.sum.icons", c.t(&format!("theme.icons.{}", self.prefs.icon_set))),
-            ("fold-ribbon", "onb.sum.ribbon", c.t(&format!("theme.ribbon.{}", looks_ui::ribbon_now(&self.prefs).key()))),
-            ("maximize", "onb.sum.density", format!("{dens} · {:.0} %", self.prefs.ui_scale * 100.0)),
-            ("text", "onb.sum.font", c.t(&format!("theme.font.{}", face.key()))),
+            (
+                "layout-ribbon",
+                "onb.sum.icons",
+                c.t(&format!("theme.icons.{}", self.prefs.icon_set)),
+            ),
+            (
+                "fold-ribbon",
+                "onb.sum.ribbon",
+                c.t(&format!(
+                    "theme.ribbon.{}",
+                    looks_ui::ribbon_now(&self.prefs).key()
+                )),
+            ),
+            (
+                "maximize",
+                "onb.sum.density",
+                format!("{dens} · {:.0} %", self.prefs.ui_scale * 100.0),
+            ),
+            (
+                "text",
+                "onb.sum.font",
+                c.t(&format!("theme.font.{}", face.key())),
+            ),
         ];
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
@@ -800,8 +1077,16 @@ impl EditorApp {
                         self.sh.icons.paint(ui, icon, px as u32, ir, th.c("accent"));
                         ui.add_space(space::SM);
                         ui.vertical(|ui| {
-                            ui.label(th.rich(Role::Caption, &c.t(k)).color(th.c("text.secondary")));
-                            ui.add(egui::Label::new(th.rich(Role::BodyStrong, v).color(th.c("text.primary"))).wrap());
+                            ui.label(
+                                th.rich(Role::Caption, &c.t(k))
+                                    .color(th.c("text.secondary")),
+                            );
+                            ui.add(
+                                egui::Label::new(
+                                    th.rich(Role::BodyStrong, v).color(th.c("text.primary")),
+                                )
+                                .wrap(),
+                            );
                         });
                     });
                     ui.add_space(space::MD);
@@ -834,20 +1119,40 @@ enum Act {
     Scale(f32),
 }
 
-fn text_line(ui: &egui::Ui, th: &Theme, role: Role, s: &str, w: f32, ink: &str) -> std::sync::Arc<egui::Galley> {
+fn text_line(
+    ui: &egui::Ui,
+    th: &Theme,
+    role: Role,
+    s: &str,
+    w: f32,
+    ink: &str,
+) -> std::sync::Arc<egui::Galley> {
     let mut job = egui::text::LayoutJob::simple_singleline(s.to_string(), th.font(role), th.c(ink));
     job.wrap = egui::text::TextWrapping::truncate_at_width(w.max(1.0));
     ui.fonts(|f| f.layout_job(job))
 }
 
-fn text_wrap(ui: &egui::Ui, th: &Theme, role: Role, s: &str, w: f32, ink: &str) -> std::sync::Arc<egui::Galley> {
+fn text_wrap(
+    ui: &egui::Ui,
+    th: &Theme,
+    role: Role,
+    s: &str,
+    w: f32,
+    ink: &str,
+) -> std::sync::Arc<egui::Galley> {
     ui.fonts(|f| f.layout(s.to_string(), th.font(role), th.c(ink), w.max(1.0)))
 }
 
 fn focus_card(ui: &egui::Ui, th: &Theme, r: Rect, on: bool, hover: bool, focused: bool) {
     let p = ui.painter();
     let rad = th.radius("lg");
-    let fill = if on { th.c("accent.subtle") } else if hover { th.c("bg.hover") } else { th.c("bg.panel") };
+    let fill = if on {
+        th.c("accent.subtle")
+    } else if hover {
+        th.c("bg.hover")
+    } else {
+        th.c("bg.panel")
+    };
     p.rect_filled(r, rad, fill);
     let ring = if on {
         Stroke::new(2.0, th.c("accent"))
@@ -858,7 +1163,12 @@ fn focus_card(ui: &egui::Ui, th: &Theme, r: Rect, on: bool, hover: bool, focused
     };
     p.rect_stroke(r, rad, ring, StrokeKind::Inside);
     if focused {
-        p.rect_stroke(r.expand(2.0), rad + 2.0, Stroke::new(2.0, th.c("focus.ring")), StrokeKind::Outside);
+        p.rect_stroke(
+            r.expand(2.0),
+            rad + 2.0,
+            Stroke::new(2.0, th.c("focus.ring")),
+            StrokeKind::Outside,
+        );
     }
     // the check in the corner
     let d = 20.0;
@@ -866,7 +1176,11 @@ fn focus_card(ui: &egui::Ui, th: &Theme, r: Rect, on: bool, hover: bool, focused
     if on {
         p.circle_filled(cc, d / 2.0, th.c("accent"));
         let ink = th.c("accent.text_on");
-        let pts = [cc + Vec2::new(-4.5, 0.0), cc + Vec2::new(-1.0, 3.5), cc + Vec2::new(5.0, -3.5)];
+        let pts = [
+            cc + Vec2::new(-4.5, 0.0),
+            cc + Vec2::new(-1.0, 3.5),
+            cc + Vec2::new(5.0, -3.5),
+        ];
         p.line_segment([pts[0], pts[1]], Stroke::new(2.0, ink));
         p.line_segment([pts[1], pts[2]], Stroke::new(2.0, ink));
     } else {
@@ -875,14 +1189,28 @@ fn focus_card(ui: &egui::Ui, th: &Theme, r: Rect, on: bool, hover: bool, focused
 }
 
 fn badge(ui: &egui::Ui, th: &Theme, foot: Rect, text: &str) {
-    let g = text_line(ui, th, Role::Label, text, foot.width() - 2.0 * space::SM, "accent.text_on");
+    let g = text_line(
+        ui,
+        th,
+        Role::Label,
+        text,
+        foot.width() - 2.0 * space::SM,
+        "accent.text_on",
+    );
     let w = g.size().x + 2.0 * space::SM + 14.0;
-    let r = Rect::from_min_size(Pos2::new(foot.min.x, foot.center().y - 11.0), Vec2::new(w, 22.0));
+    let r = Rect::from_min_size(
+        Pos2::new(foot.min.x, foot.center().y - 11.0),
+        Vec2::new(w, 22.0),
+    );
     let p = ui.painter();
     p.rect_filled(r, 11.0, th.c("accent"));
     let star = Pos2::new(r.min.x + space::SM + 5.0, r.center().y);
     star_shape(p, star, 5.5, th.c("accent.text_on"));
-    p.galley(Pos2::new(r.min.x + space::SM + 14.0, r.center().y - g.size().y / 2.0), g, th.c("accent.text_on"));
+    p.galley(
+        Pos2::new(r.min.x + space::SM + 14.0, r.center().y - g.size().y / 2.0),
+        g,
+        th.c("accent.text_on"),
+    );
 }
 
 fn star_shape(p: &egui::Painter, c: Pos2, rad: f32, ink: Color32) {
@@ -941,21 +1269,34 @@ fn illustration(p: &egui::Painter, th: &Theme, f: Focus, r: Rect, on: bool) {
             p.rect_stroke(tb, 0.0, thin, StrokeKind::Inside);
             p.line_segment([at(30.0, 37.0), at(76.0, 37.0)], Stroke::new(1.0, ink));
             let room = Rect::from_min_max(at(-66.0, -38.0), at(14.0, 30.0));
-            p.rect_stroke(room, 0.0, Stroke::new(3.0 * s, th.c("text.primary")), StrokeKind::Inside);
-            p.line_segment([at(-26.0, -38.0), at(-26.0, 30.0)], Stroke::new(2.0 * s, th.c("text.primary")));
+            p.rect_stroke(
+                room,
+                0.0,
+                Stroke::new(3.0 * s, th.c("text.primary")),
+                StrokeKind::Inside,
+            );
+            p.line_segment(
+                [at(-26.0, -38.0), at(-26.0, 30.0)],
+                Stroke::new(2.0 * s, th.c("text.primary")),
+            );
             // door swing
             p.line_segment([at(-66.0, 4.0), at(-50.0, 4.0)], Stroke::new(1.0, acc));
             p.add(egui::Shape::line(
-                (0..=8).map(|i| {
-                    let a = std::f32::consts::FRAC_PI_2 * i as f32 / 8.0;
-                    at(-66.0 + 16.0 * a.cos(), 4.0 - 16.0 * a.sin())
-                }).collect(),
+                (0..=8)
+                    .map(|i| {
+                        let a = std::f32::consts::FRAC_PI_2 * i as f32 / 8.0;
+                        at(-66.0 + 16.0 * a.cos(), 4.0 - 16.0 * a.sin())
+                    })
+                    .collect(),
                 Stroke::new(1.0, acc),
             ));
             let dy = -44.0;
             p.line_segment([at(-66.0, dy), at(14.0, dy)], Stroke::new(1.0, acc));
             for x in [-66.0, 14.0] {
-                p.line_segment([at(x - 3.0, dy + 3.0), at(x + 3.0, dy - 3.0)], Stroke::new(1.5, acc));
+                p.line_segment(
+                    [at(x - 3.0, dy + 3.0), at(x + 3.0, dy - 3.0)],
+                    Stroke::new(1.5, acc),
+                );
             }
             for (i, wv) in [30.0, 22.0].iter().enumerate() {
                 let y = -30.0 + i as f32 * 8.0;
@@ -964,18 +1305,49 @@ fn illustration(p: &egui::Painter, th: &Theme, f: Focus, r: Rect, on: bool) {
         }
         Focus::Model => {
             // an isometric building block with an accent roof edge
-            let top = [at(0.0, -52.0), at(56.0, -24.0), at(0.0, 4.0), at(-56.0, -24.0)];
-            let left = [at(-56.0, -24.0), at(0.0, 4.0), at(0.0, 52.0), at(-56.0, 24.0)];
+            let top = [
+                at(0.0, -52.0),
+                at(56.0, -24.0),
+                at(0.0, 4.0),
+                at(-56.0, -24.0),
+            ];
+            let left = [
+                at(-56.0, -24.0),
+                at(0.0, 4.0),
+                at(0.0, 52.0),
+                at(-56.0, 24.0),
+            ];
             let right = [at(0.0, 4.0), at(56.0, -24.0), at(56.0, 24.0), at(0.0, 52.0)];
-            p.add(egui::Shape::convex_polygon(top.to_vec(), th.c("bg.panel"), Stroke::new(1.5, th.c("text.primary"))));
-            p.add(egui::Shape::convex_polygon(left.to_vec(), faint.gamma_multiply(0.5), Stroke::new(1.5, th.c("text.primary"))));
-            p.add(egui::Shape::convex_polygon(right.to_vec(), faint.gamma_multiply(0.25), Stroke::new(1.5, th.c("text.primary"))));
+            p.add(egui::Shape::convex_polygon(
+                top.to_vec(),
+                th.c("bg.panel"),
+                Stroke::new(1.5, th.c("text.primary")),
+            ));
+            p.add(egui::Shape::convex_polygon(
+                left.to_vec(),
+                faint.gamma_multiply(0.5),
+                Stroke::new(1.5, th.c("text.primary")),
+            ));
+            p.add(egui::Shape::convex_polygon(
+                right.to_vec(),
+                faint.gamma_multiply(0.25),
+                Stroke::new(1.5, th.c("text.primary")),
+            ));
             // windows on the right face
             for (i, j) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
                 let x = 12.0 + i * 22.0;
                 let y = -2.0 - i * 11.0 + j * 22.0;
-                let q = vec![at(x, y), at(x + 12.0, y - 6.0), at(x + 12.0, y + 6.0), at(x, y + 12.0)];
-                p.add(egui::Shape::convex_polygon(q, acc.gamma_multiply(0.75), Stroke::NONE));
+                let q = vec![
+                    at(x, y),
+                    at(x + 12.0, y - 6.0),
+                    at(x + 12.0, y + 6.0),
+                    at(x, y + 12.0),
+                ];
+                p.add(egui::Shape::convex_polygon(
+                    q,
+                    acc.gamma_multiply(0.75),
+                    Stroke::NONE,
+                ));
             }
             p.line_segment([top[3], top[0]], Stroke::new(3.0 * s, acc));
             p.line_segment([top[0], top[1]], Stroke::new(3.0 * s, acc));
@@ -986,15 +1358,24 @@ fn illustration(p: &egui::Painter, th: &Theme, f: Focus, r: Rect, on: bool) {
             p.rect_filled(t, 4.0 * s, th.c("bg.panel"));
             let hd = Rect::from_min_max(t.min, Pos2::new(t.max.x, t.min.y + 16.0 * s));
             p.rect_filled(hd, 4.0 * s, acc);
-            let col = Rect::from_min_max(Pos2::new(t.min.x + 52.0 * s, hd.max.y), Pos2::new(t.min.x + 78.0 * s, t.max.y));
+            let col = Rect::from_min_max(
+                Pos2::new(t.min.x + 52.0 * s, hd.max.y),
+                Pos2::new(t.min.x + 78.0 * s, t.max.y),
+            );
             p.rect_filled(col, 0.0, acc.gamma_multiply(0.18));
             for i in 1..5 {
                 let y = hd.max.y + i as f32 * 15.0 * s;
-                p.line_segment([Pos2::new(t.min.x, y), Pos2::new(t.max.x, y)], Stroke::new(1.0, faint));
+                p.line_segment(
+                    [Pos2::new(t.min.x, y), Pos2::new(t.max.x, y)],
+                    Stroke::new(1.0, faint),
+                );
             }
             for x in [26.0, 52.0, 78.0] {
                 let x = t.min.x + x * s;
-                p.line_segment([Pos2::new(x, hd.max.y), Pos2::new(x, t.max.y)], Stroke::new(1.0, faint));
+                p.line_segment(
+                    [Pos2::new(x, hd.max.y), Pos2::new(x, t.max.y)],
+                    Stroke::new(1.0, faint),
+                );
             }
             p.rect_stroke(t, 4.0 * s, Stroke::new(1.0, faint), StrokeKind::Inside);
             for (i, h) in [30.0, 54.0, 40.0, 70.0].iter().enumerate() {
@@ -1027,11 +1408,23 @@ fn sparkle(p: &egui::Painter, c: Pos2, r: f32, ink: Color32) {
 }
 
 /// The workspace the primary focus gives, as a labelled panel map in the live theme.
-fn workspace_map(ui: &egui::Ui, th: &Theme, c: &ddc_ui::Catalog, r: Rect, primary: Option<Focus>, prefs: &crate::prefs::Prefs) {
+fn workspace_map(
+    ui: &egui::Ui,
+    th: &Theme,
+    c: &ddc_ui::Catalog,
+    r: Rect,
+    primary: Option<Focus>,
+    prefs: &crate::prefs::Prefs,
+) {
     let p = ui.painter_at(r);
     let rad = th.radius("md");
     p.rect_filled(r, rad, th.c("bg.app"));
-    p.rect_stroke(r, rad, Stroke::new(1.0, th.c("border.subtle")), StrokeKind::Inside);
+    p.rect_stroke(
+        r,
+        rad,
+        Stroke::new(1.0, th.c("border.subtle")),
+        StrokeKind::Inside,
+    );
     let base = Layout::capture(prefs);
     let l = primary.map_or(base.clone(), |f| f.layout(&base));
     let g = space::XS;
@@ -1061,7 +1454,10 @@ fn workspace_map(ui: &egui::Ui, th: &Theme, c: &ddc_ui::Catalog, r: Rect, primar
         body.max.x = b.min.x - g;
     }
     if l.table_height > 0.0 {
-        let b = Rect::from_min_max(Pos2::new(body.min.x, body.max.y - body.height() * 0.42), body.max);
+        let b = Rect::from_min_max(
+            Pos2::new(body.min.x, body.max.y - body.height() * 0.42),
+            body.max,
+        );
         boxes.push((b, c.t("onb.map.table"), true));
         body.max.y = b.min.y - g;
     }
@@ -1072,10 +1468,26 @@ fn workspace_map(ui: &egui::Ui, th: &Theme, c: &ddc_ui::Catalog, r: Rect, primar
     };
     boxes.push((body, c.t(view), true));
     for (b, name, strong) in boxes {
-        let fill = if strong { th.c("accent.subtle") } else { th.c("bg.panel") };
+        let fill = if strong {
+            th.c("accent.subtle")
+        } else {
+            th.c("bg.panel")
+        };
         p.rect_filled(b, th.radius("sm"), fill);
-        p.rect_stroke(b, th.radius("sm"), Stroke::new(1.0, th.c("border.subtle")), StrokeKind::Inside);
-        let gl = text_line(ui, th, Role::Caption, &name, b.width() - 2.0 * space::XS, "text.primary");
+        p.rect_stroke(
+            b,
+            th.radius("sm"),
+            Stroke::new(1.0, th.c("border.subtle")),
+            StrokeKind::Inside,
+        );
+        let gl = text_line(
+            ui,
+            th,
+            Role::Caption,
+            &name,
+            b.width() - 2.0 * space::XS,
+            "text.primary",
+        );
         if gl.size().y <= b.height() {
             p.galley(b.center() - gl.size() / 2.0, gl, th.c("text.primary"));
         }
@@ -1120,9 +1532,17 @@ mod tests {
         assert_eq!(focus_list(""), vec![]);
         let f = [Focus::Drawings, Focus::Model];
         assert_eq!(focus_list(&focus_text(&f)), f);
-        assert_eq!(tab_order(&f), ["annotate", "view", "arch", "struct", "systems", "modify"]);
-        let tabs: Vec<String> = ["arch", "struct", "annotate", "view", "data"].map(String::from).into();
-        let o = ddc_ui::widgets::ribbon::ordered_tabs(tabs, &tab_order(&[Focus::Data, Focus::Drawings]));
+        assert_eq!(
+            tab_order(&f),
+            ["annotate", "view", "arch", "struct", "systems", "modify"]
+        );
+        let tabs: Vec<String> = ["arch", "struct", "annotate", "view", "data"]
+            .map(String::from)
+            .into();
+        let o = ddc_ui::widgets::ribbon::ordered_tabs(
+            tabs,
+            &tab_order(&[Focus::Data, Focus::Drawings]),
+        );
         assert_eq!(o, ["data", "annotate", "view", "arch", "struct"]);
     }
 

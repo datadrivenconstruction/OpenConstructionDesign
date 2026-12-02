@@ -152,7 +152,11 @@ fn wall_lean_grip_tilts_the_wall_in_one_undo_step() {
     let mut e = Edit3d::default();
     e.commit_grip(&mut t.ed, g.clone(), g.typed(shift as f32, g.pos));
     let l = t.ed.model.wall_lean(w).unwrap();
-    assert!((l.angle - 10f64.to_radians()).abs() < 1e-6, "{}", l.angle.to_degrees());
+    assert!(
+        (l.angle - 10f64.to_radians()).abs() < 1e-6,
+        "{}",
+        l.angle.to_degrees()
+    );
     // the grip follows the lean; the preview shows the tilted axis surface
     let g2 = grip(&t.ed.model, tw, |r| *r == Role3::Lean);
     assert!(near(g2.pos.y as f64, shift));
@@ -165,9 +169,13 @@ fn wall_lean_grip_tilts_the_wall_in_one_undo_step() {
     e.commit_grip(&mut t.ed, g.clone(), g.typed(10.0, g.pos));
     assert!(t.ed.model.wall_lean(w).unwrap().is_plain());
     // a top profile keeps the wall vertical: no lean grip
-    t.ed.model.set_wall_top_profile(w, Some(&[(0.0, 3.0), (4.0, 3.5)])).unwrap();
+    t.ed.model
+        .set_wall_top_profile(w, Some(&[(0.0, 3.0), (4.0, 3.5)]))
+        .unwrap();
     t.ed.reload().unwrap();
-    assert!(grips_of(&t.ed.model, 0.0, tw).iter().all(|g| g.role != Role3::Lean));
+    assert!(grips_of(&t.ed.model, 0.0, tw)
+        .iter()
+        .all(|g| g.role != Role3::Lean));
 }
 
 /// An arc wall leans radially: the grip sits on the arc at 3/4 of its length and moves along
@@ -180,7 +188,8 @@ fn arc_wall_lean_grip_moves_radially_in_one_undo_step() {
     t.ed.reload().unwrap();
     let tw = Target::new(Cat::Wall, w);
     let tol = ddc_geom::Tol::default();
-    let ax = ddc_geom::arc::ArcAxis::new(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(4.0, 0.0), 0.3, tol).unwrap();
+    let ax = ddc_geom::arc::ArcAxis::new(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(4.0, 0.0), 0.3, tol)
+        .unwrap();
     let p = ax.point_at(0.75 * ax.length());
     let g = grip(&t.ed.model, tw, |r| *r == Role3::Lean);
     assert!(near(g.pos.x as f64, p.x) && near(g.pos.y as f64, p.y) && near(g.pos.z as f64, 3.0));
@@ -189,7 +198,11 @@ fn arc_wall_lean_grip_moves_radially_in_one_undo_step() {
     let mut e = Edit3d::default();
     e.commit_grip(&mut t.ed, g.clone(), g.typed(shift as f32, g.pos));
     let l = t.ed.model.wall_lean(w).unwrap();
-    assert!((l.angle - 8f64.to_radians()).abs() < 1e-6, "{}", l.angle.to_degrees());
+    assert!(
+        (l.angle - 8f64.to_radians()).abs() < 1e-6,
+        "{}",
+        l.angle.to_degrees()
+    );
     // the grip follows: on the concentric circle of radius r - shift
     let g2 = grip(&t.ed.model, tw, |r| *r == Role3::Lean);
     let q = ddc_geom::v2(g2.pos.x as f64, g2.pos.y as f64);
@@ -313,16 +326,15 @@ fn thickness_grip_copy_keeps_type_param_values() {
             .ok()
     };
     assert_eq!(val(&t.ed.model).as_deref(), Some("F-90"));
-    let mark: String = t
-        .ed
-        .model
-        .sql()
-        .query_row(
-            "SELECT value FROM prop WHERE kind='slab_type' AND ref=?1 AND key='Mark'",
-            [st2],
-            |r| r.get(0),
-        )
-        .unwrap();
+    let mark: String =
+        t.ed.model
+            .sql()
+            .query_row(
+                "SELECT value FROM prop WHERE kind='slab_type' AND ref=?1 AND key='Mark'",
+                [st2],
+                |r| r.get(0),
+            )
+            .unwrap();
     assert_eq!(mark, "S1");
     // undo removes the copied rows, the source type keeps its own
     t.ed.model.undo().unwrap();
@@ -733,7 +745,13 @@ fn mirror_array_strings_exist_in_both_languages() {
         }
     }
     for ru in [false, true] {
-        for k in ["x3d.axis.grid", "x3d.axis.wall", "e3d.hint.mirror", "e3d.hint.mirror_second", "e3d.hint.array"] {
+        for k in [
+            "x3d.axis.grid",
+            "x3d.axis.wall",
+            "e3d.hint.mirror",
+            "e3d.hint.mirror_second",
+            "e3d.hint.array",
+        ] {
             assert_ne!(tr(ru, k), k, "{k}");
         }
     }
@@ -783,12 +801,19 @@ fn a_compound_3d_move_failing_midway_leaves_the_model_as_it_was() {
             x: Some(Xform::Move(Vec3::new(2.0, 0.0, 0.0))),
         });
         e.finish_gizmo(&mut t.ed, copy);
-        assert_eq!(t.ed.model.content_hash().unwrap(), h0, "copy={copy}: nothing kept");
+        assert_eq!(
+            t.ed.model.content_hash().unwrap(),
+            h0,
+            "copy={copy}: nothing kept"
+        );
         assert_eq!(t.ed.undo_len(), n0, "copy={copy}: no undo step");
         assert!(near(wall_spec(&t.ed.model, w).unwrap().a.1, 1.0));
     }
     t.ed.undo();
-    assert!(near(wall_spec(&t.ed.model, w).unwrap().a.1, 0.0), "the earlier edit undoes");
+    assert!(
+        near(wall_spec(&t.ed.model, w).unwrap().a.1, 0.0),
+        "the earlier edit undoes"
+    );
 }
 
 fn esc_event() -> egui::Event {
@@ -867,26 +892,29 @@ fn freeform(t: &mut T) -> i64 {
     for i in 0..4 {
         for j in 0..4 {
             let (a, b) = (i as f64 / 3.0 - 0.5, j as f64 / 3.0 - 0.5);
-            ctrl.push(v3(6.0 * i as f64 / 3.0, 6.0 * j as f64 / 3.0, 1.5 * (1.0 - 2.0 * a * a - 2.0 * b * b)));
+            ctrl.push(v3(
+                6.0 * i as f64 / 3.0,
+                6.0 * j as f64 / 3.0,
+                1.5 * (1.0 - 2.0 * a * a - 2.0 * b * b),
+            ));
         }
     }
     let k = nurbs::clamped_knots(4, 3);
     let surface = nurbs::Surface::new(3, 3, k.clone(), k, 4, 4, ctrl, vec![1.0; 16]).unwrap();
     let level = t.ed.level;
-    let id = t
-        .ed
-        .model
-        .add_freeform(&ddc_model::FreeformSpec {
-            level,
-            name: "Canopy".into(),
-            material: "Glulam".into(),
-            surface,
-            thickness: 0.0,
-            side: ddc_model::ShellSide::Normal,
-            trim: nurbs::Trim::default(),
-            origin: "points".into(),
-        })
-        .unwrap();
+    let id =
+        t.ed.model
+            .add_freeform(&ddc_model::FreeformSpec {
+                level,
+                name: "Canopy".into(),
+                material: "Glulam".into(),
+                surface,
+                thickness: 0.0,
+                side: ddc_model::ShellSide::Normal,
+                trim: nurbs::Trim::default(),
+                origin: "points".into(),
+            })
+            .unwrap();
     t.ed.reload().unwrap();
     id
 }
@@ -907,14 +935,18 @@ fn control_point_drag_weight_and_normal_moves_are_one_undo_step_each() {
     let to = g.pos + Vec3::new(0.5, -0.25, 0.0);
     e.commit_grip(&mut t.ed, g.clone(), to);
     let p = t.ed.model.freeform(id).unwrap().surface.ctrl()[5];
-    assert!(near(p.x, before.surface.ctrl()[5].x + 0.5) && near(p.y, before.surface.ctrl()[5].y - 0.25));
+    assert!(
+        near(p.x, before.surface.ctrl()[5].x + 0.5) && near(p.y, before.surface.ctrl()[5].y - 0.25)
+    );
     t.ed.undo();
     assert_eq!(t.ed.model.freeform(id).unwrap(), before);
     // Alt: weight along the normal; the typed value is the weight
     let gw = super::grips::variant(&t.ed.model, z0, &g, true, false);
     assert!(matches!(gw.axis, super::grips::Axis3::Line(_)) && gw.role != g.role);
     assert!(near(gw.value(gw.pos) as f64, 1.0));
-    assert!(!super::grips::preview(&t.ed.model, z0, &gw, gw.typed(2.5, gw.pos)).unwrap()[0].is_empty());
+    assert!(
+        !super::grips::preview(&t.ed.model, z0, &gw, gw.typed(2.5, gw.pos)).unwrap()[0].is_empty()
+    );
     e.commit_grip(&mut t.ed, gw.clone(), gw.typed(2.5, gw.pos));
     let s = t.ed.model.freeform(id).unwrap().surface;
     assert!(near(s.weights()[5], 2.5) && s.ctrl() == before.surface.ctrl());
@@ -925,18 +957,27 @@ fn control_point_drag_weight_and_normal_moves_are_one_undo_step_each() {
     assert_eq!(t.ed.model.freeform(id).unwrap(), before);
     // Shift: along the surface normal at the point's Greville parameters
     let gn = super::grips::variant(&t.ed.model, z0, &g, false, true);
-    let super::grips::Axis3::Line(n) = gn.axis else { panic!("no normal line") };
+    let super::grips::Axis3::Line(n) = gn.axis else {
+        panic!("no normal line")
+    };
     let (gu, gv) = (before.surface.greville_u(), before.surface.greville_v());
     let want = before.surface.normal(gu[1], gv[1]).unwrap().normalized();
     assert!((n - Vec3::new(want.x as f32, want.y as f32, want.z as f32)).length() < 1e-5);
     e.commit_grip(&mut t.ed, gn.clone(), gn.typed(0.4, gn.pos));
     let q = t.ed.model.freeform(id).unwrap().surface.ctrl()[5];
     let o = before.surface.ctrl()[5];
-    assert!(near(q.x, o.x + 0.4 * want.x) && near(q.y, o.y + 0.4 * want.y) && near(q.z, o.z + 0.4 * want.z));
+    assert!(
+        near(q.x, o.x + 0.4 * want.x)
+            && near(q.y, o.y + 0.4 * want.y)
+            && near(q.z, o.z + 0.4 * want.z)
+    );
     t.ed.undo();
     assert_eq!(t.ed.model.freeform(id).unwrap(), before);
     // no modifier: the grip as is
-    assert_eq!(super::grips::variant(&t.ed.model, z0, &g, false, false).axis, g.axis);
+    assert_eq!(
+        super::grips::variant(&t.ed.model, z0, &g, false, false).axis,
+        g.axis
+    );
 }
 
 /// A body picked in 3D, nothing else: Delete and Backspace remove it in one undo step.
@@ -947,22 +988,28 @@ fn delete_and_backspace_remove_a_picked_solid_in_3d() {
     for key in [egui::Key::Delete, egui::Key::Backspace] {
         let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
         let ring = |r: f64| BulgeRing {
-            pts: (0..8).map(|i| std::f64::consts::TAU * i as f64 / 8.0).map(|t| v2(r * t.cos(), r * t.sin())).collect(),
+            pts: (0..8)
+                .map(|i| std::f64::consts::TAU * i as f64 / 8.0)
+                .map(|t| v2(r * t.cos(), r * t.sin()))
+                .collect(),
             bulges: vec![0.0; 8],
         };
-        let id = a
-            .ed
-            .model
-            .add_solid(&SolidSpec {
-                level: a.ed.level,
-                name: "p".into(),
-                void: false,
-                material: "steel".into(),
-                frame: SolidFrame::default(),
-                form: SolidForm::Blend { bottom: ring(1.0), top: ring(0.8), height: 1.0 },
-                ifc: None,
-            })
-            .unwrap();
+        let id =
+            a.ed.model
+                .add_solid(&SolidSpec {
+                    level: a.ed.level,
+                    name: "p".into(),
+                    void: false,
+                    material: "steel".into(),
+                    frame: SolidFrame::default(),
+                    form: SolidForm::Blend {
+                        bottom: ring(1.0),
+                        top: ring(0.8),
+                        height: 1.0,
+                    },
+                    ifc: None,
+                })
+                .unwrap();
         a.ed.reload().unwrap();
         a.view3d = true;
         a.view.e3.sel = vec![Target::new(Cat::Ext(crate::scene_ids::EXT_SOLID), id)];
@@ -978,10 +1025,17 @@ fn delete_and_backspace_remove_a_picked_solid_in_3d() {
             ..Default::default()
         };
         let _ = ctx.run(input, |c| pre_input(&mut a, c));
-        assert!(a.ed.model.solids(None).unwrap().is_empty(), "{key:?}: {:?}", a.ed.status);
+        assert!(
+            a.ed.model.solids(None).unwrap().is_empty(),
+            "{key:?}: {:?}",
+            a.ed.status
+        );
         // nothing of the deleted body stays picked, hovered or outlined
         let t = Target::new(Cat::Ext(crate::scene_ids::EXT_SOLID), id);
-        assert!(a.view.e3.sel.is_empty() && a.ed.selection.is_empty(), "{key:?}");
+        assert!(
+            a.view.e3.sel.is_empty() && a.ed.selection.is_empty(),
+            "{key:?}"
+        );
         assert_ne!(a.view.e3.hover, Some(t));
         assert!(a.view.e3.sel_aabb().is_none());
         assert!(a.ed.highlight().is_none());
@@ -991,11 +1045,17 @@ fn delete_and_backspace_remove_a_picked_solid_in_3d() {
 /// Zoom to selection in 3D frames the picked body's own geometry: a long diagonal bar fills the limiting axis.
 #[test]
 fn zoom_to_selection_frames_the_picked_body_geometry() {
-    use super::pick::{bar, Body, Bodies};
+    use super::pick::{bar, Bodies, Body};
     let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
     let t = Target::new(Cat::Ext(crate::scene_ids::EXT_SOLID), 7);
     // a bar along the plan diagonal: its box is much larger than the bar
-    let (pos, tris) = bar(Vec3::new(2.0, 3.0, 1.0), Vec3::new(3.2, 4.2, 1.0), 0.1, 0.1, Vec3::Z);
+    let (pos, tris) = bar(
+        Vec3::new(2.0, 3.0, 1.0),
+        Vec3::new(3.2, 4.2, 1.0),
+        0.1,
+        0.1,
+        Vec3::Z,
+    );
     let body = Body::own(t, pos.clone(), tris, 0);
     a.view.e3.bodies = Some(Bodies::from_list(vec![body]));
     a.view.e3.sel = vec![t];
@@ -1026,7 +1086,10 @@ fn scale_of_a_solid_is_refused_with_its_name() {
     use ddc_model::{SolidForm, SolidFrame, SolidSpec};
     let mut ed = Editor::new_in_memory().unwrap();
     let ring = |r: f64| BulgeRing {
-        pts: (0..8).map(|i| std::f64::consts::TAU * i as f64 / 8.0).map(|t| v2(r * t.cos(), r * t.sin())).collect(),
+        pts: (0..8)
+            .map(|i| std::f64::consts::TAU * i as f64 / 8.0)
+            .map(|t| v2(r * t.cos(), r * t.sin()))
+            .collect(),
         bulges: vec![0.0; 8],
     };
     let id = ed
@@ -1037,13 +1100,20 @@ fn scale_of_a_solid_is_refused_with_its_name() {
             void: false,
             material: "steel".into(),
             frame: SolidFrame::default(),
-            form: SolidForm::Blend { bottom: ring(1.0), top: ring(0.8), height: 1.0 },
+            form: SolidForm::Blend {
+                bottom: ring(1.0),
+                top: ring(0.8),
+                height: 1.0,
+            },
             ifc: None,
         })
         .unwrap();
     ed.reload().unwrap();
     ed.selection = vec![crate::editor::Sel::Ext(crate::scene_ids::EXT_SOLID, id)];
-    assert!(!crate::interact::sessions::modify::start(&mut ed, crate::modify_tools::Op::Scale));
+    assert!(!crate::interact::sessions::modify::start(
+        &mut ed,
+        crate::modify_tools::Op::Scale
+    ));
     assert!(!crate::interact::sessions::modify::running(&ed));
     let said = ed.status.clone().unwrap_or_default();
     assert!(said.contains("Nothing changed"), "{said}");

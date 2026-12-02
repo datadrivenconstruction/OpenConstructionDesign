@@ -448,7 +448,10 @@ mod foliage_tests {
     fn realistic_foliage_has_no_specular_highlight() {
         let src = include_str!("realistic.wgsl");
         let f = &src[src.find("fn foliage(").unwrap()..src.find("@fragment").unwrap()];
-        assert!(f.contains("wrap") && f.contains("against"), "wrapped diffuse and backlight");
+        assert!(
+            f.contains("wrap") && f.contains("against"),
+            "wrapped diffuse and backlight"
+        );
         assert!(!f.contains("dot(n, h)"), "no sun highlight");
         assert!(src.contains("0x50000000u") && src.contains("i.seed"));
         assert!(include_str!("mesh.wgsl").contains("o.seed = mix32("));
@@ -460,8 +463,14 @@ mod foliage_tests {
     fn glued_shader_modules_validate() {
         let common = include_str!("common.wgsl");
         for (name, src) in [
-            ("mesh", format!("{common}
-{}", include_str!("mesh.wgsl"))),
+            (
+                "mesh",
+                format!(
+                    "{common}
+{}",
+                    include_str!("mesh.wgsl")
+                ),
+            ),
             (
                 "realistic",
                 format!(
@@ -487,13 +496,20 @@ mod foliage_tests {
     /// The composite and occlusion passes read the same uniform block as the scene shaders.
     #[test]
     fn post_shader_validates_with_common() {
-        let src = format!("{}
-{}", include_str!("common.wgsl"), include_str!("post.wgsl"));
+        let src = format!(
+            "{}
+{}",
+            include_str!("common.wgsl"),
+            include_str!("post.wgsl")
+        );
         let m = naga::front::wgsl::parse_str(&src)
             .unwrap_or_else(|e| panic!("post: {}", e.emit_to_string(&src)));
-        naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
-            .validate(&m)
-            .unwrap_or_else(|e| panic!("post: {e:?}"));
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&m)
+        .unwrap_or_else(|e| panic!("post: {e:?}"));
     }
 
     /// Lit shaded faces are tone mapped with the neutral curve and lit by the sky uniform, not
@@ -503,12 +519,25 @@ mod foliage_tests {
         let mesh = include_str!("mesh.wgsl");
         let fs = &mesh[mesh.find("fn fs(i: VOut)").unwrap()..mesh.find("fn fs_glass").unwrap()];
         assert!(fs.contains("tone_neutral(") && fs.contains("sky_ambient(n)"));
-        assert!(!fs.contains("vec3<f32>(0.93, 0.96, 1.0)"), "no private sky colour");
+        assert!(
+            !fs.contains("vec3<f32>(0.93, 0.96, 1.0)"),
+            "no private sky colour"
+        );
         let real = include_str!("realistic.wgsl");
         let fr = &real[real.find("fn fs_real").unwrap()..];
-        assert!(fr.contains("tone_neutral(c * u.tone.x)") && fr.contains("sky_dir(r)") && fr.contains("sky_ambient(n)"));
+        assert!(
+            fr.contains("tone_neutral(c * u.tone.x)")
+                && fr.contains("sky_dir(r)")
+                && fr.contains("sky_ambient(n)")
+        );
         let common = include_str!("common.wgsl");
-        for f in ["fn tone_neutral(", "fn tone_filmic(", "fn sky_ambient(", "fn sky_dir(", "fn haze("] {
+        for f in [
+            "fn tone_neutral(",
+            "fn tone_filmic(",
+            "fn sky_ambient(",
+            "fn sky_dir(",
+            "fn haze(",
+        ] {
             assert!(common.contains(f), "{f}");
         }
     }
@@ -524,7 +553,10 @@ mod foliage_tests {
         assert_eq!(edge_look(8000, true)[0], 3.0);
         let post = include_str!("post.wgsl");
         assert!(post.contains("u.look.x") && post.contains("u.look.y"));
-        assert!(include_str!("mesh.wgsl").contains("smoothstep(0.03, 0.25, px_m)"), "line ink thins with distance");
+        assert!(
+            include_str!("mesh.wgsl").contains("smoothstep(0.03, 0.25, px_m)"),
+            "line ink thins with distance"
+        );
     }
 
     /// Lit faces read the occlusion through the depth-aware smoothing and lift it with the
@@ -538,7 +570,9 @@ mod foliage_tests {
         assert!(fs.contains("ambient_occ_at(i.clip.xy, i.world)") && fs.contains("ao_bounce("));
         let real = include_str!("realistic.wgsl");
         let fr = &real[real.find("fn fs_real").unwrap()..];
-        assert!(fr.contains("ambient_occ_at(i.clip.xy, i.world)") && fr.contains("hemi * 0.62 * aoc"));
+        assert!(
+            fr.contains("ambient_occ_at(i.clip.xy, i.world)") && fr.contains("hemi * 0.62 * aoc")
+        );
     }
 
     /// The fitted shadow rectangle covers what the camera needs, keeps its size and grid while the
@@ -554,11 +588,21 @@ mod foliage_tests {
         assert!((hi.x - lo.x - (hi.y - lo.y)).abs() < 1e-3, "square texels");
         assert!(hi.x - lo.x < 500.0, "much tighter than the whole model");
         // a small camera move keeps the size and the grid
-        let (lo2, hi2) = fit_light_xy(need.0 + Vec2::splat(0.3), need.1 + Vec2::splat(0.3), all.0, all.1);
+        let (lo2, hi2) = fit_light_xy(
+            need.0 + Vec2::splat(0.3),
+            need.1 + Vec2::splat(0.3),
+            all.0,
+            all.1,
+        );
         assert_eq!((hi2 - lo2), (hi - lo));
         assert_eq!(lo2, lo);
         // an empty overlap falls back to the model's extent
-        let (flo, fhi) = fit_light_xy(Vec2::new(900.0, 900.0), Vec2::new(950.0, 950.0), all.0, all.1);
+        let (flo, fhi) = fit_light_xy(
+            Vec2::new(900.0, 900.0),
+            Vec2::new(950.0, 950.0),
+            all.0,
+            all.1,
+        );
         assert!(flo.x <= all.0.x && fhi.x >= all.1.x);
     }
 
@@ -568,7 +612,9 @@ mod foliage_tests {
     fn shadow_shader_uses_texel_bias_and_disc_taps() {
         let mesh = include_str!("mesh.wgsl");
         assert!(mesh.contains("fn shadow_texel_m(") && mesh.contains("fn sun_soft("));
-        assert!(mesh.contains("tm * 0.7") && !mesh.contains("0.0015") && !mesh.contains("n * 0.03"));
+        assert!(
+            mesh.contains("tm * 0.7") && !mesh.contains("0.0015") && !mesh.contains("n * 0.03")
+        );
         assert!(mesh.contains("u.look.z > 0.5"), "penumbra switch");
     }
 
@@ -588,7 +634,10 @@ mod foliage_tests {
     fn glass_and_unsampled_frames_use_the_shared_curves() {
         let mesh = include_str!("mesh.wgsl");
         let g = &mesh[mesh.find("fn fs_glass").unwrap()..];
-        assert!(g.contains("0.04 + 0.96 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0)"), "Schlick reflectance");
+        assert!(
+            g.contains("0.04 + 0.96 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0)"),
+            "Schlick reflectance"
+        );
         assert!(g.contains("sky_dir(r)"), "reflections show the painted sky");
         let post = include_str!("post.wgsl");
         assert!(post.contains("fn smooth_edges") && post.contains("u.look.w > 0.5"));
@@ -602,11 +651,23 @@ mod foliage_tests {
     fn realistic_highlight_is_a_microfacet_lobe_by_roughness() {
         let r = include_str!("realistic.wgsl");
         let f = &r[r.find("fn ggx_sun").unwrap()..r.find("fn fs_real").unwrap()];
-        assert!(f.contains("a2 / (3.14159265 * dd * dd)"), "GGX distribution");
+        assert!(
+            f.contains("a2 / (3.14159265 * dd * dd)"),
+            "GGX distribution"
+        );
         assert!(f.contains("pow(1.0 - vh, 5.0)"), "Schlick Fresnel");
-        assert!(f.contains("smoothstep(0.0, 0.08, nl)"), "no blow-up at grazing sun");
+        assert!(
+            f.contains("smoothstep(0.0, 0.08, nl)"),
+            "no blow-up at grazing sun"
+        );
         let main = &r[r.find("fn fs_real").unwrap()..];
-        assert!(main.contains("ggx_sun(n, v, l, h, rough, mix(vec3<f32>(0.04), base, metal))"), "dielectric F0 0.04, metal takes its colour");
-        assert!(main.contains("* 0.3 * (1.0 - metal)"), "wide sheen for dielectrics");
+        assert!(
+            main.contains("ggx_sun(n, v, l, h, rough, mix(vec3<f32>(0.04), base, metal))"),
+            "dielectric F0 0.04, metal takes its colour"
+        );
+        assert!(
+            main.contains("* 0.3 * (1.0 - metal)"),
+            "wide sheen for dielectrics"
+        );
     }
 }

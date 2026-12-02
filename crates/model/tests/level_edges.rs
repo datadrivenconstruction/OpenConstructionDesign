@@ -27,8 +27,15 @@ fn state(m: &Model) -> Vec<String> {
 }
 
 fn heights(m: &Model) -> Vec<f64> {
-    let mut st = m.sql().prepare("SELECT height FROM wall ORDER BY id").unwrap();
-    let v = st.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
+    let mut st = m
+        .sql()
+        .prepare("SELECT height FROM wall ORDER BY id")
+        .unwrap();
+    let v = st
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(|r| r.unwrap())
+        .collect();
     v
 }
 
@@ -38,7 +45,13 @@ fn topped() -> (Model, i64, i64, i64) {
     let l1 = m.add_level("L1", 0.0).unwrap();
     let l2 = m.add_level("L2", 3.0).unwrap();
     let t = m
-        .add_wall_type("W", &[LayerSpec { material: "c".into(), thickness: 0.2 }])
+        .add_wall_type(
+            "W",
+            &[LayerSpec {
+                material: "c".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let w = m
         .add_wall(&WallSpec {
@@ -82,7 +95,10 @@ fn delete_into_wall_topped_by_target_keeps_height() {
         Err(_) => assert_eq!(state(&m), before, "refused delete writes nothing"),
         Ok(()) => {
             let h = heights(&m);
-            assert!(h.iter().all(|h| *h > 0.0), "no zero or negative height: {h:?}");
+            assert!(
+                h.iter().all(|h| *h > 0.0),
+                "no zero or negative height: {h:?}"
+            );
             assert_eq!(h, vec![3.0], "wall keeps its height");
         }
     }

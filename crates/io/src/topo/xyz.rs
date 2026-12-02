@@ -535,10 +535,17 @@ mod tests {
         assert_eq!(xyz_unit(mm), Some(SurveyUnit::Mm));
         let p = preview_xyz(mm, 5, &XyzOptions::default());
         assert_eq!(p.unit, Some(SurveyUnit::Mm));
-        assert_eq!(p.points[0], Some((1000.0, 2000.0, 101500.0)), "preview in file units");
+        assert_eq!(
+            p.points[0],
+            Some((1000.0, 2000.0, 101500.0)),
+            "preview in file units"
+        );
         let s = parse_xyz(mm).unwrap();
         assert!((s.points[0].0 - 1.0).abs() < 1e-12 && (s.points[0].2 - 101.5).abs() < 1e-12);
-        assert!((s.points[1].0 - 3.5005).abs() < 1e-12, "decimal comma per file, then scaled");
+        assert!(
+            (s.points[1].0 - 3.5005).abs() < 1e-12,
+            "decimal comma per file, then scaled"
+        );
         let as_m = parse_xyz_with(
             mm,
             &XyzOptions {
@@ -550,7 +557,10 @@ mod tests {
         assert_eq!(as_m.points[0], (1000.0, 2000.0, 101500.0));
         // `# units:` comment, and ft in a TSV header
         assert_eq!(xyz_unit("# units: ft\n1 2 3\n"), Some(SurveyUnit::Ft));
-        assert_eq!(xyz_unit("E [ft]\tN [ft]\tZ [ft]\n1\t2\t3\n"), Some(SurveyUnit::Ft));
+        assert_eq!(
+            xyz_unit("E [ft]\tN [ft]\tZ [ft]\n1\t2\t3\n"),
+            Some(SurveyUnit::Ft)
+        );
         // no unit, or coordinate cells that disagree: the dialog asks
         assert_eq!(xyz_unit("x y z\n1 2 3\n"), None);
         assert_eq!(xyz_unit("x(m);y(m);z(mm)\n1;2;3\n"), None);
@@ -569,7 +579,10 @@ mod tests {
         )
         .unwrap();
         for (a, b) in m.points.iter().zip(&mm.points) {
-            let d = (a.0 - b.0).abs().max((a.1 - b.1).abs()).max((a.2 - b.2).abs());
+            let d = (a.0 - b.0)
+                .abs()
+                .max((a.1 - b.1).abs())
+                .max((a.2 - b.2).abs());
             assert!(d < 1e-9, "{a:?} vs {b:?}");
         }
         assert_eq!(m.points.len(), mm.points.len());

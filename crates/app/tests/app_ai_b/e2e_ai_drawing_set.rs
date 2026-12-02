@@ -61,7 +61,11 @@ fn drawing_set_is_previewed_applied_and_regenerated_in_place() {
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let again: serde_json::Value = serde_json::from_str(&results[0].0).unwrap();
     assert_eq!(again["unchanged"], true, "{again}");
-    assert_eq!(again["changes"], json!({"created": 0, "changed": 0, "deleted": 0}), "{again}");
+    assert_eq!(
+        again["changes"],
+        json!({"created": 0, "changed": 0, "deleted": 0}),
+        "{again}"
+    );
     assert!(again["item"].is_null(), "{again}");
     assert!(s.plan().is_none_or(|p| p.items.is_empty()), "no card");
     assert_eq!(live_hash(&ed.model), live, "nothing written");
@@ -107,7 +111,14 @@ fn a_set_edited_by_hand_is_not_unchanged() {
                     _ => None,
                 })
                 .expect("a placed view");
-            let mut d = ed.model.view_defs().unwrap().into_iter().find(|v| v.0 == id).unwrap().1;
+            let mut d = ed
+                .model
+                .view_defs()
+                .unwrap()
+                .into_iter()
+                .find(|v| v.0 == id)
+                .unwrap()
+                .1;
             d.name.push_str(" by hand");
             ed.model.update_view_def(id, &d).unwrap();
         }),

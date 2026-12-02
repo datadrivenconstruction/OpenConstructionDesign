@@ -18,7 +18,12 @@ pub struct Loaded {
 impl Loaded {
     /// A model made in memory (`ddc run --new`).
     pub fn of(model: Model) -> Loaded {
-        Loaded { model, kind: "ddc", warnings: vec![], _work: None }
+        Loaded {
+            model,
+            kind: "ddc",
+            warnings: vec![],
+            _work: None,
+        }
     }
 }
 
@@ -60,14 +65,17 @@ fn load_project(path: &Path) -> Result<Loaded, String> {
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let work = std::env::temp_dir().join(format!("ddc-cli-{}-{n}.ddc", std::process::id()));
     let guard = Work(work.clone());
-    let opened = ddc_model::open_project_copy(path, &work, false, &mut |_, _| Ok(()))
-        .map_err(|e| match e {
+    let opened = ddc_model::open_project_copy(path, &work, false, &mut |_, _| Ok(())).map_err(
+        |e| match e {
             ddc_model::ProjectError::Damaged(_)
-            | ddc_model::ProjectError::Model(ddc_model::Error::Corrupt(_) | ddc_model::Error::Db(_)) => {
+            | ddc_model::ProjectError::Model(
+                ddc_model::Error::Corrupt(_) | ddc_model::Error::Db(_),
+            ) => {
                 format!("{} is damaged or not a .ddc project", path.display())
             }
             e => e.to_string(),
-        })?;
+        },
+    )?;
     let mut warnings = vec![];
     if let Some(v) = opened.upgraded_from {
         warnings.push(format!("project format v{v} upgraded in memory only"));
@@ -94,7 +102,10 @@ fn load_ifc(path: &Path) -> Result<Loaded, String> {
 fn load_mesh(path: &Path) -> Result<Loaded, String> {
     let mut model = mem()?;
     let (set, warnings) = ddc_io::meshx::read_file(path, None)?;
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     ddc_io::meshx::import_into(&mut model, &set, &name, None)?;
     Ok(Loaded {
         model,

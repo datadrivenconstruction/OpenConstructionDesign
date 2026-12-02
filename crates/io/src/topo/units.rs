@@ -169,7 +169,12 @@ pub fn span(src: &TopoSource) -> Option<Span> {
     let mut add = |p: (f64, f64, f64), with_z: bool| {
         any = true;
         let n = if with_z { 3 } else { 2 };
-        for ((l, h), v) in lo.iter_mut().zip(hi.iter_mut()).zip([p.0, p.1, p.2]).take(n) {
+        for ((l, h), v) in lo
+            .iter_mut()
+            .zip(hi.iter_mut())
+            .zip([p.0, p.1, p.2])
+            .take(n)
+        {
             *l = l.min(v);
             *h = h.max(v);
         }
@@ -297,14 +302,27 @@ mod tests {
     #[test]
     fn header_cells_and_comments_name_units() {
         assert_eq!(split_unit("x(mm)"), ("x".into(), Some(SurveyUnit::Mm)));
-        assert_eq!(split_unit("Easting [m]"), ("Easting".into(), Some(SurveyUnit::M)));
+        assert_eq!(
+            split_unit("Easting [m]"),
+            ("Easting".into(), Some(SurveyUnit::M))
+        );
         assert_eq!(split_unit("z_ft"), ("z".into(), Some(SurveyUnit::Ft)));
-        assert_eq!(split_unit("Z (US ft)"), ("Z".into(), Some(SurveyUnit::UsFt)));
+        assert_eq!(
+            split_unit("Z (US ft)"),
+            ("Z".into(), Some(SurveyUnit::UsFt))
+        );
         assert_eq!(split_unit("x, cm"), ("x".into(), Some(SurveyUnit::Cm)));
         assert_eq!(split_unit("N in"), ("N".into(), Some(SurveyUnit::In)));
-        assert_eq!(split_unit("x(\u{43c}\u{43c})"), ("x".into(), Some(SurveyUnit::Mm)));
+        assert_eq!(
+            split_unit("x(\u{43c}\u{43c})"),
+            ("x".into(), Some(SurveyUnit::Mm))
+        );
         assert_eq!(split_unit("elevation"), ("elevation".into(), None));
-        assert_eq!(split_unit("m"), ("m".into(), None), "a bare unit is no column");
+        assert_eq!(
+            split_unit("m"),
+            ("m".into(), None),
+            "a bare unit is no column"
+        );
         assert_eq!(comment_unit("# units: mm"), Some(SurveyUnit::Mm));
         assert_eq!(comment_unit("// Unit = ft"), Some(SurveyUnit::Ft));
         assert_eq!(comment_unit("# survey of lot 5"), None);
@@ -325,13 +343,20 @@ mod tests {
         let flat = src(vec![(0.0, 0.0, 0.0), (45_000.0, 30_000.0, 1_200.0)]);
         assert_eq!(guess_by_extent(span(&flat)), SurveyUnit::Mm);
         // geodetic metres: large coordinates, small span
-        let m = src(vec![(512_300.0, 6_123_400.0, 100.0), (512_380.0, 6_123_460.0, 104.0)]);
+        let m = src(vec![
+            (512_300.0, 6_123_400.0, 100.0),
+            (512_380.0, 6_123_460.0, 104.0),
+        ]);
         assert_eq!(guess_by_extent(span(&m)), SurveyUnit::M);
         assert_eq!(guess_by_extent(None), SurveyUnit::M);
         let g = guess(None, span(&mm));
         assert_eq!((g.unit, g.source), (SurveyUnit::Mm, UnitSource::Extent));
         let h = guess(Some(SurveyUnit::Ft), span(&mm));
-        assert_eq!((h.unit, h.source), (SurveyUnit::Ft, UnitSource::Header), "header wins");
+        assert_eq!(
+            (h.unit, h.source),
+            (SurveyUnit::Ft, UnitSource::Header),
+            "header wins"
+        );
     }
 
     #[test]

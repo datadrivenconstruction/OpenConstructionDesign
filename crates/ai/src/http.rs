@@ -5,11 +5,11 @@
 //! and on stop simply drops the receiver.
 
 use crate::egress::{is_local_url, EgressGuard};
+use crate::gateway::{parse_model_infos, Balance, ModelInfo};
 use crate::profile::{header_is_secret, AuthKind, Profile};
 use crate::provider::{
     image_base64, image_note, images_of, ChatRequest, Flow, Provider, ProviderError, StreamEvent,
 };
-use crate::gateway::{parse_model_infos, Balance, ModelInfo};
 use crate::secret::Secret;
 use crate::sse::{SseEvent, SseParser};
 use serde_json::Value as J;
@@ -312,7 +312,9 @@ impl HttpProvider {
 
     /// Each part on its own: a server without one of the two paths still reports the other.
     fn balance_inner(&self) -> Option<Balance> {
-        let ask = |path: &str, read: fn(&J) -> Option<f64>| self.get_json(path).ok().and_then(|d| read(&d));
+        let ask = |path: &str, read: fn(&J) -> Option<f64>| {
+            self.get_json(path).ok().and_then(|d| read(&d))
+        };
         let b = Balance {
             account: ask(crate::gateway::CREDITS_PATH, crate::gateway::parse_credits),
             key: ask(crate::gateway::KEY_PATH, crate::gateway::parse_key_left),
@@ -377,7 +379,9 @@ fn cut_short(ev: &SseEvent, e: ProviderError) -> ProviderError {
 #[cfg(target_arch = "wasm32")]
 fn build_agent(_local: bool, _sends_secret: bool) -> Result<ureq::Agent, ProviderError> {
     // the browser build has no sockets: AI calls go through the host (ERP AI profile)
-    Err(ProviderError::Network("AI providers are reached through the ERP in the browser".into()))
+    Err(ProviderError::Network(
+        "AI providers are reached through the ERP in the browser".into(),
+    ))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -805,7 +809,9 @@ mod tests {
         let cfg = HttpCfg {
             agent: ureq::AgentBuilder::new().build(),
             base: "https://h.test/v1".into(),
-            auth: AuthKind::Query { name: "x-pass".into() },
+            auth: AuthKind::Query {
+                name: "x-pass".into(),
+            },
             key: Some(Secret::new("fake/SECRET+r107=")),
             headers: vec![],
             header_secrets: vec![],
@@ -1276,7 +1282,10 @@ mod tests {
         let srv = serve(response("403 Forbidden", "", body), 0);
         let (r, _) = run(provider(&srv.base, Protocol::ChatCompletions).as_ref());
         assert!(matches!(r, Err(ProviderError::KeyLimit(_))), "{r:?}");
-        let srv = serve(response("403 Forbidden", "", br#"{"error":"forbidden"}"#), 0);
+        let srv = serve(
+            response("403 Forbidden", "", br#"{"error":"forbidden"}"#),
+            0,
+        );
         let (r, _) = run(provider(&srv.base, Protocol::ChatCompletions).as_ref());
         assert_eq!(r, Err(ProviderError::Auth));
     }
@@ -1300,7 +1309,10 @@ mod tests {
         let p = provider(&srv.base, Protocol::ChatCompletions);
         let l = p.list_model_infos().unwrap();
         assert_eq!(l.len(), 1);
-        assert_eq!((l[0].price_in_per_mtok, l[0].price_out_per_mtok), (Some(1.0), Some(2.0)));
+        assert_eq!(
+            (l[0].price_in_per_mtok, l[0].price_out_per_mtok),
+            (Some(1.0), Some(2.0))
+        );
         assert_eq!(l[0].context_tokens, Some(32_000));
         assert_eq!(p.list_models().unwrap(), vec!["m1".to_string()]);
     }
@@ -1308,15 +1320,41 @@ mod tests {
     #[test]
     fn balance_from_account_and_key_paths_and_none_when_not_reported() {
         let srv = serve_routes(vec![
-            ("GET /v1/credits ", response("200 OK", "", br#"{"data":{"total_credits":5,"total_usage":1.5}}"#)),
-            ("GET /v1/key ", response("200 OK", "", br#"{"data":{"limit_remaining":2}}"#)),
+            (
+                "GET /v1/credits ",
+                response(
+                    "200 OK",
+                    "",
+                    br#"{"data":{"total_credits":5,"total_usage":1.5}}"#,
+                ),
+            ),
+            (
+                "GET /v1/key ",
+                response("200 OK", "", br#"{"data":{"limit_remaining":2}}"#),
+            ),
         ]);
-        let b = provider(&srv.base, Protocol::ChatCompletions).balance().unwrap().unwrap();
-        assert_eq!(b, Balance { account: Some(3.5), key: Some(2.0) });
+        let b = provider(&srv.base, Protocol::ChatCompletions)
+            .balance()
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            b,
+            Balance {
+                account: Some(3.5),
+                key: Some(2.0)
+            }
+        );
         let seen = srv.seen.lock().unwrap();
-        assert!(seen.iter().all(|r| r.contains("authorization: bearer") || r.contains("Authorization: Bearer")));
+        assert!(seen
+            .iter()
+            .all(|r| r.contains("authorization: bearer") || r.contains("Authorization: Bearer")));
         drop(seen);
         let srv = serve_routes(vec![]);
-        assert_eq!(provider(&srv.base, Protocol::ChatCompletions).balance().unwrap(), None);
+        assert_eq!(
+            provider(&srv.base, Protocol::ChatCompletions)
+                .balance()
+                .unwrap(),
+            None
+        );
     }
 }

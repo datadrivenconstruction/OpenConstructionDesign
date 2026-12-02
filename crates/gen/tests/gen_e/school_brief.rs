@@ -20,7 +20,8 @@ use serde_json::json;
 /// four wings must share out instead of overflowing the storey's slots.
 #[test]
 fn a_four_storey_courtyard_school_builds() {
-    let rooms = json!([{"kind": "classroom", "area": 60, "count": 12}, {"kind": "gym", "area": 300}]);
+    let rooms =
+        json!([{"kind": "classroom", "area": 60, "count": 12}, {"kind": "gym", "area": 300}]);
     for v in [
         json!({"typology": "school_campus", "floors": 4, "rooms": rooms, "design": {"massing": "courtyard"}}),
         json!({"typology": "school_campus", "floors": 4, "rooms": rooms, "lift": true,
@@ -31,17 +32,33 @@ fn a_four_storey_courtyard_school_builds() {
         let s = parse_spec(&v).unwrap_or_else(|e| panic!("{v}: {e}"));
         let p = build_project(&s).unwrap_or_else(|e| panic!("{v}: {e}"));
         assert!(p.storeys.len() >= 4, "{v}");
-        let names: Vec<String> =
-            p.storeys.iter().flat_map(|s| s.layout.rooms.iter().map(|r| r.name.to_lowercase())).collect();
-        assert!(names.iter().filter(|n| n.contains("class")).count() >= 12, "{v}: {names:?}");
-        assert!(names.iter().any(|n| n.contains("gym") || n.contains("sport")), "{v}: {names:?}");
+        let names: Vec<String> = p
+            .storeys
+            .iter()
+            .flat_map(|s| s.layout.rooms.iter().map(|r| r.name.to_lowercase()))
+            .collect();
+        assert!(
+            names.iter().filter(|n| n.contains("class")).count() >= 12,
+            "{v}: {names:?}"
+        );
+        assert!(
+            names
+                .iter()
+                .any(|n| n.contains("gym") || n.contains("sport")),
+            "{v}: {names:?}"
+        );
         let g = check_project(&s, &p);
         assert!(g.passed(), "{v}: {:?}", g.failures);
         // the site keeps a paved walk at every entrance
         let l = &p.storeys[0].layout;
-        let path: Vec<(f64, f64)> =
-            l.fixtures.iter().filter(|f| f.family == "Paving Slab" && f.ty == "Path").map(|f| f.at).collect();
-        let built = |q: (f64, f64)| inside(&l.slab, q) && !l.slab_holes.iter().any(|h| inside(h, q));
+        let path: Vec<(f64, f64)> = l
+            .fixtures
+            .iter()
+            .filter(|f| f.family == "Paving Slab" && f.ty == "Path")
+            .map(|f| f.at)
+            .collect();
+        let built =
+            |q: (f64, f64)| inside(&l.slab, q) && !l.slab_holes.iter().any(|h| inside(h, q));
         // every door in an exterior wall is an entrance: open ground on one side of it (the
         // joints of the wings are inner walls)
         let doors: Vec<(f64, f64)> = l
@@ -54,13 +71,20 @@ fn a_four_storey_courtyard_school_builds() {
                 let n = d.0.hypot(d.1);
                 let at = (w.a.0 + d.0 / n * t, w.a.1 + d.1 / n * t);
                 let side = |s: f64| (at.0 - d.1 / n * s, at.1 + d.0 / n * s);
-                assert!(!built(side(1.0)) || !built(side(-1.0)), "{v}: the exterior door at {at:?} has building on both sides");
+                assert!(
+                    !built(side(1.0)) || !built(side(-1.0)),
+                    "{v}: the exterior door at {at:?} has building on both sides"
+                );
                 at
             })
             .collect();
         assert!(!doors.is_empty(), "{v}");
         for d in doors {
-            let pads = l.fixtures.iter().filter(|f| f.family == "Paving Slab" && f.ty != "Path").count();
+            let pads = l
+                .fixtures
+                .iter()
+                .filter(|f| f.family == "Paving Slab" && f.ty != "Path")
+                .count();
             assert!(
                 path.iter().any(|q| (q.0 - d.0).hypot(q.1 - d.1) < 2.5),
                 "{v}: no path at the door {d:?} ({} path tiles, {pads} pads, {} fixtures on the ground storey)",
@@ -73,6 +97,11 @@ fn a_four_storey_courtyard_school_builds() {
 
 #[test]
 fn a_site_rule_under_site_names_its_rules_path() {
-    let e = parse_spec(&json!({"typology": "school_campus", "site": {"path_width": 3}})).unwrap_err().to_string();
-    assert!(e.contains("\"site.path_width\"") && e.contains("rules"), "{e}");
+    let e = parse_spec(&json!({"typology": "school_campus", "site": {"path_width": 3}}))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        e.contains("\"site.path_width\"") && e.contains("rules"),
+        "{e}"
+    );
 }

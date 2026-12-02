@@ -50,9 +50,16 @@ fn a_twelve_plot_block_is_drafted_and_applied_in_one_step() {
     let r = parsed(&results[0].0);
     assert_eq!(r["buildings"], 12, "{r}");
     assert_eq!(r["block"]["passed"], true, "{r}");
-    assert!(r["block"]["min_gap_m"].as_f64().unwrap() >= r["block"]["rules"]["block.spacing"].as_f64().unwrap());
+    assert!(
+        r["block"]["min_gap_m"].as_f64().unwrap()
+            >= r["block"]["rules"]["block.spacing"].as_f64().unwrap()
+    );
     assert_eq!(plan_of(&s).items.len(), 12, "one item per building");
-    assert_eq!(count(&ed.model, "wall"), 0, "a draft never touches the model");
+    assert_eq!(
+        count(&ed.model, "wall"),
+        0,
+        "a draft never touches the model"
+    );
     let t = Instant::now();
     apply_and_check(&mut s, &mut ed);
     eprintln!(
@@ -61,7 +68,12 @@ fn a_twelve_plot_block_is_drafted_and_applied_in_one_step() {
         t.elapsed().as_secs_f64()
     );
     let stored = project_plan::stored(&ed.model).unwrap();
-    assert_eq!(stored.len(), 12, "{:?}", stored.iter().map(|p| &p.0).collect::<Vec<_>>());
+    assert_eq!(
+        stored.len(),
+        12,
+        "{:?}",
+        stored.iter().map(|p| &p.0).collect::<Vec<_>>()
+    );
     assert!(count(&ed.model, "wall") > 12 * 4);
 }
 
@@ -108,24 +120,42 @@ fn the_city_block_brief_is_one_call_with_the_asked_storeys_and_gaps() {
     assert!(!results[0].1, "{}", results[0].0);
     let r = parsed(&results[0].0);
     assert_eq!(r["buildings"], 4, "{r}");
-    assert!(r["block"]["min_gap_m"].as_f64().unwrap() + 1e-3 >= 12.0, "{r}");
+    assert!(
+        r["block"]["min_gap_m"].as_f64().unwrap() + 1e-3 >= 12.0,
+        "{r}"
+    );
     let floors: Vec<(String, u64)> = r["per_plot"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|p| (p["plot"].as_str().unwrap().to_string(), p["facts"]["floors"].as_u64().unwrap()))
+        .map(|p| {
+            (
+                p["plot"].as_str().unwrap().to_string(),
+                p["facts"]["floors"].as_u64().unwrap(),
+            )
+        })
         .collect();
-    let want: Vec<(String, u64)> = [("N", 9), ("E", 6), ("SW", 3), ("M", 2)].iter().map(|x| (x.0.to_string(), x.1)).collect();
+    let want: Vec<(String, u64)> = [("N", 9), ("E", 6), ("SW", 3), ("M", 2)]
+        .iter()
+        .map(|x| (x.0.to_string(), x.1))
+        .collect();
     assert_eq!(floors, want, "{r}");
     apply_and_check(&mut s, &mut ed);
     assert_eq!(project_plan::stored(&ed.model).unwrap().len(), 4);
     // nine storeys of the tallest building plus its roof
-    assert!(count(&ed.model, "level") >= 10, "levels {}", count(&ed.model, "level"));
+    assert!(
+        count(&ed.model, "level") >= 10,
+        "levels {}",
+        count(&ed.model, "level")
+    );
 }
 
 /// `origin [x, y]` from a refusal.
 fn origin_in(text: &str) -> J {
-    let at = text.find("origin [").unwrap_or_else(|| panic!("no origin in {text}")) + "origin ".len();
+    let at = text
+        .find("origin [")
+        .unwrap_or_else(|| panic!("no origin in {text}"))
+        + "origin ".len();
     let end = at + text[at..].find(']').unwrap() + 1;
     serde_json::from_str(&text[at..end]).unwrap()
 }
@@ -136,17 +166,31 @@ fn a_project_on_top_of_another_is_refused_with_a_free_origin() {
     let office = json!({"spec": {"typology": "office", "floors": 2}});
     let school = json!({"spec": {"typology": "school", "floors": 2}});
     // both at the default origin: the second would stand inside the first
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", office), tool("generate_project", school.clone())]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![
+            tool("generate_project", office),
+            tool("generate_project", school.clone()),
+        ],
+    );
     let results = tool_results(&provider);
     assert!(!results[0].1, "{}", results[0].0);
     assert!(results[1].1, "{}", results[1].0);
-    assert!(results[1].0.contains("overlaps P1") && results[1].0.contains("block.spacing"), "{}", results[1].0);
+    assert!(
+        results[1].0.contains("overlaps P1") && results[1].0.contains("block.spacing"),
+        "{}",
+        results[1].0
+    );
     assert_eq!(plan_of(&s).items.len(), 1);
     apply_and_check(&mut s, &mut ed);
     // the applied project is a neighbour too
     let (_, provider) = run(&mut ed, vec![tool("generate_project", school.clone())]);
     let results = tool_results(&provider);
-    assert!(results[0].1 && results[0].0.contains("overlaps P1"), "{}", results[0].0);
+    assert!(
+        results[0].1 && results[0].0.contains("overlaps P1"),
+        "{}",
+        results[0].0
+    );
     let mut moved = school;
     moved["spec"]["origin"] = origin_in(&results[0].0);
     let (mut s, provider) = run(&mut ed, vec![tool("generate_project", moved)]);

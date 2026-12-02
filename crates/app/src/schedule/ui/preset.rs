@@ -133,7 +133,11 @@ mod tests {
     fn a_preset_becomes_the_views_own_state() {
         let (ed, n) = walls();
         let tb = schedule::build_in(&ed, Cat::Walls, false);
-        let ty = tb.cols.iter().find(|c| c.key == "type").map(|c| c.key.clone());
+        let ty = tb
+            .cols
+            .iter()
+            .find(|c| c.key == "type")
+            .map(|c| c.key.clone());
         let ty = ty.expect("walls have a type column");
         let p = Preset {
             cat: Cat::Walls,
@@ -179,7 +183,10 @@ mod tests {
         assert!(l.lines.is_empty());
         assert_eq!(l.cols.len(), tb.cols.len());
         // a filter that matches nothing leaves nothing
-        let none = Preset { filters: vec![("id".into(), "=-5".into())], ..p };
+        let none = Preset {
+            filters: vec![("id".into(), "=-5".into())],
+            ..p
+        };
         assert!(none.lay(&tb, ed.tool.units).ord.is_empty());
     }
 }

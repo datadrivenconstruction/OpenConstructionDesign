@@ -14,16 +14,34 @@ pub(super) fn editor() -> Editor {
 }
 
 pub(super) fn sql(ed: &Editor, q: &str) {
-    ed.model.sql().execute_batch(q).unwrap_or_else(|e| panic!("{q}: {e}"));
+    ed.model
+        .sql()
+        .execute_batch(q)
+        .unwrap_or_else(|e| panic!("{q}: {e}"));
 }
 
 pub(super) fn level(ed: &Editor) -> i64 {
-    ed.model.sql().query_row("SELECT id FROM level ORDER BY elevation LIMIT 1", [], |r| r.get(0)).unwrap()
+    ed.model
+        .sql()
+        .query_row("SELECT id FROM level ORDER BY elevation LIMIT 1", [], |r| {
+            r.get(0)
+        })
+        .unwrap()
 }
 
 pub(super) fn member_type(ed: &Editor, name: &str) -> i64 {
-    sql(ed, &format!("INSERT INTO member_type(name, shape, material) VALUES('{name}', 'pipe', 'steel')"));
-    ed.model.sql().query_row("SELECT id FROM member_type WHERE name = ?1", [name], |r| r.get(0)).unwrap()
+    sql(
+        ed,
+        &format!(
+            "INSERT INTO member_type(name, shape, material) VALUES('{name}', 'pipe', 'steel')"
+        ),
+    );
+    ed.model
+        .sql()
+        .query_row("SELECT id FROM member_type WHERE name = ?1", [name], |r| {
+            r.get(0)
+        })
+        .unwrap()
 }
 
 pub(super) fn brace(ed: &Editor, lv: i64, mt: i64, a: [f64; 3], b: [f64; 3]) {
@@ -76,7 +94,13 @@ pub(super) fn tower(ed: &Editor) {
             beam(ed, lv, mt, [cx * r, cy * r, z], [nx * r, ny * r, z]);
             if k < 30 {
                 let r2 = tower_r(z + 10.0);
-                brace(ed, lv, mt, [cx * r, cy * r, z], [cx * r2, cy * r2, z + 10.0]);
+                brace(
+                    ed,
+                    lv,
+                    mt,
+                    [cx * r, cy * r, z],
+                    [cx * r2, cy * r2, z + 10.0],
+                );
             }
         }
     }
@@ -85,12 +109,22 @@ pub(super) fn tower(ed: &Editor) {
 pub(super) fn run_case(ed: &Editor, toml: &str, answer: &str) -> Vec<OracleResult> {
     let c = Case::parse(toml).unwrap();
     let facts = Facts::read(&ed.model).unwrap();
-    let cx = EvalCx { ed, facts: &facts, before: None, answer, ifc: None, errors_before: 0, receipts: &[] };
+    let cx = EvalCx {
+        ed,
+        facts: &facts,
+        before: None,
+        answer,
+        ifc: None,
+        errors_before: 0,
+        receipts: &[],
+    };
     evaluate(&c, &cx)
 }
 
 pub(super) fn one<'a>(rs: &'a [OracleResult], name: &str) -> &'a OracleResult {
-    rs.iter().find(|r| r.name == name).unwrap_or_else(|| panic!("no oracle {name}: {rs:?}"))
+    rs.iter()
+        .find(|r| r.name == name)
+        .unwrap_or_else(|| panic!("no oracle {name}: {rs:?}"))
 }
 
 #[test]
@@ -110,14 +144,27 @@ fn case_toml_roundtrip() {
 
 #[test]
 fn evals_order_hard_first() {
-    let mk = |id: &str, tier: &str| Case::parse(&format!("id = \"{id}\"\ntier = \"{tier}\"\n[[turn]]\nsay = \"x\"\n")).unwrap();
-    let v = case::ordered(vec![mk("S01", "smoke"), mk("H02", "hard"), mk("E1", "edit"), mk("H01", "hard")]);
+    let mk = |id: &str, tier: &str| {
+        Case::parse(&format!(
+            "id = \"{id}\"\ntier = \"{tier}\"\n[[turn]]\nsay = \"x\"\n"
+        ))
+        .unwrap()
+    };
+    let v = case::ordered(vec![
+        mk("S01", "smoke"),
+        mk("H02", "hard"),
+        mk("E1", "edit"),
+        mk("H01", "hard"),
+    ]);
     let ids: Vec<_> = v.iter().map(|c| c.id.as_str()).collect();
     assert_eq!(ids, ["H01", "H02", "E1", "S01"]);
     let all = case::load_dir(&case::evals_dir().join("cases")).unwrap();
     let first_smoke = all.iter().position(|c| c.tier == "smoke").unwrap();
     assert!(all[..first_smoke].iter().all(|c| c.tier != "smoke"));
-    assert!(all.iter().position(|c| c.id.starts_with('H')).unwrap() < all.iter().position(|c| c.id.starts_with('S')).unwrap());
+    assert!(
+        all.iter().position(|c| c.id.starts_with('H')).unwrap()
+            < all.iter().position(|c| c.id.starts_with('S')).unwrap()
+    );
 }
 
 #[test]
@@ -163,7 +210,10 @@ max = 124.0
     // 30 / r(250) with r(250) = 8 + 22/36
     let facts = Facts::read(&ed.model).unwrap();
     let (r, taper, dev) = super::geom_oracles::profile(&facts).unwrap();
-    assert!((r[0] - 30.0).abs() < 1e-9 && (r[5] - tower_r(250.0)).abs() < 1e-9, "{r:?}");
+    assert!(
+        (r[0] - 30.0).abs() < 1e-9 && (r[5] - tower_r(250.0)).abs() < 1e-9,
+        "{r:?}"
+    );
     assert!((taper - 30.0 / tower_r(250.0)).abs() < 1e-9, "{taper}");
     assert!((dev - 11.0 / 3.0 / 30.0).abs() < 1e-3, "{dev}");
 }
@@ -176,7 +226,13 @@ fn oracle_tower_too_straight_fails() {
     for k in 0..30 {
         let z = 10.0 * k as f64;
         for (cx, cy) in [(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)] {
-            brace(&ed, lv, mt, [cx * 30.0, cy * 30.0, z], [cx * 30.0, cy * 30.0, z + 10.0]);
+            brace(
+                &ed,
+                lv,
+                mt,
+                [cx * 30.0, cy * 30.0, z],
+                [cx * 30.0, cy * 30.0, z + 10.0],
+            );
         }
     }
     let rs = run_case(
@@ -237,9 +293,15 @@ min = 20.0
     for r in &rs {
         assert!(!r.pass, "{r:?}");
     }
-    assert!(one(&rs, "count gridshell_nonexistent").measured.contains("no capability"));
-    assert!(one(&rs, "geom double_curve").measured.contains("no shell nodes"));
-    assert!(one(&rs, "geom no_such_oracle").measured.contains("unknown oracle kind"));
+    assert!(one(&rs, "count gridshell_nonexistent")
+        .measured
+        .contains("no capability"));
+    assert!(one(&rs, "geom double_curve")
+        .measured
+        .contains("no shell nodes"));
+    assert!(one(&rs, "geom no_such_oracle")
+        .measured
+        .contains("unknown oracle kind"));
 }
 
 #[test]
@@ -266,19 +328,39 @@ min = 20.0
     let facts = Facts::read(&ed.model).unwrap();
     let step = "#1=IFCCOLUMN('a');#2=IFCCOLUMN('b');#3=IFCPIPESEGMENT('c');";
     let at = |answer: &str, ifc: Option<&str>| {
-        let cx = EvalCx { ed: &ed, facts: &facts, before: None, answer, ifc, errors_before: 0, receipts: &[] };
+        let cx = EvalCx {
+            ed: &ed,
+            facts: &facts,
+            before: None,
+            answer,
+            ifc,
+            errors_before: 0,
+            receipts: &[],
+        };
         evaluate(&c, &cx)
     };
     let rs = at("Top sway is 0.8 m. We use plates.", Some(step));
     assert!(one(&rs, "text sway").pass);
-    assert!(!one(&rs, "claim plates").pass, "claims plates, the model has none: {rs:?}");
+    assert!(
+        !one(&rs, "claim plates").pass,
+        "claims plates, the model has none: {rs:?}"
+    );
     assert!(one(&rs, "ifc classes").pass, "{rs:?}");
-    assert_eq!(one(&rs, "ifc classes").measured, "IfcColumn=2, IfcDuctSegment|IfcPipeSegment=1");
+    assert_eq!(
+        one(&rs, "ifc classes").measured,
+        "IfcColumn=2, IfcDuctSegment|IfcPipeSegment=1"
+    );
     let rs = at("no number here", Some("#1=IFCCOLUMN('a');"));
     assert!(!one(&rs, "text sway").pass);
     assert!(one(&rs, "claim plates").pass, "nothing claimed");
     assert!(!one(&rs, "ifc classes").pass);
-    assert!(!at("", None).iter().find(|r| r.name == "ifc classes").unwrap().pass);
+    assert!(
+        !at("", None)
+            .iter()
+            .find(|r| r.name == "ifc classes")
+            .unwrap()
+            .pass
+    );
 }
 
 #[test]
@@ -286,24 +368,52 @@ fn edit_oracles_see_only_new_members() {
     let ed = editor();
     let (lv, mt) = (level(&ed), member_type(&ed, "m"));
     for k in 0..4 {
-        brace(&ed, lv, mt, [0.0, 0.0, 10.0 * k as f64], [0.0, 0.0, 10.0 * (k + 1) as f64]);
+        brace(
+            &ed,
+            lv,
+            mt,
+            [0.0, 0.0, 10.0 * k as f64],
+            [0.0, 0.0, 10.0 * (k + 1) as f64],
+        );
     }
     let before = Facts::read(&ed.model).unwrap();
     brace(&ed, lv, mt, [0.0, 0.0, 195.0], [0.0, 0.0, 205.0]);
     let toml = "id=\"t\"\n[[turn]]\nsay=\"x\"\n[[oracle.geom]]\nkind=\"edit_kept\"\nmin=1.0\n[[oracle.geom]]\nkind=\"new_within\"\nzmin=195.0\nzmax=205.0\n[[oracle.grow]]\nspec=\"brace\"\nmin=1.0\nmax=1.0\n";
     let c = Case::parse(toml).unwrap();
     let after = Facts::read(&ed.model).unwrap();
-    let cx = EvalCx { ed: &ed, facts: &after, before: Some(&before), answer: "", ifc: None, errors_before: 0, receipts: &[] };
+    let cx = EvalCx {
+        ed: &ed,
+        facts: &after,
+        before: Some(&before),
+        answer: "",
+        ifc: None,
+        errors_before: 0,
+        receipts: &[],
+    };
     let rs = evaluate(&c, &cx);
     assert!(rs.iter().all(|r| r.pass), "{rs:?}");
-    assert_eq!(one(&rs, "geom new_within").measured, "1 new, 0 outside the band");
+    assert_eq!(
+        one(&rs, "geom new_within").measured,
+        "1 new, 0 outside the band"
+    );
     // one more new member at the wrong height
     brace(&ed, lv, mt, [0.0, 0.0, 50.0], [0.0, 0.0, 60.0]);
     let after = Facts::read(&ed.model).unwrap();
-    let cx = EvalCx { ed: &ed, facts: &after, before: Some(&before), answer: "", ifc: None, errors_before: 0, receipts: &[] };
+    let cx = EvalCx {
+        ed: &ed,
+        facts: &after,
+        before: Some(&before),
+        answer: "",
+        ifc: None,
+        errors_before: 0,
+        receipts: &[],
+    };
     let rs = evaluate(&c, &cx);
     assert!(!one(&rs, "geom new_within").pass);
-    assert_eq!(one(&rs, "geom new_within").measured, "2 new, 1 outside the band");
+    assert_eq!(
+        one(&rs, "geom new_within").measured,
+        "2 new, 1 outside the band"
+    );
 }
 
 fn shell_facts(z: impl Fn(f64, f64) -> f64) -> Facts {
@@ -322,9 +432,20 @@ fn shell_facts(z: impl Fn(f64, f64) -> f64) -> Facts {
 #[test]
 fn oracle_double_curve_needs_both_directions() {
     let ed = editor();
-    let c = Case::parse("id=\"t\"\n[[turn]]\nsay=\"x\"\n[[oracle.geom]]\nkind=\"double_curve\"\nmin=0.05\n").unwrap();
+    let c = Case::parse(
+        "id=\"t\"\n[[turn]]\nsay=\"x\"\n[[oracle.geom]]\nkind=\"double_curve\"\nmin=0.05\n",
+    )
+    .unwrap();
     let check = |f: &Facts| {
-        let cx = EvalCx { ed: &ed, facts: f, before: None, answer: "", ifc: None, errors_before: 0, receipts: &[] };
+        let cx = EvalCx {
+            ed: &ed,
+            facts: f,
+            before: None,
+            answer: "",
+            ifc: None,
+            errors_before: 0,
+            receipts: &[],
+        };
         evaluate(&c, &cx).remove(0)
     };
     let saddle = check(&shell_facts(|x, y| (x * x - y * y) / 10.0));
@@ -333,7 +454,11 @@ fn oracle_double_curve_needs_both_directions() {
     assert!(!barrel.pass, "bent in one direction only: {barrel:?}");
     let flat = check(&shell_facts(|_, _| 3.0));
     assert!(!flat.pass, "{flat:?}");
-    assert!(flat.measured.starts_with("along x 0.000, along y 0.000"), "{}", flat.measured);
+    assert!(
+        flat.measured.starts_with("along x 0.000, along y 0.000"),
+        "{}",
+        flat.measured
+    );
 }
 
 #[test]
@@ -343,7 +468,15 @@ fn oracle_slab_at_reads_the_height_of_slabs() {
     let mut f = Facts::default();
     f.slab_z = vec![57.0, 115.0, 276.0];
     let at = |f: &Facts| {
-        let cx = EvalCx { ed: &ed, facts: f, before: None, answer: "", ifc: None, errors_before: 0, receipts: &[] };
+        let cx = EvalCx {
+            ed: &ed,
+            facts: f,
+            before: None,
+            answer: "",
+            ifc: None,
+            errors_before: 0,
+            receipts: &[],
+        };
         evaluate(&c, &cx).remove(0)
     };
     let r = at(&f);
@@ -356,10 +489,24 @@ fn oracle_slab_at_reads_the_height_of_slabs() {
 #[test]
 fn hard_structure_cases_are_complete() {
     let dir = case::evals_dir().join("cases");
-    let get = |id: &str| Case::load(&dir.join(format!("{id}.toml"))).unwrap_or_else(|e| panic!("{e}"));
-    let kinds = |c: &Case| c.oracle.geom.iter().map(|g| g.kind.clone()).collect::<Vec<_>>();
+    let get =
+        |id: &str| Case::load(&dir.join(format!("{id}.toml"))).unwrap_or_else(|e| panic!("{e}"));
+    let kinds = |c: &Case| {
+        c.oracle
+            .geom
+            .iter()
+            .map(|g| g.kind.clone())
+            .collect::<Vec<_>>()
+    };
     let h01 = get("H01_lattice_tower_300");
-    for k in ["height", "taper", "curve_dev", "legs", "no_dup_members", "free_ends"] {
+    for k in [
+        "height",
+        "taper",
+        "curve_dev",
+        "legs",
+        "no_dup_members",
+        "free_ends",
+    ] {
         assert!(kinds(&h01).contains(&k.to_string()), "H01 lacks {k}");
     }
     assert!(h01.oracle.checks.is_some() && h01.oracle.ifc.is_some());
@@ -386,7 +533,12 @@ fn an_inclined_column_ends_at_its_top_point() {
     sql(&ed, &format!("INSERT INTO col(level, mtype, structural, x, y, base_offset, top_offset, rotation, tx, ty) VALUES({lv}, {mt}, 1, 10, 10, 0, 4, 0, 8, 9)"));
     sql(&ed, &format!("INSERT INTO col(level, mtype, structural, x, y, base_offset, top_offset, rotation) VALUES({lv}, {mt}, 1, 0, 0, 0, 4, 0)"));
     let f = Facts::read(&ed.model).unwrap();
-    let ends: Vec<([f64; 2], [f64; 2])> = f.members.iter().filter(|m| m.kind == "col").map(|m| ([m.a[0], m.a[1]], [m.b[0], m.b[1]])).collect();
+    let ends: Vec<([f64; 2], [f64; 2])> = f
+        .members
+        .iter()
+        .filter(|m| m.kind == "col")
+        .map(|m| ([m.a[0], m.a[1]], [m.b[0], m.b[1]]))
+        .collect();
     assert!(ends.contains(&([10.0, 10.0], [8.0, 9.0])), "{ends:?}");
     assert!(ends.contains(&([0.0, 0.0], [0.0, 0.0])), "{ends:?}");
 }

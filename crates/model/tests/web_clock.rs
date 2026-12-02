@@ -7,8 +7,20 @@
 use std::path::Path;
 
 const WEB_CRATES: &[&str] = &[
-    "model", "geom", "solver", "ops", "io", "render", "app", "ui", "ai", "gen", "cli", "link",
-    "script", "bridge-proto",
+    "model",
+    "geom",
+    "solver",
+    "ops",
+    "io",
+    "render",
+    "app",
+    "ui",
+    "ai",
+    "gen",
+    "cli",
+    "link",
+    "script",
+    "bridge-proto",
 ];
 const CLOCK: &[&str] = &["Instant", "SystemTime", "UNIX_EPOCH"];
 
@@ -36,7 +48,8 @@ fn scan(dir: &Path, hits: &mut Vec<String>) {
                 let end = if rest.starts_with('{') {
                     rest.find('}').unwrap_or(rest.len())
                 } else {
-                    rest.find(|c: char| !(c.is_alphanumeric() || c == '_')).unwrap_or(rest.len())
+                    rest.find(|c: char| !(c.is_alphanumeric() || c == '_'))
+                        .unwrap_or(rest.len())
                 };
                 if CLOCK.iter().any(|c| rest[..end].contains(c)) {
                     hits.push(format!("{}:{}", p.display(), i + 1));
@@ -53,5 +66,9 @@ fn editor_crates_take_the_clock_from_web_time() {
     for c in WEB_CRATES {
         scan(&crates.join(c).join("src"), &mut hits);
     }
-    assert!(hits.is_empty(), "use web_time:: for Instant/SystemTime:\n{}", hits.join("\n"));
+    assert!(
+        hits.is_empty(),
+        "use web_time:: for Instant/SystemTime:\n{}",
+        hits.join("\n")
+    );
 }

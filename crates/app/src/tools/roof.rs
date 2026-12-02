@@ -12,7 +12,11 @@ use ddc_geom::V2;
 use ddc_model::{RoofKind, RoofSpec, SKETCH_SAG};
 use ddc_ui::i18n::Catalog;
 
-const MODES: [&str; 3] = ["core_tools.mode.contour", "core_tools.mode.pick", "core_tools.mode.walls"];
+const MODES: [&str; 3] = [
+    "core_tools.mode.contour",
+    "core_tools.mode.pick",
+    "core_tools.mode.walls",
+];
 
 /// Build mode combo (sketch, click inside a wall loop, pick walls); the overhang is not part
 /// of the footprint, the roof applies it itself.

@@ -1005,7 +1005,10 @@ impl Model {
                 "DELETE FROM wall_attach WHERE wall=?1 AND side='top'",
                 [wall],
             )?;
-            db.execute("UPDATE wall SET top_roof=NULL, top_core=NULL, top_auto=0 WHERE id=?1", [wall])?;
+            db.execute(
+                "UPDATE wall SET top_roof=NULL, top_core=NULL, top_auto=0 WHERE id=?1",
+                [wall],
+            )?;
             db.execute(
                 "INSERT OR REPLACE INTO wall_attach_level(wall, level, offset) VALUES (?1, ?2, ?3)",
                 params![wall, level, offset],

@@ -10,8 +10,8 @@ use std::sync::Arc;
 use web_time::{Duration, Instant, SystemTime};
 
 use ddc_io::ifc::{
-    check_step_file, export_ifc_file_with, file_sha256_until,
-    verify_ifc_over_source, ExportStats, IfcOptions, IfcSchema,
+    check_step_file, export_ifc_file_with, file_sha256_until, verify_ifc_over_source, ExportStats,
+    IfcOptions, IfcSchema,
 };
 use ddc_model::source::SourceRebase;
 use ddc_model::{
@@ -128,7 +128,13 @@ impl Backend for Rewrite {
         file_name: &str,
         c: &Arc<Progress>,
     ) -> Result<ExportStats, String> {
-        export_ifc_file_with(snap, out, file_name, Some(c.clone()), &exchange(IfcSchema::Ifc4x3))
+        export_ifc_file_with(
+            snap,
+            out,
+            file_name,
+            Some(c.clone()),
+            &exchange(IfcSchema::Ifc4x3),
+        )
     }
 
     fn verify(
@@ -581,7 +587,10 @@ pub fn run(
 
     gate(Stage::Plan, c, inject)?;
     super::guard::check(&snap, target).map_err(|k| fail(Stage::Plan, k.into()))?;
-    let mut plan = req.backend.plan(&snap, c).map_err(|e| fail(Stage::Plan, e))?;
+    let mut plan = req
+        .backend
+        .plan(&snap, c)
+        .map_err(|e| fail(Stage::Plan, e))?;
     if plan.nothing_to_write && req.over_source && target.is_file() {
         let hash = file_sha256_until(target, &|| c.is_cancelled())
             .map_err(|e| fail(Stage::Plan, e))?
@@ -907,18 +916,30 @@ mod tests {
         let d = dir("emptyguard");
         let (w, _m) = work(&d);
         let t = d.join("House.ifc");
-        run(&req(&w, &t, Arc::new(Rewrite)), &Progress::new(), &mut no_fault).unwrap();
+        run(
+            &req(&w, &t, Arc::new(Rewrite)),
+            &Progress::new(),
+            &mut no_fault,
+        )
+        .unwrap();
         let before = fs::read(&t).unwrap();
         let e = d.join("empty").join("work.ddc");
         fs::create_dir_all(e.parent().unwrap()).unwrap();
         let ew = empty_work(&d.join("empty"));
         assert_eq!(ew, e);
-        let f = run(&req(&ew, &t, Arc::new(Rewrite)), &Progress::new(), &mut no_fault)
-            .err()
-            .expect("an empty model must not replace a file with content");
+        let f = run(
+            &req(&ew, &t, Arc::new(Rewrite)),
+            &Progress::new(),
+            &mut no_fault,
+        )
+        .err()
+        .expect("an empty model must not replace a file with content");
         assert_eq!(f.message, super::super::guard::EMPTY_OVER_FULL);
         assert_eq!(fs::read(&t).unwrap(), before, "the file changed");
-        let other: Vec<_> = names(&d).into_iter().filter(|n| n != "House.ifc" && n != "empty").collect();
+        let other: Vec<_> = names(&d)
+            .into_iter()
+            .filter(|n| n != "House.ifc" && n != "empty")
+            .collect();
         assert!(other.is_empty(), "leftovers: {other:?}");
     }
 
@@ -927,13 +948,28 @@ mod tests {
         let d = dir("emptyok");
         let ew = empty_work(&d);
         let t = d.join("New.ifc");
-        run(&req(&ew, &t, Arc::new(Rewrite)), &Progress::new(), &mut no_fault).unwrap();
+        run(
+            &req(&ew, &t, Arc::new(Rewrite)),
+            &Progress::new(),
+            &mut no_fault,
+        )
+        .unwrap();
         assert!(t.is_file());
         let t2 = d.join("Blank.ifc");
         fs::write(&t2, b"").unwrap();
-        run(&req(&ew, &t2, Arc::new(Rewrite)), &Progress::new(), &mut no_fault).unwrap();
+        run(
+            &req(&ew, &t2, Arc::new(Rewrite)),
+            &Progress::new(),
+            &mut no_fault,
+        )
+        .unwrap();
         // a file of an empty model holds no content either, so it may be rewritten
-        run(&req(&ew, &t, Arc::new(Rewrite)), &Progress::new(), &mut no_fault).unwrap();
+        run(
+            &req(&ew, &t, Arc::new(Rewrite)),
+            &Progress::new(),
+            &mut no_fault,
+        )
+        .unwrap();
     }
 
     #[test]
@@ -1354,9 +1390,17 @@ mod tests {
         backup(&t, Duration::ZERO).unwrap();
         assert_eq!(link_count(&original), 1);
         overwrite_in_place(&t, b"someone else");
-        assert_eq!(fs::read(&original).unwrap(), b"version 0", "same bytes, own data");
+        assert_eq!(
+            fs::read(&original).unwrap(),
+            b"version 0",
+            "same bytes, own data"
+        );
         assert_eq!(fs::read(bak.join("a.ifc.prev")).unwrap(), b"version 0");
-        assert_eq!(names(&bak), vec!["a.ifc.original", "a.ifc.prev"], "nothing removed or left");
+        assert_eq!(
+            names(&bak),
+            vec!["a.ifc.original", "a.ifc.prev"],
+            "nothing removed or left"
+        );
     }
 
     #[test]
@@ -1463,7 +1507,12 @@ mod tests {
         assert_eq!(fs::read(prev).unwrap(), b"a file from another session");
         // a new name, or a file we wrote ourselves, is not flagged
         let t2 = d.join("b.ifc");
-        let o = run(&req(&w, &t2, Arc::new(Rewrite)), &Progress::new(), &mut no_fault).unwrap();
+        let o = run(
+            &req(&w, &t2, Arc::new(Rewrite)),
+            &Progress::new(),
+            &mut no_fault,
+        )
+        .unwrap();
         assert!(!o.report.replaced_unknown);
         let r = SaveRequest {
             last_hash: o.hash.clone(),

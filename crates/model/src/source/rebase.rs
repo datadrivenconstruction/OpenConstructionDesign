@@ -45,7 +45,11 @@ fn pending_json(rels: &[String]) -> J {
 fn pending_of(vals: &BTreeMap<String, J>) -> Vec<String> {
     vals.get(PENDING)
         .and_then(J::as_array)
-        .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -171,7 +175,11 @@ impl Model {
             if rels.is_empty() || vals.contains_key(GONE) {
                 continue;
             }
-            let table = if kind == "opening_fill" { "opening" } else { kind.as_str() };
+            let table = if kind == "opening_fill" {
+                "opening"
+            } else {
+                kind.as_str()
+            };
             let q = format!("SELECT EXISTS(SELECT 1 FROM {} WHERE id=?1)", ident(table)?);
             if self.db.query_row(&q, [id], |r| r.get::<_, i64>(0))? == 0 {
                 continue;
@@ -188,7 +196,11 @@ impl Model {
 
     /// Gives up the pending links of `source` (those of one table, or all): the file keeps what it
     /// holds, the model keeps its links, and the next save no longer retries them. One undo step.
-    pub fn drop_pending_links(&mut self, source: &str, table: Option<&str>) -> Result<usize, Error> {
+    pub fn drop_pending_links(
+        &mut self,
+        source: &str,
+        table: Option<&str>,
+    ) -> Result<usize, Error> {
         let list: Vec<PendingLink> = self
             .pending_links(source)?
             .into_iter()
@@ -230,7 +242,12 @@ impl Model {
             .pending_links(source)?
             .into_iter()
             .find(|l| l.guid == guid)
-            .map_or(0, |l| l.rels.iter().filter(|r| rel.map_or(true, |x| *r == x)).count());
+            .map_or(0, |l| {
+                l.rels
+                    .iter()
+                    .filter(|r| rel.map_or(true, |x| *r == x))
+                    .count()
+            });
         if has == 0 {
             return Ok(0);
         }

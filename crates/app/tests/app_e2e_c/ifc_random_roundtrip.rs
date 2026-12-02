@@ -199,7 +199,11 @@ fn fixture(schema: &str) -> String {
                     b + 18,
                     b + 17
                 ),
-                format!("#{}=IFCEXTRUDEDAREASOLID(#{},#68,#21,400.);", b + 19, b + 18),
+                format!(
+                    "#{}=IFCEXTRUDEDAREASOLID(#{},#68,#21,400.);",
+                    b + 19,
+                    b + 18
+                ),
                 format!(
                     "#{}=IFCSHAPEREPRESENTATION(#17,'Body','SweptSolid',(#{}));",
                     b + 20,
@@ -331,7 +335,10 @@ fn fingerprint(m: &Model) -> u64 {
         let mut rows = st.query([]).unwrap();
         while let Some(r) = rows.next().unwrap() {
             for i in 0..n {
-                s.push_str(&format!("{:?}|", r.get::<_, rusqlite::types::Value>(i).unwrap()));
+                s.push_str(&format!(
+                    "{:?}|",
+                    r.get::<_, rusqlite::types::Value>(i).unwrap()
+                ));
             }
             s.push('\n');
         }
@@ -407,7 +414,9 @@ fn ids(m: &Model, table: &str) -> Vec<i64> {
 
 fn count(m: &Model, table: &str) -> i64 {
     m.sql()
-        .query_row(&format!("SELECT count(*) FROM \"{table}\""), [], |r| r.get(0))
+        .query_row(&format!("SELECT count(*) FROM \"{table}\""), [], |r| {
+            r.get(0)
+        })
         .unwrap()
 }
 
@@ -419,7 +428,10 @@ fn prop_text(m: &Model, id: i64) -> Option<String> {
         .map(|p| show(&p.value))
 }
 
-fn run(ed: &mut Editor, f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) -> Result<(), ddc_model::Error> {
+fn run(
+    ed: &mut Editor,
+    f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static,
+) -> Result<(), ddc_model::Error> {
     ed.run_op(OpFn(Arc::new(f)))
 }
 
@@ -462,7 +474,12 @@ fn python_problems(file: &Path) -> Option<HashSet<String>> {
         return None;
     }
     let py = if cfg!(windows) { "python" } else { "python3" };
-    let o = Command::new(py).arg("-I").arg(&script).arg(file).output().ok()?;
+    let o = Command::new(py)
+        .arg("-I")
+        .arg(&script)
+        .arg(file)
+        .output()
+        .ok()?;
     if o.status.code()? > 1 {
         return None;
     }
@@ -471,7 +488,11 @@ fn python_problems(file: &Path) -> Option<HashSet<String>> {
     // lose their counts here, so a row only says which classes the file holds
     Some(
         text.lines()
-            .filter(|l| l.starts_with("  ERROR") || l.starts_with("  warn") || l.starts_with("IFC VALIDATION"))
+            .filter(|l| {
+                l.starts_with("  ERROR")
+                    || l.starts_with("  warn")
+                    || l.starts_with("IFC VALIDATION")
+            })
             .map(|l| {
                 l.chars()
                     .filter(|c| !c.is_ascii_digit() && *c != '#')
@@ -583,7 +604,8 @@ fn run_seed(seed: u64, schema: &str, levels: bool) -> Result<bool, Refused> {
         let snap = (fingerprint(&ed.model), hash_bytes(&fs::read(&src).unwrap()));
         let r = match kind {
             0..=2 => {
-                c.log.push(format!("{step}: move wall {wid} by ({dx:.3},{dy:.3})"));
+                c.log
+                    .push(format!("{step}: move wall {wid} by ({dx:.3},{dy:.3})"));
                 geo.insert(wid);
                 run(&mut ed, move |m| {
                     m.move_elements(&[Target::Wall(wid)], (dx, dy))
@@ -598,20 +620,15 @@ fn run_seed(seed: u64, schema: &str, levels: bool) -> Result<bool, Refused> {
                 })
             }
             5..=7 => {
-                c.log.push(format!("{step}: set {PROP} of wall {wid} to EI {n}"));
+                c.log
+                    .push(format!("{step}: set {PROP} of wall {wid} to EI {n}"));
                 if !index.contains_key(&wid) {
                     c.log.push("   skipped: not a source wall".into());
                     continue;
                 }
                 propped.insert(wid);
                 run(&mut ed, move |m| {
-                    m.set_source_prop(
-                        "wall",
-                        wid,
-                        PROP,
-                        SqlValue::Text(format!("EI {n}")),
-                        "",
-                    )
+                    m.set_source_prop("wall", wid, PROP, SqlValue::Text(format!("EI {n}")), "")
                 })
             }
             8 => {
@@ -620,7 +637,9 @@ fn run_seed(seed: u64, schema: &str, levels: bool) -> Result<bool, Refused> {
                 run(&mut ed, move |m| m.delete_wall(wid))
             }
             9..=10 => {
-                c.log.push(format!("{step}: add wall at ({ax:.2},{ay:.2}) len {len:.2}"));
+                c.log.push(format!(
+                    "{step}: add wall at ({ax:.2},{ay:.2}) len {len:.2}"
+                ));
                 let (lv, t) = (levels_ids[0], wtype);
                 run(&mut ed, move |m| {
                     m.add_wall(&WallSpec {
@@ -636,7 +655,8 @@ fn run_seed(seed: u64, schema: &str, levels: bool) -> Result<bool, Refused> {
                 })
             }
             11..=12 => {
-                c.log.push(format!("{step}: add door to wall {wid} along {along:.2}"));
+                c.log
+                    .push(format!("{step}: add door to wall {wid} along {along:.2}"));
                 geo.insert(wid);
                 run(&mut ed, move |m| {
                     m.add_opening(
@@ -729,7 +749,11 @@ fn run_seed(seed: u64, schema: &str, levels: bool) -> Result<bool, Refused> {
     for (k, gd, ok) in &alive {
         if k == "wall" && *ok {
             let (_, id) = ed.model.element_by_guid(&key, gd).unwrap().unwrap();
-            want_by_guid.push((gd.clone(), wall_quad(&ed.model, id), prop_text(&ed.model, id)));
+            want_by_guid.push((
+                gd.clone(),
+                wall_quad(&ed.model, id),
+                prop_text(&ed.model, id),
+            ));
         }
     }
 
@@ -827,10 +851,13 @@ fn run_seed(seed: u64, schema: &str, levels: bool) -> Result<bool, Refused> {
                 for (w, on_l1) in &wall_ids {
                     if rel == 57 && !*on_l1 {
                         let held = out_stmts.iter().any(|s| {
-                            s.contains("IFCRELCONTAINEDINSPATIALSTRUCTURE") && refs_in(s).contains(w)
+                            s.contains("IFCRELCONTAINEDINSPATIALSTRUCTURE")
+                                && refs_in(s).contains(w)
                         });
                         if refs.contains(w) || !held {
-                            c.fail(&format!("wall #{w} moved off L1 is not contained in its level"));
+                            c.fail(&format!(
+                                "wall #{w} moved off L1 is not contained in its level"
+                            ));
                         }
                     } else if !refs.contains(w) {
                         c.fail(&format!("relation #{rel} lost wall #{w}: {line}"));
@@ -869,7 +896,9 @@ fn run_seed(seed: u64, schema: &str, levels: bool) -> Result<bool, Refused> {
     }
     let got_counts = ["wall", "opening", "slab"].map(|t| count(&back, t));
     if got_counts != want_counts {
-        c.fail(&format!("counts wall/opening/slab {got_counts:?}, want {want_counts:?}"));
+        c.fail(&format!(
+            "counts wall/opening/slab {got_counts:?}, want {want_counts:?}"
+        ));
     }
     for (gd, q, prop) in &want_by_guid {
         let (_, id) = back.element_by_guid(&bkey, gd).unwrap().unwrap();
@@ -954,9 +983,15 @@ fn refused_op_changes_nothing() {
     let wid = ids(&ed.model, "wall")[0];
     let (model0, file0) = (fingerprint(&ed.model), hash_bytes(&fs::read(&src).unwrap()));
     // an op refused before it writes
-    let r = run(&mut ed, |_| Err(ddc_model::Error::Invalid("refused".into())));
+    let r = run(&mut ed, |_| {
+        Err(ddc_model::Error::Invalid("refused".into()))
+    });
     assert!(r.is_err(), "the failing op must be refused");
-    assert_eq!(fingerprint(&ed.model), model0, "model changed by a refused op");
+    assert_eq!(
+        fingerprint(&ed.model),
+        model0,
+        "model changed by a refused op"
+    );
     // an opening the model itself may reject
     let r = run(&mut ed, move |m| {
         m.add_opening(
@@ -972,9 +1007,17 @@ fn refused_op_changes_nothing() {
         .map(|_| ())
     });
     if r.is_err() {
-        assert_eq!(fingerprint(&ed.model), model0, "model changed by a refused opening");
+        assert_eq!(
+            fingerprint(&ed.model),
+            model0,
+            "model changed by a refused opening"
+        );
     }
-    assert_eq!(hash_bytes(&fs::read(&src).unwrap()), file0, "source file changed");
+    assert_eq!(
+        hash_bytes(&fs::read(&src).unwrap()),
+        file0,
+        "source file changed"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -1004,7 +1047,11 @@ fn op_failing_after_a_write_changes_nothing() {
         Err(ddc_model::Error::Invalid("refused".into()))
     });
     assert!(r.is_err());
-    assert_eq!(fingerprint(&ed.model), model0, "model changed by a refused op");
+    assert_eq!(
+        fingerprint(&ed.model),
+        model0,
+        "model changed by a refused op"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -1014,15 +1061,27 @@ fn refs_problem_ignores_quotes_in_comments() {
         format!("ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n{body}\nENDSEC;\nEND-ISO-10303-21;\n")
     };
     // a quote and a reference inside a comment
-    assert_eq!(refs_problem(&file("/* it's #999 */\n#1=IFCA(#2);\n#2=IFCB($);")), None);
+    assert_eq!(
+        refs_problem(&file("/* it's #999 */\n#1=IFCA(#2);\n#2=IFCB($);")),
+        None
+    );
     // an escaped quote inside a string
-    assert_eq!(refs_problem(&file("#1=IFCA('x''#888',#2);\n#2=IFCB($);")), None);
+    assert_eq!(
+        refs_problem(&file("#1=IFCA('x''#888',#2);\n#2=IFCB($);")),
+        None
+    );
     // a lone quote in a comment must not hide a real missing reference
     let p = refs_problem(&file("/* don't */\n#1=IFCA(#77);"));
-    assert!(p.is_some_and(|p| p.contains("#77")), "missing #77 not found");
+    assert!(
+        p.is_some_and(|p| p.contains("#77")),
+        "missing #77 not found"
+    );
     // a comment marker inside a string is not a comment
     let p = refs_problem(&file("#1=IFCA('/*',#78);\n#2=IFCB($);"));
-    assert!(p.is_some_and(|p| p.contains("#78")), "missing #78 not found");
+    assert!(
+        p.is_some_and(|p| p.contains("#78")),
+        "missing #78 not found"
+    );
 }
 
 #[test]

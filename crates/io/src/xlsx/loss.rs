@@ -122,8 +122,12 @@ pub fn reexport_losses_made(
     // user cells first: they are what the user typed
     // a row whose element is gone from the new book takes its cells along on purpose;
     // a sheet missing from the new book loses them all
-    let rows_b: HashMap<&str, BTreeSet<i64>> =
-        kb.counts.ids.iter().map(|(s, ids)| (s.as_str(), ids.iter().copied().collect())).collect();
+    let rows_b: HashMap<&str, BTreeSet<i64>> = kb
+        .counts
+        .ids
+        .iter()
+        .map(|(s, ids)| (s.as_str(), ids.iter().copied().collect()))
+        .collect();
     for (sheet, norm, shown, ids) in &ka.counts.cols {
         let live = rows_b.get(sheet.as_str());
         let kept: BTreeSet<i64> = kb
@@ -133,7 +137,10 @@ pub fn reexport_losses_made(
             .filter(|c| &c.0 == sheet && &c.1 == norm)
             .flat_map(|c| c.3.iter().copied())
             .collect();
-        let n = ids.iter().filter(|&i| live.is_none_or(|l| l.contains(i)) && !kept.contains(i)).count();
+        let n = ids
+            .iter()
+            .filter(|&i| live.is_none_or(|l| l.contains(i)) && !kept.contains(i))
+            .count();
         if n > 0 {
             let k = n.to_string();
             out.push(if norm.is_empty() {
@@ -147,19 +154,31 @@ pub fn reexport_losses_made(
     // count rows, not ids, or it would go with all its cells unasked
     let repeats = |ids: &[i64], live: Option<&BTreeSet<i64>>| {
         let mut seen = BTreeSet::new();
-        ids.iter().filter(|i| !seen.insert(**i) && live.is_none_or(|l| l.contains(*i))).count()
+        ids.iter()
+            .filter(|i| !seen.insert(**i) && live.is_none_or(|l| l.contains(*i)))
+            .count()
     };
     for (sheet, ids) in &ka.counts.ids {
         let live = rows_b.get(sheet.as_str());
         let n = repeats(ids, live);
-        let m = kb.counts.ids.iter().find(|c| &c.0 == sheet).map_or(0, |c| repeats(&c.1, None));
+        let m = kb
+            .counts
+            .ids
+            .iter()
+            .find(|c| &c.0 == sheet)
+            .map_or(0, |c| repeats(&c.1, None));
         if n > m {
             out.push(fill(DUP_ROWS, &[&(n - m).to_string(), sheet]));
         }
     }
     let mut spare = id_given;
     for (sheet, n) in &ka.counts.idless {
-        let m = kb.counts.idless.iter().find(|c| &c.0 == sheet).map_or(0, |c| c.1);
+        let m = kb
+            .counts
+            .idless
+            .iter()
+            .find(|c| &c.0 == sheet)
+            .map_or(0, |c| c.1);
         let mut lost = n.saturating_sub(m);
         lost = lost.saturating_sub(made.get(sheet).copied().unwrap_or(0));
         let take = lost.min(spare);
@@ -171,20 +190,33 @@ pub fn reexport_losses_made(
     }
     // title and note rows above the header of an app sheet are the user's too
     for (sheet, n) in &ka.counts.titles {
-        let m = kb.counts.titles.iter().find(|c| &c.0 == sheet).map_or(0, |c| c.1);
+        let m = kb
+            .counts
+            .titles
+            .iter()
+            .find(|c| &c.0 == sheet)
+            .map_or(0, |c| c.1);
         if m < *n {
             out.push(fill(TITLE_CELLS, &[&(n - m).to_string(), sheet]));
         }
     }
     for (sheet, n) in &ka.counts.sheets {
-        let m = kb.counts.sheets.iter().find(|c| &c.0 == sheet).map_or(0, |c| c.1);
+        let m = kb
+            .counts
+            .sheets
+            .iter()
+            .find(|c| &c.0 == sheet)
+            .map_or(0, |c| c.1);
         if m < *n {
             out.push(fill(SHEET_CELLS, &[&(n - m).to_string(), sheet]));
         }
     }
     // formulas of the app's own columns: kept while their result is the model value
     // both books come from the cache: the export already parsed `old` (and a repeat check `new`)
-    let (va, vb) = (super::sheet_view::cached(old), super::sheet_view::cached(new));
+    let (va, vb) = (
+        super::sheet_view::cached(old),
+        super::sheet_view::cached(new),
+    );
     for (sheet, shown, n) in super::sheet_view::formulas_dropped(&va, &vb) {
         out.push(fill(FORMULAS, &[&n.to_string(), &shown, &sheet]));
     }
@@ -238,7 +270,9 @@ impl Pkg {
         let f = std::fs::File::open(path).map_err(|e| unread(&e))?;
         let zip = zip::ZipArchive::new(f).map_err(|e| unread(&e))?;
         let mut pkg = Pkg { zip };
-        let book = pkg.text("xl/workbook.xml").ok_or_else(|| unread(&"no xl/workbook.xml"))?;
+        let book = pkg
+            .text("xl/workbook.xml")
+            .ok_or_else(|| unread(&"no xl/workbook.xml"))?;
         let rels = pkg.rels("xl/workbook.xml");
         let sheets: Vec<(String, String)> = tags(&book, "sheet")
             .filter_map(|t| {
@@ -297,7 +331,12 @@ impl Pkg {
             .map(unescape)
             .collect();
         let macros = pkg.zip.by_name("xl/vbaProject.bin").is_ok();
-        Ok(Scan { ours, marks, names, macros })
+        Ok(Scan {
+            ours,
+            marks,
+            names,
+            macros,
+        })
     }
 
     fn text(&mut self, part: &str) -> Option<String> {
@@ -385,7 +424,10 @@ fn view_xml(xml: &str, found: &mut HashMap<What, usize>) {
         };
         *found.entry(w).or_default() += n;
     }
-    let n: usize = merge_hidden(hidden_cols).into_iter().map(|r| hidden_col_count(r, used)).sum();
+    let n: usize = merge_hidden(hidden_cols)
+        .into_iter()
+        .map(|r| hidden_col_count(r, used))
+        .sum();
     if n > 0 {
         *found.entry(What::HiddenCols).or_default() += n;
     }
@@ -412,7 +454,9 @@ fn merge_hidden(mut ranges: Vec<ColRange>) -> Vec<ColRange> {
 /// mark for the rest, which the writer re-applies; otherwise every column counts.
 fn hidden_col_count(range: ColRange, used: usize) -> usize {
     match range {
-        (Some(a), Some(b)) if b >= a && b >= LAST_COL as usize && used < b => (a..=used).count() + 1,
+        (Some(a), Some(b)) if b >= a && b >= LAST_COL as usize && used < b => {
+            (a..=used).count() + 1
+        }
         (Some(a), Some(b)) if b >= a => b - a + 1,
         _ => 1,
     }
@@ -420,18 +464,27 @@ fn hidden_col_count(range: ColRange, used: usize) -> usize {
 
 /// Column number (1-based) of a cell reference such as `XFD12` or `$C$4`.
 fn col_num(r: &str) -> Option<usize> {
-    let letters: Vec<u8> = r.bytes().filter(|b| *b != b'$').take_while(u8::is_ascii_alphabetic).collect();
+    let letters: Vec<u8> = r
+        .bytes()
+        .filter(|b| *b != b'$')
+        .take_while(u8::is_ascii_alphabetic)
+        .collect();
     if letters.is_empty() || letters.len() > 3 {
         return None;
     }
-    Some(letters.iter().fold(0, |n, b| n * 26 + (b.to_ascii_uppercase() - b'A' + 1) as usize))
+    Some(letters.iter().fold(0, |n, b| {
+        n * 26 + (b.to_ascii_uppercase() - b'A' + 1) as usize
+    }))
 }
 
 /// Worksheet XML of the sheets of `path` that `want` names, by sheet name; empty when the
 /// package cannot be read (the loss check itself reports an unreadable book).
 pub(super) fn sheet_xmls(path: &Path, want: impl Fn(&str) -> bool) -> HashMap<String, String> {
     let mut out = HashMap::new();
-    let Some(zip) = std::fs::File::open(path).ok().and_then(|f| zip::ZipArchive::new(f).ok()) else {
+    let Some(zip) = std::fs::File::open(path)
+        .ok()
+        .and_then(|f| zip::ZipArchive::new(f).ok())
+    else {
         return out;
     };
     let mut pkg = Pkg { zip };
@@ -458,7 +511,9 @@ pub(super) fn sheet_xmls(path: &Path, want: impl Fn(&str) -> bool) -> HashMap<St
 
 /// Row number of a cell reference such as `B12`.
 fn row_of(r: &str) -> Option<u32> {
-    r.trim_start_matches(|c: char| c.is_ascii_alphabetic() || c == '$').parse().ok()
+    r.trim_start_matches(|c: char| c.is_ascii_alphabetic() || c == '$')
+        .parse()
+        .ok()
 }
 
 /// Last segment of a relationship type URI.
@@ -498,7 +553,9 @@ pub(super) fn all_tags(xml: &str) -> impl Iterator<Item = (&str, &str)> {
 }
 
 fn tags<'a>(xml: &'a str, name: &'a str) -> impl Iterator<Item = &'a str> + 'a {
-    all_tags(xml).filter(move |(n, _)| *n == name).map(|(_, t)| t)
+    all_tags(xml)
+        .filter(move |(n, _)| *n == name)
+        .map(|(_, t)| t)
 }
 
 /// Value of attribute `name` in a start tag (either quote style).
@@ -558,21 +615,43 @@ mod hidden_tail_tests {
         let tail = "<col min=\"12\" max=\"16384\" width=\"0\" hidden=\"1\"/>";
         assert_eq!(hidden("K", tail), 1);
         // the same tail behind a wider table: still one mark, so old and new books agree
-        assert_eq!(hidden("M", "<col min=\"14\" max=\"16384\" hidden=\"1\"/>"), 1);
+        assert_eq!(
+            hidden("M", "<col min=\"14\" max=\"16384\" hidden=\"1\"/>"),
+            1
+        );
         // partly inside: J..L count one by one, the rest is one mark
-        assert_eq!(hidden("L", "<col min=\"10\" max=\"16384\" hidden=\"1\"/>"), 4);
+        assert_eq!(
+            hidden("L", "<col min=\"10\" max=\"16384\" hidden=\"1\"/>"),
+            4
+        );
         // data in the last sheet column: every column counts as before
-        assert_eq!(hidden("XFD", "<col min=\"16383\" max=\"16384\" hidden=\"1\"/>"), 2);
+        assert_eq!(
+            hidden("XFD", "<col min=\"16383\" max=\"16384\" hidden=\"1\"/>"),
+            2
+        );
     }
 
     #[test]
     fn a_dropped_hidden_column_still_counts_less() {
-        let old = hidden("E", "<col min=\"3\" max=\"3\" hidden=\"1\"/><col min=\"6\" max=\"16384\" hidden=\"1\"/>");
+        let old = hidden(
+            "E",
+            "<col min=\"3\" max=\"3\" hidden=\"1\"/><col min=\"6\" max=\"16384\" hidden=\"1\"/>",
+        );
         let new = hidden("E", "<col min=\"6\" max=\"16384\" hidden=\"1\"/>");
-        assert_eq!((old, new), (2, 1), "a user column hidden inside the table is lost");
+        assert_eq!(
+            (old, new),
+            (2, 1),
+            "a user column hidden inside the table is lost"
+        );
         // a range past the table that stops short of the sheet end counts column by column
         assert_eq!(hidden("E", "<col min=\"8\" max=\"9\" hidden=\"1\"/>"), 2);
-        assert_eq!(hidden("E", "<col min=\"3\" max=\"4\" width=\"9\" customWidth=\"1\"/>"), 0);
+        assert_eq!(
+            hidden(
+                "E",
+                "<col min=\"3\" max=\"4\" width=\"9\" customWidth=\"1\"/>"
+            ),
+            0
+        );
     }
 
     #[test]

@@ -129,7 +129,10 @@ pub struct WriteFail(std::sync::Mutex<(Option<String>, bool)>);
 
 impl WriteFail {
     fn with<R>(&self, f: impl FnOnce(&mut (Option<String>, bool)) -> R) -> R {
-        let mut g = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut g = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         f(&mut g)
     }
 
@@ -244,7 +247,11 @@ impl Prefs {
     /// Language before the first frame, when the first project is seeded: a `--lang ru|en`
     /// argument wins, then the saved choice, then the OS language.
     pub fn startup_lang(&self, argv: &[String], system: Lang) -> Lang {
-        match argv.iter().position(|s| s == "--lang").and_then(|i| argv.get(i + 1)) {
+        match argv
+            .iter()
+            .position(|s| s == "--lang")
+            .and_then(|i| argv.get(i + 1))
+        {
             Some(l) => Lang::from_code(l),
             None => self.ui_lang(system),
         }
@@ -324,7 +331,9 @@ impl Prefs {
                 "look.icons" if ddc_ui::icons::set(v).is_some() => p.icon_set = v.into(),
                 "focus" => p.focus = crate::shell::onboard::clean_focus(v),
                 "onboarded" => p.onboarded = v == "1",
-                "ui.mode" if crate::shell::ui_mode::UiMode::parse(v).is_some() => p.ui_mode = v.into(),
+                "ui.mode" if crate::shell::ui_mode::UiMode::parse(v).is_some() => {
+                    p.ui_mode = v.into()
+                }
                 k if p.mode_layouts.read(k, v) => {}
                 "start_screen" => p.start_screen = v != "0",
                 "start.units" if ["metric", "imperial"].contains(&v) => p.start_units = v.into(),
@@ -366,13 +375,16 @@ impl Prefs {
         let d = Self::default();
         // "NaN" and "inf" parse as numbers and pass through clamp
         let ok = |v: f32, or: f32| if v.is_finite() { v } else { or };
-        p.props_width = ok(p.props_width, d.props_width).clamp(crate::ui_kit::PROPS_MIN_W, crate::shell::fold::PANEL_MAX_W);
-        p.browser_width = ok(p.browser_width, d.browser_width)
-            .clamp(crate::shell::dock_ui::BROWSER_MIN_W, crate::shell::fold::PANEL_MAX_W);
+        p.props_width = ok(p.props_width, d.props_width)
+            .clamp(crate::ui_kit::PROPS_MIN_W, crate::shell::fold::PANEL_MAX_W);
+        p.browser_width = ok(p.browser_width, d.browser_width).clamp(
+            crate::shell::dock_ui::BROWSER_MIN_W,
+            crate::shell::fold::PANEL_MAX_W,
+        );
         p.table_height = ok(p.table_height, d.table_height).clamp(0.0, 2000.0);
         p.ui_scale = ok(p.ui_scale, d.ui_scale).clamp(0.75, 2.0);
-        p.text_size = ok(p.text_size, d.text_size)
-            .clamp(ddc_ui::looks::TEXT_MIN, ddc_ui::looks::TEXT_MAX);
+        p.text_size =
+            ok(p.text_size, d.text_size).clamp(ddc_ui::looks::TEXT_MIN, ddc_ui::looks::TEXT_MAX);
         p.ai_panel_w = ok(p.ai_panel_w, d.ai_panel_w).clamp(280.0, 640.0);
         p.snap_px = crate::snap_refine::clamp_px(p.snap_px);
         p.area_decimals = p.area_decimals.min(6);
@@ -499,9 +511,7 @@ look.icons={}
     pub fn load_from(path: Option<PathBuf>) -> Self {
         let s = path
             .as_ref()
-            .and_then(|p| {
-                crate::safe_file::load_text(p, &|t| t.ends_with('\n') && t.contains('='))
-            })
+            .and_then(|p| crate::safe_file::load_text(p, &|t| t.ends_with('\n') && t.contains('=')))
             .unwrap_or_default();
         let p = Self {
             path,
@@ -517,7 +527,9 @@ look.icons={}
         units::set_small_area_in2(self.small_area_in2);
         crate::snap_refine::set_snap_px(self.snap_px);
         ddc_ai::toolset::set_generator_tools(self.ai_generator_tools);
-        ddc_ai::limits::set_default_reach(ddc_ai::limits::Reach::parse(&self.ai_reach).unwrap_or_default());
+        ddc_ai::limits::set_default_reach(
+            ddc_ai::limits::Reach::parse(&self.ai_reach).unwrap_or_default(),
+        );
         ddc_ai::limits::set_overrides(self.ai_limits.iter().map(|(k, v)| (k.as_str(), *v)));
     }
 
@@ -628,7 +640,10 @@ fn prefs_round_trip_and_clamp() {
     assert_eq!(auto.startup_lang(&args(&[]), Lang::En), Lang::En);
     assert_eq!(auto.startup_lang(&args(&[]), Lang::Ru), Lang::Ru);
     assert_eq!(p.startup_lang(&args(&["--lang", "ru"]), Lang::En), Lang::Ru);
-    assert_eq!(auto.startup_lang(&args(&["--lang", "en"]), Lang::Ru), Lang::En);
+    assert_eq!(
+        auto.startup_lang(&args(&["--lang", "en"]), Lang::Ru),
+        Lang::En
+    );
     assert_eq!(auto.ui_lang(Lang::Ru), Lang::Ru);
     assert_eq!(auto.density_override(), None);
     assert!(auto.browser_open && auto.props_open && auto.start_screen);
@@ -750,12 +765,21 @@ mod safe_tests {
         a.save();
         std::fs::write(&p, "props_wi").unwrap(); // torn write
         assert_eq!(Prefs::load_from(Some(p.clone())).props_width, 333.0);
-        assert_eq!(std::fs::read_to_string(d.join("prefs.txt.broken")).unwrap(), "props_wi");
+        assert_eq!(
+            std::fs::read_to_string(d.join("prefs.txt.broken")).unwrap(),
+            "props_wi"
+        );
         // both generations bad: defaults, damaged files kept
         std::fs::write(d.join("prefs.txt.bak"), "").unwrap();
         std::fs::write(&p, "zzz").unwrap();
-        assert_eq!(Prefs::load_from(Some(p)).props_width, Prefs::default().props_width);
-        assert_eq!(std::fs::read_to_string(d.join("prefs.txt.broken1")).unwrap(), "zzz");
+        assert_eq!(
+            Prefs::load_from(Some(p)).props_width,
+            Prefs::default().props_width
+        );
+        assert_eq!(
+            std::fs::read_to_string(d.join("prefs.txt.broken1")).unwrap(),
+            "zzz"
+        );
     }
 }
 
@@ -799,26 +823,43 @@ fn full_axes_pref_roundtrips_and_defaults_off() {
 fn erp_link_is_off_until_turned_on() {
     assert!(!Prefs::default().erp_link);
     assert!(!Prefs::parse("lang=en\n").erp_link);
-    let on = Prefs { erp_link: true, ..Prefs::default() };
+    let on = Prefs {
+        erp_link: true,
+        ..Prefs::default()
+    };
     assert!(Prefs::parse(&on.text()).erp_link);
 }
 
 #[cfg(test)]
 #[test]
 fn missing_pref_defaults_off() {
-    assert!(!Prefs::parse("lang=en
+    assert!(
+        !Prefs::parse(
+            "lang=en
 snap.px=12
-").thin_lines);
+"
+        )
+        .thin_lines
+    );
     assert!(!Prefs::default().thin_lines);
 }
 
 #[cfg(test)]
 #[test]
 fn ai_limit_settings_persist_clamp_and_apply() {
-    let p = Prefs::parse("ai.limit.copies=900\nai.limit.terrain_points=1\nai.limit.query_page=5\nai.limit.nope=3\n");
+    let p = Prefs::parse(
+        "ai.limit.copies=900\nai.limit.terrain_points=1\nai.limit.query_page=5\nai.limit.nope=3\n",
+    );
     assert_eq!(p.ai_limits.get("copies"), Some(&900));
-    assert_eq!(p.ai_limits.get("terrain_points"), Some(&100), "kept within bounds");
-    assert!(!p.ai_limits.contains_key("query_page"), "a guard is not a setting");
+    assert_eq!(
+        p.ai_limits.get("terrain_points"),
+        Some(&100),
+        "kept within bounds"
+    );
+    assert!(
+        !p.ai_limits.contains_key("query_page"),
+        "a guard is not a setting"
+    );
     assert_eq!(Prefs::parse(&p.text()).ai_limits, p.ai_limits);
     p.apply();
     assert_eq!(crate::ai::modify_cmds::max_copies(), 900);
@@ -868,10 +909,16 @@ mod disk_tests {
         let back = Prefs::load_from(Some(path.clone()));
         assert_eq!(back.area_decimals, Prefs::default().area_decimals);
         assert_eq!(std::fs::read_to_string(&other).unwrap(), "freq=daily\n");
-        assert!(d.join("prefs.txt.broken").exists(), "the damaged copy is kept");
+        assert!(
+            d.join("prefs.txt.broken").exists(),
+            "the damaged copy is kept"
+        );
         // one bad line does not drop the good ones
         std::fs::write(&path, "start.units=imperial\n\u{1}junk\ntheme=dark\n").unwrap();
         let b = Prefs::load_from(Some(path));
-        assert_eq!((b.start_units.as_str(), b.theme.as_str()), ("imperial", "dark"));
+        assert_eq!(
+            (b.start_units.as_str(), b.theme.as_str()),
+            ("imperial", "dark")
+        );
     }
 }

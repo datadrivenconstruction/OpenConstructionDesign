@@ -355,7 +355,10 @@ mod tests {
             let mut m = Model::open(ps).unwrap();
             m.add_level("L1", 0.0).unwrap();
             m.sql()
-                .execute(&format!("UPDATE meta SET value={OLD} WHERE key='schema_version'"), [])
+                .execute(
+                    &format!("UPDATE meta SET value={OLD} WHERE key='schema_version'"),
+                    [],
+                )
                 .unwrap();
         }
         let m = Model::open(ps).unwrap();
@@ -375,7 +378,10 @@ mod tests {
         let mut m = Model::open(p.to_str().unwrap()).unwrap();
         m.add_level(level, 0.0).unwrap();
         m.sql()
-            .execute(&format!("UPDATE meta SET value={OLD} WHERE key='schema_version'"), [])
+            .execute(
+                &format!("UPDATE meta SET value={OLD} WHERE key='schema_version'"),
+                [],
+            )
             .unwrap();
     }
 

@@ -33,7 +33,11 @@ fn every_generated_family_builds_every_type_at_every_level() {
 
 #[test]
 fn doors_and_windows_are_wall_hosted_with_sizes_and_an_opening() {
-    for text in [door(DoorKind::Single), door(DoorKind::Double), window(WindowKind::Casement)] {
+    for text in [
+        door(DoorKind::Single),
+        door(DoorKind::Double),
+        window(WindowKind::Casement),
+    ] {
         let f = Family::parse(&text).unwrap();
         assert_eq!(f.hosting, Hosting::Wall);
         assert!(matches!(f.category, Category::Door | Category::Window));
@@ -59,23 +63,48 @@ fn fixed_window_volume_is_exact_and_panes_follow_the_grid() {
     let f = Family::parse(&window(WindowKind::Fixed)).unwrap();
     let b = built(&f, 1, &[], Lod::Fine);
     let (w, h, fw, fd, gt) = (1.2, 1.4, 0.06, 0.08, 0.024);
-    let v = 2.0 * fw * fd * h + 2.0 * (w - 2.0 * fw) * fd * fw + (w - 2.0 * fw) * (h - 2.0 * fw) * gt;
+    let v =
+        2.0 * fw * fd * h + 2.0 * (w - 2.0 * fw) * fd * fw + (w - 2.0 * fw) * (h - 2.0 * fw) * gt;
     near(b.volume, v, 1e-12);
     let f = Family::parse(&window(WindowKind::MultiPane(3, 2))).unwrap();
-    assert_eq!(f.solids.iter().filter(|s| s.name.starts_with("Pane")).count(), 6);
-    assert_eq!(f.solids.iter().filter(|s| s.name.starts_with("Mullion")).count(), 2);
+    assert_eq!(
+        f.solids
+            .iter()
+            .filter(|s| s.name.starts_with("Pane"))
+            .count(),
+        6
+    );
+    assert_eq!(
+        f.solids
+            .iter()
+            .filter(|s| s.name.starts_with("Mullion"))
+            .count(),
+        2
+    );
     let b = built(&f, 2, &[], Lod::Fine);
     near(b.bbox[1].x - b.bbox[0].x, 1.8, 1e-9);
 }
 
 #[test]
 fn stairs_reach_their_height() {
-    for (k, n) in [(StairKind::Straight, 17), (StairKind::L, 18), (StairKind::U, 18)] {
+    for (k, n) in [
+        (StairKind::Straight, 17),
+        (StairKind::L, 18),
+        (StairKind::U, 18),
+    ] {
         let f = Family::parse(&stair(k, n)).unwrap();
         let b = built(&f, 0, &[], Lod::Fine);
         near(b.bbox[1].z, 0.175 * n as f64, 1e-9);
-        let steps = f.solids.iter().filter(|s| s.name.starts_with("Step")).count();
-        assert_eq!(steps, if k == StairKind::Straight { n } else { n - 1 } as usize, "{k:?}");
+        let steps = f
+            .solids
+            .iter()
+            .filter(|s| s.name.starts_with("Step"))
+            .count();
+        assert_eq!(
+            steps,
+            if k == StairKind::Straight { n } else { n - 1 } as usize,
+            "{k:?}"
+        );
     }
 }
 
@@ -86,15 +115,37 @@ fn steel_sections_have_exact_area_times_length() {
     let (h, b, tw, tf) = (0.3, 0.15, 0.0071, 0.0107);
     let f = Family::parse(&steel(Steel::I { h, b, tw, tf })).unwrap();
     assert_eq!(f.types[0].name, "300x150x7.1x10.7");
-    near(built(&f, 0, &inst, Lod::Fine).volume, (2.0 * b * tf + (h - 2.0 * tf) * tw) * len, 1e-12);
-    let f = Family::parse(&steel(Steel::Rhs { h: 0.2, b: 0.1, t: 0.008 })).unwrap();
+    near(
+        built(&f, 0, &inst, Lod::Fine).volume,
+        (2.0 * b * tf + (h - 2.0 * tf) * tw) * len,
+        1e-12,
+    );
+    let f = Family::parse(&steel(Steel::Rhs {
+        h: 0.2,
+        b: 0.1,
+        t: 0.008,
+    }))
+    .unwrap();
     let a = 0.2 * 0.1 - (0.2 - 0.016) * (0.1 - 0.016);
     near(built(&f, 0, &inst, Lod::Fine).volume, a * len, 1e-12);
-    let f = Family::parse(&steel(Steel::Chs { d: 0.1683, t: 0.008 })).unwrap();
+    let f = Family::parse(&steel(Steel::Chs {
+        d: 0.1683,
+        t: 0.008,
+    }))
+    .unwrap();
     let a = std::f64::consts::PI * (0.1683f64.powi(2) - (0.1683 - 0.016f64).powi(2)) / 4.0;
     near(built(&f, 0, &inst, Lod::Fine).volume, a * len, 1e-12);
-    let f = Family::parse(&steel(Steel::L { h: 0.1, b: 0.1, t: 0.01 })).unwrap();
-    near(built(&f, 0, &inst, Lod::Fine).volume, (0.1 * 0.01 + 0.09 * 0.01) * len, 1e-12);
+    let f = Family::parse(&steel(Steel::L {
+        h: 0.1,
+        b: 0.1,
+        t: 0.01,
+    }))
+    .unwrap();
+    near(
+        built(&f, 0, &inst, Lod::Fine).volume,
+        (0.1 * 0.01 + 0.09 * 0.01) * len,
+        1e-12,
+    );
 }
 
 #[test]
@@ -168,16 +219,25 @@ fn mesh_family_stretches_with_its_sizes_and_keeps_materials() {
     // insertion at the base centre
     near(b.bbox[0].x, -0.5, 1e-4);
     near(b.bbox[0].z, 0.0, 1e-9);
-    assert_eq!(b.parts.iter().filter(|p| p.visible).map(|p| p.material.as_str()).collect::<Vec<_>>(), ["Oak", "Steel"]);
+    assert_eq!(
+        b.parts
+            .iter()
+            .filter(|p| p.visible)
+            .map(|p| p.material.as_str())
+            .collect::<Vec<_>>(),
+        ["Oak", "Steel"]
+    );
     // twice the width: twice the volume, box follows
-    let r = f
-        .resolve(&f.assignments("Width=2m").unwrap(), &[])
-        .unwrap();
+    let r = f.resolve(&f.assignments("Width=2m").unwrap(), &[]).unwrap();
     let b = f.build(&r, Lod::Fine).unwrap();
     near(b.bbox[1].x - b.bbox[0].x, 2.0, 1e-4);
     near(b.volume, 0.5, 1e-5);
     let c = f.build(&r, Lod::Coarse).unwrap();
-    assert_eq!(c.parts.iter().filter(|p| p.visible).count(), 1, "coarse is the box");
+    assert_eq!(
+        c.parts.iter().filter(|p| p.visible).count(),
+        1,
+        "coarse is the box"
+    );
     near(c.bbox[1].x - c.bbox[0].x, 2.0, 1e-4);
     assert!(!c.plan.is_empty());
 }
@@ -200,14 +260,24 @@ fn open_surface_mesh_displays_without_volume() {
 fn imported_door_becomes_a_hosted_family_with_an_opening() {
     let parts = vec![MeshPart {
         material: "Wood".into(),
-        body: MeshBody::new(cube(v3(0.0, 0.0, 0.0), 1.0).pos.iter().map(|p| v3(p.x * 0.9, p.y * 0.05, p.z * 2.1)).collect(), cube(v3(0.0, 0.0, 0.0), 1.0).tris).unwrap(),
+        body: MeshBody::new(
+            cube(v3(0.0, 0.0, 0.0), 1.0)
+                .pos
+                .iter()
+                .map(|p| v3(p.x * 0.9, p.y * 0.05, p.z * 2.1))
+                .collect(),
+            cube(v3(0.0, 0.0, 0.0), 1.0).tris,
+        )
+        .unwrap(),
     }];
     let mut spec = ImportSpec::new("Imported Door", Category::Door);
     spec.insertion = Insertion::BaseCentre;
     let f = Family::parse(&family_text(&parts, &spec).unwrap()).unwrap();
     assert_eq!(f.hosting, Hosting::Wall);
     assert_eq!(f.ifc.0, "IfcDoor");
-    let r = f.resolve(&f.assignments("Width=1200mm, Sill=0mm").unwrap(), &[]).unwrap();
+    let r = f
+        .resolve(&f.assignments("Width=1200mm, Sill=0mm").unwrap(), &[])
+        .unwrap();
     let b = f.build(&r, Lod::Fine).unwrap();
     near(b.bbox[1].x - b.bbox[0].x, 1.2, 1e-4);
     near(r.num("Height").unwrap(), 2.1, 1e-9);
@@ -216,9 +286,15 @@ fn imported_door_becomes_a_hosted_family_with_an_opening() {
     spec.insertion = Insertion::Origin;
     let flat = MeshPart {
         material: "Glass".into(),
-        body: MeshBody::new(vec![v3(0., 0., 0.), v3(1., 0., 0.), v3(1., 1., 0.)], vec![[0, 1, 2]]).unwrap(),
+        body: MeshBody::new(
+            vec![v3(0., 0., 0.), v3(1., 0., 0.), v3(1., 1., 0.)],
+            vec![[0, 1, 2]],
+        )
+        .unwrap(),
     };
-    assert!(family_text(&[flat], &spec).unwrap_err().contains("width and height"));
+    assert!(family_text(&[flat], &spec)
+        .unwrap_err()
+        .contains("width and height"));
 }
 
 #[test]
@@ -266,11 +342,28 @@ fn generated_families_carry_standard_meta() {
     let mut uids = std::collections::HashSet::new();
     for t in &all {
         let f = Family::parse(t).unwrap();
-        assert!(f.meta.version.is_some() && f.meta.kind.is_some(), "{}", f.name);
-        assert!(uids.insert(f.meta.uid.clone().unwrap()), "uid clash {}", f.name);
-        for n in ["Description", "Manufacturer", "CostUnit", "Classification.DIN276", "Classification.Uniclass"] {
+        assert!(
+            f.meta.version.is_some() && f.meta.kind.is_some(),
+            "{}",
+            f.name
+        );
+        assert!(
+            uids.insert(f.meta.uid.clone().unwrap()),
+            "uid clash {}",
+            f.name
+        );
+        for n in [
+            "Description",
+            "Manufacturer",
+            "CostUnit",
+            "Classification.DIN276",
+            "Classification.Uniclass",
+        ] {
             assert!(
-                f.params.iter().any(|p| p.name == n && matches!(&p.default, super::Value::Text(v) if !v.is_empty())),
+                f.params
+                    .iter()
+                    .any(|p| p.name == n
+                        && matches!(&p.default, super::Value::Text(v) if !v.is_empty())),
                 "{} lacks {n}",
                 f.name
             );

@@ -71,7 +71,11 @@ pub struct PanelLimits {
 
 impl Default for PanelLimits {
     fn default() -> Self {
-        PanelLimits { flat: 1e-3, cold: 0.02, cluster: 2e-3 }
+        PanelLimits {
+            flat: 1e-3,
+            cold: 0.02,
+            cluster: 2e-3,
+        }
     }
 }
 
@@ -124,7 +128,10 @@ pub enum PanelError {
     Count(char),
     Input(&'static str),
     /// Column `col` of the grid does not cross height `level`.
-    Level { level: f64, col: usize },
+    Level {
+        level: f64,
+        col: usize,
+    },
 }
 
 impl fmt::Display for PanelError {
@@ -133,7 +140,10 @@ impl fmt::Display for PanelError {
             PanelError::Count(d) => write!(f, "panels along {d} must number 1 to {MAX_DIV}"),
             PanelError::Input(s) => f.write_str(s),
             PanelError::Level { level, col } => {
-                write!(f, "grid column {col} does not cross the height {level:.3} m")
+                write!(
+                    f,
+                    "grid column {col} does not cross the height {level:.3} m"
+                )
             }
         }
     }
@@ -143,7 +153,9 @@ impl std::error::Error for PanelError {}
 
 /// Cumulative chord lengths of `f` sampled on [a, b].
 fn arc_table(f: &dyn Fn(f64) -> V3, a: f64, b: f64) -> (Vec<f64>, Vec<f64>) {
-    let ts: Vec<f64> = (0..=ARC_SAMPLES).map(|k| a + (b - a) * k as f64 / ARC_SAMPLES as f64).collect();
+    let ts: Vec<f64> = (0..=ARC_SAMPLES)
+        .map(|k| a + (b - a) * k as f64 / ARC_SAMPLES as f64)
+        .collect();
     let mut cum = vec![0.0];
     let mut prev = f(a);
     for &t in &ts[1..] {
@@ -155,7 +167,13 @@ fn arc_table(f: &dyn Fn(f64) -> V3, a: f64, b: f64) -> (Vec<f64>, Vec<f64>) {
 }
 
 /// Panel count of a spacing on the curve `f` over [a, b].
-fn count(sp: Spacing, f: &dyn Fn(f64) -> V3, a: f64, b: f64, dir: char) -> Result<usize, PanelError> {
+fn count(
+    sp: Spacing,
+    f: &dyn Fn(f64) -> V3,
+    a: f64,
+    b: f64,
+    dir: char,
+) -> Result<usize, PanelError> {
     let n = match sp {
         Spacing::Params(n) | Spacing::Equal(n) => n,
         Spacing::Width(w) => {
@@ -187,7 +205,11 @@ fn divide(sp: Spacing, n: usize, f: &dyn Fn(f64) -> V3, a: f64, b: f64) -> Vec<f
             s += 1;
         }
         let (c0, c1) = (cum[s - 1], cum[s]);
-        let w = if c1 > c0 { (target - c0) / (c1 - c0) } else { 0.0 };
+        let w = if c1 > c0 {
+            (target - c0) / (c1 - c0)
+        } else {
+            0.0
+        };
         out.push(ts[s - 1] + (ts[s] - ts[s - 1]) * w);
     }
     out.push(b);
@@ -287,7 +309,14 @@ pub fn panelize(
     };
     out.panels = topology(nc, nr, pattern)
         .into_iter()
-        .map(|nodes| Panel { nodes, area: 0.0, planarity: 0.0, warp: 0.0, kind: PanelKind::Flat, cluster: 0 })
+        .map(|nodes| Panel {
+            nodes,
+            area: 0.0,
+            planarity: 0.0,
+            warp: 0.0,
+            kind: PanelKind::Flat,
+            cluster: 0,
+        })
         .collect();
     out.measure();
     Ok(out)
@@ -318,10 +347,16 @@ fn topology(cols: usize, rows: usize, pattern: Pattern) -> Vec<Vec<usize>> {
                         continue;
                     }
                     let (ii, jj) = (i as isize, j as isize);
-                    let inside = |a: isize, b: isize| a >= 0 && b >= 0 && a <= cols as isize && b <= rows as isize;
+                    let inside = |a: isize, b: isize| {
+                        a >= 0 && b >= 0 && a <= cols as isize && b <= rows as isize
+                    };
                     let mut ring: Vec<usize> = vec![];
                     for (a, b) in [(ii, jj - 1), (ii + 1, jj), (ii, jj + 1), (ii - 1, jj)] {
-                        let n = if inside(a, b) { id(a as usize, b as usize) } else { id(i, j) };
+                        let n = if inside(a, b) {
+                            id(a as usize, b as usize)
+                        } else {
+                            id(i, j)
+                        };
                         if ring.last() != Some(&n) {
                             ring.push(n);
                         }
@@ -354,7 +389,11 @@ impl Panels {
             if q.len() == 3 {
                 p.area = (q[1] - q[0]).cross(q[2] - q[0]).len() / 2.0;
                 (p.planarity, p.warp, p.kind) = (0.0, 0.0, PanelKind::Flat);
-                sigs.push(sorted(vec![(q[1] - q[0]).len(), (q[2] - q[1]).len(), (q[0] - q[2]).len()]));
+                sigs.push(sorted(vec![
+                    (q[1] - q[0]).len(),
+                    (q[2] - q[1]).len(),
+                    (q[0] - q[2]).len(),
+                ]));
                 continue;
             }
             let n1 = (q[1] - q[0]).cross(q[2] - q[0]);
@@ -385,7 +424,10 @@ impl Panels {
         for (k, sig) in sigs.iter().enumerate() {
             let found = reps.iter().position(|&r| {
                 sigs[r].len() == sig.len()
-                    && sigs[r].iter().zip(sig).all(|(a, b)| (a - b).abs() <= lim.cluster)
+                    && sigs[r]
+                        .iter()
+                        .zip(sig)
+                        .all(|(a, b)| (a - b).abs() <= lim.cluster)
             });
             let c = match found {
                 Some(c) => c,
@@ -471,7 +513,15 @@ impl Panels {
 }
 
 /// Foot of `p` on the surface by Newton from `t`, with u and/or v held when asked.
-fn foot(s: &Surface, p: V3, t: [f64; 2], fix_u: bool, fix_v: bool, du: (f64, f64), dv: (f64, f64)) -> [f64; 2] {
+fn foot(
+    s: &Surface,
+    p: V3,
+    t: [f64; 2],
+    fix_u: bool,
+    fix_v: bool,
+    du: (f64, f64),
+    dv: (f64, f64),
+) -> [f64; 2] {
     let (mut u, mut v) = (t[0], t[1]);
     for _ in 0..8 {
         let d = s.derivs2(u, v);

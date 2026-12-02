@@ -41,7 +41,11 @@ pub fn from_model(m: &Model, elements: usize) -> Option<Vec<String>> {
     let last = rows.last()?;
     let (tok, cost) = crate::ai::ui::cost_view::totals(&rows);
     let secs: u64 = rows.iter().filter_map(|r| r.ms).sum::<u64>() / 1000;
-    let mut parts = vec![last.model.clone(), format!("{}:{:02}", secs / 60, secs % 60), format!("{tok} tok")];
+    let mut parts = vec![
+        last.model.clone(),
+        format!("{}:{:02}", secs / 60, secs % 60),
+        format!("{tok} tok"),
+    ];
     if let Some(c) = cost {
         parts.push(format!("${c:.2}"));
     }
@@ -60,7 +64,13 @@ pub fn plate(painter: &egui::Painter, bounds: egui::Rect, lines: &[String]) {
     let font = th.font(Role::Body);
     let galleys: Vec<_> = lines
         .iter()
-        .map(|l| painter.layout_no_wrap(ddc_ui::rtl::display(l).into_owned(), font.clone(), s.text_primary))
+        .map(|l| {
+            painter.layout_no_wrap(
+                ddc_ui::rtl::display(l).into_owned(),
+                font.clone(),
+                s.text_primary,
+            )
+        })
         .collect();
     let w = galleys.iter().map(|g| g.size().x).fold(0.0, f32::max);
     let h: f32 = galleys.iter().map(|g| g.size().y).sum();
@@ -73,7 +83,12 @@ pub fn plate(painter: &egui::Painter, bounds: egui::Rect, lines: &[String]) {
         .max(bounds.left() + space::SM);
     let rect = egui::Rect::from_min_size(egui::pos2(x, bounds.top() + space::SM), size);
     painter.rect_filled(rect, space::SM, s.bg_overlay);
-    painter.rect_stroke(rect, space::SM, egui::Stroke::new(1.0, s.border_overlay), egui::StrokeKind::Inside);
+    painter.rect_stroke(
+        rect,
+        space::SM,
+        egui::Stroke::new(1.0, s.border_overlay),
+        egui::StrokeKind::Inside,
+    );
     let mut y = rect.top() + pad.y;
     for g in galleys {
         let hh = g.size().y;
@@ -98,8 +113,13 @@ pub fn note_canvas(ctx: &egui::Context, rect: egui::Rect) {
 /// Egui frames: call at the end of the UI pass; draws nothing while the plate is off.
 pub fn paint(ctx: &egui::Context) {
     if let Some(l) = lines() {
-        let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("ddc.video_badge")));
-        let bounds = ctx.data(|d| d.get_temp::<egui::Rect>(canvas_id())).unwrap_or_else(|| ctx.available_rect());
+        let p = ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Tooltip,
+            egui::Id::new("ddc.video_badge"),
+        ));
+        let bounds = ctx
+            .data(|d| d.get_temp::<egui::Rect>(canvas_id()))
+            .unwrap_or_else(|| ctx.available_rect());
         plate(&p, bounds, &l);
     }
 }
@@ -135,22 +155,40 @@ pub fn stamp(px: &mut [u8], w: u32, h: u32, lines: &[String]) {
         return;
     }
     let ctx = egui::Context::default();
-    ctx.set_fonts(ddc_ui::theme::font_definitions_for_lang(ddc_ui::theme::UiFont::Sans, ddc_ui::i18n::current()));
+    ctx.set_fonts(ddc_ui::theme::font_definitions_for_lang(
+        ddc_ui::theme::UiFont::Sans,
+        ddc_ui::i18n::current(),
+    ));
     let input = egui::RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w as f32, h as f32))),
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(w as f32, h as f32),
+        )),
         ..Default::default()
     };
     let mut atlas = Atlas::new();
     let mut out = egui::FullOutput::default();
     for _ in 0..2 {
-        out = ctx.run(input.clone(), |c| plate(&c.layer_painter(egui::LayerId::background()), c.screen_rect(), lines));
+        out = ctx.run(input.clone(), |c| {
+            plate(
+                &c.layer_painter(egui::LayerId::background()),
+                c.screen_rect(),
+                lines,
+            )
+        });
         feed(&mut atlas, &out);
     }
     for prim in ctx.tessellate(out.shapes, 1.0) {
-        let egui::epaint::Primitive::Mesh(mesh) = prim.primitive else { continue };
+        let egui::epaint::Primitive::Mesh(mesh) = prim.primitive else {
+            continue;
+        };
         let tex = atlas.get(&mesh.texture_id);
         for t in mesh.indices.chunks_exact(3) {
-            let v = [mesh.vertices[t[0] as usize], mesh.vertices[t[1] as usize], mesh.vertices[t[2] as usize]];
+            let v = [
+                mesh.vertices[t[0] as usize],
+                mesh.vertices[t[1] as usize],
+                mesh.vertices[t[2] as usize],
+            ];
             fill_triangle(px, (w, h), prim.clip_rect, &v, tex);
         }
     }
@@ -185,7 +223,10 @@ fn fill_triangle(
             // premultiplied vertex colour, scaled by the sampled texel
             let mut s = [0.0f32; 4];
             for (ch, sv) in s.iter_mut().enumerate() {
-                *sv = (0..3).map(|k| ws[k] * v[k].color.to_array()[ch] as f32).sum::<f32>() / 255.0;
+                *sv = (0..3)
+                    .map(|k| ws[k] * v[k].color.to_array()[ch] as f32)
+                    .sum::<f32>()
+                    / 255.0;
             }
             if let Some(t) = tex {
                 let u: f32 = (0..3).map(|k| ws[k] * v[k].uv.x).sum();
@@ -205,7 +246,11 @@ fn fill_triangle(
             for k in 0..3 {
                 let d = px[i + k] as f32 / 255.0 * a_dst;
                 let o = s[k] + d * inv;
-                px[i + k] = if a_out > 0.0 { ((o / a_out) * 255.0).round().clamp(0.0, 255.0) as u8 } else { 0 };
+                px[i + k] = if a_out > 0.0 {
+                    ((o / a_out) * 255.0).round().clamp(0.0, 255.0) as u8
+                } else {
+                    0
+                };
             }
             px[i + 3] = (a_out * 255.0).round().clamp(0.0, 255.0) as u8;
         }
@@ -224,10 +269,18 @@ mod tests {
         for p in px.chunks_exact_mut(4) {
             p[3] = 255;
         }
-        stamp(&mut px, w, h, &["model  \u{b7}  0:12  \u{b7}  1200 tok  \u{b7}  $0.05  \u{b7}  7 el".into()]);
+        stamp(
+            &mut px,
+            w,
+            h,
+            &["model  \u{b7}  0:12  \u{b7}  1200 tok  \u{b7}  $0.05  \u{b7}  7 el".into()],
+        );
         let at = |x: u32, y: u32| px[((y * w + x) * 4) as usize];
         let (plate, bg) = (at(w / 2, 16), at(w / 2, h - 4));
-        assert!(plate > bg + 15, "plate {plate} must stand out of the background {bg} at the top centre");
+        assert!(
+            plate > bg + 15,
+            "plate {plate} must stand out of the background {bg} at the top centre"
+        );
         assert_eq!(at(5, h - 5), 0, "the far corner is untouched");
         assert_eq!(at(w / 2, h - 5), 0, "so is the bottom");
     }

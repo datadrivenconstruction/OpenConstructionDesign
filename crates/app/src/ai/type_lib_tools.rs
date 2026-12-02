@@ -47,7 +47,10 @@ fn reply(c: &Core, added: (u32, (usize, usize, usize)), extra: &[(&str, J)]) -> 
     let mut o = Out::new(c.max_chars);
     o.put("item", &json!(added.0));
     let (n, ch, d) = added.1;
-    o.put("changes", &json!({"created": n, "changed": ch, "deleted": d}));
+    o.put(
+        "changes",
+        &json!({"created": n, "changed": ch, "deleted": d}),
+    );
     for (k, v) in extra {
         o.put(k, v);
     }
@@ -57,11 +60,16 @@ fn reply(c: &Core, added: (u32, (usize, usize, usize)), extra: &[(&str, J)]) -> 
 pub fn edit_wall_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let m = &c.ed.model;
     let ty = tl::resolve_type(m, a["type"].as_str().ok_or("type must be text")?)?;
-    let n = m.wall_type_layers_full(ty).map_err(|e| e.to_string())?.len();
+    let n = m
+        .wall_type_layers_full(ty)
+        .map_err(|e| e.to_string())?
+        .len();
     let act = match a["action"].as_str() {
         Some("add") => {
             let at = layer_of(a, n + 1)?;
-            let text = a["material"].as_str().ok_or("material is needed to add a layer")?;
+            let text = a["material"]
+                .as_str()
+                .ok_or("material is needed to add a layer")?;
             let mat = materials::canon(&materials::names(m), &fmt::visible(text));
             let layer = tl::new_layer(&mat, thickness_of(a)?, a["function"].as_str())?;
             LayerAct::Add { at, layer }
@@ -94,14 +102,24 @@ pub fn copy_types_from(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     if !path.to_ascii_lowercase().ends_with(".ddc") {
         return Err("path must be a project file (.ddc)".to_string());
     }
-    let pack = ddc_model::read_type_pack(&super::tools_write::local_file_arg(path, c.project_file().as_deref())?)
-        .map_err(|e| format!("cannot read {}: {e}", fmt::text(path)))?;
+    let pack = ddc_model::read_type_pack(&super::tools_write::local_file_arg(
+        path,
+        c.project_file().as_deref(),
+    )?)
+    .map_err(|e| format!("cannot read {}: {e}", fmt::text(path)))?;
     let names: Vec<String> = a["names"]
         .as_array()
-        .map(|v| v.iter().filter_map(J::as_str).map(|s| s.trim().to_string()).collect())
+        .map(|v| {
+            v.iter()
+                .filter_map(J::as_str)
+                .map(|s| s.trim().to_string())
+                .collect()
+        })
         .unwrap_or_default();
-    let unknown: Vec<&String> =
-        names.iter().filter(|n| !pack.types.iter().any(|t| t.name.trim() == n.as_str())).collect();
+    let unknown: Vec<&String> = names
+        .iter()
+        .filter(|n| !pack.types.iter().any(|t| t.name.trim() == n.as_str()))
+        .collect();
     if !unknown.is_empty() {
         let list: Vec<String> = unknown.iter().map(|s| fmt::text(s)).collect();
         return Err(format!("not in that file: {}", list.join(", ")));
@@ -110,13 +128,20 @@ pub fn copy_types_from(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         None => Conflict::Rename,
         Some(s) => Conflict::parse(s).ok_or("on_conflict must be rename, skip or overwrite")?,
     };
-    let rows = c.ed.model.plan_type_import(&pack).map_err(|e| e.to_string())?;
+    let rows =
+        c.ed.model
+            .plan_type_import(&pack)
+            .map_err(|e| e.to_string())?;
     let picked: Vec<_> = rows
         .iter()
         .filter(|r| names.is_empty() || names.iter().any(|n| *n == r.name))
         .collect();
     let count = |f: ImportFate| picked.iter().filter(|r| r.fate == f).count();
-    let (new, same, conflict) = (count(ImportFate::New), count(ImportFate::Same), count(ImportFate::Conflict));
+    let (new, same, conflict) = (
+        count(ImportFate::New),
+        count(ImportFate::Same),
+        count(ImportFate::Conflict),
+    );
     let total = pack.types.len();
     let op = WallTypeOp::CopyFrom {
         pack,

@@ -97,18 +97,31 @@ fn since_only_new() {
             tool("run_checks", json!({"rules": ["test.narrow_door"]})),
             tool("mark_checkpoint", json!({"name": "before"})),
             narrow_door_at(wall, 6.0),
-            tool("run_checks", json!({"rules": ["test.narrow_door"], "since": "before"})),
+            tool(
+                "run_checks",
+                json!({"rules": ["test.narrow_door"], "since": "before"}),
+            ),
             tool("run_checks", json!({"rules": ["test.narrow_door"]})),
         ],
     );
     assert_eq!(r.len(), 6, "{r:?}");
     assert!(r.iter().all(|x| !x.1), "{r:?}");
-    assert_eq!(r[1].0["total"], 1, "the old narrow door stood at the mark: {}", r[1].0);
+    assert_eq!(
+        r[1].0["total"], 1,
+        "the old narrow door stood at the mark: {}",
+        r[1].0
+    );
     // the mark keeps every finding of every rule then (built-in rules may see the door too)
     let all = &r[0].0["total"];
     assert!(all.as_u64().is_some_and(|n| n >= 1), "{}", r[0].0);
-    assert_eq!(&r[2].0["findings"], all, "the mark holds the whole run: {}", r[2].0);
-    assert!(r[2].0["token"].as_str().is_some_and(|t| t.starts_with("c:")));
+    assert_eq!(
+        &r[2].0["findings"], all,
+        "the mark holds the whole run: {}",
+        r[2].0
+    );
+    assert!(r[2].0["token"]
+        .as_str()
+        .is_some_and(|t| t.starts_with("c:")));
     assert_eq!(r[4].0["total"], 1, "only the new door: {}", r[4].0);
     assert_eq!(r[4].0["baseline"], "ledger");
     assert_eq!(r[4].0["resolved"], json!([]));
@@ -122,15 +135,24 @@ fn since_resolved_listed() {
         &mut ed,
         vec![
             tool("mark_checkpoint", json!({"name": "m"})),
-            tool("delete_elements", json!({"title": "Drop", "target": {"refs": [format!("door:{narrow}")]}})),
-            tool("run_checks", json!({"rules": ["test.narrow_door"], "since": "m"})),
+            tool(
+                "delete_elements",
+                json!({"title": "Drop", "target": {"refs": [format!("door:{narrow}")]}}),
+            ),
+            tool(
+                "run_checks",
+                json!({"rules": ["test.narrow_door"], "since": "m"}),
+            ),
         ],
     );
     assert!(r.iter().all(|x| !x.1), "{r:?}");
     assert_eq!(r[2].0["total"], 0, "{}", r[2].0);
     let gone = r[2].0["resolved"].as_array().unwrap();
     assert_eq!(gone.len(), 1, "{}", r[2].0);
-    assert!(gone[0].as_str().unwrap().starts_with("test.narrow_door|"), "{gone:?}");
+    assert!(
+        gone[0].as_str().unwrap().starts_with("test.narrow_door|"),
+        "{gone:?}"
+    );
 }
 
 #[test]
@@ -146,7 +168,11 @@ fn since_expired_refusal_and_unknown_name() {
     assert!(r[0].1 && r[1].1, "{r:?}");
     let text = |v: &J| v.to_string();
     assert!(text(&r[0].0).contains("since_expired"), "{}", r[0].0);
-    assert!(text(&r[0].0).contains("run_checks"), "the fix names the call: {}", r[0].0);
+    assert!(
+        text(&r[0].0).contains("run_checks"),
+        "the fix names the call: {}",
+        r[0].0
+    );
     assert!(text(&r[1].0).contains("invalid_args"), "{}", r[1].0);
 }
 
@@ -158,14 +184,24 @@ fn since_after_undo() {
         vec![
             tool("mark_checkpoint", json!({"name": "m"})),
             narrow_door_at(wall, 6.0),
-            tool("run_checks", json!({"rules": ["test.narrow_door"], "since": "m"})),
+            tool(
+                "run_checks",
+                json!({"rules": ["test.narrow_door"], "since": "m"}),
+            ),
             tool("drop_item", json!({"item": 1})),
-            tool("run_checks", json!({"rules": ["test.narrow_door"], "since": "m"})),
+            tool(
+                "run_checks",
+                json!({"rules": ["test.narrow_door"], "since": "m"}),
+            ),
         ],
     );
     assert!(r.iter().all(|x| !x.1), "{r:?}");
     assert_eq!(r[2].0["total"], 1, "{}", r[2].0);
-    assert_eq!(r[4].0["total"], 0, "the plan went back to the mark: nothing is new: {}", r[4].0);
+    assert_eq!(
+        r[4].0["total"], 0,
+        "the plan went back to the mark: nothing is new: {}",
+        r[4].0
+    );
     assert_eq!(r[4].0["resolved"], json!([]));
 }
 
@@ -193,16 +229,27 @@ fn since_budget_10k_walls() {
         &mut ed,
         vec![
             tool("mark_checkpoint", json!({"name": "m"})),
-            tool("move_elements", json!({"title": "Move", "target": {"refs": [format!("wall:{wall}")]}, "by": [0.0, 0.4]})),
-            tool("run_checks", json!({"rules": ["test.narrow_door"], "since": "m"})),
+            tool(
+                "move_elements",
+                json!({"title": "Move", "target": {"refs": [format!("wall:{wall}")]}, "by": [0.0, 0.4]}),
+            ),
+            tool(
+                "run_checks",
+                json!({"rules": ["test.narrow_door"], "since": "m"}),
+            ),
             tool("run_checks", json!({"rules": ["test.narrow_door"]})),
         ],
     );
     eprintln!("whole script {:?}", full.elapsed());
     assert!(r.iter().all(|x| !x.1), "{r:?}");
-    let since = r[2].0["elapsed_ms"].as_f64().expect("since answers its time");
+    let since = r[2].0["elapsed_ms"]
+        .as_f64()
+        .expect("since answers its time");
     assert!(r[2].0["scope_size"].as_u64().unwrap() < 10, "{}", r[2].0);
-    eprintln!("run_checks since: {since:.1} ms, scope {}", r[2].0["scope_size"]);
+    eprintln!(
+        "run_checks since: {since:.1} ms, scope {}",
+        r[2].0["scope_size"]
+    );
     let budget = if cfg!(debug_assertions) { 1000.0 } else { 50.0 };
     assert!(since <= budget, "{since} ms over the {budget} ms budget");
 }

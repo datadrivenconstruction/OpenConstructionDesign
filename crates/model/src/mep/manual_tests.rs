@@ -234,7 +234,10 @@ fn place_connects_while_derived_tables_are_held() {
     let p = m.with_derived_held(|m| m.mep_place(&d)).unwrap();
     assert_eq!(p.linked, vec!["Air".to_string()]);
     let held = m.component_quantities(p.comp).unwrap().placement.origin;
-    assert!(close(held.0, 3.0, 1e-9) && close(held.1, 2.0, 1e-9), "{held:?}");
+    assert!(
+        close(held.0, 3.0, 1e-9) && close(held.1, 2.0, 1e-9),
+        "{held:?}"
+    );
 }
 
 #[test]
@@ -589,11 +592,19 @@ fn broken_network_does_not_block_new_work() {
     let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
     // a run that turns back on itself, as an import may leave it: no fitting can be built
     let bad = m
-        .add_mep_run(&round_duct(sa, l, 0.4, vec![(0.0, 0.0, 3.0), (2.0, 0.0, 3.0)]))
+        .add_mep_run(&round_duct(
+            sa,
+            l,
+            0.4,
+            vec![(0.0, 0.0, 3.0), (2.0, 0.0, 3.0)],
+        ))
         .unwrap();
     let back = crate::mep::points_text(&[(0.0, 0.0, 3.0), (2.0, 0.0, 3.0), (1.0, 0.0, 3.0)]);
-    m.db.execute("UPDATE mep_run SET points=?2 WHERE id=?1", rusqlite::params![bad, back])
-        .unwrap();
+    m.db.execute(
+        "UPDATE mep_run SET points=?2 WHERE id=?1",
+        rusqlite::params![bad, back],
+    )
+    .unwrap();
     assert!(m.mep_network(Some(sa)).is_err());
     let run = m
         .mep_draw(
@@ -1081,10 +1092,21 @@ fn new_library_families_have_expected_ports_and_defaults() {
 fn diffuser_on_main() -> (Model, i64, i64, i64) {
     let (mut m, l) = model();
     let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
-    m.add_mep_run(&round_duct(sa, l, 0.4, vec![(0.0, 0.0, 2.9), (8.0, 0.0, 2.9)]))
-        .unwrap();
+    m.add_mep_run(&round_duct(
+        sa,
+        l,
+        0.4,
+        vec![(0.0, 0.0, 2.9), (8.0, 0.0, 2.9)],
+    ))
+    .unwrap();
     let p = m
-        .mep_place(&device("Supply Diffuser", "600x600", l, (3.0, 2.0, 2.7), Some(sa)))
+        .mep_place(&device(
+            "Supply Diffuser",
+            "600x600",
+            l,
+            (3.0, 2.0, 2.7),
+            Some(sa),
+        ))
         .unwrap();
     (m, sa, p.comp, p.runs[0])
 }
@@ -1104,7 +1126,10 @@ fn lifting_a_device_drags_its_stub_and_undo_is_one_step() {
     let mut s = m.component(comp).unwrap();
     s.at.2 += 0.1;
     m.mep_update_device(comp, &s).unwrap();
-    assert!(stub_end_at_port(&m, comp, stub), "the stub must follow the connector");
+    assert!(
+        stub_end_at_port(&m, comp, stub),
+        "the stub must follow the connector"
+    );
     assert_ne!(m.mep_run(stub).unwrap().points, before.points);
     m.undo().unwrap();
     assert_eq!(m.mep_run(stub).unwrap(), before);
@@ -1127,9 +1152,21 @@ fn moving_a_device_in_plan_drags_its_stub_and_copy_stays_free() {
         .copy_elements(&[crate::Target::Component(comp)], &[(0.0, 1.0)])
         .unwrap();
     assert_eq!(new.len(), 1);
-    assert_eq!(m.mep_runs(None).unwrap().len(), runs, "a copy brings no run");
-    assert_eq!(m.mep_port_links(None).unwrap().len(), links, "a copy is not connected");
-    assert_eq!(m.mep_run(stub).unwrap(), before, "the original stays connected");
+    assert_eq!(
+        m.mep_runs(None).unwrap().len(),
+        runs,
+        "a copy brings no run"
+    );
+    assert_eq!(
+        m.mep_port_links(None).unwrap().len(),
+        links,
+        "a copy is not connected"
+    );
+    assert_eq!(
+        m.mep_run(stub).unwrap(),
+        before,
+        "the original stays connected"
+    );
 }
 
 #[test]
@@ -1139,7 +1176,10 @@ fn a_run_on_a_device_connector_cannot_be_lifted_away() {
     let mut s = before.clone();
     s.points.iter_mut().for_each(|p| p.2 += 0.5);
     let e = m.mep_edit_run(stub, &s).unwrap_err();
-    assert_eq!(e.to_string(), Error::Invalid("mep.err.follow_device".into()).to_string());
+    assert_eq!(
+        e.to_string(),
+        Error::Invalid("mep.err.follow_device".into()).to_string()
+    );
     assert_eq!(m.mep_run(stub).unwrap(), before);
     assert!(stub_end_at_port(&m, comp, stub));
 }
@@ -1149,10 +1189,20 @@ fn lifting_a_main_drags_the_branch_that_joins_it() {
     let (mut m, l) = model();
     let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
     let main = m
-        .add_mep_run(&round_duct(sa, l, 0.3, vec![(0.0, 0.0, 3.0), (8.0, 0.0, 3.0)]))
+        .add_mep_run(&round_duct(
+            sa,
+            l,
+            0.3,
+            vec![(0.0, 0.0, 3.0), (8.0, 0.0, 3.0)],
+        ))
         .unwrap();
     let br = m
-        .add_mep_run(&round_duct(sa, l, 0.2, vec![(4.0, 0.0, 3.0), (4.0, 5.0, 3.0)]))
+        .add_mep_run(&round_duct(
+            sa,
+            l,
+            0.2,
+            vec![(4.0, 0.0, 3.0), (4.0, 5.0, 3.0)],
+        ))
         .unwrap();
     let before = m.mep_run(br).unwrap();
     let mut s = m.mep_run(main).unwrap();
@@ -1174,6 +1224,9 @@ fn a_device_type_without_the_connector_is_refused_while_a_run_sits_on_it() {
     let mut s = m.component(comp).unwrap();
     s.ctype = m.comp_types(fam).unwrap()[0].0;
     let e = m.mep_update_device(comp, &s).unwrap_err();
-    assert_eq!(e.to_string(), Error::Invalid("mep.err.follow_port_lost".into()).to_string());
+    assert_eq!(
+        e.to_string(),
+        Error::Invalid("mep.err.follow_port_lost".into()).to_string()
+    );
     assert_eq!(m.mep_run(stub).unwrap(), before);
 }

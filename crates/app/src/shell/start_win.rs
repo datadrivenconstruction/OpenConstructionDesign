@@ -4,9 +4,9 @@
 //! what is new. Also the window-wide file drop: overlay while hovering, routing on release.
 use super::project_seam::{self, RecentProject};
 use super::recover_win::fmt_time;
-use crate::ui_kit::fmt_size;
 use super::EditorApp;
 use crate::recent_probe::{RecentProbe, State};
+use crate::ui_kit::fmt_size;
 use crate::units::Units;
 use ddc_ui::help::{Block, Inline};
 use ddc_ui::notify::Level;
@@ -226,7 +226,11 @@ fn menu_row(
 ) -> egui::Response {
     let w = ui.available_width().max(ddc_ui::sem::control::DROPDOWN_W);
     let h = th.control_h(ddc_ui::sem::ControlSize::Medium);
-    let sense = if enabled { Sense::click() } else { Sense::hover() };
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h), sense);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, label));
     if enabled && resp.hovered() {
@@ -711,7 +715,8 @@ impl EditorApp {
                 .horizontal(|ui| {
                     let px = ddc_ui::theme::icon_size::MD;
                     let (r, _) = ui.allocate_exact_size(Vec2::splat(px), Sense::hover());
-                    s.icons.paint(ui, ddc_ui::icons::ctl::AI, px as u32, r, th.c("ai.accent"));
+                    s.icons
+                        .paint(ui, ddc_ui::icons::ctl::AI, px as u32, r, th.c("ai.accent"));
                     let title = th.rich(Role::BodyStrong, &title_text);
                     ui.label(title.color(th.c("text.primary"))).id
                 })
@@ -730,7 +735,12 @@ impl EditorApp {
             ui.add_space(space::XS);
             let go = c.t("start.ai.go");
             let tip = format!("{}  \u{b7}  Ctrl+J", c.t("cmd.ai.home.desc"));
-            if Button::primary(&go).show(ui, th).on_hover_text(tip).clicked() || enter {
+            if Button::primary(&go)
+                .show(ui, th)
+                .on_hover_text(tip)
+                .clicked()
+                || enter
+            {
                 *act = Some(Act::Ask(ask.trim().to_string()));
             }
         });
@@ -747,8 +757,18 @@ impl EditorApp {
             self.start_ask(ui, act);
         }
         let lead = match primary {
-            Some(Focus::Data) => Some(("xlsx-in", "data.import_xlsx", "start.focus.data", "start.focus.data_sub")),
-            Some(Focus::Drawings) => Some(("import-cad", "mgr.import_cad", "start.focus.drawings", "start.focus.drawings_sub")),
+            Some(Focus::Data) => Some((
+                "xlsx-in",
+                "data.import_xlsx",
+                "start.focus.data",
+                "start.focus.data_sub",
+            )),
+            Some(Focus::Drawings) => Some((
+                "import-cad",
+                "mgr.import_cad",
+                "start.focus.drawings",
+                "start.focus.drawings_sub",
+            )),
             _ => None,
         };
         if let Some((icon, id, title, sub)) = lead {
@@ -771,7 +791,12 @@ impl EditorApp {
 
     fn start_begin(&mut self, ui: &mut egui::Ui, act: &mut Option<Act>, new_is_primary: bool) {
         // with no recent files the empty recent list offers the sample: one place, not two
-        let sample_row = self.chrome.start.recent.as_ref().is_some_and(|r| !r.is_empty());
+        let sample_row = self
+            .chrome
+            .start
+            .recent
+            .as_ref()
+            .is_some_and(|r| !r.is_empty());
         let s = &mut self.sh;
         let (th, c) = (&s.theme, &s.cat);
         shell_kit::section_title(ui, th, &c.t("start.begin"));
@@ -805,7 +830,11 @@ impl EditorApp {
             })
             .inner;
         if let Some(k) = picked {
-            let u = if k == 1 { Units::Imperial } else { Units::Metric };
+            let u = if k == 1 {
+                Units::Imperial
+            } else {
+                Units::Metric
+            };
             self.prefs.start_units = pref_of_units(u).into();
             self.prefs.save();
         }
@@ -1258,7 +1287,11 @@ impl EditorApp {
             self.open_arg(p);
         }
         if hover {
-            let hint = if crate::ai::ui::chat_drop_hint(ctx) { "ai.att.drop_hint" } else { "drop.hint" };
+            let hint = if crate::ai::ui::chat_drop_hint(ctx) {
+                "ai.att.drop_hint"
+            } else {
+                "drop.hint"
+            };
             drop_overlay(ctx, &self.sh.theme, &self.sh.cat.t(hint));
         }
         if !dropped.is_empty() && crate::ai::ui::take_chat_drop(ctx, &dropped) {
@@ -1420,12 +1453,19 @@ mod tests {
         assert_eq!(units_of_pref("imperial"), Units::Imperial);
         for u in [Units::Metric, Units::Imperial] {
             assert_eq!(units_of_pref(pref_of_units(u)), u);
-            assert_eq!(units_of_pref(pref_of_units(u)), [Units::Metric, Units::Imperial][units_index(u)]);
+            assert_eq!(
+                units_of_pref(pref_of_units(u)),
+                [Units::Metric, Units::Imperial][units_index(u)]
+            );
         }
         let mut p = crate::prefs::Prefs::default();
         p.start_units = pref_of_units(Units::Imperial).into();
         let back = crate::prefs::Prefs::parse(&p.text());
-        assert_eq!(units_of_pref(&back.start_units), Units::Imperial, "last choice survives a restart");
+        assert_eq!(
+            units_of_pref(&back.start_units),
+            Units::Imperial,
+            "last choice survives a restart"
+        );
     }
 
     #[test]
@@ -1466,16 +1506,38 @@ mod tests {
     #[test]
     fn recent_keys_move_and_forget() {
         use egui::Key;
-        assert_eq!(recent_key(Key::ArrowRight, Some(0), 3, 5, false), Some(RecentKey::Focus(1)));
-        assert_eq!(recent_key(Key::ArrowDown, Some(1), 3, 5, false), Some(RecentKey::Focus(4)));
-        assert_eq!(recent_key(Key::Delete, Some(2), 3, 5, false), Some(RecentKey::Forget(2)));
-        assert_eq!(recent_key(Key::Backspace, Some(2), 3, 5, false), Some(RecentKey::Forget(2)));
+        assert_eq!(
+            recent_key(Key::ArrowRight, Some(0), 3, 5, false),
+            Some(RecentKey::Focus(1))
+        );
+        assert_eq!(
+            recent_key(Key::ArrowDown, Some(1), 3, 5, false),
+            Some(RecentKey::Focus(4))
+        );
+        assert_eq!(
+            recent_key(Key::Delete, Some(2), 3, 5, false),
+            Some(RecentKey::Forget(2))
+        );
+        assert_eq!(
+            recent_key(Key::Backspace, Some(2), 3, 5, false),
+            Some(RecentKey::Forget(2))
+        );
         // nothing focused: forward keys enter the grid, back keys and Delete do nothing
-        assert_eq!(recent_key(Key::ArrowDown, None, 3, 5, false), Some(RecentKey::Focus(0)));
-        assert_eq!(recent_key(Key::End, None, 3, 5, false), Some(RecentKey::Focus(4)));
+        assert_eq!(
+            recent_key(Key::ArrowDown, None, 3, 5, false),
+            Some(RecentKey::Focus(0))
+        );
+        assert_eq!(
+            recent_key(Key::End, None, 3, 5, false),
+            Some(RecentKey::Focus(4))
+        );
         assert_eq!(recent_key(Key::ArrowUp, None, 3, 5, false), None);
         assert_eq!(recent_key(Key::Delete, None, 3, 5, false), None);
-        assert_eq!(recent_key(Key::A, Some(0), 3, 5, false), None, "other keys are not ours");
+        assert_eq!(
+            recent_key(Key::A, Some(0), 3, 5, false),
+            None,
+            "other keys are not ours"
+        );
     }
 
     #[test]
@@ -1488,8 +1550,16 @@ mod tests {
 
     #[test]
     fn delete_on_a_missing_card_does_nothing() {
-        assert_eq!(recent_key(egui::Key::Delete, Some(5), 3, 5, false), None, "past the end");
-        assert_eq!(recent_key(egui::Key::Delete, Some(0), 3, 0, false), None, "empty list");
+        assert_eq!(
+            recent_key(egui::Key::Delete, Some(5), 3, 5, false),
+            None,
+            "past the end"
+        );
+        assert_eq!(
+            recent_key(egui::Key::Delete, Some(0), 3, 0, false),
+            None,
+            "empty list"
+        );
         assert_eq!(
             recent_key(egui::Key::ArrowRight, Some(5), 3, 5, false),
             Some(RecentKey::Focus(0)),
@@ -1514,7 +1584,11 @@ mod tests {
         assert_eq!(click_of(Kind::Loading), Click::Nothing, "no answer yet");
         assert_eq!(click_of(Kind::Ready), Click::Open);
         assert_eq!(click_of(Kind::Missing), Click::Locate);
-        assert_eq!(click_of(Kind::Unavailable), Click::Retry, "not Open, not Forget");
+        assert_eq!(
+            click_of(Kind::Unavailable),
+            Click::Retry,
+            "not Open, not Forget"
+        );
     }
 
     #[test]
@@ -1532,7 +1606,11 @@ mod tests {
         for lang in ["en", "ru"] {
             let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../ui/data/i18n/");
             let t = std::fs::read_to_string(format!("{dir}{lang}/start_recent.json")).unwrap();
-            for k in ["start_recent.unavailable", "start_recent.unavailable_short", "start_recent.retry"] {
+            for k in [
+                "start_recent.unavailable",
+                "start_recent.unavailable_short",
+                "start_recent.retry",
+            ] {
                 assert!(t.contains(&format!("\"{k}\"")), "{lang}: {k}");
             }
         }
@@ -1568,13 +1646,21 @@ mod tests {
         assert_eq!((f.in_recent, f.in_projects), (Some(1), Some(0)));
         assert_eq!(recent, ["a", "c"]);
         assert_eq!(projects, ["z"]);
-        assert_eq!(take_entry(&mut recent, "nope"), None, "unknown entry is a no-op");
+        assert_eq!(
+            take_entry(&mut recent, "nope"),
+            None,
+            "unknown entry is a no-op"
+        );
         put_entry(&mut recent, "b", 1);
         put_entry(&mut projects, "b", 0);
         assert_eq!(recent, ["a", "b", "c"]);
         assert_eq!(projects, ["b", "z"]);
         put_entry(&mut recent, "b", 99);
-        assert_eq!(recent, ["a", "c", "b"], "short list: appended, never duplicated");
+        assert_eq!(
+            recent,
+            ["a", "c", "b"],
+            "short list: appended, never duplicated"
+        );
     }
 
     #[test]
@@ -1595,8 +1681,14 @@ mod tests {
         }
         let src = include_str!("start_win.rs");
         let code = src.split("#[cfg(test)]").next().unwrap_or(src);
-        assert!(!code.contains("start.recent_empty"), "old plain labels are gone");
-        assert!(code.contains("empty_state_action"), "the shared empty state is used");
+        assert!(
+            !code.contains("start.recent_empty"),
+            "old plain labels are gone"
+        );
+        assert!(
+            code.contains("empty_state_action"),
+            "the shared empty state is used"
+        );
     }
 
     #[test]
@@ -1605,7 +1697,10 @@ mod tests {
         let code = src.split("#[cfg(test)]").next().unwrap_or(src);
         let rows = code.matches("\"template\",").count();
         assert_eq!(rows, 1, "one New project row");
-        assert!(!code.contains("start.templates"), "no second template section");
+        assert!(
+            !code.contains("start.templates"),
+            "no second template section"
+        );
         assert!(!code.contains("Act::New(None)"));
         for lang in ["en", "ru"] {
             let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../ui/data/i18n/");

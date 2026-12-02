@@ -11,8 +11,7 @@ use rusqlite::OptionalExtension;
 
 use super::{bad_value, level_row, resolve_as, unsupported, Fail, Run};
 use crate::{
-    BeamJoin, BeamSpec, BraceSpec, Just, LayerSpec, Model, OpeningSpec, SlabSpec, Swing,
-    WallSpec,
+    BeamJoin, BeamSpec, BraceSpec, Just, LayerSpec, Model, OpeningSpec, SlabSpec, Swing, WallSpec,
 };
 
 /// Shortest member built, m (as script parts).
@@ -25,16 +24,29 @@ const DEFAULT_MATERIAL: &str = "Steel";
 
 pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail> {
     match g {
-        GeoOp::Member { slot, level, start, end, section, role, rotation } => {
+        GeoOp::Member {
+            slot,
+            level,
+            start,
+            end,
+            section,
+            role,
+            rotation,
+        } => {
             let level = need_level(m, run, level.as_ref(), "geometry.member")?;
             let elev = level_row(m, level)?.1;
             let (a, b) = (start.to_m(), end.to_m());
             if !a.iter().chain(&b).all(|v| v.is_finite()) {
                 return Err(bad_value("member ends must be finite").at("/start"));
             }
-            let len = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2)).sqrt();
+            let len =
+                ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2)).sqrt();
             if len < MIN_MEMBER {
-                return Err(bad_value(format!("member is {:.1} mm long; 5 mm at least", len * 1000.0)).at("/end"));
+                return Err(bad_value(format!(
+                    "member is {:.1} mm long; 5 mm at least",
+                    len * 1000.0
+                ))
+                .at("/end"));
             }
             let rotation = rotation.map_or(0.0, |r| r.to_rad());
             if !rotation.is_finite() {
@@ -46,8 +58,9 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
                 )
                 .at("/role"));
             }
-            let member_type =
-                m.member_type_for_section(section.trim()).map_err(|e| Fail::from(e).at("/section"))?;
+            let member_type = m
+                .member_type_for_section(section.trim())
+                .map_err(|e| Fail::from(e).at("/section"))?;
             let (pa, pb) = ((a[0], a[1], a[2] - elev), (b[0], b[1], b[2] - elev));
             if *role == MemberRole::Beam {
                 let id = m.add_beam(&BeamSpec {
@@ -80,7 +93,14 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
             }
             Ok(())
         }
-        GeoOp::Plate { slot, level, outline, thickness, openings, material } => {
+        GeoOp::Plate {
+            slot,
+            level,
+            outline,
+            thickness,
+            openings,
+            material,
+        } => {
             let level = need_level(m, run, level.as_ref(), "geometry.plate")?;
             let elev = level_row(m, level)?.1;
             let t = thickness.to_m();
@@ -88,16 +108,25 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
                 return Err(bad_value("plate thickness must be positive").at("/thickness"));
             }
             let kind = plate_kind(outline).map_err(|e| bad_value(e).at("/outline"))?;
-            let mat = material.as_deref().map(str::trim).filter(|s| !s.is_empty()).unwrap_or(DEFAULT_MATERIAL);
+            let mat = material
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(DEFAULT_MATERIAL);
             let tname = format!("Plate {} mm {mat}", fmt_mm(t));
             for (k, o) in openings.iter().enumerate() {
                 if o.len() < 3 || o.iter().any(|p| !p.to_m().iter().all(|v| v.is_finite())) {
-                    return Err(bad_value("an opening needs 3 or more finite points").at(format!("/openings/{k}")));
+                    return Err(bad_value("an opening needs 3 or more finite points")
+                        .at(format!("/openings/{k}")));
                 }
             }
             match kind {
-                PlateKind::Slab => slab(m, run, *slot, level, elev, outline, openings, t, mat, &tname),
-                PlateKind::Wall => wall(m, run, *slot, level, elev, outline, openings, t, mat, &tname),
+                PlateKind::Slab => slab(
+                    m, run, *slot, level, elev, outline, openings, t, mat, &tname,
+                ),
+                PlateKind::Wall => wall(
+                    m, run, *slot, level, elev, outline, openings, t, mat, &tname,
+                ),
             }
         }
         _ => Err(unsupported("not a member or plate op")),
@@ -122,15 +151,25 @@ fn fmt_mm(t: f64) -> String {
 
 /// The layered type of that name, else a new one-layer type.
 fn type_named(m: &mut Model, table: &str, name: &str, mat: &str, t: f64) -> Result<i64, Fail> {
-    let found: Option<i64> = m
-        .db
-        .query_row(&format!("SELECT id FROM {table} WHERE name=?1"), [name], |r| r.get(0))
+    let found: Option<i64> =
+        m.db.query_row(
+            &format!("SELECT id FROM {table} WHERE name=?1"),
+            [name],
+            |r| r.get(0),
+        )
         .optional()?;
     if let Some(id) = found {
         return Ok(id);
     }
-    let layers = [LayerSpec { material: mat.to_string(), thickness: t }];
-    Ok(if table == "wall_type" { m.add_wall_type(name, &layers)? } else { m.add_slab_type(name, &layers)? })
+    let layers = [LayerSpec {
+        material: mat.to_string(),
+        thickness: t,
+    }];
+    Ok(if table == "wall_type" {
+        m.add_wall_type(name, &layers)?
+    } else {
+        m.add_slab_type(name, &layers)?
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -207,7 +246,9 @@ fn wall(
     let area = shoelace(&pts).abs();
     let rect = (s1 - s0) * (z1 - z0);
     if !(rect > 0.0) || (rect - area).abs() > 0.01 * rect {
-        return Err(bad_value("an upright plate must be a rectangle (it becomes a wall)").at("/outline"));
+        return Err(
+            bad_value("an upright plate must be a rectangle (it becomes a wall)").at("/outline"),
+        );
     }
     let mut specs = Vec::with_capacity(openings.len());
     for (k, o) in openings.iter().enumerate() {
@@ -252,9 +293,10 @@ fn wall(
 }
 
 fn bounds(p: &[(f64, f64, f64)]) -> (f64, f64, f64, f64) {
-    p.iter().fold((f64::MAX, f64::MIN, f64::MAX, f64::MIN), |b, q| {
-        (b.0.min(q.0), b.1.max(q.0), b.2.min(q.1), b.3.max(q.1))
-    })
+    p.iter()
+        .fold((f64::MAX, f64::MIN, f64::MAX, f64::MIN), |b, q| {
+            (b.0.min(q.0), b.1.max(q.0), b.2.min(q.1), b.3.max(q.1))
+        })
 }
 
 fn shoelace(p: &[(f64, f64, f64)]) -> f64 {
@@ -273,8 +315,19 @@ mod tests {
     use ddc_ops::{Actor, Envelope, Group, Len, Op};
 
     fn env(ops: Vec<Op>) -> Envelope {
-        let mut e = Envelope::new(Actor::Agent { name: "test".into() }, "rows");
-        e.groups.push(Group { id: 1, title: "g".into(), ops, depends_on: vec![], why: String::new() });
+        let mut e = Envelope::new(
+            Actor::Agent {
+                name: "test".into(),
+            },
+            "rows",
+        );
+        e.groups.push(Group {
+            id: 1,
+            title: "g".into(),
+            ops,
+            depends_on: vec![],
+            why: String::new(),
+        });
         e
     }
 
@@ -295,7 +348,8 @@ mod tests {
     }
 
     fn count(m: &Model, table: &str) -> i64 {
-        m.db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap()
+        m.db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+            .unwrap()
     }
 
     #[test]
@@ -303,18 +357,39 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         m.add_level("L1", 2.0).unwrap();
         let ops = vec![
-            member(0, P3::m(0.0, 0.0, 5.0), P3::m(6.0, 0.0, 5.0), MemberRole::Beam),
-            member(1, P3::m(0.0, 0.0, 2.0), P3::m(6.0, 0.0, 5.0), MemberRole::Brace),
-            member(2, P3::m(6.0, 0.0, 2.0), P3::m(0.0, 0.0, 5.0), MemberRole::Brace),
+            member(
+                0,
+                P3::m(0.0, 0.0, 5.0),
+                P3::m(6.0, 0.0, 5.0),
+                MemberRole::Beam,
+            ),
+            member(
+                1,
+                P3::m(0.0, 0.0, 2.0),
+                P3::m(6.0, 0.0, 5.0),
+                MemberRole::Brace,
+            ),
+            member(
+                2,
+                P3::m(6.0, 0.0, 2.0),
+                P3::m(0.0, 0.0, 5.0),
+                MemberRole::Brace,
+            ),
         ];
         let r = m.apply_envelope(&env(ops)).unwrap();
-        let cats: Vec<Cat> = r.created.iter().map(|(_, r)| match r {
-            Ref::Id { cat, .. } => *cat,
-            other => panic!("{other:?}"),
-        }).collect();
+        let cats: Vec<Cat> = r
+            .created
+            .iter()
+            .map(|(_, r)| match r {
+                Ref::Id { cat, .. } => *cat,
+                other => panic!("{other:?}"),
+            })
+            .collect();
         assert_eq!(cats, vec![Cat::Beam, Cat::Brace, Cat::Brace]);
         assert_eq!((count(&m, "beam"), count(&m, "brace")), (1, 2));
-        let az: f64 = m.db.query_row("SELECT az FROM beam", [], |r| r.get(0)).unwrap();
+        let az: f64 =
+            m.db.query_row("SELECT az FROM beam", [], |r| r.get(0))
+                .unwrap();
         assert!((az - 3.0).abs() < 1e-9, "z is from the level: {az}");
         // one section type, reused by all three
         assert_eq!(m.member_types().unwrap().len(), 1);
@@ -326,27 +401,55 @@ mod tests {
     fn free_gridshell_bars_unknown_sections_and_short_members_are_refused() {
         let mut m = Model::open(":memory:").unwrap();
         m.add_level("L1", 0.0).unwrap();
-        let bar = member(0, P3::m(0.0, 0.0, 0.0), P3::m(1.0, 0.0, 0.0), MemberRole::GridshellBar);
-        assert!(format!("{:?}", m.apply_envelope(&env(vec![bar])).unwrap_err()).contains("gridshell"));
-        let short = member(0, P3::m(0.0, 0.0, 0.0), P3::m(0.001, 0.0, 0.0), MemberRole::Brace);
+        let bar = member(
+            0,
+            P3::m(0.0, 0.0, 0.0),
+            P3::m(1.0, 0.0, 0.0),
+            MemberRole::GridshellBar,
+        );
+        assert!(
+            format!("{:?}", m.apply_envelope(&env(vec![bar])).unwrap_err()).contains("gridshell")
+        );
+        let short = member(
+            0,
+            P3::m(0.0, 0.0, 0.0),
+            P3::m(0.001, 0.0, 0.0),
+            MemberRole::Brace,
+        );
         assert!(m.apply_envelope(&env(vec![short])).is_err());
-        let mut bad = member(0, P3::m(0.0, 0.0, 0.0), P3::m(1.0, 0.0, 0.0), MemberRole::Beam);
+        let mut bad = member(
+            0,
+            P3::m(0.0, 0.0, 0.0),
+            P3::m(1.0, 0.0, 0.0),
+            MemberRole::Beam,
+        );
         if let Op::Geometry(GeoOp::Member { section, .. }) = &mut bad {
             *section = "no such section".into();
         }
-        assert!(format!("{:?}", m.apply_envelope(&env(vec![bad])).unwrap_err()).contains("section"));
+        assert!(
+            format!("{:?}", m.apply_envelope(&env(vec![bad])).unwrap_err()).contains("section")
+        );
         assert_eq!((count(&m, "beam"), count(&m, "brace")), (0, 0));
     }
 
     fn square(x: f64, z: f64, d: f64) -> Vec<P3> {
-        vec![P3::m(x, 1.0, z), P3::m(x + d, 1.0, z), P3::m(x + d / 2.0, 1.0, z + d)]
+        vec![
+            P3::m(x, 1.0, z),
+            P3::m(x + d, 1.0, z),
+            P3::m(x + d / 2.0, 1.0, z + d),
+        ]
     }
 
     #[test]
     fn an_upright_plate_is_a_wall_with_one_opening_row_per_opening() {
         let mut m = Model::open(":memory:").unwrap();
         m.add_level("L1", 0.0).unwrap();
-        let outline = vec![P3::m(0.0, 1.0, 0.5), P3::m(12.0, 1.0, 0.5), P3::m(12.0, 1.0, 4.5), P3::m(0.0, 1.0, 4.5)];
+        let outline = vec![
+            P3::m(0.0, 1.0, 0.5),
+            P3::m(12.0, 1.0, 0.5),
+            P3::m(12.0, 1.0, 4.5),
+            P3::m(0.0, 1.0, 4.5),
+        ];
         let mut openings = vec![];
         for i in 0..30 {
             for j in 0..5 {
@@ -364,9 +467,19 @@ mod tests {
         let r = m.apply_envelope(&env(vec![plate.clone()])).unwrap();
         assert!(matches!(r.created[0].1, Ref::Id { cat: Cat::Wall, .. }));
         assert_eq!(count(&m, "opening"), 150);
-        let (bo, h): (f64, f64) = m.db.query_row("SELECT base_offset, height FROM wall", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let (bo, h): (f64, f64) =
+            m.db.query_row("SELECT base_offset, height FROM wall", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
         assert!((bo - 0.5).abs() < 1e-9 && (h - 4.0).abs() < 1e-9);
-        let (along, sill, w): (f64, f64, f64) = m.db.query_row("SELECT along, sill, width FROM opening ORDER BY id LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+        let (along, sill, w): (f64, f64, f64) =
+            m.db.query_row(
+                "SELECT along, sill, width FROM opening ORDER BY id LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
         assert!((along - 0.2).abs() < 1e-9 && (sill - 0.2).abs() < 1e-9 && (w - 0.3).abs() < 1e-9);
         // a second plate reuses the plate type
         m.apply_envelope(&env(vec![plate])).unwrap();
@@ -380,35 +493,89 @@ mod tests {
     fn a_flat_plate_is_a_slab_with_holes_and_bad_plates_are_refused() {
         let mut m = Model::open(":memory:").unwrap();
         m.add_level("L1", 3.0).unwrap();
-        let flat = vec![P3::m(0.0, 0.0, 4.0), P3::m(5.0, 0.0, 4.0), P3::m(5.0, 4.0, 4.0), P3::m(0.0, 4.0, 4.0)];
-        let hole = vec![P3::m(1.0, 1.0, 4.0), P3::m(2.0, 1.0, 4.0), P3::m(2.0, 2.0, 4.0)];
+        let flat = vec![
+            P3::m(0.0, 0.0, 4.0),
+            P3::m(5.0, 0.0, 4.0),
+            P3::m(5.0, 4.0, 4.0),
+            P3::m(0.0, 4.0, 4.0),
+        ];
+        let hole = vec![
+            P3::m(1.0, 1.0, 4.0),
+            P3::m(2.0, 1.0, 4.0),
+            P3::m(2.0, 2.0, 4.0),
+        ];
         let plate = |outline: Vec<P3>, openings: Vec<Vec<P3>>| {
-            Op::Geometry(GeoOp::Plate { slot: 0, level: lv(), outline, thickness: Len::mm(20.0), openings, material: None })
+            Op::Geometry(GeoOp::Plate {
+                slot: 0,
+                level: lv(),
+                outline,
+                thickness: Len::mm(20.0),
+                openings,
+                material: None,
+            })
         };
-        let r = m.apply_envelope(&env(vec![plate(flat.clone(), vec![hole])])).unwrap();
-        let Ref::Id { cat: Cat::Slab, id } = r.created[0].1 else { panic!("{:?}", r.created) };
-        let rings: i64 = m.db.query_row("SELECT count(DISTINCT ring) FROM slab_vertex WHERE slab=?1", [id], |r| r.get(0)).unwrap();
+        let r = m
+            .apply_envelope(&env(vec![plate(flat.clone(), vec![hole])]))
+            .unwrap();
+        let Ref::Id { cat: Cat::Slab, id } = r.created[0].1 else {
+            panic!("{:?}", r.created)
+        };
+        let rings: i64 =
+            m.db.query_row(
+                "SELECT count(DISTINCT ring) FROM slab_vertex WHERE slab=?1",
+                [id],
+                |r| r.get(0),
+            )
+            .unwrap();
         assert_eq!(rings, 2);
-        let off: f64 = m.db.query_row("SELECT offset FROM slab WHERE id=?1", [id], |r| r.get(0)).unwrap();
+        let off: f64 =
+            m.db.query_row("SELECT offset FROM slab WHERE id=?1", [id], |r| r.get(0))
+                .unwrap();
         assert!((off - 1.0).abs() < 1e-9);
         // tilted, an L-shaped upright plate, an opening off the plate
-        let tilted = vec![P3::m(0.0, 0.0, 0.0), P3::m(4.0, 0.0, 0.0), P3::m(4.0, 2.0, 1.0)];
+        let tilted = vec![
+            P3::m(0.0, 0.0, 0.0),
+            P3::m(4.0, 0.0, 0.0),
+            P3::m(4.0, 2.0, 1.0),
+        ];
         assert!(m.apply_envelope(&env(vec![plate(tilted, vec![])])).is_err());
         let ell = vec![
-            P3::m(0.0, 0.0, 0.0), P3::m(4.0, 0.0, 0.0), P3::m(4.0, 0.0, 1.0),
-            P3::m(1.0, 0.0, 1.0), P3::m(1.0, 0.0, 3.0), P3::m(0.0, 0.0, 3.0),
+            P3::m(0.0, 0.0, 0.0),
+            P3::m(4.0, 0.0, 0.0),
+            P3::m(4.0, 0.0, 1.0),
+            P3::m(1.0, 0.0, 1.0),
+            P3::m(1.0, 0.0, 3.0),
+            P3::m(0.0, 0.0, 3.0),
         ];
-        assert!(format!("{:?}", m.apply_envelope(&env(vec![plate(ell, vec![])])).unwrap_err()).contains("rectangle"));
-        let up = vec![P3::m(0.0, 0.0, 0.0), P3::m(4.0, 0.0, 0.0), P3::m(4.0, 0.0, 3.0), P3::m(0.0, 0.0, 3.0)];
-        let out = vec![P3::m(3.5, 0.0, 1.0), P3::m(4.5, 0.0, 1.0), P3::m(4.0, 0.0, 2.0)];
+        assert!(format!(
+            "{:?}",
+            m.apply_envelope(&env(vec![plate(ell, vec![])]))
+                .unwrap_err()
+        )
+        .contains("rectangle"));
+        let up = vec![
+            P3::m(0.0, 0.0, 0.0),
+            P3::m(4.0, 0.0, 0.0),
+            P3::m(4.0, 0.0, 3.0),
+            P3::m(0.0, 0.0, 3.0),
+        ];
+        let out = vec![
+            P3::m(3.5, 0.0, 1.0),
+            P3::m(4.5, 0.0, 1.0),
+            P3::m(4.0, 0.0, 2.0),
+        ];
         assert!(m.apply_envelope(&env(vec![plate(up, vec![out])])).is_err());
-        assert_eq!((count(&m, "slab"), count(&m, "wall"), count(&m, "opening")), (1, 0, 0));
+        assert_eq!(
+            (count(&m, "slab"), count(&m, "wall"), count(&m, "opening")),
+            (1, 0, 0)
+        );
     }
 
     /// A bays x bays lattice tower of `levels` storeys: columns, beams both ways, face diagonals.
     fn lattice(levels: usize) -> Vec<Op> {
         let (bays, span, h) = (4usize, 4.0, 3.0);
-        let n = |i: usize, j: usize, k: usize| P3::m(i as f64 * span, j as f64 * span, k as f64 * h);
+        let n =
+            |i: usize, j: usize, k: usize| P3::m(i as f64 * span, j as f64 * span, k as f64 * h);
         let mut ops = vec![];
         let mut add = |a: P3, b: P3, role: MemberRole| {
             let slot = ops.len() as u32;
@@ -456,7 +623,10 @@ mod tests {
         };
         let cpu = [burn(300), burn(600)];
         assert!(cpu[0] > 0.0);
-        assert!(!within_linear(&cpu), "quadratic work passed as linear: {cpu:?}");
+        assert!(
+            !within_linear(&cpu),
+            "quadratic work passed as linear: {cpu:?}"
+        );
     }
 
     #[test]
@@ -473,7 +643,8 @@ mod tests {
             let mut ticks = vec![];
             let ((r, phases), cpu) = crate::perf::cpu_of(|| {
                 crate::perf::scoped(|| {
-                    m.apply_envelope_with(&env(ops), &mut |d, t| ticks.push((d, t))).unwrap()
+                    m.apply_envelope_with(&env(ops), &mut |d, t| ticks.push((d, t)))
+                        .unwrap()
                 })
             });
             ms.push(cpu);
@@ -485,18 +656,33 @@ mod tests {
             // thread CPU time does not see geom's par_map workers (walls, slabs, views): no such
             // element may be in this load, or a quadratic there would pass unseen
             for t in ["wall", "opening", "slab", "roof", "room"] {
-                assert_eq!(count(&m, t), 0, "{t} rows reach worker threads the CPU clock cannot see");
+                assert_eq!(
+                    count(&m, t),
+                    0,
+                    "{t} rows reach worker threads the CPU clock cannot see"
+                );
             }
             assert_eq!(r.created.len(), n);
             assert!(regens >= 1, "no recompute was recorded");
-            assert!(regens < (n / 10) as u64, "{regens} recomputes for {n} members");
+            assert!(
+                regens < (n / 10) as u64,
+                "{regens} recomputes for {n} members"
+            );
             assert_eq!(ticks.last(), Some(&(n, n)));
-            assert!(ticks.len() >= 10 && ticks.windows(2).all(|w| w[0].0 < w[1].0), "{ticks:?}");
+            assert!(
+                ticks.len() >= 10 && ticks.windows(2).all(|w| w[0].0 < w[1].0),
+                "{ticks:?}"
+            );
             assert_eq!(count(&m, "brace") + count(&m, "beam"), n as i64);
             m.undo().unwrap();
             assert_eq!(count(&m, "brace") + count(&m, "beam"), 0, "one undo step");
         }
-        assert!(within_linear(&ms), "2x members took {:.0} vs {:.0} cpu units (limit 2.5x)", ms[1], ms[0]);
+        assert!(
+            within_linear(&ms),
+            "2x members took {:.0} vs {:.0} cpu units (limit 2.5x)",
+            ms[1],
+            ms[0]
+        );
     }
 
     #[test]
@@ -518,7 +704,8 @@ mod tests {
                 // a closed channel ends it, so a panic on the main side cannot hang the scope
                 while go_rx.recv().is_ok() {
                     for _ in 0..ROUNDS {
-                        m.apply_envelope_with(&env(lattice(1)), &mut |_, _| {}).unwrap();
+                        m.apply_envelope_with(&env(lattice(1)), &mut |_, _| {})
+                            .unwrap();
                         m.undo().unwrap();
                     }
                     if done_tx.send(()).is_err() {
@@ -530,7 +717,8 @@ mod tests {
             m.add_level("L1", 0.0).unwrap();
             crate::perf::scoped(|| {
                 go_tx.send(()).unwrap();
-                m.apply_envelope_with(&env(lattice(4)), &mut |_, _| {}).unwrap();
+                m.apply_envelope_with(&env(lattice(4)), &mut |_, _| {})
+                    .unwrap();
                 done_rx.recv().expect("the other thread panicked");
             })
             .1
@@ -538,12 +726,21 @@ mod tests {
         let global = crate::perf::take();
         crate::perf::enable(false);
         let regen = |v: &[crate::perf::Phase]| -> u64 {
-            v.iter().filter(|p| p.name == "regen.full" || p.name == "regen.partial").map(|p| p.calls).sum()
+            v.iter()
+                .filter(|p| p.name == "regen.full" || p.name == "regen.partial")
+                .map(|p| p.calls)
+                .sum()
         };
         let (own, all) = (regen(&own), regen(&global));
-        assert!(own >= 1, "no recompute was recorded on the measuring thread");
+        assert!(
+            own >= 1,
+            "no recompute was recorded on the measuring thread"
+        );
         // without the scope this sum is what the count would read
-        assert!(all >= own + (n / 10) as u64, "the other thread added too little: {all} vs {own}");
+        assert!(
+            all >= own + (n / 10) as u64,
+            "the other thread added too little: {all} vs {own}"
+        );
         assert!(own < (n / 10) as u64, "{own} recomputes for {n} members");
     }
 }

@@ -19,8 +19,8 @@ pub(crate) mod output;
 mod tests;
 
 pub use dset::{
-    DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport, DSET_FIELD,
-    DSET_LEVELS, DSET_SET, MarkPrefix,
+    DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport, MarkPrefix, DSET_FIELD,
+    DSET_LEVELS, DSET_SET,
 };
 pub use output::{ScheduleSplit, ViewPlacement, WallTypeLegend, DEFAULT_COLUMN_GAP};
 
@@ -213,7 +213,10 @@ fn no_such<T>(what: &'static str, _id: i64) -> Result<T, Error> {
 pub enum SheetErr {
     NumberEmpty,
     /// Another sheet already has this number.
-    NumberTaken { number: String, name: String },
+    NumberTaken {
+        number: String,
+        name: String,
+    },
     UnknownPaper(String),
     UnknownStandard(String),
     /// The row is gone; `what` is one of sheet, sheet set, viewport, schedule placement, level, view.
@@ -554,11 +557,19 @@ fn clone_rows(db: &Connection, table: &str, from: i64, to: i64) -> Result<(), Er
     let list = keep.join(",");
     let sel = keep
         .iter()
-        .map(|c| if *c == "sheet" { "?2".to_string() } else { (*c).to_string() })
+        .map(|c| {
+            if *c == "sheet" {
+                "?2".to_string()
+            } else {
+                (*c).to_string()
+            }
+        })
         .collect::<Vec<_>>()
         .join(",");
     db.execute(
-        &format!("INSERT INTO {table}({list}) SELECT {sel} FROM {table} WHERE sheet=?1 ORDER BY id"),
+        &format!(
+            "INSERT INTO {table}({list}) SELECT {sel} FROM {table} WHERE sheet=?1 ORDER BY id"
+        ),
         params![from, to],
     )?;
     Ok(())
@@ -641,7 +652,12 @@ impl Model {
     /// `with_views` also all viewports (same view, scale, crop, position). Revisions are not
     /// copied: the new sheet is unissued. The number is the next free one, the name is "<name> copy".
     /// `copy` is the UI-language word appended to the name.
-    pub fn duplicate_sheet(&mut self, src: i64, with_views: bool, copy: &str) -> Result<i64, Error> {
+    pub fn duplicate_sheet(
+        &mut self,
+        src: i64,
+        with_views: bool,
+        copy: &str,
+    ) -> Result<i64, Error> {
         let mut def = self.sheet(src)?;
         def.number = self.next_sheet_number()?;
         let names: Vec<String> = self.sheets()?.into_iter().map(|(_, s)| s.name).collect();

@@ -38,10 +38,20 @@ pub struct Issue {
 
 impl Issue {
     pub fn warn(code: &'static str, key: impl Into<String>, note: impl Into<String>) -> Self {
-        Issue { code, key: key.into(), blocking: false, note: note.into() }
+        Issue {
+            code,
+            key: key.into(),
+            blocking: false,
+            note: note.into(),
+        }
     }
     pub fn block(code: &'static str, key: impl Into<String>, note: impl Into<String>) -> Self {
-        Issue { code, key: key.into(), blocking: true, note: note.into() }
+        Issue {
+            code,
+            key: key.into(),
+            blocking: true,
+            note: note.into(),
+        }
     }
 }
 
@@ -91,7 +101,11 @@ pub(crate) fn dot3(a: P3, b: P3) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 pub(crate) fn cross3(a: P3, b: P3) -> P3 {
-    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
 }
 pub(crate) fn norm3(a: P3) -> f64 {
     dot3(a, a).sqrt()

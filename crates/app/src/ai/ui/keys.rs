@@ -41,11 +41,18 @@ pub fn mask_header_values(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for l in text.split_inclusive('\n') {
         let body = l.trim_end_matches(['\n', '\r']);
-        match body.split_once(':').filter(|_| line_key_name(body).is_some()) {
+        match body
+            .split_once(':')
+            .filter(|_| line_key_name(body).is_some())
+        {
             Some((name, value)) => {
                 out.push_str(name);
                 out.push(':');
-                out.extend(value.chars().map(|c| if c == ' ' { ' ' } else { '\u{2022}' }));
+                out.extend(
+                    value
+                        .chars()
+                        .map(|c| if c == ' ' { ' ' } else { '\u{2022}' }),
+                );
                 out.push_str(&l[body.len()..]);
             }
             None => out.push_str(l),
@@ -56,7 +63,13 @@ pub fn mask_header_values(text: &str) -> String {
 
 /// The headers box: multi-line, with only the credential values masked while `mask` is on
 /// (a password box would turn every line, breaks included, into one run of dots).
-pub fn headers_edit(ui: &mut Ui, buf: &mut String, id: egui::Id, hint: &str, mask: bool) -> egui::Response {
+pub fn headers_edit(
+    ui: &mut Ui,
+    buf: &mut String,
+    id: egui::Id,
+    hint: &str,
+    mask: bool,
+) -> egui::Response {
     let font = egui::TextStyle::Body.resolve(ui.style());
     let color = ui
         .visuals()
@@ -64,7 +77,11 @@ pub fn headers_edit(ui: &mut Ui, buf: &mut String, id: egui::Id, hint: &str, mas
         .unwrap_or_else(|| ui.visuals().widgets.inactive.text_color());
     let mut lay = move |ui: &Ui, t: &dyn egui::TextBuffer, wrap: f32| {
         let s = egui::TextBuffer::as_str(t);
-        let shown = if mask { mask_header_values(s) } else { s.to_string() };
+        let shown = if mask {
+            mask_header_values(s)
+        } else {
+            s.to_string()
+        };
         let job = egui::text::LayoutJob::simple(shown, font.clone(), color, wrap);
         ui.fonts(|f| f.layout_job(job))
     };
@@ -188,7 +205,8 @@ fn shown_id(id: egui::Id) -> egui::Id {
 
 /// Whether the masked field `id` is shown in clear. Off unless the user asked.
 pub fn shown(ctx: &egui::Context, id: egui::Id) -> bool {
-    ctx.data(|d| d.get_temp::<bool>(shown_id(id))).unwrap_or(false)
+    ctx.data(|d| d.get_temp::<bool>(shown_id(id)))
+        .unwrap_or(false)
 }
 
 pub fn set_shown(ctx: &egui::Context, id: egui::Id, on: bool) {
@@ -412,7 +430,8 @@ mod tests {
 
     #[test]
     fn ordinary_headers_are_not_keys() {
-        let text = "x-version: 2023-06-01\nContent-Type: application/json\nAccept: text/event-stream\n\
+        let text =
+            "x-version: 2023-06-01\nContent-Type: application/json\nAccept: text/event-stream\n\
                     x-request-id: 123e4567-e89b-12d3-a456-426614174000\nx-plan: basic tier\n\
                     x-request-source: desktop-editor\nUser-Agent: DDC Editor/2.0\nbroken line\n";
         assert_eq!(header_issue(text), None);
@@ -432,7 +451,11 @@ mod tests {
         let m = move_to_key(&text, true);
         assert_eq!(m.text, "x-version: 1\nx-two: 2");
         assert!(!m.text.contains(FAKE_KEY));
-        assert_eq!(m.key.as_deref(), Some(FAKE_KEY), "the scheme is not part of the key");
+        assert_eq!(
+            m.key.as_deref(),
+            Some(FAKE_KEY),
+            "the scheme is not part of the key"
+        );
         assert_eq!(m.auth, Some(AuthKind::Bearer));
         assert_eq!(header_issue(&m.text), None);
         assert_eq!(save_block(&m.text), None);
@@ -469,15 +492,24 @@ mod tests {
         let line = format!("upload failed for {short} at host");
         let scrubbed = ddc_ai::secret::scrub_known(&line);
         assert!(!scrubbed.contains(short), "{scrubbed}");
-        let shown = safe_error(&format!("Authorization: Bearer {FAKE_OPAQUE}; also {short}"));
-        assert!(!shown.contains(FAKE_OPAQUE) && !shown.contains(short), "{shown}");
+        let shown = safe_error(&format!(
+            "Authorization: Bearer {FAKE_OPAQUE}; also {short}"
+        ));
+        assert!(
+            !shown.contains(FAKE_OPAQUE) && !shown.contains(short),
+            "{shown}"
+        );
     }
 
     #[test]
     fn headers_box_masks_only_key_values_char_for_char() {
         let text = format!("x-version: 1\r\nAuthorization: Bearer {FAKE_KEY}\nx-two: 2\n");
         let m = mask_header_values(&text);
-        assert_eq!(m.chars().count(), text.chars().count(), "the cursor maps 1:1");
+        assert_eq!(
+            m.chars().count(),
+            text.chars().count(),
+            "the cursor maps 1:1"
+        );
         assert!(!m.contains(FAKE_KEY) && !m.contains("Bearer"), "{m}");
         let lines: Vec<&str> = m.split('\n').collect();
         assert_eq!(lines.len(), 4, "line breaks stay");
@@ -486,7 +518,10 @@ mod tests {
         assert_eq!(lines[2], "x-two: 2");
         assert_eq!(mask_header_values("x-version: 1"), "x-version: 1");
         let src = include_str!("settings.rs");
-        assert!(!src.contains(&[".pass", "word(hide)"].concat()), "no whole-box password mask");
+        assert!(
+            !src.contains(&[".pass", "word(hide)"].concat()),
+            "no whole-box password mask"
+        );
     }
 
     #[test]
@@ -542,7 +577,14 @@ mod tests {
                 egui::CentralPanel::default().show(ctx, |ui| {
                     secret_edit(ui, &mut key, id, "");
                     secret_actions(ui, &th, &cat, id, &key);
-                    token_field(ui, &th, &cat, "ddc.ai.keys.t", &mut tokens, (1024, 4_000_000, 1024));
+                    token_field(
+                        ui,
+                        &th,
+                        &cat,
+                        "ddc.ai.keys.t",
+                        &mut tokens,
+                        (1024, 4_000_000, 1024),
+                    );
                 });
             });
             assert!(!shown(&ctx, id));
@@ -558,7 +600,10 @@ mod tests {
         assert_eq!(tokens_of(10.0, 1024, 4_000_000), 1024);
         assert_eq!(tokens_of(32_767.6, 1024, 4_000_000), 32_768);
         let en = Catalog::new(ddc_ui::Lang::En);
-        let labels: Vec<String> = TOKEN_PRESETS.iter().map(|n| preset_label(&en, *n)).collect();
+        let labels: Vec<String> = TOKEN_PRESETS
+            .iter()
+            .map(|n| preset_label(&en, *n))
+            .collect();
         assert_eq!(labels, ["8k", "32k", "128k", "200k", "1M"]);
     }
 
@@ -570,7 +615,9 @@ mod tests {
         let pasted = format!("x-version: 1\nAuthorization: Bearer {FAKE_KEY}");
         // the save the form would refuse: the crate refuses it too, and names no value
         p.extra_headers = logic::parse_headers(&pasted);
-        let e = ddc_ai::profile::save_profiles(&d, &[p.clone()]).unwrap_err().to_string();
+        let e = ddc_ai::profile::save_profiles(&d, &[p.clone()])
+            .unwrap_err()
+            .to_string();
         assert!(!e.contains(FAKE_KEY), "{e}");
         assert!(!safe_error(&e).contains(FAKE_KEY));
         // after "Move to Key" the file holds the profile and the store holds the key
@@ -578,7 +625,9 @@ mod tests {
         p.extra_headers = logic::parse_headers(&m.text);
         p.auth = m.auth.clone().unwrap();
         let store = ddc_ai::MemoryStore::new();
-        store.set(&p.id, ddc_ai::Secret::new(m.key.clone().unwrap())).unwrap();
+        store
+            .set(&p.id, ddc_ai::Secret::new(m.key.clone().unwrap()))
+            .unwrap();
         ddc_ai::profile::save_profiles(&d, &[p.clone()]).unwrap();
         let file = std::fs::read_to_string(ddc_ai::profile::profiles_path(&d)).unwrap();
         assert!(!file.contains(FAKE_KEY), "the settings file holds no key");
@@ -596,9 +645,18 @@ mod tests {
         let raw_check = ["ui", ".checkbox("].concat();
         let raw_drag = ["egui::", "DragValue"].concat();
         assert!(!src.contains(&raw_check), "images uses the kit checkbox");
-        assert!(!src.contains(&raw_drag), "token limits use the number field");
-        assert!(src.contains("keys::save_block("), "Save knows why it is off");
-        assert!(src.contains("keys::secret_edit("), "the key field is masked");
+        assert!(
+            !src.contains(&raw_drag),
+            "token limits use the number field"
+        );
+        assert!(
+            src.contains("keys::save_block("),
+            "Save knows why it is off"
+        );
+        assert!(
+            src.contains("keys::secret_edit("),
+            "the key field is masked"
+        );
         assert!(src.contains("keys::safe_error("), "save errors are masked");
     }
 
@@ -610,10 +668,16 @@ mod tests {
             at,
         };
         let due = at + CLIP_KEEP;
-        assert!(!should_clear(&c, at, Some("fake-SECRETSECRET-clip")), "not yet");
+        assert!(
+            !should_clear(&c, at, Some("fake-SECRETSECRET-clip")),
+            "not yet"
+        );
         assert!(should_clear(&c, due, Some("fake-SECRETSECRET-clip")));
         assert!(!should_clear(&c, due, Some("something the person copied")));
-        assert!(!should_clear(&c, due, None), "an unreadable clipboard is left alone");
+        assert!(
+            !should_clear(&c, due, None),
+            "an unreadable clipboard is left alone"
+        );
     }
 
     #[test]
@@ -624,9 +688,18 @@ mod tests {
         };
         // well before the 30 s are up
         assert!(should_clear_on_exit(Some(&c), Some(FAKE_KEY)));
-        assert!(!should_clear_on_exit(Some(&c), Some("something the person copied")));
-        assert!(!should_clear_on_exit(Some(&c), None), "an unreadable clipboard is left alone");
-        assert!(!should_clear_on_exit(None, Some(FAKE_KEY)), "nothing was copied here");
+        assert!(!should_clear_on_exit(
+            Some(&c),
+            Some("something the person copied")
+        ));
+        assert!(
+            !should_clear_on_exit(Some(&c), None),
+            "an unreadable clipboard is left alone"
+        );
+        assert!(
+            !should_clear_on_exit(None, Some(FAKE_KEY)),
+            "nothing was copied here"
+        );
         // the exit hook forgets the copy even where no clipboard is reachable
         COPIED.with(|s| s.set(Some(c)));
         clip_exit();

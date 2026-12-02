@@ -258,8 +258,21 @@ pub fn parse_value(t: ParamType, s: &str) -> Result<PVal, Error> {
             PVal::Int(x as i64)
         }
         ParamType::YesNo => match s.to_lowercase().as_str() {
-            "1" | "\u{434}\u{430}" | "yes" | "true" | "\u{438}\u{441}\u{442}\u{438}\u{43d}\u{430}" | "y" | "\u{434}" => PVal::Bool(true),
-            "0" | "\u{43d}\u{435}\u{442}" | "no" | "false" | "\u{43b}\u{43e}\u{436}\u{44c}" | "n" | "\u{43d}" | "" => PVal::Bool(false),
+            "1"
+            | "\u{434}\u{430}"
+            | "yes"
+            | "true"
+            | "\u{438}\u{441}\u{442}\u{438}\u{43d}\u{430}"
+            | "y"
+            | "\u{434}" => PVal::Bool(true),
+            "0"
+            | "\u{43d}\u{435}\u{442}"
+            | "no"
+            | "false"
+            | "\u{43b}\u{43e}\u{436}\u{44c}"
+            | "n"
+            | "\u{43d}"
+            | "" => PVal::Bool(false),
             _ => return Err(bad(format!("not yes/no: '{s}'"))),
         },
         _ => PVal::Num(num()?),
@@ -747,7 +760,11 @@ impl Model {
 
     /// Non-empty values `edit_param(id, ..)` with `categories` would remove, per unticked
     /// category in the parameter's order (read-only). Empty when nothing would be lost.
-    pub fn dropped_values(&self, id: i64, categories: &[String]) -> Result<Vec<(String, usize)>, Error> {
+    pub fn dropped_values(
+        &self,
+        id: i64,
+        categories: &[String],
+    ) -> Result<Vec<(String, usize)>, Error> {
         let old = def_by_id(&self.db, id)?.spec;
         let mut out: Vec<(String, usize)> = vec![];
         for (_, kind, rf, filled) in unbound_rows(&self.db, id, old.per_type, categories)? {
@@ -759,7 +776,8 @@ impl Model {
                 old.categories
                     .iter()
                     .find(|c| {
-                        !categories.contains(c) && TYPE_OF.iter().any(|t| t.0 == c.as_str() && t.1 == kind)
+                        !categories.contains(c)
+                            && TYPE_OF.iter().any(|t| t.0 == c.as_str() && t.1 == kind)
                     })
                     .cloned()
             } else {
@@ -771,7 +789,12 @@ impl Model {
                 None => out.push((cat, 1)),
             }
         }
-        let rank = |c: &str| old.categories.iter().position(|x| x == c).unwrap_or(usize::MAX);
+        let rank = |c: &str| {
+            old.categories
+                .iter()
+                .position(|x| x == c)
+                .unwrap_or(usize::MAX)
+        };
         out.sort_by_key(|(c, _)| rank(c));
         Ok(out)
     }
@@ -1179,8 +1202,14 @@ mod tests {
         m.set_param_values(&[set("wall_type", t)]).unwrap();
         // one value on the type, two walls of that type
         assert_eq!(m.param_usage(p).unwrap(), (1, 2));
-        let i = m.add_param(&spec("Code", ParamType::Text, &["wall"])).unwrap();
-        m.set_param_values(&[ParamSet { param: i, ..set("wall", w) }]).unwrap();
+        let i = m
+            .add_param(&spec("Code", ParamType::Text, &["wall"]))
+            .unwrap();
+        m.set_param_values(&[ParamSet {
+            param: i,
+            ..set("wall", w)
+        }])
+        .unwrap();
         assert_eq!(m.param_usage(i).unwrap(), (1, 1));
     }
 
@@ -1324,7 +1353,10 @@ mod tests {
         let p = m
             .add_param(&spec("Mark", ParamType::Text, &["wall", "door", "window"]))
             .unwrap();
-        let doors: Vec<i64> = [0.5, 1.5, 2.5].iter().map(|a| door(&mut m, w, *a, "door")).collect();
+        let doors: Vec<i64> = [0.5, 1.5, 2.5]
+            .iter()
+            .map(|a| door(&mut m, w, *a, "door"))
+            .collect();
         let win = door(&mut m, w, 3.8, "window");
         for (i, d) in doors.iter().enumerate() {
             text_val(&mut m, p, "opening", *d, &format!("D{i}"));
@@ -1332,7 +1364,10 @@ mod tests {
         text_val(&mut m, p, "opening", win, "W1");
         text_val(&mut m, p, "wall", w, "A1");
         let cats = |c: &[&str]| c.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert!(m.dropped_values(p, &cats(&["wall", "door", "window"])).unwrap().is_empty());
+        assert!(m
+            .dropped_values(p, &cats(&["wall", "door", "window"]))
+            .unwrap()
+            .is_empty());
         assert_eq!(
             m.dropped_values(p, &cats(&["wall", "window"])).unwrap(),
             vec![("door".to_string(), 3)]
@@ -1347,11 +1382,20 @@ mod tests {
             .unwrap();
         let left = m.param_values(p).unwrap();
         assert_eq!(left.len(), 2);
-        assert_eq!(left.get(&("opening".to_string(), win)), Some(&PVal::Text("W1".into())));
-        assert_eq!(left.get(&("wall".to_string(), w)), Some(&PVal::Text("A1".into())));
+        assert_eq!(
+            left.get(&("opening".to_string(), win)),
+            Some(&PVal::Text("W1".into()))
+        );
+        assert_eq!(
+            left.get(&("wall".to_string(), w)),
+            Some(&PVal::Text("A1".into()))
+        );
         m.undo().unwrap();
         for (i, d) in doors.iter().enumerate() {
-            assert_eq!(m.param_value(p, "opening", *d).unwrap(), Some(PVal::Text(format!("D{i}"))));
+            assert_eq!(
+                m.param_value(p, "opening", *d).unwrap(),
+                Some(PVal::Text(format!("D{i}")))
+            );
         }
         assert_eq!(m.param_values(p).unwrap().len(), 5);
     }
@@ -1359,10 +1403,15 @@ mod tests {
     #[test]
     fn dropped_values_skips_a_category_without_values() {
         let (mut m, w, _) = model();
-        let p = m.add_param(&spec("Mark", ParamType::Text, &["wall", "door"])).unwrap();
+        let p = m
+            .add_param(&spec("Mark", ParamType::Text, &["wall", "door"]))
+            .unwrap();
         text_val(&mut m, p, "wall", w, "A1");
         let _ = door(&mut m, w, 1.0, "door");
-        assert!(m.dropped_values(p, &["wall".to_string()]).unwrap().is_empty());
+        assert!(m
+            .dropped_values(p, &["wall".to_string()])
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
@@ -1385,10 +1434,19 @@ mod tests {
     #[test]
     fn new_guid_is_a_fixed_algorithm_equal_to_what_older_files_hold() {
         assert_eq!(new_guid("a"), "719b50b9-a4f0-e9f3-677a-a311b799a363");
-        assert_eq!(new_guid("viewpoint|x"), "e35fc039-e608-9d32-79bc-6fff46f3cf60");
+        assert_eq!(
+            new_guid("viewpoint|x"),
+            "e35fc039-e608-9d32-79bc-6fff46f3cf60"
+        );
         // the algorithm the standard library used before it was fixed here
         use std::hash::{Hash, Hasher};
-        for seed in ["", "a", "wall|12", "Code:3", "a longer seed that spans several eight byte words"] {
+        for seed in [
+            "",
+            "a",
+            "wall|12",
+            "Code:3",
+            "a longer seed that spans several eight byte words",
+        ] {
             let mut h = std::collections::hash_map::DefaultHasher::new();
             seed.hash(&mut h);
             let a = h.finish();
@@ -1410,7 +1468,11 @@ mod tests {
     fn add_params_is_all_or_nothing_and_guids_are_stable() {
         let (mut m, _, _) = model();
         let a = spec(crate::test_ru::ru("param_code"), ParamType::Text, &["wall"]);
-        let mut b = spec(crate::test_ru::ru("param_code_lower"), ParamType::Text, &["slab"]);
+        let mut b = spec(
+            crate::test_ru::ru("param_code_lower"),
+            ParamType::Text,
+            &["slab"],
+        );
         // a case-insensitive name repeat is rejected before writing
         assert!(m.add_params(&[a.clone(), b.clone()]).is_err());
         assert!(m.params().unwrap().is_empty());
@@ -1505,8 +1567,14 @@ mod tests {
             parse_value(ParamType::YesNo, crate::test_ru::ru("word_yes")).unwrap(),
             PVal::Bool(true)
         );
-        assert_eq!(parse_value(ParamType::Length, "1200.5").unwrap(), PVal::Num(1200.5));
-        assert_eq!(parse_value(ParamType::Number, "1,5").unwrap(), PVal::Num(1.5));
+        assert_eq!(
+            parse_value(ParamType::Length, "1200.5").unwrap(),
+            PVal::Num(1200.5)
+        );
+        assert_eq!(
+            parse_value(ParamType::Number, "1,5").unwrap(),
+            PVal::Num(1.5)
+        );
         // grouping or an ambiguous legacy comma is never read as a number
         for s in ["1 200,5", "1,250", "1,000", "1,250.5", "1\u{a0}250"] {
             assert!(parse_value(ParamType::Number, s).is_err(), "{s}");
@@ -1529,14 +1597,24 @@ mod tests {
             value: Some(PVal::Text(v.into())),
         };
         m.set_param_values(&[set("1.5")]).unwrap();
-        assert_eq!(m.param_value(price, "wall", w).unwrap(), Some(PVal::Num(1.5)));
+        assert_eq!(
+            m.param_value(price, "wall", w).unwrap(),
+            Some(PVal::Num(1.5))
+        );
         // legacy `1,000` could be 1 or 1000: refused, the stored 1.5 stays
         for s in ["1,000", "1 250", "1,250.5"] {
             assert!(m.set_param_values(&[set(s)]).is_err(), "{s}");
-            assert_eq!(m.param_value(price, "wall", w).unwrap(), Some(PVal::Num(1.5)), "{s}");
+            assert_eq!(
+                m.param_value(price, "wall", w).unwrap(),
+                Some(PVal::Num(1.5)),
+                "{s}"
+            );
         }
         m.set_param_values(&[set("2,5")]).unwrap();
-        assert_eq!(m.param_value(price, "wall", w).unwrap(), Some(PVal::Num(2.5)));
+        assert_eq!(
+            m.param_value(price, "wall", w).unwrap(),
+            Some(PVal::Num(2.5))
+        );
         m.assert_integrity();
     }
 }

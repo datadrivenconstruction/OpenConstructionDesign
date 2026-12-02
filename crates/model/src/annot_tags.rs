@@ -340,7 +340,11 @@ fn auto_offset(info: &HostInfo, obs: &bins::Obstacles) -> (P, (V2, V2), bool) {
             let k = 0.2 + h / 2.0 + w.max(h) * 0.25;
             let mut v = vec![];
             // the outside of the wall first: its tag reads from there, the room side is the fallback
-            let sides = if info.outward < 0.0 { [-1.0, 1.0] } else { [1.0, -1.0] };
+            let sides = if info.outward < 0.0 {
+                [-1.0, 1.0]
+            } else {
+                [1.0, -1.0]
+            };
             for s in sides {
                 v.push(n * (k * s));
             }
@@ -628,7 +632,13 @@ fn exterior_side(cx: &mut Ctx, level: i64, id: i64) -> Result<f64, Error> {
     let Some(face) = exterior_face_of(cx, level, id)? else {
         return Ok(0.0);
     };
-    Ok(cx.wall(id)?.map_or(0.0, |w| if w.face(face) >= w.face(1 - face) { 1.0 } else { -1.0 }))
+    Ok(cx.wall(id)?.map_or(0.0, |w| {
+        if w.face(face) >= w.face(1 - face) {
+            1.0
+        } else {
+            -1.0
+        }
+    }))
 }
 
 fn exterior_face_of(cx: &mut Ctx, level: i64, id: i64) -> Result<Option<u8>, Error> {
@@ -907,7 +917,11 @@ impl Model {
         let (kind, id) = match host {
             TagHost::Opening(id) => ("opening", id),
             TagHost::Room(id) => ("room", id),
-            _ => return Err(Error::Invalid("only doors, windows and rooms are numbered".into())),
+            _ => {
+                return Err(Error::Invalid(
+                    "only doors, windows and rooms are numbered".into(),
+                ))
+            }
         };
         if self.is_pinned(kind, id)? {
             return Err(Error::Invalid("element is pinned".into()));
@@ -1141,9 +1155,12 @@ impl Model {
                     continue;
                 }
                 let mut st = self.db.prepare_cached(sql)?;
-                let ids: Vec<i64> = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+                let ids: Vec<i64> = st
+                    .query_map([id], |r| r.get(0))?
+                    .collect::<Result<_, _>>()?;
                 for h in ids {
-                    gone.entry((table.to_string(), h)).or_insert_with(|| (t.to_string(), id));
+                    gone.entry((table.to_string(), h))
+                        .or_insert_with(|| (t.to_string(), id));
                 }
             }
         }
@@ -1151,25 +1168,39 @@ impl Model {
         let mut out = vec![];
         for (id, s) in tag_rows(&self.db, None)? {
             if let Some(o) = owner(s.host.table(), s.host.id()) {
-                out.push(AnnotLoss { id, tag: true, owner: o });
+                out.push(AnnotLoss {
+                    id,
+                    tag: true,
+                    owner: o,
+                });
             }
         }
-        let mut st = self.db.prepare("SELECT id, refs FROM dim WHERE kind<>'tag' ORDER BY id")?;
-        let dims: Vec<(i64, String)> =
-            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        let mut st = self
+            .db
+            .prepare("SELECT id, refs FROM dim WHERE kind<>'tag' ORDER BY id")?;
+        let dims: Vec<(i64, String)> = st
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
         for (id, refs) in dims {
-            let hit = refs.split(';').filter_map(super::parse_ref).find_map(|r| match r {
-                DimRef::WallEnd { wall, .. }
-                | DimRef::AxisEnd { wall, .. }
-                | DimRef::AxisLine { wall }
-                | DimRef::ArcFace { wall, .. }
-                | DimRef::WallLevel { wall, .. }
-                | DimRef::GridAt { wall, .. } => owner("wall", wall),
-                DimRef::OpeningEdge { opening, .. } => owner("opening", opening),
-                DimRef::Point(_) => None,
-            });
+            let hit = refs
+                .split(';')
+                .filter_map(super::parse_ref)
+                .find_map(|r| match r {
+                    DimRef::WallEnd { wall, .. }
+                    | DimRef::AxisEnd { wall, .. }
+                    | DimRef::AxisLine { wall }
+                    | DimRef::ArcFace { wall, .. }
+                    | DimRef::WallLevel { wall, .. }
+                    | DimRef::GridAt { wall, .. } => owner("wall", wall),
+                    DimRef::OpeningEdge { opening, .. } => owner("opening", opening),
+                    DimRef::Point(_) => None,
+                });
             if let Some(o) = hit {
-                out.push(AnnotLoss { id, tag: false, owner: o });
+                out.push(AnnotLoss {
+                    id,
+                    tag: false,
+                    owner: o,
+                });
             }
         }
         out.sort_by_key(|a| a.id);

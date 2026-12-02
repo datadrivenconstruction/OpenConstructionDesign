@@ -4,7 +4,7 @@
 //! normal to the surface, file round trip, undo, refusal where the lean cannot hold.
 
 use ddc_geom::wall_lean::cut_area;
-use ddc_model::{Lean, LayerSpec, Model, OpeningSpec, WallSpec};
+use ddc_model::{LayerSpec, Lean, Model, OpeningSpec, WallSpec};
 
 fn one_wall(m: &mut Model, t: f64, len: f64, h: f64) -> i64 {
     let lv = m.add_level("L1", 0.0).unwrap();
@@ -40,10 +40,12 @@ fn leaning_and_tapered_volumes_are_analytic() {
     let plain = volume(&m);
     assert!((plain - 6.0 * 0.3 * 3.0).abs() < 1e-9);
     // lean only: a shear, the volume stays plan area times height
-    m.set_wall_lean(w, Lean::new(10f64.to_radians(), 1.0)).unwrap();
+    m.set_wall_lean(w, Lean::new(10f64.to_radians(), 1.0))
+        .unwrap();
     assert!((volume(&m) - plain).abs() < 1e-9, "{}", volume(&m));
     // taper to 40 %: trapezoid section (0.3 + 0.12) / 2 * 3 times the length
-    m.set_wall_lean(w, Lean::new(10f64.to_radians(), 0.4)).unwrap();
+    m.set_wall_lean(w, Lean::new(10f64.to_radians(), 0.4))
+        .unwrap();
     let want = 6.0 * (0.3 + 0.12) / 2.0 * 3.0;
     assert!((volume(&m) - want).abs() < 1e-9, "{} vs {want}", volume(&m));
     // undo steps back to the lean only, then to the vertical wall
@@ -88,7 +90,8 @@ fn lean_survives_save_and_reopen() {
     let (w, vol) = {
         let mut m = Model::open(&p).unwrap();
         let w = one_wall(&mut m, 0.25, 4.0, 3.5);
-        m.set_wall_lean(w, Lean::new(-15f64.to_radians(), 0.7)).unwrap();
+        m.set_wall_lean(w, Lean::new(-15f64.to_radians(), 0.7))
+            .unwrap();
         (w, volume(&m))
     };
     let m = Model::open(&p).unwrap();
@@ -101,7 +104,9 @@ fn lean_survives_save_and_reopen() {
 fn lean_is_refused_out_of_range() {
     let mut m = Model::open(":memory:").unwrap();
     let w = one_wall(&mut m, 0.3, 6.0, 3.0);
-    assert!(m.set_wall_lean(w, Lean::new(70f64.to_radians(), 1.0)).is_err());
+    assert!(m
+        .set_wall_lean(w, Lean::new(70f64.to_radians(), 1.0))
+        .is_err());
     assert!(m.set_wall_lean(w, Lean::new(0.0, 0.0)).is_err());
     assert!(m.wall_lean(w).unwrap().is_plain());
 }
@@ -144,7 +149,11 @@ fn arc_wall_leans_and_tapers_with_analytic_volume() {
     assert!(cut > 0.0);
     assert!((volume(&m) - (want - cut)).abs() < 1e-9);
     // the lean holds: no warning that the geometry ignores it
-    assert!(m.wall_warnings().unwrap().iter().all(|x| !x.message.contains("ignored")));
+    assert!(m
+        .wall_warnings()
+        .unwrap()
+        .iter()
+        .all(|x| !x.message.contains("ignored")));
 }
 
 /// A room bounded by a wall that leans into it: its area is taken at the 1.2 m cut height,
@@ -153,7 +162,15 @@ fn arc_wall_leans_and_tapers_with_analytic_volume() {
 fn room_sees_leaning_wall_at_the_cut_height() {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 2.0).unwrap();
-    let ty = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.3 }]).unwrap();
+    let ty = m
+        .add_wall_type(
+            "w",
+            &[LayerSpec {
+                material: "brick".into(),
+                thickness: 0.3,
+            }],
+        )
+        .unwrap();
     let p = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)];
     let walls: Vec<i64> = (0..4)
         .map(|i| {

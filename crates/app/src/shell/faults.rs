@@ -302,7 +302,11 @@ pub(crate) fn layout_frame(app: &mut EditorApp, ctx: &egui::Context, n: usize) {
     };
     app.faults.list = (0..n)
         .map(|i| Fault {
-            tone: if i % 2 == 0 { Tone::Error } else { Tone::Warning },
+            tone: if i % 2 == 0 {
+                Tone::Error
+            } else {
+                Tone::Warning
+            },
             table: "wall",
             id: 100 + i as i64,
             level: None,

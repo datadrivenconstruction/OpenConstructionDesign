@@ -108,7 +108,9 @@ pub(super) fn show(
     let widths: Vec<f32> = names
         .iter()
         .map(|t| {
-            let g = ui.painter().layout_no_wrap(t.clone(), font.clone(), s.text_secondary);
+            let g = ui
+                .painter()
+                .layout_no_wrap(t.clone(), font.clone(), s.text_secondary);
             g.size().x
         })
         .collect();
@@ -184,7 +186,10 @@ pub(super) fn show(
     };
     let moved = prev.as_ref().map_or(known, |p| {
         p.body.len() != geo.body.len()
-            || p.body.iter().zip(&geo.body).any(|(a, b)| (a - b).abs() > 0.5)
+            || p.body
+                .iter()
+                .zip(&geo.body)
+                .any(|(a, b)| (a - b).abs() > 0.5)
     });
     ui.ctx().data_mut(|d| d.insert_temp(key, geo));
     if moved {
@@ -229,7 +234,10 @@ mod tests {
 
     fn screen() -> egui::RawInput {
         egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 700.0))),
+            screen_rect: Some(Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(900.0, 700.0),
+            )),
             ..Default::default()
         }
     }
@@ -249,7 +257,11 @@ mod tests {
                         rec.at(ui, c);
                         // one wide cell, so the widths are content driven
                         let long = c == 0 && i == 3;
-                        ui.label(if long { "A very long row name".into() } else { format!("{i}") });
+                        ui.label(if long {
+                            "A very long row name".into()
+                        } else {
+                            format!("{i}")
+                        });
                     }
                     rec.end_row(ui);
                 }
@@ -286,11 +298,27 @@ mod tests {
             run(&ctx, &mut th, |c| draw(c, tag, cols, ru, ROWS));
         }
         let after = geo(&ctx, tag).expect("geo");
-        assert!(after.offset > 100.0, "{tag}: the rows did not scroll ({})", after.offset);
-        assert!(after.row_top < before.row_top - 100.0, "{tag}: first row did not move");
-        assert_eq!(before.head, after.head, "{tag} {lang:?}: header moved with the rows");
-        assert!(after.head[0].top() < after.view.top(), "{tag}: header sits above the rows");
-        assert!(after.head[0].bottom() <= after.view.top() + 0.5, "{tag}: header over the rows");
+        assert!(
+            after.offset > 100.0,
+            "{tag}: the rows did not scroll ({})",
+            after.offset
+        );
+        assert!(
+            after.row_top < before.row_top - 100.0,
+            "{tag}: first row did not move"
+        );
+        assert_eq!(
+            before.head, after.head,
+            "{tag} {lang:?}: header moved with the rows"
+        );
+        assert!(
+            after.head[0].top() < after.view.top(),
+            "{tag}: header sits above the rows"
+        );
+        assert!(
+            after.head[0].bottom() <= after.view.top() + 0.5,
+            "{tag}: header over the rows"
+        );
     }
 
     #[test]
@@ -310,7 +338,10 @@ mod tests {
         let g = geo(&ctx, tag).expect("geo");
         assert_eq!(g.body.len(), cols.len());
         for (i, (h, b)) in g.head.iter().zip(&g.body).enumerate() {
-            assert!((h.left() - b).abs() < 0.5, "{tag} ru={ru} column {i}: {h:?} vs {b}");
+            assert!(
+                (h.left() - b).abs() < 0.5,
+                "{tag} ru={ru} column {i}: {h:?} vs {b}"
+            );
         }
         // still aligned once the rows are scrolled
         scroll_to(&ctx, g.scroll.unwrap(), 300.0);
@@ -373,12 +404,24 @@ mod tests {
             }
             let cat = Catalog::new(lang);
             let want = cat.tf("view_template.locked", &[("name", "Plans")]);
-            assert!(all.contains(&want), "{lang:?}: note {want:?} not in {all:?}");
-            assert!(all.contains(&cat.t("view_template.edit_template")), "{lang:?}: edit action");
+            assert!(
+                all.contains(&want),
+                "{lang:?}: note {want:?} not in {all:?}"
+            );
+            assert!(
+                all.contains(&cat.t("view_template.edit_template")),
+                "{lang:?}: edit action"
+            );
             assert!(want.contains("Plans"));
             assert_eq!(lock_text("Plans", ru), want);
-            assert_eq!(lock_tip("Plans", ru), cat.tf("view_template.locked_tip", &[("name", "Plans")]));
-            assert_eq!(want.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)), ru);
+            assert_eq!(
+                lock_tip("Plans", ru),
+                cat.tf("view_template.locked_tip", &[("name", "Plans")])
+            );
+            assert_eq!(
+                want.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)),
+                ru
+            );
         }
     }
 }

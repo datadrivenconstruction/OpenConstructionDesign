@@ -108,7 +108,12 @@ pub struct Xf {
 }
 
 impl Xf {
-    pub const ID: Xf = Xf { o: v3(0.0, 0.0, 0.0), x: v3(1.0, 0.0, 0.0), y: v3(0.0, 1.0, 0.0), z: v3(0.0, 0.0, 1.0) };
+    pub const ID: Xf = Xf {
+        o: v3(0.0, 0.0, 0.0),
+        x: v3(1.0, 0.0, 0.0),
+        y: v3(0.0, 1.0, 0.0),
+        z: v3(0.0, 0.0, 1.0),
+    };
     pub fn p(&self, q: V3) -> V3 {
         self.o + self.d(q)
     }
@@ -117,7 +122,12 @@ impl Xf {
     }
     /// The child's placement in this one's parent axes.
     pub fn then(&self, c: &Xf) -> Xf {
-        Xf { o: self.p(c.o), x: self.d(c.x), y: self.d(c.y), z: self.d(c.z) }
+        Xf {
+            o: self.p(c.o),
+            x: self.d(c.x),
+            y: self.d(c.y),
+            z: self.d(c.z),
+        }
     }
 }
 
@@ -265,8 +275,16 @@ fn member_rows() -> &'static [Row] {
             .filter(|l| !l.is_empty() && !l.starts_with('#') && !l.starts_with("level,"))
             .map(|l| {
                 let c: Vec<&str> = l.split(',').map(str::trim).collect();
-                assert!(c.len() == 4 && sections::find(c[3]).is_some(), "lattice_members.csv: bad row {l}");
-                Row { level: c[0].parse().expect("level"), role: c[1].into(), z_to: c[2].parse().expect("z_to"), section: c[3].into() }
+                assert!(
+                    c.len() == 4 && sections::find(c[3]).is_some(),
+                    "lattice_members.csv: bad row {l}"
+                );
+                Row {
+                    level: c[0].parse().expect("level"),
+                    role: c[1].into(),
+                    z_to: c[2].parse().expect("z_to"),
+                    section: c[3].into(),
+                }
             })
             .collect()
     })
@@ -275,8 +293,15 @@ fn member_rows() -> &'static [Row] {
 /// Section of a piece by lattice level, role (`chord` | `lacing`) and the height of its tower
 /// member; the band index is part of the prototype key.
 pub fn piece_section(level: u8, role: &str, z: f64, upsize: usize) -> (&'static str, u8) {
-    let rows: Vec<&Row> = member_rows().iter().filter(|r| r.level == level.clamp(2, 3) && r.role == role).collect();
-    let i = rows.iter().position(|r| z <= r.z_to).unwrap_or(rows.len() - 1).saturating_sub(upsize);
+    let rows: Vec<&Row> = member_rows()
+        .iter()
+        .filter(|r| r.level == level.clamp(2, 3) && r.role == role)
+        .collect();
+    let i = rows
+        .iter()
+        .position(|r| z <= r.z_to)
+        .unwrap_or(rows.len() - 1)
+        .saturating_sub(upsize);
     (rows[i].section.as_str(), i as u8)
 }
 
@@ -294,7 +319,12 @@ pub fn pat_key(p: Pattern) -> &'static str {
 
 /// Bracing of a lattice by rule: girders and arches by their own rules, squat panels K, wide
 /// lattices X (double lacing), narrow ones Warren (single lacing).
-pub fn pick_pattern(r: &HierRules, role: MemRole, width: f64, panel: f64) -> (Pattern, &'static str) {
+pub fn pick_pattern(
+    r: &HierRules,
+    role: MemRole,
+    width: f64,
+    panel: f64,
+) -> (Pattern, &'static str) {
     match role {
         MemRole::Girder => (r.girder_pattern, "steel.lat.girder_pattern"),
         MemRole::Arch => (r.arch_pattern, "steel.lat.arch_pattern"),
@@ -342,7 +372,16 @@ fn role_ix(r: MemRole) -> u8 {
 
 impl<'a> B<'a> {
     fn new(r: &'a HierRules) -> Self {
-        B { r, names: vec![], info: vec![], protos: vec![], index: HashMap::new(), why: BTreeMap::new(), refused: 0, findings: 0 }
+        B {
+            r,
+            names: vec![],
+            info: vec![],
+            protos: vec![],
+            index: HashMap::new(),
+            why: BTreeMap::new(),
+            refused: 0,
+            findings: 0,
+        }
     }
 
     fn sec(&mut self, name: &str) -> u16 {
@@ -353,16 +392,33 @@ impl<'a> B<'a> {
         let area = shape.as_ref().map_or(0.0, sections::area);
         let flat = matches!(shape, Some(crate::member::Shape::Rect { .. }));
         self.names.push(name.to_string());
-        self.info.push(Sec { area, t: thick(name), flat });
+        self.info.push(Sec {
+            area,
+            t: thick(name),
+            flat,
+        });
         (self.names.len() - 1) as u16
     }
 
     /// Logs one decided member under (key, detail); equal details add up.
-    fn note(&mut self, rule: &'static str, value: f64, key: &'static str, detail: String, args: Vec<(&'static str, String)>) {
+    fn note(
+        &mut self,
+        rule: &'static str,
+        value: f64,
+        key: &'static str,
+        detail: String,
+        args: Vec<(&'static str, String)>,
+    ) {
         self.why
             .entry((key, detail))
             .and_modify(|d| d.count += 1)
-            .or_insert(Decision { rule, value, key, args, count: 1 });
+            .or_insert(Decision {
+                rule,
+                value,
+                key,
+                args,
+                count: 1,
+            });
     }
 
     fn leaf(&mut self, out: &mut Vec<Leaf>, l: Leaf) {
@@ -378,20 +434,40 @@ impl<'a> B<'a> {
         p.leaves
             .iter()
             .map(|l| {
-                let r = sections::find(&self.names[l.sec as usize]).map_or(0.05, |s| s.size().0.max(s.size().1));
-                [l.a, l.b].iter().map(|q| q.x.abs().max(q.y.abs())).fold(0.0, f64::max) + if l.heel { r } else { r / 2.0 }
+                let r = sections::find(&self.names[l.sec as usize])
+                    .map_or(0.05, |s| s.size().0.max(s.size().1));
+                [l.a, l.b]
+                    .iter()
+                    .map(|q| q.x.abs().max(q.y.abs()))
+                    .fold(0.0, f64::max)
+                    + if l.heel { r } else { r / 2.0 }
             })
             .fold(0.0, f64::max)
     }
 
     /// The prototype of a latticed member, built once per distinct key.
-    fn proto(&mut self, level: u8, planar: bool, len: f64, width: f64, role: MemRole, z: f64) -> u32 {
+    fn proto(
+        &mut self,
+        level: u8,
+        planar: bool,
+        len: f64,
+        width: f64,
+        role: MemRole,
+        z: f64,
+    ) -> u32 {
         let (_, band) = piece_section(level, "chord", z, self.r.upsize);
         let key: Key = (level, planar, mm(len), mm(width), role_ix(role), band);
         if let Some(&i) = self.index.get(&key) {
             return i;
         }
-        let p = self.build(level, planar, mm(len) as f64 / 1e3, mm(width) as f64 / 1e3, role, z);
+        let p = self.build(
+            level,
+            planar,
+            mm(len) as f64 / 1e3,
+            mm(width) as f64 / 1e3,
+            role,
+            z,
+        );
         let i = self.protos.len() as u32;
         self.protos.push(p);
         self.index.insert(key, i);
@@ -403,7 +479,11 @@ impl<'a> B<'a> {
         let n = ((len / (w * r.panel_aspect)).round() as usize).max(2);
         let pz: Vec<f64> = (0..=n).map(|i| len * i as f64 / n as f64).collect();
         let (pat, rule) = pick_pattern(r, role, w, len / n as f64);
-        let corners: Vec<(f64, f64)> = if planar { vec![(1.0, 0.0), (-1.0, 0.0)] } else { vec![(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)] };
+        let corners: Vec<(f64, f64)> = if planar {
+            vec![(1.0, 0.0), (-1.0, 0.0)]
+        } else {
+            vec![(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)]
+        };
         let mut leaves = vec![];
         let mut kids = vec![];
         let wc = w * r.child_ratio;
@@ -419,7 +499,15 @@ impl<'a> B<'a> {
         let (chord_area, chord_t, chord_half);
         if let Some(kid) = kid {
             for &c in &corners {
-                kids.push((kid, Xf { o: at(c, 0.0), x: X, y: Y, z: Z }));
+                kids.push((
+                    kid,
+                    Xf {
+                        o: at(c, 0.0),
+                        x: X,
+                        y: Y,
+                        z: Z,
+                    },
+                ));
             }
             let k = &self.protos[kid as usize];
             chord_area = corners.len() as f64 * k.chord_area;
@@ -431,14 +519,30 @@ impl<'a> B<'a> {
             for &c in &corners {
                 // angle heel on the corner line, legs inward along the faces (laced pairs: outward)
                 let up = if planar {
-                    if c.0 > 0.0 { -Y } else { -X }
+                    if c.0 > 0.0 {
+                        -Y
+                    } else {
+                        -X
+                    }
                 } else if c.0 == c.1 {
                     X * -c.0
                 } else {
                     Y * -c.1
                 };
                 for i in 0..n {
-                    self.leaf(&mut leaves, Leaf { a: at(c, pz[i]), b: at(c, pz[i + 1]), up, sec: s, role: MemRole::Chord, level, face: NO_FACE, heel: true });
+                    self.leaf(
+                        &mut leaves,
+                        Leaf {
+                            a: at(c, pz[i]),
+                            b: at(c, pz[i + 1]),
+                            up,
+                            sec: s,
+                            role: MemRole::Chord,
+                            level,
+                            face: NO_FACE,
+                            heel: true,
+                        },
+                    );
                 }
             }
             chord_area = corners.len() as f64 * self.info[s as usize].area;
@@ -448,19 +552,44 @@ impl<'a> B<'a> {
         // lacing on every face
         let (lname, _) = piece_section(level, "lacing", z, self.r.upsize);
         let ls = self.sec(lname);
-        let faces: Vec<(usize, usize)> = if planar { vec![(0, 1)] } else { (0..4).map(|f| (f, (f + 1) % 4)).collect() };
+        let faces: Vec<(usize, usize)> = if planar {
+            vec![(0, 1)]
+        } else {
+            (0..4).map(|f| (f, (f + 1) % 4)).collect()
+        };
         for (fi, &(f, g)) in faces.iter().enumerate() {
             let (cf, cg) = (corners[f], corners[g]);
-            let nrm = if planar { Y } else { v3(cf.0 + cg.0, cf.1 + cg.1, 0.0).normalized() };
+            let nrm = if planar {
+                Y
+            } else {
+                v3(cf.0 + cg.0, cf.1 + cg.1, 0.0).normalized()
+            };
             let face = if planar { 4 } else { fi as u8 };
             let strut = matches!(pat, Pattern::Pratt | Pattern::K);
             let mut add = |b: &mut Self, a: V3, e: V3, role: MemRole| {
                 let up = nrm.cross((e - a).normalized()).normalized();
-                b.leaf(&mut leaves, Leaf { a, b: e, up, sec: ls, role, level, face, heel: false });
+                b.leaf(
+                    &mut leaves,
+                    Leaf {
+                        a,
+                        b: e,
+                        up,
+                        sec: ls,
+                        role,
+                        level,
+                        face,
+                        heel: false,
+                    },
+                );
             };
             add(self, at(cf, 0.0), at(cg, 0.0), MemRole::Strut);
             for i in 0..n {
-                let (a0, a1, b0, b1) = (at(cf, pz[i]), at(cf, pz[i + 1]), at(cg, pz[i]), at(cg, pz[i + 1]));
+                let (a0, a1, b0, b1) = (
+                    at(cf, pz[i]),
+                    at(cf, pz[i + 1]),
+                    at(cg, pz[i]),
+                    at(cg, pz[i + 1]),
+                );
                 match pat {
                     Pattern::Warren => {
                         if (i + fi) % 2 == 1 {
@@ -495,16 +624,53 @@ impl<'a> B<'a> {
             }
         }
         let corner_pts: Vec<V3> = corners.iter().map(|&c| at(c, 0.0)).collect();
-        let plates = self.joints(&leaves, &corner_pts, len, chord_t, chord_half, chord_area / corners.len() as f64);
-        let own: f64 = leaves.iter().map(|l| self.info[l.sec as usize].area * l.len()).sum::<f64>() * 7850.0;
-        let kid_mass: f64 = kids.iter().map(|(k, _)| self.protos[*k as usize].mass).sum();
-        Proto { level, len, width: w, planar, pattern: pat, rule, panels: n, leaves, plates, kids, chord_area, chord_t, mass: own + kid_mass, axis_w: wa }
+        let plates = self.joints(
+            &leaves,
+            &corner_pts,
+            len,
+            chord_t,
+            chord_half,
+            chord_area / corners.len() as f64,
+        );
+        let own: f64 = leaves
+            .iter()
+            .map(|l| self.info[l.sec as usize].area * l.len())
+            .sum::<f64>()
+            * 7850.0;
+        let kid_mass: f64 = kids
+            .iter()
+            .map(|(k, _)| self.protos[*k as usize].mass)
+            .sum();
+        Proto {
+            level,
+            len,
+            width: w,
+            planar,
+            pattern: pat,
+            rule,
+            panels: n,
+            leaves,
+            plates,
+            kids,
+            chord_area,
+            chord_t,
+            mass: own + kid_mass,
+            axis_w: wa,
+        }
     }
 
     /// Plates of one prototype: a gusset (or a direct lacing patch) per node and face, one rivet
     /// at each lacing crossing, splices on rolled chords longer than a piece.
     #[allow(clippy::too_many_arguments)]
-    fn joints(&mut self, leaves: &[Leaf], corners: &[V3], len: f64, chord_t: f64, chord_half: f64, chord_area: f64) -> Vec<Plate> {
+    fn joints(
+        &mut self,
+        leaves: &[Leaf],
+        corners: &[V3],
+        len: f64,
+        chord_t: f64,
+        chord_half: f64,
+        chord_area: f64,
+    ) -> Vec<Plate> {
         let key = |p: V3| (mm(p.x * 10.0), mm(p.y * 10.0), mm(p.z * 10.0));
         let mut nodes: Vec<(V3, Vec<(usize, V3)>)> = vec![];
         let mut ix: HashMap<(i64, i64, i64), usize> = HashMap::new();
@@ -518,11 +684,19 @@ impl<'a> B<'a> {
                 nodes[n].1.push((i, (q - p).normalized()));
             }
         }
-        let on_corner = |p: V3| corners.iter().any(|c| (c.x - p.x).abs() < 1e-6 && (c.y - p.y).abs() < 1e-6);
+        let on_corner = |p: V3| {
+            corners
+                .iter()
+                .any(|c| (c.x - p.x).abs() < 1e-6 && (c.y - p.y).abs() < 1e-6)
+        };
         let mut out = vec![];
         for (p, ends) in &nodes {
             let corner = on_corner(*p);
-            let mut faces: Vec<u8> = ends.iter().map(|e| leaves[e.0].face).filter(|f| *f != NO_FACE).collect();
+            let mut faces: Vec<u8> = ends
+                .iter()
+                .map(|e| leaves[e.0].face)
+                .filter(|f| *f != NO_FACE)
+                .collect();
             faces.sort_unstable();
             faces.dedup();
             for f in faces {
@@ -532,31 +706,60 @@ impl<'a> B<'a> {
                 let e1 = Z;
                 let e2 = nrm.cross(Z).normalized();
                 let tl = self.info[l0.sec as usize].t;
-                if !corner && fe.len() == 4 && fe.iter().all(|e| leaves[e.0].role == MemRole::Diagonal) {
+                if !corner
+                    && fe.len() == 4
+                    && fe.iter().all(|e| leaves[e.0].role == MemRole::Diagonal)
+                {
                     out.push(plate::crossing(*p, e1, e2, tl));
                     continue;
                 }
                 let flats = fe.iter().all(|e| self.info[leaves[e.0].sec as usize].flat);
-                let tp = if flats { 0.0 } else { ((tl.max(chord_t).max(self.r.plate_min)) * 500.0).ceil() / 500.0 };
-                let grip = if flats { tl + chord_t } else { tp + tl.max(chord_t) };
+                let tp = if flats {
+                    0.0
+                } else {
+                    ((tl.max(chord_t).max(self.r.plate_min)) * 500.0).ceil() / 500.0
+                };
+                let grip = if flats {
+                    tl + chord_t
+                } else {
+                    tp + tl.max(chord_t)
+                };
                 let mut list = vec![];
                 let mut nmax = 2;
                 for e in &fe {
                     let s = &self.info[leaves[e.0].sec as usize];
-                    let d = super::rivet::catalog().for_ply(s.t.min(if flats { chord_t } else { tp })).d;
+                    let d = super::rivet::catalog()
+                        .for_ply(s.t.min(if flats { chord_t } else { tp }))
+                        .d;
                     let nr = rivets_for(s.area, d);
                     nmax = nmax.max(nr);
-                    list.push(End { u: e.1, start: chord_half + 0.5 * d * 3.0, n: nr, t_ply: s.t.min(if flats { chord_t } else { tp }), grip });
+                    list.push(End {
+                        u: e.1,
+                        start: chord_half + 0.5 * d * 3.0,
+                        n: nr,
+                        t_ply: s.t.min(if flats { chord_t } else { tp }),
+                        grip,
+                    });
                 }
                 if corner && !flats {
                     // the gusset also rivets into the chord on both sides of the node
                     for (dir, ok) in [(Z, p.z < len - 1e-6), (-Z, p.z > 1e-6)] {
                         if ok {
-                            list.push(End { u: dir, start: 0.0, n: nmax, t_ply: chord_t.min(tp), grip });
+                            list.push(End {
+                                u: dir,
+                                start: 0.0,
+                                n: nmax,
+                                t_ply: chord_t.min(tp),
+                                grip,
+                            });
                         }
                     }
                 }
-                let kind = if flats { PlateKind::Lacing } else { PlateKind::Gusset };
+                let kind = if flats {
+                    PlateKind::Lacing
+                } else {
+                    PlateKind::Gusset
+                };
                 let (pl, fnd) = plate::build(kind, *p, e1, e2, tp, &list);
                 self.findings += fnd;
                 out.push(pl);
@@ -575,15 +778,34 @@ impl<'a> B<'a> {
             zs.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
             for j in 1..k {
                 let want = len * j as f64 / k as f64;
-                let zj = zs.iter().copied().min_by(|a, b| (a - want).abs().total_cmp(&(b - want).abs())).unwrap_or(want);
+                let zj = zs
+                    .iter()
+                    .copied()
+                    .min_by(|a, b| (a - want).abs().total_cmp(&(b - want).abs()))
+                    .unwrap_or(want);
                 for c in corners {
-                    let leaf = chord_leaves.iter().find(|l| (l.a.x - c.x).abs() < 1e-6 && (l.a.y - c.y).abs() < 1e-6).copied();
+                    let leaf = chord_leaves
+                        .iter()
+                        .find(|l| (l.a.x - c.x).abs() < 1e-6 && (l.a.y - c.y).abs() < 1e-6)
+                        .copied();
                     let Some(l) = leaf else { continue };
                     let o = v3(c.x, c.y, zj);
                     let e2 = l.up.cross(Z).normalized();
                     let ends = [
-                        End { u: Z, start: 0.005, n: nr, t_ply: t, grip: 2.0 * t },
-                        End { u: -Z, start: 0.005, n: nr, t_ply: t, grip: 2.0 * t },
+                        End {
+                            u: Z,
+                            start: 0.005,
+                            n: nr,
+                            t_ply: t,
+                            grip: 2.0 * t,
+                        },
+                        End {
+                            u: -Z,
+                            start: 0.005,
+                            n: nr,
+                            t_ply: t,
+                            grip: 2.0 * t,
+                        },
                     ];
                     let (pl, fnd) = plate::build(PlateKind::Splice, o, Z, e2, t, &ends);
                     self.findings += fnd;
@@ -597,7 +819,13 @@ impl<'a> B<'a> {
 
 fn canon(n: V3) -> V3 {
     let n = n.normalized();
-    let s = if n.x.abs() > 1e-9 { n.x } else if n.y.abs() > 1e-9 { n.y } else { n.z };
+    let s = if n.x.abs() > 1e-9 {
+        n.x
+    } else if n.y.abs() > 1e-9 {
+        n.y
+    } else {
+        n.z
+    };
     if s < 0.0 {
         -n
     } else {
@@ -627,11 +855,21 @@ pub fn tower(tp: &TowerParams, r: &HierRules) -> Result<Hier, String> {
         return Err(errs.join("; "));
     }
     let mut b = B::new(r);
-    b.note(rule, if rule == "steel.lat.k_ratio" { r.k_ratio } else { r.x_min_width }, "steel_skeleton", String::new(), vec![
-        ("n", skeleton.members.len().to_string()),
-        ("pattern", pat_key(pat).into()),
-        ("panel", fmt(tp.panel_leg)),
-    ]);
+    b.note(
+        rule,
+        if rule == "steel.lat.k_ratio" {
+            r.k_ratio
+        } else {
+            r.x_min_width
+        },
+        "steel_skeleton",
+        String::new(),
+        vec![
+            ("n", skeleton.members.len().to_string()),
+            ("pattern", pat_key(pat).into()),
+            ("panel", fmt(tp.panel_leg)),
+        ],
+    );
     let f = &skeleton;
     let nn = f.nodes.len();
     let mut inc: Vec<Vec<u32>> = vec![vec![]; nn];
@@ -656,9 +894,23 @@ pub fn tower(tp: &TowerParams, r: &HierRules) -> Result<Hier, String> {
             }
         })
         .collect();
-    let setback: Vec<f64> = (0..nn).map(|n| inc[n].iter().map(|&m| width[m as usize]).fold(0.0, f64::max) * r.setback).collect();
+    let setback: Vec<f64> = (0..nn)
+        .map(|n| {
+            inc[n]
+                .iter()
+                .map(|&m| width[m as usize])
+                .fold(0.0, f64::max)
+                * r.setback
+        })
+        .collect();
     if setback.iter().any(|s| *s > 0.0) {
-        b.note("steel.lat.setback", r.setback, "steel_setback", String::new(), vec![("k", fmt(r.setback))]);
+        b.note(
+            "steel.lat.setback",
+            r.setback,
+            "steel_setback",
+            String::new(),
+            vec![("k", fmt(r.setback))],
+        );
     }
     let mut roots = vec![];
     let mut leaves = vec![];
@@ -673,23 +925,59 @@ pub fn tower(tp: &TowerParams, r: &HierRules) -> Result<Hier, String> {
         let n = v3(m.n[0] as f64, m.n[1] as f64, m.n[2] as f64);
         let mut y = n - z * n.dot(z);
         if y.len() < 1e-3 {
-            y = if z.z.abs() < 0.9 { Z - z * z.z } else { X - z * z.x };
+            y = if z.z.abs() < 0.9 {
+                Z - z * z.z
+            } else {
+                X - z * z.x
+            };
         }
         let y = y.normalized();
         let x = y.cross(z).normalized();
         if width[i] > 0.0 && local >= 2.0 * width[i] {
-            b.note("steel.lat.min_len", r.min_len, "steel_latticed", String::new(), vec![("len", fmt(r.min_len)), ("ratio", fmt(r.width_ratio)), ("max", fmt(r.max_width))]);
+            b.note(
+                "steel.lat.min_len",
+                r.min_len,
+                "steel_latticed",
+                String::new(),
+                vec![
+                    ("len", fmt(r.min_len)),
+                    ("ratio", fmt(r.width_ratio)),
+                    ("max", fmt(r.max_width)),
+                ],
+            );
             let p = b.proto(2, false, local, width[i], m.role, zmid);
             // the section stays above the ground: a member lying on it is lifted onto it
             let reach = (x.z.abs() + y.z.abs()) * width[i] / 2.0;
             let low = (pa.z + z.z * sa).min(pb.z - z.z * sb) - reach;
             let o = pa + z * sa + Z * (-low).max(0.0);
-            roots.push(Root { proto: p, xf: Xf { o, x, y, z }, member: i as u32 });
+            roots.push(Root {
+                proto: p,
+                xf: Xf { o, x, y, z },
+                member: i as u32,
+            });
             lat[i] = true;
         } else {
-            b.note("steel.lat.min_len", r.min_len, "steel_rolled", String::new(), vec![("len", fmt(r.min_len))]);
+            b.note(
+                "steel.lat.min_len",
+                r.min_len,
+                "steel_rolled",
+                String::new(),
+                vec![("len", fmt(r.min_len))],
+            );
             let s = b.sec(&f.sections[m.sec as usize]);
-            b.leaf(&mut leaves, Leaf { a: pa, b: pb, up: x, sec: s, role: m.role, level: 1, face: NO_FACE, heel: false });
+            b.leaf(
+                &mut leaves,
+                Leaf {
+                    a: pa,
+                    b: pb,
+                    up: x,
+                    sec: s,
+                    role: m.role,
+                    level: 1,
+                    face: NO_FACE,
+                    heel: false,
+                },
+            );
         }
     }
     // joints of the tower lattice: base plates on the ground, a gusset per plane of members
@@ -704,7 +992,11 @@ pub fn tower(tp: &TowerParams, r: &HierRules) -> Result<Hier, String> {
         let dir = |m: u32| {
             let mm = &f.members[m as usize];
             let (a, c) = (f.nodes[mm.a as usize], f.nodes[mm.b as usize]);
-            if mm.a as usize == n { (c - a).normalized() } else { (a - c).normalized() }
+            if mm.a as usize == n {
+                (c - a).normalized()
+            } else {
+                (a - c).normalized()
+            }
         };
         if o.z <= 1e-6 {
             let size = ms.iter().map(|&m| width[m as usize]).fold(0.2, f64::max);
@@ -717,12 +1009,20 @@ pub fn tower(tp: &TowerParams, r: &HierRules) -> Result<Hier, String> {
         // candidate planes: the lattice faces the members were generated in
         let mut planes: Vec<V3> = vec![];
         let mut covered = vec![false; ms.len()];
-        let cands: Vec<V3> = ms.iter().map(|&m| f.members[m as usize].n).map(|q| v3(q[0] as f64, q[1] as f64, q[2] as f64)).filter(|q| q.len() > 1e-6).map(canon).collect();
+        let cands: Vec<V3> = ms
+            .iter()
+            .map(|&m| f.members[m as usize].n)
+            .map(|q| v3(q[0] as f64, q[1] as f64, q[2] as f64))
+            .filter(|q| q.len() > 1e-6)
+            .map(canon)
+            .collect();
         let try_plane = |nrm: V3, planes: &mut Vec<V3>, covered: &mut Vec<bool>| {
             if planes.iter().any(|q| q.dot(nrm).abs() > 0.999) {
                 return;
             }
-            let inp: Vec<usize> = (0..ms.len()).filter(|&i| dir(ms[i]).dot(nrm).abs() < 0.05).collect();
+            let inp: Vec<usize> = (0..ms.len())
+                .filter(|&i| dir(ms[i]).dot(nrm).abs() < 0.05)
+                .collect();
             if inp.len() >= 2 {
                 for &i in &inp {
                     covered[i] = true;
@@ -739,7 +1039,9 @@ pub fn tower(tp: &TowerParams, r: &HierRules) -> Result<Hier, String> {
             }
             // the member's own plane with its most nearly perpendicular neighbour
             let u = dir(ms[i]);
-            let k = (0..ms.len()).filter(|&j| j != i).min_by(|&a, &c| u.dot(dir(ms[a])).abs().total_cmp(&u.dot(dir(ms[c])).abs()));
+            let k = (0..ms.len())
+                .filter(|&j| j != i)
+                .min_by(|&a, &c| u.dot(dir(ms[a])).abs().total_cmp(&u.dot(dir(ms[c])).abs()));
             if let Some(k) = k {
                 let c = u.cross(dir(ms[k]));
                 if c.len() > 1e-3 {
@@ -749,7 +1051,9 @@ pub fn tower(tp: &TowerParams, r: &HierRules) -> Result<Hier, String> {
         }
         for nrm in planes {
             let e1 = {
-                let u = dir(ms[(0..ms.len()).find(|&i| dir(ms[i]).dot(nrm).abs() < 0.05).unwrap_or(0)]);
+                let u = dir(ms[(0..ms.len())
+                    .find(|&i| dir(ms[i]).dot(nrm).abs() < 0.05)
+                    .unwrap_or(0)]);
                 (u - nrm * u.dot(nrm)).normalized()
             };
             let e2 = nrm.cross(e1).normalized();
@@ -758,10 +1062,16 @@ pub fn tower(tp: &TowerParams, r: &HierRules) -> Result<Hier, String> {
             let mut parts = vec![];
             for &m in ms.iter().filter(|&&m| dir(m).dot(nrm).abs() < 0.05) {
                 let (area, t) = match proto_of.get(&m) {
-                    Some(&p) => (b.protos[p as usize].chord_area, b.protos[p as usize].chord_t),
+                    Some(&p) => (
+                        b.protos[p as usize].chord_area,
+                        b.protos[p as usize].chord_t,
+                    ),
                     None => {
                         let s = &f.sections[f.members[m as usize].sec as usize];
-                        (sections::find(s).map_or(1e-3, |x| sections::area(&x)), thick(s))
+                        (
+                            sections::find(s).map_or(1e-3, |x| sections::area(&x)),
+                            thick(s),
+                        )
                     }
                 };
                 tmax = tmax.max(t);
@@ -771,7 +1081,13 @@ pub fn tower(tp: &TowerParams, r: &HierRules) -> Result<Hier, String> {
             for (m, area, t) in parts {
                 let d = super::rivet::catalog().for_ply(t.min(tp)).d;
                 let start = if lat[m as usize] { setback[n] } else { 0.0 } + 1.5 * d;
-                list.push(End { u: dir(m), start, n: rivets_for(area, d), t_ply: t.min(tp), grip: tp + t });
+                list.push(End {
+                    u: dir(m),
+                    start,
+                    n: rivets_for(area, d),
+                    t_ply: t.min(tp),
+                    grip: tp + t,
+                });
             }
             let (pl, fnd) = plate::build(PlateKind::Gusset, o, e1, e2, tp, &list);
             b.findings += fnd;
@@ -788,7 +1104,13 @@ pub fn tower(tp: &TowerParams, r: &HierRules) -> Result<Hier, String> {
         stack.extend(pr.kids.iter().map(|k| k.0));
     }
     if !plates.is_empty() {
-        b.note("steel.conn.plate_min", r.plate_min, "steel_plate", String::new(), vec![("t", fmt(r.plate_min * 1e3))]);
+        b.note(
+            "steel.conn.plate_min",
+            r.plate_min,
+            "steel_plate",
+            String::new(),
+            vec![("t", fmt(r.plate_min * 1e3))],
+        );
     }
     for (pat, rule, level, laced, spliced) in seen {
         let pv = match rule {
@@ -797,14 +1119,45 @@ pub fn tower(tp: &TowerParams, r: &HierRules) -> Result<Hier, String> {
             // a choice rule's value is its option index
             _ => PATTERN_OPTIONS.iter().position(|p| *p == pat).unwrap_or(0) as f64,
         };
-        b.note(rule, pv, "steel_pattern", format!("{}|{level}", pat_key(pat)), vec![("pattern", pat_key(pat).into()), ("level", level.to_string()), ("rule", rule.into())]);
+        b.note(
+            rule,
+            pv,
+            "steel_pattern",
+            format!("{}|{level}", pat_key(pat)),
+            vec![
+                ("pattern", pat_key(pat).into()),
+                ("level", level.to_string()),
+                ("rule", rule.into()),
+            ],
+        );
         if spliced {
-            b.note("steel.conn.piece_max", r.piece_max, "steel_splice", String::new(), vec![("len", fmt(r.piece_max))]);
+            b.note(
+                "steel.conn.piece_max",
+                r.piece_max,
+                "steel_splice",
+                String::new(),
+                vec![("len", fmt(r.piece_max))],
+            );
         }
         if laced {
-            b.note("steel.lat.child_ratio", r.child_ratio, "steel_chord_laced", format!("{}", level + 1), vec![("level", (level + 1).to_string()), ("ratio", fmt(r.child_ratio))]);
+            b.note(
+                "steel.lat.child_ratio",
+                r.child_ratio,
+                "steel_chord_laced",
+                format!("{}", level + 1),
+                vec![
+                    ("level", (level + 1).to_string()),
+                    ("ratio", fmt(r.child_ratio)),
+                ],
+            );
         } else if (level as usize) < r.levels {
-            b.note("steel.lat.min_width", r.min_width, "steel_chord_rolled", format!("{level}"), vec![("level", level.to_string()), ("w", fmt(r.min_width))]);
+            b.note(
+                "steel.lat.min_width",
+                r.min_width,
+                "steel_chord_rolled",
+                format!("{level}"),
+                vec![("level", level.to_string()), ("w", fmt(r.min_width))],
+            );
         }
     }
     let mut decisions: Vec<Decision> = b.why.into_values().collect();
@@ -833,7 +1186,13 @@ impl Hier {
                 return t;
             }
             let p = &h.protos[i];
-            let mut t = Totals { pieces: p.leaves.len(), plates: p.plates.len(), placements: 1, mass: p.mass, ..Totals::default() };
+            let mut t = Totals {
+                pieces: p.leaves.len(),
+                plates: p.plates.len(),
+                placements: 1,
+                mass: p.mass,
+                ..Totals::default()
+            };
             for l in &p.leaves {
                 t.by_level[l.level as usize] += 1;
             }
@@ -850,12 +1209,18 @@ impl Hier {
             memo[i] = Some(t);
             t
         }
-        (0..self.protos.len()).map(|i| go(self, i, &mut memo)).collect()
+        (0..self.protos.len())
+            .map(|i| go(self, i, &mut memo))
+            .collect()
     }
 
     pub fn totals(&self) -> Totals {
         let per = self.proto_totals();
-        let mut t = Totals { pieces: self.leaves.len(), plates: self.plates.len(), ..Totals::default() };
+        let mut t = Totals {
+            pieces: self.leaves.len(),
+            plates: self.plates.len(),
+            ..Totals::default()
+        };
         for l in &self.leaves {
             t.by_level[l.level as usize] += 1;
             if let Some(s) = sections::find(&self.sections[l.sec as usize]) {

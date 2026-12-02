@@ -2127,7 +2127,10 @@ fn gen_bulk(r: &mut Rng, m: &Model, fx: &Fx) -> Option<Bulk> {
                 spec: opening(r),
                 swing: swing(r),
             }),
-            5 => target(r, &ops).map(|id| Edit::Delete { table: "opening", id }),
+            5 => target(r, &ops).map(|id| Edit::Delete {
+                table: "opening",
+                id,
+            }),
             6 => Some(Edit::NewRoom(room_spec(r, fx))),
             7 => target(r, &rooms).map(Edit::DeleteRoom),
             8 => Some(Edit::NewColumn(column(r, fx))),

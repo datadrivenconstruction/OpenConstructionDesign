@@ -222,7 +222,11 @@ fn write_walls_deleting_first(path: &Path, rows: &[Vec<C>]) {
         .enumerate()
         .map(|(i, r)| {
             let mut r = r.clone();
-            r.push(C::Text(if i == 0 { "delete".into() } else { String::new() }));
+            r.push(C::Text(if i == 0 {
+                "delete".into()
+            } else {
+                String::new()
+            }));
             r
         })
         .collect();
@@ -388,7 +392,10 @@ fn xlsx_edit_tags_follow_dims_update() {
     let dims = m.dims(l).unwrap();
     assert_eq!(dims.iter().map(|d| d.id).collect::<Vec<_>>(), dim_ids);
     assert!(dims.iter().all(|d| !d.orphan));
-    assert_eq!(dim_flags(m), dim_ids.iter().map(|i| (*i, 0)).collect::<Vec<_>>());
+    assert_eq!(
+        dim_flags(m),
+        dim_ids.iter().map(|i| (*i, 0)).collect::<Vec<_>>()
+    );
     assert_eq!(count(m, "dim"), (tag_ids.len() + dim_ids.len()) as i64);
 
     // dimensions read the new geometry
@@ -409,13 +416,20 @@ fn xlsx_edit_tags_follow_dims_update() {
     assert!(near2(anchor_of(ddc_model::TagHost::Wall(w[0])), (3.5, 0.0)));
     assert!(near2(anchor_of(ddc_model::TagHost::Wall(w[1])), (7.5, 2.0)));
     let window = ids(m, "opening")[1];
-    assert!(near2(anchor_of(ddc_model::TagHost::Opening(window)), (2.6, 0.0)));
+    assert!(near2(
+        anchor_of(ddc_model::TagHost::Opening(window)),
+        (2.6, 0.0)
+    ));
 
     // the same edit made directly on a twin model gives the same annotations
     let mut twin = annotated();
     let (w0, w1) = (w[0], w[1]);
-    twin.model.set_wall_axis(w0, (0.0, 0.0), (7.0, 0.0)).unwrap();
-    twin.model.set_wall_axis(w1, (7.0, 0.0), (8.0, 4.0)).unwrap();
+    twin.model
+        .set_wall_axis(w0, (0.0, 0.0), (7.0, 0.0))
+        .unwrap();
+    twin.model
+        .set_wall_axis(w1, (7.0, 0.0), (8.0, 4.0))
+        .unwrap();
     same_fp(&fp_tags(m, l), &fp_tags(&twin.model, l), "tags vs twin");
     same_fp(&fp_dims(m, l), &fp_dims(&twin.model, l), "dims vs twin");
 
@@ -423,7 +437,11 @@ fn xlsx_edit_tags_follow_dims_update() {
     // measured from the walls, and the moved wall 2 no longer meets wall 3, so the area is
     // whatever the same walls give on the twin
     let room_tags = |m: &Model| -> Vec<ddc_model::Tag> {
-        m.tags(l).unwrap().into_iter().filter(|t| t.cat == TagCat::Room).collect()
+        m.tags(l)
+            .unwrap()
+            .into_iter()
+            .filter(|t| t.cat == TagCat::Room)
+            .collect()
     };
     let no_area = |m: &Model| {
         let t: Vec<_> = room_tags(m)
@@ -555,7 +573,11 @@ fn xlsx_apply_undo_restores_annotations() {
     assert!(dim_flags(&ed.model).iter().all(|(_, o)| *o == 0));
     assert!(stray_tags(&ed.model).is_empty());
     ed.redo();
-    assert_same(&dump_data(&ed.model), &after_delete, "redo of the delete book");
+    assert_same(
+        &dump_data(&ed.model),
+        &after_delete,
+        "redo of the delete book",
+    );
 }
 
 fn cleanup(p: &Path) {

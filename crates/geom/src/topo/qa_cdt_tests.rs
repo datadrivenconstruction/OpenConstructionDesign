@@ -55,15 +55,25 @@ fn triangulation_covers_the_hull_and_is_oriented() {
     let hull = c.hull();
     assert!(hull.len() >= 4);
     let hp: Vec<V2> = hull.iter().map(|&i| c.p[i as usize]).collect();
-    let hull_area: f64 = (0..hp.len()).map(|i| hp[i].cross(hp[(i + 1) % hp.len()])).sum::<f64>() / 2.0;
+    let hull_area: f64 = (0..hp.len())
+        .map(|i| hp[i].cross(hp[(i + 1) % hp.len()]))
+        .sum::<f64>()
+        / 2.0;
     assert!(hull_area > 0.0, "counter-clockwise hull");
     let out = c.finish(None);
-    assert!(out.tris.iter().all(|t| t.iter().all(|&v| (v as usize) < out.p.len())));
+    assert!(out
+        .tris
+        .iter()
+        .all(|t| t.iter().all(|&v| (v as usize) < out.p.len())));
     let total: f64 = out
         .tris
         .iter()
         .map(|t| {
-            let a = area2(out.p[t[0] as usize], out.p[t[1] as usize], out.p[t[2] as usize]);
+            let a = area2(
+                out.p[t[0] as usize],
+                out.p[t[1] as usize],
+                out.p[t[2] as usize],
+            );
             assert!(a > 0.0, "every triangle is counter-clockwise");
             a / 2.0
         })
@@ -87,7 +97,10 @@ fn constrain_forces_an_edge_and_finish_reports_it() {
     for e in &out.fixed {
         for &v in e {
             let p = out.p[v as usize];
-            assert!(area2(pa, pb, p).abs() < 1e-6 * (pb - pa).len().max(1.0), "{p:?}");
+            assert!(
+                area2(pa, pb, p).abs() < 1e-6 * (pb - pa).len().max(1.0),
+                "{p:?}"
+            );
         }
     }
 }
@@ -112,5 +125,8 @@ fn empty_and_tiny_inputs() {
     let mut one = Cdt::new(v2(0.0, 0.0), v2(1.0, 1.0));
     let a = one.push(v2(0.5, 0.5), 0.0);
     one.insert(a);
-    assert!(one.finish(None).tris.is_empty(), "a single point makes no triangle");
+    assert!(
+        one.finish(None).tris.is_empty(),
+        "a single point makes no triangle"
+    );
 }

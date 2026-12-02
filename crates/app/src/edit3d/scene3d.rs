@@ -62,7 +62,12 @@ impl InstPart {
     /// The body as a plain part (scene frame vertices).
     pub fn plain(&self) -> Part {
         let mut p = Part::new(self.target, self.tag);
-        p.pos = self.proto.positions.iter().map(|q| self.m.transform_point3(Vec3::from_array(*q))).collect();
+        p.pos = self
+            .proto
+            .positions
+            .iter()
+            .map(|q| self.m.transform_point3(Vec3::from_array(*q)))
+            .collect();
         p.tris = self.proto.triangles.clone();
         p
     }
@@ -457,7 +462,11 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
             let (plain, inst) = p.parts_inst(ed, lv);
             let mut iv = Vec::with_capacity(inst.len());
             for q in inst {
-                let element = if lv == cur { slot(c, q.target) } else { OTHER_LEVEL };
+                let element = if lv == cur {
+                    slot(c, q.target)
+                } else {
+                    OTHER_LEVEL
+                };
                 c.at.insert((k, q.target.id), lv);
                 iv.push((q, element));
             }
@@ -534,13 +543,19 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
     }
     c.retagged = kept;
     // instanced bodies: same tag rules as the parts; a textured body is drawn plain
-    let mut groups: std::collections::BTreeMap<(&'static str, u64, u32), (Arc<SceneMesh>, Vec<ddc_render::Inst>)> =
-        Default::default();
+    let mut groups: std::collections::BTreeMap<
+        (&'static str, u64, u32),
+        (Arc<SceneMesh>, Vec<ddc_render::Inst>),
+    > = Default::default();
     for k in &order {
         for lv in &levels {
             for (q, element) in c.insts.get(&(*k, *lv)).into_iter().flatten() {
                 let t = q.target;
-                let tag = if *lv == cur { Some(q.tag) } else { gfx.part_tag(t, q.tag) };
+                let tag = if *lv == cur {
+                    Some(q.tag)
+                } else {
+                    gfx.part_tag(t, q.tag)
+                };
                 let Some(tag) = tag else { continue };
                 let table = material_table(t).filter(|_| !texl.is_empty());
                 let tag = match table {
@@ -567,11 +582,17 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
                     let proto = if q.proto.tag == tag {
                         q.proto.clone()
                     } else {
-                        Arc::new(SceneMesh { tag, ..(*q.proto).clone() })
+                        Arc::new(SceneMesh {
+                            tag,
+                            ..(*q.proto).clone()
+                        })
                     };
                     (proto, vec![])
                 });
-                g.1.push(ddc_render::Inst { m: q.m, element: *element });
+                g.1.push(ddc_render::Inst {
+                    m: q.m,
+                    element: *element,
+                });
             }
         }
     }
@@ -579,7 +600,11 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
     for ((k, key, tag), (proto, v)) in groups {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         std::hash::Hash::hash(&(k, key, tag, "scene3d.inst"), &mut h);
-        inst.push(ddc_render::Instanced::new(std::hash::Hasher::finish(&h), proto, v));
+        inst.push(ddc_render::Instanced::new(
+            std::hash::Hasher::finish(&h),
+            proto,
+            v,
+        ));
     }
     let map = super::mesh_inst::MapKey {
         active: cur,
@@ -629,7 +654,10 @@ pub fn filter(vis: &crate::isolate::Vis, ed: &Editor, sc: Scene, targets: &[Targ
     vis.filter_scene_with(ed, sc, |e| {
         let t = target_of(e, targets).flatten()?;
         // a pick with an editor selection (solid, mass) hides and isolates by that selection
-        if let Some(s) = t.sel().filter(|s| !matches!(s, crate::editor::Sel::Body(..))) {
+        if let Some(s) = t
+            .sel()
+            .filter(|s| !matches!(s, crate::editor::Sel::Body(..)))
+        {
             return Some(vis.visible(ed, s));
         }
         let k = t.grip_kind()?;
@@ -769,7 +797,9 @@ fn columns(ed: &Editor, lv: i64) -> Vec<Part> {
         let b = Vec3::new(top.0 as f32, top.1 as f32, zt as f32);
         // the section's depth runs across the rotation direction, as the block's did
         let (pos, tris) = match shapes.get(&c.member_type) {
-            Some(s) => super::detail3d::section_bar(s, a, b, (b - a).normalize_or(Vec3::Z).cross(up), lod),
+            Some(s) => {
+                super::detail3d::section_bar(s, a, b, (b - a).normalize_or(Vec3::Z).cross(up), lod)
+            }
             None => bar(a, b, h as f32, w as f32, up),
         };
         out.push(Part {
@@ -1044,7 +1074,9 @@ mod tests {
             s.meshes
                 .iter()
                 // the material look adds a texture layer to the member tag
-                .filter(|m| m.element == OTHER_LEVEL && ddc_render::style::base_tag(m.tag) == TAG_MEMBER)
+                .filter(|m| {
+                    m.element == OTHER_LEVEL && ddc_render::style::base_tag(m.tag) == TAG_MEMBER
+                })
                 .map(|m| Arc::as_ptr(m) as usize)
                 .collect::<Vec<_>>()
         };
@@ -1136,7 +1168,10 @@ mod tests {
         use ddc_model::{SolidForm, SolidFrame, SolidSpec};
         let mut ed = Editor::new_in_memory().unwrap();
         let ring = |r: f64| BulgeRing {
-            pts: (0..8).map(|i| std::f64::consts::TAU * i as f64 / 8.0).map(|t| v2(r * t.cos(), r * t.sin())).collect(),
+            pts: (0..8)
+                .map(|i| std::f64::consts::TAU * i as f64 / 8.0)
+                .map(|t| v2(r * t.cos(), r * t.sin()))
+                .collect(),
             bulges: vec![0.0; 8],
         };
         let mut add = |x: f64| {
@@ -1146,8 +1181,15 @@ mod tests {
                     name: "p".into(),
                     void: false,
                     material: "steel".into(),
-                    frame: SolidFrame { o: ddc_geom::v3(x, 0.0, 0.0), ..SolidFrame::default() },
-                    form: SolidForm::Blend { bottom: ring(1.0), top: ring(0.8), height: 1.0 },
+                    frame: SolidFrame {
+                        o: ddc_geom::v3(x, 0.0, 0.0),
+                        ..SolidFrame::default()
+                    },
+                    form: SolidForm::Blend {
+                        bottom: ring(1.0),
+                        top: ring(0.8),
+                        height: 1.0,
+                    },
                     ifc: None,
                 })
                 .unwrap()
@@ -1157,10 +1199,16 @@ mod tests {
         let (sc, ts) = compose(&mut ed);
         let c = crate::scene_ids::EXT_SOLID;
         let el = |id: i64| {
-            EXT_BASE + ts.iter().position(|t| *t == Target::new(Cat::Ext(c), id)).unwrap() as u32
+            EXT_BASE
+                + ts.iter()
+                    .position(|t| *t == Target::new(Cat::Ext(c), id))
+                    .unwrap() as u32
         };
         let has = |f: &Scene, e: u32| {
-            f.meshes.iter().any(|m| m.element == e) || f.instanced.iter().any(|g| g.inst.iter().any(|i| i.element == e))
+            f.meshes.iter().any(|m| m.element == e)
+                || f.instanced
+                    .iter()
+                    .any(|g| g.inst.iter().any(|i| i.element == e))
         };
         let mut vis = crate::isolate::Vis::default();
         vis.hide(&[crate::editor::Sel::Ext(c, a)]);

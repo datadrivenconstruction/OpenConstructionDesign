@@ -15,7 +15,11 @@ pub struct Gray {
 impl Gray {
     /// A white image.
     pub fn new(w: usize, h: usize) -> Gray {
-        Gray { w, h, px: vec![255; w * h] }
+        Gray {
+            w,
+            h,
+            px: vec![255; w * h],
+        }
     }
 
     /// RGBA rows top to bottom, composited on white.
@@ -57,7 +61,11 @@ pub(crate) fn otsu(g: &Gray) -> u8 {
         hist[v as usize] += 1;
     }
     let total = g.px.len() as f64;
-    let sum_all: f64 = hist.iter().enumerate().map(|(i, &c)| i as f64 * c as f64).sum();
+    let sum_all: f64 = hist
+        .iter()
+        .enumerate()
+        .map(|(i, &c)| i as f64 * c as f64)
+        .sum();
     let (mut w0, mut sum0) = (0.0, 0.0);
     let (mut best, mut best_t) = (-1.0, 127u8);
     for t in 0..255usize {
@@ -150,7 +158,11 @@ pub(crate) fn masks(g: &Gray) -> Masks {
             }
             let bg = |dx: isize, dy: isize| {
                 let (nx, ny) = (x as isize + dx, y as isize + dy);
-                nx < 0 || ny < 0 || nx >= w as isize || ny >= h as isize || !ink[ny as usize * w + nx as usize]
+                nx < 0
+                    || ny < 0
+                    || nx >= w as isize
+                    || ny >= h as isize
+                    || !ink[ny as usize * w + nx as usize]
             };
             skel[i] = bg(-1, 0) || bg(1, 0) || bg(0, -1) || bg(0, 1);
         }

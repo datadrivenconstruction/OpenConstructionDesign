@@ -40,12 +40,16 @@ pub(crate) fn kind_name(k: RoomKind, lang: &str) -> &'static str {
 }
 
 pub(crate) fn level_name(storey: usize, lang: &str) -> String {
-    look(lang, "gen.name.level").unwrap_or("Level {n}").replace("{n}", &(storey + 1).to_string())
+    look(lang, "gen.name.level")
+        .unwrap_or("Level {n}")
+        .replace("{n}", &(storey + 1).to_string())
 }
 
 /// Basement `b`, 0 right below the ground floor.
 pub(crate) fn basement_name(b: usize, lang: &str) -> String {
-    look(lang, "gen.name.basement").unwrap_or("Basement {n}").replace("{n}", &(b + 1).to_string())
+    look(lang, "gen.name.basement")
+        .unwrap_or("Basement {n}")
+        .replace("{n}", &(b + 1).to_string())
 }
 
 pub(crate) fn roof_name(lang: &str) -> &'static str {
@@ -88,12 +92,23 @@ pub fn locales() -> &'static [&'static str] {
 /// The UI locale of a BCP-47 tag (`pt_BR`, `de-AT`, `iw`): the exact tag, then its language;
 /// anything else is `en`.
 pub fn locale(tag: &str) -> &'static str {
-    let norm = tag.trim().split(['.', '@']).next().unwrap_or("").replace('_', "-");
+    let norm = tag
+        .trim()
+        .split(['.', '@'])
+        .next()
+        .unwrap_or("")
+        .replace('_', "-");
     let hit = |c: &str| LOCALES.iter().copied().find(|l| l.eq_ignore_ascii_case(c));
     if let Some(l) = hit(&norm) {
         return l;
     }
-    match norm.split('-').next().unwrap_or("").to_ascii_lowercase().as_str() {
+    match norm
+        .split('-')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "nb" | "nn" => "no",
         "tl" => "fil",
         "iw" => "he",
@@ -101,9 +116,11 @@ pub fn locale(tag: &str) -> &'static str {
     }
 }
 
-fn tables() -> &'static std::collections::BTreeMap<&'static str, serde_json::Map<String, serde_json::Value>> {
-    static T: std::sync::OnceLock<std::collections::BTreeMap<&'static str, serde_json::Map<String, serde_json::Value>>> =
-        std::sync::OnceLock::new();
+fn tables(
+) -> &'static std::collections::BTreeMap<&'static str, serde_json::Map<String, serde_json::Value>> {
+    static T: std::sync::OnceLock<
+        std::collections::BTreeMap<&'static str, serde_json::Map<String, serde_json::Value>>,
+    > = std::sync::OnceLock::new();
     T.get_or_init(|| {
         NAME_FILES
             .iter()
@@ -132,13 +149,18 @@ pub(crate) fn look(lang: &str, key: &str) -> Option<&'static str> {
         return None;
     }
     let base = lang.split('-').next().unwrap_or(lang);
-    [lang, base].iter().find_map(|l| tables().get(*l)?.get(key)?.as_str())
+    [lang, base]
+        .iter()
+        .find_map(|l| tables().get(*l)?.get(key)?.as_str())
 }
 
 /// Lowercase ASCII words of an English text joined by `_`: the key part of a name.
 pub(crate) fn slug(en: &str) -> String {
     let mut out = String::new();
-    for w in en.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()) {
+    for w in en
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+    {
         if !out.is_empty() {
             out.push('_');
         }
@@ -153,8 +175,12 @@ pub fn tr(lang: &str, scope: &str, en: &str) -> String {
         return en.to_string();
     }
     let s = slug(en);
-    let own = (!scope.is_empty()).then(|| look(lang, &format!("gen.n.{scope}.{s}"))).flatten();
-    own.or_else(|| look(lang, &format!("gen.n.{s}"))).unwrap_or(en).to_string()
+    let own = (!scope.is_empty())
+        .then(|| look(lang, &format!("gen.n.{scope}.{s}")))
+        .flatten();
+    own.or_else(|| look(lang, &format!("gen.n.{s}")))
+        .unwrap_or(en)
+        .to_string()
 }
 
 /// A display name: English source the bundles translate, or the user's own words. A plain
@@ -172,12 +198,24 @@ pub struct Text {
 impl Text {
     /// A name of the generator's own data, translated under `scope`.
     pub fn src(en: &str, scope: &str) -> Text {
-        Text { en: en.to_string(), scope: scope.to_string(), own: vec![], fixed: false, kind: None }
+        Text {
+            en: en.to_string(),
+            scope: scope.to_string(),
+            own: vec![],
+            fixed: false,
+            kind: None,
+        }
     }
 
     /// Words that stay as written in every language.
     pub fn fixed(s: &str) -> Text {
-        Text { en: s.to_string(), scope: String::new(), own: vec![], fixed: true, kind: None }
+        Text {
+            en: s.to_string(),
+            scope: String::new(),
+            own: vec![],
+            fixed: true,
+            kind: None,
+        }
     }
 
     /// A string or `{en, <locale>..}`; `None` without English words.
@@ -186,8 +224,15 @@ impl Text {
             serde_json::Value::String(s) if !s.trim().is_empty() => Some(Text::fixed(s)),
             serde_json::Value::Object(o) => {
                 let en = o.get("en")?.as_str().filter(|s| !s.trim().is_empty())?;
-                let own = o.iter().filter(|(k, _)| *k != "en").filter_map(|(k, x)| Some((k.clone(), x.as_str()?.to_string()))).collect();
-                Some(Text { own, ..Text::src(en, scope) })
+                let own = o
+                    .iter()
+                    .filter(|(k, _)| *k != "en")
+                    .filter_map(|(k, x)| Some((k.clone(), x.as_str()?.to_string())))
+                    .collect();
+                Some(Text {
+                    own,
+                    ..Text::src(en, scope)
+                })
             }
             _ => None,
         }
@@ -210,7 +255,9 @@ impl Text {
 
     pub fn get(&self, lang: &str) -> String {
         let base = lang.split('-').next().unwrap_or(lang);
-        let own = [lang, base].iter().find_map(|l| self.own.iter().find(|(k, _)| k == l));
+        let own = [lang, base]
+            .iter()
+            .find_map(|l| self.own.iter().find(|(k, _)| k == l));
         match own {
             Some((_, v)) => v.clone(),
             None if self.fixed => self.en.clone(),
@@ -222,7 +269,8 @@ impl Text {
     }
 
     fn scoped(&self, lang: &str) -> bool {
-        !self.scope.is_empty() && look(lang, &format!("gen.n.{}.{}", self.scope, slug(&self.en))).is_some()
+        !self.scope.is_empty()
+            && look(lang, &format!("gen.n.{}.{}", self.scope, slug(&self.en))).is_some()
     }
 
     /// True when `name` is this name in some language.
@@ -234,9 +282,15 @@ impl Text {
             return false;
         }
         let s = slug(&self.en);
-        let last = self.kind.map_or_else(|| format!("gen.n.{s}"), |k| format!("gen.name.room.{}", k.key()));
+        let last = self.kind.map_or_else(
+            || format!("gen.n.{s}"),
+            |k| format!("gen.name.room.{}", k.key()),
+        );
         let keys = [format!("gen.n.{}.{s}", self.scope), last];
-        tables().values().any(|t| keys.iter().any(|k| t.get(k).and_then(|v| v.as_str()) == Some(name)))
+        tables().values().any(|t| {
+            keys.iter()
+                .any(|k| t.get(k).and_then(|v| v.as_str()) == Some(name))
+        })
     }
 
     pub fn to_json(&self) -> serde_json::Value {

@@ -61,27 +61,65 @@ pub fn show(ui: &mut egui::Ui, _t: &Tokens, ed: &mut Editor, buf: &mut Buf) -> b
             let mut commit = false;
             let len = c.length();
             ui_kit::props(ui, "sel", |ui| {
-                ui_kit::kv(ui, &crate::tr("curtain_edit.cw.title", &[]), format!("#{id}"));
-                ui_kit::kv_num(ui, &crate::tr("curtain_edit.cw.length", &[]), display_length(len, u));
+                ui_kit::kv(
+                    ui,
+                    &crate::tr("curtain_edit.cw.title", &[]),
+                    format!("#{id}"),
+                );
+                ui_kit::kv_num(
+                    ui,
+                    &crate::tr("curtain_edit.cw.length", &[]),
+                    display_length(len, u),
+                );
                 let un = unit_label(u);
                 let len = |ui: &mut egui::Ui, k: &str, v: &mut f64, lo: f64, hi: f64| {
                     let salt = egui::Id::new(("cw_len_field", id, k));
                     ui_kit::kv_field(ui, salt, k, v, ui_kit::NumKind::Len(u), lo, hi, un)
                 };
-                commit |= len(ui, &crate::tr("curtain_edit.cw.height", &[]), &mut cur[0], 0.1, 200.0);
+                commit |= len(
+                    ui,
+                    &crate::tr("curtain_edit.cw.height", &[]),
+                    &mut cur[0],
+                    0.1,
+                    200.0,
+                );
                 if gu.is_some() {
-                    commit |= len(ui, &crate::tr("curtain_edit.cw.grid_step_u", &[]), &mut cur[1], 0.1, 50.0);
+                    commit |= len(
+                        ui,
+                        &crate::tr("curtain_edit.cw.grid_step_u", &[]),
+                        &mut cur[1],
+                        0.1,
+                        50.0,
+                    );
                 } else {
                     ui_kit::kv(ui, &crate::tr("curtain_edit.cw.grid_u", &[]), sp.u.text());
                 }
                 if gv.is_some() {
-                    commit |= len(ui, &crate::tr("curtain_edit.cw.grid_step_v", &[]), &mut cur[2], 0.1, 50.0);
+                    commit |= len(
+                        ui,
+                        &crate::tr("curtain_edit.cw.grid_step_v", &[]),
+                        &mut cur[2],
+                        0.1,
+                        50.0,
+                    );
                 } else {
                     ui_kit::kv(ui, &crate::tr("curtain_edit.cw.grid_v", &[]), sp.v.text());
                 }
                 if matches!(sp.interior, MullionSection::Rect { .. }) {
-                    commit |= len(ui, &crate::tr("curtain_edit.cw.mullion_w", &[]), &mut cur[3], 0.01, 0.5);
-                    commit |= len(ui, &crate::tr("curtain_edit.cw.mullion_d", &[]), &mut cur[4], 0.01, 1.0);
+                    commit |= len(
+                        ui,
+                        &crate::tr("curtain_edit.cw.mullion_w", &[]),
+                        &mut cur[3],
+                        0.01,
+                        0.5,
+                    );
+                    commit |= len(
+                        ui,
+                        &crate::tr("curtain_edit.cw.mullion_d", &[]),
+                        &mut cur[4],
+                        0.01,
+                        1.0,
+                    );
                 }
                 ui_kit::kv_num(
                     ui,
@@ -95,9 +133,21 @@ pub fn show(ui: &mut egui::Ui, _t: &Tokens, ed: &mut Editor, buf: &mut Buf) -> b
                         ],
                     ),
                 );
-                ui_kit::kv_num(ui, &crate::tr("curtain_edit.cw.glass_area", &[]), crate::unit_text::area_ui(q.glass_area));
-                ui_kit::kv_num(ui, &crate::tr("curtain_edit.cw.gross_area", &[]), crate::unit_text::area_ui(q.gross_area));
-                ui_kit::kv_num(ui, &crate::tr("curtain_edit.cw.mullion_length", &[]), display_length(q.mullion_length, u));
+                ui_kit::kv_num(
+                    ui,
+                    &crate::tr("curtain_edit.cw.glass_area", &[]),
+                    crate::unit_text::area_ui(q.glass_area),
+                );
+                ui_kit::kv_num(
+                    ui,
+                    &crate::tr("curtain_edit.cw.gross_area", &[]),
+                    crate::unit_text::area_ui(q.gross_area),
+                );
+                ui_kit::kv_num(
+                    ui,
+                    &crate::tr("curtain_edit.cw.mullion_length", &[]),
+                    display_length(q.mullion_length, u),
+                );
             });
             crate::geom_props::show(ui, ed, "curtain_wall", id);
             *buf = Some((sel, cur));
@@ -135,13 +185,43 @@ pub fn show(ui: &mut egui::Ui, _t: &Tokens, ed: &mut Editor, buf: &mut Buf) -> b
                 (s.thickness, s.top, s.area, s.surface_area(), s.volume);
             let mut commit = false;
             ui_kit::props(ui, "sel", |ui| {
-                ui_kit::kv(ui, &crate::tr("curtain_edit.cw.slab", &[]), format!("#{id}"));
-                ui_kit::kv_num(ui, &crate::tr("curtain_edit.cw.slab.thickness", &[]), display_length(th, u));
-                ui_kit::kv_num(ui, &crate::tr("curtain_edit.cw.slab.top", &[]), display_length(top, u));
-                commit |= num(ui, &crate::tr("curtain_edit.cw.slab.slope", &[]), &mut cur[0], 0.1, -100.0..=100.0);
-                ui_kit::kv_num(ui, &crate::tr("curtain_edit.cw.slab.plan_area", &[]), crate::unit_text::area_ui(area));
-                ui_kit::kv_num(ui, &crate::tr("curtain_edit.cw.slab.surface_area", &[]), crate::unit_text::area_ui(surf));
-                ui_kit::kv_num(ui, &crate::tr("curtain_edit.cw.slab.volume", &[]), crate::unit_text::vol_ui(vol));
+                ui_kit::kv(
+                    ui,
+                    &crate::tr("curtain_edit.cw.slab", &[]),
+                    format!("#{id}"),
+                );
+                ui_kit::kv_num(
+                    ui,
+                    &crate::tr("curtain_edit.cw.slab.thickness", &[]),
+                    display_length(th, u),
+                );
+                ui_kit::kv_num(
+                    ui,
+                    &crate::tr("curtain_edit.cw.slab.top", &[]),
+                    display_length(top, u),
+                );
+                commit |= num(
+                    ui,
+                    &crate::tr("curtain_edit.cw.slab.slope", &[]),
+                    &mut cur[0],
+                    0.1,
+                    -100.0..=100.0,
+                );
+                ui_kit::kv_num(
+                    ui,
+                    &crate::tr("curtain_edit.cw.slab.plan_area", &[]),
+                    crate::unit_text::area_ui(area),
+                );
+                ui_kit::kv_num(
+                    ui,
+                    &crate::tr("curtain_edit.cw.slab.surface_area", &[]),
+                    crate::unit_text::area_ui(surf),
+                );
+                ui_kit::kv_num(
+                    ui,
+                    &crate::tr("curtain_edit.cw.slab.volume", &[]),
+                    crate::unit_text::vol_ui(vol),
+                );
             });
             crate::geom_props::show(ui, ed, "slab", id);
             *buf = Some((sel, cur));

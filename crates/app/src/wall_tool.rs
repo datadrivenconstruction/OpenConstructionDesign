@@ -99,7 +99,14 @@ impl Chain {
     /// A session's chain of points in the plan at `z`: the segment starts at the last one.
     pub fn of(pts: &[V2], z: f64, refine: bool) -> Chain {
         let from = pts.last().map(|p| v3(p.x, p.y, z));
-        Chain { pts: pts.to_vec(), from, refine, own: false, kind: Mode::Polyline, locked: false }
+        Chain {
+            pts: pts.to_vec(),
+            from,
+            refine,
+            own: false,
+            kind: Mode::Polyline,
+            locked: false,
+        }
     }
 
     pub fn from_xy(&self) -> Option<V2> {
@@ -235,9 +242,7 @@ impl WallTool {
 
     /// No chain, typed number or rectangle in progress: Esc has nothing left to cancel.
     pub fn is_idle_in(&self, dr: &WallDraft) -> bool {
-        dr.points.is_empty()
-            && dr.input.is_empty()
-            && dr.rect_start.is_none()
+        dr.points.is_empty() && dr.input.is_empty() && dr.rect_start.is_none()
     }
 
     /// The wall tool's own arm request (its mode); the wall session begins from it. Whether
@@ -316,7 +321,17 @@ impl WallTool {
         let from = self.from_in(dr).map(|f| v3(f.x, f.y, self.snap_state.z));
         let pts = dr.points.clone();
         let locked = dr.lock_angle.is_some();
-        self.track_chain(p, Chain { pts, from, refine: true, own: true, kind: self.mode, locked });
+        self.track_chain(
+            p,
+            Chain {
+                pts,
+                from,
+                refine: true,
+                own: true,
+                kind: self.mode,
+                locked,
+            },
+        );
     }
 
     /// Cursor and snap candidates for the chain of session `c`.
@@ -397,7 +412,12 @@ impl WallTool {
             .grids
             .iter()
             .map(|g| (g.1, g.2, crate::snap::SnapKind::GridAxis))
-            .chain(self.layer.refs.iter().map(|r| (r.0, r.1, crate::snap::SnapKind::RefPlane)))
+            .chain(
+                self.layer
+                    .refs
+                    .iter()
+                    .map(|r| (r.0, r.1, crate::snap::SnapKind::RefPlane)),
+            )
             .filter(|l| (crate::snap::closest_on_segment(p, l.0, l.1).0 - p).len() <= self.radius)
             .collect();
         if !datum.is_empty() {
@@ -407,7 +427,10 @@ impl WallTool {
         if self.guides {
             let near: Vec<(V2, V2)> = all
                 .iter()
-                .filter(|w| (crate::snap::closest_on_segment(p, w.a, w.b).0 - p).len() <= crate::snap::EXT_REACH)
+                .filter(|w| {
+                    (crate::snap::closest_on_segment(p, w.a, w.b).0 - p).len()
+                        <= crate::snap::EXT_REACH
+                })
                 .map(|w| (w.a, w.b))
                 .collect();
             let mut extra = crate::snap::extension_candidates(&near, p, self.radius);
@@ -419,7 +442,11 @@ impl WallTool {
             }
         }
         if !self.snap_state.acquired.is_empty() {
-            let extra = crate::snap::tracking_candidates(&self.snap_state.acquired_points(), p, self.radius);
+            let extra = crate::snap::tracking_candidates(
+                &self.snap_state.acquired_points(),
+                p,
+                self.radius,
+            );
             crate::snap::merge(&mut self.snaps, extra, p);
         }
         // the step lies on the cursor ray: under an angle lock it would move the point along the lock
@@ -436,14 +463,27 @@ impl WallTool {
     /// a held hit that left the radius but not 1.5 r is put back at the front of the list.
     fn hold_best(&mut self, p: V2) {
         use crate::snap_core::{Hold, SnapHit};
-        let hits: Vec<SnapHit> = self.snaps.iter().map(|s| SnapHit::at(*s, self.snap_state.z)).collect();
+        let hits: Vec<SnapHit> = self
+            .snaps
+            .iter()
+            .map(|s| SnapHit::at(*s, self.snap_state.z))
+            .collect();
         let hold = Hold { free: self.no_snap };
         let hit = self.snap_state.resolve(p, self.radius, &hits, hold);
-        let at = self.snaps.iter().position(|s| s.kind == hit.kind && s.p == hit.xy());
+        let at = self
+            .snaps
+            .iter()
+            .position(|s| s.kind == hit.kind && s.p == hit.xy());
         self.snap_idx = match at {
             Some(i) => i,
             None => {
-                self.snaps.insert(0, Snap { p: hit.xy(), kind: hit.kind });
+                self.snaps.insert(
+                    0,
+                    Snap {
+                        p: hit.xy(),
+                        kind: hit.kind,
+                    },
+                );
                 0
             }
         };
@@ -473,7 +513,9 @@ impl WallTool {
 
     /// Clock tick (ms): a rest of 300 ms on a point captures it for guides, or releases it.
     pub fn tick(&mut self, now_ms: u64) {
-        let hit = self.snap().map(|s| crate::snap_core::SnapHit::at(s, self.snap_state.z));
+        let hit = self
+            .snap()
+            .map(|s| crate::snap_core::SnapHit::at(s, self.snap_state.z));
         if self.snap_state.dwell(hit.as_ref(), now_ms) {
             self.update(self.cursor);
         }
@@ -561,7 +603,13 @@ impl WallTool {
         self.arc_of_in(dr, &dr.points, end, radius)
     }
 
-    fn arc_of_in(&self, dr: &WallDraft, pts: &[V2], end: V2, radius: Option<f64>) -> Result<ArcAxis, String> {
+    fn arc_of_in(
+        &self,
+        dr: &WallDraft,
+        pts: &[V2],
+        end: V2,
+        radius: Option<f64>,
+    ) -> Result<ArcAxis, String> {
         let tol = Tol::default();
         let a = pts[0];
         let r = match radius {
@@ -864,7 +912,8 @@ impl WallTool {
         let s = self.snapped_in(dr);
         let Some(l) = self.from_in(dr) else { return s };
         if self.mode == Mode::Polyline {
-            if let Ok(Typed::Polar(Some(len), ang)) = parse_typed(&dr.input, self.units, self.mark) {
+            if let Ok(Typed::Polar(Some(len), ang)) = parse_typed(&dr.input, self.units, self.mark)
+            {
                 let v = s - l;
                 let d = match ang.or(dr.lock_angle) {
                     Some(a) => dir_deg(a),
@@ -914,7 +963,10 @@ pub struct Rig {
 #[cfg(test)]
 impl Rig {
     pub fn new() -> Self {
-        Self { t: WallTool::new(), draft: WallDraft::default() }
+        Self {
+            t: WallTool::new(),
+            draft: WallDraft::default(),
+        }
     }
     pub fn handle(&mut self, e: Event) -> Outcome {
         self.t.handle_in(&mut self.draft, e)
@@ -1057,7 +1109,11 @@ mod tests {
     fn wall_draw_face_snap_is_offset_by_half_thickness() {
         use crate::snap::SnapKind as K;
         let mut t = Rig::new();
-        t.walls = vec![SnapWall { a: v2(0.0, 0.0), b: v2(10.0, 0.0), half: 0.1 }];
+        t.walls = vec![SnapWall {
+            a: v2(0.0, 0.0),
+            b: v2(10.0, 0.0),
+            half: 0.1,
+        }];
         t.track(v2(3.3, 0.11));
         let (k, p) = first_kind(&t);
         assert_eq!(k, K::WallFace);
@@ -1120,7 +1176,9 @@ mod tests {
         t.handle(Event::Click(v2(3.0, 2.0)));
         t.handle(Event::Key(Key::Backspace));
         assert_eq!(t.draft.points.len(), 2);
-        assert!(matches!(typed(&mut t, "abc"), Outcome::Error(m) if m.contains(&crate::app2_fx::fx("wall_position_1"))));
+        assert!(
+            matches!(typed(&mut t, "abc"), Outcome::Error(m) if m.contains(&crate::app2_fx::fx("wall_position_1")))
+        );
         assert_eq!(t.draft.points.len(), 2, "bad input keeps the draft");
         // a rejected entry clears itself; Esc clears an entry still being typed
         assert!(t.draft.input.is_empty());
@@ -1223,7 +1281,10 @@ mod tests {
         // a comma is a decimal or a group in either language, never the size pair
         for mark in [DecimalMark::Point, DecimalMark::Comma] {
             t.mark = mark;
-            assert!(matches!(typed(&mut t, "6000,4000"), Outcome::Error(_)), "{mark:?}");
+            assert!(
+                matches!(typed(&mut t, "6000,4000"), Outcome::Error(_)),
+                "{mark:?}"
+            );
             t.draft.input.clear();
         }
         let Outcome::Commit(s) = typed(&mut t, "6000;4000") else {

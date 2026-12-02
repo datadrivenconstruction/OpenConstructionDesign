@@ -134,13 +134,22 @@ fn axis(v: Option<&J>, path: &str, default: Option<Axis>) -> Result<Axis, Reject
 fn profile(v: &J, path: &str) -> Result<ProfileDef, Rejection> {
     let o = obj(v, path)?;
     if let Some(r) = o.get("rect") {
-        return Ok(ProfileDef::Rect(exprs::<4>(Some(r), &format!("{path}/rect"))?));
+        return Ok(ProfileDef::Rect(exprs::<4>(
+            Some(r),
+            &format!("{path}/rect"),
+        )?));
     }
     if let Some(c) = o.get("circle") {
-        return Ok(ProfileDef::Circle(exprs::<3>(Some(c), &format!("{path}/circle"))?));
+        return Ok(ProfileDef::Circle(exprs::<3>(
+            Some(c),
+            &format!("{path}/circle"),
+        )?));
     }
     if let Some(p) = o.get("poly") {
-        return Ok(ProfileDef::Poly(points::<2>(Some(p), &format!("{path}/poly"))?));
+        return Ok(ProfileDef::Poly(points::<2>(
+            Some(p),
+            &format!("{path}/poly"),
+        )?));
     }
     Err(rej(path, "profile must be rect, circle or poly"))
 }
@@ -148,11 +157,17 @@ fn profile(v: &J, path: &str) -> Result<ProfileDef, Rejection> {
 fn param(v: &J, path: &str) -> Result<ParamDef, Rejection> {
     let o = obj(v, path)?;
     let kind = text(o.get("type"), &format!("{path}/type"))?;
-    let kind = Kind::parse(&kind).ok_or_else(|| rej(&format!("{path}/type"), format!("unknown type {kind}")))?;
+    let kind = Kind::parse(&kind)
+        .ok_or_else(|| rej(&format!("{path}/type"), format!("unknown type {kind}")))?;
     let instance = match o.get("scope").and_then(|s| s.as_str()) {
         None | Some("type") => false,
         Some("instance") => true,
-        Some(_) => return Err(rej(&format!("{path}/scope"), "scope must be type or instance")),
+        Some(_) => {
+            return Err(rej(
+                &format!("{path}/scope"),
+                "scope must be type or instance",
+            ))
+        }
     };
     let default = match o.get("default") {
         None | Some(J::Null) => None,
@@ -187,7 +202,10 @@ fn reference(v: &J, path: &str) -> Result<RefDef, Rejection> {
 fn constraint(v: &J, path: &str) -> Result<ConsDef, Rejection> {
     let o = obj(v, path)?;
     let ab = || -> Result<(String, String), Rejection> {
-        Ok((text(o.get("a"), &format!("{path}/a"))?, text(o.get("b"), &format!("{path}/b"))?))
+        Ok((
+            text(o.get("a"), &format!("{path}/a"))?,
+            text(o.get("b"), &format!("{path}/b"))?,
+        ))
     };
     let names = |k: &str| -> Result<Vec<String>, Rejection> {
         arr(o.get(k), &format!("{path}/{k}"))?
@@ -198,11 +216,19 @@ fn constraint(v: &J, path: &str) -> Result<ConsDef, Rejection> {
     };
     if let Some(d) = o.get("dim") {
         let (a, b) = ab()?;
-        return Ok(ConsDef::Dim { value: expr(Some(d), &format!("{path}/dim"))?, a, b });
+        return Ok(ConsDef::Dim {
+            value: expr(Some(d), &format!("{path}/dim"))?,
+            a,
+            b,
+        });
     }
     if let Some(d) = o.get("angle") {
         let (a, b) = ab()?;
-        return Ok(ConsDef::Angle { value: expr(Some(d), &format!("{path}/angle"))?, a, b });
+        return Ok(ConsDef::Angle {
+            value: expr(Some(d), &format!("{path}/angle"))?,
+            a,
+            b,
+        });
     }
     if o.contains_key("eq") {
         return Ok(ConsDef::Eq(names("eq")?));
@@ -272,7 +298,11 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
     })
 }
 
-fn list<T>(o: &Map<String, J>, k: &str, f: fn(&J, &str) -> Result<T, Rejection>) -> Result<Vec<T>, Rejection> {
+fn list<T>(
+    o: &Map<String, J>,
+    k: &str,
+    f: fn(&J, &str) -> Result<T, Rejection>,
+) -> Result<Vec<T>, Rejection> {
     arr(o.get(k), &format!("/{k}"))?
         .iter()
         .enumerate()
@@ -356,7 +386,9 @@ impl Model {
     pub fn promote_family(&mut self, id: i64) -> Result<(), Error> {
         let def: String = self
             .db
-            .query_row("SELECT def FROM comp_family WHERE id=?1", [id], |r| r.get(0))
+            .query_row("SELECT def FROM comp_family WHERE id=?1", [id], |r| {
+                r.get(0)
+            })
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no component family {id}")))?;
         let f = Family::parse(&def).map_err(|e| Error::Invalid(format!("component: {e}")))?;
@@ -392,7 +424,9 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let (id, sweeps) = m.define_family_json(TABLE).unwrap().unwrap();
         assert!(m.family_is_draft(id).unwrap());
-        assert!(sweeps.iter().any(|s| s.param == "Legs" && s.breaks_at.is_some()));
+        assert!(sweeps
+            .iter()
+            .any(|s| s.param == "Legs" && s.breaks_at.is_some()));
         assert_eq!(m.comp_types(id).unwrap().len(), 1);
         m.promote_family(id).unwrap();
         assert!(!m.family_is_draft(id).unwrap());
@@ -409,9 +443,15 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let bad = TABLE.replace(r#"{"Legs": 6}"#, r#"{"Width": 5000}"#);
         let r = m.define_family_json(&bad).unwrap().unwrap_err();
-        assert_eq!((r.code, r.path.as_str(), r.test), ("out_of_range", "/params/0", Some(1)));
+        assert_eq!(
+            (r.code, r.path.as_str(), r.test),
+            ("out_of_range", "/params/0", Some(1))
+        );
         assert!(r.msg.contains("Width"), "{r}");
-        let r = m.define_family_json(r#"{"name": "X", "params": [{"name": "W"}]}"#).unwrap().unwrap_err();
+        let r = m
+            .define_family_json(r#"{"name": "X", "params": [{"name": "W"}]}"#)
+            .unwrap()
+            .unwrap_err();
         assert_eq!(r.path, "/params/0/type");
         assert!(m.families().unwrap().is_empty());
     }

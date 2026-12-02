@@ -12,7 +12,9 @@ pub(super) const PSET: &str = "DDC_ProjectInfo";
 pub(super) const DEFAULT_NAME: &str = "Project";
 
 fn text(v: &Value) -> Option<String> {
-    v.as_str().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    v.as_str()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
 }
 
 fn arg(f: &StepFile, id: u32, i: usize) -> Value {
@@ -72,15 +74,15 @@ pub(super) fn read(f: &StepFile) -> Option<ProjectInfo> {
                 continue;
             }
             for ps in refs(&arg(f, rid, 5)) {
-                if f.type_of(ps) != Some("IFCPROPERTYSET")
-                    || arg(f, ps, 2).as_str() != Some(PSET)
-                {
+                if f.type_of(ps) != Some("IFCPROPERTYSET") || arg(f, ps, 2).as_str() != Some(PSET) {
                     continue;
                 }
                 from_pset = true;
                 for pid in refs(&arg(f, ps, 4)) {
-                    let (Some(k), Some(v)) = (arg(f, pid, 0).as_str().map(str::to_string), text(&arg(f, pid, 2)))
-                    else {
+                    let (Some(k), Some(v)) = (
+                        arg(f, pid, 0).as_str().map(str::to_string),
+                        text(&arg(f, pid, 2)),
+                    ) else {
                         continue;
                     };
                     if let Some(slot) = p.slot(&k) {

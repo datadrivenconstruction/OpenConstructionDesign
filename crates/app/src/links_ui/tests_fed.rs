@@ -407,10 +407,14 @@ fn big_link_plan_is_cut_off_the_ui_thread() {
     let elems: Vec<load::Elem> = (0..n)
         .map(|i| cube([(i % 100) as f64 * 2.0, (i / 100) as f64 * 2.0, 0.5]))
         .collect();
-    st.loaded.insert(id, Loaded::new(load::finish(elems, vec![], 1)));
+    st.loaded
+        .insert(id, Loaded::new(load::finish(elems, vec![], 1)));
     sync(&mut st, &mut a, &ctx);
     let ld = &st.loaded[&id];
-    assert!(ld.plan_job.is_some(), "big link: cut runs in the background");
+    assert!(
+        ld.plan_job.is_some(),
+        "big link: cut runs in the background"
+    );
     let mut tries = 0;
     while st.loaded[&id].key.is_none() && tries < 500 {
         std::thread::sleep(Duration::from_millis(10));

@@ -51,7 +51,12 @@ pub struct Obstacle {
 impl Obstacle {
     pub fn aabb(lo: V3, hi: V3, pass: Pass, tag: i64) -> Self {
         Obstacle {
-            ring: vec![v2(lo.x, lo.y), v2(hi.x, lo.y), v2(hi.x, hi.y), v2(lo.x, hi.y)],
+            ring: vec![
+                v2(lo.x, lo.y),
+                v2(hi.x, lo.y),
+                v2(hi.x, hi.y),
+                v2(lo.x, hi.y),
+            ],
             z0: lo.z,
             z1: hi.z,
             pass,
@@ -144,7 +149,10 @@ pub fn seg_ring_dist(ring: &[V2], a: V2, b: V2) -> f64 {
         if segs_cross(a, b, p, q) {
             return 0.0;
         }
-        d = d.min(seg_point(a, b, p)).min(seg_point(p, q, a)).min(seg_point(p, q, b));
+        d = d
+            .min(seg_point(a, b, p))
+            .min(seg_point(p, q, a))
+            .min(seg_point(p, q, b));
     }
     d
 }
@@ -259,9 +267,11 @@ pub struct EndRun {
 
 impl Rules {
     pub fn new(clearance: f64, min_leg: f64, layers: Vec<f64>, bounds: (V2, V2)) -> Self {
-        let zone = layers.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, &z| {
-            (a.0.min(z), a.1.max(z))
-        });
+        let zone = layers
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |a, &z| {
+                (a.0.min(z), a.1.max(z))
+            });
         Rules {
             clearance,
             step: min_leg.max(0.4),
@@ -535,7 +545,12 @@ fn key(n: u32, d: u8, q: u8, first: bool) -> u64 {
     ((n as u64) << 16) | ((d as u64) << 8) | ((q as u64) << 1) | first as u64
 }
 fn unkey(k: u64) -> (u32, u8, u8, bool) {
-    ((k >> 16) as u32, (k >> 8) as u8, ((k >> 1) & 0x7f) as u8, k & 1 == 1)
+    (
+        (k >> 16) as u32,
+        (k >> 8) as u8,
+        ((k >> 1) & 0x7f) as u8,
+        k & 1 == 1,
+    )
 }
 
 /// Joinable lattice nodes of the tree: node -> axis of the straight part it lies on.
@@ -583,7 +598,11 @@ impl<'a> Search<'a> {
         };
         let kx: Vec<f64> = extra.iter().map(|p| p.x).collect();
         let ky: Vec<f64> = extra.iter().map(|p| p.y).collect();
-        let kz: Vec<f64> = extra.iter().map(|p| p.z).chain(rules.layers.clone()).collect();
+        let kz: Vec<f64> = extra
+            .iter()
+            .map(|p| p.z)
+            .chain(rules.layers.clone())
+            .collect();
         Search {
             ix,
             rules,
@@ -618,7 +637,10 @@ impl<'a> Search<'a> {
     }
 
     fn hits(&mut self, a: V3, b: V3, c: f64) -> Vec<(u32, f64)> {
-        let (lo, hi) = (v2(a.x.min(b.x), a.y.min(b.y)), v2(a.x.max(b.x), a.y.max(b.y)));
+        let (lo, hi) = (
+            v2(a.x.min(b.x), a.y.min(b.y)),
+            v2(a.x.max(b.x), a.y.max(b.y)),
+        );
         let mut near = std::mem::take(&mut self.near);
         self.ix.near(lo, hi, c, &mut near);
         let mut out = vec![];
@@ -705,7 +727,10 @@ impl<'a> Search<'a> {
     }
 
     fn cost(&mut self, n: u32, d: u8, info: &EdgeInfo) -> f64 {
-        let (a, b) = (self.lat.at(n), self.lat.at(self.lat.step(n, d).unwrap_or(n)));
+        let (a, b) = (
+            self.lat.at(n),
+            self.lat.at(self.lat.step(n, d).unwrap_or(n)),
+        );
         let r = self.rules;
         let l = (b - a).len();
         let mut f = 1.0;
@@ -812,7 +837,11 @@ impl<'a> Search<'a> {
                 let Some(m) = self.lat.step(n, nd) else {
                     continue;
                 };
-                let nfirst = if turn || d == NONE { first && d == NONE } else { first };
+                let nfirst = if turn || d == NONE {
+                    first && d == NONE
+                } else {
+                    first
+                };
                 let cl = match end {
                     Some(e) if nfirst => e.clearance,
                     _ => r.clearance,
@@ -1110,7 +1139,11 @@ pub fn route_tree(
             let (u0, u1) = (comp(a + dir * m0, k), comp(b - dir * m1, k));
             let (lo, hi) = (u0.min(u1), u0.max(u1));
             let open = |c: f64| !joined.any_within(with(a, k, c), gap - 1e-6);
-            let has = s.lat.line(k).iter().any(|&c| c >= lo - 1e-6 && c <= hi + 1e-6 && open(c));
+            let has = s
+                .lat
+                .line(k)
+                .iter()
+                .any(|&c| c >= lo - 1e-6 && c <= hi + 1e-6 && open(c));
             let c = comp(e, k).clamp(lo, hi);
             if !has && open(c) {
                 lines.push((k, c));

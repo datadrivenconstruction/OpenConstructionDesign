@@ -21,13 +21,13 @@ mod writer;
 mod tests;
 
 pub use crate::takeoff::{
-    collect_layers, layer_function, layers_json, quantity_for_unit, CostItem, CostMatch, CostSuggestion, CostTable, LayerRow, MatchBy,
-    LAYERS_FORMAT, LAYERS_PROP,
+    collect_layers, layer_function, layers_json, quantity_for_unit, CostItem, CostMatch,
+    CostSuggestion, CostTable, LayerRow, MatchBy, LAYERS_FORMAT, LAYERS_PROP,
 };
 pub use rows::{collect, glb_box, short_hash, slug, Collected, Geo, GeoMap, GEOMETRY_NONE};
-pub use writer::{read_parquet, write_parquet, COLUMNS, ROW_GROUP_MAX};
 #[cfg(test)]
 use writer::write_parquet_with;
+pub use writer::{read_parquet, write_parquet, COLUMNS, ROW_GROUP_MAX};
 
 /// One row of `elements.parquet`. `key` is written to `id`, `stable_id` and `element_key`.
 #[derive(Clone, Debug, PartialEq)]
@@ -69,7 +69,8 @@ pub struct Note {
 /// The key grammar of the contract (`^[A-Za-z0-9_$][A-Za-z0-9._#/:$-]*$`, at most 255 characters).
 pub fn key_ok(k: &str) -> bool {
     let mut c = k.chars();
-    c.next().is_some_and(|f| f.is_ascii_alphanumeric() || f == '_' || f == '$')
+    c.next()
+        .is_some_and(|f| f.is_ascii_alphanumeric() || f == '_' || f == '$')
         && c.all(|x| x.is_ascii_alphanumeric() || "._#/:-$".contains(x))
         && k.len() <= 255
 }

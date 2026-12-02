@@ -49,7 +49,9 @@ fn signed_area(r: &[V2]) -> f64 {
 }
 
 fn ring_len(r: &[V2]) -> f64 {
-    (0..r.len()).map(|i| (r[(i + 1) % r.len()] - r[i]).len()).sum()
+    (0..r.len())
+        .map(|i| (r[(i + 1) % r.len()] - r[i]).len())
+        .sum()
 }
 
 fn key(a: V2, b: V2) -> (i64, i64) {
@@ -256,7 +258,10 @@ mod tests {
         assert_eq!(r.holes.len(), 1);
         assert!(signed_area(&r.holes[0]) < 0.0, "holes run clockwise");
         assert!((r.area - 96.0).abs() < 1e-9);
-        assert!(region(&s, v2(3.0, 3.0)).is_ok(), "inside the hole is its own loop");
+        assert!(
+            region(&s, v2(3.0, 3.0)).is_ok(),
+            "inside the hole is its own loop"
+        );
     }
 
     #[test]

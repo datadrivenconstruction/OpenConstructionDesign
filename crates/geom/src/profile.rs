@@ -7,23 +7,51 @@ use crate::predicates::{coord_in_range, point_in_ring, segments_meet, shared_end
 
 impl std::fmt::Display for ProfileError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let ring = |r: &usize| if *r == 0 { "the outline".to_string() } else { format!("hole {r}") };
+        let ring = |r: &usize| {
+            if *r == 0 {
+                "the outline".to_string()
+            } else {
+                format!("hole {r}")
+            }
+        };
         match self {
             ProfileError::BadCoordinate { ring: r, vertex } => {
-                write!(f, "{}: point {} is not a finite number in range", ring(r), vertex + 1)
+                write!(
+                    f,
+                    "{}: point {} is not a finite number in range",
+                    ring(r),
+                    vertex + 1
+                )
             }
-            ProfileError::TooFewPoints { ring: r } => write!(f, "{} needs at least 3 points", ring(r)),
+            ProfileError::TooFewPoints { ring: r } => {
+                write!(f, "{} needs at least 3 points", ring(r))
+            }
             ProfileError::ZeroLengthEdge { ring: r, edge } => {
-                write!(f, "{}: edge {} has no length (two equal points in a row)", ring(r), edge + 1)
+                write!(
+                    f,
+                    "{}: edge {} has no length (two equal points in a row)",
+                    ring(r),
+                    edge + 1
+                )
             }
             ProfileError::ZeroArea { ring: r } => {
                 write!(f, "{} has no area (all points on one line)", ring(r))
             }
             ProfileError::SelfIntersection { ring: r, a, b } => {
-                write!(f, "{}: edges {} and {} cross or touch", ring(r), a + 1, b + 1)
+                write!(
+                    f,
+                    "{}: edges {} and {} cross or touch",
+                    ring(r),
+                    a + 1,
+                    b + 1
+                )
             }
-            ProfileError::HoleOutside { hole } => write!(f, "hole {} is not inside the outline", hole + 1),
-            ProfileError::HolesOverlap { a, b } => write!(f, "holes {} and {} cross or touch", a + 1, b + 1),
+            ProfileError::HoleOutside { hole } => {
+                write!(f, "hole {} is not inside the outline", hole + 1)
+            }
+            ProfileError::HolesOverlap { a, b } => {
+                write!(f, "holes {} and {} cross or touch", a + 1, b + 1)
+            }
         }
     }
 }
@@ -320,13 +348,27 @@ mod tests {
         assert!(!crate::predicates::shared_end_overlap(b, a, c));
         let r = Profile::new(vec![a, b, c, v2(0., 3.)], vec![], Tol::default());
         assert!(
-            matches!(r, Err(ProfileError::SelfIntersection { ring: 0, a: 0, b: 1 })),
+            matches!(
+                r,
+                Err(ProfileError::SelfIntersection {
+                    ring: 0,
+                    a: 0,
+                    b: 1
+                })
+            ),
             "{r:?}"
         );
         // the same spike across the ring's wrap is caught too
         let r = Profile::new(vec![b, c, v2(0., 3.), a], vec![], Tol::default());
         assert!(
-            matches!(r, Err(ProfileError::SelfIntersection { ring: 0, a: 0, b: 3 })),
+            matches!(
+                r,
+                Err(ProfileError::SelfIntersection {
+                    ring: 0,
+                    a: 0,
+                    b: 3
+                })
+            ),
             "{r:?}"
         );
         // a genuine shallow turn stays valid
@@ -441,9 +483,16 @@ mod display_tests {
 
     #[test]
     fn errors_read_as_words_not_as_debug() {
-        let e = Profile::new(vec![v2(0.0, 0.0), v2(1.0, 0.0), v2(2.0, 0.0)], vec![], Tol::default())
-            .unwrap_err();
+        let e = Profile::new(
+            vec![v2(0.0, 0.0), v2(1.0, 0.0), v2(2.0, 0.0)],
+            vec![],
+            Tol::default(),
+        )
+        .unwrap_err();
         let s = e.to_string();
-        assert!(s.contains("no area") && !s.contains("ZeroArea") && !s.contains('{'), "{s}");
+        assert!(
+            s.contains("no area") && !s.contains("ZeroArea") && !s.contains('{'),
+            "{s}"
+        );
     }
 }

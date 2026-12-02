@@ -184,7 +184,9 @@ fn resolve(n: &Node, env: &HashMap<String, Q>, reg: &Registry) -> Result<Vec<f64
         .iter()
         .map(|(k, text, d)| {
             let e = expr::parse(text.trim()).map_err(|e| format!("{k}: {e}"))?;
-            let q = e.eval(&|x| env.get(x).copied()).map_err(|m| format!("{k}: {m}"))?;
+            let q = e
+                .eval(&|x| env.get(x).copied())
+                .map_err(|m| format!("{k}: {m}"))?;
             let v = fit(q, *d).map_err(|m| format!("{k}: {m}"))?;
             if v.is_finite() {
                 Ok(v)
@@ -231,7 +233,9 @@ fn solved_ring(ps: &ProfileSketch, env: &HashMap<String, Q>) -> Result<Vec<V2>, 
     if s.analyze().verdict == Verdict::Conflict {
         return Err("sketch constraints conflict".into());
     }
-    let lp = s.profile().map_err(|e| format!("sketch outline: {}", e.key()))?;
+    let lp = s
+        .profile()
+        .map_err(|e| format!("sketch outline: {}", e.key()))?;
     Ok(lp.iter().map(|&p| v2(s.pts[p][0], s.pts[p][1])).collect())
 }
 
@@ -285,7 +289,9 @@ impl Shift {
         }
     }
     fn keys(self, k: &gm::FaceKeys, f: impl Fn(Self, u32) -> u32) -> gm::FaceKeys {
-        k.iter().map(|k| [f(self, k[0]), f(self, k[1]), k[2], k[3]]).collect()
+        k.iter()
+            .map(|k| [f(self, k[0]), f(self, k[1]), k[2], k[3]])
+            .collect()
     }
 }
 
@@ -396,11 +402,17 @@ fn eval(
         Kind::Move { .. } => {
             let (d, t) = (v3(v[0], v[1], v[2]), v[3]);
             let (s, c) = t.sin_cos();
-            let b = map_body(solid(ins[0])?, |q| v3(q.x * c - q.y * s, q.x * s + q.y * c, q.z) + d);
+            let b = map_body(solid(ins[0])?, |q| {
+                v3(q.x * c - q.y * s, q.x * s + q.y * c, q.z) + d
+            });
             return Ok(Out::Solid(b));
         }
-        Kind::Modify { op: kind, faces, .. } => {
-            let o = reg.get(kind).ok_or_else(|| format!("unknown operation '{kind}'"))?;
+        Kind::Modify {
+            op: kind, faces, ..
+        } => {
+            let o = reg
+                .get(kind)
+                .ok_or_else(|| format!("unknown operation '{kind}'"))?;
             let (lo, hi) = o.faces();
             if faces.len() < lo || faces.len() > hi {
                 return Err(format!("{kind} needs {lo}..{hi} faces"));

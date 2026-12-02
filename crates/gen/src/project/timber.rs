@@ -65,13 +65,20 @@ impl GTimber {
 
     /// Name of the beam type of a section, in mm.
     pub fn type_name(&self, section: (f64, f64)) -> String {
-        format!("{} {:.0}x{:.0}", self.prefix, section.0 * 1000.0, section.1 * 1000.0)
+        format!(
+            "{} {:.0}x{:.0}",
+            self.prefix,
+            section.0 * 1000.0,
+            section.1 * 1000.0
+        )
     }
 
     /// Index of the first panel of each storey: it takes the storey's slab slot.
     pub fn first_panels(&self) -> Vec<usize> {
         let mut seen = std::collections::BTreeSet::new();
-        (0..self.panels.len()).filter(|i| seen.insert(self.panels[*i].storey)).collect()
+        (0..self.panels.len())
+            .filter(|i| seen.insert(self.panels[*i].storey))
+            .collect()
     }
 
     pub fn longest_span(&self) -> f64 {
@@ -106,7 +113,10 @@ fn names() -> (String, String) {
     let j: J = serde_json::from_str(DATA).expect("timber.json");
     (
         j["beam"]["prefix"].as_str().unwrap_or_default().to_string(),
-        j["beam"]["material"].as_str().unwrap_or_default().to_string(),
+        j["beam"]["material"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string(),
     )
 }
 
@@ -114,27 +124,49 @@ fn names() -> (String, String) {
 pub fn section_for(span: f64) -> (f64, f64) {
     let need = span / rule("timber.span_depth");
     let all = sections();
-    all.iter().copied().find(|s| s.1 + EPS >= need).or_else(|| all.last().copied()).unwrap_or((0.0, 0.0))
+    all.iter()
+        .copied()
+        .find(|s| s.1 + EPS >= need)
+        .or_else(|| all.last().copied())
+        .unwrap_or((0.0, 0.0))
 }
 
 /// Area of a ring.
 pub fn area(ring: &[(f64, f64)]) -> f64 {
     let n = ring.len();
-    (0..n).map(|i| ring[i].0 * ring[(i + 1) % n].1 - ring[(i + 1) % n].0 * ring[i].1).sum::<f64>().abs() / 2.0
+    (0..n)
+        .map(|i| ring[i].0 * ring[(i + 1) % n].1 - ring[(i + 1) % n].0 * ring[i].1)
+        .sum::<f64>()
+        .abs()
+        / 2.0
 }
 
 /// The ring cut to the rectangle, one side at a time.
 fn clip(ring: &[(f64, f64)], r: [f64; 4]) -> Vec<(f64, f64)> {
     // (axis, bound, keep the side above it)
-    let sides = [(0, r[0], true), (0, r[2], false), (1, r[1], true), (1, r[3], false)];
+    let sides = [
+        (0, r[0], true),
+        (0, r[2], false),
+        (1, r[1], true),
+        (1, r[3], false),
+    ];
     let mut pts = ring.to_vec();
     for (axis, bound, above) in sides {
         let val = |q: &(f64, f64)| if axis == 0 { q.0 } else { q.1 };
-        let keep = |q: &(f64, f64)| if above { val(q) >= bound - EPS } else { val(q) <= bound + EPS };
+        let keep = |q: &(f64, f64)| {
+            if above {
+                val(q) >= bound - EPS
+            } else {
+                val(q) <= bound + EPS
+            }
+        };
         let mut next = vec![];
         for (i, a) in pts.iter().enumerate() {
             let b = pts[(i + 1) % pts.len()];
-            let cut = (a.0 + (b.0 - a.0) * (bound - val(a)) / (val(&b) - val(a)), a.1 + (b.1 - a.1) * (bound - val(a)) / (val(&b) - val(a)));
+            let cut = (
+                a.0 + (b.0 - a.0) * (bound - val(a)) / (val(&b) - val(a)),
+                a.1 + (b.1 - a.1) * (bound - val(a)) / (val(&b) - val(a)),
+            );
             match (keep(a), keep(&b)) {
                 (true, true) => next.push(b),
                 (true, false) => next.push(cut),
@@ -155,17 +187,28 @@ fn clip(ring: &[(f64, f64)], r: [f64; 4]) -> Vec<(f64, f64)> {
 
 /// Whether `q` lies on the edge of the panel rectangle `r`.
 fn on_edge(r: [f64; 4], q: &(f64, f64)) -> bool {
-    (q.0 - r[0]).abs() < EPS || (q.0 - r[2]).abs() < EPS || (q.1 - r[1]).abs() < EPS || (q.1 - r[3]).abs() < EPS
+    (q.0 - r[0]).abs() < EPS
+        || (q.0 - r[2]).abs() < EPS
+        || (q.1 - r[1]).abs() < EPS
+        || (q.1 - r[3]).abs() < EPS
 }
 
 /// A hole that reaches the panel's edge (it crossed a joint) is no hole but a notch in the
 /// outline: the outline minus such holes, in as many pieces as it falls into; the holes inside
 /// stay holes. Without such a hole, or when the cut cannot be made, the outline is kept.
-fn notched(outer: &[(f64, f64)], cuts: Vec<Vec<(f64, f64)>>, r: [f64; 4]) -> Vec<(Vec<(f64, f64)>, Vec<Vec<(f64, f64)>>)> {
+fn notched(
+    outer: &[(f64, f64)],
+    cuts: Vec<Vec<(f64, f64)>>,
+    r: [f64; 4],
+) -> Vec<(Vec<(f64, f64)>, Vec<Vec<(f64, f64)>>)> {
     if !cuts.iter().any(|h| h.iter().any(|q| on_edge(r, q))) {
         return vec![(outer.to_vec(), cuts)];
     }
-    let v = |ring: &[(f64, f64)]| ring.iter().map(|q| ddc_geom::v2(q.0, q.1)).collect::<Vec<_>>();
+    let v = |ring: &[(f64, f64)]| {
+        ring.iter()
+            .map(|q| ddc_geom::v2(q.0, q.1))
+            .collect::<Vec<_>>()
+    };
     let back = |ring: &[ddc_geom::V2]| ring.iter().map(|q| (q.x, q.y)).collect::<Vec<_>>();
     let cut_v: Vec<_> = cuts.iter().map(|h| v(h)).collect();
     match ddc_geom::poly::subtract(&[v(outer)], &cut_v) {
@@ -179,23 +222,43 @@ fn notched(outer: &[(f64, f64)], cuts: Vec<Vec<(f64, f64)>>, r: [f64; 4]) -> Vec
 
 /// `r` minus the box `b`: up to four rectangles around it.
 fn rect_minus(r: [f64; 4], b: [f64; 4]) -> Vec<[f64; 4]> {
-    let c = [b[0].max(r[0]), b[1].max(r[1]), b[2].min(r[2]), b[3].min(r[3])];
+    let c = [
+        b[0].max(r[0]),
+        b[1].max(r[1]),
+        b[2].min(r[2]),
+        b[3].min(r[3]),
+    ];
     if c[0] >= c[2] - EPS || c[1] >= c[3] - EPS {
         return vec![r];
     }
-    [[r[0], r[1], c[0], r[3]], [c[2], r[1], r[2], r[3]], [c[0], r[1], c[2], c[1]], [c[0], c[3], c[2], r[3]]]
-        .into_iter()
-        .filter(|p| p[2] - p[0] > EPS && p[3] - p[1] > EPS)
-        .collect()
+    [
+        [r[0], r[1], c[0], r[3]],
+        [c[2], r[1], r[2], r[3]],
+        [c[0], r[1], c[2], c[1]],
+        [c[0], c[3], c[2], r[3]],
+    ]
+    .into_iter()
+    .filter(|p| p[2] - p[0] > EPS && p[3] - p[1] > EPS)
+    .collect()
 }
 
 /// The axis-aligned fallback when the polygon difference fails: the panel rectangle minus
 /// the bounding boxes of the edge holes, the outline clipped to each piece.
-fn notched_rects(outer: &[(f64, f64)], cuts: Vec<Vec<(f64, f64)>>, r: [f64; 4]) -> Vec<(Vec<(f64, f64)>, Vec<Vec<(f64, f64)>>)> {
-    let (edge, inner): (Vec<_>, Vec<_>) = cuts.into_iter().partition(|h| h.iter().any(|q| on_edge(r, q)));
+fn notched_rects(
+    outer: &[(f64, f64)],
+    cuts: Vec<Vec<(f64, f64)>>,
+    r: [f64; 4],
+) -> Vec<(Vec<(f64, f64)>, Vec<Vec<(f64, f64)>>)> {
+    let (edge, inner): (Vec<_>, Vec<_>) = cuts
+        .into_iter()
+        .partition(|h| h.iter().any(|q| on_edge(r, q)));
     let mut rects = vec![r];
     for h in &edge {
-        let b = h.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |a, q| [a[0].min(q.0), a[1].min(q.1), a[2].max(q.0), a[3].max(q.1)]);
+        let b = h
+            .iter()
+            .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |a, q| {
+                [a[0].min(q.0), a[1].min(q.1), a[2].max(q.0), a[3].max(q.1)]
+            });
         rects = rects.into_iter().flat_map(|p| rect_minus(p, b)).collect();
     }
     rects
@@ -203,7 +266,11 @@ fn notched_rects(outer: &[(f64, f64)], cuts: Vec<Vec<(f64, f64)>>, r: [f64; 4]) 
         .filter_map(|p| {
             let o = clip(outer, p);
             (o.len() >= 3 && area(&o) > EPS).then(|| {
-                let hs = inner.iter().map(|h| clip(h, p)).filter(|h| h.len() >= 3 && area(h) > EPS).collect();
+                let hs = inner
+                    .iter()
+                    .map(|h| clip(h, p))
+                    .filter(|h| h.len() >= 3 && area(h) > EPS)
+                    .collect();
                 (o, hs)
             })
         })
@@ -216,27 +283,50 @@ fn panels(storey: usize, slab: &[(f64, f64)], holes: &[Vec<(f64, f64)>], out: &m
     if slab.len() < 3 {
         return;
     }
-    let (x0, x1) = slab.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.0), a.1.max(q.0)));
-    let (y0, y1) = slab.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.1), a.1.max(q.1)));
+    let (x0, x1) = slab
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.0), a.1.max(q.0)));
+    let (y0, y1) = slab
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.1), a.1.max(q.1)));
     let along_x = x1 - x0 >= y1 - y0;
     let (lo, hi) = if along_x { (x0, x1) } else { (y0, y1) };
     let n = (((hi - lo) / rule("timber.panel_w")).ceil() as usize).max(1);
     let step = (hi - lo) / n as f64;
     for i in 0..n {
         let (a, b) = (lo + step * i as f64, lo + step * (i + 1) as f64);
-        let rect = if along_x { [a, y0, b, y1] } else { [x0, a, x1, b] };
+        let rect = if along_x {
+            [a, y0, b, y1]
+        } else {
+            [x0, a, x1, b]
+        };
         let outer = clip(slab, rect);
         if outer.len() >= 3 && area(&outer) > EPS {
-            let cuts: Vec<Vec<(f64, f64)>> = holes.iter().map(|h| clip(h, rect)).filter(|h| h.len() >= 3 && area(h) > EPS).collect();
+            let cuts: Vec<Vec<(f64, f64)>> = holes
+                .iter()
+                .map(|h| clip(h, rect))
+                .filter(|h| h.len() >= 3 && area(h) > EPS)
+                .collect();
             for (outer, holes) in notched(&outer, cuts, rect) {
-                out.push(TPanel { storey, rect, outer, holes });
+                out.push(TPanel {
+                    storey,
+                    rect,
+                    outer,
+                    holes,
+                });
             }
         }
     }
 }
 
 /// Beams from each column to the next one along its row and along its line.
-fn beams(storey: usize, height: f64, cols: &[(f64, f64)], out: &mut Vec<TBeam>, too_long: &mut usize) {
+fn beams(
+    storey: usize,
+    height: f64,
+    cols: &[(f64, f64)],
+    out: &mut Vec<TBeam>,
+    too_long: &mut usize,
+) {
     let max = rule("timber.beam_span_max");
     for (i, c) in cols.iter().enumerate() {
         for primary in [true, false] {
@@ -259,7 +349,14 @@ fn beams(storey: usize, height: f64, cols: &[(f64, f64)], out: &mut Vec<TBeam>, 
                     continue;
                 }
                 let section = section_for(dist(q));
-                out.push(TBeam { storey, a: *c, b: *q, z: height - section.1 / 2.0, section, primary });
+                out.push(TBeam {
+                    storey,
+                    a: *c,
+                    b: *q,
+                    z: height - section.1 / 2.0,
+                    section,
+                    primary,
+                });
             }
         }
     }
@@ -272,7 +369,11 @@ pub fn design(spec: &ProjectSpec, p: &GProject) -> GTimber {
     }
     rules::scoped(&spec.rules, || {
         let (prefix, material) = names();
-        let mut t = GTimber { prefix, material, ..GTimber::default() };
+        let mut t = GTimber {
+            prefix,
+            material,
+            ..GTimber::default()
+        };
         for (k, st) in p.storeys.iter().enumerate() {
             if spec.design.structure.is_frame() {
                 let cols: Vec<(f64, f64)> = st.layout.columns.iter().map(|c| c.at).collect();
@@ -300,9 +401,18 @@ mod tests {
         panels(0, &slab, &[hole], &mut out);
         assert!(out.len() > 2);
         for p in &out {
-            assert!(p.holes.iter().all(|h| h.iter().all(|q| !on_edge(p.rect, q))), "a hole touches the edge of {:?}", p.rect);
+            assert!(
+                p.holes
+                    .iter()
+                    .all(|h| h.iter().all(|q| !on_edge(p.rect, q))),
+                "a hole touches the edge of {:?}",
+                p.rect
+            );
         }
-        let total: f64 = out.iter().map(|p| area(&p.outer) - p.holes.iter().map(|h| area(h)).sum::<f64>()).sum();
+        let total: f64 = out
+            .iter()
+            .map(|p| area(&p.outer) - p.holes.iter().map(|h| area(h)).sum::<f64>())
+            .sum();
         assert!((total - (72.0 - 10.0)).abs() < 1e-6, "{total}");
     }
 
@@ -319,14 +429,20 @@ mod tests {
     /// 100 columns on 40 storeys fit the TIMBER slot block with room to spare.
     #[test]
     fn a_40_storey_frame_of_100_columns_fits_the_slot_block() {
-        let cols: Vec<(f64, f64)> = (0..10).flat_map(|i| (0..10).map(move |j| (f64::from(i) * 6.0, f64::from(j) * 6.0))).collect();
+        let cols: Vec<(f64, f64)> = (0..10)
+            .flat_map(|i| (0..10).map(move |j| (f64::from(i) * 6.0, f64::from(j) * 6.0)))
+            .collect();
         let mut out = vec![];
         let mut over = 0;
         for k in 0..40 {
             beams(k, 3.5, &cols, &mut out, &mut over);
         }
         assert_eq!(over, 0);
-        assert!(out.len() == 40 * 180 && out.len() < super::super::slots::TIMBER_MAX as usize, "{} beams", out.len());
+        assert!(
+            out.len() == 40 * 180 && out.len() < super::super::slots::TIMBER_MAX as usize,
+            "{} beams",
+            out.len()
+        );
     }
 
     /// The rectangle fallback drops the edge hole's box and keeps the area exact.
@@ -338,7 +454,10 @@ mod tests {
         let inner = vec![(0.5, 4.0), (1.0, 4.0), (1.0, 5.0), (0.5, 5.0)];
         let out = notched_rects(&outer, vec![edge, inner], r);
         assert!(out.len() <= 4 && out.len() >= 3);
-        let total: f64 = out.iter().map(|(o, hs)| area(o) - hs.iter().map(|h| area(h)).sum::<f64>()).sum();
+        let total: f64 = out
+            .iter()
+            .map(|(o, hs)| area(o) - hs.iter().map(|h| area(h)).sum::<f64>())
+            .sum();
         assert!((total - (24.0 - 1.0 - 0.5)).abs() < 1e-9, "{total}");
         assert_eq!(out.iter().map(|(_, hs)| hs.len()).sum::<usize>(), 1);
     }

@@ -13,7 +13,9 @@ use ddc_geom::math::{v3, V3};
 
 use super::rules::rule;
 use super::svc::{self, Room};
-use super::{CircuitUse, GBoard, GCircuit, GProject, GRcd, GRun, GTrace, GWire, PRole, ProjectSpec, SvcSys};
+use super::{
+    CircuitUse, GBoard, GCircuit, GProject, GRcd, GRun, GTrace, GWire, PRole, ProjectSpec, SvcSys,
+};
 
 /// Percent in a ratio.
 const PCT: f64 = 100.0;
@@ -45,15 +47,29 @@ struct Table {
 fn table() -> &'static Table {
     static T: OnceLock<Table> = OnceLock::new();
     T.get_or_init(|| {
-        let v: serde_json::Value = serde_json::from_str(include_str!("../../data/cable_table.json")).expect("cable_table.json is valid");
-        let nums = |k: &str| -> Vec<f64> { v[k].as_array().expect("cable table list").iter().filter_map(|x| x.as_f64()).collect() };
+        let v: serde_json::Value =
+            serde_json::from_str(include_str!("../../data/cable_table.json"))
+                .expect("cable_table.json is valid");
+        let nums = |k: &str| -> Vec<f64> {
+            v[k].as_array()
+                .expect("cable table list")
+                .iter()
+                .filter_map(|x| x.as_f64())
+                .collect()
+        };
         let types = v["types"]
             .as_array()
             .expect("cable types")
             .iter()
             .filter_map(|t| Some((t[0].as_f64()?, t[1].as_str()?.to_string())))
             .collect();
-        Table { sections: nums("sections"), iz2: nums("iz2"), iz3: nums("iz3"), breakers: nums("breakers"), types }
+        Table {
+            sections: nums("sections"),
+            iz2: nums("iz2"),
+            iz3: nums("iz3"),
+            breakers: nums("breakers"),
+            types,
+        }
     })
 }
 
@@ -76,7 +92,12 @@ fn num(x: f64) -> String {
 /// Cable designation, as NYM-J 3x1.5.
 pub(crate) fn cable_name(cores: u32, section: f64) -> String {
     let t = table();
-    let ty = t.types.iter().find(|(max, _)| section <= *max).or(t.types.last()).map_or("", |x| x.1.as_str());
+    let ty = t
+        .types
+        .iter()
+        .find(|(max, _)| section <= *max)
+        .or(t.types.last())
+        .map_or("", |x| x.1.as_str());
     format!("{ty} {cores}x{}", num(section))
 }
 
@@ -90,7 +111,13 @@ pub(crate) fn breaker_name(poles: u32, breaker: f64) -> String {
 }
 
 pub(crate) fn rcd_name(r: &GRcd) -> String {
-    format!("RCD{} {}P {}A {}mA A", r.number, r.poles, num(r.rating), num(r.ma))
+    format!(
+        "RCD{} {}P {}A {}mA A",
+        r.number,
+        r.poles,
+        num(r.rating),
+        num(r.ma)
+    )
 }
 
 /// Current-carrying capacity of a section, A: two loaded conductors single phase, three in
@@ -123,13 +150,22 @@ pub fn design_current(poles: u32, load: f64) -> f64 {
 
 fn breaker_at_least(a: f64) -> f64 {
     let t = table();
-    t.breakers.iter().copied().find(|b| *b + 1e-9 >= a).unwrap_or(*t.breakers.last().unwrap_or(&a))
+    t.breakers
+        .iter()
+        .copied()
+        .find(|b| *b + 1e-9 >= a)
+        .unwrap_or(*t.breakers.last().unwrap_or(&a))
 }
 
 /// Least section from `min` whose capacity holds the breaker.
 fn section_holding(min: f64, breaker: f64, poles: u32) -> f64 {
     let t = table();
-    t.sections.iter().copied().filter(|s| *s + 1e-9 >= min).find(|s| iz(*s, poles).is_some_and(|i| i + 1e-9 >= breaker)).unwrap_or(*t.sections.last().unwrap_or(&min))
+    t.sections
+        .iter()
+        .copied()
+        .filter(|s| *s + 1e-9 >= min)
+        .find(|s| iz(*s, poles).is_some_and(|i| i + 1e-9 >= breaker))
+        .unwrap_or(*t.sections.last().unwrap_or(&min))
 }
 
 /// The next section up, if the table has one.
@@ -154,10 +190,17 @@ fn diversity(u: CircuitUse) -> f64 {
 fn limits(spec: &ProjectSpec, u: CircuitUse) -> (usize, f64) {
     let margin = rule("services.elec.load_margin") * volts();
     match u {
-        CircuitUse::Lighting | CircuitUse::Emergency => (rule("services.elec.points_light") as usize, rule("services.elec.light_circuit_w").min(margin * rule("services.elec.breaker_light"))),
+        CircuitUse::Lighting | CircuitUse::Emergency => (
+            rule("services.elec.points_light") as usize,
+            rule("services.elec.light_circuit_w").min(margin * rule("services.elec.breaker_light")),
+        ),
         CircuitUse::Appliance | CircuitUse::Feeder => (usize::MAX, f64::INFINITY),
         _ => {
-            let pts = if housing(spec) { rule("services.elec.points_sockets_home") } else { rule("services.elec.points_sockets_work") };
+            let pts = if housing(spec) {
+                rule("services.elec.points_sockets_home")
+            } else {
+                rule("services.elec.points_sockets_work")
+            };
             (pts as usize, margin * rule("services.elec.breaker_other"))
         }
     }
@@ -187,7 +230,12 @@ impl Routes {
     fn new(p: &GProject) -> Routes {
         let s = &p.services;
         let runs: Vec<&GRun> = s.elec.iter().collect();
-        let mut r = Routes { edges: vec![], ends: vec![], ports: HashMap::new(), trees: HashMap::new() };
+        let mut r = Routes {
+            edges: vec![],
+            ends: vec![],
+            ports: HashMap::new(),
+            trees: HashMap::new(),
+        };
         if runs.is_empty() {
             return r;
         }
@@ -200,13 +248,24 @@ impl Routes {
             r.edges.push(pts.clone());
             r.ends.push(*nd);
         }
-        let node_of = |q: (f64, f64, f64)| net.nodes.iter().position(|n| (*n - v3(q.0, q.1, q.2)).len() < 5e-3);
+        let node_of = |q: (f64, f64, f64)| {
+            net.nodes
+                .iter()
+                .position(|n| (*n - v3(q.0, q.1, q.2)).len() < 5e-3)
+        };
         for l in s.links.iter().filter(|l| l.sys == SvcSys::Power) {
-            if let Some(n) = svc::port_world(p, l.storey, l.fixture, l.connector).and_then(|c| node_of(c.at)) {
+            if let Some(n) =
+                svc::port_world(p, l.storey, l.fixture, l.connector).and_then(|c| node_of(c.at))
+            {
                 r.ports.insert((l.storey, l.fixture), n);
             }
         }
-        let boards: Vec<((usize, usize), usize)> = r.ports.iter().map(|(f, n)| (*f, *n)).filter(|(f, _)| p.storeys[f.0].layout.fixtures[f.1].family == "Distribution Board").collect();
+        let boards: Vec<((usize, usize), usize)> = r
+            .ports
+            .iter()
+            .map(|(f, n)| (*f, *n))
+            .filter(|(f, _)| p.storeys[f.0].layout.fixtures[f.1].family == "Distribution Board")
+            .collect();
         for (b, root) in boards {
             r.trees.insert(b, dijkstra(&adj, root));
         }
@@ -248,7 +307,10 @@ impl Routes {
 }
 
 /// Shortest-path tree from `root`: distance and (previous node, edge) per node.
-fn dijkstra(adj: &[Vec<(usize, f64, usize)>], root: usize) -> (Vec<f64>, Vec<Option<(usize, usize)>>) {
+fn dijkstra(
+    adj: &[Vec<(usize, f64, usize)>],
+    root: usize,
+) -> (Vec<f64>, Vec<Option<(usize, usize)>>) {
     let mut dist = vec![f64::INFINITY; adj.len()];
     let mut prev = vec![None; adj.len()];
     let mut heap = BinaryHeap::new();
@@ -279,16 +341,30 @@ struct Group {
 
 /// Packs the room groups of one board and use into circuits: a room whole while it fits,
 /// else device by device.
-fn pack(groups: &[Group], u: CircuitUse, max_pts: usize, max_w: f64) -> Vec<Vec<(usize, usize, f64, &'static str, (usize, usize))>> {
+fn pack(
+    groups: &[Group],
+    u: CircuitUse,
+    max_pts: usize,
+    max_w: f64,
+) -> Vec<Vec<(usize, usize, f64, &'static str, (usize, usize))>> {
     let g = diversity(u);
     let mut out: Vec<Vec<(usize, usize, f64, &'static str, (usize, usize))>> = vec![];
-    let measure = |d: &[(usize, usize, f64, &'static str, (usize, usize))]| -> (usize, f64) { (d.iter().map(|x| point(x.3)).sum(), d.iter().map(|x| x.2 * g).sum()) };
+    let measure = |d: &[(usize, usize, f64, &'static str, (usize, usize))]| -> (usize, f64) {
+        (
+            d.iter().map(|x| point(x.3)).sum(),
+            d.iter().map(|x| x.2 * g).sum(),
+        )
+    };
     let fits = |cur: &[(usize, usize, f64, &'static str, (usize, usize))], add: (usize, f64)| {
         let (p, w) = measure(cur);
         p + add.0 <= max_pts && w + add.1 <= max_w + 1e-9
     };
     for grp in groups {
-        let items: Vec<_> = grp.devs.iter().map(|d| (d.0, d.1, d.2, d.3, grp.room)).collect();
+        let items: Vec<_> = grp
+            .devs
+            .iter()
+            .map(|d| (d.0, d.1, d.2, d.3, grp.room))
+            .collect();
         let whole = measure(&items);
         match out.last_mut() {
             Some(cur) if fits(cur, whole) => cur.extend(items),
@@ -343,7 +419,14 @@ fn room_names(p: &GProject, rooms: &[(usize, usize)]) -> String {
 }
 
 /// Designs the circuits of the boards: floor boards per storey, unit boards per apartment.
-pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usize, usize)>], units: &HashMap<(usize, u32), (usize, usize)>, zones: &HashMap<(usize, usize), (usize, usize)>, served: &[Served]) {
+pub(crate) fn design(
+    spec: &ProjectSpec,
+    p: &mut GProject,
+    floor: &[Option<(usize, usize)>],
+    units: &HashMap<(usize, u32), (usize, usize)>,
+    zones: &HashMap<(usize, usize), (usize, usize)>,
+    served: &[Served],
+) {
     let lang = spec.lang;
     let routes = Routes::new(p);
     let rooms: Vec<Vec<Room>> = p.storeys.iter().map(svc::rooms).collect();
@@ -361,27 +444,52 @@ pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usiz
     let mut boards: Vec<GBoard> = vec![];
     for (k, f) in floor.iter().enumerate() {
         if let Some(b) = f {
-            let (label, parent) = if Some(*b) == main { (svc::text(&["boards", "main"], lang), None) } else { (format!("{}{k}", svc::text(&["boards", "floor"], lang)), main) };
-            boards.push(GBoard { at: *b, label, parent, rcds: vec![] });
+            let (label, parent) = if Some(*b) == main {
+                (svc::text(&["boards", "main"], lang), None)
+            } else {
+                (
+                    format!("{}{k}", svc::text(&["boards", "floor"], lang)),
+                    main,
+                )
+            };
+            boards.push(GBoard {
+                at: *b,
+                label,
+                parent,
+                rcds: vec![],
+            });
         }
     }
-    let mut unit_list: Vec<((usize, u32), (usize, usize))> = units.iter().map(|(a, b)| (*a, *b)).collect();
+    let mut unit_list: Vec<((usize, u32), (usize, usize))> =
+        units.iter().map(|(a, b)| (*a, *b)).collect();
     unit_list.sort();
     for ((k, a), b) in unit_list {
-        boards.push(GBoard { at: b, label: format!("{}{k}.{a}", svc::text(&["boards", "unit"], lang)), parent: floor[k], rcds: vec![] });
+        boards.push(GBoard {
+            at: b,
+            label: format!("{}{k}.{a}", svc::text(&["boards", "unit"], lang)),
+            parent: floor[k],
+            rcds: vec![],
+        });
     }
     let mut zone_list: Vec<(usize, usize)> = zones.values().copied().collect();
     zone_list.sort();
     zone_list.dedup();
     for (n, b) in zone_list.iter().enumerate() {
         let nth = zone_list[..n].iter().filter(|z| z.0 == b.0).count() + 1;
-        boards.push(GBoard { at: *b, label: format!("{}{}.{nth}", svc::text(&["boards", "zone"], lang), b.0), parent: floor[b.0], rcds: vec![] });
+        boards.push(GBoard {
+            at: *b,
+            label: format!("{}{}.{nth}", svc::text(&["boards", "zone"], lang), b.0),
+            parent: floor[b.0],
+            rcds: vec![],
+        });
     }
     // devices by board, use, and per room for a worktop, per fixture for an appliance
     let mut keys: Vec<((usize, usize), usize, (usize, usize))> = vec![];
     let mut groups: HashMap<((usize, usize), usize, (usize, usize)), Vec<Group>> = HashMap::new();
     for &(k, fx, use_, load, _, room_idx, fam) in served {
-        let Some(b) = board_of(k, room_idx) else { continue };
+        let Some(b) = board_of(k, room_idx) else {
+            continue;
+        };
         let c = code(use_);
         let split = match use_ {
             CircuitUse::Worktop => (k, room_idx),
@@ -395,7 +503,10 @@ pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usiz
         });
         match gs.last_mut() {
             Some(g) if g.room == (k, room_idx) => g.devs.push((k, fx, load, fam)),
-            _ => gs.push(Group { room: (k, room_idx), devs: vec![(k, fx, load, fam)] }),
+            _ => gs.push(Group {
+                room: (k, room_idx),
+                devs: vec![(k, fx, load, fam)],
+            }),
         }
     }
     let mut out: Vec<GCircuit> = vec![];
@@ -407,12 +518,24 @@ pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usiz
             let c = count.entry((key.0, key.1)).or_insert(0);
             *c += 1;
             let load: f64 = pk.iter().map(|x| x.2).sum();
-            let length = pk.iter().filter_map(|x| routes.dist(key.0, (x.0, x.1))).fold(0.0, f64::max);
-            let what = if u == CircuitUse::Appliance { pk[0].3.to_string() } else { word(u, lang) };
+            let length = pk
+                .iter()
+                .filter_map(|x| routes.dist(key.0, (x.0, x.1)))
+                .fold(0.0, f64::max);
+            let what = if u == CircuitUse::Appliance {
+                pk[0].3.to_string()
+            } else {
+                word(u, lang)
+            };
             let rooms_of: Vec<(usize, usize)> = pk.iter().map(|x| x.4).collect();
             let where_ = room_names(p, &rooms_of);
-            let name = if where_.is_empty() { format!("{}{c} {what}", CODES[key.1]) } else { format!("{}{c} {what} {where_}", CODES[key.1]) };
-            let three = u == CircuitUse::Appliance && (pk[0].3 == "Cooker" || load > rule("services.elec.three_phase_w"));
+            let name = if where_.is_empty() {
+                format!("{}{c} {what}", CODES[key.1])
+            } else {
+                format!("{}{c} {what} {where_}", CODES[key.1])
+            };
+            let three = u == CircuitUse::Appliance
+                && (pk[0].3 == "Cooker" || load > rule("services.elec.three_phase_w"));
             out.push(GCircuit {
                 board: key.0,
                 name,
@@ -434,7 +557,10 @@ pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usiz
         }
     }
     // feeders: the main board to each floor board, a floor board to each unit board
-    let mut feeders: Vec<((usize, usize), (usize, usize))> = boards.iter().filter_map(|b| Some((b.parent?, b.at))).collect();
+    let mut feeders: Vec<((usize, usize), (usize, usize))> = boards
+        .iter()
+        .filter_map(|b| Some((b.parent?, b.at)))
+        .collect();
     feeders.sort();
     let below = |b: (usize, usize)| -> Vec<(usize, usize)> {
         let mut all = vec![b];
@@ -449,15 +575,25 @@ pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usiz
     let g_feed = rule("services.elec.g_feeder");
     for (n, (from, to)) in feeders.iter().enumerate() {
         let behind = below(*to);
-        let load: f64 = out.iter().filter(|c| behind.contains(&c.board)).map(|c| c.load).sum();
-        let demand: f64 = out.iter().filter(|c| behind.contains(&c.board)).map(|c| c.demand).sum::<f64>() * g_feed;
+        let load: f64 = out
+            .iter()
+            .filter(|c| behind.contains(&c.board))
+            .map(|c| c.load)
+            .sum();
+        let demand: f64 = out
+            .iter()
+            .filter(|c| behind.contains(&c.board))
+            .map(|c| c.demand)
+            .sum::<f64>()
+            * g_feed;
         out.push(GCircuit {
             board: *from,
             name: format!("F{} {}", n + 1, word(CircuitUse::Feeder, lang)),
             use_: CircuitUse::Feeder,
             devices: vec![(to.0, to.1, "Main")],
             load,
-            length: routes.dist(*from, *to).unwrap_or(0.0) + 2.0 * rule("services.elec.cable_slack"),
+            length: routes.dist(*from, *to).unwrap_or(0.0)
+                + 2.0 * rule("services.elec.cable_slack"),
             number: 0,
             breaker: 0.0,
             poles: 3,
@@ -496,10 +632,16 @@ pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usiz
             let to = (c.devices[0].0, c.devices[0].1);
             up.insert(to, c.drop_total);
             if c.drop > drop_limit(home, true, 0.0) + 1e-9 {
-                issues.push(format!("feeder {} drops {:.2} % over {:.0} m", c.name, c.drop, c.length));
+                issues.push(format!(
+                    "feeder {} drops {:.2} % over {:.0} m",
+                    c.name, c.drop, c.length
+                ));
             }
         } else if c.drop > drop_limit(home, false, upstream) + 1e-9 {
-            issues.push(format!("circuit {} drops {:.2} % over {:.0} m", c.name, c.drop_total, c.length));
+            issues.push(format!(
+                "circuit {} drops {:.2} % over {:.0} m",
+                c.name, c.drop_total, c.length
+            ));
         }
     }
     // ways per board: final circuits in order, then the feeders
@@ -515,8 +657,16 @@ pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usiz
         b.rcds = rcd_groups(spec, p, &mut out, b.at);
     }
     p.services.issues.extend(issues);
-    p.services.wires = if spec.services.wires { wires(p, &out, &boards, &routes) } else { vec![] };
-    p.services.traces = if spec.services.traces { traces(&out, &routes) } else { vec![] };
+    p.services.wires = if spec.services.wires {
+        wires(p, &out, &boards, &routes)
+    } else {
+        vec![]
+    };
+    p.services.traces = if spec.services.traces {
+        traces(&out, &routes)
+    } else {
+        vec![]
+    };
     p.services.circuits = out;
     p.services.boards = boards;
 }
@@ -541,13 +691,27 @@ fn size(c: &mut GCircuit, home: bool, upstream: f64) {
     let ib = design_current(c.poles, c.demand);
     let feeder = c.use_ == CircuitUse::Feeder;
     let light = matches!(c.use_, CircuitUse::Lighting | CircuitUse::Emergency);
-    let base = if light { rule("services.elec.breaker_light") } else if feeder { rule("services.elec.feeder_min_a") } else { rule("services.elec.breaker_other") };
+    let base = if light {
+        rule("services.elec.breaker_light")
+    } else if feeder {
+        rule("services.elec.feeder_min_a")
+    } else {
+        rule("services.elec.breaker_other")
+    };
     c.breaker = breaker_at_least(base.max(ib / rule("services.elec.load_margin")));
-    let min = if light { rule("services.elec.section_light") } else { rule("services.elec.section_other") };
+    let min = if light {
+        rule("services.elec.section_light")
+    } else {
+        rule("services.elec.section_other")
+    };
     c.section = section_holding(min, c.breaker, c.poles);
     c.cores = c.poles + 2;
     let limit = drop_limit(home, feeder, upstream);
-    let cap = if feeder { f64::INFINITY } else { rule("services.elec.section_max") };
+    let cap = if feeder {
+        f64::INFINITY
+    } else {
+        rule("services.elec.section_max")
+    };
     c.drop = voltage_drop(c.poles, c.length, ib, c.section);
     while c.drop > limit + 1e-9 {
         match section_up(c.section).filter(|s| *s <= cap + 1e-9) {
@@ -561,13 +725,35 @@ fn size(c: &mut GCircuit, home: bool, upstream: f64) {
 
 /// Residual current devices of a board: the bathroom circuits on their own group, each
 /// refrigerator on its own, the rest in groups of the most a device takes.
-fn rcd_groups(spec: &ProjectSpec, p: &GProject, out: &mut [GCircuit], board: (usize, usize)) -> Vec<GRcd> {
+fn rcd_groups(
+    spec: &ProjectSpec,
+    p: &GProject,
+    out: &mut [GCircuit],
+    board: (usize, usize),
+) -> Vec<GRcd> {
     let fam = |c: &GCircuit| p.storeys[c.devices[0].0].layout.fixtures[c.devices[0].1].family;
-    let mine: Vec<usize> = (0..out.len()).filter(|&i| out[i].board == board && needs_rcd(spec, out[i].use_)).collect();
-    let wet: Vec<usize> = mine.iter().copied().filter(|&i| out[i].use_ == CircuitUse::Wet).collect();
-    let cold: Vec<usize> = mine.iter().copied().filter(|&i| out[i].use_ == CircuitUse::Appliance && fam(&out[i]) == "Refrigerator").collect();
-    let rest: Vec<usize> = mine.iter().copied().filter(|i| !wet.contains(i) && !cold.contains(i)).collect();
-    let (two, four) = (rule("services.elec.rcd_circuits_2p") as usize, rule("services.elec.rcd_circuits_4p") as usize);
+    let mine: Vec<usize> = (0..out.len())
+        .filter(|&i| out[i].board == board && needs_rcd(spec, out[i].use_))
+        .collect();
+    let wet: Vec<usize> = mine
+        .iter()
+        .copied()
+        .filter(|&i| out[i].use_ == CircuitUse::Wet)
+        .collect();
+    let cold: Vec<usize> = mine
+        .iter()
+        .copied()
+        .filter(|&i| out[i].use_ == CircuitUse::Appliance && fam(&out[i]) == "Refrigerator")
+        .collect();
+    let rest: Vec<usize> = mine
+        .iter()
+        .copied()
+        .filter(|i| !wet.contains(i) && !cold.contains(i))
+        .collect();
+    let (two, four) = (
+        rule("services.elec.rcd_circuits_2p") as usize,
+        rule("services.elec.rcd_circuits_4p") as usize,
+    );
     let mut sets: Vec<Vec<usize>> = vec![];
     for pool in [wet, rest] {
         sets.extend(pool.chunks(four.max(1)).map(<[usize]>::to_vec));
@@ -600,7 +786,10 @@ fn arc(a: (f64, f64), b: (f64, f64)) -> Vec<(f64, f64)> {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let bow = rule("services.elec.wire_bow");
     // a quadratic curve reaches half way to its control point
-    let ctl = ((a.0 + b.0) / 2.0 - dy * bow * 2.0, (a.1 + b.1) / 2.0 + dx * bow * 2.0);
+    let ctl = (
+        (a.0 + b.0) / 2.0 - dy * bow * 2.0,
+        (a.1 + b.1) / 2.0 + dx * bow * 2.0,
+    );
     let n = rule("services.elec.wire_steps").max(1.0) as usize;
     (0..=n)
         .map(|i| {
@@ -614,32 +803,67 @@ fn arc(a: (f64, f64), b: (f64, f64)) -> Vec<(f64, f64)> {
 /// Circuit lines per storey: the devices of a circuit chained nearest first from the one the
 /// cable reaches first, and a home run from it towards the board with the circuit label.
 fn wires(p: &GProject, out: &[GCircuit], boards: &[GBoard], routes: &Routes) -> Vec<GWire> {
-    let at = |k: usize, fx: usize, conn: &str| svc::port_world(p, k, fx, conn).map(|c| (c.at.0, c.at.1));
+    let at =
+        |k: usize, fx: usize, conn: &str| svc::port_world(p, k, fx, conn).map(|c| (c.at.0, c.at.1));
     let mut w = vec![];
     for (ci, c) in out.iter().enumerate() {
         if c.use_ == CircuitUse::Feeder {
             continue;
         }
-        let Some(board_xy) = at(c.board.0, c.board.1, "Main") else { continue };
-        let label = boards.iter().find(|b| b.at == c.board).map_or(String::new(), |b| format!("{} / {}", b.label, tag(c)));
+        let Some(board_xy) = at(c.board.0, c.board.1, "Main") else {
+            continue;
+        };
+        let label = boards
+            .iter()
+            .find(|b| b.at == c.board)
+            .map_or(String::new(), |b| format!("{} / {}", b.label, tag(c)));
         let mut storeys: Vec<usize> = c.devices.iter().map(|d| d.0).collect();
         storeys.dedup();
         for k in storeys {
-            let mut left: Vec<((f64, f64), f64)> = c.devices.iter().filter(|d| d.0 == k).filter_map(|d| Some((at(d.0, d.1, d.2)?, routes.dist(c.board, (d.0, d.1)).unwrap_or(f64::INFINITY)))).collect();
-            let Some(first) = (0..left.len()).min_by(|&i, &j| left[i].1.total_cmp(&left[j].1)) else { continue };
+            let mut left: Vec<((f64, f64), f64)> = c
+                .devices
+                .iter()
+                .filter(|d| d.0 == k)
+                .filter_map(|d| {
+                    Some((
+                        at(d.0, d.1, d.2)?,
+                        routes.dist(c.board, (d.0, d.1)).unwrap_or(f64::INFINITY),
+                    ))
+                })
+                .collect();
+            let Some(first) = (0..left.len()).min_by(|&i, &j| left[i].1.total_cmp(&left[j].1))
+            else {
+                continue;
+            };
             let mut cur = left.swap_remove(first).0;
             let (dx, dy) = (board_xy.0 - cur.0, board_xy.1 - cur.1);
             let d = (dx * dx + dy * dy).sqrt();
             if d > 1e-6 {
                 let l = rule("services.elec.home_run").min(d);
-                w.push(GWire { storey: k, circuit: ci, points: vec![cur, (cur.0 + dx / d * l, cur.1 + dy / d * l)], home: true, ticks: c.cores, label: label.clone() });
+                w.push(GWire {
+                    storey: k,
+                    circuit: ci,
+                    points: vec![cur, (cur.0 + dx / d * l, cur.1 + dy / d * l)],
+                    home: true,
+                    ticks: c.cores,
+                    label: label.clone(),
+                });
             }
             while !left.is_empty() {
                 let dist = |q: (f64, f64)| (q.0 - cur.0).hypot(q.1 - cur.1);
-                let next = (0..left.len()).min_by(|&i, &j| dist(left[i].0).total_cmp(&dist(left[j].0))).unwrap_or(0);
+                let next = (0..left.len())
+                    .min_by(|&i, &j| dist(left[i].0).total_cmp(&dist(left[j].0)))
+                    .unwrap_or(0);
                 let q = left.swap_remove(next).0;
                 if dist(q) > 1e-6 {
-                    w.push(GWire { storey: k, circuit: ci, points: arc(cur, q), home: false, ticks: 0, label: String::new() });
+                    w.push(GWire {
+                        storey: k,
+                        circuit: ci,
+                        points: arc(cur, q),
+                        home: false,
+                        ticks: 0,
+                        label: String::new(),
+                    });
                 }
                 cur = q;
             }
@@ -653,10 +877,18 @@ fn wires(p: &GProject, out: &[GCircuit], boards: &[GBoard], routes: &Routes) -> 
 fn traces(out: &[GCircuit], routes: &Routes) -> Vec<GTrace> {
     let mut t = vec![];
     for (ci, c) in out.iter().enumerate() {
-        let first = c.devices.iter().filter_map(|d| Some(((d.0, d.1), routes.dist(c.board, (d.0, d.1))?))).min_by(|a, b| a.1.total_cmp(&b.1));
+        let first = c
+            .devices
+            .iter()
+            .filter_map(|d| Some(((d.0, d.1), routes.dist(c.board, (d.0, d.1))?)))
+            .min_by(|a, b| a.1.total_cmp(&b.1));
         let Some((to, _)) = first else { continue };
         if let Some(pts) = routes.path(c.board, to).filter(|x| x.len() >= 2) {
-            t.push(GTrace { circuit: ci, storey: c.board.0, points: pts.iter().map(|q| (q.x, q.y, q.z)).collect() });
+            t.push(GTrace {
+                circuit: ci,
+                storey: c.board.0,
+                points: pts.iter().map(|q| (q.x, q.y, q.z)).collect(),
+            });
         }
     }
     t
@@ -670,7 +902,10 @@ pub fn schedule_csv(p: &GProject) -> String {
         let mut rows: Vec<&GCircuit> = sv.circuits.iter().filter(|c| c.board == b.at).collect();
         rows.sort_by_key(|c| c.number);
         for c in rows {
-            let rcd = c.rcd.and_then(|n| b.rcds.iter().find(|r| r.number == n)).map_or(String::new(), GRcd::label);
+            let rcd = c
+                .rcd
+                .and_then(|n| b.rcds.iter().find(|r| r.number == n))
+                .map_or(String::new(), GRcd::label);
             s += &format!(
                 "{};{};{};{:?};{};{};{};{};{:.0};{:.0};{:.1};{:.2};{:.2}\n",
                 b.label,

@@ -90,7 +90,10 @@ fn the_rows_come_back_exactly() {
         let (mut s, mut r) = (src.stair(*x).unwrap(), back.stair(*y).unwrap());
         (s.level, s.top_level, r.level, r.top_level) = (0, 0, 0, 0);
         assert_eq!(s, r);
-        let (lx, ly) = (src.stair_layout(*x).unwrap(), back.stair_layout(*y).unwrap());
+        let (lx, ly) = (
+            src.stair_layout(*x).unwrap(),
+            back.stair_layout(*y).unwrap(),
+        );
         assert_eq!(lx.risers, ly.risers);
         assert!(((lx.z.1 - lx.z.0) - (ly.z.1 - ly.z.0)).abs() < 1e-9);
     }

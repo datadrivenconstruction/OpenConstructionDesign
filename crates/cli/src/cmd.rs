@@ -54,11 +54,18 @@ pub fn run_job(job: &Job, inputs: &[&Path], quiet: bool) -> JobResult {
     };
     steps.insert(0, Step::pass("open", t, None, loaded.warnings.clone()));
     let want_sheets = export::AUTO_SHEETS.load(std::sync::atomic::Ordering::Relaxed)
-        || export::VIEW_LEVEL.lock().map(|v| v.is_some()).unwrap_or(false);
+        || export::VIEW_LEVEL
+            .lock()
+            .map(|v| v.is_some())
+            .unwrap_or(false);
     if want_sheets && allowed.iter().any(|(f, _)| export::is_sheet_format(*f)) {
         if let Err(e) = export::add_auto_sheets(&mut loaded.model) {
             for (f, _) in allowed.iter().filter(|(f, _)| export::is_sheet_format(*f)) {
-                steps.push(Step::fail(&format!("export:{}", f.name()), Instant::now(), e.clone()));
+                steps.push(Step::fail(
+                    &format!("export:{}", f.name()),
+                    Instant::now(),
+                    e.clone(),
+                ));
             }
             allowed.retain(|(f, _)| !export::is_sheet_format(*f));
         }
@@ -71,8 +78,9 @@ pub fn run_job(job: &Job, inputs: &[&Path], quiet: bool) -> JobResult {
         let t = Instant::now();
         progress(quiet, &format!("writing {}", out.display()));
         let name = format!("export:{}", fmt.name());
-        let r = guarded(|| export::write_from(&loaded.model, fmt, &out, Some(&job.file), job.force))
-            .map(|w| (Some(out.to_string_lossy().into_owned()), w));
+        let r =
+            guarded(|| export::write_from(&loaded.model, fmt, &out, Some(&job.file), job.force))
+                .map(|w| (Some(out.to_string_lossy().into_owned()), w));
         steps.push(Step::of(&name, t, r));
     }
     JobResult { steps, info: doc }
@@ -117,8 +125,10 @@ pub fn open(job: &Job, json_out: bool, quiet: bool) -> (String, i32) {
             json!({"schema": LOG_SCHEMA, "command": "open", "exit": EXIT_FAILED, "error": e})
                 .to_string()
         } else {
-            format!("error: {e}
-")
+            format!(
+                "error: {e}
+"
+            )
         };
         return (t, EXIT_FAILED);
     }
@@ -187,11 +197,17 @@ pub fn parse_jobs(text: &str, base: &Path) -> Result<Vec<Job>, String> {
         let n = i + 1;
         // a malformed job is reported as that job's failure; the others still run
         let one = || -> Result<(PathBuf, Vec<(Format, PathBuf)>), String> {
-            let file = j["file"].as_str().ok_or(format!("job {n}: missing \"file\""))?;
+            let file = j["file"]
+                .as_str()
+                .ok_or(format!("job {n}: missing \"file\""))?;
             let mut exports = vec![];
             for e in j["export"].as_array().into_iter().flatten() {
-                let f = e["format"].as_str().ok_or(format!("job {n}: export without format"))?;
-                let o = e["out"].as_str().ok_or(format!("job {n}: export without out"))?;
+                let f = e["format"]
+                    .as_str()
+                    .ok_or(format!("job {n}: export without format"))?;
+                let o = e["out"]
+                    .as_str()
+                    .ok_or(format!("job {n}: export without out"))?;
                 let fmt = Format::parse(f).map_err(|m| format!("job {n}: {m}"))?;
                 exports.push((fmt, path(o)));
             }
@@ -199,7 +215,11 @@ pub fn parse_jobs(text: &str, base: &Path) -> Result<Vec<Job>, String> {
         };
         let (file, exports, bad) = match one() {
             Ok((f, e)) => (f, e, None),
-            Err(m) => (j["file"].as_str().map(path).unwrap_or_default(), vec![], Some(m)),
+            Err(m) => (
+                j["file"].as_str().map(path).unwrap_or_default(),
+                vec![],
+                Some(m),
+            ),
         };
         out.push(Job {
             id: j["id"].as_str().map(String::from),
@@ -236,7 +256,10 @@ pub fn batch(jobs_file: &Path, force: bool, json_out: bool, quiet: bool) -> (Str
         .map_err(|e| format!("{}: {e}", jobs_file.display()))
         .and_then(|t| parse_jobs(&t, jobs_file.parent().unwrap_or(Path::new(""))));
     let jobs = match parsed {
-        Ok(j) => j.into_iter().map(|j| Job { force, ..j }).collect::<Vec<_>>(),
+        Ok(j) => j
+            .into_iter()
+            .map(|j| Job { force, ..j })
+            .collect::<Vec<_>>(),
         Err(e) => {
             let t = if json_out {
                 json!({"schema": LOG_SCHEMA, "command": "batch", "exit": EXIT_FAILED, "error": e})
@@ -252,8 +275,10 @@ pub fn batch(jobs_file: &Path, force: bool, json_out: bool, quiet: bool) -> (Str
             json!({"schema": LOG_SCHEMA, "command": "batch", "exit": EXIT_FAILED, "error": e})
                 .to_string()
         } else {
-            format!("error: {e}
-")
+            format!(
+                "error: {e}
+"
+            )
         };
         return (t, EXIT_FAILED);
     }

@@ -16,7 +16,10 @@ fn class_follows_purpose_then_kind_then_name_words() {
     assert_eq!(class_of(&p, None, "Kitchen 2"), "service");
     assert_eq!(class_of(&p, None, "Corridor"), "circulation");
     assert_eq!(class_of(&p, None, "Stair hall"), "circulation");
-    assert_eq!(class_of(&p, None, "\u{41b}\u{43e}\u{434}\u{436}\u{438}\u{44f}"), "loggia");
+    assert_eq!(
+        class_of(&p, None, "\u{41b}\u{43e}\u{434}\u{436}\u{438}\u{44f}"),
+        "loggia"
+    );
     assert_eq!(class_of(&p, None, "Living room balcony"), "balcony");
     assert_eq!(class_of(&p, Some("kitchen"), "Room 7"), "service");
     assert_eq!(class_of(&p, None, "Zzz"), "other");
@@ -50,9 +53,20 @@ fn one_box_measures_gross_gross_internal_net_and_usable() {
         assert!((r.total - want).abs() < 1e-6, "{id}: {} vs {want}", r.total);
         assert!(!r.fallback, "{id}");
         let s = &r.storeys[0];
-        assert!((s.net - net).abs() < 1e-6 && (s.usable - net).abs() < 1e-6, "{id}");
-        assert!((s.gross.unwrap() - gross).abs() < 1e-6, "{id}: gross {:?}", s.gross);
-        assert!((s.gross_internal.unwrap() - gia).abs() < 1e-6, "{id}: gia {:?}", s.gross_internal);
+        assert!(
+            (s.net - net).abs() < 1e-6 && (s.usable - net).abs() < 1e-6,
+            "{id}"
+        );
+        assert!(
+            (s.gross.unwrap() - gross).abs() < 1e-6,
+            "{id}: gross {:?}",
+            s.gross
+        );
+        assert!(
+            (s.gross_internal.unwrap() - gia).abs() < 1e-6,
+            "{id}: gia {:?}",
+            s.gross_internal
+        );
         assert_eq!(s.uses.len(), 1);
         assert_eq!(s.uses[0].class, "work");
     }
@@ -65,16 +79,26 @@ fn finishes_follow_parameters_then_pack_then_room_rules() {
     let f = m.room_finishes(&p).unwrap();
     assert_eq!(f.len(), 1);
     assert_eq!(
-        (f[0].floor.as_str(), f[0].walls.as_str(), f[0].ceiling.as_str()),
+        (
+            f[0].floor.as_str(),
+            f[0].walls.as_str(),
+            f[0].ceiling.as_str()
+        ),
         ("carpet_tile", "paint", "suspended_tile")
     );
     assert_eq!(f[0].source, FinishSource::Rule);
     assert!((f[0].floor_area - 5.6 * 3.6).abs() < 1e-6);
-    assert!((f[0].wall_area - 2.0 * (5.6 + 3.6) * 3.0).abs() < 1e-6, "{}", f[0].wall_area);
+    assert!(
+        (f[0].wall_area - 2.0 * (5.6 + 3.6) * 3.0).abs() < 1e-6,
+        "{}",
+        f[0].wall_area
+    );
     // a floor parameter on the room wins for the floor only
     assert_eq!(m.ensure_finish_params().unwrap(), 3);
     let id = m.param_by_name("FinishFloor").unwrap().unwrap().id;
-    let room: i64 = m.db.query_row("SELECT id FROM room", [], |r| r.get(0)).unwrap();
+    let room: i64 =
+        m.db.query_row("SELECT id FROM room", [], |r| r.get(0))
+            .unwrap();
     m.set_param_values(&[crate::ParamSet {
         param: id,
         kind: "room".into(),
@@ -92,7 +116,11 @@ fn finishes_follow_parameters_then_pack_then_room_rules() {
 fn plan_room_tags_carry_the_floor_finish() {
     let (m, lv) = room_6x4(&[("Brick", 0.2)]);
     let v = m
-        .plan_view(&crate::PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] })
+        .plan_view(&crate::PlanViewSpec {
+            level: lv,
+            cut_height: 1.2,
+            grids: vec![],
+        })
         .unwrap();
     let f: Vec<_> = v
         .prims

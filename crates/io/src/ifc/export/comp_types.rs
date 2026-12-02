@@ -71,8 +71,15 @@ fn predefined_and_tail(type_class: &str, pre: &str) -> (String, Vec<String>) {
     let e = |v: &str| format!(".{v}.");
     match type_class {
         "IFCDOORTYPE" => {
-            let own = matches!(pre, "DOOR" | "GATE" | "TRAPDOOR" | "USERDEFINED" | "NOTDEFINED");
-            let (ty, op) = if own { (pre, "NOTDEFINED") } else { ("DOOR", pre) };
+            let own = matches!(
+                pre,
+                "DOOR" | "GATE" | "TRAPDOOR" | "USERDEFINED" | "NOTDEFINED"
+            );
+            let (ty, op) = if own {
+                (pre, "NOTDEFINED")
+            } else {
+                ("DOOR", pre)
+            };
             (e(ty), vec![e(op), s(NONE), s(NONE)])
         }
         // PartitioningType, ParameterTakesPrecedence, UserDefinedPartitioningType
@@ -175,7 +182,15 @@ pub(super) fn write(
                     // Source is required in IFC2X3; the system name is all we know of its publisher
                     let x = c.s.add(
                         "IFCCLASSIFICATION",
-                        &[text(&sys), text(""), s(NONE), text(&sys), s(NONE), s(NONE), s(NONE)],
+                        &[
+                            text(&sys),
+                            text(""),
+                            s(NONE),
+                            text(&sys),
+                            s(NONE),
+                            s(NONE),
+                            s(NONE),
+                        ],
                     );
                     systems.insert(sys.clone(), x);
                     x
@@ -211,7 +226,10 @@ mod tests {
             assert!(type_class(&f.ifc.0).is_some(), "{}: {}", f.name, f.ifc.0);
         }
         assert_eq!(type_class("IfcFurniture"), Some(("IFCFURNITURETYPE", true)));
-        assert_eq!(type_class("IfcTransportElement"), Some(("IFCTRANSPORTELEMENTTYPE", false)));
+        assert_eq!(
+            type_class("IfcTransportElement"),
+            Some(("IFCTRANSPORTELEMENTTYPE", false))
+        );
         assert_eq!(type_class("IfcUnknownThing"), None);
     }
 
@@ -219,8 +237,17 @@ mod tests {
     fn door_operation_goes_to_operation_type() {
         let t = |c, p| predefined_and_tail(c, p);
         assert_eq!(t("IFCDOORTYPE", "SLIDING_TO_LEFT").0, ".DOOR.");
-        assert_eq!(t("IFCDOORTYPE", "SLIDING_TO_LEFT").1[0], ".SLIDING_TO_LEFT.");
-        assert_eq!(t("IFCDOORTYPE", "GATE"), (".GATE.".into(), vec![".NOTDEFINED.".into(), "$".into(), "$".into()]));
+        assert_eq!(
+            t("IFCDOORTYPE", "SLIDING_TO_LEFT").1[0],
+            ".SLIDING_TO_LEFT."
+        );
+        assert_eq!(
+            t("IFCDOORTYPE", "GATE"),
+            (
+                ".GATE.".into(),
+                vec![".NOTDEFINED.".into(), "$".into(), "$".into()]
+            )
+        );
         assert_eq!(t("IFCWINDOWTYPE", "WINDOW").1.len(), 3);
         assert_eq!(t("IFCMEMBERTYPE", "MULLION"), (".MULLION.".into(), vec![]));
     }

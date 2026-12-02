@@ -99,8 +99,13 @@ pub enum Structure {
 
 impl Structure {
     pub const NAMES: [&'static str; 5] = ["concrete", "timber", "masonry", "frame", "timber_frame"];
-    pub const ALL: [Structure; 5] =
-        [Structure::Concrete, Structure::Timber, Structure::Masonry, Structure::Frame, Structure::TimberFrame];
+    pub const ALL: [Structure; 5] = [
+        Structure::Concrete,
+        Structure::Timber,
+        Structure::Masonry,
+        Structure::Frame,
+        Structure::TimberFrame,
+    ];
 
     /// Columns on every axis crossing carry the floors; the walls only enclose.
     pub fn is_frame(self) -> bool {
@@ -177,9 +182,8 @@ impl Design {
 
     /// The storey the upper part starts on, if the floors step at all.
     pub fn step_at(&self, floors: u32) -> Option<u32> {
-        let stepped = self.massing == Massing::TowerPodium
-            || self.setback > 0.0
-            || self.cantilever > 0.0;
+        let stepped =
+            self.massing == Massing::TowerPodium || self.setback > 0.0 || self.cantilever > 0.0;
         if !stepped || floors < 2 {
             return None;
         }

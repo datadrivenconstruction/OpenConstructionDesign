@@ -12,70 +12,70 @@ pub mod block;
 pub mod brief;
 mod build;
 pub mod care;
+mod circuits;
 pub mod conflict;
 mod coord;
 pub mod critique;
 mod curve;
 pub mod dc;
 mod elec;
-mod circuits;
 pub use circuits::{design_current, schedule_csv, voltage_drop};
-pub mod lift;
-mod sprinkler;
-#[cfg(test)]
-mod sprinkler_tests;
-mod standpipe;
+pub mod design;
+mod facade;
+pub mod feature_words;
+pub mod fire;
 mod fire_check;
 #[cfg(test)]
 mod fire_tests;
-mod fitout;
-pub mod design;
-mod facade;
 #[cfg(test)]
 mod fit_audit;
-pub mod fire;
 mod fit_rules;
+mod fitout;
 pub mod footprint;
 mod foundation;
 mod furnish;
 #[cfg(test)]
 mod furnish_tests;
 mod gates;
-pub mod feature_words;
-pub mod kinds;
-pub mod landscape;
 mod hvac;
 mod keys;
-pub mod locks;
+pub mod kinds;
+pub mod landscape;
+pub mod lift;
 pub mod limits;
+pub mod locks;
 mod massing;
-mod typo_program;
 pub mod mech;
 pub mod names;
 pub mod nav;
 mod offset;
+mod sprinkler;
+#[cfg(test)]
+mod sprinkler_tests;
+mod standpipe;
+mod typo_program;
 pub use offset::outset_ring;
 pub mod openings;
 mod place;
-pub mod railings;
 mod plate;
-mod shell;
 pub mod presets;
 pub mod program;
 pub mod programme;
+pub mod railings;
 pub mod rules;
 pub mod score;
+mod shell;
 pub mod site;
-pub mod variants;
-mod void;
 mod spec;
 pub mod stack;
-pub mod structure;
-pub mod timber;
 pub mod steer;
+pub mod structure;
 mod svc;
 mod tile;
+pub mod timber;
 mod trees;
+pub mod variants;
+mod void;
 pub use trees::dims as tree_dims;
 pub use trees::species_of;
 pub mod typology;
@@ -85,19 +85,19 @@ pub mod why_text;
 
 pub use anygeo::{curve_walls, usable_rect, GCurve, Usable};
 pub use build::build_project;
-pub use design::{Balconies, Design, FacadeSystem, Massing, Structure};
+pub use coord::route_metrics;
 pub use ddc_geom::axes::axis_letter;
+pub use design::{Balconies, Design, FacadeSystem, Massing, Structure};
+pub use fire_check::{fire_check, hazard_of, Hazard};
 pub use foundation::{plan_foundation, FoundationPlan, StripPlan};
 pub use gates::{check_project, Gates};
 pub use hvac::air_ports;
 pub use keys::{project_keys, ProjectKeys, StoreyKeys, KEY_SCHEME};
-pub use shell::{envelope as shell_envelope, GShell, ShellPatch, ShellReport, ROOF_LAYER_NAMES};
 pub use programme::{default_programme, Programme};
-pub use coord::route_metrics;
+pub use shell::{envelope as shell_envelope, GShell, ShellPatch, ShellReport, ROOF_LAYER_NAMES};
+pub use spec::{merge_patch, parse_spec, parse_spec_with, typology_names, SpecError, SpecIssue};
 pub use svc::{duct_faults, is_info, services_check, services_errors, svc_ports, SvcPort};
 pub use void::void_check;
-pub use fire_check::{fire_check, hazard_of, Hazard};
-pub use spec::{merge_patch, parse_spec, parse_spec_with, typology_names, SpecError, SpecIssue};
 
 use crate::GLayout;
 
@@ -149,7 +149,12 @@ impl Traits {
                 "residential" => self.residential = b,
                 "one_household" => self.one_household = b,
                 "flats" => self.flats = b,
-                _ => return Err(format!("unknown trait '{k}', one of {}", Self::KEYS.join(", "))),
+                _ => {
+                    return Err(format!(
+                        "unknown trait '{k}', one of {}",
+                        Self::KEYS.join(", ")
+                    ))
+                }
             }
         }
         Ok(self)
@@ -333,7 +338,10 @@ impl RoomTags {
     ];
 
     pub fn parse(id: &str) -> Option<RoomTags> {
-        Self::IDS.iter().position(|x| *x == id).map(|i| RoomTags(1 << i))
+        Self::IDS
+            .iter()
+            .position(|x| *x == id)
+            .map(|i| RoomTags(1 << i))
     }
 
     pub fn with(self, o: RoomTags) -> RoomTags {
@@ -357,7 +365,10 @@ pub struct RoomTagTable(pub Vec<(RoomKind, String, RoomTags)>);
 
 impl RoomTagTable {
     pub fn of(&self, kind: RoomKind, name: &str) -> RoomTags {
-        self.0.iter().filter(|x| x.0 == kind && x.1 == name).fold(RoomTags::default(), |a, x| a.with(x.2))
+        self.0
+            .iter()
+            .filter(|x| x.0 == kind && x.1 == name)
+            .fold(RoomTags::default(), |a, x| a.with(x.2))
     }
 }
 
@@ -507,19 +518,34 @@ impl Pins {
     }
 
     pub fn from_json(v: &serde_json::Value) -> Result<Pins, String> {
-        let num = |k: &str| v[k].as_f64().filter(|x| x.is_finite() && *x > 0.0).ok_or(format!("{k} must be a positive number"));
+        let num = |k: &str| {
+            v[k].as_f64()
+                .filter(|x| x.is_finite() && *x > 0.0)
+                .ok_or(format!("{k} must be a positive number"))
+        };
         let core_x = match &v["core_x"] {
             serde_json::Value::Null => None,
             x => Some(x.as_f64().ok_or("core_x must be a number")?),
         };
         let list = |key: &str, need: bool| -> Result<Vec<Pin>, String> {
             match v[key].as_array() {
-                Some(a) => a.iter().enumerate().map(|(i, r)| Pin::from_json(r).map_err(|m| format!("{key}[{i}]: {m}"))).collect(),
+                Some(a) => a
+                    .iter()
+                    .enumerate()
+                    .map(|(i, r)| Pin::from_json(r).map_err(|m| format!("{key}[{i}]: {m}")))
+                    .collect(),
                 None if need => Err(format!("{key} must be a list")),
                 None => Ok(vec![]),
             }
         };
-        Ok(Pins { width: num("width")?, depth: num("depth")?, south: num("south")?, core_x, rooms: list("rooms", true)?, flats: list("flats", false)? })
+        Ok(Pins {
+            width: num("width")?,
+            depth: num("depth")?,
+            south: num("south")?,
+            core_x,
+            rooms: list("rooms", true)?,
+            flats: list("flats", false)?,
+        })
     }
 }
 
@@ -534,8 +560,13 @@ impl Pin {
     }
 
     fn from_json(r: &serde_json::Value) -> Result<Pin, String> {
-        let kind = r["kind"].as_str().and_then(RoomKind::parse).ok_or("unknown kind")?;
-        let storey = r["storey"].as_u64().ok_or("storey must be a whole number")? as usize;
+        let kind = r["kind"]
+            .as_str()
+            .and_then(RoomKind::parse)
+            .ok_or("unknown kind")?;
+        let storey = r["storey"]
+            .as_u64()
+            .ok_or("storey must be a whole number")? as usize;
         let owner = match r["apartment"].as_u64() {
             Some(n) => PRole::Apartment(u32::try_from(n).map_err(|_| "apartment out of range")?),
             None => PRole::Public,
@@ -550,7 +581,13 @@ impl Pin {
         if polygon.len() < 3 {
             return Err("polygon needs three points".to_string());
         }
-        Ok(Pin { storey, kind, name: r["name"].as_str().unwrap_or_default().to_string(), owner, polygon })
+        Ok(Pin {
+            storey,
+            kind,
+            name: r["name"].as_str().unwrap_or_default().to_string(),
+            owner,
+            polygon,
+        })
     }
 }
 
@@ -588,7 +625,10 @@ pub struct Services {
 impl ProjectSpec {
     /// Floor to floor of storey `k`: its own height, else `floor_height`.
     pub fn storey_height(&self, k: usize) -> f64 {
-        self.storey_heights.get(k).copied().unwrap_or(self.floor_height)
+        self.storey_heights
+            .get(k)
+            .copied()
+            .unwrap_or(self.floor_height)
     }
 
     /// Level of storey `k` above the ground floor: the heights below it added up.
@@ -603,7 +643,9 @@ impl ProjectSpec {
 
     /// The tallest storey: the stairs and the core are fitted to it.
     pub fn tallest_storey(&self) -> f64 {
-        (0..self.floors as usize).map(|k| self.storey_height(k)).fold(self.floor_height, f64::max)
+        (0..self.floors as usize)
+            .map(|k| self.storey_height(k))
+            .fold(self.floor_height, f64::max)
     }
 
     /// The typology the brief named: the template when there is one.
@@ -614,7 +656,9 @@ impl ProjectSpec {
     /// The rooms of storey `k` when the typology makes it a periodic storey (a refuge floor):
     /// such a storey holds these rooms and no apartments.
     pub fn periodic_at(&self, k: usize) -> Option<Vec<RoomReq>> {
-        self.model.as_ref()?.periodic_rooms(k, self.floors, self.lang, &self.rules, &self.rooms)
+        self.model
+            .as_ref()?
+            .periodic_rooms(k, self.floors, self.lang, &self.rules, &self.rooms)
     }
 
     /// Storeys before `k` that hold apartments.
@@ -641,7 +685,12 @@ impl ProjectSpec {
             return v;
         }
         if !self.ground_rooms.is_empty() {
-            return if k == 0 { &self.ground_rooms } else { &self.rooms }.clone();
+            return if k == 0 {
+                &self.ground_rooms
+            } else {
+                &self.rooms
+            }
+            .clone();
         }
         if self.typology == Typology::House && self.floors > 1 {
             if let Some(f) = house_split(&self.rooms, self.floors as usize) {
@@ -957,8 +1006,16 @@ impl GProject {
     /// Every storey with its slot block: the storeys from 0 up, then the basements.
     pub fn blocks(&self) -> impl Iterator<Item = (u32, &PStorey)> {
         let nb = self.basements.len();
-        let up = self.storeys.iter().enumerate().map(move |(k, s)| (slots::storey_block(k, nb), s));
-        let down = self.basements.iter().enumerate().map(|(b, s)| (slots::basement_block(b), s));
+        let up = self
+            .storeys
+            .iter()
+            .enumerate()
+            .map(move |(k, s)| (slots::storey_block(k, nb), s));
+        let down = self
+            .basements
+            .iter()
+            .enumerate()
+            .map(|(b, s)| (slots::basement_block(b), s));
         up.chain(down)
     }
 }
@@ -1228,12 +1285,21 @@ fn services(spec: &ProjectSpec, p: &mut GProject) {
 
 /// Says when the core could not hold every service shaft the typology asks for.
 fn shaft_note(p: &mut GProject) {
-    let Some(n) = p.metrics.iter().find(|m| m.0 == "core_shafts_cut").map(|m| m.1 as usize) else { return };
+    let Some(n) = p
+        .metrics
+        .iter()
+        .find(|m| m.0 == "core_shafts_cut")
+        .map(|m| m.1 as usize)
+    else {
+        return;
+    };
     let what = match n {
         0 => "the systems keep their own shafts".to_string(),
         n => format!("the service shafts are merged into {n}"),
     };
-    p.services.issues.push(format!("info: the core is too narrow for the service shafts the typology asks for; {what}"));
+    p.services.issues.push(format!(
+        "info: the core is too narrow for the service shafts the typology asks for; {what}"
+    ));
 }
 
 /// Fire protection of the finished building: sprinklers, stair pressurisation, lift cars.
@@ -1443,7 +1509,9 @@ pub mod slots {
             _ if k < held => Some(Floor::Storey(k as usize)),
             _ if k < LOW_STOREYS => Some(Floor::Basement((LOW_STOREYS - 1 - k) as usize)),
             _ if k >= MAX_STOREYS => None,
-            _ if k + LOW_STOREYS >= MAX_STOREYS + held => Some(Floor::Storey((k + LOW_STOREYS - MAX_STOREYS) as usize)),
+            _ if k + LOW_STOREYS >= MAX_STOREYS + held => {
+                Some(Floor::Storey((k + LOW_STOREYS - MAX_STOREYS) as usize))
+            }
             _ => Some(Floor::Storey(k as usize)),
         }
     }

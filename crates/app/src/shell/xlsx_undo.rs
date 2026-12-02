@@ -43,7 +43,10 @@ impl Verdict {
 impl Mark {
     /// Snapshot taken before an Apply.
     pub fn of(ed: &Editor) -> Mark {
-        Mark { len: ed.undo_len(), pushes: ed.pushes }
+        Mark {
+            len: ed.undo_len(),
+            pushes: ed.pushes,
+        }
     }
 
     /// The step the Apply wrote since `before`; `None` when it wrote none (0 operations, or
@@ -56,7 +59,10 @@ impl Mark {
 
 /// The top undo step is an XLSX Apply (bulk edits or the linked XLSX tool record).
 fn top_is_xlsx(ed: &Editor) -> bool {
-    matches!(ed.history().0.last().map(String::as_str), Some("hist.bulk" | "tool.xlsx"))
+    matches!(
+        ed.history().0.last().map(String::as_str),
+        Some("hist.bulk" | "tool.xlsx")
+    )
 }
 
 /// What the toast button may do now with the Apply marked `m`.
@@ -116,23 +122,40 @@ mod tests {
         let lv = ed.level;
         let t = ed
             .model
-            .add_wall_type("ext", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.25 }])
+            .add_wall_type(
+                "ext",
+                &[ddc_model::LayerSpec {
+                    material: "brick".into(),
+                    thickness: 0.25,
+                }],
+            )
             .unwrap();
         let p = [(0., 0.), (6., 0.), (6., 4.), (0., 4.)];
         for k in 0..4 {
-            ed.model.add_wall(&wall(p[k], p[(k + 1) % 4], lv, t)).unwrap();
+            ed.model
+                .add_wall(&wall(p[k], p[(k + 1) % 4], lv, t))
+                .unwrap();
         }
         ed.reload().unwrap();
         ed
     }
 
     fn wall(a: (f64, f64), b: (f64, f64), level: i64, wall_type: i64) -> ddc_model::WallSpec {
-        ddc_model::WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }
+        ddc_model::WallSpec {
+            a,
+            b,
+            level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type,
+            offset0: None,
+        }
     }
 
     /// Applies the demo book (one new wall row); returns the mark the toast would carry.
     fn apply(ed: &mut Editor, tag: &str) -> Option<Mark> {
-        let p = std::env::temp_dir().join(format!("ddc_app_xs50_{tag}_{}.xlsx", std::process::id()));
+        let p =
+            std::env::temp_dir().join(format!("ddc_app_xs50_{tag}_{}.xlsx", std::process::id()));
         demo_book(&ed.model, &p).unwrap();
         let mut pv = XlsxPreview::load(&mut ed.model, &p, false).unwrap();
         pv.rev = ed.content_snap();
@@ -241,8 +264,16 @@ mod tests {
         let mut toasts = ddc_ui::notify::Toasts::default();
         done_toast(&mut toasts, Lang::En, &Some("a".into()), true);
         done_toast(&mut toasts, Lang::En, &Some("b".into()), true);
-        let undo: Vec<_> = toasts.live.iter().filter(|t| t.command.as_deref() == Some(CMD)).collect();
-        assert_eq!(undo.len(), 1, "an older Apply's button would act on the newer Apply");
+        let undo: Vec<_> = toasts
+            .live
+            .iter()
+            .filter(|t| t.command.as_deref() == Some(CMD))
+            .collect();
+        assert_eq!(
+            undo.len(),
+            1,
+            "an older Apply's button would act on the newer Apply"
+        );
         assert!(undo[0].text.starts_with('b'));
     }
 

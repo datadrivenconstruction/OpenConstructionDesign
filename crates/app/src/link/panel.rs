@@ -72,7 +72,8 @@ fn link_erp(file: &Path) -> Option<String> {
 
 /// The ERP address in the `link.json` of a work folder.
 fn work_erp(work: &Path) -> Option<String> {
-    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(work.join("link.json")).ok()?).ok()?;
+    let v: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(work.join("link.json")).ok()?).ok()?;
     v["erp_url"].as_str().map(String::from)
 }
 
@@ -95,25 +96,33 @@ fn fail(a: &mut EditorApp, f: &Fail) {
     a.erp.status = Some((Level::Error, text));
     a.erp.action = action;
     a.erp.retry_at = match f {
-        Fail::Link(LinkError::Throttled { retry_after: Some(s) }) => Some(web_time::Instant::now() + std::time::Duration::from_secs(*s)),
+        Fail::Link(LinkError::Throttled {
+            retry_after: Some(s),
+        }) => Some(web_time::Instant::now() + std::time::Duration::from_secs(*s)),
         _ => None,
     };
 }
 
-fn fail_action(cat: &ddc_ui::i18n::Catalog, base: Option<&str>, f: &Fail) -> Option<(String, String)> {
+fn fail_action(
+    cat: &ddc_ui::i18n::Catalog,
+    base: Option<&str>,
+    f: &Fail,
+) -> Option<(String, String)> {
     let base = base?;
     let key = match f {
         Fail::Link(LinkError::Unsupported { .. }) => "erp.action.download",
-        Fail::Link(LinkError::CodeGone) | Fail::Link(LinkError::Unauthorized) | Fail::Link(LinkError::NoToken) => {
-            "erp.action.new_link"
-        }
+        Fail::Link(LinkError::CodeGone)
+        | Fail::Link(LinkError::Unauthorized)
+        | Fail::Link(LinkError::NoToken) => "erp.action.new_link",
         _ => return None,
     };
     Some((cat.t(key), editor_page(base)))
 }
 
 fn is_link(p: &Path) -> bool {
-    p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(EXT))
+    p.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case(EXT))
 }
 
 /// Takes the `.ddclink` files out of what the open door received; the rest is returned.
@@ -137,7 +146,8 @@ fn spawn(a: &mut EditorApp, work: impl FnOnce(&mut dyn FnMut(&str)) -> Done + Se
     let _ = crate::jobs::spawn_guarded(
         "ddc-erp-link",
         move || {
-            let mut progress = |p: &str| *s.lock().unwrap_or_else(|e| e.into_inner()) = p.to_string();
+            let mut progress =
+                |p: &str| *s.lock().unwrap_or_else(|e| e.into_inner()) = p.to_string();
             let _ = tx.send(work(&mut progress));
         },
         |_| {},
@@ -207,19 +217,35 @@ fn start_publish(a: &mut EditorApp) {
 fn fail_text(c: &ddc_ui::i18n::Catalog, base: Option<&str>, f: &Fail) -> String {
     match f {
         Fail::Link(LinkError::Unsupported { supported }) => {
-            let list = supported.iter().map(u32::to_string).collect::<Vec<_>>().join(", ");
-            let t = c.tf("erp.err.unsupported", &[("list", if list.is_empty() { "?" } else { list.as_str() })]);
+            let list = supported
+                .iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(", ");
+            let t = c.tf(
+                "erp.err.unsupported",
+                &[("list", if list.is_empty() { "?" } else { list.as_str() })],
+            );
             match base {
-                Some(b) => format!("{t}. {}", c.tf("erp.err.unsupported.page", &[("url", &editor_page(b))])),
+                Some(b) => format!(
+                    "{t}. {}",
+                    c.tf("erp.err.unsupported.page", &[("url", &editor_page(b))])
+                ),
                 None => format!("{t}. {}", c.t("erp.err.unsupported.admin")),
             }
         }
         Fail::Link(LinkError::CodeGone) => c.t("erp.err.code_gone"),
-        Fail::Link(LinkError::Unauthorized) | Fail::Link(LinkError::NoToken) => c.t("erp.err.unauthorized"),
+        Fail::Link(LinkError::Unauthorized) | Fail::Link(LinkError::NoToken) => {
+            c.t("erp.err.unauthorized")
+        }
         Fail::Link(LinkError::LockLost) => c.t("erp.err.lock_lost"),
-        Fail::Link(LinkError::LockHeld { held_by, .. }) => c.tf("erp.lock.held", &[("name", held_by)]),
+        Fail::Link(LinkError::LockHeld { held_by, .. }) => {
+            c.tf("erp.lock.held", &[("name", held_by)])
+        }
         Fail::Link(LinkError::ParentMoved { .. }) => c.t("erp.err.parent_moved"),
-        Fail::Link(LinkError::Throttled { retry_after: Some(s) }) => c.tf("erp.err.throttled_in", &[("s", &s.to_string())]),
+        Fail::Link(LinkError::Throttled {
+            retry_after: Some(s),
+        }) => c.tf("erp.err.throttled_in", &[("s", &s.to_string())]),
         Fail::Link(LinkError::Throttled { retry_after: None }) => c.t("erp.err.throttled"),
         Fail::Imported(n) => c.tf("erp.err.imported", &[("n", &n.to_string())]),
         Fail::Link(LinkError::Network(d)) => c.tf("erp.err.network", &[("detail", d)]),
@@ -266,7 +292,9 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
         }
         Err(std::sync::mpsc::TryRecvError::Disconnected) => {
             a.erp.job = None;
-            let t = a.sh.cat.tf("erp.err.other", &[("detail", "worker stopped")]);
+            let t =
+                a.sh.cat
+                    .tf("erp.err.other", &[("detail", "worker stopped")]);
             say(a, Level::Error, t);
             return;
         }
@@ -287,7 +315,11 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
                     crate::shell::project_seam::new_project(a, None);
                 }
             }
-            a.sh.toasts.push(Level::Info, a.sh.cat.tf("erp.connected", &[("name", &name)]), None);
+            a.sh.toasts.push(
+                Level::Info,
+                a.sh.cat.tf("erp.connected", &[("name", &name)]),
+                None,
+            );
         }
         Done::Resumed(Ok(s)) => {
             a.erp.erp_base = Some(s.linked.erp.base.clone());
@@ -323,7 +355,10 @@ fn watch_model(a: &mut EditorApp) {
     if a.erp.session.is_some() {
         return;
     }
-    a.erp.offer = now.as_deref().and_then(erp::work_of).filter(|_| a.prefs.erp_link);
+    a.erp.offer = now
+        .as_deref()
+        .and_then(erp::work_of)
+        .filter(|_| a.prefs.erp_link);
 }
 
 fn consent_window(a: &mut EditorApp, ctx: &egui::Context) {
@@ -354,9 +389,16 @@ fn consent_window(a: &mut EditorApp, ctx: &egui::Context) {
     } else if no || r.should_close() {
         // the link stays unused: say how to connect later
         a.erp.consent.clear();
-        let t = a.sh.cat.tf("erp.consent.later", &[("setting", &a.sh.cat.t("erp.settings"))]);
+        let t = a.sh.cat.tf(
+            "erp.consent.later",
+            &[("setting", &a.sh.cat.t("erp.settings"))],
+        );
         say(a, Level::Info, t);
-        a.erp.action = a.erp.erp_base.as_deref().map(|b| (a.sh.cat.t("erp.action.new_link"), editor_page(b)));
+        a.erp.action = a
+            .erp
+            .erp_base
+            .as_deref()
+            .map(|b| (a.sh.cat.t("erp.action.new_link"), editor_page(b)));
     }
 }
 
@@ -367,7 +409,14 @@ fn lock_line(a: &EditorApp, s: &Session) -> (Level, String) {
         LockView::HeldBy(n) => (Level::Warning, c.tf("erp.lock.held", &[("name", &n)])),
         LockView::Lost => (Level::Error, c.t("erp.err.lock_lost")),
         LockView::ReadOnly => (Level::Info, c.t("erp.lock.read_only")),
-        LockView::Stopped(v) => (Level::Error, fail_text(c, a.erp.erp_base.as_deref(), &Fail::Link(LinkError::Unsupported { supported: v }))),
+        LockView::Stopped(v) => (
+            Level::Error,
+            fail_text(
+                c,
+                a.erp.erp_base.as_deref(),
+                &Fail::Link(LinkError::Unsupported { supported: v }),
+            ),
+        ),
         LockView::Unauthorized => (Level::Error, c.t("erp.err.unauthorized")),
         LockView::Released => (Level::Info, c.t("erp.lock.none")),
     }
@@ -401,8 +450,13 @@ struct Clicks {
 }
 
 fn panel(a: &mut EditorApp, ctx: &egui::Context) {
-    let busy = a.erp.job.as_ref().map(|j| j.step.lock().unwrap_or_else(|e| e.into_inner()).clone());
-    if a.erp.session.is_none() && busy.is_none() && a.erp.offer.is_none() && a.erp.status.is_none() {
+    let busy = a
+        .erp
+        .job
+        .as_ref()
+        .map(|j| j.step.lock().unwrap_or_else(|e| e.into_inner()).clone());
+    if a.erp.session.is_none() && busy.is_none() && a.erp.offer.is_none() && a.erp.status.is_none()
+    {
         return;
     }
     let th = ddc_ui::theme::of(ctx);
@@ -416,7 +470,12 @@ fn panel(a: &mut EditorApp, ctx: &egui::Context) {
             .revision
             .as_ref()
             .map(|r| (r.number, r.status.clone()))
-            .or_else(|| s.ctx.latest_revision.as_ref().map(|r| (r.number, r.status.clone())));
+            .or_else(|| {
+                s.ctx
+                    .latest_revision
+                    .as_ref()
+                    .map(|r| (r.number, r.status.clone()))
+            });
         let rev = match latest {
             Some((n, st)) => {
                 let st = c.t(&format!("erp.status.{st}"));
@@ -433,47 +492,68 @@ fn panel(a: &mut EditorApp, ctx: &egui::Context) {
         } else {
             None
         };
-        (s.ctx.project.name.clone(), rev, lock_line(a, s), blocked, s.lock() == LockView::Lost)
+        (
+            s.ctx.project.name.clone(),
+            rev,
+            lock_line(a, s),
+            blocked,
+            s.lock() == LockView::Lost,
+        )
     });
     let mut message = std::mem::take(&mut a.erp.message);
-    crate::ui_kit::Dialog::hud("erp.panel", title, egui::Align2::RIGHT_TOP, egui::vec2(-12.0, 96.0))
-        .id(egui::Id::new("erp.panel"))
-        .collapsible(true)
-        .open(&mut open)
-        .show(ctx, |ui| {
-            let c = &a.sh.cat;
-            if let Some((name, rev, (lv, lt), blocked, lost)) = &linked {
-                ui.strong(name);
-                ui.label(rev);
-                ui.label(egui::RichText::new(lt).color(level_color(&th, *lv)));
-                ui.add_space(ddc_ui::sem::space::SM);
-                ui.add(egui::TextEdit::singleline(&mut message).hint_text(c.t("erp.message.hint")).desired_width(f32::INFINITY));
-                ui.add_space(ddc_ui::sem::space::SM);
-                ui.horizontal(|ui| {
-                    k.publish = crate::ui_kit::primary_click(ui, c.t("erp.publish"), blocked.as_deref());
-                    if *lost && busy.is_none() {
-                        k.relock = crate::ui_kit::secondary_button(ui, c.t("erp.lock.retake")).clicked();
-                    }
-                    k.close = crate::ui_kit::cancel_button(ui, c.t("erp.disconnect")).clicked();
-                });
-            } else if let Some(w) = &a.erp.offer {
-                let name = w.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                ui.label(c.tf("erp.offer", &[("name", &name)]));
-                k.connect = busy.is_none() && crate::ui_kit::primary_click(ui, c.t("erp.connect"), None);
-            }
-            if let Some(step) = &busy {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(c.t(step_key(step)));
-                });
-            }
-            if let Some((l, t)) = &a.erp.status {
-                ui.label(egui::RichText::new(t).color(level_color(&th, *l)));
-            }
-            if let Some((label, url)) = &a.erp.action {
-                ui.hyperlink_to(label, url);
-            }
-        });
+    crate::ui_kit::Dialog::hud(
+        "erp.panel",
+        title,
+        egui::Align2::RIGHT_TOP,
+        egui::vec2(-12.0, 96.0),
+    )
+    .id(egui::Id::new("erp.panel"))
+    .collapsible(true)
+    .open(&mut open)
+    .show(ctx, |ui| {
+        let c = &a.sh.cat;
+        if let Some((name, rev, (lv, lt), blocked, lost)) = &linked {
+            ui.strong(name);
+            ui.label(rev);
+            ui.label(egui::RichText::new(lt).color(level_color(&th, *lv)));
+            ui.add_space(ddc_ui::sem::space::SM);
+            ui.add(
+                egui::TextEdit::singleline(&mut message)
+                    .hint_text(c.t("erp.message.hint"))
+                    .desired_width(f32::INFINITY),
+            );
+            ui.add_space(ddc_ui::sem::space::SM);
+            ui.horizontal(|ui| {
+                k.publish =
+                    crate::ui_kit::primary_click(ui, c.t("erp.publish"), blocked.as_deref());
+                if *lost && busy.is_none() {
+                    k.relock =
+                        crate::ui_kit::secondary_button(ui, c.t("erp.lock.retake")).clicked();
+                }
+                k.close = crate::ui_kit::cancel_button(ui, c.t("erp.disconnect")).clicked();
+            });
+        } else if let Some(w) = &a.erp.offer {
+            let name = w
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            ui.label(c.tf("erp.offer", &[("name", &name)]));
+            k.connect =
+                busy.is_none() && crate::ui_kit::primary_click(ui, c.t("erp.connect"), None);
+        }
+        if let Some(step) = &busy {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(c.t(step_key(step)));
+            });
+        }
+        if let Some((l, t)) = &a.erp.status {
+            ui.label(egui::RichText::new(t).color(level_color(&th, *l)));
+        }
+        if let Some((label, url)) = &a.erp.action {
+            ui.hyperlink_to(label, url);
+        }
+    });
     a.erp.message = message;
     if k.publish {
         start_publish(a);
@@ -514,13 +594,21 @@ fn assoc_due(done: &mut bool, link_on: bool) -> bool {
 #[cfg(test)]
 pub(crate) fn consent_layout_probe(a: &mut EditorApp) -> crate::layout_contract::Probe {
     a.erp.consent = vec![PathBuf::from("C:/projects/Tower.ddc")];
-    crate::layout_contract::probe_id(egui::Id::new(("ddc.modal", "erp.consent")), |ctx| consent_window(a, ctx))
+    crate::layout_contract::probe_id(egui::Id::new(("ddc.modal", "erp.consent")), |ctx| {
+        consent_window(a, ctx)
+    })
 }
 
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     // only with a settings file: screenshots and tests never touch the OS registration
-    if a.prefs.path.is_some() && !crate::open::assoc_busy(a) && assoc_due(&mut a.erp.assoc_done, a.prefs.erp_link) {
-        let req = crate::os_assoc::Req { register: true, default_models: false };
+    if a.prefs.path.is_some()
+        && !crate::open::assoc_busy(a)
+        && assoc_due(&mut a.erp.assoc_done, a.prefs.erp_link)
+    {
+        let req = crate::os_assoc::Req {
+            register: true,
+            default_models: false,
+        };
         a.open.assoc_quiet = true;
         crate::open::assoc_start(a, req);
     }
@@ -563,7 +651,9 @@ mod tests {
     #[test]
     fn unsupported_text_shows_update_address() {
         each(|c, _| {
-            let f = Fail::Link(LinkError::Unsupported { supported: vec![1, 2] });
+            let f = Fail::Link(LinkError::Unsupported {
+                supported: vec![1, 2],
+            });
             let t = fail_text(c, Some(BASE), &f);
             assert!(t.contains("https://erp.example/design/editor"), "{t}");
             assert!(t.contains("1, 2"), "{t}");
@@ -591,7 +681,9 @@ mod tests {
     #[test]
     fn throttle_counts_down_and_ends() {
         each(|c, _| {
-            let f = Fail::Link(LinkError::Throttled { retry_after: Some(30) });
+            let f = Fail::Link(LinkError::Throttled {
+                retry_after: Some(30),
+            });
             assert!(fail_text(c, None, &f).contains("30"));
             assert!(throttle_line(c, 7).contains('7'));
             assert!(!throttle_line(c, 7).contains("{s}"));

@@ -46,10 +46,16 @@ pub fn parse(text: &str) -> Result<Vec<SectionRow>, String> {
         }
         let mut f = [0.0; 4];
         for (i, v) in c[2..].iter().enumerate() {
-            f[i] = v.parse().map_err(|_| format!("sections.csv:{}: bad number '{v}'", n + 1))?;
+            f[i] = v
+                .parse()
+                .map_err(|_| format!("sections.csv:{}: bad number '{v}'", n + 1))?;
         }
         let shape = row(c[0], f).map_err(|e| format!("sections.csv:{}: {e}", n + 1))?;
-        out.push(SectionRow { kind: c[0].into(), name: c[1].into(), shape });
+        out.push(SectionRow {
+            kind: c[0].into(),
+            name: c[1].into(),
+            shape,
+        });
     }
     Ok(out)
 }
@@ -81,13 +87,25 @@ pub fn find(name: &str) -> Option<Shape> {
 
 /// Welded plate girder, possibly mono-symmetric: total depth `h`, top flange `bt x tft`,
 /// bottom flange `bb x tfb`, web `tw`. Outline centred on the bounding box, counter-clockwise.
-pub fn plate_girder(h: f64, bt: f64, tft: f64, bb: f64, tfb: f64, tw: f64) -> Result<Shape, String> {
-    let ok = [h, bt, tft, bb, tfb, tw].iter().all(|x| x.is_finite() && *x > 0.0);
+pub fn plate_girder(
+    h: f64,
+    bt: f64,
+    tft: f64,
+    bb: f64,
+    tfb: f64,
+    tw: f64,
+) -> Result<Shape, String> {
+    let ok = [h, bt, tft, bb, tfb, tw]
+        .iter()
+        .all(|x| x.is_finite() && *x > 0.0);
     if !ok || tft + tfb >= h || tw >= bt.min(bb) {
         return Err("plate girder: dimensions must be positive, flanges thinner than depth, web narrower than flanges".into());
     }
     if h / tw > 300.0 {
-        return Err(format!("plate girder: web slenderness h/tw = {:.0} > 300", h / tw));
+        return Err(format!(
+            "plate girder: web slenderness h/tw = {:.0} > 300",
+            h / tw
+        ));
     }
     let (z0, z1) = (-h / 2.0, h / 2.0);
     let (w, t2, b2) = (tw / 2.0, bt / 2.0, bb / 2.0);
@@ -116,14 +134,23 @@ pub fn area(s: &Shape) -> f64 {
     match s {
         Shape::Rect { b, h } => b * h,
         Shape::Circle { d } => PI * d * d / 4.0,
-        Shape::I { h, b, tw, tf } | Shape::Channel { h, b, tw, tf } => 2.0 * b * tf + (h - 2.0 * tf) * tw,
+        Shape::I { h, b, tw, tf } | Shape::Channel { h, b, tw, tf } => {
+            2.0 * b * tf + (h - 2.0 * tf) * tw
+        }
         Shape::Tee { h, b, tw, tf } => b * tf + (h - tf) * tw,
         Shape::Angle { h, b, t } => (h + b - t) * t,
         Shape::Pipe { d, t } => PI * (d * d - (d - 2.0 * t).powi(2)) / 4.0,
         Shape::Tube { h, b, t } => h * b - (h - 2.0 * t) * (b - 2.0 * t),
         Shape::Poly(p) => {
             let n = p.len();
-            (0..n).map(|i| { let (a, b) = (p[i], p[(i + 1) % n]); a.0 * b.1 - b.0 * a.1 }).sum::<f64>().abs() / 2.0
+            (0..n)
+                .map(|i| {
+                    let (a, b) = (p[i], p[(i + 1) % n]);
+                    a.0 * b.1 - b.0 * a.1
+                })
+                .sum::<f64>()
+                .abs()
+                / 2.0
         }
     }
 }

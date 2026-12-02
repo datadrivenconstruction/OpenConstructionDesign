@@ -136,10 +136,18 @@ pub fn suggestions(ui: &mut Ui, th: &Theme, items: &[String], sel: &mut usize) -
         }
     });
     for (k, it) in items.iter().enumerate() {
-        let col = if k == *sel { th.c("text.primary") } else { th.c("text.secondary") };
+        let col = if k == *sel {
+            th.c("text.primary")
+        } else {
+            th.c("text.secondary")
+        };
         ui.add(
-            egui::Label::new(egui::RichText::new(it).font(th.font(Role::Numeric)).color(col))
-                .truncate(),
+            egui::Label::new(
+                egui::RichText::new(it)
+                    .font(th.font(Role::Numeric))
+                    .color(col),
+            )
+            .truncate(),
         );
     }
     ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter))

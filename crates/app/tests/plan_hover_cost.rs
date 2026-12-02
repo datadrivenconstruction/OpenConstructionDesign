@@ -51,7 +51,10 @@ fn seeded(k: usize) -> Editor {
 fn frame(a: &mut EditorApp, ctx: &egui::Context, t: &mut f64, events: Vec<egui::Event>) -> f64 {
     *t += 0.016;
     let input = egui::RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(1600.0, 1000.0),
+        )),
         time: Some(*t),
         events,
         ..Default::default()
@@ -81,7 +84,9 @@ fn moving_the_pointer_over_a_big_plan_costs_about_an_idle_frame() {
         frame(&mut a, &ctx, &mut t, vec![]);
     }
     let n = 40;
-    let idle: Vec<f64> = (0..n).map(|_| frame(&mut a, &ctx, &mut t, vec![])).collect();
+    let idle: Vec<f64> = (0..n)
+        .map(|_| frame(&mut a, &ctx, &mut t, vec![]))
+        .collect();
     let moving: Vec<f64> = (0..n)
         .map(|i| {
             let p = egui::pos2(500.0 + 7.0 * i as f32, 420.0 + 3.0 * i as f32);
@@ -111,7 +116,11 @@ fn moving_the_pointer_over_a_big_plan_costs_about_an_idle_frame() {
         moving <= 1.5 * idle + 2.0,
         "a pointer move costs {moving:.2} ms against {idle:.2} ms idle"
     );
-    assert_eq!(ddc_app::ui_is_ru(), ru, "the test must not flip the UI language");
+    assert_eq!(
+        ddc_app::ui_is_ru(),
+        ru,
+        "the test must not flip the UI language"
+    );
 }
 
 #[test]
@@ -121,8 +130,14 @@ fn hover_asks_the_filter_only_about_walls_in_reach() {
     let w = ed.walls[0].clone();
     let mid = ddc_geom::v2((w.a.x + w.b.x) / 2.0, (w.a.y + w.b.y) / 2.0);
     let vis = ddc_app::isolate::Vis::default();
-    assert!(ddc_app::pick_rules::hover_at(&ed, &vis, mid).is_some(), "a wall point hovers");
-    assert!(ed.pick_at(mid, &|_| false).is_none(), "a refusing filter hides every wall");
+    assert!(
+        ddc_app::pick_rules::hover_at(&ed, &vis, mid).is_some(),
+        "a wall point hovers"
+    );
+    assert!(
+        ed.pick_at(mid, &|_| false).is_none(),
+        "a refusing filter hides every wall"
+    );
     // the 24 walls of the block are not all asked: only those under the cursor
     let asked = std::cell::Cell::new(0);
     let hit = ed.pick_at(mid, &|_| {

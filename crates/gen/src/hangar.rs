@@ -9,8 +9,8 @@
 
 use crate::project::rules::RuleSet;
 use crate::{GLayout, GOpening, GRoom, GStair, GWall, GenError, WallRole};
-use ddc_geom::stair::Shape;
 use ddc_geom::member::Shape as Section;
+use ddc_geom::stair::Shape;
 use ddc_geom::steel::lattice::{Frame, MemRole};
 use ddc_geom::steel::sections;
 use ddc_geom::v3;
@@ -83,7 +83,11 @@ impl Hangar<'_> {
             return bad(format!("hangar: a door {door_w:.1} m wide and {:.1} m high is no door; lower the jambs or the track drop", self.track_z()));
         }
         if self.crane_z() <= 0.0 {
-            return bad(format!("hangar: a crane headroom of {:.1} m leaves no runway under {:.1} m eaves", self.get("steel.hangar.crane_headroom"), self.eaves));
+            return bad(format!(
+                "hangar: a crane headroom of {:.1} m leaves no runway under {:.1} m eaves",
+                self.get("steel.hangar.crane_headroom"),
+                self.eaves
+            ));
         }
         if self.get("steel.hangar.corbel_reach") >= self.get("steel.hangar.door_jamb") {
             return bad("hangar: the crane runway would stand in the door; the corbel reach must be less than the door jamb".into());
@@ -101,7 +105,10 @@ impl Hangar<'_> {
     }
 
     /// Adds the outfit's members to the frame and returns what the model gets besides.
-    pub fn outfit(&self, f: &mut Frame) -> Result<(HallOutfit, Vec<(&'static str, f64)>), GenError> {
+    pub fn outfit(
+        &self,
+        f: &mut Frame,
+    ) -> Result<(HallOutfit, Vec<(&'static str, f64)>), GenError> {
         let (s, l) = (self.span, self.len);
         let top = f.nodes.iter().map(|p| p.z).fold(f64::MIN, f64::max);
         let overhang = self.get("steel.hangar.roof_overhang");
@@ -111,7 +118,15 @@ impl Hangar<'_> {
         let (door_w, door_h) = (s - 2.0 * jamb, self.track_z());
         let gable = GLayout {
             walls: vec![GWall::line((0.0, 0.0), (s, 0.0), WallRole::Exterior)],
-            openings: vec![GOpening { wall: 0, along: jamb, door: true, width: door_w, height: door_h, sill: 0.0, ty: None }],
+            openings: vec![GOpening {
+                wall: 0,
+                along: jamb,
+                door: true,
+                width: door_w,
+                height: door_h,
+                sill: 0.0,
+                ty: None,
+            }],
             height: self.eaves,
             ..GLayout::default()
         };
@@ -122,7 +137,14 @@ impl Hangar<'_> {
         let cranes = self.cranes();
         let capacity = cranes.first().map_or(0.0, |c| c.capacity);
         let crane_count = cranes.len();
-        let h = HallOutfit { roof: vec![(0.0, 0.0), (s, 0.0), (s, l), (0.0, l)], roof_z: top, overhang, gable, annex, cranes };
+        let h = HallOutfit {
+            roof: vec![(0.0, 0.0), (s, 0.0), (s, l), (0.0, l)],
+            roof_z: top,
+            overhang,
+            gable,
+            annex,
+            cranes,
+        };
         let area = (s + 2.0 * overhang) * (l + 2.0 * overhang);
         let r2 = |x: f64| (x * 100.0).round() / 100.0;
         let metrics = vec![
@@ -147,7 +169,12 @@ impl Hangar<'_> {
     /// bottom chord node of the gable truss between them; returns the track beams.
     fn door_track(&self, f: &mut Frame) -> usize {
         let z = self.track_z();
-        let mut xs: Vec<f64> = f.nodes.iter().filter(|p| p.y.abs() < 1e-6 && (p.z - self.eaves).abs() < 1e-6).map(|p| p.x).collect();
+        let mut xs: Vec<f64> = f
+            .nodes
+            .iter()
+            .filter(|p| p.y.abs() < 1e-6 && (p.z - self.eaves).abs() < 1e-6)
+            .map(|p| p.x)
+            .collect();
         xs.sort_by(f64::total_cmp);
         xs.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
         if xs.len() < 2 {
@@ -155,10 +182,24 @@ impl Hangar<'_> {
         }
         let mut n = 0;
         for w in xs.windows(2) {
-            n += f.add(v3(w[0], 0.0, z), v3(w[1], 0.0, z), TRACK, MemRole::Beam, v3(0.0, 1.0, 0.0)).is_some() as usize;
+            n += f
+                .add(
+                    v3(w[0], 0.0, z),
+                    v3(w[1], 0.0, z),
+                    TRACK,
+                    MemRole::Beam,
+                    v3(0.0, 1.0, 0.0),
+                )
+                .is_some() as usize;
         }
         for &x in &xs[1..xs.len().saturating_sub(1)] {
-            f.add(v3(x, 0.0, z), v3(x, 0.0, self.eaves), HANGER, MemRole::Strut, v3(0.0, 1.0, 0.0));
+            f.add(
+                v3(x, 0.0, z),
+                v3(x, 0.0, self.eaves),
+                HANGER,
+                MemRole::Strut,
+                v3(0.0, 1.0, 0.0),
+            );
         }
         n
     }
@@ -171,10 +212,26 @@ impl Hangar<'_> {
         for (cx, rx) in [(0.0, reach), (self.span, self.span - reach)] {
             for b in 0..=self.bays {
                 let y = b as f64 * self.spacing;
-                corbels += f.add(v3(cx, y, z), v3(rx, y, z), CORBEL, MemRole::Beam, v3(0.0, 0.0, 1.0)).is_some() as usize;
+                corbels += f
+                    .add(
+                        v3(cx, y, z),
+                        v3(rx, y, z),
+                        CORBEL,
+                        MemRole::Beam,
+                        v3(0.0, 0.0, 1.0),
+                    )
+                    .is_some() as usize;
                 if b > 0 {
                     let y0 = y - self.spacing;
-                    runway += f.add(v3(rx, y0, z), v3(rx, y, z), RUNWAY, MemRole::Beam, v3(0.0, 0.0, 1.0)).is_some() as usize;
+                    runway += f
+                        .add(
+                            v3(rx, y0, z),
+                            v3(rx, y, z),
+                            RUNWAY,
+                            MemRole::Beam,
+                            v3(0.0, 0.0, 1.0),
+                        )
+                        .is_some() as usize;
                 }
             }
         }
@@ -190,7 +247,10 @@ impl Hangar<'_> {
         let d = self.get("steel.hangar.annex_depth");
         let h = self.get("steel.hangar.annex_storey");
         let storeys = self.get("steel.hangar.annex_storeys").round() as usize;
-        let (dw, dh) = (self.get("steel.hangar.annex_door_width"), self.get("steel.hangar.annex_door_height"));
+        let (dw, dh) = (
+            self.get("steel.hangar.annex_door_width"),
+            self.get("steel.hangar.annex_door_height"),
+        );
         let n = ((s / self.get("steel.hangar.annex_room")).floor() as usize).max(2);
         let w = s / n as f64;
         let x = |k: usize| k as f64 * w;
@@ -208,8 +268,18 @@ impl Hangar<'_> {
                 GWall::line((s, y0 + d), (0.0, y0 + d), WallRole::Exterior),
                 GWall::line((0.0, y0 + d), (0.0, y0), WallRole::Exterior),
             ];
-            walls.extend((1..n).map(|k| GWall::line((x(k), y0), (x(k), y0 + d), WallRole::Partition)));
-            let door = |wall: usize, along: f64| GOpening { wall, along, door: true, width: dw, height: dh, sill: 0.0, ty: None };
+            walls.extend(
+                (1..n).map(|k| GWall::line((x(k), y0), (x(k), y0 + d), WallRole::Partition)),
+            );
+            let door = |wall: usize, along: f64| GOpening {
+                wall,
+                along,
+                door: true,
+                width: dw,
+                height: dh,
+                sill: 0.0,
+                ty: None,
+            };
             let openings = if ground {
                 (0..n).map(|k| door(0, x(k) + (w - dw) / 2.0)).collect()
             } else {
@@ -233,9 +303,17 @@ impl Hangar<'_> {
                 walls,
                 openings,
                 rooms,
-                slab: if ground { vec![] } else { ring((0.0, y0), (s, y0 + d)) },
+                slab: if ground {
+                    vec![]
+                } else {
+                    ring((0.0, y0), (s, y0 + d))
+                },
                 slab_holes: if ground { vec![] } else { vec![ring(lo, hi)] },
-                stairs: if below_top { vec![stair.clone()] } else { vec![] },
+                stairs: if below_top {
+                    vec![stair.clone()]
+                } else {
+                    vec![]
+                },
                 height: h,
                 ..GLayout::default()
             });
@@ -249,22 +327,37 @@ impl Hangar<'_> {
         let mut g = GStair {
             origin: (0.0, 0.0),
             angle: std::f64::consts::FRAC_PI_2,
-            shape: Shape::U { left: true, first: None, gap: 0.1 },
+            shape: Shape::U {
+                left: true,
+                first: None,
+                gap: 0.1,
+            },
             width,
             max_riser: self.get("core.max_riser"),
             landing: width,
             height: h,
         };
-        let st = g.def().layout().map_err(|e| GenError::Infeasible(format!("hangar annex stair: {e:?}")))?;
+        let st = g
+            .def()
+            .layout()
+            .map_err(|e| GenError::Infeasible(format!("hangar annex stair: {e:?}")))?;
         let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
-        let rings = st.flights.iter().map(|f| f.ring(st.tread)).chain(st.landings.iter().map(|l| l.ring.clone()));
+        let rings = st
+            .flights
+            .iter()
+            .map(|f| f.ring(st.tread))
+            .chain(st.landings.iter().map(|l| l.ring.clone()));
         for p in rings.flatten() {
             lo = (lo.0.min(p.x), lo.1.min(p.y));
             hi = (hi.0.max(p.x), hi.1.max(p.y));
         }
         let shift = (c.0 - (lo.0 + hi.0) / 2.0, c.1 - (lo.1 + hi.1) / 2.0);
         g.origin = shift;
-        Ok((g, (lo.0 + shift.0, lo.1 + shift.1), (hi.0 + shift.0, hi.1 + shift.1)))
+        Ok((
+            g,
+            (lo.0 + shift.0, lo.1 + shift.1),
+            (hi.0 + shift.0, hi.1 + shift.1),
+        ))
     }
 
     /// `steel.hangar.crane.count` cranes spread evenly along the runway pair, rail to rail
@@ -279,7 +372,11 @@ impl Hangar<'_> {
         };
         (0..n)
             .map(|i| HallCrane {
-                at: (self.span / 2.0, self.len * (i as f64 + 0.5) / n as f64, self.crane_z() + half),
+                at: (
+                    self.span / 2.0,
+                    self.len * (i as f64 + 0.5) / n as f64,
+                    self.crane_z() + half,
+                ),
                 span: self.span - 2.0 * reach,
                 capacity,
             })

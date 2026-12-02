@@ -13,6 +13,9 @@ fn user_guide_names_no_stale_release() {
         let w = w.trim_matches('.');
         let parts: Vec<&str> = w.split('.').collect();
         let semver = parts.len() == 3 && parts.iter().all(|s| !s.is_empty());
-        assert!(!semver || w == ours, "docs/USER_GUIDE.md names release {w}, workspace is {ours}");
+        assert!(
+            !semver || w == ours,
+            "docs/USER_GUIDE.md names release {w}, workspace is {ours}"
+        );
     }
 }

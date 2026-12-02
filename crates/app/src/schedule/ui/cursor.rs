@@ -253,7 +253,9 @@ pub(super) fn take_focus(ui: &egui::Ui) {
 impl View {
     /// Keyboard moves and edit start; runs before the grid is drawn.
     pub(super) fn cursor_keys(&mut self, ctx: &egui::Context, rh: f32, u: Units) {
-        let busy = self.editing.is_some() || self.fields_open || self.import.is_some()
+        let busy = self.editing.is_some()
+            || self.fields_open
+            || self.import.is_some()
             || self.reading.is_some();
         let on = keys_enabled(
             ctx.memory(|m| m.has_focus(focus_id())),
@@ -268,7 +270,10 @@ impl View {
         }
         match read_keys(ctx) {
             Some(Intent::Nav(k)) => {
-                let cur = self.active_pos().zip(self.active).map(|((p, _), (_, j))| (p, j));
+                let cur = self
+                    .active_pos()
+                    .zip(self.active)
+                    .map(|((p, _), (_, j))| (p, j));
                 self.go(cur, k, rh);
             }
             Some(Intent::Edit) => self.begin_edit(ctx, None, u),
@@ -291,7 +296,9 @@ impl View {
 
     fn begin_edit(&mut self, ctx: &egui::Context, seed: Option<String>, u: Units) {
         let Some((ri, j)) = self.active else { return };
-        let Some(tb) = self.table.as_ref() else { return };
+        let Some(tb) = self.table.as_ref() else {
+            return;
+        };
         let (Some(row), Some(c)) = (tb.rows.get(ri), tb.cols.get(j)) else {
             return;
         };
@@ -306,7 +313,12 @@ impl View {
     }
 
     /// Called when an edit ended: `done` is the committed cell. Enter steps down a row.
-    pub(super) fn after_edit(&mut self, ctx: &egui::Context, done: Option<(usize, usize)>, rh: f32) {
+    pub(super) fn after_edit(
+        &mut self,
+        ctx: &egui::Context,
+        done: Option<(usize, usize)>,
+        rh: f32,
+    ) {
         let (enter, esc) = ctx.input(|i| {
             (
                 i.key_pressed(egui::Key::Enter),
@@ -497,7 +509,10 @@ mod tests {
             read(vec![key(Key::Home, false, false)]),
             Some(Intent::Nav(NavKey::Home))
         );
-        assert_eq!(read(vec![key(Key::Enter, false, false)]), Some(Intent::Edit));
+        assert_eq!(
+            read(vec![key(Key::Enter, false, false)]),
+            Some(Intent::Edit)
+        );
         assert_eq!(read(vec![key(Key::F2, false, false)]), Some(Intent::Edit));
         assert_eq!(read(vec![key(Key::Escape, false, false)]), None);
     }

@@ -133,7 +133,10 @@ fn vs_base(tab: &Tab, i: usize, j: usize, key: &str, b: &BVal) -> Option<bool> {
         (BVal::N(x), Some(d)) => {
             let v = if tab.idx.contains_key(key) {
                 let (r, cells) = &tab.rows[i];
-                Row::new(tab, *r, cells).parse_num(&mut Report::default(), key).ok().flatten()
+                Row::new(tab, *r, cells)
+                    .parse_num(&mut Report::default(), key)
+                    .ok()
+                    .flatten()
             } else {
                 match d {
                     Data::Float(f) => Some(*f),
@@ -165,12 +168,14 @@ fn edited(tab: &Tab, cols: &[(usize, String)], id: i64, i: usize, group: &[usize
         if !given(tab, i, *j) {
             return false;
         }
-        let judged = base.and_then(|b| b.get(tab.name, id, key)).and_then(|b| vs_base(tab, i, *j, key, b));
+        let judged = base
+            .and_then(|b| b.get(tab.name, id, key))
+            .and_then(|b| vs_base(tab, i, *j, key, b));
         match judged {
             Some(unchanged) => !unchanged,
-            None => group
-                .iter()
-                .any(|&k| k != i && given(tab, k, *j) && !same_cell(cell(tab, i, *j), cell(tab, k, *j))),
+            None => group.iter().any(|&k| {
+                k != i && given(tab, k, *j) && !same_cell(cell(tab, i, *j), cell(tab, k, *j))
+            }),
         }
     })
 }
@@ -178,11 +183,17 @@ fn edited(tab: &Tab, cols: &[(usize, String)], id: i64, i: usize, group: &[usize
 /// Which of the rows `group` (indices into `tab.rows`, all with id `id`) is read.
 pub(super) fn dup_pick(tab: &Tab, id: i64, group: &[usize]) -> Pick {
     let cols = columns(tab);
-    let ed: Vec<usize> = group.iter().copied().filter(|&i| edited(tab, &cols, id, i, group)).collect();
+    let ed: Vec<usize> = group
+        .iter()
+        .copied()
+        .filter(|&i| edited(tab, &cols, id, i, group))
+        .collect();
     match ed.as_slice() {
         [] => Pick::One(group[0]),
         [one] => Pick::One(*one),
-        [first, rest @ ..] if rest.iter().all(|&k| identical(tab, &cols, *first, k)) => Pick::One(*first),
+        [first, rest @ ..] if rest.iter().all(|&k| identical(tab, &cols, *first, k)) => {
+            Pick::One(*first)
+        }
         _ => Pick::Conflict(ed),
     }
 }
@@ -191,7 +202,11 @@ impl Dups {
     /// Plan for the rows of `tab` whose id repeats; empty for other sheets.
     pub(super) fn plan(tab: &Tab, dec: &KeyDecisions) -> Dups {
         let can_create = mode(tab) == Some(true);
-        let mut d = Dups { at: HashMap::new(), rows_of: HashMap::new(), can_create };
+        let mut d = Dups {
+            at: HashMap::new(),
+            rows_of: HashMap::new(),
+            can_create,
+        };
         if mode(tab).is_none() {
             return d;
         }
@@ -204,9 +219,9 @@ impl Dups {
         let cols = columns(tab);
         for (id, all) in by_id.into_iter().filter(|(_, v)| v.len() > 1) {
             let r_of = |i: usize| tab.rows[i].0;
-            let (new, rest): (Vec<usize>, Vec<usize>) = all
-                .iter()
-                .partition(|&&i| can_create && dec.reject.contains(&(tab.name.to_string(), r_of(i))));
+            let (new, rest): (Vec<usize>, Vec<usize>) = all.iter().partition(|&&i| {
+                can_create && dec.reject.contains(&(tab.name.to_string(), r_of(i)))
+            });
             let pick = (!rest.is_empty()).then(|| dup_pick(tab, id, &rest));
             let used = match &pick {
                 Some(Pick::One(u)) => Some(*u),
@@ -234,7 +249,14 @@ impl Dups {
                 }
                 Some(Pick::Conflict(v)) => {
                     for &i in &rest {
-                        put(i, if v.contains(&i) { Act::Refuse } else { Act::Unchanged });
+                        put(
+                            i,
+                            if v.contains(&i) {
+                                Act::Refuse
+                            } else {
+                                Act::Unchanged
+                            },
+                        );
                     }
                     let rows: Vec<String> = v.iter().map(|&i| r_of(i).to_string()).collect();
                     d.rows_of.insert(id, rows.join(", "));
@@ -252,7 +274,12 @@ impl Dups {
 
     /// Reads the row's place in its id group: `false` skips the row (noted in the report).
     /// A row the user turned into a new element comes back with no id.
-    pub(super) fn route(&self, row: &mut Row<'_>, rep: &mut Report, seen: &mut HashSet<i64>) -> bool {
+    pub(super) fn route(
+        &self,
+        row: &mut Row<'_>,
+        rep: &mut Report,
+        seen: &mut HashSet<i64>,
+    ) -> bool {
         let Some(p) = self.at.get(&row.r).copied() else {
             return true;
         };
@@ -279,7 +306,11 @@ impl Dups {
                 false
             }
             Act::Refuse => {
-                let tpl = if self.can_create { msg::DUP_CONFLICT.1 } else { msg::DUP_CONFLICT_KEEP.1 };
+                let tpl = if self.can_create {
+                    msg::DUP_CONFLICT.1
+                } else {
+                    msg::DUP_CONFLICT_KEEP.1
+                };
                 let rows = self.rows_of.get(&p.id).map_or("", String::as_str);
                 rep.rejected.push(Rejection {
                     sheet: row.tab.name.into(),

@@ -185,9 +185,8 @@ pub fn rect_torsion(b: f64, h: f64) -> f64 {
 
 /// (J, shear centre, method) for the polygonal parametric shapes.
 fn closed_torsion(s: &Shape) -> (f64, V2, TorsionMethod) {
-    let open = |plates: &[(f64, f64)]| -> f64 {
-        plates.iter().map(|(b, t)| b * t.powi(3) / 3.0).sum()
-    };
+    let open =
+        |plates: &[(f64, f64)]| -> f64 { plates.iter().map(|(b, t)| b * t.powi(3) / 3.0).sum() };
     match *s {
         Shape::Rect { b, h } => (rect_torsion(b, h), v2(0.0, 0.0), TorsionMethod::Exact),
         Shape::Tube { h, b, t } => {
@@ -204,7 +203,11 @@ fn closed_torsion(s: &Shape) -> (f64, V2, TorsionMethod) {
             // thin-walled: e from the web centre line, away from the flanges
             let (bf, hw) = (b - tw / 2.0, h - tf);
             let e = 3.0 * bf * bf * tf / (6.0 * bf * tf + hw * tw);
-            (j, v2(-b / 2.0 + tw / 2.0 - e, 0.0), TorsionMethod::ThinWalled)
+            (
+                j,
+                v2(-b / 2.0 + tw / 2.0 - e, 0.0),
+                TorsionMethod::ThinWalled,
+            )
         }
         Shape::Tee { h, b, tw, tf } => {
             let j = open(&[(b, tf), (h - tf, tw)]);
@@ -212,7 +215,11 @@ fn closed_torsion(s: &Shape) -> (f64, V2, TorsionMethod) {
         }
         Shape::Angle { h, b, t } => {
             let j = open(&[(b, t), (h - t, t)]);
-            (j, v2(-b / 2.0 + t / 2.0, -h / 2.0 + t / 2.0), TorsionMethod::ThinWalled)
+            (
+                j,
+                v2(-b / 2.0 + t / 2.0, -h / 2.0 + t / 2.0),
+                TorsionMethod::ThinWalled,
+            )
         }
         Shape::Circle { .. } | Shape::Pipe { .. } | Shape::Poly(_) => {
             (0.0, v2(0.0, 0.0), TorsionMethod::Exact)
@@ -254,7 +261,14 @@ fn ring_moments(r: &[V2]) -> [f64; 6] {
         m[4] += (p.x * p.x + p.x * q.x + q.x * q.x) * c;
         m[5] += (p.x * q.y + 2.0 * p.x * p.y + 2.0 * q.x * q.y + q.x * p.y) * c;
     }
-    [m[0] / 2.0, m[1] / 6.0, m[2] / 6.0, m[3] / 12.0, m[4] / 12.0, m[5] / 24.0]
+    [
+        m[0] / 2.0,
+        m[1] / 6.0,
+        m[2] / 6.0,
+        m[3] / 12.0,
+        m[4] / 12.0,
+        m[5] / 24.0,
+    ]
 }
 
 fn moments(rings: &[Ring]) -> [f64; 6] {
@@ -418,7 +432,11 @@ fn exact_part(rings: &[Ring]) -> SectionProps {
 
 /// Grid lines from `lo` to `hi` through the given coordinates, no cell wider than `h`.
 fn grid_lines(vals: &[f64], lo: f64, hi: f64, h: f64) -> Vec<f64> {
-    let mut c: Vec<f64> = vals.iter().copied().filter(|v| *v > lo && *v < hi).collect();
+    let mut c: Vec<f64> = vals
+        .iter()
+        .copied()
+        .filter(|v| *v > lo && *v < hi)
+        .collect();
     c.sort_by(f64::total_cmp);
     let mut keep = vec![lo];
     for v in c {

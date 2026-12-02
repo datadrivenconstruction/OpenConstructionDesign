@@ -14,23 +14,23 @@ pub mod detail;
 pub mod forces;
 pub mod gridshell;
 mod gusset;
-mod kit;
-mod moment;
-pub mod part;
-pub mod schedule;
-mod shear;
-mod sphere;
 pub mod hier;
 pub mod hier_check;
 pub mod hier_render;
+mod kit;
 pub mod lattice;
 pub mod longspan;
+mod moment;
 pub mod outfit;
+pub mod part;
 pub mod plate;
 pub mod profile;
 pub mod rivet;
 pub mod rolled;
+pub mod schedule;
 pub mod sections;
+mod shear;
+mod sphere;
 pub mod tower;
 pub mod tower_size;
 
@@ -39,11 +39,11 @@ mod tests;
 #[cfg(test)]
 mod tests_fit;
 #[cfg(test)]
-mod tests_lattice;
-#[cfg(test)]
 mod tests_grid;
 #[cfg(test)]
 mod tests_hier;
+#[cfg(test)]
+mod tests_lattice;
 #[cfg(test)]
 mod tests_outfit;
 #[cfg(test)]

@@ -138,14 +138,16 @@ fn wall_st() -> impl Strategy<Value = WallGen> {
         proptest::option::of(0u32..300),
         proptest::option::of(any::<bool>()),
     )
-        .prop_map(|(level, wtype, len_dm, height_cm, offset0_mm, opening)| WallGen {
-            level,
-            wtype,
-            len_dm,
-            height_cm,
-            offset0_mm,
-            opening,
-        })
+        .prop_map(
+            |(level, wtype, len_dm, height_cm, offset0_mm, opening)| WallGen {
+                level,
+                wtype,
+                len_dm,
+                height_cm,
+                offset0_mm,
+                opening,
+            },
+        )
 }
 
 fn param_st() -> impl Strategy<Value = ParamGen> {
@@ -191,8 +193,18 @@ fn op_st() -> impl Strategy<Value = CellOp> {
 }
 
 fn cell_st() -> impl Strategy<Value = CellEdit> {
-    (0usize..SHEETS.len(), any::<usize>(), any::<usize>(), op_st())
-        .prop_map(|(sheet, row, col, op)| CellEdit { sheet, row, col, op })
+    (
+        0usize..SHEETS.len(),
+        any::<usize>(),
+        any::<usize>(),
+        op_st(),
+    )
+        .prop_map(|(sheet, row, col, op)| CellEdit {
+            sheet,
+            row,
+            col,
+            op,
+        })
 }
 
 fn shape_st() -> impl Strategy<Value = Shape> {
@@ -213,7 +225,12 @@ fn case_st() -> impl Strategy<Value = Case> {
         proptest::collection::vec(cell_st(), 0..8),
         proptest::collection::vec(shape_st(), 0..3),
     )
-        .prop_map(|(ru, model, cells, shapes)| Case { ru, model, cells, shapes })
+        .prop_map(|(ru, model, cells, shapes)| Case {
+            ru,
+            model,
+            cells,
+            shapes,
+        })
 }
 
 // --- model ---
@@ -228,7 +245,11 @@ fn xorshift(x: &mut u64) -> u64 {
 /// Text from a seed: Cyrillic and Latin, every seventh one 150 characters long.
 fn text_of(seed: u32) -> String {
     let mut x = u64::from(seed) | 1;
-    let n = if seed % 7 == 0 { 150 } else { 3 + (seed % 17) as usize };
+    let n = if seed % 7 == 0 {
+        150
+    } else {
+        3 + (seed % 17) as usize
+    };
     let s: String = (0..n)
         .map(|_| ABC[(xorshift(&mut x) % ABC.len() as u64) as usize])
         .collect();
@@ -338,7 +359,11 @@ fn build(g: &ModelGen) -> Result<Model, String> {
             categories: cats,
         };
         let param = m.add_param(&spec).map_err(|x| e("parameter", x))?;
-        let (kind, ids) = if p.openings { ("opening", &ops) } else { ("wall", &walls) };
+        let (kind, ids) = if p.openings {
+            ("opening", &ops)
+        } else {
+            ("wall", &walls)
+        };
         let sets: Vec<ParamSet> = ids
             .iter()
             .enumerate()
@@ -352,7 +377,8 @@ fn build(g: &ModelGen) -> Result<Model, String> {
                 })
             })
             .collect();
-        m.set_param_values(&sets).map_err(|x| e("parameter value", x))?;
+        m.set_param_values(&sets)
+            .map_err(|x| e("parameter value", x))?;
     }
     Ok(m)
 }
@@ -385,9 +411,14 @@ impl Drop for Files {
 }
 
 fn captions() -> HashMap<String, String> {
-    [("height", "Vysota"), ("level", "Uroven"), ("type", "Tip"), ("thickness", "Tolshchina")]
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .into()
+    [
+        ("height", "Vysota"),
+        ("level", "Uroven"),
+        ("type", "Tip"),
+        ("thickness", "Tolshchina"),
+    ]
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .into()
 }
 
 /// A ru book records its comma mark on Info, as the app's export does.
@@ -404,7 +435,9 @@ fn read_book(path: &Path) -> Result<Book, String> {
     let mut wb: Xlsx<_> = open_workbook(path).map_err(|e| format!("open {path:?}: {e}"))?;
     let mut out: Book = vec![];
     for n in wb.sheet_names() {
-        let r = wb.worksheet_range(&n).map_err(|e| format!("sheet {n}: {e}"))?;
+        let r = wb
+            .worksheet_range(&n)
+            .map_err(|e| format!("sheet {n}: {e}"))?;
         out.push((n, r.rows().map(|r| r.to_vec()).collect()));
     }
     Ok(out)
@@ -415,7 +448,8 @@ fn grid<'a>(b: &'a Book, name: &str) -> Option<&'a Grid> {
 }
 
 fn head_of(g: &Grid) -> Vec<String> {
-    g.first().map_or(vec![], |r| r.iter().map(|d| d.to_string()).collect())
+    g.first()
+        .map_or(vec![], |r| r.iter().map(|d| d.to_string()).collect())
 }
 
 fn num_of(d: &Data) -> Option<f64> {
@@ -621,7 +655,10 @@ fn class(c: &Case, sh: &str, h: &str, book: &Book, plain: &Book) -> Class {
         Class::Pick(column_names(book, plain, TYPES))
     } else if sh == OPENINGS && h == "wall_id" {
         let ids = grid(book, WALLS).map_or(vec![], |g| {
-            g.iter().skip(1).filter_map(|r| r.first().and_then(num_of)).collect()
+            g.iter()
+                .skip(1)
+                .filter_map(|r| r.first().and_then(num_of))
+                .collect()
         });
         Class::Ids(ids)
     } else if sh == OPENINGS && h == "kind" {
@@ -656,9 +693,10 @@ fn new_value(c: &Case, cls: &Class, old: &Data, op: &CellOp) -> Option<Data> {
         // open decision: "3,5" in a dot-mark book is not generated
         CellOp::Other(_) if !c.ru => None,
         CellOp::Other(v) => match cls {
-            Class::Len | Class::Num => {
-                Some(Data::String(format!("{:.2}", old_n + 0.25 + f64::from(v % 40) / 10.0)))
-            }
+            Class::Len | Class::Num => Some(Data::String(format!(
+                "{:.2}",
+                old_n + 0.25 + f64::from(v % 40) / 10.0
+            ))),
             _ => None,
         },
         CellOp::Change(v) => match cls {
@@ -722,7 +760,8 @@ fn shuffle(outs: &mut [Out], seed: u64) {
 }
 
 fn find_src(outs: &[Out], k: usize) -> Option<usize> {
-    outs.iter().position(|o| o.src == Some(SHEETS[k % SHEETS.len()]))
+    outs.iter()
+        .position(|o| o.src == Some(SHEETS[k % SHEETS.len()]))
 }
 
 fn apply_shapes(outs: &mut Vec<Out>, shapes: &[Shape]) {
@@ -766,7 +805,9 @@ fn apply_shapes(outs: &mut Vec<Out>, shapes: &[Shape]) {
             Shape::Reorder(seed) => shuffle(outs, seed),
             Shape::Extra(copy) => {
                 let (name, g) = if copy {
-                    let Some(w) = outs.iter().find(|o| o.src == Some(WALLS)) else { continue };
+                    let Some(w) = outs.iter().find(|o| o.src == Some(WALLS)) else {
+                        continue;
+                    };
                     let mut g = w.grid.clone();
                     for row in g.iter_mut().skip(1) {
                         for d in row.iter_mut() {
@@ -787,7 +828,13 @@ fn apply_shapes(outs: &mut Vec<Out>, shapes: &[Shape]) {
                 if outs.iter().any(|o| o.name == name) {
                     continue;
                 }
-                outs.push(Out { name, grid: g, src: None, rows: vec![], cols: vec![] });
+                outs.push(Out {
+                    name,
+                    grid: g,
+                    src: None,
+                    rows: vec![],
+                    cols: vec![],
+                });
             }
         }
     }
@@ -829,7 +876,12 @@ fn change_cells(
 ) -> Result<BTreeSet<Cell>, String> {
     let mut out = BTreeSet::new();
     for ch in &rep.changes {
-        let w = format!("{} '{}' -> '{}'", at(&ch.sheet, ch.row, ch.col), ch.old, ch.new);
+        let w = format!(
+            "{} '{}' -> '{}'",
+            at(&ch.sheet, ch.row, ch.col),
+            ch.old,
+            ch.new
+        );
         if ch.row == 0 || ch.col == 0 {
             return Err(format!("whole-row change without a row edit: {w}"));
         }
@@ -847,13 +899,26 @@ fn change_cells(
 
 fn quiet(rep: &Report) -> Result<(), String> {
     if let Some(c) = rep.changes.first() {
-        return Err(format!("change {} '{}' -> '{}'", at(&c.sheet, c.row, c.col), c.old, c.new));
+        return Err(format!(
+            "change {} '{}' -> '{}'",
+            at(&c.sheet, c.row, c.col),
+            c.old,
+            c.new
+        ));
     }
     if let Some(x) = rep.rejected.first() {
-        return Err(format!("refusal {}: {}", at(&x.sheet, x.row, x.col), x.reason));
+        return Err(format!(
+            "refusal {}: {}",
+            at(&x.sheet, x.row, x.col),
+            x.reason
+        ));
     }
     if let Some(x) = rep.ignored.first() {
-        return Err(format!("ignored {}: {}", at(&x.sheet, x.row, x.col), x.reason));
+        return Err(format!(
+            "ignored {}: {}",
+            at(&x.sheet, x.row, x.col),
+            x.reason
+        ));
     }
     if let Some(x) = rep.conflicts.first() {
         return Err(format!("conflict {}", at(&x.sheet, x.row, x.col)));
@@ -885,7 +950,10 @@ fn same_sheets(a: &Book, b: &Book) -> Result<(), String> {
         }
         for (i, (ra, rb)) in ga.iter().zip(gb).enumerate() {
             for j in 0..ra.len().max(rb.len()) {
-                let (x, y) = (ra.get(j).unwrap_or(&Data::Empty), rb.get(j).unwrap_or(&Data::Empty));
+                let (x, y) = (
+                    ra.get(j).unwrap_or(&Data::Empty),
+                    rb.get(j).unwrap_or(&Data::Empty),
+                );
                 if !same(x, y) {
                     let w = at(sh, i as u32 + 1, j as u32 + 1);
                     return Err(format!("re-export not stable at {w}: '{x}' then '{y}'"));
@@ -908,7 +976,9 @@ fn check(c: &Case) -> Result<(), String> {
     for sh in SHEETS {
         let n = |b: &Book| grid(b, sh).map(|g| head_of(g).len());
         if n(&book0) != n(&plain) {
-            return Err(format!("{sh}: column count differs between the plain and the ru book"));
+            return Err(format!(
+                "{sh}: column count differs between the plain and the ru book"
+            ));
         }
     }
 
@@ -923,7 +993,9 @@ fn check(c: &Case) -> Result<(), String> {
     let mut outs = outs_of(&book0);
     let mut edited = BTreeSet::new();
     for ((sh, i, j), d) in &planned {
-        let Some(o) = outs.iter_mut().find(|o| o.src == Some(*sh)) else { continue };
+        let Some(o) = outs.iter_mut().find(|o| o.src == Some(*sh)) else {
+            continue;
+        };
         let row = &mut o.grid[*i];
         if row.len() <= *j {
             row.resize(*j + 1, Data::Empty);
@@ -941,11 +1013,11 @@ fn check(c: &Case) -> Result<(), String> {
     if op_count(&m)? != ops0 {
         return Err("preview changed the model".into());
     }
-    let listed = change_cells(&pre, &outs, &book0, &plain, &edited)
-        .map_err(|e| format!("preview: {e}"))?;
+    let listed =
+        change_cells(&pre, &outs, &book0, &plain, &edited).map_err(|e| format!("preview: {e}"))?;
     let rep = import_xlsx(&mut m, &q)?;
-    let got = change_cells(&rep, &outs, &book0, &plain, &edited)
-        .map_err(|e| format!("apply: {e}"))?;
+    let got =
+        change_cells(&rep, &outs, &book0, &plain, &edited).map_err(|e| format!("apply: {e}"))?;
     if got != listed {
         return Err(format!("preview lists {listed:?}, apply lists {got:?}"));
     }
@@ -961,18 +1033,33 @@ fn check(c: &Case) -> Result<(), String> {
         return Err(format!("not applied, yet the model changed: {changed:?}"));
     }
     if let Some(x) = changed.iter().find(|x| !got.contains(*x)) {
-        return Err(format!("model changed where the report lists nothing: {x:?}"));
+        return Err(format!(
+            "model changed where the report lists nothing: {x:?}"
+        ));
     }
     let refused = rep
         .rejected
         .iter()
         .map(|x| (&x.sheet, x.row, x.col, x.reason.as_str()))
-        .chain(rep.ignored.iter().map(|x| (&x.sheet, x.row, x.col, x.reason.as_str())))
-        .chain(rep.conflicts.iter().map(|x| (&x.sheet, x.row, x.col, "conflict")));
+        .chain(
+            rep.ignored
+                .iter()
+                .map(|x| (&x.sheet, x.row, x.col, x.reason.as_str())),
+        )
+        .chain(
+            rep.conflicts
+                .iter()
+                .map(|x| (&x.sheet, x.row, x.col, "conflict")),
+        );
     for (sheet, row, col, why) in refused {
-        let Some(cell) = map_cell(&outs, &book0, &plain, sheet, row, col) else { continue };
+        let Some(cell) = map_cell(&outs, &book0, &plain, sheet, row, col) else {
+            continue;
+        };
         if changed.contains(&cell) {
-            return Err(format!("refused cell {} changed the model ({why})", at(sheet, row, col)));
+            return Err(format!(
+                "refused cell {} changed the model ({why})",
+                at(sheet, row, col)
+            ));
         }
     }
 
@@ -996,7 +1083,9 @@ fn run_prop(cases: u32) {
         ..Config::default()
     };
     let mut runner = TestRunner::new(cfg);
-    match runner.run(&case_st(), |c| check(&c).map_err(|e| TestCaseError::fail(e))) {
+    match runner.run(&case_st(), |c| {
+        check(&c).map_err(|e| TestCaseError::fail(e))
+    }) {
         Ok(()) => {}
         Err(TestError::Fail(why, c)) => {
             panic!("xlprop seed={seed} (rerun: XLPROP_SEED={seed}): {why}\nshrunk case: {c:#?}")
@@ -1037,10 +1126,18 @@ fn fixed_model() -> ModelGen {
             (cyr.clone(), vec![("brick".into(), 200), (cyr.clone(), 100)]),
             ("int".into(), vec![("gypsum".into(), 100)]),
         ],
-        walls: vec![wall(0, 0, Some(true)), wall(1, 1, Some(false)), wall(0, 1, None)],
+        walls: vec![
+            wall(0, 0, Some(true)),
+            wall(1, 1, Some(false)),
+            wall(0, 1, None),
+        ],
         params: (0..7)
             .map(|t| ParamGen {
-                name: if t % 2 == 0 { cyr.clone() } else { "k".repeat(60) },
+                name: if t % 2 == 0 {
+                    cyr.clone()
+                } else {
+                    "k".repeat(60)
+                },
                 ptype: t,
                 openings: t == 3,
                 unit: 2,
@@ -1052,10 +1149,18 @@ fn fixed_model() -> ModelGen {
 
 fn fixed_cases() -> Vec<Case> {
     let every_op = |sheet: usize| {
-        let ops = [CellOp::Change(5), CellOp::Clear, CellOp::Junk(2), CellOp::Other(3)];
-        ops.into_iter()
-            .enumerate()
-            .map(move |(k, op)| CellEdit { sheet, row: k, col: k * 3 + 1, op })
+        let ops = [
+            CellOp::Change(5),
+            CellOp::Clear,
+            CellOp::Junk(2),
+            CellOp::Other(3),
+        ];
+        ops.into_iter().enumerate().map(move |(k, op)| CellEdit {
+            sheet,
+            row: k,
+            col: k * 3 + 1,
+            op,
+        })
     };
     let cells: Vec<CellEdit> = (0..SHEETS.len()).flat_map(every_op).collect();
     let shapes = vec![
@@ -1068,9 +1173,24 @@ fn fixed_cases() -> Vec<Case> {
     ];
     let mut out = vec![];
     for ru in [false, true] {
-        out.push(Case { ru, model: fixed_model(), cells: vec![], shapes: vec![] });
-        out.push(Case { ru, model: fixed_model(), cells: cells.clone(), shapes: vec![] });
-        out.push(Case { ru, model: fixed_model(), cells: cells.clone(), shapes: shapes.clone() });
+        out.push(Case {
+            ru,
+            model: fixed_model(),
+            cells: vec![],
+            shapes: vec![],
+        });
+        out.push(Case {
+            ru,
+            model: fixed_model(),
+            cells: cells.clone(),
+            shapes: vec![],
+        });
+        out.push(Case {
+            ru,
+            model: fixed_model(),
+            cells: cells.clone(),
+            shapes: shapes.clone(),
+        });
     }
     out
 }

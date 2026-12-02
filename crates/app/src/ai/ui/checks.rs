@@ -156,7 +156,15 @@ pub fn tab(
                 ui.separator();
                 super::norms::section(ui, &mut st.checks.norms, cx, acts, hot);
                 ui.separator();
-                view(ui, &st.checks, cx.th, cx.cat, units::active_units(), acts, hot)
+                view(
+                    ui,
+                    &st.checks,
+                    cx.th,
+                    cx.cat,
+                    units::active_units(),
+                    acts,
+                    hot,
+                )
             })
             .inner;
         if run {
@@ -581,8 +589,18 @@ mod tests {
         with.total = 1;
         assert!(shares_with_findings(&with));
         assert!(!shares_with_findings(&Checks::default()), "never run");
-        assert!(!shares_with_findings(&Checks { ran: true, ..Checks::default() }), "clean");
-        assert!(!shares_with_findings(&Checks { ran: true, failed: true, ..Checks::default() }));
+        assert!(
+            !shares_with_findings(&Checks {
+                ran: true,
+                ..Checks::default()
+            }),
+            "clean"
+        );
+        assert!(!shares_with_findings(&Checks {
+            ran: true,
+            failed: true,
+            ..Checks::default()
+        }));
     }
 
     #[test]

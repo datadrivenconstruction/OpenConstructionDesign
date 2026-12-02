@@ -14,7 +14,7 @@ use crate::project::rules::rule;
 use super::layout::{Lay, STEEL_R};
 use super::route::{Piping, Placed, Seg};
 use super::topo::Topo;
-use super::{EqKind, End, Svc};
+use super::{End, EqKind, Svc};
 
 /// Tolerance of a clearance, m: rounding of the routed coordinates.
 const TOL: f64 = 1e-6;
@@ -89,7 +89,11 @@ pub(super) fn access_of(i: &Placed, lay: &Lay) -> Option<String> {
         .iter()
         .find(|p| {
             let up = i.op.z - p.deck;
-            let plan = point_box(v3(i.op.x, i.op.y, 0.0), v3(p.lo.x, p.lo.y, 0.0), v3(p.hi.x, p.hi.y, 0.0));
+            let plan = point_box(
+                v3(i.op.x, i.op.y, 0.0),
+                v3(p.lo.x, p.lo.y, 0.0),
+                v3(p.hi.x, p.hi.y, 0.0),
+            );
             up >= -TOL && up <= reach + TOL && plan <= rh + TOL
         })
         .map(|p| p.tag.clone())
@@ -109,17 +113,29 @@ pub(super) fn run(t: &Topo, lay: &Lay, p: &Piping) -> Report {
         for (ni, n) in e.nozzles.iter().enumerate() {
             nozzles += 1;
             let end = End { eq: ei, nz: ni };
-            let on = t.lines.get(n.line).map_or(0, |l| l.all_ends().iter().filter(|x| **x == end).count());
+            let on = t
+                .lines
+                .get(n.line)
+                .map_or(0, |l| l.all_ends().iter().filter(|x| **x == end).count());
             let routed = p.segs.iter().any(|s| s.stub == Some(end));
             if on == 1 && routed {
                 connected += 1;
             } else {
-                bad("connect", format!("{}.{} is on {on} lines, routed: {routed}", e.tag, n.name));
+                bad(
+                    "connect",
+                    format!("{}.{} is on {on} lines, routed: {routed}", e.tag, n.name),
+                );
             }
         }
     }
     for u in &p.unrouted {
-        bad("route", format!("no route reached {}.{}", t.eqs[u.eq].tag, t.eqs[u.eq].nozzles[u.nz].name));
+        bad(
+            "route",
+            format!(
+                "no route reached {}.{}",
+                t.eqs[u.eq].tag, t.eqs[u.eq].nozzles[u.nz].name
+            ),
+        );
     }
 
     // pipe to pipe
@@ -134,7 +150,15 @@ pub(super) fn run(t: &Topo, lay: &Lay, p: &Piping) -> Report {
             let m = seg_seg_dist(a.a, a.b, b.a, b.b) - (a.env + b.env + gap);
             min_margin = min_margin.min(m);
             if m < -TOL {
-                bad("pipe_pipe", format!("{} and {} are {:.0} mm too close", num(a), num(b), -m * 1000.0));
+                bad(
+                    "pipe_pipe",
+                    format!(
+                        "{} and {} are {:.0} mm too close",
+                        num(a),
+                        num(b),
+                        -m * 1000.0
+                    ),
+                );
             }
         }
     }
@@ -156,7 +180,10 @@ pub(super) fn run(t: &Topo, lay: &Lay, p: &Piping) -> Report {
         for f in &lay.flues {
             let r = v3(f.d / 2.0, f.d / 2.0, 0.0);
             if seg_box(s.a, s.b, f.at - r, v3(f.at.x, f.at.y, f.top) + r) < need(s) {
-                bad("pipe_unit", format!("{} runs into the flue of {}", num(s), f.tag));
+                bad(
+                    "pipe_unit",
+                    format!("{} runs into the flue of {}", num(s), f.tag),
+                );
             }
         }
         for st in &lay.steel {
@@ -164,7 +191,10 @@ pub(super) fn run(t: &Topo, lay: &Lay, p: &Piping) -> Report {
                 continue;
             }
             if seg_seg_dist(s.a, s.b, st.a, st.b) < s.env + STEEL_R - TOL {
-                bad("pipe_steel", format!("{} runs into a {} of {}", num(s), st.kind.name(), st.of));
+                bad(
+                    "pipe_steel",
+                    format!("{} runs into a {} of {}", num(s), st.kind.name(), st.of),
+                );
             }
         }
     }
@@ -173,16 +203,33 @@ pub(super) fn run(t: &Topo, lay: &Lay, p: &Piping) -> Report {
     let headroom = rule("plant.access.headroom");
     let walk = lay.zones.iter().find(|z| z.kind == "walkway");
     for z in &lay.zones {
-        for e in t.eqs.iter().filter(|e| e.tag != z.tag && e.kind != EqKind::Sump) {
+        for e in t
+            .eqs
+            .iter()
+            .filter(|e| e.tag != z.tag && e.kind != EqKind::Sump)
+        {
             if e.body().into_iter().any(|b| overlap(b, (z.lo, z.hi))) {
-                bad("zone", format!("{} stands in the {} zone {}", e.tag, z.kind, z.tag));
+                bad(
+                    "zone",
+                    format!("{} stands in the {} zone {}", e.tag, z.kind, z.tag),
+                );
             }
         }
         if z.kind == "front" || z.kind == "walkway" {
-            for s in p.segs.iter().filter(|s| s.a.z.min(s.b.z) < headroom && s.a.z.max(s.b.z) > 0.0) {
-                let own = t.lines[s.line].all_ends().iter().any(|x| t.eqs[x.eq].tag == z.tag);
+            for s in p
+                .segs
+                .iter()
+                .filter(|s| s.a.z.min(s.b.z) < headroom && s.a.z.max(s.b.z) > 0.0)
+            {
+                let own = t.lines[s.line]
+                    .all_ends()
+                    .iter()
+                    .any(|x| t.eqs[x.eq].tag == z.tag);
                 if !own && seg_box(s.a, s.b, z.lo, z.hi) < s.env - TOL {
-                    bad("zone", format!("{} runs low through the {} zone {}", num(s), z.kind, z.tag));
+                    bad(
+                        "zone",
+                        format!("{} runs low through the {} zone {}", num(s), z.kind, z.tag),
+                    );
                 }
             }
         }
@@ -190,18 +237,30 @@ pub(super) fn run(t: &Topo, lay: &Lay, p: &Piping) -> Report {
     if let Some(w) = walk {
         for pf in &lay.platforms {
             if overlap((pf.lo, pf.hi), (w.lo, w.hi))
-                || std::iter::once(&pf.access).chain(&pf.extra).any(|a| overlap((a.lo, a.hi), (w.lo, w.hi)))
+                || std::iter::once(&pf.access)
+                    .chain(&pf.extra)
+                    .any(|a| overlap((a.lo, a.hi), (w.lo, w.hi)))
             {
-                bad("zone", format!("{} or its {} stands in the walkway", pf.tag, pf.access.kind));
+                bad(
+                    "zone",
+                    format!("{} or its {} stands in the walkway", pf.tag, pf.access.kind),
+                );
             }
         }
     }
     // nothing but the tanks stands inside their bund, and the posts of the rack clear the units
     if let Some(b) = &lay.bund {
         let inside = (v3(b.lo.x, b.lo.y, -1.0), v3(b.hi.x, b.hi.y, 100.0));
-        for e in t.eqs.iter().filter(|e| e.kind.in_row() && !b.tanks.contains(&e.tag)) {
+        for e in t
+            .eqs
+            .iter()
+            .filter(|e| e.kind.in_row() && !b.tanks.contains(&e.tag))
+        {
             if e.body().into_iter().any(|x| overlap(x, inside)) {
-                bad("bund", format!("{} stands inside the bund of {}", e.tag, b.tanks.join(", ")));
+                bad(
+                    "bund",
+                    format!("{} stands inside the bund of {}", e.tag, b.tanks.join(", ")),
+                );
             }
         }
         if let Some(w) = walk {
@@ -210,9 +269,16 @@ pub(super) fn run(t: &Topo, lay: &Lay, p: &Piping) -> Report {
             }
         }
     }
-    for st in lay.steel.iter().filter(|s| s.of == "rack" && s.kind == super::SteelKind::Post) {
+    for st in lay
+        .steel
+        .iter()
+        .filter(|s| s.of == "rack" && s.kind == super::SteelKind::Post)
+    {
         for e in t.eqs.iter().filter(|e| e.kind.in_row()) {
-            if e.body().into_iter().any(|(lo, hi)| seg_box(st.a, st.b, lo, hi) < STEEL_R - TOL) {
+            if e.body()
+                .into_iter()
+                .any(|(lo, hi)| seg_box(st.a, st.b, lo, hi) < STEEL_R - TOL)
+            {
                 bad("pipe_steel", format!("a rack post stands in {}", e.tag));
             }
         }
@@ -221,7 +287,10 @@ pub(super) fn run(t: &Topo, lay: &Lay, p: &Piping) -> Report {
     let h = &lay.hall;
     for e in t.eqs.iter().filter(|e| e.kind.in_row()) {
         for (lo, hi) in e.body() {
-            let d = (lo.x - h.x0).min(h.x1 - hi.x).min(lo.y - h.y0).min(h.y1 - hi.y);
+            let d = (lo.x - h.x0)
+                .min(h.x1 - hi.x)
+                .min(lo.y - h.y0)
+                .min(h.y1 - hi.y);
             if d < wall - TOL {
                 bad("wall", format!("{} is {:.2} m from a wall", e.tag, d));
                 break;
@@ -236,17 +305,32 @@ pub(super) fn run(t: &Topo, lay: &Lay, p: &Piping) -> Report {
         if access_of(i, lay).is_some() {
             in_reach += 1;
         } else {
-            bad("reach", format!("{} at {:.2} m on {} is out of reach", i.tag, i.op.z, t.lines[i.line].number()));
+            bad(
+                "reach",
+                format!(
+                    "{} at {:.2} m on {} is out of reach",
+                    i.tag,
+                    i.op.z,
+                    t.lines[i.line].number()
+                ),
+            );
         }
     }
 
     // drains fall
     let slope = rule("plant.pipe.drain_slope") / 100.0;
-    for s in p.segs.iter().filter(|s| t.lines[s.line].svc == Svc::Dr && s.stub.is_none() && !s.vertical()) {
+    for s in p
+        .segs
+        .iter()
+        .filter(|s| t.lines[s.line].svc == Svc::Dr && s.stub.is_none() && !s.vertical())
+    {
         let d = s.b - s.a;
         let plan = (d.x * d.x + d.y * d.y).sqrt();
         if d.z.abs() < slope * plan - TOL {
-            bad("drain", format!("{} falls {:.2} % only", num(s), d.z.abs() / plan * 100.0));
+            bad(
+                "drain",
+                format!("{} falls {:.2} % only", num(s), d.z.abs() / plan * 100.0),
+            );
         }
     }
 
@@ -256,7 +340,11 @@ pub(super) fn run(t: &Topo, lay: &Lay, p: &Piping) -> Report {
         nozzles,
         connected,
         pipe_pairs: pairs,
-        min_margin: if min_margin.is_finite() { min_margin } else { 0.0 },
+        min_margin: if min_margin.is_finite() {
+            min_margin
+        } else {
+            0.0
+        },
         valves: ops.len(),
         valves_in_reach: in_reach,
     }

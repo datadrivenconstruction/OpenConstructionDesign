@@ -28,7 +28,10 @@ fn click(e: &mut Editor, x: f64, y: f64) -> Vec<Sel> {
 #[test]
 fn click_picks_the_line_and_nothing_beside_it() {
     let mut e = editor();
-    let g = e.model.add_grid(&GridSpec::line("A", (3.0, 0.0), (3.0, 10.0))).unwrap();
+    let g = e
+        .model
+        .add_grid(&GridSpec::line("A", (3.0, 0.0), (3.0, 10.0)))
+        .unwrap();
     let r = e.model.add_ref_plane("p", (6.0, 0.0), (6.0, 10.0)).unwrap();
     e.reload().unwrap();
     assert_eq!(click(&mut e, 3.0, 5.0), vec![sel("grid", g)]);
@@ -66,7 +69,10 @@ fn a_grid_outside_the_level_range_is_not_pickable() {
 #[test]
 fn delete_is_one_undo_step_and_selection_clears() {
     let mut e = editor();
-    let g = e.model.add_grid(&GridSpec::line("A", (3.0, 0.0), (3.0, 10.0))).unwrap();
+    let g = e
+        .model
+        .add_grid(&GridSpec::line("A", (3.0, 0.0), (3.0, 10.0)))
+        .unwrap();
     let r = e.model.add_ref_plane("p", (6.0, 0.0), (6.0, 10.0)).unwrap();
     e.reload().unwrap();
     e.selection = vec![sel("grid", g), sel("ref_plane", r)];
@@ -81,7 +87,10 @@ fn delete_is_one_undo_step_and_selection_clears() {
 #[test]
 fn whole_axis_move_follows_the_pick_outline_and_undoes() {
     let mut e = editor();
-    let g = e.model.add_grid(&GridSpec::line("A", (3.0, 0.0), (3.0, 10.0))).unwrap();
+    let g = e
+        .model
+        .add_grid(&GridSpec::line("A", (3.0, 0.0), (3.0, 10.0)))
+        .unwrap();
     e.reload().unwrap();
     let f = super::of_sel(sel("grid", g)).unwrap();
     let super::Cap::Yes(target) = f.target else {
@@ -89,8 +98,10 @@ fn whole_axis_move_follows_the_pick_outline_and_undoes() {
     };
     let t = target(g);
     assert_eq!(t, Target::Grid(g));
-    e.run_op(OpFn(Arc::new(move |m: &mut Model| m.move_elements(&[t], (2.0, 0.0)))))
-        .unwrap();
+    e.run_op(OpFn(Arc::new(move |m: &mut Model| {
+        m.move_elements(&[t], (2.0, 0.0))
+    })))
+    .unwrap();
     let code = structx::code_of("grid").unwrap();
     assert_eq!(e.struct_fp.rings(code, g)[0][0], v2(5.0, 0.0));
     e.undo();
@@ -100,7 +111,10 @@ fn whole_axis_move_follows_the_pick_outline_and_undoes() {
 #[test]
 fn panel_fields_and_rename_are_single_undo_steps() {
     let mut e = editor();
-    let g = e.model.add_grid(&GridSpec::line("A", (3.0, 0.0), (3.0, 10.0))).unwrap();
+    let g = e
+        .model
+        .add_grid(&GridSpec::line("A", (3.0, 0.0), (3.0, 10.0)))
+        .unwrap();
     let r = e.model.add_ref_plane("p", (6.0, 0.0), (6.0, 10.0)).unwrap();
     for (kind, id) in [("grid", g), ("ref_plane", r)] {
         let mut v = values(&e.model, kind, id).unwrap();
@@ -108,17 +122,23 @@ fn panel_fields_and_rename_are_single_undo_steps() {
         v[0] += 1.5;
         v[2] += 1.5;
         let vals = v.clone();
-        e.run_op(OpFn(Arc::new(move |m: &mut Model| apply(m, kind, id, &vals))))
-            .unwrap();
+        e.run_op(OpFn(Arc::new(move |m: &mut Model| {
+            apply(m, kind, id, &vals)
+        })))
+        .unwrap();
         assert_eq!(values(&e.model, kind, id).unwrap(), v);
         e.undo();
         assert_eq!(values(&e.model, kind, id).unwrap()[0], v[0] - 1.5);
     }
-    e.run_op(OpFn(Arc::new(move |m: &mut Model| rename_datum(m, "grid", g, "Z"))))
-        .unwrap();
+    e.run_op(OpFn(Arc::new(move |m: &mut Model| {
+        rename_datum(m, "grid", g, "Z")
+    })))
+    .unwrap();
     assert_eq!(e.model.grid(g).unwrap().name, "Z");
-    e.run_op(OpFn(Arc::new(move |m: &mut Model| rename_datum(m, "ref_plane", r, "Q"))))
-        .unwrap();
+    e.run_op(OpFn(Arc::new(move |m: &mut Model| {
+        rename_datum(m, "ref_plane", r, "Q")
+    })))
+    .unwrap();
     assert_eq!(e.model.ref_plane(r).unwrap().0, "Q");
     e.undo();
     e.undo();
@@ -129,10 +149,17 @@ fn panel_fields_and_rename_are_single_undo_steps() {
 #[test]
 fn a_taken_grid_name_is_refused_without_a_change() {
     let mut e = editor();
-    e.model.add_grid(&GridSpec::line("A", (0.0, 0.0), (0.0, 5.0))).unwrap();
-    let b = e.model.add_grid(&GridSpec::line("B", (4.0, 0.0), (4.0, 5.0))).unwrap();
+    e.model
+        .add_grid(&GridSpec::line("A", (0.0, 0.0), (0.0, 5.0)))
+        .unwrap();
+    let b = e
+        .model
+        .add_grid(&GridSpec::line("B", (4.0, 0.0), (4.0, 5.0)))
+        .unwrap();
     let head = e.model.change_head();
-    let r = e.run_op(OpFn(Arc::new(move |m: &mut Model| rename_datum(m, "grid", b, "A"))));
+    let r = e.run_op(OpFn(Arc::new(move |m: &mut Model| {
+        rename_datum(m, "grid", b, "A")
+    })));
     assert!(r.is_err());
     assert_eq!(e.model.change_head(), head);
 }

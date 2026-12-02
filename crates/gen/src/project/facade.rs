@@ -20,7 +20,12 @@ const SILL: f64 = 0.9;
 const HEIGHTS: [&str; 12] = [
     "H2.7", "H3.0", "H3.3", "H3.6", "H3.9", "H4.2", "H4.5", "H4.8", "H5.1", "H5.4", "H5.7", "H6.0",
 ];
-const WIDTHS: [(f64, &str); 4] = [(2.4, "W2400"), (3.0, "W3000"), (3.6, "W3600"), (4.8, "W4800")];
+const WIDTHS: [(f64, &str); 4] = [
+    (2.4, "W2400"),
+    (3.0, "W3000"),
+    (3.6, "W3600"),
+    (4.8, "W4800"),
+];
 const PAD: f64 = 1.5;
 const MAX_PADS: usize = 900;
 /// Nearest two trees of a site stand this far apart, m.
@@ -121,7 +126,14 @@ fn openings_in(l: &GLayout, wi: usize, lo: f64, hi: f64) -> Vec<usize> {
 }
 
 /// Puts a window of `width` centred in [lo, hi] if it keeps its margins; true when placed.
-pub(super) fn add_window(l: &mut GLayout, wi: usize, (lo, hi): (f64, f64), width: f64, sill: f64, height: f64) -> bool {
+pub(super) fn add_window(
+    l: &mut GLayout,
+    wi: usize,
+    (lo, hi): (f64, f64),
+    width: f64,
+    sill: f64,
+    height: f64,
+) -> bool {
     let room = hi - lo - 2.0 * BAY_MARGIN;
     let w = width.min(room);
     if w < 0.6 || height < 0.6 {
@@ -147,7 +159,10 @@ pub(super) fn add_window(l: &mut GLayout, wi: usize, (lo, hi): (f64, f64), width
 /// The window goes nearest the bay's middle where the strip before it (1 m into the room, as
 /// the fit-out keeps it) is clear of the `tall` bodies already standing; else in the middle.
 pub(super) fn relight(l: &mut GLayout, ri: usize, h: f64, tall: &[[f64; 4]]) -> bool {
-    let mut cand: Vec<Bay> = bays(l).into_iter().filter(|b| b.room == Some(ri) && !b.door).collect();
+    let mut cand: Vec<Bay> = bays(l)
+        .into_iter()
+        .filter(|b| b.room == Some(ri) && !b.door)
+        .collect();
     cand.sort_by(|a, b| (b.hi - b.lo).total_cmp(&(a.hi - a.lo)));
     let height = (h - 1.2).clamp(0.9, 1.5);
     for b in &cand {
@@ -157,15 +172,28 @@ pub(super) fn relight(l: &mut GLayout, ri: usize, h: f64, tall: &[[f64; 4]]) -> 
         }
         let (first, last) = (b.lo + BAY_MARGIN, b.hi - BAY_MARGIN - w);
         let mid = (first + last) / 2.0;
-        let mut at_: Vec<f64> = (0..=((last - first) / 0.05).floor() as usize).map(|i| first + i as f64 * 0.05).chain([mid]).collect();
+        let mut at_: Vec<f64> = (0..=((last - first) / 0.05).floor() as usize)
+            .map(|i| first + i as f64 * 0.05)
+            .chain([mid])
+            .collect();
         at_.sort_by(|x, y| (x - mid).abs().total_cmp(&(y - mid).abs()));
         for a in at_ {
-            if !before_tall(l, b, a, w, tall) && add_window(l, b.wall, (a - BAY_MARGIN, a + w + BAY_MARGIN), w, SILL, height) {
+            if !before_tall(l, b, a, w, tall)
+                && add_window(
+                    l,
+                    b.wall,
+                    (a - BAY_MARGIN, a + w + BAY_MARGIN),
+                    w,
+                    SILL,
+                    height,
+                )
+            {
                 return true;
             }
         }
     }
-    cand.iter().any(|b| add_window(l, b.wall, (b.lo, b.hi), 1.5, SILL, height))
+    cand.iter()
+        .any(|b| add_window(l, b.wall, (b.lo, b.hi), 1.5, SILL, height))
 }
 
 /// Whether the strip 1 m into the room before a window of bay `b` from `a`, `w` wide, meets a
@@ -180,13 +208,19 @@ fn before_tall(l: &GLayout, b: &Bay, a: f64, w: f64, tall: &[[f64; 4]]) -> bool 
             [half, half + 1.0].map(|d| (m.0 - n.0 * d, m.1 - n.1 * d))
         })
         .collect();
-    let strip = pts.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |r, p| [r[0].min(p.0), r[1].min(p.1), r[2].max(p.0), r[3].max(p.1)]);
+    let strip = pts
+        .iter()
+        .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |r, p| {
+            [r[0].min(p.0), r[1].min(p.1), r[2].max(p.0), r[3].max(p.1)]
+        });
     tall.iter().any(|t| super::fit_rules::hit(t, &strip))
 }
 
 fn fixture(family: &'static str, ty: &'static str, p: P, n: P) -> GFixture {
     // local +y of a facade family points out of the building
-    GFixture { scale: 1.0, min_clear: 0.0,
+    GFixture {
+        scale: 1.0,
+        min_clear: 0.0,
         family,
         ty,
         at: p,
@@ -204,8 +238,20 @@ fn face(l: &GLayout, wi: usize, side: f64, t: f64, off: f64) -> P {
 }
 
 /// A facade family on the outer face of wall `wi`, `t` along it, facing out there.
-fn on_face(l: &GLayout, wi: usize, side: f64, t: f64, family: &'static str, ty: &'static str) -> GFixture {
-    fixture(family, ty, face(l, wi, side, t, 0.0), normal(&l.walls[wi], side, t))
+fn on_face(
+    l: &GLayout,
+    wi: usize,
+    side: f64,
+    t: f64,
+    family: &'static str,
+    ty: &'static str,
+) -> GFixture {
+    fixture(
+        family,
+        ty,
+        face(l, wi, side, t, 0.0),
+        normal(&l.walls[wi], side, t),
+    )
 }
 
 struct Bay {
@@ -228,7 +274,9 @@ fn bays(l: &GLayout) -> Vec<Bay> {
         let s = stops(l, wi);
         for p in s.windows(2) {
             let (lo, hi) = (p[0], p[1]);
-            let door = openings_in(l, wi, lo, hi).iter().any(|&i| l.openings[i].door);
+            let door = openings_in(l, wi, lo, hi)
+                .iter()
+                .any(|&i| l.openings[i].door);
             out.push(Bay {
                 wall: wi,
                 side,
@@ -246,12 +294,22 @@ fn bays(l: &GLayout) -> Vec<Bay> {
 /// the mullion module, spandrel band and section are rules. A curved wall takes one piece per
 /// module, so the chords follow the arc.
 fn curtain_bay(l: &GLayout, b: &Bay, h: f64) -> Vec<GCurtain> {
-    let (module, spandrel) = (rule("facade.curtain_module"), rule("facade.curtain_spandrel"));
-    let mullion = (rule("facade.curtain_mullion_w"), rule("facade.curtain_mullion_d"));
+    let (module, spandrel) = (
+        rule("facade.curtain_module"),
+        rule("facade.curtain_spandrel"),
+    );
+    let mullion = (
+        rule("facade.curtain_mullion_w"),
+        rule("facade.curtain_mullion_d"),
+    );
     // the axis of the mullions: the gap and half their depth beyond the wall's outer face
     let off = rule("facade.curtain_gap") + mullion.1 / 2.0;
     let w = &l.walls[b.wall];
-    let pieces = if w.bulge.abs() > 1e-9 { ((b.hi - b.lo) / module).ceil().max(1.0) as usize } else { 1 };
+    let pieces = if w.bulge.abs() > 1e-9 {
+        ((b.hi - b.lo) / module).ceil().max(1.0) as usize
+    } else {
+        1
+    };
     let spandrel = spandrel.min(h / 2.0);
     (0..pieces)
         .map(|i| {
@@ -296,7 +354,9 @@ fn skin(l: &mut GLayout, sys: FacadeSystem, rhythm: f64, h: f64) -> Vec<GCurtain
                 l.openings.remove(i);
             }
             let placed = match sys {
-                FacadeSystem::Ribbon => add_window(l, wi, (lo, hi), span, SILL, (h - 1.4).clamp(0.9, 1.5)),
+                FacadeSystem::Ribbon => {
+                    add_window(l, wi, (lo, hi), span, SILL, (h - 1.4).clamp(0.9, 1.5))
+                }
                 FacadeSystem::Curtain => add_window(l, wi, (lo, hi), span, 0.1, (h - 0.6).max(2.0)),
                 FacadeSystem::Panels => {
                     let n = ((span / rhythm).round() as usize).max(1);
@@ -304,7 +364,14 @@ fn skin(l: &mut GLayout, sys: FacadeSystem, rhythm: f64, h: f64) -> Vec<GCurtain
                     let mut any = false;
                     for k in 0..n {
                         let c = lo + step * (k as f64 + 0.5);
-                        any |= add_window(l, wi, (c - step / 2.0, c + step / 2.0), 0.9, 0.3, (h - 0.9).max(1.5));
+                        any |= add_window(
+                            l,
+                            wi,
+                            (c - step / 2.0, c + step / 2.0),
+                            0.9,
+                            0.3,
+                            (h - 0.9).max(1.5),
+                        );
                     }
                     any
                 }
@@ -319,8 +386,16 @@ fn skin(l: &mut GLayout, sys: FacadeSystem, rhythm: f64, h: f64) -> Vec<GCurtain
             // one wall per run of bays between doors: the piers between bays are glazed over
             FacadeSystem::Curtain if !b.door => match runs.last_mut() {
                 // only a bay that starts where the run ends continues it
-                Some(r) if r.wall == b.wall && !r.closed && (r.hi - b.lo).abs() < 1e-6 => r.hi = b.hi,
-                _ => runs.push(Run { wall: b.wall, side: b.side, lo: b.lo, hi: b.hi, closed: false }),
+                Some(r) if r.wall == b.wall && !r.closed && (r.hi - b.lo).abs() < 1e-6 => {
+                    r.hi = b.hi
+                }
+                _ => runs.push(Run {
+                    wall: b.wall,
+                    side: b.side,
+                    lo: b.lo,
+                    hi: b.hi,
+                    closed: false,
+                }),
             },
             FacadeSystem::Curtain => {
                 // a door ends the run before it, whatever wall the run is on
@@ -339,7 +414,12 @@ fn skin(l: &mut GLayout, sys: FacadeSystem, rhythm: f64, h: f64) -> Vec<GCurtain
             FacadeSystem::Panels if !b.door => {
                 let ops: Vec<(f64, f64)> = openings_in(l, wi, lo, hi)
                     .iter()
-                    .map(|&i| (l.openings[i].along, l.openings[i].along + l.openings[i].width))
+                    .map(|&i| {
+                        (
+                            l.openings[i].along,
+                            l.openings[i].along + l.openings[i].width,
+                        )
+                    })
                     .collect();
                 let mut t = lo + 0.05;
                 while t + 1.2 <= hi - 0.05 {
@@ -356,7 +436,14 @@ fn skin(l: &mut GLayout, sys: FacadeSystem, rhythm: f64, h: f64) -> Vec<GCurtain
         }
     }
     for r in runs {
-        let b = Bay { wall: r.wall, side: r.side, lo: r.lo, hi: r.hi, room: None, door: false };
+        let b = Bay {
+            wall: r.wall,
+            side: r.side,
+            lo: r.lo,
+            hi: r.hi,
+            room: None,
+            door: false,
+        };
         curtains.extend(curtain_bay(l, &b, h));
     }
     curtains
@@ -381,7 +468,10 @@ fn balconies(l: &mut GLayout, kind: Balconies, habitable: &[bool], h: f64, glaze
     };
     let mut best: Vec<Option<Bay>> = (0..l.rooms.len()).map(|_| None).collect();
     for b in bays(l) {
-        let Some(r) = b.room.filter(|&r| habitable.get(r).copied().unwrap_or(false)) else {
+        let Some(r) = b
+            .room
+            .filter(|&r| habitable.get(r).copied().unwrap_or(false))
+        else {
             continue;
         };
         if b.door || b.hi - b.lo < WIDTHS[0].0 + 0.4 {
@@ -406,7 +496,14 @@ fn balconies(l: &mut GLayout, kind: Balconies, habitable: &[bool], h: f64, glaze
             for i in drop {
                 l.openings.remove(i);
             }
-            let ok = add_window(l, b.wall, (c - w / 2.0, c + w / 2.0), w - 0.6, 0.0, (h - 0.4).min(2.3));
+            let ok = add_window(
+                l,
+                b.wall,
+                (c - w / 2.0, c + w / 2.0),
+                w - 0.6,
+                0.0,
+                (h - 0.4).min(2.3),
+            );
             if !ok {
                 l.openings.extend(keep);
             }
@@ -424,17 +521,34 @@ fn canopies(l: &mut GLayout) {
         }
         let Some(side) = outward(l, wi) else { continue };
         for o in l.openings.iter().filter(|o| o.wall == wi && o.door) {
-            let ty = if o.width > 1.6 { "6000x2400" } else { "3600x1800" };
-            add.push(on_face(l, wi, side, o.along + o.width / 2.0, "Entrance Canopy", ty));
+            let ty = if o.width > 1.6 {
+                "6000x2400"
+            } else {
+                "3600x1800"
+            };
+            add.push(on_face(
+                l,
+                wi,
+                side,
+                o.along + o.width / 2.0,
+                "Entrance Canopy",
+                ty,
+            ));
         }
     }
     l.fixtures.extend(add);
 }
 
 fn bbox(r: &[P]) -> (P, P) {
-    r.iter().fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(lo, hi), p| {
-        ((lo.0.min(p.0), lo.1.min(p.1)), (hi.0.max(p.0), hi.1.max(p.1)))
-    })
+    r.iter().fold(
+        ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)),
+        |(lo, hi), p| {
+            (
+                (lo.0.min(p.0), lo.1.min(p.1)),
+                (hi.0.max(p.0), hi.1.max(p.1)),
+            )
+        },
+    )
 }
 
 /// Distance from `p` to the outline of the ground slab, its holes included.
@@ -454,15 +568,22 @@ fn site(l: &mut GLayout, band: f64, trees: u32, courtyard: Option<&[P]>) -> Resu
     let (lo, hi) = bbox(&l.slab);
     let clear = WallRole::Exterior.thickness() / 2.0 + PAD / 2.0;
     // the paving band takes the storey's free slots like a planting, the reserve kept for the trees
-    let free = (super::slots::FIXTURES_MAX as usize).saturating_sub(l.fixtures.len() + super::landscape::reserve());
+    let free = (super::slots::FIXTURES_MAX as usize)
+        .saturating_sub(l.fixtures.len() + super::landscape::reserve());
     let paving = |band: f64| {
         let mut pads = vec![];
         if band > 0.0 {
             let reach = band + PAD;
-            let (nx, ny) = (((hi.0 - lo.0 + 2.0 * reach) / PAD) as usize, ((hi.1 - lo.1 + 2.0 * reach) / PAD) as usize);
+            let (nx, ny) = (
+                ((hi.0 - lo.0 + 2.0 * reach) / PAD) as usize,
+                ((hi.1 - lo.1 + 2.0 * reach) / PAD) as usize,
+            );
             for i in 0..=nx {
                 for j in 0..=ny {
-                    let p = (lo.0 - reach + PAD * (i as f64 + 0.5), lo.1 - reach + PAD * (j as f64 + 0.5));
+                    let p = (
+                        lo.0 - reach + PAD * (i as f64 + 0.5),
+                        lo.1 - reach + PAD * (j as f64 + 0.5),
+                    );
                     let d = to_outline(l, p);
                     if !built_on(l, p) && d >= clear - 1e-9 && d <= band + clear {
                         pads.push(p);
@@ -492,7 +613,9 @@ fn site(l: &mut GLayout, band: f64, trees: u32, courtyard: Option<&[P]>) -> Resu
     };
     // species and turn per tree from the library's Tree family and the site's tree mix; the
     // seed is the plot box, so a site keeps its trees and another site gets other ones
-    let seed = [lo.0, lo.1, hi.0, hi.1].iter().fold(0u64, |a, v| a.rotate_left(17) ^ (v * 1000.0).round() as i64 as u64);
+    let seed = [lo.0, lo.1, hi.0, hi.1].iter().fold(0u64, |a, v| {
+        a.rotate_left(17) ^ (v * 1000.0).round() as i64 as u64
+    });
     let mut spots: Vec<Spot> = vec![];
     if trees > 0 {
         let (in_court, out) = match courtyard {
@@ -500,7 +623,12 @@ fn site(l: &mut GLayout, band: f64, trees: u32, courtyard: Option<&[P]>) -> Resu
             None => (0, trees),
         };
         let total = (out + in_court) as usize + land.rows.len();
-        let picks = super::trees::sequence(&super::trees::mix_name(), &super::trees::season_name(), seed, total);
+        let picks = super::trees::sequence(
+            &super::trees::mix_name(),
+            &super::trees::season_name(),
+            seed,
+            total,
+        );
         if picks.len() < total {
             return Err(GenError::Infeasible(format!(
                 "the tree mix `{}` in the season `{}` has no plantable type in the library family Tree",
@@ -538,13 +666,21 @@ fn site(l: &mut GLayout, band: f64, trees: u32, courtyard: Option<&[P]>) -> Resu
             .map(|se| super::trees::sequence(&super::trees::mix_name(), se, seed, total))
             .collect();
         let nominal: Vec<f64> = (0..total)
-            .map(|k| seasons.iter().filter_map(|v| v.get(k)).map(|t| crown(t.0)).fold(crown(picks[k].0), f64::max))
+            .map(|k| {
+                seasons
+                    .iter()
+                    .filter_map(|v| v.get(k))
+                    .map(|t| crown(t.0))
+                    .fold(crown(picks[k].0), f64::max)
+            })
             .collect();
         // the widest crown of the mix in any season: a row's place keeps its room for any of them
         let widest = seasons.iter().flatten().map(|t| crown(t.0)).fold(
             super::trees::season_names()
                 .iter()
-                .flat_map(|se| super::trees::sequence(&super::trees::mix_name(), se, seed, POOL_PROBE))
+                .flat_map(|se| {
+                    super::trees::sequence(&super::trees::mix_name(), se, seed, POOL_PROBE)
+                })
                 .map(|t| crown(t.0))
                 .fold(0.0, f64::max),
             f64::max,
@@ -554,19 +690,27 @@ fn site(l: &mut GLayout, band: f64, trees: u32, courtyard: Option<&[P]>) -> Resu
         let crowns: Vec<f64> = mine.iter().map(|m| m.1).collect();
         // a tree stands its spacing and, round the corners of the ring too, a crown's width from the others
         let apart = |spots: &[Spot], p: P, c: f64| {
-            spots.iter().all(|q| len(sub(q.0, p)) >= TREE_SPACING.max(0.5 * (q.4 + c) * super::trees::GROUP_STEP))
+            spots.iter().all(|q| {
+                len(sub(q.0, p)) >= TREE_SPACING.max(0.5 * (q.4 + c) * super::trees::GROUP_STEP)
+            })
         };
-        let places = super::trees::grouped(seed, &crowns, perim)
-            .unwrap_or_else(|| (0..mine.len()).map(|k| perim * k as f64 / mine.len().max(1) as f64).collect());
+        let places = super::trees::grouped(seed, &crowns, perim).unwrap_or_else(|| {
+            (0..mine.len())
+                .map(|k| perim * k as f64 / mine.len().max(1) as f64)
+                .collect()
+        });
         for (k, (((ty, turn), c), s)) in mine.into_iter().zip(places).enumerate() {
             // a little outward of the ring, and a step along it when the place is taken
             let o = RING_SWAY * super::trees::unit(seed ^ 0x0FF5, k as u64);
-            let free = |p: P| {
-                doors.iter().all(|d| len(sub(*d, p)) >= off + 2.0)
-                    && land.lanes.iter().chain(&land.rows).all(|q| len(sub(*q, p)) >= TREE_SPACING.max(0.5 * (c + widest) * ROW_ROOM))
-                    && apart(&spots, p, c)
-                    && land.tree_ok(l, p)
-            };
+            let free =
+                |p: P| {
+                    doors.iter().all(|d| len(sub(*d, p)) >= off + 2.0)
+                        && land.lanes.iter().chain(&land.rows).all(|q| {
+                            len(sub(*q, p)) >= TREE_SPACING.max(0.5 * (c + widest) * ROW_ROOM)
+                        })
+                        && apart(&spots, p, c)
+                        && land.tree_ok(l, p)
+                };
             let p = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0]
                 .into_iter()
                 .flat_map(|n| [at_ring(s + n, o), at_ring(s + n, 0.0)])
@@ -579,9 +723,18 @@ fn site(l: &mut GLayout, band: f64, trees: u32, courtyard: Option<&[P]>) -> Resu
         // a row is of one species whose crown fits its spacing (the first such of its draws, by
         // the widest crown of any season, or else the narrowest), as an avenue is planted
         let row: Vec<_> = picks.by_ref().take(land.rows.len()).collect();
-        let step = land.rows.windows(2).map(|w| len(sub(w[1], w[0]))).filter(|d| *d > 1e-6).fold(f64::MAX, f64::min);
+        let step = land
+            .rows
+            .windows(2)
+            .map(|w| len(sub(w[1], w[0])))
+            .filter(|d| *d > 1e-6)
+            .fold(f64::MAX, f64::min);
         let narrowest = row.iter().min_by(|a, b| a.1.total_cmp(&b.1));
-        let avenue = row.iter().find(|x| x.1 <= step).or(narrowest).map(|x| (x.0 .0, x.1));
+        let avenue = row
+            .iter()
+            .find(|x| x.1 <= step)
+            .or(narrowest)
+            .map(|x| (x.0 .0, x.1));
         for (p, ((_, turn), _)) in land.rows.iter().zip(&row) {
             let Some((ty, c)) = avenue else { break };
             if spots.iter().all(|q| len(sub(q.0, *p)) >= TREE_SPACING) {
@@ -593,15 +746,25 @@ fn site(l: &mut GLayout, band: f64, trees: u32, courtyard: Option<&[P]>) -> Resu
             let ctr = ((clo.0 + chi.0) / 2.0, (clo.1 + chi.1) / 2.0);
             let r = ((chi.0 - clo.0).min(chi.1 - clo.1) / 2.0 - 3.0).max(0.0);
             for i in 0..in_court {
-                let Some(((ty, turn), c)) = picks.next() else { break };
+                let Some(((ty, turn), c)) = picks.next() else {
+                    break;
+                };
                 let a = std::f64::consts::TAU * f64::from(i) / f64::from(in_court.max(1));
-                spots.push(((ctr.0 + r * a.cos() * 0.6, ctr.1 + r * a.sin() * 0.6), ty, turn, false, c));
+                spots.push((
+                    (ctr.0 + r * a.cos() * 0.6, ctr.1 + r * a.sin() * 0.6),
+                    ty,
+                    turn,
+                    false,
+                    c,
+                ));
             }
         }
     }
     l.fixtures.extend(land.fixtures());
     for p in pads {
-        l.fixtures.push(GFixture { scale: 1.0, min_clear: 0.0,
+        l.fixtures.push(GFixture {
+            scale: 1.0,
+            min_clear: 0.0,
             family: "Paving Slab",
             ty: "1500",
             at: p,
@@ -612,7 +775,8 @@ fn site(l: &mut GLayout, band: f64, trees: u32, courtyard: Option<&[P]>) -> Resu
     }
     let jitter = super::rules::rule("site.tree_size_jitter");
     let floor = super::rules::rule("site.tree_min_clear");
-    let eaves = super::rules::rule("site.tree_building_clear") + super::rules::rule("massing.roof_overhang");
+    let eaves = super::rules::rule("site.tree_building_clear")
+        + super::rules::rule("massing.roof_overhang");
     // placed trees: plan point and crown radius, so that no two crowns meet
     let mut placed: Vec<(P, f64)> = vec![];
     let mut free: Vec<(P, f64)> = vec![];
@@ -640,7 +804,16 @@ fn site(l: &mut GLayout, band: f64, trees: u32, courtyard: Option<&[P]>) -> Resu
             free.push((p, 0.5 * crown * scale));
         }
         let min_clear = floor.min(0.4 * height * scale);
-        l.fixtures.push(GFixture { scale, min_clear, family: "Tree", ty, at: p, rotation, wall: None, z: 0.0 });
+        l.fixtures.push(GFixture {
+            scale,
+            min_clear,
+            family: "Tree",
+            ty,
+            at: p,
+            rotation,
+            wall: None,
+            z: 0.0,
+        });
     }
     // shrubs under the free-standing crowns, clear of the trunks
     l.fixtures.extend(land.under(l, &free, &placed, seed));
@@ -650,7 +823,9 @@ fn site(l: &mut GLayout, band: f64, trees: u32, courtyard: Option<&[P]>) -> Resu
 /// Planters along the edge of a roof ring, `ty` lifting them onto the deck.
 fn planters(l: &mut GLayout, ring: &[P], inset: f64, ty: &'static str, skip: Option<&[P]>) {
     let n = ring.len();
-    let area: f64 = (0..n).map(|i| ring[i].0 * ring[(i + 1) % n].1 - ring[(i + 1) % n].0 * ring[i].1).sum();
+    let area: f64 = (0..n)
+        .map(|i| ring[i].0 * ring[(i + 1) % n].1 - ring[(i + 1) % n].0 * ring[i].1)
+        .sum();
     let ccw = area > 0.0;
     for i in 0..n {
         let (a, b) = (ring[i], ring[(i + 1) % n]);
@@ -666,7 +841,9 @@ fn planters(l: &mut GLayout, ring: &[P], inset: f64, ty: &'static str, skip: Opt
             if skip.is_some_and(|s| inside(s, p)) {
                 continue;
             }
-            l.fixtures.push(GFixture { scale: 1.0, min_clear: 0.0,
+            l.fixtures.push(GFixture {
+                scale: 1.0,
+                min_clear: 0.0,
                 family: "Planter",
                 ty,
                 at: p,
@@ -681,7 +858,9 @@ fn planters(l: &mut GLayout, ring: &[P], inset: f64, ty: &'static str, skip: Opt
 /// Glass rails along a podium edge.
 fn rails(l: &mut GLayout, ring: &[P], inset: f64) {
     let n = ring.len();
-    let area: f64 = (0..n).map(|i| ring[i].0 * ring[(i + 1) % n].1 - ring[(i + 1) % n].0 * ring[i].1).sum();
+    let area: f64 = (0..n)
+        .map(|i| ring[i].0 * ring[(i + 1) % n].1 - ring[(i + 1) % n].0 * ring[i].1)
+        .sum();
     for i in 0..n {
         let (a, b) = (ring[i], ring[(i + 1) % n]);
         let d = sub(b, a);
@@ -692,7 +871,9 @@ fn rails(l: &mut GLayout, ring: &[P], inset: f64) {
         let start = (el - 3.0 * k as f64) / 2.0;
         for j in 0..k {
             let t = start + 3.0 * j as f64 + 1.5;
-            l.fixtures.push(GFixture { scale: 1.0, min_clear: 0.0,
+            l.fixtures.push(GFixture {
+                scale: 1.0,
+                min_clear: 0.0,
                 family: "Glass Rail",
                 ty: "3000",
                 at: (a.0 + u.0 * t + nin.0 * inset, a.1 + u.1 * t + nin.1 * inset),
@@ -729,13 +910,22 @@ pub(super) fn apply(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError
     if d.terrace {
         if let Some(lower) = p.podium.clone() {
             // the podium roof is the floor of the first upper storey
-            let k = p.storeys.iter().position(|s| s.layout.slab == lower).unwrap_or(0);
+            let k = p
+                .storeys
+                .iter()
+                .position(|s| s.layout.slab == lower)
+                .unwrap_or(0);
             if k > 0 {
                 let tower = p.storeys[k].layout.walls.clone();
                 let l = &mut p.storeys[k].layout;
                 rails(l, &lower, 0.2);
                 let (tlo, thi) = bbox(&tower.iter().flat_map(|w| [w.a, w.b]).collect::<Vec<_>>());
-                let tring = vec![(tlo.0, tlo.1), (thi.0, tlo.1), (thi.0, thi.1), (tlo.0, thi.1)];
+                let tring = vec![
+                    (tlo.0, tlo.1),
+                    (thi.0, tlo.1),
+                    (thi.0, thi.1),
+                    (tlo.0, thi.1),
+                ];
                 planters(l, &lower, 1.2, "H0", Some(&tring));
             }
         }

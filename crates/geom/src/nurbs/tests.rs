@@ -88,8 +88,18 @@ fn circle_nurbs_exact_radius() {
     assert!(dist(circ.point(0.0), circ.point(1.0)) <= 1e-12);
     let (x, y) = frame(xa, ya).unwrap();
     let arc = Curve::arc(c, xa, ya, r, 0.3, 2.0).unwrap();
-    assert!(dist(arc.point(0.0), c + (x * 0.3f64.cos() + y * 0.3f64.sin()) * r) <= 1e-12);
-    assert!(dist(arc.point(1.0), c + (x * 2.0f64.cos() + y * 2.0f64.sin()) * r) <= 1e-12);
+    assert!(
+        dist(
+            arc.point(0.0),
+            c + (x * 0.3f64.cos() + y * 0.3f64.sin()) * r
+        ) <= 1e-12
+    );
+    assert!(
+        dist(
+            arc.point(1.0),
+            c + (x * 2.0f64.cos() + y * 2.0f64.sin()) * r
+        ) <= 1e-12
+    );
     for k in 0..=100 {
         assert!(((arc.point(k as f64 / 100.0) - c).len() - r).abs() <= 1e-12);
     }
@@ -225,7 +235,11 @@ fn tessellation_within_chord_tol() {
     let ct = circ.tessellate(&tol);
     assert!(ct.converged);
     assert!(ct.max_dev <= tol.chord);
-    assert!(ct.points.len() >= 33 && ct.points.len() <= 513, "{}", ct.points.len());
+    assert!(
+        ct.points.len() >= 33 && ct.points.len() <= 513,
+        "{}",
+        ct.points.len()
+    );
     for w in ct.params.windows(2) {
         let (pa, pb) = (circ.point(w[0]), circ.point(w[1]));
         for k in 1..16 {
@@ -297,7 +311,11 @@ fn thicken_closed_volume() {
     assert_closed(&th.mesh);
     let p = cyl.point(0.1, 0.5);
     let out = cyl.normal(0.1, 0.5).unwrap().dot(v3(p.x, p.y, 0.)) > 0.0;
-    let exact = if out { PI * (1.21 - 1.0) * 2.0 } else { PI * (1.0 - 0.81) * 2.0 };
+    let exact = if out {
+        PI * (1.21 - 1.0) * 2.0
+    } else {
+        PI * (1.0 - 0.81) * 2.0
+    };
     assert!((th.mesh.volume() - exact).abs() < 2e-3 * exact);
     // Hemisphere: closed seam plus a pole.
     let prof = Curve::arc(O, Z, X, 1.0, 0.0, FRAC_PI_2).unwrap();
@@ -376,8 +394,14 @@ fn rejects_invalid_input() {
         Curve::bspline(2, vec![0., 0., 0., 1., 0.5, 1.], p.clone()),
         Err(NurbsError::BadKnots)
     );
-    assert_eq!(Curve::arc(O, X, Y, 1.0, 1.0, 1.0), Err(NurbsError::BadAngle));
-    assert_eq!(Curve::arc(O, X, X, 1.0, 0.0, 1.0), Err(NurbsError::Degenerate));
+    assert_eq!(
+        Curve::arc(O, X, Y, 1.0, 1.0, 1.0),
+        Err(NurbsError::BadAngle)
+    );
+    assert_eq!(
+        Curve::arc(O, X, X, 1.0, 0.0, 1.0),
+        Err(NurbsError::Degenerate)
+    );
     assert_eq!(Curve::polyline(&[O, O]), Err(NurbsError::Degenerate));
     let a = Curve::polyline(&[O, X]).unwrap();
     let flat = ruled(&a, &a.translated(Y)).unwrap();
@@ -392,7 +416,16 @@ fn loft_through_reproduces_curves_at_the_given_parameters() {
     let rows: Vec<Curve> = (0..4)
         .map(|j| {
             let z = j as f64;
-            Curve::interpolate(&[v3(0., 0., z), v3(1., 0.3 * z, z), v3(2., 0., z + 0.2), v3(3., 0.1, z)], 3).unwrap()
+            Curve::interpolate(
+                &[
+                    v3(0., 0., z),
+                    v3(1., 0.3 * z, z),
+                    v3(2., 0., z + 0.2),
+                    v3(3., 0.1, z),
+                ],
+                3,
+            )
+            .unwrap()
         })
         .collect();
     let params = [0.0, 0.2, 0.7, 1.0];
@@ -401,7 +434,10 @@ fn loft_through_reproduces_curves_at_the_given_parameters() {
     for (k, c) in rows.iter().enumerate() {
         for i in 0..=20 {
             let u = i as f64 / 20.0;
-            assert!(dist(lf.surface.point(u, params[k]), c.point(u)) <= 1e-9, "curve {k} at {u}");
+            assert!(
+                dist(lf.surface.point(u, params[k]), c.point(u)) <= 1e-9,
+                "curve {k} at {u}"
+            );
         }
     }
 }
@@ -415,15 +451,34 @@ fn loft_through_gives_neighbours_one_edge_where_loft_does_not() {
         [0.0, 1.0, 2.5, 3.0]
             .iter()
             .map(|&z| {
-                Curve::interpolate(&[col(x0, z, 1.0), col(0.5 * (x0 + x1), z, bend), col(x1, z, 1.0)], 2).unwrap()
+                Curve::interpolate(
+                    &[
+                        col(x0, z, 1.0),
+                        col(0.5 * (x0 + x1), z, bend),
+                        col(x1, z, 1.0),
+                    ],
+                    2,
+                )
+                .unwrap()
             })
             .collect()
     };
     let (a, b) = (patch(0.0, 1.0, 5.0), patch(1.0, 2.0, 1.0));
     let params = [0.0, 0.3, 0.8, 1.0];
-    let edge = |s: &Surface, u: f64| (0..=20).map(|i| s.point(u, i as f64 / 20.0)).collect::<Vec<_>>();
-    let (sa, sb) = (loft_through(&a, 3, &params).unwrap().surface, loft_through(&b, 3, &params).unwrap().surface);
-    let gap = edge(&sa, 1.0).iter().zip(edge(&sb, 0.0)).map(|(p, q)| dist(*p, q)).fold(0.0, f64::max);
+    let edge = |s: &Surface, u: f64| {
+        (0..=20)
+            .map(|i| s.point(u, i as f64 / 20.0))
+            .collect::<Vec<_>>()
+    };
+    let (sa, sb) = (
+        loft_through(&a, 3, &params).unwrap().surface,
+        loft_through(&b, 3, &params).unwrap().surface,
+    );
+    let gap = edge(&sa, 1.0)
+        .iter()
+        .zip(edge(&sb, 0.0))
+        .map(|(p, q)| dist(*p, q))
+        .fold(0.0, f64::max);
     assert!(gap <= 1e-9, "shared edge differs by {gap}");
     let (la, lb) = (loft(&a, 3).unwrap(), loft(&b, 3).unwrap());
     let own = (0..=20)
@@ -432,14 +487,23 @@ fn loft_through_gives_neighbours_one_edge_where_loft_does_not() {
             dist(la.surface.point(1.0, va), lb.surface.point(0.0, vb))
         })
         .fold(0.0, f64::max);
-    assert!(own > 1e-6, "chord parameters are expected to differ here: {own}");
+    assert!(
+        own > 1e-6,
+        "chord parameters are expected to differ here: {own}"
+    );
 }
 
 #[test]
 fn loft_through_refuses_bad_parameters() {
     let c = Curve::polyline(&[O, X]).unwrap();
     let rows = [c.clone(), c.clone(), c];
-    for bad in [&[0.0, 1.0][..], &[0.0, 0.5, 0.5], &[0.1, 0.5, 1.0], &[0.0, 0.5, 0.9], &[0.0, 0.8, 0.5]] {
+    for bad in [
+        &[0.0, 1.0][..],
+        &[0.0, 0.5, 0.5],
+        &[0.1, 0.5, 1.0],
+        &[0.0, 0.5, 0.9],
+        &[0.0, 0.8, 0.5],
+    ] {
         assert!(loft_through(&rows, 2, bad).is_err(), "{bad:?}");
     }
     assert!(loft_through(&rows[..1], 2, &[0.0]).is_err());
@@ -452,12 +516,28 @@ fn stack_derivatives_are_the_general_ones_to_the_bit() {
     for (pu, pv) in [(1, 1), (1, 3), (3, 2), (3, 3), (5, 4), (6, 3)] {
         let (nu, nv) = (pu + 3, pv + 2);
         let knots = |p: usize, n: usize| -> Vec<f64> {
-            (0..n + p + 1).map(|i| i.clamp(p, n) as f64 - p as f64).collect()
+            (0..n + p + 1)
+                .map(|i| i.clamp(p, n) as f64 - p as f64)
+                .collect()
         };
         let at = |i: usize, j: usize| (i as f64, j as f64);
-        let grid: Vec<(f64, f64)> = (0..nu).flat_map(|i| (0..nv).map(move |j| at(i, j))).collect();
-        let ctrl = grid.iter().map(|&(x, y)| v3(2.3 * x + 0.1 * y, 1.7 * y, (0.9 * x).sin() * (1.1 * y).cos())).collect();
-        let weights = grid.iter().map(|&(x, y)| 1.0 + 0.1 * ((x * 3.0 + y) % 4.0)).collect();
+        let grid: Vec<(f64, f64)> = (0..nu)
+            .flat_map(|i| (0..nv).map(move |j| at(i, j)))
+            .collect();
+        let ctrl = grid
+            .iter()
+            .map(|&(x, y)| {
+                v3(
+                    2.3 * x + 0.1 * y,
+                    1.7 * y,
+                    (0.9 * x).sin() * (1.1 * y).cos(),
+                )
+            })
+            .collect();
+        let weights = grid
+            .iter()
+            .map(|&(x, y)| 1.0 + 0.1 * ((x * 3.0 + y) % 4.0))
+            .collect();
         let s = Surface::new(pu, pv, knots(pu, nu), knots(pv, nv), nu, nv, ctrl, weights).unwrap();
         for i in -1..=12 {
             for j in -1..=12 {

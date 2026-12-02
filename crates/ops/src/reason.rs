@@ -157,7 +157,11 @@ pub fn num(x: f64) -> String {
         return format!("{x}");
     }
     let s = format!("{x:.3}");
-    let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.') } else { &s };
+    let s = if s.contains('.') {
+        s.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        &s
+    };
     if s == "-0" {
         "0".to_owned()
     } else {
@@ -268,7 +272,10 @@ impl Rejection {
 impl Envelope {
     /// `check` as rejections; empty when the envelope is structurally sound.
     pub fn rejections(&self) -> Vec<Rejection> {
-        self.check().iter().map(|i| Rejection::from_issue(self, i)).collect()
+        self.check()
+            .iter()
+            .map(|i| Rejection::from_issue(self, i))
+            .collect()
     }
 }
 
@@ -282,7 +289,11 @@ impl fmt::Display for Rejection {
             write!(f, ": expected {e}")?;
         }
         if let Some(g) = &self.got {
-            write!(f, "{} got {g}", if self.expected.is_some() { "," } else { ":" })?;
+            write!(
+                f,
+                "{} got {g}",
+                if self.expected.is_some() { "," } else { ":" }
+            )?;
         }
         if !self.refs.is_empty() {
             let v: Vec<String> = self.refs.iter().map(Ref::label).collect();

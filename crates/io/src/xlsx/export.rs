@@ -9,9 +9,9 @@ use ddc_model::Model;
 use rust_xlsxwriter::{Color, Format, Formula, Note, ProtectionOptions, Workbook};
 
 use super::baseline;
-use super::scope;
 use super::book;
 use super::extra::{self, Kept, XCol};
+use super::scope;
 use super::*;
 
 #[derive(Clone, Debug)]
@@ -40,14 +40,19 @@ thread_local! {
 
 fn read_only_note() -> Note {
     let t = READ_ONLY_NOTE.with(|n| n.borrow().clone());
-    let t = if t.is_empty() { crate::words::text("en", "io.w.xl_read_only") } else { t };
+    let t = if t.is_empty() {
+        crate::words::text("en", "io.w.xl_read_only")
+    } else {
+        t
+    };
     Note::new(t).set_width(360)
 }
 
 pub(crate) type Rows = Vec<Vec<V>>;
 
 /// Rows of the WallTypes sheet; the import checks its read-only columns against them.
-pub(crate) const TYPES_SQL: &str = "SELECT t.id,t.name,COUNT(l.pos),COALESCE(SUM(l.thickness),0) FROM wall_type t \
+pub(crate) const TYPES_SQL: &str =
+    "SELECT t.id,t.name,COUNT(l.pos),COALESCE(SUM(l.thickness),0) FROM wall_type t \
          LEFT JOIN wall_type_layer l ON l.wtype=t.id GROUP BY t.id ORDER BY t.id";
 
 /// Rows of the QuantitiesSummary sheet; the import recomputes them to check the book's cells.
@@ -103,8 +108,14 @@ fn mesh_fns(model: &Model) -> Result<(), String> {
         let i = ctx.get_raw(1).as_blob().unwrap_or(&[]);
         Ok(ddc_model::mesh_area_volume(p, i))
     };
-    model.sql().create_scalar_function("mesh_area", 2, flags, move |c| Ok(blobs(c)?.0)).map_err(err)?;
-    model.sql().create_scalar_function("mesh_volume", 2, flags, move |c| Ok(blobs(c)?.1)).map_err(err)
+    model
+        .sql()
+        .create_scalar_function("mesh_area", 2, flags, move |c| Ok(blobs(c)?.0))
+        .map_err(err)?;
+    model
+        .sql()
+        .create_scalar_function("mesh_volume", 2, flags, move |c| Ok(blobs(c)?.1))
+        .map_err(err)
 }
 
 pub(crate) fn query(model: &Model, sql: &str, n: usize) -> Result<Rows, String> {
@@ -221,14 +232,22 @@ fn sheet(
         ws.write_string_with_format(top, j as u16, &header, f)
             .map_err(err)?;
         let w = header.chars().count() as f64 + 4.0;
-        let w = if styled { w.clamp(10.0, 40.0) } else { w.max(12.0) };
+        let w = if styled {
+            w.clamp(10.0, 40.0)
+        } else {
+            w.max(12.0)
+        };
         ws.set_column_width(j as u16, w).map_err(err)?;
         if styled && !col.edit && name != QUANTITIES && name != SUMMARY {
             ws.insert_note(top, j as u16, &read_only_note())
                 .map_err(err)?;
         }
         if col.edit {
-            let cf = if super::textcode::is_text_key(col.key) { &open_t } else { &open };
+            let cf = if super::textcode::is_text_key(col.key) {
+                &open_t
+            } else {
+                &open
+            };
             ws.set_column_format(j as u16, cf).map_err(err)?;
         }
     }
@@ -242,15 +261,15 @@ fn sheet(
         ws.set_column_width(c, (x.header.chars().count() as f64 + 4.0).max(12.0))
             .map_err(err)?;
         if x.edit {
-            ws.set_column_format(c, if text_col(x) { &open_t } else { &open }).map_err(err)?;
+            ws.set_column_format(c, if text_col(x) { &open_t } else { &open })
+                .map_err(err)?;
         }
     }
     let last = n + extra.len() as u16;
     ws.set_column_range_format(last, last + SPARE_COLS - 1, &open)
         .map_err(err)?;
     if name == QUANTITIES || name == SUMMARY {
-        ws.insert_note(top, 0, &read_only_note())
-            .map_err(err)?;
+        ws.insert_note(top, 0, &read_only_note()).map_err(err)?;
         ws.set_tab_color(Color::RGB(0xA6A6A6));
     }
     // display as in the app: areas 2 decimals, volumes 3 (the cell value is full precision)
@@ -270,7 +289,13 @@ fn sheet(
         .iter()
         .map(|c| (shown_key(&open, c), shown_key(&grey, c)))
         .collect();
-    let tf = |j: usize| if super::textcode::is_text_key(cols[j].key) { &open_t } else { &open };
+    let tf = |j: usize| {
+        if super::textcode::is_text_key(cols[j].key) {
+            &open_t
+        } else {
+            &open
+        }
+    };
     let forms = super::sheet_view::has_formulas(name);
     for (i, row) in rows.iter().enumerate() {
         gate_rows(i, rows.len())?;
@@ -283,7 +308,9 @@ fn sheet(
                 _ => None,
             };
             // a formula the user put in this app cell stays while its result is the model value
-            let live = forms.then(|| super::sheet_view::live_formula(name, cols, cols[j].key, row, r + 1, k, v));
+            let live = forms.then(|| {
+                super::sheet_view::live_formula(name, cols, cols[j].key, row, r + 1, k, v)
+            });
             if let Some((f, res)) = live.flatten() {
                 let fmt = match (v, cols[j].edit) {
                     (V::S(_) | V::Blank, true) => tf(j),
@@ -291,7 +318,8 @@ fn sheet(
                     (V::S(_) | V::Blank, false) => &grey,
                     (_, false) => ngrey,
                 };
-                ws.write_formula_with_format(r, c, Formula::new(f).set_result(res), fmt).map_err(err)?;
+                ws.write_formula_with_format(r, c, Formula::new(f).set_result(res), fmt)
+                    .map_err(err)?;
                 continue;
             }
             if let Some(done) = super::cellsafe::write_safe(ws, r, c, v, id) {
@@ -344,7 +372,11 @@ fn sheet(
                 book::validation(ws, name, &x.header, n + j as u16, rows.len())?;
             }
         }
-        book::record_keys(name, cols.iter().map(|c| c.key.to_string()).collect(), captions.clone());
+        book::record_keys(
+            name,
+            cols.iter().map(|c| c.key.to_string()).collect(),
+            captions.clone(),
+        );
     }
     // hidden rows and columns, widths and heights the user set in the old book
     super::sheet_view::apply(ws, name, cols, &captions, extra, top, &rows)?;
@@ -497,9 +529,11 @@ pub(crate) fn gate_rows(i: usize, n: usize) -> Result<(), String> {
     Ok(())
 }
 
-const LAYERS_SQL: &str = "SELECT l.wtype,l.pos,t.name,l.material,l.thickness FROM wall_type_layer l \
+const LAYERS_SQL: &str =
+    "SELECT l.wtype,l.pos,t.name,l.material,l.thickness FROM wall_type_layer l \
      JOIN wall_type t ON t.id=l.wtype ORDER BY l.wtype,l.pos";
-const SLAB_LAYERS_SQL: &str = "SELECT l.stype,l.pos,t.name,l.material,l.thickness FROM slab_type_layer l \
+const SLAB_LAYERS_SQL: &str =
+    "SELECT l.stype,l.pos,t.name,l.material,l.thickness FROM slab_type_layer l \
      JOIN slab_type t ON t.id=l.stype ORDER BY l.stype,l.pos";
 
 /// Layer sheets (Layers, SlabLayers): rows keyed by (type, pos), so the Baseline, the kept
@@ -574,7 +608,9 @@ pub fn export_xlsx_hooked(
     kept.share_titles();
     kept.forget_sheets(fams.iter().map(|f| f.sheet));
     kept.forget_sheets(std::iter::once(super::value_sources::SHEET));
-    let layered = [LAYERS, SLAB_LAYERS].into_iter().any(|s| kept.has_cols(s) || super::sheet_view::marks_rows(s));
+    let layered = [LAYERS, SLAB_LAYERS]
+        .into_iter()
+        .any(|s| kept.has_cols(s) || super::sheet_view::marks_rows(s));
     super::layer_match::begin(from, layered);
     let x = |sheet: &str, rows: &Rows| extra::columns(model, sheet, &ids(rows), u, &kept);
     baseline::begin();
@@ -591,7 +627,14 @@ pub fn export_xlsx_hooked(
     sheet(&mut wb, TYPES, TYPES_COLS, types, u, &tx)?;
     layer_sheet(&mut wb, model, u, (LAYERS, LAYERS_COLS), LAYERS_SQL, &kept)?;
     // SlabTypes is a parameter sheet (written with them); its layers go here
-    layer_sheet(&mut wb, model, u, (SLAB_LAYERS, SLAB_LAYERS_COLS), SLAB_LAYERS_SQL, &kept)?;
+    layer_sheet(
+        &mut wb,
+        model,
+        u,
+        (SLAB_LAYERS, SLAB_LAYERS_COLS),
+        SLAB_LAYERS_SQL,
+        &kept,
+    )?;
     // colour as #RRGGBB text, empty when the material follows the theme class colour
     let mats = query(
         model,
@@ -612,7 +655,9 @@ pub fn export_xlsx_hooked(
     let external = crate::ifc::wall_flags(model).unwrap_or_default();
     for r in &mut walls {
         let ext = match r[0] {
-            V::N(id) => external.get(&(id as i64)).map(|f| V::N(f64::from(u8::from(*f)))),
+            V::N(id) => external
+                .get(&(id as i64))
+                .map(|f| V::N(f64::from(u8::from(*f)))),
             _ => None,
         };
         let g = |k: usize| if let V::N(x) = r[k] { x } else { 0.0 };
@@ -733,7 +778,8 @@ pub fn export_xlsx_hooked(
     ws.write_string(0, 0, "units").map_err(err)?;
     ws.write_string(0, 1, u.name()).map_err(err)?;
     ws.write_string(1, 0, "revision").map_err(err)?;
-    ws.write_number(1, 1, model.change_head() as f64).map_err(err)?;
+    ws.write_number(1, 1, model.change_head() as f64)
+        .map_err(err)?;
     let mut next = 2;
     if let Some(s) = style.scope.as_ref().filter(|s| !s.is_whole()) {
         ws.write_string(2, 0, "scope").map_err(err)?;
@@ -743,7 +789,13 @@ pub fn export_xlsx_hooked(
         next = 4;
     }
     // names the project the book belongs to: an export over a book is checked against it
-    if let Ok(uid) = model.sql().query_row("SELECT value FROM meta WHERE key='project_uid'", [], |r| r.get::<_, i64>(0)) {
+    if let Ok(uid) =
+        model
+            .sql()
+            .query_row("SELECT value FROM meta WHERE key='project_uid'", [], |r| {
+                r.get::<_, i64>(0)
+            })
+    {
         ws.write_string(next, 0, "project").map_err(err)?;
         ws.write_string(next, 1, &uid.to_string()).map_err(err)?;
         next += 1;
@@ -751,7 +803,11 @@ pub fn export_xlsx_hooked(
     // separator for text numbers like 1.250: import resolves them with it (old books lack the rows)
     // a named locale decides the mark; an unknown one writes no row (import stays ambiguous)
     let mark = if style.locale.trim().is_empty() {
-        Some(if style.decimal_comma { "comma" } else { "point" })
+        Some(if style.decimal_comma {
+            "comma"
+        } else {
+            "point"
+        })
     } else {
         match units::dec_from_info(std::iter::once(("locale", style.locale.trim()))) {
             Some(units::Dec::Comma) => Some("comma"),
@@ -770,8 +826,10 @@ pub fn export_xlsx_hooked(
         next += 1;
     }
     // an import without the baseline names a missing sheet only if this export wrote it
-    ws.write_string(next, 0, super::no_base::SHEETS_ROW).map_err(err)?;
-    ws.write_string(next, 1, &super::no_base::WRITTEN.join(",")).map_err(err)?;
+    ws.write_string(next, 0, super::no_base::SHEETS_ROW)
+        .map_err(err)?;
+    ws.write_string(next, 1, &super::no_base::WRITTEN.join(","))
+        .map_err(err)?;
     // the company logo floats beside the key/value rows: no cell moves, import never sees it
     if let Ok(Some(png)) = model.project_logo() {
         put_logo(ws, 3, &png)?;
@@ -796,7 +854,11 @@ pub enum TableCell {
     /// (109 sum, 103 count), so the total follows edits and filtering in the spreadsheet.
     Subtotal(u8, f64),
     /// Totals row only: `pre & SUBTOTAL(103, range) & post` with the cached text for `n` rows.
-    CountLabel { pre: String, post: String, n: usize },
+    CountLabel {
+        pre: String,
+        post: String,
+        n: usize,
+    },
 }
 
 /// Count label formula (`pre`/`post` already quote-escaped): rows of the filtered data range
@@ -864,7 +926,9 @@ pub fn export_table_lines(
     lines: &[TableLine],
     totals: Option<&[TableCell]>,
 ) -> Result<(), String> {
-    table_lines_in(path, sheet, headers, formats, rows, lines, totals, false, None)
+    table_lines_in(
+        path, sheet, headers, formats, rows, lines, totals, false, None,
+    )
 }
 
 /// [`export_table_lines`] with column A drawn grey: a key column (element Id) not meant for edits.
@@ -877,7 +941,9 @@ pub fn export_keyed_table_lines(
     lines: &[TableLine],
     totals: Option<&[TableCell]>,
 ) -> Result<(), String> {
-    table_lines_in(path, sheet, headers, formats, rows, lines, totals, true, None)
+    table_lines_in(
+        path, sheet, headers, formats, rows, lines, totals, true, None,
+    )
 }
 
 /// Hidden sheet of a keyed table book: what was exported, so an import can tell a book edit
@@ -896,7 +962,17 @@ pub fn export_keyed_table_lines_with_key(
     totals: Option<&[TableCell]>,
     key: &[Vec<TableCell>],
 ) -> Result<(), String> {
-    table_lines_in(path, sheet, headers, formats, rows, lines, totals, true, Some(key))
+    table_lines_in(
+        path,
+        sheet,
+        headers,
+        formats,
+        rows,
+        lines,
+        totals,
+        true,
+        Some(key),
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -971,8 +1047,13 @@ fn table_lines_in(
                     ws.write_number_with_format(r, c, if x.is_finite() { *x } else { 0.0 }, &f)
                 }
                 TableCell::Subtotal(func, x) => {
-                    let fm = Formula::new(format!("SUBTOTAL({func},{range})"))
-                        .set_result(if x.is_finite() { x.to_string() } else { "0".into() });
+                    let fm = Formula::new(format!("SUBTOTAL({func},{range})")).set_result(
+                        if x.is_finite() {
+                            x.to_string()
+                        } else {
+                            "0".into()
+                        },
+                    );
                     ws.write_formula_with_format(r, c, fm, &f)
                 }
                 TableCell::CountLabel { pre, post, n: cnt } if n > 0 => {
@@ -1014,7 +1095,8 @@ fn table_lines_in(
         match line {
             TableLine::Row(k) => put(ws, r, &rows[*k], false, (2, n + 1))?,
             TableLine::Head { text } => {
-                ws.write_string_with_format(r, 0, text, &ghead).map_err(err)?;
+                ws.write_string_with_format(r, 0, text, &ghead)
+                    .map_err(err)?;
                 for c in 1..ncols {
                     ws.write_blank(r, c, &ghead).map_err(err)?;
                 }
@@ -1033,7 +1115,8 @@ fn table_lines_in(
     if !headers.is_empty() {
         // the totals row stays outside the filter range, also for an empty table
         let last = if totals.is_some() { n } else { n.max(1) };
-        ws.autofilter(0, 0, last, headers.len() as u16 - 1).map_err(err)?;
+        ws.autofilter(0, 0, last, headers.len() as u16 - 1)
+            .map_err(err)?;
     }
     let q = sheet.replace('\'', "''");
     if !headers.is_empty() {
@@ -1082,7 +1165,10 @@ mod count_label_tests {
     fn sheet_xml(p: &Path) -> String {
         let mut z = zip::ZipArchive::new(std::fs::File::open(p).unwrap()).unwrap();
         let mut s = String::new();
-        z.by_name("xl/worksheets/sheet1.xml").unwrap().read_to_string(&mut s).unwrap();
+        z.by_name("xl/worksheets/sheet1.xml")
+            .unwrap()
+            .read_to_string(&mut s)
+            .unwrap();
         s
     }
 
@@ -1090,7 +1176,11 @@ mod count_label_tests {
         let p = std::env::temp_dir().join(name);
         let heads: Vec<String> = vec!["a".into(), "b".into()];
         let tot = vec![
-            TableCell::CountLabel { pre: "Total: ".into(), post: String::new(), n },
+            TableCell::CountLabel {
+                pre: "Total: ".into(),
+                post: String::new(),
+                n,
+            },
             TableCell::Text(String::new()),
         ];
         export_table(&p, "S", &heads, &[], rows, Some(&tot)).unwrap();
@@ -1107,7 +1197,10 @@ mod count_label_tests {
         let x = write("ddc_cl_blank.xlsx", &rows, 3);
         // the count is row-wise over all columns, never over the first column alone
         assert!(x.contains("SUMPRODUCT"), "{x}");
-        assert!(x.contains("OFFSET($A$2,ROW($A$2:$A$4)-ROW($A$2),0,1,2)"), "{x}");
+        assert!(
+            x.contains("OFFSET($A$2,ROW($A$2:$A$4)-ROW($A$2),0,1,2)"),
+            "{x}"
+        );
         assert!(!x.contains("SUBTOTAL(103,A2:A4)"), "{x}");
     }
 

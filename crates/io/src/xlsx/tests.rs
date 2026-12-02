@@ -255,7 +255,10 @@ fn ambiguous_text_number_is_flagged_in_review_and_never_applied() {
         .collect();
     assert_eq!(flag.len(), 1, "{:?}", pre.rejected);
     let f = flag[0];
-    assert_eq!((f.sheet.as_str(), f.row, f.column.as_str()), (WALLS, 2, "height [m]"));
+    assert_eq!(
+        (f.sheet.as_str(), f.row, f.column.as_str()),
+        (WALLS, 2, "height [m]")
+    );
     let want = "ambiguous number '1,250': write 1250 (thousands) or 1.25 (decimal)";
     assert_eq!(f.reason, want);
     assert!(!pre.changes.iter().any(|c| c.sheet == WALLS && c.row == 2));
@@ -272,7 +275,10 @@ fn ambiguous_text_number_is_flagged_in_review_and_never_applied() {
             |r| r.get(0),
         )
         .unwrap();
-    assert!((brick - 0.25).abs() < 1e-12, "a leading zero is never thousands");
+    assert!(
+        (brick - 0.25).abs() < 1e-12,
+        "a leading zero is never thousands"
+    );
 }
 
 #[test]
@@ -519,7 +525,10 @@ fn xlsx_rooms_sheet_no_double_area() {
     assert!((sum - held.area).abs() < 1e-6, "{sum} vs {}", held.area);
     let vol: f64 = g[1..].iter().map(|r| num(&r[cv])).sum();
     assert!((vol - held.volume).abs() < 1e-6, "{vol} vs {}", held.volume);
-    let row = g[1..].iter().find(|r| num(&r[ci]) as i64 == second).unwrap();
+    let row = g[1..]
+        .iter()
+        .find(|r| num(&r[ci]) as i64 == second)
+        .unwrap();
     assert_eq!(num(&row[ca]), 0.0);
     let sm: Grid = wb
         .worksheet_range(SUMMARY)
@@ -670,7 +679,10 @@ fn imperial_workbook_roundtrips_and_converts_on_import() {
     // the cells still equal the export baseline (22b83543): read as feet they are no edit and
     // count as model-newer; read as metres they would differ from it and show as changes
     let rep = import_xlsx(&mut m, &q).unwrap();
-    assert!(rep.applied && rep.changes.is_empty() && rep.model_newer == 2, "{rep:?}");
+    assert!(
+        rep.applied && rep.changes.is_empty() && rep.model_newer == 2,
+        "{rep:?}"
+    );
 }
 
 fn set_cell(g: &mut Grid, r: usize, c: usize, v: Data) {
@@ -787,8 +799,14 @@ fn export_table_roundtrip_numbers_text_totals() {
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join("t.xlsx");
     let rows = vec![
-        vec![TableCell::Text(ru("xl_wall").into()), TableCell::Num(3000.0)],
-        vec![TableCell::Text(ru("xl_masonry").into()), TableCell::Num(1500.5)],
+        vec![
+            TableCell::Text(ru("xl_wall").into()),
+            TableCell::Num(3000.0),
+        ],
+        vec![
+            TableCell::Text(ru("xl_masonry").into()),
+            TableCell::Num(1500.5),
+        ],
     ];
     let tot = [TableCell::Text(ru("total").into()), TableCell::Num(4500.5)];
     export_table(
@@ -802,7 +820,10 @@ fn export_table_roundtrip_numbers_text_totals() {
     .unwrap();
     let mut wb: Xlsx<_> = open_workbook(&p).unwrap();
     let r = wb.worksheet_range(ru("xl_walls")).unwrap();
-    assert_eq!(r.get((0, 1)), Some(&Data::String(ru("xl_length_mm").into())));
+    assert_eq!(
+        r.get((0, 1)),
+        Some(&Data::String(ru("xl_length_mm").into()))
+    );
     assert_eq!(r.get((2, 1)), Some(&Data::Float(1500.5)));
     assert_eq!(r.get((3, 0)), Some(&Data::String(ru("total").into())));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1032,9 +1053,18 @@ fn removed_rows_delete_only_when_asked_and_preview_changes_nothing() {
     let pre = import_xlsx_with(&mut m, &q, o).unwrap();
     assert!(!pre.applied && pre.rejected.is_empty());
     assert_eq!(pre.counts().deleted, 1, "{:?}", pre.changes);
-    let named: Vec<(&str, SheetIssueKind)> =
-        pre.sheet_issues.iter().map(|i| (i.sheet.as_str(), i.kind)).collect();
-    assert_eq!(named, [(ROOMS, SheetIssueKind::Empty), (SLABS, SheetIssueKind::Empty)]);
+    let named: Vec<(&str, SheetIssueKind)> = pre
+        .sheet_issues
+        .iter()
+        .map(|i| (i.sheet.as_str(), i.kind))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            (ROOMS, SheetIssueKind::Empty),
+            (SLABS, SheetIssueKind::Empty)
+        ]
+    );
     assert_eq!(snapshot_all(&m), before);
     let done = import_xlsx_with(&mut m, &q, ImportOptions { apply: true, ..o }).unwrap();
     assert!(done.applied);
@@ -1207,14 +1237,17 @@ fn rejected_date_cell_changes_nothing_and_has_a_human_reason() {
     let q = tmp("date_dst");
     edit(&p, &q, |sh, g| {
         if sh == WALLS {
-            let d = calamine::ExcelDateTime::new(45000.0, calamine::ExcelDateTimeType::DateTime, false);
+            let d =
+                calamine::ExcelDateTime::new(45000.0, calamine::ExcelDateTimeType::DateTime, false);
             set(g, 1, "height [m]", Data::DateTime(d));
         }
     });
     let rep = import_xlsx(&mut m, &q).unwrap();
     // the bad cell skips alone (36c71265): nothing else was edited, so nothing changes
     assert!(rep.blocking() == 0 && rep.rejected.len() == 1, "{rep:?}");
-    assert!(rep.rejected[0].reason.contains("turned this value into a date"));
+    assert!(rep.rejected[0]
+        .reason
+        .contains("turned this value into a date"));
     assert!(rep.edits.is_empty(), "{:?}", rep.edits);
     assert_eq!(snapshot_all(&m), before);
 }
@@ -1224,12 +1257,20 @@ fn info_rows(p: &PathBuf) -> Vec<(String, String)> {
     wb.worksheet_range(INFO)
         .unwrap()
         .rows()
-        .map(|r| (r[0].to_string(), r.get(1).map(|d| d.to_string()).unwrap_or_default()))
+        .map(|r| {
+            (
+                r[0].to_string(),
+                r.get(1).map(|d| d.to_string()).unwrap_or_default(),
+            )
+        })
         .collect()
 }
 
 fn info_get(p: &PathBuf, key: &str) -> Option<String> {
-    info_rows(p).into_iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    info_rows(p)
+        .into_iter()
+        .find(|(k, _)| k == key)
+        .map(|(_, v)| v)
 }
 
 fn export_with(m: &Model, name: &str, st: &Style) -> PathBuf {
@@ -1241,7 +1282,10 @@ fn export_with(m: &Model, name: &str, st: &Style) -> PathBuf {
 #[test]
 fn export_writes_info_decimal() {
     let m = build(3.0, 0.2);
-    assert_eq!(info_get(&export(&m, "infodec_def"), "decimal").as_deref(), Some("point"));
+    assert_eq!(
+        info_get(&export(&m, "infodec_def"), "decimal").as_deref(),
+        Some("point")
+    );
     assert_eq!(info_get(&export(&m, "infodec_def2"), "locale"), None);
     let st = Style::default().with_number_format(true, "de-DE");
     let p = export_with(&m, "infodec_de", &st);
@@ -1289,7 +1333,9 @@ fn ambiguous_edit(src: &PathBuf, dst: &PathBuf, drop_decimal: bool) {
 }
 
 fn height1(m: &Model) -> f64 {
-    m.sql().query_row("SELECT height FROM wall WHERE id=1", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT height FROM wall WHERE id=1", [], |r| r.get(0))
+        .unwrap()
 }
 
 #[test]
@@ -1299,7 +1345,11 @@ fn roundtrip_point_three_digits_resolved_after_export() {
     let q = tmp("rtpt_dst");
     ambiguous_edit(&p, &q, false);
     let rep = import_xlsx(&mut m, &q).unwrap();
-    assert!(!rep.rejected.iter().any(|r| r.reason.contains("ambiguous")), "{:?}", rep.rejected);
+    assert!(
+        !rep.rejected.iter().any(|r| r.reason.contains("ambiguous")),
+        "{:?}",
+        rep.rejected
+    );
     assert!((height1(&m) - 2.25).abs() < 1e-9);
     // comma book: the same text is a thousands group
     let mut m2 = build(3.0, 0.2);
@@ -1308,7 +1358,11 @@ fn roundtrip_point_three_digits_resolved_after_export() {
     let q2 = tmp("rtpt_dst_de");
     ambiguous_edit(&p2, &q2, false);
     let rep2 = import_xlsx(&mut m2, &q2).unwrap();
-    assert!(!rep2.rejected.iter().any(|r| r.reason.contains("ambiguous")), "{:?}", rep2.rejected);
+    assert!(
+        !rep2.rejected.iter().any(|r| r.reason.contains("ambiguous")),
+        "{:?}",
+        rep2.rejected
+    );
 }
 
 #[test]
@@ -1319,7 +1373,9 @@ fn book_without_info_decimal_still_ambiguous() {
     ambiguous_edit(&p, &q, true);
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(
-        rep.rejected.iter().any(|r| r.reason.starts_with("ambiguous number '2.250'")),
+        rep.rejected
+            .iter()
+            .any(|r| r.reason.starts_with("ambiguous number '2.250'")),
         "{:?}",
         rep.rejected
     );
@@ -1388,7 +1444,10 @@ fn no_matching_row_keeps_rejection() {
     let mut m = m;
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(!rep.applied);
-    assert!(rep.rejected.iter().any(|r| r.sheet == WALLS && r.reason.contains("missing")));
+    assert!(rep
+        .rejected
+        .iter()
+        .any(|r| r.sheet == WALLS && r.reason.contains("missing")));
 }
 
 #[test]
@@ -1424,5 +1483,11 @@ fn rooms_sheet_rows_equal_model_rooms_and_zero_room_model_is_empty() {
     m.sql().execute("DELETE FROM room", []).unwrap();
     let p = export(&m, "rooms_none");
     let mut wb: Xlsx<_> = open_workbook(&p).unwrap();
-    assert_eq!(wb.worksheet_range(ROOMS).unwrap().height().saturating_sub(1), 0);
+    assert_eq!(
+        wb.worksheet_range(ROOMS)
+            .unwrap()
+            .height()
+            .saturating_sub(1),
+        0
+    );
 }

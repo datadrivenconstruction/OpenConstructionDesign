@@ -14,7 +14,12 @@ fn model() -> (Model, i64) {
 }
 
 fn duct(s: i64, l: i64, pts: Vec<(f64, f64, f64)>) -> RunSpec {
-    RunSpec::new(s, l, Section::new(Domain::Duct, Shape::Round { d: 0.1 }), pts)
+    RunSpec::new(
+        s,
+        l,
+        Section::new(Domain::Duct, Shape::Round { d: 0.1 }),
+        pts,
+    )
 }
 
 fn pipe(s: i64, l: i64, pts: Vec<(f64, f64, f64)>) -> RunSpec {
@@ -56,7 +61,15 @@ fn a_diagonal_shift_keeps_its_part_along_the_next_leg_without_folding_back() {
     let p = [v3(5.0, 0.0, 3.0), v3(5.0, 0.0, 4.0), v3(5.0, 6.0, 4.0)];
     let out = move_end(&p, v3(6.0, 1.0, 3.0), true).unwrap();
     let t: Vec<_> = out.iter().map(|q| (q.x, q.y, q.z)).collect();
-    assert_eq!(t, vec![(6.0, 1.0, 3.0), (6.0, 1.0, 4.0), (5.0, 1.0, 4.0), (5.0, 6.0, 4.0)]);
+    assert_eq!(
+        t,
+        vec![
+            (6.0, 1.0, 3.0),
+            (6.0, 1.0, 4.0),
+            (5.0, 1.0, 4.0),
+            (5.0, 6.0, 4.0)
+        ]
+    );
 }
 
 #[test]
@@ -84,7 +97,11 @@ fn branch_with_a_corner_keeps_orthogonal_legs_when_the_main_slides() {
         .add_mep_run(&duct(sa, l, vec![(0.0, 0.0, 3.0), (8.0, 0.0, 3.0)]))
         .unwrap();
     let br = m
-        .add_mep_run(&duct(sa, l, vec![(4.0, 0.0, 3.0), (4.0, 0.0, 4.0), (4.0, 5.0, 4.0)]))
+        .add_mep_run(&duct(
+            sa,
+            l,
+            vec![(4.0, 0.0, 3.0), (4.0, 0.0, 4.0), (4.0, 5.0, 4.0)],
+        ))
         .unwrap();
     let mut s = m.mep_run(main).unwrap();
     s.points.iter_mut().for_each(|p| p.0 += 1.0);
@@ -129,7 +146,11 @@ fn a_run_with_a_fall_follows_and_keeps_its_slope_by_moving_the_free_end() {
     let b = m.mep_run(br).unwrap();
     assert!(close(b.slope, 2.0, 1e-9), "{}", b.slope);
     assert!(close(b.points[1].2, 2.85, 1e-6), "{:?}", b.points);
-    assert!(close(b.points[0].2, 3.05, 1e-6), "the free end takes the change: {:?}", b.points);
+    assert!(
+        close(b.points[0].2, 3.05, 1e-6),
+        "the free end takes the change: {:?}",
+        b.points
+    );
     m.undo().unwrap();
     let b = m.mep_run(br).unwrap();
     assert!(close(b.points[0].2, 3.0, 1e-9) && close(b.points[1].2, 2.8, 1e-9));
@@ -183,7 +204,9 @@ fn a_clean_follow_reports_no_problems_and_reports_are_taken_once() {
     lift(&mut m, main, -0.05).unwrap();
     let first = take_follow_problems();
     assert!(
-        first.iter().all(|(_, i)| i.key() != "mep.issue.slope_reverse"),
+        first
+            .iter()
+            .all(|(_, i)| i.key() != "mep.issue.slope_reverse"),
         "{first:?}"
     );
     assert!(take_follow_problems().is_empty());

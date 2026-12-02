@@ -177,7 +177,10 @@ mod tests {
         assert_eq!(m[1].price_in_per_mtok, Some(3.0));
         assert_eq!(m[1].price_out_per_mtok, Some(15.0));
         assert_eq!(m[1].context_tokens, Some(200_000));
-        assert_eq!((m[1].max_output_tokens, m[0].max_output_tokens), (Some(32_000), None));
+        assert_eq!(
+            (m[1].max_output_tokens, m[0].max_output_tokens),
+            (Some(32_000), None)
+        );
         assert_eq!(m[0].price_in_per_mtok, Some(0.0));
         assert_eq!(
             (m[2].price_in_per_mtok, m[2].price_out_per_mtok),

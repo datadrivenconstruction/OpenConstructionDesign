@@ -15,7 +15,13 @@ fn editor() -> Editor {
     let lv = ed.level;
     let t = ed
         .model
-        .add_wall_type("ext", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.25 }])
+        .add_wall_type(
+            "ext",
+            &[ddc_model::LayerSpec {
+                material: "brick".into(),
+                thickness: 0.25,
+            }],
+        )
         .unwrap();
     let p = [(0., 0.), (6., 0.), (6., 4.), (0., 4.)];
     for k in 0..4 {
@@ -42,18 +48,34 @@ fn dir(tag: &str) -> PathBuf {
 }
 
 fn first_wall(ed: &Editor) -> i64 {
-    ed.model.sql().query_row("SELECT min(id) FROM wall", [], |r| r.get(0)).unwrap()
+    ed.model
+        .sql()
+        .query_row("SELECT min(id) FROM wall", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn heights(ed: &Editor) -> Vec<f64> {
-    let mut st = ed.model.sql().prepare("SELECT height FROM wall ORDER BY id").unwrap();
-    st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    let mut st = ed
+        .model
+        .sql()
+        .prepare("SELECT height FROM wall ORDER BY id")
+        .unwrap();
+    st.query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
 }
 
 /// `ed`'s export with its first wall set to 4.0 in the book, as a user edits it.
 fn edited_book(ed: &Editor, d: &std::path::Path, name: &str) -> PathBuf {
     let src = d.join(format!("{name}-src.xlsx"));
-    xlsx::export_xlsx_families(&ed.model, &src, xlsx::Units::Metric, &crate::elem::sheets::families()).unwrap();
+    xlsx::export_xlsx_families(
+        &ed.model,
+        &src,
+        xlsx::Units::Metric,
+        &crate::elem::sheets::families(),
+    )
+    .unwrap();
     let dst = d.join(format!("{name}.xlsx"));
     xlsx::patch_cell(&src, &dst, "Walls", first_wall(ed), "height [m]", 4.0).unwrap();
     dst
@@ -72,7 +94,11 @@ fn book_of_another_project_is_refused_before_the_read() {
     assert_ne!(model_uid(&a.model), model_uid(&b.model));
     assert_eq!(origin(&b.model, &book), Origin::Other);
     let got = XlsxPreview::load(&mut b.model, &book, false);
-    assert_eq!(got.err().as_deref(), Some(FOREIGN), "no report is computed against project B");
+    assert_eq!(
+        got.err().as_deref(),
+        Some(FOREIGN),
+        "no report is computed against project B"
+    );
     // the same book in its own project reads as before
     let mut a = a;
     assert_eq!(origin(&a.model, &book), Origin::Same);
@@ -90,8 +116,16 @@ fn refused_book_opens_the_card_and_apply_changes_nothing() {
     let pv = b.xlsx.as_mut().expect("the card shows the refused book");
     assert!(is_foreign(pv));
     assert!(pv.report.changes.is_empty() && pv.rev.is_none() && !pv.synced);
-    assert_eq!(last_book(), None, "the link never points at another project's book");
-    let (rev, h0, hash) = (b.ed.revision, heights(&b.ed), b.ed.model.content_hash().unwrap());
+    assert_eq!(
+        last_book(),
+        None,
+        "the link never points at another project's book"
+    );
+    let (rev, h0, hash) = (
+        b.ed.revision,
+        heights(&b.ed),
+        b.ed.model.content_hash().unwrap(),
+    );
     let mut pv = b.xlsx.take().unwrap();
     let r = apply_preview(&mut b.ed, &mut pv, xlsx::Units::Metric, Lang::En);
     assert_eq!(r, Err(FOREIGN.to_string()));
@@ -112,7 +146,10 @@ fn linked_book_replaced_by_another_projects_book_drops_the_report() {
     std::fs::copy(&foreign, &own).unwrap();
     pv.reload(&mut b.model);
     assert!(is_foreign(&pv));
-    assert!(pv.report.changes.is_empty(), "the old report cannot be applied either");
+    assert!(
+        pv.report.changes.is_empty(),
+        "the old report cannot be applied either"
+    );
     let h0 = heights(&b);
     let r = apply_preview(&mut b, &mut pv, xlsx::Units::Metric, Lang::En);
     assert_eq!(r, Err(FOREIGN.to_string()));
@@ -138,9 +175,18 @@ fn book_without_project_reads_as_before_with_a_note() {
     let mut ed = editor();
     let uid = model_uid(&ed.model).unwrap();
     // an older export: the model had no uid yet, so the book names none
-    ed.model.sql().execute("DELETE FROM meta WHERE key='project_uid'", []).unwrap();
+    ed.model
+        .sql()
+        .execute("DELETE FROM meta WHERE key='project_uid'", [])
+        .unwrap();
     let book = edited_book(&ed, &d, "a");
-    ed.model.sql().execute("INSERT INTO meta(key, value) VALUES('project_uid', ?1)", [uid]).unwrap();
+    ed.model
+        .sql()
+        .execute(
+            "INSERT INTO meta(key, value) VALUES('project_uid', ?1)",
+            [uid],
+        )
+        .unwrap();
     assert_eq!(xlsx::book_project(&book).unwrap(), None);
     assert_eq!(origin(&ed.model, &book), Origin::Unknown);
     let mut pv = XlsxPreview::load(&mut ed.model, &book, false).unwrap();
@@ -162,14 +208,23 @@ fn project_swap_forgets_the_link_and_sync_offers_an_export() {
     a.xlsx_open_now(&book, false);
     assert_eq!(last_book().as_deref(), Some(book.as_path()));
     a.xlsx = None;
-    assert_eq!(sync_action(false, last_book().map(|p| (p, false))), SyncAction::Open(book.clone(), false));
+    assert_eq!(
+        sync_action(false, last_book().map(|p| (p, false))),
+        SyncAction::Open(book.clone(), false)
+    );
     // another project is open now; the old one's stored link (meta) went with it
     a.ed = editor();
     crate::project_ui::after_swap(&mut a);
     assert_eq!(last_book(), None);
-    assert_eq!(sync_action(a.xlsx.is_some(), last_book().map(|p| (p, false))), SyncAction::OfferExport);
+    assert_eq!(
+        sync_action(a.xlsx.is_some(), last_book().map(|p| (p, false))),
+        SyncAction::OfferExport
+    );
     a.xlsx_sync();
-    assert!(a.xlsx.is_none(), "the previous project's book is not opened");
+    assert!(
+        a.xlsx.is_none(),
+        "the previous project's book is not opened"
+    );
     assert!(a.xlsx_offer);
 }
 
@@ -179,11 +234,22 @@ fn refusal_texts_exist_in_both_languages() {
     let (en, ru) = (body(&p, false), body(&p, true));
     assert!(en.contains("plan-a.xlsx") && ru.contains("plan-a.xlsx"));
     assert_ne!(en, ru);
-    for k in ["xlsx_project.title", "xlsx_project.export_new", "xlsx_project.close", "xlsx_project.no_project"] {
+    for k in [
+        "xlsx_project.title",
+        "xlsx_project.export_new",
+        "xlsx_project.close",
+        "xlsx_project.no_project",
+    ] {
         let (e, r) = (crate::tr_str(false, k), crate::tr_str(true, k));
         assert!(e != k && r != k, "{k} missing");
         assert_ne!(e, r, "{k} not translated");
     }
-    assert_eq!(book_error(FOREIGN, Lang::Ru), crate::tr_str(true, "xlsx_project.title"));
-    assert_eq!(book_error(FOREIGN, Lang::En), crate::tr_str(false, "xlsx_project.title"));
+    assert_eq!(
+        book_error(FOREIGN, Lang::Ru),
+        crate::tr_str(true, "xlsx_project.title")
+    );
+    assert_eq!(
+        book_error(FOREIGN, Lang::En),
+        crate::tr_str(false, "xlsx_project.title")
+    );
 }

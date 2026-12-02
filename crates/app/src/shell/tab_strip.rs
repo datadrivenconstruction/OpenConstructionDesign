@@ -42,7 +42,10 @@ impl EditorApp {
                 .map(|id| OpenTab::View(*id)),
         );
         let cur = self.open_tab();
-        let i = order.iter().position(|o| *o == cur).map_or(0, |i| (i + 1) % order.len());
+        let i = order
+            .iter()
+            .position(|o| *o == cur)
+            .map_or(0, |i| (i + 1) % order.len());
         crate::sheet_view::deactivate();
         crate::drafting_view::deactivate();
         match order[i] {
@@ -158,7 +161,11 @@ pub fn close_set(kind: CloseKind, order: &[i64], anchor: Option<i64>) -> Vec<i64
     let pos = anchor.and_then(|a| order.iter().position(|x| *x == a));
     match kind {
         CloseKind::This => pos.map(|p| vec![order[p]]).unwrap_or_default(),
-        CloseKind::Others => order.iter().copied().filter(|x| Some(*x) != anchor).collect(),
+        CloseKind::Others => order
+            .iter()
+            .copied()
+            .filter(|x| Some(*x) != anchor)
+            .collect(),
         CloseKind::Right => match (anchor, pos) {
             (_, Some(p)) => order[p + 1..].to_vec(),
             (None, None) => order.to_vec(),
@@ -259,7 +266,11 @@ mod tests {
         let views = vec![10_i64, 11, 12, 13];
         let tabs = views.clone();
         let closed = close_set(CloseKind::Others, &tabs, Some(12));
-        let open: Vec<i64> = tabs.iter().copied().filter(|t| !closed.contains(t)).collect();
+        let open: Vec<i64> = tabs
+            .iter()
+            .copied()
+            .filter(|t| !closed.contains(t))
+            .collect();
         assert_eq!(open, vec![12]);
         assert_eq!(views.len(), 4);
     }

@@ -81,7 +81,11 @@ impl Cardinal {
 /// Model-plane angle of true north in radians, counter-clockwise from +X, in [0, 2pi).
 /// `north_deg` is measured from +Y counter-clockwise (as in the plan view's north arrow).
 pub fn north_angle(north_deg: f64) -> f32 {
-    let d = if north_deg.is_finite() { north_deg } else { 0.0 };
+    let d = if north_deg.is_finite() {
+        north_deg
+    } else {
+        0.0
+    };
     (90.0 + d).rem_euclid(360.0).to_radians() as f32
 }
 
@@ -182,7 +186,10 @@ pub fn face_span(pts: &[Pos2], mid: Pos2) -> f32 {
             xs.push(a.x + (mid.y - a.y) / (b.y - a.y) * (b.x - a.x));
         }
     }
-    match (xs.iter().copied().reduce(f32::min), xs.iter().copied().reduce(f32::max)) {
+    match (
+        xs.iter().copied().reduce(f32::min),
+        xs.iter().copied().reduce(f32::max),
+    ) {
         (Some(lo), Some(hi)) => hi - lo,
         _ => 0.0,
     }
@@ -300,7 +307,11 @@ fn paint_arrow(p: &egui::Painter, at: Pos2, s: Step, ink: Color32, bg: Color32) 
     };
     let n = egui::vec2(-dir.y, dir.x);
     p.add(egui::Shape::convex_polygon(
-        vec![at + dir * 5.0, at - dir * 3.0 + n * 5.0, at - dir * 3.0 - n * 5.0],
+        vec![
+            at + dir * 5.0,
+            at - dir * 3.0 + n * 5.0,
+            at - dir * 3.0 - n * 5.0,
+        ],
         ink,
         Stroke::NONE,
     ));
@@ -334,12 +345,10 @@ pub fn show(
     let hover = resp.hover_pos();
     let p = ui.painter_at(rect);
     // soft elevation shadow under the cube
-    p.add(
-        th.shadow(2).as_shape(
-            egui::Rect::from_center_size(c, egui::Vec2::splat(CUBE_R * 1.5)),
-            CornerRadius::same(255),
-        ),
-    );
+    p.add(th.shadow(2).as_shape(
+        egui::Rect::from_center_size(c, egui::Vec2::splat(CUBE_R * 1.5)),
+        CornerRadius::same(255),
+    ));
 
     // visible faces (normal towards the viewer), far ones first
     let mut faces: Vec<Face> = FACES
@@ -379,19 +388,14 @@ pub fn show(
     } else {
         now
     };
-    let zone = hover
-        .filter(|_| on_cube && !resp.dragged())
-        .and_then(|h| {
-            let local = Vec2::new((h.x - c.x) / scale, -(h.y - c.y) / scale);
-            nav::cube_pick(rot, local, CUBE_BAND)
-        });
+    let zone = hover.filter(|_| on_cube && !resp.dragged()).and_then(|h| {
+        let local = Vec2::new((h.x - c.x) / scale, -(h.y - c.y) / scale);
+        nav::cube_pick(rot, local, CUBE_BAND)
+    });
 
-    if let Some(i) = crate::nav_cursor::cursor_for(
-        crate::nav_cursor::Drag::None,
-        false,
-        false,
-        zone.is_some(),
-    ) {
+    if let Some(i) =
+        crate::nav_cursor::cursor_for(crate::nav_cursor::Drag::None, false, false, zone.is_some())
+    {
         ui.ctx().set_cursor_icon(i);
     }
 
@@ -403,7 +407,8 @@ pub fn show(
         ring_mid,
         Stroke::new(
             RING_OUT - RING_IN,
-            tone.cube_face_lo.gamma_multiply(if ring_hot { 0.55 } else { 0.8 }),
+            tone.cube_face_lo
+                .gamma_multiply(if ring_hot { 0.55 } else { 0.8 }),
         ),
     );
     if ring_hot {
@@ -536,8 +541,18 @@ pub fn show(
     }
     // orbit around the model centre, and the automatic orbit for presentations
     let mut orbit_hot = false;
-    for (k, (icon, key)) in [("layout-focus", "cmd.view.orbit_center"), ("rotate", "cmd.view.orbit_auto")].into_iter().enumerate() {
-        let on = if k == 0 { v.nav.center_orbit } else { v.nav.auto_orbit };
+    for (k, (icon, key)) in [
+        ("layout-focus", "cmd.view.orbit_center"),
+        ("rotate", "cmd.view.orbit_auto"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let on = if k == 0 {
+            v.nav.center_orbit
+        } else {
+            v.nav.auto_orbit
+        };
         let r = egui::Rect::from_center_size(
             home.center() - egui::Vec2::new((th.d().control + 6.0) * (k as f32 + 1.0), 0.0),
             home.size(),
@@ -575,9 +590,12 @@ pub fn show(
             let hit = egui::Rect::from_center_size(at, egui::Vec2::splat(ARROW_HIT));
             let r = ui.interact(hit, cube_id.with(arrow_tip(s)), Sense::click());
             let tip = v.nav.t(arrow_tip(s)).to_owned();
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip.clone()));
+            r.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip.clone())
+            });
             let bg = if r.hovered() {
-                tone.cube_face_lo.lerp_to_gamma(hot.to_opaque(), HOVER_ALPHA)
+                tone.cube_face_lo
+                    .lerp_to_gamma(hot.to_opaque(), HOVER_ALPHA)
             } else {
                 tone.cube_face_lo
             };
@@ -624,7 +642,12 @@ pub fn show(
         (MenuAct::Home, "view_cube.cube.home", false, true),
         (MenuAct::Fit, "view_cube.cube.fit", false, extents.is_some()),
         (MenuAct::SetHome, "v3d.home.set", false, true),
-        (MenuAct::ResetHome, "v3d.home.reset", false, v.nav.home.is_some()),
+        (
+            MenuAct::ResetHome,
+            "v3d.home.reset",
+            false,
+            v.nav.home.is_some(),
+        ),
     ]
     .into_iter()
     .map(|(a, k, on, en)| (a, v.nav.t(k).to_owned(), on, en))
@@ -656,9 +679,8 @@ pub fn show(
         None => {}
     }
     if resp.clicked() && on_cube {
-        let dir = hover.and_then(|h| {
-            view_dir_at(rot, Vec2::new((h.x - c.x) / scale, -(h.y - c.y) / scale))
-        });
+        let dir = hover
+            .and_then(|h| view_dir_at(rot, Vec2::new((h.x - c.x) / scale, -(h.y - c.y) / scale)));
         if let Some(dir) = dir {
             v.nav.walk = None;
             v.nav.view_from(&mut v.camera, dir, extents, aspect);
@@ -794,7 +816,10 @@ mod tests {
                     );
                     assert_eq!(cam.ortho, ortho, "{tag}: the projection stays");
                     // the whole model is framed: its centre is the target
-                    assert!((cam.target - (b.min + b.max) * 0.5).length() < 1e-3, "{tag}");
+                    assert!(
+                        (cam.target - (b.min + b.max) * 0.5).length() < 1e-3,
+                        "{tag}"
+                    );
                 }
                 assert!(tried >= 9, "({yaw}, {pitch}): only {tried} zones visible");
             }
@@ -808,7 +833,11 @@ mod tests {
             pitch: 0.0,
             ..OrbitCamera::default()
         };
-        assert_eq!(arrows_for(front.back()).len(), 6, "a face view gets all arrows");
+        assert_eq!(
+            arrows_for(front.back()).len(),
+            6,
+            "a face view gets all arrows"
+        );
         assert_eq!(
             arrows_for(OrbitCamera::default().back()),
             vec![Step::TurnCw, Step::TurnCcw],
@@ -836,12 +865,24 @@ mod tests {
         for (i, a) in boxes.iter().enumerate() {
             assert!(r.contains_rect(*a), "{:?} leaves the canvas", Step::ALL[i]);
             let d = (a.center() - c).length();
-            assert!(d - ARROW_HIT * 0.5 > CUBE_R, "{:?} covers the cube", Step::ALL[i]);
-            assert!((a.center() - home).length() > ARROW_HIT, "{:?} on home", Step::ALL[i]);
+            assert!(
+                d - ARROW_HIT * 0.5 > CUBE_R,
+                "{:?} covers the cube",
+                Step::ALL[i]
+            );
+            assert!(
+                (a.center() - home).length() > ARROW_HIT,
+                "{:?} on home",
+                Step::ALL[i]
+            );
             for b in &boxes[i + 1..] {
                 assert!(!a.intersects(*b), "{a:?} {b:?}");
             }
-            assert!(d <= ARROW_NEAR, "{:?} shows only near the cube", Step::ALL[i]);
+            assert!(
+                d <= ARROW_NEAR,
+                "{:?} shows only near the cube",
+                Step::ALL[i]
+            );
         }
     }
 
@@ -993,13 +1034,25 @@ mod tests {
             for face in [t.cube_face_lo, t.cube_face_hi] {
                 assert!(contrast(t.cube_ink, face) >= 3.0, "dark={dark} label");
                 let hovered = face.lerp_to_gamma(t.hover.to_opaque(), HOVER_ALPHA);
-                assert!(contrast(t.cube_ink, hovered) >= 3.0, "dark={dark} hovered label");
+                assert!(
+                    contrast(t.cube_ink, hovered) >= 3.0,
+                    "dark={dark} hovered label"
+                );
             }
             assert_ne!(t.hover, t.cube_face_lo);
             assert_ne!(t.cube_edge, t.cube_face_hi);
-            assert_eq!(face_fill(t.cube_face_lo, t.cube_face_hi, 0.0), t.cube_face_lo);
-            assert_eq!(face_fill(t.cube_face_lo, t.cube_face_hi, 1.0), t.cube_face_hi);
-            assert_eq!(face_fill(t.cube_face_lo, t.cube_face_hi, 5.0), t.cube_face_hi);
+            assert_eq!(
+                face_fill(t.cube_face_lo, t.cube_face_hi, 0.0),
+                t.cube_face_lo
+            );
+            assert_eq!(
+                face_fill(t.cube_face_lo, t.cube_face_hi, 1.0),
+                t.cube_face_hi
+            );
+            assert_eq!(
+                face_fill(t.cube_face_lo, t.cube_face_hi, 5.0),
+                t.cube_face_hi
+            );
         }
         let (l, d) = (ddc_ui::theme::sem(false), ddc_ui::theme::sem(true));
         assert_ne!(l.cube_face_hi, d.cube_face_hi);
@@ -1028,15 +1081,24 @@ mod tests {
     #[test]
     fn only_the_view_bar_toggles_projection() {
         let bar = super::super::overlay::bar_items(false, false);
-        let toggles = bar.iter().filter(|b| b.tip.starts_with("v3d.proj.")).count();
+        let toggles = bar
+            .iter()
+            .filter(|b| b.tip.starts_with("v3d.proj."))
+            .count();
         assert_eq!(toggles, 1);
         for k in ["v3d.persp", "v3d.ortho"] {
-            assert!(!super::super::LABEL_KEYS.contains(&k), "{k} was the cube's duplicate");
+            assert!(
+                !super::super::LABEL_KEYS.contains(&k),
+                "{k} was the cube's duplicate"
+            );
         }
         // the cube source flips the camera projection nowhere outside this test module
         let src = include_str!("cube.rs");
         let body = src.split("#[cfg(test)]").next().unwrap();
         // home view stores `camera.ortho`; only a write would be a toggle
-        assert!(!body.contains("ortho ="), "cube must not own a projection toggle");
+        assert!(
+            !body.contains("ortho ="),
+            "cube must not own a projection toggle"
+        );
     }
 }

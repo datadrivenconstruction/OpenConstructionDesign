@@ -115,7 +115,10 @@ pub(super) fn load_set(
         last
     } else {
         let n = names.len().to_string();
-        cat.tf("family_load.loaded_all", &[("n", &n), ("names", &names.join(", "))])
+        cat.tf(
+            "family_load.loaded_all",
+            &[("n", &n), ("names", &names.join(", "))],
+        )
     });
     Ok(())
 }
@@ -155,7 +158,9 @@ mod tests {
     const BROKEN: &str = "family Broken\nnonsense\n";
 
     fn def(name: &str) -> String {
-        let t = FamDoc::blank(name, Category::Generic, Hosting::None).text().to_string();
+        let t = FamDoc::blank(name, Category::Generic, Hosting::None)
+            .text()
+            .to_string();
         format!("{t}extrude B rect(0, 0, 1m, 1m) z(0, 1m)\n")
     }
 
@@ -166,7 +171,13 @@ mod tests {
     }
 
     fn names(ed: &Editor) -> Vec<String> {
-        let mut v: Vec<String> = ed.model.families().unwrap().into_iter().map(|f| f.1).collect();
+        let mut v: Vec<String> = ed
+            .model
+            .families()
+            .unwrap()
+            .into_iter()
+            .map(|f| f.1)
+            .collect();
         v.sort();
         v
     }
@@ -185,10 +196,17 @@ mod tests {
     fn two_families_load_as_one_undo_step() {
         let cat = Catalog::new(Lang::En);
         let mut ed = Editor::new_in_memory().unwrap();
-        let mut docs = vec![edited(&def("Alpha")), edited(&def("Gamma")), edited(&def("Beta"))];
+        let mut docs = vec![
+            edited(&def("Alpha")),
+            edited(&def("Gamma")),
+            edited(&def("Beta")),
+        ];
         assert_eq!(load_set(&mut ed, &cat, &mut docs, &[0, 2]), Ok(()));
         assert!(has(&ed, "Alpha") && has(&ed, "Beta") && !has(&ed, "Gamma"));
-        assert!(!docs[0].doc.dirty && !docs[2].doc.dirty, "loaded documents are clean");
+        assert!(
+            !docs[0].doc.dirty && !docs[2].doc.dirty,
+            "loaded documents are clean"
+        );
         assert!(docs[1].doc.dirty, "a document outside the set is untouched");
         assert!(docs[0].family.is_some() && docs[2].family.is_some());
         let st = ed.status.clone().unwrap_or_default();
@@ -216,7 +234,10 @@ mod tests {
                 assert_eq!(d.doc.text(), t.as_str());
             }
             let (err, m) = docs[1].msg.clone().unwrap();
-            assert!(err && m.contains("Broken") && !m.contains("family_load."), "{m}");
+            assert!(
+                err && m.contains("Broken") && !m.contains("family_load."),
+                "{m}"
+            );
             assert!(docs[0].msg.is_none(), "no success reported for the others");
         }
     }
@@ -225,10 +246,18 @@ mod tests {
     fn model_refusal_rolls_back_the_families_before_it() {
         let mut ed = Editor::new_in_memory().unwrap();
         let (before, undo) = (names(&ed), ed.can_undo());
-        let defs = vec![(def("Alpha"), false), (BROKEN.to_string(), false), (def("Beta"), false)];
+        let defs = vec![
+            (def("Alpha"), false),
+            (BROKEN.to_string(), false),
+            (def("Beta"), false),
+        ];
         let r = commit(&mut ed, defs);
         assert_eq!(r.map(|v| v.len()).map_err(|e| e.0), Err(1));
-        assert_eq!(names(&ed), before, "Alpha rolled back with the refused family");
+        assert_eq!(
+            names(&ed),
+            before,
+            "Alpha rolled back with the refused family"
+        );
         assert_eq!(ed.can_undo(), undo);
         // the same set without the refused one then loads, and Undo after it is one step
         let defs = vec![(def("Alpha"), false), (def("Beta"), false)];

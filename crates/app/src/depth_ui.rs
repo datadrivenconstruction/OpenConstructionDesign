@@ -47,7 +47,11 @@ pub fn chip_text(cat: &Catalog, s: &DepthSettings) -> String {
         .filter_map(|d| {
             let at = s.of(d)?;
             let name = cat.t(disc_key(d));
-            Some(if at == s.project { name } else { format!("{name} {}", level_label(at)) })
+            Some(if at == s.project {
+                name
+            } else {
+                format!("{name} {}", level_label(at))
+            })
         })
         .collect();
     let head = cat.tf("depth.chip", &[("level", level_label(s.project).as_str())]);
@@ -102,7 +106,12 @@ pub fn settings_json(s: &DepthSettings) -> serde_json::Value {
 pub fn estimate_json(e: &Estimate) -> serde_json::Value {
     let by: serde_json::Map<String, serde_json::Value> = Discipline::ALL
         .into_iter()
-        .map(|d| (d.as_str().to_string(), serde_json::json!(e.by_disc[d.index()])))
+        .map(|d| {
+            (
+                d.as_str().to_string(),
+                serde_json::json!(e.by_disc[d.index()]),
+            )
+        })
         .collect();
     serde_json::json!({
         "elements": e.elements,
@@ -121,7 +130,9 @@ pub fn apply(ed: &mut Editor, s: DepthSettings) -> Result<bool, ddc_model::Error
     if ed.model.depth_settings()? == s.clamped() {
         return Ok(false);
     }
-    let f = OpFn(Arc::new(move |m: &mut Model| m.set_depth_settings(&s).map(|_| ())));
+    let f = OpFn(Arc::new(move |m: &mut Model| {
+        m.set_depth_settings(&s).map(|_| ())
+    }));
     ed.run_op(f).map(|()| true)
 }
 
@@ -176,11 +187,7 @@ pub fn editor(ui: &mut Ui, th: &Theme, cat: &Catalog, s: &mut DepthSettings) -> 
 
 /// Heat map rows from element depths: one row per depth present, D1 first; elements without
 /// a depth form the quiet "not set" row.
-pub fn heat_legend(
-    keys: &[Key],
-    depths: &HashMap<(String, i64), u8>,
-    label: &str,
-) -> Legend {
+pub fn heat_legend(keys: &[Key], depths: &HashMap<(String, i64), u8>, label: &str) -> Legend {
     let mut by: [Vec<Key>; 5] = Default::default();
     let mut none: Vec<Key> = vec![];
     let mut seen = HashSet::new();

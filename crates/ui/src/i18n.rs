@@ -106,8 +106,17 @@ impl Lang {
     /// Language for a locale code (`ru`, `ru-RU`, `RU_ru`, `pt_BR`, `en-AU`): the exact tag
     /// first, then the base language; unknown codes give English.
     pub fn from_code(code: &str) -> Lang {
-        let norm = code.split(['.', '@']).next().unwrap_or("").replace('_', "-");
-        let hit = |c: &str| Lang::ALL.iter().copied().find(|l| l.code().eq_ignore_ascii_case(c));
+        let norm = code
+            .split(['.', '@'])
+            .next()
+            .unwrap_or("")
+            .replace('_', "-");
+        let hit = |c: &str| {
+            Lang::ALL
+                .iter()
+                .copied()
+                .find(|l| l.code().eq_ignore_ascii_case(c))
+        };
         if let Some(l) = hit(&norm) {
             return l;
         }
@@ -259,13 +268,17 @@ fn load_lang(lang: Lang) -> BTreeMap<String, Value> {
         // browser build: one merged catalog per locale from the bundle (`table` waits for it)
         #[cfg(feature = "external-assets")]
         _ => {
-            let bytes = crate::assets::get(&crate::assets::locale_path(lang.code())).unwrap_or(b"{}");
+            let bytes =
+                crate::assets::get(&crate::assets::locale_path(lang.code())).unwrap_or(b"{}");
             return load(&[std::str::from_utf8(bytes).unwrap_or("{}")], &[]);
         }
         #[cfg(not(feature = "external-assets"))]
         _ => (
             &[][..],
-            I18N_ALL.iter().find(|e| e.0 == lang.code()).map_or(&[][..], |e| e.1),
+            I18N_ALL
+                .iter()
+                .find(|e| e.0 == lang.code())
+                .map_or(&[][..], |e| e.1),
         ),
     };
     load(base, frags)
@@ -403,7 +416,11 @@ mod tests {
             // a missing endonym in data/languages.json would fall back to the code
             assert_ne!(l.native_name(), l.code(), "{l:?}");
         }
-        let rtl: Vec<_> = Lang::ALL.iter().filter(|l| l.is_rtl()).map(|l| l.code()).collect();
+        let rtl: Vec<_> = Lang::ALL
+            .iter()
+            .filter(|l| l.is_rtl())
+            .map(|l| l.code())
+            .collect();
         assert_eq!(rtl, ["ar", "fa", "he", "ur"]);
         assert_eq!(Lang::from_code("pt_BR.UTF-8"), Lang::PtBr);
         assert_eq!(Lang::from_code("es-AR"), Lang::Es);
@@ -438,7 +455,10 @@ mod tests {
             }
         }
         for (code, frags) in I18N_ALL {
-            assert!(Lang::ALL.iter().any(|l| l.code() == *code), "folder {code} is not a locale");
+            assert!(
+                Lang::ALL.iter().any(|l| l.code() == *code),
+                "folder {code} is not a locale"
+            );
             for (name, src) in *frags {
                 serde_json::from_str::<BTreeMap<String, Value>>(src)
                     .unwrap_or_else(|e| panic!("{code}/{name}: {e}"));
@@ -498,7 +518,11 @@ mod tests {
             serde_json::from_str::<BTreeMap<String, Value>>(src)
                 .unwrap_or_else(|e| panic!("i18n base file #{i}: {e}"));
         }
-        for (name, src) in I18N_ALL.iter().flat_map(|e| e.1.iter()).chain(I18N_EN_FRAGMENTS) {
+        for (name, src) in I18N_ALL
+            .iter()
+            .flat_map(|e| e.1.iter())
+            .chain(I18N_EN_FRAGMENTS)
+        {
             serde_json::from_str::<BTreeMap<String, Value>>(src)
                 .unwrap_or_else(|e| panic!("i18n fragment {name}: {e}"));
         }

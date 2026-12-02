@@ -15,7 +15,10 @@ use serde_json::{json, Value as J};
 fn applied(spec: J) -> Editor {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("generate_project", json!({"spec": spec}))],
+    );
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     apply_and_check(&mut s, &mut ed);
@@ -25,7 +28,9 @@ fn applied(spec: J) -> Editor {
 fn openings_on(ed: &Editor, wall: i64) -> i64 {
     ed.model
         .sql()
-        .query_row("SELECT count(*) FROM opening WHERE wall=?1", [wall], |r| r.get(0))
+        .query_row("SELECT count(*) FROM opening WHERE wall=?1", [wall], |r| {
+            r.get(0)
+        })
         .unwrap()
 }
 
@@ -58,14 +63,20 @@ fn a_bowed_facade_is_one_arc_wall_per_storey_with_its_windows() {
         let (a, b) = ends(&ed, *w);
         let chord = (b.0 - a.0).hypot(b.1 - a.1);
         assert!((chord - 60.0).abs() < 1e-6, "wall {w}: chord {chord}");
-        assert!(openings_on(&ed, *w) > 0, "the bowed facade keeps its windows");
+        assert!(
+            openings_on(&ed, *w) > 0,
+            "the bowed facade keeps its windows"
+        );
     }
     // no chord of the bow is left as a straight wall with both ends on the arc's circle
     let (w0, bulge) = arcs[0];
     let (a, b) = ends(&ed, w0);
     let half = (b.0 - a.0).hypot(b.1 - a.1) / 2.0;
     let sweep = 4.0 * bulge.atan();
-    let (m, d) = (((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0), half / (sweep / 2.0).tan());
+    let (m, d) = (
+        ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0),
+        half / (sweep / 2.0).tan(),
+    );
     let left = ((a.1 - b.1) / (2.0 * half), (b.0 - a.0) / (2.0 * half));
     let c = (m.0 + left.0 * d, m.1 + left.1 * d);
     let r = (half / (sweep / 2.0).sin()).abs();
@@ -92,11 +103,17 @@ fn an_elliptical_tower_is_one_spline_wall_per_storey_true_to_the_ellipse() {
 
 /// Generator key of every element that has one, by (table, id).
 fn generator_keys(ed: &Editor) -> Vec<((String, i64), String)> {
-    let mut st = ed.model.sql().prepare("SELECT kind, ref, CAST(value AS TEXT) FROM prop WHERE key=?1").unwrap();
-    st.query_map([ddc_model::KEY_PROP], |r| Ok(((r.get(0)?, r.get(1)?), r.get(2)?)))
-        .unwrap()
-        .map(|r| r.unwrap())
-        .collect()
+    let mut st = ed
+        .model
+        .sql()
+        .prepare("SELECT kind, ref, CAST(value AS TEXT) FROM prop WHERE key=?1")
+        .unwrap();
+    st.query_map([ddc_model::KEY_PROP], |r| {
+        Ok(((r.get(0)?, r.get(1)?), r.get(2)?))
+    })
+    .unwrap()
+    .map(|r| r.unwrap())
+    .collect()
 }
 
 #[test]
@@ -116,7 +133,10 @@ fn a_regenerated_tower_updates_its_spline_walls_by_key() {
         vec![tool("revise_project", json!({"changes": {"lang": "ru"}}))],
         done(),
         // the aspect changes: new spline walls on the new ellipse, nothing doubled or lost
-        vec![tool("revise_project", json!({"changes": {"footprint": {"depth": 30}}}))],
+        vec![tool(
+            "revise_project",
+            json!({"changes": {"footprint": {"depth": 30}}}),
+        )],
         done(),
     ]);
     let mut ed = Editor::new_in_memory().unwrap();
@@ -142,7 +162,11 @@ fn a_regenerated_tower_updates_its_spline_walls_by_key() {
     step(&mut s, &mut ed, "slimmer");
     assert_ellipse_tower(&mut ed, floors, 25.0, 15.0);
     let now = ed.model.spline_walls(None).unwrap();
-    assert!(now.iter().all(|x| !first.iter().any(|f| f.1.axis == x.1.axis)), "the axes are new");
+    assert!(
+        now.iter()
+            .all(|x| !first.iter().any(|f| f.1.axis == x.1.axis)),
+        "the axes are new"
+    );
     // the openings are the ones a fresh build of the new brief makes, each once, every
     // generated element keyed once
     let fresh = applied(json!({
@@ -150,13 +174,20 @@ fn a_regenerated_tower_updates_its_spline_walls_by_key() {
         "footprint": {"shape": "ellipse", "width": 50, "depth": 30}
     }));
     for t in ["opening", "wall_spline", "room"] {
-        assert_eq!(ids(&ed.model, t).len(), ids(&fresh.model, t).len(), "{t} after the revision");
+        assert_eq!(
+            ids(&ed.model, t).len(),
+            ids(&fresh.model, t).len(),
+            "{t} after the revision"
+        );
     }
     let keys = generator_keys(&ed);
     let distinct: std::collections::BTreeSet<&String> = keys.iter().map(|k| &k.1).collect();
     assert_eq!(distinct.len(), keys.len(), "keys are unique");
     for o in ids(&ed.model, "opening") {
-        assert!(keys.iter().any(|k| k.0 == ("opening".to_string(), o)), "opening {o} has its key");
+        assert!(
+            keys.iter().any(|k| k.0 == ("opening".to_string(), o)),
+            "opening {o} has its key"
+        );
     }
 }
 
@@ -173,12 +204,17 @@ fn assert_ellipse_tower(ed: &mut Editor, floors: usize, a: f64, b: f64) {
     assert_eq!(levels.len(), floors);
     // Ramanujan's second perimeter, exact to far below the bound here
     let h = ((a - b) / (a + b)).powi(2);
-    let perimeter = std::f64::consts::PI * (a + b) * (1.0 + 3.0 * h / (10.0 + (4.0 - 3.0 * h).sqrt()));
+    let perimeter =
+        std::f64::consts::PI * (a + b) * (1.0 + 3.0 * h / (10.0 + (4.0 - 3.0 * h).sqrt()));
     let area = std::f64::consts::PI * a * b;
     let near = |x: f64, want: f64| (x / want - 1.0).abs() < 0.005;
     for (id, s) in &splines {
         let ax = SplineAxis::new(s.axis.clone()).unwrap();
-        assert!(near(ax.length(), perimeter), "axis {} for {perimeter}", ax.length());
+        assert!(
+            near(ax.length(), perimeter),
+            "axis {} for {perimeter}",
+            ax.length()
+        );
         let ring = ax.offset_polyline(0.0, 1e-3);
         let n = ring.len();
         let enclosed = (0..n)
@@ -191,13 +227,30 @@ fn assert_ellipse_tower(ed: &mut Editor, floors: usize, a: f64, b: f64) {
         let t: f64 = ed
             .model
             .sql()
-            .query_row("SELECT sum(thickness) FROM wall_type_layer WHERE wtype=?1", [s.wall_type], |r| r.get(0))
+            .query_row(
+                "SELECT sum(thickness) FROM wall_type_layer WHERE wtype=?1",
+                [s.wall_type],
+                |r| r.get(0),
+            )
             .unwrap();
-        let plan: f64 = ed.model.spline_wall_quantities(*id).unwrap().iter().map(|q| q.plan_area).sum();
-        assert!(near(plan, t * perimeter), "wall plan area {plan} for {}", t * perimeter);
+        let plan: f64 = ed
+            .model
+            .spline_wall_quantities(*id)
+            .unwrap()
+            .iter()
+            .map(|q| q.plan_area)
+            .sum();
+        assert!(
+            near(plan, t * perimeter),
+            "wall plan area {plan} for {}",
+            t * perimeter
+        );
         // the windows moved onto the pieces
         let pieces = ed.model.spline_wall_pieces(*id).unwrap();
-        assert!(pieces.iter().map(|&w| openings_on(&ed, w)).sum::<i64>() > 0, "the facade keeps its windows");
+        assert!(
+            pieces.iter().map(|&w| openings_on(&ed, w)).sum::<i64>() > 0,
+            "the facade keeps its windows"
+        );
     }
     // no chord of the ellipse is left: a wall with both ends on an axis is one of its pieces
     for w in ids(&ed.model, "wall") {
@@ -209,7 +262,10 @@ fn assert_ellipse_tower(ed: &mut Editor, floors: usize, a: f64, b: f64) {
             })
         };
         if on(p) && on(q) {
-            assert!(ed.model.spline_of_wall(w).unwrap().is_some(), "wall {w} is a chord left on the ellipse");
+            assert!(
+                ed.model.spline_of_wall(w).unwrap().is_some(),
+                "wall {w} is a chord left on the ellipse"
+            );
         }
     }
 }
@@ -224,11 +280,20 @@ fn a_barrel_roof_is_an_extrusion_and_exports_to_ifc() {
     let roofs = ids(&ed.model, "roof");
     assert_eq!(roofs.len(), 1);
     let r = ed.model.roof(roofs[0]).unwrap();
-    let RoofKind::Extrusion { a, b, profile, depth } = &r.kind else {
+    let RoofKind::Extrusion {
+        a,
+        b,
+        profile,
+        depth,
+    } = &r.kind
+    else {
         panic!("a barrel roof is an extrusion: {:?}", r.kind);
     };
     let span = (b.0 - a.0).hypot(b.1 - a.1);
-    assert!((span - 12.0).abs() < 1e-6 && (depth - 30.0).abs() < 1e-6, "span {span}, depth {depth}");
+    assert!(
+        (span - 12.0).abs() < 1e-6 && (depth - 30.0).abs() < 1e-6,
+        "span {span}, depth {depth}"
+    );
     // 12 m is within massing.vault_arc_span: a half circle rising half the span
     let top = profile.iter().map(|p| p.1).fold(f64::MIN, f64::max);
     assert!((top - 6.0).abs() < 0.06, "rise {top}");
@@ -266,11 +331,22 @@ fn per_level_storey_heights_set_the_levels_and_the_ifc_storey_elevations() {
     let storeys: Vec<f64> = ifc
         .lines()
         .filter(|l| l.contains("=IFCBUILDINGSTOREY("))
-        .map(|l| l.trim_end_matches(");").rsplit(',').next().unwrap().trim_end_matches('.').parse().unwrap())
+        .map(|l| {
+            l.trim_end_matches(");")
+                .rsplit(',')
+                .next()
+                .unwrap()
+                .trim_end_matches('.')
+                .parse()
+                .unwrap()
+        })
         .collect();
     let k = storeys.iter().cloned().fold(0.0, f64::max) / 16.0;
     assert!(storeys.len() >= 4, "{storeys:?}");
     for w in want {
-        assert!(storeys.iter().any(|s| (s - w * k).abs() < 1e-6), "{w} m missing in {storeys:?}");
+        assert!(
+            storeys.iter().any(|s| (s - w * k).abs() < 1e-6),
+            "{w} m missing in {storeys:?}"
+        );
     }
 }

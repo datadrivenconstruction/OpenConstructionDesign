@@ -22,7 +22,9 @@ pub const SNAP_PX_MAX: f32 = 48.0;
 /// under a third of the way to the nearest other point, so a small outline (or a far zoom)
 /// never swallows its own corner as a close.
 pub fn closing_radius(first: V2, others: impl Iterator<Item = V2>, capture: f64) -> f64 {
-    let near = others.map(|p| (p - first).len()).fold(f64::INFINITY, f64::min);
+    let near = others
+        .map(|p| (p - first).len())
+        .fold(f64::INFINITY, f64::min);
     capture.min(near / 3.0)
 }
 
@@ -250,10 +252,12 @@ impl Moving {
                 .flat_map(|l| l.windows(2).map(|s| (s[0], s[1])))
                 .collect()
         };
-        let probe_segs: Vec<Vec<(V2, V2)>> =
-            probes.iter().map(|p| segs(p.as_slice())).collect();
+        let probe_segs: Vec<Vec<(V2, V2)>> = probes.iter().map(|p| segs(p.as_slice())).collect();
         for s in segs(rest) {
-            if probe_segs.iter().any(|ps| !ps.iter().any(|&q| same_seg(s, q))) {
+            if probe_segs
+                .iter()
+                .any(|ps| !ps.iter().any(|&q| same_seg(s, q)))
+            {
                 m.segs.push(s);
                 m.pts.push((s.0 + s.1) * 0.5);
             }
@@ -323,12 +327,7 @@ impl Hint {
 
 /// Hints for the point `placed` that the click will create: computed from the placed point
 /// itself, so a relation shows only when it holds exactly, never because the cursor is near it.
-pub fn hints(
-    from: Option<V2>,
-    prev: Option<(V2, V2)>,
-    placed: V2,
-    axes: &[(V2, V2)],
-) -> Vec<Hint> {
+pub fn hints(from: Option<V2>, prev: Option<(V2, V2)>, placed: V2, axes: &[(V2, V2)]) -> Vec<Hint> {
     let mut out = vec![];
     if !finite(placed) {
         return out;
@@ -438,7 +437,13 @@ fn caption(p: &Painter, at: Pos2, text: String, ov: &Palette) {
 }
 
 /// Draws the hint glyphs above-right of the placed point and the no-snap tag at the cursor.
-pub fn paint_tool(p: &Painter, to_s: &dyn Fn(V2) -> Pos2, t: &WallTool, dr: &WallDraft, ov: &Palette) {
+pub fn paint_tool(
+    p: &Painter,
+    to_s: &dyn Fn(V2) -> Pos2,
+    t: &WallTool,
+    dr: &WallDraft,
+    ov: &Palette,
+) {
     if t.kind() == Mode::Select {
         return;
     }
@@ -458,7 +463,12 @@ pub fn paint_tool(p: &Painter, to_s: &dyn Fn(V2) -> Pos2, t: &WallTool, dr: &Wal
         caption(p, Pos2::new(x + 4.0, y + 3.0), names.join(" \u{b7} "), ov);
     }
     if t.no_snap {
-        caption(p, at + Vec2::new(14.0, -14.0 - 2.0 * cell), crate::tr("snap_refine.no_snap", &[]), ov);
+        caption(
+            p,
+            at + Vec2::new(14.0, -14.0 - 2.0 * cell),
+            crate::tr("snap_refine.no_snap", &[]),
+            ov,
+        );
     }
 }
 
@@ -513,7 +523,11 @@ mod tests {
         let w = walls();
         // coming straight down onto the wall: the touch point is 5 cm away, the vertex 13 cm
         let base = snap::candidates(&ctx(&w, Some(v2(2.0, 5.0)), 0.15), v2(2.0, 0.05));
-        assert_eq!(base[0].kind, SnapKind::Endpoint, "without the refinement the vertex wins");
+        assert_eq!(
+            base[0].kind,
+            SnapKind::Endpoint,
+            "without the refinement the vertex wins"
+        );
         let s = snapped(&w, v2(2.0, 5.0), v2(2.0, 0.05));
         assert_eq!(s.kind, SnapKind::Intersection);
         assert!((s.p - v2(2.0, 0.0)).len() < 1e-9, "{:?}", s.p);
@@ -542,7 +556,11 @@ mod tests {
         t.walls = walls().to_vec();
         t.draft.points = vec![v2(2.0, 5.0)];
         t.handle(Event::Move(v2(2.0, 0.05)));
-        assert!((t.snapped() - v2(2.0, 0.0)).len() < 1e-9, "{:?}", t.snapped());
+        assert!(
+            (t.snapped() - v2(2.0, 0.0)).len() < 1e-9,
+            "{:?}",
+            t.snapped()
+        );
         assert_eq!(t.snaps.last().map(|s| s.kind), Some(SnapKind::Free));
     }
 
@@ -611,7 +629,10 @@ mod tests {
             l.iter()
                 .any(|s| s.kind == SnapKind::Endpoint && (s.p - v2(5.0, 0.0)).len() < 1e-9)
         };
-        assert!(joined(&raw), "the joined wall's end is offered before the filter");
+        assert!(
+            joined(&raw),
+            "the joined wall's end is offered before the filter"
+        );
         assert!(!joined(&drop_moving(raw, &m)), "it moves with the grip");
         let far = drop_moving(ed.snap_list(v2(5.01, 3.99), None, 0.15, Some(id)), &m);
         assert_eq!((far[0].kind, far[0].p), (SnapKind::Endpoint, v2(5.0, 4.0)));
@@ -622,26 +643,48 @@ mod tests {
         // the same 12 px is 12 cm at 100 px/m and 1.2 cm at 1000 px/m
         assert!((radius_m(12.0, 100.0) - 0.12).abs() < 1e-12);
         assert!((radius_m(12.0, 1000.0) - 0.012).abs() < 1e-12);
-        assert!((radius_m(24.0, 100.0) - 0.24).abs() < 1e-12, "the user setting scales it");
+        assert!(
+            (radius_m(24.0, 100.0) - 0.24).abs() < 1e-12,
+            "the user setting scales it"
+        );
         assert_eq!(radius_m(1000.0, 100.0), f64::from(SNAP_PX_MAX) / 100.0);
         assert_eq!(radius_m(0.0, 100.0), f64::from(SNAP_PX_MIN) / 100.0);
-        assert_eq!(radius_m(f32::NAN, 100.0), f64::from(SNAP_PX_DEFAULT) / 100.0);
+        assert_eq!(
+            radius_m(f32::NAN, 100.0),
+            f64::from(SNAP_PX_DEFAULT) / 100.0
+        );
         assert_eq!(radius_m(12.0, 0.0), FALLBACK_M);
         assert_eq!(radius_m(12.0, f64::NAN), FALLBACK_M);
-        assert_eq!(SNAP_PX_DEFAULT, overlay::GRIP_HIT_PX, "the default keeps today's radius");
+        assert_eq!(
+            SNAP_PX_DEFAULT,
+            overlay::GRIP_HIT_PX,
+            "the default keeps today's radius"
+        );
         let p = crate::prefs::Prefs::parse("snap.px=30\n");
         assert_eq!(p.snap_px, 30.0);
         assert_eq!(crate::prefs::Prefs::parse(&p.text()).snap_px, 30.0);
-        assert_eq!(crate::prefs::Prefs::parse("snap.px=900\n").snap_px, SNAP_PX_MAX);
-        assert_eq!(crate::prefs::Prefs::parse("snap.px=NaN\n").snap_px, SNAP_PX_DEFAULT);
+        assert_eq!(
+            crate::prefs::Prefs::parse("snap.px=900\n").snap_px,
+            SNAP_PX_MAX
+        );
+        assert_eq!(
+            crate::prefs::Prefs::parse("snap.px=NaN\n").snap_px,
+            SNAP_PX_DEFAULT
+        );
         assert_eq!(crate::prefs::Prefs::parse("").snap_px, SNAP_PX_DEFAULT);
     }
 
     #[test]
     fn glyph_shown_only_when_applied() {
         let o = v2(0.0, 0.0);
-        assert_eq!(hints(Some(o), None, v2(5.0, 0.0), &[]), vec![Hint::Horizontal]);
-        assert_eq!(hints(Some(o), None, v2(0.0, -3.0), &[]), vec![Hint::Vertical]);
+        assert_eq!(
+            hints(Some(o), None, v2(5.0, 0.0), &[]),
+            vec![Hint::Horizontal]
+        );
+        assert_eq!(
+            hints(Some(o), None, v2(0.0, -3.0), &[]),
+            vec![Hint::Vertical]
+        );
         // 2 degrees off and not snapped: nothing is claimed
         assert!(hints(Some(o), None, v2(5.0, 0.17), &[]).is_empty());
         let prev = Some((v2(0.0, -4.0), o));
@@ -650,12 +693,18 @@ mod tests {
             vec![Hint::Horizontal, Hint::Perpendicular]
         );
         let prev = Some((o, v2(3.0, 4.0)));
-        assert_eq!(hints(Some(v2(3.0, 4.0)), prev, v2(6.0, 8.0), &[]), vec![Hint::Parallel]);
+        assert_eq!(
+            hints(Some(v2(3.0, 4.0)), prev, v2(6.0, 8.0), &[]),
+            vec![Hint::Parallel]
+        );
         assert!(hints(Some(v2(3.0, 4.0)), prev, v2(6.0, 8.05), &[]).is_empty());
         let axis = [(v2(0.0, 2.0), v2(10.0, 2.0))];
         assert_eq!(hints(None, None, v2(4.0, 2.0), &axis), vec![Hint::OnAxis]);
         assert!(hints(None, None, v2(4.0, 2.001), &axis).is_empty());
-        assert!(hints(None, None, v2(10.0, 2.0), &axis).is_empty(), "an end is not 'on axis'");
+        assert!(
+            hints(None, None, v2(10.0, 2.0), &axis).is_empty(),
+            "an end is not 'on axis'"
+        );
 
         // the draw tool: hints follow the point the click will place
         let mut t = crate::wall_tool::Rig::new();
@@ -666,11 +715,17 @@ mod tests {
         let near = v2(5.0, 0.12); // ~1.4 degrees off horizontal
         t.handle(Event::Move(near));
         assert_eq!(t.snapped().y, 0.0, "the angle snap applies");
-        assert_eq!(tool_hints(&t, &t.draft), vec![Hint::Horizontal, Hint::Perpendicular]);
+        assert_eq!(
+            tool_hints(&t, &t.draft),
+            vec![Hint::Horizontal, Hint::Perpendicular]
+        );
         t.no_snap = true;
         t.handle(Event::Move(near));
         assert_eq!(t.snapped(), near, "no snap: exactly at the cursor");
-        assert!(tool_hints(&t, &t.draft).is_empty(), "nothing is applied, nothing is shown");
+        assert!(
+            tool_hints(&t, &t.draft).is_empty(),
+            "nothing is applied, nothing is shown"
+        );
         // the user picks the free point with Tab: hints go away too
         t.no_snap = false;
         t.handle(Event::Move(near));
@@ -684,14 +739,23 @@ mod tests {
         let from = prev.1;
         let c = inference_points(prev, from, from + v2(3.0, 4.05), 0.15);
         assert_eq!(c.len(), 1);
-        assert!(((c[0].p - from).cross(v2(3.0, 4.0))).abs() < 1e-9, "exactly parallel");
+        assert!(
+            ((c[0].p - from).cross(v2(3.0, 4.0))).abs() < 1e-9,
+            "exactly parallel"
+        );
         assert_eq!(c[0].kind, SnapKind::Angle(53));
         let c = inference_points(prev, from, from + v2(-4.0, 3.05), 0.15);
         assert_eq!(c.len(), 1);
-        assert!((c[0].p - from).dot(v2(3.0, 4.0)).abs() < 1e-9, "exactly perpendicular");
+        assert!(
+            (c[0].p - from).dot(v2(3.0, 4.0)).abs() < 1e-9,
+            "exactly perpendicular"
+        );
         assert!(inference_points(prev, from, from + v2(3.0, 5.0), 0.15).is_empty());
         let placed = c[0].p;
-        assert_eq!(hints(Some(from), Some(prev), placed, &[]), vec![Hint::Perpendicular]);
+        assert_eq!(
+            hints(Some(from), Some(prev), placed, &[]),
+            vec![Hint::Perpendicular]
+        );
     }
 
     #[test]
@@ -706,7 +770,11 @@ mod tests {
         assert_eq!(t.snapped(), v2(10.0, 0.0));
         t.no_snap = true;
         t.handle(Event::Click(c));
-        assert_eq!(t.draft.points.last().copied(), Some(c), "placed exactly at the cursor");
+        assert_eq!(
+            t.draft.points.last().copied(),
+            Some(c),
+            "placed exactly at the cursor"
+        );
         assert_eq!(t.snaps, vec![sn(c, SnapKind::Free)]);
         let l = gate(vec![sn(v2(1.0, 1.0), SnapKind::Endpoint)], c, true);
         assert_eq!(l, vec![sn(c, SnapKind::Free)]);

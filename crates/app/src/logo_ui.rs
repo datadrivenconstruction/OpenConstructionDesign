@@ -28,7 +28,9 @@ pub fn decode(bytes: &[u8]) -> Result<Logo, LogoError> {
 
 /// Reads and decodes a picture file; a file over the size limit is refused before it is read.
 pub fn read_file(path: &Path) -> Result<Logo, LogoError> {
-    let len = std::fs::metadata(path).map_err(|_| LogoError::Corrupt)?.len();
+    let len = std::fs::metadata(path)
+        .map_err(|_| LogoError::Corrupt)?
+        .len();
     if len > MAX_SOURCE_BYTES as u64 {
         return Err(LogoError::TooLarge);
     }
@@ -123,9 +125,18 @@ mod tests {
     fn png_and_garbage_are_told_apart_by_content() {
         let l = decode(&rgba_png(30, 10)).unwrap();
         assert_eq!((l.width, l.height), (30, 10));
-        assert_eq!(decode(b"GIF89a-not-supported").unwrap_err(), LogoError::Unsupported);
-        assert_eq!(decode(b"<svg xmlns=\"x\"></svg>").unwrap_err(), LogoError::Unsupported);
-        assert_eq!(decode(&[0xFF, 0xD8, 0xFF, 0, 0]).unwrap_err(), LogoError::Corrupt);
+        assert_eq!(
+            decode(b"GIF89a-not-supported").unwrap_err(),
+            LogoError::Unsupported
+        );
+        assert_eq!(
+            decode(b"<svg xmlns=\"x\"></svg>").unwrap_err(),
+            LogoError::Unsupported
+        );
+        assert_eq!(
+            decode(&[0xFF, 0xD8, 0xFF, 0, 0]).unwrap_err(),
+            LogoError::Corrupt
+        );
     }
 
     #[test]
@@ -135,7 +146,10 @@ mod tests {
         let file = std::fs::File::create(&f).unwrap();
         file.set_len(MAX_SOURCE_BYTES as u64 + 1).unwrap();
         assert_eq!(read_file(&f).unwrap_err(), LogoError::TooLarge);
-        assert_eq!(read_file(&d.join("missing.png")).unwrap_err(), LogoError::Corrupt);
+        assert_eq!(
+            read_file(&d.join("missing.png")).unwrap_err(),
+            LogoError::Corrupt
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -173,11 +187,15 @@ mod tests {
     fn thumbnail_gets_a_plate_in_the_corner_and_nothing_elsewhere() {
         let (w, h) = (320u32, 200u32);
         let mut px = vec![0u8; (w * h * 4) as usize];
-        let logo = Logo::from_rgba(40, 20, (0..800).flat_map(|_| [0u8, 0, 0, 255]).collect()).unwrap();
+        let logo =
+            Logo::from_rgba(40, 20, (0..800).flat_map(|_| [0u8, 0, 0, 255]).collect()).unwrap();
         stamp_thumb(&mut px, (w, h), &logo);
         let at = |x: u32, y: u32| (((y * w + x) * 4) as usize);
         // plate edge is white and opaque, logo ink is dark, the far corner is untouched
-        assert_eq!(&px[at(THUMB_MARGIN, THUMB_MARGIN)..][..4], &[255, 255, 255, 255]);
+        assert_eq!(
+            &px[at(THUMB_MARGIN, THUMB_MARGIN)..][..4],
+            &[255, 255, 255, 255]
+        );
         let ink = at(THUMB_MARGIN + THUMB_PAD + 5, THUMB_MARGIN + THUMB_PAD + 5);
         assert_eq!(&px[ink..ink + 4], &[0, 0, 0, 255]);
         assert_eq!(&px[at(w - 1, h - 1)..][..4], &[0, 0, 0, 0]);

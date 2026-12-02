@@ -159,14 +159,32 @@ fn parse_line(l: &str) -> Option<(String, LastView)> {
         let (yaw, pitch, distance, fov_y) = (n()?, n()?, n()?, n()?);
         let ortho = f.next()? == "1";
         let radius = f.next()?.parse().ok()?;
-        let c = Cam3 { target, yaw, pitch, distance, fov_y, ortho, radius };
+        let c = Cam3 {
+            target,
+            yaw,
+            pitch,
+            distance,
+            fov_y,
+            ortho,
+            radius,
+        };
         // a broken camera falls back to a fitted 3D view, the line itself stays
         c.usable().then_some(c)
     } else {
         None
     };
     let path = f.next()?.to_string();
-    Some((path, LastView { mode, level, cx, cy, scale, cam }))
+    Some((
+        path,
+        LastView {
+            mode,
+            level,
+            cx,
+            cy,
+            scale,
+            cam,
+        },
+    ))
 }
 
 impl Store {
@@ -252,7 +270,9 @@ fn show_3d(a: &mut EditorApp, cam: Option<Cam3>) {
     let c = &mut a.view.camera;
     (c.target.x, c.target.y, c.target.z) = (s.target[0], s.target[1], s.target[2]);
     c.yaw = s.yaw;
-    c.pitch = s.pitch.clamp(-ddc_render::nav::PITCH_TOP, ddc_render::nav::PITCH_TOP);
+    c.pitch = s
+        .pitch
+        .clamp(-ddc_render::nav::PITCH_TOP, ddc_render::nav::PITCH_TOP);
     c.distance = s.distance.max(1e-3);
     c.fov_y = s.fov_y;
     c.ortho = s.ortho;
@@ -385,12 +405,20 @@ mod tests {
     }
 
     fn store(items: Vec<(String, LastView)>) -> Store {
-        Store { items, loaded: true, ..Default::default() }
+        Store {
+            items,
+            loaded: true,
+            ..Default::default()
+        }
     }
 
     #[test]
     fn a_3d_camera_round_trips_and_a_broken_one_falls_back() {
-        let v = LastView { mode: Mode::ThreeD, cam: Some(cam()), ..lv(1) };
+        let v = LastView {
+            mode: Mode::ThreeD,
+            cam: Some(cam()),
+            ..lv(1)
+        };
         let items = vec![("C:\\p\\a.ddc".to_string(), v)];
         assert_eq!(parse(&render(&items)), items);
         let bad = render(&items).replace("42.5", "NaN");
@@ -412,7 +440,10 @@ mod tests {
         let new = store(vec![("b.ddc".into(), lv(2))]);
         new.save_to(&f).unwrap();
         back.load_from(&f);
-        assert_eq!(back.items, new.items, "the next write replaces the stale temporary");
+        assert_eq!(
+            back.items, new.items,
+            "the next write replaces the stale temporary"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -465,7 +496,10 @@ mod tests {
         let c = &a.view.camera;
         assert!(a.view3d);
         assert_eq!([c.target.x, c.target.y, c.target.z], [4.0, 5.0, 6.0]);
-        assert_eq!((c.yaw, c.distance, c.fov_y, c.ortho), (1.1, 77.0, 0.9, true));
+        assert_eq!(
+            (c.yaw, c.distance, c.fov_y, c.ortho),
+            (1.1, 77.0, 0.9, true)
+        );
         assert!((c.pitch - 0.3).abs() < 1e-6);
         drop(a);
         let _ = std::fs::remove_dir_all(&d);
@@ -473,14 +507,24 @@ mod tests {
 
     #[test]
     fn a_model_put_in_by_bytes_opens_fitted_whole() {
-        let mut a = EditorApp::new(crate::editor::Editor::start_project().unwrap(), None, "t".into());
+        let mut a = EditorApp::new(
+            crate::editor::Editor::start_project().unwrap(),
+            None,
+            "t".into(),
+        );
         a.plan.scale = 2000.0;
         a.plan.center = v2(5e4, 5e4);
-        a.ed.replace_model(crate::help::sample::build(false).unwrap()).unwrap();
+        a.ed.replace_model(crate::help::sample::build(false).unwrap())
+            .unwrap();
         crate::project_ui::show_whole_model(&mut a);
         let rect = egui::Rect::from_center_size(egui::Pos2::ZERO, egui::vec2(700.0, 700.0));
         assert!(!a.ed.walls.is_empty());
-        assert!(!a.plan.is_cut(&a.ed, rect), "scale {} centre {:?}", a.plan.scale, a.plan.center);
+        assert!(
+            !a.plan.is_cut(&a.ed, rect),
+            "scale {} centre {:?}",
+            a.plan.scale,
+            a.plan.center
+        );
     }
 
     #[test]

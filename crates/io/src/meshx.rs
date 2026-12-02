@@ -36,7 +36,12 @@ pub struct Part {
 
 impl Part {
     pub fn bbox(&self) -> Option<([f64; 3], [f64; 3])> {
-        bbox_of(self.triangles.iter().flatten().map(|&i| self.positions[i as usize]))
+        bbox_of(
+            self.triangles
+                .iter()
+                .flatten()
+                .map(|&i| self.positions[i as usize]),
+        )
     }
 }
 
@@ -98,7 +103,8 @@ impl MeshSet {
         let n = p.positions.len();
         let ok = |t: &[u32; 3], pos: &[[f64; 3]]| {
             t.iter().all(|&i| (i as usize) < n)
-                && t.iter().all(|&i| pos[i as usize].iter().all(|c| c.is_finite()))
+                && t.iter()
+                    .all(|&i| pos[i as usize].iter().all(|c| c.is_finite()))
         };
         let pos = std::mem::take(&mut p.positions);
         p.triangles.retain(|t| ok(t, &pos));
@@ -162,7 +168,8 @@ impl MeshSet {
                 match &n.matrix {
                     Some(m) => {
                         let m = m.map(f64::from);
-                        [0, 1, 2].map(|r| m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r])
+                        [0, 1, 2]
+                            .map(|r| m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r])
                     }
                     None => [0, 1, 2].map(|k| v[k] + f64::from(n.translation[k])),
                 }
@@ -207,7 +214,11 @@ impl MeshSet {
         let db = m.sql();
         let level_of = |table: &str, id: i64| -> Option<String> {
             let lv: Option<i64> = db
-                .query_row(&format!("SELECT level FROM {table} WHERE id=?1"), [id], |r| r.get(0))
+                .query_row(
+                    &format!("SELECT level FROM {table} WHERE id=?1"),
+                    [id],
+                    |r| r.get(0),
+                )
                 .optional()
                 .ok()
                 .flatten()
@@ -222,7 +233,12 @@ impl MeshSet {
                 .map(|r| r.filter_map(Result::ok).collect())
                 .unwrap_or_default()
         };
-        let add = |out: &mut MeshSet, table: &str, id: i64, cat: &str, mesh: &ddc_geom::mesh::Mesh, name: String| {
+        let add = |out: &mut MeshSet,
+                   table: &str,
+                   id: i64,
+                   cat: &str,
+                   mesh: &ddc_geom::mesh::Mesh,
+                   name: String| {
             let mat = out.material(cat, category_rgba(cat));
             out.push(Part {
                 key: format!("{table}:{id}"),
@@ -270,7 +286,8 @@ impl MeshSet {
                     let pm = b.to_mesh();
                     let base = mesh.positions.len() as u32;
                     mesh.positions.extend(pm.positions);
-                    mesh.triangles.extend(pm.triangles.iter().map(|t| t.map(|k| k + base)));
+                    mesh.triangles
+                        .extend(pm.triangles.iter().map(|t| t.map(|k| k + base)));
                 }
                 if !add(&mut out, table, id, cat, &mesh, format!("{cat} {id}")) {
                     failed += 1;
@@ -279,7 +296,15 @@ impl MeshSet {
         }
         for id in ids("ceiling") {
             match m.ceiling_mesh(id) {
-                Ok(mesh) if add(&mut out, "ceiling", id, "ceiling", &mesh, format!("ceiling {id}")) => {}
+                Ok(mesh)
+                    if add(
+                        &mut out,
+                        "ceiling",
+                        id,
+                        "ceiling",
+                        &mesh,
+                        format!("ceiling {id}"),
+                    ) => {}
                 _ => failed += 1,
             }
         }
@@ -313,11 +338,7 @@ pub const READ_EXTS: [&str; 6] = ["glb", "gltf", "step", "stp", "stl", "obj"];
 const MM_GUESS: f64 = 500.0;
 
 /// Unitless file read in metres, then turned to millimetres when its size says so.
-fn guess_units(
-    mut set: MeshSet,
-    mut warns: Vec<String>,
-    name: &str,
-) -> (MeshSet, Vec<String>) {
+fn guess_units(mut set: MeshSet, mut warns: Vec<String>, name: &str) -> (MeshSet, Vec<String>) {
     let Some((lo, hi)) = set.bbox() else {
         return (set, warns);
     };
@@ -408,7 +429,9 @@ impl Units {
     pub fn parse(s: &str) -> Option<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
             "m" | "metre" | "meter" | "metres" | "meters" => Some(Units::Metre),
-            "mm" | "millimetre" | "millimeter" | "millimetres" | "millimeters" => Some(Units::Millimetre),
+            "mm" | "millimetre" | "millimeter" | "millimetres" | "millimeters" => {
+                Some(Units::Millimetre)
+            }
             _ => None,
         }
     }
@@ -577,8 +600,18 @@ pub(crate) mod tests {
             ]);
         }
         p.triangles = vec![
-            [0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4],
-            [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5],
+            [0, 2, 1],
+            [1, 2, 3],
+            [4, 5, 6],
+            [5, 7, 6],
+            [0, 1, 4],
+            [1, 5, 4],
+            [2, 6, 3],
+            [3, 6, 7],
+            [0, 4, 2],
+            [2, 4, 6],
+            [1, 3, 5],
+            [3, 7, 5],
         ];
         p
     }

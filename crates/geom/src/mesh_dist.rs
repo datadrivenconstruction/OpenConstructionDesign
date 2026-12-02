@@ -113,7 +113,11 @@ pub fn closest_segments(p1: V3, q1: V3, p2: V3, q2: V3) -> (V3, V3) {
         } else {
             let b = d1.dot(d2);
             let den = a * e - b * b;
-            let mut s0 = if den > 1e-18 { ((b * f - c * e) / den).clamp(0.0, 1.0) } else { 0.0 };
+            let mut s0 = if den > 1e-18 {
+                ((b * f - c * e) / den).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             let mut t0 = (b * s0 + f) / e;
             if t0 < 0.0 {
                 t0 = 0.0;
@@ -154,7 +158,11 @@ fn segment_hits(p: V3, q: V3, t: &Tri) -> bool {
 }
 
 fn tri_pair(x: &Tri, y: &Tri) -> Closest {
-    let mut best = Closest { dist: f64::MAX, a: x[0], b: y[0] };
+    let mut best = Closest {
+        dist: f64::MAX,
+        a: x[0],
+        b: y[0],
+    };
     let mut take = |a: V3, b: V3| {
         let d = (a - b).len();
         if d < best.dist {
@@ -177,7 +185,11 @@ fn tri_pair(x: &Tri, y: &Tri) -> Closest {
         || (0..3).any(|i| segment_hits(y[i], y[(i + 1) % 3], x));
     if crosses {
         let m = (best.a + best.b) * 0.5;
-        return Closest { dist: 0.0, a: m, b: m };
+        return Closest {
+            dist: 0.0,
+            a: m,
+            b: m,
+        };
     }
     best
 }
@@ -190,7 +202,11 @@ pub fn mesh_distance(a: &Mesh, b: &Mesh) -> Option<Closest> {
         return None;
     }
     let bb: Vec<_> = tb.iter().map(bounds).collect();
-    let mut best = Closest { dist: f64::MAX, a: v3(0.0, 0.0, 0.0), b: v3(0.0, 0.0, 0.0) };
+    let mut best = Closest {
+        dist: f64::MAX,
+        a: v3(0.0, 0.0, 0.0),
+        b: v3(0.0, 0.0, 0.0),
+    };
     for x in &ta {
         let bx = bounds(x);
         for (y, by) in tb.iter().zip(&bb) {
@@ -226,10 +242,24 @@ mod tests {
             p(0.0, 1.0, z1),
         ];
         let q = [
-            [0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4],
-            [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7],
+            [0, 2, 1],
+            [0, 3, 2],
+            [4, 5, 6],
+            [4, 6, 7],
+            [0, 1, 5],
+            [0, 5, 4],
+            [1, 2, 6],
+            [1, 6, 5],
+            [2, 3, 7],
+            [2, 7, 6],
+            [3, 0, 4],
+            [3, 4, 7],
         ];
-        Mesh { positions, triangles: q.to_vec(), face_of: vec![0; 12] }
+        Mesh {
+            positions,
+            triangles: q.to_vec(),
+            face_of: vec![0; 12],
+        }
     }
 
     #[test]
@@ -240,13 +270,27 @@ mod tests {
 
     #[test]
     fn touching_and_crossing_boxes_are_at_zero() {
-        assert_eq!(mesh_distance(&slab(0.0, 1.0), &slab(1.0, 2.0)).unwrap().dist, 0.0);
-        assert_eq!(mesh_distance(&slab(0.0, 1.0), &slab(0.5, 2.0)).unwrap().dist, 0.0);
+        assert_eq!(
+            mesh_distance(&slab(0.0, 1.0), &slab(1.0, 2.0))
+                .unwrap()
+                .dist,
+            0.0
+        );
+        assert_eq!(
+            mesh_distance(&slab(0.0, 1.0), &slab(0.5, 2.0))
+                .unwrap()
+                .dist,
+            0.0
+        );
     }
 
     #[test]
     fn empty_mesh_has_no_distance() {
-        let e = Mesh { positions: vec![], triangles: vec![], face_of: vec![] };
+        let e = Mesh {
+            positions: vec![],
+            triangles: vec![],
+            face_of: vec![],
+        };
         assert!(mesh_distance(&e, &slab(0.0, 1.0)).is_none());
     }
 

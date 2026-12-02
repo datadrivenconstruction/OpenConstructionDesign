@@ -186,7 +186,11 @@ fn gable(w: f32, d: f32, rh: f32, tag: u32) -> SceneMesh {
 }
 
 fn house_dims(v: usize) -> (f32, f32, u32) {
-    (8.0 + (v % 4) as f32 * 1.5, 9.0 + (v / 4) as f32 * 2.0, 1 + (v % 3 == 0) as u32)
+    (
+        8.0 + (v % 4) as f32 * 1.5,
+        9.0 + (v / 4) as f32 * 2.0,
+        1 + (v % 3 == 0) as u32,
+    )
 }
 
 const HOUSE_WALLS: [[u8; 3]; 4] = [
@@ -313,7 +317,8 @@ impl<'a> Emit<'a> {
     fn inst(&mut self, proto: usize, m: Mat4) {
         let e = self.id();
         self.bytes += std::mem::size_of::<Inst>() as u64;
-        self.bounds.union(&transform_box(&self.protos.local[proto], &m));
+        self.bounds
+            .union(&transform_box(&self.protos.local[proto], &m));
         if self.real {
             self.rows[proto].push(Inst { m, element: e });
         }
@@ -401,11 +406,31 @@ fn slab_building(b: &Building, out: &mut Emit) {
     for f in 0..b.floors {
         let z = f as f32 * FLOOR_H;
         let (z0, z1) = (z + SLAB_T, z + FLOOR_H);
-        out.cuboid(Vec3::new(min.x, min.y, z), Vec3::new(max.x, max.y, z0), slab);
-        out.cuboid(Vec3::new(min.x, min.y, z0), Vec3::new(max.x, min.y + t, z1), wall);
-        out.cuboid(Vec3::new(min.x, max.y - t, z0), Vec3::new(max.x, max.y, z1), wall);
-        out.cuboid(Vec3::new(min.x, min.y + t, z0), Vec3::new(min.x + t, max.y - t, z1), wall);
-        out.cuboid(Vec3::new(max.x - t, min.y + t, z0), Vec3::new(max.x, max.y - t, z1), wall);
+        out.cuboid(
+            Vec3::new(min.x, min.y, z),
+            Vec3::new(max.x, max.y, z0),
+            slab,
+        );
+        out.cuboid(
+            Vec3::new(min.x, min.y, z0),
+            Vec3::new(max.x, min.y + t, z1),
+            wall,
+        );
+        out.cuboid(
+            Vec3::new(min.x, max.y - t, z0),
+            Vec3::new(max.x, max.y, z1),
+            wall,
+        );
+        out.cuboid(
+            Vec3::new(min.x, min.y + t, z0),
+            Vec3::new(min.x + t, max.y - t, z1),
+            wall,
+        );
+        out.cuboid(
+            Vec3::new(max.x - t, min.y + t, z0),
+            Vec3::new(max.x, max.y - t, z1),
+            wall,
+        );
         let wz = z + 1.0;
         for i in 0..nwx {
             let s = 0.8 + i as f32 * WIN_STEP;

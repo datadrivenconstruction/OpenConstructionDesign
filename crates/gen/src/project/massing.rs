@@ -36,17 +36,34 @@ pub(super) fn compose(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject
     };
     for (k, s) in p.storeys.iter().enumerate() {
         caps(&s.layout, k)?;
-        crate::check::validate_layout(&s.layout)
-            .map_err(|e| infeasible(format!("{} massing, floor {}: {e}", spec.design.massing.name(), k + 1)))?;
+        crate::check::validate_layout(&s.layout).map_err(|e| {
+            infeasible(format!(
+                "{} massing, floor {}: {e}",
+                spec.design.massing.name(),
+                k + 1
+            ))
+        })?;
     }
     Ok(p)
 }
 
 fn caps(l: &GLayout, k: usize) -> Result<(), GenError> {
     let caps = [
-        (l.walls.len(), (slots::OPENINGS - slots::WALLS) as usize, "walls"),
-        (l.openings.len(), (slots::ROOMS - slots::OPENINGS) as usize, "openings"),
-        (l.rooms.len(), (slots::SLAB - slots::ROOMS) as usize, "rooms"),
+        (
+            l.walls.len(),
+            (slots::OPENINGS - slots::WALLS) as usize,
+            "walls",
+        ),
+        (
+            l.openings.len(),
+            (slots::ROOMS - slots::OPENINGS) as usize,
+            "openings",
+        ),
+        (
+            l.rooms.len(),
+            (slots::SLAB - slots::ROOMS) as usize,
+            "rooms",
+        ),
         (l.stairs.len(), MAX_STAIRS, "stairs"),
         (l.shafts.len(), MAX_SHAFTS, "shafts"),
         (l.columns.len(), slots::MAX_COLUMNS as usize, "columns"),
@@ -67,21 +84,33 @@ fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<P> {
 }
 
 fn bbox(r: &[P]) -> (P, P) {
-    r.iter().fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(lo, hi), p| {
-        ((lo.0.min(p.0), lo.1.min(p.1)), (hi.0.max(p.0), hi.1.max(p.1)))
-    })
+    r.iter().fold(
+        ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)),
+        |(lo, hi), p| {
+            (
+                (lo.0.min(p.0), lo.1.min(p.1)),
+                (hi.0.max(p.0), hi.1.max(p.1)),
+            )
+        },
+    )
 }
 
 pub(super) fn ring_area(r: &[P]) -> f64 {
     let n = r.len();
-    ((0..n).map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1).sum::<f64>() / 2.0).abs()
+    ((0..n)
+        .map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1)
+        .sum::<f64>()
+        / 2.0)
+        .abs()
 }
 
 /// The atrium: the ground slab runs through the court as its floor, the upper slabs stay
 /// open round it, and a flat roof closes it at the top.
 pub(super) fn roof_court(p: &mut GProject) -> Result<(), GenError> {
     let Some(c) = p.court.clone() else {
-        return Err(infeasible("the atrium roofs a courtyard: design.massing courtyard"));
+        return Err(infeasible(
+            "the atrium roofs a courtyard: design.massing courtyard",
+        ));
     };
     let ground = &mut p.storeys[0].layout.slab_holes;
     let before = ground.len();
@@ -106,7 +135,11 @@ pub(super) fn roof_court(p: &mut GProject) -> Result<(), GenError> {
 }
 
 fn set_metrics(p: &mut GProject) {
-    let pts: Vec<P> = p.storeys.iter().flat_map(|s| s.layout.slab.clone()).collect();
+    let pts: Vec<P> = p
+        .storeys
+        .iter()
+        .flat_map(|s| s.layout.slab.clone())
+        .collect();
     let (lo, hi) = bbox(&pts);
     p.footprint = (hi.0 - lo.0, hi.1 - lo.1);
     let gfa: f64 = p
@@ -170,15 +203,30 @@ fn stepped(spec: &ProjectSpec, base: &ProjectSpec, k0: usize) -> Result<GProject
         ws.depth = base.depth.map(|x| x + 2.0 * (band - base.band_depth));
         ws.band_depth = band;
     }
-    let what = if cant { "cantilevered upper part" } else { "podium" };
-    let wide = build_bar_one_stair(&ws).map_err(|x| infeasible(format!("the {what} {:.1} m wide: {x}", w + 2.0 * e)))?;
+    let what = if cant {
+        "cantilevered upper part"
+    } else {
+        "podium"
+    };
+    let wide = build_bar_one_stair(&ws)
+        .map_err(|x| infeasible(format!("the {what} {:.1} m wide: {x}", w + 2.0 * e)))?;
     let (lower, upper) = if cant { (narrow, wide) } else { (wide, narrow) };
-    let stair = |p: &GProject| p.storeys[0].layout.stairs.first().map(|s| (s.origin, s.angle));
+    let stair = |p: &GProject| {
+        p.storeys[0]
+            .layout
+            .stairs
+            .first()
+            .map(|s| (s.origin, s.angle))
+    };
     let (Some((lo, la)), Some((uo, ua))) = (stair(&lower), stair(&upper)) else {
-        return Err(infeasible("a stepped block needs a stair: two floors or more"));
+        return Err(infeasible(
+            "a stepped block needs a stair: two floors or more",
+        ));
     };
     if (la - ua).abs() > EPS {
-        return Err(infeasible("the stair runs differently in the two parts: give footprint.width"));
+        return Err(infeasible(
+            "the stair runs differently in the two parts: give footprint.width",
+        ));
     }
     let t = (lo.0 - uo.0, lo.1 - uo.1);
     let n = spec.floors as usize;
@@ -199,7 +247,11 @@ fn stepped(spec: &ProjectSpec, base: &ProjectSpec, k0: usize) -> Result<GProject
         }
     }
     // apartment numbers stay unique across the step
-    let top_low = storeys[..k0].iter().flat_map(apartment_ids).max().unwrap_or(0);
+    let top_low = storeys[..k0]
+        .iter()
+        .flat_map(apartment_ids)
+        .max()
+        .unwrap_or(0);
     let first_up = storeys[k0..].iter().flat_map(apartment_ids).min();
     if let Some(m) = first_up.filter(|m| *m <= top_low) {
         for s in &mut storeys[k0..] {
@@ -208,7 +260,9 @@ fn stepped(spec: &ProjectSpec, base: &ProjectSpec, k0: usize) -> Result<GProject
     }
     let apartments = storeys.iter().flat_map(apartment_ids).max().unwrap_or(0);
     let mut roof = upper.roof.clone();
-    roof.ring.iter_mut().for_each(|q| *q = (q.0 + t.0, q.1 + t.1));
+    roof.ring
+        .iter_mut()
+        .for_each(|q| *q = (q.0 + t.0, q.1 + t.1));
     let mut p = GProject {
         storeys,
         roof,
@@ -294,7 +348,14 @@ fn layout_of(m: Massing, w: f64, d: f64) -> (Vec<Part>, Vec<Corner>, Vec<P>, Opt
         Massing::L => (
             vec![bar(None), east(None)],
             vec![Corner::Se],
-            vec![(0.0, 0.0), (w + d, 0.0), (w + d, d + w), (w, d + w), (w, d), (0.0, d)],
+            vec![
+                (0.0, 0.0),
+                (w + d, 0.0),
+                (w + d, d + w),
+                (w, d + w),
+                (w, d),
+                (0.0, d),
+            ],
             None,
         ),
         Massing::U => (
@@ -313,7 +374,12 @@ fn layout_of(m: Massing, w: f64, d: f64) -> (Vec<Part>, Vec<Corner>, Vec<P>, Opt
             None,
         ),
         _ => (
-            vec![bar(Some(Corner::Sw)), east(Some(Corner::Ne)), west(Some(Corner::Nw)), north],
+            vec![
+                bar(Some(Corner::Sw)),
+                east(Some(Corner::Ne)),
+                west(Some(Corner::Nw)),
+                north,
+            ],
             vec![Corner::Se, Corner::Sw, Corner::Ne, Corner::Nw],
             rect(-d, 0.0, w + d, 2.0 * d + w),
             Some(rect(0.0, d, w, d + w)),
@@ -337,17 +403,24 @@ fn open_end(l: &mut GLayout, rooms: &[PRoom], e: f64) -> Result<(), GenError> {
     };
     let on_end = |w: &GWall| (w.a.0 - e).abs() < EPS && (w.b.0 - e).abs() < EPS;
     let mid = (e, (c0 + c1) / 2.0);
-    let Some(wi) = (0..l.walls.len()).find(|&i| on_end(&l.walls[i]) && dist_to_seg(mid, l.walls[i].a, l.walls[i].b) < EPS) else {
+    let Some(wi) = (0..l.walls.len())
+        .find(|&i| on_end(&l.walls[i]) && dist_to_seg(mid, l.walls[i].a, l.walls[i].b) < EPS)
+    else {
         return Err(infeasible("the corridor end has no wall to open"));
     };
-    let ends: Vec<usize> = (0..l.walls.len()).filter(|&i| on_end(&l.walls[i])).collect();
+    let ends: Vec<usize> = (0..l.walls.len())
+        .filter(|&i| on_end(&l.walls[i]))
+        .collect();
     let w = &l.walls[wi];
     let dir = ((w.b.0 - w.a.0), (w.b.1 - w.a.1));
     let wl = dir.0.hypot(dir.1);
     let tc = ((mid.0 - w.a.0) * dir.0 + (mid.1 - w.a.1) * dir.1) / wl;
     let dw = DOOR.min(c1 - c0 - 0.5);
     if dw < 0.8 {
-        return Err(infeasible(format!("the corridor ({:.2} m) is too narrow to join a wing", c1 - c0)));
+        return Err(infeasible(format!(
+            "the corridor ({:.2} m) is too narrow to join a wing",
+            c1 - c0
+        )));
     }
     let (s0, s1) = (tc - dw / 2.0, tc + dw / 2.0);
     l.openings.retain(|o| {
@@ -403,13 +476,32 @@ fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
     let (mut parts, mut corners, mut outline, mut court) = layout_of(spec.design.massing, w, d);
     // every wing repeats the bar's floor: a programme the wings together cannot hold in a
     // storey's slots is shared out between them instead
-    let fx = |b: &GProject| b.storeys.iter().map(|s| s.layout.fixtures.len()).max().unwrap_or(0);
-    let most = |b: &GProject| b.storeys.iter().map(|s| s.layout.shafts.len()).max().unwrap_or(0);
-    let over = |b: &GProject, n: usize| fx(b) * n > slots::FIXTURES_MAX as usize || most(b) * n > MAX_SHAFTS;
+    let fx = |b: &GProject| {
+        b.storeys
+            .iter()
+            .map(|s| s.layout.fixtures.len())
+            .max()
+            .unwrap_or(0)
+    };
+    let most = |b: &GProject| {
+        b.storeys
+            .iter()
+            .map(|s| s.layout.shafts.len())
+            .max()
+            .unwrap_or(0)
+    };
+    let over = |b: &GProject, n: usize| {
+        fx(b) * n > slots::FIXTURES_MAX as usize || most(b) * n > MAX_SHAFTS
+    };
     if parts.len() > 1 && over(&bar, parts.len()) {
         let n = parts.len() as u32;
         let mut b = base.clone();
-        for r in b.rooms.iter_mut().chain(b.ground_rooms.iter_mut()).chain(b.storey_rooms.values_mut().flatten()) {
+        for r in b
+            .rooms
+            .iter_mut()
+            .chain(b.ground_rooms.iter_mut())
+            .chain(b.storey_rooms.values_mut().flatten())
+        {
             r.count = r.count.div_ceil(n);
         }
         if let Ok(q) = build_bar(&b) {
@@ -424,9 +516,16 @@ fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
     let mut bays = super::build::service_bays(base);
     while most(&bar) * parts.len() > MAX_SHAFTS && bays > 0 {
         bays -= 1;
-        let id = base.model.as_ref().map(|m| format!("typology.{}.shafts", m.id)).unwrap_or_default();
+        let id = base
+            .model
+            .as_ref()
+            .map(|m| format!("typology.{}.shafts", m.id))
+            .unwrap_or_default();
         let mut b = cur.clone();
-        if b.rules.set(super::rules::Layer::Brief, &id, f64::from(bays)).is_err() {
+        if b.rules
+            .set(super::rules::Layer::Brief, &id, f64::from(bays))
+            .is_err()
+        {
             break;
         }
         bar = build_bar(&b)?;
@@ -455,7 +554,9 @@ fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
             for r in &mut s.rooms {
                 r.number = format!("{}{}", letters[i], r.number);
             }
-            let stairs = acc.as_ref().is_none_or(|a| a.layout.stairs.len() + s.layout.stairs.len() <= MAX_STAIRS);
+            let stairs = acc
+                .as_ref()
+                .is_none_or(|a| a.layout.stairs.len() + s.layout.stairs.len() <= MAX_STAIRS);
             match &mut acc {
                 None => acc = Some(s),
                 Some(a) => merge(a, s, stairs, false),
@@ -480,7 +581,11 @@ fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
                 s.layout
                     .fixtures
                     .iter()
-                    .filter_map(|f| r.item_of(f).filter(|it| it.tall).map(|it| super::fit_rules::Placed::of(it, f).body))
+                    .filter_map(|f| {
+                        r.item_of(f)
+                            .filter(|it| it.tall)
+                            .map(|it| super::fit_rules::Placed::of(it, f).body)
+                    })
                     .collect()
             })
             .unwrap_or_default();
@@ -581,10 +686,17 @@ pub(super) fn inner_joints(l: &mut GLayout) {
     }
     // what hangs on a joint moves onto the face of the thinner wall, on the side it stood
     let face = WallRole::Partition.thickness() / 2.0;
-    for f in l.fixtures.iter_mut().filter(|f| f.wall.is_some_and(|k| joint.contains(&k))) {
+    for f in l
+        .fixtures
+        .iter_mut()
+        .filter(|f| f.wall.is_some_and(|k| joint.contains(&k)))
+    {
         let w = &l.walls[f.wall.unwrap_or_default()];
         let (s, n) = (w.along(f.at), w.length());
-        let foot = (w.a.0 + (w.b.0 - w.a.0) * s / n, w.a.1 + (w.b.1 - w.a.1) * s / n);
+        let foot = (
+            w.a.0 + (w.b.0 - w.a.0) * s / n,
+            w.a.1 + (w.b.1 - w.a.1) * s / n,
+        );
         let v = (f.at.0 - foot.0, f.at.1 - foot.1);
         let off = v.0.hypot(v.1);
         if off > face {
@@ -604,7 +716,11 @@ fn clear_grid_ends(grids: &mut [crate::GGrid], outline: &[P], court: Option<&[P]
     use ddc_geom::math::v2;
     use ddc_geom::predicates::point_in_ring;
     let ring: Vec<_> = outline.iter().map(|q| v2(q.0, q.1)).collect();
-    let hole: Vec<_> = court.unwrap_or_default().iter().map(|q| v2(q.0, q.1)).collect();
+    let hole: Vec<_> = court
+        .unwrap_or_default()
+        .iter()
+        .map(|q| v2(q.0, q.1))
+        .collect();
     // a wall line counts as built: a grid on a wing's wall line runs on past its end
     let inside = |q: P| {
         let q = v2(q.0, q.1);
@@ -652,7 +768,11 @@ fn add_wing_hvac(into: &mut GHvac, h: &GHvac, quarter: u8, at: P, off: &[usize],
     let plant0 = into.plant.len();
     // each wing is its own set of networks, numbered on from the wings before it
     let per = 1 + h.nets.len();
-    let net0 = if into.plant.is_empty() { 0 } else { (into.nets.len() + 1) as u8 };
+    let net0 = if into.plant.is_empty() {
+        0
+    } else {
+        (into.nets.len() + 1) as u8
+    };
     if net0 > 0 {
         for k in 0..per {
             let no = usize::from(net0) + k + 1;
@@ -689,7 +809,10 @@ fn add_wing_hvac(into: &mut GHvac, h: &GHvac, quarter: u8, at: P, off: &[usize],
 
 /// A system name with its trailing number replaced by `no`.
 fn renumber(name: &str, no: usize) -> String {
-    format!("{}{no}", name.trim_end_matches(|c: char| c.is_ascii_digit()))
+    format!(
+        "{}{no}",
+        name.trim_end_matches(|c: char| c.is_ascii_digit())
+    )
 }
 
 /// Whether room `ri` has a window on its outline.
@@ -721,7 +844,14 @@ fn fit_added(spec: &ProjectSpec, s: &mut PStorey, i: usize) {
         tags: spec.room_tags.of(kind, &name),
         keep: vec![],
     };
-    let (fx, fit) = super::furnish::furnish(&s.layout, std::slice::from_ref(&room), s.height, (spec.typology, spec.traits.one_household), &rules, &mut Default::default());
+    let (fx, fit) = super::furnish::furnish(
+        &s.layout,
+        std::slice::from_ref(&room),
+        s.height,
+        (spec.typology, spec.traits.one_household),
+        &rules,
+        &mut Default::default(),
+    );
     s.layout.fixtures.extend(fx);
     s.fit.extend(fit.into_iter().map(|mut f| {
         f.room = i;

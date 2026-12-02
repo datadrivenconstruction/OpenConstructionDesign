@@ -413,7 +413,8 @@ mod tests {
             },
             StreamEvent::ToolArgsDelta {
                 id: "call_a".to_string(),
-                json: "{\"filter\":\"\u{0434}\u{0432}\u{0435}\u{0440}\u{044c} level=3\"}".to_string(),
+                json: "{\"filter\":\"\u{0434}\u{0432}\u{0435}\u{0440}\u{044c} level=3\"}"
+                    .to_string(),
             },
             StreamEvent::ToolEnd {
                 id: "call_a".to_string(),
@@ -569,12 +570,18 @@ mod tests {
         let b = BlocksWire.encode(&req);
         assert_eq!(b["system"][0]["text"], "s");
         assert_eq!(b["system"][0]["cache_control"]["type"], "ephemeral");
-        assert_eq!(b["system"][0]["cache_control"]["ttl"], crate::provider::CACHE_TTL);
+        assert_eq!(
+            b["system"][0]["cache_control"]["ttl"],
+            crate::provider::CACHE_TTL
+        );
         assert_eq!(b["max_tokens"], 7);
         assert_eq!(b["stream"], true);
         assert_eq!(b["messages"][0]["content"][0]["text"], "u");
         assert_eq!(b["tools"][0]["input_schema"]["type"], "object");
-        assert_eq!(b["tools"][0]["cache_control"]["type"], "ephemeral", "last tool");
+        assert_eq!(
+            b["tools"][0]["cache_control"]["type"], "ephemeral",
+            "last tool"
+        );
     }
 
     #[test]

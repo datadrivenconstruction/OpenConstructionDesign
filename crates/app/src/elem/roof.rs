@@ -111,11 +111,21 @@ pub fn set_field(s: &mut RoofSpec, f: Field, v: f64) -> bool {
         (Field::Slope(i), RoofKind::Footprint { slopes, .. }) => {
             slopes.get_mut(i).map(|x| *x = Some(v)).is_some()
         }
-        (Field::MansardH, RoofKind::Footprint { mansard: Some(m), .. }) => {
+        (
+            Field::MansardH,
+            RoofKind::Footprint {
+                mansard: Some(m), ..
+            },
+        ) => {
             m.0 = v;
             true
         }
-        (Field::MansardDeg, RoofKind::Footprint { mansard: Some(m), .. }) if m.1.is_some() => {
+        (
+            Field::MansardDeg,
+            RoofKind::Footprint {
+                mansard: Some(m), ..
+            },
+        ) if m.1.is_some() => {
             m.1 = Some(v);
             true
         }
@@ -232,9 +242,21 @@ fn live(ui: &mut egui::Ui, ed: &Editor, id: i64) {
     let u = ed.tool.units;
     let len = |v: f64| display_length(v, u);
     ui_kit::props(ui, &format!("elem.roof.live.{id}"), |ui| {
-        ui_kit::kv_num(ui, &tr("elem.roof.plan_area", &[]), crate::unit_text::area_ui(l.plan_area));
-        ui_kit::kv_num(ui, &tr("elem.roof.area", &[]), crate::unit_text::area_ui(l.area));
-        ui_kit::kv_num(ui, &tr("elem.roof.volume", &[]), crate::unit_text::vol_ui(l.volume));
+        ui_kit::kv_num(
+            ui,
+            &tr("elem.roof.plan_area", &[]),
+            crate::unit_text::area_ui(l.plan_area),
+        );
+        ui_kit::kv_num(
+            ui,
+            &tr("elem.roof.area", &[]),
+            crate::unit_text::area_ui(l.area),
+        );
+        ui_kit::kv_num(
+            ui,
+            &tr("elem.roof.volume", &[]),
+            crate::unit_text::vol_ui(l.volume),
+        );
         ui_kit::kv_num(ui, &tr("elem.roof.thickness", &[]), len(l.thickness));
         ui_kit::kv_num(ui, &tr("elem.roof.height", &[]), len(l.height));
         for (key, v) in [
@@ -249,7 +271,11 @@ fn live(ui: &mut egui::Ui, ed: &Editor, id: i64) {
             }
         }
         if l.gable > 1e-9 {
-            ui_kit::kv_num(ui, &tr("elem.roof.gable", &[]), crate::unit_text::area_ui(l.gable));
+            ui_kit::kv_num(
+                ui,
+                &tr("elem.roof.gable", &[]),
+                crate::unit_text::area_ui(l.gable),
+            );
         }
     });
 }
@@ -281,10 +307,28 @@ fn shape(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
                 .filter(|b| b.0 == rev)
                 .map_or(val, |b| b.1);
             let done = if is_angle(f) {
-                ui_kit::kv_field(ui, key, &name, &mut v, ui_kit::NumKind::DEG, 1.0, 88.0, "\u{b0}")
+                ui_kit::kv_field(
+                    ui,
+                    key,
+                    &name,
+                    &mut v,
+                    ui_kit::NumKind::DEG,
+                    1.0,
+                    88.0,
+                    "\u{b0}",
+                )
             } else {
                 let kind = ui_kit::NumKind::Len(u);
-                ui_kit::kv_field(ui, key, &name, &mut v, kind, 0.05, 1000.0, crate::units::unit_label(u))
+                ui_kit::kv_field(
+                    ui,
+                    key,
+                    &name,
+                    &mut v,
+                    kind,
+                    0.05,
+                    1000.0,
+                    crate::units::unit_label(u),
+                )
             };
             ui.data_mut(|d| d.insert_temp(key, (rev, v)));
             if done && (v - val).abs() > 1e-9 {
@@ -345,7 +389,10 @@ mod tests {
         assert!(set_field(&mut s, Field::Slope(1), 40.0));
         assert!(set_field(&mut s, Field::MansardH, 1.5));
         assert!(set_field(&mut s, Field::MansardDeg, 70.0));
-        assert!(!set_field(&mut s, Field::Rise, 1.0), "no rise on a footprint");
+        assert!(
+            !set_field(&mut s, Field::Rise, 1.0),
+            "no rise on a footprint"
+        );
         assert!(!set_field(&mut s, Field::Slope(9), 40.0));
         let f = fields(&s);
         assert_eq!(f[1].1, Some(40.0));
@@ -380,7 +427,10 @@ mod tests {
         });
         let o = outline(&e);
         assert_eq!(o.len(), 4);
-        assert!((o[2].1 - 4.0).abs() < 1e-9 && (o[3].1 - 4.0).abs() < 1e-9, "left of a -> b");
+        assert!(
+            (o[2].1 - 4.0).abs() < 1e-9 && (o[3].1 - 4.0).abs() < 1e-9,
+            "left of a -> b"
+        );
         assert_eq!(center(&e), (3.0, 2.0));
     }
 
@@ -394,12 +444,18 @@ mod tests {
         });
         let t = translated(&a, (1.0, 2.0));
         let RoofKind::Arrow {
-            ring, tail, head, rise,
+            ring,
+            tail,
+            head,
+            rise,
         } = t.kind
         else {
             panic!()
         };
-        assert_eq!((ring[0], tail, head, rise), ((1.0, 2.0), (1.0, 2.0), (5.0, 2.0), 1.0));
+        assert_eq!(
+            (ring[0], tail, head, rise),
+            ((1.0, 2.0), (1.0, 2.0), (5.0, 2.0), 1.0)
+        );
     }
 
     #[test]
@@ -409,15 +465,25 @@ mod tests {
         let before = measure(&fx.ed.model, id).unwrap();
         assert!(before.area >= before.plan_area && before.height > 0.0 && before.thickness > 0.0);
         let mut s = fx.ed.model.roof(id).unwrap();
-        let (f, cur) = fields(&s).into_iter().find_map(|(f, v)| v.map(|v| (f, v))).unwrap();
+        let (f, cur) = fields(&s)
+            .into_iter()
+            .find_map(|(f, v)| v.map(|v| (f, v)))
+            .unwrap();
         let nv = if is_angle(f) { cur + 5.0 } else { cur + 0.5 };
         commit_field(&mut fx.ed, id, f, nv);
         s = fx.ed.model.roof(id).unwrap();
-        assert!(fields(&s).iter().any(|x| *x == (f, Some(nv))), "field written");
+        assert!(
+            fields(&s).iter().any(|x| *x == (f, Some(nv))),
+            "field written"
+        );
         let after = measure(&fx.ed.model, id).unwrap();
         assert_ne!(before, after, "live geometry follows the field");
         fx.ed.undo();
-        assert_eq!(measure(&fx.ed.model, id).unwrap(), before, "one undo restores it");
+        assert_eq!(
+            measure(&fx.ed.model, id).unwrap(),
+            before,
+            "one undo restores it"
+        );
     }
 
     #[test]
@@ -429,7 +495,10 @@ mod tests {
         let ed = &mut fx.ed;
         let sel = crate::elem::by_table("roof").unwrap().sel(id).unwrap();
         assert_eq!(sel, Sel::Ext(structx::ROOF_CODE, id));
-        assert!(grips::visible(ed).iter().all(|g| g.kind != Kind::Roof), "no grips unselected");
+        assert!(
+            grips::visible(ed).iter().all(|g| g.kind != Kind::Roof),
+            "no grips unselected"
+        );
         ed.selection = vec![sel];
         let g = grips::visible(ed)
             .into_iter()
@@ -442,7 +511,11 @@ mod tests {
         let after = ed.model.roof(id).unwrap();
         let (c0, c1) = (center(&before), center(&after));
         assert!((c1.0 - c0.0 - 1.5).abs() < 1e-9 && (c1.1 - c0.1 + 0.5).abs() < 1e-9);
-        assert_eq!(outline(&after).len(), outline(&before).len(), "moved whole, not reshaped");
+        assert_eq!(
+            outline(&after).len(),
+            outline(&before).len(),
+            "moved whole, not reshaped"
+        );
         ed.undo();
         assert_eq!(ed.model.roof(id).unwrap(), before);
     }
@@ -457,7 +530,9 @@ mod tests {
         let count = |ed: &Editor, t: &str, i: i64| -> i64 {
             ed.model
                 .sql()
-                .query_row(&format!("SELECT count(*) FROM {t} WHERE id=?1"), [i], |r| r.get(0))
+                .query_row(&format!("SELECT count(*) FROM {t} WHERE id=?1"), [i], |r| {
+                    r.get(0)
+                })
                 .unwrap()
         };
         ed.selection = vec![sel];
@@ -471,14 +546,22 @@ mod tests {
         ed.delete_selection();
         assert_eq!((count(ed, "roof", id), count(ed, "wall", wall)), (0, 0));
         ed.undo();
-        assert_eq!((count(ed, "roof", id), count(ed, "wall", wall)), (1, 1), "one step");
+        assert_eq!(
+            (count(ed, "roof", id), count(ed, "wall", wall)),
+            (1, 1),
+            "one step"
+        );
 
         ed.add_curtains(&[(ddc_geom::v2(0.0, 30.0), ddc_geom::v2(6.0, 30.0), 0.0)]);
         let cw = ed.curtains[0].id;
         ed.selection = vec![sel, Sel::Panel(cw, 2)];
         ed.delete_selection();
         assert_eq!(count(ed, "roof", id), 0, "the roof goes, the panel stays");
-        assert_eq!(count(ed, "curtain_wall", cw), 1, "the panel never takes its wall");
+        assert_eq!(
+            count(ed, "curtain_wall", cw),
+            1,
+            "the panel never takes its wall"
+        );
         assert_eq!(ed.selection, vec![Sel::Panel(cw, 2)]);
         ed.undo();
         assert_eq!(count(ed, "roof", id), 1, "one undo step");

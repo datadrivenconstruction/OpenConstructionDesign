@@ -78,11 +78,20 @@ impl Grid {
 
 impl Arrangement {
     pub fn new(segs: &[(P, P)]) -> Arrangement {
-        let segs: Vec<(P, P)> = segs.iter().copied().filter(|(a, b)| len(sub(*b, *a)) > 1e-9).collect();
+        let segs: Vec<(P, P)> = segs
+            .iter()
+            .copied()
+            .filter(|(a, b)| len(sub(*b, *a)) > 1e-9)
+            .collect();
         let n = segs.len();
         let bb: Vec<(P, P)> = segs
             .iter()
-            .map(|(a, b)| ((a.0.min(b.0) - 1e-6, a.1.min(b.1) - 1e-6), (a.0.max(b.0) + 1e-6, a.1.max(b.1) + 1e-6)))
+            .map(|(a, b)| {
+                (
+                    (a.0.min(b.0) - 1e-6, a.1.min(b.1) - 1e-6),
+                    (a.0.max(b.0) + 1e-6, a.1.max(b.1) + 1e-6),
+                )
+            })
             .collect();
         let mut ts: Vec<Vec<f64>> = vec![vec![0.0, 1.0]; n];
         let on = |p: P, a: P, b: P| -> Option<f64> {
@@ -124,7 +133,9 @@ impl Arrangement {
             }
         }
         let mut vs: Vec<P> = vec![];
-        let mut grid = Grid { cells: HashMap::new() };
+        let mut grid = Grid {
+            cells: HashMap::new(),
+        };
         let mut edges: std::collections::BTreeSet<(usize, usize)> = Default::default();
         for ((a, b), t) in segs.iter().zip(ts.iter_mut()) {
             t.sort_by(f64::total_cmp);
@@ -189,11 +200,20 @@ impl Arrangement {
             }
             faces.push(lp);
         }
-        Arrangement { v: vs, he, face_of, faces, next }
+        Arrangement {
+            v: vs,
+            he,
+            face_of,
+            faces,
+            next,
+        }
     }
 
     pub fn ring(&self, f: usize) -> Vec<P> {
-        self.faces[f].iter().map(|&k| self.v[self.he[k].0]).collect()
+        self.faces[f]
+            .iter()
+            .map(|&k| self.v[self.he[k].0])
+            .collect()
     }
 
     pub fn bounded(&self, f: usize) -> bool {
@@ -241,8 +261,15 @@ impl Arrangement {
     /// Labels every bounded face by its probe point.
     pub fn label<L: Copy + PartialEq>(&self, f: impl Fn(P) -> Option<L>) -> Vec<Option<L>> {
         let n = self.faces.len();
-        let mut out: Vec<Option<L>> =
-            (0..n).map(|i| if self.bounded(i) { f(self.probe(i)) } else { None }).collect();
+        let mut out: Vec<Option<L>> = (0..n)
+            .map(|i| {
+                if self.bounded(i) {
+                    f(self.probe(i))
+                } else {
+                    None
+                }
+            })
+            .collect();
         // a loop with no area (the outside of a component) takes the label of the smallest
         // bounded face around it, so an island inside a face is a hole of that face
         let rings: Vec<Option<(Vec<P>, f64)>> = (0..n)
@@ -274,7 +301,11 @@ impl Arrangement {
 
     /// Outlines of the union of the faces labelled `l`: outer rings counter-clockwise first,
     /// then holes clockwise. Collinear points are dropped.
-    pub fn region<L: Copy + PartialEq>(&self, labels: &[Option<L>], l: L) -> (Vec<Vec<P>>, Vec<Vec<P>>) {
+    pub fn region<L: Copy + PartialEq>(
+        &self,
+        labels: &[Option<L>],
+        l: L,
+    ) -> (Vec<Vec<P>>, Vec<Vec<P>>) {
         let is = |k: usize| labels[self.face_of[k]] == Some(l);
         let border: Vec<bool> = (0..self.he.len()).map(|k| is(k) && !is(k ^ 1)).collect();
         let mut used = vec![false; self.he.len()];
@@ -433,11 +464,24 @@ mod tests {
         let bounded: Vec<usize> = (0..a.faces.len()).filter(|&f| a.bounded(f)).collect();
         assert_eq!(bounded.len(), 4);
         // left half one label, right half two
-        let lab = a.label(|p| Some(if p.0 < 5.0 { 0 } else if p.1 < 5.0 { 1 } else { 2 }));
+        let lab = a.label(|p| {
+            Some(if p.0 < 5.0 {
+                0
+            } else if p.1 < 5.0 {
+                1
+            } else {
+                2
+            })
+        });
         let (o, h) = a.region(&lab, 0);
         assert_eq!((o.len(), h.len()), (1, 0));
-        assert!((area(&o[0]) - 50.0).abs() < 1e-9 && o[0].len() == 4, "{o:?}");
-        let w = a.walls(&lab, |x, y| Some(if x.is_none() || y.is_none() { 'e' } else { 'p' }));
+        assert!(
+            (area(&o[0]) - 50.0).abs() < 1e-9 && o[0].len() == 4,
+            "{o:?}"
+        );
+        let w = a.walls(&lab, |x, y| {
+            Some(if x.is_none() || y.is_none() { 'e' } else { 'p' })
+        });
         // outside: 4 walls (sides joined straight); inside: the half-line x = 5 and y = 5 east
         assert_eq!(w.iter().filter(|w| w.2 == 'e').count(), 4, "{w:?}");
         assert_eq!(w.iter().filter(|w| w.2 == 'p').count(), 2, "{w:?}");
@@ -453,12 +497,21 @@ mod tests {
         let a = Arrangement::new(&s);
         let lab = a.label(|p| {
             let inner = p.0 > 4.0 && p.0 < 6.0 && p.1 > 4.0 && p.1 < 6.0;
-            Some(if inner { 1 } else if p.0 > 8.0 { 2 } else { 0 })
+            Some(if inner {
+                1
+            } else if p.0 > 8.0 {
+                2
+            } else {
+                0
+            })
         });
         let (o, h) = a.region(&lab, 0);
         assert_eq!((o.len(), h.len()), (1, 1), "{o:?} {h:?}");
         assert!((area(&o[0]) + area(&h[0]) - 76.0).abs() < 1e-9);
-        let total: f64 = (0..a.faces.len()).filter(|&f| a.bounded(f)).map(|f| area(&a.ring(f))).sum();
+        let total: f64 = (0..a.faces.len())
+            .filter(|&f| a.bounded(f))
+            .map(|f| area(&a.ring(f)))
+            .sum();
         // a face ring spans its island, so the island is counted once more: 80 + 4 + 20 - 4 (hole)
         assert!((total + area(&h[0]) - 100.0).abs() < 1e-9);
     }

@@ -187,7 +187,11 @@ pub fn paint_plan(
 /// View presets: (label key, phase key, filter).
 pub const PRESETS: [(&str, &str, PhaseFilter); 3] = [
     ("phui.preset.survey", "existing", PhaseFilter::Existing),
-    ("phui.preset.demolition", "demolition", PhaseFilter::Demolition),
+    (
+        "phui.preset.demolition",
+        "demolition",
+        PhaseFilter::Demolition,
+    ),
     ("phui.preset.project", "new", PhaseFilter::Project),
 ];
 
@@ -239,9 +243,7 @@ pub fn demolish_selected(ed: &mut Editor, ru: bool) {
     items.sort_unstable();
     items.dedup();
     if items.is_empty() {
-        ed.status = Some(
-            crate::tr_str(ru, "phui.demolish_pick").into(),
-        );
+        ed.status = Some(crate::tr_str(ru, "phui.demolish_pick").into());
         return;
     }
     let Ok(vp) = ed.model.view_phase(ViewKey::Plan(ed.level)) else {
@@ -269,7 +271,9 @@ pub fn demolish_selected(ed: &mut Editor, ru: bool) {
 /// Phase and project-parameter commands.
 pub fn register(app: &mut crate::shell::EditorApp) {
     app.register_command("mgr.phases", |_| open_window());
-    app.register_command("mgr.schedules", |_| crate::schedule::multi_ui::open_window());
+    app.register_command("mgr.schedules", |_| {
+        crate::schedule::multi_ui::open_window()
+    });
     app.register_command("mgr.project_params", |_| crate::params_ui::open_window());
     app.register_command("mod.demolish", |app| {
         let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
@@ -328,14 +332,22 @@ pub fn open_window() {
 /// Neighbouring phase: the default receiver of the deleted phase's elements.
 fn neighbour(phases: &[Phase], id: i64) -> Option<i64> {
     let i = phases.iter().position(|p| p.id == id)?;
-    let q = if i > 0 { phases.get(i - 1) } else { phases.get(1) };
+    let q = if i > 0 {
+        phases.get(i - 1)
+    } else {
+        phases.get(1)
+    };
     q.map(|p| p.id)
 }
 
 /// Phase list entry; the current phase is marked.
 fn item_text(p: &Phase, current: Option<i64>, ru: bool) -> String {
     if current == Some(p.id) {
-        format!("{} · {}", label(p, ru), crate::tr_str(ru, "phases.current_mark"))
+        format!(
+            "{} · {}",
+            label(p, ru),
+            crate::tr_str(ru, "phases.current_mark")
+        )
     } else {
         label(p, ru)
     }
@@ -343,7 +355,9 @@ fn item_text(p: &Phase, current: Option<i64>, ru: bool) -> String {
 
 /// Entry index → phase; `off` is the number of entries before the phases.
 fn pick_sel(idx: usize, off: usize, phases: &[Phase]) -> Option<i64> {
-    idx.checked_sub(off).and_then(|i| phases.get(i)).map(|p| p.id)
+    idx.checked_sub(off)
+        .and_then(|i| phases.get(i))
+        .map(|p| p.id)
 }
 
 /// Phase dropdown; `none` adds a leading "none" entry (selects `None`).
@@ -370,9 +384,20 @@ fn pick(
         .map_or(0, |i| i + off);
     let refs: Vec<&str> = items.iter().map(String::as_str).collect();
     // the closed list shows the bare name; the «current» mark lives in the popup and tooltip
-    let bare = idx.checked_sub(off).and_then(|i| phases.get(i)).map(|p| label(p, ru));
+    let bare = idx
+        .checked_sub(off)
+        .and_then(|i| phases.get(i))
+        .map(|p| label(p, ru));
     let r = widgets::dropdown_shown(
-        ui, &th, salt, &mut idx, &refs, width, None, None, bare.as_deref(),
+        ui,
+        &th,
+        salt,
+        &mut idx,
+        &refs,
+        width,
+        None,
+        None,
+        bare.as_deref(),
     );
     if r.changed() {
         *sel = pick_sel(idx, off, phases);
@@ -401,11 +426,29 @@ pub(crate) fn phase_rows(
     let mut set_c = false;
     kv_widget_w(ui, crate::tr_str(ru, "phui.created"), want_c, |ui, w| {
         let mut sel = Some(*c);
-        set_c = pick(ui, "ddc.props.ph_c", phases, current, None, &mut sel, ru, Some(w));
+        set_c = pick(
+            ui,
+            "ddc.props.ph_c",
+            phases,
+            current,
+            None,
+            &mut sel,
+            ru,
+            Some(w),
+        );
         *c = sel.unwrap_or(*c);
     });
     let set_d = kv_widget_w(ui, crate::tr_str(ru, "phui.demolished"), want_d, |ui, w| {
-        pick(ui, "ddc.props.ph_d", phases, current, Some(none), d, ru, Some(w))
+        pick(
+            ui,
+            "ddc.props.ph_d",
+            phases,
+            current,
+            Some(none),
+            d,
+            ru,
+            Some(w),
+        )
     });
     (set_c, set_d)
 }
@@ -415,7 +458,9 @@ pub(crate) fn phase_rows(
 fn closed_w(ui: &egui::Ui, text: &str) -> f32 {
     let th = ddc_ui::theme::of(ui.ctx());
     let ink = th.sem().text_primary;
-    let g = ui.painter().layout_no_wrap(text.to_owned(), th.font(Role::Body), ink);
+    let g = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), th.font(Role::Body), ink);
     g.size().x + 2.0 * space::LG + space::SM
 }
 
@@ -450,17 +495,41 @@ fn view_row(
         return;
     };
     let before = vp;
-    let names: Vec<&str> = PhaseFilter::ALL.iter().map(|f| filter_name(*f, ru)).collect();
-    let mut fi = PhaseFilter::ALL.iter().position(|f| *f == vp.filter).unwrap_or(0);
+    let names: Vec<&str> = PhaseFilter::ALL
+        .iter()
+        .map(|f| filter_name(*f, ru))
+        .collect();
+    let mut fi = PhaseFilter::ALL
+        .iter()
+        .position(|f| *f == vp.filter)
+        .unwrap_or(0);
     kit::labeled_row(ui, title, |ui| {
         let w = half_width(ui);
         let mut sel = Some(vp.phase);
-        if pick(ui, ("ddc.vp", format!("{v:?}")), phases, cur, None, &mut sel, ru, Some(w)) {
+        if pick(
+            ui,
+            ("ddc.vp", format!("{v:?}")),
+            phases,
+            cur,
+            None,
+            &mut sel,
+            ru,
+            Some(w),
+        ) {
             if let Some(id) = sel {
                 vp.phase = id;
             }
         }
-        if widgets::dropdown(ui, th, ("ddc.vf", format!("{v:?}")), &mut fi, &names, Some(w)).changed() {
+        if widgets::dropdown(
+            ui,
+            th,
+            ("ddc.vf", format!("{v:?}")),
+            &mut fi,
+            &names,
+            Some(w),
+        )
+        .changed()
+        {
             vp.filter = PhaseFilter::ALL[fi];
         }
     });
@@ -499,7 +568,14 @@ fn rows(
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let can_delete = phases.len() > 1;
-                let tip = crate::tr_str(ru, if can_delete { "phui.delete_tip" } else { "phui.delete_last" });
+                let tip = crate::tr_str(
+                    ru,
+                    if can_delete {
+                        "phui.delete_tip"
+                    } else {
+                        "phui.delete_last"
+                    },
+                );
                 let del = ui
                     .add_enabled_ui(can_delete, |ui| {
                         widgets::with_icons(&ctx, |icons| {
@@ -519,7 +595,12 @@ fn rows(
                 if down.clicked() {
                     act = Some(Act::Move(id, i + 1));
                 }
-                let up = widgets::glyph_button(ui, "move-up", i > 0, crate::tr_str(ru, "rebar_list.move_up"));
+                let up = widgets::glyph_button(
+                    ui,
+                    "move-up",
+                    i > 0,
+                    crate::tr_str(ru, "rebar_list.move_up"),
+                );
                 if up.clicked() {
                     act = Some(Act::Move(id, i.saturating_sub(1)));
                 }
@@ -564,9 +645,17 @@ fn rows(
                             th.font(Role::Body),
                             th.sem().text_primary,
                         );
-                        let click = ui.interact(g.rect, ui.id().with(("ux56d.name", id)), egui::Sense::click());
+                        let click = ui.interact(
+                            g.rect,
+                            ui.id().with(("ux56d.name", id)),
+                            egui::Sense::click(),
+                        );
                         if click.double_clicked() {
-                            begin = Some(Rename { id, buf: p.name.clone(), armed: false });
+                            begin = Some(Rename {
+                                id,
+                                buf: p.name.clone(),
+                                armed: false,
+                            });
                         }
                         click.on_hover_text(crate::tr_str(ru, "phui.rename_hint"));
                     }
@@ -593,7 +682,9 @@ fn add_row(
 ) -> Option<Act> {
     let mut act = None;
     let name = st.new_name.trim().to_string();
-    let why = name.is_empty().then_some(crate::tr_str(ru, "phui.name_needed"));
+    let why = name
+        .is_empty()
+        .then_some(crate::tr_str(ru, "phui.name_needed"));
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let text = crate::tr_str(ru, "phui.add");
@@ -636,7 +727,10 @@ fn apply(ed: &mut Editor, st: &mut WinState, phases: &[Phase], act: Act, ru: boo
         }
         Act::AskDelete(id) => {
             if phases.len() > 1 {
-                st.del = Some(DelAsk { id, into: neighbour(phases, id) });
+                st.del = Some(DelAsk {
+                    id,
+                    into: neighbour(phases, id),
+                });
             }
         }
         Act::Add(name) => {
@@ -669,22 +763,35 @@ fn delete_dialog(ctx: &egui::Context, st: &mut WinState, ed: &mut Editor, ru: bo
         ask.into = others.first().map(|p| p.id);
     }
     let (mut open, mut go, mut cancel) = (true, false, false);
-    kit::Dialog::new("phases.delete", crate::tr_str(ru, "phases.del_title"), kit::DialogSize::Confirm)
-        .open(&mut open)
-        .show(ctx, |ui| {
-            let name = label(&target, ru);
-            let text = crate::tr_lang(ru, "phases.del_text", &[("name", name.as_str())]);
-            ui.add(egui::Label::new(text).wrap());
-            ui.add_space(space::SM);
-            kit::labeled_row(ui, crate::tr_str(ru, "phases.del_into"), |ui| {
-                pick(ui, "phases.del_into", &others, cur, None, &mut ask.into, ru, None);
-            });
-            kit::dialog_footer(ui, |ui| {
-                let ok = crate::tr_str(ru, "phases.del_ok");
-                go = kit::confirm_danger_button(ui, ok, true).clicked();
-                cancel = kit::cancel_button(ui, crate::tr_lang(ru, "dlg.cancel", &[])).clicked();
-            });
+    kit::Dialog::new(
+        "phases.delete",
+        crate::tr_str(ru, "phases.del_title"),
+        kit::DialogSize::Confirm,
+    )
+    .open(&mut open)
+    .show(ctx, |ui| {
+        let name = label(&target, ru);
+        let text = crate::tr_lang(ru, "phases.del_text", &[("name", name.as_str())]);
+        ui.add(egui::Label::new(text).wrap());
+        ui.add_space(space::SM);
+        kit::labeled_row(ui, crate::tr_str(ru, "phases.del_into"), |ui| {
+            pick(
+                ui,
+                "phases.del_into",
+                &others,
+                cur,
+                None,
+                &mut ask.into,
+                ru,
+                None,
+            );
         });
+        kit::dialog_footer(ui, |ui| {
+            let ok = crate::tr_str(ru, "phases.del_ok");
+            go = kit::confirm_danger_button(ui, ok, true).clicked();
+            cancel = kit::cancel_button(ui, crate::tr_lang(ru, "dlg.cancel", &[])).clicked();
+        });
+    });
     if go {
         delete_with(ed, ru, ask.id, ask.into);
     } else if open && !cancel {
@@ -702,7 +809,10 @@ pub(crate) fn layout_delete(
     ask: &mut Option<(i64, i64)>,
 ) {
     let mut st = WinState {
-        del: ask.map(|(id, into)| DelAsk { id, into: Some(into) }),
+        del: ask.map(|(id, into)| DelAsk {
+            id,
+            into: Some(into),
+        }),
         ..WinState::default()
     };
     delete_dialog(ctx, &mut st, ed, ru);
@@ -717,10 +827,14 @@ pub fn window(ctx: &egui::Context, ed: &mut Editor, ru: bool) {
         return;
     }
     let mut open = true;
-    kit::Dialog::new("phases", crate::tr_str(ru, "phui.title"), kit::DialogSize::Tool)
-        .open(&mut open)
-        .scroll_body()
-        .show(ctx, |ui| body(ui, &mut st, ed, ru));
+    kit::Dialog::new(
+        "phases",
+        crate::tr_str(ru, "phui.title"),
+        kit::DialogSize::Tool,
+    )
+    .open(&mut open)
+    .scroll_body()
+    .show(ctx, |ui| body(ui, &mut st, ed, ru));
     delete_dialog(ctx, &mut st, ed, ru);
     if !open {
         st.rename = None;
@@ -732,18 +846,34 @@ pub fn window(ctx: &egui::Context, ed: &mut Editor, ru: bool) {
 
 /// Phase dates for calendar playback: ISO `YYYY-MM-DD`; written on focus loss, empty fields
 /// clear the dates, unparseable text stays as typed and writes nothing.
-fn dates_section(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, ed: &mut Editor, phases: &[Phase], ru: bool) {
+fn dates_section(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    st: &mut WinState,
+    ed: &mut Editor,
+    phases: &[Phase],
+    ru: bool,
+) {
     let tr = |k: &'static str| crate::tr_str(ru, k);
     kit::section_title(ui, tr("phui.dates"));
     // the kit width is the frame: the hint needs its own width plus the field padding
     let ink = egui::Color32::PLACEHOLDER;
-    let hint_w = ui.painter().layout_no_wrap("YYYY-MM-DD".into(), th.font(Role::Body), ink).size().x;
+    let hint_w = ui
+        .painter()
+        .layout_no_wrap("YYYY-MM-DD".into(), th.font(Role::Body), ink)
+        .size()
+        .x;
     let field_w = (hint_w + 2.0 * th.d().pad_x).ceil().max(92.0);
     // one name column as wide as the longest name that fits beside both fields: the fields align
     let gap = ui.spacing().item_spacing.x;
     let widest = phases
         .iter()
-        .map(|p| ui.painter().layout_no_wrap(label(p, ru), th.font(Role::Body), ink).size().x)
+        .map(|p| {
+            ui.painter()
+                .layout_no_wrap(label(p, ru), th.font(Role::Body), ink)
+                .size()
+                .x
+        })
         .fold(0.0_f32, f32::max);
     let room = ui.available_width() - 2.0 * (field_w + gap) - gap;
     let name_w = widest.ceil().min(room.max(th.d().control * 4.0));
@@ -751,7 +881,9 @@ fn dates_section(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, ed: &
         let id = p.id;
         let shown = ed.model.phase_dates(id).ok().flatten();
         let buf = st.dates.entry(id).or_insert_with(|| {
-            shown.map_or((String::new(), String::new()), |(a, b)| (a.to_string(), b.to_string()))
+            shown.map_or((String::new(), String::new()), |(a, b)| {
+                (a.to_string(), b.to_string())
+            })
         });
         let mut done = false;
         let name = label(p, ru);
@@ -768,7 +900,10 @@ fn dates_section(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, ed: &
             }
         });
         if done {
-            let (a, b) = (ddc_model::Date::parse(buf.0.trim()), ddc_model::Date::parse(buf.1.trim()));
+            let (a, b) = (
+                ddc_model::Date::parse(buf.0.trim()),
+                ddc_model::Date::parse(buf.1.trim()),
+            );
             let r = match (a, b) {
                 (Some(a), Some(b)) => Some(ed.model.set_phase_dates(id, Some((a, b)))),
                 _ if buf.0.trim().is_empty() && buf.1.trim().is_empty() && shown.is_some() => {
@@ -781,7 +916,10 @@ fn dates_section(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, ed: &
             }
         }
     }
-    if widgets::Button::secondary(tr("phui.show_calendar")).show(ui, th).clicked() {
+    if widgets::Button::secondary(tr("phui.show_calendar"))
+        .show(ui, th)
+        .clicked()
+    {
         CALENDAR.with(|c| c.set(true));
     }
 }
@@ -802,8 +940,26 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
     kit::section_title(ui, tr("phui.views"));
     view_captions(ui, &th, ru);
     let lvl = ed.level;
-    view_row(ui, &th, ed, &phases, cur, ViewKey::Plan(lvl), tr("phui.level_plan"), ru);
-    view_row(ui, &th, ed, &phases, cur, ViewKey::ThreeD, tr("phases.view_3d"), ru);
+    view_row(
+        ui,
+        &th,
+        ed,
+        &phases,
+        cur,
+        ViewKey::Plan(lvl),
+        tr("phui.level_plan"),
+        ru,
+    );
+    view_row(
+        ui,
+        &th,
+        ed,
+        &phases,
+        cur,
+        ViewKey::ThreeD,
+        tr("phases.view_3d"),
+        ru,
+    );
     if let Ok(vp) = ed.model.view_phase(ViewKey::Plan(lvl)) {
         let names: Vec<&str> = PRESETS.iter().map(|p| tr(p.0)).collect();
         let sel = (0..PRESETS.len())
@@ -831,7 +987,13 @@ fn vol_text(v: f64, ru: bool) -> String {
     crate::units::fmt_num_lang(v, 2, crate::units::lang_of(ru))
 }
 
-fn demolition_table(ui: &mut egui::Ui, th: &ddc_ui::Theme, ed: &Editor, phases: &[Phase], ru: bool) {
+fn demolition_table(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    ed: &Editor,
+    phases: &[Phase],
+    ru: bool,
+) {
     let tr = |k: &'static str| crate::tr_str(ru, k);
     let Ok(vp) = ed.model.view_phase(ViewKey::Plan(ed.level)) else {
         return;
@@ -849,8 +1011,12 @@ fn demolition_table(ui: &mut egui::Ui, th: &ddc_ui::Theme, ed: &Editor, phases: 
     }
     let cols = [
         Column::text(tr("phases.col_kind")).sortable(false),
-        Column::number(tr("phases.col_count"), 0.0).fill(0.5).sortable(false),
-        Column::number(tr("phases.col_volume"), 0.0).fill(0.8).sortable(false),
+        Column::number(tr("phases.col_count"), 0.0)
+            .fill(0.5)
+            .sortable(false),
+        Column::number(tr("phases.col_volume"), 0.0)
+            .fill(0.8)
+            .sortable(false),
     ];
     let total = d.by_kind.len();
     let mut sort = None;
@@ -937,7 +1103,10 @@ mod tests {
             .unwrap();
         demolish_selected(&mut e, true);
         assert!(
-            e.status.as_deref().unwrap_or("").starts_with(&crate::app2_fx::fx("phase_demolished_1")),
+            e.status
+                .as_deref()
+                .unwrap_or("")
+                .starts_with(&crate::app2_fx::fx("phase_demolished_1")),
             "{:?}",
             e.status
         );
@@ -975,7 +1144,11 @@ mod tests {
             Some(Some(first))
         )));
         let st = e.status.clone().unwrap_or_default();
-        assert!(st.starts_with(&crate::app2_fx::fx("phase_stages_prefix")) && st.contains(&crate::app2_fx::fx("phase_earlier")), "{st}");
+        assert!(
+            st.starts_with(&crate::app2_fx::fx("phase_stages_prefix"))
+                && st.contains(&crate::app2_fx::fx("phase_earlier")),
+            "{st}"
+        );
         let items = vec![("wall", w)];
         assert!(!run(&mut e, false, move |m| m.set_element_phases(
             &items,
@@ -1021,7 +1194,10 @@ mod tests {
 
     fn input(events: Vec<egui::Event>) -> egui::RawInput {
         egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1280.0, 720.0),
+            )),
             events,
             ..Default::default()
         }
@@ -1046,11 +1222,18 @@ mod tests {
     fn start_rename(ed: &mut Editor, id: i64, name: &str) -> (egui::Context, WinState) {
         let ctx = font_ctx();
         let mut st = WinState::default();
-        st.rename = Some(Rename { id, buf: name.to_string(), armed: false });
+        st.rename = Some(Rename {
+            id,
+            buf: name.to_string(),
+            armed: false,
+        });
         for _ in 0..3 {
             frame(&ctx, &mut st, ed, false, vec![]);
         }
-        assert!(st.rename.as_ref().is_some_and(|r| r.armed), "rename field never got focus");
+        assert!(
+            st.rename.as_ref().is_some_and(|r| r.armed),
+            "rename field never got focus"
+        );
         (ctx, st)
     }
 
@@ -1060,7 +1243,13 @@ mod tests {
         let first = ed.model.phases().unwrap()[0].clone();
         let (ctx, mut st) = start_rename(&mut ed, first.id, &first.name);
         st.rename.as_mut().unwrap().buf = "Survey 2".into();
-        frame(&ctx, &mut st, &mut ed, false, vec![key_ev(egui::Key::Enter)]);
+        frame(
+            &ctx,
+            &mut st,
+            &mut ed,
+            false,
+            vec![key_ev(egui::Key::Enter)],
+        );
         assert_eq!(ed.model.phases().unwrap()[0].name, "Survey 2");
         assert!(st.rename.is_none());
         ed.undo();
@@ -1074,7 +1263,13 @@ mod tests {
         let (ctx, mut st) = start_rename(&mut ed, first.id, &first.name);
         let rev = ed.revision;
         st.rename.as_mut().unwrap().buf = "Survey 2".into();
-        frame(&ctx, &mut st, &mut ed, false, vec![key_ev(egui::Key::Escape)]);
+        frame(
+            &ctx,
+            &mut st,
+            &mut ed,
+            false,
+            vec![key_ev(egui::Key::Escape)],
+        );
         assert!(st.rename.is_none());
         assert_eq!(ed.model.phases().unwrap()[0].name, first.name);
         assert_eq!(ed.revision, rev);
@@ -1086,7 +1281,13 @@ mod tests {
         let first = ed.model.phases().unwrap()[0].clone();
         let (ctx, mut st) = start_rename(&mut ed, first.id, &first.name);
         st.rename.as_mut().unwrap().buf = "   ".into();
-        frame(&ctx, &mut st, &mut ed, false, vec![key_ev(egui::Key::Enter)]);
+        frame(
+            &ctx,
+            &mut st,
+            &mut ed,
+            false,
+            vec![key_ev(egui::Key::Enter)],
+        );
         assert_eq!(ed.model.phases().unwrap()[0].name, first.name);
     }
 
@@ -1109,7 +1310,10 @@ mod tests {
         assert_ne!(ed.model.element_phase("wall", w).unwrap().created, ps[2].id);
         ed.undo();
         assert_eq!(ed.model.phases().unwrap().len(), ps.len());
-        assert_eq!(ed.model.element_phase("wall", w).unwrap().created, before.created);
+        assert_eq!(
+            ed.model.element_phase("wall", w).unwrap().created,
+            before.created
+        );
     }
 
     #[test]
@@ -1118,7 +1322,10 @@ mod tests {
             let mut ed = room();
             let ps = ed.model.phases().unwrap();
             let mut st = WinState::default();
-            st.del = Some(DelAsk { id: ps[1].id, into: None });
+            st.del = Some(DelAsk {
+                id: ps[1].id,
+                into: None,
+            });
             let ctx = font_ctx();
             let mut shapes = 0;
             for _ in 0..3 {
@@ -1169,11 +1376,15 @@ mod tests {
             let mut ed = room();
             ed.selection = vec![Sel::Wall(ed.walls[0].id)];
             let ps = ed.model.phases().unwrap();
-            let (v, vp) = (ViewKey::Plan(ed.level), ViewPhase {
-                phase: ps[2].id,
-                filter: PhaseFilter::All,
-            });
-            ed.run_op(OpFn(Arc::new(move |m| m.set_view_phase(v, vp)))).unwrap();
+            let (v, vp) = (
+                ViewKey::Plan(ed.level),
+                ViewPhase {
+                    phase: ps[2].id,
+                    filter: PhaseFilter::All,
+                },
+            );
+            ed.run_op(OpFn(Arc::new(move |m| m.set_view_phase(v, vp))))
+                .unwrap();
             // the thread speaks the other language: the window language still wins
             crate::with_test_lang(!ru, || demolish_selected(&mut ed, ru));
             let vp = ed.model.view_phase(ViewKey::Plan(ed.level)).unwrap();
@@ -1245,7 +1456,8 @@ mod tests {
             serde_json::from_str(include_str!("../../ui/data/i18n/en/phases.json")).unwrap();
         let ru: serde_json::Value =
             serde_json::from_str(include_str!("../../ui/data/i18n/ru/phases.json")).unwrap();
-        let keys = |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+        let keys =
+            |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
         assert_eq!(keys(&en), keys(&ru));
         for k in keys(&en) {
             for lang in [false, true] {

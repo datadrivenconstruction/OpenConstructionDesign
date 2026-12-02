@@ -9,8 +9,8 @@ use super::table::{column_widths, next_sort, reveal_offset, row_colors};
 use super::tabs::tab_widths;
 use super::*;
 use crate::sem::{AA_GRAPHIC, AA_TEXT as AA};
-use crate::theme::{contrast, layout, over_rgba, sem, Density, Mode};
 use crate::test_fx::fx;
+use crate::theme::{contrast, layout, over_rgba, sem, Density, Mode};
 use egui::{Event, Key, RawInput};
 
 fn key(k: Key) -> RawInput {
@@ -46,7 +46,10 @@ fn all_widgets_draw_in_every_theme_and_density() {
             let mut buf = String::from(fx("kt_text"));
             let mut num = 1234.5;
             let (mut sel, mut tab, mut on) = (0usize, 0usize, true);
-            let cols = [Column::text(fx("kt_name")), Column::number(fx("kt_len"), 96.0)];
+            let cols = [
+                Column::text(fx("kt_name")),
+                Column::number(fx("kt_len"), 96.0),
+            ];
             let mut sort = Some(Sort { col: 1, desc: true });
             for _ in 0..2 {
                 let _ = ctx.run(Default::default(), |c| {
@@ -58,7 +61,10 @@ fn all_widgets_draw_in_every_theme_and_density() {
                             .tooltip(fx("kt_delete"), "Del")
                             .show(ui, &th);
                         ui.add_enabled_ui(false, |ui| Button::primary(fx("kt_no")).show(ui, &th));
-                        TextField::new(&mut buf).unit(fx("mm")).hint("0").show(ui, &th);
+                        TextField::new(&mut buf)
+                            .unit(fx("mm"))
+                            .hint("0")
+                            .show(ui, &th);
                         NumberField::new("n", &mut num, NumberFormat::RU)
                             .decimals(2)
                             .unit(fx("kt_m2"))
@@ -105,7 +111,13 @@ fn all_widgets_draw_in_every_theme_and_density() {
                             Some(fx("kt_create")),
                         );
                         loading_state(ui, &th, fx("kt_loading"));
-                        error_state(ui, &th, fx("kt_error"), fx("kt_retry_hint"), Some(fx("kt_retry")));
+                        error_state(
+                            ui,
+                            &th,
+                            fx("kt_error"),
+                            fx("kt_retry_hint"),
+                            Some(fx("kt_retry")),
+                        );
                         progress(ui, &th, Some(0.4), fx("kt_import"));
                         progress(ui, &th, None, "");
                     });
@@ -143,7 +155,11 @@ fn button_states_pass_aa() {
 #[test]
 fn disabled_is_dimmed_once() {
     let (ctx, _) = ready(Mode::Dark, Density::Compact);
-    assert_eq!(ctx.style().visuals.disabled_alpha(), 1.0, "a disabled Ui must not fade again");
+    assert_eq!(
+        ctx.style().visuals.disabled_alpha(),
+        1.0,
+        "a disabled Ui must not fade again"
+    );
     for dark in [false, true] {
         let s = sem(dark);
         for v in [
@@ -155,7 +171,11 @@ fn disabled_is_dimmed_once() {
         ] {
             let c = colors(s, v, Visual::Disabled);
             assert_eq!(c.text, s.text_disabled, "dark={dark} {v:?}");
-            assert_eq!(c.text.a(), 255, "dark={dark} {v:?}: disabled text is opaque");
+            assert_eq!(
+                c.text.a(),
+                255,
+                "dark={dark} {v:?}: disabled text is opaque"
+            );
             for surface in [s.bg_panel, s.bg_elevated] {
                 let fill = over_rgba(c.fill, surface);
                 let r = contrast(c.text, fill);
@@ -730,7 +750,10 @@ fn field_name_includes_unit() {
 
 #[test]
 fn invalid_field_reports_error_text() {
-    assert_eq!(field_name("Height", "mm", "Not a number"), "Height, mm - Not a number");
+    assert_eq!(
+        field_name("Height", "mm", "Not a number"),
+        "Height, mm - Not a number"
+    );
 }
 
 #[test]
@@ -746,7 +769,10 @@ fn field_decoration_not_focusable() {
                 .unit("mm")
                 .labelled_by(label.id, "Height")
                 .show(ui, &th);
-            ids.push((label.sense.is_focusable(), out.response.sense.is_focusable()));
+            ids.push((
+                label.sense.is_focusable(),
+                out.response.sense.is_focusable(),
+            ));
         });
     });
     assert_eq!(ids, vec![(false, true)]);
@@ -765,30 +791,51 @@ fn field_relation_points_only_at_a_drawn_label() {
         out = Some(ctx.run(Default::default(), |c| {
             egui::CentralPanel::default().show(c, |ui| {
                 label = ui.label("Height").id;
-                TextField::new(&mut a).id_salt("a").labelled_by(label, "Height").show(ui, &th);
+                TextField::new(&mut a)
+                    .id_salt("a")
+                    .labelled_by(label, "Height")
+                    .show(ui, &th);
                 let ghost = egui::Id::new("nobody.draws.this");
-                TextField::new(&mut b).id_salt("b").labelled_by(ghost, "Width").show(ui, &th);
+                TextField::new(&mut b)
+                    .id_salt("b")
+                    .labelled_by(ghost, "Width")
+                    .show(ui, &th);
                 // a caption that only paints (no node of its own)
                 let (font, ink) = (th.font(crate::theme::Role::Body), th.sem().text_primary);
                 let cap = elided_label(ui, "Depth", font, ink);
-                TextField::new(&mut d).id_salt("d").labelled_by(cap.id, "Depth").show(ui, &th);
+                TextField::new(&mut d)
+                    .id_salt("d")
+                    .labelled_by(cap.id, "Depth")
+                    .show(ui, &th);
                 painted = cap.id;
             });
         }));
     }
-    let nodes = out.unwrap().platform_output.accesskit_update.expect("tree").nodes;
+    let nodes = out
+        .unwrap()
+        .platform_output
+        .accesskit_update
+        .expect("tree")
+        .nodes;
     let ids: std::collections::HashSet<_> = nodes.iter().map(|(id, _)| *id).collect();
     let input = |name: &str| {
         let n = nodes.iter().find(|(_, n)| {
             let named = n.label().is_some_and(|l| l.starts_with(name));
             named && n.role() == egui::accesskit::Role::TextInput
         });
-        n.unwrap_or_else(|| panic!("no node {name}")).1.labelled_by().to_vec()
+        n.unwrap_or_else(|| panic!("no node {name}"))
+            .1
+            .labelled_by()
+            .to_vec()
     };
     let node = |id: egui::Id| egui::accesskit::NodeId::from(id.value());
     assert_eq!(input("Height"), vec![node(label)]);
     assert!(input("Width").is_empty(), "no relation to an absent node");
-    assert_eq!(input("Depth"), vec![node(painted)], "a painted caption gets a node");
+    assert_eq!(
+        input("Depth"),
+        vec![node(painted)],
+        "a painted caption gets a node"
+    );
     for (_, n) in &nodes {
         assert!(n.labelled_by().iter().all(|l| ids.contains(l)), "{n:?}");
     }
@@ -845,7 +892,11 @@ fn segmented_arrows_move_selection() {
     let r = seg_frame(&ctx, &th, key(Key::Home), &items, 2, &[]);
     assert_eq!(r.changed, Some(0));
     let r = seg_frame(&ctx, &th, key(Key::ArrowLeft), &items, 0, &[]);
-    assert_eq!(r.changed, Some(2), "Left from the first pill wraps to the last");
+    assert_eq!(
+        r.changed,
+        Some(2),
+        "Left from the first pill wraps to the last"
+    );
 }
 
 #[test]
@@ -905,10 +956,18 @@ fn segmented_single_tab_stop() {
     let _ = seg_frame(&ctx, &th, Default::default(), &items, 1, &[]);
     let r = seg_frame(&ctx, &th, tab(), &items, 1, &[]);
     let _ = seg_frame(&ctx, &th, Default::default(), &items, 1, &[]);
-    assert_eq!(ctx.memory(|m| m.focused()), Some(r.ids[1]), "first Tab lands on the selected pill");
+    assert_eq!(
+        ctx.memory(|m| m.focused()),
+        Some(r.ids[1]),
+        "first Tab lands on the selected pill"
+    );
     let r = seg_frame(&ctx, &th, tab(), &items, 1, &[]);
     let _ = seg_frame(&ctx, &th, Default::default(), &items, 1, &[]);
-    assert_eq!(ctx.memory(|m| m.focused()), Some(r.after), "second Tab leaves the group");
+    assert_eq!(
+        ctx.memory(|m| m.focused()),
+        Some(r.after),
+        "second Tab leaves the group"
+    );
 }
 
 #[test]
@@ -980,7 +1039,12 @@ fn plain_button(c: &egui::Context) {
 
 fn tab_to_button(ctx: &egui::Context, th: &Theme) -> usize {
     let mut n = 0;
-    for input in [RawInput::default(), key(Key::Tab), RawInput::default(), RawInput::default()] {
+    for input in [
+        RawInput::default(),
+        key(Key::Tab),
+        RawInput::default(),
+        RawInput::default(),
+    ] {
         n = ring_frame(ctx, th, input, plain_button);
     }
     n
@@ -1038,7 +1102,10 @@ fn mouse_focus_paints_no_ring() {
         ..Default::default()
     };
     let mut n = 0;
-    for (i, input) in [press, RawInput::default(), RawInput::default()].into_iter().enumerate() {
+    for (i, input) in [press, RawInput::default(), RawInput::default()]
+        .into_iter()
+        .enumerate()
+    {
         n = ring_frame(&ctx, &th, input, |c| {
             egui::CentralPanel::default().show(c, |ui| {
                 let r = ui.button("ok");
@@ -1075,7 +1142,12 @@ fn ring_is_hidden_under_a_covering_layer() {
 fn ring_is_hidden_when_scrolled_out() {
     let (ctx, th) = ready(Mode::Light, Density::Compact);
     let mut n = 1;
-    let inputs = [RawInput::default(), key(Key::Tab), RawInput::default(), RawInput::default()];
+    let inputs = [
+        RawInput::default(),
+        key(Key::Tab),
+        RawInput::default(),
+        RawInput::default(),
+    ];
     for (i, input) in inputs.into_iter().enumerate() {
         n = ring_frame(&ctx, &th, input, |c| {
             egui::CentralPanel::default().show(c, |ui| {
@@ -1103,16 +1175,26 @@ fn own_focus_widget_gets_no_second_ring() {
     let mut v = 1.0_f64;
     let mut rings = vec![];
     let mut field = Rect::NOTHING;
-    for input in [RawInput::default(), key(Key::Tab), RawInput::default(), RawInput::default()] {
+    for input in [
+        RawInput::default(),
+        key(Key::Tab),
+        RawInput::default(),
+        RawInput::default(),
+    ] {
         let out = ctx.run(input, |c| {
             egui::CentralPanel::default().show(c, |ui| {
-                field = NumberField::new("n", &mut v, NumberFormat::EN).show(ui, &th).rect;
+                field = NumberField::new("n", &mut v, NumberFormat::EN)
+                    .show(ui, &th)
+                    .rect;
             });
             focus_ring(c, &th);
         });
         rings = ring_rects(&out, &th);
     }
-    assert!(ctx.memory(|m| m.focused()).is_some(), "the field took focus");
+    assert!(
+        ctx.memory(|m| m.focused()).is_some(),
+        "the field took focus"
+    );
     // since 06b2512ad the field draws the one shared ring itself; the global ring stays away
     let own = crate::theme::focus::ring(field, th.radius("sm"));
     assert_eq!(rings, vec![own], "exactly the field's own ring");
@@ -1120,9 +1202,14 @@ fn own_focus_widget_gets_no_second_ring() {
 
 #[test]
 fn focus_ring_pairs_both_themes() {
-    for p in [("focus.ring", "canvas.paper"), ("focus.ring", "accent.subtle")] {
+    for p in [
+        ("focus.ring", "canvas.paper"),
+        ("focus.ring", "accent.subtle"),
+    ] {
         assert!(
-            crate::sem::GRAPHIC_PAIRS.iter().any(|g| g.0 == p.0 && g.1 == p.1),
+            crate::sem::GRAPHIC_PAIRS
+                .iter()
+                .any(|g| g.0 == p.0 && g.1 == p.1),
             "{p:?} missing"
         );
     }
@@ -1145,7 +1232,9 @@ fn field_frames_pass_graphic_contrast() {
                 assert!(r >= AA_GRAPHIC, "dark={dark} {name} on {surface:?}: {r:.2}");
             }
         }
-        assert!(states[0].1 != states[1].1 && states[1].1 != states[2].1 && states[0].1 != states[2].1);
+        assert!(
+            states[0].1 != states[1].1 && states[1].1 != states[2].1 && states[0].1 != states[2].1
+        );
     }
 }
 
@@ -1157,9 +1246,18 @@ fn style_frames_use_control_tokens() {
         let (ctx, _th) = ready(mode, Density::Compact);
         let s = sem(mode == Mode::Dark);
         let w = ctx.style().visuals.widgets.clone();
-        assert_eq!(w.inactive.bg_stroke.color, s.border_control, "{mode:?} inactive");
-        assert_eq!(w.hovered.bg_stroke.color, s.text_secondary, "{mode:?} hovered");
-        assert_eq!(w.noninteractive.bg_stroke.color, s.border_subtle, "{mode:?} divider");
+        assert_eq!(
+            w.inactive.bg_stroke.color, s.border_control,
+            "{mode:?} inactive"
+        );
+        assert_eq!(
+            w.hovered.bg_stroke.color, s.text_secondary,
+            "{mode:?} hovered"
+        );
+        assert_eq!(
+            w.noninteractive.bg_stroke.color, s.border_subtle,
+            "{mode:?} divider"
+        );
     }
 }
 
@@ -1191,7 +1289,10 @@ fn text_field_paints_control_border() {
 fn wrap_row(ctx: &egui::Context, th: &Theme, w: f32, labels: &[&str]) -> Vec<egui::Rect> {
     let mut rects = vec![];
     let input = RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, 600.0))),
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(w, 600.0),
+        )),
         ..Default::default()
     };
     let _ = ctx.run(input, |c| {
@@ -1211,16 +1312,31 @@ fn a_button_short_of_room_starts_the_next_line_unsqueezed() {
     let (ctx, th) = ready(Mode::Light, Density::Comfortable);
     let labels = [fx("kt_one"), fx("kt_two"), fx("kt_sig")];
     let wide = wrap_row(&ctx, &th, 2000.0, &labels);
-    assert!(wide.iter().all(|r| (r.top() - wide[0].top()).abs() < 0.5), "{wide:?}");
+    assert!(
+        wide.iter().all(|r| (r.top() - wide[0].top()).abs() < 0.5),
+        "{wide:?}"
+    );
     // the room holds the first two and part of the third
     let w = wide[1].right() + wide[2].width() / 2.0 + 16.0;
     let narrow = wrap_row(&ctx, &th, w, &labels);
     for (n, f) in narrow.iter().zip(&wide) {
-        assert!((n.width() - f.width()).abs() < 0.5, "squeezed: {narrow:?} vs {wide:?}");
+        assert!(
+            (n.width() - f.width()).abs() < 0.5,
+            "squeezed: {narrow:?} vs {wide:?}"
+        );
     }
-    assert!((narrow[1].top() - narrow[0].top()).abs() < 0.5, "{narrow:?}");
-    assert!(narrow[2].top() >= narrow[0].bottom(), "the third is on the next line: {narrow:?}");
-    assert!((narrow[2].left() - narrow[0].left()).abs() < 0.5, "{narrow:?}");
+    assert!(
+        (narrow[1].top() - narrow[0].top()).abs() < 0.5,
+        "{narrow:?}"
+    );
+    assert!(
+        narrow[2].top() >= narrow[0].bottom(),
+        "the third is on the next line: {narrow:?}"
+    );
+    assert!(
+        (narrow[2].left() - narrow[0].left()).abs() < 0.5,
+        "{narrow:?}"
+    );
 }
 
 #[test]
@@ -1229,13 +1345,22 @@ fn a_label_longer_than_the_line_wraps_instead_of_an_ellipsis() {
     let long = fx("kt_long");
     let wide = wrap_row(&ctx, &th, 2000.0, &[fx("kt_yes"), long]);
     let narrow = wrap_row(&ctx, &th, 220.0, &[fx("kt_yes"), long]);
-    assert!(narrow[1].width() < wide[1].width(), "fits the line: {narrow:?}");
+    assert!(
+        narrow[1].width() < wide[1].width(),
+        "fits the line: {narrow:?}"
+    );
     assert!(narrow[1].right() <= 220.0, "inside the screen: {narrow:?}");
     // more lines, so a taller button than the one-line one
-    assert!(narrow[1].height() > wide[1].height() + 1.0, "{narrow:?} vs {wide:?}");
+    assert!(
+        narrow[1].height() > wide[1].height() + 1.0,
+        "{narrow:?} vs {wide:?}"
+    );
     // the painted galleys hold every word: nothing was cut to an ellipsis
     let input = RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(220.0, 600.0))),
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(220.0, 600.0),
+        )),
         ..Default::default()
     };
     let out = ctx.run(input, |c| {
@@ -1272,10 +1397,18 @@ fn icon_buttons_are_named_buttons() {
             });
         }));
     }
-    let nodes = out.unwrap().platform_output.accesskit_update.expect("tree").nodes;
+    let nodes = out
+        .unwrap()
+        .platform_output
+        .accesskit_update
+        .expect("tree")
+        .nodes;
     for name in ["Close", "Remove", "Split"] {
         let n = nodes.iter().find(|(_, n)| n.label() == Some(name));
-        let n = n.unwrap_or_else(|| panic!("no node named {name}")).1.clone();
+        let n = n
+            .unwrap_or_else(|| panic!("no node named {name}"))
+            .1
+            .clone();
         assert_eq!(n.role(), egui::accesskit::Role::Button, "{name}");
         assert_eq!(n.is_disabled(), name == "Split", "{name}");
     }

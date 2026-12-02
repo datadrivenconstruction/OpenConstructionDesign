@@ -276,14 +276,21 @@ pub(super) fn closed_symbols(lines: &[(V2, V2)], max: f64) -> Vec<bool> {
         let bb = comp[&r].1;
         let hit = (0..n).any(|j| {
             let (c, d) = lines[j];
-            if root[j] == r || c.x.max(d.x) < bb[0] || c.x.min(d.x) > bb[2] || c.y.max(d.y) < bb[1] || c.y.min(d.y) > bb[3] {
+            if root[j] == r
+                || c.x.max(d.x) < bb[0]
+                || c.x.min(d.x) > bb[2]
+                || c.y.max(d.y) < bb[1]
+                || c.y.min(d.y) > bb[3]
+            {
                 return false;
             }
             own.iter().any(|&k| crosses(lines[k], (c, d)))
         });
         crossed.insert(r, hit);
     }
-    (0..n).map(|i| small(root[i]) && !crossed[&root[i]]).collect()
+    (0..n)
+        .map(|i| small(root[i]) && !crossed[&root[i]])
+        .collect()
 }
 
 /// The segments cross at a point inside both (not at an end, not along a shared line).
@@ -292,7 +299,8 @@ fn crosses((a, b): (V2, V2), (c, d): (V2, V2)) -> bool {
     let eps = 1e-9 * (u.len() * v.len()).max(1e-12);
     let (o1, o2) = (u.cross(c - a), u.cross(d - a));
     let (o3, o4) = (v.cross(a - c), v.cross(b - c));
-    ((o1 > eps && o2 < -eps) || (o1 < -eps && o2 > eps)) && ((o3 > eps && o4 < -eps) || (o3 < -eps && o4 > eps))
+    ((o1 > eps && o2 < -eps) || (o1 < -eps && o2 > eps))
+        && ((o3 > eps && o4 < -eps) || (o3 < -eps && o4 > eps))
 }
 
 fn is_dim_number(t: &str) -> bool {
@@ -927,7 +935,12 @@ fn rooms_impl(
             boundary: vec![],
         });
     }
-    (out, skipped, arr.rooms.len().saturating_sub(labeled), bad_numbers)
+    (
+        out,
+        skipped,
+        arr.rooms.len().saturating_sub(labeled),
+        bad_numbers,
+    )
 }
 
 /// Rooms: labels (name, number, area) inside closed regions between walls.
@@ -975,7 +988,8 @@ pub fn propose(
         if blocks.review.contains(&o.id) {
             report.ambiguous.push(Ambiguity {
                 id: o.id,
-                reason: "block width attribute reads two ways or not at all: width not taken from it",
+                reason:
+                    "block width attribute reads two ways or not at all: width not taken from it",
             });
         } else if o.confidence < 0.5 {
             report.ambiguous.push(Ambiguity {

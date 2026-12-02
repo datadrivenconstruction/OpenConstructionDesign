@@ -124,9 +124,15 @@ mod tests {
         sync(&mut f, &mut p, 1600.0, true);
         p.props_open = false;
         sync(&mut f, &mut p, 1600.0, true);
-        assert!(!Prefs::parse(&p.text()).props_open, "saved as the person left it");
+        assert!(
+            !Prefs::parse(&p.text()).props_open,
+            "saved as the person left it"
+        );
         sync(&mut f, &mut p, 1600.0, false);
-        assert!(!p.props_open, "closing the assistant does not undo their close");
+        assert!(
+            !p.props_open,
+            "closing the assistant does not undo their close"
+        );
     }
 
     #[test]

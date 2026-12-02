@@ -19,14 +19,20 @@ pub fn row_h(th: &Theme) -> f32 {
 /// Single-line width of `text` in the label font.
 pub fn text_w(ui: &Ui, th: &Theme, text: &str) -> f32 {
     let font = th.font(Role::Body);
-    ui.fonts(|f| f.layout_no_wrap(text.to_owned(), font, Color32::PLACEHOLDER).size().x)
+    ui.fonts(|f| {
+        f.layout_no_wrap(text.to_owned(), font, Color32::PLACEHOLDER)
+            .size()
+            .x
+    })
 }
 
 /// Label column of a panel or dialog: as wide as its widest label, within the Properties
 /// limits, so every field of the panel starts at one x.
 pub fn label_col_w(ui: &Ui, th: &Theme, labels: &[&str]) -> f32 {
     let widest = labels.iter().map(|l| text_w(ui, th, l)).fold(0.0, f32::max);
-    widest.ceil().clamp(layout::PROP_KEY_MIN, layout::PROP_KEY_MAX)
+    widest
+        .ceil()
+        .clamp(layout::PROP_KEY_MIN, layout::PROP_KEY_MAX)
 }
 
 /// A fixed-height row laid out left to right; every item is centred on the row's centre line.
@@ -58,7 +64,8 @@ fn paint_line(ui: &Ui, rect: Rect, g: Arc<Galley>, align: Align, color: Color32)
         Align::Center => rect.center().x - g.size().x / 2.0,
         Align::Max => rect.right() - g.size().x,
     };
-    ui.painter().galley(pos2(x, rect.center().y - g.size().y / 2.0), g, color);
+    ui.painter()
+        .galley(pos2(x, rect.center().y - g.size().y / 2.0), g, color);
 }
 
 /// Field label: secondary ink in the field font, one line, never wrapped. Wider than `max_w`
@@ -79,7 +86,9 @@ pub fn label(ui: &mut Ui, th: &Theme, text: &str, max_w: f32) -> Response {
 /// Muted unit after a field or a value («mm», «m²»).
 pub fn unit(ui: &mut Ui, th: &Theme, unit: &str) -> Response {
     let col = th.sem().text_secondary;
-    let g = ui.painter().layout_no_wrap(unit.to_owned(), th.font(Role::Body), col);
+    let g = ui
+        .painter()
+        .layout_no_wrap(unit.to_owned(), th.font(Role::Body), col);
     let w = g.size().x;
     slot(ui, th, g, w, Align::Min, col)
 }
@@ -96,7 +105,11 @@ pub fn value(ui: &mut Ui, th: &Theme, text: &str, w: Option<f32>) -> Response {
     let cut = g.elided;
     let slot_w = w.unwrap_or(g.size().x);
     let (rect, resp) = ui.allocate_exact_size(vec2(slot_w, th.d().control), Sense::hover());
-    let inner = if w.is_some() { rect.shrink2(vec2(pad, 0.0)) } else { rect };
+    let inner = if w.is_some() {
+        rect.shrink2(vec2(pad, 0.0))
+    } else {
+        rect
+    };
     paint_line(ui, inner, g, Align::Max, col);
     if cut {
         resp.on_hover_text(text)
@@ -126,11 +139,15 @@ pub fn label_in(ui: &mut Ui, th: &Theme, rect: Rect, id: egui::Id, text: &str) -
 fn column_label(ui: &mut Ui, th: &Theme, rect: Rect, id: egui::Id, text: &str) -> (egui::Id, Rect) {
     let col = th.sem().text_secondary;
     let font = th.font(Role::Body);
-    let one = ui.painter().layout_no_wrap(text.to_owned(), font.clone(), col);
+    let one = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), font.clone(), col);
     if one.size().x <= rect.width() || rect.width() <= 0.0 {
         return (label_in(ui, th, rect, id, text).id, rect);
     }
-    let g = ui.painter().layout(text.to_owned(), font, col, rect.width());
+    let g = ui
+        .painter()
+        .layout(text.to_owned(), font, col, rect.width());
     let at = pos2(rect.left(), rect.center().y - one.size().y / 2.0);
     let used = Rect::from_min_size(at, g.size()).union(rect);
     ui.painter().galley(at, g, col);
@@ -150,7 +167,11 @@ pub fn field_row<R>(
 ) -> R {
     let h = row_h(th);
     let w = ui.available_width();
-    let w = if w.is_finite() { w } else { label_w + space::SM };
+    let w = if w.is_finite() {
+        w
+    } else {
+        label_w + space::SM
+    };
     let rect = Rect::from_min_size(ui.available_rect_before_wrap().min, vec2(w, h));
     let lw = label_w.min(w).max(0.0);
     let lrect = Rect::from_min_size(rect.min, vec2(lw, h));
@@ -190,12 +211,26 @@ impl Form {
         let step = space::SM;
         let label_w = (label_col_w(ui, th, labels) / step).ceil() * step;
         let unit = units.iter().map(|u| text_w(ui, th, u)).fold(0.0, f32::max);
-        let unit_w = if unit > 0.0 { (unit / space::XS).ceil() * space::XS } else { 0.0 };
+        let unit_w = if unit > 0.0 {
+            (unit / space::XS).ceil() * space::XS
+        } else {
+            0.0
+        };
         let avail = ui.available_width();
-        let avail = if avail.is_finite() { avail } else { label_w + FIELD_MAX_W * 2.0 };
+        let avail = if avail.is_finite() {
+            avail
+        } else {
+            label_w + FIELD_MAX_W * 2.0
+        };
         let room = avail - label_w - space::SM - unit_gap(unit_w);
-        let field_w = room.clamp(crate::theme::control::FIELD_MIN_W, FIELD_MAX_W).floor();
-        Self { label_w, field_w, unit_w }
+        let field_w = room
+            .clamp(crate::theme::control::FIELD_MIN_W, FIELD_MAX_W)
+            .floor();
+        Self {
+            label_w,
+            field_w,
+            unit_w,
+        }
     }
 
     /// One row: the label in its column, then `add` in the field column. `add` gets the
@@ -217,7 +252,9 @@ impl Form {
     /// The unit after a field: muted, in the form's unit column.
     pub fn unit(&self, ui: &mut Ui, th: &Theme, unit: &str) -> Response {
         let col = th.sem().text_secondary;
-        let g = ui.painter().layout_no_wrap(unit.to_owned(), th.font(Role::Body), col);
+        let g = ui
+            .painter()
+            .layout_no_wrap(unit.to_owned(), th.font(Role::Body), col);
         slot(ui, th, g, self.unit_w, Align::Min, col)
     }
 }
@@ -273,7 +310,9 @@ mod tests {
                 inline(ui, &th, |ui| {
                     rects.push(label(ui, &th, "Height", 200.0).rect);
                     let mut s = "3 000".to_string();
-                    let f = super::super::TextField::new(&mut s).width(80.0).show(ui, &th);
+                    let f = super::super::TextField::new(&mut s)
+                        .width(80.0)
+                        .show(ui, &th);
                     rects.push(f.response.rect);
                     rects.push(unit(ui, &th, "mm").rect);
                     rects.push(value(ui, &th, "6 000", Some(80.0)).rect);
@@ -294,13 +333,20 @@ mod tests {
             let top = ui.cursor().top();
             let r = field_row(ui, &th, "Offset", 120.0, |ui, _| {
                 let mut s = "0".to_string();
-                super::super::TextField::new(&mut s).width(80.0).show(ui, &th).response.rect
+                super::super::TextField::new(&mut s)
+                    .width(80.0)
+                    .show(ui, &th)
+                    .response
+                    .rect
             });
             got = Some((top, r, ui.cursor().top()));
         });
         let (top, r, next) = got.unwrap();
         assert!(r.left() >= 120.0 + space::SM, "{r:?}");
-        assert!((r.center().y - (top + row_h(&th) / 2.0)).abs() <= 0.5, "{r:?}");
+        assert!(
+            (r.center().y - (top + row_h(&th) / 2.0)).abs() <= 0.5,
+            "{r:?}"
+        );
         assert!(next >= top + row_h(&th), "{top} {next}");
     }
 
@@ -315,7 +361,11 @@ mod tests {
                     let top = ui.cursor().top();
                     let r = field_row(ui, &th, text, 60.0, |ui, _| {
                         let mut s = "0".to_string();
-                        super::super::TextField::new(&mut s).width(80.0).show(ui, &th).response.rect
+                        super::super::TextField::new(&mut s)
+                            .width(80.0)
+                            .show(ui, &th)
+                            .response
+                            .rect
                     });
                     got.push((top, r, ui.cursor().top()));
                 }
@@ -330,14 +380,27 @@ mod tests {
             })
             .collect();
         assert!(texts.iter().all(|t| !t.galley.elided), "a label was cut");
-        let long = texts.iter().find(|t| t.galley.text().starts_with("Responsible")).unwrap();
+        let long = texts
+            .iter()
+            .find(|t| t.galley.text().starts_with("Responsible"))
+            .unwrap();
         let short = texts.iter().find(|t| t.galley.text() == "Offset").unwrap();
-        assert!(long.galley.rows.len() > 1, "the long label stayed on one line");
+        assert!(
+            long.galley.rows.len() > 1,
+            "the long label stayed on one line"
+        );
         let ((t0, short_f, _), (t1, long_f, next)) = (got[0], got[1]);
-        assert_eq!(short_f.left(), long_f.left(), "the field moved with the label");
+        assert_eq!(
+            short_f.left(),
+            long_f.left(),
+            "the field moved with the label"
+        );
         // the first line sits where a one-line label would: on the field's centre line
         assert!(((long.pos.y - t1) - (short.pos.y - t0)).abs() <= 0.5);
-        assert!(next >= long.pos.y + long.galley.size().y, "the next row overlaps the label");
+        assert!(
+            next >= long.pos.y + long.galley.size().y,
+            "the next row overlaps the label"
+        );
     }
 
     /// A text field, a list and a number with a unit under labels of different widths: one
@@ -354,14 +417,20 @@ mod tests {
                 let f = Form::new(ui, &th, &labels, &["m"]);
                 let (mut a, mut sel, mut v) = ("x".to_string(), 0, 3.0);
                 rects.push(f.row(ui, &th, labels[0], |ui, _, w| {
-                    super::super::TextField::new(&mut a).width(w).show(ui, &th).rect
+                    super::super::TextField::new(&mut a)
+                        .width(w)
+                        .show(ui, &th)
+                        .rect
                 }));
                 rects.push(f.row(ui, &th, labels[1], |ui, _, w| {
                     super::super::dropdown(ui, &th, "f.list", &mut sel, &["a", "b"], Some(w)).rect
                 }));
                 rects.push(f.row(ui, &th, labels[2], |ui, _, w| {
                     let nf = super::super::NumberFormat::EN;
-                    let r = super::super::NumberField::new("f.num", &mut v, nf).width(w).show(ui, &th).rect;
+                    let r = super::super::NumberField::new("f.num", &mut v, nf)
+                        .width(w)
+                        .show(ui, &th)
+                        .rect;
                     unit = f.unit(ui, &th, "m").rect;
                     r
                 }));
@@ -370,19 +439,30 @@ mod tests {
             let f = form.unwrap();
             assert_eq!(f.label_w % space::SM, 0.0, "{d:?}: {f:?}");
             for r in &rects {
-                assert!((r.left() - rects[0].left()).abs() <= 0.5, "{d:?}: {rects:?}");
+                assert!(
+                    (r.left() - rects[0].left()).abs() <= 0.5,
+                    "{d:?}: {rects:?}"
+                );
                 assert!((r.width() - f.field_w).abs() <= 0.5, "{d:?}: {rects:?}");
                 assert!(r.left() >= f.label_w + space::SM - 0.5, "{d:?}: {r:?}");
             }
             assert!(unit.left() >= rects[2].right(), "{d:?}: unit {unit:?}");
             let gaps: Vec<f32> = rects.windows(2).map(|w| w[1].top() - w[0].top()).collect();
-            assert!(gaps.iter().all(|g| (g - gaps[0]).abs() <= 0.5), "{d:?}: rows {gaps:?}");
+            assert!(
+                gaps.iter().all(|g| (g - gaps[0]).abs() <= 0.5),
+                "{d:?}: rows {gaps:?}"
+            );
         }
     }
 
     #[test]
     fn numbers_with_short_units_are_numeric_and_words_are_not() {
-        let nums = ["3 600", "3,600 \u{43c}\u{b3}", "18,00 m\u{b2}", "6 000 mm \u{b7} 0,0\u{b0}"];
+        let nums = [
+            "3 600",
+            "3,600 \u{43c}\u{b3}",
+            "18,00 m\u{b2}",
+            "6 000 mm \u{b7} 0,0\u{b0}",
+        ];
         for s in nums.into_iter().chain(["-0.5"]) {
             assert!(is_numeric_text(s), "{s}");
         }

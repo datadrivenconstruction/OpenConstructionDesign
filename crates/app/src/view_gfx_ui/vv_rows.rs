@@ -167,7 +167,11 @@ mod tests {
         }
         // Russian values are Russian, not copied English
         let (en, ru) = (catalog("en"), catalog("ru"));
-        for k in ["view_gfx.vv.visible_tip", "view_gfx.vv.enabled_tip", "view_gfx.vv.col.actions"] {
+        for k in [
+            "view_gfx.vv.visible_tip",
+            "view_gfx.vv.enabled_tip",
+            "view_gfx.vv.col.actions",
+        ] {
             assert_ne!(text(&en, k, "en"), text(&ru, k, "ru"), "{k}");
             assert!(text(&ru, k, "ru").chars().any(|c| c as u32 >= 0x400), "{k}");
         }

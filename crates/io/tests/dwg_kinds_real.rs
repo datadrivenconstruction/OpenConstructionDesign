@@ -39,11 +39,14 @@ fn enabled() -> bool {
 }
 
 fn corpus_root() -> std::path::PathBuf {
-    std::env::var_os("DDC_DWG_CORPUS").map(Into::into).unwrap_or_default()
+    std::env::var_os("DDC_DWG_CORPUS")
+        .map(Into::into)
+        .unwrap_or_default()
 }
 
 fn import(path: &str) -> dxf::ImportReport {
-    let doc = dwg::read_file(std::path::Path::new(path)).unwrap_or_else(|e| panic!("{path}: {e:?}"));
+    let doc =
+        dwg::read_file(std::path::Path::new(path)).unwrap_or_else(|e| panic!("{path}: {e:?}"));
     let mut m = Model::open(":memory:").unwrap();
     dxf::import_into(&mut m, &doc).unwrap_or_else(|e| panic!("{path}: {e:?}"))
 }
@@ -91,8 +94,17 @@ fn no_kind_in_skipped_unknown() {
             rep.dropped[&r.kind],
             r.path
         );
-        assert!(lowered_of(&rep, &r.kind) > 0, "{} lowered nothing in {}", r.kind, r.path);
+        assert!(
+            lowered_of(&rep, &r.kind) > 0,
+            "{} lowered nothing in {}",
+            r.kind,
+            r.path
+        );
         let total: usize = rep.dropped.values().sum();
-        assert_eq!(total, rep.skipped_unknown, "dropped map vs skipped_unknown in {}", r.path);
+        assert_eq!(
+            total, rep.skipped_unknown,
+            "dropped map vs skipped_unknown in {}",
+            r.path
+        );
     }
 }

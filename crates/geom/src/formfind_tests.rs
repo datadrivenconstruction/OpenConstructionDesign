@@ -207,14 +207,23 @@ fn bending_active_lath_buckles_into_the_elastica() {
     )
     .unwrap();
     assert!(r.residual < 1e-9);
-    let arc: f64 = e.iter().map(|&(a, b)| (r.pos[b as usize] - r.pos[a as usize]).len()).sum();
+    let arc: f64 = e
+        .iter()
+        .map(|&(a, b)| (r.pos[b as usize] - r.pos[a as usize]).len())
+        .sum();
     // inextensible to the axial strain N / EA
     assert!((arc - l).abs() < 1e-3, "arc {arc}");
     let rise = r.pos.iter().map(|p| p.z).fold(f64::MIN, f64::max);
     let expect = 2.0 / PI * (arc * (arc - span)).sqrt();
-    assert!((rise - expect).abs() < 0.02 * expect, "rise {rise} vs {expect}");
+    assert!(
+        (rise - expect).abs() < 0.02 * expect,
+        "rise {rise} vs {expect}"
+    );
     for i in 0..=n {
-        assert!((r.pos[i].z - r.pos[n - i].z).abs() < 1e-5, "symmetry at {i}");
+        assert!(
+            (r.pos[i].z - r.pos[n - i].z).abs() < 1e-5,
+            "symmetry at {i}"
+        );
         assert!(r.pos[i].y.abs() < 1e-12);
     }
     // compression close to the Euler load pi^2 EI / L^2

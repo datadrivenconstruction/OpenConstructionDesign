@@ -14,10 +14,21 @@ use crate::units::{explicit, Angle, Dir3, Field, Len, Unit, Value, P2, P3, V3};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Op {
-    Create { slot: u32, el: NewEl },
-    Set { target: Targets, fields: Vec<Field> },
-    SetType { target: Targets, to: Ref },
-    Delete { target: Targets },
+    Create {
+        slot: u32,
+        el: NewEl,
+    },
+    Set {
+        target: Targets,
+        fields: Vec<Field>,
+    },
+    SetType {
+        target: Targets,
+        to: Ref,
+    },
+    Delete {
+        target: Targets,
+    },
     Transform {
         target: Targets,
         xf: Xform,
@@ -31,7 +42,9 @@ pub enum Op {
         out: PatternOut,
     },
     Geometry(GeoOp),
-    Constrain { rule: Rule },
+    Constrain {
+        rule: Rule,
+    },
     Type(TypeOp),
     Param(ParamOp),
     Family(FamilyOp),
@@ -71,7 +84,13 @@ pub enum NewEl {
         ty: Option<Ref>,
         fields: Vec<Field>,
     },
-    Opening { host: Ref, at: Place, w: Len, h: Len, sill: Len },
+    Opening {
+        host: Ref,
+        at: Place,
+        w: Len,
+        h: Len,
+        sill: Len,
+    },
     Slab {
         level: Ref,
         boundary: Vec<Place>,
@@ -133,7 +152,12 @@ pub enum NewEl {
         ty: Option<Ref>,
         fields: Vec<Field>,
     },
-    Room { level: Ref, at: Place, name: String, number: Option<String> },
+    Room {
+        level: Ref,
+        at: Place,
+        name: String,
+        number: Option<String>,
+    },
     Component {
         level: Ref,
         at: Place,
@@ -167,10 +191,19 @@ pub enum NewEl {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Xform {
-    Move { by: V3 },
-    Rotate { center: P3, axis: Dir3, angle: Angle },
+    Move {
+        by: V3,
+    },
+    Rotate {
+        center: P3,
+        axis: Dir3,
+        angle: Angle,
+    },
     /// Mirror about the vertical plane through `a`-`b`.
-    Mirror { a: P3, b: P3 },
+    Mirror {
+        a: P3,
+        b: P3,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -198,11 +231,25 @@ pub struct Rule {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TypeOp {
-    Duplicate { slot: u32, from: Ref, name: String, fields: Vec<Field> },
-    Rename { target: Ref, name: String },
-    Set { target: Ref, fields: Vec<Field> },
+    Duplicate {
+        slot: u32,
+        from: Ref,
+        name: String,
+        fields: Vec<Field>,
+    },
+    Rename {
+        target: Ref,
+        name: String,
+    },
+    Set {
+        target: Ref,
+        fields: Vec<Field>,
+    },
     /// Instances move to `replace_with` first; without it, a type in use is refused.
-    Delete { target: Ref, replace_with: Option<Ref> },
+    Delete {
+        target: Ref,
+        replace_with: Option<Ref>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -233,8 +280,13 @@ pub enum ParamOp {
         instance: bool,
         group: Option<String>,
     },
-    Rename { from: String, to: String },
-    Delete { name: String },
+    Rename {
+        from: String,
+        to: String,
+    },
+    Delete {
+        name: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -301,22 +353,45 @@ pub enum FamilyOp {
         constraints: Vec<FamilyRule>,
         tests: Vec<Vec<Field>>,
     },
-    SetFormula { target: Ref, param: String, formula: Option<String> },
+    SetFormula {
+        target: Ref,
+        param: String,
+        formula: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum LevelOp {
-    Create { slot: u32, name: String, elevation: Len },
-    Rename { target: Ref, name: String },
-    SetElevation { target: Ref, elevation: Len },
+    Create {
+        slot: u32,
+        name: String,
+        elevation: Len,
+    },
+    Rename {
+        target: Ref,
+        name: String,
+    },
+    SetElevation {
+        target: Ref,
+        elevation: Len,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum GridOp {
-    Create { slot: u32, name: String, a: P2, b: P2, bulge: f64 },
-    Rename { target: Ref, name: String },
+    Create {
+        slot: u32,
+        name: String,
+        a: P2,
+        b: P2,
+        bulge: f64,
+    },
+    Rename {
+        target: Ref,
+        name: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]

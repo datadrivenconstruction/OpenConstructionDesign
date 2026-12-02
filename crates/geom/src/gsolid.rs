@@ -636,11 +636,7 @@ fn transport(v: V3, a: V3, b: V3) -> V3 {
 
 /// Path stations with profile axes and a fold check at the joints for the points `probe`; the
 /// flag tells a closed loop (one station per vertex, the last band returns to station 0).
-fn path_stations(
-    path: &Path3,
-    sag: f64,
-    probe: &[V2],
-) -> Result<(Vec<Station>, bool), FormError> {
+fn path_stations(path: &Path3, sag: f64, probe: &[V2]) -> Result<(Vec<Station>, bool), FormError> {
     let (pts, closed) = path_poly(path, sag)?;
     let m = pts.len();
     let ns = if closed { m } else { m - 1 };
@@ -1099,7 +1095,12 @@ pub fn mesh(f: &Form, fr: &Frame, sag: f64) -> Result<Mesh, FormError> {
                 })
                 .collect();
             let c = cap(&o, &hs);
-            loft_split(&rings, Some((c.clone(), c)), sts.closed, !sm.twist.is_const())
+            loft_split(
+                &rings,
+                Some((c.clone(), c)),
+                sts.closed,
+                !sm.twist.is_const(),
+            )
         }
         Form::Sweep { profile, path } => {
             let (o, hs) = oriented(profile, sag);
@@ -1277,11 +1278,7 @@ fn smooth_qty(profile: &Section, sm: &Smooth) -> Result<Qty, FormError> {
         _ => a * len * frame3::mean_square(sm.scale),
     };
     let (s0, s1) = sm.scale.ends();
-    let caps = if sm.closed() {
-        0.0
-    } else {
-        s0 * s0 + s1 * s1
-    };
+    let caps = if sm.closed() { 0.0 } else { s0 * s0 + s1 * s1 };
     let area = match &dense {
         Some(sts) if plain => {
             let lateral: f64 = std::iter::once(&profile.outer)

@@ -2,7 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Tensor-product NURBS surface.
 
-use super::{basis_funs, binom, check_knots, check_points, ders_basis, ders_basis2, find_span, NurbsError, H, STACK_DEG};
+use super::{
+    basis_funs, binom, check_knots, check_points, ders_basis, ders_basis2, find_span, NurbsError,
+    H, STACK_DEG,
+};
 use crate::math::V3;
 
 /// NURBS surface; control net is row-major in u: index `i * nv + j`.

@@ -17,7 +17,7 @@ mod tests;
 pub use raster::{Gray, THICK_PX};
 
 use crate::drawing_model::{
-    propose, Memory, Pen, ProposeOptions, Proposals, UArc, ULine, Underlay, WallTypeInfo,
+    propose, Memory, Pen, Proposals, ProposeOptions, UArc, ULine, Underlay, WallTypeInfo,
 };
 
 /// Images above this many pixels are refused (about 40 MB of grey).
@@ -33,7 +33,11 @@ pub enum ImageScale {
     /// A scan or print: dots per inch and the drawing scale 1:N.
     Dpi { dpi: f64, ratio: f64 },
     /// Two image points (pixels, y down) and the real distance between them, metres.
-    Calibrate { a: (f64, f64), b: (f64, f64), length: f64 },
+    Calibrate {
+        a: (f64, f64),
+        b: (f64, f64),
+        length: f64,
+    },
     /// Overall width of the drawn walls (left to right), metres.
     Width(f64),
     /// Overall height of the drawn walls (top to bottom), metres.
@@ -65,7 +69,10 @@ pub struct PlanRead {
 impl PlanRead {
     /// An image point (pixels, y down) in the metres of `underlay` and `proposals`.
     pub fn to_model(&self, p: (f64, f64)) -> (f64, f64) {
-        (p.0 / self.px_per_m, (self.height_px as f64 - p.1) / self.px_per_m)
+        (
+            p.0 / self.px_per_m,
+            (self.height_px as f64 - p.1) / self.px_per_m,
+        )
     }
 }
 
@@ -78,7 +85,11 @@ pub fn raster_options(px_per_m: f64) -> ProposeOptions {
     o.walls.min_length = (o.walls.min_length - 2.0 * px).max(0.5 * o.walls.min_length);
     o.walls.tol = o.walls.tol.max(px);
     o.walls.angle_tol = o.walls.angle_tol.max(0.01);
-    o.walls.min_thickness = o.walls.min_thickness.max(3.5 * px).min(o.walls.max_thickness);
+    o.walls.min_thickness = o
+        .walls
+        .min_thickness
+        .max(3.5 * px)
+        .min(o.walls.max_thickness);
     o
 }
 
@@ -104,9 +115,17 @@ fn px_per_m(scale: &ImageScale, m: &raster::Masks, w: usize) -> Result<f64, Stri
         ImageScale::Dpi { dpi, ratio } => ok(dpi / 25.4 * 1000.0 / ratio),
         ImageScale::Calibrate { a, b, length } => ok((a.0 - b.0).hypot(a.1 - b.1) / length),
         ImageScale::Width(len) | ImageScale::Height(len) => {
-            let walls = if m.thick.iter().any(|&v| v) { &m.thick } else { &m.ink };
+            let walls = if m.thick.iter().any(|&v| v) {
+                &m.thick
+            } else {
+                &m.ink
+            };
             let (x0, y0, x1, y1) = raster::bbox(w, walls).ok_or("the image has no drawing")?;
-            let px = if matches!(scale, ImageScale::Width(_)) { x1 - x0 + 1 } else { y1 - y0 + 1 };
+            let px = if matches!(scale, ImageScale::Width(_)) {
+                x1 - x0 + 1
+            } else {
+                y1 - y0 + 1
+            };
             ok(px as f64 / len)
         }
     }
@@ -122,7 +141,11 @@ fn onto_edge(s: &mut lines::PxSeg, thick: &[bool], w: usize, h: usize) {
     let n = (-(s.b.1 - s.a.1) / len, (s.b.0 - s.a.0) / len);
     let filled = |x: f64, y: f64| {
         let (xi, yi) = (x.floor(), y.floor());
-        xi >= 0.0 && yi >= 0.0 && xi < w as f64 && yi < h as f64 && thick[yi as usize * w + xi as usize]
+        xi >= 0.0
+            && yi >= 0.0
+            && xi < w as f64
+            && yi < h as f64
+            && thick[yi as usize * w + xi as usize]
     };
     let mut side = 0i32;
     for f in [0.25, 0.5, 0.75] {
@@ -152,7 +175,10 @@ pub fn read_plan(
         return Err("the image is empty".into());
     }
     if w * h > MAX_PIXELS {
-        return Err(format!("the image has {} pixels, at most {MAX_PIXELS} are read", w * h));
+        return Err(format!(
+            "the image has {} pixels, at most {MAX_PIXELS} are read",
+            w * h
+        ));
     }
     let mut m = raster::masks(img);
     let ink_px = m.ink.iter().filter(|&&v| v).count();
@@ -170,7 +196,13 @@ pub fn read_plan(
     for a in &swings {
         clear_arc(a, &mut m.skel, w, h);
     }
-    segs.extend(lines::segments(w, h, &mut m.skel, (0.3 * k).max(8.0), false));
+    segs.extend(lines::segments(
+        w,
+        h,
+        &mut m.skel,
+        (0.3 * k).max(8.0),
+        false,
+    ));
     for s in &mut segs {
         onto_edge(s, &m.thick, w, h);
     }
@@ -188,11 +220,24 @@ pub fn read_plan(
         ..Default::default()
     };
     for s in &segs {
-        u.lines.push(ULine { layer: LAYER.into(), a: pt(s.a), b: pt(s.b), dashed: false, pen: 0 });
+        u.lines.push(ULine {
+            layer: LAYER.into(),
+            a: pt(s.a),
+            b: pt(s.b),
+            dashed: false,
+            pen: 0,
+        });
     }
     // y flips: an image angle a is -a in the model, so [a0, a1] becomes [-a1, -a0]
     for a in &swings {
-        u.arcs.push(UArc { layer: LAYER.into(), c: pt(a.c), r: a.r / k, a0: -a.a1, a1: -a.a0, pen: 0 });
+        u.arcs.push(UArc {
+            layer: LAYER.into(),
+            c: pt(a.c),
+            r: a.r / k,
+            a0: -a.a1,
+            a1: -a.a0,
+            pen: 0,
+        });
     }
     let proposals = propose(&u, types, &po, &Memory::default());
     let stats = ReadStats {
@@ -204,13 +249,25 @@ pub fn read_plan(
         angle_deg: (-dom.to_degrees()).rem_euclid(90.0),
         leftover_px: m.skel.iter().filter(|&&v| v).count(),
     };
-    Ok(PlanRead { underlay: u, proposals, px_per_m: k, height_px: h, stats })
+    Ok(PlanRead {
+        underlay: u,
+        proposals,
+        px_per_m: k,
+        height_px: h,
+        stats,
+    })
 }
 
 /// Clears the skeleton pixels on a found swing so the short-line pass does not cut it into chords.
 fn clear_arc(a: &arcs::PxArc, skel: &mut [bool], w: usize, h: usize) {
-    let (x0, x1) = ((a.c.0 - a.r - 3.0).floor().max(0.0) as usize, ((a.c.0 + a.r + 3.0).ceil() as usize).min(w));
-    let (y0, y1) = ((a.c.1 - a.r - 3.0).floor().max(0.0) as usize, ((a.c.1 + a.r + 3.0).ceil() as usize).min(h));
+    let (x0, x1) = (
+        (a.c.0 - a.r - 3.0).floor().max(0.0) as usize,
+        ((a.c.0 + a.r + 3.0).ceil() as usize).min(w),
+    );
+    let (y0, y1) = (
+        (a.c.1 - a.r - 3.0).floor().max(0.0) as usize,
+        ((a.c.1 + a.r + 3.0).ceil() as usize).min(h),
+    );
     for y in y0..y1 {
         for x in x0..x1 {
             let (px, py) = (x as f64 + 0.5 - a.c.0, y as f64 + 0.5 - a.c.1);
@@ -219,7 +276,8 @@ fn clear_arc(a: &arcs::PxArc, skel: &mut [bool], w: usize, h: usize) {
             }
             let t = py.atan2(px);
             let mid = (a.a0 + a.a1) / 2.0;
-            let d = (t - mid + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
+            let d = (t - mid + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
+                - std::f64::consts::PI;
             if d.abs() <= (a.a1 - a.a0) / 2.0 + 0.05 {
                 skel[y * w + x] = false;
             }

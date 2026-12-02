@@ -76,44 +76,48 @@ impl XlsxLoad {
         let (take_w, dec_w) = (take.clone(), decisions.clone());
         let tx_panic = tx.clone();
         // the worker reads into a copy of the model; the result is applied on the main thread
-        let spawned = crate::jobs::spawn_guarded("xl-load", move || {
-            struct Cleanup(Option<String>);
-            impl Drop for Cleanup {
-                fn drop(&mut self) {
-                    if let Some(db) = self.0.take() {
-                        for suffix in ["", "-wal", "-shm", "-journal"] {
-                            let _ = std::fs::remove_file(format!("{db}{suffix}"));
+        let spawned = crate::jobs::spawn_guarded(
+            "xl-load",
+            move || {
+                struct Cleanup(Option<String>);
+                impl Drop for Cleanup {
+                    fn drop(&mut self) {
+                        if let Some(db) = self.0.take() {
+                            for suffix in ["", "-wal", "-shm", "-journal"] {
+                                let _ = std::fs::remove_file(format!("{db}{suffix}"));
+                            }
                         }
                     }
                 }
-            }
-            let _cleanup = Cleanup(own.then(|| db.clone()));
-            let hook: xlsx::Hook = Arc::new(move |f| {
-                p.store(f.to_bits(), Ordering::Relaxed);
-                !c.load(Ordering::Relaxed)
-            });
-            // stamped before the read: a save during the read is seen as a change afterwards
-            let watch = Watch::new(&book);
-            let out = match ddc_model::Model::open_copy(&db) {
-                Ok(mut m) => super::xlsx_win::read_hooked(
-                    &mut m,
-                    &book,
-                    delete_missing,
-                    &take_w,
-                    &dec_w,
-                    Some(hook),
-                )
-                .map(|r| (r, watch)),
-                Err(e) => Err(e.to_string()),
-            };
-            // the link write after a good read finds the fingerprint cached
-            if out.is_ok() {
-                super::xlsx_relink::warm(&book);
-            }
-            let _ = tx.send(out);
-        }, move |msg| {
-            let _ = tx_panic.send(Err(msg));
-        });
+                let _cleanup = Cleanup(own.then(|| db.clone()));
+                let hook: xlsx::Hook = Arc::new(move |f| {
+                    p.store(f.to_bits(), Ordering::Relaxed);
+                    !c.load(Ordering::Relaxed)
+                });
+                // stamped before the read: a save during the read is seen as a change afterwards
+                let watch = Watch::new(&book);
+                let out = match ddc_model::Model::open_copy(&db) {
+                    Ok(mut m) => super::xlsx_win::read_hooked(
+                        &mut m,
+                        &book,
+                        delete_missing,
+                        &take_w,
+                        &dec_w,
+                        Some(hook),
+                    )
+                    .map(|r| (r, watch)),
+                    Err(e) => Err(e.to_string()),
+                };
+                // the link write after a good read finds the fingerprint cached
+                if out.is_ok() {
+                    super::xlsx_relink::warm(&book);
+                }
+                let _ = tx.send(out);
+            },
+            move |msg| {
+                let _ = tx_panic.send(Err(msg));
+            },
+        );
         if let Err(e) = spawned {
             eprintln!("xlsx load thread: {e}");
         }

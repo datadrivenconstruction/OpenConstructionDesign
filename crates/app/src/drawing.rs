@@ -349,10 +349,7 @@ impl Recog {
             if (p - v2(c.at.0, c.at.1)).len() <= c.b.max(c.h) / 2.0 + tol {
                 return Some((
                     c.id,
-                    crate::tr(
-                        "dlg.dw.st.hit_column",
-                        &[("b", &mm(c.b)), ("h", &mm(c.h))],
-                    ),
+                    crate::tr("dlg.dw.st.hit_column", &[("b", &mm(c.b)), ("h", &mm(c.h))]),
                 ));
             }
         }
@@ -398,7 +395,12 @@ type P2 = (f64, f64);
 fn seg_hits_rect(a: P2, b: P2, lo: P2, hi: P2) -> bool {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let (mut t0, mut t1) = (0.0f64, 1.0f64);
-    for (p, q) in [(-dx, a.0 - lo.0), (dx, hi.0 - a.0), (-dy, a.1 - lo.1), (dy, hi.1 - a.1)] {
+    for (p, q) in [
+        (-dx, a.0 - lo.0),
+        (dx, hi.0 - a.0),
+        (-dy, a.1 - lo.1),
+        (dy, hi.1 - a.1),
+    ] {
         if p == 0.0 {
             if q < 0.0 {
                 return false;
@@ -526,7 +528,12 @@ fn text_quad(t: &dm::UText) -> [P2; 4] {
     let (sn, cs) = t.rotation.sin_cos();
     let (ux, uy, vx, vy) = (cs * w, sn * w, -sn * t.height, cs * t.height);
     let p = t.pos;
-    [p, (p.0 + ux, p.1 + uy), (p.0 + ux + vx, p.1 + uy + vy), (p.0 + vx, p.1 + vy)]
+    [
+        p,
+        (p.0 + ux, p.1 + uy),
+        (p.0 + ux + vx, p.1 + uy + vy),
+        (p.0 + vx, p.1 + vy),
+    ]
 }
 
 impl Drawing {
@@ -586,7 +593,12 @@ impl Drawing {
             }
         }
         for (i, f) in u.fills.iter().enumerate() {
-            let rings: Vec<&[P2]> = f.loops.iter().map(|l| l.as_slice()).filter(|l| !l.is_empty()).collect();
+            let rings: Vec<&[P2]> = f
+                .loops
+                .iter()
+                .map(|l| l.as_slice())
+                .filter(|l| !l.is_empty())
+                .collect();
             if rings.is_empty() {
                 continue;
             }
@@ -664,7 +676,10 @@ pub fn wall_tool_active(ed: &Editor) -> bool {
 
 /// A complete rules file ends with a newline and every data line parses.
 fn rules_text_ok(t: &str) -> bool {
-    let data = t.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#')).count();
+    let data = t
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+        .count();
     t.ends_with('\n') && BlockRules::from_text(t).0.len() == data
 }
 
@@ -1347,13 +1362,30 @@ impl Drawings {
             .lines
             .first()
             .and_then(|&i| u.lines.get(i).map(|x| x.layer.clone()))
-            .or_else(|| one.arcs.first().and_then(|&i| u.arcs.get(i).map(|x| x.layer.clone())))
-            .or_else(|| one.texts.first().and_then(|&i| u.texts.get(i).map(|x| x.layer.clone())))
-            .or_else(|| one.closed.first().and_then(|&i| u.closed.get(i).map(|x| x.layer.clone())))
-            .or_else(|| one.fills.first().and_then(|&i| u.fills.get(i).map(|x| x.layer.clone())))
+            .or_else(|| {
+                one.arcs
+                    .first()
+                    .and_then(|&i| u.arcs.get(i).map(|x| x.layer.clone()))
+            })
+            .or_else(|| {
+                one.texts
+                    .first()
+                    .and_then(|&i| u.texts.get(i).map(|x| x.layer.clone()))
+            })
+            .or_else(|| {
+                one.closed
+                    .first()
+                    .and_then(|&i| u.closed.get(i).map(|x| x.layer.clone()))
+            })
+            .or_else(|| {
+                one.fills
+                    .first()
+                    .and_then(|&i| u.fills.get(i).map(|x| x.layer.clone()))
+            })
             .unwrap_or_default();
         let on = |l: &str| l == layer && d.shown(l);
-        let all = |n: usize, f: &dyn Fn(usize) -> bool| (0..n).filter(|&i| f(i)).collect::<Vec<_>>();
+        let all =
+            |n: usize, f: &dyn Fn(usize) -> bool| (0..n).filter(|&i| f(i)).collect::<Vec<_>>();
         let found = Pick {
             lines: all(u.lines.len(), &|i| on(&u.lines[i].layer)),
             arcs: all(u.arcs.len(), &|i| on(&u.arcs[i].layer)),
@@ -1363,7 +1395,10 @@ impl Drawings {
         };
         self.merge_pick(k, found, add, remove);
         let n = self.pick.as_ref().map_or(0, |p| p.1.len());
-        crate::tr("data_export.dwgpick.layer", &[("layer", &layer), ("n", &n.to_string())])
+        crate::tr(
+            "data_export.dwgpick.layer",
+            &[("layer", &layer), ("n", &n.to_string())],
+        )
     }
 
     fn merge_pick(&mut self, k: usize, found: Pick, add: bool, remove: bool) -> String {
@@ -1394,7 +1429,10 @@ impl Drawings {
         let (n, rings) = (pk.len(), pk.closed.len());
         self.pick = (n > 0).then_some((k, pk));
         if rings > 0 {
-            return crate::tr("data_export.dwgpick.box_rings", &[("n", &n.to_string()), ("rings", &rings.to_string())]);
+            return crate::tr(
+                "data_export.dwgpick.box_rings",
+                &[("n", &n.to_string()), ("rings", &rings.to_string())],
+            );
         }
         crate::tr("data_export.dwgpick.box", &[("n", &n.to_string())])
     }
@@ -1621,7 +1659,10 @@ impl Drawings {
         }
         for c in pk.closed.iter().filter_map(|&i| d.u.closed.get(i)) {
             if c.pts.len() > 1 {
-                p.add(egui::Shape::closed_line(c.pts.iter().map(|q| pv(*q)).collect(), st));
+                p.add(egui::Shape::closed_line(
+                    c.pts.iter().map(|q| pv(*q)).collect(),
+                    st,
+                ));
             }
         }
         for f in pk.fills.iter().filter_map(|&i| d.u.fills.get(i)) {
@@ -2028,7 +2069,11 @@ fn emit_geometry(
             .collect();
         let pen = d.u.pen(a.pen);
         let st = Stroke::new(width(pen.weight_mm), color(&a.layer, pen.color));
-        out(dashed(&pts, st, &pen.dash, scale), false, to_s(v2(a.c.0, a.c.1)));
+        out(
+            dashed(&pts, st, &pen.dash, scale),
+            false,
+            to_s(v2(a.c.0, a.c.1)),
+        );
     }
 }
 
@@ -2066,7 +2111,11 @@ fn paint_texts(
 /// numbers were clear. Only the wording follows the UI language, never the count.
 pub fn unreadable_note(r: &dm::Report, ru: bool) -> Option<String> {
     (r.unreadable_numbers > 0).then(|| {
-        crate::tr_lang(ru, "drawing_numbers.dw.unreadable", &[("n", &r.unreadable_numbers.to_string())])
+        crate::tr_lang(
+            ru,
+            "drawing_numbers.dw.unreadable",
+            &[("n", &r.unreadable_numbers.to_string())],
+        )
     })
 }
 
@@ -2087,7 +2136,10 @@ mod xs42_tests {
         let ru = unreadable_note(&r, true).unwrap();
         assert_ne!(en, ru, "both catalogs carry the string");
         for s in [&en, &ru] {
-            assert!(s.contains('3') && !s.contains("{n}") && !s.contains("drawing_numbers."), "{s}");
+            assert!(
+                s.contains('3') && !s.contains("{n}") && !s.contains("drawing_numbers."),
+                "{s}"
+            );
         }
     }
 }
@@ -2134,7 +2186,10 @@ mod tests {
             Origin::MinToZero,
             v2(0.0, 0.0),
         );
-        assert!(msg.contains(&crate::app2_fx::fx("drawing_unit_1mm")), "{msg}");
+        assert!(
+            msg.contains(&crate::app2_fx::fx("drawing_unit_1mm")),
+            "{msg}"
+        );
         // the bounding box starts at the axis overhang (−1.6) and is shifted to 0
         let (lo, _) = ds.bbox(ed.level).unwrap();
         assert!(lo.x.abs() < 1e-9 && lo.y.abs() < 1e-9);
@@ -2426,7 +2481,10 @@ mod tests {
         assert!(lines0.len() >= 6 && circles0.len() >= 6);
         let mut ds = Drawings::default();
         ds.add(&src, "p", None, 1, None, Origin::MinToZero, v2(5.0, 7.0));
-        assert!(ds.list[0].offset.len() > 1.0, "placed away from the file origin");
+        assert!(
+            ds.list[0].offset.len() > 1.0,
+            "placed away from the file origin"
+        );
         ds.xf = (3.0, -2.0, 37.0);
         ds.apply_xf(true, false);
         let mut doc = DxfDocument::default();
@@ -2446,11 +2504,16 @@ mod tests {
         assert_eq!(doors(&doc), doors(&src));
         let (lines, circles) = grid_of(&doc);
         assert_eq!(lines.len(), lines0.len());
-        assert!(lines0.iter().all(|x| has_line(&lines, x)), "lines back on the file's own spots");
+        assert!(
+            lines0.iter().all(|x| has_line(&lines, x)),
+            "lines back on the file's own spots"
+        );
         assert_eq!(circles.len(), circles0.len());
         for c in &circles0 {
             assert!(
-                circles.iter().any(|d| (0..3).all(|k| (c[k] - d[k]).abs() < 1e-6)),
+                circles
+                    .iter()
+                    .any(|d| (0..3).all(|k| (c[k] - d[k]).abs() < 1e-6)),
                 "{c:?}"
             );
         }
@@ -2474,15 +2537,36 @@ mod tests {
     }
 
     fn ln(layer: &str, a: (f64, f64), b: (f64, f64)) -> dm::ULine {
-        dm::ULine { layer: layer.into(), a, b, dashed: false, pen: 0 }
+        dm::ULine {
+            layer: layer.into(),
+            a,
+            b,
+            dashed: false,
+            pen: 0,
+        }
     }
 
     fn arc(layer: &str, c: (f64, f64), r: f64, a0: f64, a1: f64) -> dm::UArc {
-        dm::UArc { layer: layer.into(), c, r, a0, a1, pen: 0 }
+        dm::UArc {
+            layer: layer.into(),
+            c,
+            r,
+            a0,
+            a1,
+            pen: 0,
+        }
     }
 
     fn txt(layer: &str, pos: (f64, f64)) -> dm::UText {
-        dm::UText { layer: layer.into(), pos, height: 0.2, rotation: 0.0, text: "ab".into(), pen: 0, fmt: Default::default() }
+        dm::UText {
+            layer: layer.into(),
+            pos,
+            height: 0.2,
+            rotation: 0.0,
+            text: "ab".into(),
+            pen: 0,
+            fmt: Default::default(),
+        }
     }
 
     fn fill(layer: &str, ring: Vec<(f64, f64)>) -> dm::UFill {
@@ -2497,13 +2581,26 @@ mod tests {
     }
 
     fn hide(ds: &mut Drawings, layer: &str) {
-        ds.list[0].layers.iter_mut().find(|l| l.name == layer).unwrap().visible = false;
+        ds.list[0]
+            .layers
+            .iter_mut()
+            .find(|l| l.name == layer)
+            .unwrap()
+            .visible = false;
     }
 
     /// One drawing with hand-made primitives around the box (0,0)-(4,4).
     fn box_scene() -> (Drawings, i64) {
         let mut ds = Drawings::default();
-        ds.add(&dm::fixture::sample_plan(0), "p", None, 1, None, Origin::AsIs, v2(0.0, 0.0));
+        ds.add(
+            &dm::fixture::sample_plan(0),
+            "p",
+            None,
+            1,
+            None,
+            Origin::AsIs,
+            v2(0.0, 0.0),
+        );
         let u = &mut ds.list[0].u;
         *u = Underlay::default();
         // lines: 0 inside, 1 crossing the right side, 2 outside, 3 touching the top side only,
@@ -2531,8 +2628,14 @@ mod tests {
         // fills: 0 inside, 1 straddling, 2 a big ring that holds the whole box in its interior
         u.fills = vec![
             fill("A-HATCH", vec![(1.0, 1.0), (2.0, 1.0), (2.0, 2.0)]),
-            fill("A-HATCH", vec![(3.0, 3.0), (8.0, 3.0), (8.0, 8.0), (3.0, 8.0)]),
-            fill("A-HATCH", vec![(-50.0, -50.0), (50.0, -50.0), (50.0, 50.0), (-50.0, 50.0)]),
+            fill(
+                "A-HATCH",
+                vec![(3.0, 3.0), (8.0, 3.0), (8.0, 8.0), (3.0, 8.0)],
+            ),
+            fill(
+                "A-HATCH",
+                vec![(-50.0, -50.0), (50.0, -50.0), (50.0, 50.0), (-50.0, 50.0)],
+            ),
         ];
         (ds, 1)
     }
@@ -2545,22 +2648,57 @@ mod tests {
     #[test]
     fn pick_box_window_whole_only() {
         let (mut ds, lv) = box_scene();
-        let msg = ds.pick_box(lv, v2(0.0, 0.0), v2(4.0, 4.0), BoxMode::Window, false, false);
+        let msg = ds.pick_box(
+            lv,
+            v2(0.0, 0.0),
+            v2(4.0, 4.0),
+            BoxMode::Window,
+            false,
+            false,
+        );
         assert_eq!(picked(&ds), (vec![0], vec![0], vec![0], vec![0]));
         assert!(msg.contains('4'), "{msg}");
         // a reversed corner order gives the same box
-        ds.pick_box(lv, v2(4.0, 4.0), v2(0.0, 0.0), BoxMode::Window, false, false);
+        ds.pick_box(
+            lv,
+            v2(4.0, 4.0),
+            v2(0.0, 0.0),
+            BoxMode::Window,
+            false,
+            false,
+        );
         assert_eq!(picked(&ds), (vec![0], vec![0], vec![0], vec![0]));
         // a box that holds nothing whole clears the pick and says so
-        let msg = ds.pick_box(lv, v2(10.0, 10.0), v2(11.0, 11.0), BoxMode::Window, false, false);
+        let msg = ds.pick_box(
+            lv,
+            v2(10.0, 10.0),
+            v2(11.0, 11.0),
+            BoxMode::Window,
+            false,
+            false,
+        );
         assert!(ds.pick.is_none());
         assert_eq!(msg, crate::tr("data_export.dwgpick.none", &[]));
         // hidden layer: never picked
         hide(&mut ds, "A-WALL");
-        ds.pick_box(lv, v2(0.0, 0.0), v2(4.0, 4.0), BoxMode::Window, false, false);
+        ds.pick_box(
+            lv,
+            v2(0.0, 0.0),
+            v2(4.0, 4.0),
+            BoxMode::Window,
+            false,
+            false,
+        );
         assert_eq!(picked(&ds), (vec![], vec![], vec![0], vec![0]));
         // another level: nothing
-        let msg = ds.pick_box(lv + 1, v2(0.0, 0.0), v2(4.0, 4.0), BoxMode::Window, false, false);
+        let msg = ds.pick_box(
+            lv + 1,
+            v2(0.0, 0.0),
+            v2(4.0, 4.0),
+            BoxMode::Window,
+            false,
+            false,
+        );
         assert_eq!(msg, crate::tr("data_export.dwgpick.none", &[]));
         assert!(ds.pick.is_none());
     }
@@ -2568,48 +2706,115 @@ mod tests {
     fn ring_scene() -> (Drawings, i64) {
         let (mut ds, lv) = box_scene();
         let u = &mut ds.list[0].u;
-        let poly = |layer: &str, pts: Vec<(f64, f64)>| dm::UPoly { layer: layer.into(), pts, circle: None };
+        let poly = |layer: &str, pts: Vec<(f64, f64)>| dm::UPoly {
+            layer: layer.into(),
+            pts,
+            circle: None,
+        };
         // closed: 0 inside the box, 1 straddling the right side, 2 outside,
         // 3 a big ring holding the whole box in its interior (outline never touched)
         u.closed = vec![
-            poly("A-WALL", vec![(1.0, 1.0), (2.0, 1.0), (2.0, 2.0), (1.0, 2.0)]),
-            poly("A-WALL", vec![(3.0, 1.0), (6.0, 1.0), (6.0, 3.0), (3.0, 3.0)]),
-            poly("A-WALL", vec![(8.0, 8.0), (9.0, 8.0), (9.0, 9.0), (8.0, 9.0)]),
-            poly("A-WALL", vec![(-20.0, -20.0), (20.0, -20.0), (20.0, 20.0), (-20.0, 20.0)]),
+            poly(
+                "A-WALL",
+                vec![(1.0, 1.0), (2.0, 1.0), (2.0, 2.0), (1.0, 2.0)],
+            ),
+            poly(
+                "A-WALL",
+                vec![(3.0, 1.0), (6.0, 1.0), (6.0, 3.0), (3.0, 3.0)],
+            ),
+            poly(
+                "A-WALL",
+                vec![(8.0, 8.0), (9.0, 8.0), (9.0, 9.0), (8.0, 9.0)],
+            ),
+            poly(
+                "A-WALL",
+                vec![(-20.0, -20.0), (20.0, -20.0), (20.0, 20.0), (-20.0, 20.0)],
+            ),
         ];
         (ds, lv)
     }
 
     fn rings(ds: &Drawings) -> Vec<usize> {
-        ds.pick.as_ref().map(|p| p.1.closed.clone()).unwrap_or_default()
+        ds.pick
+            .as_ref()
+            .map(|p| p.1.closed.clone())
+            .unwrap_or_default()
     }
 
     #[test]
     fn box_window_picks_closed_ring() {
         let (mut ds, lv) = ring_scene();
-        let msg = ds.pick_box(lv, v2(0.0, 0.0), v2(4.0, 4.0), BoxMode::Window, false, false);
+        let msg = ds.pick_box(
+            lv,
+            v2(0.0, 0.0),
+            v2(4.0, 4.0),
+            BoxMode::Window,
+            false,
+            false,
+        );
         assert_eq!(rings(&ds), vec![0]);
         // 4 primitives of the old scene plus the ring; the count names the rings
-        assert_eq!(msg, crate::tr("data_export.dwgpick.box_rings", &[("n", "5"), ("rings", "1")]));
+        assert_eq!(
+            msg,
+            crate::tr(
+                "data_export.dwgpick.box_rings",
+                &[("n", "5"), ("rings", "1")]
+            )
+        );
         // a window that holds only part of a ring does not take it
-        ds.pick_box(lv, v2(0.0, 0.0), v2(1.5, 4.0), BoxMode::Window, false, false);
+        ds.pick_box(
+            lv,
+            v2(0.0, 0.0),
+            v2(1.5, 4.0),
+            BoxMode::Window,
+            false,
+            false,
+        );
         assert!(rings(&ds).is_empty());
         // a ring on a hidden layer is never picked
         hide(&mut ds, "A-WALL");
-        ds.pick_box(lv, v2(0.0, 0.0), v2(4.0, 4.0), BoxMode::Window, false, false);
+        ds.pick_box(
+            lv,
+            v2(0.0, 0.0),
+            v2(4.0, 4.0),
+            BoxMode::Window,
+            false,
+            false,
+        );
         assert!(rings(&ds).is_empty());
     }
 
     #[test]
     fn box_crossing_picks_ring_by_outline() {
         let (mut ds, lv) = ring_scene();
-        ds.pick_box(lv, v2(0.0, 0.0), v2(4.0, 4.0), BoxMode::Crossing, false, false);
+        ds.pick_box(
+            lv,
+            v2(0.0, 0.0),
+            v2(4.0, 4.0),
+            BoxMode::Crossing,
+            false,
+            false,
+        );
         // 0 inside, 1 straddling; 3 holds the box in its interior only: not touched
         assert_eq!(rings(&ds), vec![0, 1]);
         // Shift adds rings, Ctrl removes them
-        ds.pick_box(lv, v2(7.5, 7.5), v2(9.5, 9.5), BoxMode::Crossing, true, false);
+        ds.pick_box(
+            lv,
+            v2(7.5, 7.5),
+            v2(9.5, 9.5),
+            BoxMode::Crossing,
+            true,
+            false,
+        );
         assert_eq!(rings(&ds), vec![0, 1, 2]);
-        ds.pick_box(lv, v2(0.0, 0.0), v2(4.0, 4.0), BoxMode::Crossing, false, true);
+        ds.pick_box(
+            lv,
+            v2(0.0, 0.0),
+            v2(4.0, 4.0),
+            BoxMode::Crossing,
+            false,
+            true,
+        );
         assert_eq!(rings(&ds), vec![2]);
         // a click next to an orphan ring outline picks it
         let (k, one) = ds.pick_at(lv, v2(8.5, 8.01), 0.1).unwrap();
@@ -2623,7 +2828,14 @@ mod tests {
         let (mut ds, lv) = ring_scene();
         let (rings0, lines0) = (ds.list[0].u.closed.len(), ds.list[0].u.lines.len());
         let n0 = ed.undo_len();
-        ds.pick_box(lv, v2(0.0, 0.0), v2(4.0, 4.0), BoxMode::Window, false, false);
+        ds.pick_box(
+            lv,
+            v2(0.0, 0.0),
+            v2(4.0, 4.0),
+            BoxMode::Window,
+            false,
+            false,
+        );
         ds.delete_pick();
         ds.sync_undo(&mut ed);
         assert_eq!(ed.undo_len(), n0 + 1, "one delete, one step");
@@ -2642,7 +2854,14 @@ mod tests {
     fn ring_outside_box_untouched() {
         let (mut ds, lv) = ring_scene();
         let before = ds.list[0].u.closed.clone();
-        ds.pick_box(lv, v2(0.0, 0.0), v2(4.0, 4.0), BoxMode::Crossing, false, false);
+        ds.pick_box(
+            lv,
+            v2(0.0, 0.0),
+            v2(4.0, 4.0),
+            BoxMode::Crossing,
+            false,
+            false,
+        );
         ds.xf = (1.0, 0.0, 0.0);
         ds.apply_xf(false, false);
         let after = &ds.list[0].u.closed;
@@ -2653,7 +2872,14 @@ mod tests {
         assert_eq!(after[3].pts, before[3].pts);
         // a box far from every ring picks none and changes nothing
         let b = ds.list[0].u.closed.clone();
-        ds.pick_box(lv, v2(60.0, 60.0), v2(61.0, 61.0), BoxMode::Crossing, false, false);
+        ds.pick_box(
+            lv,
+            v2(60.0, 60.0),
+            v2(61.0, 61.0),
+            BoxMode::Crossing,
+            false,
+            false,
+        );
         assert!(ds.pick.is_none());
         assert_eq!(ds.list[0].u.closed, b);
     }
@@ -2661,7 +2887,14 @@ mod tests {
     #[test]
     fn pick_box_crossing_touching() {
         let (mut ds, lv) = box_scene();
-        ds.pick_box(lv, v2(0.0, 0.0), v2(4.0, 4.0), BoxMode::Crossing, false, false);
+        ds.pick_box(
+            lv,
+            v2(0.0, 0.0),
+            v2(4.0, 4.0),
+            BoxMode::Crossing,
+            false,
+            false,
+        );
         // lines 0, 1, 3 (touches the top side), 4 (passes through); not 2
         assert_eq!(picked(&ds).0, vec![0, 1, 3, 4]);
         // arcs 0 and 1 (dips into the box); not the big circle
@@ -2670,10 +2903,24 @@ mod tests {
         // fills 0, 1 (corner overlap) and 2 (the box lies in its interior, no edge touched)
         assert_eq!(picked(&ds).3, vec![0, 1, 2]);
         // a box in the hollow of the arc, clear of every outline, touches no arc
-        ds.pick_box(lv, v2(1.9, 1.9), v2(2.1, 2.1), BoxMode::Crossing, false, false);
+        ds.pick_box(
+            lv,
+            v2(1.9, 1.9),
+            v2(2.1, 2.1),
+            BoxMode::Crossing,
+            false,
+            false,
+        );
         assert!(picked(&ds).1.is_empty(), "{:?}", picked(&ds));
         // the same small box as a window holds nothing whole
-        ds.pick_box(lv, v2(1.9, 1.9), v2(2.1, 2.1), BoxMode::Window, false, false);
+        ds.pick_box(
+            lv,
+            v2(1.9, 1.9),
+            v2(2.1, 2.1),
+            BoxMode::Window,
+            false,
+            false,
+        );
         assert!(ds.pick.is_none());
         // the drag direction decides the mode
         assert_eq!(BoxMode::from_drag(0.0, 5.0), BoxMode::Window);
@@ -2683,34 +2930,93 @@ mod tests {
     #[test]
     fn pick_box_shift_adds_ctrl_removes() {
         let (mut ds, lv) = box_scene();
-        ds.pick_box(lv, v2(0.0, 0.0), v2(4.0, 4.0), BoxMode::Window, false, false);
+        ds.pick_box(
+            lv,
+            v2(0.0, 0.0),
+            v2(4.0, 4.0),
+            BoxMode::Window,
+            false,
+            false,
+        );
         let first = picked(&ds);
         // Shift: the crossing box adds line 1 and keeps the rest
-        ds.pick_box(lv, v2(2.5, 1.5), v2(4.0, 2.5), BoxMode::Crossing, true, false);
+        ds.pick_box(
+            lv,
+            v2(2.5, 1.5),
+            v2(4.0, 2.5),
+            BoxMode::Crossing,
+            true,
+            false,
+        );
         let both = picked(&ds);
         assert_eq!(both.0, vec![0, 1]);
         assert_eq!(both.1, first.1);
         // adding the same again changes nothing
-        ds.pick_box(lv, v2(2.5, 1.5), v2(4.0, 2.5), BoxMode::Crossing, true, false);
+        ds.pick_box(
+            lv,
+            v2(2.5, 1.5),
+            v2(4.0, 2.5),
+            BoxMode::Crossing,
+            true,
+            false,
+        );
         assert_eq!(picked(&ds), both);
         // Ctrl: subtract what that box touches, line 0 stays
-        ds.pick_box(lv, v2(2.5, 1.5), v2(4.0, 2.5), BoxMode::Crossing, false, true);
+        ds.pick_box(
+            lv,
+            v2(2.5, 1.5),
+            v2(4.0, 2.5),
+            BoxMode::Crossing,
+            false,
+            true,
+        );
         assert_eq!(picked(&ds).0, vec![0]);
         // Ctrl with an empty box keeps the pick; a plain empty box clears it (outside fill 2)
-        ds.pick_box(lv, v2(60.0, 60.0), v2(61.0, 61.0), BoxMode::Crossing, false, true);
+        ds.pick_box(
+            lv,
+            v2(60.0, 60.0),
+            v2(61.0, 61.0),
+            BoxMode::Crossing,
+            false,
+            true,
+        );
         assert!(ds.pick.is_some());
-        ds.pick_box(lv, v2(60.0, 60.0), v2(61.0, 61.0), BoxMode::Crossing, false, false);
+        ds.pick_box(
+            lv,
+            v2(60.0, 60.0),
+            v2(61.0, 61.0),
+            BoxMode::Crossing,
+            false,
+            false,
+        );
         assert!(ds.pick.is_none());
         // removing everything leaves no pick
-        ds.pick_box(lv, v2(0.0, 0.0), v2(4.0, 4.0), BoxMode::Window, false, false);
-        ds.pick_box(lv, v2(-1.0, -1.0), v2(5.0, 5.0), BoxMode::Window, false, true);
+        ds.pick_box(
+            lv,
+            v2(0.0, 0.0),
+            v2(4.0, 4.0),
+            BoxMode::Window,
+            false,
+            false,
+        );
+        ds.pick_box(
+            lv,
+            v2(-1.0, -1.0),
+            v2(5.0, 5.0),
+            BoxMode::Window,
+            false,
+            true,
+        );
         assert!(ds.pick.is_none());
     }
 
     #[test]
     fn double_click_picks_layer() {
         let (mut ds, lv) = box_scene();
-        ds.list[0].u.lines.push(ln("A-WALL", (30.0, 30.0), (31.0, 30.0)));
+        ds.list[0]
+            .u
+            .lines
+            .push(ln("A-WALL", (30.0, 30.0), (31.0, 30.0)));
         let msg = ds.pick_layer(lv, v2(1.5, 1.0), 0.01, false, false);
         let p = picked(&ds);
         assert_eq!(p.0, vec![0, 1, 2, 5]);
@@ -2737,7 +3043,15 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         let lv = ed.level;
         let mut ds = Drawings::default();
-        ds.add(&dm::fixture::sample_plan(0), "p", None, lv, None, Origin::AsIs, v2(0.0, 0.0));
+        ds.add(
+            &dm::fixture::sample_plan(0),
+            "p",
+            None,
+            lv,
+            None,
+            Origin::AsIs,
+            v2(0.0, 0.0),
+        );
         let (n, na) = (ds.list[0].u.lines.len(), ds.list[0].u.arcs.len());
         let (lo, hi) = ds.list[0].u.bbox().unwrap();
         let (lo, hi) = (v2(lo.0 - 1.0, lo.1 - 1.0), v2(hi.0 + 1.0, hi.1 + 1.0));
@@ -2766,7 +3080,9 @@ mod tests {
         crate::safe_file::write_atomic(&f, text.as_bytes()).unwrap();
         assert!(!d.join("block_rules.tsv.tmp").exists());
         assert!(d.join("block_rules.tsv.bak").exists());
-        let got = crate::safe_file::read_checked(&f, &rules_text_ok).0.unwrap();
+        let got = crate::safe_file::read_checked(&f, &rules_text_ok)
+            .0
+            .unwrap();
         assert_eq!(BlockRules::from_text(&got).0.len(), 1);
         // torn: no trailing newline or an unparseable line is rejected; comment-only is fine
         assert!(!rules_text_ok("DOOR*\tdoor\tFam"));
@@ -2788,7 +3104,10 @@ mod tests {
         let (lines, _) = grid_of(&doc);
         assert_eq!(lines.len(), 2 * lines0.len());
         let big: Vec<[f64; 4]> = lines0.iter().map(|x| x.map(|v| v * 1000.0)).collect();
-        assert!(big.iter().all(|x| has_line(&lines, x)), "metre drawing written in mm");
+        assert!(
+            big.iter().all(|x| has_line(&lines, x)),
+            "metre drawing written in mm"
+        );
     }
 
     fn far_plan(shift: (f64, f64)) -> Underlay {

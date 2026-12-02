@@ -47,7 +47,11 @@ pub fn tip(s: &ValueSrc, ru: bool) -> String {
         lines.push(crate::tr_lang(ru, "value_src.tip.prompt", &[("text", p)]));
     }
     lines.push(match s.verified_at {
-        Some(v) => crate::tr_lang(ru, "value_src.tip.verified", &[("at", &crate::source_ui::date(v))]),
+        Some(v) => crate::tr_lang(
+            ru,
+            "value_src.tip.verified",
+            &[("at", &crate::source_ui::date(v))],
+        ),
         None if s.kind.by_ai() => t("value_src.tip.unverified").to_string(),
         None => t("value_src.tip.not_reviewed").to_string(),
     });
@@ -61,8 +65,14 @@ pub fn tip(s: &ValueSrc, ru: bool) -> String {
 /// unverified one, or the menu item).
 pub fn badge(ui: &mut egui::Ui, s: &ValueSrc, ru: bool) -> bool {
     let th = ddc_ui::theme::of(ui.ctx());
-    let color = if s.needs_review() { th.c("warning") } else { crate::ui_kit::weak(ui) };
-    let text = th.rich(Role::Caption, crate::tr_str(ru, badge_key(s))).color(color);
+    let color = if s.needs_review() {
+        th.c("warning")
+    } else {
+        crate::ui_kit::weak(ui)
+    };
+    let text = th
+        .rich(Role::Caption, crate::tr_str(ru, badge_key(s)))
+        .color(color);
     let r = ui
         .add(egui::Label::new(text).sense(egui::Sense::click()))
         .on_hover_text(tip(s, ru));
@@ -104,8 +114,10 @@ pub fn verify_at(ed: &mut Editor, cells: &[Cell], at: i64) -> usize {
     }
     let n = todo.len();
     let f = move |m: &mut Model| {
-        let it: Vec<(&str, i64, &str)> =
-            todo.iter().map(|c| (c.0.as_str(), c.1, c.2.as_str())).collect();
+        let it: Vec<(&str, i64, &str)> = todo
+            .iter()
+            .map(|c| (c.0.as_str(), c.1, c.2.as_str()))
+            .collect();
         m.verify_values(&it, at).map(|_| ())
     };
     match ed.run_op(OpFn(Arc::new(f))) {
@@ -161,7 +173,9 @@ pub fn selection_unverified(ed: &Editor) -> Vec<Cell> {
 pub fn bulk_bar(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     let rk = ed.cache_key();
     let ck = egui::Id::new("ag2.verify.sel");
-    let hit = ui.data(|d| d.get_temp::<((u64, u64), Vec<Cell>)>(ck)).filter(|c| c.0 == rk);
+    let hit = ui
+        .data(|d| d.get_temp::<((u64, u64), Vec<Cell>)>(ck))
+        .filter(|c| c.0 == rk);
     let cells = match hit {
         Some(c) => c.1,
         None => {
@@ -273,7 +287,11 @@ mod tests {
         assert!(e.model.unverified_ai().unwrap().is_empty());
         assert!(e.status.as_deref().unwrap_or("").contains('2'));
         e.undo();
-        assert_eq!(e.model.unverified_ai().unwrap().len(), 2, "undo takes both back");
+        assert_eq!(
+            e.model.unverified_ai().unwrap().len(),
+            2,
+            "undo takes both back"
+        );
         e.redo();
         assert!(e.model.unverified_ai().unwrap().is_empty());
         // nothing left to verify: no step, a note instead
@@ -292,7 +310,11 @@ mod tests {
         let sel = selection_unverified(&e);
         assert_eq!(verify_at(&mut e, &sel, T0 + 60), 1);
         assert_eq!(e.pushes, pushes + 1);
-        assert_eq!(e.model.unverified_ai().unwrap().len(), 1, "the other wall stays");
+        assert_eq!(
+            e.model.unverified_ai().unwrap().len(),
+            1,
+            "the other wall stays"
+        );
     }
 
     #[test]
@@ -302,7 +324,10 @@ mod tests {
             let t = tip(&s, ru);
             assert!(t.contains("s#1") && t.contains("fill fire ratings"), "{t}");
             assert!(t.contains("2023"), "the date: {t}");
-            assert!(!t.contains("value_src."), "every key is in the catalog: {t}");
+            assert!(
+                !t.contains("value_src."),
+                "every key is in the catalog: {t}"
+            );
         }
         assert_ne!(tip(&s, false), tip(&s, true));
         let ok = ValueSrc {

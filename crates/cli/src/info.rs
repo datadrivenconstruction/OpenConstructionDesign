@@ -25,7 +25,10 @@ pub fn levels(m: &Model) -> Vec<(String, f64)> {
 /// Per level: the categories it holds with count, length, area and volume (model units).
 fn level_rows(m: &Model) -> Vec<Value> {
     let Ok(rows) = m.level_totals() else {
-        return levels(m).iter().map(|(n, e)| json!({"name": n, "elevation": e})).collect();
+        return levels(m)
+            .iter()
+            .map(|(n, e)| json!({"name": n, "elevation": e}))
+            .collect();
     };
     rows.iter()
         .map(|lv| {
@@ -46,7 +49,10 @@ fn level_rows(m: &Model) -> Vec<Value> {
 
 /// Extent of the model's bodies: min, max and size in metres; null when it has no geometry.
 fn extent(m: &Model) -> Value {
-    match ddc_io::meshx::MeshSet::from_model(m).ok().and_then(|(set, _)| set.bbox()) {
+    match ddc_io::meshx::MeshSet::from_model(m)
+        .ok()
+        .and_then(|(set, _)| set.bbox())
+    {
         Some((a, b)) => json!({
             "min": a, "max": b, "size": [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
         }),
@@ -87,7 +93,10 @@ pub fn text(d: &Value) -> String {
     if let Some(size) = d["bbox"]["size"].as_array() {
         let f = |v: &Value| format!("{:.2}", v.as_f64().unwrap_or(0.0));
         let at = |k: &str| {
-            d["bbox"][k].as_array().map(|a| a.iter().map(f).collect::<Vec<_>>().join(", ")).unwrap_or_default()
+            d["bbox"][k]
+                .as_array()
+                .map(|a| a.iter().map(f).collect::<Vec<_>>().join(", "))
+                .unwrap_or_default()
         };
         s += &format!(
             "  bbox: min ({}) max ({}) size {} x {} x {}\n",

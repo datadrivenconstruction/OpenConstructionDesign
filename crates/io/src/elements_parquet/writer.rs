@@ -23,10 +23,33 @@ pub const ROW_GROUP_MAX: usize = 50_000;
 
 /// Column names in file order (contract `element-row.schema.json`).
 pub const COLUMNS: [&str; 27] = [
-    "id", "stable_id", "element_key", "element_type", "ifc_class", "type_key", "name", "storey", "space",
-    "discipline", "material", "phase", "space_usage", "geometry_hash", "length_m", "area_m2", "area_gross_m2", "volume_m3",
-    "volume_gross_m3", "weight_kg", "count", "bbox_min_x", "bbox_min_y", "bbox_min_z", "bbox_max_x",
-    "bbox_max_y", "bbox_max_z",
+    "id",
+    "stable_id",
+    "element_key",
+    "element_type",
+    "ifc_class",
+    "type_key",
+    "name",
+    "storey",
+    "space",
+    "discipline",
+    "material",
+    "phase",
+    "space_usage",
+    "geometry_hash",
+    "length_m",
+    "area_m2",
+    "area_gross_m2",
+    "volume_m3",
+    "volume_gross_m3",
+    "weight_kg",
+    "count",
+    "bbox_min_x",
+    "bbox_min_y",
+    "bbox_min_z",
+    "bbox_max_x",
+    "bbox_max_y",
+    "bbox_max_z",
 ];
 // `props` is the 28th and last column.
 
@@ -62,8 +85,17 @@ const MESSAGE: &str = "message ddc_elements {
 }";
 
 const DISCIPLINES: [&str; 5] = ["architecture", "structure", "mep", "site", "other"];
-const USAGES: [&str; 9] =
-    ["living", "office", "production", "storage", "education", "care", "other_use", "circulation", "technical"];
+const USAGES: [&str; 9] = [
+    "living",
+    "office",
+    "production",
+    "storage",
+    "education",
+    "care",
+    "other_use",
+    "circulation",
+    "technical",
+];
 const PHASES: [&str; 4] = ["new", "existing", "demolished", "temporary"];
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -91,13 +123,19 @@ fn checked(rows: &[ElementRow]) -> Result<(Vec<ElementRow>, Vec<Note>), String> 
     let mut out = Vec::with_capacity(rows.len());
     for r in rows {
         if !key_ok(&r.key) {
-            return Err(format!("element key '{}' is not in the contract grammar", r.key));
+            return Err(format!(
+                "element key '{}' is not in the contract grammar",
+                r.key
+            ));
         }
         if !seen.insert(r.key.as_str()) {
             return Err(format!("element key '{}' occurs twice", r.key));
         }
         if !DISCIPLINES.contains(&r.discipline.as_str()) {
-            return Err(format!("{}: discipline '{}' is not one of {DISCIPLINES:?}", r.key, r.discipline));
+            return Err(format!(
+                "{}: discipline '{}' is not one of {DISCIPLINES:?}",
+                r.key, r.discipline
+            ));
         }
         if let Some(p) = &r.phase {
             if !PHASES.contains(&p.as_str()) {
@@ -106,20 +144,38 @@ fn checked(rows: &[ElementRow]) -> Result<(Vec<ElementRow>, Vec<Note>), String> 
         }
         if let Some(u) = &r.space_usage {
             if r.ifc_class != "IfcSpace" || !USAGES.contains(&u.as_str()) {
-                return Err(format!("{}: space_usage '{u}' is only for IfcSpace, one of {USAGES:?}", r.key));
+                return Err(format!(
+                    "{}: space_usage '{u}' is only for IfcSpace, one of {USAGES:?}",
+                    r.key
+                ));
             }
         }
         if r.element_type.is_empty() || r.type_key.is_empty() {
-            return Err(format!("{}: element_type and type_key must not be empty", r.key));
+            return Err(format!(
+                "{}: element_type and type_key must not be empty",
+                r.key
+            ));
         }
-        if !(r.ifc_class.starts_with("Ifc") && r.ifc_class.len() > 3 && r.ifc_class.chars().all(|c| c.is_ascii_alphabetic())) {
-            return Err(format!("{}: '{}' is not an IFC class name", r.key, r.ifc_class));
+        if !(r.ifc_class.starts_with("Ifc")
+            && r.ifc_class.len() > 3
+            && r.ifc_class.chars().all(|c| c.is_ascii_alphabetic()))
+        {
+            return Err(format!(
+                "{}: '{}' is not an IFC class name",
+                r.key, r.ifc_class
+            ));
         }
         if r.geometry_hash.len() < 16
             || r.geometry_hash.len() > 64
-            || !r.geometry_hash.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))
+            || !r
+                .geometry_hash
+                .chars()
+                .all(|c| matches!(c, '0'..='9' | 'a'..='f'))
         {
-            return Err(format!("{}: geometry_hash must be 16 to 64 lower-case hex digits", r.key));
+            return Err(format!(
+                "{}: geometry_hash must be 16 to 64 lower-case hex digits",
+                r.key
+            ));
         }
         if let Some(p) = &r.props {
             if !serde_json::from_str::<serde_json::Value>(p).is_ok_and(|v| v.is_object()) {
@@ -135,7 +191,11 @@ fn checked(rows: &[ElementRow]) -> Result<(Vec<ElementRow>, Vec<Note>), String> 
         c.volume_gross_m3 = quantity(r.volume_gross_m3, k, "volume_gross_m3", &mut notes);
         c.weight_kg = quantity(r.weight_kg, k, "weight_kg", &mut notes);
         if c.count.is_some_and(|n| n < 0) {
-            notes.push(Note { key: r.key.clone(), field: "count", what: "negative count; written as null".into() });
+            notes.push(Note {
+                key: r.key.clone(),
+                field: "count",
+                what: "negative count; written as null".into(),
+            });
             c.count = None;
         }
         if c.bbox.iter().any(|x| !x.is_finite()) {
@@ -156,7 +216,10 @@ fn checked(rows: &[ElementRow]) -> Result<(Vec<ElementRow>, Vec<Note>), String> 
     Ok((out, notes))
 }
 
-fn strings<'a>(it: impl Iterator<Item = Option<&'a str>>, required: bool) -> (Vec<ByteArray>, Option<Vec<i16>>) {
+fn strings<'a>(
+    it: impl Iterator<Item = Option<&'a str>>,
+    required: bool,
+) -> (Vec<ByteArray>, Option<Vec<i16>>) {
     let mut vals = vec![];
     let mut def = vec![];
     for v in it {
@@ -226,18 +289,28 @@ pub(crate) fn write_parquet_with<W: Write + Send>(
         let mut col = 0usize;
         macro_rules! text {
             ($required:expr, $f:expr) => {{
-                let mut c = rg.next_column().map_err(err)?.ok_or("parquet: schema has fewer columns")?;
+                let mut c = rg
+                    .next_column()
+                    .map_err(err)?
+                    .ok_or("parquet: schema has fewer columns")?;
                 let (v, d) = strings(chunk.iter().map($f), $required);
-                c.typed::<ByteArrayType>().write_batch(&v, d.as_deref(), None).map_err(err)?;
+                c.typed::<ByteArrayType>()
+                    .write_batch(&v, d.as_deref(), None)
+                    .map_err(err)?;
                 c.close().map_err(err)?;
                 col += 1;
             }};
         }
         macro_rules! real {
             ($required:expr, $f:expr) => {{
-                let mut c = rg.next_column().map_err(err)?.ok_or("parquet: schema has fewer columns")?;
+                let mut c = rg
+                    .next_column()
+                    .map_err(err)?
+                    .ok_or("parquet: schema has fewer columns")?;
                 let (v, d) = doubles(chunk.iter().map($f), $required);
-                c.typed::<DoubleType>().write_batch(&v, d.as_deref(), None).map_err(err)?;
+                c.typed::<DoubleType>()
+                    .write_batch(&v, d.as_deref(), None)
+                    .map_err(err)?;
                 c.close().map_err(err)?;
                 col += 1;
             }};
@@ -263,7 +336,10 @@ pub(crate) fn write_parquet_with<W: Write + Send>(
         real!(false, |r| r.volume_gross_m3);
         real!(false, |r| r.weight_kg);
         {
-            let mut c = rg.next_column().map_err(err)?.ok_or("parquet: schema has fewer columns")?;
+            let mut c = rg
+                .next_column()
+                .map_err(err)?
+                .ok_or("parquet: schema has fewer columns")?;
             let (mut v, mut d) = (vec![], vec![]);
             for r in chunk {
                 match r.count {
@@ -274,7 +350,9 @@ pub(crate) fn write_parquet_with<W: Write + Send>(
                     None => d.push(0),
                 }
             }
-            c.typed::<Int64Type>().write_batch(&v, Some(&d), None).map_err(err)?;
+            c.typed::<Int64Type>()
+                .write_batch(&v, Some(&d), None)
+                .map_err(err)?;
             c.close().map_err(err)?;
             col += 1;
         }
@@ -323,12 +401,16 @@ pub fn read_parquet(bytes: Vec<u8>) -> Result<Vec<ElementRow>, String> {
             let s = || match f {
                 Field::Str(s) => Ok(Some(s.clone())),
                 Field::Null => Ok(None),
-                other => Err(format!("parquet: column {name} holds {other:?}, expected text")),
+                other => Err(format!(
+                    "parquet: column {name} holds {other:?}, expected text"
+                )),
             };
             let d = || match f {
                 Field::Double(x) => Ok(Some(*x)),
                 Field::Null => Ok(None),
-                other => Err(format!("parquet: column {name} holds {other:?}, expected float64")),
+                other => Err(format!(
+                    "parquet: column {name} holds {other:?}, expected float64"
+                )),
             };
             match name.as_str() {
                 "id" => ids[0] = s()?,
@@ -355,7 +437,11 @@ pub fn read_parquet(bytes: Vec<u8>) -> Result<Vec<ElementRow>, String> {
                     o.count = match f {
                         Field::Long(n) => Some(*n),
                         Field::Null => None,
-                        other => return Err(format!("parquet: column count holds {other:?}, expected int64")),
+                        other => {
+                            return Err(format!(
+                                "parquet: column count holds {other:?}, expected int64"
+                            ))
+                        }
                     }
                 }
                 "bbox_min_x" => o.bbox[0] = d()?.unwrap_or(0.0),

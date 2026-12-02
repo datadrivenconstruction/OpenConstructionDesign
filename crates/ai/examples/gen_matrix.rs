@@ -11,11 +11,11 @@
 #[path = "common/live_score.rs"]
 mod live_score;
 
-use ddc_ai::{catalog, toolset};
 use ddc_ai::{
     build_provider, AuthKind, CallCx, CancelToken, Conversation, ConvoEvent, EgressGuard, Limits,
     Mode, Profile, Protocol, Secret, ToolCalling, ToolHost, ToolOutcome, J,
 };
+use ddc_ai::{catalog, toolset};
 use ddc_gen::project::{self, merge_patch, GProject};
 use live_score::Prices;
 use serde_json::json;
@@ -37,7 +37,16 @@ struct Host {
 
 /// Layout errors that are physical clashes, not missing data.
 fn is_clash(e: &str) -> bool {
-    ["overlap", "cross", "meets", "outside", "does not fit", "taller than"].iter().any(|k| e.contains(k))
+    [
+        "overlap",
+        "cross",
+        "meets",
+        "outside",
+        "does not fit",
+        "taller than",
+    ]
+    .iter()
+    .any(|k| e.contains(k))
 }
 
 impl Host {
@@ -56,7 +65,11 @@ impl Host {
             .storeys
             .iter()
             .enumerate()
-            .filter_map(|(k, st)| ddc_gen::validate_layout(&st.layout).err().map(|e| format!("floor {}: {e}", k + 1)))
+            .filter_map(|(k, st)| {
+                ddc_gen::validate_layout(&st.layout)
+                    .err()
+                    .map(|e| format!("floor {}: {e}", k + 1))
+            })
             .filter(|e| is_clash(e))
             .collect();
         let metrics: serde_json::Map<String, J> = p
@@ -64,8 +77,11 @@ impl Host {
             .iter()
             .map(|m| (m.0.to_string(), json!((m.1 * 100.0).round() / 100.0)))
             .collect();
-        let counts: serde_json::Map<String, J> =
-            g.counts.iter().map(|c| (c.0.to_string(), json!(c.1))).collect();
+        let counts: serde_json::Map<String, J> = g
+            .counts
+            .iter()
+            .map(|c| (c.0.to_string(), json!(c.1)))
+            .collect();
         let brief = project::brief::check(&s, &p).report;
         self.built = Some(p);
         self.typology = s.typology_name().to_string();
@@ -102,7 +118,9 @@ impl ToolHost for Host {
                 merge_patch(&mut spec, &args["changes"]);
                 self.build(spec)
             }
-            _ => ToolOutcome::error("not available in this harness: only generate_project and revise_project run"),
+            _ => ToolOutcome::error(
+                "not available in this harness: only generate_project and revise_project run",
+            ),
         }
     }
 }
@@ -113,7 +131,11 @@ fn est(t: &ddc_ai::ToolSchema) -> u64 {
 
 fn ring_area(v: &[(f64, f64)]) -> f64 {
     let n = v.len();
-    (0..n).map(|i| v[i].0 * v[(i + 1) % n].1 - v[(i + 1) % n].0 * v[i].1).sum::<f64>().abs() / 2.0
+    (0..n)
+        .map(|i| v[i].0 * v[(i + 1) % n].1 - v[(i + 1) % n].0 * v[i].1)
+        .sum::<f64>()
+        .abs()
+        / 2.0
 }
 
 fn counts_of(p: &GProject) -> J {
@@ -149,12 +171,21 @@ fn facts_of(h: &Host, dropped: &[String]) -> J {
     let gfa: f64 = p
         .storeys
         .iter()
-        .map(|s| ring_area(&s.layout.slab) - s.layout.slab_holes.iter().map(|r| ring_area(r)).sum::<f64>())
+        .map(|s| {
+            ring_area(&s.layout.slab)
+                - s.layout
+                    .slab_holes
+                    .iter()
+                    .map(|r| ring_area(r))
+                    .sum::<f64>()
+        })
         .sum();
     let mut rooms: BTreeMap<String, usize> = BTreeMap::new();
     for s in &p.storeys {
         for r in &s.rooms {
-            *rooms.entry(format!("{:?}", r.kind).to_lowercase()).or_default() += 1;
+            *rooms
+                .entry(format!("{:?}", r.kind).to_lowercase())
+                .or_default() += 1;
         }
     }
     json!({"built": true, "gate_failures": h.gate_failures,
@@ -197,8 +228,20 @@ fn feature_present(f: &str, spec: &str, p: Option<&GProject>) -> bool {
         "lift" => spec.contains("\"lift\":true"),
         "multi_floor" => p.is_some_and(|p| p.storeys.len() > 1),
         "pitched_roof" | "sloped_roof" => p.is_some_and(|p| p.roof.slope > 3.0),
-        "l_shape" => has(&["l_shape", "l-shape", "l shape", "polygon", "\"massing\":\"l\""]),
-        "u_shape" => has(&["u_shape", "u-shape", "u shape", "polygon", "\"massing\":\"u\""]),
+        "l_shape" => has(&[
+            "l_shape",
+            "l-shape",
+            "l shape",
+            "polygon",
+            "\"massing\":\"l\"",
+        ]),
+        "u_shape" => has(&[
+            "u_shape",
+            "u-shape",
+            "u shape",
+            "polygon",
+            "\"massing\":\"u\"",
+        ]),
         "courtyard" => has(&["courtyard", "polygon"]),
         "balcony" => has(&["balcon", "loggia"]),
         "curtain_wall" => has(&["curtain"]),
@@ -212,11 +255,15 @@ fn feature_present(f: &str, spec: &str, p: Option<&GProject>) -> bool {
 }
 
 fn arg(a: &[String], k: &str) -> Option<String> {
-    a.iter().position(|x| x == k).and_then(|i| a.get(i + 1).cloned())
+    a.iter()
+        .position(|x| x == k)
+        .and_then(|i| a.get(i + 1).cloned())
 }
 
 fn list(a: &[String], k: &str) -> Vec<String> {
-    arg(a, k).map(|s| s.split(',').map(String::from).collect()).unwrap_or_default()
+    arg(a, k)
+        .map(|s| s.split(',').map(String::from).collect())
+        .unwrap_or_default()
 }
 
 fn read_ledger(path: &str) -> Vec<J> {
@@ -294,7 +341,11 @@ fn main() {
     let tools = toolset::chat_schemas(Mode::Propose, true, &Default::default());
     let total: u64 = tools.iter().map(est).sum();
     let catalog_total: u64 = catalog::schemas(Mode::Propose, true).iter().map(est).sum();
-    let gp = tools.iter().find(|t| t.name == "generate_project").map(est).unwrap_or(0);
+    let gp = tools
+        .iter()
+        .find(|t| t.name == "generate_project")
+        .map(est)
+        .unwrap_or(0);
     let mut man: Vec<(u64, String)> = tools.iter().map(|t| (est(t), t.name.clone())).collect();
     man.sort_by(|x, y| y.cmp(x));
     let _ = std::fs::write(
@@ -304,7 +355,10 @@ fn main() {
                "tools": man.iter().map(|(n, s)| json!({"name": s, "tokens_est": n})).collect::<Vec<_>>()})
         .to_string(),
     );
-    eprintln!("tools sent: {} (~{total} tokens est), generate_project ~{gp}", tools.len());
+    eprintln!(
+        "tools sent: {} (~{total} tokens est), generate_project ~{gp}",
+        tools.len()
+    );
 
     let headers: Vec<(String, String)> = pf["headers"]
         .as_object()
@@ -313,14 +367,21 @@ fn main() {
         .map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string()))
         .collect();
     let base_url = pf["base_url"].as_str().unwrap().to_string();
-    let host_name = base_url.split("://").nth(1).and_then(|r| r.split('/').next()).unwrap_or("").to_string();
+    let host_name = base_url
+        .split("://")
+        .nth(1)
+        .and_then(|r| r.split('/').next())
+        .unwrap_or("")
+        .to_string();
     let profile = Profile {
         id: "matrix".into(),
         name: "matrix".into(),
         protocol: Protocol::ContentBlocks,
         base_url,
         model: model.clone(),
-        auth: AuthKind::Header { name: pf["auth_header"].as_str().unwrap().to_string() },
+        auth: AuthKind::Header {
+            name: pf["auth_header"].as_str().unwrap().to_string(),
+        },
         extra_headers: headers,
         tool_calling: ToolCalling::Native,
         images: true,
@@ -331,7 +392,10 @@ fn main() {
         executor: None,
         reach: None,
     };
-    let guard = EgressGuard { local_only: false, consented_host: Some(host_name) };
+    let guard = EgressGuard {
+        local_only: false,
+        consented_host: Some(host_name),
+    };
     let provider = build_provider(&profile, Some(Secret::new(key)), guard).expect("provider");
 
     let mut spent = 0.0;
@@ -345,7 +409,11 @@ fn main() {
         if !levels.is_empty() && !levels.iter().any(|l| l == lvl) {
             continue;
         }
-        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&ledger_path).unwrap();
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&ledger_path)
+            .unwrap();
         if pr["kind"].is_string() {
             let line = json!({"phase": phase, "id": id, "level": lvl, "kind": pr["kind"],
                               "skipped": "needs the app tools: run ddc-app e2e_ai_live"});
@@ -359,7 +427,11 @@ fn main() {
         }
         // backstop only: the loop prices every input token at the full rate; the guard is the
         // cancel in the usage callback below
-        let limits = Limits { max_steps: 4, max_cost: Some((budget - spent) * 10.0), ..Limits::default() };
+        let limits = Limits {
+            max_steps: 4,
+            max_cost: Some((budget - spent) * 10.0),
+            ..Limits::default()
+        };
         let cancel = CancelToken::new();
         let mut conv = Conversation::new(provider.clone(), profile.clone(), limits, cancel.clone());
         let mut host = Host {
@@ -386,9 +458,11 @@ fn main() {
             &mut |e| match e {
                 ConvoEvent::Text(s) => text.push_str(&s),
                 ConvoEvent::Sent(_) => sent += 1,
-                ConvoEvent::ToolEnd { name, is_error: true, detail } => {
-                    tool_err.push(format!("{name}: {}", detail.unwrap_or_default()))
-                }
+                ConvoEvent::ToolEnd {
+                    name,
+                    is_error: true,
+                    detail,
+                } => tool_err.push(format!("{name}: {}", detail.unwrap_or_default())),
                 ConvoEvent::Usage(u) => {
                     // real cost so far; stop when one more step like the last would cross the budget
                     let (cr, cw) = ddc_ai::cache_totals();
@@ -412,9 +486,18 @@ fn main() {
         let cost = prices.cost(u.input_tokens, u.output_tokens, cache_read, cache_write);
         spent += cost;
         worst = worst.max(cost);
-        let spec_text = host.spec.as_ref().map(|s| s.to_string().to_lowercase()).unwrap_or_default();
+        let spec_text = host
+            .spec
+            .as_ref()
+            .map(|s| s.to_string().to_lowercase())
+            .unwrap_or_default();
         let lower_text = text.to_lowercase();
-        let feats: Vec<String> = pr["features"].as_array().unwrap().iter().map(|f| f.as_str().unwrap().to_string()).collect();
+        let feats: Vec<String> = pr["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f.as_str().unwrap().to_string())
+            .collect();
         let dropped: Vec<String> = feats
             .iter()
             .filter(|f| !feature_present(f, &spec_text, host.built.as_ref()))
@@ -433,7 +516,12 @@ fn main() {
         let built_ok = res.is_ok() && host.built.is_some() && host.gates_ok;
         let err = match &res {
             Err(e) => Some(format!("{e:?}")),
-            Ok(_) if !built_ok => Some(tool_err.last().cloned().unwrap_or_else(|| "no project built".into())),
+            Ok(_) if !built_ok => Some(
+                tool_err
+                    .last()
+                    .cloned()
+                    .unwrap_or_else(|| "no project built".into()),
+            ),
             _ => None,
         };
         let line = json!({
@@ -450,9 +538,15 @@ fn main() {
         });
         writeln!(f, "{line}").unwrap();
         if let Some(p) = &host.built {
-            let _ = std::fs::write(format!("{out}/matrix/{id}.json"), dump_geometry(p).to_string());
+            let _ = std::fs::write(
+                format!("{out}/matrix/{id}.json"),
+                dump_geometry(p).to_string(),
+            );
         }
-        eprintln!("{id}: built={built_ok} checks={passed}/{of} in={} out={} ${cost:.4} {ms}ms", u.input_tokens, u.output_tokens);
+        eprintln!(
+            "{id}: built={built_ok} checks={passed}/{of} in={} out={} ${cost:.4} {ms}ms",
+            u.input_tokens, u.output_tokens
+        );
         if stopped {
             eprintln!("budget {budget} reached inside {id}, stopping");
             break;

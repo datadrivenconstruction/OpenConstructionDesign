@@ -11,11 +11,11 @@ mod extra;
 pub mod fixture;
 mod propose;
 mod source;
-mod textfmt;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_blocks;
+mod textfmt;
 #[cfg(any(test, feature = "dxf-write"))]
 mod write;
 
@@ -30,8 +30,8 @@ pub use propose::{
     propose, propose_openings, propose_rooms, propose_walls, wall_types, WallProposal,
 };
 pub use source::{
-    aci_rgb, guess_unit, Affine2, Pen, Pick, UArc, UBlockHint, UFill, UInsert, ULayer, ULine, UPoly,
-    UText, Underlay,
+    aci_rgb, guess_unit, Affine2, Pen, Pick, UArc, UBlockHint, UFill, UInsert, ULayer, ULine,
+    UPoly, UText, Underlay,
 };
 pub use textfmt::TextFmt;
 #[cfg(any(test, feature = "dxf-write"))]
@@ -111,7 +111,11 @@ impl Default for ProposeOptions {
                 "column",
                 "\u{43a}\u{43e}\u{43b}\u{43e}\u{43d}",
             ]),
-            ignore_text_layers: words(&["dim", "defpoints", "\u{440}\u{430}\u{437}\u{43c}\u{435}\u{440}"]),
+            ignore_text_layers: words(&[
+                "dim",
+                "defpoints",
+                "\u{440}\u{430}\u{437}\u{43c}\u{435}\u{440}",
+            ]),
             skip_dashed: true,
             hatch_min_lines: 5,
             hatch_max_step: 0.5,

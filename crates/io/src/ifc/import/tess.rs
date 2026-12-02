@@ -717,9 +717,7 @@ impl Rd<'_> {
             "IFCOFFSETCURVE3D" => {
                 let basis = self.segs(Self::reference(e, 0)?, depth + 1)?;
                 let d = Self::arg(e, 1).as_f64().ok_or("bad offset curve")? * self.scale;
-                let rf = self
-                    .direction(Self::arg(e, 3))?
-                    .ok_or("bad offset curve")?;
+                let rf = self.direction(Self::arg(e, 3))?.ok_or("bad offset curve")?;
                 offset_3d(&basis, d, rf)
             }
             "IFCGRADIENTCURVE" => self.gradient(e, depth),
@@ -843,7 +841,12 @@ impl Rd<'_> {
                     return Ok(vec![]);
                 }
                 let (a, b) = (add(p, mul(d, s0)), add(p, mul(d, s1)));
-                (vec![Seg::Line(a, b)], a, mul(d, (s1 - s0).signum()), [0.0, 0.0, 1.0])
+                (
+                    vec![Seg::Line(a, b)],
+                    a,
+                    mul(d, (s1 - s0).signum()),
+                    [0.0, 0.0, 1.0],
+                )
             }
             Some("IFCCIRCLE") => {
                 let fr = self.axis_placement(Self::arg(pe, 0))?;
@@ -891,7 +894,12 @@ impl Rd<'_> {
                 let span_of = |s: f64| (0..last).find(|&i| s < cum[i + 1]).unwrap_or(last);
                 let to_u = |s: f64| {
                     let i = span_of(s);
-                    i as f64 + if lens[i] > 1e-12 { (s - cum[i]) / lens[i] } else { 0.0 }
+                    i as f64
+                        + if lens[i] > 1e-12 {
+                            (s - cum[i]) / lens[i]
+                        } else {
+                            0.0
+                        }
                 };
                 let (s0, s1) = seg_span(start, length, unit, to_s, to_u);
                 let tot = cum[lens.len()];
@@ -901,18 +909,30 @@ impl Rd<'_> {
                 }
                 let at = |s: f64| {
                     let i = span_of(s);
-                    let f = if lens[i] > 1e-12 { (s - cum[i]) / lens[i] } else { 0.0 };
+                    let f = if lens[i] > 1e-12 {
+                        (s - cum[i]) / lens[i]
+                    } else {
+                        0.0
+                    };
                     add(pts[i], mul(sub(pts[i + 1], pts[i]), f))
                 };
                 let (lo, hi) = (s0.min(s1), s0.max(s1));
                 let mut p = vec![at(lo)];
-                p.extend((1..=last).filter(|&k| cum[k] > lo && cum[k] < hi).map(|k| pts[k]));
+                p.extend(
+                    (1..=last)
+                        .filter(|&k| cum[k] > lo && cum[k] < hi)
+                        .map(|k| pts[k]),
+                );
                 p.push(at(hi));
                 p.dedup_by(|a, b| len(sub(*a, *b)) < 1e-9);
                 if s1 < s0 {
                     p.reverse();
                 }
-                let t = if p.len() > 1 { sub(p[1], p[0]) } else { [0.0; 3] };
+                let t = if p.len() > 1 {
+                    sub(p[1], p[0])
+                } else {
+                    [0.0; 3]
+                };
                 let segs = p.windows(2).map(|w| Seg::Line(w[0], w[1])).collect();
                 (segs, p[0], t, [0.0, 0.0, 1.0])
             }
@@ -934,8 +954,8 @@ impl Rd<'_> {
                     return Ok(vec![]);
                 }
                 // the sine and cosine periods use L = |SegmentLength|
-                let kappa =
-                    spiral_curvature(ty, &terms, self.scale, (s1 - s0).abs()).ok_or("bad spiral")?;
+                let kappa = spiral_curvature(ty, &terms, self.scale, (s1 - s0).abs())
+                    .ok_or("bad spiral")?;
                 let (pts, th0) = spiral_points(&*kappa, s0, s1);
                 let q: Vec<V3> = pts.iter().map(|p| fr.apply([p[0], p[1], 0.0])).collect();
                 let tan = fr.dir([th0.cos(), th0.sin(), 0.0]);
@@ -1379,7 +1399,11 @@ fn seg_span(
     to_s: impl Fn(f64) -> f64,
     to_u: impl Fn(f64) -> f64,
 ) -> (f64, f64) {
-    let s0 = if start.1 { to_s(start.0) } else { start.0 * unit };
+    let s0 = if start.1 {
+        to_s(start.0)
+    } else {
+        start.0 * unit
+    };
     let s1 = if length.1 {
         let u0 = if start.1 { start.0 } else { to_u(s0) };
         to_s(u0 + length.0)
@@ -1951,7 +1975,11 @@ fn ring_at(r: &[V3], p: &[f64], t: f64) -> V3 {
     let i = p.partition_point(|&x| x <= t).saturating_sub(1);
     let j = (i + 1) % r.len();
     let (t0, t1) = (p[i], if j == 0 { 1.0 } else { p[j] });
-    let f = if t1 - t0 > 1e-15 { (t - t0) / (t1 - t0) } else { 0.0 };
+    let f = if t1 - t0 > 1e-15 {
+        (t - t0) / (t1 - t0)
+    } else {
+        0.0
+    };
     add(r[i], mul(sub(r[j], r[i]), f.clamp(0.0, 1.0)))
 }
 
@@ -2004,12 +2032,11 @@ fn loft_sections(
     if secs.iter().any(|s| shape(&s.0) != s0) {
         approx.push("cross sections of different layout");
         for s in &mut secs {
-            let outer = s
-                .0
-                .iter()
-                .map(|p| p[0].clone())
-                .max_by(|a, b| len(newell(a)).total_cmp(&len(newell(b))))
-                .unwrap_or_default();
+            let outer =
+                s.0.iter()
+                    .map(|p| p[0].clone())
+                    .max_by(|a, b| len(newell(a)).total_cmp(&len(newell(b))))
+                    .unwrap_or_default();
             s.0 = vec![vec![outer]];
         }
     }
@@ -2353,10 +2380,7 @@ impl Rd<'_> {
                         q,
                         &["IFCPOINTBYDISTANCEEXPRESSION", "IFCDISTANCEEXPRESSION"],
                     )?;
-                    let s = Self::arg(d, 0)
-                        .as_f64()
-                        .ok_or("bad section position")?
-                        * self.scale;
+                    let s = Self::arg(d, 0).as_f64().ok_or("bad section position")? * self.scale;
                     let off = |i: usize| Self::arg(d, i).as_f64().unwrap_or(0.0) * self.scale;
                     let fr = frame_along(&path, s, [off(1), off(2), off(3)])?;
                     secs.push((oriented(self.profile_area(p, 0)?), fr));
@@ -3136,9 +3160,13 @@ mod tests {
         let bottom: Vec<V3> = used().filter(|p| p[2].abs() < 1e-12).collect();
         let top: Vec<V3> = used().filter(|p| (p[2] - 5.0).abs() < 1e-12).collect();
         assert_eq!(bottom.len() + top.len(), m.t.len() * 3);
-        assert!(bottom.iter().all(|p| (p[0].abs().max(p[1].abs()) - 1.0).abs() < 1e-9));
+        assert!(bottom
+            .iter()
+            .all(|p| (p[0].abs().max(p[1].abs()) - 1.0).abs() < 1e-9));
         let rmin = (PI / 48.0).cos() - 1e-9;
-        assert!(top.iter().all(|p| (rmin..=1.0 + 1e-9).contains(&p[0].hypot(p[1]))));
+        assert!(top
+            .iter()
+            .all(|p| (rmin..=1.0 + 1e-9).contains(&p[0].hypot(p[1]))));
     }
 
     /// Composite of one IFC4X3 curve segment `#9` over parent `#8` (placement `#7`).
@@ -3230,7 +3258,10 @@ mod tests {
     }
 
     fn near(p: V3, q: (f64, f64)) {
-        assert!((p[0] - q.0).abs() < 1e-6 && (p[1] - q.1).abs() < 1e-6, "{p:?} vs {q:?}");
+        assert!(
+            (p[0] - q.0).abs() < 1e-6 && (p[1] - q.1).abs() < 1e-6,
+            "{p:?} vs {q:?}"
+        );
     }
 
     #[test]
@@ -3245,7 +3276,10 @@ mod tests {
     #[test]
     fn spiral_clothoid_partial_chord() {
         // the chord between s = 40 and 130 does not depend on the placement frame
-        let (a, b) = (mono_end(1.0 / 20000.0, 2, 130.0), mono_end(1.0 / 20000.0, 2, 40.0));
+        let (a, b) = (
+            mono_end(1.0 / 20000.0, 2, 130.0),
+            mono_end(1.0 / 20000.0, 2, 40.0),
+        );
         let chord = (a.0 - b.0).hypot(a.1 - b.1);
         let p = spiral_end("IFCCLOTHOID(#3,100.)", 40.0, 90.0);
         assert!((len(p) - chord).abs() < 1e-6, "{p:?} {chord}");
@@ -3298,12 +3332,20 @@ mod tests {
         );
         // 7th order A7 = 5: s^7/5^8, heading s^8/(8*5^8) = s^8/3125000
         near(
-            spiral_end("IFCSEVENTHORDERPOLYNOMIALSPIRAL(#3,5.,$,$,$,$,$,$,$)", 0.0, 6.0),
+            spiral_end(
+                "IFCSEVENTHORDERPOLYNOMIALSPIRAL(#3,5.,$,$,$,$,$,$,$)",
+                0.0,
+                6.0,
+            ),
             mono_end(1.0 / 3.125e6, 8, 6.0),
         );
         // its sextic term A6 = -4: s^6/A6^7 = -s^6/16384, heading -s^7/114688
         near(
-            spiral_end("IFCSEVENTHORDERPOLYNOMIALSPIRAL(#3,$,-4.,$,$,$,$,$,$)", 0.0, 5.0),
+            spiral_end(
+                "IFCSEVENTHORDERPOLYNOMIALSPIRAL(#3,$,-4.,$,$,$,$,$,$)",
+                0.0,
+                5.0,
+            ),
             mono_end(-1.0 / 114688.0, 7, 5.0),
         );
     }
@@ -3345,7 +3387,11 @@ mod tests {
             (50.0, 50.0),
         );
         near(
-            spiral_end("IFCTHIRDORDERPOLYNOMIALSPIRAL(#3,$,$,$,-50.)", 0.0, 25.0 * PI),
+            spiral_end(
+                "IFCTHIRDORDERPOLYNOMIALSPIRAL(#3,$,$,$,-50.)",
+                0.0,
+                25.0 * PI,
+            ),
             (50.0, -50.0),
         );
     }
@@ -3358,8 +3404,7 @@ mod tests {
         let l = 100.0_f64;
         let sine = |a2: f64, a1: Option<f64>, a0: Option<f64>| {
             move |s: f64| {
-                a0.map_or(0.0, |a| s / a)
-                    + a1.map_or(0.0, |a| a.signum() / 2.0 * (s / a).powi(2))
+                a0.map_or(0.0, |a| s / a) + a1.map_or(0.0, |a| a.signum() / 2.0 * (s / a).powi(2))
                     - l / (2.0 * PI * a2) * ((2.0 * PI * s / l).cos() - 1.0)
             }
         };
@@ -3384,7 +3429,10 @@ mod tests {
         );
         // the period follows the segment length: half the length is not half the curve
         let h = |s: f64| -50.0 / (2.0 * PI * 40.0) * ((2.0 * PI * s / 50.0).cos() - 1.0);
-        near(spiral_end("IFCSINESPIRAL(#3,40.,$,$)", 0.0, 50.0), heading_end(&h, 50.0));
+        near(
+            spiral_end("IFCSINESPIRAL(#3,40.,$,$)", 0.0, 50.0),
+            heading_end(&h, 50.0),
+        );
     }
 
     #[test]
@@ -3397,9 +3445,11 @@ mod tests {
             "IFCCLOTHOID(#3,0.)",
         ] {
             let data = one_segment(
-                &format!("#1=IFCCARTESIANPOINT((0.,0.));
+                &format!(
+                    "#1=IFCCARTESIANPOINT((0.,0.));
 #3=IFCAXIS2PLACEMENT2D(#1,$);
-#8={parent};"),
+#8={parent};"
+                ),
                 "#7=IFCAXIS2PLACEMENT2D(#1,$);",
                 "IFCLENGTHMEASURE(0.)",
                 "IFCLENGTHMEASURE(10.)",
@@ -3422,7 +3472,9 @@ mod tests {
         let e = mono_end(1.0 / 1800.0, 2, 20.0);
         assert!(len(sub(p[0], [0.0, 0.0, 0.0])) < 1e-9, "{:?}", p[0]);
         near(p[p.len() - 1], (10.0 + e.0, e.1));
-        assert!(p.iter().any(|q| (q[0] - 10.0).abs() < 1e-9 && q[1].abs() < 1e-9));
+        assert!(p
+            .iter()
+            .any(|q| (q[0] - 10.0).abs() < 1e-9 && q[1].abs() < 1e-9));
     }
 
     #[test]
@@ -3465,7 +3517,10 @@ mod tests {
         let data = format!("{GRADE_BASE}#10=IFCGRADIENTCURVE((#9),.F.,#4,$);");
         let p = polyline(&segs_of(&data, 10).unwrap());
         assert_eq!(p.len(), 3, "{p:?}");
-        for (q, e) in p.iter().zip([[0.0, 0.0, 0.0], [50.0, 0.0, 5.0], [100.0, 0.0, 10.0]]) {
+        for (q, e) in p
+            .iter()
+            .zip([[0.0, 0.0, 0.0], [50.0, 0.0, 5.0], [100.0, 0.0, 10.0]])
+        {
             assert!(len(sub(*q, e)) < 1e-9, "{p:?}");
         }
     }
@@ -3590,7 +3645,10 @@ mod tests {
         );
         let p = polyline(&segs_of(&data, 10).unwrap());
         assert_eq!(p.len(), 3, "{p:?}");
-        for (q, e) in p.iter().zip([[0.0, 0.0, 0.0], [3.0, 0.0, 0.0], [3.0, -2.0, 0.0]]) {
+        for (q, e) in p
+            .iter()
+            .zip([[0.0, 0.0, 0.0], [3.0, 0.0, 0.0], [3.0, -2.0, 0.0]])
+        {
             assert!(len(sub(*q, e)) < 1e-9, "{p:?}");
         }
     }
@@ -3610,7 +3668,9 @@ mod tests {
         assert!(len(sub(s[0].start(), [0.0, 0.0, 0.0])) < 1e-9);
         let Seg::Line(_, e) = s[0] else { panic!() };
         assert!(len(sub(e, s[1].start())) < 1e-9, "{e:?}");
-        let Seg::Arc { b, c, .. } = s[1] else { panic!() };
+        let Seg::Arc { b, c, .. } = s[1] else {
+            panic!()
+        };
         assert!(len(sub(c, [10.0, 10.0, 0.0])) < 1e-9, "{c:?}");
         assert!(len(sub(b, [20.0, 10.0, 0.0])) < 1e-9, "{b:?}");
         // first arc chord continues the line direction (+x) and bends towards +y
@@ -3624,7 +3684,12 @@ mod tests {
         let n = path.len();
         let mut d = String::new();
         for (i, q) in path.iter().enumerate() {
-            d += &format!("#{}=IFCCARTESIANPOINT(({:?},{:?},0.));\n", i + 1, q[0], q[1]);
+            d += &format!(
+                "#{}=IFCCARTESIANPOINT(({:?},{:?},0.));\n",
+                i + 1,
+                q[0],
+                q[1]
+            );
         }
         let ids: Vec<String> = (1..=n).map(|i| format!("#{i}")).collect();
         d += &format!(
@@ -3898,7 +3963,10 @@ mod tests {
         assert_eq!(p.len(), 1);
         assert_eq!(p[0].len(), 2);
         let (o, i) = (&p[0][0], &p[0][1]);
-        assert!(newell(o)[2] * newell(i)[2] < 0.0, "hole runs against the outline");
+        assert!(
+            newell(o)[2] * newell(i)[2] < 0.0,
+            "hole runs against the outline"
+        );
         let a = ring_area(o) - ring_area(i);
         assert!((a / (PI * (1.21 - 0.81)) - 1.0).abs() < 1e-2, "{a}");
         assert!((ring_perimeter(o) / (TAU * 1.1) - 1.0).abs() < 1e-2);

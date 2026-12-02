@@ -52,7 +52,12 @@ fn base(t: Typology) -> &'static J {
 
 fn kind_of(t: Typology, v: &J) -> RoomKind {
     let k = v.as_str().unwrap_or_default();
-    RoomKind::parse(k).unwrap_or_else(|| panic!("typology_programs.json base.{}: unknown kind '{k}'", t.name()))
+    RoomKind::parse(k).unwrap_or_else(|| {
+        panic!(
+            "typology_programs.json base.{}: unknown kind '{k}'",
+            t.name()
+        )
+    })
 }
 
 fn text_in(v: &J, scope: &str) -> Text {
@@ -62,7 +67,10 @@ fn text_in(v: &J, scope: &str) -> Text {
 fn programme_of(t: Typology) -> Programme {
     let b = base(t);
     let scope = format!("base.{}", t.name());
-    let lines = |f: &str| lines_in(&b[f], &scope).unwrap_or_else(|e| panic!("typology_programs.json base.{}.{f}: {e}", t.name()));
+    let lines = |f: &str| {
+        lines_in(&b[f], &scope)
+            .unwrap_or_else(|e| panic!("typology_programs.json base.{}.{f}: {e}", t.name()))
+    };
     let named = |v: &J| {
         let k = kind_of(t, &v["kind"]);
         (k, text_in(&v["name"], &scope).of_kind(k))
@@ -74,12 +82,19 @@ fn programme_of(t: Typology) -> Programme {
         typical: lines("typical"),
         single: lines("single"),
         spare: Spare {
-            grow_share: sp["grow_share"].as_f64().unwrap_or_else(|| panic!("typology_programs.json base.{}.spare.grow_share", t.name())),
+            grow_share: sp["grow_share"].as_f64().unwrap_or_else(|| {
+                panic!("typology_programs.json base.{}.spare.grow_share", t.name())
+            }),
             kind: kind_of(t, &sp["kind"]),
             name: text_in(&sp["name"], &scope).of_kind(kind_of(t, &sp["kind"])),
         },
         core_rest: named(&b["core_rest"]),
-        names: b["names"].as_array().into_iter().flatten().map(named).collect(),
+        names: b["names"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(named)
+            .collect(),
     }
 }
 
@@ -87,7 +102,10 @@ fn programme_of(t: Typology) -> Programme {
 pub fn default_programme(t: Typology) -> Programme {
     static ALL: OnceLock<Vec<Programme>> = OnceLock::new();
     let all = ALL.get_or_init(|| Typology::ALL.into_iter().map(programme_of).collect());
-    all.iter().find(|p| p.typology == t).expect("every typology has a base programme").clone()
+    all.iter()
+        .find(|p| p.typology == t)
+        .expect("every typology has a base programme")
+        .clone()
 }
 
 /// The traits a typology's base entry gives it.
@@ -110,7 +128,9 @@ pub fn lines_in(v: &serde_json::Value, scope: &str) -> Result<Vec<Line>, String>
         .enumerate()
         .map(|(i, r)| {
             let k = r["kind"].as_str().unwrap_or_default();
-            let kind = super::kinds::parse(k).map(|x| x.0).ok_or(format!("rooms[{i}].kind: unknown '{k}'"))?;
+            let kind = super::kinds::parse(k)
+                .map(|x| x.0)
+                .ok_or(format!("rooms[{i}].kind: unknown '{k}'"))?;
             let area = r["area"]
                 .as_f64()
                 .or_else(|| r["min_area"].as_f64())
@@ -178,22 +198,44 @@ mod tests {
     #[test]
     fn the_base_programmes_read_from_the_data() {
         let h = default_programme(Typology::House);
-        let areas = |ls: &[Line]| ls.iter().map(|l| (l.kind, l.area, l.count)).collect::<Vec<_>>();
+        let areas = |ls: &[Line]| {
+            ls.iter()
+                .map(|l| (l.kind, l.area, l.count))
+                .collect::<Vec<_>>()
+        };
         use RoomKind::*;
-        assert_eq!(areas(&h.ground), [(Hall, 6.0, 1), (Living, 26.0, 1), (Kitchen, 12.0, 1), (Wc, 3.0, 1)]);
+        assert_eq!(
+            areas(&h.ground),
+            [
+                (Hall, 6.0, 1),
+                (Living, 26.0, 1),
+                (Kitchen, 12.0, 1),
+                (Wc, 3.0, 1)
+            ]
+        );
         assert_eq!(h.spare.grow_share, 0.6);
         assert_eq!(h.spare.kind, Office);
         assert_eq!(h.core_rest.0, Hall);
         assert_eq!(h.room_name(Parking, "en"), "Garage");
         let o = default_programme(Typology::Office);
-        assert_eq!(o.ground[1].name.as_ref().map(|n| n.en.as_str()), Some("Open space"));
+        assert_eq!(
+            o.ground[1].name.as_ref().map(|n| n.en.as_str()),
+            Some("Open space")
+        );
         assert_eq!(areas(&o.typical).len(), 7);
-        assert_eq!(default_programme(Typology::School).spare.name.en, "Recreation");
+        assert_eq!(
+            default_programme(Typology::School).spare.name.en,
+            "Recreation"
+        );
         let a = default_programme(Typology::ApartmentSection);
         assert!(a.ground.is_empty() && a.typical.is_empty() && a.single.is_empty());
         assert_eq!(a.core_rest.0, Technical);
         let t = traits;
-        assert!(t(Typology::House).residential && t(Typology::House).one_household && !t(Typology::House).flats);
+        assert!(
+            t(Typology::House).residential
+                && t(Typology::House).one_household
+                && !t(Typology::House).flats
+        );
         assert!(t(Typology::ApartmentSection).residential && t(Typology::ApartmentSection).flats);
         assert_eq!(t(Typology::Office), Traits::default());
         assert_eq!(t(Typology::School), Traits::default());

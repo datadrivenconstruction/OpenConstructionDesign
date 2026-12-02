@@ -68,20 +68,90 @@ const fn t(
     keys: &'static [(&'static str, &'static str)],
     k: K,
 ) -> T {
-    T { sheet, header, table, col, keys, k }
+    T {
+        sheet,
+        header,
+        table,
+        col,
+        keys,
+        k,
+    }
 }
 
 const TARGETS: &[T] = &[
-    t(LEVELS, "elevation [m]", "level", "elevation", ID, K::Num(-1000, 9000)),
-    t(LAYERS, "thickness [m]", "wall_type_layer", "thickness", LAYER_KEY, K::Num(50, 400)),
-    t(LAYERS, "material", "wall_type_layer", "material", LAYER_KEY, K::Text),
-    t(WALLS, "base_offset [m]", "wall", "base_offset", ID, K::Num(-500, 500)),
-    t(WALLS, "height [m]", "wall", "height", ID, K::Num(3000, 5000)),
-    t(WALLS, "offset0 [m]", "wall", "offset0", ID, K::Clearable(50, 300)),
-    t(OPENINGS, "along [m]", "opening", "along", ID, K::Num(500, 2000)),
-    t(OPENINGS, "width [m]", "opening", "width", ID, K::Num(500, 1200)),
+    t(
+        LEVELS,
+        "elevation [m]",
+        "level",
+        "elevation",
+        ID,
+        K::Num(-1000, 9000),
+    ),
+    t(
+        LAYERS,
+        "thickness [m]",
+        "wall_type_layer",
+        "thickness",
+        LAYER_KEY,
+        K::Num(50, 400),
+    ),
+    t(
+        LAYERS,
+        "material",
+        "wall_type_layer",
+        "material",
+        LAYER_KEY,
+        K::Text,
+    ),
+    t(
+        WALLS,
+        "base_offset [m]",
+        "wall",
+        "base_offset",
+        ID,
+        K::Num(-500, 500),
+    ),
+    t(
+        WALLS,
+        "height [m]",
+        "wall",
+        "height",
+        ID,
+        K::Num(3000, 5000),
+    ),
+    t(
+        WALLS,
+        "offset0 [m]",
+        "wall",
+        "offset0",
+        ID,
+        K::Clearable(50, 300),
+    ),
+    t(
+        OPENINGS,
+        "along [m]",
+        "opening",
+        "along",
+        ID,
+        K::Num(500, 2000),
+    ),
+    t(
+        OPENINGS,
+        "width [m]",
+        "opening",
+        "width",
+        ID,
+        K::Num(500, 1200),
+    ),
     t(OPENINGS, "sill [m]", "opening", "sill", ID, K::Num(0, 400)),
-    t(OPENINGS, "height [m]", "opening", "height", ID, K::Num(1500, 2400)),
+    t(
+        OPENINGS,
+        "height [m]",
+        "opening",
+        "height",
+        ID,
+        K::Num(1500, 2400),
+    ),
 ];
 
 const RO_SHEET: &str = WALLS;
@@ -150,9 +220,14 @@ fn fixture() -> Model {
 }
 
 fn captions() -> HashMap<String, String> {
-    [("height", "Vysota"), ("level", "Uroven"), ("type", "Tip"), ("thickness", "Tolshchina")]
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .into()
+    [
+        ("height", "Vysota"),
+        ("level", "Uroven"),
+        ("type", "Tip"),
+        ("thickness", "Tolshchina"),
+    ]
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .into()
 }
 
 fn export_loc(m: &Model, from: &Path, to: &Path, ru: bool) {
@@ -264,7 +339,14 @@ fn make_plans(rng: &mut Rng, ru: bool, book: &Book, plain: &Book) -> (Vec<Plan>,
                     (data, Want::N(v))
                 }
             };
-            plans.push(Plan { sheet: t.sheet, i, j, data, want, target: Some(ti) });
+            plans.push(Plan {
+                sheet: t.sheet,
+                i,
+                j,
+                data,
+                want,
+                target: Some(ti),
+            });
         }
     }
     let mut ro = vec![];
@@ -298,10 +380,22 @@ fn same_cells(ctx: &str, what: &str, want: &Cells, got: &Cells, n_got: usize) {
         bad(ctx, s, *r, *c, &format!("{what}: edited cell missing"));
     }
     if let Some((s, r, c)) = got.difference(want).next() {
-        bad(ctx, s, *r, *c, &format!("{what}: cell listed but not edited"));
+        bad(
+            ctx,
+            s,
+            *r,
+            *c,
+            &format!("{what}: cell listed but not edited"),
+        );
     }
     if n_got != want.len() {
-        bad(ctx, "-", 0, 0, &format!("{what}: {n_got} entries for {} cells", want.len()));
+        bad(
+            ctx,
+            "-",
+            0,
+            0,
+            &format!("{what}: {n_got} entries for {} cells", want.len()),
+        );
     }
 }
 
@@ -314,9 +408,18 @@ fn model_value(m: &Model, t: &T, g0: &Grid, plain: &Book, i: usize) -> Want {
             format!("{c}={v}")
         })
         .collect();
-    let sql = format!("SELECT {} FROM {} WHERE {}", t.col, t.table, w.join(" AND "));
+    let sql = format!(
+        "SELECT {} FROM {} WHERE {}",
+        t.col,
+        t.table,
+        w.join(" AND ")
+    );
     if t.k == K::Text {
-        Want::T(m.sql().query_row(&sql, [], |r| r.get::<_, String>(0)).unwrap())
+        Want::T(
+            m.sql()
+                .query_row(&sql, [], |r| r.get::<_, String>(0))
+                .unwrap(),
+        )
     } else {
         match m
             .sql()
@@ -366,7 +469,13 @@ fn run(seed: u64, ru: bool) {
     let book = read_book(&p);
     for n in COMPARED {
         if sheet(&book, n)[0].len() != sheet(&plain, n)[0].len() {
-            bad(&ctx, n, 1, 0, "column count differs between the plain and the localized book");
+            bad(
+                &ctx,
+                n,
+                1,
+                0,
+                "column count differs between the plain and the localized book",
+            );
         }
     }
 
@@ -379,7 +488,13 @@ fn run(seed: u64, ru: bool) {
         && rep.conflicts.is_empty()
         && rep.edits.is_empty())
     {
-        bad(&ctx, "-", 0, 0, &format!("unchanged book is not a no-op: {rep:?}"));
+        bad(
+            &ctx,
+            "-",
+            0,
+            0,
+            &format!("unchanged book is not a no-op: {rep:?}"),
+        );
     }
 
     let (plans, ro) = make_plans(&mut rng, ru, &book, &plain);
@@ -393,27 +508,63 @@ fn run(seed: u64, ru: bool) {
     // preview: exactly the edited cells, nothing applied
     let rep = import_xlsx_with(&mut m, &q, preview()).unwrap();
     if let Some(x) = rep.rejected.first() {
-        bad(&ctx, &x.sheet, x.row as usize, x.col as usize, &format!("rejected: {}", x.reason));
+        bad(
+            &ctx,
+            &x.sheet,
+            x.row as usize,
+            x.col as usize,
+            &format!("rejected: {}", x.reason),
+        );
     }
     if let Some(x) = rep.conflicts.first() {
-        bad(&ctx, &x.sheet, x.row as usize, x.col as usize, "unexpected conflict");
+        bad(
+            &ctx,
+            &x.sheet,
+            x.row as usize,
+            x.col as usize,
+            "unexpected conflict",
+        );
     }
-    same_cells(&ctx, "preview", &cells(&plans), &change_cells(&rep), rep.changes.len());
+    same_cells(
+        &ctx,
+        "preview",
+        &cells(&plans),
+        &change_cells(&rep),
+        rep.changes.len(),
+    );
     let refused: Cells = rep
         .ignored
         .iter()
         .map(|c| (c.sheet.clone(), c.row as usize, c.col as usize))
         .collect();
-    same_cells(&ctx, "read-only refusals", &cells(&ro), &refused, rep.ignored.len());
+    same_cells(
+        &ctx,
+        "read-only refusals",
+        &cells(&ro),
+        &refused,
+        rep.ignored.len(),
+    );
     if let Some(x) = rep.ignored.iter().find(|x| !x.reason.contains("read-only")) {
-        bad(&ctx, &x.sheet, x.row as usize, x.col as usize, &format!("reason: {}", x.reason));
+        bad(
+            &ctx,
+            &x.sheet,
+            x.row as usize,
+            x.col as usize,
+            &format!("reason: {}", x.reason),
+        );
     }
     assert_eq!(ops, op_count(&m), "{ctx}: preview changed the model");
 
     // apply: model equals the book
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(rep.applied && rep.rejected.is_empty(), "{ctx}: {rep:?}");
-    same_cells(&ctx, "apply", &cells(&plans), &change_cells(&rep), rep.changes.len());
+    same_cells(
+        &ctx,
+        "apply",
+        &cells(&plans),
+        &change_cells(&rep),
+        rep.changes.len(),
+    );
     for pl in &plans {
         let tg = &TARGETS[pl.target.unwrap()];
         let have = model_value(&m, tg, sheet(&book, tg.sheet), &plain, pl.i);
@@ -424,7 +575,13 @@ fn run(seed: u64, ru: bool) {
             _ => false,
         };
         if !ok {
-            bad(&ctx, pl.sheet, pl.i + 1, pl.j + 1, &format!("model {have:?}, book {:?}", pl.want));
+            bad(
+                &ctx,
+                pl.sheet,
+                pl.i + 1,
+                pl.j + 1,
+                &format!("model {have:?}, book {:?}", pl.want),
+            );
         }
     }
 
@@ -434,7 +591,13 @@ fn run(seed: u64, ru: bool) {
     for n in COMPARED {
         let (g0, ga) = (sheet(&book, n), sheet(&again, n));
         if g0.len() != ga.len() {
-            bad(&ctx, n, 0, 0, &format!("row count {} -> {}", g0.len(), ga.len()));
+            bad(
+                &ctx,
+                n,
+                0,
+                0,
+                &format!("row count {} -> {}", g0.len(), ga.len()),
+            );
         }
         for (j, h) in sheet(&plain, n)[0].iter().enumerate() {
             let h = h.to_string();
@@ -442,7 +605,9 @@ fn run(seed: u64, ru: bool) {
                 continue;
             }
             for i in 1..g0.len() {
-                let over = plans.iter().find(|pl| pl.sheet == n && pl.i == i && pl.j == j);
+                let over = plans
+                    .iter()
+                    .find(|pl| pl.sheet == n && pl.i == i && pl.j == j);
                 let want = match over.map(|pl| &pl.want) {
                     Some(Want::N(v)) => Data::Float(*v),
                     Some(Want::T(s)) => Data::String(s.clone()),
@@ -451,7 +616,13 @@ fn run(seed: u64, ru: bool) {
                 };
                 let have = ga[i].get(j).cloned().unwrap_or(Data::Empty);
                 if !cell_eq(&want, &have) {
-                    bad(&ctx, n, i + 1, j + 1, &format!("re-export '{have}', expected '{want}'"));
+                    bad(
+                        &ctx,
+                        n,
+                        i + 1,
+                        j + 1,
+                        &format!("re-export '{have}', expected '{want}'"),
+                    );
                 }
             }
         }
@@ -460,7 +631,13 @@ fn run(seed: u64, ru: bool) {
     // the re-exported book is a fixed point
     let rep = import_xlsx_with(&mut m, &r, preview()).unwrap();
     if let Some(x) = rep.changes.first() {
-        bad(&ctx, &x.sheet, x.row as usize, x.col as usize, "re-exported book lists a change");
+        bad(
+            &ctx,
+            &x.sheet,
+            x.row as usize,
+            x.col as usize,
+            "re-exported book lists a change",
+        );
     }
     assert!(
         rep.rejected.is_empty() && rep.ignored.is_empty() && rep.conflicts.is_empty(),

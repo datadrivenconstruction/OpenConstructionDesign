@@ -3,15 +3,15 @@
 //! DDC geometry kernel, stage K0 (docs/specs/KERNEL.md).
 
 pub mod analytical;
-pub mod axes;
 pub mod arc;
+pub mod axes;
 pub mod brep;
 /// Cooperative cancellation of long kernel work.
 pub mod cancel;
 pub mod component;
 pub mod csg;
-pub mod csg_check;
 pub mod csg2;
+pub mod csg_check;
 pub mod csv;
 pub mod curtain;
 pub mod curtain_edit;
@@ -20,17 +20,18 @@ pub mod datum;
 /// Detailed parametric geometry of doors, windows, railings, stairs, members, roof edges.
 pub mod detail;
 pub mod dim;
+pub mod face_fill;
+/// Parametric feature timeline: parameters, features, minimal rebuild (param1).
+pub mod feature;
 pub mod footing;
 pub mod formfind;
 pub mod frame3;
 pub mod framing;
 mod grid;
 pub mod gsolid;
-pub mod host;
 mod gsolid_vol;
+pub mod host;
 pub mod instance;
-/// Parametric feature timeline: parameters, features, minimal rebuild (param1).
-pub mod feature;
 /// Assembly joints between rigid parts: equations, DOF by Jacobian rank, drive (param1).
 pub mod joint;
 pub mod label;
@@ -43,9 +44,8 @@ pub mod mesh;
 pub mod mesh_dist;
 pub mod mesh_fit;
 pub mod mesh_ops;
-pub mod face_fill;
-pub mod nurbs;
 pub mod mesh_repair;
+pub mod nurbs;
 pub mod panelize;
 pub mod poly;
 pub mod predicates;

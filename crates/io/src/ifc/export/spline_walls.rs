@@ -30,7 +30,9 @@ pub(super) struct Host<'a> {
 fn knot_runs(knots: &[f64]) -> (Vec<f64>, Vec<i64>) {
     let (mut vals, mut mult): (Vec<f64>, Vec<i64>) = (vec![], vec![]);
     for &k in knots {
-        let same = vals.last().is_some_and(|&v: &f64| (k - v).abs() <= 1e-12 * (1.0 + v.abs()));
+        let same = vals
+            .last()
+            .is_some_and(|&v: &f64| (k - v).abs() <= 1e-12 * (1.0 + v.abs()));
         match mult.last_mut() {
             Some(m) if same => *m += 1,
             _ => {
@@ -113,7 +115,12 @@ pub(super) fn wall(
     }
     let body = c.s.add(
         "IFCSHAPEREPRESENTATION",
-        &[r(h.body_ctx), text("Body"), text("SweptSolid"), list(&solids)],
+        &[
+            r(h.body_ctx),
+            text("Body"),
+            text("SweptSolid"),
+            list(&solids),
+        ],
     );
     let line = axis_curve(c, &sw.axis, h.loc);
     let axis = c.s.add(

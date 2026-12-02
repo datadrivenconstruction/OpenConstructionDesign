@@ -21,9 +21,9 @@ use ddc_ui::notify::Level;
 use egui::{self, Color32, RichText};
 
 use super::EditorApp;
-use crate::range_ui::Loc;
 use crate::editor::{OpFn, Sel};
 use crate::isolate::Temp;
+use crate::range_ui::Loc;
 
 /// Element numbers of markers in the 3D scene: far outside the range of model elements.
 pub(crate) const MARK: u32 = 1_000_000;
@@ -297,7 +297,9 @@ fn parse_len0(s: &str, u: Units, mark: units::DecimalMark) -> Option<f64> {
         return Some(v);
     }
     // "0", "0 m", "0 mm", "0\"" in any unit: drop the trailing unit, read the number by locale
-    let n = t.trim_end_matches(|c: char| c.is_alphabetic() || c.is_whitespace() || matches!(c, '\'' | '"' | '.'));
+    let n = t.trim_end_matches(|c: char| {
+        c.is_alphabetic() || c.is_whitespace() || matches!(c, '\'' | '"' | '.')
+    });
     if !n.ends_with(|c: char| c.is_ascii_digit()) {
         return None;
     }
@@ -682,7 +684,10 @@ impl EditorApp {
         let Some(it) = w.items.iter().find(|i| pair_of(i) == *p).cloned() else {
             return;
         };
-        if let Some(k) = fix_block(pair_has_host(p), usize::from(matches!(kind, Fix::Sleeve)) * 2) {
+        if let Some(k) = fix_block(
+            pair_has_host(p),
+            usize::from(matches!(kind, Fix::Sleeve)) * 2,
+        ) {
             w.msg = self.t(k);
             return;
         }
@@ -738,7 +743,17 @@ impl EditorApp {
             tr("clash.col.comment"),
         ];
         let d = lu.decimals;
-        let decs = vec![None, None, None, None, Some(vd), Some(d), Some(d), Some(d), None];
+        let decs = vec![
+            None,
+            None,
+            None,
+            None,
+            Some(vd),
+            Some(d),
+            Some(d),
+            Some(d),
+            None,
+        ];
         let el = |k: &ElKey| format!("{} #{}", tr(&format!("clash.el.{}", k.0)), k.1);
         let rows = w
             .items
@@ -768,7 +783,12 @@ impl EditorApp {
                 ]
             })
             .collect();
-        Report { head, decs, rows, total: w.items.len() }
+        Report {
+            head,
+            decs,
+            rows,
+            total: w.items.len(),
+        }
     }
 
     fn clash_export(&mut self, w: &mut ClashWin, html: bool) {
@@ -784,7 +804,13 @@ impl EditorApp {
         let loc = Loc::of(crate::ui_is_ru());
         let r = self.clash_report(w, units::active_units(), loc);
         w.msg = match clash_write(&r, &path, html, loc) {
-            Ok(()) => export_msg(loc, r.rows.len(), r.total, w.filter, &path.display().to_string()),
+            Ok(()) => export_msg(
+                loc,
+                r.rows.len(),
+                r.total,
+                w.filter,
+                &path.display().to_string(),
+            ),
             Err(e) => e,
         };
     }
@@ -883,14 +909,8 @@ impl EditorApp {
                                 let all = s.cats.iter().all(|c| *c);
                                 let any = s.cats.iter().any(|c| *c);
                                 let mut v = all;
-                                if widgets::checkbox_mixed(
-                                    ui,
-                                    th,
-                                    &mut v,
-                                    any && !all,
-                                    &names[0],
-                                )
-                                .changed()
+                                if widgets::checkbox_mixed(ui, th, &mut v, any && !all, &names[0])
+                                    .changed()
                                 {
                                     s.cats.iter_mut().for_each(|c| *c = v);
                                 }
@@ -916,7 +936,8 @@ impl EditorApp {
                             if widgets::dropdown(ui, th, ("clash-level", i), &mut idx, &refs, None)
                                 .changed()
                             {
-                                s.level = idx.checked_sub(1).and_then(|p| levels.get(p)).map(|l| l.0);
+                                s.level =
+                                    idx.checked_sub(1).and_then(|p| levels.get(p)).map(|l| l.0);
                             }
                         });
                         // a line of its own: beside the level list larger type cut it
@@ -1124,7 +1145,10 @@ impl EditorApp {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(g).strong());
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(RichText::new(rows.len().to_string()).color(th.sem().text_secondary));
+                            ui.label(
+                                RichText::new(rows.len().to_string())
+                                    .color(th.sem().text_secondary),
+                            );
                         });
                     });
                     let out = Table::new(("clash-group", gi), &cols, rows.len()).show(
@@ -1153,9 +1177,11 @@ impl EditorApp {
                                     let (v, unit) = kit::split_unit(&cells[3]);
                                     Cell::num(v, unit)
                                 }
-                                _ if !it.present => {
-                                    Cell::muted(format!("{} ({})", it.comment, self.t("clash.gone")))
-                                }
+                                _ if !it.present => Cell::muted(format!(
+                                    "{} ({})",
+                                    it.comment,
+                                    self.t("clash.gone")
+                                )),
                                 _ => Cell::muted(it.comment.clone()),
                             }
                         },
@@ -1208,13 +1234,22 @@ impl EditorApp {
             .width(ui.available_width())
             .show(ui, th);
         ui.horizontal(|ui| {
-            if Button::primary(&self.t("clash.save")).show(ui, th).clicked() {
+            if Button::primary(&self.t("clash.save"))
+                .show(ui, th)
+                .clicked()
+            {
                 acts.push(Act::Save(p.clone(), w.status, w.comment.clone()));
             }
-            if Button::secondary(&self.t("clash.show")).show(ui, th).clicked() {
+            if Button::secondary(&self.t("clash.show"))
+                .show(ui, th)
+                .clicked()
+            {
                 acts.push(Act::Show(p.clone()));
             }
-            if Button::secondary(&self.t("issues.issue.from_finding")).show(ui, th).clicked() {
+            if Button::secondary(&self.t("issues.issue.from_finding"))
+                .show(ui, th)
+                .clicked()
+            {
                 acts.push(Act::Issue(p.clone()));
             }
         });
@@ -1229,7 +1264,9 @@ impl EditorApp {
                     self.t("clash_list.fix.sleeve"),
                 ];
                 let refs: Vec<&str> = items.iter().map(String::as_str).collect();
-                if let Some(k) = widgets::segmented_enabled(ui, th, &refs, w.fix, &[true, true, host]) {
+                if let Some(k) =
+                    widgets::segmented_enabled(ui, th, &refs, w.fix, &[true, true, host])
+                {
                     w.fix = k;
                 }
                 let block = fix_block(host, w.fix);
@@ -1315,8 +1352,11 @@ fn num_format(d: usize) -> String {
 pub(crate) fn clash_write(r: &Report, path: &PathBuf, html: bool, loc: Loc) -> Result<(), String> {
     let tr = |k: &str| crate::tr_lang(loc.ru, k, &[]);
     if !html {
-        let fmts: Vec<String> =
-            r.decs.iter().map(|d| d.map(num_format).unwrap_or_default()).collect();
+        let fmts: Vec<String> = r
+            .decs
+            .iter()
+            .map(|d| d.map(num_format).unwrap_or_default())
+            .collect();
         let fmts: Vec<&str> = fmts.iter().map(String::as_str).collect();
         return ddc_io::xlsx::export_table(path, &tr("clash.sheet"), &r.head, &fmts, &r.rows, None);
     }
@@ -1342,7 +1382,11 @@ pub(crate) fn export_msg(
                 &[("n", &n), ("m", &m), ("filter", &st), ("path", path)],
             )
         }
-        None => crate::tr_lang(loc.ru, "clash.exported_n", &[("n", &n), ("m", &m), ("path", path)]),
+        None => crate::tr_lang(
+            loc.ru,
+            "clash.exported_n",
+            &[("n", &n), ("m", &m), ("path", path)],
+        ),
     }
 }
 
@@ -1409,7 +1453,9 @@ pub fn demo(app: &mut EditorApp) -> Result<(), String> {
             thickness: t,
         }]
     };
-    let wt = m.add_wall_type("\u{416}/\u{431} 200", &layer(0.2)).map_err(e)?;
+    let wt = m
+        .add_wall_type("\u{416}/\u{431} 200", &layer(0.2))
+        .map_err(e)?;
     for (a, b) in [
         ((0.0, 0.0), (9.0, 0.0)),
         ((9.0, 0.0), (9.0, 6.0)),
@@ -1426,7 +1472,7 @@ pub fn demo(app: &mut EditorApp) -> Result<(), String> {
         })
         .map_err(e)?;
     }
-    let st = m.add_slab_type("Clash slab 200",&layer(0.2)).map_err(e)?;
+    let st = m.add_slab_type("Clash slab 200", &layer(0.2)).map_err(e)?;
     m.add_slab(&SlabSpec {
         level: l,
         slab_type: st,
@@ -1436,10 +1482,16 @@ pub fn demo(app: &mut EditorApp) -> Result<(), String> {
     })
     .map_err(e)?;
     let sys = m
-        .add_mep_system("\u{41e}\u{442}\u{43e}\u{43f}\u{43b}\u{435}\u{43d}\u{438}\u{435} \u{422}1", SystemKind::Heating)
+        .add_mep_system(
+            "\u{41e}\u{442}\u{43e}\u{43f}\u{43b}\u{435}\u{43d}\u{438}\u{435} \u{422}1",
+            SystemKind::Heating,
+        )
         .map_err(e)?;
     let duct = m
-        .add_mep_system("\u{41f}\u{440}\u{438}\u{442}\u{43e}\u{43a} \u{41f}1", SystemKind::SupplyAir)
+        .add_mep_system(
+            "\u{41f}\u{440}\u{438}\u{442}\u{43e}\u{43a} \u{41f}1",
+            SystemKind::SupplyAir,
+        )
         .map_err(e)?;
     m.add_mep_run(
         &RunSpec::pipe(
@@ -1588,7 +1640,10 @@ mod tests {
         assert!(!w.items.is_empty());
         a.ed.model.clash_clear().unwrap();
         a.clash_reload(&mut w);
-        assert!(w.items.is_empty(), "the list is read again, not kept for the revision");
+        assert!(
+            w.items.is_empty(),
+            "the list is read again, not kept for the revision"
+        );
     }
 
     fn near(a: f64, b: f64) -> bool {
@@ -1600,14 +1655,28 @@ mod tests {
         assert!(near(parse_tol("50", Units::Metric).unwrap(), 0.05));
         assert!(near(parse_tol("50 mm", Units::Metric).unwrap(), 0.05));
         assert!(near(parse_tol("0.05 m", Units::Metric).unwrap(), 0.05));
-        assert!(near(parse_tol("1 ft", Units::Imperial).unwrap(), units::FOOT));
-        assert!(near(parse_gap("2\"", Units::Imperial).unwrap(), 2.0 * 0.0254));
+        assert!(near(
+            parse_tol("1 ft", Units::Imperial).unwrap(),
+            units::FOOT
+        ));
+        assert!(near(
+            parse_gap("2\"", Units::Imperial).unwrap(),
+            2.0 * 0.0254
+        ));
         // zero means "touching counts"; the shared length parser refuses it
         assert_eq!(parse_tol("0", Units::Metric), Ok(0.0));
         assert_eq!(parse_tol("0\"", Units::Imperial), Ok(0.0));
         for bad in ["", "  ", "abc", "-5", "1,2,3 q"] {
-            assert_eq!(parse_tol(bad, Units::Metric), Err("clash_list.err.tol"), "{bad}");
-            assert_eq!(parse_gap(bad, Units::Metric), Err("clash_list.err.gap"), "{bad}");
+            assert_eq!(
+                parse_tol(bad, Units::Metric),
+                Err("clash_list.err.tol"),
+                "{bad}"
+            );
+            assert_eq!(
+                parse_gap(bad, Units::Metric),
+                Err("clash_list.err.gap"),
+                "{bad}"
+            );
         }
     }
 
@@ -1627,8 +1696,16 @@ mod tests {
         let tol = parse_tol(&w.tol, Units::Imperial).unwrap();
         assert!((tol - 0.025).abs() <= half, "{}", w.tol);
         w.sync_units(Units::Metric);
-        assert!(near(parse_gap(&w.gap, Units::Metric).unwrap(), 0.1), "{}", w.gap);
-        assert!(near(parse_tol(&w.tol, Units::Metric).unwrap(), 0.025), "{}", w.tol);
+        assert!(
+            near(parse_gap(&w.gap, Units::Metric).unwrap(), 0.1),
+            "{}",
+            w.gap
+        );
+        assert!(
+            near(parse_tol(&w.tol, Units::Metric).unwrap(), 0.025),
+            "{}",
+            w.tol
+        );
     }
 
     #[test]
@@ -1660,7 +1737,10 @@ mod tests {
         assert!(near(w.tol_m, 0.0125));
         w.tol = "abc".into();
         w.absorb_edits(Units::Metric);
-        assert!(near(w.tol_m, 0.0125), "a bad text keeps the last good value");
+        assert!(
+            near(w.tol_m, 0.0125),
+            "a bad text keeps the last good value"
+        );
         assert_eq!(w.tol, "abc");
     }
 
@@ -1687,10 +1767,22 @@ mod tests {
     #[test]
     fn parses_in_both_locales() {
         use units::DecimalMark::{Comma, Point};
-        assert!(near(parse_tol_mark("12,5", Units::Metric, Comma).unwrap(), 0.0125));
-        assert!(near(parse_tol_mark("12.5", Units::Metric, Point).unwrap(), 0.0125));
-        assert!(near(parse_gap_mark("1 250,5", Units::Metric, Comma).unwrap(), 1.2505));
-        assert!(near(parse_gap_mark("1,250.5", Units::Metric, Point).unwrap(), 1.2505));
+        assert!(near(
+            parse_tol_mark("12,5", Units::Metric, Comma).unwrap(),
+            0.0125
+        ));
+        assert!(near(
+            parse_tol_mark("12.5", Units::Metric, Point).unwrap(),
+            0.0125
+        ));
+        assert!(near(
+            parse_gap_mark("1 250,5", Units::Metric, Comma).unwrap(),
+            1.2505
+        ));
+        assert!(near(
+            parse_gap_mark("1,250.5", Units::Metric, Point).unwrap(),
+            1.2505
+        ));
         // an English comma is not a decimal mark
         assert!(parse_tol_mark("1,5", Units::Metric, Point).is_err());
     }
@@ -1717,8 +1809,15 @@ mod tests {
         let en = clash_cells(it, "L1", Units::Metric, false);
         assert_eq!(en[0], it.status.name());
         assert_eq!(en[2], "L1");
-        assert_eq!(en[3], crate::unit_text::vol(it.volume, false, Units::Metric));
-        assert!(en[3].ends_with("m\u{b3}") && !en[3].contains("cm"), "{}", en[3]);
+        assert_eq!(
+            en[3],
+            crate::unit_text::vol(it.volume, false, Units::Metric)
+        );
+        assert!(
+            en[3].ends_with("m\u{b3}") && !en[3].contains("cm"),
+            "{}",
+            en[3]
+        );
         let ru = clash_cells(it, "L1", Units::Metric, true);
         assert!(ru[3].contains('\u{43c}'), "{}", ru[3]);
         let im = clash_cells(it, "L1", Units::Imperial, false);
@@ -1792,7 +1891,11 @@ mod tests {
         events: Vec<egui::Event>,
     ) -> (Vec<Act>, egui::FullOutput) {
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
-        let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+        let raw = egui::RawInput {
+            screen_rect: Some(screen),
+            events,
+            ..Default::default()
+        };
         let mut acts = vec![];
         let out = ctx.run(raw, |c| {
             let _ = th.apply(c);
@@ -1808,7 +1911,11 @@ mod tests {
         let _ = ctx.run(Default::default(), |_| {});
         ctx.enable_accesskit();
         let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
-        let mut shot = Shot { texts: vec![], disabled: 0, acts: vec![] };
+        let mut shot = Shot {
+            texts: vec![],
+            disabled: 0,
+            acts: vec![],
+        };
         let mut found = vec![];
         for _ in 0..4 {
             let (acts, out) = pass(a, &ctx, &mut th, w, vec![]);
@@ -1817,9 +1924,13 @@ mod tests {
             for c in &out.shapes {
                 collect_text(&c.shape, &mut found);
             }
-            shot.disabled = out.platform_output.accesskit_update.as_ref().map_or(0, |u| {
-                u.nodes.iter().filter(|(_, n)| n.is_disabled()).count()
-            });
+            shot.disabled = out
+                .platform_output
+                .accesskit_update
+                .as_ref()
+                .map_or(0, |u| {
+                    u.nodes.iter().filter(|(_, n)| n.is_disabled()).count()
+                });
         }
         shot.texts = found.iter().map(|f| f.0.clone()).collect();
         if let Some(label) = click {
@@ -1891,11 +2002,17 @@ mod tests {
                 if state == Some(Empty::Hidden) {
                     n = w.items.len();
                 }
-                assert_eq!(w.items.is_empty(), matches!(state, Some(Empty::Never | Empty::NoClashes)));
+                assert_eq!(
+                    w.items.is_empty(),
+                    matches!(state, Some(Empty::Never | Empty::NoClashes))
+                );
                 assert_eq!(
                     empty_kind(
                         w.items.len(),
-                        w.items.iter().filter(|i| w.filter.is_none_or(|f| f == i.status)).count(),
+                        w.items
+                            .iter()
+                            .filter(|i| w.filter.is_none_or(|f| f == i.status))
+                            .count(),
                         w.test.is_some()
                     ),
                     state
@@ -1914,12 +2031,20 @@ mod tests {
                     None => vec![],
                 }
             };
-            let all = [Some(Empty::Never), Some(Empty::NoClashes), Some(Empty::Hidden)];
+            let all = [
+                Some(Empty::Never),
+                Some(Empty::NoClashes),
+                Some(Empty::Hidden),
+            ];
             for (state, shot) in &seen {
                 for other in all {
                     for text in own(other) {
                         let present = shot.texts.iter().any(|t| *t == text);
-                        assert_eq!(present, other == *state, "{lang:?} {state:?} vs {other:?}: {text}");
+                        assert_eq!(
+                            present,
+                            other == *state,
+                            "{lang:?} {state:?} vs {other:?}: {text}"
+                        );
                     }
                 }
                 assert!(!shot.texts.iter().any(|t| t.contains("{n}")), "{lang:?}");
@@ -1937,9 +2062,16 @@ mod tests {
             let mut w = win_for(&mut a, Some(Empty::Hidden));
             let label = a.t("clash.show_all");
             let shot = drive(&a, &mut w, Some(&label));
-            let n = shot.acts.iter().filter(|x| matches!(x, Act::ShowAll)).count();
+            let n = shot
+                .acts
+                .iter()
+                .filter(|x| matches!(x, Act::ShowAll))
+                .count();
             assert_eq!(n, 1, "{lang:?}");
-            assert!(w.filter.is_some(), "the window only reports; the app applies the act");
+            assert!(
+                w.filter.is_some(),
+                "the window only reports; the app applies the act"
+            );
         }
     }
 
@@ -2016,7 +2148,11 @@ mod tests {
             &[],
             &[vec![
                 C::Subtotal(109, 7.0),
-                C::CountLabel { pre: "<".into(), post: " rows".into(), n: 4 },
+                C::CountLabel {
+                    pre: "<".into(),
+                    post: " rows".into(),
+                    n: 4,
+                },
             ]],
             false,
         );
@@ -2091,7 +2227,9 @@ mod tests {
         // fixture: Cyrillic comment with the CSV separator, a quote and a formula-like start
         let note = "=\u{43a}\u{43e}\u{43c}; \"\u{416}/\u{431}\" \u{2116}1";
         w.items[0].comment = note.into();
-        let cases = [false, true].into_iter().flat_map(|ru| [(ru, Units::Metric), (ru, Units::Imperial)]);
+        let cases = [false, true]
+            .into_iter()
+            .flat_map(|ru| [(ru, Units::Metric), (ru, Units::Imperial)]);
         for (ru, u) in cases {
             let loc = Loc::of(ru);
             let r = a.clash_report(&w, u, loc);
@@ -2128,16 +2266,17 @@ mod tests {
                 for j in 4..8 {
                     let (x, d) = (num_at(&r, n, j), r.decs[j].unwrap());
                     let shown = units::fmt_num_lang(x, d, crate::units::lang_of(ru));
-                    assert!(h.contains(&format!("<td class=\"n\">{shown}</td>")), "{shown}");
+                    assert!(
+                        h.contains(&format!("<td class=\"n\">{shown}</td>")),
+                        "{shown}"
+                    );
                     let back = units::parse_locale_number(&shown, mark).unwrap();
                     let tol = 0.5 * 10f64.powi(-(d as i32)) + 1e-9;
                     assert!((back - x).abs() <= tol, "{shown} {x}");
                 }
             }
             // coordinates in mm reach thousands: the language grouping is exercised
-            let big = |row: &Vec<ddc_io::xlsx::TableCell>| {
-                matches!(row[5], ddc_io::xlsx::TableCell::Num(x) if x.abs() >= 1000.0)
-            };
+            let big = |row: &Vec<ddc_io::xlsx::TableCell>| matches!(row[5], ddc_io::xlsx::TableCell::Num(x) if x.abs() >= 1000.0);
             assert!(r.rows.iter().any(big));
         }
     }
@@ -2147,7 +2286,11 @@ mod tests {
         let (a, mut w) = demo_win();
         w.filter = Some(ClashStatus::Reviewed);
         let r = a.clash_report(&w, Units::Metric, Loc::of(false));
-        let want = w.items.iter().filter(|i| i.status == ClashStatus::Reviewed).count();
+        let want = w
+            .items
+            .iter()
+            .filter(|i| i.status == ClashStatus::Reviewed)
+            .count();
         assert_eq!((r.rows.len(), r.total), (want, w.items.len()));
         assert!(r.rows.len() < r.total);
         for ru in [false, true] {
@@ -2158,7 +2301,10 @@ mod tests {
             let (shown, total) = (r.rows.len().to_string(), r.total.to_string());
             assert!(m.contains(&shown) && m.contains(&total), "{m}");
             let all = export_msg(loc, r.total, r.total, None, "C:/out/r.xlsx");
-            assert!(!all.contains(&st) && all.contains(&r.total.to_string()), "{all}");
+            assert!(
+                !all.contains(&st) && all.contains(&r.total.to_string()),
+                "{all}"
+            );
             assert!(!m.contains('{') && !all.contains('{'), "{m} / {all}");
         }
     }

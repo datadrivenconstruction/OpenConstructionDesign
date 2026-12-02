@@ -22,14 +22,24 @@ fn pole_edge(b: &mut Body, p: u32, c: &NCurve) -> u32 {
 }
 
 fn clamped(k: &[f64], p: usize) -> bool {
-    k.len() > 2 * (p + 1) - 1 && k[..=p].iter().all(|&x| x == k[0]) && k[k.len() - p - 1..].iter().all(|&x| x == k[k.len() - 1])
+    k.len() > 2 * (p + 1) - 1
+        && k[..=p].iter().all(|&x| x == k[0])
+        && k[k.len() - p - 1..].iter().all(|&x| x == k[k.len() - 1])
 }
 
 /// Control row (fixed u index `i`) or column (fixed v index `j`) as a curve.
 fn side(s: &NSurf, fixed_u: bool, idx: usize) -> Result<NCurve, String> {
     let (nu, nv) = (s.nu(), s.nv());
-    let ids: Vec<usize> = if fixed_u { (0..nv).map(|j| idx * nv + j).collect() } else { (0..nu).map(|i| i * nv + idx).collect() };
-    let (deg, knots) = if fixed_u { (s.deg_v(), s.knots_v()) } else { (s.deg_u(), s.knots_u()) };
+    let ids: Vec<usize> = if fixed_u {
+        (0..nv).map(|j| idx * nv + j).collect()
+    } else {
+        (0..nu).map(|i| i * nv + idx).collect()
+    };
+    let (deg, knots) = if fixed_u {
+        (s.deg_v(), s.knots_v())
+    } else {
+        (s.deg_u(), s.knots_u())
+    };
     NCurve::new(
         deg,
         knots.to_vec(),
@@ -41,8 +51,14 @@ fn side(s: &NSurf, fixed_u: bool, idx: usize) -> Result<NCurve, String> {
 
 fn same_pts(a: &NCurve, b: &NCurve, tol: f64) -> bool {
     a.ctrl().len() == b.ctrl().len()
-        && a.ctrl().iter().zip(b.ctrl()).all(|(p, q)| (*p - *q).len() <= tol)
-        && a.weights().iter().zip(b.weights()).all(|(p, q)| (p - q).abs() <= 1e-12 * p.abs().max(1.0))
+        && a.ctrl()
+            .iter()
+            .zip(b.ctrl())
+            .all(|(p, q)| (*p - *q).len() <= tol)
+        && a.weights()
+            .iter()
+            .zip(b.weights())
+            .all(|(p, q)| (p - q).abs() <= 1e-12 * p.abs().max(1.0))
 }
 
 fn pole(c: &NCurve, tol: f64) -> bool {
@@ -66,8 +82,18 @@ pub fn sheets(list: &[NSurf]) -> Result<Body, String> {
         let tol = 1e-9 * (1.0 + size);
         let (nu, nv) = (s.nu(), s.nv());
         // sides in loop order: v = v0 (u0 -> u1), u = u1 (v0 -> v1), v = v1, u = u0
-        let curves = [side(s, false, 0)?, side(s, true, nu - 1)?, side(s, false, nv - 1)?, side(s, true, 0)?];
-        let corner_pts: [V3; 4] = [s.ctrl()[0], s.ctrl()[(nu - 1) * nv], s.ctrl()[nu * nv - 1], s.ctrl()[nv - 1]];
+        let curves = [
+            side(s, false, 0)?,
+            side(s, true, nu - 1)?,
+            side(s, false, nv - 1)?,
+            side(s, true, 0)?,
+        ];
+        let corner_pts: [V3; 4] = [
+            s.ctrl()[0],
+            s.ctrl()[(nu - 1) * nv],
+            s.ctrl()[nu * nv - 1],
+            s.ctrl()[nv - 1],
+        ];
         let mut corner = [0u32; 4];
         for (k, p) in corner_pts.iter().enumerate() {
             corner[k] = match (0..k).find(|&q| (corner_pts[q] - *p).len() <= tol) {
@@ -88,7 +114,9 @@ pub fn sheets(list: &[NSurf]) -> Result<Body, String> {
             }
             // a seam: the opposite side is the same curve, used the other way
             let opp = (k + 2) % 4;
-            let shared = edge_of[opp].filter(|&(e, _)| !b.edges[e as usize].degenerate() && same_pts(&curves[k], &curves[opp], tol));
+            let shared = edge_of[opp].filter(|&(e, _)| {
+                !b.edges[e as usize].degenerate() && same_pts(&curves[k], &curves[opp], tol)
+            });
             if let Some((e, _)) = shared {
                 edge_of[k] = Some((e, fwd));
                 continue;
@@ -133,8 +161,18 @@ fn boundary(s: &NSurf) -> Result<([NCurve; 4], [V3; 4]), String> {
         return Err("a NURBS patch needs clamped knot vectors to give its boundary".into());
     }
     let (nu, nv) = (s.nu(), s.nv());
-    let curves = [side(s, false, 0)?, side(s, true, nu - 1)?, side(s, false, nv - 1)?, side(s, true, 0)?];
-    let corners = [s.ctrl()[0], s.ctrl()[(nu - 1) * nv], s.ctrl()[nu * nv - 1], s.ctrl()[nv - 1]];
+    let curves = [
+        side(s, false, 0)?,
+        side(s, true, nu - 1)?,
+        side(s, false, nv - 1)?,
+        side(s, true, 0)?,
+    ];
+    let corners = [
+        s.ctrl()[0],
+        s.ctrl()[(nu - 1) * nv],
+        s.ctrl()[nu * nv - 1],
+        s.ctrl()[nv - 1],
+    ];
     Ok((curves, corners))
 }
 
@@ -166,7 +204,9 @@ fn vert(b: &mut Body, p: V3, tol: f64) -> u32 {
 /// An edge already in `b` from `s` to `e` along `c` (true) or from `e` to `s` (false).
 fn find_edge(b: &Body, s: u32, e: u32, c: &NCurve, tol: f64) -> Option<(u32, bool)> {
     b.edges.iter().enumerate().find_map(|(k, ed)| {
-        let Curve::Nurbs(g) = &ed.curve else { return None };
+        let Curve::Nurbs(g) = &ed.curve else {
+            return None;
+        };
         if ed.degenerate() {
             return None;
         }
@@ -184,7 +224,11 @@ fn find_edge(b: &Body, s: u32, e: u32, c: &NCurve, tol: f64) -> Option<(u32, boo
 /// coincide are shared, a pole side is a degenerate edge of its face. Closed when every edge
 /// is used once each way (a degenerate one once).
 fn stitch(list: &[(NSurf, bool)]) -> Result<Body, String> {
-    let size = list.iter().flat_map(|f| f.0.ctrl()).map(|p| p.len()).fold(0.0, f64::max);
+    let size = list
+        .iter()
+        .flat_map(|f| f.0.ctrl())
+        .map(|p| p.len())
+        .fold(0.0, f64::max);
     let tol = 1e-6 * (1.0 + size);
     let mut b = Body::default();
     for (s, sense) in list {
@@ -305,7 +349,9 @@ fn quadric_offset(s: &NSurf, d: f64) -> Option<(NSurf, f64)> {
     let size = s.ctrl().iter().map(|p| p.len()).fold(0.0, f64::max);
     let tol = 1e-9 * (1.0 + size + d.abs());
     let &(_, _, p1, n1) = pn.first()?;
-    let &(_, _, p2, n2) = pn.iter().max_by(|a, b| (a.3 - n1).len().total_cmp(&(b.3 - n1).len()))?;
+    let &(_, _, p2, n2) = pn
+        .iter()
+        .max_by(|a, b| (a.3 - n1).len().total_cmp(&(b.3 - n1).len()))?;
     let dn = n2 - n1;
     let o = if dn.len() <= 1e-12 {
         let t = n1 * d;
@@ -322,7 +368,10 @@ fn quadric_offset(s: &NSurf, d: f64) -> Option<(NSurf, f64)> {
             mapped(s, |q| c + (q - c) * k)?
         } else {
             // a cylinder: every normal is square to the axis, the centres lie on it
-            let ax = pn.iter().map(|x| n1.cross(x.3)).max_by(|a, b| a.len().total_cmp(&b.len()))?;
+            let ax = pn
+                .iter()
+                .map(|x| n1.cross(x.3))
+                .max_by(|a, b| a.len().total_cmp(&b.len()))?;
             if ax.len() <= 1e-9 {
                 return None;
             }
@@ -331,7 +380,9 @@ fn quadric_offset(s: &NSurf, d: f64) -> Option<(NSurf, f64)> {
             let r = perp(p1 - p2).dot(dn) / dn.dot(dn);
             let k = (r - d) / r;
             let c = p1 + n1 * r;
-            let on_axis = pn.iter().all(|&(_, _, p, n)| n.dot(ax).abs() <= 1e-9 && perp(p + n * r - c).len() <= tol);
+            let on_axis = pn
+                .iter()
+                .all(|&(_, _, p, n)| n.dot(ax).abs() <= 1e-9 && perp(p + n * r - c).len() <= tol);
             if !(k > 0.0) || !on_axis {
                 return None;
             }
@@ -375,7 +426,10 @@ pub fn shell(s: &NSurf, a: f64, b: f64, tol: f64) -> Result<(Body, f64), String>
         }
         let o = nurbs::offset(s, d, tol).map_err(ne)?;
         if !o.converged {
-            return Err(format!("the offset at {d:.4} m stays {:.2} mm off", o.max_dev * 1000.0));
+            return Err(format!(
+                "the offset at {d:.4} m stays {:.2} mm off",
+                o.max_dev * 1000.0
+            ));
         }
         off.push((o.surface, o.max_dev));
     }

@@ -112,7 +112,14 @@ fn style_file() -> &'static StyleFile {
 /// Every icon set the pickers offer (onboarding, settings), in their order.
 pub fn sets() -> &'static [IconSet] {
     static V: OnceLock<Vec<IconSet>> = OnceLock::new();
-    V.get_or_init(|| style_file().sets.iter().copied().filter(|s| !s.legacy).collect())
+    V.get_or_init(|| {
+        style_file()
+            .sets
+            .iter()
+            .copied()
+            .filter(|s| !s.legacy)
+            .collect()
+    })
 }
 
 /// Every set that resolves, the retired ones included.
@@ -148,7 +155,11 @@ pub fn is_ai(name: &str) -> bool {
 
 /// Colour token of the accent layer of `name`.
 pub fn tint_token(name: &str) -> &'static str {
-    if is_ai(name) { "icon.tint.ai" } else { "icon.tint" }
+    if is_ai(name) {
+        "icon.tint.ai"
+    } else {
+        "icon.tint"
+    }
 }
 
 /// The master drawn for `px` physical pixels: never a fractional shrink of a bigger master
@@ -179,7 +190,9 @@ fn pick_table() -> &'static HashMap<&'static str, &'static str> {
 /// The file `<direction>/<master>/<name>.svg`.
 pub fn svg(dir: Direction, master: u32, name: &str) -> Option<&'static str> {
     if dir == Direction::Ribbon {
-        return ribbon_table().get(format!("{master}/{name}").as_str()).copied();
+        return ribbon_table()
+            .get(format!("{master}/{name}").as_str())
+            .copied();
     }
     if dir.is_pick() {
         return pick_table()
@@ -491,10 +504,15 @@ impl IconCache {
             // own colours: the caller's ink only fades them; a faint ink is a disabled command
             let dark = crate::theme::of(&ctx).mode == crate::theme::Mode::Dark;
             let off = color.a() < DISABLED_BELOW;
-            let layer = if off { Layer::Gray(dark) } else { Layer::Colour(dark) };
+            let layer = if off {
+                Layer::Gray(dark)
+            } else {
+                Layer::Colour(dark)
+            };
             let fade = if off { color.a() as f32 / 255.0 } else { 1.0 };
             if let Some(t) = self.layer(&ctx, name, dir, bare, logical, layer) {
-                ui.painter().image(t.id(), rect, uv, Color32::WHITE.gamma_multiply(fade));
+                ui.painter()
+                    .image(t.id(), rect, uv, Color32::WHITE.gamma_multiply(fade));
             }
             return;
         }
@@ -508,7 +526,9 @@ impl IconCache {
         }
         if let Some(t) = self.layer(&ctx, name, dir, bare, logical, Layer::Accent) {
             let fade = color.a() as f32 / 255.0;
-            let accent = crate::theme::of(&ctx).c(tint_token(bare)).gamma_multiply(fade);
+            let accent = crate::theme::of(&ctx)
+                .c(tint_token(bare))
+                .gamma_multiply(fade);
             ui.painter().image(t.id(), rect, uv, accent);
         }
     }
@@ -554,4 +574,3 @@ mod ribbon_tests;
 #[cfg(test)]
 #[path = "icons_pick_tests.rs"]
 mod pick_tests;
-

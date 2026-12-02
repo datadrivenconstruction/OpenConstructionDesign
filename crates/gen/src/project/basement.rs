@@ -97,8 +97,12 @@ fn within(ring: &[(Mm, Mm)], p: (Mm, Mm)) -> bool {
 fn fits(ring: &[(Mm, Mm)], r: &R) -> bool {
     r.0 < r.2
         && r.1 < r.3
-        && [(r.0, r.1), (r.2, r.1), (r.2, r.3), (r.0, r.3)].iter().all(|q| within(ring, *q))
-        && !ring.iter().any(|v| v.0 > r.0 && v.0 < r.2 && v.1 > r.1 && v.1 < r.3)
+        && [(r.0, r.1), (r.2, r.1), (r.2, r.3), (r.0, r.3)]
+            .iter()
+            .all(|q| within(ring, *q))
+        && !ring
+            .iter()
+            .any(|v| v.0 > r.0 && v.0 < r.2 && v.1 > r.1 && v.1 < r.3)
 }
 
 /// The largest box under the ground slab of a plate that holds `core`: grown side by side
@@ -106,12 +110,16 @@ fn fits(ring: &[(Mm, Mm)], r: &R) -> bool {
 /// millimetre. A plate's outline is not a box, and the basement stays under the building.
 fn inscribed(slab: &[(f64, f64)], core: &[R]) -> Result<((f64, f64), Mm, Mm), GenError> {
     if core.is_empty() || slab.len() < 3 {
-        return Err(infeasible("basement: the plate has no stair to take down; set basements to 0"));
+        return Err(infeasible(
+            "basement: the plate has no stair to take down; set basements to 0",
+        ));
     }
     let ring: Vec<(Mm, Mm)> = slab.iter().map(|q| (mm(q.0), mm(q.1))).collect();
     let mut r = core
         .iter()
-        .fold((Mm::MAX, Mm::MAX, Mm::MIN, Mm::MIN), |a, c| (a.0.min(c.0), a.1.min(c.1), a.2.max(c.2), a.3.max(c.3)));
+        .fold((Mm::MAX, Mm::MAX, Mm::MIN, Mm::MIN), |a, c| {
+            (a.0.min(c.0), a.1.min(c.1), a.2.max(c.2), a.3.max(c.3))
+        });
     if !fits(&ring, &r) {
         return Err(infeasible(
             "basement: the stairs and lifts of the plate do not stand in one box under it; set basements to 0",
@@ -173,7 +181,10 @@ fn free_rects(keep: &[R], w: Mm, d: Mm) -> Vec<R> {
         }
         let mut next = vec![];
         for (y0, y1) in free {
-            match open.iter().position(|o| o.1 == y0 && o.3 == y1 && o.2 == xa) {
+            match open
+                .iter()
+                .position(|o| o.1 == y0 && o.3 == y1 && o.2 == xa)
+            {
                 Some(i) => {
                     let mut o = open.remove(i);
                     o.2 = xb;
@@ -242,7 +253,13 @@ fn turn_of(ring: &[(f64, f64)]) -> f64 {
 fn core_turns(g: &PStorey) -> Vec<f64> {
     let mut out: Vec<f64> = vec![];
     for k in [RoomKind::Lift, RoomKind::Stair] {
-        for (r, _) in g.layout.rooms.iter().zip(&g.rooms).filter(|x| x.1.kind == k) {
+        for (r, _) in g
+            .layout
+            .rooms
+            .iter()
+            .zip(&g.rooms)
+            .filter(|x| x.1.kind == k)
+        {
             let t = turn_of(&r.polygon);
             if !out.iter().any(|u| (u - t).abs() < 1e-6) {
                 out.push(t);
@@ -266,11 +283,17 @@ fn core_group(rooms: &[(R, RoomKind)]) -> Vec<usize> {
         .iter()
         .position(|x| x.1 == RoomKind::Lift)
         .or_else(|| rooms.iter().position(|x| x.1 == RoomKind::Stair));
-    let Some(seed) = seed else { return (0..rooms.len()).collect() };
+    let Some(seed) = seed else {
+        return (0..rooms.len()).collect();
+    };
     let mut core = vec![seed];
     loop {
         let more: Vec<usize> = (0..rooms.len())
-            .filter(|i| !core.contains(i) && rooms[*i].1 != RoomKind::Corridor && core.iter().any(|&c| near(&rooms[c].0, &rooms[*i].0)))
+            .filter(|i| {
+                !core.contains(i)
+                    && rooms[*i].1 != RoomKind::Corridor
+                    && core.iter().any(|&c| near(&rooms[c].0, &rooms[*i].0))
+            })
             .collect();
         if more.is_empty() {
             break;
@@ -278,7 +301,9 @@ fn core_group(rooms: &[(R, RoomKind)]) -> Vec<usize> {
         core.extend(more);
     }
     let corridors: Vec<usize> = (0..rooms.len())
-        .filter(|&i| rooms[i].1 == RoomKind::Corridor && core.iter().any(|&c| near(&rooms[c].0, &rooms[i].0)))
+        .filter(|&i| {
+            rooms[i].1 == RoomKind::Corridor && core.iter().any(|&c| near(&rooms[c].0, &rooms[i].0))
+        })
         .collect();
     core.extend(corridors);
     core
@@ -302,7 +327,11 @@ struct Plan {
 
 /// The plan in the first frame of [`core_turns`] that holds it.
 fn plan(spec: &ProjectSpec, p: &GProject) -> Result<Plan, GenError> {
-    let turns = if spec.plate.is_some() { core_turns(&p.storeys[0]) } else { vec![0.0] };
+    let turns = if spec.plate.is_some() {
+        core_turns(&p.storeys[0])
+    } else {
+        vec![0.0]
+    };
     let mut first = None;
     for t in turns {
         match plan_at(spec, p, t) {
@@ -336,9 +365,17 @@ fn plan_at(spec: &ProjectSpec, p: &GProject, turn: f64) -> Result<Plan, GenError
     };
     // a plate keeps its stairs, lifts and straight corridors; a slanted or ring corridor
     // would not square into the parking grid
-    let fits_down = |gr: &crate::GRoom, k: RoomKind| kept(k) && (!plated || k != RoomKind::Corridor || is_box(&gr.polygon));
-    let all: Vec<(R, RoomKind)> =
-        g.layout.rooms.iter().zip(&g.rooms).filter(|x| fits_down(x.0, x.1.kind)).map(|x| (bbox(&x.0.polygon), x.1.kind)).collect();
+    let fits_down = |gr: &crate::GRoom, k: RoomKind| {
+        kept(k) && (!plated || k != RoomKind::Corridor || is_box(&gr.polygon))
+    };
+    let all: Vec<(R, RoomKind)> = g
+        .layout
+        .rooms
+        .iter()
+        .zip(&g.rooms)
+        .filter(|x| fits_down(x.0, x.1.kind))
+        .map(|x| (bbox(&x.0.polygon), x.1.kind))
+        .collect();
     // the rooms that stay above: a stair at the plate's perimeter, apart from the core, when
     // no box under the plate holds both; the core's own stairs and lift go down
     let mut left: Vec<R> = vec![];
@@ -351,8 +388,15 @@ fn plan_at(spec: &ProjectSpec, p: &GProject, turn: f64) -> Result<Plan, GenError
                 if core.len() == all.len() {
                     return Err(e);
                 }
-                let b = inscribed(&g.layout.slab, &core.iter().map(|&i| all[i].0).collect::<Vec<R>>()).map_err(|_| e)?;
-                left = (0..all.len()).filter(|i| !core.contains(i)).map(|i| all[i].0).collect();
+                let b = inscribed(
+                    &g.layout.slab,
+                    &core.iter().map(|&i| all[i].0).collect::<Vec<R>>(),
+                )
+                .map_err(|_| e)?;
+                left = (0..all.len())
+                    .filter(|i| !core.contains(i))
+                    .map(|i| all[i].0)
+                    .collect();
                 b
             }
         }
@@ -364,10 +408,17 @@ fn plan_at(spec: &ProjectSpec, p: &GProject, turn: f64) -> Result<Plan, GenError
         }
         (lo, mm(hi.0 - lo.0), mm(hi.1 - lo.1))
     };
-    let down = |gr: &crate::GRoom, k: RoomKind| fits_down(gr, k) && !left.contains(&bbox(&gr.polygon));
+    let down =
+        |gr: &crate::GRoom, k: RoomKind| fits_down(gr, k) && !left.contains(&bbox(&gr.polygon));
     let mut keep: Vec<(R, RoomKind)> = vec![];
     let snap = snap();
-    for (gr, pr) in g.layout.rooms.iter().zip(&g.rooms).filter(|x| down(x.0, x.1.kind)) {
+    for (gr, pr) in g
+        .layout
+        .rooms
+        .iter()
+        .zip(&g.rooms)
+        .filter(|x| down(x.0, x.1.kind))
+    {
         let local: Vec<(f64, f64)> = gr.polygon.iter().map(|q| (q.0 - o.0, q.1 - o.1)).collect();
         let mut r = bbox(&local);
         r.0 = if r.0 < snap { 0 } else { r.0 };
@@ -389,9 +440,15 @@ fn plan_at(spec: &ProjectSpec, p: &GProject, turn: f64) -> Result<Plan, GenError
     // the parking takes the whole depth
     let parks = |keep: &[(R, RoomKind)]| {
         let rects: Vec<R> = keep.iter().map(|k| k.0).collect();
-        free_rects(&rects, w, d).iter().any(|r| (r.2 - r.0).min(r.3 - r.1) >= park_min())
+        free_rects(&rects, w, d)
+            .iter()
+            .any(|r| (r.2 - r.0).min(r.3 - r.1) >= park_min())
     };
-    let cores: Vec<R> = keep.iter().filter(|k| k.1 != RoomKind::Corridor).map(|k| k.0).collect();
+    let cores: Vec<R> = keep
+        .iter()
+        .filter(|k| k.1 != RoomKind::Corridor)
+        .map(|k| k.0)
+        .collect();
     let open: Vec<(R, RoomKind)> = keep
         .iter()
         .filter_map(|&(r, k)| {
@@ -399,12 +456,32 @@ fn plan_at(spec: &ProjectSpec, p: &GProject, turn: f64) -> Result<Plan, GenError
                 return Some((r, k));
             }
             let along_x = r.2 - r.0 >= r.3 - r.1;
-            let touch = |c: &R| if along_x { c.0 < r.2 && c.2 > r.0 && (c.3 == r.1 || c.1 == r.3) } else { c.1 < r.3 && c.3 > r.1 && (c.2 == r.0 || c.0 == r.2) };
-            let span = cores.iter().filter(|c| touch(c)).fold(None, |s: Option<(Mm, Mm)>, c| {
-                let (a, b) = if along_x { (c.0.max(r.0), c.2.min(r.2)) } else { (c.1.max(r.1), c.3.min(r.3)) };
-                Some(s.map_or((a, b), |s| (s.0.min(a), s.1.max(b))))
-            })?;
-            Some((if along_x { (span.0, r.1, span.1, r.3) } else { (r.0, span.0, r.2, span.1) }, k))
+            let touch = |c: &R| {
+                if along_x {
+                    c.0 < r.2 && c.2 > r.0 && (c.3 == r.1 || c.1 == r.3)
+                } else {
+                    c.1 < r.3 && c.3 > r.1 && (c.2 == r.0 || c.0 == r.2)
+                }
+            };
+            let span = cores
+                .iter()
+                .filter(|c| touch(c))
+                .fold(None, |s: Option<(Mm, Mm)>, c| {
+                    let (a, b) = if along_x {
+                        (c.0.max(r.0), c.2.min(r.2))
+                    } else {
+                        (c.1.max(r.1), c.3.min(r.3))
+                    };
+                    Some(s.map_or((a, b), |s| (s.0.min(a), s.1.max(b))))
+                })?;
+            Some((
+                if along_x {
+                    (span.0, r.1, span.1, r.3)
+                } else {
+                    (r.0, span.0, r.2, span.1)
+                },
+                k,
+            ))
         })
         .collect();
     if !plated && !parks(&keep) && parks(&open) && open.iter().any(|k| k.1 == RoomKind::Corridor) {
@@ -433,7 +510,9 @@ fn plan_at(spec: &ProjectSpec, p: &GProject, turn: f64) -> Result<Plan, GenError
     let stays = |st: &crate::GStair| -> Result<bool, GenError> {
         let (lo, hi) = stair_box(st)?;
         let c = (mm((lo.0 + hi.0) / 2.0), mm((lo.1 + hi.1) / 2.0));
-        Ok(left.iter().any(|r| r.0 <= c.0 && c.0 <= r.2 && r.1 <= c.1 && c.1 <= r.3))
+        Ok(left
+            .iter()
+            .any(|r| r.0 <= c.0 && c.0 <= r.2 && r.1 <= c.1 && c.1 <= r.3))
     };
     let mut down_stairs = vec![];
     for st in ground.stairs.drain(..) {
@@ -450,7 +529,11 @@ fn plan_at(spec: &ProjectSpec, p: &GProject, turn: f64) -> Result<Plan, GenError
         let (x1, y1) = (hi.0 + e, hi.1 + e);
         let c = ((x0 + x1) / 2.0 - o.0, (y0 + y1) / 2.0 - o.1);
         let room = keep.iter().find(|k| {
-            k.1 == RoomKind::Stair && m(k.0 .0) <= c.0 && c.0 <= m(k.0 .2) && m(k.0 .1) <= c.1 && c.1 <= m(k.0 .3)
+            k.1 == RoomKind::Stair
+                && m(k.0 .0) <= c.0
+                && c.0 <= m(k.0 .2)
+                && m(k.0 .1) <= c.1
+                && c.1 <= m(k.0 .3)
         });
         let (x0, y0, x1, y1) = match room {
             Some((r, _)) => (
@@ -489,8 +572,15 @@ fn storey(
     n: usize,
     rules: &super::fit_rules::Rules,
 ) -> Result<PStorey, GenError> {
-    let h = spec.model.as_ref().and_then(|m| m.below.as_ref()).and_then(|b| b.height).unwrap_or(spec.floor_height);
-    let nums = (0..cells.len()).map(|i| format!("B{}{:02}", b + 1, i + 1)).collect();
+    let h = spec
+        .model
+        .as_ref()
+        .and_then(|m| m.below.as_ref())
+        .and_then(|b| b.height)
+        .unwrap_or(spec.floor_height);
+    let nums = (0..cells.len())
+        .map(|i| format!("B{}{:02}", b + 1, i + 1))
+        .collect();
     let t = tile::tile(cells, nums, pl.w, pl.d, NO_WIN, false)?;
     let mut l = t.layout;
     let below = spec.model.as_ref().and_then(|m| m.below.as_ref());
@@ -520,7 +610,14 @@ fn storey(
             keep: vec![],
         })
         .collect();
-    let (fixtures, fit) = super::furnish::furnish(&l, &rooms, h, (spec.typology, spec.traits.one_household), rules, &mut Default::default());
+    let (fixtures, fit) = super::furnish::furnish(
+        &l,
+        &rooms,
+        h,
+        (spec.typology, spec.traits.one_household),
+        rules,
+        &mut Default::default(),
+    );
     l.fixtures = fixtures;
     shift(&mut l, pl.o);
     if b + 1 < n {
@@ -538,12 +635,19 @@ fn storey(
     ];
     for (have, cap, what) in caps {
         if have > cap as usize {
-            return Err(infeasible(format!("{have} {what} in basement {}; at most {cap}", b + 1)));
+            return Err(infeasible(format!(
+                "{have} {what} in basement {}; at most {cap}",
+                b + 1
+            )));
         }
     }
-    crate::check::validate_layout(&l).map_err(|e| infeasible(format!("basement {}: {e}", b + 1)))?;
+    crate::check::validate_layout(&l)
+        .map_err(|e| infeasible(format!("basement {}: {e}", b + 1)))?;
     Ok(PStorey {
-        name: below.map_or_else(|| names::basement_name(b, spec.lang), |x| super::typology::below::level_name(spec, x, b)),
+        name: below.map_or_else(
+            || names::basement_name(b, spec.lang),
+            |x| super::typology::below::level_name(spec, x, b),
+        ),
         elevation: -((b + 1) as f64) * h,
         height: h,
         layout: l,
@@ -575,13 +679,29 @@ pub(super) fn add(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError> 
     let mut out = Vec::with_capacity(n);
     for b in 0..n {
         // a typology with levels below ground gives each level its own spaces
-        let own = match spec.model.as_ref().and_then(|m| m.below.as_ref().map(|x| (m, x))) {
-            Some((m, x)) => Some(super::typology::below::level_cells(spec, m, x, &pl.cells, b)?),
+        let own = match spec
+            .model
+            .as_ref()
+            .and_then(|m| m.below.as_ref().map(|x| (m, x)))
+        {
+            Some((m, x)) => Some(super::typology::below::level_cells(
+                spec, m, x, &pl.cells, b,
+            )?),
             None => None,
         };
-        out.push(storey(spec, &pl, own.as_deref().unwrap_or(&pl.cells), b, n, &rules)?);
+        out.push(storey(
+            spec,
+            &pl,
+            own.as_deref().unwrap_or(&pl.cells),
+            b,
+            n,
+            &rules,
+        )?);
     }
-    let mut holes = GLayout { slab_holes: pl.holes.clone(), ..GLayout::default() };
+    let mut holes = GLayout {
+        slab_holes: pl.holes.clone(),
+        ..GLayout::default()
+    };
     if pl.turn != 0.0 {
         spin(&mut holes, pl.turn);
     }
@@ -592,7 +712,12 @@ pub(super) fn add(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError> 
         if typed {
             return 0.0;
         }
-        pl.cells.iter().filter(|c| c.kind == k).map(Cell::area).sum::<f64>() * n as f64
+        pl.cells
+            .iter()
+            .filter(|c| c.kind == k)
+            .map(Cell::area)
+            .sum::<f64>()
+            * n as f64
     };
     let bays = out
         .iter()
@@ -616,10 +741,17 @@ mod tests {
     #[test]
     fn the_free_part_is_covered_once_and_runs_are_joined() {
         // a corridor across, a stair below it and a lift above, off line with each other
-        let keep = [(0, 6000, 30000, 8000), (10000, 0, 14000, 6000), (10000, 8000, 12400, 14000)];
+        let keep = [
+            (0, 6000, 30000, 8000),
+            (10000, 0, 14000, 6000),
+            (10000, 8000, 12400, 14000),
+        ];
         let free = free_rects(&keep, 30000, 14000);
         let area: Mm = free.iter().map(|r| (r.2 - r.0) * (r.3 - r.1)).sum();
-        assert_eq!(area, 30000 * 14000 - 30000 * 2000 - 4000 * 6000 - 2400 * 6000);
+        assert_eq!(
+            area,
+            30000 * 14000 - 30000 * 2000 - 4000 * 6000 - 2400 * 6000
+        );
         for (i, a) in free.iter().enumerate() {
             assert!(keep.iter().all(|k| !overlap(a, k)), "{a:?}");
             assert!(free[i + 1..].iter().all(|b| !overlap(a, b)), "{a:?}");
@@ -633,12 +765,21 @@ mod tests {
     /// of its slab run along the stair's sides and the turned stair and lift do not overlap.
     #[test]
     fn a_basement_under_a_turned_plate_is_square_to_its_core() {
-        let s = super::super::parse_spec(&serde_json::json!({"typology": "office", "floors": 4, "basements": 1,
-            "footprint": {"plot": [[0, 0], [62, 0], [50, 34], [8, 30]], "plot_setback": 3}}))
+        let s = super::super::parse_spec(
+            &serde_json::json!({"typology": "office", "floors": 4, "basements": 1,
+            "footprint": {"plot": [[0, 0], [62, 0], [50, 34], [8, 30]], "plot_setback": 3}}),
+        )
         .unwrap();
         let p = super::super::build_project(&s).unwrap_or_else(|e| panic!("{e}"));
         let g = &p.storeys[0];
-        let lift = g.layout.rooms.iter().zip(&g.rooms).find(|x| x.1.kind == RoomKind::Lift).expect("a lift").0;
+        let lift = g
+            .layout
+            .rooms
+            .iter()
+            .zip(&g.rooms)
+            .find(|x| x.1.kind == RoomKind::Lift)
+            .expect("a lift")
+            .0;
         let t = turn_of(&lift.polygon);
         assert!(t.abs() > 1e-3, "the core stands turned on this plot");
         let q = std::f64::consts::FRAC_PI_2;
@@ -646,7 +787,10 @@ mod tests {
         for i in 0..b.len() {
             let (a, c) = (b[i], b[(i + 1) % b.len()]);
             let off = ((c.1 - a.1).atan2(c.0 - a.0) - t).rem_euclid(q);
-            assert!(off.min(q - off) < 1e-6, "slab side {a:?}-{c:?} off the core by {off}");
+            assert!(
+                off.min(q - off) < 1e-6,
+                "slab side {a:?}-{c:?} off the core by {off}"
+            );
         }
     }
 
@@ -654,14 +798,23 @@ mod tests {
     /// hole through the ground slab round its own flights.
     #[test]
     fn a_stair_hole_lies_round_its_stair_wherever_it_stands() {
-        let s = super::super::parse_spec(&serde_json::json!({"typology": "hospital_wing", "floors": 4, "basements": 1})).unwrap();
+        let s = super::super::parse_spec(
+            &serde_json::json!({"typology": "hospital_wing", "floors": 4, "basements": 1}),
+        )
+        .unwrap();
         let p = super::super::build_project(&s).unwrap_or_else(|e| panic!("{e}"));
         let g = &p.storeys[0].layout;
-        assert!(g.stairs.iter().any(|st| st.origin.0 > 50.0), "a stair far along the wing");
+        assert!(
+            g.stairs.iter().any(|st| st.origin.0 > 50.0),
+            "a stair far along the wing"
+        );
         for st in &g.stairs {
             let (lo, hi) = stair_box(st).unwrap();
             let c = ((lo.0 + hi.0) / 2.0, (lo.1 + hi.1) / 2.0);
-            assert!(g.slab_holes.iter().any(|h| crate::check::inside(h, c)), "no hole round the stair at {c:?}");
+            assert!(
+                g.slab_holes.iter().any(|h| crate::check::inside(h, c)),
+                "no hole round the stair at {c:?}"
+            );
         }
     }
 }
@@ -672,8 +825,22 @@ mod box_tests {
     /// plated basement kept no corridor and was refused for having none.
     #[test]
     fn a_box_with_shared_vertices_on_its_sides_is_a_box() {
-        let r = [(0.0, 0.0), (4.0, 0.0), (9.0, 0.0), (9.0, 2.0), (3.0, 2.0), (0.0, 2.0)];
+        let r = [
+            (0.0, 0.0),
+            (4.0, 0.0),
+            (9.0, 0.0),
+            (9.0, 2.0),
+            (3.0, 2.0),
+            (0.0, 2.0),
+        ];
         assert!(super::is_box(&r));
-        assert!(!super::is_box(&[(0.0, 0.0), (9.0, 0.0), (9.0, 2.0), (4.0, 2.0), (4.0, 5.0), (0.0, 5.0)]));
+        assert!(!super::is_box(&[
+            (0.0, 0.0),
+            (9.0, 0.0),
+            (9.0, 2.0),
+            (4.0, 2.0),
+            (4.0, 5.0),
+            (0.0, 5.0)
+        ]));
     }
 }

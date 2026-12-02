@@ -156,7 +156,9 @@ impl Bodies {
         ray: &ddc_render::Ray,
         q: &Query,
     ) -> Option<FeatureHit> {
-        self.hits_in(scene, ray, q).iter().find_map(|h| feature_of_hit(m, h))
+        self.hits_in(scene, ray, q)
+            .iter()
+            .find_map(|h| feature_of_hit(m, h))
     }
 }
 
@@ -216,7 +218,13 @@ pub struct Picks {
 
 impl Picks {
     /// A click on a feature; the spec of the measurement this click completes, if any.
-    pub fn click(&mut self, m: &Model, mode: Mode, view: ViewKey, a: Anchor) -> Option<MeasureSpec> {
+    pub fn click(
+        &mut self,
+        m: &Model,
+        mode: Mode,
+        view: ViewKey,
+        a: Anchor,
+    ) -> Option<MeasureSpec> {
         self.anchors.push(a);
         if self.anchors.len() < mode.arity() {
             return None;
@@ -241,7 +249,13 @@ pub enum Lens {
 impl Lens {
     /// The picks so far plus the hovered feature, when they complete a measurement; otherwise
     /// the hovered feature's own area.
-    pub fn hover(m: &Model, mode: Mode, view: ViewKey, picks: &Picks, hit: Option<&FeatureHit>) -> Lens {
+    pub fn hover(
+        m: &Model,
+        mode: Mode,
+        view: ViewKey,
+        picks: &Picks,
+        hit: Option<&FeatureHit>,
+    ) -> Lens {
         hit.map_or(Lens::Off, |h| Lens::over(m, mode, view, picks, &h.anchor))
     }
 
@@ -294,7 +308,11 @@ pub fn draw3d(
                 .map(|q| Vec3::new(q[0] as f32, q[1] as f32, q[2] as f32))
                 .collect();
             let text = crate::tools::measure::info_text(ed, i);
-            let col = if i.state == ddc_model::MeasureState::Live { fg } else { warn };
+            let col = if i.state == ddc_model::MeasureState::Live {
+                fg
+            } else {
+                warn
+            };
             if let [a, b, ..] = pts[..] {
                 super::paint::dim(painter, cam, a, b, &text, col, bg);
             } else if let Some(a) = pts.first().and_then(|a| cam.to_screen(*a)) {
@@ -352,7 +370,8 @@ mod tests {
     fn feature_at_wall_face_gives_dimref() {
         let (m, _, w) = room();
         // inner face of the south wall (y = 0.2), seen from inside
-        let f = feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.2, 1.5), Vec3::Y)).unwrap();
+        let f =
+            feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.2, 1.5), Vec3::Y)).unwrap();
         assert_eq!(
             f.anchor,
             Anchor::Dim(DimRef::WallEnd {
@@ -361,8 +380,15 @@ mod tests {
                 end: 0
             })
         );
-        let f = feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.0, 1.5), -Vec3::Y)).unwrap();
-        assert!(matches!(f.anchor, Anchor::Dim(DimRef::WallEnd { face: 0, .. })));
+        let f = feature_of_hit(
+            &m,
+            &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.0, 1.5), -Vec3::Y),
+        )
+        .unwrap();
+        assert!(matches!(
+            f.anchor,
+            Anchor::Dim(DimRef::WallEnd { face: 0, .. })
+        ));
     }
 
     #[test]
@@ -370,10 +396,24 @@ mod tests {
         use super::super::snap::{Snap, SnapKind};
         let (m, _, w) = room();
         let h = hit(Cat::Wall, w[0], Vec3::new(3.0, 0.2, 1.5), Vec3::Y);
-        let face = Snap { kind: SnapKind::Face, p: h.point, px: 0.0, refs: [None, None] };
+        let face = Snap {
+            kind: SnapKind::Face,
+            p: h.point,
+            px: 0.0,
+            refs: [None, None],
+        };
         let a = anchored(&m, face, &[h]);
-        assert!(matches!(a.anchor, Some(Anchor::Dim(DimRef::WallEnd { face: 1, .. }))), "{:?}", a.anchor);
-        let vtx = Snap { kind: SnapKind::Vertex, p: h.point, px: 0.0, refs: [None, None] };
+        assert!(
+            matches!(a.anchor, Some(Anchor::Dim(DimRef::WallEnd { face: 1, .. }))),
+            "{:?}",
+            a.anchor
+        );
+        let vtx = Snap {
+            kind: SnapKind::Vertex,
+            p: h.point,
+            px: 0.0,
+            refs: [None, None],
+        };
         assert_eq!(anchored(&m, vtx, &[h]).anchor, None);
     }
 
@@ -399,7 +439,9 @@ mod tests {
         let f = feature_of_hit(&m, &h).unwrap();
         let want = m.mass_face_anchor(id, ddc_geom::csg::ftag(1, 3)).unwrap();
         assert_eq!(f.anchor, want);
-        assert!(matches!(f.anchor, Anchor::MassFace { ftag, .. } if ftag == ddc_geom::csg::ftag(1, 3)));
+        assert!(
+            matches!(f.anchor, Anchor::MassFace { ftag, .. } if ftag == ddc_geom::csg::ftag(1, 3))
+        );
     }
 
     #[test]
@@ -407,7 +449,8 @@ mod tests {
         let (m, lv, w) = room();
         let view = ViewKey::Plan(lv);
         let before = m.undo_kept().len();
-        let h1 = feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.2, 1.5), Vec3::Y)).unwrap();
+        let h1 =
+            feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.2, 1.5), Vec3::Y)).unwrap();
         // one face alone: its own reading, some value or none, but a lens
         assert!(matches!(
             Lens::hover(&m, Mode::Clear, view, &Picks::default(), Some(&h1)),
@@ -415,13 +458,20 @@ mod tests {
         ));
         let mut p = Picks::default();
         p.anchors.push(h1.anchor.clone());
-        let h2 = feature_of_hit(&m, &hit(Cat::Wall, w[2], Vec3::new(3.0, 3.8, 1.5), -Vec3::Y)).unwrap();
+        let h2 = feature_of_hit(
+            &m,
+            &hit(Cat::Wall, w[2], Vec3::new(3.0, 3.8, 1.5), -Vec3::Y),
+        )
+        .unwrap();
         match Lens::hover(&m, Mode::Clear, view, &p, Some(&h2)) {
             Lens::Hover(MeasureValue::Ok(v)) => assert!((v - 3.6).abs() < 1e-9),
             other => panic!("{other:?}"),
         }
         assert_eq!(m.undo_kept().len(), before);
-        assert!(m.measures_in_view(view).unwrap().is_empty(), "nothing saved");
+        assert!(
+            m.measures_in_view(view).unwrap().is_empty(),
+            "nothing saved"
+        );
         assert_eq!(Lens::hover(&m, Mode::Clear, view, &p, None), Lens::Off);
     }
 
@@ -430,8 +480,13 @@ mod tests {
         let (m, lv, w) = room();
         let view = ViewKey::Plan(lv);
         let mut p3 = Picks::default();
-        let a = feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.2, 1.5), Vec3::Y)).unwrap();
-        let b = feature_of_hit(&m, &hit(Cat::Wall, w[2], Vec3::new(2.0, 3.8, 0.5), -Vec3::Y)).unwrap();
+        let a =
+            feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.2, 1.5), Vec3::Y)).unwrap();
+        let b = feature_of_hit(
+            &m,
+            &hit(Cat::Wall, w[2], Vec3::new(2.0, 3.8, 0.5), -Vec3::Y),
+        )
+        .unwrap();
         assert!(p3.click(&m, Mode::Clear, view, a.anchor).is_none());
         let s3 = p3.click(&m, Mode::Clear, view, b.anchor).unwrap();
         let mut pp = Picks::default();
@@ -457,7 +512,13 @@ mod tests {
         let lv = ed.level;
         let wt = ed
             .model
-            .add_wall_type("PT", &[LayerSpec { material: "B".into(), thickness: 0.2 }])
+            .add_wall_type(
+                "PT",
+                &[LayerSpec {
+                    material: "B".into(),
+                    thickness: 0.2,
+                }],
+            )
             .unwrap();
         let c = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
         let specs: Vec<WallSpec> = (0..4)
@@ -474,12 +535,28 @@ mod tests {
         ed.model.add_walls(&specs).unwrap();
         let steps = ed.model.journal_len().unwrap();
         let mut t = MeasureTool::new(Mode::Clear);
-        assert!(matches!(t.click(&mut ed, ddc_geom::v2(1.0, 0.21), 0.05), MeasureOut::Nothing));
-        assert!(matches!(t.click(&mut ed, ddc_geom::v2(5.0, 3.79), 0.05), MeasureOut::Done));
-        assert!(matches!(t.click(&mut ed, ddc_geom::v2(3.0, 2.0), 0.05), MeasureOut::Refused(_)));
+        assert!(matches!(
+            t.click(&mut ed, ddc_geom::v2(1.0, 0.21), 0.05),
+            MeasureOut::Nothing
+        ));
+        assert!(matches!(
+            t.click(&mut ed, ddc_geom::v2(5.0, 3.79), 0.05),
+            MeasureOut::Done
+        ));
+        assert!(matches!(
+            t.click(&mut ed, ddc_geom::v2(3.0, 2.0), 0.05),
+            MeasureOut::Refused(_)
+        ));
         let list = ed.model.measures_in_view(ViewKey::Plan(lv)).unwrap();
         assert_eq!(list.len(), 1);
-        assert!((match list[0].value { MeasureValue::Ok(v) => v, o => panic!("{o:?}") } - 3.6).abs() < 1e-9);
+        assert!(
+            (match list[0].value {
+                MeasureValue::Ok(v) => v,
+                o => panic!("{o:?}"),
+            } - 3.6)
+                .abs()
+                < 1e-9
+        );
         assert_eq!(ed.model.journal_len().unwrap(), steps + 1);
         assert!(t.picks.anchors.is_empty());
     }
@@ -490,7 +567,13 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
         let wt = m
-            .add_wall_type("W", &[LayerSpec { material: "B".into(), thickness: 0.2 }])
+            .add_wall_type(
+                "W",
+                &[LayerSpec {
+                    material: "B".into(),
+                    thickness: 0.2,
+                }],
+            )
             .unwrap();
         let specs: Vec<WallSpec> = (0..10_000)
             .map(|k| WallSpec {

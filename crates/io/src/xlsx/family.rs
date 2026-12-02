@@ -86,7 +86,11 @@ pub(crate) fn known_heads(fam: &FamilySheet) -> HashSet<String> {
     let mut out: HashSet<String> = ["id"].iter().map(|h| units::norm(h)).collect();
     out.extend(READ_ONLY.iter().map(|h| units::norm(h)));
     out.insert(units::norm(DELETE_HEAD));
-    out.extend(fam.cols.iter().map(|c| units::norm(&c.header(Units::Metric))));
+    out.extend(
+        fam.cols
+            .iter()
+            .map(|c| units::norm(&c.header(Units::Metric))),
+    );
     out
 }
 
@@ -125,12 +129,18 @@ fn pinned_reason(table: &str, id: i64) -> String {
 /// A pinned element (or one hosting a pinned element) refuses a delete from the book.
 fn pin_blocks(model: &Model, table: &'static str, id: i64) -> Result<bool, String> {
     let del = [ddc_model::Edit::Delete { table, id }];
-    model.split_pinned(&del).map(|(_, p)| !p.is_empty()).map_err(|e| e.to_string())
+    model
+        .split_pinned(&del)
+        .map(|(_, p)| !p.is_empty())
+        .map_err(|e| e.to_string())
 }
 
 /// The props without those that would move or delete a pinned element: (the rest, skipped
 /// (table, id)). Backstop for the apply; the import already leaves them out with a reason.
-pub fn split_pinned_props(model: &Model, props: &[PropEdit]) -> Result<(Vec<PropEdit>, Vec<(String, i64)>), String> {
+pub fn split_pinned_props(
+    model: &Model,
+    props: &[PropEdit],
+) -> Result<(Vec<PropEdit>, Vec<(String, i64)>), String> {
     let (mut keep, mut skipped) = (vec![], vec![]);
     for p in props {
         let blocked = if p.delete {
@@ -167,17 +177,14 @@ fn flag(d: &Data) -> Result<bool, String> {
     match units::delete_word(d) {
         units::DelWord::Yes => Ok(true),
         units::DelWord::No => Ok(false),
-        units::DelWord::Unknown(other) => {
-            Err(super::msg::fill_template(super::msg::DELETE_UNKNOWN.1, &[other.as_str()]))
-        }
+        units::DelWord::Unknown(other) => Err(super::msg::fill_template(
+            super::msg::DELETE_UNKNOWN.1,
+            &[other.as_str()],
+        )),
     }
 }
 
-const READ_ONLY: [&str; 3] = [
-    "level (read-only)",
-    "name (read-only)",
-    "kind (read-only)",
-];
+const READ_ONLY: [&str; 3] = ["level (read-only)", "name (read-only)", "kind (read-only)"];
 
 fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
@@ -212,7 +219,13 @@ fn base_rows(model: &Model, table: &str) -> Result<Base, String> {
         names.contains("name"),
         names.contains("kind"),
     ];
-    let pick = |on: bool, e: &str| if on { e.to_string() } else { "NULL".to_string() };
+    let pick = |on: bool, e: &str| {
+        if on {
+            e.to_string()
+        } else {
+            "NULL".to_string()
+        }
+    };
     let sql = format!(
         "SELECT t.id,{},{},{} FROM \"{table}\" t {} ORDER BY t.id",
         pick(has[0], "lv.name"),
@@ -237,10 +250,10 @@ fn base_rows(model: &Model, table: &str) -> Result<Base, String> {
 }
 
 fn book_units(wb: &mut Xlsx<std::io::BufReader<std::fs::File>>) -> Units {
-    let t = wb
-        .worksheet_range(INFO)
-        .ok()
-        .and_then(|r| r.get_value((0, 1)).map(|d| d.to_string().to_ascii_lowercase()));
+    let t = wb.worksheet_range(INFO).ok().and_then(|r| {
+        r.get_value((0, 1))
+            .map(|d| d.to_string().to_ascii_lowercase())
+    });
     match t {
         Some(t) if t.trim() == "imperial" => Units::Imperial,
         _ => Units::Metric,
@@ -252,10 +265,15 @@ fn options(model: &Model, c: &FamilyCol) -> Vec<(i64, String)> {
     let out: Vec<(i64, String)> = match c.dim {
         FamDim::Type(t) => model
             .sql()
-            .prepare(&format!("SELECT id,CAST(name AS TEXT) FROM \"{t}\" ORDER BY id"))
+            .prepare(&format!(
+                "SELECT id,CAST(name AS TEXT) FROM \"{t}\" ORDER BY id"
+            ))
             .and_then(|mut st| {
                 let rows = st.query_map([], |r| {
-                    Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?.unwrap_or_default()))
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                    ))
                 })?;
                 let v: Vec<(i64, String)> = rows.flatten().collect();
                 Ok(v)
@@ -270,7 +288,9 @@ fn options(model: &Model, c: &FamilyCol) -> Vec<(i64, String)> {
             .collect(),
         _ => vec![],
     };
-    out.into_iter().filter(|(_, s)| !s.trim().is_empty()).collect()
+    out.into_iter()
+        .filter(|(_, s)| !s.trim().is_empty())
+        .collect()
 }
 
 fn same_name(a: &str, b: &str) -> bool {
@@ -303,7 +323,10 @@ fn by_name(opts: &[(i64, String)], c: &FamilyCol, s: &str) -> Option<Result<f64,
             } else {
                 super::msg::FAM_CHOICE_AMBIGUOUS
             };
-            Some(Err(super::msg::fill_template(tpl, &[s.trim(), &ids.join(", ")])))
+            Some(Err(super::msg::fill_template(
+                tpl,
+                &[s.trim(), &ids.join(", ")],
+            )))
         }
     }
 }
@@ -363,8 +386,10 @@ pub(crate) fn write_sheet(
     let mut params = super::extra::param_cols(model, fam.sheet, &ids, u, &mut taken)?;
     let mut params_base = params.clone();
     if super::baseline::kept_on(fam.sheet) {
-        let mut id_rows: Vec<Vec<super::export::V>> =
-            ids.iter().map(|i| vec![super::export::V::N(*i as f64)]).collect();
+        let mut id_rows: Vec<Vec<super::export::V>> = ids
+            .iter()
+            .map(|i| vec![super::export::V::N(*i as f64)])
+            .collect();
         super::baseline::overlay(fam.sheet, &[], &mut id_rows, &mut params, true);
         super::baseline::overlay(fam.sheet, &[], &mut id_rows, &mut params_base, false);
     }
@@ -375,7 +400,8 @@ pub(crate) fn write_sheet(
     heads.extend(users.iter().map(|x| (x.header.clone(), true)));
     for (j, (h, edit)) in heads.iter().enumerate() {
         let f = if *edit { &head_rw } else { &head_ro };
-        ws.write_string_with_format(top, j as u16, h, f).map_err(err)?;
+        ws.write_string_with_format(top, j as u16, h, f)
+            .map_err(err)?;
         ws.set_column_width(j as u16, (h.chars().count() as f64 + 4.0).max(12.0))
             .map_err(err)?;
     }
@@ -399,7 +425,10 @@ pub(crate) fn write_sheet(
                 };
                 match cut {
                     Some(done) => done.map_err(err)?,
-                    None => ws.write_string_with_format(r, j, s, &grey).map(|_| ()).map_err(err)?,
+                    None => ws
+                        .write_string_with_format(r, j, s, &grey)
+                        .map(|_| ())
+                        .map_err(err)?,
                 }
                 j += 1;
             }
@@ -415,7 +444,9 @@ pub(crate) fn write_sheet(
             let Some(v) = v else { continue };
             match label_in(&opts[n], v) {
                 // Text format: a type named `007` is not retyped into the number 7
-                Some(name) => ws.write_string_with_format(r, col, name, &name_fmt).map(|_| ()),
+                Some(name) => ws
+                    .write_string_with_format(r, col, name, &name_fmt)
+                    .map(|_| ()),
                 None => ws.write_number(r, col, to_cell(c, v, k)).map(|_| ()),
             }
             .map_err(err)?;
@@ -454,14 +485,17 @@ pub(crate) fn write_sheet(
         .iter()
         .enumerate()
         .map(|(i, (id, _))| {
-            let mut v: Vec<super::export::V> = fam
-                .cols
-                .iter()
-                .map(|c| match super::baseline::kept_cell(fam.sheet, *id, c.key) {
-                    Some((_, BVal::N(b))) => super::export::V::N(b),
-                    _ => (c.get)(model, *id).map_or(super::export::V::Blank, super::export::V::N),
-                })
-                .collect();
+            let mut v: Vec<super::export::V> =
+                fam.cols
+                    .iter()
+                    .map(
+                        |c| match super::baseline::kept_cell(fam.sheet, *id, c.key) {
+                            Some((_, BVal::N(b))) => super::export::V::N(b),
+                            _ => (c.get)(model, *id)
+                                .map_or(super::export::V::Blank, super::export::V::N),
+                        },
+                    )
+                    .collect();
             v.extend(
                 params_base
                     .iter()
@@ -485,7 +519,11 @@ pub(crate) fn write_sheet(
         })
         .collect();
     let mut keys: Vec<String> = fam.cols.iter().map(|c| c.key.to_string()).collect();
-    keys.extend(params_base.iter().map(|x| super::baseline::extra_key(&x.header)));
+    keys.extend(
+        params_base
+            .iter()
+            .map(|x| super::baseline::extra_key(&x.header)),
+    );
     keys.extend(fam.cols.iter().filter(|c| named(c)).map(name_key));
     super::baseline::record_raw(fam.sheet, keys, rows);
     Ok(())
@@ -522,7 +560,13 @@ fn number_or(d: &Data) -> Result<f64, String> {
             .map_err(|e| units::num_reason(e, s, format!("not a number: '{}'", text(d)))),
         _ => Err(format!("not a number: '{}'", text(d))),
     };
-    v.and_then(|x| if x.is_finite() { Ok(x) } else { Err(format!("not a number: '{}'", text(d))) })
+    v.and_then(|x| {
+        if x.is_finite() {
+            Ok(x)
+        } else {
+            Err(format!("not a number: '{}'", text(d)))
+        }
+    })
 }
 
 fn text(d: &Data) -> String {
@@ -534,7 +578,13 @@ fn text(d: &Data) -> String {
 }
 
 /// Cell -> model value (metres, radians, id or index), or the reason it is refused.
-fn parse(model: &Model, opts: &[(i64, String)], c: &FamilyCol, d: &Data, k: f64) -> Result<f64, String> {
+fn parse(
+    model: &Model,
+    opts: &[(i64, String)],
+    c: &FamilyCol,
+    d: &Data,
+    k: f64,
+) -> Result<f64, String> {
     // a type or choice may be named; a number (older books) is the id or index as before
     if let (FamDim::Type(_) | FamDim::Choice(_), Data::String(s)) = (c.dim, d) {
         if let Some(r) = by_name(opts, c, s) {
@@ -614,7 +664,11 @@ fn family_held(
     bl: Option<&super::baseline::Base>,
     rep: &Report,
 ) -> Result<usize, String> {
-    let live: HashSet<i64> = base_rows(model, fam.table)?.rows.iter().map(|r| r.0).collect();
+    let live: HashSet<i64> = base_rows(model, fam.table)?
+        .rows
+        .iter()
+        .map(|r| r.0)
+        .collect();
     Ok(super::import::sheet_held(bl, rep, fam.sheet, Some(&live)))
 }
 
@@ -633,19 +687,27 @@ fn read_sheet(
     let (r0, c0) = range.start().unwrap_or((0, 0));
     let mut known: Vec<String> = READ_ONLY.iter().map(|n| units::norm(n)).collect();
     known.push(units::norm(DELETE_HEAD));
-    known.extend(fam.cols.iter().map(|c| units::norm(&c.header(Units::Metric))));
+    known.extend(
+        fam.cols
+            .iter()
+            .map(|c| units::norm(&c.header(Units::Metric))),
+    );
     let h = super::book::find_header(range, &known, |row| {
         row.iter().map(|t| units::norm(t)).collect()
     });
     // a cleared sheet, or only its header left where it held elements: they stay, named
     let none_below = |n: usize| {
-        range.rows().skip(n).all(|r| r.iter().all(super::import::blank))
+        range
+            .rows()
+            .skip(n)
+            .all(|r| r.iter().all(super::import::blank))
     };
     let cleared = none_below(0);
     if cleared || none_below(h + 1) {
         let held = family_held(model, fam, bl, rep)?;
         if cleared || held > 0 {
-            rep.sheet_issues.push(SheetIssue::new(sheet, SheetIssueKind::Empty, held));
+            rep.sheet_issues
+                .push(SheetIssue::new(sheet, SheetIssueKind::Empty, held));
             return Ok(());
         }
     }
@@ -654,7 +716,10 @@ fn read_sheet(
     let Some(head) = it.next() else {
         return Ok(());
     };
-    let head: Vec<String> = head.iter().map(|d| d.to_string().trim().to_string()).collect();
+    let head: Vec<String> = head
+        .iter()
+        .map(|d| d.to_string().trim().to_string())
+        .collect();
     let normed: Vec<String> = head.iter().map(|h| units::norm(h)).collect();
     // a parameter sheet in its own layout (no family marker) is read by the main import alone
     if super::param_sheet(sheet).is_some() && !normed.contains(&units::norm(READ_ONLY[0])) {
@@ -683,7 +748,13 @@ fn read_sheet(
         });
     };
     let Some(idc) = at("id") else {
-        reject(rep, r0 + 1, c0 + 1, "id", "required column missing in header".into());
+        reject(
+            rep,
+            r0 + 1,
+            c0 + 1,
+            "id",
+            "required column missing in header".into(),
+        );
         return Ok(());
     };
     let ro: Vec<Option<usize>> = READ_ONLY.iter().map(|n| at(n)).collect();
@@ -725,7 +796,11 @@ fn read_sheet(
     let fields: Vec<(usize, f64, bool, bool)> = std::iter::once((idc, 1.0, true, false))
         .chain(ro.iter().flatten().map(|&i| (i, 1.0, false, false)))
         .chain(delcol.map(|i| (i, 1.0, false, false)))
-        .chain(props.iter().map(|(i, c, k)| (*i, *k, false, c.dim == FamDim::Len)))
+        .chain(
+            props
+                .iter()
+                .map(|(i, c, k)| (*i, *k, false, c.dim == FamDim::Len)),
+        )
         .collect();
     let mut groups: Vec<super::dup_cols::Group> = vec![];
     for (keep, k, names_row, len) in fields {
@@ -739,7 +814,11 @@ fn read_sheet(
             .collect();
         if !copies.is_empty() {
             known.extend(copies.iter().map(|c| c.0));
-            groups.push(super::dup_cols::Group { keep: (keep, k), copies, names_row });
+            groups.push(super::dup_cols::Group {
+                keep: (keep, k),
+                copies,
+                names_row,
+            });
         }
     }
     // parameter and phase columns of a category sheet are read by the main import
@@ -762,14 +841,28 @@ fn read_sheet(
     let mut seen = HashSet::new();
     // an unreadable id cannot be told from a deleted row
     let mut bad_id = false;
-    let mut rows: Vec<(u32, Vec<Data>)> =
-        it.enumerate().map(|(n, r)| (r0 + 2 + n as u32, r.to_vec())).collect();
+    let mut rows: Vec<(u32, Vec<Data>)> = it
+        .enumerate()
+        .map(|(n, r)| (r0 + 2 + n as u32, r.to_vec()))
+        .collect();
     let mut mg = super::merge::apply(sheet, r0, c0, &head, Some(idc), merged, &mut rows, rep);
-    let view = super::dup_cols::Sheet { name: sheet, r0: r0 + 1, c0, head: &head, rows: &rows };
+    let view = super::dup_cols::Sheet {
+        name: sheet,
+        r0: r0 + 1,
+        c0,
+        head: &head,
+        rows: &rows,
+    };
     super::dup_cols::check(&view, &groups, &mut mg.covered, rep);
     if let Some(r) = mg.id_row {
         if delete_missing {
-            reject(rep, r, c0 + idc as u32 + 1, "id", super::import::NO_DELETES.into());
+            reject(
+                rep,
+                r,
+                c0 + idc as u32 + 1,
+                "id",
+                super::import::NO_DELETES.into(),
+            );
         }
         bad_id = true;
     }
@@ -800,7 +893,13 @@ fn read_sheet(
         let id = match number(idd).filter(|v| v.fract() == 0.0) {
             Some(v) => v as i64,
             None => {
-                reject(rep, rno, idcol, "id", format!("not an integer: '{}'", text(idd)));
+                reject(
+                    rep,
+                    rno,
+                    idcol,
+                    "id",
+                    format!("not an integer: '{}'", text(idd)),
+                );
                 if delete_missing {
                     // same text as the main import; only this sheet's deletes are skipped
                     reject(rep, rno, idcol, "id", super::import::NO_DELETES.into());
@@ -810,7 +909,8 @@ fn read_sheet(
             }
         };
         if !seen.insert(id) {
-            let why = format!("duplicate id {id}; row ignored (clear the id to create a new element)");
+            let why =
+                format!("duplicate id {id}; row ignored (clear the id to create a new element)");
             skip(rep, rno, idcol, "id", id, why);
             continue;
         }
@@ -859,7 +959,14 @@ fn read_sheet(
                 && units::num_text(cell(i), &now[j], units::book_dec()) == units::NumText::Same;
             if !coerced && !units::same_text(&text(cell(i)), &now[j]) {
                 let why = super::msg::fill_template(super::msg::READ_ONLY.1, &[now[j].trim()]);
-                skip(rep, rno, c0 + i as u32 + 1, &super::msg::column_label(&head[i], READ_ONLY[j]), id, why);
+                skip(
+                    rep,
+                    rno,
+                    c0 + i as u32 + 1,
+                    &super::msg::column_label(&head[i], READ_ONLY[j]),
+                    id,
+                    why,
+                );
             }
         }
         for (n, (i, c, k)) in props.iter().enumerate() {
@@ -952,7 +1059,8 @@ fn read_sheet(
                     continue;
                 }
                 if !eq(bn, cur) {
-                    let show = |x: Option<f64>| x.map_or(String::new(), |x| shown_in(opts, c, x, *k));
+                    let show =
+                        |x: Option<f64>| x.map_or(String::new(), |x| shown_in(opts, c, x, *k));
                     let take = super::baseline::taken(sheet, rno, col);
                     rep.conflicts.push(Conflict {
                         sheet: sheet.into(),
@@ -967,7 +1075,13 @@ fn read_sheet(
                     });
                     if !take {
                         let (bk, bs) = (BVal::N(v), bn.map_or(BVal::Blank, BVal::N));
-                        rep.kept.extend(super::baseline::KeptCell::new(sheet, Some(id), c.key, bk, bs));
+                        rep.kept.extend(super::baseline::KeptCell::new(
+                            sheet,
+                            Some(id),
+                            c.key,
+                            bk,
+                            bs,
+                        ));
                         continue;
                     }
                 }
@@ -981,7 +1095,12 @@ fn read_sheet(
                 old: cur.map_or(String::new(), |x| shown_in(opts, c, x, *k)),
                 new: shown_in(opts, c, v, *k),
             });
-            rep.applied_cells.extend(super::baseline::AppliedCell::new(sheet, Some(id), c.key, BVal::N(v)));
+            rep.applied_cells.extend(super::baseline::AppliedCell::new(
+                sheet,
+                Some(id),
+                c.key,
+                BVal::N(v),
+            ));
             rep.props.push(PropEdit {
                 sheet: sheet.into(),
                 table: fam.table,
@@ -1074,7 +1193,11 @@ pub(crate) fn read(
     let mut wb: Xlsx<_> = open_workbook(path).map_err(|e| format!("cannot open workbook: {e}"))?;
     let names = wb.sheet_names();
     let u = book_units(&mut wb);
-    let _dec = units::DecGuard::set(wb.worksheet_range(INFO).ok().and_then(|r| super::import::info_dec(&r)));
+    let _dec = units::DecGuard::set(
+        wb.worksheet_range(INFO)
+            .ok()
+            .and_then(|r| super::import::info_dec(&r)),
+    );
     let bl = super::baseline::read(&mut wb);
     for fam in fams.iter().filter(|f| names.iter().any(|n| n == f.sheet)) {
         // the main read has already named this sheet and read nothing from it
@@ -1085,14 +1208,24 @@ pub(crate) fn read(
             Err(_) => Some(SheetIssueKind::Unreadable),
             Ok(range) if wb.worksheet_formula(fam.sheet).is_ok() => {
                 let merged = super::merge::regions(&mut wb, fam.sheet);
-                read_sheet(model, fam, &range, &merged, u, delete_missing, rep, bl.as_ref())?;
+                read_sheet(
+                    model,
+                    fam,
+                    &range,
+                    &merged,
+                    u,
+                    delete_missing,
+                    rep,
+                    bl.as_ref(),
+                )?;
                 None
             }
             Ok(_) => Some(SheetIssueKind::FormulasUnreadable),
         };
         if let Some(kind) = bad {
             let held = family_held(model, fam, bl.as_ref(), rep)?;
-            rep.sheet_issues.push(SheetIssue::new(fam.sheet, kind, held));
+            rep.sheet_issues
+                .push(SheetIssue::new(fam.sheet, kind, held));
         }
     }
     Ok(())
@@ -1155,7 +1288,9 @@ pub fn import_xlsx_families_take_keyed(
     take: &super::baseline::Take,
     dec: &KeyDecisions,
 ) -> Result<Report, String> {
-    super::baseline::with_take(take, || import_xlsx_families_keyed(model, path, opts, fams, dec))
+    super::baseline::with_take(take, || {
+        import_xlsx_families_keyed(model, path, opts, fams, dec)
+    })
 }
 
 /// `import_xlsx_families_take_keyed` with a progress/cancel hook on the book read; a stop gives
@@ -1200,7 +1335,13 @@ pub fn import_xlsx_families_keyed(
     };
     let mut rep = import_xlsx_keyed(model, path, dry, dec)?;
     // a book without baseline deletes nothing, family rows included
-    read(model, path, fams, opts.delete_missing && !rep.no_base, &mut rep)?;
+    read(
+        model,
+        path,
+        fams,
+        opts.delete_missing && !rep.no_base,
+        &mut rep,
+    )?;
     super::import::note_annotations(model, &mut rep, fams);
     // the model changes from here: a stop is no longer safe
     super::import_gate::off();

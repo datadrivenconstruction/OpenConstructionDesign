@@ -85,7 +85,10 @@ fn fit(pts: &[P]) -> Option<(Line, f64)> {
         return None;
     }
     let ang = 0.5 * (2.0 * sxy).atan2(sxx - syy);
-    let l = Line { m, d: (ang.cos(), ang.sin()) };
+    let l = Line {
+        m,
+        d: (ang.cos(), ang.sin()),
+    };
     let rms = (pts.iter().map(|&p| l.s(p).powi(2)).sum::<f64>() / n).sqrt();
     Some((l, rms))
 }
@@ -134,7 +137,13 @@ fn walk(w: usize, h: usize, l: &Line, t0: f64, t1: f64, smax: f64, mut f: impl F
 /// into the end of a swing does not). With `before_swings` it may still be a chord of a door
 /// swing, so it must not bow either; the bow test also refuses some straight lines with a single
 /// step, which a later pass without it picks up once the swings are cleared.
-pub(crate) fn segments(w: usize, h: usize, skel: &mut [bool], min_len: f64, before_swings: bool) -> Vec<PxSeg> {
+pub(crate) fn segments(
+    w: usize,
+    h: usize,
+    skel: &mut [bool],
+    min_len: f64,
+    before_swings: bool,
+) -> Vec<PxSeg> {
     let pts: Vec<usize> = (0..w * h).filter(|&i| skel[i]).collect();
     if pts.is_empty() {
         return vec![];
@@ -181,7 +190,10 @@ pub(crate) fn segments(w: usize, h: usize, skel: &mut [bool], min_len: f64, befo
             }
             let rho = r as f64 - r0 as f64;
             let n = (cs[k], sn[k]);
-            let line = Line { m: (n.0 * rho, n.1 * rho), d: (-n.1, n.0) };
+            let line = Line {
+                m: (n.0 * rho, n.1 * rho),
+                d: (-n.1, n.0),
+            };
             got.clear();
             walk(w, h, &line, f64::NEG_INFINITY, f64::INFINITY, BAND, |i| {
                 if skel[i] {
@@ -234,7 +246,9 @@ pub(crate) fn segments(w: usize, h: usize, skel: &mut [bool], min_len: f64, befo
                     if let Some((rl, _)) = fit(&[s.a, s.b]) {
                         let (ta, tb) = (rl.t(s.a), rl.t(s.b));
                         let mut side = vec![];
-                        walk(w, h, &rl, ta.min(tb) - 1.0, ta.max(tb) + 1.0, 1.5, |i| side.push(i));
+                        walk(w, h, &rl, ta.min(tb) - 1.0, ta.max(tb) + 1.0, 1.5, |i| {
+                            side.push(i)
+                        });
                         for i in side {
                             clear(i, &mut *skel, &mut acc);
                         }
@@ -306,11 +320,18 @@ fn run(w: usize, on: &[(f64, usize)], min_len: f64, before_swings: bool) -> Opti
         return None;
     }
     let ts = pts.iter().map(|&p| l.t(p));
-    let (t0, t1) = ts.fold((f64::INFINITY, f64::NEG_INFINITY), |a, t| (a.0.min(t), a.1.max(t)));
-    if span <= 2.0 * min_len && ((before_swings && bow(&l, &pts, t0, t1) > MAX_BOW) || band(&l, &pts) > MAX_BAND) {
+    let (t0, t1) = ts.fold((f64::INFINITY, f64::NEG_INFINITY), |a, t| {
+        (a.0.min(t), a.1.max(t))
+    });
+    if span <= 2.0 * min_len
+        && ((before_swings && bow(&l, &pts, t0, t1) > MAX_BOW) || band(&l, &pts) > MAX_BAND)
+    {
         return None;
     }
-    Some(PxSeg { a: l.at(t0 - 0.5), b: l.at(t1 + 0.5) })
+    Some(PxSeg {
+        a: l.at(t0 - 0.5),
+        b: l.at(t1 + 0.5),
+    })
 }
 
 /// Narrowest band across the run holding one pixel per step of its major axis (the one nearest
@@ -329,7 +350,10 @@ fn band(l: &Line, pts: &[P]) -> f64 {
         }
     }
     // (minor, major) pairs
-    let pr: Vec<P> = best.iter().map(|b| if x_major { (b.2 .1, b.2 .0) } else { b.2 }).collect();
+    let pr: Vec<P> = best
+        .iter()
+        .map(|b| if x_major { (b.2 .1, b.2 .0) } else { b.2 })
+        .collect();
     let width = |m: f64| {
         let (lo, hi) = pr.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, p| {
             let v = p.0 - m * p.1;
@@ -455,9 +479,17 @@ pub(crate) fn orthogonalize(segs: &mut Vec<PxSeg>, tol_deg: f64) -> f64 {
             sa += s.len() * d;
         }
     }
-    let dom = if sw > 0.0 { centre_deg + sa / sw } else { centre_deg };
+    let dom = if sw > 0.0 {
+        centre_deg + sa / sw
+    } else {
+        centre_deg
+    };
     // straight angles stay exact when the drawing is square to the image
-    let dom = if (dom - dom.round()).abs() < 0.05 { dom.round() } else { dom };
+    let dom = if (dom - dom.round()).abs() < 0.05 {
+        dom.round()
+    } else {
+        dom
+    };
     let dom = dom.rem_euclid(90.0);
     for s in segs.iter_mut() {
         let a = (s.b.1 - s.a.1).atan2(s.b.0 - s.a.0).to_degrees();
@@ -483,7 +515,9 @@ fn merge(segs: &mut Vec<PxSeg>, dom: f64) {
     let mut rest = vec![];
     for s in segs.iter() {
         let v = ((s.b.0 - s.a.0) / s.len(), (s.b.1 - s.a.1) / s.len());
-        let k = dirs.iter().position(|d| (d.0 * v.1 - d.1 * v.0).abs() < 1e-9);
+        let k = dirs
+            .iter()
+            .position(|d| (d.0 * v.1 - d.1 * v.0).abs() < 1e-9);
         match k {
             Some(k) => {
                 let d = dirs[k];
@@ -494,7 +528,11 @@ fn merge(segs: &mut Vec<PxSeg>, dom: f64) {
             None => rest.push(*s),
         }
     }
-    keyed.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)));
+    keyed.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then(a.1.total_cmp(&b.1))
+            .then(a.2.total_cmp(&b.2))
+    });
     // group by direction and offset (within 0.75 px), then merge intervals in each group
     let mut out = vec![];
     let mut i = 0;
@@ -510,7 +548,10 @@ fn merge(segs: &mut Vec<PxSeg>, dom: f64) {
         let flush = |c: (f64, f64, f64, f64), out: &mut Vec<PxSeg>| {
             let off = c.2 / c.3;
             let p = |t: f64| (d.0 * t - d.1 * off, d.1 * t + d.0 * off);
-            out.push(PxSeg { a: p(c.0), b: p(c.1) });
+            out.push(PxSeg {
+                a: p(c.0),
+                b: p(c.1),
+            });
         };
         for (t0, t1, off) in g {
             let l = t1 - t0;

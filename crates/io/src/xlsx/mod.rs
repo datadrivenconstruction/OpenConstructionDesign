@@ -3,12 +3,11 @@
 //! XLSX round-trip (.xlsx): `export_xlsx` writes the model, `import_xlsx` applies edits as one
 //! undoable operation, all or nothing, with a per-cell report.
 
-mod cellsafe;
-pub mod measure;
-mod delta;
-mod dup_cols;
 mod baseline;
 mod book;
+mod cellsafe;
+mod delta;
+mod dup_cols;
 mod export;
 mod extra;
 mod family;
@@ -17,6 +16,7 @@ mod import;
 mod import_gate;
 mod layer_match;
 mod loss;
+pub mod measure;
 mod merge;
 mod msg;
 mod new_row;
@@ -33,33 +33,44 @@ mod units;
 mod value_sources;
 mod verify;
 
-pub use cellsafe::{export_notes, take_export_notes, ExportNote, ExportNoteKind, CLIPPED_REASON};
-pub use verify::{mismatches, newer, shown_pair, unreadable_message, without_baseline, Mismatch, MismatchKind, Tolerated, VERIFY_TEMPLATES};
-pub use delta::{delta_rows, delta_rows_for, export_delta, ref_table, DELTA_HEADERS};
-pub use export::{
-    export_keyed_table_lines, export_keyed_table_lines_with_key, export_table, KEY_SHEET, export_table_lines, export_xlsx, export_xlsx_units, TableCell, TableLine,
-};
-pub use export::{export_xlsx_families, export_xlsx_families_from};
-pub use extra::{dropped_sheets, lost_user_cells, take_lost_cells, LostCells, PHASE_CREATED, PHASE_DEMOLISHED};
-pub use loss::{loss_items, reexport_losses, reexport_losses_made, refusal, LOSS_PREFIX, LOSS_SEP};
-pub use family::{
-    apply_props, split_pinned_props, import_xlsx_families, import_xlsx_families_hooked, import_xlsx_families_keyed, import_xlsx_families_take, import_xlsx_families_take_keyed, patch_cell, sheet_ids, FamDim,
-    FamilyCol, FamilySheet,
-    PropEdit, RowDelete, DELETE_HEAD,
-};
 pub use baseline::{fingerprint, level_fp, with_kept, Applied, AppliedCell, KeptCell, Made, Take};
 pub use book::{sheet_headers, sheet_names, Style};
+pub use cellsafe::{export_notes, take_export_notes, ExportNote, ExportNoteKind, CLIPPED_REASON};
+pub use delta::{delta_rows, delta_rows_for, export_delta, ref_table, DELTA_HEADERS};
+pub use export::{
+    export_keyed_table_lines, export_keyed_table_lines_with_key, export_table, export_table_lines,
+    export_xlsx, export_xlsx_units, TableCell, TableLine, KEY_SHEET,
+};
+pub use export::{export_xlsx_families, export_xlsx_families_from};
 pub use export::{export_xlsx_hooked, export_xlsx_styled, Hook, CANCELLED};
+pub use extra::{
+    dropped_sheets, lost_user_cells, take_lost_cells, LostCells, PHASE_CREATED, PHASE_DEMOLISHED,
+};
+pub use family::{
+    apply_props, import_xlsx_families, import_xlsx_families_hooked, import_xlsx_families_keyed,
+    import_xlsx_families_take, import_xlsx_families_take_keyed, patch_cell, sheet_ids,
+    split_pinned_props, FamDim, FamilyCol, FamilySheet, PropEdit, RowDelete, DELETE_HEAD,
+};
 pub use id_write::{write_ids, IdCell, ID_SHEETS};
-pub use import::{book_info, book_project, import_xlsx, import_xlsx_hooked, import_xlsx_keyed, import_xlsx_with, BookInfo, ImportOptions};
+pub use import::{
+    book_info, book_project, import_xlsx, import_xlsx_hooked, import_xlsx_keyed, import_xlsx_with,
+    BookInfo, ImportOptions,
+};
+pub use loss::{loss_items, reexport_losses, reexport_losses_made, refusal, LOSS_PREFIX, LOSS_SEP};
+pub use msg::{
+    category_key, column_label, dup_conflict_rows, fill_template, match_template, ptype_key,
+};
 #[doc(hidden)]
 pub use new_row::clone_row_as_new;
-pub use type_rows::{changed_types, type_row};
-pub use msg::{category_key, column_label, dup_conflict_rows, fill_template, match_template, ptype_key};
+pub use ops_adapter::{edit_name, edits_to_envelope, Adapted, Refusal};
 pub use scope::{rows_outside, Cat, Scope, Selected};
 pub use sheet_alias::{Renamed, SheetCandidate};
-pub use ops_adapter::{edit_name, edits_to_envelope, Adapted, Refusal};
 pub use sync::{changed as book_changed, Stamp, Watch, POLL, SETTLE_CHECKS, SETTLE_STEP};
+pub use type_rows::{changed_types, type_row};
+pub use verify::{
+    mismatches, newer, shown_pair, unreadable_message, without_baseline, Mismatch, MismatchKind,
+    Tolerated, VERIFY_TEMPLATES,
+};
 
 /// `Change` values of this column of the format are in metres whatever the book's unit.
 pub fn change_is_metres(sheet: &str, column: &str) -> bool {
@@ -598,7 +609,11 @@ pub struct SheetIssue {
 
 impl SheetIssue {
     pub fn new(sheet: &str, kind: SheetIssueKind, kept: usize) -> Self {
-        Self { sheet: sheet.into(), kind, kept }
+        Self {
+            sheet: sheet.into(),
+            kind,
+            kept,
+        }
     }
 
     pub fn missing(sheet: &str) -> Self {
@@ -685,7 +700,12 @@ impl Proposal {
         let hit = |v: &(u32, String, i64, ddc_model::PVal)| {
             Some(v.0) == row || (v.1 == kind && Some(v.2) == id)
         };
-        let gone: Vec<u32> = self.values.iter().filter(|&v| hit(v)).map(|v| v.0).collect();
+        let gone: Vec<u32> = self
+            .values
+            .iter()
+            .filter(|&v| hit(v))
+            .map(|v| v.0)
+            .collect();
         if gone.is_empty() {
             return;
         }
@@ -707,25 +727,21 @@ impl Proposal {
     /// Definition, then values: in one batch with the other edits.
     pub fn edits(&self) -> Vec<ddc_model::Edit> {
         let mut v = vec![ddc_model::Edit::NewParam(self.spec.clone())];
-        v.extend(
-            self.values
-                .iter()
-                .map(|(_, kind, id, val)| match *id {
-                    // a negative id marks a new row: `-1 - id` is its sheet row
-                    i if i < 0 => ddc_model::Edit::ParamValueNew {
-                        param: self.spec.name.clone(),
-                        kind: kind.clone(),
-                        row: (-1 - i) as u32,
-                        value: Some(val.clone()),
-                    },
-                    _ => ddc_model::Edit::ParamValue {
-                        param: self.spec.name.clone(),
-                        kind: kind.clone(),
-                        id: *id,
-                        value: Some(val.clone()),
-                    },
-                }),
-        );
+        v.extend(self.values.iter().map(|(_, kind, id, val)| match *id {
+            // a negative id marks a new row: `-1 - id` is its sheet row
+            i if i < 0 => ddc_model::Edit::ParamValueNew {
+                param: self.spec.name.clone(),
+                kind: kind.clone(),
+                row: (-1 - i) as u32,
+                value: Some(val.clone()),
+            },
+            _ => ddc_model::Edit::ParamValue {
+                param: self.spec.name.clone(),
+                kind: kind.clone(),
+                id: *id,
+                value: Some(val.clone()),
+            },
+        }));
         v
     }
 
@@ -736,7 +752,11 @@ impl Proposal {
 
     /// Locale keys of the target categories (`xl.cat.*`), in spec order.
     pub fn category_keys(&self) -> Vec<&'static str> {
-        self.spec.categories.iter().map(|c| category_key(c)).collect()
+        self.spec
+            .categories
+            .iter()
+            .map(|c| category_key(c))
+            .collect()
     }
 }
 
@@ -820,12 +840,18 @@ impl Report {
 
     /// By-key matches that still wait for Accept or Reject.
     pub fn pending_matches(&self) -> usize {
-        self.matches.iter().filter(|m| m.state == MatchState::Pending).count()
+        self.matches
+            .iter()
+            .filter(|m| m.state == MatchState::Pending)
+            .count()
     }
 
     /// By-key matches the user accepted.
     pub fn accepted_matches(&self) -> usize {
-        self.matches.iter().filter(|m| m.state == MatchState::Accepted).count()
+        self.matches
+            .iter()
+            .filter(|m| m.state == MatchState::Accepted)
+            .count()
     }
 
     /// Rows removed from the book whose elements stay in the model.
@@ -834,7 +860,10 @@ impl Report {
     }
 
     pub fn accepted(&self) -> usize {
-        self.proposals.iter().filter(|p| p.accept && !p.blocked()).count()
+        self.proposals
+            .iter()
+            .filter(|p| p.accept && !p.blocked())
+            .count()
     }
 
     /// Sheets whose deletion needs a second, explicit confirmation.
@@ -845,7 +874,11 @@ impl Report {
     /// Records the deletions of one sheet (nothing when `deleted` is 0).
     pub(crate) fn note_deletions(&mut self, sheet: &str, deleted: usize, total: usize) {
         if deleted > 0 {
-            self.deletions.push(SheetDeletion { sheet: sheet.into(), deleted, total });
+            self.deletions.push(SheetDeletion {
+                sheet: sheet.into(),
+                deleted,
+                total,
+            });
         }
     }
 
@@ -907,81 +940,81 @@ pub use sheet_cells::{read_first_of, read_sheet_cells, ReadSheet, SheetCell};
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_alias;
+#[cfg(test)]
 mod tests_big;
 #[cfg(test)]
 mod tests_book;
 #[cfg(test)]
+mod tests_exchange;
+#[cfg(test)]
 mod tests_family;
-#[cfg(test)]
-mod tests_merge;
-#[cfg(test)]
-mod tests_loss;
-#[cfg(test)]
-mod tests_view;
 #[cfg(test)]
 mod tests_formula_keep;
 #[cfg(test)]
+mod tests_fp;
+#[cfg(test)]
 mod tests_layer_match;
+#[cfg(test)]
+mod tests_loss;
 #[cfg(test)]
 mod tests_materials;
 #[cfg(test)]
+mod tests_merge;
+#[cfg(test)]
 mod tests_scope;
 #[cfg(test)]
-mod tests_fp;
+mod tests_sheet_issues;
 #[cfg(test)]
 mod tests_slab_types;
 #[cfg(test)]
 mod tests_sync;
 #[cfg(test)]
-mod tests_alias;
-#[cfg(test)]
-mod tests_sheet_issues;
-#[cfg(test)]
-mod tests_exchange;
+mod tests_view;
 
-#[cfg(test)]
-mod tests_ri1;
-#[cfg(test)]
-mod tests_roomdup;
-#[cfg(test)]
-mod tests_ops;
-#[cfg(test)]
-mod tests_ops_parity;
-#[cfg(test)]
-mod tests_rename;
-#[cfg(test)]
-mod tests_edge;
-#[cfg(test)]
-mod tests_params;
-#[cfg(test)]
-mod tests_param_head;
-#[cfg(test)]
-mod tests_dup_cols;
 #[cfg(test)]
 mod roundtrip_prop_tests;
 #[cfg(test)]
-mod tests_xlprop;
-#[cfg(test)]
 mod roundtrip_sheets_tests;
 #[cfg(test)]
-mod tests_ri1_fuzz;
-#[cfg(test)]
 mod tests_cell;
+#[cfg(test)]
+mod tests_delword;
+#[cfg(test)]
+mod tests_dup_cols;
+#[cfg(test)]
+mod tests_edge;
 #[cfg(test)]
 mod tests_locks;
 #[cfg(test)]
 mod tests_mesh_sheet;
 #[cfg(test)]
-mod tests_value_sources;
-#[cfg(test)]
-mod tests_delword;
-#[cfg(test)]
-mod verify_tests;
-#[cfg(test)]
-mod tests_ws;
-#[cfg(test)]
 mod tests_numtext;
+#[cfg(test)]
+mod tests_ops;
+#[cfg(test)]
+mod tests_ops_parity;
+#[cfg(test)]
+mod tests_param_head;
+#[cfg(test)]
+mod tests_params;
 #[cfg(test)]
 mod tests_reexport_fp;
 #[cfg(test)]
+mod tests_rename;
+#[cfg(test)]
+mod tests_ri1;
+#[cfg(test)]
+mod tests_ri1_fuzz;
+#[cfg(test)]
+mod tests_roomdup;
+#[cfg(test)]
 mod tests_untouched_matrix;
+#[cfg(test)]
+mod tests_value_sources;
+#[cfg(test)]
+mod tests_ws;
+#[cfg(test)]
+mod tests_xlprop;
+#[cfg(test)]
+mod verify_tests;

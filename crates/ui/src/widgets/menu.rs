@@ -42,9 +42,10 @@ enum Tail {
 type SharedIcons = Arc<Mutex<IconCache>>;
 
 fn paint_icon(ui: &Ui, name: &str, rect: egui::Rect, color: egui::Color32) {
-    let shared: SharedIcons = ui
-        .ctx()
-        .data_mut(|d| d.get_temp_mut_or_insert_with(egui::Id::new("ddc.menu.icons"), SharedIcons::default).clone());
+    let shared: SharedIcons = ui.ctx().data_mut(|d| {
+        d.get_temp_mut_or_insert_with(egui::Id::new("ddc.menu.icons"), SharedIcons::default)
+            .clone()
+    });
     let mut cache = shared.lock().unwrap_or_else(|e| e.into_inner());
     cache.paint(ui, name, icon_size::SM as u32, rect, color);
 }
@@ -53,7 +54,11 @@ fn paint_icon(ui: &Ui, name: &str, rect: egui::Rect, color: egui::Color32) {
 /// standard gap between them.
 fn row_need(ui: &Ui, th: &Theme, slot: bool, label: &str, keys: &str, tail: Tail) -> f32 {
     let p = ui.painter();
-    let text = p.layout_no_wrap(crate::rtl::display(label).into_owned(), th.font(Role::Body), th.c("text.primary"));
+    let text = p.layout_no_wrap(
+        crate::rtl::display(label).into_owned(),
+        th.font(Role::Body),
+        th.c("text.primary"),
+    );
     label_x(0.0, slot) + text.size().x + tail_w(ui, th, keys, tail)
 }
 
@@ -132,11 +137,20 @@ pub fn enter_scale(t: f32, reduced_motion: bool) -> f32 {
 
 /// Section title row of a menu (role section, caps), as wide as the rows.
 pub fn menu_section(ui: &mut Ui, th: &Theme, title: &str) {
-    let w = ui.available_width().clamp(control::MENU_W, control::MENU_MAX_W);
+    let w = ui
+        .available_width()
+        .clamp(control::MENU_W, control::MENU_MAX_W);
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, row_h(th)), Sense::hover());
-    let g = ui.painter().layout_no_wrap(crate::rtl::display(&title.to_uppercase()).into_owned(), th.font(Role::Section), th.c("text.secondary"));
+    let g = ui.painter().layout_no_wrap(
+        crate::rtl::display(&title.to_uppercase()).into_owned(),
+        th.font(Role::Section),
+        th.c("text.secondary"),
+    );
     ui.painter().galley(
-        pos2(rect.left() + space::SM + HOVER_INSET, rect.center().y - g.size().y / 2.0),
+        pos2(
+            rect.left() + space::SM + HOVER_INSET,
+            rect.center().y - g.size().y / 2.0,
+        ),
         g,
         th.c("text.secondary"),
     );
@@ -170,8 +184,15 @@ fn row(
         animate_enter(ui, th);
     }
     let need = row_need(ui, th, slot, label, keys, tail).min(control::MENU_MAX_W);
-    let w = ui.available_width().clamp(control::MENU_W, control::MENU_MAX_W).max(need);
-    let sense = if enabled { Sense::click() } else { Sense::hover() };
+    let w = ui
+        .available_width()
+        .clamp(control::MENU_W, control::MENU_MAX_W)
+        .max(need);
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
     let (rect, mut resp) = ui.allocate_exact_size(Vec2::new(w, row_h(th)), sense);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, label));
     let lx = label_x(rect.left(), slot);
@@ -179,12 +200,18 @@ fn row(
     if ui.is_rect_visible(rect) {
         let ink = th.c(ink_token(tone, enabled));
         if enabled && (resp.hovered() || lit) {
-            ui.painter().rect_filled(hover_rect(rect), th.radius("sm"), th.hover_fill());
+            ui.painter()
+                .rect_filled(hover_rect(rect), th.radius("sm"), th.hover_fill());
         }
         if let Some(name) = icon {
             let side = icon_size::SM;
             let at = pos2(rect.left() + space::SM, rect.center().y - side / 2.0);
-            paint_icon(ui, name, egui::Rect::from_min_size(at, Vec2::splat(side)), ink);
+            paint_icon(
+                ui,
+                name,
+                egui::Rect::from_min_size(at, Vec2::splat(side)),
+                ink,
+            );
         }
         let g = super::elide(ui, label, th.font(Role::Body), ink, room);
         if g.elided {
@@ -200,7 +227,12 @@ fn row(
             Tail::Chevron => {
                 let side = icon_size::SM;
                 let at = pos2(rect.right() - END - side, rect.center().y - side / 2.0);
-                paint_icon(ui, crate::icons::ctl::CHEVRON_RIGHT, egui::Rect::from_min_size(at, Vec2::splat(side)), ink);
+                paint_icon(
+                    ui,
+                    crate::icons::ctl::CHEVRON_RIGHT,
+                    egui::Rect::from_min_size(at, Vec2::splat(side)),
+                    ink,
+                );
             }
         }
     }
@@ -216,7 +248,19 @@ pub fn menu_item(
     tone: MenuTone,
     enabled: bool,
 ) -> Response {
-    row(ui, th, None, false, label, keys, tone, enabled, Tail::Keys, false).0
+    row(
+        ui,
+        th,
+        None,
+        false,
+        label,
+        keys,
+        tone,
+        enabled,
+        Tail::Keys,
+        false,
+    )
+    .0
 }
 
 /// Row of a menu with an icon slot: `icon` is a name from the icon set or `None`; the slot is
@@ -230,7 +274,19 @@ pub fn menu_item_icon(
     tone: MenuTone,
     enabled: bool,
 ) -> Response {
-    row(ui, th, icon, true, label, keys, tone, enabled, Tail::Keys, false).0
+    row(
+        ui,
+        th,
+        icon,
+        true,
+        label,
+        keys,
+        tone,
+        enabled,
+        Tail::Keys,
+        false,
+    )
+    .0
 }
 
 /// Submenu row (icon slot as in `menu_item_icon`, chevron at the right end); `add` fills the
@@ -244,8 +300,21 @@ pub fn menu_sub<R>(
     add: impl FnOnce(&mut Ui) -> R,
 ) -> Response {
     let id = ui.next_auto_id();
-    let open = MenuState::from_ui(ui, |s, _| s.open_item == Some(SubMenu::id_from_widget_id(id)));
-    let (resp, _) = row(ui, th, icon, true, label, "", MenuTone::Normal, enabled, Tail::Chevron, open);
+    let open = MenuState::from_ui(ui, |s, _| {
+        s.open_item == Some(SubMenu::id_from_widget_id(id))
+    });
+    let (resp, _) = row(
+        ui,
+        th,
+        icon,
+        true,
+        label,
+        "",
+        MenuTone::Normal,
+        enabled,
+        Tail::Chevron,
+        open,
+    );
     // opens after the pointer has rested SUB_DELAY_S (or on click / when already open); the
     // toolkit keeps it open while the pointer moves toward the popup (intent triangle)
     let now = ui.input(|i| i.time);
@@ -261,7 +330,8 @@ pub fn menu_sub<R>(
     };
     let ready = open || resp.clicked() || sub_delay_elapsed(Some(since), now);
     if enabled && resp.hovered() && !ready {
-        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f32(SUB_DELAY_S));
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_secs_f32(SUB_DELAY_S));
     }
     if enabled && ready {
         SubMenu::new().show(ui, &resp, |ui| {
@@ -275,7 +345,9 @@ pub fn menu_sub<R>(
 /// Hairline between groups of menu rows.
 pub fn menu_divider(ui: &mut Ui, th: &Theme) {
     // as wide as the rows: never the one item that stretches the menu
-    let w = ui.available_width().clamp(control::MENU_W, control::MENU_MAX_W);
+    let w = ui
+        .available_width()
+        .clamp(control::MENU_W, control::MENU_MAX_W);
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, space::SM), Sense::hover());
     let ppp = ui.ctx().pixels_per_point();
     ui.painter().hline(
@@ -316,12 +388,30 @@ mod tests {
                 let w = ui.available_width().max(control::DROPDOWN_W);
                 for icon in [Some("open"), None, Some("no-such-icon")] {
                     let (r, lx) = row(
-                        ui, &th, icon, true, "Row", "", MenuTone::Normal, true, Tail::Keys, false,
+                        ui,
+                        &th,
+                        icon,
+                        true,
+                        "Row",
+                        "",
+                        MenuTone::Normal,
+                        true,
+                        Tail::Keys,
+                        false,
                     );
                     got.push((lx - r.rect.left(), r.rect.size()));
                 }
                 let (r, lx) = row(
-                    ui, &th, None, false, "Row", "", MenuTone::Normal, true, Tail::Keys, false,
+                    ui,
+                    &th,
+                    None,
+                    false,
+                    "Row",
+                    "",
+                    MenuTone::Normal,
+                    true,
+                    Tail::Keys,
+                    false,
                 );
                 got.push((lx - r.rect.left(), r.rect.size()));
                 assert!(w > 0.0);
@@ -347,7 +437,11 @@ mod tests {
         let frame = |events: Vec<egui::Event>| {
             // 0.1 s per frame: the submenu opens only after SUB_DELAY_S of hover
             clock.set(clock.get() + 0.1);
-            let input = egui::RawInput { events, time: Some(clock.get()), ..Default::default() };
+            let input = egui::RawInput {
+                events,
+                time: Some(clock.get()),
+                ..Default::default()
+            };
             let _ = ctx.run(input, |c| {
                 egui::CentralPanel::default().show(c, |ui| {
                     let r = ui.label("anchor");
@@ -377,7 +471,10 @@ mod tests {
         assert!(sub_rect.get().is_positive(), "submenu row was not laid out");
         frame(vec![egui::Event::PointerMoved(sub_rect.get().center())]);
         frame(vec![]);
-        assert!(!opened.get(), "submenu opened before the {SUB_DELAY_S} s hover delay");
+        assert!(
+            !opened.get(),
+            "submenu opened before the {SUB_DELAY_S} s hover delay"
+        );
         for _ in 0..4 {
             frame(vec![egui::Event::PointerMoved(sub_rect.get().center())]);
         }
@@ -396,7 +493,16 @@ mod tests {
                 let long = "Export the whole project to a spreadsheet book with every sheet";
                 for (label, keys) in [("Open", "Ctrl+O"), (long, "Ctrl+Shift+E")] {
                     let (r, lx) = row(
-                        ui, &th, None, true, label, keys, MenuTone::Normal, true, Tail::Keys, false,
+                        ui,
+                        &th,
+                        None,
+                        true,
+                        label,
+                        keys,
+                        MenuTone::Normal,
+                        true,
+                        Tail::Keys,
+                        false,
                     );
                     let need = row_need(ui, &th, true, label, keys, Tail::Keys);
                     got.push((r.rect, lx, need));
@@ -406,9 +512,15 @@ mod tests {
         for (r, _, _) in &got {
             // spec 2.12: the compact density's menu row is 24, comfortable keeps the 28 token
             assert_eq!(r.height(), ROW_COMPACT_H, "{r:?}");
-            assert!(r.width() >= control::MENU_W && r.width() <= control::MENU_MAX_W, "{r:?}");
+            assert!(
+                r.width() >= control::MENU_W && r.width() <= control::MENU_MAX_W,
+                "{r:?}"
+            );
         }
-        assert!(got[1].2 > control::MENU_MAX_W, "the long label needs more than the widest menu");
+        assert!(
+            got[1].2 > control::MENU_MAX_W,
+            "the long label needs more than the widest menu"
+        );
     }
 
     #[test]
@@ -425,7 +537,13 @@ mod tests {
 
     #[test]
     fn menu_geometry_is_on_the_grid() {
-        for v in [control::MENU_ROW_H, control::MENU_W, control::MENU_MAX_W, HOVER_INSET, END] {
+        for v in [
+            control::MENU_ROW_H,
+            control::MENU_W,
+            control::MENU_MAX_W,
+            HOVER_INSET,
+            END,
+        ] {
             assert_eq!(v % 4.0, 0.0, "{v}");
         }
         assert_eq!(space::SM, 8.0, "divider: 4 above, 4 below the hairline");

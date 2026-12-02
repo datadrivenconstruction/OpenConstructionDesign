@@ -12,8 +12,14 @@ pub(super) const WT: &str = "ops-test-200";
 
 pub(super) fn model() -> Model {
     let mut m = Model::open(":memory:").unwrap();
-    m.add_wall_type(WT, &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
-        .unwrap();
+    m.add_wall_type(
+        WT,
+        &[LayerSpec {
+            material: "Concrete".into(),
+            thickness: 0.2,
+        }],
+    )
+    .unwrap();
     m
 }
 
@@ -54,11 +60,22 @@ pub(super) fn hash(m: &Model) -> u64 {
 }
 
 pub(super) fn group(id: u32, deps: &[u32], ops: Vec<Op>) -> Group {
-    Group { id, title: format!("g{id}"), ops, depends_on: deps.to_vec(), why: String::new() }
+    Group {
+        id,
+        title: format!("g{id}"),
+        ops,
+        depends_on: deps.to_vec(),
+        why: String::new(),
+    }
 }
 
 pub(super) fn envelope(groups: Vec<Group>) -> Envelope {
-    let mut e = Envelope::new(Actor::Agent { name: "test".into() }, "ops apply test");
+    let mut e = Envelope::new(
+        Actor::Agent {
+            name: "test".into(),
+        },
+        "ops apply test",
+    );
     e.groups = groups;
     e
 }
@@ -68,8 +85,12 @@ fn wall(slot: u32, level: Ref, x0: f64, x1: f64, z: f64) -> Op {
         slot,
         el: NewEl::Wall {
             level,
-            a: Place::At { p: P3::m(x0, 0.0, z) },
-            b: Place::At { p: P3::m(x1, 0.0, z) },
+            a: Place::At {
+                p: P3::m(x0, 0.0, z),
+            },
+            b: Place::At {
+                p: P3::m(x1, 0.0, z),
+            },
             height: Len::m(3.0),
             top: None,
             ty: Some(Ref::name(Cat::Type, WT)),
@@ -168,18 +189,22 @@ fn receipt_maps_slots_to_ids() {
     let db = m.sql();
     for slot in [3, 4] {
         let (level, base): (i64, f64) = db
-            .query_row("SELECT level, base_offset FROM wall WHERE id=?1", [id(slot, Cat::Wall)], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })
+            .query_row(
+                "SELECT level, base_offset FROM wall WHERE id=?1",
+                [id(slot, Cat::Wall)],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .unwrap();
         assert_eq!(level, lv);
         // z 3 m on a level at 3 m: the wall sits on the level
         assert!(base.abs() < 1e-9, "base offset {base}");
     }
     let (host, along): (i64, f64) = db
-        .query_row("SELECT wall, along FROM opening WHERE id=?1", [id(5, Cat::Opening)], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })
+        .query_row(
+            "SELECT wall, along FROM opening WHERE id=?1",
+            [id(5, Cat::Opening)],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
         .unwrap();
     assert_eq!(host, id(3, Cat::Wall));
     // centre 2 m, width 1 m: the stored start is 1.5 m
@@ -201,7 +226,13 @@ fn failed_group_leaves_model_unchanged() {
     // a ref to nothing in group 2
     let bad_ref = envelope(vec![
         group(1, &[], vec![level.clone()]),
-        group(2, &[1], vec![Op::Delete { target: Targets::one(Ref::id(Cat::Wall, 999_999)) }]),
+        group(
+            2,
+            &[1],
+            vec![Op::Delete {
+                target: Targets::one(Ref::id(Cat::Wall, 999_999)),
+            }],
+        ),
     ]);
     let e = m.apply_envelope(&bad_ref).unwrap_err();
     assert_eq!((e.group, e.op, e.code), (Some(2), Some(0), Code::NotFound));
@@ -213,12 +244,18 @@ fn failed_group_leaves_model_unchanged() {
         group(
             2,
             &[1],
-            vec![wall(2, Ref::slot(1), 0.0, 6.0, 3.0), opening(3, Ref::slot(2), 5.9)],
+            vec![
+                wall(2, Ref::slot(1), 0.0, 6.0, 3.0),
+                opening(3, Ref::slot(2), 5.9),
+            ],
         ),
     ]);
     let e = m.apply_envelope(&no_fit).unwrap_err();
     assert_eq!((e.group, e.op), (Some(2), Some(1)));
-    assert!(!matches!(e.code, Code::NotFound | Code::Unsupported | Code::Internal), "{e}");
+    assert!(
+        !matches!(e.code, Code::NotFound | Code::Unsupported | Code::Internal),
+        "{e}"
+    );
 
     // an op kind without a model function
     let unsupported = envelope(vec![
@@ -246,7 +283,11 @@ fn structure_errors_reject_before_any_write() {
     let h0 = hash(&m);
     let e = m.apply_envelope(&envelope(vec![])).unwrap_err();
     assert_eq!(e.code, Code::NoOps, "{e}");
-    let unknown_slot = envelope(vec![group(1, &[], vec![wall(2, Ref::slot(7), 0.0, 1.0, 0.0)])]);
+    let unknown_slot = envelope(vec![group(
+        1,
+        &[],
+        vec![wall(2, Ref::slot(7), 0.0, 1.0, 0.0)],
+    )]);
     let e = m.apply_envelope(&unknown_slot).unwrap_err();
     assert_eq!(e.code, Code::UnknownSlot, "{e}");
     assert_eq!(hash(&m), h0);
@@ -267,10 +308,15 @@ fn dry_run_leaves_model_untouched_and_matches_apply() {
     let bad = envelope(vec![group(
         1,
         &[],
-        vec![Op::Delete { target: Targets::one(Ref::id(Cat::Wall, 999_999)) }],
+        vec![Op::Delete {
+            target: Targets::one(Ref::id(Cat::Wall, 999_999)),
+        }],
     )]);
     let h1 = hash(&m);
-    assert_eq!(m.dry_run_envelope(&bad).unwrap_err(), m.apply_envelope(&bad).unwrap_err());
+    assert_eq!(
+        m.dry_run_envelope(&bad).unwrap_err(),
+        m.apply_envelope(&bad).unwrap_err()
+    );
     assert_eq!(hash(&m), h1);
 }
 
@@ -301,14 +347,24 @@ fn edits_of_existing_rows_are_reported() {
         1,
         &[],
         vec![
-            Op::Level(LevelOp::Rename { target: Ref::name(Cat::Level, "ops-L1"), name: "ops-L1b".into() }),
-            Op::Grid(GridOp::Rename { target: Ref::name(Cat::Grid, "ops-A"), name: "ops-B".into() }),
+            Op::Level(LevelOp::Rename {
+                target: Ref::name(Cat::Level, "ops-L1"),
+                name: "ops-L1b".into(),
+            }),
+            Op::Grid(GridOp::Rename {
+                target: Ref::name(Cat::Grid, "ops-A"),
+                name: "ops-B".into(),
+            }),
             Op::Transform {
                 target: Targets::one(wall_ref.clone()),
-                xf: Xform::Move { by: ddc_ops::V3::m(0.0, 1.0, 0.0) },
+                xf: Xform::Move {
+                    by: ddc_ops::V3::m(0.0, 1.0, 0.0),
+                },
                 copy: false,
             },
-            Op::Delete { target: Targets::one(r.created[3].1.clone()) },
+            Op::Delete {
+                target: Targets::one(r.created[3].1.clone()),
+            },
         ],
     )]);
     let e = m.apply_envelope(&edits).unwrap();
@@ -325,15 +381,27 @@ use ddc_geom::csg::BoolOp;
 use ddc_ops::{BoolKind, ConvertTo as OpConvertTo, Dir3, Form, Frame, GeoOp, Profile, Tool};
 
 fn up_frame(x: f64, y: f64, z: f64) -> Frame {
-    Frame { origin: P3::m(x, y, z), x: Dir3::X, z: Dir3::Z }
+    Frame {
+        origin: P3::m(x, y, z),
+        x: Dir3::X,
+        z: Dir3::Z,
+    }
 }
 
 fn extrude(profile: Profile, x: f64) -> Form {
-    Form::Extrude { profile, frame: up_frame(x, 0.0, 1.0), start: Len::m(0.0), end: Len::m(2.0) }
+    Form::Extrude {
+        profile,
+        frame: up_frame(x, 0.0, 1.0),
+        start: Len::m(0.0),
+        end: Len::m(2.0),
+    }
 }
 
 fn square(w: f64) -> Profile {
-    Profile::Rect { w: Len::m(w), h: Len::m(w) }
+    Profile::Rect {
+        w: Len::m(w),
+        h: Len::m(w),
+    }
 }
 
 fn geo_solid(slot: u32, level: i64, form: Form) -> Op {
@@ -349,7 +417,12 @@ fn geo_solid(slot: u32, level: i64, form: Form) -> Op {
 }
 
 fn geo_mass(slot: u32, level: i64, form: Form) -> Op {
-    Op::Geometry(GeoOp::Mass { slot, level: Some(Ref::id(Cat::Level, level)), form, name: None })
+    Op::Geometry(GeoOp::Mass {
+        slot,
+        level: Some(Ref::id(Cat::Level, level)),
+        form,
+        name: None,
+    })
 }
 
 fn slot_id(r: &Receipt, slot: u32) -> (Cat, i64) {
@@ -363,7 +436,12 @@ fn slot_id(r: &Receipt, slot: u32) -> (Cat, i64) {
 fn envelope_extrude_i_profile_volume() {
     let mut m = model();
     let lv = m.add_level("geo-L1", 1.0).unwrap();
-    let i = Profile::I { h: Len::mm(300.0), b: Len::mm(150.0), tw: Len::mm(10.0), tf: Len::mm(20.0) };
+    let i = Profile::I {
+        h: Len::mm(300.0),
+        b: Len::mm(150.0),
+        tw: Len::mm(10.0),
+        tf: Len::mm(20.0),
+    };
     let env = envelope(vec![group(1, &[], vec![geo_solid(1, lv, extrude(i, 2.0))])]);
     let n0 = m.journal_len().unwrap();
     let r = m.apply_envelope(&env).unwrap();
@@ -371,7 +449,12 @@ fn envelope_extrude_i_profile_volume() {
     assert_eq!(cat, Cat::Solid);
     let area = 2.0 * 0.15 * 0.02 + (0.30 - 2.0 * 0.02) * 0.01;
     let q = m.solid_quantities(id).unwrap().expect("solid quantities");
-    assert!((q.volume - 2.0 * area).abs() < 1e-6, "volume {} vs {}", q.volume, 2.0 * area);
+    assert!(
+        (q.volume - 2.0 * area).abs() < 1e-6,
+        "volume {} vs {}",
+        q.volume,
+        2.0 * area
+    );
     assert!(r.loss.is_empty(), "{:?}", r.loss);
     assert_eq!(m.journal_len().unwrap(), n0 + 1);
 }
@@ -389,7 +472,11 @@ fn envelope_boolean_cut_keeps_link() {
     let env = envelope(vec![group(
         1,
         &[],
-        vec![geo_mass(1, lv, extrude(square(2.0), 0.0)), geo_mass(2, lv, extrude(square(1.0), 1.0)), cut],
+        vec![
+            geo_mass(1, lv, extrude(square(2.0), 0.0)),
+            geo_mass(2, lv, extrude(square(1.0), 1.0)),
+            cut,
+        ],
     )]);
     let n0 = m.journal_len().unwrap();
     let r = m.apply_envelope(&env).unwrap();
@@ -400,7 +487,11 @@ fn envelope_boolean_cut_keeps_link() {
         other => panic!("boolean result missing: {other:?}"),
     };
     // the result is a new row without a slot: the receipt lists it as made
-    assert!(r.copied.contains(&Ref::id(Cat::Mass, res)), "{:?}", r.copied);
+    assert!(
+        r.copied.contains(&Ref::id(Cat::Mass, res)),
+        "{:?}",
+        r.copied
+    );
     let link = m.boolean_link(res).unwrap().expect("linked result");
     assert_eq!((link.op, link.a, link.b), (BoolOp::Subtract, a, b));
     assert_eq!(m.boolean_dependents(b).unwrap(), vec![res]);
@@ -412,10 +503,14 @@ fn envelope_boolean_cut_keeps_link() {
     let drop_tool = Op::Geometry(GeoOp::Boolean {
         kind: BoolKind::Cut,
         a: Ref::id(Cat::Mass, a),
-        b: Tool::Ref { of: Ref::id(Cat::Mass, b) },
+        b: Tool::Ref {
+            of: Ref::id(Cat::Mass, b),
+        },
         keep_tool: false,
     });
-    let e = m.apply_envelope(&envelope(vec![group(1, &[], vec![drop_tool])])).unwrap_err();
+    let e = m
+        .apply_envelope(&envelope(vec![group(1, &[], vec![drop_tool])]))
+        .unwrap_err();
     assert_eq!(e.code, Code::Unsupported);
     assert!(e.to_string().contains("keep_tool"), "{e}");
     assert_eq!(hash(&m), h0);
@@ -425,17 +520,30 @@ fn envelope_boolean_cut_keeps_link() {
 fn envelope_convert_reports_loss() {
     let mut m = model();
     let lv = m.add_level("geo-L1", 1.0).unwrap();
-    let convert = Op::Geometry(GeoOp::Convert { target: Ref::slot(1), to: OpConvertTo::Mesh });
-    let env = envelope(vec![group(1, &[], vec![geo_solid(1, lv, extrude(square(1.0), 0.0)), convert])]);
+    let convert = Op::Geometry(GeoOp::Convert {
+        target: Ref::slot(1),
+        to: OpConvertTo::Mesh,
+    });
+    let env = envelope(vec![group(
+        1,
+        &[],
+        vec![geo_solid(1, lv, extrude(square(1.0), 0.0)), convert],
+    )]);
     let h0 = hash(&m);
     let dry = m.dry_run_envelope(&env).unwrap();
     assert_eq!(hash(&m), h0, "dry run leaves the model as it was");
     let r = m.apply_envelope(&env).unwrap();
     assert!(!r.loss.is_empty(), "solid to mesh drops the parameters");
-    assert!(r.loss.iter().any(|l| l.starts_with("parameters")), "{:?}", r.loss);
+    assert!(
+        r.loss.iter().any(|l| l.starts_with("parameters")),
+        "{:?}",
+        r.loss
+    );
     assert_eq!(dry.loss, r.loss, "dry run reports the same loss");
     assert!(
-        r.changed.iter().any(|x| matches!(x, Ref::Id { cat: Cat::Mesh, .. })),
+        r.changed
+            .iter()
+            .any(|x| matches!(x, Ref::Id { cat: Cat::Mesh, .. })),
         "{:?}",
         r.changed
     );
@@ -445,15 +553,26 @@ fn envelope_convert_reports_loss() {
 fn bad_profile_param_rejection_path() {
     let mut m = model();
     let lv = m.add_level("geo-L1", 1.0).unwrap();
-    let bad = Profile::I { h: Len::mm(300.0), b: Len::mm(150.0), tw: Len::mm(0.0), tf: Len::mm(20.0) };
+    let bad = Profile::I {
+        h: Len::mm(300.0),
+        b: Len::mm(150.0),
+        tw: Len::mm(0.0),
+        tf: Len::mm(20.0),
+    };
     let env = envelope(vec![group(
         1,
         &[],
-        vec![geo_solid(1, lv, extrude(square(1.0), 0.0)), geo_solid(2, lv, extrude(bad, 3.0))],
+        vec![
+            geo_solid(1, lv, extrude(square(1.0), 0.0)),
+            geo_solid(2, lv, extrude(bad, 3.0)),
+        ],
     )]);
     let (h0, n0) = (hash(&m), m.journal_len().unwrap());
     let e = m.apply_envelope(&env).unwrap_err();
-    assert_eq!((e.group, e.op, e.path.as_str()), (Some(1), Some(1), "/groups/0/ops/1"));
+    assert_eq!(
+        (e.group, e.op, e.path.as_str()),
+        (Some(1), Some(1), "/groups/0/ops/1")
+    );
     assert_eq!(e.code, Code::Invalid, "{e}");
     assert!(e.to_string().contains("web"), "{e}");
     // the good first op is rolled back with it
@@ -476,17 +595,27 @@ fn geometry_solid_carries_its_ifc_class_and_refuses_one_off_the_list() {
         op
     };
     let r = m
-        .apply_envelope(&envelope(vec![group(1, &[], vec![classed(1, "IfcMember", Some("chord"))])]))
+        .apply_envelope(&envelope(vec![group(
+            1,
+            &[],
+            vec![classed(1, "IfcMember", Some("chord"))],
+        )]))
         .unwrap();
     let (_, id) = slot_id(&r, 1);
     let c = m.solid(id).unwrap().ifc.expect("class kept");
-    assert_eq!((c.class.as_str(), c.predefined.as_str()), ("IfcMember", "CHORD"));
+    assert_eq!(
+        (c.class.as_str(), c.predefined.as_str()),
+        ("IfcMember", "CHORD")
+    );
     let h0 = hash(&m);
     for (class, pre) in [("IfcWall", None), ("IfcSlab", Some("CHORD"))] {
         let env = envelope(vec![group(1, &[], vec![classed(1, class, pre)])]);
         let e = m.apply_envelope(&env).unwrap_err();
         assert_eq!(e.code, Code::Invalid, "{e}");
-        assert!(e.to_string().contains("not allowed") || e.to_string().contains("no predefined"), "{e}");
+        assert!(
+            e.to_string().contains("not allowed") || e.to_string().contains("no predefined"),
+            "{e}"
+        );
     }
     assert_eq!(hash(&m), h0);
 }
@@ -520,14 +649,20 @@ fn option_apply_stamps_ai_actor() {
     assert_eq!(m.journal_len().unwrap(), n0 + 1, "one journal entry");
     let top = &m.journal(1).unwrap()[0];
     assert_eq!(top.seq, r.journal_seq);
-    let ai = Actor::Ai { session: format!("option:{id}"), model: "gen-x".into() };
+    let ai = Actor::Ai {
+        session: format!("option:{id}"),
+        model: "gen-x".into(),
+    };
     assert_eq!(top.actor, Some(ai.clone()));
     assert_eq!(top.why.as_deref(), Some("option why"));
     assert!(top.has_src, "forward envelope stored");
     let src = m.journal_src(top.seq).unwrap().expect("forward envelope");
     assert_eq!(src.actor, ai);
     assert_eq!(src.groups, building().groups);
-    assert_eq!(m.ai_option_get(id).unwrap().unwrap().status, OptionStatus::Accepted);
+    assert_eq!(
+        m.ai_option_get(id).unwrap().unwrap().status,
+        OptionStatus::Accepted
+    );
 }
 
 /// A session recipe's Apply writes its row in the step; the receipt names the one merged
@@ -538,22 +673,46 @@ fn option_apply_new_names_the_merged_entry() {
     let mut m = model();
     let id = option_of(&m, &building());
     let rec = m.ai_option_get(id).unwrap().unwrap();
-    m.sql().execute("DELETE FROM ai_option WHERE id=?1", [id]).unwrap();
+    m.sql()
+        .execute("DELETE FROM ai_option WHERE id=?1", [id])
+        .unwrap();
     let before = m.op_top().unwrap();
     let (r, new_id) = m.ai_option_apply_new_ops(&rec).unwrap();
-    assert_eq!((r.journal_seq, m.op_top().unwrap()), (before + 1, before + 1));
+    assert_eq!(
+        (r.journal_seq, m.op_top().unwrap()),
+        (before + 1, before + 1)
+    );
     let top = &m.journal(1).unwrap()[0];
-    let ai = Actor::Ai { session: format!("option:{new_id}"), model: "gen-x".into() };
+    let ai = Actor::Ai {
+        session: format!("option:{new_id}"),
+        model: "gen-x".into(),
+    };
     assert_eq!((top.seq, top.actor.clone()), (r.journal_seq, Some(ai)));
-    assert_eq!(m.ai_option_get(new_id).unwrap().unwrap().status, OptionStatus::Accepted);
+    assert_eq!(
+        m.ai_option_get(new_id).unwrap().unwrap().status,
+        OptionStatus::Accepted
+    );
     let again = m.ai_option_apply_new_ops(&rec).unwrap_err();
-    assert_eq!(again, crate::OptionApplyError::Stale, "the model moved past the base");
-    assert_eq!(m.ai_option_list(None).unwrap().len(), 1, "a refusal adds no row");
+    assert_eq!(
+        again,
+        crate::OptionApplyError::Stale,
+        "the model moved past the base"
+    );
+    assert_eq!(
+        m.ai_option_list(None).unwrap().len(),
+        1,
+        "a refusal adds no row"
+    );
 }
 
 #[test]
 fn option_apply_listed_in_ai_batches() {
-    let listed = |m: &Model, seq: i64| m.ai_batches().unwrap().into_iter().find(|b| b.op_seq == seq);
+    let listed = |m: &Model, seq: i64| {
+        m.ai_batches()
+            .unwrap()
+            .into_iter()
+            .find(|b| b.op_seq == seq)
+    };
     let mut m = model();
     let h0 = hash(&m);
     let id = option_of(&m, &building());
@@ -580,8 +739,12 @@ fn wall_with(fields: Vec<Field>) -> Envelope {
         slot: 2,
         el: NewEl::Wall {
             level: Ref::slot(1),
-            a: Place::At { p: P3::m(0.0, 0.0, 0.0) },
-            b: Place::At { p: P3::m(4.0, 0.0, 0.0) },
+            a: Place::At {
+                p: P3::m(0.0, 0.0, 0.0),
+            },
+            b: Place::At {
+                p: P3::m(4.0, 0.0, 0.0),
+            },
             height: Len::m(3.0),
             top: None,
             ty: Some(Ref::name(Cat::Type, WT)),
@@ -599,7 +762,9 @@ fn bulge_field(v: serde_json::Value) -> Field {
 fn create_wall_with_bulge_makes_arc_wall() {
     let mut m = model();
     let n0 = m.journal_len().unwrap();
-    let r = m.apply_envelope(&wall_with(vec![bulge_field(serde_json::json!(0.5))])).unwrap();
+    let r = m
+        .apply_envelope(&wall_with(vec![bulge_field(serde_json::json!(0.5))]))
+        .unwrap();
     assert_eq!(m.journal_len().unwrap(), n0 + 1, "one journal entry");
     let Some((_, Ref::Id { cat: Cat::Wall, id })) = r.created.iter().find(|(s, _)| *s == 2) else {
         panic!("no wall: {:?}", r.created);
@@ -607,12 +772,16 @@ fn create_wall_with_bulge_makes_arc_wall() {
     assert_eq!(m.wall_bulge(*id).unwrap(), 0.5);
     let kind: i64 = m
         .sql()
-        .query_row("SELECT axis_kind FROM wall WHERE id=?1", [*id], |r| r.get(0))
+        .query_row("SELECT axis_kind FROM wall WHERE id=?1", [*id], |r| {
+            r.get(0)
+        })
         .unwrap();
     assert_eq!(kind, 1, "arc axis");
     // zero bulge stays a straight wall
     let mut s = model();
-    let r = s.apply_envelope(&wall_with(vec![bulge_field(serde_json::json!(0.0))])).unwrap();
+    let r = s
+        .apply_envelope(&wall_with(vec![bulge_field(serde_json::json!(0.0))]))
+        .unwrap();
     let Some((_, Ref::Id { id, .. })) = r.created.iter().find(|(k, _)| *k == 2) else {
         panic!("no wall");
     };
@@ -622,9 +791,15 @@ fn create_wall_with_bulge_makes_arc_wall() {
 #[test]
 fn create_wall_bad_bulge_or_other_field_is_rejected_unchanged() {
     let bad = [
-        vec![Field::new("bulge", ddc_ops::Value::num(0.5, ddc_ops::Unit::M))],
+        vec![Field::new(
+            "bulge",
+            ddc_ops::Value::num(0.5, ddc_ops::Unit::M),
+        )],
         vec![bulge_field(serde_json::json!("x"))],
-        vec![bulge_field(serde_json::json!(0.5)), bulge_field(serde_json::json!(0.2))],
+        vec![
+            bulge_field(serde_json::json!(0.5)),
+            bulge_field(serde_json::json!(0.2)),
+        ],
         // a half-circle limit and beyond is not a valid arc
         vec![bulge_field(serde_json::json!(1e9))],
     ];
@@ -632,12 +807,20 @@ fn create_wall_bad_bulge_or_other_field_is_rejected_unchanged() {
         let mut m = model();
         let (h0, n0) = (hash(&m), m.journal_len().unwrap());
         let e = m.apply_envelope(&wall_with(fields.clone())).unwrap_err();
-        assert!(!matches!(e.code, Code::Unsupported | Code::Internal), "{fields:?}: {e}");
+        assert!(
+            !matches!(e.code, Code::Unsupported | Code::Internal),
+            "{fields:?}: {e}"
+        );
         assert_eq!((hash(&m), m.journal_len().unwrap()), (h0, n0), "{fields:?}");
     }
     let mut m = model();
     let offset0 = Field::new("offset0", ddc_ops::Value::num(0.1, ddc_ops::Unit::M));
-    let e = m.apply_envelope(&wall_with(vec![bulge_field(serde_json::json!(0.5)), offset0])).unwrap_err();
+    let e = m
+        .apply_envelope(&wall_with(vec![
+            bulge_field(serde_json::json!(0.5)),
+            offset0,
+        ]))
+        .unwrap_err();
     assert_eq!(e.code, Code::Unsupported);
     assert!(e.to_string().contains("offset0"), "{e}");
 }
@@ -650,7 +833,11 @@ fn envelope_inward_sloped_tower_volume_is_analytic() {
     let (lw, h, t, deg) = (10.0, 6.0, 0.2, 8.0f64);
     let mut m = model();
     let (h0, n0) = (hash(&m), m.journal_len().unwrap());
-    let level = Op::Level(LevelOp::Create { slot: 1, name: "ops-L1".into(), elevation: Len::m(0.0) });
+    let level = Op::Level(LevelOp::Create {
+        slot: 1,
+        name: "ops-L1".into(),
+        elevation: Len::m(0.0),
+    });
     let p = [(0.0, 0.0), (lw, 0.0), (lw, lw), (0.0, lw)];
     let walls: Vec<Op> = (0..4)
         .map(|i| {
@@ -659,17 +846,29 @@ fn envelope_inward_sloped_tower_volume_is_analytic() {
                 slot: 2 + i as u32,
                 el: NewEl::Wall {
                     level: Ref::slot(1),
-                    a: Place::At { p: P3::m(a.0, a.1, 0.0) },
-                    b: Place::At { p: P3::m(b.0, b.1, 0.0) },
+                    a: Place::At {
+                        p: P3::m(a.0, a.1, 0.0),
+                    },
+                    b: Place::At {
+                        p: P3::m(b.0, b.1, 0.0),
+                    },
                     height: Len::m(h),
                     top: None,
                     ty: Some(Ref::name(Cat::Type, WT)),
-                    fields: vec![Field::new("lean", ddc_ops::Value::num(deg, ddc_ops::Unit::Deg))],
+                    fields: vec![Field::new(
+                        "lean",
+                        ddc_ops::Value::num(deg, ddc_ops::Unit::Deg),
+                    )],
                 },
             }
         })
         .collect();
-    let r = m.apply_envelope(&envelope(vec![group(1, &[], vec![level]), group(2, &[1], walls)])).unwrap();
+    let r = m
+        .apply_envelope(&envelope(vec![
+            group(1, &[], vec![level]),
+            group(2, &[1], walls),
+        ]))
+        .unwrap();
     assert_eq!(m.journal_len().unwrap(), n0 + 1);
     let ids: Vec<i64> = r
         .created
@@ -687,16 +886,24 @@ fn envelope_inward_sloped_tower_volume_is_analytic() {
     let tn = deg.to_radians().tan();
     let want = 2.0 * t * h * (2.0 * lw - 2.0 * tn * h);
     assert!((vol(&m) - want).abs() < 1e-6, "{} vs {want}", vol(&m));
-    assert!(m.wall_warnings().unwrap().iter().all(|w| !w.message.contains("lean")));
+    assert!(m
+        .wall_warnings()
+        .unwrap()
+        .iter()
+        .all(|w| !w.message.contains("lean")));
     // taper all four to half the thickness at the top: the shell section halves at the top
     let set: Vec<Op> = ids
         .iter()
         .map(|id| Op::Set {
             target: Targets::one(Ref::id(Cat::Wall, *id)),
-            fields: vec![Field::new("top_scale", ddc_ops::Value::plain(serde_json::json!(0.5)))],
+            fields: vec![Field::new(
+                "top_scale",
+                ddc_ops::Value::plain(serde_json::json!(0.5)),
+            )],
         })
         .collect();
-    m.apply_envelope(&envelope(vec![group(1, &[], set)])).unwrap();
+    m.apply_envelope(&envelope(vec![group(1, &[], set)]))
+        .unwrap();
     assert!(vol(&m) < want && vol(&m) > 0.5 * want, "{}", vol(&m));
     m.undo().unwrap();
     assert!((vol(&m) - want).abs() < 1e-6);
@@ -719,7 +926,10 @@ struct Retype {
 fn retype_model() -> Retype {
     let mut m = model();
     let lv = m.add_level("rt-L1", 0.0).unwrap();
-    let lay = [LayerSpec { material: "Concrete".into(), thickness: 0.2 }];
+    let lay = [LayerSpec {
+        material: "Concrete".into(),
+        thickness: 0.2,
+    }];
     let st_a = m.add_slab_type("rt-slab-a", &lay).unwrap();
     let st_b = m.add_slab_type("rt-slab-b", &lay).unwrap();
     let sq = |x: f64| vec![(x, 0.0), (x + 4.0, 0.0), (x + 4.0, 4.0), (x, 4.0)];
@@ -736,10 +946,18 @@ fn retype_model() -> Retype {
         })
         .collect();
     let mt_a = m
-        .add_member_type("rt-col-a", &ddc_geom::member::Shape::parse("rect 0.3 0.3").unwrap(), "Concrete")
+        .add_member_type(
+            "rt-col-a",
+            &ddc_geom::member::Shape::parse("rect 0.3 0.3").unwrap(),
+            "Concrete",
+        )
         .unwrap();
     let mt_b = m
-        .add_member_type("rt-col-b", &ddc_geom::member::Shape::parse("rect 0.4 0.4").unwrap(), "Concrete")
+        .add_member_type(
+            "rt-col-b",
+            &ddc_geom::member::Shape::parse("rect 0.4 0.4").unwrap(),
+            "Concrete",
+        )
         .unwrap();
     let cols = (0..2)
         .map(|i| {
@@ -757,21 +975,44 @@ fn retype_model() -> Retype {
             .unwrap()
         })
         .collect();
-    let w = envelope(vec![group(1, &[], vec![wall(1, Ref::id(Cat::Level, lv), 0.0, 5.0, 0.0)])]);
+    let w = envelope(vec![group(
+        1,
+        &[],
+        vec![wall(1, Ref::id(Cat::Level, lv), 0.0, 5.0, 0.0)],
+    )]);
     let wall = match m.apply_envelope(&w).unwrap().created[0].1.clone() {
         Ref::Id { id, .. } => id,
         _ => unreachable!(),
     };
-    Retype { m, slabs, cols, st_a, st_b, mt_b, wall }
+    Retype {
+        m,
+        slabs,
+        cols,
+        st_a,
+        st_b,
+        mt_b,
+        wall,
+    }
 }
 
 fn retype_env(refs: Vec<Ref>, to: Ref) -> Envelope {
-    envelope(vec![group(1, &[], vec![Op::SetType { target: Targets::Refs { refs }, to }])])
+    envelope(vec![group(
+        1,
+        &[],
+        vec![Op::SetType {
+            target: Targets::Refs { refs },
+            to,
+        }],
+    )])
 }
 
 fn stype_of(m: &Model, table: &str, id: i64) -> i64 {
     let c = if table == "slab" { "stype" } else { "mtype" };
-    m.sql().query_row(&format!("SELECT {c} FROM {table} WHERE id=?1"), [id], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row(&format!("SELECT {c} FROM {table} WHERE id=?1"), [id], |r| {
+            r.get(0)
+        })
+        .unwrap()
 }
 
 #[test]
@@ -779,7 +1020,9 @@ fn set_type_slabs_one_undo_step() {
     let mut t = retype_model();
     let (h0, n0) = (hash(&t.m), t.m.journal_len().unwrap());
     let refs = t.slabs.iter().map(|&i| Ref::id(Cat::Slab, i)).collect();
-    let r = t.m.apply_envelope(&retype_env(refs, Ref::id(Cat::SlabType, t.st_b))).unwrap();
+    let r =
+        t.m.apply_envelope(&retype_env(refs, Ref::id(Cat::SlabType, t.st_b)))
+            .unwrap();
     assert_eq!(r.changed.len(), 2);
     assert_eq!(t.m.journal_len().unwrap(), n0 + 1);
     for &s in &t.slabs {
@@ -796,11 +1039,20 @@ fn set_type_mixed_cats_refused_nothing_written() {
     let mut t = retype_model();
     let (h0, n0) = (hash(&t.m), t.m.journal_len().unwrap());
     // slab first, then a column under a slab type: nothing may be written
-    let refs = vec![Ref::id(Cat::Slab, t.slabs[0]), Ref::id(Cat::Column, t.cols[0])];
-    assert!(t.m.apply_envelope(&retype_env(refs, Ref::id(Cat::SlabType, t.st_b))).is_err());
+    let refs = vec![
+        Ref::id(Cat::Slab, t.slabs[0]),
+        Ref::id(Cat::Column, t.cols[0]),
+    ];
+    assert!(t
+        .m
+        .apply_envelope(&retype_env(refs, Ref::id(Cat::SlabType, t.st_b)))
+        .is_err());
     // a wall and a slab under a wall type
     let refs = vec![Ref::id(Cat::Wall, t.wall), Ref::id(Cat::Slab, t.slabs[0])];
-    assert!(t.m.apply_envelope(&retype_env(refs, Ref::name(Cat::Type, WT))).is_err());
+    assert!(t
+        .m
+        .apply_envelope(&retype_env(refs, Ref::name(Cat::Type, WT)))
+        .is_err());
     assert_eq!(hash(&t.m), h0);
     assert_eq!(t.m.journal_len().unwrap(), n0);
 }
@@ -817,10 +1069,17 @@ fn set_type_undo_redo_restores_all_targets() {
         &[],
         vec![
             Op::SetType {
-                target: Targets::Refs { refs: refs[..2].to_vec() },
+                target: Targets::Refs {
+                    refs: refs[..2].to_vec(),
+                },
                 to: Ref::id(Cat::MemberType, t.mt_b),
             },
-            Op::SetType { target: Targets::Refs { refs: vec![refs[2].clone()] }, to: Ref::name(Cat::Type, WT) },
+            Op::SetType {
+                target: Targets::Refs {
+                    refs: vec![refs[2].clone()],
+                },
+                to: Ref::name(Cat::Type, WT),
+            },
         ],
     )]);
     let r1 = t.m.apply_envelope(&env).unwrap();
@@ -839,7 +1098,10 @@ fn set_type_opening_still_refused_unchanged() {
     let mut t = retype_model();
     let h0 = hash(&t.m);
     let refs = vec![Ref::id(Cat::Door, 1)];
-    assert!(t.m.apply_envelope(&retype_env(refs, Ref::id(Cat::SlabType, t.st_b))).is_err());
+    assert!(t
+        .m
+        .apply_envelope(&retype_env(refs, Ref::id(Cat::SlabType, t.st_b)))
+        .is_err());
     assert_eq!(hash(&t.m), h0);
 }
 
@@ -870,12 +1132,19 @@ fn applying_many_solids_is_linear_into_a_full_project() {
     let small = time(&mut m, 250);
     let big = time(&mut m, 1000);
     // 4x the solids: linear is about 4x; quadratic would be about 16x
-    assert!(big < small * 9.0 + 0.5, "250 solids {small:.2} s, 1000 solids {big:.2} s");
+    assert!(
+        big < small * 9.0 + 0.5,
+        "250 solids {small:.2} s, 1000 solids {big:.2} s"
+    );
     assert!(big < 60.0, "1000 solids took {big:.1} s");
 }
 
 fn many_walls(n: u32) -> Envelope {
-    let mut ops = vec![Op::Level(LevelOp::Create { slot: 1, name: "ops-L1".into(), elevation: Len::m(3.0) })];
+    let mut ops = vec![Op::Level(LevelOp::Create {
+        slot: 1,
+        name: "ops-L1".into(),
+        elevation: Len::m(3.0),
+    })];
     ops.extend((0..n).map(|i| wall(2 + i, Ref::slot(1), 0.0, 5.0, f64::from(i) * 0.5)));
     envelope(vec![group(1, &[], ops)])
 }
@@ -890,16 +1159,33 @@ fn a_stop_ends_a_long_envelope_at_once_and_leaves_no_trace() {
         let (h0, n0) = (hash(&m), m.journal_len().unwrap());
         let asked = Arc::new(AtomicUsize::new(0));
         let a = asked.clone();
-        m.set_stop(Some(Arc::new(move || a.fetch_add(1, Ordering::SeqCst) >= after)));
+        m.set_stop(Some(Arc::new(move || {
+            a.fetch_add(1, Ordering::SeqCst) >= after
+        })));
         let t = std::time::Instant::now();
         let r = m.apply_envelope(&env);
         assert!(r.is_err(), "a stopped apply is refused");
-        assert!(t.elapsed() < std::time::Duration::from_secs(5), "{:?}", t.elapsed());
+        assert!(
+            t.elapsed() < std::time::Duration::from_secs(5),
+            "{:?}",
+            t.elapsed()
+        );
         // 400 ops, a look every few of them: it stopped at the look, not at the end
-        assert!(asked.load(Ordering::SeqCst) == after + 1, "asked {}", asked.load(Ordering::SeqCst));
-        assert_eq!((hash(&m), m.journal_len().unwrap()), (h0, n0), "rolled back with its transaction");
+        assert!(
+            asked.load(Ordering::SeqCst) == after + 1,
+            "asked {}",
+            asked.load(Ordering::SeqCst)
+        );
+        assert_eq!(
+            (hash(&m), m.journal_len().unwrap()),
+            (h0, n0),
+            "rolled back with its transaction"
+        );
         m.set_stop(None);
-        assert!(m.apply_envelope(&env).is_ok(), "the same model works without the stop");
+        assert!(
+            m.apply_envelope(&env).is_ok(),
+            "the same model works without the stop"
+        );
     }
 }
 
@@ -913,9 +1199,13 @@ fn envelope_sets_material_surface() {
         opacity: None,
         ior: None,
     });
-    m.apply_envelope(&envelope(vec![group(1, &[], vec![op])])).unwrap();
+    m.apply_envelope(&envelope(vec![group(1, &[], vec![op])]))
+        .unwrap();
     let s = m.material_surface("ops-steel").unwrap();
-    assert_eq!((s.roughness, s.metallic, s.opacity), (Some(0.3), Some(1.0), None));
+    assert_eq!(
+        (s.roughness, s.metallic, s.opacity),
+        (Some(0.3), Some(1.0), None)
+    );
     let bad = Op::Material(MaterialOp::SetSurface {
         name: "ops-steel".into(),
         roughness: Some(3.0),
@@ -923,12 +1213,20 @@ fn envelope_sets_material_surface() {
         opacity: None,
         ior: None,
     });
-    assert!(m.apply_envelope(&envelope(vec![group(1, &[], vec![bad])])).is_err());
+    assert!(m
+        .apply_envelope(&envelope(vec![group(1, &[], vec![bad])]))
+        .is_err());
 }
 
 /// Distinct world z of every vertex of a mass body, sorted.
 fn z_levels(m: &Model, mass: i64) -> Vec<f64> {
-    let mut z: Vec<f64> = m.mass_body(mass).unwrap().polys.iter().flat_map(|p| p.pts.iter().map(|v| v.z)).collect();
+    let mut z: Vec<f64> = m
+        .mass_body(mass)
+        .unwrap()
+        .polys
+        .iter()
+        .flat_map(|p| p.pts.iter().map(|v| v.z))
+        .collect();
     z.sort_by(f64::total_cmp);
     z.dedup();
     z
@@ -938,8 +1236,17 @@ fn z_levels(m: &Model, mass: i64) -> Vec<f64> {
 fn stacked_union(actor: Actor, gap: f64) -> (Model, i64, Vec<i64>) {
     let mut m = model();
     let lv = m.add_level("geo-L1", 0.0).unwrap();
-    let frame = |z: f64| Frame { origin: P3::m(0.0, 0.0, z), x: Dir3::X, z: Dir3::Z };
-    let boxed = |z: f64, h: f64| Form::Extrude { profile: square(2.0), frame: frame(z), start: Len::m(0.0), end: Len::m(h) };
+    let frame = |z: f64| Frame {
+        origin: P3::m(0.0, 0.0, z),
+        x: Dir3::X,
+        z: Dir3::Z,
+    };
+    let boxed = |z: f64, h: f64| Form::Extrude {
+        profile: square(2.0),
+        frame: frame(z),
+        start: Len::m(0.0),
+        end: Len::m(h),
+    };
     let union = Op::Geometry(GeoOp::Boolean {
         kind: BoolKind::Union,
         a: Ref::slot(1),
@@ -967,10 +1274,21 @@ fn stacked_union(actor: Actor, gap: f64) -> (Model, i64, Vec<i64>) {
 
 #[test]
 fn ai_numbers_snap_so_touching_faces_touch_exactly() {
-    let ai = Actor::Ai { session: "s".into(), model: "m".into() };
+    let ai = Actor::Ai {
+        session: "s".into(),
+        model: "m".into(),
+    };
     let (m, res, tool) = stacked_union(ai, 4e-8);
-    assert_eq!(z_levels(&m, tool[0]), vec![2.0, 3.0], "the tool starts exactly on the face");
-    assert_eq!(z_levels(&m, res), vec![0.0, 2.0, 3.0], "no sliver level at 2.00000004");
+    assert_eq!(
+        z_levels(&m, tool[0]),
+        vec![2.0, 3.0],
+        "the tool starts exactly on the face"
+    );
+    assert_eq!(
+        z_levels(&m, res),
+        vec![0.0, 2.0, 3.0],
+        "no sliver level at 2.00000004"
+    );
     let v = m.mass_body(res).unwrap().volume();
     assert!((v - 12.0).abs() < 1e-9, "volume {v}");
 }
@@ -991,15 +1309,25 @@ fn user_numbers_are_applied_as_typed() {
 fn envelope_paint_colours_a_mass_and_a_boolean_result_inherits_it() {
     let mut m = model();
     let lv = m.add_level("geo-L1", 1.0).unwrap();
-    let paint = Op::Geometry(GeoOp::Paint { target: Ref::slot(1), material: "steel".into() });
+    let paint = Op::Geometry(GeoOp::Paint {
+        target: Ref::slot(1),
+        material: "steel".into(),
+    });
     let cut = Op::Geometry(GeoOp::Boolean {
         kind: BoolKind::Cut,
         a: Ref::slot(1),
         b: Tool::Ref { of: Ref::slot(2) },
         keep_tool: true,
     });
-    let ops = vec![geo_mass(1, lv, extrude(square(2.0), 0.0)), geo_mass(2, lv, extrude(square(1.0), 1.0)), paint, cut];
-    let r = m.apply_envelope(&envelope(vec![group(1, &[], ops)])).unwrap();
+    let ops = vec![
+        geo_mass(1, lv, extrude(square(2.0), 0.0)),
+        geo_mass(2, lv, extrude(square(1.0), 1.0)),
+        paint,
+        cut,
+    ];
+    let r = m
+        .apply_envelope(&envelope(vec![group(1, &[], ops)]))
+        .unwrap();
     let (_, a) = slot_id(&r, 1);
     let res = match r.changed.last() {
         Some(Ref::Id { cat: Cat::Mass, id }) => *id,
@@ -1008,9 +1336,16 @@ fn envelope_paint_colours_a_mass_and_a_boolean_result_inherits_it() {
     for id in [a, res] {
         let faces = m.mass_faces(id).unwrap();
         assert!(!faces.is_empty());
-        assert!(faces.iter().all(|f| f.material.as_deref() == Some("steel")), "mass {id}: {faces:?}");
+        assert!(
+            faces.iter().all(|f| f.material.as_deref() == Some("steel")),
+            "mass {id}: {faces:?}"
+        );
     }
     // the tool was not painted
     let (_, b) = slot_id(&r, 2);
-    assert!(m.mass_faces(b).unwrap().iter().all(|f| f.material.is_none()));
+    assert!(m
+        .mass_faces(b)
+        .unwrap()
+        .iter()
+        .all(|f| f.material.is_none()));
 }

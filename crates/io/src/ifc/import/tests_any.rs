@@ -535,7 +535,13 @@ type PMap = HashMap<String, (rusqlite::types::Value, String)>;
 fn own_unit_props(units: &[&str], props: &[&str]) -> PMap {
     let mut b = B::new();
     let t = b.tri_cube();
-    let fe = b.body("IFCFURNISHINGELEMENT", "Chair", [0.0; 3], &[t], ",'T1',.CHAIR.");
+    let fe = b.body(
+        "IFCFURNISHINGELEMENT",
+        "Chair",
+        [0.0; 3],
+        &[t],
+        ",'T1',.CHAIR.",
+    );
     let mut uids: Vec<u32> = vec![];
     for u in units {
         let mut u = u.to_string();
@@ -555,9 +561,14 @@ fn own_unit_props(units: &[&str], props: &[&str]) -> PMap {
         })
         .collect();
     let g = b.guid();
-    let ps = b.add(&format!("IFCPROPERTYSET({g},$,'Pset_U',$,({}))", ids.join(",")));
+    let ps = b.add(&format!(
+        "IFCPROPERTYSET({g},$,'Pset_U',$,({}))",
+        ids.join(",")
+    ));
     let g = b.guid();
-    b.add(&format!("IFCRELDEFINESBYPROPERTIES({g},$,$,$,(#{fe}),#{ps})"));
+    b.add(&format!(
+        "IFCRELDEFINESBYPROPERTIES({g},$,$,$,(#{fe}),#{ps})"
+    ));
     let mut m = Model::open(":memory:").unwrap();
     import_ifc(&mut m, b.finish("IFC4").as_bytes()).unwrap();
     let id = m.imported_meshes(None).unwrap()[0].id;
@@ -600,7 +611,9 @@ fn pset_bounded_value_own_unit() {
         &["IFCPROPERTYBOUNDEDVALUE('Rng',$,IFCREAL(20.),IFCREAL(10.),#{0},$)"],
     );
     let (t, u) = &p["Pset_U.Rng"];
-    let rusqlite::types::Value::Text(t) = t else { panic!("{t:?}") };
+    let rusqlite::types::Value::Text(t) = t else {
+        panic!("{t:?}")
+    };
     let (lo, hi) = t.split_once("..").unwrap_or_else(|| panic!("{t}"));
     assert!((lo.parse::<f64>().unwrap() - 0.01).abs() < 1e-12, "{t}");
     assert!((hi.parse::<f64>().unwrap() - 0.02).abs() < 1e-12, "{t}");
@@ -657,14 +670,20 @@ fn pset_list_value_own_unit() {
     let (t, u) = text_of_prop(&p, "Pset_U.L");
     let n: Vec<f64> = t.split("; ").map(|s| s.parse().unwrap()).collect();
     assert_eq!(n.len(), 2, "{t}");
-    assert!((n[0] - 0.01).abs() < 1e-12 && (n[1] - 0.02).abs() < 1e-12, "{t}");
+    assert!(
+        (n[0] - 0.01).abs() < 1e-12 && (n[1] - 0.02).abs() < 1e-12,
+        "{t}"
+    );
     assert_eq!(u, "m");
 }
 
 #[test]
 fn pset_enum_value_unit_label_kept() {
     let p = own_unit_props(
-        &[MM, "IFCPROPERTYENUMERATION('E',(IFCREAL(10.),IFCREAL(20.)),#{0})"],
+        &[
+            MM,
+            "IFCPROPERTYENUMERATION('E',(IFCREAL(10.),IFCREAL(20.)),#{0})",
+        ],
         &["IFCPROPERTYENUMERATEDVALUE('En',$,(IFCREAL(10.),IFCREAL(20.)),#{1})"],
     );
     let (t, u) = text_of_prop(&p, "Pset_U.En");
@@ -830,7 +849,11 @@ fn reimport_keeps_local_prop_edit_on_converted_mesh() {
     assert_eq!(class(&m), "mine");
     for _ in 0..2 {
         import_ifc(&mut m, reimport_src(3.0, true).as_bytes()).unwrap();
-        assert_eq!(class(&m), "mine", "a local edit on a kept row survives a re-import");
+        assert_eq!(
+            class(&m),
+            "mine",
+            "a local edit on a kept row survives a re-import"
+        );
     }
     m.undo().unwrap();
     assert_eq!(class(&m), "mine");
@@ -1871,7 +1894,10 @@ fn slab_area(m: &Model) -> (f64, f64) {
         .query_row("SELECT id FROM slab", [], |r| r.get(0))
         .unwrap();
     let q = m.slab_quantities(id).unwrap();
-    (q.iter().map(|l| l.area).sum(), q.iter().map(|l| l.volume).sum())
+    (
+        q.iter().map(|l| l.area).sum(),
+        q.iter().map(|l| l.volume).sum(),
+    )
 }
 
 #[test]
@@ -2196,7 +2222,10 @@ fn edited_removed_stair_is_conflict() {
 /// The "file" after the stair is removed but its railings stay as sketch railings in place.
 fn file_stair_gone_railings_kept(a: &mut Model) -> String {
     let ids: Vec<i64> = {
-        let mut st = a.sql().prepare("SELECT id FROM railing ORDER BY id").unwrap();
+        let mut st = a
+            .sql()
+            .prepare("SELECT id FROM railing ORDER BY id")
+            .unwrap();
         let rows = st.query_map([], |r| r.get(0)).unwrap();
         rows.map(|x| x.unwrap()).collect()
     };
@@ -2222,7 +2251,10 @@ fn file_stair_gone_railings_kept(a: &mut Model) -> String {
 
 fn rail_points(m: &Model) -> Vec<Vec<(f64, f64, f64)>> {
     let ids: Vec<i64> = {
-        let mut st = m.sql().prepare("SELECT id FROM railing ORDER BY id").unwrap();
+        let mut st = m
+            .sql()
+            .prepare("SELECT id FROM railing ORDER BY id")
+            .unwrap();
         let rows = st.query_map([], |r| r.get(0)).unwrap();
         rows.map(|x| x.unwrap()).collect()
     };
@@ -2252,7 +2284,11 @@ fn railing_in_file_survives_stair_removal() {
     assert_eq!(r.conflicts, 0);
     let stairs: i64 = m
         .sql()
-        .query_row("SELECT count(*) FROM railing WHERE stair IS NOT NULL", [], |r| r.get(0))
+        .query_row(
+            "SELECT count(*) FROM railing WHERE stair IS NOT NULL",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     assert_eq!(stairs, 0);
     let after = rail_points(&m);
@@ -2321,7 +2357,11 @@ fn detached_railing_keeps_absolute_z() {
     let mut m = Model::open(":memory:").unwrap();
     import_ifc(&mut m, with.as_bytes()).unwrap();
     let before = rail_points(&m);
-    let top = before.iter().flatten().map(|p| p.2).fold(f64::MIN, f64::max);
+    let top = before
+        .iter()
+        .flatten()
+        .map(|p| p.2)
+        .fold(f64::MIN, f64::max);
     assert!(top > 3.0, "railing climbs to the upper level");
     let without = file_stair_gone_railings_kept(&mut a);
     reimport_deleting(&mut m, &without);
@@ -2330,7 +2370,10 @@ fn detached_railing_keeps_absolute_z() {
     for (b, n) in before.iter().zip(&after) {
         assert_eq!(b.len(), n.len());
         for (p, q) in b.iter().zip(n) {
-            assert!(close(p.0, q.0) && close(p.1, q.1) && close(p.2, q.2), "{p:?} vs {q:?}");
+            assert!(
+                close(p.0, q.0) && close(p.1, q.1) && close(p.2, q.2),
+                "{p:?} vs {q:?}"
+            );
         }
     }
 }
@@ -2352,13 +2395,23 @@ fn take_file_for_stair(a: &mut Model, without: impl FnOnce(&mut Model) -> String
     let with = crate::ifc::export_ifc(a).unwrap();
     let mut m = Model::open(":memory:").unwrap();
     import_ifc(&mut m, with.as_bytes()).unwrap();
-    assert_eq!(rails_on_stair(&m), (2, 2), "imported railings are attached to their stair");
-    m.sql().execute("UPDATE stair SET width=width+0.1", []).unwrap();
+    assert_eq!(
+        rails_on_stair(&m),
+        (2, 2),
+        "imported railings are attached to their stair"
+    );
+    m.sql()
+        .execute("UPDATE stair SET width=width+0.1", [])
+        .unwrap();
     let file = without(a);
     reimport_deleting(&mut m, &file);
     let c = m.conflicts(None).unwrap();
-    let c = c.iter().find(|c| c.kind == "stair" && c.field == "*").expect("stair conflict");
-    m.resolve_conflicts(&[(c.id, ddc_model::source::Pick::Theirs)]).unwrap();
+    let c = c
+        .iter()
+        .find(|c| c.kind == "stair" && c.field == "*")
+        .expect("stair conflict");
+    m.resolve_conflicts(&[(c.id, ddc_model::source::Pick::Theirs)])
+        .unwrap();
     m
 }
 
@@ -2369,7 +2422,11 @@ fn take_file_keeps_railings_in_file() {
     assert_eq!((count(&m, "stair"), count(&m, "railing")), (0, 2));
     let hosted: i64 = m
         .sql()
-        .query_row("SELECT count(*) FROM railing WHERE stair IS NOT NULL", [], |r| r.get(0))
+        .query_row(
+            "SELECT count(*) FROM railing WHERE stair IS NOT NULL",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     assert_eq!(hosted, 0);
     assert!(count(&m, "railing_vertex") > 0);
@@ -2386,15 +2443,29 @@ fn railings_wait_on_a_conflicted_stair() {
     let with = crate::ifc::export_ifc(&a).unwrap();
     let mut m = Model::open(":memory:").unwrap();
     import_ifc(&mut m, with.as_bytes()).unwrap();
-    m.sql().execute("UPDATE stair SET width=width+0.1", []).unwrap();
+    m.sql()
+        .execute("UPDATE stair SET width=width+0.1", [])
+        .unwrap();
     let file = file_stair_gone_railings_kept(&mut a);
     reimport_deleting(&mut m, &file);
     assert_eq!(count(&m, "stair"), 1, "edited here: kept for the choice");
-    assert_eq!(rails_on_stair(&m), (2, 2), "the re-import leaves them on their stair");
+    assert_eq!(
+        rails_on_stair(&m),
+        (2, 2),
+        "the re-import leaves them on their stair"
+    );
     let c = m.conflicts(None).unwrap();
-    let c = c.iter().find(|c| c.kind == "stair" && c.field == "*").expect("stair conflict");
-    m.resolve_conflicts(&[(c.id, ddc_model::source::Pick::Mine)]).unwrap();
-    assert_eq!(rails_on_stair(&m), (2, 2), "keeping the stair keeps its railings");
+    let c = c
+        .iter()
+        .find(|c| c.kind == "stair" && c.field == "*")
+        .expect("stair conflict");
+    m.resolve_conflicts(&[(c.id, ddc_model::source::Pick::Mine)])
+        .unwrap();
+    assert_eq!(
+        rails_on_stair(&m),
+        (2, 2),
+        "keeping the stair keeps its railings"
+    );
     // the same file again leaves them there
     reimport_deleting(&mut m, &file);
     assert_eq!(rails_on_stair(&m), (2, 2));
@@ -2419,17 +2490,29 @@ fn take_file_for_stair_keeps_railing_edited_here() {
     let with = crate::ifc::export_ifc(&a).unwrap();
     let mut m = Model::open(":memory:").unwrap();
     import_ifc(&mut m, with.as_bytes()).unwrap();
-    m.sql().execute("UPDATE stair SET width=width+0.1", []).unwrap();
-    m.sql().execute("UPDATE railing SET height=height+0.1", []).unwrap();
+    m.sql()
+        .execute("UPDATE stair SET width=width+0.1", [])
+        .unwrap();
+    m.sql()
+        .execute("UPDATE railing SET height=height+0.1", [])
+        .unwrap();
     a.sql().execute("DELETE FROM railing", []).unwrap();
     a.sql().execute("DELETE FROM stair", []).unwrap();
     let file = crate::ifc::export_ifc(&a).unwrap();
     reimport_deleting(&mut m, &file);
     let cs = m.conflicts(None).unwrap();
-    let c = cs.iter().find(|c| c.kind == "stair" && c.field == "*").expect("stair conflict");
-    m.resolve_conflicts(&[(c.id, ddc_model::source::Pick::Theirs)]).unwrap();
+    let c = cs
+        .iter()
+        .find(|c| c.kind == "stair" && c.field == "*")
+        .expect("stair conflict");
+    m.resolve_conflicts(&[(c.id, ddc_model::source::Pick::Theirs)])
+        .unwrap();
     assert_eq!((count(&m, "stair"), count(&m, "railing")), (0, 2));
-    assert!(m.conflicts(None).unwrap().iter().any(|c| c.kind == "railing"));
+    assert!(m
+        .conflicts(None)
+        .unwrap()
+        .iter()
+        .any(|c| c.kind == "railing"));
 }
 
 #[test]
@@ -2443,7 +2526,10 @@ fn detached_railing_save_reimport_stable() {
     assert_eq!(count(&n, "railing"), 2);
     for (b, g) in before.iter().zip(&rail_points(&n)) {
         for (p, q) in b.iter().zip(g) {
-            assert!(close(p.0, q.0) && close(p.1, q.1) && close(p.2, q.2), "{p:?} vs {q:?}");
+            assert!(
+                close(p.0, q.0) && close(p.1, q.1) && close(p.2, q.2),
+                "{p:?} vs {q:?}"
+            );
         }
     }
     // importing the same file again into the original model neither duplicates nor loses them
@@ -2494,13 +2580,18 @@ fn typed_maps(class: &str) -> B {
         } else {
             "$".into()
         };
-        let op = b.add(&format!("IFCCARTESIANTRANSFORMATIONOPERATOR3D({ax},$,#{o},$,$)"));
+        let op = b.add(&format!(
+            "IFCCARTESIANTRANSFORMATIONOPERATOR3D({ax},$,#{o},$,$)"
+        ));
         let mi = b.add(&format!("IFCMAPPEDITEM(#{map},#{op})"));
         occ.push(b.body(class, "crate", [x, 0.0, 0.0], &[mi], ",$,$"));
     }
     let l: Vec<String> = occ.iter().map(|i| format!("#{i}")).collect();
     let g = b.guid();
-    b.add(&format!("IFCRELDEFINESBYTYPE({g},$,$,$,({}),#{ty})", l.join(",")));
+    b.add(&format!(
+        "IFCRELDEFINESBYTYPE({g},$,$,$,({}),#{ty})",
+        l.join(",")
+    ));
     b
 }
 
@@ -2526,7 +2617,9 @@ fn foreign_type_maps_become_one_family_with_placed_instances() {
     import_ifc(&mut m, src.as_bytes()).unwrap();
     assert_eq!(count(&m, "comp_family"), 1);
     assert_eq!(count(&m, "comp"), 2);
-    let q = m.component_quantities(m.components(None).unwrap()[0]).unwrap();
+    let q = m
+        .component_quantities(m.components(None).unwrap()[0])
+        .unwrap();
     assert!((q.volume - 1.0).abs() < 1e-6, "{}", q.volume);
 }
 
@@ -2573,7 +2666,9 @@ fn boxes(b: &mut B, bs: &[([f64; 3], [f64; 3])]) -> u32 {
     let (mut pts, mut tris) = (vec![], vec![]);
     for (k, (lo, hi)) in bs.iter().enumerate() {
         for c in C {
-            let p: Vec<f64> = (0..3).map(|i| if c[i] == 0 { lo[i] } else { hi[i] }).collect();
+            let p: Vec<f64> = (0..3)
+                .map(|i| if c[i] == 0 { lo[i] } else { hi[i] })
+                .collect();
             pts.push(format!("({})", pt(&p)));
         }
         for t in T {
@@ -2595,7 +2690,10 @@ fn tessellated_slab_prism_is_a_slab_and_a_stepped_one_a_listed_mesh() {
     b.body("IFCSLAB", "flat", [0.0; 3], &[x], ",$,.FLOOR.");
     let x = boxes(
         &mut b,
-        &[([10.0, 0.0, -0.4], [12.0, 2.0, -0.2]), ([10.0, 0.0, -0.2], [11.0, 1.0, 0.0])],
+        &[
+            ([10.0, 0.0, -0.4], [12.0, 2.0, -0.2]),
+            ([10.0, 0.0, -0.2], [11.0, 1.0, 0.0]),
+        ],
     );
     b.body("IFCSLAB", "stepped", [0.0; 3], &[x], ",$,.FLOOR.");
     let src = b.finish("IFC4");
@@ -2620,12 +2718,28 @@ fn tessellated_slab_prism_is_a_slab_and_a_stepped_one_a_listed_mesh() {
 fn tessellated_and_sideways_spaces_are_rooms() {
     let mut b = B::new();
     let x = boxes(&mut b, &[([0.0, 0.0, 0.0], [4.0, 3.0, 2.7])]);
-    b.body("IFCSPACE", "1", [0.0; 3], &[x], ",'Bedroom',.ELEMENT.,.SPACE.,$");
+    b.body(
+        "IFCSPACE",
+        "1",
+        [0.0; 3],
+        &[x],
+        ",'Bedroom',.ELEMENT.,.SPACE.,$",
+    );
     // profile in the vertical plane, extruded along x
     let pr = b.rect([2.0, 1.35], 4.0, 2.7);
-    let pos = b.axis3([10.0, 0.0, 0.0], Some([1.0, 0.0, 0.0]), Some([0.0, 1.0, 0.0]));
+    let pos = b.axis3(
+        [10.0, 0.0, 0.0],
+        Some([1.0, 0.0, 0.0]),
+        Some([0.0, 1.0, 0.0]),
+    );
     let x = b.extrude(pr, pos, 3.0);
-    b.body("IFCSPACE", "2", [0.0; 3], &[x], ",'Stair',.ELEMENT.,.SPACE.,$");
+    b.body(
+        "IFCSPACE",
+        "2",
+        [0.0; 3],
+        &[x],
+        ",'Stair',.ELEMENT.,.SPACE.,$",
+    );
     let p = plan_of(&b.finish("IFC4"));
     assert_eq!(p.rooms.len(), 2, "{:?}", p.report);
     for (r, a) in p.rooms.iter().zip([12.0, 12.0]) {
@@ -2640,16 +2754,33 @@ fn tessellated_and_sideways_spaces_are_rooms() {
 fn space_name_equal_to_long_name_is_not_a_number() {
     let mut b = B::new();
     let x = boxes(&mut b, &[([0.0, 0.0, 0.0], [4.0, 3.0, 2.7])]);
-    b.body("IFCSPACE", "living room", [0.0; 3], &[x], ",'living room',.ELEMENT.,.SPACE.,$");
+    b.body(
+        "IFCSPACE",
+        "living room",
+        [0.0; 3],
+        &[x],
+        ",'living room',.ELEMENT.,.SPACE.,$",
+    );
     let x = boxes(&mut b, &[([5.0, 0.0, 0.0], [8.0, 3.0, 2.7])]);
-    b.body("IFCSPACE", "1.02", [0.0; 3], &[x], ",'Kitchen',.ELEMENT.,.SPACE.,$");
+    b.body(
+        "IFCSPACE",
+        "1.02",
+        [0.0; 3],
+        &[x],
+        ",'Kitchen',.ELEMENT.,.SPACE.,$",
+    );
     let p = plan_of(&b.finish("IFC4"));
     let got: Vec<(&str, &str)> = p
         .rooms
         .iter()
         .map(|r| (r.number.as_str(), r.name.as_str()))
         .collect();
-    assert_eq!(got, [("", "living room"), ("1.02", "Kitchen")], "{:?}", p.report);
+    assert_eq!(
+        got,
+        [("", "living room"), ("1.02", "Kitchen")],
+        "{:?}",
+        p.report
+    );
 }
 
 #[test]
@@ -2659,7 +2790,13 @@ fn a_window_in_a_slab_opening_is_a_mesh_with_its_reason() {
     let x = shaft(&mut b, [2.5, 2.75], 1.0, 1.0);
     let o = void_in(&mut b, s, [0.0, 0.0, -0.7], &[x]);
     let t = b.tri_cube();
-    let w = b.body("IFCWINDOW", "sky", [2.0, 2.25, -0.2], &[t], ",$,1.,1.,.SKYLIGHT.,$,$");
+    let w = b.body(
+        "IFCWINDOW",
+        "sky",
+        [2.0, 2.25, -0.2],
+        &[t],
+        ",$,1.,1.,.SKYLIGHT.,$,$",
+    );
     let g = b.guid();
     b.add(&format!("IFCRELFILLSELEMENT({g},$,$,$,#{o},#{w})"));
     let p = plan_of(&b.finish("IFC4"));
@@ -2679,7 +2816,13 @@ fn fitted_stair() -> String {
         })
         .collect();
     let fl = boxes(&mut b, &steps);
-    let fl = b.body("IFCSTAIRFLIGHT", "f", [0.0; 3], &[fl], ",$,10,9,0.17,0.28,.STRAIGHT.");
+    let fl = b.body(
+        "IFCSTAIRFLIGHT",
+        "f",
+        [0.0; 3],
+        &[fl],
+        ",$,10,9,0.17,0.28,.STRAIGHT.",
+    );
     let sg = boxes(&mut b, &[([0.0, 1.2, 0.0], [2.52, 1.25, 1.53])]);
     let sg = b.body("IFCMEMBER", "s", [0.0; 3], &[sg], ",$,.STRINGER.");
     let rl = boxes(&mut b, &[([0.0, -0.025, 1.5], [2.52, 0.025, 2.43])]);
@@ -2701,12 +2844,18 @@ fn a_stair_with_stringer_and_railing_is_fitted_and_the_railing_hosted() {
     assert_eq!((p.stairs.len(), p.railings.len()), (1, 1), "{:?}", p.report);
     assert_eq!(p.meshes.len(), 1, "the stringer stays a mesh");
     assert_eq!(
-        p.report.as_mesh.get("IFCMEMBER: stringer of a fitted stair"),
+        p.report
+            .as_mesh
+            .get("IFCMEMBER: stringer of a fitted stair"),
         Some(&1)
     );
     let r = &p.railings[0];
     assert_eq!(r.host.map(|h| h.0), Some(0));
-    assert!(r.spec.height > 0.7 && r.spec.height <= 0.9 + 1e-9, "{}", r.spec.height);
+    assert!(
+        r.spec.height > 0.7 && r.spec.height <= 0.9 + 1e-9,
+        "{}",
+        r.spec.height
+    );
     let mut m = Model::open(":memory:").unwrap();
     let rep = import_ifc(&mut m, src.as_bytes()).unwrap();
     assert_eq!((rep.stairs, rep.railings), (1, 1), "{:?}", rep.warnings);
@@ -2718,9 +2867,18 @@ fn tessellated_footings_are_native_footings() {
     let mut b = B::new();
     let x = boxes(
         &mut b,
-        &[([-0.9, -0.9, -1.0], [0.9, 0.9, -0.7]), ([-0.5, -0.5, -0.7], [0.5, 0.5, -0.4])],
+        &[
+            ([-0.9, -0.9, -1.0], [0.9, 0.9, -0.7]),
+            ([-0.5, -0.5, -0.7], [0.5, 0.5, -0.4]),
+        ],
     );
-    b.body("IFCFOOTING", "pad", [5.0, 5.0, 0.0], &[x], ",$,.PAD_FOOTING.");
+    b.body(
+        "IFCFOOTING",
+        "pad",
+        [5.0, 5.0, 0.0],
+        &[x],
+        ",$,.PAD_FOOTING.",
+    );
     let x = boxes(&mut b, &[([0.0, -0.3, -0.4], [6.0, 0.3, 0.0])]);
     b.body("IFCFOOTING", "strip", [0.0; 3], &[x], ",$,.STRIP_FOOTING.");
     let src = b.finish("IFC4");
@@ -2737,11 +2895,17 @@ fn tessellated_footings_are_native_footings() {
     let st: Vec<_> = f.steps.iter().map(|s| (s.w, s.l, s.h)).collect();
     assert_eq!(st, vec![(1.8, 1.8, 0.3), (1.0, 1.0, 0.3)]);
     let s = &p.strip_footings[0].spec;
-    assert_eq!((s.a, s.b, s.width, s.depth), ((0.0, 0.0), (6.0, 0.0), 0.6, 0.4));
+    assert_eq!(
+        (s.a, s.b, s.width, s.depth),
+        ((0.0, 0.0), (6.0, 0.0), 0.6, 0.4)
+    );
     let mut m = Model::open(":memory:").unwrap();
     let rep = import_ifc(&mut m, src.as_bytes()).unwrap();
     assert_eq!(rep.footings, 2);
-    assert_eq!((count(&m, "iso_footing"), count(&m, "strip_footing")), (1, 1));
+    assert_eq!(
+        (count(&m, "iso_footing"), count(&m, "strip_footing")),
+        (1, 1)
+    );
 }
 
 /// Own export of five levels with footings comes back with five levels and native footings.
@@ -2750,7 +2914,10 @@ fn own_export_round_trips_levels_and_footings() {
     use ddc_model::{FootingSpec, FootingStep, StripFootingSpec};
     let mut src = Model::open(":memory:").unwrap();
     let lv: Vec<i64> = (0..5)
-        .map(|i| src.add_level(&format!("L{}", i + 1), i as f64 * 3.6).unwrap())
+        .map(|i| {
+            src.add_level(&format!("L{}", i + 1), i as f64 * 3.6)
+                .unwrap()
+        })
         .collect();
     let step = |w: f64, l: f64| FootingStep { w, l, h: 0.3 };
     let pad = |at: (f64, f64), rotation: f64, steps: Vec<FootingStep>| FootingSpec {
@@ -2786,28 +2953,56 @@ fn own_export_round_trips_levels_and_footings() {
     assert_eq!(text.matches("=IFCFOOTING(").count(), 3);
     let mut dst = Model::open(":memory:").unwrap();
     let rep = import_ifc(&mut dst, text.as_bytes()).unwrap();
-    assert_eq!((rep.levels, rep.footings, rep.meshes), (5, 3, 0), "{:?}", rep.as_mesh);
+    assert_eq!(
+        (rep.levels, rep.footings, rep.meshes),
+        (5, 3, 0),
+        "{:?}",
+        rep.as_mesh
+    );
     assert_eq!(count(&dst, "level"), 5);
-    assert_eq!((count(&dst, "iso_footing"), count(&dst, "strip_footing")), (2, 1));
+    assert_eq!(
+        (count(&dst, "iso_footing"), count(&dst, "strip_footing")),
+        (2, 1)
+    );
     let vol = |m: &Model| -> f64 {
-        m.struct_part_bodies(None).unwrap().iter().map(|p| p.volume).sum()
+        m.struct_part_bodies(None)
+            .unwrap()
+            .iter()
+            .map(|p| p.volume)
+            .sum()
     };
-    assert!((vol(&src) - vol(&dst)).abs() < 1e-6, "{} {}", vol(&src), vol(&dst));
+    assert!(
+        (vol(&src) - vol(&dst)).abs() < 1e-6,
+        "{} {}",
+        vol(&src),
+        vol(&dst)
+    );
     let ids = |m: &Model| -> Vec<i64> {
-        let mut st = m.sql().prepare("SELECT id FROM iso_footing ORDER BY x").unwrap();
+        let mut st = m
+            .sql()
+            .prepare("SELECT id FROM iso_footing ORDER BY x")
+            .unwrap();
         st.query_map([], |r| r.get(0)).unwrap().flatten().collect()
     };
     for (a, b) in ids(&src).into_iter().zip(ids(&dst)) {
         let (a, b) = (src.footing(a).unwrap(), dst.footing(b).unwrap());
         assert_eq!(a.steps, b.steps);
-        assert!((a.rotation - b.rotation).abs() < 1e-9, "{} {}", a.rotation, b.rotation);
+        assert!(
+            (a.rotation - b.rotation).abs() < 1e-9,
+            "{} {}",
+            a.rotation,
+            b.rotation
+        );
         assert!((a.at.0 - b.at.0).abs() < 1e-9 && (a.at.1 - b.at.1).abs() < 1e-9);
         assert!((a.top_offset - b.top_offset).abs() < 1e-9);
         assert_eq!(b.material, "Concrete");
     }
     // a second import of the same file updates in place
     import_ifc(&mut dst, text.as_bytes()).unwrap();
-    assert_eq!((count(&dst, "iso_footing"), count(&dst, "strip_footing")), (2, 1));
+    assert_eq!(
+        (count(&dst, "iso_footing"), count(&dst, "strip_footing")),
+        (2, 1)
+    );
     assert_eq!(count(&dst, "level"), 5);
 }
 
@@ -2817,7 +3012,13 @@ fn mesh_stair_and_railing_keep_class_and_quantities_on_export() {
     let t = b.tri_cube();
     let st = b.body("IFCSTAIR", "Spiral", [0.0; 3], &[t], ",$,.SPIRAL_STAIR.");
     let t = b.tri_cube();
-    b.body("IFCRAILING", "Rail", [3.0, 0.0, 0.0], &[t], ",$,.GUARDRAIL.");
+    b.body(
+        "IFCRAILING",
+        "Rail",
+        [3.0, 0.0, 0.0],
+        &[t],
+        ",$,.GUARDRAIL.",
+    );
     let qa = b.add("IFCQUANTITYAREA('GrossArea',$,$,4.5,$)");
     let ql = b.add("IFCQUANTITYLENGTH('Length',$,$,2.,$)");
     let g = b.guid();
@@ -2825,7 +3026,9 @@ fn mesh_stair_and_railing_keep_class_and_quantities_on_export() {
         "IFCELEMENTQUANTITY({g},$,'BaseQuantities',$,$,(#{qa},#{ql}))"
     ));
     let g = b.guid();
-    b.add(&format!("IFCRELDEFINESBYPROPERTIES({g},$,$,$,(#{st}),#{q})"));
+    b.add(&format!(
+        "IFCRELDEFINESBYPROPERTIES({g},$,$,$,(#{st}),#{q})"
+    ));
     let mut m = Model::open(":memory:").unwrap();
     import_ifc(&mut m, b.finish("IFC4").as_bytes()).unwrap();
     assert_eq!(count(&m, "mesh"), 2);
@@ -2845,12 +3048,19 @@ fn mesh_stair_and_railing_keep_class_and_quantities_on_export() {
         assert_eq!(stair.len(), 1, "{schema:?}");
         assert!(stair[0].contains(".SPIRAL_STAIR."), "{}", stair[0]);
         let rail = lines("IFCRAILING(");
-        assert!(rail.len() == 1 && rail[0].contains(".GUARDRAIL."), "{rail:?}");
+        assert!(
+            rail.len() == 1 && rail[0].contains(".GUARDRAIL."),
+            "{rail:?}"
+        );
         assert!(lines("IFCBUILDINGELEMENTPROXY(").is_empty(), "{schema:?}");
         let q = lines("IFCELEMENTQUANTITY(");
         assert!(q.iter().any(|l| l.contains("'BaseQuantities'")), "{q:?}");
-        assert!(lines("IFCQUANTITYAREA(").iter().any(|l| l.contains("'GrossArea'") && l.contains("4.5")));
-        assert!(!lines("IFCPROPERTYSET(").iter().any(|l| l.contains("'BaseQuantities'")));
+        assert!(lines("IFCQUANTITYAREA(")
+            .iter()
+            .any(|l| l.contains("'GrossArea'") && l.contains("4.5")));
+        assert!(!lines("IFCPROPERTYSET(")
+            .iter()
+            .any(|l| l.contains("'BaseQuantities'")));
         // the set is read back as quantities
         let mut back = Model::open(":memory:").unwrap();
         import_ifc(&mut back, out.as_bytes()).unwrap();
@@ -2908,13 +3118,31 @@ fn tessellated_wall_slab_and_roof_import_as_native_elements() {
     let src = b.finish("IFC4");
     let p = plan_of(&src);
     assert!(p.meshes.is_empty(), "{:?}", p.report.as_mesh);
-    assert_eq!((p.walls.len(), p.slabs.len(), p.roofs.len()), (2, 1, 1), "{:?}", p.report);
+    assert_eq!(
+        (p.walls.len(), p.slabs.len(), p.roofs.len()),
+        (2, 1, 1),
+        "{:?}",
+        p.report
+    );
     let gw = &p.walls[1];
-    assert!(close(gw.height, 4.8) && close((gw.b.0 - gw.a.0).hypot(gw.b.1 - gw.a.1), 4.0), "{gw:?}");
+    assert!(
+        close(gw.height, 4.8) && close((gw.b.0 - gw.a.0).hypot(gw.b.1 - gw.a.1), 4.0),
+        "{gw:?}"
+    );
     let wl = &p.walls[0];
     assert!(close(wl.height, 2.8), "{wl:?}");
-    assert!(close((wl.b.0 - wl.a.0).hypot(wl.b.1 - wl.a.1), 6.0), "{wl:?}");
-    assert!(close(p.types[wl.wall_type].layers.iter().map(|l| l.1).sum::<f64>(), 0.25));
+    assert!(
+        close((wl.b.0 - wl.a.0).hypot(wl.b.1 - wl.a.1), 6.0),
+        "{wl:?}"
+    );
+    assert!(close(
+        p.types[wl.wall_type]
+            .layers
+            .iter()
+            .map(|l| l.1)
+            .sum::<f64>(),
+        0.25
+    ));
     let ddc_model::RoofKind::Footprint { slopes, .. } = &p.roofs[0].kind else {
         panic!("{:?}", p.roofs[0].kind)
     };
@@ -2923,7 +3151,12 @@ fn tessellated_wall_slab_and_roof_import_as_native_elements() {
     let mut m = Model::open(":memory:").unwrap();
     import_ifc(&mut m, src.as_bytes()).unwrap();
     assert_eq!(
-        (count(&m, "wall"), count(&m, "slab"), count(&m, "roof"), count(&m, "mesh")),
+        (
+            count(&m, "wall"),
+            count(&m, "slab"),
+            count(&m, "roof"),
+            count(&m, "mesh")
+        ),
         (2, 1, 1, 0)
     );
     // the element keeps its name and data
@@ -2964,7 +3197,10 @@ fn member_class_follows_class_and_axis() {
             assert_eq!(p.members.len(), 1, "{class} {name}: {:?}", p.report);
             assert_eq!(p.members[0].column, want_col, "{class} {name}");
             assert!(p.meshes.is_empty(), "{class} {name}");
-            assert_eq!(p.report.approximated.len(), usize::from(class == "IFCCOLUMN" && !want_col));
+            assert_eq!(
+                p.report.approximated.len(),
+                usize::from(class == "IFCCOLUMN" && !want_col)
+            );
         }
     }
 }
@@ -2982,7 +3218,9 @@ fn classes_without_a_native_category_are_counted_per_class() {
     assert_eq!(p.meshes.len(), 6, "{:?}", p.report);
     for (class, n) in [("IFCPILE", 2), ("IFCCHIMNEY", 1), ("IFCSHADINGDEVICE", 3)] {
         assert_eq!(
-            p.report.as_mesh.get(&format!("{class}: no native category")),
+            p.report
+                .as_mesh
+                .get(&format!("{class}: no native category")),
             Some(&n),
             "{:?}",
             p.report.as_mesh

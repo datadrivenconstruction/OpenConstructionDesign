@@ -5,8 +5,8 @@
 //! `... -> width=width+100`. Parse → expression (and/or/not, parentheses) → rows of all levels (SQL);
 //! assignment after `->` is one operation (one undo step); project filters; palette rows (Ctrl+K) and picking from it.
 use crate::editor::{Editor, Sel};
-use crate::shell::EditorApp;
 use crate::expr_field::Scope;
+use crate::shell::EditorApp;
 use crate::units::{
     edit_length, parse_edit_length_lang, parse_locale_number, ui_decimal_mark, Units,
 };
@@ -223,37 +223,100 @@ fn is_kw(w: &str) -> bool {
 /// Category word (Russian/English, singular/plural).
 pub fn cat_word(w: &str) -> Option<&'static str> {
     Some(match lower(w).as_str() {
-        "\u{441}\u{442}\u{435}\u{43d}\u{430}" | "\u{441}\u{442}\u{435}\u{43d}\u{44b}" | "wall" | "walls" => "wall",
-        "\u{434}\u{432}\u{435}\u{440}\u{44c}" | "\u{434}\u{432}\u{435}\u{440}\u{438}" | "\u{434}\u{432}\u{435}\u{440}\u{435}\u{439}" | "door" | "doors" => "door",
-        "\u{43e}\u{43a}\u{43d}\u{43e}" | "\u{43e}\u{43a}\u{43d}\u{430}" | "\u{43e}\u{43a}\u{43e}\u{43d}" | "window" | "windows" => "window",
-        "\u{43f}\u{440}\u{43e}\u{451}\u{43c}" | "\u{43f}\u{440}\u{43e}\u{435}\u{43c}" | "\u{43f}\u{440}\u{43e}\u{451}\u{43c}\u{44b}" | "\u{43f}\u{440}\u{43e}\u{435}\u{43c}\u{44b}" | "opening" | "openings" => {
-            "opening"
-        }
-        "\u{432}\u{438}\u{442}\u{440}\u{430}\u{436}" | "\u{432}\u{438}\u{442}\u{440}\u{430}\u{436}\u{438}" | "\u{43d}\u{430}\u{432}\u{435}\u{441}\u{43d}\u{44b}\u{435}" | "curtain" | "curtains" => {
-            "curtain"
-        }
-        "\u{43f}\u{435}\u{440}\u{435}\u{43a}\u{440}\u{44b}\u{442}\u{438}\u{435}" | "\u{43f}\u{435}\u{440}\u{435}\u{43a}\u{440}\u{44b}\u{442}\u{438}\u{44f}" | "\u{43f}\u{43b}\u{438}\u{442}\u{430}" | "\u{43f}\u{43b}\u{438}\u{442}\u{44b}" | "floor" | "floors" | "slab" | "slabs" => {
-            "floor"
-        }
-        "\u{43f}\u{43e}\u{43c}\u{435}\u{449}\u{435}\u{43d}\u{438}\u{435}" | "\u{43f}\u{43e}\u{43c}\u{435}\u{449}\u{435}\u{43d}\u{438}\u{44f}" | "\u{43a}\u{43e}\u{43c}\u{43d}\u{430}\u{442}\u{430}" | "\u{43a}\u{43e}\u{43c}\u{43d}\u{430}\u{442}\u{44b}" | "room" | "rooms" => {
-            "room"
-        }
-        "\u{43a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}\u{430}" | "\u{43a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}\u{44b}" | "\u{43a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}" | "column" | "columns" => "column",
-        "\u{431}\u{430}\u{43b}\u{43a}\u{430}" | "\u{431}\u{430}\u{43b}\u{43a}\u{438}" | "\u{431}\u{430}\u{43b}\u{43e}\u{43a}" | "beam" | "beams" => "beam",
-        "\u{43a}\u{440}\u{44b}\u{448}\u{430}" | "\u{43a}\u{440}\u{44b}\u{448}\u{438}" | "\u{43a}\u{440}\u{43e}\u{432}\u{43b}\u{44f}" | "roof" | "roofs" => "roof",
-        "\u{43f}\u{43e}\u{442}\u{43e}\u{43b}\u{43e}\u{43a}" | "\u{43f}\u{43e}\u{442}\u{43e}\u{43b}\u{43a}\u{438}" | "\u{43f}\u{43e}\u{442}\u{43e}\u{43b}\u{43a}\u{43e}\u{432}" | "ceiling" | "ceilings" => {
-            "ceiling"
-        }
-        "\u{43b}\u{435}\u{441}\u{442}\u{43d}\u{438}\u{446}\u{430}" | "\u{43b}\u{435}\u{441}\u{442}\u{43d}\u{438}\u{446}\u{44b}" | "\u{43b}\u{435}\u{441}\u{442}\u{43d}\u{438}\u{446}" | "stair" | "stairs" => "stair",
-        "\u{43e}\u{433}\u{440}\u{430}\u{436}\u{434}\u{435}\u{43d}\u{438}\u{435}" | "\u{43e}\u{433}\u{440}\u{430}\u{436}\u{434}\u{435}\u{43d}\u{438}\u{44f}" | "railing" | "railings" => "railing",
-        "\u{441}\u{435}\u{442}\u{44c}" | "\u{441}\u{435}\u{442}\u{438}" | "\u{442}\u{440}\u{443}\u{431}\u{44b}" | "\u{432}\u{43e}\u{437}\u{434}\u{443}\u{445}\u{43e}\u{432}\u{43e}\u{434}\u{44b}" | "mep" | "pipe" | "pipes" | "duct" | "ducts" => {
-            "mep"
-        }
-        "\u{43a}\u{43e}\u{43c}\u{43f}\u{43e}\u{43d}\u{435}\u{43d}\u{442}" | "\u{43a}\u{43e}\u{43c}\u{43f}\u{43e}\u{43d}\u{435}\u{43d}\u{442}\u{44b}" | "\u{43a}\u{43e}\u{43c}\u{43f}\u{43e}\u{43d}\u{435}\u{43d}\u{442}\u{43e}\u{432}" | "comp" | "component" | "components" => {
-            "comp"
-        }
-        "\u{442}\u{435}\u{43b}\u{43e}" | "\u{442}\u{435}\u{43b}\u{430}" | "\u{442}\u{435}\u{43b}" | "solid" | "solids" | "body" | "bodies" => "solid",
-        "\u{43c}\u{430}\u{441}\u{441}\u{430}" | "\u{43c}\u{430}\u{441}\u{441}\u{44b}" | "mass" | "masses" => "mass",
+        "\u{441}\u{442}\u{435}\u{43d}\u{430}"
+        | "\u{441}\u{442}\u{435}\u{43d}\u{44b}"
+        | "wall"
+        | "walls" => "wall",
+        "\u{434}\u{432}\u{435}\u{440}\u{44c}"
+        | "\u{434}\u{432}\u{435}\u{440}\u{438}"
+        | "\u{434}\u{432}\u{435}\u{440}\u{435}\u{439}"
+        | "door"
+        | "doors" => "door",
+        "\u{43e}\u{43a}\u{43d}\u{43e}"
+        | "\u{43e}\u{43a}\u{43d}\u{430}"
+        | "\u{43e}\u{43a}\u{43e}\u{43d}"
+        | "window"
+        | "windows" => "window",
+        "\u{43f}\u{440}\u{43e}\u{451}\u{43c}"
+        | "\u{43f}\u{440}\u{43e}\u{435}\u{43c}"
+        | "\u{43f}\u{440}\u{43e}\u{451}\u{43c}\u{44b}"
+        | "\u{43f}\u{440}\u{43e}\u{435}\u{43c}\u{44b}"
+        | "opening"
+        | "openings" => "opening",
+        "\u{432}\u{438}\u{442}\u{440}\u{430}\u{436}"
+        | "\u{432}\u{438}\u{442}\u{440}\u{430}\u{436}\u{438}"
+        | "\u{43d}\u{430}\u{432}\u{435}\u{441}\u{43d}\u{44b}\u{435}"
+        | "curtain"
+        | "curtains" => "curtain",
+        "\u{43f}\u{435}\u{440}\u{435}\u{43a}\u{440}\u{44b}\u{442}\u{438}\u{435}"
+        | "\u{43f}\u{435}\u{440}\u{435}\u{43a}\u{440}\u{44b}\u{442}\u{438}\u{44f}"
+        | "\u{43f}\u{43b}\u{438}\u{442}\u{430}"
+        | "\u{43f}\u{43b}\u{438}\u{442}\u{44b}"
+        | "floor"
+        | "floors"
+        | "slab"
+        | "slabs" => "floor",
+        "\u{43f}\u{43e}\u{43c}\u{435}\u{449}\u{435}\u{43d}\u{438}\u{435}"
+        | "\u{43f}\u{43e}\u{43c}\u{435}\u{449}\u{435}\u{43d}\u{438}\u{44f}"
+        | "\u{43a}\u{43e}\u{43c}\u{43d}\u{430}\u{442}\u{430}"
+        | "\u{43a}\u{43e}\u{43c}\u{43d}\u{430}\u{442}\u{44b}"
+        | "room"
+        | "rooms" => "room",
+        "\u{43a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}\u{430}"
+        | "\u{43a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}\u{44b}"
+        | "\u{43a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}"
+        | "column"
+        | "columns" => "column",
+        "\u{431}\u{430}\u{43b}\u{43a}\u{430}"
+        | "\u{431}\u{430}\u{43b}\u{43a}\u{438}"
+        | "\u{431}\u{430}\u{43b}\u{43e}\u{43a}"
+        | "beam"
+        | "beams" => "beam",
+        "\u{43a}\u{440}\u{44b}\u{448}\u{430}"
+        | "\u{43a}\u{440}\u{44b}\u{448}\u{438}"
+        | "\u{43a}\u{440}\u{43e}\u{432}\u{43b}\u{44f}"
+        | "roof"
+        | "roofs" => "roof",
+        "\u{43f}\u{43e}\u{442}\u{43e}\u{43b}\u{43e}\u{43a}"
+        | "\u{43f}\u{43e}\u{442}\u{43e}\u{43b}\u{43a}\u{438}"
+        | "\u{43f}\u{43e}\u{442}\u{43e}\u{43b}\u{43a}\u{43e}\u{432}"
+        | "ceiling"
+        | "ceilings" => "ceiling",
+        "\u{43b}\u{435}\u{441}\u{442}\u{43d}\u{438}\u{446}\u{430}"
+        | "\u{43b}\u{435}\u{441}\u{442}\u{43d}\u{438}\u{446}\u{44b}"
+        | "\u{43b}\u{435}\u{441}\u{442}\u{43d}\u{438}\u{446}"
+        | "stair"
+        | "stairs" => "stair",
+        "\u{43e}\u{433}\u{440}\u{430}\u{436}\u{434}\u{435}\u{43d}\u{438}\u{435}"
+        | "\u{43e}\u{433}\u{440}\u{430}\u{436}\u{434}\u{435}\u{43d}\u{438}\u{44f}"
+        | "railing"
+        | "railings" => "railing",
+        "\u{441}\u{435}\u{442}\u{44c}"
+        | "\u{441}\u{435}\u{442}\u{438}"
+        | "\u{442}\u{440}\u{443}\u{431}\u{44b}"
+        | "\u{432}\u{43e}\u{437}\u{434}\u{443}\u{445}\u{43e}\u{432}\u{43e}\u{434}\u{44b}"
+        | "mep"
+        | "pipe"
+        | "pipes"
+        | "duct"
+        | "ducts" => "mep",
+        "\u{43a}\u{43e}\u{43c}\u{43f}\u{43e}\u{43d}\u{435}\u{43d}\u{442}"
+        | "\u{43a}\u{43e}\u{43c}\u{43f}\u{43e}\u{43d}\u{435}\u{43d}\u{442}\u{44b}"
+        | "\u{43a}\u{43e}\u{43c}\u{43f}\u{43e}\u{43d}\u{435}\u{43d}\u{442}\u{43e}\u{432}"
+        | "comp"
+        | "component"
+        | "components" => "comp",
+        "\u{442}\u{435}\u{43b}\u{43e}"
+        | "\u{442}\u{435}\u{43b}\u{430}"
+        | "\u{442}\u{435}\u{43b}"
+        | "solid"
+        | "solids"
+        | "body"
+        | "bodies" => "solid",
+        "\u{43c}\u{430}\u{441}\u{441}\u{430}"
+        | "\u{43c}\u{430}\u{441}\u{441}\u{44b}"
+        | "mass"
+        | "masses" => "mass",
         _ => return None,
     })
 }
@@ -263,19 +326,41 @@ pub fn canon(k: &str) -> String {
     let l = lower(k.trim());
     let c = match l.as_str() {
         "id" | "\u{438}\u{434}" | "#" | "№" => "id",
-        "\u{43a}\u{430}\u{442}" | "\u{43a}\u{430}\u{442}\u{435}\u{433}\u{43e}\u{440}\u{438}\u{44f}" | "category" | "cat" => "category",
-        "\u{443}\u{440}\u{43e}\u{432}\u{435}\u{43d}\u{44c}" | "\u{44d}\u{442}\u{430}\u{436}" | "\u{443}\u{440}" | "level" | "lvl" | "l" => "level",
-        "\u{442}\u{438}\u{43f}" | "\u{442}\u{438}\u{43f}\u{43e}\u{440}\u{430}\u{437}\u{43c}\u{435}\u{440}" | "type" => "type",
-        "\u{438}\u{43c}\u{44f}" | "\u{43d}\u{430}\u{437}\u{432}\u{430}\u{43d}\u{438}\u{435}" | "name" => "name",
-        "\u{43c}\u{430}\u{440}\u{43a}\u{430}" | "\u{43d}\u{43e}\u{43c}\u{435}\u{440}" | "mark" | "number" | "tag" => "mark",
+        "\u{43a}\u{430}\u{442}"
+        | "\u{43a}\u{430}\u{442}\u{435}\u{433}\u{43e}\u{440}\u{438}\u{44f}"
+        | "category"
+        | "cat" => "category",
+        "\u{443}\u{440}\u{43e}\u{432}\u{435}\u{43d}\u{44c}"
+        | "\u{44d}\u{442}\u{430}\u{436}"
+        | "\u{443}\u{440}"
+        | "level"
+        | "lvl"
+        | "l" => "level",
+        "\u{442}\u{438}\u{43f}"
+        | "\u{442}\u{438}\u{43f}\u{43e}\u{440}\u{430}\u{437}\u{43c}\u{435}\u{440}"
+        | "type" => "type",
+        "\u{438}\u{43c}\u{44f}"
+        | "\u{43d}\u{430}\u{437}\u{432}\u{430}\u{43d}\u{438}\u{435}"
+        | "name" => "name",
+        "\u{43c}\u{430}\u{440}\u{43a}\u{430}"
+        | "\u{43d}\u{43e}\u{43c}\u{435}\u{440}"
+        | "mark"
+        | "number"
+        | "tag" => "mark",
         "\u{448}\u{438}\u{440}\u{438}\u{43d}\u{430}" | "width" | "w" => "width",
         "\u{432}\u{44b}\u{441}\u{43e}\u{442}\u{430}" | "height" | "h" => "height",
-        "\u{43f}\u{43e}\u{440}\u{43e}\u{433}" | "\u{43f}\u{43e}\u{434}\u{43e}\u{43a}\u{43e}\u{43d}\u{43d}\u{438}\u{43a}" | "sill" => "sill",
+        "\u{43f}\u{43e}\u{440}\u{43e}\u{433}"
+        | "\u{43f}\u{43e}\u{434}\u{43e}\u{43a}\u{43e}\u{43d}\u{43d}\u{438}\u{43a}"
+        | "sill" => "sill",
         "\u{434}\u{43b}\u{438}\u{43d}\u{430}" | "length" | "len" => "length",
         "\u{442}\u{43e}\u{43b}\u{449}\u{438}\u{43d}\u{430}" | "thickness" => "thickness",
         "\u{43f}\u{43b}\u{43e}\u{449}\u{430}\u{434}\u{44c}" | "area" => "area",
-        "\u{441}\u{43c}\u{435}\u{449}\u{435}\u{43d}\u{438}\u{435}" | "\u{43e}\u{442}\u{43c}\u{435}\u{442}\u{43a}\u{430}" | "offset" => "offset",
-        "\u{43e}\u{431}\u{44a}\u{451}\u{43c}" | "\u{43e}\u{431}\u{44a}\u{435}\u{43c}" | "volume" => "volume",
+        "\u{441}\u{43c}\u{435}\u{449}\u{435}\u{43d}\u{438}\u{435}"
+        | "\u{43e}\u{442}\u{43c}\u{435}\u{442}\u{43a}\u{430}"
+        | "offset" => "offset",
+        "\u{43e}\u{431}\u{44a}\u{451}\u{43c}"
+        | "\u{43e}\u{431}\u{44a}\u{435}\u{43c}"
+        | "volume" => "volume",
         _ => return l,
     };
     c.into()
@@ -289,8 +374,10 @@ fn level_short(w: &str) -> Option<String> {
     let mut ch = w.chars();
     let head = ch.next()?;
     let rest: String = ch.collect();
-    (matches!(head, 'l' | 'L' | '\u{443}' | '\u{423}' | '\u{44d}' | '\u{42d}')
-        && !rest.is_empty()
+    (matches!(
+        head,
+        'l' | 'L' | '\u{443}' | '\u{423}' | '\u{44d}' | '\u{42d}'
+    ) && !rest.is_empty()
         && rest.chars().all(|c| c.is_ascii_digit()))
     .then_some(rest)
 }
@@ -518,7 +605,10 @@ impl Row {
             "type" => Some(self.ty.clone()),
             "name" => Some(self.name.clone()),
             "mark" if !self.mark.is_empty() => Some(self.mark.clone()),
-            "mark" => self.prop("mark").or(self.prop("\u{43c}\u{430}\u{440}\u{43a}\u{430}")).map(str::to_string),
+            "mark" => self
+                .prop("mark")
+                .or(self.prop("\u{43c}\u{430}\u{440}\u{43a}\u{430}"))
+                .map(str::to_string),
             "id" => Some(self.id().to_string()),
             _ => self.prop(k).map(str::to_string),
         }
@@ -609,8 +699,12 @@ impl Env {
         let z = if decimal && self.units == Units::Metric {
             match self.num {
                 NumIn::Typed(m) => parse_locale_number(v, m).ok(),
-                NumIn::Stored => stored_text(v).and_then(|s| parse_locale_number(&s, DecimalMark::Point).ok()),
-                NumIn::Tool => tool_text(v).and_then(|s| parse_locale_number(&s, DecimalMark::Point).ok()),
+                NumIn::Stored => {
+                    stored_text(v).and_then(|s| parse_locale_number(&s, DecimalMark::Point).ok())
+                }
+                NumIn::Tool => {
+                    tool_text(v).and_then(|s| parse_locale_number(&s, DecimalMark::Point).ok())
+                }
             }
         } else {
             qnum_in("offset", v, self.units, self.num)
@@ -644,17 +738,19 @@ fn qnum_mark(key: &str, v: &str, u: Units, mark: DecimalMark) -> Option<f64> {
         Some(r) => (true, r.trim_start()),
         None => (false, t.strip_prefix('+').unwrap_or(t).trim_start()),
     };
-    let x = parse_edit_length_lang(body, u, &Scope::none(), mark).ok().or_else(|| {
-        let bare = body
-            .trim_end_matches("\u{43c}\u{43c}")
-            .trim_end_matches("mm")
-            .trim();
-        let n = parse_locale_number(bare, mark).ok()?;
-        Some(match u {
-            Units::Metric => n / 1000.0,
-            Units::Imperial => n * 0.0254,
-        })
-    })?;
+    let x = parse_edit_length_lang(body, u, &Scope::none(), mark)
+        .ok()
+        .or_else(|| {
+            let bare = body
+                .trim_end_matches("\u{43c}\u{43c}")
+                .trim_end_matches("mm")
+                .trim();
+            let n = parse_locale_number(bare, mark).ok()?;
+            Some(match u {
+                Units::Metric => n / 1000.0,
+                Units::Imperial => n * 0.0254,
+            })
+        })?;
     Some(if neg { -x } else { x })
 }
 
@@ -729,7 +825,10 @@ fn map_num_runs<E>(
         let inch = prev.is_some_and(|p| p.is_ascii_digit() || p == '\'');
         if quotes && (c == '\u{ab}' || (c == '"' && !inch)) {
             let end = if c == '"' { '"' } else { '\u{bb}' };
-            let j = cs[k + 1..].iter().position(|&x| x == end).map_or(cs.len(), |j| k + 2 + j);
+            let j = cs[k + 1..]
+                .iter()
+                .position(|&x| x == end)
+                .map_or(cs.len(), |j| k + 2 + j);
             out.extend(&cs[k..j]);
             k = j;
             continue;
@@ -741,7 +840,9 @@ fn map_num_runs<E>(
             continue;
         }
         let mut e = k;
-        while e < cs.len() && (cs[e].is_ascii_digit() || (matches!(cs[e], ',' | '.') && digit_at(e + 1))) {
+        while e < cs.len()
+            && (cs[e].is_ascii_digit() || (matches!(cs[e], ',' | '.') && digit_at(e + 1)))
+        {
             e += 1;
         }
         let run: String = cs[k..e].iter().collect();
@@ -771,7 +872,8 @@ fn num_cmp_vals(e: &Expr, out: &mut HashSet<String>) {
     match e {
         Expr::Cmp { key, val, .. } => {
             let (k, v) = (canon(key), val.trim());
-            if k != "level" && k != "category" && !v.is_empty() && !v.contains(char::is_whitespace) {
+            if k != "level" && k != "category" && !v.is_empty() && !v.contains(char::is_whitespace)
+            {
                 out.insert(v.to_string());
             }
         }
@@ -784,10 +886,18 @@ fn num_cmp_vals(e: &Expr, out: &mut HashSet<String>) {
 /// The comparison value word around the run `[k, e)` of `cs` when an operator stands right
 /// before that word (spaces allowed): `width>900,5mm` gives `900,5mm`; free words give None.
 fn cmp_value_at(cs: &[char], k: usize, e: usize) -> Option<String> {
-    let op = |c: char| matches!(c, '=' | '<' | '>' | '!' | '~' | ':' | '\u{2265}' | '\u{2264}' | '\u{2260}');
+    let op = |c: char| {
+        matches!(
+            c,
+            '=' | '<' | '>' | '!' | '~' | ':' | '\u{2265}' | '\u{2264}' | '\u{2260}'
+        )
+    };
     let stop = |c: char| c.is_whitespace() || op(c) || matches!(c, '(' | ')' | '|' | '&' | ';');
     let a = cs[..k].iter().rposition(|&c| stop(c)).map_or(0, |i| i + 1);
-    let b = cs[e..].iter().position(|&c| stop(c)).map_or(cs.len(), |i| e + i);
+    let b = cs[e..]
+        .iter()
+        .position(|&c| stop(c))
+        .map_or(cs.len(), |i| e + i);
     let before = cs[..a].iter().rev().find(|c| !c.is_whitespace())?;
     op(*before).then(|| cs[a..b].iter().collect())
 }
@@ -807,7 +917,9 @@ pub fn canon_query(q: &str, mark: DecimalMark) -> Result<String, QErr> {
         }
         match ddc_ui::numparse::canonical(r, mark) {
             Ok(t) => Ok(t),
-            Err(ddc_ui::numparse::NumError::CommaDecimal) => Err(QErr::new("query.err.nan").with("s", r)),
+            Err(ddc_ui::numparse::NumError::CommaDecimal) => {
+                Err(QErr::new("query.err.nan").with("s", r))
+            }
             // not a number on its own (`1.2.3` in a mark): text, kept as typed
             Err(_) => Ok(r.to_string()),
         }
@@ -914,7 +1026,15 @@ fn prep(e: &Expr, env: &Env) -> Pred {
                     c: cat_word(v),
                 };
             }
-            if v.is_empty() || ["\u{43f}\u{443}\u{441}\u{442}\u{43e}", "\u{43d}\u{435}\u{442}", "empty", "none"].contains(&lv.as_str()) {
+            if v.is_empty()
+                || [
+                    "\u{43f}\u{443}\u{441}\u{442}\u{43e}",
+                    "\u{43d}\u{435}\u{442}",
+                    "empty",
+                    "none",
+                ]
+                .contains(&lv.as_str())
+            {
                 return Pred::Empty { key: k, op: *op };
             }
             let y = qnum_in(&k, v, env.units, env.num);
@@ -956,7 +1076,9 @@ impl<'a> Filter<'a> {
                 [&r.ty, &r.name, &r.mark]
                     .iter()
                     .any(|f| lower(f).contains(t.as_str()))
-                    || builtin_type_names(r.cat).iter().any(|a| lower(a).contains(t.as_str()))
+                    || builtin_type_names(r.cat)
+                        .iter()
+                        .any(|a| lower(a).contains(t.as_str()))
                     || r.props.iter().any(|p| lower(&p.1) == *t)
             }
             Pred::And(v) => v.iter().all(|x| self.eval(x, r)),
@@ -1018,7 +1140,11 @@ impl<'a> Filter<'a> {
                     return *op == Op::Ne;
                 };
                 // built-in type labels match in every UI language (matching is data, display is UI)
-                let alt: &[String] = if key == "type" { builtin_type_names(r.cat) } else { &[] };
+                let alt: &[String] = if key == "type" {
+                    builtin_type_names(r.cat)
+                } else {
+                    &[]
+                };
                 let any = |f: &dyn Fn(&str) -> bool| f(&t) || alt.iter().any(|a| f(&lower(a)));
                 match op {
                     Op::Eq => any(&|t: &str| glob(t, lv)),
@@ -1484,7 +1610,13 @@ pub fn assign_edits(
     sels: &[Sel],
     set: &[Assign],
 ) -> Result<Vec<ddc_model::Edit>, QErr> {
-    assign_edits_in(&ed.model, ed.tool.units, NumIn::Typed(ui_decimal_mark()), sels, set)
+    assign_edits_in(
+        &ed.model,
+        ed.tool.units,
+        NumIn::Typed(ui_decimal_mark()),
+        sels,
+        set,
+    )
 }
 
 /// The same without an editor: model and units only (the AI thread works on its own copy).
@@ -1534,7 +1666,8 @@ pub fn assign_edits_in(
                             true
                         }
                         "height" => {
-                            spec.height = positive("query.field.height", new_num(a, spec.height, u, src)?)?;
+                            spec.height =
+                                positive("query.field.height", new_num(a, spec.height, u, src)?)?;
                             true
                         }
                         "offset" => {
@@ -1549,7 +1682,11 @@ pub fn assign_edits_in(
                     out.push(Edit::Wall { id, spec, bulge });
                 }
                 if lean != lean0 {
-                    out.push(Edit::WallShape { id, lean: lean.angle, top_scale: lean.top_scale });
+                    out.push(Edit::WallShape {
+                        id,
+                        lean: lean.angle,
+                        top_scale: lean.top_scale,
+                    });
                 }
             }
             Sel::Opening(id) => {
@@ -1576,11 +1713,13 @@ pub fn assign_edits_in(
                 for (k, a) in set.iter().enumerate() {
                     let ok = match a.key.as_str() {
                         "width" => {
-                            spec.width = positive("query.field.width", new_num(a, spec.width, u, src)?)?;
+                            spec.width =
+                                positive("query.field.width", new_num(a, spec.width, u, src)?)?;
                             true
                         }
                         "height" => {
-                            spec.height = positive("query.field.height", new_num(a, spec.height, u, src)?)?;
+                            spec.height =
+                                positive("query.field.height", new_num(a, spec.height, u, src)?)?;
                             true
                         }
                         "sill" => {
@@ -1624,7 +1763,8 @@ pub fn assign_edits_in(
                             true
                         }
                         "height" => {
-                            spec.height = positive("query.field.height", new_num(a, spec.height, u, src)?)?;
+                            spec.height =
+                                positive("query.field.height", new_num(a, spec.height, u, src)?)?;
                             true
                         }
                         _ => false,
@@ -1773,7 +1913,10 @@ fn select_cat(app: &mut EditorApp, project: bool) {
     let v = &app.plan.b.vis;
     let ed = &app.ed;
     let found = same_category(ed, s, project, |x| v.visible(ed, x));
-    app.ed.status = Some(crate::tr("query.status.selected", &[("n", &found.len().to_string())]));
+    app.ed.status = Some(crate::tr(
+        "query.status.selected",
+        &[("n", &found.len().to_string())],
+    ));
     app.ed.selection = found;
 }
 
@@ -2037,7 +2180,8 @@ pub fn extras(ed: &Editor, q: &str, ru: bool) -> (Vec<Extra>, bool) {
                     icon: "select-similar".into(),
                 });
                 let as_saved = canon_query(t, ui_decimal_mark()).ok();
-                if st && as_saved.is_some() && !filters.iter().any(|f| Some(f) == as_saved.as_ref()) {
+                if st && as_saved.is_some() && !filters.iter().any(|f| Some(f) == as_saved.as_ref())
+                {
                     v.push(Extra {
                         key: format!("@save:{t}"),
                         label: tr("query.pal.save_filter"),
@@ -2183,11 +2327,19 @@ pub fn palette_feed(app: &mut EditorApp, ctx: &egui::Context) {
     let q = p.query.clone();
     // `@wall` asks for elements: the query language reads the text after the prefix
     let (sc, rest) = ddc_ui::widgets::palette::scope(&q);
-    let eq = if sc == ddc_ui::widgets::palette::Scope::Elements { rest } else { q.as_str() };
+    let eq = if sc == ddc_ui::widgets::palette::Scope::Elements {
+        rest
+    } else {
+        q.as_str()
+    };
     let (mut ex, mut first) = extras(&app.ed, eq, ru);
     let (catch_all, last) = crate::ai::ui::palette_ai(app, &q).merge(&mut ex, &mut first);
     // keys of the running step on top, while nothing is typed
-    let now = if q.trim().is_empty() { crate::interact::hints::palette_rows(&app.ed) } else { vec![] };
+    let now = if q.trim().is_empty() {
+        crate::interact::hints::palette_rows(&app.ed)
+    } else {
+        vec![]
+    };
     let catch_all = catch_all.map(|i| i + now.len());
     if !now.is_empty() {
         ex.splice(0..0, now);
@@ -2223,7 +2375,10 @@ pub(crate) fn select(app: &mut EditorApp, sels: Vec<Sel>) {
         }
     }
     app.section = None;
-    app.ed.status = Some(crate::tr("unit_fmt.q.selected_n", &[("n", sels.len().to_string().as_str())]));
+    app.ed.status = Some(crate::tr(
+        "unit_fmt.q.selected_n",
+        &[("n", sels.len().to_string().as_str())],
+    ));
     app.ed.selection = sels;
 }
 
@@ -2247,7 +2402,10 @@ pub fn palette_pick(app: &mut EditorApp, key: &str) -> bool {
                 select(app, s);
             }
             Err(e) => {
-                app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.to_string())]));
+                app.ed.status = Some(crate::tr(
+                    "query.status.query_err",
+                    &[("e", &e.to_string())],
+                ));
             }
         },
         "find" => {
@@ -2282,19 +2440,32 @@ pub fn palette_pick(app: &mut EditorApp, key: &str) -> bool {
             }
         }
         "save" => match save(&mut app.ed, arg) {
-            Ok(name) => app.ed.status = Some(crate::tr("query.status.filter_saved", &[("name", &name)])),
-            Err(e) => app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.to_string())])),
+            Ok(name) => {
+                app.ed.status = Some(crate::tr("query.status.filter_saved", &[("name", &name)]))
+            }
+            Err(e) => {
+                app.ed.status = Some(crate::tr(
+                    "query.status.query_err",
+                    &[("e", &e.to_string())],
+                ))
+            }
         },
         "sq" => match eval_saved(&app.ed, arg) {
             Ok(s) => select(app, s),
             Err(e) => {
-                app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.to_string())]));
+                app.ed.status = Some(crate::tr(
+                    "query.status.query_err",
+                    &[("e", &e.to_string())],
+                ));
             }
         },
         "set" => match run_text(&mut app.ed, arg) {
             Ok((s, _)) => app.ed.selection = s,
             Err(e) => {
-                app.ed.status = Some(crate::tr("query.status.not_changed", &[("e", &e.to_string())]));
+                app.ed.status = Some(crate::tr(
+                    "query.status.not_changed",
+                    &[("e", &e.to_string())],
+                ));
             }
         },
         _ => {}
@@ -2313,7 +2484,11 @@ pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
         .iter()
         .filter(|r| want.contains(&r.sel) && cat_is(r, cat))
         .collect();
-    let various = if ru { "<\u{440}\u{430}\u{437}\u{43d}\u{44b}\u{435}>" } else { "<varies>" };
+    let various = if ru {
+        "<\u{440}\u{430}\u{437}\u{43d}\u{44b}\u{435}>"
+    } else {
+        "<varies>"
+    };
     let common = |f: &dyn Fn(&Row) -> String| -> String {
         match rs.first().map(|r| f(r)) {
             Some(v) if rs.iter().all(|r| f(r) == v) => v,
@@ -2342,9 +2517,12 @@ pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
     let mine: Vec<Sel> = rs.iter().map(|r| r.sel).collect();
     crate::ui_kit::props(ui, "q.bulk", |ui| {
         if cat == "room" {
-            for (k, (key, ru_l, en_l)) in [("name", "\u{418}\u{43c}\u{44f}", "Name"), ("mark", "\u{41d}\u{43e}\u{43c}\u{435}\u{440}", "Number")]
-                .into_iter()
-                .enumerate()
+            for (k, (key, ru_l, en_l)) in [
+                ("name", "\u{418}\u{43c}\u{44f}", "Name"),
+                ("mark", "\u{41d}\u{43e}\u{43c}\u{435}\u{440}", "Number"),
+            ]
+            .into_iter()
+            .enumerate()
             {
                 let l = if ru { ru_l } else { en_l };
                 if let Some(v) =
@@ -2357,7 +2535,11 @@ pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
                 }
             }
         }
-        let l = if ru { "\u{424}\u{43e}\u{440}\u{43c}\u{443}\u{43b}\u{430}" } else { "Formula" };
+        let l = if ru {
+            "\u{424}\u{43e}\u{440}\u{43c}\u{443}\u{43b}\u{430}"
+        } else {
+            "Formula"
+        };
         if let Some(v) = crate::ui_kit::kv_edit(ui, l, &mut f, "", tip) {
             let v = v.trim().trim_start_matches("->").trim().to_string();
             if !v.is_empty() {
@@ -2390,7 +2572,10 @@ pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
                 return;
             }
             Err(e) => {
-                ed.status = Some(crate::tr("query.status.not_changed", &[("e", &e.to_string())]));
+                ed.status = Some(crate::tr(
+                    "query.status.not_changed",
+                    &[("e", &e.to_string())],
+                ));
             }
         }
     }
@@ -2561,7 +2746,10 @@ mod tests {
                 cmp_(&rv("fire"), Op::Eq, &rv("empty")),
             ])
         );
-        let q = parse(&rt("{doors} {width}<>900 -> {width}={width}+100 {height}=2100")).unwrap();
+        let q = parse(&rt(
+            "{doors} {width}<>900 -> {width}={width}+100 {height}=2100",
+        ))
+        .unwrap();
         assert_eq!(
             q.set,
             vec![
@@ -2575,7 +2763,10 @@ mod tests {
                 },
             ]
         );
-        assert_eq!(parse(&rt("-> {type}={masonry} 200")).unwrap().expr, Expr::And(vec![]));
+        assert_eq!(
+            parse(&rt("-> {type}={masonry} 200")).unwrap().expr,
+            Expr::And(vec![])
+        );
         assert!(parse(&rt("({walls}")).is_err());
         assert!(parse(&rt("{walls})")).is_err());
         assert!(parse("=900").is_err());
@@ -2645,7 +2836,10 @@ mod tests {
         assert_eq!(n(&ed, &rt("{windows} {or} {doors}")), 4);
         assert_eq!(n(&ed, &rt("{openings} {sill}>0")), 1);
         assert_eq!(n(&ed, &rt("{walls} {type}={masonry} 200 {level}=1")), 2);
-        assert_eq!(n(&ed, &rt("{walls} {type}={masonry_l} 200 {level}={floor} 2")), 0);
+        assert_eq!(
+            n(&ed, &rt("{walls} {type}={masonry_l} 200 {level}={floor} 2")),
+            0
+        );
         assert_eq!(n(&ed, &rt("{walls} {type}={outer} 380 L2")), 1);
         assert_eq!(n(&ed, &rt("{walls} {level}>1")), 1);
         assert_eq!(n(&ed, &rt("{walls} {type}={masonry}*")), 2);
@@ -2751,7 +2945,14 @@ mod tests {
 
     #[test]
     fn stored_prop_numbers_ignore_the_ui_mark() {
-        let props = [("a", "1.5"), ("b", "1,5"), ("c", "1,000"), ("d", "1,250"), ("e", "1 250"), ("f", "-0.25")];
+        let props = [
+            ("a", "1.5"),
+            ("b", "1,5"),
+            ("c", "1,000"),
+            ("d", "1,250"),
+            ("e", "1 250"),
+            ("f", "-0.25"),
+        ];
         let read = |mark: DecimalMark| {
             std::thread::spawn(move || {
                 crate::units::set_ui_decimal_mark(mark);
@@ -2763,7 +2964,10 @@ mod tests {
                     name: String::new(),
                     mark: String::new(),
                     nums: vec![],
-                    props: props.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+                    props: props
+                        .iter()
+                        .map(|(k, v)| (k.to_string(), v.to_string()))
+                        .collect(),
                 };
                 ["a", "b", "c", "d", "e", "f"].map(|k| r.num(k))
             })
@@ -2778,10 +2982,16 @@ mod tests {
     #[test]
     fn tool_numbers_read_the_same_in_every_language() {
         fn lit(v: &str) -> Assign {
-            Assign { key: "width".into(), val: Val::Lit(v.into()) }
+            Assign {
+                key: "width".into(),
+                val: Val::Lit(v.into()),
+            }
         }
         fn mul(v: &str) -> Assign {
-            Assign { key: "width".into(), val: Val::Rel('*', v.into()) }
+            Assign {
+                key: "width".into(),
+                val: Val::Rel('*', v.into()),
+            }
         }
         // the same tool call with the UI mark set explicitly per thread
         let run = |mark: DecimalMark| {
@@ -2789,16 +2999,28 @@ mod tests {
                 crate::units::set_ui_decimal_mark(mark);
                 let ed = scene();
                 let widths = |ed: &Editor| -> Vec<f64> {
-                    let mut st = ed.model.sql().prepare("SELECT width FROM opening ORDER BY id").unwrap();
+                    let mut st = ed
+                        .model
+                        .sql()
+                        .prepare("SELECT width FROM opening ORDER BY id")
+                        .unwrap();
                     let v: Vec<f64> = st.query_map([], |r| r.get(0)).unwrap().flatten().collect();
                     v
                 };
                 let before = widths(&ed);
-                let filters = ["door width>900.5", "door width>=1000", "door width>=1,000.5", "door width>=1,000", "door width>1,5"]
-                    .map(|q| eval_tool(&ed, q).map(|v| v.len()));
+                let filters = [
+                    "door width>900.5",
+                    "door width>=1000",
+                    "door width>=1,000.5",
+                    "door width>=1,000",
+                    "door width>1,5",
+                ]
+                .map(|q| eval_tool(&ed, q).map(|v| v.len()));
                 let doors = eval_tool(&ed, "door").unwrap();
                 let set = |a: Assign| -> Result<Vec<f64>, String> {
-                    let edits = assign_edits_in(&ed.model, ed.tool.units, NumIn::Tool, &doors, &[a]).map_err(String::from)?;
+                    let edits =
+                        assign_edits_in(&ed.model, ed.tool.units, NumIn::Tool, &doors, &[a])
+                            .map_err(String::from)?;
                     let mut w: Vec<f64> = edits
                         .iter()
                         .filter_map(|e| match e {
@@ -2809,7 +3031,14 @@ mod tests {
                     w.sort_by(f64::total_cmp);
                     Ok(w)
                 };
-                let sets = [lit("1000"), lit("1,000"), lit("1,5"), mul("1.5"), mul("1,5")].map(set);
+                let sets = [
+                    lit("1000"),
+                    lit("1,000"),
+                    lit("1,5"),
+                    mul("1.5"),
+                    mul("1,5"),
+                ]
+                .map(set);
                 assert_eq!(widths(&ed), before, "the model is unchanged until Apply");
                 (filters, sets)
             })
@@ -2822,13 +3051,31 @@ mod tests {
         assert_eq!(filters[0], Ok(2));
         assert_eq!(filters[1], Ok(2));
         assert_eq!(filters[2], Ok(1));
-        assert!(filters[3].as_ref().is_err_and(|e| e.contains("1,000")), "{:?}", filters[3]);
-        assert!(filters[4].as_ref().is_err_and(|e| e.contains("1,5")), "{:?}", filters[4]);
-        let near = |v: &[f64], w: &[f64]| v.len() == w.len() && v.iter().zip(w).all(|(a, b)| (a - b).abs() < 1e-9);
-        assert!(sets[0].as_ref().is_ok_and(|v| near(v, &[1.0, 1.0])), "set width = 1000 is 1 m: {:?}", sets[0]);
+        assert!(
+            filters[3].as_ref().is_err_and(|e| e.contains("1,000")),
+            "{:?}",
+            filters[3]
+        );
+        assert!(
+            filters[4].as_ref().is_err_and(|e| e.contains("1,5")),
+            "{:?}",
+            filters[4]
+        );
+        let near = |v: &[f64], w: &[f64]| {
+            v.len() == w.len() && v.iter().zip(w).all(|(a, b)| (a - b).abs() < 1e-9)
+        };
+        assert!(
+            sets[0].as_ref().is_ok_and(|v| near(v, &[1.0, 1.0])),
+            "set width = 1000 is 1 m: {:?}",
+            sets[0]
+        );
         assert!(sets[1].is_err(), "ambiguous 1,000 is refused");
         assert!(sets[2].is_err(), "ambiguous 1,5 is refused");
-        assert!(sets[3].as_ref().is_ok_and(|v| near(v, &[1.2, 1.5, 1.8])), "{:?}", sets[3]);
+        assert!(
+            sets[3].as_ref().is_ok_and(|v| near(v, &[1.2, 1.5, 1.8])),
+            "{:?}",
+            sets[3]
+        );
         assert!(sets[4].is_err());
         // reading rules
         let m = Units::Metric;
@@ -2836,16 +3083,26 @@ mod tests {
         assert_eq!(qnum_in("count", "1,5", m, NumIn::Tool), None);
         assert_eq!(qnum_in("count", "1,000", m, NumIn::Tool), None);
         assert_eq!(qnum_in("count", "1,000.5", m, NumIn::Tool), Some(1000.5));
-        assert_eq!(qnum_in("count", "1,000,000", m, NumIn::Tool), Some(1_000_000.0));
-        assert!(check_tool_numbers("door name=\"1,5\"").is_ok(), "quoted text is not a number");
-        assert!(check_tool_numbers("door mark=A1,5").is_ok(), "a number glued to a word is text");
+        assert_eq!(
+            qnum_in("count", "1,000,000", m, NumIn::Tool),
+            Some(1_000_000.0)
+        );
+        assert!(
+            check_tool_numbers("door name=\"1,5\"").is_ok(),
+            "quoted text is not a number"
+        );
+        assert!(
+            check_tool_numbers("door mark=A1,5").is_ok(),
+            "a number glued to a word is text"
+        );
     }
 
     #[test]
     fn saved_filter_numbers_read_the_same_in_every_language() {
         use DecimalMark::{Comma as RU, Point as EN};
         let mut ed = scene();
-        let typed = |q: &str, m: DecimalMark| eval_env(&ed, &parse(q).unwrap(), &Env::typed(&ed, m)).len();
+        let typed =
+            |q: &str, m: DecimalMark| eval_env(&ed, &parse(q).unwrap(), &Env::typed(&ed, m)).len();
         let saved_n = |q: &str| eval_saved(&ed, q).unwrap().len();
         // one filter typed in either locale is saved as one invariant text, same result
         let ru = canon_query(&rt("{doors} {width}>900,5"), RU).unwrap();
@@ -2856,7 +3113,11 @@ mod tests {
         assert_eq!(saved_n(&ru), typed(&rt("{doors} {width}>900.5"), EN));
         // legacy text saved in the comma locale keeps its meaning
         assert_eq!(saved_n(&rt("{doors} {width}>900,5")), 2);
-        assert_eq!(typed(&rt("{doors} {width}>900,5"), EN), 0, "typed in the point locale it is refused");
+        assert_eq!(
+            typed(&rt("{doors} {width}>900,5"), EN),
+            0,
+            "typed in the point locale it is refused"
+        );
         // a point-locale group is saved as the plain number
         let en = canon_query(&rt("{doors} {width}>=1,200"), EN).unwrap();
         assert_eq!(en, rt("{doors} {width}>=1200"));
@@ -2871,11 +3132,22 @@ mod tests {
         assert_eq!(qnum_in("count", "1000", m, NumIn::Stored), Some(1000.0));
         assert_eq!(qnum_in("count", "1,000.5", m, NumIn::Stored), Some(1000.5));
         assert_eq!(qnum_in("count", "1,000", m, NumIn::Stored), None);
-        assert!(qnum_in("width", "1,5", m, NumIn::Stored).is_some_and(|x| (x - 0.0015).abs() < 1e-12));
+        assert!(
+            qnum_in("width", "1,5", m, NumIn::Stored).is_some_and(|x| (x - 0.0015).abs() < 1e-12)
+        );
         // quoted text, inches and names are kept as typed
-        assert_eq!(canon_query(&rt(r#"{mark}="1,5" {width}>1,000"#), EN).unwrap(), rt(r#"{mark}="1,5" {width}>1000"#));
-        assert_eq!(canon_query(&rt(r#"{doors} {width}>3'-0""#), EN).unwrap(), rt(r#"{doors} {width}>3'-0""#));
-        assert_eq!(canon_query(&rt("{walls} {type}={masonry} 200 L2"), RU).unwrap(), rt("{walls} {type}={masonry} 200 L2"));
+        assert_eq!(
+            canon_query(&rt(r#"{mark}="1,5" {width}>1,000"#), EN).unwrap(),
+            rt(r#"{mark}="1,5" {width}>1000"#)
+        );
+        assert_eq!(
+            canon_query(&rt(r#"{doors} {width}>3'-0""#), EN).unwrap(),
+            rt(r#"{doors} {width}>3'-0""#)
+        );
+        assert_eq!(
+            canon_query(&rt("{walls} {type}={masonry} 200 L2"), RU).unwrap(),
+            rt("{walls} {type}={masonry} 200 L2")
+        );
         // text is never rewritten: level names, multi-word values, free words, quotes
         for m in [EN, RU] {
             for q in [
@@ -2889,9 +3161,18 @@ mod tests {
                 assert_eq!(canon_query(q, m).unwrap(), q, "{m:?}");
             }
         }
-        assert_eq!(canon_query("walls mark=EI 1,5 width>1,000", EN).unwrap(), "walls mark=EI 1,5 width>1000");
-        assert_eq!(canon_query("walls width > 1,000", EN).unwrap(), "walls width > 1000");
-        assert_eq!(canon_query("walls width>=-2,5", RU).unwrap(), "walls width>=-2.5");
+        assert_eq!(
+            canon_query("walls mark=EI 1,5 width>1,000", EN).unwrap(),
+            "walls mark=EI 1,5 width>1000"
+        );
+        assert_eq!(
+            canon_query("walls width > 1,000", EN).unwrap(),
+            "walls width > 1000"
+        );
+        assert_eq!(
+            canon_query("walls width>=-2,5", RU).unwrap(),
+            "walls width>=-2.5"
+        );
         // invalid input writes nothing: no filter, no undo step
         let (before, steps) = (saved(&ed), ed.history().0.len());
         assert!(save_mark(&mut ed, &rt("{doors} {width}>1,5"), EN).is_err());
@@ -2900,7 +3181,10 @@ mod tests {
         assert_eq!(saved(&ed), before);
         assert_eq!(ed.history().0.len(), steps);
         assert_eq!(ed.model.saved_filters().unwrap(), None);
-        assert_eq!(save_mark(&mut ed, &rt("{doors} {width}>900,5"), RU).unwrap(), ru);
+        assert_eq!(
+            save_mark(&mut ed, &rt("{doors} {width}>900,5"), RU).unwrap(),
+            ru
+        );
         assert_eq!(saved(&ed).first(), Some(&ru));
     }
 
@@ -2921,14 +3205,20 @@ mod tests {
         let n = steps(&ed);
         save(&mut ed, "doors width>900").unwrap();
         assert_eq!(steps(&ed), n + 1, "one undo step");
-        assert_eq!(ed.model.saved_filters().unwrap(), Some(vec!["doors width>900".to_string()]));
+        assert_eq!(
+            ed.model.saved_filters().unwrap(),
+            Some(vec!["doors width>900".to_string()])
+        );
         // no raw mark outside the operation path
         assert_eq!(ed.model.legacy_filter_mark().unwrap(), None);
         // the newest filter again: nothing changed, nothing written
         save(&mut ed, "doors width>900").unwrap();
         assert_eq!(steps(&ed), n + 1);
         save(&mut ed, "walls").unwrap();
-        assert_eq!(saved(&ed), vec!["walls".to_string(), "doors width>900".to_string()]);
+        assert_eq!(
+            saved(&ed),
+            vec!["walls".to_string(), "doors width>900".to_string()]
+        );
         ed.undo();
         assert_eq!(saved(&ed), vec!["doors width>900".to_string()]);
         ed.undo();
@@ -2970,7 +3260,11 @@ mod tests {
         assert_eq!(saved(&e), vec!["walls".to_string(), "doors".to_string()]);
         let mut o = Editor::start_project().unwrap();
         o.open_project_read_only(&a).unwrap();
-        assert_eq!(saved(&o), vec!["doors".to_string()], "the original keeps its list");
+        assert_eq!(
+            saved(&o),
+            vec!["doors".to_string()],
+            "the original keeps its list"
+        );
         drop(o);
         drop(e);
         let mut c = Editor::start_project().unwrap();
@@ -2986,7 +3280,10 @@ mod tests {
         // fixture: a file an older build marked, its filters in the user list
         ed.model
             .sql()
-            .execute("INSERT INTO meta(key, value) VALUES (?1, 171)", [ddc_model::LEGACY_FILTER_MARK])
+            .execute(
+                "INSERT INTO meta(key, value) VALUES (?1, 171)",
+                [ddc_model::LEGACY_FILTER_MARK],
+            )
             .unwrap();
         seed_legacy("uid:ab\tdoors\nuid:cd\tforeign\nuid:ab\twalls\n\nbroken line\n");
         let n = steps(&ed);
@@ -2997,7 +3294,11 @@ mod tests {
         // the first change stores the whole list in the project, in one step
         save(&mut ed, "rooms").unwrap();
         assert_eq!(steps(&ed), n + 1);
-        let all = vec!["doors".to_string(), "walls".to_string(), "rooms".to_string()];
+        let all = vec![
+            "doors".to_string(),
+            "walls".to_string(),
+            "rooms".to_string(),
+        ];
         assert_eq!(ed.model.saved_filters().unwrap(), Some(all));
         assert_eq!(ed.model.legacy_filter_mark().unwrap(), None);
         // the user list no longer counts once the project has its own
@@ -3028,7 +3329,10 @@ mod tests {
         let q = parse(&rt(r#"{doors} {width}>3'-0""#)).unwrap();
         assert_eq!(
             q.expr,
-            Expr::And(vec![Expr::Cat("door"), cmp_(&rv("width"), Op::Gt, "3'-0\"")])
+            Expr::And(vec![
+                Expr::Cat("door"),
+                cmp_(&rv("width"), Op::Gt, "3'-0\"")
+            ])
         );
         assert_eq!(
             parse(&rt("{windows} | {doors}")).unwrap().expr,
@@ -3060,7 +3364,11 @@ mod tests {
         assert_eq!(n(&ed, &rt("{walls} {level}=+3.000")), 1);
         assert_eq!(n(&ed, &rt("{walls} {level}=3000")), 1);
         assert_eq!(n(&ed, &rt("{walls} {level}=2")), 1);
-        assert_eq!(n(&ed, &rt("{walls} {level}={floor}")), 0, "no partial name match");
+        assert_eq!(
+            n(&ed, &rt("{walls} {level}={floor}")),
+            0,
+            "no partial name match"
+        );
         assert_eq!(n(&ed, &rt("{walls} {level}=+7.000")), 0);
         // `~` on a number uses project units (mm)
         assert_eq!(n(&ed, &rt("{doors} {width}~200")), 1);
@@ -3070,13 +3378,21 @@ mod tests {
     #[test]
     fn unsupported_assignment_is_explicit_error() {
         let mut ed = scene();
-        let e = run_text(&mut ed, &rt("{walls} -> {thickness}=300")).unwrap_err().render(true);
+        let e = run_text(&mut ed, &rt("{walls} -> {thickness}=300"))
+            .unwrap_err()
+            .render(true);
         assert!(e.contains(&rv("w_type")), "{e}");
-        let e = run_text(&mut ed, &rt("{walls} -> {width}=300")).unwrap_err().render(true);
+        let e = run_text(&mut ed, &rt("{walls} -> {width}=300"))
+            .unwrap_err()
+            .render(true);
         assert!(e.contains(&rv("w_type")), "{e}");
-        let e = run_text(&mut ed, &rt("{doors} -> {type}={masonry} 200")).unwrap_err().render(true);
+        let e = run_text(&mut ed, &rt("{doors} -> {type}={masonry} 200"))
+            .unwrap_err()
+            .render(true);
         assert!(e.contains(&rv("w_dims")), "{e}");
-        let e = run_text(&mut ed, &rt("{doors} -> {fire}=EI30")).unwrap_err().render(true);
+        let e = run_text(&mut ed, &rt("{doors} -> {fire}=EI30"))
+            .unwrap_err()
+            .render(true);
         assert!(e.contains(&rv("w_cannot")), "{e}");
         // if at least one element accepted the field, the rest are skipped
         let (sel, k) = run_text(&mut ed, &rt("{walls} {or} {windows} -> {sill}=0")).unwrap();
@@ -3138,24 +3454,42 @@ mod tests {
             let room = mk(Sel::Room(1), "room", "unit_fmt.q.name.room", ru);
             let cw = mk(Sel::Curtain(2), "curtain", "unit_fmt.q.name.curtain", ru);
             let hit = |q: &str, r: &Row| matches(&parse(q).unwrap().expr, r, &env);
-            for q in [rt("{type}={room}"), "type=Room".to_string(), "type=room".to_string(), rt("{type}~{room_s}")] {
+            for q in [
+                rt("{type}={room}"),
+                "type=Room".to_string(),
+                "type=room".to_string(),
+                rt("{type}~{room_s}"),
+            ] {
                 assert!(hit(&q, &room), "{q} ru={ru}");
                 assert!(!hit(&q, &cw), "{q} ru={ru}");
             }
             assert!(!hit(&rt("{type}!={room}"), &room) && !hit("type!=Room", &room));
             assert!(hit(&rt(r#"{type}="{curtain}""#), &cw) && hit(r#"type="Curtain wall""#, &cw));
-            assert!(hit(&rv("room"), &room) && hit("Room", &room), "free text ru={ru}");
+            assert!(
+                hit(&rv("room"), &room) && hit("Room", &room),
+                "free text ru={ru}"
+            );
         }
         // the shown label still follows the row text, nothing else gains the built-in names
-        let wall = Row { cat: "wall", ty: "Room".into(), ..mk(Sel::Wall(3), "wall", "x", false) };
-        assert!(!matches(&parse(&rt("{type}={room}")).unwrap().expr, &wall, &env));
+        let wall = Row {
+            cat: "wall",
+            ty: "Room".into(),
+            ..mk(Sel::Wall(3), "wall", "x", false)
+        };
+        assert!(!matches(
+            &parse(&rt("{type}={room}")).unwrap().expr,
+            &wall,
+            &env
+        ));
     }
 
     /// 100,000 rows: parse + filter < 50 ms (optimized build; ×10 in debug).
     #[test]
     fn query_100k_rows_is_fast() {
         let env = Env {
-            levels: (1..=10).map(|i| (i, format!("{} {i}", rv("floor")))).collect(),
+            levels: (1..=10)
+                .map(|i| (i, format!("{} {i}", rv("floor"))))
+                .collect(),
             elev: (0..10).map(|i| f64::from(i) * 3.0).collect(),
             units: Units::Metric,
             num: NumIn::Typed(DecimalMark::Comma),
@@ -3177,7 +3511,10 @@ mod tests {
             })
             .collect();
         let t = web_time::Instant::now();
-        let q = parse(&rt("{walls} {level}>=2 {type}={masonry}* {height}>2700 {or} {doors} {width}<300")).unwrap();
+        let q = parse(&rt(
+            "{walls} {level}>=2 {type}={masonry}* {height}>2700 {or} {doors} {width}<300",
+        ))
+        .unwrap();
         let f = Filter::new(&q.expr, &env);
         let hits = rs.iter().filter(|r| f.test(r)).count();
         let ms = t.elapsed().as_secs_f64() * 1000.0;
@@ -3205,18 +3542,27 @@ mod tests {
         let mut ed = scene();
         let e = run_text(&mut ed, &rt("{doors} -> {width}=0")).unwrap_err();
         assert_eq!(e.render(true), rv("err_pos"));
-        assert_eq!(e.render(false), "width: the value must be greater than zero");
+        assert_eq!(
+            e.render(false),
+            "width: the value must be greater than zero"
+        );
     }
 
     #[test]
     fn russian_keywords_still_parse() {
-        let q = parse(&rt("{not} ({rooms} {or} {slabs}) {and} {doors} {width}>900")).unwrap();
+        let q = parse(&rt(
+            "{not} ({rooms} {or} {slabs}) {and} {doors} {width}>900",
+        ))
+        .unwrap();
         let en = parse("not (rooms or floors) and doors width>900").unwrap();
         // the field name stays as typed in the parsed tree and is resolved by `canon`
         let key = "\u{448}\u{438}\u{440}\u{438}\u{43d}\u{430}";
         assert_eq!(canon(key), "width");
         let shown = format!("{:?}", q.expr).replace(&format!("{key:?}"), "\"width\"");
         assert_eq!(shown, format!("{:?}", en.expr));
-        assert_eq!(parse(&rv("walls")).unwrap().expr, parse("walls").unwrap().expr);
+        assert_eq!(
+            parse(&rv("walls")).unwrap().expr,
+            parse("walls").unwrap().expr
+        );
     }
 }

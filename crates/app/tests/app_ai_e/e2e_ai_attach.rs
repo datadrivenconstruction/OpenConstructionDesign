@@ -8,10 +8,10 @@ use crate::{app2_fx, e2e_ai_common, e2e_common};
 
 use app2_fx::fx;
 
-use ddc_app::ai::attach;
-use ddc_app::editor::Editor;
 use ddc_ai::fake::ScriptedProvider;
 use ddc_ai::Mode;
+use ddc_app::ai::attach;
+use ddc_app::editor::Editor;
 use ddc_io::drawing_model::fixture::sample_plan_text;
 use e2e_ai_common::*;
 use e2e_common::count;
@@ -36,14 +36,22 @@ fn walls_are_traced_from_a_dxf_underlay_and_applied() {
     let provider = ScriptedProvider::new(script(vec![
         tool("attachments_list", json!({})),
         tool("attachments_read", json!({"id": 7})),
-        tool("underlay_trace", json!({"title": "Walls from the plan", "id": 7})),
+        tool(
+            "underlay_trace",
+            json!({"title": "Walls from the plan", "id": 7}),
+        ),
     ]));
     let mut s = start(&mut ed, cfg(provider.clone()));
     let brief = attach::from_bytes("brief.txt", fx("attach_floors_1").into_bytes(), 8).unwrap();
     let fact = ddc_io::attach::facts::from_extracted("brief.txt", brief.kind, &brief.ex);
     assert_eq!(fact.len(), 1);
     s.set_attachments(vec![Arc::new(plan(7)), Arc::new(brief)], fact);
-    turn(&mut s, &mut ed, "build the walls of the attached plan", Mode::Propose);
+    turn(
+        &mut s,
+        &mut ed,
+        "build the walls of the attached plan",
+        Mode::Propose,
+    );
 
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
@@ -53,14 +61,31 @@ fn walls_are_traced_from_a_dxf_underlay_and_applied() {
     assert_eq!(list["files"][0]["kind"], json!("dxf"));
     assert!(list["files"][0]["lines"].as_u64().unwrap() > 0);
     assert_eq!(list["requirements_confirmed"], json!(true));
-    assert!(list["requirements"][0].as_str().unwrap().starts_with("storeys: 1 [brief.txt"), "{list}");
+    assert!(
+        list["requirements"][0]
+            .as_str()
+            .unwrap()
+            .starts_with("storeys: 1 [brief.txt"),
+        "{list}"
+    );
     assert_eq!(parsed(&results[1].0)["kind"], json!("dxf"));
 
     let traced = parsed(&results[2].0);
     // `created` names refs as runs ("wall:n1..n5"); the count is in `changes`.
-    assert!(traced["created"].as_array().is_some_and(|a| !a.is_empty()), "{traced}");
-    assert_eq!(traced["changes"]["created"], json!(5), "4 outer walls and a partition: {traced}");
-    assert_eq!(count(&ed.model, "wall"), 0, "nothing reaches the live model before Apply");
+    assert!(
+        traced["created"].as_array().is_some_and(|a| !a.is_empty()),
+        "{traced}"
+    );
+    assert_eq!(
+        traced["changes"]["created"],
+        json!(5),
+        "4 outer walls and a partition: {traced}"
+    );
+    assert_eq!(
+        count(&ed.model, "wall"),
+        0,
+        "nothing reaches the live model before Apply"
+    );
 
     apply_and_check(&mut s, &mut ed);
     assert_eq!(count(&ed.model, "wall"), 5);
@@ -69,11 +94,26 @@ fn walls_are_traced_from_a_dxf_underlay_and_applied() {
     assert!((q("SELECT max(max(ax, bx)) FROM wall") - 12.0).abs() < 0.02);
     assert!((q("SELECT max(max(ay, by)) FROM wall") - 8.0).abs() < 0.02);
     let types: Vec<i64> = {
-        let mut st = ed.model.sql().prepare("SELECT wtype FROM wall ORDER BY wtype").unwrap();
-        st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+        let mut st = ed
+            .model
+            .sql()
+            .prepare("SELECT wtype FROM wall ORDER BY wtype")
+            .unwrap();
+        st.query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
     };
-    assert_eq!(types.iter().filter(|t| **t == outer).count(), 4, "{types:?}");
-    assert_eq!(types.iter().filter(|t| **t == inner).count(), 1, "{types:?}");
+    assert_eq!(
+        types.iter().filter(|t| **t == outer).count(),
+        4,
+        "{types:?}"
+    );
+    assert_eq!(
+        types.iter().filter(|t| **t == inner).count(),
+        1,
+        "{types:?}"
+    );
 }
 
 #[test]
@@ -105,7 +145,10 @@ fn pdf_page(content: &str) -> Vec<u8> {
         "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 595 842] >>".to_string(),
         "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>".to_string(),
-        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+        format!(
+            "<< /Length {} >>\nstream\n{content}\nendstream",
+            content.len()
+        ),
     ];
     let mut out = b"%PDF-1.7\n".to_vec();
     let mut offs = vec![];
@@ -118,7 +161,12 @@ fn pdf_page(content: &str) -> Vec<u8> {
     for o in offs {
         write!(out, "{o:010} 00000 n \n").unwrap();
     }
-    write!(out, "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n", objs.len() + 1).unwrap();
+    write!(
+        out,
+        "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n",
+        objs.len() + 1
+    )
+    .unwrap();
     out
 }
 
@@ -127,10 +175,16 @@ fn a_pdf_without_a_scale_asks_for_one() {
     let (mut ed, _, _) = editor();
     let d = attach::from_bytes("sheet.pdf", pdf_page("0 0 m 100 0 l S"), 4).unwrap();
     assert!(d.ex.scale.is_none());
-    let provider = ScriptedProvider::new(script(vec![tool("underlay_trace", json!({"title": "Walls", "id": 4}))]));
+    let provider = ScriptedProvider::new(script(vec![tool(
+        "underlay_trace",
+        json!({"title": "Walls", "id": 4}),
+    )]));
     let mut s = start(&mut ed, cfg(provider.clone()));
     s.set_attachments(vec![Arc::new(d)], vec![]);
     turn(&mut s, &mut ed, "trace", Mode::Propose);
     let results = tool_results(&provider);
-    assert!(results[0].1 && results[0].0.contains("scale"), "{results:?}");
+    assert!(
+        results[0].1 && results[0].0.contains("scale"),
+        "{results:?}"
+    );
 }

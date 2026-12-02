@@ -27,7 +27,11 @@ pub(crate) enum Outcome {
     Empty,
     Error(String),
     /// Elements found; `edit`: the text assigns after `->` (to them, or to the selection).
-    Found { sels: Vec<Sel>, summary: String, edit: bool },
+    Found {
+        sels: Vec<Sel>,
+        summary: String,
+        edit: bool,
+    },
 }
 
 #[derive(Default)]
@@ -137,13 +141,17 @@ fn body(
     ui.add_space(space::XS);
     let s = ddc_ui::theme::sem_of(ui.ctx());
     match st.outcome.as_ref().unwrap_or(&Outcome::Empty) {
-        Outcome::Empty => {
-            empty_note(ui, c.t("view_cmds.query.empty"), Some(c.t("view_cmds.query.empty_hint").as_str()))
-        }
+        Outcome::Empty => empty_note(
+            ui,
+            c.t("view_cmds.query.empty"),
+            Some(c.t("view_cmds.query.empty_hint").as_str()),
+        ),
         Outcome::Error(e) => error_note(ui, e),
-        Outcome::Found { sels, .. } if sels.is_empty() => {
-            empty_note(ui, c.t("view_cmds.query.none"), Some(c.t("view_cmds.query.none_hint").as_str()))
-        }
+        Outcome::Found { sels, .. } if sels.is_empty() => empty_note(
+            ui,
+            c.t("view_cmds.query.none"),
+            Some(c.t("view_cmds.query.none_hint").as_str()),
+        ),
         Outcome::Found { sels, summary, .. } => {
             let n = sels.len().to_string();
             ui.label(
@@ -178,7 +186,10 @@ fn body(
                     let g = ddc_ui::widgets::elide(ui, q, font, fg, inner.width());
                     let y = inner.center().y - g.size().y / 2.0;
                     ui.painter().galley(egui::pos2(inner.left(), y), g, fg);
-                    if resp.on_hover_text(c.t("view_cmds.query.saved_tip")).clicked() {
+                    if resp
+                        .on_hover_text(c.t("view_cmds.query.saved_tip"))
+                        .clicked()
+                    {
                         acts.push(Act::Saved(q.clone()));
                     }
                 }
@@ -210,7 +221,9 @@ fn body(
             }
         }
         let can_save = found.is_some();
-        let r = ui.add_enabled_ui(can_save, |ui| secondary_button(ui, c.t("view_cmds.query.save")));
+        let r = ui.add_enabled_ui(can_save, |ui| {
+            secondary_button(ui, c.t("view_cmds.query.save"))
+        });
         if r.inner.clicked() {
             acts.push(Act::Save);
         }
@@ -260,8 +273,11 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
                     st.msg = a.ed.status.clone();
                 }
                 Err(e) => {
-                    st.msg =
-                        Some(crate::tr_lang(ru, "query.status.query_err", &[("e", &e.render(ru))]))
+                    st.msg = Some(crate::tr_lang(
+                        ru,
+                        "query.status.query_err",
+                        &[("e", &e.render(ru))],
+                    ))
                 }
             },
         }
@@ -324,7 +340,11 @@ mod tests {
                 o => panic!("{o:?}"),
             }
             match outcome(&a.ed, "walls", ru) {
-                Outcome::Found { sels, summary, edit } => {
+                Outcome::Found {
+                    sels,
+                    summary,
+                    edit,
+                } => {
                     assert_eq!(sels.len(), 2);
                     assert!(!edit);
                     assert!(summary.contains('2'), "{summary}");

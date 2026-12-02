@@ -22,7 +22,11 @@ type Kind = (&'static str, &'static str, &'static str);
 const KINDS: [Kind; 5] = [
     ("wall", "wall", "1"),
     ("run", "mep_run", "1"),
-    ("terminal", "comp", "f.name IN ('Supply Diffuser','Exhaust Grille')"),
+    (
+        "terminal",
+        "comp",
+        "f.name IN ('Supply Diffuser','Exhaust Grille')",
+    ),
     ("fixture", "comp", "f.name IN ('WC','Washbasin')"),
     ("furniture", "comp", "f.name IN ('Desk','Chair','Table')"),
 ];
@@ -39,15 +43,26 @@ fn built() -> Editor {
 }
 
 fn stored_input(ed: &Editor) -> J {
-    project_plan::stored(&ed.model).unwrap().last().expect("a stored project").1["input"].clone()
+    project_plan::stored(&ed.model)
+        .unwrap()
+        .last()
+        .expect("a stored project")
+        .1["input"]
+        .clone()
 }
 
 /// The level of the ground storey, and of the one above it.
 fn levels(ed: &Editor) -> (i64, i64) {
-    let ground = project_plan::stored(&ed.model).unwrap().last().unwrap().1["level"].as_i64().unwrap();
+    let ground = project_plan::stored(&ed.model).unwrap().last().unwrap().1["level"]
+        .as_i64()
+        .unwrap();
     let sql = "SELECT l.id FROM level l WHERE EXISTS (SELECT 1 FROM wall w WHERE w.level = l.id) \
                AND l.elevation > (SELECT elevation FROM level WHERE id = ?1) ORDER BY l.elevation LIMIT 1";
-    let next = ed.model.sql().query_row(sql, [ground], |r| r.get(0)).unwrap();
+    let next = ed
+        .model
+        .sql()
+        .query_row(sql, [ground], |r| r.get(0))
+        .unwrap();
     (ground, next)
 }
 
@@ -79,22 +94,33 @@ fn attempt(ed: &mut Editor, call: Script) -> Outcome {
         s.apply(ed).unwrap();
         assert!(s.wait_idle(ed, WAIT));
     }
-    Outcome { applied, says: says.join("\n") }
+    Outcome {
+        applied,
+        says: says.join("\n"),
+    }
 }
 
 fn names_the_lock(says: &str) -> bool {
     let words = says.split(|c: char| !c.is_alphabetic());
-    words.map(str::to_lowercase).any(|w| matches!(w.as_str(), "lock" | "locks" | "locked"))
+    words
+        .map(str::to_lowercase)
+        .any(|w| matches!(w.as_str(), "lock" | "locks" | "locked"))
 }
 
 fn row(ed: &Editor, table: &str, id: i64) -> Option<String> {
     let m = ed.model.sql();
     let cols: Vec<String> = {
         let mut st = m.prepare("SELECT name FROM pragma_table_info(?1)").unwrap();
-        st.query_map([table], |r| r.get::<_, String>(0)).unwrap().collect::<Result<_, _>>().unwrap()
+        st.query_map([table], |r| r.get::<_, String>(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
     };
     let quoted: Vec<String> = cols.iter().map(|c| format!("quote(\"{c}\")")).collect();
-    let sql = format!("SELECT {} FROM {table} WHERE id = ?1", quoted.join(" || ',' || "));
+    let sql = format!(
+        "SELECT {} FROM {table} WHERE id = ?1",
+        quoted.join(" || ',' || ")
+    );
     let mut st = m.prepare(&sql).unwrap();
     let mut rows = st.query([id]).unwrap();
     let found = rows.next().unwrap().map(|r| r.get::<_, String>(0).unwrap());
@@ -103,7 +129,10 @@ fn row(ed: &Editor, table: &str, id: i64) -> Option<String> {
 
 fn ids(ed: &Editor, sql: &str, at: i64) -> Vec<i64> {
     let mut st = ed.model.sql().prepare(sql).unwrap();
-    st.query_map([at], |r| r.get::<_, i64>(0)).unwrap().collect::<Result<_, _>>().unwrap()
+    st.query_map([at], |r| r.get::<_, i64>(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
 }
 
 /// Rows of a kind on `level` that the stored project wrote. A run counts only when it is flat
@@ -114,18 +143,27 @@ fn own_rows(ed: &Editor, kind: Kind, level: i64) -> Vec<i64> {
         "comp" => "JOIN comp_type t ON t.id = x.ctype JOIN comp_family f ON f.id = t.family",
         _ => "",
     };
-    let sql = format!("SELECT x.id FROM {table} x {types} WHERE x.level = ?1 AND {which} ORDER BY x.id");
+    let sql =
+        format!("SELECT x.id FROM {table} x {types} WHERE x.level = ?1 AND {which} ORDER BY x.id");
     ids(ed, &sql, level)
         .into_iter()
         .filter(|id| table != "mep_run" || flat_run(ed, *id, level))
-        .filter(|id| project_plan::slot_of(&ed.model, table, *id).unwrap().is_some())
+        .filter(|id| {
+            project_plan::slot_of(&ed.model, table, *id)
+                .unwrap()
+                .is_some()
+        })
         .take(TRIES)
         .collect()
 }
 
 fn flat_run(ed: &Editor, id: i64, level: i64) -> bool {
     let m = ed.model.sql();
-    let lo: f64 = m.query_row("SELECT elevation FROM level WHERE id = ?1", [level], |r| r.get(0)).unwrap();
+    let lo: f64 = m
+        .query_row("SELECT elevation FROM level WHERE id = ?1", [level], |r| {
+            r.get(0)
+        })
+        .unwrap();
     let hi: f64 = m
         .query_row(
             "SELECT min(elevation) FROM level WHERE elevation > (SELECT elevation FROM level WHERE id = ?1)",
@@ -133,9 +171,18 @@ fn flat_run(ed: &Editor, id: i64, level: i64) -> bool {
             |r| r.get(0),
         )
         .unwrap();
-    let points: String = m.query_row("SELECT points FROM mep_run WHERE id = ?1", [id], |r| r.get(0)).unwrap();
-    let z: Vec<f64> = points.split(';').filter_map(|p| p.split_whitespace().nth(2)?.parse().ok()).collect();
-    !z.is_empty() && z.iter().all(|v| *v > lo && *v < hi && (v - z[0]).abs() < 1e-3)
+    let points: String = m
+        .query_row("SELECT points FROM mep_run WHERE id = ?1", [id], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    let z: Vec<f64> = points
+        .split(';')
+        .filter_map(|p| p.split_whitespace().nth(2)?.parse().ok())
+        .collect();
+    !z.is_empty()
+        && z.iter()
+            .all(|v| *v > lo && *v < hi && (v - z[0]).abs() < 1e-3)
 }
 
 /// The types `id` could take, the ones of its own family first; none for a run.
@@ -156,13 +203,22 @@ fn edits(ed: &Editor, act: &str, table: &str, id: i64) -> Vec<Script> {
     let word = if table == "mep_run" { "mep" } else { table };
     let target = json!({"refs": [format!("{word}:{id}")]});
     match act {
-        "delete" => vec![tool("delete_elements", json!({"title": "Edit", "target": target}))],
-        "move" => vec![tool("move_elements", json!({"title": "Edit", "target": target, "by": [0.02, 0.0]}))],
+        "delete" => vec![tool(
+            "delete_elements",
+            json!({"title": "Edit", "target": target}),
+        )],
+        "move" => vec![tool(
+            "move_elements",
+            json!({"title": "Edit", "target": target, "by": [0.02, 0.0]}),
+        )],
         "replace" => other_types(ed, table, id)
             .into_iter()
             .map(|t| {
                 let to = format!("{table}_type:{t}");
-                tool("replace_type", json!({"title": "Edit", "target": target, "to": to}))
+                tool(
+                    "replace_type",
+                    json!({"title": "Edit", "target": target, "to": to}),
+                )
             })
             .collect(),
         other => panic!("{other}"),
@@ -191,11 +247,20 @@ fn landing_edit(ed: &mut Editor, kind: Kind, act: &str, level: i64) -> (i64, Scr
             }
         }
     }
-    panic!("the building offers no {} to {act} on level {level}; looked at {rows:?}", kind.0)
+    panic!(
+        "the building offers no {} to {act} on level {level}; looked at {rows:?}",
+        kind.0
+    )
 }
 
 fn lock_ground(ed: &mut Editor) {
-    let out = attempt(ed, tool("lock", json!({"targets": [{"storey": 0, "keep": "geometry"}]})));
+    let out = attempt(
+        ed,
+        tool(
+            "lock",
+            json!({"targets": [{"storey": 0, "keep": "geometry"}]}),
+        ),
+    );
     assert!(out.applied, "{}", out.says);
     assert_eq!(stored_input(ed)["locks"].as_array().map(Vec::len), Some(1));
 }
@@ -229,7 +294,10 @@ fn a_locked_storey_holds(act: &str, kinds: &[Kind]) {
             wrong.push(format!("{act} {} {id}: changed on the locked storey", k.0));
         }
         if !names_the_lock(&out.says) {
-            wrong.push(format!("{act} {} {id}: the answer does not name the lock", k.0));
+            wrong.push(format!(
+                "{act} {} {id}: the answer does not name the lock",
+                k.0
+            ));
         }
         if out.applied {
             ed.undo();
@@ -237,18 +305,33 @@ fn a_locked_storey_holds(act: &str, kinds: &[Kind]) {
         assert_eq!(row(&ed, k.1, *id), before, "undo gives the row back");
     }
     for (k, id, call) in &free {
-        assert!(lands(&mut ed, k.1, *id, call), "{act} {} {id}: the storey above is not locked", k.0);
+        assert!(
+            lands(&mut ed, k.1, *id, call),
+            "{act} {} {id}: the storey above is not locked",
+            k.0
+        );
     }
     // every edit above is undone, so the lock is the last step
     ed.undo();
-    assert!(stored_input(&ed).get("locks").is_none(), "the lock was one undo step");
+    assert!(
+        stored_input(&ed).get("locks").is_none(),
+        "the lock was one undo step"
+    );
     for (k, id, call) in &picked {
-        assert!(lands(&mut ed, k.1, *id, call), "{act} {} {id}: free after undoing the lock", k.0);
+        assert!(
+            lands(&mut ed, k.1, *id, call),
+            "{act} {} {id}: free after undoing the lock",
+            k.0
+        );
     }
     lock_ground(&mut ed);
     unlock_all(&mut ed);
     for (k, id, call) in &picked {
-        assert!(lands(&mut ed, k.1, *id, call), "{act} {} {id}: free after unlock", k.0);
+        assert!(
+            lands(&mut ed, k.1, *id, call),
+            "{act} {} {id}: free after unlock",
+            k.0
+        );
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
@@ -298,7 +381,13 @@ fn propose(ed: &mut Editor, table: &str, id: i64) -> Outcome {
     env.groups.push(Group {
         id: 0,
         title: "Edit".into(),
-        ops: vec![Op::Transform { target, xf: Xform::Move { by: V3::m(0.02, 0.0, 0.0) }, copy: false }],
+        ops: vec![Op::Transform {
+            target,
+            xf: Xform::Move {
+                by: V3::m(0.02, 0.0, 0.0),
+            },
+            copy: false,
+        }],
         depends_on: vec![],
         why: String::new(),
     });
@@ -308,7 +397,10 @@ fn propose(ed: &mut Editor, table: &str, id: i64) -> Outcome {
     assert!(s.wait_idle(ed, WAIT));
     let mut says = out.text.clone();
     let Some(card) = parsed(&out.text)["proposal"].as_u64() else {
-        return Outcome { applied: false, says };
+        return Outcome {
+            applied: false,
+            says,
+        };
     };
     let mut applied = false;
     match s.apply_proposal(card as u32) {
@@ -344,7 +436,10 @@ fn proposable(ed: &mut Editor, kind: Kind, level: i64) -> i64 {
             return *id;
         }
     }
-    panic!("no {} a proposal moves on level {level}; looked at {rows:?}", kind.0)
+    panic!(
+        "no {} a proposal moves on level {level}; looked at {rows:?}",
+        kind.0
+    )
 }
 
 #[test]
@@ -375,17 +470,32 @@ fn a_locked_storey_holds_against_a_proposal() {
         assert_eq!(row(&ed, k.1, *id), before, "undo gives the row back");
     }
     for (k, id) in &free {
-        assert!(proposal_lands(&mut ed, k.1, *id), "{} {id}: the storey above is not locked", k.0);
+        assert!(
+            proposal_lands(&mut ed, k.1, *id),
+            "{} {id}: the storey above is not locked",
+            k.0
+        );
     }
     ed.undo();
-    assert!(stored_input(&ed).get("locks").is_none(), "the lock was one undo step");
+    assert!(
+        stored_input(&ed).get("locks").is_none(),
+        "the lock was one undo step"
+    );
     for (k, id) in &picked {
-        assert!(proposal_lands(&mut ed, k.1, *id), "{} {id}: free after undoing the lock", k.0);
+        assert!(
+            proposal_lands(&mut ed, k.1, *id),
+            "{} {id}: free after undoing the lock",
+            k.0
+        );
     }
     lock_ground(&mut ed);
     unlock_all(&mut ed);
     for (k, id) in &picked {
-        assert!(proposal_lands(&mut ed, k.1, *id), "{} {id}: free after unlock", k.0);
+        assert!(
+            proposal_lands(&mut ed, k.1, *id),
+            "{} {id}: free after unlock",
+            k.0
+        );
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
@@ -404,16 +514,31 @@ fn an_agent_draft_does_not_delete_a_wall_of_a_locked_storey() {
     let drafted = |ed: &mut Editor| {
         let mut s = start(ed, cfg(ScriptedProvider::new(vec![])));
         let target = json!({"refs": [format!("wall:{id}")]});
-        let out = mcp_call(&mut s, ed, "delete_elements", json!({"title": "Edit", "target": target}));
+        let out = mcp_call(
+            &mut s,
+            ed,
+            "delete_elements",
+            json!({"title": "Edit", "target": target}),
+        );
         // a refused call leaves no draft, so there is no card to wait for
         let shown = !out.is_error
-            && agent_card(&mut s, ed, "mcp:agent").plan.diff.iter().any(|e| e.key == ("wall".to_string(), id));
+            && agent_card(&mut s, ed, "mcp:agent")
+                .plan
+                .diff
+                .iter()
+                .any(|e| e.key == ("wall".to_string(), id));
         (shown, out.text)
     };
     let (shown, text) = drafted(&mut ed);
     assert!(shown, "without the lock the deletion is drafted: {text}");
     lock_ground(&mut ed);
     let (shown, text) = drafted(&mut ed);
-    assert!(!shown, "the card offers to delete a wall of the locked storey: {text}");
-    assert!(names_the_lock(&text), "the answer does not name the lock: {text}");
+    assert!(
+        !shown,
+        "the card offers to delete a wall of the locked storey: {text}"
+    );
+    assert!(
+        names_the_lock(&text),
+        "the answer does not name the lock: {text}"
+    );
 }

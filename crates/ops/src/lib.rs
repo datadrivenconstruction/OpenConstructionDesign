@@ -11,13 +11,13 @@
 pub mod check;
 pub mod geo;
 pub mod op;
-pub mod reason;
 pub mod parts;
 pub mod place;
 pub mod quantize;
+pub mod reason;
 pub mod refs;
-pub mod schema;
 pub mod sample;
+pub mod schema;
 pub mod units;
 pub mod upgrade;
 
@@ -25,21 +25,21 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 pub use check::Issue;
-pub use reason::{Code, Rejection};
 pub use geo::{
-    BoolKind, ConvertTo, Curve3, CurveAlign, CurveFit, Div, End, Form, Frame, GeoOp, IfcClass,
-    LatticeHost, LatticeKind, LatticePattern, LatticeSupports, MemberRole, Mullion, RoleTag, PanelDiv, PanelPattern, Path, Pattern, PatternOut, Place, PlateKind, Profile, Section, ShellKind,
-    ShellLayer, ShellSide, Side, SnapKind, Spacing, SurfAlign, SurfaceBy, Tool, UvTrim,
-    plate_kind,
+    plate_kind, BoolKind, ConvertTo, Curve3, CurveAlign, CurveFit, Div, End, Form, Frame, GeoOp,
+    IfcClass, LatticeHost, LatticeKind, LatticePattern, LatticeSupports, MemberRole, Mullion,
+    PanelDiv, PanelPattern, Path, Pattern, PatternOut, Place, PlateKind, Profile, RoleTag, Section,
+    ShellKind, ShellLayer, ShellSide, Side, SnapKind, Spacing, SurfAlign, SurfaceBy, Tool, UvTrim,
 };
 pub use op::{
-    Axis, FamilyForm, FamilyOp, FamilyParam, FamilyRule, GridOp, LevelOp, MaterialOp, NewEl, Op, OptionOp,
-    ParamKind, ParamOp, RefPlaneDef, Rule, RuleKind, TypeOp, Xform,
+    Axis, FamilyForm, FamilyOp, FamilyParam, FamilyRule, GridOp, LevelOp, MaterialOp, NewEl, Op,
+    OptionOp, ParamKind, ParamOp, RefPlaneDef, Rule, RuleKind, TypeOp, Xform,
 };
 pub use parts::{
     resolve, FaceName, PartGeo, PartName, PartSource, Shape, ShapeMap, TagFace, Unresolved,
 };
 pub use place::{resolve_all, PlaceModel, Placed};
+pub use reason::{Code, Rejection};
 pub use refs::{Cat, Ref, RefParseError, Targets};
 pub use units::{Angle, AngleUnit, Dim, Dir3, Field, Len, LenUnit, Unit, Value, P2, P3, V3};
 
@@ -96,7 +96,13 @@ pub enum WireError {
 
 impl Envelope {
     pub fn new(actor: Actor, title: &str) -> Envelope {
-        Envelope { v: OP_VERSION, actor, title: title.to_owned(), why: None, groups: Vec::new() }
+        Envelope {
+            v: OP_VERSION,
+            actor,
+            title: title.to_owned(),
+            why: None,
+            groups: Vec::new(),
+        }
     }
 
     /// Strict parse: version first (so a wrong version is reported as such, not as an
@@ -119,7 +125,10 @@ impl Envelope {
         let got = v.get("v").ok_or(WireError::NoVersion)?;
         let got = got.as_u64().ok_or(WireError::NoVersion)?;
         if got != u64::from(OP_VERSION) && !upgrade::upgrade(&mut v, got) {
-            return Err(WireError::Version { got, want: OP_VERSION });
+            return Err(WireError::Version {
+                got,
+                want: OP_VERSION,
+            });
         }
         Ok(serde_json::from_value(v)?)
     }

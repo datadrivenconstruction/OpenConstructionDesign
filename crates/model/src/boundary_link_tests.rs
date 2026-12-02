@@ -246,17 +246,17 @@ fn edge_moved_off_its_wall_in_sketch_is_released_alone() {
     let released = f.m.finish_linked_sketch(f.host(), &sk, &[]).unwrap();
     assert_eq!(released, 1);
     let st = f.states();
-    assert_eq!(
-        st.iter().map(|s| s.0).collect::<Vec<_>>(),
-        vec![0, 1, 2]
-    );
+    assert_eq!(st.iter().map(|s| s.0).collect::<Vec<_>>(), vec![0, 1, 2]);
     // plain «Done» (no new picks) keeps the existing links too
     f.m.finish_sketch(f.host(), &sk).unwrap();
     assert_eq!(f.states().len(), 3);
     // «Unlink» while sketching: only the named edge goes, in the same «Done»
     let n = f.m.finish_sketch_links(f.host(), &sk, &[], &[2]).unwrap();
     assert_eq!(n, 1);
-    assert_eq!(f.states().iter().map(|s| s.0).collect::<Vec<_>>(), vec![0, 1]);
+    assert_eq!(
+        f.states().iter().map(|s| s.0).collect::<Vec<_>>(),
+        vec![0, 1]
+    );
     f.m.undo().unwrap();
     assert_eq!(f.states().len(), 3);
 }
@@ -277,11 +277,10 @@ fn unlink_detaches_and_wall_move_leaves_edge() {
 fn deleted_host_drops_links_and_undo_returns_them() {
     let mut f = fx();
     f.m.delete_slab(f.slab).unwrap();
-    let n: i64 = f
-        .m
-        .sql()
-        .query_row("SELECT count(*) FROM boundary_link", [], |r| r.get(0))
-        .unwrap();
+    let n: i64 =
+        f.m.sql()
+            .query_row("SELECT count(*) FROM boundary_link", [], |r| r.get(0))
+            .unwrap();
     assert_eq!(n, 0);
     f.m.undo().unwrap();
     assert_eq!(f.states().len(), 4);

@@ -76,7 +76,11 @@ fn params_json(p: &[(String, String)]) -> Value {
     Value::Object(m)
 }
 
-pub(crate) fn save(model: &mut ddc_model::Model, out: &Path, force: bool) -> Result<Vec<String>, String> {
+pub(crate) fn save(
+    model: &mut ddc_model::Model,
+    out: &Path,
+    force: bool,
+) -> Result<Vec<String>, String> {
     let ext = load::ext_of(out);
     if ext == "ddc" {
         export::check_new(out, &[], force)?;
@@ -115,7 +119,10 @@ fn execute(a: &RunArgs, quiet: bool) -> Outcome {
         o.steps.push(Step::fail("check", t, e));
         return o;
     }
-    let text = match std::fs::read(&a.script).map_err(|e| e.to_string()).and_then(|b| ddc_script::decode_source(&b)) {
+    let text = match std::fs::read(&a.script)
+        .map_err(|e| e.to_string())
+        .and_then(|b| ddc_script::decode_source(&b))
+    {
         Ok(s) => s,
         Err(e) => {
             let why = format!("cannot read {}: {e}", a.script.display());
@@ -137,17 +144,25 @@ fn execute(a: &RunArgs, quiet: bool) -> Outcome {
             return o;
         }
     };
-    o.steps.push(Step::pass("open", t, None, loaded.warnings.clone()));
+    o.steps
+        .push(Step::pass("open", t, None, loaded.warnings.clone()));
 
     let t = Instant::now();
     let level = match &a.level {
-        Some(n) => loaded.model.level_list().map(|v| v.into_iter().find(|l| &l.1 == n)),
+        Some(n) => loaded
+            .model
+            .level_list()
+            .map(|v| v.into_iter().find(|l| &l.1 == n)),
         None => loaded.model.ground_level(),
     };
     let level = match level {
         Ok(l) => l,
         Err(e) => {
-            o.steps.push(Step::fail("script", t, format!("cannot read the levels: {e}")));
+            o.steps.push(Step::fail(
+                "script",
+                t,
+                format!("cannot read the levels: {e}"),
+            ));
             return o;
         }
     };
@@ -175,7 +190,11 @@ fn execute(a: &RunArgs, quiet: bool) -> Outcome {
     match ddc_script::World::for_script(&text, &loaded.model) {
         Ok(w) => opts.world = w,
         Err(e) => {
-            o.steps.push(Step::fail("script", t, format!("cannot read the model for the script: {e}")));
+            o.steps.push(Step::fail(
+                "script",
+                t,
+                format!("cannot read the model for the script: {e}"),
+            ));
             return o;
         }
     }
@@ -215,12 +234,12 @@ fn execute(a: &RunArgs, quiet: bool) -> Outcome {
         }
         Ok(Err(e)) => {
             // the op index is the script's: say which line made it
-            let at = e
-                .op
-                .and_then(|i| run.line_of_op(i as usize))
-                .map(|l| format!(" (made by {}, line {l})", a.script.display()))
-                .unwrap_or_default();
-            o.steps.push(Step::fail("apply", t, format!("rejected: {e}{at}")));
+            let at =
+                e.op.and_then(|i| run.line_of_op(i as usize))
+                    .map(|l| format!(" (made by {}, line {l})", a.script.display()))
+                    .unwrap_or_default();
+            o.steps
+                .push(Step::fail("apply", t, format!("rejected: {e}{at}")));
             return o;
         }
         Err(e) => {

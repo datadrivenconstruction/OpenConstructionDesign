@@ -40,8 +40,19 @@ fn bounds_of(body: &Body) -> [f64; 6] {
             a.z.max(b.z) + r,
         ],
         Body::Obb { c, ax, h } => {
-            let e = |k: usize| (0..3).map(|i| h[i] * [ax[i].x, ax[i].y, ax[i].z][k].abs()).sum::<f64>();
-            [c.x - e(0), c.y - e(1), c.z - e(2), c.x + e(0), c.y + e(1), c.z + e(2)]
+            let e = |k: usize| {
+                (0..3)
+                    .map(|i| h[i] * [ax[i].x, ax[i].y, ax[i].z][k].abs())
+                    .sum::<f64>()
+            };
+            [
+                c.x - e(0),
+                c.y - e(1),
+                c.z - e(2),
+                c.x + e(0),
+                c.y + e(1),
+                c.z + e(2),
+            ]
         }
     }
 }
@@ -53,19 +64,39 @@ fn body_of(sec: &Section, a: V3, b: V3) -> Body {
     let d = b - a;
     let len = d.len();
     if matches!(sec.outer(), Shape::Round { .. }) || len < TOL * TOL {
-        return Body::Cap { a, b, r: w.max(h) / 2.0 };
+        return Body::Cap {
+            a,
+            b,
+            r: w.max(h) / 2.0,
+        };
     }
     let t = d * (1.0 / len);
-    let side = if t.z.abs() > 1.0 - TOL * TOL { v3(1.0, 0.0, 0.0) } else { t.cross(v3(0.0, 0.0, 1.0)).normalized() };
+    let side = if t.z.abs() > 1.0 - TOL * TOL {
+        v3(1.0, 0.0, 0.0)
+    } else {
+        t.cross(v3(0.0, 0.0, 1.0)).normalized()
+    };
     let up = side.cross(t);
-    Body::Obb { c: (a + b) * 0.5, ax: [t, side, up], h: [len / 2.0, w / 2.0, h / 2.0] }
+    Body::Obb {
+        c: (a + b) * 0.5,
+        ax: [t, side, up],
+        h: [len / 2.0, w / 2.0, h / 2.0],
+    }
 }
 
 fn box_body(b: &[f64; 6]) -> Body {
     Body::Obb {
-        c: v3((b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0, (b[2] + b[5]) / 2.0),
+        c: v3(
+            (b[0] + b[3]) / 2.0,
+            (b[1] + b[4]) / 2.0,
+            (b[2] + b[5]) / 2.0,
+        ),
         ax: [v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0), v3(0.0, 0.0, 1.0)],
-        h: [(b[3] - b[0]) / 2.0, (b[4] - b[1]) / 2.0, (b[5] - b[2]) / 2.0],
+        h: [
+            (b[3] - b[0]) / 2.0,
+            (b[4] - b[1]) / 2.0,
+            (b[5] - b[2]) / 2.0,
+        ],
     }
 }
 
@@ -85,7 +116,11 @@ fn seg_dist(p1: V3, q1: V3, p2: V3, q2: V3) -> f64 {
         } else {
             let b = d1.dot(d2);
             let den = a * e - b * b;
-            let s0 = if den > tiny * a * e { ((b * f - c * e) / den).clamp(0.0, 1.0) } else { 0.0 };
+            let s0 = if den > tiny * a * e {
+                ((b * f - c * e) / den).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             let t0 = (b * s0 + f) / e;
             if t0 < 0.0 {
                 ((-c / a).clamp(0.0, 1.0), 0.0)
@@ -101,14 +136,25 @@ fn seg_dist(p1: V3, q1: V3, p2: V3, q2: V3) -> f64 {
 
 fn point_box_dist(p: V3, c: V3, ax: &[V3; 3], h: &[f64; 3]) -> f64 {
     let d = p - c;
-    (0..3).map(|i| (d.dot(ax[i]).abs() - h[i]).max(0.0).powi(2)).sum::<f64>().sqrt()
+    (0..3)
+        .map(|i| (d.dot(ax[i]).abs() - h[i]).max(0.0).powi(2))
+        .sum::<f64>()
+        .sqrt()
 }
 
 /// How deep two bodies cut into each other, m; zero or less when they are clear.
 fn depth(x: &Body, y: &Body) -> f64 {
     match (*x, *y) {
-        (Body::Cap { a, b, r }, Body::Cap { a: a2, b: b2, r: r2 }) => r + r2 - seg_dist(a, b, a2, b2),
-        (Body::Cap { a, b, r }, Body::Obb { c, ax, h }) | (Body::Obb { c, ax, h }, Body::Cap { a, b, r }) => {
+        (
+            Body::Cap { a, b, r },
+            Body::Cap {
+                a: a2,
+                b: b2,
+                r: r2,
+            },
+        ) => r + r2 - seg_dist(a, b, a2, b2),
+        (Body::Cap { a, b, r }, Body::Obb { c, ax, h })
+        | (Body::Obb { c, ax, h }, Body::Cap { a, b, r }) => {
             // the distance from a point of the segment to a box is convex along it
             let (mut lo, mut hi) = (0.0_f64, 1.0_f64);
             let at = |t: f64| point_box_dist(a + (b - a) * t, c, &ax, &h);
@@ -122,7 +168,18 @@ fn depth(x: &Body, y: &Body) -> f64 {
             }
             r - at((lo + hi) / 2.0)
         }
-        (Body::Obb { c: c1, ax: a1, h: h1 }, Body::Obb { c: c2, ax: a2, h: h2 }) => {
+        (
+            Body::Obb {
+                c: c1,
+                ax: a1,
+                h: h1,
+            },
+            Body::Obb {
+                c: c2,
+                ax: a2,
+                h: h2,
+            },
+        ) => {
             let mut axes = vec![];
             axes.extend(a1);
             axes.extend(a2);
@@ -150,13 +207,19 @@ fn depth(x: &Body, y: &Body) -> f64 {
 fn near_seg(p: V3, a: V3, b: V3) -> bool {
     let d = b - a;
     let l2 = d.dot(d);
-    let t = if l2 > 0.0 { ((p - a).dot(d) / l2).clamp(0.0, 1.0) } else { 0.0 };
+    let t = if l2 > 0.0 {
+        ((p - a).dot(d) / l2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     (p - (a + d * t)).len() <= TOL
 }
 
 /// Whether the contact of two pieces is a real joint.
 fn joined(x: &Piece, y: &Piece) -> bool {
-    let (Some((rx, ix, nx)), Some((ry, iy, ny))) = (x.run, y.run) else { return false };
+    let (Some((rx, ix, nx)), Some((ry, iy, ny))) = (x.run, y.run) else {
+        return false;
+    };
     if rx == ry {
         return ix.abs_diff(iy) <= 1;
     }
@@ -194,10 +257,16 @@ fn joined(x: &Piece, y: &Piece) -> bool {
 /// shafts it rises in.
 fn allowed(x: &Piece, y: &Piece) -> bool {
     let duct = |p: &Piece| p.label.starts_with("duct");
-    let fitting =
-        |p: &Piece| matches!(p.label.as_str(), "air terminal" | "air terminal neck" | "air handling unit");
+    let fitting = |p: &Piece| {
+        matches!(
+            p.label.as_str(),
+            "air terminal" | "air terminal neck" | "air handling unit"
+        )
+    };
     // a run in the shaft built for its kind
-    let shaft = |a: &Piece, b: &Piece| a.run.is_some() && b.run.is_none() && super::svc::shaft_takes(&b.label, &a.label);
+    let shaft = |a: &Piece, b: &Piece| {
+        a.run.is_some() && b.run.is_none() && super::svc::shaft_takes(&b.label, &a.label)
+    };
     (duct(x) && fitting(y)) || (duct(y) && fitting(x)) || shaft(x, y) || shaft(y, x)
 }
 
@@ -205,7 +274,14 @@ fn run_pieces(label: &str, id: usize, sec: &Section, pts: &[V3], out: &mut Vec<P
     let n = pts.len().saturating_sub(1);
     for (i, w) in pts.windows(2).enumerate() {
         let body = body_of(sec, w[0], w[1]);
-        out.push(Piece { label: label.to_string(), run: Some((id, i, n)), a: w[0], b: w[1], bounds: bounds_of(&body), body });
+        out.push(Piece {
+            label: label.to_string(),
+            run: Some((id, i, n)),
+            a: w[0],
+            b: w[1],
+            bounds: bounds_of(&body),
+            body,
+        });
     }
 }
 
@@ -218,7 +294,13 @@ fn pieces(p: &GProject) -> Vec<Piece> {
     let s = &p.services;
     let mut id = 0;
     for r in s.water.iter().chain(&s.elec) {
-        run_pieces(&format!("{:?}", r.sys), id, &r.section, &run_pts(r), &mut out);
+        run_pieces(
+            &format!("{:?}", r.sys),
+            id,
+            &r.section,
+            &run_pts(r),
+            &mut out,
+        );
         id += 1;
     }
     for f in &p.fire.runs {
@@ -226,7 +308,14 @@ fn pieces(p: &GProject) -> Vec<Piece> {
         id += 1;
     }
     for d in &p.hvac.ducts {
-        let shape = if d.size.1 > 0.0 { Shape::Rect { w: d.size.0, h: d.size.1 } } else { Shape::Round { d: d.size.0 } };
+        let shape = if d.size.1 > 0.0 {
+            Shape::Rect {
+                w: d.size.0,
+                h: d.size.1,
+            }
+        } else {
+            Shape::Round { d: d.size.0 }
+        };
         let sec = Section::new(Domain::Duct, shape);
         let pts: Vec<V3> = d.points.iter().map(|q| v3(q.0, q.1, q.2)).collect();
         run_pieces(&format!("duct {:?}", d.sys), id, &sec, &pts, &mut out);
@@ -234,7 +323,14 @@ fn pieces(p: &GProject) -> Vec<Piece> {
     }
     for (b, what) in obstacles_with(p, false) {
         let body = box_body(&b);
-        out.push(Piece { label: what.to_string(), run: None, a: v3(b[0], b[1], b[2]), b: v3(b[3], b[4], b[5]), bounds: b, body });
+        out.push(Piece {
+            label: what.to_string(),
+            run: None,
+            a: v3(b[0], b[1], b[2]),
+            b: v3(b[3], b[4], b[5]),
+            bounds: b,
+            body,
+        });
     }
     out
 }
@@ -279,7 +375,9 @@ fn near(all: &[Piece], pad: f64, clear: &dyn Fn(&str, &str) -> f64) -> Vec<(usiz
             if a.run.is_none() && b.run.is_none() {
                 continue;
             }
-            if (1..3).any(|c| a.bounds[c] > b.bounds[c + 3] + pad || b.bounds[c] > a.bounds[c + 3] + pad) {
+            if (1..3)
+                .any(|c| a.bounds[c] > b.bounds[c + 3] + pad || b.bounds[c] > a.bounds[c + 3] + pad)
+            {
                 continue;
             }
             if a.bounds[5] + pad < b.bounds[2] || b.bounds[5] + pad < a.bounds[2] {
@@ -297,11 +395,25 @@ fn near(all: &[Piece], pad: f64, clear: &dyn Fn(&str, &str) -> f64) -> Vec<(usiz
 
 fn report(all: &[Piece], found: &[(usize, usize, f64)]) -> Vec<String> {
     let cap = rule("services.clash_report") as usize;
-    let at = |p: &Piece| format!("{} {:.2?}-{:.2?}", p.label, (p.a.x, p.a.y, p.a.z), (p.b.x, p.b.y, p.b.z));
+    let at = |p: &Piece| {
+        format!(
+            "{} {:.2?}-{:.2?}",
+            p.label,
+            (p.a.x, p.a.y, p.a.z),
+            (p.b.x, p.b.y, p.b.z)
+        )
+    };
     let mut out: Vec<String> = found
         .iter()
         .take(cap)
-        .map(|&(i, j, d)| format!("clash {} with {}, {:.0} mm deep", at(&all[i]), at(&all[j]), d * 1000.0))
+        .map(|&(i, j, d)| {
+            format!(
+                "clash {} with {}, {:.0} mm deep",
+                at(&all[i]),
+                at(&all[j]),
+                d * 1000.0
+            )
+        })
         .collect();
     if found.len() > cap {
         out.push(format!("{} clashes in all", found.len()));
@@ -330,14 +442,28 @@ mod tests {
 
     fn column() -> Piece {
         let b = [0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
-        Piece { label: "column".into(), run: None, a: v3(0.0, 0.0, 0.0), b: v3(1.0, 1.0, 1.0), bounds: b, body: box_body(&b) }
+        Piece {
+            label: "column".into(),
+            run: None,
+            a: v3(0.0, 0.0, 0.0),
+            b: v3(1.0, 1.0, 1.0),
+            bounds: b,
+            body: box_body(&b),
+        }
     }
 
     #[test]
     fn a_duct_through_a_lift_shaft_is_a_clash_but_one_through_its_own_duct_shaft_is_not() {
         let shaft = |label: &str| {
             let b = [0.0, 0.0, 0.0, 1.0, 1.0, 3.0];
-            Piece { label: label.into(), run: None, a: v3(0.0, 0.0, 0.0), b: v3(1.0, 1.0, 3.0), bounds: b, body: box_body(&b) }
+            Piece {
+                label: label.into(),
+                run: None,
+                a: v3(0.0, 0.0, 0.0),
+                b: v3(1.0, 1.0, 3.0),
+                bounds: b,
+                body: box_body(&b),
+            }
         };
         let duct = || run("duct Supply", 0, 0.2, &[(0.5, 0.5, -1.0), (0.5, 0.5, 2.0)]);
         let mut lift = duct();
@@ -366,7 +492,12 @@ mod tests {
     fn pipes_touching_within_a_millimetre_are_clear_and_cutting_in_deeper_is_not() {
         let side = |gap: f64| {
             let mut all = run("Cold", 0, 0.1, &[(0.0, 0.0, 0.0), (3.0, 0.0, 0.0)]);
-            all.extend(run("Hot", 1, 0.1, &[(0.0, 0.1 + gap, 0.0), (3.0, 0.1 + gap, 0.0)]));
+            all.extend(run(
+                "Hot",
+                1,
+                0.1,
+                &[(0.0, 0.1 + gap, 0.0), (3.0, 0.1 + gap, 0.0)],
+            ));
             clashing(&all).len()
         };
         assert_eq!(side(0.001), 0, "a 1 mm gap");
@@ -376,10 +507,19 @@ mod tests {
 
     #[test]
     fn a_run_crossing_another_at_its_joint_is_a_clash_even_in_the_same_system() {
-        let mut all = run("Cold", 0, 0.1, &[(-1.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0)]);
+        let mut all = run(
+            "Cold",
+            0,
+            0.1,
+            &[(-1.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0)],
+        );
         all.extend(run("Cold", 1, 0.1, &[(-0.5, -0.5, 0.0), (0.5, 0.5, 0.0)]));
         let found = clashing(&all);
-        assert_eq!(found.len(), 2, "both segments of the bent run meet the crossing run: {found:?}");
+        assert_eq!(
+            found.len(),
+            2,
+            "both segments of the bent run meet the crossing run: {found:?}"
+        );
     }
 
     #[test]
@@ -398,9 +538,25 @@ mod tests {
 
     #[test]
     fn a_run_that_loops_across_itself_is_a_clash_but_its_own_bends_are_not() {
-        let bent = run("Cold", 0, 0.1, &[(0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (2.0, 2.0, 0.0)]);
+        let bent = run(
+            "Cold",
+            0,
+            0.1,
+            &[(0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (2.0, 2.0, 0.0)],
+        );
         assert!(clashing(&bent).is_empty());
-        let looped = run("Cold", 0, 0.1, &[(0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (2.0, 2.0, 0.0), (1.0, 2.0, 0.0), (1.0, -1.0, 0.0)]);
+        let looped = run(
+            "Cold",
+            0,
+            0.1,
+            &[
+                (0.0, 0.0, 0.0),
+                (2.0, 0.0, 0.0),
+                (2.0, 2.0, 0.0),
+                (1.0, 2.0, 0.0),
+                (1.0, -1.0, 0.0),
+            ],
+        );
         assert_eq!(clashing(&looped).len(), 1);
     }
 
@@ -409,7 +565,13 @@ mod tests {
         let duct = |z: f64| {
             let sec = Section::new(Domain::Duct, Shape::Rect { w: 0.6, h: 0.2 });
             let mut v = vec![];
-            run_pieces("duct Supply", 0, &sec, &[v3(0.0, 0.0, z), v3(3.0, 0.0, z)], &mut v);
+            run_pieces(
+                "duct Supply",
+                0,
+                &sec,
+                &[v3(0.0, 0.0, z), v3(3.0, 0.0, z)],
+                &mut v,
+            );
             v.extend(run("Cold", 1, 0.05, &[(1.0, -1.0, 0.0), (1.0, 1.0, 0.0)]));
             clashing(&v).len()
         };

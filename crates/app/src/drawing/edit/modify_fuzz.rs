@@ -119,7 +119,12 @@ fn seeded() -> (Editor, Drawings) {
     doc.entities.push(Entity::LwPolyline(LwPolyline {
         common: lc("R"),
         flags: 1,
-        vertices: vec![v(0.0, 0.0, 0.0), v(4.0, 0.0, 0.0), v(4.0, 2.0, 1.0), v(0.0, 2.0, 0.0)],
+        vertices: vec![
+            v(0.0, 0.0, 0.0),
+            v(4.0, 0.0, 0.0),
+            v(4.0, 2.0, 1.0),
+            v(0.0, 2.0, 0.0),
+        ],
     }));
     // A: loose lines and arcs, two lines touching
     doc.entities.push(dline("A", (-6.0, -1.0), (-2.0, -1.0)));
@@ -138,7 +143,15 @@ fn seeded() -> (Editor, Drawings) {
 
     let ed = Editor::new_in_memory().unwrap();
     let mut ds = Drawings::default();
-    ds.add(&doc, "fuzz", None, ed.level, Some(1.0), Origin::AsIs, v2(0.0, 0.0));
+    ds.add(
+        &doc,
+        "fuzz",
+        None,
+        ed.level,
+        Some(1.0),
+        Origin::AsIs,
+        v2(0.0, 0.0),
+    );
     ds.sel = 0;
     let u = &mut ds.list[0].u;
     let base = u.pens.len() as u32;
@@ -190,7 +203,9 @@ fn arc_d(p: V2, a: &UArc) -> f64 {
     if rel <= a.a1 - a.a0 {
         ((p - c).len() - a.r).abs()
     } else {
-        (p - at(c, a.r, a.a0)).len().min((p - at(c, a.r, a.a1)).len())
+        (p - at(c, a.r, a.a0))
+            .len()
+            .min((p - at(c, a.r, a.a1)).len())
     }
 }
 
@@ -236,7 +251,10 @@ fn make_pick(u: &Underlay, rng: &mut Rng) -> Pick {
                 if got.len() >= 8 {
                     break;
                 }
-                if !got.contains(&j) && e.iter().any(|a| p.2.iter().any(|b| (*a - *b).len() <= 1e-3)) {
+                if !got.contains(&j)
+                    && e.iter()
+                        .any(|a| p.2.iter().any(|b| (*a - *b).len() <= 1e-3))
+                {
                     got.push(j);
                 }
             }
@@ -284,15 +302,25 @@ fn check_state(u: &Underlay) -> Result<(), String> {
         let f = [l.a.0, l.a.1, l.b.0, l.b.1].iter().all(|x| x.is_finite());
         need!(f, "line {i} has a non-finite end");
         need!(gap(l.a, l.b) > SAME, "line {i} has zero length");
-        need!((l.pen as usize) < pens, "line {i} has pen {} of {pens}", l.pen);
+        need!(
+            (l.pen as usize) < pens,
+            "line {i} has pen {} of {pens}",
+            l.pen
+        );
         need!(!l.layer.is_empty(), "line {i} has no layer");
     }
     for (i, a) in u.arcs.iter().enumerate() {
-        let f = [a.c.0, a.c.1, a.r, a.a0, a.a1].iter().all(|x| x.is_finite());
+        let f = [a.c.0, a.c.1, a.r, a.a0, a.a1]
+            .iter()
+            .all(|x| x.is_finite());
         need!(f, "arc {i} has a non-finite value");
         need!(a.r > SAME, "arc {i} has radius {}", a.r);
         need!(a.a1 - a.a0 > SAME, "arc {i} has no sweep");
-        need!((a.pen as usize) < pens, "arc {i} has pen {} of {pens}", a.pen);
+        need!(
+            (a.pen as usize) < pens,
+            "arc {i} has pen {} of {pens}",
+            a.pen
+        );
         need!(!a.layer.is_empty(), "arc {i} has no layer");
     }
     for (k, r) in u.closed.iter().enumerate() {
@@ -301,7 +329,10 @@ fn check_state(u: &Underlay) -> Result<(), String> {
             "ring {k} has a non-finite point"
         );
         if let Some(rad) = r.circle {
-            need!(rad.is_finite() && rad > SAME, "circle ring {k} has radius {rad}");
+            need!(
+                rad.is_finite() && rad > SAME,
+                "circle ring {k} has radius {rad}"
+            );
             continue;
         }
         need!(r.pts.len() >= 3, "ring {k} has {} points", r.pts.len());
@@ -314,7 +345,10 @@ fn check_state(u: &Underlay) -> Result<(), String> {
             for a in &u.arcs {
                 d = d.min(arc_d(p, a));
             }
-            need!(d <= RING_TOL, "ring {k} point {j} floats {d} m off the pieces: ring not closed");
+            need!(
+                d <= RING_TOL,
+                "ring {k} point {j} floats {d} m off the pieces: ring not closed"
+            );
         }
     }
     Ok(())
@@ -355,8 +389,17 @@ fn export_check(ds: &Drawings) -> Result<(), String> {
         rep.total(),
         doc.entities.len()
     );
-    need!(rep.skipped == 0, "export skipped {} primitives", rep.skipped);
-    need!(rep.polylines == polys.len(), "report counts {} polylines, document has {}", rep.polylines, polys.len());
+    need!(
+        rep.skipped == 0,
+        "export skipped {} primitives",
+        rep.skipped
+    );
+    need!(
+        rep.polylines == polys.len(),
+        "report counts {} polylines, document has {}",
+        rep.polylines,
+        polys.len()
+    );
     need!(polys.len() <= u.closed.len(), "more polylines than rings");
     Ok(())
 }
@@ -367,10 +410,22 @@ fn check_offset(pk: &Pick, before: &Underlay, after: &Underlay) -> Result<(), St
         after.lines.len() >= bl && after.arcs.len() >= ba && after.closed.len() >= bc,
         "offset removed primitives"
     );
-    need!(after.lines[..bl] == before.lines[..], "offset changed an existing line");
-    need!(after.arcs[..ba] == before.arcs[..], "offset changed an existing arc");
-    need!(after.closed[..bc] == before.closed[..], "offset changed an existing ring");
-    need!(after.lines.len() + after.arcs.len() > bl + ba, "offset added nothing");
+    need!(
+        after.lines[..bl] == before.lines[..],
+        "offset changed an existing line"
+    );
+    need!(
+        after.arcs[..ba] == before.arcs[..],
+        "offset changed an existing arc"
+    );
+    need!(
+        after.closed[..bc] == before.closed[..],
+        "offset changed an existing ring"
+    );
+    need!(
+        after.lines.len() + after.arcs.len() > bl + ba,
+        "offset added nothing"
+    );
     let src: Vec<(String, u32)> = pk
         .lines
         .iter()
@@ -398,7 +453,11 @@ fn check_offset(pk: &Pick, before: &Underlay, after: &Underlay) -> Result<(), St
         );
     }
     for r in &after.closed[bc..] {
-        need!(src.iter().any(|s| s.0 == r.layer), "offset ring on layer {} has no picked source", r.layer);
+        need!(
+            src.iter().any(|s| s.0 == r.layer),
+            "offset ring on layer {} has no picked source",
+            r.layer
+        );
     }
     Ok(())
 }
@@ -415,7 +474,10 @@ fn check_join(pk: &Pick, tol: f64, before: &Underlay, after: &Underlay) -> Resul
             "join changed layer, pen or dash of line {i}"
         );
         if pk.lines.contains(&i) {
-            need!(gap(a.a, b.a) <= t && gap(a.b, b.b) <= t, "join moved line {i} by more than {tol}");
+            need!(
+                gap(a.a, b.a) <= t && gap(a.b, b.b) <= t,
+                "join moved line {i} by more than {tol}"
+            );
         } else {
             need!(a == b, "join changed the unpicked line {i}");
         }
@@ -459,7 +521,10 @@ fn check_explode(before: &Underlay, after: &Underlay) -> Result<(), String> {
         after.lines == before.lines && after.arcs == before.arcs && after.texts == before.texts,
         "explode changed the pieces"
     );
-    need!(after.closed.len() < before.closed.len(), "explode removed no ring");
+    need!(
+        after.closed.len() < before.closed.len(),
+        "explode removed no ring"
+    );
     let mut it = before.closed.iter();
     for c in &after.closed {
         need!(it.any(|b| b == c), "explode changed a ring it kept");
@@ -479,9 +544,16 @@ fn check_move(pk: &Pick, name: &str, before: &Underlay, after: &Underlay) -> Res
             "move changed geometry, pen or dash of line {i}"
         );
         if pk.lines.contains(&i) {
-            need!(a.layer.eq_ignore_ascii_case(name), "picked line {i} is on {}, not {name}", a.layer);
+            need!(
+                a.layer.eq_ignore_ascii_case(name),
+                "picked line {i} is on {}, not {name}",
+                a.layer
+            );
         } else {
-            need!(a.layer == b.layer, "move changed the layer of the unpicked line {i}");
+            need!(
+                a.layer == b.layer,
+                "move changed the layer of the unpicked line {i}"
+            );
         }
     }
     for (i, (b, a)) in before.arcs.iter().zip(&after.arcs).enumerate() {
@@ -490,9 +562,16 @@ fn check_move(pk: &Pick, name: &str, before: &Underlay, after: &Underlay) -> Res
             "move changed geometry or pen of arc {i}"
         );
         if pk.arcs.contains(&i) {
-            need!(a.layer.eq_ignore_ascii_case(name), "picked arc {i} is on {}, not {name}", a.layer);
+            need!(
+                a.layer.eq_ignore_ascii_case(name),
+                "picked arc {i} is on {}, not {name}",
+                a.layer
+            );
         } else {
-            need!(a.layer == b.layer, "move changed the layer of the unpicked arc {i}");
+            need!(
+                a.layer == b.layer,
+                "move changed the layer of the unpicked arc {i}"
+            );
         }
     }
     Ok(())
@@ -614,10 +693,7 @@ impl Run {
             Kind::Offset => {
                 self.op = "offset";
                 let m = mid_of(&before, &pk);
-                let side = m + v2(
-                    (self.rng.unit() - 0.5) * 3.0,
-                    (self.rng.unit() - 0.5) * 3.0,
-                );
+                let side = m + v2((self.rng.unit() - 0.5) * 3.0, (self.rng.unit() - 0.5) * 3.0);
                 let dist = 0.05 + self.rng.unit() * 0.8;
                 self.ds.offset_pick(dist, side)
             }
@@ -644,8 +720,16 @@ impl Run {
         match res {
             Err(e) => {
                 need!(!e.is_empty(), "refusal without a reason");
-                need!(self.ed.undo_len() == n, "refused {} pushed an undo step", self.op);
-                need!(after == before, "refused {} changed the drawing: {e}", self.op);
+                need!(
+                    self.ed.undo_len() == n,
+                    "refused {} pushed an undo step",
+                    self.op
+                );
+                need!(
+                    after == before,
+                    "refused {} changed the drawing: {e}",
+                    self.op
+                );
             }
             Ok(m) => {
                 need!(!m.is_empty(), "success without a message");
@@ -655,7 +739,11 @@ impl Run {
                     self.op,
                     self.ed.undo_len() as i64 - n as i64
                 );
-                need!(after != before, "{} reported done, the drawing is unchanged", self.op);
+                need!(
+                    after != before,
+                    "{} reported done, the drawing is unchanged",
+                    self.op
+                );
                 match kind {
                     Kind::Offset => {
                         check_offset(&pk, &before, &after)?;
@@ -700,7 +788,12 @@ impl Run {
             self.ds.list[0].u == self.states[0],
             "undo of all {last} steps does not restore the drawing"
         );
-        need!(self.ed.undo_len() == self.n0, "undo depth {} after undo all, expected {}", self.ed.undo_len(), self.n0);
+        need!(
+            self.ed.undo_len() == self.n0,
+            "undo depth {} after undo all, expected {}",
+            self.ed.undo_len(),
+            self.n0
+        );
         self.op = "redo all";
         while self.pos < last {
             self.ed.redo();
@@ -719,7 +812,8 @@ impl Run {
 /// One seeded sequence; the error text starts with the seed and the step.
 fn run(seed: u64, steps: usize, want: Want) -> Result<Stats, String> {
     let mut r = Run::new(seed, want);
-    let fail = |i: usize, op: &str, e: String| format!("modify_fuzz seed {seed} step {i} ({op}): {e}");
+    let fail =
+        |i: usize, op: &str, e: String| format!("modify_fuzz seed {seed} step {i} ({op}): {e}");
     r.every().map_err(|e| fail(0, "start", e))?;
     for i in 1..=steps {
         r.step().map_err(|e| fail(i, r.op, e))?;
@@ -750,7 +844,10 @@ fn modify_fuzz_invariants() {
     };
     let s = sweep(0..12, 200, want);
     // the sequences must reach every tool, or they prove nothing
-    assert!(s.offset > 0 && s.join > 0 && s.explode > 0 && s.moved > 0, "{s:?}");
+    assert!(
+        s.offset > 0 && s.join > 0 && s.explode > 0 && s.moved > 0,
+        "{s:?}"
+    );
     assert!(s.undo > 0 && s.redo > 0, "{s:?}");
 }
 
@@ -779,5 +876,8 @@ fn modify_fuzz_export_counts() {
 #[ignore = "1000 seeds, slow"]
 fn modify_fuzz_1000_seeds() {
     let s = sweep(0..1000, 200, Want::ALL);
-    assert!(s.offset > 0 && s.join > 0 && s.explode > 0 && s.moved > 0, "{s:?}");
+    assert!(
+        s.offset > 0 && s.join > 0 && s.explode > 0 && s.moved > 0,
+        "{s:?}"
+    );
 }

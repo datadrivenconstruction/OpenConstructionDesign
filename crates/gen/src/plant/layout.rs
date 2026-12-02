@@ -87,7 +87,9 @@ pub(super) fn bunded(t: &Topo) -> Vec<usize> {
     if !t.is_process() {
         return vec![];
     }
-    (0..t.eqs.len()).filter(|&i| t.eqs[i].kind == EqKind::Tank).collect()
+    (0..t.eqs.len())
+        .filter(|&i| t.eqs[i].kind == EqKind::Tank)
+        .collect()
 }
 
 fn bund_of(t: &Topo) -> Option<Bund> {
@@ -95,7 +97,10 @@ fn bund_of(t: &Topo) -> Option<Bund> {
     if ids.is_empty() {
         return None;
     }
-    let (mut lo, mut hi) = (v3(f64::INFINITY, f64::INFINITY, 0.0), v3(f64::NEG_INFINITY, f64::NEG_INFINITY, 0.0));
+    let (mut lo, mut hi) = (
+        v3(f64::INFINITY, f64::INFINITY, 0.0),
+        v3(f64::NEG_INFINITY, f64::NEG_INFINITY, 0.0),
+    );
     let (mut inside, mut big) = (0.0, 0.0_f64);
     for &i in &ids {
         let e = &t.eqs[i];
@@ -104,14 +109,33 @@ fn bund_of(t: &Topo) -> Option<Bund> {
             hi = v3(hi.x.max(b.x), hi.y.max(b.y), 0.0);
         }
         inside += std::f64::consts::PI * e.dims.d * e.dims.d / 4.0;
-        big = big.max(e.duty.iter().find(|d| d.0 == "volume_m3").map_or(0.0, |d| d.1));
+        big = big.max(
+            e.duty
+                .iter()
+                .find(|d| d.0 == "volume_m3")
+                .map_or(0.0, |d| d.1),
+        );
     }
     let h = rule("plant.bund.h");
     let need = rule("plant.bund.volume") * big;
-    let m = size::bund_margin(hi.x - lo.x, hi.y - lo.y, inside, h, need, rule("plant.bund.margin"));
+    let m = size::bund_margin(
+        hi.x - lo.x,
+        hi.y - lo.y,
+        inside,
+        h,
+        need,
+        rule("plant.bund.margin"),
+    );
     let (lo, hi) = (v3(lo.x - m, lo.y - m, 0.0), v3(hi.x + m, hi.y + m, 0.0));
     let volume = ((hi.x - lo.x) * (hi.y - lo.y) - inside) * h;
-    Some(Bund { lo, hi, h, volume, tanks: ids.iter().map(|&i| t.eqs[i].tag.clone()).collect(), big })
+    Some(Bund {
+        lo,
+        hi,
+        h,
+        volume,
+        tanks: ids.iter().map(|&i| t.eqs[i].tag.clone()).collect(),
+        big,
+    })
 }
 
 /// A space kept free: a unit's maintenance clearance or the walkway.
@@ -252,7 +276,9 @@ pub(super) struct Lay {
 
 impl Lay {
     pub fn tiers(&self, n: usize) -> Vec<f64> {
-        (0..n).map(|k| self.hall.rack_z + k as f64 * self.tier).collect()
+        (0..n)
+            .map(|k| self.hall.rack_z + k as f64 * self.tier)
+            .collect()
     }
 }
 
@@ -304,7 +330,11 @@ struct Need {
 /// Pitch of a ship ladder, degrees, and whether it was raised: it must stand steeper than a stair.
 pub(super) fn ship_angle() -> (f64, bool) {
     let (stair, ship) = (rule("plant.stair.angle"), rule("plant.stair.ship_angle"));
-    if ship > stair { (ship, false) } else { (ship.max(stair + 10.0), true) }
+    if ship > stair {
+        (ship, false)
+    } else {
+        (ship.max(stair + 10.0), true)
+    }
 }
 
 fn need(e: &Equip, t: &Topo) -> Need {
@@ -320,10 +350,16 @@ fn need(e: &Equip, t: &Topo) -> Need {
             _ => hi.x,
         };
         let face = n.at.dot(n.dir);
-        hard[s] = f64::max(hard[s], (face - edge).max(0.0) + g.reach() + g.min_leg + g.clear);
+        hard[s] = f64::max(
+            hard[s],
+            (face - edge).max(0.0) + g.reach() + g.min_leg + g.clear,
+        );
     }
     let reach = rule("plant.access.reach");
-    let ops: Vec<V3> = equip::ops(e, &t.lines).into_iter().filter(|o| o.z > reach + 1e-9).collect();
+    let ops: Vec<V3> = equip::ops(e, &t.lines)
+        .into_iter()
+        .filter(|o| o.z > reach + 1e-9)
+        .collect();
     let mut plat = None;
     if !ops.is_empty() {
         let top = ops.iter().map(|o| o.z).fold(0.0, f64::max);
@@ -339,7 +375,10 @@ fn need(e: &Equip, t: &Topo) -> Need {
                 .iter()
                 .filter(|n| side_of(n.dir) == Some(side))
                 .map(|n| (n.at.z, route::geo(&t.lines[n.line], &t.eqs).clear))
-                .filter(|&(z, c)| z + c + 2.0 * STEEL_R + POST_GAP > deck - DECK_T && z - c - 2.0 * STEEL_R < deck + rail)
+                .filter(|&(z, c)| {
+                    z + c + 2.0 * STEEL_R + POST_GAP > deck - DECK_T
+                        && z - c - 2.0 * STEEL_R < deck + rail
+                })
                 .map(|(z, c)| z + c + DECK_T + 2.0 * STEEL_R + POST_GAP)
                 .fold(deck, f64::max);
             if lift <= deck {
@@ -348,19 +387,35 @@ fn need(e: &Equip, t: &Topo) -> Need {
             deck = lift;
         }
         let (plo, phi, n, u) = if front {
-            (v3(lo.x, lo.y - gap - w, deck - DECK_T), v3(hi.x, lo.y - gap, deck), v3(0.0, -1.0, 0.0), v3(1.0, 0.0, 0.0))
+            (
+                v3(lo.x, lo.y - gap - w, deck - DECK_T),
+                v3(hi.x, lo.y - gap, deck),
+                v3(0.0, -1.0, 0.0),
+                v3(1.0, 0.0, 0.0),
+            )
         } else {
-            (v3(hi.x + gap, lo.y, deck - DECK_T), v3(hi.x + gap + w, hi.y, deck), v3(1.0, 0.0, 0.0), v3(0.0, -1.0, 0.0))
+            (
+                v3(hi.x + gap, lo.y, deck - DECK_T),
+                v3(hi.x + gap + w, hi.y, deck),
+                v3(1.0, 0.0, 0.0),
+                v3(0.0, -1.0, 0.0),
+            )
         };
         let stair = deck >= rule("plant.access.stair_from");
-        let ship = stair && deck / rule("plant.stair.angle").to_radians().tan() > rule("plant.stair.max_run");
+        let ship = stair
+            && deck / rule("plant.stair.angle").to_radians().tan() > rule("plant.stair.max_run");
         let caged = !stair && deck > rule("plant.ladder.cage_from");
         let run = if ship {
             deck / ship_angle().0.to_radians().tan()
         } else if stair {
             deck / rule("plant.stair.angle").to_radians().tan()
         } else {
-            LADDER_D + if caged { rule("plant.ladder.hoop") } else { 0.0 }
+            LADDER_D
+                + if caged {
+                    rule("plant.ladder.hoop")
+                } else {
+                    0.0
+                }
         };
         let s_n = side_of(n).unwrap_or(RIGHT);
         let s_u = side_of(u).unwrap_or(FRONT);
@@ -369,7 +424,9 @@ fn need(e: &Equip, t: &Topo) -> Need {
         // two means of access above the reach height: the other kind at the opposite end
         let second = (rule("plant.platform_exits") >= 2.0 && deck > reach).then(|| {
             // a ship ladder is no second kind of way up: the other end gets the caged ladder
-            let st = !stair && deck / rule("plant.stair.angle").to_radians().tan() <= rule("plant.stair.max_run");
+            let st = !stair
+                && deck / rule("plant.stair.angle").to_radians().tan()
+                    <= rule("plant.stair.max_run");
             let cg = !st && deck > rule("plant.ladder.cage_from");
             let r = if st {
                 deck / rule("plant.stair.angle").to_radians().tan()
@@ -380,10 +437,25 @@ fn need(e: &Equip, t: &Topo) -> Need {
             hard[s_o] = hard[s_o].max(r + gap);
             (st, cg, r)
         });
-        plat = Some(LocalPlatform { lo: plo, hi: phi, deck, n, u, stair, ship, caged, run, second });
+        plat = Some(LocalPlatform {
+            lo: plo,
+            hi: phi,
+            deck,
+            n,
+            u,
+            stair,
+            ship,
+            caged,
+            run,
+            second,
+        });
     }
     let c = e.clear;
-    Need { zone: [c.front, c.back, c.left, c.right], hard, plat }
+    Need {
+        zone: [c.front, c.back, c.left, c.right],
+        hard,
+        plat,
+    }
 }
 
 /// World x extent and west/east sides of a unit turned `rot` (0 or 2).
@@ -401,7 +473,10 @@ fn x_sides(e: &Equip, rot: u8) -> (f64, f64, usize, usize) {
 fn by_source(t: &Topo, groups: Vec<super::topo::Group>) -> Vec<Vec<super::topo::Group>> {
     let source = |g: &super::topo::Group| -> Option<usize> {
         let e = &t.eqs[*g.members.first()?];
-        let n = e.nozzles.iter().find(|n| e.kind == EqKind::Pump && n.spot == Spot::Suction)?;
+        let n = e
+            .nozzles
+            .iter()
+            .find(|n| e.kind == EqKind::Pump && n.spot == Spot::Suction)?;
         let u = t.lines[n.line].root.eq;
         (t.eqs[u].kind.in_row() && t.eqs[u].kind != EqKind::Pump).then_some(u)
     };
@@ -409,9 +484,15 @@ fn by_source(t: &Topo, groups: Vec<super::topo::Group>) -> Vec<Vec<super::topo::
     let mut blocks: Vec<Vec<super::topo::Group>> = rest.into_iter().map(|g| vec![g]).collect();
     for g in pumps {
         let u = source(&g).expect("a pump set with a source");
-        match blocks.iter().position(|b| b.iter().any(|h| h.members.contains(&u))) {
+        match blocks
+            .iter()
+            .position(|b| b.iter().any(|h| h.members.contains(&u)))
+        {
             Some(k) => {
-                let at = blocks[k].iter().position(|h| h.members.contains(&u)).expect("the source group");
+                let at = blocks[k]
+                    .iter()
+                    .position(|h| h.members.contains(&u))
+                    .expect("the source group");
                 let h = &blocks[k][at];
                 let lead = h.members.len() > 1 && h.members[0] == u;
                 blocks[k].insert(if lead { at } else { at + 1 }, g);
@@ -424,15 +505,27 @@ fn by_source(t: &Topo, groups: Vec<super::topo::Group>) -> Vec<Vec<super::topo::
 
 pub(super) fn place(t: &mut Topo) -> Result<Lay, String> {
     let wall_c = rule("plant.clear.wall");
-    let aisle = if t.outdoor { rule("plant.rack.width_out") } else { rule("plant.aisle.width") };
+    let aisle = if t.outdoor {
+        rule("plant.rack.width_out")
+    } else {
+        rule("plant.aisle.width")
+    };
     let headroom = rule("plant.access.headroom");
-    let needs: Vec<Option<Need>> = t.eqs.iter().map(|e| e.kind.in_row().then(|| need(e, t))).collect();
+    let needs: Vec<Option<Need>> = t
+        .eqs
+        .iter()
+        .map(|e| e.kind.in_row().then(|| need(e, t)))
+        .collect();
 
     // groups into rows: fixed ones first, the rest to the shorter row
     let mut groups = t.groups.clone();
     for (i, e) in t.eqs.iter().enumerate() {
         if e.kind.in_row() && !groups.iter().any(|g| g.members.contains(&i)) {
-            groups.push(super::topo::Group { key: "single", members: vec![i], row: None });
+            groups.push(super::topo::Group {
+                key: "single",
+                members: vec![i],
+                row: None,
+            });
         }
     }
     let width = |i: usize| {
@@ -440,7 +533,11 @@ pub(super) fn place(t: &mut Topo) -> Result<Lay, String> {
         let n = needs[i].as_ref().expect("a unit in a row has needs");
         hi.x - lo.x + n.zone[LEFT].max(n.hard[LEFT]) + n.zone[RIGHT].max(n.hard[RIGHT])
     };
-    let blocks = if t.outdoor { by_source(t, groups) } else { groups.into_iter().map(|g| vec![g]).collect() };
+    let blocks = if t.outdoor {
+        by_source(t, groups)
+    } else {
+        groups.into_iter().map(|g| vec![g]).collect()
+    };
     let mut rows: [Vec<usize>; 2] = [vec![], vec![]];
     let mut len = [0.0, 0.0];
     for pass in [true, false] {
@@ -511,7 +608,12 @@ pub(super) fn place(t: &mut Topo) -> Result<Lay, String> {
             })
             .fold(0.0, f64::max)
     };
-    let (f_n, f_s, s_n, s_s) = (front(0, false), front(1, false), front(0, true), front(1, true));
+    let (f_n, f_s, s_n, s_s) = (
+        front(0, false),
+        front(1, false),
+        front(0, true),
+        front(1, true),
+    );
     let gap = aisle.max(f_n + f_s).max(s_n + aisle + s_s);
     let (y_fs, y_fn) = (0.0, gap);
     let mid = (y_fs + s_s + y_fn - s_n) / 2.0;
@@ -537,15 +639,36 @@ pub(super) fn place(t: &mut Topo) -> Result<Lay, String> {
         for side in [false, true] {
             let Some(b) = bund_of(t) else { break };
             let is_tank = |i: &usize| b.tanks.contains(&t.eqs[*i].tag);
-            let (Some(first), Some(last)) = (rows[r].iter().position(is_tank), rows[r].iter().rposition(is_tank)) else { continue };
+            let (Some(first), Some(last)) = (
+                rows[r].iter().position(is_tank),
+                rows[r].iter().rposition(is_tank),
+            ) else {
+                continue;
+            };
             let x_of = |i: usize, hi: bool| {
                 let bs = t.eqs[i].body();
-                if hi { bs.iter().map(|b| b.1.x).fold(f64::NEG_INFINITY, f64::max) } else { bs.iter().map(|b| b.0.x).fold(f64::INFINITY, f64::min) }
+                if hi {
+                    bs.iter().map(|b| b.1.x).fold(f64::NEG_INFINITY, f64::max)
+                } else {
+                    bs.iter().map(|b| b.0.x).fold(f64::INFINITY, f64::min)
+                }
             };
             let (need, from) = if side {
-                (rows[r][last + 1..].iter().map(|&i| b.hi.x + keep - x_of(i, false)).fold(0.0, f64::max), last + 1)
+                (
+                    rows[r][last + 1..]
+                        .iter()
+                        .map(|&i| b.hi.x + keep - x_of(i, false))
+                        .fold(0.0, f64::max),
+                    last + 1,
+                )
             } else {
-                (rows[r][..first].iter().map(|&i| x_of(i, true) + keep - b.lo.x).fold(0.0, f64::max), first)
+                (
+                    rows[r][..first]
+                        .iter()
+                        .map(|&i| x_of(i, true) + keep - b.lo.x)
+                        .fold(0.0, f64::max),
+                    first,
+                )
             };
             if need > 0.0 {
                 for &i in &rows[r][from..] {
@@ -559,7 +682,11 @@ pub(super) fn place(t: &mut Topo) -> Result<Lay, String> {
     // and its wall keeps off the walkway: the row of the tanks steps back
     if let Some(b) = bund_of(t) {
         let north = rows[0].iter().any(|i| b.tanks.contains(&t.eqs[*i].tag));
-        let d = if north { walk.1 + keep - b.lo.y } else { b.hi.y + keep - walk.0 };
+        let d = if north {
+            walk.1 + keep - b.lo.y
+        } else {
+            b.hi.y + keep - walk.0
+        };
         if d > 0.0 {
             let r = if north { 0 } else { 1 };
             for &i in &rows[r] {
@@ -574,8 +701,13 @@ pub(super) fn place(t: &mut Topo) -> Result<Lay, String> {
     }
 
     // terminals on the east wall, beside the walkway, stacked up if the wall is short
-    let terms: Vec<usize> = (0..t.eqs.len()).filter(|&i| t.eqs[i].kind == EqKind::Terminal).collect();
-    let tgeo: Vec<route::Geo> = terms.iter().map(|&i| route::geo(&t.lines[t.eqs[i].nozzles[0].line], &t.eqs)).collect();
+    let terms: Vec<usize> = (0..t.eqs.len())
+        .filter(|&i| t.eqs[i].kind == EqKind::Terminal)
+        .collect();
+    let tgeo: Vec<route::Geo> = terms
+        .iter()
+        .map(|&i| route::geo(&t.lines[t.eqs[i].nozzles[0].line], &t.eqs))
+        .collect();
     let strip = terms
         .iter()
         .zip(&tgeo)
@@ -587,7 +719,10 @@ pub(super) fn place(t: &mut Topo) -> Result<Lay, String> {
     let width = size::round_up(y1 - y0, module);
     y1 = y0 + width;
     let z_t = rule("plant.terminal.z");
-    let bands = [(y0 + pitch * HALF, walk.0 - pitch * HALF), (walk.1 + pitch * HALF, y1 - pitch * HALF)];
+    let bands = [
+        (y0 + pitch * HALF, walk.0 - pitch * HALF),
+        (walk.1 + pitch * HALF, y1 - pitch * HALF),
+    ];
     let mut slots = vec![];
     let mut level = 0;
     while slots.len() < terms.len() {
@@ -614,7 +749,11 @@ pub(super) fn place(t: &mut Topo) -> Result<Lay, String> {
     }
 
     // rack above everything that stands in the hall
-    let c = t.lines.iter().map(|l| route::geo(l, &t.eqs).clear).fold(0.0, f64::max);
+    let c = t
+        .lines
+        .iter()
+        .map(|l| route::geo(l, &t.eqs).clear)
+        .fold(0.0, f64::max);
     let mut tops = headroom;
     for e in t.eqs.iter().filter(|e| e.kind.in_row()) {
         tops = tops.max(e.at.z + e.extent().1.z);
@@ -630,16 +769,22 @@ pub(super) fn place(t: &mut Topo) -> Result<Lay, String> {
     let mut platforms = vec![];
     let mut steel = vec![];
     for (i, n) in needs.iter().enumerate() {
-        let Some(p) = n.as_ref().and_then(|n| n.plat.as_ref()) else { continue };
+        let Some(p) = n.as_ref().and_then(|n| n.plat.as_ref()) else {
+            continue;
+        };
         let e = &t.eqs[i];
         let tag = format!("PL-{}", platforms.len() + 1);
         let pf = platform(e, t, p, &tag, &mut steel);
-        tops = tops.max(pf.access.hi.z).max(pf.deck + rule("plant.platform.handrail"));
+        tops = tops
+            .max(pf.access.hi.z)
+            .max(pf.deck + rule("plant.platform.handrail"));
         platforms.push(pf);
     }
     // outdoors the rack stands over its road beside the units; indoors it clears everything
     let rack_z = if t.outdoor {
-        t.rack_m.unwrap_or(rule("plant.rack.z_out")).max(headroom + c + rule("plant.rack.clear"))
+        t.rack_m
+            .unwrap_or(rule("plant.rack.z_out"))
+            .max(headroom + c + rule("plant.rack.clear"))
     } else {
         tops + c + rule("plant.rack.clear")
     };
@@ -654,33 +799,80 @@ pub(super) fn place(t: &mut Topo) -> Result<Lay, String> {
         let z1 = headroom;
         let tube = e.kind == EqKind::Exchanger;
         let boxes = [
-            ("front", v3(lo.x, lo.y - n.zone[FRONT], 0.0), v3(hi.x, lo.y, z1)),
-            ("back", v3(lo.x, hi.y, 0.0), v3(hi.x, hi.y + n.zone[BACK], z1)),
-            (if tube { "tube_pull" } else { "left" }, v3(lo.x - n.zone[LEFT], lo.y, 0.0), v3(lo.x, hi.y, z1)),
-            ("right", v3(hi.x, lo.y, 0.0), v3(hi.x + n.zone[RIGHT], hi.y, z1)),
+            (
+                "front",
+                v3(lo.x, lo.y - n.zone[FRONT], 0.0),
+                v3(hi.x, lo.y, z1),
+            ),
+            (
+                "back",
+                v3(lo.x, hi.y, 0.0),
+                v3(hi.x, hi.y + n.zone[BACK], z1),
+            ),
+            (
+                if tube { "tube_pull" } else { "left" },
+                v3(lo.x - n.zone[LEFT], lo.y, 0.0),
+                v3(lo.x, hi.y, z1),
+            ),
+            (
+                "right",
+                v3(hi.x, lo.y, 0.0),
+                v3(hi.x + n.zone[RIGHT], hi.y, z1),
+            ),
         ];
         for (kind, a, b) in boxes {
             if (b - a).x.min((b - a).y) > 1e-9 {
                 let (wl, wh) = box_at(a, b, e.rot, e.at);
-                zones.push(Zone { tag: e.tag.clone(), kind, lo: wl, hi: wh });
+                zones.push(Zone {
+                    tag: e.tag.clone(),
+                    kind,
+                    lo: wl,
+                    hi: wh,
+                });
             }
         }
     }
-    zones.push(Zone { tag: String::new(), kind: "walkway", lo: v3(0.0, walk.0, 0.0), hi: v3(x1, walk.1, headroom) });
+    zones.push(Zone {
+        tag: String::new(),
+        kind: "walkway",
+        lo: v3(0.0, walk.0, 0.0),
+        hi: v3(x1, walk.1, headroom),
+    });
 
     let flues = t
         .eqs
         .iter()
-        .filter_map(|e| e.flue.map(|d| Flue { tag: e.tag.clone(), d, at: e.world(equip::flue_spigot(e)), top: 0.0 }))
+        .filter_map(|e| {
+            e.flue.map(|d| Flue {
+                tag: e.tag.clone(),
+                d,
+                at: e.world(equip::flue_spigot(e)),
+                top: 0.0,
+            })
+        })
         .collect();
     Ok(Lay {
-        hall: Hall { x0: 0.0, x1, y0, y1, z: 0.0, walk, tiers: vec![], rack_z, drain_z },
+        hall: Hall {
+            x0: 0.0,
+            x1,
+            y0,
+            y1,
+            z: 0.0,
+            walk,
+            tiers: vec![],
+            rack_z,
+            drain_z,
+        },
         zones,
         platforms,
         steel,
         flues,
         bund: None,
-        tier: rule(if t.outdoor { "plant.rack.tier_out" } else { "plant.rack.tier" }),
+        tier: rule(if t.outdoor {
+            "plant.rack.tier_out"
+        } else {
+            "plant.rack.tier"
+        }),
         aisle_gap: gap,
         spacing,
         rack: t.outdoor.then(|| {
@@ -688,7 +880,12 @@ pub(super) fn place(t: &mut Topo) -> Result<Lay, String> {
             let n = ((x1 / bay).ceil() as usize).max(1);
             let pitch = x1 / n as f64;
             let inset = wall_c.min((walk.1 - walk.0) / 4.0);
-            Rack { xs: (0..n).map(|k| pitch * (k as f64 + 0.5)).collect(), y0: walk.0 + inset, y1: walk.1 - inset, drop: c + STEEL_R }
+            Rack {
+                xs: (0..n).map(|k| pitch * (k as f64 + 0.5)).collect(),
+                y0: walk.0 + inset,
+                y1: walk.1 - inset,
+                drop: c + STEEL_R,
+            }
         }),
     })
 }
@@ -697,10 +894,20 @@ pub(super) fn place(t: &mut Topo) -> Result<Lay, String> {
 /// open sides, and its ladder (with a cage when tall) or stair at the access end.
 fn platform(e: &Equip, t: &Topo, p: &LocalPlatform, tag: &str, steel: &mut Vec<Steel>) -> Platform {
     let deck = p.deck;
-    let (rail, knee, toe) = (rule("plant.platform.handrail"), rule("plant.platform.knee"), rule("plant.platform.toe"));
+    let (rail, knee, toe) = (
+        rule("plant.platform.handrail"),
+        rule("plant.platform.knee"),
+        rule("plant.platform.toe"),
+    );
     let post = rule("plant.platform.post");
     let mut put = |kind: SteelKind, a: V3, b: V3| {
-        steel.push(Steel { kind, a: e.world(a), b: e.world(b), of: tag.to_string(), line: None });
+        steel.push(Steel {
+            kind,
+            a: e.world(a),
+            b: e.world(b),
+            of: tag.to_string(),
+            line: None,
+        });
     };
     let z = |v: V3, z: f64| v3(v.x, v.y, z);
     let stubs: Vec<(V3, V3, f64)> = e
@@ -709,12 +916,21 @@ fn platform(e: &Equip, t: &Topo, p: &LocalPlatform, tag: &str, steel: &mut Vec<S
         .filter(|n| n.dir.z.abs() < 0.5 && n.at.z < deck)
         .map(|n| {
             let g = route::geo(&t.lines[n.line], &t.eqs);
-            (n.at, n.at + n.dir * (g.reach() + g.min_leg + g.clear), g.clear)
+            (
+                n.at,
+                n.at + n.dir * (g.reach() + g.min_leg + g.clear),
+                g.clear,
+            )
         })
         .collect();
     // deck corners: the access end is the one the access direction points at
     let (lo, hi) = (p.lo, p.hi);
-    let corners = [v3(lo.x, lo.y, deck), v3(hi.x, lo.y, deck), v3(hi.x, hi.y, deck), v3(lo.x, hi.y, deck)];
+    let corners = [
+        v3(lo.x, lo.y, deck),
+        v3(hi.x, lo.y, deck),
+        v3(hi.x, hi.y, deck),
+        v3(lo.x, hi.y, deck),
+    ];
     for k in 0..4 {
         put(SteelKind::Beam, corners[k], corners[(k + 1) % 4]);
     }
@@ -738,11 +954,17 @@ fn platform(e: &Equip, t: &Topo, p: &LocalPlatform, tag: &str, steel: &mut Vec<S
         for j in 0..=m {
             let q0 = a + (b - a) * (j as f64 / m as f64);
             // a post steps along its edge, staying on it, off the stubs that pass under the deck
-            let clear = |q: V3| stubs.iter().all(|(s0, s1, c)| seg_seg_dist(z(q, 0.0), z(q, deck), *s0, *s1) >= 2.0 * c + STEEL_R + POST_GAP);
+            let clear = |q: V3| {
+                stubs.iter().all(|(s0, s1, c)| {
+                    seg_seg_dist(z(q, 0.0), z(q, deck), *s0, *s1) >= 2.0 * c + STEEL_R + POST_GAP
+                })
+            };
             let q = (0..=(2.0 * l / POST_GAP) as usize)
                 .map(|k| k.div_ceil(2) as f64 * POST_GAP * if k % 2 == 0 { 1.0 } else { -1.0 })
                 .map(|d| q0 + along * d)
-                .find(|&q| (q - a).dot(along) >= -1e-9 && (q - a).dot(along) <= l + 1e-9 && clear(q))
+                .find(|&q| {
+                    (q - a).dot(along) >= -1e-9 && (q - a).dot(along) <= l + 1e-9 && clear(q)
+                })
                 .unwrap_or(q0);
             put(SteelKind::Post, z(q, 0.0), z(q, deck + rail));
         }
@@ -779,13 +1001,23 @@ fn platform(e: &Equip, t: &Topo, p: &LocalPlatform, tag: &str, steel: &mut Vec<S
                 put(SteelKind::Tread, c - side, c + side);
             }
             let (l1, h1) = env_box(&[ea, eb, ea + dir * run, eb + dir * run], 0.0, deck + rail);
-            (if ship { "ship_ladder" } else { "stair" }, n - 1, foot, l1, h1)
+            (
+                if ship { "ship_ladder" } else { "stair" },
+                n - 1,
+                foot,
+                l1,
+                h1,
+            )
         } else {
             let w = rule("plant.ladder.width").min(width);
             let side = (eb - ea).normalized() * (w / 2.0);
             let at = em + dir * LADDER_D;
             for s in [-1.0, 1.0] {
-                put(SteelKind::Stile, z(at + side * s, 0.0), z(at + side * s, deck + rail));
+                put(
+                    SteelKind::Stile,
+                    z(at + side * s, 0.0),
+                    z(at + side * s, deck + rail),
+                );
             }
             let rung = rule("plant.ladder.rung");
             let n = ((deck / rung).floor() as usize).max(1);
@@ -809,11 +1041,28 @@ fn platform(e: &Equip, t: &Topo, p: &LocalPlatform, tag: &str, steel: &mut Vec<S
             ("ladder", n, z(at, 0.0), l1, h1)
         };
         let (wlo, whi) = box_at(a_lo, a_hi, e.rot, e.at);
-        exits.push(Access { kind, foot: e.world(foot), top: e.world(z(em, deck)), width, caged, steps, lo: wlo, hi: whi });
+        exits.push(Access {
+            kind,
+            foot: e.world(foot),
+            top: e.world(z(em, deck)),
+            width,
+            caged,
+            steps,
+            lo: wlo,
+            hi: whi,
+        });
     }
     let (plo, phi) = box_at(p.lo, v3(p.hi.x, p.hi.y, deck + rail), e.rot, e.at);
     let access = exits.remove(0);
-    Platform { tag: tag.to_string(), serves: e.tag.clone(), lo: plo, hi: phi, deck, access, extra: exits }
+    Platform {
+        tag: tag.to_string(),
+        serves: e.tag.clone(),
+        lo: plo,
+        hi: phi,
+        deck,
+        access,
+        extra: exits,
+    }
 }
 
 fn env_box(pts: &[V3], z0: f64, z1: f64) -> (V3, V3) {
@@ -842,7 +1091,10 @@ pub(super) fn finish(lay: &mut Lay, t: &Topo, piping: &Piping) {
             top = top.max(x.hi.z);
         }
     }
-    let z = size::round_up(top + rule("plant.hall.roof_clear"), rule("plant.route.step"));
+    let z = size::round_up(
+        top + rule("plant.hall.roof_clear"),
+        rule("plant.route.step"),
+    );
     lay.hall.z = z;
     lay.hall.tiers = piping.tiers.clone();
     lay.bund = bund_of(t);
@@ -851,25 +1103,54 @@ pub(super) fn finish(lay: &mut Lay, t: &Topo, piping: &Piping) {
     }
     for tz in &piping.trapezes {
         for &zb in &tz.beams {
-            lay.steel.push(Steel { kind: SteelKind::Beam, a: v3(tz.x, tz.y0, zb), b: v3(tz.x, tz.y1, zb), of: "rack".into(), line: None });
+            lay.steel.push(Steel {
+                kind: SteelKind::Beam,
+                a: v3(tz.x, tz.y0, zb),
+                b: v3(tz.x, tz.y1, zb),
+                of: "rack".into(),
+                line: None,
+            });
         }
         let low = tz.beams.iter().copied().fold(f64::INFINITY, f64::min);
         let high = tz.beams.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         for y in [tz.y0, tz.y1] {
             // outdoors the trapeze stands on two posts; indoors it hangs from the roof
             if t.outdoor {
-                lay.steel.push(Steel { kind: SteelKind::Post, a: v3(tz.x, y, 0.0), b: v3(tz.x, y, high), of: "rack".into(), line: None });
+                lay.steel.push(Steel {
+                    kind: SteelKind::Post,
+                    a: v3(tz.x, y, 0.0),
+                    b: v3(tz.x, y, high),
+                    of: "rack".into(),
+                    line: None,
+                });
             } else {
-                lay.steel.push(Steel { kind: SteelKind::Rod, a: v3(tz.x, y, low), b: v3(tz.x, y, z), of: "rack".into(), line: None });
+                lay.steel.push(Steel {
+                    kind: SteelKind::Rod,
+                    a: v3(tz.x, y, low),
+                    b: v3(tz.x, y, z),
+                    of: "rack".into(),
+                    line: None,
+                });
             }
         }
     }
     // portals tied along the rack at the top beam level
     if t.outdoor {
         for w in piping.trapezes.windows(2) {
-            let top = w[0].beams.iter().chain(&w[1].beams).copied().fold(f64::NEG_INFINITY, f64::max);
+            let top = w[0]
+                .beams
+                .iter()
+                .chain(&w[1].beams)
+                .copied()
+                .fold(f64::NEG_INFINITY, f64::max);
             for (ya, yb) in [(w[0].y0, w[1].y0), (w[0].y1, w[1].y1)] {
-                lay.steel.push(Steel { kind: SteelKind::Beam, a: v3(w[0].x, ya, top), b: v3(w[1].x, yb, top), of: "rack".into(), line: None });
+                lay.steel.push(Steel {
+                    kind: SteelKind::Beam,
+                    a: v3(w[0].x, ya, top),
+                    b: v3(w[1].x, yb, top),
+                    of: "rack".into(),
+                    line: None,
+                });
             }
         }
     }

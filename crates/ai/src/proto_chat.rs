@@ -60,7 +60,10 @@ fn mark_cache_points(out: &mut [J]) {
             _ => return false,
         };
         let mut blocks = blocks;
-        if let Some(last) = blocks.last_mut().filter(|b| b.get("type").and_then(J::as_str) == Some("text")) {
+        if let Some(last) = blocks
+            .last_mut()
+            .filter(|b| b.get("type").and_then(J::as_str) == Some("text"))
+        {
             last["cache_control"] = point.clone();
             m["content"] = J::Array(blocks);
             return true;
@@ -457,8 +460,14 @@ data: [DONE]
         ];
         let on = messages_for(&format!("{}x", crate::gateway::CACHE_VENDOR), &msgs);
         assert_eq!(on[0]["content"][0]["cache_control"]["type"], "ephemeral");
-        assert!(on[1]["content"].is_string(), "only the newest content moves");
-        assert_eq!(on[2]["content"][0]["cache_control"]["ttl"], crate::provider::CACHE_TTL);
+        assert!(
+            on[1]["content"].is_string(),
+            "only the newest content moves"
+        );
+        assert_eq!(
+            on[2]["content"][0]["cache_control"]["ttl"],
+            crate::provider::CACHE_TTL
+        );
         let off = messages_for("vendor/plain", &msgs);
         assert_eq!(off, encode_messages(&msgs));
     }
@@ -482,7 +491,10 @@ data: [DONE]
         let want = [
             StreamEvent::TextDelta("\u{0418}\u{0449}\u{0443}.".to_string()),
             start("call_a", "query_elements"),
-            args("call_a", "{\"filter\":\"\u{0434}\u{0432}\u{0435}\u{0440}\u{044c} level=3\"}"),
+            args(
+                "call_a",
+                "{\"filter\":\"\u{0434}\u{0432}\u{0435}\u{0440}\u{044c} level=3\"}",
+            ),
             start("call_b", "get_element"),
             args("call_b", r#"{"ref":"door:55"}"#),
             end("call_a"),

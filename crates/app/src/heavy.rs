@@ -46,7 +46,13 @@ impl Editor {
     /// Starts a heavy edit: `work` computes from values read now, `apply` writes the result
     /// (through `apply_ext` or `run_op`, so it is one undo step). False when another heavy
     /// edit runs: the status line says so and nothing starts.
-    pub fn start_heavy<T, W, A>(&mut self, title: &'static str, fresh_base: bool, work: W, apply: A) -> bool
+    pub fn start_heavy<T, W, A>(
+        &mut self,
+        title: &'static str,
+        fresh_base: bool,
+        work: W,
+        apply: A,
+    ) -> bool
     where
         T: Send + 'static,
         W: FnOnce(&Arc<Progress>) -> Result<T, String> + Send + 'static,
@@ -72,10 +78,13 @@ impl Editor {
             c.phase("job.stage.kernel", 0.0, 1.0);
             work(c).map(|v| Box::new(v) as Box<dyn Any + Send>)
         });
-        let apply: Apply = Box::new(move |ed: &mut Editor, v: Box<dyn Any + Send>| match v.downcast::<T>() {
-            Ok(v) => apply(ed, *v),
-            Err(_) => Err(crate::jobs::internal_error()),
-        });
+        let apply: Apply =
+            Box::new(
+                move |ed: &mut Editor, v: Box<dyn Any + Send>| match v.downcast::<T>() {
+                    Ok(v) => apply(ed, *v),
+                    Err(_) => Err(crate::jobs::internal_error()),
+                },
+            );
         self.heavy = Some(Heavy {
             job,
             apply: Some(apply),
@@ -91,7 +100,10 @@ impl Editor {
         let end = match h.job.poll() {
             Poll::Running => return None,
             Poll::Done(v) => {
-                let (apply, stale) = (h.apply.take(), h.fresh_base && self.model.change_head() != h.base);
+                let (apply, stale) = (
+                    h.apply.take(),
+                    h.fresh_base && self.model.change_head() != h.base,
+                );
                 self.heavy = None;
                 match apply {
                     _ if stale => HeavyEnd::Stale,

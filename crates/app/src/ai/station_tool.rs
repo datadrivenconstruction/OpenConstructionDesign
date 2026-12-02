@@ -34,7 +34,9 @@ fn rule_set(a: &J) -> Result<RuleSet, String> {
     };
     for (id, v) in m {
         if !id.starts_with("station.") {
-            return Err(format!("{id}: only station.* rules shape a station (see list_rules)"));
+            return Err(format!(
+                "{id}: only station.* rules shape a station (see list_rules)"
+            ));
         }
         let x = v.as_f64().ok_or_else(|| format!("{id} must be a number"))?;
         rs.set(Layer::Brief, id, x).map_err(|e| e.to_string())?;
@@ -47,14 +49,20 @@ fn level_at(c: &mut Core, cx: &CallCx<'_>, why: &str, name: &str, z: f64) -> Res
     let real = c.ed.levels();
     if let Some(l) = real.iter().find(|l| l.1 == name) {
         if (l.2 - z).abs() > SAME_LEVEL {
-            return Err(format!("level {name} exists at {} m, the station needs it at {z} m: rename or move it", l.2));
+            return Err(format!(
+                "level {name} exists at {} m, the station needs it at {z} m: rename or move it",
+                l.2
+            ));
         }
         return Ok(l.0);
     }
     if let Some(l) = planned_levels(c).into_iter().find(|l| l.1 == name) {
         return Ok(l.0);
     }
-    let op = PlanOp::Tool(ToolAct::AddLevel { name: name.to_string(), elevation: z });
+    let op = PlanOp::Tool(ToolAct::AddLevel {
+        name: name.to_string(),
+        elevation: z,
+    });
     c.add_item(format!("Level {name}"), why.to_string(), op, cx.actor)?;
     planned_levels(c)
         .into_iter()
@@ -72,27 +80,59 @@ fn ground(c: &mut Core, cx: &CallCx<'_>, why: &str, name: &str) -> Result<i64, S
 }
 
 /// A type of `table` by name: the model's, the plan's, or planned now with `fields`.
-fn type_of(c: &mut Core, cx: &CallCx<'_>, why: &str, cat: &str, table: &str, name: &str, fields: J) -> Result<ElRef, String> {
+fn type_of(
+    c: &mut Core,
+    cx: &CallCx<'_>,
+    why: &str,
+    cat: &str,
+    table: &str,
+    name: &str,
+    fields: J,
+) -> Result<ElRef, String> {
     if let Ok(Some(r)) = type_ref(c, &json!({"type": name}), table) {
         return Ok(r);
     }
     let one = json!({"title": format!("Type {name}"), "why": why, "cat": cat, "name": name, "fields": fields});
     plan_type(c, &one, cx)?;
-    planned_type(c, table, &name.trim().to_lowercase()).ok_or_else(|| format!("type {name} was planned but not found"))
+    planned_type(c, table, &name.trim().to_lowercase())
+        .ok_or_else(|| format!("type {name} was planned but not found"))
 }
 
 /// A library family ready for the plan: in the model, loaded earlier in the plan, or loaded now.
 /// `None` when the library has no such family.
-fn family(c: &mut Core, cx: &CallCx<'_>, why: &str, name: &str) -> Result<Option<ddc_model::Family>, String> {
-    let fam = ddc_model::library().map_err(|e| e.to_string())?.into_iter().find(|f| f.name == name);
+fn family(
+    c: &mut Core,
+    cx: &CallCx<'_>,
+    why: &str,
+    name: &str,
+) -> Result<Option<ddc_model::Family>, String> {
+    let fam = ddc_model::library()
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .find(|f| f.name == name);
     let Some(fam) = fam else { return Ok(None) };
     let same = |def: &str| ddc_model::Family::parse(def).is_ok_and(|f| f.name == name);
-    let has = c.ed.model.families().map_err(|e| e.to_string())?.iter().any(|f| f.1 == name)
-        || c.plan.items.iter().any(|i| matches!(&i.op, PlanOp::LoadFamily { def } if same(def)));
+    let has =
+        c.ed.model
+            .families()
+            .map_err(|e| e.to_string())?
+            .iter()
+            .any(|f| f.1 == name)
+            || c.plan
+                .items
+                .iter()
+                .any(|i| matches!(&i.op, PlanOp::LoadFamily { def } if same(def)));
     if !has {
         let def = ddc_model::library_source(name);
-        let def = def.ok_or_else(|| format!("library family {name} has no source"))?.to_string();
-        c.add_item(format!("Family {name}"), why.to_string(), PlanOp::LoadFamily { def }, cx.actor)?;
+        let def = def
+            .ok_or_else(|| format!("library family {name} has no source"))?
+            .to_string();
+        c.add_item(
+            format!("Family {name}"),
+            why.to_string(),
+            PlanOp::LoadFamily { def },
+            cx.actor,
+        )?;
     }
     Ok(Some(fam))
 }
@@ -113,7 +153,14 @@ fn values_of(t: &ddc_geom::component::FamilyType) -> J {
 /// The car type of the station lifts: the lift car of the rated load (`station.lift_load`) when
 /// the library has that family, else the largest platform lift that fits the shaft, running from
 /// the platform to the street.
-fn lift_type(c: &mut Core, cx: &CallCx<'_>, why: &str, rs: &RuleSet, s: &GStation, shafts: &[&station::SShaft]) -> Result<ElRef, String> {
+fn lift_type(
+    c: &mut Core,
+    cx: &CallCx<'_>,
+    why: &str,
+    rs: &RuleSet,
+    s: &GStation,
+    shafts: &[&station::SShaft],
+) -> Result<ElRef, String> {
     let side = shafts.first().map_or(0.0, |sh| {
         let b = station::bounds(&sh.ring);
         (b.2 - b.0).min(b.3 - b.1)
@@ -125,9 +172,18 @@ fn lift_type(c: &mut Core, cx: &CallCx<'_>, why: &str, rs: &RuleSet, s: &GStatio
             let have: Vec<&str> = fam.types.iter().map(|t| t.name.as_str()).collect();
             format!("station.lift_load {load}: the {LIFT_CAR} family has types {have:?}")
         })?;
-        return type_of(c, cx, why, "comp", "comp_type", &format!("Station lift {want}"), json!({"family": LIFT_CAR, "values": values_of(t)}));
+        return type_of(
+            c,
+            cx,
+            why,
+            "comp",
+            "comp_type",
+            &format!("Station lift {want}"),
+            json!({"family": LIFT_CAR, "values": values_of(t)}),
+        );
     }
-    let fam = family(c, cx, why, PLATFORM_LIFT)?.ok_or_else(|| format!("the library has no {LIFT_CAR} or {PLATFORM_LIFT} family"))?;
+    let fam = family(c, cx, why, PLATFORM_LIFT)?
+        .ok_or_else(|| format!("the library has no {LIFT_CAR} or {PLATFORM_LIFT} family"))?;
     let num = |t: &ddc_geom::component::FamilyType, k: &str| {
         t.values.iter().find(|v| v.0 == k).and_then(|v| match v.1 {
             ddc_model::ParamValue::Num(x) => Some(x),
@@ -143,12 +199,22 @@ fn lift_type(c: &mut Core, cx: &CallCx<'_>, why: &str, rs: &RuleSet, s: &GStatio
             let area = |t| size(t).map_or(0.0, |(w, d)| w * d);
             area(a).total_cmp(&area(b))
         })
-        .ok_or_else(|| format!("no {PLATFORM_LIFT} type fits a {side} m shaft: raise station.lift_shaft"))?;
+        .ok_or_else(|| {
+            format!("no {PLATFORM_LIFT} type fits a {side} m shaft: raise station.lift_shaft")
+        })?;
     let travel = s.elevation(Lvl::Ground) - s.elevation(Lvl::Platform);
     let mut values = values_of(t);
     values["Travel"] = json!(travel);
     let name = format!("Station lift {} travel {} mm", t.name, mm(travel));
-    type_of(c, cx, why, "comp", "comp_type", &name, json!({"family": PLATFORM_LIFT, "values": values}))
+    type_of(
+        c,
+        cx,
+        why,
+        "comp",
+        "comp_type",
+        &name,
+        json!({"family": PLATFORM_LIFT, "values": values}),
+    )
 }
 
 fn layer(t: f64) -> J {
@@ -173,18 +239,37 @@ fn plan_station(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
 
     let mut lv: BTreeMap<u8, i64> = BTreeMap::new();
     let key = |l: Lvl| l as u8;
-    lv.insert(key(Lvl::Ground), ground(c, cx, &why, &pick(Lvl::Ground.names()))?);
+    lv.insert(
+        key(Lvl::Ground),
+        ground(c, cx, &why, &pick(Lvl::Ground.names()))?,
+    );
     for (l, z) in &s.levels {
         lv.insert(key(*l), level_at(c, cx, &why, &pick(l.names()), *z)?);
     }
     let id = |l: Lvl| lv[&key(l)];
 
-    let dwall = type_of(c, cx, &why, "wall", "wall_type", &format!("Diaphragm wall {} mm", mm(s.dwall_thickness)), layer(s.dwall_thickness))?;
+    let dwall = type_of(
+        c,
+        cx,
+        &why,
+        "wall",
+        "wall_type",
+        &format!("Diaphragm wall {} mm", mm(s.dwall_thickness)),
+        layer(s.dwall_thickness),
+    )?;
     let mut slab_types: Vec<(u64, ElRef)> = vec![];
     for sl in &s.slabs {
         let k = sl.thickness.to_bits();
         if !slab_types.iter().any(|t| t.0 == k) {
-            let r = type_of(c, cx, &why, "floor", "slab_type", &format!("Station slab {} mm", mm(sl.thickness)), layer(sl.thickness))?;
+            let r = type_of(
+                c,
+                cx,
+                &why,
+                "floor",
+                "slab_type",
+                &format!("Station slab {} mm", mm(sl.thickness)),
+                layer(sl.thickness),
+            )?;
             slab_types.push((k, r));
         }
     }
@@ -194,13 +279,22 @@ fn plan_station(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         if !col_types.iter().any(|t| t.0 == k) {
             let shape = format!("rect {} {}", col.size, col.size);
             let fields = json!({"shape": shape, "material": "concrete"});
-            let r = type_of(c, cx, &why, "column", "member_type", &format!("Station column {} mm", mm(col.size)), fields)?;
+            let r = type_of(
+                c,
+                cx,
+                &why,
+                "column",
+                "member_type",
+                &format!("Station column {} mm", mm(col.size)),
+                fields,
+            )?;
             col_types.push((k, r));
         }
     }
     // escalators of the library family, one type per size; a car in every lift shaft
     let mut comps = vec![];
-    family(c, cx, &why, ESCALATOR)?.ok_or_else(|| format!("the library has no {ESCALATOR} family"))?;
+    family(c, cx, &why, ESCALATOR)?
+        .ok_or_else(|| format!("the library has no {ESCALATOR} family"))?;
     let land = rs.get("station.escalator_landing");
     let mut esc_types: Vec<([u64; 3], ElRef)> = vec![];
     for e in &s.escalators {
@@ -211,36 +305,75 @@ fn plan_station(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             Some(t) => t.1.clone(),
             None => {
                 let fields = json!({"family": ESCALATOR, "values": {"Rise": rise, "Run": run, "Landing": land, "Width": e.width}});
-                let name = format!("Station escalator {}x{}x{} mm", mm(rise), mm(run), mm(e.width));
+                let name = format!(
+                    "Station escalator {}x{}x{} mm",
+                    mm(rise),
+                    mm(run),
+                    mm(e.width)
+                );
                 let r = type_of(c, cx, &why, "comp", "comp_type", &name, fields)?;
                 esc_types.push((k, r.clone()));
                 r
             }
         };
-        let lvl = s.levels.iter().find(|l| (l.1 - e.bottom.2).abs() < SAME_LEVEL).map(|l| l.0).unwrap_or(Lvl::Ground);
+        let lvl = s
+            .levels
+            .iter()
+            .find(|l| (l.1 - e.bottom.2).abs() < SAME_LEVEL)
+            .map(|l| l.0)
+            .unwrap_or(Lvl::Ground);
         let rot = (e.top.1 - e.bottom.1).atan2(e.top.0 - e.bottom.0);
         comps.push((lvl, r, at((e.bottom.0, e.bottom.1)), rot));
     }
-    let lift_shafts: Vec<_> = s.shafts.iter().filter(|x| x.kind == ShaftKind::Lift).collect();
+    let lift_shafts: Vec<_> = s
+        .shafts
+        .iter()
+        .filter(|x| x.kind == ShaftKind::Lift)
+        .collect();
     let car = lift_type(c, cx, &why, &rs, &s, &lift_shafts)?;
     for sh in &lift_shafts {
         let b = station::bounds(&sh.ring);
-        comps.push((sh.level, car.clone(), at(((b.0 + b.2) * 0.5, (b.1 + b.3) * 0.5)), 0.0));
+        comps.push((
+            sh.level,
+            car.clone(),
+            at(((b.0 + b.2) * 0.5, (b.1 + b.3) * 0.5)),
+            0.0,
+        ));
     }
-    let typ = |v: &[(u64, ElRef)], x: f64| v.iter().find(|t| t.0 == x.to_bits()).map(|t| t.1.clone());
+    let typ =
+        |v: &[(u64, ElRef)], x: f64| v.iter().find(|t| t.0 == x.to_bits()).map(|t| t.1.clone());
 
     let mut items = vec![];
     for w in &s.walls {
         let wtype = (w.kind == WallKind::Diaphragm).then(|| dwall.clone());
-        items.push(NewElem::Wall { level: id(w.level), a: at(w.a), b: at(w.b), bulge: 0.0, base_offset: w.base_offset, height: w.height, wtype });
+        items.push(NewElem::Wall {
+            level: id(w.level),
+            a: at(w.a),
+            b: at(w.b),
+            bulge: 0.0,
+            base_offset: w.base_offset,
+            height: w.height,
+            wtype,
+        });
     }
     for sl in &s.slabs {
         let outer = sl.ring.iter().map(|p| at(*p)).collect();
-        items.push(NewElem::Slab { level: id(sl.level), stype: typ(&slab_types, sl.thickness), offset: sl.offset, outer, holes: vec![] });
+        items.push(NewElem::Slab {
+            level: id(sl.level),
+            stype: typ(&slab_types, sl.thickness),
+            offset: sl.offset,
+            outer,
+            holes: vec![],
+        });
     }
     for sh in &s.shafts {
         let ring = sh.ring.iter().map(|p| at(*p)).collect();
-        items.push(NewElem::Shaft { level: id(sh.level), top_level: id(sh.top), top_offset: 0.0, ring });
+        items.push(NewElem::Shaft {
+            level: id(sh.level),
+            top_level: id(sh.top),
+            top_offset: 0.0,
+            ring,
+        });
     }
     for st in &s.stairs {
         items.push(NewElem::GenStair {
@@ -269,7 +402,11 @@ fn plan_station(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         });
     }
     // the tunnel vaults: barrel roof segments over each trackway and the platform
-    let roof_t = s.slabs.iter().find(|x| x.kind == SlabKind::Roof).map(|x| x.thickness);
+    let roof_t = s
+        .slabs
+        .iter()
+        .find(|x| x.kind == SlabKind::Roof)
+        .map(|x| x.thickness);
     for v in &s.vaults {
         items.push(NewElem::Roof {
             level: id(v.level),
@@ -279,16 +416,36 @@ fn plan_station(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             ring: vec![],
             slope: None,
             edges: vec![],
-            vault: Some(RoofVault { a: at(v.a), b: at(v.b), profile: v.profile.clone(), depth: v.depth }),
+            vault: Some(RoofVault {
+                a: at(v.a),
+                b: at(v.b),
+                profile: v.profile.clone(),
+                depth: v.depth,
+            }),
             eave: None,
         });
     }
     for (i, r) in s.rooms.iter().enumerate() {
-        items.push(NewElem::Room { level: id(r.level), name: pick(r.name), number: format!("S{}", i + 1), point: at(r.point), height: r.height, kind: String::new() });
+        items.push(NewElem::Room {
+            level: id(r.level),
+            name: pick(r.name),
+            number: format!("S{}", i + 1),
+            point: at(r.point),
+            height: r.height,
+            kind: String::new(),
+        });
     }
 
     for (lvl, ctype, p, rotation) in comps {
-        items.push(NewElem::Comp { level: id(lvl), ctype, at: (p.0, p.1, 0.0), rotation, host: None, scale: 1.0, min_clear: 0.0 });
+        items.push(NewElem::Comp {
+            level: id(lvl),
+            ctype,
+            at: (p.0, p.1, 0.0),
+            rotation,
+            host: None,
+            scale: 1.0,
+            min_clear: 0.0,
+        });
     }
 
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
@@ -301,7 +458,12 @@ fn plan_station(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         t if t.is_empty() => "Underground station".to_string(),
         t => t,
     };
-    let added = c.add_item(title.clone(), why.clone(), PlanOp::Create { slot0, items }, cx.actor)?;
+    let added = c.add_item(
+        title.clone(),
+        why.clone(),
+        PlanOp::Create { slot0, items },
+        cx.actor,
+    )?;
     // the ground: four plane strips at street level round the box walls, none over the box
     for (k, ring) in s.ground.iter().enumerate() {
         let boundary: Vec<(f64, f64)> = ring.iter().map(|p| at(*p)).collect();
@@ -313,25 +475,47 @@ fn plan_station(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             breaklines: vec![],
             boundary,
         };
-        c.add_item(format!("{title} ground {}", k + 1), why.clone(), PlanOp::Tool(ToolAct::Terrain(terrain)), cx.actor)?;
+        c.add_item(
+            format!("{title} ground {}", k + 1),
+            why.clone(),
+            PlanOp::Tool(ToolAct::Terrain(terrain)),
+            cx.actor,
+        )?;
     }
     counts.insert("toposolid", s.ground.len());
 
-    let roof = s.slabs.iter().find(|x| x.kind == SlabKind::Roof).map(|x| s.elevation(x.level) + x.offset);
+    let roof = s
+        .slabs
+        .iter()
+        .find(|x| x.kind == SlabKind::Roof)
+        .map(|x| s.elevation(x.level) + x.offset);
     let escalators: Vec<J> = s
         .escalators
         .iter()
-        .map(|e| json!({"bank": e.bank, "bottom": [e.bottom.0 + off.0, e.bottom.1 + off.1, e.bottom.2],
-                         "top": [e.top.0 + off.0, e.top.1 + off.1, e.top.2], "width": e.width}))
+        .map(|e| {
+            json!({"bank": e.bank, "bottom": [e.bottom.0 + off.0, e.bottom.1 + off.1, e.bottom.2],
+                         "top": [e.top.0 + off.0, e.top.1 + off.1, e.top.2], "width": e.width})
+        })
         .collect();
     let mut out = super::fmt::Out::new(c.max_chars);
     out.put("item", &json!(added.0));
     out.put("created", &json!(counts));
     out.put("levels", &json!(s.levels.iter().map(|l| json!({"level": format!("level:{}", id(l.0)), "name": pick(l.0.names()), "elevation": l.1})).collect::<Vec<_>>()));
-    out.put("metrics", &json!(s.metrics.iter().map(|m| (m.0, m.1)).collect::<BTreeMap<_, _>>()));
+    out.put(
+        "metrics",
+        &json!(s
+            .metrics
+            .iter()
+            .map(|m| (m.0, m.1))
+            .collect::<BTreeMap<_, _>>()),
+    );
     out.put("roof_top", &json!(roof));
     out.put("issues", &json!(s.issues));
-    out.put_fit("why", &J::from(s.why.iter().map(|w| w.to_json()).collect::<Vec<_>>()), &[]);
+    out.put_fit(
+        "why",
+        &J::from(s.why.iter().map(|w| w.to_json()).collect::<Vec<_>>()),
+        &[],
+    );
     out.put_fit("escalator_axes", &J::from(escalators), &[]);
     Ok(out.finish().into())
 }

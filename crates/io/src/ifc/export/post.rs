@@ -80,8 +80,10 @@ impl Emit {
                         }
                         out.push_str(&format!("#{p}"));
                     }
-                    out.push_str("));
-");
+                    out.push_str(
+                        "));
+",
+                    );
                 }
                 _ => out.push_str(l),
             }
@@ -184,7 +186,12 @@ pub(super) fn add_pset(
         .collect();
     let set_args = [guid(key), own.into(), text(name), NONE.into(), list(&ids)];
     let set = e.add("IFCPROPERTYSET", &set_args);
-    let rel = [guid(&format!("{key}:rel")), own.into(), NONE.into(), NONE.into()];
+    let rel = [
+        guid(&format!("{key}:rel")),
+        own.into(),
+        NONE.into(),
+        NONE.into(),
+    ];
     let mut rel = rel.to_vec();
     rel.extend([list(&[target]), r(set)]);
     e.add("IFCRELDEFINESBYPROPERTIES", &rel);
@@ -467,7 +474,9 @@ impl Pass<'_> {
                 }
                 props.push(("IsExternal", flag(external)));
                 let uses = table.get(&(el, pset.to_string()));
-                let keeper = uses.and_then(|u| u.iter().find(|x| x.exclusive)).map(|x| x.set);
+                let keeper = uses
+                    .and_then(|u| u.iter().find(|x| x.exclusive))
+                    .map(|x| x.set);
                 let mut have: HashSet<&str> = HashSet::new();
                 for u in uses.into_iter().flatten() {
                     have.extend(self.prop_names(u.set));
@@ -475,8 +484,10 @@ impl Pass<'_> {
                 if let Some(add) = keeper.and_then(|k| e.extend.get(&k)) {
                     have.extend(add.iter().filter_map(|&p| f.str_at(p, 0)));
                 }
-                let lacking: Vec<(&str, String)> =
-                    props.into_iter().filter(|(n, _)| !have.contains(n)).collect();
+                let lacking: Vec<(&str, String)> = props
+                    .into_iter()
+                    .filter(|(n, _)| !have.contains(n))
+                    .collect();
                 match (keeper, uses.is_some()) {
                     (_, false) => {
                         let key = format!("pset:{pset}:{owner_guid}");
@@ -597,7 +608,8 @@ const IFC4X3_LAST: [&str; 3] = [
 
 /// Geographic element classes and the index of the attribute that names a user-defined kind
 /// (ObjectType of the occurrence, ElementType of the type).
-const IFC4X3_ENUM: [(&str, usize); 2] = [("IFCGEOGRAPHICELEMENT", 4), ("IFCGEOGRAPHICELEMENTTYPE", 8)];
+const IFC4X3_ENUM: [(&str, usize); 2] =
+    [("IFCGEOGRAPHICELEMENT", 4), ("IFCGEOGRAPHICELEMENTTYPE", 8)];
 
 /// The builders write the IFC4X3 shape. The entities of [`IFC4X3_LAST`] are written again
 /// without their last attribute; IFC4 has no VEGETATION geographic element, so a plant is
@@ -611,7 +623,12 @@ fn ifc4_data(f: &StepFile, data: &str, out: &mut String) {
     let veg = |v: Option<&Value>| matches!(v, Some(Value::Enum(e)) if e == "VEGETATION");
     let named: HashMap<u32, usize> = IFC4X3_ENUM
         .iter()
-        .flat_map(|&(c, k)| by.remove(c).unwrap_or_default().into_iter().map(move |id| (id, k)))
+        .flat_map(|&(c, k)| {
+            by.remove(c)
+                .unwrap_or_default()
+                .into_iter()
+                .map(move |id| (id, k))
+        })
         .filter(|(id, _)| veg(f.args(*id).last()))
         .collect();
     if cut.is_empty() && named.is_empty() {
@@ -693,7 +710,10 @@ mod tests {
         let head = header("m.ifc", IfcSchema::Ifc4x3, "2026-01-01T00:00:00");
         // the exporter writes one entity per line starting at column 0; indentation of a
         // multi-line literal is not part of the file
-        let data: String = data.lines().map(|l| format!("{}\n", l.trim_start())).collect();
+        let data: String = data
+            .lines()
+            .map(|l| format!("{}\n", l.trim_start()))
+            .collect();
         format!("{head}{data}{TRAILER}")
     }
 
@@ -720,8 +740,15 @@ mod tests {
         for schema in [IfcSchema::Ifc4, IfcSchema::Ifc4x3, IfcSchema::Ifc2x3] {
             let (out, _) = apply(&sets_of_one_name(), &opts(schema), "m.ifc", "").unwrap();
             assert_eq!(out.matches("=IFCPROPERTYSET(").count(), 1, "{schema:?}");
-            assert_eq!(out.matches("=IFCRELDEFINESBYPROPERTIES(").count(), 1, "{schema:?}");
-            let set = out.lines().find(|l| l.contains("=IFCPROPERTYSET(")).unwrap();
+            assert_eq!(
+                out.matches("=IFCRELDEFINESBYPROPERTIES(").count(),
+                1,
+                "{schema:?}"
+            );
+            let set = out
+                .lines()
+                .find(|l| l.contains("=IFCPROPERTYSET("))
+                .unwrap();
             assert!(set.ends_with("(#2,#3));"), "{set}");
             // the second 'A' lost to the first, and the dropped entities are gone
             assert!(!out.contains("#4=") && !out.contains("#7="), "{schema:?}");
@@ -754,13 +781,19 @@ mod tests {
 
     /// Every `#n` used on the right of a line is defined in the file.
     fn assert_no_dangling(out: &str) {
-        let defined: HashSet<&str> =
-            out.lines().filter_map(|l| l.split_once('=')).map(|x| x.0).collect();
+        let defined: HashSet<&str> = out
+            .lines()
+            .filter_map(|l| l.split_once('='))
+            .map(|x| x.0)
+            .collect();
         for l in out.lines().filter(|l| l.starts_with('#')) {
             let rhs = l.split_once('=').unwrap().1;
             for part in rhs.split('#').skip(1) {
                 let n: String = part.chars().take_while(char::is_ascii_digit).collect();
-                assert!(defined.contains(format!("#{n}").as_str()), "dangling #{n} in {l}");
+                assert!(
+                    defined.contains(format!("#{n}").as_str()),
+                    "dangling #{n} in {l}"
+                );
             }
         }
     }
@@ -806,7 +839,10 @@ mod tests {
             // the shared set as it was, and one set of its own for each stair
             assert_eq!(sets.len(), 3, "{schema:?}: {sets:?}");
             assert!(sets.contains(&vec!["FireRating".to_string()]), "{sets:?}");
-            let own = sets.iter().filter(|s| s.iter().any(|n| n == "IsExternal")).count();
+            let own = sets
+                .iter()
+                .filter(|s| s.iter().any(|n| n == "IsExternal"))
+                .count();
             assert_eq!(own, 2, "{sets:?}");
             for set in &sets {
                 let names: HashSet<_> = set.iter().collect();

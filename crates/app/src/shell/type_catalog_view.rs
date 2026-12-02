@@ -29,7 +29,11 @@ pub struct CatState {
 
 impl Default for CatState {
     fn default() -> Self {
-        Self { kind: TypeKind::Wall, query: String::new(), edit: None }
+        Self {
+            kind: TypeKind::Wall,
+            query: String::new(),
+            edit: None,
+        }
     }
 }
 
@@ -89,7 +93,8 @@ fn thumbnail(ui: &mut egui::Ui, th: &Theme, bands: &[(String, f64)]) {
     let mut x = inner.left();
     for (m, t) in bands {
         let w = (t.max(0.0) / tot) as f32 * inner.width();
-        let band = egui::Rect::from_min_size(egui::pos2(x, inner.top()), egui::vec2(w, inner.height()));
+        let band =
+            egui::Rect::from_min_size(egui::pos2(x, inner.top()), egui::vec2(w, inner.height()));
         p.rect_filled(band, 0.0, mat_color(th, m));
         x += w;
     }
@@ -105,7 +110,11 @@ pub fn view(
     let tr = |k: &'static str| crate::tr_str(ru, k);
     let mut ask = None;
     ui.horizontal(|ui| {
-        if widgets::Button::quiet(tr("type_cat.back")).small().show(ui, th).clicked() {
+        if widgets::Button::quiet(tr("type_cat.back"))
+            .small()
+            .show(ui, th)
+            .clicked()
+        {
             ask = Some(Ask::Back);
         }
         for k in TypeKind::ALL {
@@ -160,15 +169,36 @@ fn row(
     let mut ask = None;
     ui.horizontal(|ui| {
         thumbnail(ui, th, &m.type_swatch(t.kind, t.id).unwrap_or_default());
-        let label = if t.family.is_empty() { t.name.clone() } else { format!("{} / {}", t.family, t.name) };
+        let label = if t.family.is_empty() {
+            t.name.clone()
+        } else {
+            format!("{} / {}", t.family, t.name)
+        };
         kit::name_with_tip(ui, &label, &label, false);
         let n = t.uses.to_string();
         let uses = crate::tr_lang(ru, "type_cat.uses_n", &[("n", n.as_str())]);
-        widgets::badge(ui, th, &uses, if t.uses == 0 { Tone::Neutral } else { Tone::Accent });
-        if widgets::Button::quiet(tr("type_cat.rename")).small().show(ui, th).clicked() {
+        widgets::badge(
+            ui,
+            th,
+            &uses,
+            if t.uses == 0 {
+                Tone::Neutral
+            } else {
+                Tone::Accent
+            },
+        );
+        if widgets::Button::quiet(tr("type_cat.rename"))
+            .small()
+            .show(ui, th)
+            .clicked()
+        {
             st.edit = Some(Edit::Rename(t.id, t.name.clone()));
         }
-        if widgets::Button::quiet(tr("type_cat.duplicate")).small().show(ui, th).clicked() {
+        if widgets::Button::quiet(tr("type_cat.duplicate"))
+            .small()
+            .show(ui, th)
+            .clicked()
+        {
             let copy = format!("{}{}", t.name, tr("type_cat.copy_suffix"));
             st.edit = Some(Edit::Duplicate(t.id, copy));
         }
@@ -189,7 +219,11 @@ fn row(
                     ask = Some(Ask::Rename(kind, *id, buf.clone()));
                     done = true;
                 }
-                if widgets::Button::quiet(tr("type_cat.cancel")).small().show(ui, th).clicked() {
+                if widgets::Button::quiet(tr("type_cat.cancel"))
+                    .small()
+                    .show(ui, th)
+                    .clicked()
+                {
                     done = true;
                 }
             });
@@ -202,20 +236,39 @@ fn row(
                     ask = Some(Ask::Duplicate(kind, *id, buf.clone()));
                     done = true;
                 }
-                if widgets::Button::quiet(tr("type_cat.cancel")).small().show(ui, th).clicked() {
+                if widgets::Button::quiet(tr("type_cat.cancel"))
+                    .small()
+                    .show(ui, th)
+                    .clicked()
+                {
                     done = true;
                 }
             });
         }
         Some(Edit::Replace(id, to)) if *id == t.id => {
             let n = t.uses.to_string();
-            let hint = crate::tr_lang(ru, "type_cat.replace_hint", &[("n", n.as_str()), ("name", t.name.as_str())]);
-            ui.label(RichText::new(hint).font(th.font(Role::Label)).color(th.c("text.secondary")));
+            let hint = crate::tr_lang(
+                ru,
+                "type_cat.replace_hint",
+                &[("n", n.as_str()), ("name", t.name.as_str())],
+            );
+            ui.label(
+                RichText::new(hint)
+                    .font(th.font(Role::Label))
+                    .color(th.c("text.secondary")),
+            );
             ui.horizontal(|ui| {
-                let opts: Vec<&TypeEntry> = all.iter().filter(|o| o.id != t.id && same_group(o, t)).collect();
+                let opts: Vec<&TypeEntry> = all
+                    .iter()
+                    .filter(|o| o.id != t.id && same_group(o, t))
+                    .collect();
                 let pick = tr("type_cat.pick");
-                let items: Vec<&str> = std::iter::once(pick).chain(opts.iter().map(|o| o.name.as_str())).collect();
-                let mut sel = to.and_then(|i| opts.iter().position(|o| o.id == i)).map_or(0, |k| k + 1);
+                let items: Vec<&str> = std::iter::once(pick)
+                    .chain(opts.iter().map(|o| o.name.as_str()))
+                    .collect();
+                let mut sel = to
+                    .and_then(|i| opts.iter().position(|o| o.id == i))
+                    .map_or(0, |k| k + 1);
                 widgets::dropdown(ui, th, ("type_cat.to", t.id), &mut sel, &items, None);
                 *to = sel.checked_sub(1).map(|k| opts[k].id);
                 let ok = to.is_some();
@@ -225,7 +278,11 @@ fn row(
                         done = true;
                     }
                 }
-                if widgets::Button::quiet(tr("type_cat.cancel")).small().show(ui, th).clicked() {
+                if widgets::Button::quiet(tr("type_cat.cancel"))
+                    .small()
+                    .show(ui, th)
+                    .clicked()
+                {
                     done = true;
                 }
             });
@@ -253,20 +310,37 @@ pub fn apply(ed: &mut Editor, ru: bool, ask: &Ask) -> Result<String, String> {
             Ok(crate::tr_str(ru, "type_cat.renamed").to_string())
         }
         Ask::Duplicate(k, id, name) => {
-            run(ed, move |m| m.duplicate_type_ref(TypeRef::new(k, id), &name).map(|r| r.id))?;
+            run(ed, move |m| {
+                m.duplicate_type_ref(TypeRef::new(k, id), &name)
+                    .map(|r| r.id)
+            })?;
             Ok(crate::tr_str(ru, "type_cat.duplicated").to_string())
         }
         Ask::Replace(k, a, b) => {
             let n = run(ed, move |m| m.replace_type(k, a, b))?;
             let n = n.to_string();
-            Ok(crate::tr_lang(ru, "type_cat.replaced", &[("n", n.as_str())]))
+            Ok(crate::tr_lang(
+                ru,
+                "type_cat.replaced",
+                &[("n", n.as_str())],
+            ))
         }
     }
 }
 
-fn small_btn(ui: &mut egui::Ui, th: &Theme, label: &str, primary: bool, enabled: bool) -> egui::Response {
+fn small_btn(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    label: &str,
+    primary: bool,
+    enabled: bool,
+) -> egui::Response {
     ui.add_enabled_ui(enabled, |ui| {
-        let b = if primary { widgets::Button::primary(label) } else { widgets::Button::quiet(label) };
+        let b = if primary {
+            widgets::Button::primary(label)
+        } else {
+            widgets::Button::quiet(label)
+        };
         b.small().show(ui, th)
     })
     .inner
@@ -295,14 +369,30 @@ mod tests {
     #[test]
     fn replace_from_the_catalog_is_one_undo_step() {
         let mut ed = test_editor();
-        let l = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+        let l = ddc_model::LayerSpec {
+            material: "Concrete".into(),
+            thickness: 0.2,
+        };
         ed.model.add_wall_type("Spare", &[l]).unwrap();
         let wt = ed.model.type_catalog(TypeKind::Wall).unwrap();
-        let (a, b) = (wt.iter().find(|t| t.uses > 0).unwrap().clone(), wt.iter().find(|t| t.uses == 0).unwrap().clone());
+        let (a, b) = (
+            wt.iter().find(|t| t.uses > 0).unwrap().clone(),
+            wt.iter().find(|t| t.uses == 0).unwrap().clone(),
+        );
         let msg = apply(&mut ed, false, &Ask::Replace(TypeKind::Wall, a.id, b.id)).unwrap();
         assert!(msg.contains(&a.uses.to_string()), "{msg}");
-        assert_eq!(ed.model.type_use_count(TypeRef::new(TypeKind::Wall, b.id)).unwrap(), a.uses);
+        assert_eq!(
+            ed.model
+                .type_use_count(TypeRef::new(TypeKind::Wall, b.id))
+                .unwrap(),
+            a.uses
+        );
         ed.undo();
-        assert_eq!(ed.model.type_use_count(TypeRef::new(TypeKind::Wall, a.id)).unwrap(), a.uses);
+        assert_eq!(
+            ed.model
+                .type_use_count(TypeRef::new(TypeKind::Wall, a.id))
+                .unwrap(),
+            a.uses
+        );
     }
 }

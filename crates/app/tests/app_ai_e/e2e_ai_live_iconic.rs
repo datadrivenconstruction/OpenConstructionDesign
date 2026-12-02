@@ -96,7 +96,9 @@ fn ru_brief(id: &str) -> String {
     static DATA: &str = include_str!("../data/app2_iconic_ru.json");
     let m: std::collections::HashMap<String, String> =
         serde_json::from_str(DATA).expect("app2_iconic_ru.json");
-    m.get(id).unwrap_or_else(|| panic!("no Russian brief for {id}")).clone()
+    m.get(id)
+        .unwrap_or_else(|| panic!("no Russian brief for {id}"))
+        .clone()
 }
 
 fn scn(id: &str) -> &'static Scn {
@@ -111,7 +113,10 @@ fn roles(ed: &Editor) -> Vec<(String, i64)> {
              ELSE name END AS r, count(*) FROM solid GROUP BY r ORDER BY r",
         )
         .unwrap();
-    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect()
+    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(|r| r.unwrap())
+        .collect()
 }
 
 /// Overall size of the solids, x and y sorted so a turned plan still compares.
@@ -122,7 +127,16 @@ fn size(ed: &Editor) -> [f64; 3] {
         .query_row(
             "SELECT min(x0), min(y0), min(z0), max(x1), max(y1), max(z1) FROM solid_qty",
             [],
-            |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?]),
+            |r| {
+                Ok([
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ])
+            },
         )
         .unwrap();
     let (dx, dy) = (b[3] - b[0], b[4] - b[1]);
@@ -141,7 +155,11 @@ fn accept(ed: &Editor, s: &Scn, by_role: bool) -> Vec<String> {
     let failed: i64 = ed
         .model
         .sql()
-        .query_row("SELECT count(*) FROM solid_qty WHERE error IS NOT NULL", [], |r| r.get(0))
+        .query_row(
+            "SELECT count(*) FROM solid_qty WHERE error IS NOT NULL",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     if failed > 0 {
         bad.push(format!("{failed} solids failed to build"));
@@ -163,7 +181,11 @@ fn accept(ed: &Editor, s: &Scn, by_role: bool) -> Vec<String> {
         .map(|f| format!("{} {:?}", f.msg_key, f.args))
         .collect();
     if !errors.is_empty() {
-        bad.push(format!("{} realism errors: {:?}", errors.len(), &errors[..errors.len().min(5)]));
+        bad.push(format!(
+            "{} realism errors: {:?}",
+            errors.len(),
+            &errors[..errors.len().min(5)]
+        ));
     }
     if by_role {
         let have = roles(ed);
@@ -178,14 +200,21 @@ fn accept(ed: &Editor, s: &Scn, by_role: bool) -> Vec<String> {
 }
 
 fn shot(ed: &Editor, name: &str) {
-    let Ok(dir) = std::env::var("DDC_ICONIC_SHOTS") else { return };
+    let Ok(dir) = std::env::var("DDC_ICONIC_SHOTS") else {
+        return;
+    };
     std::fs::create_dir_all(&dir).unwrap();
     for (k, (yaw, pitch)) in [(35.0, 25.0), (-60.0, 12.0)].iter().enumerate() {
-        let req = ddc_app::ai::render_req::parse_3d(&json!({"yaw": yaw, "pitch": pitch, "max_px": 1400}))
-            .unwrap();
+        let req =
+            ddc_app::ai::render_req::parse_3d(&json!({"yaw": yaw, "pitch": pitch, "max_px": 1400}))
+                .unwrap();
         match ddc_app::ai::render_off::view3d(ed, ed.tool.units, &req) {
             Ok(r) => {
-                let ext = if r.out.image.mime.contains("png") { "png" } else { "jpg" };
+                let ext = if r.out.image.mime.contains("png") {
+                    "png"
+                } else {
+                    "jpg"
+                };
                 let p = std::path::Path::new(&dir).join(format!("{name}_{k}.{ext}"));
                 std::fs::write(p, r.out.image.bytes.as_slice()).unwrap();
             }
@@ -230,7 +259,10 @@ fn replay(id: &str) {
         vec![
             tool("script_recipes", json!({})),
             tool("script_recipes", json!({"name": technique})),
-            tool("run_script", json!({"title": s.recipe.replace('_', " "), "script": script, "params": {}})),
+            tool(
+                "run_script",
+                json!({"title": s.recipe.replace('_', " "), "script": script, "params": {}}),
+            ),
         ],
     );
     let results = tool_results(&provider);
@@ -238,15 +270,30 @@ fn replay(id: &str) {
     assert!(results.iter().all(|r| !r.1), "{id}: {results:?}");
     let list = parsed(&results[0].0);
     // The tool lists the whole technique table, no more and no less, and no object scene.
-    assert_eq!(list["recipes"].as_array().map(Vec::len), Some(ddc_script::recipes::RECIPES.len()), "{list}");
-    assert!((3..=6).contains(&ddc_script::recipes::RECIPES.len()), "a handful of techniques");
+    assert_eq!(
+        list["recipes"].as_array().map(Vec::len),
+        Some(ddc_script::recipes::RECIPES.len()),
+        "{list}"
+    );
+    assert!(
+        (3..=6).contains(&ddc_script::recipes::RECIPES.len()),
+        "a handful of techniques"
+    );
     let listed = ddc_script::recipes::recipe(s.recipe);
     assert!(listed.is_none(), "{}: an object script is listed", s.recipe);
-    assert!(list["blocks"].as_str().is_some_and(|b| b.contains("surface_grid{")));
+    assert!(list["blocks"]
+        .as_str()
+        .is_some_and(|b| b.contains("surface_grid{")));
     let one = parsed(&results[1].0);
-    assert_eq!(one["script"].as_str(), ddc_script::recipes::recipe(technique));
+    assert_eq!(
+        one["script"].as_str(),
+        ddc_script::recipes::recipe(technique)
+    );
     let run_r = parsed(&results[2].0);
-    assert!(run_r["changes"]["created"].as_i64().unwrap_or(0) >= s.parts, "{id}: {run_r}");
+    assert!(
+        run_r["changes"]["created"].as_i64().unwrap_or(0) >= s.parts,
+        "{id}: {run_r}"
+    );
     apply_and_check(&mut session, &mut ed);
     drop(session);
     let bad = accept(&ed, s, true);
@@ -317,7 +364,11 @@ fn scenarios_are_complete() {
     assert_eq!(SCNS.len(), 20);
     for s in SCNS {
         assert!(crate::scenes::scene(s.recipe).is_some(), "{}", s.id);
-        assert!(s.en.len() > 80 && ru_brief(s.id).len() > 80, "{}: briefs", s.id);
+        assert!(
+            s.en.len() > 80 && ru_brief(s.id).len() > 80,
+            "{}: briefs",
+            s.id
+        );
         assert!(!s.roles.is_empty() && s.size.iter().all(|v| *v > 0.0));
     }
 }
@@ -325,7 +376,9 @@ fn scenarios_are_complete() {
 #[test]
 #[ignore = "writes the briefs for the live harness to DDC_ICONIC_TASKS"]
 fn export_live_tasks() {
-    let Ok(path) = std::env::var("DDC_ICONIC_TASKS") else { return };
+    let Ok(path) = std::env::var("DDC_ICONIC_TASKS") else {
+        return;
+    };
     let mut tasks: Vec<J> = vec![];
     for s in SCNS {
         tasks.push(json!({"id": format!("{}_en", s.id), "brief": s.en}));
@@ -337,7 +390,9 @@ fn export_live_tasks() {
 #[test]
 #[ignore = "checks the projects a live run saved in DDC_LIVE_OUT"]
 fn check_live_output() {
-    let Ok(out) = std::env::var("DDC_LIVE_OUT") else { return };
+    let Ok(out) = std::env::var("DDC_LIVE_OUT") else {
+        return;
+    };
     let mut report = vec![];
     for s in SCNS {
         for lang in ["en", "ru"] {

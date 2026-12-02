@@ -63,7 +63,10 @@ fn reached(p: &GProject, k: usize) -> usize {
             .filter(|&i| {
                 doors.iter().any(|d| {
                     on_outline(&l.rooms[i].polygon, *d)
-                        && (0..n).filter(|&j| on_outline(&l.rooms[j].polygon, *d)).count() == 1
+                        && (0..n)
+                            .filter(|&j| on_outline(&l.rooms[j].polygon, *d))
+                            .count()
+                            == 1
                 })
             })
             .collect()
@@ -75,7 +78,10 @@ fn reached(p: &GProject, k: usize) -> usize {
         seen[i] = true;
     }
     while let Some(i) = stack.pop() {
-        for d in doors.iter().filter(|d| on_outline(&l.rooms[i].polygon, **d)) {
+        for d in doors
+            .iter()
+            .filter(|d| on_outline(&l.rooms[i].polygon, **d))
+        {
             for j in 0..n {
                 if !seen[j] && on_outline(&l.rooms[j].polygon, *d) {
                     seen[j] = true;
@@ -94,18 +100,40 @@ fn check_plate(s: &ProjectSpec, p: &GProject, what: &str) {
         let rooms: f64 = l.rooms.iter().map(|r| area(&r.polygon)).sum();
         let plate = s.plate.as_ref().unwrap().at(k).unwrap();
         let want = area(&plate.outer) - plate.holes.iter().map(|h| area(h)).sum::<f64>();
-        assert!((rooms - want).abs() < 1e-3 * want, "{what} floor {}: rooms {rooms:.2} of plate {want:.2}", k + 1);
-        assert_eq!(reached(p, k), l.rooms.len(), "{what} floor {}: rooms out of reach", k + 1);
-        assert!(st.rooms.iter().any(|r| r.kind == RoomKind::Corridor), "{what}: no corridor");
+        assert!(
+            (rooms - want).abs() < 1e-3 * want,
+            "{what} floor {}: rooms {rooms:.2} of plate {want:.2}",
+            k + 1
+        );
+        assert_eq!(
+            reached(p, k),
+            l.rooms.len(),
+            "{what} floor {}: rooms out of reach",
+            k + 1
+        );
+        assert!(
+            st.rooms.iter().any(|r| r.kind == RoomKind::Corridor),
+            "{what}: no corridor"
+        );
     }
     if s.floors > 1 {
-        assert!(p.storeys.iter().all(|st| st.stair_room.is_some()), "{what}: a floor without its stair");
+        assert!(
+            p.storeys.iter().all(|st| st.stair_room.is_some()),
+            "{what}: a floor without its stair"
+        );
         // every stair of the core climbs each storey; on to the roof only by fire.stair_to_roof
         let (top, below) = p.storeys.split_last().unwrap();
         let cores = below[0].layout.stairs.len();
         assert!(cores >= 1, "{what}: no stair");
-        assert!(below.iter().all(|st| st.layout.stairs.len() == cores), "{what}: flights per storey");
-        let roof = if ddc_gen::project::fire::stairs_to_roof(s) { cores } else { 0 };
+        assert!(
+            below.iter().all(|st| st.layout.stairs.len() == cores),
+            "{what}: flights per storey"
+        );
+        let roof = if ddc_gen::project::fire::stairs_to_roof(s) {
+            cores
+        } else {
+            0
+        };
         assert_eq!(top.layout.stairs.len(), roof, "{what}: flights to the roof");
     }
 }
@@ -117,14 +145,32 @@ fn office(fp: J, floors: u32) -> J {
 #[test]
 fn offices_build_on_every_shape() {
     let cases = [
-        ("triangle", json!({"shape": "triangle", "width": 48, "depth": 42})),
+        (
+            "triangle",
+            json!({"shape": "triangle", "width": 48, "depth": 42}),
+        ),
         ("round tower", json!({"shape": "circle", "width": 34})),
-        ("crescent", json!({"shape": "crescent", "width": 70, "depth": 30, "thickness": 16})),
-        ("L 30 deg", json!({"shape": "l", "width": 56, "depth": 56, "angle": 30, "arm": 14})),
-        ("trapezoid plot", json!({"plot": [[0, 0], [62, 0], [50, 34], [8, 30]], "plot_setback": 3})),
-        ("hexagon", json!({"shape": "regular", "sides": 6, "width": 40})),
+        (
+            "crescent",
+            json!({"shape": "crescent", "width": 70, "depth": 30, "thickness": 16}),
+        ),
+        (
+            "L 30 deg",
+            json!({"shape": "l", "width": 56, "depth": 56, "angle": 30, "arm": 14}),
+        ),
+        (
+            "trapezoid plot",
+            json!({"plot": [[0, 0], [62, 0], [50, 34], [8, 30]], "plot_setback": 3}),
+        ),
+        (
+            "hexagon",
+            json!({"shape": "regular", "sides": 6, "width": 40}),
+        ),
         ("courtyard", json!({"shape": "courtyard", "width": 52})),
-        ("ellipse", json!({"shape": "ellipse", "width": 50, "depth": 32})),
+        (
+            "ellipse",
+            json!({"shape": "ellipse", "width": 50, "depth": 32}),
+        ),
     ];
     for (what, fp) in cases {
         let (s, p) = built(office(fp, 4));
@@ -167,8 +213,14 @@ fn twisted_tapered_and_stepped_floors_keep_the_core() {
     });
     let (s, p) = built(v);
     check_plate(&s, &p, "twisted");
-    let st: Vec<_> = p.storeys[..5].iter().map(|x| x.layout.stairs[0].origin).collect();
-    assert!(st.windows(2).all(|w| w[0] == w[1]), "the stair moves: {st:?}");
+    let st: Vec<_> = p.storeys[..5]
+        .iter()
+        .map(|x| x.layout.stairs[0].origin)
+        .collect();
+    assert!(
+        st.windows(2).all(|w| w[0] == w[1]),
+        "the stair moves: {st:?}"
+    );
     // the stair head may part the hip roof: an edge is outer when the whole roof lies on one
     // side of it, and every outer edge is an eave
     let roofs: Vec<_> = std::iter::once(&p.roof).chain(&p.extra_roofs).collect();
@@ -191,15 +243,26 @@ fn twisted_tapered_and_stepped_floors_keep_the_core() {
         }
     }
     // the outline walked by its outermost corners: a gap in the eaves leaves them shorter
-    let first = pts.iter().copied().fold(pts[0], |m, q| if (q.1, q.0) < (m.1, m.0) { q } else { m });
+    let first = pts
+        .iter()
+        .copied()
+        .fold(pts[0], |m, q| if (q.1, q.0) < (m.1, m.0) { q } else { m });
     let (mut at, mut round, mut closed) = (first, 0.0_f64, false);
     for _ in 0..=pts.len() {
         let far = |q: (f64, f64)| (q.0 - at.0).hypot(q.1 - at.1);
-        let next = pts.iter().copied().filter(|&q| far(q) > 1e-5).fold(first, |m, q| {
-            let c = (m.0 - at.0) * (q.1 - at.1) - (m.1 - at.1) * (q.0 - at.0);
-            let l = far(m) * far(q);
-            if far(m) < 1e-5 || c < -1e-6 * l || (c.abs() <= 1e-6 * l && far(q) > far(m)) { q } else { m }
-        });
+        let next = pts
+            .iter()
+            .copied()
+            .filter(|&q| far(q) > 1e-5)
+            .fold(first, |m, q| {
+                let c = (m.0 - at.0) * (q.1 - at.1) - (m.1 - at.1) * (q.0 - at.0);
+                let l = far(m) * far(q);
+                if far(m) < 1e-5 || c < -1e-6 * l || (c.abs() <= 1e-6 * l && far(q) > far(m)) {
+                    q
+                } else {
+                    m
+                }
+            });
         round += far(next);
         at = next;
         if (at.0 - first.0).hypot(at.1 - first.1) < 1e-5 {
@@ -207,7 +270,10 @@ fn twisted_tapered_and_stepped_floors_keep_the_core() {
             break;
         }
     }
-    assert!(closed && (outer - round).abs() < 1e-2, "eaves {outer} m of an outline of {round} m");
+    assert!(
+        closed && (outer - round).abs() < 1e-2,
+        "eaves {outer} m of an outline of {round} m"
+    );
 }
 
 #[test]
@@ -217,7 +283,10 @@ fn courtyard_roofs_split_round_the_court_with_gable_cuts() {
         "footprint": {"shape": "courtyard", "width": 54},
         "roof": {"kind": "gable"}
     }));
-    assert!(!p.extra_roofs.is_empty(), "a courtyard roof comes in pieces");
+    assert!(
+        !p.extra_roofs.is_empty(),
+        "a courtyard roof comes in pieces"
+    );
     let court = p.court.as_ref().expect("the court");
     for r in std::iter::once(&p.roof).chain(&p.extra_roofs) {
         assert_eq!(r.edges.len(), r.ring.len());
@@ -245,8 +314,18 @@ fn a_change_on_one_floor_keeps_the_other_floors() {
     };
     let (_, a) = built(base(1.0));
     let (_, b) = built(base(2.5));
-    let same = a.storeys.iter().zip(&b.storeys).filter(|(x, y)| x.layout == y.layout && x.rooms == y.rooms).count();
-    let elems = |p: &GProject| p.storeys.iter().map(|s| s.layout.walls.len() + s.layout.openings.len() + s.layout.rooms.len()).sum::<usize>();
+    let same = a
+        .storeys
+        .iter()
+        .zip(&b.storeys)
+        .filter(|(x, y)| x.layout == y.layout && x.rooms == y.rooms)
+        .count();
+    let elems = |p: &GProject| {
+        p.storeys
+            .iter()
+            .map(|s| s.layout.walls.len() + s.layout.openings.len() + s.layout.rooms.len())
+            .sum::<usize>()
+    };
     let kept: usize = a
         .storeys
         .iter()
@@ -255,12 +334,19 @@ fn a_change_on_one_floor_keeps_the_other_floors() {
         .map(|(x, _)| x.layout.walls.len() + x.layout.openings.len() + x.layout.rooms.len())
         .sum();
     assert_eq!(same, 5, "only the top floor changes");
-    assert!(kept as f64 >= 0.8 * elems(&a) as f64, "kept {kept} of {}", elems(&a));
+    assert!(
+        kept as f64 >= 0.8 * elems(&a) as f64,
+        "kept {kept} of {}",
+        elems(&a)
+    );
 }
 
 #[test]
 fn bad_plates_name_the_fix() {
-    let s = spec(office(json!({"shape": "crescent", "width": 60, "depth": 30, "thickness": 9}), 3));
+    let s = spec(office(
+        json!({"shape": "crescent", "width": 60, "depth": 30, "thickness": 9}),
+        3,
+    ));
     let e = build_project(&s).unwrap_err().to_string();
     assert!(e.contains("too thin") || e.contains("across"), "{e}");
     let e = parse_spec(&json!({
@@ -271,6 +357,8 @@ fn bad_plates_name_the_fix() {
     .unwrap_err()
     .to_string();
     assert!(e.contains("design.massing"), "{e}");
-    let e = parse_spec(&json!({"typology": "office", "design": {"twist": 2}})).unwrap_err().to_string();
+    let e = parse_spec(&json!({"typology": "office", "design": {"twist": 2}}))
+        .unwrap_err()
+        .to_string();
     assert!(e.contains("design.twist"), "{e}");
 }

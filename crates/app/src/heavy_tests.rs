@@ -107,7 +107,10 @@ fn wait_end(ed: &mut Editor) -> HeavyEnd {
 fn bg_ops_cancel_at_any_point_leaves_the_model_identical() {
     // in place, so the trip hook of this thread stops the kernel at check n; the worker path
     // runs the same compute and apply code
-    for (i, k) in [Kind::Boolean, Kind::Sweep, Kind::Loft].into_iter().enumerate() {
+    for (i, k) in [Kind::Boolean, Kind::Sweep, Kind::Loft]
+        .into_iter()
+        .enumerate()
+    {
         let mut ed = Editor::new_in_memory().unwrap();
         let (r, warm) = prepare(&mut ed, k, 101.0 + 10.0 * i as f64);
         let before = snap(&ed);
@@ -120,13 +123,21 @@ fn bg_ops_cancel_at_any_point_leaves_the_model_identical() {
                 break;
             }
             assert_eq!(snap(&ed), before, "{k:?}: cancelled at check {n}");
-            assert_eq!(ed.status, Some(crate::tr("job.cancelled", &[])), "{k:?} at {n}");
+            assert_eq!(
+                ed.status,
+                Some(crate::tr("job.cancelled", &[])),
+                "{k:?} at {n}"
+            );
             cancels += 1;
             n += n.div_ceil(3);
             assert!(n < 50_000_000, "{k:?}: never finished");
         }
         assert!(cancels >= 2, "{k:?}: only {cancels} cancel points");
-        assert_eq!(ed.undo_len(), before.undo + 1, "{k:?}: the finished run is one undo step");
+        assert_eq!(
+            ed.undo_len(),
+            before.undo + 1,
+            "{k:?}: the finished run is one undo step"
+        );
     }
 }
 
@@ -149,7 +160,11 @@ fn bg_ops_worker_result_is_one_undo_step_applied_without_kernel_work() {
     let end = loop {
         let c0 = cancel::checks();
         if let Some(e) = ed.pump_heavy() {
-            assert_eq!(cancel::checks(), c0, "applying on the UI thread ran the kernel");
+            assert_eq!(
+                cancel::checks(),
+                c0,
+                "applying on the UI thread ran the kernel"
+            );
             break e;
         }
         assert!(t.elapsed().as_secs_f64() < 60.0, "heavy edit hung");
@@ -157,9 +172,17 @@ fn bg_ops_worker_result_is_one_undo_step_applied_without_kernel_work() {
     };
     assert_eq!(end, HeavyEnd::Applied);
     assert_eq!(ed.undo_len(), before.undo + 1);
-    assert_eq!(ed.model.masses().unwrap().len(), masses - 1, "b merged into a");
+    assert_eq!(
+        ed.model.masses().unwrap().len(),
+        masses - 1,
+        "b merged into a"
+    );
     ed.undo();
-    assert_eq!(ed.model.masses().unwrap().len(), masses, "one undo restores both");
+    assert_eq!(
+        ed.model.masses().unwrap().len(),
+        masses,
+        "one undo restores both"
+    );
 }
 
 fn prepare_refused() -> Edit {
@@ -255,7 +278,10 @@ fn big_boolean(ed: &mut Editor) -> Edit {
 
 fn frame(a: &mut crate::shell::EditorApp, ctx: &egui::Context, t: f64, ev: Vec<egui::Event>) {
     let input = egui::RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0))),
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(1366.0, 768.0),
+        )),
         time: Some(t),
         events: ev,
         ..Default::default()
@@ -287,7 +313,10 @@ fn bg_ops_frames_run_while_a_boolean_computes_and_esc_cancels_it() {
     for _ in 0..3 {
         t += 0.016;
         frame(&mut a, &ctx, t, vec![]);
-        assert!(a.ed.heavy.is_some(), "the kernel is still running: frames go on");
+        assert!(
+            a.ed.heavy.is_some(),
+            "the kernel is still running: frames go on"
+        );
     }
     let v = crate::shell::tasks_ui::current(&a).expect("the status bar shows the job");
     assert_eq!(v.title, "job.title.form");
@@ -295,12 +324,18 @@ fn bg_ops_frames_run_while_a_boolean_computes_and_esc_cancels_it() {
     t += 0.016;
     frame(&mut a, &ctx, t, vec![esc()]);
     let h = a.ed.heavy.as_ref();
-    assert!(h.is_none_or(|h| h.job.ctl.is_cancelled()), "Esc reached the job");
+    assert!(
+        h.is_none_or(|h| h.job.ctl.is_cancelled()),
+        "Esc reached the job"
+    );
     let t0 = Instant::now();
     while a.ed.heavy.is_some() {
         t += 0.016;
         frame(&mut a, &ctx, t, vec![]);
-        assert!(t0.elapsed().as_secs_f64() < 30.0, "cancel did not stop the kernel");
+        assert!(
+            t0.elapsed().as_secs_f64() < 30.0,
+            "cancel did not stop the kernel"
+        );
         std::thread::sleep(Duration::from_millis(5));
     }
     assert_eq!(snap(&a.ed), before, "cancelled: model byte-identical");

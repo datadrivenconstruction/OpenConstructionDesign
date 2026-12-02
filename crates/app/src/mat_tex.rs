@@ -37,7 +37,11 @@ pub struct Layers {
 
 impl Layers {
     pub fn is_empty(&self) -> bool {
-        self.elem.is_empty() && self.elem_rgb.is_empty() && self.wall.is_empty() && self.wall_look.is_empty() && self.stack.is_empty()
+        self.elem.is_empty()
+            && self.elem_rgb.is_empty()
+            && self.wall.is_empty()
+            && self.wall_look.is_empty()
+            && self.stack.is_empty()
     }
 
     /// Tag of a wall type layer drawn with its library look; the plain layer number without one.
@@ -145,11 +149,20 @@ impl LookTex {
 
     fn key(&self) -> String {
         let [r, g, b] = self.rgb;
-        format!("look|{}|{r:02x}{g:02x}{b:02x}|{}|{}|{}", self.texture, self.tile_m, self.roughness, self.metallic)
+        format!(
+            "look|{}|{r:02x}{g:02x}{b:02x}|{}|{}|{}",
+            self.texture, self.tile_m, self.roughness, self.metallic
+        )
     }
 
     fn layer(&self) -> Option<TexLayer> {
-        TexLayer::look(self.texture, self.rgb, self.tile_m, self.roughness, self.metallic)
+        TexLayer::look(
+            self.texture,
+            self.rgb,
+            self.tile_m,
+            self.roughness,
+            self.metallic,
+        )
     }
 
     fn placeholder(&self) -> TexLayer {
@@ -355,7 +368,14 @@ fn publish_set(ed: &Editor, srcs: &[Src], keys: &[String]) -> bool {
         set.layers.push(if decoded {
             layer_of(ed, r, key)
                 .or_else(|| {
-                    TexLayer::from_image(1, 1, &[128, 128, 128, 255], r.tex.scale_m as f32, 0.0, 0.7)
+                    TexLayer::from_image(
+                        1,
+                        1,
+                        &[128, 128, 128, 255],
+                        r.tex.scale_m as f32,
+                        0.0,
+                        0.7,
+                    )
                 })
                 .unwrap_or_else(|| placeholder(r))
         } else {
@@ -387,7 +407,10 @@ pub fn sync(ed: &Editor) -> bool {
             return true;
         }
         let now = web_time::Instant::now();
-        if p.files.is_empty() || p.checked.is_some_and(|t| now.duration_since(t).as_secs() < 2) {
+        if p.files.is_empty()
+            || p.checked
+                .is_some_and(|t| now.duration_since(t).as_secs() < 2)
+        {
             return false;
         }
         p.checked = Some(now);
@@ -411,7 +434,10 @@ pub fn body_rgb(ed: &Editor, material: &str) -> Option<([u8; 3], bool)> {
     if !clear && !r.look.finish && !r.look.texture.is_empty() {
         return None;
     }
-    Some(([(r.rgb >> 16) as u8, (r.rgb >> 8) as u8, r.rgb as u8], clear))
+    Some((
+        [(r.rgb >> 16) as u8, (r.rgb >> 8) as u8, r.rgb as u8],
+        clear,
+    ))
 }
 
 pub fn layers(ed: &Editor) -> Rc<Layers> {
@@ -448,7 +474,12 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
         if let Some(t) = resolved.get(name) {
             return *t;
         }
-        let t = ed.model.material_look(name).ok().flatten().map(|r| LookTex::of(&r));
+        let t = ed
+            .model
+            .material_look(name)
+            .ok()
+            .flatten()
+            .map(|r| LookTex::of(&r));
         resolved.insert(name.to_string(), t);
         t
     };
@@ -457,11 +488,16 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
     let mut elem_rgb: HashMap<(&'static str, i64), ([u8; 3], bool)> = HashMap::new();
     let mut body: HashMap<&str, Option<([u8; 3], bool)>> = HashMap::new();
     for (table, id, material) in &elems {
-        let Some(table) = static_table(table) else { continue };
+        let Some(table) = static_table(table) else {
+            continue;
+        };
         if let Some(&l) = by_name.get(material.as_str()) {
             elem_look.push(((table, *id), format!("#{l}")));
         } else if let Some(c) = matches!(table, "solid" | "freeform")
-            .then(|| body.entry(material.as_str()).or_insert_with(|| body_rgb(ed, material)))
+            .then(|| {
+                body.entry(material.as_str())
+                    .or_insert_with(|| body_rgb(ed, material))
+            })
             .and_then(|c| *c)
         {
             elem_rgb.insert((table, *id), c);
@@ -487,18 +523,24 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
         }
         *n += 1;
     }
-    let mut order: Vec<(String, LookTex, usize)> = uses.into_iter().map(|(k, (t, n))| (k, t, n)).collect();
+    let mut order: Vec<(String, LookTex, usize)> =
+        uses.into_iter().map(|(k, (t, n))| (k, t, n)).collect();
     order.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
     order.truncate(MAX_LAYERS - slots.len());
     let mut srcs: Vec<Src> = slots.iter().map(|(r, _)| Src::Slot(r.clone())).collect();
     let mut all = keys.clone();
-    let mut index: HashMap<String, u8> = (0..slots.len()).map(|i| (format!("#{i}"), i as u8)).collect();
+    let mut index: HashMap<String, u8> = (0..slots.len())
+        .map(|i| (format!("#{i}"), i as u8))
+        .collect();
     for (k, t, _) in order {
         index.insert(k.clone(), srcs.len() as u8);
         srcs.push(Src::Look(t));
         all.push(k);
     }
-    let mut out = Layers { elem_rgb, ..Layers::default() };
+    let mut out = Layers {
+        elem_rgb,
+        ..Layers::default()
+    };
     for (at, k) in elem_look {
         if let Some(&l) = index.get(&k) {
             out.elem.insert(at, l);
@@ -516,7 +558,11 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
     }
     // stacks split by slot textures only; a look textures the element whole
     let mut stacks: HashMap<(&'static str, i64), Vec<(f32, Option<u8>)>> = HashMap::new();
-    let typed = if slots.is_empty() { vec![] } else { ed.model.typed_layers().unwrap_or_default() };
+    let typed = if slots.is_empty() {
+        vec![]
+    } else {
+        ed.model.typed_layers().unwrap_or_default()
+    };
     for (table, id, material, thickness) in typed {
         if let Some(table) = static_table(&table) {
             stacks
@@ -560,10 +606,12 @@ fn publish(ed: &Editor, srcs: &[Src], keys: &[String]) {
 /// Table of an element row that can carry a material: the drawn tables and every table of the
 /// material check.
 pub(crate) fn static_table(t: &str) -> Option<&'static str> {
-    ["wall", "slab", "ceiling", "roof", "col", "beam", "stair", "railing", "mep_run", "mesh"]
-        .into_iter()
-        .chain(ddc_model::material_look::CHECKED.iter().map(|c| c.0))
-        .find(|k| *k == t)
+    [
+        "wall", "slab", "ceiling", "roof", "col", "beam", "stair", "railing", "mep_run", "mesh",
+    ]
+    .into_iter()
+    .chain(ddc_model::material_look::CHECKED.iter().map(|c| c.0))
+    .find(|k| *k == t)
 }
 
 #[cfg(test)]

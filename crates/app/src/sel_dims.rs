@@ -102,7 +102,13 @@ pub fn for_wall(ed: &Editor, id: i64) -> Vec<SelDim> {
     }
     best.into_iter()
         .flatten()
-        .map(|(v, other, a, off)| SelDim { wall: id, other, a, b: a + n * off, value: v })
+        .map(|(v, other, a, off)| SelDim {
+            wall: id,
+            other,
+            a,
+            b: a + n * off,
+            value: v,
+        })
         .collect()
 }
 
@@ -119,7 +125,9 @@ fn lock_op(d: SelDim) -> OpFn {
 
 fn move_op(d: SelDim, v: f64) -> OpFn {
     let s = d.shift_for(v);
-    OpFn(Arc::new(move |m: &mut Model| m.move_elements(&[Target::Wall(d.wall)], (s.x, s.y))))
+    OpFn(Arc::new(move |m: &mut Model| {
+        m.move_elements(&[Target::Wall(d.wall)], (s.x, s.y))
+    }))
 }
 
 /// Locks dimension `k`: one undo step; the badge then shows on the plan.
@@ -128,7 +136,10 @@ pub fn lock(ed: &mut Editor, k: usize) -> bool {
         return false;
     };
     ed.status = Some(match ed.run_op(lock_op(d)) {
-        Ok(()) => crate::tr("create_input.seldim.locked", &[("v", &len_text(ed, d.value))]),
+        Ok(()) => crate::tr(
+            "create_input.seldim.locked",
+            &[("v", &len_text(ed, d.value))],
+        ),
         Err(e) => crate::constraints_ui::report(&e),
     });
     true
@@ -224,13 +235,19 @@ pub fn paint(
     let typed = typing();
     for (k, d) in for_selection(ed).iter().enumerate() {
         let (a, b) = (to_s(d.a), to_s(d.b));
-        painter.extend(Shape::dashed_line(&[a, b], Stroke::new(overlay::THIN_PX, t.text_dim), 4.0, 3.0));
+        painter.extend(Shape::dashed_line(
+            &[a, b],
+            Stroke::new(overlay::THIN_PX, t.text_dim),
+            4.0,
+            3.0,
+        ));
         let (txt, kind) = match typed.as_ref().filter(|x| x.0 == k) {
             Some((_, s)) => (format!("{s}▏"), Plate::Editing),
             None => (len_text(ed, d.value), Plate::Temp),
         };
         overlay::dim_label(painter, to_s(d.mid()), txt, kind, ov);
-        let r = Rect::from_center_size(to_s(d.lock_pos()), egui::vec2(icon_size::SM, icon_size::SM));
+        let r =
+            Rect::from_center_size(to_s(d.lock_pos()), egui::vec2(icon_size::SM, icon_size::SM));
         let tex = ddc_ui::widgets::with_icons(painter.ctx(), |icons| {
             icons.get(painter.ctx(), "lock", icon_size::SM as u32)
         });
@@ -249,7 +266,11 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         crate::modify_tools::tests::walls(
             &mut ed,
-            &[((0.0, 0.0), (6.0, 0.0)), ((0.0, 3.0), (6.0, 3.0)), ((1.0, -2.0), (5.0, -2.0))],
+            &[
+                ((0.0, 0.0), (6.0, 0.0)),
+                ((0.0, 3.0), (6.0, 3.0)),
+                ((1.0, -2.0), (5.0, -2.0)),
+            ],
         );
         let ids = [ed.walls[0].id, ed.walls[1].id, ed.walls[2].id];
         (ed, ids)
@@ -273,7 +294,10 @@ mod tests {
     fn typed_value_moves_the_wall_in_one_undo() {
         let (mut ed, [w, up, _]) = ed3();
         ed.selection = vec![Sel::Wall(w)];
-        let k = for_selection(&ed).iter().position(|d| d.other == up).unwrap();
+        let k = for_selection(&ed)
+            .iter()
+            .position(|d| d.other == up)
+            .unwrap();
         let steps = ed.undo_len();
         let at = for_selection(&ed)[k].mid();
         assert!(handle(&mut ed, &Event::Click(at)));
@@ -293,7 +317,10 @@ mod tests {
     fn lock_adds_one_constraint_and_undo_removes_it() {
         let (mut ed, [w, _, down]) = ed3();
         ed.selection = vec![Sel::Wall(w)];
-        let d = for_selection(&ed).into_iter().find(|d| d.other == down).unwrap();
+        let d = for_selection(&ed)
+            .into_iter()
+            .find(|d| d.other == down)
+            .unwrap();
         let n0 = crate::constraints_ui::markers(&ed.model).len();
         assert!(handle(&mut ed, &Event::Click(d.lock_pos())));
         assert_eq!(crate::constraints_ui::markers(&ed.model).len(), n0 + 1);
@@ -303,7 +330,13 @@ mod tests {
 
     #[test]
     fn shift_for_keeps_direction() {
-        let d = SelDim { wall: 1, other: 2, a: v2(0.0, 0.0), b: v2(0.0, 3.0), value: 3.0 };
+        let d = SelDim {
+            wall: 1,
+            other: 2,
+            a: v2(0.0, 0.0),
+            b: v2(0.0, 3.0),
+            value: 3.0,
+        };
         let s = d.shift_for(1.0);
         assert!((s.y - 2.0).abs() < 1e-12 && s.x.abs() < 1e-12);
     }

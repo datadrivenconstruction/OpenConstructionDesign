@@ -68,7 +68,10 @@ impl SceneProvider for BuiltRest {
             if STRUCT_KINDS.contains(kind) || mesh.triangles.is_empty() {
                 continue;
             }
-            let mut p = Part::new(Target::new(Cat::Ext(crate::scene_ids::EXT_STRUCT_REST), *id), tag_of(kind));
+            let mut p = Part::new(
+                Target::new(Cat::Ext(crate::scene_ids::EXT_STRUCT_REST), *id),
+                tag_of(kind),
+            );
             p.push(mesh, ed.elevation);
             out.push(p);
         }
@@ -135,7 +138,10 @@ mod tests {
         assert!(StructProvider { kind: "truss" }
             .parts(&e, e.level)
             .is_empty());
-        assert!(BuiltRest.parts(&e, e.level).is_empty(), "a footing is drawn by its own provider");
+        assert!(
+            BuiltRest.parts(&e, e.level).is_empty(),
+            "a footing is drawn by its own provider"
+        );
     }
 
     // Seen live: a ribbed dome as one gridshell had 176 bars and an empty 3D view
@@ -146,9 +152,23 @@ mod tests {
         let mut e = Editor::new_in_memory().unwrap();
         let t = e
             .model
-            .add_member_type("CHS 88.9x5", &ddc_geom::member::Shape::Pipe { d: 0.0889, t: 0.005 }, "S355")
+            .add_member_type(
+                "CHS 88.9x5",
+                &ddc_geom::member::Shape::Pipe {
+                    d: 0.0889,
+                    t: 0.005,
+                },
+                "S355",
+            )
             .unwrap();
-        let host = Host::Sphere { ax: Axes::world(), r: 15.0, lon0: 0.0, lon1: std::f64::consts::TAU, lat0: 0.1, lat1: 1.1 };
+        let host = Host::Sphere {
+            ax: Axes::world(),
+            r: 15.0,
+            lon0: 0.0,
+            lon1: std::f64::consts::TAU,
+            lat0: 0.1,
+            lat1: 1.1,
+        };
         let id = e
             .model
             .add_gridshell(&GridShellSpec {
@@ -167,10 +187,16 @@ mod tests {
         e.reload().unwrap();
         let parts = BuiltRest.parts(&e, e.level);
         assert!(!parts.is_empty(), "the gridshell has no 3D part");
-        assert!(parts.iter().all(|p| p.target == Target::new(Cat::Ext(crate::scene_ids::EXT_STRUCT_REST), id)));
-        assert!(STRUCT_KINDS.iter().all(|k| StructProvider { kind: *k }.parts(&e, e.level).is_empty()));
+        assert!(parts
+            .iter()
+            .all(|p| p.target == Target::new(Cat::Ext(crate::scene_ids::EXT_STRUCT_REST), id)));
+        assert!(STRUCT_KINDS
+            .iter()
+            .all(|k| StructProvider { kind: *k }.parts(&e, e.level).is_empty()));
         register();
         let drawn = scene3d::parts(&e, e.level, true, false);
-        assert!(drawn.iter().any(|(p, _)| p.target.cat == Cat::Ext(crate::scene_ids::EXT_STRUCT_REST)));
+        assert!(drawn
+            .iter()
+            .any(|(p, _)| p.target.cat == Cat::Ext(crate::scene_ids::EXT_STRUCT_REST)));
     }
 }

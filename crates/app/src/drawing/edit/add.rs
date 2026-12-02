@@ -89,7 +89,11 @@ fn ang(c: V2, p: V2) -> f64 {
 fn norm_ang(a: f64) -> f64 {
     let r = a.rem_euclid(TAU);
     // a tiny negative input rounds up to TAU itself
-    if r >= TAU { 0.0 } else { r }
+    if r >= TAU {
+        0.0
+    } else {
+        r
+    }
 }
 
 /// Center and radius of the circle through three points; `None` when they are collinear.
@@ -156,15 +160,18 @@ impl Drawings {
             return Err(tr("dlg.dw.st.no_drawing"));
         }
         let scale = self.edit.add.scale;
-        let scale = if scale.is_finite() && scale > 0.0 { scale } else { 100.0 };
+        let scale = if scale.is_finite() && scale > 0.0 {
+            scale
+        } else {
+            100.0
+        };
         let (k, layer, pen) = self.begin_shape()?;
         let d = &mut self.list[k];
-        let last = d
-            .u
-            .texts
-            .iter()
-            .rev()
-            .find(|t| t.layer == layer && t.height.is_finite() && t.height > 0.0);
+        let last =
+            d.u.texts
+                .iter()
+                .rev()
+                .find(|t| t.layer == layer && t.height.is_finite() && t.height > 0.0);
         let height = last.map_or(0.0025 * scale, |t| t.height);
         let pen = last.map_or(pen, |t| t.pen);
         d.u.texts.push(UText {
@@ -340,7 +347,10 @@ impl Drawings {
                 });
             }
             Shape::Arc => {
-                ui.label(crate::tr("dwg_add.arc_points", &[("n", &n.min(3).to_string())]));
+                ui.label(crate::tr(
+                    "dwg_add.arc_points",
+                    &[("n", &n.min(3).to_string())],
+                ));
             }
         }
         if ui.button(tr("dwg_edit.cancel")).clicked() {
@@ -365,7 +375,10 @@ mod tests {
         let mut ds = Drawings::default();
         let doc = dm::fixture::sample_plan(0);
         ds.add(&doc, "p", None, ed.level, None, Origin::AsIs, v2(0.0, 0.0));
-        assert!((ds.list[0].unit - 0.001).abs() < 1e-12, "the fixture is in millimetres");
+        assert!(
+            (ds.list[0].unit - 0.001).abs() < 1e-12,
+            "the fixture is in millimetres"
+        );
         (ed, ds)
     }
 
@@ -425,12 +438,21 @@ mod tests {
         let (mut ed, mut ds) = setup();
         ds.list[0].cur_layer = "A-WALL".into();
         let n0 = ed.undo_len();
-        let h_layer = ds.list[0].u.texts.iter().rev().find(|t| t.layer == "A-WALL").map(|t| t.height);
+        let h_layer = ds.list[0]
+            .u
+            .texts
+            .iter()
+            .rev()
+            .find(|t| t.layer == "A-WALL")
+            .map(|t| t.height);
         ds.add_text(v2(1.0, 2.0), "Note").unwrap();
         ds.sync_undo(&mut ed);
         assert_eq!(ed.undo_len(), n0 + 1);
         let t = ds.list[0].u.texts.last().unwrap().clone();
-        assert_eq!((t.text.as_str(), t.layer.as_str(), t.pos), ("Note", "A-WALL", (1.0, 2.0)));
+        assert_eq!(
+            (t.text.as_str(), t.layer.as_str(), t.pos),
+            ("Note", "A-WALL", (1.0, 2.0))
+        );
         match h_layer {
             Some(h) => assert!(near(t.height, h), "the layer's last text height"),
             None => assert!(near(t.height, 0.25), "2.5 mm at 1:100"),
@@ -442,14 +464,21 @@ mod tests {
         });
         let x = got.expect("the text is exported");
         assert_eq!(x.common.layer, "A-WALL");
-        assert!(near(x.pos[0], 1000.0) && near(x.pos[1], 2000.0), "file millimetres: {:?}", x.pos);
+        assert!(
+            near(x.pos[0], 1000.0) && near(x.pos[1], 2000.0),
+            "file millimetres: {:?}",
+            x.pos
+        );
         // a layer without texts takes the scale
         ds.list[0].cur_layer = "NEW-T".into();
         ds.edit.add.scale = 50.0;
         ds.add_text(v2(0.0, 0.0), "S").unwrap();
         let t = ds.list[0].u.texts.last().unwrap();
         assert!(near(t.height, 0.125), "2.5 mm at 1:50: {}", t.height);
-        assert!(ds.add_text(v2(0.0, 0.0), "  ").is_err(), "empty text refused");
+        assert!(
+            ds.add_text(v2(0.0, 0.0), "  ").is_err(),
+            "empty text refused"
+        );
     }
 
     #[test]
@@ -463,18 +492,29 @@ mod tests {
         let n0 = ed.undo_len();
         assert!(ds.draw_click(level, v2(10.0, 20.0), 0.0));
         ds.sync_undo(&mut ed);
-        assert_eq!(ed.undo_len(), n0 + 1, "one click with a typed radius is one step");
+        assert_eq!(
+            ed.undo_len(),
+            n0 + 1,
+            "one click with a typed radius is one step"
+        );
         let a = ds.list[0].u.arcs.last().unwrap().clone();
         assert_eq!((a.layer.as_str(), a.c, a.r), ("A-COL", (10.0, 20.0), 0.3));
         assert!(ds.list[0].u.closed.iter().any(|c| c.circle == Some(0.3)));
         let c = circles(&export(&ds), "A-COL");
         assert_eq!(c.len(), 1, "a circle, not an arc and not a polyline");
-        assert!(near(c[0].0, 10000.0) && near(c[0].1, 20000.0) && near(c[0].2, 300.0), "{c:?}");
+        assert!(
+            near(c[0].0, 10000.0) && near(c[0].1, 20000.0) && near(c[0].2, 300.0),
+            "{c:?}"
+        );
         // no typed radius: the second click gives it
         ds.edit.add.radius.clear();
         let n_arcs = ds.list[0].u.arcs.len();
         assert!(ds.draw_click(level, v2(50.123, 60.456), 0.0));
-        assert_eq!(ds.list[0].u.arcs.len(), n_arcs, "the center click adds nothing yet");
+        assert_eq!(
+            ds.list[0].u.arcs.len(),
+            n_arcs,
+            "the center click adds nothing yet"
+        );
         assert!(ds.draw_click(level, v2(50.123, 62.456), 0.0));
         let a = ds.list[0].u.arcs.last().unwrap();
         assert!(near(a.r, 2.0) && a.c == (50.123, 60.456));
@@ -487,9 +527,11 @@ mod tests {
         draw_on_new_layer(&mut ds, "A-ARC");
         let n0 = ed.undo_len();
         // counter-clockwise: (1,0) -> (0,1) -> (-1,0) around the origin
-        ds.add_arc(v2(1.0, 0.0), v2(0.0, 1.0), v2(-1.0, 0.0)).unwrap();
+        ds.add_arc(v2(1.0, 0.0), v2(0.0, 1.0), v2(-1.0, 0.0))
+            .unwrap();
         // clockwise: the same points the other way round
-        ds.add_arc(v2(-1.0, 0.0), v2(0.0, 1.0), v2(1.0, 0.0)).unwrap();
+        ds.add_arc(v2(-1.0, 0.0), v2(0.0, 1.0), v2(1.0, 0.0))
+            .unwrap();
         ds.sync_undo(&mut ed);
         assert_eq!(ed.undo_len(), n0 + 2);
         let u = &ds.list[0].u;
@@ -498,13 +540,17 @@ mod tests {
             assert!(near(x.r, 1.0) && near(x.c.0, 0.0) && near(x.c.1, 0.0));
             assert!(x.a1 > x.a0 && x.a1 - x.a0 < std::f64::consts::TAU);
         }
-        assert!(near(a.a0, 0.0) && near(a.a1, std::f64::consts::PI), "ccw keeps the ends");
+        assert!(
+            near(a.a0, 0.0) && near(a.a1, std::f64::consts::PI),
+            "ccw keeps the ends"
+        );
         assert!(
             near(b.a0, 0.0) && near(b.a1, std::f64::consts::PI),
             "cw swaps the ends: still the upper half"
         );
         // the other side: (1,0) -> (0,-1) -> (-1,0) is clockwise, the lower half
-        ds.add_arc(v2(1.0, 0.0), v2(0.0, -1.0), v2(-1.0, 0.0)).unwrap();
+        ds.add_arc(v2(1.0, 0.0), v2(0.0, -1.0), v2(-1.0, 0.0))
+            .unwrap();
         let c = ds.list[0].u.arcs.last().unwrap();
         assert!(near(c.a0, std::f64::consts::PI) && near(c.a1, std::f64::consts::TAU));
         let got = arcs(&export(&ds), "A-ARC");
@@ -516,9 +562,12 @@ mod tests {
     #[test]
     fn arc_a0_normalised_ccw_and_cw() {
         let (_ed, mut ds) = setup();
-        ds.add_arc(v2(1.0, 0.0), v2(0.0, 1.0), v2(-1.0, 0.0)).unwrap();
-        ds.add_arc(v2(-1.0, 0.0), v2(0.0, 1.0), v2(1.0, 0.0)).unwrap();
-        ds.add_arc(v2(0.0, -1.0), v2(1.0, 0.0), v2(0.0, 1.0)).unwrap();
+        ds.add_arc(v2(1.0, 0.0), v2(0.0, 1.0), v2(-1.0, 0.0))
+            .unwrap();
+        ds.add_arc(v2(-1.0, 0.0), v2(0.0, 1.0), v2(1.0, 0.0))
+            .unwrap();
+        ds.add_arc(v2(0.0, -1.0), v2(1.0, 0.0), v2(0.0, 1.0))
+            .unwrap();
         for x in &ds.list[0].u.arcs[ds.list[0].u.arcs.len() - 3..] {
             assert!(x.a0 >= 0.0 && x.a0 < std::f64::consts::TAU, "a0 {}", x.a0);
         }
@@ -528,7 +577,8 @@ mod tests {
     fn arc_below_x_axis_a0_positive() {
         let (_ed, mut ds) = setup();
         // ccw from (0,-1) through (1,0) to (0,1): the start sits below the x axis
-        ds.add_arc(v2(0.0, -1.0), v2(1.0, 0.0), v2(0.0, 1.0)).unwrap();
+        ds.add_arc(v2(0.0, -1.0), v2(1.0, 0.0), v2(0.0, 1.0))
+            .unwrap();
         let a = ds.list[0].u.arcs.last().unwrap();
         assert!(near(a.a0, 3.0 * std::f64::consts::FRAC_PI_2), "a0 {}", a.a0);
         assert!(near(a.a1 - a.a0, std::f64::consts::PI));
@@ -539,13 +589,21 @@ mod tests {
         let (_ed, mut ds) = setup();
         // quarter ccw starting below the axis, then the same ends clockwise (three quarters)
         let h = std::f64::consts::FRAC_1_SQRT_2;
-        ds.add_arc(v2(0.0, -1.0), v2(h, -h), v2(1.0, 0.0))
-            .unwrap();
+        ds.add_arc(v2(0.0, -1.0), v2(h, -h), v2(1.0, 0.0)).unwrap();
         let a = ds.list[0].u.arcs.last().unwrap();
-        assert!(near(a.a1 - a.a0, std::f64::consts::FRAC_PI_2), "sweep {}", a.a1 - a.a0);
-        ds.add_arc(v2(0.0, -1.0), v2(-1.0, 0.0), v2(1.0, 0.0)).unwrap();
+        assert!(
+            near(a.a1 - a.a0, std::f64::consts::FRAC_PI_2),
+            "sweep {}",
+            a.a1 - a.a0
+        );
+        ds.add_arc(v2(0.0, -1.0), v2(-1.0, 0.0), v2(1.0, 0.0))
+            .unwrap();
         let b = ds.list[0].u.arcs.last().unwrap();
-        assert!(near(b.a1 - b.a0, 3.0 * std::f64::consts::FRAC_PI_2), "sweep {}", b.a1 - b.a0);
+        assert!(
+            near(b.a1 - b.a0, 3.0 * std::f64::consts::FRAC_PI_2),
+            "sweep {}",
+            b.a1 - b.a0
+        );
         assert!(b.a0 >= 0.0 && b.a0 < std::f64::consts::TAU);
     }
 
@@ -559,8 +617,12 @@ mod tests {
         assert!(ds.add_circle(v2(0.0, 0.0), f64::NAN).is_err());
         assert!(ds.add_circle(v2(f64::NAN, 0.0), 1.0).is_err());
         // three points on one line, and a repeated point
-        assert!(ds.add_arc(v2(0.0, 0.0), v2(1.0, 0.0), v2(2.0, 0.0)).is_err());
-        assert!(ds.add_arc(v2(0.0, 0.0), v2(0.0, 0.0), v2(2.0, 0.0)).is_err());
+        assert!(ds
+            .add_arc(v2(0.0, 0.0), v2(1.0, 0.0), v2(2.0, 0.0))
+            .is_err());
+        assert!(ds
+            .add_arc(v2(0.0, 0.0), v2(0.0, 0.0), v2(2.0, 0.0))
+            .is_err());
         // a typed radius of zero or no number
         let level = ed.level;
         ds.edit.draw = Some(vec![]);
@@ -568,7 +630,11 @@ mod tests {
         for t in ["0", "abc"] {
             ds.edit.add.radius = t.into();
             assert!(ds.draw_click(level, v2(5.0, 5.0), 0.0));
-            assert_eq!(ds.edit.draw.as_ref().map(|v| v.len()), Some(0), "the bad click is dropped");
+            assert_eq!(
+                ds.edit.draw.as_ref().map(|v| v.len()),
+                Some(0),
+                "the bad click is dropped"
+            );
         }
         ds.sync_undo(&mut ed);
         assert_eq!(ed.undo_len(), n0, "no step for a refused shape");
@@ -582,9 +648,25 @@ mod tests {
         let cyrillic = |s: &str| s.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c));
         let c = Catalog::new(Lang::En);
         let keys = [
-            "line", "text", "circle", "arc", "text_hint", "scale", "scale_tip", "add_text",
-            "radius", "radius_hint", "radius_tip", "add_circle", "arc_points", "st.point_bad",
-            "st.radius_bad", "st.arc_bad", "st.text_added", "st.circle_added", "st.arc_added",
+            "line",
+            "text",
+            "circle",
+            "arc",
+            "text_hint",
+            "scale",
+            "scale_tip",
+            "add_text",
+            "radius",
+            "radius_hint",
+            "radius_tip",
+            "add_circle",
+            "arc_points",
+            "st.point_bad",
+            "st.radius_bad",
+            "st.arc_bad",
+            "st.text_added",
+            "st.circle_added",
+            "st.arc_added",
         ];
         for k in keys {
             let k = format!("dwg_add.{k}");
@@ -602,7 +684,8 @@ mod tests {
         let n0 = ed.undo_len();
         ds.add_text(v2(1.0, 1.0), "T").unwrap();
         ds.add_circle(v2(2.0, 2.0), 0.5).unwrap();
-        ds.add_arc(v2(1.0, 0.0), v2(0.0, 1.0), v2(-1.0, 0.0)).unwrap();
+        ds.add_arc(v2(1.0, 0.0), v2(0.0, 1.0), v2(-1.0, 0.0))
+            .unwrap();
         ds.sync_undo(&mut ed);
         assert_eq!(ed.undo_len(), n0 + 3);
         let full = ds.list[0].u.clone();

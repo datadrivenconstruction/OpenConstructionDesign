@@ -9,7 +9,11 @@ fn built(v: J) -> GProject {
     let p = build_project(&s).unwrap_or_else(|e| panic!("{e}"));
     let g = check_project(&s, &p);
     assert!(g.passed(), "{:?}", g.failures);
-    let dim: Vec<&String> = g.warnings.iter().filter(|w| w.contains("glazing")).collect();
+    let dim: Vec<&String> = g
+        .warnings
+        .iter()
+        .filter(|w| w.contains("glazing"))
+        .collect();
     assert!(dim.is_empty(), "habitable rooms under 1/8 glazing: {dim:?}");
     p
 }
@@ -27,7 +31,11 @@ fn area(poly: &[(f64, f64)]) -> f64 {
 }
 
 fn kinds(p: &GProject, floor: usize, k: RoomKind) -> usize {
-    p.storeys[floor].rooms.iter().filter(|r| r.kind == k).count()
+    p.storeys[floor]
+        .rooms
+        .iter()
+        .filter(|r| r.kind == k)
+        .count()
 }
 
 /// Storage area over the net room area of each floor.
@@ -61,12 +69,20 @@ fn assert_programme_quality(p: &GProject, what: &str) {
     }
     if p.storeys.len() == 1 {
         assert!(p.storeys[0].layout.stairs.is_empty(), "{what}");
-        assert_eq!(kinds(p, 0, RoomKind::Stair), 0, "{what}: stair room on one storey");
+        assert_eq!(
+            kinds(p, 0, RoomKind::Stair),
+            0,
+            "{what}: stair room on one storey"
+        );
     }
     for (k, s) in p.storeys.iter().enumerate() {
         let habitable = s.rooms.iter().filter(|r| r.kind.habitable()).count();
         let windows = s.layout.openings.iter().filter(|o| !o.door).count();
-        assert!(windows >= habitable, "{what} floor {}: {windows} windows", k + 1);
+        assert!(
+            windows >= habitable,
+            "{what} floor {}: {windows} windows",
+            k + 1
+        );
     }
 }
 
@@ -106,7 +122,10 @@ fn a_house_takes_a_hall_and_its_defaults_are_a_full_home() {
         let p = built(json!({"typology": "house", "floors": floors}));
         let all = |k| (0..p.storeys.len()).map(|f| kinds(&p, f, k)).sum::<usize>();
         assert!(all(RoomKind::Bedroom) >= 2, "{floors}");
-        assert!(all(RoomKind::Bath) >= 1 && all(RoomKind::Kitchen) == 1, "{floors}");
+        assert!(
+            all(RoomKind::Bath) >= 1 && all(RoomKind::Kitchen) == 1,
+            "{floors}"
+        );
         assert!(all(RoomKind::Living) == 1, "{floors}");
         assert_programme_quality(&p, &format!("house {floors}"));
     }
@@ -123,7 +142,11 @@ fn an_office_has_no_giant_storerooms_or_school_rooms() {
             {"kind": "staff", "area": 18}, {"kind": "wc", "area": 6, "count": 2},
             {"kind": "storage", "area": 10}]});
     let teacher = "\u{423}\u{447}\u{438}\u{442}\u{435}\u{43b}\u{44c}\u{441}\u{43a}\u{430}\u{44f}";
-    for v in [brief, json!({"typology": "office", "lang": "ru"}), json!({"typology": "office"})] {
+    for v in [
+        brief,
+        json!({"typology": "office", "lang": "ru"}),
+        json!({"typology": "office"}),
+    ] {
         let p = built(v.clone());
         assert_programme_quality(&p, &v.to_string());
         let n = names(&p);

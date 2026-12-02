@@ -27,17 +27,26 @@ fn a_platform_added_at_200_m_sits_on_the_tower_alone() {
     let (pf, _) = build_frame(&json!({"kind": "tower_platform", "at": 200}), 0).unwrap();
     assert_eq!(pf.decks.len(), 1);
     assert!((pf.decks[0].z - 200.0).abs() < 1e-9);
-    assert!(pf.nodes.iter().all(|p| (195.0..=205.0).contains(&p.z)), "all within the band");
+    assert!(
+        pf.nodes.iter().all(|p| (195.0..=205.0).contains(&p.z)),
+        "all within the band"
+    );
     // the deck's corners, top and bottom of its truss, sit on the tower's corner chords
     let w = pf.decks[0].half;
     for (x, y) in [(w, w), (-w, w), (-w, -w), (w, -w)] {
         for z in [200.0, 198.5] {
             let d = gap(&tower, ddc_geom::v3(x, y, z));
-            assert!(d < 0.3, "corner ({x:.1}, {y:.1}, {z}) is {d:.3} m off the tower");
+            assert!(
+                d < 0.3,
+                "corner ({x:.1}, {y:.1}, {z}) is {d:.3} m off the tower"
+            );
         }
     }
     // a platform where one already is, or above the top, is refused
     for at in [115.7, 299.5] {
-        assert!(build_frame(&json!({"kind": "tower_platform", "at": at}), 0).is_err(), "{at}");
+        assert!(
+            build_frame(&json!({"kind": "tower_platform", "at": at}), 0).is_err(),
+            "{at}"
+        );
     }
 }

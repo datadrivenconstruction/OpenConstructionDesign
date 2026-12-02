@@ -29,8 +29,18 @@ fn cube(o: [f32; 3], s: f32) -> (Vec<[f32; 3]>, Vec<[u32; 3]>) {
         })
         .collect();
     let t = vec![
-        [0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4],
-        [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5],
+        [0, 2, 1],
+        [1, 2, 3],
+        [4, 5, 6],
+        [5, 7, 6],
+        [0, 1, 4],
+        [1, 5, 4],
+        [2, 6, 3],
+        [3, 6, 7],
+        [0, 4, 2],
+        [2, 4, 6],
+        [1, 3, 5],
+        [3, 7, 5],
     ];
     (p, t)
 }
@@ -45,7 +55,8 @@ fn big() -> MeshSet {
         let (x, y) = ((i % SIDE) as f32 * 1.5, (i / SIDE) as f32 * 1.5);
         let (p, t) = cube([x, y, 0.0], 1.0);
         let extras = json!({"ddc": {"table": "wall", "id": i + 1, "category": "Walls"}});
-        s.add_part(&format!("cube {i}"), mats[i % 2], &p, &t, extras).unwrap();
+        s.add_part(&format!("cube {i}"), mats[i % 2], &p, &t, extras)
+            .unwrap();
     }
     MeshSet::from_gltf(&s)
 }
@@ -77,8 +88,12 @@ fn fifty_thousand_triangles_round_trip_in_time() {
     assert_eq!(set.parts.len(), SIDE * ROWS);
 
     for u in [Units::Metre, Units::Millimetre] {
-        let b = timed(&format!("stl write {u:?}"), || stl::write_binary(&set, u).unwrap());
-        let (back, _) = timed(&format!("stl read {u:?}"), || stl::read_bytes(&b, "big.stl", u, None).unwrap());
+        let b = timed(&format!("stl write {u:?}"), || {
+            stl::write_binary(&set, u).unwrap()
+        });
+        let (back, _) = timed(&format!("stl read {u:?}"), || {
+            stl::read_bytes(&b, "big.stl", u, None).unwrap()
+        });
         same_shape("stl", &set, &back, 1e-4);
     }
 
@@ -97,10 +112,13 @@ fn fifty_thousand_triangles_round_trip_in_time() {
     let m = sc.material("m", [1.0, 1.0, 1.0, 1.0], json!(null));
     for p in &set.parts {
         let pos: Vec<[f32; 3]> = p.positions.iter().map(|v| v.map(|x| x as f32)).collect();
-        sc.add_part(&p.name, m, &pos, &p.triangles, json!(null)).unwrap();
+        sc.add_part(&p.name, m, &pos, &p.triangles, json!(null))
+            .unwrap();
     }
     let glb = timed("glb write", || gltf::write_glb(&sc).unwrap());
-    let (back, _) = timed("glb read", || gltf::read_bytes(&glb, "big.glb", None, None).unwrap());
+    let (back, _) = timed("glb read", || {
+        gltf::read_bytes(&glb, "big.glb", None, None).unwrap()
+    });
     same_shape("glb", &set, &back, 1e-5);
 
     #[cfg(feature = "dxf-write")]
@@ -110,12 +128,18 @@ fn fifty_thousand_triangles_round_trip_in_time() {
         let (txt, st) = timed("dxf write", || mesh_dxf::write_string(&set, &opt).unwrap());
         assert_eq!(st.faces, TRIS);
         let doc = timed("dxf read", || ddc_io::dxf::read_str(&txt).unwrap());
-        assert!(doc.entities.len() >= TRIS, "{} entities", doc.entities.len());
+        assert!(
+            doc.entities.len() >= TRIS,
+            "{} entities",
+            doc.entities.len()
+        );
     }
 
     let mut model = Model::open(":memory:").unwrap();
     model.add_level("L1", 0.0).unwrap();
-    let st = timed("import into model", || meshx::import_into(&mut model, &set, "big.stl", None).unwrap());
+    let st = timed("import into model", || {
+        meshx::import_into(&mut model, &set, "big.stl", None).unwrap()
+    });
     assert_eq!(st.meshes, SIDE * ROWS);
     assert_eq!(st.triangles, TRIS);
 }

@@ -133,7 +133,9 @@ pub enum ModelStep {
     /// A resolved wall type edit or import.
     TypeLib(ddc_model::TypeLibStep),
     /// A family defined from structured JSON; it lands as a draft.
-    DefineFamily { json: String },
+    DefineFamily {
+        json: String,
+    },
     /// Geometry ops of one plan item as an envelope; `made` is what the ops created, in order.
     Geometry {
         env: Box<ddc_ops::Envelope>,
@@ -185,11 +187,20 @@ pub enum ModelStep {
 
 /// The frame's rows, then its connections when `joints`. Both run inside the plan's `atomic`
 /// (one undo step, all or nothing); nodes a connection cannot be built on are skipped, not fatal.
-fn add_frame(m: &mut Model, level: i64, f: &ddc_geom::steel::lattice::Frame, joints: bool) -> Result<Vec<(&'static str, i64)>, Error> {
+fn add_frame(
+    m: &mut Model,
+    level: i64,
+    f: &ddc_geom::steel::lattice::Frame,
+    joints: bool,
+) -> Result<Vec<(&'static str, i64)>, Error> {
     let ids = m.add_steel_frame(level, f)?;
     let mut keys = steel_keys(&ids);
     if joints {
-        keys.extend(m.connect_steel_frame(&ids)?.into_iter().map(|i| ("steel_conn", i)));
+        keys.extend(
+            m.connect_steel_frame(&ids)?
+                .into_iter()
+                .map(|i| ("steel_conn", i)),
+        );
     }
     Ok(keys)
 }
@@ -391,7 +402,10 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
             match m.define_family_json(json)? {
                 Ok(_) => {}
                 Err(r) => {
-                    return Err(Error::Invalid(format!("family {}: {} ({})", r.path, r.msg, r.code)))
+                    return Err(Error::Invalid(format!(
+                        "family {}: {} ({})",
+                        r.path, r.msg, r.code
+                    )))
                 }
             }
             vec![]
@@ -399,7 +413,9 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         ModelStep::Geometry { env, .. } => {
             geometry_rows(m, env)?.into_iter().map(|k| k.1).collect()
         }
-        ModelStep::Script { env, slot0, item, .. } => {
+        ModelStep::Script {
+            env, slot0, item, ..
+        } => {
             let r = m
                 .apply_envelope_step(env)
                 .map_err(|r| Error::Invalid(r.to_string()))?;
@@ -417,8 +433,7 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
                     };
                     m.recipe_add(&rec, &parts)?;
                 }
-                Some(id) => {
-                    m.recipe_update(
+                Some(id) => m.recipe_update(
                     id,
                     &item.params_json,
                     &item.hash,
@@ -426,8 +441,7 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
                     &item.gone,
                     &parts,
                     &item.refit,
-                )?
-                }
+                )?,
             }
             r.created
                 .iter()
@@ -490,12 +504,19 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
             m.apply_drawing_set(p)?;
             vec![]
         }
-        ModelStep::Tool { step, .. } => {
-            super::modify_plan::run(m, step)?.into_iter().map(|r| r.1).collect()
-        }
-        ModelStep::SteelFrame { level, frame, joints, .. } => {
-            add_frame(m, *level, frame, *joints)?.into_iter().map(|k| k.1).collect()
-        }
+        ModelStep::Tool { step, .. } => super::modify_plan::run(m, step)?
+            .into_iter()
+            .map(|r| r.1)
+            .collect(),
+        ModelStep::SteelFrame {
+            level,
+            frame,
+            joints,
+            ..
+        } => add_frame(m, *level, frame, *joints)?
+            .into_iter()
+            .map(|k| k.1)
+            .collect(),
     })
 }
 
@@ -507,11 +528,20 @@ fn solid_row(m: &mut Model, id: i64, spandrel: f64, reset: bool) -> Result<(), E
     if spandrel <= 0.0 && !reset {
         return Ok(());
     }
-    let panel = |kind| ddc_model::PanelSpec { kind, name: String::new(), swing_side: false, swing_hinge: false };
+    let panel = |kind| ddc_model::PanelSpec {
+        kind,
+        name: String::new(),
+        swing_side: false,
+        swing_hinge: false,
+    };
     let l = m.curtain_layout(id)?;
     let mut edits = vec![];
     for (c, cur) in l.layout.cells.iter().zip(&l.panels) {
-        let want = if c.j == 0 && spandrel > 0.0 { Solid } else { Glazed };
+        let want = if c.j == 0 && spandrel > 0.0 {
+            Solid
+        } else {
+            Glazed
+        };
         if cur.kind != want && matches!(cur.kind, Glazed | Solid) {
             edits.push((c.i as u32, c.j as u32, panel(want)));
         }
@@ -602,7 +632,13 @@ pub fn fill(m: &mut Model, s: &mut ModelStep) -> Result<Vec<i64>, Error> {
         *expect = super::modify_plan::run(m, step)?;
         return Ok(expect.iter().map(|r| r.1).collect());
     }
-    if let ModelStep::SteelFrame { level, frame, expect, joints } = s {
+    if let ModelStep::SteelFrame {
+        level,
+        frame,
+        expect,
+        joints,
+    } = s
+    {
         *expect = add_frame(m, *level, frame, *joints)?;
         return Ok(expect.iter().map(|k| k.1).collect());
     }
@@ -626,7 +662,11 @@ pub fn fill(m: &mut Model, s: &mut ModelStep) -> Result<Vec<i64>, Error> {
         ModelStep::Add { expect, .. } => *expect = ids.first().copied().unwrap_or(0),
         ModelStep::Script { env, made, .. } => {
             let cats = geometry_cats(env);
-            *made = cats.into_iter().map(made_table).zip(ids.iter().copied()).collect();
+            *made = cats
+                .into_iter()
+                .map(made_table)
+                .zip(ids.iter().copied())
+                .collect();
         }
         _ => {}
     }
@@ -692,7 +732,10 @@ pub fn param_cells(steps: &[ModelStep]) -> Vec<(String, i64, String)> {
     for s in steps {
         if let ModelStep::Edits(es) = s {
             for e in es {
-                if let Edit::ParamValue { param, kind, id, .. } = e {
+                if let Edit::ParamValue {
+                    param, kind, id, ..
+                } = e
+                {
                     let c = (kind.clone(), *id, param.clone());
                     if !out.contains(&c) {
                         out.push(c);
@@ -732,7 +775,14 @@ fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
     let step = std::rc::Rc::new(std::cell::Cell::new(0usize));
     let n = steps.len();
     let at = step.clone();
-    let sink = Box::new(move |rows| report(Part { rows, step: at.get(), steps: n, last: false }));
+    let sink = Box::new(move |rows| {
+        report(Part {
+            rows,
+            step: at.get(),
+            steps: n,
+            last: false,
+        })
+    });
     let (r, rows) = ddc_model::with_row_progress(APPLY_PART, sink, || {
         m.with_derived_held(|m| {
             for (i, s) in steps.iter().enumerate() {
@@ -743,7 +793,12 @@ fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
         })
     });
     r?;
-    report(Part { rows, step: n, steps: n, last: true });
+    report(Part {
+        rows,
+        step: n,
+        steps: n,
+        last: true,
+    });
     Ok(())
 }
 
@@ -789,7 +844,10 @@ pub fn with_progress<T>(sink: Sink, body: impl FnOnce() -> T) -> T {
 }
 
 fn cell_refs(cells: &[(String, i64, String)]) -> Vec<(&str, i64, &str)> {
-    cells.iter().map(|(t, id, n)| (t.as_str(), *id, n.as_str())).collect()
+    cells
+        .iter()
+        .map(|(t, id, n)| (t.as_str(), *id, n.as_str()))
+        .collect()
 }
 
 /// The values of the parameter cells a plan writes, read before it runs: after it,
@@ -869,7 +927,14 @@ pub fn apply_begin(
         }
     }));
     let before = ed.op_before();
-    Ok((Pending { before, top, pushes }, op))
+    Ok((
+        Pending {
+            before,
+            top,
+            pushes,
+        },
+        op,
+    ))
 }
 
 /// The second half of [`apply_merge_verified_src`], once `op` is written: the undo step, the
@@ -881,7 +946,11 @@ pub fn apply_end(
     wrote: crate::editor::OpWritten,
     check: &mut dyn FnMut(&mut Editor, i64) -> Result<(), AiError>,
 ) -> Result<Option<AiError>, AiError> {
-    let Pending { before, top, pushes } = pending;
+    let Pending {
+        before,
+        top,
+        pushes,
+    } = pending;
     let reload = match ed.op_done(before, op, wrote) {
         Ok(()) => None,
         // a failed journal read after a commit falls back to the pushed undo step
@@ -892,7 +961,10 @@ pub fn apply_end(
     };
     check(ed, top)?;
     if reload.is_none() {
-        ed.say(crate::status::Severity::Info, crate::tr("undo.ai_applied", &[]));
+        ed.say(
+            crate::status::Severity::Info,
+            crate::tr("undo.ai_applied", &[]),
+        );
         ed.offer_undo();
     }
     Ok(reload)
@@ -939,8 +1011,14 @@ mod tests {
         );
         assert_eq!(apply_merge_checked(&mut ed, &p, None), Ok(None));
         assert_eq!(ed.pushes, pushes + 1, "one Apply, one undo step");
-        assert!(committed(bad(), top, ed.pushes != pushes), "the pushed step decides");
-        assert!(committed(ed.model.op_top(), top, false), "a good read decides");
+        assert!(
+            committed(bad(), top, ed.pushes != pushes),
+            "the pushed step decides"
+        );
+        assert!(
+            committed(ed.model.op_top(), top, false),
+            "a good read decides"
+        );
     }
 
     fn box_form(w: f64, z0: f64, z1: f64) -> serde_json::Value {
@@ -967,7 +1045,10 @@ mod tests {
         ];
         let ops = super::super::geo_tools::geo_ops(0, &ops).unwrap();
         let env = super::super::geo_tools::envelope_of(ops, "t").unwrap();
-        let mut step = ModelStep::Geometry { env: Box::new(env), made: vec![] };
+        let mut step = ModelStep::Geometry {
+            env: Box::new(env),
+            made: vec![],
+        };
         let ids = fill(&mut ed.model, &mut step).unwrap();
         let keys = created_keys(&step);
         assert_eq!(keys.len(), 3, "base, tool body and result: {keys:?}");
@@ -986,18 +1067,32 @@ mod tests {
             .map(|c| {
                 let at = c * per;
                 ModelStep::Walls {
-                    specs: (0..per).map(|i| wall(&ed, 10.0 * (at + i) as f64)).collect(),
+                    specs: (0..per)
+                        .map(|i| wall(&ed, 10.0 * (at + i) as f64))
+                        .collect(),
                     expect: (0..per as i64).map(|i| first + at as i64 + i).collect(),
                 }
             })
             .collect();
         let p = plan(&ed, steps);
         apply(&mut ed, &p).unwrap();
-        let n: i64 = ed.model.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap();
+        let n: i64 = ed
+            .model
+            .sql()
+            .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(n, 2424);
-        assert_eq!(ed.model.op_top().unwrap(), top + 1, "one undo step for all of it");
+        assert_eq!(
+            ed.model.op_top().unwrap(),
+            top + 1,
+            "one undo step for all of it"
+        );
         ed.undo();
-        let n: i64 = ed.model.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap();
+        let n: i64 = ed
+            .model
+            .sql()
+            .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(n, 0, "the one undo takes all 2424 walls back");
     }
 
@@ -1132,11 +1227,19 @@ mod tests {
         );
         let note = Some("widest entrance".to_string());
         apply_merge_checked(&mut ed, &p, Some((id, note.clone()))).unwrap();
-        assert_eq!(ed.model.op_top().unwrap(), top + 1, "one journal entry, one undo step");
+        assert_eq!(
+            ed.model.op_top().unwrap(),
+            top + 1,
+            "one journal entry, one undo step"
+        );
         assert_eq!(opt_status(&ed, id), (Merged, note.clone()));
         ed.undo();
         assert_eq!(ed.model.op_top().unwrap(), top);
-        assert_eq!(opt_status(&ed, id), (Draft, None), "undo reverts the merged mark");
+        assert_eq!(
+            opt_status(&ed, id),
+            (Draft, None),
+            "undo reverts the merged mark"
+        );
         ed.redo();
         assert_eq!(ed.model.op_top().unwrap(), top + 1);
         assert_eq!(opt_status(&ed, id), (Merged, note), "redo restores it");
@@ -1219,7 +1322,10 @@ mod tests {
     fn an_ai_apply_records_the_source_of_the_values_it_changed() {
         use ddc_model::{PVal, ParamSpec, ParamType, SrcKind, ValueSrc};
         let mut ed = Editor::new_in_memory().unwrap();
-        let ids = ed.model.add_walls(&[wall(&ed, 0.0), wall(&ed, 10.0)]).unwrap();
+        let ids = ed
+            .model
+            .add_walls(&[wall(&ed, 0.0), wall(&ed, 10.0)])
+            .unwrap();
         ed.model
             .add_param(&ParamSpec {
                 name: "Fire".into(),
@@ -1238,7 +1344,13 @@ mod tests {
             value: Some(PVal::Text(v.into())),
         };
         ed.model.apply_edits(&[set(ids[1], "EI30")]).unwrap();
-        let p = plan(&ed, vec![ModelStep::Edits(vec![set(ids[0], "EI60"), set(ids[1], "EI30")])]);
+        let p = plan(
+            &ed,
+            vec![ModelStep::Edits(vec![
+                set(ids[0], "EI60"),
+                set(ids[1], "EI30"),
+            ])],
+        );
         let src = ValueSrc::ai(SrcKind::Ai, 1_700_000_000, "s", "s#1", "fill fire ratings");
         let pushes = ed.pushes;
         let r = apply_merge_verified_src(&mut ed, &p, None, Some(src.clone()), &mut |_, _| Ok(()));
@@ -1258,11 +1370,17 @@ mod tests {
 
     /// Every value record row, rowid included, in rowid order.
     fn src_rows(m: &Model) -> Vec<Vec<String>> {
-        let mut q = m.sql().prepare("SELECT rowid, * FROM value_src ORDER BY rowid").unwrap();
+        let mut q = m
+            .sql()
+            .prepare("SELECT rowid, * FROM value_src ORDER BY rowid")
+            .unwrap();
         let n = q.column_count();
         q.query_map([], |r| {
             (0..n)
-                .map(|i| r.get::<_, rusqlite::types::Value>(i).map(|v| format!("{v:?}")))
+                .map(|i| {
+                    r.get::<_, rusqlite::types::Value>(i)
+                        .map(|v| format!("{v:?}"))
+                })
                 .collect::<rusqlite::Result<Vec<String>>>()
         })
         .unwrap()
@@ -1277,7 +1395,10 @@ mod tests {
     fn apply_records_undo_exactly_and_the_scratch_copy_gets_the_same_rows() {
         use ddc_model::{PVal, ParamSpec, ParamType, SrcKind, ValueSrc};
         let mut ed = Editor::new_in_memory().unwrap();
-        let ids = ed.model.add_walls(&[wall(&ed, 0.0), wall(&ed, 10.0)]).unwrap();
+        let ids = ed
+            .model
+            .add_walls(&[wall(&ed, 0.0), wall(&ed, 10.0)])
+            .unwrap();
         ed.model
             .add_param(&ParamSpec {
                 name: "Fire".into(),
@@ -1295,7 +1416,9 @@ mod tests {
             id,
             value: Some(PVal::Text(v.into())),
         };
-        ed.model.apply_edits(&[set(ids[0], "EI30"), set(ids[1], "EI30")]).unwrap();
+        ed.model
+            .apply_edits(&[set(ids[0], "EI30"), set(ids[1], "EI30")])
+            .unwrap();
         let old = ValueSrc::new(SrcKind::Xlsx, 1_600_000_000);
         let both = [("wall", ids[0], "Fire"), ("wall", ids[1], "Fire")];
         assert_eq!(ed.model.record_value_src(&both, &old).unwrap(), 2);
@@ -1309,7 +1432,10 @@ mod tests {
         ed.model.snapshot_to(&base_p).unwrap();
         ed.model.snapshot_to(&work_p).unwrap();
 
-        let steps = vec![ModelStep::Edits(vec![set(ids[0], "EI60"), set(ids[1], "EI30")])];
+        let steps = vec![ModelStep::Edits(vec![
+            set(ids[0], "EI60"),
+            set(ids[1], "EI30"),
+        ])];
         let p = plan(&ed, steps.clone());
         let src = ValueSrc::ai(SrcKind::Ai, 1_700_000_000, "s", "s#1", "fill fire ratings");
         let pushes = ed.pushes;
@@ -1335,7 +1461,11 @@ mod tests {
         }
 
         ed.undo();
-        assert_eq!(src_rows(&ed.model), prior, "undo restores the exact prior rows");
+        assert_eq!(
+            src_rows(&ed.model),
+            prior,
+            "undo restores the exact prior rows"
+        );
         ed.redo();
         assert_eq!(src_rows(&ed.model), applied, "redo re-adds the same rows");
         let _ = std::fs::remove_dir_all(&dir);

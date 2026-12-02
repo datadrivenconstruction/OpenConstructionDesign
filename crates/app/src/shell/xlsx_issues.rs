@@ -7,8 +7,8 @@
 use crate::tr_lang;
 use ddc_io::xlsx::{Report, SheetIssue, SheetIssueKind};
 use ddc_ui::theme::{space, stroke};
-use ddc_ui::Theme;
 use ddc_ui::widgets::{self, surface::Tone};
+use ddc_ui::Theme;
 use egui::{self, RichText};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,16 +98,20 @@ fn count_arg(n: usize) -> Vec<(&'static str, String)> {
 }
 
 fn quoted(names: impl Iterator<Item = String>) -> String {
-    names.map(|f| format!("'{f}'")).collect::<Vec<_>>().join(", ")
+    names
+        .map(|f| format!("'{f}'"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// The line naming one sheet that was not read, with its reason.
 fn sheet_note(s: &SheetIssue) -> Msg {
     let sheet = ("sheet", s.sheet.clone());
     match s.kind {
-        SheetIssueKind::Empty if s.kept > 0 => {
-            Msg::new("xlsx_issues.empty_kept", vec![sheet, ("n", s.kept.to_string())])
-        }
+        SheetIssueKind::Empty if s.kept > 0 => Msg::new(
+            "xlsx_issues.empty_kept",
+            vec![sheet, ("n", s.kept.to_string())],
+        ),
         SheetIssueKind::Empty => Msg::new("xlsx_issues.empty_none", vec![sheet]),
         SheetIssueKind::FormulasUnreadable => Msg::new("xlsx_issues.formulas", vec![sheet]),
         SheetIssueKind::Unreadable => Msg::new("xlsx_issues.unreadable", vec![sheet]),
@@ -141,14 +145,15 @@ pub fn issue_cards(r: &Report, delete_missing: bool) -> Vec<IssueCard> {
             action: IssueAction::PickConflicts,
         });
     }
-    let of_kind = |k: fn(SheetIssueKind) -> bool| {
-        r.sheet_issues.iter().filter(move |s| k(s.kind))
-    };
+    let of_kind = |k: fn(SheetIssueKind) -> bool| r.sheet_issues.iter().filter(move |s| k(s.kind));
     let missing: Vec<_> = of_kind(|k| k == SheetIssueKind::Missing).collect();
     let nm = missing.len();
     if nm > 0 {
         let detail = if nm == 1 {
-            Msg::new("xlw.sheet_missing", vec![("sheet", missing[0].sheet.clone())])
+            Msg::new(
+                "xlw.sheet_missing",
+                vec![("sheet", missing[0].sheet.clone())],
+            )
         } else {
             let sheets = quoted(missing.iter().map(|s| s.sheet.clone()));
             Msg::new("xlsx_issues.sheets_missing", vec![("sheets", sheets)])
@@ -161,7 +166,9 @@ pub fn issue_cards(r: &Report, delete_missing: bool) -> Vec<IssueCard> {
             action: IssueAction::OpenWorkbook,
         });
     }
-    let empty: Vec<Msg> = of_kind(|k| k == SheetIssueKind::Empty).map(sheet_note).collect();
+    let empty: Vec<Msg> = of_kind(|k| k == SheetIssueKind::Empty)
+        .map(sheet_note)
+        .collect();
     if !empty.is_empty() {
         v.push(IssueCard {
             kind: IssueKind::EmptySheets,
@@ -172,7 +179,10 @@ pub fn issue_cards(r: &Report, delete_missing: bool) -> Vec<IssueCard> {
         });
     }
     let bad: Vec<Msg> = of_kind(|k| {
-        matches!(k, SheetIssueKind::Unreadable | SheetIssueKind::FormulasUnreadable)
+        matches!(
+            k,
+            SheetIssueKind::Unreadable | SheetIssueKind::FormulasUnreadable
+        )
     })
     .map(sheet_note)
     .collect();
@@ -191,7 +201,11 @@ pub fn issue_cards(r: &Report, delete_missing: bool) -> Vec<IssueCard> {
             .look_alikes
             .iter()
             .map(|la| {
-                let key = if la.found.len() > 1 { "xlw.sheet_look_alike_many" } else { "xlw.sheet_look_alike" };
+                let key = if la.found.len() > 1 {
+                    "xlw.sheet_look_alike_many"
+                } else {
+                    "xlw.sheet_look_alike"
+                };
                 let found = quoted(la.found.iter().cloned());
                 Msg::new(key, vec![("found", found), ("sheet", la.expected.clone())])
             })
@@ -204,7 +218,11 @@ pub fn issue_cards(r: &Report, delete_missing: bool) -> Vec<IssueCard> {
             action: IssueAction::OpenWorkbook,
         });
     }
-    let mass = if delete_missing { r.mass_deletes() } else { Vec::new() };
+    let mass = if delete_missing {
+        r.mass_deletes()
+    } else {
+        Vec::new()
+    };
     if !mass.is_empty() {
         let list = mass
             .iter()
@@ -276,9 +294,16 @@ pub fn show(
                     if c.kind != IssueKind::NoBaseline {
                         widgets::surface::badge(ui, th, &c.count.to_string(), tone);
                     }
-                    ui.label(RichText::new(c.title.text(ru)).strong().color(s.text_primary));
+                    ui.label(
+                        RichText::new(c.title.text(ru))
+                            .strong()
+                            .color(s.text_primary),
+                    );
                 });
-                let confirm_at = if matches!(c.action, IssueAction::ConfirmMass | IssueAction::ConfirmNoBase) {
+                let confirm_at = if matches!(
+                    c.action,
+                    IssueAction::ConfirmMass | IssueAction::ConfirmNoBase
+                ) {
                     c.detail.len() - 1
                 } else {
                     usize::MAX
@@ -299,7 +324,11 @@ pub fn show(
                             Some(false) => 0,
                             None => usize::MAX,
                         };
-                        let r = ui.horizontal(|ui| widgets::segmented(ui, th, &[keep.as_str(), take.as_str()], sel)).inner;
+                        let r = ui
+                            .horizontal(|ui| {
+                                widgets::segmented(ui, th, &[keep.as_str(), take.as_str()], sel)
+                            })
+                            .inner;
                         if let Some(i) = r {
                             click = Some(CardClick::PickAll(i == 1));
                         }
@@ -307,7 +336,12 @@ pub fn show(
                     IssueAction::OpenWorkbook => {
                         let t = tr_lang(ru, "xlw.open_workbook", &[]);
                         let tip = tr_lang(ru, "xlsx_issues.open_book_tip", &[]);
-                        if widgets::Button::secondary(&t).small().show(ui, th).on_hover_text(tip).clicked() {
+                        if widgets::Button::secondary(&t)
+                            .small()
+                            .show(ui, th)
+                            .on_hover_text(tip)
+                            .clicked()
+                        {
                             click = Some(CardClick::OpenWorkbook);
                         }
                     }
@@ -329,7 +363,13 @@ mod tests {
     use ddc_io::xlsx::{Conflict, LookAlike, Rejection, SheetDeletion};
 
     fn rej(row: u32) -> Rejection {
-        Rejection { sheet: "Walls".into(), row, col: 3, column: "Height".into(), reason: "not a number".into() }
+        Rejection {
+            sheet: "Walls".into(),
+            row,
+            col: 3,
+            column: "Height".into(),
+            reason: "not a number".into(),
+        }
     }
 
     fn conflict(take: bool) -> Conflict {
@@ -352,8 +392,15 @@ mod tests {
         r.rejected.push(rej(6));
         r.conflicts.push(conflict(false));
         r.sheet_issues.push(SheetIssue::missing("Doors"));
-        r.look_alikes.push(LookAlike { expected: "Walls".into(), found: vec!["walls (2)".into()] });
-        r.deletions.push(SheetDeletion { sheet: "Walls".into(), deleted: 9, total: 10 });
+        r.look_alikes.push(LookAlike {
+            expected: "Walls".into(),
+            found: vec!["walls (2)".into()],
+        });
+        r.deletions.push(SheetDeletion {
+            sheet: "Walls".into(),
+            deleted: 9,
+            total: 10,
+        });
         r
     }
 
@@ -392,10 +439,18 @@ mod tests {
     #[test]
     fn mass_card_only_while_delete_is_on() {
         let r = full();
-        assert!(issue_cards(&r, false).iter().all(|c| c.kind != IssueKind::MassDelete));
-        assert!(issue_cards(&r, true).iter().any(|c| c.kind == IssueKind::MassDelete));
+        assert!(issue_cards(&r, false)
+            .iter()
+            .all(|c| c.kind != IssueKind::MassDelete));
+        assert!(issue_cards(&r, true)
+            .iter()
+            .any(|c| c.kind == IssueKind::MassDelete));
         let mut small = Report::default();
-        small.deletions.push(SheetDeletion { sheet: "Walls".into(), deleted: 1, total: 100 });
+        small.deletions.push(SheetDeletion {
+            sheet: "Walls".into(),
+            deleted: 1,
+            total: 100,
+        });
         assert!(issue_cards(&small, true).is_empty());
     }
 
@@ -404,7 +459,10 @@ mod tests {
         for c in issue_cards(&full(), true) {
             assert!(matches!(
                 c.action,
-                IssueAction::None | IssueAction::PickConflicts | IssueAction::OpenWorkbook | IssueAction::ConfirmMass
+                IssueAction::None
+                    | IssueAction::PickConflicts
+                    | IssueAction::OpenWorkbook
+                    | IssueAction::ConfirmMass
             ));
         }
         let c = issue_cards(&full(), true);
@@ -429,10 +487,17 @@ mod tests {
     fn unread_sheets() -> Report {
         let mut r = Report::default();
         r.sheet_issues.push(SheetIssue::missing("Doors"));
-        r.sheet_issues.push(SheetIssue::new("Walls", SheetIssueKind::Empty, 12));
-        r.sheet_issues.push(SheetIssue::new("Rooms", SheetIssueKind::Empty, 0));
-        r.sheet_issues.push(SheetIssue::new("Slabs", SheetIssueKind::Unreadable, 3));
-        r.sheet_issues.push(SheetIssue::new("Levels", SheetIssueKind::FormulasUnreadable, 2));
+        r.sheet_issues
+            .push(SheetIssue::new("Walls", SheetIssueKind::Empty, 12));
+        r.sheet_issues
+            .push(SheetIssue::new("Rooms", SheetIssueKind::Empty, 0));
+        r.sheet_issues
+            .push(SheetIssue::new("Slabs", SheetIssueKind::Unreadable, 3));
+        r.sheet_issues.push(SheetIssue::new(
+            "Levels",
+            SheetIssueKind::FormulasUnreadable,
+            2,
+        ));
         r
     }
 
@@ -448,8 +513,18 @@ mod tests {
                 (IssueKind::UnreadableSheets, 2)
             ]
         );
-        let keys: Vec<&str> = c[1].detail.iter().chain(&c[2].detail).map(|m| m.key).collect();
-        let want = ["xlsx_issues.empty_kept", "xlsx_issues.empty_none", "xlsx_issues.unreadable", "xlsx_issues.formulas"];
+        let keys: Vec<&str> = c[1]
+            .detail
+            .iter()
+            .chain(&c[2].detail)
+            .map(|m| m.key)
+            .collect();
+        let want = [
+            "xlsx_issues.empty_kept",
+            "xlsx_issues.empty_none",
+            "xlsx_issues.unreadable",
+            "xlsx_issues.formulas",
+        ];
         assert_eq!(keys, want);
         for ru in [false, true] {
             assert!(c[1].detail[0].text(ru).contains("Walls"));
@@ -469,11 +544,21 @@ mod tests {
             for m in std::iter::once(&c.title).chain(c.detail.iter()) {
                 let (en, ru) = (m.text(false), m.text(true));
                 for t in [&en, &ru] {
-                    assert!(!t.is_empty() && !t.contains('{') && t != m.key, "{}: {t}", m.key);
+                    assert!(
+                        !t.is_empty() && !t.contains('{') && t != m.key,
+                        "{}: {t}",
+                        m.key
+                    );
                 }
                 assert_ne!(en, ru, "{}", m.key);
-                assert!(ru.chars().any(|ch| ('\u{400}'..='\u{4ff}').contains(&ch)), "{ru}");
-                assert!(en.chars().all(|ch| !('\u{400}'..='\u{4ff}').contains(&ch)), "{en}");
+                assert!(
+                    ru.chars().any(|ch| ('\u{400}'..='\u{4ff}').contains(&ch)),
+                    "{ru}"
+                );
+                assert!(
+                    en.chars().all(|ch| !('\u{400}'..='\u{4ff}').contains(&ch)),
+                    "{en}"
+                );
             }
         }
     }
@@ -496,20 +581,35 @@ mod tests {
             for c in issue_cards(&full(), true) {
                 for m in std::iter::once(&c.title).chain(c.detail.iter()) {
                     let t = m.text(ru);
-                    assert!(!t.is_empty() && !t.contains('{') && t != m.key, "{} ru={ru}: {t}", m.key);
+                    assert!(
+                        !t.is_empty() && !t.contains('{') && t != m.key,
+                        "{} ru={ru}: {t}",
+                        m.key
+                    );
                 }
             }
-            for k in ["xlsx_issues.keep_model", "xlsx_issues.take_book", "xlsx_issues.open_book_tip", "xlw.open_workbook"] {
+            for k in [
+                "xlsx_issues.keep_model",
+                "xlsx_issues.take_book",
+                "xlsx_issues.open_book_tip",
+                "xlw.open_workbook",
+            ] {
                 let t = tr_lang(ru, k, &[]);
                 assert!(t != k && !t.is_empty(), "{k} ru={ru}");
             }
         }
-        assert_ne!(tr_lang(true, "xlsx_issues.keep_model", &[]), tr_lang(false, "xlsx_issues.keep_model", &[]));
+        assert_ne!(
+            tr_lang(true, "xlsx_issues.keep_model", &[]),
+            tr_lang(false, "xlsx_issues.keep_model", &[])
+        );
     }
 
     #[test]
     fn cards_paint_headless_and_report_no_click() {
-        let mut th = Theme::new(ddc_ui::theme::Mode::Light, ddc_ui::theme::Density::Comfortable);
+        let mut th = Theme::new(
+            ddc_ui::theme::Mode::Light,
+            ddc_ui::theme::Density::Comfortable,
+        );
         let cx = egui::Context::default();
         let _ = cx.run(Default::default(), |c| {
             th.apply(c);
@@ -520,7 +620,15 @@ mod tests {
         let _ = cx.run(Default::default(), |c| {
             egui::CentralPanel::default().show(c, |ui| {
                 got.push(show(ui, &th, false, &cards, Slot::Top, None, &mut confirm));
-                got.push(show(ui, &th, true, &cards, Slot::Mass, Some(true), &mut confirm));
+                got.push(show(
+                    ui,
+                    &th,
+                    true,
+                    &cards,
+                    Slot::Mass,
+                    Some(true),
+                    &mut confirm,
+                ));
             });
         });
         assert_eq!(got, [None, None]);

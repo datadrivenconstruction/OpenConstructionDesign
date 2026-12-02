@@ -244,13 +244,18 @@ impl Layer {
             l.polys.push((c, pts, closed, PhaseShow::Normal));
         }
         // the family's plan symbol; the insertion marker only for one that draws nothing
-        let lines = m.components_plan(level, ddc_model::Lod::Medium).unwrap_or_default();
+        let lines = m
+            .components_plan(level, ddc_model::Lod::Medium)
+            .unwrap_or_default();
         let mut drawn = std::collections::HashSet::new();
         for p in lines {
             if let ddc_model::ViewPrim::Edge { element, a, b, .. } = p {
-                let Some(sh) = show("comp", element) else { continue };
+                let Some(sh) = show("comp", element) else {
+                    continue;
+                };
                 drawn.insert(element);
-                l.polys.push((Cls::Comp, vec![v2(a.0, a.1), v2(b.0, b.1)], false, sh));
+                l.polys
+                    .push((Cls::Comp, vec![v2(a.0, a.1), v2(b.0, b.1)], false, sh));
             }
         }
         for id in m.components(Some(level)).unwrap_or_default() {

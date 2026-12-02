@@ -192,7 +192,11 @@ struct Resolved {
 }
 
 fn closed_path(pts: Vec<V3>, bulges: Vec<f64>) -> Path3 {
-    let mut p = Path3 { pts, bulges, smooth: None };
+    let mut p = Path3 {
+        pts,
+        bulges,
+        smooth: None,
+    };
     if let Some(&first) = p.pts.first() {
         p.pts.push(first);
     }
@@ -225,16 +229,17 @@ fn resolve(db: &Connection, p: &PathReq, level: Option<i64>) -> Result<Resolved,
             } else if bulges.len() == segs {
                 bulges.clone()
             } else {
-                return invalid(format!(
-                    "path: {} bulges for {segs} segments",
-                    bulges.len()
-                ));
+                return invalid(format!("path: {} bulges for {segs} segments", bulges.len()));
             };
             let pts: Vec<V3> = pts.iter().map(|q| v3(q[0], q[1], q[2])).collect();
             let path = if *closed {
                 closed_path(pts, bulges)
             } else {
-                Path3 { pts, bulges, smooth: None }
+                Path3 {
+                    pts,
+                    bulges,
+                    smooth: None,
+                }
             };
             Ok(Resolved {
                 level,
@@ -279,11 +284,9 @@ fn resolve(db: &Connection, p: &PathReq, level: Option<i64>) -> Result<Resolved,
         }
         PathReq::SlabEdge { slab, ring, z } => {
             let row: Option<(i64, f64)> = db
-                .query_row(
-                    "SELECT level, offset FROM slab WHERE id=?1",
-                    [slab],
-                    |r| Ok((r.get(0)?, r.get(1)?)),
-                )
+                .query_row("SELECT level, offset FROM slab WHERE id=?1", [slab], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })
                 .optional()?;
             let Some((sl, off)) = row else {
                 return invalid(format!("path: no slab {slab}"));
@@ -321,9 +324,8 @@ fn resolve(db: &Connection, p: &PathReq, level: Option<i64>) -> Result<Resolved,
                     "path: polyline {polyline} belongs to a block definition"
                 ));
             }
-            let mut st = db.prepare(
-                "SELECT x, y, bulge FROM d_vertex WHERE polyline=?1 ORDER BY idx",
-            )?;
+            let mut st =
+                db.prepare("SELECT x, y, bulge FROM d_vertex WHERE polyline=?1 ORDER BY idx")?;
             let vs: Vec<(f64, f64, f64)> = st
                 .query_map([polyline], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
                 .collect::<Result<_, _>>()?;
@@ -346,7 +348,8 @@ fn resolve(db: &Connection, p: &PathReq, level: Option<i64>) -> Result<Resolved,
             let level = need_level(level, "a curve path")?;
             elevation(db, level)?;
             let sm = Smooth::new(v3(start[0], start[1], start[2]), segs.clone());
-            sm.geos().map_err(|e| Error::Invalid(format!("path: {e}")))?;
+            sm.geos()
+                .map_err(|e| Error::Invalid(format!("path: {e}")))?;
             let closed = sm.closed();
             Ok(Resolved {
                 level,
@@ -512,7 +515,13 @@ fn smooth_sweep(
         Some(sm) => sm,
         None => Smooth::from_polyline(&p.path.pts, &p.path.bulges),
     };
-    let law = |a: f64, b: f64| if st.ease { Law::Ease(a, b) } else { Law::Linear(a, b) };
+    let law = |a: f64, b: f64| {
+        if st.ease {
+            Law::Ease(a, b)
+        } else {
+            Law::Linear(a, b)
+        }
+    };
     sm.twist = law(0.0, r.twist);
     sm.scale = law(1.0, r.scale);
     sm.roll = st.roll;
@@ -568,13 +577,7 @@ fn twisted_sweep(
     let mut sections: Vec<(Vec<(f64, f64)>, f64)> = (0..=n)
         .map(|k| {
             let t = k as f64 / n as f64;
-            let ring = xform_ring(
-                &base,
-                1.0 + (r.scale - 1.0) * t,
-                r.twist * t,
-                a.x,
-                a.y,
-            );
+            let ring = xform_ring(&base, 1.0 + (r.scale - 1.0) * t, r.twist * t, a.x, a.y);
             (plan_ring(&ring), a.z + (b.z - a.z) * t)
         })
         .collect();

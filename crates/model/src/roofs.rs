@@ -348,7 +348,11 @@ fn wall_top(db: &Connection, wall: i64, roof: &Roof, t: f64) -> Result<Vec<(f64,
 
 /// Recomputes the profiles of walls attached to roof `id` (with snapshots for undo).
 pub(crate) fn reattach(db: &Connection, id: i64, mut inv: Inv) -> Result<Inv, Error> {
-    let walls = ids(db, "SELECT id FROM wall WHERE top_roof=?1 AND top_auto<>1 ORDER BY id", id)?;
+    let walls = ids(
+        db,
+        "SELECT id FROM wall WHERE top_roof=?1 AND top_auto<>1 ORDER BY id",
+        id,
+    )?;
     if walls.is_empty() {
         return Ok(inv);
     }
@@ -369,7 +373,11 @@ pub(crate) fn reattach(db: &Connection, id: i64, mut inv: Inv) -> Result<Inv, Er
 /// Like [`reattach`], but a wall whose profile cannot be built from the new shape keeps its old
 /// one; for roofs joined to the edited one (editing the target is not blocked by other walls).
 pub(crate) fn reattach_soft(db: &Connection, id: i64, mut inv: Inv) -> Result<Inv, Error> {
-    let walls = ids(db, "SELECT id FROM wall WHERE top_roof=?1 AND top_auto<>1 ORDER BY id", id)?;
+    let walls = ids(
+        db,
+        "SELECT id FROM wall WHERE top_roof=?1 AND top_auto<>1 ORDER BY id",
+        id,
+    )?;
     if walls.is_empty() {
         return Ok(inv);
     }
@@ -572,7 +580,11 @@ impl Model {
 
     /// Top of the wall core under the roof with finish below the load-bearing layer; None means same as the wall top.
     pub fn wall_top_core(&self, wall: i64) -> Result<Option<Vec<(f64, f64)>>, Error> {
-        let t: Option<String> = self.db.query_row("SELECT top_core FROM wall WHERE id=?1", [wall], |r| r.get(0))?;
+        let t: Option<String> =
+            self.db
+                .query_row("SELECT top_core FROM wall WHERE id=?1", [wall], |r| {
+                    r.get(0)
+                })?;
         Ok(t.as_deref().and_then(crate::walls::parse_top_profile))
     }
 
@@ -707,15 +719,28 @@ mod tests {
             offset: 0.5,
             overhang: 0.0,
             fascia: 0.0,
-            kind: RoofKind::Footprint { ring: rect(), slopes: vec![Some(30.0); 4], mansard: None },
+            kind: RoofKind::Footprint {
+                ring: rect(),
+                slopes: vec![Some(30.0); 4],
+                mansard: None,
+            },
         };
         let id = m.add_roof(&spec).unwrap();
         let g = m.roof_geometry(id).unwrap();
         near(g.top_at(v2(5.0, 1e-9)).unwrap(), 6.5, "eave");
         let top = 6.5 + 3.0 * 30f64.to_radians().tan();
         near(g.top_at(v2(5.0, 3.0)).unwrap(), top, "ridge");
-        let hi = m.roof_mesh(id).unwrap().positions.iter().map(|p| p.z).fold(f64::MIN, f64::max);
-        assert!((hi - top).abs() < 1e-5, "the drawn body reaches {hi}, the ridge is at {top}");
+        let hi = m
+            .roof_mesh(id)
+            .unwrap()
+            .positions
+            .iter()
+            .map(|p| p.z)
+            .fold(f64::MIN, f64::max);
+        assert!(
+            (hi - top).abs() < 1e-5,
+            "the drawn body reaches {hi}, the ridge is at {top}"
+        );
     }
 
     #[test]

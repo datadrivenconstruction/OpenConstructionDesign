@@ -9,8 +9,8 @@ use ddc_geom::nurbs::{self, Curve, NurbsError, Surface, Trim};
 use ddc_geom::panelize::{PanelLimits, Pattern, Rows, Spacing};
 use ddc_geom::{v3, V3};
 use ddc_ops::{
-    Cat, ConvertTo, Curve3, CurveFit, GeoOp, PanelDiv, PanelPattern, Ref,
-    ShellKind as OpShellKind, ShellSide as OpSide, SurfaceBy, UvTrim, P3,
+    Cat, ConvertTo, Curve3, CurveFit, GeoOp, PanelDiv, PanelPattern, Ref, ShellKind as OpShellKind,
+    ShellSide as OpSide, SurfaceBy, UvTrim, P3,
 };
 
 use super::{bad_value, level_row, resolve_as, unsupported, Fail, Run};
@@ -31,7 +31,10 @@ fn side_of(s: OpSide) -> ShellSide {
 }
 
 fn trim_of(t: &UvTrim) -> Trim {
-    Trim { outer: t.outer.clone(), holes: t.holes.clone() }
+    Trim {
+        outer: t.outer.clone(),
+        holes: t.holes.clone(),
+    }
 }
 
 fn pt(p: &P3, elev: f64) -> V3 {
@@ -67,7 +70,11 @@ fn curve(c: &Curve3, elev: f64) -> Result<Curve, Fail> {
 /// The exact patch (level coordinates) and how it was made.
 fn build(by: &SurfaceBy, elev: f64) -> Result<(Surface, &'static str), Fail> {
     match by {
-        SurfaceBy::Loft { curves, degree: d, params } => {
+        SurfaceBy::Loft {
+            curves,
+            degree: d,
+            params,
+        } => {
             if curves.len() < 2 {
                 return Err(bad_value("a loft needs at least two curves"));
             }
@@ -86,20 +93,35 @@ fn build(by: &SurfaceBy, elev: f64) -> Result<(Surface, &'static str), Fail> {
             let (a, b) = (curve(a, elev)?, curve(b, elev)?);
             Ok((nurbs::ruled(&a, &b).map_err(geo)?, "ruled"))
         }
-        SurfaceBy::Revolve { profile, axis_a, axis_b, angle } => {
+        SurfaceBy::Revolve {
+            profile,
+            axis_a,
+            axis_b,
+            angle,
+        } => {
             let c = curve(profile, elev)?;
             let (o, b) = (pt(axis_a, elev), pt(axis_b, elev));
             let axis = b - o;
             if !(axis.len() > 1e-9) {
                 return Err(bad_value("revolve axis has zero length"));
             }
-            Ok((nurbs::revolve(&c, o, axis, angle.to_rad()).map_err(geo)?, "revolve"))
+            Ok((
+                nurbs::revolve(&c, o, axis, angle.to_rad()).map_err(geo)?,
+                "revolve",
+            ))
         }
-        SurfaceBy::Points { rows, degree_u, degree_v, weights } => {
+        SurfaceBy::Points {
+            rows,
+            degree_u,
+            degree_v,
+            weights,
+        } => {
             let nu = rows.len();
             let nv = rows.first().map_or(0, Vec::len);
             if nu < 2 || nv < 2 || rows.iter().any(|r| r.len() != nv) {
-                return Err(bad_value("points need at least 2 rows of the same length (2 or more)"));
+                return Err(bad_value(
+                    "points need at least 2 rows of the same length (2 or more)",
+                ));
             }
             let w: Vec<f64> = match weights {
                 None => vec![1.0; nu * nv],
@@ -108,13 +130,21 @@ fn build(by: &SurfaceBy, elev: f64) -> Result<(Surface, &'static str), Fail> {
                 }
                 Some(_) => return Err(bad_value("weights must have the shape of rows")),
             };
-            let (pu, pv) = (degree(*degree_u)?.min(nu - 1), degree(*degree_v)?.min(nv - 1));
+            let (pu, pv) = (
+                degree(*degree_u)?.min(nu - 1),
+                degree(*degree_v)?.min(nv - 1),
+            );
             let ctrl = rows.iter().flatten().map(|p| pt(p, elev)).collect();
             let s = Surface::new(pu, pv, clamped(nu, pu), clamped(nv, pv), nu, nv, ctrl, w)
                 .map_err(geo)?;
             Ok((s, "points"))
         }
-        SurfaceBy::Network { u_curves, v_curves, degree: d, tolerance } => {
+        SurfaceBy::Network {
+            u_curves,
+            v_curves,
+            degree: d,
+            tolerance,
+        } => {
             let family = |cs: &[Curve3], key: &str| {
                 cs.iter()
                     .enumerate()
@@ -130,9 +160,14 @@ fn build(by: &SurfaceBy, elev: f64) -> Result<(Surface, &'static str), Fail> {
                 .map_err(|e| bad_value(format!("freeform: {e}")))?;
             Ok((n.surface, "network"))
         }
-        SurfaceBy::Dome { center, radius, rise } => {
-            let s = nurbs::dome(pt(center, elev), radius.to_m(), rise.to_m())
-                .map_err(|_| bad_value("dome: radius and rise must be > 0 with the rise at most the radius"))?;
+        SurfaceBy::Dome {
+            center,
+            radius,
+            rise,
+        } => {
+            let s = nurbs::dome(pt(center, elev), radius.to_m(), rise.to_m()).map_err(|_| {
+                bad_value("dome: radius and rise must be > 0 with the rise at most the radius")
+            })?;
             Ok((s, "dome"))
         }
         SurfaceBy::Vault { a, b, span, rise } => {
@@ -153,7 +188,16 @@ fn elev_of(m: &Model, level: i64) -> Result<f64, Fail> {
 
 pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail> {
     match g {
-        GeoOp::Freeform { slot, level, surface, thickness, side, trim, material, name } => {
+        GeoOp::Freeform {
+            slot,
+            level,
+            surface,
+            thickness,
+            side,
+            trim,
+            material,
+            name,
+        } => {
             let level = match level {
                 Some(r) => resolve_as(m, run, r, Cat::Level).map_err(|e| e.at("/level"))?,
                 None => return Err(bad_value("geometry.freeform needs `level`")),
@@ -162,9 +206,16 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
             let spec = FreeformSpec {
                 level,
                 name: name.clone().unwrap_or_else(|| "Freeform".into()),
-                material: material.clone().filter(|m| !m.trim().is_empty()).unwrap_or_else(|| {
-                    crate::material_look::default_material("freeform", name.as_deref().unwrap_or("")).into()
-                }),
+                material: material
+                    .clone()
+                    .filter(|m| !m.trim().is_empty())
+                    .unwrap_or_else(|| {
+                        crate::material_look::default_material(
+                            "freeform",
+                            name.as_deref().unwrap_or(""),
+                        )
+                        .into()
+                    }),
                 surface: s,
                 thickness: thickness.map_or(0.0, |t| t.to_m()),
                 side: side.map_or(ShellSide::Normal, side_of),
@@ -180,7 +231,11 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
             m.move_freeform_point(id, *i as usize, *j as usize, pt(to, elev))?;
             run.receipt.changed.push(Ref::id(Cat::Freeform, id));
         }
-        GeoOp::Thicken { target, thickness, side } => {
+        GeoOp::Thicken {
+            target,
+            thickness,
+            side,
+        } => {
             let id = resolve_as(m, run, target, Cat::Freeform)?;
             let keep = m.freeform(id)?.side;
             m.set_freeform_shell(id, thickness.to_m(), side.map_or(keep, side_of))?;
@@ -191,10 +246,20 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
             m.set_freeform_trim(id, trim.as_ref().map(trim_of).unwrap_or_default())?;
             run.receipt.changed.push(Ref::id(Cat::Freeform, id));
         }
-        GeoOp::Rebuild { target, count_u, count_v, degree_u, degree_v } => {
+        GeoOp::Rebuild {
+            target,
+            count_u,
+            count_v,
+            degree_u,
+            degree_v,
+        } => {
             let id = resolve_as(m, run, target, Cat::Freeform)?;
             let mut spec = m.freeform(id)?;
-            let rational = spec.surface.weights().iter().any(|w| (w - 1.0).abs() > 1e-12);
+            let rational = spec
+                .surface
+                .weights()
+                .iter()
+                .any(|w| (w - 1.0).abs() > 1e-12);
             let (du, dv) = (degree(*degree_u)?, degree(*degree_v)?);
             let r = nurbs::rebuild(&spec.surface, *count_u as usize, *count_v as usize, du, dv)
                 .map_err(|e| bad_value(format!("freeform: {e}")))?;
@@ -206,7 +271,9 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
                 r.deviation * 1000.0
             ));
             if rational {
-                run.receipt.loss.push("rebuild: weights dropped (the new net is polynomial)".into());
+                run.receipt
+                    .loss
+                    .push("rebuild: weights dropped (the new net is polynomial)".into());
             }
         }
         GeoOp::Panelize {
@@ -227,7 +294,9 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
             let elev = elev_of(m, m.freeform(hid)?.level)?;
             let cols = spacing(columns).map_err(|e| e.at("/columns"))?;
             let rows = match rows {
-                PanelDiv::Heights { heights } => Rows::Levels(heights.iter().map(|h| h.to_m() - elev).collect()),
+                PanelDiv::Heights { heights } => {
+                    Rows::Levels(heights.iter().map(|h| h.to_m() - elev).collect())
+                }
                 d => Rows::Spacing(spacing(d).map_err(|e| e.at("/rows"))?),
             };
             let def = PanelLimits::default();
@@ -245,18 +314,41 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
                 host: hid,
                 name: name.clone().unwrap_or_else(|| "Curtain system".into()),
                 // the frames: the panes are glass whatever the material
-                material: material.clone().filter(|m| !m.trim().is_empty()).unwrap_or_else(|| {
-                    crate::material_look::default_material("mullion", name.as_deref().unwrap_or("")).into()
-                }),
-                layout: PanelLayout { cols, rows, pattern, limits, planarize: planarize.unwrap_or(0) },
-                mullion: mullion.as_ref().map_or(DEFAULT_MULLION, |x| [x.width.to_m(), x.depth.to_m()]),
+                material: material
+                    .clone()
+                    .filter(|m| !m.trim().is_empty())
+                    .unwrap_or_else(|| {
+                        crate::material_look::default_material(
+                            "mullion",
+                            name.as_deref().unwrap_or(""),
+                        )
+                        .into()
+                    }),
+                layout: PanelLayout {
+                    cols,
+                    rows,
+                    pattern,
+                    limits,
+                    planarize: planarize.unwrap_or(0),
+                },
+                mullion: mullion
+                    .as_ref()
+                    .map_or(DEFAULT_MULLION, |x| [x.width.to_m(), x.depth.to_m()]),
                 glass: glass.map_or(DEFAULT_GLASS, |g| g.to_m()),
             };
             let id = m.add_panel_system(&spec)?;
             run.made(*slot, Cat::PanelSystem, id);
             run.receipt.loss.extend(m.panel_system_geom(id)?.loss);
         }
-        GeoOp::SurfaceShell { slot, host, kind, layers, side, openings, name } => {
+        GeoOp::SurfaceShell {
+            slot,
+            host,
+            kind,
+            layers,
+            side,
+            openings,
+            name,
+        } => {
             let h = resolve_as(m, run, host, Cat::Freeform).map_err(|e| e.at("/host"))?;
             let layers = layers
                 .iter()
@@ -270,14 +362,28 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
             let openings = openings
                 .iter()
                 .flatten()
-                .map(|o| o.iter().map(|p| { let [x, y] = p.to_m(); [x, y] }).collect())
+                .map(|o| {
+                    o.iter()
+                        .map(|p| {
+                            let [x, y] = p.to_m();
+                            [x, y]
+                        })
+                        .collect()
+                })
                 .collect();
             let kind = match kind {
                 OpShellKind::Roof => crate::ShellKind::Roof,
                 OpShellKind::Slab => crate::ShellKind::Slab,
             };
             let label = name.clone().unwrap_or_default();
-            let spec = m.shell_on_host(h, kind, layers, side.map_or(ShellSide::Normal, side_of), openings, &label)?;
+            let spec = m.shell_on_host(
+                h,
+                kind,
+                layers,
+                side.map_or(ShellSide::Normal, side_of),
+                openings,
+                &label,
+            )?;
             let id = m.add_shell_elem(&spec)?;
             run.made(*slot, Cat::SurfaceShell, id);
         }

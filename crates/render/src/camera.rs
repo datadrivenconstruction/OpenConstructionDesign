@@ -182,7 +182,9 @@ impl OrbitCamera {
         for p in pts {
             let q = *p - c;
             let s = q.dot(back);
-            d = d.max(q.dot(right).abs() * 1.1 / tan_h + s).max(q.dot(up).abs() * 1.1 / tan_v + s);
+            d = d
+                .max(q.dot(right).abs() * 1.1 / tan_h + s)
+                .max(q.dot(up).abs() * 1.1 / tan_v + s);
         }
         self.target = c;
         self.distance = d;
@@ -198,7 +200,8 @@ impl OrbitCamera {
                 b1 = b1.max(n.y);
             }
             let half = ((a1 - a0) * 0.5).max((b1 - b0) * 0.5).max(1e-4);
-            self.target += right * ((a0 + a1) * 0.5 * self.distance * tan_h) + up * ((b0 + b1) * 0.5 * self.distance * tan_v);
+            self.target += right * ((a0 + a1) * 0.5 * self.distance * tan_h)
+                + up * ((b0 + b1) * 0.5 * self.distance * tan_v);
             self.distance = (self.distance * half * 1.1).max(0.05);
         }
         // never clip: grow until every point is inside

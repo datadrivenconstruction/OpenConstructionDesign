@@ -35,7 +35,11 @@ impl FoundationPlan {
     /// Plan area of the raft, m2.
     pub fn raft_area(&self) -> f64 {
         let r = &self.ring;
-        (0..r.len()).map(|i| r[i].0 * r[(i + 1) % r.len()].1 - r[(i + 1) % r.len()].0 * r[i].1).sum::<f64>().abs() / 2.0
+        (0..r.len())
+            .map(|i| r[i].0 * r[(i + 1) % r.len()].1 - r[(i + 1) % r.len()].0 * r[i].1)
+            .sum::<f64>()
+            .abs()
+            / 2.0
     }
 }
 
@@ -64,10 +68,18 @@ pub fn plan_foundation(spec: &ProjectSpec, p: &GProject, building: u32) -> Optio
                     b: w.b,
                     bulge: w.bulge,
                     wall_key: k.clone(),
-                    key: format!("b{building}/found/strip/{}", k.strip_prefix(&prefix).unwrap_or(k)),
+                    key: format!(
+                        "b{building}/found/strip/{}",
+                        k.strip_prefix(&prefix).unwrap_or(k)
+                    ),
                 })
                 .collect();
-            (!strips.is_empty()).then(|| FoundationPlan { spec: f, ring: vec![], key: String::new(), strips })
+            (!strips.is_empty()).then(|| FoundationPlan {
+                spec: f,
+                ring: vec![],
+                key: String::new(),
+                strips,
+            })
         }
     }
 }

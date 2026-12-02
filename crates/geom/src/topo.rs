@@ -9,9 +9,9 @@ mod exact;
 mod grade;
 mod index;
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
 mod qa_cdt_tests;
+#[cfg(test)]
+mod tests;
 
 use std::collections::{HashMap, HashSet};
 

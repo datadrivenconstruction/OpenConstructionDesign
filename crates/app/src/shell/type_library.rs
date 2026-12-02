@@ -9,6 +9,7 @@ use super::wall_type_editor;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
+use crate::ui_kit::KitScroll;
 use crate::units::{edit_length, unit_label_in};
 use ddc_model::wall_types::{ArchivedType, ImportFate, ImportReport, ImportRow};
 use ddc_model::{Align, Conflict, Model, TypePack, TypeUse};
@@ -18,7 +19,6 @@ use ddc_ui::Theme;
 use egui::{self, RichText};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
-use crate::ui_kit::KitScroll;
 
 /// A file read for import, its preview and the choices made.
 #[derive(Clone, Debug)]
@@ -180,7 +180,9 @@ pub fn run_import(ed: &mut Editor, im: &Import) -> Result<ImportReport, String> 
         return Err("nothing picked".into());
     }
     let (pack, rule, align) = (im.pack.clone(), im.rule, im.align);
-    run(ed, move |m| m.import_wall_types(&pack, &picked, rule, align))
+    run(ed, move |m| {
+        m.import_wall_types(&pack, &picked, rule, align)
+    })
 }
 
 pub fn import_summary(r: &ImportReport, ru: bool) -> String {
@@ -229,7 +231,11 @@ pub fn selected_walls(ed: &Editor) -> Vec<Inst> {
 pub fn swap_counts(ed: &Editor, to: i64) -> (usize, usize) {
     let sel = selected_walls(ed);
     let ids: Vec<i64> = sel.iter().map(|i| i.id).collect();
-    let n = ed.walls.iter().filter(|w| ids.contains(&w.id) && w.wall_type != to).count();
+    let n = ed
+        .walls
+        .iter()
+        .filter(|w| ids.contains(&w.id) && w.wall_type != to)
+        .count();
     (n, sel.len())
 }
 
@@ -244,7 +250,11 @@ pub fn apply_swap(ed: &mut Editor, to: i64, ru: bool) -> Result<usize, String> {
     ed.apply_xlsx(edits, "")?;
     ed.selection = replace_type::as_selection(&sel);
     let (a, b) = (n.to_string(), sel.len().to_string());
-    ed.status = Some(crate::tr_lang(ru, "wall_type.swap.done", &[("n", a.as_str()), ("m", b.as_str())]));
+    ed.status = Some(crate::tr_lang(
+        ru,
+        "wall_type.swap.done",
+        &[("n", a.as_str()), ("m", b.as_str())],
+    ));
     Ok(n)
 }
 
@@ -257,7 +267,11 @@ fn muted(ui: &mut egui::Ui, th: &Theme, s: &str) {
 }
 
 fn danger(ui: &mut egui::Ui, th: &Theme, s: &str) {
-    ui.label(RichText::new(s).font(th.font(Role::Label)).color(th.c("danger")));
+    ui.label(
+        RichText::new(s)
+            .font(th.font(Role::Label))
+            .color(th.c("danger")),
+    );
 }
 
 /// What the list view asked for this frame.
@@ -272,7 +286,11 @@ enum Ask {
 fn type_row(ui: &mut egui::Ui, th: &Theme, ru: bool, t: &TypeUse, u: crate::units::Units) -> bool {
     let mut edit = false;
     ui.horizontal(|ui| {
-        let thick = format!("{} {}", edit_length(t.thickness, u), unit_label_in(u, crate::units::lang_of(ru)));
+        let thick = format!(
+            "{} {}",
+            edit_length(t.thickness, u),
+            unit_label_in(u, crate::units::lang_of(ru))
+        );
         let name_w = ui.available_width() - layout::PROP_VALUE * 2.5;
         ui.allocate_ui_with_layout(
             egui::vec2(name_w, ui.spacing().interact_size.y),
@@ -284,10 +302,16 @@ fn type_row(ui: &mut egui::Ui, th: &Theme, ru: bool, t: &TypeUse, u: crate::unit
         );
         let n = t.walls.to_string();
         let uses = crate::tr_lang(ru, "wall_type.lib.walls_n", &[("n", n.as_str())]);
-        let tone = if t.walls == 0 { Tone::Neutral } else { Tone::Accent };
+        let tone = if t.walls == 0 {
+            Tone::Neutral
+        } else {
+            Tone::Accent
+        };
         widgets::badge(ui, th, &uses, tone);
         ui.label(RichText::new(thick).font(th.font(Role::Numeric)));
-        let b = widgets::Button::quiet(crate::tr_str(ru, "wall_type.lib.edit")).small().show(ui, th);
+        let b = widgets::Button::quiet(crate::tr_str(ru, "wall_type.lib.edit"))
+            .small()
+            .show(ui, th);
         edit = b.clicked();
     });
     edit
@@ -304,10 +328,16 @@ fn list_view(
     let tr = |k: &'static str| crate::tr_str(ru, k);
     let mut ask = None;
     ui.horizontal(|ui| {
-        if widgets::Button::secondary(tr("wall_type.lib.import")).show(ui, th).clicked() {
+        if widgets::Button::secondary(tr("wall_type.lib.import"))
+            .show(ui, th)
+            .clicked()
+        {
             ask = Some(Ask::Import);
         }
-        if widgets::Button::secondary(tr("type_cat.open")).show(ui, th).clicked() {
+        if widgets::Button::secondary(tr("type_cat.open"))
+            .show(ui, th)
+            .clicked()
+        {
             ask = Some(Ask::Catalog);
         }
         let b = widgets::Button::secondary(tr("wall_type.lib.purge"))
@@ -320,9 +350,22 @@ fn list_view(
     ui.add_space(space::SM);
     let total: usize = used.iter().map(|t| t.walls).sum();
     let (a, b) = (used.len().to_string(), total.to_string());
-    muted(ui, th, &crate::tr_lang(ru, "wall_type.lib.summary", &[("n", a.as_str()), ("w", b.as_str())]));
+    muted(
+        ui,
+        th,
+        &crate::tr_lang(
+            ru,
+            "wall_type.lib.summary",
+            &[("n", a.as_str()), ("w", b.as_str())],
+        ),
+    );
     if used.is_empty() {
-        widgets::empty_state_compact(ui, th, tr("wall_type.lib.empty"), tr("wall_type.lib.empty_hint"));
+        widgets::empty_state_compact(
+            ui,
+            th,
+            tr("wall_type.lib.empty"),
+            tr("wall_type.lib.empty_hint"),
+        );
     }
     egui::ScrollArea::vertical()
         .id_salt("ag3.lib.types")
@@ -340,7 +383,9 @@ fn list_view(
         for a in archive {
             ui.horizontal(|ui| {
                 kit::name_with_tip(ui, &a.name, &a.at, false);
-                let b = widgets::Button::quiet(tr("wall_type.lib.restore")).small().show(ui, th);
+                let b = widgets::Button::quiet(tr("wall_type.lib.restore"))
+                    .small()
+                    .show(ui, th);
                 if b.clicked() {
                     ask = Some(Ask::Restore(a.id));
                 }
@@ -372,7 +417,12 @@ fn import_view(ui: &mut egui::Ui, th: &Theme, ru: bool, im: &mut Import) -> (boo
         kit::name_with_tip(ui, &src, &im.pack.source, true);
     });
     if im.rows.is_empty() {
-        widgets::empty_state_compact(ui, th, tr("wall_type.lib.no_types"), tr("wall_type.lib.no_types_hint"));
+        widgets::empty_state_compact(
+            ui,
+            th,
+            tr("wall_type.lib.no_types"),
+            tr("wall_type.lib.no_types_hint"),
+        );
     }
     egui::ScrollArea::vertical()
         .id_salt("wall_type.lib.import")
@@ -393,7 +443,11 @@ fn import_view(ui: &mut egui::Ui, th: &Theme, ru: bool, im: &mut Import) -> (boo
     let conflicts = im.conflicts();
     if conflicts > 0 {
         kit::labeled_row(ui, tr("wall_type.lib.on_conflict"), |ui| {
-            let items = [tr("wall_type.lib.rename"), tr("wall_type.lib.skip"), tr("wall_type.lib.overwrite")];
+            let items = [
+                tr("wall_type.lib.rename"),
+                tr("wall_type.lib.skip"),
+                tr("wall_type.lib.overwrite"),
+            ];
             let at = match im.rule {
                 Conflict::Rename => 0,
                 Conflict::Skip => 1,
@@ -406,12 +460,23 @@ fn import_view(ui: &mut egui::Ui, th: &Theme, ru: bool, im: &mut Import) -> (boo
         let hit = im.walls_hit();
         if hit > 0 {
             let n = hit.to_string();
-            kit::warn_note(ui, crate::tr_lang(ru, "wall_type.lib.overwrite_walls", &[("n", n.as_str())]));
+            kit::warn_note(
+                ui,
+                crate::tr_lang(ru, "wall_type.lib.overwrite_walls", &[("n", n.as_str())]),
+            );
         }
     }
     let picked = im.pick.iter().filter(|p| **p).count();
     let (a, b) = (picked.to_string(), im.rows.len().to_string());
-    muted(ui, th, &crate::tr_lang(ru, "wall_type.lib.picked", &[("n", a.as_str()), ("m", b.as_str())]));
+    muted(
+        ui,
+        th,
+        &crate::tr_lang(
+            ru,
+            "wall_type.lib.picked",
+            &[("n", a.as_str()), ("m", b.as_str())],
+        ),
+    );
     let (mut ok, mut back) = (false, false);
     kit::dialog_footer(ui, |ui| {
         let why = (picked == 0).then(|| tr("wall_type.lib.pick_some"));
@@ -430,7 +495,12 @@ fn purge_view(
 ) -> (bool, bool) {
     let tr = |k: &'static str| crate::tr_str(ru, k);
     if list.is_empty() {
-        widgets::empty_state_compact(ui, th, tr("wall_type.lib.nothing_unused"), tr("wall_type.lib.last_kept"));
+        widgets::empty_state_compact(
+            ui,
+            th,
+            tr("wall_type.lib.nothing_unused"),
+            tr("wall_type.lib.last_kept"),
+        );
     } else {
         muted(ui, th, tr("wall_type.lib.purge_note"));
     }
@@ -478,26 +548,30 @@ pub fn library_frame(
     let mut open = true;
     let (mut ask, mut confirm, mut back) = (None, false, false);
     let mut cat_ask = None;
-    kit::Dialog::new("wall_type_library", tr("wall_type.lib.title"), kit::DialogSize::Tool)
-        .open(&mut open)
-        .show(ctx, |ui| {
-            match &mut lib.mode {
-                Mode::List => ask = list_view(ui, th, ru, ed, &used, &archive),
-                Mode::Import(im) => (confirm, back) = import_view(ui, th, ru, im),
-                Mode::Purge(list) => (confirm, back) = purge_view(ui, th, ru, list),
-                Mode::Catalog(cs) => match catalog::view(ui, th, ru, ed, cs) {
-                    Some(catalog::Ask::Back) => back = true,
-                    Some(a) => cat_ask = Some(a),
-                    None => {}
-                },
-            }
-            if let Some(n) = &lib.note {
-                muted(ui, th, n);
-            }
-            if let Some(e) = &lib.error {
-                danger(ui, th, e);
-            }
-        });
+    kit::Dialog::new(
+        "wall_type_library",
+        tr("wall_type.lib.title"),
+        kit::DialogSize::Tool,
+    )
+    .open(&mut open)
+    .show(ctx, |ui| {
+        match &mut lib.mode {
+            Mode::List => ask = list_view(ui, th, ru, ed, &used, &archive),
+            Mode::Import(im) => (confirm, back) = import_view(ui, th, ru, im),
+            Mode::Purge(list) => (confirm, back) = purge_view(ui, th, ru, list),
+            Mode::Catalog(cs) => match catalog::view(ui, th, ru, ed, cs) {
+                Some(catalog::Ask::Back) => back = true,
+                Some(a) => cat_ask = Some(a),
+                None => {}
+            },
+        }
+        if let Some(n) = &lib.note {
+            muted(ui, th, n);
+        }
+        if let Some(e) = &lib.error {
+            danger(ui, th, e);
+        }
+    });
     if back {
         lib.mode = Mode::List;
     }
@@ -525,7 +599,8 @@ pub fn library_frame(
                 match run_purge(ed, ids) {
                     Ok(names) => {
                         let n = names.len().to_string();
-                        let msg = crate::tr_lang(ru, "wall_type.lib.archived", &[("n", n.as_str())]);
+                        let msg =
+                            crate::tr_lang(ru, "wall_type.lib.archived", &[("n", n.as_str())]);
                         lib.note = Some(msg);
                     }
                     Err(e) => {
@@ -597,49 +672,57 @@ pub fn swap_frame(
     let types: Vec<(i64, String)> = ed.types.iter().map(|t| (t.id, t.name.clone())).collect();
     let selected = selected_walls(ed).len();
     let (mut open, mut ok, mut cancel) = (true, false, false);
-    kit::Dialog::new("wall_type_swap", tr("wall_type.swap.title"), kit::DialogSize::Form)
-        .open(&mut open)
-        .show(ctx, |ui| {
-            if selected == 0 {
-                widgets::empty_state_compact(ui, th, tr("wall_type.swap.none"), tr("wall_type.swap.none_hint"));
-            } else {
-                kit::labeled_row(ui, tr("wall_type.swap.to"), |ui| {
-                    let mut names: Vec<&str> = vec![tr("wall_type.swap.pick")];
-                    names.extend(types.iter().map(|t| t.1.as_str()));
-                    let mut sel = s
-                        .to
-                        .and_then(|id| types.iter().position(|t| t.0 == id))
+    kit::Dialog::new(
+        "wall_type_swap",
+        tr("wall_type.swap.title"),
+        kit::DialogSize::Form,
+    )
+    .open(&mut open)
+    .show(ctx, |ui| {
+        if selected == 0 {
+            widgets::empty_state_compact(
+                ui,
+                th,
+                tr("wall_type.swap.none"),
+                tr("wall_type.swap.none_hint"),
+            );
+        } else {
+            kit::labeled_row(ui, tr("wall_type.swap.to"), |ui| {
+                let mut names: Vec<&str> = vec![tr("wall_type.swap.pick")];
+                names.extend(types.iter().map(|t| t.1.as_str()));
+                let mut sel =
+                    s.to.and_then(|id| types.iter().position(|t| t.0 == id))
                         .map_or(0, |i| i + 1);
-                    let w = Some(layout::PROP_VALUE * 2.5);
-                    if widgets::dropdown(ui, th, "wall_type.swap.to", &mut sel, &names, w).changed() {
-                        s.to = sel.checked_sub(1).and_then(|i| types.get(i)).map(|t| t.0);
-                    }
-                });
-                let (n, m) = s.to.map_or((0, selected), |to| swap_counts(ed, to));
-                let (a, b) = (n.to_string(), m.to_string());
-                let args = [("n", a.as_str()), ("m", b.as_str())];
-                let pv = crate::tr_lang(ru, "wall_type.swap.preview", &args);
-                kit::labeled_row(ui, tr("wall_type.swap.will_change"), |ui| {
-                    ui.label(RichText::new(pv).font(th.font(Role::Numeric)));
-                });
-            }
-            if let Some(e) = &s.error {
-                danger(ui, th, e);
-            }
-            kit::dialog_footer(ui, |ui| {
-                let why = if selected == 0 {
-                    Some(tr("wall_type.swap.none"))
-                } else if s.to.is_none() {
-                    Some(tr("wall_type.swap.pick"))
-                } else if s.to.is_some_and(|to| swap_counts(ed, to).0 == 0) {
-                    Some(tr("wall_type.swap.already"))
-                } else {
-                    None
-                };
-                ok = kit::primary_action(ui, tr("wall_type.swap.apply"), why);
-                cancel = kit::cancel_button(ui, tr("wall_type.wt.cancel")).clicked();
+                let w = Some(layout::PROP_VALUE * 2.5);
+                if widgets::dropdown(ui, th, "wall_type.swap.to", &mut sel, &names, w).changed() {
+                    s.to = sel.checked_sub(1).and_then(|i| types.get(i)).map(|t| t.0);
+                }
             });
+            let (n, m) = s.to.map_or((0, selected), |to| swap_counts(ed, to));
+            let (a, b) = (n.to_string(), m.to_string());
+            let args = [("n", a.as_str()), ("m", b.as_str())];
+            let pv = crate::tr_lang(ru, "wall_type.swap.preview", &args);
+            kit::labeled_row(ui, tr("wall_type.swap.will_change"), |ui| {
+                ui.label(RichText::new(pv).font(th.font(Role::Numeric)));
+            });
+        }
+        if let Some(e) = &s.error {
+            danger(ui, th, e);
+        }
+        kit::dialog_footer(ui, |ui| {
+            let why = if selected == 0 {
+                Some(tr("wall_type.swap.none"))
+            } else if s.to.is_none() {
+                Some(tr("wall_type.swap.pick"))
+            } else if s.to.is_some_and(|to| swap_counts(ed, to).0 == 0) {
+                Some(tr("wall_type.swap.already"))
+            } else {
+                None
+            };
+            ok = kit::primary_action(ui, tr("wall_type.swap.apply"), why);
+            cancel = kit::cancel_button(ui, tr("wall_type.wt.cancel")).clicked();
         });
+    });
     if ok {
         if let Some(to) = s.to {
             match apply_swap(ed, to, ru) {
@@ -700,7 +783,11 @@ pub(crate) fn layout_probe(ru: bool, case: Case) -> crate::layout_contract::Prob
         Case::Purge => {
             let list = ed.model.archivable_wall_types().unwrap();
             // seed names follow the global language: neutral ones keep data out of the check
-            Mode::Purge(list.into_iter().map(|(id, _)| (id, format!("Type {id}"), true)).collect())
+            Mode::Purge(
+                list.into_iter()
+                    .map(|(id, _)| (id, format!("Type {id}"), true))
+                    .collect(),
+            )
         }
         _ => Mode::List,
     };
@@ -727,7 +814,10 @@ mod tests {
         let mut ed = test_editor();
         let p = source_file("imp");
         let mut im = load_pack(&ed.model, &p).unwrap();
-        assert!(im.rows.iter().any(|r| r.name == "Ext 320" && r.fate == ImportFate::New));
+        assert!(im
+            .rows
+            .iter()
+            .any(|r| r.name == "Ext 320" && r.fate == ImportFate::New));
         let before = n_types(&ed);
         let undo0 = ed.can_undo();
         let r = run_import(&mut ed, &im).unwrap();
@@ -796,11 +886,20 @@ mod tests {
         assert_eq!(swap_counts(&ed, from), (0, 1));
         let undo0 = ed.can_undo();
         assert_eq!(apply_swap(&mut ed, to, false).unwrap(), 1);
-        assert_eq!(ed.walls.iter().find(|w| w.id == first).unwrap().wall_type, to);
-        assert!(ed.walls.iter().any(|w| w.id != first && w.wall_type == from));
+        assert_eq!(
+            ed.walls.iter().find(|w| w.id == first).unwrap().wall_type,
+            to
+        );
+        assert!(ed
+            .walls
+            .iter()
+            .any(|w| w.id != first && w.wall_type == from));
         assert_eq!(ed.selection, vec![Sel::Wall(first)]);
         ed.undo();
         assert_eq!(ed.can_undo(), undo0);
-        assert_eq!(ed.walls.iter().find(|w| w.id == first).unwrap().wall_type, from);
+        assert_eq!(
+            ed.walls.iter().find(|w| w.id == first).unwrap().wall_type,
+            from
+        );
     }
 }

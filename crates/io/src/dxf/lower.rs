@@ -515,7 +515,9 @@ fn spline(rec: &[Pair], sag: f64) -> Option<Entity> {
     let fit = points(rec, 11);
     let c = common_of(rec, true);
     let pts = match Nurbs::new(degree, knots, ctrl.clone(), weights) {
-        Some(s) if ctrl.len() > degree.max(1) => s.points((bbox_diag(&ctrl) * 5e-4).min(sag).max(1e-9)),
+        Some(s) if ctrl.len() > degree.max(1) => {
+            s.points((bbox_diag(&ctrl) * 5e-4).min(sag).max(1e-9))
+        }
         _ if fit.len() >= 2 => through(&fit, closed),
         _ => return None,
     };

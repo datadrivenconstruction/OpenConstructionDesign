@@ -54,8 +54,11 @@ mod tests {
     #[test]
     fn no_problems_no_text_and_the_first_one_is_named() {
         assert_eq!(status_text(&[]), None);
-        let t = status_text(&[(1, MepIssue::OpenEnd { run: 7, end: 0 }), (1, MepIssue::NoFlow)])
-            .unwrap();
+        let t = status_text(&[
+            (1, MepIssue::OpenEnd { run: 7, end: 0 }),
+            (1, MepIssue::NoFlow),
+        ])
+        .unwrap();
         assert!(t.contains('2') && t.contains('7'), "{t}");
     }
 

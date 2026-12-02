@@ -6,8 +6,8 @@
 use std::collections::HashMap;
 
 use ddc_ops::{
-    Actor, BoolKind, Dir3, Envelope, Form, Frame, GeoOp, Group, IfcClass, Len, LenUnit, Op, Path, Ref,
-    MaterialOp, MemberRole, RoleTag, Section, Tool, P3,
+    Actor, BoolKind, Dir3, Envelope, Form, Frame, GeoOp, Group, IfcClass, Len, LenUnit, MaterialOp,
+    MemberRole, Op, Path, Ref, RoleTag, Section, Tool, P3,
 };
 use serde_json::{Map, Value as J};
 
@@ -92,7 +92,12 @@ pub(crate) fn wire_form(f: &FormV) -> Form {
             start: Len::m(0.0),
             end: Len::m(r9(*len)),
         },
-        Shape::Sweep { prof, path, twist, scale } => Form::Sweep {
+        Shape::Sweep {
+            prof,
+            path,
+            twist,
+            scale,
+        } => Form::Sweep {
             twist: (*twist != 0.0).then(|| ddc_ops::Angle::rad(r12(*twist))),
             scale: ((*scale - 1.0).abs() > 1e-12).then(|| r12(*scale)),
             profile: prof.clone(),
@@ -235,16 +240,16 @@ impl Builder {
             rotation: None,
         }));
         self.geo.push(crate::audit::geo_of_member(a, b, r));
-        self.parts.push(PartRec { name: name.to_string(), path: vec![], slot });
+        self.parts.push(PartRec {
+            name: name.to_string(),
+            path: vec![],
+            slot,
+        });
         Ok(self.parts.len() - 1)
     }
 
     /// Surface values of a material row (`material.set_surface`).
-    pub fn material_surface(
-        &mut self,
-        name: &str,
-        s: [Option<f64>; 4],
-    ) -> Result<(), String> {
+    pub fn material_surface(&mut self, name: &str, s: [Option<f64>; 4]) -> Result<(), String> {
         check_name(name)?;
         self.count()?;
         let [roughness, metallic, opacity, ior] = s;
@@ -293,7 +298,10 @@ impl Builder {
             self.ops[slot as usize] = op;
         }
         if let Some(material) = material {
-            self.push_op(Op::Geometry(GeoOp::Paint { target: Ref::slot(slot), material }));
+            self.push_op(Op::Geometry(GeoOp::Paint {
+                target: Ref::slot(slot),
+                material,
+            }));
         }
         self.push_op(Op::Geometry(GeoOp::Boolean {
             kind,
@@ -317,10 +325,15 @@ impl Builder {
     /// The first part of a placed group is also a component of `role` at `at`.
     pub fn tag(&mut self, parts: &[usize], role: &str, at: V3) -> Result<(), String> {
         check_name(role)?;
-        let Some(&first) = parts.first() else { return Ok(()) };
+        let Some(&first) = parts.first() else {
+            return Ok(());
+        };
         let slot = self.parts[first].slot as usize;
         if let Op::Geometry(GeoOp::Solid { role: r, .. }) = &mut self.ops[slot] {
-            *r = Some(RoleTag { name: role.to_string(), at: p3(at) });
+            *r = Some(RoleTag {
+                name: role.to_string(),
+                at: p3(at),
+            });
         }
         Ok(())
     }

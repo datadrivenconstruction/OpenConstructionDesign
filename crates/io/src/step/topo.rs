@@ -52,14 +52,22 @@ impl Mesh {
 
 /// Shells of a solid or shell model with their orientation flip.
 pub fn shells(st: &Store, id: u64) -> Vec<(u64, bool)> {
-    let Some(kind) = st.kind(id) else { return vec![] };
+    let Some(kind) = st.kind(id) else {
+        return vec![];
+    };
     let a = st.rec(id, kind).unwrap_or(&[]);
     let one = || a.get(1).and_then(P::id).map(|s| (s, false));
     match kind {
         "MANIFOLD_SOLID_BREP" | "FACETED_BREP" => one().into_iter().collect(),
         "BREP_WITH_VOIDS" => {
             let mut v: Vec<(u64, bool)> = one().into_iter().collect();
-            v.extend(a.get(2).map(P::ids).unwrap_or_default().into_iter().map(|s| (s, false)));
+            v.extend(
+                a.get(2)
+                    .map(P::ids)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|s| (s, false)),
+            );
             v
         }
         "SHELL_BASED_SURFACE_MODEL" => a
@@ -78,9 +86,13 @@ pub fn faces(st: &Store, shell: u64, flip: bool, out: &mut Vec<(u64, bool)>, dep
     let Some(kind) = st.kind(shell) else { return };
     let a = st.rec(shell, kind).unwrap_or(&[]);
     match kind {
-        "CLOSED_SHELL" | "OPEN_SHELL" | "CONNECTED_FACE_SET" => {
-            out.extend(a.get(1).map(P::ids).unwrap_or_default().into_iter().map(|f| (f, flip)))
-        }
+        "CLOSED_SHELL" | "OPEN_SHELL" | "CONNECTED_FACE_SET" => out.extend(
+            a.get(1)
+                .map(P::ids)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|f| (f, flip)),
+        ),
         "ORIENTED_CLOSED_SHELL" | "ORIENTED_OPEN_SHELL" if depth < 8 => {
             if let Some(e) = a.get(2).and_then(P::id) {
                 let o = a.get(3).and_then(P::flag).unwrap_or(true);
@@ -188,7 +200,9 @@ impl<'a> Tess<'a> {
         let st = self.st;
         let (mut id, mut flip) = (id, flip);
         for _ in 0..4 {
-            let Some(a) = st.rec(id, "ORIENTED_FACE") else { break };
+            let Some(a) = st.rec(id, "ORIENTED_FACE") else {
+                break;
+            };
             if a.get(3).and_then(P::flag) == Some(false) {
                 flip = !flip;
             }
@@ -197,18 +211,20 @@ impl<'a> Tess<'a> {
                 .and_then(P::id)
                 .ok_or_else(|| format!("#{id}: oriented face without a face"))?;
         }
-        let (bounds, geom, sense) =
-            if let Some(a) = st.rec(id, "ADVANCED_FACE").or_else(|| st.rec(id, "FACE_SURFACE")) {
-                (
-                    a.get(1).map(P::ids).unwrap_or_default(),
-                    a.get(2).and_then(P::id),
-                    a.get(3).and_then(P::flag).unwrap_or(true),
-                )
-            } else if let Some(a) = st.rec(id, "FACE") {
-                (a.get(1).map(P::ids).unwrap_or_default(), None, true)
-            } else {
-                return Err(format!("unsupported face {}", st.describe(id)));
-            };
+        let (bounds, geom, sense) = if let Some(a) = st
+            .rec(id, "ADVANCED_FACE")
+            .or_else(|| st.rec(id, "FACE_SURFACE"))
+        {
+            (
+                a.get(1).map(P::ids).unwrap_or_default(),
+                a.get(2).and_then(P::id),
+                a.get(3).and_then(P::flag).unwrap_or(true),
+            )
+        } else if let Some(a) = st.rec(id, "FACE") {
+            (a.get(1).map(P::ids).unwrap_or_default(), None, true)
+        } else {
+            return Err(format!("unsupported face {}", st.describe(id)));
+        };
         let mut loops = vec![];
         for b in bounds {
             if let Some(l) = self.bound(b)? {
@@ -335,7 +351,13 @@ impl<'a> Tess<'a> {
                 .and_then(P::id)
                 .ok_or_else(|| format!("#{id}: edge without a curve"))?;
             let c = curve::read(st, c, 0)?;
-            curve::sample(&c, va, vb, a.get(4).and_then(P::flag).unwrap_or(true), self.tol)
+            curve::sample(
+                &c,
+                va,
+                vb,
+                a.get(4).and_then(P::flag).unwrap_or(true),
+                self.tol,
+            )
         } else if let Some(a) = st.rec(id, "ORIENTED_EDGE") {
             let e = a.get(3).and_then(P::id).filter(|_| depth < 4);
             let e = e.ok_or_else(|| format!("#{id}: bad oriented edge"))?;
@@ -355,7 +377,15 @@ impl<'a> Tess<'a> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn mesh(&self, s: &Surf, outer: Ring, holes: Vec<Ring>, flip: bool, m: &mut Mesh, face: u64) -> Result<(), String> {
+    fn mesh(
+        &self,
+        s: &Surf,
+        outer: Ring,
+        holes: Vec<Ring>,
+        flip: bool,
+        m: &mut Mesh,
+        face: u64,
+    ) -> Result<(), String> {
         let tol = self.tol;
         let all: Vec<&Ring> = std::iter::once(&outer).chain(holes.iter()).collect();
         let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
@@ -453,7 +483,8 @@ impl<'a> Tess<'a> {
             .iter()
             .map(|r| r.iter().map(|&i| v2(i)).collect())
             .collect();
-        let tris = triangulate_region(&outer2, &holes2).ok_or_else(|| "triangulation failed".to_string())?;
+        let tris = triangulate_region(&outer2, &holes2)
+            .ok_or_else(|| "triangulation failed".to_string())?;
         let flat: Vec<usize> = simp.concat();
         let mut work: Vec<[usize; 3]> = tris.into_iter().map(|t| t.map(|k| flat[k])).collect();
         let mut tri: Vec<[usize; 3]> = Vec::with_capacity(work.len());
@@ -461,10 +492,11 @@ impl<'a> Tess<'a> {
             let mut split = None;
             for k in 0..3 {
                 let (a, b, c) = (t[k], t[(k + 1) % 3], t[(k + 2) % 3]);
-                let ms = inter
-                    .get(&(a, b))
-                    .cloned()
-                    .or_else(|| inter.get(&(b, a)).map(|v| v.iter().rev().copied().collect()));
+                let ms = inter.get(&(a, b)).cloned().or_else(|| {
+                    inter
+                        .get(&(b, a))
+                        .map(|v| v.iter().rev().copied().collect())
+                });
                 if let Some(ms) = ms {
                     split = Some((a, b, c, ms));
                     break;
@@ -519,7 +551,14 @@ fn mid2(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
 
 /// Splits interior edges whose midpoint leaves the chord by more than `tol` or whose end
 /// normals turn by more than [`MAX_STEP`]; boundary edges stay as sampled.
-fn refine(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, tri: &mut Vec<[usize; 3]>, bnd: &HashSet<(usize, usize)>, tol: f64) {
+fn refine(
+    s: &Surf,
+    q: &mut Vec<[f64; 2]>,
+    p: &mut Vec<V>,
+    tri: &mut Vec<[usize; 3]>,
+    bnd: &HashSet<(usize, usize)>,
+    tol: f64,
+) {
     let key = |a: usize, b: usize| if a < b { (a, b) } else { (b, a) };
     let mut nrm: Vec<Option<V>> = q.iter().map(|&x| s.normal(x)).collect();
     let cos_step = MAX_STEP.cos();
@@ -574,14 +613,17 @@ fn refine(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, tri: &mut Vec<[usize;
         }
         let mut next = Vec::with_capacity(tri.len() * 2);
         for t in tri.iter() {
-            let ms: [Option<usize>; 3] = [0, 1, 2].map(|k| mark.get(&key(t[k], t[(k + 1) % 3])).copied());
+            let ms: [Option<usize>; 3] =
+                [0, 1, 2].map(|k| mark.get(&key(t[k], t[(k + 1) % 3])).copied());
             match ms {
                 [None, None, None] => next.push(*t),
                 [Some(a), Some(b), Some(c)] => {
                     next.extend([[t[0], a, c], [a, t[1], b], [c, b, t[2]], [a, b, c]]);
                 }
                 _ => {
-                    let Some(k0) = (0..3).find(|&k| ms[k].is_some()) else { continue };
+                    let Some(k0) = (0..3).find(|&k| ms[k].is_some()) else {
+                        continue;
+                    };
                     let mut poly = vec![ms[k0].unwrap_or(t[k0])];
                     for j in 1..=3 {
                         let k = (k0 + j) % 3;
@@ -672,7 +714,9 @@ fn to_uv(s: &Surf, l: &Lp) -> UvLoop {
         if v.is_empty() {
             return None;
         }
-        let (lo, hi) = v.iter().fold((f64::MAX, f64::MIN), |a, &x| (a.0.min(x), a.1.max(x)));
+        let (lo, hi) = v
+            .iter()
+            .fold((f64::MAX, f64::MIN), |a, &x| (a.0.min(x), a.1.max(x)));
         Some((v.iter().sum::<f64>() / v.len() as f64, hi - lo))
     };
     let mut first: HashMap<u64, usize> = HashMap::new();
@@ -687,10 +731,15 @@ fn to_uv(s: &Surf, l: &Lp) -> UvLoop {
         let mut pick: Option<(usize, f64, f64)> = None;
         for d in 0..2 {
             let Some(per) = s.per[d] else { continue };
-            let (Some((m1, x1)), Some((m2, _))) = (stats(&q, ranges[bj], d), stats(&q, ranges[bi], d)) else {
+            let (Some((m1, x1)), Some((m2, _))) =
+                (stats(&q, ranges[bj], d), stats(&q, ranges[bi], d))
+            else {
                 continue;
             };
-            if (m1 - m2).abs() < per / 4.0 && x1 < per / 8.0 && pick.map_or(true, |p| x1 / per < p.1) {
+            if (m1 - m2).abs() < per / 4.0
+                && x1 < per / 8.0
+                && pick.map_or(true, |p| x1 / per < p.1)
+            {
                 pick = Some((d, x1 / per, m2));
             }
         }
@@ -761,10 +810,17 @@ fn increasing(l: UvLoop, d: usize) -> (Vec<[f64; 2]>, Vec<V>) {
 }
 
 /// Outer ring and holes in parameter space.
-fn domain(s: &Surf, mut ls: Vec<UvLoop>, sense: bool, tol: f64) -> Result<(Ring, Vec<Ring>), String> {
+fn domain(
+    s: &Surf,
+    mut ls: Vec<UvLoop>,
+    sense: bool,
+    tol: f64,
+) -> Result<(Ring, Vec<Ring>), String> {
     let layout = || "unsupported loop layout on a closed surface".to_string();
     if ls.is_empty() {
-        let r = s.full().ok_or_else(|| "face without edge loops".to_string())?;
+        let r = s
+            .full()
+            .ok_or_else(|| "face without edge loops".to_string())?;
         return Ok((rect(s, r, tol), vec![]));
     }
     let wr: Vec<usize> = (0..ls.len()).filter(|&i| ls[i].wrap != [0, 0]).collect();
@@ -780,7 +836,10 @@ fn domain(s: &Surf, mut ls: Vec<UvLoop>, sense: bool, tol: f64) -> Result<(Ring,
         }
         1 | 2 => {
             let d = if ls[wr[0]].wrap[0] != 0 { 0 } else { 1 };
-            if wr.iter().any(|&i| ls[i].wrap[1 - d] != 0 || ls[i].wrap[d].abs() != 1) {
+            if wr
+                .iter()
+                .any(|&i| ls[i].wrap[1 - d] != 0 || ls[i].wrap[d].abs() != 1)
+            {
                 return Err(layout());
             }
             if wr.len() == 2 {
@@ -843,7 +902,9 @@ fn band(s: &Surf, a: UvLoop, b: UvLoop, d: usize, tol: f64) -> Ring {
     let (qb, pb) = increasing(b, d);
     let a0 = qa[0];
     let off = |k: usize| (near(qb[k][d], a0[d], per) - a0[d]).abs();
-    let j = (0..qb.len()).min_by(|&x, &y| off(x).total_cmp(&off(y))).unwrap_or(0);
+    let j = (0..qb.len())
+        .min_by(|&x, &y| off(x).total_cmp(&off(y)))
+        .unwrap_or(0);
     let sh = near(qb[j][d], a0[d], per) - qb[j][d];
     let n = qb.len();
     let bq: Vec<[f64; 2]> = (0..n)

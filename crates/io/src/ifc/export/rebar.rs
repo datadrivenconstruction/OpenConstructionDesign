@@ -181,7 +181,10 @@ pub(super) fn analysis(
     parent: u32,
     building: u32,
 ) -> Result<(), String> {
-    if !model.has_analysis_input().map_err(|e| format!("analytical: {e}"))? {
+    if !model
+        .has_analysis_input()
+        .map_err(|e| format!("analytical: {e}"))?
+    {
         return Ok(());
     }
     let a = model.analytical().map_err(|e| format!("analytical: {e}"))?;
@@ -418,7 +421,10 @@ mod tests {
         .unwrap();
         assert!(!m.analytical().unwrap().members.is_empty());
         let ifc = export_ifc(&m).unwrap();
-        assert!(!ifc.contains("IFCSTRUCTURAL"), "no analysis input, no analysis model");
+        assert!(
+            !ifc.contains("IFCSTRUCTURAL"),
+            "no analysis input, no analysis model"
+        );
         load_case(&mut m);
         let ifc = export_ifc(&m).unwrap();
         assert_eq!(ifc.matches("=IFCSTRUCTURALANALYSISMODEL(").count(), 1);
@@ -499,7 +505,10 @@ mod tests {
         assert_eq!(ifc.matches("=IFCRELSERVICESBUILDINGS(").count(), 1);
         assert!(!ifc.contains(".PIN_JOINED_MEMBER."));
         // IFC2X3 has no shared placement of the model: none is left behind unreferenced
-        let o = crate::ifc::IfcOptions { schema: crate::ifc::IfcSchema::Ifc2x3, ..Default::default() };
+        let o = crate::ifc::IfcOptions {
+            schema: crate::ifc::IfcSchema::Ifc2x3,
+            ..Default::default()
+        };
         let (t2, _) = crate::ifc::export_ifc_with(&m, &o).unwrap();
         let rep = crate::ifc::validate_ifc(t2.as_bytes());
         assert!(rep.is_clean(), "{:?}", rep.errors);

@@ -7,8 +7,8 @@
 use super::fmt::{self, Reply};
 use super::qspatial::{inside_ring, parse_ref};
 use crate::editor::Editor;
-use ddc_model::ConstraintRef as Ref;
 use ddc_model::Boundary;
+use ddc_model::ConstraintRef as Ref;
 use serde_json::{json, Value as J};
 use std::collections::BTreeMap;
 
@@ -258,10 +258,7 @@ fn crossing(a: P, b: P, c: P, d: P) -> Option<P> {
         return None;
     }
     let p = (a.0 + t * d1.0, a.1 + t * d1.1);
-    [a, b, c, d]
-        .iter()
-        .all(|e| dist(p, *e) > TOL)
-        .then_some(p)
+    [a, b, c, d].iter().all(|e| dist(p, *e) > TOL).then_some(p)
 }
 
 fn end_name(i: usize) -> &'static str {
@@ -334,7 +331,11 @@ impl Rel {
                     (w.a.0 + t * (w.b.0 - w.a.0), w.a.1 + t * (w.b.1 - w.a.1)),
                 ))
             }
-            "comp" => self.comps.iter().find(|c| c.id == id).map(|c| (c.level, c.at)),
+            "comp" => self
+                .comps
+                .iter()
+                .find(|c| c.id == id)
+                .map(|c| (c.level, c.at)),
             _ => None,
         }
     }
@@ -342,7 +343,11 @@ impl Rel {
     /// How wall `w` meets the other walls of its level.
     fn joins(&self, w: &W) -> Vec<RHit> {
         let mut out = vec![];
-        for o in self.walls.iter().filter(|o| o.id != w.id && o.level == w.level) {
+        for o in self
+            .walls
+            .iter()
+            .filter(|o| o.id != w.id && o.level == w.level)
+        {
             let mut found = false;
             for (i, p) in [w.a, w.b].into_iter().enumerate() {
                 let kind = if dist(p, o.a) <= TOL || dist(p, o.b) <= TOL {
@@ -441,10 +446,25 @@ pub fn run_relations(r: &Rel, a: &J) -> Result<Found, String> {
                     h.extra = json!({"along": fmt::num(o.along), "width": fmt::num(o.width)});
                     hits.push(h);
                 }
-                hits.extend(r.comps.iter().filter(|c| c.wall == Some(w.id)).map(|c| hit("comp", c.id)));
+                hits.extend(
+                    r.comps
+                        .iter()
+                        .filter(|c| c.wall == Some(w.id))
+                        .map(|c| hit("comp", c.id)),
+                );
             }
-            "floor" => hits.extend(r.comps.iter().filter(|c| c.slab == Some(id)).map(|c| hit("comp", c.id))),
-            "ceiling" => hits.extend(r.comps.iter().filter(|c| c.ceiling == Some(id)).map(|c| hit("comp", c.id))),
+            "floor" => hits.extend(
+                r.comps
+                    .iter()
+                    .filter(|c| c.slab == Some(id))
+                    .map(|c| hit("comp", c.id)),
+            ),
+            "ceiling" => hits.extend(
+                r.comps
+                    .iter()
+                    .filter(|c| c.ceiling == Some(id))
+                    .map(|c| hit("comp", c.id)),
+            ),
             _ => return Err(nope()),
         },
         "joined_to" => {
@@ -456,7 +476,12 @@ pub fn run_relations(r: &Rel, a: &J) -> Result<Found, String> {
         "bounds_room" => match cat {
             "wall" => {
                 r.wall(id).ok_or_else(missing)?;
-                hits.extend(r.rooms.iter().filter(|m| m.walls.contains(&id)).map(|m| hit("room", m.id)));
+                hits.extend(
+                    r.rooms
+                        .iter()
+                        .filter(|m| m.walls.contains(&id))
+                        .map(|m| hit("room", m.id)),
+                );
             }
             // the other way round: what closes the room
             "room" => {
@@ -492,7 +517,12 @@ pub fn run_relations(r: &Rel, a: &J) -> Result<Found, String> {
             }
             "grid" => {
                 let g = r.grids.iter().find(|g| g.id == id).ok_or_else(missing)?;
-                hits.extend(r.walls.iter().filter(|w| on_line(w, g)).map(|w| hit("wall", w.id)));
+                hits.extend(
+                    r.walls
+                        .iter()
+                        .filter(|w| on_line(w, g))
+                        .map(|w| hit("wall", w.id)),
+                );
             }
             _ => return Err(nope()),
         },
@@ -522,10 +552,17 @@ pub fn run_relations(r: &Rel, a: &J) -> Result<Found, String> {
             .then(x.id.cmp(&y.id))
             .then_with(|| x.tag.cmp(&y.tag))
     });
-    let (limit, offset, note) = ddc_ai::limits::page_args(a, DEFAULT_LIMIT, &ddc_ai::limits::QUERY_PAGE);
+    let (limit, offset, note) =
+        ddc_ai::limits::page_args(a, DEFAULT_LIMIT, &ddc_ai::limits::QUERY_PAGE);
     let total = hits.len();
     let hits = hits.into_iter().skip(offset).take(limit).collect();
-    Ok(Found { rel, total, offset, note, hits })
+    Ok(Found {
+        rel,
+        total,
+        offset,
+        note,
+        hits,
+    })
 }
 
 /// Both ends of the wall lie on the infinite line of the grid, and the two are parallel.
@@ -562,7 +599,10 @@ pub fn answer_relations(r: &Rel, a: &J, max_chars: usize) -> Result<Reply, Strin
     o.put("returned", &json!(rows.len()));
     o.put("more", &json!(f.total - f.offset.min(f.total) - rows.len()));
     if f.offset > 0 || f.offset + rows.len() < f.total {
-        o.put_own("truncated", &ddc_ai::limits::truncated(f.offset, rows.len(), f.total));
+        o.put_own(
+            "truncated",
+            &ddc_ai::limits::truncated(f.offset, rows.len(), f.total),
+        );
     }
     if let Some(n) = &f.note {
         o.put_own("limit_note", &json!(n));
@@ -619,8 +659,18 @@ pub fn topology(r: &Rel, level: i64) -> Topo {
     let rooms: Vec<&Rm> = r.rooms.iter().filter(|m| m.level == level).collect();
     for (k, m) in rooms.iter().enumerate() {
         for n in &rooms[k + 1..] {
-            let walls: Vec<i64> = m.walls.iter().copied().filter(|w| n.walls.contains(w)).collect();
-            let seps: Vec<i64> = m.seps.iter().copied().filter(|s| n.seps.contains(s)).collect();
+            let walls: Vec<i64> = m
+                .walls
+                .iter()
+                .copied()
+                .filter(|w| n.walls.contains(w))
+                .collect();
+            let seps: Vec<i64> = m
+                .seps
+                .iter()
+                .copied()
+                .filter(|s| n.seps.contains(s))
+                .collect();
             if !walls.is_empty() || !seps.is_empty() {
                 let (a, b) = (m.id.min(n.id), m.id.max(n.id));
                 pair.insert((a, b), Adj { a, b, walls, seps });
@@ -651,23 +701,38 @@ pub fn answer_topology(r: &Rel, a: &J, max_chars: usize) -> Result<Reply, String
     o.put("open_ends_total", &json!(t.open.len()));
     o.put("adjacent_pairs_total", &json!(t.adj.len()));
     let cut = |n: usize| n.min(limit);
-    let nodes: Vec<J> = t.nodes.iter().take(cut(t.nodes.len())).map(|n| {
-        let ends: Vec<J> = n.ends.iter().map(|(w, i)| json!(format!("wall:{w}.{}", end_name(*i)))).collect();
-        json!({"node": n.n, "at": pt(n.at), "ends": ends})
-    }).collect();
-    let open: Vec<J> = t.open.iter().take(cut(t.open.len())).map(|(w, i, p)| {
-        json!({"ref": format!("wall:{w}"), "end": end_name(*i), "at": pt(*p)})
-    }).collect();
+    let nodes: Vec<J> = t
+        .nodes
+        .iter()
+        .take(cut(t.nodes.len()))
+        .map(|n| {
+            let ends: Vec<J> = n
+                .ends
+                .iter()
+                .map(|(w, i)| json!(format!("wall:{w}.{}", end_name(*i))))
+                .collect();
+            json!({"node": n.n, "at": pt(n.at), "ends": ends})
+        })
+        .collect();
+    let open: Vec<J> = t
+        .open
+        .iter()
+        .take(cut(t.open.len()))
+        .map(|(w, i, p)| json!({"ref": format!("wall:{w}"), "end": end_name(*i), "at": pt(*p)}))
+        .collect();
     let adj: Vec<J> = t.adj.iter().take(cut(t.adj.len())).map(|x| {
         let walls: Vec<String> = x.walls.iter().map(|w| format!("wall:{w}")).collect();
         let seps: Vec<String> = x.seps.iter().map(|s| format!("room_sep:{s}")).collect();
         json!({"a": format!("room:{}", x.a), "b": format!("room:{}", x.b), "walls": walls, "seps": seps})
     }).collect();
-    o.put("more", &json!({
-        "nodes": t.nodes.len() - nodes.len(),
-        "open_ends": t.open.len() - open.len(),
-        "adjacent_pairs": t.adj.len() - adj.len(),
-    }));
+    o.put(
+        "more",
+        &json!({
+            "nodes": t.nodes.len() - nodes.len(),
+            "open_ends": t.open.len() - open.len(),
+            "adjacent_pairs": t.adj.len() - adj.len(),
+        }),
+    );
     o.list("open_ends", &open);
     o.list("adjacent", &adj);
     o.list("nodes", &nodes);
@@ -703,13 +768,41 @@ mod tests {
     #[test]
     fn wall_hosts_lists_openings() {
         let r = Rel {
-            walls: vec![wall(1, (0.0, 0.0), (10.0, 0.0)), wall(2, (0.0, 5.0), (10.0, 5.0))],
-            ops: vec![
-                Op { id: 9, wall: 1, cat: "window", along: 5.0, width: 1.2 },
-                Op { id: 4, wall: 1, cat: "door", along: 1.0, width: 0.9 },
-                Op { id: 5, wall: 2, cat: "door", along: 1.0, width: 0.9 },
+            walls: vec![
+                wall(1, (0.0, 0.0), (10.0, 0.0)),
+                wall(2, (0.0, 5.0), (10.0, 5.0)),
             ],
-            comps: vec![Cm { id: 3, level: 1, at: (2.0, 0.0), wall: Some(1), slab: None, ceiling: None }],
+            ops: vec![
+                Op {
+                    id: 9,
+                    wall: 1,
+                    cat: "window",
+                    along: 5.0,
+                    width: 1.2,
+                },
+                Op {
+                    id: 4,
+                    wall: 1,
+                    cat: "door",
+                    along: 1.0,
+                    width: 0.9,
+                },
+                Op {
+                    id: 5,
+                    wall: 2,
+                    cat: "door",
+                    along: 1.0,
+                    width: 0.9,
+                },
+            ],
+            comps: vec![Cm {
+                id: 3,
+                level: 1,
+                at: (2.0, 0.0),
+                wall: Some(1),
+                slab: None,
+                ceiling: None,
+            }],
             ..Rel::default()
         };
         let f = run_relations(&r, &q("wall:1", "hosts")).unwrap();
@@ -728,7 +821,10 @@ mod tests {
         m.walls = vec![3, 1, 2];
         m.seps = vec![5];
         let r = Rel {
-            walls: vec![wall(1, (0.0, 0.0), (4.0, 0.0)), wall(8, (9.0, 0.0), (9.0, 4.0))],
+            walls: vec![
+                wall(1, (0.0, 0.0), (4.0, 0.0)),
+                wall(8, (9.0, 0.0), (9.0, 4.0)),
+            ],
             rooms: vec![m],
             ..Rel::default()
         };
@@ -736,7 +832,10 @@ mod tests {
         assert_eq!(refs(&f), vec!["room_sep:5", "wall:1", "wall:2", "wall:3"]);
         let f = run_relations(&r, &q("wall:1", "bounds_room")).unwrap();
         assert_eq!(refs(&f), vec!["room:7"]);
-        assert!(run_relations(&r, &q("wall:8", "bounds_room")).unwrap().hits.is_empty());
+        assert!(run_relations(&r, &q("wall:8", "bounds_room"))
+            .unwrap()
+            .hits
+            .is_empty());
         assert!(run_relations(&r, &q("wall:99", "bounds_room")).is_err());
     }
 
@@ -757,8 +856,16 @@ mod tests {
         };
         let t = topology(&r, 1);
         assert_eq!(t.adj.len(), 1);
-        assert_eq!((t.adj[0].a, t.adj[0].b, t.adj[0].walls.clone()), (1, 2, vec![3]));
-        let v: J = serde_json::from_str(&answer_topology(&r, &json!({"level": 1}), 4000).unwrap().text).unwrap();
+        assert_eq!(
+            (t.adj[0].a, t.adj[0].b, t.adj[0].walls.clone()),
+            (1, 2, vec![3])
+        );
+        let v: J = serde_json::from_str(
+            &answer_topology(&r, &json!({"level": 1}), 4000)
+                .unwrap()
+                .text,
+        )
+        .unwrap();
         assert_eq!(v["adjacent"][0]["walls"][0], "wall:3");
         assert_eq!(v["adjacent_pairs_total"], 1);
     }
@@ -785,10 +892,19 @@ mod tests {
         assert_eq!(f.hits[1].extra["join"], "T");
         assert_eq!(f.hits[1].extra["end"], "mid");
         let f = run_relations(&r, &q("wall:3", "joined_to")).unwrap();
-        assert_eq!((f.hits[0].extra["join"].clone(), f.hits[0].extra["end"].clone()), (json!("T"), json!("a")));
+        assert_eq!(
+            (
+                f.hits[0].extra["join"].clone(),
+                f.hits[0].extra["end"].clone()
+            ),
+            (json!("T"), json!("a"))
+        );
         // a crossing is X
         let x = Rel {
-            walls: vec![wall(1, (0.0, 0.0), (10.0, 0.0)), wall(2, (5.0, -3.0), (5.0, 3.0))],
+            walls: vec![
+                wall(1, (0.0, 0.0), (10.0, 0.0)),
+                wall(2, (5.0, -3.0), (5.0, 3.0)),
+            ],
             ..Rel::default()
         };
         let f = run_relations(&x, &q("wall:1", "joined_to")).unwrap();
@@ -798,8 +914,22 @@ mod tests {
     #[test]
     fn in_room_grid_and_rules() {
         let r = Rel {
-            walls: vec![wall(1, (1.0, 1.0), (3.0, 1.0)), wall(2, (6.0, 1.0), (7.0, 1.0))],
-            grids: vec![Gr { id: 2, a: (0.0, 1.0), b: (20.0, 1.0) }, Gr { id: 3, a: (0.0, 2.0), b: (20.0, 2.0) }],
+            walls: vec![
+                wall(1, (1.0, 1.0), (3.0, 1.0)),
+                wall(2, (6.0, 1.0), (7.0, 1.0)),
+            ],
+            grids: vec![
+                Gr {
+                    id: 2,
+                    a: (0.0, 1.0),
+                    b: (20.0, 1.0),
+                },
+                Gr {
+                    id: 3,
+                    a: (0.0, 2.0),
+                    b: (20.0, 2.0),
+                },
+            ],
             rooms: vec![square(7, 0.0, 4.0)],
             rules: vec![Rule {
                 id: 6,
@@ -809,10 +939,22 @@ mod tests {
             }],
             ..Rel::default()
         };
-        assert_eq!(refs(&run_relations(&r, &q("wall:1", "in_room")).unwrap()), vec!["room:7"]);
-        assert!(run_relations(&r, &q("wall:2", "in_room")).unwrap().hits.is_empty());
-        assert_eq!(refs(&run_relations(&r, &q("wall:1", "on_grid")).unwrap()), vec!["grid:2"]);
-        assert_eq!(refs(&run_relations(&r, &q("grid:2", "on_grid")).unwrap()), vec!["wall:1", "wall:2"]);
+        assert_eq!(
+            refs(&run_relations(&r, &q("wall:1", "in_room")).unwrap()),
+            vec!["room:7"]
+        );
+        assert!(run_relations(&r, &q("wall:2", "in_room"))
+            .unwrap()
+            .hits
+            .is_empty());
+        assert_eq!(
+            refs(&run_relations(&r, &q("wall:1", "on_grid")).unwrap()),
+            vec!["grid:2"]
+        );
+        assert_eq!(
+            refs(&run_relations(&r, &q("grid:2", "on_grid")).unwrap()),
+            vec!["wall:1", "wall:2"]
+        );
         let f = run_relations(&r, &q("grid:2", "constrained_with")).unwrap();
         assert_eq!(refs(&f), vec!["rule:6"]);
         assert_eq!(f.hits[0].extra["with"][0], "wall:1");
@@ -832,25 +974,45 @@ mod tests {
         let mut b = a.clone();
         b.walls.reverse();
         let qq = q("wall:5", "joined_to");
-        assert_eq!(run_relations(&a, &qq).unwrap(), run_relations(&b, &qq).unwrap());
-        assert_eq!(refs(&run_relations(&a, &qq).unwrap()), vec!["wall:2", "wall:9"]);
+        assert_eq!(
+            run_relations(&a, &qq).unwrap(),
+            run_relations(&b, &qq).unwrap()
+        );
+        assert_eq!(
+            refs(&run_relations(&a, &qq).unwrap()),
+            vec!["wall:2", "wall:9"]
+        );
     }
 
     #[test]
     fn limit_and_more_count() {
         let r = Rel {
             walls: vec![wall(1, (0.0, 0.0), (10.0, 0.0))],
-            ops: (1..=30).map(|i| Op { id: i, wall: 1, cat: "door", along: i as f64 * 0.3, width: 0.1 }).collect(),
+            ops: (1..=30)
+                .map(|i| Op {
+                    id: i,
+                    wall: 1,
+                    cat: "door",
+                    along: i as f64 * 0.3,
+                    width: 0.1,
+                })
+                .collect(),
             ..Rel::default()
         };
         let a = json!({"ref": "wall:1", "rel": "hosts", "limit": 5});
         let f = run_relations(&r, &a).unwrap();
         assert_eq!((f.total, f.hits.len()), (30, 5));
         let v: J = serde_json::from_str(&answer_relations(&r, &a, 4000).unwrap().text).unwrap();
-        assert_eq!((v["returned"].as_u64(), v["more"].as_u64()), (Some(5), Some(25)));
+        assert_eq!(
+            (v["returned"].as_u64(), v["more"].as_u64()),
+            (Some(5), Some(25))
+        );
         assert_eq!(v["units"]["length"], "m");
         assert_eq!(v["rows"][0]["ref"], "door:1");
-        assert_eq!(run_relations(&r, &q("wall:1", "hosts")).unwrap().hits.len(), 20);
+        assert_eq!(
+            run_relations(&r, &q("wall:1", "hosts")).unwrap().hits.len(),
+            20
+        );
     }
 
     #[test]
@@ -859,8 +1021,16 @@ mod tests {
         let r = rel_of(&ed).unwrap();
         assert!(run_relations(&r, &q("wall:1", "joined_to")).is_err());
         assert!(run_relations(&r, &json!({"ref": "wall:1", "rel": "nope"})).is_err());
-        let t: J = serde_json::from_str(&answer_topology(&r, &json!({"level": 1}), 2000).unwrap().text).unwrap();
-        assert_eq!((t["nodes_total"].as_u64(), t["open_ends_total"].as_u64()), (Some(0), Some(0)));
+        let t: J = serde_json::from_str(
+            &answer_topology(&r, &json!({"level": 1}), 2000)
+                .unwrap()
+                .text,
+        )
+        .unwrap();
+        assert_eq!(
+            (t["nodes_total"].as_u64(), t["open_ends_total"].as_u64()),
+            (Some(0), Some(0))
+        );
         assert!(t["adjacent"].as_array().unwrap().is_empty());
         assert!(answer_topology(&r, &json!({}), 2000).is_err());
     }

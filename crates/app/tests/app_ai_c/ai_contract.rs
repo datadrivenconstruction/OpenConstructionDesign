@@ -40,9 +40,18 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("deliver_project", "e2e_ai_deliver"),
     ("design_plant", "e2e_ai_plant"),
     ("plan_station", "e2e_ai_station"),
-    ("replan_items", "e2e_ai_readset: needs items of an earlier chat turn"),
-    ("underlay_trace", "e2e_ai_attach: needs an attached drawing of the chat"),
-    ("plan_from_image", "e2e_ai_scenarios: needs an attached picture of the chat"),
+    (
+        "replan_items",
+        "e2e_ai_readset: needs items of an earlier chat turn",
+    ),
+    (
+        "underlay_trace",
+        "e2e_ai_attach: needs an attached drawing of the chat",
+    ),
+    (
+        "plan_from_image",
+        "e2e_ai_scenarios: needs an attached picture of the chat",
+    ),
 ];
 
 struct Case {
@@ -86,9 +95,9 @@ fn cases() -> Vec<Case> {
                         args: fill(&k["args"], &ph),
                     })
                     .collect(),
-                expect_refused: c["refused"].as_array().map(|a| {
-                    a.iter().map(|x| x.as_str().unwrap().to_string()).collect()
-                }),
+                expect_refused: c["refused"]
+                    .as_array()
+                    .map(|a| a.iter().map(|x| x.as_str().unwrap().to_string()).collect()),
                 receipt_counts: c["receipt_counts"].as_array().map(|a| {
                     let n = |i: usize| a[i].as_u64().unwrap() as usize;
                     (n(0), n(1), n(2))
@@ -101,9 +110,21 @@ fn cases() -> Vec<Case> {
 }
 
 fn same(case: &str, a: (&str, &Outcome), b: (&str, &Outcome)) {
-    assert_eq!(a.1.refusals, b.1.refusals, "{case}: refusals {} vs {}", a.0, b.0);
-    assert_eq!(a.1.journal, b.1.journal, "{case}: journal {} vs {}", a.0, b.0);
-    assert_eq!(a.1.receipt, b.1.receipt, "{case}: receipt counts {} vs {}", a.0, b.0);
+    assert_eq!(
+        a.1.refusals, b.1.refusals,
+        "{case}: refusals {} vs {}",
+        a.0, b.0
+    );
+    assert_eq!(
+        a.1.journal, b.1.journal,
+        "{case}: journal {} vs {}",
+        a.0, b.0
+    );
+    assert_eq!(
+        a.1.receipt, b.1.receipt,
+        "{case}: receipt counts {} vs {}",
+        a.0, b.0
+    );
     assert!(
         a.1.data == b.1.data,
         "{case}: project {} vs {}{}",
@@ -133,16 +154,36 @@ fn ai_contract_all_executors_agree() {
         if let Some(want) = &case.expect_refused {
             assert_eq!(&first.1.refusals, want, "{}", case.id);
         } else {
-            assert!(first.1.refusals.iter().all(|r| r.is_empty()), "{}: {:?}", case.id, first.1.refusals);
+            assert!(
+                first.1.refusals.iter().all(|r| r.is_empty()),
+                "{}: {:?}",
+                case.id,
+                first.1.refusals
+            );
         }
         if let Some(want) = case.receipt_counts {
-            assert_eq!(first.1.receipt, want, "{}: created, changed, deleted", case.id);
+            assert_eq!(
+                first.1.receipt, want,
+                "{}: created, changed, deleted",
+                case.id
+            );
         }
         // a case that writes leaves exactly one journal row: one Apply, one undo step
         if case.writes {
-            assert_eq!(first.1.journal.len(), 1, "{}: {:?}", case.id, first.1.journal);
+            assert_eq!(
+                first.1.journal.len(),
+                1,
+                "{}: {:?}",
+                case.id,
+                first.1.journal
+            );
         } else {
-            assert!(first.1.journal.is_empty(), "{}: {:?}", case.id, first.1.journal);
+            assert!(
+                first.1.journal.is_empty(),
+                "{}: {:?}",
+                case.id,
+                first.1.journal
+            );
         }
     }
 }
@@ -154,11 +195,22 @@ fn every_propose_tool_has_cases() {
         .flat_map(|c| c.calls.iter().map(|k| k.tool.clone()))
         .collect();
     let elsewhere: BTreeSet<&str> = ELSEWHERE.iter().map(|e| e.0).collect();
-    for spec in catalog::catalog().iter().filter(|s| s.access == Access::Propose) {
+    for spec in catalog::catalog()
+        .iter()
+        .filter(|s| s.access == Access::Propose)
+    {
         let here = used.contains(spec.name);
         let away = elsewhere.contains(spec.name);
-        assert!(here || away, "{}: a new write tool needs a case in cases.json", spec.name);
-        assert!(!(here && away), "{}: it has cases now, drop it from ELSEWHERE", spec.name);
+        assert!(
+            here || away,
+            "{}: a new write tool needs a case in cases.json",
+            spec.name
+        );
+        assert!(
+            !(here && away),
+            "{}: it has cases now, drop it from ELSEWHERE",
+            spec.name
+        );
     }
     for (name, _) in ELSEWHERE {
         assert!(catalog::find(name).is_some(), "{name} is no longer a tool");

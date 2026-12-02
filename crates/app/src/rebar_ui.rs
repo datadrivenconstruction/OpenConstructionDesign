@@ -17,12 +17,12 @@ use ddc_ui::widgets::{self, Button, NumberField, NumberFormat, TextField};
 use ddc_ui::Theme;
 
 use crate::edit3d::pick::Cat;
-use crate::topo::LenUnit;
 use crate::editor::bodies::BodyKind;
 use crate::editor::{OpFn, Sel};
 use crate::scene_ids::EXT_REBAR;
 use crate::shell::EditorApp;
 use crate::status::Severity;
+use crate::topo::LenUnit;
 
 fn t(key: &str) -> String {
     #[cfg(test)]
@@ -49,11 +49,24 @@ pub(crate) fn layout_frame(
 ) {
     TEST_RU.with(|c| c.set(Some(matches!(app.sh.cat.lang, ddc_ui::i18n::Lang::Ru))));
     let mut f = Form::default();
-    f.hosts = hosts.iter().enumerate().map(|(i, h)| (h.0.to_string(), i as i64 + 1)).collect();
+    f.hosts = hosts
+        .iter()
+        .enumerate()
+        .map(|(i, h)| (h.0.to_string(), i as i64 + 1))
+        .collect();
     f.names = hosts.iter().map(|h| h.1.to_string()).collect();
     f.tab = TABS[tab].0;
-    f.rtype = app.ed.model.rebar_types().unwrap_or_default().first().map_or(0, |x| x.id);
-    f.covers = common_faces(&f.hosts).into_iter().map(|k| (k.to_string(), 25.0)).collect();
+    f.rtype = app
+        .ed
+        .model
+        .rebar_types()
+        .unwrap_or_default()
+        .first()
+        .map_or(0, |x| x.id);
+    f.covers = common_faces(&f.hosts)
+        .into_iter()
+        .map(|k| (k.to_string(), 25.0))
+        .collect();
     let mut last = Form::default();
     let _ = form_window(app, ctx, f, &mut last);
 }
@@ -127,9 +140,11 @@ fn common_faces(hosts: &[(String, i64)]) -> Vec<&'static str> {
         .iter()
         .map(|c| c.0)
         .filter(|f| {
-            hosts
-                .iter()
-                .all(|h| ddc_model::rebar_default_covers(&h.0).iter().any(|c| c.0 == *f))
+            hosts.iter().all(|h| {
+                ddc_model::rebar_default_covers(&h.0)
+                    .iter()
+                    .any(|c| c.0 == *f)
+            })
         })
         .collect()
 }
@@ -213,12 +228,18 @@ fn add_sets(app: &mut EditorApp, f: &Form, types: &[ddc_model::RebarType]) -> bo
         return false;
     }
     if ss.is_empty() || ss.len() != f.hosts.len() {
-        app.ed.say(Severity::Refusal, crate::tr_lang(ru, "rebar_hosts.why.mixed", &[]));
+        app.ed.say(
+            Severity::Refusal,
+            crate::tr_lang(ru, "rebar_hosts.why.mixed", &[]),
+        );
         return false;
     }
     let n = ss.len();
     if run(app, move |m| m.add_rebar_sets(&ss).map(|_| ())) {
-        app.ed.say(Severity::Info, crate::tr("rebar.added", &[("n", &n.to_string())]));
+        app.ed.say(
+            Severity::Info,
+            crate::tr("rebar.added", &[("n", &n.to_string())]),
+        );
         return true;
     }
     false
@@ -247,7 +268,11 @@ fn hosts_detail(ru: bool, hosts: &[(String, i64)], names: &[String]) -> String {
     for (i, (k, _)) in hosts.iter().enumerate() {
         let kind = crate::tr_lang(ru, &format!("rebar_hosts.kind.{k}"), &[]);
         let row = match names.get(i).map(|s| s.trim()).filter(|s| !s.is_empty()) {
-            Some(ty) => crate::tr_lang(ru, "rebar_hosts.kind_type", &[("kind", &kind), ("type", ty)]),
+            Some(ty) => crate::tr_lang(
+                ru,
+                "rebar_hosts.kind_type",
+                &[("kind", &kind), ("type", ty)],
+            ),
             None => kind,
         };
         match rows.iter_mut().find(|r| r.0 == row) {
@@ -430,7 +455,8 @@ fn run(
     match app.ed.run_op(OpFn(Arc::new(f))) {
         Ok(()) => true,
         Err(e) => {
-            app.ed.say(Severity::Error, format!("{}: {e}", t("rebar.failed")));
+            app.ed
+                .say(Severity::Error, format!("{}: {e}", t("rebar.failed")));
             false
         }
     }
@@ -607,7 +633,14 @@ pub fn register(app: &mut EditorApp) {
         crate::rebar_scene::set_analytical_shown(on);
         UI.with(|s| s.borrow_mut().analytical = on);
         refresh_views(a);
-        a.ed.say(Severity::Info, t(if on { "rebar.an.shown" } else { "rebar.an.hidden" }));
+        a.ed.say(
+            Severity::Info,
+            t(if on {
+                "rebar.an.shown"
+            } else {
+                "rebar.an.hidden"
+            }),
+        );
     });
     app.register_command("str.analytical_export", export_json);
     app.register_command("str.rebar_toggle", |a| {
@@ -636,9 +669,9 @@ fn export_json(a: &mut EditorApp) {
             Severity::Info,
             crate::tr("rebar.saved", &[("path", &p.display().to_string())]),
         ),
-        Err(e) => a
-            .ed
-            .say(Severity::Error, format!("{}: {e}", t("rebar.failed"))),
+        Err(e) => {
+            a.ed.say(Severity::Error, format!("{}: {e}", t("rebar.failed")))
+        }
     }
 }
 
@@ -680,9 +713,9 @@ fn export_csv_with<E: std::fmt::Display>(
                 crate::tr("rebar.saved", &[("path", &p.display().to_string())]),
             );
         }
-        Err(e) => a
-            .ed
-            .say(Severity::Error, format!("{}: {e}", t("rebar.failed"))),
+        Err(e) => {
+            a.ed.say(Severity::Error, format!("{}: {e}", t("rebar.failed")))
+        }
     }
 }
 
@@ -850,7 +883,14 @@ fn add_label(ru: bool, f: &Form) -> String {
 }
 
 /// Dropdown row over translated items.
-fn pick_row(ui: &mut egui::Ui, k: &Kit, label: &str, salt: &str, cur: &mut usize, items: &[String]) {
+fn pick_row(
+    ui: &mut egui::Ui,
+    k: &Kit,
+    label: &str,
+    salt: &str,
+    cur: &mut usize,
+    items: &[String],
+) {
     let label = t(label);
     crate::ui_kit::labeled_row_id(ui, &label, |ui, _| {
         let refs: Vec<&str> = items.iter().map(String::as_str).collect();
@@ -859,7 +899,14 @@ fn pick_row(ui: &mut egui::Ui, k: &Kit, label: &str, salt: &str, cur: &mut usize
 }
 
 /// Bar type picker row: name with a muted diameter and grade.
-fn type_pick_row(ui: &mut egui::Ui, k: &Kit, label: &str, salt: &str, cur: &mut i64, types: &[ddc_model::RebarType]) {
+fn type_pick_row(
+    ui: &mut egui::Ui,
+    k: &Kit,
+    label: &str,
+    salt: &str,
+    cur: &mut i64,
+    types: &[ddc_model::RebarType],
+) {
     let label = t(label);
     let rows = type_items(types);
     crate::ui_kit::labeled_row_id(ui, &label, |ui, _| {
@@ -908,11 +955,27 @@ fn len_input(
 fn len_row(ui: &mut egui::Ui, k: &Kit, label: &str, v: &mut f64, lo: f64, hi: f64) {
     let text = t(label);
     crate::ui_kit::labeled_row_id(ui, &text, |ui, lid| {
-        len_input(ui, k, ("r1.len", label), (lid, text.as_str()), v, (lo, hi), 5.0);
+        len_input(
+            ui,
+            k,
+            ("r1.len", label),
+            (lid, text.as_str()),
+            v,
+            (lo, hi),
+            5.0,
+        );
     });
 }
 
-fn count_row(ui: &mut egui::Ui, k: &Kit, label: &str, salt: &str, v: &mut usize, lo: usize, hi: usize) {
+fn count_row(
+    ui: &mut egui::Ui,
+    k: &Kit,
+    label: &str,
+    salt: &str,
+    v: &mut usize,
+    lo: usize,
+    hi: usize,
+) {
     let text = t(label);
     crate::ui_kit::labeled_row_id(ui, &text, |ui, lid| {
         let mut x = *v as f64;
@@ -977,103 +1040,135 @@ fn form_window(
         .iter()
         .map(|(tab, _)| tab_block(*tab, &f.hosts).map(|key| crate::tr_lang(ru, key, &[])))
         .collect();
-    crate::ui_kit::Dialog::new("rebar.form", t("rebar.title"), crate::ui_kit::DialogSize::Form)
-        // the rebar.* combo grid and the RU hosts row do not wrap: 460 clips them
-        .min_size([ddc_ui::theme::layout::DIALOG_TOOL, 0.0])
-        .open(&mut open)
-        .show(ctx, |ui| {
-            let th = ddc_ui::theme::of(ui.ctx());
-            let k = Kit { th: &th, ru, lu };
-            hosts_line(ui, &th, &summary, &detail);
-            if mixed(&f.hosts) {
-                crate::ui_kit::warn_note(ui, k.tr("rebar_hosts.mixed_note"));
-            }
-            let names: Vec<String> = TABS.iter().map(|(_, key)| k.tr(key)).collect();
-            let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-            let why: Vec<Option<&str>> = tab_why.iter().map(|w| w.as_deref()).collect();
-            let mut sel = TABS.iter().position(|(tab, _)| *tab == f.tab).unwrap_or(0);
-            widgets::tabs::tab_bar_gated(ui, &th, &refs, &why, &mut sel);
-            f.tab = TABS[sel].0;
-            ui.separator();
-            if f.tab != Tab::Cover {
-                type_pick_row(ui, &k, "rebar.f.type", "main", &mut f.rtype, &types);
-            }
-            match f.tab {
-                Tab::Long => {
-                    let pos: Vec<String> = RebarPos::ALL
-                        .iter()
-                        .map(|p| t(&format!("rebar.pos.{}", p.name())))
-                        .collect();
-                    pick_row(ui, &k, "rebar.f.pos", "pos", &mut f.pos, &pos);
-                    count_row(ui, &k, "rebar.f.count", "long", &mut f.count, 1, 60);
-                    let sh: Vec<String> = SHAPES
-                        .iter()
-                        .map(|s| t(&format!("rebar.shape.{}", s.code())))
-                        .collect();
-                    pick_row(ui, &k, "rebar.f.shape", "shape", &mut f.shape, &sh);
-                    if f.shape > 0 {
-                        len_row(ui, &k, "rebar.f.leg", &mut f.leg, 0.0, 5000.0);
-                    }
-                    let hk = hook_names();
-                    pick_row(ui, &k, "rebar.f.hook_a", "hook_a", &mut f.hook_a, &hk);
-                    pick_row(ui, &k, "rebar.f.hook_b", "hook_b", &mut f.hook_b, &hk);
+    crate::ui_kit::Dialog::new(
+        "rebar.form",
+        t("rebar.title"),
+        crate::ui_kit::DialogSize::Form,
+    )
+    // the rebar.* combo grid and the RU hosts row do not wrap: 460 clips them
+    .min_size([ddc_ui::theme::layout::DIALOG_TOOL, 0.0])
+    .open(&mut open)
+    .show(ctx, |ui| {
+        let th = ddc_ui::theme::of(ui.ctx());
+        let k = Kit { th: &th, ru, lu };
+        hosts_line(ui, &th, &summary, &detail);
+        if mixed(&f.hosts) {
+            crate::ui_kit::warn_note(ui, k.tr("rebar_hosts.mixed_note"));
+        }
+        let names: Vec<String> = TABS.iter().map(|(_, key)| k.tr(key)).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let why: Vec<Option<&str>> = tab_why.iter().map(|w| w.as_deref()).collect();
+        let mut sel = TABS.iter().position(|(tab, _)| *tab == f.tab).unwrap_or(0);
+        widgets::tabs::tab_bar_gated(ui, &th, &refs, &why, &mut sel);
+        f.tab = TABS[sel].0;
+        ui.separator();
+        if f.tab != Tab::Cover {
+            type_pick_row(ui, &k, "rebar.f.type", "main", &mut f.rtype, &types);
+        }
+        match f.tab {
+            Tab::Long => {
+                let pos: Vec<String> = RebarPos::ALL
+                    .iter()
+                    .map(|p| t(&format!("rebar.pos.{}", p.name())))
+                    .collect();
+                pick_row(ui, &k, "rebar.f.pos", "pos", &mut f.pos, &pos);
+                count_row(ui, &k, "rebar.f.count", "long", &mut f.count, 1, 60);
+                let sh: Vec<String> = SHAPES
+                    .iter()
+                    .map(|s| t(&format!("rebar.shape.{}", s.code())))
+                    .collect();
+                pick_row(ui, &k, "rebar.f.shape", "shape", &mut f.shape, &sh);
+                if f.shape > 0 {
+                    len_row(ui, &k, "rebar.f.leg", &mut f.leg, 0.0, 5000.0);
                 }
-                Tab::Stirrup => {
-                    let rules: Vec<String> = ["fixed", "max", "spacing", "zones"]
-                        .iter()
-                        .map(|r| t(&format!("rebar.rule.{r}")))
-                        .collect();
-                    pick_row(ui, &k, "rebar.f.rule", "rule", &mut f.rule, &rules);
-                    if f.rule == 0 {
-                        count_row(ui, &k, "rebar.f.count", "stirrup", &mut f.n, 1, 500);
-                    } else {
-                        len_row(ui, &k, "rebar.f.spacing", &mut f.spacing, 25.0, 1000.0);
-                    }
-                    if f.rule == 3 {
-                        len_row(ui, &k, "rebar.f.end_zone", &mut f.end_zone, 0.0, 5000.0);
-                        len_row(ui, &k, "rebar.f.end_spacing", &mut f.end_spacing, 25.0, 1000.0);
-                    }
-                    pick_row(ui, &k, "rebar.f.hook", "s_hook", &mut f.s_hook, &hook_names());
-                }
-                Tab::Area => {
-                    let fs: Vec<String> = RebarFaces::ALL
-                        .iter()
-                        .map(|x| t(&format!("rebar.faces.{}", x.name())))
-                        .collect();
-                    pick_row(ui, &k, "rebar.f.faces", "faces", &mut f.faces, &fs);
-                    angle_row(ui, &k, "rebar.f.angle", &mut f.angle);
-                    len_row(ui, &k, "rebar.f.spacing", &mut f.a_spacing, 50.0, 1000.0);
-                    type_pick_row(ui, &k, "rebar.f.minor_type", "minor", &mut f.minor_type, &types);
-                    len_row(ui, &k, "rebar.f.minor_spacing", &mut f.minor_spacing, 50.0, 1000.0);
-                }
-                Tab::Cover => {
-                    for (face, v) in f.covers.iter_mut() {
-                        let key = format!("rebar.face.{face}");
-                        len_row(ui, &k, &key, v, 5.0, 200.0);
-                    }
-                }
+                let hk = hook_names();
+                pick_row(ui, &k, "rebar.f.hook_a", "hook_a", &mut f.hook_a, &hk);
+                pick_row(ui, &k, "rebar.f.hook_b", "hook_b", &mut f.hook_b, &hk);
             }
-            if f.tab != Tab::Cover {
-                let label = t("rebar.f.mark");
-                // too long for the label column of a row: the caption stands above the field
-                let lid = crate::ui_kit::elided_weak(ui, &label).id;
-                TextField::new(&mut f.mark)
-                    .labelled_by(lid, &label)
-                    .id_salt("r1.mark")
-                    .show(ui, &th);
-            }
-            ui.separator();
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if f.tab == Tab::Cover {
-                    let why = tab_block(Tab::Cover, &f.hosts).map(|key| k.tr(key));
-                    cover =
-                        crate::ui_kit::primary_action(ui, k.tr("rebar.apply_cover"), why.as_deref());
+            Tab::Stirrup => {
+                let rules: Vec<String> = ["fixed", "max", "spacing", "zones"]
+                    .iter()
+                    .map(|r| t(&format!("rebar.rule.{r}")))
+                    .collect();
+                pick_row(ui, &k, "rebar.f.rule", "rule", &mut f.rule, &rules);
+                if f.rule == 0 {
+                    count_row(ui, &k, "rebar.f.count", "stirrup", &mut f.n, 1, 500);
                 } else {
-                    let why = add_block(ru, &f, &types);
-                    apply = crate::ui_kit::primary_action(ui, add_label(ru, &f), why.as_deref());
+                    len_row(ui, &k, "rebar.f.spacing", &mut f.spacing, 25.0, 1000.0);
                 }
-            });
+                if f.rule == 3 {
+                    len_row(ui, &k, "rebar.f.end_zone", &mut f.end_zone, 0.0, 5000.0);
+                    len_row(
+                        ui,
+                        &k,
+                        "rebar.f.end_spacing",
+                        &mut f.end_spacing,
+                        25.0,
+                        1000.0,
+                    );
+                }
+                pick_row(
+                    ui,
+                    &k,
+                    "rebar.f.hook",
+                    "s_hook",
+                    &mut f.s_hook,
+                    &hook_names(),
+                );
+            }
+            Tab::Area => {
+                let fs: Vec<String> = RebarFaces::ALL
+                    .iter()
+                    .map(|x| t(&format!("rebar.faces.{}", x.name())))
+                    .collect();
+                pick_row(ui, &k, "rebar.f.faces", "faces", &mut f.faces, &fs);
+                angle_row(ui, &k, "rebar.f.angle", &mut f.angle);
+                len_row(ui, &k, "rebar.f.spacing", &mut f.a_spacing, 50.0, 1000.0);
+                type_pick_row(
+                    ui,
+                    &k,
+                    "rebar.f.minor_type",
+                    "minor",
+                    &mut f.minor_type,
+                    &types,
+                );
+                len_row(
+                    ui,
+                    &k,
+                    "rebar.f.minor_spacing",
+                    &mut f.minor_spacing,
+                    50.0,
+                    1000.0,
+                );
+            }
+            Tab::Cover => {
+                for (face, v) in f.covers.iter_mut() {
+                    let key = format!("rebar.face.{face}");
+                    len_row(ui, &k, &key, v, 5.0, 200.0);
+                }
+            }
+        }
+        if f.tab != Tab::Cover {
+            let label = t("rebar.f.mark");
+            // too long for the label column of a row: the caption stands above the field
+            let lid = crate::ui_kit::elided_weak(ui, &label).id;
+            TextField::new(&mut f.mark)
+                .labelled_by(lid, &label)
+                .id_salt("r1.mark")
+                .show(ui, &th);
+        }
+        ui.separator();
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if f.tab == Tab::Cover {
+                let why = tab_block(Tab::Cover, &f.hosts).map(|key| k.tr(key));
+                cover =
+                    crate::ui_kit::primary_action(ui, k.tr("rebar.apply_cover"), why.as_deref());
+            } else {
+                let why = add_block(ru, &f, &types);
+                apply = crate::ui_kit::primary_action(ui, add_label(ru, &f), why.as_deref());
+            }
         });
+    });
     if apply && add_sets(app, &f, &types) {
         *last = f;
         return None;
@@ -1099,13 +1194,17 @@ fn schedule_window(app: &mut EditorApp, ctx: &egui::Context) -> bool {
     let mut place = false;
     let rows = app.ed.model.rebar_schedule(None).unwrap_or_default();
     let issues = app.ed.model.rebar_issues().unwrap_or_default();
-    crate::ui_kit::Dialog::new("rebar.schedule", t("rebar.schedule"), crate::ui_kit::DialogSize::Wide)
-        .open(&mut open)
-        .show(ctx, |ui| {
-            let o = schedule_ui(ui, &rows, &issues);
-            csv_out = o.csv;
-            place = o.place;
-        });
+    crate::ui_kit::Dialog::new(
+        "rebar.schedule",
+        t("rebar.schedule"),
+        crate::ui_kit::DialogSize::Wide,
+    )
+    .open(&mut open)
+    .show(ctx, |ui| {
+        let o = schedule_ui(ui, &rows, &issues);
+        csv_out = o.csv;
+        place = o.place;
+    });
     if csv_out {
         export_csv(app);
     }
@@ -1141,50 +1240,50 @@ fn schedule_ui(ui: &mut egui::Ui, rows: &[RebarRow], issues: &[(i64, &'static st
         );
     } else {
         o.grid = true;
-            let list_h = th.d().row * SCHED_ROWS;
-            egui::ScrollArea::both().max_height(list_h).show(ui, |ui| {
-                egui::Grid::new("r1.sched")
-                    .striped(true)
-                    .num_columns(11)
-                    .show(ui, |ui| {
-                        for k in [
-                            "rebar.col.mark",
-                            "rebar.col.shape",
-                            "rebar.col.d",
-                            "rebar.col.grade",
-                            "rebar.col.dims",
-                            "rebar.col.hooks",
-                            "rebar.col.count",
-                            "rebar.col.length",
-                            "rebar.col.total",
-                            "rebar.col.unit_mass",
-                            "rebar.col.weight",
-                        ] {
-                            ui.strong(t(k));
-                        }
+        let list_h = th.d().row * SCHED_ROWS;
+        egui::ScrollArea::both().max_height(list_h).show(ui, |ui| {
+            egui::Grid::new("r1.sched")
+                .striped(true)
+                .num_columns(11)
+                .show(ui, |ui| {
+                    for k in [
+                        "rebar.col.mark",
+                        "rebar.col.shape",
+                        "rebar.col.d",
+                        "rebar.col.grade",
+                        "rebar.col.dims",
+                        "rebar.col.hooks",
+                        "rebar.col.count",
+                        "rebar.col.length",
+                        "rebar.col.total",
+                        "rebar.col.unit_mass",
+                        "rebar.col.weight",
+                    ] {
+                        ui.strong(t(k));
+                    }
+                    ui.end_row();
+                    for r in rows {
+                        ui.label(r.mark.as_str());
+                        ui.label(r.shape);
+                        ui.label(format!("{:.0}", r.d * 1000.0));
+                        ui.label(r.grade.as_str());
+                        ui.label(r.dims.as_str());
+                        ui.label(r.hooks.as_str());
+                        ui.label(r.count.to_string());
+                        ui.label(format!("{:.3}", r.length));
+                        ui.label(format!("{:.2}", r.total_length));
+                        ui.label(format!("{:.3}", r.unit_mass));
+                        ui.label(format!("{:.1}", r.weight));
                         ui.end_row();
-                        for r in rows {
-                            ui.label(r.mark.as_str());
-                            ui.label(r.shape);
-                            ui.label(format!("{:.0}", r.d * 1000.0));
-                            ui.label(r.grade.as_str());
-                            ui.label(r.dims.as_str());
-                            ui.label(r.hooks.as_str());
-                            ui.label(r.count.to_string());
-                            ui.label(format!("{:.3}", r.length));
-                            ui.label(format!("{:.2}", r.total_length));
-                            ui.label(format!("{:.3}", r.unit_mass));
-                            ui.label(format!("{:.1}", r.weight));
-                            ui.end_row();
-                        }
-                    });
-            });
-            let n: usize = rows.iter().map(|r| r.count).sum();
-            let w: f64 = rows.iter().map(|r| r.weight).sum();
-            ui.label(crate::tr(
-                "rebar.schedule.total",
-                &[("n", &n.to_string()), ("kg", &format!("{w:.1}"))],
-            ));
+                    }
+                });
+        });
+        let n: usize = rows.iter().map(|r| r.count).sum();
+        let w: f64 = rows.iter().map(|r| r.weight).sum();
+        ui.label(crate::tr(
+            "rebar.schedule.total",
+            &[("n", &n.to_string()), ("kg", &format!("{w:.1}"))],
+        ));
     }
     if !issues.is_empty() {
         ui.separator();
@@ -1194,7 +1293,9 @@ fn schedule_ui(ui: &mut egui::Ui, rows: &[RebarRow], issues: &[(i64, &'static st
         }
     }
     ui.separator();
-    o.csv = Button::secondary(&t("rebar.export_csv")).show(ui, &th).clicked();
+    o.csv = Button::secondary(&t("rebar.export_csv"))
+        .show(ui, &th)
+        .clicked();
     o
 }
 
@@ -1239,80 +1340,97 @@ fn analytical_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut UiState)
         matches!(app.sh.cat.lang, ddc_ui::i18n::Lang::Ru),
         LenUnit::of(app.ed.tool.units),
     );
-    crate::ui_kit::Dialog::new("rebar.analytical", t("rebar.an.title"), crate::ui_kit::DialogSize::Tool)
-        .open(&mut open)
-        .show(ctx, |ui| {
-            let th = ddc_ui::theme::of(ui.ctx());
-            let k = Kit { th: &th, ru, lu };
-            widgets::checkbox(ui, &th, &mut shown, &t("rebar.an.show"));
-            let Some(a) = &a else {
-                ui.label(t("rebar.failed"));
-                return;
-            };
+    crate::ui_kit::Dialog::new(
+        "rebar.analytical",
+        t("rebar.an.title"),
+        crate::ui_kit::DialogSize::Tool,
+    )
+    .open(&mut open)
+    .show(ctx, |ui| {
+        let th = ddc_ui::theme::of(ui.ctx());
+        let k = Kit { th: &th, ru, lu };
+        widgets::checkbox(ui, &th, &mut shown, &t("rebar.an.show"));
+        let Some(a) = &a else {
+            ui.label(t("rebar.failed"));
+            return;
+        };
+        ui.label(crate::tr(
+            "rebar.an.counts",
+            &[
+                ("nodes", &a.nodes.len().to_string()),
+                ("members", &a.members.len().to_string()),
+                ("panels", &a.panels.len().to_string()),
+                ("supports", &a.supports.len().to_string()),
+            ],
+        ));
+        ui.separator();
+        if a.issues.is_empty() {
+            ui.label(t("rebar.an.ok"));
+        } else {
             ui.label(crate::tr(
-                "rebar.an.counts",
-                &[
-                    ("nodes", &a.nodes.len().to_string()),
-                    ("members", &a.members.len().to_string()),
-                    ("panels", &a.panels.len().to_string()),
-                    ("supports", &a.supports.len().to_string()),
-                ],
+                "rebar.an.issues",
+                &[("n", &a.issues.len().to_string())],
             ));
+            let list_h = th.d().row * ISSUE_ROWS;
+            egui::ScrollArea::vertical()
+                .max_height(list_h)
+                .show(ui, |ui| {
+                    for i in &a.issues {
+                        let who = format!("{} {}", t(&format!("rebar.host.{}", i.kind)), i.id);
+                        ui.label(format!(
+                            "{who}: {}",
+                            t(&format!("rebar.an.issue.{}", i.code))
+                        ));
+                    }
+                });
+        }
+        if let Some((kind, id, adj)) = st.adj.as_mut() {
             ui.separator();
-            if a.issues.is_empty() {
-                ui.label(t("rebar.an.ok"));
-            } else {
-                ui.label(crate::tr(
-                    "rebar.an.issues",
-                    &[("n", &a.issues.len().to_string())],
-                ));
-                let list_h = th.d().row * ISSUE_ROWS;
-                egui::ScrollArea::vertical()
-                    .max_height(list_h)
-                    .show(ui, |ui| {
-                        for i in &a.issues {
-                            let who = format!("{} {}", t(&format!("rebar.host.{}", i.kind)), i.id);
-                            ui.label(format!("{who}: {}", t(&format!("rebar.an.issue.{}", i.code))));
+            ui.strong(format!("{} {id}", t(&format!("rebar.host.{kind}"))));
+            release_row(
+                ui,
+                &k,
+                "rebar.an.rel_start",
+                "rel_a",
+                &mut adj.release_start,
+            );
+            release_row(ui, &k, "rebar.an.rel_end", "rel_b", &mut adj.release_end);
+            for (lab, p) in [
+                ("rebar.an.off_start", &mut adj.start),
+                ("rebar.an.off_end", &mut adj.end),
+            ] {
+                let text = t(lab);
+                crate::ui_kit::labeled_row_id(ui, &text, |ui, lid| {
+                    for (axis, v) in [&mut p.0, &mut p.1, &mut p.2].into_iter().enumerate() {
+                        let mut x = *v * 1000.0;
+                        let before = x;
+                        len_input(
+                            ui,
+                            &k,
+                            ("r1.off", lab, axis),
+                            (lid, text.as_str()),
+                            &mut x,
+                            (-OFFSET_MAX_MM, OFFSET_MAX_MM),
+                            5.0,
+                        );
+                        if x != before {
+                            *v = x / 1000.0;
                         }
-                    });
-            }
-            if let Some((kind, id, adj)) = st.adj.as_mut() {
-                ui.separator();
-                ui.strong(format!("{} {id}", t(&format!("rebar.host.{kind}"))));
-                release_row(ui, &k, "rebar.an.rel_start", "rel_a", &mut adj.release_start);
-                release_row(ui, &k, "rebar.an.rel_end", "rel_b", &mut adj.release_end);
-                for (lab, p) in [
-                    ("rebar.an.off_start", &mut adj.start),
-                    ("rebar.an.off_end", &mut adj.end),
-                ] {
-                    let text = t(lab);
-                    crate::ui_kit::labeled_row_id(ui, &text, |ui, lid| {
-                        for (axis, v) in [&mut p.0, &mut p.1, &mut p.2].into_iter().enumerate() {
-                            let mut x = *v * 1000.0;
-                            let before = x;
-                            len_input(
-                                ui,
-                                &k,
-                                ("r1.off", lab, axis),
-                                (lid, text.as_str()),
-                                &mut x,
-                                (-OFFSET_MAX_MM, OFFSET_MAX_MM),
-                                5.0,
-                            );
-                            if x != before {
-                                *v = x / 1000.0;
-                            }
-                        }
-                    });
-                }
-                ui.horizontal(|ui| {
-                    apply = Button::primary(&t("rebar.an.apply")).show(ui, &th).clicked();
-                    clear = Button::quiet(&t("rebar.an.clear")).show(ui, &th).clicked();
+                    }
                 });
             }
-            ui.separator();
-            json = Button::secondary(&t("rebar.an.export")).show(ui, &th).clicked();
-        });
+            ui.horizontal(|ui| {
+                apply = Button::primary(&t("rebar.an.apply"))
+                    .show(ui, &th)
+                    .clicked();
+                clear = Button::quiet(&t("rebar.an.clear")).show(ui, &th).clicked();
+            });
+        }
+        ui.separator();
+        json = Button::secondary(&t("rebar.an.export"))
+            .show(ui, &th)
+            .clicked();
+    });
     if shown != crate::rebar_scene::analytical_shown() {
         crate::rebar_scene::set_analytical_shown(shown);
         refresh_views(app);
@@ -1375,10 +1493,7 @@ mod tests {
         EditorApp::new(ed, None, "test".into())
     }
 
-    fn csv_run(
-        pick: Option<&str>,
-        write_ok: bool,
-    ) -> (usize, usize) {
+    fn csv_run(pick: Option<&str>, write_ok: bool) -> (usize, usize) {
         let mut app = test_app();
         let (mut writes, mut freezes) = (0usize, 0usize);
         export_csv_with(
@@ -1576,7 +1691,10 @@ mod tests {
             ..Form::default()
         };
         for ru in [false, true] {
-            assert_eq!(add_label(ru, &one), crate::tr_lang(ru, "rebar_sets.add_one", &[]));
+            assert_eq!(
+                add_label(ru, &one),
+                crate::tr_lang(ru, "rebar_sets.add_one", &[])
+            );
             assert!(add_label(ru, &three).contains('3'), "ru={ru}");
         }
         assert_ne!(add_label(false, &three), add_label(true, &three));
@@ -1676,10 +1794,21 @@ mod tests {
     #[test]
     fn english_schedule_has_commas_and_decimal_points() {
         let s = schedule_csv(&[bar("K-1")], ddc_ui::i18n::Lang::En);
-        let row = s.trim_start_matches('\u{FEFF}').split("\r\n").nth(1).unwrap().to_string();
-        assert_eq!(row, "K-1,11,12,\"A500; \"\"C\"\"\",A=1000 B=300,90/90,4,12.345,49.380,0.888,43.85");
+        let row = s
+            .trim_start_matches('\u{FEFF}')
+            .split("\r\n")
+            .nth(1)
+            .unwrap()
+            .to_string();
+        assert_eq!(
+            row,
+            "K-1,11,12,\"A500; \"\"C\"\"\",A=1000 B=300,90/90,4,12.345,49.380,0.888,43.85"
+        );
         let s = schedule_csv(&[bar("-5")], ddc_ui::i18n::Lang::En);
-        assert!(s.contains("\r\n-5,11,"), "a negative number stays a number: {s:?}");
+        assert!(
+            s.contains("\r\n-5,11,"),
+            "a negative number stays a number: {s:?}"
+        );
     }
 
     #[test]
@@ -1697,7 +1826,10 @@ mod tests {
     const ALL_TABS: [Tab; 4] = [Tab::Long, Tab::Stirrup, Tab::Area, Tab::Cover];
 
     fn open_tabs(h: &[(String, i64)]) -> Vec<Tab> {
-        ALL_TABS.into_iter().filter(|t| tab_block(*t, h).is_none()).collect()
+        ALL_TABS
+            .into_iter()
+            .filter(|t| tab_block(*t, h).is_none())
+            .collect()
     }
 
     fn font_ctx() -> egui::Context {
@@ -1708,8 +1840,15 @@ mod tests {
     fn column_and_beam_offer_bars_stirrups_and_cover_only() {
         for k in ["column", "beam"] {
             let h = hs(&[(k, 12)]);
-            assert_eq!(open_tabs(&h), vec![Tab::Long, Tab::Stirrup, Tab::Cover], "{k}");
-            assert_eq!(tab_block(Tab::Area, &h), Some("rebar_hosts.why.area_linear"));
+            assert_eq!(
+                open_tabs(&h),
+                vec![Tab::Long, Tab::Stirrup, Tab::Cover],
+                "{k}"
+            );
+            assert_eq!(
+                tab_block(Tab::Area, &h),
+                Some("rebar_hosts.why.area_linear")
+            );
             assert_eq!(fit_tab(Tab::Area, &h), Tab::Long);
         }
         // a column and a beam share every column face
@@ -1744,7 +1883,10 @@ mod tests {
         // a column and a wall share no face: every tab is closed
         let col_wall = hs(&[("column", 1), ("wall", 2)]);
         assert!(open_tabs(&col_wall).is_empty());
-        assert_eq!(tab_block(Tab::Cover, &col_wall), Some("rebar_hosts.why.no_common_face"));
+        assert_eq!(
+            tab_block(Tab::Cover, &col_wall),
+            Some("rebar_hosts.why.no_common_face")
+        );
         for ru in [false, true] {
             let f = Form {
                 hosts: col_slab.clone(),
@@ -1774,7 +1916,10 @@ mod tests {
         }
         assert_ne!(add_block(false, &f, &types), add_block(true, &f, &types));
         // the same host with an open tab and a known bar type adds freely
-        let ok = Form { tab: Tab::Long, ..f.clone() };
+        let ok = Form {
+            tab: Tab::Long,
+            ..f.clone()
+        };
         assert_eq!(add_block(false, &ok, &types), None);
         let no_type = Form { rtype: -1, ..ok };
         assert_eq!(
@@ -1794,10 +1939,18 @@ mod tests {
         }
         for h in &picks {
             for tab in ALL_TABS {
-                let f = Form { hosts: h.clone(), tab, ..Form::default() };
+                let f = Form {
+                    hosts: h.clone(),
+                    tab,
+                    ..Form::default()
+                };
                 let ss = specs(&f);
                 for s in &ss {
-                    assert!(layout_fits(&s.layout, &s.host_kind), "{tab:?} {}", s.host_kind);
+                    assert!(
+                        layout_fits(&s.layout, &s.host_kind),
+                        "{tab:?} {}",
+                        s.host_kind
+                    );
                 }
                 // a tab open for the pick gives one set per host; a closed one gives none
                 let want = match tab_block(tab, h) {
@@ -1820,20 +1973,38 @@ mod tests {
             (hs(&[("column", 1)]), Tab::Area),
             (hs(&[("column", 1), ("wall", 2)]), Tab::Cover),
         ] {
-            let f = Form { hosts, tab, rtype: types[0].id, ..Form::default() };
+            let f = Form {
+                hosts,
+                tab,
+                rtype: types[0].id,
+                ..Form::default()
+            };
             assert!(!add_sets(&mut app, &f, &types), "{tab:?}");
             assert!(app.ed.status.is_some(), "the refusal is said");
         }
         assert_eq!(app.ed.undo_len(), n0);
         for k in ["column", "slab", "wall"] {
-            assert!(app.ed.model.rebar_sets_of(k, None).unwrap().is_empty(), "{k}");
+            assert!(
+                app.ed.model.rebar_sets_of(k, None).unwrap().is_empty(),
+                "{k}"
+            );
         }
     }
 
     #[test]
     fn hosts_are_shown_by_kind_count_and_name_without_ids() {
-        let h = hs(&[("column", 345), ("column", 346), ("beam", 9012), ("wall", 7781)]);
-        let names = vec![String::new(), String::new(), String::new(), "Basic 200".into()];
+        let h = hs(&[
+            ("column", 345),
+            ("column", 346),
+            ("beam", 9012),
+            ("wall", 7781),
+        ]);
+        let names = vec![
+            String::new(),
+            String::new(),
+            String::new(),
+            "Basic 200".into(),
+        ];
         for ru in [false, true] {
             let line = hosts_summary(ru, &h);
             let list = [
@@ -1842,13 +2013,22 @@ mod tests {
                 crate::tr_n_lang(ru, "rebar_hosts.n.wall", 1),
             ]
             .join(", ");
-            assert_eq!(line, crate::tr_lang(ru, "rebar_hosts.hosts", &[("list", &list)]));
+            assert_eq!(
+                line,
+                crate::tr_lang(ru, "rebar_hosts.hosts", &[("list", &list)])
+            );
             let tip = hosts_detail(ru, &h, &names);
             for id in ["345", "346", "9012", "7781"] {
-                assert!(!line.contains(id) && !tip.contains(id), "raw id {id} shown, ru={ru}");
+                assert!(
+                    !line.contains(id) && !tip.contains(id),
+                    "raw id {id} shown, ru={ru}"
+                );
             }
             assert!(tip.contains("Basic 200"), "{tip}");
-            assert!(tip.contains("\u{d7}2"), "two columns fold into one row: {tip}");
+            assert!(
+                tip.contains("\u{d7}2"),
+                "two columns fold into one row: {tip}"
+            );
             assert_eq!(tip.lines().count(), 3, "{tip}");
         }
         assert_ne!(hosts_summary(false, &h), hosts_summary(true, &h));
@@ -1871,7 +2051,11 @@ mod tests {
         ];
         for ru in [false, true] {
             let mut app = test_app();
-            app.sh.cat.lang = if ru { ddc_ui::i18n::Lang::Ru } else { ddc_ui::i18n::Lang::En };
+            app.sh.cat.lang = if ru {
+                ddc_ui::i18n::Lang::Ru
+            } else {
+                ddc_ui::i18n::Lang::En
+            };
             // form_window runs without an app frame, so crate::tr needs the language set here
             crate::lang_on_this_thread(ru);
             let n0 = app.ed.undo_len();
@@ -1919,7 +2103,11 @@ mod tests {
                 assert_ne!(&crate::tr_lang(ru, k, &[]), k, "{k} ru={ru}");
             }
             if k != "rebar_hosts.kind_type" {
-                assert_ne!(crate::tr_lang(false, k, &[]), crate::tr_lang(true, k, &[]), "{k}");
+                assert_ne!(
+                    crate::tr_lang(false, k, &[]),
+                    crate::tr_lang(true, k, &[]),
+                    "{k}"
+                );
             }
         }
         for (k, _) in ddc_model::REBAR_HOSTS {
@@ -1943,7 +2131,10 @@ mod tests {
             .into_iter()
             .collect();
         egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, 720.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(w, 720.0),
+            )),
             events,
             ..Default::default()
         }
@@ -1999,7 +2190,10 @@ mod tests {
                     let (out, rect) = bar_answer(ru, w, h, any, None);
                     assert_eq!(out, BarOut::Wait);
                     let r = rect.expect("the bar is drawn");
-                    assert!(r.min.x >= -0.5 && r.max.x <= w + 0.5, "{r:?} in {w} {key} ru={ru}");
+                    assert!(
+                        r.min.x >= -0.5 && r.max.x <= w + 0.5,
+                        "{r:?} in {w} {key} ru={ru}"
+                    );
                 }
             }
         }
@@ -2023,10 +2217,18 @@ mod tests {
                     let _ = pick_bar(c, ru, &[], false);
                 });
             }
-            let r = ctx.memory(|m| m.area_rect(egui::Id::new("rebar.pick_bar"))).expect("bar");
+            let r = ctx
+                .memory(|m| m.area_rect(egui::Id::new("rebar.pick_bar")))
+                .expect("bar");
             assert!(view.contains_rect(r), "{r:?} in {view:?} ru={ru}");
-            assert!(r.min.x > view.center().x, "bottom centre left free: {r:?} ru={ru}");
-            assert!(!r.intersects(bubble), "{r:?} covers the grid bubble ru={ru}");
+            assert!(
+                r.min.x > view.center().x,
+                "bottom centre left free: {r:?} ru={ru}"
+            );
+            assert!(
+                !r.intersects(bubble),
+                "{r:?} covers the grid bubble ru={ru}"
+            );
         }
     }
 
@@ -2056,7 +2258,11 @@ mod tests {
             for ru in [false, true] {
                 assert_ne!(&crate::tr_lang(ru, k, &[]), k, "{k} ru={ru}");
             }
-            assert_ne!(crate::tr_lang(false, k, &[]), crate::tr_lang(true, k, &[]), "{k}");
+            assert_ne!(
+                crate::tr_lang(false, k, &[]),
+                crate::tr_lang(true, k, &[]),
+                "{k}"
+            );
         }
     }
 

@@ -10,7 +10,7 @@ use ddc_ops::Profile;
 use mlua::{Lua, Table};
 
 use crate::blocks::{block, lerp, ngon, turn, v, Curve, Em, Opts};
-use crate::values::{err, GroupH, LResult, V3, UP};
+use crate::values::{err, GroupH, LResult, UP, V3};
 
 type Out = LResult<(GroupH, Table)>;
 
@@ -72,8 +72,13 @@ fn tower(lua: &Lua, t: Option<Table>) -> Out {
     };
     let step = 2.0 * PI / sides as f64;
     let mut em = Em::new(lua, "tower");
-    let core_hole =
-        |z: f64| if core_r > 0.0 { vec![ngon(v(c.x, c.y, z), core_r, 48, 0.0)] } else { vec![] };
+    let core_hole = |z: f64| {
+        if core_r > 0.0 {
+            vec![ngon(v(c.x, c.y, z), core_r, 48, 0.0)]
+        } else {
+            vec![]
+        }
+    };
     // one outline per floor, its points lying on the members below it
     let mut outlines: Vec<Vec<V3>> = vec![];
     if diagrid {
@@ -109,24 +114,46 @@ fn tower(lua: &Lua, t: Option<Table>) -> Out {
         for k in 0..floors {
             for j in 0..sides {
                 let a = j as f64 * step;
-                em.member("column", &col, at(k as f64 * fh, a), at((k + 1) as f64 * fh, a), &steel)?;
+                em.member(
+                    "column",
+                    &col,
+                    at(k as f64 * fh, a),
+                    at((k + 1) as f64 * fh, a),
+                    &steel,
+                )?;
             }
         }
         for k in 1..=floors {
-            outlines.push((0..sides).map(|j| at(k as f64 * fh, j as f64 * step)).collect());
+            outlines.push(
+                (0..sides)
+                    .map(|j| at(k as f64 * fh, j as f64 * step))
+                    .collect(),
+            );
         }
     }
     for (k, ring) in outlines.iter().enumerate() {
         let z = c.z + (k + 1) as f64 * fh;
         for j in 0..ring.len() {
-            em.member("ring_beam", &beam, ring[j], ring[(j + 1) % ring.len()], &steel)?;
+            em.member(
+                "ring_beam",
+                &beam,
+                ring[j],
+                ring[(j + 1) % ring.len()],
+                &steel,
+            )?;
         }
         em.slab("slab", ring, &core_hole(z), z, slab_t, &conc)?;
     }
     if core_r > 0.0 {
-        let ring = Profile::Ring { r_out: ddc_ops::Len::m(core_r), r_in: ddc_ops::Len::m(core_r - core_t) };
+        let ring = Profile::Ring {
+            r_out: ddc_ops::Len::m(core_r),
+            r_in: ddc_ops::Len::m(core_r - core_t),
+        };
         for k in 0..floors {
-            let (a, b) = (c.add(UP.scale(k as f64 * fh)), c.add(UP.scale((k + 1) as f64 * fh)));
+            let (a, b) = (
+                c.add(UP.scale(k as f64 * fh)),
+                c.add(UP.scale((k + 1) as f64 * fh)),
+            );
             em.member("core", &ring, a, b, &core_m)?;
         }
     }
@@ -148,7 +175,11 @@ fn arch(lua: &Lua, t: Option<Table>) -> Out {
     let name = o.text("name", "arch")?;
     o.done()?;
     let cv = Curve::new("arch", &kind, span, rise)?;
-    let segs = if kind == "pointed" { segs + segs % 2 } else { segs };
+    let segs = if kind == "pointed" {
+        segs + segs % 2
+    } else {
+        segs
+    };
     let pts = cv.points(a, b, segs);
     let mut em = Em::new(lua, "arch");
     for w in pts.windows(2) {
@@ -164,7 +195,14 @@ fn vault(lua: &Lua, t: Option<Table>) -> Out {
     let span = o.len_in("span", 24.0, 2.0, 300.0)?;
     let length = o.len_in("length", 48.0, 1.0, 1000.0)?;
     let kind = o.text("kind", "catenary")?;
-    let rise = o.len("rise", if kind == "circular" || kind == "barrel" { span / 2.0 } else { span * 0.6 })?;
+    let rise = o.len(
+        "rise",
+        if kind == "circular" || kind == "barrel" {
+            span / 2.0
+        } else {
+            span * 0.6
+        },
+    )?;
     let arches = o.int("arches", ((length / 6.0).ceil() as i64 + 1).max(2), 2, 400)? as usize;
     let segs = o.int("segments", 16, 4, 200)? as usize;
     let angle = o.ang("angle", 0.0)?;
@@ -176,7 +214,11 @@ fn vault(lua: &Lua, t: Option<Table>) -> Out {
     let name = o.text("name", "vault")?;
     o.done()?;
     let cv = Curve::new("vault", &kind, span, rise)?;
-    let segs = if kind == "pointed" { segs + segs % 2 } else { segs };
+    let segs = if kind == "pointed" {
+        segs + segs % 2
+    } else {
+        segs
+    };
     let rows: Vec<Vec<V3>> = (0..arches)
         .map(|i| {
             let y = length * i as f64 / (arches - 1) as f64;
@@ -193,10 +235,19 @@ fn vault(lua: &Lua, t: Option<Table>) -> Out {
     }
     for i in 0..arches - 1 {
         for k in 0..=segs {
-            let role = if k == 0 || k == segs { "sill" } else { "purlin" };
+            let role = if k == 0 || k == segs {
+                "sill"
+            } else {
+                "purlin"
+            };
             em.member(role, &purlin, rows[i][k], rows[i + 1][k], &mat)?;
             if panels > 0.0 && k < segs {
-                let q = [rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]];
+                let q = [
+                    rows[i][k],
+                    rows[i][k + 1],
+                    rows[i + 1][k + 1],
+                    rows[i + 1][k],
+                ];
                 em.panel("panel", &q, panels, &pmat)?;
             }
         }
@@ -224,7 +275,10 @@ fn helix_stair(lua: &Lua, t: Option<Table>) -> Out {
     let name = o.text("name", "stair")?;
     o.done()?;
     if r_out - r_col < 0.55 {
-        return err(format!("helix_stair: r_out must leave a 0.55 m flight beside the column ({:.2} m)", r_out - r_col));
+        return err(format!(
+            "helix_stair: r_out must leave a 0.55 m flight beside the column ({:.2} m)",
+            r_out - r_col
+        ));
     }
     let steps = (height / riser_max).ceil().max(2.0) as usize;
     let riser = height / steps as f64;
@@ -240,7 +294,10 @@ fn helix_stair(lua: &Lua, t: Option<Table>) -> Out {
     let r_s = r_out - 0.05;
     let pol = |r: f64, a: f64, z: f64| v(c.x + r * a.cos(), c.y + r * a.sin(), c.z + z);
     let ang = |k: f64| start + k * dth;
-    let stringer = Profile::Rect { w: ddc_ops::Len::m(0.02), h: ddc_ops::Len::m(0.2) };
+    let stringer = Profile::Rect {
+        w: ddc_ops::Len::m(0.02),
+        h: ddc_ops::Len::m(0.2),
+    };
     let post = crate::blocks::prof_text("CHS 42.4x3.2").map_err(mlua::Error::RuntimeError)?;
     let mut em = Em::new(lua, "helix_stair");
     em.member("column", &colp, c, c.add(UP.scale(height + 1.0)), &mat)?;
@@ -250,7 +307,13 @@ fn helix_stair(lua: &Lua, t: Option<Table>) -> Out {
         let z = k as f64 * riser - tread_t / 2.0;
         let (a0, a1) = (ang(k as f64), ang(k as f64 + 1.0));
         let am = 0.5 * (a0 + a1);
-        let q = [pol(r_col, a0, z), pol(r_out, a0, z), pol(r_out, am, z), pol(r_out, a1, z), pol(r_col, a1, z)];
+        let q = [
+            pol(r_col, a0, z),
+            pol(r_out, a0, z),
+            pol(r_out, am, z),
+            pol(r_out, a1, z),
+            pol(r_col, a1, z),
+        ];
         em.panel("tread", &q, tread_t, &tread_m)?;
         em.member("baluster", &post, snode(k), hnode(k), &mat)?;
         if k > 1 {
@@ -300,22 +363,53 @@ fn helix_ramp(lua: &Lua, t: Option<Table>) -> Out {
     }
     let pol = |r: f64, k: usize, up: f64| {
         let a = start + k as f64 * dth;
-        v(c.x + r * a.cos(), c.y + r * a.sin(), z0 + k as f64 * dz + up)
+        v(
+            c.x + r * a.cos(),
+            c.y + r * a.sin(),
+            z0 + k as f64 * dz + up,
+        )
     };
     let post = crate::blocks::prof_text("CHS 48.3x4").map_err(mlua::Error::RuntimeError)?;
     let mut em = Em::new(lua, "helix_ramp");
     for k in 0..=n {
-        em.member("cross_beam", &cross, pol(r_in, k, 0.0), pol(r_out, k, 0.0), &mat)?;
+        em.member(
+            "cross_beam",
+            &cross,
+            pol(r_in, k, 0.0),
+            pol(r_out, k, 0.0),
+            &mat,
+        )?;
         if k < n {
-            em.member("edge_beam", &edge, pol(r_in, k, 0.0), pol(r_in, k + 1, 0.0), &mat)?;
-            em.member("edge_beam", &edge, pol(r_out, k, 0.0), pol(r_out, k + 1, 0.0), &mat)?;
-            let q = [pol(r_in, k, 0.0), pol(r_out, k, 0.0), pol(r_out, k + 1, 0.0), pol(r_in, k + 1, 0.0)];
+            em.member(
+                "edge_beam",
+                &edge,
+                pol(r_in, k, 0.0),
+                pol(r_in, k + 1, 0.0),
+                &mat,
+            )?;
+            em.member(
+                "edge_beam",
+                &edge,
+                pol(r_out, k, 0.0),
+                pol(r_out, k + 1, 0.0),
+                &mat,
+            )?;
+            let q = [
+                pol(r_in, k, 0.0),
+                pol(r_out, k, 0.0),
+                pol(r_out, k + 1, 0.0),
+                pol(r_in, k + 1, 0.0),
+            ];
             em.panel("deck", &q, deck_t, &deck_m)?;
         }
         if k % col_every == 0 && k > 0 {
             for r in [r_in, r_out] {
                 let top = pol(r, k, 0.0);
-                let foot = if k >= per_turn { pol(r, k - per_turn, 0.0) } else { v(top.x, top.y, c.z) };
+                let foot = if k >= per_turn {
+                    pol(r, k - per_turn, 0.0)
+                } else {
+                    v(top.x, top.y, c.z)
+                };
                 em.member("column", &colp, foot, top, &mat)?;
             }
         }
@@ -385,7 +479,11 @@ fn fins(lua: &Lua, t: Option<Table>) -> Out {
     if mode == "attractor" && attractor.is_none() {
         return err("fins: mode attractor needs attractor = vec3(...)");
     }
-    let fall = if falloff > 0.0 { falloff } else { l.max(height) / 2.0 };
+    let fall = if falloff > 0.0 {
+        falloff
+    } else {
+        l.max(height) / 2.0
+    };
     let span_of = if dir == "vertical" { l } else { height };
     let count = (span_of / spacing).floor() as usize;
     if count < 2 {
@@ -418,11 +516,19 @@ fn fins(lua: &Lua, t: Option<Table>) -> Out {
         let t = k as f64 / n as f64;
         depth_min + (depth - depth_min) * 0.5 * (1.0 - (2.0 * PI * waves * t).cos())
     };
-    let fin_at = |d: f64| ddc_ops::Profile::Rect { w: ddc_ops::Len::m(thick), h: ddc_ops::Len::m(d) };
+    let fin_at = |d: f64| ddc_ops::Profile::Rect {
+        w: ddc_ops::Len::m(thick),
+        h: ddc_ops::Len::m(d),
+    };
     // the profile is centred on the axis and its depth runs along the normal turned by `rot`
     // about the vertical: move the axis out by half the depth along that direction, so the
     // inner end of the fin stays on its rail point whatever the turn
-    let out = |p: V3, d: f64, rot: f64| p.add(nrm.scale(d / 2.0 * rot.cos()).add(u.scale(d / 2.0 * rot.sin())));
+    let out = |p: V3, d: f64, rot: f64| {
+        p.add(
+            nrm.scale(d / 2.0 * rot.cos())
+                .add(u.scale(d / 2.0 * rot.sin())),
+        )
+    };
     let mut em = Em::new(lua, "fins");
     let base = |s: f64| a.add(u.scale(s));
     let up = |p: V3, z: f64| v(p.x, p.y, a.z + z);
@@ -469,7 +575,10 @@ fn fins(lua: &Lua, t: Option<Table>) -> Out {
     } else {
         let step = height / count as f64;
         let e = crate::audit::extents(&frame);
-        let (pw, face) = ((e[1] - e[0]).max(e[3] - e[2]), (e[1] - e[0]).min(e[3] - e[2]) / 2.0);
+        let (pw, face) = (
+            (e[1] - e[0]).max(e[3] - e[2]),
+            (e[1] - e[0]).min(e[3] - e[2]) / 2.0,
+        );
         for s in [0.0, l] {
             em.member("post", &frame, up(base(s), 0.0), up(base(s), height), &fmat)?;
             em.post_base(up(base(s), 0.0), u, nrm, pw, &fmat)?;
@@ -524,7 +633,11 @@ fn pagoda(lua: &Lua, t: Option<Table>) -> Out {
         let k = (p.floor() as usize).min(3);
         let s = p - k as f64;
         let (a, b) = (corners[k], corners[(k + 1) % 4]);
-        v(org.x + h * (a.0 + (b.0 - a.0) * s), org.y + h * (a.1 + (b.1 - a.1) * s), z)
+        v(
+            org.x + h * (a.0 + (b.0 - a.0) * s),
+            org.y + h * (a.1 + (b.1 - a.1) * s),
+            z,
+        )
     };
     // the eight column nodes: corners and side middles
     let nodes8 = |h: f64, z: f64| -> Vec<V3> { (0..8).map(|j| at(h, z, j as f64 / 2.0)).collect() };
@@ -542,7 +655,11 @@ fn pagoda(lua: &Lua, t: Option<Table>) -> Out {
             em.member("column", &colp, bot[j], top[j], &mat)?;
             em.member("ring_beam", &beam, top[j], top[(j + 1) % 8], &mat)?;
         }
-        let inner = if last { vec![v(org.x, org.y, z_in); 8] } else { nodes8(half_in, z_in) };
+        let inner = if last {
+            vec![v(org.x, org.y, z_in); 8]
+        } else {
+            nodes8(half_in, z_in)
+        };
         if !last {
             for j in 0..8 {
                 em.member("ring_beam", &beam, inner[j], inner[(j + 1) % 8], &mat)?;
@@ -572,12 +689,23 @@ fn pagoda(lua: &Lua, t: Option<Table>) -> Out {
         };
         for a in 0..4 * seg {
             for b in 0..rings {
-                let q = [grid(a, b), grid(a + 1, b), grid(a + 1, b + 1), grid(a, b + 1)];
+                let q = [
+                    grid(a, b),
+                    grid(a + 1, b),
+                    grid(a + 1, b + 1),
+                    grid(a, b + 1),
+                ];
                 em.panel("shell", &q, roof_t, &rmat)?;
             }
         }
         if last {
-            em.member("mast", &mastp, v(org.x, org.y, z_in), v(org.x, org.y, z_in + finial), &mat)?;
+            em.member(
+                "mast",
+                &mastp,
+                v(org.x, org.y, z_in),
+                v(org.x, org.y, z_in + finial),
+                &mat,
+            )?;
         }
         z0 = z_in;
         half = half_in;

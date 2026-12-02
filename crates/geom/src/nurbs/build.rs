@@ -125,8 +125,20 @@ pub fn loft_through(curves: &[Curve], degree_v: usize, params: &[f64]) -> Result
             weights.push(h.w);
         }
     }
-    let surface = Surface::new(cs[0].degree, q, cs[0].knots.clone(), knots_v, nu, k, ctrl, weights)?;
-    Ok(Loft { surface, params: params.to_vec() })
+    let surface = Surface::new(
+        cs[0].degree,
+        q,
+        cs[0].knots.clone(),
+        knots_v,
+        nu,
+        k,
+        ctrl,
+        weights,
+    )?;
+    Ok(Loft {
+        surface,
+        params: params.to_vec(),
+    })
 }
 
 /// Surface of revolution of `profile` about the axis through `origin` along `axis`, by

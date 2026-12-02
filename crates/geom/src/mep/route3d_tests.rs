@@ -103,7 +103,14 @@ fn a_tree_reaches_every_target_with_tees_clear_of_each_other() {
     let ix = Index::new(vec![]);
     let src = Source::Lines(vec![(v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 3.0))]);
     let t: Vec<Terminal> = (0..6)
-        .map(|k| port(2.0 + k as f64 * 1.5, 1.0 + (k % 3) as f64 * 2.5, 0.9, v3(0.0, 0.0, 1.0)))
+        .map(|k| {
+            port(
+                2.0 + k as f64 * 1.5,
+                1.0 + (k % 3) as f64 * 2.5,
+                0.9,
+                v3(0.0, 0.0, 1.0),
+            )
+        })
         .collect();
     let mut others = RoutedIndex::default();
     let tree = route_tree(&ix, &r, &src, &t, &mut others);
@@ -116,7 +123,11 @@ fn a_tree_reaches_every_target_with_tees_clear_of_each_other() {
         let last = (b.points[n - 1] - b.points[n - 2]).normalized();
         let host: Vec<(V3, V3)> = match b.parent {
             None => vec![(v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 3.0))],
-            Some(p) => tree.branches[p].points.windows(2).map(|w| (w[0], w[1])).collect(),
+            Some(p) => tree.branches[p]
+                .points
+                .windows(2)
+                .map(|w| (w[0], w[1]))
+                .collect(),
         };
         let seg = host
             .iter()
@@ -198,7 +209,10 @@ fn the_search_skips_stale_entries_and_still_finds_the_best_way() {
 fn point_grid_answers_close_points_across_cell_borders() {
     let mut g = PointGrid::new(1.0);
     g.add(v3(0.99, 0.0, 0.0));
-    assert!(g.any_within(v3(1.01, 0.0, 0.0), 0.5), "next cell, 0.02 away");
+    assert!(
+        g.any_within(v3(1.01, 0.0, 0.0), 0.5),
+        "next cell, 0.02 away"
+    );
     assert!(!g.any_within(v3(1.6, 0.0, 0.0), 0.5));
     assert!(!g.any_within(v3(0.99, 0.0, 0.9), 0.5));
     g.add(v3(-0.01, -0.01, -0.01));
@@ -212,7 +226,10 @@ fn record(name: &str, ms: f64, routed: usize, failed: usize) {
         return;
     }
     let path = std::env::var("DDC_BENCH_LEDGER").unwrap_or_else(|_| {
-        format!("{}/../../target/bench/ledger.jsonl", env!("CARGO_MANIFEST_DIR"))
+        format!(
+            "{}/../../target/bench/ledger.jsonl",
+            env!("CARGO_MANIFEST_DIR")
+        )
     });
     let line = format!(
         "{{\"bench\":\"{name}\",\"ms\":{ms:.2},\"routed\":{routed},\"failed\":{failed},\"build\":\"{}\"}}",
@@ -222,7 +239,11 @@ fn record(name: &str, ms: f64, routed: usize, failed: usize) {
     if let Some(d) = std::path::Path::new(&path).parent() {
         std::fs::create_dir_all(d).unwrap();
     }
-    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .unwrap();
     writeln!(f, "{line}").unwrap();
 }
 
@@ -242,13 +263,25 @@ fn two_hundred_reachable_targets_all_route() {
     let ix = Index::new(vec![]);
     let src = Source::Terminal(port(0.0, 0.0, 0.5, v3(0.0, 0.0, 1.0)));
     let t: Vec<Terminal> = (0..200)
-        .map(|i| port(1.2 + 1.2 * (i % 14) as f64, 1.2 + 1.2 * (i / 14) as f64, 0.5, v3(0.0, 0.0, 1.0)))
+        .map(|i| {
+            port(
+                1.2 + 1.2 * (i % 14) as f64,
+                1.2 + 1.2 * (i / 14) as f64,
+                0.5,
+                v3(0.0, 0.0, 1.0),
+            )
+        })
         .collect();
     let t0 = std::time::Instant::now();
     let tree = route_tree(&ix, &r, &src, &t, &mut RoutedIndex::default());
     let ms = t0.elapsed().as_secs_f64() * 1e3;
     eprintln!("200 reachable targets: {ms:.1} ms");
-    record("route_tree_200_reachable", ms, tree.branches.len(), tree.failed.len());
+    record(
+        "route_tree_200_reachable",
+        ms,
+        tree.branches.len(),
+        tree.failed.len(),
+    );
     assert!(tree.failed.is_empty(), "failed {:?}", tree.failed);
     assert_eq!(tree.branches.len(), 200);
     for b in &tree.branches {
@@ -291,7 +324,12 @@ fn unreachable_targets_are_counted_exactly() {
     let tree = route_tree(&ix, &r, &src, &t, &mut RoutedIndex::default());
     let ms = t0.elapsed().as_secs_f64() * 1e3;
     eprintln!("200 targets, 20 sealed: {ms:.1} ms");
-    record("route_tree_200_sealed20", ms, tree.branches.len(), tree.failed.len());
+    record(
+        "route_tree_200_sealed20",
+        ms,
+        tree.branches.len(),
+        tree.failed.len(),
+    );
     let mut failed = tree.failed.clone();
     failed.sort_unstable();
     assert_eq!(failed, sealed);
@@ -307,7 +345,13 @@ fn a_branch_tees_into_a_main_between_the_regular_lines() {
     // regular x lines -1, 0.2, 1.4, 2.6, ...: none in the main's tee room x 1.7..2.3
     let src = Source::Lines(vec![(v3(0.5, 0.0, 3.0), v3(3.5, 0.0, 3.0))]);
     let t = [port(5.0, 2.0, 2.0, v3(0.0, 0.0, 1.0))];
-    let tree = route_tree(&Index::new(vec![]), &r, &src, &t, &mut RoutedIndex::default());
+    let tree = route_tree(
+        &Index::new(vec![]),
+        &r,
+        &src,
+        &t,
+        &mut RoutedIndex::default(),
+    );
     assert!(tree.failed.is_empty(), "{:?}", tree.failed);
     let p = &tree.branches[0].points;
     let end = *p.last().unwrap();
@@ -323,13 +367,25 @@ fn branches_at_a_tight_pitch_tee_straight_into_the_main() {
     let mut r = Rules::new(0.05, 1.0, vec![3.0], (v2(-1.0, -3.0), v2(7.0, 4.0)));
     r.tee_leg = 0.55;
     let src = Source::Lines(vec![(v3(0.0, 0.0, 3.0), v3(6.0, 0.0, 3.0))]);
-    let t = [port(2.0, 2.0, 3.0, v3(0.0, -1.0, 0.0)), port(3.05, 2.0, 3.0, v3(0.0, -1.0, 0.0))];
-    let tree = route_tree(&Index::new(vec![]), &r, &src, &t, &mut RoutedIndex::default());
+    let t = [
+        port(2.0, 2.0, 3.0, v3(0.0, -1.0, 0.0)),
+        port(3.05, 2.0, 3.0, v3(0.0, -1.0, 0.0)),
+    ];
+    let tree = route_tree(
+        &Index::new(vec![]),
+        &r,
+        &src,
+        &t,
+        &mut RoutedIndex::default(),
+    );
     assert!(tree.failed.is_empty(), "{:?}", tree.failed);
     for b in &tree.branches {
         let p = clean(&b.points);
         assert_eq!(p.len(), 2, "{p:?}");
-        assert!((p[1].x - t[b.target].at.x).abs() < 1e-9 && p[1].y.abs() < 1e-9, "{p:?}");
+        assert!(
+            (p[1].x - t[b.target].at.x).abs() < 1e-9 && p[1].y.abs() < 1e-9,
+            "{p:?}"
+        );
     }
 }
 
@@ -343,13 +399,26 @@ fn no_branch_tees_into_a_port_straight() {
     let src = Source::Terminal(port(0.0, 0.0, 3.0, v3(1.0, 0.0, 0.0)));
     // the first branch runs straight along y 0; the second comes down at x 1.55, inside the
     // source's 1.575 m straight but past a leg
-    let t = [port(6.0, 0.0, 3.0, v3(-1.0, 0.0, 0.0)), port(1.55, 7.0, 3.0, v3(0.0, -1.0, 0.0))];
-    let tree = route_tree(&Index::new(vec![]), &r, &src, &t, &mut RoutedIndex::default());
+    let t = [
+        port(6.0, 0.0, 3.0, v3(-1.0, 0.0, 0.0)),
+        port(1.55, 7.0, 3.0, v3(0.0, -1.0, 0.0)),
+    ];
+    let tree = route_tree(
+        &Index::new(vec![]),
+        &r,
+        &src,
+        &t,
+        &mut RoutedIndex::default(),
+    );
     assert!(tree.failed.is_empty(), "{:?}", tree.failed);
     let esc = 1.5 * 1.05;
     for b in tree.branches.iter().filter(|b| b.parent.is_some()) {
         for q in [v3(0.0, 0.0, 3.0), t[0].at] {
-            assert!((b.join - q).len() + 1e-9 >= esc, "join {:?} on the straight of {q:?}", b.join);
+            assert!(
+                (b.join - q).len() + 1e-9 >= esc,
+                "join {:?} on the straight of {q:?}",
+                b.join
+            );
         }
     }
 }
@@ -360,18 +429,37 @@ fn no_branch_tees_into_a_port_straight() {
 #[test]
 fn an_earlier_branch_keeps_clear_of_a_port_straight_still_to_come() {
     let mut r = Rules::new(0.1, 1.5, vec![3.0], (v2(-1.0, -1.0), v2(11.0, 4.0)));
-    let short = EndRun { clearance: 0.1, tangent: 0.3 };
-    let long = EndRun { clearance: 0.1, tangent: 1.5 };
+    let short = EndRun {
+        clearance: 0.1,
+        tangent: 0.3,
+    };
+    let long = EndRun {
+        clearance: 0.1,
+        tangent: 1.5,
+    };
     r.ends = vec![Some(short), Some(long)];
     let src = Source::Lines(vec![(v3(0.0, 0.0, 3.0), v3(10.0, 0.0, 3.0))]);
     // A, 2.0 m from the main, comes straight down x 5; B, 2.016 m away, rises at (5, 1) to
     // z 2.825, 0.175 m under A's path where the two need 0.2
-    let t = [port(5.0, 2.0, 3.0, v3(0.0, -1.0, 0.0)), port(5.0, 1.0, 1.25, v3(0.0, 0.0, 1.0))];
-    let tree = route_tree(&Index::new(vec![]), &r, &src, &t, &mut RoutedIndex::default());
+    let t = [
+        port(5.0, 2.0, 3.0, v3(0.0, -1.0, 0.0)),
+        port(5.0, 1.0, 1.25, v3(0.0, 0.0, 1.0)),
+    ];
+    let tree = route_tree(
+        &Index::new(vec![]),
+        &r,
+        &src,
+        &t,
+        &mut RoutedIndex::default(),
+    );
     assert!(tree.failed.is_empty(), "{:?}", tree.failed);
     let stub = |j: usize| {
         let e = r.ends[j].unwrap();
-        (t[j].at, t[j].at + t[j].dir.unwrap() * e.tangent * 1.05, e.clearance)
+        (
+            t[j].at,
+            t[j].at + t[j].dir.unwrap() * e.tangent * 1.05,
+            e.clearance,
+        )
     };
     for b in &tree.branches {
         for j in (0..t.len()).filter(|&j| j != b.target) {
@@ -379,7 +467,10 @@ fn an_earlier_branch_keeps_clear_of_a_port_straight_still_to_come() {
             for w in b.points.windows(2) {
                 let d = seg_seg_dist(w[0], w[1], p, q);
                 let at = (b.target, &b.points);
-                assert!(d + 1e-9 >= c + 0.1, "branch {at:?} {d} m from the straight of {j}");
+                assert!(
+                    d + 1e-9 >= c + 0.1,
+                    "branch {at:?} {d} m from the straight of {j}"
+                );
             }
         }
     }
@@ -393,15 +484,28 @@ fn a_port_just_under_the_layer_keeps_its_elbow_tangent() {
     let mut r = Rules::new(0.15, 0.5, vec![layer], (v2(0.0, 0.0), v2(10.0, 8.0)));
     r.zone = (layer - 0.01, layer + 0.01);
     r.tangent = 0.2274;
-    let end = EndRun { clearance: 0.15, tangent: 0.2274 };
+    let end = EndRun {
+        clearance: 0.15,
+        tangent: 0.2274,
+    };
     r.ends = vec![Some(end)];
     let src = Source::Lines(vec![(v3(5.6115, 2.4, layer), v3(5.6115, 7.0, layer))]);
     let t = [port(6.948, 1.65, 2.17, v3(0.0, 0.0, 1.0))];
-    let tree = route_tree(&Index::new(vec![]), &r, &src, &t, &mut RoutedIndex::default());
+    let tree = route_tree(
+        &Index::new(vec![]),
+        &r,
+        &src,
+        &t,
+        &mut RoutedIndex::default(),
+    );
     for b in &tree.branches {
         let p = &b.points;
         let first = (p[1] - p[0]).len();
-        assert!(first + 1e-9 >= end.tangent, "port leg {first} under the tangent {}: {p:?}", end.tangent);
+        assert!(
+            first + 1e-9 >= end.tangent,
+            "port leg {first} under the tangent {}: {p:?}",
+            end.tangent
+        );
         for w in p.windows(2).skip(1) {
             assert!((w[1] - w[0]).len() > 1e-9, "{p:?}");
         }
@@ -418,7 +522,10 @@ fn ports_whose_straight_ends_just_past_the_layer_move_the_layer_to_them() {
     r.tangent = 0.593625;
     r.tee_leg = 0.8415;
     r.zone = (layer - 0.01, layer + 0.01);
-    let end = EndRun { clearance: 0.1758, tangent: 0.3024 };
+    let end = EndRun {
+        clearance: 0.1758,
+        tangent: 0.3024,
+    };
     let up = v3(0.0, 0.0, 1.0);
     let mut others = RoutedIndex::default();
     let nets = [
@@ -433,8 +540,16 @@ fn ports_whose_straight_ends_just_past_the_layer_move_the_layer_to_them() {
         assert!(tree.failed.is_empty(), "{:?}", tree.failed);
         let top = 2.5 + end.tangent * 1.05;
         for b in tree.branches.iter().filter(|_| k == 0) {
-            for w in b.points.windows(2).filter(|w| (w[1].z - w[0].z).abs() < 1e-9) {
-                assert!((w[0].z - top).abs() < 1e-6, "level run off the ports' turn: {:?}", b.points);
+            for w in b
+                .points
+                .windows(2)
+                .filter(|w| (w[1].z - w[0].z).abs() < 1e-9)
+            {
+                assert!(
+                    (w[0].z - top).abs() < 1e-6,
+                    "level run off the ports' turn: {:?}",
+                    b.points
+                );
             }
         }
     }
@@ -445,7 +560,12 @@ fn branches_tee_square_into_a_main_across_lattice_lines_near_it() {
     // a 12 x 8 m room: four ceiling diffusers fed from a unit on the floor; the regular lattice
     // puts lines inside the trunk's envelope of the mains, and legs cross lattice lines
     let layer = 2.7667;
-    let mut r = Rules::new(0.2333, 1.18725, vec![layer], (v2(-2.05, -2.05), v2(28.05, 10.05)));
+    let mut r = Rules::new(
+        0.2333,
+        1.18725,
+        vec![layer],
+        (v2(-2.05, -2.05), v2(28.05, 10.05)),
+    );
     r.tangent = 0.593625;
     r.tee_leg = 0.8415;
     r.zone = (layer - 0.01, layer + 0.01);
@@ -464,12 +584,22 @@ fn branches_tee_square_into_a_main_across_lattice_lines_near_it() {
         .iter()
         .map(|&(x, y)| port(x, y, 2.5, up))
         .collect();
-    r.ends = vec![Some(EndRun { clearance: 0.1758, tangent: 0.3024 }); t.len()];
+    r.ends = vec![
+        Some(EndRun {
+            clearance: 0.1758,
+            tangent: 0.3024
+        });
+        t.len()
+    ];
     let src = Source::Terminal(port(16.5, 4.0, 1.4, up));
     let mut others = RoutedIndex::default();
     let tree = route_tree(&ix, &r, &src, &t, &mut others);
     assert!(tree.failed.is_empty(), "{:?}", tree.failed);
     for b in &tree.branches {
-        assert!(free(&ix, &b.points, r.clearance, Pass::Wall), "{:?}", b.points);
+        assert!(
+            free(&ix, &b.points, r.clearance, Pass::Wall),
+            "{:?}",
+            b.points
+        );
     }
 }

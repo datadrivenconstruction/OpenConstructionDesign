@@ -604,7 +604,8 @@ fn diff_sees_created_changed_deleted_in_every_table() {
             // equal-length blobs are told apart by a trailing hash
             let same = |got: &Option<String>, n: i64| {
                 let w = shown(ty, n);
-                got.as_deref().is_some_and(|g| g == w || (w.starts_with("blob(") && g.starts_with(&w)))
+                got.as_deref()
+                    .is_some_and(|g| g == w || (w.starts_with("blob(") && g.starts_with(&w)))
             };
             assert!(same(&cl.before, 1), "{t}: {:?}", cl.before);
             assert!(same(&cl.after, 9), "{t}: {:?}", cl.after);
@@ -777,7 +778,10 @@ fn memory_copies_reset_promote_adopt_and_diff_like_the_files() {
         assert_eq!(hash(&w), h0, "the bytes became base and work");
         w.add_level("L1", 3.0).unwrap();
         let d = w.diff_from(store.base(), &all(), 100).unwrap();
-        assert!(d.rows.iter().any(|r| r.table == "level" && r.kind == RowKind::Created));
+        assert!(d
+            .rows
+            .iter()
+            .any(|r| r.table == "level" && r.kind == RowKind::Created));
     }
     store.reset_work().unwrap();
     let mut w = open(store.work());
@@ -786,7 +790,11 @@ fn memory_copies_reset_promote_adopt_and_diff_like_the_files() {
     let h1 = hash(&w);
     store.promote_work(&w).unwrap();
     drop(w);
-    assert_eq!(hash(&open(store.base())), h1, "the work copy became the base");
+    assert_eq!(
+        hash(&open(store.base())),
+        h1,
+        "the work copy became the base"
+    );
 
     // a second session's copies are its own
     let other = MemCopies::new("test-mem").unwrap();
@@ -795,11 +803,16 @@ fn memory_copies_reset_promote_adopt_and_diff_like_the_files() {
     assert_eq!(hash(&open(other.base())), h0);
     assert_eq!(hash(&open(store.base())), h1);
 
-    assert!(!store.base().exists() && !Path::new("ddc-ai-test-mem").exists(), "no file written");
+    assert!(
+        !store.base().exists() && !Path::new("ddc-ai-test-mem").exists(),
+        "no file written"
+    );
     let base = store.base().to_path_buf();
     drop(c);
     let gone = Connection::open(&base).unwrap();
-    let tables: i64 = gone.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get(0)).unwrap();
+    let tables: i64 = gone
+        .query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get(0))
+        .unwrap();
     assert_eq!(tables, 0, "dropped copies are gone from memory");
 }
 
@@ -953,19 +966,29 @@ fn diff_pages_make_up_the_whole_diff() {
     assert_eq!(scan.total, whole.rows.len());
     for limit in [3usize, 5, 12, 100] {
         let mut pages = vec![];
-        let got = m.diff_pages(&c.base, &ch, limit, &mut |p| pages.push(p)).unwrap();
+        let got = m
+            .diff_pages(&c.base, &ch, limit, &mut |p| pages.push(p))
+            .unwrap();
         assert_eq!(got, scan, "limit {limit}");
         let rows: Vec<RowDiff> = pages.iter().flat_map(|p| p.rows.clone()).collect();
         assert_eq!(rows, whole.rows, "limit {limit}");
         let (last, full) = pages.split_last().unwrap();
         assert!(!last.truncated && !last.rows.is_empty());
-        assert!(full.iter().all(|p| p.truncated && p.rows.len() == limit), "limit {limit}");
+        assert!(
+            full.iter().all(|p| p.truncated && p.rows.len() == limit),
+            "limit {limit}"
+        );
         assert_eq!(pages.len(), whole.rows.len().div_ceil(limit));
         let (first, _) = m.diff_scan(&c.base, &ch, 0, limit).unwrap();
-        assert_eq!(first, pages[0], "the first page is the card of the same limit");
+        assert_eq!(
+            first, pages[0],
+            "the first page is the card of the same limit"
+        );
     }
     let mut pages = vec![];
-    let none = m.diff_pages(&c.base, &Changes::default(), 3, &mut |p| pages.push(p)).unwrap();
+    let none = m
+        .diff_pages(&c.base, &Changes::default(), 3, &mut |p| pages.push(p))
+        .unwrap();
     assert_eq!(none.total, 0);
     assert_eq!(pages, vec![ModelDiff::default()], "one empty page");
 }
@@ -1746,23 +1769,39 @@ fn same_content_reads_every_table_but_the_logs() {
     let c = copies("same");
     let mut m = open_live(&c);
     let l = m.add_level("L1", 0.0).unwrap();
-    m.sql().execute_batch("CREATE TABLE twin(a TEXT); INSERT INTO twin VALUES('x')").unwrap();
+    m.sql()
+        .execute_batch("CREATE TABLE twin(a TEXT); INSERT INTO twin VALUES('x')")
+        .unwrap();
     Model::backup_file(&live_path(&c), &c.base, &mut go).unwrap();
     assert!(m.same_content(&c.base).unwrap());
-    let ops = |m: &Model| m.sql().query_row("SELECT count(*) FROM op", [], |r| r.get::<_, i64>(0)).unwrap();
+    let ops = |m: &Model| {
+        m.sql()
+            .query_row("SELECT count(*) FROM op", [], |r| r.get::<_, i64>(0))
+            .unwrap()
+    };
     let logged = ops(&m);
     m.update_level(l, "L1", 1.0).unwrap();
     assert!(!m.same_content(&c.base).unwrap());
     m.update_level(l, "L1", 0.0).unwrap();
     assert!(ops(&m) > logged, "the log goes on");
-    assert!(m.same_content(&c.base).unwrap(), "and the rows are what they were");
+    assert!(
+        m.same_content(&c.base).unwrap(),
+        "and the rows are what they were"
+    );
     let tables: Vec<String> = {
-        let mut st = m.sql().prepare("SELECT name FROM sqlite_master WHERE type='table'").unwrap();
+        let mut st = m
+            .sql()
+            .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+            .unwrap();
         let r = st.query_map([], |r| r.get(0)).unwrap();
         r.map(Result::unwrap).collect()
     };
     let mut seen = vec![];
-    for (n, t) in tables.iter().filter(|t| !t.starts_with("sqlite_")).enumerate() {
+    for (n, t) in tables
+        .iter()
+        .filter(|t| !t.starts_with("sqlite_"))
+        .enumerate()
+    {
         if dummy_insert(m.sql(), t, 60 + n as i64).is_err() {
             continue;
         }
@@ -1774,7 +1813,12 @@ fn same_content_reads_every_table_but_the_logs() {
         Model::backup_file(&live_path(&c), &c.base, &mut go).unwrap();
     }
     // one more row equal to a stored one is a change too
-    m.sql().execute_batch("INSERT INTO twin VALUES('x')").unwrap();
+    m.sql()
+        .execute_batch("INSERT INTO twin VALUES('x')")
+        .unwrap();
     assert!(!m.same_content(&c.base).unwrap());
-    assert!(seen.len() >= 3 && seen.contains(&"value_src".to_string()), "{seen:?}");
+    assert!(
+        seen.len() >= 3 && seen.contains(&"value_src".to_string()),
+        "{seen:?}"
+    );
 }

@@ -52,7 +52,10 @@ fn receipt_of(before: &[TableRows], after: &[TableRows]) -> (usize, usize, usize
     let (b, a) = (rows(before), rows(after));
     let created = a.keys().filter(|k| !b.contains_key(*k)).count();
     let deleted = b.keys().filter(|k| !a.contains_key(*k)).count();
-    let changed = a.iter().filter(|(k, v)| b.get(*k).is_some_and(|o| o != *v)).count();
+    let changed = a
+        .iter()
+        .filter(|(k, v)| b.get(*k).is_some_and(|o| o != *v))
+        .count();
     (created, changed, deleted)
 }
 
@@ -67,20 +70,35 @@ fn code(text: &str, is_error: bool) -> String {
         return String::new();
     }
     let out = ToolOutcome::error(text);
-    registry::error_of(&out).expect("an error").refusal().code.as_str().to_string()
+    registry::error_of(&out)
+        .expect("an error")
+        .refusal()
+        .code
+        .as_str()
+        .to_string()
 }
 
 fn is_write(tool: &str) -> bool {
-    ddc_ai::catalog::find(tool).is_some_and(|s| matches!(s.access, ddc_ai::catalog::Access::Propose))
+    ddc_ai::catalog::find(tool)
+        .is_some_and(|s| matches!(s.access, ddc_ai::catalog::Access::Propose))
 }
 
 /// Whether a draft of the run can reach Apply: some write call ran.
 fn wrote(calls: &[Call], refusals: &[String]) -> bool {
-    calls.iter().zip(refusals).any(|(c, r)| r.is_empty() && is_write(&c.tool))
+    calls
+        .iter()
+        .zip(refusals)
+        .any(|(c, r)| r.is_empty() && is_write(&c.tool))
 }
 
 /// The state after Apply, the one-undo and redo proofs included.
-fn finish(ed: &mut Editor, top: i64, before: &[TableRows], refusals: Vec<String>, applied: bool) -> Outcome {
+fn finish(
+    ed: &mut Editor,
+    top: i64,
+    before: &[TableRows],
+    refusals: Vec<String>,
+    applied: bool,
+) -> Outcome {
     let journal: Vec<(String, i64, String)> = {
         let mut q = ed
             .model
@@ -96,12 +114,21 @@ fn finish(ed: &mut Editor, top: i64, before: &[TableRows], refusals: Vec<String>
     if applied {
         let now = live_hash(&ed.model);
         ed.undo();
-        assert_same(&dump_except(&ed.model, NOT_MODEL), before, "one undo restores the project");
+        assert_same(
+            &dump_except(&ed.model, NOT_MODEL),
+            before,
+            "one undo restores the project",
+        );
         ed.redo();
         assert_eq!(live_hash(&ed.model), now, "redo brings the same state back");
     }
     let receipt = receipt_of(before, &data);
-    Outcome { refusals, journal, data, receipt }
+    Outcome {
+        refusals,
+        journal,
+        data,
+        receipt,
+    }
 }
 
 pub struct Pure;
@@ -146,7 +173,10 @@ impl Executor for Chat {
         let (mut ed, _) = fixtures::open(base);
         let before = dump_except(&ed.model, NOT_MODEL);
         let top = ed.model.op_top().unwrap();
-        let tools = calls.iter().map(|c| tool(&c.tool, c.args.clone())).collect();
+        let tools = calls
+            .iter()
+            .map(|c| tool(&c.tool, c.args.clone()))
+            .collect();
         // one model step per call: the turn's limits fit every call (the bad-args case calls each write tool)
         let provider = ScriptedProvider::new(script(tools));
         let mut c = cfg(provider.clone());
@@ -187,9 +217,14 @@ impl Rig {
 
     fn calls(&mut self, calls: &[Call]) -> Vec<(J, bool)> {
         let client = self.client.clone();
-        let list: Vec<(String, J)> = calls.iter().map(|c| (c.tool.clone(), c.args.clone())).collect();
+        let list: Vec<(String, J)> = calls
+            .iter()
+            .map(|c| (c.tool.clone(), c.args.clone()))
+            .collect();
         let job = std::thread::spawn(move || {
-            list.into_iter().map(|(n, a)| client.tool(&n, a)).collect::<Vec<_>>()
+            list.into_iter()
+                .map(|(n, a)| client.tool(&n, a))
+                .collect::<Vec<_>>()
         });
         let until = Instant::now() + WAIT;
         while !job.is_finished() {
@@ -213,7 +248,9 @@ impl Rig {
             assert!(Instant::now() < until, "no draft card");
             std::thread::sleep(Duration::from_millis(2));
         };
-        self.session.apply_agent_draft(&mut self.ed, ACTOR, rev).unwrap();
+        self.session
+            .apply_agent_draft(&mut self.ed, ACTOR, rev)
+            .unwrap();
         assert!(self.session.wait_idle(&mut self.ed, WAIT));
     }
 }
@@ -232,9 +269,17 @@ impl Executor for Wire {
         let token = mcp::reveal(&mcp::load_token(store.as_ref()).unwrap().unwrap());
         let client = Client::new(bridge.port(), token);
         let session = start(&mut ed, cfg(ScriptedProvider::new(vec![])));
-        let mut rig = Rig { ed, bridge, session, client };
+        let mut rig = Rig {
+            ed,
+            bridge,
+            session,
+            client,
+        };
         let replies = rig.calls(calls);
-        let refusals: Vec<String> = replies.iter().map(|(v, e)| code(&v.to_string(), *e)).collect();
+        let refusals: Vec<String> = replies
+            .iter()
+            .map(|(v, e)| code(&v.to_string(), *e))
+            .collect();
         let applied = wrote(calls, &refusals);
         if applied {
             rig.apply();

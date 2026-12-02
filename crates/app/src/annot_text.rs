@@ -922,7 +922,8 @@ fn track(ed: &mut Editor, p: V2, vw: Vw) -> V2 {
     if vw.snap {
         // a text's anchor is a one-point chain of its own, not the wall draft
         let z = ed.tool.snap_state.z;
-        ed.tool.track_chain(p, crate::wall_tool::Chain::of(&[], z, true));
+        ed.tool
+            .track_chain(p, crate::wall_tool::Chain::of(&[], z, true));
         ed.wall_snapped()
     } else {
         p
@@ -937,7 +938,9 @@ fn step(ed: &mut Editor, d: &mut Draft, e: Event, vw: Vw) -> bool {
             return click(ed, d, vw);
         }
         Event::Char(c) => {
-            if (c.is_ascii_digit() || ".,-+<@=*/()m;".contains(c)) && ed.wall_draft().input.len() < 64 {
+            if (c.is_ascii_digit() || ".,-+<@=*/()m;".contains(c))
+                && ed.wall_draft().input.len() < 64
+            {
                 ed.wall_draft_mut().input.push(c);
             }
         }
@@ -953,8 +956,12 @@ fn step(ed: &mut Editor, d: &mut Draft, e: Event, vw: Vw) -> bool {
                 d.pts.pop();
             }
         }
-        Event::Key(Key::Escape) if !ed.wall_draft().input.is_empty() => ed.wall_draft_mut().input.clear(),
-        Event::Key(Key::Enter) if !ed.wall_draft().input.is_empty() => return typed_click(ed, d, vw),
+        Event::Key(Key::Escape) if !ed.wall_draft().input.is_empty() => {
+            ed.wall_draft_mut().input.clear()
+        }
+        Event::Key(Key::Enter) if !ed.wall_draft().input.is_empty() => {
+            return typed_click(ed, d, vw)
+        }
         Event::Key(Key::Escape) => {
             if d.pts.is_empty() && d.rings.is_empty() {
                 return false;
@@ -980,10 +987,15 @@ fn typed_click(ed: &mut Editor, d: &mut Draft, vw: Vw) -> bool {
     }
     let ru = mark == crate::units::DecimalMark::Comma;
     let head = crate::tr("tool.err.input", &[]);
-    ed.status = Some(match parsed.err().map(|e| crate::units::typed_error_text(&e, &input, ru)) {
-        Some(w) => format!("{head}: {w}"),
-        None => head,
-    });
+    ed.status = Some(
+        match parsed
+            .err()
+            .map(|e| crate::units::typed_error_text(&e, &input, ru))
+        {
+            Some(w) => format!("{head}: {w}"),
+            None => head,
+        },
+    );
     true
 }
 
@@ -1894,15 +1906,19 @@ fn num_field(
         .replace("{max}", &hi.to_string());
     let lr = bar_caption(ui, th, &label);
     let before = *v;
-    widgets::NumberField::new(salt, v, crate::modify_opts::number_format(c.lang == Lang::Ru))
-        .labelled_by(lr.id, &label)
-        .error_text(&err)
-        .decimals(decimals)
-        .step(if decimals == 0 { 1.0 } else { 0.1 })
-        .range(lo, hi)
-        .unit(unit)
-        .width(FIELD_W)
-        .show(ui, th);
+    widgets::NumberField::new(
+        salt,
+        v,
+        crate::modify_opts::number_format(c.lang == Lang::Ru),
+    )
+    .labelled_by(lr.id, &label)
+    .error_text(&err)
+    .decimals(decimals)
+    .step(if decimals == 0 { 1.0 } else { 0.1 })
+    .range(lo, hi)
+    .unit(unit)
+    .width(FIELD_W)
+    .show(ui, th);
     *v != before
 }
 
@@ -1943,29 +1959,80 @@ fn draft_opts(
     let mm = c.t("annot_text.unit.mm");
     match kind {
         Kind::Text | Kind::Leader => {
-            labelled_combo(ui, th, c, "text_style.lbl.text_style", "f4_ts", &mut o.text_style, &l.text);
+            labelled_combo(
+                ui,
+                th,
+                c,
+                "text_style.lbl.text_style",
+                "f4_ts",
+                &mut o.text_style,
+                &l.text,
+            );
             align_row(ui, th, c, &mut o.align);
             bar_check(ui, th, c, "annot_text.opt.wrap", &mut o.wrap);
             if o.wrap {
                 let r = (5.0, 500.0);
-                num_field(ui, th, c, "text_style.lbl.width", "f4_wrap", &mut o.wrap_mm, &mm, 0, r);
+                num_field(
+                    ui,
+                    th,
+                    c,
+                    "text_style.lbl.width",
+                    "f4_wrap",
+                    &mut o.wrap_mm,
+                    &mm,
+                    0,
+                    r,
+                );
             }
             if kind == Kind::Leader {
-                labelled_combo(ui, th, c, "text_style.lbl.head", "f4_hd", &mut o.head, &l.head);
+                labelled_combo(
+                    ui,
+                    th,
+                    c,
+                    "text_style.lbl.head",
+                    "f4_hd",
+                    &mut o.head,
+                    &l.head,
+                );
                 bar_check(ui, th, c, "annot_text.opt.elbow", &mut o.elbow);
             }
         }
         Kind::DetailLine => {
-            labelled_combo(ui, th, c, "text_style.lbl.line_style", "f4_ls", &mut o.line_style, &l.line);
+            labelled_combo(
+                ui,
+                th,
+                c,
+                "text_style.lbl.line_style",
+                "f4_ls",
+                &mut o.line_style,
+                &l.line,
+            );
         }
         Kind::Region => {
-            labelled_combo(ui, th, c, "text_style.lbl.fill", "f4_fl", &mut o.fill, &l.fill);
+            labelled_combo(
+                ui,
+                th,
+                c,
+                "text_style.lbl.fill",
+                "f4_fl",
+                &mut o.fill,
+                &l.fill,
+            );
             match o.fill {
                 0 => {
                     let mut p = gray_pct(o.gray);
                     let pct = c.t("text_style.unit.pct");
-                    if num_field(ui, th, c, "annot_text.opt.gray", "f4_gray", &mut p, &pct, 0, (0.0, 100.0))
-                        && gray_pct_valid(p)
+                    if num_field(
+                        ui,
+                        th,
+                        c,
+                        "annot_text.opt.gray",
+                        "f4_gray",
+                        &mut p,
+                        &pct,
+                        0,
+                        (0.0, 100.0),
+                    ) && gray_pct_valid(p)
                     {
                         o.gray = pct_gray(p);
                     }
@@ -1975,19 +2042,51 @@ fn draft_opts(
                 _ => {
                     let deg = c.t("text_style.unit.deg");
                     let a = (-180.0, 180.0);
-                    num_field(ui, th, c, "annot_text.opt.angle", "f4_ang", &mut o.deg, &deg, 1, a);
+                    num_field(
+                        ui,
+                        th,
+                        c,
+                        "annot_text.opt.angle",
+                        "f4_ang",
+                        &mut o.deg,
+                        &deg,
+                        1,
+                        a,
+                    );
                     let s = (0.2, 50.0);
-                    num_field(ui, th, c, "annot_text.opt.step", "f4_step", &mut o.step_mm, &mm, 1, s);
+                    num_field(
+                        ui,
+                        th,
+                        c,
+                        "annot_text.opt.step",
+                        "f4_step",
+                        &mut o.step_mm,
+                        &mm,
+                        1,
+                        s,
+                    );
                     bar_check(ui, th, c, "annot_text.opt.cross", &mut o.cross);
                 }
             }
             bar_check(ui, th, c, "annot_text.opt.boundary", &mut o.boundary);
             if o.boundary {
                 labelled_combo(
-                    ui, th, c, "text_style.lbl.line_style", "f4_ls", &mut o.line_style, &l.line,
+                    ui,
+                    th,
+                    c,
+                    "text_style.lbl.line_style",
+                    "f4_ls",
+                    &mut o.line_style,
+                    &l.line,
                 );
             }
-            if bar_button(ui, th, c, "annot_text.opt.next_ring", "text_style.tip.next_ring") {
+            if bar_button(
+                ui,
+                th,
+                c,
+                "annot_text.opt.next_ring",
+                "text_style.tip.next_ring",
+            ) {
                 *act = Some(Act::NextRing);
             }
         }
@@ -1995,14 +2094,48 @@ fn draft_opts(
             if o.def.is_none() {
                 o.def = l.defs.first().and_then(|x| x.0);
             }
-            labelled_combo(ui, th, c, "text_style.lbl.detail", "f4_df", &mut o.def, &l.defs);
+            labelled_combo(
+                ui,
+                th,
+                c,
+                "text_style.lbl.detail",
+                "f4_df",
+                &mut o.def,
+                &l.defs,
+            );
             let deg = c.t("text_style.unit.deg");
-            num_field(ui, th, c, "annot_text.opt.angle", "f4_rot", &mut o.rot_deg, &deg, 1, (-360.0, 360.0));
+            num_field(
+                ui,
+                th,
+                c,
+                "annot_text.opt.angle",
+                "f4_rot",
+                &mut o.rot_deg,
+                &deg,
+                1,
+                (-360.0, 360.0),
+            );
             bar_check(ui, th, c, "annot_text.opt.flip", &mut o.flip);
-            labelled_combo(ui, th, c, "text_style.lbl.line_style", "f4_ls", &mut o.line_style, &l.line);
+            labelled_combo(
+                ui,
+                th,
+                c,
+                "text_style.lbl.line_style",
+                "f4_ls",
+                &mut o.line_style,
+                &l.line,
+            );
         }
         Kind::SpotElev | Kind::SpotCoord => {
-            labelled_combo(ui, th, c, "text_style.lbl.text_style", "f4_ts", &mut o.text_style, &l.text);
+            labelled_combo(
+                ui,
+                th,
+                c,
+                "text_style.lbl.text_style",
+                "f4_ts",
+                &mut o.text_style,
+                &l.text,
+            );
         }
         Kind::Cloud => {
             let label = c.t("annot_text.opt.mark");
@@ -2012,7 +2145,15 @@ fn draft_opts(
                 .labelled_by(lr.id, &label)
                 .width(FIELD_W)
                 .show(ui, th);
-            labelled_combo(ui, th, c, "text_style.lbl.line_style", "f4_ls", &mut o.line_style, &l.line);
+            labelled_combo(
+                ui,
+                th,
+                c,
+                "text_style.lbl.line_style",
+                "f4_ls",
+                &mut o.line_style,
+                &l.line,
+            );
         }
         Kind::DimChain | Kind::AddLeader => {}
     }
@@ -2030,27 +2171,62 @@ fn selected_opts(
     let id = a.id;
     match &a.shape {
         AnnoShape::Text(n) => {
-            if labelled_combo(ui, th, c, "text_style.lbl.text_style", "f4_sel_ts", &mut ts, &l.text) {
+            if labelled_combo(
+                ui,
+                th,
+                c,
+                "text_style.lbl.text_style",
+                "f4_sel_ts",
+                &mut ts,
+                &l.text,
+            ) {
                 *act = Some(Act::Styles(id, ts, ls));
             }
             let mut n2 = n.clone();
             let mut moved = align_row(ui, th, c, &mut n2.align);
             if !n.leaders.is_empty() {
-                moved |=
-                    labelled_combo(ui, th, c, "text_style.lbl.head", "f4_sel_hd", &mut n2.head, &l.head);
+                moved |= labelled_combo(
+                    ui,
+                    th,
+                    c,
+                    "text_style.lbl.head",
+                    "f4_sel_hd",
+                    &mut n2.head,
+                    &l.head,
+                );
             }
             if moved {
                 *act = Some(Act::Shape(id, AnnoShape::Text(n2)));
             }
-            if bar_button(ui, th, c, "annot_text.opt.edit_text", "text_style.tip.edit_text") {
+            if bar_button(
+                ui,
+                th,
+                c,
+                "annot_text.opt.edit_text",
+                "text_style.tip.edit_text",
+            ) {
                 *act = Some(Act::Edit(id));
             }
-            if bar_button(ui, th, c, "annot_text.opt.add_leader", "text_style.tip.add_leader") {
+            if bar_button(
+                ui,
+                th,
+                c,
+                "annot_text.opt.add_leader",
+                "text_style.tip.add_leader",
+            ) {
                 *act = Some(Act::AddLeader(id));
             }
         }
         AnnoShape::Spot { .. } => {
-            if labelled_combo(ui, th, c, "text_style.lbl.text_style", "f4_sel_ts", &mut ts, &l.text) {
+            if labelled_combo(
+                ui,
+                th,
+                c,
+                "text_style.lbl.text_style",
+                "f4_sel_ts",
+                &mut ts,
+                &l.text,
+            ) {
                 *act = Some(Act::Styles(id, ts, ls));
             }
         }
@@ -2070,12 +2246,28 @@ fn selected_opts(
                     },
                 ));
             }
-            if labelled_combo(ui, th, c, "text_style.lbl.line_style", "f4_sel_ls", &mut ls, &l.line) {
+            if labelled_combo(
+                ui,
+                th,
+                c,
+                "text_style.lbl.line_style",
+                "f4_sel_ls",
+                &mut ls,
+                &l.line,
+            ) {
                 *act = Some(Act::Styles(id, ts, ls));
             }
         }
         _ => {
-            if labelled_combo(ui, th, c, "text_style.lbl.line_style", "f4_sel_ls", &mut ls, &l.line) {
+            if labelled_combo(
+                ui,
+                th,
+                c,
+                "text_style.lbl.line_style",
+                "f4_sel_ls",
+                &mut ls,
+                &l.line,
+            ) {
                 *act = Some(Act::Styles(id, ts, ls));
             }
         }
@@ -2153,7 +2345,15 @@ fn opts_row(
     ui.separator();
     let mut sc = its.scale;
     let scales: Vec<(f64, String)> = SCALES.iter().map(|s| (*s, format!("1:{s}"))).collect();
-    if labelled_combo(ui, &th, &c, "annot_text.opt.scale", "f4_scale", &mut sc, &scales) {
+    if labelled_combo(
+        ui,
+        &th,
+        &c,
+        "annot_text.opt.scale",
+        "f4_scale",
+        &mut sc,
+        &scales,
+    ) {
         act = Some(Act::Scale(sc));
     }
     with(|s| s.opts = o);

@@ -24,7 +24,12 @@ pub enum Origin {
 }
 
 pub fn model_uid(model: &Model) -> Option<i64> {
-    model.sql().query_row("SELECT value FROM meta WHERE key='project_uid'", [], |r| r.get(0)).ok()
+    model
+        .sql()
+        .query_row("SELECT value FROM meta WHERE key='project_uid'", [], |r| {
+            r.get(0)
+        })
+        .ok()
 }
 
 pub fn origin(model: &Model, path: &Path) -> Origin {
@@ -88,27 +93,35 @@ pub enum Click {
 }
 
 pub fn body(path: &Path, ru: bool) -> String {
-    let file = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+    let file = path
+        .file_name()
+        .map(|f| f.to_string_lossy().into_owned())
+        .unwrap_or_default();
     crate::tr_lang(ru, "xlsx_project.body", &[("file", &file)])
 }
 
 /// Blocking card of a refused book: export this project anew, or close. No "use anyway".
 pub(super) fn card(ctx: &egui::Context, path: &Path, ru: bool) -> Option<Click> {
     let mut out = None;
-    kit::Dialog::new("xlsx_foreign_book", crate::tr_str(ru, "xlsx_project.title"), kit::DialogSize::Form)
-        .id(egui::Id::new("xlsx_foreign_book"))
-        .show(ctx, |ui| {
-            ui.add(egui::Label::new(body(path, ru)).wrap());
-            ui.add_space(ddc_ui::theme::space::MD);
-            ui.horizontal(|ui| {
-                if kit::primary_button(ui, crate::tr_str(ru, "xlsx_project.export_new"), true).clicked() {
-                    out = Some(Click::ExportNew);
-                }
-                if kit::cancel_button(ui, crate::tr_str(ru, "xlsx_project.close")).clicked() {
-                    out = Some(Click::Close);
-                }
-            });
+    kit::Dialog::new(
+        "xlsx_foreign_book",
+        crate::tr_str(ru, "xlsx_project.title"),
+        kit::DialogSize::Form,
+    )
+    .id(egui::Id::new("xlsx_foreign_book"))
+    .show(ctx, |ui| {
+        ui.add(egui::Label::new(body(path, ru)).wrap());
+        ui.add_space(ddc_ui::theme::space::MD);
+        ui.horizontal(|ui| {
+            if kit::primary_button(ui, crate::tr_str(ru, "xlsx_project.export_new"), true).clicked()
+            {
+                out = Some(Click::ExportNew);
+            }
+            if kit::cancel_button(ui, crate::tr_str(ru, "xlsx_project.close")).clicked() {
+                out = Some(Click::Close);
+            }
         });
+    });
     if out.is_none() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         out = Some(Click::Close);
     }

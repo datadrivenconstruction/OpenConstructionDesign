@@ -118,7 +118,13 @@ fn note(kind: ExportNoteKind, r: u32, c: u16, id: Option<i64>) {
     SEEN.with(|s| {
         let mut s = s.borrow_mut();
         let sheet = s.sheet.clone();
-        s.notes.push(ExportNote { sheet, row: r + 1, col: u32::from(c) + 1, id, kind });
+        s.notes.push(ExportNote {
+            sheet,
+            row: r + 1,
+            col: u32::from(c) + 1,
+            id,
+            kind,
+        });
     });
 }
 

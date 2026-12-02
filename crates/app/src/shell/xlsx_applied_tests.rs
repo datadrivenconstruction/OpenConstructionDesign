@@ -22,11 +22,25 @@ fn editor() -> Editor {
     let lv = ed.level;
     let t = ed
         .model
-        .add_wall_type("ext", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.25 }])
+        .add_wall_type(
+            "ext",
+            &[ddc_model::LayerSpec {
+                material: "brick".into(),
+                thickness: 0.25,
+            }],
+        )
         .unwrap();
     for (a, b) in [((0., 0.), (6., 0.)), ((6., 0.), (6., 4.))] {
         ed.model
-            .add_wall(&ddc_model::WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None })
+            .add_wall(&ddc_model::WallSpec {
+                a,
+                b,
+                level: lv,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            })
             .unwrap();
     }
     ed.reload().unwrap();
@@ -45,7 +59,12 @@ fn grids(p: &Path) -> Vec<(String, Grid)> {
     wb.sheet_names()
         .into_iter()
         .map(|n| {
-            let g: Grid = wb.worksheet_range(&n).unwrap().rows().map(|r| r.to_vec()).collect();
+            let g: Grid = wb
+                .worksheet_range(&n)
+                .unwrap()
+                .rows()
+                .map(|r| r.to_vec())
+                .collect();
             (n, g)
         })
         .collect()
@@ -111,7 +130,12 @@ fn reread(ed: &mut Editor, pv: &mut XlsxPreview) {
 }
 
 fn first_height(ed: &Editor) -> f64 {
-    ed.model.sql().query_row("SELECT height FROM wall ORDER BY id LIMIT 1", [], |r| r.get(0)).unwrap()
+    ed.model
+        .sql()
+        .query_row("SELECT height FROM wall ORDER BY id LIMIT 1", [], |r| {
+            r.get(0)
+        })
+        .unwrap()
 }
 
 /// Apply as the window does it; the re-export ends with `o` (no file is written here).
@@ -126,7 +150,12 @@ fn apply(ed: &mut Editor, pv: &mut XlsxPreview, o: Outcome) -> super::super::xls
 fn one_height_change(pv: &XlsxPreview) {
     let r = &pv.report;
     assert!(!r.no_base, "the book keeps its baseline");
-    assert_eq!((r.changes.len(), r.model_newer, r.conflicts.len()), (1, 0, 0), "{:?}", r.changes);
+    assert_eq!(
+        (r.changes.len(), r.model_newer, r.conflicts.len()),
+        (1, 0, 0),
+        "{:?}",
+        r.changes
+    );
     assert!(r.changes[0].column.contains("height"), "{:?}", r.changes[0]);
 }
 
@@ -139,7 +168,11 @@ fn aliased_sheet_revert_after_apply_is_one_change() {
     let tail = apply(&mut ed, &mut pv, Outcome::Cancelled);
     assert!(tail.skip && tail.ids_in_place, "{tail:?}");
     assert_eq!(first_height(&ed), 4.0);
-    assert_eq!(std::fs::read(&p).unwrap(), bytes, "the user's book is not rewritten");
+    assert_eq!(
+        std::fs::read(&p).unwrap(),
+        bytes,
+        "the user's book is not rewritten"
+    );
     // the user puts the exported value back in the renamed sheet
     put_height(&p, MINE, 3.0);
     reread(&mut ed, &mut pv);
@@ -173,10 +206,18 @@ fn untouched_book_after_apply_is_no_change() {
     apply(&mut ed, &mut pv, Outcome::Cancelled);
     reread(&mut ed, &mut pv);
     let r = &pv.report;
-    assert!(r.changes.is_empty() && r.conflicts.is_empty(), "{:?}", r.changes);
+    assert!(
+        r.changes.is_empty() && r.conflicts.is_empty(),
+        "{:?}",
+        r.changes
+    );
     let (u0, top) = (ed.undo_len(), ed.model.op_top().ok());
     let _ = apply_begin(&mut ed, &mut pv, Lang::En);
-    assert_eq!((ed.undo_len(), ed.model.op_top().ok()), (u0, top), "a true no-op writes nothing");
+    assert_eq!(
+        (ed.undo_len(), ed.model.op_top().ok()),
+        (u0, top),
+        "a true no-op writes nothing"
+    );
     assert_eq!(first_height(&ed), 4.0);
 }
 
@@ -204,8 +245,15 @@ fn model_edit_after_apply_is_never_overwritten() {
     let p = book(&ed, "medit", true);
     let mut pv = preview(&mut ed, &p, true);
     apply(&mut ed, &mut pv, Outcome::Cancelled);
-    let id: i64 = ed.model.sql().query_row("SELECT min(id) FROM wall", [], |r| r.get(0)).unwrap();
-    ed.model.sql().execute("UPDATE wall SET height=3.5 WHERE id=?1", [id]).unwrap();
+    let id: i64 = ed
+        .model
+        .sql()
+        .query_row("SELECT min(id) FROM wall", [], |r| r.get(0))
+        .unwrap();
+    ed.model
+        .sql()
+        .execute("UPDATE wall SET height=3.5 WHERE id=?1", [id])
+        .unwrap();
     // the book still shows the applied value: the model moved on since, nothing to take
     reread(&mut ed, &mut pv);
     assert!(pv.report.changes.is_empty(), "{:?}", pv.report.changes);
@@ -221,11 +269,23 @@ fn fresh_reexport_drops_the_applied_base() {
     let p = book(&ed, "fresh", false);
     let mut pv = preview(&mut ed, &p, false);
     let opts = apply_begin(&mut ed, &mut pv, Lang::En).unwrap().unwrap();
-    assert!(!super::get(&ed.model, &p).is_empty(), "the applied cell is remembered until the book is written");
+    assert!(
+        !super::get(&ed.model, &p).is_empty(),
+        "the applied cell is remembered until the book is written"
+    );
     xlsx::export_xlsx(&ed.model, &p).unwrap();
     let tail = opts.apply.as_ref().unwrap();
-    apply_finish(ed.content_snap(), &mut ed.model, &mut pv, tail, &Outcome::Done);
-    assert!(super::get(&ed.model, &p).is_empty(), "the fresh baseline is the base again");
+    apply_finish(
+        ed.content_snap(),
+        &mut ed.model,
+        &mut pv,
+        tail,
+        &Outcome::Done,
+    );
+    assert!(
+        super::get(&ed.model, &p).is_empty(),
+        "the fresh baseline is the base again"
+    );
     reread(&mut ed, &mut pv);
     assert!(pv.report.changes.is_empty(), "{:?}", pv.report.changes);
 }
@@ -249,7 +309,10 @@ fn two_projects_with_one_book_path_stay_apart() {
     let b = editor();
     assert_ne!(uid(&a), uid(&b), "two projects, two uids");
     let p = applied(&mut a, "two");
-    assert!(super::get(&b.model, &p).is_empty(), "the other project never sees this base");
+    assert!(
+        super::get(&b.model, &p).is_empty(),
+        "the other project never sees this base"
+    );
     // the other project's re-export clears only its own entry
     super::clear(&b.model, &p);
     assert!(!super::get(&a.model, &p).is_empty());
@@ -267,7 +330,10 @@ fn reopening_the_project_keeps_its_base() {
     let before = uid(&ed);
     ed.open_project(&proj).unwrap();
     assert_eq!(uid(&ed), before, "the same project came back");
-    assert!(!super::get(&ed.model, &p).is_empty(), "the base stays for this session");
+    assert!(
+        !super::get(&ed.model, &p).is_empty(),
+        "the base stays for this session"
+    );
 }
 
 #[test]
@@ -278,7 +344,10 @@ fn new_project_drops_the_closed_projects_base() {
     ed.new_project().unwrap();
     assert_ne!(uid(&ed), old);
     assert!(super::get(&ed.model, &p).is_empty());
-    assert!(super::get_in(old, &p).is_empty(), "the closed project's entry is gone");
+    assert!(
+        super::get_in(old, &p).is_empty(),
+        "the closed project's entry is gone"
+    );
 }
 
 #[test]
@@ -295,7 +364,10 @@ fn opening_another_project_drops_the_closed_projects_base() {
     ed.open_project(&other).unwrap();
     assert_eq!(uid(&ed), ub);
     assert!(super::get(&ed.model, &p).is_empty());
-    assert!(super::get_in(old, &p).is_empty(), "the closed project's entry is gone");
+    assert!(
+        super::get_in(old, &p).is_empty(),
+        "the closed project's entry is gone"
+    );
 }
 
 #[test]
@@ -305,6 +377,9 @@ fn replacing_a_model_keeps_other_projects_entries() {
     let pa = applied(&mut a, "keep_a");
     let pb = applied(&mut b, "keep_b");
     a.new_project().unwrap();
-    assert!(!super::get(&b.model, &pb).is_empty(), "b's base is not a's to drop");
+    assert!(
+        !super::get(&b.model, &pb).is_empty(),
+        "b's base is not a's to drop"
+    );
     assert!(super::get(&a.model, &pa).is_empty());
 }

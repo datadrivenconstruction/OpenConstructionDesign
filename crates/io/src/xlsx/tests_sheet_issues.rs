@@ -21,7 +21,10 @@ const HEIGHT: &str = "height [m]";
 fn model() -> Model {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
-    let layer = LayerSpec { material: "brick".into(), thickness: 0.2 };
+    let layer = LayerSpec {
+        material: "brick".into(),
+        thickness: 0.2,
+    };
     let t = m.add_wall_type("ext", &[layer]).unwrap();
     for (a, b) in [((0., 0.), (5., 0.)), ((5., 0.), (5., 4.))] {
         m.add_wall(&WallSpec {
@@ -45,19 +48,29 @@ fn exported(m: &Model, tag: &str) -> PathBuf {
 }
 
 fn walls(m: &Model) -> i64 {
-    m.sql().query_row("SELECT COUNT(*) FROM wall", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT COUNT(*) FROM wall", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn wall_height(m: &Model) -> f64 {
-    m.sql().query_row("SELECT height FROM wall ORDER BY id", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT height FROM wall ORDER BY id", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn elevation(m: &Model) -> f64 {
-    m.sql().query_row("SELECT elevation FROM level", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT elevation FROM level", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn with_delete(apply: bool) -> ImportOptions {
-    ImportOptions { apply, delete_missing: true, new_params: false }
+    ImportOptions {
+        apply,
+        delete_missing: true,
+        new_params: false,
+    }
 }
 
 fn raise_level(g: &mut Grid) {
@@ -69,7 +82,12 @@ fn without_walls(src: &Path, dst: &Path, to: Option<&str>, drop_base: bool) {
     let mut wb: Xlsx<_> = open_workbook(src).unwrap();
     let mut out = Workbook::new();
     for name in wb.sheet_names() {
-        let mut g: Grid = wb.worksheet_range(&name).unwrap().rows().map(|r| r.to_vec()).collect();
+        let mut g: Grid = wb
+            .worksheet_range(&name)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect();
         if name == WALLS && to.is_none() {
             continue;
         }
@@ -80,7 +98,12 @@ fn without_walls(src: &Path, dst: &Path, to: Option<&str>, drop_base: bool) {
             g.clear();
         }
         let ws = out.add_worksheet();
-        ws.set_name(if name == WALLS { to.unwrap() } else { name.as_str() }).unwrap();
+        ws.set_name(if name == WALLS {
+            to.unwrap()
+        } else {
+            name.as_str()
+        })
+        .unwrap();
         for (i, row) in g.iter().enumerate() {
             for (j, d) in row.iter().enumerate() {
                 let (i, j) = (i as u32, j as u16);
@@ -128,13 +151,35 @@ fn patch_sheet_xml(src: &Path, dst: &Path, sheet: &str, f: impl Fn(String) -> St
 fn named_and_kept(m: &mut Model, q: &Path, kind: SheetIssueKind, kept: usize) {
     let (h0, e0) = (wall_height(m), elevation(m));
     let pre = import_xlsx_with(m, q, with_delete(false)).unwrap();
-    assert_eq!(pre.sheet_issues, [SheetIssue::new(WALLS, kind, kept)], "{pre:?}");
-    assert_eq!(pre.blocking(), 0, "the other sheets stay available: {pre:?}");
-    assert!(pre.changes.iter().all(|c| c.sheet != WALLS), "{:?}", pre.changes);
-    assert!(pre.removed.is_empty() && pre.deletions.is_empty(), "{pre:?}");
+    assert_eq!(
+        pre.sheet_issues,
+        [SheetIssue::new(WALLS, kind, kept)],
+        "{pre:?}"
+    );
+    assert_eq!(
+        pre.blocking(),
+        0,
+        "the other sheets stay available: {pre:?}"
+    );
+    assert!(
+        pre.changes.iter().all(|c| c.sheet != WALLS),
+        "{:?}",
+        pre.changes
+    );
+    assert!(
+        pre.removed.is_empty() && pre.deletions.is_empty(),
+        "{pre:?}"
+    );
     assert_eq!(pre.counts().deleted, 0, "{pre:?}");
-    assert!(pre.changes.iter().any(|c| c.sheet == LEVELS), "the level edit shows: {pre:?}");
-    assert_eq!((walls(m), elevation(m)), (2, e0), "a preview writes nothing");
+    assert!(
+        pre.changes.iter().any(|c| c.sheet == LEVELS),
+        "the level edit shows: {pre:?}"
+    );
+    assert_eq!(
+        (walls(m), elevation(m)),
+        (2, e0),
+        "a preview writes nothing"
+    );
     let done = import_xlsx_with(m, q, with_delete(true)).unwrap();
     assert!(done.applied, "{done:?}");
     assert_eq!(walls(m), 2, "the book deleted nothing");
@@ -165,12 +210,10 @@ fn cleared_sheet_is_named_and_deletes_nothing() {
     let mut m = model();
     let p = exported(&m, "clr");
     let q = tmp("xs66_clr");
-    edit(&p, &q, |sh, g| {
-        match sh {
-            WALLS => g.clear(),
-            LEVELS => raise_level(g),
-            _ => {}
-        }
+    edit(&p, &q, |sh, g| match sh {
+        WALLS => g.clear(),
+        LEVELS => raise_level(g),
+        _ => {}
     });
     named_and_kept(&mut m, &q, SheetIssueKind::Empty, 2);
 }
@@ -180,12 +223,10 @@ fn sheet_of_blank_text_counts_as_cleared() {
     let mut m = model();
     let p = exported(&m, "blk");
     let q = tmp("xs66_blk");
-    edit(&p, &q, |sh, g| {
-        match sh {
-            WALLS => *g = vec![vec![Data::String("  ".into())]],
-            LEVELS => raise_level(g),
-            _ => {}
-        }
+    edit(&p, &q, |sh, g| match sh {
+        WALLS => *g = vec![vec![Data::String("  ".into())]],
+        LEVELS => raise_level(g),
+        _ => {}
     });
     named_and_kept(&mut m, &q, SheetIssueKind::Empty, 2);
 }
@@ -195,12 +236,10 @@ fn header_only_sheet_is_named_and_deletes_nothing() {
     let mut m = model();
     let p = exported(&m, "hdr");
     let q = tmp("xs66_hdr");
-    edit(&p, &q, |sh, g| {
-        match sh {
-            WALLS => g.truncate(1),
-            LEVELS => raise_level(g),
-            _ => {}
-        }
+    edit(&p, &q, |sh, g| match sh {
+        WALLS => g.truncate(1),
+        LEVELS => raise_level(g),
+        _ => {}
     });
     named_and_kept(&mut m, &q, SheetIssueKind::Empty, 2);
 }
@@ -210,16 +249,14 @@ fn header_with_only_blank_rows_counts_as_header_only() {
     let mut m = model();
     let p = exported(&m, "hdb");
     let q = tmp("xs66_hdb");
-    edit(&p, &q, |sh, g| {
-        match sh {
-            WALLS => {
-                for row in g.iter_mut().skip(1) {
-                    row.iter_mut().for_each(|c| *c = Data::String(" ".into()));
-                }
+    edit(&p, &q, |sh, g| match sh {
+        WALLS => {
+            for row in g.iter_mut().skip(1) {
+                row.iter_mut().for_each(|c| *c = Data::String(" ".into()));
             }
-            LEVELS => raise_level(g),
-            _ => {}
         }
+        LEVELS => raise_level(g),
+        _ => {}
     });
     named_and_kept(&mut m, &q, SheetIssueKind::Empty, 2);
 }
@@ -229,16 +266,14 @@ fn header_only_with_a_wrong_header_reports_only_the_empty_sheet() {
     let mut m = model();
     let p = exported(&m, "hdw");
     let q = tmp("xs66_hdw");
-    edit(&p, &q, |sh, g| {
-        match sh {
-            WALLS => {
-                g.truncate(1);
-                let c = super::tests::col(g, HEIGHT);
-                g[0][c] = Data::String("something else".into());
-            }
-            LEVELS => raise_level(g),
-            _ => {}
+    edit(&p, &q, |sh, g| match sh {
+        WALLS => {
+            g.truncate(1);
+            let c = super::tests::col(g, HEIGHT);
+            g[0][c] = Data::String("something else".into());
         }
+        LEVELS => raise_level(g),
+        _ => {}
     });
     named_and_kept(&mut m, &q, SheetIssueKind::Empty, 2);
 }
@@ -290,12 +325,10 @@ fn unreadable_formulas_refuse_the_sheet_instead_of_reading_values_as_edits() {
     let mut m = model();
     let p = exported(&m, "frm");
     let e = tmp("xs66_frm_e");
-    edit(&p, &e, |sh, g| {
-        match sh {
-            WALLS => set(g, 1, HEIGHT, Data::Float(9.0)),
-            LEVELS => raise_level(g),
-            _ => {}
-        }
+    edit(&p, &e, |sh, g| match sh {
+        WALLS => set(g, 1, HEIGHT, Data::Float(9.0)),
+        LEVELS => raise_level(g),
+        _ => {}
     });
     // the same book with readable formulas does take the edit: the refusal below is what stops it
     let clean = import_xlsx_with(&mut m, &e, with_delete(false)).unwrap();
@@ -332,22 +365,29 @@ fn without_baseline_missing_and_header_only_sheets_are_still_named() {
     without_walls(&p, &q, None, true);
     let rep = import_xlsx_with(&mut m, &q, with_delete(false)).unwrap();
     assert!(rep.no_base, "{rep:?}");
-    let named: Vec<(&str, SheetIssueKind)> =
-        rep.sheet_issues.iter().map(|i| (i.sheet.as_str(), i.kind)).collect();
+    let named: Vec<(&str, SheetIssueKind)> = rep
+        .sheet_issues
+        .iter()
+        .map(|i| (i.sheet.as_str(), i.kind))
+        .collect();
     assert_eq!(named, [(WALLS, SheetIssueKind::Missing)]);
 
     let q = tmp("xs66_nob_hdr");
-    edit(&p, &q, |sh, g| {
-        match sh {
-            BASELINE => g.clear(),
-            WALLS => g.truncate(1),
-            _ => {}
-        }
+    edit(&p, &q, |sh, g| match sh {
+        BASELINE => g.clear(),
+        WALLS => g.truncate(1),
+        _ => {}
     });
     let rep = import_xlsx_with(&mut m, &q, with_delete(false)).unwrap();
     assert!(rep.no_base, "{rep:?}");
-    assert_eq!(rep.sheet_issues, [SheetIssue::new(WALLS, SheetIssueKind::Empty, 2)]);
-    assert!(rep.removed.is_empty() && rep.counts().deleted == 0, "{rep:?}");
+    assert_eq!(
+        rep.sheet_issues,
+        [SheetIssue::new(WALLS, SheetIssueKind::Empty, 2)]
+    );
+    assert!(
+        rep.removed.is_empty() && rep.counts().deleted == 0,
+        "{rep:?}"
+    );
     assert_eq!(walls(&m), 2);
 }
 
@@ -355,7 +395,10 @@ fn without_baseline_missing_and_header_only_sheets_are_still_named() {
 fn kept_counts_only_what_the_model_still_holds() {
     let mut m = model();
     let p = exported(&m, "gonew");
-    let first: i64 = m.sql().query_row("SELECT MIN(id) FROM wall", [], |r| r.get(0)).unwrap();
+    let first: i64 = m
+        .sql()
+        .query_row("SELECT MIN(id) FROM wall", [], |r| r.get(0))
+        .unwrap();
     m.delete_wall(first).unwrap();
     let q = tmp("xs66_gonew");
     edit(&p, &q, |sh, g| {
@@ -364,7 +407,11 @@ fn kept_counts_only_what_the_model_still_holds() {
         }
     });
     let rep = import_xlsx_with(&mut m, &q, with_delete(false)).unwrap();
-    assert_eq!(rep.sheet_issues, [SheetIssue::new(WALLS, SheetIssueKind::Empty, 1)], "{rep:?}");
+    assert_eq!(
+        rep.sheet_issues,
+        [SheetIssue::new(WALLS, SheetIssueKind::Empty, 1)],
+        "{rep:?}"
+    );
     assert_eq!(walls(&m), 1);
 }
 
@@ -373,7 +420,10 @@ fn kept_counts_exported_ids_not_a_new_element() {
     let mut m = model();
     let p = exported(&m, "swap");
     let q = |s: &str| -> i64 { m.sql().query_row(s, [], |r| r.get(0)).unwrap() };
-    let (first, t) = (q("SELECT MIN(id) FROM wall"), q("SELECT MIN(wtype) FROM wall"));
+    let (first, t) = (
+        q("SELECT MIN(id) FROM wall"),
+        q("SELECT MIN(wtype) FROM wall"),
+    );
     let level = q("SELECT MIN(level) FROM wall");
     m.delete_wall(first).unwrap();
     let spec = WallSpec {
@@ -396,8 +446,15 @@ fn kept_counts_exported_ids_not_a_new_element() {
     // Apply does what the preview said
     for apply in [false, true] {
         let rep = import_xlsx_with(&mut m, &q, with_delete(apply)).unwrap();
-        assert_eq!(rep.sheet_issues, [SheetIssue::new(WALLS, SheetIssueKind::Empty, 1)], "{rep:?}");
-        assert!(rep.removed.is_empty() && rep.counts().deleted == 0, "{rep:?}");
+        assert_eq!(
+            rep.sheet_issues,
+            [SheetIssue::new(WALLS, SheetIssueKind::Empty, 1)],
+            "{rep:?}"
+        );
+        assert!(
+            rep.removed.is_empty() && rep.counts().deleted == 0,
+            "{rep:?}"
+        );
     }
     assert_eq!(walls(&m), 2);
 }
@@ -407,10 +464,18 @@ fn old_book(src: &Path, dst: &Path, drop_sheet: &str, cut: &[&str]) {
     let mut wb: Xlsx<_> = open_workbook(src).unwrap();
     let mut out = Workbook::new();
     for name in wb.sheet_names().into_iter().filter(|n| n != drop_sheet) {
-        let mut g: Grid = wb.worksheet_range(&name).unwrap().rows().map(|r| r.to_vec()).collect();
+        let mut g: Grid = wb
+            .worksheet_range(&name)
+            .unwrap()
+            .rows()
+            .map(|r| r.to_vec())
+            .collect();
         match name.as_str() {
             BASELINE => g.clear(),
-            INFO => g.retain(|r| !r.first().is_some_and(|k| cut.contains(&k.to_string().as_str()))),
+            INFO => g.retain(|r| {
+                !r.first()
+                    .is_some_and(|k| cut.contains(&k.to_string().as_str()))
+            }),
             _ => {}
         }
         let ws = out.add_worksheet();
@@ -434,7 +499,10 @@ fn old_book(src: &Path, dst: &Path, drop_sheet: &str, cut: &[&str]) {
 
 fn with_curtain() -> Model {
     let mut m = model();
-    let level: i64 = m.sql().query_row("SELECT MIN(id) FROM level", [], |r| r.get(0)).unwrap();
+    let level: i64 = m
+        .sql()
+        .query_row("SELECT MIN(id) FROM level", [], |r| r.get(0))
+        .unwrap();
     let sec = ddc_model::MullionSection::Rect { w: 0.05, d: 0.1 };
     m.add_curtain_wall(&ddc_model::CurtainSpec {
         level,
@@ -464,7 +532,10 @@ fn without_baseline_only_sheets_that_book_had_are_named() {
         old_book(&p, &q, sheet, cut);
         let rep = import_xlsx_with(&mut m, &q, with_delete(false)).unwrap();
         assert!(rep.no_base && rep.counts().deleted == 0, "{rep:?}");
-        let gone = rep.sheet_issues.iter().filter(|i| i.kind == SheetIssueKind::Missing);
+        let gone = rep
+            .sheet_issues
+            .iter()
+            .filter(|i| i.kind == SheetIssueKind::Missing);
         gone.map(|i| i.sheet.clone()).collect()
     };
     // a current book lists what its export wrote

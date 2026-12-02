@@ -4,19 +4,22 @@
 //! Angles: DXF degrees, model radians. A circle is stored as a full 0..2π arc and written back
 //! as CIRCLE. The model does not store Z or vertex widths; line colour/type/weight on an object are stored in columns; MTEXT is stored as d_text with mtext_width.
 // the export half lives only with the test-only DXF writer (`dxf-write`)
-#![cfg_attr(not(any(test, feature = "dxf-write")), allow(dead_code, unused_imports))]
+#![cfg_attr(
+    not(any(test, feature = "dxf-write")),
+    allow(dead_code, unused_imports)
+)]
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ddc_model::{Error, Model};
 use rusqlite::{params, Connection};
 
-use super::{
-    Arc, AttDef, Attrib, Block, Circle, Common, DxfDocument, Entity, Insert, Layer, Line,
-    LineType, LwPolyline, LwVertex, MText, Pair, Text,
-};
 use super::ltypes;
 use super::text::mtext_lines;
+use super::{
+    Arc, AttDef, Attrib, Block, Circle, Common, DxfDocument, Entity, Insert, Layer, Line, LineType,
+    LwPolyline, LwVertex, MText, Pair, Text,
+};
 
 const TAU: f64 = std::f64::consts::TAU;
 const DEFAULT_WEIGHT: f64 = 0.25;
@@ -172,7 +175,8 @@ impl Ctx<'_> {
                 self.rep.arcs += 1;
             }
             Entity::Circle(c) => {
-                if !(c.radius.is_finite() && c.radius > 0.0) || !all_finite(&[c.center[0], c.center[1]])
+                if !(c.radius.is_finite() && c.radius > 0.0)
+                    || !all_finite(&[c.center[0], c.center[1]])
                 {
                     self.drop_kind("CIRCLE");
                     return Ok(());
@@ -194,7 +198,14 @@ impl Ctx<'_> {
                     self.drop_kind("MTEXT");
                     return Ok(());
                 }
-                self.text(&t.common, block, t.pos, t.height, t.rotation, &mtext_lines(&t.text))?;
+                self.text(
+                    &t.common,
+                    block,
+                    t.pos,
+                    t.height,
+                    t.rotation,
+                    &mtext_lines(&t.text),
+                )?;
                 self.db
                     .prepare_cached("UPDATE d_text SET mtext_width=?2,attach=?3 WHERE id=?1")?
                     .execute(params![
@@ -209,7 +220,11 @@ impl Ctx<'_> {
                     self.drop_kind("HATCH");
                     return Ok(());
                 };
-                if !f.loops.iter().all(|l| l.iter().all(|v| all_finite(&[v.0, v.1]))) {
+                if !f
+                    .loops
+                    .iter()
+                    .all(|l| l.iter().all(|v| all_finite(&[v.0, v.1])))
+                {
                     self.drop_kind("HATCH");
                     return Ok(());
                 }
@@ -513,7 +528,11 @@ pub fn import_into(model: &mut Model, doc: &DxfDocument) -> Result<ImportReport,
 /// (owner, inserted) block-name pairs of the document that lie on a reference cycle (an insert of
 /// a block that reaches the owner again, itself included). Strongly connected components, iterative.
 fn cyclic_pairs(doc: &DxfDocument) -> HashSet<(String, String)> {
-    let blocks: Vec<&Block> = doc.blocks.iter().filter(|b| !b.name.starts_with('*')).collect();
+    let blocks: Vec<&Block> = doc
+        .blocks
+        .iter()
+        .filter(|b| !b.name.starts_with('*'))
+        .collect();
     let idx: HashMap<&str, usize> = blocks
         .iter()
         .enumerate()
@@ -600,9 +619,10 @@ fn block_sig(
 ) -> Result<(String, Vec<String>), Error> {
     let mut out = String::new();
     let mut targets = vec![];
-    let (bx, by): (f64, f64) = db.query_row("SELECT bx,by FROM d_block WHERE id=?1", [id], |r| {
-        Ok((r.get(0)?, r.get(1)?))
-    })?;
+    let (bx, by): (f64, f64) =
+        db.query_row("SELECT bx,by FROM d_block WHERE id=?1", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })?;
     out.push_str(&format!("B{bx:?},{by:?}\n"));
     let sty = "quote(e.color)||'|'||quote(e.true_color)||'|'||quote(e.linetype)||'|'||quote(e.lineweight)";
     let simple = [
@@ -659,8 +679,11 @@ fn block_sig(
             None => db.query_row("SELECT name FROM d_block WHERE id=?1", [def], |r| r.get(0))?,
         };
         out.push_str(&format!("I{name}|{line}"));
-        let mut at = db.prepare_cached("SELECT tag,value FROM d_attr WHERE insert_id=?1 ORDER BY tag")?;
-        for a in at.query_map([rid], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+        let mut at =
+            db.prepare_cached("SELECT tag,value FROM d_attr WHERE insert_id=?1 ORDER BY tag")?;
+        for a in at.query_map([rid], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })? {
             let (t, v) = a?;
             out.push_str(&format!(";{t}={v}"));
         }
@@ -697,7 +720,13 @@ fn resolve_clashes(cx: &mut Ctx, todo: &[(&Block, i64, Option<i64>)]) -> Result<
         let (sp, targets) = block_sig(db, *prov, &cx.owner_names)?;
         let (so, _) = block_sig(db, *old, &cx.owner_names)?;
         let same = sp == so;
-        items.push((b.name.clone(), *prov, *old, if same { String::new() } else { "x".into() }, targets));
+        items.push((
+            b.name.clone(),
+            *prov,
+            *old,
+            if same { String::new() } else { "x".into() },
+            targets,
+        ));
     }
     let mut diff: HashSet<String> = items
         .iter()
@@ -741,7 +770,9 @@ fn resolve_clashes(cx: &mut Ctx, todo: &[(&Block, i64, Option<i64>)]) -> Result<
             n("SELECT COUNT(*) FROM d_insert WHERE block=?1")?,
         );
         let polylines = n("SELECT COUNT(*) FROM d_polyline WHERE block=?1 AND hatch IS NULL")?;
-        let circles = n(&format!("SELECT COUNT(*) FROM d_arc WHERE block=?1 AND {full}"))?;
+        let circles = n(&format!(
+            "SELECT COUNT(*) FROM d_arc WHERE block=?1 AND {full}"
+        ))?;
         let arcs = n("SELECT COUNT(*) FROM d_arc WHERE block=?1")?.saturating_sub(circles);
         let attrs = n(
             "SELECT COUNT(*) FROM d_attr WHERE insert_id IN (SELECT id FROM d_insert WHERE block=?1)",
@@ -1092,7 +1123,10 @@ pub fn export_from(model: &Model) -> Result<DxfDocument, Error> {
         let mut st = db.prepare(&format!(
             "SELECT DISTINCT linetype FROM {t} WHERE linetype IS NOT NULL"
         ))?;
-        used.extend(st.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?);
+        used.extend(
+            st.query_map([], |r| r.get::<_, String>(0))?
+                .collect::<Result<Vec<_>, _>>()?,
+        );
     }
     ltypes::complete(&mut doc, used.iter().map(String::as_str));
     Ok(doc)
@@ -1504,7 +1538,13 @@ mod tests {
     #[test]
     fn import_into_skips_zero_radius_arc_keeps_rest() {
         let mut d = DxfDocument::default();
-        d.entities = vec![line_ent(), arc_ent(0.0), arc_ent(-1.0), arc_ent(1.5), line_ent()];
+        d.entities = vec![
+            line_ent(),
+            arc_ent(0.0),
+            arc_ent(-1.0),
+            arc_ent(1.5),
+            line_ent(),
+        ];
         let mut m = Model::open(":memory:").unwrap();
         let rep = import_into(&mut m, &d).unwrap();
         assert_eq!(count(&m, "d_line"), 2);
@@ -1574,7 +1614,11 @@ mod tests {
     #[test]
     fn import_skips_text_with_nonfinite_position_or_height() {
         let mut d = DxfDocument::default();
-        d.entities = vec![nan_text(f64::NAN, 1.0), nan_text(0.0, f64::INFINITY), nan_text(0.0, 1.0)];
+        d.entities = vec![
+            nan_text(f64::NAN, 1.0),
+            nan_text(0.0, f64::INFINITY),
+            nan_text(0.0, 1.0),
+        ];
         let mut m = Model::open(":memory:").unwrap();
         let rep = import_into(&mut m, &d).unwrap();
         assert_eq!(count(&m, "d_text"), 1);
@@ -1583,7 +1627,13 @@ mod tests {
 
     #[test]
     fn import_skips_polyline_with_nonfinite_vertex() {
-        let v = |x: f64| LwVertex { x, y: 0.0, bulge: 0.0, start_width: 0.0, end_width: 0.0 };
+        let v = |x: f64| LwVertex {
+            x,
+            y: 0.0,
+            bulge: 0.0,
+            start_width: 0.0,
+            end_width: 0.0,
+        };
         let mut d = DxfDocument::default();
         d.entities = vec![
             Entity::LwPolyline(LwPolyline {
@@ -1669,7 +1719,12 @@ mod tests {
             pattern: vec![1.5, -0.5],
             extra: vec![],
         });
-        let t = roundtrip_text(&d).ltypes.iter().find(|t| t.name == "SITE_DASH").cloned().unwrap();
+        let t = roundtrip_text(&d)
+            .ltypes
+            .iter()
+            .find(|t| t.name == "SITE_DASH")
+            .cloned()
+            .unwrap();
         assert_eq!(t.pattern, vec![1.5, -0.5]);
         assert_eq!(t.description, "site");
     }
@@ -1677,7 +1732,9 @@ mod tests {
     #[test]
     fn layer_true_color_dxf_roundtrip() {
         let mut d = doc_with_line("DASHED", None);
-        d.layers[0].extra.push(Pair::new(420, 0x00FF8800.to_string()));
+        d.layers[0]
+            .extra
+            .push(Pair::new(420, 0x00FF8800.to_string()));
         let back = roundtrip_text(&d);
         assert_eq!(layer_true_color(&back.layers[0]), Some(0x00FF8800));
         let mut m = Model::open(":memory:").unwrap();
@@ -1735,7 +1792,11 @@ mod tests {
         assert_eq!((rep.blocks, rep.inserts, rep.cyclic_inserts), (2, 2, 0));
         let nested: i64 = m
             .sql()
-            .query_row("SELECT count(*) FROM d_insert WHERE block IS NOT NULL", [], |r| r.get(0))
+            .query_row(
+                "SELECT count(*) FROM d_insert WHERE block IS NOT NULL",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(nested, 1);
         let out = export_from(&m).unwrap();
@@ -1763,14 +1824,20 @@ mod tests {
     #[test]
     fn same_name_block_other_content_gets_new_name() {
         let mut m = Model::open(":memory:").unwrap();
-        import_into(&mut m, &doc_blocks(vec![line_block("Door", 1.0)], vec![ins("Door", 0.0)]))
-            .unwrap();
+        import_into(
+            &mut m,
+            &doc_blocks(vec![line_block("Door", 1.0)], vec![ins("Door", 0.0)]),
+        )
+        .unwrap();
         let rep = import_into(
             &mut m,
             &doc_blocks(vec![line_block("Door", 2.0)], vec![ins("Door", 3.0)]),
         )
         .unwrap();
-        assert_eq!((rep.blocks, rep.renamed_blocks, rep.reused_blocks), (1, 1, 0));
+        assert_eq!(
+            (rep.blocks, rep.renamed_blocks, rep.reused_blocks),
+            (1, 1, 0)
+        );
         assert_eq!(count(&m, "d_block"), 2);
         near(block_len(&m, "Door"), 1.0);
         near(block_len(&m, "Door~2"), 2.0);
@@ -1806,7 +1873,10 @@ mod tests {
         let d = doc_blocks(vec![line_block("Door", 1.0)], vec![ins("Door", 0.0)]);
         import_into(&mut m, &d).unwrap();
         let rep = import_into(&mut m, &d).unwrap();
-        assert_eq!((rep.blocks, rep.renamed_blocks, rep.reused_blocks), (0, 0, 1));
+        assert_eq!(
+            (rep.blocks, rep.renamed_blocks, rep.reused_blocks),
+            (0, 0, 1)
+        );
         assert_eq!((count(&m, "d_block"), count(&m, "d_line")), (1, 1));
         assert_eq!(count(&m, "d_insert"), 2);
         let defs: i64 = m

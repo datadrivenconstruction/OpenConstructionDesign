@@ -12,7 +12,8 @@ use subsetter::GlyphRemapper;
 use super::font::FontSubset;
 use super::writer::{
     begin, cjk_fallback_fonts, content, end, font_objects, num, sheet_images, type0_body,
-    used_chars, validate, write_image, write_stream, write_utf16_hex, Fonts, EMBEDDED_FONT, PT_PER_MM,
+    used_chars, validate, write_image, write_stream, write_utf16_hex, Fonts, EMBEDDED_FONT,
+    PT_PER_MM,
 };
 use super::{PdfError, PdfImage, Sheet};
 use std::sync::Arc;
@@ -226,8 +227,12 @@ impl<W: Write> PdfBook<W> {
         if xobj.is_empty() {
             write!(buf, ">> >> /Contents {} 0 R >>", page_id + 1).map_err(io_err)?;
         } else {
-            write!(buf, ">> /XObject << {xobj}>> >> /Contents {} 0 R >>", page_id + 1)
-                .map_err(io_err)?;
+            write!(
+                buf,
+                ">> /XObject << {xobj}>> >> /Contents {} 0 R >>",
+                page_id + 1
+            )
+            .map_err(io_err)?;
         }
         end(&mut buf);
         begin(&mut buf, &mut self.offs);

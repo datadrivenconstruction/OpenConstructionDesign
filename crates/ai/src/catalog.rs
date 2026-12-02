@@ -86,9 +86,26 @@ pub const RENDER_SHEET: &str = "render_sheet";
 pub const MAX_CREATE_ITEMS: usize = crate::limits::CREATE_ITEMS.us();
 /// Category words `create_elements` takes; the app answers every one of them.
 pub const CREATE_CATS: [&str; 20] = [
-    "wall", "door", "window", "floor", "room", "column", "beam", "comp", "ceiling", "roof",
-    "stair", "mep", "curtain", "shaft", "grid", "steel_conn", "wall_type", "slab_type",
-    "member_type", "comp_type",
+    "wall",
+    "door",
+    "window",
+    "floor",
+    "room",
+    "column",
+    "beam",
+    "comp",
+    "ceiling",
+    "roof",
+    "stair",
+    "mep",
+    "curtain",
+    "shaft",
+    "grid",
+    "steel_conn",
+    "wall_type",
+    "slab_type",
+    "member_type",
+    "comp_type",
 ];
 const CREATE_CATS_HELP: &str = "One of wall, door, window, floor, room, column, beam, comp, ceiling, roof, stair, mep, curtain, shaft, grid, steel_conn; or a type table (wall_type, slab_type, member_type, comp_type): then each item is a type {name, layers | thickness | shape, material | family}. An element's type goes in `type` (or under its table word, e.g. wall_type)";
 const MAX_TITLE_CHARS: usize = crate::limits::TITLE_CHARS.us();
@@ -184,15 +201,24 @@ fn render_plan() -> Schema {
 
 fn render_3d() -> Schema {
     let camera = obj(vec![
-        ("preset", opt(enum_(&["iso", "top", "front", "back", "left", "right"]))),
+        (
+            "preset",
+            opt(enum_(&["iso", "top", "front", "back", "left", "right"])),
+        ),
         ("yaw", opt(desc("Degrees", num()))),
         ("pitch", opt(desc("Degrees, -89 to 89", num()))),
     ]);
     obj(vec![
-        ("target", opt(desc("\"all\" or {\"refs\": [\"wall:12\"]}: what the frame must contain", one_of(vec![
-            enum_(&["all"]),
-            obj(vec![("refs", arr_max(str_(), 50))]),
-        ])))),
+        (
+            "target",
+            opt(desc(
+                "\"all\" or {\"refs\": [\"wall:12\"]}: what the frame must contain",
+                one_of(vec![
+                    enum_(&["all"]),
+                    obj(vec![("refs", arr_max(str_(), 50))]),
+                ]),
+            )),
+        ),
         ("camera", opt(camera)),
         ("max_px", opt(int_range(16, 1280))),
     ])
@@ -200,8 +226,20 @@ fn render_3d() -> Schema {
 
 fn render_sheet() -> Schema {
     obj(vec![
-        ("sheet", opt(desc("Sheet id, number such as A-101, or name; default the only sheet", one_of(vec![int(), str_()])))),
-        ("max_px", opt(desc("Longest side in pixels, 16 to 1280; default 1100", int_range(16, 1280)))),
+        (
+            "sheet",
+            opt(desc(
+                "Sheet id, number such as A-101, or name; default the only sheet",
+                one_of(vec![int(), str_()]),
+            )),
+        ),
+        (
+            "max_px",
+            opt(desc(
+                "Longest side in pixels, 16 to 1280; default 1100",
+                int_range(16, 1280),
+            )),
+        ),
     ])
 }
 
@@ -288,26 +326,67 @@ fn run_checks() -> Schema {
 }
 
 fn mark_checkpoint() -> Schema {
-    obj(vec![("name", desc("Name of the mark, at most 32 per session; a repeated name moves it", str_max(60)))])
+    obj(vec![(
+        "name",
+        desc(
+            "Name of the mark, at most 32 per session; a repeated name moves it",
+            str_max(60),
+        ),
+    )])
 }
 
 fn norms_pack_args() -> Vec<(&'static str, Schema)> {
     vec![
-        ("pack", opt(desc("Pack id such as ru or generic; default: the project's pack", str_()))),
-        ("lang", opt(desc("UI language tag (ru, pt-BR) when the project has no pack", str_()))),
-        ("region", opt(desc("Two-letter region for languages of several markets", str_()))),
+        (
+            "pack",
+            opt(desc(
+                "Pack id such as ru or generic; default: the project's pack",
+                str_(),
+            )),
+        ),
+        (
+            "lang",
+            opt(desc(
+                "UI language tag (ru, pt-BR) when the project has no pack",
+                str_(),
+            )),
+        ),
+        (
+            "region",
+            opt(desc(
+                "Two-letter region for languages of several markets",
+                str_(),
+            )),
+        ),
     ]
 }
 
 fn norms_lookup() -> Schema {
     let mut f = norms_pack_args();
     f.extend([
-        ("topic", opt(enum_(&["rules", "dims", "programme", "assemblies", "drawing", "sources", "packs"]))),
+        (
+            "topic",
+            opt(enum_(&[
+                "rules",
+                "dims",
+                "programme",
+                "assemblies",
+                "drawing",
+                "sources",
+                "packs",
+            ])),
+        ),
         ("typology", opt(str_())),
         ("room_kind", opt(str_())),
         ("depth", opt(int_range(1, 5))),
         ("discipline", opt(str_())),
-        ("query", opt(desc("Words to find in rule ids, texts and dim keys", str_()))),
+        (
+            "query",
+            opt(desc(
+                "Words to find in rule ids, texts and dim keys",
+                str_(),
+            )),
+        ),
     ]);
     obj(f)
 }
@@ -320,7 +399,13 @@ fn norms_check() -> Schema {
     ]);
     let mut f = norms_pack_args();
     f.extend([
-        ("typology", opt(desc("house, apartment, apartment_section, office, school; default: the project's", str_()))),
+        (
+            "typology",
+            opt(desc(
+                "house, apartment, apartment_section, office, school; default: the project's",
+                str_(),
+            )),
+        ),
         ("depth", opt(int_range(1, 5))),
         ("discipline", opt(str_())),
         ("scope", opt(scope)),
@@ -339,23 +424,62 @@ fn norms_programme() -> Schema {
 
 fn design_plant() -> Schema {
     let brief = obj(vec![
-        ("kind", opt(enum_(&["boiler_house", "pumping_station", "water_treatment", "process_line", "storage_tank"]))),
-        ("text", opt(desc("The request in words, such as \"boiler house 2 MW, 3 boilers\"", str_()))),
+        (
+            "kind",
+            opt(enum_(&[
+                "boiler_house",
+                "pumping_station",
+                "water_treatment",
+                "process_line",
+                "storage_tank",
+            ])),
+        ),
+        (
+            "text",
+            opt(desc(
+                "The request in words, such as \"boiler house 2 MW, 3 boilers\"",
+                str_(),
+            )),
+        ),
         ("duty_kw", opt(num())),
         ("flow_m3h", opt(num())),
         ("head_m", opt(num())),
-        ("units", opt(desc("Boilers or duty pumps", int_range(1, 12)))),
+        (
+            "units",
+            opt(desc("Boilers or duty pumps", int_range(1, 12))),
+        ),
         ("diameter_m", opt(num())),
         ("height_m", opt(num())),
-        ("nozzles", opt(desc("Nozzles of a storage tank besides the manway", int_range(1, 12)))),
-        ("rules", opt(desc("{plant.* rule id: value}; list_rules group plant names them", map()))),
+        (
+            "nozzles",
+            opt(desc(
+                "Nozzles of a storage tank besides the manway",
+                int_range(1, 12),
+            )),
+        ),
+        (
+            "rules",
+            opt(desc(
+                "{plant.* rule id: value}; list_rules group plant names them",
+                map(),
+            )),
+        ),
     ]);
     obj(vec![
         ("title", opt(title())),
         ("why", why()),
         ("brief", one_of(vec![str_(), brief])),
-        ("plant_id", opt(desc("A drafted or applied plant such as K1: changed in place to this brief", str_()))),
-        ("show", opt(enum_(&["summary", "equipment", "lines", "why", "all"]))),
+        (
+            "plant_id",
+            opt(desc(
+                "A drafted or applied plant such as K1: changed in place to this brief",
+                str_(),
+            )),
+        ),
+        (
+            "show",
+            opt(enum_(&["summary", "equipment", "lines", "why", "all"])),
+        ),
     ])
 }
 
@@ -393,7 +517,10 @@ fn query_spatial() -> Schema {
         ("near", opt(spatial_target())),
         (
             "inside",
-            opt(obj(vec![("room", opt(str_())), ("box", opt(spatial_box()))])),
+            opt(obj(vec![
+                ("room", opt(str_())),
+                ("box", opt(spatial_box())),
+            ])),
         ),
         ("intersects", opt(spatial_target())),
         ("on_level", opt(int())),
@@ -407,7 +534,13 @@ fn query_spatial() -> Schema {
         ),
         ("cats", opt(arr(str_()))),
         ("limit", opt(int())),
-        ("offset", opt(desc("Rows to skip: the `next.offset` of the previous page", int()))),
+        (
+            "offset",
+            opt(desc(
+                "Rows to skip: the `next.offset` of the previous page",
+                int(),
+            )),
+        ),
     ])
 }
 
@@ -427,7 +560,13 @@ fn query_relations() -> Schema {
             ]),
         ),
         ("limit", opt(int())),
-        ("offset", opt(desc("Rows to skip: the `next.offset` of the previous page", int()))),
+        (
+            "offset",
+            opt(desc(
+                "Rows to skip: the `next.offset` of the previous page",
+                int(),
+            )),
+        ),
     ])
 }
 
@@ -440,7 +579,13 @@ fn describe_generator() -> Schema {
 }
 
 fn script_recipes() -> Schema {
-    obj(vec![("name", opt(desc("A recipe name; without it, the list and the block reference", str_())))])
+    obj(vec![(
+        "name",
+        opt(desc(
+            "A recipe name; without it, the list and the block reference",
+            str_(),
+        )),
+    )])
 }
 
 fn update_elements() -> Schema {
@@ -456,10 +601,31 @@ fn create_schedule() -> Schema {
     obj(vec![
         ("cat", str_()),
         ("title", opt(str_max(80))),
-        ("columns", opt(desc("Column keys or titles to show; none: all", arr_max(str_(), 24)))),
-        ("group_by", opt(desc("Up to three group levels, outermost first", arr_max(str_(), 3)))),
-        ("sort", opt(obj(vec![("col", str_()), ("desc", opt(bool_()))]))),
-        ("filters", opt(desc("Column to the text typed in that column's filter row: wood, >=2, !x", map()))),
+        (
+            "columns",
+            opt(desc(
+                "Column keys or titles to show; none: all",
+                arr_max(str_(), 24),
+            )),
+        ),
+        (
+            "group_by",
+            opt(desc(
+                "Up to three group levels, outermost first",
+                arr_max(str_(), 3),
+            )),
+        ),
+        (
+            "sort",
+            opt(obj(vec![("col", str_()), ("desc", opt(bool_()))])),
+        ),
+        (
+            "filters",
+            opt(desc(
+                "Column to the text typed in that column's filter row: wood, >=2, !x",
+                map(),
+            )),
+        ),
         ("subtotals", opt(bool_())),
     ])
 }
@@ -467,10 +633,25 @@ fn create_schedule() -> Schema {
 fn grid_family() -> Schema {
     obj(vec![
         ("count", int_range(0, 100)),
-        ("spacing", opt(desc("Metres: one gap, or a list whose last gap repeats", one_of(vec![num(), arr(num())])))),
-        ("labels", opt(enum_(&["numbers", "letters", "letters_lower"]))),
+        (
+            "spacing",
+            opt(desc(
+                "Metres: one gap, or a list whose last gap repeats",
+                one_of(vec![num(), arr(num())]),
+            )),
+        ),
+        (
+            "labels",
+            opt(enum_(&["numbers", "letters", "letters_lower"])),
+        ),
         ("start", opt(desc("First label: 1, 7, A, AA", str_()))),
-        ("skew", opt(desc("Degrees these lines lean from the frame's axis", num()))),
+        (
+            "skew",
+            opt(desc(
+                "Degrees these lines lean from the frame's axis",
+                num(),
+            )),
+        ),
     ])
 }
 
@@ -478,11 +659,35 @@ fn create_grids() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("x", opt(desc("Lines across the frame's x axis, numbered 1, 2, 3 by default", grid_family()))),
-        ("y", opt(desc("Lines across the frame's y axis, lettered A, B, C by default", grid_family()))),
-        ("angle", opt(desc("Degrees counter-clockwise from the plan's x axis", num()))),
+        (
+            "x",
+            opt(desc(
+                "Lines across the frame's x axis, numbered 1, 2, 3 by default",
+                grid_family(),
+            )),
+        ),
+        (
+            "y",
+            opt(desc(
+                "Lines across the frame's y axis, lettered A, B, C by default",
+                grid_family(),
+            )),
+        ),
+        (
+            "angle",
+            opt(desc(
+                "Degrees counter-clockwise from the plan's x axis",
+                num(),
+            )),
+        ),
         ("origin", opt(desc("[x, y] in metres", arr(num())))),
-        ("overhang", opt(desc("Metres the lines run past the outer lines of the other family", num()))),
+        (
+            "overhang",
+            opt(desc(
+                "Metres the lines run past the outer lines of the other family",
+                num(),
+            )),
+        ),
     ])
 }
 
@@ -515,7 +720,10 @@ fn deliver_project() -> Schema {
         ),
         (
             "ifc_schema",
-            opt(desc("IFC schema; default IFC4X3", enum_(&["IFC4X3", "IFC4", "IFC2X3"]))),
+            opt(desc(
+                "IFC schema; default IFC4X3",
+                enum_(&["IFC4X3", "IFC4", "IFC2X3"]),
+            )),
         ),
     ])
 }
@@ -523,10 +731,22 @@ fn deliver_project() -> Schema {
 fn dset_fields() -> Vec<(&'static str, Schema)> {
     let on = |d: &'static str| opt(desc(d, bool_()));
     vec![
-        ("plans", on("A floor plan sheet per level with any model elements; default true")),
-        ("sections", on("Two sections, through the stair and across the main span; default true")),
-        ("elevations", on("Four elevations with level marks; default true")),
-        ("schedules", on("Room, door and window schedules; default true")),
+        (
+            "plans",
+            on("A floor plan sheet per level with any model elements; default true"),
+        ),
+        (
+            "sections",
+            on("Two sections, through the stair and across the main span; default true"),
+        ),
+        (
+            "elevations",
+            on("Four elevations with level marks; default true"),
+        ),
+        (
+            "schedules",
+            on("Room, door and window schedules; default true"),
+        ),
         (
             "scale",
             opt(desc(
@@ -548,21 +768,28 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
                 enum_(&["gost", "iso"]),
             )),
         ),
-        (
-            "language",
-            words_lang("Locale of the words on the sheets"),
-        ),
+        ("language", words_lang("Locale of the words on the sheets")),
         (
             "stamp",
             opt(desc(
                 "Title block texts: the project name, number, author and so on, written on every \
                  sheet; fields left out come from the project information. The reply lists what \
                  the stamp holds and what stays empty",
-                obj(
-                    ["name", "number", "address", "client", "organization", "author", "checker", "approver", "stage", "status", "issue_date"]
-                        .map(|k| (k, opt(str_max(120))))
-                        .to_vec(),
-                ),
+                obj([
+                    "name",
+                    "number",
+                    "address",
+                    "client",
+                    "organization",
+                    "author",
+                    "checker",
+                    "approver",
+                    "stage",
+                    "status",
+                    "issue_date",
+                ]
+                .map(|k| (k, opt(str_max(120))))
+                .to_vec()),
             )),
         ),
     ]
@@ -570,7 +797,10 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
 
 /// A UI locale for the words a tool writes; left out, the person's interface language.
 fn words_lang(what: &str) -> Schema {
-    opt(desc(format!("{what}; default the person's interface language"), enum_(project::names::locales())))
+    opt(desc(
+        format!("{what}; default the person's interface language"),
+        enum_(project::names::locales()),
+    ))
 }
 
 /// Connection type keys of the steel catalogue, plus `auto`.
@@ -626,7 +856,10 @@ fn xy(what: &'static str) -> Schema {
 }
 
 fn copy_flag() -> Schema {
-    opt(desc("Keep the original and change a copy (default false)", bool_()))
+    opt(desc(
+        "Keep the original and change a copy (default false)",
+        bool_(),
+    ))
 }
 
 fn move_elements() -> Schema {
@@ -634,7 +867,13 @@ fn move_elements() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("by", desc("Offset [dx, dy] or [dx, dy, dz] in metres; dz lifts solids and masses", arr_max(num(), 3))),
+        (
+            "by",
+            desc(
+                "Offset [dx, dy] or [dx, dy, dz] in metres; dz lifts solids and masses",
+                arr_max(num(), 3),
+            ),
+        ),
     ])
 }
 
@@ -674,8 +913,17 @@ fn scale_elements() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("center", xy("Base point [x, y] in metres that stays in place")),
-        ("factor", desc("Scale factor above zero: 2 doubles every plan length", num())),
+        (
+            "center",
+            xy("Base point [x, y] in metres that stays in place"),
+        ),
+        (
+            "factor",
+            desc(
+                "Scale factor above zero: 2 doubles every plan length",
+                num(),
+            ),
+        ),
         ("copy", copy_flag()),
     ])
 }
@@ -686,11 +934,31 @@ fn array_elements() -> Schema {
         ("why", why()),
         ("target", target()),
         ("mode", enum_(&["linear", "radial"])),
-        ("count", desc("Instances including the original", int_range(2, crate::limits::COPIES.hi() as i64 + 1))),
-        ("step", opt(xy("linear: [dx, dy] in metres between neighbours, or first to last with fit"))),
-        ("fit", opt(desc("linear: step runs from the first to the last instance", bool_()))),
+        (
+            "count",
+            desc(
+                "Instances including the original",
+                int_range(2, crate::limits::COPIES.hi() as i64 + 1),
+            ),
+        ),
+        (
+            "step",
+            opt(xy(
+                "linear: [dx, dy] in metres between neighbours, or first to last with fit",
+            )),
+        ),
+        (
+            "fit",
+            opt(desc(
+                "linear: step runs from the first to the last instance",
+                bool_(),
+            )),
+        ),
         ("center", opt(xy("radial: centre [x, y] in metres"))),
-        ("angle", opt(desc("radial: total degrees, 360 for a full circle", num()))),
+        (
+            "angle",
+            opt(desc("radial: total degrees, 360 for a full circle", num())),
+        ),
     ])
 }
 
@@ -699,8 +967,17 @@ fn offset_wall() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("distance", desc("Metres between the axes, above zero", num())),
-        ("side", desc("Side of the wall's start-to-end axis", enum_(&["left", "right"]))),
+        (
+            "distance",
+            desc("Metres between the axes, above zero", num()),
+        ),
+        (
+            "side",
+            desc(
+                "Side of the wall's start-to-end axis",
+                enum_(&["left", "right"]),
+            ),
+        ),
     ])
 }
 
@@ -709,8 +986,19 @@ fn split_wall() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("at", opt(xy("Point [x, y] in metres; the wall splits at the nearest point of its axis"))),
-        ("parts", opt(desc("Instead of at: divide into this many equal parts", int_range(2, 100)))),
+        (
+            "at",
+            opt(xy(
+                "Point [x, y] in metres; the wall splits at the nearest point of its axis",
+            )),
+        ),
+        (
+            "parts",
+            opt(desc(
+                "Instead of at: divide into this many equal parts",
+                int_range(2, 100),
+            )),
+        ),
     ])
 }
 
@@ -719,7 +1007,13 @@ fn pin_elements() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("pinned", desc("true pins, false unpins; a pinned element refuses moves and deletes", bool_())),
+        (
+            "pinned",
+            desc(
+                "true pins, false unpins; a pinned element refuses moves and deletes",
+                bool_(),
+            ),
+        ),
     ])
 }
 
@@ -728,7 +1022,13 @@ fn flip_openings() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("flip", desc("hand: hinge side; facing: the side the door opens to", enum_(&["hand", "facing"]))),
+        (
+            "flip",
+            desc(
+                "hand: hinge side; facing: the side the door opens to",
+                enum_(&["hand", "facing"]),
+            ),
+        ),
     ])
 }
 
@@ -749,7 +1049,10 @@ fn create_level() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("name", desc("New level name, unique, 1..=80 characters", str_max(80))),
+        (
+            "name",
+            desc("New level name, unique, 1..=80 characters", str_max(80)),
+        ),
         ("elevation", desc("Elevation in metres", num())),
     ])
 }
@@ -759,13 +1062,23 @@ fn edit_level() -> Schema {
         ("title", title()),
         ("why", why()),
         ("level", level_ref()),
-        ("name", opt(desc("New name; default unchanged", str_max(80)))),
-        ("elevation", opt(desc("New elevation in metres; default unchanged", num()))),
+        (
+            "name",
+            opt(desc("New name; default unchanged", str_max(80))),
+        ),
+        (
+            "elevation",
+            opt(desc("New elevation in metres; default unchanged", num())),
+        ),
     ])
 }
 
 fn delete_level() -> Schema {
-    obj(vec![("title", title()), ("why", why()), ("level", level_ref())])
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("level", level_ref()),
+    ])
 }
 
 fn place_rooms() -> Schema {
@@ -784,7 +1097,11 @@ fn plan_semantics() -> Schema {
 }
 
 fn place_footings() -> Schema {
-    obj(vec![("title", title()), ("why", why()), ("level", level_ref())])
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("level", level_ref()),
+    ])
 }
 
 fn set_material() -> Schema {
@@ -808,12 +1125,51 @@ fn create_terrain() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("points", opt(desc("Survey points [[x, y, z], ...] m, 3 or more", arr_max(arr_max(num(), 3), crate::limits::TERRAIN_POINTS.hi() as usize)))),
-        ("boundary", opt(desc("Plan outline [[x, y], ...] m; without points the terrain is a plane over it", arr_max(xy(), 500)))),
-        ("z", opt(desc("Without points: height at the outline's centre, m; default 0", num()))),
-        ("slope", opt(desc("Without points: fall in percent, 0..100; default 0", num()))),
-        ("downhill", opt(desc("Without points: direction the ground falls, degrees from +x", num()))),
-        ("thickness", opt(desc("Body under the surface, m; default the terrain tool's", num()))),
+        (
+            "points",
+            opt(desc(
+                "Survey points [[x, y, z], ...] m, 3 or more",
+                arr_max(
+                    arr_max(num(), 3),
+                    crate::limits::TERRAIN_POINTS.hi() as usize,
+                ),
+            )),
+        ),
+        (
+            "boundary",
+            opt(desc(
+                "Plan outline [[x, y], ...] m; without points the terrain is a plane over it",
+                arr_max(xy(), 500),
+            )),
+        ),
+        (
+            "z",
+            opt(desc(
+                "Without points: height at the outline's centre, m; default 0",
+                num(),
+            )),
+        ),
+        (
+            "slope",
+            opt(desc(
+                "Without points: fall in percent, 0..100; default 0",
+                num(),
+            )),
+        ),
+        (
+            "downhill",
+            opt(desc(
+                "Without points: direction the ground falls, degrees from +x",
+                num(),
+            )),
+        ),
+        (
+            "thickness",
+            opt(desc(
+                "Body under the surface, m; default the terrain tool's",
+                num(),
+            )),
+        ),
         ("name", opt(str_max(80))),
     ])
 }
@@ -884,7 +1240,10 @@ const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind,
 const ELEM_SET_TYPE_HELP: &str = "Plan: give one element another type of its kind (type: name or id from elem_describe), or with new_type_name a copy of its current type that only this element uses. A kind without types is refused.";
 
 fn elem_ref() -> Schema {
-    desc("Element reference such as wall:12, door:5 or comp:n3 (new in the plan)", str_max(80))
+    desc(
+        "Element reference such as wall:12, door:5 or comp:n3 (new in the plan)",
+        str_max(80),
+    )
 }
 
 fn elem_describe() -> Schema {
@@ -896,10 +1255,28 @@ fn elem_set() -> Schema {
         ("title", title()),
         ("why", why()),
         ("ref", elem_ref()),
-        ("name", desc("Parameter name exactly as elem_describe lists it", str_max(120))),
-        ("value", desc("Value as text in the listed unit; empty clears a project parameter", str_max(400))),
+        (
+            "name",
+            desc(
+                "Parameter name exactly as elem_describe lists it",
+                str_max(120),
+            ),
+        ),
+        (
+            "value",
+            desc(
+                "Value as text in the listed unit; empty clears a project parameter",
+                str_max(400),
+            ),
+        ),
         ("scope", opt(enum_(&["auto", "all", "new_type"]))),
-        ("new_type_name", opt(desc("Name of the new type for scope new_type", str_max(120)))),
+        (
+            "new_type_name",
+            opt(desc(
+                "Name of the new type for scope new_type",
+                str_max(120),
+            )),
+        ),
     ])
 }
 
@@ -908,8 +1285,17 @@ fn elem_set_type() -> Schema {
         ("title", title()),
         ("why", why()),
         ("ref", elem_ref()),
-        ("type", opt(desc("Type name or id from elem_describe", str_max(120)))),
-        ("new_type_name", opt(desc("A copy of the current type under this name, for this element only", str_max(120)))),
+        (
+            "type",
+            opt(desc("Type name or id from elem_describe", str_max(120))),
+        ),
+        (
+            "new_type_name",
+            opt(desc(
+                "A copy of the current type under this name, for this element only",
+                str_max(120),
+            )),
+        ),
     ])
 }
 
@@ -939,9 +1325,21 @@ const UNDERLAY_TRACE_HELP: &str = "Plan: trace walls from the lines of an attach
 fn attachments_read() -> Schema {
     obj(vec![
         ("id", desc("Attachment id from attachments_list", int())),
-        ("page", opt(desc("First page, 1-based", int_range(1, 100_000)))),
-        ("pages", opt(desc("How many pages from `page`", int_range(1, 10)))),
-        ("rows", opt(desc("Table rows [from, to], 1-based, at most 500", arr_max(int(), 2)))),
+        (
+            "page",
+            opt(desc("First page, 1-based", int_range(1, 100_000))),
+        ),
+        (
+            "pages",
+            opt(desc("How many pages from `page`", int_range(1, 10))),
+        ),
+        (
+            "rows",
+            opt(desc(
+                "Table rows [from, to], 1-based, at most 500",
+                arr_max(int(), 2),
+            )),
+        ),
     ])
 }
 
@@ -950,11 +1348,29 @@ fn underlay_trace() -> Schema {
         ("title", title()),
         ("why", why()),
         ("id", desc("Attachment id of a dxf, dwg or pdf", int())),
-        ("page", opt(desc("PDF page, 1-based", int_range(1, 100_000)))),
-        ("scale", opt(desc("N of the sheet scale 1:N (PDF only)", num()))),
-        ("level", opt(desc("Level id; the current level when left out", int()))),
-        ("offset", opt(desc("[x, y] shift in metres", arr_max(num(), 2)))),
-        ("min_confidence", opt(desc("Skip walls traced with less confidence, 0..1 (default 0.5)", num()))),
+        (
+            "page",
+            opt(desc("PDF page, 1-based", int_range(1, 100_000))),
+        ),
+        (
+            "scale",
+            opt(desc("N of the sheet scale 1:N (PDF only)", num())),
+        ),
+        (
+            "level",
+            opt(desc("Level id; the current level when left out", int())),
+        ),
+        (
+            "offset",
+            opt(desc("[x, y] shift in metres", arr_max(num(), 2))),
+        ),
+        (
+            "min_confidence",
+            opt(desc(
+                "Skip walls traced with less confidence, 0..1 (default 0.5)",
+                num(),
+            )),
+        ),
     ])
 }
 
@@ -985,8 +1401,15 @@ fn plan_from_image() -> Schema {
     ])
 }
 
-pub const SAVED_KINDS: [&str; 7] =
-    ["distance", "clear", "angle", "area", "perimeter", "volume", "slope"];
+pub const SAVED_KINDS: [&str; 7] = [
+    "distance",
+    "clear",
+    "angle",
+    "area",
+    "perimeter",
+    "volume",
+    "slope",
+];
 
 fn measure_eval() -> Schema {
     obj(vec![
@@ -1017,30 +1440,74 @@ fn measure_save() -> Schema {
         ("title", title()),
         ("why", why()),
         ("kind", enum_(&SAVED_KINDS)),
-        ("anchors", desc("Pins in order: [x, y, z] in metres or a feature reference", arr_max(pin(), 64))),
-        ("view", opt(desc("3d (default), level:ID for a plan or section:ID", str_max(40)))),
+        (
+            "anchors",
+            desc(
+                "Pins in order: [x, y, z] in metres or a feature reference",
+                arr_max(pin(), 64),
+            ),
+        ),
+        (
+            "view",
+            opt(desc(
+                "3d (default), level:ID for a plan or section:ID",
+                str_max(40),
+            )),
+        ),
         ("label", opt(str_max(80))),
     ])
 }
 
 pub const EDIT_MASS: &str = "edit_mass";
-pub const MASS_EDITS: [&str; 8] =
-    ["push_pull", "push_region", "draft", "shell", "fillet", "chamfer", "offset", "split_face"];
+pub const MASS_EDITS: [&str; 8] = [
+    "push_pull",
+    "push_region",
+    "draft",
+    "shell",
+    "fillet",
+    "chamfer",
+    "offset",
+    "split_face",
+];
 /// Face sides of `edit_mass` and the `mass:ID@side` pin; north is +y.
 pub const MASS_SIDES: [&str; 6] = ["top", "bottom", "north", "south", "east", "west"];
 const EDIT_MASS_HELP: &str = "Plan: one history step on a mass, as the Forms tab adds it. push_pull moves one face by distance (outward positive); push_region pushes an outline drawn on one face by distance (default 1); draft tilts the side faces by angle about the top or bottom face picked with them (default the base); shell hollows it to distance thickness (default 0.3) with the faces given left open; fillet (default 0.5) or chamfer (default 0.3) rounds the edges between face pairs (faces 1 and 2, 3 and 4 ...); offset moves faces outward by distance (default 0.5); split_face splits one face through its centre. Name a face by its tag, its side or a point on it. The mass keeps its id.";
 
 fn edit_mass() -> Schema {
-    let face = || one_of(vec![int_range(0, u32::MAX as i64), enum_(&MASS_SIDES), arr_max(num(), 3)]);
+    let face = || {
+        one_of(vec![
+            int_range(0, u32::MAX as i64),
+            enum_(&MASS_SIDES),
+            arr_max(num(), 3),
+        ])
+    };
     obj(vec![
         ("title", title()),
         ("why", why()),
         ("mass", desc("mass:ID", str_max(40))),
         ("action", enum_(&MASS_EDITS)),
-        ("faces", opt(desc("Face tags, sides (north is +y) or points [x, y, z] in metres on the face", arr_max(face(), 64)))),
-        ("distance", opt(desc("Metres: push, offset, shell thickness, fillet or chamfer size", num()))),
+        (
+            "faces",
+            opt(desc(
+                "Face tags, sides (north is +y) or points [x, y, z] in metres on the face",
+                arr_max(face(), 64),
+            )),
+        ),
+        (
+            "distance",
+            opt(desc(
+                "Metres: push, offset, shell thickness, fillet or chamfer size",
+                num(),
+            )),
+        ),
         ("angle", opt(desc("draft: degrees, default 5", num()))),
-        ("region", opt(desc("push_region: outline [[x, y, z], ...] in metres on the face, 3 or more", arr_max(arr_max(num(), 3), 200)))),
+        (
+            "region",
+            opt(desc(
+                "push_region: outline [[x, y, z], ...] in metres on the face, 3 or more",
+                arr_max(arr_max(num(), 3), 200),
+            )),
+        ),
     ])
 }
 
@@ -1051,8 +1518,17 @@ fn mass_to_family() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("mass", desc("mass:ID of a mass with a feature timeline", str_max(40))),
-        ("name", opt(desc("Family name; default the mass name, numbered when taken", str_max(MAX_FAMILY_NAME)))),
+        (
+            "mass",
+            desc("mass:ID of a mass with a feature timeline", str_max(40)),
+        ),
+        (
+            "name",
+            opt(desc(
+                "Family name; default the mass name, numbered when taken",
+                str_max(MAX_FAMILY_NAME),
+            )),
+        ),
     ])
 }
 
@@ -1064,7 +1540,13 @@ fn make_family() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("name", opt(desc("Family name; default a free \"Family N\"", str_max(MAX_FAMILY_NAME)))),
+        (
+            "name",
+            opt(desc(
+                "Family name; default a free \"Family N\"",
+                str_max(MAX_FAMILY_NAME),
+            )),
+        ),
     ])
 }
 
@@ -1101,10 +1583,16 @@ fn rerun_recipe() -> Schema {
         ("title", title()),
         ("why", why()),
         ("recipe", desc("Recipe id", int())),
-        ("params", desc("{name: value} of the params that change", map())),
+        (
+            "params",
+            desc("{name: value} of the params that change", map()),
+        ),
         (
             "overwrite_edited",
-            opt(desc("Rebuild hand-edited parts too, only when asked", bool_())),
+            opt(desc(
+                "Rebuild hand-edited parts too, only when asked",
+                bool_(),
+            )),
         ),
     ])
 }
@@ -1146,12 +1634,12 @@ fn create_geometry() -> Schema {
         ("why", why()),
         (
             "level",
-            opt(desc("Level for every solid, mass, member or plate operation that names none", map())),
+            opt(desc(
+                "Level for every solid, mass, member or plate operation that names none",
+                map(),
+            )),
         ),
-        (
-            "ops",
-            desc(GEO_OPS_HELP, arr_max(map(), MAX_GEO_OPS)),
-        ),
+        ("ops", desc(GEO_OPS_HELP, arr_max(map(), MAX_GEO_OPS))),
     ])
 }
 
@@ -1188,7 +1676,13 @@ fn room_reqs() -> Schema {
         obj(vec![
             ("name", opt(str_max(MAX_TEXT_CHARS))),
             ("kind", enum_(&project::kinds::words())),
-            ("area", desc(format!("m2 on wall centre lines, {}", ROOM_AREA.range()), num())),
+            (
+                "area",
+                desc(
+                    format!("m2 on wall centre lines, {}", ROOM_AREA.range()),
+                    num(),
+                ),
+            ),
             ("count", opt(int_range(1, i64::from(MAX_ROOM_COUNT)))),
             (
                 "tags",
@@ -1204,7 +1698,10 @@ fn room_reqs() -> Schema {
 
 /// A number of the spec, its range printed from the table the reader checks against.
 fn ranged(what: &str, p: &ParamDef) -> Schema {
-    let default = p.default.map(|d| format!("; default {d}")).unwrap_or_default();
+    let default = p
+        .default
+        .map(|d| format!("; default {d}"))
+        .unwrap_or_default();
     opt(desc(format!("{what}, {}{default}", p.range()), num()))
 }
 
@@ -1256,7 +1753,10 @@ fn project_spec() -> Schema {
     let text = || opt(str_max(MAX_TEXT_CHARS));
     let apartment = obj(vec![
         ("name", text()),
-        ("count", opt(int_range(1, i64::from(MAX_APARTMENTS_PER_FLOOR)))),
+        (
+            "count",
+            opt(int_range(1, i64::from(MAX_APARTMENTS_PER_FLOOR))),
+        ),
         ("rooms", room_reqs()),
     ]);
     let roof = obj(vec![
@@ -1397,24 +1897,37 @@ fn project_spec() -> Schema {
 
 /// Design intent of a brief: every field optional, the reader supplies the rest.
 fn design() -> Schema {
-    use ddc_gen::project::{limits, Balconies, FacadeSystem, Massing, Structure};
     use ddc_gen::project::footprint as fpd;
+    use ddc_gen::project::{limits, Balconies, FacadeSystem, Massing, Structure};
     // Longer notes live in the help topic `design_fields`; these keep the ranges the reader checks.
-    let num_in = |what: &str, p: &limits::ParamDef| opt(desc(format!("{what} {}", p.range()), num()));
+    let num_in =
+        |what: &str, p: &limits::ParamDef| opt(desc(format!("{what} {}", p.range()), num()));
     let level = obj(vec![
         ("from", int()),
         ("setback", num_in("Inset, m", &fpd::LEVEL_SETBACK)),
-        ("offset", opt(desc(format!("[dx, dy] m {}", fpd::LEVEL_OFFSET.range()), arr_max(num(), 2)))),
+        (
+            "offset",
+            opt(desc(
+                format!("[dx, dy] m {}", fpd::LEVEL_OFFSET.range()),
+                arr_max(num(), 2),
+            )),
+        ),
         ("rotation", opt(num())),
     ]);
     obj(vec![
         ("twist", num_in("Footprint: deg per storey", &fpd::TWIST)),
-        ("taper", num_in("Footprint: inset per storey, m", &fpd::TAPER)),
+        (
+            "taper",
+            num_in("Footprint: inset per storey, m", &fpd::TAPER),
+        ),
         ("levels", opt(arr_max(level, fpd::MAX_LEVELS))),
         ("massing", opt(enum_(&Massing::NAMES))),
         ("upper_from", opt(int())),
         ("setback", num_in("Upper inset, m", &limits::SETBACK)),
-        ("cantilever", num_in("Upper overhang, m", &limits::CANTILEVER)),
+        (
+            "cantilever",
+            num_in("Upper overhang, m", &limits::CANTILEVER),
+        ),
         ("facade", opt(enum_(&FacadeSystem::NAMES))),
         ("rhythm", num_in("Panel spacing, m", &limits::RHYTHM)),
         ("balconies", opt(enum_(&Balconies::NAMES))),
@@ -1490,20 +2003,47 @@ fn plan_station() -> Schema {
 fn generate_block() -> Schema {
     let ring = || arr_max(arr_max(num(), 2), 64);
     let plot = obj(vec![
-        ("id", opt(desc("Plot name such as A3; default its number", str_()))),
+        (
+            "id",
+            opt(desc("Plot name such as A3; default its number", str_())),
+        ),
         ("ring", desc("Plot outline [[x, y], ...] m", ring())),
-        ("overrides", opt(desc("Spec merge patch for this plot only", map()))),
+        (
+            "overrides",
+            opt(desc("Spec merge patch for this plot only", map())),
+        ),
     ]);
     obj(vec![
         ("title", opt(title())),
         ("why", why()),
         ("plots", arr_max(plot, 200)),
-        ("streets", opt(desc("Street areas, rings [[x, y], ...] m", arr_max(ring(), 64)))),
-        ("spec", opt(desc("Shared brief as generate_project takes it, without footprint and origin", map()))),
-        ("rules", opt(desc("{rule id: value} for every plot: block.* and any generation rule", map()))),
+        (
+            "streets",
+            opt(desc(
+                "Street areas, rings [[x, y], ...] m",
+                arr_max(ring(), 64),
+            )),
+        ),
+        (
+            "spec",
+            opt(desc(
+                "Shared brief as generate_project takes it, without footprint and origin",
+                map(),
+            )),
+        ),
+        (
+            "rules",
+            opt(desc(
+                "{rule id: value} for every plot: block.* and any generation rule",
+                map(),
+            )),
+        ),
         (
             "pack",
-            opt(desc("Norm pack id such as de, default the stored one", str_())),
+            opt(desc(
+                "Norm pack id such as de, default the stored one",
+                str_(),
+            )),
         ),
     ])
 }
@@ -1511,18 +2051,30 @@ fn generate_block() -> Schema {
 // ---- generation rules (group gen): the model writes rules and locks, never geometry ----
 
 fn gen_project() -> (&'static str, Schema) {
-    ("project", opt(desc("Project id such as P1; default the last drafted, else applied", str_())))
+    (
+        "project",
+        opt(desc(
+            "Project id such as P1; default the last drafted, else applied",
+            str_(),
+        )),
+    )
 }
 
 fn gen_vary() -> Schema {
-    arr_max(enum_(&["massing.form", "grid.span", "depth.band", "facade.system"]), 4)
+    arr_max(
+        enum_(&["massing.form", "grid.span", "depth.band", "facade.system"]),
+        4,
+    )
 }
 
 fn list_rules() -> Schema {
     obj(vec![
         ("group", opt(str_())),
         ("q", opt(desc("Words of the rule id", str_()))),
-        ("changed", opt(desc("Only rules set above the built-in set", bool_()))),
+        (
+            "changed",
+            opt(desc("Only rules set above the built-in set", bool_())),
+        ),
         gen_project(),
     ])
 }
@@ -1535,7 +2087,13 @@ fn set_rule() -> Schema {
     obj(vec![
         ("title", opt(title())),
         ("why", why()),
-        ("rules", desc("{rule id: value | {value, weight, tier} | null to reset}", map())),
+        (
+            "rules",
+            desc(
+                "{rule id: value | {value, weight, tier} | null to reset}",
+                map(),
+            ),
+        ),
         gen_project(),
     ])
 }
@@ -1545,14 +2103,25 @@ fn lock_targets() -> Schema {
         ("rule", opt(str_())),
         ("storey", opt(int_range(0, 39))),
         ("room", opt(desc("Room number on the storey", str_()))),
-        ("zone", opt(desc("[[x, y], ...] m on the storey", arr_max(arr_max(num(), 2), 64)))),
+        (
+            "zone",
+            opt(desc(
+                "[[x, y], ...] m on the storey",
+                arr_max(arr_max(num(), 2), 64),
+            )),
+        ),
         ("keep", opt(enum_(&["geometry", "program"]))),
     ]);
     arr_max(t, 20)
 }
 
 fn lock() -> Schema {
-    obj(vec![("title", opt(title())), ("why", why()), ("targets", lock_targets()), gen_project()])
+    obj(vec![
+        ("title", opt(title())),
+        ("why", why()),
+        ("targets", lock_targets()),
+        gen_project(),
+    ])
 }
 
 fn unlock() -> Schema {
@@ -1567,18 +2136,35 @@ fn unlock() -> Schema {
 
 fn explain() -> Schema {
     obj(vec![
-        ("ref", opt(desc("massing, grid, core, facade, rooms, storey:N, basement, site, a rule id, or score", str_()))),
+        (
+            "ref",
+            opt(desc(
+                "massing, grid, core, facade, rooms, storey:N, basement, site, a rule id, or score",
+                str_(),
+            )),
+        ),
         ("element", opt(desc("wall:12 or selection", str_()))),
         gen_project(),
     ])
 }
 
 fn conflicts() -> Schema {
-    obj(vec![("changes", opt(desc("Spec merge patch to test first", map()))), gen_project()])
+    obj(vec![
+        (
+            "changes",
+            opt(desc("Spec merge patch to test first", map())),
+        ),
+        gen_project(),
+    ])
 }
 
 fn compare_variants() -> Schema {
-    obj(vec![("n", opt(int_range(1, crate::limits::VARIANTS.hi() as i64))), ("seed", opt(int())), ("vary", opt(gen_vary())), gen_project()])
+    obj(vec![
+        ("n", opt(int_range(1, crate::limits::VARIANTS.hi() as i64))),
+        ("seed", opt(int())),
+        ("vary", opt(gen_vary())),
+        gen_project(),
+    ])
 }
 
 fn regenerate() -> Schema {
@@ -1586,7 +2172,13 @@ fn regenerate() -> Schema {
         ("title", opt(title())),
         ("why", why()),
         ("changes", opt(desc("Spec merge patch", map()))),
-        ("variant", opt(desc("From compare_variants, same seed and vary", int_range(1, crate::limits::VARIANTS.hi() as i64)))),
+        (
+            "variant",
+            opt(desc(
+                "From compare_variants, same seed and vary",
+                int_range(1, crate::limits::VARIANTS.hi() as i64),
+            )),
+        ),
         ("seed", opt(int())),
         ("vary", opt(gen_vary())),
         gen_project(),
@@ -1679,7 +2271,10 @@ fn create_issue() -> Schema {
     obj(vec![
         ("title", str_max(200)),
         ("description", opt(str_())),
-        ("priority", opt(enum_(&["low", "normal", "high", "critical"]))),
+        (
+            "priority",
+            opt(enum_(&["low", "normal", "high", "critical"])),
+        ),
         ("assignee", opt(str_max(120))),
         (
             "refs",
@@ -1717,8 +2312,14 @@ fn check_requirements() -> Schema {
 fn requirements_report() -> Schema {
     obj(vec![
         ("cat", opt(desc("One category only, e.g. window", str_()))),
-        ("limit", opt(desc("Failing elements listed per line", int_range(0, 200)))),
-        ("export", opt(desc("Offer the report as a workbook to save", bool_()))),
+        (
+            "limit",
+            opt(desc("Failing elements listed per line", int_range(0, 200))),
+        ),
+        (
+            "export",
+            opt(desc("Offer the report as a workbook to save", bool_())),
+        ),
     ])
 }
 
@@ -1729,14 +2330,38 @@ fn load_requirements() -> Schema {
         ("type", opt(str_max(200))),
         ("phase", opt(str_max(200))),
         ("parameter", str_max(200)),
-        ("required", opt(desc("yes or no; blank means yes", str_max(20)))),
-        ("rule", opt(desc("non_empty, one_of, range, regex or unit", str_max(40)))),
-        ("value", opt(desc("Values `a; b`, range `0.9..2.4`, or a pattern", str_max(1000)))),
-        ("unit", opt(desc("Unit of the range or the unit rule: mm, m, m2", str_max(20)))),
+        (
+            "required",
+            opt(desc("yes or no; blank means yes", str_max(20))),
+        ),
+        (
+            "rule",
+            opt(desc("non_empty, one_of, range, regex or unit", str_max(40))),
+        ),
+        (
+            "value",
+            opt(desc(
+                "Values `a; b`, range `0.9..2.4`, or a pattern",
+                str_max(1000),
+            )),
+        ),
+        (
+            "unit",
+            opt(desc(
+                "Unit of the range or the unit rule: mm, m, m2",
+                str_max(20),
+            )),
+        ),
     ]);
     obj(vec![
-        ("text", desc("What the person asked for, in their words", str_max(400))),
-        ("path", opt(desc("A .xlsx workbook the person named", str_max(1000)))),
+        (
+            "text",
+            desc("What the person asked for, in their words", str_max(400)),
+        ),
+        (
+            "path",
+            opt(desc("A .xlsx workbook the person named", str_max(1000))),
+        ),
         ("sheet", opt(str_max(31))),
         ("rows", opt(arr_max(row, 500))),
     ])
@@ -1747,7 +2372,13 @@ fn drop_item() -> Schema {
 }
 
 fn replan_items() -> Schema {
-    obj(vec![("items", desc("items in conflict; the items that depend on them go too", arr_max(int(), 64)))])
+    obj(vec![(
+        "items",
+        desc(
+            "items in conflict; the items that depend on them go too",
+            arr_max(int(), 64),
+        ),
+    )])
 }
 
 fn show_elements() -> Schema {
@@ -1757,8 +2388,20 @@ fn show_elements() -> Schema {
 fn select_similar() -> Schema {
     obj(vec![
         ("target", target()),
-        ("scope", opt(desc("level: the current level only; project (default): every level", enum_(&["level", "project"])))),
-        ("match", opt(desc("type (default): same type, size for doors and windows; category: same category", enum_(&["type", "category"])))),
+        (
+            "scope",
+            opt(desc(
+                "level: the current level only; project (default): every level",
+                enum_(&["level", "project"]),
+            )),
+        ),
+        (
+            "match",
+            opt(desc(
+                "type (default): same type, size for doors and windows; category: same category",
+                enum_(&["type", "category"]),
+            )),
+        ),
     ])
 }
 
@@ -1777,7 +2420,13 @@ fn isolate_elements() -> Schema {
 
 fn color_by() -> Schema {
     obj(vec![
-        ("by", desc("level, type, cat, phase, name, mark or any parameter name", str_max(80))),
+        (
+            "by",
+            desc(
+                "level, type, cat, phase, name, mark or any parameter name",
+                str_max(80),
+            ),
+        ),
         ("target", opt(target())),
     ])
 }
@@ -1785,7 +2434,10 @@ fn color_by() -> Schema {
 fn find_missing() -> Schema {
     obj(vec![
         ("category", desc("Category, e.g. door, wall, room", str_())),
-        ("param", desc("Parameter name as list_params shows it", str_())),
+        (
+            "param",
+            desc("Parameter name as list_params shows it", str_()),
+        ),
     ])
 }
 
@@ -1795,7 +2447,13 @@ fn edit_wall_type() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("type", desc("Wall type reference such as wall_type:3, or its exact name", str_())),
+        (
+            "type",
+            desc(
+                "Wall type reference such as wall_type:3, or its exact name",
+                str_(),
+            ),
+        ),
         ("action", enum_(&["add", "remove", "resize"])),
         (
             "layer",
@@ -1804,8 +2462,17 @@ fn edit_wall_type() -> Schema {
                 int_range(1, 24),
             )),
         ),
-        ("material", opt(desc("Material of an added layer (list_materials names)", str_()))),
-        ("thickness", opt(desc("Metres; required for add and resize", num()))),
+        (
+            "material",
+            opt(desc(
+                "Material of an added layer (list_materials names)",
+                str_(),
+            )),
+        ),
+        (
+            "thickness",
+            opt(desc("Metres; required for add and resize", num())),
+        ),
         (
             "function",
             opt(enum_(&[
@@ -1828,9 +2495,18 @@ fn copy_types_from() -> Schema {
         ("why", why()),
         (
             "path",
-            desc("Another project file (.ddc) to copy wall types and their materials from", str_()),
+            desc(
+                "Another project file (.ddc) to copy wall types and their materials from",
+                str_(),
+            ),
         ),
-        ("names", opt(desc("Type names to copy; omitted: all", arr_max(str_(), 200)))),
+        (
+            "names",
+            opt(desc(
+                "Type names to copy; omitted: all",
+                arr_max(str_(), 200),
+            )),
+        ),
         (
             "on_conflict",
             opt(desc(
@@ -1843,7 +2519,15 @@ fn copy_types_from() -> Schema {
 }
 
 const MEP_KINDS: &[&str] = &[
-    "cold", "hot", "waste", "heating", "chilled_water", "sprinkler", "supply_air", "return_air", "exhaust_air",
+    "cold",
+    "hot",
+    "waste",
+    "heating",
+    "chilled_water",
+    "sprinkler",
+    "supply_air",
+    "return_air",
+    "exhaust_air",
     "power",
 ];
 
@@ -1859,7 +2543,10 @@ fn mep_targets() -> Schema {
 }
 
 fn room_opt() -> Schema {
-    opt(desc("Room number or name: only connectors in that room or on its walls", str_()))
+    opt(desc(
+        "Room number or name: only connectors in that room or on its walls",
+        str_(),
+    ))
 }
 
 fn place_fixtures() -> Schema {
@@ -1908,8 +2595,20 @@ fn supply_fixtures() -> Schema {
         ("title", title()),
         ("why", why()),
         ("level", level_opt()),
-        ("riser", desc("[x, y] of the riser group: cold here, hot 0.3 m east, waste 0.5 m west", arr(num()))),
-        ("systems", opt(desc("Default all three", arr(enum_(&["cold", "hot", "waste"]))))),
+        (
+            "riser",
+            desc(
+                "[x, y] of the riser group: cold here, hot 0.3 m east, waste 0.5 m west",
+                arr(num()),
+            ),
+        ),
+        (
+            "systems",
+            opt(desc(
+                "Default all three",
+                arr(enum_(&["cold", "hot", "waste"])),
+            )),
+        ),
         ("to", mep_targets()),
         ("room", room_opt()),
         ("slope_pct", opt(desc("Fall of drains, default 2", num()))),
@@ -1979,12 +2678,18 @@ pub const MAX_FAMILY_NAME: usize = crate::limits::FAMILY_NAME.us();
 fn family_text_only() -> Schema {
     obj(vec![(
         "text",
-        desc("The family definition text, one statement per line (not a path, not a URL)", str_()),
+        desc(
+            "The family definition text, one statement per line (not a path, not a URL)",
+            str_(),
+        ),
     )])
 }
 
 fn family_name_only() -> Schema {
-    obj(vec![("name", desc("A project family name", str_max(MAX_FAMILY_NAME)))])
+    obj(vec![(
+        "name",
+        desc("A project family name", str_max(MAX_FAMILY_NAME)),
+    )])
 }
 
 fn family_draft() -> Schema {
@@ -2212,7 +2917,10 @@ impl ToolSpec {
     }
 
     pub const fn plan_item(self) -> ToolSpec {
-        ToolSpec { answer: Answer::PlanItem, ..self }
+        ToolSpec {
+            answer: Answer::PlanItem,
+            ..self
+        }
     }
 
     /// The input or the answer changed incompatibly: the version goes up, never silently.
@@ -2296,7 +3004,13 @@ fn mode_ceiling(mode: Mode) -> Tier {
 
 /// The one permission rule: used for both hiding a tool and rejecting a call to it.
 pub fn allowed_at(s: &ToolSpec, ceiling: Tier, images: bool) -> bool {
-    let seen = [VIEW_SNAPSHOT, RENDER_PLAN, RENDER_3D, RENDER_SHEET, GET_REFERENCE];
+    let seen = [
+        VIEW_SNAPSHOT,
+        RENDER_PLAN,
+        RENDER_3D,
+        RENDER_SHEET,
+        GET_REFERENCE,
+    ];
     if seen.contains(&s.name) && !images {
         return false;
     }
@@ -2396,11 +3110,15 @@ mod tests {
     fn the_design_part_of_the_project_schema_stays_compact() {
         let d = design().to_json().to_string().len();
         let all = generate_project().to_json().to_string().len();
-        eprintln!("design schema {d} chars (~{} tokens), generate_project {all} chars", d / 4);
+        eprintln!(
+            "design schema {d} chars (~{} tokens), generate_project {all} chars",
+            d / 4
+        );
         // Measured ~1477 (was 2412); field notes live in the help topic design_fields.
         // The limit only goes down.
         assert!(d <= 1520, "{d}");
-        let v = json!({ "spec": { "typology": "office", "design": { "massing": "u", "trees": 4 } } });
+        let v =
+            json!({ "spec": { "typology": "office", "design": { "massing": "u", "trees": 4 } } });
         assert_eq!(validate(spec("generate_project"), &v), Ok(()));
     }
 
@@ -2418,21 +3136,42 @@ mod tests {
 
     #[test]
     fn connect_members_type_is_optional_and_checked_when_given() {
-        assert_eq!(validate(spec("connect_members"), &json!({ "title": "Nodes" })), Ok(()));
+        assert_eq!(
+            validate(spec("connect_members"), &json!({ "title": "Nodes" })),
+            Ok(())
+        );
         let t = json!({ "title": "Nodes", "type": "base_plate", "members": ["column:1"] });
         assert_eq!(validate(spec("connect_members"), &t), Ok(()));
-        assert!(validate(spec("connect_members"), &json!({ "title": "x", "type": "weld_all" })).is_err());
+        assert!(validate(
+            spec("connect_members"),
+            &json!({ "title": "x", "type": "weld_all" })
+        )
+        .is_err());
     }
 
     #[test]
     fn saved_measures_and_mass_edits_take_points_references_and_sides() {
         let m = json!({ "title": "Gap", "kind": "clear", "anchors": ["wall:3@face0", [1.0, 2.0, 0.0]], "view": "level:1" });
         assert_eq!(validate(spec(MEASURE_SAVE), &m), Ok(()));
-        assert!(validate(spec(MEASURE_SAVE), &json!({ "title": "x", "kind": "height", "anchors": [] })).is_err());
+        assert!(validate(
+            spec(MEASURE_SAVE),
+            &json!({ "title": "x", "kind": "height", "anchors": [] })
+        )
+        .is_err());
         let e = json!({ "title": "Up", "mass": "mass:4", "action": "push_pull", "faces": ["top", 7, [1.0, 0.0, 3.0]], "distance": 2.0 });
         assert_eq!(validate(spec(EDIT_MASS), &e), Ok(()));
-        assert!(validate(spec(EDIT_MASS), &json!({ "title": "x", "mass": "mass:4", "action": "twist" })).is_err());
-        assert_eq!(validate(spec(MASS_TO_FAMILY), &json!({ "title": "F", "mass": "mass:4" })), Ok(()));
+        assert!(validate(
+            spec(EDIT_MASS),
+            &json!({ "title": "x", "mass": "mass:4", "action": "twist" })
+        )
+        .is_err());
+        assert_eq!(
+            validate(
+                spec(MASS_TO_FAMILY),
+                &json!({ "title": "F", "mass": "mass:4" })
+            ),
+            Ok(())
+        );
     }
 
     #[test]
@@ -2473,8 +3212,11 @@ mod tests {
             // the selection is replaced by one instance of the new family
             "make_family",
         ];
-        let marked: Vec<&str> =
-            catalog().iter().filter(|s| s.destructive()).map(|s| s.name).collect();
+        let marked: Vec<&str> = catalog()
+            .iter()
+            .filter(|s| s.destructive())
+            .map(|s| s.name)
+            .collect();
         assert_eq!(marked, destructive);
         for name in destructive {
             let s = spec(name);
@@ -2483,8 +3225,17 @@ mod tests {
         assert!(spec("query_elements").read_only());
         assert!(!spec("query_elements").destructive());
         assert!(!spec("update_elements").read_only());
-        for name in ["create_elements", "create_type", "add_param", "load_family", "drop_item"] {
-            assert!(!spec(name).destructive() && !spec(name).read_only(), "{name}");
+        for name in [
+            "create_elements",
+            "create_type",
+            "add_param",
+            "load_family",
+            "drop_item",
+        ] {
+            assert!(
+                !spec(name).destructive() && !spec(name).read_only(),
+                "{name}"
+            );
         }
         for s in catalog() {
             assert_eq!(s.read_only(), s.tier() == Tier::T0Read, "{}", s.name);
@@ -2504,13 +3255,32 @@ mod tests {
         }
         let props = |n: &str| -> Vec<String> {
             let v = (spec(n).input)().to_json();
-            let mut k: Vec<String> = v["properties"].as_object().unwrap().keys().cloned().collect();
+            let mut k: Vec<String> = v["properties"]
+                .as_object()
+                .unwrap()
+                .keys()
+                .cloned()
+                .collect();
             k.sort();
             k
         };
         assert_eq!(props(ELEM_DESCRIBE), ["ref"]);
-        assert_eq!(props(ELEM_SET), ["name", "new_type_name", "ref", "scope", "title", "value", "why"]);
-        assert_eq!(props(ELEM_SET_TYPE), ["new_type_name", "ref", "title", "type", "why"]);
+        assert_eq!(
+            props(ELEM_SET),
+            [
+                "name",
+                "new_type_name",
+                "ref",
+                "scope",
+                "title",
+                "value",
+                "why"
+            ]
+        );
+        assert_eq!(
+            props(ELEM_SET_TYPE),
+            ["new_type_name", "ref", "title", "type", "why"]
+        );
     }
 
     #[test]
@@ -2743,18 +3513,33 @@ mod tests {
         ok("get_context", json!({}));
         ok("list_types", json!({}));
         ok("list_types", json!({ "cat": "door" }));
-        ok("set_material", json!({ "title": "Steel", "name": "steel S355", "look": "steel", "color": "#8a9097", "texture": "metal", "tile": 1.0 }));
-        ok("set_material", json!({ "title": "Rough", "name": "steel S355", "roughness": 0.8, "metallic": 0.0, "ior": 1.5 }));
-        bad("set_material", json!({ "title": "Steel", "name": "steel S355", "texture": "marble" }));
+        ok(
+            "set_material",
+            json!({ "title": "Steel", "name": "steel S355", "look": "steel", "color": "#8a9097", "texture": "metal", "tile": 1.0 }),
+        );
+        ok(
+            "set_material",
+            json!({ "title": "Rough", "name": "steel S355", "roughness": 0.8, "metallic": 0.0, "ior": 1.5 }),
+        );
+        bad(
+            "set_material",
+            json!({ "title": "Steel", "name": "steel S355", "texture": "marble" }),
+        );
         ok(
             "query_elements",
             json!({ "filter": "door level=3", "limit": 50 }),
         );
         ok("page", json!({ "set": "s3", "cursor": "s3@50" }));
         ok("view_snapshot", json!({ "max_px": 1280 }));
-        ok("render_plan", json!({ "level": "Level 1", "region": [0, 0, 8, 6], "scale": 40 }));
+        ok(
+            "render_plan",
+            json!({ "level": "Level 1", "region": [0, 0, 8, 6], "scale": 40 }),
+        );
         ok("render_plan", json!({ "level": 3 }));
-        ok("render_3d", json!({ "target": { "refs": ["wall:12"] }, "camera": { "preset": "iso" }, "max_px": 800 }));
+        ok(
+            "render_3d",
+            json!({ "target": { "refs": ["wall:12"] }, "camera": { "preset": "iso" }, "max_px": 800 }),
+        );
         ok("render_3d", json!({ "target": "all" }));
         ok("get_element", json!({ "ref": "door:55" }));
         ok("get_card", json!({ "ref": "door:55" }));
@@ -2829,8 +3614,14 @@ mod tests {
             "deliver_project",
             json!({ "spec": { "typology": "school" }, "drawings": false, "outputs": ["ifc"] }),
         );
-        ok("revise_project", json!({ "item": 1, "changes": { "floors": 12 } }));
-        ok("revise_project", json!({ "project": "P1", "changes": { "floors": 12 } }));
+        ok(
+            "revise_project",
+            json!({ "item": 1, "changes": { "floors": 12 } }),
+        );
+        ok(
+            "revise_project",
+            json!({ "project": "P1", "changes": { "floors": 12 } }),
+        );
         ok(
             "generate_block",
             json!({ "plots": [{ "id": "A1", "ring": [[0, 0], [30, 0], [30, 36], [0, 36]],
@@ -2848,18 +3639,33 @@ mod tests {
                 "scope": { "cats": ["door"] }, "check": { "kind": "param_present", "param": "code" } } }),
         );
         // the rule engine needs every part; the schema says so before the call
-        bad("define_rule", json!({ "text": "doors need a code", "rule": { "id": "r1" } }));
-        bad("define_rule", json!({ "text": "t", "rule": { "id": "r1", "title": "t", "severity": "high",
-            "scope": { "cats": ["door"] }, "check": { "kind": "count" } } }));
+        bad(
+            "define_rule",
+            json!({ "text": "doors need a code", "rule": { "id": "r1" } }),
+        );
+        bad(
+            "define_rule",
+            json!({ "text": "t", "rule": { "id": "r1", "title": "t", "severity": "high",
+            "scope": { "cats": ["door"] }, "check": { "kind": "count" } } }),
+        );
         ok(
             "create_issue",
             json!({ "title": "Door too narrow", "priority": "high", "selection": true }),
         );
         ok("list_issues", json!({ "status": "open", "limit": 5 }));
         ok("drop_item", json!({ "item": 2 }));
-        ok("find_missing", json!({ "category": "door", "param": "Fire rating" }));
-        ok("check_requirements", json!({ "scope": { "level": 2 }, "cat": "window" }));
-        ok("requirements_report", json!({ "limit": 20, "export": true }));
+        ok(
+            "find_missing",
+            json!({ "category": "door", "param": "Fire rating" }),
+        );
+        ok(
+            "check_requirements",
+            json!({ "scope": { "level": 2 }, "cat": "window" }),
+        );
+        ok(
+            "requirements_report",
+            json!({ "limit": 20, "export": true }),
+        );
         ok(
             "load_requirements",
             json!({ "text": "windows need a rating", "rows": [
@@ -2867,7 +3673,10 @@ mod tests {
                   "value": "EI30; EI60" }
             ] }),
         );
-        ok("load_requirements", json!({ "text": "load it", "path": "C:/req.xlsx" }));
+        ok(
+            "load_requirements",
+            json!({ "text": "load it", "path": "C:/req.xlsx" }),
+        );
         ok(
             "edit_wall_type",
             json!({ "title": "t", "type": "wall_type:3", "action": "resize", "layer": 2, "thickness": 0.15, "align": "exterior" }),
@@ -2887,10 +3696,22 @@ mod tests {
         ok("list_options", json!({}));
         ok("list_options", json!({ "set": "generated" }));
         ok("elem_describe", json!({ "ref": "wall:12" }));
-        ok("elem_set", json!({ "title": "t", "ref": "comp:4", "name": "Width", "value": "0.9" }));
-        ok("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire", "value": "EI60", "scope": "new_type", "new_type_name": "W EI60" }));
-        ok("elem_set_type", json!({ "title": "t", "ref": "col:7", "type": "C 400x400" }));
-        ok("elem_set_type", json!({ "title": "t", "ref": "col:7", "new_type_name": "C 400x400 b" }));
+        ok(
+            "elem_set",
+            json!({ "title": "t", "ref": "comp:4", "name": "Width", "value": "0.9" }),
+        );
+        ok(
+            "elem_set",
+            json!({ "title": "t", "ref": "wall:2", "name": "Fire", "value": "EI60", "scope": "new_type", "new_type_name": "W EI60" }),
+        );
+        ok(
+            "elem_set_type",
+            json!({ "title": "t", "ref": "col:7", "type": "C 400x400" }),
+        );
+        ok(
+            "elem_set_type",
+            json!({ "title": "t", "ref": "col:7", "new_type_name": "C 400x400 b" }),
+        );
         ok("discard_option", json!({ "id": 3 }));
     }
 
@@ -2899,11 +3720,20 @@ mod tests {
         let bad = |n: &str, v: J| assert!(validate(spec(n), &v).is_err(), "{n} {v}");
         bad("get_context", json!({ "x": 1 }));
         bad("elem_describe", json!({}));
-        bad("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire" }));
-        bad("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire", "value": "x", "scope": "some" }));
+        bad(
+            "elem_set",
+            json!({ "title": "t", "ref": "wall:2", "name": "Fire" }),
+        );
+        bad(
+            "elem_set",
+            json!({ "title": "t", "ref": "wall:2", "name": "Fire", "value": "x", "scope": "some" }),
+        );
         bad("elem_set_type", json!({ "title": "t", "type": "A" }));
         bad("discard_option", json!({}));
-        bad("load_requirements", json!({ "text": "t", "rows": [{ "category": "door" }] }));
+        bad(
+            "load_requirements",
+            json!({ "text": "t", "rows": [{ "category": "door" }] }),
+        );
         bad("requirements_report", json!({ "limit": 500 }));
         bad("query_elements", json!({}));
         bad("query_elements", json!({ "filter": "x", "limit": 201 }));
@@ -2952,7 +3782,10 @@ mod tests {
     #[test]
     fn create_elements_lists_the_spiral_stair_shape() {
         let help = (spec("create_elements").input)().to_json().to_string();
-        assert!(help.contains("spiral"), "the spiral stair shape is not in the create_elements schema");
+        assert!(
+            help.contains("spiral"),
+            "the spiral stair shape is not in the create_elements schema"
+        );
         assert!(help.contains("turn in rad"), "the spiral turn is not named");
     }
 
@@ -2960,7 +3793,10 @@ mod tests {
     fn create_elements_names_every_category_it_takes() {
         let help = (spec("create_elements").input)().to_json().to_string();
         for c in CREATE_CATS {
-            assert!(help.contains(c), "{c} is not named in the create_elements schema");
+            assert!(
+                help.contains(c),
+                "{c} is not named in the create_elements schema"
+            );
         }
         assert!(help.contains("about 40 items"));
     }
@@ -2985,8 +3821,17 @@ mod tests {
             }
         }
         let create = &schemas[0].input_schema;
-        assert!(create["definitions"]["NewEl"]["oneOf"].as_array().unwrap().len() >= 15);
-        assert!(create["definitions"].as_object().unwrap().contains_key("Len"));
+        assert!(
+            create["definitions"]["NewEl"]["oneOf"]
+                .as_array()
+                .unwrap()
+                .len()
+                >= 15
+        );
+        assert!(create["definitions"]
+            .as_object()
+            .unwrap()
+            .contains_key("Len"));
         assert_eq!(create["properties"]["items"]["maxItems"], MAX_CREATE_ITEMS);
     }
 
@@ -3047,7 +3892,10 @@ mod tests {
 
     #[test]
     fn catalog_len_matches_entries() {
-        let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
+        let reads = catalog()
+            .iter()
+            .filter(|s| s.access == Access::Read)
+            .count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
         assert_eq!((reads, catalog().len() - reads), (59, 66));
@@ -3058,19 +3906,43 @@ mod tests {
     fn view_tools_are_reads_in_both_modes_and_validate() {
         let ok = |n: &str, v: J| assert_eq!(validate(spec(n), &v), Ok(()), "{n} {v}");
         let bad = |n: &str, v: J| assert!(validate(spec(n), &v).is_err(), "{n} {v}");
-        for n in ["show_elements", "select_similar", "isolate_elements", "color_by", "reset_view"] {
+        for n in [
+            "show_elements",
+            "select_similar",
+            "isolate_elements",
+            "color_by",
+            "reset_view",
+        ] {
             assert_eq!(spec(n).access, Access::Read, "{n}");
             assert!(names(Mode::ReadOnly, false).contains(n), "{n}");
         }
-        ok("show_elements", json!({ "target": { "filter": "window fire_rating=empty" } }));
-        ok("isolate_elements", json!({ "target": { "set": "s2" }, "mode": "hide" }));
+        ok(
+            "show_elements",
+            json!({ "target": { "filter": "window fire_rating=empty" } }),
+        );
+        ok(
+            "isolate_elements",
+            json!({ "target": { "set": "s2" }, "mode": "hide" }),
+        );
         ok("color_by", json!({ "by": "fire_rating" }));
-        ok("color_by", json!({ "by": "level", "target": { "refs": ["wall:3"] } }));
+        ok(
+            "color_by",
+            json!({ "by": "level", "target": { "refs": ["wall:3"] } }),
+        );
         ok("reset_view", json!({}));
         bad("show_elements", json!({}));
-        ok("select_similar", json!({ "target": { "refs": ["wall:3"] }, "scope": "level" }));
-        bad("select_similar", json!({ "target": { "refs": ["wall:3"] }, "match": "colour" }));
-        bad("isolate_elements", json!({ "target": { "set": "s2" }, "mode": "delete" }));
+        ok(
+            "select_similar",
+            json!({ "target": { "refs": ["wall:3"] }, "scope": "level" }),
+        );
+        bad(
+            "select_similar",
+            json!({ "target": { "refs": ["wall:3"] }, "match": "colour" }),
+        );
+        bad(
+            "isolate_elements",
+            json!({ "target": { "set": "s2" }, "mode": "delete" }),
+        );
         bad("color_by", json!({ "target": { "set": "s2" } }));
         bad("reset_view", json!({ "keep": true }));
     }

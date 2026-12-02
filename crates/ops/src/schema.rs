@@ -95,7 +95,8 @@ pub fn tool_input(props: Vec<(&str, Value)>, required: &[&str]) -> Value {
             keep.insert(name, d.clone());
         }
     }
-    let properties: Map<String, Value> = props.into_iter().map(|(k, v)| (k.to_owned(), v)).collect();
+    let properties: Map<String, Value> =
+        props.into_iter().map(|(k, v)| (k.to_owned(), v)).collect();
     json!({
         "type": "object",
         "properties": properties,

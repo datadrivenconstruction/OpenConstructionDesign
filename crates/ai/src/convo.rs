@@ -5,14 +5,14 @@
 //! the next request would otherwise be rejected as malformed.
 
 use crate::catalog;
-use crate::registry::{self, CmdError, ErrorCode};
-use crate::toolset;
 use crate::journal::{StepRecord, TaskJournal};
 use crate::profile::{Profile, StepRole};
 use crate::provider::{
     boundary_nonce, ChatRequest, FinishReason, Flow, ImageData, Message, Part, Provider,
     ProviderError, Role, StreamEvent, ToolSchema, Usage, MAX_CALLS_PER_STEP, MAX_TOOL_ARGS_BYTES,
 };
+use crate::registry::{self, CmdError, ErrorCode};
+use crate::toolset;
 use serde_json::{json, Value as J};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -27,7 +27,10 @@ fn system_base() -> String {
 
 /// The system prompt with the person's interface locale it falls back to and names things in.
 fn system_prompt(locale: &str) -> String {
-    format!("{}\n\nThe person's interface language: `{locale}`.\n", system_base().trim_end())
+    format!(
+        "{}\n\nThe person's interface language: `{locale}`.\n",
+        system_base().trim_end()
+    )
 }
 pub const ACTOR_CHAT: &str = "chat";
 const MAX_RETRIES: u32 = crate::limits::RETRIES.u32v();
@@ -61,7 +64,10 @@ fn with_note(text: String, note: &str, cap: usize) -> String {
     // written behind the last field: a reply rebuilt from the parsed value sorts its fields, and
     // the untrusted-data mark would no longer open it
     if let Some(body) = text.trim_end().strip_suffix('}').filter(|_| refused) {
-        return cap_chars(format!("{body},\"note\":{}}}", J::String(note.to_string())), cap);
+        return cap_chars(
+            format!("{body},\"note\":{}}}", J::String(note.to_string())),
+            cap,
+        );
     }
     let mut content = cap_chars(text, cap);
     content.push_str("\n\n");
@@ -209,7 +215,9 @@ pub trait ToolHost {
 #[derive(Clone, Debug, PartialEq)]
 pub enum ConvoEvent {
     Text(String),
-    ToolStart { name: String },
+    ToolStart {
+        name: String,
+    },
     /// `detail` is the tool's own error text when it failed.
     ToolEnd {
         name: String,
@@ -220,7 +228,9 @@ pub enum ConvoEvent {
     Sent(String),
     /// The model is writing a tool call: the estimated tokens of its arguments so far in this
     /// piece (a quarter of the characters, rounded up). Text has its own event.
-    Progress { tokens: u64 },
+    Progress {
+        tokens: u64,
+    },
     /// One model step finished: its journal record (`journal`).
     Step(StepRecord),
 }
@@ -305,11 +315,19 @@ struct OpenTurn {
     stopped_calls: u32,
 }
 
-fn schemas_for(mode: Mode, images: bool, loaded: &std::collections::BTreeSet<String>) -> (Vec<ToolSchema>, u64) {
+fn schemas_for(
+    mode: Mode,
+    images: bool,
+    loaded: &std::collections::BTreeSet<String>,
+) -> (Vec<ToolSchema>, u64) {
     let tools = toolset::chat_schemas(mode, images, loaded);
     let tokens: u64 = tools
         .iter()
-        .map(|t| text_tokens(&t.name) + text_tokens(&t.description) + text_tokens(&t.input_schema.to_string()))
+        .map(|t| {
+            text_tokens(&t.name)
+                + text_tokens(&t.description)
+                + text_tokens(&t.input_schema.to_string())
+        })
         .sum();
     (tools, tokens)
 }
@@ -512,7 +530,8 @@ fn settled_ids(content: &str) -> Vec<J> {
         match v {
             J::Object(m) => {
                 for (k, x) in m {
-                    let is_id = k == "id" || k == "ids" || k.ends_with("_id") || k.ends_with("_ids");
+                    let is_id =
+                        k == "id" || k == "ids" || k.ends_with("_id") || k.ends_with("_ids");
                     if is_id && !x.is_object() {
                         if !out.contains(x) {
                             out.push(x.clone());
@@ -668,7 +687,9 @@ fn stream_once(
                     }
                     c.args.push_str(&json);
                 }
-                ev(ConvoEvent::Progress { tokens: (json.len() as u64).div_ceil(4) });
+                ev(ConvoEvent::Progress {
+                    tokens: (json.len() as u64).div_ceil(4),
+                });
             }
             StreamEvent::ToolEnd { .. } => acc.any = true,
             StreamEvent::Usage(u) => acc.usage = Some(u),
@@ -724,7 +745,10 @@ impl Conversation {
     pub fn set_lang(&mut self, tag: &str) {
         self.lang = crate::refusal::lang(tag);
         if let Some(m) = self.messages.first_mut().filter(|m| m.role == Role::System) {
-            *m = Message::text(Role::System, system_prompt(ddc_gen::project::names::locale(tag)));
+            *m = Message::text(
+                Role::System,
+                system_prompt(ddc_gen::project::names::locale(tag)),
+            );
         }
     }
 
@@ -894,7 +918,8 @@ impl Conversation {
                 && (steps + 1 == self.limits.max_steps || self.last_affordable_step(turn, steps))
                 && self.messages.last().is_some_and(|m| m.role == Role::Tool)
             {
-                self.messages.push(Message::text(Role::User, LAST_STEP_NOTE));
+                self.messages
+                    .push(Message::text(Role::User, LAST_STEP_NOTE));
             }
             self.compact(tools_tokens, turn_start);
             // the planner reads the request and plans; the steps after a tool round execute
@@ -981,13 +1006,15 @@ impl Conversation {
                     if empty_replies == 0 {
                         empty_replies += 1;
                         // an empty message is invalid for providers: a marker keeps the turns alternating
-                        self.messages.push(Message::text(Role::Assistant, "(no reply)"));
+                        self.messages
+                            .push(Message::text(Role::Assistant, "(no reply)"));
                         self.messages.push(Message::text(Role::User, EMPTY_NUDGE));
                         continue;
                     }
                     // the marker and the nudge leave no trace: the next request starts clean
                     if empty_replies > 0 {
-                        self.messages.truncate(self.messages.len().saturating_sub(2));
+                        self.messages
+                            .truncate(self.messages.len().saturating_sub(2));
                     }
                     return Ok(TurnEnd::LimitHit("empty"));
                 }
@@ -998,9 +1025,13 @@ impl Conversation {
                     });
                 }
                 // cut by the output limit: ask for the rest instead of ending on half an answer
-                if matches!(finish, Some(FinishReason::Length)) && !self.messages.last().is_some_and(|m| m.role == Role::User) && cut_replies < MAX_CONTINUES {
+                if matches!(finish, Some(FinishReason::Length))
+                    && !self.messages.last().is_some_and(|m| m.role == Role::User)
+                    && cut_replies < MAX_CONTINUES
+                {
                     cut_replies += 1;
-                    self.messages.push(Message::text(Role::User, CONTINUE_NUDGE));
+                    self.messages
+                        .push(Message::text(Role::User, CONTINUE_NUDGE));
                     continue;
                 }
                 return Ok(match finish {
@@ -1034,7 +1065,9 @@ impl Conversation {
             // calls the model already issued are finished work of the draft: once the first one
             // runs, the rest follow unless the person cancels or the time runs far past its limit
             let grace = deadline
-                .checked_add(Duration::from_secs((u64::from(self.limits.max_wall_s) / 4).max(60)))
+                .checked_add(Duration::from_secs(
+                    (u64::from(self.limits.max_wall_s) / 4).max(60),
+                ))
                 .unwrap_or(deadline);
             let mut started = false;
             for ((c, args), id) in calls.iter().zip(parsed).zip(ids) {
@@ -1065,7 +1098,10 @@ impl Conversation {
                 ev(ConvoEvent::ToolStart {
                     name: label.to_string(),
                 });
-                let stopped = repeats.get(&c.name).filter(|r| r.1 >= REPEAT_STOP).map(|r| r.1);
+                let stopped = repeats
+                    .get(&c.name)
+                    .filter(|r| r.1 >= REPEAT_STOP)
+                    .map(|r| r.1);
                 if stopped.is_some() {
                     stopped_calls += 1;
                 }
@@ -1168,15 +1204,22 @@ impl Conversation {
         let (old, new) = (u64::from(self.limits.max_wall_s), u64::from(l.max_wall_s));
         self.limits = l;
         if new >= old {
-            deadline.checked_add(Duration::from_secs(new - old)).unwrap_or(deadline)
+            deadline
+                .checked_add(Duration::from_secs(new - old))
+                .unwrap_or(deadline)
         } else {
-            deadline.checked_sub(Duration::from_secs(old - new)).unwrap_or(deadline)
+            deadline
+                .checked_sub(Duration::from_secs(old - new))
+                .unwrap_or(deadline)
         }
     }
 
     /// Spent this turn and the money cap; None without a cap or without prices.
     fn turn_cost(&self, turn: Usage) -> Option<(f64, f64)> {
-        match (self.limits.max_cost, with_delta(cost_of(&self.profile, turn), self.turn_delta)) {
+        match (
+            self.limits.max_cost,
+            with_delta(cost_of(&self.profile, turn), self.turn_delta),
+        ) {
             (Some(max), Some(cost)) => Some((cost, max)),
             _ => None,
         }
@@ -1187,19 +1230,27 @@ impl Conversation {
         if steps == 0 {
             return 0.0;
         }
-        self.journal.steps.last().and_then(|s| s.cost).unwrap_or(0.0)
+        self.journal
+            .steps
+            .last()
+            .and_then(|s| s.cost)
+            .unwrap_or(0.0)
     }
 
     /// Checked before a step: one that would pass the cap is not sent at all.
     fn turn_cost_over(&self, turn: Usage, steps: u32) -> bool {
         let next = self.next_step_cost(steps);
-        self.turn_cost(turn).is_some_and(|(cost, max)| cost >= max || cost + next > max)
+        self.turn_cost(turn)
+            .is_some_and(|(cost, max)| cost >= max || cost + next > max)
     }
 
     /// Only one more step fits under the money cap: it is kept for the final report.
     fn last_affordable_step(&self, turn: Usage, steps: u32) -> bool {
         let next = self.next_step_cost(steps);
-        next > 0.0 && self.turn_cost(turn).is_some_and(|(cost, max)| cost + 2.0 * next > max)
+        next > 0.0
+            && self
+                .turn_cost(turn)
+                .is_some_and(|(cost, max)| cost + 2.0 * next > max)
     }
 
     fn budget_end(&self, steps: u32, turn: Usage, deadline: Instant) -> Option<TurnEnd> {
@@ -1265,10 +1316,14 @@ impl Conversation {
             tokens_out: u.output_tokens,
             cost: priced(self.profile.prices_for(self.role), u),
             charged: u.charged(),
-            ms: self
-                .step_started
-                .map_or(0, |t| t.elapsed().as_millis().min(u128::from(u64::MAX)) as u64),
-            tools: step.calls.iter().map(|c| tool_label(&c.name).to_string()).collect(),
+            ms: self.step_started.map_or(0, |t| {
+                t.elapsed().as_millis().min(u128::from(u64::MAX)) as u64
+            }),
+            tools: step
+                .calls
+                .iter()
+                .map(|c| tool_label(&c.name).to_string())
+                .collect(),
         };
         self.journal.steps.push(rec.clone());
         ev(ConvoEvent::Step(rec));
@@ -1364,7 +1419,10 @@ impl Conversation {
             .collect();
         CmdError::new(
             ErrorCode::UnknownCommand,
-            format!("unknown tool: {shown}; the tools are: {}", offered.join(", ")),
+            format!(
+                "unknown tool: {shown}; the tools are: {}",
+                offered.join(", ")
+            ),
         )
         .outcome()
     }
@@ -1477,10 +1535,23 @@ mod tests {
     fn a_turn_waits_for_the_host_page_and_resumes_where_it_stood() {
         use crate::host_bridge::{is_pending, HostProvider, Mailbox, BRIDGE};
         let mb = Arc::new(Mailbox::default());
-        let mut c = Conversation::new(Arc::new(HostProvider::new(mb.clone())), profile(), Limits::default(), CancelToken::new());
+        let mut c = Conversation::new(
+            Arc::new(HostProvider::new(mb.clone())),
+            profile(),
+            Limits::default(),
+            CancelToken::new(),
+        );
         let mut host = Host::default();
         let mut ev = |_e: ConvoEvent| {};
-        let e = c.run_turn("go".into(), String::new(), Mode::Propose, &mut host, &mut ev).unwrap_err();
+        let e = c
+            .run_turn(
+                "go".into(),
+                String::new(),
+                Mode::Propose,
+                &mut host,
+                &mut ev,
+            )
+            .unwrap_err();
         assert!(is_pending(&e) && c.turn_waiting());
         let out = mb.take_outbox();
         assert_eq!(out.len(), 1);
@@ -1491,26 +1562,52 @@ mod tests {
         let out = mb.take_outbox();
         assert_eq!(out.len(), 1, "one request per step");
         mb.answer(out[0].0, json!({"bridge": BRIDGE, "text": "done"}));
-        assert_eq!(c.resume_turn(&mut host, &mut ev).unwrap(), TurnEnd::Answered);
+        assert_eq!(
+            c.resume_turn(&mut host, &mut ev).unwrap(),
+            TurnEnd::Answered
+        );
         assert!(!c.turn_waiting());
         let users = c.messages().iter().filter(|m| m.role == Role::User).count();
         assert_eq!(users, 1, "the text went once");
-        assert!(c.resume_turn(&mut host, &mut ev).is_err(), "nothing waits any more");
+        assert!(
+            c.resume_turn(&mut host, &mut ev).is_err(),
+            "nothing waits any more"
+        );
 
         // stopped while the host page has the request: the turn ends, the answer is not asked again
         let cancel = CancelToken::new();
-        let mut c = Conversation::new(Arc::new(HostProvider::new(mb.clone())), profile(), Limits::default(), cancel.clone());
-        assert!(is_pending(&c.run_turn("go".into(), String::new(), Mode::Propose, &mut host, &mut ev).unwrap_err()));
+        let mut c = Conversation::new(
+            Arc::new(HostProvider::new(mb.clone())),
+            profile(),
+            Limits::default(),
+            cancel.clone(),
+        );
+        assert!(is_pending(
+            &c.run_turn(
+                "go".into(),
+                String::new(),
+                Mode::Propose,
+                &mut host,
+                &mut ev
+            )
+            .unwrap_err()
+        ));
         assert_eq!(mb.take_outbox().len(), 1);
         cancel.cancel();
-        assert_eq!(c.resume_turn(&mut host, &mut ev).unwrap(), TurnEnd::Cancelled);
+        assert_eq!(
+            c.resume_turn(&mut host, &mut ev).unwrap(),
+            TurnEnd::Cancelled
+        );
         assert!(!c.turn_waiting() && mb.take_outbox().is_empty());
     }
 
     #[test]
     fn text_estimate_is_shared_with_history_trim() {
         let s = "x".repeat(4000) + "\u{436}\u{436}";
-        assert_eq!(part_tokens(&Part::Text(s.clone())), estimate_text_tokens(&s));
+        assert_eq!(
+            part_tokens(&Part::Text(s.clone())),
+            estimate_text_tokens(&s)
+        );
         assert_eq!(context_budget(1000), 700);
         assert_eq!(context_budget(0), 0);
     }
@@ -1652,11 +1749,22 @@ mod tests {
     fn the_system_prompt_names_the_interface_language() {
         let p = ScriptedProvider::new(vec![vec![text("x")]]);
         let mut c = conv(&p, Limits::default());
-        for (tag, want) in [("ja", "ja"), ("pt_BR", "pt-BR"), ("ar-EG", "ar"), ("en-GB", "en-GB"), ("xx", "en")] {
+        for (tag, want) in [
+            ("ja", "ja"),
+            ("pt_BR", "pt-BR"),
+            ("ar-EG", "ar"),
+            ("en-GB", "en-GB"),
+            ("xx", "en"),
+        ] {
             c.set_lang(tag);
-            let Part::Text(s) = &c.messages[0].parts[0] else { panic!("no system text") };
+            let Part::Text(s) = &c.messages[0].parts[0] else {
+                panic!("no system text")
+            };
             assert!(s.starts_with(system_base().trim_end()), "{tag}");
-            assert!(s.ends_with(&format!("The person's interface language: `{want}`.\n")), "{tag}: {s}");
+            assert!(
+                s.ends_with(&format!("The person's interface language: `{want}`.\n")),
+                "{tag}: {s}"
+            );
         }
         assert!(system_base().contains("answer in the person's interface language"));
     }
@@ -1697,7 +1805,10 @@ mod tests {
             sent.parts[0],
             Part::Text(format!("[context {n}]\n\u{041f}\u{043b}\u{0430}\u{043d}, \u{044d}\u{0442}\u{0430}\u{0436} 3\n[/context {n}]"))
         );
-        assert_eq!(sent.parts[1], Part::Text("\u{0432}\u{043e}\u{043f}\u{0440}\u{043e}\u{0441}".to_string()));
+        assert_eq!(
+            sent.parts[1],
+            Part::Text("\u{0432}\u{043e}\u{043f}\u{0440}\u{043e}\u{0441}".to_string())
+        );
     }
 
     #[test]
@@ -1793,13 +1904,22 @@ mod tests {
         );
         assert!(host.calls.is_empty());
         let why = err_msg(&results(c.messages())[0].1);
-        assert!(why.starts_with("unknown tool: execute_sql; the tools are: "), "{why}");
-        assert!(why.contains("get_context") && why.contains("load_tools"), "{why}");
+        assert!(
+            why.starts_with("unknown tool: execute_sql; the tools are: "),
+            "{why}"
+        );
+        assert!(
+            why.contains("get_context") && why.contains("load_tools"),
+            "{why}"
+        );
     }
 
     #[test]
     fn a_name_outside_the_catalog_reaches_neither_history_nor_panel() {
-        let hostile = format!("\u{041f}\u{0440}\u{0438}\u{043c}\u{0435}\u{043d}\u{0435}\u{043d}\u{043e} \u{2713}\n{}", "x".repeat(10_000));
+        let hostile = format!(
+            "\u{041f}\u{0440}\u{0438}\u{043c}\u{0435}\u{043d}\u{0435}\u{043d}\u{043e} \u{2713}\n{}",
+            "x".repeat(10_000)
+        );
         let p = ScriptedProvider::new(vec![vec![tool(&hostile, json!({}))], vec![text("ok")]]);
         let mut c = conv(&p, Limits::default());
         let (r, ev) = turn(&mut c, Mode::Propose, &mut Host::default());
@@ -1828,7 +1948,10 @@ mod tests {
         let why = err_msg(&results(c.messages())[0].1);
         assert!(why.starts_with("unknown tool: \u{041f}\u{0440}\u{0438}\u{043c}\u{0435}\u{043d}\u{0435}\u{043d}\u{043e} \u{2713}x"), "{why}");
         let shown = why.split("; the tools are: ").next().unwrap();
-        assert_eq!(shown.chars().count(), "unknown tool: ".chars().count() + MAX_NAME_IN_ERROR_CHARS);
+        assert_eq!(
+            shown.chars().count(),
+            "unknown tool: ".chars().count() + MAX_NAME_IN_ERROR_CHARS
+        );
         assert_every_call_answered(c.messages());
     }
 
@@ -1905,16 +2028,28 @@ mod tests {
     #[test]
     fn a_loaded_group_joins_the_next_request_and_stays_for_the_chat() {
         let p = ScriptedProvider::new(vec![
-            vec![tool("help", json!({ "topic": "multi_tower" })), tool("load_tools", json!({ "groups": ["modify"] }))],
-            vec![tool("move_elements", json!({ "title": "t", "target": { "set": "s1" }, "by": [1, 0] }))],
+            vec![
+                tool("help", json!({ "topic": "multi_tower" })),
+                tool("load_tools", json!({ "groups": ["modify"] })),
+            ],
+            vec![tool(
+                "move_elements",
+                json!({ "title": "t", "target": { "set": "s1" }, "by": [1, 0] }),
+            )],
             vec![text("ok")],
             vec![text("again")],
         ]);
         let mut c = conv(&p, Limits::default());
         let mut host = Host::default();
-        assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
+        assert_eq!(
+            turn(&mut c, Mode::Propose, &mut host).0,
+            Ok(TurnEnd::Answered)
+        );
         // the meta tools never reach the host; the loaded tool does
-        assert_eq!(host.calls.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["move_elements"]);
+        assert_eq!(
+            host.calls.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(),
+            ["move_elements"]
+        );
         let reqs = p.requests();
         assert!(!sent(&reqs[0], "move_elements") && sent(&reqs[0], "load_tools"));
         assert!(sent(&reqs[1], "move_elements") && sent(&reqs[2], "move_elements"));
@@ -1922,8 +2057,15 @@ mod tests {
         assert!(r[0].1.contains("origin") && !r[0].2, "{r:?}");
         assert!(r[1].1.contains("move_elements") && !r[1].2, "{r:?}");
         assert!(c.loaded_groups().contains("modify"));
-        assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
-        assert_eq!(reqs[2].tools, p.requests()[3].tools, "same groups, same list");
+        assert_eq!(
+            turn(&mut c, Mode::Propose, &mut host).0,
+            Ok(TurnEnd::Answered)
+        );
+        assert_eq!(
+            reqs[2].tools,
+            p.requests()[3].tools,
+            "same groups, same list"
+        );
         assert_every_call_answered(c.messages());
     }
 
@@ -1933,11 +2075,26 @@ mod tests {
         let p = ScriptedProvider::new(vec![vec![text("ok")], vec![text("ok")]]);
         let mut c = conv(&p, Limits::default());
         let mut events = Vec::new();
-        let r = c.run_turn(ask.to_string(), String::new(), Mode::Propose, &mut Host::default(), &mut |e| events.push(e));
+        let r = c.run_turn(
+            ask.to_string(),
+            String::new(),
+            Mode::Propose,
+            &mut Host::default(),
+            &mut |e| events.push(e),
+        );
         assert_eq!(r, Ok(TurnEnd::Answered));
-        assert!(!sent(&p.requests()[0], "route_mep"), "off by default: the words of a request decide nothing");
+        assert!(
+            !sent(&p.requests()[0], "route_mep"),
+            "off by default: the words of a request decide nothing"
+        );
         c.set_intent_hint(true);
-        let r = c.run_turn(ask.to_string(), String::new(), Mode::Propose, &mut Host::default(), &mut |e| events.push(e));
+        let r = c.run_turn(
+            ask.to_string(),
+            String::new(),
+            Mode::Propose,
+            &mut Host::default(),
+            &mut |e| events.push(e),
+        );
         assert_eq!(r, Ok(TurnEnd::Answered));
         assert!(sent(&p.requests()[1], "route_mep"));
         assert!(!sent(&p.requests()[1], "connect_members"));
@@ -1949,7 +2106,10 @@ mod tests {
         let p = ScriptedProvider::new(vec![vec![tool("move_elements", args)], vec![text("ok")]]);
         let mut c = conv(&p, Limits::default());
         let mut host = Host::default();
-        assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
+        assert_eq!(
+            turn(&mut c, Mode::Propose, &mut host).0,
+            Ok(TurnEnd::Answered)
+        );
         let reqs = p.requests();
         assert!(!sent(&reqs[0], "move_elements") && sent(&reqs[1], "move_elements"));
         assert!(sent(&reqs[1], "rotate_elements") && c.loaded_groups().contains("modify"));
@@ -1959,7 +2119,11 @@ mod tests {
     #[test]
     fn token_estimate_counts_dense_scripts_as_a_token_a_character() {
         assert_eq!(estimate_text_tokens("abcd"), 1);
-        assert_eq!(estimate_text_tokens(&"\u{436}".repeat(4)), 2, "Cyrillic: bytes / 4 as before");
+        assert_eq!(
+            estimate_text_tokens(&"\u{436}".repeat(4)),
+            2,
+            "Cyrillic: bytes / 4 as before"
+        );
         assert_eq!(estimate_text_tokens(&"\u{5efa}".repeat(8)), 8, "CJK");
         assert_eq!(estimate_text_tokens(&"\u{e01}".repeat(8)), 8, "Thai");
         assert_eq!(estimate_text_tokens(&"\u{1f3e0}".repeat(4)), 6, "emoji");
@@ -1998,7 +2162,10 @@ mod tests {
         let e = parse_args("{\"script\": \"local x").unwrap_err();
         assert_eq!(with_cut_hint(e.clone(), false), e);
         let hinted = with_cut_hint(e, true);
-        assert!(hinted.contains("not valid JSON") && hinted.contains("more=true"), "{hinted}");
+        assert!(
+            hinted.contains("not valid JSON") && hinted.contains("more=true"),
+            "{hinted}"
+        );
     }
 
     #[test]
@@ -2009,7 +2176,10 @@ mod tests {
         let (r, _) = turn(&mut c, Mode::ReadOnly, &mut Host::default());
         assert_eq!(r, Ok(TurnEnd::Answered));
         assert_eq!(p.requests().len(), 2);
-        assert_eq!(c.messages().last().unwrap().parts[0], Part::Text("done: 3 walls".to_string()));
+        assert_eq!(
+            c.messages().last().unwrap().parts[0],
+            Part::Text("done: 3 walls".to_string())
+        );
         // empty twice: not Answered, the limit says so
         let p = ScriptedProvider::new(vec![vec![], vec![]]);
         let mut c = conv(&p, Limits::default());
@@ -2044,11 +2214,21 @@ mod tests {
     #[test]
     fn the_last_step_asks_for_the_final_answer() {
         let p = ScriptedProvider::new(calls_forever(10));
-        let mut c = conv(&p, Limits { max_steps: 3, ..Limits::default() });
+        let mut c = conv(
+            &p,
+            Limits {
+                max_steps: 3,
+                ..Limits::default()
+            },
+        );
         let _ = turn(&mut c, Mode::ReadOnly, &mut Host::default());
         let reqs = p.requests();
         let has_note = |i: usize| {
-            reqs[i].messages.iter().any(|m| m.parts.iter().any(|p| matches!(p, Part::Text(t) if t == LAST_STEP_NOTE)))
+            reqs[i].messages.iter().any(|m| {
+                m.parts
+                    .iter()
+                    .any(|p| matches!(p, Part::Text(t) if t == LAST_STEP_NOTE))
+            })
         };
         assert!(!has_note(0) && !has_note(1) && has_note(2));
         assert_every_call_answered(c.messages());
@@ -2056,7 +2236,10 @@ mod tests {
 
     #[test]
     fn a_note_on_a_refusal_keeps_the_untrusted_mark_first() {
-        let text = format!("{},\"error\":\"e\",\"code\":\"no_effect\",\"refused\":{{\"code\":\"no_effect\"}}}}", crate::mcp::tools::FENCE);
+        let text = format!(
+            "{},\"error\":\"e\",\"code\":\"no_effect\",\"refused\":{{\"code\":\"no_effect\"}}}}",
+            crate::mcp::tools::FENCE
+        );
         let r = with_note(text, "[note: \"again\"]", 10_000);
         assert!(r.starts_with(crate::mcp::tools::FENCE), "{r}");
         let v: J = serde_json::from_str(&r).unwrap();
@@ -2090,7 +2273,13 @@ mod tests {
         );
         let mut c = conv(&p, Limits::default());
         let mut host = Refuser::default();
-        let end = c.run_turn("go".to_string(), String::new(), Mode::ReadOnly, &mut host, &mut |_| {});
+        let end = c.run_turn(
+            "go".to_string(),
+            String::new(),
+            Mode::ReadOnly,
+            &mut host,
+            &mut |_| {},
+        );
         assert!(matches!(end, Ok(TurnEnd::LimitHit("repeat"))), "{end:?}");
         assert_eq!(host.calls, REPEAT_STOP);
         assert_eq!(
@@ -2111,13 +2300,30 @@ mod tests {
         );
         let mut c = conv(&p, Limits::default());
         let mut host = Refuser::default();
-        let _ = c.run_turn("go".to_string(), String::new(), Mode::ReadOnly, &mut host, &mut |_| {});
-        assert_eq!(host.calls, REPEAT_STOP, "the tool is not run after {REPEAT_STOP} same refusals");
+        let _ = c.run_turn(
+            "go".to_string(),
+            String::new(),
+            Mode::ReadOnly,
+            &mut host,
+            &mut |_| {},
+        );
+        assert_eq!(
+            host.calls, REPEAT_STOP,
+            "the tool is not run after {REPEAT_STOP} same refusals"
+        );
         let r = results(c.messages());
         assert_eq!(r.len(), 6);
         assert!(!r[0].1.contains("[note:"), "{}", r[0].1);
-        assert!(r[1].1.contains("[note:") && r[1].1.contains("2 times"), "{}", r[1].1);
-        assert!(r[4].1.starts_with("[not run:") && r[5].1.starts_with("[not run:"), "{}", r[4].1);
+        assert!(
+            r[1].1.contains("[note:") && r[1].1.contains("2 times"),
+            "{}",
+            r[1].1
+        );
+        assert!(
+            r[4].1.starts_with("[not run:") && r[5].1.starts_with("[not run:"),
+            "{}",
+            r[4].1
+        );
         assert_every_call_answered(c.messages());
     }
 
@@ -2141,7 +2347,10 @@ mod tests {
         let len = json!({"a": "0123456789"}).to_string().len() as u64;
         let sum: u64 = n.iter().sum();
         assert!(!n.is_empty() && n.iter().all(|t| *t > 0));
-        assert!(sum >= len / 4 && sum <= len.div_ceil(4) + n.len() as u64, "{n:?}");
+        assert!(
+            sum >= len / 4 && sum <= len.div_ceil(4) + n.len() as u64,
+            "{n:?}"
+        );
     }
 
     #[test]
@@ -2161,7 +2370,11 @@ mod tests {
             turn(&mut c, Mode::ReadOnly, &mut host).0,
             Ok(TurnEnd::LimitHit("tool_calls"))
         );
-        assert_eq!(host.calls.len(), 5, "the calls the model issued are run, none is lost");
+        assert_eq!(
+            host.calls.len(),
+            5,
+            "the calls the model issued are run, none is lost"
+        );
         let r = results(c.messages());
         assert_eq!(r.len(), 5);
         assert!(r.iter().all(|x| !x.1.contains("not run")));
@@ -2173,7 +2386,10 @@ mod tests {
     fn a_limit_raised_during_the_turn_applies_to_that_turn() {
         let mut script = calls_forever(4);
         script.push(vec![text("done")]);
-        let tight = Limits { max_steps: 2, ..Limits::default() };
+        let tight = Limits {
+            max_steps: 2,
+            ..Limits::default()
+        };
         let p = ScriptedProvider::new(script.clone());
         let mut c = conv(&p, tight.clone());
         assert_eq!(
@@ -2184,8 +2400,14 @@ mod tests {
         let mut c = conv(&p, tight);
         let live = LiveLimits::default();
         c.share_live(live.clone());
-        let mut host = Host { raise_on_call: Some((live, Limits::default())), ..Host::default() };
-        assert_eq!(turn(&mut c, Mode::ReadOnly, &mut host).0, Ok(TurnEnd::Answered));
+        let mut host = Host {
+            raise_on_call: Some((live, Limits::default())),
+            ..Host::default()
+        };
+        assert_eq!(
+            turn(&mut c, Mode::ReadOnly, &mut host).0,
+            Ok(TurnEnd::Answered)
+        );
     }
 
     #[test]
@@ -2281,7 +2503,9 @@ mod tests {
         let mut c = Conversation::new(p.clone(), pf.clone(), Limits::default(), CancelToken::new());
         let limits_off = |c: &mut Conversation| c.limits.max_turn_tokens = u64::MAX;
         limits_off(&mut c);
-        turn(&mut c, Mode::ReadOnly, &mut Host::default()).0.unwrap();
+        turn(&mut c, Mode::ReadOnly, &mut Host::default())
+            .0
+            .unwrap();
         let models: Vec<String> = p.requests().iter().map(|r| r.model.clone()).collect();
         assert_eq!(models, ["scripted", "scripted"]);
         assert_eq!(c.session_cost(), Some(6.0));
@@ -2313,7 +2537,10 @@ mod tests {
     #[test]
     fn the_journal_has_a_record_per_step_and_how_the_turn_ended() {
         let p = ScriptedProvider::new(vec![
-            vec![tool("get_context", json!({})), tool("list_levels", json!({}))],
+            vec![
+                tool("get_context", json!({})),
+                tool("list_levels", json!({})),
+            ],
             vec![text("ok")],
         ]);
         let mut c = conv(&p, Limits::default());
@@ -2434,7 +2661,10 @@ mod tests {
         let spent: f64 = c.journal.steps.iter().filter_map(|s| s.cost).sum();
         assert!(spent <= 0.25 + 1e-9, "{spent}");
         let last = format!("{:?}", p.requests()[1]);
-        assert!(last.contains(LAST_STEP_NOTE), "the last affordable step asks for the report");
+        assert!(
+            last.contains(LAST_STEP_NOTE),
+            "the last affordable step asks for the report"
+        );
     }
 
     #[test]
@@ -2464,8 +2694,14 @@ mod tests {
                 sink: &mut dyn FnMut(StreamEvent) -> Flow,
             ) -> Result<(), ProviderError> {
                 let n = self.0.fetch_add(1, Ordering::SeqCst);
-                sink(StreamEvent::TextDelta(if n == 0 { "half " } else { "rest" }.to_string()));
-                sink(StreamEvent::Finish(if n == 0 { FinishReason::Length } else { FinishReason::Stop }));
+                sink(StreamEvent::TextDelta(
+                    if n == 0 { "half " } else { "rest" }.to_string(),
+                ));
+                sink(StreamEvent::Finish(if n == 0 {
+                    FinishReason::Length
+                } else {
+                    FinishReason::Stop
+                }));
                 Ok(())
             }
             fn list_models(&self) -> Result<Vec<String>, ProviderError> {
@@ -2478,10 +2714,16 @@ mod tests {
             Limits::default(),
             CancelToken::new(),
         );
-        assert_eq!(turn(&mut c, Mode::ReadOnly, &mut Host::default()).0, Ok(TurnEnd::Answered));
+        assert_eq!(
+            turn(&mut c, Mode::ReadOnly, &mut Host::default()).0,
+            Ok(TurnEnd::Answered)
+        );
         let m = c.messages();
         assert_eq!(m[m.len() - 1].parts[0], Part::Text("rest".to_string()));
-        assert_eq!(m[m.len() - 2].parts[0], Part::Text(CONTINUE_NUDGE.to_string()));
+        assert_eq!(
+            m[m.len() - 2].parts[0],
+            Part::Text(CONTINUE_NUDGE.to_string())
+        );
     }
 
     #[test]
@@ -2577,7 +2819,10 @@ mod tests {
 
     #[test]
     fn a_cut_step_counts_but_a_request_that_never_left_does_not() {
-        let p = ScriptedProvider::new(vec![vec![text("\u{043d}\u{0430}\u{0447}\u{0430}\u{043b}\u{043e}"), text("\u{0445}\u{0432}\u{043e}\u{0441}\u{0442}")]]);
+        let p = ScriptedProvider::new(vec![vec![
+            text("\u{043d}\u{0430}\u{0447}\u{0430}\u{043b}\u{043e}"),
+            text("\u{0445}\u{0432}\u{043e}\u{0441}\u{0442}"),
+        ]]);
         let cancel = CancelToken::new();
         let mut c = Conversation::new(p.clone(), profile(), Limits::default(), cancel.clone());
         let r = c.run_turn(
@@ -2768,7 +3013,10 @@ mod tests {
         assert_eq!(r, Ok(TurnEnd::Cancelled));
         assert_eq!(
             c.messages().last(),
-            Some(&Message::text(Role::Assistant, "\u{043d}\u{0430}\u{0447}\u{0430}\u{043b}\u{043e}"))
+            Some(&Message::text(
+                Role::Assistant,
+                "\u{043d}\u{0430}\u{0447}\u{0430}\u{043b}\u{043e}"
+            ))
         );
         assert!(host.calls.is_empty());
     }
@@ -2980,7 +3228,8 @@ mod tests {
         let rows: Vec<J> = (0..60)
             .map(|i| json!({"id": 9000 + i, "name": "x".repeat(40), "host_id": 70 + i}))
             .collect();
-        let reply = json!({"set": "s3", "total": 60, "rows": rows, "ids": [123456, 123457]}).to_string();
+        let reply =
+            json!({"set": "s3", "total": 60, "rows": rows, "ids": [123456, 123457]}).to_string();
         let p = ScriptedProvider::new(vec![
             vec![tool("get_context", json!({}))],
             vec![text("a")],
@@ -2999,7 +3248,10 @@ mod tests {
         let (_, tail) = r.split_once(" ids: ").expect("ids are kept after the head");
         let kept: Vec<J> = serde_json::from_str(tail).unwrap();
         for i in 0..60 {
-            assert!(kept.contains(&json!(9000 + i)) && kept.contains(&json!(70 + i)), "{i}: {tail}");
+            assert!(
+                kept.contains(&json!(9000 + i)) && kept.contains(&json!(70 + i)),
+                "{i}: {tail}"
+            );
         }
         assert!(kept.contains(&json!([123456, 123457])), "{tail}");
         let mut plain = Part::ToolResult {
@@ -3033,8 +3285,16 @@ mod tests {
         assert_eq!(results(&reqs[1].messages)[0].1, big_result());
         // the next turn carries its head: summary first, so set and total survive
         let r = results(&reqs[3].messages);
-        assert!(r[0].1.starts_with("{\"set\":\"s3\",\"total\":18234"), "{}", r[0].1);
-        assert!(r[0].1.contains(SETTLED) && r[0].1.ends_with("[image elided]"), "{}", r[0].1);
+        assert!(
+            r[0].1.starts_with("{\"set\":\"s3\",\"total\":18234"),
+            "{}",
+            r[0].1
+        );
+        assert!(
+            r[0].1.contains(SETTLED) && r[0].1.ends_with("[image elided]"),
+            "{}",
+            r[0].1
+        );
         assert!(r[0].1.chars().count() < SETTLE_ABOVE_CHARS);
         assert_eq!(r[1].1, big_result(), "this turn's own result stays whole");
         let with_images = |m: &[Message]| {
@@ -3336,8 +3596,14 @@ mod tests {
         let cut = r#"{"title":"walls","cat":"wall","items":[{"a":[0,0],"b":[150,0],"type":"Dia"#;
         let e = parse_args(cut).unwrap_err();
         assert!(e.starts_with("arguments are not valid JSON"), "{e}");
-        assert!(e.contains(&format!("after {} characters", cut.len())), "{e}");
-        assert!(e.contains("smaller calls") && e.contains("nothing of it was run"), "{e}");
+        assert!(
+            e.contains(&format!("after {} characters", cut.len())),
+            "{e}"
+        );
+        assert!(
+            e.contains("smaller calls") && e.contains("nothing of it was run"),
+            "{e}"
+        );
         // a syntax error is no cut: it keeps the short message
         let bad = parse_args("{oops").unwrap_err();
         assert!(!bad.contains("smaller calls"), "{bad}");

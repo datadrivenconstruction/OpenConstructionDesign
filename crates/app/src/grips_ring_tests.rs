@@ -65,7 +65,10 @@ fn a_triangle_refuses_and_keeps_the_slab() {
     let mut ed = Editor::new_in_memory().unwrap();
     let id = slab(&mut ed, &FIVE[..3]);
     click(&mut ed, id, Role::Vertex(0));
-    assert!(delete_key(&mut ed), "Del is consumed, the host is not deleted");
+    assert!(
+        delete_key(&mut ed),
+        "Del is consumed, the host is not deleted"
+    );
     assert_eq!(n(&ed, id), 3);
     assert!(ed.status.is_some());
 }
@@ -82,7 +85,11 @@ fn del_without_an_active_grip_leaves_the_key_to_element_delete() {
 fn removal_is_refused_when_an_opening_would_fall_outside() {
     let mut ed = Editor::new_in_memory().unwrap();
     let sq = [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)];
-    let id = slab_with(&mut ed, &sq, vec![vec![(3.6, 3.0), (3.0, 3.0), (3.0, 3.6), (3.6, 3.6)]]);
+    let id = slab_with(
+        &mut ed,
+        &sq,
+        vec![vec![(3.6, 3.0), (3.0, 3.0), (3.0, 3.6), (3.6, 3.6)]],
+    );
     let before = ed.model.slab_rings(id).unwrap();
     click(&mut ed, id, Role::Vertex(2));
     assert!(delete_key(&mut ed));
@@ -183,8 +190,14 @@ fn ring_refusal_keys_exist_in_en_and_ru() {
 fn ring_refusal_is_localized_and_kept_in_status() {
     let outer = SQ10.iter().map(|&p| pv(p)).collect::<Vec<_>>();
     let cases: [(Vec<Vec<(f64, f64)>>, &str); 3] = [
-        (vec![vec![(3.0, 3.0), (6.0, 6.0), (6.0, 3.0), (3.0, 6.0)]], RING_SHAPE),
-        (vec![vec![(2.0, 5.0), (12.0, 5.0), (2.0, 6.0)]], RING_BOUNDARY),
+        (
+            vec![vec![(3.0, 3.0), (6.0, 6.0), (6.0, 3.0), (3.0, 6.0)]],
+            RING_SHAPE,
+        ),
+        (
+            vec![vec![(2.0, 5.0), (12.0, 5.0), (2.0, 6.0)]],
+            RING_BOUNDARY,
+        ),
         (
             vec![
                 vec![(2.0, 2.0), (5.0, 2.0), (5.0, 5.0), (2.0, 5.0)],
@@ -196,9 +209,13 @@ fn ring_refusal_is_localized_and_kept_in_status() {
     use ddc_ui::i18n::Lang;
     for (holes, key) in cases {
         let e = rings_ok(&outer, &holes).unwrap_err();
-        let Error::Degenerate(m) = &e else { panic!("{key}: {e}") };
+        let Error::Degenerate(m) = &e else {
+            panic!("{key}: {e}")
+        };
         // read against both languages: another test may switch the UI language meanwhile
-        let ok = [Lang::En, Lang::Ru].into_iter().any(|l| crate::tr_in(l, key, &[]) == *m);
+        let ok = [Lang::En, Lang::Ru]
+            .into_iter()
+            .any(|l| crate::tr_in(l, key, &[]) == *m);
         assert!(ok, "{key}: {m}");
         assert_eq!(crate::constraints_ui::report(&e), *m);
     }

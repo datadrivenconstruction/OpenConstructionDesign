@@ -6,10 +6,10 @@
 use super::compare_logic::{self as logic, Dir, Filters, TileSync, Weight};
 use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx};
-use ddc_ui::theme::Role;
 use crate::ai::options_keep;
 use crate::units::Units;
 use ddc_model::{ElKey, Model, OptionRec, OptionStatus, OptionStore};
+use ddc_ui::theme::Role;
 use egui::{self, Align, Layout, RichText, Ui};
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -59,7 +59,9 @@ type Key = (i64, i64, (i64, i64), Option<(PathBuf, [(u128, u64); 2])>);
 
 fn file_sig(p: &Path) -> (u128, u64) {
     std::fs::metadata(p).map_or((0, 0), |md| {
-        let t = ddc_model::wtime::modified(&md).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
+        let t = ddc_model::wtime::modified(&md)
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok());
         (t.map_or(0, |d| d.as_nanos()), md.len())
     })
 }
@@ -79,7 +81,12 @@ fn key_from((head, rev): Heads, store: Option<&Path>) -> Key {
     match store {
         Some(db) => {
             let wal = PathBuf::from(format!("{}-wal", db.display()));
-            (seq, stamp, (0, 0), Some((db.to_path_buf(), [file_sig(db), file_sig(&wal)])))
+            (
+                seq,
+                stamp,
+                (0, 0),
+                Some((db.to_path_buf(), [file_sig(db), file_sig(&wal)])),
+            )
         }
         None => (seq, stamp, rev, None),
     }
@@ -146,7 +153,9 @@ impl OptCache {
             return false;
         }
         let list: Vec<OptionRec> = match store {
-            Some(db) => OptionStore::open(db).and_then(|s| s.list(None)).unwrap_or_default(),
+            Some(db) => OptionStore::open(db)
+                .and_then(|s| s.list(None))
+                .unwrap_or_default(),
             None => m.ai_option_list(None).unwrap_or_default(),
         };
         // a store recipe Apply copied into the model reads as the model row does
@@ -158,10 +167,25 @@ impl OptCache {
         };
         let marks: Vec<(i64, OptionStatus)> = list.iter().map(|r| (r.id, status(r))).collect();
         self.rows = list.iter().map(logic::row_from_rec).collect();
-        self.rejected = marks.iter().filter(|x| x.1 == OptionStatus::Rejected).map(|x| x.0).collect();
-        self.accepted = marks.iter().filter(|x| options_keep::applied(x.1)).map(|x| x.0).collect();
-        self.stale = list.iter().filter(|r| is_stale(r, head)).map(|r| r.id).collect();
-        self.els = list.iter().map(|r| (r.id, logic::option_elements(&r.envelope))).collect();
+        self.rejected = marks
+            .iter()
+            .filter(|x| x.1 == OptionStatus::Rejected)
+            .map(|x| x.0)
+            .collect();
+        self.accepted = marks
+            .iter()
+            .filter(|x| options_keep::applied(x.1))
+            .map(|x| x.0)
+            .collect();
+        self.stale = list
+            .iter()
+            .filter(|r| is_stale(r, head))
+            .map(|r| r.id)
+            .collect();
+        self.els = list
+            .iter()
+            .map(|r| (r.id, logic::option_elements(&r.envelope)))
+            .collect();
         self.store = store.map(Path::to_path_buf);
         self.key = key;
         self.loads += 1;
@@ -199,7 +223,14 @@ pub fn apply_offered(stale: bool, rejected: bool, accepted: bool) -> bool {
 pub fn tab(ui: &mut Ui, st: &mut Compare, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     st.cache.sync_ed(cx.ed);
     let cache = std::mem::take(&mut st.cache);
-    table(ui, st, cx, &cache, (crate::units::active_units(), crate::ui_is_ru()), acts);
+    table(
+        ui,
+        st,
+        cx,
+        &cache,
+        (crate::units::active_units(), crate::ui_is_ru()),
+        acts,
+    );
     st.cache = cache;
 }
 
@@ -222,7 +253,12 @@ fn table(
         kit::empty_state(ui, th, &cat.t(key), &cat.t(&format!("{key}_hint")), None);
         return;
     }
-    kit::checkbox(ui, th, &mut st.filters.hide_blocked, &cat.t("ai.cmp.hide_blocked"));
+    kit::checkbox(
+        ui,
+        th,
+        &mut st.filters.hide_blocked,
+        &cat.t("ai.cmp.hide_blocked"),
+    );
     kit::checkbox(ui, th, &mut st.diff_only, &cat.t("ai.cmp.diff_only"));
     ui.add_space(space::XS);
     let mut shown = logic::visible(rows, &st.filters);
@@ -237,96 +273,101 @@ fn table(
     let ranked = logic::ranking(&shown, &st.weights);
     let metrics: Vec<(String, Dir)> = st.weights.iter().map(|w| (w.key.clone(), w.dir)).collect();
     let front = logic::pareto(&shown, &metrics);
-    egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
-        egui::Grid::new("ai_cmp_table")
-            .spacing([space::SM, space::XS])
-            .show(ui, |ui| {
-                kit::caption(ui, th, &cat.t("ai.cmp.col.option"));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    kit::caption(ui, th, &cat.t("ai.cmp.col.score"));
-                });
-                for w in &st.weights {
+    egui::ScrollArea::both()
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            egui::Grid::new("ai_cmp_table")
+                .spacing([space::SM, space::XS])
+                .show(ui, |ui| {
+                    kit::caption(ui, th, &cat.t("ai.cmp.col.option"));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        kit::caption(ui, th, &cat.t(&format!("ai.cmp.metric.{}", w.key)));
+                        kit::caption(ui, th, &cat.t("ai.cmp.col.score"));
                     });
-                }
-                ui.end_row();
-                for (id, score) in &ranked {
-                    let Some(r) = shown.iter().find(|r| r.id == *id) else {
-                        continue;
-                    };
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new(&r.name)
-                                .font(th.font(Role::Label))
-                                .color(th.c("text.primary")),
-                        );
-                        if front.contains(id) {
-                            kit::badge(ui, th, &cat.t("ai.cmp.pareto"), Tone::Success);
-                        }
-                        if rejected.contains(id) {
-                            kit::badge(ui, th, &cat.t("ai.cmp.rejected"), Tone::Neutral);
-                        }
-                        if accepted.contains(id) {
-                            kit::badge(ui, th, &cat.t("ai.cmp.accepted"), Tone::Success);
-                        }
-                        if stale.contains(id) && !rejected.contains(id) && !accepted.contains(id) {
-                            kit::badge(ui, th, &cat.t("ai.cmp.stale"), Tone::Warning)
-                                .on_hover_text(cat.t("ai.cmp.stale_tip"));
-                        }
-                    });
-                    let numeric = |ui: &mut Ui, text: String| {
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.label(RichText::new(text).font(th.font(Role::Numeric)));
-                        });
-                    };
-                    numeric(ui, logic::num_text(*score, 2, ru));
                     for w in &st.weights {
-                        let text = r
-                            .cells
-                            .get(&w.key)
-                            .map_or_else(|| "-".to_string(), |v| logic::metric_text(&w.key, *v, units, ru));
-                        numeric(ui, text);
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            kit::caption(ui, th, &cat.t(&format!("ai.cmp.metric.{}", w.key)));
+                        });
                     }
-                    ui.horizontal(|ui| {
-                        let els = cache.els.get(id).map_or(&[][..], Vec::as_slice);
-                        let show_text = cat.t("ai.cmp.show");
-                        let show = Button::quiet(&show_text).small().enabled(!els.is_empty());
-                        let resp = show.show(ui, th);
-                        let resp = if els.is_empty() {
-                            resp.on_disabled_hover_text(cat.t("ai.cmp.show_none"))
-                        } else {
-                            resp.on_hover_text(cat.t("ai.cmp.show_tip"))
+                    ui.end_row();
+                    for (id, score) in &ranked {
+                        let Some(r) = shown.iter().find(|r| r.id == *id) else {
+                            continue;
                         };
-                        if resp.clicked() {
-                            acts.push(Action::ShowApplied(els.to_vec()));
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(&r.name)
+                                    .font(th.font(Role::Label))
+                                    .color(th.c("text.primary")),
+                            );
+                            if front.contains(id) {
+                                kit::badge(ui, th, &cat.t("ai.cmp.pareto"), Tone::Success);
+                            }
+                            if rejected.contains(id) {
+                                kit::badge(ui, th, &cat.t("ai.cmp.rejected"), Tone::Neutral);
+                            }
+                            if accepted.contains(id) {
+                                kit::badge(ui, th, &cat.t("ai.cmp.accepted"), Tone::Success);
+                            }
+                            if stale.contains(id)
+                                && !rejected.contains(id)
+                                && !accepted.contains(id)
+                            {
+                                kit::badge(ui, th, &cat.t("ai.cmp.stale"), Tone::Warning)
+                                    .on_hover_text(cat.t("ai.cmp.stale_tip"));
+                            }
+                        });
+                        let numeric = |ui: &mut Ui, text: String| {
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.label(RichText::new(text).font(th.font(Role::Numeric)));
+                            });
+                        };
+                        numeric(ui, logic::num_text(*score, 2, ru));
+                        for w in &st.weights {
+                            let text = r.cells.get(&w.key).map_or_else(
+                                || "-".to_string(),
+                                |v| logic::metric_text(&w.key, *v, units, ru),
+                            );
+                            numeric(ui, text);
                         }
-                        if !rejected.contains(id) && !accepted.contains(id) {
-                            if apply_offered(stale.contains(id), false, false)
-                                && Button::secondary(&cat.t("ai.cmp.apply"))
+                        ui.horizontal(|ui| {
+                            let els = cache.els.get(id).map_or(&[][..], Vec::as_slice);
+                            let show_text = cat.t("ai.cmp.show");
+                            let show = Button::quiet(&show_text).small().enabled(!els.is_empty());
+                            let resp = show.show(ui, th);
+                            let resp = if els.is_empty() {
+                                resp.on_disabled_hover_text(cat.t("ai.cmp.show_none"))
+                            } else {
+                                resp.on_hover_text(cat.t("ai.cmp.show_tip"))
+                            };
+                            if resp.clicked() {
+                                acts.push(Action::ShowApplied(els.to_vec()));
+                            }
+                            if !rejected.contains(id) && !accepted.contains(id) {
+                                if apply_offered(stale.contains(id), false, false)
+                                    && Button::secondary(&cat.t("ai.cmp.apply"))
+                                        .small()
+                                        .show(ui, th)
+                                        .clicked()
+                                {
+                                    acts.push(Action::ApplyOption(*id));
+                                }
+                                // irreversible: kept apart from Apply by a gap and a divider
+                                ui.add_space(space::MD);
+                                ui.separator();
+                                ui.add_space(space::MD);
+                                if Button::danger(&cat.t("ai.cmp.discard"))
                                     .small()
                                     .show(ui, th)
                                     .clicked()
-                            {
-                                acts.push(Action::ApplyOption(*id));
+                                {
+                                    acts.push(Action::DiscardOption(*id));
+                                }
                             }
-                            // irreversible: kept apart from Apply by a gap and a divider
-                            ui.add_space(space::MD);
-                            ui.separator();
-                            ui.add_space(space::MD);
-                            if Button::danger(&cat.t("ai.cmp.discard"))
-                                .small()
-                                .show(ui, th)
-                                .clicked()
-                            {
-                                acts.push(Action::DiscardOption(*id));
-                            }
-                        }
-                    });
-                    ui.end_row();
-                }
-            });
-    });
+                        });
+                        ui.end_row();
+                    }
+                });
+        });
 }
 
 #[cfg(test)]
@@ -404,11 +445,22 @@ mod tests {
     }
 
     /// One headless frame of the tab in language `lang`; the global UI language is not touched.
-    fn render(st: &mut Compare, ed: &crate::editor::Editor, lang: ddc_ui::Lang, u: Units) -> String {
+    fn render(
+        st: &mut Compare,
+        ed: &crate::editor::Editor,
+        lang: ddc_ui::Lang,
+        u: Units,
+    ) -> String {
         let th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
         let cat = ddc_ui::Catalog::new(lang);
         let ctx = ddc_ui::theme::headless_ctx();
-        let cx = Cx { th: &th, cat: &cat, ed, view3d: false, palette_open: false };
+        let cx = Cx {
+            th: &th,
+            cat: &cat,
+            ed,
+            view3d: false,
+            palette_open: false,
+        };
         let mut acts = Vec::new();
         let mut shown = String::new();
         st.cache.sync_ed(ed);
@@ -416,7 +468,14 @@ mod tests {
         for _ in 0..2 {
             let out = ctx.run(egui::RawInput::default(), |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    table(ui, st, &cx, &cache, (u, lang == ddc_ui::Lang::Ru), &mut acts);
+                    table(
+                        ui,
+                        st,
+                        &cx,
+                        &cache,
+                        (u, lang == ddc_ui::Lang::Ru),
+                        &mut acts,
+                    );
                 });
             });
             shown = texts(&out.shapes);
@@ -426,27 +485,54 @@ mod tests {
     }
 
     fn app() -> crate::shell::EditorApp {
-        crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into())
+        crate::shell::EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            "test".into(),
+        )
     }
 
     #[test]
     fn empty_tab_has_no_filters() {
         let a = app();
-        let t = render(&mut Compare::default(), &a.ed, ddc_ui::Lang::En, Units::Metric);
+        let t = render(
+            &mut Compare::default(),
+            &a.ed,
+            ddc_ui::Lang::En,
+            Units::Metric,
+        );
         assert!(t.contains("No options yet"), "{t}");
-        assert!(!t.contains("Differences only") && !t.contains("Hide options"), "{t}");
+        assert!(
+            !t.contains("Differences only") && !t.contains("Hide options"),
+            "{t}"
+        );
     }
 
     #[test]
     fn numbers_render_in_each_language() {
         let a = app();
         add(&a.ed, "Alpha", env_with("wall:5"));
-        let en = render(&mut Compare::default(), &a.ed, ddc_ui::Lang::En, Units::Metric);
+        let en = render(
+            &mut Compare::default(),
+            &a.ed,
+            ddc_ui::Lang::En,
+            Units::Metric,
+        );
         assert!(en.contains("1,234.50") && en.contains("12.50"), "{en}");
         assert!(!en.contains("3.00"), "counts are whole: {en}");
-        let ru = render(&mut Compare::default(), &a.ed, ddc_ui::Lang::Ru, Units::Metric);
+        let ru = render(
+            &mut Compare::default(),
+            &a.ed,
+            ddc_ui::Lang::Ru,
+            Units::Metric,
+        );
         assert!(ru.contains("1\u{a0}234,50") && ru.contains("12,50"), "{ru}");
-        let ft = render(&mut Compare::default(), &a.ed, ddc_ui::Lang::En, Units::Imperial);
+        let ft = render(
+            &mut Compare::default(),
+            &a.ed,
+            ddc_ui::Lang::En,
+            Units::Imperial,
+        );
         assert!(ft.contains("ft\u{b2}"), "{ft}");
     }
 
@@ -499,7 +585,10 @@ mod tests {
     #[test]
     fn option_keys_both_languages() {
         for lang in ["en", "ru"] {
-            let p = format!("{}/../ui/data/i18n/{lang}/ai_cmp.json", env!("CARGO_MANIFEST_DIR"));
+            let p = format!(
+                "{}/../ui/data/i18n/{lang}/ai_cmp.json",
+                env!("CARGO_MANIFEST_DIR")
+            );
             let t = std::fs::read_to_string(p).unwrap();
             for k in ["ai.cmp.show_tip\"", "ai.cmp.show_none\""] {
                 assert!(t.contains(k), "{lang} lacks {k}");
@@ -510,7 +599,10 @@ mod tests {
     #[test]
     fn stale_keys_both_languages() {
         for lang in ["en", "ru"] {
-            let p = format!("{}/../ui/data/i18n/{lang}/ai_logic.json", env!("CARGO_MANIFEST_DIR"));
+            let p = format!(
+                "{}/../ui/data/i18n/{lang}/ai_logic.json",
+                env!("CARGO_MANIFEST_DIR")
+            );
             let t = std::fs::read_to_string(p).unwrap();
             for k in ["ai.cmp.stale\"", "ai.cmp.stale_tip\""] {
                 assert!(t.contains(k), "{lang} lacks {k}");

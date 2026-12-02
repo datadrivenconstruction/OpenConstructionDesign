@@ -57,9 +57,10 @@ fn catalog(lang: &str) -> Vec<Entry> {
         .map(|(key, v)| {
             let texts = match v {
                 Value::String(s) => vec![s],
-                Value::Object(o) => {
-                    o.values().filter_map(|x| x.as_str().map(String::from)).collect()
-                }
+                Value::Object(o) => o
+                    .values()
+                    .filter_map(|x| x.as_str().map(String::from))
+                    .collect(),
                 _ => Vec::new(),
             };
             Entry { key, texts }
@@ -77,7 +78,9 @@ fn commands() -> Vec<(String, bool)> {
         let list: Vec<Value> =
             serde_json::from_str(&read(&f)).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
         for c in list {
-            let id = c["id"].as_str().unwrap_or_else(|| panic!("{}: no id", f.display()));
+            let id = c["id"]
+                .as_str()
+                .unwrap_or_else(|| panic!("{}: no id", f.display()));
             out.push((id.to_string(), c["dialog"].as_bool().unwrap_or(false)));
         }
     }
@@ -110,7 +113,10 @@ struct Vocab {
 
 fn backticked(cell: &str) -> String {
     let c = cell.trim();
-    c.strip_prefix('`').and_then(|x| x.strip_suffix('`')).unwrap_or(c).to_string()
+    c.strip_prefix('`')
+        .and_then(|x| x.strip_suffix('`'))
+        .unwrap_or(c)
+        .to_string()
 }
 
 fn pat(raw: &str) -> Pat {
@@ -131,7 +137,9 @@ fn pat(raw: &str) -> Pat {
 }
 
 fn parse_vocab(md: &str) -> Vocab {
-    let start = md.find("<!-- wording-lint:forbidden -->").expect("glossary section of the test");
+    let start = md
+        .find("<!-- wording-lint:forbidden -->")
+        .expect("glossary section of the test");
     let mut rules = Vec::new();
     let mut capitals = BTreeSet::new();
     let mut in_table = false;
@@ -161,7 +169,12 @@ fn parse_vocab(md: &str) -> Vocab {
 }
 
 fn vocab() -> Vocab {
-    let p = crate_dir().join("..").join("..").join("docs").join("design").join("GLOSSARY.md");
+    let p = crate_dir()
+        .join("..")
+        .join("..")
+        .join("docs")
+        .join("design")
+        .join("GLOSSARY.md");
     parse_vocab(&read(&p))
 }
 
@@ -218,7 +231,9 @@ fn case_problem(s: &str, capitals: &BTreeSet<String>) -> Option<String> {
                 continue;
             }
             let base: String = w
-                .split(['-', '/', ',', ':', ';', ')', '\u{bb}', '"', '\u{201d}', '\'', ELLIPSIS])
+                .split([
+                    '-', '/', ',', ':', ';', ')', '\u{bb}', '"', '\u{201d}', '\'', ELLIPSIS,
+                ])
                 .next()
                 .unwrap_or("")
                 .chars()
@@ -253,14 +268,17 @@ fn word_start(hay: &[char], i: usize) -> bool {
 fn find_from(hay: &[char], needle: &[char], from: usize, p: &Pat) -> Option<usize> {
     let end = hay.len().checked_sub(needle.len())?;
     (from..=end).find(|&i| {
-        (if p.at_start { i == 0 } else { word_start(hay, i) })
-            && needle.iter().enumerate().all(|(k, n)| {
-                if p.case_sensitive {
-                    hay[i + k] == *n
-                } else {
-                    lower(hay[i + k]) == lower(*n)
-                }
-            })
+        (if p.at_start {
+            i == 0
+        } else {
+            word_start(hay, i)
+        }) && needle.iter().enumerate().all(|(k, n)| {
+            if p.case_sensitive {
+                hay[i + k] == *n
+            } else {
+                lower(hay[i + k]) == lower(*n)
+            }
+        })
     })
 }
 
@@ -268,7 +286,12 @@ fn find_from(hay: &[char], needle: &[char], from: usize, p: &Pat) -> Option<usiz
 fn strip_phrase(text: &str, phrase: &str) -> String {
     let mut hay: Vec<char> = text.chars().collect();
     let needle: Vec<char> = phrase.chars().collect();
-    let p = Pat { text: phrase.into(), at_start: false, labels_only: false, case_sensitive: false };
+    let p = Pat {
+        text: phrase.into(),
+        at_start: false,
+        labels_only: false,
+        case_sensitive: false,
+    };
     while let Some(i) = find_from(&hay, &needle, 0, &p) {
         hay.drain(i..i + needle.len());
     }
@@ -279,7 +302,10 @@ fn forbidden_hit(text: &str, rule: &Rule, label: bool) -> Option<String> {
     let mut t = text.to_string();
     for ok in &rule.ok {
         // only a correct phrase that contains a forbidden word ("AI assistant") is cut out
-        let holds = rule.pats.iter().any(|p| ok.to_lowercase().contains(&p.text.to_lowercase()));
+        let holds = rule
+            .pats
+            .iter()
+            .any(|p| ok.to_lowercase().contains(&p.text.to_lowercase()));
         if holds {
             t = strip_phrase(&t, ok);
         }
@@ -304,7 +330,12 @@ fn report(what: &str, found: Vec<String>) {
         found.is_empty(),
         "{what}: {} problem(s)\n{}",
         found.len(),
-        found.iter().take(80).cloned().collect::<Vec<_>>().join("\n")
+        found
+            .iter()
+            .take(80)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n")
     );
 }
 
@@ -346,7 +377,10 @@ fn ellipsis_is_one_character() {
 #[test]
 fn ellipsis_marks_exactly_the_dialog_commands() {
     let cmds = commands();
-    assert!(cmds.iter().any(|(_, d)| *d), "no command is marked as a dialog");
+    assert!(
+        cmds.iter().any(|(_, d)| *d),
+        "no command is marked as a dialog"
+    );
     let mut bad = Vec::new();
     for lang in LANGS {
         let cat: BTreeMap<String, String> = catalog(lang)
@@ -360,7 +394,11 @@ fn ellipsis_marks_exactly_the_dialog_commands() {
                 continue;
             };
             if text.ends_with(ELLIPSIS) != *dialog {
-                let want = if *dialog { "must end with" } else { "must not end with" };
+                let want = if *dialog {
+                    "must end with"
+                } else {
+                    "must not end with"
+                };
                 bad.push(format!("{lang} {key}: {text:?} {want} the ellipsis"));
             }
         }
@@ -429,7 +467,9 @@ fn command_names_have_no_colon() {
     let bad = labels()
         .into_iter()
         .filter(|(_, k, t)| {
-            let id = k.strip_prefix("cmd.").map(|r| r.strip_suffix(".short").unwrap_or(r));
+            let id = k
+                .strip_prefix("cmd.")
+                .map(|r| r.strip_suffix(".short").unwrap_or(r));
             id.is_some_and(|i| ids.contains(i)) && colon_in_name(t)
         })
         .map(|(l, k, t)| format!("{l} {k}: {t:?}"))
@@ -446,15 +486,21 @@ fn russian_command_labels_fit_the_english_ones() {
     let ids = id_set();
     let mut bad = Vec::new();
     for e in catalog("ru") {
-        let Some(id) = e.key.strip_prefix("cmd.") else { continue };
+        let Some(id) = e.key.strip_prefix("cmd.") else {
+            continue;
+        };
         let name = id.strip_suffix(".short").unwrap_or(id);
         if !ids.contains(name) {
             continue;
         }
         if let (Some(ru), Some(eng)) = (e.texts.first(), en.get(&e.key)) {
             if too_long(eng, ru) {
-                bad.push(format!("{}: en {} chars {eng:?}, ru {} chars {ru:?}", e.key,
-                    eng.chars().count(), ru.chars().count()));
+                bad.push(format!(
+                    "{}: en {} chars {eng:?}, ru {} chars {ru:?}",
+                    e.key,
+                    eng.chars().count(),
+                    ru.chars().count()
+                ));
             }
         }
     }
@@ -465,34 +511,39 @@ fn russian_command_labels_fit_the_english_ones() {
 fn vocabulary_is_read_from_the_glossary() {
     let v = vocab();
     for lang in LANGS {
-        assert!(v.rules.iter().any(|r| r.lang == lang), "no rules for {lang}");
+        assert!(
+            v.rules.iter().any(|r| r.lang == lang),
+            "no rules for {lang}"
+        );
     }
     for w in ["IFC", "PDF", "3D", "AI", "MCP"] {
-        assert!(v.capitals.contains(w), "{w} missing from the allowed capitals");
+        assert!(
+            v.capitals.contains(w),
+            "{w} missing from the allowed capitals"
+        );
     }
     let ids = id_set();
     for lang in LANGS {
-        let n = labels().iter().filter(|(l, k, _)| *l == lang && k.starts_with("cmd.")).count();
+        let n = labels()
+            .iter()
+            .filter(|(l, k, _)| *l == lang && k.starts_with("cmd."))
+            .count();
         assert!(n >= ids.len(), "{lang}: only {n} command labels found");
     }
 }
 
 // Russian samples, escaped to keep the source ASCII.
-const RU_NEW_WALL_BAD: &str =
-    "\u{41d}\u{43e}\u{432}\u{430}\u{44f} \u{421}\u{442}\u{435}\u{43d}\
+const RU_NEW_WALL_BAD: &str = "\u{41d}\u{43e}\u{432}\u{430}\u{44f} \u{421}\u{442}\u{435}\u{43d}\
     \u{430}";
 const RU_NEW_WALL: &str = "\u{41d}\u{43e}\u{432}\u{430}\u{44f} \u{441}\u{442}\u{435}\u{43d}\u{430}";
 const RU_TYPE_SIZE: &str = "\u{442}\u{438}\u{43f}\u{43e}\u{440}\u{430}\u{437}\u{43c}\u{435}\u{440}";
-const RU_AI_PREFIX: &str =
-    "\u{418}\u{418}: \u{441}\u{43f}\u{440}\u{43e}\u{441}\u{438}\u{442}\
+const RU_AI_PREFIX: &str = "\u{418}\u{418}: \u{441}\u{43f}\u{440}\u{43e}\u{441}\u{438}\u{442}\
     \u{44c}";
 const RU_AI_MODEL: &str = "\u{41c}\u{43e}\u{434}\u{435}\u{43b}\u{44c} \u{418}\u{418}: gpt";
-const RU_EDIT_WALL: &str =
-    "\u{41f}\u{440}\u{430}\u{432}\u{43a}\u{430} \u{441}\u{442}\u{435}\
+const RU_EDIT_WALL: &str = "\u{41f}\u{440}\u{430}\u{432}\u{43a}\u{430} \u{441}\u{442}\u{435}\
     \u{43d}\u{44b}";
 const RU_OPEN: &str = "\u{41e}\u{442}\u{43a}\u{440}\u{44b}\u{442}\u{44c}";
-const RU_LONG: &str =
-    "\u{41e}\u{447}\u{435}\u{43d}\u{44c} \u{434}\u{43b}\u{438}\u{43d}\
+const RU_LONG: &str = "\u{41e}\u{447}\u{435}\u{43d}\u{44c} \u{434}\u{43b}\u{438}\u{43d}\
     \u{43d}\u{430}\u{44f} \u{43f}\u{43e}\u{434}\u{43f}\u{438}\u{441}\
     \u{44c} \u{43a}\u{43e}\u{43c}\u{430}\u{43d}\u{434}\u{44b} \u{434}\
     \u{43b}\u{44f} \u{43f}\u{440}\u{43e}\u{432}\u{435}\u{440}\u{43a}\
@@ -525,7 +576,10 @@ fn planted_trailing_period_is_found() {
 #[test]
 fn planted_capitals_are_found() {
     let caps = vocab().capitals;
-    assert_eq!(case_problem("Print Sheets", &caps).as_deref(), Some("Sheets"));
+    assert_eq!(
+        case_problem("Print Sheets", &caps).as_deref(),
+        Some("Sheets")
+    );
     assert_eq!(case_problem("Export to XLSX", &caps), None);
     assert_eq!(case_problem("Export to Foo", &caps).as_deref(), Some("Foo"));
     assert_eq!(case_problem("3D view \u{b7} Level 1", &caps), None);
@@ -549,7 +603,10 @@ fn planted_long_russian_labels_are_found() {
 fn planted_glossary_variants_are_found() {
     let v = vocab();
     let hit = |lang: &str, s: &str, label: bool| {
-        v.rules.iter().filter(|r| r.lang == lang).find_map(|r| forbidden_hit(s, r, label))
+        v.rules
+            .iter()
+            .filter(|r| r.lang == lang)
+            .find_map(|r| forbidden_hit(s, r, label))
     };
     assert!(hit("en", "Select the bearing wall", false).is_some());
     assert!(hit("en", "AI chat", false).is_some());

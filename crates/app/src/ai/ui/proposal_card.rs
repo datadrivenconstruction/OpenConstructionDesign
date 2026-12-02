@@ -134,11 +134,15 @@ fn one(
             );
         }
         let ops = c.ops.to_string();
-        kit::caption(ui, th, &cat.tf("ai.proposal.by", &[("actor", c.actor.as_str())]))
-            .on_hover_text(cat.tf(
-                "ai.proposal.meta",
-                &[("actor", c.actor.as_str()), ("ops", ops.as_str())],
-            ));
+        kit::caption(
+            ui,
+            th,
+            &cat.tf("ai.proposal.by", &[("actor", c.actor.as_str())]),
+        )
+        .on_hover_text(cat.tf(
+            "ai.proposal.meta",
+            &[("actor", c.actor.as_str()), ("ops", ops.as_str())],
+        ));
         if rows.is_empty() {
             kit::caption(ui, th, &cat.t("ai.proposal.empty"));
         } else {
@@ -190,8 +194,14 @@ fn actions(
     let seen = ask_id().with(("seen", c.id));
     let mut asking = ui.ctx().data(|d| d.get_temp::<u32>(ask_id())) == Some(c.id);
     if asking {
-        let (a, go) =
-            reject_confirm(ui, th, cat, rows as u64, &cat.t("ai.proposal.reject.desc"), seen);
+        let (a, go) = reject_confirm(
+            ui,
+            th,
+            cat,
+            rows as u64,
+            &cat.t("ai.proposal.reject.desc"),
+            seen,
+        );
         asking = a;
         if go {
             acts.push(Action::RejectProposal(c.id));
@@ -257,7 +267,9 @@ pub fn cards(
     let busy = f.proposal_applying.is_some();
     for c in &f.proposals {
         ui.add_space(space::SM);
-        ui.push_id(("ddc.ai.proposal", c.id), |ui| one(ui, cx, c, busy, acts, hot));
+        ui.push_id(("ddc.ai.proposal", c.id), |ui| {
+            one(ui, cx, c, busy, acts, hot)
+        });
     }
 }
 
@@ -342,7 +354,9 @@ mod tests {
             egui::CentralPanel::default().show(ctx, |ui| cards(ui, &cx, f, &mut acts, &mut hot));
         });
         let mut texts = Vec::new();
-        out.shapes.iter().for_each(|c| collect(&c.shape, &mut texts));
+        out.shapes
+            .iter()
+            .for_each(|c| collect(&c.shape, &mut texts));
         Out { texts, acts, hot }
     }
 
@@ -363,8 +377,11 @@ mod tests {
     fn three_changed_walls_read_as_one_chip_and_three_named_rows() {
         let ed = Editor::new_in_memory().unwrap();
         let head = ed.model.change_head();
-        let f = facts(&ed, json!({"created": [], "copied": [], "deleted": [],
-                             "changed": ["wall:1", "wall:2", "wall:3"]}));
+        let f = facts(
+            &ed,
+            json!({"created": [], "copied": [], "deleted": [],
+                             "changed": ["wall:1", "wall:2", "wall:3"]}),
+        );
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
             let cat = ddc_ui::Catalog::new(lang);
             let ctx = font_ctx();
@@ -378,7 +395,10 @@ mod tests {
                 assert!(t.contains(&name.as_str()), "{name} listed: {t:?}");
             }
             assert!(t.iter().all(|s| !s.contains("wall:")), "no raw refs: {t:?}");
-            assert!(t.iter().all(|s| !s.contains("ai.proposal")), "no missing keys: {t:?}");
+            assert!(
+                t.iter().all(|s| !s.contains("ai.proposal")),
+                "no missing keys: {t:?}"
+            );
             assert!(o.acts.is_empty(), "drawing pushes nothing");
             assert!(o.hot.is_none(), "no pointer, no hover");
             assert_eq!(ed.model.change_head(), head, "the card never writes");
@@ -395,7 +415,13 @@ mod tests {
         let ctx = font_ctx();
         let first = frame(&ctx, &ed, &f, lang, vec![]);
         let chip_at = at(&first.texts, "3");
-        let _ = frame(&ctx, &ed, &f, lang, vec![egui::Event::PointerMoved(chip_at)]);
+        let _ = frame(
+            &ctx,
+            &ed,
+            &f,
+            lang,
+            vec![egui::Event::PointerMoved(chip_at)],
+        );
         let o = frame(&ctx, &ed, &f, lang, vec![]);
         let lit: HashSet<ElKey> = o.hot.expect("the chip is hovered").into_iter().collect();
         assert_eq!(lit, walls(&[1, 2, 3]).into_iter().collect());
@@ -412,7 +438,9 @@ mod tests {
         assert_eq!(o.hot, Some(walls(&[2])), "the row lights its own element");
         let o = frame(&ctx, &ed, &f, lang, vec![btn(false)]);
         assert!(
-            o.acts.iter().any(|a| matches!(a, Action::ShowDraft(k) if *k == walls(&[2]))),
+            o.acts
+                .iter()
+                .any(|a| matches!(a, Action::ShowDraft(k) if *k == walls(&[2]))),
             "a click selects and frames that element"
         );
         assert!(
@@ -510,8 +538,17 @@ mod tests {
             let ask = cat.plural("ai.plan.reject_ask", 3);
             assert!(drawn(&o, &ask), "{ask} asked: {:?}", o.texts);
             assert!(drawn(&o, &cat.t("ai.plan.reject_keep")));
-            assert!(!drawn(&o, &cat.t("ai.items.apply_none")), "Apply waits under the confirm");
-            let o = click(&ctx, &ed, &f, lang, at(&o.texts, &cat.t("ai.plan.reject_confirm")));
+            assert!(
+                !drawn(&o, &cat.t("ai.items.apply_none")),
+                "Apply waits under the confirm"
+            );
+            let o = click(
+                &ctx,
+                &ed,
+                &f,
+                lang,
+                at(&o.texts, &cat.t("ai.plan.reject_confirm")),
+            );
             assert!(rejected(&o.acts), "the second click drops it ({lang:?})");
             assert!(!applied(&o.acts));
             assert_eq!(ed.model.change_head(), head, "Reject never writes");
@@ -530,14 +567,24 @@ mod tests {
             let ctx = font_ctx();
             let _ = open_confirm(&ctx, &ed, &f, lang);
             let o = frame(&ctx, &ed, &f, lang, vec![key(k)]);
-            assert!(o.acts.is_empty(), "{k:?} decides nothing: {:?}", o.acts.len());
+            assert!(
+                o.acts.is_empty(),
+                "{k:?} decides nothing: {:?}",
+                o.acts.len()
+            );
             let o = frame(&ctx, &ed, &f, lang, vec![]);
             assert!(!drawn(&o, &ask), "{k:?} closes the confirm");
             assert!(drawn(&o, &cat.t("ai.items.apply_none")), "the card is back");
         }
         let ctx = font_ctx();
         let o = open_confirm(&ctx, &ed, &f, lang);
-        let o = click(&ctx, &ed, &f, lang, at(&o.texts, &cat.t("ai.plan.reject_keep")));
+        let o = click(
+            &ctx,
+            &ed,
+            &f,
+            lang,
+            at(&o.texts, &cat.t("ai.plan.reject_keep")),
+        );
         assert!(!rejected(&o.acts), "Keep keeps");
         let o = frame(&ctx, &ed, &f, lang, vec![]);
         assert!(!drawn(&o, &ask));
@@ -561,12 +608,18 @@ mod tests {
             for k in ["ai.plan.reject_keep", "ai.plan.reject_confirm"] {
                 assert!(drawn(&o, &cat.t(k)), "{k} in the confirm ({lang:?})");
             }
-            assert!(drawn(&o, &cat.t("ai.proposal.reject.desc")), "the hint says the model stays");
+            assert!(
+                drawn(&o, &cat.t("ai.proposal.reject.desc")),
+                "the hint says the model stays"
+            );
         }
         let code = include_str!("proposal_card.rs");
         let (body, _) = code.split_at(code.find("#[cfg(test)]").unwrap());
         for gone in ["\"ai.proposal.apply\"", "\"ai.proposal.reject\""] {
-            assert!(!body.contains(gone), "{gone}: the card uses the plan draft's keys");
+            assert!(
+                !body.contains(gone),
+                "{gone}: the card uses the plan draft's keys"
+            );
         }
     }
 
@@ -579,7 +632,13 @@ mod tests {
         let cat = ddc_ui::Catalog::new(lang);
         let ctx = font_ctx();
         let o = frame(&ctx, &ed, &f, lang, vec![]);
-        let o = click(&ctx, &ed, &f, lang, at(&o.texts, &cat.t("ai.items.apply_none")));
+        let o = click(
+            &ctx,
+            &ed,
+            &f,
+            lang,
+            at(&o.texts, &cat.t("ai.items.apply_none")),
+        );
         assert!(applied(&o.acts), "one click: Apply is the primary action");
         assert!(!rejected(&o.acts));
         // the run itself (one journal entry, one undo step) is mcp_ops_draft_tests' apply test
@@ -598,10 +657,22 @@ mod tests {
             let o = frame(&ctx, &ed, &f, lang, vec![]);
             let why = cat.t("ai.proposal.stale");
             assert!(drawn(&o, &why), "the reason is shown: {:?}", o.texts);
-            let o = click(&ctx, &ed, &f, lang, at(&o.texts, &cat.t("ai.items.apply_none")));
+            let o = click(
+                &ctx,
+                &ed,
+                &f,
+                lang,
+                at(&o.texts, &cat.t("ai.items.apply_none")),
+            );
             assert!(!applied(&o.acts), "Apply is off while stale ({lang:?})");
             let o = open_confirm(&ctx, &ed, &f, lang);
-            let o = click(&ctx, &ed, &f, lang, at(&o.texts, &cat.t("ai.plan.reject_confirm")));
+            let o = click(
+                &ctx,
+                &ed,
+                &f,
+                lang,
+                at(&o.texts, &cat.t("ai.plan.reject_confirm")),
+            );
             assert!(rejected(&o.acts), "a stale proposal can still be dropped");
             assert_eq!(ed.model.change_head(), head);
         }
@@ -619,7 +690,13 @@ mod tests {
             let why = cat.t("ai.proposal.busy");
             assert_ne!(why, "ai.proposal.busy");
             assert!(drawn(&o, &why), "{:?}", o.texts);
-            let o = click(&ctx, &ed, &f, lang, at(&o.texts, &cat.t("ai.items.apply_none")));
+            let o = click(
+                &ctx,
+                &ed,
+                &f,
+                lang,
+                at(&o.texts, &cat.t("ai.items.apply_none")),
+            );
             assert!(!applied(&o.acts), "no second apply while one runs");
         }
     }
@@ -628,9 +705,19 @@ mod tests {
     fn apply_reasons_follow_the_plan_drafts_order() {
         use ProposalState::{Applying, Waiting};
         assert_eq!(apply_why(Waiting, false, false), None);
-        assert_eq!(apply_why(Waiting, true, true), Some(("ai.proposal.stale", Tone::Warn)));
-        assert_eq!(apply_why(Waiting, true, false), Some(("ai.proposal.busy", Tone::Muted)));
-        assert_eq!(apply_why(Applying, true, true), None, "its own run shows Applying");
+        assert_eq!(
+            apply_why(Waiting, true, true),
+            Some(("ai.proposal.stale", Tone::Warn))
+        );
+        assert_eq!(
+            apply_why(Waiting, true, false),
+            Some(("ai.proposal.busy", Tone::Muted))
+        );
+        assert_eq!(
+            apply_why(Applying, true, true),
+            None,
+            "its own run shows Applying"
+        );
         assert!(reject_needs_confirm(1) && !reject_needs_confirm(0));
     }
 }

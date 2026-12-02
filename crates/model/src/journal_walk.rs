@@ -64,7 +64,11 @@ impl Drop for JournalWalk {
 
 fn exists(db: &Connection, table: &str, id: i64) -> Result<bool, Error> {
     Ok(db
-        .query_row(&format!("SELECT 1 FROM \"{table}\" WHERE rowid=?1"), [id], |_| Ok(()))
+        .query_row(
+            &format!("SELECT 1 FROM \"{table}\" WHERE rowid=?1"),
+            [id],
+            |_| Ok(()),
+        )
         .optional()?
         .is_some())
 }
@@ -75,7 +79,10 @@ impl Iterator for JournalWalk {
     /// Undoes `stride` operations (at least one) and returns their combined trace. The end is an empty journal.
     fn next(&mut self) -> Option<Self::Item> {
         let go = |w: &mut Self| -> Result<Option<WalkStep>, Error> {
-            if w.cancel.as_ref().is_some_and(|c| c.load(std::sync::atomic::Ordering::Relaxed)) {
+            if w.cancel
+                .as_ref()
+                .is_some_and(|c| c.load(std::sync::atomic::Ordering::Relaxed))
+            {
                 return Err(Error::Invalid("cancelled".into()));
             }
             let head = w.m.as_ref().unwrap().change_head();
@@ -87,18 +94,18 @@ impl Iterator for JournalWalk {
                 if seq == 0 {
                     break;
                 }
-                let kind: String = w
-                    .m
-                    .as_ref()
-                    .unwrap()
-                    .sql()
-                    .query_row("SELECT kind FROM op WHERE seq=?1", [seq], |r| r.get(0))?;
+                let kind: String = w.m.as_ref().unwrap().sql().query_row(
+                    "SELECT kind FROM op WHERE seq=?1",
+                    [seq],
+                    |r| r.get(0),
+                )?;
                 let before = w.m.as_ref().unwrap().change_head();
                 w.m.as_mut().unwrap().undo()?;
                 let ch = w.m.as_ref().unwrap().changes_since(before);
                 for t in PHASED.iter().chain(WALKED_EXTRA.iter()) {
                     // creation order (ids rise with it), not hash order
-                    let mut ids: Vec<i64> = ch.rows.get(*t).into_iter().flatten().copied().collect();
+                    let mut ids: Vec<i64> =
+                        ch.rows.get(*t).into_iter().flatten().copied().collect();
                     ids.sort_unstable();
                     for id in ids {
                         let old = exists(w.m.as_ref().unwrap().sql(), t, id)?;
@@ -109,7 +116,9 @@ impl Iterator for JournalWalk {
                             None => exists(w.head.as_ref().unwrap(), t, id)?,
                         };
                         w.alive.insert(key.clone(), old);
-                        net.entry(key).and_modify(|e| e.1 = old).or_insert((new, old));
+                        net.entry(key)
+                            .and_modify(|e| e.1 = old)
+                            .or_insert((new, old));
                     }
                 }
                 last = Some((seq, kind));
@@ -156,13 +165,22 @@ impl Model {
         let built = (|| {
             Model::backup_file(src, scratch, progress)?;
             std::fs::copy(scratch, &paths[1])?;
-            let p = paths[1].to_str().ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
+            let p = paths[1]
+                .to_str()
+                .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
             let m = Model::open_copy(p)?;
             let head = Connection::open_with_flags(scratch, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
             Ok::<_, Error>((m, head))
         })();
         match built {
-            Ok((m, head)) => Ok(JournalWalk { m: Some(m), head: Some(head), alive: HashMap::new(), paths, stride, cancel: None }),
+            Ok((m, head)) => Ok(JournalWalk {
+                m: Some(m),
+                head: Some(head),
+                alive: HashMap::new(),
+                paths,
+                stride,
+                cancel: None,
+            }),
             Err(e) => {
                 for p in &paths {
                     crate::remove_db_files(p);
@@ -203,14 +221,32 @@ mod tests {
         let (m, p) = live(&d, 6);
         let want = m.content_hash().unwrap();
         let w = Model::journal_walk(&p, &d.join("c.ddc"), 1, &mut go).unwrap();
-        assert_eq!(w.model().content_hash().unwrap(), want, "first state = live model");
+        assert_eq!(
+            w.model().content_hash().unwrap(),
+            want,
+            "first state = live model"
+        );
         let steps: Vec<_> = w.map(|s| s.unwrap()).collect();
         assert_eq!(steps.len(), 6, "one step per operation");
         let seqs: Vec<i64> = steps.iter().map(|s| s.seq).collect();
-        assert!(seqs.windows(2).all(|w| w[0] > w[1]), "newest to oldest: {seqs:?}");
-        assert!(steps.iter().all(|s| s.kind == "level_add" && !s.changes.is_empty()), "{steps:?}");
-        assert!(steps.iter().all(|s| s.steps.is_empty()), "a level is not a reveal element");
-        assert!(!d.join("c.ddc").exists() && !d.join("c.ddc.walk").exists(), "the copy is removed together with the walk");
+        assert!(
+            seqs.windows(2).all(|w| w[0] > w[1]),
+            "newest to oldest: {seqs:?}"
+        );
+        assert!(
+            steps
+                .iter()
+                .all(|s| s.kind == "level_add" && !s.changes.is_empty()),
+            "{steps:?}"
+        );
+        assert!(
+            steps.iter().all(|s| s.steps.is_empty()),
+            "a level is not a reveal element"
+        );
+        assert!(
+            !d.join("c.ddc").exists() && !d.join("c.ddc.walk").exists(),
+            "the copy is removed together with the walk"
+        );
     }
 
     #[test]
@@ -226,15 +262,29 @@ mod tests {
     fn journal_replay_does_not_touch_live_db() {
         let d = dir("live");
         let (m, p) = live(&d, 5);
-        let (h, top, n) = (m.content_hash().unwrap(), m.op_top().unwrap(), m.journal_len().unwrap());
+        let (h, top, n) = (
+            m.content_hash().unwrap(),
+            m.op_top().unwrap(),
+            m.journal_len().unwrap(),
+        );
         let w = Model::journal_walk(&p, &d.join("c.ddc"), 1, &mut go).unwrap();
         let end = w.count();
         assert_eq!(end, 5);
-        assert_eq!((m.content_hash().unwrap(), m.op_top().unwrap(), m.journal_len().unwrap()), (h, top, n));
+        assert_eq!(
+            (
+                m.content_hash().unwrap(),
+                m.op_top().unwrap(),
+                m.journal_len().unwrap()
+            ),
+            (h, top, n)
+        );
         // the file can be reopened: same journal
         drop(m);
         let again = Model::open(p.to_str().unwrap()).unwrap();
-        assert_eq!((again.content_hash().unwrap(), again.journal_len().unwrap()), (h, n));
+        assert_eq!(
+            (again.content_hash().unwrap(), again.journal_len().unwrap()),
+            (h, n)
+        );
         let cancelled = Model::journal_walk(&p, &d.join("x.ddc"), 1, &mut |_, _| false);
         assert!(cancelled.is_err() && !d.join("x.ddc").exists());
     }
@@ -247,7 +297,13 @@ mod tests {
         let mut m = Model::open(p.to_str().unwrap()).unwrap();
         let lv = m.add_level("L0", 0.0).unwrap();
         let wt = m
-            .add_wall_type("w", &[LayerSpec { material: "m".into(), thickness: 0.2 }])
+            .add_wall_type(
+                "w",
+                &[LayerSpec {
+                    material: "m".into(),
+                    thickness: 0.2,
+                }],
+            )
             .unwrap();
         let spec = |x: f64| WallSpec {
             a: (x, 0.0),
@@ -264,7 +320,11 @@ mod tests {
         let w = Model::journal_walk(&p, &d.join("c.ddc"), 1, &mut go).unwrap();
         let steps: Vec<_> = w.map(|s| s.unwrap()).collect();
         let wall = |s: &WalkStep| -> Vec<(i64, RevealChange)> {
-            s.steps.iter().filter(|x| x.key.0 == "wall").map(|x| (x.key.1, x.change)).collect()
+            s.steps
+                .iter()
+                .filter(|x| x.key.0 == "wall")
+                .map(|x| (x.key.1, x.change))
+                .collect()
         };
         assert_eq!(wall(&steps[0]), vec![(w1, RevealChange::Removed)]);
         assert_eq!(wall(&steps[1]), vec![(w2, RevealChange::Added)]);
@@ -276,8 +336,24 @@ mod tests {
     fn rich(m: &mut Model, base_walls: usize, ops: usize) -> Vec<u64> {
         use crate::{LayerSpec, OpeningSpec, SlabSpec, WallSpec};
         let lv = m.add_level("L0", 0.0).unwrap();
-        let wt = m.add_wall_type("w", &[LayerSpec { material: "m".into(), thickness: 0.2 }]).unwrap();
-        let st = m.add_slab_type("s", &[LayerSpec { material: "c".into(), thickness: 0.25 }]).unwrap();
+        let wt = m
+            .add_wall_type(
+                "w",
+                &[LayerSpec {
+                    material: "m".into(),
+                    thickness: 0.2,
+                }],
+            )
+            .unwrap();
+        let st = m
+            .add_slab_type(
+                "s",
+                &[LayerSpec {
+                    material: "c".into(),
+                    thickness: 0.25,
+                }],
+            )
+            .unwrap();
         let spec = |i: usize| WallSpec {
             a: ((i % 100) as f64 * 5.0, (i / 100) as f64 * 5.0),
             b: ((i % 100) as f64 * 5.0 + 4.0, (i / 100) as f64 * 5.0),
@@ -295,7 +371,13 @@ mod tests {
             match k % 5 {
                 0 => extra.push(m.add_wall(&spec(base_walls + k)).unwrap()),
                 1 => {
-                    let o = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+                    let o = OpeningSpec {
+                        along: 1.0,
+                        width: 0.9,
+                        sill: 0.0,
+                        height: 2.1,
+                        kind: "door".into(),
+                    };
                     m.add_opening(ids[k % ids.len()], &o).unwrap();
                 }
                 2 => {
@@ -309,7 +391,9 @@ mod tests {
                     })
                     .unwrap();
                 }
-                3 => m.delete_wall(extra.pop().unwrap_or(ids[k % ids.len()])).unwrap(),
+                3 => m
+                    .delete_wall(extra.pop().unwrap_or(ids[k % ids.len()]))
+                    .unwrap(),
                 _ => m.set_wall_bulge(ids[(k * 7) % ids.len()], 0.1).unwrap(),
             }
             hashes.push(m.content_hash().unwrap());
@@ -346,7 +430,12 @@ mod tests {
             }
         }
         assert_eq!(i, total, "one step per journal record");
-        assert!(["wall_add", "wall_opening_add", "slab_add"].iter().all(|k| kinds.contains(*k)), "{kinds:?}");
+        assert!(
+            ["wall_add", "wall_opening_add", "slab_add"]
+                .iter()
+                .all(|k| kinds.contains(*k)),
+            "{kinds:?}"
+        );
     }
 
     /// Budget: a 500-operation journal on a 10k-wall model, timeline <= 3 s, first step <= 300 ms.
@@ -364,7 +453,10 @@ mod tests {
         let first_ms = t.elapsed().as_secs_f64() * 1000.0;
         let n = 1 + w.map(|s| s.unwrap()).count();
         let all = t.elapsed().as_secs_f64();
-        eprintln!("journal_walk: {n} steps, first {first_ms:.0} ms, total {all:.2} s ({:?})", first.kind);
+        eprintln!(
+            "journal_walk: {n} steps, first {first_ms:.0} ms, total {all:.2} s ({:?})",
+            first.kind
+        );
         assert!(n >= 500);
         assert!(first_ms <= 300.0 * k, "first step {first_ms:.0} ms");
         assert!(all <= 3.0 * k, "whole scale {all:.2} s");
@@ -376,7 +468,9 @@ mod tests {
         let d = dir("cancel");
         let (_m, p) = live(&d, 5);
         let flag = Arc::new(AtomicBool::new(false));
-        let mut w = Model::journal_walk(&p, &d.join("c.ddc"), 1, &mut go).unwrap().with_cancel(flag.clone());
+        let mut w = Model::journal_walk(&p, &d.join("c.ddc"), 1, &mut go)
+            .unwrap()
+            .with_cancel(flag.clone());
         assert!(w.next().unwrap().is_ok());
         flag.store(true, Ordering::Relaxed);
         assert!(w.next().unwrap().is_err(), "cancelled before the next step");

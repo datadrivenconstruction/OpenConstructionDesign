@@ -19,7 +19,8 @@ impl SelIndex {
     }
     /// True when the index holds exactly the members of `list`.
     pub fn matches(&self, list: &[Sel]) -> bool {
-        list.iter().all(|s| self.0.contains(s)) && self.0.len() == list.iter().collect::<HashSet<_>>().len()
+        list.iter().all(|s| self.0.contains(s))
+            && self.0.len() == list.iter().collect::<HashSet<_>>().len()
     }
 }
 
@@ -65,7 +66,10 @@ pub struct CullCache {
 
 impl CullCache {
     pub fn refresh(&mut self, key: CullKey, ed: &Editor) {
-        if self.key == Some(key) && self.walls.len() == ed.plan.len() && self.slabs.len() == ed.slabs.len() {
+        if self.key == Some(key)
+            && self.walls.len() == ed.plan.len()
+            && self.slabs.len() == ed.slabs.len()
+        {
             return;
         }
         self.walls = ed.plan.iter().map(rings_bb).collect();
@@ -87,7 +91,12 @@ mod tests {
     use ddc_geom::v2;
 
     fn square(x: f64, y: f64) -> Vec<V2> {
-        vec![v2(x, y), v2(x + 1.0, y), v2(x + 1.0, y + 1.0), v2(x, y + 1.0)]
+        vec![
+            v2(x, y),
+            v2(x + 1.0, y),
+            v2(x + 1.0, y + 1.0),
+            v2(x, y + 1.0),
+        ]
     }
 
     #[test]
@@ -146,23 +155,39 @@ mod tests {
         // skewed quads of mixed size; long thin ones cross the view without a vertex inside it
         let mut st = 17u64;
         let mut rnd = move || {
-            st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            st = st
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             (st >> 33) as f64 / (1u64 << 31) as f64
         };
         let items: Vec<Vec<Vec<V2>>> = (0..400)
             .map(|i| {
                 let (x, y) = (rnd() * 60.0 - 10.0, rnd() * 60.0 - 10.0);
-                let (w, h) = if i % 7 == 0 { (80.0, 0.3) } else { (rnd() * 3.0, rnd() * 3.0) };
-                vec![vec![v2(x, y), v2(x + w, y + 0.2), v2(x + w, y + h), v2(x - 0.1, y + h)]]
+                let (w, h) = if i % 7 == 0 {
+                    (80.0, 0.3)
+                } else {
+                    (rnd() * 3.0, rnd() * 3.0)
+                };
+                vec![vec![
+                    v2(x, y),
+                    v2(x + w, y + 0.2),
+                    v2(x + w, y + h),
+                    v2(x - 0.1, y + h),
+                ]]
             })
             .collect();
         let bbs: Vec<Option<Bb>> = items.iter().map(|r| rings_bb(r)).collect();
-        for (a, b) in [(v2(5.0, 5.0), v2(15.0, 12.0)), (v2(-3.0, 20.0), v2(40.0, 21.0))] {
+        for (a, b) in [
+            (v2(5.0, 5.0), v2(15.0, 12.0)),
+            (v2(-3.0, 20.0), v2(40.0, 21.0)),
+        ] {
             let view = view_bb(a, b, 0.0);
-            let inside = |p: &V2| p.x >= view[0] && p.x <= view[2] && p.y >= view[1] && p.y <= view[3];
+            let inside =
+                |p: &V2| p.x >= view[0] && p.x <= view[2] && p.y >= view[1] && p.y <= view[3];
             // unculled: everything with a painted point in the view; culled must draw the same
-            let unculled: Vec<usize> =
-                (0..items.len()).filter(|&i| edge_samples(&items[i]).iter().any(inside)).collect();
+            let unculled: Vec<usize> = (0..items.len())
+                .filter(|&i| edge_samples(&items[i]).iter().any(inside))
+                .collect();
             let culled: Vec<usize> = (0..items.len()).filter(|&i| hits(bbs[i], view)).collect();
             assert!(!unculled.is_empty(), "view sees nothing");
             for i in &unculled {
@@ -179,7 +204,12 @@ mod tests {
     #[test]
     fn plan_paint_20k_walls_zoomed_budget() {
         let bbs: Vec<Option<Bb>> = (0..20_000)
-            .map(|i| rings_bb(&vec![square((i % 200) as f64 * 3.0, (i / 200) as f64 * 3.0)]))
+            .map(|i| {
+                rings_bb(&vec![square(
+                    (i % 200) as f64 * 3.0,
+                    (i / 200) as f64 * 3.0,
+                )])
+            })
             .collect();
         let view = view_bb(v2(0.0, 0.0), v2(20.0, 20.0), 0.2);
         let t = web_time::Instant::now();

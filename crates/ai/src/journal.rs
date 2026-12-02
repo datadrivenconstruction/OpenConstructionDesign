@@ -118,11 +118,19 @@ mod tests {
     fn totals_and_export_carry_every_step() {
         let mut j = TaskJournal::new(&"x".repeat(TASK_CHARS + 50));
         assert_eq!(j.task.chars().count(), TASK_CHARS);
-        j.steps.push(step(1, StepRole::Planner, &["get_context", "create_geometry"], Some(0.25)));
+        j.steps.push(step(
+            1,
+            StepRole::Planner,
+            &["get_context", "create_geometry"],
+            Some(0.25),
+        ));
         j.steps.push(step(2, StepRole::Executor, &[], Some(0.5)));
         j.end = Some("answered".to_string());
         let t = j.totals();
-        assert_eq!((t.steps, t.tool_calls, t.tokens_in, t.tokens_cached), (2, 2, 2000, 1200));
+        assert_eq!(
+            (t.steps, t.tool_calls, t.tokens_in, t.tokens_cached),
+            (2, 2, 2000, 1200)
+        );
         assert_eq!((t.tokens_out, t.ms, t.cost), (100, 240, Some(0.75)));
         let v = j.to_json();
         assert_eq!(v["version"], JOURNAL_VERSION);

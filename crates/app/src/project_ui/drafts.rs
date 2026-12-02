@@ -112,7 +112,10 @@ fn material_name(c: &Catalog, n: &str) -> String {
 
 /// The drafts as lines of the question, in the catalog's language.
 pub fn labels(c: &Catalog, m: &Model) -> Vec<String> {
-    list(m, c.lang == Lang::Ru).iter().map(|d| label(c, d)).collect()
+    list(m, c.lang == Lang::Ru)
+        .iter()
+        .map(|d| label(c, d))
+        .collect()
 }
 
 /// Discard: every draft goes, as Discard in its own window would drop it.

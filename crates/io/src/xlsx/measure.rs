@@ -15,7 +15,9 @@ use ddc_model::Model;
 use rust_xlsxwriter::Workbook;
 
 pub(crate) const MEASURES: &str = "Measures";
-const HEAD: [&str; 8] = ["id", "view", "kind", "value", "unit", "state", "reason", "label"];
+const HEAD: [&str; 8] = [
+    "id", "view", "kind", "value", "unit", "state", "reason", "label",
+];
 
 /// One row of the sheet.
 #[derive(Clone, Debug, PartialEq)]
@@ -44,7 +46,12 @@ pub fn rows(model: &Model) -> Result<Vec<MeasureRow>, String> {
                 // an orphan keeps its last number visible next to the state
                 value: v.or(i.last),
                 unit: i.spec.kind.unit().to_string(),
-                state: if i.driving && reason.is_empty() { "driving" } else { state }.to_string(),
+                state: if i.driving && reason.is_empty() {
+                    "driving"
+                } else {
+                    state
+                }
+                .to_string(),
                 reason,
                 label: i.spec.label.clone(),
             }
@@ -144,13 +151,18 @@ pub fn import_apply(model: &mut Model, path: &Path) -> Result<Vec<String>, Strin
             out.push(format!("Measures id {}: no such measurement", b.id));
             continue;
         };
-        let (Some(x), Some(y)) = (b.value, n.value) else { continue };
+        let (Some(x), Some(y)) = (b.value, n.value) else {
+            continue;
+        };
         if (x - y).abs() <= 1e-6 * y.abs().max(1.0) {
             continue;
         }
         // only a driving measurement's value is editable; the others are reported
         if n.state != "driving" {
-            out.push(format!("Measures id {}: value {x} not applied, the measurement is not driving", b.id));
+            out.push(format!(
+                "Measures id {}: value {x} not applied, the measurement is not driving",
+                b.id
+            ));
             continue;
         }
         if let Err(e) = model.drive_measure(b.id, x, ddc_model::MeasureSide::B) {
@@ -196,7 +208,13 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
         let wt = m
-            .add_wall_type("W", &[LayerSpec { material: "B".into(), thickness: 0.2 }])
+            .add_wall_type(
+                "W",
+                &[LayerSpec {
+                    material: "B".into(),
+                    thickness: 0.2,
+                }],
+            )
             .unwrap();
         // opposite runs, as in a room loop: face 1 of each is its inner face, 3.6 m apart
         let specs: Vec<WallSpec> = [((0.0, 0.0), (6.0, 0.0)), ((6.0, 4.0), (0.0, 4.0))]
@@ -212,7 +230,13 @@ mod tests {
             })
             .collect();
         let w = m.add_walls(&specs).unwrap();
-        let face = |w: i64| A::Dim(DimRef::WallEnd { wall: w, face: 1, end: 0 });
+        let face = |w: i64| {
+            A::Dim(DimRef::WallEnd {
+                wall: w,
+                face: 1,
+                end: 0,
+            })
+        };
         let mk = |m: &mut Model, kind, anchors: &[A]| {
             let s = MeasureSpec {
                 kind,
@@ -223,7 +247,11 @@ mod tests {
             m.add_measure(&s).unwrap()
         };
         mk(&mut m, MeasureKind::Clear, &[face(w[0]), face(w[1])]);
-        mk(&mut m, MeasureKind::Distance, &[A::Point([0.0; 3]), A::Point([3.0, 4.0, 0.0])]);
+        mk(
+            &mut m,
+            MeasureKind::Distance,
+            &[A::Point([0.0; 3]), A::Point([3.0, 4.0, 0.0])],
+        );
         (m, w)
     }
 
@@ -309,7 +337,9 @@ mod tests {
         ws.write_number(2, 3, 9.0).unwrap();
         wb.save(&p).unwrap();
         let y = |m: &Model| -> f64 {
-            m.sql().query_row("SELECT ay FROM wall WHERE id=?1", [w[1]], |r| r.get(0)).unwrap()
+            m.sql()
+                .query_row("SELECT ay FROM wall WHERE id=?1", [w[1]], |r| r.get(0))
+                .unwrap()
         };
         let before = y(&m);
         let steps = m.journal_len().unwrap();
@@ -317,7 +347,10 @@ mod tests {
         assert_eq!(rep.len(), 1, "{rep:?}");
         assert!(rep[0].contains(&format!("id {other}")));
         assert!((rows(&m).unwrap()[0].value.unwrap() - 4.6).abs() < 1e-9);
-        assert!((y(&m) - before - 1.0).abs() < 1e-9, "far wall moved by the change");
+        assert!(
+            (y(&m) - before - 1.0).abs() < 1e-9,
+            "far wall moved by the change"
+        );
         assert_eq!(m.journal_len().unwrap(), steps + 1);
         m.undo().unwrap();
         assert!((rows(&m).unwrap()[0].value.unwrap() - 3.6).abs() < 1e-9);

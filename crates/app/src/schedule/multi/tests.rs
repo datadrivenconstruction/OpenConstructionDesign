@@ -585,7 +585,8 @@ fn group_functions_follow_the_filters() {
     assert!(build(&e, &d, false)
         .notes
         .iter()
-        .any(|n| n.contains("group functions") || n.contains("\u{433}\u{440}\u{443}\u{43f}\u{43f}\u{43e}\u{432}\u{44b}\u{445}")));
+        .any(|n| n.contains("group functions")
+            || n.contains("\u{433}\u{440}\u{443}\u{43f}\u{43f}\u{43e}\u{432}\u{44b}\u{445}")));
 }
 
 fn head_text(g: &[Vec<SheetCell>], r: usize, c: usize) -> String {
@@ -631,11 +632,8 @@ fn shared_headers_are_not_read_from_a_book() {
     let imp = import_grid(&e, &m, U, &name, &grid).unwrap();
     assert!(imp.draft.is_empty(), "{:?}", imp.preview);
     assert_eq!(imp.ambiguous.len(), 1);
-    assert!(imp
-        .preview
-        .refused
-        .iter()
-        .any(|l| l.contains("several") || l.contains("\u{43d}\u{435}\u{441}\u{43a}\u{43e}\u{43b}\u{44c}\u{43a}\u{438}\u{445}")));
+    assert!(imp.preview.refused.iter().any(|l| l.contains("several")
+        || l.contains("\u{43d}\u{435}\u{441}\u{43a}\u{43e}\u{43b}\u{44c}\u{43a}\u{438}\u{445}")));
     let _ = std::fs::remove_file(&p);
 }
 

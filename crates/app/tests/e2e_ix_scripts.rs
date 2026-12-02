@@ -45,8 +45,10 @@ fn all_scripts_pass() {
 }
 
 fn refused_door() -> Editor {
-    let src = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ix/refusal_opening_wider.ixs"))
-        .unwrap();
+    let src = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ix/refusal_opening_wider.ixs"),
+    )
+    .unwrap();
     let mut ed = Editor::new_in_memory().unwrap();
     let r = run(&mut ed, &parse(&src).unwrap());
     assert!(r.ok(), "{:?}", r.failures);

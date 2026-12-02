@@ -75,12 +75,24 @@ pub fn style_hash(d: &Drawing, st: &Style) -> u64 {
     // belt and braces next to the version: an edit generation or a size change never hits
     (d.gen, d.u.lines.len(), d.u.arcs.len(), d.u.fills.len()).hash(&mut h);
     for l in &d.layers {
-        (&l.name, l.visible, l.frozen, l.color, l.file_color, l.halftone).hash(&mut h);
+        (
+            &l.name,
+            l.visible,
+            l.frozen,
+            l.color,
+            l.file_color,
+            l.halftone,
+        )
+            .hash(&mut h);
     }
     st.fg.to_array().hash(&mut h);
     st.paper.to_array().hash(&mut h);
     st.ppp.to_bits().hash(&mut h);
-    (st.opts.feathering, st.opts.feathering_size_in_pixels.to_bits()).hash(&mut h);
+    (
+        st.opts.feathering,
+        st.opts.feathering_size_in_pixels.to_bits(),
+    )
+        .hash(&mut h);
     h.finish()
 }
 
@@ -199,8 +211,12 @@ pub fn build(d: &Drawing, (lo, hi): (V2, V2), s0: f64, st: &Style) -> Tess {
     let (span_x, span_y) = ((hi.x - lo.x).max(1e-9), (hi.y - lo.y).max(1e-9));
     let (wx, wy) = ((span_x * s0) as f32, (span_y * s0) as f32);
     let cell = |p: Pos2| {
-        let cx = ((p.x / wx) * GRID as f32).floor().clamp(0.0, GRID as f32 - 1.0) as usize;
-        let cy = ((-p.y / wy) * GRID as f32).floor().clamp(0.0, GRID as f32 - 1.0) as usize;
+        let cx = ((p.x / wx) * GRID as f32)
+            .floor()
+            .clamp(0.0, GRID as f32 - 1.0) as usize;
+        let cy = ((-p.y / wy) * GRID as f32)
+            .floor()
+            .clamp(0.0, GRID as f32 - 1.0) as usize;
         cy * GRID + cx
     };
     let mut fills: Vec<Mesh> = (0..GRID * GRID).map(|_| Mesh::default()).collect();
@@ -347,9 +363,15 @@ mod tests {
     fn a_new_version_misses_and_drops_the_old_entry() {
         let mut ds = one();
         ds.tess_warm(1, 40.0, &st());
-        let old = key_of(&mut ds.tess.borrow_mut(), ds.version, &ds.list[0], 40.0, &st())
-            .unwrap()
-            .0;
+        let old = key_of(
+            &mut ds.tess.borrow_mut(),
+            ds.version,
+            &ds.list[0],
+            40.0,
+            &st(),
+        )
+        .unwrap()
+        .0;
         ds.touch();
         assert!(!ds.tess_warm(1, 40.0, &st()));
         assert_eq!(ds.tess_builds(), 2);
@@ -379,7 +401,15 @@ mod tests {
         assert!(!ds.tess_warm(lv, 40.0, &st()), "undo: miss");
         assert_eq!(ds.tess_builds(), n + 2);
         // a reload adds a drawing with a new id: its own entry is built
-        ds.add(&doc, "p2", None, lv, Some(0.001), Origin::AsIs, v2(0.0, 0.0));
+        ds.add(
+            &doc,
+            "p2",
+            None,
+            lv,
+            Some(0.001),
+            Origin::AsIs,
+            v2(0.0, 0.0),
+        );
         assert!(!ds.tess_warm(lv, 40.0, &st()), "reload: miss");
     }
 
@@ -390,7 +420,10 @@ mod tests {
         assert_ne!(bucket(40.0), bucket(80.0));
         assert!(!ds.tess_warm(1, 80.0, &st()));
         assert_eq!(ds.tess_builds(), 2);
-        assert!(ds.tess_warm(1, 40.0, &st()), "zooming back reuses the first bucket");
+        assert!(
+            ds.tess_warm(1, 40.0, &st()),
+            "zooming back reuses the first bucket"
+        );
         assert_eq!(ds.tess_builds(), 2);
     }
 

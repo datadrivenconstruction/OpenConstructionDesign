@@ -80,8 +80,21 @@ pub fn input_json(inp: &CalcInput, opt: &Options) -> J {
     let fr = &inp.frame;
     let load = |l: &FLoad| match l {
         FLoad::Node { node, f } => json!(["node", node, f]),
-        FLoad::Point { member, a, f, m, axes } => json!(["point", member, a, f, m, ax(*axes)]),
-        FLoad::Dist { member, a, b, w1, w2, axes } => {
+        FLoad::Point {
+            member,
+            a,
+            f,
+            m,
+            axes,
+        } => json!(["point", member, a, f, m, ax(*axes)]),
+        FLoad::Dist {
+            member,
+            a,
+            b,
+            w1,
+            w2,
+            axes,
+        } => {
             json!(["dist", member, a, b, w1, w2, ax(*axes)])
         }
         FLoad::SelfWeight { dir, g } => json!(["sw", dir, g]),
@@ -166,7 +179,11 @@ pub fn frame_from_json(j: &J) -> Option<Frame> {
     }
     for m in arr("materials") {
         let a = m.as_array()?;
-        fr.materials.push(Material { e: f(&a[0])?, g: f(&a[1])?, density: f(&a[2])? });
+        fr.materials.push(Material {
+            e: f(&a[0])?,
+            g: f(&a[1])?,
+            density: f(&a[2])?,
+        });
     }
     for s in arr("sections") {
         let a = s.as_array()?;
@@ -205,11 +222,17 @@ pub fn frame_from_json(j: &J) -> Option<Frame> {
         fr.supports.push(Support::new(u(s.get("n")?)?, dof));
     }
     for c in arr("cases") {
-        let mut lc = LoadCase { name: c.get("name")?.as_str()?.to_string(), loads: vec![] };
+        let mut lc = LoadCase {
+            name: c.get("name")?.as_str()?.to_string(),
+            loads: vec![],
+        };
         for l in c.get("loads")?.as_array()? {
             let a = l.as_array()?;
             lc.loads.push(match a.first()?.as_str()? {
-                "node" => FLoad::Node { node: u(&a[1])?, f: a6(&a[2])? },
+                "node" => FLoad::Node {
+                    node: u(&a[1])?,
+                    f: a6(&a[2])?,
+                },
                 "point" => FLoad::Point {
                     member: u(&a[1])?,
                     a: f(&a[2])?,
@@ -225,7 +248,10 @@ pub fn frame_from_json(j: &J) -> Option<Frame> {
                     w2: a3(&a[5])?,
                     axes: axes_of(&a[6])?,
                 },
-                "sw" => FLoad::SelfWeight { dir: a3(&a[1])?, g: f(&a[2])? },
+                "sw" => FLoad::SelfWeight {
+                    dir: a3(&a[1])?,
+                    g: f(&a[2])?,
+                },
                 _ => return None,
             });
         }
@@ -237,7 +263,10 @@ pub fn frame_from_json(j: &J) -> Option<Frame> {
             let p = p.as_array()?;
             factors.push((u(&p[0])?, f(&p[1])?));
         }
-        fr.combos.push(Combo { name: c.get("name")?.as_str()?.to_string(), factors });
+        fr.combos.push(Combo {
+            name: c.get("name")?.as_str()?.to_string(),
+            factors,
+        });
     }
     Some(fr)
 }
@@ -251,11 +280,23 @@ pub fn input_hash(bytes: &[u8]) -> String {
 fn map_fem(inp: &CalcInput, e: FemError) -> Issue {
     match e {
         FemError::Mechanism { node, dof } => {
-            let key = inp.node_keys.get(node).cloned().unwrap_or_else(|| format!("#{node}"));
-            Issue::block("unstable", key, format!("{} has no stiffness", DOF[dof % 6]))
+            let key = inp
+                .node_keys
+                .get(node)
+                .cloned()
+                .unwrap_or_else(|| format!("#{node}"));
+            Issue::block(
+                "unstable",
+                key,
+                format!("{} has no stiffness", DOF[dof % 6]),
+            )
         }
         FemError::Release { member, dof } => {
-            let key = inp.seg_keys.get(member).cloned().unwrap_or_else(|| format!("#{member}"));
+            let key = inp
+                .seg_keys
+                .get(member)
+                .cloned()
+                .unwrap_or_else(|| format!("#{member}"));
             let end = if dof < 6 { "start" } else { "end" };
             let note = format!("released {} at the {end} is loaded", DOF[dof % 6]);
             Issue::block("unstable", key, note)
@@ -342,7 +383,8 @@ pub fn solve_input(inp: CalcInput, opt: &Options) -> Result<RunOutcome, CalcErro
 
 fn sets(inp: &CalcInput) -> Vec<String> {
     let c = inp.case_ids.iter().map(|i| format!("lc:{i}"));
-    c.chain(inp.combo_ids.iter().map(|i| format!("co:{i}"))).collect()
+    c.chain(inp.combo_ids.iter().map(|i| format!("co:{i}")))
+        .collect()
 }
 
 /// Result blobs: nodes (displacements), reactions, members (end forces, local).
@@ -376,9 +418,18 @@ pub fn result_blobs(o: &RunOutcome) -> Vec<(&'static str, Vec<u8>)> {
             "rows": rows, "cols": cols, "units": "SI" })
     };
     vec![
-        ("nodes", write_blob(&h("nodes", json!(inp.node_keys), json!(cols_n)), &nodes)),
-        ("reactions", write_blob(&h("reactions", json!(sup_keys), json!(cols_r)), &reac)),
-        ("members", write_blob(&h("members", json!(inp.seg_keys), json!(cols_m)), &memb)),
+        (
+            "nodes",
+            write_blob(&h("nodes", json!(inp.node_keys), json!(cols_n)), &nodes),
+        ),
+        (
+            "reactions",
+            write_blob(&h("reactions", json!(sup_keys), json!(cols_r)), &reac),
+        ),
+        (
+            "members",
+            write_blob(&h("members", json!(inp.seg_keys), json!(cols_m)), &memb),
+        ),
     ]
 }
 

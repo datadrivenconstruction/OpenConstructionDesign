@@ -126,7 +126,11 @@ fn rmf_closes_on_a_planar_circle_without_drift() {
     // a planar RMF keeps a fixed angle to the plane normal all the way round
     let first = sts.st[0].u.dot(n);
     for s in &sts.st {
-        assert!((s.u.dot(n) - first).abs() < 1e-9, "{} vs {first}", s.u.dot(n));
+        assert!(
+            (s.u.dot(n) - first).abs() < 1e-9,
+            "{} vs {first}",
+            s.u.dot(n)
+        );
     }
     // and the profile ring at the seam meets the first one
     let q = v2(0.1, 0.05);
@@ -163,7 +167,10 @@ fn rmf_on_a_helix_is_continuous_and_spins_by_torsion() {
         total += d;
     }
     let want = -tau * sts.length;
-    assert!((total - want).abs() < 1e-6 * want.abs(), "{total} vs {want}");
+    assert!(
+        (total - want).abs() < 1e-6 * want.abs(),
+        "{total} vs {want}"
+    );
 }
 
 #[test]
@@ -232,7 +239,12 @@ fn twist_along_an_s_curve() {
 
 #[test]
 fn scale_law_volume_is_exact() {
-    let mut sm = Smooth::new(v3(0.0, 0.0, 0.0), vec![Seg::Line { to: v3(4.0, 0.0, 0.0) }]);
+    let mut sm = Smooth::new(
+        v3(0.0, 0.0, 0.0),
+        vec![Seg::Line {
+            to: v3(4.0, 0.0, 0.0),
+        }],
+    );
     sm.scale = Law::Ease(1.0, 0.5);
     let q = gsolid::quantities(&sweep(rect(0.2, 0.2), sm.clone())).unwrap();
     let want = 0.04 * 4.0 * gauss(0.0, 1.0, |t| sm.scale.at(t).powi(2));
@@ -262,12 +274,16 @@ fn kinks_are_mitred_and_curves_are_not() {
     let sm = Smooth::new(
         v3(0.0, 0.0, 0.0),
         vec![
-            Seg::Line { to: v3(2.0, 0.0, 0.0) },
+            Seg::Line {
+                to: v3(2.0, 0.0, 0.0),
+            },
             Seg::Arc {
                 via: v3(2.0 + 2f64.sqrt(), 2.0 - 2f64.sqrt(), 0.0),
                 to: v3(4.0, 2.0, 0.0),
             },
-            Seg::Line { to: v3(4.0, 4.0, 1.0) },
+            Seg::Line {
+                to: v3(4.0, 4.0, 1.0),
+            },
         ],
     );
     let sts = stations(&sm, 1e-3, 0.05).unwrap();

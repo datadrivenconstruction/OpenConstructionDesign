@@ -88,7 +88,11 @@ fn ifc_source(source: &str) -> bool {
 /// `uid:<meta.project_uid>`, or empty when the model has no tag.
 fn project_tag(model: &Model) -> String {
     let t = super::post::project_salt(model);
-    if t.is_empty() { t } else { format!("uid:{t}") }
+    if t.is_empty() {
+        t
+    } else {
+        format!("uid:{t}")
+    }
 }
 
 /// Candidate GlobalId of one `ext_ref` row, with its rank (0 = main project, lower is better).
@@ -441,13 +445,7 @@ mod tests {
 #110=IFCSITE('0000000000000000000016',$,'S',$,$,$,$,$,.ELEMENT.,$,$,$,$,$);
 #111=IFCBUILDING('0000000000000000000017',$,'B',$,$,$,$,$,.ELEMENT.,$,$,$);
 ";
-        let src = SAMPLE_2X3.replacen(
-            "ENDSEC;\nEND-ISO",
-            &format!(
-                "{EXTRA}ENDSEC;\nEND-ISO"
-            ),
-            1,
-        );
+        let src = SAMPLE_2X3.replacen("ENDSEC;\nEND-ISO", &format!("{EXTRA}ENDSEC;\nEND-ISO"), 1);
         let mut m = Model::open(":memory:").unwrap();
         import_ifc(&mut m, src.as_bytes()).unwrap();
         m

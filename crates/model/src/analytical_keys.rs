@@ -58,7 +58,10 @@ fn prio(kind: &str) -> u8 {
 }
 
 fn kind_ord(kind: &str) -> usize {
-    ADJ_KINDS.iter().position(|k| k.0 == kind).unwrap_or(ADJ_KINDS.len())
+    ADJ_KINDS
+        .iter()
+        .position(|k| k.0 == kind)
+        .unwrap_or(ADJ_KINDS.len())
 }
 
 type Rank = (u8, usize, i64);
@@ -200,7 +203,10 @@ pub(crate) fn read(db: &Connection) -> Result<Vec<AnOverride>, Error> {
 /// Tolerances with the `global` overrides `merge` and `snap` applied.
 pub(crate) fn tolerances(ovs: &[AnOverride], mut tol: Tolerances) -> Tolerances {
     for o in ovs.iter().filter(|o| o.target == "global") {
-        let v = o.value.as_f64().filter(|x| x.is_finite() && *x > 0.0 && *x <= 1.0);
+        let v = o
+            .value
+            .as_f64()
+            .filter(|x| x.is_finite() && *x > 0.0 && *x <= 1.0);
         match (o.field.as_str(), v) {
             ("merge", Some(x)) => tol.merge = x,
             ("snap", Some(x)) => tol.snap = x,
@@ -215,7 +221,11 @@ fn f3(v: Option<&J>) -> Option<V3> {
     if a.len() != 3 {
         return None;
     }
-    let x: Vec<f64> = a.iter().filter_map(J::as_f64).filter(|x| x.is_finite()).collect();
+    let x: Vec<f64> = a
+        .iter()
+        .filter_map(J::as_f64)
+        .filter(|x| x.is_finite())
+        .collect();
     (x.len() == 3).then(|| v3(x[0], x[1], x[2]))
 }
 
@@ -262,11 +272,15 @@ fn find_node(
             agree = false;
             break;
         };
-        let n = a.members.iter().find(|m| m.key == mk).and_then(|m| match wh {
-            "start" => m.nodes.first().copied(),
-            "end" => m.nodes.last().copied(),
-            _ => None,
-        });
+        let n = a
+            .members
+            .iter()
+            .find(|m| m.key == mk)
+            .and_then(|m| match wh {
+                "start" => m.nodes.first().copied(),
+                "end" => m.nodes.last().copied(),
+                _ => None,
+            });
         match (n, hit) {
             (Some(n), None) => hit = Some(n),
             (Some(n), Some(h)) if n == h => {}
@@ -302,7 +316,11 @@ fn type_section(db: &Connection, a: &mut Analytical, t: i64) -> Result<Option<us
     let Some((name, shape)) = row else {
         return Ok(None);
     };
-    if let Some(i) = a.sections.iter().position(|s| s.name == name && s.shape == shape) {
+    if let Some(i) = a
+        .sections
+        .iter()
+        .position(|s| s.name == name && s.shape == shape)
+    {
         return Ok(Some(i));
     }
     let Some(sh) = Shape::parse(&shape) else {
@@ -321,7 +339,11 @@ fn type_section(db: &Connection, a: &mut Analytical, t: i64) -> Result<Option<us
 }
 
 fn inline_section(a: &mut Analytical, v: &J) -> Option<usize> {
-    let g = |k: &str| v.get(k).and_then(J::as_f64).filter(|x| x.is_finite() && *x > 0.0);
+    let g = |k: &str| {
+        v.get(k)
+            .and_then(J::as_f64)
+            .filter(|x| x.is_finite() && *x > 0.0)
+    };
     let (area, iy, iz, j) = (g("A")?, g("Iy")?, g("Iz")?, g("J")?);
     let props = SectionProps {
         area,
@@ -338,7 +360,11 @@ fn inline_section(a: &mut Analytical, v: &J) -> Option<usize> {
     };
     a.sections.push(AnSection {
         name: "engineer-defined".into(),
-        shape: v.get("shape").and_then(J::as_str).unwrap_or("inline").to_string(),
+        shape: v
+            .get("shape")
+            .and_then(J::as_str)
+            .unwrap_or("inline")
+            .to_string(),
         area,
         iy,
         iz,
@@ -348,7 +374,12 @@ fn inline_section(a: &mut Analytical, v: &J) -> Option<usize> {
 }
 
 fn issue(a: &mut Analytical, code: &'static str, kind: &'static str, id: i64, node: Option<usize>) {
-    a.issues.push(AnIssue { code, kind, id, node });
+    a.issues.push(AnIssue {
+        code,
+        kind,
+        id,
+        node,
+    });
 }
 
 /// Applies the override layer to a freshly built model; fills `a.overrides`.
@@ -385,9 +416,8 @@ pub(crate) fn apply(
                         }
                         None => false,
                     },
-                    "merge_with" => match o.value.as_str().and_then(|k| {
-                        find_node(a, k, None, tol)
-                    }) {
+                    "merge_with" => match o.value.as_str().and_then(|k| find_node(a, k, None, tol))
+                    {
                         Some((b, _)) if b != n => {
                             merge(a, n, b);
                             true
@@ -400,7 +430,16 @@ pub(crate) fn apply(
                     }
                     _ => false,
                 };
-                mark(o, if !ok { "invalid" } else if re { "re_anchored" } else { "applied" });
+                mark(
+                    o,
+                    if !ok {
+                        "invalid"
+                    } else if re {
+                        "re_anchored"
+                    } else {
+                        "applied"
+                    },
+                );
             }
             _ => late.push(o),
         }
@@ -425,7 +464,11 @@ pub(crate) fn apply(
             Some('p') => panel(a, o),
             _ => "invalid",
         };
-        let st = if st == "orphaned" && o.locked { "conflicting" } else { st };
+        let st = if st == "orphaned" && o.locked {
+            "conflicting"
+        } else {
+            st
+        };
         mark(o, st);
     }
     for u in &used {
@@ -574,7 +617,11 @@ fn member(
             None => false,
         },
         "buckling" => {
-            let g = |k: &str| v.get(k).and_then(J::as_f64).filter(|x| x.is_finite() && *x > 0.0);
+            let g = |k: &str| {
+                v.get(k)
+                    .and_then(J::as_f64)
+                    .filter(|x| x.is_finite() && *x > 0.0)
+            };
             a.members[i].buckling = [g("ky"), g("kz"), g("Ly"), g("Lz")];
             true
         }
@@ -682,8 +729,14 @@ fn panel(a: &mut Analytical, o: &AnOverride) -> &'static str {
     let v = &o.value;
     let ok = match o.field.as_str() {
         "role" => {
-            const ROLES: [&str; 6] =
-                ["load_only", "line_support", "shell", "plate", "membrane", "excluded"];
+            const ROLES: [&str; 6] = [
+                "load_only",
+                "line_support",
+                "shell",
+                "plate",
+                "membrane",
+                "excluded",
+            ];
             match v.as_str().and_then(|s| ROLES.iter().find(|r| **r == s)) {
                 Some(r) => {
                     a.panels[j].role = r;
@@ -742,20 +795,40 @@ fn finish(db: &Connection, a: &mut Analytical, _tol: Tolerances) -> Result<(), E
             m.releases[1][4] = true;
             m.releases[1][5] = true;
         }
-        let rel = |r: &[bool; 6]| if r[4] && r[5] { Release::Pinned } else { Release::Fixed };
+        let rel = |r: &[bool; 6]| {
+            if r[4] && r[5] {
+                Release::Pinned
+            } else {
+                Release::Fixed
+            }
+        };
         m.release = (rel(&m.releases[0]), rel(&m.releases[1]));
         if m.role == "excluded" {
             continue;
         }
         if m.section.is_none() {
-            extra.push(AnIssue { code: "no_section", kind: m.kind, id: m.id, node: None });
+            extra.push(AnIssue {
+                code: "no_section",
+                kind: m.kind,
+                id: m.id,
+                node: None,
+            });
         }
         if !has_modulus(db, &m.material)? {
-            extra.push(AnIssue { code: "no_material", kind: m.kind, id: m.id, node: None });
+            extra.push(AnIssue {
+                code: "no_material",
+                kind: m.kind,
+                id: m.id,
+                node: None,
+            });
         }
     }
     for s in &mut a.supports {
-        s.kind = if s.fixed.iter().all(|f| *f) { Release::Fixed } else { Release::Pinned };
+        s.kind = if s.fixed.iter().all(|f| *f) {
+            Release::Fixed
+        } else {
+            Release::Pinned
+        };
     }
     a.issues.extend(extra);
     Ok(())

@@ -21,7 +21,10 @@ fn type_layer_queries() {
 fn wall_attachments_and_stacks() {
     let mut f = fx();
     let w = f.walls[0];
-    assert!(f.m.wall_stack_tiers(w, 3.0).unwrap().is_none(), "plain wall has no tiers");
+    assert!(
+        f.m.wall_stack_tiers(w, 3.0).unwrap().is_none(),
+        "plain wall has no tiers"
+    );
     // detaching a wall that is not attached is a no-op that undoes cleanly
     f.m.detach_wall_from_slab(w, WallSide::Top).unwrap();
     f.m.detach_wall_from_slab(w, WallSide::Base).unwrap();
@@ -33,7 +36,10 @@ fn wall_attachments_and_stacks() {
 fn slab_shape_mesh_of_flat_slab() {
     let mut f = fx();
     let s = slab(&mut f);
-    assert!(f.m.slab_shape_mesh(s).unwrap().is_none(), "no shape sketched");
+    assert!(
+        f.m.slab_shape_mesh(s).unwrap().is_none(),
+        "no shape sketched"
+    );
     assert!(f.m.slab_shape_mesh(9999).is_err() || f.m.slab_shape_mesh(9999).unwrap().is_none());
 }
 

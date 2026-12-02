@@ -155,9 +155,7 @@ fn mesh_class(
         .unwrap_or("IFCBUILDINGELEMENTPROXY");
     let same = src.as_deref() == Some(class);
     let predefined = prop("IFC.PredefinedType")
-        .filter(|p| {
-            same && !p.is_empty() && p.bytes().all(|b| b.is_ascii_uppercase() || b == b'_')
-        })
+        .filter(|p| same && !p.is_empty() && p.bytes().all(|b| b.is_ascii_uppercase() || b == b'_'))
         .unwrap_or_else(|| "NOTDEFINED".into());
     let object_type = prop("IFC.ObjectType").filter(|t| same && !t.is_empty());
     // the source's Tag (a mark or an authoring id) belongs to the element, whatever its class
@@ -306,7 +304,12 @@ pub(super) fn all(
         }
         if !mat.is_empty() {
             let m = c.material(mat);
-            c.rel("IFCRELASSOCIATESMATERIAL", &format!("{table}-mat"), *id, &[super::list(&[ent]), r(m)]);
+            c.rel(
+                "IFCRELASSOCIATESMATERIAL",
+                &format!("{table}-mat"),
+                *id,
+                &[super::list(&[ent]), r(m)],
+            );
         }
         out.push(ent);
     }
@@ -474,7 +477,12 @@ pub(super) fn all(
         let (own, cat) = model.mesh_material_of(m.id).map_err(e)?;
         if let Some(name) = own.or(cat).filter(|n| !n.is_empty()) {
             let mat = c.material(&name);
-            c.rel("IFCRELASSOCIATESMATERIAL", "mesh-mat", m.id, &[super::list(&[ent]), r(mat)]);
+            c.rel(
+                "IFCRELASSOCIATESMATERIAL",
+                "mesh-mat",
+                m.id,
+                &[super::list(&[ent]), r(mat)],
+            );
         }
         out.push(ent);
     }

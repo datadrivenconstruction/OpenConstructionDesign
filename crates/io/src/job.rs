@@ -133,7 +133,8 @@ impl Progress {
 
     fn note(&self, f: f32) {
         // positive f32 bits order like the numbers
-        self.high.fetch_max(f.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+        self.high
+            .fetch_max(f.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
     }
 
     pub fn set_total(&self, t: u64) {
@@ -228,7 +229,10 @@ mod tests {
         p.set(100);
         assert!((p.fraction() - 0.45).abs() < 1e-6);
         let mut last = 0.0;
-        for (i, key) in ["job.stage.plan", "job.stage.commit"].into_iter().enumerate() {
+        for (i, key) in ["job.stage.plan", "job.stage.commit"]
+            .into_iter()
+            .enumerate()
+        {
             let lo = 0.45 + i as f32 * 0.25;
             p.phase(key, lo, lo + 0.25);
             p.set_total(7);

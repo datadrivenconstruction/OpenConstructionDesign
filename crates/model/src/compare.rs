@@ -42,7 +42,10 @@ pub(crate) fn table_counts(db: &Connection, snap: &Path) -> Result<Vec<TableDiff
             };
             // columns of both files: a snapshot from before a column was added still compares
             let b = cols("snap")?;
-            let a: Vec<String> = cols("main")?.into_iter().filter(|c| b.contains(c)).collect();
+            let a: Vec<String> = cols("main")?
+                .into_iter()
+                .filter(|c| b.contains(c))
+                .collect();
             if !a.iter().any(|c| c == "id") {
                 continue;
             }
@@ -319,7 +322,10 @@ fn diff_on(db: &Connection, copy: &Path) -> Result<VersionDiff, Error> {
                     ch.extend(x);
                 }
                 if !ch.is_empty() {
-                    found.insert((n.clone(), here, false), (DiffKind::Differs, Some(there), ch));
+                    found.insert(
+                        (n.clone(), here, false),
+                        (DiffKind::Differs, Some(there), ch),
+                    );
                 }
             }
         }
@@ -380,10 +386,18 @@ impl Model {
             .iter()
             .map(|t| t.name.as_str())
             .chain(s.children.iter().map(|c| c.spec.table))
-            .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"]);
+            .chain([
+                "merge_peer",
+                "merge_map",
+                "view_phase",
+                "view_option",
+                "calc_settings",
+            ]);
         let mut h = crate::source::fnv(b"");
         for n in names {
-            let mut st = self.db.prepare(&format!("SELECT rowid, * FROM {} ORDER BY rowid", q(n)))?;
+            let mut st = self
+                .db
+                .prepare(&format!("SELECT rowid, * FROM {} ORDER BY rowid", q(n)))?;
             let width = st.column_count();
             let mut rows = st.query([])?;
             while let Some(r) = rows.next()? {
@@ -409,7 +423,10 @@ impl Model {
 /// the current phase, the 3D view style), the random project identity, the schema version and
 /// the import bookkeeping of sources (`src_shared_*`, like the `src_*` tables).
 pub(crate) fn content_meta_key(k: &str) -> bool {
-    let state = matches!(k, "phase_current" | "project_uid" | "schema_version" | "view3d.style");
+    let state = matches!(
+        k,
+        "phase_current" | "project_uid" | "schema_version" | "view3d.style"
+    );
     !state && !k.starts_with("view:") && !k.starts_with("pref:") && !k.starts_with("src_shared_")
 }
 

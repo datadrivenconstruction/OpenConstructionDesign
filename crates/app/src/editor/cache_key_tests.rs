@@ -13,8 +13,10 @@ fn names(ed: &Editor) -> Vec<String> {
 }
 
 fn add_level(ed: &mut Editor, name: &'static str, z: f64) {
-    ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.add_level(name, z).map(|_| ()))))
-        .unwrap();
+    ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+        m.add_level(name, z).map(|_| ())
+    })))
+    .unwrap();
 }
 
 #[test]
@@ -23,9 +25,17 @@ fn rows_read_inside_a_rolled_back_transaction_are_not_kept() {
     let before = names(&ed);
     ed.model.sql().execute_batch("BEGIN").unwrap();
     ed.model.add_level("Trial", 9.0).unwrap();
-    assert_eq!(names(&ed).len(), before.len() + 1, "the open transaction is read");
+    assert_eq!(
+        names(&ed).len(),
+        before.len() + 1,
+        "the open transaction is read"
+    );
     ed.model.sql().execute_batch("ROLLBACK").unwrap();
-    assert_eq!(names(&ed), before, "ROLLBACK keeps total_changes: the cache must not");
+    assert_eq!(
+        names(&ed),
+        before,
+        "ROLLBACK keeps total_changes: the cache must not"
+    );
 }
 
 #[test]
@@ -94,7 +104,10 @@ fn a_new_model_never_reuses_a_revision_of_a_level_walk() {
     let mut m = Model::open(":memory:").unwrap();
     Editor::seed_model_in(&mut m, false).unwrap();
     ed.replace_model(m).unwrap();
-    assert!(ed.revision > walked, "a revision read under the old connection");
+    assert!(
+        ed.revision > walked,
+        "a revision read under the old connection"
+    );
     assert_eq!(names(&ed).len(), 1, "the new model's levels");
 }
 

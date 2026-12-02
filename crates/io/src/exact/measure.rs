@@ -20,7 +20,11 @@ const GL: [(f64, f64); 6] = [
 ];
 
 fn spans(knots: &[f64]) -> Vec<(f64, f64)> {
-    knots.windows(2).filter(|w| w[1] > w[0]).map(|w| (w[0], w[1])).collect()
+    knots
+        .windows(2)
+        .filter(|w| w[1] > w[0])
+        .map(|w| (w[0], w[1]))
+        .collect()
 }
 
 /// Integral of p x dp along the curve over its whole domain.

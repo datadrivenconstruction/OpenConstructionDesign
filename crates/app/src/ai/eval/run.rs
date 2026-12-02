@@ -14,7 +14,9 @@ use crate::ai::validate::{IssueLevel, PlanIssue};
 use crate::ai::{headless, SessionCfg, UiSession, ViewCtx};
 use crate::editor::Editor;
 use ddc_ai::fake::{RecordingProvider, ReplayProvider};
-use ddc_ai::{build_provider, AuthKind, EgressGuard, Limits, Profile, Protocol, Provider, Secret, ToolCalling};
+use ddc_ai::{
+    build_provider, AuthKind, EgressGuard, Limits, Profile, Protocol, Provider, Secret, ToolCalling,
+};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -58,7 +60,11 @@ impl ProviderFactory for ReplayFactory {
     fn make(&self, case: &Case) -> Result<Made, String> {
         let r = replay::load(&self.root, &case.id)?;
         let rp = ReplayProvider::new(r);
-        Ok(Made { provider: rp.clone(), replay: Some(rp), rec: None })
+        Ok(Made {
+            provider: rp.clone(),
+            replay: Some(rp),
+            rec: None,
+        })
     }
 }
 
@@ -72,9 +78,17 @@ impl ProviderFactory for LiveFactory {
     fn make(&self, _: &Case) -> Result<Made, String> {
         if self.record {
             let rec = RecordingProvider::new(self.provider.clone());
-            Ok(Made { provider: rec.clone(), replay: None, rec: Some(rec) })
+            Ok(Made {
+                provider: rec.clone(),
+                replay: None,
+                rec: Some(rec),
+            })
         } else {
-            Ok(Made { provider: self.provider.clone(), replay: None, rec: None })
+            Ok(Made {
+                provider: self.provider.clone(),
+                replay: None,
+                rec: None,
+            })
         }
     }
 }
@@ -82,19 +96,33 @@ impl ProviderFactory for LiveFactory {
 /// A provider from a JSON profile file (`base_url`, `auth_header`, `headers`, `model`,
 /// `prices.input/output`); the key is read from `DDC_AI_KEY` here and goes nowhere else.
 pub fn live_provider(profile_file: &Path) -> Result<(Profile, Arc<dyn Provider>), String> {
-    let t = std::fs::read_to_string(profile_file).map_err(|e| format!("{}: {e}", profile_file.display()))?;
-    let pf: serde_json::Value = serde_json::from_str(&t).map_err(|e| format!("{}: {e}", profile_file.display()))?;
+    let t = std::fs::read_to_string(profile_file)
+        .map_err(|e| format!("{}: {e}", profile_file.display()))?;
+    let pf: serde_json::Value =
+        serde_json::from_str(&t).map_err(|e| format!("{}: {e}", profile_file.display()))?;
     let key = std::env::var("DDC_AI_KEY").map_err(|_| "set DDC_AI_KEY".to_string())?;
-    let s = |k: &str| pf[k].as_str().map(str::to_string).ok_or(format!("profile: no {k}"));
+    let s = |k: &str| {
+        pf[k]
+            .as_str()
+            .map(str::to_string)
+            .ok_or(format!("profile: no {k}"))
+    };
     let base_url = s("base_url")?;
-    let host = base_url.split("://").nth(1).and_then(|r| r.split('/').next()).unwrap_or("").to_string();
+    let host = base_url
+        .split("://")
+        .nth(1)
+        .and_then(|r| r.split('/').next())
+        .unwrap_or("")
+        .to_string();
     let profile = Profile {
         id: "eval".into(),
         name: "eval".into(),
         protocol: Protocol::ContentBlocks,
         base_url,
         model: s("model")?,
-        auth: AuthKind::Header { name: s("auth_header")? },
+        auth: AuthKind::Header {
+            name: s("auth_header")?,
+        },
         extra_headers: pf["headers"]
             .as_object()
             .into_iter()
@@ -110,8 +138,12 @@ pub fn live_provider(profile_file: &Path) -> Result<(Profile, Arc<dyn Provider>)
         executor: None,
         reach: None,
     };
-    let guard = EgressGuard { local_only: false, consented_host: Some(host) };
-    let provider = build_provider(&profile, Some(Secret::new(key)), guard).map_err(|e| format!("provider: {e:?}"))?;
+    let guard = EgressGuard {
+        local_only: false,
+        consented_host: Some(host),
+    };
+    let provider = build_provider(&profile, Some(Secret::new(key)), guard)
+        .map_err(|e| format!("provider: {e:?}"))?;
     Ok((profile, provider))
 }
 
@@ -127,7 +159,10 @@ fn view_of(ed: &Editor) -> ViewCtx {
 }
 
 fn op_rows(ed: &Editor) -> i64 {
-    ed.model.sql().query_row("SELECT count(*) FROM op", [], |r| r.get(0)).unwrap_or(0)
+    ed.model
+        .sql()
+        .query_row("SELECT count(*) FROM op", [], |r| r.get(0))
+        .unwrap_or(0)
 }
 
 /// Opens the case's base into `ed`; `Ok(false)` for an empty project.
@@ -135,16 +170,22 @@ fn open_base(ed: &mut Editor, case: &Case, o: &Opts) -> Result<bool, String> {
     let src = match case.base.as_str() {
         "" | "empty" => return Ok(false),
         b => match b.strip_prefix('@') {
-            Some(id) => o.out.as_ref().ok_or("a base from an earlier case needs --out")?.join(format!("{id}.ddc")),
+            Some(id) => o
+                .out
+                .as_ref()
+                .ok_or("a base from an earlier case needs --out")?
+                .join(format!("{id}.ddc")),
             None => evals_dir().join(b),
         },
     };
     if !src.is_file() {
         return Err(format!("base {} is missing", src.display()));
     }
-    let copy = std::env::temp_dir().join(format!("ddc_eval_{}_{}.ddc", case.id, std::process::id()));
+    let copy =
+        std::env::temp_dir().join(format!("ddc_eval_{}_{}.ddc", case.id, std::process::id()));
     std::fs::copy(&src, &copy).map_err(|e| format!("{}: {e}", src.display()))?;
-    ed.open_project(&copy).map_err(|e| format!("{}: {e:?}", src.display()))?;
+    ed.open_project(&copy)
+        .map_err(|e| format!("{}: {e:?}", src.display()))?;
     Ok(true)
 }
 
@@ -180,8 +221,16 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
             return fail(m, Status::NotRun, format!("policy {k}: {e:?}"), t0);
         }
     }
-    let before = if has_base { Facts::read(&ed.model).ok() } else { None };
-    let errors_before = if has_base { blocking_findings(&ed.model).unwrap_or(0) } else { 0 };
+    let before = if has_base {
+        Facts::read(&ed.model).ok()
+    } else {
+        None
+    };
+    let errors_before = if has_base {
+        blocking_findings(&ed.model).unwrap_or(0)
+    } else {
+        0
+    };
     let ops0 = op_rows(&ed);
 
     let cfg = SessionCfg {
@@ -227,7 +276,13 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
             match e {
                 UiEvent::Text(x) => answer.push_str(&x),
                 UiEvent::Tool { ok: Some(true), .. } => m.steps += 1,
-                UiEvent::Tool { name, ok: Some(false), code, detail, .. } => {
+                UiEvent::Tool {
+                    name,
+                    ok: Some(false),
+                    code,
+                    detail,
+                    ..
+                } => {
                     m.steps += 1;
                     tool_errs.push(format!("{name}: {}", detail.as_deref().unwrap_or("failed")));
                     // the tool name stays as the key older baselines have; typed refusals also
@@ -251,14 +306,23 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
             }
             true
         };
-        if let Err(e) = headless::drive_turn(&mut s, &mut ed, turn.say.clone(), view, o.turn_timeout, &mut on) {
+        if let Err(e) = headless::drive_turn(
+            &mut s,
+            &mut ed,
+            turn.say.clone(),
+            view,
+            o.turn_timeout,
+            &mut on,
+        ) {
             failed = Some(e.to_string());
         }
         if failed.is_some() || over_budget {
             break;
         }
     }
-    let held = s.plan().and_then(|p| held_back(p.issues.iter().chain(&p.main_issues)));
+    let held = s
+        .plan()
+        .and_then(|p| held_back(p.issues.iter().chain(&p.main_issues)));
     if let Some(h) = held {
         // the person would meet this block; "Allow large" must not hide a mass deletion
         failed = Some(h);
@@ -276,7 +340,10 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
                     s.wait_idle(&mut ed, o.turn_timeout);
                 }
                 Err(e) => {
-                    let why = pv.as_ref().map(|p| blocks(p.issues.iter().chain(&p.main_issues))).unwrap_or_default();
+                    let why = pv
+                        .as_ref()
+                        .map(|p| blocks(p.issues.iter().chain(&p.main_issues)))
+                        .unwrap_or_default();
                     receipts.extend(pv.map(|p| receipt_of(&p, 0, false, &case.id)));
                     failed = Some(format!("apply: {e}{why}"));
                 }
@@ -291,7 +358,11 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
         Ok(f) => f,
         Err(e) => return fail(m, Status::Fail, format!("facts: {e}"), t0),
     };
-    let ifc = if case.oracle.ifc.is_some() { ddc_io::ifc::export_ifc(&ed.model).ok() } else { None };
+    let ifc = if case.oracle.ifc.is_some() {
+        ddc_io::ifc::export_ifc(&ed.model).ok()
+    } else {
+        None
+    };
     let cx = EvalCx {
         ed: &ed,
         facts: &facts,
@@ -332,7 +403,9 @@ pub fn phases(cases: &[Case]) -> Vec<Vec<usize>> {
     for smoke in [false, true] {
         for after in [false, true] {
             let p: Vec<usize> = (0..cases.len())
-                .filter(|&i| (cases[i].tier == "smoke") == smoke && cases[i].base.starts_with('@') == after)
+                .filter(|&i| {
+                    (cases[i].tier == "smoke") == smoke && cases[i].base.starts_with('@') == after
+                })
                 .collect();
             if !p.is_empty() {
                 out.push(p);
@@ -410,14 +483,23 @@ fn blocks<'a>(issues: impl Iterator<Item = &'a PlanIssue>) -> String {
 pub fn held_back<'a>(issues: impl Iterator<Item = &'a PlanIssue>) -> Option<String> {
     issues
         .filter(|i| i.level == IssueLevel::Block)
-        .find(|i| ["delete_large", "mass_delete", "wipe"].iter().any(|k| i.text_key.contains(k)))
+        .find(|i| {
+            ["delete_large", "mass_delete", "wipe"]
+                .iter()
+                .any(|k| i.text_key.contains(k))
+        })
         .map(|i| format!("blocked: {} ({})", i.text_key, i.args.join(" of ")))
 }
 
 /// The product's receipt of a plan (the one the agent's own commit answers with), token = the
 /// undo step Apply returned. A plan that was not applied is blocked: when no rule names a mass
 /// deletion, the count is what it would have deleted of what it touches.
-fn receipt_of(p: &crate::ai::plan::PlanView, token: u64, applied: bool, label: &str) -> WriteReceipt {
+fn receipt_of(
+    p: &crate::ai::plan::PlanView,
+    token: u64,
+    applied: bool,
+    label: &str,
+) -> WriteReceipt {
     let issues: Vec<_> = p.issues.iter().chain(&p.main_issues).cloned().collect();
     let mut r = WriteReceipt::build(&p.diff, &p.qty, &issues, token, applied, label);
     if !applied && r.blocked.is_none() {

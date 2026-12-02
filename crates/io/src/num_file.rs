@@ -220,7 +220,15 @@ mod tests {
         for (s, want) in cases {
             assert_eq!(v(s, None), want, "{s:?}");
         }
-        for s in ["", "abc", "1,25,0", "12 34", "0 250,5", "1,5e3x", "1 250.5,5"] {
+        for s in [
+            "",
+            "abc",
+            "1,25,0",
+            "12 34",
+            "0 250,5",
+            "1,5e3x",
+            "1 250.5,5",
+        ] {
             assert!(v(s, None).is_err(), "{s:?}");
         }
     }
@@ -249,7 +257,11 @@ mod tests {
         assert_eq!(detect_mark(["1.234,5"]), Some(Mark::Comma));
         assert_eq!(detect_mark(["1,250", "12.75"]), Some(Mark::Point));
         assert_eq!(detect_mark(["1,234.5"]), Some(Mark::Point));
-        assert_eq!(detect_mark(["1,250", "2,500", "1.000"]), None, "all ambiguous");
+        assert_eq!(
+            detect_mark(["1,250", "2,500", "1.000"]),
+            None,
+            "all ambiguous"
+        );
         assert_eq!(detect_mark(["1.5", "2,5"]), None, "mixed");
         assert_eq!(detect_mark(["10", "P1", ""]), None);
     }

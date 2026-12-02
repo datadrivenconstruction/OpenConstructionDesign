@@ -4,9 +4,9 @@
 //! (docs/design/FLOW_BRIEF_TO_DELIVERY.md). Every step is an existing piece: the drawing set,
 //! the sheet print and the IFC save job; this module only orders them.
 
-pub mod ui;
 #[cfg(test)]
 mod tests;
+pub mod ui;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -57,10 +57,10 @@ pub fn snapshot_of(ed: &Editor) -> Result<Arc<Snapshot>, String> {
 }
 
 pub fn project_stem(ed: &Editor) -> String {
-    ed.project
-        .path()
-        .and_then(Path::file_stem)
-        .map_or_else(|| "project".to_string(), |s| s.to_string_lossy().into_owned())
+    ed.project.path().and_then(Path::file_stem).map_or_else(
+        || "project".to_string(),
+        |s| s.to_string_lossy().into_owned(),
+    )
 }
 
 /// The files a delivery writes.
@@ -107,13 +107,16 @@ impl Outputs {
 
     pub fn names(&self) -> Vec<&'static str> {
         [(self.pdf, "pdf"), (self.ifc, "ifc")]
-        .into_iter()
-        .filter_map(|(on, n)| on.then_some(n))
-        .collect()
+            .into_iter()
+            .filter_map(|(on, n)| on.then_some(n))
+            .collect()
     }
 
     pub fn schema_name(&self) -> &'static str {
-        SCHEMAS.iter().find(|s| s.0 == self.schema).map_or("IFC4X3", |s| s.1)
+        SCHEMAS
+            .iter()
+            .find(|s| s.0 == self.schema)
+            .map_or("IFC4X3", |s| s.1)
     }
 
     /// `outputs: ["pdf", "ifc"]` and an optional `ifc_schema`, as the AI tool takes them.
@@ -248,10 +251,7 @@ pub struct Run {
 impl Run {
     pub fn start(outputs: Outputs, target: Target, sheets: Vec<i64>, ru: bool) -> Run {
         let mut rows = vec![];
-        for (on, kind) in [
-            (outputs.prints(), Kind::Print),
-            (outputs.ifc, Kind::Ifc),
-        ] {
+        for (on, kind) in [(outputs.prints(), Kind::Print), (outputs.ifc, Kind::Ifc)] {
             if on {
                 rows.push(Row {
                     kind,
@@ -302,10 +302,13 @@ impl Run {
 
     /// The first written file of a kind, for its Open button.
     pub fn file_of(&self, kind: Kind) -> Option<&Path> {
-        self.rows.iter().find(|r| r.kind == kind).and_then(|r| match &r.state {
-            State::Done { files, .. } => files.first().map(PathBuf::as_path),
-            _ => None,
-        })
+        self.rows
+            .iter()
+            .find(|r| r.kind == kind)
+            .and_then(|r| match &r.state {
+                State::Done { files, .. } => files.first().map(PathBuf::as_path),
+                _ => None,
+            })
     }
 
     /// Stops the running output; the ones not started are marked cancelled.
@@ -475,7 +478,11 @@ fn ifc_state(r: Result<IfcDone, Failure>, target: &Path, ru: bool) -> State {
             let file = crate::save::written_file(target, &o);
             let skipped = o.report.not_written_total;
             let note = (skipped > 0).then(|| {
-                crate::tr_lang(ru, "deliver.done.ifc_skipped", &[("n", &skipped.to_string())])
+                crate::tr_lang(
+                    ru,
+                    "deliver.done.ifc_skipped",
+                    &[("n", &skipped.to_string())],
+                )
             });
             State::Done {
                 files: vec![file],

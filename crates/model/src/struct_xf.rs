@@ -33,7 +33,9 @@ pub(crate) fn rides_along(db: &Connection, t: Target, all: &[Target]) -> Result<
     Ok(match t {
         Target::Footing(id) => {
             let c: Option<i64> =
-                db.query_row("SELECT col FROM iso_footing WHERE id=?1", [id], |r| r.get(0))?;
+                db.query_row("SELECT col FROM iso_footing WHERE id=?1", [id], |r| {
+                    r.get(0)
+                })?;
             c.is_some_and(|c| all.contains(&Target::Column(c)))
         }
         Target::StripFooting(id) => {
@@ -132,10 +134,16 @@ pub(crate) fn rehost(
                 _ => None,
             };
             if let Some((h, r)) = pick(&ha, ra) {
-                db.execute("UPDATE brace SET host_a=?2,ref_a=?3 WHERE id=?1", params![n, h, r])?;
+                db.execute(
+                    "UPDATE brace SET host_a=?2,ref_a=?3 WHERE id=?1",
+                    params![n, h, r],
+                )?;
             }
             if let Some((h, r)) = pick(&hb, rb) {
-                db.execute("UPDATE brace SET host_b=?2,ref_b=?3 WHERE id=?1", params![n, h, r])?;
+                db.execute(
+                    "UPDATE brace SET host_b=?2,ref_b=?3 WHERE id=?1",
+                    params![n, h, r],
+                )?;
             }
         }
         _ => {}
@@ -170,20 +178,20 @@ pub(crate) fn transform(
         Target::StripFooting(id) => {
             let (w, ax, ay, bx, by, bulge, ecc): (Option<i64>, f64, f64, f64, f64, f64, f64) = db
                 .query_row(
-                    "SELECT wall,ax,ay,bx,by,bulge,ecc FROM strip_footing WHERE id=?1",
-                    [id],
-                    |r| {
-                        Ok((
-                            r.get(0)?,
-                            r.get(1)?,
-                            r.get(2)?,
-                            r.get(3)?,
-                            r.get(4)?,
-                            r.get(5)?,
-                            r.get(6)?,
-                        ))
-                    },
-                )?;
+                "SELECT wall,ax,ay,bx,by,bulge,ecc FROM strip_footing WHERE id=?1",
+                [id],
+                |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                        r.get(6)?,
+                    ))
+                },
+            )?;
             if w.is_some() {
                 return refuse("moving a strip footing that follows its wall", t);
             }
@@ -241,11 +249,10 @@ pub(crate) fn transform(
             )?;
         }
         Target::Truss(id) => {
-            let (ax, ay, bx, by): (f64, f64, f64, f64) = db.query_row(
-                "SELECT ax,ay,bx,by FROM truss WHERE id=?1",
-                [id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-            )?;
+            let (ax, ay, bx, by): (f64, f64, f64, f64) =
+                db.query_row("SELECT ax,ay,bx,by FROM truss WHERE id=?1", [id], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+                })?;
             let (a, b) = (p((ax, ay)), p((bx, by)));
             db.execute(
                 "UPDATE truss SET ax=?2,ay=?3,bx=?4,by=?5 WHERE id=?1",
@@ -354,7 +361,11 @@ mod tests {
         let l0 = m.add_level("L0", 0.0).unwrap();
         let l1 = m.add_level("L1", 3.0).unwrap();
         let t = m
-            .add_member_type("R", &ddc_geom::member::Shape::Rect { b: 0.4, h: 0.4 }, "Steel")
+            .add_member_type(
+                "R",
+                &ddc_geom::member::Shape::Rect { b: 0.4, h: 0.4 },
+                "Steel",
+            )
             .unwrap();
         let c = m
             .add_column(&ColumnSpec {
@@ -376,7 +387,11 @@ mod tests {
                 at: (0.0, 0.0),
                 rotation: 0.0,
                 round: false,
-                steps: vec![FootingStep { w: 1.0, l: 1.0, h: 0.5 }],
+                steps: vec![FootingStep {
+                    w: 1.0,
+                    l: 1.0,
+                    h: 0.5,
+                }],
                 top_offset: 0.0,
                 material: "Concrete".into(),
             })
@@ -387,7 +402,9 @@ mod tests {
         assert_eq!(out.len(), 2, "both copied");
         let (Some(Target::Column(nc)), Some(Target::Footing(nf))) = (
             out.iter().find(|t| matches!(t, Target::Column(_))).copied(),
-            out.iter().find(|t| matches!(t, Target::Footing(_))).copied(),
+            out.iter()
+                .find(|t| matches!(t, Target::Footing(_)))
+                .copied(),
         ) else {
             panic!("copies missing")
         };
@@ -397,7 +414,10 @@ mod tests {
         assert!((m.column(nc).unwrap().at.0 - 10.0).abs() < 1e-6);
         assert!(m.footing(nf).unwrap().at.0.abs() < 1e-6);
         m.undo().unwrap();
-        assert!(m.struct_ids("footing", None).unwrap().len() == 1, "one undo step");
+        assert!(
+            m.struct_ids("footing", None).unwrap().len() == 1,
+            "one undo step"
+        );
     }
 
     #[test]
@@ -407,10 +427,18 @@ mod tests {
         let l0 = m.add_level("L0", 0.0).unwrap();
         let l1 = m.add_level("L1", 3.0).unwrap();
         let ct = m
-            .add_member_type("C", &ddc_geom::member::Shape::Rect { b: 0.4, h: 0.4 }, "Steel")
+            .add_member_type(
+                "C",
+                &ddc_geom::member::Shape::Rect { b: 0.4, h: 0.4 },
+                "Steel",
+            )
             .unwrap();
         let bt = m
-            .add_member_type("B", &ddc_geom::member::Shape::Rect { b: 0.1, h: 0.1 }, "Steel")
+            .add_member_type(
+                "B",
+                &ddc_geom::member::Shape::Rect { b: 0.1, h: 0.1 },
+                "Steel",
+            )
             .unwrap();
         let c = m
             .add_column(&ColumnSpec {
@@ -431,7 +459,11 @@ mod tests {
                 member_type: bt,
                 a: (0.0, 0.0, 0.3),
                 b: (6.0, 0.0, 2.7),
-                start: Some(Anchor { host: MemberHost::Column, id: c, t: 0.1 }),
+                start: Some(Anchor {
+                    host: MemberHost::Column,
+                    id: c,
+                    t: 0.1,
+                }),
                 end: None,
                 rotation: 0.0,
             })
@@ -440,6 +472,9 @@ mod tests {
             .unwrap();
         let s = m.brace(b).unwrap();
         assert!((s.a.1 - 2.0).abs() < 1e-6, "hosted end follows");
-        assert!((s.b.0 - 6.0).abs() < 1e-9 && s.b.1.abs() < 1e-9, "free end stays");
+        assert!(
+            (s.b.0 - 6.0).abs() < 1e-9 && s.b.1.abs() < 1e-9,
+            "free end stays"
+        );
     }
 }

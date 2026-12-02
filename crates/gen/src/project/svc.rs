@@ -192,7 +192,9 @@ impl Norms {
         self.j["drain"]["du"][fam].as_f64().unwrap_or(0.0)
     }
     pub fn branch_dn(&self, fam: &str) -> u32 {
-        self.j["drain"]["branch_dn"][fam].as_u64().unwrap_or(rule("services.branch_dn_fallback") as u64) as u32
+        self.j["drain"]["branch_dn"][fam]
+            .as_u64()
+            .unwrap_or(rule("services.branch_dn_fallback") as u64) as u32
     }
     /// Fall of a drain of this DN, %: the cited row of the next smaller DN.
     pub fn slope(&self, dn: u32) -> f64 {
@@ -202,11 +204,7 @@ impl Norms {
             .map(|(k, v)| (k.parse().unwrap(), v.as_f64().unwrap()))
             .collect();
         rows.sort_by_key(|r| r.0);
-        rows.iter()
-            .rev()
-            .find(|r| r.0 <= dn)
-            .unwrap_or(&rows[0])
-            .1
+        rows.iter().rev().find(|r| r.0 <= dn).unwrap_or(&rows[0]).1
     }
     /// Longest unvented connection pipe of this DN, m.
     pub fn branch_len(&self, dn: u32) -> f64 {
@@ -225,7 +223,11 @@ impl Norms {
         if sum <= self.f(&["supply", "peak_from"]) {
             return sum;
         }
-        let c = |i: usize| self.j["supply"]["peak"][use_][i].as_f64().unwrap_or_else(|| panic!("services_norms.json: no peak row {use_}"));
+        let c = |i: usize| {
+            self.j["supply"]["peak"][use_][i]
+                .as_f64()
+                .unwrap_or_else(|| panic!("services_norms.json: no peak row {use_}"))
+        };
         (c(0) * sum.powf(c(1)) - c(2)).clamp(max.min(sum), sum)
     }
     pub fn lu(&self, fam: &str) -> f64 {
@@ -249,7 +251,14 @@ pub struct SvcPort {
     pub source: bool,
 }
 
-type Local = (&'static str, SvcSys, (f64, f64, f64), (f64, f64, f64), f64, f64);
+type Local = (
+    &'static str,
+    SvcSys,
+    (f64, f64, f64),
+    (f64, f64, f64),
+    f64,
+    f64,
+);
 
 /// The built-in library, as the model keeps it.
 const LIBRARY: &str = include_str!("../../../model/data/library.ddcf");
@@ -271,7 +280,8 @@ fn lib_type(fam: &str, ty: &str) -> Option<&'static LibType> {
     use ddc_geom::component::{Family, Lod};
     use ddc_geom::mep::SystemKind as K;
     static FAMS: OnceLock<HashMap<String, Family>> = OnceLock::new();
-    static TYPES: OnceLock<std::sync::Mutex<HashMap<(String, String), Option<&'static LibType>>>> = OnceLock::new();
+    static TYPES: OnceLock<std::sync::Mutex<HashMap<(String, String), Option<&'static LibType>>>> =
+        OnceLock::new();
     let fams = FAMS.get_or_init(|| {
         LIBRARY
             .split("\n---")
@@ -280,7 +290,10 @@ fn lib_type(fam: &str, ty: &str) -> Option<&'static LibType> {
             .map(|f| (f.name.clone(), f))
             .collect()
     });
-    let mut types = TYPES.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    let mut types = TYPES
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let key = (fam.to_string(), ty.to_string());
     if let Some(x) = types.get(&key) {
         return *x;
@@ -289,13 +302,23 @@ fn lib_type(fam: &str, ty: &str) -> Option<&'static LibType> {
         let f = fams.get(fam)?;
         let r = f.resolve(&f.family_type(ty)?.values, &[]).ok()?;
         let b = f.build(&r, Lod::Fine).ok()?.bbox;
-        let num = |n: &str| r.nums.get(n).map(|q| q.v).filter(|v| v.is_finite()).unwrap_or(0.0);
+        let num = |n: &str| {
+            r.nums
+                .get(n)
+                .map(|q| q.v)
+                .filter(|v| v.is_finite())
+                .unwrap_or(0.0)
+        };
         let mut ports = vec![];
         let mut air = vec![];
         for p in f.ports(&r).ok()? {
             let (sys, flow) = match p.system {
                 Some(K::SupplyAir | K::ReturnAir | K::ExhaustAir) => {
-                    air.push((super::fit_rules::intern(&p.name), (p.at.x, p.at.y, p.at.z), p.size));
+                    air.push((
+                        super::fit_rules::intern(&p.name),
+                        (p.at.x, p.at.y, p.at.z),
+                        p.size,
+                    ));
                     continue;
                 }
                 Some(K::ColdWater) => (SvcSys::Cold, num("FlowCold")),
@@ -306,11 +329,24 @@ fn lib_type(fam: &str, ty: &str) -> Option<&'static LibType> {
                 _ => continue,
             };
             let name = super::fit_rules::intern(&p.name);
-            ports.push((name, sys, (p.at.x, p.at.y, p.at.z), (p.dir.x, p.dir.y, p.dir.z), p.size, flow));
+            ports.push((
+                name,
+                sys,
+                (p.at.x, p.at.y, p.at.z),
+                (p.dir.x, p.dir.y, p.dir.z),
+                p.size,
+                flow,
+            ));
         }
         // ceiling terminals take no floor or wall space
-        let plan = (f.hosting != ddc_geom::component::Hosting::Ceiling).then_some([b[0].x, b[0].y, b[1].x, b[1].y]);
-        let t = LibType { ports, air, source: num("Source") != 0.0, plan };
+        let plan = (f.hosting != ddc_geom::component::Hosting::Ceiling)
+            .then_some([b[0].x, b[0].y, b[1].x, b[1].y]);
+        let t = LibType {
+            ports,
+            air,
+            source: num("Source") != 0.0,
+            plan,
+        };
         Some(&*Box::leak(Box::new(t)))
     })();
     types.insert(key, made);
@@ -350,7 +386,9 @@ pub fn svc_ports(f: &GFixture) -> Vec<SvcPort> {
 /// Duct connectors of a fixture that name their air system (a cooker hood's outlet), in plan
 /// with z above the fixture's level: (connector, point, size).
 pub(crate) fn air_outlets(f: &GFixture) -> Vec<(&'static str, (f64, f64, f64), f64)> {
-    let Some(t) = lib_type(f.family, f.ty) else { return vec![] };
+    let Some(t) = lib_type(f.family, f.ty) else {
+        return vec![];
+    };
     t.air
         .iter()
         .map(|&(name, p, size)| {
@@ -384,11 +422,15 @@ fn as_rect(h: &[(f64, f64)]) -> Option<R> {
     }
     let r = [h[0].0, h[0].1, h[2].0, h[2].1];
     let same = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() < EPS && (p.1 - q.1).abs() < EPS;
-    (r[0] < r[2] && r[1] < r[3] && same(h[1], (r[2], r[1])) && same(h[3], (r[0], r[3]))).then_some(r)
+    (r[0] < r[2] && r[1] < r[3] && same(h[1], (r[2], r[1])) && same(h[3], (r[0], r[3])))
+        .then_some(r)
 }
 
 pub(crate) fn hit(a: &R, b: &R, gap: f64) -> bool {
-    a[0] < b[2] + gap - EPS && b[0] < a[2] + gap - EPS && a[1] < b[3] + gap - EPS && b[1] < a[3] + gap - EPS
+    a[0] < b[2] + gap - EPS
+        && b[0] < a[2] + gap - EPS
+        && a[1] < b[3] + gap - EPS
+        && b[1] < a[3] + gap - EPS
 }
 
 pub(crate) fn inside(p: (f64, f64), r: &R) -> bool {
@@ -408,7 +450,11 @@ pub(crate) fn wall_at(l: &GLayout, horiz: bool, line: f64, a: f64, b: f64) -> Op
         } else {
             (w.a.0 - line).abs() < EPS && (w.b.0 - line).abs() < EPS
         };
-        let (p, q) = if horiz { (w.a.0, w.b.0) } else { (w.a.1, w.b.1) };
+        let (p, q) = if horiz {
+            (w.a.0, w.b.0)
+        } else {
+            (w.a.1, w.b.1)
+        };
         on && p.min(q) <= lo + EPS && p.max(q) >= hi - EPS
     })
 }
@@ -467,7 +513,10 @@ impl Side {
     /// No opening within `pad` of `s0..s1` reaching the height band `z0..z1`.
     pub fn free(&self, s0: f64, s1: f64, pad: f64, z0: f64, z1: f64) -> bool {
         self.gaps.iter().all(|g| {
-            g.s1 + pad <= s0 + EPS || g.s0 - pad >= s1 - EPS || g.head <= z0 + EPS || g.sill >= z1 - EPS
+            g.s1 + pad <= s0 + EPS
+                || g.s0 - pad >= s1 - EPS
+                || g.head <= z0 + EPS
+                || g.sill >= z1 - EPS
         })
     }
 }
@@ -517,11 +566,18 @@ pub(crate) fn rooms(st: &super::PStorey) -> Vec<Room> {
     let l = &st.layout;
     let mut out = vec![];
     for (i, (pr, gr)) in st.rooms.iter().zip(&l.rooms).enumerate() {
-        let Some(r) = working_rect(&gr.polygon) else { continue };
+        let Some(r) = working_rect(&gr.polygon) else {
+            continue;
+        };
         let half = |horiz: bool, line: f64, a: f64, b: f64| {
             let mid = (a + b) / 2.0;
             wall_at(l, horiz, line, mid, mid)
-                .map(|k| (l.walls[k].role.thickness() / 2.0, l.walls[k].role == crate::WallRole::Exterior))
+                .map(|k| {
+                    (
+                        l.walls[k].role.thickness() / 2.0,
+                        l.walls[k].role == crate::WallRole::Exterior,
+                    )
+                })
                 .unwrap_or((0.0, false))
         };
         let (ts, es) = half(true, r[1], r[0], r[2]);
@@ -705,7 +761,10 @@ impl Grid {
         Grid { s, cells }
     }
     fn near(&self, b: &[f64; 6]) -> Vec<usize> {
-        let (a, z) = (cell(v3(b[0], b[1], 0.0), self.s), cell(v3(b[3], b[4], 0.0), self.s));
+        let (a, z) = (
+            cell(v3(b[0], b[1], 0.0), self.s),
+            cell(v3(b[3], b[4], 0.0), self.s),
+        );
         let mut out = vec![];
         for x in a.0..=z.0 {
             for y in a.1..=z.1 {
@@ -723,9 +782,23 @@ impl Grid {
 fn pbox(p: &[V3], pad: f64) -> [f64; 6] {
     let mut b = [f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN];
     for q in p {
-        b = [b[0].min(q.x), b[1].min(q.y), b[2].min(q.z), b[3].max(q.x), b[4].max(q.y), b[5].max(q.z)];
+        b = [
+            b[0].min(q.x),
+            b[1].min(q.y),
+            b[2].min(q.z),
+            b[3].max(q.x),
+            b[4].max(q.y),
+            b[5].max(q.z),
+        ];
     }
-    [b[0] - pad, b[1] - pad, b[2] - pad, b[3] + pad, b[4] + pad, b[5] + pad]
+    [
+        b[0] - pad,
+        b[1] - pad,
+        b[2] - pad,
+        b[3] + pad,
+        b[4] + pad,
+        b[5] + pad,
+    ]
 }
 
 /// The network of one system as the model builds it: runs split where another run's end
@@ -760,7 +833,10 @@ pub(crate) fn network(runs: &[&GRun]) -> Net {
     let mut edges = vec![];
     for (i, p) in pts.iter().enumerate() {
         let mut sp = splits[i].clone();
-        sp.sort_by(|a, b| a.0.cmp(&b.0).then((a.1 - p[a.0]).len().total_cmp(&(b.1 - p[b.0]).len())));
+        sp.sort_by(|a, b| {
+            a.0.cmp(&b.0)
+                .then((a.1 - p[a.0]).len().total_cmp(&(b.1 - p[b.0]).len()))
+        });
         let mut cur = vec![p[0]];
         let mut tag0 = 0u8;
         let mut k = 0;
@@ -779,10 +855,20 @@ pub(crate) fn network(runs: &[&GRun]) -> Net {
     let mut nodes: Vec<V3> = vec![];
     let mut arms: Vec<Vec<(usize, usize)>> = vec![];
     let mut at: HashMap<(i64, i64, i64), Vec<usize>> = HashMap::new();
-    let key = |p: V3| ((p.x / TOL).floor() as i64, (p.y / TOL).floor() as i64, (p.z / TOL).floor() as i64);
+    let key = |p: V3| {
+        (
+            (p.x / TOL).floor() as i64,
+            (p.y / TOL).floor() as i64,
+            (p.z / TOL).floor() as i64,
+        )
+    };
     for ei in 0..edges.len() {
         for end in 0..2 {
-            let p = if end == 0 { edges[ei].1[0] } else { *edges[ei].1.last().unwrap() };
+            let p = if end == 0 {
+                edges[ei].1[0]
+            } else {
+                *edges[ei].1.last().unwrap()
+            };
             let (kx, ky, kz) = key(p);
             let mut found = None;
             'f: for dx in -1..=1 {
@@ -829,10 +915,17 @@ pub(crate) fn spread_nodes(runs: &mut [&mut GRun]) {
                 continue;
             }
             let at = net.nodes[n];
-            let ds: Vec<V3> = a.iter().map(|&(e, end)| depart(&net.edges[e].1, end)).collect();
+            let ds: Vec<V3> = a
+                .iter()
+                .map(|&(e, end)| depart(&net.edges[e].1, end))
+                .collect();
             let first = |k: usize| {
                 let p = &net.edges[a[k].0].1;
-                if a[k].1 == 0 { (p[1] - p[0]).len() } else { (p[p.len() - 2] - p[p.len() - 1]).len() }
+                if a[k].1 == 0 {
+                    (p[1] - p[0]).len()
+                } else {
+                    (p[p.len() - 2] - p[p.len() - 1]).len()
+                }
             };
             let mut through = (0, 1, 2.0);
             for i in 0..a.len() {
@@ -847,7 +940,13 @@ pub(crate) fn spread_nodes(runs: &mut [&mut GRun]) {
             // the runs that end at the node and leave it across the through run may move
             let own_end = |k: usize| net.edges[a[k].0].3[a[k].1] as usize == a[k].1;
             let mut free: Vec<usize> = (0..a.len())
-                .filter(|&k| k != through.0 && k != through.1 && own_end(k) && ds[k].dot(ds[through.0]).abs() < 0.5 && first(k) > 2.0 * s)
+                .filter(|&k| {
+                    k != through.0
+                        && k != through.1
+                        && own_end(k)
+                        && ds[k].dot(ds[through.0]).abs() < 0.5
+                        && first(k) > 2.0 * s
+                })
                 .collect();
             free.sort_by(|x, y| first(*y).total_cmp(&first(*x)).then(x.cmp(y)));
             let mut steps = [0usize; 2];
@@ -861,7 +960,11 @@ pub(crate) fn spread_nodes(runs: &mut [&mut GRun]) {
                 }
                 let t = ds[arm];
                 let tap = at + t * off;
-                if used.iter().chain(net.nodes.iter()).any(|q| (*q - tap).len() < s / 2.0) {
+                if used
+                    .iter()
+                    .chain(net.nodes.iter())
+                    .any(|q| (*q - tap).len() < s / 2.0)
+                {
                     continue;
                 }
                 steps[side] += 1;
@@ -880,7 +983,10 @@ pub(crate) fn spread_nodes(runs: &mut [&mut GRun]) {
                 continue;
             }
             let r = refs[*ri];
-            if mep::route(p, &|u| radius(r, u), (trim[e][0], trim[e][1])).is_ok() || done.contains(&ns[0]) || done.contains(&ns[1]) {
+            if mep::route(p, &|u| radius(r, u), (trim[e][0], trim[e][1])).is_ok()
+                || done.contains(&ns[0])
+                || done.contains(&ns[1])
+            {
                 continue;
             }
             let s = rule("services.tap_pitch").max(2.5 * mep::junction_leg(&refs[*ri].section));
@@ -890,10 +996,20 @@ pub(crate) fn spread_nodes(runs: &mut [&mut GRun]) {
                 let t = (at - net.nodes[other]).normalized();
                 let first = |k: usize| {
                     let q = &net.edges[a[k].0].1;
-                    if a[k].1 == 0 { (q[1] - q[0]).len() } else { (q[q.len() - 2] - q[q.len() - 1]).len() }
+                    if a[k].1 == 0 {
+                        (q[1] - q[0]).len()
+                    } else {
+                        (q[q.len() - 2] - q[q.len() - 1]).len()
+                    }
                 };
-                let ds: Vec<V3> = a.iter().map(|&(e, end)| depart(&net.edges[e].1, end)).collect();
-                let Some(on) = (0..a.len()).find(|&k| ds[k].dot(t) > 1.0 - 1e-6 && first(k) > s) else { continue };
+                let ds: Vec<V3> = a
+                    .iter()
+                    .map(|&(e, end)| depart(&net.edges[e].1, end))
+                    .collect();
+                let Some(on) = (0..a.len()).find(|&k| ds[k].dot(t) > 1.0 - 1e-6 && first(k) > s)
+                else {
+                    continue;
+                };
                 let tap = at + t * s;
                 if net.nodes.iter().any(|q| (*q - tap).len() < 0.8 * s) {
                     continue;
@@ -902,13 +1018,28 @@ pub(crate) fn spread_nodes(runs: &mut [&mut GRun]) {
                     let (e, end) = a[k];
                     let own = net.edges[e].3[end] as usize == end;
                     let run = net.edges[e].0;
-                    if k == on || !own || ds[k].dot(t).abs() > 1e-6 || first(k) <= s || moved.contains(&(run, end)) {
+                    if k == on
+                        || !own
+                        || ds[k].dot(t).abs() > 1e-6
+                        || first(k) <= s
+                        || moved.contains(&(run, end))
+                    {
                         continue;
                     }
                     // a short first leg steps back half its length; the jog must still take its bends
                     let back = at + ds[k] * s.min(first(k) / 2.0);
-                    let rest = net.edges[e].1[if end == 0 { 1 } else { net.edges[e].1.len() - 2 }];
-                    if mep::route(&[tap, back + t * s, back, rest], &|u| radius(refs[run], u), (0.0, 0.0)).is_err() {
+                    let rest = net.edges[e].1[if end == 0 {
+                        1
+                    } else {
+                        net.edges[e].1.len() - 2
+                    }];
+                    if mep::route(
+                        &[tap, back + t * s, back, rest],
+                        &|u| radius(refs[run], u),
+                        (0.0, 0.0),
+                    )
+                    .is_err()
+                    {
                         continue;
                     }
                     edits.push((run, end, [back, back + t * s, tap]));
@@ -975,7 +1106,9 @@ impl Cells3 {
     fn of(b: &[f64; 6]) -> impl Iterator<Item = (i64, i64, i64)> {
         const CELL: f64 = 2.0;
         let c = b.map(|v| (v / CELL).floor() as i64);
-        (c[0]..=c[3]).flat_map(move |x| (c[1]..=c[4]).flat_map(move |y| (c[2]..=c[5]).map(move |z| (x, y, z))))
+        (c[0]..=c[3]).flat_map(move |x| {
+            (c[1]..=c[4]).flat_map(move |y| (c[2]..=c[5]).map(move |z| (x, y, z)))
+        })
     }
     fn add(&mut self, i: usize, b: &[f64; 6]) {
         for c in Self::of(b) {
@@ -1024,9 +1157,14 @@ fn join_collinear_counted(runs: &mut [&mut GRun]) -> usize {
                 }
             }
         }
-        let hit = partner.iter().enumerate().find_map(|(i, j)| j.map(|j| (i, j)));
+        let hit = partner
+            .iter()
+            .enumerate()
+            .find_map(|(i, j)| j.map(|j| (i, j)));
         let Some((i, j)) = hit else { return tested };
-        let Some((o, u, si, sj)) = collinear(&*runs[i], &*runs[j]) else { return tested };
+        let Some((o, u, si, sj)) = collinear(&*runs[i], &*runs[j]) else {
+            return tested;
+        };
         for k in [i, j] {
             cells.near(&box_of(&*runs[k]), &mut dirty);
         }
@@ -1038,12 +1176,24 @@ fn join_collinear_counted(runs: &mut [&mut GRun]) -> usize {
         let mut nodes: Vec<f64> = vec![];
         for (k, r) in runs.iter().enumerate() {
             let p = pts(r);
-            let ends: Vec<V3> = if k == i || k == j { vec![] } else { vec![p[0], *p.last().expect("a run")] };
-            nodes.extend(ends.into_iter().filter(|q| on_line(*q) && t(*q) > lo - TOL && t(*q) < hi + TOL).map(t));
+            let ends: Vec<V3> = if k == i || k == j {
+                vec![]
+            } else {
+                vec![p[0], *p.last().expect("a run")]
+            };
+            nodes.extend(
+                ends.into_iter()
+                    .filter(|q| on_line(*q) && t(*q) > lo - TOL && t(*q) < hi + TOL)
+                    .map(t),
+            );
         }
         let ends = [si[0], si[1], sj[0], sj[1]];
         let clear = |m: f64| {
-            ends.iter().chain(&nodes).filter(|x| (**x - m).abs() > TOL).map(|x| (x - m).abs()).fold(f64::INFINITY, f64::min)
+            ends.iter()
+                .chain(&nodes)
+                .filter(|x| (**x - m).abs() > TOL)
+                .map(|x| (x - m).abs())
+                .fold(f64::INFINITY, f64::min)
         };
         // the meeting point: a node or an end inside the common stretch, the most clear one
         let m = ends
@@ -1059,7 +1209,10 @@ fn join_collinear_counted(runs: &mut [&mut GRun]) -> usize {
             let r_of = |s: &[f64; 2], r: &GRun, pa: V3| {
                 let (c0, c1) = r.caps;
                 let first_low = t(pa) <= s[0] + TOL;
-                [(s[0], if first_low { c0 } else { c1 }), (s[1], if first_low { c1 } else { c0 })]
+                [
+                    (s[0], if first_low { c0 } else { c1 }),
+                    (s[1], if first_low { c1 } else { c0 }),
+                ]
             };
             r_of(&si, &*runs[i], pts(&*runs[i])[0])
                 .into_iter()
@@ -1069,7 +1222,11 @@ fn join_collinear_counted(runs: &mut [&mut GRun]) -> usize {
         };
         let (cap_lo, cap_hi) = (cap_at(lo), cap_at(hi));
         for (k, low) in [(i, low_i), (j, !low_i)] {
-            let (s0, s1, c0, c1) = if low { (lo, m, cap_lo, false) } else { (m, hi, false, cap_hi) };
+            let (s0, s1, c0, c1) = if low {
+                (lo, m, cap_lo, false)
+            } else {
+                (m, hi, false, cap_hi)
+            };
             let r = &mut *runs[k];
             let p = pts(r);
             let up = t(p[1]) >= t(p[0]);
@@ -1077,7 +1234,11 @@ fn join_collinear_counted(runs: &mut [&mut GRun]) -> usize {
                 let v = o + u * x;
                 (v.x, v.y, v.z)
             };
-            r.points = if up { vec![q(s0), q(s1)] } else { vec![q(s1), q(s0)] };
+            r.points = if up {
+                vec![q(s0), q(s1)]
+            } else {
+                vec![q(s1), q(s0)]
+            };
             r.caps = if up { (c0, c1) } else { (c1, c0) };
         }
         for k in [i, j] {
@@ -1101,12 +1262,20 @@ fn depart(p: &[V3], end: usize) -> V3 {
 /// system: fittings that do not fit, nodes of more than four branches, open ends, more than
 /// one part, loops, connectors off the network.
 pub(crate) fn net_faults(runs: &[&GRun], ports: &[V3]) -> Vec<String> {
-    net_faults_at(runs, ports).into_iter().map(|f| f.1).collect()
+    net_faults_at(runs, ports)
+        .into_iter()
+        .map(|f| f.1)
+        .collect()
 }
 
 /// How far the fitting at each node takes each edge end back from the node (tee or cross
 /// legs, elbow tangents, reducers, caps), with the node faults found on the way.
-fn node_trims(runs: &[&GRun], net: &Net, ports: &[V3], out: &mut Vec<(V3, String)>) -> Vec<[f64; 2]> {
+fn node_trims(
+    runs: &[&GRun],
+    net: &Net,
+    ports: &[V3],
+    out: &mut Vec<(V3, String)>,
+) -> Vec<[f64; 2]> {
     let port_at = |p: V3| ports.iter().any(|q| (*q - p).len() < PORT_TOL);
     let mut trim = vec![[0.0f64; 2]; net.edges.len()];
     for (n, a) in net.arms.iter().enumerate() {
@@ -1140,7 +1309,11 @@ fn node_trims(runs: &[&GRun], net: &Net, ports: &[V3], out: &mut Vec<(V3, String
                     radius(runs[net.edges[a[k].0].0], axis.cross(fr.up).len() < 1e-6)
                 };
                 if s0 != s1 && turn > min && turn < std::f64::consts::PI - min {
-                    let (ks, kb) = if s0.envelope().area() <= s1.envelope().area() { (0, 1) } else { (1, 0) };
+                    let (ks, kb) = if s0.envelope().area() <= s1.envelope().area() {
+                        (0, 1)
+                    } else {
+                        (1, 0)
+                    };
                     let (ds, db) = if ks == 0 { (d0, d1) } else { (d1, d0) };
                     let r = r_of(ks, -ds, db);
                     let t = r * (turn / 2.0).tan();
@@ -1159,7 +1332,10 @@ fn node_trims(runs: &[&GRun], net: &Net, ports: &[V3], out: &mut Vec<(V3, String
                 }
             }
             k @ (3 | 4) => {
-                let ds: Vec<V3> = a.iter().map(|&(e, end)| depart(&net.edges[e].1, end)).collect();
+                let ds: Vec<V3> = a
+                    .iter()
+                    .map(|&(e, end)| depart(&net.edges[e].1, end))
+                    .collect();
                 let mut best = (0, 1, 2.0);
                 for i in 0..k {
                     for j in i + 1..k {
@@ -1187,7 +1363,11 @@ pub(crate) fn net_faults_at(runs: &[&GRun], ports: &[V3]) -> Vec<(V3, String)> {
 
 /// [`net_faults_at`] where each pair of connectors is joined through equipment (a booster
 /// pump's inlet and outlet), so the network on both sides is one.
-pub(crate) fn net_faults_through(runs: &[&GRun], ports: &[V3], through: &[(V3, V3)]) -> Vec<(V3, String)> {
+pub(crate) fn net_faults_through(
+    runs: &[&GRun],
+    ports: &[V3],
+    through: &[(V3, V3)],
+) -> Vec<(V3, String)> {
     let mut out: Vec<(V3, String)> = vec![];
     if runs.is_empty() {
         return out;
@@ -1200,13 +1380,21 @@ pub(crate) fn net_faults_through(runs: &[&GRun], ports: &[V3], through: &[(V3, V
             let axis: Vec<(f64, f64, f64)> = p.iter().map(|q| (q.x, q.y, q.z)).collect();
             out.push((
                 p[p.len() / 2],
-                format!("run {ri} at {:?}: {x} (end trims {:.3} and {:.3} m on {axis:?})", (p[0].x, p[0].y, p[0].z), trim[e][0], trim[e][1]),
+                format!(
+                    "run {ri} at {:?}: {x} (end trims {:.3} and {:.3} m on {axis:?})",
+                    (p[0].x, p[0].y, p[0].z),
+                    trim[e][0],
+                    trim[e][1]
+                ),
             ));
         }
     }
     for p in ports {
         if !net.nodes.iter().any(|q| (*q - *p).len() < PORT_TOL) {
-            out.push((*p, format!("connector at {:?} off the network", (p.x, p.y, p.z))));
+            out.push((
+                *p,
+                format!("connector at {:?} off the network", (p.x, p.y, p.z)),
+            ));
         }
     }
     let mut parent: Vec<usize> = (0..net.nodes.len()).collect();
@@ -1225,7 +1413,11 @@ pub(crate) fn net_faults_through(runs: &[&GRun], ports: &[V3], through: &[(V3, V
     }
     let riser = |ri: usize| {
         let r = runs[ri];
-        r.sys == SvcSys::Fire && pieces[ri] >= 2 && r.points.windows(2).all(|w| (w[0].0 - w[1].0).abs() < TOL && (w[0].1 - w[1].1).abs() < TOL)
+        r.sys == SvcSys::Fire
+            && pieces[ri] >= 2
+            && r.points
+                .windows(2)
+                .all(|w| (w[0].0 - w[1].0).abs() < TOL && (w[0].1 - w[1].1).abs() < TOL)
     };
     let mut loops = 0;
     for through_risers in [false, true] {
@@ -1261,10 +1453,13 @@ pub(crate) fn net_faults_through(runs: &[&GRun], ports: &[V3], through: &[(V3, V
 pub(crate) fn port_world(p: &GProject, k: usize, fixture: usize, name: &str) -> Option<SvcPort> {
     let st = &p.storeys[k];
     let f = st.layout.fixtures.get(fixture)?;
-    svc_ports(f).into_iter().find(|c| c.name == name).map(|c| SvcPort {
-        at: (c.at.0, c.at.1, st.elevation + c.at.2),
-        ..c
-    })
+    svc_ports(f)
+        .into_iter()
+        .find(|c| c.name == name)
+        .map(|c| SvcPort {
+            at: (c.at.0, c.at.1, st.elevation + c.at.2),
+            ..c
+        })
 }
 
 fn nominal_mm(r: &GRun) -> f64 {
@@ -1327,7 +1522,9 @@ pub(crate) const SHAFTS: [&str; 8] = [
 /// shaft the obstacle label names: only a shaft built for its kind takes it. A plain lift
 /// shaft (mask 0) takes nothing.
 pub(crate) fn shaft_takes(label: &str, sys: &str) -> bool {
-    let Some(mask) = SHAFTS.iter().position(|l| *l == label) else { return false };
+    let Some(mask) = SHAFTS.iter().position(|l| *l == label) else {
+        return false;
+    };
     let bit = match sys {
         "Cold" | "Hot" | "Sanitary" => 2,
         "Power" => 4,
@@ -1347,16 +1544,45 @@ pub(crate) fn obstacles_with(p: &GProject, ducts: bool) -> Vec<([f64; 6], &'stat
     let mut out = vec![];
     let top = p.roof.elevation;
     // the terminal catalogue of the ventilation design: face side, neck height, neck size
-    let diff600 = (rule("services.hvac.supply_l_face"), rule("services.hvac.supply_l_neck_h"), rule("services.hvac.supply_l_neck_d"));
-    let diff = (rule("services.hvac.supply_s_face"), rule("services.hvac.supply_s_neck_h"), rule("services.hvac.supply_s_neck_d"));
-    let grille400 = (rule("services.hvac.extract_l_face"), rule("services.hvac.extract_l_neck_h"), rule("services.hvac.extract_l_neck_d"));
-    let grille = (rule("services.hvac.extract_s_face"), rule("services.hvac.extract_s_neck_h"), rule("services.hvac.extract_s_neck_d"));
-    let (below, above) = (rule("services.terminal_below"), rule("services.terminal_above"));
+    let diff600 = (
+        rule("services.hvac.supply_l_face"),
+        rule("services.hvac.supply_l_neck_h"),
+        rule("services.hvac.supply_l_neck_d"),
+    );
+    let diff = (
+        rule("services.hvac.supply_s_face"),
+        rule("services.hvac.supply_s_neck_h"),
+        rule("services.hvac.supply_s_neck_d"),
+    );
+    let grille400 = (
+        rule("services.hvac.extract_l_face"),
+        rule("services.hvac.extract_l_neck_h"),
+        rule("services.hvac.extract_l_neck_d"),
+    );
+    let grille = (
+        rule("services.hvac.extract_s_face"),
+        rule("services.hvac.extract_s_neck_h"),
+        rule("services.hvac.extract_s_neck_d"),
+    );
+    let (below, above) = (
+        rule("services.terminal_below"),
+        rule("services.terminal_above"),
+    );
     for st in &p.storeys {
         let e = st.elevation;
         for c in &st.layout.columns {
             let (hx, hy) = (c.section.0 / 2.0, c.section.1 / 2.0);
-            out.push(([c.at.0 - hx, c.at.1 - hy, e, c.at.0 + hx, c.at.1 + hy, e + st.height], "column"));
+            out.push((
+                [
+                    c.at.0 - hx,
+                    c.at.1 - hy,
+                    e,
+                    c.at.0 + hx,
+                    c.at.1 + hy,
+                    e + st.height,
+                ],
+                "column",
+            ));
         }
         for f in &st.layout.fixtures {
             // face plate on the ceiling, the neck above it up to the duct
@@ -1369,8 +1595,21 @@ pub(crate) fn obstacles_with(p: &GProject, ducts: bool) -> Vec<([f64; 6], &'stat
             };
             let (h, n) = (size / 2.0, nd / 2.0);
             let z = e + f.z;
-            out.push(([f.at.0 - h, f.at.1 - h, z - below, f.at.0 + h, f.at.1 + h, z + above], "air terminal"));
-            out.push(([f.at.0 - n, f.at.1 - n, z, f.at.0 + n, f.at.1 + n, z + neck], "air terminal neck"));
+            out.push((
+                [
+                    f.at.0 - h,
+                    f.at.1 - h,
+                    z - below,
+                    f.at.0 + h,
+                    f.at.1 + h,
+                    z + above,
+                ],
+                "air terminal",
+            ));
+            out.push((
+                [f.at.0 - n, f.at.1 - n, z, f.at.0 + n, f.at.1 + n, z + neck],
+                "air terminal neck",
+            ));
         }
     }
     if let Some(st) = p.storeys.last() {
@@ -1391,23 +1630,55 @@ pub(crate) fn obstacles_with(p: &GProject, ducts: bool) -> Vec<([f64; 6], &'stat
             }
         }
         for (b, mask) in seen {
-            out.push(([b[0], b[1], 0.0, b[2], b[3], top + rule("services.shaft_over")], SHAFTS[mask]));
+            out.push((
+                [
+                    b[0],
+                    b[1],
+                    0.0,
+                    b[2],
+                    b[3],
+                    top + rule("services.shaft_over"),
+                ],
+                SHAFTS[mask],
+            ));
         }
     }
     for f in &p.hvac.plant {
         // num-lint: a built-in type name like 800x600, invariant form
-        let dims: Vec<f64> = f.ty.split('x').filter_map(|v| v.trim().parse::<f64>().ok()).collect();
+        let dims: Vec<f64> =
+            f.ty.split('x')
+                .filter_map(|v| v.trim().parse::<f64>().ok())
+                .collect();
         let (l, w) = match dims.as_slice() {
             [l, w, ..] => (l / 1000.0, w / 1000.0),
             _ => (rule("services.ahu_len"), rule("services.ahu_wid")),
         };
-        let cs = [(-l / 2.0, -w / 2.0), (l / 2.0, -w / 2.0), (l / 2.0, w / 2.0), (-l / 2.0, w / 2.0)].map(|q| rot(f, q));
+        let cs = [
+            (-l / 2.0, -w / 2.0),
+            (l / 2.0, -w / 2.0),
+            (l / 2.0, w / 2.0),
+            (-l / 2.0, w / 2.0),
+        ]
+        .map(|q| rot(f, q));
         let b = bbox(&cs);
-        out.push(([b[0], b[1], top + f.z, b[2], b[3], top + f.z + rule("services.ahu_h")], "air handling unit"));
+        out.push((
+            [
+                b[0],
+                b[1],
+                top + f.z,
+                b[2],
+                b[3],
+                top + f.z + rule("services.ahu_h"),
+            ],
+            "air handling unit",
+        ));
     }
     for d in p.hvac.ducts.iter().filter(|_| ducts) {
         let shape = if d.size.1 > 0.0 {
-            Shape::Rect { w: d.size.0, h: d.size.1 }
+            Shape::Rect {
+                w: d.size.0,
+                h: d.size.1,
+            }
         } else {
             Shape::Round { d: d.size.0 }
         };
@@ -1444,7 +1715,11 @@ pub fn services_check(p: &GProject) -> Vec<String> {
             continue;
         }
         let ports: Vec<V3> = links.iter().map(|c| v3(c.at.0, c.at.1, c.at.2)).collect();
-        out.extend(net_faults(&runs, &ports).into_iter().map(|f| format!("{sys:?}: {f}")));
+        out.extend(
+            net_faults(&runs, &ports)
+                .into_iter()
+                .map(|f| format!("{sys:?}: {f}")),
+        );
         check_flows(sys, &runs, &links, &s.water_use, &mut out);
     }
     clashes(p, &all, &mut out);
@@ -1458,17 +1733,28 @@ pub const INFO: &str = "info: ";
 
 /// The services check without its informing lines: what is wrong in the runs themselves.
 pub fn services_errors(p: &GProject) -> Vec<String> {
-    services_check(p).into_iter().filter(|f| !is_info(f)).collect()
+    services_check(p)
+        .into_iter()
+        .filter(|f| !is_info(f))
+        .collect()
 }
 
 /// Whether a services check line informs rather than reports an error.
 pub fn is_info(f: &str) -> bool {
-    f.split_once(": ").is_some_and(|(_, rest)| rest.starts_with(INFO))
+    f.split_once(": ")
+        .is_some_and(|(_, rest)| rest.starts_with(INFO))
 }
 
 /// Section of an air duct as the model writes it.
 pub(crate) fn duct_section(size: (f64, f64)) -> Section {
-    let shape = if size.1 > 0.0 { Shape::Rect { w: size.0, h: size.1 } } else { Shape::Round { d: size.0 } };
+    let shape = if size.1 > 0.0 {
+        Shape::Rect {
+            w: size.0,
+            h: size.1,
+        }
+    } else {
+        Shape::Round { d: size.0 }
+    };
     let mut sec = Section::new(Domain::Duct, shape);
     sec.wall = rule("services.hvac.duct_wall");
     sec
@@ -1479,9 +1765,13 @@ pub(crate) fn duct_section(size: (f64, f64)) -> Section {
 pub fn duct_faults(p: &GProject) -> Vec<String> {
     let mut out = vec![];
     let nets = 1 + p.hvac.nets.len();
-    for (sys, net) in [super::AirSys::Supply, super::AirSys::Extract].into_iter().flat_map(|s| (0..nets).map(move |n| (s, n))) {
-        let idx: Vec<usize> =
-            (0..p.hvac.ducts.len()).filter(|&i| p.hvac.ducts[i].sys == sys && usize::from(p.hvac.ducts[i].net) == net).collect();
+    for (sys, net) in [super::AirSys::Supply, super::AirSys::Extract]
+        .into_iter()
+        .flat_map(|s| (0..nets).map(move |n| (s, n)))
+    {
+        let idx: Vec<usize> = (0..p.hvac.ducts.len())
+            .filter(|&i| p.hvac.ducts[i].sys == sys && usize::from(p.hvac.ducts[i].net) == net)
+            .collect();
         let runs: Vec<GRun> = idx
             .iter()
             .map(|&i| {
@@ -1523,10 +1813,17 @@ pub fn duct_faults(p: &GProject) -> Vec<String> {
 fn check_flows(sys: SvcSys, runs: &[&GRun], links: &[SvcPort], use_: &str, out: &mut Vec<String>) {
     let net = network(runs);
     let n = net.nodes.len();
-    let node_of = |p: (f64, f64, f64)| net.nodes.iter().position(|q| (*q - v3(p.0, p.1, p.2)).len() < PORT_TOL);
+    let node_of = |p: (f64, f64, f64)| {
+        net.nodes
+            .iter()
+            .position(|q| (*q - v3(p.0, p.1, p.2)).len() < PORT_TOL)
+    };
     let mut load = vec![0.0; n];
     let mut source = vec![false; n];
-    let (approach_cos, approach_tilt) = (rule("services.approach_cos"), rule("services.approach_tilt"));
+    let (approach_cos, approach_tilt) = (
+        rule("services.approach_cos"),
+        rule("services.approach_tilt"),
+    );
     for c in links {
         let Some(k) = node_of(c.at) else { continue };
         if c.source {
@@ -1534,15 +1831,28 @@ fn check_flows(sys: SvcSys, runs: &[&GRun], links: &[SvcPort], use_: &str, out: 
         } else {
             load[k] += c.flow;
         }
-        let Some(&(e, end)) = net.arms[k].first() else { continue };
+        let Some(&(e, end)) = net.arms[k].first() else {
+            continue;
+        };
         let r = runs[net.edges[e].0];
         if c.size * 1000.0 > nominal_mm(r) + 1.0 {
-            out.push(format!("{sys:?}: connector {} {:.0} mm on a {:.0} mm run", c.name, c.size * 1000.0, nominal_mm(r)));
+            out.push(format!(
+                "{sys:?}: connector {} {:.0} mm on a {:.0} mm run",
+                c.name,
+                c.size * 1000.0,
+                nominal_mm(r)
+            ));
         }
         if sys != SvcSys::Power {
             let p = pts(r);
             let tag = net.edges[e].3[end];
-            let leg = if tag == 0 { p[1] - p[0] } else if tag == 1 { p[p.len() - 2] - p[p.len() - 1] } else { continue };
+            let leg = if tag == 0 {
+                p[1] - p[0]
+            } else if tag == 1 {
+                p[p.len() - 2] - p[p.len() - 1]
+            } else {
+                continue;
+            };
             let skew = leg.normalized().dot(v3(c.dir.0, c.dir.1, c.dir.2)) < approach_cos
                 || p.windows(2).any(|w| {
                     let plan = (w[1].x - w[0].x).hypot(w[1].y - w[0].y);
@@ -1550,7 +1860,10 @@ fn check_flows(sys: SvcSys, runs: &[&GRun], links: &[SvcPort], use_: &str, out: 
                     dz > plan * approach_tilt && dz * approach_tilt < plan
                 });
             if skew {
-                out.push(format!("{sys:?}: {} at {:?} not approached along its axis", c.name, c.at));
+                out.push(format!(
+                    "{sys:?}: {} at {:?} not approached along its axis",
+                    c.name, c.at
+                ));
             }
         }
     }
@@ -1559,9 +1872,19 @@ fn check_flows(sys: SvcSys, runs: &[&GRun], links: &[SvcPort], use_: &str, out: 
         if source[i] {
             return (2, 0.0, 0.0);
         }
-        let open = net.arms[i].len() == 1 && links.iter().all(|c| (v3(c.at.0, c.at.1, c.at.2) - net.nodes[i]).len() >= PORT_TOL);
-        let area = net.arms[i].iter().map(|a| runs[net.edges[a.0].0].section.shape.area()).fold(0.0, f64::max);
-        let low = if sys == SvcSys::Sanitary { -net.nodes[i].z } else { 0.0 };
+        let open = net.arms[i].len() == 1
+            && links
+                .iter()
+                .all(|c| (v3(c.at.0, c.at.1, c.at.2) - net.nodes[i]).len() >= PORT_TOL);
+        let area = net.arms[i]
+            .iter()
+            .map(|a| runs[net.edges[a.0].0].section.shape.area())
+            .fold(0.0, f64::max);
+        let low = if sys == SvcSys::Sanitary {
+            -net.nodes[i].z
+        } else {
+            0.0
+        };
         (u8::from(open), area, low)
     };
     let mut best = 0;
@@ -1603,41 +1926,79 @@ fn check_flows(sys: SvcSys, runs: &[&GRun], links: &[SvcPort], use_: &str, out: 
             if sys == SvcSys::Sanitary {
                 let p = &net.edges[e].1;
                 let from_par = (p[0] - net.nodes[par]).len() < TOL;
-                let path: Vec<V3> = if from_par { p.clone() } else { p.iter().rev().copied().collect() };
+                let path: Vec<V3> = if from_par {
+                    p.clone()
+                } else {
+                    p.iter().rev().copied().collect()
+                };
                 if path.windows(2).any(|w| w[1].z < w[0].z - 1e-4) {
-                    out.push(format!("Sanitary: run falls away from the outlet at {:?}", (p[0].x, p[0].y, p[0].z)));
+                    out.push(format!(
+                        "Sanitary: run falls away from the outlet at {:?}",
+                        (p[0].x, p[0].y, p[0].z)
+                    ));
                 }
             }
         }
     }
     let mut run_flow = vec![0.0f64; runs.len()];
     for (e, (ri, _, _, _)) in net.edges.iter().enumerate() {
-        let q = if use_.is_empty() || !matches!(sys, SvcSys::Cold | SvcSys::Hot) { flow[e] } else { norms().peak(use_, flow[e], flow_big[e]) };
+        let q = if use_.is_empty() || !matches!(sys, SvcSys::Cold | SvcSys::Hot) {
+            flow[e]
+        } else {
+            norms().peak(use_, flow[e], flow_big[e])
+        };
         run_flow[*ri] = run_flow[*ri].max(q);
     }
     let (volt, speed) = (rule("services.elec.voltage"), rule("services.cold_speed"));
-    let (amp_small, amp_large, small_d) = (rule("services.conduit_small_a"), rule("services.conduit_large_a"), rule("services.conduit_small_d"));
-    let (fall_small, fall_large, small_dn) = (rule("services.fall_small"), rule("services.fall_large"), rule("services.sanitary_small_d"));
+    let (amp_small, amp_large, small_d) = (
+        rule("services.conduit_small_a"),
+        rule("services.conduit_large_a"),
+        rule("services.conduit_small_d"),
+    );
+    let (fall_small, fall_large, small_dn) = (
+        rule("services.fall_small"),
+        rule("services.fall_large"),
+        rule("services.sanitary_small_d"),
+    );
     let fall_run = rule("services.fall_check_run");
     for (i, r) in runs.iter().enumerate() {
         let area = r.section.inner().area();
         match sys {
             SvcSys::Power if r.section.domain == Domain::Conduit => {
-                let limit = if r.section.shape.wh().0 < small_d { amp_small } else { amp_large };
+                let limit = if r.section.shape.wh().0 < small_d {
+                    amp_small
+                } else {
+                    amp_large
+                };
                 if run_flow[i] / volt > limit + 1e-9 {
-                    out.push(format!("Power: conduit carries {:.1} A, limit {limit}", run_flow[i] / volt));
+                    out.push(format!(
+                        "Power: conduit carries {:.1} A, limit {limit}",
+                        run_flow[i] / volt
+                    ));
                 }
             }
             SvcSys::Cold | SvcSys::Hot if run_flow[i] / 1000.0 / area > speed + 1e-9 => {
-                out.push(format!("{sys:?}: {:.2} m/s in DN{:?}", run_flow[i] / 1000.0 / area, r.pipe.map(|x| x.1)));
+                out.push(format!(
+                    "{sys:?}: {:.2} m/s in DN{:?}",
+                    run_flow[i] / 1000.0 / area,
+                    r.pipe.map(|x| x.1)
+                ));
             }
             SvcSys::Sanitary => {
-                let min = if r.section.inner().wh().0 < small_dn { fall_small } else { fall_large };
+                let min = if r.section.inner().wh().0 < small_dn {
+                    fall_small
+                } else {
+                    fall_large
+                };
                 for w in r.points.windows(2) {
                     let run = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
                     let dz = (w[1].2 - w[0].2).abs();
                     if run >= fall_run && dz < run && dz / run * 100.0 + 1e-6 < min {
-                        out.push(format!("Sanitary: fall {:.2} % under {min} % at {:?}", dz / run * 100.0, w[0]));
+                        out.push(format!(
+                            "Sanitary: fall {:.2} % under {min} % at {:?}",
+                            dz / run * 100.0,
+                            w[0]
+                        ));
                     }
                 }
             }
@@ -1659,7 +2020,10 @@ fn clashes(p: &GProject, runs: &[&GRun], out: &mut Vec<String>) {
     let grid = Grid::new(&boxes, 2.0);
     let joined = |a: &(usize, V3, V3, [f64; 6]), b: &(usize, V3, V3, [f64; 6])| {
         runs[a.0].sys == runs[b.0].sys
-            && (on_seg(a.1, b.1, b.2) || on_seg(a.2, b.1, b.2) || on_seg(b.1, a.1, a.2) || on_seg(b.2, a.1, a.2))
+            && (on_seg(a.1, b.1, b.2)
+                || on_seg(a.2, b.1, b.2)
+                || on_seg(b.1, a.1, a.2)
+                || on_seg(b.2, a.1, a.2))
     };
     let mut n = 0;
     let cap = rule("services.clash_report") as usize;
@@ -1674,8 +2038,12 @@ fn clashes(p: &GProject, runs: &[&GRun], out: &mut Vec<String>) {
                 if n <= cap {
                     out.push(format!(
                         "clash {:?} {:?}-{:?} with {:?} {:?}-{:?}",
-                        runs[a.0].sys, (a.1.x, a.1.y, a.1.z), (a.2.x, a.2.y, a.2.z),
-                        runs[b.0].sys, (b.1.x, b.1.y, b.1.z), (b.2.x, b.2.y, b.2.z)
+                        runs[a.0].sys,
+                        (a.1.x, a.1.y, a.1.z),
+                        (a.2.x, a.2.y, a.2.z),
+                        runs[b.0].sys,
+                        (b.1.x, b.1.y, b.1.z),
+                        (b.2.x, b.2.y, b.2.z)
                     ));
                 }
             }
@@ -1687,7 +2055,12 @@ fn clashes(p: &GProject, runs: &[&GRun], out: &mut Vec<String>) {
             if overlap(&o, &b.3, 0.0) && !shaft_takes(what, &format!("{:?}", runs[b.0].sys)) {
                 n += 1;
                 if n <= cap {
-                    out.push(format!("clash {:?} {:?}-{:?} with a {what}", runs[b.0].sys, (b.1.x, b.1.y, b.1.z), (b.2.x, b.2.y, b.2.z)));
+                    out.push(format!(
+                        "clash {:?} {:?}-{:?} with a {what}",
+                        runs[b.0].sys,
+                        (b.1.x, b.1.y, b.1.z),
+                        (b.2.x, b.2.y, b.2.z)
+                    ));
                 }
             }
         }
@@ -1698,19 +2071,30 @@ fn clashes(p: &GProject, runs: &[&GRun], out: &mut Vec<String>) {
         let slab = bbox(&st.layout.slab);
         for s in &segs {
             let (lo, hi) = (s.3[2], s.3[5]);
-            if hi <= z0 + 2e-3 || lo >= z1 - 2e-3 || !hit(&[s.3[0], s.3[1], s.3[3], s.3[4]], &slab, 0.0) {
+            if hi <= z0 + 2e-3
+                || lo >= z1 - 2e-3
+                || !hit(&[s.3[0], s.3[1], s.3[3], s.3[4]], &slab, 0.0)
+            {
                 continue;
             }
             let upright = (s.1.x - s.2.x).abs() < 1e-9 && (s.1.y - s.2.y).abs() < 1e-9;
             let holed = upright
                 && st.layout.slab_holes.iter().any(|h| {
                     let b = bbox(h);
-                    s.3[0] >= b[0] - 1e-6 && s.3[1] >= b[1] - 1e-6 && s.3[3] <= b[2] + 1e-6 && s.3[4] <= b[3] + 1e-6
+                    s.3[0] >= b[0] - 1e-6
+                        && s.3[1] >= b[1] - 1e-6
+                        && s.3[3] <= b[2] + 1e-6
+                        && s.3[4] <= b[3] + 1e-6
                 });
             if !holed {
                 n += 1;
                 if n <= cap {
-                    out.push(format!("clash {:?} {:?}-{:?} with the slab of storey {k}", runs[s.0].sys, (s.1.x, s.1.y, s.1.z), (s.2.x, s.2.y, s.2.z)));
+                    out.push(format!(
+                        "clash {:?} {:?}-{:?} with the slab of storey {k}",
+                        runs[s.0].sys,
+                        (s.1.x, s.1.y, s.1.z),
+                        (s.2.x, s.2.y, s.2.z)
+                    ));
                 }
             }
         }
@@ -1749,7 +2133,10 @@ impl<'a> Space<'a> {
             let b = seg_box(&r.section, w[0], w[1]);
             let i = self.segs.len();
             self.segs.push((r.sys, w[0], w[1], b));
-            let (a, z) = (cell(v3(b[0], b[1], 0.0), 2.0), cell(v3(b[3], b[4], 0.0), 2.0));
+            let (a, z) = (
+                cell(v3(b[0], b[1], 0.0), 2.0),
+                cell(v3(b[3], b[4], 0.0), 2.0),
+            );
             for x in a.0..=z.0 {
                 for y in a.1..=z.1 {
                     self.grid.entry((x, y)).or_default().push(i);
@@ -1800,7 +2187,11 @@ impl<'a> Space<'a> {
         for w in q.windows(2) {
             let b = seg_box(&r.section, w[0], w[1]);
             let sys = format!("{:?}", r.sys);
-            if self.obst.iter().any(|o| overlap(&o.0, &b, gap) && !shaft_takes(o.1, &sys)) {
+            if self
+                .obst
+                .iter()
+                .any(|o| overlap(&o.0, &b, gap) && !shaft_takes(o.1, &sys))
+            {
                 return false;
             }
             let upright = (w[0].x - w[1].x).abs() < 1e-9 && (w[0].y - w[1].y).abs() < 1e-9;
@@ -1812,7 +2203,10 @@ impl<'a> Space<'a> {
                     }
                 }
             }
-            let (a, z) = (cell(v3(b[0], b[1], 0.0), 2.0), cell(v3(b[3], b[4], 0.0), 2.0));
+            let (a, z) = (
+                cell(v3(b[0], b[1], 0.0), 2.0),
+                cell(v3(b[3], b[4], 0.0), 2.0),
+            );
             let mut seen = HashSet::new();
             for x in a.0..=z.0 {
                 for y in a.1..=z.1 {
@@ -1824,7 +2218,10 @@ impl<'a> Space<'a> {
                         let g = if s.0 == r.sys { 0.0 } else { gap };
                         if overlap(&s.3, &b, g) {
                             let joined = s.0 == r.sys
-                                && (on_seg(s.1, w[0], w[1]) || on_seg(s.2, w[0], w[1]) || on_seg(w[0], s.1, s.2) || on_seg(w[1], s.1, s.2));
+                                && (on_seg(s.1, w[0], w[1])
+                                    || on_seg(s.2, w[0], w[1])
+                                    || on_seg(w[0], s.1, s.2)
+                                    || on_seg(w[1], s.1, s.2));
                             if !joined {
                                 return false;
                             }
@@ -1855,7 +2252,9 @@ pub(crate) fn add_holes(p: &mut GProject, holes: &[(usize, R)]) {
         // holes an earlier service cut on this slab merge with the new ones they touch
         let l = &mut p.storeys[k].layout;
         let old: Vec<usize> = (0..l.slab_holes.len())
-            .filter(|&i| as_rect(&l.slab_holes[i]).is_some_and(|o| hs.iter().any(|h| hit(h, &o, near))))
+            .filter(|&i| {
+                as_rect(&l.slab_holes[i]).is_some_and(|o| hs.iter().any(|h| hit(h, &o, near)))
+            })
             .collect();
         for &i in old.iter().rev() {
             hs.push(as_rect(&l.slab_holes.remove(i)).unwrap_or_default());
@@ -1866,7 +2265,12 @@ pub(crate) fn add_holes(p: &mut GProject, holes: &[(usize, R)]) {
                 for j in i + 1..hs.len() {
                     if hit(&hs[i], &hs[j], near) {
                         let (a, b) = (hs[i], hs[j]);
-                        hs[i] = [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])];
+                        hs[i] = [
+                            a[0].min(b[0]),
+                            a[1].min(b[1]),
+                            a[2].max(b[2]),
+                            a[3].max(b[3]),
+                        ];
                         hs.remove(j);
                         merged = true;
                         break 'outer;
@@ -1879,7 +2283,8 @@ pub(crate) fn add_holes(p: &mut GProject, holes: &[(usize, R)]) {
         }
         let l = &mut p.storeys[k].layout;
         for h in hs {
-            l.slab_holes.push(vec![(h[0], h[1]), (h[2], h[1]), (h[2], h[3]), (h[0], h[3])]);
+            l.slab_holes
+                .push(vec![(h[0], h[1]), (h[2], h[1]), (h[2], h[3]), (h[0], h[3])]);
         }
     }
 }
@@ -1948,11 +2353,17 @@ impl Ring {
 /// Pipe of the supply mains for a flow, l/s: the smallest plastic size within the speed the
 /// model allows, steel beyond the plastic range.
 pub(crate) fn supply_pipe(q: f64) -> (PipeMaterial, u32) {
-    let (speed, dn_min) = (rule("services.cold_speed"), rule("services.main_dn_min") as u32);
+    let (speed, dn_min) = (
+        rule("services.cold_speed"),
+        rule("services.main_dn_min") as u32,
+    );
     for m in [PipeMaterial::Pp, PipeMaterial::Steel] {
         let mut s = m.sizes();
         s.sort_by_key(|x| x.dn);
-        if let Some(x) = s.iter().find(|x| x.dn >= dn_min && q / 1000.0 <= speed * std::f64::consts::PI * x.id().powi(2) / 4.0 - 1e-12) {
+        if let Some(x) = s.iter().find(|x| {
+            x.dn >= dn_min
+                && q / 1000.0 <= speed * std::f64::consts::PI * x.id().powi(2) / 4.0 - 1e-12
+        }) {
             return (m, x.dn);
         }
     }
@@ -1985,7 +2396,8 @@ pub(crate) fn od(m: PipeMaterial, dn: u32) -> f64 {
 }
 
 pub(crate) fn bend_of(m: PipeMaterial, dn: u32) -> f64 {
-    m.by_dn(dn).map_or(rule("services.bend_fallback"), |s| m.bend_radius(&s))
+    m.by_dn(dn)
+        .map_or(rule("services.bend_fallback"), |s| m.bend_radius(&s))
 }
 
 #[cfg(test)]
@@ -1996,7 +2408,8 @@ mod layer_tests {
     #[test]
     fn a_water_main_of_any_dn_clears_the_tray_band() {
         let mut rs = RuleSet::new();
-        rs.apply_patch(Layer::Preset, &serde_json::json!({"mep.layers": true})).unwrap();
+        rs.apply_patch(Layer::Preset, &serde_json::json!({"mep.layers": true}))
+            .unwrap();
         scoped(&rs, || {
             let (tray, th) = (rule("mep.layer.tray"), rule("services.elec.tray_h"));
             // depths run down from the soffit: the sprinkler row (0.15) sits above the tray band (0.25), under the ducts' top band
@@ -2005,7 +2418,10 @@ mod layer_tests {
                 let od = od(ddc_geom::mep::PipeMaterial::Pvc, dn);
                 let d = depth_water(od).expect("layers on");
                 // pipe top (depth d - od/2) at least the gap below the tray bottom (tray + th/2)
-                assert!(d - od / 2.0 - gap() >= tray + th / 2.0 - 1e-9, "DN{dn}: axis {d}, od {od}");
+                assert!(
+                    d - od / 2.0 - gap() >= tray + th / 2.0 - 1e-9,
+                    "DN{dn}: axis {d}, od {od}"
+                );
             }
         });
         assert_eq!(depth_water(0.1), None, "layers off: no table");
@@ -2027,14 +2443,20 @@ mod layer_tests {
         ];
         let crowded = |runs: &[GRun]| {
             let refs: Vec<&GRun> = runs.iter().collect();
-            net_faults(&refs, &[]).into_iter().filter(|f| f.contains("branches at")).count()
+            net_faults(&refs, &[])
+                .into_iter()
+                .filter(|f| f.contains("branches at"))
+                .count()
         };
         assert_eq!(crowded(&runs), 1);
         let mut rs: Vec<&mut GRun> = runs.iter_mut().collect();
         spread_nodes(&mut rs);
         assert_eq!(crowded(&runs), 0);
         let net = network(&runs.iter().collect::<Vec<_>>());
-        assert!(net.arms.iter().all(|a| a.len() <= rule("services.node_arms") as usize));
+        assert!(net
+            .arms
+            .iter()
+            .all(|a| a.len() <= rule("services.node_arms") as usize));
     }
 
     #[test]
@@ -2052,13 +2474,20 @@ mod layer_tests {
         ];
         let short = |runs: &[GRun]| {
             let refs: Vec<&GRun> = runs.iter().collect();
-            net_faults(&refs, &[]).into_iter().filter(|f| f.contains("too short")).count()
+            net_faults(&refs, &[])
+                .into_iter()
+                .filter(|f| f.contains("too short"))
+                .count()
         };
         assert!(short(&runs) > 0);
         let mut rs: Vec<&mut GRun> = runs.iter_mut().collect();
         spread_nodes(&mut rs);
         let refs: Vec<&GRun> = runs.iter().collect();
-        assert!(net_faults(&refs, &[]).is_empty(), "{:?}", net_faults(&refs, &[]));
+        assert!(
+            net_faults(&refs, &[]).is_empty(),
+            "{:?}",
+            net_faults(&refs, &[])
+        );
     }
 
     #[test]
@@ -2073,13 +2502,28 @@ mod layer_tests {
             ];
             if square {
                 // a ring on one level, not through the risers
-                runs.push(run(sys, vec![v3(1.0, 0.0, 3.0), v3(1.0, 2.0, 3.0), v3(3.0, 2.0, 3.0), v3(3.0, 0.0, 3.0)]));
+                runs.push(run(
+                    sys,
+                    vec![
+                        v3(1.0, 0.0, 3.0),
+                        v3(1.0, 2.0, 3.0),
+                        v3(3.0, 2.0, 3.0),
+                        v3(3.0, 0.0, 3.0),
+                    ],
+                ));
             }
             let refs: Vec<&GRun> = runs.iter().collect();
             let ports = [v3(0.0, 0.0, 0.0), v3(4.0, 0.0, 0.0)];
-            net_faults(&refs, &ports).into_iter().filter(|f| f.contains("loops")).collect::<Vec<_>>()
+            net_faults(&refs, &ports)
+                .into_iter()
+                .filter(|f| f.contains("loops"))
+                .collect::<Vec<_>>()
         };
-        assert!(loops(SvcSys::Fire, false).is_empty(), "{:?}", loops(SvcSys::Fire, false));
+        assert!(
+            loops(SvcSys::Fire, false).is_empty(),
+            "{:?}",
+            loops(SvcSys::Fire, false)
+        );
         assert_eq!(loops(SvcSys::Fire, true), vec!["1 loops".to_string()]);
         assert_eq!(loops(SvcSys::Cold, false), vec!["1 loops".to_string()]);
     }
@@ -2108,7 +2552,10 @@ mod layer_tests {
         join_collinear(&mut rs);
         for i in 0..runs.len() {
             for j in i + 1..runs.len() {
-                assert!(collinear(&runs[i], &runs[j]).is_none(), "runs {i} and {j} still share a stretch");
+                assert!(
+                    collinear(&runs[i], &runs[j]).is_none(),
+                    "runs {i} and {j} still share a stretch"
+                );
             }
         }
     }
@@ -2141,11 +2588,22 @@ mod layer_tests {
         let mut rs: Vec<&mut GRun> = runs.iter_mut().collect();
         spread_nodes(&mut rs);
         let refs: Vec<&GRun> = runs.iter().collect();
-        let faults: Vec<String> = net_faults(&refs, &[]).into_iter().filter(|f| !f.contains("open end")).collect();
+        let faults: Vec<String> = net_faults(&refs, &[])
+            .into_iter()
+            .filter(|f| !f.contains("open end"))
+            .collect();
         assert!(faults.is_empty(), "{faults:?}");
-        let xs = |r: &GRun| (r.points[0].0.min(r.points[1].0), r.points[0].0.max(r.points[1].0));
+        let xs = |r: &GRun| {
+            (
+                r.points[0].0.min(r.points[1].0),
+                r.points[0].0.max(r.points[1].0),
+            )
+        };
         let (a, b) = (xs(&runs[0]), xs(&runs[1]));
-        assert!((a.1 - b.0).abs() < 1e-9 && a.0 == 0.0 && b.1 == 14.0, "{a:?} {b:?}");
+        assert!(
+            (a.1 - b.0).abs() < 1e-9 && a.0 == 0.0 && b.1 == 14.0,
+            "{a:?} {b:?}"
+        );
         // the line keeps its capped ends and the meeting point carries no cap
         assert_eq!((runs[0].caps.0, runs[1].caps.0), (true, true));
         assert!(!runs[0].caps.1 && !runs[1].caps.1);

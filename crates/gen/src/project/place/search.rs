@@ -33,15 +33,24 @@ pub(crate) fn solve(p: &Problem) -> Option<Plan> {
         if budget == 0 || best.as_ref().is_some_and(|b| bound >= b.cost - EPS) {
             break;
         }
-        let Some((xa, xb, runs)) = p.runs(caps) else { continue };
-        let rest: Vec<usize> = (0..p.items.len()).filter(|&i| !caps.contains(&Cap::Item(i))).collect();
+        let Some((xa, xb, runs)) = p.runs(caps) else {
+            continue;
+        };
+        let rest: Vec<usize> = (0..p.items.len())
+            .filter(|&i| !caps.contains(&Cap::Item(i)))
+            .collect();
         let limit = best.as_ref().map_or(f64::INFINITY, |b| b.cost - bound);
         let mut mine = share.min(budget);
         let before = mine;
         let found = pack(p, runs, &rest, limit, &mut mine);
         budget -= before - mine;
         if let Some((c, runs)) = found {
-            best = Some(Plan { caps, runs, spine: (xa, xb), cost: bound + c });
+            best = Some(Plan {
+                caps,
+                runs,
+                spine: (xa, xb),
+                cost: bound + c,
+            });
         }
     }
     best.map(|b| super::lns::improve(p, b))
@@ -72,12 +81,32 @@ struct State {
 
 /// Puts `items` into `runs` (which may already hold items) at the least leftover cost below
 /// `limit`; `None` when nothing under the limit is found within the budget.
-pub(crate) fn pack(p: &Problem, runs: Vec<Run>, items: &[usize], limit: f64, budget: &mut usize) -> Option<(f64, Vec<Run>)> {
-    let key = |i: usize| [Side::South, Side::North].iter().filter(|&&s| p.allowed(i, s)).map(|&s| p.len(i, s)).fold(0.0, f64::max);
+pub(crate) fn pack(
+    p: &Problem,
+    runs: Vec<Run>,
+    items: &[usize],
+    limit: f64,
+    budget: &mut usize,
+) -> Option<(f64, Vec<Run>)> {
+    let key = |i: usize| {
+        [Side::South, Side::North]
+            .iter()
+            .filter(|&&s| p.allowed(i, s))
+            .map(|&s| p.len(i, s))
+            .fold(0.0, f64::max)
+    };
     let mut order = items.to_vec();
     order.sort_by(|&a, &b| key(b).total_cmp(&key(a)).then(a.cmp(&b)));
-    let used = runs.iter().map(|r| r.items.iter().map(|&i| p.len(i, r.side)).sum()).collect();
-    let mut st = State { runs, used, limit, best: None };
+    let used = runs
+        .iter()
+        .map(|r| r.items.iter().map(|&i| p.len(i, r.side)).sum())
+        .collect();
+    let mut st = State {
+        runs,
+        used,
+        limit,
+        best: None,
+    };
     dfs(p, &order, 0, &mut st, budget);
     st.best
 }
@@ -111,7 +140,13 @@ fn dfs(p: &Problem, order: &[usize], k: usize, st: &mut State, budget: &mut usiz
     let free: f64 = st.runs.iter().zip(&st.used).map(|(r, u)| r.len() - u).sum();
     let need: f64 = order[k..]
         .iter()
-        .map(|&i| [Side::South, Side::North].iter().filter(|&&s| p.allowed(i, s)).map(|&s| p.len(i, s)).fold(f64::MAX, f64::min))
+        .map(|&i| {
+            [Side::South, Side::North]
+                .iter()
+                .filter(|&&s| p.allowed(i, s))
+                .map(|&s| p.len(i, s))
+                .fold(f64::MAX, f64::min)
+        })
         .sum();
     if need > free + EPS {
         return;
@@ -127,8 +162,17 @@ fn dfs(p: &Problem, order: &[usize], k: usize, st: &mut State, budget: &mut usiz
         if st.used[r] + l > st.runs[r].len() + EPS {
             continue;
         }
-        let hosts = st.runs[r].items.iter().filter(|&&j| !p.tucked(j, side)).count();
-        let sym = (side, (st.runs[r].len() * 1e6).round() as i64, (st.used[r] * 1e6).round() as i64, hosts);
+        let hosts = st.runs[r]
+            .items
+            .iter()
+            .filter(|&&j| !p.tucked(j, side))
+            .count();
+        let sym = (
+            side,
+            (st.runs[r].len() * 1e6).round() as i64,
+            (st.used[r] * 1e6).round() as i64,
+            hosts,
+        );
         if tried.contains(&sym) {
             continue;
         }

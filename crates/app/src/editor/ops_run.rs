@@ -207,8 +207,7 @@ impl Editor {
                 }
                 // the step is recorded and only the reload failed: a fallback would add twice
                 Err(e) if self.undo.len() > steps => {
-                    self.status =
-                        Some(crate::tr("edst.wall_not_built", &[("e", &e.to_string())]));
+                    self.status = Some(crate::tr("edst.wall_not_built", &[("e", &e.to_string())]));
                     return;
                 }
                 Err(e) => refused = Some(e.to_string()),
@@ -253,8 +252,12 @@ impl Editor {
             slot: 0,
             el: NewEl::Wall {
                 level: Ref::id(Cat::Level, self.level),
-                a: Place::At { p: P3::m(a.x, a.y, z) },
-                b: Place::At { p: P3::m(b.x, b.y, z) },
+                a: Place::At {
+                    p: P3::m(a.x, a.y, z),
+                },
+                b: Place::At {
+                    p: P3::m(b.x, b.y, z),
+                },
                 height: Len::m(self.height),
                 top: None,
                 ty: Some(Ref::id(Cat::WallType, t.id)),
@@ -340,11 +343,9 @@ trait JournalSince {
 
 impl JournalSince for Model {
     fn journal_len_since(&self, top: i64) -> Result<u32, ddc_model::Error> {
-        let n: i64 = self.sql().query_row(
-            "SELECT count(*) FROM op WHERE seq>?1",
-            [top],
-            |r| r.get(0),
-        )?;
+        let n: i64 = self
+            .sql()
+            .query_row("SELECT count(*) FROM op WHERE seq>?1", [top], |r| r.get(0))?;
         Ok(n as u32)
     }
 }
@@ -392,8 +393,12 @@ pub fn walls_envelope(
                 slot: k as u32,
                 el: NewEl::Wall {
                     level: Ref::id(Cat::Level, s.level),
-                    a: Place::At { p: P3::m(s.a.0, s.a.1, z) },
-                    b: Place::At { p: P3::m(s.b.0, s.b.1, z) },
+                    a: Place::At {
+                        p: P3::m(s.a.0, s.a.1, z),
+                    },
+                    b: Place::At {
+                        p: P3::m(s.b.0, s.b.1, z),
+                    },
                     height: Len::m(s.height),
                     top: None,
                     ty: Some(Ref::id(Cat::WallType, s.wall_type)),
@@ -454,7 +459,11 @@ pub fn array_linear_envelope(ts: &[Target], count: usize, sp: ModelSpacing) -> O
     if count < 2 || l <= 1e-12 || !l.is_finite() {
         return None;
     }
-    let dir = Dir3 { x: v.0 / l, y: v.1 / l, z: 0.0 };
+    let dir = Dir3 {
+        x: v.0 / l,
+        y: v.1 / l,
+        z: 0.0,
+    };
     let spacing = if fit {
         Spacing::Fit { total: Len::m(l) }
     } else {
@@ -462,7 +471,11 @@ pub fn array_linear_envelope(ts: &[Target], count: usize, sp: ModelSpacing) -> O
     };
     let op = Op::Pattern {
         source: source(ts)?,
-        pattern: Pattern::Linear { count: count as u32, dir, spacing },
+        pattern: Pattern::Linear {
+            count: count as u32,
+            dir,
+            spacing,
+        },
         out: PatternOut::Copies,
     };
     Some(envelope("array", vec![op]))
@@ -507,7 +520,11 @@ mod tests {
                 let mut r = OpsReceipt::default();
                 for op in env.ops() {
                     match op {
-                        Op::Level(LevelOp::Create { slot, name, elevation }) => {
+                        Op::Level(LevelOp::Create {
+                            slot,
+                            name,
+                            elevation,
+                        }) => {
                             let id = m.add_level(name, elevation.to_m())?;
                             r.created.push((*slot, Ref::id(Cat::Level, id)));
                         }
@@ -525,7 +542,9 @@ mod tests {
     impl EnvelopeExec for Leaky {
         fn apply(&self, m: &mut Model, _: &Envelope) -> Result<OpsReceipt, ddc_model::Error> {
             m.add_level("Leak", 7.0)?;
-            Err(ddc_model::Error::Invalid("test: failed after a write".into()))
+            Err(ddc_model::Error::Invalid(
+                "test: failed after a write".into(),
+            ))
         }
     }
 
@@ -581,7 +600,11 @@ mod tests {
         assert_eq!(r.created.len(), 2);
         let h1 = hash(&e);
         assert_ne!(h1, h0);
-        assert_eq!(e.model.journal_len().unwrap(), j0 + 1, "one envelope, one entry");
+        assert_eq!(
+            e.model.journal_len().unwrap(),
+            j0 + 1,
+            "one envelope, one entry"
+        );
         assert!(matches!(e.undo.last(), Some(Cmd::Ops(_, 1))));
         e.undo();
         assert_eq!(hash(&e), h0, "undo restores the base exactly");
@@ -623,7 +646,10 @@ mod tests {
 
     impl EnvelopeExec for Spy {
         fn apply(&self, m: &mut Model, env: &Envelope) -> Result<OpsReceipt, ddc_model::Error> {
-            self.0.lock().unwrap().push(m.sql().path().unwrap_or("").to_owned());
+            self.0
+                .lock()
+                .unwrap()
+                .push(m.sql().path().unwrap_or("").to_owned());
             Levels.apply(m, env)
         }
     }
@@ -634,13 +660,21 @@ mod tests {
         let mut e = ed(spy.clone());
         let (s0, head) = (state(&e), e.model.change_head());
         let p = e.preview_ops(levels_env(&[("L9", 9.0)])).unwrap();
-        assert_eq!((state(&e), e.model.change_head()), (s0, head), "live model untouched");
+        assert_eq!(
+            (state(&e), e.model.change_head()),
+            (s0, head),
+            "live model untouched"
+        );
         let seen = spy.0.lock().unwrap().clone();
         assert_eq!(seen.len(), 1);
         assert!(seen[0].contains("ddc-ops-preview-"), "ran on {seen:?}");
         assert!(!std::path::Path::new(&seen[0]).exists(), "scratch removed");
         e.apply_preview(p).unwrap();
-        assert_eq!(spy.0.lock().unwrap().len(), 2, "apply runs once on the live model");
+        assert_eq!(
+            spy.0.lock().unwrap().len(),
+            2,
+            "apply runs once on the live model"
+        );
         assert_ne!(hash(&e), s0.0);
 
         let mut l = ed(Arc::new(Leaky));
@@ -695,22 +729,41 @@ mod tests {
         let mut e = Editor::new_in_memory().unwrap();
         e.current_type = 1;
         let t = e.current_type().unwrap().id;
-        let segs = [
-            (v2(0.0, 0.0), v2(6.0, 0.0)),
-            (v2(6.0, 0.0), v2(6.0, 4.0)),
-        ];
+        let segs = [(v2(0.0, 0.0), v2(6.0, 0.0)), (v2(6.0, 0.0), v2(6.0, 4.0))];
         let env = e.wall_envelope(&segs).unwrap();
         assert_eq!(env.actor, Actor::User);
         assert_eq!(env.op_count(), 2);
         let first = env.ops().next().unwrap();
-        let Op::Create { slot, el: NewEl::Wall { level, a, b, height, ty, fields, .. } } = first
+        let Op::Create {
+            slot,
+            el:
+                NewEl::Wall {
+                    level,
+                    a,
+                    b,
+                    height,
+                    ty,
+                    fields,
+                    ..
+                },
+        } = first
         else {
             panic!("not a wall create: {first:?}");
         };
         assert_eq!(*slot, 0);
         assert_eq!(*level, Ref::id(Cat::Level, e.level));
-        assert_eq!(*a, Place::At { p: P3::m(0.0, 0.0, 0.0) });
-        assert_eq!(*b, Place::At { p: P3::m(6.0, 0.0, 0.0) });
+        assert_eq!(
+            *a,
+            Place::At {
+                p: P3::m(0.0, 0.0, 0.0)
+            }
+        );
+        assert_eq!(
+            *b,
+            Place::At {
+                p: P3::m(6.0, 0.0, 0.0)
+            }
+        );
         assert_eq!(*height, Len::m(e.height));
         assert_eq!(*ty, Some(Ref::id(Cat::WallType, t)));
         assert!(fields.is_empty(), "the base offset rides on z: {fields:?}");
@@ -731,7 +784,11 @@ mod tests {
             |_| 0.0,
         )
         .unwrap();
-        let Some(Op::Create { el: NewEl::Wall { fields, .. }, .. }) = bent.ops().next() else {
+        let Some(Op::Create {
+            el: NewEl::Wall { fields, .. },
+            ..
+        }) = bent.ops().next()
+        else {
             panic!("wall");
         };
         assert!(fields.iter().any(|f| f.name == "bulge"));
@@ -795,9 +852,16 @@ mod tests {
         assert_eq!(e.model.journal_len().unwrap(), j0 + 1, "one journal entry");
         assert!(matches!(e.undo.last(), Some(Cmd::Ops(env, 1)) if env.actor == Actor::User));
         let src = e.model.journal_src(e.model.op_top().unwrap()).unwrap();
-        assert_eq!(src, e.wall_envelope(&segs()), "the forward envelope is journaled");
+        assert_eq!(
+            src,
+            e.wall_envelope(&segs()),
+            "the forward envelope is journaled"
+        );
         assert_eq!(e.status, Some(crate::tr("edst.walls_added", &[("n", "2")])));
-        assert_eq!(e.history().0.last().map(String::as_str), Some("hist.walls_add"));
+        assert_eq!(
+            e.history().0.last().map(String::as_str),
+            Some("hist.walls_add")
+        );
         // the same walls as the plain add path
         let mut f = wall_editor(Arc::new(Refuse));
         f.commit_walls(segs());
@@ -811,14 +875,22 @@ mod tests {
         let s0 = state(&e);
         e.commit_walls(segs());
         let (rows, h1) = (wall_rows(&e), hash(&e));
-        assert_eq!(e.undo.len(), s0.3 + 1, "one undo step for the whole gesture");
+        assert_eq!(
+            e.undo.len(),
+            s0.3 + 1,
+            "one undo step for the whole gesture"
+        );
         e.undo();
         assert_eq!(e.walls.len(), 0);
         assert_eq!(hash(&e), s0.0);
         assert_eq!(e.undo.len(), s0.3);
         e.redo();
         assert_eq!(e.walls.len(), 2);
-        assert_eq!(wall_rows(&e), rows, "redo gives back the same walls and ids");
+        assert_eq!(
+            wall_rows(&e),
+            rows,
+            "redo gives back the same walls and ids"
+        );
         assert_eq!(hash(&e), h1);
         assert!(matches!(e.undo.last(), Some(Cmd::Ops(_, 1))));
     }
@@ -845,7 +917,11 @@ mod tests {
     }
 
     fn bulges(e: &Editor) -> Vec<f64> {
-        let mut st = e.model.sql().prepare("SELECT bulge FROM wall ORDER BY id").unwrap();
+        let mut st = e
+            .model
+            .sql()
+            .prepare("SELECT bulge FROM wall ORDER BY id")
+            .unwrap();
         let rows = st.query_map([], |r| r.get::<_, f64>(0)).unwrap();
         rows.map(|r| r.unwrap()).collect()
     }
@@ -858,8 +934,14 @@ mod tests {
         assert_eq!(e.walls.len(), 1);
         assert_eq!(e.model.journal_len().unwrap(), j0 + 1, "one journal entry");
         assert!(matches!(e.undo.last(), Some(Cmd::Ops(env, 1)) if env.actor == Actor::User));
-        let env = e.arc_wall_envelope(v2(ARC.0, ARC.1), v2(ARC.2, ARC.3), ARC.4).unwrap();
-        let Some(Op::Create { el: NewEl::Wall { fields, .. }, .. }) = env.ops().next() else {
+        let env = e
+            .arc_wall_envelope(v2(ARC.0, ARC.1), v2(ARC.2, ARC.3), ARC.4)
+            .unwrap();
+        let Some(Op::Create {
+            el: NewEl::Wall { fields, .. },
+            ..
+        }) = env.ops().next()
+        else {
             panic!("wall");
         };
         assert!(fields.iter().any(|f| f.name == "bulge"), "{fields:?}");
@@ -917,13 +999,18 @@ mod tests {
     impl EnvelopeExec for BreakReload {
         fn apply(&self, m: &mut Model, env: &Envelope) -> Result<OpsReceipt, ddc_model::Error> {
             let r = crate::ops_exec::ModelExec.apply(m, env)?;
-            m.sql().execute_batch("DROP TABLE opening").expect("drop opening");
+            m.sql()
+                .execute_batch("DROP TABLE opening")
+                .expect("drop opening");
             Ok(r)
         }
     }
 
     fn wall_count(e: &Editor) -> i64 {
-        e.model.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
+        e.model
+            .sql()
+            .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+            .unwrap()
     }
 
     #[test]
@@ -957,7 +1044,10 @@ mod tests {
         e.commit_walls(segs());
         assert_eq!(wall_count(&e), 2, "no second copy of the walls");
         assert_eq!(e.undo.len(), u0 + 1, "the recorded step is kept");
-        assert!(matches!(e.undo.last(), Some(Cmd::Ops(..))), "no Cmd::Add fallback");
+        assert!(
+            matches!(e.undo.last(), Some(Cmd::Ops(..))),
+            "no Cmd::Add fallback"
+        );
         let st = e.status.clone().unwrap_or_default();
         let head = crate::tr("edst.walls_not_built", &[("e", "")]);
         assert!(st.starts_with(&head) && st.len() > head.len(), "{st}");
@@ -970,7 +1060,10 @@ mod tests {
         arc(&mut e);
         assert_eq!(wall_count(&e), 1, "no second copy of the wall");
         assert_eq!(e.undo.len(), u0 + 1, "the recorded step is kept");
-        assert!(matches!(e.undo.last(), Some(Cmd::Ops(..))), "no Cmd::Add fallback");
+        assert!(
+            matches!(e.undo.last(), Some(Cmd::Ops(..))),
+            "no Cmd::Add fallback"
+        );
         let st = e.status.clone().unwrap_or_default();
         let head = crate::tr("edst.wall_not_built", &[("e", "")]);
         assert!(st.starts_with(&head) && st.len() > head.len(), "{st}");
@@ -1007,16 +1100,26 @@ mod tests {
             }
         );
         let fit = array_linear_envelope(&ts, 3, ModelSpacing::Fit((0.0, 6.0))).unwrap();
-        let Some(Op::Pattern { pattern: Pattern::Linear { dir, spacing, .. }, .. }) =
-            fit.ops().next()
+        let Some(Op::Pattern {
+            pattern: Pattern::Linear { dir, spacing, .. },
+            ..
+        }) = fit.ops().next()
         else {
             panic!("linear pattern");
         };
         assert_eq!(*dir, Dir3::Y);
         assert_eq!(*spacing, Spacing::Fit { total: Len::m(6.0) });
         let rad = array_radial_envelope(&ts, 6, (1.0, 2.0), std::f64::consts::TAU).unwrap();
-        let Some(Op::Pattern { pattern: Pattern::Radial { center, axis, count, angle }, .. }) =
-            rad.ops().next()
+        let Some(Op::Pattern {
+            pattern:
+                Pattern::Radial {
+                    center,
+                    axis,
+                    count,
+                    angle,
+                },
+            ..
+        }) = rad.ops().next()
         else {
             panic!("radial pattern");
         };
@@ -1026,8 +1129,9 @@ mod tests {
         // refused shapes fall back to the closure path
         assert!(array_linear_envelope(&ts, 1, ModelSpacing::Step((1.0, 0.0))).is_none());
         assert!(array_linear_envelope(&ts, 3, ModelSpacing::Step((0.0, 0.0))).is_none());
-        assert!(array_linear_envelope(&[Target::View(3)], 3, ModelSpacing::Step((1.0, 0.0)))
-            .is_none());
+        assert!(
+            array_linear_envelope(&[Target::View(3)], 3, ModelSpacing::Step((1.0, 0.0))).is_none()
+        );
         assert!(array_linear_envelope(&[], 3, ModelSpacing::Step((1.0, 0.0))).is_none());
     }
 
@@ -1037,19 +1141,31 @@ mod tests {
         let mut e = wall_editor(Arc::new(crate::ops_exec::ModelExec));
         e.tool.toggle_spline_in(e.ix.draft_mut());
         for p in [v2(0.0, 0.0), v2(4.0, 1.0), v2(8.0, -1.0), v2(12.0, 0.0)] {
-            assert_eq!(e.tool.handle_in(e.ix.draft_mut(), Event::Click(p)), Outcome::Nothing);
+            assert_eq!(
+                e.tool.handle_in(e.ix.draft_mut(), Event::Click(p)),
+                Outcome::Nothing
+            );
         }
-        assert!(e.tool.preview_in(e.wall_draft()).is_empty(), "no straight draft in spline mode");
+        assert!(
+            e.tool.preview_in(e.wall_draft()).is_empty(),
+            "no straight draft in spline mode"
+        );
         assert!(e.draft_arc().len() > 4, "the axis is previewed as a curve");
-        let Outcome::Spline(pts) = e.tool.handle_in(e.ix.draft_mut(), Event::Key(Key::Enter)) else {
+        let Outcome::Spline(pts) = e.tool.handle_in(e.ix.draft_mut(), Event::Key(Key::Enter))
+        else {
             panic!("spline outcome");
         };
         assert_eq!(pts.len(), 4);
         assert!(e.wall_draft().points.is_empty());
         // two points are not a spline wall
-        e.tool.handle_in(e.ix.draft_mut(), Event::Click(v2(0.0, 5.0)));
-        e.tool.handle_in(e.ix.draft_mut(), Event::Click(v2(3.0, 5.0)));
-        assert!(matches!(e.tool.handle_in(e.ix.draft_mut(), Event::Key(Key::Enter)), Outcome::Error(_)));
+        e.tool
+            .handle_in(e.ix.draft_mut(), Event::Click(v2(0.0, 5.0)));
+        e.tool
+            .handle_in(e.ix.draft_mut(), Event::Click(v2(3.0, 5.0)));
+        assert!(matches!(
+            e.tool.handle_in(e.ix.draft_mut(), Event::Key(Key::Enter)),
+            Outcome::Error(_)
+        ));
         let j0 = e.model.journal_len().unwrap();
         e.commit_spline_wall(&pts);
         assert_eq!(e.status, Some(crate::tr("spline.wt.added", &[])));
@@ -1062,7 +1178,11 @@ mod tests {
         let ty = e.current_type().unwrap().id;
         assert_eq!((s.level, s.wall_type, s.height), (e.level, ty, e.height));
         let n = e.model.spline_wall_pieces(*id).unwrap().len();
-        assert!(n >= 2 && e.walls.len() == n, "{n} pieces, {} walls listed", e.walls.len());
+        assert!(
+            n >= 2 && e.walls.len() == n,
+            "{n} pieces, {} walls listed",
+            e.walls.len()
+        );
         e.undo();
         assert!(e.model.spline_walls(None).unwrap().is_empty());
         assert!(e.walls.is_empty());

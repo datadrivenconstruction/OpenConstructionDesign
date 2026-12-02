@@ -52,7 +52,12 @@ static ASSET_ASKS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::ne
 fn take_asset_asks() -> Vec<String> {
     static HOOK: std::sync::Once = std::sync::Once::new();
     HOOK.call_once(|| {
-        ddc_ui::assets::set_hook(|p| ASSET_ASKS.lock().unwrap_or_else(|e| e.into_inner()).push(p.to_owned()))
+        ddc_ui::assets::set_hook(|p| {
+            ASSET_ASKS
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(p.to_owned())
+        })
     });
     std::mem::take(&mut *ASSET_ASKS.lock().unwrap_or_else(|e| e.into_inner()))
 }
@@ -67,7 +72,8 @@ fn bridge_error(msg: &str) -> serde_json::Value {
 }
 
 fn js_text(e: &JsValue) -> String {
-    e.as_string().unwrap_or_else(|| "the host refused the AI request".into())
+    e.as_string()
+        .unwrap_or_else(|| "the host refused the AI request".into())
 }
 
 /// Hands one envelope to the host; its promise answers into the mailbox and wakes a frame.
@@ -79,14 +85,15 @@ fn post_ai(f: &js_sys::Function, ctx: &egui::Context, id: u64, req: serde_json::
     };
     let ctx = ctx.clone();
     wasm_bindgen_futures::spawn_local(async move {
-        let reply = match wasm_bindgen_futures::JsFuture::from(js_sys::Promise::resolve(&promise)).await {
-            Ok(v) => v
-                .as_string()
-                .or_else(|| js_sys::JSON::stringify(&v).ok().map(String::from))
-                .and_then(|t| serde_json::from_str(&t).ok())
-                .unwrap_or_else(|| bridge_error("the host reply is not JSON")),
-            Err(e) => bridge_error(&js_text(&e)),
-        };
+        let reply =
+            match wasm_bindgen_futures::JsFuture::from(js_sys::Promise::resolve(&promise)).await {
+                Ok(v) => v
+                    .as_string()
+                    .or_else(|| js_sys::JSON::stringify(&v).ok().map(String::from))
+                    .and_then(|t| serde_json::from_str(&t).ok())
+                    .unwrap_or_else(|| bridge_error("the host reply is not JSON")),
+                Err(e) => bridge_error(&js_text(&e)),
+            };
         mb.answer(id, reply);
         ctx.request_repaint();
     });
@@ -118,18 +125,29 @@ impl eframe::App for WebApp {
         let picked = (self.app.ed.selection != h.sel).then(|| {
             h.sel = self.app.ed.selection.clone();
             let f = h.on_select.clone()?;
-            Some((f, serde_json::json!(crate::link::pick::selection_elements(&self.app.ed, &h.info)).to_string()))
+            Some((
+                f,
+                serde_json::json!(crate::link::pick::selection_elements(&self.app.ed, &h.info))
+                    .to_string(),
+            ))
         });
         let changed = (rev != h.seen).then(|| {
             h.seen = rev;
             h.on_change.clone()
         });
         // kept queued until the page listens
-        let assets = h.on_assets.clone().map(|f| (f, take_asset_asks())).filter(|(_, p)| !p.is_empty());
+        let assets = h
+            .on_assets
+            .clone()
+            .map(|f| (f, take_asset_asks()))
+            .filter(|(_, p)| !p.is_empty());
         // the callbacks may call back into the editor: no borrow held
         drop(h);
         if let Some((f, paths)) = assets {
-            let _ = f.call1(&JsValue::NULL, &JsValue::from_str(&serde_json::json!(paths).to_string()));
+            let _ = f.call1(
+                &JsValue::NULL,
+                &JsValue::from_str(&serde_json::json!(paths).to_string()),
+            );
         }
         if let Some(Some((f, elements))) = picked {
             let _ = f.call1(&JsValue::NULL, &JsValue::from_str(&elements));
@@ -141,7 +159,10 @@ impl eframe::App for WebApp {
 }
 
 fn now_ms() -> f64 {
-    web_sys::window().and_then(|w| w.performance()).map(|p| p.now()).unwrap_or(0.0)
+    web_sys::window()
+        .and_then(|w| w.performance())
+        .map(|p| p.now())
+        .unwrap_or(0.0)
 }
 
 fn err(e: impl std::fmt::Display) -> JsValue {
@@ -166,7 +187,10 @@ pub struct WebEditor {
 impl WebEditor {
     #[wasm_bindgen(constructor)]
     pub fn new() -> WebEditor {
-        WebEditor { runner: eframe::WebRunner::new(), host: Default::default() }
+        WebEditor {
+            runner: eframe::WebRunner::new(),
+            host: Default::default(),
+        }
     }
 
     /// Starts on the canvas `canvas_id` with an empty model or the DE example (`example`).
@@ -178,9 +202,16 @@ impl WebEditor {
             .ok_or_else(|| err(format!("no element #{canvas_id}")))?
             .dyn_into::<web_sys::HtmlCanvasElement>()
             .map_err(|_| err(format!("#{canvas_id} is not a canvas")))?;
-        let backends = if webgpu { wgpu::Backends::BROWSER_WEBGPU } else { wgpu::Backends::GL };
+        let backends = if webgpu {
+            wgpu::Backends::BROWSER_WEBGPU
+        } else {
+            wgpu::Backends::GL
+        };
         let opts = eframe::WebOptions {
-            wgpu_options: crate::gfx::wgpu_options(crate::gfx::Pick { backends, software: false }),
+            wgpu_options: crate::gfx::wgpu_options(crate::gfx::Pick {
+                backends,
+                software: false,
+            }),
             ..Default::default()
         };
         let host = self.host.clone();
@@ -189,9 +220,15 @@ impl WebEditor {
                 canvas,
                 opts,
                 Box::new(move |cc| {
-                    let ed = if example { example_editor()? } else { Editor::new_in_memory()? };
+                    let ed = if example {
+                        example_editor()?
+                    } else {
+                        Editor::new_in_memory()?
+                    };
                     let rs = cc.wgpu_render_state.as_ref();
-                    let backend = rs.map(|r| format!("{:?}", r.adapter.get_info().backend)).unwrap_or_default();
+                    let backend = rs
+                        .map(|r| format!("{:?}", r.adapter.get_info().backend))
+                        .unwrap_or_default();
                     let app = EditorApp::new(ed, rs, backend);
                     {
                         let mut h = host.borrow_mut();
@@ -205,7 +242,10 @@ impl WebEditor {
     }
 
     fn with<R>(&self, f: impl FnOnce(&mut EditorApp) -> R) -> Result<R, JsValue> {
-        let mut w = self.runner.app_mut::<WebApp>().ok_or_else(|| err("editor not started"))?;
+        let mut w = self
+            .runner
+            .app_mut::<WebApp>()
+            .ok_or_else(|| err("editor not started"))?;
         let r = f(&mut w.app);
         drop(w);
         if let Some(ctx) = self.host.borrow().ctx.clone() {
@@ -298,7 +338,12 @@ impl WebEditor {
     /// Not echoed back through `on_select`.
     pub fn select_keys(&self, keys_json: &str) -> Result<u32, JsValue> {
         let keys: Vec<String> = serde_json::from_str(keys_json).map_err(err)?;
-        let (n, sel) = self.with(|a| crate::link::pick::select_keys(&mut a.ed, &keys).map(|n| (n, a.ed.selection.clone())))?.map_err(err)?;
+        let (n, sel) = self
+            .with(|a| {
+                crate::link::pick::select_keys(&mut a.ed, &keys)
+                    .map(|n| (n, a.ed.selection.clone()))
+            })?
+            .map_err(err)?;
         self.host.borrow_mut().sel = sel;
         Ok(n as u32)
     }
@@ -307,7 +352,10 @@ impl WebEditor {
     /// item (preview, then Apply), JSON; the page hands it to the AI panel as its model's answer.
     pub fn brief_tool_call(&self, brief_json: &str) -> Result<String, JsValue> {
         let brief: serde_json::Value = serde_json::from_str(brief_json).map_err(err)?;
-        self.with(|a| crate::link::gen::brief_tool_call(&a.ed.model, &brief).map(|c| c.to_string()))?.map_err(err)
+        self.with(|a| {
+            crate::link::gen::brief_tool_call(&a.ed.model, &brief).map(|c| c.to_string())
+        })?
+        .map_err(err)
     }
 
     /// UI language by locale code (`de`, `ru-RU`; unknown gives English). A language other than
@@ -331,9 +379,13 @@ impl WebEditor {
     /// built from the catalog picks it up.
     pub fn add_asset(&self, path: &str, bytes: &[u8]) -> Result<(), JsValue> {
         let ok = |dir: &str, ext: &str| {
-            path.strip_prefix(dir).and_then(|n| n.strip_suffix(ext)).is_some_and(|n| {
-                !n.is_empty() && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-            })
+            path.strip_prefix(dir)
+                .and_then(|n| n.strip_suffix(ext))
+                .is_some_and(|n| {
+                    !n.is_empty()
+                        && n.bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                })
         };
         if !ok("i18n/", ".json") && !ok("fonts/", ".ttf") {
             return Err(err(format!("{path}: not a bundle asset")));
@@ -371,17 +423,20 @@ impl WebEditor {
     /// Element counts by kind (walls, slabs, ...), JSON.
     pub fn counts(&self) -> Result<String, JsValue> {
         self.with(|a| {
-            let c: serde_json::Map<String, serde_json::Value> = crate::headless_file::counts(&a.ed.model)
-                .into_iter()
-                .map(|(k, n)| (k.to_string(), n.into()))
-                .collect();
+            let c: serde_json::Map<String, serde_json::Value> =
+                crate::headless_file::counts(&a.ed.model)
+                    .into_iter()
+                    .map(|(k, n)| (k.to_string(), n.into()))
+                    .collect();
             serde_json::Value::Object(c).to_string()
         })
     }
 
     /// Levels as JSON `[[id, name, elevation], ...]` and the shown one.
     pub fn levels(&self) -> Result<String, JsValue> {
-        self.with(|a| serde_json::json!({"levels": a.ed.levels(), "current": a.ed.level}).to_string())
+        self.with(|a| {
+            serde_json::json!({"levels": a.ed.levels(), "current": a.ed.level}).to_string()
+        })
     }
 
     /// Shows level `id` (what the level switcher does).
@@ -404,7 +459,16 @@ impl WebEditor {
     pub fn selection(&self) -> Result<String, JsValue> {
         self.with(|a| {
             let ids: Vec<i64> =
-                a.ed.selection.iter().filter_map(|s| if let Sel::Wall(id) = s { Some(*id) } else { None }).collect();
+                a.ed.selection
+                    .iter()
+                    .filter_map(|s| {
+                        if let Sel::Wall(id) = s {
+                            Some(*id)
+                        } else {
+                            None
+                        }
+                    })
+                    .collect();
             serde_json::json!(ids).to_string()
         })
     }
@@ -453,7 +517,9 @@ impl WebEditor {
         use crate::link::package;
         package::verify_bytes(bytes).map_err(err)?;
         let files = package::read_all_bytes(bytes).map_err(err)?;
-        let model = files.get("model.ddc").ok_or_else(|| err("the package has no model.ddc"))?;
+        let model = files
+            .get("model.ddc")
+            .ok_or_else(|| err("the package has no model.ddc"))?;
         self.load_model(model)
     }
 
@@ -477,7 +543,13 @@ impl WebEditor {
 
     /// The open model as the draft `.ddcrev` for the host to store (`save`). `draft_id` keeps the
     /// draft's revision id across saves; minted element keys stay in the model.
-    pub fn save_package(&self, project_id: &str, name: &str, draft_id: Option<String>, depth: Option<String>) -> Result<Vec<u8>, JsValue> {
+    pub fn save_package(
+        &self,
+        project_id: &str,
+        name: &str,
+        draft_id: Option<String>,
+        depth: Option<String>,
+    ) -> Result<Vec<u8>, JsValue> {
         self.editable()?;
         let parent = self.host.borrow().parent.clone();
         let d = crate::link::publish::DraftArgs {
@@ -488,10 +560,12 @@ impl WebEditor {
             depth,
             author: None,
         };
-        let (zip, rows) = self.with(|a| crate::link::publish::package_draft(&mut a.ed, d))?.map_err(|e| {
-            let more = e.details.map(|d| format!(": {d}")).unwrap_or_default();
-            err(format!("{}: {}{more}", e.kind, e.msg))
-        })?;
+        let (zip, rows) = self
+            .with(|a| crate::link::publish::package_draft(&mut a.ed, d))?
+            .map_err(|e| {
+                let more = e.details.map(|d| format!(": {d}")).unwrap_or_default();
+                err(format!("{}: {}{more}", e.kind, e.msg))
+            })?;
         remember_rows(&mut self.host.borrow_mut().info, &rows);
         Ok(zip)
     }
@@ -507,7 +581,10 @@ impl WebEditor {
 }
 
 #[cfg(feature = "link")]
-fn remember_rows(info: &mut crate::link::pick::RowInfo, rows: &[ddc_io::elements_parquet::ElementRow]) {
+fn remember_rows(
+    info: &mut crate::link::pick::RowInfo,
+    rows: &[ddc_io::elements_parquet::ElementRow],
+) {
     for r in rows {
         info.insert(r.key.clone(), (r.ifc_class.clone(), r.type_key.clone()));
     }

@@ -5,15 +5,15 @@
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 use ddc_ui::commands::Shortcut;
+use ddc_ui::i18n::Catalog;
 use ddc_ui::keymap::{
     chord_ok, chord_text, reserved_reason, Bindings, KeyConflict, Resolution, UserKeys, OS_CHORDS,
 };
-use ddc_ui::Registry;
-use ddc_ui::i18n::Catalog;
 use ddc_ui::notify::Level;
 use ddc_ui::shortcuts2::SeqConflict;
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::{self, Button, TextField};
+use ddc_ui::Registry;
 use ddc_ui::Theme;
 
 /// Widest key chip, px; longer text is elided with a tooltip.
@@ -125,15 +125,27 @@ fn chip(
         ChipState::Recording => (s.accent_subtle, s.accent, s.accent),
         ChipState::Warn => (s.warning_subtle, s.warning, s.text_primary),
         ChipState::Idle => {
-            let fill = if resp.hovered() { s.bg_hover } else { s.bg_sunken };
-            let ink = if muted { s.text_secondary } else { s.text_primary };
+            let fill = if resp.hovered() {
+                s.bg_hover
+            } else {
+                s.bg_sunken
+            };
+            let ink = if muted {
+                s.text_secondary
+            } else {
+                s.text_primary
+            };
             (fill, s.border_subtle, ink)
         }
     };
     let r = th.radius("sm");
     ui.painter().rect_filled(rect, r, fill);
-    ui.painter()
-        .rect_stroke(rect, r, egui::Stroke::new(1.0, line), egui::StrokeKind::Inside);
+    ui.painter().rect_stroke(
+        rect,
+        r,
+        egui::Stroke::new(1.0, line),
+        egui::StrokeKind::Inside,
+    );
     if resp.has_focus() {
         ui.painter().rect_stroke(
             rect,
@@ -201,7 +213,11 @@ fn key_row(
     );
     x = reset_rect.left() - space::XS;
     if r.own {
-        let resp = ui.interact(reset_rect, ui.id().with(("keys.reset", &r.id)), egui::Sense::click());
+        let resp = ui.interact(
+            reset_rect,
+            ui.id().with(("keys.reset", &r.id)),
+            egui::Sense::click(),
+        );
         if hot || recording || resp.has_focus() {
             let tip = c.t("quick.keys.reset_tip");
             let col = widgets::paint_state(ui, th, reset_rect, &resp, false);
@@ -255,27 +271,27 @@ fn key_row(
             ui.data_mut(|d| d.remove_temp::<bool>(seen_id));
         }
     } else {
-        let t = if r.seq.is_empty() { "··" } else { r.seq.as_str() };
+        let t = if r.seq.is_empty() {
+            "··"
+        } else {
+            r.seq.as_str()
+        };
         let cid = ui.id().with(("keys.seqchip", &r.id));
-        let resp = chip(
-            ui,
-            th,
-            seq_rect,
-            cid,
-            t,
-            ChipState::Idle,
-            r.seq.is_empty(),
-        );
-        out.seq_clicked = widgets::rich_tooltip(resp, th, &c.t("quick.keys.seq_tip"), "", "")
-            .clicked();
+        let resp = chip(ui, th, seq_rect, cid, t, ChipState::Idle, r.seq.is_empty());
+        out.seq_clicked =
+            widgets::rich_tooltip(resp, th, &c.t("quick.keys.seq_tip"), "", "").clicked();
     }
     // chord chip
     let text = chord_label(c, recording, &r.chords);
-    let w = chip_w(ui, th, &text, 56.0, CHORD_MAX_W.min((x - rect.left()) * 0.5).max(56.0));
-    let chord_rect = egui::Rect::from_min_size(
-        egui::pos2(x - w, cy - chip_h / 2.0),
-        egui::vec2(w, chip_h),
+    let w = chip_w(
+        ui,
+        th,
+        &text,
+        56.0,
+        CHORD_MAX_W.min((x - rect.left()) * 0.5).max(56.0),
     );
+    let chord_rect =
+        egui::Rect::from_min_size(egui::pos2(x - w, cy - chip_h / 2.0), egui::vec2(w, chip_h));
     let state = if recording {
         ChipState::Recording
     } else if r.clash.is_some() {
@@ -293,7 +309,10 @@ fn key_row(
         state,
         r.chords.is_empty() && !recording,
     );
-    let tip = r.clash.clone().unwrap_or_else(|| c.t("quick.keys.capture_tip"));
+    let tip = r
+        .clash
+        .clone()
+        .unwrap_or_else(|| c.t("quick.keys.capture_tip"));
     out.chord_clicked = resp.on_hover_text(tip).clicked();
     x = chord_rect.left() - space::MD;
     // name and muted line
@@ -307,7 +326,13 @@ fn key_row(
     let name_w = if recording || r.clash.is_some() {
         share
     } else {
-        let full = widgets::elide(ui, &r.name, th.font(Role::Body), s.text_primary, f32::INFINITY);
+        let full = widgets::elide(
+            ui,
+            &r.name,
+            th.font(Role::Body),
+            s.text_primary,
+            f32::INFINITY,
+        );
         (full.size().x.ceil() + 1.0).max(share).min(area.width())
     };
     let name_rect = egui::Rect::from_min_size(area.min, egui::vec2(name_w, row_h));
@@ -331,7 +356,14 @@ fn key_row(
         (r.cat.clone(), s.text_secondary)
     };
     if side.width() > 8.0 {
-        widgets::text::paint_in(ui, side, &line, th.font(Role::Caption), ink, egui::Align::Min);
+        widgets::text::paint_in(
+            ui,
+            side,
+            &line,
+            th.font(Role::Caption),
+            ink,
+            egui::Align::Min,
+        );
     }
     out
 }
@@ -399,7 +431,12 @@ pub struct ImportUndo {
 }
 
 /// Preview of merging `incoming` over `cur`: only bindings whose effective keys change count.
-pub fn preview_keys(reg: &Registry, cur: &UserKeys, file: &str, incoming: UserKeys) -> ImportPreview {
+pub fn preview_keys(
+    reg: &Registry,
+    cur: &UserKeys,
+    file: &str,
+    incoming: UserKeys,
+) -> ImportPreview {
     let mut next = cur.clone();
     next.merge(incoming.clone());
     let before = Bindings::build(reg, cur);
@@ -461,9 +498,19 @@ pub fn preview_keys(reg: &Registry, cur: &UserKeys, file: &str, incoming: UserKe
 /// reads "none".
 pub fn change_line(c: &Catalog, ch: &KeyChange) -> String {
     let none = c.t("keys_import.unbound");
-    let side = |s: &str| if s.is_empty() { none.clone() } else { s.to_string() };
+    let side = |s: &str| {
+        if s.is_empty() {
+            none.clone()
+        } else {
+            s.to_string()
+        }
+    };
     let name = c.t(&format!("cmd.{}", ch.cmd));
-    let kind = c.t(if ch.seq { "keys_import.kind_seq" } else { "keys_import.kind_chord" });
+    let kind = c.t(if ch.seq {
+        "keys_import.kind_seq"
+    } else {
+        "keys_import.kind_chord"
+    });
     c.tf(
         "keys_import.line",
         &[
@@ -652,9 +699,15 @@ pub fn apply_import(app: &mut EditorApp) -> bool {
     });
     app.quick.keys_ui.hint = None;
     let n = p.conflicts.len();
-    let level = if n > 0 { Level::Warning } else { Level::Success };
+    let level = if n > 0 {
+        Level::Warning
+    } else {
+        Level::Success
+    };
     let text = if n > 0 {
-        app.sh.cat.tf("keys_import.imported_conflicts", &[("n", &n.to_string())])
+        app.sh
+            .cat
+            .tf("keys_import.imported_conflicts", &[("n", &n.to_string())])
     } else {
         app.sh.cat.t("keys_import.imported")
     };
@@ -745,11 +798,10 @@ fn capture(app: &mut EditorApp, ctx: &egui::Context) {
         .is_some_and(|c| c.parsed_shortcuts().contains(&sc));
     if let (Some(why), false) = (reserved_reason(&sc), own_default) {
         let why = app.sh.cat.t(&format!("quick.keys.res_{why}"));
-        app.quick.keys_ui.hint = Some(
-            app.sh
-                .cat
-                .tf("quick.keys.reserved_refused", &[("key", &text), ("why", &why)]),
-        );
+        app.quick.keys_ui.hint = Some(app.sh.cat.tf(
+            "quick.keys.reserved_refused",
+            &[("key", &text), ("why", &why)],
+        ));
         return;
     }
     app.quick.keys_ui.capture = None;
@@ -872,10 +924,16 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                     .labelled_by(egui::Id::new("keys.filter.lbl"), &hint)
                     .width(w)
                     .show(ui, th);
-                if Button::quiet(&c.t("quick.keys.export")).show(ui, th).clicked() {
+                if Button::quiet(&c.t("quick.keys.export"))
+                    .show(ui, th)
+                    .clicked()
+                {
                     io = Some(true);
                 }
-                if Button::quiet(&c.t("quick.keys.import")).show(ui, th).clicked() {
+                if Button::quiet(&c.t("quick.keys.import"))
+                    .show(ui, th)
+                    .clicked()
+                {
                     io = Some(false);
                 }
             });
@@ -894,12 +952,16 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                             "quick.keys.reserved_conflict",
                             &[("key", chord), ("cmd", &pending_owner)],
                         );
-                        ui.add(egui::Label::new(egui::RichText::new(t).color(th.c("text.primary"))).wrap());
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(t).color(th.c("text.primary")))
+                                .wrap(),
+                        );
                         ui.horizontal(|ui| {
                             if kit::primary_click(ui, c.t("quick.keys.reserved_swap"), None) {
                                 decide = Some(Resolution::Swap);
                             }
-                            if kit::secondary_button(ui, c.t("quick.keys.reserved_take")).clicked() {
+                            if kit::secondary_button(ui, c.t("quick.keys.reserved_take")).clicked()
+                            {
                                 decide = Some(Resolution::Take);
                             }
                             if kit::cancel_button(ui, c.t("quick.keys.reserved_keep")).clicked() {
@@ -923,7 +985,9 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                     .inner_margin(egui::Margin::same(space::SM as i8))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        let t = egui::RichText::new(&card.title).color(s.text_primary).strong();
+                        let t = egui::RichText::new(&card.title)
+                            .color(s.text_primary)
+                            .strong();
                         ui.add(egui::Label::new(t).wrap());
                         if card.empty {
                             ui.weak(c.t("keys_import.none"));
@@ -1145,13 +1209,21 @@ mod tests {
         );
         let k = egui::Key::K;
         let cmd = egui::Modifiers::COMMAND;
-        a.quick.keys_ui.pending = Some(("app.history".into(), "Ctrl+K".into(), "app.palette".into()));
+        a.quick.keys_ui.pending =
+            Some(("app.history".into(), "Ctrl+K".into(), "app.palette".into()));
         resolve_pending(&mut a, Resolution::Keep);
-        assert_eq!(super::super::chord(&a, k, cmd).as_deref(), Some("app.palette"));
+        assert_eq!(
+            super::super::chord(&a, k, cmd).as_deref(),
+            Some("app.palette")
+        );
         assert!(a.quick.keys_ui.pending.is_none());
-        a.quick.keys_ui.pending = Some(("app.history".into(), "Ctrl+K".into(), "app.palette".into()));
+        a.quick.keys_ui.pending =
+            Some(("app.history".into(), "Ctrl+K".into(), "app.palette".into()));
         resolve_pending(&mut a, Resolution::Take);
-        assert_eq!(super::super::chord(&a, k, cmd).as_deref(), Some("app.history"));
+        assert_eq!(
+            super::super::chord(&a, k, cmd).as_deref(),
+            Some("app.history")
+        );
         assert!(a.quick.bind.conflicts.is_empty());
     }
 
@@ -1227,8 +1299,15 @@ mod tests {
             command: true,
             ..Default::default()
         };
-        ctx.run(input(vec![key_event(egui::Key::J, m)]), |ctx| capture(&mut a, ctx));
-        let p = a.quick.keys_ui.pending.clone().expect("conflict is pending");
+        ctx.run(input(vec![key_event(egui::Key::J, m)]), |ctx| {
+            capture(&mut a, ctx)
+        });
+        let p = a
+            .quick
+            .keys_ui
+            .pending
+            .clone()
+            .expect("conflict is pending");
         assert_eq!((p.0.as_str(), p.2.as_str()), ("app.palette", "app.history"));
         assert!(a.quick.keys_ui.capture.is_none());
         // nothing is saved until the user decides
@@ -1430,9 +1509,10 @@ mod tests {
         assert_eq!(a.quick.bind.chords_of("app.history"), [FREE.to_string()]);
         // Esc cancels: the own binding stays
         let ctx = font_ctx();
-        ctx.run(input(vec![key_event(egui::Key::Escape, Default::default())]), |ctx| {
-            capture(&mut a, ctx)
-        });
+        ctx.run(
+            input(vec![key_event(egui::Key::Escape, Default::default())]),
+            |ctx| capture(&mut a, ctx),
+        );
         assert!(a.quick.keys_ui.preview.is_none());
         assert_eq!(saved(&a), before);
         assert_eq!(a.quick.keys.chords["app.history"], vec![FREE.to_string()]);
@@ -1596,7 +1676,9 @@ mod tests {
         let esc = key_event(egui::Key::Escape, Default::default());
         ctx.run(input(vec![esc]), |ctx| capture(&mut a, ctx));
         assert!(a.quick.keys_ui.preview.is_none());
-        ctx.run(input(vec![key_event(egui::Key::J, m)]), |ctx| capture(&mut a, ctx));
+        ctx.run(input(vec![key_event(egui::Key::J, m)]), |ctx| {
+            capture(&mut a, ctx)
+        });
         assert_eq!(saved(&a), before);
         assert!(a.quick.keys_ui.pending.is_none());
         let _ = std::fs::remove_file(p);
@@ -1620,14 +1702,20 @@ mod tests {
         a.quick.keys.set_seq("app.history", "QH");
         apply(&mut a);
         let (before, keys) = (saved(&a), a.quick.keys.clone());
-        let p = key_file("undo-slot", &file_of(&one_chord("app.history", &["Ctrl+K"])));
+        let p = key_file(
+            "undo-slot",
+            &file_of(&one_chord("app.history", &["Ctrl+K"])),
+        );
         import_from(&mut a, &p).unwrap();
         assert!(apply_import(&mut a));
         let imported = a.quick.keys.clone();
         bind(&mut a, "app.palette", Some("Ctrl+Alt+M"));
         undo_import(&mut a);
         assert_eq!(a.sh.toasts.live.last().unwrap().level, Level::Warning);
-        assert!(a.quick.keys_ui.undo.is_some(), "a refusal must not use up the undo");
+        assert!(
+            a.quick.keys_ui.undo.is_some(),
+            "a refusal must not use up the undo"
+        );
         // the edit taken back by hand: Undo import works again, to the exact old keymap
         a.quick.keys = imported;
         apply(&mut a);
@@ -1656,7 +1744,10 @@ mod tests {
             assert_ne!(chord, seq);
             let removed = change_line(c, &pv.changed[0]);
             let added = change_line(c, &pv.added[0]);
-            assert!(removed.contains(&chord) && !removed.contains(&seq), "{removed}");
+            assert!(
+                removed.contains(&chord) && !removed.contains(&seq),
+                "{removed}"
+            );
             assert!(added.contains(&seq) && added.contains("QH"), "{added}");
             let card = preview_card(&a, &pv);
             assert!(card.sections.iter().any(|s| s.1.contains(&removed)));
@@ -1675,15 +1766,23 @@ mod tests {
         let t = a.sh.toasts.live.last().unwrap().clone();
         assert_eq!(t.level, Level::Success);
         assert_eq!(t.text, a.sh.cat.t("keys_import.imported"));
-        assert_eq!(t.action.as_deref(), Some(a.sh.cat.t("keys_import.undo").as_str()));
+        assert_eq!(
+            t.action.as_deref(),
+            Some(a.sh.cat.t("keys_import.undo").as_str())
+        );
         a.sh.cat.lang = ddc_ui::Lang::Ru;
-        let clash = key_file("toast-clash", &file_of(&one_chord("app.history", &["Ctrl+K"])));
+        let clash = key_file(
+            "toast-clash",
+            &file_of(&one_chord("app.history", &["Ctrl+K"])),
+        );
         import_from(&mut a, &clash).unwrap();
         let n = a.quick.keys_ui.preview.as_ref().unwrap().conflicts.len();
         assert!(n > 0);
         assert!(apply_import(&mut a));
         let t = a.sh.toasts.live.last().unwrap().clone();
-        let want = a.sh.cat.tf("keys_import.imported_conflicts", &[("n", &n.to_string())]);
+        let want =
+            a.sh.cat
+                .tf("keys_import.imported_conflicts", &[("n", &n.to_string())]);
         assert_eq!((t.level, t.text), (Level::Warning, want));
         let _ = std::fs::remove_file(quiet);
         let _ = std::fs::remove_file(clash);

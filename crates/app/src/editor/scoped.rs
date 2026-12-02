@@ -20,8 +20,15 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 /// the full reload. `room_qty`: a wall edit regenerates the rooms of its level, and
 /// `reload_rest` reloads rooms and tags whole, so a level with a room keeps the scoped path.
 /// `join_cache`: the model's own cache of join volume ratios, read by no editor list.
-pub(super) const FOLLOWED: &[&str] =
-    &["wall", "wall_qty", "room_qty", "dim_geo", "prop", "pparam_val", "join_cache"];
+pub(super) const FOLLOWED: &[&str] = &[
+    "wall",
+    "wall_qty",
+    "room_qty",
+    "dim_geo",
+    "prop",
+    "pparam_val",
+    "join_cache",
+];
 
 /// Margin of a wall box, far above the join tolerance: every wall that can share a join node or
 /// a T-join with an edited wall touches its padded box.
@@ -51,7 +58,9 @@ pub(super) fn fault() -> Result<(), ddc_model::Error> {
     #[cfg(test)]
     {
         if FAULT.with(|f| f.replace(false)) {
-            return Err(ddc_model::Error::Invalid("injected scoped reload fault".into()));
+            return Err(ddc_model::Error::Invalid(
+                "injected scoped reload fault".into(),
+            ));
         }
     }
     Ok(())
@@ -368,8 +377,10 @@ mod tests {
         ed.reload().unwrap();
         // the first op after a load regenerates everything (and keys the level cache)
         let w = ids[1];
-        ed.run_op(OpFn(Arc::new(move |m: &mut Model| set(m, w, |s| s.height = 3.0))))
-            .unwrap();
+        ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+            set(m, w, |s| s.height = 3.0)
+        })))
+        .unwrap();
         (ed, ids)
     }
 
@@ -472,8 +483,10 @@ mod tests {
         // a wall moved to another level
         let other = ed.model.add_level("L2", 3.0).unwrap();
         let w = ids[0];
-        ed.run_op(OpFn(Arc::new(move |m: &mut Model| set(m, w, |s| s.level = other))))
-            .unwrap();
+        ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+            set(m, w, |s| s.level = other)
+        })))
+        .unwrap();
         assert_eq!(hits(), h, "{}", lists(&ed));
         assert!(!ed.walls.iter().any(|x| x.id == w));
     }
@@ -486,9 +499,15 @@ mod tests {
         // the scoped reload fails with the walls patched and the plan not yet
         inject_fault();
         let w = ids[2];
-        ed.run_op(OpFn(Arc::new(move |m: &mut Model| set(m, w, |s| s.height = 4.0))))
-            .unwrap();
-        assert_eq!((hits(), fallbacks()), (h, f + 1), "the full reload took over");
+        ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+            set(m, w, |s| s.height = 4.0)
+        })))
+        .unwrap();
+        assert_eq!(
+            (hits(), fallbacks()),
+            (h, f + 1),
+            "the full reload took over"
+        );
         assert!(ed.walls.iter().any(|x| x.id == w && x.height == 4.0));
         let after = lists(&ed);
         ed.reload().unwrap();

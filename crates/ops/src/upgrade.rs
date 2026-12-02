@@ -138,7 +138,10 @@ mod tests {
         assert!(env.check().is_empty(), "{:?}", env.check());
         let ops: Vec<&Op> = env.ops().collect();
         match ops[0] {
-            Op::SetType { target: Targets::Filter { cat, .. }, to } => {
+            Op::SetType {
+                target: Targets::Filter { cat, .. },
+                to,
+            } => {
                 assert_eq!(*cat, Some(Cat::Wall));
                 assert_eq!(*to, Ref::id(Cat::WallType, 7));
                 assert_eq!(to.label(), "wtype:7");
@@ -154,7 +157,9 @@ mod tests {
         let mut v2 = v1;
         v2["v"] = json!(2);
         let kept = Envelope::from_value(v2).unwrap();
-        assert!(kept.ops().any(|op| matches!(op, Op::SetType { to, .. } if *to == Ref::id(Cat::Type, 7))));
+        assert!(kept
+            .ops()
+            .any(|op| matches!(op, Op::SetType { to, .. } if *to == Ref::id(Cat::Type, 7))));
     }
 
     fn v1_set_type_to_tag(target_ref: serde_json::Value) -> Ref {
@@ -179,12 +184,18 @@ mod tests {
 
     #[test]
     fn v1_set_type_slot_ref_without_cat_upgrades_to_wtype() {
-        assert_eq!(v1_set_type_to_tag(json!({ "by": "new", "slot": 1 })), Ref::id(Cat::WallType, 7));
+        assert_eq!(
+            v1_set_type_to_tag(json!({ "by": "new", "slot": 1 })),
+            Ref::id(Cat::WallType, 7)
+        );
     }
 
     #[test]
     fn v1_set_type_set_ref_without_cat_upgrades_to_wtype() {
-        assert_eq!(v1_set_type_to_tag(json!({ "by": "set", "name": "north" })), Ref::id(Cat::WallType, 7));
+        assert_eq!(
+            v1_set_type_to_tag(json!({ "by": "set", "name": "north" })),
+            Ref::id(Cat::WallType, 7)
+        );
     }
 
     #[test]

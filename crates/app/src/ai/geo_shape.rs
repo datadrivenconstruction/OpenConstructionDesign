@@ -9,13 +9,34 @@ use serde_json::{json, Map, Value as J};
 
 pub use ddc_ai::catalog::{GEO_OP_EXAMPLE as EXAMPLE, GEO_OP_SHORT as SHORT};
 
-
 /// Names a number or text stands for as a length in these operations.
 const LEN_KEYS: [&str; 22] = [
-    "w", "h", "b", "t", "tw", "tf", "r", "r_out", "r_in", "start", "end", "thickness", "span",
-    "rise", "radius", "oculus", "lx", "ly", "width", "depth", "node", "glass",
+    "w",
+    "h",
+    "b",
+    "t",
+    "tw",
+    "tf",
+    "r",
+    "r_out",
+    "r_in",
+    "start",
+    "end",
+    "thickness",
+    "span",
+    "rise",
+    "radius",
+    "oculus",
+    "lx",
+    "ly",
+    "width",
+    "depth",
+    "node",
+    "glass",
 ];
-const POINT_KEYS: [&str; 7] = ["origin", "axis_a", "axis_b", "center", "corner", "near", "to"];
+const POINT_KEYS: [&str; 7] = [
+    "origin", "axis_a", "axis_b", "center", "corner", "near", "to",
+];
 /// Fields that belong to a form when it was named beside them.
 const FORM_FIELDS: [&str; 12] = [
     "profile", "frame", "start", "end", "height", "length", "origin", "path", "sections", "axis_a",
@@ -83,7 +104,11 @@ fn coords(x: &J) -> Option<Vec<f64>> {
             }
         }
         J::Object(o) if o.contains_key("x") && o.contains_key("y") => {
-            let unit = o.get("unit").and_then(J::as_str).and_then(unit_factor).unwrap_or(1.0);
+            let unit = o
+                .get("unit")
+                .and_then(J::as_str)
+                .and_then(unit_factor)
+                .unwrap_or(1.0);
             let part = |k: &str| match o.get(k) {
                 None => Some(0.0),
                 // a bare component is in the point's own unit, a text or {v, unit} one in its own
@@ -144,22 +169,32 @@ fn frame(o: &mut Map<String, J>) {
     if let Some(p) = o.get("origin").and_then(p3) {
         o.insert("origin".into(), p);
     }
-    for (k, d) in [("x", json!({"x": 1, "y": 0, "z": 0})), ("z", json!({"x": 0, "y": 0, "z": 1}))] {
+    for (k, d) in [
+        ("x", json!({"x": 1, "y": 0, "z": 0})),
+        ("z", json!({"x": 0, "y": 0, "z": 1})),
+    ] {
         let v = o.get(k).and_then(dir).unwrap_or(d);
         o.insert(k.into(), v);
     }
-    o.entry("origin").or_insert_with(|| json!({"x": 0, "y": 0, "z": 0, "unit": "m"}));
+    o.entry("origin")
+        .or_insert_with(|| json!({"x": 0, "y": 0, "z": 0, "unit": "m"}));
 }
 
 /// A section name with its sizes in the strict shape: `circle` with a diameter, a round or
 /// rectangular hollow section by outside size and wall.
 fn profile(o: &mut Map<String, J>) {
-    let shape = o.get("shape").and_then(J::as_str).unwrap_or_default().to_lowercase();
+    let shape = o
+        .get("shape")
+        .and_then(J::as_str)
+        .unwrap_or_default()
+        .to_lowercase();
     let get = |o: &Map<String, J>, k: &str| o.get(k).and_then(metres);
     match shape.as_str() {
         "rectangle" | "square" => {
             o.insert("shape".into(), json!("rect"));
-            let side = get(o, "side").or_else(|| get(o, "w")).or_else(|| get(o, "b"));
+            let side = get(o, "side")
+                .or_else(|| get(o, "w"))
+                .or_else(|| get(o, "b"));
             if shape == "square" {
                 if let Some(s) = side {
                     o.insert("w".into(), len(s));
@@ -315,7 +350,9 @@ pub fn normalize(op: &mut J) {
             }
         }
         o.insert("form".into(), J::Object(f));
-    } else if !o.contains_key("form") && matches!(o.get("action").and_then(J::as_str), Some("solid" | "mass")) {
+    } else if !o.contains_key("form")
+        && matches!(o.get("action").and_then(J::as_str), Some("solid" | "mass"))
+    {
         // the form's fields straight on the operation
         let mut f = Map::new();
         for k in FORM_FIELDS {
@@ -375,10 +412,16 @@ mod tests {
 
     #[test]
     fn the_tool_description_shows_the_shapes_the_parser_reads() {
-        let d = ddc_ai::catalog::find("create_geometry").unwrap().input.to_owned();
+        let d = ddc_ai::catalog::find("create_geometry")
+            .unwrap()
+            .input
+            .to_owned();
         let text = (d)().to_json().to_string();
         // the schema names the forms and points to the long text; the point syntax is in help
-        assert!(text.contains("extrude") && text.contains("help field_notes"), "{text}");
+        assert!(
+            text.contains("extrude") && text.contains("help field_notes"),
+            "{text}"
+        );
         let mut loaded = std::collections::BTreeSet::new();
         let notes = ddc_ai::toolset::meta_call(
             ddc_ai::toolset::HELP,
@@ -388,7 +431,10 @@ mod tests {
             &mut loaded,
         )
         .text;
-        assert!(notes.contains("[x, y, z]") && notes.contains("extrude"), "{notes}");
+        assert!(
+            notes.contains("[x, y, z]") && notes.contains("extrude"),
+            "{notes}"
+        );
     }
 
     #[test]
@@ -408,17 +454,23 @@ mod tests {
         same(json!({"action": "solid", "name": "column", "form": {
             "profile": {"shape": "rect", "w": "0.3 m", "h": "0.3"}, "start": "0 m", "end": "10 m"}}));
         // the form named as text, its fields beside it, a height instead of an end
-        same(json!({"action": "solid", "form": "extrude", "name": "column",
-            "profile": {"shape": "rect", "w": 0.3, "h": 0.3}, "height": 10}));
+        same(
+            json!({"action": "solid", "form": "extrude", "name": "column",
+            "profile": {"shape": "rect", "w": 0.3, "h": 0.3}, "height": 10}),
+        );
         // an origin as text or as an array, directions as arrays
-        same(json!({"action": "solid", "name": "column", "form": {"kind": "extrude",
+        same(
+            json!({"action": "solid", "name": "column", "form": {"kind": "extrude",
             "profile": {"shape": "rect", "w": 0.3, "h": 0.3},
             "frame": {"origin": "0 m, 0 m, 0 m", "x": [1, 0, 0], "z": [0, 0, 1]},
-            "start": 0.0, "end": 10.0}}));
-        same(json!({"action": "solid", "name": "column", "form": {"kind": "extrude",
+            "start": 0.0, "end": 10.0}}),
+        );
+        same(
+            json!({"action": "solid", "name": "column", "form": {"kind": "extrude",
             "profile": {"shape": "rect", "w": 0.3, "h": 0.3},
             "frame": {"origin": {"x": {"v": 0, "unit": "m"}, "y": 0, "z": 0}},
-            "start": 0, "end": 10}}));
+            "start": 0, "end": 10}}),
+        );
     }
 
     #[test]
@@ -451,8 +503,14 @@ mod tests {
 
     #[test]
     fn a_refusal_names_the_expected_shape_with_an_example() {
-        let e = geo_ops(1, &[json!({"action": "solid", "form": {"kind": "extrude", "wat": 1}})])
-            .unwrap_err();
-        assert!(e.contains("ops[0]") && e.contains("\"kind\":\"extrude\"") && e.contains("[x, y, z]"), "{e}");
+        let e = geo_ops(
+            1,
+            &[json!({"action": "solid", "form": {"kind": "extrude", "wat": 1}})],
+        )
+        .unwrap_err();
+        assert!(
+            e.contains("ops[0]") && e.contains("\"kind\":\"extrude\"") && e.contains("[x, y, z]"),
+            "{e}"
+        );
     }
 }

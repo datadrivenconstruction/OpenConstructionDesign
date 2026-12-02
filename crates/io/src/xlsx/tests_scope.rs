@@ -59,7 +59,15 @@ fn tmp(name: &str) -> PathBuf {
 
 fn export_scoped(m: &Model, name: &str, sc: Scope) -> PathBuf {
     let p = tmp(name);
-    export_xlsx_styled(m, &p, &p, Units::Metric, &[], &Style::default().with_scope(sc)).unwrap();
+    export_xlsx_styled(
+        m,
+        &p,
+        &p,
+        Units::Metric,
+        &[],
+        &Style::default().with_scope(sc),
+    )
+    .unwrap();
     p
 }
 
@@ -112,7 +120,9 @@ fn rewrite(src: &Path, dst: &Path, f: impl Fn(&str, &mut Grid)) {
 }
 
 fn walls(m: &Model) -> i64 {
-    m.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
+    m.sql()
+        .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+        .unwrap()
 }
 
 fn apply(delete_missing: bool) -> ImportOptions {
@@ -133,7 +143,10 @@ fn level_scope_exports_only_level_rows() {
     };
     let p = export_scoped(&m, "level", sc);
     assert_eq!(ids_in(&p, WALLS), vec![4]);
-    assert!(ids_in(&p, OPENINGS).is_empty(), "the only opening sits on a level 1 wall");
+    assert!(
+        ids_in(&p, OPENINGS).is_empty(),
+        "the only opening sits on a level 1 wall"
+    );
     let sc = Scope {
         label: "L1".into(),
         level: Some(l1),
@@ -141,7 +154,11 @@ fn level_scope_exports_only_level_rows() {
     };
     let p = export_scoped(&m, "level1", sc);
     assert_eq!(ids_in(&p, WALLS), vec![1, 2, 3]);
-    assert_eq!(ids_in(&p, OPENINGS), vec![1], "openings follow their wall's level");
+    assert_eq!(
+        ids_in(&p, OPENINGS),
+        vec![1],
+        "openings follow their wall's level"
+    );
 }
 
 #[test]
@@ -157,7 +174,10 @@ fn selection_scope_exports_selected_ids() {
     };
     let p = export_scoped(&m, "sel", sc);
     assert_eq!(ids_in(&p, WALLS), vec![1, 3]);
-    assert!(ids_in(&p, OPENINGS).is_empty(), "an unselected category exports no rows");
+    assert!(
+        ids_in(&p, OPENINGS).is_empty(),
+        "an unselected category exports no rows"
+    );
 }
 
 #[test]
@@ -225,9 +245,20 @@ fn scope_named_in_info_and_preview() {
     let whole = tmp("whole");
     export_xlsx(&m, &whole).unwrap();
     // Info also names the project (a8379583) and the decimal mark (fb92e87a): no fixed count
-    let keys: Vec<String> = grid(&whole, INFO).iter().map(|r| r[0].to_string()).collect();
-    assert!(!keys.iter().any(|k| k.starts_with("scope")), "a whole-model book has no scope row: {keys:?}");
-    assert_eq!(import_xlsx_with(&mut m, &whole, ImportOptions::default()).unwrap().scope, "");
+    let keys: Vec<String> = grid(&whole, INFO)
+        .iter()
+        .map(|r| r[0].to_string())
+        .collect();
+    assert!(
+        !keys.iter().any(|k| k.starts_with("scope")),
+        "a whole-model book has no scope row: {keys:?}"
+    );
+    assert_eq!(
+        import_xlsx_with(&mut m, &whole, ImportOptions::default())
+            .unwrap()
+            .scope,
+        ""
+    );
 }
 
 #[test]
@@ -261,14 +292,23 @@ fn scope_spec_roundtrips_info_sheet() {
     let p = export_scoped(&m, "spec", sc.clone());
     let info = grid(&p, INFO);
     assert_eq!(info[3][0].to_string(), "scope_spec");
-    assert_eq!(info[3][1].to_string(), format!("level={l1};cats=walls,rooms"));
+    assert_eq!(
+        info[3][1].to_string(),
+        format!("level={l1};cats=walls,rooms")
+    );
     let rep = import_xlsx_with(&mut m, &p, ImportOptions::default()).unwrap();
     assert_eq!(rep.scope_spec, info[3][1].to_string());
-    assert_eq!(Scope::from_spec(&rep.scope_spec, &rep.scope, &rep.base_ids), Some(sc));
+    assert_eq!(
+        Scope::from_spec(&rep.scope_spec, &rep.scope, &rep.base_ids),
+        Some(sc)
+    );
     // a selection comes back from the Baseline ids
     let sel = Scope {
         label: "selection".into(),
-        selected: Some(Selected { walls: vec![1, 3], ..Selected::default() }),
+        selected: Some(Selected {
+            walls: vec![1, 3],
+            ..Selected::default()
+        }),
         ..Scope::default()
     };
     let p = export_scoped(&m, "spec_sel", sel);
@@ -277,9 +317,20 @@ fn scope_spec_roundtrips_info_sheet() {
     let back = Scope::from_spec(&rep.scope_spec, &rep.scope, &rep.base_ids).unwrap();
     assert_eq!(back.selected.unwrap().walls, vec![1, 3]);
     // an older scoped book (label only) narrows to its Baseline, never to the whole model
-    let old = Scope::from_spec("", "L1", &Selected { walls: vec![2], ..Selected::default() }).unwrap();
+    let old = Scope::from_spec(
+        "",
+        "L1",
+        &Selected {
+            walls: vec![2],
+            ..Selected::default()
+        },
+    )
+    .unwrap();
     assert_eq!(old.selected.unwrap().walls, vec![2]);
-    assert!(Scope::from_spec("level=x", "L1", &Selected::default()).unwrap().selected.is_some());
+    assert!(Scope::from_spec("level=x", "L1", &Selected::default())
+        .unwrap()
+        .selected
+        .is_some());
 }
 
 #[test]
@@ -293,7 +344,10 @@ fn whole_book_has_no_scope_spec() {
     let rep = import_xlsx_with(&mut m, &p, ImportOptions::default()).unwrap();
     assert_eq!(rep.scope_spec, "");
     assert_eq!(rep.base_ids, Selected::default());
-    assert_eq!(Scope::from_spec(&rep.scope_spec, &rep.scope, &rep.base_ids), None);
+    assert_eq!(
+        Scope::from_spec(&rep.scope_spec, &rep.scope, &rep.base_ids),
+        None
+    );
     assert_eq!(Scope::default().to_spec(), "");
 }
 
@@ -302,7 +356,10 @@ fn selection_scope_reexport_keeps_created_rows() {
     let (mut m, _, _) = model();
     let mut sc = Scope {
         label: "selection".into(),
-        selected: Some(Selected { walls: vec![1, 2], ..Selected::default() }),
+        selected: Some(Selected {
+            walls: vec![1, 2],
+            ..Selected::default()
+        }),
         ..Scope::default()
     };
     let p = export_scoped(&m, "created_src", sc.clone());
@@ -313,7 +370,13 @@ fn selection_scope_reexport_keeps_created_rows() {
             let mut row = vec![Data::Empty; g[0].len()];
             row[col("level")] = Data::String("L1".into());
             row[col("type")] = Data::String("ext".into());
-            for (h, v) in [("ax [m]", 0.0), ("ay [m]", 10.0), ("bx [m]", 5.0), ("by [m]", 10.0), ("height [m]", 2.8)] {
+            for (h, v) in [
+                ("ax [m]", 0.0),
+                ("ay [m]", 10.0),
+                ("bx [m]", 5.0),
+                ("by [m]", 10.0),
+                ("height [m]", 2.8),
+            ] {
                 row[col(h)] = Data::Float(v);
             }
             g.push(row);
@@ -338,10 +401,23 @@ fn book_info_names_project_and_ids() {
     let (m, l1, _) = model();
     let uid: i64 = m
         .sql()
-        .query_row("SELECT value FROM meta WHERE key='project_uid'", [], |r| r.get(0))
+        .query_row("SELECT value FROM meta WHERE key='project_uid'", [], |r| {
+            r.get(0)
+        })
         .unwrap();
-    for sc in [None, Some(Scope { level: Some(l1), label: "L1".into(), ..Scope::default() })] {
-        let p = tmp(if sc.is_some() { "info_scoped" } else { "info_whole" });
+    for sc in [
+        None,
+        Some(Scope {
+            level: Some(l1),
+            label: "L1".into(),
+            ..Scope::default()
+        }),
+    ] {
+        let p = tmp(if sc.is_some() {
+            "info_scoped"
+        } else {
+            "info_whole"
+        });
         let st = match sc {
             Some(s) => Style::default().with_scope(s),
             None => Style::default(),
@@ -367,9 +443,21 @@ fn rows_outside_counts_old_rows_the_new_scope_drops() {
     let (m, _, l2) = model();
     let old = Selected::of_model(&m).unwrap();
     assert_eq!(rows_outside(&m, None, &old).unwrap(), 0);
-    let sc = Scope { level: Some(l2), label: "L2".into(), ..Scope::default() };
+    let sc = Scope {
+        level: Some(l2),
+        label: "L2".into(),
+        ..Scope::default()
+    };
     // walls 1..=3 and the opening on wall 1 sit on L1
     assert_eq!(rows_outside(&m, Some(&sc), &old).unwrap(), 4);
-    let cats = Scope { cats: Some(vec![Cat::Walls]), label: "walls".into(), ..Scope::default() };
-    assert_eq!(rows_outside(&m, Some(&cats), &old).unwrap(), 1, "only the opening");
+    let cats = Scope {
+        cats: Some(vec![Cat::Walls]),
+        label: "walls".into(),
+        ..Scope::default()
+    };
+    assert_eq!(
+        rows_outside(&m, Some(&cats), &old).unwrap(),
+        1,
+        "only the opening"
+    );
 }

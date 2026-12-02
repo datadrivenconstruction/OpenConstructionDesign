@@ -38,11 +38,17 @@ fn same_line(a: &LineStyle, b: &LineStyle) -> bool {
 
 /// A style name not used yet in `table`: `base`, then `base 2`, `base 3`, ...
 fn free_name(db: &Connection, table: &str, base: &str) -> Result<String, Error> {
-    let base = if base.trim().is_empty() { "style" } else { base.trim() };
+    let base = if base.trim().is_empty() {
+        "style"
+    } else {
+        base.trim()
+    };
     let sql = format!("SELECT count(*) FROM {table} WHERE name=?1");
-    crate::free_name(base, |k| format!("{base} {k}"), |name| {
-        Ok::<_, Error>(db.query_row(&sql, [name], |r| r.get::<_, i64>(0))? > 0)
-    })
+    crate::free_name(
+        base,
+        |k| format!("{base} {k}"),
+        |name| Ok::<_, Error>(db.query_row(&sql, [name], |r| r.get::<_, i64>(0))? > 0),
+    )
 }
 
 fn text_id(db: &Connection, known: &mut Vec<TextStyle>, s: &TextStyle) -> Result<i64, Error> {
@@ -167,7 +173,10 @@ mod tests {
     fn batch_is_one_undo_with_its_new_styles() {
         let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
         let view = AnnoView::Plan(lv);
-        let (nt, nl) = (m.text_styles().unwrap().len(), m.line_styles().unwrap().len());
+        let (nt, nl) = (
+            m.text_styles().unwrap().len(),
+            m.line_styles().unwrap().len(),
+        );
         let thin = m.line_styles().unwrap()[0].clone();
         let items = vec![
             AnnoBatchItem {
@@ -241,7 +250,9 @@ mod tests {
             ..good.clone()
         };
         assert!(m.add_annos_batch(view, &[good.clone(), bad]).is_err());
-        assert!(m.add_annos_batch(AnnoView::Plan(lv + 999), &[good]).is_err());
+        assert!(m
+            .add_annos_batch(AnnoView::Plan(lv + 999), &[good])
+            .is_err());
         assert!(m.add_annos_batch(view, &[]).is_err());
         assert!(m.annos(view).unwrap().is_empty());
     }

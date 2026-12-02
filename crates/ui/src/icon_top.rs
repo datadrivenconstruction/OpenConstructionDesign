@@ -128,7 +128,10 @@ mod tests {
         // history and selection are not ribbon commands of their own
         let free: HashSet<&str> = ["select", "undo", "redo", "level", "grid"].into();
         for n in TOP60 {
-            assert!(used.contains(n) || free.contains(n), "{n}: no command uses it");
+            assert!(
+                used.contains(n) || free.contains(n),
+                "{n}: no command uses it"
+            );
         }
     }
 

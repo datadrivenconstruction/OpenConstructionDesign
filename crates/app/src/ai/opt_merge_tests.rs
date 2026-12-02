@@ -53,16 +53,40 @@ fn option(ed: &mut Editor) -> PlanState {
     let mut st = PlanState::default();
     let w = st.reserve_slots(1, 1);
     let first = vec![wall(ed, 0.0)];
-    st.items.push(item(1, PlanOp::Create { slot0: w, items: first }, vec![]));
+    st.items.push(item(
+        1,
+        PlanOp::Create {
+            slot0: w,
+            items: first,
+        },
+        vec![],
+    ));
     let d = st.reserve_slots(1, 2);
     let doors = vec![door(ElRef::new("wall", w))];
-    st.items.push(item(2, PlanOp::Create { slot0: d, items: doors }, vec![1]));
+    st.items.push(item(
+        2,
+        PlanOp::Create {
+            slot0: d,
+            items: doors,
+        },
+        vec![1],
+    ));
     let w2 = st.reserve_slots(1, 3);
     let second = vec![wall(ed, 5.0)];
-    st.items.push(item(3, PlanOp::Create { slot0: w2, items: second }, vec![]));
+    st.items.push(item(
+        3,
+        PlanOp::Create {
+            slot0: w2,
+            items: second,
+        },
+        vec![],
+    ));
     st.next_item = 3;
     compile(&mut st, ed);
-    assert!(st.items.iter().all(|i| i.conflict.is_none()), "the option compiles");
+    assert!(
+        st.items.iter().all(|i| i.conflict.is_none()),
+        "the option compiles"
+    );
     st
 }
 
@@ -108,7 +132,11 @@ fn merge_parts_includes_host_wall() {
     let mut card = merge_card(&src, &pick, BASE, MergeOpts::default(), (0, 0), None).unwrap();
     assert_eq!(card.kept, vec![1, 2], "the door brings its host wall");
     assert_eq!(card.pulled, vec![(1, 2)]);
-    assert_eq!(card.left_out, vec![(3, Reason::NotPicked)], "what stays out says why");
+    assert_eq!(
+        card.left_out,
+        vec![(3, Reason::NotPicked)],
+        "what stays out says why"
+    );
     assert!(!card.rebased);
 
     let strict = MergeOpts {
@@ -119,7 +147,10 @@ fn merge_parts_includes_host_wall() {
     assert_eq!(refused, Some(Refusal::NeedsLeftOut { item: 2, needs: 1 }));
     let stray = Pick::Elements(vec![("wall".to_string(), 99_999)]);
     let refused = merge_card(&src, &stray, BASE, MergeOpts::default(), (0, 0), None).err();
-    assert_eq!(refused, Some(Refusal::NotInOption(("wall".to_string(), 99_999))));
+    assert_eq!(
+        refused,
+        Some(Refusal::NotInOption(("wall".to_string(), 99_999)))
+    );
     let rejected = source(&st, &sets, OptionStatus::Rejected);
     let refused = merge_card(&rejected, &pick, BASE, MergeOpts::default(), (0, 0), None).err();
     assert_eq!(refused, Some(Refusal::NotMergeable(OptionStatus::Rejected)));
@@ -129,7 +160,11 @@ fn merge_parts_includes_host_wall() {
     compile(&mut card.plan, &mut scratch);
     settle(&mut card);
     assert_eq!(card.kept, vec![1, 2]);
-    assert_eq!(count(&scratch, "wall"), walls + 1, "only the host wall, not wall 3");
+    assert_eq!(
+        count(&scratch, "wall"),
+        walls + 1,
+        "only the host wall, not wall 3"
+    );
     assert_eq!(count(&scratch, "opening"), doors + 1);
 }
 
@@ -144,7 +179,11 @@ fn merge_is_one_undo_step() {
     let mut card = merge_card(&src, &pick, BASE, MergeOpts::default(), (10, 20), note).unwrap();
     assert_eq!(card.kept, vec![1, 2]);
     let ids: Vec<(u32, bool)> = card.plan.items.iter().map(|i| (i.id, i.checked)).collect();
-    assert_eq!(ids, vec![(11, true), (12, true), (13, false)], "numbers follow the session's");
+    assert_eq!(
+        ids,
+        vec![(11, true), (12, true), (13, false)],
+        "numbers follow the session's"
+    );
     assert_eq!(
         card.plan.items[2].conflict.as_deref(),
         Some(Reason::NotPicked.text()),
@@ -172,7 +211,11 @@ fn merge_is_one_undo_step() {
     let before = (count(&live, "wall"), count(&live, "opening"));
     let compiled = card.plan.compiled(live.model.change_head());
     exec::apply(&mut live, &compiled).unwrap();
-    assert_eq!(live.model.op_top().unwrap(), top + 1, "the merge is one undo step");
+    assert_eq!(
+        live.model.op_top().unwrap(),
+        top + 1,
+        "the merge is one undo step"
+    );
     let after = (count(&live, "wall"), count(&live, "opening"));
     assert_eq!(after, (before.0 + 1, before.1 + 1));
     live.undo();
@@ -206,10 +249,24 @@ fn merge_against_a_moved_live_model_is_rebased_with_a_note_or_refused() {
         id: IdOrNew::Id(host),
     };
     let doors = vec![door(on_host)];
-    st.items.push(item(1, PlanOp::Create { slot0: d, items: doors }, vec![]));
+    st.items.push(item(
+        1,
+        PlanOp::Create {
+            slot0: d,
+            items: doors,
+        },
+        vec![],
+    ));
     let w = st.reserve_slots(1, 2);
     let walls = vec![wall(&opt, 5.0)];
-    st.items.push(item(2, PlanOp::Create { slot0: w, items: walls }, vec![]));
+    st.items.push(item(
+        2,
+        PlanOp::Create {
+            slot0: w,
+            items: walls,
+        },
+        vec![],
+    ));
     st.next_item = 2;
     compile(&mut st, &mut opt);
     assert!(st.items.iter().all(|i| i.conflict.is_none()));
@@ -224,8 +281,15 @@ fn merge_against_a_moved_live_model_is_rebased_with_a_note_or_refused() {
     let refused = merge_card(&src, &Pick::Whole, moved, strict, (0, 0), None).err();
     assert_eq!(refused, Some(Refusal::Stale));
 
-    let mut card =
-        merge_card(&src, &Pick::Whole, moved, MergeOpts::default(), (0, 0), None).unwrap();
+    let mut card = merge_card(
+        &src,
+        &Pick::Whole,
+        moved,
+        MergeOpts::default(),
+        (0, 0),
+        None,
+    )
+    .unwrap();
     assert!(card.rebased);
     assert_eq!(card.kept, vec![1, 2]);
     // the live model lost the host wall after the option base
@@ -241,7 +305,10 @@ fn merge_against_a_moved_live_model_is_rebased_with_a_note_or_refused() {
     };
     assert!(text.contains("gone"), "{text}");
     let s = summary(&card);
-    assert!(s.contains("left 1:conflict") && s.contains("rebased"), "{s}");
+    assert!(
+        s.contains("left 1:conflict") && s.contains("rebased"),
+        "{s}"
+    );
 }
 
 #[test]

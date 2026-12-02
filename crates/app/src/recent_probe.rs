@@ -411,7 +411,11 @@ mod tests {
             std::thread::yield_now();
         }
         e.update(&paths, t0 + Duration::from_secs(2));
-        assert_eq!(f.calls.load(Ordering::SeqCst), 1, "no second probe piles up");
+        assert_eq!(
+            f.calls.load(Ordering::SeqCst),
+            1,
+            "no second probe piles up"
+        );
         // the share wakes up: the late answer wins
         release.send(()).unwrap();
         e.drain(t0 + Duration::from_secs(3));
@@ -521,17 +525,30 @@ mod tests {
         }
         e.update(&paths, t0 + Duration::from_secs(1));
         assert_eq!(f.calls.load(Ordering::SeqCst), 1, "one probe for the place");
-        assert!(paths[1..].iter().all(|p| e.state(p).is_none()), "others wait");
+        assert!(
+            paths[1..].iter().all(|p| e.state(p).is_none()),
+            "others wait"
+        );
         let t1 = t0 + Duration::from_secs(2);
         e.update(&paths, t1);
-        assert!(paths.iter().all(|p| e.state(p) == Some(&State::Unavailable)));
+        assert!(paths
+            .iter()
+            .all(|p| e.state(p) == Some(&State::Unavailable)));
         assert!(!e.busy(), "a parked probe does not keep the screen polling");
         e.retry(&paths[0], t1);
-        assert_eq!(e.state(&paths[0]), Some(&State::Unavailable), "still hanging: no retry");
+        assert_eq!(
+            e.state(&paths[0]),
+            Some(&State::Unavailable),
+            "still hanging: no retry"
+        );
         for k in 1..5 {
             e.update(&paths, t1 + RETRY_AFTER * k);
         }
-        assert_eq!(f.calls.load(Ordering::SeqCst), 1, "no thread pile on a dead share");
+        assert_eq!(
+            f.calls.load(Ordering::SeqCst),
+            1,
+            "no thread pile on a dead share"
+        );
         release.send(()).unwrap();
         e.drain(t1);
         assert!(matches!(e.state(&paths[0]), Some(State::Present { .. })));
@@ -543,8 +560,16 @@ mod tests {
         // a drive letter is a path prefix only where drives exist; a root folder is one everywhere
         let roots: &[&str] = if cfg!(windows) { &["/", "Z:/"] } else { &["/"] };
         for r in roots {
-            assert_eq!(p(&format!("{r}share/a.ddc")), p(&format!("{r}share/b/c.ddc")), "{r}");
-            assert_ne!(p(&format!("{r}share/a.ddc")), p(&format!("{r}other/a.ddc")), "{r}");
+            assert_eq!(
+                p(&format!("{r}share/a.ddc")),
+                p(&format!("{r}share/b/c.ddc")),
+                "{r}"
+            );
+            assert_ne!(
+                p(&format!("{r}share/a.ddc")),
+                p(&format!("{r}other/a.ddc")),
+                "{r}"
+            );
         }
         assert_eq!(p("/mnt/share/a.ddc"), PathBuf::from("/mnt"));
         assert_eq!(p("a.ddc"), PathBuf::from("a.ddc"));

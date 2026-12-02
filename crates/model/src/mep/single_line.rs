@@ -72,7 +72,11 @@ impl SingleLine {
     /// Plain SVG: a bus on top, one drop per line with breaker, cable and load labels.
     /// Lines with failed rules are drawn in red.
     pub fn to_svg(&self) -> String {
-        let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+        let esc = |s: &str| {
+            s.replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+        };
         let step = 90.0;
         let w = (self.feeders.len().max(1) as f64) * step + 40.0;
         let mut s = format!(
@@ -140,7 +144,13 @@ mod tests {
             length: 10.0,
             drop: 1.0,
             issues: vec![],
-            rules: vec![RuleFinding { rule: "EL-DRP-01", ok: !bad, value: 5.0, limit: 4.0, note: None }],
+            rules: vec![RuleFinding {
+                rule: "EL-DRP-01",
+                ok: !bad,
+                value: 5.0,
+                limit: 4.0,
+                note: None,
+            }],
             cos_phi: 0.9,
             load_type: "office".into(),
             conductor: crate::Conductor::Cu,
@@ -151,7 +161,13 @@ mod tests {
             ambient_c: 30.0,
             grouped: 1,
         };
-        PanelSchedule { panel: 7, rows: vec![row(1, false), row(2, true)], load: 2000.0, current: 8.7, phases: [8.7, 0.0, 0.0] }
+        PanelSchedule {
+            panel: 7,
+            rows: vec![row(1, false), row(2, true)],
+            load: 2000.0,
+            current: 8.7,
+            phases: [8.7, 0.0, 0.0],
+        }
     }
 
     #[test]

@@ -42,7 +42,9 @@ fn fixture() -> Fx {
         .add_slab_type("floor", &[layer("concrete", 0.2), layer("screed", 0.05)])
         .unwrap();
     let deck = m.add_slab_type("deck", &[layer("timber", 0.1)]).unwrap();
-    let roofing = m.add_slab_type("roofing", &[layer("membrane", 0.01)]).unwrap();
+    let roofing = m
+        .add_slab_type("roofing", &[layer("membrane", 0.01)])
+        .unwrap();
     let slab = m
         .add_slab(&SlabSpec {
             level: lv,
@@ -187,17 +189,30 @@ fn slab_layer_thickness_roundtrip() {
     let lg = grid(&p, SLAB_LAYERS);
     assert_eq!(lg.len(), 5, "a row per layer of the three types");
     let styled = tmp("st_round_styled");
-    export_xlsx_styled(&m, &styled, &styled, Units::Metric, &[], &Style::professional(HashMap::new()))
-        .unwrap();
+    export_xlsx_styled(
+        &m,
+        &styled,
+        &styled,
+        Units::Metric,
+        &[],
+        &Style::professional(HashMap::new()),
+    )
+    .unwrap();
     let names = super::book::sheet_names(&styled).unwrap();
     let at = names.iter().position(|n| n == SLAB_LAYERS).unwrap() + 1;
     let xml = sheet_xml(&styled, at);
-    assert!(xml.contains("dataValidation") && xml.contains("Lists!"), "material dropdown");
+    assert!(
+        xml.contains("dataValidation") && xml.contains("Lists!"),
+        "material dropdown"
+    );
 
     // unchanged book: nothing to do
     let before = ops(&m);
     let rep = import_xlsx(&mut m, &p).unwrap();
-    assert!(rep.applied && rep.changes.is_empty() && rep.rejected.is_empty(), "{rep:?}");
+    assert!(
+        rep.applied && rep.changes.is_empty() && rep.rejected.is_empty(),
+        "{rep:?}"
+    );
     assert_eq!(ops(&m), before);
 
     let slab_v = m.slab_quantities(slab).unwrap()[0].volume;
@@ -220,14 +235,25 @@ fn slab_layer_thickness_roundtrip() {
     assert_eq!(rep.changes.len(), 2, "{:?}", rep.changes);
     assert_eq!(rep.rejected.len(), 1, "{:?}", rep.rejected);
     let bad = &rep.rejected[0];
-    assert_eq!((bad.sheet.as_str(), bad.column.as_str()), (SLAB_LAYERS, "thickness [m]"));
-    assert!(bad.reason.starts_with("thickness must be > 0"), "{}", bad.reason);
+    assert_eq!(
+        (bad.sheet.as_str(), bad.column.as_str()),
+        (SLAB_LAYERS, "thickness [m]")
+    );
+    assert!(
+        bad.reason.starts_with("thickness must be > 0"),
+        "{}",
+        bad.reason
+    );
     assert_eq!(rep.blocking(), 0);
     // one batch, one undo step
     assert_eq!(ops(&m), before + 1);
     assert_eq!(layer_of(&m, floor, 0), ("concrete".into(), 0.25));
     assert_eq!(layer_of(&m, floor, 1), ("anhydrite".into(), 0.05));
-    assert_eq!(layer_of(&m, deck, 0), ("timber".into(), 0.1), "refused cell keeps the model");
+    assert_eq!(
+        layer_of(&m, deck, 0),
+        ("timber".into(), 0.1),
+        "refused cell keeps the model"
+    );
     // the slab, the roof and the ceiling of the type follow
     let sq = &m.slab_quantities(slab).unwrap()[0];
     assert!((sq.thickness - 0.25).abs() < 1e-12 && (sq.volume - sq.area * 0.25).abs() < 1e-9);
@@ -242,7 +268,10 @@ fn slab_layer_thickness_roundtrip() {
     let i = row_of(&g, "type_id", floor, Some(0));
     assert!((num(&g[i][col_of(&g, "thickness [m]")]) - 0.25).abs() < 1e-12);
     let rep = import_xlsx(&mut m, &r).unwrap();
-    assert!(rep.applied && rep.changes.is_empty() && rep.rejected.is_empty(), "{rep:?}");
+    assert!(
+        rep.applied && rep.changes.is_empty() && rep.rejected.is_empty(),
+        "{rep:?}"
+    );
     // undo takes back the whole book edit
     m.undo().unwrap();
     assert_eq!(layer_of(&m, floor, 0), ("concrete".into(), 0.2));
@@ -289,7 +318,9 @@ fn slab_type_rename_and_dup_refused() {
     assert_eq!(dup.col, name_col);
     assert_eq!(dup.reason, "duplicate slab type name 'roofing'");
     assert!(
-        !rep.changes.iter().any(|c| c.sheet == SLAB_TYPES && c.row == deck_row),
+        !rep.changes
+            .iter()
+            .any(|c| c.sheet == SLAB_TYPES && c.row == deck_row),
         "{:?}",
         rep.changes
     );
@@ -323,7 +354,10 @@ fn slab_type_rename_and_dup_refused() {
         .count();
     assert_eq!(dups, 2, "{:?}", rep.rejected);
     assert_eq!(ops(&m), before, "no edit left to apply");
-    assert_eq!((type_name(&m, deck), type_name(&m, roofing)), ("deck".into(), "roofing".into()));
+    assert_eq!(
+        (type_name(&m, deck), type_name(&m, roofing)),
+        ("deck".into(), "roofing".into())
+    );
 }
 
 /// One book renames a type and moves a slab of it to another type: the slab cell is the user's
@@ -354,7 +388,9 @@ fn slab_type_rename_and_slab_retype_in_one_book() {
     assert!(rep.conflicts.is_empty(), "{:?}", rep.conflicts);
     assert!(rep.rejected.is_empty(), "{:?}", rep.rejected);
     assert!(
-        rep.changes.iter().any(|c| c.sheet == SLABS && c.column == "type" && c.new == "deck"),
+        rep.changes
+            .iter()
+            .any(|c| c.sheet == SLABS && c.column == "type" && c.new == "deck"),
         "{:?}",
         rep.changes
     );
@@ -409,10 +445,16 @@ fn slab_layer_create_refused_with_reason() {
         format!("slab type {floor} has no layer 2; adding layers from a workbook is not supported")
     );
     let (_, reason) = why(SLAB_LAYERS, g.len() - 1);
-    assert_eq!(reason, "creating slab layers from a workbook is not supported");
+    assert_eq!(
+        reason,
+        "creating slab layers from a workbook is not supported"
+    );
     let tg = grid(&q, SLAB_TYPES);
     let (_, reason) = why(SLAB_TYPES, tg.len() - 1);
-    assert_eq!(reason, "creating slab types from a workbook is not supported");
+    assert_eq!(
+        reason,
+        "creating slab types from a workbook is not supported"
+    );
     assert_eq!(count(&m, "SELECT count(*) FROM slab_type"), types);
     assert_eq!(count(&m, "SELECT count(*) FROM slab_type_layer"), layers);
     assert_eq!(layer_of(&m, floor, 1), ("screed".into(), 0.06));
@@ -436,14 +478,21 @@ fn slab_type_conflict_per_cell() {
         }
     });
     // after the export the model changes the name and the first layer, not the second
-    m.set_slab_type(floor, "Floor M", &[layer("concrete", 0.22), layer("screed", 0.05)])
-        .unwrap();
+    m.set_slab_type(
+        floor,
+        "Floor M",
+        &[layer("concrete", 0.22), layer("screed", 0.05)],
+    )
+    .unwrap();
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(rep.applied, "{rep:?}");
     let g = grid(&q, SLAB_LAYERS);
     let tg = grid(&q, SLAB_TYPES);
-    let mut cells: Vec<(String, u32, u32)> =
-        rep.conflicts.iter().map(|c| (c.sheet.clone(), c.row, c.col)).collect();
+    let mut cells: Vec<(String, u32, u32)> = rep
+        .conflicts
+        .iter()
+        .map(|c| (c.sheet.clone(), c.row, c.col))
+        .collect();
     cells.sort();
     let want = vec![
         (
@@ -480,7 +529,10 @@ fn slab_type_conflict_per_cell() {
         ..Take::default()
     };
     let rep = baseline::with_take(&all, || import_xlsx(&mut m, &r)).unwrap();
-    assert!(rep.applied && rep.conflicts.iter().all(|c| c.take_book), "{rep:?}");
+    assert!(
+        rep.applied && rep.conflicts.iter().all(|c| c.take_book),
+        "{rep:?}"
+    );
     assert_eq!(ops(&m), before + 1);
     assert_eq!(type_name(&m, floor), "Floor B");
     assert_eq!(layer_of(&m, floor, 0), ("concrete".into(), 0.25));
@@ -499,7 +551,8 @@ fn user_col(g: &mut Grid, head: &str, cells: &[(usize, &str)]) {
 }
 
 fn text_at(g: &Grid, r: usize, head: &str) -> String {
-    g[r].get(col_of(g, head)).map_or(String::new(), |d| d.to_string())
+    g[r].get(col_of(g, head))
+        .map_or(String::new(), |d| d.to_string())
 }
 
 fn wall_layer_of(m: &Model, wt: i64, pos: i64) -> (String, f64) {
@@ -531,8 +584,14 @@ fn user_column_on_layers_survives_reexport() {
     });
     export_xlsx(&m, &q).unwrap();
     let g = grid(&q, LAYERS);
-    assert_eq!(text_at(&g, row_of(&g, "type_id", wt, Some(0)), "my note"), "outer");
-    assert_eq!(text_at(&g, row_of(&g, "type_id", wt, Some(1)), "my note"), "inner");
+    assert_eq!(
+        text_at(&g, row_of(&g, "type_id", wt, Some(0)), "my note"),
+        "outer"
+    );
+    assert_eq!(
+        text_at(&g, row_of(&g, "type_id", wt, Some(1)), "my note"),
+        "inner"
+    );
 
     // layer 1 disappears: its cell is dropped with a note, layer 0 keeps its own
     m.sql()
@@ -541,7 +600,10 @@ fn user_column_on_layers_survives_reexport() {
     export_xlsx(&m, &q).unwrap();
     let notes = lost_user_cells();
     assert_eq!(notes.len(), 1, "{notes:?}");
-    assert!(notes[0].contains(LAYERS) && notes[0].contains("layer 1"), "{notes:?}");
+    assert!(
+        notes[0].contains(LAYERS) && notes[0].contains("layer 1"),
+        "{notes:?}"
+    );
     let g = grid(&q, LAYERS);
     assert_eq!(g.len(), 2, "header and one layer row left");
     assert_eq!(text_at(&g, 1, "my note"), "outer");
@@ -549,7 +611,9 @@ fn user_column_on_layers_survives_reexport() {
 
 #[test]
 fn user_column_on_slab_layers_survives_reexport() {
-    let Fx { mut m, floor, deck, .. } = fixture();
+    let Fx {
+        mut m, floor, deck, ..
+    } = fixture();
     let p = export(&m, "usl_src");
     let q = tmp("usl_dst");
     edit(&p, &q, |sh, g| {
@@ -565,19 +629,35 @@ fn user_column_on_slab_layers_survives_reexport() {
     export_xlsx(&m, &q).unwrap();
     assert!(lost_user_cells().is_empty());
     let g = grid(&q, SLAB_LAYERS);
-    assert_eq!(text_at(&g, row_of(&g, "type_id", floor, Some(0)), "my note"), "slab");
-    assert_eq!(text_at(&g, row_of(&g, "type_id", floor, Some(1)), "my note"), "top");
-    assert_eq!(text_at(&g, row_of(&g, "type_id", deck, Some(0)), "my note"), "deck");
+    assert_eq!(
+        text_at(&g, row_of(&g, "type_id", floor, Some(0)), "my note"),
+        "slab"
+    );
+    assert_eq!(
+        text_at(&g, row_of(&g, "type_id", floor, Some(1)), "my note"),
+        "top"
+    );
+    assert_eq!(
+        text_at(&g, row_of(&g, "type_id", deck, Some(0)), "my note"),
+        "deck"
+    );
 
     // the floor loses its second layer: that cell is dropped and named, never moved to deck
-    m.set_slab_type(floor, "floor", &[layer("concrete", 0.2)]).unwrap();
+    m.set_slab_type(floor, "floor", &[layer("concrete", 0.2)])
+        .unwrap();
     export_xlsx(&m, &q).unwrap();
     let notes = lost_user_cells();
     assert_eq!(notes.len(), 1, "{notes:?}");
     assert!(notes[0].contains(SLAB_LAYERS), "{notes:?}");
     let g = grid(&q, SLAB_LAYERS);
-    assert_eq!(text_at(&g, row_of(&g, "type_id", floor, Some(0)), "my note"), "slab");
-    assert_eq!(text_at(&g, row_of(&g, "type_id", deck, Some(0)), "my note"), "deck");
+    assert_eq!(
+        text_at(&g, row_of(&g, "type_id", floor, Some(0)), "my note"),
+        "slab"
+    );
+    assert_eq!(
+        text_at(&g, row_of(&g, "type_id", deck, Some(0)), "my note"),
+        "deck"
+    );
     let texts: Vec<String> = (1..g.len()).map(|r| text_at(&g, r, "my note")).collect();
     assert!(!texts.contains(&"top".to_string()), "{texts:?}");
 }
@@ -596,7 +676,10 @@ fn user_column_on_levels_survives_reexport() {
     });
     export_xlsx(&m, &q).unwrap();
     let g = grid(&q, LEVELS);
-    assert_eq!(text_at(&g, row_of(&g, "id", l2, None), "my note"), "roof level");
+    assert_eq!(
+        text_at(&g, row_of(&g, "id", l2, None), "my note"),
+        "roof level"
+    );
     // an edit of the level in the book still imports with the extra column present
     let rep = import_xlsx(&mut m, &q).unwrap();
     assert!(rep.rejected.is_empty(), "{:?}", rep.rejected);
@@ -615,7 +698,10 @@ fn user_column_on_slab_types_survives_reexport() {
     });
     export_xlsx(&m, &q).unwrap();
     let g = grid(&q, SLAB_TYPES);
-    assert_eq!(text_at(&g, row_of(&g, "id", deck, None), "my note"), "spare");
+    assert_eq!(
+        text_at(&g, row_of(&g, "id", deck, None), "my note"),
+        "spare"
+    );
     assert_eq!(text_at(&g, row_of(&g, "id", floor, None), "my note"), "");
 }
 
@@ -645,8 +731,11 @@ fn layers_conflict_cell_kept_like_slab_layers() {
         row_of(&g, "type_id", wt, Some(0)) as u32 + 1,
         col_of(&g, "thickness [m]") as u32 + 1,
     )];
-    let cells: Vec<(String, u32, u32)> =
-        rep.conflicts.iter().map(|c| (c.sheet.clone(), c.row, c.col)).collect();
+    let cells: Vec<(String, u32, u32)> = rep
+        .conflicts
+        .iter()
+        .map(|c| (c.sheet.clone(), c.row, c.col))
+        .collect();
     assert_eq!(cells, want, "{:?}", rep.conflicts);
     assert_eq!(wall_layer_of(&m, wt, 0), ("brick".into(), 0.22));
     assert_eq!(wall_layer_of(&m, wt, 1), ("glass wool".into(), 0.1));
@@ -667,7 +756,10 @@ fn layers_conflict_cell_kept_like_slab_layers() {
         ..Take::default()
     };
     let rep = baseline::with_take(&all, || import_xlsx(&mut m, &r)).unwrap();
-    assert!(rep.applied && rep.conflicts.iter().all(|c| c.take_book), "{rep:?}");
+    assert!(
+        rep.applied && rep.conflicts.iter().all(|c| c.take_book),
+        "{rep:?}"
+    );
     assert_eq!(ops(&m), before + 1);
     assert_eq!(wall_layer_of(&m, wt, 0), ("brick".into(), 0.25));
 }

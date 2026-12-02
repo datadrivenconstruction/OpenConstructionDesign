@@ -28,7 +28,13 @@ fn model_at(path: &str) -> (Model, Vec<i64>, i64) {
     let mut m = Model::open(path).unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
     let t = m
-        .add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }])
+        .add_wall_type(
+            "w",
+            &[LayerSpec {
+                material: "brick".into(),
+                thickness: 0.2,
+            }],
+        )
         .unwrap();
     let mut walls = vec![];
     for i in 0..3 {
@@ -65,7 +71,13 @@ fn fire(id: i64, v: &str) -> Edit {
 }
 
 fn ai(at: i64) -> ValueSrc {
-    ValueSrc::ai(SrcKind::Ai, at, "sess-1", "sess-1#3", "fill the fire rating of the walls")
+    ValueSrc::ai(
+        SrcKind::Ai,
+        at,
+        "sess-1",
+        "sess-1#3",
+        "fill the fire rating of the walls",
+    )
 }
 
 fn dir(tag: &str) -> std::path::PathBuf {
@@ -106,20 +118,34 @@ fn a_file_of_the_previous_version_opens_and_gets_the_table() {
         .unwrap();
     }
     let mut m = Model::open(ps).unwrap();
-    assert!(table_present(&m), "the step adds the table to an older file");
-    let v: i64 = m
-        .db
-        .query_row("SELECT value FROM meta WHERE key='schema_version'", [], |r| r.get(0))
+    assert!(
+        table_present(&m),
+        "the step adds the table to an older file"
+    );
+    let v: i64 =
+        m.db.query_row(
+            "SELECT value FROM meta WHERE key='schema_version'",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     assert_eq!(v, crate::schema::VERSION);
     // the old value is there, with no record: entered before provenance existed
-    let w0: i64 = m.db.query_row("SELECT min(id) FROM wall", [], |r| r.get(0)).unwrap();
-    assert_eq!(m.cell_values(&[("wall", w0, "Fire")]).unwrap(), vec![Some("EI30".into())]);
+    let w0: i64 =
+        m.db.query_row("SELECT min(id) FROM wall", [], |r| r.get(0))
+            .unwrap();
+    assert_eq!(
+        m.cell_values(&[("wall", w0, "Fire")]).unwrap(),
+        vec![Some("EI30".into())]
+    );
     assert!(m.value_src("wall", w0, "Fire").unwrap().is_none());
     assert!(m.value_srcs().unwrap().is_empty());
     // a write after the migration works on the new table
     ai_fill(&mut m, &[w0], "EI60", T0);
-    assert_eq!(m.value_src("wall", w0, "Fire").unwrap().unwrap().kind, SrcKind::Ai);
+    assert_eq!(
+        m.value_src("wall", w0, "Fire").unwrap().unwrap().kind,
+        SrcKind::Ai
+    );
     drop(m);
     let _ = std::fs::remove_dir_all(d);
 }
@@ -132,12 +158,20 @@ fn an_old_file_with_the_previous_spreadsheet_kind_still_loads() {
     let w0 = {
         let (mut m, w, _) = model_at(ps);
         m.apply_edits(&[fire(w[0], "EI30")]).unwrap();
-        m.record_value_src(&[("wall", w[0], "Fire")], &ValueSrc::new(SrcKind::Xlsx, T0)).unwrap();
-        m.db.execute("UPDATE value_src SET kind=?1", [super::LEGACY_SPREADSHEET_KIND]).unwrap();
+        m.record_value_src(&[("wall", w[0], "Fire")], &ValueSrc::new(SrcKind::Xlsx, T0))
+            .unwrap();
+        m.db.execute(
+            "UPDATE value_src SET kind=?1",
+            [super::LEGACY_SPREADSHEET_KIND],
+        )
+        .unwrap();
         w[0]
     };
     let m = Model::open(ps).unwrap();
-    assert_eq!(m.value_src("wall", w0, "Fire").unwrap().unwrap().kind, SrcKind::Xlsx);
+    assert_eq!(
+        m.value_src("wall", w0, "Fire").unwrap().unwrap().kind,
+        SrcKind::Xlsx
+    );
     assert_eq!(SrcKind::Xlsx.as_str(), "xlsx");
     assert_eq!(SrcKind::parse("xlsx"), Some(SrcKind::Xlsx));
     drop(m);
@@ -169,7 +203,10 @@ fn ai_values_start_unverified_and_carry_the_request() {
     assert_eq!(s.at, T0);
     assert_eq!(s.session.as_deref(), Some("sess-1"));
     assert_eq!(s.request.as_deref(), Some("sess-1#3"));
-    assert_eq!(s.prompt.as_deref(), Some("fill the fire rating of the walls"));
+    assert_eq!(
+        s.prompt.as_deref(),
+        Some("fill the fire rating of the walls")
+    );
     assert!(!s.verified() && s.needs_review());
     assert_eq!(m.unverified_ai().unwrap().len(), 2);
     assert!(m.value_src("wall", w[2], "Fire").unwrap().is_none());
@@ -182,7 +219,10 @@ fn the_fill_and_its_records_are_one_undo_step() {
     assert_eq!(m.value_srcs().unwrap().len(), 3);
     m.undo().unwrap();
     assert!(m.value_srcs().unwrap().is_empty());
-    assert_eq!(m.cell_values(&[("wall", w[0], "Fire")]).unwrap(), vec![None]);
+    assert_eq!(
+        m.cell_values(&[("wall", w[0], "Fire")]).unwrap(),
+        vec![None]
+    );
     // the step before the fill is still there
     assert!(m.param_by_name("Code").unwrap().is_some());
 }
@@ -191,8 +231,16 @@ fn the_fill_and_its_records_are_one_undo_step() {
 fn verify_is_one_undo_step_and_only_touches_unverified_records() {
     let (mut m, w, _) = model();
     ai_fill(&mut m, &[w[0], w[1]], "EI60", T0);
-    let cells = [("wall", w[0], "Fire"), ("wall", w[1], "Fire"), ("wall", w[2], "Fire")];
-    assert_eq!(m.verify_values(&cells, T1).unwrap(), 2, "the third has no record");
+    let cells = [
+        ("wall", w[0], "Fire"),
+        ("wall", w[1], "Fire"),
+        ("wall", w[2], "Fire"),
+    ];
+    assert_eq!(
+        m.verify_values(&cells, T1).unwrap(),
+        2,
+        "the third has no record"
+    );
     let before = m.op_top().unwrap();
     let s = m.value_src("wall", w[1], "Fire").unwrap().unwrap();
     assert_eq!(s.verified_at, Some(T1));
@@ -202,8 +250,16 @@ fn verify_is_one_undo_step_and_only_touches_unverified_records() {
     assert_eq!(m.verify_values(&cells, T1).unwrap(), 0);
     assert_eq!(m.op_top().unwrap(), before);
     m.undo().unwrap();
-    assert_eq!(m.unverified_ai().unwrap().len(), 2, "undo takes the whole verify back");
-    assert_eq!(m.value_srcs().unwrap().len(), 2, "and only the verify, not the fill");
+    assert_eq!(
+        m.unverified_ai().unwrap().len(),
+        2,
+        "undo takes the whole verify back"
+    );
+    assert_eq!(
+        m.value_srcs().unwrap().len(),
+        2,
+        "and only the verify, not the fill"
+    );
     assert_eq!(m.value_src("wall", w[0], "Fire").unwrap().unwrap().at, T0);
 }
 
@@ -215,7 +271,10 @@ fn a_later_edit_drops_the_record_and_undo_brings_it_back() {
     m.apply_edits(&[fire(w[0], "EI60")]).unwrap();
     assert!(m.value_src("wall", w[0], "Fire").unwrap().is_some());
     m.apply_edits(&[fire(w[0], "EI90")]).unwrap();
-    assert!(m.value_src("wall", w[0], "Fire").unwrap().is_none(), "the person's value now");
+    assert!(
+        m.value_src("wall", w[0], "Fire").unwrap().is_none(),
+        "the person's value now"
+    );
     m.undo().unwrap();
     let s = m.value_src("wall", w[0], "Fire").unwrap().unwrap();
     assert_eq!((s.kind, s.at), (SrcKind::Ai, T0));
@@ -244,8 +303,11 @@ fn records_survive_save_and_reopen_with_the_same_bytes() {
         value: Some(PVal::Text("W1".into())),
     }])
     .unwrap();
-    m.record_value_src(&[("wall_type", t, "Code")], &ValueSrc::new(SrcKind::Generator, T0))
-        .unwrap();
+    m.record_value_src(
+        &[("wall_type", t, "Code")],
+        &ValueSrc::new(SrcKind::Generator, T0),
+    )
+    .unwrap();
     m.verify_values(&[("wall_type", t, "Code")], T1).unwrap();
     let want = m.value_srcs().unwrap();
     assert_eq!(want.len(), 3);
@@ -256,7 +318,11 @@ fn records_survive_save_and_reopen_with_the_same_bytes() {
     // file headers carry a change counter, so the saves are compared by content
     let again = Model::open(b.to_str().unwrap()).unwrap();
     assert_eq!(again.value_srcs().unwrap(), want);
-    assert_eq!(again.content_hash().unwrap(), back.content_hash().unwrap(), "saves differ");
+    assert_eq!(
+        again.content_hash().unwrap(),
+        back.content_hash().unwrap(),
+        "saves differ"
+    );
     drop(again);
     drop(back);
     let _ = std::fs::remove_dir_all(d);
@@ -291,9 +357,12 @@ fn the_check_names_unverified_ai_values_per_parameter() {
 #[test]
 fn xlsx_and_ifc_values_are_not_reported_as_ai() {
     let (mut m, w, _) = model();
-    m.apply_edits(&[fire(w[0], "EI30"), fire(w[1], "EI30")]).unwrap();
-    m.record_value_src(&[("wall", w[0], "Fire")], &ValueSrc::new(SrcKind::Xlsx, T0)).unwrap();
-    m.record_value_src(&[("wall", w[1], "Fire")], &ValueSrc::new(SrcKind::Ifc, T0)).unwrap();
+    m.apply_edits(&[fire(w[0], "EI30"), fire(w[1], "EI30")])
+        .unwrap();
+    m.record_value_src(&[("wall", w[0], "Fire")], &ValueSrc::new(SrcKind::Xlsx, T0))
+        .unwrap();
+    m.record_value_src(&[("wall", w[1], "Fire")], &ValueSrc::new(SrcKind::Ifc, T0))
+        .unwrap();
     assert!(m.unverified_ai().unwrap().is_empty());
     assert_eq!(m.value_srcs().unwrap().len(), 2);
     for k in SrcKind::ALL {

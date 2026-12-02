@@ -91,7 +91,12 @@ pub fn turn(s: &mut UiSession, ed: &mut Editor, text: &str, mode: Mode) {
     s.send_turn(ed, text.to_string(), view, mode).unwrap();
     let t = Instant::now();
     let idle = s.wait_idle(ed, WAIT);
-    assert!(idle, "the turn did not finish after {:?}: {}", t.elapsed(), s.idle_report());
+    assert!(
+        idle,
+        "the turn did not finish after {:?}: {}",
+        t.elapsed(),
+        s.idle_report()
+    );
 }
 
 pub fn run(ed: &mut Editor, tools: Vec<Script>) -> (UiSession, Arc<ScriptedProvider>) {
@@ -113,7 +118,10 @@ pub fn tool_results(p: &ScriptedProvider) -> Vec<(String, bool)> {
     for req in p.requests() {
         for x in req.messages.iter().flat_map(|m| m.parts.iter()) {
             if let Part::ToolResult {
-                id, content, is_error, ..
+                id,
+                content,
+                is_error,
+                ..
             } = x
             {
                 if seen.insert(id.clone()) {
@@ -211,7 +219,11 @@ pub fn agent_card(s: &mut UiSession, ed: &mut Editor, actor: &str) -> Arc<AgentD
 pub fn apply_agent_and_check(s: &mut UiSession, ed: &mut Editor, actor: &str) -> i64 {
     assert!(s.wait_idle(ed, WAIT));
     let card = agent_card(s, ed, actor);
-    assert!(!card.blocked(), "the card blocks Apply: {:?}", card.plan.issues);
+    assert!(
+        !card.blocked(),
+        "the card blocks Apply: {:?}",
+        card.plan.issues
+    );
     let before = live_hash(&ed.model);
     let head = ed.model.change_head();
     let ops = count(&ed.model, "op");
@@ -220,7 +232,11 @@ pub fn apply_agent_and_check(s: &mut UiSession, ed: &mut Editor, actor: &str) ->
 
     let seq = s.apply_agent_draft(ed, actor, card.rev).unwrap();
     assert_eq!(seq, ed.model.op_top().unwrap());
-    assert_eq!(count(&ed.model, "op"), ops + 1, "Apply must be one journal row");
+    assert_eq!(
+        count(&ed.model, "op"),
+        ops + 1,
+        "Apply must be one journal row"
+    );
     let touched = ed.model.changes_since(head);
     let applied_diff = ed.model.diff_from(&snap, &touched, 200_000).unwrap();
     assert_eq!(
@@ -229,14 +245,25 @@ pub fn apply_agent_and_check(s: &mut UiSession, ed: &mut Editor, actor: &str) ->
         "the card differs from what was applied"
     );
     assert!(s.wait_idle(ed, WAIT), "the worker did not take the Apply");
-    assert!(s.agent_draft(actor).is_none(), "an applied draft leaves the card");
+    assert!(
+        s.agent_draft(actor).is_none(),
+        "an applied draft leaves the card"
+    );
 
     let applied = live_hash(&ed.model);
     assert_ne!(applied, before, "Apply changed nothing");
     ed.undo();
-    assert_eq!(live_hash(&ed.model), before, "one undo must restore the exact state");
+    assert_eq!(
+        live_hash(&ed.model),
+        before,
+        "one undo must restore the exact state"
+    );
     ed.redo();
-    assert_eq!(live_hash(&ed.model), applied, "redo must bring the same state back");
+    assert_eq!(
+        live_hash(&ed.model),
+        applied,
+        "redo must bring the same state back"
+    );
     seq
 }
 
@@ -271,8 +298,19 @@ pub fn masses() -> (Editor, i64, i64) {
     let level = ed.level;
     let mut boxed = |x: f64| {
         let ring = vec![(x, 10.0), (x + 10.0, 10.0), (x + 10.0, 16.0), (x, 16.0)];
-        let form = ddc_model::Form::Extrude { ring, z0: 0.0, h: 9.0, ids: vec![] };
-        let spec = ddc_model::MassSpec { level, name: "Box".into(), void: false, inplace: false, form };
+        let form = ddc_model::Form::Extrude {
+            ring,
+            z0: 0.0,
+            h: 9.0,
+            ids: vec![],
+        };
+        let spec = ddc_model::MassSpec {
+            level,
+            name: "Box".into(),
+            void: false,
+            inplace: false,
+            form,
+        };
         ed.model.add_mass(&spec).unwrap()
     };
     let plain = boxed(0.0);
@@ -414,7 +452,10 @@ pub fn assert_services(m: &Model, water: bool) -> SvcFacts {
                     && matches!(p.system, Some(SystemKind::Sanitary | SystemKind::ColdWater))
             })
             .collect();
-        assert!(!joined.is_empty(), "wet fixture {id} has no water connector");
+        assert!(
+            !joined.is_empty(),
+            "wet fixture {id} has no water connector"
+        );
         for p in joined {
             assert!(
                 linked.contains(&(*id, p.name.clone())),
@@ -425,22 +466,38 @@ pub fn assert_services(m: &Model, water: bool) -> SvcFacts {
     }
     f.wet = wet.len();
     let on_circuit: std::collections::BTreeSet<i64> = {
-        let mut st = m.sql().prepare("SELECT comp FROM elec_circuit_dev").unwrap();
-        st.query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect()
+        let mut st = m
+            .sql()
+            .prepare("SELECT comp FROM elec_circuit_dev")
+            .unwrap();
+        st.query_map([], |r| r.get(0))
+            .unwrap()
+            .map(|x| x.unwrap())
+            .collect()
     };
     let appliances = comps_of(m, &APPLIANCE_FAMILIES);
     // with the electrical design switched off the appliances stand without circuits
-    for id in appliances.iter().filter(|_| !m.circuits(None).unwrap().is_empty()) {
+    for id in appliances
+        .iter()
+        .filter(|_| !m.circuits(None).unwrap().is_empty())
+    {
         assert!(on_circuit.contains(id), "appliance {id} is on no circuit");
     }
     f.appliances = appliances.len();
     for c in m.circuits(None).unwrap() {
         let rep = m.circuit_report(&c).unwrap();
-        assert!(rep.cable > 0.0 && rep.breaker > 0.0, "circuit {} is not sized", rep.name);
+        assert!(
+            rep.cable > 0.0 && rep.breaker > 0.0,
+            "circuit {} is not sized",
+            rep.name
+        );
         assert!(rep.devices > 0, "circuit {} has no device", rep.name);
         for i in &rep.issues {
             assert!(
-                !matches!(i, CircuitIssue::Overload { .. } | CircuitIssue::NotRouted { .. }),
+                !matches!(
+                    i,
+                    CircuitIssue::Overload { .. } | CircuitIssue::NotRouted { .. }
+                ),
                 "circuit {}: {i:?}",
                 rep.name
             );
@@ -457,7 +514,12 @@ pub fn water_run_ids(m: &Model) -> Vec<i64> {
         .mep_systems()
         .unwrap()
         .into_iter()
-        .filter(|s| matches!(s.kind, SystemKind::ColdWater | SystemKind::HotWater | SystemKind::Sanitary))
+        .filter(|s| {
+            matches!(
+                s.kind,
+                SystemKind::ColdWater | SystemKind::HotWater | SystemKind::Sanitary
+            )
+        })
         .map(|s| s.id)
         .collect();
     let mut out = vec![];
@@ -477,22 +539,44 @@ pub fn meets_every_oracle(case_file: &str, s: &mut UiSession, ed: &mut Editor, a
     use ddc_app::ai::receipt::WriteReceipt;
     let case = Case::load(&evals_dir().join("cases").join(case_file)).unwrap();
     let plan = plan_of(s);
-    let issues: Vec<_> = plan.issues.iter().chain(&plan.main_issues).cloned().collect();
+    let issues: Vec<_> = plan
+        .issues
+        .iter()
+        .chain(&plan.main_issues)
+        .cloned()
+        .collect();
     let seq = apply_and_check(s, ed);
-    let receipts = vec![WriteReceipt::build(&plan.diff, &plan.qty, &issues, seq as u64, true, &case.id)];
+    let receipts = vec![WriteReceipt::build(
+        &plan.diff, &plan.qty, &issues, seq as u64, true, &case.id,
+    )];
     let facts = Facts::read(&ed.model).unwrap();
     let mut short = vec![];
     for c in &case.oracle.count {
         match facts.count(&c.spec) {
             Ok(n) if in_range(n as f64, c.min, c.max) => {}
-            Ok(n) => short.push(format!("{}: {n} (min {:?}, max {:?})", c.spec, c.min, c.max)),
+            Ok(n) => short.push(format!(
+                "{}: {n} (min {:?}, max {:?})",
+                c.spec, c.min, c.max
+            )),
             Err(e) => short.push(format!("{}: {e}", c.spec)),
         }
     }
     assert!(short.is_empty(), "{}: count oracles: {short:#?}", case.id);
     let ifc = ddc_io::ifc::export_ifc(&ed.model).ok();
-    let cx = EvalCx { ed, facts: &facts, before: None, answer, ifc: ifc.as_deref(), errors_before: 0, receipts: &receipts };
+    let cx = EvalCx {
+        ed,
+        facts: &facts,
+        before: None,
+        answer,
+        ifc: ifc.as_deref(),
+        errors_before: 0,
+        receipts: &receipts,
+    };
     let all = evaluate(&case, &cx);
     let failed: Vec<_> = all.iter().filter(|r| !r.pass).collect();
-    assert!(!all.is_empty() && failed.is_empty(), "{}: {failed:#?}", case.id);
+    assert!(
+        !all.is_empty() && failed.is_empty(),
+        "{}: {failed:#?}",
+        case.id
+    );
 }

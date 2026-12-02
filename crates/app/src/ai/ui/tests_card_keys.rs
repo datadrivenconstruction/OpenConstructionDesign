@@ -244,7 +244,9 @@ impl Drv {
             egui::SidePanel::right("ai.test.panel")
                 .exact_width(420.0)
                 .resizable(false)
-                .show(ctx, |ui| chat::panel(ui, st, &cx, &mut icons, f, &mut acts, &mut hot));
+                .show(ctx, |ui| {
+                    chat::panel(ui, st, &cx, &mut icons, f, &mut acts, &mut hot)
+                });
             egui::CentralPanel::default().show(ctx, |ui| {
                 let field = egui::TextEdit::singleline(&mut *note).id_salt("canvas.note");
                 note_rect = ui.add(field).rect;
@@ -253,7 +255,9 @@ impl Drv {
             });
         });
         let (mut texts, mut dots) = (Vec::new(), 0);
-        out.shapes.iter().for_each(|c| collect(&c.shape, &mut texts, &mut dots));
+        out.shapes
+            .iter()
+            .for_each(|c| collect(&c.shape, &mut texts, &mut dots));
         Shot {
             texts,
             acts,
@@ -325,7 +329,10 @@ fn applies(s: &Shot) -> usize {
 }
 
 fn cancels(s: &Shot) -> usize {
-    s.acts.iter().filter(|a| matches!(a, Action::Cancel)).count()
+    s.acts
+        .iter()
+        .filter(|a| matches!(a, Action::Cancel))
+        .count()
 }
 
 fn text_pos(s: &Shot, text: &str) -> egui::Pos2 {
@@ -343,7 +350,9 @@ fn drawn(s: &Shot, text: &str) -> bool {
 
 fn apply_label(s: &Shot) -> String {
     let b = s.btns.iter().find(|b| b.primary);
-    b.unwrap_or_else(|| panic!("no primary button: {:?}", s.btns)).label.clone()
+    b.unwrap_or_else(|| panic!("no primary button: {:?}", s.btns))
+        .label
+        .clone()
 }
 
 #[test]
@@ -356,14 +365,22 @@ fn ctrl_enter_applies_after_a_click_into_the_view() {
         let _ = drv.settle(&ed, &f);
         let _ = drv.click(&ed, &f, CANVAS);
         let s = drv.key(&ed, &f, egui::Key::Enter, egui::Modifiers::COMMAND);
-        assert_eq!(applies(&s), 1, "{lang:?}: Ctrl+Enter from the view applies once");
+        assert_eq!(
+            applies(&s),
+            1,
+            "{lang:?}: Ctrl+Enter from the view applies once"
+        );
         // a bare Enter or Shift+Ctrl+Enter is not the chord
         let s = drv.key(&ed, &f, egui::Key::Enter, egui::Modifiers::NONE);
         assert_eq!(applies(&s), 0, "{lang:?}: bare Enter");
         let m = egui::Modifiers::COMMAND | egui::Modifiers::SHIFT;
         let s = drv.key(&ed, &f, egui::Key::Enter, m);
         assert_eq!(applies(&s), 0, "{lang:?}: Ctrl+Shift+Enter");
-        assert_eq!(ed.model.change_head(), head, "{lang:?}: the panel never writes the model");
+        assert_eq!(
+            ed.model.change_head(),
+            head,
+            "{lang:?}: the panel never writes the model"
+        );
     }
 }
 
@@ -379,12 +396,20 @@ fn esc_stops_a_running_request_from_the_view_unless_the_canvas_needs_it() {
         let _ = drv.settle(&ed, &f);
         let _ = drv.click(&ed, &f, CANVAS);
         // a drawing tool is active: Esc leaves the tool first
-        assert_ne!(ed.wall_mode(), Mode::Select, "the editor opens with a drawing tool");
+        assert_ne!(
+            ed.wall_mode(),
+            Mode::Select,
+            "the editor opens with a drawing tool"
+        );
         let s = drv.key(&ed, &f, egui::Key::Escape, egui::Modifiers::NONE);
         assert_eq!(cancels(&s), 0, "{lang:?}: the drawing tool keeps its Esc");
         ed.set_mode(Mode::Select);
         let s = drv.key(&ed, &f, egui::Key::Escape, egui::Modifiers::NONE);
-        assert_eq!(cancels(&s), 1, "{lang:?}: Esc from the view stops the request");
+        assert_eq!(
+            cancels(&s),
+            1,
+            "{lang:?}: Esc from the view stops the request"
+        );
         // a selection on the canvas: Esc clears it there first
         ed.selection = vec![Sel::Wall(1)];
         let s = drv.key(&ed, &f, egui::Key::Escape, egui::Modifiers::NONE);
@@ -393,7 +418,11 @@ fn esc_stops_a_running_request_from_the_view_unless_the_canvas_needs_it() {
         // any other canvas tool (dimension, tag, section, 3D edit) keeps its Esc too
         drv.st.canvas_tool = true;
         let s = drv.key(&ed, &f, egui::Key::Escape, egui::Modifiers::NONE);
-        assert_eq!(cancels(&s), 0, "{lang:?}: an active canvas tool keeps its Esc");
+        assert_eq!(
+            cancels(&s),
+            0,
+            "{lang:?}: an active canvas tool keeps its Esc"
+        );
         drv.st.canvas_tool = false;
         // nothing running: Esc is not taken from the view
         let idle = facts(&p);
@@ -413,9 +442,16 @@ fn a_text_field_outside_the_panel_keeps_the_keys() {
         };
         let s = drv.settle(&ed, &f);
         let _ = drv.click(&ed, &f, s.note.center());
-        assert!(drv.ctx.wants_keyboard_input(), "{lang:?}: the note field has the keyboard");
+        assert!(
+            drv.ctx.wants_keyboard_input(),
+            "{lang:?}: the note field has the keyboard"
+        );
         let s = drv.key(&ed, &f, egui::Key::Enter, egui::Modifiers::COMMAND);
-        assert_eq!(applies(&s), 0, "{lang:?}: Ctrl+Enter stays with the text field");
+        assert_eq!(
+            applies(&s),
+            0,
+            "{lang:?}: Ctrl+Enter stays with the text field"
+        );
         // a one-line field lets go on Enter; back into it before Esc
         let _ = drv.click(&ed, &f, s.note.center());
         assert!(drv.ctx.wants_keyboard_input(), "{lang:?}: typing again");
@@ -429,10 +465,18 @@ fn the_stop_and_apply_tooltips_name_the_keys_that_work() {
     for lang in LANGS {
         let cat = ddc_ui::Catalog::new(lang);
         let stop = super::logic::STOP_KEYS;
-        assert!(stop.contains("Esc") && stop.contains("Ctrl+Alt+."), "{stop}");
+        assert!(
+            stop.contains("Esc") && stop.contains("Ctrl+Alt+."),
+            "{stop}"
+        );
         let anywhere = cat.t("ai.plan.keys_anywhere");
-        assert!(anywhere.contains("Ctrl+Enter") && anywhere.contains("Esc"), "{anywhere}");
-        let ru = anywhere.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c));
+        assert!(
+            anywhere.contains("Ctrl+Enter") && anywhere.contains("Esc"),
+            "{anywhere}"
+        );
+        let ru = anywhere
+            .chars()
+            .any(|c| ('\u{400}'..='\u{4ff}').contains(&c));
         assert_eq!(ru, lang == ddc_ui::Lang::Ru, "{lang:?}: {anywhere}");
     }
 }
@@ -448,7 +492,15 @@ fn a_value_on_the_card_is_corrected_in_the_draft_or_refused_with_its_reason() {
         let all = value_edit::editables(&ed, &p.items, &p.items[0]);
         let len = all
             .iter()
-            .find(|e| matches!(e.field, Field::Create { index: 0, num: Num::Length }))
+            .find(|e| {
+                matches!(
+                    e.field,
+                    Field::Create {
+                        index: 0,
+                        num: Num::Length
+                    }
+                )
+            })
             .expect("a wall's length is editable");
         let units = ed.tool.units;
         let shown = value_edit::shown(len, units, DecimalMark::for_lang(lang));
@@ -469,7 +521,10 @@ fn a_value_on_the_card_is_corrected_in_the_draft_or_refused_with_its_reason() {
         assert_eq!(sent.len(), 1, "{lang:?}: one draft edit");
         assert_eq!(sent[0].0, 1, "{lang:?}: the first item");
         assert_eq!(sent[0].1, len.field, "{lang:?}: the length");
-        assert_eq!(*sent[0].2, want, "{lang:?}: read as the properties panel reads it");
+        assert_eq!(
+            *sent[0].2, want,
+            "{lang:?}: read as the properties panel reads it"
+        );
         assert_eq!(applies(&s), 0, "{lang:?}: Enter in the field is not Apply");
         // invalid: nothing sent, the reason drawn in the person's language
         let bad = "abc";
@@ -485,7 +540,11 @@ fn a_value_on_the_card_is_corrected_in_the_draft_or_refused_with_its_reason() {
         );
         let s = drv.frame(&ed, &f);
         assert!(drawn(&s, &why), "{lang:?}: {why} drawn: {:?}", s.texts);
-        assert_eq!(ed.model.change_head(), head, "{lang:?}: the model keeps its revision");
+        assert_eq!(
+            ed.model.change_head(),
+            head,
+            "{lang:?}: the model keeps its revision"
+        );
     }
 }
 
@@ -506,11 +565,19 @@ fn a_rebased_card_marks_its_rows_and_says_apply_updated_plan() {
         };
         let s = drv.settle(&ed, &f);
         assert_eq!(apply_label(&s), cat.t("ai.plan.apply_updated"), "{lang:?}");
-        assert_ne!(apply_label(&plain), cat.t("ai.plan.apply_updated"), "{lang:?}");
+        assert_ne!(
+            apply_label(&plain),
+            cat.t("ai.plan.apply_updated"),
+            "{lang:?}"
+        );
         let what = d.note().counts(&cat);
         let line = cat.tf("ai.plan.rebased", &[("what", &what)]);
         assert!(drawn(&s, &line), "{lang:?}: {line} drawn: {:?}", s.texts);
-        assert_eq!(s.dots, plain.dots + 1, "{lang:?}: exactly the changed row is marked");
+        assert_eq!(
+            s.dots,
+            plain.dots + 1,
+            "{lang:?}: exactly the changed row is marked"
+        );
     }
 }
 
@@ -529,7 +596,15 @@ fn length_of(ed: &Editor, p: &PlanView, lang: ddc_ui::Lang) -> (value_edit::Edit
     let all = value_edit::editables(ed, &p.items, &p.items[0]);
     let len = all
         .into_iter()
-        .find(|e| matches!(e.field, Field::Create { index: 0, num: Num::Length }))
+        .find(|e| {
+            matches!(
+                e.field,
+                Field::Create {
+                    index: 0,
+                    num: Num::Length
+                }
+            )
+        })
         .expect("a wall's length is editable");
     let shown = value_edit::shown(&len, ed.tool.units, DecimalMark::for_lang(lang));
     (len, shown)
@@ -554,7 +629,10 @@ fn hold_seven(drv: &mut Drv, ed: &Editor, busy: &Facts, shown: &str) {
     let _ = drv.click(ed, busy, text_pos(&s, shown));
     drv.type_text(ed, busy, "7");
     let s = drv.key(ed, busy, egui::Key::Enter, egui::Modifiers::NONE);
-    assert!(sent_values(&s).is_empty(), "{lang:?}: nothing reaches the draft mid-request");
+    assert!(
+        sent_values(&s).is_empty(),
+        "{lang:?}: nothing reaches the draft mid-request"
+    );
     let s = drv.frame(ed, busy);
     let held = cat.tf("ai.value.held", &[("mine", "7")]);
     assert!(drawn(&s, &held), "{lang:?}: {held} drawn: {:?}", s.texts);
@@ -580,7 +658,11 @@ fn value_edit_while_busy_is_held_and_goes_in_when_the_agent_left_the_value() {
         assert_eq!(sent_values(&s), vec![(1, want)], "{lang:?}");
         let s = drv.frame(&ed, &idle);
         assert!(sent_values(&s).is_empty(), "{lang:?}: sent once");
-        assert_eq!(ed.model.change_head(), head, "{lang:?}: the model keeps its revision");
+        assert_eq!(
+            ed.model.change_head(),
+            head,
+            "{lang:?}: the model keeps its revision"
+        );
     }
 }
 
@@ -612,11 +694,18 @@ fn value_edit_while_busy_shows_both_and_waits_for_a_pick_when_the_agent_changed_
             assert!(!apply.enabled, "{lang:?}: Apply waits for the pick");
             let why = cat.t("ai.value.choose_first");
             assert!(drawn(&s, &why), "{lang:?}: {why} drawn");
-            let key = if keep_mine { "ai.value.use_mine" } else { "ai.value.keep_agent" };
+            let key = if keep_mine {
+                "ai.value.use_mine"
+            } else {
+                "ai.value.keep_agent"
+            };
             let label = cat.tf(key, &args);
             let s = drv.tap(&ed, &idle, text_pos(&s, &label));
             let s2 = drv.settle(&ed, &idle);
-            let sent: Vec<_> = sent_values(&s).into_iter().chain(sent_values(&s2)).collect();
+            let sent: Vec<_> = sent_values(&s)
+                .into_iter()
+                .chain(sent_values(&s2))
+                .collect();
             if keep_mine {
                 let want = value_edit::check(&len, "7", ed.tool.units, &cat).expect("a length");
                 assert_eq!(sent, vec![(1, want)], "{lang:?}: the person's value, once");
@@ -624,7 +713,11 @@ fn value_edit_while_busy_shows_both_and_waits_for_a_pick_when_the_agent_changed_
                 assert!(sent.is_empty(), "{lang:?}: the agent's value stays");
             }
             assert!(!drawn(&s2, &both), "{lang:?}: the pick closes the question");
-            assert_eq!(ed.model.change_head(), head, "{lang:?}: no model change before Apply");
+            assert_eq!(
+                ed.model.change_head(),
+                head,
+                "{lang:?}: no model change before Apply"
+            );
         }
     }
 }
@@ -643,12 +736,19 @@ fn a_held_value_whose_item_left_the_card_is_said_not_dropped() {
         hold_seven(&mut drv, &ed, &busy, &shown);
         let idle = facts(&plan_of(&ed, vec![wall_item(2)]));
         let s = drv.settle(&ed, &idle);
-        assert!(sent_values(&s).is_empty(), "{lang:?}: nothing to send it to");
+        assert!(
+            sent_values(&s).is_empty(),
+            "{lang:?}: nothing to send it to"
+        );
         let what = match &len.label {
             value_edit::Label::Key(k) => cat.t(k),
             value_edit::Label::Name(n) => n.clone(),
         };
-        let args = [("mine", "7"), ("what", what.as_str()), ("title", "New wall 1")];
+        let args = [
+            ("mine", "7"),
+            ("what", what.as_str()),
+            ("title", "New wall 1"),
+        ];
         let line = cat.tf("ai.value.lost", &args);
         assert!(drawn(&s, &line), "{lang:?}: {line} drawn: {:?}", s.texts);
         // it does not hold Apply: there is nothing left to pick
@@ -668,10 +768,22 @@ fn a_held_value_waits_goes_in_drops_or_asks() {
         title: "New wall 1".to_string(),
         label: "Length".to_string(),
     };
-    assert_eq!(held_step(true, &h, "8", &Value::Metres(8.0)), HeldStep::Wait);
-    assert_eq!(held_step(false, &h, "7", &Value::Metres(7.0)), HeldStep::Drop);
-    assert_eq!(held_step(false, &h, "6", &Value::Metres(6.0)), HeldStep::Send);
-    assert_eq!(held_step(false, &h, "8", &Value::Metres(8.0)), HeldStep::Choose);
+    assert_eq!(
+        held_step(true, &h, "8", &Value::Metres(8.0)),
+        HeldStep::Wait
+    );
+    assert_eq!(
+        held_step(false, &h, "7", &Value::Metres(7.0)),
+        HeldStep::Drop
+    );
+    assert_eq!(
+        held_step(false, &h, "6", &Value::Metres(6.0)),
+        HeldStep::Send
+    );
+    assert_eq!(
+        held_step(false, &h, "8", &Value::Metres(8.0)),
+        HeldStep::Choose
+    );
 }
 
 /// A new request while a held value waits for its pick keeps it for the next card; only
@@ -692,7 +804,10 @@ fn a_new_request_keeps_a_held_value() {
     e.hold(3, f.clone(), h);
     assert!(e.choosing(false));
     e.next_request();
-    assert!(e.held(3, &f).is_some() && e.choosing(false), "held value dropped by a request");
+    assert!(
+        e.held(3, &f).is_some() && e.choosing(false),
+        "held value dropped by a request"
+    );
     e.clear();
     assert!(!e.choosing(false));
 }

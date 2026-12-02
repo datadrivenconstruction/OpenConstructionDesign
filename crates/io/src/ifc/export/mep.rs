@@ -126,7 +126,13 @@ pub(super) fn devices(
             vec![
                 ("Connector", format!("IFCLABEL({})", text(&d.port.name))),
                 ("System", format!("IFCLABEL({})", text(&sys.name))),
-                ("Flow", format!("IFCREAL({})", real(if d.flow.is_finite() { d.flow } else { 0.0 }))),
+                (
+                    "Flow",
+                    format!(
+                        "IFCREAL({})",
+                        real(if d.flow.is_finite() { d.flow } else { 0.0 })
+                    ),
+                ),
             ],
         );
         st.comp_ports
@@ -187,7 +193,10 @@ pub(crate) fn finite_part(m: &Mesh) -> Mesh {
         let p = m.positions[i as usize];
         p.x.is_finite() && p.y.is_finite() && p.z.is_finite()
     };
-    if m.positions.iter().all(|p| p.x.is_finite() && p.y.is_finite() && p.z.is_finite()) {
+    if m.positions
+        .iter()
+        .all(|p| p.x.is_finite() && p.y.is_finite() && p.z.is_finite())
+    {
         return m.clone();
     }
     let mut at = vec![u32::MAX; m.positions.len()];
@@ -404,7 +413,11 @@ pub(super) fn runs(
                     "Length",
                     format!(
                         "IFCLENGTHMEASURE({})",
-                        real(if f.qty.length.is_finite() { f.qty.length } else { 0.0 })
+                        real(if f.qty.length.is_finite() {
+                            f.qty.length
+                        } else {
+                            0.0
+                        })
                     ),
                 ),
             ],
@@ -453,7 +466,10 @@ pub(super) fn cables(
             ent,
             vec![
                 ("CircuitGuid", format!("IFCLABEL({})", text(&guid))),
-                ("Points", format!("IFCTEXT({})", text(&points_text(&t.points)))),
+                (
+                    "Points",
+                    format!("IFCTEXT({})", text(&points_text(&t.points))),
+                ),
             ],
         );
         st.cables.entry(*circuit).or_default().push(ent);
@@ -647,7 +663,13 @@ mod finite_tests {
             face_of: vec![0, 0],
         };
         let f = finite_part(&m);
-        assert_eq!((f.positions.len(), f.triangles.len(), f.face_of.len()), (3, 1, 1));
-        assert!(f.positions.iter().all(|p| p.x.is_finite() && p.z.is_finite()));
+        assert_eq!(
+            (f.positions.len(), f.triangles.len(), f.face_of.len()),
+            (3, 1, 1)
+        );
+        assert!(f
+            .positions
+            .iter()
+            .all(|p| p.x.is_finite() && p.z.is_finite()));
     }
 }

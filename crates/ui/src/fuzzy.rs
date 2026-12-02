@@ -182,7 +182,10 @@ mod tests {
         assert!(p > w && w > s && s > q, "{p} {w} {s} {q}");
         assert!(score("x", "Wall").is_none());
         assert_eq!(other_layout("ghbdtn").as_deref(), Some(fx("hello")));
-        assert_eq!(other_layout(&format!("{}2", fx("wall"))).as_deref(), Some("cntyf2"));
+        assert_eq!(
+            other_layout(&format!("{}2", fx("wall"))).as_deref(),
+            Some("cntyf2")
+        );
         assert_eq!(other_layout(fx("spruce")).as_deref(), Some("`krf"));
         assert_eq!(other_layout("`krf").as_deref(), Some(fx("spruce")));
         assert_eq!(other_layout("123"), None);
@@ -191,7 +194,10 @@ mod tests {
             &format!("{} 2", fx("level_lc")),
             [
                 (1, vec![format!("{lv} 1")]),
-                (2, vec![format!("{}: {lv} 2", fx("plan")), format!("{lv} 2")]),
+                (
+                    2,
+                    vec![format!("{}: {lv} 2", fx("plan")), format!("{lv} 2")],
+                ),
                 (3, vec![fx("facade").to_string()]),
             ],
         );

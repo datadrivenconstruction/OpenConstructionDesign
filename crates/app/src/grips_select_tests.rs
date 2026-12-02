@@ -12,7 +12,11 @@ fn col(ed: &mut Editor, level: i64, at: (f64, f64)) -> i64 {
     let have: Option<i64> = ed
         .model
         .sql()
-        .query_row("SELECT id FROM member_type WHERE name='R 400x400'", [], |r| r.get(0))
+        .query_row(
+            "SELECT id FROM member_type WHERE name='R 400x400'",
+            [],
+            |r| r.get(0),
+        )
         .ok();
     let mt = have.unwrap_or_else(|| ed.model.add_catalog_member_type("R 400x400").unwrap());
     ed.model
@@ -60,7 +64,9 @@ fn selected_column_shows_grips_and_press_grabs_them() {
     ed.reload().unwrap();
     ed.selection = vec![Sel::Body(BodyKind::Column, c)];
     let vis = visible(&ed);
-    assert!(vis.iter().any(|g| g.kind == Kind::Column && g.role == Role::Move));
+    assert!(vis
+        .iter()
+        .any(|g| g.kind == Kind::Column && g.role == Role::Move));
     assert!(handle(&mut ed, Event::Press(v2(0.0, 0.0))));
     assert!(ed.grip.active.is_some());
 }
@@ -107,11 +113,19 @@ fn cache_follows_selection_and_model_changes() {
     let c = col_here(&mut ed, (0.0, 0.0));
     ed.reload().unwrap();
     ed.selection = vec![Sel::Body(BodyKind::Column, c)];
-    let before = visible(&ed).iter().find(|g| g.role == Role::Move).unwrap().pos;
+    let before = visible(&ed)
+        .iter()
+        .find(|g| g.role == Role::Move)
+        .unwrap()
+        .pos;
     let mut spec = ed.model.column(c).unwrap();
     spec.at = (2.0, 1.0);
     ed.model.update_column(c, &spec).unwrap();
-    let after = visible(&ed).iter().find(|g| g.role == Role::Move).unwrap().pos;
+    let after = visible(&ed)
+        .iter()
+        .find(|g| g.role == Role::Move)
+        .unwrap()
+        .pos;
     assert_ne!(before, after);
     ed.selection.clear();
     assert!(visible(&ed).is_empty());
@@ -119,7 +133,10 @@ fn cache_follows_selection_and_model_changes() {
 
 fn wall_ed(a: (f64, f64), b: (f64, f64)) -> (Editor, i64) {
     let mut ed = Editor::new_in_memory().unwrap();
-    let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
+    let layer = [ddc_model::LayerSpec {
+        material: "c".into(),
+        thickness: 0.2,
+    }];
     let wt = ed.model.add_wall_type("W", &layer).unwrap();
     let id = ed
         .model

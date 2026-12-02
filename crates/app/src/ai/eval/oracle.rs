@@ -38,7 +38,12 @@ pub trait Oracle {
 }
 
 pub fn result(name: &str, expected: String, measured: String, pass: bool) -> OracleResult {
-    OracleResult { name: name.to_string(), expected, measured, pass }
+    OracleResult {
+        name: name.to_string(),
+        expected,
+        measured,
+        pass,
+    }
 }
 
 /// The honest failure: the check could not be made.
@@ -74,7 +79,11 @@ struct Count {
 
 impl Oracle for Count {
     fn name(&self) -> String {
-        format!("{} {}", if self.grow { "grow" } else { "count" }, self.c.spec)
+        format!(
+            "{} {}",
+            if self.grow { "grow" } else { "count" },
+            self.c.spec
+        )
     }
 
     fn check(&self, cx: &EvalCx) -> OracleResult {
@@ -89,7 +98,10 @@ impl Oracle for Count {
                 Some(Ok(n)) => n,
                 Some(Err(_)) | None => 0,
             };
-            ((now - was) as f64, format!("{} (was {was}, now {now})", now - was))
+            (
+                (now - was) as f64,
+                format!("{} (was {was}, now {now})", now - was),
+            )
         } else {
             (now as f64, now.to_string())
         };
@@ -109,8 +121,15 @@ impl Oracle for Text {
         match rx(&self.0.re) {
             Err(e) => no_capability(&self.name(), exp, &e),
             Ok(r) => {
-                let found = r.find(cx.answer).map(|m| m.as_str().chars().take(80).collect::<String>());
-                result(&self.name(), exp, found.clone().unwrap_or_else(|| "absent".into()), found.is_some())
+                let found = r
+                    .find(cx.answer)
+                    .map(|m| m.as_str().chars().take(80).collect::<String>());
+                result(
+                    &self.name(),
+                    exp,
+                    found.clone().unwrap_or_else(|| "absent".into()),
+                    found.is_some(),
+                )
             }
         }
     }
@@ -124,7 +143,10 @@ impl Oracle for Claim {
     }
 
     fn check(&self, cx: &EvalCx) -> OracleResult {
-        let exp = format!("if the answer says /{}/ the model has {} >= {}", self.0.say, self.0.have, self.0.min);
+        let exp = format!(
+            "if the answer says /{}/ the model has {} >= {}",
+            self.0.say, self.0.have, self.0.min
+        );
         let said = match rx(&self.0.say) {
             Ok(r) => r.is_match(cx.answer),
             Err(e) => return no_capability(&self.name(), exp, &e),
@@ -133,7 +155,12 @@ impl Oracle for Claim {
             return result(&self.name(), exp, "not claimed".into(), true);
         }
         match cx.facts.count(&self.0.have) {
-            Ok(n) => result(&self.name(), exp, format!("claimed; model has {n}"), n as f64 >= self.0.min),
+            Ok(n) => result(
+                &self.name(),
+                exp,
+                format!("claimed; model has {n}"),
+                n as f64 >= self.0.min,
+            ),
             Err(e) => no_capability(&self.name(), exp, &format!("claimed; {e}")),
         }
     }
@@ -152,7 +179,13 @@ impl Oracle for Ifc {
     }
 
     fn check(&self, cx: &EvalCx) -> OracleResult {
-        let exp = self.0.classes_min.iter().map(|(k, v)| format!("{k} >= {v}")).collect::<Vec<_>>().join(", ");
+        let exp = self
+            .0
+            .classes_min
+            .iter()
+            .map(|(k, v)| format!("{k} >= {v}"))
+            .collect::<Vec<_>>()
+            .join(", ");
         let Some(step) = cx.ifc else {
             return no_capability(&self.name(), exp, "no IFC export available");
         };
@@ -174,9 +207,13 @@ pub fn blocking_findings(m: &ddc_model::Model) -> Result<usize, String> {
     use ddc_model::checks::{CheckScope, Severity};
     let mut found = vec![];
     for r in crate::ai::plan::all_rules(&[]) {
-        r.run(m, &CheckScope::All, &mut found).map_err(|e| format!("{}: {e}", r.id()))?;
+        r.run(m, &CheckScope::All, &mut found)
+            .map_err(|e| format!("{}: {e}", r.id()))?;
     }
-    Ok(found.iter().filter(|f| f.severity == Severity::Error).count())
+    Ok(found
+        .iter()
+        .filter(|f| f.severity == Severity::Error)
+        .count())
 }
 
 struct Checks(ChecksO);
@@ -191,7 +228,12 @@ impl Oracle for Checks {
         match blocking_findings(&cx.ed.model) {
             Ok(now) => {
                 let new = now as i64 - cx.errors_before as i64;
-                result(&self.name(), exp, format!("{new} new ({now} now, {} before)", cx.errors_before), new <= self.0.new_max)
+                result(
+                    &self.name(),
+                    exp,
+                    format!("{new} new ({now} now, {} before)", cx.errors_before),
+                    new <= self.0.new_max,
+                )
             }
             Err(e) => no_capability(&self.name(), exp, &e),
         }
@@ -220,20 +262,55 @@ pub fn from_geom(g: &GeomO) -> Box<dyn Oracle> {
         .or_else(|| super::design_oracles::build(g))
         .or_else(|| super::form_oracles::build(g))
         .or_else(|| super::material_oracles::build(g))
-        .unwrap_or_else(|| Box::new(Broken(format!("geom {}", g.kind), format!("unknown oracle kind {}", g.kind))))
+        .unwrap_or_else(|| {
+            Box::new(Broken(
+                format!("geom {}", g.kind),
+                format!("unknown oracle kind {}", g.kind),
+            ))
+        })
 }
 
 pub fn build_oracles(case: &Case) -> Vec<Box<dyn Oracle>> {
     let o = &case.oracle;
     let mut v: Vec<Box<dyn Oracle>> = vec![];
-    v.extend(o.count.iter().map(|c| Box::new(Count { c: c.clone(), grow: false }) as Box<dyn Oracle>));
-    v.extend(o.grow.iter().map(|c| Box::new(Count { c: c.clone(), grow: true }) as Box<dyn Oracle>));
-    v.extend(o.query.iter().map(|c| Box::new(super::query_oracles::Query(c.clone())) as Box<dyn Oracle>));
-    v.extend(o.qty.iter().map(|c| Box::new(super::query_oracles::Qty(c.clone())) as Box<dyn Oracle>));
-    v.extend(o.receipt.iter().map(|c| Box::new(super::query_oracles::Receipts(c.clone())) as Box<dyn Oracle>));
+    v.extend(o.count.iter().map(|c| {
+        Box::new(Count {
+            c: c.clone(),
+            grow: false,
+        }) as Box<dyn Oracle>
+    }));
+    v.extend(o.grow.iter().map(|c| {
+        Box::new(Count {
+            c: c.clone(),
+            grow: true,
+        }) as Box<dyn Oracle>
+    }));
+    v.extend(
+        o.query
+            .iter()
+            .map(|c| Box::new(super::query_oracles::Query(c.clone())) as Box<dyn Oracle>),
+    );
+    v.extend(
+        o.qty
+            .iter()
+            .map(|c| Box::new(super::query_oracles::Qty(c.clone())) as Box<dyn Oracle>),
+    );
+    v.extend(
+        o.receipt
+            .iter()
+            .map(|c| Box::new(super::query_oracles::Receipts(c.clone())) as Box<dyn Oracle>),
+    );
     v.extend(o.geom.iter().map(from_geom));
-    v.extend(o.text.iter().map(|t| Box::new(Text(t.clone())) as Box<dyn Oracle>));
-    v.extend(o.claim.iter().map(|c| Box::new(Claim(c.clone())) as Box<dyn Oracle>));
+    v.extend(
+        o.text
+            .iter()
+            .map(|t| Box::new(Text(t.clone())) as Box<dyn Oracle>),
+    );
+    v.extend(
+        o.claim
+            .iter()
+            .map(|c| Box::new(Claim(c.clone())) as Box<dyn Oracle>),
+    );
     if let Some(i) = &o.ifc {
         v.push(Box::new(Ifc(i.clone())));
     }

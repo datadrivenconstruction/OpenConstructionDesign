@@ -4,11 +4,11 @@
 //! slip would otherwise make Apply create a new material with default properties.
 
 use super::plan::{NewElem, PlanItem, PlanOp};
-use crate::query::Val;
-use ddc_model::PipeMaterial;
 use super::sets::norm_cat;
 use super::validate::{IssueLevel, PlanIssue};
+use crate::query::Val;
 use ddc_model::Model;
+use ddc_model::PipeMaterial;
 use serde_json::{json, Value as J};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -116,7 +116,10 @@ fn written(op: &PlanOp) -> Vec<(&str, Src)> {
 }
 
 fn pipe_names() -> Vec<String> {
-    PipeMaterial::ALL.iter().map(|m| m.name().to_string()).collect()
+    PipeMaterial::ALL
+        .iter()
+        .map(|m| m.name().to_string())
+        .collect()
 }
 
 /// The pipe material a written name means (trimmed, case-insensitive); the preview and Apply both use it.
@@ -205,8 +208,8 @@ pub fn library() -> Vec<J> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::editor::Editor;
     use crate::ai::plan::{ElRef, NewType, Targets};
+    use crate::editor::Editor;
     use crate::query::Assign;
     use ddc_model::{LayerSpec, MaterialSpec};
 
@@ -268,7 +271,10 @@ mod tests {
         };
         ed.model.set_material("Zorb", &spec).unwrap();
         let got = rows(&ed.model);
-        let z = got.iter().find(|r| r["name"] == "Zorb").expect("Zorb listed");
+        let z = got
+            .iter()
+            .find(|r| r["name"] == "Zorb")
+            .expect("Zorb listed");
         assert_eq!(z["color"], "#aabbcc");
         assert_eq!(z["hatch"], "dots");
         assert_eq!(z["used"], 0);
@@ -300,7 +306,10 @@ mod tests {
 
     #[test]
     fn case_only_difference_maps_to_existing() {
-        assert_eq!(classify(&known(), "Concrete"), Match::Mapped("concrete".into()));
+        assert_eq!(
+            classify(&known(), "Concrete"),
+            Match::Mapped("concrete".into())
+        );
         assert_eq!(canon(&known(), "STEEL"), "Steel");
         assert_eq!(canon(&known(), "concret"), "concret");
         assert!(issues(&[type_item(&["Concrete"])], &known())

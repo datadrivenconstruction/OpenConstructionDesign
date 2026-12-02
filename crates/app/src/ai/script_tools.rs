@@ -51,8 +51,16 @@ fn level_of(ed: &crate::editor::Editor) -> Result<Ref, String> {
 }
 
 fn script_err(e: ScriptError) -> String {
-    let printed: String = e.log.iter().map(|l| format!("
-print: {l}")).collect();
+    let printed: String = e
+        .log
+        .iter()
+        .map(|l| {
+            format!(
+                "
+print: {l}"
+            )
+        })
+        .collect();
     format!("script error at {e}{printed}")
 }
 
@@ -73,9 +81,11 @@ fn recipe_level(ed: &crate::editor::Editor, id: i64) -> Result<Ref, String> {
         let level: Option<i64> = ed
             .model
             .sql()
-            .query_row(&format!("SELECT level FROM {} WHERE id=?1", p.tbl), [p.el], |r| {
-                r.get(0)
-            })
+            .query_row(
+                &format!("SELECT level FROM {} WHERE id=?1", p.tbl),
+                [p.el],
+                |r| r.get(0),
+            )
             .ok()
             .flatten();
         if let Some(l) = level {
@@ -236,9 +246,19 @@ const LOG_MARKED: usize = 20;
 /// The script's output for the model: the first lines, then later check, note and audit lines
 /// (a section pick cut short says so in a note), and how many lines were left out.
 fn log_out(log: &[String]) -> J {
-    let marked = |l: &String| [" check:", " note:", "audit:"].iter().any(|m| l.contains(m));
+    let marked = |l: &String| {
+        [" check:", " note:", "audit:"]
+            .iter()
+            .any(|m| l.contains(m))
+    };
     let mut out: Vec<String> = log.iter().take(LOG_HEAD).cloned().collect();
-    out.extend(log.iter().skip(LOG_HEAD).filter(|l| marked(l)).take(LOG_MARKED).cloned());
+    out.extend(
+        log.iter()
+            .skip(LOG_HEAD)
+            .filter(|l| marked(l))
+            .take(LOG_MARKED)
+            .cloned(),
+    );
     if out.len() < log.len() {
         out.push(format!("({} more lines not shown)", log.len() - out.len()));
     }
@@ -268,7 +288,9 @@ pub fn join_parts(parts: &mut String, text: &str, more: bool) -> Result<Option<S
         }
         all.push_str(text);
         if all.len() > MAX_JOINED {
-            return Err(format!("the parts add up to more than {MAX_JOINED} characters"));
+            return Err(format!(
+                "the parts add up to more than {MAX_JOINED} characters"
+            ));
         }
         if more {
             *parts = all;
@@ -402,17 +424,15 @@ pub fn rerun_item(
         .collect::<Result<Vec<_>, String>>()?;
     let mh = ed.model.recipe_held(id).map_err(|e| e.to_string())?;
     let held = ddc_script::Held {
-        edited: if overwrite_edited { Default::default() } else { mh.edited.into_iter().collect() },
+        edited: if overwrite_edited {
+            Default::default()
+        } else {
+            mh.edited.into_iter().collect()
+        },
         removed: mh.removed.into_iter().collect(),
     };
-    let plan = ddc_script::rerun_envelope(
-        &old,
-        &new,
-        &links,
-        &held,
-        old.env.actor.clone(),
-        &rec.name,
-    )?;
+    let plan =
+        ddc_script::rerun_envelope(&old, &new, &links, &held, old.env.actor.clone(), &rec.name)?;
     let env = plan.env.clone().unwrap_or_else(|| new.env.clone());
     let slots = plan.created.iter().map(|p| p.slot + 1).max().unwrap_or(0);
     let item = ScriptItem {
@@ -517,7 +537,10 @@ pub fn parts_of(
         .iter()
         .filter_map(|(slot, r)| match r {
             // beam and brace rows are not recipe-linked tables: a rerun cannot rebuild them
-            Ref::Id { cat: Cat::Beam | Cat::Brace, .. } => None,
+            Ref::Id {
+                cat: Cat::Beam | Cat::Brace,
+                ..
+            } => None,
             Ref::Id { cat, id } => Some(ddc_model::RecipePart {
                 key: keys.get(slot)?.to_string(),
                 tbl: match cat {
@@ -542,11 +565,17 @@ mod tests {
         let mut p = String::new();
         assert_eq!(join_parts(&mut p, "local a = 1", true), Ok(None));
         assert_eq!(join_parts(&mut p, "local b = a + 1\n", true), Ok(None));
-        let whole = join_parts(&mut p, "part('p', nil)", false).unwrap().unwrap();
+        let whole = join_parts(&mut p, "part('p', nil)", false)
+            .unwrap()
+            .unwrap();
         assert_eq!(whole, "local a = 1\nlocal b = a + 1\npart('p', nil)");
         assert_eq!(join_parts(&mut p, "x", false), Ok(Some("x".to_string())));
         assert!(join_parts(&mut p, &"y".repeat(MAX_JOINED + 1), true).is_err());
-        assert_eq!(join_parts(&mut p, "z", false), Ok(Some("z".to_string())), "an error clears the buffer");
+        assert_eq!(
+            join_parts(&mut p, "z", false),
+            Ok(Some("z".to_string())),
+            "an error clears the buffer"
+        );
     }
 
     #[test]
@@ -555,13 +584,21 @@ mod tests {
         log.push("beam check: ratio 0.91, passes".into());
         log.push("beam note: the section pick stopped at the largest of 12 sizes".into());
         let out = log_out(&log);
-        let lines: Vec<&str> = out.as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect();
+        let lines: Vec<&str> = out
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l.as_str().unwrap())
+            .collect();
         assert_eq!(lines.len(), 23, "{lines:?}");
         assert_eq!(lines[0], "line 0");
         assert!(lines.contains(&"beam note: the section pick stopped at the largest of 12 sizes"));
         assert_eq!(lines[22], "(10 more lines not shown)");
         let short = log_out(&log[..3]);
-        assert_eq!(short.as_array().unwrap().len(), 3, "a short output arrives whole");
+        assert_eq!(
+            short.as_array().unwrap().len(),
+            3,
+            "a short output arrives whole"
+        );
     }
 }
-

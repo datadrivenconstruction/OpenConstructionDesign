@@ -12,15 +12,42 @@ use crate::units::{Angle, Dir3, Len, P2, P3};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Place {
-    At { p: P3 },
-    Offset { from: Ref, d: Len, side: Side },
-    OnHost { host: Ref, along: Len, from_end: End, side: Side, z: Len },
-    Crossing { a: Ref, b: Ref },
-    Center { of: Ref },
-    AlignTo { refs: Vec<Ref> },
+    At {
+        p: P3,
+    },
+    Offset {
+        from: Ref,
+        d: Len,
+        side: Side,
+    },
+    OnHost {
+        host: Ref,
+        along: Len,
+        from_end: End,
+        side: Side,
+        z: Len,
+    },
+    Crossing {
+        a: Ref,
+        b: Ref,
+    },
+    Center {
+        of: Ref,
+    },
+    AlignTo {
+        refs: Vec<Ref>,
+    },
     /// Point at parameter `t` (0..1) from `a` to `b`.
-    Between { a: Ref, b: Ref, t: f64 },
-    Snap { near: P3, kinds: Vec<SnapKind>, max: Len },
+    Between {
+        a: Ref,
+        b: Ref,
+        t: f64,
+    },
+    Snap {
+        near: P3,
+        kinds: Vec<SnapKind>,
+        max: Len,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -55,22 +82,73 @@ pub enum SnapKind {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "shape", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Profile {
-    Rect { w: Len, h: Len },
-    Circle { r: Len },
-    Ring { r_out: Len, r_in: Len },
-    I { h: Len, b: Len, tw: Len, tf: Len },
-    H { h: Len, b: Len, tw: Len, tf: Len },
-    C { h: Len, b: Len, tw: Len, tf: Len },
-    T { h: Len, b: Len, tw: Len, tf: Len },
-    L { h: Len, b: Len, t: Len },
-    Z { h: Len, b: Len, t: Len },
-    Tube { w: Len, h: Len, t: Len },
-    Polygon { pts: Vec<P2> },
+    Rect {
+        w: Len,
+        h: Len,
+    },
+    Circle {
+        r: Len,
+    },
+    Ring {
+        r_out: Len,
+        r_in: Len,
+    },
+    I {
+        h: Len,
+        b: Len,
+        tw: Len,
+        tf: Len,
+    },
+    H {
+        h: Len,
+        b: Len,
+        tw: Len,
+        tf: Len,
+    },
+    C {
+        h: Len,
+        b: Len,
+        tw: Len,
+        tf: Len,
+    },
+    T {
+        h: Len,
+        b: Len,
+        tw: Len,
+        tf: Len,
+    },
+    L {
+        h: Len,
+        b: Len,
+        t: Len,
+    },
+    Z {
+        h: Len,
+        b: Len,
+        t: Len,
+    },
+    Tube {
+        w: Len,
+        h: Len,
+        t: Len,
+    },
+    Polygon {
+        pts: Vec<P2>,
+    },
     /// `bulges[i]` belongs to the segment from `pts[i]`; empty means all straight.
-    Polyline { pts: Vec<P2>, bulges: Vec<f64>, closed: bool },
-    Rings { outer: Vec<P2>, holes: Vec<Vec<P2>> },
+    Polyline {
+        pts: Vec<P2>,
+        bulges: Vec<f64>,
+        closed: bool,
+    },
+    Rings {
+        outer: Vec<P2>,
+        holes: Vec<Vec<P2>>,
+    },
     /// A stored profile type.
-    Stored { of: Ref },
+    Stored {
+        of: Ref,
+    },
 }
 
 /// Local frame: profile lies in the x/y plane of the frame, `z` is the extrusion direction.
@@ -85,7 +163,11 @@ pub struct Frame {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Path {
-    Polyline { pts: Vec<P3>, bulges: Vec<f64>, closed: bool },
+    Polyline {
+        pts: Vec<P3>,
+        bulges: Vec<f64>,
+        closed: bool,
+    },
     /// `wall:5/axis`, `slab:9/edge:3`, `grid:A`, a drawing polyline.
     Ref { of: Ref },
 }
@@ -101,8 +183,19 @@ pub struct Section {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Form {
-    Extrude { profile: Profile, frame: Frame, start: Len, end: Len },
-    Revolve { profile: Profile, frame: Frame, axis_a: P3, axis_b: P3, angle: Angle },
+    Extrude {
+        profile: Profile,
+        frame: Frame,
+        start: Len,
+        end: Len,
+    },
+    Revolve {
+        profile: Profile,
+        frame: Frame,
+        axis_a: P3,
+        axis_b: P3,
+        angle: Angle,
+    },
     /// `twist`: total turn of the profile from start to end; `scale`: profile scale at the
     /// path end (1 = none), linear along the path. Both need an open path and a plain profile.
     Sweep {
@@ -113,8 +206,15 @@ pub enum Form {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scale: Option<f64>,
     },
-    Loft { sections: Vec<Section>, path: Option<Path> },
-    SweptBlend { a: Profile, b: Profile, path: Path },
+    Loft {
+        sections: Vec<Section>,
+        path: Option<Path>,
+    },
+    SweptBlend {
+        a: Profile,
+        b: Profile,
+        path: Path,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -169,8 +269,18 @@ pub enum GeoOp {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         role: Option<RoleTag>,
     },
-    Mass { slot: u32, level: Option<Ref>, form: Form, name: Option<String> },
-    Boolean { kind: BoolKind, a: Ref, b: Tool, keep_tool: bool },
+    Mass {
+        slot: u32,
+        level: Option<Ref>,
+        form: Form,
+        name: Option<String>,
+    },
+    Boolean {
+        kind: BoolKind,
+        a: Ref,
+        b: Tool,
+        keep_tool: bool,
+    },
     /// Cut a wall or slab by a form (`solids_cut.rs`).
     Void { host: Ref, form: Form },
     /// Paint every face of a mass with a material: a mass has no body material, only face paint.
@@ -193,12 +303,22 @@ pub enum GeoOp {
     /// Move control point (`i` along u, `j` along v) of a freeform surface to `to`.
     EditPoint { target: Ref, i: u32, j: u32, to: P3 },
     /// Shell thickness of a freeform surface; zero leaves a bare surface.
-    Thicken { target: Ref, thickness: Len, side: Option<ShellSide> },
+    Thicken {
+        target: Ref,
+        thickness: Len,
+        side: Option<ShellSide>,
+    },
     /// Trim loops of a freeform surface in normalized surface parameters; none clears them.
     Trim { target: Ref, trim: Option<UvTrim> },
     /// New control net of a freeform surface (`count_u` x `count_v` points, degree default 3);
     /// the receipt states the largest deviation from the old shape.
-    Rebuild { target: Ref, count_u: u32, count_v: u32, degree_u: Option<u32>, degree_v: Option<u32> },
+    Rebuild {
+        target: Ref,
+        count_u: u32,
+        count_v: u32,
+        degree_u: Option<u32>,
+        degree_v: Option<u32>,
+    },
     /// Curtain system on a freeform surface: a panel grid with mullions along its edges.
     /// `columns` divide along u, `rows` along v (or at absolute heights); `planarize` runs
     /// that many rounds of planar-quad optimisation (default none).
@@ -320,10 +440,15 @@ pub fn plate_kind(outline: &[P3]) -> Result<PlateKind, String> {
     let u = [n[0] / l, n[1] / l, n[2] / l];
     let warp = p
         .iter()
-        .map(|q| ((q[0] - p[0][0]) * u[0] + (q[1] - p[0][1]) * u[1] + (q[2] - p[0][2]) * u[2]).abs())
+        .map(|q| {
+            ((q[0] - p[0][0]) * u[0] + (q[1] - p[0][1]) * u[1] + (q[2] - p[0][2]) * u[2]).abs()
+        })
         .fold(0.0, f64::max);
     if warp > PLATE_FLAT {
-        return Err(format!("plate outline is not flat ({:.1} mm out of plane)", warp * 1000.0));
+        return Err(format!(
+            "plate outline is not flat ({:.1} mm out of plane)",
+            warp * 1000.0
+        ));
     }
     if u[2].abs() > 1.0 - PLATE_TILT {
         Ok(PlateKind::Slab)
@@ -344,9 +469,18 @@ impl GeoOp {
             GeoOp::Panelize { .. } => Some(Cat::PanelSystem),
             GeoOp::SurfaceShell { .. } => Some(Cat::SurfaceShell),
             GeoOp::Gridshell { .. } => Some(Cat::Gridshell),
-            GeoOp::Member { role: MemberRole::Beam, .. } => Some(Cat::Beam),
-            GeoOp::Member { role: MemberRole::Brace, .. } => Some(Cat::Brace),
-            GeoOp::Member { role: MemberRole::GridshellBar, .. } => None,
+            GeoOp::Member {
+                role: MemberRole::Beam,
+                ..
+            } => Some(Cat::Beam),
+            GeoOp::Member {
+                role: MemberRole::Brace,
+                ..
+            } => Some(Cat::Brace),
+            GeoOp::Member {
+                role: MemberRole::GridshellBar,
+                ..
+            } => None,
             GeoOp::Plate { outline, .. } => match plate_kind(outline) {
                 Ok(PlateKind::Slab) => Some(Cat::Slab),
                 Ok(PlateKind::Wall) => Some(Cat::Wall),
@@ -371,13 +505,29 @@ impl GeoOp {
 pub enum LatticeHost {
     /// Spherical cap on a base circle; `oculus` is the radius of the top ring (default a
     /// tenth of the radius: a grid cannot meet in the pole).
-    Dome { center: P3, radius: Len, rise: Len, oculus: Option<Len> },
+    Dome {
+        center: P3,
+        radius: Len,
+        rise: Len,
+        oculus: Option<Len>,
+    },
     /// Circular barrel vault over the level axis `a`-`b` at the springing line.
     Vault { a: P3, b: P3, span: Len, rise: Len },
     /// Saddle over an `lx` x `ly` rectangle, corners at +-`rise`, turned by `angle`.
-    Hypar { center: P3, lx: Len, ly: Len, rise: Len, angle: Option<Angle> },
+    Hypar {
+        center: P3,
+        lx: Len,
+        ly: Len,
+        rise: Len,
+        angle: Option<Angle>,
+    },
     /// Flat grid over a `w` x `h` rectangle from `corner`, turned by `angle`.
-    Plane { corner: P3, w: Len, h: Len, angle: Option<Angle> },
+    Plane {
+        corner: P3,
+        w: Len,
+        h: Len,
+        angle: Option<Angle>,
+    },
     /// Dish (paraboloid of revolution) from its `vertex`: rim `radius`, `depth` from the vertex
     /// to the rim plane (at most the radius), axis tilted by `tilt` from the vertical toward
     /// the plan direction `azimuth`; `hub` is the radius of the inner ring the dish stands on
@@ -508,14 +658,29 @@ pub enum SurfaceBy {
     /// Straight rulings between two curves.
     Ruled { a: Curve3, b: Curve3 },
     /// Profile curve turned about the axis from `axis_a` to `axis_b`.
-    Revolve { profile: Curve3, axis_a: P3, axis_b: P3, angle: Angle },
+    Revolve {
+        profile: Curve3,
+        axis_a: P3,
+        axis_b: P3,
+        angle: Angle,
+    },
     /// Control net: `rows[i][j]`, rows along u; all rows the same length. `weights` (same
     /// shape, plain numbers > 0) makes it rational.
-    Points { rows: Vec<Vec<P3>>, degree_u: Option<u32>, degree_v: Option<u32>, weights: Option<Vec<Vec<f64>>> },
+    Points {
+        rows: Vec<Vec<P3>>,
+        degree_u: Option<u32>,
+        degree_v: Option<u32>,
+        weights: Option<Vec<Vec<f64>>>,
+    },
     /// Network of curves: `u_curves` in order across v, `v_curves` in order across u; every
     /// u-curve meets every v-curve. `tolerance` (default 1 mm) bounds both the gaps at the
     /// crossings and the deviation of the surface from the curves.
-    Network { u_curves: Vec<Curve3>, v_curves: Vec<Curve3>, degree: Option<u32>, tolerance: Option<Len> },
+    Network {
+        u_curves: Vec<Curve3>,
+        v_curves: Vec<Curve3>,
+        degree: Option<u32>,
+        tolerance: Option<Len>,
+    },
     /// Spherical cap over the circle of plan `radius` around `center` (the rim height),
     /// rising `rise` (at most the radius; equal makes a hemisphere). Exact.
     Dome { center: P3, radius: Len, rise: Len },
@@ -560,9 +725,13 @@ pub enum ConvertTo {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "by", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Spacing {
-    Step { d: Len },
+    Step {
+        d: Len,
+    },
     /// Spread `count` copies over `total`.
-    Fit { total: Len },
+    Fit {
+        total: Len,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -590,8 +759,17 @@ pub enum SurfAlign {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Pattern {
-    Linear { count: u32, dir: Dir3, spacing: Spacing },
-    Radial { center: P3, axis: Dir3, count: u32, angle: Angle },
+    Linear {
+        count: u32,
+        dir: Dir3,
+        spacing: Spacing,
+    },
+    Radial {
+        center: P3,
+        axis: Dir3,
+        count: u32,
+        angle: Angle,
+    },
     AlongCurve {
         path: Path,
         count: Option<u32>,
@@ -599,10 +777,26 @@ pub enum Pattern {
         align: CurveAlign,
         start_offset: Len,
     },
-    OnSurface { face: Ref, u: Div, v: Div, align: SurfAlign },
+    OnSurface {
+        face: Ref,
+        u: Div,
+        v: Div,
+        align: SurfAlign,
+    },
     #[serde(rename = "grid_2d")]
-    Grid2d { nx: u32, ny: u32, dx: Len, dy: Len, angle: Angle },
-    Distribute { a: Ref, b: Ref, count: u32, ends: bool },
+    Grid2d {
+        nx: u32,
+        ny: u32,
+        dx: Len,
+        dy: Len,
+        angle: Angle,
+    },
+    Distribute {
+        a: Ref,
+        b: Ref,
+        count: u32,
+        ends: bool,
+    },
 }
 
 /// Pattern output: plain copies (default, export-friendly) or one re-evaluating element.
@@ -619,20 +813,45 @@ mod member_plate_tests {
     use super::*;
 
     fn rect_xz(x0: f64, x1: f64, z0: f64, z1: f64) -> Vec<P3> {
-        vec![P3::m(x0, 2.0, z0), P3::m(x1, 2.0, z0), P3::m(x1, 2.0, z1), P3::m(x0, 2.0, z1)]
+        vec![
+            P3::m(x0, 2.0, z0),
+            P3::m(x1, 2.0, z0),
+            P3::m(x1, 2.0, z1),
+            P3::m(x0, 2.0, z1),
+        ]
     }
 
     #[test]
     fn plate_orientation_picks_slab_or_wall_and_refuses_the_rest() {
-        let flat = vec![P3::m(0.0, 0.0, 3.0), P3::m(4.0, 0.0, 3.0), P3::m(4.0, 2.0, 3.0)];
+        let flat = vec![
+            P3::m(0.0, 0.0, 3.0),
+            P3::m(4.0, 0.0, 3.0),
+            P3::m(4.0, 2.0, 3.0),
+        ];
         assert_eq!(plate_kind(&flat), Ok(PlateKind::Slab));
-        assert_eq!(plate_kind(&rect_xz(0.0, 12.0, 0.0, 4.0)), Ok(PlateKind::Wall));
-        let tilted = vec![P3::m(0.0, 0.0, 0.0), P3::m(4.0, 0.0, 0.0), P3::m(4.0, 2.0, 1.0)];
+        assert_eq!(
+            plate_kind(&rect_xz(0.0, 12.0, 0.0, 4.0)),
+            Ok(PlateKind::Wall)
+        );
+        let tilted = vec![
+            P3::m(0.0, 0.0, 0.0),
+            P3::m(4.0, 0.0, 0.0),
+            P3::m(4.0, 2.0, 1.0),
+        ];
         assert!(plate_kind(&tilted).unwrap_err().contains("tilted"));
-        let warped = vec![P3::m(0.0, 0.0, 0.0), P3::m(4.0, 0.0, 0.0), P3::m(4.0, 2.0, 0.0), P3::m(0.0, 2.0, 0.5)];
+        let warped = vec![
+            P3::m(0.0, 0.0, 0.0),
+            P3::m(4.0, 0.0, 0.0),
+            P3::m(4.0, 2.0, 0.0),
+            P3::m(0.0, 2.0, 0.5),
+        ];
         assert!(plate_kind(&warped).unwrap_err().contains("flat"));
         assert!(plate_kind(&flat[..2]).is_err());
-        let line = vec![P3::m(0.0, 0.0, 0.0), P3::m(1.0, 0.0, 0.0), P3::m(2.0, 0.0, 0.0)];
+        let line = vec![
+            P3::m(0.0, 0.0, 0.0),
+            P3::m(1.0, 0.0, 0.0),
+            P3::m(2.0, 0.0, 0.0),
+        ];
         assert!(plate_kind(&line).unwrap_err().contains("area"));
     }
 
@@ -645,7 +864,13 @@ mod member_plate_tests {
             "section": "CHS 88.9x5", "role": "gridshell_bar", "rotation": null
         });
         let g: GeoOp = serde_json::from_value(j).unwrap();
-        assert!(matches!(g, GeoOp::Member { role: MemberRole::GridshellBar, .. }));
+        assert!(matches!(
+            g,
+            GeoOp::Member {
+                role: MemberRole::GridshellBar,
+                ..
+            }
+        ));
         assert_eq!(g.made_cat(), None);
         let mk = |role| GeoOp::Member {
             slot: 0,
@@ -666,8 +891,14 @@ mod member_plate_tests {
             openings: vec![],
             material: None,
         };
-        assert_eq!(plate(rect_xz(0.0, 3.0, 0.0, 2.0)).made_cat(), Some(Cat::Wall));
-        let back: GeoOp = serde_json::from_value(serde_json::to_value(plate(rect_xz(0.0, 3.0, 0.0, 2.0))).unwrap()).unwrap();
+        assert_eq!(
+            plate(rect_xz(0.0, 3.0, 0.0, 2.0)).made_cat(),
+            Some(Cat::Wall)
+        );
+        let back: GeoOp = serde_json::from_value(
+            serde_json::to_value(plate(rect_xz(0.0, 3.0, 0.0, 2.0))).unwrap(),
+        )
+        .unwrap();
         assert_eq!(back, plate(rect_xz(0.0, 3.0, 0.0, 2.0)));
         // unknown fields stay refused on the new variants
         let bad = serde_json::json!({"action": "plate", "slot": 1, "level": null, "outline": [],

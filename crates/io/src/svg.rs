@@ -52,7 +52,13 @@ fn esc(s: &str) -> String {
 fn id_of(k: usize, name: &str) -> String {
     let body: String = name
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     format!("layer{k}_{body}")
 }
@@ -120,7 +126,12 @@ impl Out<'_> {
                     d.push_str(" Z ");
                 }
                 if !d.is_empty() {
-                    let _ = writeln!(self.s, "<path d=\"{}\" fill=\"{}\" fill-rule=\"evenodd\" stroke=\"none\"/>", d.trim_end(), rgb(*c));
+                    let _ = writeln!(
+                        self.s,
+                        "<path d=\"{}\" fill=\"{}\" fill-rule=\"evenodd\" stroke=\"none\"/>",
+                        d.trim_end(),
+                        rgb(*c)
+                    );
                 }
             }
             Item::Text {
@@ -146,8 +157,16 @@ impl Out<'_> {
                 );
             }
             Item::Image { rect, image, .. } => {
-                if image.width == 0 || image.height == 0 || image.rgba.len() != (image.width * image.height * 4) as usize {
-                    return Err(format!("image {}x{} with {} bytes", image.width, image.height, image.rgba.len()));
+                if image.width == 0
+                    || image.height == 0
+                    || image.rgba.len() != (image.width * image.height * 4) as usize
+                {
+                    return Err(format!(
+                        "image {}x{} with {} bytes",
+                        image.width,
+                        image.height,
+                        image.rgba.len()
+                    ));
                 }
                 let b64 = base64::engine::general_purpose::STANDARD.encode(png(image)?);
                 let _ = writeln!(
@@ -166,7 +185,10 @@ impl Out<'_> {
 
 fn layer_of(it: &Item) -> usize {
     match it {
-        Item::Polyline { layer, .. } | Item::Text { layer, .. } | Item::Fill { layer, .. } | Item::Image { layer, .. } => *layer,
+        Item::Polyline { layer, .. }
+        | Item::Text { layer, .. }
+        | Item::Fill { layer, .. }
+        | Item::Image { layer, .. } => *layer,
     }
 }
 
@@ -192,7 +214,10 @@ pub fn write(sheet: &Sheet, opt: &Options) -> Result<String, String> {
         let _ = writeln!(o.s, "<title>{}</title>", esc(&opt.title));
     }
     if opt.background {
-        let _ = writeln!(o.s, "<rect x=\"0\" y=\"0\" width=\"{ws}\" height=\"{hs}\" fill=\"#ffffff\"/>");
+        let _ = writeln!(
+            o.s,
+            "<rect x=\"0\" y=\"0\" width=\"{ws}\" height=\"{hs}\" fill=\"#ffffff\"/>"
+        );
     }
     let n = sheet.layers.len();
     for k in 0..=n {
@@ -201,7 +226,11 @@ pub fn write(sheet: &Sheet, opt: &Options) -> Result<String, String> {
             .iter()
             .filter(|it| {
                 let l = layer_of(it);
-                if k < n { l == k } else { l >= n }
+                if k < n {
+                    l == k
+                } else {
+                    l >= n
+                }
             })
             .collect();
         if k == n && items.is_empty() {
@@ -229,7 +258,8 @@ pub fn write(sheet: &Sheet, opt: &Options) -> Result<String, String> {
 
 pub fn write_file(sheet: &Sheet, opt: &Options, path: &std::path::Path) -> Result<(), String> {
     let s = write(sheet, opt)?;
-    crate::fsutil::replace_durably_bytes(path, s.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))
+    crate::fsutil::replace_durably_bytes(path, s.as_bytes())
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 #[cfg(test)]
@@ -265,7 +295,12 @@ mod tests {
         });
         items.push(Item::Fill {
             rings: vec![
-                vec![[100.0, 100.0], [200.0, 100.0], [200.0, 200.0], [100.0, 200.0]],
+                vec![
+                    [100.0, 100.0],
+                    [200.0, 100.0],
+                    [200.0, 200.0],
+                    [100.0, 200.0],
+                ],
                 vec![[140.0, 140.0], [160.0, 140.0], [160.0, 160.0]],
             ],
             rgb: [200, 200, 200],
@@ -298,7 +333,11 @@ mod tests {
         Sheet {
             width_mm: 420.0,
             height_mm: 297.0,
-            layers: vec![layer("Grid", true), layer("Frame & title", true), layer("Hatch", false)],
+            layers: vec![
+                layer("Grid", true),
+                layer("Frame & title", true),
+                layer("Hatch", false),
+            ],
             items,
         }
     }
@@ -310,10 +349,17 @@ mod tests {
         let doc = roxmltree::Document::parse(&s).unwrap();
         let root = doc.root_element();
         assert_eq!(root.tag_name().name(), "svg");
-        assert_eq!(root.tag_name().namespace(), Some("http://www.w3.org/2000/svg"));
+        assert_eq!(
+            root.tag_name().namespace(),
+            Some("http://www.w3.org/2000/svg")
+        );
         assert_eq!(root.attribute("width"), Some("420mm"));
         assert_eq!(root.attribute("viewBox"), Some("0 0 420 297"));
-        let lines = sh.items.iter().filter(|i| matches!(i, Item::Polyline { .. })).count();
+        let lines = sh
+            .items
+            .iter()
+            .filter(|i| matches!(i, Item::Polyline { .. }))
+            .count();
         let strokes = doc
             .descendants()
             .filter(|n| matches!(n.tag_name().name(), "polyline" | "polygon"))
@@ -325,11 +371,20 @@ mod tests {
         assert_eq!(groups[2].attribute("display"), Some("none"));
         assert_eq!(groups[3].attribute("data-layer"), Some("unassigned"));
         // weights: hairline raised to the minimum, frame kept
-        assert_eq!(groups[0].first_element_child().unwrap().attribute("stroke-width"), Some("0.05"));
+        assert_eq!(
+            groups[0]
+                .first_element_child()
+                .unwrap()
+                .attribute("stroke-width"),
+            Some("0.05")
+        );
         let frame = groups[1].first_element_child().unwrap();
         assert_eq!(frame.tag_name().name(), "polygon");
         assert_eq!(frame.attribute("stroke-width"), Some("0.7"));
-        assert_eq!(frame.attribute("points").unwrap().split(' ').next(), Some("5,292"));
+        assert_eq!(
+            frame.attribute("points").unwrap().split(' ').next(),
+            Some("5,292")
+        );
         // hatch: one even-odd path with two sub-paths
         let path = groups[2].first_element_child().unwrap();
         assert_eq!(path.attribute("fill-rule"), Some("evenodd"));
@@ -339,7 +394,10 @@ mod tests {
         assert_eq!(text.attribute("transform"), Some("rotate(-90 30 287)"));
         let img = doc.descendants().find(|n| n.has_tag_name("image")).unwrap();
         assert_eq!(img.attribute("y"), Some("277"));
-        assert!(img.attribute("href").unwrap().starts_with("data:image/png;base64,iVBORw0KGgo"));
+        assert!(img
+            .attribute("href")
+            .unwrap()
+            .starts_with("data:image/png;base64,iVBORw0KGgo"));
     }
 
     #[test]
